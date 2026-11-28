@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.18.1** — Add-on Downloads From Hugging Face Never Use Symlinks on Windows ("WinError 1314: A Required Privilege Is Not Held" Without Developer Mode / Admin - ✍ Continue's Medium Model, and Every Add-on's Models)
 - **3.18.0** — Image Editor: 🧩 Photo Mosaic - the Picture Remade From Hundreds of Your Photos (a Folder and the Folders Inside It, Read on Your Computer); Best Fit by Colour Layout, No Repeats Nearby, Colour-Matched Tiles, a Layer or a New Picture up to 6× Bigger
 - **3.17.0** — The Video Style List Drops "MiniMax H3 SS" and "minimaxH3-I" (Redundant: H3 Long Video, H3_Video_Ref, FastH3 Omni and pi-H3 2 / 4 Steps Cover Them) - Not Seeded, an Install's Copies Hidden; Pods and Model Cards Use H3_Video_Ref for MiniMax H3
 - **3.16.1** — LongCat Avatar / Wan: a umT5 Text Encoder With No Tokenizer Inside ("Invalid Tokenizer" in ComfyUI's CLIPLoader - Weights-Only Copies Such as nsfw_wan_umt5-xxl_bf16 or umt5-xxl-enc-bf16) Is Swapped for One That Has It, or the Download Box Offers Comfy-Org's; the Error Explains Itself
