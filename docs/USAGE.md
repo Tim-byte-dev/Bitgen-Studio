@@ -1255,6 +1255,24 @@ Pick a tunnel layer and the options change **that** tunnel, live as you type or 
 
 **Layer ▸ 🕳 Text Tunnel From Shape** turns the active shape layer into a tunnel: a rectangle into a square tunnel, an ellipse into a circle one, in the same place and size (the shape is hidden under it). With no shape layer picked it uses the selection's box. The tunnel layer's settings are saved in a .bgi project.
 
+
+## 🧩 Photo Mosaic: a picture made of your pictures (the image editor, 3.18.0)
+
+**Image ▸ 🧩 Photo Mosaic…** remakes the open picture out of hundreds of your own photos. The picture is cut into a grid of small tiles, and each tile is filled with the photo from your folder that matches it best. The match uses each tile's colours laid out 3 × 3, so a tile that is dark at the top and light at the bottom gets a photo that is too.
+
+1. **📁 Choose a folder…** picks a folder, and every folder inside it is read too. The photos are read on your computer; nothing is uploaded. Each is cut to a 128-px square, and files that aren't pictures (or that the browser can't read, such as HEIC) are skipped and counted. **＋ Add pictures…** adds single files. Tick **Keep the ones loaded** to add a second folder to the first. The photos stay loaded while the editor is open, so you can try different settings without picking the folder again.
+2. Choose what to make the mosaic of: **the picture as you see it** or **the active layer**.
+3. The settings:
+   - **Tiles across** - more tiles mean more detail and smaller photos.
+   - **Tile shape** - square, 4:3 landscape or 3:4 portrait.
+   - **Don't repeat a picture within N tiles** - the same photo never sits this close to itself.
+   - **Use each picture at most N times** - 0 means no limit.
+   - **Colour-match the tiles %** - moves each photo's colours toward its tile's colour while keeping the photo's detail. More gives a closer likeness, less keeps the photos truer.
+   - **Blend the original over it %** - lays the original faintly over the top.
+   - **Gap** - lines between the tiles, in any colour.
+4. **Make it** as a new layer in this picture (one undo), or as a **new picture 2×, 3×, 4× or 6× bigger**. A mosaic shows its photos best big; the longest side is limited to 12000 px.
+
+If there aren't enough photos for the repeat rules, the closest ones are used anyway and the message says how many tiles that happened to. Photos of many different colours and brightnesses give the best likeness, so include some dark and some light ones.
 ## 🧩 Ming layered design - a design made as separate layers (the image editor, 3.9.0; in ComfyUI since 3.12.0)
 
 The image editor's **Layer ▸ 🧩 Ming Layered Design…** asks for your layers and makes a design from them, each layer a separate
