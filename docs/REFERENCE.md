@@ -756,20 +756,13 @@ A `GetNode` with no matching `SetNode` is reported and its consumer is left
 unplugged rather than deleted — a silently removed LoRA is a quality change with
 nothing in the log to explain it.
 
-### The `minimaxH3-I` video style (2.128.0)
+### The `minimaxH3-I` and `MiniMax H3 SS` video styles (retired in 3.17.0)
 
-A second MiniMax H3 video style, seeded beside `MiniMax H3 SS`. The two differ in
-exactly one way: `MiniMax H3 SS` uses the Settings → ComfyUI templates, while
-`minimaxH3-I` brings its own graph — the single shot lifted out of the Longform
-blueprint (`comfy_workflows/h3_scene_api.json`). Same architecture, same
-accelerators, same Basic Settings, so picking one and then the other is a fair
-comparison.
-
-It names no model, text encoder or VAE of its own: the graph's loaders carry
-those, and a style-level value would override them.
-
-It renders **one shot**. For multi-shot chaining, load the full blueprint in
-Settings → ComfyUI → Graphs — see below.
+Both were early MiniMax H3 styles: `MiniMax H3 SS` was a plain H3 render with Sage + Spectrum switched on, and `minimaxH3-I`
+the single shot lifted out of the Longform blueprint (`comfy_workflows/h3_scene_api.json`, still shipped). With H3 Long
+Video, H3_Video_Ref, FastH3 Omni and the pi-H3 styles covering the same ground they were redundant, so new installs no longer
+get them and an existing install's copies are hidden from the style lists (the files stay in `styles/video/`). For
+multi-shot chaining, load the full blueprint in Settings → ComfyUI → Graphs — see below.
 
 ### Continuous video: shots that chain (2.126.0)
 
@@ -881,10 +874,7 @@ caret.
 
 Two optional speedups for the ComfyUI MiniMax H3 path, switched on **per
 video style** and injected into the graph in front of the sampler at render
-time. The ready-made **MiniMax H3 SS** style (seeded to
-`styles/video/MiniMax H3 SS.json`, never overwriting an existing file of
-that name) is a plain H3 render + Sage `auto` + Spectrum `on`; your other
-styles are untouched until you set their own Accelerator fields
+time. A style is untouched until you set its own Accelerator fields
 (Settings → Video styles).
 
 **Sage attention** replaces the model's attention with SageAttention's

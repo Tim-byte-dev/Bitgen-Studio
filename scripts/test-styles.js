@@ -364,9 +364,9 @@ check("numOrNull rejects NaN", S.numOrNull("abc") === null, null);
     S.save(w, st);
   fs.writeFileSync(path.join(w, ".starters"), "2026-08-01T00:00:00.000Z\n");
   const made = S.seedStarters(w);
-  check("an install with the old date stamp gets ONLY the starters it never had (Music3 2.90.1, MiniMax H3 SS 2.116.0, minimaxH3-I 2.128.0, MM3_Characters 2.135.0, MM3H-Character-ref 2.143.0, H3_Video_Ref 2.223.16, YuE2 2.229.0, YuE2 ComfyUI 2.236.0, MMH3_NativeAudio_MV 2.284.0, mmh3_chr_swap 2.328.0, LTX 2.5 2.338.0, H3_Viggle 2.352.0, Wan 2.1 + Wan 2.2 2.368.0, LTX 2.3 2.402.0, H3 Long Video (40 s) 2.872.0 (the 30 s one retired), FastH3 Omni 2.573.0, ACE-Step 1.5 2.741.0, PAN 2 2.890.0, LongCat Avatar 1.6 2.918.0, pi-H3 2 + 4 steps 3.5.0; the chain starters retired)",
+  check("an install with the old date stamp gets ONLY the starters it never had (Music3 2.90.1, MM3_Characters 2.135.0, MM3H-Character-ref 2.143.0, H3_Video_Ref 2.223.16, YuE2 2.229.0, YuE2 ComfyUI 2.236.0, MMH3_NativeAudio_MV 2.284.0, mmh3_chr_swap 2.328.0, LTX 2.5 2.338.0, H3_Viggle 2.352.0, Wan 2.1 + Wan 2.2 2.368.0, LTX 2.3 2.402.0, H3 Long Video (40 s) 2.872.0 (the 30 s one retired), FastH3 Omni 2.573.0, ACE-Step 1.5 2.741.0, PAN 2 2.890.0, LongCat Avatar 1.6 2.918.0, pi-H3 2 + 4 steps 3.5.0; the chain starters retired)",
     JSON.stringify(made.slice().sort())
-      === JSON.stringify(["MM3H-Character-ref", "MM3_Characters", "MiniMax H3 SS", "MiniMax Music3", "minimaxH3-I", "H3_Video_Ref", "YuE2", "YuE2 ComfyUI", "MMH3_NativeAudio_MV", "mmh3_chr_swap", "LTX 2.5", "LTX 2.3", "H3_Viggle", "Wan 2.1", "Wan 2.2", "FastH3 Omni", "ACE-Step 1.5", "H3 Long Video (40 s)", "PAN 2", "LongCat Avatar 1.6", "pi-H3 (2 steps)", "pi-H3 (4 steps)"].sort()), made);
+      === JSON.stringify(["MM3H-Character-ref", "MM3_Characters", "MiniMax Music3", "H3_Video_Ref", "YuE2", "YuE2 ComfyUI", "MMH3_NativeAudio_MV", "mmh3_chr_swap", "LTX 2.5", "LTX 2.3", "H3_Viggle", "Wan 2.1", "Wan 2.2", "FastH3 Omni", "ACE-Step 1.5", "H3 Long Video (40 s)", "PAN 2", "LongCat Avatar 1.6", "pi-H3 (2 steps)", "pi-H3 (4 steps)"].sort()), made);
   /* Tim: "for this style we will use the workflows paths because it is made
      specifically for comfyui". The starter must therefore name NO loader: the
      graph's own are the single source of truth, and an override here would
@@ -718,36 +718,17 @@ check("numOrNull rejects NaN", S.numOrNull("abc") === null, null);
   // don't overwrite existing style")
   const w2 = ws();
   const made = S.seedStarters(w2);
-  check("the MiniMax H3 SS starter seeds as styles/video/MiniMax H3 SS.json with sage auto + spectrum on",
-    made.includes("MiniMax H3 SS") && (() => {
-      const j = JSON.parse(fs.readFileSync(path.join(w2, "video", "MiniMax H3 SS.json"), "utf8"));
-      return j.kind === "video" && j.arch === "minimax-h3"
-        && j.accel.sage === "auto" && j.accel.spectrum === "on";
-    })(), made);
-  /* 2.128.0, Tim: "make it a style so i can use it alongside the working
-     style, call it minimaxH3-I.json". The FILENAME is the ask, so it is
-     asserted literally. */
-  check("the minimaxH3-I starter seeds as styles/video/minimaxH3-I.json",
-    made.includes("minimaxH3-I") && fs.existsSync(path.join(w2, "video", "minimaxH3-I.json")),
-    fs.readdirSync(path.join(w2, "video")));
-  check("...and it brings the blueprint's own graph, unlike MiniMax H3 SS which is left blank",
-    (() => {
-      const mine = JSON.parse(fs.readFileSync(path.join(w2, "video", "minimaxH3-I.json"), "utf8"));
-      const ss = JSON.parse(fs.readFileSync(path.join(w2, "video", "MiniMax H3 SS.json"), "utf8"));
-      return mine.workflow === "comfy_workflows/h3_scene_api.json" && !ss.workflow;
-    })(), null);
-  check("...with the SAME accelerators as the working style, so the graph is the only difference",
-    (() => {
-      const mine = JSON.parse(fs.readFileSync(path.join(w2, "video", "minimaxH3-I.json"), "utf8"));
-      const ss = JSON.parse(fs.readFileSync(path.join(w2, "video", "MiniMax H3 SS.json"), "utf8"));
-      return JSON.stringify(mine.accel) === JSON.stringify(ss.accel)
-        && mine.arch === ss.arch && mine.kind === "video";
-    })(), null);
-  check("...and it names NO model/te/vae, so the graph's own loaders are the one source",
-    (() => {
-      const mine = JSON.parse(fs.readFileSync(path.join(w2, "video", "minimaxH3-I.json"), "utf8"));
-      return !mine.vae && !mine.te[0] && !mine.phases[0].model;
-    })(), null);
+  /* 3.17.0 (Tim: "i think we can remove minimax h3 ss and minimaxh3_i from the list, they are redundant"): both RETIRED -
+     not seeded, and an install's copy hidden by REMOVED_STYLES. The minimaxH3-I graph stays shipped (test-patcher.py). */
+  check("3.17.0: MiniMax H3 SS and minimaxH3-I are no longer seeded", !made.includes("MiniMax H3 SS") && !made.includes("minimaxH3-I")
+    && !fs.existsSync(path.join(w2, "video", "MiniMax H3 SS.json")) && !fs.existsSync(path.join(w2, "video", "minimaxH3-I.json")), made);
+  check("…and an install's existing copies are hidden from the list (the files kept)", (() => {
+    const w4 = ws(); fs.mkdirSync(path.join(w4, "video"), { recursive: true });
+    for (const n of ["MiniMax H3 SS", "minimaxH3-I", "H3_Video_Ref"]) fs.writeFileSync(path.join(w4, "video", n + ".json"), JSON.stringify({ name: n, kind: "video", arch: "minimax-h3" }));
+    const names = S.read(w4).map((x) => x.name);
+    return S.REMOVED_STYLES.includes("MiniMax H3 SS") && S.REMOVED_STYLES.includes("minimaxH3-I") && !names.includes("MiniMax H3 SS") && !names.includes("minimaxH3-I")
+      && names.includes("H3_Video_Ref") && fs.existsSync(path.join(w4, "video", "MiniMax H3 SS.json"));
+  })(), null);
   check("the graph minimaxH3-I points at is SHIPPED and is an API export, not a UI one",
     (() => {
       const g = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "comfy_workflows", "h3_scene_api.json"), "utf8"));
@@ -771,11 +752,11 @@ check("numOrNull rejects NaN", S.numOrNull("abc") === null, null);
     })(), null);
   const w3 = ws();
   fs.mkdirSync(path.join(w3, "video"), { recursive: true });
-  fs.writeFileSync(path.join(w3, "video", "MiniMax H3 SS.json"),
-    JSON.stringify({ name: "MiniMax H3 SS", kind: "video", note: "TIMS-OWN" }));
+  fs.writeFileSync(path.join(w3, "video", "H3_Video_Ref.json"),
+    JSON.stringify({ name: "H3_Video_Ref", kind: "video", note: "TIMS-OWN" }));
   S.seedStarters(w3);
-  check("...and an EXISTING file by that name is never overwritten",
-    fs.readFileSync(path.join(w3, "video", "MiniMax H3 SS.json"), "utf8").includes("TIMS-OWN"), null);
+  check("...and an EXISTING file by a starter's name is never overwritten",
+    fs.readFileSync(path.join(w3, "video", "H3_Video_Ref.json"), "utf8").includes("TIMS-OWN"), null);
 }
 console.log("=======================");
 

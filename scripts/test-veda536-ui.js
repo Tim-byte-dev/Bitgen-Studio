@@ -33,14 +33,14 @@ const NAME = "E2E Veda 536";
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && document.getElementById("videoStyleSel") && document.getElementById("videoStyleSel").options.length > 2, null, { timeout: 60000 });
     await p.waitForTimeout(1200);
-    const ss = await ev(() => ([...document.getElementById("videoStyleSel").options].find((x) => /^MiniMax H3 SS/.test(x.textContent)) || {}).value || "");
+    const ss = await ev(() => ([...document.getElementById("videoStyleSel").options].find((x) => /^H3_Video_Ref/.test(x.textContent)) || {}).value || "");
     await ev(() => { document.getElementById("settings").showModal(); const t = document.querySelector('[data-stab="video"]') || [...document.querySelectorAll("button")].find((x) => /Video styles/.test(x.textContent)); if (t) t.click(); });
     await p.waitForTimeout(500);
     await ev((id) => { const l = document.getElementById("s_vslist"); l.value = id; l.onchange(); }, ss);
     await p.waitForTimeout(300);
     const ed = await ev(() => ({ shown: document.getElementById("s_vsvedabox").style.display !== "none" && document.getElementById("s_vsvedabox").offsetParent !== null, v: document.getElementById("s_vsveda").value,
       opts: [...document.getElementById("s_vsveda").options].map((o) => o.value), pred: !!document.getElementById("s_vsvedapred"), tip: document.querySelector("#s_vsvedabox label").title }));
-    check("a MiniMax H3 style shows 'Veda sparse attention': Off / On / Quality + a predictor field; the SS starter is Off", ed.shown && ed.v === "off" && ed.opts.join() === "off,on,quality" && ed.pred && /Sage is skipped/.test(ed.tip), ed);
+    check("a MiniMax H3 style shows 'Veda sparse attention': Off / On / Quality + a predictor field; H3_Video_Ref is Off", ed.shown && ed.v === "off" && ed.opts.join() === "off,on,quality" && ed.pred && /Sage is skipped/.test(ed.tip), ed);
 
     // save a copy with Veda on
     await ev((n) => { document.getElementById("s_vsname").value = n; if (typeof curVideoStyleId !== "undefined") curVideoStyleId = null; document.getElementById("s_vsveda").value = "quality"; document.getElementById("s_vsvedapred").value = "minimax_h3_r2va_veda_preview_fp8.safetensors"; }, NAME);

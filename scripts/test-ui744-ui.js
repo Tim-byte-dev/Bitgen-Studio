@@ -58,7 +58,7 @@ const api = (p, b) => fetch(URL0 + p.replace(/^\//, ""), b ? { method: "POST", h
     const name = (o, re) => o.opts.find((x) => re.test(x.t));
     check("…R_SDXL and R_FLUX 2 Klein shown; Fibo 2, a GGUF style, Qwen Image 2.1 hidden (this install's, made remote)", name(img, /^R_SDXL$/) && !name(img, /^R_SDXL$/).hidden && name(img, /^R_FLUX\.2 Klein 9B$/) && !name(img, /^R_FLUX\.2 Klein 9B$/).hidden
       && name(img, /^R_Fibo 2\.0 Dev/).hidden && name(img, /GGUF/).hidden && name(img, /^R_Qwen Image 2\.1 edit$/).hidden);
-    check("video styles: R_MiniMax H3 SS shown; LTX, Wan, the swap style hidden; the template (Ref + F/L work) shown", !name(vid, /^R_MiniMax H3 SS$/).hidden && name(vid, /^R_LTX 2\.3$/).hidden && name(vid, /^R_Wan 2\.1$/).hidden
+    check("video styles: R_H3_Video_Ref shown; LTX, Wan, the swap style hidden; the template (Ref + F/L work) shown", !name(vid, /^R_H3_Video_Ref$/).hidden && name(vid, /^R_LTX 2\.3$/).hidden && name(vid, /^R_Wan 2\.1$/).hidden
       && name(vid, /^R_mmh3_chr_swap$/).hidden && !vid.opts.find((o) => o.v === "").hidden);
     check("…nothing hidden is the one picked", ![img, vid].some((x) => (x.opts.find((o) => o.v === x.val) || {}).hidden));
     // a hidden style picked (a project that remembered it) moves to a shown one, with a change event

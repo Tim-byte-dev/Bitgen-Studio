@@ -1,6 +1,6 @@
 {
  "made": "2026-11-07",
- "count": 7372,
+ "count": 7366,
  "strings": [
   {
    "s": "(no list yet - 🔄)",
@@ -20936,26 +20936,6 @@
   },
   {
    "s": "MiniMax H3 Long (30 s) · MiniMax H3 (video + audio)",
-   "kinds": [
-    "text"
-   ],
-   "where": [
-    "option in #s_vslist"
-   ]
-  },
-  {
-   "s": "MiniMax H3 SS",
-   "kinds": [
-    "text"
-   ],
-   "where": [
-    "b in #ctab-engine",
-    "b in #stab-video",
-    "option in #videoStyleSel"
-   ]
-  },
-  {
-   "s": "MiniMax H3 SS · MiniMax H3 (video + audio)",
    "kinds": [
     "text"
    ],
@@ -44560,7 +44540,7 @@
    ]
   },
   {
-   "s": "environment; a video style turns them on (Settings → Video styles, or pick the ready-made",
+   "s": "environment; a video style turns them on in Settings → Video styles. Restart ComfyUI after installing",
    "kinds": [
     "text"
    ],
@@ -46531,25 +46511,6 @@
    ],
    "where": [
     "span.to in #aoList"
-   ]
-  },
-  {
-   "s": "minimaxH3-I",
-   "kinds": [
-    "text"
-   ],
-   "where": [
-    "option in #videoStyleSel",
-    "option in #bscSel"
-   ]
-  },
-  {
-   "s": "minimaxH3-I · MiniMax H3 (video + audio)",
-   "kinds": [
-    "text"
-   ],
-   "where": [
-    "option in #s_vslist"
    ]
   },
   {
@@ -49111,7 +49072,7 @@
    ]
   },
   {
-   "s": "restart ComfyUI. The ready-made",
+   "s": "restart ComfyUI",
    "kinds": [
     "text"
    ],
@@ -50149,24 +50110,6 @@
    ],
    "where": [
     "div.hint.help in #muPaneCover"
-   ]
-  },
-  {
-   "s": "style ships with Sage auto + Spectrum on",
-   "kinds": [
-    "text"
-   ],
-   "where": [
-    "p.hint.help in #stab-video"
-   ]
-  },
-  {
-   "s": "style). Restart ComfyUI after installing",
-   "kinds": [
-    "text"
-   ],
-   "where": [
-    "p.hint.help in #ctab-engine"
    ]
   },
   {
