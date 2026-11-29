@@ -7,7 +7,9 @@
 //   play        4 s of playback: frames a second, frames over 50 ms, long tasks     scroll   the layers scrolled
 //   server      GET / POST the timeline;  dom  the elements drawn;  heap  the page's memory
 // Prints a table (and the budgets each is held to - scripts/perf-budgets.json), writes perf/<version>-<stamp>.json.
-//   node scripts/perf-harness.js [--minutes 60] [--uhd] [--strict] [--keep]
+//   node scripts/perf-harness.js [--minutes 60] [--uhd] [--headed] [--strict] [--keep]
+//   --headed: a visible browser window (3.38.1) - uses the graphics card like the app's own window (headless may not)
+//   Before a run it checks bitGen Studio is running and is the code on disk (GET /api/perf/info - routes/perfInfo.js)
 //   --strict: exit 1 when a number is over its budget (the gate) · --keep: leave the stress project (to look at it)
 // Against the running app (H3_URL, default :8311).
 "use strict";
@@ -19,11 +21,18 @@ for (const p of ["playwright", (() => { try { return path.join(execSync("npm roo
   if (!p) continue;
   try { ({ chromium } = require(p)); break; } catch { /* next */ }
 }
-if (!chromium) { console.log("SKIP: playwright is not installed here"); console.log("\nRESULT: 0 failed"); process.exit(0); }
+// 3.38.1: you asked for this run - a missing Playwright is a FAIL with what to do (it said "SKIP ... 0 failed")
+if (!chromium) {
+  console.log("FAIL: Playwright is not installed - it drives the browser that takes the timings. Install it once:\n"
+    + "  npm install -g playwright\n  npx playwright install chromium\n"
+    + "(not into the app's own folder while bitGen Studio runs - its files are locked: npm stops with EBUSY)");
+  console.log("\nRESULT: not run"); process.exit(1);
+}
 const ROOT = path.join(__dirname, "..");
 const URL_ = process.env.H3_URL || "http://127.0.0.1:8311/";
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; };
 const MIN = +arg("--minutes", 60), UHD = process.argv.includes("--uhd"), STRICT = process.argv.includes("--strict"), KEEP = process.argv.includes("--keep");
+const HEADED = process.argv.includes("--headed");   // 3.38.1: a visible window - the browser uses the graphics card as the app's window does
 const P = "zz_stress_" + MIN + (UHD ? "_uhd" : "");
 const S = require(path.join(ROOT, "lib", "stressProject.js"));
 const BUDGET = JSON.parse(fs.readFileSync(path.join(__dirname, "perf-budgets.json"), "utf8"));
@@ -52,11 +61,11 @@ async function run(MIN, P) {
   console.log(`media made in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   const saved = await api("/api/timelines/main", { tl: plan.tl, activate: true });
   if (!saved.j || saved.j.error) throw new Error("the timeline was not saved: " + JSON.stringify(saved.j).slice(0, 200));
-  const R = { version: require(path.join(ROOT, "package.json")).version, at: new Date().toISOString(), minutes: MIN, uhd: UHD, counts: plan.counts, json_kb: Math.round(JSON.stringify(plan.tl).length / 1024) };
+  const R = { version: require(path.join(ROOT, "package.json")).version, at: new Date().toISOString(), minutes: MIN, uhd: UHD, headed: HEADED, counts: plan.counts, json_kb: Math.round(JSON.stringify(plan.tl).length / 1024) };
   const sv = []; for (let i = 0; i < 3; i++) sv.push((await api("/api/timelines/main")).ms);
   const sp = []; for (let i = 0; i < 3; i++) sp.push((await api("/api/timelines/main", { tl: plan.tl, activate: true })).ms);
   R.server_get = stats(sv); R.server_post = stats(sp);
-  const b = await chromium.launch({ args: ["--enable-precise-memory-info", "--autoplay-policy=no-user-gesture-required"] });
+  const b = await chromium.launch({ headless: !HEADED, args: ["--enable-precise-memory-info", "--autoplay-policy=no-user-gesture-required"].concat(HEADED ? ["--ignore-gpu-blocklist", "--enable-gpu-rasterization"] : []) });
   const p = await b.newPage({ viewport: { width: 1800, height: 1100 } });
   const errs = []; p.on("pageerror", (e) => errs.push(String(e.message).slice(0, 200)));
   try {
@@ -123,7 +132,28 @@ const MEASURES = [
   ["play: long tasks (ms in 4 s)", (R) => R.play.longtask_ms, "play_longtask_ms"], ["play: frames a second", (R) => R.play.fps, "play_fps", "higher"],
   ["DOM elements in the layers", (R) => R.dom, "dom"], ["heap MB", (R) => R.heap_mb, "heap_mb"]];
 
+/** 3.38.1: before anything - is bitGen Studio running here, and is it the code on disk (an update needs a restart)? */
+async function preflight() {
+  const disk = require(path.join(ROOT, "package.json")).version;
+  let r = null;
+  try { r = await fetch(URL_ + "api/perf/info"); } catch (e) {
+    console.log(`FAIL: bitGen Studio is not running at ${URL_} - start it, wait until its window is open, then run this again`);
+    process.exit(1);
+  }
+  let j = null; try { j = await r.json(); } catch (e) { j = null; }
+  if (!r.ok || !j || !j.version) {
+    console.log(`FAIL: the bitGen Studio running at ${URL_} is older than the files here (${disk}) - quit it completely (its server too) and start it again`);
+    process.exit(1);
+  }
+  if (j.version !== disk) {
+    console.log(`FAIL: the running bitGen Studio is ${j.version} but the files here are ${disk} - quit it completely (its server too) and start it again`);
+    process.exit(1);
+  }
+  console.log(`bitGen Studio ${j.version} (running since ${j.started}) · ${HEADED ? "a visible browser window (the graphics card)" : "a headless browser (may not use the graphics card - try --headed)"}`);
+}
+
 (async () => {
+  await preflight();
   // a 1-minute project first (this machine's floor - a computer without a GPU plays even that slowly), then the stress one:
   // the GATE is what the long timeline ADDS (scale budgets - true on any machine); the absolute budgets are for a real PC
   const base = MIN > 1 ? await run(1, "zz_stress_1") : null;

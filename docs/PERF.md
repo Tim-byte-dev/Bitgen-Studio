@@ -1,4 +1,4 @@
-# bitGen Studio — performance: the stress project and the harness (3.38.0)
+# bitGen Studio — performance: the stress project and the harness (3.38.0, 3.38.1)
 
 EDITOR-GAP Round 3 item 1: "a stress project + performance harness; fix the worst bottlenecks it shows".
 
@@ -9,7 +9,11 @@ Ken Burns (101), **a title layer** (118 fades), **music + voice-over** (162), **
 **764 clips**, a 250 KB timeline. Its media (6 videos - two 4K with `--uhd` -, 3 pictures, 2 sounds) is made with ffmpeg.
 
 ## The harness (scripts/perf-harness.js)
-With the app running: `node scripts/perf-harness.js [--minutes 60] [--uhd] [--strict] [--keep]`. It builds a **1-minute**
+With the app running: `node scripts/perf-harness.js [--minutes 60] [--uhd] [--headed] [--strict] [--keep]`.
+It first checks bitGen Studio is running and is the version on disk (an update needs a restart - it says so); it needs
+Playwright once: `npm install -g playwright` and `npx playwright install chromium` (not into the app folder while the app
+runs - npm stops with EBUSY). `--headed` (3.38.1) measures in a visible window, which uses the graphics card like the app's
+own window - headless may not. It builds a **1-minute**
 project and the **stress** one in projects of their own, opens each in a browser and times what an editor feels: load,
 render the layers, save, draw one preview frame, seek (the frame ready), select a clip + its Properties, scroll, 4 s of
 playback (frames a second, long tasks), the server's GET / POST of the timeline, the elements drawn and the memory.
@@ -48,6 +52,23 @@ It prints a table and writes `perf/<version>-...json` (gitignored).
 | server GET / POST timeline | 9 / 23 ms | 3 / 4 ms | +6 / +19 | ≤ +100 / +150 |
 | playing: long tasks in 4 s | 3.2 s | 3.3 s | -0.1 s | ≤ +1.5 s |
 | elements in the layers / heap | 6,790 / 44 MB | 210 / 35 MB | | |
+
+## Tim's PC (3.38.0, headless, --uhd: two 4K sources) - 30 Nov 2026
+| measure | 60 min | 1 min | added by the length |
+|---|---:|---:|---:|
+| load | 173 ms | 31 ms | +142 |
+| render the layers | 67 ms | 9 ms | +58 |
+| draw one preview frame (p95) | 5.3 ms | 2.7 ms | +2.6 |
+| seek (frame ready) | 238 ms | 61 ms | +176 |
+| select + Properties | 3.6 ms | 2.4 ms | +1.2 |
+| scroll (to the next frame, p95) | 70 ms | 55 ms | +15 |
+| server GET / POST timeline | 3 / 4 ms | 1 / 3 ms | |
+| playing: frames a second / long tasks | 8.1 / 0 ms | 7.6 / 0 ms | ×1.07 |
+
+**What it says:** the length costs little now (0 over the scale budgets, no long tasks). Playback is ~8 frames a second even
+with ONE minute and no long tasks - not our JavaScript: decoding and drawing the frames (two 4K sources). It may be partly the
+headless test browser not using the graphics card - **run `--headed` next** (3.38.1) for the real figure before R3.2
+(WebCodecs: the browser's own decoder, frame-exact, several streams at once).
 
 ## Left for later
 - **Playback and drawing pictures** are the browser's own work (drawImage, video decode) - on a computer without a GPU

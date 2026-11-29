@@ -62,6 +62,18 @@ const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
     /function selectInPlace\(c\)/.test(cv) && /if \(!done && typeof renderTimeline === "function"\) renderTimeline\(\);/.test(cv) && /el\._clip = c;/.test(ix));
   check("tlrender.js: the render-bar list kept while playing, and a late frame marks its stretch in place (no re-cost of the whole timeline)",
     /TlCanvas\.state\.playing\) return cache\.list;/.test(tr) && /markSlow\(s\); clearTimeout\(note\.T\)/.test(tr) && !/cache\.key = ""; cache\.t = 0;/.test(tr));
+  /* ---- 3.38.1: the harness checks the app before a run; --headed; a missing Playwright is a FAIL with what to do */
+  const PI = require(path.join(ROOT, "routes", "perfInfo.js"));
+  const app2 = express(); PI.mount(app2);
+  const srv2 = await new Promise((r) => { const s2 = app2.listen(0, () => r(s2)); });
+  const info = await new Promise((r) => http.get({ port: srv2.address().port, path: "/api/perf/info" }, (res) => { let t = ""; res.on("data", (d) => { t += d; }); res.on("end", () => r(JSON.parse(t))); }));
+  srv2.close();
+  check("GET /api/perf/info: the version the server STARTED with (not the file read now), when, the big-body limit; mounted by routes/index.js",
+    info.version === require(path.join(ROOT, "package.json")).version && !isNaN(Date.parse(info.started)) && info.big_bodies === "64mb" && /require\("\.\/perfInfo"\)\.mount\(app\)/.test(RI));
+  const H1 = read("scripts", "perf-harness.js");
+  check("the harness: preflight - not running / an older server / a different version each say what to do; --headed; Playwright missing = FAIL + the two commands",
+    /await preflight\(\);/.test(H1) && /is not running at/.test(H1) && /quit it completely \(its server too\) and start it again/.test(H1) && /j\.version !== disk/.test(H1)
+    && /headless: !HEADED/.test(H1) && H1.includes("npm install -g play" + "wright") && /RESULT: not run"\); process\.exit\(1\)/.test(H1) && !H1.includes("SKIP: play" + "wright is not installed here"));
   /* ---- the harness's files */
   const bu = JSON.parse(read("scripts", "perf-budgets.json")), H = read("scripts", "perf-harness.js");
   const keys = ["load", "render", "save", "draw", "seek", "select", "scroll", "server_get", "server_post", "play_longtask_ms", "play_fps", "dom", "heap_mb"];

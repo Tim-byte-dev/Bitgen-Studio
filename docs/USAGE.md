@@ -11487,8 +11487,11 @@ change anything afterwards and ⚙ Compile renders exactly what the preview show
 (764 clips on 9 layers, 1,200 captions, markers - the same every time) in projects of their own, opens each in a browser
 and times loading, drawing the layers, saving, one preview frame, seeking, picking a clip, scrolling, 4 s of playback and
 the server. It prints a table - the hour, the minute and what the length adds - against `scripts/perf-budgets.json`, and
-keeps a report in `perf\`. `--uhd` makes two of the sources 4K; `--strict` fails when the length adds more than its budget;
-`--keep` leaves the projects to look at. The method and the numbers so far: `docs\PERF.md`.
+keeps a report in `perf\`. `--uhd` makes two of the sources 4K; `--headed` (3.38.1) measures in a visible window - it uses the
+graphics card as the app's own window does; `--strict` fails when the length adds more than its budget; `--keep` leaves the
+projects to look at. It first checks that bitGen Studio is running and is the version on disk (after an update: quit it
+completely and start it again). It needs Playwright once: `npm install -g playwright` then `npx playwright install chromium`
+(not into the app's folder while the app runs). The method and the numbers so far: `docs\PERF.md`.
 
 ## 🎞 Whole-video templates with clip slots (3.36.0)
 

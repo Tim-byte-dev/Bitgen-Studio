@@ -154,6 +154,7 @@ function mount(app) {
   require("./accounting").mount(app);   // 2.877.0: 📒 Accounts - journals, ledger, balance sheet, BAS (lib/accounting.js)
   require("./songTags").mount(app);    // 2.922.0: 🎶 a song file's title, lyrics and details from its tags (lib/songTags.js)
   require("./layoutRescue").mount(app); // 2.891.0: the dockers reset with a backup - the page's whole storage comes along (lib/layoutRescue.js)
+  require("./perfInfo").mount(app);     // 3.38.1: the running server's version (scripts/perf-harness.js checks it before a run)
   require("./bigBodies").mount(app);    // 3.38.0: a whole timeline (save, ⚙ Compile, captions) past 100 KB - an hour's edit was refused (413)
   app.use(express.json());
   require("./podInv").mount(app);     // 2.787.0: each pod's inventory + its files as "<pod>/<file>" in /api/comfymodels (lib/podInv.js) - before remoteModels
