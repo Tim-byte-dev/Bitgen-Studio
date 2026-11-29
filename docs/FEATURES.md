@@ -810,6 +810,8 @@ A full video editor: a preview canvas with layers, editing tools, colour, sound,
 - **Captions from speech** — everything that speaks is transcribed locally and placed where each clip sits. *Where:* the timeline's Captions button. *Since:* 2.406.0
 - **Edit and style captions** — times, words, font, size, colour, outline or box, position. *Where:* the Captions dialog. *Since:* 2.406.0
 - **Burn in or .srt** — burned into the movie and / or an .srt beside it. *Where:* the Captions dialog. *Since:* 2.406.0
+- **Animated captions** — word by word, timed to the speech: the word being said lit up, a karaoke fill, the word popping bigger, the words appearing as they are said, or one word at a time; in capitals if you like. A caption typed by hand animates too. *Where:* the Captions dialog → Style. *Since:* 3.21.0
+- **Caption presets** — twelve ready-made looks (Classic, Highlight, Karaoke, Pop, Word by word, One word, Boxed, Neon, Minimal, Subtitle band, Comic, Glow); change anything after. *Where:* the Captions dialog → Style → Preset. *Since:* 3.21.0
 - **Edit by transcript** — choose words, cut them or keep only them; remove pauses and filler words. *Where:* the timeline's Transcript button. *Since:* 2.408.0
 - **Transcript scope** — this clip, its layer or the whole sequence. *Where:* the Transcript dialog. *Since:* 2.414.0
 - **Scene cuts** — split a clip where its shots change, or drop markers there. *Where:* the Transcript dialog. *Since:* 2.408.0

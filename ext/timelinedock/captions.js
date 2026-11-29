@@ -17,7 +17,8 @@
   function log(t) { if (typeof logLine === "function") logLine("[captions] " + t); }
   function ready() { try { return !!(window.TlCanvas && TlCanvas.onComp && window.TlDlg); } catch (e) { return false; } }
   var STYLE = { font: "Arial", size: 5.5, color: "#ffffff", outline: 2.5, outline_color: "#000000", box: false,
-                box_color: "#000000", box_opacity: 0.6, position: "bottom", margin: 6, bold: true };
+                box_color: "#000000", box_opacity: 0.6, position: "bottom", margin: 6, bold: true,
+                anim: "none", hi_color: "#ffe600", uppercase: false };
   var FONTS = ["Arial", "Helvetica", "Verdana", "Trebuchet MS", "Georgia", "Times New Roman", "Courier New", "Impact"];
   var dlg = null, info = null, busy = false;
 
@@ -55,26 +56,63 @@
     });
     return out;
   }
+  // 3.21.0: the words laid out on lines (the same wrap as before, word by word so each can animate)
+  function layout(g, ws, st, maxW) {
+    var lines = [], cur = null, sp = g.measureText(" ").width;
+    ws.forEach(function (w, i) {
+      var txt = CA() ? CA().shown(w.w, st) : w.w, wd = g.measureText(txt).width;
+      if (!cur || w.br || (cur.items.length && cur.w + sp + wd > maxW)) { cur = { items: [], w: 0 }; lines.push(cur); }
+      cur.items.push({ i: i, txt: txt, x: cur.items.length ? cur.w + sp : 0, wd: wd });
+      cur.w = cur.items.length > 1 ? cur.w + sp + wd : wd;
+    });
+    return lines;
+  }
+  function CA() { return window.H3CapAnim || null; }
+  function word(g, st, txt, x, y, ol, fill) {
+    if (!st.box && ol > 0) { g.strokeStyle = st.outline_color; g.lineWidth = ol * 2; g.strokeText(txt, x, y); }
+    g.fillStyle = fill; g.fillText(txt, x, y);
+  }
   function paint(g, t, dim) {
     var q = cueAt(t); if (!q) return;
-    var st = Object.assign({}, STYLE, tl.captions.style || {}), W = dim.W, H = dim.H;
+    var st = Object.assign({}, STYLE, tl.captions.style || {}), W = dim.W, H = dim.H, A = CA();
+    var anim = A && st.anim && st.anim !== "none" ? st.anim : "none";
     var size = Math.max(8, Math.round(H * Math.max(1, Math.min(20, +st.size || 5.5)) / 100));
     var ol = Math.max(0, Math.min(20, +st.outline)) * H / 1080, mV = Math.round(H * Math.max(0, Math.min(40, +st.margin)) / 100), mL = Math.round(W * 0.06);
     g.save();
     g.font = (st.bold !== false ? "bold " : "") + size + "px \"" + st.font + "\", Arial, sans-serif";
-    g.textAlign = "center"; g.textBaseline = "alphabetic"; g.lineJoin = "round";
-    var lines = wrap(g, q.text, W - 2 * mL), lh = size * 1.15, total = lh * lines.length;
+    g.textAlign = "left"; g.textBaseline = "alphabetic"; g.lineJoin = "round";
+    var ws = A ? A.words(q) : String(q.text).split(/\s+/).filter(Boolean).map(function (w) { return { s: q.start, e: q.end, w: w }; });
+    var k = A ? A.wordAt(ws, t) : -1, hi = st.hi_color || "#ffe600";
+    if (anim === "single") ws = k >= 0 ? [ws[k]] : [];
+    if (!ws.length) { g.restore(); return; }
+    var lines = layout(g, ws, st, W - 2 * mL), lh = size * 1.15, total = lh * lines.length;
     var y0 = st.position === "top" ? mV + size * 0.9 : st.position === "middle" ? (H - total) / 2 + size * 0.9 : H - mV - total + size * 0.9;
-    lines.forEach(function (ln, i) {
-      var y = y0 + i * lh, w = g.measureText(ln).width;
+    lines.forEach(function (ln, li) {
+      var y = y0 + li * lh, x0 = W / 2 - ln.w / 2;
       if (st.box) {
         var pad = size * 0.18;
         g.fillStyle = hexA(st.box_color, Math.max(0, Math.min(1, +st.box_opacity)));
-        g.fillRect(W / 2 - w / 2 - pad, y - size * 0.9 - pad, w + 2 * pad, size * 1.15 + 2 * pad);
-      } else if (ol > 0) {
-        g.strokeStyle = st.outline_color; g.lineWidth = ol * 2; g.strokeText(ln, W / 2, y);
+        g.fillRect(x0 - pad, y - size * 0.9 - pad, ln.w + 2 * pad, size * 1.15 + 2 * pad);
       }
-      g.fillStyle = st.color; g.fillText(ln, W / 2, y);
+      ln.items.forEach(function (it) {
+        var x = x0 + it.x, at = anim === "single" ? k : it.i;   // the word's index in the cue
+        if (anim === "reveal" && at > k) return;
+        if (anim === "karaoke") {
+          var f = at < k ? 1 : at > k ? 0 : A.fillOf(A.words(q), k, t, q.end);
+          word(g, st, it.txt, x, y, ol, st.color);
+          if (f > 0) { g.save(); g.beginPath(); g.rect(x - ol, y - size * 1.2, (it.wd + 2 * ol) * f, size * 1.6); g.clip(); g.fillStyle = hi; g.fillText(it.txt, x, y); g.restore(); }
+          return;
+        }
+        if ((anim === "highlight" || anim === "pop") && at === k) {
+          if (anim === "pop") {
+            var cx = x + it.wd / 2, cy = y - size * 0.35;
+            g.save(); g.translate(cx, cy); g.scale(A.POP, A.POP); g.translate(-cx, -cy);
+            word(g, st, it.txt, x, y, ol, hi); g.restore();
+          } else word(g, st, it.txt, x, y, ol, hi);
+          return;
+        }
+        word(g, st, it.txt, x, y, ol, st.color);
+      });
     });
     g.restore();
   }
@@ -124,9 +162,14 @@
     Array.prototype.forEach.call(L.querySelectorAll("input[data-k]"), function (el) {
       el.addEventListener("keydown", function (e) { e.stopPropagation(); });
       el.addEventListener("change", function () {
-        var i = +el.closest("[data-i]").dataset.i, q = c.cues[i], k = el.dataset.k;
+        var i = +el.closest("[data-i]").dataset.i, q = c.cues[i], k = el.dataset.k, a0 = q.start, b0 = q.end;
         q[k] = k === "text" ? el.value : Math.max(0, +el.value || 0);
         if (q.end <= q.start) q.end = +(q.start + 0.5).toFixed(2);
+        // 3.21.0: the words' own times move (and stretch) with the caption
+        if (k !== "text" && Array.isArray(q.words) && b0 > a0) {
+          var m = function (v) { return +(q.start + (v - a0) * (q.end - q.start) / (b0 - a0)).toFixed(3); };
+          q.words = q.words.map(function (w) { return { s: m(w.s), e: m(w.e), w: w.w }; });
+        }
         c.cues.sort(function (a, b) { return a.start - b.start; });
         save(); if (k !== "text") paintList();
       });
@@ -145,6 +188,11 @@
       + '<div class="fx-dim" id="tcapMsg">' + (info && info.asr && !info.asr.installed ? "Speech-to-text (faster-whisper) is not installed yet - Settings → Audio installs it." : "") + "</div>"
       + '<fieldset><legend><span id="tcapCount"></span> <button class="ghost" type="button" id="tcapAdd" title="A new caption at the position marker">＋</button></legend><div id="tcapList" style="max-height:30vh;overflow:auto"></div></fieldset>'
       + "<fieldset><legend>Style</legend>"
+      + (CA() ? '<div class="fx-row"><select id="tcapPreset" title="A ready-made look (it sets the style below - change anything after)"><option value="">Preset…</option>'
+        + CA().PRESETS.map(function (p) { return '<option value="' + p.id + '">' + esc(p.label) + "</option>"; }).join("") + "</select>"
+        + '<select id="tcapAnim" title="How the words come in - timed to the speech (a caption typed by hand shares its time out over its words)">' + opt(CA().ANIMS, st.anim || "none") + "</select>"
+        + '<input type="color" id="tcapHi" value="' + esc(st.hi_color || "#ffe600") + '" title="The colour of the word being said (highlight, karaoke, pop)">'
+        + '<label title="Show the words in capitals (the .srt keeps them as typed)"><input type="checkbox" id="tcapUp"' + (st.uppercase ? " checked" : "") + "> AA</label></div>" : "")
       + '<div class="fx-row"><select id="tcapFont">' + opt(FONTS.concat(FONTS.indexOf(st.font) < 0 ? [st.font] : []), st.font) + "</select>"
       + '<label>size <input type="number" id="tcapSize" min="1" max="20" step="0.5" value="' + st.size + '" style="width:54px">%</label>'
       + '<input type="color" id="tcapColor" value="' + esc(st.color) + '" title="Text colour">'
@@ -170,9 +218,16 @@
       Object.assign(c.style, { font: $("tcapFont").value, size: +$("tcapSize").value || 5.5, color: $("tcapColor").value, bold: $("tcapBold").checked,
         outline: Math.max(0, +$("tcapOl").value || 0), outline_color: $("tcapOlC").value, box: $("tcapBox").checked, box_color: $("tcapBoxC").value,
         box_opacity: Math.max(0, Math.min(1, (+$("tcapBoxO").value || 0) / 100)), position: $("tcapPos").value, margin: Math.max(0, +$("tcapMargin").value || 0) });
+      if ($("tcapAnim")) Object.assign(c.style, { anim: $("tcapAnim").value, hi_color: $("tcapHi").value, uppercase: $("tcapUp").checked });
       save();
     };
-    ["tcapFont", "tcapSize", "tcapColor", "tcapBold", "tcapOl", "tcapOlC", "tcapBox", "tcapBoxC", "tcapBoxO", "tcapPos", "tcapMargin"].forEach(function (id) {
+    if ($("tcapPreset")) $("tcapPreset").onchange = function () {
+      var p = CA().preset($("tcapPreset").value); if (!p) return;
+      Object.assign(c.style, p.style); save(); paintDlg();
+      log("Captions: the " + p.label + " look");
+    };
+    ["tcapFont", "tcapSize", "tcapColor", "tcapBold", "tcapOl", "tcapOlC", "tcapBox", "tcapBoxC", "tcapBoxO", "tcapPos", "tcapMargin"]
+      .concat($("tcapAnim") ? ["tcapAnim", "tcapHi", "tcapUp"] : []).forEach(function (id) {
       $(id).addEventListener("input", sty); $(id).addEventListener("change", sty);
       $(id).addEventListener("keydown", function (e) { e.stopPropagation(); });
     });

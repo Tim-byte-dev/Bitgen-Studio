@@ -7,7 +7,19 @@ captions = {cues: [{start, end, text}], style: {font, size (% of the picture's h
             margin (% of the height), bold}, burn: bool, srt: bool}
 ass(captions, w, h) -> the ASS text (libass, ffmpeg's subtitles filter); srt(cues) -> the SubRip text.
 The page's canvas draws the same cues with the same numbers (ext/timelinedock/captions.js), scaled to the preview.
+
+3.21.0 ANIMATED captions (docs/EDITOR-GAP.md R1.1): style.anim = none | highlight | karaoke | pop | reveal | single,
+style.hi_color, style.uppercase; a cue may carry words: [{s, e, w}]. _words() is static/capanim.js words() line for line
+(the word times when they match the text, else the cue's time shared out by word length), so the burned-in captions
+animate exactly as the canvas shows them:
+  karaoke    one event, \\kf per word (SecondaryColour = the text colour, PrimaryColour = hi_color - the fill)
+  highlight  one event per word: the word being said in hi_color      pop  the same, \\fscx115\\fscy115 as well
+  reveal     one event per word: the words still to come invisible (\\alpha&HFF&) so the line never moves
+  single     one event per word, that word alone
 """
+
+POP = 115   # % - static/capanim.js POP (1.15)
+ANIMS = ("none", "highlight", "karaoke", "pop", "reveal", "single")
 
 
 def _t_ass(t):
@@ -46,6 +58,97 @@ def _esc(text):
     return str(text or "").replace("\\", "\\\\").replace("{", "(").replace("}", ")").replace("\r", "").replace("\n", "\\N")
 
 
+def _words(c):
+    """static/capanim.js words(): [{s, e, w, br}]"""
+    a = float(c.get("start") or 0)
+    b = max(a + 0.05, float(c.get("end") or a + 0.05))
+    toks = []
+    for p, para in enumerate(str(c.get("text") or "").split("\n")):
+        for k, w in enumerate(para.split()):
+            toks.append({"w": w, "br": p > 0 and k == 0})
+    if not toks:
+        return []
+    ws = c.get("words") if isinstance(c.get("words"), list) else []
+
+    def ok(x, t):
+        try:
+            return isinstance(x, dict) and str(x.get("w")) == t["w"] and float(x.get("s")) == float(x.get("s")) \
+                and float(x.get("e")) == float(x.get("e"))
+        except (TypeError, ValueError):
+            return False
+    if len(ws) == len(toks) and all(ok(x, t) for x, t in zip(ws, toks)):
+        out, prev = [], a
+        for x, t in zip(ws, toks):
+            st = min(b, max(prev, a, float(x["s"])))
+            en = min(b, max(st, float(x["e"])))
+            prev = st
+            out.append({"s": st, "e": en, "w": t["w"], "br": t["br"]})
+        return out
+    total = sum(len(t["w"]) + 1 for t in toks)
+    out, at = [], a
+    for t in toks:
+        d = (b - a) * (len(t["w"]) + 1) / total
+        out.append({"s": at, "e": at + d, "w": t["w"], "br": t["br"]})
+        at += d
+    return out
+
+
+def _line(ws, up, fmt):
+    """the words joined back into a line (\\N where the text broke), each through fmt(i, escaped word)"""
+    parts = []
+    for i, x in enumerate(ws):
+        w = _esc(x["w"].upper() if up else x["w"])
+        if i:
+            parts.append("\\N" if x["br"] else " ")
+        parts.append(fmt(i, w))
+    return "".join(parts)
+
+
+def events(c, st):
+    """[(start, end, style, text)] for one cue - one line, or one per word when it animates"""
+    anim = st.get("anim") if st.get("anim") in ANIMS else "none"
+    up = bool(st.get("uppercase"))
+    ws = _words(c) if anim != "none" else []
+    if not ws:
+        text = c["text"].upper() if up else c["text"]
+        return [(c["start"], c["end"], "Cap", _esc(text))]
+    hi = _bgr(st.get("hi_color") or "#ffe600")
+    if anim == "karaoke":
+        lead = max(0, int(round((ws[0]["s"] - c["start"]) * 100)))
+        out, spent = ("{\\k%d}" % lead) if lead else "", lead
+
+        def fmt(i, w):
+            nonlocal spent
+            nxt = ws[i + 1]["s"] if i + 1 < len(ws) else c["end"]
+            cs = max(1, int(round((nxt - c["start"]) * 100)) - spent)
+            spent += cs
+            return "{\\kf%d}%s" % (cs, w)
+        return [(c["start"], c["end"], "CapK", out + _line(ws, up, fmt))]
+    ev = []
+    if ws[0]["s"] > c["start"] + 0.005 and anim in ("highlight", "pop"):   # before the first word: the plain line
+        ev.append((c["start"], ws[0]["s"], "Cap", _line(ws, up, lambda i, w: w)))
+    for k, x in enumerate(ws):
+        a = x["s"]
+        b = ws[k + 1]["s"] if k + 1 < len(ws) else c["end"]
+        if b - a < 0.005:
+            continue
+        if anim == "single":
+            text = _esc(x["w"].upper() if up else x["w"])
+        elif anim == "reveal":
+            text = _line(ws, up, lambda i, w, k=k: w if i <= k else "{\\alpha&HFF&}" + w + "{\\alpha&H00&}")
+        elif anim == "pop":
+            text = _line(ws, up, lambda i, w, k=k: ("{\\c%s\\fscx%d\\fscy%d}%s{\\r}" % (_c(hi), POP, POP, w)) if i == k else w)
+        else:
+            text = _line(ws, up, lambda i, w, k=k: ("{\\c%s}%s{\\r}" % (_c(hi), w)) if i == k else w)
+        ev.append((a, b, "Cap", text))
+    return ev
+
+
+def _c(bgr):
+    """&HAABBGGRR -> the \\c form &HBBGGRR&"""
+    return "&H" + bgr[4:] + "&"
+
+
 def ass(captions, w, h):
     st = (captions or {}).get("style") or {}
     w, h = int(w or 1920), int(h or 1080)
@@ -63,14 +166,19 @@ def ass(captions, w, h):
              + ("-1" if st.get("bold", True) else "0") + ",0,0,0,100,100,0,0,"
              + ("3" if box else "1") + f",{(size * 0.18 if box else outline):.1f},{0 if box else outline * 0.4:.1f},"
              + f"{align},{int(w * 0.06)},{int(w * 0.06)},{margin},1")
+    # 3.21.0: the karaoke style - it fills from SecondaryColour (the text) to PrimaryColour (hi_color)
+    kst = style.replace("Style: Cap,", "Style: CapK,", 1).replace(
+        "," + _bgr(st.get("color") or "#ffffff") + ",&H000000FF,",
+        "," + _bgr(st.get("hi_color") or "#ffe600") + "," + _bgr(st.get("color") or "#ffffff") + ",", 1)
     lines = ["[Script Info]", "ScriptType: v4.00+", f"PlayResX: {w}", f"PlayResY: {h}", "WrapStyle: 0",
              "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
              "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
              "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, "
-             "MarginR, MarginV, Encoding", style, "", "[Events]",
+             "MarginR, MarginV, Encoding", style, kst, "", "[Events]",
              "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"]
     for c in cues(captions):
-        lines.append(f"Dialogue: 0,{_t_ass(c['start'])},{_t_ass(c['end'])},Cap,,0,0,0,,{_esc(c['text'])}")
+        for a, b, sty, text in events(c, st):
+            lines.append(f"Dialogue: 0,{_t_ass(a)},{_t_ass(b)},{sty},,0,0,0,,{text}")
     return "\n".join(lines) + "\n"
 
 
@@ -83,7 +191,7 @@ def cues(captions):
             continue
         t = str(c.get("text") or "").strip()
         if t and b > a:
-            out.append({"start": a, "end": b, "text": t})
+            out.append({"start": a, "end": b, "text": t, "words": c.get("words") if isinstance(c.get("words"), list) else None})
     out.sort(key=lambda c: c["start"])
     return out
 

@@ -810,6 +810,8 @@ bitGen Studio 是一款本地離線的 AI 影片與影像工作室：無需帳�
 - **由語音生成字幕** — 所有有人聲的內容都在本地轉錄，並放在各片段所在的位置。 *Where:* 時間軸的 Captions 按鈕. *Since:* 2.406.0
 - **編輯字幕及其樣式** — 時間、文字、字型、字號、顏色、描邊或底框、位置。 *Where:* Captions 對話方塊. *Since:* 2.406.0
 - **燒錄或 .srt** — 燒錄進影片，和 / 或在旁邊生成 .srt。 *Where:* Captions 對話方塊. *Since:* 2.406.0
+- **動畫字幕** — 依語音逐字顯示：強調正在說的詞、卡拉OK式填色、詞語放大彈出、隨說隨現、一次一個詞；可全部大寫。手動輸入的字幕也會動畫。 *Where:* Captions 對話框 → Style。 *Since:* 3.21.0
+- **字幕預設** — 12 種現成樣式（Classic、Highlight、Karaoke、Pop、Word by word、One word、Boxed、Neon、Minimal、Subtitle band、Comic、Glow），套用後可隨意修改。 *Where:* Captions 對話框 → Style → Preset。 *Since:* 3.21.0
 - **基於文字稿編輯** — 選擇詞語，將其剪掉或只保留它們；刪除停頓和填充詞。 *Where:* 時間軸的 Transcript 按鈕. *Since:* 2.408.0
 - **文字稿範圍** — 目前片段、其所在圖層或整個序列。 *Where:* Transcript 對話方塊. *Since:* 2.414.0
 - **場景切換點** — 在鏡頭切換處分割片段，或在那裡放置標記。 *Where:* Transcript 對話方塊. *Since:* 2.408.0

@@ -762,7 +762,12 @@ The timeline's **💬** opens the Captions dialog.
 2. Edit them: the start and end times, the words, **＋** a caption at the position marker, **✕** to remove one, **▶** to
    jump there.
 3. **Style**: font, size (% of the picture's height), colour, bold, an outline or a **box** behind the words (colour and
-   opacity), bottom / middle / top and the margin.
+   opacity), bottom / middle / top and the margin. **Preset…** picks one of twelve ready-made looks (Classic, Highlight,
+   Karaoke fill, Pop, Word by word, One word, Boxed, Neon, Minimal, Subtitle band, Comic, Glow) - change anything after.
+   **Animation** (3.21.0) brings the words in as they are said: *Highlight the word* (in the colour beside it), *Karaoke
+   fill*, *Pop the word* (lit and a little bigger), *Word by word* (they appear) or *One word at a time*. **AA** shows the
+   words in capitals (the `.srt` keeps them as typed). Captions made ✨ From speech keep each word's own time; one you
+   typed or changed shares its time out over its words, and moving a caption's times moves its words with it.
 4. **Output**: *burn into the movie* and / or *.srt beside it* (the movie's name with `.srt` - players and YouTube take it
    as a subtitle track). **⬇ .srt** downloads them now. Untick *on* to keep them without using them.
 
