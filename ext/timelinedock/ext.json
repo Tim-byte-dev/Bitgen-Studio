@@ -10,6 +10,7 @@
     "stabilise.js",
     "tlfocus.js",
     "retimesound.js",
+    "tlcodec.js",
     "canvas.js",
     "tlctx.js",
     "stagedock.js",

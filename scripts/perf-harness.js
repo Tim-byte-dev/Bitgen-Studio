@@ -9,6 +9,9 @@
 // Prints a table (and the budgets each is held to - scripts/perf-budgets.json), writes perf/<version>-<stamp>.json.
 //   node scripts/perf-harness.js [--minutes 60] [--uhd] [--headed] [--strict] [--keep]
 //   --headed: a visible browser window (3.38.1) - uses the graphics card like the app's own window (headless may not)
+//   --decoder off | on | play (3.39.0 - ext/timelinedock/tlcodec.js): on (the default, as the app) = 🎞 the frame-exact
+//     WebCodecs decoder draws the still pictures (seeks), the <video> elements play; play = the decoder plays too; off = the
+//     <video> elements only. Run them to compare: seeks (exact), new pictures a second while playing
 //   Before a run it checks bitGen Studio is running and is the code on disk (GET /api/perf/info - routes/perfInfo.js)
 //   --strict: exit 1 when a number is over its budget (the gate) · --keep: leave the stress project (to look at it)
 // Against the running app (H3_URL, default :8311).
@@ -32,7 +35,8 @@ const ROOT = path.join(__dirname, "..");
 const URL_ = process.env.H3_URL || "http://127.0.0.1:8311/";
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; };
 const MIN = +arg("--minutes", 60), UHD = process.argv.includes("--uhd"), STRICT = process.argv.includes("--strict"), KEEP = process.argv.includes("--keep");
-const HEADED = process.argv.includes("--headed");   // 3.38.1: a visible window - the browser uses the graphics card as the app's window does
+const HEADED = process.argv.includes("--headed");
+const DECODER = ({ off: "off", play: "play" })[arg("--decoder", "on")] || "on";   // 3.39.0   // 3.38.1: a visible window - the browser uses the graphics card as the app's window does
 const P = "zz_stress_" + MIN + (UHD ? "_uhd" : "");
 const S = require(path.join(ROOT, "lib", "stressProject.js"));
 const BUDGET = JSON.parse(fs.readFileSync(path.join(__dirname, "perf-budgets.json"), "utf8"));
@@ -68,6 +72,7 @@ async function run(MIN, P) {
   const b = await chromium.launch({ headless: !HEADED, args: ["--enable-precise-memory-info", "--autoplay-policy=no-user-gesture-required"].concat(HEADED ? ["--ignore-gpu-blocklist", "--enable-gpu-rasterization"] : []) });
   const p = await b.newPage({ viewport: { width: 1800, height: 1100 } });
   const errs = []; p.on("pageerror", (e) => errs.push(String(e.message).slice(0, 200)));
+  await p.addInitScript((m) => { try { localStorage.setItem("h3.codec", m); } catch (e) { /* first visit */ } }, { off: "0", on: "1", play: "play" }[DECODER]);
   try {
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => window.TlCanvas && typeof tlSwitch === "function" && typeof renderTimeline === "function", null, { timeout: 60000 });
@@ -85,16 +90,21 @@ async function run(MIN, P) {
       out.save = time(() => tlSave(), 5);
       const T = tlTotalSeconds();
       out.draw = time((i) => { TlCanvas.go((i * 97.3) % T); TlCanvas.draw(); }, 30);
-      // seek: the preview showing a new place - the V1 video at that time decoded and drawn
-      const sk = [];
+      // seek: the preview showing a new place - the V1 picture at that time decoded and drawn (3.39.0: 🎞 the decoder's exact
+      // frame when it draws the clip, else the <video> element seeked and ready)
+      const sk = []; out.seek_exact = 0; out.seek_codec = 0;
       for (let i = 0; i < 8; i++) {
         const t = ((i + 1) * 431.7) % T, t0 = performance.now();
         TlCanvas.go(t); TlCanvas.draw();
         const c = tl.video.find((x) => x.start <= t && t < x.start + (x.out - x.in));
+        const dec = !!(c && TlCanvas.codecOk && TlCanvas.codecOk(c));
         await new Promise((res) => { const until = performance.now() + 5000; (function w() {
+          // the canvas repaints itself when the decoded picture arrives - only its exact frame is waited for
+          if (dec) { const inf = window.TlCodec && TlCodec.info(c); if ((inf && inf.exact) || performance.now() > until) return res(); requestAnimationFrame(w); return; }
           let bx = null; try { bx = c && TlCanvas.box(c, "v1", t); } catch (e) { bx = null; }
           const v = bx && bx.src; if (!v || (v.readyState >= 2 && !v.seeking) || performance.now() > until) return res(); requestAnimationFrame(w); })(); });
         sk.push(performance.now() - t0);
+        if (dec) { out.seek_codec++; if (TlCodec.info(c) && TlCodec.info(c).exact) out.seek_exact++; }
       }
       out.seek = st(sk);
       out.select = time((i) => { const c = tl.video[(i * 17) % tl.video.length]; TlCanvas.select(c, TlCanvas.layerOf(c)); TlCanvas.paintProps(); }, 10);
@@ -107,14 +117,20 @@ async function run(MIN, P) {
       const longs = []; let po = null;
       try { po = new PerformanceObserver((list) => list.getEntries().forEach((e) => longs.push(e.duration))); po.observe({ entryTypes: ["longtask"] }); } catch (e) { po = null; }
       TlCanvas.go(Math.min(600, T / 3)); TlCanvas.draw();
-      const gaps = []; let last = performance.now();
+      const gaps = []; let last = performance.now(), pics = 0, prev = null;
+      // 3.39.0: NEW PICTURES a second - the V1 clip's picture changing (the frame rate alone counts repaints of a stale picture)
+      const picOf = () => { const t = TlCanvas.state.t, c = tl.video.find((x) => x.start <= t && t < x.start + (x.out - x.in)); if (!c) return null;
+        if (TlCanvas.codecOk && TlCanvas.codecOk(c)) { const inf = TlCodec.info(c); return inf ? c.name + "@" + inf.last : null; }
+        let bx = null; try { bx = TlCanvas.box(c, "v1", t); } catch (e) { bx = null; } const v = bx && bx.src; return v && v.readyState >= 2 ? c.name + "@" + Math.round(v.currentTime * 30) : null; };
       TlCanvas.play(1);
-      await new Promise((res) => { const until = performance.now() + 4000; (function f() { const n = performance.now(); gaps.push(n - last); last = n; if (n < until) requestAnimationFrame(f); else res(); })(); });
+      await new Promise((res) => { const until = performance.now() + 4000; (function f() { const n = performance.now(); gaps.push(n - last); last = n;
+        const pc = picOf(); if (pc && pc !== prev) { pics++; prev = pc; } if (n < until) requestAnimationFrame(f); else res(); })(); });
       TlCanvas.pause();
       if (po) po.disconnect();
       const g = gaps.slice(1);
-      out.play = { fps: +(g.length / (g.reduce((s, x) => s + x, 0) / 1000)).toFixed(1), over50: g.filter((x) => x > 50).length, frames: g.length, worst: +Math.max.apply(null, g).toFixed(1),
+      out.play = { pics: +(pics / 4).toFixed(1), fps: +(g.length / (g.reduce((s, x) => s + x, 0) / 1000)).toFixed(1), over50: g.filter((x) => x > 50).length, frames: g.length, worst: +Math.max.apply(null, g).toFixed(1),
                    longtasks: longs.length, longtask_ms: Math.round(longs.reduce((s, x) => s + x, 0)) };
+      out.decoder = window.TlCodec ? Object.assign({ on: TlCodec.on() }, TlCodec.stats()) : { on: false };
       out.heap_mb = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null;
       return out;
     }));
@@ -130,6 +146,7 @@ const MEASURES = [
   ["draw (one preview frame) p95", (R) => R.draw.p95, "draw"], ["seek (frame ready) p50", (R) => R.seek.p50, "seek"], ["select + Properties p50", (R) => R.select.p50, "select"],
   ["scroll (to the next frame) p95", (R) => R.scroll.p95, "scroll"], ["server GET timeline p50", (R) => R.server_get.p50, "server_get"], ["server POST timeline p50", (R) => R.server_post.p50, "server_post"],
   ["play: long tasks (ms in 4 s)", (R) => R.play.longtask_ms, "play_longtask_ms"], ["play: frames a second", (R) => R.play.fps, "play_fps", "higher"],
+  ["play: new pictures a second (V1)", (R) => R.play.pics, "play_pics", "higher"],
   ["DOM elements in the layers", (R) => R.dom, "dom"], ["heap MB", (R) => R.heap_mb, "heap_mb"]];
 
 /** 3.38.1: before anything - is bitGen Studio running here, and is it the code on disk (an update needs a restart)? */
@@ -149,7 +166,8 @@ async function preflight() {
     console.log(`FAIL: the running bitGen Studio is ${j.version} but the files here are ${disk} - quit it completely (its server too) and start it again`);
     process.exit(1);
   }
-  console.log(`bitGen Studio ${j.version} (running since ${j.started}) · ${HEADED ? "a visible browser window (the graphics card)" : "a headless browser (may not use the graphics card - try --headed)"}`);
+  console.log(`bitGen Studio ${j.version} (running since ${j.started}) · ${HEADED ? "a visible browser window (the graphics card)" : "a headless browser (may not use the graphics card - try --headed)"}`
+    + ` · decoder ${{ on: "🎞 WebCodecs for still pictures, <video> playing (--decoder play / off)", play: "🎞 WebCodecs for still pictures AND playing", off: "off: the <video> elements" }[DECODER]}`);
 }
 
 (async () => {
@@ -175,6 +193,10 @@ async function preflight() {
   }
   console.log(`\nplaying ${MIN} min: ${R.play.frames} frames in 4 s, worst gap ${R.play.worst} ms, ${R.play.longtasks} long tasks; page errors: ${R.page_errors.length + (base ? base.page_errors.length : 0)}`);
   if (R.page_errors.length) { over++; console.log("page errors: " + R.page_errors.join(" | ")); }
+  // 3.39.0: what drew the clips' pictures
+  const D = R.decoder || {};
+  console.log(DECODER === "off" || !D.on ? "decoder: off - the <video> elements drew the pictures"
+    : `decoder: 🎞 WebCodecs (${DECODER === "play" ? "still pictures + playing" : "still pictures; the <video> elements played"}) - ${D.ready} of ${D.files} file(s) decoded here${D.fallback ? ", " + D.fallback + " through the <video> element" : ""}; seeks on the exact frame ${R.seek_exact} of ${R.seek_codec}`);
   fs.mkdirSync(path.join(ROOT, "perf"), { recursive: true });
   const f = path.join(ROOT, "perf", `${R.version}-${MIN}min${UHD ? "-uhd" : ""}-${R.at.replace(/[:.]/g, "-")}.json`);
   fs.writeFileSync(f, JSON.stringify({ stress: R, base }, null, 1));

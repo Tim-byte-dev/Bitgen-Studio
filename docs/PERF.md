@@ -70,6 +70,32 @@ with ONE minute and no long tasks - not our JavaScript: decoding and drawing the
 headless test browser not using the graphics card - **run `--headed` next** (3.38.1) for the real figure before R3.2
 (WebCodecs: the browser's own decoder, frame-exact, several streams at once).
 
+## 🎞 Frame-exact preview: WebCodecs (3.39.0, EDITOR-GAP R3.2)
+The still picture of an MP4 / MOV clip now comes from the browser's VideoDecoder: `static/mp4demux.js` reads only the file's
+index (the moov box, by byte ranges - the first 256 KB in one request holds it for a file written for streaming), and
+`ext/timelinedock/tlcodec.js` decodes from the keyframe before t to the frame at t, with a few frames past it for stepping.
+Playing stays on the `<video>` elements unless 🎞▶ (`--decoder play`).
+
+**Proven here** (scripts/test-codec-ui.js, a video whose frames show their own number): 19 seeks out of 19 on the exact
+frame - forwards, backwards, across keyframes, B-frames, the last frame; the harness: 8 of 8 seeks exact on the stress media.
+
+**What the container showed** (2 cores, no GPU - software decoding, so only the direction counts):
+| | `<video>` | 🎞 decoder |
+|---|---:|---:|
+| 30 frames of the 4K stress source decoded (low-latency mode on / off) | | 939 / 237 ms - so it is OFF |
+| seek, a file already opened (the stress project) | ~330 ms | ~240 ms |
+| seek p50 in the harness (2-minute --uhd: files opened as met, 4K) | 326 ms | 410 - 600 ms (always the exact frame) |
+| 1.5 s of playing, 448x252 test clip: new pictures | 38 - 44 | 41 - 42 (🎞▶) |
+
+Fixed on the way: the decoder's pictures are bounded (Chromium's decoders hand them out from a small pool and STALL while
+too many are held); ▶ right after a seek restarts the stream from the keyframe but keeps the pictures already decoded;
+the queue of chunks is not capped at 3 (it drains only between the page's tasks - a busy page fell a frame behind a paint).
+
+**Next, on Tim's PC** (the app restarted on 3.39.0):
+`node scripts\perf-harness.js --uhd --headed --decoder on`, then `--decoder play`, then `--decoder off`.
+If `play` gives more new pictures a second than `off`, playing through the decoder becomes the default; WebGPU (the
+compositor) only if drawing is still the limit after that.
+
 ## Left for later
 - **Playback and drawing pictures** are the browser's own work (drawImage, video decode) - on a computer without a GPU
   even one clip plays a few frames a second. Round 3 item 2 (WebCodecs + WebGPU) is that work.

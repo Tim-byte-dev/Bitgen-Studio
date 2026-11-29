@@ -51,7 +51,7 @@
     view: { fit: true, z: 1, ox: 0, oy: 0 }, W: 1280, H: 720,
     drag: null, spaceHand: false, over: false, color: "#ffffff", dirty: true,
   };
-  var vids = new WeakMap(), auds = new WeakMap(), imgs = new Map(), texts = new Map();
+  var vids = new WeakMap(), auds = new WeakMap(), imgs = new Map(), texts = new Map(), snds = new WeakMap();
   // 2.607.0: a font loaded from its file (static/fontlist.js): the text pictures drawn with the stand-in go
   window.addEventListener("h3fontload", function () { texts.clear(); try { (tl.images || []).forEach(function (L) { (L.clips || []).forEach(function (c) { if (c.text) saveTextPng(c); }); }); } catch (e) { /* no timeline yet */ } mark(); });
   var pending = {};            // text id -> timer (PNG upload)
@@ -233,6 +233,39 @@
     return "/outputs/" + encodeURIComponent(c.name);
   }
 
+  /* 3.39.0 (EDITOR-GAP R3.2): 🎞 the FRAME-EXACT DECODER (ext/timelinedock/tlcodec.js - WebCodecs). The draw sites ask
+     codecPic for a video clip's picture: undefined = its <video> draws as before (not MP4 / MOV, a codec this browser cannot
+     decode, the decoder off, or a moment it does not do: playing backwards, a ramped / reversed clip, faster than 2x);
+     null = the first picture is still being decoded; else the VideoFrame at the clip's media time. box() keeps the <video>
+     for geometry (selection, gizmos, tl3d's "a video casts its box") - only drawLayer / compGL / drawClip0 swap the source. */
+  function codecOk(c) {
+    if (!window.TlCodec || !TlCodec.on() || !c || c.m3d) return false;
+    if (S.playing && (!TlCodec.playing() || seekDriven(c) || (S.rate || 1) <= 0 || playRate(c) * (S.rate || 1) > 2)) return false;
+    return TlCodec.ready(vidUrl(c));
+  }
+  function codecPic(c, t) {
+    if (!codecOk(c)) return undefined;
+    var tt = t == null ? S.t : t, want = vidAt(c, c.tm && window.TlTime && TlTime.postT ? TlTime.postT(c, tt) : tt);
+    return TlCodec.frame(c, vidUrl(c), want, S.playing, S.playing ? (S.rate || 1) * playRate(c) : 1);
+  }
+  /** the clip's sound while the decoder draws its picture: an audio-only element of the same file (its <video> stays paused) */
+  function vsound(c) {
+    var url = vidUrl(c), a = snds.get(c);
+    if (!a || a._url !== url) { if (a) { try { a.pause(); } catch (e) { /* gone */ } } a = new Audio(); a.preload = "auto"; a._url = url; a.src = url; snds.set(c, a); }
+    return a;
+  }
+  function hush(c) { var a = snds.get(c); if (a && !a.paused) a.pause(); }
+  /** while the decoder draws the still picture its <video> is left alone - 0.4 s after the playhead stops moving it is
+   *  seeked there quietly, so ▶ (the <video> plays by default) starts without a seek */
+  var PARK = new Map(), parkT = 0;
+  function park(v, want) {
+    PARK.set(v, want); clearTimeout(parkT);
+    parkT = setTimeout(function () {
+      PARK.forEach(function (w, vv) { if (!S.playing && !vv.seeking && Math.abs((vv.currentTime || 0) - w) > 0.5 / FPS) { try { vv.currentTime = w; } catch (e) { /* not ready */ } } });
+      PARK.clear();
+    }, 400);
+  }
+
   /* ------------------------------------------------------------------ the layer stack (compile order) */
   function stack() {
     var out = [];
@@ -255,7 +288,8 @@
     if (!v || v._url !== url) {
       if (v) { try { v.pause(); v.removeAttribute("src"); v.load(); } catch (e) { /* gone */ } }
       v = document.createElement("video");
-      v.preload = "auto"; v.muted = true; v.playsInline = true; v.crossOrigin = "anonymous"; v._url = url; v.src = url;
+      v.preload = window.TlCodec && TlCodec.playing() && TlCodec.ready(url) ? "metadata" : "auto";   // 3.39.0: 🎞 metadata only when the decoder plays it too
+      v.muted = true; v.playsInline = true; v.crossOrigin = "anonymous"; v._url = url; v.src = url;
       v.addEventListener("loadeddata", mark); v.addEventListener("seeked", mark); v.addEventListener("loadedmetadata", function () { comp(); mark(); });
       vids.set(c, v);
     }
@@ -441,6 +475,7 @@
   function drawClip0(g, c, Ly, t) {
     if (!at(c, Ly.kind, t) || c.adjust || c.nul) return false;
     var b = box(c, Ly.kind, t); if (!b || !b.src) return false;
+    if (b.src.tagName === "VIDEO") { var cf0 = codecPic(c, t); if (cf0 !== undefined) { if (!cf0) return false; b.src = cf0; } }   // 3.39.0: 🎞
     if (b.src.tagName === "VIDEO" && b.src.readyState < 2) return false;
     var pic = look(b.src, c, t);
     if (c.dist && window.TlDist && TlDist.apply) pic = TlDist.apply(pic, c, t - (c.start || 0), false);   // 2.505.0: 〰 full size for the bake
@@ -559,10 +594,13 @@
       if (c.nul) return;                                                // 2.490.0: a null object is never drawn
       var b = box(c, Ly.kind, t);
       if (!b || !b.src) return;
+      var cf = b.src.tagName === "VIDEO" ? codecPic(c, t) : undefined;   // 3.39.0: 🎞 the exact frame from the decoder
+      if (cf === null) return;
+      if (cf) { if (!S.playing) park(b.src, vidAt(c, t)); b.src = cf; }
       if (b.src.tagName === "VIDEO") {
         var want = vidAt(c, c.tm && window.TlTime && TlTime.postT ? TlTime.postT(c, t) : t);   // 2.500.0: posterize time holds the frame
         if ((!S.playing || seekDriven(c) || (S.rate || 1) < 0) && Math.abs((b.src.currentTime || 0) - want) > 0.5 / FPS && !b.src.seeking) { try { b.src.currentTime = want; } catch (e) { /* not ready */ } }
-        if (b.src.readyState < 2) return;
+        if (b.src.readyState < 2) { var hf = window.TlCodec && TlCodec.held(c, vidUrl(c)); if (!hf) return; b.src = hf; }   // 3.39.0: 🎞 the decoder's last picture while the <video> catches up
       }
       // 2.418.0: the playback resolution (½ / ¼ while playing): the clip's look worked on a smaller copy
       var hasLook = !!(c.fx && (c.fx.vfx || c.fx.mask || (FXm() && FXm().graded(c.fx))));
@@ -642,7 +680,19 @@
   }
   var ONLY = null;   // 2.970.0: set by draw() only - the one layer the master view shows (a swapped screen)
   function paintComp(g, t) { var u = anyKeys(t); try { return paintComp0(g, t); } finally { u(); } }
+  /* 3.39.0: 🎞 the decoder reads the index of the video files within two minutes of the playhead ahead of time (at most
+     every 2 s) - the first seek into one is then only its decode */
+  var WARM = 0;
+  function warmCodec(t) {
+    var now = Date.now(); if (!window.TlCodec || now - WARM < 2000 || !TlCodec.on()) return; WARM = now;
+    var urls = [];
+    stack().forEach(function (Ly) { if (Ly.kind === "img") return; Ly.clips.forEach(function (c) {
+      if (c.m3d || c.nul || c.gen || c.shape || c.text || c.adjust) return;
+      if ((+c.start || 0) < t + 120 && clipEnd(c, Ly.kind) > t - 120) { var u = vidUrl(c); if (urls.indexOf(u) < 0) urls.push(u); } }); });
+    TlCodec.warm(urls);
+  }
   function paintComp0(g, t) {
+    warmCodec(t);
     g.fillStyle = "#000"; g.fillRect(0, 0, S.W, S.H);
     g.save(); g.beginPath(); g.rect(0, 0, S.W, S.H); g.clip();
     // 2.418.0: ⚡ a RENDERED stretch while playing - the preview file (the compile's own picture, captions and all) is
@@ -713,10 +763,13 @@
         if ((fst || lst) && H3TrPrev.at(Ly.L, c, t, clipEnd(c, Ly.kind) - (c.start || 0), c === fst, c === lst)) { ok = false; return; }   // a wipe now: 2D
         var b = box(c, Ly.kind, t);
         if (!b || !b.src) return;
+        var cg = b.src.tagName === "VIDEO" ? codecPic(c, t) : undefined;   // 3.39.0: 🎞
+        if (cg === null) return;
+        if (cg) b.src = cg;
         if (b.src.tagName === "VIDEO") {
           var want = vidAt(c, t);
           if ((seekDriven(c) || (S.rate || 1) < 0) && Math.abs((b.src.currentTime || 0) - want) > 0.5 / FPS && !b.src.seeking) { try { b.src.currentTime = want; } catch (e) { /* not ready */ } }
-          if (b.src.readyState < 2) return;
+          if (b.src.readyState < 2) { var hg = window.TlCodec && TlCodec.held(c, vidUrl(c)); if (!hg) return; b.src = hg; }   // 3.39.0: 🎞
         }
         var a = opac(c, Ly.L, t), fx = c.fx;
         var vf = fx && fx.vfx && fx.vfx.kf && window.H3ClipFx && H3ClipFx.vfxAt ? H3ClipFx.vfxAt(fx.vfx, t - (+c.start || 0)) : (fx && fx.vfx);
@@ -845,15 +898,34 @@
         var on = live && at(c, Ly.kind, t);
         if (!on) {
           if (v && !v.paused) v.pause(); if (window.TlRetimeSound) TlRetimeSound.stop(c);
+          hush(c);                                                          // 3.39.0: 🎞 its sound element
           // 2.612.0: a clip starting within the next second is loaded and parked on its first frame NOW - it used to be
           // made / seeked as it began, so a cut showed a black frame while it caught up
           var ahead = (+c.start || 0) - t;
-          if (play && live && (S.rate || 1) > 0 && ahead > 0 && ahead <= PREROLL) {
+          if (play && live && (S.rate || 1) > 0 && ahead > 0 && ahead <= PREROLL && codecOk(c)) {   // 3.39.0: 🎞 decoded ahead
+            var w1 = vidAt(c, +c.start || 0), s1 = vsound(c);
+            TlCodec.prime(c, vidUrl(c), w1);
+            if (Math.abs((s1.currentTime || 0) - w1) > 0.2) { try { s1.currentTime = w1; } catch (e) { /* not ready */ } }
+          } else if (play && live && (S.rate || 1) > 0 && ahead > 0 && ahead <= PREROLL) {
             v = video(c); var w0 = vidAt(c, +c.start || 0);
             if (!v.seeking && Math.abs((v.currentTime || 0) - w0) > 0.5 / FPS) { try { v.currentTime = w0; } catch (e) { /* not ready */ } }
           }
           return;
         }
+        if (codecOk(c)) {                    // 3.39.0: 🎞 the decoder draws the picture - the sound from an audio-only element
+          if (v && !v.paused) v.pause();
+          if (window.TlRetimeSound && seekDriven(c)) TlRetimeSound.stop(c);   // a ramped clip: still (its sound only plays on the <video> path)
+          var sa = vsound(c), sw = vidAt(c, t), SR = S.playing ? (S.rate || 1) : 1;
+          if (!play || !keepAudio() || !!Ly.L.muted || !!c.soundOut || SR <= 0) { if (!sa.paused) sa.pause(); return; }
+          sa.volume = Math.max(0, Math.min(1, Ly.L.volume == null ? 1 : +Ly.L.volume));
+          if (window.TlMixer) TlMixer.apply(sa, Ly.lk, Ly.L, 1);
+          var spr = Math.max(0.0625, Math.min(16, playRate(c) * SR));
+          if (Math.abs((sa.playbackRate || 1) - spr) > 1e-3) { try { sa.playbackRate = spr; } catch (e) { /* out of range */ } }
+          if (Math.abs((sa.currentTime || 0) - sw) > 0.2 * Math.max(1, spr)) { try { sa.currentTime = sw; } catch (e) { /* not ready */ } }
+          if (sa.paused) sa.play().catch(function () { /* autoplay */ });
+          return;
+        }
+        hush(c);
         v = video(c);
         var want = vidAt(c, t);
         v.muted = !play || !keepAudio() || !!Ly.L.muted || seekDriven(c) || (S.rate || 1) < 0 || !!c.soundOut;   // 2.412.0: its sound is a clip of its own   // 2.406.0: a reversed / ramped clip's own file is silent here (2.417.0: TlRetimeSound plays its rendered sound)
@@ -1680,7 +1752,8 @@
     select(c, { lk: (kind === "video" ? "vl:" : "i:") + (arr.length - 1) });
     return L;
   }
-  window.TlCanvas = { state: S, toComp: toComp, el: cv,   // 3.37.0: a click on the picture -> its picture coordinates (tlfocus.js ⌖ Pick)
+  if (window.TlCodec && TlCodec.setReady) TlCodec.setReady(mark);   // 3.39.0: 🎞 a decoded picture it waits for repaints
+  window.TlCanvas = { state: S, toComp: toComp, el: cv, codecOk: codecOk, sound: function (c) { return snds.get(c) || null; },   // 3.39.0: 🎞 tests; 3.37.0: a click on the picture -> its picture coordinates (tlfocus.js ⌖ Pick)
                       play: play, pause: pause, stop: stop, go: go, shuttle: shuttle, step: step, setRate: setRate, draw: draw, addText: addText, renderText: renderText,
                       addTool: addTool, extTool: function (id) { return extTools[id] || null; },   // 2.605.0: tlselhl.js starts a held-back drawing
                       onDraw: function (fn) { drawHooks.push(fn); mark(); }, mark: mark,

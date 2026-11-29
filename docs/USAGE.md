@@ -11493,6 +11493,22 @@ projects to look at. It first checks that bitGen Studio is running and is the ve
 completely and start it again). It needs Playwright once: `npm install -g playwright` then `npx playwright install chromium`
 (not into the app's folder while the app runs). The method and the numbers so far: `docs\PERF.md`.
 
+## 🎞 Frame-exact preview (3.39.0)
+
+The preview shows the **exact frame** of a video clip whenever the picture stands still - paused, after a click on the ruler,
+while scrubbing, a frame step (K + L / K + J). The browser's own video decoder (WebCodecs) decodes MP4 / MOV clips from the
+keyframe before that moment to the frame itself; only the file's index is read first, then the bytes of the pictures it
+needs. Before, the picture came from a video element seeking there, which takes its time and can land a frame off.
+
+- **🎞 on the transport** (beside GPU) switches it: **off** (the video elements, as before) → **🎞** still pictures (the
+  default) → **🎞▶** still pictures and playing. Playing stays on the video elements by default; 🎞▶ plays through the
+  decoder too, the clip's sound from a sound-only copy of the file. It is kept for this computer.
+- Not through the decoder (the video element draws them, as before): WebM files, a codec this computer cannot decode (HEVC
+  needs the graphics card's support), playing backwards, a reversed / ramped clip while playing, faster than 2x.
+- While the video element catches up at ▶ the decoder's last picture is shown, not a black frame.
+- To compare on your PC: `node scripts\perf-harness.js --uhd --headed --decoder on` (then `play` and `off`) - seeks (and
+  whether they landed on the exact frame) and the new pictures a second while playing.
+
 ## 🎞 Whole-video templates with clip slots (3.36.0)
 
 CapCut's "use template", in ✨ Auto edit (the timeline menu bar's ✨): a template is a whole edit with its shots, moves, seams,
