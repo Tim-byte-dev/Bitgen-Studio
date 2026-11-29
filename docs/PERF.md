@@ -91,10 +91,29 @@ Fixed on the way: the decoder's pictures are bounded (Chromium's decoders hand t
 too many are held); ▶ right after a seek restarts the stream from the keyframe but keeps the pictures already decoded;
 the queue of chunks is not capped at 3 (it drains only between the page's tasks - a busy page fell a frame behind a paint).
 
-**Next, on Tim's PC** (the app restarted on 3.39.0):
-`node scripts\perf-harness.js --uhd --headed --decoder on`, then `--decoder play`, then `--decoder off`.
-If `play` gives more new pictures a second than `off`, playing through the decoder becomes the default; WebGPU (the
-compositor) only if drawing is still the limit after that.
+## Tim's PC, 3.39.0, `--uhd --headed` (a visible window: the graphics card) - 30 Nov 2026
+| the hour (1 minute) | `--decoder on` (the default) | `--decoder play` | `--decoder off` |
+|---|---:|---:|---:|
+| seek (frame ready) p50, ms | **93** (36) - exact 7 of 7 | 206 (70) - exact 8 of 8 | 130 (34) - not checked |
+| play: frames a second | 30.4 (27.3) | 28.3 (28.6) | 30.8 (28.8) |
+| play: new pictures a second (V1) | **26.8** (25) | 11.8 (14.3) | **26.8** (26.5) |
+| play: long tasks in 4 s | 0 (101 ms) | 0 | 0 |
+| draw one frame p95, ms | 5.7 | 5.9 | 5.8 |
+| heap MB | 109 | 129 | 38 |
+
+**What it says:**
+- **The headless runs misled us.** With the graphics card, the hour plays at ~30 frames a second with 26.8 new pictures a
+  second from two 4K sources (30 fps media) and no long tasks: the `<video>` path already plays in real time. The ~8 fps of
+  3.38 was the headless browser decoding and drawing without the GPU.
+- **The default is right:** the decoder's still pictures are exact AND faster than the `<video>` seek on the hour (93 vs
+  130 ms), the same on the minute (36 vs 34); playing is unchanged (it stays on `<video>`).
+- **Playing through the decoder (🎞▶) is worse here - less than half the new pictures (11.8 vs 26.8).** The browser's own
+  video path decodes and presents on the GPU without the page; WebCodecs hands every frame to the page's main thread, which
+  then uploads it to draw. 🎞▶ stays opt-in (it is still useful to compare); it does not become the default.
+- **WebGPU is not needed for playback:** drawing one frame takes ~6 ms and playback has no long tasks - drawing is not the
+  limit. EDITOR-GAP R3.2 is closed on these numbers.
+- The one ✗ (scroll +79 ms in the `on` run) did not repeat in the other two runs (+6, +26) - noise; the absolute scroll
+  budget (50 ms) is missed with one minute too (52 - 67 ms): the layers' scroll is the next thing to look at.
 
 ## Left for later
 - **Playback and drawing pictures** are the browser's own work (drawImage, video decode) - on a computer without a GPU

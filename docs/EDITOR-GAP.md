@@ -132,7 +132,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | Item | Who has it | bitGen | Effort | Note |
 |---|---|---|---|---|
 | GPU compositing while playing | all | ✅ | - | 2.420 |
-| **Hardware decoding of every layer while playing** (WebCodecs) | all (native) | 🟡 | L | ✅ **3.39.0**: 🎞 MP4 / MOV still pictures frame-exact through WebCodecs (static/mp4demux.js, ext/timelinedock/tlcodec.js); playing through it is 🎞▶ (opt-in) until a real PC's harness run (`--decoder play`) shows it beats the `<video>` path; WebGPU not started - only if the numbers call for it |
+| **Hardware decoding of every layer while playing** (WebCodecs) | all (native) | 🟡 | L | ✅ **3.39.0**: 🎞 MP4 / MOV still pictures frame-exact through WebCodecs (static/mp4demux.js, ext/timelinedock/tlcodec.js) - faster than the `<video>` seek on Tim's PC (93 vs 130 ms on the hour); playing stays on `<video>`, which plays two 4K streams in real time with the GPU (26.8 new pictures / s); WebCodecs playback (🎞▶, opt-in) measured worse (11.8); WebGPU not needed (docs/PERF.md) |
 | Proxies, render bar, ⚡ render | all | ✅ | - | 2.416 / 2.418 |
 | **Long-timeline performance proof** (1 h, 200+ clips, 4K) | all | 🟡 | M | ✅ **3.38.0**: stress project (1 h, 764 clips) + scripts/perf-harness.js; 413 on save / compile, select and playback costs fixed - still to run on a real PC (docs/PERF.md) |
 | **Crash-safe autosave, project recovery** | all | 🟡 | S | check the timeline autosaves and restores after a crash |
@@ -158,7 +158,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 
 **Round 3 - the engine and proof (L, the long haul)**
 1. ✅ (3.38.0) A stress project + performance harness; fix the worst bottlenecks it shows (docs/PERF.md).
-2. 🟡 (3.39.0) WebCodecs: frame-exact still pictures (seeks, scrubbing, steps) done; playback through it opt-in (🎞▶) pending a real-PC run (`perf-harness.js --uhd --headed --decoder play`); WebGPU only if those numbers call for it.
+2. ✅ (3.39.0) WebCodecs: frame-exact still pictures (seeks, scrubbing, steps). Tim's PC (headed): real-time 4K playback already on the `<video>` path, WebCodecs playback slower (opt-in 🎞▶), WebGPU not needed (docs/PERF.md).
 3. Colour management: OCIO / ACES working space, log camera input transforms.
 4. Crash recovery check; weekly real projects by Tim; then beta users.
 
