@@ -1109,7 +1109,18 @@ log says which.
   under it - the original words and the translation, ⚡ when sped up: change any translation and **🔁 Dub again** (only the
   changed lines are spoken again). **↩ Original sound** puts the clip's own sound back and takes the dub off the timeline (the
   file stays in Sound). A clip with a speed change, ramp, remap or reverse is dubbed at normal speed only. The picture's lips
-  are not changed. Everything runs on this computer.
+  are changed by 👄 Lip sync (below). Everything runs on this computer.
+- **👄 Lip sync** (3.32.0; in the 🌐 Dub dialog, for a dubbed VIDEO clip) - the mouth in the picture moves to the dubbed words.
+  Pick the **engine**: *LatentSync 1.6* (ByteDance, Apache-2.0 - the sharpest teeth and lips, an NVIDIA card with 18 GB or
+  more), *LatentSync 1.5* (the same, 8 GB), *MuseTalk 1.5* (Tencent Music, MIT - the fastest; it needs OpenMMLab's mmcv, which
+  on some systems has to be built - its install says so in words if it cannot). ✓ marks the ones that are here; one that is
+  not says how big it is and is downloaded only when you press **👄 Sync the lips** with it picked (the Download / Cancel box -
+  or Settings ▸ Add-ons ▸ 👄 Lip sync, tick the ones you want). The clip's in..out and the dub's sound go in; the synced video
+  (`<clip>_lips_<engine>.mp4`) comes into Video and the clip plays it. **↩ Original picture** puts the clip's own file back.
+  It needs a face looking at the camera; out of memory on 1.6 says to try 1.5 or MuseTalk.
+- **⏳ Installs and downloads always show the waiting pill** (3.32.0) - at the bottom of the window, with what is being
+  installed and its last step, from the moment you press it until it is finished (also when the install goes on in the
+  background as the Add-ons job).
 - **😀 Stickers, emoji and GIFs** (3.29.0; 😀 on the timeline's menu bar) - a library to search and click. **🔍** one box
   searches everything at once: the emoji by their Unicode names ("party popper", "red heart", "thumbs up"), bitGen's own
   stickers by name and tags, and yours by file name and your tags (a word matches from its start - "cat" finds "cat face").

@@ -16,13 +16,20 @@
  *   task(words, promise | fn) -> its result                         a piece of work, shown while it runs
  *   BY ITSELF: a fetch() that loads, builds, opens, imports, converts, downloads or installs (wordsFor) and takes longer
  *   than DELAY ms shows the pill until its answer comes - status / polling / list / picture calls never do.
- *   activity() -> [{words, s}] (tests). Pure (Node): wordsFor(method, url, body). */
+ *   activity() -> [{words, s}] (tests). Pure (Node): wordsFor(method, url, body).
+ * 3.32.0 THE RULE (Tim: "make a rule to show waiting animation for installs or downloads"): an install or a download NEVER
+ * runs without the pill. A call that starts one in the background (the Add-ons job: POST /api/addons/<id>/install |
+ * remove | install-zip, /api/bintools/<id>/install-zip, /api/solidcraft/install...) keeps its pill up - with the job's
+ * last line - until the job is finished (followJob, GET /api/addons/job), unless the page already shows an install pill of
+ * its own (needinstall.js, installbtn.js). Pure (Node): followsJob(method, url) - which calls start a job to follow.
+ * scripts/test-busyrule-33200.js holds every install / download route of the app to it. */
 (function (root) {
   "use strict";
   function label(doing, s) { return String(doing || "Working") + "…" + (s >= 2 ? " " + s + " s" : ""); }
   /* ---- which calls are loading / installing work (pure) */
   var QUIET = /\/(status|ping|poll|live|inbox|jobs?|progress|thumbs?|thumb|log|logs|events|health|queue|stats?|gpu|cpu|watch|tick|beat|heartbeat)(\b|\/|\?|$)|[?&](log_)?from=|\/api\/addons\/job/i;
   var RULES = [
+    [/\/api\/addons\/[^/]+\/remove\b/i, "Removing"],                     // 3.32.0: an add-on taken off (the job is followed)
     [/install|\/setup\b|\/repair\b|\/update\b/i, "Installing"],
     [/download|\/pull\b|\/fetchmodel|\/get-model/i, "Downloading"],
     [/\/api\/dazlib\/build/i, "Building the character"],
@@ -50,10 +57,18 @@
       try { var j = JSON.parse(body); nm = j.name || j.label || j.which || j.addon || j.model || (j.rel ? String(j.rel).split("/").pop().replace(/\.[a-z0-9]+$/i, "") : "") || ""; } catch (e) { nm = ""; }
     }
     if (!nm) { var q = /[?&](name|which|addon|model)=([^&#]+)/i.exec(path); if (q) { try { nm = decodeURIComponent(q[2].replace(/\+/g, " ")); } catch (e) { nm = q[2]; } } }
+    if (!nm) { var am = /\/api\/(?:addons|bintools)\/([^/?]+)\//.exec(path); if (am) nm = am[1]; }   // 3.32.0: the add-on's id
     nm = String(nm || "").replace(/\s+/g, " ").trim().slice(0, 40);
     return nm ? w + ": " + nm : w;
   }
-  if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = { label: label, wordsFor: wordsFor }; return; }
+  /** 3.32.0: a call that starts the background Add-ons job (its pill stays up until the job is done) */
+  var JOBCALL = /\/api\/(addons\/[^/?]+\/(install|reinstall|remove|install-zip)|bintools\/[^/?]+\/install-zip|solidcraft\/install(-zip)?)(\?|$)/i;
+  function followsJob(method, url) {
+    var p = String(url || "").replace(/^[a-z]+:\/\/[^/]+/i, "");
+    if (p.charAt(0) !== "/") p = "/" + p;
+    return String(method || "GET").toUpperCase() === "POST" && JOBCALL.test(p);
+  }
+  if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = { label: label, wordsFor: wordsFor, followsJob: followsJob }; return; }
 
   function css() {
     if (document.getElementById("h3busyCss")) return;
@@ -150,6 +165,28 @@
     return Promise.resolve().then(typeof work === "function" ? work : function () { return work; })
       .then(function (r) { end(id, true); return r; }, function (e) { end(id, false); throw e; });
   }
+  /* 3.32.0: the Add-ons job followed - one pill with its last line, gone when the job is done (or failed) */
+  var following = 0;
+  function followJob(words, f) {
+    if (following) return;
+    var own = acts.some(function (a) { return !a.state && /^(Installing|Downloading|Removing)/.test(a.words) && !a.auto; });
+    if (own) return;                                      // the page shows its own install pill (needinstall / installbtn)
+    var id = begin(words, { now: true }); following = id;
+    var A = find(id); if (A) A.auto = true;
+    var from = 0, misses = 0;
+    var tick = function () {
+      f("/api/addons/job?from=" + from).then(function (r) { return r.json(); }).then(function (j) {
+        misses = 0;
+        if (!j || !j.job) { end(id, true); following = 0; return; }
+        from = j.next || from;
+        var last = (j.lines || []).filter(function (l) { return String(l).trim(); }).pop();
+        if (last) update(id, words + " - " + String(last).replace(/^\[[a-z.!]+\]\s*/i, "").slice(0, 60));
+        if (j.job.state === "running") { setTimeout(tick, 1200); return; }
+        end(id, j.job.state === "done"); following = 0;
+      }).catch(function () { if (++misses > 5) { end(id, null); following = 0; } else setTimeout(tick, 2500); });
+    };
+    setTimeout(tick, 600);
+  }
   function activity() { return acts.filter(function (a) { return !a.state; }).map(function (a) { return { words: a.words, s: Math.floor((Date.now() - a.t0) / 1000), shown: a.shown }; }); }
   // BY ITSELF: loading / installing calls (the page's fetch, kept exactly - same arguments, same answer)
   if (typeof root.fetch === "function" && !root.fetch._h3act) {
@@ -163,12 +200,13 @@
       } catch (e) { w = ""; }
       var p = f0.apply(this, arguments);
       if (!w) return p;
-      var id = begin(w);
-      p.then(function (r) { end(id, !!(r && r.ok)); }, function () { end(id, false); });
+      var id = begin(w), follow = false;
+      try { follow = followsJob((init && init.method) || "GET", typeof input === "string" ? input : (input && input.url) || ""); } catch (e) { follow = false; }
+      p.then(function (r) { end(id, !!(r && r.ok)); if (follow && r && r.ok) followJob(w, f0); }, function () { end(id, false); });
       return p;
     };
     wf._h3act = true; wf._orig = f0;
     root.fetch = wf;
   }
-  root.H3Busy = { run: run, wrap: wrap, isBusy: isBusy, label: label, wordsFor: wordsFor, begin: begin, update: update, end: end, task: task, activity: activity };
+  root.H3Busy = { run: run, wrap: wrap, isBusy: isBusy, label: label, wordsFor: wordsFor, followsJob: followsJob, followJob: followJob, begin: begin, update: update, end: end, task: task, activity: activity };
 })(typeof window !== "undefined" ? window : globalThis);

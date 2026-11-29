@@ -212,6 +212,7 @@ function mount(app) {
   require("./stickers").mount(app);     // 3.29.0: 😀 stickers, emoji and GIF overlays - <projects>/Stickers, onto the timeline (lib/stickers.js)
   require("./binTools").mount(app);     // 3.30.0: RIFE + C2PA Tool - the ready-made command-line tools (lib/binTools.js)
   require("./dub").mount(app);          // 3.31.0: 🌐 AI dubbing of a clip (lib/dub.js)
+  require("./lipSync").mount(app);      // 3.32.0: 👄 lip sync after the dub (lib/lipSync.js, lib/lipSyncAddon.js)
   require("./vrWorld").mount(app);      // 2.368.0: 🥽 VR World - a performer inside a 360 / 180 picture (vr_world_worker.py)
   require("./karaoke").mount(app);      // 2.373.0: the video docker's 🎤 Karaoke overlays + a song's lyrics file (lib/karaoke.js)
   require("./recycleBin").mount(app);   // 2.374.0: the left dock's 🗑 Recycle bin dialog + ↺ Reset project (lib/recycleBin, lib/projects)

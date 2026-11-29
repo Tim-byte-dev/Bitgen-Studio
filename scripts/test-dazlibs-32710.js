@@ -71,7 +71,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   check("wordsFor: reading the Daz library, a 3D model file, a project / timeline load",
     w("GET", "/api/dazlib/scan?kind=figure") === "Reading the Daz library" && w("GET", "/models3d/Horse_daz.glb") === "Loading the 3D model"
     && w("POST", "/api/projects/load", { name: "default" }) === "Loading: default" && w("POST", "/api/timelines/switch", { name: "main" }) === "Loading: main");
-  check("wordsFor: installs and downloads (POST), an add-on by its path", w("POST", "/api/addons/h3sheet/install", {}) === "Installing" && w("POST", "/api/audio/install", { which: "demucs" }) === "Installing: demucs"
+  check("wordsFor: installs and downloads (POST), an add-on by its path", w("POST", "/api/addons/h3sheet/install", {}) === "Installing: h3sheet" && w("POST", "/api/audio/install", { which: "demucs" }) === "Installing: demucs"
     && /^Downloading/.test(w("POST", "/api/models/download", { name: "x.gguf" })));
   check("wordsFor: polling, status, logs, thumbnails, job checks, plain reads and static files show nothing",
     ["/api/jobs/12", "/api/addons/job?from=3", "/api/stems", "/api/addons/h3sheet/status", "/api/dazlib/thumb?root=a", "/static/busy.js", "/api/jobs/9?log_from=4", "/api/daz/live/poll"].every((u) => w("GET", u) === "")

@@ -70,6 +70,16 @@
       hint: "about 150 MB: GarmentCode's pattern programs (MIT) and numpy, scipy and matplotlib in their own Python - no graphics card needed",
       status: "/api/garment", addon: "garment" },
     // 3.30.0: ready-made command-line tools (Settings ▸ Add-ons ▸ RIFE / C2PA Tool)
+    // 3.32.0: 👄 lip sync engines (Settings ▸ Add-ons ▸ 👄 Lip sync) - only the one picked is downloaded
+    lipsync_latentsync16: { name: "👄 LatentSync 1.6 (lip sync)", desc: "Moves the mouth in the picture to the dubbed words - the sharpest teeth and lips.",
+      hint: "about 11 GB, once: LatentSync's code (Apache-2.0) and PyTorch in their own Python, and the 1.6 model; an NVIDIA card with 18 GB or more",
+      status: "/api/lipsync/status?engine=latentsync16", addon: "lipsync", items: ["latentsync16"] },
+    lipsync_latentsync15: { name: "👄 LatentSync 1.5 (lip sync)", desc: "Moves the mouth in the picture to the dubbed words.",
+      hint: "about 11 GB, once (6 GB of it shared with 1.6): LatentSync's code and PyTorch in their own Python, and the 1.5 model; an NVIDIA card with 8 GB or more",
+      status: "/api/lipsync/status?engine=latentsync15", addon: "lipsync", items: ["latentsync15"] },
+    lipsync_musetalk: { name: "👄 MuseTalk 1.5 (lip sync)", desc: "Moves the mouth in the picture to the dubbed words - the fastest.",
+      hint: "about 10 GB, once: MuseTalk's code (MIT), PyTorch and OpenMMLab in their own Python, and its models; OpenMMLab's mmcv may need building on some systems",
+      status: "/api/lipsync/status?engine=musetalk", addon: "lipsync", items: ["musetalk"] },
     rife: { name: "RIFE (AI in-between frames)", desc: "Draws new frames between the ones a clip has, for smooth slow motion (Speed ▸ Frames ▸ AI).",
       hint: "one program and its model from github.com/nihui/rife-ncnn-vulkan (MIT) - about 32 MB on Windows; runs on any graphics card with Vulkan, else the CPU",
       status: "/api/bintools/rife", addon: "rife" },

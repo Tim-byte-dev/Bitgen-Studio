@@ -98,6 +98,55 @@ const T = fs.mkdtempSync(path.join(os.tmpdir(), "dubui_"));
       && fs.existsSync(path.join(ROOT, "projects", P, "sound", "dub_dubtalk_es.wav")), r3);
     const sp = await p.evaluate(() => { tl.video[0].fx = { speed: 0.5 }; TlDub.open(tl.video[0], "v1"); return new Promise((r) => setTimeout(() => { TlDub.run(null).then(() => r(document.getElementById("tdbMsg").textContent)); }, 600)); });
     check("a slowed clip: not dubbed, said (dub it at normal speed)", /cannot be dubbed - dub it at normal speed/.test(sp) && sent.length === 2, sp);
+    /* ---- 3.32.0: 👄 lip sync - only the picked engine is asked for, and only when it is missing */
+    await p.evaluate(() => { delete tl.video[0].fx; });
+    await p.route("**/api/lipsync/status", (route) => route.fulfill({ json: { installed: true, items: [
+      { id: "latentsync16", label: "LatentSync 1.6 (sharpest - 18 GB of VRAM)", size: "~11 GB", present: true },
+      { id: "latentsync15", label: "LatentSync 1.5 (8 GB of VRAM)", size: "~11 GB", present: false },
+      { id: "musetalk", label: "MuseTalk 1.5 (fastest - a smaller card)", size: "~10 GB", present: false }] } }));
+    const lsent = [];
+    let lp = 0;
+    await p.route("**/api/lipsync/start", async (route) => { lsent.push(JSON.parse(route.request().postData() || "{}")); lp = 0; await route.fulfill({ json: { ok: true, id: "lip" + lsent.length } }); });
+    await p.route(/\/api\/lipsync\/lip\d+$/, (route) => { lp++; return route.fulfill({ json: lp < 2 ? { state: "running", step: "👄 moving the lips…" } : { state: "done", result: { name: "dubtalk_lips_" + lsent[lsent.length - 1].engine + ".mp4", dur: 6, engine: lsent[lsent.length - 1].engine, label: "LatentSync 1.6 (sharpest - 18 GB of VRAM)" } } }); });
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "color=c=pink:s=320x180:r=25:d=6", "-c:v", "libx264", "-pix_fmt", "yuv420p", path.join(ROOT, "projects", P, "video", "dubtalk_lips_latentsync16.mp4")]);
+    await p.evaluate(() => { window.__ens = []; window.H3NeedInstall.ensure = (w) => { window.__ens.push(w); return Promise.resolve(true); }; TlDub.open(tl.video[0], "v1"); });
+    await p.waitForFunction(() => [...document.querySelectorAll("#tdbLips option")].some((o) => /✓/.test(o.textContent)), null, { timeout: 8000 }).catch(() => {});
+    const l0 = await p.evaluate(() => ({ opts: [...document.querySelectorAll("#tdbLips option")].map((o) => o.textContent), go: document.getElementById("tdbLipGo").disabled }));
+    check("👄 Lip sync: the three engines, ✓ on the one that is here; Sync is off until the clip is dubbed", l0.opts.length === 3 && /LatentSync 1\.6.*✓/.test(l0.opts[0]) && !/✓/.test(l0.opts[2]) && l0.go === true, l0);
+    await p.evaluate(() => { document.getElementById("tdbGo").click(); });
+    await p.waitForFunction(() => tl.video[0].dub, null, { timeout: 15000 }).catch(() => {});
+    await p.evaluate(() => { const s = document.getElementById("tdbLips"); s.value = "latentsync16"; s.dispatchEvent(new Event("change")); });
+    const n16 = await p.evaluate(() => document.getElementById("tdbLipNote").textContent);
+    await p.evaluate(() => document.getElementById("tdbLipGo").click());
+    await p.waitForFunction(() => /^dubtalk_lips_/.test(tl.video[0].name), null, { timeout: 15000 }).catch(() => {});
+    const l1 = await p.evaluate(() => ({ c: tl.video[0], ens: window.__ens.filter((w) => /^lipsync_/.test(w)), msg: document.getElementById("tdbMsg").textContent, undo: !!document.getElementById("tdbLipUndo") }));
+    check("an engine that is here: no Download box; the dub's sound, the clip's own source and in / out sent",
+      /✓ here - ready/.test(n16) && l1.ens.length === 0 && lsent[0] && lsent[0].engine === "latentsync16" && lsent[0].name === "dubtalk.mp4" && lsent[0].in === 0 && lsent[0].out === 6 && /^dub_dubtalk_es/.test(lsent[0].audio), { n16, l1, lsent });
+    check("synced: the clip plays dubtalk_lips_latentsync16.mp4 (0..6), the original kept, ↩ Original picture shown, said",
+      l1.c.name === "dubtalk_lips_latentsync16.mp4" && l1.c.in === 0 && l1.c.out === 6 && l1.c.lips.name === "dubtalk.mp4" && l1.undo && /Lips synced with LatentSync 1\.6/.test(l1.msg), l1);
+    await p.evaluate(() => { const s = document.getElementById("tdbLips"); s.value = "musetalk"; s.dispatchEvent(new Event("change")); window.H3NeedInstall.ensure = (w) => { window.__ens.push(w); return Promise.resolve(false); }; });
+    const nm = await p.evaluate(() => document.getElementById("tdbLipNote").textContent);
+    await p.evaluate(() => document.getElementById("tdbLipGo").click());
+    await p.waitForTimeout(600);
+    const l2 = await p.evaluate(() => ({ ens: window.__ens.filter((w) => /^lipsync_/.test(w)), msg: document.getElementById("tdbMsg").textContent, name: tl.video[0].name }));
+    check("an engine that is missing: it says it downloads when used; Sync asks for ONLY that one (lipsync_musetalk); declined = nothing changed",
+      /not here yet - it downloads when you press/.test(nm) && JSON.stringify(l2.ens) === '["lipsync_musetalk"]' && /Not downloaded - nothing was changed/.test(l2.msg) && lsent.length === 1 && l2.name === "dubtalk_lips_latentsync16.mp4", { nm, l2 });
+    await p.evaluate(() => document.getElementById("tdbLipUndo").click());
+    const l3 = await p.evaluate(() => ({ c: tl.video[0] }));
+    check("↩ Original picture: the clip plays its own file again", l3.c.name === "dubtalk.mp4" && l3.c.in === 0 && l3.c.out === 6 && !l3.c.lips, l3);
+
+    /* ---- THE RULE in the page: an Add-ons install keeps the waiting pill up until its job is done */
+    let jp = 0;
+    await p.route("**/api/addons/lipsync/install", (route) => new Promise((r) => setTimeout(r, 450)).then(() => route.fulfill({ json: { ok: true, job: { id: "j", state: "running" } } })));
+    await p.route(/\/api\/addons\/job(\?.*)?$/, (route) => { jp++; return route.fulfill({ json: jp < 4 ? { job: { id: "j", state: "running" }, lines: ["[..] the 1.5 model 40%"], next: jp } : { job: { id: "j", state: "done" }, lines: ["[ok] installed"], next: 9 } }); });
+    await p.evaluate(() => fetch("/api/addons/lipsync/install", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items: ["latentsync15"] }) }));
+    await p.waitForTimeout(900);
+    const pill1 = await p.evaluate(() => H3Busy.activity().map((a) => a.words));
+    await p.waitForFunction(() => !H3Busy.activity().some((a) => /^Installing/.test(a.words)), null, { timeout: 15000 }).catch(() => {});
+    const pill2 = await p.evaluate(() => H3Busy.activity().map((a) => a.words));
+    check("the rule: after the install call answers, the pill stays (with the job's last line) until the job is done, then goes",
+      pill1.some((w) => /^Installing: lipsync - the 1\.5 model 40%/.test(w)) && !pill2.some((w) => /^Installing/.test(w)) && jp >= 4, { pill1, pill2, jp });
+
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: the test threw: " + (e && e.stack || e)); }
   finally {
