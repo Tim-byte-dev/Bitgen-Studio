@@ -11481,6 +11481,15 @@ change anything afterwards and ⚙ Compile renders exactly what the preview show
 - **From the prompt docker** - "auto edit these clips to the music", "cut my videos to the beat", "make a promo edit of …"
   opens ✨ Auto edit with your words and plans; check the storyboard, then ✔ Build.
 
+## ⏱ The performance harness (3.38.0, for checking a build)
+
+`node scripts/perf-harness.js` (with bitGen Studio running) builds a **1-minute** project and an **hour-long stress project**
+(764 clips on 9 layers, 1,200 captions, markers - the same every time) in projects of their own, opens each in a browser
+and times loading, drawing the layers, saving, one preview frame, seeking, picking a clip, scrolling, 4 s of playback and
+the server. It prints a table - the hour, the minute and what the length adds - against `scripts/perf-budgets.json`, and
+keeps a report in `perf\`. `--uhd` makes two of the sources 4K; `--strict` fails when the length adds more than its budget;
+`--keep` leaves the projects to look at. The method and the numbers so far: `docs\PERF.md`.
+
 ## 🎞 Whole-video templates with clip slots (3.36.0)
 
 CapCut's "use template", in ✨ Auto edit (the timeline menu bar's ✨): a template is a whole edit with its shots, moves, seams,

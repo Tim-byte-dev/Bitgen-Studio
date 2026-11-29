@@ -134,7 +134,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | GPU compositing while playing | all | ✅ | - | 2.420 |
 | **Hardware decoding of every layer while playing** (WebCodecs) | all (native) | 🟡 | L | the canvas plays through `<video>` elements; WebCodecs + WebGPU would give frame-exact multi-stream 4K |
 | Proxies, render bar, ⚡ render | all | ✅ | - | 2.416 / 2.418 |
-| **Long-timeline performance proof** (1 h, 200+ clips, 4K) | all | ❌ | M | build a stress project + a timing harness; fix what it finds |
+| **Long-timeline performance proof** (1 h, 200+ clips, 4K) | all | 🟡 | M | ✅ **3.38.0**: stress project (1 h, 764 clips) + scripts/perf-harness.js; 413 on save / compile, select and playback costs fixed - still to run on a real PC (docs/PERF.md) |
 | **Crash-safe autosave, project recovery** | all | 🟡 | S | check the timeline autosaves and restores after a crash |
 | **Real-project testing** | all (millions of users) | ❌ | ongoing | the README's own ⚠ - weekly real edits, then beta users |
 
@@ -157,7 +157,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 5. ✅ (3.37.0) AI focus / depth of field and face retouch on video.
 
 **Round 3 - the engine and proof (L, the long haul)**
-1. A stress project + performance harness; fix the worst bottlenecks it shows.
+1. ✅ (3.38.0) A stress project + performance harness; fix the worst bottlenecks it shows (docs/PERF.md).
 2. WebCodecs + WebGPU playback for frame-exact multi-stream 4K.
 3. Colour management: OCIO / ACES working space, log camera input transforms.
 4. Crash recovery check; weekly real projects by Tim; then beta users.

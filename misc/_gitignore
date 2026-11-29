@@ -196,3 +196,5 @@ mail/
 /look/
 /speakers/
 /lipsync/
+# 3.38.0: scripts/perf-harness.js reports (this machine's numbers)
+/perf/

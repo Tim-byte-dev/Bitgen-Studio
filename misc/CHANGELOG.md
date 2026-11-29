@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.38.0** — ⏱ A Stress Project (an Hour, 764 Clips, 1,200 Captions) and a Performance Harness - Found and Fixed: an Hour's Timeline Could Not Be Saved or Compiled (413), Selecting a Clip Re-Drew Every Layer, Playback Re-Costed the Whole Timeline
 - **3.37.0** — 🎯 AI Focus on Video (Depth of Field by a Depth Model, ⌖ Pick the Point, ◆ Rack Focus) and 🙂 Face Retouch on Video (Faces Found and Followed, Skin Smoothed, Brightened, Warmed) - Made Once per Clip, Played by the Canvas and ⚙ Compile
 - **3.36.0** — 🎞 Whole-Video Templates with Clip Slots in ✨ Auto Edit (Ten Built In, Your Clips into Its Slots, Cut on Your Song's Beats; 💾 Save Any Storyboard as a Template), Twelve More 🧩 Title Templates and Twelve More Caption Presets
 - **3.35.0** — 🔎 AI Search of All Media (What Is in the Shot - the Vision Model's Descriptions, Tags, Prompts and the Words Said; Assets and Gallery), ★ Ratings, ⚑ Flags, 🏷 Tags and Smart Bins in the Assets Dock

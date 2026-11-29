@@ -22,15 +22,19 @@
   function list() {
     var now = Date.now();
     if (cache.t && now - cache.t < 400) return cache.list;          // at most ~2 checks a second (it runs every frame)
+    // 3.38.0 (EDITOR-GAP R3.1 - scripts/perf-harness.js): nothing is edited WHILE PLAYING - keep the list as it is; the
+    // check below stringifies the whole timeline and hashes every stretch (an hour's edit: ~250 ms each time)
+    if (cache.list.length && window.TlCanvas && TlCanvas.state && TlCanvas.state.playing) return cache.list;
     cache.t = now;
     var key;
-    try { key = JSON.stringify([tl.video, tl.vlayers, tl.images, tl.v1, tl.captions, tl.previewRender, Object.keys(slow).length]); } catch (e) { key = String(Math.random()); }
+    try { key = JSON.stringify([tl.video, tl.vlayers, tl.images, tl.v1, tl.captions, tl.previewRender]); } catch (e) { key = String(Math.random()); }
     if (key === cache.key) return cache.list;
     var st = R().status(R().stretches(tl), tl.previewRender);
-    st.forEach(function (s) { if (slow[s.fp] && !s.rendered && s.level !== "red") { s.level = "red"; s.why = s.why.concat(["dropped frames"]); } });
+    st.forEach(markSlow);
     cache = { key: key, list: st, t: now };
     return st;
   }
+  function markSlow(s) { if (slow[s.fp] && !s.rendered && s.level !== "red") { s.level = "red"; s.why = s.why.concat(["dropped frames"]); } }
   function on() { return tl.previewUse !== false; }
   /* ---------------------------------------------------------------- the render bar */
   var CSS = ".tlruler .tlrbar{position:absolute;bottom:0;height:3px;pointer-events:none;z-index:3}"
@@ -126,7 +130,9 @@
     if (late) {
       meter.late++;
       var s = R().at(list(), t);
-      if (s && !s.rendered && !slow[s.fp]) { slow[s.fp] = 1; cache.key = ""; cache.t = 0; clearTimeout(note.T); note.T = setTimeout(paintBar, 300); }
+      // 3.38.0: marked red IN the list kept - it used to throw the list away, so every late frame re-costed the whole timeline
+      // and made the next frame late too (the stress project: 218 ms of hashing in 3 s of playback)
+      if (s && !s.rendered && !slow[s.fp]) { slow[s.fp] = 1; markSlow(s); clearTimeout(note.T); note.T = setTimeout(paintBar, 300); }
     }
     var now = performance.now();
     if (now - meter.last > 250) { meter.last = now; paintMeter(); }

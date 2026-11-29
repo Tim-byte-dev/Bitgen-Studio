@@ -455,8 +455,22 @@
     try { g.drawImage(pic, -b.w * ow / 2, -b.h * ow / 2, b.w * ow, b.h * ow); } catch (e) { g.restore(); return false; }
     g.restore(); return true;
   }
+  /* 3.38.0 (EDITOR-GAP R3.1 - scripts/perf-harness.js): the canvas's size kept by a ResizeObserver - reading it with
+     getBoundingClientRect every frame forced a whole-page layout each frame while playing (the playhead and the time
+     move the page) - 142 ms in 3 s of the stress project's playback. The canvas has no border or padding (inset:0). */
+  var vsz = null;
+  function viewSize() {
+    if (!view.ro && window.ResizeObserver) {
+      view.ro = new ResizeObserver(function (es) { var r = es[es.length - 1].contentRect; vsz = { width: r.width, height: r.height }; S.dirty = true; });
+      view.ro.observe(cv);
+      window.addEventListener("resize", function () { vsz = null; });
+    }
+    if (vsz && vsz.width > 0) return vsz;
+    var b = cv.getBoundingClientRect();
+    return (vsz = view.ro ? { width: b.width, height: b.height } : null) || { width: b.width, height: b.height };
+  }
   function view() {
-    var r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    var r = viewSize(), dpr = window.devicePixelRatio || 1;
     var cw = Math.max(1, Math.round(r.width * dpr)), ch = Math.max(1, Math.round(r.height * dpr));
     if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
     if (S.view.fit) {
@@ -464,7 +478,7 @@
       S.view.z = Math.max(0.02, z);
       S.view.ox = (r.width - S.W * S.view.z) / 2; S.view.oy = (r.height - S.H * S.view.z) / 2;
     }
-    var zl = $("tlCZoom"); if (zl) zl.textContent = Math.round(S.view.z * 100) + "%";
+    var zl = $("tlCZoom"), zt = Math.round(S.view.z * 100) + "%"; if (zl && zl.textContent !== zt) zl.textContent = zt;   // 3.38.0: only when it changes
     return { dpr: dpr, w: r.width, h: r.height };
   }
   function toComp(ev) {
@@ -974,10 +988,25 @@
     }
     return { c: c, Ly: Ly };
   }
+  /* 3.38.0 (EDITOR-GAP R3.1 - scripts/perf-harness.js): a clip picked on the canvas is highlighted IN PLACE on the layers
+     (its .sel and the layer's .sellayer - all the selection changes there) - it re-rendered the whole timeline (an hour's
+     edit: ~230 ms a click). A clip that is not drawn (yet) still gets the full render. */
+  function selectInPlace(c) {
+    if (typeof trackEls === "undefined" || !trackEls || !trackEls.length) return false;
+    var els = document.querySelectorAll("#tlinner .clip"), hit = null;
+    for (var i = 0; i < els.length; i++) if (els[i]._clip === c) { hit = els[i]; break; }
+    if (!hit) return false;
+    Array.prototype.forEach.call(document.querySelectorAll("#tlinner .clip.sel"), function (x) { if (x !== hit) x.classList.remove("sel"); });
+    hit.classList.add("sel");
+    trackEls.forEach(function (t) { t.el.classList.toggle("sellayer", t.lk === tl.selLayer); });
+    return true;
+  }
   function select(c, Ly) {
     try { tlSelClip = c; } catch (e) { /* core not ready */ }
     if (Ly) tl.selLayer = Ly.lk;
-    if (typeof renderTimeline === "function") renderTimeline();
+    var done = false;
+    try { done = selectInPlace(c); } catch (e) { done = false; }
+    if (!done && typeof renderTimeline === "function") renderTimeline();
     paintLayers(); paintProps(); mark();
   }
   function hit(p) {

@@ -11339,6 +11339,7 @@ function kfWire(el, c, kind, lk) {
   }
   if (c === tlSelClip) el.classList.add("sel");
   el._lk = lk || "v1";                  // 2.376.0: the nudge needs the clip's layer (V1 = one after another)
+  el._clip = c;                         // 3.38.0: the canvas selects it in place (TlCanvas.select - no whole re-render)
   el.addEventListener("click", e => {
     if (e.target.closest(".cx, .kfd")) return;
     clipSelect(el, c);
