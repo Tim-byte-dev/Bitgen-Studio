@@ -309,7 +309,13 @@ def render(c, workdir, idx, say, run, kind="video"):
     a = ["ffmpeg", "-y", "-loglevel", "error"]
     if info["alpha"] and info["vcodec"] in ("vp9", "vp8") and kind == "video":
         a += ["-c:v", "libvpx-vp9" if info["vcodec"] == "vp9" else "libvpx"]      # keep the alpha plane
-    a += ["-ss", f"{cin:.4f}", "-t", f"{src_len:.4f}", "-i", str(src), "-filter_complex", g]
+    a += ["-ss", f"{cin:.4f}", "-t", f"{src_len:.4f}", "-i", str(src)]
+    # 3.26.0: 🎙 the Voice Isolator's file (as long as the source - lib/voiceIso.js) plays as the clip's sound, trimmed alike
+    iso = fx.get("iso_file") if has_a else None
+    if iso and Path(iso).exists():
+        a += ["-ss", f"{cin:.4f}", "-t", f"{src_len:.4f}", "-i", str(iso)]
+        g = g.replace("[0:a]", "[1:a]")
+    a += ["-filter_complex", g]
     if has_v:
         a += ["-map", "[v]", "-c:v", "ffv1", "-level", "3", "-g", "1"]
     if has_a:
@@ -326,6 +332,10 @@ def render(c, workdir, idx, say, run, kind="video"):
         what.append(("PQ" if info["hdr"] == "pq" else "HLG") + " HDR tone-mapped to the timeline's SDR")
     if fx.get("reverse"):
         what.append("reversed")
+    if iso and Path(iso).exists():
+        what.append("🎙 voice isolated (%d %%)" % round(float((fx.get("afx") or {}).get("isolate") or 0) * 100))
+    elif fx.get("iso_missing") and has_a:
+        what.append("🎙 voice isolation not made yet - its own sound plays (tick it again in 🎧 Sound and wait for ✔)")
     if fx.get("lut_file"):
         what.append("graded" + (f" ({fx.get('look')})" if fx.get("look") else "") + (f" + LUT {fx.get('lut')}" if fx.get("lut") else ""))
     if fx.get("afx"):
@@ -380,10 +390,17 @@ def prepare(tl, workdir, say, run):
 def preview(src, at, secs, afx, out):
     """the 🎧 button: `secs` of a clip's sound from `at`, before | after the clean-up, as one wav (2.406.0)"""
     chain = afx_chain(afx) or ["anull"]
-    f = (f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit=2[x][y];"
-         f"[y]{','.join(chain)}[z];[x]apad=pad_dur=0.4[xp];[xp][z]concat=n=2:v=0:a=1[a]")
-    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{max(0.0, float(at)):.3f}",
-                        "-t", f"{max(0.5, min(30.0, float(secs))):.3f}", "-i", str(src), "-filter_complex", f,
+    iso = (afx or {}).get("_iso")                  # 3.26.0: the "after" from the Voice Isolator's file
+    ss, tt = f"{max(0.0, float(at)):.3f}", f"{max(0.5, min(30.0, float(secs))):.3f}"
+    if iso and Path(iso).exists():
+        f = (f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo[x];[1:a]aformat=sample_rates=48000:channel_layouts=stereo,"
+             f"{','.join(chain)}[z];[x]apad=pad_dur=0.4[xp];[xp][z]concat=n=2:v=0:a=1[a]")
+        ins = ["-ss", ss, "-t", tt, "-i", str(src), "-ss", ss, "-t", tt, "-i", str(iso)]
+    else:
+        f = (f"[0:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit=2[x][y];"
+             f"[y]{','.join(chain)}[z];[x]apad=pad_dur=0.4[xp];[xp][z]concat=n=2:v=0:a=1[a]")
+        ins = ["-ss", ss, "-t", tt, "-i", str(src)]
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + ins + ["-filter_complex", f,
                         "-map", "[a]", "-c:a", "pcm_s16le", str(out)], capture_output=True, text=True)
     if r.returncode != 0 or not Path(out).exists():
         raise RuntimeError((r.stderr or "ffmpeg failed").strip().splitlines()[-1] if (r.stderr or "").strip() else "ffmpeg failed")

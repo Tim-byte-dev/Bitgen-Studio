@@ -140,3 +140,83 @@ def master_out(parts, label, master, say=None):
         import math
         say(f"[worker] mixer: master {('%+.1f dB' % (20 * math.log10(v))) if v > 1e-4 else '-inf dB'}")
     return "[amaster]"
+
+
+# ---------------- 3.26.0: a TRACK's DYNAMICS - gate, de-esser, compressor, limiter (static/trackdyn.js has the same numbers)
+# Tim: "continue with the commercial stuff" (docs/EDITOR-GAP.md R1.4). The track's clips are mixed onto its own bus, the
+# chain runs on that bus, and the bus goes into the mix in the place of its clips (its role and pan: the first clip's).
+
+def _num(v, lo, hi, d):
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return d
+    if x != x:
+        return d
+    return max(lo, min(hi, x))
+
+
+def _lin(db):
+    return 10 ** (db / 20.0)
+
+
+def dyn_chain(d):
+    """static/trackdyn.js ffmpeg(): the filters for L.dyn in order (empty when nothing is on)"""
+    if not isinstance(d, dict):
+        return []
+    g, s, c, li = (d.get(k) or {} for k in ("gate", "deess", "comp", "limit"))
+    f = []
+    if g.get("on"):
+        f.append("agate=threshold=%.5f:ratio=10:range=%.5f:attack=5:release=120"
+                 % (_lin(_num(g.get("thr"), -80, 0, -50)), _lin(_num(g.get("range"), -80, 0, -30))))
+    if s.get("on"):
+        f.append("deesser=i=%.3f:m=0.5:f=0.5:s=o" % _num(s.get("amount"), 0, 1, 0.5))
+    if c.get("on"):
+        f.append("acompressor=threshold=%.5f:ratio=%.2f:attack=%.2f:release=%.1f:makeup=%.4f"
+                 % (_lin(_num(c.get("thr"), -60, 0, -18)), _num(c.get("ratio"), 1, 20, 3), _num(c.get("attack"), 0.1, 200, 10),
+                    _num(c.get("release"), 5, 2000, 150), _lin(_num(c.get("makeup"), 0, 24, 3))))
+    if li.get("on"):
+        f.append("alimiter=limit=%.5f:attack=5:release=50:level=disabled" % max(0.0625, _lin(_num(li.get("ceiling"), -24, 0, -1))))
+    return f
+
+
+def dyn_any(tl):
+    """does any track have dynamics on? (the compile then takes the full sound pass)"""
+    if dyn_chain(tl.get("video_dyn")):
+        return True
+    if any(dyn_chain(L.get("dyn")) for L in (tl.get("video_layers") or []) if isinstance(L, dict)):
+        return True
+    return any(dyn_chain(T.get("dyn")) for T in (tl.get("audio") or []) if isinstance(T, dict))
+
+
+def track_dyn(parts, labels, roles, pans, keys, dyns, say=None):
+    """the inputs of a track with dynamics -> one bus through its chain, in the place of its first input.
+    keys[i] = the input's track ("v1", "vl0", "a2" ...), dyns[i] = that track's L.dyn -> (labels, roles, pans)"""
+    groups = {}
+    for i, k in enumerate(keys):
+        if k and dyn_chain(dyns[i]):
+            groups.setdefault(k, []).append(i)
+    if not groups:
+        return labels, roles, pans
+    out_l, out_r, out_p, done = [], [], [], set()
+    for i, lbl in enumerate(labels):
+        k = keys[i]
+        if k not in groups:
+            out_l.append(lbl)
+            out_r.append(roles[i])
+            out_p.append(pans[i])
+            continue
+        if k in done:
+            continue
+        done.add(k)
+        idx = groups[k]
+        tag = "".join(ch for ch in k if ch.isalnum())
+        src = _amix(parts, [labels[j] for j in idx], "tb" + tag) if len(idx) > 1 else labels[idx[0]]
+        chain = dyn_chain(dyns[i])
+        parts.append(f"{src}{','.join(chain)}[td{tag}]")
+        out_l.append(f"[td{tag}]")
+        out_r.append(roles[idx[0]])
+        out_p.append(pans[idx[0]])
+        if say:
+            say(f"[worker] mixer: track {k} - " + ", ".join(c.split("=")[0] for c in chain) + f" on its {len(idx)} clip(s)")
+    return out_l, out_r, out_p

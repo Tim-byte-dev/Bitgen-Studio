@@ -805,6 +805,8 @@ A full video editor: a preview canvas with layers, editing tools, colour, sound,
 - **Linked sound** — a video's sound as its own linked clip; unlink or bring it back. *Where:* a clip's Properties. *Since:* 2.412.0
 - **Mix dialog** — voice, music and sfx roles, ducking and loudness to a target. *Where:* the timeline's Mix button. *Since:* 2.406.0
 - **Track mixer** — a fader, pan, mute, solo and live level meter per track and for the master. *Where:* the timeline menu bar. *Since:* 2.415.0
+- **⚡ Track dynamics** — a gate, de-esser, compressor and limiter on any track's own bus, with presets (Voice, Podcast, Music bed, Loud & tight, Limiter only); the compressor and limiter heard live. *Where:* the Mixer ▸ ⚡ on a strip. *Since:* 3.26.0
+- **🎙 Voice Isolator on a clip** — only the voice kept (noise, music, the room taken away), 0 – 100 %; made once, heard in 🎧 before / after and used by the movie. *Where:* a clip's 🎧 Sound ▸ 🎙 isolate. *Since:* 3.26.0
 - **Waveforms** — every sound clip shows its waveform. *Where:* sound layers. *Since:* 2.64.0
 
 ### Captions and transcripts

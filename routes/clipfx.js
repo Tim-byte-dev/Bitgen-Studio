@@ -13,6 +13,7 @@
 //   POST /api/clipfx/colourmatch {clip: {name, at, fx}, ref: {name, at, fx}, strength}
 //        -> {curves: {r, g, b}, before, after, target}                     2.415.0: 🎯 Colour Match (lib/colourMatch.js)
 //   POST /api/clipfx/autocolour {clip: {name, at: [s], fx}, strength, what} -> {curves, before, after, cast, levels}   3.23.0
+//   POST /api/clipfx/isolate {name, amount, retry} -> {state ready | working | failed | missing, progress, error, need}   3.26.0
 //   POST /api/clipfx/track {name, from, to, x, y, w, h} -> {track, lost, gaps}  2.416.0: a mask tracked (lib/track.js)
 "use strict";
 const fs = require("fs");
@@ -70,6 +71,11 @@ function mount(app) {
       };
       res.json(Object.assign({ ok: true }, colourMatch.match(side(b.clip, "the clip"), side(b.ref, "the reference"), { strength: b.strength, lut: (n) => clipFx.read(n) })));
     } catch (e) { fail(res, Object.assign(e, { status: e.status || 400 })); }
+  });
+  app.post("/api/clipfx/isolate", J, (req, res) => {       // 3.26.0 {name, amount, retry} -> the 🎙 Voice Isolator's state
+    const b = req.body || {};
+    try { const V = require("../lib/voiceIso"); res.json(Object.assign({ ok: true }, b.retry ? V.retry(b) : V.want(b))); }
+    catch (e) { fail(res, Object.assign(e, { status: e.status || 400 })); }
   });
   app.post("/api/clipfx/autocolour", J, (req, res) => {    // 3.23.0 {clip: {name, at: [s ...], fx}, strength, what}
     const b = req.body || {}, x = b.clip || {};

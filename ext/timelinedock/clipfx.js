@@ -107,6 +107,10 @@
       + "<label>Role " + roleSel("tfxRole", sel.Ly.L, aud ? "music" : "voice") + "</label></div>"
       + '<div class="tlp-row"><span style="width:74px">denoise</span><input type="range" id="tfxDn" min="0" max="100" step="1" value="' + Math.round((a.denoise || 0) * 100) + '">'
       + '<span class="fxv" id="tfxDnV">' + Math.round((a.denoise || 0) * 100) + "%</span></div>"
+      // 3.26.0: 🎙 the Voice Isolator (lib/voiceIso.js - made once per clip and amount, then the compile plays it)
+      + '<div class="tlp-row"><span style="width:74px" title="Inworld\'s Voice Isolator: the voice kept, the rest (noise, music, room) taken away - made once, then the compile plays it">🎙 isolate</span>'
+      + '<input type="range" id="tfxIso" min="0" max="100" step="5" value="' + Math.round((a.isolate || 0) * 100) + '" title="0 = off · 100 = only the voice">'
+      + '<span class="fxv" id="tfxIsoV">' + (a.isolate ? Math.round(a.isolate * 100) + "%" : "off") + '</span></div><div class="fx-dim" id="tfxIsoMsg" style="min-height:0"></div>'
       + '<div class="tlp-row"><span style="width:74px">gain</span><input type="range" id="tfxGain" min="-24" max="24" step="0.5" value="' + (a.gain || 0) + '">'
       + '<span class="fxv" id="tfxGainV">' + (a.gain || 0) + " dB</span></div>"
       // 2.412.0: EQ (three bands), a multiband compressor, a reverb (scripts/clipfx_render.py: bass / equalizer / treble,
@@ -370,6 +374,31 @@
     $("tfxVoice").addEventListener("change", function () { af().voice = $("tfxVoice").checked; commit(false); });
     $("tfxDn").addEventListener("input", function () { $("tfxDnV").textContent = $("tfxDn").value + "%"; });
     $("tfxDn").addEventListener("change", function () { af().denoise = (+$("tfxDn").value) / 100; commit(false); });
+    // 3.26.0: 🎙 isolate - the cleaned file is made on the server (once), the message follows it until it is ready
+    var isoMsg = function (t) { var m = $("tfxIsoMsg"); if (m) m.textContent = t; };
+    var isoPoll = function (name, amount, retry) {
+      fetch("/api/clipfx/isolate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: name, amount: amount, retry: !!retry }) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; }); })
+        .then(function (j) {
+          if (!c.fx || !c.fx.afx || c.fx.afx.isolate !== amount || c.name !== name) return;     // changed since
+          if (j.state === "ready") { isoMsg("✔ the voice is isolated - 🎧 before / after to hear it; the compile plays it"); return; }
+          if (j.state === "working") { isoMsg("🎙 isolating the voice… " + Math.round((j.progress || 0) * 100) + " % (once - then it is kept)"); setTimeout(function () { isoPoll(name, amount); }, 1500); return; }
+          if (j.state === "missing") {
+            isoMsg("⚠ " + j.error);
+            if (window.H3NeedInstall) H3NeedInstall.ensure((j.need && j.need.addon) || "voicekit", "The 🎙 Voice Isolator (Inworld - Apache-2.0) comes with the Voice conversation add-on. It cleans this clip's voice once; the compile then plays the clean voice.")
+              .then(function (ok) { if (ok) isoPoll(name, amount); });
+            return;
+          }
+          isoMsg("⚠ " + (j.error || "the Voice Isolator failed") + " - move the slider to try again");
+        })
+        .catch(function (e) { isoMsg("⚠ " + (e.message || e)); });
+    };
+    $("tfxIso").addEventListener("input", function () { var v = +$("tfxIso").value; $("tfxIsoV").textContent = v ? v + "%" : "off"; });
+    $("tfxIso").addEventListener("change", function () {
+      var v = (+$("tfxIso").value) / 100; af().isolate = v || undefined; commit(false);
+      if (v > 0) isoPoll(c.name, Math.round(v * 100) / 100, true); else isoMsg("");
+    });
+    if (c.fx && c.fx.afx && c.fx.afx.isolate > 0) isoPoll(c.name, c.fx.afx.isolate);
     $("tfxGain").addEventListener("input", function () { $("tfxGainV").textContent = $("tfxGain").value + " dB"; });
     $("tfxGain").addEventListener("change", function () { af().gain = +$("tfxGain").value; commit(false); });
     ["low", "mid", "high"].forEach(function (k) {         // 2.412.0

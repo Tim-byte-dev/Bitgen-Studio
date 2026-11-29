@@ -69,8 +69,8 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 |---|---|---|---|---|
 | Mixer, pan, mute / solo, meters, ducking, LUFS | all | ✅ | - | 🎚 2.415 |
 | EQ, multiband, reverb, voice clarity, denoise | all | ✅ | - | 🎧 2.412 |
-| **Compressor, limiter, gate, de-esser per clip / track** | Pr, Re, AE (Sept 2026) | 🟡 | S | the loudness pass limits the master; no per-track dynamics |
-| **Voice isolation on timeline clips** | Pr (Enhance Speech), Re | 🟡 | S | Voice Isolator exists for the voice chat (2.919); not a clip effect |
+| **Compressor, limiter, gate, de-esser per clip / track** | Pr, Re, AE (Sept 2026) | ✅ | S | ✅ **done in 3.26.0** - ⚡ per track in the Mixer (presets, live comp / limiter) |
+| **Voice isolation on timeline clips** | Pr (Enhance Speech), Re | ✅ | S | ✅ **done in 3.26.0** - 🎧 Sound ▸ 🎙 isolate (Inworld's Voice Isolator) |
 | **VST3 / AU plug-ins** | Pr, Re | ❌ | L | needs a native host process (the Edit Booth / timeline are in the browser) |
 | Voice conversion (one voice → another) | Re (Studio) | ✅ | - | 🎤 Seed-VC / SoulX / RVC |
 | Text-to-speech, voice cloning | CC | ✅ | - | OmniVoice / Ming / Bark |
@@ -144,7 +144,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 1. ✅ (3.21.0) Animated word-by-word captions + a dozen caption styles.
 2. ✅ (3.22.0) Caption translation + bilingual subtitles (the local LLM), .srt per language.
 3. ✅ (3.23.0) Auto colour (white balance + levels), one click.
-4. Per-track compressor / limiter / gate / de-esser; Voice Isolator as a clip effect.
+4. ✅ (3.26.0) Per-track compressor / limiter / gate / de-esser; Voice Isolator as a clip effect.
 5. Record voice-over straight onto the timeline.
 6. Stickers / emoji / GIF overlay library (local, searchable).
 7. AI frame interpolation as a Speed option; Content Credentials on export.

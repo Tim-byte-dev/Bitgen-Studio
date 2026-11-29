@@ -19,7 +19,8 @@
  *             tint (-100..100), hue (-180..180°)}
  *   lut      a .cube in the LUT library (lib/clipFx: <project>/luts or the app's luts/)    lut_mix  0..1
  *   look     the preset the sliders came from (only a label)
- *   afx      {denoise 0..1, voice bool (high-pass + presence + gentle compression), gain (dB -24..24)} - the clip's sound
+ *   afx      {denoise 0..1, voice bool (high-pass + presence + gentle compression), gain (dB -24..24), isolate 0..1 (3.26.0: the
+ *            Voice Isolator - the voice kept, the rest taken away; lib/voiceIso.js)} - the clip's sound
  *            2.412.0: + eq {low, mid, high (dB -12..12), midHz}, comp (multiband compressor 0..1), reverb {mix 0..1, room}
  * }
  * TIME. A retimed clip is played in K segments of the source (K = 1 for a constant speed, 4..48 for a ramp), each at
@@ -98,6 +99,7 @@
       var a = {};
       var dn = clamp(n(fx.afx.denoise, 0), 0, 1); if (dn > 0) a.denoise = r4(dn);
       if (fx.afx.voice) a.voice = true;
+      var iso = clamp(n(fx.afx.isolate, 0), 0, 1); if (iso > 0) a.isolate = r4(iso);   // 3.26.0: 🎙 Voice Isolator, how much (lib/voiceIso.js)
       var gn = clamp(n(fx.afx.gain, 0), -24, 24); if (Math.abs(gn) > 1e-3) a.gain = r4(gn);
       // 2.412.0: EQ (3 bands, dB), multiband compressor (amount), reverb (mix + room)
       var eq = fx.afx.eq;

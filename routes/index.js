@@ -85,6 +85,7 @@ const nestLib = require("../lib/nest");                 // 2.414.0: a nested seq
 const negOf = (b) => require("../static/negprompt.js").clean(b && b.negative);   // 2.419.0: ⊖ the negative prompt docker
 const tlRenderLib = require("../lib/tlRender");         // 2.418.0: ⚡ a render preview
 const mixer = require("../lib/mixer");                  // 2.415.0: 🎚 the track mixer's faders, pans, master
+const trackDyn = require("../lib/trackDyn");            // 3.26.0: ⚡ a track's gate / de-esser / compressor / limiter
 const basicOverride = require("../lib/basicOverride"); // 2.409.0: Basic Settings' Override style for every video model
 const waveform = require("../lib/waveform");
 const adopt = require("../lib/adopt");
@@ -2983,6 +2984,7 @@ const trap = require("../lib/trap");
       clips: arr.map(mapClip),
       transition_in: transitions.normalize(L.transition_in),
       transition_out: transitions.normalize(L.transition_out),
+      dyn: trackDyn.clean(L.dyn) || undefined,                 // 3.26.0: ⚡ the track's dynamics
     };
   };
   app.post("/api/export", (req, res) => {
@@ -3017,6 +3019,7 @@ const trap = require("../lib/trap");
       video_muted: !!t.video_muted,
       video_volume: mixer.gain(t.video_volume, 1),      // 2.415.0: 🎚 a fader goes to +6 dB (2)
       video_pan: mixer.pan(t.video_pan),                // 2.415.0: 🎚 V1's pan
+      video_dyn: trackDyn.clean(t.video_dyn) || undefined,   // 3.26.0: ⚡ V1's dynamics
       master: mixer.master(t.master),                   // 2.415.0: 🎚 the master fader
       video_opacity: u01(t.video_opacity, 1),
       // Transitions are normalized HERE, at the boundary, so the worker only
@@ -3035,6 +3038,7 @@ const trap = require("../lib/trap");
         muted: !!L.muted,
         volume: mixer.gain(L.volume, 1),        // 2.415.0: 🎚 to +6 dB
         pan: mixer.pan(L.pan),                  // 2.415.0: 🎚
+        dyn: trackDyn.clean(L.dyn) || undefined,   // 3.26.0: ⚡ the layer's dynamics
         opacity: u01(L.opacity, 1),
         transition_in: transitions.normalize(L.transition_in),
         transition_out: transitions.normalize(L.transition_out),

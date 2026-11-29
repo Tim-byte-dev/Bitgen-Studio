@@ -5310,7 +5310,8 @@ def main() -> None:
         caps_on = bool(caps.get("burn") and _caps.cues(caps))
         # a .srt sidecar is written only by the full pass below, so it (like a burn or the mix) skips the fast paths
         post = caps_on or bool(caps.get("srt") and _caps.cues(caps)) or _mixfx.active(tl.get("mix")) \
-            or _mixfx.panned(tl)                       # 2.415.0: 🎚 a panned track / the master fader
+            or _mixfx.panned(tl) \
+            or _mixfx.dyn_any(tl)                      # 2.415.0: 🎚 a panned track / the master fader; 3.26.0: ⚡ a track's dynamics
         # A track is {clips, transition_in, transition_out} from 2.60.0 on, and
         # a bare list of clips in anything older. mark_track() flattens either
         # shape and stamps the layer's transitions onto the FIRST and LAST clip
@@ -5324,7 +5325,8 @@ def main() -> None:
                 cl[order[-1]]["fade_out"] = track.get("transition_out")
             return cl
 
-        clips = [c for track in tl.get("audio", []) for c in mark_track(track)]
+        clips = [dict(c, tk=f"a{ti}", tdyn=(track.get("dyn") if isinstance(track, dict) else None))   # 3.26.0: the track's dynamics
+                 for ti, track in enumerate(tl.get("audio", [])) for c in mark_track(track)]
         for c in clips:
             require("audio clip", c["path"])
         imgs = [c for track in tl.get("images", []) for c in mark_track(track)]
@@ -5342,6 +5344,7 @@ def main() -> None:
                 made.append(dict(c, muted=bool(L.get("muted")),
                                  lvol=float(L.get("volume", 1) or 0),
                                  lpan=float(L.get("pan") or 0),          # 2.415.0: 🎚 the layer's pan
+                                 tk=f"vl{zi}", tdyn=L.get("dyn"),         # 3.26.0: the layer's dynamics (its own bus)
                                  lopacity=float(L.get("opacity", 1) or 0),
                                  z=zi))
             # the layer's transitions belong to where the LAYER enters and
@@ -5875,6 +5878,7 @@ def main() -> None:
         mix_in = []
         roles = []                                     # 2.406.0: voice / music / sfx, for the ducking
         pans = []                                      # 2.415.0: 🎚 each input's pan (scripts/mixfx.py pan_inputs)
+        tkeys, tdyns = [], []                          # 3.26.0: each input's track and its dynamics (mixfx.track_dyn)
         if keep:
             if v1quiet:
                 parts.append(f"[{abase}]volume={v1vol:.3f}[a0v]")
@@ -5883,6 +5887,7 @@ def main() -> None:
                 mix_in.append(f"[{abase}]")
             roles.append(tl.get("video_role") or "voice")
             pans.append(tl.get("video_pan") or 0)
+            tkeys.append("v1"); tdyns.append(tl.get("video_dyn"))
         for i, c in enumerate(overlays, start=1):      # layer audio into the mix
             lvol = float(c.get("lvol", 1))
             if c.get("muted") or lvol <= 0:
@@ -5904,6 +5909,7 @@ def main() -> None:
             mix_in.append(f"[la{i}]")
             roles.append(c.get("role") or "voice")
             pans.append(c.get("lpan") or 0)
+            tkeys.append(c.get("tk")); tdyns.append(c.get("tdyn"))
         aoff = 1 + len(overlays) + len(imgs)
         for i, c in enumerate(clips):
             idx = aoff + i
@@ -5936,6 +5942,10 @@ def main() -> None:
             mix_in.append(f"[a{idx}]")
             roles.append(c.get("role") or "music")
             pans.append(c.get("pan") or 0)
+            tkeys.append(c.get("tk")); tdyns.append(c.get("tdyn"))
+        # 3.26.0: ⚡ a track with dynamics - its clips on one bus through gate / de-esser / compressor / limiter
+        if len(tkeys) == len(mix_in):
+            mix_in, roles, pans = _mixfx.track_dyn(parts, mix_in, roles, pans, tkeys, tdyns, say)
         mix_in = _mixfx.pan_inputs(parts, mix_in, pans, say)     # 2.415.0: 🎚 pan (the balance law)
         if _mixfx.active(tl.get("mix")) and mix_in:
             # 2.406.0: the roles, the music ducked under the voices, the loudness

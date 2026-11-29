@@ -50,7 +50,7 @@
   function need() {
     if (dlg && dlg.isOpen()) return true;
     if (Math.abs(masterVol() - 1) > 1e-4) return true;
-    return tracks().some(function (t) { return pan(t.L.pan) !== 0 || gain(t.L.volume, 1) > 1 + 1e-4; });
+    return tracks().some(function (t) { return pan(t.L.pan) !== 0 || gain(t.L.volume, 1) > 1 + 1e-4 || !!(window.H3TrackDyn && H3TrackDyn.webaudio(t.L.dyn).length); });
   }
 
   /* ---------------- WebAudio */
@@ -62,18 +62,37 @@
     return AC;
   }
   function bus(dest, isMaster) {
-    var g = AC.createGain(), p = AC.createStereoPanner ? AC.createStereoPanner() : null, sp = AC.createChannelSplitter(2);
+    // 3.26.0: fader -> [⚡ compressor -> limiter] -> makeup -> pan -> out (the dynamics wired in by setDyn)
+    var g = AC.createGain(), mk = AC.createGain(), p = AC.createStereoPanner ? AC.createStereoPanner() : null, sp = AC.createChannelSplitter(2);
     var aL = AC.createAnalyser(), aR = AC.createAnalyser(); aL.fftSize = aR.fftSize = 1024;
-    var lastNode = g;
-    if (p) { g.connect(p); lastNode = p; }
+    g.connect(mk);
+    var lastNode = mk;
+    if (p) { mk.connect(p); lastNode = p; }
     lastNode.connect(dest); lastNode.connect(sp); sp.connect(aL, 0); sp.connect(aR, 1);
-    return { in: g, g: g, p: p, aL: aL, aR: aR, buf: new Float32Array(1024), master: !!isMaster };
+    return { in: g, g: g, mk: mk, p: p, aL: aL, aR: aR, buf: new Float32Array(1024), master: !!isMaster, dyn: [], dynKey: "" };
+  }
+  /** 3.26.0: the track's ⚡ compressor / limiter in the preview (static/trackdyn.js webaudio - the gate and the de-esser are
+   *  the compile's) */
+  function setDyn(b, d) {
+    var TD = window.H3TrackDyn; if (!TD || !b) return;
+    var list = TD.webaudio(d), key = JSON.stringify(list); if (key === b.dynKey) return;
+    b.dynKey = key;
+    try { b.g.disconnect(); } catch (e) { /* first */ }
+    b.dyn.forEach(function (n) { try { n.disconnect(); } catch (e) { /* gone */ } });
+    b.dyn = list.map(function (q) {
+      var c = AC.createDynamicsCompressor();
+      c.threshold.value = q.threshold; c.knee.value = q.knee; c.ratio.value = q.ratio; c.attack.value = q.attack; c.release.value = q.release;
+      return c;
+    });
+    var prev = b.g; b.dyn.forEach(function (c) { prev.connect(c); prev = c; }); prev.connect(b.mk);
+    b.mk.gain.value = list.reduce(function (m, q) { return m * (q.makeup || 1); }, 1);
   }
   function busOf(lk) { if (!buses[lk]) buses[lk] = bus(master.in); return buses[lk]; }
   function setBus(lk, L) {
     var b = busOf(lk);
     b.g.gain.value = gain(L.volume, 1);
     if (b.p) b.p.pan.value = pan(L.pan);
+    setDyn(b, L.dyn);                                    // 3.26.0
     return b;
   }
   /** canvas.js, on every sync: route this element through its track's bus when the mixer is in use. clipVol = the
@@ -139,7 +158,7 @@
       + '<div class="mx-mid"><input type="range" class="mx-f" min="0" max="200" step="1" value="' + Math.round(g * 100) + '" title="Fader (double-click: 0 dB)" aria-label="Volume ' + esc(t.name) + '">'
       + '<canvas class="mx-m" data-lk="' + t.lk + '" width="16" height="150" aria-label="Level ' + esc(t.name) + '"></canvas></div>'
       + '<div class="mx-db">' + db(g) + " dB</div>"
-      + '<div class="mx-b"><button type="button" class="ghost mx-mute' + (L.muted ? " on" : "") + '" title="Mute">M</button><button type="button" class="ghost mx-solo' + (L.solo ? " on" : "") + '" title="Solo">S</button></div></div>';
+      + '<div class="mx-b"><button type="button" class="ghost mx-mute' + (L.muted ? " on" : "") + '" title="Mute">M</button><button type="button" class="ghost mx-solo' + (L.solo ? " on" : "") + '" title="Solo">S</button><button type="button" class="ghost mx-dyn' + (window.H3TrackDyn && H3TrackDyn.clean(L.dyn) ? " on" : "") + '" title="⚡ Dynamics: gate, de-esser, compressor, limiter' + (window.H3TrackDyn && H3TrackDyn.summary(L.dyn) ? " - " + esc(H3TrackDyn.summary(L.dyn)) : "") + '">⚡</button></div></div>';
   }
   function paint() {
     if (!$("tlMixerCss")) { var st = document.createElement("style"); st.id = "tlMixerCss"; st.textContent = CSS; document.head.appendChild(st); }
@@ -169,9 +188,48 @@
       }
       var mb = el.querySelector(".mx-mute"), sb = el.querySelector(".mx-solo");
       if (mb) mb.onclick = function () { t.L.muted = !t.L.muted; mb.classList.toggle("on", !!t.L.muted); save(); if (typeof renderTimeline === "function") renderTimeline(); TlCanvas.mark(); };
+      var dy = el.querySelector(".mx-dyn"); if (dy) dy.onclick = function () { dynDlg(t, lk); };   // 3.26.0
       if (sb) sb.onclick = function () { t.L.solo = !t.L.solo; sb.classList.toggle("on", !!t.L.solo); save(); if (typeof renderTimeline === "function") renderTimeline(); TlCanvas.mark(); };
     });
     if (!raf) raf = requestAnimationFrame(loop);
+  }
+  /* ---------------- 3.26.0: ⚡ a track's dynamics (static/trackdyn.js) */
+  var ddlg = null;
+  function dynDlg(t, lk) {
+    var TD = window.H3TrackDyn; if (!TD) return;
+    if (!ddlg) ddlg = TlDlg.make({ id: "tlDynDlg", title: "Dynamics", width: 520 });
+    var o = TD.full(TD.clean(t.L.dyn));
+    var chk = function (id, on, lab, tip) { return '<label title="' + tip + '"><input type="checkbox" id="' + id + '"' + (on ? " checked" : "") + "> <b>" + lab + "</b></label>"; };
+    var nb = function (id, v, lo, hi, st, unit, lab) { return '<label>' + lab + ' <input type="number" id="' + id + '" min="' + lo + '" max="' + hi + '" step="' + st + '" value="' + v + '" style="width:58px"> ' + unit + "</label>"; };
+    ddlg.body.innerHTML = '<div class="fx-row"><b>' + esc(t.name) + '</b><select id="tdyPreset"><option value="">Preset…</option>' + TD.PRESETS.map(function (p) { return '<option value="' + p.id + '">' + esc(p.label) + "</option>"; }).join("") + "</select></div>"
+      + '<fieldset><legend>' + chk("tdyGOn", o.gate.on, "Gate", "Silence between words / notes: below the threshold the sound is turned down by the range") + "</legend><div class=\"fx-row\">" + nb("tdyGThr", o.gate.thr, -80, 0, 1, "dB", "threshold") + nb("tdyGRange", o.gate.range, -80, 0, 1, "dB", "range") + "</div></fieldset>"
+      + '<fieldset><legend>' + chk("tdySOn", o.deess.on, "De-esser", "Softens sharp s / sh / t sounds") + "</legend><div class=\"fx-row\">" + nb("tdySAmt", Math.round(o.deess.amount * 100), 0, 100, 5, "%", "amount") + "</div></fieldset>"
+      + '<fieldset><legend>' + chk("tdyCOn", o.comp.on, "Compressor", "Evens the level: above the threshold the sound is turned down by the ratio, then made up") + "</legend><div class=\"fx-row\">"
+      + nb("tdyCThr", o.comp.thr, -60, 0, 1, "dB", "threshold") + nb("tdyCRatio", o.comp.ratio, 1, 20, 0.5, ": 1", "ratio") + nb("tdyCAtk", o.comp.attack, 0.1, 200, 1, "ms", "attack")
+      + nb("tdyCRel", o.comp.release, 5, 2000, 5, "ms", "release") + nb("tdyCMk", o.comp.makeup, 0, 24, 0.5, "dB", "makeup") + "</div></fieldset>"
+      + '<fieldset><legend>' + chk("tdyLOn", o.limit.on, "Limiter", "Nothing louder than the ceiling") + "</legend><div class=\"fx-row\">" + nb("tdyLCeil", o.limit.ceiling, -24, 0, 0.5, "dB", "ceiling") + "</div></fieldset>"
+      + '<div class="fx-dim">The order: gate → de-esser → compressor → limiter, on the track\'s own bus (its clips mixed first). The compressor and the limiter are heard while the canvas plays; the gate and the de-esser in the compile.</div>';
+    var read = function () {
+      var v = function (id) { return +$(id).value; }, c = function (id) { return $(id).checked; };
+      return { gate: { on: c("tdyGOn"), thr: v("tdyGThr"), range: v("tdyGRange") }, deess: { on: c("tdySOn"), amount: v("tdySAmt") / 100 },
+        comp: { on: c("tdyCOn"), thr: v("tdyCThr"), ratio: v("tdyCRatio"), attack: v("tdyCAtk"), release: v("tdyCRel"), makeup: v("tdyCMk") }, limit: { on: c("tdyLOn"), ceiling: v("tdyLCeil") } };
+    };
+    var apply = function (final) {
+      t.L.dyn = TD.clean(read()) || undefined;
+      if (AC && buses[lk]) setBus(lk, t.L);
+      else if (t.L.dyn && ctx()) { /* routed from the next sync on (need() is true now) */ }
+      if (final) { save(); if (dlg && dlg.isOpen()) paint(); if (typeof TlCanvas !== "undefined" && TlCanvas.mark) TlCanvas.mark(); }
+    };
+    Array.prototype.forEach.call(ddlg.body.querySelectorAll("input"), function (el) {
+      el.addEventListener("input", function () { apply(false); }); el.addEventListener("change", function () { apply(true); });
+      el.addEventListener("keydown", function (e) { e.stopPropagation(); });
+    });
+    $("tdyPreset").onchange = function () {
+      var p = TD.preset($("tdyPreset").value); if (!p) return;
+      t.L.dyn = p.dyn ? TD.clean(p.dyn) : undefined; save(); if (AC && buses[lk]) setBus(lk, t.L); dynDlg(t, lk); if (dlg && dlg.isOpen()) paint();
+      if (typeof logLine === "function") logLine("[mixer] ⚡ " + t.name + ": " + p.label);
+    };
+    ddlg.open();
   }
   function open() {
     if (!dlg) {
@@ -186,7 +244,7 @@
     if (!ready()) { setTimeout(boot, 300); return; }
     TlDlg.button("tlMixerBtn", "🎚", "Mixer: a fader, pan, mute / solo and a live level meter per track + the master", open);
   }
-  window.TlMixer = { open: open, apply: apply, need: need, levels: levels, panGains: panGains, gain: gain, pan: pan, resume: resume,
-    state: function () { return { ctx: AC ? AC.state : null, buses: Object.keys(buses), routed: !!routed }; } };
+  window.TlMixer = { open: open, dyn: function (lk) { var t = tracks().find(function (x) { return x.lk === lk; }); if (t) dynDlg(t, lk); }, apply: apply, need: need, levels: levels, panGains: panGains, gain: gain, pan: pan, resume: resume,
+    state: function () { var dn = {}; Object.keys(buses).forEach(function (k) { dn[k] = buses[k].dyn.length; }); return { ctx: AC ? AC.state : null, buses: Object.keys(buses), routed: !!routed, dyn: dn }; } };
   boot();
 })();

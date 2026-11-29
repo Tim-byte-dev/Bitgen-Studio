@@ -142,6 +142,7 @@ function exportBody(X, o) {
       video_muted: !!V1.muted || !live(V1),
       video_volume: live(V1) ? (V1.volume ?? 1) : 0,
       video_pan: V1.pan || undefined,                                    // 2.415.0: 🎚 the mixer's pan (lib/mixer.js)
+      video_dyn: V1.dyn || undefined,                                    // 3.26.0: ⚡ V1's dynamics (static/trackdyn.js)
       master: X.master || undefined,                                     // 2.415.0: 🎚 the master fader
       video_opacity: live(V1) ? (V1.opacity ?? 1) : 0,
       // V1 is the only sequential track, so its transition is a true xfade
@@ -152,6 +153,7 @@ function exportBody(X, o) {
       // so what compiles is exactly what the preview just showed
       video_layers: (X.vlayers || []).filter(L => live(L) || tlIsMatte(X, L)).map(L => ({
         name: L.name, muted: !!L.muted, volume: L.volume ?? 1, opacity: L.opacity ?? 1, pan: L.pan || undefined,   // 2.415.0: 🎚
+        dyn: L.dyn || undefined,                                         // 3.26.0: ⚡ the layer's dynamics
         transition_in: trNorm(L.transitionIn),
         transition_out: trNorm(L.transitionOut),
         // 2.379.0: the canvas's position / scale / rotation (tf, 2.377 - it never left the page before) and the
@@ -167,6 +169,7 @@ function exportBody(X, o) {
       // as objects rather than bare clip arrays. The route still accepts the
       // old array shape, so an older saved project compiles unchanged.
       audio: (X.audio || []).filter(L => live(L) && !L.muted).map(L => ({
+        dyn: L.dyn || undefined,                                         // 3.26.0: ⚡ the track's dynamics
         transition_in: trNorm(L.transitionIn),
         transition_out: trNorm(L.transitionOut),
         clips: clipsOf(L).map(c => ({

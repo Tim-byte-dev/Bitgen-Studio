@@ -741,6 +741,11 @@ look is baked into one 33-point LUT), so what you see is what you get.
 On a video clip or a sound clip: **voice clarity** (cuts the rumble, adds a little presence and evens the level),
 **denoise** (steady background noise: hum, hiss, fans) and **gain** (dB). **🎧 before / after** plays a few seconds from
 the position marker, first as it is, then cleaned up.
+**🎙 isolate** (3.26.0) keeps only the voice - noise, music and the room taken away - with Inworld's Voice Isolator (the
+🎙 Voice conversation add-on; if it is not installed the Download / Cancel box asks). 0 = off, 100 = only the voice, less
+mixes the original back under it. The clean voice is made once (the message counts up, then ✔) and kept for that clip and
+amount; 🎧 before / after then plays it, and the movie uses it (until it is made, the clip's own sound plays and the log
+says so).
 
 ### 🎚 Mix
 
@@ -1069,6 +1074,11 @@ log says which.
   **master**: a fader (−∞ .. +6 dB), **pan** (L 100 .. C .. R 100), **M**ute, **S**olo and a live **level meter**
   (left / right, the peak held) while the canvas plays. Double-click a fader for 0 dB, a pan for the centre. The movie
   pans and mixes the same way (the balance law: panned right, the left side is turned down).
+  (3.26.0) **⚡** on a strip opens that track's **Dynamics**: a **Gate** (silence between words: threshold, range), a
+  **De-esser** (softer s / sh), a **Compressor** (threshold, ratio, attack, release, makeup) and a **Limiter** (the
+  ceiling), in that order, on the track's own bus (its clips mixed first). **Preset…**: Voice, Podcast, Music bed, Loud &
+  tight, Limiter only, Off. The compressor and the limiter are heard while the canvas plays; the gate and the de-esser in
+  the movie. A lit ⚡ shows a track that has them.
 - ✨ **Distort** in a clip's Effects: **lens** (right = barrel / fisheye, left = pincushion), **mirror** (left → right,
   top → bottom, four ways), **warp** (*wave* - a sideways ripple, its size and speed; *twirl* - a swirl at the middle).
   The canvas shows exactly what the movie gets.
