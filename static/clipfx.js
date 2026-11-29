@@ -14,7 +14,7 @@
  *            (2-64 keys, t from 0 rising); q may fall (played backwards) or stay (a freeze). It overrides speed / ramp /
  *            reverse; the clip lasts until the last key's t.
  *   blend    how slowed frames are made: "dup" (repeat - crisp, steppy) | "blend" (mix neighbours) | "flow" (optical
- *            flow, slow to compile)
+ *            flow, slow to compile) | 3.30.0 "ai" (RIFE draws the in-between frames - Settings ▸ Add-ons ▸ RIFE)
  *   grade    {exposure (stops -3..3), contrast (-100..100), saturation (0..200 %), temperature (-100..100),
  *             tint (-100..100), hue (-180..180°)}
  *   lut      a .cube in the LUT library (lib/clipFx: <project>/luts or the app's luts/)    lut_mix  0..1
@@ -35,7 +35,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
   var SPEED = [0.1, 10];
-  var BLENDS = ["dup", "blend", "flow"];
+  var BLENDS = ["dup", "blend", "flow", "ai"];          // 3.30.0: + ai (RIFE in-between frames - lib/binTools.js)
   var GRADE = { exposure: [-3, 3, 0], contrast: [-100, 100, 0], saturation: [0, 200, 100], temperature: [-100, 100, 0],
                 tint: [-100, 100, 0], hue: [-180, 180, 0] };
   var LUT_SIZE = 33;

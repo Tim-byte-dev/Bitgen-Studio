@@ -724,7 +724,7 @@ canvas previews it, and **⚙ Compile** renders it.
 | **Speed %** | 50 = half speed (twice as long on the timeline), 200 = double speed (half as long); 10 – 1000 % |
 | **⇄ reverse** | the clip plays backwards |
 | **Ramp** | the speed changes along the clip: *slow → fast*, *fast → slow*, *slow middle*, *fast middle* (it replaces Speed %) |
-| **Frames** | how slowed frames are made: *repeat* (crisp, steppy), *blend* (neighbours mixed), *optical flow* (smooth; slow to compile) |
+| **Frames** | how slowed frames are made: *repeat* (crisp, steppy), *blend* (neighbours mixed), *optical flow* (smooth; slow to compile), *AI (RIFE)* (3.30.0 - new in-between frames drawn by RIFE: the smoothest) |
 
 The clip's length on the timeline follows its speed. The trim edges still trim the *source*, and keep / cut on a
 retimed clip keep the right frames. In the canvas a reversed or ramped clip plays silently (a browser cannot play
@@ -1112,6 +1112,24 @@ log says which.
   **animated GIF / APNG** is made once into a looping see-through clip on a video layer - it moves in the preview and in the
   movie (an animated WebP needs ffmpeg 8 or newer - otherwise save it as a GIF). Nothing is downloaded: the emoji come from
   your computer's font, the stickers are bitGen's own, the rest are your files.
+- **AI in-between frames** (3.30.0; a clip's 🎬 Speed ▸ **Frames ▸ AI (RIFE)**) - slow the clip (Speed %, a ramp or a time
+  remap) and RIFE draws new frames between its own, so every slowed frame is a real in-between instead of a repeat, a blend
+  or optical flow's guess. The first time you pick it the Download / Cancel box gets **RIFE** (rife-ncnn-vulkan, MIT, about
+  32 MB on Windows; also Settings ▸ Add-ons ▸ RIFE, or 📦 install the release .zip you downloaded). It runs on any graphics
+  card through Vulkan (NVIDIA, AMD, Intel) - if that fails it tries once more on the CPU (slow). How many: the slowest speed
+  rounded up - 50 % draws 2 frames for each, 25 % 4, 12.5 % or slower 8. The compile makes them once and keeps them in
+  `<project>/cache/rife`, so compiling again is quick. A see-through clip (RIFE has no alpha) or no RIFE uses optical flow
+  and the log says so. The canvas previews the speed; the in-between frames are in the compiled movie.
+- **🔏 Content Credentials** (3.30.0; 📤 Export ▸ **🔏 Content Credentials ▸ sign what is made**) - a signed C2PA record
+  goes into the master and every format made from it: made with bitGen Studio (and its version), when, and whether AI made
+  it. **AI-made**: *auto* looks at the clips - any of the app's renders (from the Gallery) makes it *partly made by AI*, all of
+  them *made by AI*, only your own imported video *no AI*; or set *yes* / *no*. Content Credentials viewers
+  (contentcredentials.org/verify) and sites that read C2PA show it. The first tick gets **C2PA Tool** (c2patool by the
+  Content Authenticity Initiative, MIT or Apache-2.0, about 11 MB). **Signer**: with nothing set it signs with C2PA's own
+  **test certificate** - the record is all there, but viewers show the signer as *untrusted*; put your certificate (.pem),
+  its private key and the algorithm under *signer* (kept on this computer) and your name shows. MP4, MOV, M4A, WAV, MP3, AVI,
+  GIF, PNG / JPEG / WebP are signed; WebM, MKV and MXF cannot carry C2PA and are left as they are (the log lists them). No
+  timestamp server is asked (it works offline).
 - ✨ **Distort** in a clip's Effects: **lens** (right = barrel / fisheye, left = pincushion), **mirror** (left → right,
   top → bottom, four ways), **warp** (*wave* - a sideways ripple, its size and speed; *twirl* - a swirl at the middle).
   The canvas shows exactly what the movie gets.

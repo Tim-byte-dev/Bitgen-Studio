@@ -7,7 +7,10 @@
  * 2.410.0 (Tim: "continue with the next stages of the premier gap closure"): RANGE - the whole movie or only the In /
  * Out part (the ruler selection: I / O, ⟦ In / Out ⟧) for every format (tl.deliverRange "io"; <stem>_<name>_io.<ext>);
  * 🖼 FRAME - the picture at the position marker as a PNG beside the movies (Ctrl+Shift+E; still()).
- * 2.512.0: ⤓ LOTTIE (JSON) - the picture / text layers as a Lottie animation beside the movies (tllottie.js). */
+ * 2.512.0: ⤓ LOTTIE (JSON) - the picture / text layers as a Lottie animation beside the movies (tllottie.js).
+ * 3.30.0 (EDITOR-GAP Round 1 item 7): 🔏 CONTENT CREDENTIALS - a signed C2PA record in the master and every format (made
+ * with bitGen Studio, when, AI-made or not - lib/c2pa.js, scripts/c2pa_sign.py, C2PA Tool from Settings ▸ Add-ons).
+ * tl.c2pa {on, ai: auto | yes | no}; your own signer (certificate + key + algorithm) is this computer's (localStorage). */
 (function () {
   "use strict";
   function $(id) { return document.getElementById(id); }
@@ -80,6 +83,7 @@
       + '<label>at <select id="tdlFps">' + opt(FPS, String(tc.fps)) + "</select> fps</label>"
       + '<label title="29.97 / 59.94 only: the timecode skips frame numbers so it keeps up with the clock (HH:MM:SS;FF)"><input type="checkbox" id="tdlDrop"' + (H3Timecode.isDrop(tc, tc.fps) ? " checked" : "") + "> drop-frame</label>"
       + "<span class=\"fx-dim\">written into MP4 / MOV, the XML / EDL, and shown on the timeline</span></div></fieldset>"
+      + c2paHtml()
       + '<fieldset><legend>Delivered <button class="ghost" type="button" id="tdlRefresh" title="Refresh">↻</button></legend><div id="tdlFiles"></div></fieldset>';
     $("tdlAdd").onclick = function () { list().push({ preset: "h264", size: "source", aspect: "source", fit: "crop", fps: "source", quality: "standard" }); save(); paintRows(); };
     $("tdlPack").onchange = function () { (PACKS[$("tdlPack").value] || []).forEach(function (d) { list().push(Object.assign({ size: "source", aspect: "source", fit: "crop", fps: "source", quality: "standard" }, d)); }); $("tdlPack").value = ""; save(); paintRows(); };
@@ -104,6 +108,7 @@
       r.onchange = function () { tl.deliverRange = r.value === "io" ? "io" : "all"; save(); paintIo(); };
     });
     $("tdlStill").onclick = function () { still(); };
+    c2paWire();
     $("tdlLottie").onclick = function () {               // 2.512.0
       var m = $("tdlLottieMsg"), say = function (t) { if (m) m.textContent = t; };
       if (!window.TlLottie || !TlLottie.export) { say("the Lottie export is not loaded"); return; }
@@ -115,6 +120,47 @@
       }).catch(function (e) { say("⚠ " + (e.message || e)); });
     };
     paintIo(); paintRows(); paintFiles();
+  }
+  /* ---- 3.30.0: 🔏 Content Credentials */
+  var SIGNER_KEY = "bitgen.c2pa.signer";
+  function signer() { try { var j = JSON.parse(localStorage.getItem(SIGNER_KEY) || "null"); return j && typeof j === "object" ? j : {}; } catch (e) { return {}; } }
+  function setSigner(o) { try { localStorage.setItem(SIGNER_KEY, JSON.stringify(o)); } catch (e) { /* not kept - still used now */ } }
+  var ALGS = ["es256", "es384", "es512", "ps256", "ps384", "ps512", "ed25519"];
+  function c2paHtml() {
+    var c = tl.c2pa || {}, s = signer();
+    return '<fieldset><legend>🔏 Content Credentials</legend>'
+      + '<div class="fx-row"><label title="A signed C2PA record inside the master and each format: made with bitGen Studio, when, and whether AI made it. Content Credentials viewers (contentcredentials.org/verify) and sites that read C2PA show it. WebM / MKV cannot carry it."><input type="checkbox" id="tdlC2pa"' + (c.on ? " checked" : "") + "> sign what is made</label>"
+      + '<label title="auto: AI-made when any clip is one of the app\'s renders (the Gallery) - your own imported video is not">AI-made <select id="tdlC2paAi">' + opt(["auto", "yes", "no"], c.ai || "auto", ["auto (from the clips)", "yes", "no"]) + "</select></label>"
+      + '<span class="fx-dim" id="tdlC2paSt"></span></div>'
+      + '<details id="tdlC2paOwn"' + (s.cert ? " open" : "") + '><summary class="fx-dim">signer: ' + (s.cert ? "your certificate" : "C2PA's TEST certificate - viewers show it as untrusted") + "</summary>"
+      + '<div class="fx-row"><label>certificate (.pem) <input type="text" id="tdlC2paCert" value="' + esc(s.cert || "") + '" placeholder="C:\\certs\\me.pem" style="width:230px"></label>'
+      + '<label>private key <input type="text" id="tdlC2paKey" value="' + esc(s.key || "") + '" placeholder="C:\\certs\\me.key" style="width:200px"></label>'
+      + '<label>algorithm <select id="tdlC2paAlg">' + opt(ALGS, s.alg || "es256") + "</select></label></div>"
+      + '<div class="fx-dim">A certificate from a C2PA-trusted issuer makes viewers show your name as the signer. Left empty, the test certificate signs: the record is all there, the signer shows as untrusted.</div></details></fieldset>';
+  }
+  function c2paSt(t) { var e = $("tdlC2paSt"); if (e) e.textContent = t || ""; }
+  function c2paWire() {
+    var on = $("tdlC2pa"); if (!on) return;
+    var keep = function () { tl.c2pa = { on: on.checked, ai: $("tdlC2paAi").value }; save(); };
+    on.onchange = function () {
+      keep();
+      if (!on.checked) { c2paSt(""); return; }
+      if (!window.H3NeedInstall) return;
+      H3NeedInstall.ensure("c2pa", "Content Credentials are signed by C2PA Tool.").then(function (ok) {
+        if (!ok) { on.checked = false; keep(); c2paSt("C2PA Tool is not installed - not signed"); } else c2paSt("✓ C2PA Tool is ready");
+      });
+    };
+    $("tdlC2paAi").onchange = keep;
+    var own = function () { setSigner({ cert: $("tdlC2paCert").value.trim(), key: $("tdlC2paKey").value.trim(), alg: $("tdlC2paAlg").value }); };
+    ["tdlC2paCert", "tdlC2paKey"].forEach(function (id) { $(id).onchange = own; $(id).addEventListener("keydown", function (e) { e.stopPropagation(); }); });
+    $("tdlC2paAlg").onchange = own;
+  }
+  /** what ⚙ Compile sends for 🔏: {on, ai, cert, key, alg} or nothing */
+  function c2pa() {
+    var c = tl.c2pa;
+    if (!c || !c.on) return undefined;
+    var s = signer();
+    return { on: true, ai: c.ai || "auto", cert: s.cert || undefined, key: s.key || undefined, alg: s.alg || undefined };
   }
   function paintIo() {
     var e = $("tdlIo"); if (!e) return;
@@ -160,6 +206,6 @@
     if (!ready()) { setTimeout(boot, 300); return; }
     TlDlg.button("tlDeliverBtn", "📤", "Export: formats, sizes, reframes, timecode", open);
   }
-  window.TlDeliver = { open: open, forCompile: forCompile, files: paintFiles, still: still };
+  window.TlDeliver = { open: open, forCompile: forCompile, files: paintFiles, still: still, c2pa: c2pa };
   boot();
 })();

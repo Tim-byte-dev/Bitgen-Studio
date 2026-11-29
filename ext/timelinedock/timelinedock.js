@@ -139,6 +139,7 @@ function exportBody(X, o) {
       deliverRange: !o.nest && !o.preview && X.deliverRange === "io" ? "io" : undefined,          // 2.410.0: 📤 In / Out only -
       sel: !o.nest && !o.preview && X.deliverRange === "io" && X.sel ? { a: X.sel.a, b: X.sel.b } : undefined,   //   the ruler selection
       deliverHw: X.deliverHw === true ? true : undefined,                // 2.411.0: the graphics card's encoder
+      c2pa: o.nest || o.preview || !window.TlDeliver || !TlDeliver.c2pa ? undefined : TlDeliver.c2pa(),   // 3.30.0: 🔏 Content Credentials
       video_muted: !!V1.muted || !live(V1),
       video_volume: live(V1) ? (V1.volume ?? 1) : 0,
       video_pan: V1.pan || undefined,                                    // 2.415.0: 🎚 the mixer's pan (lib/mixer.js)

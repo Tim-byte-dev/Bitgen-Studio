@@ -10,6 +10,7 @@ The fx arrive from lib/clipFx.forJob (static/clipfx.js maths - the preview follo
   segments  [{q0, q1, s}] the source (in PLAYED order, seconds from the start of play) cut into pieces, each at speed s
   reverse   the source played backwards (reversed first, then the segments run along it)
   blend     dup (fps: frames repeated) | blend (framerate: neighbours mixed) | flow (minterpolate: motion-compensated)
+            3.30.0 ai: RIFE draws the in-between frames first (scripts/rife_frames.py), then the graph repeats none
   lut_file  the whole look baked into one .cube (ffmpeg lut3d, tetrahedral)
   afx       {denoise 0..1 (afftdn), voice (high-pass 80 Hz + presence + a gentle compressor), gain dB}
             2.412.0: + eq {low, mid, high, midHz} (bass / equalizer / treble), comp (mcompand, 3 bands), reverb {mix, room}
@@ -20,6 +21,7 @@ import subprocess
 from pathlib import Path
 
 import vfx_filters as VF          # 2.409.0: ✨ effects (blur, sharpen, glow, vignette, grain, crop, key, stabilise)
+import rife_frames as _rife        # 3.30.0: Frames ▸ AI - RIFE's in-between frames, made before the graph
 import hdr as _hdr                 # 2.417.0: HDR sources tone-mapped into the timeline's SDR
 
 
@@ -283,11 +285,23 @@ def render(c, workdir, idx, say, run, kind="video"):
     """one clip -> a new clip dict pointing at its rendered file, or raises RuntimeError in words"""
     fx = c.get("fx") or {}
     src = Path(c["path"])
+    nm = src.name
     info = _probe(src)
     cin = float(c.get("in") or 0)
     cout = c.get("out")
     cout = float(cout) if cout not in (None, "", 0) else (float(c["dur"]) if c.get("dur") else info["dur"])
     src_len = max(0.04, cout - cin)
+    icin = cin                                                     # the Voice Isolator's file follows the ORIGINAL source
+    # 3.30.0: Frames ▸ AI - the played stretch made k times denser by RIFE first; the graph then repeats frames of it
+    ai_note = None
+    if kind == "video":
+        pr = _rife.prepass(fx, info, src, cin, src_len, workdir, idx, say, run)
+        if pr and pr.get("fallback"):
+            ai_note = "AI frames: " + pr["fallback"]
+            fx = dict(fx, blend="flow")
+        elif pr:
+            ai_note = pr["note"] + (" - the HDR was tone-mapped for it" if info.get("hdr") else "")
+            src, info, cin, fx = Path(pr["path"]), pr["info"], 0.0, dict(fx, blend="dup")
     # 2.413.0: stabilise with vidstab - a first pass measures the shake of exactly the frames the clip plays (after its
     # speed / reverse), the render then smooths it (the smoothing %, or locked); no vidstab here = deshake
     if kind == "video" and VF.stab_cfg(fx.get("vfx")) and VF.has_vidstab() and info["video"]:
@@ -299,12 +313,12 @@ def render(c, workdir, idx, say, run, kind="video"):
                  "-filter_complex", gd, "-map", "[v]", "-f", "null", "-"], echo_cmd=False)
         if r == 0 and trf.exists():
             fx = dict(fx, _stab={"trf": str(trf)})
-            say(f"[worker] fx {src.name}: the shake measured (vidstab)")
+            say(f"[worker] fx {nm}: the shake measured (vidstab)")
         else:
-            say(f"[worker] fx {src.name}: measuring the shake failed - deshake instead")
+            say(f"[worker] fx {nm}: measuring the shake failed - deshake instead")
     g, has_v, has_a, out_len = graph(fx, info, src_len, for_video=(kind == "video"))
     if not has_v and not has_a:
-        raise RuntimeError(f"{src.name}: nothing to render (no picture, no sound)")
+        raise RuntimeError(f"{nm}: nothing to render (no picture, no sound)")
     out = Path(workdir) / (f"fx_{kind}_{idx:03d}" + (".mkv" if has_v else ".wav"))
     a = ["ffmpeg", "-y", "-loglevel", "error"]
     if info["alpha"] and info["vcodec"] in ("vp9", "vp8") and kind == "video":
@@ -313,7 +327,7 @@ def render(c, workdir, idx, say, run, kind="video"):
     # 3.26.0: 🎙 the Voice Isolator's file (as long as the source - lib/voiceIso.js) plays as the clip's sound, trimmed alike
     iso = fx.get("iso_file") if has_a else None
     if iso and Path(iso).exists():
-        a += ["-ss", f"{cin:.4f}", "-t", f"{src_len:.4f}", "-i", str(iso)]
+        a += ["-ss", f"{icin:.4f}", "-t", f"{src_len:.4f}", "-i", str(iso)]
         g = g.replace("[0:a]", "[1:a]")
     a += ["-filter_complex", g]
     if has_v:
@@ -332,6 +346,8 @@ def render(c, workdir, idx, say, run, kind="video"):
         what.append(("PQ" if info["hdr"] == "pq" else "HLG") + " HDR tone-mapped to the timeline's SDR")
     if fx.get("reverse"):
         what.append("reversed")
+    if ai_note:
+        what.append(ai_note)
     if iso and Path(iso).exists():
         what.append("🎙 voice isolated (%d %%)" % round(float((fx.get("afx") or {}).get("isolate") or 0) * 100))
     elif fx.get("iso_missing") and has_a:
@@ -342,11 +358,11 @@ def render(c, workdir, idx, say, run, kind="video"):
         what.append("sound " + ", ".join(k for k in ("voice", "denoise", "eq", "comp", "reverb", "gain") if (fx["afx"] or {}).get(k)))
     if fx.get("_vfx_notes"):
         what.append("effects: " + ", ".join(fx.pop("_vfx_notes")))
-    say(f"[worker] fx {src.name}: " + ", ".join(what) + f" - {src_len:.2f}s of source -> {out_len:.2f}s")
+    say(f"[worker] fx {nm}: " + ", ".join(what) + f" - {src_len:.2f}s of source -> {out_len:.2f}s")
     if run(a, echo_cmd=False) != 0 or not out.exists():
-        raise RuntimeError(f"rendering the fx of {src.name} failed")
+        raise RuntimeError(f"rendering the fx of {nm} failed")
     return dict(c, path=str(out), **{"in": 0.0, "out": round(out_len, 4), "dur": round(out_len, 4), "fx": None,
-                                    "fx_src": src.name})
+                                    "fx_src": Path(c["path"]).name})
 
 
 _HDR_SEEN = {}

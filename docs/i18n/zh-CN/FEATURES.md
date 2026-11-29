@@ -810,6 +810,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **🎙 片段人声隔离** — 只保留人声（去掉噪声、音乐和房间声），0 – 100 %；生成一次后可在 🎧 before / after 中试听，导出时也会使用。 *Where:* 片段的 🎧 Sound ▸ 🎙 isolate。 *Since:* 3.26.0
 - **🎙 画外音录制** — 时间线播放的同时，把麦克风直接录到播放头位置：预卷帮你准时开口，在入点 / 出点之间插入录音（punch in / out），按延迟对齐，每次录音叠放在 VO 轨道上（不覆盖），带实时电平表和削波 / 无声提醒。 *Where:* 时间线菜单栏 ▸ 🎙，或混音器中声音轨道通道条上的 🎙。 *Since:* 3.27.0
 - **😀 贴纸、表情和 GIF** — 时间线上的素材库：所有表情（按名称搜索）、bitGen 自己的贴纸（箭头、标注、可写字的徽章，任意颜色），以及你自己的 PNG、WebP、SVG、GIF、APNG 文件夹（可加标签）；一次搜索全部找到；点击即放到播放头处的新图层上，高度为画面的三分之一，可直接移动；动态 GIF 在预览和导出中循环播放。 *Where:* 时间线菜单栏 ▸ 😀。 *Since:* 3.29.0
+- **AI 中间帧（RIFE）** — 由 RIFE 在片段原有帧之间绘制新帧的慢动作（每帧最多 8 张），比重复或混合更流畅，比光流更少拖影；可在任何显卡（Vulkan）或 CPU 上运行，只生成一次并保存在项目缓存中；透明片段或未安装 RIFE 时改用光流并说明。 *Where:* 片段的 Speed 折叠区 ▸ Frames ▸ AI (RIFE)；设置 ▸ 附加组件 ▸ RIFE。 *Since:* 3.30.0
 - **波形** — 每个声音片段都显示其波形。 *Where:* 声音图层. *Since:* 2.64.0
 
 ### 字幕与文字稿
@@ -1622,6 +1623,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **响度目标** — -14、-16、-23 或 -24 LUFS。 *Where:* Mix 对话框。 *Since:* 2.406.0
 - **字幕输出** — 烧录进画面，或在每部影片旁生成 .srt 文件。 *Where:* Captions 对话框。 *Since:* 2.406.0
 - **MP4 · 社交媒体导出** — 生成 Facebook、Instagram 和 TikTok 可直接接受的文件：H.264 High 8-bit、AAC 48 kHz 立体声、恒定帧率、faststart、短边最大 1080、无时间码轨道；编码后进行检查（逐项显示是否合格，9:16 视频超过 90 s 时另有提示）。社交媒体套装可一次生成 9:16 Reels、4:5 信息流、1:1 和 16:9。 *Where:* 时间线的 📤 Export. *Since:* 2.597.0
+- **🔏 内容凭证（C2PA）** — 在导出的影片及由其生成的每种格式中写入签名的 C2PA 记录：由 bitGen Studio 制作、时间、是否由 AI 生成（根据片段判断：应用的渲染还是你自己的视频，或手动设为是／否）；用你的证书签名，或用 C2PA 的测试证书（可读取，但显示为不受信任）；支持 MP4、MOV、WAV、MP3、GIF 和图片，WebM 保持原样。 *Where:* 时间线的 📤 导出 ▸ 🔏 Content Credentials；设置 ▸ 附加组件 ▸ C2PA Tool。 *Since:* 3.30.0
 - **Basic Settings 的 Format 中的 📱 社交媒体选项** — Reels / Stories 9:16、Facebook 信息流 4:5、Square 1:1、Landscape 16:9 或渲染本身的比例：Aspect 随之改变，完成的 MP4 在进入图库之前会处理成适合 Facebook / Instagram / TikTok 的格式（使用 Export 预设的设置并经过检查）。 *Where:* Basic Settings > Format（以及音乐视频的 Format）. *Since:* 2.600.0
 
 ### 与其他编辑软件交换

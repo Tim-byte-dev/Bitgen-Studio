@@ -77,8 +77,8 @@
         + '<div class="tlp-row"><label>Ramp <select id="tfxRamp"' + (fx.remap ? " disabled" : "") + '><option value="">none</option>'
         + Object.keys(lib.ramps).map(function (n) { return '<option' + (n === rn ? " selected" : "") + ">" + esc(n) + "</option>"; }).join("")
         + (rn === "custom" ? '<option value="custom" selected>custom</option>' : "") + "</select></label>"
-        + '<label title="How slowed frames are made: repeat (crisp), blend neighbours, or optical flow (smooth, slow to compile)">Frames <select id="tfxBlend">'
-        + [["dup", "repeat"], ["blend", "blend"], ["flow", "optical flow"]].map(function (b) { return '<option value="' + b[0] + '"' + ((fx.blend || "dup") === b[0] ? " selected" : "") + ">" + b[1] + "</option>"; }).join("")
+        + '<label title="How slowed frames are made: repeat (crisp), blend neighbours, optical flow (smooth, slow to compile) or AI - RIFE draws new in-between frames (smoothest; its add-on downloads once)">Frames <select id="tfxBlend">'
+        + [["dup", "repeat"], ["blend", "blend"], ["flow", "optical flow"], ["ai", "AI (RIFE)"]].map(function (b) { return '<option value="' + b[0] + '"' + ((fx.blend || "dup") === b[0] ? " selected" : "") + ">" + b[1] + "</option>"; }).join("")
         + "</select></label></div>"
         + (window.TlRemap ? TlRemap.html(c, fx) : "")                          // 2.501.0: ⏱ time remapping on a curve
         + '<div class="fxdim" id="tfxLen">' + srcLen.toFixed(2) + " s of source → " + (X.clipLen(Object.assign({}, c, { out: c.out != null ? c.out : c.dur })) || srcLen).toFixed(2) + " s on the timeline</div></details>";
@@ -325,7 +325,13 @@
       $("tfxSp").disabled = !!d.ramp;
       commit(true); lenTxt();
     });
-    $("tfxBlend").addEventListener("change", function () { d.blend = $("tfxBlend").value; commit(false); });
+    $("tfxBlend").addEventListener("change", function () {
+      var v = $("tfxBlend").value; d.blend = v; commit(false);
+      // 3.30.0: AI (RIFE) needs its program - the Download / Cancel box when it is not here yet (repeat-free: kept as picked)
+      if (v === "ai" && window.H3NeedInstall) H3NeedInstall.ensure("rife", "AI in-between frames (Speed ▸ Frames ▸ AI) are drawn by RIFE.").then(function (ok) {
+        if (!ok && window.appNote) appNote("RIFE is not installed - this clip uses optical flow until it is (Settings ▸ Add-ons ▸ RIFE).");
+      });
+    });
     if (window.TlRemap) TlRemap.wire(c, d, commit, lenTxt);           // 2.501.0
     wireColour(c, sel, d, commit);
   }

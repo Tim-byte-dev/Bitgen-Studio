@@ -78,6 +78,7 @@ const tlspan = require("../lib/timelineSpan");
 const clipFx = require("../lib/clipFx");             // 2.406.0: speed / reverse / ramps, grade + LUTs, sound clean-up, the mix
 const captionsLib = require("../lib/captions");      // 2.406.0: the caption track
 const deliverLib = require("../lib/deliver");
+const c2paLib = require("../lib/c2pa");        // 3.30.0: 🔏 Content Credentials on export (scripts/c2pa_sign.py)
 const frameSize = require("../static/framesize.js");   // 2.513.0: the timeline's frame size (shared with the page)        // 2.407.0: the 📤 Export queue
 const splitEdit = require("../lib/splitEdit");       // 2.407.0: J / L cuts
 const targetsLib = require("../static/tltargets.js");  // 2.412.0: a picture whose sound was taken out is silent
@@ -209,6 +210,7 @@ function mount(app) {
   require("./screenCap").mount(app);    // 2.367.0: the left dock's 📷 screenshot / ⏺ screen recording -> the gallery
   require("./voRec").mount(app);        // 3.27.0: 🎙 voice-over takes recorded onto the timeline (lib/voRec.js; the chunks are screenCap's)
   require("./stickers").mount(app);     // 3.29.0: 😀 stickers, emoji and GIF overlays - <projects>/Stickers, onto the timeline (lib/stickers.js)
+  require("./binTools").mount(app);     // 3.30.0: RIFE + C2PA Tool - the ready-made command-line tools (lib/binTools.js)
   require("./vrWorld").mount(app);      // 2.368.0: 🥽 VR World - a performer inside a 360 / 180 picture (vr_world_worker.py)
   require("./karaoke").mount(app);      // 2.373.0: the video docker's 🎤 Karaoke overlays + a song's lyrics file (lib/karaoke.js)
   require("./recycleBin").mount(app);   // 2.374.0: the left dock's 🗑 Recycle bin dialog + ↺ Reset project (lib/recycleBin, lib/projects)
@@ -3002,6 +3004,8 @@ const trap = require("../lib/trap");
     if (!Array.isArray(t.video) || !t.video.length)
       return res.status(400).json({ error: "timeline has no video clips" });
     try { clipFx.check(t); } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }   // 2.406.0
+    let c2paJob = null;                                                     // 3.30.0: 🔏 (a signer file not there = 400)
+    try { c2paJob = c2paLib.forJob(t.c2pa, t); } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }
     // `dur` is the SOURCE file's length, which only the browser knows (it read
     // it off the <video> element). Copying it through is what lets
     // lib/timelineSpan.js work out the compile's length without the worker
@@ -3025,6 +3029,7 @@ const trap = require("../lib/trap");
       frame: frameSize.normalize(t.frame) || undefined, // 2.513.0: the timeline's frame size (V1 fitted into it)
       deliver_range: deliverLib.range(t.deliverRange, t.sel),   // 2.410.0: 📤 In / Out only (the ruler selection)
       deliver_hw: t.deliverHw === true,                 // 2.411.0: 📤 the graphics card's encoder when it has one
+      c2pa: c2paJob || undefined,                       // 3.30.0: 🔏 Content Credentials signed into what is made
       video_muted: !!t.video_muted,
       video_volume: mixer.gain(t.video_volume, 1),      // 2.415.0: 🎚 a fader goes to +6 dB (2)
       video_pan: mixer.pan(t.video_pan),                // 2.415.0: 🎚 V1's pan
@@ -3124,7 +3129,7 @@ const trap = require("../lib/trap");
     let nestOut = null;
     if (t.nest) {
       try { nestOut = nestLib.outName(t.nest, nestLib.hashOf(core.projDir(core.getProject()), t.nest)); } catch (e) { return res.status(400).json({ error: e.message }); }
-      timeline.deliver = []; timeline.deliver_range = null;
+      timeline.deliver = []; timeline.deliver_range = null; delete timeline.c2pa;
       if (timeline.captions && timeline.captions.srt) timeline.captions = Object.assign({}, timeline.captions, { srt: false });
     }
     // 2.418.0: a ⚡ RENDER PREVIEW - the same compile into its own file (preview_<id>.mp4, adopted into cache/preview by
@@ -3132,7 +3137,7 @@ const trap = require("../lib/trap");
     let previewOut = null;
     if (t.preview && !nestOut) {
       try { previewOut = tlRenderLib.outName(t.preview); } catch (e) { return res.status(400).json({ error: e.message }); }
-      timeline.deliver = []; timeline.deliver_range = null;
+      timeline.deliver = []; timeline.deliver_range = null; delete timeline.c2pa;
       if (timeline.captions && timeline.captions.srt) timeline.captions = Object.assign({}, timeline.captions, { srt: false });
     }
     const job = core.makeJob({

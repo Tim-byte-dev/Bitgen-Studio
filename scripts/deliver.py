@@ -395,8 +395,22 @@ def alpha_passes(final, say):
 
 
 def finish(final, tl, say, run):
-    """the deliverables after the master is written. -> the list of files made (names)"""
+    """the deliverables after the master is written, then (3.30.0) 🔏 Content Credentials signed into the master and each
+    of them (scripts/c2pa_sign.py - tl["c2pa"] from lib/c2pa.forJob). -> the list of files made (names)"""
     final = Path(final)
+    made = _queue(final, tl, say, run)
+    cfg = tl.get("c2pa") if isinstance(tl, dict) else None
+    if cfg and final.exists():
+        try:
+            import c2pa_sign as _c2pa
+            _c2pa.sign([final] + [final.with_name(n) for n in made], cfg, say)
+        except Exception as e:  # noqa: BLE001 - the movie is made; the credentials are said to be missing
+            say(f"[worker] 🔏 Content Credentials could not be signed: {e}")
+    return made
+
+
+def _queue(final, tl, say, run):
+    """the 📤 export queue: every format made from the master -> the names made"""
     made = []
     dl = [d for d in (tl.get("deliver") or []) if isinstance(d, dict) and d.get("preset") in PRESETS]
     if not dl or not final.exists():

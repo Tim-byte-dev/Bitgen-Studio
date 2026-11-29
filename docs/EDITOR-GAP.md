@@ -39,7 +39,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | Beat detection / cut to the beat | CC, Re | ✅ | - | 🤖 2.420 |
 | Auto reframe (follows the subject) | Pr, CC | ✅ | - | 📤 fit *follow* |
 | Speed ramps, optical-flow slow motion | all | ✅ | - | 🎬 Speed |
-| **Frame interpolation (AI, RIFE-class)** | Re, CC | 🟡 | S | optical-flow blend exists; an AI interpolator (RIFE / DLSS frame gen 2.504) not on the timeline as a clip option |
+| **Frame interpolation (AI, RIFE-class)** | Re, CC | ✅ | S | ✅ **done in 3.30.0** - Speed ▸ Frames ▸ AI (RIFE): RIFE ncnn Vulkan draws the in-betweens (x2 - x8), cached; optical flow when it cannot |
 | AI extend a clip / B-roll / new take | Pr (Generative Extend) | ✅ | - | 🤖 2.420 - local, no credits |
 | **Voice-over record on the timeline** | Pr, Re | ✅ | S | ✅ **done in 3.27.0** - 🎙 on the menu bar / a Mixer strip: pre-roll, punch in / out, latency, stacked takes |
 | **Media management: bins, ratings, tags, smart bins** | Pr, Re | 🟡 | M | Assets dock sorts by type; no ratings / tags / smart collections |
@@ -124,7 +124,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | H.264 / HEVC / AV1 / ProRes / DNx / 10-bit, GPU encoders | all | ✅ | - | 📤 2.407 - 2.417 |
 | XML, FCPXML, AAF, EDL, OTIO | Pr, Re | ✅ | - | ⇄ 2.407 - 2.417 |
 | **Camera RAW** (BRAW, R3D, ARRIRAW, Canon / Sony RAW) | Pr, Re | ❌ | L | ffmpeg reads few; needs each maker's SDK |
-| **Content Credentials (C2PA)** | Pr (June 2026) | ❌ | S | sign exports with c2patool - fits a tool that makes AI media |
+| **Content Credentials (C2PA)** | Pr (June 2026) | ✅ | S | ✅ **done in 3.30.0** - 📤 Export ▸ 🔏: c2patool signs the master + formats (AI-made from the clips); your certificate or C2PA's test one |
 | Render queue, background export | all | ✅ | - | the queue |
 
 ## 8. The engine - where the real gap is
@@ -147,7 +147,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 4. ✅ (3.26.0) Per-track compressor / limiter / gate / de-esser; Voice Isolator as a clip effect.
 5. ✅ (3.27.0) Record voice-over straight onto the timeline.
 6. ✅ (3.29.0) Stickers / emoji / GIF overlay library (local, searchable).
-7. AI frame interpolation as a Speed option; Content Credentials on export.
+7. ✅ (3.30.0) AI frame interpolation as a Speed option; Content Credentials on export.
 
 **Round 2 - the AI features that set bitGen apart (each M)**
 1. **AI dubbing**: Whisper → LLM translation → the speaker's own cloned voice → lip sync. Nobody does this locally.

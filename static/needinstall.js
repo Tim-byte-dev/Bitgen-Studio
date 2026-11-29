@@ -69,6 +69,13 @@
     garment: { name: "Garment designer (GarmentCode)", desc: "Makes sewing patterns - tops, hoodies, dresses, skirts, trousers - to the mannequin's or your own measurements.",
       hint: "about 150 MB: GarmentCode's pattern programs (MIT) and numpy, scipy and matplotlib in their own Python - no graphics card needed",
       status: "/api/garment", addon: "garment" },
+    // 3.30.0: ready-made command-line tools (Settings ▸ Add-ons ▸ RIFE / C2PA Tool)
+    rife: { name: "RIFE (AI in-between frames)", desc: "Draws new frames between the ones a clip has, for smooth slow motion (Speed ▸ Frames ▸ AI).",
+      hint: "one program and its model from github.com/nihui/rife-ncnn-vulkan (MIT) - about 32 MB on Windows; runs on any graphics card with Vulkan, else the CPU",
+      status: "/api/bintools/rife", addon: "rife" },
+    c2pa: { name: "C2PA Tool (Content Credentials)", desc: "Signs a C2PA record into the exported movie: made with bitGen Studio, when, and whether AI made any of it.",
+      hint: "one program from github.com/contentauth/c2pa-rs (MIT or Apache-2.0) - about 11 MB; until you set your own certificate it signs with C2PA's test certificate (shown as untrusted)",
+      status: "/api/bintools/c2pa", addon: "c2pa" },
   };
   var open = null;                                       // one box at a time: a second ask for the same part shares it
   /** 3.5.0: which items start ticked (pure): the needed ones; of the rest, opts.pick if given, else the add-on's defaults;
