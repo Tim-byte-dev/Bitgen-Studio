@@ -258,10 +258,13 @@
   /** while the decoder draws the still picture its <video> is left alone - 0.4 s after the playhead stops moving it is
    *  seeked there quietly, so ▶ (the <video> plays by default) starts without a seek */
   var PARK = new Map(), parkT = 0;
+  /** a <video>'s picture is ready: repaint - not for a quiet park (the decoder draws that picture; 3.39.1: each parked
+   *  <video> repainted the whole preview a moment after the playhead stopped - scrolling the layers then was late) */
+  function vmark() { if (this._quiet && !S.playing) { this._quiet = false; return; } this._quiet = false; mark(); }
   function park(v, want) {
     PARK.set(v, want); clearTimeout(parkT);
     parkT = setTimeout(function () {
-      PARK.forEach(function (w, vv) { if (!S.playing && !vv.seeking && Math.abs((vv.currentTime || 0) - w) > 0.5 / FPS) { try { vv.currentTime = w; } catch (e) { /* not ready */ } } });
+      PARK.forEach(function (w, vv) { if (!S.playing && !vv.seeking && Math.abs((vv.currentTime || 0) - w) > 0.5 / FPS) { try { vv._quiet = true; vv.currentTime = w; } catch (e) { /* not ready */ } } });
       PARK.clear();
     }, 400);
   }
@@ -290,7 +293,7 @@
       v = document.createElement("video");
       v.preload = window.TlCodec && TlCodec.playing() && TlCodec.ready(url) ? "metadata" : "auto";   // 3.39.0: 🎞 metadata only when the decoder plays it too
       v.muted = true; v.playsInline = true; v.crossOrigin = "anonymous"; v._url = url; v.src = url;
-      v.addEventListener("loadeddata", mark); v.addEventListener("seeked", mark); v.addEventListener("loadedmetadata", function () { comp(); mark(); });
+      v.addEventListener("loadeddata", vmark); v.addEventListener("seeked", vmark); v.addEventListener("loadedmetadata", function () { comp(); mark(); });
       vids.set(c, v);
     }
     return v;
@@ -692,6 +695,7 @@
     TlCodec.warm(urls);
   }
   function paintComp0(g, t) {
+    if (window.TlCodec && TlCodec.paint) TlCodec.paint();   // 3.39.1: 🎞 decoders of clips not in this paint go quiet
     warmCodec(t);
     g.fillStyle = "#000"; g.fillRect(0, 0, S.W, S.H);
     g.save(); g.beginPath(); g.rect(0, 0, S.W, S.H); g.clip();

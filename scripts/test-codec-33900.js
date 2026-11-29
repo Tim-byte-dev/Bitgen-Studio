@@ -105,6 +105,15 @@ function movie(o) {
   check("no optimizeForLatency (a software decoder 4x slower on 4K); 🎞 on the transport; localStorage h3.codec", !/optimizeForLatency: true/.test(tc) && /id = "tlCCodec"/.test(tc) && /"h3\.codec"/.test(tc) && /m === "play" \? "play"/.test(tc));
   check("the harness: --decoder off, the exact-frame wait for seeks, new pictures a second, the decoder line",
     /--decoder off \| on \| play/.test(hn) && /play: "play"/.test(hn) && /inf && inf\.exact/.test(hn) && /play_pics/.test(hn) && /seeks on the exact frame/.test(hn) && JSON.parse(read("scripts", "perf-budgets.json")).scale.play_pics === 0.75);
+  // 3.39.1: the scroll fix - work for clips the playhead left, and a parked <video>, no longer repaint the preview
+  check("3.39.1: a decoder repaints only for a clip in the latest paint, a still picture once (its exact frame); one off the screen drops its target",
+    /var PAINT = 0;/.test(tc) && /if \(r\.paint >= PAINT - 1 && \(ts === r\.want \|\| \(r\.goal && r\.goal\.play && /.test(tc) && /if \(r\.goal && r\.paint < PAINT - 2\) r\.goal = null;/.test(tc)
+    && /r\.used = Date\.now\(\); r\.paint = PAINT;/.test(tc) && /if \(window\.TlCodec && TlCodec\.paint\) TlCodec\.paint\(\);/.test(cv));
+  check("3.39.1: a parked <video>'s seek is quiet (no repaint); its other pictures still repaint",
+    /v\.addEventListener\("loadeddata", vmark\); v\.addEventListener\("seeked", vmark\);/.test(cv) && /function vmark\(\) \{ if \(this\._quiet && !S\.playing\)/.test(cv) && /vv\._quiet = true; vv\.currentTime = w;/.test(cv));
+  check("3.39.1: the harness lets the preview settle, measures the screen's frame, judges scroll in frames late; --trace",
+    /for \(let i = 0; i < 120 && TlCanvas\.state\.dirty; i\+\+\) await raf\(\);/.test(hn) && /out\.frame_ms = /.test(hn) && /out\.scroll_late = /.test(hn) && /--trace/.test(hn) && /long-animation-frame/.test(hn)
+    && /Math\.round\(2 \* R\.frame_ms\)/.test(hn) && JSON.parse(read("scripts", "perf-budgets.json")).absolute.scroll_late === 1);
   check("nothing in server.js", !/tlcodec|mp4demux/.test(read("misc", "server.js")));
   console.log(`\nRESULT: ${P} passed, ${F} failed`);
   process.exit(F ? 1 : 0);

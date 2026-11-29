@@ -59,6 +59,10 @@
   if (!root || typeof root.document === "undefined") return;
 
   /* ------------------------------------------------------------------ the browser part */
+  // 3.39.1: PAINT counts the canvas's paints (paint()); a reader remembers the last paint that asked it for a picture - one
+  // no longer on screen neither repaints the canvas nor keeps decoding (the playhead left it: scrolling the layers was
+  // 6 frames late on the 2-minute stress project, every late picture of the clips left behind repainting the preview)
+  var PAINT = 0;
   var SRC = new Map(), RD = new Map(), onReady = null, MAXB = 24 * 1024 * 1024, HEAD = 256 * 1024;
   /* the MODE (this computer - localStorage "h3.codec"): "0" off; "1" (the default) the STILL picture - paused, a seek, a
      scrub, a frame step: the exact frame; "play" also PLAYING through the decoder. Playing stays on the <video> elements by
@@ -125,7 +129,7 @@
     var r = RD.get(c);
     if (r && r.s === s && !r.dead) return r;
     if (r) drop(c);
-    r = { s: s, frames: [], next: -1, base: -1, outMax: -Infinity, goal: null, cur: 0, used: Date.now(), gen: 0, pumping: false };
+    r = { s: s, paint: PAINT, frames: [], next: -1, base: -1, outMax: -Infinity, goal: null, cur: 0, used: Date.now(), gen: 0, pumping: false };
     r.dec = new VideoDecoder({
       output: function (f) { put(r, f); },
       error: function (e) { r.dead = true; s.state = "no"; s.why = "decode error: " + (e && e.message || e); say(s.why); repaint(); }
@@ -150,7 +154,9 @@
     if (ts > r.outMax) r.outMax = ts;
     trim(r);
     if (r.wake) { var w = r.wake; r.wake = null; w(); }
-    if (Math.abs(ts - r.cur) < 4 * r.s.P.frameUs || ts === r.want) repaint();
+    // a still picture repaints ONCE - when its exact frame arrives (not for every picture decoded on the way from the
+    // keyframe); playing repaints as the pictures near the playhead come
+    if (r.paint >= PAINT - 1 && (ts === r.want || (r.goal && r.goal.play && Math.abs(ts - r.cur) < 4 * r.s.P.frameUs))) repaint();
   }
   function trim(r) {
     var F = r.frames, shown = -1;
@@ -183,6 +189,7 @@
     r.pumping = true;
     var s = r.s, P = s.P, t = s.track;
     function loop() {
+      if (r.goal && r.paint < PAINT - 2) r.goal = null;   // off the screen: the old target is dropped
       if (r.dead || !r.goal) { r.pumping = false; return; }
       var g = r.goal, key = P.key[g.d], gen = r.gen;
       var have = r.frames.some(function (f) { return f.timestamp === g.us; });
@@ -239,7 +246,7 @@
     if (s.state !== "ready") return undefined;
     var r = reader(c, s);
     if (r.dead) return undefined;
-    r.used = Date.now();
+    r.used = Date.now(); r.paint = PAINT;
     var P = s.P, k = frameAt(P, t), d = P.presDec[k], us = P.presUs[k];
     r.cur = us; r.want = us;
     var aheadUs = 500000 * Math.max(1, Math.abs(rate || 1));
@@ -311,6 +318,7 @@
 
   Object.assign(api, { on: on, supported: supported, enabled: enabled, setOn: setOn, mode: mode, setMode: setMode, playing: playing, held: held, frame: frame, prime: prime, ready: ready,
     state: state, info: info, stats: stats, forget: forget, drop: drop, warm: warm,
+    paint: function () { PAINT++; },   // 3.39.1: the canvas, once per paint
     setReady: function (fn) { onReady = fn; } });   // the canvas's repaint, called when a picture it waits for arrives
   root.TlCodec = api;
 })(typeof window !== "undefined" ? window : null);

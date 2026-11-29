@@ -115,6 +115,21 @@ the queue of chunks is not capped at 3 (it drains only between the page's tasks 
 - The one ✗ (scroll +79 ms in the `on` run) did not repeat in the other two runs (+6, +26) - noise; the absolute scroll
   budget (50 ms) is missed with one minute too (52 - 67 ms): the layers' scroll is the next thing to look at.
 
+## Scroll (3.39.1)
+Tim's PC missed "scroll to the next frame ≤ 50 ms" even with one minute (52 - 67 ms). Two things were wrong, and a third was
+our own:
+- **The measure**: it ran straight after the select step, so it paid for the preview's redraw that step asked for; and its
+  50 ms assumed a 60 Hz screen - Tim's ran the playback at 30 frames a second, a 30 Hz projector / TV mode, where "the next
+  frame" is never under 33 ms. The harness now lets the preview finish first, measures the screen's own frame
+  (`the screen: one frame = ... ms`) and adds **scroll: frames late p95** (budget ≤ 1); the ms row's absolute budget is at
+  least two of the screen's frames. `--trace` lists what ran in the slow frames (the browser's long-animation-frame records).
+- **3.39.0's decoder** (found with --trace): clips the playhead had left kept decoding their last target, and every picture
+  they finished repainted the whole preview - 48 repaints during 20 scroll steps of the 2-minute project. Now a decoder
+  repaints only for a clip in the latest paint, a still picture once (when its exact frame arrives), and one off the screen
+  drops its target. And the <video> PARKED for ▶ repainted the preview when its seek finished - that seek is quiet now.
+- After: 48 -> 2 repaints in the scroll; the 1-minute project scrolls in one frame here (24 ms at 57 Hz), the 2-minute 4K one
+  within the scale budgets. Run on a real PC: `node scripts\perf-harness.js --uhd --headed --trace`.
+
 ## Left for later
 - **Playback and drawing pictures** are the browser's own work (drawImage, video decode) - on a computer without a GPU
   even one clip plays a few frames a second. Round 3 item 2 (WebCodecs + WebGPU) is that work.

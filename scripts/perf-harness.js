@@ -9,6 +9,7 @@
 // Prints a table (and the budgets each is held to - scripts/perf-budgets.json), writes perf/<version>-<stamp>.json.
 //   node scripts/perf-harness.js [--minutes 60] [--uhd] [--headed] [--strict] [--keep]
 //   --headed: a visible browser window (3.38.1) - uses the graphics card like the app's own window (headless may not)
+//   --trace: what ran in the slow frames while scrolling (3.39.1 - the browser's long-animation-frame records)
 //   --decoder off | on | play (3.39.0 - ext/timelinedock/tlcodec.js): on (the default, as the app) = 🎞 the frame-exact
 //     WebCodecs decoder draws the still pictures (seeks), the <video> elements play; play = the decoder plays too; off = the
 //     <video> elements only. Run them to compare: seeks (exact), new pictures a second while playing
@@ -36,6 +37,7 @@ const URL_ = process.env.H3_URL || "http://127.0.0.1:8311/";
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; };
 const MIN = +arg("--minutes", 60), UHD = process.argv.includes("--uhd"), STRICT = process.argv.includes("--strict"), KEEP = process.argv.includes("--keep");
 const HEADED = process.argv.includes("--headed");
+const TRACE = process.argv.includes("--trace");   // 3.39.1: what ran in the slow frames of the scroll (long-animation-frame)
 const DECODER = ({ off: "off", play: "play" })[arg("--decoder", "on")] || "on";   // 3.39.0   // 3.38.1: a visible window - the browser uses the graphics card as the app's window does
 const P = "zz_stress_" + MIN + (UHD ? "_uhd" : "");
 const S = require(path.join(ROOT, "lib", "stressProject.js"));
@@ -109,10 +111,25 @@ async function run(MIN, P) {
       out.seek = st(sk);
       out.select = time((i) => { const c = tl.video[(i * 17) % tl.video.length]; TlCanvas.select(c, TlCanvas.layerOf(c)); TlCanvas.paintProps(); }, 10);
       const sc = document.getElementById("tlscroll");
+      // 3.39.1: first let the preview finish the redraw the steps above asked for (it was charged to the scroll), then measure
+      // the SCREEN's own frame - a projector or TV can run at 30 Hz, where "the next frame" is never under 33 ms
+      const raf = () => new Promise((r) => requestAnimationFrame(() => r()));
+      for (let i = 0; i < 120 && TlCanvas.state.dirty; i++) await raf();
+      for (let i = 0; i < 5; i++) await raf();
+      const fr = []; let fl = performance.now();
+      for (let i = 0; i < 30; i++) { await raf(); const n = performance.now(); fr.push(n - fl); fl = n; }
+      out.frame_ms = st(fr).p50;
       // scroll: from moving the layers to the next frame drawn (what the eye sees)
+      const loaf = []; let lpo = null;
+      try { lpo = new PerformanceObserver((l) => l.getEntries().forEach((e) => loaf.push(e))); lpo.observe({ type: "long-animation-frame" }); } catch (e) { lpo = null; }
       const scr = [];
       for (let i = 0; i < 20; i++) { const t0 = performance.now(); sc.scrollLeft = (i * 1777) % Math.max(1, sc.scrollWidth - sc.clientWidth); await new Promise((r) => requestAnimationFrame(() => r())); scr.push(performance.now() - t0); }
       out.scroll = st(scr);
+      await raf(); if (lpo) lpo.disconnect();
+      const who = {}; loaf.forEach((e) => (e.scripts || []).forEach((x) => { const k = (x.invoker || "?") + " " + String(x.sourceURL || "").split("/").pop().split("?")[0] + (x.sourceFunctionName ? ":" + x.sourceFunctionName : "");
+        who[k] = (who[k] || 0) + x.duration; }));
+      out.scroll_trace = { slow_frames: loaf.length, frame_ms: loaf.map((e) => Math.round(e.duration)), scripts: Object.entries(who).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => Math.round(v) + " ms " + k) };
+      out.scroll_late = +Math.max(0, out.scroll.p95 / Math.max(1, out.frame_ms) - 1).toFixed(1);   // frames past the next one
       // play 4 s from 10 minutes in: the frame gaps and the long tasks
       const longs = []; let po = null;
       try { po = new PerformanceObserver((list) => list.getEntries().forEach((e) => longs.push(e.duration))); po.observe({ entryTypes: ["longtask"] }); } catch (e) { po = null; }
@@ -144,7 +161,7 @@ async function run(MIN, P) {
 const MEASURES = [
   ["load (tlSwitch) p50", (R) => R.load.p50, "load"], ["render (renderTimeline) p50", (R) => R.render.p50, "render"], ["save (tlSave) p50", (R) => R.save.p50, "save"],
   ["draw (one preview frame) p95", (R) => R.draw.p95, "draw"], ["seek (frame ready) p50", (R) => R.seek.p50, "seek"], ["select + Properties p50", (R) => R.select.p50, "select"],
-  ["scroll (to the next frame) p95", (R) => R.scroll.p95, "scroll"], ["server GET timeline p50", (R) => R.server_get.p50, "server_get"], ["server POST timeline p50", (R) => R.server_post.p50, "server_post"],
+  ["scroll (to the next frame) p95", (R) => R.scroll.p95, "scroll"], ["scroll: frames late p95 (3.39.1)", (R) => R.scroll_late, "scroll_late"], ["server GET timeline p50", (R) => R.server_get.p50, "server_get"], ["server POST timeline p50", (R) => R.server_post.p50, "server_post"],
   ["play: long tasks (ms in 4 s)", (R) => R.play.longtask_ms, "play_longtask_ms"], ["play: frames a second", (R) => R.play.fps, "play_fps", "higher"],
   ["play: new pictures a second (V1)", (R) => R.play.pics, "play_pics", "higher"],
   ["DOM elements in the layers", (R) => R.dom, "dom"], ["heap MB", (R) => R.heap_mb, "heap_mb"]];
@@ -179,7 +196,9 @@ async function preflight() {
   let over = 0;
   console.log("\n| measure | " + MIN + " min | " + (base ? "1 min | added by the length | scale budget | " : "") + "absolute budget |\n|---|---:|" + (base ? "---:|---:|---:|" : "") + "---:|");
   for (const [label, get, key, higher] of MEASURES) {
-    const v = get(R), ab = BUDGET.absolute[key], sb = BUDGET.scale[key];
+    const v = get(R), sb = BUDGET.scale[key];
+    // 3.39.1: "to the next frame" can never beat the screen's frame - at least two of them (a 30 Hz screen: 67 ms)
+    const ab = key === "scroll" && R.frame_ms ? Math.max(BUDGET.absolute.scroll, Math.round(2 * R.frame_ms)) : BUDGET.absolute[key];
     let row = `| ${label} | ${v} |`;
     if (base) {
       const b0 = get(base), add = higher ? +(v / Math.max(1e-9, b0)).toFixed(2) : +(v - b0).toFixed(1);
@@ -191,7 +210,9 @@ async function preflight() {
     if (!base && abad) over++;
     console.log(row + ` ${ab == null ? "" : (higher ? "≥ " : "≤ ") + ab}${abad ? " (over here)" : ""} |`);
   }
-  console.log(`\nplaying ${MIN} min: ${R.play.frames} frames in 4 s, worst gap ${R.play.worst} ms, ${R.play.longtasks} long tasks; page errors: ${R.page_errors.length + (base ? base.page_errors.length : 0)}`);
+  if (TRACE && R.scroll_trace) console.log("scroll trace (" + MIN + " min): " + R.scroll_trace.slow_frames + " slow frame(s) " + JSON.stringify(R.scroll_trace.frame_ms) + "\n  " + R.scroll_trace.scripts.join("\n  "));
+  console.log(`\nthe screen: one frame = ${R.frame_ms} ms (${Math.round(1000 / Math.max(1, R.frame_ms))} Hz) - scroll is judged against it`);
+  console.log(`playing ${MIN} min: ${R.play.frames} frames in 4 s, worst gap ${R.play.worst} ms, ${R.play.longtasks} long tasks; page errors: ${R.page_errors.length + (base ? base.page_errors.length : 0)}`);
   if (R.page_errors.length) { over++; console.log("page errors: " + R.page_errors.join(" | ")); }
   // 3.39.0: what drew the clips' pictures
   const D = R.decoder || {};

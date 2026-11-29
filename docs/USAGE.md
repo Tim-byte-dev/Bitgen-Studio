@@ -11508,6 +11508,8 @@ needs. Before, the picture came from a video element seeking there, which takes 
 - While the video element catches up at ▶ the decoder's last picture is shown, not a black frame.
 - To compare on your PC: `node scripts\perf-harness.js --uhd --headed --decoder on` (then `play` and `off`) - seeks (and
   whether they landed on the exact frame) and the new pictures a second while playing.
+- The harness (3.39.1) first measures your screen's own frame - a projector or TV can run at 30 Hz - and reports scrolling
+  as **frames late**; `--trace` lists what ran in any slow frame while the layers scrolled.
 
 ## 🎞 Whole-video templates with clip slots (3.36.0)
 

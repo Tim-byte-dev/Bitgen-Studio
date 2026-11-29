@@ -1,7 +1,7 @@
 {
-  "_": "bitGen Studio 3.38.0 - scripts/perf-harness.js. scale: what the stress project (an hour, ~760 clips) may ADD over a 1-minute one on the same machine (ms; play_fps / play_pics = a ratio it must keep; play_pics (3.39.0) = the V1 picture changing a second) - the --strict gate. absolute: the numbers on a real PC with a GPU (reported; a machine without a GPU, like a test container, misses play / scroll / seek even with one clip)",
-  "scale": { "load": 1000, "render": 250, "save": 30, "draw": 15, "seek": 400, "select": 50, "scroll": 60, "server_get": 100, "server_post": 150,
+  "_": "bitGen Studio 3.38.0 - scripts/perf-harness.js. scale: what the stress project (an hour, ~760 clips) may ADD over a 1-minute one on the same machine (ms; play_fps / play_pics = a ratio it must keep; play_pics (3.39.0) = the V1 picture changing a second; scroll_late (3.39.1) = frames past the next one (the screen's own frame measured - 30 Hz screens exist); the scroll ms absolute is at least two frames) - the --strict gate. absolute: the numbers on a real PC with a GPU (reported; a machine without a GPU, like a test container, misses play / scroll / seek even with one clip)",
+  "scale": { "load": 1000, "render": 250, "save": 30, "draw": 15, "seek": 400, "select": 50, "scroll": 60, "scroll_late": 1, "server_get": 100, "server_post": 150,
              "play_longtask_ms": 1500, "play_fps": 0.75, "play_pics": 0.75, "dom": 15000, "heap_mb": 150 },
-  "absolute": { "load": 1500, "render": 300, "save": 40, "draw": 16, "seek": 400, "select": 100, "scroll": 50, "server_get": 150, "server_post": 250,
+  "absolute": { "load": 1500, "render": 300, "save": 40, "draw": 16, "seek": 400, "select": 100, "scroll": 50, "scroll_late": 1, "server_get": 150, "server_post": 250,
                 "play_longtask_ms": 400, "play_fps": 24, "play_pics": 24, "dom": 20000, "heap_mb": 400 }
 }
