@@ -1118,6 +1118,15 @@ log says which.
   or Settings ▸ Add-ons ▸ 👄 Lip sync, tick the ones you want). The clip's in..out and the dub's sound go in; the synced video
   (`<clip>_lips_<engine>.mp4`) comes into Video and the clip plays it. **↩ Original picture** puts the clip's own file back.
   It needs a face looking at the camera; out of memory on 1.6 says to try 1.5 or MuseTalk.
+- **🗣 Captions per speaker** (3.33.0; 💬 Captions ▸ **🗣 per speaker**, then ✨ From speech) - the voices are told apart
+  (how many: *auto*, or say 2 - 6), each caption knows who says it, and a new caption starts when another person speaks
+  (even in the middle of a sentence). The first time, the Download / Cancel box gets **🗣 Speaker detection** (SpeechBrain's
+  ECAPA voice fingerprints, Apache-2.0, ~2 GB with PyTorch; it runs on the CPU too). **🗣 Speakers** lists them - a
+  **colour** and a **name** each (*Speaker 1*, *Speaker 2* … until you rename them) with how many captions each has; **names**
+  puts the name in front of their words ("Sam: hi there"), **by colour** off shows them all in the caption colour again.
+  Each caption row has a picker to fix who says it. The canvas and the burned-in captions show the same. Speakers are told
+  apart per file: the same person in two files gets two speakers - give both the same name and colour. Built again, the
+  names and colours you gave are kept.
 - **⏳ Installs and downloads always show the waiting pill** (3.32.0) - at the bottom of the window, with what is being
   installed and its last step, from the moment you press it until it is finished (also when the install goes on in the
   background as the Add-ons job).

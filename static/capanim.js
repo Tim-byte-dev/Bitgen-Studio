@@ -102,12 +102,20 @@
     var v = String(show || ""), both = v.indexOf("both:") === 0, code = both ? v.slice(5) : v, tr = (cue && cue.tr) || {};
     var t = String(tr[code] || "").trim();
     if (code && both) return { cue: cue, extra: t };
-    if (code && t) return { cue: { start: cue.start, end: cue.end, text: t }, extra: "" };
+    if (code && t) return { cue: { start: cue.start, end: cue.end, text: t, spk: cue.spk }, extra: "" };   // 3.33.0: keeps who says it
     return { cue: cue, extra: "" };
+  }
+  /** 3.33.0: 🗣 a cue's speaker as the captions show it -> {name, color, names} | null (st.speakers off, or no speaker)
+   *  (scripts/captions_ass.py _spk - the same rule) */
+  function speakerOf(cue, st) {
+    var S = st && st.speakers;
+    if (!S || S.on === false || !cue || !(cue.spk >= 0)) return null;
+    var x = (S.list || [])[cue.spk] || {};
+    return { name: String(x.name || "Speaker " + (cue.spk + 1)), color: /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(x.color || "")) ? x.color : null, names: !!S.names };
   }
 
   function shown(w, st) { return st && st.uppercase ? String(w).toUpperCase() : String(w); }
 
   return { ANIMS: ANIMS, ANIM_IDS: ANIM_IDS, PRESETS: PRESETS, POP: POP, preset: preset, words: words, wordAt: wordAt,
-           fillOf: fillOf, shown: shown, display: display };
+           fillOf: fillOf, shown: shown, display: display, speakerOf: speakerOf };
 });

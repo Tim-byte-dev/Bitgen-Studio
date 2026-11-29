@@ -78,6 +78,8 @@
     // 3.22.0: a translation, or the words + the translation under them (static/capanim.js display)
     var dsp = A ? A.display(q, tl.captions.show) : { cue: q, extra: "" }, extra = dsp.extra;
     q = dsp.cue;
+    var who = A && A.speakerOf ? A.speakerOf(q, st) : null, off = 0;   // 3.33.0: 🗣 the speaker's colour (and name)
+    if (who && who.color) st.color = who.color;
     var anim = A && st.anim && st.anim !== "none" ? st.anim : "none";
     var size = Math.max(8, Math.round(H * Math.max(1, Math.min(20, +st.size || 5.5)) / 100));
     var ol = Math.max(0, Math.min(20, +st.outline)) * H / 1080, mV = Math.round(H * Math.max(0, Math.min(40, +st.margin)) / 100), mL = Math.round(W * 0.06);
@@ -87,6 +89,7 @@
     var ws = A ? A.words(q) : String(q.text).split(/\s+/).filter(Boolean).map(function (w) { return { s: q.start, e: q.end, w: w }; });
     var k = A ? A.wordAt(ws, t) : -1, hi = st.hi_color || "#ffe600";
     if (anim === "single") ws = k >= 0 ? [ws[k]] : [];
+    if (who && who.names && ws.length) { ws.unshift({ w: who.name + ":", fixed: true }); off = 1; }
     if (extra) String(extra).split(/\s+/).filter(Boolean).forEach(function (w, j) { ws.push({ w: w, br: j === 0, fixed: true }); });
     if (!ws.length) { g.restore(); return; }
     var lines = layout(g, ws, st, W - 2 * mL), lh = size * 1.15, total = lh * lines.length;
@@ -99,7 +102,7 @@
         g.fillRect(x0 - pad, y - size * 0.9 - pad, ln.w + 2 * pad, size * 1.15 + 2 * pad);
       }
       ln.items.forEach(function (it) {
-        var x = x0 + it.x, at = anim === "single" ? k : it.i;   // the word's index in the cue
+        var x = x0 + it.x, at = anim === "single" ? k : it.i - off;   // the word's index in the cue (after the speaker's name)
         if (it.fixed) { word(g, st, it.txt, x, y, ol, st.color); return; }   // the translation line: never animated
         if (anim === "reveal" && at > k) return;
         if (anim === "karaoke") {
@@ -135,10 +138,20 @@
     if (busy) return;
     var c = C();
     if (c.cues.length && !confirm("Replace the " + c.cues.length + " caption(s) with new ones from the speech?")) return;
-    setBusy(true, "Listening to everything that speaks on the timeline - the first time takes a while, later it is cached.");
+    var perSpk = !!($("tcapSpk") && $("tcapSpk").checked);
+    var ready = !perSpk || (info && info.speakers && info.speakers.installed) || !window.H3NeedInstall ? Promise.resolve(true)
+      : H3NeedInstall.ensure("speakers", "Captions per speaker need speaker detection (who speaks when).").then(function (ok) { if (ok && info) info.speakers = { installed: true }; return ok; });
+    ready.then(function (ok) {
+      if (!ok) { setBusy(false, "Speaker detection is not installed - the captions were not changed (untick 🗣 per speaker to make them without)"); return; }
+      build2(c, perSpk);
+    });
+  }
+  function build2(c, perSpk) {
+    setBusy(true, "Listening to everything that speaks on the timeline" + (perSpk ? " and telling the voices apart" : "") + " - the first time takes a while, later it is cached.");
     fetch("/api/captions/build", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ tl: { video: tl.video.map(slim), v1: lay(tl.v1), vmute: tl.vmute, vlayers: (tl.vlayers || []).map(lay), audio: (tl.audio || []).map(lay) },
-                             maxChars: +$("tcapMax").value || 42, language: $("tcapLang").value.trim() || undefined }) })
+                             maxChars: +$("tcapMax").value || 42, language: $("tcapLang").value.trim() || undefined,
+                             speakers: perSpk || undefined, n: perSpk && $("tcapSpkN").value ? +$("tcapSpkN").value : undefined }) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; }); })
       .then(function (j) {
         if (!(j.cues || []).length) {          // nothing heard: the captions there stay
@@ -147,13 +160,52 @@
           return;
         }
         c.cues = j.cues;
+        if (perSpk && j.speakers) c.style.speakers = mergeSpk(c.style.speakers, j.speakers);   // 3.33.0: names / colours you gave are kept
+        else if (c.style.speakers) c.style.speakers.on = false;
         save();
+        if (perSpk) paintDlg();
         var sk = (j.skipped || []).map(function (s) { return s.name + " (" + s.why + ")"; });
         setBusy(false, c.cues.length + " caption(s) from " + (j.sources || []).length + " file(s)" + (sk.length ? " · skipped: " + sk.join(", ") : ""));
         log(c.cues.length + " caption(s) made from the speech");
         paintList();
       })
       .catch(function (e) { setBusy(false, "⚠ " + (e.message || e)); alert("Captions: " + (e.message || e)); });
+  }
+  /* ---- 3.33.0: 🗣 speakers - a name and a colour each (style.speakers), who says each caption (cue.spk) */
+  function optL(list, v) { return list.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (String(x[0]) === String(v) ? " selected" : "") + ">" + esc(x[1]) + "</option>"; }).join(""); }
+  var SPKC = ["#ffffff", "#ffe066", "#7fdbff", "#ff9ff3", "#9cff8f", "#ffb36b", "#c3a6ff", "#ff7b7b"];
+  function mergeSpk(old, fresh) {
+    var o = old && Array.isArray(old.list) ? old.list : [];
+    return { on: true, names: !!(old && old.names), list: fresh.map(function (x, i) { return o[i] ? { name: o[i].name, color: o[i].color } : { name: x.name, color: x.color }; }) };
+  }
+  function spkList(c) { return c.style && c.style.speakers && c.style.speakers.on !== false ? c.style.speakers.list || [] : []; }
+  function spkSel(c, q, i) {
+    var L = spkList(c); if (!L.length) return "";
+    return '<select data-spk="' + i + '" title="Who says it" style="max-width:96px">' + optL([["", "—"]].concat(L.map(function (x, k) { return [String(k), x.name]; })), q.spk != null ? String(q.spk) : "") + "</select>";
+  }
+  function spkHtml(c) {
+    var S = c.style && c.style.speakers; if (!S || !(S.list || []).length) return '<div id="tcapSpkBox"></div>';
+    return '<fieldset id="tcapSpkBox"><legend>🗣 Speakers <label><input type="checkbox" id="tcapSpkOn"' + (S.on !== false ? " checked" : "") + '> by colour</label>'
+      + ' <label title="The speaker\'s name in front of their words"><input type="checkbox" id="tcapSpkNames"' + (S.names ? " checked" : "") + "> names</label></legend>"
+      + S.list.map(function (x, k) {
+        return '<div class="fx-row" data-sk="' + k + '"><input type="color" data-skc="' + k + '" value="' + esc(x.color) + '"><input type="text" data-skn="' + k + '" value="' + esc(x.name) + '" maxlength="30" style="width:130px">'
+          + '<span class="fx-dim" data-skcount="' + k + '"></span></div>';
+      }).join("") + "</fieldset>";
+  }
+  function paintSpk() {
+    var c = C();
+    Array.prototype.forEach.call(document.querySelectorAll("[data-skcount]"), function (e) { var k = +e.dataset.skcount; e.textContent = c.cues.filter(function (q) { return q.spk === k; }).length + " caption(s)"; });
+  }
+  function wireSpk() {
+    var c = C(), S = c.style && c.style.speakers; if (!S || !$("tcapSpkOn")) return;
+    $("tcapSpkOn").onchange = function () { S.on = $("tcapSpkOn").checked; save(); paintList(); };
+    $("tcapSpkNames").onchange = function () { S.names = $("tcapSpkNames").checked; save(); };
+    Array.prototype.forEach.call(document.querySelectorAll("[data-skc]"), function (el) { el.oninput = el.onchange = function () { S.list[+el.dataset.skc].color = el.value; save(); }; });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-skn]"), function (el) {
+      el.addEventListener("keydown", function (e) { e.stopPropagation(); });
+      el.onchange = function () { S.list[+el.dataset.skn].name = el.value.trim().slice(0, 30) || "Speaker " + (+el.dataset.skn + 1); save(); paintList(); };
+    });
+    paintSpk();
   }
   function paintList() {
     var c = C(), L = $("tcapList"); if (!L) return;
@@ -163,6 +215,7 @@
         + '<input type="number" step="0.05" min="0" data-k="start" value="' + q.start + '" style="width:64px" title="Starts (s)">'
         + '<input type="number" step="0.05" min="0" data-k="end" value="' + q.end + '" style="width:64px" title="Ends (s)">'
         + '<input type="text" data-k="text" value="' + esc(trLang && q.tr && q.tr[trLang] != null ? q.tr[trLang] : q.text) + '" style="flex:1;min-width:140px"' + (trLang ? ' title="' + esc(langName(trLang)) + ' (the words as said: ' + esc(q.text) + ')"' : "") + ">"
+        + spkSel(c, q, i)
         + '<button class="ghost" data-del="' + i + '" title="Delete this caption" style="padding:0 6px">✕</button></div>';
     }).join("") : '<div class="fx-dim">No captions yet - ✨ From speech, or ＋ one at the position marker.</div>';
     Array.prototype.forEach.call(L.querySelectorAll("input[data-k]"), function (el) {
@@ -181,6 +234,9 @@
         save(); if (k !== "text") paintList();
       });
     });
+    Array.prototype.forEach.call(L.querySelectorAll("select[data-spk]"), function (el) {
+      el.onchange = function () { var q = c.cues[+el.dataset.spk]; if (el.value === "") delete q.spk; else q.spk = +el.value; save(); paintSpk(); };
+    });
     Array.prototype.forEach.call(L.querySelectorAll("[data-go]"), function (b) { b.onclick = function () { TlCanvas.go(c.cues[+b.dataset.go].start + 0.01); }; });
     Array.prototype.forEach.call(L.querySelectorAll("[data-del]"), function (b) { b.onclick = function () { c.cues.splice(+b.dataset.del, 1); save(); paintList(); }; });
     var n = $("tcapCount"); if (n) n.textContent = c.cues.length + " caption(s)";
@@ -191,7 +247,10 @@
     dlg.body.innerHTML = ""
       + '<div class="fx-row"><button type="button" id="tcapBuild" title="Transcribe what is said on the timeline (on this machine) and make the captions">✨ From speech</button>'
       + '<label>max <input type="number" id="tcapMax" min="12" max="120" value="42" style="width:50px"> chars</label>'
-      + '<label>language <input type="text" id="tcapLang" placeholder="auto" maxlength="8" style="width:56px"></label></div>'
+      + '<label>language <input type="text" id="tcapLang" placeholder="auto" maxlength="8" style="width:56px"></label>'
+      + '<label title="Who speaks each line: a caption per speaker, each in its own colour (and name) - speaker detection downloads the first time"><input type="checkbox" id="tcapSpk"' + (c.style && c.style.speakers && c.style.speakers.on !== false && (c.style.speakers.list || []).length ? " checked" : "") + '> 🗣 per speaker</label>'
+      + '<select id="tcapSpkN" title="How many people speak (auto = find out)">' + opt([["", "auto"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5"], ["6", "6"]], "") + "</select></div>"
+      + spkHtml(c)
       + '<div class="fx-dim" id="tcapMsg">' + (info && info.asr && !info.asr.installed ? "Speech-to-text (faster-whisper) is not installed yet - Settings → Audio installs it." : "") + "</div>"
       + '<fieldset><legend><span id="tcapCount"></span> <button class="ghost" type="button" id="tcapAdd" title="A new caption at the position marker">＋</button></legend><div id="tcapList" style="max-height:30vh;overflow:auto"></div></fieldset>'
       + "<fieldset><legend>Style</legend>"
@@ -217,6 +276,7 @@
       + '<label><input type="checkbox" id="tcapBurn"' + (c.burn !== false ? " checked" : "") + "> burn into the movie</label>"
       + '<label><input type="checkbox" id="tcapSrt"' + (c.srt ? " checked" : "") + "> .srt beside it</label></div></fieldset>";
     $("tcapBuild").onclick = build;
+    wireSpk();                                             // 3.33.0
     wireLangs();
     $("tcapAdd").onclick = function () {
       var t = TlCanvas.state.t || 0;

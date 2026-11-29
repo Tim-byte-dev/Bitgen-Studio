@@ -70,6 +70,10 @@
       hint: "about 150 MB: GarmentCode's pattern programs (MIT) and numpy, scipy and matplotlib in their own Python - no graphics card needed",
       status: "/api/garment", addon: "garment" },
     // 3.30.0: ready-made command-line tools (Settings ▸ Add-ons ▸ RIFE / C2PA Tool)
+    // 3.33.0: 🗣 who speaks when (Settings ▸ Add-ons ▸ 🗣 Speaker detection)
+    speakers: { name: "🗣 Speaker detection", desc: "Tells the voices apart, so each caption knows who says it.",
+      hint: "about 2 GB, once: PyTorch and SpeechBrain in their own Python, and the voice fingerprint model (speechbrain/spkrec-ecapa-voxceleb, Apache-2.0, ~80 MB); it runs on the CPU too",
+      status: "/api/captions/speakers/status", addon: "speakers" },
     // 3.32.0: 👄 lip sync engines (Settings ▸ Add-ons ▸ 👄 Lip sync) - only the one picked is downloaded
     lipsync_latentsync16: { name: "👄 LatentSync 1.6 (lip sync)", desc: "Moves the mouth in the picture to the dubbed words - the sharpest teeth and lips.",
       hint: "about 11 GB, once: LatentSync's code (Apache-2.0) and PyTorch in their own Python, and the 1.6 model; an NVIDIA card with 18 GB or more",

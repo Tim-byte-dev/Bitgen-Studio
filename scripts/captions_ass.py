@@ -17,6 +17,7 @@ animate exactly as the canvas shows them:
   reveal     one event per word: the words still to come invisible (\\alpha&HFF&) so the line never moves
   single     one event per word, that word alone
 """
+import re
 
 POP = 115   # % - static/capanim.js POP (1.15)
 ANIMS = ("none", "highlight", "karaoke", "pop", "reveal", "single")
@@ -104,9 +105,45 @@ def _line(ws, up, fmt):
     return "".join(parts)
 
 
+def _spk(c, st):
+    """3.33.0: 🗣 the cue's speaker (static/capanim.js speakerOf - the same rule) -> (name, colour #rrggbb | None, names) | None"""
+    S = st.get("speakers") if isinstance(st.get("speakers"), dict) else None
+    k = c.get("spk")
+    if not S or S.get("on") is False or not isinstance(k, int) or k < 0:
+        return None
+    L = S.get("list") if isinstance(S.get("list"), list) else []
+    x = L[k] if k < len(L) and isinstance(L[k], dict) else {}
+    col = str(x.get("color") or "")
+    ok = bool(re.match(r"^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$", col))
+    return (str(x.get("name") or "Speaker %d" % (k + 1)), col if ok else None, bool(S.get("names")))
+
+
 def events(c, st):
     """[(start, end, style, text)] for one cue - one line, or one per word when it animates; a bilingual cue's
-    translation is the line under it, never animated"""
+    translation is the line under it, never animated. 3.33.0: a speaker's colour and name in front"""
+    ev = _events_x(c, st)
+    who = _spk(c, st)
+    if not who:
+        return ev
+    name, col, names = who
+    up = bool(st.get("uppercase"))
+    out = []
+    for a, b, sty, text in ev:
+        if col:
+            cc = _c(_bgr(col))
+            if sty == "CapK":
+                hi = _c(_bgr(st.get("hi_color") or "#ffe600"))
+                pre = ("{\\k0\\1c%s}%s: {\\1c%s\\2c%s}" % (cc, _esc(name.upper() if up else name), hi, cc)) if names else "{\\2c%s}" % cc
+            else:
+                pre = "{\\1c%s}" % cc + ((_esc(name.upper() if up else name) + ": ") if names else "")
+                text = text.replace("{\\r}", "{\\r\\1c%s}" % cc)
+        else:
+            pre = ((("{\\k0}" if sty == "CapK" else "") + _esc(name.upper() if up else name) + ": ") if names else "")
+        out.append((a, b, sty, pre + text))
+    return out
+
+
+def _events_x(c, st):
     extra = str(c.get("extra") or "").strip()
     if not extra:
         return _events(c, st)
@@ -224,6 +261,8 @@ def cues(captions, lang=None):
             continue
         tr = c.get("tr") if isinstance(c.get("tr"), dict) else {}
         q = {"start": a, "end": b, "text": t, "words": c.get("words") if isinstance(c.get("words"), list) else None}
+        if isinstance(c.get("spk"), int):
+            q["spk"] = c["spk"]                                        # 3.33.0: who says it
         if code and both:
             q["extra"] = str(tr.get(code) or "").strip()
         elif code and str(tr.get(code) or "").strip():

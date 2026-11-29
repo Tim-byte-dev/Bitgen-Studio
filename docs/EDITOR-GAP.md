@@ -86,7 +86,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | **Animated word-by-word captions** (highlight the word being said) | CC, Re (Animated Subtitles) | ✅ | **S** | ✅ **done in 3.21.0** - six animations + 12 presets, canvas and burn-in |
 | **Caption translation, bilingual subtitles** | CC, Pr | ✅ | **S** | ✅ **done in 3.22.0** - the app's LLM translates, show one / both, .srt per language |
 | **AI dubbing** (translate + same voice + lip sync) | CC (paid), others via plug-ins | ✅ | M | ✅ **3.31.0**: 🌐 Dub - Whisper → LLM translate → the speaker's cloned voice → fitted lines over the music & effects, on a DUB track; **3.32.0**: 👄 lip sync - LatentSync 1.6 / 1.5 or MuseTalk 1.5, downloaded when picked |
-| **Speaker detection (who says what)** | Re, Pr | ❌ | M | pyannote-class diarisation; feeds captions, multicam auto-switch, checkerboard |
+| **Speaker detection (who says what)** | Re, Pr | ✅ | M | ✅ **3.33.0**: SpeechBrain ECAPA fingerprints + clustering (downloaded when first used) → 💬 captions per speaker (colour, name, a new cue per speaker). Feeds multicam auto-switch / checkerboard next |
 | Text animators, presets, 3D text | AE, CC | ✅ | - | 2.411 / 2.493 |
 | **Caption / title template library** (dozens of styles) | CC | 🟡 | M | 4 motion-graphics templates + text effect presets; CapCut ships hundreds |
 
@@ -151,7 +151,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 
 **Round 2 - the AI features that set bitGen apart (each M)**
 1. ✅ (3.31.0 + 3.32.0) **AI dubbing**: Whisper → LLM translation → the speaker's own cloned voice → lip sync (LatentSync / MuseTalk). Nobody does this locally.
-2. Speaker detection → captions per speaker, multicam auto-switch, checkerboard dialogue.
+2. 🟡 (3.33.0) Speaker detection → captions per speaker ✅, multicam auto-switch, checkerboard dialogue (next).
 3. AI search of all media ("the shot with the red car at night") + ratings / tags / smart bins.
 4. Whole-video templates with clip slots (CapCut-style), and a bigger title / caption template pack.
 5. AI focus / depth of field and face retouch on video.
