@@ -141,7 +141,16 @@
         });
       });
   }
+  /* 3.27.1 (Tim: "when loading or installing anything show the busy animation"): the activity pill (static/busy.js) while
+     the install runs - its percent as it comes; the box closed (the install goes on in the Queue) = the pill goes */
   function install(which, ui) {
+    var B = root.H3Busy && root.H3Busy.begin ? root.H3Busy : null, nm = "Installing " + ((PARTS[which] || {}).name || which);
+    var id = B ? B.begin(nm, { now: true }) : 0;
+    var ui2 = Object.assign({}, ui, { progress: function (pct, text) { if (B) B.update(id, nm + (pct != null ? " " + Math.round(pct) + " %" : "")); return ui.progress(pct, text); } });
+    return install0(which, ui2).then(function (r) { if (B) B.end(id, r && r.ok ? true : r && r.error === "closed" ? null : false); return r; },
+      function (e) { if (B) B.end(id, false); throw e; });
+  }
+  function install0(which, ui) {
     if (PARTS[which] && PARTS[which].addon) return installAddon(PARTS[which], ui);
     return root.fetch("/api/audio/install", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ which: which }) })
       .then(function (r) { return r.json(); })

@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.27.1** — Daz: a Product Whose Load File and Data Are in Different Library Folders Loads (Your Folders, the File's Own Library, Every Library Daz Studio Knows, a Moved Data File Found by Name; a Miss Says Which File, Where It Looked and What to Do); ⏳ the Busy Animation While Anything Loads, Builds, Imports, Converts, Downloads or Installs
 - **3.27.0** — Timeline Sound: 🎙 Voice-Over Recorded Straight onto the Timeline at the Position Marker While It Plays (a Pre-Roll Count-In, Punch In / Out Between the In / Out Marks, Latency Lined Up, Takes Stacked on VO Tracks - Nothing Overwritten, a Live Level Meter and a Clipped / Silent Warning; 🎙 on the Menu Bar or a Mixer Strip)
 - **3.26.0** — Timeline Sound: ⚡ a Gate, De-Esser, Compressor and Limiter on Any Track's Own Bus (Presets: Voice, Podcast, Music Bed, Loud & Tight; the Compressor and Limiter Heard Live) and 🎙 the Voice Isolator as a Clip Effect (Only the Voice Kept, Made Once, Used by the Movie)
 - **3.25.0** — Image Editor: ↝ Add Text to Path / ↝ Add Layer to Path - Right-Click, Then Click the Path; the Pattern Properties (Number, From / To, Size) in Properties; the Move Tool Drags It Along the Path and the Release Is Its New Start

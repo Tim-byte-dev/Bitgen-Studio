@@ -37,6 +37,10 @@ installed yet, start with [INSTALL.md](INSTALL.md).
 The buttons along the bottom show and hide each docker; every docker can be
 collapsed (▾) or maximized (⛶ — Esc restores). The layout is remembered.
 
+**⏳ The busy animation** (3.27.1): while anything loads, builds, imports, converts, downloads or installs - a project, a
+Daz character, a 3D model, an add-on - a spinning pill at the bottom of the window says what is being done and counts the
+seconds; several stack, each ends with ✓ (or ✗ if it failed). Work that is done in a moment never flashes it.
+
 ## One clip from a prompt
 
 1. In **Basic Settings** (press **S** to show it) pick a mode:
@@ -1701,6 +1705,13 @@ the Sketcher.
    the scene but cannot be seen, the status line says why (no surface bitGen can read, a broken shape dial, far too small
    or big - with its skin kind and triangle count); when it can, it gives its size (📏 2.3 × 0.7 × 1.9 m), and a new
    character out of sight turns the view to it.
+   (3.27.1) A product's load file and its `data/` files may be in **different library folders** (Daz's installers put the
+   data in whichever library was the default then; a copied Animals folder leaves it behind). bitGen looks in your folders,
+   then the library the load file itself is in, then every library Daz Studio knows (its Content Directory Manager), and
+   finds a data file that moved inside `data/` by its name. If it is still missing, the status line says which file, every
+   folder it looked in and what to do: add the folder that holds that product's `data/` in **📁 Folders…** (Daz Studio:
+   Edit ▸ Preferences ▸ Content ▸ Content Directory Manager lists them all) - or, if only an encrypted Daz Connect copy is
+   there, install the product with DIM instead.
 2. **Pick a figure or a character** (🧍 Figures / 🎭 Characters - thumbnails as in Daz). A character brings its own dial
    settings.
 3. **Shape dials** - search (height, nose, ...) and drag; they are kept in the model as shape keys too.

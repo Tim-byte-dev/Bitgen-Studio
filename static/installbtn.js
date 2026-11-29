@@ -94,6 +94,7 @@
     var c = chip(btn); c.classList.remove("ok", "bad"); c.classList.add("run");
     paint(btn);
     s.tick = setInterval(function () { if (busy(btn)) paint(btn); }, 1000);
+    if (root.H3Busy && H3Busy.begin) { if (s.act) H3Busy.end(s.act, null); s.act = H3Busy.begin(s.words.replace(/…$/, ""), { now: true }); }   // 3.27.1: the activity pill too
     return btn;
   }
   function step(btn, text) { if (!btn || !busy(btn)) return; if (text) st(btn).words = String(text); paint(btn); }
@@ -102,6 +103,7 @@
     var s = st(btn);
     clearInterval(s.tick); clearTimeout(s.timer);
     btn.dataset.h3inst = "0"; btn.disabled = false; btn.setAttribute("aria-busy", "false");
+    if (s.act && root.H3Busy) { H3Busy.end(s.act, !!ok); s.act = 0; }
     var c = chip(btn); c.classList.remove("run"); c.classList.add(ok ? "ok" : "bad");
     c.textContent = (ok ? "✓ " : "✗ ") + String(text || (ok ? "Done" : "Failed"));
     c.title = c.textContent;

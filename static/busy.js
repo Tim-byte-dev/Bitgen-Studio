@@ -7,11 +7,53 @@
  *                        button comes back; an error = "✗ <message>" on the status line. -> fn's result (or throws)
  *   wrap(btn, opts)      the button's own onclick (set by index.html) run through run() - opts as above
  *   isBusy(btn)
- * opts = {doing: "Saving", done: "Saved", status: element | id, hold: ms (1400)}. Pure (Node): label(doing, s). */
+ * opts = {doing: "Saving", done: "Saved", status: element | id, hold: ms (1400)}. Pure (Node): label(doing, s).
+ *
+ * 3.27.1 THE ACTIVITY PILL (Tim: "when loading or installing anything show the busy animation"): a spinning pill at the
+ * bottom of the window (#h3Activity, above everything, never in the way of the pointer) with what is being done and the
+ * seconds counting - several at once stack.
+ *   begin(words) -> token · update(token, words) · end(token, ok)   by hand (installs: static/installbtn.js, needinstall.js)
+ *   task(words, promise | fn) -> its result                         a piece of work, shown while it runs
+ *   BY ITSELF: a fetch() that loads, builds, opens, imports, converts, downloads or installs (wordsFor) and takes longer
+ *   than DELAY ms shows the pill until its answer comes - status / polling / list / picture calls never do.
+ *   activity() -> [{words, s}] (tests). Pure (Node): wordsFor(method, url, body). */
 (function (root) {
   "use strict";
   function label(doing, s) { return String(doing || "Working") + "…" + (s >= 2 ? " " + s + " s" : ""); }
-  if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = { label: label }; return; }
+  /* ---- which calls are loading / installing work (pure) */
+  var QUIET = /\/(status|ping|poll|live|inbox|jobs?|progress|thumbs?|thumb|log|logs|events|health|queue|stats?|gpu|cpu|watch|tick|beat|heartbeat)(\b|\/|\?|$)|[?&](log_)?from=|\/api\/addons\/job/i;
+  var RULES = [
+    [/install|\/setup\b|\/repair\b|\/update\b/i, "Installing"],
+    [/download|\/pull\b|\/fetchmodel|\/get-model/i, "Downloading"],
+    [/\/api\/dazlib\/build/i, "Building the character"],
+    [/\/api\/dazlib\/scan|\/api\/dazlib\/dials/i, "Reading the Daz library"],
+    [/\/(build|bake|compile|render-?preview)\b/i, "Building"],
+    [/import/i, "Importing"],
+    [/\/(load|open|switch|restore|reopen)\b/i, "Loading"],
+    [/adopt/i, "Adding to the project"],
+    [/convert|transcode|\/proxy\b|\/proxies\b/i, "Converting"]
+  ];
+  var MODEL3D = /\.(glb|gltf|fbx|obj|usdz?|vrm|ply|stl|dae|3ds)(\?|#|$)/i;
+  /** a request -> the words the pill shows ("" = not a loading / installing call) */
+  function wordsFor(method, url, body) {
+    var u = String(url || ""), m = String(method || "GET").toUpperCase(), path = u.replace(/^[a-z]+:\/\/[^/]+/i, "");
+    if (!path) return "";
+    if (MODEL3D.test(path) && m === "GET") return "Loading the 3D model";
+    if (path.indexOf("/api/") !== 0 && path.indexOf("api/") !== 0) return "";
+    if (QUIET.test(path)) return "";
+    var w = "";
+    for (var i = 0; i < RULES.length && !w; i++) if (RULES[i][0].test(path.split("?")[0])) w = RULES[i][1];
+    if (!w) return "";
+    if (m === "GET" && /^(Installing|Downloading|Building|Building the character|Importing|Converting)$/.test(w) && !/\/api\/dazlib\//.test(path)) return "";   // a GET there reads a state
+    var nm = "";
+    if (typeof body === "string" && body.length < 20000 && body.charAt(0) === "{") {
+      try { var j = JSON.parse(body); nm = j.name || j.label || j.which || j.addon || j.model || (j.rel ? String(j.rel).split("/").pop().replace(/\.[a-z0-9]+$/i, "") : "") || ""; } catch (e) { nm = ""; }
+    }
+    if (!nm) { var q = /[?&](name|which|addon|model)=([^&#]+)/i.exec(path); if (q) { try { nm = decodeURIComponent(q[2].replace(/\+/g, " ")); } catch (e) { nm = q[2]; } } }
+    nm = String(nm || "").replace(/\s+/g, " ").trim().slice(0, 40);
+    return nm ? w + ": " + nm : w;
+  }
+  if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = { label: label, wordsFor: wordsFor }; return; }
 
   function css() {
     if (document.getElementById("h3busyCss")) return;
@@ -62,5 +104,71 @@
     b.onclick = function (ev) { var self = this; return run(b, opts, function () { return orig.call(self, ev); }).catch(function () { /* shown */ }); };
     return true;
   }
-  root.H3Busy = { run: run, wrap: wrap, isBusy: isBusy, label: label };
+  /* ---- 3.27.1 the activity pill */
+  var DELAY = 350, acts = [], seq = 0, pill = null, ptick = 0;
+  function pillCss() {
+    if (document.getElementById("h3actCss")) return;
+    var st = document.createElement("style"); st.id = "h3actCss";
+    st.textContent = "#h3Activity{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);z-index:2147483000;pointer-events:none;display:flex;flex-direction:column;gap:6px;align-items:center}"
+      + "#h3Activity .h3act{display:flex;align-items:center;gap:10px;padding:9px 18px;border-radius:999px;background:rgba(24,21,17,.94);color:var(--text,#e8e2d6);"
+      + "border:1px solid var(--tiger,#f59e2c);box-shadow:0 6px 24px rgba(0,0,0,.55);font:600 .95rem system-ui,sans-serif;white-space:nowrap;max-width:80vw;overflow:hidden;text-overflow:ellipsis}"
+      + "#h3Activity .h3act .h3ring{width:1.1em;height:1.1em;flex:none;border:3px solid var(--tiger,#f59e2c);border-right-color:transparent;border-radius:50%;animation:h3spin .8s linear infinite}"
+      + "#h3Activity .h3act.ok{border-color:var(--ok,#4c4)}#h3Activity .h3act.bad{border-color:var(--bad,#e55);color:var(--bad,#f88)}#h3Activity .h3act.ok .h3ring,#h3Activity .h3act.bad .h3ring{display:none}"
+      + "@keyframes h3spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){#h3Activity .h3act .h3ring{animation-duration:2.4s}}";
+    document.head.appendChild(st);
+  }
+  function paintPill() {
+    if (!document.body) return;
+    var live = acts.filter(function (a) { return a.shown; });
+    if (!pill) { pillCss(); pill = document.createElement("div"); pill.id = "h3Activity"; pill.setAttribute("role", "status"); pill.setAttribute("aria-live", "polite"); document.body.appendChild(pill); }
+    pill.innerHTML = live.slice(0, 4).map(function (a) {
+      var s = Math.floor((Date.now() - a.t0) / 1000), txt = a.state ? (a.state === "ok" ? "✓ " : "✗ ") + a.words : label(a.words, s);
+      return '<div class="h3act' + (a.state ? " " + a.state : "") + '"><span class="h3ring"></span><span>' + txt.replace(/[<&]/g, "") + "</span></div>";
+    }).join("") + (live.length > 4 ? '<div class="h3act">+ ' + (live.length - 4) + " more…</div>" : "");
+    pill.hidden = !live.length;
+    if (live.some(function (a) { return !a.state; })) { if (!ptick) ptick = setInterval(paintPill, 1000); }
+    else if (ptick) { clearInterval(ptick); ptick = 0; }
+  }
+  function begin(words, o) {
+    var a = { id: ++seq, words: String(words || "Working"), t0: Date.now(), shown: false, state: "" };
+    acts.push(a);
+    a.timer = setTimeout(function () { a.shown = true; paintPill(); }, o && o.now ? 0 : DELAY);
+    return a.id;
+  }
+  function find(id) { for (var i = 0; i < acts.length; i++) if (acts[i].id === id) return acts[i]; return null; }
+  function update(id, words) { var a = find(id); if (a && words) { a.words = String(words); if (a.shown) paintPill(); } }
+  function end(id, ok) {
+    var a = find(id); if (!a || a.state) return;
+    clearTimeout(a.timer);
+    var gone = function () { acts = acts.filter(function (x) { return x !== a; }); paintPill(); };
+    if (!a.shown || ok === null) { gone(); return; }                  // null: it goes on elsewhere (the Queue) - just gone
+    a.state = ok === false ? "bad" : "ok"; paintPill();
+    setTimeout(gone, ok === false ? 1800 : 700);
+  }
+  function task(words, work) {
+    var id = begin(words);
+    return Promise.resolve().then(typeof work === "function" ? work : function () { return work; })
+      .then(function (r) { end(id, true); return r; }, function (e) { end(id, false); throw e; });
+  }
+  function activity() { return acts.filter(function (a) { return !a.state; }).map(function (a) { return { words: a.words, s: Math.floor((Date.now() - a.t0) / 1000), shown: a.shown }; }); }
+  // BY ITSELF: loading / installing calls (the page's fetch, kept exactly - same arguments, same answer)
+  if (typeof root.fetch === "function" && !root.fetch._h3act) {
+    var f0 = root.fetch;
+    var wf = function (input, init) {
+      var w = "";
+      try {
+        var url = typeof input === "string" ? input : (input && input.url) || String(input || "");
+        var method = (init && init.method) || (input && typeof input === "object" && input.method) || "GET";
+        if (!(init && init.h3quiet)) w = wordsFor(method, url, init && init.body);
+      } catch (e) { w = ""; }
+      var p = f0.apply(this, arguments);
+      if (!w) return p;
+      var id = begin(w);
+      p.then(function (r) { end(id, !!(r && r.ok)); }, function () { end(id, false); });
+      return p;
+    };
+    wf._h3act = true; wf._orig = f0;
+    root.fetch = wf;
+  }
+  root.H3Busy = { run: run, wrap: wrap, isBusy: isBusy, label: label, wordsFor: wordsFor, begin: begin, update: update, end: end, task: task, activity: activity };
 })(typeof window !== "undefined" ? window : globalThis);
