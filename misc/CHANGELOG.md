@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.29.0** — Timeline: 😀 Stickers, Emoji and GIFs - One Search Over Every Emoji (by Name), bitGen's Own Stickers (Any Colour, Badges With Your Word) and Your Own Stickers Folder (Tags, Import, PNG / WebP / SVG / GIF / APNG); a Click Puts One on a New Layer at the Marker, Ready to Move; Animated GIFs Loop and Move in the Preview and the Movie
 - **3.28.0** — Sketcher Daz: 🦴 Alt+J Shows a Character's Joints - Drag One and the Limb Follows With IK Inside the Figure's Own Limits (Shift: a Longer Reach), Drag the Hips and the Feet Stay Planted, Ctrl + Click Pins a Joint; the Gallery's ✕ and 🗑 Clear Say Why When a File Is Held by Another Program (Windows) and Try Again for a Moment
 - **3.27.1** — Daz: a Product Whose Load File and Data Are in Different Library Folders Loads (Your Folders, the File's Own Library, Every Library Daz Studio Knows, a Moved Data File Found by Name; a Miss Says Which File, Where It Looked and What to Do); ⏳ the Busy Animation While Anything Loads, Builds, Imports, Converts, Downloads or Installs
 - **3.27.0** — Timeline Sound: 🎙 Voice-Over Recorded Straight onto the Timeline at the Position Marker While It Plays (a Pre-Roll Count-In, Punch In / Out Between the In / Out Marks, Latency Lined Up, Takes Stacked on VO Tracks - Nothing Overwritten, a Live Level Meter and a Clipped / Silent Warning; 🎙 on the Menu Bar or a Mixer Strip)

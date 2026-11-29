@@ -111,7 +111,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | Feature | Who has it | bitGen | Effort | Note |
 |---|---|---|---|---|
 | **Template videos** (pick a trend, drop your clips in) | CC | ❌ | M | motion-graphics templates are titles only; whole-video templates with clip slots are not |
-| **Stickers, emoji, animated GIF overlays** | CC | ❌ | S | a library + search; local files only (no copyrighted packs) |
+| **Stickers, emoji, animated GIF overlays** | CC | ✅ | S | ✅ **done in 3.29.0** - 😀 library: emoji, bitGen's own stickers, your folder; GIFs loop in the movie |
 | Background removal without green screen | CC | ✅ | - | 🧍 Cut out |
 | Beauty / face retouch on video | CC | ❌ | M | see §2 |
 | One-click export for TikTok / Reels / Shorts | CC | ✅ | - | 📤 reframe + social pack |
@@ -146,7 +146,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 3. ✅ (3.23.0) Auto colour (white balance + levels), one click.
 4. ✅ (3.26.0) Per-track compressor / limiter / gate / de-esser; Voice Isolator as a clip effect.
 5. ✅ (3.27.0) Record voice-over straight onto the timeline.
-6. Stickers / emoji / GIF overlay library (local, searchable).
+6. ✅ (3.29.0) Stickers / emoji / GIF overlay library (local, searchable).
 7. AI frame interpolation as a Speed option; Content Credentials on export.
 
 **Round 2 - the AI features that set bitGen apart (each M)**

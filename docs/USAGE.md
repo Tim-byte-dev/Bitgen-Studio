@@ -1097,6 +1097,21 @@ log says which.
   reports (you speak to what you hear, which is late) - type a number if your takes still sit late. Echo cancellation,
   noise suppression and auto gain are the browser's own (off = the raw microphone, best with headphones); 🎧 Sound ▸
   🎙 isolate cleans a take afterwards, ⚡ on its strip evens it out.
+- **😀 Stickers, emoji and GIFs** (3.29.0; 😀 on the timeline's menu bar) - a library to search and click. **🔍** one box
+  searches everything at once: the emoji by their Unicode names ("party popper", "red heart", "thumbs up"), bitGen's own
+  stickers by name and tags, and yours by file name and your tags (a word matches from its start - "cat" finds "cat face").
+  **😀 Emoji**: every emoji, by group, drawn with the computer's own emoji font (an emoji the font does not have says so).
+  **✨ Stickers**: bitGen's own drawings - arrows, a circle and an underline to point things out, speech / thought bubbles,
+  badges (NEW, SALE, LIVE, SUBSCRIBE, a label, a ribbon, a number), check / cross / ! / ?, star, heart, sparkles, burst, pin,
+  bolt, flame, crown, note, sun, cloud, confetti, focus corners - in the **Colour** you pick, a badge with the **Word** you
+  type. **📁 Mine**: your own stickers - one **Stickers** folder in the projects folder, the same for every project (PNG,
+  JPEG, WebP, SVG, GIF, APNG; ⬆ Import… or drop files on the list); 🏷 gives one tags, ✕ deletes it (kept in
+  Stickers/.deleted). An animated one is marked ▶ GIF. **🕘 Recent**: the last ones you used. **Click** a sticker and it goes
+  on the timeline at the position marker on a **new layer**, a third of the picture high in the middle and picked - drag it
+  with the canvas's Move tool, its corners size it. **⏱** sets how long it stays (4 s). A still goes on an image layer; an
+  **animated GIF / APNG** is made once into a looping see-through clip on a video layer - it moves in the preview and in the
+  movie (an animated WebP needs ffmpeg 8 or newer - otherwise save it as a GIF). Nothing is downloaded: the emoji come from
+  your computer's font, the stickers are bitGen's own, the rest are your files.
 - ✨ **Distort** in a clip's Effects: **lens** (right = barrel / fisheye, left = pincushion), **mirror** (left → right,
   top → bottom, four ways), **warp** (*wave* - a sideways ripple, its size and speed; *twirl* - a swirl at the middle).
   The canvas shows exactly what the movie gets.
