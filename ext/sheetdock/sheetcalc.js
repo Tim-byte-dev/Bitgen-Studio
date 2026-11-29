@@ -260,8 +260,118 @@
     DATEDIF: ([a, b, u]) => { const x = num(a), y = num(b); if (y < x) throw ERR("#NUM!"); const A = dateOf(x), B = dateOf(y), U = str(u).toUpperCase(); let mo = (B.getUTCFullYear() - A.getUTCFullYear()) * 12 + B.getUTCMonth() - A.getUTCMonth(); if (B.getUTCDate() < A.getUTCDate()) mo--; if (U === "D") return Math.floor(y) - Math.floor(x); if (U === "M") return mo; if (U === "Y") return Math.floor(mo / 12); throw ERR("#NUM!"); },
     CHOOSE: ([i, ...xs]) => { const k = Math.floor(num(i)); if (k < 1 || k > xs.length) throw ERR("#VALUE!"); return xs[k - 1]; },
   });
+  /* 3.40.0 (Tim: "add more functions to the spreadsheet, like datetime add and subtract days etc. and other useful excel
+     functions"): Excel's date / time, maths, statistics, text, lookup, logic and finance functions - same arguments and
+     results as Excel (dates are day serials: =A1+7 adds a week, =B1-A1 is the days between) */
+  const dayInt = (x) => Math.floor(num(x));
+  const isWeekend = (n) => { const d = dateOf(n).getUTCDay(); return d === 0 || d === 6; };
+  const holi = (h) => new Set(h == null ? [] : nums([h]).map(Math.floor));
+  const sampleVar = (o, pop) => { const n = o.length; if (n < (pop ? 1 : 2)) throw ERR("#DIV/0!"); const m = o.reduce((a, b) => a + b, 0) / n; return o.reduce((a, b) => a + (b - m) * (b - m), 0) / (n - (pop ? 0 : 1)); };
+  const pctile = (o, k) => { if (!o.length || k < 0 || k > 1) throw ERR("#NUM!"); o.sort((a, b) => a - b); const h = (o.length - 1) * k, lo = Math.floor(h); return lo + 1 < o.length ? o[lo] + (h - lo) * (o[lo + 1] - o[lo]) : o[lo]; };
+  const gcd2 = (a, b) => { a = Math.abs(Math.floor(a)); b = Math.abs(Math.floor(b)); while (b) { const t = a % b; a = b; b = t; } return a; };
+  const optNum = (x, d) => (x == null || x === "" ? d : num(x));
+  // finance (Excel's sign convention: money paid out is negative; type 1 = paid at the start of each period)
+  const fvOf = (r, n, pmt, pv, t) => (r === 0 ? -(pv + pmt * n) : -(pv * Math.pow(1 + r, n) + pmt * (1 + r * t) * (Math.pow(1 + r, n) - 1) / r));
+  const pmtOf = (r, n, pv, fv, t) => { if (n === 0) throw ERR("#NUM!"); if (r === 0) return -(pv + fv) / n; const f = Math.pow(1 + r, n); return -(pv * f + fv) * r / ((1 + r * t) * (f - 1)); };
+  const newton = (f, guess) => { let x = guess; for (let i = 0; i < 100; i++) { const y = f(x), h = 1e-7, d = (f(x + h) - y) / h; if (!isFinite(y) || !isFinite(d) || d === 0) break; const nx = x - y / d; if (Math.abs(nx - x) < 1e-10) return nx; x = nx; } throw ERR("#NUM!"); };
+  Object.assign(F, {
+    // ---- date / time
+    TIME: ([h, m, sec]) => { const t = (num(h) * 3600 + num(m) * 60 + num(sec)) / 86400; if (t < 0) throw ERR("#NUM!"); return t - Math.floor(t); },
+    SECOND: ([x]) => Math.floor((((num(x) % 1) + 1) % 1) * 86400 + 0.5) % 60,
+    DAYS: ([e, b]) => dayInt(e) - dayInt(b),
+    DAYS360: ([a, b, eu]) => { const A = dateOf(dayInt(a)), B = dateOf(dayInt(b)); let d1 = A.getUTCDate(), d2 = B.getUTCDate(); const euro = eu != null && bool(eu);
+      if (euro) { if (d1 === 31) d1 = 30; if (d2 === 31) d2 = 30; } else { const lastFeb = (D) => D.getUTCMonth() === 1 && dateOf(serialOf(D.getUTCFullYear(), 3, 1) - 1).getUTCDate() === D.getUTCDate(); if (lastFeb(A)) d1 = 30; if (d1 === 31) d1 = 30; if (d2 === 31 && d1 >= 30) d2 = 30; }
+      return (B.getUTCFullYear() - A.getUTCFullYear()) * 360 + (B.getUTCMonth() - A.getUTCMonth()) * 30 + d2 - d1; },
+    WEEKNUM: ([x, t]) => { const n = dayInt(x), D = dateOf(n), y = D.getUTCFullYear(), k = optNum(t, 1); if (k === 21) return F.ISOWEEKNUM([n]);
+      const start = k === 2 || k === 11 ? 1 : k === 1 || k === 17 ? 0 : k >= 11 && k <= 16 ? k - 10 : null; if (start == null) throw ERR("#NUM!");
+      const j1 = serialOf(y, 1, 1), off = (dateOf(j1).getUTCDay() - start + 7) % 7; return Math.floor((n - j1 + off) / 7) + 1; },
+    ISOWEEKNUM: ([x]) => { const n = dayInt(x), wd = (dateOf(n).getUTCDay() + 6) % 7, th = n - wd + 3, y = dateOf(th).getUTCFullYear(); return Math.floor((th - serialOf(y, 1, 1)) / 7) + 1; },
+    WORKDAY: ([st, days, h]) => { let n = dayInt(st), k = Math.trunc(num(days)); const H = holi(h), step = k < 0 ? -1 : 1; while (k !== 0) { n += step; if (!isWeekend(n) && !H.has(n)) k -= step; } return n; },
+    NETWORKDAYS: ([a, b, h]) => { let x = dayInt(a), y = dayInt(b), sign = 1; if (y < x) { const t = x; x = y; y = t; sign = -1; } const H = holi(h); let c = 0; for (let n = x; n <= y; n++) if (!isWeekend(n) && !H.has(n)) c++; return sign * c; },
+    YEARFRAC: ([a, b, basis]) => { let x = dayInt(a), y = dayInt(b); if (y < x) { const t = x; x = y; y = t; } const k = optNum(basis, 0);
+      if (k === 0) return F.DAYS360([x, y, false]) / 360; if (k === 4) return F.DAYS360([x, y, true]) / 360; if (k === 2) return (y - x) / 360; if (k === 3) return (y - x) / 365;
+      if (k !== 1) throw ERR("#NUM!");
+      const ya = dateOf(x).getUTCFullYear(), yb = dateOf(y).getUTCFullYear(), leap = (yr) => (yr % 4 === 0 && yr % 100 !== 0) || yr % 400 === 0;
+      let avg; if (ya === yb) avg = leap(ya) ? 366 : 365; else if (yb - ya === 1 && serialOf(ya + 1, dateOf(x).getUTCMonth() + 1, dateOf(x).getUTCDate()) >= y) avg = (leap(ya) && x <= serialOf(ya, 2, 29)) || (leap(yb) && y >= serialOf(yb, 2, 29)) ? 366 : 365;
+      else { let d = 0; for (let yr = ya; yr <= yb; yr++) d += leap(yr) ? 366 : 365; avg = d / (yb - ya + 1); }
+      return (y - x) / avg; },
+    DATEVALUE: ([x]) => { if (typeof x === "number") return Math.floor(x); const p = parseInput(str(x)); if (typeof p.value !== "number" || !/[ymd]/i.test(p.fmt || "")) throw ERR("#VALUE!"); return Math.floor(p.value); },
+    TIMEVALUE: ([x]) => { if (typeof x === "number") return x - Math.floor(x); const p = parseInput(str(x)); if (typeof p.value !== "number" || !/h/i.test(p.fmt || "")) throw ERR("#VALUE!"); return p.value - Math.floor(p.value); },
+    // ---- maths
+    TRUNC: ([x, d]) => { const k = Math.pow(10, optNum(d, 0)); return Math.trunc(num(x) * k) / k; },
+    SIGN: ([x]) => Math.sign(num(x)), PI: () => Math.PI, EXP: ([x]) => Math.exp(num(x)),
+    LN: ([x]) => { const n = num(x); if (n <= 0) throw ERR("#NUM!"); return Math.log(n); },
+    LOG: ([x, b]) => { const n = num(x), k = optNum(b, 10); if (n <= 0 || k <= 0 || k === 1) throw ERR(k === 1 ? "#DIV/0!" : "#NUM!"); return Math.log(n) / Math.log(k); },
+    LOG10: ([x]) => { const n = num(x); if (n <= 0) throw ERR("#NUM!"); return Math.log10(n); },
+    RAND: () => Math.random(),
+    RANDBETWEEN: ([a, b]) => { const lo = Math.ceil(num(a)), hi = Math.floor(num(b)); if (hi < lo) throw ERR("#NUM!"); return lo + Math.floor(Math.random() * (hi - lo + 1)); },
+    MROUND: ([x, m]) => { const n = num(x), k = num(m); if (k === 0) return 0; if (n * k < 0) throw ERR("#NUM!"); return Math.round(n / k + Math.sign(n) * 1e-9) * k; },
+    QUOTIENT: ([x, y]) => { const d = num(y); if (d === 0) throw ERR("#DIV/0!"); return Math.trunc(num(x) / d); },
+    GCD: (a) => nums(a).reduce((x, y) => gcd2(x, y), 0),
+    LCM: (a) => nums(a).reduce((x, y) => { x = Math.floor(x); y = Math.floor(y); return x && y ? Math.abs(x * y) / gcd2(x, y) : 0; }, 1),
+    FACT: ([x]) => { const n = Math.floor(num(x)); if (n < 0) throw ERR("#NUM!"); let f = 1; for (let i = 2; i <= n; i++) f *= i; return f; },
+    EVEN: ([x]) => { const n = num(x), r = Math.ceil(Math.abs(n) / 2) * 2; return n < 0 ? -r : r; },
+    ODD: ([x]) => { const n = num(x); let r = Math.ceil(Math.abs(n)); if (r % 2 === 0) r += 1; return n < 0 ? -r : r; },
+    SUMSQ: (a) => nums(a).reduce((x, y) => x + y * y, 0),
+    RADIANS: ([x]) => num(x) * Math.PI / 180, DEGREES: ([x]) => num(x) * 180 / Math.PI,
+    SIN: ([x]) => Math.sin(num(x)), COS: ([x]) => Math.cos(num(x)), TAN: ([x]) => Math.tan(num(x)),
+    ASIN: ([x]) => { const n = num(x); if (n < -1 || n > 1) throw ERR("#NUM!"); return Math.asin(n); }, ACOS: ([x]) => { const n = num(x); if (n < -1 || n > 1) throw ERR("#NUM!"); return Math.acos(n); },
+    ATAN: ([x]) => Math.atan(num(x)), ATAN2: ([x, y]) => { const a = num(x), b = num(y); if (a === 0 && b === 0) throw ERR("#DIV/0!"); return Math.atan2(b, a); },
+    // ---- statistics
+    "STDEV.S": (a) => Math.sqrt(sampleVar(nums(a), false)), "STDEV.P": (a) => Math.sqrt(sampleVar(nums(a), true)),
+    "VAR.S": (a) => sampleVar(nums(a), false), "VAR.P": (a) => sampleVar(nums(a), true),
+    "MODE.SNGL": (a) => { const o = nums(a), c = new Map(); let best = null, bn = 1; for (const v of o) { const k = (c.get(v) || 0) + 1; c.set(v, k); if (k > bn) { bn = k; best = v; } } if (best == null) throw ERR("#N/A"); return best; },
+    "PERCENTILE.INC": ([r, k]) => pctile(nums([r]), num(k)),
+    "QUARTILE.INC": ([r, q]) => { const k = Math.floor(num(q)); if (k < 0 || k > 4) throw ERR("#NUM!"); return pctile(nums([r]), k / 4); },
+    AVERAGEA: (a) => { const o = flat(a).filter(({ v }) => v !== "" && v != null).map(({ v }) => (typeof v === "number" ? v : typeof v === "boolean" ? (v ? 1 : 0) : 0)); if (!o.length) throw ERR("#DIV/0!"); return o.reduce((x, y) => x + y, 0) / o.length; },
+    COUNTUNIQUE: (a) => new Set(flat(a).filter(({ v }) => v !== "" && v != null).map(({ v }) => (typeof v === "string" ? "s" + v.toLowerCase() : typeof v + v))).size,
+    // ---- text
+    CHAR: ([x]) => { const n = Math.floor(num(x)); if (n < 1 || n > 255) throw ERR("#VALUE!"); return String.fromCharCode(n); },
+    CODE: ([x]) => { const s = str(x); if (!s) throw ERR("#VALUE!"); return s.charCodeAt(0); },
+    UNICHAR: ([x]) => { const n = Math.floor(num(x)); if (n < 1 || n > 0x10ffff) throw ERR("#VALUE!"); return String.fromCodePoint(n); },
+    UNICODE: ([x]) => { const s = str(x); if (!s) throw ERR("#VALUE!"); return s.codePointAt(0); },
+    CLEAN: ([x]) => str(x).replace(/[\x00-\x1f]/g, ""),
+    TEXTBEFORE: ([x, d, k, mode, , nf]) => { const s = str(x), dl = str(d), ci = mode != null && num(mode) === 1, n = optNum(k, 1); const H = ci ? s.toLowerCase() : s, D = ci ? dl.toLowerCase() : dl;
+      let i = -1; if (n > 0) { for (let j = 0; j < n; j++) { i = H.indexOf(D, i + 1); if (i < 0) break; } } else { i = H.length; for (let j = 0; j < -n; j++) { i = H.lastIndexOf(D, i - 1); if (i < 0) break; } }
+      if (i < 0) { if (nf !== undefined) return nf; throw ERR("#N/A"); } return s.slice(0, i); },
+    TEXTAFTER: ([x, d, k, mode, , nf]) => { const s = str(x), dl = str(d), ci = mode != null && num(mode) === 1, n = optNum(k, 1); const H = ci ? s.toLowerCase() : s, D = ci ? dl.toLowerCase() : dl;
+      let i = -1; if (n > 0) { for (let j = 0; j < n; j++) { i = H.indexOf(D, i + 1); if (i < 0) break; } } else { i = H.length; for (let j = 0; j < -n; j++) { i = H.lastIndexOf(D, i - 1); if (i < 0) break; } }
+      if (i < 0) { if (nf !== undefined) return nf; throw ERR("#N/A"); } return s.slice(i + dl.length); },
+    FIXED: ([x, d, nc]) => { const k = optNum(d, 2), n = num(x), r = Math.round(n * Math.pow(10, k)) / Math.pow(10, k), t = Math.abs(r).toFixed(Math.max(0, k)); const [a, b] = t.split("."); return (r < 0 ? "-" : "") + (nc != null && bool(nc) ? a : a.replace(/\B(?=(\d{3})+(?!\d))/g, ",")) + (b ? "." + b : ""); },
+    DOLLAR: ([x, d]) => { const k = optNum(d, 2), n = num(x), t = F.FIXED([Math.abs(n), k]); return n < 0 ? "-$" + t : "$" + t; },
+    T: ([x]) => (typeof x === "string" ? x : ""), N: ([x]) => (typeof x === "number" ? x : typeof x === "boolean" ? (x ? 1 : 0) : 0),
+    // ---- lookup
+    HLOOKUP: ([key, tab, row, approx]) => { const T = grid(tab), r = num(row) - 1; if (r < 0 || r >= T.length) throw ERR("#REF!"); const top = T[0] || [], exact = approx != null && approx !== "" && !bool(approx);
+      if (exact) { const j = top.findIndex((v) => eqv(v, key)); if (j < 0) throw ERR("#N/A"); return T[r][j]; }
+      let best = -1; top.forEach((v, j) => { if (v !== "" && v != null && cmp(v, key) <= 0) best = j; }); if (best < 0) throw ERR("#N/A"); return T[r][best]; },
+    LOOKUP: ([key, look, res]) => { const L = grid(look), vec = L.length > 1 && (L[0] || []).length > 1 ? null : (L.length > 1 ? L.map((r) => r[0]) : L[0]);
+      const list = vec || L.map((r) => r[0]), out = res == null ? (vec ? vec : L.map((r) => r[r.length - 1])) : (grid(res).length > 1 ? grid(res).map((r) => r[0]) : grid(res)[0]);
+      let best = -1; list.forEach((v, i) => { if (v !== "" && v != null && cmp(v, key) <= 0) best = i; }); if (best < 0 || best >= out.length) throw ERR("#N/A"); return out[best]; },
+    // ---- logic
+    XOR: (a) => flat(a).filter(({ v }) => v !== "" && v != null).reduce((x, { v }) => x !== bool(v), false),
+    TRUE: () => true, FALSE: () => false, NA: () => { throw ERR("#N/A"); },
+    ISEVEN: ([x]) => Math.floor(Math.abs(num(x))) % 2 === 0, ISODD: ([x]) => Math.floor(Math.abs(num(x))) % 2 === 1,
+    // ---- finance
+    PMT: ([r, n, pv, fv, t]) => pmtOf(num(r), num(n), num(pv), optNum(fv, 0), optNum(t, 0) ? 1 : 0),
+    FV: ([r, n, pmt, pv, t]) => fvOf(num(r), num(n), num(pmt), optNum(pv, 0), optNum(t, 0) ? 1 : 0),
+    PV: ([r, n, pmt, fv, t]) => { const R = num(r), N = num(n), P = num(pmt), V = optNum(fv, 0), T = optNum(t, 0) ? 1 : 0; if (R === 0) return -(V + P * N); const f = Math.pow(1 + R, N); return -(V + P * (1 + R * T) * (f - 1) / R) / f; },
+    NPER: ([r, pmt, pv, fv, t]) => { const R = num(r), P = num(pmt), V = num(pv), W = optNum(fv, 0), T = optNum(t, 0) ? 1 : 0; if (R === 0) { if (P === 0) throw ERR("#NUM!"); return -(V + W) / P; } const q = P * (1 + R * T) / R, x = (q - W) / (q + V); if (x <= 0) throw ERR("#NUM!"); return Math.log(x) / Math.log(1 + R); },
+    RATE: ([n, pmt, pv, fv, t, guess]) => { const N = num(n), P = num(pmt), V = num(pv), W = optNum(fv, 0), T = optNum(t, 0) ? 1 : 0; return newton((r) => (Math.abs(r) < 1e-12 ? V + P * N + W : V * Math.pow(1 + r, N) + P * (1 + r * T) * (Math.pow(1 + r, N) - 1) / r + W), optNum(guess, 0.1)); },
+    IPMT: ([r, per, n, pv, fv, t]) => { const R = num(r), K = num(per), N = num(n), V = num(pv), W = optNum(fv, 0), T = optNum(t, 0) ? 1 : 0; if (K < 1 || K > N) throw ERR("#NUM!"); const p = pmtOf(R, N, V, W, T);
+      if (T === 1 && K === 1) return 0; return (T === 1 ? fvOf(R, K - 2, p, V, 1) - p : fvOf(R, K - 1, p, V, 0)) * R; },   // Excel's: the balance's FV x the rate
+    PPMT: ([r, per, n, pv, fv, t]) => { const p = pmtOf(num(r), num(n), num(pv), optNum(fv, 0), optNum(t, 0) ? 1 : 0); return p - F.IPMT([r, per, n, pv, fv, t]); },
+    NPV: ([r, ...cf]) => { const R = num(r); return nums(cf).reduce((s, v, i) => s + v / Math.pow(1 + R, i + 1), 0); },
+    IRR: ([vals, guess]) => { const o = nums([vals]); if (!o.some((v) => v > 0) || !o.some((v) => v < 0)) throw ERR("#NUM!"); return newton((r) => o.reduce((s, v, i) => s + v / Math.pow(1 + r, i), 0), optNum(guess, 0.1)); },
+  });
+  // Excel's older names for the same functions
+  Object.assign(F, { STDEV: F["STDEV.S"], STDEVP: F["STDEV.P"], VAR: F["VAR.S"], VARP: F["VAR.P"], MODE: F["MODE.SNGL"], PERCENTILE: F["PERCENTILE.INC"], QUARTILE: F["QUARTILE.INC"], "RANK.EQ": F.RANK });
   // the lazy ones (only the branch taken is worked out)
   const LAZY = {
+    // 3.40.0: the IS… tests that must see an error without stopping the formula
+    ISERR: (args, ev) => { try { const v = ev(args[0]); return isErr(v) && v.err !== "#N/A"; } catch (e) { if (isErr(e)) return e.err !== "#N/A"; throw e; } },
+    ISLOGICAL: (args, ev) => { try { return typeof ev(args[0]) === "boolean"; } catch (e) { if (isErr(e)) return false; throw e; } },
+    ISNONTEXT: (args, ev) => { try { return typeof ev(args[0]) !== "string" || ev(args[0]) === ""; } catch (e) { if (isErr(e)) return true; throw e; } },
+
     IF: (args, ev) => { const c = bool(ev(args[0])); return c ? (args[1] ? ev(args[1]) : true) : (args[2] ? ev(args[2]) : false); },
     IFS: (args, ev) => { for (let i = 0; i + 1 < args.length; i += 2) if (bool(ev(args[i]))) return ev(args[i + 1]); throw ERR("#N/A"); },
     // 2.826.0: CONST("Rent", date) - a 📌 constant's amount on that date (its rate then); no date = today

@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.40.0** — ▦ 70+ More Spreadsheet Functions (Excel's): WORKDAY, NETWORKDAYS, WEEKNUM, YEARFRAC, DATEVALUE and the Other Date / Time Ones, Maths, Statistics (STDEV / VAR / PERCENTILE / QUARTILE), Text (TEXTBEFORE / TEXTAFTER ...), HLOOKUP / LOOKUP, Logic and Finance (PMT, IPMT, PPMT, FV, PV, NPER, RATE, NPV, IRR)
 - **3.39.1** — Scrolling the Layers: Decoders of Clips the Playhead Left No Longer Repaint the Preview (48 → 2 Repaints in a Scroll), a Parked Video Seeks Quietly; the Performance Harness Measures the Screen's Own Frame (30 Hz Screens), Lets the Preview Settle, Reports Scroll in Frames Late and Has `--trace`
 - **3.39.0** — 🎞 Frame-Exact Preview: MP4 / MOV Still Pictures (Paused, Seeks, Scrubbing, Frame Steps) Decoded with WebCodecs - the Exact Frame Every Time; Playing Through It Is 🎞▶ (Opt-In); the Performance Harness Compares Them (`--decoder off | on | play`)
 - **3.38.1** — ⏱ The Performance Harness Checks the App Is Running and Up to Date Before a Run, `--headed` Measures in a Visible (GPU) Window, a Missing Playwright Says How to Install It; Tim's PC Numbers in docs/PERF.md

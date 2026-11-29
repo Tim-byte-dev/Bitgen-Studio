@@ -10723,6 +10723,26 @@ Before a render, bitGen checks the models and LoRAs it needs:
 - **🪄 Fill from examples** (Ctrl+E, like the flash fill people know) - type what one or two cells of a column should hold beside a table, then Ctrl+E. bitGen first looks for the rule itself: words of the row's other cells (first, last, the n-th), the part before / after a mark (@ , - / …) or between two, joined with what you typed, UPPER / lower / Proper case, initials - it fills the empty rows with values at once, no LLM, and says the rule ("first word of "Name" (Proper Case)"). A number is used whole, never cut up. When no such rule fits (a sum, a price with tax, a lookup), the LLM writes a formula - used only when it gives every example (it is asked once more with the rows it missed) - and the empty rows get it; when no formula does, the LLM fills the values (up to 200 rows) and the line says they are its guess. One Ctrl+Z takes a fill back.
 - **New functions** (ƒ▾, and what the LLM may use): PROPER, FIND, SEARCH, SUBSTITUTE, REPLACE, REPT, EXACT, TEXTJOIN, AVERAGEIFS, MAXIFS, MINIFS, SUMPRODUCT, LARGE, SMALL, RANK, ROWS, COLUMNS, CEILING, FLOOR, WEEKDAY, HOUR, MINUTE, EDATE, EOMONTH, DATEDIF, CHOOSE, IFNA, ISERROR, ISNA, ISBLANK, ISNUMBER, ISTEXT, SWITCH - 82 in all.
 
+## ▦ Spreadsheet - 70+ more Excel functions (3.40.0)
+
+A date in a cell is a day number, so **=A1+7** is a week later, **=A1-30** a month back (roughly - EDATE(A1,-1) is exactly
+one month), and **=B1-A1** the days between two dates. The new functions work as in Excel, with the same arguments:
+- **Dates / times**: TIME(h, m, s), SECOND, DAYS(end, start), DAYS360, WEEKNUM(date, 1 = weeks start Sunday / 2 = Monday),
+  ISOWEEKNUM, **WORKDAY(start, days, [holidays])** (working days later / earlier - Saturday and Sunday skipped),
+  **NETWORKDAYS(start, end, [holidays])** (working days between, both ends counted), YEARFRAC(start, end, [basis]),
+  DATEVALUE("30/11/2026"), TIMEVALUE("9:30 pm"). Already there: TODAY, NOW, DATE, YEAR, MONTH, DAY, HOUR, MINUTE,
+  WEEKDAY, EDATE, EOMONTH, DATEDIF.
+- **Maths**: TRUNC, SIGN, PI, EXP, LN, LOG(x, [base]), LOG10, RAND, RANDBETWEEN, MROUND, QUOTIENT, GCD, LCM, FACT, EVEN,
+  ODD, SUMSQ, SIN / COS / TAN / ASIN / ACOS / ATAN / ATAN2, RADIANS, DEGREES.
+- **Statistics**: STDEV.S / STDEV.P / VAR.S / VAR.P (and STDEV, STDEVP, VAR, VARP), MODE, PERCENTILE, QUARTILE, AVERAGEA,
+  COUNTUNIQUE.
+- **Text**: CHAR, CODE, UNICHAR, UNICODE, CLEAN, TEXTBEFORE / TEXTAFTER(text, delimiter, [which one - negative counts from
+  the end]), FIXED, DOLLAR, T, N.
+- **Lookup**: HLOOKUP, LOOKUP. **Logic**: XOR, TRUE(), FALSE(), NA(), ISEVEN, ISODD, ISLOGICAL, ISNONTEXT, ISERR.
+- **Finance** (money paid out is negative, as in Excel): PMT (a loan's repayment), IPMT / PPMT (its interest / principal in a
+  period), FV, PV, NPER, RATE, NPV, IRR.
+Not yet: array constants like {1,2,3} in a formula (use a range of cells).
+
 ## ▦ Spreadsheet - 📌 Constants: amounts that repeat, with their amount over time (2.826.0)
 
 - **📌 Constants** on the toolbar: Type (the name - Rent, Wages, Phone, Car loan …), Amount, Every (day / week / fortnight / month / quarter / year), Start date, Description, Expense (paid) or Income (received), Ends (optional). ＋ Add; the list shows each one's amount today with how often and since when, and how many amounts it has had; 🗑 deletes a constant (its entries in the ledger stay) or one of its amounts.
