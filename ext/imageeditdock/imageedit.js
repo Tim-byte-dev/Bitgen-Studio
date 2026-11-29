@@ -3062,6 +3062,7 @@
     if (win.PCGround && win.PCGround.install) win.PCGround.install(E);   // 3.14.0: Layer ▸ 🛤 Ground & Perspective Tool, 🌑 Add Ground Shadow (pcground.js)
     if (win.PCTunnel && win.PCTunnel.install) win.PCTunnel.install(E);   // 3.16.0: Layer ▸ 🕳 Text Tunnel Tool / From Shape - 3D tunnel typography (pctunnel.js)
     if (win.PCMosaic && win.PCMosaic.install) win.PCMosaic.install(E);   // 3.18.0: Image ▸ 🧩 Photo Mosaic… - a folder of pictures as the tiles (pcmosaic.js)
+    if (win.PCRepeat && win.PCRepeat.install) win.PCRepeat.install(E);   // 3.20.0: 🔁 Pattern (Repeat the Shape)… - along a path, a grid, a circle (pcrepeat.js)   // 3.18.0: Image ▸ 🧩 Photo Mosaic… - a folder of pictures as the tiles (pcmosaic.js)
     if (win.PCLayerScene && win.PCLayerScene.install) win.PCLayerScene.install(E);   // 3.14.0: Layer ▸ 🏞 Scene in Layers… - a scene made as separate layers (pclayerscene.js)
     if (win.PCBlendAi && win.PCBlendAi.install) win.PCBlendAi.install(E);   // 2.855.0: 🟧 ✨ Model with AI + 🧰 Blender tools (the Blender skills, lib/blendSkills.js)
     if (win.PCSketchTools && win.PCSketchTools.install) win.PCSketchTools.install(E);   // 2.462.0: sketch layers (a CAD sketch: constraints + dimensions)

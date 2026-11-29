@@ -824,6 +824,9 @@
           inp.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === "Enter") done(true); if (ev.key === "Escape") done(false); };
           inp.onblur = () => done(true);
         };
+        // 3.20.0: right-click a path = pick it + its menu (modules' items first - 🔁 Pattern Along This Path…, pcrepeat.js)
+        row.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); setTarget(r.t); const kr = E.kx.getBoundingClientRect(), extra = (E.ui.pathCtxItems || []);
+          E.ui.menuAt(extra.concat(extra.length ? [E.ui.sep] : [], ["path.save", "path.dup", "path.del", E.ui.sep, "path.fill", "path.stroke", "path.tosel", "path.fromsel", E.ui.sep, "vmask.path", "path.shape", "vl.frompath"]), e.clientX - kr.left, e.clientY - kr.top, 0); };
         list.appendChild(row);
       }
       list.onclick = (e) => { if (e.target === list) setTarget(null); };

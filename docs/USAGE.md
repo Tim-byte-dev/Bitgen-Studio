@@ -1273,6 +1273,27 @@ Pick a tunnel layer and the options change **that** tunnel, live as you type or 
 4. **Make it** as a new layer in this picture (one undo), or as a **new picture 2×, 3×, 4× or 6× bigger**. A mosaic shows its photos best big; the longest side is limited to 12000 px.
 
 If there aren't enough photos for the repeat rules, the closest ones are used anyway and the message says how many tiles that happened to. Photos of many different colours and brightnesses give the best likeness, so include some dark and some light ones.
+
+## 🔁 Pattern: repeat a shape along a path, in a grid or round a circle (the image editor, 3.20.0)
+
+1. Pick the **shape** to repeat: its layer (a shape, a picture or text - anything on a layer).
+2. Then pick the **path**. That can be the Pen's path (draw one with the Pen, P), a saved path in the **Paths** panel, or another **shape layer** such as a line, curve or outline drawn with the shape tools. Clicking a shape layer as the path makes it the active layer, and the shape you picked before it is still the one repeated.
+3. **Right-click ▸ 🔁 Pattern (Repeat the Shape)…** on the layer or the picture. In the Paths panel, right-click the path itself ▸ **🔁 Pattern Along This Path…**. It is also under **Layer**.
+
+The Pattern properties (the picture shows the result while you change them):
+
+- **Type**:
+  - **Path** - the copies along the path, upright.
+  - **To path** - along the path, each turned with it, as if it rides the path.
+  - **Rectangular** - a grid from where the shape is.
+  - **Circular** - round a centre.
+- **Number** - how many copies. Rectangular has **Columns** and **Rows** instead, and **Gaps** between them (less than 0 makes them overlap).
+- **Path** and **From … % to … %** (Path and To path) - which path, and which part of it. A closed path the whole way round gets even steps all the way round.
+- **Centre**, **Radius**, **Start at** (0° is the top, then clockwise), **Round** (360° is the whole way) and **Turn them with the circle** (Circular).
+- **Turn each** (every copy turned more) and **Size** first → last (the copies grow or shrink along the pattern).
+- **Hide the original** and **Hide the path's layer**.
+
+**🔁 Make the pattern** makes a "🔁 Pattern of …" layer above the shape (one undo). It keeps its properties: pick it and choose 🔁 Pattern again to change it. It is drawn again from the shape and the path as they are then.
 ## 🧩 Ming layered design - a design made as separate layers (the image editor, 3.9.0; in ComfyUI since 3.12.0)
 
 The image editor's **Layer ▸ 🧩 Ming Layered Design…** asks for your layers and makes a design from them, each layer a separate

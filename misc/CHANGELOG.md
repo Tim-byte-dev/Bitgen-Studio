@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.20.0** — Image Editor: 🔁 Pattern - a Shape Repeated Along a Path (Upright or Turned With It), in a Grid or Round a Circle; Number, Start / End, Size First → Last; Right-Click a Layer, the Picture or a Path; a Pattern Layer That Keeps Its Properties
 - **3.19.0** — Image Editor: Type on a Path Effects - Rainbow, Skew (the Wavy 3D Ribbon Look), 3D Ribbon, Stair Step, Gravity - and Align to Path (Baseline, Ascender, Descender, Centre)
 - **3.18.4** — pi-H3 (2 / 4 Steps) in References Mode No Longer Turns Your Pictures Into the First / Last Frame - It Renders From the Words (Said in the Log); Only a Picture Typed "First Frame" Makes It a First / Last Frame Render. FastH3 Omni / H3_Video_Ref Keep Taking References
 - **3.18.3** — A Docking Highlight (the Blue Drop Box) No Longer Stays on a Docker When a Panel Drag's Release Is Missed - It Clears the Moment the Pointer Moves With No Button Held
