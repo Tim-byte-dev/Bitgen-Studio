@@ -3115,6 +3115,12 @@ def _fit_keyframe(p, width, height, pad_to=None):
                       f"32-px steps ({int(width)}x{int(height)} -> {W}x{H}) and the keyframe must match it exactly")
 
 
+def _has_ref_inputs(g):
+    """3.18.4: does any H3 node of this graph take REFERENCE pictures (ref_images.* - a reference-to-video node)?"""
+    return any(re.match(r"ref_images\.", str(k)) for v in g.values() if "MiniMaxH3" in str(v.get("class_type", ""))
+               for k in (v.get("inputs") or {}))
+
+
 def _frame_sources(g, seg_mode, refs, first_frame, last_frame):
     """Which images this chunk sends to ComfyUI, and what to say about it.
 
@@ -3136,6 +3142,17 @@ def _frame_sources(g, seg_mode, refs, first_frame, last_frame):
     """
     notes = []
     if seg_mode == "ref2va":
+        # 3.18.4 (Tim: "the 2 step, 4 step ... are defaulting to fl2va instead of ref2va. it should only go into fl2va if a
+        # reference is assigned first"): a KEYFRAME-ONLY template (pi-H3 - H3's first / last frame model distilled; its only
+        # picture inputs are first_frame / last_frame) has nowhere to put references. Filling its loaders in order made the
+        # 1st reference the FIRST frame and the 2nd the LAST frame - an fl2va render nobody asked for. Now the pictures stay
+        # out (a render from the words); only a picture typed "first frame" in the reference dock makes it fl2va.
+        if refs and _frame_slot_loaders(g) and not _has_ref_inputs(g):
+            notes.append(f"this style's workflow is a first / last FRAME model (no reference input) - the {len(refs)} "
+                         "reference picture(s) (and any reference sound) are NOT used: it renders from the prompt alone. To start on a "
+                         "picture, set its Type to 'first frame' in the reference dock; for reference pictures / sounds "
+                         "use FastH3 Omni or H3_Video_Ref")
+            return [], notes
         return list(refs), notes
     keys = [x for x in (first_frame, last_frame) if x]
     if _frame_slot_loaders(g):

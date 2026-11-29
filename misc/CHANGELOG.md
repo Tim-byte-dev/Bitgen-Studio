@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.18.4** — pi-H3 (2 / 4 Steps) in References Mode No Longer Turns Your Pictures Into the First / Last Frame - It Renders From the Words (Said in the Log); Only a Picture Typed "First Frame" Makes It a First / Last Frame Render. FastH3 Omni / H3_Video_Ref Keep Taking References
 - **3.18.3** — A Docking Highlight (the Blue Drop Box) No Longer Stays on a Docker When a Panel Drag's Release Is Missed - It Clears the Moment the Pointer Moves With No Button Held
 - **3.18.2** — HunyuanWorld 1.0 and FlowHMR Install With the App's Python 3.13 - Their Own Environment Gets a Python 3.10 (One on This Computer, or uv Fetches It) Instead of the Install Stopping
 - **3.18.1** — Add-on Downloads From Hugging Face Never Use Symlinks on Windows ("WinError 1314: A Required Privilege Is Not Held" Without Developer Mode / Admin - ✍ Continue's Medium Model, and Every Add-on's Models)

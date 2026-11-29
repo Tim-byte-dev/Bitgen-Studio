@@ -7234,6 +7234,10 @@ orange line shows where it will go - and let go.
   then Kijai's Sol-Attn, else ComfyUI's built-in one (INT8, a little softer); the job's log says which. cfg is 1 and 16 GB
   mode is skipped (it is already 2 / 4 steps). Needs ComfyUI 0.45 or newer, restarted after installing. The adapters are
   under the MiniMax H3 Community License, like MiniMax H3 itself.
+  **3.18.4:** pi-H3 is H3's **first / last frame** model - it has no reference input. With pictures in the reference
+  dock and none typed **first frame**, it now renders from the words alone (the job's log says so) - before, the 1st
+  picture became the opening frame and the 2nd the closing frame. To start on a picture, set its Type to **first frame**
+  (and another to **last frame** to end on it). For reference pictures and sounds use **FastH3 Omni** or **H3_Video_Ref**.
   **3.11.2:** when ComfyUI has not loaded the pi-H3 nodes (ComfyUI-piFlow - not restarted since they were installed, a
   ComfyUI older than 0.45, or the pack failed to import), the render stops before it is queued and says so: restart ComfyUI,
   update it when it is too old (it names its version), else look in ComfyUI's console for **IMPORT FAILED** next to
