@@ -3717,6 +3717,7 @@
 <script src="/static/karaokestyle.js"></script>  <!-- 2.380.0: the karaoke style dialog (the video docker's and the timeline's ⚙) -->
 <script src="/static/help.js"></script>  <!-- 2.380.0: ❔ help (static/help/<topic>.html) - explanations live there, not in the docks -->
 <script src="/static/assetgroups.js"></script>  <!-- 2.327.0: the Assets dock - select, group, send, delete -->
+<script src="/static/mediafind.js"></script>  <!-- 3.35.0: 🔎 AI search of all media + ★ ratings / 🏷 tags / smart bins (routes/mediaFind.js) -->
 <script src="/static/vrworld.js"></script>  <!-- 2.368.0: 🥽 VR World - a performer inside a 360 / 180 picture (routes/vrWorld.js) -->
 <script src="/static/swapdlg.js"></script>  <!-- 2.329.0: the character swap dialog (the video docker's ⇄ Swap) -->
 <script src="/static/ojswap.js"></script>  <!-- 2.949.0: the swap dialog's OpenJutsu bar (routes/openjutsu.js) -->
@@ -12883,6 +12884,7 @@ async function refreshAssets() {
     for (const a of shown(assets[kind])) pane.appendChild(assetItem(kind, a));
   }
   if (window.AssetGroups) window.AssetGroups.markSel();
+  if (window.H3MediaFind) window.H3MediaFind.decorate();   // 3.35.0: the ★ / ⚑ badges on the tiles
 }
 /* 2.329.0: THE CHARACTER SWAP DIALOG (static/swapdlg.js; routes/swapdlg.js
    + lib/swapSession.js) - opened by the video docker's ⇄ Swap button. */
@@ -12913,6 +12915,13 @@ if (window.AssetGroups) window.AssetGroups.install({
   ask: (t, l, v) => askText(t, l, v),
   note: (m) => appNote(m, "Assets"),        // only the ⚠ refusals - the rest go in the bar
   cfg: () => cfg, drag: () => dragPayload,
+});
+
+/* 3.35.0 (EDITOR-GAP R2.3): 🔎 search every picture / video / sound by what is in it, ★ ratings, 🏷 tags, smart bins -
+   at the top of the Assets dock (static/mediafind.js; routes/mediaFind.js + lib/mediaIndex.js / mediaSearch.js / smartBins.js) */
+if (window.H3MediaFind) window.H3MediaFind.install({
+  assetItem, assets: () => assets, setDrag: (p) => { dragPayload = p; },
+  ask: (t, l, v) => askText(t, l, v), confirm: (m) => appConfirm(m, "Smart bins"), note: (m) => appNote(m, "Search"),
 });
 
 /* 2.394.0 (Tim: "add a + video placeholder to ... assets dockers image sound and video tabs ... select multiple files

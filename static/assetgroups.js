@@ -305,7 +305,7 @@
       "-",
       ["🗂 New group with " + (list.length > 1 ? "these" : "this") + "…", function () { newGroup(true); }],
       ["🗑 Delete…", function () { del(); }],
-    ]);
+    ].concat(window.H3MediaFind && H3MediaFind.menuItems ? ["-"].concat(H3MediaFind.menuItems(list)) : []));   // 3.35.0: ★ rate / ✨ describe
   }
   function groupMenu(btn, sec, kind) {
     menu(btn, [

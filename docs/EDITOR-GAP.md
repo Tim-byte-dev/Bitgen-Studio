@@ -42,8 +42,8 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | **Frame interpolation (AI, RIFE-class)** | Re, CC | ✅ | S | ✅ **done in 3.30.0** - Speed ▸ Frames ▸ AI (RIFE): RIFE ncnn Vulkan draws the in-betweens (x2 - x8), cached; optical flow when it cannot |
 | AI extend a clip / B-roll / new take | Pr (Generative Extend) | ✅ | - | 🤖 2.420 - local, no credits |
 | **Voice-over record on the timeline** | Pr, Re | ✅ | S | ✅ **done in 3.27.0** - 🎙 on the menu bar / a Mixer strip: pre-roll, punch in / out, latency, stacked takes |
-| **Media management: bins, ratings, tags, smart bins** | Pr, Re | 🟡 | M | Assets dock sorts by type; no ratings / tags / smart collections |
-| **AI search of media by content** (IntelliSearch, Media Intelligence) | Re, Pr | ❌ | M | the vision LLM already describes pictures - index every clip, search by words |
+| **Media management: bins, ratings, tags, smart bins** | Pr, Re | ✅ | M | ✅ **3.35.0**: ★ 1-5 stars, ⚑ pick / reject, 🏷 tags (yours + the vision model's), smart bins = saved searches that fill themselves (Assets dock) |
+| **AI search of media by content** (IntelliSearch, Media Intelligence) | Re, Pr | ✅ | M | ✅ **3.35.0**: 🔎 the vision model describes every picture / video (3 frames) once, + prompts + Whisper words; search by meaning-aware words across Assets and Gallery |
 | AI assistant that does project tasks | Pr, AE (AI Assistant, Nov 2026) | 🟡 | M | the LLM chat drives prompts / scene boards; not "do this to my timeline" |
 | Mobile / iPad companion | Pr, Re, CC | ❌ | XL | not a goal (local desktop app) |
 
@@ -152,7 +152,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 **Round 2 - the AI features that set bitGen apart (each M)**
 1. ✅ (3.31.0 + 3.32.0) **AI dubbing**: Whisper → LLM translation → the speaker's own cloned voice → lip sync (LatentSync / MuseTalk). Nobody does this locally.
 2. ✅ (3.33.0 + 3.34.0) Speaker detection → captions per speaker, multicam auto-switch, checkerboard dialogue.
-3. AI search of all media ("the shot with the red car at night") + ratings / tags / smart bins.
+3. ✅ (3.35.0) AI search of all media ("the shot with the red car at night") + ratings / tags / smart bins.
 4. Whole-video templates with clip slots (CapCut-style), and a bigger title / caption template pack.
 5. AI focus / depth of field and face retouch on video.
 

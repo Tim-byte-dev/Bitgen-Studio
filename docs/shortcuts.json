@@ -1177,6 +1177,23 @@
           "That slide, a black / white screen, end"
         ]
       ]
+    },
+    {
+      "title": "Assets dock (pointer over the dock)",
+      "rows": [
+        [
+          "1 … 5",
+          "Rate the selected assets - or the tile / search result under the pointer - 1 to 5 stars (here it wins over the app's own 1 / 2)"
+        ],
+        [
+          "0",
+          "Clear the stars"
+        ],
+        [
+          "Esc (in the 🔎 box)",
+          "Empty the search and go back to the tabs"
+        ]
+      ]
     }
   ]
 }

@@ -69,6 +69,10 @@
     garment: { name: "Garment designer (GarmentCode)", desc: "Makes sewing patterns - tops, hoodies, dresses, skirts, trousers - to the mannequin's or your own measurements.",
       hint: "about 150 MB: GarmentCode's pattern programs (MIT) and numpy, scipy and matplotlib in their own Python - no graphics card needed",
       status: "/api/garment", addon: "garment" },
+    // 3.35.0: ✨ media search's vision model (Settings ▸ Add-ons ▸ WeVisOne-VL) - pick the size, only that one downloads
+    vision: { name: "Vision model (WeVisOne-VL)", desc: "Looks at your pictures and videos once and writes down what is in them, so 🔎 Search finds a shot by its content.",
+      hint: "pick one below - from 2.2 GB (2B Q4_K_M + its projector) to 5.6 GB (4B Q8_0 + projector), into your vision models folder (Settings ▸ LLM); it runs on llama.cpp on the vision GPU",
+      status: "/api/mediafind/vision", addon: "wevisone", choose: true },
     // 3.30.0: ready-made command-line tools (Settings ▸ Add-ons ▸ RIFE / C2PA Tool)
     // 3.33.0: 🗣 who speaks when (Settings ▸ Add-ons ▸ 🗣 Speaker detection)
     speakers: { name: "🗣 Speaker detection", desc: "Tells the voices apart, so each caption knows who says it.",

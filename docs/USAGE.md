@@ -8702,6 +8702,32 @@ details). Under it: a progress bar, only while a job runs.
   Delete. Each asset is also linked into the project's `images\` / `video\` / `sound\` folder (a hard link - no
   extra disk space), so everything that uses an asset by name keeps working; files that are only there (older
   projects, renders) show as ungrouped project assets, and the old dock groups became folders.
+- **🔎 Search all media** (3.35.0, the box at the top of the Assets dock) - type what is in the shot: *the red car at
+  night*. It searches every picture, video and sound in the Assets (project and global) **and the Gallery** - by what the
+  vision model wrote about it, its tags, the prompt it was made with and the words said in it (when Speech to text is
+  installed). A word also finds its plurals and the words that mean the same here (*crimson* for red, *sedan* for car,
+  *dark* for night); the files that have every word you typed come first, then those with some. The results replace the
+  tabs - drag one onto the timeline or the references, click it to see it full size; **Esc** empties the box and brings
+  the tabs back. You can also type: **★3** (3 stars or more), **unrated**, **#night** / **-#blurry** (a tag / not that
+  tag), **type:video** / image / sound (**-type:sound** = not sounds), **in:gallery** / assets / global / project,
+  **is:pick** / **is:reject**, **days:7** (changed this week), **not:described**, **"wet street"** (those words
+  together), **-word** (not that word).
+- **✨ Index for search** (beside the box) - the vision model (the prompt docker's, Settings ▸ Add-ons ▸ WeVisOne-VL)
+  looks once at each picture and video that is not described yet - a video by three frames - and writes down what it
+  sees, plus a few tags; the prompts are read and, when Speech to text is installed, the words said are heard. When no
+  vision model is installed the ⬇ Download / Cancel box asks first (tick the size you want - only that one downloads);
+  Cancel indexes the rest (names, prompts, words) anyway. The pill at the bottom shows the run; ✨ turns ⏹ to stop it.
+  Shift+✨ looks at every file again. A file you change is looked at again on the next run. The index is per project
+  (`projects\<name>\media_index.json`).
+- **★ Rate, ⚑ flag, 🏷 tag** - the ☆ on a tile (it shows ★4, ⚑★4 … once rated) or the stars on a search result open
+  the rate box: 1 - 5 stars, ⚑ Pick / ✕ Reject / No flag, your tags (commas between them), the vision model's tags and
+  description, ✨ Describe (look at it again). Right-click a tile (or the selection) ▸ **★ Rate, flag, tags…** does
+  several at once (tags are added to all of them). **Keys:** with the pointer over the Assets dock, **1 … 5** rate the
+  selected assets - or the tile under the pointer - and **0** clears the stars (there they win over the app's own 1 / 2).
+- **Smart bins** - the chips under the box: **★ 4 stars and up**, **⚑ Picks**, **🆕 This week**, **✨ Not described
+  yet**, and your own: type a search, **＋ Save as smart bin**, name it. A smart bin is a saved search, so it fills
+  itself - a file rated, tagged or described later drops in. ✕ on your own chip deletes it (the files stay). Kept per
+  project in `projects\<name>\smart_bins.json`.
 - **＋ New / 📂 / 💾** (the menu bar at the top of the window) — projects. Everything lives in
   `projects\<name>\` (`output\`, `video\`, `images\`, `sound\`, characters,
   scenes).
