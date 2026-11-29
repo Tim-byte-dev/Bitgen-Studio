@@ -1021,6 +1021,10 @@
         [
           "Shift+click",
           "🪣 Paint: every wall on that side (a room's insides / every outside wall) - a click paints the one wall side"
+        ],
+        [
+          "Alt+J",
+          "🦴 A Daz character's joints on / off (the picked one; none picked: all) - drag a joint: IK (Shift: a longer reach) · drag the hips: the feet stay · Ctrl + click: pin"
         ]
       ]
     },

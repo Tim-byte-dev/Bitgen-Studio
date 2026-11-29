@@ -1600,6 +1600,18 @@ the characters stay in the scene. Your characters, their places and poses, and t
   sliders: drag one round and the bone turns that way, held inside the slider's limits (Shift: 5° steps); the slider follows
   and 🪞 Mirror turns the other side too. A ring lights up under the pointer. The view's orbit and the Sketcher's tools are
   left alone everywhere else.
+- **🦴 Joints and IK (3.28.0) - Alt+J**: with a character in the scene, **Alt+J** shows its joints (Alt+J again hides them) -
+  a dot on every joint and the bones as lines, drawn over the body; the **hips** are the bigger orange dot (the face's own
+  small bones and the twist bones are left out - they move with the rest). With none picked, Alt+J shows every character's.
+  **Drag a joint** and it follows the pointer while the bones above it turn to reach it (**inverse kinematics**): a hand moves
+  the forearm, upper arm and collar, a foot the shin and thigh, the head the neck, a fingertip its finger - up to where the
+  skeleton branches, every turn inside the figure's own Daz limits, so an elbow or a knee only bends its own way and the limb
+  moves the way a body does. **Shift + drag** reaches one branch further (the spine helps the arm). **Drag the hips** and the
+  whole body moves while the **feet stay planted** (the knees bend to keep them). **Ctrl + click** a joint **pins** it (red):
+  it holds where it is while you drag the others - pin a hand on a table, then lean the body. A hovered joint lights yellow
+  and the status line names it. A target out of reach: the limb stretches toward it and the status line says how far short.
+  The pose is the 🕺 Pose one - the sliders, the rings, the muscle shapes and ⤓ / 📂 all follow it, and it is kept with the
+  character. Light tasks - Daz Studio is a very powerful character creator.
 - **Move an asset on its character (3.8.0)**: in **In the model**, **✥** beside a piece (a prop, hair, clothing - not the
   figure) picks it to move: **drag it** in the view to slide it level over the character (**Shift + drag**: up / down), its
   **green ring** (at its foot) turns it; ✥ again stops. It stays on the bones it was worn on, so it still poses with them;

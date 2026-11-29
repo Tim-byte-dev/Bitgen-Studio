@@ -974,13 +974,18 @@ function mount(app) {
     // the file moves to projects/<name>/recycle_bin instead, recoverable
     // by hand. The server reads the flag itself so a stale page can never
     // hard-delete what the settings say to keep.
-    if ((core.getConfig().ui || {}).confirm_delete) {
-      fs.unlinkSync(hit.path);
-      return res.json({ deleted: path.basename(req.params.name), where: hit.where });
+    // 3.27.2: a file another program holds (Windows) is tried again, then refused IN WORDS - never a silent 500
+    try {
+      if ((core.getConfig().ui || {}).confirm_delete) {
+        recycleBin.retryLocked(() => fs.unlinkSync(hit.path));
+        return res.json({ deleted: path.basename(req.params.name), where: hit.where });
+      }
+      const moved = recycleBin.recycle(hit.path);
+      res.json({ deleted: path.basename(req.params.name), where: hit.where,
+                 recycled: true, as: moved.name });
+    } catch (e) {
+      res.status(409).json({ error: e.why || recycleBin.whyNot(e, hit.path), code: e.code || "" });
     }
-    const moved = recycleBin.recycle(hit.path);
-    res.json({ deleted: path.basename(req.params.name), where: hit.where,
-               recycled: true, as: moved.name });
   });
 
   // 2.223.15 (by instruction): "add button at the top of the gallery to
@@ -991,6 +996,7 @@ function mount(app) {
   // itself is a subfolder, so the top-level scan can never eat it.
   app.post("/api/outputs/clear", (_req, res) => {
     let cleared = 0, to = null;
+    const failed = [];                       // 3.27.2: what could not be moved, and why (it was skipped silently)
     for (const w of OUT_DIRS) {
       const dir = outDir(w);
       let names = [];
@@ -1000,11 +1006,12 @@ function mount(app) {
         const pth = path.join(dir, f);
         try {
           if (!fs.statSync(pth).isFile()) continue;
-          to = recycleBin.recycle(pth).to; cleared++;
-        } catch { /* deleted mid-scan */ }
+        } catch { continue; }                 // deleted mid-scan
+        try { to = recycleBin.recycle(pth).to; cleared++; }
+        catch (e) { if (e && e.code !== "ENOENT") failed.push({ name: f, error: e.why || recycleBin.whyNot(e, pth) }); }
       }
     }
-    res.json({ ok: true, cleared, to: to || recycleBin.binDir() });
+    res.json({ ok: true, cleared, failed, to: to || recycleBin.binDir() });
   });
 
   // ------------------------------------------------- frame inspector

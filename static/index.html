@@ -5229,8 +5229,23 @@ $("s_expert") && ($("s_expert").onchange = async () => {
    reads the flag itself, this helper only decides whether to ask. */
 async function galleryDelete(name) {
   if (((cfg.ui || {}).confirm_delete) && !(await appConfirm(`Delete ${name}?`))) return false;
-  await fetch(`/api/outputs/${encodeURIComponent(name)}`, { method: "DELETE" });
+  /* 3.27.2 (Tim: "the gallery clear button and delete(on the thumbnail) button stopped working"): the answer is READ - a
+     file another program holds (Windows: an antivirus scan, Windows Search, a viewer) is refused in words, not ignored */
+  let j = {}, ok = false;
+  try {
+    const r = await fetch(`/api/outputs/${encodeURIComponent(name)}`, { method: "DELETE" });
+    j = await r.json().catch(() => ({})); ok = r.ok;
+    if (r.status === 404) ok = true;                       // already gone: the list is just redrawn
+  } catch (e) { j = { error: "the app did not answer (" + e.message + ")" }; }
+  if (!ok) { gallerySay("✗ " + (j.error || "it could not be deleted"), true); appNote("Could not delete " + name + ":\n\n" + (j.error || "unknown error"), "Gallery"); return true; }
+  gallerySay(j.recycled ? `🗑 ${name} moved to the recycle bin` : `🗑 ${name} deleted`);
   return true;
+}
+/** 3.27.2: the gallery's last action on the status line (and the console) */
+function gallerySay(t, bad) {
+  if ($("sblog")) $("sblog").textContent = t;
+  try { if (typeof logLine === "function") logLine("[gallery] " + t); } catch { /* no console */ }
+  if (bad) console.warn("[gallery] " + t);
 }
 /* Click SELECTS a thumbnail (one at a time, tiger ring); Del deletes the
    selection through the same path as its ✕ — but never while typing in a
@@ -5256,9 +5271,16 @@ $("gClear") && ($("gClear").onclick = async () => {
   // for confirmations in general
   if (((cfg.ui || {}).confirm_delete)
       && !(await appConfirm("Move every gallery file to the recycle bin?"))) return;
-  const j = await (await fetch("/api/outputs/clear", { method: "POST" })).json();
-  if ($("sblog")) $("sblog").textContent =
-    `gallery cleared — ${j.cleared} file(s) moved to the recycle bin`;
+  // 3.27.2: the busy animation while it moves them, and what could not be moved is SAID (it was skipped silently)
+  let j = {};
+  try {
+    const go = () => fetch("/api/outputs/clear", { method: "POST" }).then((r) => r.json().then((x) => { if (!r.ok) throw new Error(x.error || "HTTP " + r.status); return x; }));
+    j = await (window.H3Busy && H3Busy.task ? H3Busy.task("Clearing the gallery", go) : go());
+  } catch (e) { gallerySay("✗ the gallery could not be cleared: " + e.message, true); appNote("The gallery could not be cleared:\n\n" + e.message, "Gallery"); refreshGallery(); return; }
+  const failed = j.failed || [];
+  gallerySay(`gallery cleared — ${j.cleared} file(s) moved to the recycle bin` + (failed.length ? `, ${failed.length} could not be moved` : ""), failed.length > 0);
+  if (failed.length) appNote(`${j.cleared} file(s) moved to the recycle bin. ${failed.length} could not be moved:\n\n`
+    + failed.slice(0, 6).map((f) => "• " + f.error).join("\n") + (failed.length > 6 ? `\n… and ${failed.length - 6} more` : ""), "Gallery");
   refreshGallery();
 });
 $("openSettings").onclick = async () => {

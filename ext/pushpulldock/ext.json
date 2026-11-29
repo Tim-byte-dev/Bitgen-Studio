@@ -41,7 +41,7 @@
     "ppdazpose.js",
     "ppdazscene.js", 
     "ppdaztools.js", 
-    "ppdazimport.js", "ppdazgizmo.js", "ppdocks.js", "pparchtoggle.js",
+    "ppdazimport.js", "ppdazgizmo.js", "ppdazjoints.js", "ppdocks.js", "pparchtoggle.js",
     "pprig.js",
     "ppscene.js",
     "ppdetail.js",
