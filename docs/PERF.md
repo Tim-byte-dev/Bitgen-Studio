@@ -128,7 +128,11 @@ our own:
   repaints only for a clip in the latest paint, a still picture once (when its exact frame arrives), and one off the screen
   drops its target. And the <video> PARKED for ▶ repainted the preview when its seek finished - that seek is quiet now.
 - After: 48 -> 2 repaints in the scroll; the 1-minute project scrolls in one frame here (24 ms at 57 Hz), the 2-minute 4K one
-  within the scale budgets. Run on a real PC: `node scripts\perf-harness.js --uhd --headed --trace`.
+  within the scale budgets.
+- **Tim's PC, 3.39.1, `--uhd --headed --trace` (30 Nov 2026): 0 over budget - every absolute budget met too.** The screen:
+  31.1 ms a frame (32 Hz - the projector). Scroll p95 36.7 ms on the hour, 36.2 on the minute = one frame (0.2 late), no slow
+  frames in the trace. Playing: 31 frames a second (the screen's rate), 26.5 new pictures a second from two 4K sources, 0
+  long tasks. Seeks 152 ms p50 on the hour (93 in the 3.39.0 run - it varies), 7 of 7 on the exact frame.
 
 ## Left for later
 - **Playback and drawing pictures** are the browser's own work (drawImage, video decode) - on a computer without a GPU
