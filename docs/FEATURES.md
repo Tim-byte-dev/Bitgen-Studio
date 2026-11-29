@@ -794,6 +794,8 @@ A full video editor: a preview canvas with layers, editing tools, colour, sound,
 - **Effects** — blur, sharpen, glow, vignette, grain, crop, green / blue screen key and stabilise. *Where:* a clip's Effects. *Since:* 2.409.0
 - **Distort effects** — lens, mirror and warp (wave, twirl). *Where:* a clip's Effects. *Since:* 2.415.0
 - **Stabilise modes** — smooth or locked, with a steady preview. *Where:* a clip's Effects. *Since:* 2.413.0
+- **🎯 AI focus (depth of field, rack focus)** — a depth model (Depth Anything V2 Small, on this computer) finds how far everything in the shot is; what you point at stays sharp and the rest is blurred by its distance (blur, sharp depth); ⌖ pick the point on the picture, ◆ rack focus keys move it over time, and between keys the focus holds on whatever is at that spot. Made once per clip, played by the canvas and ⚙ Compile; downloaded the first time (~190 MB, CPU). *Where:* a video clip's ✨ Effects ▸ 🎯 focus. *Since:* 3.37.0
+- **🙂 Face retouch on video** — the faces in each frame found (OpenCV's YuNet) and followed; only their skin smoothed (edges kept), brightened and warmed - eyes, hair and the background as they are. Made once per clip, played by the canvas and ⚙ Compile; its part downloads the first time. *Where:* a video clip's ✨ Effects ▸ 🙂 face retouch. *Since:* 3.37.0
 - **Adjustment layers** — colour and effects that work on everything under them. *Where:* the timeline toolbar. *Since:* 2.409.0
 
 ### Masks and tracking

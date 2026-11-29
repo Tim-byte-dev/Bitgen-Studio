@@ -192,3 +192,7 @@ mail/
 /qwen3vl/
 # 3.36.0: 🎞 video templates saved from ✨ Auto edit (user content - lib/vidTemplates.js)
 /vtemplates/
+# 3.37.0: 🎯 focus & 🙂 face retouch (lib/lookAddon.js) - and the 3.32 / 3.33 add-on folders that were missing here
+/look/
+/speakers/
+/lipsync/

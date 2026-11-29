@@ -292,6 +292,14 @@ def render(c, workdir, idx, say, run, kind="video"):
     cout = float(cout) if cout not in (None, "", 0) else (float(c["dur"]) if c.get("dur") else info["dur"])
     src_len = max(0.04, cout - cin)
     icin = cin                                                     # the Voice Isolator's file follows the ORIGINAL source
+    # 3.37.0: 🎯 focus / 🙂 face retouch - the look file (lib/lookFx.js: the whole source made again, same times and sound)
+    # is the clip's picture from here on; not made yet = the clip as shot, said
+    if kind == "video" and fx.get("look_file") and Path(fx["look_file"]).exists():
+        src = Path(fx["look_file"])
+        info = _probe(src)
+        say(f"[worker] fx {nm}: 🎯 its focus / retouch look ({src.name})")
+    elif kind == "video" and fx.get("look_missing"):
+        say(f"[worker] fx {nm}: ⚠ its 🎯 focus / 🙂 retouch look is not made yet - open the clip on the timeline to make it; it plays as shot")
     # 3.30.0: Frames ▸ AI - the played stretch made k times denser by RIFE first; the graph then repeats frames of it
     ai_note = None
     if kind == "video":
@@ -382,6 +390,7 @@ def is_hdr(path):
 def needs(c, kind="video"):
     fx = c.get("fx") or {}
     return bool(fx.get("segments") or fx.get("reverse") or fx.get("lut_file") or fx.get("afx") or VF.any_vfx(fx.get("vfx"))
+                or fx.get("look_file")                                                          # 3.37.0: 🎯 / 🙂
                 or (kind == "video" and c.get("path") and is_hdr(c["path"])))           # 2.417.0: tone-mapped once
 
 

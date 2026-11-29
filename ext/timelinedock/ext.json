@@ -8,6 +8,7 @@
     "tlrange.js",
     "tlsettings.js",
     "stabilise.js",
+    "tlfocus.js",
     "retimesound.js",
     "canvas.js",
     "tlctx.js",

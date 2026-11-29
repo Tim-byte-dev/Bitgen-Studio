@@ -69,6 +69,13 @@
     garment: { name: "Garment designer (GarmentCode)", desc: "Makes sewing patterns - tops, hoodies, dresses, skirts, trousers - to the mannequin's or your own measurements.",
       hint: "about 150 MB: GarmentCode's pattern programs (MIT) and numpy, scipy and matplotlib in their own Python - no graphics card needed",
       status: "/api/garment", addon: "garment" },
+    // 3.37.0: 🎯 focus / 🙂 face retouch on a clip (Settings ▸ Add-ons ▸ 🎯 Focus & face retouch) - one part at a time
+    look_depth: { name: "🎯 Focus - Depth Anything V2 Small", desc: "Finds how far everything in the picture is, so what you point at stays sharp and the rest is blurred by its distance.",
+      hint: "about 190 MB, once: onnxruntime, OpenCV and numpy in their own Python (~90 MB, shared with face retouch) and the depth model (99 MB, Apache-2.0); it runs on the CPU",
+      status: "/api/clipfx/look/status?part=depth", addon: "look", items: ["depth"] },
+    look_face: { name: "🙂 Face retouch - YuNet", desc: "Finds the faces in each frame, so only their skin is smoothed, brightened and warmed.",
+      hint: "about 90 MB, once: onnxruntime, OpenCV and numpy in their own Python (shared with focus) and OpenCV's face detector (0.2 MB, MIT); it runs on the CPU",
+      status: "/api/clipfx/look/status?part=face", addon: "look", items: ["face"] },
     // 3.35.0: ✨ media search's vision model (Settings ▸ Add-ons ▸ WeVisOne-VL) - pick the size, only that one downloads
     vision: { name: "Vision model (WeVisOne-VL)", desc: "Looks at your pictures and videos once and writes down what is in them, so 🔎 Search finds a shot by its content.",
       hint: "pick one below - from 2.2 GB (2B Q4_K_M + its projector) to 5.6 GB (4B Q8_0 + projector), into your vision models folder (Settings ▸ LLM); it runs on llama.cpp on the vision GPU",

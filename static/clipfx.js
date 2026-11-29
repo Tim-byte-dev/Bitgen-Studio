@@ -191,6 +191,8 @@
       var sm = clamp(n(st.smooth, 50), 0, 100), lk = !!st.lock;
       o.stabilise = Math.abs(sm - 50) < 1e-6 && !lk ? true : { smooth: r4(sm), lock: lk };
     }
+    var fo = normFocus(v.focus); if (fo) o.focus = fo;                  // 3.37.0: 🎯 AI focus (lib/lookFx.js)
+    var rt = normRetouch(v.retouch); if (rt) o.retouch = rt;            // 3.37.0: 🙂 face retouch
     var kf = normVfxKf(v.kf); if (kf) o.kf = kf;                       // 2.412.0: effect keyframes
     // 2.415.0 - DISTORT (Tim: "lets do the medium jobs now"): lens -100 (pincushion) .. 100 (barrel / fisheye);
     // mirror "h" (the left half mirrored right) | "v" (the top half down) | "quad" (the top-left quarter four ways);
@@ -233,6 +235,27 @@
      before the first / after the last it holds; a value no key sets stays the clip's own. vfxAt(vfx, t) -> the plain
      effects at that moment (what the canvas draws; scripts/vfx_filters.py animates the same numbers in the compile) */
   var KF_KEYS = ["blur", "sharpen", "glow", "vignette", "grain"];
+  /* 3.37.0 (EDITOR-GAP R2.5): 🎯 FOCUS {x, y 0..1 (the point kept sharp), amount 0..100 (the most blur), zone 0..100 (how deep
+     the sharp part is), keys [{t (source s), x, y}] (rack focus), every 1..12 (depth every n frames)} and 🙂 RETOUCH {smooth
+     0..100, bright 0..100, warm -50..50} - made by scripts/look_fx.py (lib/lookFx.js), the canvas and the compile play the file */
+  function normFocus(f) {
+    if (!f || typeof f !== "object") return null;
+    var o = { x: r4(clamp(n(f.x, 0.5), 0, 1)), y: r4(clamp(n(f.y, 0.5), 0, 1)), amount: r4(clamp(n(f.amount, 60), 0, 100)), zone: r4(clamp(n(f.zone, 20), 0, 100)) };
+    if (o.amount <= 0) return null;
+    var ev = Math.round(clamp(n(f.every, 3), 1, 12)); if (ev !== 3) o.every = ev;
+    if (Array.isArray(f.keys)) {
+      var ks = f.keys.filter(function (k) { return k && isFinite(+k.t) && +k.t >= 0; }).slice(0, 32)
+        .map(function (k) { return { t: r4(+k.t), x: r4(clamp(n(k.x, o.x), 0, 1)), y: r4(clamp(n(k.y, o.y), 0, 1)) }; })
+        .sort(function (a, b) { return a.t - b.t; });
+      if (ks.length) o.keys = ks;
+    }
+    return o;
+  }
+  function normRetouch(r) {
+    if (!r || typeof r !== "object") return null;
+    var o = { smooth: r4(clamp(n(r.smooth, 50), 0, 100)), bright: r4(clamp(n(r.bright, 0), 0, 100)), warm: r4(clamp(n(r.warm, 0), -50, 50)) };
+    return o.smooth > 0 || o.bright > 0 || o.warm !== 0 ? o : null;
+  }
   function normVfxKf(list) {
     if (!Array.isArray(list)) return null;
     var out = list.filter(function (k) { return k && typeof k === "object" && Number.isFinite(Number(k.at)); }).map(function (k) {
@@ -648,5 +671,5 @@
            normalize: normalize, normRemap: normRemap, remapAt: remapAt, retimed: retimed, graded: graded, hasAfx: hasAfx, needsRender: needsRender,
            speedAt: speedAt, segments: segments, timelineLen: timelineLen, srcTime: srcTime, localTime: localTime, clipLen: clipLen, rate: rate,
            slice: slice, gradeRgb: gradeRgb, parseCube: parseCube, sampleCube: sampleCube, buildLut: buildLut, toCube: toCube,
-           lookKey: lookKey, normVfx: normVfx, normHueCurves: normHueCurves, vfxAt: vfxAt, KF_KEYS: KF_KEYS, VFX: VFX, curveFn: curveFn, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, wheelRgb: wheelRgb };
+           lookKey: lookKey, normVfx: normVfx, normFocus: normFocus, normRetouch: normRetouch, normHueCurves: normHueCurves, vfxAt: vfxAt, KF_KEYS: KF_KEYS, VFX: VFX, curveFn: curveFn, rgbToHsl: rgbToHsl, hslToRgb: hslToRgb, wheelRgb: wheelRgb };
 });

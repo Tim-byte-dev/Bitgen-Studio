@@ -59,8 +59,8 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | HDR delivery (HDR10, HLG) | Re, Pr | ✅ | - | 2.417 |
 | **Node-based grading** | Re | ❌ | L | layers of corrections exist; a node graph does not |
 | Film look creator / grain / halation | Re | 🟡 | S | looks + grain; no halation / gate weave |
-| **AI depth of field / rack focus** (CineFocus) | Re | 🟡 | M | depth maps exist (Depth Anything, 3D); not a timeline "focus here" effect |
-| **AI relight, face refine, age, blemish removal on video** | Re | ❌ | M | the image editor has retouching; video needs per-frame + tracking |
+| **AI depth of field / rack focus** (CineFocus) | Re | ✅ | M | ✅ **3.37.0**: 🎯 focus on a clip - Depth Anything V2 Small per frame, ⌖ pick the point, ◆ rack focus keys; canvas + compile |
+| **AI relight, face refine, age, blemish removal on video** | Re | 🟡 | M | ✅ **3.37.0**: 🙂 face retouch - faces found + followed (YuNet), skin smoothed / lifted / warmed; no relight or age yet |
 | **AI sharpen (UltraSharpen)** | Re | ✅ | - | SeedVR2, RTX Video, DLSS upscalers |
 
 ## 3. Audio
@@ -113,7 +113,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | **Template videos** (pick a trend, drop your clips in) | CC | ✅ | M | ✅ **3.36.0**: 🎞 ten whole-video templates with clip slots in ✨ Auto edit - cut on your song's beats; save any storyboard as your own |
 | **Stickers, emoji, animated GIF overlays** | CC | ✅ | S | ✅ **done in 3.29.0** - 😀 library: emoji, bitGen's own stickers, your folder; GIFs loop in the movie |
 | Background removal without green screen | CC | ✅ | - | 🧍 Cut out |
-| Beauty / face retouch on video | CC | ❌ | M | see §2 |
+| Beauty / face retouch on video | CC | ✅ | M | ✅ **3.37.0**: 🙂 face retouch on a clip |
 | One-click export for TikTok / Reels / Shorts | CC | ✅ | - | 📤 reframe + social pack |
 | Direct upload to platforms | CC | ❌ | M | each platform's API and sign-in; optional |
 
@@ -154,7 +154,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 2. ✅ (3.33.0 + 3.34.0) Speaker detection → captions per speaker, multicam auto-switch, checkerboard dialogue.
 3. ✅ (3.35.0) AI search of all media ("the shot with the red car at night") + ratings / tags / smart bins.
 4. ✅ (3.36.0) Whole-video templates with clip slots (CapCut-style), and a bigger title / caption template pack.
-5. AI focus / depth of field and face retouch on video.
+5. ✅ (3.37.0) AI focus / depth of field and face retouch on video.
 
 **Round 3 - the engine and proof (L, the long haul)**
 1. A stress project + performance harness; fix the worst bottlenecks it shows.

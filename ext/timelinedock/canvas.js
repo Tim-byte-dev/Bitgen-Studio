@@ -223,6 +223,8 @@
   function vidUrl(c) {
     // 2.515.0: a 🧍 cut-out video layer plays the file it was cut out into (tlcutout.js - its alpha; vidOff = where it starts)
     if (window.TlCutout && TlCutout.url) { var cu = TlCutout.url(c); if (cu) return cu; }
+    // 3.37.0: 🎯 focus / 🙂 face retouch - its look file once it is made (ext/timelinedock/tlfocus.js; the compile plays it too)
+    if (window.TlFocus && c && c.fx && c.fx.vfx && (c.fx.vfx.focus || c.fx.vfx.retouch)) { var lu = TlFocus.url(c); if (lu) return lu; }
     // 2.413.0: a ✨ stabilised clip plays its steady preview once it is made (ext/timelinedock/stabilise.js)
     if (window.TlStab && c && c.fx && c.fx.vfx && c.fx.vfx.stabilise) { var su = TlStab.url(c); if (su) return su; }
     if (window.TlProxy) { var pu = TlProxy.url(c); if (pu) return pu; }       // 2.416.0: 🪶 a proxy (the compile reads the original)
@@ -1649,7 +1651,8 @@
     select(c, { lk: (kind === "video" ? "vl:" : "i:") + (arr.length - 1) });
     return L;
   }
-  window.TlCanvas = { state: S, play: play, pause: pause, stop: stop, go: go, shuttle: shuttle, step: step, setRate: setRate, draw: draw, addText: addText, renderText: renderText,
+  window.TlCanvas = { state: S, toComp: toComp, el: cv,   // 3.37.0: a click on the picture -> its picture coordinates (tlfocus.js ⌖ Pick)
+                      play: play, pause: pause, stop: stop, go: go, shuttle: shuttle, step: step, setRate: setRate, draw: draw, addText: addText, renderText: renderText,
                       addTool: addTool, extTool: function (id) { return extTools[id] || null; },   // 2.605.0: tlselhl.js starts a held-back drawing
                       onDraw: function (fn) { drawHooks.push(fn); mark(); }, mark: mark,
                       onComp: function (fn) { compHooks.push(fn); mark(); }, srcAt: srcAt, vidAt: vidAt,   // 2.406.0 toComp: toComp,

@@ -944,6 +944,25 @@ keys, *edge* = a soft edge, *spill* = removes the screen's cast from the edges -
 **stabilise** (steadies a shaky shot in the compile). The canvas shows the key and the crop exactly and the others
 closely.
 
+**🎯 focus** and **🙂 face retouch** (3.37.0, under stabilise - a video clip's ✨ Effects):
+
+- **🎯 focus** - a depth model (Depth Anything V2 Small - it runs here, on the CPU) finds how far everything in the shot is.
+  What you point at stays sharp; the rest is blurred by how far it is from that: **blur** (how much), **sharp depth** (how
+  deep the sharp part is - more keeps more of the picture sharp). **⌖ Pick the point**, then click the picture where it
+  should be sharp (Esc: no). **◆ Rack here** puts a focus key at the position marker on the point; with keys the focus moves
+  from key to key (rack focus) - and once there are keys, ⌖ Pick puts the picked point in as a key where the marker is.
+  ✕ takes the keys off. Between keys the focus holds on whatever is at that spot, so a subject walking nearer stays sharp.
+- **🙂 face retouch** - each face found (OpenCV's YuNet) and followed frame to frame; only its skin is touched: **smooth**
+  (edges kept), **bright** (lifted light), **warm** (warmer to the right, cooler to the left). Eyes, hair and the background
+  stay as they are.
+- The look is **made once** per clip file and settings (the line under them counts it up; the busy pill shows) and kept in
+  `projects\<name>\cache\look\`; then the canvas plays it and **⚙ Compile** uses it - the clip's in / out, speed, colour
+  and other effects work on it as on the original. Until it is made the clip plays as shot (the compile says so).
+- **The first time** a part is needed the ⬇ Download / Cancel box asks for **that part only**: 🎯 Focus - Depth Anything V2
+  Small (99 MB) or 🙂 Face retouch - YuNet (0.2 MB), plus onnxruntime / OpenCV / numpy in their own Python (~90 MB, once).
+  Settings ▸ Add-ons ▸ **🎯 Focus & 🙂 face retouch** installs or removes them. Licences: Depth Anything V2 *Small*
+  Apache-2.0 (the larger ones are non-commercial and are not used), YuNet MIT.
+
 **◐ Adjustment layer** (the timeline's toolbar): adds a clip on a new top layer at the position marker. Its 🎨 Colour
 (looks, sliders, LUTs, wheels, curves, HSL) and ✨ Effects (blur, sharpen, glow, vignette, grain) work on everything
 under it, only while it is on the timeline. Trim, move and fade it like a picture; its opacity mixes the adjustment in.

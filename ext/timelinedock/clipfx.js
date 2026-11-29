@@ -180,7 +180,8 @@
         + '<div class="tlp-row"><label title="Steady a shaky shot - the compile (vidstab: smoothed by the %, or locked still) and the canvas (a steady preview of the file, made once)"><input type="checkbox" id="tfxStab"' + (v.stabilise ? " checked" : "") + "> stabilise</label>"
         + '<label title="How smooth the camera path is made (Warp\'s Smoothness)">smooth <input type="range" id="tfxStabS" min="0" max="100" step="5" value="' + ((v.stabilise && v.stabilise.smooth != null) ? v.stabilise.smooth : 50) + '" style="width:60px"' + (v.stabilise ? "" : " disabled") + "></label>"
         + '<label title="No camera motion at all (a tripod shot)"><input type="checkbox" id="tfxStabL"' + (v.stabilise && v.stabilise.lock ? " checked" : "") + (v.stabilise ? "" : " disabled") + "> locked</label>"
-        + '<span class="fx-dim" id="tfxStabState" style="font-size:.66rem"></span></div><div class="tlp-row">'
+        + '<span class="fx-dim" id="tfxStabState" style="font-size:.66rem"></span></div>'
+        + (window.TlFocus && TlFocus.html ? TlFocus.html(c, v) : "") + '<div class="tlp-row">'   // 3.37.0: 🎯 focus / 🙂 face retouch
         + '<button class="ghost" id="tfxVReset" title="No effects">Reset</button></div>';
     } else h += '<div class="tlp-row"><button class="ghost" id="tfxVReset" title="No effects">Reset</button></div>';
     return h + "</details>";
@@ -294,6 +295,7 @@
       $("tfxStab").addEventListener("change", stab); $("tfxStabS").addEventListener("change", stab); $("tfxStabL").addEventListener("change", stab);
       var st0 = $("tfxStabState"); if (st0 && window.TlStab) { st0._clip = c; TlStab.paint(); }
     }
+    if (window.TlFocus && TlFocus.wire) TlFocus.wire(c, vx, commit);   // 3.37.0: 🎯 focus / 🙂 face retouch
     $("tfxVReset").addEventListener("click", function () { delete d.vfx; commit(false); TlCanvas.paintProps(); });
   }
 
