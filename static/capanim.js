@@ -95,8 +95,19 @@
     return Math.max(0, Math.min(1, (t - w.s) / (end - w.s)));
   }
 
+  /** 3.22.0: what a cue shows for tl.captions.show - "" the words as said | a language code (its translation, the
+   *  cue's time shared out over it; the words as said where there is none) | "both:<code>" the words, animated, and the
+   *  translation as a still line under them. -> {cue, extra}  (scripts/captions_ass.py cues() - the same rule) */
+  function display(cue, show) {
+    var v = String(show || ""), both = v.indexOf("both:") === 0, code = both ? v.slice(5) : v, tr = (cue && cue.tr) || {};
+    var t = String(tr[code] || "").trim();
+    if (code && both) return { cue: cue, extra: t };
+    if (code && t) return { cue: { start: cue.start, end: cue.end, text: t }, extra: "" };
+    return { cue: cue, extra: "" };
+  }
+
   function shown(w, st) { return st && st.uppercase ? String(w).toUpperCase() : String(w); }
 
   return { ANIMS: ANIMS, ANIM_IDS: ANIM_IDS, PRESETS: PRESETS, POP: POP, preset: preset, words: words, wordAt: wordAt,
-           fillOf: fillOf, shown: shown };
+           fillOf: fillOf, shown: shown, display: display };
 });

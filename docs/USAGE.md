@@ -768,8 +768,13 @@ The timeline's **💬** opens the Captions dialog.
    fill*, *Pop the word* (lit and a little bigger), *Word by word* (they appear) or *One word at a time*. **AA** shows the
    words in capitals (the `.srt` keeps them as typed). Captions made ✨ From speech keep each word's own time; one you
    typed or changed shares its time out over its words, and moving a caption's times moves its words with it.
-4. **Output**: *burn into the movie* and / or *.srt beside it* (the movie's name with `.srt` - players and YouTube take it
-   as a subtitle track). **⬇ .srt** downloads them now. Untick *on* to keep them without using them.
+4. **Languages** (3.22.0): pick a language and **🌐 Translate** - every caption goes through the app's own language model
+   (the one the prompt docker uses: on this computer, or your own endpoint under *Settings → LLM*), twenty at a time
+   (■ Stop stops it); the times stay. **show** picks what the canvas and the compile show: *the words as said*, the
+   translation, or *both* (the translation as a line under the words - the words keep their animation). While a
+   translation is shown, the list above edits that language. Each language has **⬇** (its `.srt`) and **✕** (remove it).
+5. **Output**: *burn into the movie* and / or *.srt beside it* (the movie's name with `.srt` - players and YouTube take it
+   as a subtitle track; each translation adds `<movie>.<language>.srt`). **⬇ .srt** downloads them now. Untick *on* to keep them without using them.
 
 The canvas draws the captions where the compile burns them.
 

@@ -812,6 +812,9 @@ A full video editor: a preview canvas with layers, editing tools, colour, sound,
 - **Burn in or .srt** — burned into the movie and / or an .srt beside it. *Where:* the Captions dialog. *Since:* 2.406.0
 - **Animated captions** — word by word, timed to the speech: the word being said lit up, a karaoke fill, the word popping bigger, the words appearing as they are said, or one word at a time; in capitals if you like. A caption typed by hand animates too. *Where:* the Captions dialog → Style. *Since:* 3.21.0
 - **Caption presets** — twelve ready-made looks (Classic, Highlight, Karaoke, Pop, Word by word, One word, Boxed, Neon, Minimal, Subtitle band, Comic, Glow); change anything after. *Where:* the Captions dialog → Style → Preset. *Since:* 3.21.0
+- **Translated captions** — every caption translated by the app's own language model (the one the prompt docker uses - on this computer or your own endpoint); the times stay, and each language can be edited. *Where:* the Captions dialog → Languages → 🌐 Translate. *Since:* 3.22.0
+- **Bilingual captions** — show the words as said, a translation, or both (the translation as a line under the words, which keep their animation). *Where:* the Captions dialog → Languages → show. *Since:* 3.22.0
+- **An .srt per language** — the compile writes `<movie>.srt` and `<movie>.<language>.srt` for each translation; ⬇ downloads one now. *Where:* the Captions dialog → Languages. *Since:* 3.22.0
 - **Edit by transcript** — choose words, cut them or keep only them; remove pauses and filler words. *Where:* the timeline's Transcript button. *Since:* 2.408.0
 - **Transcript scope** — this clip, its layer or the whole sequence. *Where:* the Transcript dialog. *Since:* 2.414.0
 - **Scene cuts** — split a clip where its shots change, or drop markers there. *Where:* the Transcript dialog. *Since:* 2.408.0

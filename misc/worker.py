@@ -5985,6 +5985,9 @@ def main() -> None:
             # 2.406.0: the captions as a .srt beside the movie (YouTube / players take it as a track)
             (final.with_suffix(".srt")).write_text(_caps.srt(caps), encoding="utf-8")
             say(f"[worker] captions: {final.with_suffix('.srt').name} written beside it")
+            for lang in _caps.langs(caps):      # 3.22.0: one .srt per translation (<movie>.<code>.srt)
+                (final.with_name(f"{final.stem}.{lang}.srt")).write_text(_caps.srt(caps, lang), encoding="utf-8")
+                say(f"[worker] captions: {final.stem}.{lang}.srt written beside it")
         _dl.finish(final, tl, say, run)          # 2.407.0: the deliverables, made from the master
         say(f"[worker] timeline export complete: {out_name}")
         sys.exit(0)

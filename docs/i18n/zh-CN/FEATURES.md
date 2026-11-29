@@ -812,6 +812,9 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **烧录或 .srt** — 烧录进影片，和 / 或在旁边生成 .srt。 *Where:* Captions 对话框. *Since:* 2.406.0
 - **动画字幕** — 按语音逐词显示：高亮正在说的词、卡拉OK式填充、词语放大弹出、随说随现、一次一个词；可全部大写。手动输入的字幕也会动画。 *Where:* Captions 对话框 → Style。 *Since:* 3.21.0
 - **字幕预设** — 12 种现成样式（Classic、Highlight、Karaoke、Pop、Word by word、One word、Boxed、Neon、Minimal、Subtitle band、Comic、Glow），应用后可随意修改。 *Where:* Captions 对话框 → Style → Preset。 *Since:* 3.21.0
+- **字幕翻译** — 用应用自带的语言模型（与提示词停靠栏相同：本机或你自己的端点）翻译所有字幕；时间保持不变，每种语言都可编辑。 *Where:* Captions 对话框 → Languages → 🌐 Translate。 *Since:* 3.22.0
+- **双语字幕** — 显示原话、译文或两者（译文在原话下方一行，原话保留动画）。 *Where:* Captions 对话框 → Languages → show。 *Since:* 3.22.0
+- **每种语言一个 .srt** — 导出时写出 `<movie>.srt` 以及每种译文的 `<movie>.<语言>.srt`；⬇ 可立即下载。 *Where:* Captions 对话框 → Languages。 *Since:* 3.22.0
 - **基于文字稿编辑** — 选择词语，将其剪掉或只保留它们；删除停顿和填充词。 *Where:* 时间线的 Transcript 按钮. *Since:* 2.408.0
 - **文字稿范围** — 当前片段、其所在图层或整个序列。 *Where:* Transcript 对话框. *Since:* 2.414.0
 - **场景切换点** — 在镜头切换处分割片段，或在那里放置标记。 *Where:* Transcript 对话框. *Since:* 2.408.0

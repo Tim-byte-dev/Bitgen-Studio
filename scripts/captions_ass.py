@@ -105,7 +105,28 @@ def _line(ws, up, fmt):
 
 
 def events(c, st):
-    """[(start, end, style, text)] for one cue - one line, or one per word when it animates"""
+    """[(start, end, style, text)] for one cue - one line, or one per word when it animates; a bilingual cue's
+    translation is the line under it, never animated"""
+    extra = str(c.get("extra") or "").strip()
+    if not extra:
+        return _events(c, st)
+    up = bool(st.get("uppercase"))
+    tail = "\\N" + _esc(extra.upper() if up else extra)
+    out = []
+    for a, b, sty, text in _events(c, st):
+        if sty == "CapK":      # after the last \\kf: a 0-long syllable in the text colour, so it never fills
+            out.append((a, b, sty, text + "\\N{\\k0\\1c" + _c(_bgr(st.get("color") or "#ffffff")) + "}" + _esc(extra.upper() if up else extra)))
+        else:
+            out.append((a, b, sty, text + tail))
+    # 'reveal' / 'single' leave the time before the first word empty: the translation is there already
+    first = min((e[0] for e in out), default=c["start"])
+    if first > c["start"] + 0.005:
+        hid = _esc(c["text"].upper() if up else c["text"]).replace("\\N", " ")
+        out.insert(0, (c["start"], first, "Cap", "{\\alpha&HFF&}" + hid + "{\\alpha&H00&}" + tail))
+    return out
+
+
+def _events(c, st):
     anim = st.get("anim") if st.get("anim") in ANIMS else "none"
     up = bool(st.get("uppercase"))
     ws = _words(c) if anim != "none" else []
@@ -182,7 +203,16 @@ def ass(captions, w, h):
     return "\n".join(lines) + "\n"
 
 
-def cues(captions):
+def _show(captions):
+    """3.22.0: what shows - ("", "") the words as said | (code, "") a translation | (code, "both") the words + it under"""
+    v = str((captions or {}).get("show") or "")
+    return (v[5:], "both") if v.startswith("both:") else (v, "")
+
+
+def cues(captions, lang=None):
+    """the cues as they show (lang=None: the captions' own "show"; lang="": the words as said; lang=code: that
+    translation, the words as said where a cue has none)"""
+    code, both = _show(captions) if lang is None else (lang or "", "")
     out = []
     for c in (captions or {}).get("cues") or []:
         try:
@@ -190,12 +220,30 @@ def cues(captions):
         except (TypeError, ValueError):
             continue
         t = str(c.get("text") or "").strip()
-        if t and b > a:
-            out.append({"start": a, "end": b, "text": t, "words": c.get("words") if isinstance(c.get("words"), list) else None})
+        if not (t and b > a):
+            continue
+        tr = c.get("tr") if isinstance(c.get("tr"), dict) else {}
+        q = {"start": a, "end": b, "text": t, "words": c.get("words") if isinstance(c.get("words"), list) else None}
+        if code and both:
+            q["extra"] = str(tr.get(code) or "").strip()
+        elif code and str(tr.get(code) or "").strip():
+            q.update(text=str(tr[code]).strip(), words=None)     # its time shared out over the translation's words
+        out.append(q)
     out.sort(key=lambda c: c["start"])
     return out
 
 
-def srt(captions):
+def langs(captions):
+    """the languages the cues were translated into (each gets an .srt beside the movie)"""
+    seen = []
+    for c in (captions or {}).get("cues") or []:
+        for k, v in (c.get("tr") or {}).items() if isinstance(c.get("tr"), dict) else []:
+            if str(v or "").strip() and k not in seen and all(ch.isalnum() or ch == "-" for ch in str(k)):
+                seen.append(k)
+    return seen
+
+
+def srt(captions, lang=""):
+    """the SubRip text - the words as said, or lang's translation (3.22.0)"""
     return "\n".join(f"{i}\n{_t_srt(c['start'])} --> {_t_srt(c['end'])}\n{c['text']}\n"
-                     for i, c in enumerate(cues(captions), start=1))
+                     for i, c in enumerate(cues(captions, lang), start=1))

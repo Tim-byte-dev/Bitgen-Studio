@@ -27,6 +27,7 @@ const check = (n, cond, got) => {
   try {
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => window.TlCaptions && window.H3CapAnim && document.getElementById("tlCapBtn"), null, { timeout: 30000 });
+    await p.waitForTimeout(2500);     // the last project's timeline loads after the page - let it, then set ours
     await p.evaluate(() => {
       delete tl.captions;
       tl.captions = { cues: [{ start: 1, end: 3, text: "Hello big world",
@@ -73,6 +74,42 @@ const check = (n, cond, got) => {
     if (pop.png) fs.writeFileSync("/tmp/capanim-pop.png", Buffer.from(pop.png.split(",")[1], "base64"));
     const typed = await p.evaluate(() => { tl.captions.cues[0].text = "Hello there big world"; return H3CapAnim.words(tl.captions.cues[0]).length; });
     check("typed over: still animates (the time shared out over the new words)", typed === 4);
+    /* ---- 3.22.0: 🌐 Translate (the LLM answered by a fake here), what shows, the language's .srt */
+    await p.route("**/api/captions/translate", async (route) => {
+      const b = JSON.parse(route.request().postData() || "{}");
+      await route.fulfill({ json: { ok: true, texts: b.texts.map((t) => "ES " + t), missing: 0 } });
+    });
+    await p.evaluate(() => {
+      tl.captions.cues = [{ start: 1, end: 3, text: "Hello big world", words: [{ s: 1.2, e: 1.6, w: "Hello" }, { s: 1.7, e: 2.1, w: "big" }, { s: 2.2, e: 2.8, w: "world" }] }];
+      for (let i = 0; i < 24; i++) tl.captions.cues.push({ start: 4 + i, end: 4.8 + i, text: "line " + i });
+      tl.captions.show = ""; TlCaptions.open();
+    });
+    await p.waitForFunction(() => document.getElementById("tcapTr"), null, { timeout: 10000 });
+    await p.evaluate(() => { const s = document.getElementById("tcapTo"); s.value = "es"; document.getElementById("tcapTr").click(); });
+    await p.waitForFunction(() => /25 \/ 25 caption\(s\) in Spanish/.test((document.getElementById("tcapTrMsg") || {}).textContent || ""), null, { timeout: 15000 });
+    const tr = await p.evaluate(() => ({ show: tl.captions.show, a: tl.captions.cues[0].tr, last: tl.captions.cues[24].tr,
+      opts: [...document.querySelectorAll("#tcapShow option")].map((o) => o.value), chips: document.querySelectorAll("[data-srt]").length }));
+    check("🌐 Translate: every caption in two batches, shown under the words, a Show choice + a ⬇ .srt for Spanish",
+      tr.a && tr.a.es === "ES Hello big world" && tr.last.es === "ES line 23" && tr.show === "both:es" && tr.opts.join() === ",es,both:es" && tr.chips === 1, tr);
+    const both = await p.evaluate(() => {
+      Object.assign(tl.captions.style, { anim: "highlight", hi_color: "#00ff00", color: "#ffffff", outline: 0, box: false, uppercase: false, size: 10, font: "Arial", position: "middle" });
+      const cv = document.createElement("canvas"); cv.width = 640; cv.height = 360; const g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, 640, 360);
+      TlCaptions.paint(g, 1.8, { W: 640, H: 360 });
+      const rows = new Set(); const d = g.getImageData(0, 0, 640, 360).data;
+      for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 200 && d[i + 2] > 200) rows.add(Math.floor(i / 4 / 640 / 30));
+      return { bands: rows.size, png: cv.toDataURL() };
+    });
+    fs.writeFileSync("/tmp/capanim-both.png", Buffer.from(both.png.split(",")[1], "base64"));
+    check("both: two lines on the canvas (the words, the translation under)", both.bands >= 2, both.bands);
+    await p.evaluate(() => { const s = document.getElementById("tcapShow"); s.value = "es"; s.dispatchEvent(new Event("change")); });
+    const ed = await p.evaluate(() => { const tx = document.querySelector('#tcapList input[data-k="text"]'); const v = tx.value; tx.value = "Hola mundo"; tx.dispatchEvent(new Event("change"));
+      return { v, es: tl.captions.cues[0].tr.es, en: tl.captions.cues[0].text }; });
+    check("showing Spanish: the list edits the Spanish (the words as said stay)", ed.v === "ES Hello big world" && ed.es === "Hola mundo" && ed.en === "Hello big world", ed);
+    const srt = await p.evaluate(async () => (await fetch("/api/captions/srt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cues: tl.captions.cues, lang: "es" }) })).text());
+    check("the Spanish .srt", /Hola mundo/.test(srt) && /ES line 23/.test(srt), srt.slice(0, 120));
+    await p.evaluate(() => document.querySelector("[data-untr]").click());
+    const gone = await p.evaluate(() => ({ show: tl.captions.show, any: tl.captions.cues.some((q) => q.tr) }));
+    check("✕ removes the translation (and shows the words as said)", gone.show === "" && !gone.any, gone);
     check("no page errors", !errs.length, errs);
   } catch (e) { fail++; console.log("FAIL: " + (e.stack || e)); }
   await b.close();

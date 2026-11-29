@@ -23,7 +23,7 @@
   var dlg = null, info = null, busy = false;
 
   function C() {
-    if (!tl.captions) tl.captions = { cues: [], style: Object.assign({}, STYLE), burn: true, srt: true, visible: true };
+    if (!tl.captions) tl.captions = { cues: [], style: Object.assign({}, STYLE), burn: true, srt: true, visible: true, show: "" };
     var c = tl.captions;
     c.style = Object.assign({}, STYLE, c.style || {});
     c.cues = c.cues || [];
@@ -62,7 +62,7 @@
     ws.forEach(function (w, i) {
       var txt = CA() ? CA().shown(w.w, st) : w.w, wd = g.measureText(txt).width;
       if (!cur || w.br || (cur.items.length && cur.w + sp + wd > maxW)) { cur = { items: [], w: 0 }; lines.push(cur); }
-      cur.items.push({ i: i, txt: txt, x: cur.items.length ? cur.w + sp : 0, wd: wd });
+      cur.items.push({ i: i, txt: txt, x: cur.items.length ? cur.w + sp : 0, wd: wd, fixed: !!w.fixed });
       cur.w = cur.items.length > 1 ? cur.w + sp + wd : wd;
     });
     return lines;
@@ -75,6 +75,9 @@
   function paint(g, t, dim) {
     var q = cueAt(t); if (!q) return;
     var st = Object.assign({}, STYLE, tl.captions.style || {}), W = dim.W, H = dim.H, A = CA();
+    // 3.22.0: a translation, or the words + the translation under them (static/capanim.js display)
+    var dsp = A ? A.display(q, tl.captions.show) : { cue: q, extra: "" }, extra = dsp.extra;
+    q = dsp.cue;
     var anim = A && st.anim && st.anim !== "none" ? st.anim : "none";
     var size = Math.max(8, Math.round(H * Math.max(1, Math.min(20, +st.size || 5.5)) / 100));
     var ol = Math.max(0, Math.min(20, +st.outline)) * H / 1080, mV = Math.round(H * Math.max(0, Math.min(40, +st.margin)) / 100), mL = Math.round(W * 0.06);
@@ -84,6 +87,7 @@
     var ws = A ? A.words(q) : String(q.text).split(/\s+/).filter(Boolean).map(function (w) { return { s: q.start, e: q.end, w: w }; });
     var k = A ? A.wordAt(ws, t) : -1, hi = st.hi_color || "#ffe600";
     if (anim === "single") ws = k >= 0 ? [ws[k]] : [];
+    if (extra) String(extra).split(/\s+/).filter(Boolean).forEach(function (w, j) { ws.push({ w: w, br: j === 0, fixed: true }); });
     if (!ws.length) { g.restore(); return; }
     var lines = layout(g, ws, st, W - 2 * mL), lh = size * 1.15, total = lh * lines.length;
     var y0 = st.position === "top" ? mV + size * 0.9 : st.position === "middle" ? (H - total) / 2 + size * 0.9 : H - mV - total + size * 0.9;
@@ -96,6 +100,7 @@
       }
       ln.items.forEach(function (it) {
         var x = x0 + it.x, at = anim === "single" ? k : it.i;   // the word's index in the cue
+        if (it.fixed) { word(g, st, it.txt, x, y, ol, st.color); return; }   // the translation line: never animated
         if (anim === "reveal" && at > k) return;
         if (anim === "karaoke") {
           var f = at < k ? 1 : at > k ? 0 : A.fillOf(A.words(q), k, t, q.end);
@@ -152,18 +157,20 @@
   }
   function paintList() {
     var c = C(), L = $("tcapList"); if (!L) return;
+    var trLang = /^both:/.test(c.show || "") ? "" : (c.show || "");   // 3.22.0: showing a translation -> edit it
     L.innerHTML = c.cues.length ? c.cues.map(function (q, i) {
       return '<div class="fx-row" data-i="' + i + '"><button class="ghost" data-go="' + i + '" title="Go there" style="padding:0 5px">▶</button>'
         + '<input type="number" step="0.05" min="0" data-k="start" value="' + q.start + '" style="width:64px" title="Starts (s)">'
         + '<input type="number" step="0.05" min="0" data-k="end" value="' + q.end + '" style="width:64px" title="Ends (s)">'
-        + '<input type="text" data-k="text" value="' + esc(q.text) + '" style="flex:1;min-width:140px">'
+        + '<input type="text" data-k="text" value="' + esc(trLang && q.tr && q.tr[trLang] != null ? q.tr[trLang] : q.text) + '" style="flex:1;min-width:140px"' + (trLang ? ' title="' + esc(langName(trLang)) + ' (the words as said: ' + esc(q.text) + ')"' : "") + ">"
         + '<button class="ghost" data-del="' + i + '" title="Delete this caption" style="padding:0 6px">✕</button></div>';
     }).join("") : '<div class="fx-dim">No captions yet - ✨ From speech, or ＋ one at the position marker.</div>';
     Array.prototype.forEach.call(L.querySelectorAll("input[data-k]"), function (el) {
       el.addEventListener("keydown", function (e) { e.stopPropagation(); });
       el.addEventListener("change", function () {
         var i = +el.closest("[data-i]").dataset.i, q = c.cues[i], k = el.dataset.k, a0 = q.start, b0 = q.end;
-        q[k] = k === "text" ? el.value : Math.max(0, +el.value || 0);
+        if (k === "text" && trLang) { q.tr = q.tr || {}; q.tr[trLang] = el.value; }
+        else q[k] = k === "text" ? el.value : Math.max(0, +el.value || 0);
         if (q.end <= q.start) q.end = +(q.start + 0.5).toFixed(2);
         // 3.21.0: the words' own times move (and stretch) with the caption
         if (k !== "text" && Array.isArray(q.words) && b0 > a0) {
@@ -204,11 +211,13 @@
       + '<label><input type="number" id="tcapBoxO" min="0" max="100" value="' + Math.round(st.box_opacity * 100) + '" style="width:46px">%</label></div>'
       + '<div class="fx-row"><select id="tcapPos">' + opt([["bottom", "bottom"], ["middle", "middle"], ["top", "top"]], st.position) + "</select>"
       + '<label>margin <input type="number" id="tcapMargin" min="0" max="40" step="0.5" value="' + st.margin + '" style="width:50px">%</label></div></fieldset>'
+      + langsHtml()
       + "<fieldset><legend>Output</legend>"
       + '<div class="fx-row"><label><input type="checkbox" id="tcapVis"' + (c.visible !== false ? " checked" : "") + "> on (canvas + compile)</label>"
       + '<label><input type="checkbox" id="tcapBurn"' + (c.burn !== false ? " checked" : "") + "> burn into the movie</label>"
       + '<label><input type="checkbox" id="tcapSrt"' + (c.srt ? " checked" : "") + "> .srt beside it</label></div></fieldset>";
     $("tcapBuild").onclick = build;
+    wireLangs();
     $("tcapAdd").onclick = function () {
       var t = TlCanvas.state.t || 0;
       c.cues.push({ start: +t.toFixed(2), end: +(t + 2).toFixed(2), text: "…" });
@@ -236,12 +245,84 @@
     $("tcapSrt").onchange = function () { c.srt = $("tcapSrt").checked; save(); };
     paintList();
   }
-  function srtDownload() {
-    fetch("/api/captions/srt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cues: C().cues }) })
+  /* ---------------------------------------------------------------- 3.22.0: translations (lib/capTranslate.js, the LLM) */
+  var LANGS0 = [["en", "English"], ["es", "Spanish"], ["fr", "French"], ["de", "German"], ["th", "Thai"], ["ja", "Japanese"], ["zh-CN", "Chinese (Simplified)"]];
+  var trBusy = false, trStop = false;
+  function langList() { return (info && info.langs) || LANGS0; }
+  function langName(code) { var l = langList().filter(function (x) { return x[0] === code; })[0]; return l ? l[1] : code; }
+  function madeLangs() {
+    var seen = [];
+    C().cues.forEach(function (q) { Object.keys(q.tr || {}).forEach(function (k) { if (seen.indexOf(k) < 0) seen.push(k); }); });
+    return seen;
+  }
+  function langsHtml() {
+    var c = C(), made = madeLangs(), show = c.show || "";
+    var opt = function (v, lab) { return '<option value="' + esc(v) + '"' + (v === show ? " selected" : "") + ">" + esc(lab) + "</option>"; };
+    return "<fieldset><legend>Languages</legend>"
+      + '<div class="fx-row"><select id="tcapTo" title="Translate the captions into">' + langList().map(function (l) { return '<option value="' + esc(l[0]) + '">' + esc(l[1]) + "</option>"; }).join("") + "</select>"
+      + '<button type="button" id="tcapTr" title="Translate every caption with the language model the prompt docker uses (on this computer, or your own endpoint) - the times stay">🌐 Translate</button>'
+      + '<label>show <select id="tcapShow" title="What the canvas and the compile show">' + opt("", "the words as said")
+      + made.map(function (k) { return opt(k, langName(k)) + opt("both:" + k, "both - " + langName(k) + " under"); }).join("") + "</select></label></div>"
+      + '<div class="fx-dim" id="tcapTrMsg"></div>'
+      + (made.length ? '<div class="fx-row">' + made.map(function (k) {
+          return '<span class="fx-chip" style="display:inline-flex;align-items:center;gap:2px;border:1px solid var(--line, #444);border-radius:10px;padding:0 4px 0 8px">' + esc(langName(k)) + ' <button class="ghost" type="button" data-srt="' + esc(k) + '" title="Download the ' + esc(langName(k)) + ' .srt">⬇</button>'
+            + '<button class="ghost" type="button" data-untr="' + esc(k) + '" title="Remove the ' + esc(langName(k)) + ' translation">✕</button></span>';
+        }).join(" ") + "</div>" : "")
+      + "</fieldset>";
+  }
+  function wireLangs() {
+    var c = C();
+    if (!$("tcapTr")) return;
+    $("tcapTr").onclick = function () { if (trBusy) { trStop = true; return; } translateAll($("tcapTo").value); };
+    $("tcapShow").onchange = function () { c.show = $("tcapShow").value; save(); paintList(); };
+    Array.prototype.forEach.call(dlg.body.querySelectorAll("[data-srt]"), function (b) { b.onclick = function () { srtDownload(b.dataset.srt); }; });
+    Array.prototype.forEach.call(dlg.body.querySelectorAll("[data-untr]"), function (b) {
+      b.onclick = function () {
+        var k = b.dataset.untr; if (!confirm("Remove the " + langName(k) + " translation?")) return;
+        c.cues.forEach(function (q) { if (q.tr) { delete q.tr[k]; if (!Object.keys(q.tr).length) delete q.tr; } });
+        if (c.show === k || c.show === "both:" + k) c.show = "";
+        save(); paintDlg();
+      };
+    });
+  }
+  function translateAll(to) {
+    var c = C(), cues = c.cues.slice(), BATCH = 20, done = 0, missing = 0;
+    if (!cues.length) { $("tcapTrMsg").textContent = "No captions to translate yet."; return; }
+    trBusy = true; trStop = false;
+    $("tcapTr").textContent = "■ Stop";
+    var say = function (m) { var el = $("tcapTrMsg"); if (el) el.textContent = m; };
+    var next = function () {
+      if (trStop || done >= cues.length) return Promise.resolve();
+      var part = cues.slice(done, done + BATCH);
+      say("Translating into " + langName(to) + "… " + done + " / " + cues.length);
+      return fetch("/api/captions/translate", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ texts: part.map(function (q) { return q.text; }), to: to }) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; }); })
+        .then(function (j) {
+          part.forEach(function (q, i) { var t = (j.texts || [])[i]; if (t) { q.tr = q.tr || {}; q.tr[to] = t; } });
+          missing += j.missing || 0; done += part.length; save();
+          return next();
+        });
+    };
+    next().then(function () {
+      trBusy = false;
+      if (!c.show && done) c.show = "both:" + to;   // the first translation shows under the words
+      save(); paintDlg();
+      say((trStop ? "Stopped - " : "") + done + " / " + cues.length + " caption(s) in " + langName(to) + (missing ? " (" + missing + " kept as said - the model skipped them)" : "") + ".");
+      log(done + " caption(s) translated into " + langName(to));
+    }).catch(function (e) {
+      trBusy = false; save(); paintDlg();
+      say("⚠ " + (e.message || e) + (done ? " - " + done + " translated before it stopped" : ""));
+    });
+  }
+
+  function srtDownload(lang) {
+    lang = typeof lang === "string" ? lang : "";
+    fetch("/api/captions/srt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cues: C().cues, lang: lang || undefined }) })
       .then(function (r) { return r.text(); })
       .then(function (t) {
         var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([t], { type: "text/plain" }));
-        a.download = ((typeof tlName !== "undefined" && tlName) || "timeline") + ".srt"; document.body.appendChild(a); a.click(); a.remove();
+        a.download = ((typeof tlName !== "undefined" && tlName) || "timeline") + (lang ? "." + lang : "") + ".srt"; document.body.appendChild(a); a.click(); a.remove();
       });
   }
   function openDlg() {

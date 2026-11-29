@@ -83,8 +83,8 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | Feature | Who has it | bitGen | Effort | Note |
 |---|---|---|---|---|
 | Auto captions (local Whisper), styles, .srt | all | ✅ | - | 💬 2.406 |
-| **Animated word-by-word captions** (highlight the word being said) | CC, Re (Animated Subtitles) | 🟡 | **S** | ✅ **done in 3.21.0** - six animations + 12 presets, canvas and burn-in |
-| **Caption translation, bilingual subtitles** | CC, Pr | ❌ | **S** | the local LLM translates; a second track + export per language |
+| **Animated word-by-word captions** (highlight the word being said) | CC, Re (Animated Subtitles) | ✅ | **S** | ✅ **done in 3.21.0** - six animations + 12 presets, canvas and burn-in |
+| **Caption translation, bilingual subtitles** | CC, Pr | ✅ | **S** | ✅ **done in 3.22.0** - the app's LLM translates, show one / both, .srt per language |
 | **AI dubbing** (translate + same voice + lip sync) | CC (paid), others via plug-ins | ❌ | M | every part exists here: Whisper → LLM translate → voice clone TTS → LatentSync / LongCat lip sync |
 | **Speaker detection (who says what)** | Re, Pr | ❌ | M | pyannote-class diarisation; feeds captions, multicam auto-switch, checkerboard |
 | Text animators, presets, 3D text | AE, CC | ✅ | - | 2.411 / 2.493 |
@@ -142,7 +142,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 
 **Round 1 - quick wins that people see (each S, about two weeks in all)**
 1. ✅ (3.21.0) Animated word-by-word captions + a dozen caption styles.
-2. Caption translation + bilingual subtitles (the local LLM), .srt per language.
+2. ✅ (3.22.0) Caption translation + bilingual subtitles (the local LLM), .srt per language.
 3. Auto colour (white balance + levels), one click.
 4. Per-track compressor / limiter / gate / de-esser; Voice Isolator as a clip effect.
 5. Record voice-over straight onto the timeline.

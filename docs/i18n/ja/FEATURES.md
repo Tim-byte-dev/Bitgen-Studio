@@ -812,6 +812,9 @@ bitGen Studio は、ローカルかつオフラインで動作する AI 動画�
 - **焼き付けまたは .srt** — ムービーに焼き付ける、横に .srt を出力する、またはその両方。 *Where:* Captions ダイアログ。 *Since:* 2.406.0
 - **アニメーション字幕** — 話す速さに合わせて単語ごとに表示：話している単語を強調、カラオケ風の塗り、単語のポップ、話すにつれて単語が現れる、一度に一単語。大文字表示も可能。手入力の字幕もアニメーションします。 *Where:* Captions ダイアログ → Style。 *Since:* 3.21.0
 - **字幕プリセット** — 12 種類の既製スタイル（Classic、Highlight、Karaoke、Pop、Word by word、One word、Boxed、Neon、Minimal、Subtitle band、Comic、Glow）。適用後に自由に変更できます。 *Where:* Captions ダイアログ → Style → Preset。 *Since:* 3.21.0
+- **字幕の翻訳** — アプリ自身の言語モデル（プロンプトドッカーと同じもの：このコンピューター上、または独自のエンドポイント）ですべての字幕を翻訳。タイミングはそのまま、各言語を編集できます。 *Where:* Captions ダイアログ → Languages → 🌐 Translate。 *Since:* 3.22.0
+- **二か国語字幕** — 話された言葉、翻訳、または両方（翻訳は言葉の下の行に表示され、言葉のアニメーションは保たれます）。 *Where:* Captions ダイアログ → Languages → show。 *Since:* 3.22.0
+- **言語ごとの .srt** — 書き出し時に `<movie>.srt` と各翻訳の `<movie>.<言語>.srt` を出力。⬇ で今すぐダウンロード。 *Where:* Captions ダイアログ → Languages。 *Since:* 3.22.0
 - **書き起こしによる編集** — 単語を選んでカットするか、それだけを残します。間や言いよどみを削除できます。 *Where:* タイムラインの Transcript ボタン。 *Since:* 2.408.0
 - **書き起こしの範囲** — このクリップ、そのレイヤー、またはシーケンス全体。 *Where:* Transcript ダイアログ。 *Since:* 2.414.0
 - **シーンカット** — ショットが切り替わる位置でクリップを分割するか、そこにマーカーを置きます。 *Where:* Transcript ダイアログ。 *Since:* 2.408.0
