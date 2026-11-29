@@ -3072,6 +3072,13 @@ The **T** button now holds three tools; **Shift+T** switches between them:
   the line. With this tool, drag a point of the path to reshape it. **Start**
   moves the text along the path and **⇅ Flip** puts it on the other side.
   **Esc** cancels a path you are drawing.
+- **Effect** (3.19.0, in the Type on a Path options bar and in ⌒ Shape / 3D for a drawn path or a circle) - how the
+  letters sit on the path (the classic type-on-a-path effects): **Rainbow** (turned with the path - the default),
+  **Skew** (upright, the bottom of each letter sheared along the path - where the path turns straight up the letters thin
+  to a sliver, and where it runs back they are mirrored: the wavy 3D ribbon look), **3D Ribbon** (tops and bottoms level,
+  the sides square to the path), **Stair Step** (upright, not turned) and **Gravity** (leaning out from the path's
+  middle). **Align** puts the letters' **Baseline**, **Ascender** (they hang under the path), **Descender** or **Centre**
+  on the path. For the ribbon: draw an S-shaped path with the tool, type, then Effect ▸ Skew.
 
 The Type options bar has four new buttons: **TT** (all caps), **U** (underline),
 **S** (strikethrough) and **↕T** (vertical).

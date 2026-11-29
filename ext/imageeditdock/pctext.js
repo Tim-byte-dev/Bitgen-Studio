@@ -108,6 +108,28 @@
     });
     return out;
   }
+  /** 3.19.0 (Tim: "can we add a text to follow a path like this?" - Illustrator's Type on a Path Options ▸ Effect): how each
+   *  letter sits on the path. Rainbow = turned with the path (as before); Skew = upright, its bottom edge sheared along the
+   *  path (thin where the path turns up, mirrored where it runs back - the wavy-ribbon look); 3D Ribbon = top / bottom level,
+   *  its sides square to the path; Stair Step = upright, not turned; Gravity = leaning out from the path's middle */
+  const PATH_EFFECTS = [["rainbow", "Rainbow"], ["skew", "Skew"], ["ribbon", "3D Ribbon"], ["stair", "Stair Step"], ["gravity", "Gravity"]];
+  const PATH_ALIGNS = [["baseline", "Baseline"], ["ascender", "Ascender"], ["descender", "Descender"], ["center", "Centre"]];
+  const effectOf = (p) => (PATH_EFFECTS.some(([v]) => v === (p && p.effect)) ? p.effect : "rainbow");
+  /** the letter's 2 x 2 transform [a, b, c, d] (canvas setTransform order: x' = a x + c y, y' = b x + d y) at a path point of
+   *  direction `ang` (radians); gravity also needs the point (px, py) and the path's middle (cx, cy) */
+  function effectMatrix(effect, ang, px, py, cx, cy) {
+    const c = Math.cos(ang), s = Math.sin(ang);
+    if (effect === "skew") return [c, s, 0, 1];
+    if (effect === "ribbon") return [c, 0, -s, c];             // tops / bottoms level (x horizontal), sides square to the path
+    if (effect === "stair") return [1, 0, 0, 1];
+    if (effect === "gravity") { const g = Math.atan2(py - cy, px - cx) + Math.PI / 2, gc = Math.cos(g), gs = Math.sin(g); return [gc, gs, -gs, gc]; }
+    return [c, s, -s, c];
+  }
+  /** how far the letters sit from the path (canvas y of the baseline, in the letter's own frame): Align to path */
+  function alignShift(align, size) {
+    const asc = size * 0.72, desc = size * 0.22;
+    return align === "ascender" ? asc : align === "descender" ? -desc : align === "center" ? (asc - desc) / 2 : 0;
+  }
   /** a text's path as a polyline in picture px (null = none) */
   function polyOf(t) {
     const p = t && t.path; if (!p) return null;
@@ -188,7 +210,11 @@
     const widths = chars.map((c) => m(c)); m.done();
     const circle = t.path.kind === "circle";
     const places = layoutPath(widths, tab, { offset: circle ? 0 : (t.path.offset || 0), align: circle ? "center" : t.align, closed: circle });
-    return { places, chars, tab };
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const q of poly) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
+    const mid = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, eff = effectOf(t.path), dy = alignShift(t.path.align, t.size);
+    for (const p of places) p.m = effectMatrix(eff, p.a, p.x, p.y, mid.x, mid.y);
+    return { places, chars, tab, mid, eff, dy };
   }
   /** the box a text covers in picture px (path, warp, vertical, 3D included) */
   function box(t, g) {
@@ -200,9 +226,9 @@
       const asc = t.size * 0.85, desc = t.size * 0.25;
       for (const p of pp.places) {
         if (!p.on) continue;
-        const ca = Math.cos(p.a), sa = Math.sin(p.a);
-        for (const [lx, ly] of [[-p.w / 2, -asc], [p.w / 2, -asc], [-p.w / 2, desc], [p.w / 2, desc]]) {
-          const X = p.x + lx * ca - ly * sa, Y = p.y + lx * sa + ly * ca;
+        const M = p.m || [Math.cos(p.a), Math.sin(p.a), -Math.sin(p.a), Math.cos(p.a)];
+        for (const [lx, ly0] of [[-p.w / 2, -asc], [p.w / 2, -asc], [-p.w / 2, desc], [p.w / 2, desc]]) {
+          const ly = ly0 + (pp.dy || 0), X = p.x + lx * M[0] + ly * M[2], Y = p.y + lx * M[1] + ly * M[3];
           x0 = Math.min(x0, X); y0 = Math.min(y0, Y); x1 = Math.max(x1, X); y1 = Math.max(y1, Y);
         }
       }
@@ -222,7 +248,8 @@
   /** is (x, y) on this text? path text: near a letter (its box would cover the whole curve); else in its box */
   function hit(t, x, y, g) {
     const pp = pathPlaces(t, g);
-    if (pp) return pp.places.some((p) => p.on && Math.hypot(x - (p.x + Math.sin(p.a) * t.size * 0.35), y - (p.y - Math.cos(p.a) * t.size * 0.35)) <= Math.max(t.size * 0.6, p.w * 0.6));
+    if (pp) return pp.places.some((p) => { if (!p.on) return false; const M = p.m, ly = -t.size * 0.35 + (pp.dy || 0);
+      return Math.hypot(x - (p.x + ly * M[2]), y - (p.y + ly * M[3])) <= Math.max(t.size * 0.6, p.w * 0.6); });
     const b = box(t, g); return x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4;
   }
 
@@ -261,7 +288,8 @@
     if ("letterSpacing" in g) g.letterSpacing = "0px";
     for (const p of pp.places) {
       if (!p.on || !pp.chars[p.i].trim()) continue;
-      g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillText(pp.chars[p.i], 0, 0); g.restore();
+      const M = p.m; if (Math.abs(M[0] * M[3] - M[1] * M[2]) < 1e-3 && pp.eff !== "skew") continue;   // edge-on: nothing to see
+      g.save(); g.translate(p.x, p.y); g.transform(M[0], M[1], M[2], M[3], 0, 0); g.fillText(pp.chars[p.i], 0, pp.dy || 0); g.restore();
     }
     g.restore();
   }
@@ -401,6 +429,8 @@
       options() {
         const L = pathText(), p = L ? L.text.path : null;
         return (p ? `<label title="Where along the path the text starts (%)">Start <input type="number" id="ptpOff" min="-100" max="100" value="${Math.round(p.offset || 0)}"></label>`
+            + `<label title="How the letters sit on the path (Illustrator's Type on a Path effects)">Effect <select id="ptpEff">${PATH_EFFECTS.map(([v, l]) => `<option value="${v}"${v === effectOf(p) ? " selected" : ""}>${l}</option>`).join("")}</select></label>`
+            + `<label title="Which part of the letters sits on the path">Align <select id="ptpAl">${PATH_ALIGNS.map(([v, l]) => `<option value="${v}"${v === (p.align || "baseline") ? " selected" : ""}>${l}</option>`).join("")}</select></label>`
             + `<button class="ghost${p.flip ? " on" : ""}" id="ptpFlip" title="The text on the other side of the path">⇅ Flip</button><button class="ghost" id="ptpEdit" title="Type in it">✎ Edit</button>`
             + `<span style="color:var(--pc-dim)">drag a point to reshape · click elsewhere to start a new path</span>`
           : `<span style="color:var(--pc-dim)">click points along the path (double-click or Enter to finish) or drag a line - then type · Esc cancels</span>`)
@@ -409,6 +439,8 @@
       bindOptions(o) {
         const L = pathText();
         const off = o.querySelector("#ptpOff"); if (off && L) off.onchange = () => E.setLayer(L, "path start", (x) => { x.text.path.offset = Math.max(-100, Math.min(100, +off.value || 0)); });
+        const ef = o.querySelector("#ptpEff"); if (ef && L) ef.onchange = () => E.setLayer(L, "path text effect", (x) => { x.text.path.effect = ef.value; });
+        const al = o.querySelector("#ptpAl"); if (al && L) al.onchange = () => E.setLayer(L, "path text align", (x) => { x.text.path.align = al.value; });
         const fl = o.querySelector("#ptpFlip"); if (fl && L) fl.onclick = () => { E.setLayer(L, "flip path text", (x) => { x.text.path.flip = !x.text.path.flip; }); E.renderOptions(); };
         const ed = o.querySelector("#ptpEdit"); if (ed && L && E.editText) ed.onclick = () => E.editText(L);
         o.querySelector("#ptpShape").onclick = () => shapeDialog();
@@ -473,6 +505,8 @@
           <div class="rw"><span>Text on the</span><select id="tsCSide"><option value="top"${!(p && p.side === "bottom") ? " selected" : ""}>top (outside)</option><option value="bottom"${p && p.side === "bottom" ? " selected" : ""}>bottom (reads left to right)</option></select></div></div>
         <div id="tsCurve"><div class="rw"><label>Start along the path (%)</label><input type="number" id="tsPO" min="-100" max="100" value="${p && p.kind === "curve" ? Math.round(p.offset || 0) : 0}"></div>
           <div class="rw"><label><input type="checkbox" id="tsPF" ${p && p.flip ? "checked" : ""}> Flip to the other side</label></div></div>
+        <div id="tsEffRow"><div class="rw"><span>Effect</span><select id="tsPE">${PATH_EFFECTS.map(([v, l]) => `<option value="${v}"${v === effectOf(p) ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+          <div class="rw"><span>Align to path</span><select id="tsPA">${PATH_ALIGNS.map(([v, l]) => `<option value="${v}"${v === ((p && p.align) || "baseline") ? " selected" : ""}>${l}</option>`).join("")}</select></div></div>
         <div class="kxrow" style="margin-top:6px"><b>3D</b></div>
         <div class="rw"><label><input type="checkbox" id="ts3" ${x.on ? "checked" : ""}> Extrude the letters (3D)</label></div>
         <div class="rw"><label>Depth (px)</label><input type="range" id="ts3D" min="1" max="120" value="${x.depth || 14}"><input type="number" id="ts3Dn" min="1" max="200" value="${x.depth || 14}"></div>
@@ -486,7 +520,7 @@
       ui.dialog("Text Shape / 3D", html, () => { E.commitLive("text shape"); }, { wide: true, cancel: () => E.cancelLive(), init(d) {
         const q = (id) => d.querySelector("#" + id), body = d.querySelector(".pcdb");
         if (body) { body.style.maxHeight = "min(68vh, 600px)"; body.style.overflow = "auto"; }   // a short editor still reaches OK
-        const show = () => { const m = q("tsMode").value; q("tsWarp").style.display = m === "warp" ? "" : "none"; q("tsCirc").style.display = m === "circle" ? "" : "none"; q("tsCurve").style.display = m === "curve" ? "" : "none"; };
+        const show = () => { const m = q("tsMode").value; q("tsWarp").style.display = m === "warp" ? "" : "none"; q("tsCirc").style.display = m === "circle" ? "" : "none"; q("tsCurve").style.display = m === "curve" ? "" : "none"; q("tsEffRow").style.display = m === "curve" || m === "circle" ? "" : "none"; };
         const pair = (a, b) => { const A = q(a), B = q(b); A.addEventListener("input", () => { B.value = A.value; apply(); }); B.addEventListener("change", () => { A.value = B.value; apply(); }); };
         const keepCurve = p && p.kind === "curve" ? JSON.parse(JSON.stringify(p)) : null;
         function apply() {
@@ -499,9 +533,9 @@
             if (m === "circle") {
               const r = Math.max(10, +q("tsCRn").value || 160);
               if (!wasCircle) { tt.align = "center"; tt.x = Math.round(sb.x + sb.w / 2); tt.y = Math.round(sb.y + r + tt.size); }
-              tt.path = { kind: "circle", r, start: +q("tsCSn").value || 0, side: q("tsCSide").value };
+              tt.path = { kind: "circle", r, start: +q("tsCSn").value || 0, side: q("tsCSide").value, effect: q("tsPE").value, align: q("tsPA").value };
             } else if (m === "curve" && keepCurve) {
-              tt.path = Object.assign({}, keepCurve, { offset: +q("tsPO").value || 0, flip: q("tsPF").checked });
+              tt.path = Object.assign({}, keepCurve, { offset: +q("tsPO").value || 0, flip: q("tsPF").checked, effect: q("tsPE").value, align: q("tsPA").value });
             } else {
               if (wasCircle) { const b0 = box(tt, ctx(y.canvas)); tt.x = b0.x; tt.y = b0.y; tt.align = "left"; }
               tt.path = null;
@@ -512,7 +546,7 @@
           });
         }
         pair("tsWB", "tsWBn"); pair("tsCR", "tsCRn"); pair("tsCS", "tsCSn"); pair("ts3D", "ts3Dn"); pair("ts3A", "ts3An"); pair("ts3S", "ts3Sn");
-        for (const id of ["tsMode", "tsWS", "tsCSide", "tsPO", "tsPF", "ts3", "ts3Auto", "ts3C"]) q(id).addEventListener("change", apply);
+        for (const id of ["tsMode", "tsWS", "tsCSide", "tsPO", "tsPF", "tsPE", "tsPA", "ts3", "ts3Auto", "ts3C"]) q(id).addEventListener("change", apply);
         q("ts3C").addEventListener("input", () => { q("ts3Auto").checked = false; apply(); });
         d.querySelectorAll("[data-tsk]").forEach((c) => c.addEventListener("change", apply));
         show();
@@ -528,7 +562,7 @@
     void store; void $;
   }
 
-  const api = { envOn, WARPS, warpColumn, warpExtent, catmull, circlePoly, arcTable, pointAt, layoutPath, polyOf, simplify, extrudeSteps, wants, scalePath,
+  const api = { envOn, WARPS, warpColumn, warpExtent, catmull, circlePoly, arcTable, pointAt, layoutPath, polyOf, simplify, extrudeSteps, wants, scalePath, PATH_EFFECTS, PATH_ALIGNS, effectMatrix, alignShift, effectOf,
     box, straightBox, draw, install, darker, hit };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCText = api;
