@@ -780,6 +780,7 @@ A full video editor: a preview canvas with layers, editing tools, colour, sound,
 - **Hue curves** — hue vs hue and hue vs saturation. *Where:* the Colour dialog. *Since:* 2.412.0
 - **Scopes** — waveform, RGB parade, vectorscope and histogram. *Where:* the Colour dialog. *Since:* 2.407.0
 - **Colour match** — set a clip's curves to match another clip. *Where:* the Colour dialog. *Since:* 2.415.0
+- **Auto colour** — a clip's white balance and levels set for you (its greys made grey, its blacks and whites full), from a few frames across it; white balance only or levels only; a strength; one clip or every clip. The answer goes into the R / G / B curves, so it can be tweaked. *Where:* the Colour dialog → ✨ Auto colour. *Since:* 3.23.0
 - **What you see is what you get** — the grade is baked into one table the canvas and compile share. *Where:* the canvas
 - **HDR clips tone-mapped** — a phone's HDR video is tone-mapped into the movie. *Where:* the compile. *Since:* 2.417.0
 

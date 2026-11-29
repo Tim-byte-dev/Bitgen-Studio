@@ -12,6 +12,7 @@
 //   GET  /api/clipfx/retimed/:file                       -> its Opus webm      (lib/retimeSound.js, <project>/cache/retime)
 //   POST /api/clipfx/colourmatch {clip: {name, at, fx}, ref: {name, at, fx}, strength}
 //        -> {curves: {r, g, b}, before, after, target}                     2.415.0: 🎯 Colour Match (lib/colourMatch.js)
+//   POST /api/clipfx/autocolour {clip: {name, at: [s], fx}, strength, what} -> {curves, before, after, cast, levels}   3.23.0
 //   POST /api/clipfx/track {name, from, to, x, y, w, h} -> {track, lost, gaps}  2.416.0: a mask tracked (lib/track.js)
 "use strict";
 const fs = require("fs");
@@ -19,6 +20,7 @@ const clipFx = require("../lib/clipFx");
 const stabilise = require("../lib/stabilise");          // 2.413.0
 const retimeSound = require("../lib/retimeSound");      // 2.417.0
 const colourMatch = require("../lib/colourMatch");      // 2.415.0
+const autoColour = require("../lib/autoColour");        // 3.23.0: ✨ auto colour (white balance + levels)
 const tracker = require("../lib/track");                // 2.416.0
 
 function mount(app) {
@@ -67,6 +69,14 @@ function mount(app) {
         return { file: f, at: Math.max(0, +x.at || 0), fx: x.fx || null };
       };
       res.json(Object.assign({ ok: true }, colourMatch.match(side(b.clip, "the clip"), side(b.ref, "the reference"), { strength: b.strength, lut: (n) => clipFx.read(n) })));
+    } catch (e) { fail(res, Object.assign(e, { status: e.status || 400 })); }
+  });
+  app.post("/api/clipfx/autocolour", J, (req, res) => {    // 3.23.0 {clip: {name, at: [s ...], fx}, strength, what}
+    const b = req.body || {}, x = b.clip || {};
+    try {
+      const f = x.name ? require("../lib/asr").findAsset(String(x.name)) : null;
+      if (!f) throw Object.assign(new Error("the clip is not in this project: " + (x.name || "(none)")), { status: 404 });
+      res.json(Object.assign({ ok: true }, autoColour.auto({ file: f, at: x.at, fx: x.fx || null }, { strength: b.strength, what: b.what, lut: (n) => clipFx.read(n) })));
     } catch (e) { fail(res, Object.assign(e, { status: e.status || 400 })); }
   });
   app.post("/api/clipfx/track", J, (req, res) => {

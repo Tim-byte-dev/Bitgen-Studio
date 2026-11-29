@@ -259,6 +259,70 @@
     ctx.setLineDash([]); ctx.beginPath(); ctx.arc(ct.x, ct.y, 3, 0, 7); ctx.stroke(); ctx.restore();
   }
 
+  /* ---------------- 3.23.0: ✨ auto colour - white balance + levels into the R / G / B curves (lib/autoColour.js) */
+  var STILL = /\.(png|jpe?g|webp|bmp|gif|tiff?)$/i;
+  /** a few source seconds across the part of the clip that plays (a picture: its one frame) */
+  function samplesOf(c) {
+    if (STILL.test(String(c.name || ""))) return [0];
+    var L = F().clipLen(c) || 0, out = [];
+    for (var i = 0; i < 5; i++) out.push(+F().srcTime(c, L * (i + 0.5) / 5).toFixed(3));
+    return out;
+  }
+  function autoOne(c, what, k) {
+    return fetch("/api/clipfx/autocolour", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clip: { name: c.name, at: samplesOf(c), fx: c.fx || null }, what: what, strength: k }) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || "HTTP " + r.status); return j; }); })
+      .then(function (j) {
+        c.fx = c.fx || {}; c.fx.grade = c.fx.grade || {};
+        var cu = Object.assign({}, c.fx.grade.curves || {});
+        ["r", "g", "b"].forEach(function (ch) { if (j.curves[ch]) cu[ch] = j.curves[ch]; else delete cu[ch]; });
+        c.fx.grade.curves = cu;
+        var look = c.fx.look, n = F().normalize(c.fx);
+        if (n) { if (look && !n.look) n.look = look; c.fx = n; } else delete c.fx;
+        return j;
+      });
+  }
+  function paintAuto() {
+    var A = $("tcpAuto"); if (!A) return;
+    A.innerHTML = '<div class="fx-row"><select id="tcpAutoWhat" title="What to fix"><option value="both">white balance + levels</option>'
+      + '<option value="balance">white balance only</option><option value="levels">levels only (no colour change)</option></select>'
+      + '<label title="How far to go">strength <input type="range" id="tcpAutoK" min="10" max="100" step="5" value="100" style="width:70px"></label>'
+      + '<button type="button" id="tcpAutoGo" title="Make this clip\'s greys grey and its blacks / whites full - into its R / G / B curves (tweak them; reset to undo)">✨ This clip</button>'
+      + '<button type="button" class="ghost" id="tcpAutoAll" title="The same for every video clip and picture on the timeline, each on its own">✨ Every clip</button></div>'
+      + '<div class="fx-dim" id="tcpAutoMsg"></div>';
+    var sw = function (c) { return '<span class="tcp-sw" style="background:rgb(' + c.map(Math.round).join(",") + ')"></span>'; };
+    var busy = function (on) { $("tcpAutoGo").disabled = on; $("tcpAutoAll").disabled = on; };
+    $("tcpAutoGo").onclick = function () {
+      var me = clip; if (!me) return;
+      if (me.adjust || !me.name) { $("tcpAutoMsg").textContent = "An adjustment layer has no picture of its own - auto colour the clips under it."; return; }
+      busy(true); $("tcpAutoMsg").textContent = "Looking at " + samplesOf(me).length + " frame(s)…";
+      autoOne(me, $("tcpAutoWhat").value, +$("tcpAutoK").value).then(function (j) {
+        if (clip === me) { commit(true); chan = "r"; drawCurve(); } else { TlCanvas.mark(); if (typeof tlSave === "function") tlSave(); }
+        var cast = j.cast.some(function (v) { return Math.abs(v) >= 2; }) ? " · cast taken out R " + (-j.cast[0]) + " G " + (-j.cast[1]) + " B " + (-j.cast[2]) : "";
+        $("tcpAutoMsg").innerHTML = sw(j.before) + " was → " + sw(j.after) + " now" + cast
+          + (j.what !== "levels" && !j.grey ? " · few greys in the picture - balanced gently on the whole picture" : "")
+          + " - the R / G / B curves hold it (tweak them; reset to undo).";
+        if (typeof logLine === "function") logLine("[colour] ✨ auto colour on " + me.name + " (" + j.what + ", " + j.strength + " %)");
+      }).catch(function (e) { $("tcpAutoMsg").textContent = "⚠ " + (e.message || e); }).then(function () { if ($("tcpAutoGo")) busy(false); });
+    };
+    $("tcpAutoAll").onclick = function () {
+      var list = videoClips().map(function (x) { return x.c; }).filter(function (c) { return c.name && !c.adjust; }), what = $("tcpAutoWhat").value, k = +$("tcpAutoK").value, done = 0, bad = [];
+      if (!list.length) return;
+      if (!confirm("Auto colour every clip (" + list.length + ")? Each clip's R / G / B curves are replaced.")) return;
+      busy(true);
+      var next = function (i) {
+        if (i >= list.length) return Promise.resolve();
+        $("tcpAutoMsg").textContent = "Clip " + (i + 1) + " / " + list.length + ": " + list[i].name + "…";
+        return autoOne(list[i], what, k).then(function () { done++; }, function (e) { bad.push(list[i].name + " (" + (e.message || e) + ")"); }).then(function () { return next(i + 1); });
+      };
+      next(0).then(function () {
+        if (clip) { commit(true); drawCurve(); } else { TlCanvas.mark(); if (typeof tlSave === "function") tlSave(); }
+        $("tcpAutoMsg").textContent = done + " clip(s) balanced" + (bad.length ? " · not done: " + bad.join(", ") : "") + ".";
+        if (typeof logLine === "function") logLine("[colour] ✨ auto colour on " + done + " clip(s)");
+      }).then(function () { if ($("tcpAutoGo")) busy(false); });
+    };
+  }
+
   /* ---------------- 2.415.0: 🎯 match */
   function videoClips() {
     var out = [];
@@ -370,6 +434,7 @@
       + '<fieldset class="tcp-hsl"><legend>HSL secondaries <button class="ghost" type="button" id="tcpHslAdd">＋</button></legend><div id="tcpHsl"></div></fieldset>'
       + "</div><div>"
       + '<fieldset><legend>◯ Mask (power window)</legend><div id="tcpMask"></div></fieldset>'
+      + '<fieldset><legend>✨ Auto colour</legend><div id="tcpAuto"></div></fieldset>'
       + '<fieldset><legend>🎯 Match to another clip</legend><div id="tcpMatch"></div></fieldset>'
       + '<fieldset><legend>Scopes <select id="tcpScopeSel"><option value="waveform">waveform</option><option value="parade">RGB parade</option>'
       + '<option value="vectorscope">vectorscope</option><option value="histogram">histogram</option></select></legend>'
@@ -378,7 +443,7 @@
     ["lift", "gamma", "gain"].forEach(wireWheel);
     $("tcpWReset").onclick = function () { delete grade().wheels; commit(true); ["lift", "gamma", "gain"].forEach(function (k) { drawWheel($("tcpW_" + k), { x: 0, y: 0 }); $("tcpL_" + k).value = 0; }); };
     wireCurve(); drawCurve();
-    paintHsl(); paintMatch(); paintMask();
+    paintHsl(); paintAuto(); paintMatch(); paintMask();
     $("tcpHslAdd").onclick = function () { var G = grade(); G.hsl = (G.hsl || []).concat([{ hue: 210, width: 50, shift: 0, sat: 0, lum: 0 }]); paintHsl(); };
     $("tcpScopeSel").value = scope;
     $("tcpScopeSel").onchange = function () { scope = $("tcpScopeSel").value; drawScope(); };

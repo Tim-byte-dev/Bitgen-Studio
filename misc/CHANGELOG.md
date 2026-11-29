@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.23.0** — Timeline Colour: ✨ Auto Colour - White Balance and Levels Set From a Few Frames of the Clip (This Clip or Every Clip; White Balance Only, Levels Only, a Strength), Into the R / G / B Curves You Can Tweak
 - **3.22.0** — Timeline Captions in Other Languages: 🌐 Translate Every Caption With the App's Own Language Model (the Times Stay), Show a Translation or Both Lines (Bilingual), Edit Either, and an .srt Per Language Beside the Movie
 - **3.21.0** — Timeline Captions: Animated Word by Word (Highlight, Karaoke Fill, Pop, Word by Word, One Word at a Time) and 12 Caption Style Presets - Timed to the Speech, the Same on the Canvas and Burned Into the Movie
 - **3.20.0** — Image Editor: 🔁 Pattern - a Shape Repeated Along a Path (Upright or Turned With It), in a Grid or Round a Circle; Number, Start / End, Size First → Last; Right-Click a Layer, the Picture or a Path; a Pattern Layer That Keeps Its Properties

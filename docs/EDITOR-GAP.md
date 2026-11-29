@@ -54,7 +54,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | Wheels, curves, HSL, H/H H/S, scopes, LUTs, looks | all | ✅ | - | 🎨 2.406 - 2.412 |
 | Power windows + tracking | Re, Pr | ✅ | - | 2.416 |
 | Shot match | Re, Pr | ✅ | - | 🎯 Match 2.415 |
-| **Auto colour / auto balance** | Re, Pr, CC | ❌ | S | a one-click white balance + levels from the scopes' data |
+| **Auto colour / auto balance** | Re, Pr, CC | ✅ | S | ✅ **done in 3.23.0** - white balance + levels into the R / G / B curves, one clip or all |
 | **Colour management: OCIO / ACES 2.0, log camera input transforms** | Re, AE (ACES 2.0, Sept 2026) | ❌ | L | the grade is baked into a 33-pt LUT in display space; no working colour space, no camera log IDTs beyond LUTs |
 | HDR delivery (HDR10, HLG) | Re, Pr | ✅ | - | 2.417 |
 | **Node-based grading** | Re | ❌ | L | layers of corrections exist; a node graph does not |
@@ -143,7 +143,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 **Round 1 - quick wins that people see (each S, about two weeks in all)**
 1. ✅ (3.21.0) Animated word-by-word captions + a dozen caption styles.
 2. ✅ (3.22.0) Caption translation + bilingual subtitles (the local LLM), .srt per language.
-3. Auto colour (white balance + levels), one click.
+3. ✅ (3.23.0) Auto colour (white balance + levels), one click.
 4. Per-track compressor / limiter / gate / de-esser; Voice Isolator as a clip effect.
 5. Record voice-over straight onto the timeline.
 6. Stickers / emoji / GIF overlay library (local, searchable).

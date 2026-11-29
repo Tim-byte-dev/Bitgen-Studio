@@ -1078,6 +1078,12 @@ log says which.
 - 🎨 **🎯 Match**: pick another clip on the timeline - this clip's R / G / B curves are set so its tones match that
   clip's frame (each clip's frame at the position marker when it is there, else its middle). Strength 10 .. 100 %.
   The curves are ordinary curves: tweak them, or reset to undo.
+- 🎨 **✨ Auto colour** (3.23.0): **✨ This clip** looks at five frames across the part of the clip that plays and sets
+  its white balance (the greys made grey - the darker and the brighter ones each, so warm shadows / cool highlights come
+  out too) and levels (each channel's darkest and brightest 0.4 % to black and white). Pick *white balance only* or
+  *levels only (no colour change)*, and a strength. A dark scene stays dark (the white point is never pulled below 0.6)
+  and a picture with no greys is balanced gently. **✨ Every clip** does each video clip and picture on its own. The
+  answer lands in the R / G / B curves (the master curve is kept): tweak them, or reset to undo.
 
 ## ✅ Masks + tracking, multi-camera, proxies (2.416.0)
 
