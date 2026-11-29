@@ -440,6 +440,78 @@
       const o = Q.fromMask(Q.areaMask(closed, S.w, S.h, E.cv), S.w, S.h, 0.75, 2);
       once("merge shape components", () => writePath(info, { subs: o.subs.concat(open) })); csel.clear();
     }
+    /* ---------------- 3.24.0: the Move tool and the picker (No tool) pick PATHS too ----------------
+       Tim: "when user picks a move tool or a pick tool in image-editor allow user to select paths as well. when using the
+       pick tool if user double clicks a node then delete it". A click on a path's line (the work path or a saved one -
+       Move / No tool show them all, faintly) picks it - it becomes the Paths panel's path and shows its nodes - and a
+       drag moves it (one undo step). Double-clicking one of its nodes deletes the node (Direct Selection too). A shape
+       layer stays a layer to these tools (the Shape tool F10 / Direct Selection A edit its nodes). */
+    const MOVE_LIKE = ["move", "none"];
+    const movePicked = (info) => !!info && (info.k === "work" || info.k === "saved") && MOVE_LIKE.includes(S.tool);
+    /** every path the Paths panel holds, the picked one first: [{k, e?, name, path}] */
+    function allPaths() {
+      const out = [], t = targetInfo();
+      if (t && (t.k === "work" || t.k === "saved")) out.push(t);
+      if (S.work && !(t && t.k === "work")) out.push({ k: "work", name: "Work Path", path: S.work });
+      (S.paths || []).forEach((e) => { if (!(t && t.k === "saved" && t.e === e)) out.push({ k: "saved", e, name: e.name, path: e.path }); });
+      return out.filter((c) => c.path && c.path.subs && c.path.subs.length);
+    }
+    /** the path whose line (or a node of the picked one) is under (x, y) */
+    function pathUnder(fx, fy) {
+      const t = targetInfo();
+      for (const c of allPaths()) {
+        if (c === t && Q.hitAnchor(c.path, fx, fy, R(), () => false)) return c;
+        const ns = Q.nearestSeg(c.path, fx, fy);
+        if (ns && ns.d <= R()) return c;
+      }
+      return null;
+    }
+    /** the Move tool / No tool pressed at (x, y): a drag handler {move, up} when a path is there, else null (and a
+     *  path they had picked is let go) */
+    function pathPress(e, fx, fy) {
+      if (!S.w) return null;
+      const c = pathUnder(fx, fy);
+      if (!c) { const t = targetInfo(); if (t && (t.k === "work" || t.k === "saved") && MOVE_LIKE.includes(S.tool)) setTarget(null); return null; }
+      const tk = c.k === "work" ? { k: "work" } : { k: "saved", id: c.e.id };
+      if (!S.ptarget || S.ptarget.k !== tk.k || S.ptarget.id !== tk.id) setTarget(tk);
+      const info = targetInfo(); if (!info) return null;
+      const d = { x0: fx, y0: fy, orig: Q.clone(info.path), moved: false, idx: info.path.subs.map((_, k) => k) };
+      say(`${info.name} picked - drag moves it · double-click a node deletes it · Delete removes the path`);
+      begin();
+      return {
+        move(ev, x, y) {
+          const i = targetInfo(); if (!i) return;
+          let dx = x - d.x0, dy = y - d.y0; if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+          d.moved = d.moved || Math.hypot(dx, dy) > 0.5;
+          if (d.moved) { writePath(i, Q.moveSubs(d.orig, d.idx, dx, dy)); redraw(i); }
+        },
+        up() { if (!d.moved) { live = null; E.drawOverlay(); return; } commit("move path"); },
+      };
+    }
+    /** a double-click: a node of the picked path is deleted (Move, No tool, Direct Selection) - true when it was */
+    function pathDbl(e, fx, fy) {
+      if (!S.w || !(MOVE_LIKE.includes(S.tool) || S.tool === "directsel")) return false;
+      const info = targetInfo(); if (!info || (MOVE_LIKE.includes(S.tool) && !movePicked(info))) return false;
+      const h = Q.hitAnchor(info.path, fx, fy, R() * 1.3, () => false);
+      if (!h || h.part !== "anchor") return false;
+      if (live) cancel();                                  // the press before the double-click started a step that moved nothing
+      const ok = once("delete node", () => { writePath(info, Q.removeAnchor(info.path, h.s, h.i)); });
+      if (ok) { asel.clear(); redraw(info); say(`node deleted - ${info.path.subs.reduce((n, sub) => n + sub.pts.length, 0)} left on ${info.name}`); }
+      return ok;
+    }
+    E.pathPress = pathPress; E.pathDbl = pathDbl;
+    /** keys on a path picked with Move / No tool: arrows nudge it (Shift ×10), Esc lets it go, Delete removes it */
+    E.pathKey = (e) => {
+      const info = targetInfo(); if (!movePicked(info) || e.ctrlKey || e.metaKey || e.altKey) return false;
+      const k = e.key;
+      if (/^Arrow/.test(k)) {
+        const n = e.shiftKey ? 10 : 1, dx = k === "ArrowLeft" ? -n : k === "ArrowRight" ? n : 0, dy = k === "ArrowUp" ? -n : k === "ArrowDown" ? n : 0;
+        once("nudge path", () => writePath(info, Q.moveSubs(info.path, info.path.subs.map((_, i) => i), dx, dy))); redraw(info); return true;
+      }
+      if (k === "Escape") { setTarget(null); return true; }
+      return pathKeys(e);
+    };
+
     /** the keys every path tool shares: Delete, arrows, Esc */
     function pathKeys(e) {
       const info = targetInfo(); if (!info) return false;
@@ -448,7 +520,7 @@
       if (k === "Delete" || k === "Backspace") {
         if (S.tool === "pathsel" && csel.size) { once("delete components", () => { const p = Q.clone(info.path); [...csel].sort((a, b) => b - a).forEach((s) => p.subs.splice(s, 1)); writePath(info, p); }); csel.clear(); return true; }
         if (asel.size) { once("delete anchor points", () => { let p = info.path; picked().sort((a, b) => b[0] - a[0] || b[1] - a[1]).forEach(([s, i]) => { p = Q.removeAnchor(p, s, i); }); writePath(info, p); }); asel.clear(); return true; }
-        if (S.tool === "pathsel" || S.tool === "directsel") { once("delete path", () => writePath(info, Q.empty())); return true; }
+        if (S.tool === "pathsel" || S.tool === "directsel" || movePicked(info)) { once("delete path", () => writePath(info, Q.empty())); if (movePicked(info)) setTarget(null); return true; }
         return false;
       }
       if (/^Arrow/.test(k) && (asel.size || csel.size)) {
@@ -549,7 +621,12 @@
     E.overlayHooks.push((g, px) => {
       if (!S.w) return;
       const info = targetInfo();
-      const pathTool = PEN_TOOLS.includes(S.tool);
+      const pathTool = PEN_TOOLS.includes(S.tool) || movePicked(info);    // 3.24.0: + a path picked with Move / No tool
+      if (MOVE_LIKE.includes(S.tool)) {                                    // 3.24.0: every path, faintly, so it can be clicked
+        g.save(); g.lineWidth = px; g.setLineDash([4 * px, 3 * px]); g.strokeStyle = "rgba(38,128,235,.55)";
+        for (const c of allPaths()) if (!(info && c.path === info.path)) { g.beginPath(); Q.traceAll(g, c.path); g.stroke(); }
+        g.restore();
+      }
       if (info && info.path.subs.length && (pathTool || S.ptarget)) {
         const p = info.path;
         g.lineWidth = 1.25 * px; g.strokeStyle = "#2680eb"; g.setLineDash([]);

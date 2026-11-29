@@ -91,11 +91,13 @@
     }
 
     /* ---- NO TOOL: hover, click, the dashed selection box */
-    let box = null;
+    let box = null, pathDrag = null;     // 3.24.0: a path picked here drags through pcpen.js pathPress
     E.tools.none = {
       id: "none", name: "No tool", cursor: "default",
       options: () => '<span class="tn">No tool</span><span class="sep"></span><span style="color:var(--pc-dim)">click an object to pick it (Shift / Ctrl adds) · drag a box: left to right = what is wholly inside, right to left = what it touches · Del deletes what is picked · a tool letter (V, M, B…) picks a tool</span>',
       down(e, x, y) {
+        pathDrag = !e.shiftKey && !e.ctrlKey && !e.metaKey && E.pathPress ? E.pathPress(e, x, y) : null;
+        if (pathDrag) { box = null; return true; }
         const add = e.shiftKey || e.ctrlKey || e.metaKey, i = x >= 0 && y >= 0 && x < S.w && y < S.h ? E.layerAt(Math.floor(x), Math.floor(y)) : -1, L = i >= 0 ? S.layers[i] : null;
         if (L && pickable(L)) {
           if (add) toggle(L); else { if (!has(L)) S.picks = []; E.setActive(i); S.objSel = true; repaint(); }
@@ -104,8 +106,9 @@
         box = { x0: x, y0: y, x1: x, y1: y, add, before: add ? list().map((l) => l.id) : [] };
         return true;
       },
-      move(e, x, y) { if (!box) return; box.x1 = x; box.y1 = y; E.drawOverlay(); },
+      move(e, x, y) { if (pathDrag) { pathDrag.move(e, x, y); return; } if (!box) return; box.x1 = x; box.y1 = y; E.drawOverlay(); },
       up(e, x, y) {
+        if (pathDrag) { const d = pathDrag; pathDrag = null; d.up(e, x, y); return; }
         if (!box) return; const b = box; box = null; b.x1 = x; b.y1 = y;
         const R = norm(b);
         if (R.w < 3 && R.h < 3) { if (!b.add) { S.picks = []; S.objSel = false; } repaint(); return; }   // a click on nothing: nothing picked

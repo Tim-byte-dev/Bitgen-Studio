@@ -79,7 +79,37 @@
     outer.visible = c.hidden ? false : true;
     pieceVis(r); moveVis(r);
     apply(r); if (st.sel === c.id) select(c.id, true); else changed("put");
+    r.seen = seenCheck(r, !old);      // 3.24.0: what it draws, checked - and the view turned to it when it is not in sight
     return r;
+  }
+  /* 3.24.0 (Tim: "daz horse 3 shows in the library, it adds in the explorer but doesn't show in the viewport of sketcher"):
+     a character in the scene that draws nothing used to say nothing. Its drawn box (posed - three's skinned bounds) is
+     measured: nothing to draw / not a number / far too small or big -> said (and kept in rig.seen for the DAZ Explorer);
+     a NEW character outside the view -> the view framed on it. */
+  function seenCheck(r, isNew) {
+    const v = V(), T = r.T; if (!v || !T) return null;
+    const B = new T.Box3(); let tris = 0, bad = 0;
+    for (const m of r.meshes) {
+      const pa = m.geometry && m.geometry.attributes && m.geometry.attributes.position; if (!pa) continue;
+      tris += (m.geometry.index ? m.geometry.index.count : pa.count) / 3;
+      for (let i = 0; i < Math.min(pa.count, 4000); i++) if (!Number.isFinite(pa.getX(i)) || !Number.isFinite(pa.getY(i)) || !Number.isFinite(pa.getZ(i))) { bad++; break; }
+      try { if (m.isSkinnedMesh && m.computeBoundingBox) { m.computeBoundingBox(); B.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); } else B.expandByObject(m); } catch (e) { bad++; }
+    }
+    const ok = !B.isEmpty() && [B.min.x, B.min.y, B.min.z, B.max.x, B.max.y, B.max.z].every(Number.isFinite);
+    const size = ok ? [B.max.x - B.min.x, B.max.y - B.min.y, B.max.z - B.min.z] : [0, 0, 0], big = Math.max(...size);
+    let why = "";
+    if (!r.meshes.length || !tris) why = "it has no surface to draw (no mesh in " + r.model + ")";
+    else if (bad || !ok) why = "its shape is not a number (a broken dial or bone) - nothing can be drawn";
+    else if (big < 0.02) why = "it is only " + Math.round(big * 1000) + " mm across";
+    else if (big > 200) why = "it is " + Math.round(big) + " m across - its units look wrong";
+    const res = { ok: !why, why, tris: Math.round(tris), size: size.map((x) => Math.round(x * 100) / 100), min: ok ? B.min.toArray() : null, max: ok ? B.max.toArray() : null };
+    if (why) { if (root.console) console.warn("[daz] " + r.name + ": " + why, res); }
+    else if (isNew && v.screen && v.frameBox) {
+      const c = [(B.min.x + B.max.x) / 2, (B.min.y + B.max.y) / 2, (B.min.z + B.max.z) / 2], sp = v.screen(c), rc = v.canvas.getBoundingClientRect();
+      const off = !sp || !sp.every(Number.isFinite) || sp[2] > 1 || sp[0] < 0 || sp[1] < 0 || sp[0] > rc.width || sp[1] > rc.height;
+      if (off) { try { v.frameBox({ min: B.min.toArray(), max: B.max.toArray() }); res.framed = true; } catch (e) { /* the view stays */ } }
+    }
+    return res;
   }
   function remove(id) { const r = rigs.get(id); if (!r) return; if (st.motion && st.motion.id === id) motionOff(); if (r.box) r.box.parent && r.box.parent.remove(r.box); r.outer.parent && r.outer.parent.remove(r.outer); rigs.delete(id); if (st.sel === id) st.sel = ""; changed("remove"); }
   function clear() { for (const id of [...rigs.keys()]) remove(id); }

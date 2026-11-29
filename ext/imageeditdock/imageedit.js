@@ -1806,6 +1806,9 @@
         case "brush": S.drag = { selBrush: true, erase: e.altKey, before: Uint8Array.from(S.sel) }; selBrushAt(fx, fy, e.altKey); stage.setPointerCapture(e.pointerId); return;
         case "paint": case "erase": beginStroke(e, fx, fy); return;
         case "move": {
+          // 3.24.0: a path's line under the pointer - the Move tool picks the path and drags it (pcpen.js pathPress)
+          const ph = !e.ctrlKey && !e.metaKey && E.pathPress ? E.pathPress(e, fx, fy) : null;
+          if (ph) { S.drag = { ext: ph }; stage.setPointerCapture(e.pointerId); return; }
           if (S.autoSelect || e.ctrlKey || e.metaKey) { const i = layerAt(x, y); if (i >= 0 && i !== S.active) setActive(i); }
           const many = !e.ctrlKey && !e.metaKey && E.multiMove ? E.multiMove(fx, fy) : null;   // 2.474.0: several picked (pcmultisel.js) - they move together
           if (many && many.length > 1) { S.drag = { moveSet: true, multi: many, x0: fx, y0: fy, before: snapStruct(), list: [], last: [0, 0] }; stage.setPointerCapture(e.pointerId); return; }
@@ -1916,6 +1919,7 @@
     stage.addEventListener("dblclick", (e) => {
       if (S.tool === "poly" && S.pts.length >= 3) { closePoly(); return; }
       if (S.tool === "lasso" && S.lassoOpen && S.pts.length >= 3) { closeLasso(); return; }   // 2.830.0
+      if (E.pathDbl) { const [px0, py0] = pos(e); if (E.pathDbl(e, px0, py0)) return; }   // 3.24.0: a node of the picked path deleted (pcpen.js)
       const T = E.tools[S.tool]; if (T && T.dblclick) { const [fx, fy] = pos(e); T.dblclick(e, fx, fy); }
     });
     stage.addEventListener("wheel", (e) => {
@@ -2135,6 +2139,7 @@
       // the tool in charge first (Enter / Esc on a crop, a transform, a text), then the shortcuts (pcui), then the core
       const T = E.tools[S.tool];
       if (T && T.key && T.key(e) === true) { e.preventDefault(); e.stopPropagation(); return; }
+      if (E.pathKey && E.pathKey(e) === true) { e.preventDefault(); e.stopPropagation(); return; }   // 3.24.0: a path picked with Move / No tool (pcpen.js)
       if (E.ui.key && E.ui.key(e) === true) { e.preventDefault(); e.stopPropagation(); return; }
       let done = true;
       if (c && k === "z" && !e.shiftKey && !e.altKey) undo();

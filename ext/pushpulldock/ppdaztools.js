@@ -390,9 +390,13 @@
         custom: c.custom || [], paint: c.paint || null, face: c.face && c.face.picture ? { picture: c.face.picture, where: c.face.where, head: c.face.head !== false } : null });
       c.last = j.model; c.inScene = true; c.warn = (j.info.warnings || []).slice(0, 6); keep();
       const mu = j.info.muscles || {};
-      try { if (sceneV() && root.H3DazScene) { await root.H3DazScene.put(c); root.H3DazScene.select(c.id); } } catch (e) { say("⚠ " + e.message); }
+      let seen = null;
+      try { if (sceneV() && root.H3DazScene) { seen = (await root.H3DazScene.put(c)).seen; root.H3DazScene.select(c.id); } } catch (e) { say("⚠ " + e.message); }
+      // 3.24.0: a character that draws nothing says why (and how big it is when it does) - its build's own warnings first
+      if (seen && !seen.ok) { say("⚠ " + c.name + " is in the scene but cannot be seen: " + seen.why + (j.info.warnings.length ? " · " + j.info.warnings.slice(0, 3).join("; ") : "") + " · skin: " + (j.info.skin || "?") + ", " + ((j.info.mesh || {}).triangles || 0) + " triangles"); st.busy = false; tree(); return; }
       const fs0 = j.info.face && (j.info.face.face || j.info.face), hw = fs0 && fs0.chin_scale != null ? " · 🙂 head: width ×" + (fs0.head_width || 1) + ", top ×" + (fs0.head_top || 1) + ", chin ×" + fs0.chin_scale : "";   // 2.988.0
-      say("✔ " + j.model + hw + " - " + j.info.pieces.length + " piece(s), " + j.info.bones + " bones" + (mu.kind === "jcm" ? ", 💪 " + mu.shapes + " JCMs" : mu.kind === "flex" ? ", 💪 our flex" : "") + (j.info.warnings.length ? " · ⚠ " + j.info.warnings.slice(0, 2).join("; ") : ""));
+      const sz = seen && seen.ok ? " · 📏 " + seen.size.join(" × ") + " m" + (seen.framed ? " (the view turned to it)" : "") : "";   // 3.24.0
+      say("✔ " + j.model + hw + sz + " - " + j.info.pieces.length + " piece(s), " + j.info.bones + " bones" + (j.info.skin === "local" ? " (TriAx weights)" : j.info.skin === "none" ? " (no skin weights - it will not pose)" : "") + (mu.kind === "jcm" ? ", 💪 " + mu.shapes + " JCMs" : mu.kind === "flex" ? ", 💪 our flex" : "") + (j.info.warnings.length ? " · ⚠ " + j.info.warnings.slice(0, 2).join("; ") : ""));
     } catch (e) { say("⚠ " + e.message); }
     st.busy = false; tree();
   }

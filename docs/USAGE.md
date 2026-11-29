@@ -1652,7 +1652,11 @@ the Sketcher.
    registry), so a library such as `D:\daz3d\Content` is found, and ADDS what it finds to your list - then 💾 Save. Every top
    folder of a library is read - **Animals** (Daz Horse 3 …), Vehicles, Architecture and the rest, not only People, Props and
    Environments; an animal's own load file (`Animals/<product>/<name>.duf`) is listed under 🧍 Figures. Light, render, camera
-   and shader presets are left out.
+   and shader presets are left out. (3.24.0) Figures whose skin is **TriAx**-weighted (Genesis 3 / 8, and animals made the
+   same way such as Daz Horse 3) pose with their own weights (before, all of them hung on one bone). When a character is in
+   the scene but cannot be seen, the status line says why (no surface bitGen can read, a broken shape dial, far too small
+   or big - with its skin kind and triangle count); when it can, it gives its size (📏 2.3 × 0.7 × 1.9 m), and a new
+   character out of sight turns the view to it.
 2. **Pick a figure or a character** (🧍 Figures / 🎭 Characters - thumbnails as in Daz). A character brings its own dial
    settings.
 3. **Shape dials** - search (height, nose, ...) and drag; they are kept in the model as shape keys too.
@@ -3480,7 +3484,12 @@ anchor: new handles; drag a handle: a cusp). **A** - **Path Selection**
 (whole components: drag moves, Alt-drag copies, Delete removes, their
 operation, ⧉ **Merge Components**, ⟳ **Transform…**) and **Direct Selection**
 (anchors and handles, Shift adds, a box picks several, arrows nudge, Delete
-removes, Corner / Smooth). **U** - the Shape tool and the new **Custom Shape**
+removes, Corner / Smooth). (3.24.0) The **Move** tool (V) and **No tool** pick
+paths too: while either is on, every path is drawn faintly; a click on a path's
+line picks it (it shows its nodes), a drag moves it (one undo step), arrows nudge
+(Shift ×10), Esc lets go, Delete removes it, and a **double-click on a node
+deletes the node** - with Direct Selection too. A click away from the paths
+moves the layer as before. **U** - the Shape tool and the new **Custom Shape**
 tool (heart, star, burst, arrow, chevron, plus, cross, check, lightning, speech
 bubble, drop, moon, house, cloud, ring, frame - and yours: **Edit ▸ Define
 Custom Shape…** saves the picked path).
