@@ -1806,6 +1806,11 @@
         case "brush": S.drag = { selBrush: true, erase: e.altKey, before: Uint8Array.from(S.sel) }; selBrushAt(fx, fy, e.altKey); stage.setPointerCapture(e.pointerId); return;
         case "paint": case "erase": beginStroke(e, fx, fy); return;
         case "move": {
+          // 3.25.0: the active layer pressed where it sits ON a path (a text on it, a pattern along it) slides along the path - before
+          // the path itself is picked (the object lies on its line) - pconpath.js
+          const A0 = !e.ctrlKey && !e.metaKey && !S.autoSelect ? layer() : null;
+          const oh0 = A0 && E.onPathPress && !(A0.locks && (A0.locks.pos || A0.locks.all)) ? E.onPathPress(e, fx, fy, A0) : null;
+          if (oh0) { S.drag = { ext: oh0 }; stage.setPointerCapture(e.pointerId); return; }
           // 3.24.0: a path's line under the pointer - the Move tool picks the path and drags it (pcpen.js pathPress)
           const ph = !e.ctrlKey && !e.metaKey && E.pathPress ? E.pathPress(e, fx, fy) : null;
           if (ph) { S.drag = { ext: ph }; stage.setPointerCapture(e.pointerId); return; }
@@ -1814,6 +1819,9 @@
           if (many && many.length > 1) { S.drag = { moveSet: true, multi: many, x0: fx, y0: fy, before: snapStruct(), list: [], last: [0, 0] }; stage.setPointerCapture(e.pointerId); return; }
           const A = layer(); if (!A) return;
           if (A.locks && (A.locks.pos || A.locks.all)) return say("the layer's position is locked");
+          // 3.25.0: an object on a path (a text on it, a pattern along it) pressed and dragged slides ALONG the path (pconpath.js)
+          const oh = E.onPathPress ? E.onPathPress(e, fx, fy, A) : null;
+          if (oh) { S.drag = { ext: oh }; stage.setPointerCapture(e.pointerId); return; }
           if (A.type === "adjust" || (A.type === "fill" && !A.mask)) return say(`a ${A.type} layer covers the whole picture - nothing to move`);
           if (A.type !== "pixel") {                      // text / shape / group / fill (its mask): live settings, one step
             S.drag = { moveSet: true, x0: fx, y0: fy, before: snapStruct(), list: [], last: [0, 0] };
@@ -3068,6 +3076,7 @@
     if (win.PCTunnel && win.PCTunnel.install) win.PCTunnel.install(E);   // 3.16.0: Layer ▸ 🕳 Text Tunnel Tool / From Shape - 3D tunnel typography (pctunnel.js)
     if (win.PCMosaic && win.PCMosaic.install) win.PCMosaic.install(E);   // 3.18.0: Image ▸ 🧩 Photo Mosaic… - a folder of pictures as the tiles (pcmosaic.js)
     if (win.PCRepeat && win.PCRepeat.install) win.PCRepeat.install(E);   // 3.20.0: 🔁 Pattern (Repeat the Shape)… - along a path, a grid, a circle (pcrepeat.js)   // 3.18.0: Image ▸ 🧩 Photo Mosaic… - a folder of pictures as the tiles (pcmosaic.js)
+    if (win.PCOnPath && win.PCOnPath.install) win.PCOnPath.install(E);   // 3.25.0: ↝ Add Text / Layer to Path, slide along it (pconpath.js)
     if (win.PCLayerScene && win.PCLayerScene.install) win.PCLayerScene.install(E);   // 3.14.0: Layer ▸ 🏞 Scene in Layers… - a scene made as separate layers (pclayerscene.js)
     if (win.PCBlendAi && win.PCBlendAi.install) win.PCBlendAi.install(E);   // 2.855.0: 🟧 ✨ Model with AI + 🧰 Blender tools (the Blender skills, lib/blendSkills.js)
     if (win.PCSketchTools && win.PCSketchTools.install) win.PCSketchTools.install(E);   // 2.462.0: sketch layers (a CAD sketch: constraints + dimensions)

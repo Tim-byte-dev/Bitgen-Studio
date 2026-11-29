@@ -130,6 +130,12 @@
     const asc = size * 0.72, desc = size * 0.22;
     return align === "ascender" ? asc : align === "descender" ? -desc : align === "center" ? (asc - desc) / 2 : 0;
   }
+  /** 3.25.0: a path text's pattern settings made safe {count 1..200, end -100..100 %, scale0 / scale1 1..1000 %} | null */
+  function patOf(p) {
+    const q = p && p.pat; if (!q || typeof q !== "object") return null;
+    const n = (v, lo, hi, d) => { const x = Number(v); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; };
+    return { count: Math.round(n(q.count, 1, 200, 1)), end: n(q.end, -100, 100, 100), scale0: n(q.scale0, 1, 1000, 100), scale1: n(q.scale1, 1, 1000, 100) };
+  }
   /** a text's path as a polyline in picture px (null = none) */
   function polyOf(t) {
     const p = t && t.path; if (!p) return null;
@@ -209,12 +215,25 @@
     const tab = arcTable(poly), m = measurer(t, g), chars = Array.from(strOf(t).replace(/\n/g, " "));
     const widths = chars.map((c) => m(c)); m.done();
     const circle = t.path.kind === "circle";
-    const places = layoutPath(widths, tab, { offset: circle ? 0 : (t.path.offset || 0), align: circle ? "center" : t.align, closed: circle });
+    let places = layoutPath(widths, tab, { offset: circle ? 0 : (t.path.offset || 0), align: circle ? "center" : t.align, closed: circle });
+    // 3.25.0: the text as a PATTERN along its path (pconpath.js - Number, From / To %, Size first -> last): copy k starts at
+    // From + (To - From) k / (n - 1) %, its letters k-sized; the copies' letters follow one another in `chars`
+    const pat = circle ? null : patOf(t.path);
+    let allChars = chars;
+    if (pat && (pat.count > 1 || pat.scale0 !== 100)) {
+      places = []; allChars = [];
+      for (let k = 0; k < pat.count; k++) {
+        const sk = (pat.count <= 1 ? pat.scale0 : pat.scale0 + (pat.scale1 - pat.scale0) * k / (pat.count - 1)) / 100;
+        const off = pat.count <= 1 ? (t.path.offset || 0) : (t.path.offset || 0) + (pat.end - (t.path.offset || 0)) * k / (pat.count - 1);
+        layoutPath(widths.map((w) => w * sk), tab, { offset: off, align: t.align, closed: false }).forEach((p) => { p.i += allChars.length; p.k = sk; places.push(p); });
+        allChars = allChars.concat(chars);
+      }
+    }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const q of poly) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
     const mid = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, eff = effectOf(t.path), dy = alignShift(t.path.align, t.size);
-    for (const p of places) p.m = effectMatrix(eff, p.a, p.x, p.y, mid.x, mid.y);
-    return { places, chars, tab, mid, eff, dy };
+    for (const p of places) { p.m = effectMatrix(eff, p.a, p.x, p.y, mid.x, mid.y); if (p.k && p.k !== 1) p.m = p.m.map((v) => v * p.k); }
+    return { places, chars: allChars, tab, mid, eff, dy };
   }
   /** the box a text covers in picture px (path, warp, vertical, 3D included) */
   function box(t, g) {
@@ -563,7 +582,7 @@
   }
 
   const api = { envOn, WARPS, warpColumn, warpExtent, catmull, circlePoly, arcTable, pointAt, layoutPath, polyOf, simplify, extrudeSteps, wants, scalePath, PATH_EFFECTS, PATH_ALIGNS, effectMatrix, alignShift, effectOf,
-    box, straightBox, draw, install, darker, hit };
+    box, straightBox, draw, install, darker, hit, patOf, pathPlaces };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCText = api;
 })(typeof window !== "undefined" ? window : globalThis);

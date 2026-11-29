@@ -1310,6 +1310,26 @@ The Pattern properties (the picture shows the result while you change them):
 - **Hide the original** and **Hide the path's layer**.
 
 **🔁 Make the pattern** makes a "🔁 Pattern of …" layer above the shape (one undo). It keeps its properties: pick it and choose 🔁 Pattern again to change it. It is drawn again from the shape and the path as they are then.
+## ↝ On a path: a text or a layer put on a path, dragged along it (the image editor, 3.25.0)
+
+1. Draw the path: the Pen (P) makes the Work Path (save it in the Paths panel if you like), or draw a line, curve or outline
+   with the shape tools.
+2. Right-click the text or the layer (in the Layers panel or on the picture) ▸ **↝ Add Text to Path** (a text) or
+   **↝ Add Layer to Path** (any layer - a text too, as a picture). They are also under **Layer**.
+3. **Click the path.** While you choose, every path is shown (the one under the pointer in orange); a click elsewhere does
+   nothing; **Esc** cancels.
+   - A **text**: its letters follow the path from its start (its Effect, Align and ⇅ Flip are on the Type on a Path tool's
+     bar as before).
+   - A **layer**: a "🔁 Pattern of …" layer with one copy at the start of the path, turned with it; the original is hidden.
+4. **Drag it along the path** with the **Move** tool (V): press on the text or the copy and drag - it slides along the path
+   (the nearest point of the path follows the pointer). Let go and that is its new **start** (one undo step; the copies keep
+   their spacing). **Alt**-drag moves a text the old way (with its path).
+5. **Properties ▸ ↝ On the path** - the pattern properties:
+   - a text: **Number** (how many times it runs along the path), **From / To %** (where the first and the last copy start),
+     **Size** first → last %, **⇅ Flip**, **✕ Off the path** (straight again).
+   - a layer: **Type** (Path - upright, To path - turned, Rectangular, Circular), **Number**, **From / To %**, **Turn**,
+     **Size** first → last %, **⚙ All settings…** (the full 🔁 Pattern dialog).
+
 ## 🧩 Ming layered design - a design made as separate layers (the image editor, 3.9.0; in ComfyUI since 3.12.0)
 
 The image editor's **Layer ▸ 🧩 Ming Layered Design…** asks for your layers and makes a design from them, each layer a separate

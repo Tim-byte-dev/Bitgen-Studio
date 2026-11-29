@@ -62,12 +62,30 @@
     const whole = tabs.length === 1 && tabs[0].closed && a <= 0 && b >= T;
     const out = [];
     for (let i = 0; i < n; i++) {
-      let s = n === 1 ? (a + b) / 2 : whole ? a + (b - a) * i / n : a + (b - a) * i / (n - 1);
+      let s = n === 1 ? a : whole ? a + (b - a) * i / n : a + (b - a) * i / (n - 1);
       let k = 0; while (k < tabs.length - 1 && s > tabs[k].total) { s -= tabs[k].total; k++; }
       const p = pointOn(tabs[k], s), turned = o.type === "topath";
       out.push({ x: p.x, y: p.y, rot: (turned ? p.a : 0) + o.turn * Math.PI / 180, s: scaleAt(o, i, n) });
     }
     return out;
+  }
+  /** 3.25.0: the point of the path(s) nearest (x, y) -> {s (arc length along them all, one after another), T (their whole
+   *  length), pct (s / T in %), d (how far away)} | null - dragging an object along its path (pconpath.js) */
+  function project(polys, x, y) {
+    const tabs = (polys || []).filter((p) => p && p.pts && p.pts.length >= 2).map((p) => polyLen(p.pts));
+    const T = tabs.reduce((s, t) => s + t.total, 0); if (!(T > 0)) return null;
+    let best = null, base = 0;
+    for (const t of tabs) {
+      const P = t.pts;
+      for (let i = 1; i < P.length; i++) {
+        const ax = P[i - 1][0], ay = P[i - 1][1], dx = P[i][0] - ax, dy = P[i][1] - ay, L2 = dx * dx + dy * dy;
+        const u = L2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2)) : 0;
+        const d = Math.hypot(x - (ax + dx * u), y - (ay + dy * u));
+        if (!best || d < best.d) best = { d, s: base + t.len[i - 1] + Math.sqrt(L2) * u };
+      }
+      base += t.total;
+    }
+    return { s: best.s, T, pct: best.s / T * 100, d: best.d };
   }
   /** a grid: the first copy where the shape is (its middle cx, cy; its size w x h) */
   function gridPlaces(o, cx, cy, w, h) {
@@ -93,7 +111,7 @@
     if (o.type === "circle") return circlePlaces(o, o.cx == null ? W / 2 : o.cx, o.cy == null ? H / 2 : o.cy);
     return along(polys, o);
   }
-  const pure = { TYPES, clean, polyLen, pointOn, along, gridPlaces, circlePlaces, places, scaleAt };
+  const pure = { TYPES, clean, polyLen, pointOn, along, project, gridPlaces, circlePlaces, places, scaleAt };
 
   /* ================================ the editor ================================ */
   function install(E) {
@@ -234,7 +252,7 @@
     E.ui.layerCtxItems = (E.ui.layerCtxItems || []).concat(["layer.repeatpat"]);
     E.ui.stageCtxItems = (E.ui.stageCtxItems || []).concat(["layer.repeatpat"]);
     E.ui.pathCtxItems = (E.ui.pathCtxItems || []).concat(["path.repeatpat"]);
-    E.repeat = { dialog, make, render, pathList, guess, polysOf };
+    E.repeat = { dialog, make, render, pathList, guess, polysOf, pathOf };
   }
 
   const PCRepeat = Object.assign({ install }, pure);
