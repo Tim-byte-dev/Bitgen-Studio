@@ -207,6 +207,7 @@ function mount(app) {
   require("./synth").mount(app);        // 2.953.0: the 🎹 Synth station - its samples library, the loop / a take into the project
   require("./singVoice").mount(app);    // 2.965.0: 🎤 Sing it in my voice - the Synth tab's singing voice conversion + ✂ separation
   require("./screenCap").mount(app);    // 2.367.0: the left dock's 📷 screenshot / ⏺ screen recording -> the gallery
+  require("./voRec").mount(app);        // 3.27.0: 🎙 voice-over takes recorded onto the timeline (lib/voRec.js; the chunks are screenCap's)
   require("./vrWorld").mount(app);      // 2.368.0: 🥽 VR World - a performer inside a 360 / 180 picture (vr_world_worker.py)
   require("./karaoke").mount(app);      // 2.373.0: the video docker's 🎤 Karaoke overlays + a song's lyrics file (lib/karaoke.js)
   require("./recycleBin").mount(app);   // 2.374.0: the left dock's 🗑 Recycle bin dialog + ↺ Reset project (lib/recycleBin, lib/projects)

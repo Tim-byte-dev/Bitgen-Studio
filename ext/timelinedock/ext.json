@@ -39,6 +39,7 @@
     "targets.js",
     "nest.js",
     "mixer.js",
+    "vorec.js",
     "proxy.js",
     "multicam.js",
     "mogrt.js",

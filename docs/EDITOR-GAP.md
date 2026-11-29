@@ -41,7 +41,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | Speed ramps, optical-flow slow motion | all | ✅ | - | 🎬 Speed |
 | **Frame interpolation (AI, RIFE-class)** | Re, CC | 🟡 | S | optical-flow blend exists; an AI interpolator (RIFE / DLSS frame gen 2.504) not on the timeline as a clip option |
 | AI extend a clip / B-roll / new take | Pr (Generative Extend) | ✅ | - | 🤖 2.420 - local, no credits |
-| **Voice-over record on the timeline** | Pr, Re | 🟡 | S | the Edit Booth looper's ⏺ Rec → send to the timeline (2.955); no one-button "record at the playhead while the picture plays" |
+| **Voice-over record on the timeline** | Pr, Re | ✅ | S | ✅ **done in 3.27.0** - 🎙 on the menu bar / a Mixer strip: pre-roll, punch in / out, latency, stacked takes |
 | **Media management: bins, ratings, tags, smart bins** | Pr, Re | 🟡 | M | Assets dock sorts by type; no ratings / tags / smart collections |
 | **AI search of media by content** (IntelliSearch, Media Intelligence) | Re, Pr | ❌ | M | the vision LLM already describes pictures - index every clip, search by words |
 | AI assistant that does project tasks | Pr, AE (AI Assistant, Nov 2026) | 🟡 | M | the LLM chat drives prompts / scene boards; not "do this to my timeline" |
@@ -145,7 +145,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 2. ✅ (3.22.0) Caption translation + bilingual subtitles (the local LLM), .srt per language.
 3. ✅ (3.23.0) Auto colour (white balance + levels), one click.
 4. ✅ (3.26.0) Per-track compressor / limiter / gate / de-esser; Voice Isolator as a clip effect.
-5. Record voice-over straight onto the timeline.
+5. ✅ (3.27.0) Record voice-over straight onto the timeline.
 6. Stickers / emoji / GIF overlay library (local, searchable).
 7. AI frame interpolation as a Speed option; Content Credentials on export.
 

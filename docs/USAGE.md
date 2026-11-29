@@ -1079,6 +1079,20 @@ log says which.
   ceiling), in that order, on the track's own bus (its clips mixed first). **Preset…**: Voice, Podcast, Music bed, Loud &
   tight, Limiter only, Off. The compressor and the limiter are heard while the canvas plays; the gate and the de-esser in
   the movie. A lit ⚡ shows a track that has them.
+- **🎙 Voice-over** (3.27.0; 🎙 on the timeline's menu bar, or 🎙 on a sound track's strip in the 🎚 Mixer to record onto
+  that track) records the microphone straight onto the timeline while it plays. Put the position marker where the voice
+  starts, press **⏺ Record**; the timeline plays from the **pre-roll** (2 s before, a count in the dialog) so you come in
+  on time - speak when it reaches 0. **■ Stop**, **Space** or **Esc** keeps the take, **🗑 Discard** throws it away. The
+  take (a mono 48 kHz WAV in the project's Assets) lands where you started, the marker goes back there so ▶ plays it.
+  **Input** picks the microphone and shows its level (keep it out of the red; a take that clipped or is silent says so).
+  **Track**: the VO track (made the first time), a new track, or any sound track - a take that would land on a clip
+  already there goes on a new track under it (VO 2, VO 3 ...), so takes stack and nothing is overwritten; mute or delete
+  the ones you don't want. **Punch in / out** records only between the in / out marks and stops by itself at the out
+  mark. **Play the timeline while recording** (use headphones, or the microphone hears it too) and **Mute the track you
+  record onto** (so an earlier take there is not heard). **Latency** moves the take earlier by what the sound card
+  reports (you speak to what you hear, which is late) - type a number if your takes still sit late. Echo cancellation,
+  noise suppression and auto gain are the browser's own (off = the raw microphone, best with headphones); 🎧 Sound ▸
+  🎙 isolate cleans a take afterwards, ⚡ on its strip evens it out.
 - ✨ **Distort** in a clip's Effects: **lens** (right = barrel / fisheye, left = pincushion), **mirror** (left → right,
   top → bottom, four ways), **warp** (*wave* - a sideways ripple, its size and speed; *twirl* - a swirl at the middle).
   The canvas shows exactly what the movie gets.

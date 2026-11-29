@@ -807,6 +807,7 @@ A full video editor: a preview canvas with layers, editing tools, colour, sound,
 - **Track mixer** — a fader, pan, mute, solo and live level meter per track and for the master. *Where:* the timeline menu bar. *Since:* 2.415.0
 - **⚡ Track dynamics** — a gate, de-esser, compressor and limiter on any track's own bus, with presets (Voice, Podcast, Music bed, Loud & tight, Limiter only); the compressor and limiter heard live. *Where:* the Mixer ▸ ⚡ on a strip. *Since:* 3.26.0
 - **🎙 Voice Isolator on a clip** — only the voice kept (noise, music, the room taken away), 0 – 100 %; made once, heard in 🎧 before / after and used by the movie. *Where:* a clip's 🎧 Sound ▸ 🎙 isolate. *Since:* 3.26.0
+- **🎙 Voice-over** — record the microphone straight onto the timeline at the position marker while the timeline plays: a pre-roll to come in on time, punch in / out between the in / out marks, the take lined up for latency, takes stacked on VO tracks (nothing overwritten), a live level meter and a clipped / silent warning. *Where:* the timeline's menu bar ▸ 🎙, or 🎙 on a sound track's strip in the Mixer. *Since:* 3.27.0
 - **Waveforms** — every sound clip shows its waveform. *Where:* sound layers. *Since:* 2.64.0
 
 ### Captions and transcripts
