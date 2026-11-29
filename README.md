@@ -149,6 +149,25 @@ troubleshooting.
 | RAM / disk | 32 GB RAM or more; ~100 GB free disk for ComfyUI, the models and your projects. |
 | Software | Node.js 18+, Python 3.10+, Git and ffmpeg on the PATH. Optional: Blender 4.x (the Blender engine, bakes, add-on), Daz Studio, Unreal Engine 5.8. |
 
+### How fast is it? (RTX 5090, 32 GB)
+
+| Job | Time |
+|---|---|
+| Picture edit, Qwen Image 2.1 | about 16 s |
+| Picture edit, Qwen Image 2.1 Turbo8 | about 11 s |
+| Video, MiniMax H3 Fast Omni (10 steps), 540p | 10 s clip in about 1 min 12 s; 15 s clip in about 1 min 48 s |
+| Video, MiniMax H3 pi-H3 (2 steps), 540p | 15 s clip in about 50 s - faces drift more than with Fast Omni |
+| Video, MiniMax H3 pi-H3 (4 steps), 540p | 15 s clip in about 1 min 30 s - closer to Fast Omni |
+| Video, MiniMax H3 from reference pictures (H3_Video_Ref, 15 steps), 540p | 15 s clip in about 6 min 20 s |
+| Video, MiniMax H3 native audio (MMH3_NativeAudio_MV, 15 steps), 540p | 15 s clip in about 10 min 35 s - the best picture, and it stayed one continuous shot |
+| Video, MiniMax H3 pi-H3 (2 steps), 1080p | 15 s clip in under 7 min |
+| Talking avatar, LongCat Avatar 1.6 (8 steps), 540p | a 34 s clip, lip-synced to the voice, in about 10 min |
+
+The 15-second H3 clips all used the same prompt with two reference pictures and one reference sound. **pi-H3 makes video
+from the words, or from a first frame and a last frame (fl2va) - it cannot take reference pictures (ref2va)**, so in this
+test it used the two pictures as its first and last frames (since 3.18.4 it renders from the words instead unless a picture's
+Type is set to *first frame*). For video from reference pictures and sound, use **Fast Omni** or **H3_Video_Ref**.
+
 ### Don't have the hardware?
 
 bitGen Studio can rent what your computer lacks and still run everything else at home:
