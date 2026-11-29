@@ -132,6 +132,7 @@ function exportBody(X, o) {
                                   tail: c.tail > 0 ? c.tail : undefined })),   // 2.572.0: ✨ Auto transition - held under the next clip
       video_role: V1.role || "voice",                                   // 2.406.0: the mix (🎚 ducking)
       mix: X.mix || undefined,                                           // 2.406.0: ducking + loudness
+      colour: X.colour && X.colour.out ? { out: X.colour.out } : undefined,   // 3.41.0: 🎨 the output of managed clips (lib/colourMgmt.js)
       captions: X.captions && X.captions.visible !== false ? X.captions : undefined,   // 2.406.0: 💬 captions
       deliver: o.nest || o.preview ? undefined : (window.TlDeliver ? TlDeliver.forCompile() : undefined),   // 2.418.0: a ⚡ preview has none      // 2.407.0: the 📤 Export queue
       tc: X.tc || undefined,                                              // 2.407.0: the start timecode

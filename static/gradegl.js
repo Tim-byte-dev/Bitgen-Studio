@@ -91,6 +91,7 @@
     var X = F();
     if (!X) return null;
     var fx = X.normalize(fxIn);
+    if (fx && fx.cin && window.H3Colour) fx = H3Colour.withOut(fx);   // 3.41.0: a managed input gets the timeline's output
     if (!fx || !X.graded(fx) || !init()) return null;
     var w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
     if (!w || !h) return null;

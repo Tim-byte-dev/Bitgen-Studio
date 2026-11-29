@@ -13,6 +13,7 @@
  * 2.415.0: 🎯 MATCH (Tim: "lets do the medium jobs now" - Premiere's colour match): pick another clip on the timeline;
  * this clip's R / G / B curves are set so its tones match that clip's frame as the movie shows it (lib/colourMatch.js,
  * POST /api/clipfx/colourmatch) - each clip's frame at the position marker when it is there, else its middle frame.
+ * 3.41.0: 🎛 COLOUR SPACE at the top (tlcolourspace.js): the clip's camera input and the timeline's ACES 2.0 output.
  */
 (function () {
   "use strict";
@@ -419,6 +420,7 @@
     var B = dlg.body;
     if (!clip) { B.innerHTML = '<div class="fx-dim">Select a video clip (V1 or a video layer) on the timeline canvas, then open 🎨 again.</div>'; return; }
     B.innerHTML = '<div class="fx-dim" style="margin-bottom:6px">' + String(clip.name).replace(/</g, "&lt;") + "</div>"
+      + (clip.adjust || !window.TlColourSpace ? "" : '<fieldset><legend>🎛 Colour space</legend><div id="tcpSpace"></div></fieldset>')   // 3.41.0: tlcolourspace.js
       + '<div class="tcp-grid"><div>'
       + '<fieldset><legend>Wheels <button class="ghost" type="button" id="tcpWReset">reset</button></legend><div class="tcp-wheels">'
       + ["lift", "gamma", "gain"].map(function (k) {
@@ -444,6 +446,7 @@
     $("tcpWReset").onclick = function () { delete grade().wheels; commit(true); ["lift", "gamma", "gain"].forEach(function (k) { drawWheel($("tcpW_" + k), { x: 0, y: 0 }); $("tcpL_" + k).value = 0; }); };
     wireCurve(); drawCurve();
     paintHsl(); paintAuto(); paintMatch(); paintMask();
+    if ($("tcpSpace")) TlColourSpace.paint($("tcpSpace"), clip, commit);   // 3.41.0: 🎛 input / output (ACES 2.0)
     $("tcpHslAdd").onclick = function () { var G = grade(); G.hsl = (G.hsl || []).concat([{ hue: 210, width: 50, shift: 0, sat: 0, lum: 0 }]); paintHsl(); };
     $("tcpScopeSel").value = scope;
     $("tcpScopeSel").onchange = function () { scope = $("tcpScopeSel").value; drawScope(); };
@@ -456,7 +459,7 @@
   }
   function boot() {
     if (!ready()) { setTimeout(boot, 300); return; }
-    TlDlg.button("tlColourBtn", "🎨", "Colour: wheels, curves, HSL, mask, match, scopes", open);
+    TlDlg.button("tlColourBtn", "🎨", "Colour: colour space (ACES), wheels, curves, HSL, mask, match, scopes", open);
     if (TlCanvas.onDraw) TlCanvas.onDraw(outline);             // 2.416.0: the mask's outline while this panel is open
   }
   window.TlColour = { open: open, drawScope: drawScope, refresh: function () { if (dlg && dlg.isOpen() && sel() !== clip) paint(); } };

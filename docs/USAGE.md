@@ -848,6 +848,8 @@ or ⇄ Exchange.
 
 The timeline's 🎨 (or *🎨 more…* in a clip's Colour fold) opens the Colour dialog for the selected clip:
 
+- **🎛 Colour space** (3.41.0): the clip's **Input** - what it was shot in - and the timeline's **Output**. See
+  *Colour management (ACES 2.0)* below.
 - **Wheels**: Lift (shadows), Gamma (mid-tones), Gain (highlights). Drag the puck toward a colour; the slider under
   each wheel makes that range darker or brighter; double-click a wheel to centre it.
 - **Curves**: Master, R, G, B. Click to add a point, drag to move it, double-click to remove it.
@@ -856,6 +858,40 @@ The timeline's 🎨 (or *🎨 more…* in a clip's Colour fold) opens the Colour
 - **Scopes**: waveform, RGB parade, vectorscope and histogram of the picture at the position marker, as the movie gets it.
 
 All of it is baked into the same colour table as the looks and LUTs, so the canvas and the compile match.
+
+### 🎛 Colour management (ACES 2.0)
+
+Footage shot in a camera's **log** mode looks flat and grey until it is transformed. In the Colour dialog's
+**🎛 Colour space**, set the clip's **Input** to the camera it came from:
+
+| makers | inputs |
+|---|---|
+| Standard | Camera Rec.709, sRGB |
+| Apple | Apple Log, Apple Log 2 |
+| ARRI | LogC3 (EI800), LogC4 |
+| Blackmagic | Blackmagic Film Gen 5, DaVinci Intermediate |
+| Canon | Canon Log 2, Canon Log 3 |
+| DJI | D-Log |
+| Panasonic | V-Log |
+| RED | Log3G10 |
+| Sony | S-Log3 with S-Gamut3, S-Gamut3.Cine, Venice S-Gamut3, Venice S-Gamut3.Cine |
+
+The clip then goes: its maker's log curve and gamut into ACES → **ACEScct** (where it is graded) → the **ACES 2.0**
+output (SDR, 100 nits), which rolls the highlights off gently and keeps saturated colours inside the display. In
+ACEScct the controls work as in a grading suite: **exposure** and **white balance** act in linear light (+1 = twice the
+light), **contrast** turns about 18% grey, saturation follows ACES's own luminance; wheels, curves and HSL act on the
+log values.
+
+- **Output** (the whole timeline): *ACES 2.0 · Rec.709* (BT.1886, gamma 2.4 - for video, the default) or
+  *ACES 2.0 · sRGB* (for computer screens and the web). It applies only to clips with a camera input.
+- **Display - no transform** is the default input: the clip is graded exactly as before. Titles, stickers, pictures
+  and adjustment layers are not changed.
+- **⇉ Same file** gives every clip on the timeline made from the same file this input.
+- A **LUT** on the clip is applied first, to the camera's own values: when you use a camera LUT, set the input to what
+  the LUT gives out (often Camera Rec.709), or drop the LUT and let the input do the work.
+- The canvas and the movie use the same table. The transforms are checked against OpenColorIO 2.6's ACES 2.0 config.
+  A 33-point table follows the transform closely for ordinary footage (about 1/255 on average); the most saturated
+  colours at the edge of the gamut can be a few steps off.
 
 ### 📤 Export
 

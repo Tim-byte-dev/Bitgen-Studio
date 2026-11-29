@@ -28,6 +28,7 @@
     "clipfx.js",
     "tlremap.js",
     "captions.js",
+    "tlcolourspace.js",
     "colourpanel.js",
     "edittools.js",
     "deliver.js",

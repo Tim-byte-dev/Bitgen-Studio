@@ -55,7 +55,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | Power windows + tracking | Re, Pr | ✅ | - | 2.416 |
 | Shot match | Re, Pr | ✅ | - | 🎯 Match 2.415 |
 | **Auto colour / auto balance** | Re, Pr, CC | ✅ | S | ✅ **done in 3.23.0** - white balance + levels into the R / G / B curves, one clip or all |
-| **Colour management: OCIO / ACES 2.0, log camera input transforms** | Re, AE (ACES 2.0, Sept 2026) | ❌ | L | the grade is baked into a 33-pt LUT in display space; no working colour space, no camera log IDTs beyond LUTs |
+| **Colour management: OCIO / ACES 2.0, log camera input transforms** | Re, AE (ACES 2.0, Sept 2026) | ✅ | L | ✅ **3.41.0**: 17 camera inputs (Apple, ARRI, Blackmagic, Canon, DJI, Panasonic, RED, Sony) → ACEScct (the grade) → the ACES 2.0 output (Rec.709 / sRGB), inside the same 33-pt table the canvas and the compile share; checked against OpenColorIO 2.6. Not yet: your own .ocio config, HDR in / out, auto-detecting the camera, compositing in linear light |
 | HDR delivery (HDR10, HLG) | Re, Pr | ✅ | - | 2.417 |
 | **Node-based grading** | Re | ❌ | L | layers of corrections exist; a node graph does not |
 | Film look creator / grain / halation | Re | 🟡 | S | looks + grain; no halation / gate weave |
@@ -159,7 +159,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 **Round 3 - the engine and proof (L, the long haul)**
 1. ✅ (3.38.0) A stress project + performance harness; fix the worst bottlenecks it shows (docs/PERF.md).
 2. ✅ (3.39.0) WebCodecs: frame-exact still pictures (seeks, scrubbing, steps). Tim's PC (headed): real-time 4K playback already on the `<video>` path, WebCodecs playback slower (opt-in 🎞▶), WebGPU not needed (docs/PERF.md).
-3. Colour management: OCIO / ACES working space, log camera input transforms.
+3. ✅ (3.41.0) Colour management: the ACES 2.0 output, an ACEScct working space for the grade, 17 log camera inputs (OpenColorIO 2.6 as the reference). Follow-ups: a .ocio config, HDR, camera auto-detect, linear-light compositing.
 4. Crash recovery check; weekly real projects by Tim; then beta users.
 
 **Not worth chasing now:** node compositing (Fusion), VST hosting, camera RAW SDKs, a mobile app, cloud collaboration

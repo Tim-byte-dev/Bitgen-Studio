@@ -91,7 +91,8 @@
     return t;
   }
   /** can the grade of this fx be done in the compositor's draw (no user LUT still loading)? */
-  function gradeReady(fx) { if (!init()) return false; var X = F(); var f = X && X.normalize(fx); return !!(f && X.graded(f) && table(f)); }
+  function cmOut(f) { return f && f.cin && window.H3Colour ? H3Colour.withOut(f) : f; }   // 3.41.0: the timeline's output on a managed input
+  function gradeReady(fx) { if (!init()) return false; var X = F(); var f = cmOut(X && X.normalize(fx)); return !!(f && X.graded(f) && table(f)); }
   function begin(w, h) {
     if (!init()) return false;
     W = Math.max(2, Math.round(w)); H = Math.max(2, Math.round(h));
@@ -107,7 +108,7 @@
     var a = Math.max(0, Math.min(1, alpha == null ? 1 : +alpha));
     if (a <= 0) return true;
     var lt = null;
-    if (fx) { var X = F(), f = X && X.normalize(fx); if (f && X.graded(f)) lt = table(f); if (!lt) return false; }
+    if (fx) { var X = F(), f = cmOut(X && X.normalize(fx)); if (f && X.graded(f)) lt = table(f); if (!lt) return false; }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex(used++ % 16));
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);

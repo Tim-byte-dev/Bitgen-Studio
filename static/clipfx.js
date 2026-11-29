@@ -59,6 +59,13 @@
   };
 
   function n(v, d) { var x = Number(v); return Number.isFinite(x) ? x : d; }
+  // 3.41.0: 🎨 colour management (static/colourmgmt.js - H3Colour in the page, required here in Node)
+  var CMx = null;
+  function CM() {
+    if (CMx) return CMx;
+    try { CMx = typeof module === "object" && module.exports && typeof require === "function" ? require("./colourmgmt.js") : (typeof self !== "undefined" ? self.H3Colour : null) || null; } catch (e) { CMx = null; }
+    return CMx;
+  }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function r4(v) { return Math.round(v * 10000) / 10000; }
 
@@ -95,6 +102,10 @@
       o.lut_mix = r4(clamp(n(fx.lut_mix, 1), 0, 1));
     }
     if (typeof fx.look === "string" && fx.look) o.look = String(fx.look).slice(0, 40);
+    // 3.41.0: the clip's INPUT colour space (a camera log ...) - managed through ACEScct to the timeline's output (cout,
+    // filled in from tl.colour by the canvas and the export - never stored on the clip); "display" = no transform
+    var C3 = CM();
+    if (typeof fx.cin === "string" && fx.cin !== "display" && C3 && C3.input(fx.cin)) { o.cin = fx.cin; if (fx.cout === "srgb") o.cout = "srgb"; }
     if (fx.afx && typeof fx.afx === "object") {
       var a = {};
       var dn = clamp(n(fx.afx.denoise, 0), 0, 1); if (dn > 0) a.denoise = r4(dn);
@@ -420,7 +431,7 @@
     for (var i = 1; i < rm.length; i++) if (t <= rm[i].t) { var a = rm[i - 1], b = rm[i]; return a.q + (b.q - a.q) * (t - a.t) / Math.max(1e-9, b.t - a.t); }
     return rm[rm.length - 1].q;
   }
-  function graded(fx) { return !!(fx && (fx.grade || fx.lut)); }
+  function graded(fx) { return !!(fx && (fx.grade || fx.lut || fx.cin)); }   // 3.41.0: + a managed input
   function hasAfx(fx) { return !!(fx && fx.afx); }
   /** does the compile have to render this clip again first (scripts/clipfx_render.py) */
   function needsRender(fx) { return retimed(fx) || graded(fx) || hasAfx(fx) || !!(fx && fx.vfx); }
@@ -542,13 +553,16 @@
   /* ---------- colour: one pixel through the grade, and the LUT that bakes it */
   function toLin(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
   function toSrgb(v) { v = v < 0 ? 0 : v; return v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; }
-  function gradeRgb(r, g, b, gr) {
-    var G = gr || {};
+  /** cct (3.41.0): r, g, b are ACEScct (a managed clip) - exposure and white balance in its linear light, contrast about
+      18% grey, saturation by AP1's luminance; everything else acts on the log values as it does on display values */
+  function gradeRgb(r, g, b, gr, cct) {
+    var G = gr || {}, C3 = cct ? CM() : null;
     var ex = Math.pow(2, n(G.exposure, 0)), t = n(G.temperature, 0) / 100, ti = n(G.tint, 0) / 100;
-    var lr = toLin(r) * ex * (1 + 0.22 * t) * (1 + 0.06 * ti);
-    var lg = toLin(g) * ex * (1 - 0.18 * ti);
-    var lb = toLin(b) * ex * (1 - 0.22 * t) * (1 + 0.06 * ti);
-    r = toSrgb(lr); g = toSrgb(lg); b = toSrgb(lb);
+    var dec = C3 ? C3.cctToAp1 : toLin, enc = C3 ? C3.apToCct : toSrgb;
+    var lr = dec(r) * ex * (1 + 0.22 * t) * (1 + 0.06 * ti);
+    var lg = dec(g) * ex * (1 - 0.18 * ti);
+    var lb = dec(b) * ex * (1 - 0.22 * t) * (1 + 0.06 * ti);
+    r = enc(lr); g = enc(lg); b = enc(lb);
     var c3 = [r, g, b];
     if (G.wheels) {                     // 2.407.0: lift (shadows), gamma (mids), gain (highlights) - display space
       var W = G.wheels, L0 = W.lift ? wheelRgb(W.lift) : null, G0 = W.gamma ? wheelRgb(W.gamma) : null, H0 = W.gain ? wheelRgb(W.gain) : null;
@@ -561,15 +575,15 @@
       }
       r = c3[0]; g = c3[1]; b = c3[2];
     }
-    var k = 1 + n(G.contrast, 0) / 100;
-    r = (r - 0.5) * k + 0.5; g = (g - 0.5) * k + 0.5; b = (b - 0.5) * k + 0.5;
+    var k = 1 + n(G.contrast, 0) / 100, pv = C3 ? C3.GREY_CCT : 0.5;
+    r = (r - pv) * k + pv; g = (g - pv) * k + pv; b = (b - pv) * k + pv;
     if (G.curves) {                     // 2.407.0: the master curve, then each channel's
       var cf = curveFns(G.curves);
       r = clamp(r, 0, 1); g = clamp(g, 0, 1); b = clamp(b, 0, 1);
       if (cf.m) { r = cf.m(r); g = cf.m(g); b = cf.m(b); }
       if (cf.r) r = cf.r(r); if (cf.g) g = cf.g(g); if (cf.b) b = cf.b(b);
     }
-    var s = n(G.saturation, 100) / 100, Y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    var s = n(G.saturation, 100) / 100, LW = C3 ? C3.AP1_Y : [0.2126, 0.7152, 0.0722], Y = LW[0] * r + LW[1] * g + LW[2] * b;
     r = Y + (r - Y) * s; g = Y + (g - Y) * s; b = Y + (b - Y) * s;
     if (G.hsl) {                        // 2.407.0: HSL secondaries - one hue range shifted / (de)saturated / lit
       var hs = rgbToHsl(clamp(r, 0, 1), clamp(g, 0, 1), clamp(b, 0, 1)), H = hs[0], Sa = hs[1], Li = hs[2];
@@ -644,15 +658,23 @@
     }
     return out;
   }
-  /** the whole look as ONE table (size³ RGB, R fastest): the user LUT (mixed), then the grade */
+  /** the whole look as ONE table (size³ RGB, R fastest): the user LUT (mixed), then the grade. 3.41.0: a clip with a
+      managed input (fx.cin) goes code values -> its input transform -> ACEScct -> the grade (in ACEScct) -> the ACES 2.0
+      output (fx.cout: rec709 | srgb) - static/colourmgmt.js */
   function buildLut(fx, userLut, size) {
     var N = size || LUT_SIZE, out = new Float32Array(N * N * N * 3), mix = fx && fx.lut ? n(fx.lut_mix, 1) : 0;
-    var gr = fx && fx.grade, i = 0;
+    var gr = fx && fx.grade, i = 0, C3 = fx && fx.cin ? CM() : null, cm = !!(C3 && C3.managed(fx)), co = cm ? C3.out(fx.cout) : null;
     for (var z = 0; z < N; z++) for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
       var r = x / (N - 1), g = y / (N - 1), b = z / (N - 1);
       if (userLut && mix > 0) {
         var u = sampleCube(userLut, r, g, b);
         r = r + (u[0] - r) * mix; g = g + (u[1] - g) * mix; b = b + (u[2] - b) * mix;
+      }
+      if (cm) {
+        var w = C3.toCct(fx.cin, r, g, b), q = gr ? gradeRgb(w[0], w[1], w[2], gr, true) : w;
+        var d = C3.fromCct(co, q[0], q[1], q[2]);
+        out[i++] = d[0]; out[i++] = d[1]; out[i++] = d[2];
+        continue;
       }
       var o = gr ? gradeRgb(clamp(r, 0, 1), clamp(g, 0, 1), clamp(b, 0, 1), gr) : [clamp(r, 0, 1), clamp(g, 0, 1), clamp(b, 0, 1)];
       out[i++] = o[0]; out[i++] = o[1]; out[i++] = o[2];
@@ -665,7 +687,11 @@
     return lines.join("\n") + "\n";
   }
   /** a stable key for a look (to cache the baked LUT) */
-  function lookKey(fx) { return JSON.stringify([fx && fx.grade || null, fx && fx.lut || null, fx && fx.lut ? fx.lut_mix : null]); }
+  function lookKey(fx) {
+    var k = [fx && fx.grade || null, fx && fx.lut || null, fx && fx.lut ? fx.lut_mix : null];
+    if (fx && fx.cin) k.push(fx.cin, fx.cout || "rec709");          // 3.41.0 (no cin = the key it always had)
+    return JSON.stringify(k);
+  }
 
   return { normMask: normMask, maskAt: maskAt, maskAlpha: maskAlpha, distortAt: distortAt, distorts: distorts, SPEED: SPEED, BLENDS: BLENDS, GRADE: GRADE, LUT_SIZE: LUT_SIZE, ROOMS: ROOMS, LOOKS: LOOKS, RAMPS: RAMPS,
            normalize: normalize, normRemap: normRemap, remapAt: remapAt, retimed: retimed, graded: graded, hasAfx: hasAfx, needsRender: needsRender,

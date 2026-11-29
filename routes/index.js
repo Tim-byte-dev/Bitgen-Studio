@@ -76,6 +76,7 @@ const { spawnSync } = require("child_process");
 const tledit = require("../lib/timelineEdit");
 const tlspan = require("../lib/timelineSpan");
 const clipFx = require("../lib/clipFx");             // 2.406.0: speed / reverse / ramps, grade + LUTs, sound clean-up, the mix
+const colourMgmt = require("../lib/colourMgmt");     // 3.41.0: 🎨 colour management (tl.colour.out onto managed clips)
 const captionsLib = require("../lib/captions");      // 2.406.0: the caption track
 const deliverLib = require("../lib/deliver");
 const c2paLib = require("../lib/c2pa");        // 3.30.0: 🔏 Content Credentials on export (scripts/c2pa_sign.py)
@@ -3011,6 +3012,7 @@ const trap = require("../lib/trap");
     if (!Array.isArray(t.video) || !t.video.length)
       return res.status(400).json({ error: "timeline has no video clips" });
     try { clipFx.check(t); } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }   // 2.406.0
+    colourMgmt.resolve(t);                                                  // 3.41.0: 🎨 the timeline's output on managed clips
     let c2paJob = null;                                                     // 3.30.0: 🔏 (a signer file not there = 400)
     try { c2paJob = c2paLib.forJob(t.c2pa, t); } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }
     // `dur` is the SOURCE file's length, which only the browser knows (it read

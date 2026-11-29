@@ -786,6 +786,7 @@ bitGen Studio 是一款本地離線的 AI 影片與影像工作室：無需帳�
 - **示波器** — 波形圖、RGB 分量圖、向量示波器和直方圖。 *Where:* Colour 對話方塊. *Since:* 2.407.0
 - **色彩匹配** — 將片段的曲線設定為與另一個片段匹配。 *Where:* Colour 對話方塊. *Since:* 2.415.0
 - **自動調色** — 自動設定片段的白平衡和色階（灰色變回灰色，黑白拉滿），依據片段中的幾格畫面；可只調白平衡或只調色階，可調強度，單一片段或全部片段。結果寫入 R / G / B 曲線，可繼續微調。 *Where:* Colour 對話方塊 → ✨ Auto colour。 *Since:* 3.23.0
+- **🎛 色彩管理 - 攝影機 Log、ACEScct、ACES 2.0** — 片段的 Input：Camera Rec.709、sRGB、Apple Log / Apple Log 2、ARRI LogC3 / LogC4、Sony S-Log3（S-Gamut3、S-Gamut3.Cine、Venice）、Canon Log 2 / 3、Panasonic V-Log、RED Log3G10、Blackmagic Film Gen 5、DaVinci Intermediate、DJI D-Log — 依廠商的曲線與色域轉入 ACES；調色在 ACEScct 中進行（曝光與白平衡在線性光中，對比度以 18% 灰為中心），ACES 2.0 輸出（SDR 100 nits）產生 Rec.709 或 sRGB 畫面（時間軸的 Output）。預設為 Display（不轉換），現有片段不變。⇉ Same file 讓同一檔案的所有片段使用相同的 Input。已與 OpenColorIO 2.6 對照；畫布與成片使用同一張表。 *Where:* Colour 對話方塊 → 🎛 Colour space。 *Since:* 3.41.0
 - **所見即所得** — 調色結果烘焙為一張由畫布和合成共用的查詢表。 *Where:* 畫布
 - **HDR 片段色調對映** — 手機拍攝的 HDR 影片會經過色調對映後放入影片。 *Where:* 合成. *Since:* 2.417.0
 

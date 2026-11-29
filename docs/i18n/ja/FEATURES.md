@@ -786,6 +786,7 @@ bitGen Studio は、ローカルかつオフラインで動作する AI 動画�
 - **スコープ** — 波形、RGB パレード、ベクトルスコープ、ヒストグラム。 *Where:* Colour ダイアログ。 *Since:* 2.407.0
 - **カラーマッチ** — クリップのカーブを別のクリップに合わせます。 *Where:* Colour ダイアログ。 *Since:* 2.415.0
 - **自動カラー** — クリップのホワイトバランスとレベルを自動設定（グレーをグレーに、黒と白をしっかり）。クリップ全体から数フレームを見て判断。ホワイトバランスのみ・レベルのみ、強さ、1 クリップまたは全クリップ。結果は R / G / B カーブに入るので微調整できます。 *Where:* Colour ダイアログ → ✨ Auto colour。 *Since:* 3.23.0
+- **🎛 カラーマネジメント - カメラログ、ACEScct、ACES 2.0** — クリップの Input：Camera Rec.709、sRGB、Apple Log / Apple Log 2、ARRI LogC3 / LogC4、Sony S-Log3（S-Gamut3、S-Gamut3.Cine、Venice）、Canon Log 2 / 3、Panasonic V-Log、RED Log3G10、Blackmagic Film Gen 5、DaVinci Intermediate、DJI D-Log — メーカーのカーブと色域で ACES へ。グレーディングは ACEScct で行われ（露出とホワイトバランスはリニア光、コントラストは 18% グレー基準）、ACES 2.0 出力（SDR 100 nits）が Rec.709 または sRGB 用の映像を作ります（タイムラインの Output）。既定は Display（変換なし）で、既存のクリップは変わりません。⇉ Same file で同じファイルの全クリップに同じ Input。OpenColorIO 2.6 と照合済み。キャンバスとムービーは同じテーブルを使います。 *Where:* Colour ダイアログ → 🎛 Colour space。 *Since:* 3.41.0
 - **見たままの結果** — グレーディングは 1 つのテーブルに焼き込まれ、キャンバスと書き出しで共有されます。 *Where:* キャンバス
 - **HDR クリップのトーンマッピング** — スマートフォンの HDR 動画は、トーンマッピングしてムービーに取り込まれます。 *Where:* 書き出し。 *Since:* 2.417.0
 
