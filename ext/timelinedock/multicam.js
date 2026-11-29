@@ -10,6 +10,9 @@
  *   3. Play, and press 1 - 9 (or click an angle) to cut to that angle at that moment - live, Premiere's multi-camera
  *      monitor. The grid shows every angle in step with the position marker; the one playing is outlined.
  *   ⇲ Flatten keeps the cuts as ordinary clips and ends multi-camera.
+ * 3.34.0 (EDITOR-GAP R2.2b): 🗣 AUTO-SWITCH BY WHO SPEAKS - who speaks when (the captions' speakers, or found on the 🎥
+ *   Sound now - speaker detection downloads the first time), each speaker given an angle (and a wide one for the pauses),
+ *   ⚡ Switch makes the cuts (static/speakeredit.js autoCuts); cut by hand after as always.
  */
 (function () {
   "use strict";
@@ -139,6 +142,7 @@
       + '<div class="fx-row"><label>sound from <select id="tmcSnd">' + m.angles.map(function (a, i) { return '<option value="' + i + '"' + (i === (m.sound || 0) ? " selected" : "") + ">" + (i + 1) + " · " + esc(a.name) + "</option>"; }).join("") + "</select></label>"
       + '<span class="fx-dim">' + m.cuts.length + " cut(s)</span><span style=\"flex:1\"></span>"
       + '<button type="button" class="ghost" id="tmcFlat" title="Keep the cuts as ordinary clips and end multi-camera">⇲ Flatten</button></div>'
+      + autoHtml(m)
       + '<div class="fx-dim">▶ Play the canvas and press <b>1 - ' + m.angles.length + '</b> (or click an angle) to cut to it there - live. The red outline = the angle playing at the position marker.</div><div class="fx-dim" id="tmcMsg" aria-live="polite"></div>';
     Array.prototype.forEach.call(B.querySelectorAll(".tmc-tile"), function (el) {
       var i = +el.dataset.a, v = el.querySelector("video"); v.src = urlOf(m.angles[i]); vids[i] = v;
@@ -146,7 +150,69 @@
     });
     $("tmcSnd").onchange = function () { m.sound = +$("tmcSnd").value; rebuild(); };
     $("tmcFlat").onclick = flatten;
+    autoWire(m);
     if (!raf) raf = requestAnimationFrame(loop);
+  }
+  /* ---- 3.34.0: 🗣 auto-switch by who speaks */
+  function capTurns() { var SE = window.H3SpeakerEdit, c = tl.captions; return SE && c && Array.isArray(c.cues) ? SE.turns(c.cues) : []; }
+  function autoHtml(m) {
+    var sp = m.speak || {}, T = sp.turns || [], N = T.reduce(function (k, t) { return Math.max(k, t.spk + 1); }, 0);
+    var angOpt = function (v, none) { return (none ? '<option value="">' + none + "</option>" : "") + m.angles.map(function (a, i) { return '<option value="' + i + '"' + (String(v) === String(i) ? " selected" : "") + ">" + (i + 1) + " · " + esc(a.name) + "</option>"; }).join(""); };
+    var names = ((tl.captions && tl.captions.style && tl.captions.style.speakers && tl.captions.style.speakers.list) || []);
+    return '<fieldset><legend>🗣 Auto-switch by who speaks</legend>'
+      + '<div class="fx-row"><button type="button" class="ghost" id="tmcFind" title="Who speaks when: the captions\' speakers when they have them, else found on the 🎥 Sound now">🗣 Find who speaks</button>'
+      + '<span class="fx-dim" id="tmcFound">' + (N ? N + " speaker(s), " + T.length + " turn(s)" : "") + "</span></div>"
+      + (N ? Array.from({ length: N }, function (_, k) {
+        var map = sp.map || {}, v = map[k] != null ? map[k] : Math.min(k, m.angles.length - 1);
+        return '<div class="fx-row"><span style="width:110px">' + esc((names[k] && names[k].name) || "Speaker " + (k + 1)) + '</span><select data-tmcspk="' + k + '">' + angOpt(v, "— keep the shot") + "</select></div>";
+      }).join("")
+        + '<div class="fx-row"><label title="When nobody speaks for a while">pauses <select id="tmcWide">' + angOpt(sp.wide != null ? sp.wide : "", "— stay") + "</select></label>"
+        + '<label>shortest shot <input type="number" id="tmcMin" min="0.3" max="10" step="0.1" value="' + (sp.minShot || 1.5) + '" style="width:54px"> s</label>'
+        + '<button type="button" id="tmcAuto" title="Replace the cuts with ones that follow who speaks">⚡ Switch</button></div>' : "")
+      + "</fieldset>";
+  }
+  function autoWire(m) {
+    if ($("tmcFind")) $("tmcFind").onclick = function () { findSpeakers(m); };
+    Array.prototype.forEach.call(document.querySelectorAll("[data-tmcspk]"), function (el) { el.onchange = function () { m.speak.map = m.speak.map || {}; m.speak.map[+el.dataset.tmcspk] = el.value; save(); }; });
+    if ($("tmcWide")) $("tmcWide").onchange = function () { m.speak.wide = $("tmcWide").value === "" ? null : +$("tmcWide").value; save(); };
+    if ($("tmcMin")) $("tmcMin").onchange = function () { m.speak.minShot = Math.max(0.3, +$("tmcMin").value || 1.5); save(); };
+    if ($("tmcAuto")) $("tmcAuto").onclick = function () { autoSwitch(m); };
+  }
+  function autoSwitch(m) {
+    var SE = window.H3SpeakerEdit, sp = m.speak || {}; if (!SE || !(sp.turns || []).length) return;
+    var map = {};
+    Array.prototype.forEach.call(document.querySelectorAll("[data-tmcspk]"), function (el) { map[+el.dataset.tmcspk] = el.value; });
+    sp.map = map;
+    var R = X().range ? X().range(m) : { a: 0, b: Infinity };
+    var cuts = SE.autoCuts(sp.turns, map, { a: R.a, b: R.b, wide: sp.wide, minShot: sp.minShot || 1.5 });
+    if (!cuts.length) { say("No speaker has an angle - pick one for at least one speaker"); return; }
+    m.cuts = cuts; rebuild(); paint();
+    say("⚡ " + cuts.length + " cut(s) following who speaks - press 1 - " + m.angles.length + " to change any by hand");
+    if (typeof logLine === "function") logLine("[multicam] auto-switch by who speaks: " + cuts.length + " cuts");
+  }
+  function findSpeakers(m) {
+    var T = capTurns();
+    if (T.length) { m.speak = Object.assign({}, m.speak, { turns: T }); save(); paint(); say("🗣 the captions' speakers: " + T.length + " turn(s)"); return; }
+    var NI = window.H3NeedInstall, sc = X().soundClip(m);
+    if (!sc) { say("No sound to listen to"); return; }
+    var info = null;
+    fetch("/api/captions/info").then(function (r) { return r.json(); }).catch(function () { return {}; }).then(function (j) {
+      info = j || {};
+      var a = info.asr && info.asr.installed || !NI ? Promise.resolve(true) : NI.ensure("whisper", "Finding who speaks hears the words first.");
+      return a.then(function (ok) { if (!ok) return false; return info.speakers && info.speakers.installed || !NI ? true : NI.ensure("speakers", "Telling the voices apart needs speaker detection."); });
+    }).then(function (ok) {
+      if (!ok) { say("Not installed - nothing was changed"); return; }
+      say("🗣 listening to the 🎥 Sound and telling the voices apart…");
+      return fetch("/api/captions/build", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tl: { video: [], v1: {}, vlayers: [], audio: [{ role: "voice", clips: [{ name: sc.name, start: sc.start, in: sc.in, out: sc.out, dur: sc.dur }] }] }, speakers: true }) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; }); })
+        .then(function (j) {
+          var T2 = window.H3SpeakerEdit.turns(j.cues || []);
+          if (!T2.length) { say("No speech found in the 🎥 Sound"); return; }
+          m.speak = Object.assign({}, m.speak, { turns: T2 }); save(); paint();
+          say("🗣 " + (j.speakers || []).length + " speaker(s), " + T2.length + " turn(s) - give each an angle and ⚡ Switch");
+        });
+    }).catch(function (e) { say("⚠ " + (e.message || e)); });
   }
   function onKey(e) {
     if (!dlg || !dlg.isOpen() || !mc() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -169,6 +235,6 @@
     if (!ready()) { setTimeout(boot, 300); return; }
     TlDlg.button("tlMulticamBtn", "🎥", "Multi-camera: angles synced by their sound, cut between them live (1 - 9)", open);
   }
-  window.TlMulticam = { open: open, cut: cut, rebuild: rebuild, flatten: flatten, state: function () { return mc(); } };
+  window.TlMulticam = { open: open, cut: cut, rebuild: rebuild, flatten: flatten, state: function () { return mc(); }, autoSwitch: function () { if (mc()) autoSwitch(mc()); }, findSpeakers: function () { if (mc()) findSpeakers(mc()); } };
   boot();
 })();

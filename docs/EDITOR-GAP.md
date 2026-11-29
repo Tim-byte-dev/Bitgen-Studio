@@ -30,10 +30,10 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 |---|---|---|---|---|
 | Ripple / roll / slip / slide, J-K-L, markers, In/Out | all | ✅ | - | 2.407 - 2.413 |
 | Multicam (sync by sound, cut live) | Pr, Re | ✅ | - | 2.416 |
-| **Multicam auto-switch by who is speaking** | Re (SmartSwitch) | ❌ | M | needs speaker detection (§4) |
+| **Multicam auto-switch by who is speaking** | Re (SmartSwitch) | ✅ | M | ✅ **3.34.0**: 🎥 ▸ 🗣 an angle per speaker, a lead, the shortest shot, a wide angle for pauses |
 | Nested sequences, compound clips | Pr, Re | ✅ | - | ⧉ Nest 2.414 |
 | Edit by transcript, remove pauses / fillers | Pr, Re, CC | ✅ | - | 2.408 / 2.414 |
-| **Checkerboard dialogue by speaker** (IntelliCut) | Re | ❌ | M | speaker detection |
+| **Checkerboard dialogue by speaker** (IntelliCut) | Re | ✅ | M | ✅ **3.34.0**: 💬 ▸ ⇵ each speaker's lines on their own 🗣 track |
 | **Script → assembled timeline** (IntelliScript, Final Draft import) | Re | 🟡 | M | the scene board renders a screenplay; no "assemble my *shot* footage by the script" or .fdx import |
 | Scene-cut detection | all | ✅ | - | ✂ Scene cuts |
 | Beat detection / cut to the beat | CC, Re | ✅ | - | 🤖 2.420 |
@@ -151,7 +151,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 
 **Round 2 - the AI features that set bitGen apart (each M)**
 1. ✅ (3.31.0 + 3.32.0) **AI dubbing**: Whisper → LLM translation → the speaker's own cloned voice → lip sync (LatentSync / MuseTalk). Nobody does this locally.
-2. 🟡 (3.33.0) Speaker detection → captions per speaker ✅, multicam auto-switch, checkerboard dialogue (next).
+2. ✅ (3.33.0 + 3.34.0) Speaker detection → captions per speaker, multicam auto-switch, checkerboard dialogue.
 3. AI search of all media ("the shot with the red car at night") + ratings / tags / smart bins.
 4. Whole-video templates with clip slots (CapCut-style), and a bigger title / caption template pack.
 5. AI focus / depth of field and face retouch on video.

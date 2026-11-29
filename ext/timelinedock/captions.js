@@ -190,7 +190,10 @@
       + S.list.map(function (x, k) {
         return '<div class="fx-row" data-sk="' + k + '"><input type="color" data-skc="' + k + '" value="' + esc(x.color) + '"><input type="text" data-skn="' + k + '" value="' + esc(x.name) + '" maxlength="30" style="width:130px">'
           + '<span class="fx-dim" data-skcount="' + k + '"></span></div>';
-      }).join("") + "</fieldset>";
+      }).join("")
+      + '<div class="fx-row"><button type="button" class="ghost" id="tcapChecker" title="Each speaker\'s lines cut onto a sound track of their own (🗣 name), so each voice has its own fader - the clips\' own sound goes off">⇵ Split the dialogue by speaker</button>'
+      + '<button type="button" class="ghost" id="tcapJoin" title="Take the 🗣 tracks away and give the clips their own sound back">↩ Join it again</button><span class="fx-dim" id="tcapChkMsg"></span></div>'
+      + "</fieldset>";
   }
   function paintSpk() {
     var c = C();
@@ -206,6 +209,45 @@
       el.onchange = function () { S.list[+el.dataset.skn].name = el.value.trim().slice(0, 30) || "Speaker " + (+el.dataset.skn + 1); save(); paintList(); };
     });
     paintSpk();
+    if ($("tcapChecker")) $("tcapChecker").onclick = checkerSplit;
+    if ($("tcapJoin")) $("tcapJoin").onclick = checkerJoin;
+  }
+  /* 3.34.0: ⇵ checkerboard dialogue (static/speakeredit.js checker) */
+  function speaking() {
+    var out = [], live = function (L) { return L && !L.muted && L.visible !== false; };
+    if (live(tl.v1 || {}) && !tl.vmute) (tl.video || []).forEach(function (c) { out.push({ c: c, kind: "v1" }); });
+    (tl.vlayers || []).forEach(function (L) { if (live(L) && (L.role || "voice") === "voice") (L.clips || []).forEach(function (c) { out.push({ c: c, kind: "vl" }); }); });
+    (tl.audio || []).forEach(function (L) { if (live(L) && L.role === "voice" && !L.dialogue) (L.clips || []).forEach(function (c) { out.push({ c: c, kind: "aud" }); }); });
+    return out;
+  }
+  function chkSay(t) { var e = $("tcapChkMsg"); if (e) e.textContent = t || ""; }
+  function checkerSplit() {
+    var SE = window.H3SpeakerEdit, c = C(); if (!SE) return;
+    checkerJoin(true);
+    var all = speaking(), r = SE.checker(all, c.cues, spkList(c));
+    if (!r.tracks.length) { chkSay("No caption says who speaks - make them with 🗣 per speaker first"); return; }
+    r.tracks.forEach(function (T) { var L = mkLayer(T.name, T.clips); L.role = "voice"; L.dialogue = true; tl.audio.push(L); });
+    r.used.forEach(function (x) {
+      var k = all.filter(function (a) { return a.c === x; })[0].kind;
+      x.dialogueWas = k === "aud" ? { vol: x.volume == null ? 1 : x.volume } : { soundOut: !!x.soundOut };
+      if (k === "aud") x.volume = 0; else x.soundOut = true;
+    });
+    save(); if (typeof renderTimeline === "function") renderTimeline();
+    chkSay("⇵ " + r.tracks.length + " speaker track(s): " + r.tracks.map(function (T) { return T.name + " (" + T.clips.length + ")"; }).join(", "));
+    log("dialogue split by speaker onto " + r.tracks.length + " track(s)");
+  }
+  function checkerJoin(quiet) {
+    var had = (tl.audio || []).some(function (L) { return L.dialogue; });
+    tl.audio = (tl.audio || []).filter(function (L) { return !L.dialogue; });
+    var all = [].concat(tl.video || [], [].concat.apply([], (tl.vlayers || []).map(function (L) { return L.clips || []; })), [].concat.apply([], (tl.audio || []).map(function (L) { return L.clips || []; })));
+    all.forEach(function (x) {
+      if (!x || !x.dialogueWas) return;
+      if ("vol" in x.dialogueWas) x.volume = x.dialogueWas.vol; else if (x.dialogueWas.soundOut) x.soundOut = true; else delete x.soundOut;
+      delete x.dialogueWas;
+    });
+    if (quiet === true) return;
+    save(); if (typeof renderTimeline === "function") renderTimeline();
+    chkSay(had ? "↩ The dialogue is joined again - the clips play their own sound" : "Nothing was split");
   }
   function paintList() {
     var c = C(), L = $("tcapList"); if (!L) return;
@@ -404,6 +446,6 @@
     TlCanvas.onComp(paint);
     TlDlg.button("tlCapBtn", "💬", "Captions", openDlg);
   }
-  window.TlCaptions = { open: openDlg, cueAt: cueAt, paint: paint };
+  window.TlCaptions = { open: openDlg, cueAt: cueAt, paint: paint, checkerSplit: checkerSplit, checkerJoin: checkerJoin };
   boot();
 })();

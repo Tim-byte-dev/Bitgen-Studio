@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.34.0** — Editing by Who Speaks: 🎥 Multi-Camera Auto-Switch (an Angle per Speaker, a Lead, the Shortest Shot, a Wide Angle for Pauses) and ⇵ Checkerboard Dialogue (Each Speaker's Lines on a Sound Track of Their Own)
 - **3.33.0** — 💬 Captions: 🗣 per Speaker - the Voices Told Apart (Speaker Detection, Downloaded the First Time), a New Caption When Another Person Speaks, Each Speaker's Own Colour and Name, the Same on the Canvas and in the Movie
 - **3.32.0** — 🌐 Dub ▸ 👄 Lip Sync: the Picture's Mouth Moved to the Dub With the Engine You Pick - LatentSync 1.6 (Sharpest, 18 GB), LatentSync 1.5 (8 GB) or MuseTalk 1.5 (Fastest), Each Downloaded Only When Picked and Missing; Installs and Downloads Always Show the Waiting Pill Until They Are Finished
 - **3.31.0** — Timeline: 🌐 AI Dubbing - a Clip's Speech Translated by the App's Own Language Model and Spoken Again in the Speaker's Own Cloned Voice, Each Line at Its Time (Sped Up to Fit), Over the Clip's Music & Effects; on a New DUB Track, the Lines Editable and Spoken Again; All on This Computer

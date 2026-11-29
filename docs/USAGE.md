@@ -1127,6 +1127,17 @@ log says which.
   Each caption row has a picker to fix who says it. The canvas and the burned-in captions show the same. Speakers are told
   apart per file: the same person in two files gets two speakers - give both the same name and colour. Built again, the
   names and colours you gave are kept.
+- **🎥 Auto-switch by who speaks** (3.34.0; 🎥 Multi-camera, once the angles are synced) - **🗣 Find who speaks** takes the
+  captions' speakers (💬 Captions made 🗣 per speaker), or listens to the 🎥 Sound and tells the voices apart now (speech to
+  text and speaker detection download the first time). Give each speaker an **angle** (*keep the shot* = no cut for them),
+  **pauses**: an angle for when nobody speaks for 2 s or more (a wide shot), **shortest shot** (1.5 s: a reply shorter than
+  that stays on the speaker before). **⚡ Switch** replaces the cuts - a cut comes a quarter of a second before each speaker
+  starts. Press 1 - 9 to change any by hand afterwards, as always.
+- **⇵ Checkerboard dialogue** (3.34.0; 💬 Captions ▸ 🗣 Speakers ▸ **⇵ Split the dialogue by speaker**) - each speaker's
+  lines are cut from the clip that says them onto a sound track of their own (**🗣 Ann**, **🗣 Sam** …, with 0.15 s either
+  side), and those clips' own sound goes off: each voice gets its own fader, dynamics and clean-up in the 🎚 Mixer. Lines
+  next to each other stay one clip. A clip with a speed change is left as it is. **↩ Join it again** takes the 🗣 tracks away
+  and gives the clips their own sound back.
 - **⏳ Installs and downloads always show the waiting pill** (3.32.0) - at the bottom of the window, with what is being
   installed and its last step, from the moment you press it until it is finished (also when the install goes on in the
   background as the Add-ons job).
