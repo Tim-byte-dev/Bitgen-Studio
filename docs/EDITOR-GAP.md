@@ -85,7 +85,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | Auto captions (local Whisper), styles, .srt | all | ✅ | - | 💬 2.406 |
 | **Animated word-by-word captions** (highlight the word being said) | CC, Re (Animated Subtitles) | ✅ | **S** | ✅ **done in 3.21.0** - six animations + 12 presets, canvas and burn-in |
 | **Caption translation, bilingual subtitles** | CC, Pr | ✅ | **S** | ✅ **done in 3.22.0** - the app's LLM translates, show one / both, .srt per language |
-| **AI dubbing** (translate + same voice + lip sync) | CC (paid), others via plug-ins | ❌ | M | every part exists here: Whisper → LLM translate → voice clone TTS → LatentSync / LongCat lip sync |
+| **AI dubbing** (translate + same voice + lip sync) | CC (paid), others via plug-ins | 🟡 | M | ✅ **3.31.0**: 🌐 Dub - Whisper → LLM translate → the speaker's cloned voice → fitted lines over the music & effects, on a DUB track. Lip sync of the picture still to do |
 | **Speaker detection (who says what)** | Re, Pr | ❌ | M | pyannote-class diarisation; feeds captions, multicam auto-switch, checkerboard |
 | Text animators, presets, 3D text | AE, CC | ✅ | - | 2.411 / 2.493 |
 | **Caption / title template library** (dozens of styles) | CC | 🟡 | M | 4 motion-graphics templates + text effect presets; CapCut ships hundreds |
@@ -150,7 +150,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 7. ✅ (3.30.0) AI frame interpolation as a Speed option; Content Credentials on export.
 
 **Round 2 - the AI features that set bitGen apart (each M)**
-1. **AI dubbing**: Whisper → LLM translation → the speaker's own cloned voice → lip sync. Nobody does this locally.
+1. 🟡 (3.31.0) **AI dubbing**: Whisper → LLM translation → the speaker's own cloned voice ✅ → lip sync (next). Nobody does this locally.
 2. Speaker detection → captions per speaker, multicam auto-switch, checkerboard dialogue.
 3. AI search of all media ("the shot with the red car at night") + ratings / tags / smart bins.
 4. Whole-video templates with clip slots (CapCut-style), and a bigger title / caption template pack.

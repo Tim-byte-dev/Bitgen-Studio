@@ -133,7 +133,8 @@
         + '<label>J <input type="number" id="tfxJ" min="0" max="10" step="0.1" value="' + ((c.split && c.split.lead) || 0) + '" style="width:50px">s early</label>'
         + '<label>L <input type="number" id="tfxL" min="0" max="10" step="0.1" value="' + ((c.split && c.split.tail) || 0) + '" style="width:50px">s late</label></div>' : "")
       + '<div class="tlp-row"><button class="ghost" id="tfxHear" title="Hear 6 s from the position marker: first as it is, then cleaned up">🎧 before / after</button>'
-      + '<button class="ghost" id="tfxMix" title="The mix: ducking + loudness">🎚 Mix…</button></div></details>';
+      + '<button class="ghost" id="tfxMix" title="The mix: ducking + loudness">🎚 Mix…</button>'
+      + (window.TlDub ? '<button class="ghost" id="tfxDub" title="AI dubbing: the speech translated and spoken again in the speaker\'s own voice, on a DUB track">🌐 Dub…</button>' : "") + "</div></details>";   // 3.31.0
     P.insertAdjacentHTML("beforeend", h);
     ["tfxSpeed", "tfxColour", "tfxSound", "tfxEffects"].forEach(function (id, i) {
       var d = $(id); if (d) d.addEventListener("toggle", function () { open[["speed", "colour", "sound", "effects"][i]] = d.open; });
@@ -436,6 +437,7 @@
         touch(c, sel, false);
       });
     });
+    if ($("tfxDub")) $("tfxDub").addEventListener("click", function () { TlDub.open(c, sel.Ly.kind); });   // 3.31.0: 🌐 (ext/timelinedock/dub.js)
     $("tfxHear").addEventListener("click", function () {
       var b = $("tfxHear"); b.disabled = true; b.textContent = "🎧 …";
       var t = TlCanvas.state.t, at0 = TlCanvas.at(c, sel.Ly.kind === "aud" ? "aud" : sel.Ly.kind, t) ? TlCanvas.srcAt(c, t) : (c.in || 0);

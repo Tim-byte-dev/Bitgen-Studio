@@ -1097,6 +1097,19 @@ log says which.
   reports (you speak to what you hear, which is late) - type a number if your takes still sit late. Echo cancellation,
   noise suppression and auto gain are the browser's own (off = the raw microphone, best with headphones); 🎧 Sound ▸
   🎙 isolate cleans a take afterwards, ⚡ on its strip evens it out.
+- **🌐 AI dubbing** (3.31.0; a clip's 🎧 Sound ▸ **🌐 Dub…** - V1, a video layer or a sound clip) - the clip says the same
+  thing in another language, in the speaker's own voice. **into** the language (every caption language), **spoken in**
+  (detect, or say it), **voice**: *the speaker's own* - cloned from 3-10 s of this clip (the clearest sentence) - or a voice
+  you saved in Settings ▸ Audio, **behind it**: *its music & effects* (song separation takes the voice out and keeps the rest),
+  *its own sound, ducked under the dub*, or *nothing*, **fit lines to the timing** (a line longer than its gap - until the next
+  line starts - is sped up, at most 1.3x; still longer = ⚠). **🌐 Dub**: the speech is heard (speech to text - the Download /
+  Cancel box when it is not installed), translated by the app's language model (the prompt docker's LLM), each line spoken
+  (text to speech - OmniVoice / Ming, Settings ▸ Audio) and mixed into one file as long as the clip, `dub_<clip>_<code>.wav` in
+  Sound. It goes on a new **DUB <code>** sound track at the clip's start and the clip's own sound is turned off. The lines show
+  under it - the original words and the translation, ⚡ when sped up: change any translation and **🔁 Dub again** (only the
+  changed lines are spoken again). **↩ Original sound** puts the clip's own sound back and takes the dub off the timeline (the
+  file stays in Sound). A clip with a speed change, ramp, remap or reverse is dubbed at normal speed only. The picture's lips
+  are not changed. Everything runs on this computer.
 - **😀 Stickers, emoji and GIFs** (3.29.0; 😀 on the timeline's menu bar) - a library to search and click. **🔍** one box
   searches everything at once: the emoji by their Unicode names ("party popper", "red heart", "thumbs up"), bitGen's own
   stickers by name and tags, and yours by file name and your tags (a word matches from its start - "cat" finds "cat face").

@@ -41,6 +41,7 @@
     "mixer.js",
     "vorec.js",
     "stickers.js",
+    "dub.js",
     "proxy.js",
     "multicam.js",
     "mogrt.js",
