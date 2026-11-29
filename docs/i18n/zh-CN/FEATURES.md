@@ -827,7 +827,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **编辑字幕及其样式** — 时间、文字、字体、字号、颜色、描边或底框、位置。 *Where:* Captions 对话框. *Since:* 2.406.0
 - **烧录或 .srt** — 烧录进影片，和 / 或在旁边生成 .srt。 *Where:* Captions 对话框. *Since:* 2.406.0
 - **动画字幕** — 按语音逐词显示：高亮正在说的词、卡拉OK式填充、词语放大弹出、随说随现、一次一个词；可全部大写。手动输入的字幕也会动画。 *Where:* Captions 对话框 → Style。 *Since:* 3.21.0
-- **字幕预设** — 12 种现成样式（Classic、Highlight、Karaoke、Pop、Word by word、One word、Boxed、Neon、Minimal、Subtitle band、Comic、Glow），应用后可随意修改。 *Where:* Captions 对话框 → Style → Preset。 *Since:* 3.21.0
+- **字幕预设** — 24 种现成样式（Classic、Highlight、Karaoke、Pop、Word by word、One word、Boxed、Neon、Minimal、Subtitle band、Comic、Glow；3.36.0 新增：Podcast、Bold red pop、Typewriter、News ticker、Cinema、Gaming、Sunset karaoke、Story、Low-key、Pastel box、Headline、Mint karaoke），应用后可随意修改。 *Where:* Captions 对话框 → Style → Preset。 *Since:* 3.21.0
 - **字幕翻译** — 用应用自带的语言模型（与提示词停靠栏相同：本机或你自己的端点）翻译所有字幕；时间保持不变，每种语言都可编辑。 *Where:* Captions 对话框 → Languages → 🌐 Translate。 *Since:* 3.22.0
 - **双语字幕** — 显示原话、译文或两者（译文在原话下方一行，原话保留动画）。 *Where:* Captions 对话框 → Languages → show。 *Since:* 3.22.0
 - **每种语言一个 .srt** — 导出时写出 `<movie>.srt` 以及每种译文的 `<movie>.<语言>.srt`；⬇ 可立即下载。 *Where:* Captions 对话框 → Languages。 *Since:* 3.22.0
@@ -858,6 +858,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **🧬 变形** — 在两个图层之间让一个角色变成另一个角色：写出两个角色，选择这两个图层；提示词会自动写好，首帧 / 尾帧会自动截取，由视频模型渲染，结果放在两者之间的 🧬 Morph 图层上，图层 2 会后移到它之后开始。 *Where:* 时间线的图层面板 ▸ 🧬 Morph 选项卡. *Since:* 2.610.0
 - **✨ 时间线上的自动剪辑** — 把图片和视频按音乐剪辑：找出歌曲的节拍，每个剪切点都在节拍上；LLM 用 video-shotcraft 的剪辑技法规划镜头（停留的开场、主角镜头、热闹与平静镜头交替并穿插标题卡的攀升段、高潮结尾、停留的收尾；每个镜头一种运动——推近、拉远、平移、上升、Ken Burns、漂移、急推变焦、分步变焦、脉动；转场——切换、叠化、推移、甩镜、变焦——按两侧的能量选择），没有 LLM 时用 bitGen 自己的规划；可修改的故事板，然后用时间线自己的关键帧、标题、末尾淡出的歌曲放到新时间线上，检查后即可 ⚙ Compile。 *Where:* Timeline ▸ ✨。 *Since:* 2.894.0
 - **✨ 自动剪辑第 2 部分：声音、闪白、变速、先看一遍** — 🔊 bitGen 自己的音效（在项目中由 ffmpeg 生成）与画面对齐：在推移 / 变焦转场上达到峰值的呼啸声、甩镜的嗖声、急推变焦的冲击声、闪白切 / 分步变焦 / 定格的打击声、标题卡的滴答声、上升音 → 冲击声 → 闪光声的收尾；绝不像机关枪；闪白切转场（硬切上的白色画面）；视频的定格后追上和慢动作（时间重映射）；👁 视觉模型查看每张图片 / 每段视频，LLM 按内容挑选镜头；提示词面板中的 "auto edit …"。 *Where:* Timeline ▸ ✨、提示词面板。 *Since:* 2.895.0
+- **🎞 带素材槽的整片视频模板** — 类似 CapCut 的“使用模板”：从十个模板（Quick promo、Beat montage、Travel diary、Product showcase、Before / After、Event recap、Photo slideshow、Tutorial intro、Story hook、Top 3 countdown）中选一个，填写文字，勾选你的素材——它们按顺序进入素材槽——固定的分镜按你的歌曲节拍（或模板自己的节奏）剪辑，带有运镜、转场、标题卡和文字；可随意修改，然后 ✔ 生成。💾 另存为模板可把任何分镜保存为你自己的模板（素材变成素材槽，文字变成字段）。*位置:* 时间线 ▸ ✨ 自动剪辑 ▸ 🎞 模板。*版本:* 3.36.0
 
 ### 路径图层
 
@@ -899,7 +900,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **形状图层中的文字** — 文字拉伸以填满形状图层的轮廓，或在其中排布（Fit），放置在形状上；跟随动画形状变化。 *Where:* 文字的 Properties ▸ 🔤 In a shape. *Since:* 2.608.0
 - **🅰 形状图层的文字填充** — 用一行行文字填充形状（字体、字号、颜色、角度）。 *Where:* 形状图层的 Properties ▸ ◆ Shape. *Since:* 2.608.0
 - **任意图层上的变形预设** — 16 种预设（Arc … Twist、Wedge），以可编辑的 ⌗ 网格形式提供，可用 📌 拖动。 *Where:* Properties ▸ 📌 Warp ▸ ⌇ Preset. *Since:* 2.608.0
-- **动态图形模板** — 下方三分之一字幕条、标题卡、片尾卡和角标，也可保存自己的模板。 *Where:* 时间线菜单栏. *Since:* 2.417.0
+- **动态图形模板** — 下方三分之一字幕条、标题卡、片尾卡和角标，以及 3.36.0 新增的 12 个（Headline slam、Quote card、Chapter title、Subscribe call-out、Social handle、Location stamp、Big number stat、Credits roll、Split title、Breaking news、Countdown 3-2-1、Minimal caption），也可保存自己的模板。 *Where:* 时间线菜单栏. *Since:* 2.417.0
 
 ### 时间线上的工具与 CAD 工具栏
 

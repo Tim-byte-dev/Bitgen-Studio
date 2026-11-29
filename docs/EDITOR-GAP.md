@@ -88,7 +88,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | **AI dubbing** (translate + same voice + lip sync) | CC (paid), others via plug-ins | ✅ | M | ✅ **3.31.0**: 🌐 Dub - Whisper → LLM translate → the speaker's cloned voice → fitted lines over the music & effects, on a DUB track; **3.32.0**: 👄 lip sync - LatentSync 1.6 / 1.5 or MuseTalk 1.5, downloaded when picked |
 | **Speaker detection (who says what)** | Re, Pr | ✅ | M | ✅ **3.33.0**: SpeechBrain ECAPA fingerprints + clustering (downloaded when first used) → 💬 captions per speaker (colour, name, a new cue per speaker). Feeds multicam auto-switch / checkerboard next |
 | Text animators, presets, 3D text | AE, CC | ✅ | - | 2.411 / 2.493 |
-| **Caption / title template library** (dozens of styles) | CC | 🟡 | M | 4 motion-graphics templates + text effect presets; CapCut ships hundreds |
+| **Caption / title template library** (dozens of styles) | CC | 🟡 | M | ✅ **3.36.0**: 16 motion-graphics title templates + 24 caption presets + text effect presets; CapCut still ships hundreds |
 
 ## 5. Effects, compositing and motion graphics (After Effects ground)
 
@@ -110,7 +110,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 
 | Feature | Who has it | bitGen | Effort | Note |
 |---|---|---|---|---|
-| **Template videos** (pick a trend, drop your clips in) | CC | ❌ | M | motion-graphics templates are titles only; whole-video templates with clip slots are not |
+| **Template videos** (pick a trend, drop your clips in) | CC | ✅ | M | ✅ **3.36.0**: 🎞 ten whole-video templates with clip slots in ✨ Auto edit - cut on your song's beats; save any storyboard as your own |
 | **Stickers, emoji, animated GIF overlays** | CC | ✅ | S | ✅ **done in 3.29.0** - 😀 library: emoji, bitGen's own stickers, your folder; GIFs loop in the movie |
 | Background removal without green screen | CC | ✅ | - | 🧍 Cut out |
 | Beauty / face retouch on video | CC | ❌ | M | see §2 |
@@ -153,7 +153,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 1. ✅ (3.31.0 + 3.32.0) **AI dubbing**: Whisper → LLM translation → the speaker's own cloned voice → lip sync (LatentSync / MuseTalk). Nobody does this locally.
 2. ✅ (3.33.0 + 3.34.0) Speaker detection → captions per speaker, multicam auto-switch, checkerboard dialogue.
 3. ✅ (3.35.0) AI search of all media ("the shot with the red car at night") + ratings / tags / smart bins.
-4. Whole-video templates with clip slots (CapCut-style), and a bigger title / caption template pack.
+4. ✅ (3.36.0) Whole-video templates with clip slots (CapCut-style), and a bigger title / caption template pack.
 5. AI focus / depth of field and face retouch on video.
 
 **Round 3 - the engine and proof (L, the long haul)**

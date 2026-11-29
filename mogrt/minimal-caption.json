@@ -1,0 +1,59 @@
+{
+ "version": 1,
+ "name": "Minimal caption",
+ "description": "One quiet line low in the frame - a gentle fade",
+ "w": 1920,
+ "h": 1080,
+ "layers": [
+  {
+   "name": "Line",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0,
+     "len": 5,
+     "opacity": 1,
+     "label": "Line",
+     "text": {
+      "content": "a quiet line of words",
+      "font": "Arial",
+      "size": 46,
+      "color": "#ffffff",
+      "bold": false,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 0,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 0,
+      "y": 400,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0
+      },
+      {
+       "at": 0.6,
+       "op": 1,
+       "ease": "out"
+      },
+      {
+       "at": 4.4,
+       "op": 1
+      },
+      {
+       "at": 5,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

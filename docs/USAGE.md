@@ -771,8 +771,10 @@ The timeline's **💬** opens the Captions dialog.
 2. Edit them: the start and end times, the words, **＋** a caption at the position marker, **✕** to remove one, **▶** to
    jump there.
 3. **Style**: font, size (% of the picture's height), colour, bold, an outline or a **box** behind the words (colour and
-   opacity), bottom / middle / top and the margin. **Preset…** picks one of twelve ready-made looks (Classic, Highlight,
-   Karaoke fill, Pop, Word by word, One word, Boxed, Neon, Minimal, Subtitle band, Comic, Glow) - change anything after.
+   opacity), bottom / middle / top and the margin. **Preset…** picks one of two dozen ready-made looks (Classic, Highlight,
+   Karaoke fill, Pop, Word by word, One word, Boxed, Neon, Minimal, Subtitle band, Comic, Glow; 3.36.0: Podcast, Bold red
+   pop, Typewriter, News ticker, Cinema (top), Gaming, Sunset karaoke, Story, Low-key, Pastel box, Headline (top), Mint
+   karaoke) - change anything after.
    **Animation** (3.21.0) brings the words in as they are said: *Highlight the word* (in the colour beside it), *Karaoke
    fill*, *Pop the word* (lit and a little bigger), *Word by word* (they appear) or *One word at a time*. **AA** shows the
    words in capitals (the `.srt` keeps them as typed). Captions made ✨ From speech keep each word's own time; one you
@@ -1220,7 +1222,9 @@ log says which.
   as the position marker sits on them, then plays in step with the picture.
 - 🧩 **Motion graphics templates** (the menu bar): pick a template, fill in its texts, **⤓ Insert at the playhead** - its
   layers land on the timeline sized to your picture, with their moves and keyframes. Built in: *Lower third*, *Title
-  card*, *End card*, *Corner tag*. **💾 Save as a template**: tick the picture / text layers (the ones under the
+  card*, *End card*, *Corner tag* and (3.36.0) *Headline slam*, *Quote card*, *Chapter title*, *Subscribe call-out*,
+  *Social handle*, *Location stamp*, *Big number stat*, *Credits roll*, *Split title*, *Breaking news*, *Countdown 3-2-1*,
+  *Minimal caption* - words only, so they fit any picture, a vertical one too. **💾 Save as a template**: tick the picture / text layers (the ones under the
   position marker are ticked), name the texts, save - every project sees it (★ in the list; 🗑 deletes a saved one).
 
 ## ✅ Real-time playback: the render bar, ⚡ Render, ⏱, playback resolution (2.418.0)
@@ -11457,6 +11461,29 @@ change anything afterwards and ⚙ Compile renders exactly what the preview show
   picture / video's description shows when you point at it in the storyboard.
 - **From the prompt docker** - "auto edit these clips to the music", "cut my videos to the beat", "make a promo edit of …"
   opens ✨ Auto edit with your words and plans; check the storyboard, then ✔ Build.
+
+## 🎞 Whole-video templates with clip slots (3.36.0)
+
+CapCut's "use template", in ✨ Auto edit (the timeline menu bar's ✨): a template is a whole edit with its shots, moves, seams,
+title cards and words already decided - you bring the clips.
+
+1. **🎞 Template ▾** - *— none —* plans as before (the LLM or bitGen); pick one of the ten built in - **Quick promo (16 s)**,
+   **Beat montage** (a cut every two beats), **Travel diary**, **Product showcase**, **Before / After**, **Event recap**,
+   **Photo slideshow**, **Tutorial intro**, **Story hook** (short), **Top 3 countdown** - or one of yours. Beside it: what it
+   is, how many clip slots it has and how long it is (its beats, and the seconds at its own pace).
+2. **Its words** appear under it (a title, a call to action, the steps …) - type yours; an empty one keeps the template's.
+3. **Edit ▸ pictures and videos from Assets** - tick the clips (or use the clips on this timeline). They go into the slots
+   in the order they are listed: slot 1 = the first ticked. Fewer clips than slots = they come round again (the notes say
+   so - tick as many as it has slots for a different one in each); more = the first ones.
+4. **Music** - a song: the template is cut on its beats (its tempo); none = the template's own pace (beats a minute).
+5. **🎞 Fill the template** (the ✨ Plan button while a template is picked) - its storyboard with your clips: change any shot
+   (its clip, beats, move, seam, words) like any Auto edit plan, then **✔ Build** - the same build, sound effects and check
+   as Auto edit (a video shorter than its slot gets fewer beats, the next shot takes the time).
+
+**💾 Save as template** (beside ✔ Build, once there is a storyboard) keeps the storyboard as a template of yours: each clip
+becomes a slot (a clip used twice = one slot), each line of words a field you fill in next time. Yours are listed under
+*Yours* in every project (kept in `vtemplates\` beside the app - your own files, never in an update); 🗑 beside the list
+deletes the one picked.
 
 ## 📇 More ways to print business cards (2.896.0)
 

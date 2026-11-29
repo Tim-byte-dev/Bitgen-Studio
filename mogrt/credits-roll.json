@@ -1,0 +1,52 @@
+{
+ "version": 1,
+ "name": "Credits roll",
+ "description": "Names roll up the screen from the bottom to the top",
+ "w": 1920,
+ "h": 1080,
+ "layers": [
+  {
+   "name": "Credits",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0,
+     "len": 10,
+     "opacity": 1,
+     "label": "Credits",
+     "text": {
+      "content": "Directed by\nYOUR NAME\n\nMusic by\nSOMEONE\n\nThank you for watching",
+      "font": "Arial",
+      "size": 54,
+      "color": "#ffffff",
+      "bold": false,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 2,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 1,
+       "y": 760
+      },
+      {
+       "at": 10,
+       "op": 1,
+       "y": -760
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

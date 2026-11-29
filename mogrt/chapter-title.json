@@ -1,0 +1,113 @@
+{
+ "version": 1,
+ "name": "Chapter title",
+ "description": "CHAPTER ONE over its name - the number drops in, the name rises",
+ "w": 1920,
+ "h": 1080,
+ "layers": [
+  {
+   "name": "Chapter",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0,
+     "len": 5,
+     "opacity": 1,
+     "label": "Chapter",
+     "text": {
+      "content": "CHAPTER ONE",
+      "font": "Arial",
+      "size": 44,
+      "color": "#e8b33a",
+      "bold": true,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 2,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 0,
+      "y": -70,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0,
+       "y": -120
+      },
+      {
+       "at": 0.5,
+       "op": 1,
+       "ease": "out",
+       "y": -70
+      },
+      {
+       "at": 4.5,
+       "op": 1
+      },
+      {
+       "at": 5,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Name",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0.4,
+     "len": 4.6,
+     "opacity": 1,
+     "label": "Name",
+     "text": {
+      "content": "The Beginning",
+      "font": "Georgia",
+      "size": 110,
+      "color": "#ffffff",
+      "bold": false,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 4,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 0,
+      "y": 30,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0,
+       "y": 80
+      },
+      {
+       "at": 0.6,
+       "op": 1,
+       "ease": "out",
+       "y": 30
+      },
+      {
+       "at": 4.1,
+       "op": 1
+      },
+      {
+       "at": 4.6,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

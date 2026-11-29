@@ -18,14 +18,20 @@
  * shots by what is in them), ☑ 🔊 sound effects (bitGen's own whooshes / impacts / riser -> impact -> sparkle, pinned to the
  * picture - /api/autoedit/media makes them with the white flash picture and the black base), the new moves and the flash cut
  * in the storyboard, and "auto edit …" / "cut these to the music" in the prompt docker opens the box with the words and plans.
- * The maths: static/autoedit.js (H3AutoEdit). */
+ * The maths: static/autoedit.js (H3AutoEdit).
+ * 3.36.0 (EDITOR-GAP R2.4 - Tim: "ok lets go next"): 🎞 TEMPLATE ▾ - a whole-video template with clip slots (CapCut's "use
+ * template"; static/vidtemplates.js H3VidTpl, routes/vidTemplates.js): pick one, fill its words, tick your clips (they go
+ * into its slots in order), 🎞 Fill the template = its fixed storyboard on your song's beats (or its own pace) - change
+ * anything, then ✔ Build as usual. 💾 Save as template keeps any storyboard as one of yours (its clips become slots, its
+ * words fields); 🗑 deletes one of yours. */
 (function () {
   "use strict";
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function ready() { try { return !!(window.TlDlg && window.TlCanvas && window.H3AutoEdit && typeof tl === "object" && tl); } catch (e) { return false; } }
   var AE = function () { return window.H3AutoEdit; };
-  var dlg = null, st = { plan: null, grid: null, assets: [], song: null, busy: false, passets: null };
+  var dlg = null, st = { plan: null, grid: null, assets: [], song: null, busy: false, passets: null, tpl: null, tpls: [] };
+  var VT = function () { return window.H3VidTpl; };
   function say(t, bad) { var m = $("aeMsg"); if (m) { m.textContent = t; m.style.color = bad ? "#f08a7a" : ""; } if (t && typeof logLine === "function") logLine("[✨ auto edit] " + t); }
   function post(url, body) {
     return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
@@ -109,8 +115,9 @@
   function paintBoard(notes) {
     $("aeBoard").innerHTML = board();
     var p = st.plan, g = st.grid, sum = p ? p.shots.reduce(function (t, s) { return t + s.beats; }, 0) : 0;
-    $("aeSum").textContent = p ? p.shots.length + " shots · " + sum + " of " + g.n + " beats · " + (g.n * g.spb).toFixed(1) + " s at " + g.tempo.toFixed(0) + " BPM" + (p.by === "llm" ? " · planned by the LLM" : " · bitGen's own plan") : "";
+    $("aeSum").textContent = p ? p.shots.length + " shots · " + sum + " of " + g.n + " beats · " + (g.n * g.spb).toFixed(1) + " s at " + g.tempo.toFixed(0) + " BPM" + (p.by === "llm" ? " · planned by the LLM" : p.by === "template" ? " · 🎞 " + p.title : " · bitGen's own plan") : "";
     $("aeBuild").disabled = !p;
+    if ($("aeTplSave")) $("aeTplSave").disabled = !p;
     var n = notes || (p && p.notes) || [];
     $("aeNotes").innerHTML = n.length ? n.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") : "";
   }
@@ -136,9 +143,92 @@
   }
 
   /* ---------------------------------------------------------------- plan + build */
+  /* ---------- 3.36.0: 🎞 templates */
+  function loadTpls(sel) {
+    return fetch("/api/vidtpl").then(function (r) { return r.json(); }).then(function (j) {
+      st.tpls = (j && j.templates) || [];
+      var s = $("aeTpl"); if (!s) return st.tpls;
+      var keep = sel != null ? sel : s.value;
+      var o = function (t) { return '<option value="' + esc(t.id) + '">' + esc(t.name) + " · " + t.slots + " clip" + (t.slots > 1 ? "s" : "") + "</option>"; };
+      var mine = st.tpls.filter(function (t) { return !t.builtin; });
+      s.innerHTML = '<option value="">— none: plan it (the LLM or bitGen) —</option>' + '<optgroup label="Built in">' + st.tpls.filter(function (t) { return t.builtin; }).map(o).join("") + "</optgroup>"
+        + (mine.length ? '<optgroup label="Yours">' + mine.map(o).join("") + "</optgroup>" : "");
+      s.value = keep && st.tpls.some(function (t) { return t.id === keep; }) ? keep : "";
+      return pickTpl();
+    }).catch(function (e) { say("✗ the templates did not load: " + e.message, true); return []; });
+  }
+  function pickTpl() {
+    var id = $("aeTpl").value, info = st.tpls.find(function (t) { return t.id === id; });
+    $("aeTplDel").style.display = info && !info.builtin ? "" : "none";
+    $("aePlan").textContent = id ? "🎞 Fill the template" : "✨ Plan";
+    if (!id) { st.tpl = null; $("aeTplInfo").textContent = ""; $("aeTplFields").innerHTML = ""; return Promise.resolve(null); }
+    return fetch("/api/vidtpl/" + encodeURIComponent(id)).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) throw new Error(j.error || "no template");
+      st.tpl = j.template;
+      var V = VT(), secs = V.bars(st.tpl) * 60 / (st.tpl.tempo || 120);
+      $("aeTplInfo").textContent = (st.tpl.description ? st.tpl.description + " - " : "") + V.slots(st.tpl) + " clip slot(s), " + V.bars(st.tpl) + " beats (" + secs.toFixed(1) + " s at " + (st.tpl.tempo || 120) + " BPM; on your song: its beats)";
+      $("aeTplFields").innerHTML = (st.tpl.fields || []).map(function (f) {
+        return '<label>' + esc(f.label) + ' <input class="aeTplF" data-key="' + esc(f.key) + '" value="' + esc(f.value) + '" style="width:160px"></label>';
+      }).join("");
+      $("aeTplFields").querySelectorAll("input").forEach(function (x) { x.addEventListener("keydown", function (e) { e.stopPropagation(); }); });
+      if ($("aeTempo")) $("aeTempo").value = st.tpl.tempo || 120;
+      if ($("aeFeel") && st.tpl.feel) $("aeFeel").value = st.tpl.feel;
+      return st.tpl;
+    }).catch(function (e) { say("✗ " + e.message, true); st.tpl = null; return null; });
+  }
+  function tplValues() { var v = {}; document.querySelectorAll("#aeTplFields .aeTplF").forEach(function (x) { v[x.dataset.key] = x.value; }); return v; }
+  function planTpl(list) {
+    var V = VT(), t = st.tpl, song = null;
+    var sid = $("aeSong").value; song = sid ? songs().find(function (s) { return s.id === sid; }) : null;
+    st.busy = true; $("aePlan").disabled = true;
+    say("🎞 " + t.name + ": measuring " + list.length + " clip(s)…");
+    return measure(list).then(function (assets) {
+      st.assets = assets; st.song = song || null;
+      if (!song) return { beats: [], tempo: +$("aeTempo").value || t.tempo || 120 };
+      say("finding the beats of " + song.name + "…");
+      return post("/api/tlai/beats", { name: song.name, start: song.in, dur: song.len || 0 }).then(function (r) { return { beats: r.beats || [], tempo: r.tempo }; });
+    }).then(function (b) {
+      var A = AE(), g0 = A.grid({ beats: b.beats, tempo: b.tempo });
+      st.gridIn = { beats: b.beats, tempo: b.tempo, total: Math.round(V.bars(t) * g0.spb * 1e4) / 1e4 };
+      st.grid = A.grid(st.gridIn);
+      st.plan = V.fill(t, st.assets, tplValues());
+      paintBoard();
+      say("✔ 🎞 " + t.name + " filled: " + st.plan.shots.length + " shots on " + (song ? song.name + "'s beats" : (st.grid.tempo).toFixed(0) + " BPM") + " - change anything in the storyboard, then ✔ Build");
+      return st.plan;
+    }).catch(function (e) { say("✗ " + e.message, true); })
+      .then(function (r) { st.busy = false; $("aePlan").disabled = false; return r; });
+  }
+  function saveTpl() {
+    if (!st.plan) return;
+    readBoard();
+    var ask = typeof askText === "function" ? askText("💾 Save as template", "Template name", st.plan.by === "template" ? st.plan.title + " (mine)" : (st.plan.title || "My template")) : Promise.resolve(window.prompt("Template name", "My template"));
+    return Promise.resolve(ask).then(function (name) {
+      if (name == null || !String(name).trim()) return null;
+      var t = VT().capture(st.plan, st.assets, { name: String(name).trim(), tempo: st.grid ? Math.round(st.grid.tempo) : 120, feel: $("aeFeel").value });
+      return post("/api/vidtpl", { template: t }).then(function (j) {
+        say("💾 saved as the template \"" + t.name + "\" - " + VT().slots(t) + " clip slot(s); pick it under 🎞 Template any time, in any project");
+        return loadTpls(j.id);
+      });
+    }).catch(function (e) { say("✗ " + e.message, true); });
+  }
+  function delTpl() {
+    var id = $("aeTpl").value, info = st.tpls.find(function (t) { return t.id === id; });
+    if (!info || info.builtin) return;
+    var ok = typeof appConfirm === "function" ? appConfirm("Delete the template \"" + info.name + "\"?", "Templates") : Promise.resolve(window.confirm("Delete the template?"));
+    return Promise.resolve(ok).then(function (yes) {
+      if (!yes) return;
+      return fetch("/api/vidtpl/" + encodeURIComponent(id), { method: "DELETE" }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.ok) throw new Error(j.error); say("🗑 template deleted"); return loadTpls("");
+      });
+    }).catch(function (e) { say("✗ " + e.message, true); });
+  }
   function plan() {
     if (st.busy) return;
     var list = picked();
+    if (st.tpl && $("aeTpl").value) {
+      if (!list.length) { say("✗ pick the clips for the template's slots - tick pictures / videos from Assets, or put clips on the timeline", true); return; }
+      return planTpl(list);
+    }
     if (!list.length) { say("✗ nothing to edit - put clips on the timeline, or pick pictures / videos from Assets", true); return; }
     st.busy = true; $("aePlan").disabled = true;
     var sid = $("aeSong").value, song = sid ? songs().find(function (s) { return s.id === sid; }) : null, want = +$("aeLen").value || 0;
@@ -229,6 +319,9 @@
       document.head.appendChild(css);
       dlg.body.innerHTML = '<div class="aerow"><span>Edit</span><select id="aeSrc"><option value="timeline">the clips on this timeline</option><option value="assets">pictures and videos from Assets</option></select>'
         + '<span>Music</span><select id="aeSong" style="max-width:300px"></select><span id="aeTempoRow">pace <input type="number" id="aeTempo" value="120" min="40" max="240" style="width:58px"> beats a minute</span></div>'
+        + '<div class="aerow"><span>🎞 Template</span><select id="aeTpl" style="max-width:300px" title="A whole-video template: its shots, moves, seams and words are set - your clips go into its slots in order"></select>'
+        + '<button type="button" class="ghost" id="aeTplDel" title="Delete this template of yours" style="display:none">🗑</button><span id="aeTplInfo" class="tlp-note" style="flex:1;min-width:240px"></span></div>'
+        + '<div class="aerow" id="aeTplFields"></div>'
         + '<div id="aeAssets" style="display:none"></div>'
         + '<div class="aerow"><span>Length</span><input type="number" id="aeLen" min="4" max="600" placeholder="the song" style="width:80px" title="Seconds - empty = the whole song (30 s without one); always whole bars">s'
         + '<span>Feel</span><select id="aeFeel"><option value="calm">Calm - longer shots</option><option value="promo" selected>Promo</option><option value="hype">Hype - short, punchy</option></select>'
@@ -238,6 +331,7 @@
         + '<label title="Whooshes on the pushes, an impact on a crash zoom, a riser into the sign-off - bitGen\'s own sounds, pinned to the picture"><input type="checkbox" id="aeSfx" checked> 🔊 sound effects</label></div>'
         + '<div class="aerow"><textarea id="aeBrief" rows="2" style="flex:1;min-width:300px" placeholder="What is it for? e.g. A 30 s promo for Rosie\'s Bakery - fresh sourdough every morning, open 7am, come visit"></textarea></div>'
         + '<div class="aerow"><button type="button" id="aePlan">✨ Plan</button><button type="button" id="aeBuild" disabled>✔ Build</button>'
+        + '<button type="button" class="ghost" id="aeTplSave" disabled title="Keep this storyboard as a template of yours - its clips become slots, its words fields">💾 Save as template</button>'
         + '<label title="Off = the edit replaces this timeline (↶ undoes it)"><input type="checkbox" id="aeNewTl" checked> into a new timeline (this one kept)</label><span id="aeSum"></span></div>'
         + '<div id="aeMsg" class="tlp-note"></div><div id="aeBoard"></div><ul id="aeNotes"></ul>'
         + '<div class="tlp-note" style="font-size:11px">The editing craft of video-shotcraft (Vincentwei1021, Apache-2.0): music first - every cut on a beat; a held opening, one hero shot, a climb of high and low shots with title cards between, a peak finale and a held sign-off; one move per shot; each seam by the energy on both sides. Built with the timeline\'s own keyframes.</div>';
@@ -246,6 +340,7 @@
       $("aeSrc").onchange = paintSources;
       $("aeSong").onchange = function () { $("aeTempoRow").style.display = $("aeSong").value ? "none" : ""; };
       $("aePlan").onclick = plan; $("aeBuild").onclick = build;
+      $("aeTpl").onchange = pickTpl; $("aeTplSave").onclick = saveTpl; $("aeTplDel").onclick = delTpl;   // 3.36.0
       dlg.body.addEventListener("click", function (e) {
         var t = e.target;
         if (t.id === "aeAll" || t.id === "aeNone") document.querySelectorAll("#aeAssets input[type=checkbox]").forEach(function (x) { x.checked = t.id === "aeAll"; });
@@ -257,6 +352,7 @@
     if (!fromTimeline().length) $("aeSrc").value = "assets";
     paintSources();
     loadPassets().catch(function () { /* the timeline's sounds only */ }).then(paintSongs);
+    if (!st.tpls.length) loadTpls();
     dlg.open();
   }
   /* 2.895.0: the prompt docker - "auto edit …", "cut these to the music", "make a promo edit of …" opens the box with the words
@@ -283,6 +379,6 @@
     if (!ready()) { setTimeout(boot, 300); return; }
     TlDlg.button("tlAutoEditBtn", "✨", "Auto edit: cut your pictures and videos to the music - the LLM plans the shots, moves, seams and words, every cut on a beat", open);
   }
-  window.TlAutoEdit = { open: open, plan: plan, build: build, fromTimeline: fromTimeline, state: st, wants: wants, route: route };
+  window.TlAutoEdit = { open: open, plan: plan, build: build, loadTpls: loadTpls, pickTpl: pickTpl, saveTpl: saveTpl, fromTimeline: fromTimeline, state: st, wants: wants, route: route };
   boot();
 })();

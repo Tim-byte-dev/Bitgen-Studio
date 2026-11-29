@@ -1,0 +1,109 @@
+{
+ "version": 1,
+ "name": "Location stamp",
+ "description": "A place and a date in the top left, like a documentary",
+ "w": 1920,
+ "h": 1080,
+ "layers": [
+  {
+   "name": "Place",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0,
+     "len": 5,
+     "opacity": 1,
+     "label": "Place",
+     "text": {
+      "content": "LISBON, PORTUGAL",
+      "font": "Arial",
+      "size": 46,
+      "color": "#ffffff",
+      "bold": true,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 2,
+      "shadow": true,
+      "align": "left"
+     },
+     "tf": {
+      "x": -560,
+      "y": -420,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0
+      },
+      {
+       "at": 0.5,
+       "op": 1,
+       "ease": "out"
+      },
+      {
+       "at": 4.5,
+       "op": 1
+      },
+      {
+       "at": 5,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Date",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0.3,
+     "len": 4.7,
+     "opacity": 1,
+     "label": "Date",
+     "text": {
+      "content": "Summer 2026",
+      "font": "Arial",
+      "size": 34,
+      "color": "#cfcfcf",
+      "bold": false,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 1,
+      "shadow": true,
+      "align": "left"
+     },
+     "tf": {
+      "x": -560,
+      "y": -370,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0
+      },
+      {
+       "at": 0.5,
+       "op": 1,
+       "ease": "out"
+      },
+      {
+       "at": 4.2,
+       "op": 1
+      },
+      {
+       "at": 4.7,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

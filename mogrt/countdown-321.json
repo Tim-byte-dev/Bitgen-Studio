@@ -1,0 +1,217 @@
+{
+ "version": 1,
+ "name": "Countdown 3-2-1",
+ "description": "3, 2, 1 - each number punches in for a second, then GO",
+ "w": 1920,
+ "h": 1080,
+ "layers": [
+  {
+   "name": "Three",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0,
+     "len": 1,
+     "opacity": 1,
+     "label": "Three",
+     "text": {
+      "content": "3",
+      "font": "Impact",
+      "size": 300,
+      "color": "#ffffff",
+      "bold": false,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 10,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0,
+       "scale": 1.8
+      },
+      {
+       "at": 0.2,
+       "op": 1,
+       "ease": "out",
+       "scale": 1
+      },
+      {
+       "at": 0.8,
+       "op": 1
+      },
+      {
+       "at": 1,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Two",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 1,
+     "len": 1,
+     "opacity": 1,
+     "label": "Two",
+     "text": {
+      "content": "2",
+      "font": "Impact",
+      "size": 300,
+      "color": "#ffffff",
+      "bold": false,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 10,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0,
+       "scale": 1.8
+      },
+      {
+       "at": 0.2,
+       "op": 1,
+       "ease": "out",
+       "scale": 1
+      },
+      {
+       "at": 0.8,
+       "op": 1
+      },
+      {
+       "at": 1,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "One",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 2,
+     "len": 1,
+     "opacity": 1,
+     "label": "One",
+     "text": {
+      "content": "1",
+      "font": "Impact",
+      "size": 300,
+      "color": "#ffffff",
+      "bold": false,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 10,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0,
+       "scale": 1.8
+      },
+      {
+       "at": 0.2,
+       "op": 1,
+       "ease": "out",
+       "scale": 1
+      },
+      {
+       "at": 0.8,
+       "op": 1
+      },
+      {
+       "at": 1,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Go",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 3,
+     "len": 1.5,
+     "opacity": 1,
+     "label": "Go",
+     "text": {
+      "content": "GO!",
+      "font": "Impact",
+      "size": 240,
+      "color": "#39ff14",
+      "bold": false,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 10,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 0,
+      "y": 0,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0,
+       "scale": 0.5
+      },
+      {
+       "at": 0.25,
+       "op": 1,
+       "ease": "out",
+       "scale": 1.1
+      },
+      {
+       "at": 1.2,
+       "op": 1
+      },
+      {
+       "at": 1.5,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

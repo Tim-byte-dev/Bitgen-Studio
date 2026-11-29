@@ -1,0 +1,67 @@
+{
+ "version": 1,
+ "name": "Subscribe call-out",
+ "description": "A follow / subscribe nudge that pops up in the lower right and bounces",
+ "w": 1920,
+ "h": 1080,
+ "layers": [
+  {
+   "name": "Call-out",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0,
+     "len": 4,
+     "opacity": 1,
+     "label": "Call-out",
+     "text": {
+      "content": "▶ SUBSCRIBE",
+      "font": "Arial",
+      "size": 60,
+      "color": "#ffffff",
+      "bold": true,
+      "italic": false,
+      "stroke": "#c00000",
+      "strokeW": 8,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 640,
+      "y": 380,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0,
+       "scale": 0.4
+      },
+      {
+       "at": 0.25,
+       "op": 1,
+       "ease": "out",
+       "scale": 1.15
+      },
+      {
+       "at": 0.4,
+       "op": 1,
+       "scale": 1
+      },
+      {
+       "at": 3.6,
+       "op": 1
+      },
+      {
+       "at": 4,
+       "op": 0,
+       "scale": 0.6
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

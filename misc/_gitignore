@@ -190,3 +190,5 @@ mail/
 /ming-tts/
 /bark-stt/
 /qwen3vl/
+# 3.36.0: 🎞 video templates saved from ✨ Auto edit (user content - lib/vidTemplates.js)
+/vtemplates/

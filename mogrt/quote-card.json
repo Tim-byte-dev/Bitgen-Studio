@@ -1,0 +1,109 @@
+{
+ "version": 1,
+ "name": "Quote card",
+ "description": "A quotation in italics and who said it - fades in slowly",
+ "w": 1920,
+ "h": 1080,
+ "layers": [
+  {
+   "name": "Quote",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0,
+     "len": 6,
+     "opacity": 1,
+     "label": "Quote",
+     "text": {
+      "content": "“Every frame tells a story.”",
+      "font": "Georgia",
+      "size": 72,
+      "color": "#ffffff",
+      "bold": false,
+      "italic": true,
+      "stroke": "#000000",
+      "strokeW": 2,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 0,
+      "y": -30,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0
+      },
+      {
+       "at": 0.8,
+       "op": 1,
+       "ease": "out"
+      },
+      {
+       "at": 5.2,
+       "op": 1
+      },
+      {
+       "at": 6,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Who",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0.8,
+     "len": 5.2,
+     "opacity": 1,
+     "label": "Who",
+     "text": {
+      "content": "— Somebody wise",
+      "font": "Georgia",
+      "size": 40,
+      "color": "#cccccc",
+      "bold": false,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 1,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 0,
+      "y": 80,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0
+      },
+      {
+       "at": 0.6,
+       "op": 1,
+       "ease": "out"
+      },
+      {
+       "at": 4.6,
+       "op": 1
+      },
+      {
+       "at": 5.2,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,61 @@
+{
+ "version": 1,
+ "name": "Social handle",
+ "description": "Your @name slides in at the bottom left",
+ "w": 1920,
+ "h": 1080,
+ "layers": [
+  {
+   "name": "Handle",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0,
+     "len": 5,
+     "opacity": 1,
+     "label": "Handle",
+     "text": {
+      "content": "@yourname",
+      "font": "Arial",
+      "size": 54,
+      "color": "#ffffff",
+      "bold": true,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 3,
+      "shadow": true,
+      "align": "left"
+     },
+     "tf": {
+      "x": -640,
+      "y": 420,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0,
+       "x": -900
+      },
+      {
+       "at": 0.5,
+       "op": 1,
+       "ease": "out",
+       "x": -640
+      },
+      {
+       "at": 4.5,
+       "op": 1
+      },
+      {
+       "at": 5,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

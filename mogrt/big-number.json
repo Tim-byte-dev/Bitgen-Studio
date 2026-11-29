@@ -1,0 +1,111 @@
+{
+ "version": 1,
+ "name": "Big number stat",
+ "description": "A huge number and what it counts - the number grows in",
+ "w": 1920,
+ "h": 1080,
+ "layers": [
+  {
+   "name": "Number",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0,
+     "len": 5,
+     "opacity": 1,
+     "label": "Number",
+     "text": {
+      "content": "10,000",
+      "font": "Impact",
+      "size": 220,
+      "color": "#39d0ff",
+      "bold": false,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 6,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 0,
+      "y": -40,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0,
+       "scale": 0.6
+      },
+      {
+       "at": 0.6,
+       "op": 1,
+       "ease": "out",
+       "scale": 1
+      },
+      {
+       "at": 4.5,
+       "op": 1
+      },
+      {
+       "at": 5,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Label",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0.5,
+     "len": 4.5,
+     "opacity": 1,
+     "label": "Label",
+     "text": {
+      "content": "happy customers",
+      "font": "Arial",
+      "size": 56,
+      "color": "#ffffff",
+      "bold": false,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 2,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 0,
+      "y": 110,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0
+      },
+      {
+       "at": 0.4,
+       "op": 1,
+       "ease": "out"
+      },
+      {
+       "at": 4.1,
+       "op": 1
+      },
+      {
+       "at": 4.5,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

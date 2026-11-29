@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.36.0** — 🎞 Whole-Video Templates with Clip Slots in ✨ Auto Edit (Ten Built In, Your Clips into Its Slots, Cut on Your Song's Beats; 💾 Save Any Storyboard as a Template), Twelve More 🧩 Title Templates and Twelve More Caption Presets
 - **3.35.0** — 🔎 AI Search of All Media (What Is in the Shot - the Vision Model's Descriptions, Tags, Prompts and the Words Said; Assets and Gallery), ★ Ratings, ⚑ Flags, 🏷 Tags and Smart Bins in the Assets Dock
 - **3.34.0** — Editing by Who Speaks: 🎥 Multi-Camera Auto-Switch (an Angle per Speaker, a Lead, the Shortest Shot, a Wide Angle for Pauses) and ⇵ Checkerboard Dialogue (Each Speaker's Lines on a Sound Track of Their Own)
 - **3.33.0** — 💬 Captions: 🗣 per Speaker - the Voices Told Apart (Speaker Detection, Downloaded the First Time), a New Caption When Another Person Speaks, Each Speaker's Own Colour and Name, the Same on the Canvas and in the Movie

@@ -31,7 +31,7 @@
   var ANIM_IDS = ANIMS.map(function (a) { return a[0]; });
   var POP = 1.15;   // how much bigger the popped word is (ASS \fscx115\fscy115 - the same number)
 
-  // a dozen looks; each one only sets what it changes - the rest stays as the panel has it
+  // two dozen looks (3.36.0: + 12); each one only sets what it changes - the rest stays as the panel has it
   var PRESETS = [
     { id: "classic", label: "Classic", style: { font: "Arial", size: 5.5, color: "#ffffff", outline: 2.5, outline_color: "#000000", box: false, bold: true, anim: "none", uppercase: false, position: "bottom", margin: 6 } },
     { id: "highlight", label: "Highlight (yellow)", style: { font: "Arial", size: 6, color: "#ffffff", outline: 3, outline_color: "#000000", box: false, bold: true, anim: "highlight", hi_color: "#ffe600", uppercase: true, position: "bottom", margin: 12 } },
@@ -44,7 +44,20 @@
     { id: "minimal", label: "Minimal", style: { font: "Helvetica", size: 4.5, color: "#ffffff", outline: 1, outline_color: "#000000", box: false, bold: false, anim: "none", uppercase: false, position: "bottom", margin: 5 } },
     { id: "subtitle", label: "Subtitle band", style: { font: "Georgia", size: 4.5, color: "#ffffff", box: true, box_color: "#101010", box_opacity: 0.5, bold: false, anim: "none", uppercase: false, position: "bottom", margin: 4 } },
     { id: "comic", label: "Comic", style: { font: "Impact", size: 8, color: "#ffde00", outline: 5, outline_color: "#000000", box: false, bold: false, anim: "pop", hi_color: "#ff4d2e", uppercase: true, position: "bottom", margin: 14 } },
-    { id: "glow", label: "Glow (karaoke)", style: { font: "Verdana", size: 6, color: "#ffffff", outline: 6, outline_color: "#0077ff", box: false, bold: true, anim: "karaoke", hi_color: "#bfe6ff", uppercase: false, position: "bottom", margin: 10 } }
+    { id: "glow", label: "Glow (karaoke)", style: { font: "Verdana", size: 6, color: "#ffffff", outline: 6, outline_color: "#0077ff", box: false, bold: true, anim: "karaoke", hi_color: "#bfe6ff", uppercase: false, position: "bottom", margin: 10 } },
+    // 3.36.0 (EDITOR-GAP R2.4 - "a bigger title / caption template pack"): a dozen more
+    { id: "podcast", label: "Podcast (clean box)", style: { font: "Helvetica", size: 5, color: "#ffffff", box: true, box_color: "#1d1d1f", box_opacity: 0.85, bold: true, anim: "highlight", hi_color: "#ffb000", uppercase: false, position: "bottom", margin: 8 } },
+    { id: "bold-red", label: "Bold red pop", style: { font: "Impact", size: 8, color: "#ffffff", outline: 5, outline_color: "#000000", box: false, bold: false, anim: "pop", hi_color: "#ff2d2d", uppercase: true, position: "middle", margin: 6 } },
+    { id: "typewriter", label: "Typewriter", style: { font: "Courier New", size: 5, color: "#f2f2f2", outline: 1.5, outline_color: "#000000", box: false, bold: true, anim: "reveal", uppercase: false, position: "bottom", margin: 8 } },
+    { id: "news", label: "News ticker", style: { font: "Arial", size: 4.5, color: "#ffffff", box: true, box_color: "#b00000", box_opacity: 0.9, bold: true, anim: "none", uppercase: true, position: "bottom", margin: 3 } },
+    { id: "cinema", label: "Cinema (top)", style: { font: "Georgia", size: 4.5, color: "#fff6dc", outline: 1.5, outline_color: "#000000", box: false, bold: false, anim: "none", uppercase: false, position: "top", margin: 6 } },
+    { id: "gaming", label: "Gaming (cyan pop)", style: { font: "Impact", size: 7.5, color: "#ffffff", outline: 5, outline_color: "#101040", box: false, bold: false, anim: "pop", hi_color: "#00f0ff", uppercase: true, position: "bottom", margin: 12 } },
+    { id: "sunset", label: "Sunset karaoke", style: { font: "Trebuchet MS", size: 6, color: "#ffe2c2", outline: 3.5, outline_color: "#5a1a00", box: false, bold: true, anim: "karaoke", hi_color: "#ff7a1a", uppercase: false, position: "bottom", margin: 10 } },
+    { id: "story", label: "Story (one word, yellow)", style: { font: "Arial Black", size: 9, color: "#ffe600", outline: 5, outline_color: "#000000", box: false, bold: true, anim: "single", uppercase: true, position: "middle", margin: 6 } },
+    { id: "lowkey", label: "Low-key", style: { font: "Helvetica", size: 4, color: "#e6e6e6", outline: 0.8, outline_color: "#000000", box: false, bold: false, anim: "reveal", uppercase: false, position: "bottom", margin: 4 } },
+    { id: "pastel", label: "Pastel box", style: { font: "Verdana", size: 5, color: "#3a2a4a", box: true, box_color: "#ffd6ec", box_opacity: 0.92, bold: true, anim: "highlight", hi_color: "#7a3cff", uppercase: false, position: "bottom", margin: 8 } },
+    { id: "headline", label: "Headline (top, big)", style: { font: "Impact", size: 8, color: "#ffffff", outline: 4, outline_color: "#000000", box: false, bold: false, anim: "highlight", hi_color: "#ffd84a", uppercase: true, position: "top", margin: 8 } },
+    { id: "mint", label: "Mint karaoke", style: { font: "Arial", size: 6, color: "#ffffff", outline: 3, outline_color: "#003b2f", box: false, bold: true, anim: "karaoke", hi_color: "#3dffb5", uppercase: true, position: "bottom", margin: 10 } }
   ];
 
   function preset(id) {

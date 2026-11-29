@@ -1,0 +1,111 @@
+{
+ "version": 1,
+ "name": "Headline slam",
+ "description": "A big headline slams in from huge, a tag line fades under it",
+ "w": 1920,
+ "h": 1080,
+ "layers": [
+  {
+   "name": "Headline",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0,
+     "len": 5,
+     "opacity": 1,
+     "label": "Headline",
+     "text": {
+      "content": "BIG NEWS",
+      "font": "Impact",
+      "size": 170,
+      "color": "#ffffff",
+      "bold": false,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 8,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 0,
+      "y": -40,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0,
+       "scale": 2.2
+      },
+      {
+       "at": 0.35,
+       "op": 1,
+       "ease": "out",
+       "scale": 1
+      },
+      {
+       "at": 4.5,
+       "op": 1
+      },
+      {
+       "at": 5,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Tag line",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0.5,
+     "len": 4.5,
+     "opacity": 1,
+     "label": "Tag line",
+     "text": {
+      "content": "the part everyone talks about",
+      "font": "Arial",
+      "size": 48,
+      "color": "#ffd84a",
+      "bold": false,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 2,
+      "shadow": true,
+      "align": "center"
+     },
+     "tf": {
+      "x": 0,
+      "y": 90,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0
+      },
+      {
+       "at": 0.4,
+       "op": 1,
+       "ease": "out"
+      },
+      {
+       "at": 4.1,
+       "op": 1
+      },
+      {
+       "at": 4.5,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

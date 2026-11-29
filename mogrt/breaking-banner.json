@@ -1,0 +1,111 @@
+{
+ "version": 1,
+ "name": "Breaking news",
+ "description": "BREAKING in red over a headline along the bottom",
+ "w": 1920,
+ "h": 1080,
+ "layers": [
+  {
+   "name": "Label",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0,
+     "len": 6,
+     "opacity": 1,
+     "label": "Label",
+     "text": {
+      "content": "BREAKING",
+      "font": "Arial",
+      "size": 46,
+      "color": "#ffffff",
+      "bold": true,
+      "italic": false,
+      "stroke": "#d00000",
+      "strokeW": 10,
+      "shadow": true,
+      "align": "left"
+     },
+     "tf": {
+      "x": -700,
+      "y": 330,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0,
+       "x": -1000
+      },
+      {
+       "at": 0.3,
+       "op": 1,
+       "ease": "out",
+       "x": -700
+      },
+      {
+       "at": 5.6,
+       "op": 1
+      },
+      {
+       "at": 6,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Headline",
+   "text": true,
+   "opacity": 1,
+   "clips": [
+    {
+     "start": 0.3,
+     "len": 5.7,
+     "opacity": 1,
+     "label": "Headline",
+     "text": {
+      "content": "Something big just happened",
+      "font": "Arial",
+      "size": 52,
+      "color": "#ffffff",
+      "bold": true,
+      "italic": false,
+      "stroke": "#000000",
+      "strokeW": 3,
+      "shadow": true,
+      "align": "left"
+     },
+     "tf": {
+      "x": -700,
+      "y": 400,
+      "scale": 1,
+      "rot": 0
+     },
+     "kf": [
+      {
+       "at": 0,
+       "op": 0
+      },
+      {
+       "at": 0.4,
+       "op": 1,
+       "ease": "out"
+      },
+      {
+       "at": 5.3,
+       "op": 1
+      },
+      {
+       "at": 5.7,
+       "op": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
