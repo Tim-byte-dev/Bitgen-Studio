@@ -10698,7 +10698,7 @@ Before a render, bitGen checks the models and LoRAs it needs:
 
 ## Picking, modes and the drawing line in the image editor (2.819.0)
 
-- **Ctrl+Shift+A** (Select ▸ **Clear All Selections**) clears every selection at once: the selected area, the picked object or objects, the numbered picks in Layers and the nodes picked with the pen and curve tools. The active layer stays active. Align and Distribute is still in Window ▸ Dockers, without a key.
+- **Ctrl+Shift+A** (Select ▸ **Clear All Selections**) clears every selection at once: the selected area, the picked object or objects, the numbered picks in Layers and the nodes picked with the pen and curve tools. The active layer stays active. Since 3.68.1 **Esc** does the same (with nothing half-done - a lasso being drawn, a crop, a text being typed keep their own Esc). Align and Distribute is still in Window ▸ Dockers, without a key.
 - **Double-click** a shape or layer on the canvas (with no tool, Object Selection, or after a click has picked it), or its row in **Layers**: the **Move tool** comes on with that layer picked and its **scale handles**. No box is drawn round it any more - only the handles.
 - **Click the picked shape again**: the handles become the **rotate / skew** handles (curved corners turn it, the sides skew it). Click again for the scale handles.
 - The **Lasso**'s line now shows while you draw on any picture - black under white dashes, with a faint line back to where it started (where it will close). The **Polygonal Lasso** shows the next side following the pointer, and the **Bézier** tool shows its next segment, as the Pen does.
@@ -11082,6 +11082,7 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   size is set for you while it is on (the size box shows it); untick it to keep that size and set it yourself again.
   Point text has no box, so the checkbox is greyed out - drag a box with the Type tool, or tick Paragraph ▸ paragraph
   text first.
+- The dashed box shows only while the text is picked (3.68.1): click on nothing or press Esc and it goes.
 
 ## 🖼 Image editor - Layer Cleanup, Sky Replacement, Upscale, Content Credentials (3.48.0)
 

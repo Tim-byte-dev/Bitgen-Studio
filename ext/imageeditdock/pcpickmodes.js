@@ -72,10 +72,11 @@
     const isShapeL = (L) => !!(L && L.type === "shape" && L.shape);
     let cursor = null, lastDraw = store.get("pm.lastdraw", "shape");
 
-    /* ---- Ctrl+Shift+A: every selection cleared */
-    function clearAll() {
-      if (!S.w) return say("open a picture first");
+    /* ---- Ctrl+Shift+A: every selection cleared. 3.69.0 (Tim: "esc in image editor deselects everything"): Esc does the
+       same (pcmultisel.js / pcselhl.js call E.deselectAll) - deselectAll() -> what was cleared ([] = nothing was) */
+    function deselectAll() {
       const n = [];
+      if (!S.w) return n;
       if (E.hasSel && E.hasSel()) { E.deselect(); n.push("the selected area"); }
       if (E.multi && E.multi.count && E.multi.count() > 1) { E.multi.clear(); n.push("the picked objects"); }
       else if (S.objSel !== false && E.layer()) n.push("the picked object");
@@ -84,6 +85,12 @@
       for (const f of E.clearSelHooks || []) { try { f(); } catch (e) { /* a module's own */ } }
       if (E.renderLayersPanel) E.renderLayersPanel();
       E.drawOverlay();
+      return n;
+    }
+    E.deselectAll = deselectAll;
+    function clearAll() {
+      if (!S.w) return say("open a picture first");
+      const n = deselectAll();
       say(n.length ? "cleared: " + n.join(", ") : "nothing was selected");
     }
     E.ui.addCmd("sel.clearall", "Clear All Selections", "Shift+Ctrl+A", clearAll, { enabled: () => !!S.w }, ["Select", "sel.none"]);

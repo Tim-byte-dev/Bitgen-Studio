@@ -697,9 +697,10 @@
     };
     E.overlayHooks.push((g, px) => {
       if (tb) { g.strokeStyle = "#2680eb"; g.lineWidth = px; g.setLineDash([4 * px, 3 * px]); g.strokeRect(Math.min(tb.x0, tb.x1), Math.min(tb.y0, tb.y1), Math.abs(tb.x1 - tb.x0), Math.abs(tb.y1 - tb.y0)); g.setLineDash([]); }
-      // a paragraph text's box while the Type tool is on it
+      // a paragraph text's box while the Type tool is on it - 3.69.0 (Tim: "remove the bounding box from dynamic text when
+      // deselected"): only while the text is PICKED (S.objSel - pcselhl.js); deselected (Esc, a click on nothing) = no box
       const L = curT();
-      if (L && L.text.box && (S.tool === "type" || S.tool === "move")) {
+      if (L && L.text.box && (S.tool === "type" || S.tool === "move") && S.objSel !== false) {
         const t = L.text; g.strokeStyle = "rgba(38,128,235,.8)"; g.lineWidth = px; g.setLineDash([3 * px, 3 * px]);
         if (t.area && t.area.poly) { g.beginPath(); t.area.poly.forEach(([x, y], i) => (i ? g.lineTo(t.x + x, t.y + y) : g.moveTo(t.x + x, t.y + y))); g.closePath(); g.stroke(); }   // 2.466.0: text in a shape
         else g.strokeRect(t.x, t.y, t.box.w, t.box.h);

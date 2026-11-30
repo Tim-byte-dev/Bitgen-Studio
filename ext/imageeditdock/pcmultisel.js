@@ -139,12 +139,13 @@
       const k = (e.key || "").toLowerCase();
       if (k === "escape" && !e.ctrlKey && !e.metaKey && !e.altKey && S.w) {
         const pending = (S.pts && S.pts.length) || (S.results && S.results.length) || S.viewMask || S.drag;
-        if (!pending && S.tool !== "none") {
-          S.picks = []; S.objSel = false; E.setTool("none"); repaint();
-          say("no tool - drag a box to pick layers, or press a tool's letter (V = Move)");
-          return true;
+        // 3.69.0 (Tim: "esc in image editor deselects everything"): the selected area, the picked objects / paths / anchors,
+        // the Layers picks - all of it (pcpickmodes.js deselectAll, = Shift+Ctrl+A) - and, as before, no tool
+        if (!pending) {
+          const n = E.deselectAll ? E.deselectAll() : (S.picks = [], S.objSel = false, []);
+          if (S.tool !== "none") { E.setTool("none"); repaint(); say("everything deselected, no tool - drag a box to pick layers, or press a tool's letter (V = Move)"); return true; }
+          repaint(); if (n.length) say("deselected: " + n.join(", ")); return true;
         }
-        if (!pending && (S.picks.length || S.objSel !== false)) { S.picks = []; S.objSel = false; repaint(); return true; }
       }
       if ((k === "delete" || k === "del") && !e.ctrlKey && !e.metaKey && !E.hasSel() && list().length > 1) { deleteAll(); return true; }
       return keyBase ? keyBase(e) : false;
