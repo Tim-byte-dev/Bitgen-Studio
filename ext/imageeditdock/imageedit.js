@@ -1778,9 +1778,10 @@
     function endStroke(fx, fy, dd) {
       const d = dd || S.drag; if (!d || !d.paint) return;
       if (S.drag === d) S.drag = null;
-      const L = layer(), rect = S.stroke.end(); S.stroke = null; S.strokeMask = false;
+      const L = layer(), st = S.stroke, rect = st.end(); S.stroke = null; S.strokeMask = false;
       S.lastPaint = [fx, fy];
       if (rect) {
+        if (E.paint16) E.paint16(L, d, st, rect);                                 // 3.61.0: a 16-bit document - the stroke laid on in 16 bits (pc16.js)
         const px = endPx(L, d.copy, rect, d.label, d.which); if (px) push(px);
         // 2.423.0: a tool may finish its stroke itself (the Healing Brush blends it - pcheal.js); px.after follows
         const TT = E.tools[S.tool]; if (TT && TT.after) { try { TT.after(L, d, rect, px); } catch (e) { say(e.message); } }

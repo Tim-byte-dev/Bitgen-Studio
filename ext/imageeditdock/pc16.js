@@ -23,7 +23,9 @@
  *   - File ▸ Open a 16-bit PNG: read here (the browser would round it) into a 16-bit document; 📷 Camera Raw opens a RAW
  *     file in 16 bits (pcraw.js). The status line's badge says 16-bit.
  *   - 8 Bits/Channel drops the copies. Each open document has its own depth; undo takes the mode change back.
- * Not yet in 16 bits (later stages): the other filters, painting, .bgi / PSD / TIFF keep 8 bits.
+ *   - 3.61.0: Brush / Pencil / Eraser strokes (Normal) are laid on in 16 bits (E.paint16, from imageedit.js endStroke).
+ * Not yet in 16 bits: the tools that work on the pixels themselves (smudge, blur / sharpen, dodge / burn, clone, healing,
+ * history brush), strokes in other blend modes, PSD (8 bits).
  * Pure (Node: scripts/test-ie35800.js): ALLOW, to16, to8, reconcile, sig, region, putRegion, blendF, composite16,
  * encodePng16(rgba16, w, h, deflate), decodePng(bytes, inflate), isPng16(bytes).
  */
@@ -323,6 +325,36 @@
         const s2 = sig(pix(L)), r = recs.get(L); if (r) r.sig = s2; remember(L, s2, hi);
         return true;
       } catch (e) { say("16 bits: " + e.message + " - done in 8 bits"); return false; }
+    };
+    /** 3.61.0 (stage d): a brush / pencil / eraser stroke laid onto the 16-bit copy - its buffer (the paint's colour and
+     *  coverage, the selection already clipped) over the 16-bit pixels: Normal paints over (the colour exact when the
+     *  buffer has the tool's own colour), the eraser takes alpha away. The canvas is made from the result (so the two agree
+     *  exactly). Tools that work on the pixels themselves (smudge, blur, dodge / burn, clone, healing …), other blend
+     *  modes, masks: 8 bits, taken in by reconcile. */
+    E.paint16 = function (L, d, st, R) {
+      try {
+        if (!on() || !d || d.which || !L || L.type !== "pixel" || !st || st.direct || !st.buffer) return false;
+        if (st.blend !== "source-over" && st.blend !== "destination-out") return false;
+        if ((L.locks && L.locks.alpha) || (S.chTarget && win.PCChannels && !win.PCChannels.all(S.chTarget))) return false;
+        const before = ctx(d.copy).getImageData(0, 0, S.w, S.h).data, hi = hiOf(L, before);
+        remember(L, sig(before), hi);
+        const buf = st.buffer.getContext("2d").getImageData(R.x, R.y, R.w, R.h).data, op = st.opacity == null ? 1 : +st.opacity;
+        const C = /^#?([0-9a-f]{6})$/i.exec(String(st.color || "")), cr = C ? parseInt(C[1].slice(0, 2), 16) : -1, cg = C ? parseInt(C[1].slice(2, 4), 16) : -1, cb = C ? parseInt(C[1].slice(4, 6), 16) : -1;
+        const erase = st.blend === "destination-out";
+        for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) {
+          const b = (y * R.w + x) * 4, a = buf[b + 3] / 255 * op; if (a <= 0) continue;
+          const o = ((R.y + y) * S.w + R.x + x) * 4, ah = hi[o + 3] / 65535;
+          if (erase) { hi[o + 3] = Math.round(hi[o + 3] * (1 - a)); continue; }
+          const exact = cr >= 0 && Math.abs(buf[b] - cr) <= 3 && Math.abs(buf[b + 1] - cg) <= 3 && Math.abs(buf[b + 2] - cb) <= 3;
+          const pr = (exact ? cr : buf[b]) * 257, pg = (exact ? cg : buf[b + 1]) * 257, pb = (exact ? cb : buf[b + 2]) * 257;
+          const ao = a + ah * (1 - a), k = ah * (1 - a);
+          hi[o] = Math.round((pr * a + hi[o] * k) / ao); hi[o + 1] = Math.round((pg * a + hi[o + 1] * k) / ao); hi[o + 2] = Math.round((pb * a + hi[o + 2] * k) / ao);
+          hi[o + 3] = Math.round(ao * 65535);
+        }
+        const d8 = to8(region16(hi, S.w, R)), g = ctx(L.canvas), id = g.createImageData(R.w, R.h); id.data.set(d8); g.putImageData(id, R.x, R.y);
+        const s2 = sig(pix(L)), r = recs.get(L); if (r) r.sig = s2; remember(L, s2, hi);
+        return true;
+      } catch (e) { say("16 bits: " + e.message + " - painted in 8 bits"); return false; }
     };
     function region16(hi, W, R) { const o = new Uint16Array(R.w * R.h * 4); for (let y = 0; y < R.h; y++) o.set(hi.subarray(((R.y + y) * W + R.x) * 4, ((R.y + y) * W + R.x + R.w) * 4), y * R.w * 4); return o; }
 

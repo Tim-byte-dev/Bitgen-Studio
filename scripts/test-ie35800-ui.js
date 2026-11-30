@@ -81,6 +81,18 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       const d = L.canvas.getContext("2d").getImageData(0, 0, E.S.w, E.S.h).data, hi = E.b16.hiOf(L); let agree = 0, off = 0; for (let i = 0; i < d.length; i++) { if (Math.round(hi[i] / 257) === d[i]) agree++; if (hi[i] % 257) off++; }
       E.undo(); return { agree, off, n: d.length }; });
     check("Gaussian Blur in a 16-bit document works in 16 bits (in-between values), the canvas made from them", gz.agree === gz.n && gz.off > gz.n / 4, gz);
+    /* ---- 3.61.0: a Brush stroke at 50 % in 16 bits */
+    const pb = await ev(() => { const E = window.imageEditorInstance.E, S = E.S, r = E.stage.getBoundingClientRect(); E.setTool("paint"); S.preset = S.preset || "round"; S.fg = "#ff0000"; S.opacity = 0.5; S.size = 6;
+      const before = E.b16.hiOf(E.layer()).slice(); window.__b16before = before; return { x0: r.left + S.panX + 40 * S.zoom, x1: r.left + S.panX + 470 * S.zoom, y: r.top + S.panY + 8.5 * S.zoom }; });
+    await p.mouse.move(pb.x0, pb.y); await p.mouse.down(); for (let k = 1; k <= 20; k++) await p.mouse.move(pb.x0 + (pb.x1 - pb.x0) * k / 20, pb.y); await p.mouse.up(); await p.waitForTimeout(300);
+    const pt = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(), W = E.S.w, hi = E.b16.hiOf(L), d = L.canvas.getContext("2d").getImageData(0, 0, W, E.S.h).data, before = window.__b16before;
+      let agree = 0; for (let i = 0; i < d.length; i++) if (Math.round(hi[i] / 257) === d[i]) agree++;
+      const g = new Set(); let half = 0, n = 0; for (let x = 100; x < 400; x++) { const o = (8 * W + x) * 4; g.add(hi[o + 1]); const a = 1 - hi[o + 1] / before[o + 1]; if (a < 0.05) continue; n++; if (a <= 0.51 && Math.abs(hi[o] - (65535 * a + before[o] * (1 - a))) <= 3) half++; }
+      return { agree, all: d.length, greens: g.size, half, n }; });
+    check("a Brush stroke (red, 50 %) in a 16-bit document: laid on in 16 bits - each pixel is exactly red over the ramp by its coverage (≤ 50 %), the ramp's 16-bit steps showing through; canvas and copy agree", pt.agree === pt.all && pt.greens >= 280 && pt.n >= 100 && pt.half === pt.n, pt);
+    await ev(() => window.imageEditorInstance.E.undo());
+    const pu = await ev(() => { const E = window.imageEditorInstance.E, hi = E.b16.hiOf(E.layer()), b = window.__b16before; let same = 0; for (let i = 0; i < hi.length; i++) if (hi[i] === b[i]) same++; return { same, n: hi.length }; });
+    check("…Ctrl+Z: the exact 16-bit values from before the stroke", pu.same === pu.n, pu);
     /* ---- File ▸ Export 16-bit PNG, read back */
     const ex = await ev(async () => { const E = window.imageEditorInstance.E, L = E.layer(), r = await E.b16.exportPng16("rt", false), d = await E.b16.decodePng(r.png), hi = E.b16.hiOf(L);
       let same = 0; for (let i = 0; i < hi.length; i++) if (Math.abs(d.rgba16[i] - hi[i]) <= 1) same++; return { bits: d.bits, w: d.w, same, n: hi.length, exact: r.exact, name: r.name }; });
