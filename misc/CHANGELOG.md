@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.44.0** — Image Editor: 🦋 Paint Symmetry (Vertical, Horizontal, Both, Radial 2-12, Mandala - the Brush, Pencil and Eraser Paint Their Mirror Images in One Stroke) and ◧ Quick Compare (Before / After With a Sliding Divider, Alt+Ctrl+Q)
 - **3.43.0** — 🛟 Crash-Safe Autosave: Every Timeline Edit Saved to the Project a Moment Later and the Project Every 30 s, the Newest Copy Wins After a Crash, Project and Timeline Files Written Safely (a Save Cut Off Halfway Leaves the Last Good One); the Floating Tools Window's Once-a-Second Check No Longer Forces a Layout
 - **3.42.0** — ▦ The Spreadsheet Types and Fills Like Excel: Function Names Offered as You Type (Tab Takes One) With an Argument Tip, F4 Cycles $, Ctrl+; Today / Ctrl+Shift+; Now, the Fill Handle's Series (Dates, Months, Times, Item 1, Jan / Mon, Trends; Ctrl Swaps), Array Constants {1,2;3,4}, ROW() / COLUMN()
 - **3.41.1** — ▦ Spreadsheet: Dates Written as Text Work as Dates, as in Excel (05-Dec-26, 5 Dec 2026, Dec 5, 2026, 5/12/26 ... - Typed in a Cell, in Sums and in TEXT()): ="Rent to "&TEXT(RIGHT(B204,9)+7,"dd-MMM-YY") No Longer Gives #VALUE!

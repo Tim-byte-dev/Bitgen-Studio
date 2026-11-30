@@ -33,6 +33,8 @@
     "pcdockers.js",
     "pcpalette.js",
     "pcgrad.js",
+    "pcsymmetry.js",
+    "pccompare.js",
     "pcsmart.js",
     "pcwarp.js",
     "pclinked.js",

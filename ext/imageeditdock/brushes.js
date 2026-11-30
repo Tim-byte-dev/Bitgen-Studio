@@ -223,6 +223,13 @@
     d.x0 = Math.min(d.x0, x0); d.y0 = Math.min(d.y0, y0); d.x1 = Math.max(d.x1, x1); d.y1 = Math.max(d.y1, y1);
   };
   Stroke.prototype.dab = function (x, y, pressure, angle) {
+    // 3.44.0: 🦋 paint symmetry (pcsymmetry.js) - every dab laid at its mirror images too, in this same stroke
+    const sym = this.o.symmetry;
+    if (sym && !this.inSym) {
+      this.inSym = true;
+      try { for (const t of sym(x, y, angle || 0)) this.dab(t[0], t[1], pressure, t[2]); } finally { this.inSym = false; }
+      return;
+    }
     // 2.484.0: Brush Settings (shape dynamics, scattering, texture, dual brush, colour dynamics, transfer, the tip's
     // angle / roundness / flip) - brushdyn.js draws such a dab
     if (!this.direct && root.IEBrushDyn && root.IEBrushDyn.active(this.p)) return root.IEBrushDyn.dab(this, x, y, pressure, angle);

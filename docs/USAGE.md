@@ -10787,6 +10787,18 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - paint symmetry and Quick Compare (3.44.0)
+
+- **🦋 Paint symmetry**: with the Brush (or the Pencil / Eraser) picked, the options bar has **🦋**. Pick *Vertical*
+  (left | right), *Horizontal* (top / bottom), *Both* (four quarters), *Radial* (2 to 12 copies round the centre) or
+  *Mandala* (radial, each spoke mirrored too). Everything you paint is painted at its mirror images in the same stroke -
+  pressure, texture and the selection carry over, and one undo takes it all. The axes show as dashed blue lines; the
+  centre is the picture's middle unless you set *Centre X / Y* in %. Clone, healing and smudge tools stay single.
+- **◧ Quick Compare** (View ▸ ◧ Quick Compare, **Alt+Ctrl+Q**): the picture as it was before your edits (the oldest
+  step History holds - as opened, unless you made more than 80 steps) is shown on one side of a divider and the edited
+  picture on the other. Slide the divider on the bar, switch **⇆ left | right / ⇅ top / bottom**, ✕ or Alt+Ctrl+Q
+  closes it. Nothing in the document changes and you can keep editing while it is on.
+
 ## 🛟 Crash-safe autosave (3.43.0)
 
 You do not have to press 💾 to keep your work. Every timeline edit is written to the project's files about a second

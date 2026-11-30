@@ -1607,7 +1607,8 @@
         h += presetButton()
           + `<label title="Brush size ([ and ])">Size <input type="range" id="kxSize" min="1" max="600" value="${Math.round(S.size)}"><input type="number" id="kxSizeN" min="1" max="600" value="${Math.round(S.size)}"></label>`
           + `<label title="Stroke opacity (1-0 keys: 10-100 %)">Opacity <input type="range" id="kxOpa" min="1" max="100" value="${Math.round(S.opacity * 100)}"></label>`
-          + `<label title="Flow: each dab's strength (strokes build up to the opacity)">Flow <input type="range" id="kxFlow" min="1" max="100" value="${Math.round(S.flow * 100)}"></label>`;
+          + `<label title="Flow: each dab's strength (strokes build up to the opacity)">Flow <input type="range" id="kxFlow" min="1" max="100" value="${Math.round(S.flow * 100)}"></label>`
+          + (E.symmetry ? E.symmetry.button() : "");                                         // 3.44.0: 🦋 paint symmetry
       } else if (S.tool === "fill") {
         h += `<label title="Fill tolerance when there is no selection">Tolerance <input type="number" id="ieTol" min="0" max="255" value="${S.tol}"></label>`;
       } else if (S.tool === "picker") {
@@ -1632,6 +1633,7 @@
       const au = o.querySelector("#pcAuto"); if (au) au.onchange = () => { S.autoSelect = au.checked; store.set("autosel", S.autoSelect); };
       o.querySelectorAll(".pcalign").forEach((b) => { b.onclick = () => alignLayer(b.dataset.al); });
       const xf = o.querySelector("#pcXform"); if (xf) xf.onclick = () => { if (E.startTransform) E.startTransform(); };   // 2.550.0
+      if (E.symmetry) E.symmetry.bind(o);                                                   // 3.44.0
       bindCommon(o);
     }
     function bindCommon(o) {
@@ -1764,7 +1766,8 @@
       if ((which === "mask" || which === "fmask") && S.tool === "erase") { preset = Object.assign({}, preset, { engine: "paint", blend: null, id: preset.id + "-maskerase" }); color = S.bg; }
       if (E.tablet && E.tablet.preset) preset = E.tablet.preset(preset);   // 2.570.0: 🖊 Pen ▸ Pressure -> size / opacity for every brush   // Photoshop: the eraser paints the background colour into a mask
       const c = target(L), copy = beginPx(L, which);
-      S.stroke = new B.Stroke(Object.assign({ doc, layer: c, preset, size: S.size, opacity: S.opacity, flow: S.flow, color, selCanvas: S.qm ? null : selCanvas() }, (opts && opts.stroke) || {}));
+      const sym = ["paint", "erase", "pencil"].includes(S.tool) && !(opts && opts.stroke && opts.stroke.dab) && E.symmetry ? E.symmetry.forStroke(c) : null;   // 3.44.0: 🦋 Brush / Pencil / Eraser only (pcsymmetry.js)
+      S.stroke = new B.Stroke(Object.assign({ doc, layer: c, preset, size: S.size, opacity: S.opacity, flow: S.flow, color, selCanvas: S.qm ? null : selCanvas(), symmetry: sym }, (opts && opts.stroke) || {}));
       S.strokeMask = which === "mask" || which === "fmask";
       S.drag = { paint: true, copy, which, label: (opts && opts.label) || (S.tool === "erase" ? "erase" : "paint") };
       if (e.shiftKey && S.lastPaint) S.stroke.add(S.lastPaint[0], S.lastPaint[1], pressureOf(e));
@@ -3038,6 +3041,8 @@
     if (win.PCVLine && win.PCVLine.install) win.PCVLine.install(E);
     if (win.PCDraw && win.PCDraw.install) win.PCDraw.install(E);
     if (win.PCPalette && win.PCPalette.install) win.PCPalette.install(E);
+    if (win.PCSymmetry && win.PCSymmetry.install) win.PCSymmetry.install(E);   // 3.44.0: 🦋 paint symmetry
+    if (win.PCCompare && win.PCCompare.install) win.PCCompare.install(E);     // 3.44.0: ◧ Quick Compare (before / after)
     if (win.PCGrad && win.PCGrad.install) win.PCGrad.install(E);   // 2.434.0: the Gradient Editor (many stops, each with its opacity)   // 2.430.0: CorelDRAW's colour palette on the right, ⊠ transparent, auto-fill
     if (win.PCDockers && win.PCDockers.install) win.PCDockers.install(E);   // 2.429.0: CorelDRAW's dockers - Transform, Shaping, Align and Distribute, Object Properties    // 2.428.0: CorelDRAW's shape tools (F6), Artistic Media, dimensions + connectors (F8)  // 2.425.0: CorelDRAW's curve tools (F5), Shape tool (F10), Outline Pen (F12), vector line <-> path, Curvature Pen, path align
     if (win.PCSmart && win.PCSmart.install) win.PCSmart.install(E);  // 2.422.0: smart objects + smart filters

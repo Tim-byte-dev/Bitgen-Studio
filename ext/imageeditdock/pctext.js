@@ -448,7 +448,7 @@
       options() {
         const L = pathText(), p = L ? L.text.path : null;
         return (p ? `<label title="Where along the path the text starts (%)">Start <input type="number" id="ptpOff" min="-100" max="100" value="${Math.round(p.offset || 0)}"></label>`
-            + `<label title="How the letters sit on the path (Illustrator's Type on a Path effects)">Effect <select id="ptpEff">${PATH_EFFECTS.map(([v, l]) => `<option value="${v}"${v === effectOf(p) ? " selected" : ""}>${l}</option>`).join("")}</select></label>`
+            + `<label title="How the letters sit on the path (the Type on a Path effects)">Effect <select id="ptpEff">${PATH_EFFECTS.map(([v, l]) => `<option value="${v}"${v === effectOf(p) ? " selected" : ""}>${l}</option>`).join("")}</select></label>`
             + `<label title="Which part of the letters sits on the path">Align <select id="ptpAl">${PATH_ALIGNS.map(([v, l]) => `<option value="${v}"${v === (p.align || "baseline") ? " selected" : ""}>${l}</option>`).join("")}</select></label>`
             + `<button class="ghost${p.flip ? " on" : ""}" id="ptpFlip" title="The text on the other side of the path">⇅ Flip</button><button class="ghost" id="ptpEdit" title="Type in it">✎ Edit</button>`
             + `<span style="color:var(--pc-dim)">drag a point to reshape · click elsewhere to start a new path</span>`

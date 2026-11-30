@@ -741,6 +741,10 @@
         [
           "Ctrl+Alt+0",
           "Zoom to Selection"
+        ],
+        [
+          "Alt+Ctrl+Q",
+          "◧ Quick Compare - the picture before your edits beside it after (slide the divider)"
         ]
       ]
     },
