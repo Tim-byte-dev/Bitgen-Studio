@@ -1048,7 +1048,7 @@
       ]
     },
     {
-      "en": "6c8bb2938f03",
+      "en": "851337719855",
       "title": "电子表格",
       "rows": [
         [
@@ -1112,8 +1112,20 @@
           "把它的地址放进公式（拖动：区域）"
         ],
         [
+          "Tab (a name offered while typing =…)",
+          "填入高亮的函数名（↑ ↓ 选择，Esc 关闭列表）；参数显示在单元格下方"
+        ],
+        [
+          "F4 (typing a formula)",
+          "切换引用的 $：A1 → $A$1 → A$1 → $A1"
+        ],
+        [
+          "Ctrl+; / Ctrl+Shift+;",
+          "填入今天的日期 / 当前时间"
+        ],
+        [
           "Drag the fill handle",
-          "向下 / 横向复制——引用会移动，序列会延续"
+          "向下 / 向右复制 - 引用随之移动；数字、日期、时间、Item 1、Jan / Mon 按序列延续（Ctrl：复制 ↔ 序列）"
         ],
         [
           "Right-click a cell / a tab",

@@ -35,6 +35,27 @@
   const dateOf = (n) => new Date(EPOCH + Math.round(n * 86400000));
 
   /* ================================ the tokenizer ================================ */
+  /** 3.42.0: an ARRAY CONSTANT from s[i] = "{": numbers (signed), "text", TRUE / FALSE, #errors; "," between columns,
+      ";" between rows (every row as long as the first, as in Excel) -> {rows: [[...]], end} or throws #VALUE! */
+  function arrayConst(s, i) {
+    const rows = [[]]; let j = i + 1, want = true;
+    for (;;) {
+      while (j < s.length && /\s/.test(s[j])) j++;
+      if (j >= s.length) throw ERR("#VALUE!");
+      const ch = s[j], rest = s.slice(j); let m;
+      if (ch === "}") { if (want && (rows.length > 1 || rows[0].length)) throw ERR("#VALUE!"); j++; break; }
+      if (!want) { if (ch === ",") { want = true; j++; continue; } if (ch === ";") { rows.push([]); want = true; j++; continue; } throw ERR("#VALUE!"); }
+      if (ch === '"') { let k = j + 1, v = ""; while (k < s.length) { if (s[k] === '"') { if (s[k + 1] === '"') { v += '"'; k += 2; continue; } break; } v += s[k++]; } if (k >= s.length) throw ERR("#VALUE!"); rows[rows.length - 1].push(v); j = k + 1; }
+      else if ((m = /^[-+]?(?:[0-9]*\.?[0-9]+)(?:[eE][+-]?[0-9]+)?%?/.exec(rest))) { let v = parseFloat(m[0].replace(/^\+/, "")); if (/%$/.test(m[0])) v /= 100; rows[rows.length - 1].push(v); j += m[0].length; }
+      else if ((m = /^(TRUE|FALSE)(?![A-Za-z0-9_])/i.exec(rest))) { rows[rows.length - 1].push(m[1].toUpperCase() === "TRUE"); j += m[0].length; }
+      else if (ch === "#" && (m = ERRS.find((x) => rest.toUpperCase().startsWith(x)))) { rows[rows.length - 1].push(ERR(m)); j += m.length; }
+      else throw ERR("#VALUE!");
+      want = false;
+    }
+    const w = rows[0].length;
+    if (!w || rows.some((r) => r.length !== w)) throw ERR("#VALUE!");
+    return { rows, end: j };
+  }
   function tokenize(src) {
     const s = String(src), T = []; let i = 0;
     const REF = /^(?:(?:'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_.]*))!)?(\$?[A-Za-z]{1,3}\$?[0-9]{1,7}(?::\$?[A-Za-z]{1,3}\$?[0-9]{1,7})?|\$?[A-Za-z]{1,3}:\$?[A-Za-z]{1,3}|\$?[0-9]{1,7}:\$?[0-9]{1,7})(?![A-Za-z0-9_(])/;
@@ -45,6 +66,7 @@
       if (!/^\$?[0-9]+:\$?[0-9]+/.test(rest) && (m = /^[0-9]*\.?[0-9]+(?:[eE][+-]?[0-9]+)?/.exec(rest))) { T.push({ t: "num", v: parseFloat(m[0]), at: i, len: m[0].length }); i += m[0].length; continue; }
       if (ch === '"') { let j = i + 1, v = ""; while (j < s.length) { if (s[j] === '"') { if (s[j + 1] === '"') { v += '"'; j += 2; continue; } break; } v += s[j++]; } if (j >= s.length) throw ERR("#VALUE!"); T.push({ t: "str", v, at: i, len: j + 1 - i }); i = j + 1; continue; }
       if (ch === "#") { const e = ERRS.find((x) => rest.toUpperCase().startsWith(x)); if (e) { T.push({ t: "err", v: e, at: i, len: e.length }); i += e.length; continue; } }
+      if (ch === "{") { const a = arrayConst(s, i); T.push({ t: "arr", v: a.rows, at: i, len: a.end - i }); i = a.end; continue; }   // 3.42.0: {1,2,3;4,5,6}
       if ((m = REF.exec(rest))) { T.push({ t: "ref", v: m[3], sheet: m[1] != null ? m[1].replace(/''/g, "'") : m[2] || null, at: i, len: m[0].length, refAt: i + m[0].length - m[3].length }); i += m[0].length; continue; }
       if ((m = /^[A-Za-z_][A-Za-z0-9_.]*/.exec(rest))) {
         const w = m[0], up = w.toUpperCase(), after = s.slice(i + w.length).match(/^\s*\(/);
@@ -70,6 +92,7 @@
       if (t.t === "str") return { k: "str", v: t.v };
       if (t.t === "bool") return { k: "bool", v: t.v };
       if (t.t === "err") return { k: "err", v: t.v };
+      if (t.t === "arr") return { k: "arr", v: t.v };             // 3.42.0
       if (t.t === "ref") return refNode(t);
       if (t.t === "name") return { k: "name", v: t.v };
       if (t.t === "fn") {
@@ -372,12 +395,22 @@
   // Excel's older names for the same functions
   Object.assign(F, { STDEV: F["STDEV.S"], STDEVP: F["STDEV.P"], VAR: F["VAR.S"], VARP: F["VAR.P"], MODE: F["MODE.SNGL"], PERCENTILE: F["PERCENTILE.INC"], QUARTILE: F["QUARTILE.INC"], "RANK.EQ": F.RANK });
   // the lazy ones (only the branch taken is worked out)
+  function rowCol(args, book, k) {
+    const a = args[0];
+    if (!a || a.k === "blank") { if (!book || !book.cur) throw ERR("#VALUE!"); return book.cur[k] + 1; }
+    if (a.k === "ref") return a[k] + 1;
+    if (a.k === "range") return a[k + "1"] + 1;
+    throw ERR("#VALUE!");
+  }
   const LAZY = {
     // 3.40.0: the IS… tests that must see an error without stopping the formula
     ISERR: (args, ev) => { try { const v = ev(args[0]); return isErr(v) && v.err !== "#N/A"; } catch (e) { if (isErr(e)) return e.err !== "#N/A"; throw e; } },
     ISLOGICAL: (args, ev) => { try { return typeof ev(args[0]) === "boolean"; } catch (e) { if (isErr(e)) return false; throw e; } },
     ISNONTEXT: (args, ev) => { try { return typeof ev(args[0]) !== "string" || ev(args[0]) === ""; } catch (e) { if (isErr(e)) return true; throw e; } },
 
+    // 3.42.0: ROW / COLUMN - the reference's own row / column number (not its value); empty = the formula's own cell
+    ROW: (args, ev, book) => rowCol(args, book, "r"),
+    COLUMN: (args, ev, book) => rowCol(args, book, "c"),
     IF: (args, ev) => { const c = bool(ev(args[0])); return c ? (args[1] ? ev(args[1]) : true) : (args[2] ? ev(args[2]) : false); },
     IFS: (args, ev) => { for (let i = 0; i + 1 < args.length; i += 2) if (bool(ev(args[i]))) return ev(args[i + 1]); throw ERR("#N/A"); },
     // 2.826.0: CONST("Rent", date) - a 📌 constant's amount on that date (its rate then); no date = today
@@ -448,8 +481,9 @@
     else if (typeof raw === "string" && raw[0] === "=" && raw.length > 1) {
       if (this.busy.has(key)) return ERR("#CYCLE!");
       this.busy.add(key);
+      const was = this.cur; this.cur = { si, c, r };            // 3.42.0: ROW() / COLUMN() with nothing in = this cell
       try { v = this.evalText(raw.slice(1), si); }
-      finally { this.busy.delete(key); }
+      finally { this.busy.delete(key); this.cur = was; }
       if (Array.isArray(v)) v = v[0] ? v[0][0] : "";       // a range as a value = its first cell
       if (typeof v === "number" && !isFinite(v)) v = ERR("#NUM!");
       // 2.824.0: a formula from an .xlsx with a function this engine does not have: the file's own last result
@@ -473,6 +507,7 @@
     const ev = (x) => this.ev(x, si);
     switch (n.k) {
       case "num": case "str": case "bool": return n.v;
+      case "arr": return n.v;                                 // 3.42.0: an array constant is used like a range's values
       case "blank": return "";
       case "err": throw ERR(n.v);
       case "name": { const a = constAmount(this.consts, n.v); if (a === undefined) throw ERR("#NAME?"); return a; }   // 2.826.0: =Rent - a 📌 constant's amount today

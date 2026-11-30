@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.42.0** — ▦ The Spreadsheet Types and Fills Like Excel: Function Names Offered as You Type (Tab Takes One) With an Argument Tip, F4 Cycles $, Ctrl+; Today / Ctrl+Shift+; Now, the Fill Handle's Series (Dates, Months, Times, Item 1, Jan / Mon, Trends; Ctrl Swaps), Array Constants {1,2;3,4}, ROW() / COLUMN()
 - **3.41.1** — ▦ Spreadsheet: Dates Written as Text Work as Dates, as in Excel (05-Dec-26, 5 Dec 2026, Dec 5, 2026, 5/12/26 ... - Typed in a Cell, in Sums and in TEXT()): ="Rent to "&TEXT(RIGHT(B204,9)+7,"dd-MMM-YY") No Longer Gives #VALUE!
 - **3.41.0** — 🎛 Colour Management: a Clip's Camera Log Input (Apple, ARRI, Blackmagic, Canon, DJI, Panasonic, RED, Sony), Graded in ACEScct, Shown Through the ACES 2.0 Output (Rec.709 or sRGB) - the Same Table on the Canvas and in the Movie, Checked Against OpenColorIO 2.6
 - **3.40.0** — ▦ 70+ More Spreadsheet Functions (Excel's): WORKDAY, NETWORKDAYS, WEEKNUM, YEARFRAC, DATEVALUE and the Other Date / Time Ones, Maths, Statistics (STDEV / VAR / PERCENTILE / QUARTILE), Text (TEXTBEFORE / TEXTAFTER ...), HLOOKUP / LOOKUP, Logic and Finance (PMT, IPMT, PPMT, FV, PV, NPER, RATE, NPV, IRR)

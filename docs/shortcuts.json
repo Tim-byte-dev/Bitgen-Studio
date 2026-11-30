@@ -1092,8 +1092,20 @@
           "Puts its address in the formula (drag: a block)"
         ],
         [
+          "Tab (a name offered while typing =…)",
+          "Take the highlighted function name (↑ ↓ pick one; Esc closes the list); its arguments show under the cell"
+        ],
+        [
+          "F4 (typing a formula)",
+          "Cycle the reference's $: A1 → $A$1 → A$1 → $A1"
+        ],
+        [
+          "Ctrl+; / Ctrl+Shift+;",
+          "Put today's date / the time in"
+        ],
+        [
           "Drag the fill handle",
-          "Copy down / across - references move, series carry on"
+          "Copy down / across - references move; numbers, dates, times, Item 1, Jan / Mon carry on as a series (Ctrl: copy ↔ series)"
         ],
         [
           "Right-click a cell / a tab",

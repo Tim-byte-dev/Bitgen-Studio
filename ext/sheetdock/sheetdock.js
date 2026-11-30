@@ -314,7 +314,7 @@
     const cell = cellAt(St.act.c, St.act.r) || {};
     St.edit = { c: St.act.c, r: St.act.r, from: from || "cell", orig: cell.v == null ? "" : cell.v };
     if (from === "fx") return;
-    let ed = EDIT; if (!ed) { ed = EDIT = doc.createElement("input"); ed.id = "shEdit"; ed.type = "text"; ed.spellcheck = false; ed.addEventListener("keydown", editKey); ed.addEventListener("input", () => { $("shFormula").value = ed.value; }); }
+    let ed = EDIT; if (!ed) { ed = EDIT = doc.createElement("input"); ed.id = "shEdit"; ed.type = "text"; ed.spellcheck = false; ed.addEventListener("keydown", editKey); ed.addEventListener("input", () => { $("shFormula").value = ed.value; }); if (root.SheetType) root.SheetType.attach(ed); }   // 3.42.0: names offered, argument tips, F4, Ctrl+;
     $("shPane").appendChild(ed);
     ed.value = text != null ? text : St.edit.orig; placeEditor(); ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length);
     $("shFormula").value = ed.value;
@@ -330,12 +330,12 @@
   function commit(dc, dr) {
     const E = St.edit; if (!E) return;
     const ed = E.from === "fx" ? null : EDIT, v = E.from === "fx" ? $("shFormula").value : ed ? ed.value : E.orig;
-    St.edit = null; if (ed) ed.remove();
+    St.edit = null; if (ed) ed.remove(); if (root.SheetType) root.SheetType.hide();
     if (v !== E.orig) { step(); setRaw(E.c, E.r, v); changed(); }
     $("shGrid").focus({ preventScroll: true });
     if (dc || dr) go(E.c + (dc || 0), E.r + (dr || 0)); else paint();
   }
-  function cancel() { const ed = EDIT; St.edit = null; if (ed) ed.remove(); $("shGrid").focus({ preventScroll: true }); paint(); }
+  function cancel() { const ed = EDIT; St.edit = null; if (ed) ed.remove(); if (root.SheetType) root.SheetType.hide(); $("shGrid").focus({ preventScroll: true }); paint(); }
   function editKey(e) {
     if (e.key === "Enter") { e.preventDefault(); commit(0, e.shiftKey ? -1 : 1); }
     else if (e.key === "Tab") { e.preventDefault(); commit(e.shiftKey ? -1 : 1, 0); }
@@ -345,22 +345,29 @@
   const typingFormula = () => { const E = St.edit; if (!E) return null; const el = E.from === "fx" ? $("shFormula") : EDIT; return el && /^=/.test(el.value) && /[=(,+\-*/^&<>:;]\s*$/.test(el.value.slice(0, el.selectionStart)) ? el : null; };
 
   /* ---------------------------------------------------------------- fill handle */
-  function fill(src, to) {
+  function fill(src, to, ctrl) {
     if (guard(to)) return paint();
     step();
     const s = norm(src), h = s.r2 - s.r1 + 1, w = s.c2 - s.c1 + 1, down = to.r2 > s.r2 || to.r1 < s.r1;
-    const series = (vals) => { const n = vals.map((v) => (v != null && v !== "" && !/^=/.test(v) ? C().parseInput(v).value : null)); if (n.length < 2 || n.some((x) => typeof x !== "number")) return null; const d = n[1] - n[0]; return n.every((x, i) => Math.abs(x - (n[0] + d * i)) < 1e-9) ? { a: n[0], d } : null; };
+    // 3.42.0: the series per line (Excel's AutoFill - sheetfill.js): numbers, dates, times, Item 1, Jan / Mon; Ctrl swaps
+    const plans = new Map(), planOf = (c, r) => {
+      const key = down ? "c" + c : "r" + r;
+      if (!plans.has(key)) {
+        const line = down ? Array.from({ length: h }, (_, i) => cellAt(c, s.r1 + i) || {}) : Array.from({ length: w }, (_, i) => cellAt(s.c1 + i, r) || {});
+        plans.set(key, root.SheetFill ? root.SheetFill.plan(line, { ctrl: !!ctrl, parse: C().parseInput }) : null);
+      }
+      return plans.get(key);
+    };
     for (let r = to.r1; r <= to.r2; r++) for (let c = to.c1; c <= to.c2; c++) {
       if (r >= s.r1 && r <= s.r2 && c >= s.c1 && c <= s.c2) continue;
       const sr = s.r1 + (((r - s.r1) % h) + h) % h, sc = s.c1 + (((c - s.c1) % w) + w) % w, srcCell = cellAt(sc, sr) || {};
-      const line = down ? Array.from({ length: h }, (_, i) => (cellAt(c, s.r1 + i) || {}).v) : Array.from({ length: w }, (_, i) => (cellAt(s.c1 + i, r) || {}).v);
-      const ser = series(line);
+      const P = planOf(c, r), got = P ? P(down ? r - s.r1 : c - s.c1) : null;
       let v = srcCell.v;
-      if (ser) v = String(+(ser.a + ser.d * (down ? r - s.r1 : c - s.c1)).toPrecision(15));
+      if (got) v = got.v;
       else if (v && v[0] === "=") v = C().shiftFormula(v, r - sr, c - sc);
       const k = A(c, r);
       if (v == null && !srcCell.s && !srcCell.f) delete sh().cells[k];
-      else sh().cells[k] = JSON.parse(JSON.stringify(Object.assign({}, srcCell, v == null ? {} : { v })));
+      else { const o = JSON.parse(JSON.stringify(Object.assign({}, srcCell, v == null ? {} : { v }))); if (got && got.f) o.f = got.f; sh().cells[k] = o; }
     }
     St.sel = { r1: Math.min(s.r1, to.r1), c1: Math.min(s.c1, to.c1), r2: Math.max(s.r2, to.r2), c2: Math.max(s.c2, to.c2) };
     changed();
@@ -724,10 +731,10 @@
       paintSoon();
     }
   }
-  function onUp() {
+  function onUp(e) {
     const d = St.drag; St.drag = null; if (!d) return;
     if (d.kind === "colw" || d.kind === "rowh" || ((d.kind === "chart" || d.kind === "chartsize") && d.moved)) { St.dirty = true; draft(); }
-    if (d.kind === "fill" && d.to) fill(d.from, d.to); else if (d.kind === "fill") paint();
+    if (d.kind === "fill" && d.to) fill(d.from, d.to, e && (e.ctrlKey || e.metaKey)); else if (d.kind === "fill") paint();   // 3.42.0: Ctrl swaps series / copy
     if (d.kind === "sel" || d.kind === "rows" || d.kind === "cols") status();
   }
   function onKey(e) {
@@ -748,6 +755,9 @@
     if (ctl && (k === "a" || k === "A")) { e.preventDefault(); St.sel = { r1: 0, c1: 0, r2: Math.max(0, used().r), c2: Math.max(0, used().c) }; paint(); return; }
     if (ctl && /^[biu]$/i.test(k)) { e.preventDefault(); toggleStyle(k.toLowerCase()); return; }
     if (ctl && k === "1") { e.preventDefault(); openFormat(); return; }
+    if (ctl && !e.altKey && (k === ";" || k === ":" || e.code === "Semicolon") && root.SheetType) {   // 3.42.0: Ctrl+; today, Ctrl+Shift+; the time (into the editor)
+      e.preventDefault(); e.stopPropagation(); return startEdit(e.shiftKey || k === ":" ? root.SheetType.nowText() : root.SheetType.todayText());
+    }
     if (ctl && (k === "e" || k === "E") && !e.shiftKey && !e.altKey) { e.preventDefault(); if (root.H3SheetAI) root.H3SheetAI.fillFromExamples(); return; }   // 2.825.0 🪄
     if (ctl && /^Arrow/.test(k)) {                    // Ctrl + arrow: to the end of the data that way (or the next data after a gap)
       e.preventDefault();
@@ -798,6 +808,7 @@
     doc.addEventListener("pointermove", onMove); doc.addEventListener("pointerup", onUp);
     if (root.ResizeObserver) new root.ResizeObserver(paintSoon).observe(g);
     on("shFormula", "focus", () => { if (!St.edit) startEdit(null, "fx"); });
+    if (root.SheetType) root.SheetType.attach($("shFormula"), { begin: () => { if (!St.edit) startEdit(null, "fx"); } });   // 3.42.0
     on("shFormula", "keydown", (e) => { if (!St.edit) startEdit(null, "fx"); if (e.key === "Enter") { e.preventDefault(); commit(0, 1); } else if (e.key === "Escape") { e.preventDefault(); $("shFormula").value = St.edit ? St.edit.orig : ""; cancel(); } else if (e.key === "Tab") { e.preventDefault(); commit(1, 0); } });
     on("shFormula", "input", () => { const ed = EDIT; if (ed && St.edit && St.edit.from !== "fx") ed.value = $("shFormula").value; });
     on("shName", "keydown", (e) => { if (e.key !== "Enter") return; e.preventDefault(); const v = $("shName").value.trim().toUpperCase(), [a, b] = v.split(":"), p = C().parseAddr(a), q = b ? C().parseAddr(b) : null; if (!p) return msg("not a cell address", true); go(p.c, p.r); if (q) { St.sel = { r1: p.r, c1: p.c, r2: q.r, c2: q.c }; paint(); } g.focus(); });

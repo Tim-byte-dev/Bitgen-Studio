@@ -10777,7 +10777,7 @@ one month), and **=B1-A1** the days between two dates. The new functions work as
 - **Lookup**: HLOOKUP, LOOKUP. **Logic**: XOR, TRUE(), FALSE(), NA(), ISEVEN, ISODD, ISLOGICAL, ISNONTEXT, ISERR.
 - **Finance** (money paid out is negative, as in Excel): PMT (a loan's repayment), IPMT / PPMT (its interest / principal in a
   period), FV, PV, NPER, RATE, NPV, IRR.
-Not yet: array constants like {1,2,3} in a formula (use a range of cells).
+Array constants work too (3.42.0): =SUM({1,2,3;4,5,6}) - commas between columns, semicolons between rows.
 
 **Dates written as text** (3.41.1) work as dates, as in Excel - day first: 5/12/2026, 5/12/26, 5-12-2026, 5.12.2026,
 05-Dec-26, 5 Dec 2026, 5 December 2026, Dec 5, 2026, 5-Dec (this year), Dec-26 (the 1st), and any of them with a time
@@ -10786,6 +10786,33 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 **="Rent to " &TEXT(RIGHT(B204,9)+7,"dd-MMM-YY")** gives *Rent to 12-Dec-26*. TEXT("5/12/2026","dd-mmm-yy") formats it
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
+
+## ▦ Spreadsheet - typing and filling like Excel (3.42.0)
+
+- **Function names offered**: type **=SU** and a list of the functions that fit appears under the cell (SUM, SUMIF,
+  SUMIFS …), each with its arguments. **↑ ↓** pick one, **Tab** or a click puts **SUM(** in; **Enter** enters the cell as
+  typed and **Esc** closes the list (as in Excel). It works in the cell and in the ƒx bar.
+- **The argument tip**: inside a function a tip shows its arguments - SUM(**number1**, [number2], …) - with the one you
+  are typing in bold ([ ] = can be left out). It follows nested functions and skips commas inside "text" or {arrays}.
+- **F4** while typing a formula cycles the reference at the cursor: A1 → $A$1 → A$1 → $A1 → A1 (a range: both ends).
+- **Ctrl+;** puts today's date in (on a cell: into the editor, Enter keeps it), **Ctrl+Shift+;** the time.
+- **The fill handle** carries on what you started, as Excel's AutoFill does:
+
+| start with | dragged on |
+|---|---|
+| 5/12/2026 | 6/12/2026, 7/12/2026 … (one date: the next days) |
+| 15/01/2026, 15/02/2026 | 15/03/2026, 15/04/2026 … (a month apart: months; 31 Jan, 28 Feb → 31 Mar, 30 Apr) |
+| 9:00 | 10:00, 11:00 … |
+| Item 1 (Room 007, Q1) | Item 2, Item 3 … (Room 008, Q2 - leading zeros kept) |
+| Item 1, Item 3 | Item 5, Item 7 … |
+| Jan (January, JAN), Mon (Monday) | Feb, Mar … Dec, Jan · Tue, Wed … (as you wrote them) |
+| 2, 4 | 6, 8 … (two or more numbers: their trend - 1, 2, 4 → the best-fit line) |
+| 7 | 7, 7 … (one number is copied - hold **Ctrl** when you let go and it counts: 8, 9 …) |
+
+  Hold **Ctrl** when you let go to swap: series become copies, a single number becomes a series. Formulas still move
+  their references, words are copied, and dragging up or left counts down.
+- **ROW() / COLUMN()**: with nothing in, the formula's own row / column (=ROW() in A4 is 4); with a reference, its row /
+  column (ROW(C7) = 7, COLUMN(D2:F9) = 4). With ROWS / COLUMNS for how many.
 
 ## ▦ Spreadsheet - 📌 Constants: amounts that repeat, with their amount over time (2.826.0)
 
