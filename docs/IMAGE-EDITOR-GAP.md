@@ -48,6 +48,8 @@ item 13: Vanishing Point, Rotate Object.
 in perspective, the Clone Stamp in perspective, the result on a new layer, the planes kept with the document (.bgi too).
 Left of the row: planes torn off at an angle (wrapping round a corner), marquee / brush in perspective. Left of item 13:
 Rotate Object.
+**Update (3.69.0):** Rotate Object - Layer ▸ 🔄 Rotate Object: drag to turn, ⚡ a 2.5D relief at once or 🧊 an AI 3D model
+all the way round, back on a new layer. Round 3 is done; Round 4 (automation) is next.
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.
@@ -66,7 +68,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Relight: add / reshape light after the shot (28.0); Light adjustment layer (27.x) | ✅ **3.52.0** Image ▸ ✨ Relight: up to 4 lights on the picture's shape (✨ AI depth - Depth Anything, an optional download - or ⚡ Quick), shine, cast shadows; ☼ Light layers: ✨ Auto, ✨ Subject / Background | ✅ | M |
 | Generative Upscale (Firefly Upscaler 2 / Topaz) | ✅ **3.48.0** Image ▸ ⏫ Upscale: the app's upscalers (SeedVR2 / a model / Lanczos), the result opens in the editor | ✅ | S |
 | Generative Restyle with an intensity slider; Recompose to a new aspect ratio (28.0) | ✅ **3.53.0** Image ▸ ✨ Restyle (12 looks or words, Intensity, Keep the composition) and ✨ Recompose (the canvas grown to the shape, the new room outpainted) | ✅ | S |
-| Rotate an object in 3D (a new view of a 2D thing) | picture → 3D model exists (3D scenes from pictures) - not wired to a layer | 🟡 | M |
+| Rotate an object in 3D (a new view of a 2D thing) | ✅ **3.69.0** Layer ▸ 🔄 Rotate Object: drag on the object (Turn / Tilt / Shift = Roll); ⚡ Quick 2.5D relief (Puffed / ✨ AI depth / Flat, depth, perspective, shade) at once, up to about 60°; 🧊 3D model (Convert to 3D - Hunyuan3D in ComfyUI, or a models3d/ file) all the way round; ✔ Apply = a new layer in its place, the original hidden; reopens at its angles | ✅ | M |
 | Neural-filter set: colorize, photo restoration, JPEG clean-up, depth blur, smart portrait, style transfer | ✅ **3.54.0** Filter ▸ Neural: JPEG Clean-up, Photo Restoration, Skin Smoothing (on the pixels), ✨ Colorize, ✨ Smart Portrait (the edit model), ✨ Depth Blur (AI depth); style transfer = ✨ Restyle (3.53.0) | ✅ | M |
 | AI Assistant / AI Assisted Editor: a chat that RUNS the edits; natural-language edits in the task bar; Visual Markup (draw where) | ✅ **3.55.0** Edit ▸ ✨ Assistant (the local LLM plans steps from the editor's own filters, adjustments, selections, ✨ runs and commands; undo all), the quick bar's ✨ box, the Command Palette; 🖊 Mark = Visual Markup | ✅ | M |
 | Layer Cleanup: empty layers removed, layers named by what is on them | ✅ **3.48.0** Layer ▸ 🧹 Layer Cleanup (text by its words, pictures by the local vision model) | ✅ | S |
@@ -135,7 +137,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
     Eraser in 16 bits (E.paint16 lays the stroke buffer over the 16-bit copy); 3.62.0 the continuous retouch tools
     (deltaApply) + Duplicate Layer; 3.63.0 Merge Down / Visible / Flatten; 3.64.0 Clone (cloneApply), Healing / History.
     3.65.0 the separable stroke blend modes + 16-bit PSD read. ✅ done (see the row for what stays 8-bit).
-13. ✅ (3.68.0) Vanishing Point; ✅ (3.66.0) variable fonts; Rotate Object (the picture → 3D route, rendered back as a layer).
+13. ✅ (3.68.0) Vanishing Point; ✅ (3.66.0) variable fonts; ✅ (3.69.0) Rotate Object (a 2.5D relief or the picture → 3D route, rendered back as a layer).
 
 **Round 4 - automation (M, about 3 releases)**
 14. Scripts: a documented JavaScript API over the editor's commands (the same ones Actions record), run from a panel.

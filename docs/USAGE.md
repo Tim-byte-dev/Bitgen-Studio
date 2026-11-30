@@ -10786,6 +10786,28 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - Rotate Object (3.69.0)
+
+**Layer ▸ 🔄 Rotate Object…** (or right-click the layer) turns the object on a layer to a new view, as if it were a
+real thing you could turn in your hand. It works best on a cut-out object (Select Subject / Remove Background first) - the
+see-through parts are left out; a layer with no see-through parts turns as a whole card.
+
+- **Drag on the object**: left / right = **Turn**, up / down = **Tilt**, **Shift**+drag = **Roll**. The bar has the
+  same numbers to type, **Perspective** (the lens angle, 0 = none), **Shade** (light from the top left) and **⟲** (the
+  front view again).
+- **⚡ Quick (2.5D)** - at once, nothing to download: the object becomes a relief. Its shape: **Puffed** (rounded from
+  its outline), **✨ AI depth** (the picture's own shape from the depth model - the optional download Relight uses; the
+  Download / Cancel box asks the first time) or **Flat** (a card). **Depth %** says how deep. Good for turns up to
+  about 60°: what was never in the picture (the back) cannot appear.
+- **🧊 3D model (AI)** - **🧊 Make the 3D model** sends the object to Convert to 3D (Hunyuan3D 2.1 in ComfyUI, through the
+  Queue - it takes a while; the waiting pill shows) and then turns the model it gives back, **all the way round**. Or
+  pick a model already in the project's models3d/ from the list. If the model faces the wrong way, turn it until it
+  matches.
+- **✔ Apply** (Enter) puts the turned object on a **new layer "<name> (rotated)"** in its place; the original is hidden
+  under it (not deleted). One undo step. **✕ Cancel** (Esc) leaves everything as it was.
+- **Rotate Object on the rotated layer** opens it again from the original at the angles you left - turn it more and
+  Apply replaces the rotated layer.
+
 ## 🖼 Image editor - Vanishing Point (3.68.0)
 
 **Filter ▸ Vanishing Point…** (Alt+Ctrl+V) turns the picture into the Vanishing Point workspace - its own tool and

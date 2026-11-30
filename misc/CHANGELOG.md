@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.69.0** — Image Editor: Rotate Object - Drag to Turn a Layer's Object in 3D (a Quick 2.5D Relief or an AI 3D Model), Back on a New Layer
 - **3.68.1** — Image Editor: Esc Deselects Everything (the Selected Area, Picked Objects, Layers Picks, Picked Nodes); a Paragraph / Dynamic Text's Box Only While It Is Picked
 - **3.68.0** — Image Editor: Vanishing Point - Perspective Planes, Pictures Placed on Them and the Clone Stamp in Perspective, the Result on a New Layer
 - **3.67.0** — Image Editor: Subtext on the Other Side of a Text's Path - Its Own Font, Style, Size, Colour, Start and Gap, Round the Other Way or Hanging

@@ -96,7 +96,7 @@
     "pcdepthblur.js",
     "pcneural.js",
     "pcassist.js",
-    "pcicc.js", "pcraw.js", "pc16.js", "pcvfont.js", "pcsubtext.js", "pcvanish.js",
+    "pcicc.js", "pcraw.js", "pc16.js", "pcvfont.js", "pcsubtext.js", "pcvanish.js", "pcrotobj.js",
     "brushdyn.js",
     "pcfileplus.js",
     "pcmerge.js",
