@@ -10787,6 +10787,20 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - Light / Clarity / Dehaze / Film Grain / Adjust Colors adjustment layers (3.45.0)
+
+- **New adjustment layers** (Layer ▸ New Adjustment Layer, the Adjustments panel, or Image ▸ Adjustments to apply one
+  straight to a layer): **☼ Light** (exposure, contrast, highlights, shadows, whites, blacks), **◇ Clarity** (clarity -
+  local contrast in the midtones - and texture), **◌ Dehaze** (above 0 takes haze away, below 0 adds it), **⁘ Film
+  Grain** (amount, size, roughness) and **🎯 Adjust Colors** (one colour range - pick the colour, its range and feather
+  in degrees - shifted in hue, saturation and lightness; greys are left alone). They use the Develop filter's own maths,
+  but as layers: change them any time in Properties, paint their mask to keep them off parts of the picture, set their
+  opacity and blend mode.
+- **🎯 Adjust Colors on Canvas** (Image ▸ 🎯 Adjust Colors on Canvas): the cursor turns into a crosshair. Click a colour
+  on the picture - an Adjust Colors layer takes that colour (the selected one if it already is an Adjust Colors layer,
+  otherwise a new one) - and, holding the button, drag **left / right** to lower / raise its saturation, with **Ctrl**
+  for the hue, with **Shift** for the lightness. Each drag is one History step. **Esc** or the command again ends it.
+
 ## 🖼 Image editor - paint symmetry and Quick Compare (3.44.0)
 
 - **🦋 Paint symmetry**: with the Brush (or the Pencil / Eraser) picked, the options bar has **🦋**. Pick *Vertical*

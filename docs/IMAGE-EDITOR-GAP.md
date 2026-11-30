@@ -46,9 +46,9 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Sky Replacement | Select Sky only | 🟡 | S |
 | Generate Image / Fill with partner and custom models; on-device processing | ✅ any local model, LoRAs, styles - all on this computer | ✅ | - |
 | **Adjustments and viewing** | | | |
-| Clarity, Dehaze, Grain and Light as ADJUSTMENT LAYERS (non-destructive) | in the Develop filter (destructive, or as a smart filter) | 🟡 | S |
+| Clarity, Dehaze, Grain and Light as ADJUSTMENT LAYERS (non-destructive) | ✅ **3.45.0** ☼ Light, ◇ Clarity, ◌ Dehaze, ⁘ Film Grain adjustment layers (the Develop maths, maskable) | ✅ | S |
 | Quick Compare: a before / after split view (28.0) | ✅ **3.44.0** View ▸ ◧ Quick Compare (Alt+Ctrl+Q): left \| right or top / bottom, a sliding divider | ✅ | S |
-| Adjust Colors on canvas (drag on the picture to shift a hue) | Hue/Saturation panel; no on-canvas drag | 🟡 | S |
+| Adjust Colors on canvas (drag on the picture to shift a hue) | ✅ **3.45.0** Image ▸ 🎯 Adjust Colors on Canvas: click a colour, drag = saturation, Ctrl hue, Shift lightness | ✅ | S |
 | **Painting** | | | |
 | Paint symmetry (mirror, radial, mandala) | ✅ **3.44.0** 🦋 on the Brush's bar: vertical, horizontal, both, radial 2-12, mandala, a movable centre | ✅ | S |
 | **Type** | | | |
@@ -73,7 +73,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
 
 **Round 1 - quick wins (S, about 4 releases)**
 1. ✅ (3.44.0) Quick Compare (before / after split, a sliding divider) + paint symmetry (mirror, radial up to 12, mandala).
-2. Clarity / Dehaze / Grain / Light as adjustment layers (the Develop filter's maths, maskable) + Adjust Colors on canvas.
+2. ✅ (3.45.0) Clarity / Dehaze / Grain / Light as adjustment layers (the Develop filter's maths, maskable) + Adjust Colors on canvas.
 3. Type set: Glyphs panel, Find and Replace Text, copy / paste character style, placeholder text, spell check in type layers.
 4. Layer Cleanup (the local LLM / vision model names layers, empty ones removed) + Sky Replacement + Content Credentials on
    exported pictures + image upscaling in the editor (the app's own upscalers).

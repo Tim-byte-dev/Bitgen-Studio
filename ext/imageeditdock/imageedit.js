@@ -3115,6 +3115,7 @@
     if (win.IEFilters2 && win.IEFilters2.install) win.IEFilters2.install(E); // 2.480.0: more adjustments (Shadows / Highlights, Selective Color, Color Lookup…) + Apply Image
     if (win.IEFilters3 && win.IEFilters3.install) win.IEFilters3.install(E); // 2.481.0: the Filter menu's round B (filters3.js + filters4.js) - the Custom filter's 5 x 5 kernel
     if (win.IEFilters5 && win.IEFilters5.install) win.IEFilters5.install(E); // 2.482.0: Filter ▸ Develop Filter… + Lens Correction… (filters5.js)
+    if (win.IEFilters6 && win.IEFilters6.install) win.IEFilters6.install(E); // 3.45.0: Light / Clarity / Dehaze / Film Grain / Adjust Colors adjustment layers + 🎯 on canvas
     if (win.PCZones && win.PCZones.install) win.PCZones.install(E);       // 2.569.0: 🔲 zones - boxes that say what the AI puts where (pczones.js)
     if (win.PCMeasure && win.PCMeasure.install) win.PCMeasure.install(E);   // 2.483.0: Navigator / Histogram / Info / Notes, sampler, ruler, note, count, perspective crop, Grow / Similar / Focus Area, Matting
     if (win.IEBrushDyn && win.IEBrushDyn.install) win.IEBrushDyn.install(E); // 2.484.0: the 🖌 Brush tab - Brush Settings, presets, .abr brushes (brushdyn.js)
