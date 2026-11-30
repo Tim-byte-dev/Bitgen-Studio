@@ -198,3 +198,7 @@ mail/
 /lipsync/
 # 3.38.0: scripts/perf-harness.js reports (this machine's numbers)
 /perf/
+
+# 3.43.0: the app's own layout files (written at run time on each PC)
+/docker.cfg
+/panel_layout.cfg
