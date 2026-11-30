@@ -44,7 +44,13 @@ interact with the model. walking through a floor plan, adjusting furniture etc"
 
 Each phase is one or two releases; VR1-VR4 give the core (enter VR, grab, pose by hand, pose by voice).
 
-## What I need from you to start
-1. Will you use **Link / Air Link** (headset on the PC) or the **Quest's own browser** (over Wi-Fi) - or both?
-2. Hand tracking, controllers, or both?
-3. Start with **Sketcher scenes** (rooms, furniture, mannequins) or **Daz figures** first?
+## Decided (Tim, 30 Nov 2026)
+1. **Link / Air Link** - the Quest 3 on the PC, bitGen Studio open in Chrome / the app on the PC: full Daz quality, no
+   HTTPS / certificate set-up needed for the first phases (WebXR on localhost counts as a secure origin). The
+   standalone (Quest browser over Wi-Fi) route stays in the plan for later.
+2. **Both hand tracking and controllers** - every action works with either: pinch = trigger, grab = grip, the
+   thumbstick teleports / snap-turns; hands shown as hands, controllers as controllers.
+3. **The user chooses** - 🥽 Enter VR on the Sketcher (rooms, furniture, mannequins) AND on the Daz viewer; VR1 ships
+   both entry points over the same three.js WebXR session code, so neither waits for the other.
+
+Next: VR1 (🥽 Enter VR, Link, hands + controllers, dollhouse <-> life-size, teleport) in a fresh chat.
