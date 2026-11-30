@@ -12,6 +12,7 @@
  *   extrude  3D TEXT: {on, depth, angle, color (null = the text colour, darker), shade} - the letters extruded back,
  *            darker towards the back, the face on top (Layer Style ▸ Bevel & Emboss rounds the face)
  *   caps / underline / strike / vertical (the VERTICAL TYPE tool: one letter under the next, lines left to right)
+ *   sub      3.67.0: a SUBTEXT on the other side of the path (pcsubtext.js; path.lift = the letters moved off the path)
  * pcdoc.js asks wants(t) and hands such a text to draw(g, t) / box(t, g); everything else is drawn as before.
  * Pure helpers (tested in Node: scripts/test-pctext.js): warpColumn, warpExtent, catmull, circlePoly, arcTable, pointAt,
  * layoutPath, polyOf, simplify, extrudeSteps, box (approximate without a canvas).
@@ -23,6 +24,9 @@
   // 2.608.0: the warp styles live in static/warpstyles.js (H3Warps - the timeline uses them too): + Shell Lower, Shell Upper,
   // Fisheye, Twist, Wedge. Fisheye / Twist / the shells move sideways too: drawn through a triangle mesh
   const H3W = root.H3Warps || (typeof require === "function" ? (() => { try { return require("../../static/warpstyles.js"); } catch (e) { return null; } })() : null);
+  // 3.67.0: a SUBTEXT on the other side of a path (pcsubtext.js - t.sub): drawn, boxed and hit as a path text of its own
+  const SUB = () => root.PCSubText || (typeof require === "function" ? (() => { try { return require("./pcsubtext.js"); } catch (e) { return null; } })() : null);
+  const subOf = (t) => { const P = SUB(); return P && P.subText ? P.subText(t) : null; };
   const WARPS = [["none", "None"]].concat(H3W ? H3W.STYLES : [["arc", "Arc"], ["arcLower", "Arc Lower"], ["arcUpper", "Arc Upper"], ["arch", "Arch"], ["bulge", "Bulge"],
     ["flag", "Flag"], ["wave", "Wave"], ["fish", "Fish"], ["rise", "Rise"], ["squeeze", "Squeeze"], ["inflate", "Inflate"]]);
   /** a column at u (-1 left .. 1 right) of a warped block: [top, bottom] moves as fractions of the block's height
@@ -235,7 +239,8 @@
     }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const q of poly) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
-    const mid = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, eff = effectOf(t.path), dy = alignShift(t.path.align, t.size);
+    // 3.67.0: lift = the letters moved further off the path (the subtext's gap - pcsubtext.js)
+    const mid = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, eff = effectOf(t.path), dy = alignShift(t.path.align, t.size) - (+t.path.lift || 0);
     for (const p of places) {
       p.m = effectMatrix(eff, p.a, p.x, p.y, mid.x, mid.y); if (p.k && p.k !== 1) p.m = p.m.map((v) => v * p.k);
       if (mir) p.m = [p.m[0], p.m[1], -p.m[2], -p.m[3]];      // 3.47.0: turned over (the letter's own y flipped): the path's side kept, the text mirrored
@@ -259,6 +264,8 @@
         }
       }
       b = isFinite(x0) ? { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) } : { x: t.x, y: t.y, w: t.size, h: t.size };
+      const sq = subOf(t);                                       // 3.67.0: the subtext's letters too
+      if (sq) { const c = box(Object.assign({}, sq, { extrude: null }), g), X0 = Math.min(b.x, c.x), Y0 = Math.min(b.y, c.y); b = { x: X0, y: Y0, w: Math.max(b.x + b.w, c.x + c.w) - X0, h: Math.max(b.y + b.h, c.y + c.h) - Y0 }; }
     } else if (t.vertical) b = verticalBox(t);
     else {
       b = straightBox(t, g);
@@ -275,7 +282,7 @@
   function hit(t, x, y, g) {
     const pp = pathPlaces(t, g);
     if (pp) return pp.places.some((p) => { if (!p.on) return false; const M = p.m, ly = -t.size * 0.35 + (pp.dy || 0);
-      return Math.hypot(x - (p.x + ly * M[2]), y - (p.y + ly * M[3])) <= Math.max(t.size * 0.6, p.w * 0.6); });
+      return Math.hypot(x - (p.x + ly * M[2]), y - (p.y + ly * M[3])) <= Math.max(t.size * 0.6, p.w * 0.6); }) || (() => { const sq = subOf(t); return !!sq && hit(sq, x, y, g); })();
     const b = box(t, g); return x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4;
   }
 
@@ -352,7 +359,7 @@
   }
   function drawFace(g, t) {
     if (envOn(t)) drawEnvelope(g, t);
-    else if (polyOf(t)) drawPath(g, t);
+    else if (polyOf(t)) { drawPath(g, t); const sq = subOf(t); if (sq) drawPath(g, sq); }     // 3.67.0: + the subtext
     else if (t.vertical) drawVertical(g, t);
     else if (warpOn(t)) drawWarped(g, t);
     else drawBlock(g, t, t.x, t.y);

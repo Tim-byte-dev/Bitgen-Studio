@@ -10786,6 +10786,24 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - subtext on the other side of a path (3.67.0)
+
+A text on a path (↝ Add Text to Path, the Type on a Path tool, or a text round a circle) can have a **subtext**: a second
+line of words on the other side of the same path - the bottom line of a round badge, a line under an arch.
+
+- Pick the text, then **Properties ▸ ▾ Subtext** (click the heading to open it): type the words in the box (Enter or
+  leaving the box puts them on the path).
+- **Font** and **Style** (Regular, Bold, Italic, Bold Italic), **Size** and **Colour** are the subtext's own.
+- **Start (%)**: where it begins along the path, counted in its own reading direction. On a circle it is where its
+  middle sits: 0 = the top, 50 = the bottom (the default). On a curve, **Align** (Start / Centre / End) says whether it
+  begins, is centred or ends there.
+- **Reads**: **Round the other way** - its letters on the far side reading back along the path (on a circle the bottom
+  line reads the right way up; the default for circles); **Hanging, the same way** - it reads the same way as the text
+  with its letters hanging on the far side (under an arch, still upright; the default for curves).
+- **Gap**: how far from the path, in px (the room the text's own letters take on that side is added for you).
+- It moves, turns and slides with the text, takes the path's letter effect (Rainbow, Skew …) and Mirror, and is one undo
+  step per change. **✕ Remove subtext** takes it off. Save Project keeps it.
+
 ## 🖼 Image editor - variable fonts (3.66.0)
 
 A **variable font** holds its weights, widths and other designs as **axes** you can set to any value - Bahnschrift and

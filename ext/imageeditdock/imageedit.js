@@ -3175,6 +3175,7 @@
     if (win.PCRaw && win.PCRaw.install) win.PCRaw.install(E);             // 3.57.0: 📷 camera RAW files - File ▸ Open takes them, 📷 Camera Raw develops them (after pcicc: the colour space)
     if (win.PC16 && win.PC16.install) win.PC16.install(E);               // 3.58.0: 16 bits per channel - Image ▸ Mode, 16-bit adjustments, 16-bit PNG in / out (after pcicc / pcmode / pcraw)
     if (win.PCVFont && win.PCVFont.install) win.PCVFont.install(E);       // 3.66.0: variable fonts - a text's axes (weight, width, the font's own) through its own font face
+    if (win.PCSubText && win.PCSubText.install) win.PCSubText.install(E);   // 3.67.0: a subtext on the other side of a text's path (Properties ▸ Subtext)
     if (win.PCCardSheet && win.PCCardSheet.install) win.PCCardSheet.install(E);   // 2.884.0: 📇 File ▸ Business Card Sheet… - cards many-up with cut marks as a PDF (pccardsheet.js)
     if (win.PCUELive && win.PCUELive.placeFirst) win.PCUELive.placeFirst(E);
 
