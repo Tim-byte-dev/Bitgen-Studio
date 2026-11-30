@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.49.0** — Image Editor: Dynamic Text - Paragraph Text Sizes Itself to Fill Its Box (☐ Dynamic Text in Properties)
 - **3.48.0** — Image Editor: 🧹 Layer Cleanup (Empty Layers Deleted, Layers Named by What Is on Them), ☁ Sky Replacement (Live Preview, a Masked Sky Layer + Foreground Lighting), ⏫ Upscale (the App's Upscalers, the Result Opens in the Editor), 🔏 Export with Content Credentials (C2PA in PNG / JPEG)
 - **3.47.0** — Image Editor: Right-Click Anywhere With a Text Layer Picked Opens Its Own Menu; ☐ Hide Paths in the Top Bar; Text Properties Gain Kerning, Tracking, Leading, Horizontal and Vertical Alignment; Path Text Gets ☐ Other Side of the Path and ☐ Mirror
 - **3.46.0** — Image Editor: 🔤 the Type Set - Find and Replace Text (Shift+Ctrl+H, Every Text Layer, One Undo), Glyphs Panel, Copy / Paste Character Style, Paste Placeholder Text, Spell Check While Typing (Right-Click Suggestions From the System Dictionary)

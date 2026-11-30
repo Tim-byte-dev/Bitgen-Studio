@@ -10787,6 +10787,14 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - Dynamic Text (3.49.0)
+
+- **☐ Dynamic text (fit the box)** in Properties (paragraph text - text in a box): the size changes so the words always
+  fill the box - type more and it gets smaller, drag the box bigger and the text grows, never running past the box. Its
+  size is set for you while it is on (the size box shows it); untick it to keep that size and set it yourself again.
+  Point text has no box, so the checkbox is greyed out - drag a box with the Type tool, or tick Paragraph ▸ paragraph
+  text first.
+
 ## 🖼 Image editor - Layer Cleanup, Sky Replacement, Upscale, Content Credentials (3.48.0)
 
 - **🧹 Layer Cleanup** (Layer ▸ 🧹 Layer Cleanup…): the dialog says how many layers are empty and how many still have the

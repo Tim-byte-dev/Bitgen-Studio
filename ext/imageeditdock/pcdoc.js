@@ -348,6 +348,10 @@
   }
   function paint(L, g, c) {
     g.clearRect(0, 0, c.width, c.height);
+    // 3.49.0: DYNAMIC TEXT - paragraph text with t.dyn takes the size that fills its box (pctype.js fitTo) before it is drawn
+    if (L.type === "text" && L.text && L.text.dyn && L.text.box && root.PCType && root.PCType.fitTo) {
+      try { const s = root.PCType.fitTo(L.text, g); if (isFinite(s) && Math.abs(s - (+L.text.size || 0)) > 0.01) L.text.size = s; } catch (e) { /* drawn at its size */ }
+    }
     if (L.type === "text" && L.text) {
       const fxDone = () => { if (root.PCLiveWarp) root.PCLiveWarp.dirty(L); rasterize(L); try { root.dispatchEvent(new root.CustomEvent("h3textfx", { detail: { id: L.id } })); } catch (e) { /* jsdom */ } };
       // 2.607.0: a preset on a WARPED / 3D / circle / path / vertical / panel-styled text - kept (pcfxshape.js)

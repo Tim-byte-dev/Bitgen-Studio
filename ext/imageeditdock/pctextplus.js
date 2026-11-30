@@ -17,6 +17,8 @@
  *     paragraph text inside its box, point text round its anchor - the text stays where it is when you change it; text
  *     on a path: which part of the letters sits on the path). On a path: ☐ Other side of the path, ☐ Mirror (the text
  *     stays on its side, mirrored - pctext.js).
+ *   - 3.49.0: ☐ Dynamic text (fit the box) on paragraph text - the size follows the box and the words (pctype.js fitSize,
+ *     applied as the layer is drawn - pcdoc.js paint).
  * Pure (Node: scripts/test-ie34700.js): VALIGNS, HALIGNS, KERNS, leadingPx(t), leadingFrom(px, size), anchorKeep(box, to, axis),
  * textMenuIds(t).
  */
@@ -117,6 +119,7 @@
           <span title="Tracking: the space between all the letters (1/1000 em)">Tracking</span><input type="number" id="ppTTrk" min="-1000" max="5000" step="5" value="${Math.round(+t.tracking || 0)}" style="width:56px"></div>
         <div class="kxrow"><span title="Leading: the distance from one line to the next (px); empty = Auto (1.2 × the size)">Leading</span>
           <input type="number" id="ppTLead" min="0" step="0.5" placeholder="Auto" value="${t.leading ? leadingPx(t) : ""}" style="width:62px"><span style="color:var(--pc-dim)">px</span></div>
+        <div class="kxrow"><label title="${para ? "Dynamic Text: the size changes so the text always fills its box (type more = smaller, a bigger box = bigger)" : "Dynamic Text needs paragraph text (a box) - drag a box with the Type tool, or Paragraph ▸ paragraph text"}"><input type="checkbox" id="ppTDyn"${t.dyn && para ? " checked" : ""}${para ? "" : " disabled"}> Dynamic text (fit the box)</label></div>
         <div class="kxrow"><span>Align</span><span id="ppTHal" style="display:inline-flex;gap:2px">${HALIGNS.map(([v, l]) => `<button type="button" class="ghost${v === hal ? " on" : ""}" data-hal="${v}"${v === "justify" && !para ? " disabled title=\"Justify: paragraph text only (a box)\"" : ` title="${l.slice(2)}"`}>${l.split(" ")[0]}</button>`).join("")}</span></div>
         <div class="kxrow">${onPath
           ? `<span title="Which part of the letters sits on the path">Vertical (on the path)</span><select id="ppTVal">${PA.map(([v, l]) => `<option value="${v}"${v === (t.path.align || "baseline") ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`
@@ -147,6 +150,7 @@
         }
         if (v === "top") delete x.valign; else x.valign = v;
       });
+      $("ppTDyn").onchange = (e) => set(e.target.checked ? "dynamic text on" : "dynamic text off", (x) => { if (e.target.checked && x.box) x.dyn = true; else delete x.dyn; });
       if ($("ppTFlip")) $("ppTFlip").onchange = (e) => set("path text: other side", (x) => { x.path.flip = e.target.checked; });
       if ($("ppTMir")) $("ppTMir").onchange = (e) => set("path text: mirror", (x) => { x.path.mirror = e.target.checked; });
     }]);

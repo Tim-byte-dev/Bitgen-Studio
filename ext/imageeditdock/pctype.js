@@ -321,6 +321,20 @@
   }
   /** pctext's straight block (warp / 3D): the block with its anchor at (ox, oy) */
   const drawAt = (g, t, ox, oy) => draw(g, Object.assign({}, t, { x: ox, y: oy }));
+  /** 3.49.0: DYNAMIC TEXT (t.dyn on paragraph text) - the largest size (4..1000 px, half-pixel steps) at which every line
+   *  fits the box: nothing runs past its bottom and no word is wider than it. measureFor(tt) -> a measure for text tt */
+  function fitSize(t, measureFor) {
+    if (!t || !t.box || !(t.box.w > 0) || !(t.box.h > 0)) return +t.size || 48;
+    const mf = measureFor || measureOf, room = t.box.w - n0(t.indL) - n0(t.indR) + 0.5;
+    const fits = (s) => { const tt = Object.assign({}, t, { size: s }), L = layout(tt, mf(tt)); return !L.overflow && !L.lines.some((l) => !l.gap && l.w > room - (l.first ? n0(t.indF) : 0)); };
+    let lo = 4, hi = Math.min(1000, Math.max(8, t.box.h * 1.2));
+    if (!fits(lo)) return lo;
+    if (fits(hi)) return Math.floor(hi * 2) / 2;
+    for (let k = 0; k < 30 && hi - lo > 0.25; k++) { const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+    return Math.floor(lo * 2) / 2;
+  }
+  /** the page's fit: measured on the canvas g */
+  function fitTo(t, g) { return fitSize(t, (tt) => canvasMeasure(tt, g)); }
   function box(t, g) {
     const L = layout(t, canvasMeasure(t, g)), b = L.box;
     const extra = Math.abs(n0(t.baseline)) + (t.fauxItalic ? (+t.size || 48) * 0.25 : 0);
@@ -657,7 +671,7 @@
     E.type = { layout: (t) => layout(t, canvasMeasure(t, ctx(E.cv))), measure: (t) => canvasMeasure(t, ctx(E.cv)), toParagraph, toPoint, paint, applyStyle, cstyles, pstyles, toShape, outlinesOf: (t) => outlinesOf(t, ctx(E.cv)), textInShape, areaOfShape };
   }
 
-  const api = { CHAR_KEYS, PARA_KEYS, vShift, wants, owns, pctextOnly, runs, measureOf, wrapLine, layout, draw, drawAt, box, scale, pick, matches, install,
+  const api = { CHAR_KEYS, PARA_KEYS, vShift, fitSize, fitTo, wants, owns, pctextOnly, runs, measureOf, wrapLine, layout, draw, drawAt, box, scale, pick, matches, install,
     drawRun, canvasMeasure, baseOff, effSize, outlinesOf, spansAt, bandSpan };   // 2.449.0: pcruns.js draws each piece with these
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCType = api;

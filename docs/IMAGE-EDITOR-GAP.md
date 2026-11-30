@@ -54,7 +54,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | **Type** | | | |
 | Glyphs panel | ✅ **3.46.0** Layer ▸ Type: Glyphs… - 8 sets + Recent, a click puts it at the caret | ✅ | S |
 | Find and Replace Text; spell check in type layers | ✅ **3.46.0** Edit ▸ Find and Replace Text (Shift+Ctrl+H, all text layers, one undo); spell check while typing + right-click suggestions | ✅ | S |
-| Copy / paste character styles (28.0); Dynamic Text (text resizes with its box); placeholder text | ✅ **3.46.0** Copy / Paste Character Style, Paste Placeholder Text; **3.47.0** kerning / leading / vertical alignment in Properties; Dynamic Text still to do | 🟡 | S |
+| Copy / paste character styles (28.0); Dynamic Text (text resizes with its box); placeholder text | ✅ **3.46.0** Copy / Paste Character Style, Paste Placeholder Text; **3.47.0** kerning / leading / vertical alignment in Properties; **3.49.0** ☐ Dynamic text | ✅ | S |
 | Variable fonts (weight / width axes) | ❌ | ❌ | M |
 | Match Font (find the font in a picture) | ❌ | ❌ | M |
 | **Automation and files** | | | |
