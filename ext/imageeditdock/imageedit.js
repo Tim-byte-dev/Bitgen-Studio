@@ -3168,6 +3168,7 @@
     if (win.PCQuickBar && win.PCQuickBar.install) win.PCQuickBar.install(E);   // 2.849.0: the icon toolbar under the menus + 🔍 Print Preview (pcquickbar.js)
     if (win.PCAssist && win.PCAssist.install) win.PCAssist.install(E);         // 3.55.0: ✨ the editor assistant + ✏ visual markup (after the quick bar - its ✨ ask box goes on it)
     if (win.PCIcc && win.PCIcc.install) win.PCIcc.install(E);             // 3.56.0: colour management - profiles, Assign / Convert, embedded ICC (after pcmode / pcfileplus: it wraps their hooks)
+    if (win.PCRaw && win.PCRaw.install) win.PCRaw.install(E);             // 3.57.0: 📷 camera RAW files - File ▸ Open takes them, 📷 Camera Raw develops them (after pcicc: the colour space)
     if (win.PCCardSheet && win.PCCardSheet.install) win.PCCardSheet.install(E);   // 2.884.0: 📇 File ▸ Business Card Sheet… - cards many-up with cut marks as a PDF (pccardsheet.js)
     if (win.PCUELive && win.PCUELive.placeFirst) win.PCUELive.placeFirst(E);
 

@@ -23,6 +23,7 @@ route), overall ~85 %.
 
 **Update (3.55.0):** Rounds 1 and 2 are done - every 2025-26 AI row is ✅ except Rotate Object in 3D (Round 3, item 13).
 What is left is the engine (Round 3: ICC profiles, RAW, 16-bit, Vanishing Point, variable fonts) and automation (Round 4).
+**Update (3.57.0):** Round 3 items 10 (colour management, 3.56.0) and 11 (RAW files) are ✅; item 12 (16-bit editing) is next.
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.
@@ -33,7 +34,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 |---|---|---|---|
 | **Engine** | | | |
 | 16-bit / 32-bit per channel editing (HDR, smooth gradients after heavy grading) | 8 bits only - the browser canvas (pcmode.js says so) | ❌ | L |
-| RAW files (Camera Raw: CR3, NEF, ARW, DNG …) | opens browser formats + JXL / PSD / PDF; the Develop filter works on 8-bit pixels | ❌ | M |
+| RAW files (Camera Raw: CR3, NEF, ARW, DNG …) | ✅ **3.57.0** File ▸ Open takes 39 RAW kinds → 📷 Camera Raw (LibRaw through rawpy, an optional download): white balance as shot / auto / named lights / temperature + tint / 🎯 a grey picked, exposure + auto brightness, highlight recovery + soft highlights, noise, demosaic, into the working space; opens 8-bit until item 12 | ✅ | M |
 | Colour management: embedded ICC profiles, Assign / Convert to Profile; OCIO 2.5 + ACES 2.0 (27.x) | ✅ **3.56.0** Color Settings (5 working spaces), embedded profiles read (PNG / JPEG / WebP) + written on export, Assign / Convert, correct on screen; ACES stays on the timeline (3.41.0) | ✅ | M |
 | **AI (2025-26)** | | | |
 | Remove tool: brush it on, Find distractions (people, wires, cables), clears shadows and reflections (28.0), on-device | ✅ **3.50.0** 🩹 Remove tool (✨ AI / ⚡ Quick on this computer, Shadows too, new layer) + ✨ Find distractions (Segment Anything by words) | ✅ | M |
@@ -96,7 +97,10 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
 **Round 3 - the engine (L, about 6 releases)**
 10. ✅ (3.56.0) Colour management: read embedded ICC profiles, Assign / Convert to Profile, sRGB / Display P3 / Adobe RGB working
     spaces, OCIO / ACES from 3.41.0's engine.
-11. RAW files into the Develop filter (LibRaw through an optional download), white balance from the RAW data.
+11. ✅ (3.57.0) RAW files (LibRaw through an optional download - rawpy in its own venv), white balance from the RAW data
+    (as shot, auto, a temperature + tint worked out through the camera's own matrix, 🎯 a neutral spot), exposure,
+    highlight recovery, noise, demosaic, the working space; 8-bit into the editor (scripts/raw_develop.py can already
+    write 16-bit PNGs for item 12).
 12. 16-bit editing: a float / 16-bit buffer per layer (WebGL2), adjustments and filters in 16 bits, 8-bit display;
     16-bit PNG / TIFF / PSD in and out. The largest single item - it touches every filter; staged per tool family.
 13. Vanishing Point; variable fonts; Rotate Object (the picture → 3D route, rendered back as a layer).

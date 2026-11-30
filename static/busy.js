@@ -44,6 +44,7 @@
     [/\/api\/addons\/[^/]+\/remove\b/i, "Removing"],                     // 3.32.0: an add-on taken off (the job is followed)
     [/install|\/setup\b|\/repair\b|\/update\b/i, "Installing"],
     [/download|\/pull\b|\/fetchmodel|\/get-model/i, "Downloading"],
+    [/\/api\/imageedit\/raw\/open\b/i, "Reading the RAW file"],      // 3.57.0: 📷 Camera Raw
     [/\/api\/dazlib\/build/i, "Building the character"],
     [/\/api\/dazlib\/scan|\/api\/dazlib\/dials/i, "Reading the Daz library"],
     [/\/(build|bake|compile|render-?preview)\b/i, "Building"],
@@ -82,6 +83,7 @@
   }
   /* 3.51.0: a call that does something (not a read) -> what the pill says while it takes long ("" = never) */
   var WORK = [
+    [/\/raw\/(develop|wb)\b/i, "Developing the RAW file"],             // 3.57.0: 📷 Camera Raw
     [/\/(segment|matte|subject|sam)\b/i, "Finding it in the picture"],
     [/\/(depth|relight|harmoni[sz]e)\b/i, "Working out the light"],
     [/\/(llm|chat|ask|caption|describe|screenplay|prompt|translate|layernames|vision|assist)/i, "Thinking"],

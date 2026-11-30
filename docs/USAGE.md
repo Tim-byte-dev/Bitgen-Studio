@@ -10787,6 +10787,34 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - 📷 camera RAW files (3.57.0)
+
+**File ▸ Open…** takes the RAW files cameras save - CR2, CR3, NEF, ARW, DNG, RAF, ORF, RW2, PEF, SRW, 3FR, IIQ and the rest
+LibRaw reads - and opens **📷 Camera Raw**. So do **File ▸ Place as Layer…**, **File ▸ 📷 Open Camera RAW…** and a RAW
+file dropped on the picture. The first time, a box offers **📷 RAW files** (about 60 MB: LibRaw in its own Python, on this
+computer) - ⬇ Download, then the file opens; Cancel leaves it. It is also in Settings ▸ Add-ons.
+- The camera's own small preview shows at once; then the picture is developed from the RAW data, and again each time you
+  change something (the waiting pill turns while it works). Under it: the size, ISO, shutter, aperture, focal length and
+  lens when the file says them.
+- **White balance** - from the RAW data:
+  - *As shot* - the camera's own (the sliders show it as a temperature + tint);
+  - *Auto* - LibRaw works it out from the picture;
+  - *Daylight, Cloudy, Shade, Tungsten, Fluorescent, Flash* - set the sliders to that light;
+  - **Temperature** (2000 - 12000 K) and **Tint** (- green, + magenta) - your own (the light's white point through the
+    camera's own colour matrix);
+  - **🎯 Pick a grey in the picture**, then click something that should be grey or white in the preview.
+- **Exposure** -5 … +5 EV, on top of **☑ Auto brightness** (the brightest 1 % goes to white - as most RAW developers do).
+- **Highlight recovery**: *Clip*, *Blend* (the default), *Rebuild*, *Rebuild strongly* - blown highlights rebuilt from the
+  channels that still have detail; **☑ Soft highlights** rolls them off instead of clipping.
+- **Noise reduction** (Off / Light / Full) and **Detail** - how the camera's colour mosaic becomes full colour (AHD, DCB,
+  DHT, AAHD, VNG, PPG, Linear).
+- **Colour space**: the working space (Edit ▸ Color Settings) unless you pick another - the document gets that profile,
+  and a wide space's preview is shown as sRGB on screen.
+- **Open** (or **Place as Layer**) develops the whole file with the preview's own brightness - what you saw is what opens.
+  It opens with 8 bits per channel (16-bit editing is still to come); Filter ▸ Develop and everything else in the editor
+  work on it. The settings are kept for the next RAW file (a white balance you picked is not - each photo starts As shot).
+- **Cancel** (or Esc) closes it; the copy the app kept while the dialog was open is removed.
+
 ## 🖼 Image editor - colour management (3.56.0)
 
 Every document has a **colour profile** - the colour space its numbers mean. Most pictures are sRGB and nothing changes

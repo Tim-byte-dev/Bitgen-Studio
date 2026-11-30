@@ -76,6 +76,10 @@
     look_face: { name: "🙂 Face retouch - YuNet", desc: "Finds the faces in each frame, so only their skin is smoothed, brightened and warmed.",
       hint: "about 90 MB, once: onnxruntime, OpenCV and numpy in their own Python (shared with focus) and OpenCV's face detector (0.2 MB, MIT); it runs on the CPU",
       status: "/api/clipfx/look/status?part=face", addon: "look", items: ["face"] },
+    // 3.57.0: 📷 camera RAW files in the image editor (Settings ▸ Add-ons ▸ 📷 RAW files)
+    raw: { name: "📷 RAW files (rawpy with LibRaw)", desc: "Opens camera RAW files - CR3, NEF, ARW, DNG, RAF and the rest - in the image editor, with the white balance, exposure and highlights taken from the RAW data.",
+      hint: "about 60 MB, once: rawpy (MIT) with LibRaw (LGPL-2.1 / CDDL-1.0) and numpy in their own Python; it runs on the CPU",
+      status: "/api/imageedit/raw/status", addon: "raw" },
     // 3.35.0: ✨ media search's vision model (Settings ▸ Add-ons ▸ WeVisOne-VL) - pick the size, only that one downloads
     vision: { name: "Vision model (WeVisOne-VL)", desc: "Looks at your pictures and videos once and writes down what is in them, so 🔎 Search finds a shot by its content.",
       hint: "pick one below - from 2.2 GB (2B Q4_K_M + its projector) to 5.6 GB (4B Q8_0 + projector), into your vision models folder (Settings ▸ LLM); it runs on llama.cpp on the vision GPU",

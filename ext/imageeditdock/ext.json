@@ -96,7 +96,7 @@
     "pcdepthblur.js",
     "pcneural.js",
     "pcassist.js",
-    "pcicc.js",
+    "pcicc.js", "pcraw.js",
     "brushdyn.js",
     "pcfileplus.js",
     "pcmerge.js",
