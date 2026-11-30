@@ -1,0 +1,110 @@
+# bitGen Studio — the image editor against Photoshop (audit, 30 Nov 2026, bitGen 3.43.0 vs Photoshop 28.0)
+
+Tim: "can u check how far away we are from photoshop in the image-editor and recommend a catchup schedule?"
+
+**Method.** bitGen's side: the image editor's 220-odd entries in docs/FEATURES.md (The image editor, CAD and 3D) and a
+sweep of ext/imageeditdock (132 files). Photoshop's side: its release notes up to 28.0 (November 2026 - Relight, Quick
+Compare, Generative Restyle / Recompose, the new Remove tool, AI Assisted Editor, Firefly Upscaler 2, Dynamic Text),
+27.x (Light / Clarity & Dehaze / Grain adjustment layers, Visual Markup, Layer Cleanup, OCIO 2.5 + ACES 2.0, on-device
+Remove, partner / custom models) and 26.x (Harmonize, Generative Upscale, Adjust Colors, Select People / Details,
+Distraction removal).
+
+**Where we stand.** The classic Photoshop toolset is essentially there - layers, masks, clipping, smart objects and
+smart filters (linked too), 24 adjustments / 16 adjustment layers, every filter family + Develop + Lens Correction,
+selections up to Select and Mask, healing / patch / content-aware tools, Puppet Warp, Liquify, Content-Aware Scale,
+paths and the pen family, type with OpenType / per-character styles / type on a path, channels incl. spot channels,
+actions + batch + droplets + .atn, PSD both ways, PDF, image modes, merge to HDR / Photomerge. A lot is BEYOND
+Photoshop (CAD sketches and dimensions, frames, vector tools, desktop publishing, 3D layers, local generation with
+any model, Krita-style live AI). The gap is mostly **Photoshop's 2025-26 AI features** and **three engine items**
+(bit depth, RAW, colour profiles).
+
+Rough coverage: classic toolset ~90 %, the 2025-26 AI additions ~40 % (several have a bitGen equivalent by another
+route), overall ~85 %.
+
+Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
+Size: S = one release, M = two or three, L = a round of its own.
+
+## The rows
+
+| Photoshop | bitGen now | | Size |
+|---|---|---|---|
+| **Engine** | | | |
+| 16-bit / 32-bit per channel editing (HDR, smooth gradients after heavy grading) | 8 bits only - the browser canvas (pcmode.js says so) | ❌ | L |
+| RAW files (Camera Raw: CR3, NEF, ARW, DNG …) | opens browser formats + JXL / PSD / PDF; the Develop filter works on 8-bit pixels | ❌ | M |
+| Colour management: embedded ICC profiles, Assign / Convert to Profile; OCIO 2.5 + ACES 2.0 (27.x) | proof colours + gamut warning; no ICC; ACES exists for the timeline (3.41.0) but not here | 🟡 | M |
+| **AI (2025-26)** | | | |
+| Remove tool: brush it on, Find distractions (people, wires, cables), clears shadows and reflections (28.0), on-device | ✨ Remove inside a selection (edit model / inpaint) | 🟡 | M |
+| Harmonize: match a pasted object's light, colour and shadows to the scene | ✨ Compose (layers as references) - not a one-click match | 🟡 | M |
+| Relight: add / reshape light after the shot (28.0); Light adjustment layer (27.x) | relighting only on 3D mannequins | ❌ | M |
+| Generative Upscale (Firefly Upscaler 2 / Topaz) | upscalers exist for video / generation, not in the editor | 🟡 | S |
+| Generative Restyle with an intensity slider; Recompose to a new aspect ratio (28.0) | ✨ Refine at a strength; ✨ Expand (outpaint) | 🟡 | S |
+| Rotate an object in 3D (a new view of a 2D thing) | picture → 3D model exists (3D scenes from pictures) - not wired to a layer | 🟡 | M |
+| Neural-filter set: colorize, photo restoration, JPEG clean-up, depth blur, smart portrait, style transfer | ✨ Edit by words covers some; AI focus / depth exists on the timeline (3.37.0) | 🟡 | M |
+| AI Assistant / AI Assisted Editor: a chat that RUNS the edits; natural-language edits in the task bar; Visual Markup (draw where) | the prompt docker's Edit; the local LLM cannot drive the editor's commands | 🟡 | M |
+| Layer Cleanup: empty layers removed, layers named by what is on them | ❌ | ❌ | S |
+| Select People / Details (hair, face, clothes, accessories as parts) | Select Subject, Segment Anything, find by words, Segment Layer | 🟡 | S |
+| Sky Replacement | Select Sky only | 🟡 | S |
+| Generate Image / Fill with partner and custom models; on-device processing | ✅ any local model, LoRAs, styles - all on this computer | ✅ | - |
+| **Adjustments and viewing** | | | |
+| Clarity, Dehaze, Grain and Light as ADJUSTMENT LAYERS (non-destructive) | in the Develop filter (destructive, or as a smart filter) | 🟡 | S |
+| Quick Compare: a before / after split view (28.0) | ❌ | ❌ | S |
+| Adjust Colors on canvas (drag on the picture to shift a hue) | Hue/Saturation panel; no on-canvas drag | 🟡 | S |
+| **Painting** | | | |
+| Paint symmetry (mirror, radial, mandala) | ❌ | ❌ | S |
+| **Type** | | | |
+| Glyphs panel | OpenType features from the font file; no glyph grid | 🟡 | S |
+| Find and Replace Text; spell check in type layers | spell check only in the word-processor view | ❌ | S |
+| Copy / paste character styles (28.0); Dynamic Text (text resizes with its box); placeholder text | character / paragraph styles exist | 🟡 | S |
+| Variable fonts (weight / width axes) | ❌ | ❌ | M |
+| Match Font (find the font in a picture) | ❌ | ❌ | M |
+| **Automation and files** | | | |
+| Scripting (JavaScript / UXP plug-ins) | Actions, batch, droplets, conditionals | 🟡 | M |
+| Variables and data sets (one template, a CSV, many pictures) | mail merge exists in the documents view | 🟡 | S |
+| Content Credentials on exported pictures | C2PA signing exists for video (3.30.0) | 🟡 | S |
+| Vanishing Point (paste / clone in perspective planes) | Perspective Crop, Distort / Perspective | ❌ | M |
+| **Not for bitGen** | | | |
+| Adobe Stock, Firefly Boards, cloud Projects, Freemium | against local-first / not ours | ➖ | |
+| Frame / video timeline in the image editor | the 🎞 timeline does it | ➖ | |
+| Photoshop's old 3D | deprecated by Adobe; bitGen has its own 3D layers | ➖ | |
+
+## Catch-up schedule (recommended)
+
+Ordered by what Tim's work gains most per release; each round is a few releases like the editor rounds before.
+
+**Round 1 - quick wins (S, about 4 releases)**
+1. Quick Compare (before / after split, a draggable divider) + paint symmetry (mirror, radial up to 12, mandala).
+2. Clarity / Dehaze / Grain / Light as adjustment layers (the Develop filter's maths, maskable) + Adjust Colors on canvas.
+3. Type set: Glyphs panel, Find and Replace Text, copy / paste character style, placeholder text, spell check in type layers.
+4. Layer Cleanup (the local LLM / vision model names layers, empty ones removed) + Sky Replacement + Content Credentials on
+   exported pictures + image upscaling in the editor (the app's own upscalers).
+
+**Round 2 - AI parity, all local (M, about 5 releases)**
+5. The Remove TOOL: brush over it, ✨ Find distractions (people, wires, cables - found by segmentation by words), shadows
+   and reflections taken too; a new layer or the same.
+6. Harmonize (a pasted layer matched to the scene's light and colour) + Relight (move / add a light - an IC-Light-class
+   model, offered as an optional download per the install rules) + the Light adjustment layer's AI half.
+7. Restyle with an intensity slider + Recompose to an aspect ratio + Select People / Details (parts as separate masks).
+8. The neural set: colorize, photo restoration, JPEG clean-up, depth blur (the 3.37.0 depth model), smart portrait.
+9. The editor assistant: the local LLM drives the editor's own commands (the command palette as its tools), Visual
+   Markup (draw where), natural-language edits on the quick bar.
+
+**Round 3 - the engine (L, about 6 releases)**
+10. Colour management: read embedded ICC profiles, Assign / Convert to Profile, sRGB / Display P3 / Adobe RGB working
+    spaces, OCIO / ACES from 3.41.0's engine.
+11. RAW files into the Develop filter (LibRaw through an optional download), white balance from the RAW data.
+12. 16-bit editing: a float / 16-bit buffer per layer (WebGL2), adjustments and filters in 16 bits, 8-bit display;
+    16-bit PNG / TIFF / PSD in and out. The largest single item - it touches every filter; staged per tool family.
+13. Vanishing Point; variable fonts; Rotate Object (the picture → 3D route, rendered back as a layer).
+
+**Round 4 - automation (M, about 3 releases)**
+14. Scripts: a documented JavaScript API over the editor's commands (the same ones Actions record), run from a panel.
+15. Variables and data sets (text, picture and visibility from a CSV → batch export).
+16. Match Font (render the installed fonts and compare against the picked text).
+
+**Total: about 18 releases.** Rounds 1 and 2 close what users notice day to day; Round 3 is what professionals check
+first (bit depth, RAW, profiles) and is the hardest. Every AI item runs on this computer - the edge bitGen keeps.
+
+## Sources
+Photoshop on desktop: What's new and release notes (helpx.adobe.com, through 28.0, 10 Nov 2026); Adobe blog posts
+(27 Jan 2026, 27 Aug 2026, 29 Jul 2025); PetaPixel (28 Apr 2026, 27.6); Digital Camera World (Aug 2026, the Light
+adjustment layer).
