@@ -19,6 +19,10 @@
  */
 (function (root) {
   "use strict";
+  // 3.60.0 (16 bits, IMAGE-EDITOR-GAP Round 3 item 12 c): an output / copy of the same kind as the input - a Float32Array
+  // (a 16-bit document's pixels, pc16.js) stays float and unrounded; 8 bits exactly as before
+  const LIKE = (a) => (a instanceof Float32Array ? new Float32Array(a.length) : new Uint8ClampedArray(a.length));
+  const COPY = (a) => (a instanceof Float32Array ? Float32Array.from(a) : Uint8ClampedArray.from(a));
   const isNode = typeof module !== "undefined" && module.exports;
   const FX = isNode ? require("./filters.js") : root.IEFilters;
   const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
@@ -52,7 +56,7 @@
   }
   /** an edge-keeping blur along one direction (dx, dy = 1, 0 or 0, 1): neighbours weigh less the more they differ */
   function bilateral1D(s, w, h, r, thr, horiz) {
-    const out = new Uint8ClampedArray(s.length), t = Math.max(1, thr) * 2.5;
+    const out = LIKE(s), t = Math.max(1, thr) * 2.5;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4; let ws = 0, ar = 0, ag = 0, ab = 0, aa = 0;
       for (let k = -r; k <= r; k++) {
@@ -84,11 +88,11 @@
   }
   /** the smallest / largest of each channel within r (square: separable; round: a disc) */
   function minMax(s, w, h, r, max, round) {
-    const out = Uint8ClampedArray.from(s);
+    const out = COPY(s);
     if (r < 1) return out;
     const pick = max ? Math.max : Math.min;
     if (!round) {
-      const tmp = new Uint8ClampedArray(s.length);
+      const tmp = LIKE(s);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) { let v = s[(y * w + x) * 4 + c]; for (let k = -r; k <= r; k++) { const xx = Math.max(0, Math.min(w - 1, x + k)); v = pick(v, s[(y * w + xx) * 4 + c]); } tmp[(y * w + x) * 4 + c] = v; }
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) { let v = tmp[(y * w + x) * 4 + c]; for (let k = -r; k <= r; k++) { const yy = Math.max(0, Math.min(h - 1, y + k)); v = pick(v, tmp[(yy * w + x) * 4 + c]); } out[(y * w + x) * 4 + c] = v; }
       return out;
@@ -103,7 +107,7 @@
   }
   /** a square kernel (k x k, row by row) over RGB; result / scale + offset */
   function convolve(s, w, h, K, scale, offset) {
-    const k = Math.round(Math.sqrt(K.length)), r = (k - 1) >> 1, out = new Uint8ClampedArray(s.length), sc = scale || 1;
+    const k = Math.round(Math.sqrt(K.length)), r = (k - 1) >> 1, out = LIKE(s), sc = scale || 1;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4; let a0 = 0, a1 = 0, a2 = 0;
       for (let j = 0; j < k; j++) for (let q = 0; q < k; q++) { const v = K[j * k + q]; if (!v) continue; const o = ((Math.max(0, Math.min(h - 1, y + j - r))) * w + Math.max(0, Math.min(w - 1, x + q - r))) * 4; a0 += s[o] * v; a1 += s[o + 1] * v; a2 += s[o + 2] * v; }
@@ -119,7 +123,7 @@
   }
   /** a blur along a direction field: dir(x, y) -> [dx, dy] (length = how far), n samples, premultiplied */
   function dirBlur(s, w, h, dir, n) {
-    const out = new Uint8ClampedArray(s.length), px = [0, 0, 0, 0];
+    const out = LIKE(s), px = [0, 0, 0, 0];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const [dx, dy] = dir(x, y), len = Math.hypot(dx, dy), i = (y * w + x) * 4;
       if (len < 0.5) { for (let c = 0; c < 4; c++) out[i + c] = s[i + c]; continue; }
@@ -136,7 +140,7 @@
   function smartBlur(s, w, h, p) {
     const out = surface(s, w, h, Math.round(p.radius), p.threshold);
     if (p.mode === "normal") return out;
-    const o = new Uint8ClampedArray(s.length);
+    const o = LIKE(s);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4, xr = Math.min(w - 1, x + 1), yd = Math.min(h - 1, y + 1);
       const L = luma(out[i], out[i + 1], out[i + 2]), gx = luma(out[(y * w + xr) * 4], out[(y * w + xr) * 4 + 1], out[(y * w + xr) * 4 + 2]) - L, gy = luma(out[(yd * w + x) * 4], out[(yd * w + x) * 4 + 1], out[(yd * w + x) * 4 + 2]) - L;
@@ -148,7 +152,7 @@
   }
   function average(s) {
     let r = 0, g = 0, b = 0, a = 0; for (let i = 0; i < s.length; i += 4) { const al = s[i + 3] / 255; r += s[i] * al; g += s[i + 1] * al; b += s[i + 2] * al; a += al; }
-    const out = new Uint8ClampedArray(s.length); if (!a) return out;
+    const out = LIKE(s); if (!a) return out;
     for (let i = 0; i < s.length; i += 4) { out[i] = r / a; out[i + 1] = g / a; out[i + 2] = b / a; out[i + 3] = s[i + 3]; }
     return out;
   }
@@ -170,7 +174,7 @@
     const n = w * h, depth = new Float32Array(n);
     for (let i = 0; i < n; i++) depth[i] = p.depth === "transparency" ? s[i * 4 + 3] : p.depth === "brightness" ? luma(s[i * 4], s[i * 4 + 1], s[i * 4 + 2]) : 255;
     if (p.invert) for (let i = 0; i < n; i++) depth[i] = 255 - depth[i];
-    const pts = irisPoints(p.shape, p.rotation), R = p.radius, out = new Uint8ClampedArray(s.length), rnd = rng(17), lin = new Float32Array(n * 3);
+    const pts = irisPoints(p.shape, p.rotation), R = p.radius, out = LIKE(s), rnd = rng(17), lin = new Float32Array(n * 3);
     // brighter-than-threshold pixels glow (the specular highlights that make bokeh)
     for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { let v = s[i * 4 + c] / 255; v = v * v; const L = luma(s[i * 4], s[i * 4 + 1], s[i * 4 + 2]); if (p.brightness > 0 && L >= p.threshold) v *= 1 + p.brightness / 10; lin[i * 3 + c] = v; }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -214,19 +218,19 @@
 
   /* ---------------- Noise ---------------- */
   function reduceNoise(s, w, h, p) {
-    const n = w * h, Y = new Uint8ClampedArray(s.length), C = new Float32Array(n * 2);
+    const n = w * h, Y = LIKE(s), C = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) { const r = s[i * 4], g = s[i * 4 + 1], b = s[i * 4 + 2], y = luma(r, g, b); Y[i * 4] = Y[i * 4 + 1] = Y[i * 4 + 2] = y; Y[i * 4 + 3] = 255; C[i * 2] = b - y; C[i * 2 + 1] = r - y; }
     const thr = p.strength * 4 * (1 - p.preserve / 100 * 0.7) + 1, rY = Math.max(1, Math.round(p.strength / 2));
     let Ys = p.strength > 0 ? surface(Y, w, h, rY, thr) : Y;
-    if (p.sharpen > 0) { const bl = FX.gaussian(Ys, w, h, 1.5), k = p.sharpen / 100; const t2 = new Uint8ClampedArray(Ys.length); for (let i = 0; i < Ys.length; i++) t2[i] = Ys[i] + (Ys[i] - bl[i]) * k; Ys = t2; }
+    if (p.sharpen > 0) { const bl = FX.gaussian(Ys, w, h, 1.5), k = p.sharpen / 100; const t2 = LIKE(Ys); for (let i = 0; i < Ys.length; i++) t2[i] = Ys[i] + (Ys[i] - bl[i]) * k; Ys = t2; }
     let Cb = C;
     if (p.color > 0) { const cr = p.color / 100 * 6; const P = FX.gaussPlanes([C.filter((_, i) => i % 2 === 0), C.filter((_, i) => i % 2 === 1)], w, h, cr); Cb = new Float32Array(n * 2); for (let i = 0; i < n; i++) { Cb[i * 2] = P[0][i]; Cb[i * 2 + 1] = P[1][i]; } }
-    const out = new Uint8ClampedArray(s.length);
+    const out = LIKE(s);
     for (let i = 0; i < n; i++) { const y = Ys[i * 4], cb = Cb[i * 2], cr = Cb[i * 2 + 1], r = y + cr, b = y + cb, g = (y - 0.299 * r - 0.114 * b) / 0.587; out[i * 4] = r; out[i * 4 + 1] = g; out[i * 4 + 2] = b; out[i * 4 + 3] = s[i * 4 + 3]; }
     return out;
   }
   function dustScratches(s, w, h, p) {
-    const r = Math.max(1, Math.round(p.radius)), M = [0, 1, 2].map((c) => medianPlane(s, w, h, r, c)), out = Uint8ClampedArray.from(s);
+    const r = Math.max(1, Math.round(p.radius)), M = [0, 1, 2].map((c) => medianPlane(s, w, h, r, c)), out = COPY(s);
     for (let i = 0; i < w * h; i++) {
       const far = [0, 1, 2].some((c) => Math.abs(s[i * 4 + c] - M[c][i]) > p.threshold);
       if (far) for (let c = 0; c < 3; c++) out[i * 4 + c] = M[c][i];
@@ -234,7 +238,7 @@
     return out;
   }
   function despeckle(s, w, h) {                  // a pixel unlike its (alike) neighbours is noise; an edge's neighbours differ, so it stays
-    const M = [0, 1, 2].map((c) => medianPlane(s, w, h, 1, c)), out = Uint8ClampedArray.from(s);
+    const M = [0, 1, 2].map((c) => medianPlane(s, w, h, 1, c)), out = COPY(s);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x; let lo = 255, hi = 0;
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const j = (Math.max(0, Math.min(h - 1, y + dy)) * w + Math.max(0, Math.min(w - 1, x + dx))) * 4, L = luma(s[j], s[j + 1], s[j + 2]); if (L < lo) lo = L; if (L > hi) hi = L; }
@@ -247,9 +251,9 @@
   function smartSharpen(s, w, h, p) {
     let bl;
     if (p.remove === "motion blur") { const a = p.angle * Math.PI / 180, d = p.radius * 2; bl = dirBlur(s, w, h, () => [Math.cos(a) * d, Math.sin(a) * d], 24); }
-    else if (p.remove === "lens blur") { const pts = irisPoints("circle (disc)", 0); bl = new Uint8ClampedArray(s.length); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; let acc = [0, 0, 0]; for (const [dx, dy] of pts) { const j = (Math.max(0, Math.min(h - 1, Math.round(y + dy * p.radius))) * w + Math.max(0, Math.min(w - 1, Math.round(x + dx * p.radius)))) * 4; acc[0] += s[j]; acc[1] += s[j + 1]; acc[2] += s[j + 2]; } for (let c = 0; c < 3; c++) bl[i + c] = acc[c] / pts.length; bl[i + 3] = s[i + 3]; } }
+    else if (p.remove === "lens blur") { const pts = irisPoints("circle (disc)", 0); bl = LIKE(s); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; let acc = [0, 0, 0]; for (const [dx, dy] of pts) { const j = (Math.max(0, Math.min(h - 1, Math.round(y + dy * p.radius))) * w + Math.max(0, Math.min(w - 1, Math.round(x + dx * p.radius)))) * 4; acc[0] += s[j]; acc[1] += s[j + 1]; acc[2] += s[j + 2]; } for (let c = 0; c < 3; c++) bl[i + c] = acc[c] / pts.length; bl[i + 3] = s[i + 3]; } }
     else bl = FX.gaussian(s, w, h, p.radius);
-    const out = new Uint8ClampedArray(s.length), k = p.amount / 100, nz = p.noise / 100 * 12, fs = p.shadows / 100, fh = p.highlights / 100;
+    const out = LIKE(s), k = p.amount / 100, nz = p.noise / 100 * 12, fs = p.shadows / 100, fh = p.highlights / 100;
     for (let i = 0; i < s.length; i += 4) {
       const L = luma(s[i], s[i + 1], s[i + 2]) / 255, att = 1 - fs * smooth(0.5, 0, L) - fh * smooth(0.5, 1, L);
       for (let c = 0; c < 3; c++) { let d = s[i + c] - bl[i + c]; if (Math.abs(d) < nz) d *= Math.abs(d) / (nz || 1); out[i + c] = s[i + c] + d * k * Math.max(0, att); }
@@ -259,9 +263,9 @@
   }
 
   /* ---------------- Other ---------------- */
-  function highPass(s, w, h, p) { const b = FX.gaussian(s, w, h, p.radius), out = new Uint8ClampedArray(s.length); for (let i = 0; i < s.length; i += 4) { for (let c = 0; c < 3; c++) out[i + c] = 128 + s[i + c] - b[i + c]; out[i + 3] = s[i + 3]; } return out; }
+  function highPass(s, w, h, p) { const b = FX.gaussian(s, w, h, p.radius), out = LIKE(s); for (let i = 0; i < s.length; i += 4) { for (let c = 0; c < 3; c++) out[i + c] = 128 + s[i + c] - b[i + c]; out[i + 3] = s[i + 3]; } return out; }
   function offset(s, w, h, p) {
-    const out = new Uint8ClampedArray(s.length), dx = Math.round(p.h), dy = Math.round(p.v);
+    const out = LIKE(s), dx = Math.round(p.h), dy = Math.round(p.v);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       let sx = x - dx, sy = y - dy; const i = (y * w + x) * 4;
       if (p.undefined === "wrap around") { sx = ((sx % w) + w) % w; sy = ((sy % h) + h) % h; }
@@ -272,7 +276,7 @@
     return out;
   }
   function hsbhsl(s, w, h, p) {
-    const out = new Uint8ClampedArray(s.length);
+    const out = LIKE(s);
     for (let i = 0; i < s.length; i += 4) {
       const r = s[i] / 255, g = s[i + 1] / 255, b = s[i + 2] / 255;
       if (p.input === "rgb") {

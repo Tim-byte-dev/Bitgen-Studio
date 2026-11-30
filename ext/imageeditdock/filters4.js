@@ -19,6 +19,10 @@
  */
 (function (root) {
   "use strict";
+  // 3.60.0 (16 bits, IMAGE-EDITOR-GAP Round 3 item 12 c): an output / copy of the same kind as the input - a Float32Array
+  // (a 16-bit document's pixels, pc16.js) stays float and unrounded; 8 bits exactly as before
+  const LIKE = (a) => (a instanceof Float32Array ? new Float32Array(a.length) : new Uint8ClampedArray(a.length));
+  const COPY = (a) => (a instanceof Float32Array ? Float32Array.from(a) : Uint8ClampedArray.from(a));
   const isNode = typeof module !== "undefined" && module.exports;
   const FX = isNode ? require("./filters.js") : root.IEFilters;
   const F2 = isNode ? require("./filters2.js") : root.IEFilters2;
@@ -34,7 +38,7 @@
 
   /** move every pixel: map(x, y) -> the source point; edges: "clamp" | "wrap" | "clear" */
   function warp(s, w, h, map, edges) {
-    const out = new Uint8ClampedArray(s.length), px = [0, 0, 0, 0];
+    const out = LIKE(s), px = [0, 0, 0, 0];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       let [sx, sy] = map(x, y); const i = (y * w + x) * 4;
       if (edges === "wrap") { sx = ((sx % w) + w) % w; sy = ((sy % h) + h) % h; }
@@ -74,7 +78,7 @@
 
   /* ---------------- Distort ---------------- */
   function displace(s, w, h, p, ctx) {
-    const src = F2 && F2.SOURCES.get(String(p.map || "")); if (!src) return Uint8ClampedArray.from(s);
+    const src = F2 && F2.SOURCES.get(String(p.map || "")); if (!src) return COPY(s);
     const { ox, oy, W, H } = ctxOf(ctx, w, h), kx = p.hscale / 100, ky = p.vscale / 100;     // 128 levels off grey = scale % of 128 px
     return warp(s, w, h, (x, y) => {
       let mx = x + ox, my = y + oy;
@@ -126,7 +130,7 @@
 
   /* ---------------- Pixelate ---------------- */
   function colorHalftone(s, w, h, p) {
-    const R = Math.max(4, p.radius), angs = [p.c, p.m, p.y, p.k].map((a) => a * Math.PI / 180), out = new Uint8ClampedArray(s.length);
+    const R = Math.max(4, p.radius), angs = [p.c, p.m, p.y, p.k].map((a) => a * Math.PI / 180), out = LIKE(s);
     const inkAt = (x, y, ch) => { const xx = Math.max(0, Math.min(w - 1, Math.round(x))), yy = Math.max(0, Math.min(h - 1, Math.round(y))), i = (yy * w + xx) * 4, r = s[i] / 255, g = s[i + 1] / 255, b = s[i + 2] / 255, k = 1 - Math.max(r, g, b); if (ch === 3) return k; const c = [r, g, b][ch]; return k >= 1 ? 0 : (1 - c - k) / (1 - k); };
     const cell = 2 * R;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -142,12 +146,12 @@
     return out;
   }
   function crystallize(s, w, h, p) {
-    const V = voronoi(w, h, Math.max(3, p.cell), p.seed), out = new Uint8ClampedArray(s.length);
+    const V = voronoi(w, h, Math.max(3, p.cell), p.seed), out = LIKE(s);
     for (let i = 0; i < w * h; i++) { const [sx, sy] = V.sites[V.cellOf[i]], j = (Math.max(0, Math.min(h - 1, Math.round(sy))) * w + Math.max(0, Math.min(w - 1, Math.round(sx)))) * 4; out[i * 4] = s[j]; out[i * 4 + 1] = s[j + 1]; out[i * 4 + 2] = s[j + 2]; out[i * 4 + 3] = s[i * 4 + 3]; }
     return out;
   }
   function pointillize(s, w, h, p) {
-    const size = Math.max(3, p.cell), V = voronoi(w, h, size, p.seed), bg = hex3(p.background), out = new Uint8ClampedArray(s.length), rad = size * 0.48;
+    const size = Math.max(3, p.cell), V = voronoi(w, h, size, p.seed), bg = hex3(p.background), out = LIKE(s), rad = size * 0.48;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, [sx, sy] = V.sites[V.cellOf[i]], j = (Math.max(0, Math.min(h - 1, Math.round(sy))) * w + Math.max(0, Math.min(w - 1, Math.round(sx)))) * 4, d = Math.hypot(x - sx, y - sy), t = Math.max(0, Math.min(1, rad - d));
       for (let c = 0; c < 3; c++) out[i * 4 + c] = bg[c] + (s[j + c] - bg[c]) * t;
@@ -160,7 +164,7 @@
     return FX.run("posterize", sm, w, h, { levels: 12 });
   }
   function fragment(s, w, h) {
-    const out = new Uint8ClampedArray(s.length), d = 4;
+    const out = LIKE(s), d = 4;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       for (let c = 0; c < 4; c++) { let a = 0; for (const [dx, dy] of [[-d, -d], [d, -d], [-d, d], [d, d]]) a += s[(Math.max(0, Math.min(h - 1, y + dy)) * w + Math.max(0, Math.min(w - 1, x + dx))) * 4 + c]; out[i + c] = a / 4; }
@@ -168,7 +172,7 @@
     return out;
   }
   function mezzotint(s, w, h, p) {
-    const rnd = rng(p.seed), out = new Uint8ClampedArray(s.length);
+    const rnd = rng(p.seed), out = LIKE(s);
     const lines = p.type.indexOf("lines") >= 0, strokes = p.type.indexOf("strokes") >= 0, len = /long/.test(p.type) ? 12 : /medium/.test(p.type) ? 6 : 3;
     const noise = new Float32Array(w * h);
     if (lines || strokes) { for (let y = 0; y < h; y++) { let v = rnd(), k = 0; for (let x = 0; x < w; x++) { if (k++ >= len) { v = rnd(); k = 0; } noise[y * w + x] = strokes ? (v + rnd() * 0.2) / 1.2 : v; } } }
@@ -184,7 +188,7 @@
     const Nm = heightNormals(Hf, w, h, p.height / 10), col = hex3(p.color).map((v) => v / 255), I = p.intensity / 50, amb = p.ambience / 100, gloss = p.gloss;
     const lx = p.x / 100 * W - ox, ly = p.y / 100 * H - oy, lz = Math.max(W, H) * p.z / 100, spot = Math.cos(p.angle * Math.PI / 180), hot = Math.cos(p.angle * Math.PI / 180 * (1 - p.hotspot / 100));
     const tx = p.tx / 100 * W - ox, ty = p.ty / 100 * H - oy, ax = tx - lx, ay = ty - ly, aL = Math.hypot(ax, ay, lz) || 1;
-    const out = new Uint8ClampedArray(s.length);
+    const out = LIKE(s);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x;
       let vx, vy, vz, att = 1;
@@ -198,7 +202,7 @@
     return out;
   }
   function fibers(s, w, h, p) {
-    const rnd = rng(p.seed), a = hex3(p.fg), b = hex3(p.bg), out = new Uint8ClampedArray(s.length), col = new Float32Array(w), noise = new Float32Array(w * h);
+    const rnd = rng(p.seed), a = hex3(p.fg), b = hex3(p.bg), out = LIKE(s), col = new Float32Array(w), noise = new Float32Array(w * h);
     for (let x = 0; x < w; x++) col[x] = rnd();
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (rnd() < p.strength / 400) col[x] = col[x] * 0.5 + rnd() * 0.5; noise[y * w + x] = col[x]; }
     const sm = FX.gaussPlanes([noise], w, h, Math.max(0.5, (64 - p.variance) / 32))[0];
@@ -206,14 +210,14 @@
     return out;
   }
   function diffClouds(s, w, h, p) {
-    const cl = FX.run("clouds", s, w, h, { c1: p.c1, c2: p.c2, seed: p.seed, scale: p.scale }), out = new Uint8ClampedArray(s.length);
+    const cl = FX.run("clouds", s, w, h, { c1: p.c1, c2: p.c2, seed: p.seed, scale: p.scale }), out = LIKE(s);
     for (let i = 0; i < s.length; i += 4) { for (let c = 0; c < 3; c++) out[i + c] = Math.abs(s[i + c] - cl[i + c]); out[i + 3] = s[i + 3]; }
     return out;
   }
 
   /* ---------------- Stylize ---------------- */
   function diffuse(s, w, h, p) {
-    const rnd = rng(5), out = new Uint8ClampedArray(s.length);
+    const rnd = rng(5), out = LIKE(s);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4; let dx = Math.round((rnd() - 0.5) * 4), dy = Math.round((rnd() - 0.5) * 4);
       if (p.mode === "anisotropic") { const xr = Math.min(w - 1, x + 1), yd = Math.min(h - 1, y + 1), gx = luma(s[(y * w + xr) * 4], s[(y * w + xr) * 4 + 1], s[(y * w + xr) * 4 + 2]) - luma(s[i], s[i + 1], s[i + 2]), gy = luma(s[(yd * w + x) * 4], s[(yd * w + x) * 4 + 1], s[(yd * w + x) * 4 + 2]) - luma(s[i], s[i + 1], s[i + 2]); if (Math.abs(gx) > Math.abs(gy)) dx = 0; else dy = 0; }
@@ -225,7 +229,7 @@
     return out;
   }
   function tiles(s, w, h, p) {
-    const n = Math.max(1, Math.round(p.count)), size = Math.max(2, Math.floor(Math.min(w, h) / n)), rnd = rng(p.seed), out = new Uint8ClampedArray(s.length);
+    const n = Math.max(1, Math.round(p.count)), size = Math.max(2, Math.floor(Math.min(w, h) / n)), rnd = rng(p.seed), out = LIKE(s);
     const bgc = hex3(p.fillColor);
     for (let i = 0; i < s.length; i += 4) {
       if (p.fill === "unaltered image") { for (let c = 0; c < 4; c++) out[i + c] = s[i + c]; }
@@ -243,7 +247,7 @@
     return out;
   }
   function traceContour(s, w, h, p) {          // a line where a channel crosses the level: on its upper or lower side
-    const out = new Uint8ClampedArray(s.length), L = p.level, up = p.edge === "upper";
+    const out = LIKE(s), L = p.level, up = p.edge === "upper";
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4, nb = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].filter(([xx, yy]) => xx >= 0 && yy >= 0 && xx < w && yy < h).map(([xx, yy]) => (yy * w + xx) * 4);
       for (let c = 0; c < 3; c++) {
@@ -272,17 +276,17 @@
     return posterizeTo(sm, Math.max(2, Math.round(p.levels)));
   }
   function posterEdges(s, w, h, p) {
-    const ps = posterizeTo(s, Math.max(2, Math.round(p.posterization + 1))), E = edgesOf(F3.surface(s, w, h, 1, 30), w, h), thr = 60 - p.thickness * 5, out = new Uint8ClampedArray(s.length), k = p.intensity / 10;
+    const ps = posterizeTo(s, Math.max(2, Math.round(p.posterization + 1))), E = edgesOf(F3.surface(s, w, h, 1, 30), w, h), thr = 60 - p.thickness * 5, out = LIKE(s), k = p.intensity / 10;
     for (let i = 0; i < w * h; i++) { const dark = Math.max(0, Math.min(1, (E[i] - thr) / 30 * k)); for (let c = 0; c < 3; c++) out[i * 4 + c] = ps[i * 4 + c] * (1 - dark); out[i * 4 + 3] = s[i * 4 + 3]; }
     return out;
   }
   function watercolor(s, w, h, p) {
-    const sm = F3.surface(s, w, h, Math.round(16 - p.detail), 40), E = edgesOf(sm, w, h), rnd = rng(13), out = new Uint8ClampedArray(s.length), sh = p.shadow / 10;
+    const sm = F3.surface(s, w, h, Math.round(16 - p.detail), 40), E = edgesOf(sm, w, h), rnd = rng(13), out = LIKE(s), sh = p.shadow / 10;
     for (let i = 0; i < w * h; i++) { const d = Math.min(1, E[i] / 60) * sh * 0.6, t = 1 + (rnd() - 0.5) * p.texture * 0.04; for (let c = 0; c < 3; c++) out[i * 4 + c] = sm[i * 4 + c] * (1 - d) * t; out[i * 4 + 3] = s[i * 4 + 3]; }
     return out;
   }
   function dryBrush(s, w, h, p) {
-    const o = FX.run("oil", s, w, h, { radius: Math.max(1, Math.round(p.size)) }), ps = posterizeTo(o, Math.max(4, Math.round(4 + p.detail))), rnd = rng(21), out = new Uint8ClampedArray(s.length);
+    const o = FX.run("oil", s, w, h, { radius: Math.max(1, Math.round(p.size)) }), ps = posterizeTo(o, Math.max(4, Math.round(4 + p.detail))), rnd = rng(21), out = LIKE(s);
     for (let i = 0; i < w * h; i++) { const t = 1 + (rnd() - 0.5) * p.texture * 0.08; for (let c = 0; c < 3; c++) out[i * 4 + c] = ps[i * 4 + c] * t; out[i * 4 + 3] = s[i * 4 + 3]; }
     return out;
   }
@@ -292,12 +296,12 @@
       const k = a === 0 ? y : a === 2 ? x : a === 1 ? x - y : x + y, seg = Math.floor((a === 0 ? x : a === 2 ? y : y) / len);
       noise[y * w + x] = (((k * 2654435761) ^ (seg * 40503)) >>> 0) % 997 / 997 * 0.85 + rnd() * 0.15;
     }
-    const ink = hex3(p.ink), paper = hex3(p.paper), out = new Uint8ClampedArray(s.length), bal = p.balance / 100;
+    const ink = hex3(p.ink), paper = hex3(p.paper), out = LIKE(s), bal = p.balance / 100;
     for (let i = 0; i < n; i++) { const L = luma(s[i * 4], s[i * 4 + 1], s[i * 4 + 2]) / 255, on = (1 - L) * (0.5 + bal) > noise[i]; for (let c = 0; c < 3; c++) out[i * 4 + c] = on ? ink[c] : paper[c]; out[i * 4 + 3] = s[i * 4 + 3]; }
     return out;
   }
   function charcoal(s, w, h, p) {
-    const sm = FX.gaussian(s, w, h, Math.max(0.5, p.thickness / 2)), E = edgesOf(sm, w, h), rnd = rng(41), out = new Uint8ClampedArray(s.length), ink = hex3(p.ink), paper = hex3(p.paper), bal = p.balance / 100;
+    const sm = FX.gaussian(s, w, h, Math.max(0.5, p.thickness / 2)), E = edgesOf(sm, w, h), rnd = rng(41), out = LIKE(s), ink = hex3(p.ink), paper = hex3(p.paper), bal = p.balance / 100;
     for (let i = 0; i < w * h; i++) {
       const L = luma(sm[i * 4], sm[i * 4 + 1], sm[i * 4 + 2]) / 255, dark = Math.max(Math.min(1, E[i] / (80 - p.detail * 5)), (1 - L) * bal * 1.4 > 0.5 + (rnd() - 0.5) * 0.6 ? 0.8 : 0);
       for (let c = 0; c < 3; c++) out[i * 4 + c] = paper[c] + (ink[c] - paper[c]) * dark;
@@ -306,7 +310,7 @@
     return out;
   }
   function grain(s, w, h, p) {
-    const rnd = rng(51), out = new Uint8ClampedArray(s.length), k = p.intensity / 100 * 255, ct = 1 + p.contrast / 100, t = p.type;
+    const rnd = rng(51), out = LIKE(s), k = p.intensity / 100 * 255, ct = 1 + p.contrast / 100, t = p.type;
     const lineV = new Float32Array(w), lineH = new Float32Array(h); for (let x = 0; x < w; x++) lineV[x] = rnd() - 0.5; for (let y = 0; y < h; y++) lineH[y] = rnd() - 0.5;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4; let nz = rnd() - 0.5;
@@ -320,7 +324,7 @@
   function craquelure(s, w, h, p) {
     const V = voronoi(w, h, Math.max(4, p.spacing), 61), Hf = new Float32Array(w * h);
     for (let i = 0; i < w * h; i++) Hf[i] = Math.min(1, V.edge[i] / 2);
-    const Nm = heightNormals(Hf, w, h, p.depth / 2), out = new Uint8ClampedArray(s.length), br = p.brightness / 10;
+    const Nm = heightNormals(Hf, w, h, p.depth / 2), out = LIKE(s), br = p.brightness / 10;
     for (let i = 0; i < w * h; i++) { const lit = Math.max(0, Nm[i * 3] * -0.5 + Nm[i * 3 + 1] * -0.5 + Nm[i * 3 + 2] * 0.7) * (0.6 + br * 0.08); for (let c = 0; c < 3; c++) out[i * 4 + c] = s[i * 4 + c] * lit * 1.25; out[i * 4 + 3] = s[i * 4 + 3]; }
     return out;
   }

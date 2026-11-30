@@ -10795,18 +10795,25 @@ takes the change back. Each open document has its own depth; a new one starts at
   Hue / Saturation, Color Balance, Vibrance, Black & White, Sepia, Photo Filter, Invert, Posterize and Threshold - from the
   menu, Ctrl+F, the Assistant or an Action, inside a selection too - and the same kinds as **adjustment layers** in the
   16-bit export. From 3.59.0 also the filters **Gaussian Blur, Motion Blur, Unsharp Mask, Add Noise, Pixelate, Emboss,
-  Find Edges** and **Vignette**.
+  Find Edges** and **Vignette**; from 3.60.0 nearly every filter and adjustment (about 90: the blurs, sharpening, noise
+  reduction, distortions, Render, Stylize, Sketch / Artistic, Develop, Clarity, Dehaze, Neural …). The ones that stay
+  8-bit: Median, Dust & Scratches, Despeckle, Photo Restoration, Oil Paint, Dry Brush, Mezzotint, Trace Contour,
+  Graphic Pen, Charcoal, Cutout, Poster Edges, HSB / HSL, Box / Field / Iris Blur.
 - **Everything else** (painting, the other filters, the ✨ AI, text …) still works in 8 bits on what you see; the 16-bit
   pixels take those changes where they changed something, so nothing is ever out of step - those pixels just lose the
   extra levels.
 - **Undo / redo** bring back the exact 16-bit values of a 16-bit step.
 - **File ▸ Open** a 16-bit PNG: it opens as a 16-bit document with its 16-bit values (and its colour profile).
   **📷 Camera Raw** opens a RAW file in 16 bits (☑ 16 bits/channel, the default).
+- **File ▸ Export 16-bit TIFF…** (3.60.0) does the same as a TIFF (Deflate, the profile in it). **File ▸ Open** reads
+  TIFF files now - 8 or 16 bits, RGB or grey, uncompressed or Deflate - a 16-bit one as a 16-bit document.
+- **Save Project (.bgi)** (3.60.0) keeps a 16-bit document's 16-bit pixels; it opens again in 16 bits.
 - **File ▸ Export 16-bit PNG…**: the picture with 16 bits per channel (and the colour profile). Pixel layers, opacity,
   layer masks and the colour adjustment layers above are put together in 16 bits; a document with a layer that cannot be
   yet (a group, a clipping mask, layer styles, a blend mode, text or shapes) is exported from the 8-bit picture - the
   status line names the layer, so you can merge it first.
-- Still to come: the rest of the filters and painting in 16 bits, and 16-bit .bgi / PSD / TIFF (they save 8 bits for now).
+- Still to come: painting in 16 bits (brush strokes are 8-bit; the pixels they touch lose the extra levels) and 16-bit
+  PSD (it saves 8 bits).
   The screen always shows 8 bits.
 
 ## 🖼 Image editor - 📷 camera RAW files (3.57.0)

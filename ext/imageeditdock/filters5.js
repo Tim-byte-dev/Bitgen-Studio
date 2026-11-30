@@ -22,6 +22,10 @@
  */
 (function (root) {
   "use strict";
+  // 3.60.0 (16 bits, IMAGE-EDITOR-GAP Round 3 item 12 c): an output / copy of the same kind as the input - a Float32Array
+  // (a 16-bit document's pixels, pc16.js) stays float and unrounded; 8 bits exactly as before
+  const LIKE = (a) => (a instanceof Float32Array ? new Float32Array(a.length) : new Uint8ClampedArray(a.length));
+  const COPY = (a) => (a instanceof Float32Array ? Float32Array.from(a) : Uint8ClampedArray.from(a));
   const isNode = typeof module !== "undefined" && module.exports;
   const FX = isNode ? require("./filters.js") : root.IEFilters;
   const F3 = isNode ? require("./filters3.js") : root.IEFilters3;
@@ -103,7 +107,7 @@
   }
   function geomOn(g) { return !!(g.distortion || g.vert || g.horiz || g.rotate || (g.scale && g.scale !== 100) || g.offX || g.offY); }
   function remap(s, w, h, map, ctx, edge, edgeColor) {
-    const ox = (ctx && ctx.x) || 0, oy = (ctx && ctx.y) || 0, out = new Uint8ClampedArray(s.length), px = [0, 0, 0, 0], ec = edgeColor || [0, 0, 0];
+    const ox = (ctx && ctx.x) || 0, oy = (ctx && ctx.y) || 0, out = LIKE(s), px = [0, 0, 0, 0], ec = edgeColor || [0, 0, 0];
     const W = (ctx && ctx.W) || w, H = (ctx && ctx.H) || h;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const [sx0, sy0] = map(x + ox, y + oy), sx = sx0 - ox, sy = sy0 - oy, i = (y * w + x) * 4;
@@ -119,7 +123,7 @@
   function caFix(s, w, h, rc, by, ctx) {
     if (!rc && !by) return s;
     const W = (ctx && ctx.W) || w, H = (ctx && ctx.H) || h, ox = (ctx && ctx.x) || 0, oy = (ctx && ctx.y) || 0, cx = W / 2, cy = H / 2;
-    const kr = 1 + rc / 100 * 0.01, kb = 1 + by / 100 * 0.01, out = Uint8ClampedArray.from(s), px = [0, 0, 0, 0];
+    const kr = 1 + rc / 100 * 0.01, kb = 1 + by / 100 * 0.01, out = COPY(s), px = [0, 0, 0, 0];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const X = x + ox - cx, Y = y + oy - cy, i = (y * w + x) * 4;
       F3.sampleAt(s, w, h, cx + X * kr - ox, cy + Y * kr - oy, px); out[i] = px[0];
@@ -181,7 +185,7 @@
     const tint = (hh, ss) => { const a = hh * Math.PI / 180; return [Math.cos(a) * ss, Math.cos(a - 2.094) * ss, Math.cos(a + 2.094) * ss]; };
     const tS = gradeOn ? tint(G.sh.h, G.sh.s / 100 * 0.25) : null, tM = gradeOn ? tint(G.mid.h, G.mid.s / 100 * 0.2) : null, tH = gradeOn ? tint(G.hi.h, G.hi.s / 100 * 0.25) : null;
     const F32 = src instanceof Float32Array;                       // 3.58.0: 16 bits (pc16.js) - the tone curve read between its steps
-    const out = F32 ? new Float32Array(src.length) : new Uint8ClampedArray(src.length);
+    const out = F32 ? new Float32Array(src.length) : LIKE(src);
     const tl = (x) => { const t = c01(x) * 1023, k = Math.floor(t), f = t - k; return k >= 1023 ? T[1023] : T[k] * (1 - f) + T[k + 1] * f; };
     for (let i = 0; i < n; i++) {
       const o = i * 4; let r = src[o] / 255, g = src[o + 1] / 255, b = src[o + 2] / 255;
@@ -231,7 +235,7 @@
     // detail: noise reduction, then sharpening (masked to the edges)
     if (p.nrLum > 0 || p.nrColor > 0) res = FX.run("reducenoise", res, w, h, { strength: Math.round(p.nrLum / 10), preserve: 50, color: p.nrColor, sharpen: 0 });
     if (p.sharpen > 0) {
-      const bl = FX.gaussian(res, w, h, Math.max(1, p.sRadius * 2)), k = p.sharpen / 100 * 1.6, det = p.sDetail / 100, mask = p.sMask / 100, s2 = new Uint8ClampedArray(res.length);
+      const bl = FX.gaussian(res, w, h, Math.max(1, p.sRadius * 2)), k = p.sharpen / 100 * 1.6, det = p.sDetail / 100, mask = p.sMask / 100, s2 = LIKE(res);
       for (let i = 0; i < n; i++) {
         const o = i * 4, e = Math.abs(luma(res[o], res[o + 1], res[o + 2]) - luma(bl[o], bl[o + 1], bl[o + 2])) / 40, m = mask ? smooth(mask * 0.6, mask * 0.6 + 0.3, e) : 1;
         for (let c = 0; c < 3; c++) { let d = res[o + c] - bl[o + c]; d = d * (0.6 + det * 0.8); s2[o + c] = res[o + c] + d * k * m; }
@@ -259,11 +263,11 @@
     if (geomOn(g)) src = remap(src, w, h, geomMap(W, H, g), ctx, p.edge === "transparent" ? "transparent" : p.edge === "background colour" ? "color" : "edge", FX.hex3(p.edgeColor));
     src = caFix(src, w, h, p.redcyan, p.blueyellow, ctx);
     if (p.vignette) {
-      const v = vignetteMul(W, H, p.vignette, p.vMid, 0, 60), out = Uint8ClampedArray.from(src);
+      const v = vignetteMul(W, H, p.vignette, p.vMid, 0, 60), out = COPY(src);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4, m = v(x + ox, y + oy); for (let c = 0; c < 3; c++) out[o + c] = src[o + c] * m; }
       src = out;
     }
-    return src === s ? Uint8ClampedArray.from(s) : src;
+    return src === s ? COPY(s) : src;
   }
 
   const FILTERS5 = [

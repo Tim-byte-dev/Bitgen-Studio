@@ -18,6 +18,10 @@
  */
 (function (root) {
   "use strict";
+  // 3.60.0 (16 bits, IMAGE-EDITOR-GAP Round 3 item 12 c): an output / copy of the same kind as the input - a Float32Array
+  // (a 16-bit document's pixels, pc16.js) stays float and unrounded; 8 bits exactly as before
+  const LIKE = (a) => (a instanceof Float32Array ? new Float32Array(a.length) : new Uint8ClampedArray(a.length));
+  const COPY = (a) => (a instanceof Float32Array ? Float32Array.from(a) : Uint8ClampedArray.from(a));
   const isNode = typeof module !== "undefined" && module.exports;
   const FX = isNode ? require("./filters.js") : root.IEFilters;
   const F5 = isNode ? require("./filters5.js") : root.IEFilters5;
@@ -42,7 +46,7 @@
 
   /** 🎯 Adjust Colors: one colour range shifted in hue / saturation / lightness (greys are left alone) */
   function adjustColors(s, w, h, p) {
-    const out = Uint8ClampedArray.from(s);
+    const out = COPY(s);
     const dh = +p.hue || 0, ds = (+p.saturation || 0) / 100, dl = (+p.lightness || 0) / 100;
     if (!dh && !ds && !dl) return out;
     const t = FX.hex3(p.color || "#ff0000"), th = FX.rgb2hsl(t[0], t[1], t[2])[0] * 360;

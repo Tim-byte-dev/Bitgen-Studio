@@ -12,6 +12,7 @@
  *                             comps, compOn, compSel, compLast, smart: [source…], fields: [field…]}</document>
  *     preview.png             the picture as it looks (for a file browser / another app)
  *     layers/<id>.png  masks/<id>.png  fmasks/<id>.png          each layer's pixels / mask / filter mask
+ *     layers16/<id>.png       3.60.0: a 16-bit document's pixel layers at 16 bits per channel (+ <document> bits="16")
  *     smart/<sid>/source.png  smart/<sid>/layers|masks|fmasks/<id>.png   a smart object's contents
  *     fields/<fid>.f32        a liquify field (dx then dy, Float32, little-endian; DEFLATE)
  *     channels/<cid>.u8  sel.u8   alpha channels / the selection (one byte a pixel; DEFLATE)
@@ -107,6 +108,9 @@
       async function layerRec(set, id, canvas, mask, fmask, maskProps, dir) {
         const r = Object.assign(settingsOf(set), { id, cw: canvas ? canvas.width : 0, ch: canvas ? canvas.height : 0 });
         if (canvas) r.png = await putPng(`${dir}layers/${id}.png`, canvas);
+        // 3.60.0: a 16-bit document's pixel layer keeps its 16-bit pixels too (pc16.js) - layers16/<id>.png, 16 bits per channel
+        if (!dir && canvas && set && set.type === "pixel" && E.b16 && E.b16.on() && canvas.width === S.w && canvas.height === S.h)
+          r.hi16 = put(`layers16/${id}.png`, await E.b16.encodePng16(E.b16.hiOf(set), S.w, S.h));
         if (mask && mask.canvas) r.mask = Object.assign({ on: true, density: 1, feather: 0, linked: true }, maskProps || { on: mask.on, density: mask.density, feather: mask.feather, linked: mask.linked }, { png: await putPng(`${dir}masks/${id}.png`, mask.canvas) });
         if (fmask && fmask.canvas) r.fmask = { on: fmask.on !== false, png: await putPng(`${dir}fmasks/${id}.png`, fmask.canvas) };
         return r;
@@ -114,7 +118,7 @@
       const chans = (list, dir) => (list || []).map((c, i) => Object.assign({ id: c.id, name: c.name, w: c.w, h: c.h, file: c.data ? put(`${dir}channels/${i + 1}.u8`, c.data, true) : null }, c.spot ? { spot: clone(c.spot) } : {}));   // 2.467.0: + a spot channel's ink
       const sel = (a, dir) => (a && a.some((v) => v) ? put(`${dir}sel.u8`, a, true) : null);
       const m = { w: S.w, h: S.h, name: S.name || "", active: S.active, layers: [], paths: clone(S.paths || []), work: clone(S.work || null), ptarget: clone(S.ptarget || null),
-        channels: chans(S.channels, ""), sel: sel(S.sel, ""), guides: clone(S.guides || []), dimScale: clone(S.dimScale || null), marks: { samplers: clone(S.samplers || []), notes: clone(S.notes || []), counts: clone(S.counts || null), zones: clone(S.zones || []) }, fileInfo: clone(S.fileInfo || null), imgMode: S.imgMode || "rgb", imgModeOpt: clone(S.imgModeOpt || null), profile: clone(S.profile || null), comps: clone(S.comps || []), compOn: S.compOn || null, compSel: S.compSel || null, compLast: clone(S.compLast || null), smart: [], fields: [] };
+        channels: chans(S.channels, ""), sel: sel(S.sel, ""), guides: clone(S.guides || []), dimScale: clone(S.dimScale || null), marks: { samplers: clone(S.samplers || []), notes: clone(S.notes || []), counts: clone(S.counts || null), zones: clone(S.zones || []) }, fileInfo: clone(S.fileInfo || null), imgMode: S.imgMode || "rgb", imgModeOpt: clone(S.imgModeOpt || null), profile: clone(S.profile || null), bits: S.bits === 16 ? 16 : 8, comps: clone(S.comps || []), compOn: S.compOn || null, compSel: S.compSel || null, compLast: clone(S.compLast || null), smart: [], fields: [] };
       for (const L of S.layers) m.layers.push(await layerRec(L, L.id, L.canvas, L.mask, L.fmask, null, ""));
       // the smart objects' contents (through smart objects inside smart objects) and the liquify fields they use
       const refs = refsOf(S.layers), done = new Set();
@@ -180,7 +184,7 @@
       const map = new Map(), out = [];
       for (const r of recs || []) {
         const L = E.makeLayer(r.name || "Layer", w, h, r.type || "pixel");
-        const set = Object.assign({}, r); for (const k of ["id", "png", "cw", "ch", "mask", "fmask"]) delete set[k];
+        const set = Object.assign({}, r); for (const k of ["id", "png", "cw", "ch", "mask", "fmask", "hi16"]) delete set[k];
         Object.assign(L, set);
         L.canvas = await canvasOf(files, r.png, r.cw || w, r.ch || h);
         if (r.mask) { const mk = E.newMask("#ffffff", w, h); mk.canvas = await canvasOf(files, r.mask.png, w, h); Object.assign(mk, { on: r.mask.on !== false, density: r.mask.density == null ? 1 : r.mask.density, feather: r.mask.feather || 0, linked: r.mask.linked !== false }); L.mask = mk; }
@@ -252,6 +256,14 @@
       S.profile = m.profile && typeof m.profile === "object" && Array.isArray(m.profile.M) && Array.isArray(m.profile.trc) ? m.profile : null;   // 3.56.0 (pcicc.js)
       S.imgMode = /^(rgb|gray|bitmap|duotone|indexed|cmyk)$/.test(m.imgMode || "") ? m.imgMode : "rgb"; S.imgModeOpt = m.imgModeOpt && typeof m.imgModeOpt === "object" ? m.imgModeOpt : null;   // 2.487.0 (pcmode.js)
       S.comps = m.comps || []; S.compOn = m.compOn || null; S.compSel = m.compSel || null; S.compLast = m.compLast || null;
+      // 3.60.0: a 16-bit document comes back 16-bit, with each pixel layer's own 16-bit pixels (pc16.js)
+      S.bits = m.bits === 16 && E.b16 ? 16 : 8;
+      if (S.bits === 16) for (let i = 0; i < b.layers.length; i++) {
+        const rec = m.layers[i], hb = rec && bytesOf(files, rec.hi16), L = b.layers[i];
+        if (!hb || L.type !== "pixel") continue;
+        try { const d = await E.b16.decodePng(hb); if (d.w === m.w && d.h === m.h) E.b16.setHi(L, d.rgba16); } catch (e) { /* that layer: from its 8-bit pixels */ }
+      }
+      if (E.b16 && E.b16.badge) E.b16.badge();
       const sb = bytesOf(files, m.sel);
       E.setSel(sb && sb.length === m.w * m.h ? Uint8Array.from(sb) : new Uint8Array(m.w * m.h), true);
       for (const L of S.layers) if (D && D.isLive(L)) { try { D.rasterize(L); } catch (e) { /* drawn on the next refresh */ } }

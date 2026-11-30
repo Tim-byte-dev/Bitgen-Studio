@@ -22,6 +22,10 @@
  */
 (function (root) {
   "use strict";
+  // 3.60.0 (16 bits, IMAGE-EDITOR-GAP Round 3 item 12 c): an output / copy of the same kind as the input - a Float32Array
+  // (a 16-bit document's pixels, pc16.js) stays float and unrounded; 8 bits exactly as before
+  const LIKE = (a) => (a instanceof Float32Array ? new Float32Array(a.length) : new Uint8ClampedArray(a.length));
+  const COPY = (a) => (a instanceof Float32Array ? Float32Array.from(a) : Uint8ClampedArray.from(a));
   const isNode = typeof module !== "undefined" && module.exports;
   const FX = isNode ? require("./filters.js") : root.IEFilters;
   const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
@@ -88,8 +92,8 @@
   function selectiveColor(s, p) {
     const sc = p.sel || emptySel(), abs = sc.mode === "absolute", R = sc.ranges || {};
     const act = RANGES.filter((k) => R[k] && (R[k].c || R[k].m || R[k].y || R[k].k));
-    if (!act.length) return Uint8ClampedArray.from(s);
-    const out = new Uint8ClampedArray(s.length);
+    if (!act.length) return COPY(s);
+    const out = LIKE(s);
     for (let i = 0; i < s.length; i += 4) {
       const r = s[i], g = s[i + 1], b = s[i + 2], W = selWeights(r, g, b);
       const ink = [1 - r / 255, 1 - g / 255, 1 - b / 255], blk = Math.min(ink[0], ink[1], ink[2]), d = [0, 0, 0];
@@ -109,7 +113,7 @@
   function lumPlane(s) { const n = s.length / 4, L = new Float32Array(n); for (let i = 0; i < n; i++) L[i] = luma(s[i * 4], s[i * 4 + 1], s[i * 4 + 2]); return L; }
   const blurPlane = (P, w, h, r) => (r > 0.3 ? FX.gaussPlanes([P], w, h, r / 2)[0] : P);
   function shadowsHighlights(s, w, h, p) {
-    const L = lumPlane(s), out = new Uint8ClampedArray(s.length);
+    const L = lumPlane(s), out = LIKE(s);
     const Ls = blurPlane(L, w, h, p.sradius), Lh = p.hradius === p.sradius ? Ls : blurPlane(L, w, h, p.hradius);
     const ts = Math.max(1, p.stone) / 100 * 255, th = Math.max(1, p.htone) / 100 * 255;
     const sa = p.shadows / 100, ha = p.highlights / 100, cc = p.color / 100, mc = p.midtone / 100;
@@ -134,7 +138,7 @@
     const base = blurPlane(LL, w, h, p.radius);
     let mean = 0; for (let i = 0; i < n; i++) mean += base[i]; mean /= n || 1;
     const st = p.strength / 100, det = 1 + p.detail / 100, ex = Math.pow(2, p.exposure), gm = 1 / Math.max(0.1, p.gamma);
-    const out = new Uint8ClampedArray(s.length), vib = p.vibrance / 100, sat = p.saturation / 100;
+    const out = LIKE(s), vib = p.vibrance / 100, sat = p.saturation / 100;
     for (let i = 0; i < n; i++) {
       const o = i * 4, l0 = Math.exp(LL[i]) - 1;
       const b2 = mean + (base[i] - mean) * (1 - st * 0.85), lg = b2 + (LL[i] - base[i]) * det;
@@ -152,7 +156,7 @@
   /* ---------------- Replace Color, Match Color ---------------- */
   function replaceColor(s, w, h, p) {
     const t = hex3(p.color), tl = rgb2lab(t[0], t[1], t[2]), fz = Math.max(1, p.fuzziness);
-    const out = new Uint8ClampedArray(s.length), hs = p.hue / 360, sd = p.saturation / 100, ld = p.lightness / 100;
+    const out = LIKE(s), hs = p.hue / 360, sd = p.saturation / 100, ld = p.lightness / 100;
     for (let i = 0; i < s.length; i += 4) {
       const r = s[i], g = s[i + 1], b = s[i + 2], l = rgb2lab(r, g, b);
       const dE = Math.hypot(l[0] - tl[0], l[1] - tl[1], l[2] - tl[2]), wgt = Math.max(0, 1 - dE / (fz * 0.6));
@@ -166,10 +170,10 @@
   }
   function matchColor(s, w, h, p) {
     const src = p.source && p.source.stats, tgt = labStats(s);
-    if (!tgt || (!src && !p.neutralize)) return Uint8ClampedArray.from(s);
+    if (!tgt || (!src && !p.neutralize)) return COPY(s);
     const lum = p.luminance / 100, inten = p.intensity / 100, fade = p.fade / 100;
     const sm = src ? src.mean : [tgt.mean[0], 0, 0], ss = src ? src.sd : tgt.sd;
-    const out = new Uint8ClampedArray(s.length);
+    const out = LIKE(s);
     for (let i = 0; i < s.length; i += 4) {
       const v = rgb2lab(s[i], s[i + 1], s[i + 2]);
       let L = (v[0] - tgt.mean[0]) * (ss[0] / tgt.sd[0]) + sm[0];
@@ -211,8 +215,8 @@
     return out;
   }
   function colorLookup(s, w, h, p) {
-    const T = tableOf(p.lut); if (!T) return Uint8ClampedArray.from(s);
-    const out = new Uint8ClampedArray(s.length), mix = p.opacity / 100, o = [0, 0, 0];
+    const T = tableOf(p.lut); if (!T) return COPY(s);
+    const out = LIKE(s), mix = p.opacity / 100, o = [0, 0, 0];
     for (let i = 0; i < s.length; i += 4) {
       sampleTable(T, 33, s[i], s[i + 1], s[i + 2], o);
       out[i] = clamp(s[i] + (o[0] - s[i]) * mix); out[i + 1] = clamp(s[i + 1] + (o[1] - s[i + 1]) * mix); out[i + 2] = clamp(s[i + 2] + (o[2] - s[i + 2]) * mix); out[i + 3] = s[i + 3];
@@ -239,8 +243,8 @@
     }
   }
   function applyImage(s, w, h, p, ctx) {
-    const src = SOURCES.get(String(p.source || "")); if (!src) return Uint8ClampedArray.from(s);
-    const ox = (ctx && ctx.x) || 0, oy = (ctx && ctx.y) || 0, out = new Uint8ClampedArray(s.length), op = p.opacity / 100, ch = p.channel;
+    const src = SOURCES.get(String(p.source || "")); if (!src) return COPY(s);
+    const ox = (ctx && ctx.x) || 0, oy = (ctx && ctx.y) || 0, out = LIKE(s), op = p.opacity / 100, ch = p.channel;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4, sx = x + ox, sy = y + oy;
       if (sx >= src.W || sy >= src.H) { for (let c = 0; c < 4; c++) out[i + c] = s[i + c]; continue; }

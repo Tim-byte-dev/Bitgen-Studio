@@ -19,6 +19,10 @@
  */
 (function (root) {
   "use strict";
+  // 3.60.0 (16 bits, IMAGE-EDITOR-GAP Round 3 item 12 c): an output / copy of the same kind as the input - a Float32Array
+  // (a 16-bit document's pixels, pc16.js) stays float and unrounded; 8 bits exactly as before
+  const LIKE = (a) => (a instanceof Float32Array ? new Float32Array(a.length) : new Uint8ClampedArray(a.length));
+  const COPY = (a) => (a instanceof Float32Array ? Float32Array.from(a) : Uint8ClampedArray.from(a));
   const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
 
   /* ------------------------------ helpers ------------------------------ */
@@ -27,7 +31,7 @@
      function it was made from (t.fn) so a fractional value is worked out exactly, not looked up; a table without one is
      read between its entries. The 8-bit path is exactly as it was. */
   const isF = (a) => a instanceof Float32Array;
-  const like = (s) => (isF(s) ? new Float32Array(s.length) : new Uint8ClampedArray(s.length));   // 3.58.0: the output as the input (16 bits = floats)
+  const like = (s) => (isF(s) ? new Float32Array(s.length) : LIKE(s));   // 3.58.0: the output as the input (16 bits = floats)
   function lut(fn) { const t = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) t[i] = clamp(Math.round(fn(i))); t.fn = fn; return t; }
   function lutAt(t, v) {                     // a table at a fractional value: its function, else between two entries
     if (t.fn) return clamp(t.fn(v));
@@ -43,7 +47,7 @@
       }
       return out;
     }
-    const out = new Uint8ClampedArray(src.length);
+    const out = LIKE(src);
     for (let i = 0; i < src.length; i += 4) {
       const r = f(src[i], src[i + 1], src[i + 2]);
       out[i] = r[0]; out[i + 1] = r[1]; out[i + 2] = r[2]; out[i + 3] = src[i + 3];
@@ -56,7 +60,7 @@
       for (let i = 0; i < src.length; i += 4) { out[i] = lutAt(lr, src[i]); out[i + 1] = lutAt(G, src[i + 1]); out[i + 2] = lutAt(B, src[i + 2]); out[i + 3] = src[i + 3]; }
       return out;
     }
-    const out = new Uint8ClampedArray(src.length);
+    const out = LIKE(src);
     for (let i = 0; i < src.length; i += 4) { out[i] = lr[src[i]]; out[i + 1] = (lg || lr)[src[i + 1]]; out[i + 2] = (lb || lr)[src[i + 2]]; out[i + 3] = src[i + 3]; }
     return out;
   }
@@ -124,7 +128,7 @@
     });
   }
   function gaussian(src, w, h, radius) {
-    if (!(radius > 0.2)) return isF(src) ? Float32Array.from(src) : Uint8ClampedArray.from(src);
+    if (!(radius > 0.2)) return isF(src) ? Float32Array.from(src) : COPY(src);
     return unplanes(gaussPlanes(planes(src, w, h), w, h, radius / 2), w, h, isF(src));
   }
   function rngOf(seed) {
@@ -263,7 +267,7 @@
     { id: "median", group: "Filters", name: "Median (despeckle)", params: [N("radius", "Radius (px)", 1, 8, 1, 2)], pad: (p) => p.radius,
       apply(s, w, h, p) {
         // Huang's sliding histogram, per channel, per row
-        const r = Math.round(p.radius), out = new Uint8ClampedArray(s.length), half = ((2 * r + 1) * (2 * r + 1) + 1) >> 1;
+        const r = Math.round(p.radius), out = LIKE(s), half = ((2 * r + 1) * (2 * r + 1) + 1) >> 1;
         for (let c = 0; c < 3; c++) {
           for (let y = 0; y < h; y++) {
             const hist = new Uint32Array(256); let cnt = 0;
@@ -339,12 +343,12 @@
       } },
     { id: "glow", group: "Filters", name: "Glow (bloom)", params: [N("threshold", "Threshold", 0, 255, 1, 170), N("radius", "Radius (px)", 1, 100, 1, 18), N("amount", "Amount (%)", 0, 300, 1, 80)], pad: (p) => Math.ceil(p.radius * 2),
       apply(s, w, h, p) {
-        const bright = new Uint8ClampedArray(s.length);
+        const bright = LIKE(s);
         for (let i = 0; i < s.length; i += 4) {
           const l = luma(s[i], s[i + 1], s[i + 2]), k = l > p.threshold ? (l - p.threshold) / Math.max(1, 255 - p.threshold) : 0;
           bright[i] = s[i] * k; bright[i + 1] = s[i + 1] * k; bright[i + 2] = s[i + 2] * k; bright[i + 3] = 255;
         }
-        const bl = gaussian(bright, w, h, p.radius), out = new Uint8ClampedArray(s.length), a = p.amount / 100;
+        const bl = gaussian(bright, w, h, p.radius), out = LIKE(s), a = p.amount / 100;
         for (let i = 0; i < s.length; i += 4) {
           for (let c = 0; c < 3; c++) { const g = (bl[i + c] / 255) * a; out[i + c] = clamp(255 - (255 - s[i + c]) * (1 - Math.min(1, g))); }
           out[i + 3] = s[i + 3];
@@ -353,7 +357,7 @@
       } },
     { id: "chromatic", group: "Filters", name: "Chromatic Aberration", params: [N("amount", "Shift at the edge (px)", 0, 40, 0.5, 4)], pad: (p) => Math.ceil(p.amount),
       apply(s, w, h, p) {
-        const out = new Uint8ClampedArray(s.length), cx = (w - 1) / 2, cy = (h - 1) / 2, rm = Math.max(1, Math.hypot(cx, cy)), k = p.amount / rm;
+        const out = LIKE(s), cx = (w - 1) / 2, cy = (h - 1) / 2, rm = Math.max(1, Math.hypot(cx, cy)), k = p.amount / rm;
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           const i = (y * w + x) * 4, dx = x - cx, dy = y - cy;
           out[i] = sample(s, w, h, cx + dx * (1 - k), cy + dy * (1 - k), 0);
@@ -379,7 +383,7 @@
           }
         }
         const box = (k, x0, y0, x1, y1) => S[k][(y1 + 1) * W1 + x1 + 1] - S[k][y0 * W1 + x1 + 1] - S[k][(y1 + 1) * W1 + x0] + S[k][y0 * W1 + x0];
-        const out = new Uint8ClampedArray(s.length);
+        const out = LIKE(s);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           let best = Infinity, br = 0, bg = 0, bb = 0;
           for (const [qx, qy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -435,7 +439,7 @@
       apply(s, w, h) {
         const hist = new Float64Array(256); let n = 0;
         for (let i = 0; i < s.length; i += 4) { if (!s[i + 3]) continue; hist[Math.round(luma(s[i], s[i + 1], s[i + 2]))]++; n++; }
-        if (!n) return Uint8ClampedArray.from(s);
+        if (!n) return COPY(s);
         const cdf = new Float64Array(256); let acc = 0; for (let i = 0; i < 256; i++) { acc += hist[i]; cdf[i] = acc / n; }
         return mapRGB(s, (r, g, b) => { const l = luma(r, g, b), t = l > 0 ? cdf[Math.round(l)] * 255 / l : 0; return l > 0 ? [clamp(r * t), clamp(g * t), clamp(b * t)] : [0, 0, 0]; });
       } },
@@ -448,7 +452,7 @@
       } },
     { id: "radial", group: "Filters", sub: "Blur", name: "Radial Blur", params: [SEL("method", "Method", ["spin", "zoom"], "spin"), N("amount", "Amount", 1, 100, 1, 10), N("cx", "Centre x (%)", 0, 100, 1, 50), N("cy", "Centre y (%)", 0, 100, 1, 50)],
       apply(s, w, h, p) {
-        const out = new Uint8ClampedArray(s.length), cx = w * p.cx / 100, cy = h * p.cy / 100, n = 12;
+        const out = LIKE(s), cx = w * p.cx / 100, cy = h * p.cy / 100, n = 12;
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           const dx = x - cx, dy = y - cy, acc = [0, 0, 0, 0];
           for (let k = 0; k < n; k++) {
@@ -465,7 +469,7 @@
     { id: "tiltshift", group: "Filters", sub: "Blur", name: "Tilt-Shift", params: [N("radius", "Blur (px)", 1, 60, 1, 12), N("centre", "Focus line (% from top)", 0, 100, 1, 50), N("band", "Sharp band (% of height)", 0, 100, 1, 20), N("fade", "Transition (% of height)", 1, 100, 1, 25)],
       pad: (p) => Math.ceil(p.radius * 2),
       apply(s, w, h, p) {
-        const b = gaussian(s, w, h, p.radius), out = new Uint8ClampedArray(s.length);
+        const b = gaussian(s, w, h, p.radius), out = LIKE(s);
         const c = h * p.centre / 100, half = h * p.band / 200, fade = Math.max(1, h * p.fade / 100);
         for (let y = 0; y < h; y++) {
           const t = Math.max(0, Math.min(1, (Math.abs(y - c) - half) / fade));
@@ -476,7 +480,7 @@
     /* Sharpen */
     { id: "sharpen", group: "Filters", sub: "Sharpen", name: "Sharpen", params: [N("amount", "Amount (%)", 1, 300, 1, 60)], pad: () => 1,
       apply(s, w, h, p) {
-        const out = new Uint8ClampedArray(s.length), k = p.amount / 100;
+        const out = LIKE(s), k = p.amount / 100;
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           const i = (y * w + x) * 4;
           for (let c = 0; c < 3; c++) {
@@ -514,7 +518,7 @@
     /* Render */
     { id: "clouds", group: "Filters", sub: "Render", name: "Clouds (foreground → background)", params: [COL("c1", "Foreground", "#000000"), COL("c2", "Background", "#ffffff"), N("scale", "Scale (px)", 8, 1024, 1, 160), N("seed", "Seed", 1, 9999, 1, 7)],
       apply(s, w, h, p) {
-        const a = hex3(p.c1), b = hex3(p.c2), noise = valueNoise(p.seed), out = new Uint8ClampedArray(s.length);
+        const a = hex3(p.c1), b = hex3(p.c2), noise = valueNoise(p.seed), out = LIKE(s);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           let v = 0, amp = 0.5, f = 1 / p.scale;
           for (let o = 0; o < 6; o++) { v += noise(x * f, y * f) * amp; amp /= 2; f *= 2; }
@@ -526,7 +530,7 @@
     /* Stylize */
     { id: "wind", group: "Filters", sub: "Stylize", name: "Wind", params: [N("strength", "Strength (px)", 2, 200, 1, 30), SEL("from", "From the", ["left", "right"], "left")], pad: (p) => p.strength,
       apply(s, w, h, p) {
-        const out = Uint8ClampedArray.from(s), dir = p.from === "left" ? 1 : -1, rnd = rngOf(11);
+        const out = COPY(s), dir = p.from === "left" ? 1 : -1, rnd = rngOf(11);
         for (let y = 0; y < h; y++) {
           const len = Math.max(1, Math.round(p.strength * (0.3 + rnd() * 0.7)));
           for (let x0 = 0; x0 < w; x0++) {
@@ -576,7 +580,7 @@
    *  down to the right */
   function offsetOf(angleDeg, dist) { const a = angleDeg * Math.PI / 180; return [-Math.cos(a) * dist, Math.sin(a) * dist]; }
   function lensFlare(s, w, h, p) {
-    const out = new Uint8ClampedArray(s.length), D = Math.hypot(w, h), fx = w * p.cx / 100, fy = h * p.cy / 100, B = p.brightness / 100;
+    const out = LIKE(s), D = Math.hypot(w, h), fx = w * p.cx / 100, fy = h * p.cy / 100, B = p.brightness / 100;
     const tint = hex3(p.tint).map((v) => v / 255), lens = String(p.lens || "50-300mm Zoom");
     const zoom = /Zoom/.test(lens), movie = /Movie/.test(lens), p105 = /105/.test(lens), p35 = /35mm/.test(lens);
     const core = D * (p105 ? 0.05 : 0.035), glow = D * (p105 ? 0.2 : 0.13), ringR = D * (zoom ? 0.11 : 0.075), ringW = D * 0.01;
@@ -619,7 +623,7 @@
     let M = A;
     if (p.size > 0.2) { M = gaussPlanes([A], w, h, Math.max(0.3, p.size * (1 - sp) / 2))[0]; }
     if (sp > 0) for (let i = 0; i < n; i++) M[i] = Math.min(1, M[i] / Math.max(0.05, 1 - sp));
-    const col = hex3(p.color), op = p.opacity / 100, out = new Uint8ClampedArray(s.length);
+    const col = hex3(p.color), op = p.opacity / 100, out = LIKE(s);
     for (let i = 0; i < n; i++) {                                                     // the pixels OVER their shadow
       const o = i * 4, as = s[o + 3] / 255, ash = M[i] * op, ao = as + ash * (1 - as);
       if (ao <= 0) continue;
@@ -630,10 +634,10 @@
   }
   function extrude3d(s, w, h, p) {
     const depth = Math.max(1, Math.round(p.depth)), [ux, uy] = offsetOf(p.angle, 1), solid = p.side === "solid colour", col = hex3(p.color), sh = p.shade / 100;
-    const out = new Uint8ClampedArray(s.length);
+    const out = LIKE(s);
     let x0 = w, y0 = h, x1 = -1, y1 = -1;                                             // only where there are pixels
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (s[(y * w + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    if (x1 < 0) return Uint8ClampedArray.from(s);
+    if (x1 < 0) return COPY(s);
     const over = (o, r, g, b, a) => { const ab = out[o + 3] / 255, ao = a + ab * (1 - a); if (ao <= 0) return;
       out[o] = (r * a + out[o] * ab * (1 - a)) / ao; out[o + 1] = (g * a + out[o + 1] * ab * (1 - a)) / ao; out[o + 2] = (b * a + out[o + 2] * ab * (1 - a)) / ao; out[o + 3] = ao * 255; };
     for (let k = depth; k >= 1; k--) {                                                // the back slice first, darkest
@@ -685,7 +689,7 @@
   }
   /** out(x, y) = src at f(x, y) (bilinear) - the distort filters */
   function warp(s, w, h, f) {
-    const out = new Uint8ClampedArray(s.length);
+    const out = LIKE(s);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const [sx, sy] = f(x, y), i = (y * w + x) * 4;
       for (let c = 0; c < 4; c++) out[i + c] = sample(s, w, h, sx, sy, c);

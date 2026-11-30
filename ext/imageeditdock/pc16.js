@@ -18,6 +18,8 @@
  *   - File ▸ Export 16-bit PNG…: the picture composited in 16 bits (pixel layers, opacity, layer masks, the 16-bit
  *     adjustment layers) - the profile embedded. A layer it cannot composite yet (a group, a clipping mask, styles, a
  *     blend mode, text / shape …) = the whole PNG from the 8-bit picture, and it says which layer.
+ *   - 3.60.0: File ▸ Export 16-bit TIFF… (Deflate, the profile in it); File ▸ Open reads TIFF files (8 / 16 bits, RGB /
+ *     grey, uncompressed or Deflate - the browser cannot open TIFF at all); a .bgi keeps the 16-bit pixels (pcbgi.js).
  *   - File ▸ Open a 16-bit PNG: read here (the browser would round it) into a 16-bit document; 📷 Camera Raw opens a RAW
  *     file in 16 bits (pcraw.js). The status line's badge says 16-bit.
  *   - 8 Bits/Channel drops the copies. Each open document has its own depth; undo takes the mode change back.
@@ -27,10 +29,23 @@
  */
 (function (root) {
   "use strict";
-  const ALLOW = ["levels", "curves", "exposure", "light", "brightness", "huesat", "colorbalance", "vibrance", "bw", "sepia", "photofilter", "invert", "posterize", "threshold",
-    // stage c (3.58.0 too): the filters made float-safe so far
-    "gaussian", "motion", "unsharp", "noise", "pixelate", "emboss", "edges", "vignette"];
-  const ADJ_ALLOW = ALLOW.slice(0, 14);                    // the adjustment-layer kinds composited in 16 bits
+  // every adjustment and filter whose maths works on a Float32Array (0..255 with fractions) and agrees with its 8-bit self -
+  // 3.58.0 the colour adjustments, 3.59.0 eight filters, 3.60.0 the rest that pass (scripts/test-ie35800.js runs each one).
+  // NOT here (they stay 8-bit, the 16-bit copy then takes their pixels): the value-histogram ones (Median, Dust & Scratches,
+  // Despeckle, Photo Restoration, Oil Paint, Dry Brush), the hard-edged ones whose 8-bit rounding moves the edge
+  // (Mezzotint, Trace Contour, Graphic Pen, Charcoal, Cutout, Poster Edges, HSB / HSL) and Box / Field / Iris Blur.
+  const ALLOW = [
+    "brightness", "huesat", "adjustcolors", "levels", "colorbalance", "exposure", "light", "vibrance", "clarity",
+    "dehaze", "bw", "sepia", "invert", "posterize", "threshold", "filmgrain", "autocontrast", "gaussian", "motion",
+    "unsharp", "noise", "pixelate", "emboss", "edges", "vignette", "glow", "chromatic", "curves", "photofilter",
+    "channelmixer", "colorlookup", "gradientmap", "selectivecolor", "shadowshighlights", "hdrtoning", "desaturate",
+    "matchcolor", "replacecolor", "equalize", "radial", "tiltshift", "sharpen", "twirl", "wave", "ripple",
+    "spherize", "clouds", "wind", "solarize", "lensflare", "swirl", "dropshadow", "extrude3d", "applyimage",
+    "surfaceblur", "smartblur", "average", "lensblur", "pathblur", "spinblur", "reducenoise", "smartsharpen",
+    "highpass", "minimum", "maximum", "offset", "custom", "displace", "polar", "pinch", "zigzag", "shear", "glass",
+    "colorhalftone", "crystallize", "pointillize", "facet", "fragment", "lighting", "fibers", "diffclouds",
+    "diffuse", "tiles", "watercolor", "grain", "craquelure", "develop", "lenscorrection", "jpegclean", "skinsmooth"];
+  const ADJ_ALLOW = ALLOW;                                 // an adjustment layer of any of these kinds is composited in 16 bits
   const HISTORY = 6, BUDGET = 512 * 1024 * 1024;           // per layer · all layers' kept copies together (bytes)
 
   /** 8-bit RGBA -> 16-bit (x 257: 255 -> 65535) */
@@ -164,6 +179,73 @@
     return { w, h, bits, rgba16: out };
   }
 
+  /* ---------------- TIFF, 16 bits (3.60.0) ---------------- */
+  /** RGBA 16 bits -> a TIFF (little-endian, one Deflate strip, unassociated alpha; icc = the profile's bytes or null) */
+  async function encodeTiff16(rgba16, w, h, deflate, icc) {
+    const raw = new Uint8Array(rgba16.length * 2);
+    for (let i = 0; i < rgba16.length; i++) { raw[i * 2] = rgba16[i] & 255; raw[i * 2 + 1] = rgba16[i] >> 8; }
+    const data = await deflate(raw);
+    const tags = [[256, 4, [w]], [257, 4, [h]], [258, 3, [16, 16, 16, 16]], [259, 3, [8]], [262, 3, [2]], [273, 4, [0]], [277, 3, [4]], [278, 4, [h]],
+      [279, 4, [data.length]], [284, 3, [1]], [305, 2, "bitGen Studio"], [338, 3, [2]]];
+    if (icc && icc.length) tags.push([34675, 7, icc]);
+    tags.sort((a, b) => a[0] - b[0]);
+    const size = (t, v) => (t === 2 ? v.length + 1 : t === 7 ? v.length : v.length * (t === 3 ? 2 : 4));
+    let extra = 8 + 2 + tags.length * 12 + 4; const at = [];
+    for (const [, t, v] of tags) { const n = size(t, v); if (n > 4) { at.push(extra); extra += n + (n & 1); } else at.push(-1); }
+    const dataOff = extra, out = new Uint8Array(dataOff + data.length), dv = new DataView(out.buffer);
+    out.set([73, 73, 42, 0]); dv.setUint32(4, 8, true); dv.setUint16(8, tags.length, true);
+    tags.forEach(([tag, t, v], k) => {
+      const e = 10 + k * 12, n = size(t, v), cnt = t === 2 ? v.length + 1 : v.length;
+      dv.setUint16(e, tag, true); dv.setUint16(e + 2, t, true); dv.setUint32(e + 4, cnt, true);
+      const put = (o) => {
+        if (t === 2) { for (let i = 0; i < v.length; i++) out[o + i] = v.charCodeAt(i); out[o + v.length] = 0; }
+        else if (t === 7) out.set(v, o);
+        else v.forEach((x, i) => (t === 3 ? dv.setUint16(o + i * 2, tag === 273 ? 0 : x, true) : dv.setUint32(o + i * 4, tag === 273 ? dataOff : x, true)));
+      };
+      if (n > 4) { dv.setUint32(e + 8, at[k], true); put(at[k]); } else put(e + 8);
+    });
+    dv.setUint32(10 + tags.length * 12, 0, true);
+    out.set(data, dataOff);
+    return out;
+  }
+  const isTiff = (b) => b && b.length > 8 && ((b[0] === 73 && b[1] === 73 && b[2] === 42 && b[3] === 0) || (b[0] === 77 && b[1] === 77 && b[2] === 0 && b[3] === 42));
+  /** a TIFF (RGB / RGBA / grey, 8 or 16 bits, chunky, strips, no compression or Deflate, predictor 1 / 2) ->
+   *  {w, h, bits, rgba16, icc}. inflate = async (zlib bytes) -> bytes */
+  async function decodeTiff(b, inflate) {
+    if (!isTiff(b)) throw new Error("not a TIFF");
+    const le = b[0] === 73, dv = new DataView(b.buffer, b.byteOffset, b.byteLength), u16 = (o) => dv.getUint16(o, le), u32 = (o) => dv.getUint32(o, le);
+    const ifd = u32(4), n = u16(ifd), T = {};
+    const SZ = { 1: 1, 2: 1, 3: 2, 4: 4, 7: 1 };
+    for (let k = 0; k < n; k++) {
+      const e = ifd + 2 + k * 12, tag = u16(e), typ = u16(e + 2), cnt = u32(e + 4), bytes = (SZ[typ] || 4) * cnt, off = bytes > 4 ? u32(e + 8) : e + 8;
+      if (typ === 7 || typ === 1 || typ === 2) T[tag] = b.subarray(off, off + cnt);
+      else { const v = []; for (let i = 0; i < cnt; i++) v.push(typ === 3 ? u16(off + i * 2) : u32(off + i * 4)); T[tag] = v; }
+    }
+    if (!T[256] || !T[257]) throw new Error("this TIFF kind is not read here (no picture size)");
+    const w = T[256][0], h = T[257][0], spp = T[277] ? T[277][0] : 1, bits = T[258] ? T[258][0] : 1, comp = T[259] ? T[259][0] : 1, pred = T[317] ? T[317][0] : 1;
+    const planar = T[284] ? T[284][0] : 1, photo = T[262] ? T[262][0] : 2;
+    if ((bits !== 8 && bits !== 16) || planar !== 1 || ![1, 8, 32946].includes(comp) || ![1, 2].includes(photo) || !T[273]) throw new Error("this TIFF kind is not read here (only RGB / grey, 8 or 16 bits, uncompressed or Deflate)");
+    const rps = T[278] ? T[278][0] : h, offs = T[273], cnts = T[279], bpp = spp * bits / 8, row = w * bpp, raw = new Uint8Array(row * h);
+    let p = 0;
+    for (let k = 0; k < offs.length; k++) {
+      let chunk = b.subarray(offs[k], offs[k] + cnts[k]);
+      if (comp !== 1) chunk = await inflate(chunk);
+      const rows = Math.min(rps, h - k * rps), need = rows * row;
+      raw.set(chunk.subarray(0, need), p); p += need;
+    }
+    const out = new Uint16Array(w * h * 4);
+    const smp = (i) => (bits === 16 ? (le ? raw[i * 2] | (raw[i * 2 + 1] << 8) : (raw[i * 2] << 8) | raw[i * 2 + 1]) : raw[i]);
+    const vals = new Uint16Array(w * h * spp), mask = bits === 16 ? 65535 : 255; for (let i = 0; i < vals.length; i++) vals[i] = smp(i);
+    if (pred === 2) for (let y = 0; y < h; y++) for (let x = 1; x < w; x++) for (let c = 0; c < spp; c++) { const i = (y * w + x) * spp + c; vals[i] = (vals[i] + vals[i - spp]) & mask; }
+    if (bits === 8) for (let i = 0; i < vals.length; i++) vals[i] *= 257;
+    for (let i = 0; i < w * h; i++) {
+      const o = i * 4, s = i * spp;
+      if (photo === 1 || spp < 3) { out[o] = out[o + 1] = out[o + 2] = vals[s]; out[o + 3] = spp === 2 ? vals[s + 1] : 65535; }
+      else { out[o] = vals[s]; out[o + 1] = vals[s + 1]; out[o + 2] = vals[s + 2]; out[o + 3] = spp >= 4 ? vals[s + 3] : 65535; }
+    }
+    return { w, h, bits, rgba16: out, icc: T[34675] ? Uint8Array.from(T[34675]) : null };
+  }
+
   /* ---------------- the page ---------------- */
   function install(E) {
     const S = E.S, doc = E.doc || root.document, win = doc.defaultView || root, FX = E.FX || root.IEFilters, D = E.D || root.PCDoc;
@@ -287,6 +369,20 @@
       say(`16-bit PNG: ${fname} (${Math.round(png.length / 1024)} KB)` + (on() ? "" : " - the document is 8 bits, so its values are 8-bit ones") + (c.exact ? "" : ` · made from the 8-bit picture - “${c.why}” is not composited in 16 bits yet (merge it, or keep pixel layers, masks and colour adjustment layers)`));
       return { png, name: fname, exact: c.exact, why: c.why };
     }
+    /** File ▸ Export 16-bit TIFF… (3.60.0): the same 16-bit picture as the PNG, as a Deflate TIFF with the profile */
+    async function exportTiff16(name, download) {
+      if (!S.w) return say("open a picture first"), null;
+      const c = await (win.H3Busy && win.H3Busy.heavy ? win.H3Busy.heavy("Exporting a 16-bit TIFF", async () => composite()) : composite());
+      const P = root.PCIcc, icc = P && S.profile && E.icc && E.icc.settings().embed ? P.writeICC(S.profile) : null;
+      const tif = await encodeTiff16(c.rgba16, S.w, S.h, deflate, icc);
+      const fname = String(name || (S.name || "picture").replace(/\.[a-z0-9]+$/i, "")) + ".tif";
+      if (download !== false) {
+        const a = doc.createElement("a"); a.href = win.URL.createObjectURL(new win.Blob([tif], { type: "image/tiff" })); a.download = fname;
+        doc.body.appendChild(a); a.click(); setTimeout(() => { win.URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      }
+      say(`16-bit TIFF: ${fname} (${Math.round(tif.length / 1024)} KB)` + (c.exact ? "" : ` · made from the 8-bit picture - “${c.why}” is not composited in 16 bits yet`));
+      return { tif, name: fname, exact: c.exact, why: c.why };
+    }
     /** pixels of 16 bits (65535 = white) as a new document or a new layer; a document becomes 16 bits */
     function openHi(rgba16, w, h, name, asLayer) {
       const c = E.newCanvas(w, h), g = ctx(c), id = g.createImageData(w, h); id.data.set(to8(rgba16)); g.putImageData(id, 0, 0);
@@ -307,12 +403,24 @@
     if (host) host.addEventListener("change", (e) => {
       if (e.target !== ief) return;
       const f = ief.files && ief.files[0];
-      if (!f || !/\.png$/i.test(f.name)) return;
+      if (!f || !/\.(png|tiff?)$/i.test(f.name)) return;
       e.stopImmediatePropagation(); e.stopPropagation();
       const asLayer = !!ief.dataset.layer; ief.value = "";
       (async () => {
         const bytes = new Uint8Array(await f.arrayBuffer());
-        if (!isPng16(bytes)) {                                    // not 16 bits: as always (pcicc's own opening, else the browser)
+        if (isTiff(bytes)) {                                      // 3.60.0: TIFF (the browser cannot open it at all) - 8 or 16 bits
+          const d = await decodeTiff(bytes, inflate);
+          if (d.bits === 16) openHi(d.rgba16, d.w, d.h, f.name, asLayer);
+          else {
+            const c = E.newCanvas(d.w, d.h), g = ctx(c), id = g.createImageData(d.w, d.h); id.data.set(to8(d.rgba16)); g.putImageData(id, 0, 0);
+            if (asLayer && S.w) E.addImageLayer(c, f.name.replace(/\.[a-z0-9]+$/i, "")); else E.openImage(c, f.name);
+          }
+          const P = root.PCIcc;
+          if (!asLayer && d.icc && P && E.icc) { try { const pr = P.parseICC(d.icc); if (pr && !pr.unsupported && !P.isSRGB(pr)) { E.icc.setProfile(pr); if (E.renderLayers) E.renderLayers(); } } catch (er) { /* no profile */ } }
+          say(`${f.name}: ${d.w} × ${d.h}, ${d.bits} bits per channel`);
+          return;
+        }
+        if (!/\.png$/i.test(f.name) || !isPng16(bytes)) {                                    // not 16 bits: as always (pcicc's own opening, else the browser)
           const again = E.icc && E.icc.openFile ? await E.icc.openFile(f, asLayer).catch(() => false) : false;
           if (!again) E.load(win.URL.createObjectURL(f), f.name, asLayer);
           return;
@@ -325,17 +433,19 @@
       })().catch((er) => { say(f.name + ": " + er.message + " - opened by the browser (8 bits)"); E.load(win.URL.createObjectURL(f), f.name, asLayer); });
     }, true);
 
-    E.b16 = { on, set: setBits, hiOf, setHi, composite, exportPng16, openHi, decodePng: (b) => decodePng(b, inflate), encodePng16: (a, w, h) => encodePng16(a, w, h, deflate), badge, ALLOW };
+    if (ief) { const acc = String(ief.accept || "image/*").split(",").map((x) => x.trim()).filter(Boolean); for (const x of [".tif", ".tiff"]) if (acc.indexOf(x) < 0) acc.push(x); ief.accept = acc.join(","); }
+    E.b16 = { on, set: setBits, hiOf, setHi, composite, exportPng16, exportTiff16, openHi, decodeTiff: (b) => decodeTiff(b, inflate), decodePng: (b) => decodePng(b, inflate), encodePng16: (a, w, h) => encodePng16(a, w, h, deflate), badge, ALLOW };
     if (E.ui && E.ui.addCmd) {
       E.ui.addCmd("mode.16bit", "16 Bits/Channel", "", () => setBits(16), { enabled: () => !!S.w, checked: () => on() });
       const IM = E.ui.MENUS.find(([n]) => n === "Image"), sub = IM && IM[1].find((x) => x && x.label === "Mode");
       if (sub && sub.items.indexOf("mode.16bit") < 0) { const k = sub.items.indexOf("mode.8bit"); sub.items.splice(k >= 0 ? k + 1 : sub.items.length, 0, "mode.16bit"); }
       E.ui.addCmd("file.exportpng16", "Export 16-bit PNG…", "", () => exportPng16(), { enabled: () => !!S.w }, ["File", "file.export"]);
+      E.ui.addCmd("file.exporttif16", "Export 16-bit TIFF…", "", () => exportTiff16(), { enabled: () => !!S.w }, ["File", "file.exportpng16"]);
     }
     badge();
   }
 
-  const api = { ALLOW, ADJ_ALLOW, HISTORY, to16, to8, reconcile, sig, region, putRegion, blendF, composite16, crc32, encodePng16, decodePng, isPng16, install };
+  const api = { ALLOW, ADJ_ALLOW, HISTORY, to16, to8, reconcile, sig, region, putRegion, blendF, composite16, crc32, encodePng16, decodePng, isPng16, encodeTiff16, decodeTiff, isTiff, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PC16 = api;
 })(typeof window !== "undefined" ? window : globalThis);

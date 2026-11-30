@@ -28,6 +28,8 @@ What is left is the engine (Round 3: ICC profiles, RAW, 16-bit, Vanishing Point,
 stage (c) the filters and (d) painting are next.
 **Update (3.59.0):** stage (c) begun - Gaussian Blur, Motion Blur, Unsharp Mask, Add Noise, Pixelate, Emboss, Find Edges,
 Vignette in 16 bits; the rest of filters.js and filters2-7 to follow.
+**Update (3.60.0):** stage (c) done (90 filters / adjustments, a harness decides which - see pc16.js ALLOW) + 16-bit TIFF
+out / TIFF in + .bgi keeps 16 bits. Left of item 12: painting in 16 bits, 16-bit PSD, 32-bit.
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.
@@ -37,7 +39,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Photoshop | bitGen now | | Size |
 |---|---|---|---|
 | **Engine** | | | |
-| 16-bit / 32-bit per channel editing (HDR, smooth gradients after heavy grading) | 🟡 **3.58.0** Image ▸ Mode ▸ 16 Bits/Channel: a 16-bit copy per pixel layer; 14 colour adjustments (Levels, Curves, Exposure, Light …) in 16 bits, as commands and as adjustment layers in the export; undo keeps 16 bits; 16-bit PNG in / out, RAW in 16 bits; **3.59.0** 8 filters (blurs, Unsharp Mask, Noise …) in 16 bits. Not yet: the other filters, painting, 16-bit .bgi / PSD / TIFF, 32-bit | 🟡 | L |
+| 16-bit / 32-bit per channel editing (HDR, smooth gradients after heavy grading) | 🟡 **3.58.0** Image ▸ Mode ▸ 16 Bits/Channel: a 16-bit copy per pixel layer; 14 colour adjustments (Levels, Curves, Exposure, Light …) in 16 bits, as commands and as adjustment layers in the export; undo keeps 16 bits; 16-bit PNG in / out, RAW in 16 bits; **3.59.0 - 3.60.0** ~90 filters in 16 bits, 16-bit TIFF out + TIFF in, .bgi keeps 16 bits. Not yet: painting, 16-bit PSD, 32-bit | 🟡 | L |
 | RAW files (Camera Raw: CR3, NEF, ARW, DNG …) | ✅ **3.57.0** File ▸ Open takes 39 RAW kinds → 📷 Camera Raw (LibRaw through rawpy, an optional download): white balance as shot / auto / named lights / temperature + tint / 🎯 a grey picked, exposure + auto brightness, highlight recovery + soft highlights, noise, demosaic, into the working space; opens in 16 bits since 3.58.0 | ✅ | M |
 | Colour management: embedded ICC profiles, Assign / Convert to Profile; OCIO 2.5 + ACES 2.0 (27.x) | ✅ **3.56.0** Color Settings (5 working spaces), embedded profiles read (PNG / JPEG / WebP) + written on export, Assign / Convert, correct on screen; ACES stays on the timeline (3.41.0) | ✅ | M |
 | **AI (2025-26)** | | | |
@@ -110,8 +112,8 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
     ✅ (3.58.0) stages (a) + (b): the 16-bit copy beside each pixel layer's canvas (pc16.js - reconciled pixel by pixel
     with 8-bit work, its own undo history by fingerprint), all 14 per-pixel colour adjustments in 16 bits (filters.js
     float paths), 16-bit composite of pixel + adjustment layers, 16-bit PNG in / out, RAW in 16 bits. (c) begun in
-    3.59.0 (eight filters through `like(s)` / float `unplanes`); next: the rest of the filters, (d) painting, then
-    16-bit TIFF / PSD / .bgi.
+    3.59.0 (eight filters through `like(s)` / float `unplanes`), finished in 3.60.0 (LIKE / COPY in every filter file,
+    ~90 pass the float-vs-8-bit harness) + 16-bit TIFF out / TIFF in + .bgi 16 bits. Next: (d) painting, 16-bit PSD.
 13. Vanishing Point; variable fonts; Rotate Object (the picture → 3D route, rendered back as a layer).
 
 **Round 4 - automation (M, about 3 releases)**

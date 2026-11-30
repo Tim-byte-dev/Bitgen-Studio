@@ -8,7 +8,7 @@
 const fs = require("fs"), path = require("path"), zlib = require("zlib");
 const ROOT = path.join(__dirname, ".."), X = path.join(ROOT, "ext", "imageeditdock");
 const FX = require(path.join(X, "filters.js"));
-require(path.join(X, "filters6.js")).register(FX, null);
+for (const f of ["filters2.js", "filters3.js", "filters4.js", "filters5.js", "filters6.js", "filters7.js"]) { const m = require(path.join(X, f)); if (m.register) m.register(FX, { ADJ_KINDS: [] }); }
 const B = require(path.join(X, "pc16.js"));
 let pass = 0, fail = 0;
 const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 500))); } };
@@ -26,7 +26,7 @@ const deflate = async (b) => new Uint8Array(zlib.deflateSync(Buffer.from(b))), i
     huesat: { hue: 25, saturation: 30, lightness: -10 }, colorbalance: { cr: 30, mg: -20, yb: 10 }, vibrance: { vibrance: 40, saturation: 10 }, bw: {}, sepia: {},
     photofilter: {}, invert: {}, posterize: { levels: 6 }, threshold: { level: 120 } };
   const bad = [];
-  for (const id of B.ALLOW) {
+  for (const id of Object.keys(P)) {
     const a = FX.run(id, d8, W, H, P[id] || {}), b = FX.run(id, f32, W, H, P[id] || {});
     if (!(a instanceof Uint8ClampedArray) || !(b instanceof Float32Array)) { bad.push(id + ": types " + a.constructor.name + " / " + b.constructor.name); continue; }
     let worst = 0; for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs(a[i] - b[i]));
@@ -44,10 +44,23 @@ const deflate = async (b) => new Uint8Array(zlib.deflateSync(Buffer.from(b))), i
   const steps = (a) => new Set(Array.from(a).filter((v, i) => i % 4 === 0).map((v) => Math.round(v))).size;
   const g16 = FX.run("light", FX.run("levels", ramp, 1024, 1, { inBlack: 100, inWhite: 120 }), 1024, 1, { contrast: 20 }), g8 = FX.run("light", FX.run("levels", ramp8, 1024, 1, { inBlack: 100, inWhite: 120 }), 1024, 1, { contrast: 20 });
   check("a smooth 100 → 120 ramp graded hard (Levels then Light): 16 bits still has ~200+ distinct 8-bit steps, 8 bits only ~21 (banding)", steps(g16) > 200 && steps(g8) <= 22, [steps(g16), steps(g8)]);
-  check("a filter not made float-safe (Median - a histogram of whole values) gives back 8 bits - pc16 then leaves it to the 8-bit path", !(FX.run("median", f32, W, H, { radius: 1 }) instanceof Float32Array) && B.ALLOW.indexOf("median") < 0);
+  // 3.60.0: EVERY id in ALLOW, on a smooth picture with fractions vs its 8-bit self on the rounded picture
+  const HW = 48, HH = 32, fr = new Float32Array(HW * HH * 4), r8 = new Uint8ClampedArray(fr.length);
+  for (let y = 0; y < HH; y++) for (let x = 0; x < HW; x++) { const i = (y * HW + x) * 4, v = [60 + x * 3 + y * 0.37, 90 + y * 4 + x * 0.21, 140 + Math.sin(x / 5) * 40 + 0.3 * y]; for (let c = 0; c < 3; c++) fr[i + c] = Math.min(255, v[c]); fr[i + 3] = 255; }
+  for (let i = 0; i < fr.length; i++) r8[i] = Math.round(fr[i]);
+  const off = [];
+  for (const id of B.ALLOW) {
+    let a, b; try { a = FX.run(id, r8, HW, HH, {}); b = FX.run(id, fr, HW, HH, {}); } catch (e) { off.push(id + " throws " + e.message); continue; }
+    if (!(b instanceof Float32Array)) { off.push(id + " gives " + (b && b.constructor.name)); continue; }
+    let nan = 0, sum = 0, mx = 0; for (let i = 0; i < b.length; i++) { if (b[i] !== b[i]) { nan++; continue; } const d = Math.abs(Math.max(0, Math.min(255, b[i])) - a[i]); sum += d; mx = Math.max(mx, d); }
+    if (nan || sum / b.length > 1.5 || (mx > 60 && id !== "threshold")) off.push(`${id}: nan ${nan}, mean ${(sum / b.length).toFixed(2)}, max ${mx.toFixed(1)}`);
+  }
+  check(`all ${B.ALLOW.length} ALLOWed adjustments / filters: float in = float out, no NaN, the same picture as 8 bits (mean ≤ 1.5, max ≤ 60 - Threshold's edge may move)`, B.ALLOW.length >= 85 && !off.length, off);
+  const med = FX.run("median", fr, HW, HH, {}); let mm = 0; for (let i = 0; i < med.length; i += 4) mm += Math.abs(med[i] - FX.run("median", r8, HW, HH, {})[i]) / (med.length / 4);
+  check("a value-histogram filter (Median) is NOT float-safe (its float answer is far off) - and is not in ALLOW, so it stays 8-bit", mm > 20 && ["median", "dustscratches", "despeckle", "restore", "oil"].every((id) => B.ALLOW.indexOf(id) < 0), mm);
   const gr = new Float32Array(32 * 4); for (let i = 0; i < 32; i++) { gr[i * 4] = gr[i * 4 + 1] = gr[i * 4 + 2] = i < 16 ? 100.3 : 100.6; gr[i * 4 + 3] = 255; }
   const gb = FX.run("gaussian", gr, 32, 1, { radius: 4 });
-  check("Gaussian Blur in 16 bits: an edge between 100.3 and 100.6 blurs into values between them (8 bits sees one flat 100 / 101 step)", gb[15 * 4] > 100.3 && gb[15 * 4] < 100.6 && Math.abs(gb[15 * 4] - Math.round(gb[15 * 4])) > 0.01 && B.ADJ_ALLOW.indexOf("gaussian") < 0, [gb[15 * 4], gb[16 * 4]]);
+  check("Gaussian Blur in 16 bits: an edge between 100.3 and 100.6 blurs into values between them (8 bits sees one flat 100 / 101 step)", gb[15 * 4] > 100.3 && gb[15 * 4] < 100.6 && Math.abs(gb[15 * 4] - Math.round(gb[15 * 4])) > 0.01 && B.ADJ_ALLOW === B.ALLOW, [gb[15 * 4], gb[16 * 4]]);
 
   /* ---- the 16-bit copy */
   const h16 = B.to16(new Uint8ClampedArray([0, 1, 128, 255]));
@@ -93,6 +106,24 @@ const deflate = async (b) => new Uint8Array(zlib.deflateSync(Buffer.from(b))), i
   const d8b = await B.decodePng(new Uint8Array(p8), inflate);
   check("decodePng: an 8-bit grey PNG too (x 257); isPng16 says no to it", !B.isPng16(new Uint8Array(p8)) && d8b.rgba16[0] === 128 * 257 && d8b.rgba16[3] === 65535);
 
+  /* ---- 3.60.0: TIFF */
+  const tf = await B.encodeTiff16(px, w, h, deflate, new Uint8Array([1, 2, 3, 4, 5, 6, 7]));
+  const tb = await B.decodeTiff(tf, inflate);
+  check("encodeTiff16 → decodeTiff: a little-endian Deflate TIFF, 16 bits RGBA, every value back, the ICC bytes kept", B.isTiff(tf) && tb.w === w && tb.h === h && tb.bits === 16 && tb.rgba16.every((v, i) => v === px[i]) && Array.from(tb.icc).join() === "1,2,3,4,5,6,7");
+  // a hand-made big-endian, uncompressed, 8-bit RGB TIFF with horizontal differencing (predictor 2)
+  const tw = 3, th = 2, rgb8 = [10, 20, 30, 40, 50, 60, 70, 80, 90, 5, 6, 7, 250, 0, 128, 1, 2, 3];
+  const diff = rgb8.slice(); for (let y = 0; y < th; y++) for (let x = tw - 1; x >= 1; x--) for (let c = 0; c < 3; c++) { const i = (y * tw + x) * 3 + c; diff[i] = (rgb8[i] - rgb8[i - 3]) & 255; }
+  const ents = [[256, 3, tw], [257, 3, th], [258, 3, 8], [259, 3, 1], [262, 3, 2], [273, 4, 0], [277, 3, 3], [278, 3, th], [279, 4, diff.length], [317, 3, 2]];
+  const be = Buffer.alloc(8 + 2 + ents.length * 12 + 4 + diff.length); be.write("MM", 0, "ascii"); be.writeUInt16BE(42, 2); be.writeUInt32BE(8, 4); be.writeUInt16BE(ents.length, 8);
+  const dOff = 8 + 2 + ents.length * 12 + 4;
+  ents.forEach(([tag, t, v], k) => { const e = 10 + k * 12; be.writeUInt16BE(tag, e); be.writeUInt16BE(t, e + 2); be.writeUInt32BE(1, e + 4); if (t === 3) be.writeUInt16BE(v, e + 8); else be.writeUInt32BE(tag === 273 ? dOff : v, e + 8); });
+  Buffer.from(diff).copy(be, dOff);
+  const t8 = await B.decodeTiff(new Uint8Array(be), inflate);
+  check("decodeTiff: big-endian, uncompressed, 8 bits RGB, predictor 2 (horizontal differencing) - the colours back (x 257), alpha 65535", t8.bits === 8 && rgb8.every((v, k) => t8.rgba16[Math.floor(k / 3) * 4 + (k % 3)] === v * 257) && t8.rgba16[3] === 65535, Array.from(t8.rgba16.slice(0, 8)));
+  let terr = null; try { await B.decodeTiff(new Uint8Array([73, 73, 42, 0, 8, 0, 0, 0, 1, 0, 2, 1, 3, 0, 1, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0]), inflate); } catch (e) { terr = e.message; }
+  try { await B.decodeTiff(new Uint8Array([73, 73, 42, 0, 8, 0, 0, 0, 3, 0, 0, 1, 3, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 1, 3, 0, 1, 0, 0, 0, 2, 0, 0, 0, 2, 1, 3, 0, 1, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0]), inflate); } catch (e) { terr = terr + " | " + e.message; }
+  check("decodeTiff: a kind it does not read (no size; 4-bit) says so instead of drawing garbage", /not read here.*\| .*not read here/.test(terr || ""), terr);
+
   /* ---- the wiring */
   const ie = read("ext/imageeditdock/imageedit.js"), ext = JSON.parse(read("ext/imageeditdock/ext.json")).scripts, src = read("ext/imageeditdock/pc16.js"), mode = read("ext/imageeditdock/pcmode.js"), docs = require(path.join(X, "pcdocs.js")), raw2 = read("ext/imageeditdock/pcraw.js");
   check("imageedit.js: E.after16 after fxCompute in all three places (dialog OK, no dialog / Ctrl+F, applyFilter) - before endPx, so undo holds the 16-bit result", (ie.match(/if \(E\.after16\) E\.after16\(L, which, f, [a-z]+, R, copy\);[^\n]*\n\s*const px = endPx/g) || []).length === 3);
@@ -101,6 +132,9 @@ const deflate = async (b) => new Uint8Array(zlib.deflateSync(Buffer.from(b))), i
   check("each document keeps its depth (pcdocs DOC_KEYS + blank 8) and undo takes it back (docExtras)", docs.DOC_KEYS.includes("bits") && docs.blank().bits === 8 && /docExtras = E\.docExtras \|\| \[\]\)\.push\(\{ snap: \(\) => \(\{ bits/.test(src));
   check("a 16-bit PNG opened through #ieFile is read here BEFORE pcicc (a capture listener on its parent), others go on as before", /host\.addEventListener\("change"/.test(src) && /isPng16\(bytes\)/.test(src) && /E\.icc\.openFile\(f, asLayer\)/.test(src));
   check("📷 Camera Raw: ☑ 16 bits/channel (default) develops 16 bits and opens a 16-bit document through E.b16", /id="raw16"/.test(raw2) && /opts\.bits = 16/.test(raw2) && /E\.b16\.openHi\(got\.rgba16/.test(raw2) && require(path.join(X, "pcraw.js")).DEFAULTS.bits16 === true);
+  const bgi = read("ext/imageeditdock/pcbgi.js");
+  check(".bgi keeps a 16-bit document: bits in <document>, layers16/<id>.png per pixel layer (written / read back through E.b16)", /bits: S\.bits === 16 \? 16 : 8/.test(bgi) && /r\.hi16 = put\(`layers16\/\$\{id\}\.png`/.test(bgi) && /E\.b16\.setHi\(L, d\.rgba16\)/.test(bgi));
+  check("File ▸ Export 16-bit TIFF… after the 16-bit PNG; #ieFile accepts .tif / .tiff and they are read here", /addCmd\("file\.exporttif16", "Export 16-bit TIFF…"/.test(src) && /\.tif", "\.tiff"/.test(src) && /isTiff\(bytes\)/.test(src));
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log("FAIL: crashed " + (e.stack || e)); process.exit(1); });

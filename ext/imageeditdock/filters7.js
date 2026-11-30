@@ -17,6 +17,10 @@
  */
 (function (root) {
   "use strict";
+  // 3.60.0 (16 bits, IMAGE-EDITOR-GAP Round 3 item 12 c): an output / copy of the same kind as the input - a Float32Array
+  // (a 16-bit document's pixels, pc16.js) stays float and unrounded; 8 bits exactly as before
+  const LIKE = (a) => (a instanceof Float32Array ? new Float32Array(a.length) : new Uint8ClampedArray(a.length));
+  const COPY = (a) => (a instanceof Float32Array ? Float32Array.from(a) : Uint8ClampedArray.from(a));
   const isNode = typeof module !== "undefined" && module.exports;
   const FX = isNode ? require("./filters.js") : root.IEFilters;
   const N = (id, label, min, max, step, def) => ({ id, label, type: "range", min, max, step, def });
@@ -44,7 +48,7 @@
   /** Lee's sigma filter: each pixel = the mean of its (2r+1)² neighbours within ±t of it (per channel) - noise and
    *  speckle go, edges stay */
   function sigmaFilter(s, w, h, r, t) {
-    const out = new Uint8ClampedArray(s.length);
+    const out = LIKE(s);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       for (let ch = 0; ch < 3; ch++) {
@@ -58,7 +62,7 @@
   }
   /** a 3 x 3 median per channel */
   function median3(s, w, h) {
-    const out = new Uint8ClampedArray(s.length), v = new Array(9);
+    const out = LIKE(s), v = new Array(9);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4;
       for (let ch = 0; ch < 3; ch++) {
@@ -94,14 +98,14 @@
 
   /* ---------------- the filters ---------------- */
   function jpegClean(s, w, h, p, ctx) {
-    const k = (+p.strength || 0) / 100, B = +p.block || 8, out = Uint8ClampedArray.from(s);
+    const k = (+p.strength || 0) / 100, B = +p.block || 8, out = COPY(s);
     if (!k) return out;
     deblock(out, w, h, B, 6 + 30 * k, Math.min(1, 0.4 + k), ctx && ctx.x, ctx && ctx.y);
     const sm = sigmaFilter(out, w, h, 1, 3 + 12 * k);                     // the speckle round edges
     for (let i = 0; i < out.length; i += 4) for (let ch = 0; ch < 3; ch++) out[i + ch] = out[i + ch] + (sm[i + ch] - out[i + ch]) * Math.min(1, k * 1.2);
     if (p.chroma) {                                                       // the colour at half size: smoothed where the brightness is alike
       const r = 2, Y = new Float32Array(w * h); for (let j = 0; j < w * h; j++) Y[j] = lum(out, j * 4);
-      const res = Uint8ClampedArray.from(out);
+      const res = COPY(out);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const j = y * w + x, i = j * 4, y0 = Y[j]; let cb = 0, cr = 0, n = 0;
         for (let dy = -r; dy <= r; dy++) { const yy = y + dy; if (yy < 0 || yy >= h) continue; for (let dx = -r; dx <= r; dx++) { const xx = x + dx; if (xx < 0 || xx >= w) continue; const jj = yy * w + xx; if (Math.abs(Y[jj] - y0) > 14) continue; const ii = jj * 4; cb += out[ii + 2] - Y[jj]; cr += out[ii] - Y[jj]; n++; } }
@@ -114,7 +118,7 @@
     return out;
   }
   function restore(s, w, h, p) {
-    let out = Uint8ClampedArray.from(s);
+    let out = COPY(s);
     const dust = (+p.dust || 0) / 100, fade = (+p.fade || 0) / 100, grain = (+p.grain || 0) / 100, sharp = (+p.sharpen || 0) / 100;
     if (dust > 0) {                                                       // specks / thin scratches: far from the median round them
       const med = median3(median3(out, w, h), w, h), thr = 70 - 50 * dust, bad = new Uint8Array(w * h);
@@ -140,7 +144,7 @@
   }
   function skinSmooth(s, w, h, p) {
     const blur = (+p.blur || 0) / 100, smooth = (+p.smoothness || 0) / 100, keep = (p.texture == null ? 25 : +p.texture) / 100;
-    const out = Uint8ClampedArray.from(s);
+    const out = COPY(s);
     if (!blur || !smooth) return out;
     const sm = sigmaFilter(s, w, h, Math.max(1, Math.round(1 + blur * 5)), 6 + 30 * smooth);
     for (let i = 0; i < out.length; i += 4) {

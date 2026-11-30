@@ -96,6 +96,15 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       let off = 0; for (let i = 0; i < d.rgba16.length; i++) if (d.rgba16[i] % 257) off++; return { exact: r.exact, why: r.why, off, status: document.getElementById("ieStatus").textContent }; });
     check("a layer it cannot composite in 16 bits yet (a blend mode): the PNG is the 8-bit picture, and the status says which layer", !tx.exact && tx.off === 0 && /not composited in 16 bits yet/.test(tx.status) && tx.why, tx);
     await ev(() => window.imageEditorInstance.E.undo()); await ev(() => window.imageEditorInstance.E.undo()); await ev(() => window.imageEditorInstance.E.undo());
+    /* ---- 3.60.0: Export 16-bit TIFF and open it again; a .bgi keeps the 16 bits */
+    const tif = await ev(async () => { const E = window.imageEditorInstance.E, r = await E.b16.exportTiff16("rt", false); let s = ""; for (const x of r.tif) s += String.fromCharCode(x); return { b64: btoa(s), exact: r.exact }; });
+    await p.setInputFiles("#ieFile", { name: "back.tif", mimeType: "image/tiff", buffer: Buffer.from(tif.b64, "base64") });
+    await p.waitForFunction(() => window.imageEditorInstance.E.S.name === "back.tif", null, { timeout: 15000 }); await p.waitForTimeout(300);
+    const tb = await stat();
+    check("File ▸ Export 16-bit TIFF then File ▸ Open it: a 16-bit document with the 16-bit values (512 in a row)", tif.exact && tb.bits === 16 && tb.c16 >= 500 && tb.w === 512, tb);
+    const bg = await ev(async () => { const E = window.imageEditorInstance.E, before = E.b16.hiOf(E.layer()).slice(), r = await E.bgi.toBytes(); await E.bgi.openBytes(r.bytes, "kept16.bgi");
+      const hi = E.b16.hiOf(E.layer()); let same = 0; for (let i = 0; i < hi.length; i++) if (hi[i] === before[i]) same++; return { bits: E.S.bits, same, n: hi.length, badge: (document.getElementById("pc16Badge") || {}).textContent }; });
+    check("Save Project (.bgi) and open it again: still 16 bits, every 16-bit value the same", bg.bits === 16 && bg.same === bg.n && /16-bit/.test(bg.badge), bg);
     /* ---- Image ▸ Mode ▸ 8 Bits/Channel and undo */
     await ev(() => window.imageEditorInstance.E.ui.run("mode.8bit")); const m8 = await stat();
     await ev(() => window.imageEditorInstance.E.undo()); const m16 = await stat();
