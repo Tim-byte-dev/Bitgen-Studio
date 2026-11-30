@@ -22,8 +22,26 @@
   const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
 
   /* ------------------------------ helpers ------------------------------ */
-  function lut(fn) { const t = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) t[i] = clamp(Math.round(fn(i))); return t; }
+  /* 3.58.0 (IMAGE-EDITOR-GAP Round 3 item 12, 16-bit editing): a Float32Array source (0..255 WITH fractions - a 16-bit
+     layer, pc16.js) goes through lut / applyLut / mapRGB / curves unrounded and comes back a Float32Array. A table keeps the
+     function it was made from (t.fn) so a fractional value is worked out exactly, not looked up; a table without one is
+     read between its entries. The 8-bit path is exactly as it was. */
+  const isF = (a) => a instanceof Float32Array;
+  function lut(fn) { const t = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) t[i] = clamp(Math.round(fn(i))); t.fn = fn; return t; }
+  function lutAt(t, v) {                     // a table at a fractional value: its function, else between two entries
+    if (t.fn) return clamp(t.fn(v));
+    const x = v <= 0 ? 0 : v >= 255 ? 255 : v, k = Math.floor(x), f = x - k;
+    return k >= 255 ? t[255] : t[k] * (1 - f) + t[k + 1] * f;
+  }
   function mapRGB(src, f) {                 // per-pixel RGB -> RGB, alpha kept
+    if (isF(src)) {
+      const out = new Float32Array(src.length);
+      for (let i = 0; i < src.length; i += 4) {
+        const r = f(src[i], src[i + 1], src[i + 2]);
+        out[i] = clamp(r[0]); out[i + 1] = clamp(r[1]); out[i + 2] = clamp(r[2]); out[i + 3] = src[i + 3];
+      }
+      return out;
+    }
     const out = new Uint8ClampedArray(src.length);
     for (let i = 0; i < src.length; i += 4) {
       const r = f(src[i], src[i + 1], src[i + 2]);
@@ -32,6 +50,11 @@
     return out;
   }
   function applyLut(src, lr, lg, lb) {
+    if (isF(src)) {
+      const out = new Float32Array(src.length), G = lg || lr, B = lb || lr;
+      for (let i = 0; i < src.length; i += 4) { out[i] = lutAt(lr, src[i]); out[i + 1] = lutAt(G, src[i + 1]); out[i + 2] = lutAt(B, src[i + 2]); out[i + 3] = src[i + 3]; }
+      return out;
+    }
     const out = new Uint8ClampedArray(src.length);
     for (let i = 0; i < src.length; i += 4) { out[i] = lr[src[i]]; out[i + 1] = (lg || lr)[src[i + 1]]; out[i + 2] = (lb || lr)[src[i + 2]]; out[i + 3] = src[i + 3]; }
     return out;
@@ -372,6 +395,7 @@
         const c = p.curve || {}, L = curveLut(c.rgb), lr = curveLut(c.r), lg = curveLut(c.g), lb = curveLut(c.b);
         const R = new Uint8ClampedArray(256), G = new Uint8ClampedArray(256), B = new Uint8ClampedArray(256);
         for (let i = 0; i < 256; i++) { R[i] = L[lr[i]]; G[i] = L[lg[i]]; B[i] = L[lb[i]]; }
+        R.fn = (v) => L.fn(lr.fn(v)); G.fn = (v) => L.fn(lg.fn(v)); B.fn = (v) => L.fn(lb.fn(v));   // 3.58.0: 16 bits - the curves themselves
         return applyLut(s, R, G, B);
       } },
     { id: "photofilter", group: "Adjustments", name: "Photo Filter", params: [COL("color", "Filter colour", "#ec8a00"), N("density", "Density (%)", 1, 100, 1, 25), CHK("preserve", "Preserve luminosity", true)],
@@ -627,7 +651,7 @@
     const P = (Array.isArray(pts) && pts.length >= 2 ? pts : [[0, 0], [255, 255]]).map((q) => [Math.max(0, Math.min(255, +q[0] || 0)), Math.max(0, Math.min(255, +q[1] || 0))])
       .sort((a, b) => a[0] - b[0]).filter((q, i, a) => i === 0 || q[0] > a[i - 1][0]);
     const out = new Uint8ClampedArray(256), n = P.length;
-    if (n === 1) { out.fill(P[0][1]); return out; }
+    if (n === 1) { out.fill(P[0][1]); out.fn = () => P[0][1]; return out; }
     const d = [], m = new Array(n).fill(0);
     for (let i = 0; i < n - 1; i++) d.push((P[i + 1][1] - P[i][1]) / (P[i + 1][0] - P[i][0]));
     m[0] = d[0]; m[n - 1] = d[n - 2];
@@ -644,6 +668,13 @@
       const h = P[i + 1][0] - P[i][0], t = (x - P[i][0]) / h, t2 = t * t, t3 = t2 * t;
       out[x] = Math.round((2 * t3 - 3 * t2 + 1) * P[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * P[i + 1][1] + (t3 - t2) * h * m[i + 1]);
     }
+    out.fn = (x) => {                         // 3.58.0: the same curve at a fractional input (16 bits), not rounded
+      if (x <= P[0][0]) return P[0][1];
+      if (x >= P[n - 1][0]) return P[n - 1][1];
+      let i = 0; while (x > P[i + 1][0]) i++;
+      const h = P[i + 1][0] - P[i][0], t = (x - P[i][0]) / h, t2 = t * t, t3 = t2 * t;
+      return clamp((2 * t3 - 3 * t2 + 1) * P[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * P[i + 1][1] + (t3 - t2) * h * m[i + 1]);
+    };
     return out;
   }
   /** out(x, y) = src at f(x, y) (bilinear) - the distort filters */
@@ -682,7 +713,7 @@
     return orig;
   }
 
-  const api = { FILTERS, byId, defaults, pad, run, blend, gaussian, rgb2hsl, hsl2rgb, curveLut, hex3, swirlFall, offsetOf, gaussPlanes };
+  const api = { FILTERS, byId, defaults, pad, run, blend, gaussian, rgb2hsl, hsl2rgb, curveLut, hex3, swirlFall, offsetOf, gaussPlanes, lut, lutAt, applyLut, mapRGB };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.IEFilters = api;
 })(typeof window !== "undefined" ? window : globalThis);

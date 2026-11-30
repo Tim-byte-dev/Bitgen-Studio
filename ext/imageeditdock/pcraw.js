@@ -11,8 +11,8 @@
  *   Highlights      recovery: Clip, Blend, Rebuild, Rebuild strongly; ☑ Soft highlights (they roll off instead of clipping)
  *   Noise           Off / Light / Full (LibRaw's FBDD); Detail = the demosaic (AHD, DCB, DHT, AAHD, VNG, PPG, Linear)
  *   Colour space    the working space (Edit ▸ Color Settings) by default - the document gets that profile
- * Open develops the whole file with the preview's own brightness (what you saw is what opens) - 8 bits for now (16-bit
- * editing is Round 3 item 12). The work is LibRaw's, on this computer, in the 📷 RAW files add-on (lib/rawAddon.js) - it
+ * Open develops the whole file with the preview's own brightness (what you saw is what opens) - ☑ 16 bits/channel (3.58.0,
+ * the default) opens a 16-bit document (pc16.js); unticked, 8 bits. Placed as a layer: 16 bits when the document is. The work is LibRaw's, on this computer, in the 📷 RAW files add-on (lib/rawAddon.js) - it
  * downloads the first time (the Download / Cancel box), nothing before. The waiting pill shows while it reads / develops.
  * Pure (Node: scripts/test-ie35700.js): RAW_EXT, isRaw, WB_PRESETS, DEFAULTS, optsFor(o, preview), presetOf(kelvin, tint),
  * shutterText(s), metaLine(info).
@@ -26,7 +26,7 @@
   // [id, label, kelvin, tint] - the named lights are a temperature + tint
   const WB_PRESETS = [["shot", "As shot"], ["auto", "Auto"], ["daylight", "Daylight", 5500, 10], ["cloudy", "Cloudy", 6500, 10], ["shade", "Shade", 7500, 10],
     ["tungsten", "Tungsten", 2850, 0], ["fluorescent", "Fluorescent", 3800, 21], ["flash", "Flash", 5500, 0], ["custom", "Custom"]];
-  const DEFAULTS = { wb: "shot", kelvin: 5500, tint: 0, ev: 0, auto: true, soft: true, highlights: "blend", noise: "off", demosaic: "ahd", space: "" };
+  const DEFAULTS = { wb: "shot", kelvin: 5500, tint: 0, ev: 0, auto: true, soft: true, highlights: "blend", noise: "off", demosaic: "ahd", space: "", bits16: true };
   const HIGHLIGHTS = [["clip", "Clip"], ["blend", "Blend"], ["rebuild", "Rebuild"], ["strong", "Rebuild strongly"]];
   const NOISE = [["off", "Off"], ["light", "Light"], ["full", "Full"]];
   const DEMOSAIC = [["ahd", "AHD (default)"], ["dcb", "DCB (fine detail)"], ["dht", "DHT"], ["aahd", "AAHD"], ["vng", "VNG"], ["ppg", "PPG (fast)"], ["linear", "Linear (fastest)"]];
@@ -108,6 +108,10 @@
     async function developTo(opts) {
       const r = await post("/api/imageedit/raw/develop", { id: st.id, opts }, true);
       let meta = {}; try { meta = JSON.parse(r.headers.get("X-Raw-Meta") || "{}"); } catch (e) { meta = {}; }
+      if (opts.bits === 16 && E.b16) {                         // 3.58.0: 16 bits kept - read here, the browser would round them
+        const d = await E.b16.decodePng(new Uint8Array(await r.arrayBuffer()));
+        return { rgba16: d.rgba16, w: d.w, h: d.h, meta };
+      }
       const bmp = await win.createImageBitmap(await r.blob(), { colorSpaceConversion: "none" });
       const c = doc.createElement("canvas"); c.width = bmp.width; c.height = bmp.height; ctx(c).drawImage(bmp, 0, 0);
       return { canvas: c, meta };
@@ -136,11 +140,20 @@
     async function apply() {
       if (!st) return null;
       const s = st, opts = optsFor(s.o, 0, s.gain);
+      if (s.o.bits16 !== false && E.b16 && (!s.asLayer || E.b16.on())) opts.bits = 16;      // 3.58.0: a 16-bit document
       let got;
       try { got = await busy("📷 Developing " + s.name, () => developTo(opts)); } catch (e) { setNote("📷 " + e.message, true); say("📷 " + e.message); return null; }
       if (st !== s) return null;
       store.set("last", Object.assign({}, s.o, { spaceFor: working() }));
       const nm = s.name.replace(/\.[a-z0-9]+$/i, ""), space = opts.space;
+      if (got.rgba16) {
+        E.b16.openHi(got.rgba16, got.w, got.h, s.asLayer ? nm : s.name, s.asLayer);
+        if (!s.asLayer && E.icc && E.icc.setProfile && E.icc.spaceOf) E.icc.setProfile(E.icc.spaceOf(space));
+        if (E.renderLayers) E.renderLayers();
+        say(`📷 ${s.name} developed: ${got.w} × ${got.h}, 16 bits per channel, ${(SPACES.find((x) => x[0] === space) || SPACES[0])[1]}`);
+        close();
+        return got;
+      }
       if (s.asLayer) {
         E.addImageLayer(got.canvas, nm);
         say(`📷 ${s.name} placed as a layer (${got.canvas.width} × ${got.canvas.height})`);
@@ -186,7 +199,7 @@
       const q = (id) => el.querySelector("#" + id), o = st.o;
       q("rawWb").value = o.wb; q("rawK").value = o.kelvin; q("rawKV").textContent = o.kelvin + " K"; q("rawT").value = o.tint; q("rawTV").textContent = (o.tint > 0 ? "+" : "") + o.tint;
       q("rawEv").value = o.ev; q("rawEvV").textContent = (o.ev > 0 ? "+" : "") + (+o.ev).toFixed(2) + " EV";
-      q("rawAuto").checked = o.auto !== false; q("rawSoft").checked = o.soft !== false;
+      q("rawAuto").checked = o.auto !== false; q("rawSoft").checked = o.soft !== false; q("raw16").checked = o.bits16 !== false && !!E.b16; q("raw16").disabled = !E.b16 || (st.asLayer && !E.b16.on());
       q("rawHi").value = o.highlights; q("rawNr").value = o.noise; q("rawDm").value = o.demosaic; q("rawSp").value = o.space;
       const auto = o.wb === "auto"; q("rawK").disabled = auto; q("rawT").disabled = auto;
       q("rawPick").classList.toggle("on", !!st.picking);
@@ -209,11 +222,12 @@
           <label><input type="checkbox" id="rawAuto"> Auto brightness (the brightest 1 % at white)</label>
           ${row("Highlight recovery", sel("rawHi", HIGHLIGHTS, "Blown highlights: clipped, blended, or rebuilt from the channels that still have detail"))}
           <label><input type="checkbox" id="rawSoft"> Soft highlights (roll off, do not clip)</label>
+          <label title="The document keeps 16 bits per channel (Image ▸ Mode) - grading it hard leaves no steps"><input type="checkbox" id="raw16"> 16 bits/channel</label>
           ${row("Noise reduction", sel("rawNr", NOISE))}
           ${row("Detail (demosaic)", sel("rawDm", DEMOSAIC, "How the camera's colour mosaic becomes full colour"))}
           ${row("Colour space", sel("rawSp", SPACES, "The document's profile - the working space (Edit ▸ Color Settings) unless you pick another"))}
           <div id="rawNote" style="min-height:1.2em;color:var(--pc-dim,#999)">Developing…</div>
-          <div style="color:var(--pc-dim,#999)">LibRaw on this computer. Opens with 8 bits per channel; then everything in the editor works on it (Filter ▸ Develop for more).</div>
+          <div style="color:var(--pc-dim,#999)">LibRaw on this computer. Then everything in the editor works on it (Filter ▸ Develop for more).</div>
           <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:4px"><button type="button" id="rawOk">${st.asLayer ? "Place as Layer" : "Open"}</button><button type="button" id="rawX">Cancel</button></div>
         </div>`;
       doc.body.appendChild(el);
@@ -229,6 +243,7 @@
       q("rawEv").oninput = () => { st.o.ev = +q("rawEv").value; sync(); later(); };
       q("rawAuto").onchange = () => set({ auto: q("rawAuto").checked });
       q("rawSoft").onchange = () => set({ soft: q("rawSoft").checked });
+      q("raw16").onchange = () => { st.o.bits16 = q("raw16").checked; };        // only Open uses it - no new preview
       q("rawHi").onchange = () => set({ highlights: q("rawHi").value });
       q("rawNr").onchange = () => set({ noise: q("rawNr").value });
       q("rawDm").onchange = () => set({ demosaic: q("rawDm").value });

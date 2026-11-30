@@ -180,7 +180,9 @@
     const G = p.grade, gradeOn = G && (G.sh.s || G.mid.s || G.hi.s || G.sh.l || G.mid.l || G.hi.l);
     const tint = (hh, ss) => { const a = hh * Math.PI / 180; return [Math.cos(a) * ss, Math.cos(a - 2.094) * ss, Math.cos(a + 2.094) * ss]; };
     const tS = gradeOn ? tint(G.sh.h, G.sh.s / 100 * 0.25) : null, tM = gradeOn ? tint(G.mid.h, G.mid.s / 100 * 0.2) : null, tH = gradeOn ? tint(G.hi.h, G.hi.s / 100 * 0.25) : null;
-    const out = new Uint8ClampedArray(src.length);
+    const F32 = src instanceof Float32Array;                       // 3.58.0: 16 bits (pc16.js) - the tone curve read between its steps
+    const out = F32 ? new Float32Array(src.length) : new Uint8ClampedArray(src.length);
+    const tl = (x) => { const t = c01(x) * 1023, k = Math.floor(t), f = t - k; return k >= 1023 ? T[1023] : T[k] * (1 - f) + T[k + 1] * f; };
     for (let i = 0; i < n; i++) {
       const o = i * 4; let r = src[o] / 255, g = src[o + 1] / 255, b = src[o + 2] / 255;
       // white balance + exposure in (roughly) linear light
@@ -192,7 +194,7 @@
       if (p.dehaze) { const k = p.dehaze / 100, base = Lb[i], mn = Math.min(r, g, b) * 0.5 + base * 0.5, A = k * 0.35 * mn; r = (r - A) / (1 - A * 0.9); g = (g - A) / (1 - A * 0.9); b = (b - A) / (1 - A * 0.9); }
       // the tone curve on each channel (as film does: contrast also adds a little colour)
       const L0 = c01(luma(r, g, b));
-      if (toneOn) { r = T[Math.round(c01(r) * 1023)]; g = T[Math.round(c01(g) * 1023)]; b = T[Math.round(c01(b) * 1023)]; }
+      if (toneOn) { if (F32) { r = tl(r); g = tl(g); b = tl(b); } else { r = T[Math.round(c01(r) * 1023)]; g = T[Math.round(c01(g) * 1023)]; b = T[Math.round(c01(b) * 1023)]; } }
       const L1 = c01(luma(r, g, b));
       // clarity / texture: local contrast, midtones mostly
       if (Lb && p.clarity) { const d = (L0 - Lb[i]) * p.clarity / 100 * 1.2 * (1 - Math.abs(L1 - 0.5) * 1.2); r += d; g += d; b += d; }

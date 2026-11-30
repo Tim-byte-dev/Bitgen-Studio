@@ -24,6 +24,8 @@ route), overall ~85 %.
 **Update (3.55.0):** Rounds 1 and 2 are done - every 2025-26 AI row is ✅ except Rotate Object in 3D (Round 3, item 13).
 What is left is the engine (Round 3: ICC profiles, RAW, 16-bit, Vanishing Point, variable fonts) and automation (Round 4).
 **Update (3.57.0):** Round 3 items 10 (colour management, 3.56.0) and 11 (RAW files) are ✅; item 12 (16-bit editing) is next.
+**Update (3.58.0):** item 12 stage (a)+(b) ✅ - 16-bit documents, the colour adjustments in 16 bits, 16-bit PNG in / out;
+stage (c) the filters and (d) painting are next.
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.
@@ -33,7 +35,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Photoshop | bitGen now | | Size |
 |---|---|---|---|
 | **Engine** | | | |
-| 16-bit / 32-bit per channel editing (HDR, smooth gradients after heavy grading) | 8 bits only - the browser canvas (pcmode.js says so) | ❌ | L |
+| 16-bit / 32-bit per channel editing (HDR, smooth gradients after heavy grading) | 🟡 **3.58.0** Image ▸ Mode ▸ 16 Bits/Channel: a 16-bit copy per pixel layer; 14 colour adjustments (Levels, Curves, Exposure, Light …) in 16 bits, as commands and as adjustment layers in the export; undo keeps 16 bits; 16-bit PNG in / out, RAW in 16 bits. Not yet: the other filters, painting, 16-bit .bgi / PSD / TIFF, 32-bit | 🟡 | L |
 | RAW files (Camera Raw: CR3, NEF, ARW, DNG …) | ✅ **3.57.0** File ▸ Open takes 39 RAW kinds → 📷 Camera Raw (LibRaw through rawpy, an optional download): white balance as shot / auto / named lights / temperature + tint / 🎯 a grey picked, exposure + auto brightness, highlight recovery + soft highlights, noise, demosaic, into the working space; opens 8-bit until item 12 | ✅ | M |
 | Colour management: embedded ICC profiles, Assign / Convert to Profile; OCIO 2.5 + ACES 2.0 (27.x) | ✅ **3.56.0** Color Settings (5 working spaces), embedded profiles read (PNG / JPEG / WebP) + written on export, Assign / Convert, correct on screen; ACES stays on the timeline (3.41.0) | ✅ | M |
 | **AI (2025-26)** | | | |
@@ -103,6 +105,10 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
     write 16-bit PNGs for item 12).
 12. 16-bit editing: a float / 16-bit buffer per layer (WebGL2), adjustments and filters in 16 bits, 8-bit display;
     16-bit PNG / TIFF / PSD in and out. The largest single item - it touches every filter; staged per tool family.
+    ✅ (3.58.0) stages (a) + (b): the 16-bit copy beside each pixel layer's canvas (pc16.js - reconciled pixel by pixel
+    with 8-bit work, its own undo history by fingerprint), all 14 per-pixel colour adjustments in 16 bits (filters.js
+    float paths), 16-bit composite of pixel + adjustment layers, 16-bit PNG in / out, RAW in 16 bits. Next: (c) the
+    filters (blurs, sharpen, noise …), (d) painting, then 16-bit TIFF / PSD / .bgi.
 13. Vanishing Point; variable fonts; Rotate Object (the picture → 3D route, rendered back as a layer).
 
 **Round 4 - automation (M, about 3 releases)**

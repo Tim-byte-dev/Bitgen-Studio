@@ -6370,8 +6370,7 @@ saved in the document's .bgi file.
   - **File ▸ Export As ▸ TIFF (CMYK, for print)** writes the four inks for a print shop. The Info panel's C M Y K
     readout uses the same model.
 - **RGB Color** goes back to full colour. The look of the mode you leave is kept in the pixels.
-- **8 Bits/Channel** is the only depth here, because the browser's canvas holds 8 bits per channel. There are no
-  16- or 32-bit documents.
+- **8 Bits/Channel** / **16 Bits/Channel** (3.58.0) - see *16 bits per channel* below. There are no 32-bit documents.
 
 **View ▸ Proof Setup…** picks the press to simulate (paper, black generation, total ink), whether to simulate the
 paper colour, and the gamut warning's limit and colour. These only change what you see on screen:
@@ -10787,6 +10786,28 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - 16 bits per channel (3.58.0)
+
+**Image ▸ Mode ▸ 16 Bits/Channel** makes the document keep 65,536 levels per channel instead of 256, so hard grading
+leaves no steps (banding) in skies and gradients. The status line shows **16-bit**. **8 Bits/Channel** goes back; Ctrl+Z
+takes the change back. Each open document has its own depth; a new one starts at 8 bits.
+- **What works in 16 bits now**: Image ▸ Adjustments ▸ Levels, Curves, Exposure, Light, Brightness / Contrast,
+  Hue / Saturation, Color Balance, Vibrance, Black & White, Sepia, Photo Filter, Invert, Posterize and Threshold - from the
+  menu, Ctrl+F, the Assistant or an Action, inside a selection too - and the same kinds as **adjustment layers** in the
+  16-bit export.
+- **Everything else** (painting, the other filters, the ✨ AI, text …) still works in 8 bits on what you see; the 16-bit
+  pixels take those changes where they changed something, so nothing is ever out of step - those pixels just lose the
+  extra levels.
+- **Undo / redo** bring back the exact 16-bit values of a 16-bit step.
+- **File ▸ Open** a 16-bit PNG: it opens as a 16-bit document with its 16-bit values (and its colour profile).
+  **📷 Camera Raw** opens a RAW file in 16 bits (☑ 16 bits/channel, the default).
+- **File ▸ Export 16-bit PNG…**: the picture with 16 bits per channel (and the colour profile). Pixel layers, opacity,
+  layer masks and the colour adjustment layers above are put together in 16 bits; a document with a layer that cannot be
+  yet (a group, a clipping mask, layer styles, a blend mode, text or shapes) is exported from the 8-bit picture - the
+  status line names the layer, so you can merge it first.
+- Still to come: the other filters and painting in 16 bits, and 16-bit .bgi / PSD / TIFF (they save 8 bits for now).
+  The screen always shows 8 bits.
+
 ## 🖼 Image editor - 📷 camera RAW files (3.57.0)
 
 **File ▸ Open…** takes the RAW files cameras save - CR2, CR3, NEF, ARW, DNG, RAF, ORF, RW2, PEF, SRW, 3FR, IIQ and the rest
@@ -10811,8 +10832,8 @@ computer) - ⬇ Download, then the file opens; Cancel leaves it. It is also in S
 - **Colour space**: the working space (Edit ▸ Color Settings) unless you pick another - the document gets that profile,
   and a wide space's preview is shown as sRGB on screen.
 - **Open** (or **Place as Layer**) develops the whole file with the preview's own brightness - what you saw is what opens.
-  It opens with 8 bits per channel (16-bit editing is still to come); Filter ▸ Develop and everything else in the editor
-  work on it. The settings are kept for the next RAW file (a white balance you picked is not - each photo starts As shot).
+  **☑ 16 bits/channel** (3.58.0, the default) opens it as a 16-bit document; unticked, 8 bits. Filter ▸ Develop and
+  everything else in the editor work on it. The settings are kept for the next RAW file (a white balance you picked is not - each photo starts As shot).
 - **Cancel** (or Esc) closes it; the copy the app kept while the dialog was open is removed.
 
 ## 🖼 Image editor - colour management (3.56.0)

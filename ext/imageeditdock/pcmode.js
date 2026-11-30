@@ -361,7 +361,7 @@
     C("mode.rgb", "RGB Color", "", toRGB, { enabled: docOpen, checked: () => !S.imgMode || S.imgMode === "rgb" });
     C("mode.cmyk", "CMYK Color…", "", dlgCmyk, { enabled: docOpen, checked: () => S.imgMode === "cmyk" });
     C("mode.table", "Color Table…", "", dlgTable, { enabled: () => S.imgMode === "indexed" });
-    C("mode.8bit", "8 Bits/Channel", "", () => say("8 bits per channel is the only depth here (the browser's canvas)"), { checked: () => true });
+    C("mode.8bit", "8 Bits/Channel", "", () => (E.b16 ? E.b16.set(8) : say("8 bits per channel")), { checked: () => S.bits !== 16 });   // 3.58.0: 16 Bits/Channel beside it (pc16.js)
     const IM = E.ui.MENUS.find(([n]) => n === "Image");
     if (IM) IM[1].unshift({ label: "Mode", items: ["mode.bitmap", "mode.gray", "mode.duotone", "mode.indexed", "mode.rgb", "mode.cmyk", E.ui.sep, "mode.table", E.ui.sep, "mode.8bit"] }, E.ui.sep);
     C("view.proofsetup", "Proof Setup…", "", dlgProof, {}, ["View", "view.maskov", true]);

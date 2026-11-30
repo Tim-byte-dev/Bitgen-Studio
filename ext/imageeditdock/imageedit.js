@@ -2346,6 +2346,7 @@
       const copy = beginPx(L, which);
       if (again || !f.params.length) {                                  // no dialog: straight on
         const R = fxCompute(f, params, copy, tgt);
+        if (E.after16) E.after16(L, which, f, params, R, copy);                   // 3.58.0: a 16-bit document - pc16.js
         const px = endPx(L, copy, R, f.name, which); if (px) push(px);
         fxLast = { id, params }; refresh(); renderLayersPanel();
         if (E.onFilterDone) E.onFilterDone(id, D.clone(params));                 // 2.427.0: Actions record it
@@ -2414,6 +2415,7 @@
         if (done) return; done = true; clearTimeout(timer);
         heavy("Applying " + f.name, () => {                                     // 3.51.0: a big picture - the pill first
           const R = fxCompute(f, params, copy, tgt);
+          if (E.after16) E.after16(L, which, f, params, R, copy);                 // 3.58.0: a 16-bit document - pc16.js
           const px = endPx(L, copy, R, f.name, which); if (px) push(px);
           fxLast = { id, params: D.clone(params) }; store.set("fx." + id, params);
           dlg.remove(); fxDlg = null; refresh(); renderLayersPanel();
@@ -2439,7 +2441,8 @@
       const f = FX.byId(id), L = layer();
       if (!f || !S.w || !L || !canPaint(L)) return false;
       const which = whichOf(L), tgt = target(L), copy = beginPx(L, which);
-      const R = fxCompute(f, Object.assign(FX.defaults(f), params || {}), copy, tgt);
+      const full = Object.assign(FX.defaults(f), params || {}), R = fxCompute(f, full, copy, tgt);
+      if (E.after16) E.after16(L, which, f, full, R, copy);                       // 3.58.0: a 16-bit document - pc16.js
       const px = endPx(L, copy, R, label || f.name, which); if (px) push(px);
       refresh(); renderLayersPanel(); say((label || f.name) + " applied");
       return true;
@@ -3169,6 +3172,7 @@
     if (win.PCAssist && win.PCAssist.install) win.PCAssist.install(E);         // 3.55.0: ✨ the editor assistant + ✏ visual markup (after the quick bar - its ✨ ask box goes on it)
     if (win.PCIcc && win.PCIcc.install) win.PCIcc.install(E);             // 3.56.0: colour management - profiles, Assign / Convert, embedded ICC (after pcmode / pcfileplus: it wraps their hooks)
     if (win.PCRaw && win.PCRaw.install) win.PCRaw.install(E);             // 3.57.0: 📷 camera RAW files - File ▸ Open takes them, 📷 Camera Raw develops them (after pcicc: the colour space)
+    if (win.PC16 && win.PC16.install) win.PC16.install(E);               // 3.58.0: 16 bits per channel - Image ▸ Mode, 16-bit adjustments, 16-bit PNG in / out (after pcicc / pcmode / pcraw)
     if (win.PCCardSheet && win.PCCardSheet.install) win.PCCardSheet.install(E);   // 2.884.0: 📇 File ▸ Business Card Sheet… - cards many-up with cut marks as a PDF (pccardsheet.js)
     if (win.PCUELive && win.PCUELive.placeFirst) win.PCUELive.placeFirst(E);
 
