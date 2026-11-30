@@ -121,6 +121,9 @@
     if (typeof v === "boolean") return v ? 1 : 0;
     const s = String(v).trim().replace(/,/g, ""), n = Number(s.replace(/^\$/, "").replace(/%$/, ""));
     if (s !== "" && !isNaN(n)) return /%$/.test(s) ? n / 100 : n;
+    // 3.41.1: text that reads as a date / time / fraction counts as its number in sums, as in Excel ("05-Dec-26" + 7)
+    const p = parseInput(String(v).trim());
+    if (typeof p.value === "number") return p.value;
     throw ERR("#VALUE!");
   }
   const str = (v) => { if (isErr(v)) throw v; if (v == null) return ""; if (typeof v === "boolean") return v ? "TRUE" : "FALSE"; if (typeof v === "number") return fmtGeneral(v); return String(v); };
@@ -197,7 +200,10 @@
     RIGHT: ([x, n]) => { const s = str(x), k = n == null ? 1 : Math.max(0, num(n)); return k ? s.slice(-k) : ""; },
     MID: ([x, st, n]) => { const a = num(st); if (a < 1) throw ERR("#VALUE!"); return str(x).substr(a - 1, Math.max(0, num(n))); },
     CONCAT: (a) => flat(a).map(({ v }) => str(v)).join(""),
-    TEXT: ([x, f]) => (SF() ? SF().render(typeof x === "string" && isNaN(Number(x)) ? x : num(x), str(f)).text : textFmt(num(x), str(f))),
+    TEXT: ([x, f]) => {                                  // 3.41.1: date text is formatted as the date (TEXT("5/12/2026", "dd-mmm-yy"))
+      if (typeof x === "string" && isNaN(Number(x))) { const p = parseInput(x.trim()); x = typeof p.value === "number" ? p.value : x; }
+      return SF() ? SF().render(typeof x === "string" && isNaN(Number(x)) ? x : num(x), str(f)).text : textFmt(num(x), str(f));
+    },
     VALUE: ([x]) => num(x),
     TODAY: () => { const d = new Date(); return serialOf(d.getFullYear(), d.getMonth() + 1, d.getDate()); },
     NOW: () => { const d = new Date(); return serialOf(d.getFullYear(), d.getMonth() + 1, d.getDate()) + (d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()) / 86400; },
@@ -555,6 +561,36 @@
   }
 
   /* ================================ typed entries + formats ================================ */
+  /** 3.41.1: the ways of writing a date Excel reads (day first, as in Australia), with a time after it or not:
+      5/12/2026, 5-12-2026, 5.12.2026, 5/12/26, 5-Dec-26, 05-Dec-2026, 5 Dec 2026, 5-Dec (this year), Dec 5, 2026,
+      December 5 2026, Dec-26 / Dec 2026 (the 1st), 5/12/2026 14:30 ... A two-digit year is 2000-2029 below 30, else the
+      1900s (Excel's rule). -> {value: serial, fmt} or null (a day the month does not have - 31/2, 12/31 - is not a date) */
+  const MON_N = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+  const MONTHS_L = "january february march april may june july august september october november december".split(" ");
+  function monOf(w) { const k = String(w).toLowerCase(); return MON_N[k] || (MONTHS_L.indexOf(k) + 1); }
+  function yearOf(y) { const n = +y; return y.length <= 2 ? (n < 30 ? 2000 + n : 1900 + n) : n; }
+  function dateText(t) {
+    let rest = t, time = null, m;
+    if ((m = /^(.*?)[ T]+([0-9]{1,2}):([0-5][0-9])(?::([0-5][0-9]))?\s*(am|pm)?$/i.exec(t)) && /[0-9]/.test(m[1]) && /[a-z\/.\-]/i.test(m[1])) {
+      let h = +m[2]; const ap = (m[5] || "").toLowerCase();
+      if (ap) { if (h < 1 || h > 12) return null; h = (h % 12) + (ap === "pm" ? 12 : 0); } else if (h > 23) return null;
+      time = (h * 3600 + +m[3] * 60 + +(m[4] || 0)) / 86400; rest = m[1].trim();
+    }
+    let y, mo, d, fmt;
+    if ((m = /^([0-9]{1,2})[\s\-\/]+([a-z]{3,9})\.?(?:[\s\-\/,]+([0-9]{2}|[0-9]{4}))?$/i.exec(rest)) && monOf(m[2])) {   // 5-Dec-26, 5 Dec 2026, 5-Dec
+      d = +m[1]; mo = monOf(m[2]); y = m[3] ? yearOf(m[3]) : new Date().getFullYear();
+      fmt = !m[3] ? "d-mmm" : m[3].length === 2 ? "d-mmm-yy" : "d mmm yyyy";
+    } else if ((m = /^([a-z]{3,9})\.?\s+([0-9]{1,2})(?:st|nd|rd|th)?,?\s+([0-9]{4})$/i.exec(rest)) && monOf(m[1])) {    // Dec 5, 2026
+      mo = monOf(m[1]); d = +m[2]; y = +m[3]; fmt = "d mmm yyyy";
+    } else if ((m = /^([a-z]{3,9})[\s\-\/]+([0-9]{2}|[0-9]{4})$/i.exec(rest)) && monOf(m[1])) {                      // Dec-26, Dec 2026 = the 1st
+      mo = monOf(m[1]); d = 1; y = yearOf(m[2]); fmt = "mmm-yy";
+    } else if ((m = /^([0-9]{1,2})([\/\-.])([0-9]{1,2})\2([0-9]{2}|[0-9]{4})$/.exec(rest))) {                          // 5/12/2026, 5/12/26, 5-12-2026, 5.12.2026
+      d = +m[1]; mo = +m[3]; y = yearOf(m[4]); fmt = m[4].length === 2 ? "d/mm/yy" : "d/mm/yyyy";
+    } else return null;
+    if (mo < 1 || mo > 12 || d < 1 || d > new Date(Date.UTC(y, mo, 0)).getUTCDate()) return null;
+    const v = serialOf(y, mo, d);
+    return time == null ? { value: v, fmt } : { value: v + time, fmt: fmt + " h:mm" + (m && /:[0-9]{2}:[0-9]{2}/.test(t) ? ":ss" : "") };
+  }
   function parseInput(text) {
     const s = String(text == null ? "" : text);
     if (s === "") return { value: "" };
@@ -568,7 +604,7 @@
     if ((m = /^(-?[0-9][0-9,]*\.?[0-9]*|-?\.[0-9]+)%$/.exec(t))) return { value: Number(m[1].replace(/,/g, "")) / 100, fmt: /\./.test(m[1]) ? "0.00%" : "0%" };
     if (/^-?([0-9]{1,3}(,[0-9]{3})+|[0-9]+)?(\.[0-9]+)?([eE][+-]?[0-9]+)?$/.test(t) && /[0-9]/.test(t)) return /[eE]/.test(t) ? { value: Number(t.replace(/,/g, "")), fmt: "0.00E+00" } : /,/.test(t) ? { value: Number(t.replace(/,/g, "")), fmt: /\./.test(t) ? "#,##0.00" : "#,##0" } : { value: Number(t) };
     if ((m = /^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})$/.exec(t))) return { value: serialOf(+m[1], +m[2], +m[3]), fmt: "yyyy-mm-dd" };
-    if ((m = /^([0-9]{1,2})\/([0-9]{1,2})\/([0-9]{4})$/.exec(t))) return { value: serialOf(+m[3], +m[2], +m[1]), fmt: "d/mm/yyyy" };   // d/m/yyyy (Australia)
+    { const d = dateText(t); if (d) return d; }                       // 3.41.1: 5/12/2026, 05-Dec-26, 5 Dec 2026, Dec 5, 2026, 5/12/26, Dec-26 ...
     if ((m = /^([0-9]{1,2}):([0-5][0-9])(?::([0-5][0-9]))?\s*(am|pm|a|p)?$/i.exec(t))) {   // 9:30 / 21:15:00 / 9:30 pm
       let h = +m[1]; const ap = (m[4] || "").toLowerCase();
       if (ap && (h < 1 || h > 12)) return { value: s };

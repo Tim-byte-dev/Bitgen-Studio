@@ -10779,6 +10779,14 @@ one month), and **=B1-A1** the days between two dates. The new functions work as
   period), FV, PV, NPER, RATE, NPV, IRR.
 Not yet: array constants like {1,2,3} in a formula (use a range of cells).
 
+**Dates written as text** (3.41.1) work as dates, as in Excel - day first: 5/12/2026, 5/12/26, 5-12-2026, 5.12.2026,
+05-Dec-26, 5 Dec 2026, 5 December 2026, Dec 5, 2026, 5-Dec (this year), Dec-26 (the 1st), and any of them with a time
+(5/12/2026 14:30, 5-Dec-26 9:15 pm). Typed into a cell they become a date; inside a formula they count as the date, so a
+date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
+**="Rent to " &TEXT(RIGHT(B204,9)+7,"dd-MMM-YY")** gives *Rent to 12-Dec-26*. TEXT("5/12/2026","dd-mmm-yy") formats it
+as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
+text, and words + a number are still #VALUE!.
+
 ## ▦ Spreadsheet - 📌 Constants: amounts that repeat, with their amount over time (2.826.0)
 
 - **📌 Constants** on the toolbar: Type (the name - Rent, Wages, Phone, Car loan …), Amount, Every (day / week / fortnight / month / quarter / year), Start date, Description, Expense (paid) or Income (received), Ends (optional). ＋ Add; the list shows each one's amount today with how often and since when, and how many amounts it has had; 🗑 deletes a constant (its entries in the ledger stay) or one of its amounts.
