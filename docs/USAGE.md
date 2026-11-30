@@ -10787,6 +10787,26 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - the type set (3.46.0)
+
+- **Find and Replace Text** (Edit ▸ Find and Replace Text…, **Shift+Ctrl+H**): type what to find and what to put
+  instead; *All text layers* (or only the selected one), *Match case*, *Whole word*. **Find Next** opens the text with
+  the match picked (press it again for the next one, round all the layers); **Replace** swaps the picked match and finds
+  the next; **Replace All** swaps every one at once - one undo puts them all back. Letters you styled differently (bold
+  words, another colour) keep their style.
+- **Glyphs** (Layer ▸ Type: Glyphs…): a small panel of characters that are hard to type - punctuation (dashes, curly
+  quotes, ellipsis, bullets), symbols (©, ®, ™, °, ★, ✓), arrows, currency (€, £, ¥, ₹, ₿…), maths (±, ×, ÷, ≠, ½,
+  superscripts), accented Latin letters, Greek, box drawing - and *Recent*. While you type, a click puts the character at
+  the caret and you keep typing; otherwise it is added to the end of the selected text layer.
+- **Copy / Paste Character Style** (Layer ▸ Type: …): copies the font, size, weight, italic, colour, tracking, leading
+  and the other character settings of the selected text layer (or of the letter at the caret while typing); paste puts
+  them on another text layer - or only on the letters you picked while typing. The words and their place stay.
+- **Paste Placeholder Text** (Layer ▸ Type: …): *Lorem ipsum* at the caret while typing; otherwise a new paragraph text
+  layer filled with it, to try a layout.
+- **Spell check while typing** (Layer ▸ Type: Check Spelling as You Type - on by default): misspelt words in the typing
+  box get a red underline. In the desktop app, right-click one for suggestions or *Add to dictionary* - your system's own
+  spell checker (offline on Windows and macOS). In a browser, the browser's spell checker does it.
+
 ## 🖼 Image editor - Light / Clarity / Dehaze / Film Grain / Adjust Colors adjustment layers (3.45.0)
 
 - **New adjustment layers** (Layer ▸ New Adjustment Layer, the Adjustments panel, or Image ▸ Adjustments to apply one

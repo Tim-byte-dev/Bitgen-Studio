@@ -569,7 +569,7 @@
     function editText(L, at) {
       endText();
       taLayer = L;
-      ta = doc.createElement("textarea"); ta.className = "pctext"; ta.spellcheck = false; ta.value = L.text.str;
+      ta = doc.createElement("textarea"); ta.className = "pctext"; ta.spellcheck = !!(E.spellOn && E.spellOn()); ta.value = L.text.str;   // 3.46.0: spell check (pctypeset.js)
       // 2.602.0: a click INSIDE the text being typed moves the caret there (the browser's own) - it no longer reaches the
       // stage, which ended the typing
       ta.addEventListener("pointerdown", (ev) => ev.stopPropagation());

@@ -482,6 +482,10 @@
         [
           "Ctrl+,",
           "Preferences"
+        ],
+        [
+          "Shift+Ctrl+H",
+          "Find and Replace Text - in every text layer: match case, whole word, Replace All (one undo)"
         ]
       ]
     },

@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.46.0** — Image Editor: 🔤 the Type Set - Find and Replace Text (Shift+Ctrl+H, Every Text Layer, One Undo), Glyphs Panel, Copy / Paste Character Style, Paste Placeholder Text, Spell Check While Typing (Right-Click Suggestions From the System Dictionary)
 - **3.45.0** — Image Editor: ☼ Light, ◇ Clarity, ◌ Dehaze, ⁘ Film Grain and 🎯 Adjust Colors as Adjustment Layers (Non-Destructive, Maskable) + 🎯 Adjust Colors on Canvas (Click a Colour, Drag to Change It)
 - **3.44.0** — Image Editor: 🦋 Paint Symmetry (Vertical, Horizontal, Both, Radial 2-12, Mandala - the Brush, Pencil and Eraser Paint Their Mirror Images in One Stroke) and ◧ Quick Compare (Before / After With a Sliding Divider, Alt+Ctrl+Q)
 - **3.43.0** — 🛟 Crash-Safe Autosave: Every Timeline Edit Saved to the Project a Moment Later and the Project Every 30 s, the Newest Copy Wins After a Crash, Project and Timeline Files Written Safely (a Save Cut Off Halfway Leaves the Last Good One); the Floating Tools Window's Once-a-Second Check No Longer Forces a Layout

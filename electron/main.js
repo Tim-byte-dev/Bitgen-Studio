@@ -105,6 +105,8 @@ function createWindow() {
     if (require("./safeLinks").external(url)) shell.openExternal(url);
     return { action: "deny" };
   });
+  // 3.46.0: right-click a misspelt word -> the system dictionary's suggestions (electron/spellMenu.js)
+  try { require("./spellMenu").attach(win.webContents, require("electron").Menu); } catch (e) { /* never in the way */ }
   // 2.926.0 (TM-005): the app window stays on bitGen Studio - another site opens in the browser, not in here with h3shell
   win.webContents.on("will-navigate", (e, url) => {
     const L = require("./safeLinks");

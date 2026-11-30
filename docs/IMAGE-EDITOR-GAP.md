@@ -52,9 +52,9 @@ Size: S = one release, M = two or three, L = a round of its own.
 | **Painting** | | | |
 | Paint symmetry (mirror, radial, mandala) | ✅ **3.44.0** 🦋 on the Brush's bar: vertical, horizontal, both, radial 2-12, mandala, a movable centre | ✅ | S |
 | **Type** | | | |
-| Glyphs panel | OpenType features from the font file; no glyph grid | 🟡 | S |
-| Find and Replace Text; spell check in type layers | spell check only in the word-processor view | ❌ | S |
-| Copy / paste character styles (28.0); Dynamic Text (text resizes with its box); placeholder text | character / paragraph styles exist | 🟡 | S |
+| Glyphs panel | ✅ **3.46.0** Layer ▸ Type: Glyphs… - 8 sets + Recent, a click puts it at the caret | ✅ | S |
+| Find and Replace Text; spell check in type layers | ✅ **3.46.0** Edit ▸ Find and Replace Text (Shift+Ctrl+H, all text layers, one undo); spell check while typing + right-click suggestions | ✅ | S |
+| Copy / paste character styles (28.0); Dynamic Text (text resizes with its box); placeholder text | ✅ **3.46.0** Copy / Paste Character Style, Paste Placeholder Text; Dynamic Text still to do | 🟡 | S |
 | Variable fonts (weight / width axes) | ❌ | ❌ | M |
 | Match Font (find the font in a picture) | ❌ | ❌ | M |
 | **Automation and files** | | | |
@@ -74,7 +74,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
 **Round 1 - quick wins (S, about 4 releases)**
 1. ✅ (3.44.0) Quick Compare (before / after split, a sliding divider) + paint symmetry (mirror, radial up to 12, mandala).
 2. ✅ (3.45.0) Clarity / Dehaze / Grain / Light as adjustment layers (the Develop filter's maths, maskable) + Adjust Colors on canvas.
-3. Type set: Glyphs panel, Find and Replace Text, copy / paste character style, placeholder text, spell check in type layers.
+3. ✅ (3.46.0) Type set: Glyphs panel, Find and Replace Text, copy / paste character style, placeholder text, spell check in type layers.
 4. Layer Cleanup (the local LLM / vision model names layers, empty ones removed) + Sky Replacement + Content Credentials on
    exported pictures + image upscaling in the editor (the app's own upscalers).
 
