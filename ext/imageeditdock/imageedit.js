@@ -2580,9 +2580,10 @@
       const fillKind = mode !== "generate" || whole ? mode : opt.fillKind === "expand" || bb.w >= S.w || bb.h >= S.h ? "expand" : (opt.fillKind || S.fillMode) === "fill" ? "fill" : "add";   // 2.834.0: + Outpaint asked for
       const cropMask = P.cropMask(sel, S.w, box);
       const src = source || flatten();
+      const aiSrc = E.aiIn ? E.aiIn(src) : src;                            // 3.56.0: the ✨ AI sees sRGB (pcicc.js - a document in another profile)
       // the crop at full resolution (holes filled for Remove / an expanded strip)
       const full = newCanvas(box.w, box.h), fg = ctx(full);
-      fg.drawImage(src, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+      fg.drawImage(aiSrc, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
       const fid = fg.getImageData(0, 0, box.w, box.h);
       const origData = whole ? null : new Uint8ClampedArray(fid.data);     // 2.552.0: before any pre-fill (the colour match)
       let hasHole = false;
@@ -2592,7 +2593,7 @@
       // region of a model trained at 1 MP comes out muddled) - an Edit graph scales its picture itself
       const fit = P.renderSize(box.w, box.h, S.res * 1048576, 16, mode === "edit" || viaEdit ? 0 : 0.75 * 1048576);
       // 2.556.0: the ⏳ Pending card's picture (what the region looked like)
-      const base = (() => { const k = Math.min(1, 160 / Math.max(box.w, box.h)), c = newCanvas(Math.max(1, Math.round(box.w * k)), Math.max(1, Math.round(box.h * k))); ctx(c).drawImage(src, box.x, box.y, box.w, box.h, 0, 0, c.width, c.height); return c; })();
+      const base = (() => { const k = Math.min(1, 160 / Math.max(box.w, box.h)), c = newCanvas(Math.max(1, Math.round(box.w * k)), Math.max(1, Math.round(box.h * k))); ctx(c).drawImage(aiSrc, box.x, box.y, box.w, box.h, 0, 0, c.width, c.height); return c; })();
       const px = (v) => Math.max(1, Math.round(v / fit.scale));            // Krita's sizes are in the render's pixels
       if (viaEdit) {
         // Krita (FillMode.green): the selection painted green for a fill / expand - the model is told to fill the green;
@@ -2821,6 +2822,7 @@
     /** the result as a full-size transparent layer: the model's pixels inside
      *  the feathered selection only */
     function resultLayer(im, I) {
+      if (E.aiOut) im = E.aiOut(im);                                       // 3.56.0: the result back into the document's profile (pcicc.js)
       const c = newCanvas(S.w, S.h), g = ctx(c);
       const patch = newCanvas(I.box.w, I.box.h), pg = ctx(patch);
       pg.imageSmoothingQuality = "high"; pg.drawImage(im, 0, 0, I.box.w, I.box.h);
@@ -3165,6 +3167,7 @@
     if (win.PCWebAi && win.PCWebAi.install) win.PCWebAi.install(E);       // 2.852.0: 🌐 Build Me a Website - the whole site from one ask     // 2.849.0: ✨ Create With the AI - documents, stories, flyers, brochures, business cards, websites, invoices (pccreate.js)
     if (win.PCQuickBar && win.PCQuickBar.install) win.PCQuickBar.install(E);   // 2.849.0: the icon toolbar under the menus + 🔍 Print Preview (pcquickbar.js)
     if (win.PCAssist && win.PCAssist.install) win.PCAssist.install(E);         // 3.55.0: ✨ the editor assistant + ✏ visual markup (after the quick bar - its ✨ ask box goes on it)
+    if (win.PCIcc && win.PCIcc.install) win.PCIcc.install(E);             // 3.56.0: colour management - profiles, Assign / Convert, embedded ICC (after pcmode / pcfileplus: it wraps their hooks)
     if (win.PCCardSheet && win.PCCardSheet.install) win.PCCardSheet.install(E);   // 2.884.0: 📇 File ▸ Business Card Sheet… - cards many-up with cut marks as a PDF (pccardsheet.js)
     if (win.PCUELive && win.PCUELive.placeFirst) win.PCUELive.placeFirst(E);
 

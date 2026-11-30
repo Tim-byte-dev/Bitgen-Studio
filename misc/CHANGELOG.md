@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.56.0** — Image Editor: Colour Management - Color Settings (Working Space: sRGB / Display P3 / ClayRGB / ProPhoto / Rec. 2020; Embedded Profiles Kept, Converted or Asked), Assign / Convert to Profile, Correct on Screen, Profiles Embedded on Export
 - **3.55.0** — Image Editor: ✨ the Assistant (Say It in Your Own Words - the Local LLM Runs the Editor's Own Filters, Adjustments, Selections, ✨ AI Runs and Commands; Undo All) + ✏ Visual Markup (Draw Where); on the Quick Bar and in the Command Palette - Round 2 of the Catch-up Done
 - **3.54.0** — Image Editor: Filter ▸ Neural - JPEG Clean-up, Photo Restoration, Skin Smoothing (Instant), ✨ Colorize and ✨ Smart Portrait (Your Edit Model), ✨ Depth Blur (Click What Stays Sharp - AI Depth or Quick)
 - **3.53.0** — Image Editor: ✨ Restyle (Twelve Looks or Your Words, an Intensity Slider, Keep the Composition); ✨ Recompose to a Shape (Nothing Cut Off - the New Room Painted In); ✨ Select People & Details (Face, Hair, Skin, Clothes … by Words, Each as a Channel)

@@ -10787,6 +10787,28 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - colour management (3.56.0)
+
+Every document has a **colour profile** - the colour space its numbers mean. Most pictures are sRGB and nothing changes
+for them; cameras and photo tools often save a wider space (the 1998 wide-gamut space - ClayRGB here -, Display P3 or ProPhoto
+RGB), and now those look right.
+- **Edit ▸ Color Settings…** (Shift+Ctrl+K):
+  - **Working space**: sRGB, Display P3, ClayRGB (the 1998 wide-gamut space), ProPhoto RGB or Rec. 2020.
+  - **A picture with its own profile**: *Convert it to the working space* (the default), *Keep its profile* (the
+    document works in the picture's own space), or *Ask each time*.
+  - **Embed the profile when exporting** (PNG, JPEG).
+  A picture without a profile is taken as sRGB.
+- **File ▸ Open / Place**: the profile inside a PNG, JPEG or WebP is read (RGB profiles with a matrix and curves - the
+  kind cameras and screens use). A CMYK or look-up-table profile is left to the browser, which shows it as sRGB.
+- **Edit ▸ Assign Profile…**: the numbers stay, their meaning changes - the picture LOOKS different. For a picture that
+  was saved without its profile.
+- **Edit ▸ Convert to Profile…**: the picture keeps its LOOK and its numbers change to the new space (pixel layers, text
+  and shape colours). Colours the new space cannot hold are clipped. One undo step.
+- A document in another space is shown converted to sRGB on screen (its numbers are untouched), and its profile shows
+  beside the zoom (🎨 ClayRGB (1998 wide gamut)). The ✨ AI always gets sRGB and its results come back into the document's
+  space. A .bgi project keeps the profile; each open document has its own.
+- Exported PNG and JPEG files carry the profile (made here from the space's published primaries and curve).
+
 ## 🖼 Image editor - ✨ the Assistant and ✏ Visual Markup (3.55.0)
 
 - **✨ Assistant** (Edit ▸ ✨ Assistant…, the **✨ Ask the assistant…** box at the right of the quick bar, or the Command
