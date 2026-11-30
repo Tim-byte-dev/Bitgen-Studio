@@ -13,7 +13,7 @@
  *     a LAYER  - a 🔁 Pattern layer of it along the path (pcrepeat.js L.repeat: "To path" - turned with it - one copy at the
  *                start, the original hidden); more copies from its properties
  *   Properties panel ▸ ↝ On the path: Number, From / To %, Size first -> last %, (a layer: Path / To path, Turn each,
- *   ⚙ every pattern setting…), (a text: ⇅ Flip), ✕ Off the path.
+ *   ⚙ every pattern setting…), (a text: ☐ Other side of the path, ☐ Mirror - 3.47.0), ✕ Off the path.
  *   Move tool: press ON the object and drag - it slides along its path (the nearest point of the path follows the pointer);
  *   releasing makes that the new Start (the copies keep their spacing). Alt-drag moves it the old way (a text with its path).
  * Pure (Node: scripts/test-onpath-32500.js): slide(o, dPct) - start / end moved together, held inside the path.
@@ -125,15 +125,17 @@
           <div class="kxrow"><span title="How many times the text runs along the path">Number</span>${n("ppOpN", q.count, 1, 200, 52)}
             <span title="Where it starts / where the last copy starts (% of the path)">From</span>${n("ppOpA", p.offset || 0, -100, 100)}<span>% to</span>${n("ppOpB", q.end, -100, 100)}<span>%</span></div>
           <div class="kxrow"><span title="The first copy's size and the last one's">Size</span>${n("ppOpS0", q.scale0, 1, 1000)}<span>% →</span>${n("ppOpS1", q.scale1, 1, 1000)}<span>%</span>
-            <button class="ghost${p.flip ? " on" : ""}" id="ppOpFlip" title="The text on the other side of the path">⇅ Flip</button>
-            <button class="ghost" id="ppOpOff" title="Take the text off the path (straight again)">✕ Off the path</button></div>`;
+            <button class="ghost" id="ppOpOff" title="Take the text off the path (straight again)">✕ Off the path</button></div>
+          <div class="kxrow"><label title="The text on the other side of the path (it reads the other way round)"><input type="checkbox" id="ppOpFlip"${p.flip ? " checked" : ""}> Other side of the path</label>
+            <label title="3.47.0: the text stays on its side of the path, mirrored (reads back to front, like a reflection)"><input type="checkbox" id="ppOpMir"${p.mirror ? " checked" : ""}> Mirror</label></div>`;
         box.appendChild(row);
         const apply = () => E.setLayer(A, "↝ text on the path", (x) => {
           const t = x.text.path; t.offset = Math.max(-100, Math.min(100, +$("ppOpA").value || 0));
           t.pat = { count: Math.max(1, Math.min(200, Math.round(+$("ppOpN").value || 1))), end: Math.max(-100, Math.min(100, +$("ppOpB").value || 0)), scale0: Math.max(1, +$("ppOpS0").value || 100), scale1: Math.max(1, +$("ppOpS1").value || 100) };
         });
         ["ppOpN", "ppOpA", "ppOpB", "ppOpS0", "ppOpS1"].forEach((id) => { $(id).onchange = apply; });
-        $("ppOpFlip").onclick = () => { E.setLayer(A, "flip path text", (x) => { x.text.path.flip = !x.text.path.flip; }); if (E.ui.props) E.ui.props(); };
+        $("ppOpFlip").onchange = () => { E.setLayer(A, "path text: other side", (x) => { x.text.path.flip = $("ppOpFlip").checked; }); if (E.ui.props) E.ui.props(); };
+        $("ppOpMir").onchange = () => { E.setLayer(A, "path text: mirror", (x) => { x.text.path.mirror = $("ppOpMir").checked; }); if (E.ui.props) E.ui.props(); };
         $("ppOpOff").onclick = () => { E.setLayer(A, "text off the path", (x) => { const w = x.text.path && x.text.path.was; x.text.path = null; if (w && w.align) x.text.align = w.align; }); if (E.ui.props) E.ui.props(); if (E.renderOptions) E.renderOptions(); };
         return;
       }

@@ -30,6 +30,7 @@
   function wants(t) {
     if (!t) return false;
     return !!(t.box || t.area || (t.hscale && +t.hscale !== 100) || (t.vscale && +t.vscale !== 100) || n0(t.baseline) || t.kern === "none" || t.fauxBold || t.fauxItalic
+      || (t.valign && t.valign !== "top")                                // 3.47.0: vertical alignment (top / middle / bottom)
       || t.smallcaps || t.pos || t.justify || n0(t.indL) || n0(t.indR) || n0(t.indF) || n0(t.spB) || n0(t.spA)
       || !!(root.PCOType && root.PCOType.engineOn(t)));                   // 2.466.0: OpenType features / optical kerning (pcotype.js)
   }
@@ -150,6 +151,14 @@
     const bx = t.box && t.box.w > 0 ? { x: t.x, y: t.y, w: t.box.w, h: t.box.h } : (() => { const xs = outer.map((p) => p[0]); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: bottom - Math.min(...ys) }; })();
     return { lines: out, box: bx, lh, overflow: out.some((l) => l.over), area: true };
   }
+  /** 3.47.0: vertical alignment - how far the lines move down: paragraph text inside its box (middle / bottom, only when
+   *  they fit), point text round its anchor (middle = centred on t.y, bottom = the last line ends at t.y) */
+  function vShift(valign, contentH, boxH) {
+    const k = valign === "middle" ? 0.5 : valign === "bottom" ? 1 : 0;
+    if (!k) return 0;
+    if (boxH != null) return Math.max(0, boxH - contentH) * k;
+    return -contentH * k;
+  }
   function layout(t, measure) {
     const m = measure || measureOf(t), size = +t.size || 48, lh = size * (+t.leading || 1.2);
     if (t.area && Array.isArray(t.area.poly) && t.area.poly.length > 2) return areaLayout(t, m, t.area.poly.map(([x, y]) => [t.x + x, t.y + y]), size, lh);
@@ -183,13 +192,15 @@
       y += spA;
     });
     const h = y - t.y - spA;
+    const vy = vShift(t.valign, Math.max(lh, h), box ? box.h : null);
+    if (vy) for (const l of out) l.y += vy;
     let bx;
     if (box) bx = { x: t.x, y: t.y, w: box.w, h: box.h };
     else {
       const xs = out.map((l) => l.x), x0 = Math.min(...xs), x1 = Math.max(...out.map((l) => l.x + l.w));
-      bx = { x: x0, y: t.y, w: Math.max(1, x1 - x0), h: Math.max(lh, h) };
+      bx = { x: x0, y: t.y + vy, w: Math.max(1, x1 - x0), h: Math.max(lh, h) };
     }
-    return { lines: out, box: bx, lh, overflow: out.some((l) => l.over) };
+    return { lines: out, box: bx, lh, overflow: out.some((l) => l.over), vy };
   }
 
   /* ================================ the page: measuring and drawing ================================ */
@@ -646,7 +657,7 @@
     E.type = { layout: (t) => layout(t, canvasMeasure(t, ctx(E.cv))), measure: (t) => canvasMeasure(t, ctx(E.cv)), toParagraph, toPoint, paint, applyStyle, cstyles, pstyles, toShape, outlinesOf: (t) => outlinesOf(t, ctx(E.cv)), textInShape, areaOfShape };
   }
 
-  const api = { CHAR_KEYS, PARA_KEYS, wants, owns, pctextOnly, runs, measureOf, wrapLine, layout, draw, drawAt, box, scale, pick, matches, install,
+  const api = { CHAR_KEYS, PARA_KEYS, vShift, wants, owns, pctextOnly, runs, measureOf, wrapLine, layout, draw, drawAt, box, scale, pick, matches, install,
     drawRun, canvasMeasure, baseOff, effSize, outlinesOf, spansAt, bandSpan };   // 2.449.0: pcruns.js draws each piece with these
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCType = api;

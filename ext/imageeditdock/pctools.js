@@ -513,6 +513,9 @@
       ta.classList.remove("pcshaped");
       const trk = ((+t.tracking || 0) / 1000 * t.size * S.zoom).toFixed(2) + "px";   // 2.602.0: the canvas's tracking, so the caret sits on the letters
       ta.style.letterSpacing = trk;
+      // 3.47.0: vertical alignment - the typing box's lines sit where the canvas draws them
+      const vy = t.valign && t.valign !== "top" && E.type && E.type.layout ? (+E.type.layout(t).vy || 0) : 0;
+      ta.style.paddingTop = t.box && vy > 0 ? (vy * S.zoom) + "px" : "";
       if (t.box) {                                                             // 2.426.0: paragraph text - the textarea IS the box
         ta.style.left = (S.panX + t.x * S.zoom) + "px"; ta.style.top = (S.panY + t.y * S.zoom) + "px";
         ta.style.width = Math.max(20, t.box.w * S.zoom) + "px"; ta.style.height = Math.max(20, t.box.h * S.zoom) + "px";
@@ -526,7 +529,7 @@
       // grows (left aligned: right, centred: both, right aligned: left), as tall as its lines; follows every key
       const room = Math.max(6, t.size * S.zoom * 0.12), empty = !String(t.str || "");
       const wPx = (empty ? 0 : b.w * S.zoom) + room, shift = t.align === "center" ? room / 2 : t.align === "right" ? room : 0;
-      ta.style.left = (S.panX + b.x * S.zoom - shift - 1) + "px"; ta.style.top = (S.panY + t.y * S.zoom - 1) + "px";   // -1: the 1 px dashed border sits outside the letters
+      ta.style.left = (S.panX + b.x * S.zoom - shift - 1) + "px"; ta.style.top = (S.panY + (t.y + vy) * S.zoom - 1) + "px";   // -1: the 1 px dashed border sits outside the letters
       ta.style.width = wPx + "px"; ta.style.height = Math.max(t.size * (t.leading || 1.2) * S.zoom, b.h * S.zoom) + "px";
       ta.style.font = D.fontCss(Object.assign({}, t, { size: t.size * S.zoom })); ta.style.lineHeight = (t.leading || 1.2);
       ta.style.textAlign = t.align;

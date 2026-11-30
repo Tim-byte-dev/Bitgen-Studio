@@ -904,6 +904,7 @@ bitGen Studio 是一款本地離線的 AI 影片與影像工作室：無需帳�
 - **使用你的預設新建文字** — T 工具新建的文字預設使用上次選擇的預設；未選取任何內容時 = Properties ▸ New text ▸ Preset。 *Where:* 時間軸. *Since:* 2.607.0
 - **從 zip 匯入文字效果** — 一個包含 PSD 文字效果的 zip（效果包）可一次性將其中每個效果安裝為預設，並附帶其中的字型；也可以一次選擇多個 PSD。 *Where:* 文字圖層的 Properties / 影像編輯器的 Type 工具 ▸ Presets ▾ ＋ Import PSD text effects or a zip…. *Since:* 2.617.0
 - **形狀圖層中的文字** — 文字拉伸以填滿形狀圖層的輪廓，或在其中排布（Fit），放置在形狀上；跟隨動畫形狀變化。 *Where:* 文字的 Properties ▸ 🔤 In a shape. *Since:* 2.608.0
+- **🔤 文字圖層增強** — 選取文字圖層時，在畫布任何位置按右鍵都會開啟該圖層自己的選單（✎ 編輯文字、點陣化、形狀／3D、字符、字元樣式及圖層項目）；頂部列新增 ☐ 隱藏路徑；內容面板新增字距微調（度量／視覺／0）、字距、行距、水平對齊（左／置中／右／齊行）和垂直對齊（頂端／置中／底端 - 在段落框內或以錨點為準，文字位置不變）；路徑文字新增 ☐ 路徑另一側 和 ☐ 鏡像（文字留在原側，鏡像顯示）
 - **🅰 形狀圖層的文字填充** — 用一行行文字填充形狀（字型、字號、顏色、角度）。 *Where:* 形狀圖層的 Properties ▸ ◆ Shape. *Since:* 2.608.0
 - **任意圖層上的變形預設** — 16 種預設（Arc … Twist、Wedge），以可編輯的 ⌗ 網格形式提供，可用 📌 拖曳。 *Where:* Properties ▸ 📌 Warp ▸ ⌇ Preset. *Since:* 2.608.0
 - **動態圖形範本** — 下方三分之一字幕條、標題卡、片尾卡和角標，以及 3.36.0 新增的 12 個（Headline slam、Quote card、Chapter title、Subscribe call-out、Social handle、Location stamp、Big number stat、Credits roll、Split title、Breaking news、Countdown 3-2-1、Minimal caption），也可儲存自己的範本。 *Where:* 時間軸選單列. *Since:* 2.417.0

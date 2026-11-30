@@ -620,6 +620,7 @@
     const isPenTool = () => PEN_TOOLS.includes(S.tool) || S.tool === "shape";
     E.overlayHooks.push((g, px) => {
       if (!S.w) return;
+      if (E.pathsHidden && E.pathsHidden() && !PEN_TOOLS.includes(S.tool)) return;   // 3.47.0: ☐ Hide paths (the path tools still show them - you edit them)
       const info = targetInfo();
       const pathTool = PEN_TOOLS.includes(S.tool) || movePicked(info);    // 3.24.0: + a path picked with Move / No tool
       if (MOVE_LIKE.includes(S.tool)) {                                    // 3.24.0: every path, faintly, so it can be clicked

@@ -10787,6 +10787,30 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - text layer right-click, Hide paths, text alignment, path text mirror (3.47.0)
+
+- **Right-click a text layer anywhere**: with a text layer picked (in the Layers panel or by clicking it), a right-click
+  anywhere on the canvas - even on another layer's pixels or the grey around the picture - opens **that text layer's
+  menu**: ✎ Edit Text, Rasterize Text, Text Shape / 3D, orientation, Add Text to Path, Glyphs, Copy / Paste Character
+  Style, then the usual layer items (Duplicate, Delete, Layer Style, mask, group, merge, arrange). The text layer stays
+  picked. Inside the typing box you get the normal text menu (spelling suggestions) instead.
+- **☐ Hide paths** (top bar, beside Undo; also View ▸ Hide Paths): the pen paths are no longer drawn over the picture -
+  handy when they get in the way of judging a design. With a path tool (Pen, Path Selection, Direct Selection …) they
+  still show, because you are editing them. The setting is remembered.
+- **Text properties** (Properties panel with a text layer picked) now also have:
+  - **Kerning**: *Metrics* (the font's own letter pairs), *Optical* (from the letters' shapes), *0* (none).
+  - **Tracking**: the space between all the letters, in 1/1000 em.
+  - **Leading**: the distance from one line to the next in px; leave it empty for *Auto* (1.2 × the size).
+  - **Align**: left, centre, right, and justify (paragraph text). On point text the text stays where it is.
+  - **Vertical**: *Top / Middle / Bottom*. Paragraph text sits at the top, the middle or the bottom of its box.
+    Point text: the edge that stays fixed as you add lines (bottom = new lines push the text up). The text does not
+    jump when you change it. On text on a path this is which part of the letters sits on the path (Baseline,
+    Ascender, Descender, Centre).
+- **Text on a path** (Properties, the Type on a Path tool's bar, Text Shape / 3D): two checkboxes replace ⇅ Flip -
+  **☐ Other side of the path** (the text moves across the path and reads the other way round) and **☐ Mirror** (the
+  text stays on the same side and the same stretch of the path, drawn as its mirror image). Both together put it on
+  the other side, mirrored.
+
 ## 🖼 Image editor - the type set (3.46.0)
 
 - **Find and Replace Text** (Edit ▸ Find and Replace Text…, **Shift+Ctrl+H**): type what to find and what to put

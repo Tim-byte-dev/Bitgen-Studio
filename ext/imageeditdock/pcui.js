@@ -362,6 +362,15 @@
     E.ui.run = run; E.ui.CMD = CMD; E.ui.MENUS = MENUS;
     /** 2.390.0: a command from another file (pcsam.js, pcpsd.js) - in the table, the shortcuts and the palette; `where`
      *  = [menu name, the item it goes after (or null = the end)] */
+    /** the active layer's right-click menu (the Layers panel's rows; 3.47.0: also the canvas when a text layer is picked) */
+    function layerMenuItems() {
+      return [...(E.ui.layerMenuTop ? E.ui.layerMenuTop() : []),
+        "layer.dup", "layer.del", sep, "layer.style", "style.copy", "style.paste", "style.clear", sep, "mask.reveal", "mask.sel", "mask.delete", "mask.apply", sep,
+        "layer.clip", "layer.group", "layer.ungroup", sep, "layer.rasterize", "layer.mergedown", "layer.mergevisible", "layer.flatten", sep,
+        ...(E.ui.layerCtxItems || []).filter((x) => x === sep || CMD.has(x)), ...((E.ui.layerCtxItems || []).length ? [sep] : []),   // 2.437.0: modules' items (pcgenfill.js)
+        { label: "Color label", items: D.LABELS.map((lab) => { const id = "label." + lab; if (!CMD.has(id)) cmd(id, lab[0].toUpperCase() + lab.slice(1), "", () => E.structOp("colour label", () => { L().label = lab; }), { enabled: hasL }); return id; }) }];
+    }
+    E.ui.layerMenuItems = layerMenuItems;
     E.ui.addCmd = (id, label, key, fn, more, where) => {
       cmd(id, label, key, fn, more);
       const c = CMD.get(id); if (c.key) KEYMAP.set(c.key, id);
@@ -672,11 +681,7 @@
         row.oncontextmenu = (e) => {
           e.preventDefault(); E.setActive(i);
           const kr = kx.getBoundingClientRect();
-          menuAt(["layer.dup", "layer.del", sep, "layer.style", "style.copy", "style.paste", "style.clear", sep, "mask.reveal", "mask.sel", "mask.delete", "mask.apply", sep,
-            "layer.clip", "layer.group", "layer.ungroup", sep, "layer.rasterize", "layer.mergedown", "layer.mergevisible", "layer.flatten", sep,
-            ...(E.ui.layerCtxItems || []).filter((x) => x === sep || CMD.has(x)), ...((E.ui.layerCtxItems || []).length ? [sep] : []),   // 2.437.0: modules' items (pcgenfill.js)
-            { label: "Color label", items: D.LABELS.map((lab) => { const id = "label." + lab; if (!CMD.has(id)) cmd(id, lab[0].toUpperCase() + lab.slice(1), "", () => E.structOp("colour label", () => { L().label = lab; }), { enabled: hasL }); return id; }) }],
-          e.clientX - kr.left, e.clientY - kr.top, 0);
+          menuAt(layerMenuItems(), e.clientX - kr.left, e.clientY - kr.top, 0);
         };
         row.ondragstart = (e) => { dragId = Ly.id; e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", "layer"); } catch (er) { /* fine */ } };
         row.ondragover = (e) => {

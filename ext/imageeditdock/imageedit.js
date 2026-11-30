@@ -3117,6 +3117,7 @@
     if (win.IEFilters5 && win.IEFilters5.install) win.IEFilters5.install(E); // 2.482.0: Filter ▸ Develop Filter… + Lens Correction… (filters5.js)
     if (win.IEFilters6 && win.IEFilters6.install) win.IEFilters6.install(E); // 3.45.0: Light / Clarity / Dehaze / Film Grain / Adjust Colors adjustment layers + 🎯 on canvas
     if (win.PCTypeSet && win.PCTypeSet.install) win.PCTypeSet.install(E);     // 3.46.0: Find and Replace Text, Glyphs, character style, placeholder text, spell check
+    if (win.PCTextPlus && win.PCTextPlus.install) win.PCTextPlus.install(E);   // 3.47.0: text layer right-click, ☐ Hide paths, text properties (kerning, leading, alignment)
     if (win.PCZones && win.PCZones.install) win.PCZones.install(E);       // 2.569.0: 🔲 zones - boxes that say what the AI puts where (pczones.js)
     if (win.PCMeasure && win.PCMeasure.install) win.PCMeasure.install(E);   // 2.483.0: Navigator / Histogram / Info / Notes, sampler, ruler, note, count, perspective crop, Grow / Similar / Focus Area, Matting
     if (win.IEBrushDyn && win.IEBrushDyn.install) win.IEBrushDyn.install(E); // 2.484.0: the 🖌 Brush tab - Brush Settings, presets, .abr brushes (brushdyn.js)

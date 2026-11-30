@@ -139,10 +139,12 @@
   /** a text's path as a polyline in picture px (null = none) */
   function polyOf(t) {
     const p = t && t.path; if (!p) return null;
-    if (p.kind === "circle") { const poly = circlePoly(t.x, t.y, p.r || 120, p.start || 0, p.side, 240); return p.flip ? poly.reverse() : poly; }
+    // 3.47.0: MIRROR runs the path the other way too (the letters are then turned over in pathPlaces - same side, mirrored)
+    const rev = !!p.flip !== !!p.mirror;
+    if (p.kind === "circle") { const poly = circlePoly(t.x, t.y, p.r || 120, p.start || 0, p.side, 240); return rev ? poly.reverse() : poly; }
     if (p.kind === "curve" && Array.isArray(p.pts) && p.pts.length >= 2) {
       const poly = catmull(p.pts.map((q) => [t.x + q[0], t.y + q[1]]), 16);
-      return p.flip ? poly.reverse() : poly;
+      return rev ? poly.reverse() : poly;
     }
     return null;
   }
@@ -214,8 +216,10 @@
     const poly = polyOf(t); if (!poly) return null;
     const tab = arcTable(poly), m = measurer(t, g), chars = Array.from(strOf(t).replace(/\n/g, " "));
     const widths = chars.map((c) => m(c)); m.done();
-    const circle = t.path.kind === "circle";
-    let places = layoutPath(widths, tab, { offset: circle ? 0 : (t.path.offset || 0), align: circle ? "center" : t.align, closed: circle });
+    const circle = t.path.kind === "circle", mir = !!t.path.mirror;
+    // 3.47.0: mirrored = the same stretch of the path from the other end: the start % and left / right swap
+    const mo = (o) => (mir && !circle ? 100 - (+o || 0) : +o || 0), ma = (a) => (!mir ? a : a === "left" || !a ? "right" : a === "right" ? "left" : a);
+    let places = layoutPath(widths, tab, { offset: circle ? 0 : mo(t.path.offset), align: circle ? "center" : ma(t.align), closed: circle });
     // 3.25.0: the text as a PATTERN along its path (pconpath.js - Number, From / To %, Size first -> last): copy k starts at
     // From + (To - From) k / (n - 1) %, its letters k-sized; the copies' letters follow one another in `chars`
     const pat = circle ? null : patOf(t.path);
@@ -225,14 +229,17 @@
       for (let k = 0; k < pat.count; k++) {
         const sk = (pat.count <= 1 ? pat.scale0 : pat.scale0 + (pat.scale1 - pat.scale0) * k / (pat.count - 1)) / 100;
         const off = pat.count <= 1 ? (t.path.offset || 0) : (t.path.offset || 0) + (pat.end - (t.path.offset || 0)) * k / (pat.count - 1);
-        layoutPath(widths.map((w) => w * sk), tab, { offset: off, align: t.align, closed: false }).forEach((p) => { p.i += allChars.length; p.k = sk; places.push(p); });
+        layoutPath(widths.map((w) => w * sk), tab, { offset: mo(off), align: ma(t.align), closed: false }).forEach((p) => { p.i += allChars.length; p.k = sk; places.push(p); });
         allChars = allChars.concat(chars);
       }
     }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const q of poly) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
     const mid = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, eff = effectOf(t.path), dy = alignShift(t.path.align, t.size);
-    for (const p of places) { p.m = effectMatrix(eff, p.a, p.x, p.y, mid.x, mid.y); if (p.k && p.k !== 1) p.m = p.m.map((v) => v * p.k); }
+    for (const p of places) {
+      p.m = effectMatrix(eff, p.a, p.x, p.y, mid.x, mid.y); if (p.k && p.k !== 1) p.m = p.m.map((v) => v * p.k);
+      if (mir) p.m = [p.m[0], p.m[1], -p.m[2], -p.m[3]];      // 3.47.0: turned over (the letter's own y flipped): the path's side kept, the text mirrored
+    }
     return { places, chars: allChars, tab, mid, eff, dy };
   }
   /** the box a text covers in picture px (path, warp, vertical, 3D included) */
@@ -450,7 +457,8 @@
         return (p ? `<label title="Where along the path the text starts (%)">Start <input type="number" id="ptpOff" min="-100" max="100" value="${Math.round(p.offset || 0)}"></label>`
             + `<label title="How the letters sit on the path (the Type on a Path effects)">Effect <select id="ptpEff">${PATH_EFFECTS.map(([v, l]) => `<option value="${v}"${v === effectOf(p) ? " selected" : ""}>${l}</option>`).join("")}</select></label>`
             + `<label title="Which part of the letters sits on the path">Align <select id="ptpAl">${PATH_ALIGNS.map(([v, l]) => `<option value="${v}"${v === (p.align || "baseline") ? " selected" : ""}>${l}</option>`).join("")}</select></label>`
-            + `<button class="ghost${p.flip ? " on" : ""}" id="ptpFlip" title="The text on the other side of the path">⇅ Flip</button><button class="ghost" id="ptpEdit" title="Type in it">✎ Edit</button>`
+            + `<label title="The text on the other side of the path (it reads the other way round)"><input type="checkbox" id="ptpFlip"${p.flip ? " checked" : ""}> Other side</label>`
+            + `<label title="The text stays on its side of the path, mirrored (reads back to front)"><input type="checkbox" id="ptpMir"${p.mirror ? " checked" : ""}> Mirror</label><button class="ghost" id="ptpEdit" title="Type in it">✎ Edit</button>`
             + `<span style="color:var(--pc-dim)">drag a point to reshape · click elsewhere to start a new path</span>`
           : `<span style="color:var(--pc-dim)">click points along the path (double-click or Enter to finish) or drag a line - then type · Esc cancels</span>`)
           + `<button class="ghost" id="ptpShape" title="Warp, circle, 3D">⌒ Shape / 3D…</button>`;
@@ -460,7 +468,8 @@
         const off = o.querySelector("#ptpOff"); if (off && L) off.onchange = () => E.setLayer(L, "path start", (x) => { x.text.path.offset = Math.max(-100, Math.min(100, +off.value || 0)); });
         const ef = o.querySelector("#ptpEff"); if (ef && L) ef.onchange = () => E.setLayer(L, "path text effect", (x) => { x.text.path.effect = ef.value; });
         const al = o.querySelector("#ptpAl"); if (al && L) al.onchange = () => E.setLayer(L, "path text align", (x) => { x.text.path.align = al.value; });
-        const fl = o.querySelector("#ptpFlip"); if (fl && L) fl.onclick = () => { E.setLayer(L, "flip path text", (x) => { x.text.path.flip = !x.text.path.flip; }); E.renderOptions(); };
+        const fl = o.querySelector("#ptpFlip"); if (fl && L) fl.onchange = () => { E.setLayer(L, "path text: other side", (x) => { x.text.path.flip = fl.checked; }); E.renderOptions(); };
+        const mi = o.querySelector("#ptpMir"); if (mi && L) mi.onchange = () => { E.setLayer(L, "path text: mirror", (x) => { x.text.path.mirror = mi.checked; }); E.renderOptions(); };
         const ed = o.querySelector("#ptpEdit"); if (ed && L && E.editText) ed.onclick = () => E.editText(L);
         o.querySelector("#ptpShape").onclick = () => shapeDialog();
       },
@@ -523,7 +532,8 @@
           <div class="rw"><label>Centre angle (°)</label><input type="range" id="tsCS" min="-180" max="180" value="${p && p.kind === "circle" ? p.start || 0 : 0}"><input type="number" id="tsCSn" min="-180" max="180" value="${p && p.kind === "circle" ? p.start || 0 : 0}"></div>
           <div class="rw"><span>Text on the</span><select id="tsCSide"><option value="top"${!(p && p.side === "bottom") ? " selected" : ""}>top (outside)</option><option value="bottom"${p && p.side === "bottom" ? " selected" : ""}>bottom (reads left to right)</option></select></div></div>
         <div id="tsCurve"><div class="rw"><label>Start along the path (%)</label><input type="number" id="tsPO" min="-100" max="100" value="${p && p.kind === "curve" ? Math.round(p.offset || 0) : 0}"></div>
-          <div class="rw"><label><input type="checkbox" id="tsPF" ${p && p.flip ? "checked" : ""}> Flip to the other side</label></div></div>
+          <div class="rw"><label title="The text on the other side of the path (it reads the other way round)"><input type="checkbox" id="tsPF" ${p && p.flip ? "checked" : ""}> Other side of the path</label></div></div>
+        <div class="rw" id="tsMirRow"><label title="3.47.0: the text stays on its side of the path, mirrored (reads back to front, like a reflection)"><input type="checkbox" id="tsPM" ${p && p.mirror ? "checked" : ""}> Mirror the text</label></div>
         <div id="tsEffRow"><div class="rw"><span>Effect</span><select id="tsPE">${PATH_EFFECTS.map(([v, l]) => `<option value="${v}"${v === effectOf(p) ? " selected" : ""}>${l}</option>`).join("")}</select></div>
           <div class="rw"><span>Align to path</span><select id="tsPA">${PATH_ALIGNS.map(([v, l]) => `<option value="${v}"${v === ((p && p.align) || "baseline") ? " selected" : ""}>${l}</option>`).join("")}</select></div></div>
         <div class="kxrow" style="margin-top:6px"><b>3D</b></div>
@@ -552,9 +562,9 @@
             if (m === "circle") {
               const r = Math.max(10, +q("tsCRn").value || 160);
               if (!wasCircle) { tt.align = "center"; tt.x = Math.round(sb.x + sb.w / 2); tt.y = Math.round(sb.y + r + tt.size); }
-              tt.path = { kind: "circle", r, start: +q("tsCSn").value || 0, side: q("tsCSide").value, effect: q("tsPE").value, align: q("tsPA").value };
+              tt.path = { kind: "circle", r, start: +q("tsCSn").value || 0, side: q("tsCSide").value, effect: q("tsPE").value, align: q("tsPA").value, mirror: !!(q("tsPM") && q("tsPM").checked) };
             } else if (m === "curve" && keepCurve) {
-              tt.path = Object.assign({}, keepCurve, { offset: +q("tsPO").value || 0, flip: q("tsPF").checked, effect: q("tsPE").value, align: q("tsPA").value });
+              tt.path = Object.assign({}, keepCurve, { offset: +q("tsPO").value || 0, flip: q("tsPF").checked, mirror: !!(q("tsPM") && q("tsPM").checked), effect: q("tsPE").value, align: q("tsPA").value });
             } else {
               if (wasCircle) { const b0 = box(tt, ctx(y.canvas)); tt.x = b0.x; tt.y = b0.y; tt.align = "left"; }
               tt.path = null;
@@ -565,7 +575,7 @@
           });
         }
         pair("tsWB", "tsWBn"); pair("tsCR", "tsCRn"); pair("tsCS", "tsCSn"); pair("ts3D", "ts3Dn"); pair("ts3A", "ts3An"); pair("ts3S", "ts3Sn");
-        for (const id of ["tsMode", "tsWS", "tsCSide", "tsPO", "tsPF", "tsPE", "tsPA", "ts3", "ts3Auto", "ts3C"]) q(id).addEventListener("change", apply);
+        for (const id of ["tsMode", "tsWS", "tsCSide", "tsPO", "tsPF", "tsPM", "tsPE", "tsPA", "ts3", "ts3Auto", "ts3C"]) q(id).addEventListener("change", apply);
         q("ts3C").addEventListener("input", () => { q("ts3Auto").checked = false; apply(); });
         d.querySelectorAll("[data-tsk]").forEach((c) => c.addEventListener("change", apply));
         show();

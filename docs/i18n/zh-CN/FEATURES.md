@@ -904,6 +904,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **使用你的预设新建文字** — T 工具新建的文字默认使用上次选择的预设；未选中任何内容时 = Properties ▸ New text ▸ Preset。 *Where:* 时间线. *Since:* 2.607.0
 - **从 zip 导入文字效果** — 一个包含 PSD 文字效果的 zip（效果包）可一次性将其中每个效果安装为预设，并附带其中的字体；也可以一次选择多个 PSD。 *Where:* 文字图层的 Properties / 图像编辑器的 Type 工具 ▸ Presets ▾ ＋ Import PSD text effects or a zip…. *Since:* 2.617.0
 - **形状图层中的文字** — 文字拉伸以填满形状图层的轮廓，或在其中排布（Fit），放置在形状上；跟随动画形状变化。 *Where:* 文字的 Properties ▸ 🔤 In a shape. *Since:* 2.608.0
+- **🔤 文字图层增强** — 选中文字图层时，在画布任意位置右键都会打开该图层自己的菜单（✎ 编辑文字、栅格化、形状／3D、字形、字符样式及图层项目）；顶部栏新增 ☐ 隐藏路径；属性面板新增字距调整（度量／视觉／0）、字距、行距、水平对齐（左／居中／右／两端）和垂直对齐（顶部／居中／底部 - 在段落框内或以锚点为准，文字位置不变）；路径文字新增 ☐ 路径另一侧 和 ☐ 镜像（文字留在原侧，镜像显示）
 - **🅰 形状图层的文字填充** — 用一行行文字填充形状（字体、字号、颜色、角度）。 *Where:* 形状图层的 Properties ▸ ◆ Shape. *Since:* 2.608.0
 - **任意图层上的变形预设** — 16 种预设（Arc … Twist、Wedge），以可编辑的 ⌗ 网格形式提供，可用 📌 拖动。 *Where:* Properties ▸ 📌 Warp ▸ ⌇ Preset. *Since:* 2.608.0
 - **动态图形模板** — 下方三分之一字幕条、标题卡、片尾卡和角标，以及 3.36.0 新增的 12 个（Headline slam、Quote card、Chapter title、Subscribe call-out、Social handle、Location stamp、Big number stat、Credits roll、Split title、Breaking news、Countdown 3-2-1、Minimal caption），也可保存自己的模板。 *Where:* 时间线菜单栏. *Since:* 2.417.0

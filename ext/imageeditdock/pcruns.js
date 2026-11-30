@@ -139,10 +139,14 @@
         y += h;
       }
     }
+    // 3.47.0: vertical alignment (pctype.js vShift - the same rule): inside the box, or round the point
+    const kv = t.valign === "middle" ? 0.5 : t.valign === "bottom" ? 1 : 0, hC = y - t.y;
+    const vy = !kv ? 0 : box ? Math.max(0, box.h - hC) * kv : -hC * kv;
+    if (vy) for (const l of lines) l.y += vy;
     let bx;
     if (box) bx = { x: t.x, y: t.y, w: box.w, h: box.h };
-    else { const x0 = Math.min(...lines.map((l) => l.x)), x1 = Math.max(...lines.map((l) => l.x + l.w)); bx = { x: x0, y: t.y, w: Math.max(1, x1 - x0), h: Math.max(1, y - t.y) }; }
-    return { lines, box: bx, overflow: lines.some((l) => l.over) };
+    else { const x0 = Math.min(...lines.map((l) => l.x)), x1 = Math.max(...lines.map((l) => l.x + l.w)); bx = { x: x0, y: t.y + vy, w: Math.max(1, x1 - x0), h: Math.max(1, y - t.y) }; }
+    return { lines, box: bx, overflow: lines.some((l) => l.over), vy };
   }
   /** only colours / lines differ - the letters sit where the layer's own settings put them */
   const sameMetrics = (t) => (t.runs || []).every((r) => Object.keys(propsOf(r)).every((k) => LOOKS_ONLY.includes(k)));
