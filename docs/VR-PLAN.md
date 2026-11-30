@@ -45,8 +45,9 @@ interact with the model. walking through a floor plan, adjusting furniture etc"
 Each phase is one or two releases; VR1-VR4 give the core (enter VR, grab, pose by hand, pose by voice).
 
 ## Decided (Tim, 30 Nov 2026)
-1. **Link / Air Link** - the Quest 3 on the PC, bitGen Studio open in Chrome / the app on the PC: full Daz quality, no
-   HTTPS / certificate set-up needed for the first phases (WebXR on localhost counts as a secure origin). The
+1. **Link / Air Link** - the Quest 3 on the PC, bitGen Studio open at http://127.0.0.1:8311 in **Chrome or Edge** on the
+   PC (they reach the headset through OpenXR; the desktop app's own window is not expected to support WebXR, so 🥽 opens
+   the page in the browser): full Daz quality, no HTTPS / certificate set-up (localhost is a secure origin). The
    standalone (Quest browser over Wi-Fi) route stays in the plan for later.
 2. **Both hand tracking and controllers** - every action works with either: pinch = trigger, grab = grip, the
    thumbstick teleports / snap-turns; hands shown as hands, controllers as controllers.
