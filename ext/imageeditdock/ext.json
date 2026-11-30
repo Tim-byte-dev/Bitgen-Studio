@@ -84,6 +84,7 @@
     "pccleanup.js",
     "pcsky.js",
     "pcexportplus.js",
+    "pcremove.js",
     "brushdyn.js",
     "pcfileplus.js",
     "pcmerge.js",

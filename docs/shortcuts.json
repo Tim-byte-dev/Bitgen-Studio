@@ -831,11 +831,11 @@
         ],
         [
           "Tab",
-          "Show / hide the panels"
+          "Show / hide the panels (full screen: back to normal mode)"
         ],
         [
           "Shift+Tab",
-          "Show / hide the panel groups"
+          "Show / hide the panel groups (full screen: the toolbox + the panels together)"
         ],
         [
           "\\",

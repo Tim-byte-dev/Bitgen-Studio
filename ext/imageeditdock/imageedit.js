@@ -2520,7 +2520,8 @@
       const pend = !!(E.pending && !E.pending.auto);
       const source = opt.source && opt.source.width === S.w && opt.source.height === S.h ? opt.source : null;   // 2.541.0
       if (!source && !opt.zone) { if (E.beforeGenerate) E.beforeGenerate(mode); }   // 2.442.0: a closed shape active - into it (pcframes.js); 2.541.0: not for a source picture
-      let sel = hasSel() && !source && !opt.zone ? Uint8Array.from(S.sel) : null;   // 2.569.0: a 🔲 zone brings its own box (opt.sel)
+      // 3.50.0: opt.mask = exactly where to work (the 🩹 Remove tool's strokes / ✨ Find distractions) - the selection is not used or changed
+      let sel = opt.mask && opt.mask.length === S.w * S.h ? Uint8Array.from(opt.mask) : hasSel() && !source && !opt.zone ? Uint8Array.from(S.sel) : null;   // 2.569.0: a 🔲 zone brings its own box (opt.sel)
       // 2.553.0: opt.sel = a mask of the picture's size to work in instead (a layer's own pixels - an Edit of a layer with
       // transparent parts changes only those, Tim: "it redraws the entire layer and fills in the edges to fill the canvas");
       // opt.clip = the result keeps exactly that mask (no soft edge past it)
@@ -3121,6 +3122,7 @@
     if (win.PCCleanup && win.PCCleanup.install) win.PCCleanup.install(E);       // 3.48.0: 🧹 Layer Cleanup (empty layers, names by the vision model)
     if (win.PCSky && win.PCSky.install) win.PCSky.install(E);                   // 3.48.0: ☁ Sky Replacement
     if (win.PCExportPlus && win.PCExportPlus.install) win.PCExportPlus.install(E);   // 3.48.0: ⏫ Upscale in the editor + 🔏 Content Credentials export
+    if (win.PCRemove && win.PCRemove.install) win.PCRemove.install(E);         // 3.50.0: 🩹 the Remove tool + ✨ Find distractions
     if (win.PCZones && win.PCZones.install) win.PCZones.install(E);       // 2.569.0: 🔲 zones - boxes that say what the AI puts where (pczones.js)
     if (win.PCMeasure && win.PCMeasure.install) win.PCMeasure.install(E);   // 2.483.0: Navigator / Histogram / Info / Notes, sampler, ruler, note, count, perspective crop, Grow / Similar / Focus Area, Matting
     if (win.IEBrushDyn && win.IEBrushDyn.install) win.IEBrushDyn.install(E); // 2.484.0: the 🖌 Brush tab - Brush Settings, presets, .abr brushes (brushdyn.js)

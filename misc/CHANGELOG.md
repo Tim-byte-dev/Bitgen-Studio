@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.50.0** — Image Editor: 🩹 the Remove Tool (Brush It Away - ✨ AI or ⚡ Quick, Shadows Too, This Layer or a New One) + ✨ Find Distractions (People, Wires, Text, Cars, Litter); Full Screen: Tab Back to Normal Mode, Shift+Tab Toolbox + Panels
 - **3.49.0** — Image Editor: Dynamic Text - Paragraph Text Sizes Itself to Fill Its Box (☐ Dynamic Text in Properties)
 - **3.48.0** — Image Editor: 🧹 Layer Cleanup (Empty Layers Deleted, Layers Named by What Is on Them), ☁ Sky Replacement (Live Preview, a Masked Sky Layer + Foreground Lighting), ⏫ Upscale (the App's Upscalers, the Result Opens in the Editor), 🔏 Export with Content Credentials (C2PA in PNG / JPEG)
 - **3.47.0** — Image Editor: Right-Click Anywhere With a Text Layer Picked Opens Its Own Menu; ☐ Hide Paths in the Top Bar; Text Properties Gain Kerning, Tracking, Leading, Horizontal and Vertical Alignment; Path Text Gets ☐ Other Side of the Path and ☐ Mirror

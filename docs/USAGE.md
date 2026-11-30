@@ -10787,6 +10787,23 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - the Remove tool, Find distractions, full screen keys (3.50.0)
+
+- **🩹 Remove tool** (in the healing group, J / Shift+J after Spot Healing): brush over what should go - a red trail
+  shows it - and when you let go it is removed. On its bar:
+  - **Mode**: *✨ AI* (the edit / inpaint model, best for big things; it runs through ⏳ Pending like every AI run) or
+    *⚡ Quick* (the editor's own content-aware fill, on this computer, at once).
+  - **Shadows too**: the area grows round what you painted and further down, so its shadow or reflection goes too.
+  - **After each stroke**: untick it to paint several strokes first, then press **✓ Remove** (✕ forgets them).
+  - **Output** (⚡ Quick): into this layer, or a new *Removed* layer on top (the original stays untouched).
+  Your selection is not used or changed.
+- **✨ Find distractions** (the Remove tool's bar, or Edit ▸ ✨ Find Distractions…): pick *People*, *Wires and
+  cables*, *Text and signs*, *Cars*, *Litter* or *All of these*. They are found by Segment Anything (by words - the
+  app's own segmenter, which needs its model), shown in red to check, and **✓ Remove** takes them all away.
+- **Full screen keys**: in full screen **Tab** goes back to normal mode (anything Shift+Tab hid comes back), and
+  **Shift+Tab** hides / shows the toolbox and the panels together, for the most room to work. Outside full screen
+  Tab and Shift+Tab work as before (the panels / the panel groups).
+
 ## 🖼 Image editor - Dynamic Text (3.49.0)
 
 - **☐ Dynamic text (fit the box)** in Properties (paragraph text - text in a box): the size changes so the words always

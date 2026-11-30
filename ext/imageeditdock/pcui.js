@@ -35,6 +35,7 @@
     brush: '<circle cx="10" cy="10" r="6" stroke-dasharray="2 2"/><path d="M14.5 14.5L20 20"/>',
     crop: '<path d="M7 3v14h14M3 7h14v14"/>',
     picker: '<path d="M15 4l5 5-2 2-5-5zM13 8l-8 8v3h3l8-8"/>',
+    remove: '<path d="M5 19l6-6"/><circle cx="15" cy="9" r="5"/><path d="M12 6l6 6M18 6l-6 6"/>',   // 3.50.0: the 🩹 Remove tool
     spotheal: '<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M11 12h2M12 11v2"/>',
     heal: '<rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><circle cx="12" cy="12" r="1.2"/>',
     paint: '<path d="M18 3l3 3-9 9-3-3zM9 12l-3 3c-2 0-3 2-3 6 4 0 6-1 6-3l3-3"/>',
@@ -130,7 +131,7 @@
     { k: "c", tools: [["crop", "Crop Tool"]] },
     { k: "i", tools: [["picker", "Eyedropper Tool"]] },
     null,
-    { k: "j", tools: [["spotheal", "Spot Healing Brush Tool"], ["heal", "Healing Brush Tool"], ["patch", "Patch Tool"], ["cmove", "Content-Aware Move Tool"], ["redeye", "Red Eye Tool"]] },   // 2.423.0
+    { k: "j", tools: [["spotheal", "Spot Healing Brush Tool"], ["remove", "Remove Tool"], ["heal", "Healing Brush Tool"], ["patch", "Patch Tool"], ["cmove", "Content-Aware Move Tool"], ["redeye", "Red Eye Tool"]] },   // 2.423.0
     { k: "b", tools: [["paint", "Brush Tool"], ["pencil", "Pencil Tool"], ["mixer", "Mixer Brush Tool"]] },
     { k: "s", tools: [["clone", "Clone Stamp Tool"]] },
     { k: "y", tools: [["histbrush", "History Brush Tool"]] },
@@ -489,7 +490,22 @@
       if (e.ctrlKey || e.metaKey || e.altKey) return false;
       const k = (e.key || "").toLowerCase();
       if ((k === "f5" || k === "f6" || k === "f8" || k === "f10") && !e.shiftKey) return toolKey(k, true);   // 2.428.0: + F6 / F8     // 2.425.0: CorelDRAW's F5 (curve tools, again = the next) / F10 (Shape tool)
-      if (k === "tab") { if (e.shiftKey) { kx.querySelectorAll(".pcgrp").forEach((g) => g.classList.toggle("off")); } else $("kxPanel").click(); return true; }
+      if (k === "tab") {
+        // 3.50.0 (Tim: "in fullscreen mode tab button will return to normal mode, shift+tab will toggle toolbox + properties"):
+        // full screen - Tab leaves it, Shift+Tab hides / shows the toolbox and the panels together
+        if (doc.body.classList.contains("ie-full")) {
+          if (!e.shiftKey) {                                       // back to normal mode with the toolbox / panels it hid shown again
+            if (kx.dataset.fsHid === "1") { kx.classList.remove("tools-off", "side-off"); $("kxPanel").classList.add("on"); delete kx.dataset.fsHid; }
+            if (E.setFull) E.setFull(false); return true;
+          }
+          const hide = !(kx.classList.contains("tools-off") && kx.classList.contains("side-off"));
+          kx.classList.toggle("tools-off", hide); kx.classList.toggle("side-off", hide); $("kxPanel").classList.toggle("on", !hide);
+          if (hide) kx.dataset.fsHid = "1"; else delete kx.dataset.fsHid;
+          if (S.w && !S.userView && E.fitView) setTimeout(() => E.fitView(), 30);
+          return true;
+        }
+        if (e.shiftKey) { kx.querySelectorAll(".pcgrp").forEach((g) => g.classList.toggle("off")); } else $("kxPanel").click(); return true;
+      }
       if (k === "q") { E.quickMask(); return true; }
       if (k === "\\") return run("view.maskov");                     // 2.391.0: Photoshop's \ - the mask as a red overlay
       if (k === "x") { if (E.swapColors) E.swapColors(); else { const f = S.fg; E.setFg(S.bg); E.setBg(f); } return true; }   // 2.396.0: + a plain Background
