@@ -24,8 +24,9 @@
  *     file in 16 bits (pcraw.js). The status line's badge says 16-bit.
  *   - 8 Bits/Channel drops the copies. Each open document has its own depth; undo takes the mode change back.
  *   - 3.61.0: Brush / Pencil / Eraser strokes (Normal) are laid on in 16 bits (E.paint16, from imageedit.js endStroke).
- * Not yet in 16 bits: the tools that work on the pixels themselves (smudge, blur / sharpen, dodge / burn, clone, healing,
- * history brush), strokes in other blend modes, PSD (8 bits).
+ *   - 3.62.0: Dodge / Burn / Sponge / Blur / Sharpen / Smudge keep the in-between part (deltaApply); a duplicated layer
+ *     (or any layer whose pixels equal another's) takes that layer's 16 bits.
+ * Not yet in 16 bits: Clone, Healing, the History Brush, strokes in other blend modes, PSD (8 bits).
  * Pure (Node: scripts/test-ie35800.js): ALLOW, to16, to8, reconcile, sig, region, putRegion, blendF, composite16,
  * encodePng16(rgba16, w, h, deflate), decodePng(bytes, inflate), isPng16(bytes).
  */
@@ -112,6 +113,21 @@
       }
     }
     return acc;
+  }
+
+  /** 3.62.0: an 8-bit change (before -> after, `after` the rectangle R's pixels, `before` the whole picture) added to the
+   *  16-bit copy keeping each value's in-between part; unchanged values untouched. round(result / 257) = after always. */
+  function deltaApply(hi, W, R, before, after) {
+    let n = 0;
+    for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) {
+      const a = (y * R.w + x) * 4, o = ((R.y + y) * W + R.x + x) * 4;
+      for (let c = 0; c < 4; c++) {
+        const b8 = before[o + c], a8 = after[a + c]; if (a8 === b8) continue;
+        const frac = hi[o + c] - b8 * 257, v = a8 * 257 + (frac > 128 ? 128 : frac < -128 ? -128 : frac);
+        hi[o + c] = v < 0 ? 0 : v > 65535 ? 65535 : v; n++;
+      }
+    }
+    return n;
   }
 
   /* ---------------- PNG, 16 bits (and reading any PNG) ---------------- */
@@ -276,7 +292,15 @@
       const px = d8 || pix(L);
       let r = recs.get(L);
       if (r && (r.w !== S.w || r.h !== S.h || r.hi.length !== px.length)) r = null;   // the picture was resized / cropped
-      const s = sig(px), h = hist.get(L) || [], e = h.find((x) => x.sig === s);
+      const s = sig(px), h = hist.get(L) || [];
+      let e = h.find((x) => x.sig === s);
+      if (!e && !r) {                                                          // 3.62.0: a new layer with the same pixels as another
+        for (const L2 of kept) {                                               // (Duplicate Layer, a copy of a document) - its 16 bits
+          if (L2 === L) continue;
+          const r2 = recs.get(L2); if (r2 && r2.sig === s && r2.hi.length === px.length) { e = { hi: r2.hi }; break; }
+          const e2 = (hist.get(L2) || []).find((x) => x.sig === s && x.hi.length === px.length); if (e2) { e = e2; break; }
+        }
+      }
       if (e && !(r && r.sig === s)) r = { hi: e.hi.slice(), w: S.w, h: S.h };   // undo / redo: its exact 16-bit values back
       else if (r) reconcile(r.hi, px);                                         // painted / 8-bit filtered: those pixels taken
       else r = { hi: to16(px), w: S.w, h: S.h };
@@ -333,7 +357,9 @@
      *  modes, masks: 8 bits, taken in by reconcile. */
     E.paint16 = function (L, d, st, R) {
       try {
-        if (!on() || !d || d.which || !L || L.type !== "pixel" || !st || st.direct || !st.buffer) return false;
+        if (!on() || !d || d.which || !L || L.type !== "pixel" || !st) return false;
+        if (st.direct) return CONT.indexOf(S.tool) >= 0 ? delta(L, d, R) : false;
+        if (!st.buffer) return false;
         if (st.blend !== "source-over" && st.blend !== "destination-out") return false;
         if ((L.locks && L.locks.alpha) || (S.chTarget && win.PCChannels && !win.PCChannels.all(S.chTarget))) return false;
         const before = ctx(d.copy).getImageData(0, 0, S.w, S.h).data, hi = hiOf(L, before);
@@ -356,6 +382,19 @@
         return true;
       } catch (e) { say("16 bits: " + e.message + " - painted in 8 bits"); return false; }
     };
+    /** 3.62.0: the tools that rework the pixels a little where they pass (Dodge, Burn, Sponge, Blur, Sharpen, Smudge): the
+     *  canvas's 8-bit change is added to the 16-bit copy, which keeps its in-between part - a dodged gradient stays smooth.
+     *  (Clone, Healing and the History Brush put other pixels there - those are taken as they are, by reconcile.) */
+    const CONT = ["dodge", "burn", "sponge", "blurtool", "sharpen", "smudge"];
+    function delta(L, d, R) {
+      if ((L.locks && L.locks.alpha) || (S.chTarget && win.PCChannels && !win.PCChannels.all(S.chTarget))) return false;
+      const before = ctx(d.copy).getImageData(0, 0, S.w, S.h).data, hi = hiOf(L, before);
+      remember(L, sig(before), hi);
+      const after = ctx(L.canvas).getImageData(R.x, R.y, R.w, R.h).data;
+      deltaApply(hi, S.w, R, before, after);
+      const s2 = sig(pix(L)), r = recs.get(L); if (r) r.sig = s2; remember(L, s2, hi);
+      return true;
+    }
     function region16(hi, W, R) { const o = new Uint16Array(R.w * R.h * 4); for (let y = 0; y < R.h; y++) o.set(hi.subarray(((R.y + y) * W + R.x) * 4, ((R.y + y) * W + R.x + R.w) * 4), y * R.w * 4); return o; }
 
     /** the picture in 16 bits: pixel layers (opacity, layer mask) and the ALLOWed adjustment layers composited here in
@@ -477,7 +516,7 @@
     badge();
   }
 
-  const api = { ALLOW, ADJ_ALLOW, HISTORY, to16, to8, reconcile, sig, region, putRegion, blendF, composite16, crc32, encodePng16, decodePng, isPng16, encodeTiff16, decodeTiff, isTiff, install };
+  const api = { ALLOW, ADJ_ALLOW, HISTORY, to16, to8, reconcile, deltaApply, sig, region, putRegion, blendF, composite16, crc32, encodePng16, decodePng, isPng16, encodeTiff16, decodeTiff, isTiff, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PC16 = api;
 })(typeof window !== "undefined" ? window : globalThis);

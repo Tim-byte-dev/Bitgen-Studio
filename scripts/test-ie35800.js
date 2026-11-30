@@ -106,6 +106,12 @@ const deflate = async (b) => new Uint8Array(zlib.deflateSync(Buffer.from(b))), i
   const d8b = await B.decodePng(new Uint8Array(p8), inflate);
   check("decodePng: an 8-bit grey PNG too (x 257); isPng16 says no to it", !B.isPng16(new Uint8Array(p8)) && d8b.rgba16[0] === 128 * 257 && d8b.rgba16[3] === 65535);
 
+  /* ---- 3.62.0: deltaApply (Dodge / Burn / Blur … keep the in-between part) */
+  const dlh = new Uint16Array([100 * 257 + 90, 100 * 257 - 60, 50 * 257 + 10, 65535, 7 * 257 + 100, 0, 0, 0]);
+  const dlB = new Uint8ClampedArray([100, 100, 50, 255, 7, 0, 0, 0]), dlA = new Uint8ClampedArray([110, 100, 49, 255, 255, 0, 0, 0]);
+  const dln = B.deltaApply(dlh, 2, { x: 0, y: 0, w: 2, h: 1 }, dlB, dlA);
+  check("deltaApply: a changed value moves by the 8-bit change and keeps its in-between part (100+90/257 → 110+90/257), unchanged ones stay, clamped at 65535; it still rounds to the canvas",
+    dln === 3 && dlh[0] === 110 * 257 + 90 && dlh[1] === 100 * 257 - 60 && dlh[2] === 49 * 257 + 10 && dlh[4] === 65535 && Array.from(dlh).every((v, i) => Math.round(v / 257) === dlA[i]), Array.from(dlh));
   /* ---- 3.60.0: TIFF */
   const tf = await B.encodeTiff16(px, w, h, deflate, new Uint8Array([1, 2, 3, 4, 5, 6, 7]));
   const tb = await B.decodeTiff(tf, inflate);
@@ -132,7 +138,7 @@ const deflate = async (b) => new Uint8Array(zlib.deflateSync(Buffer.from(b))), i
   check("each document keeps its depth (pcdocs DOC_KEYS + blank 8) and undo takes it back (docExtras)", docs.DOC_KEYS.includes("bits") && docs.blank().bits === 8 && /docExtras = E\.docExtras \|\| \[\]\)\.push\(\{ snap: \(\) => \(\{ bits/.test(src));
   check("a 16-bit PNG opened through #ieFile is read here BEFORE pcicc (a capture listener on its parent), others go on as before", /host\.addEventListener\("change"/.test(src) && /isPng16\(bytes\)/.test(src) && /E\.icc\.openFile\(f, asLayer\)/.test(src));
   check("📷 Camera Raw: ☑ 16 bits/channel (default) develops 16 bits and opens a 16-bit document through E.b16", /id="raw16"/.test(raw2) && /opts\.bits = 16/.test(raw2) && /E\.b16\.openHi\(got\.rgba16/.test(raw2) && require(path.join(X, "pcraw.js")).DEFAULTS.bits16 === true);
-  check("3.61.0: a brush stroke reaches E.paint16 (imageedit.js endStroke, before endPx); Normal paint / erase only, never the pixel tools (st.direct)", /if \(E\.paint16\) E\.paint16\(L, d, st, rect\);[^\n]*\n\s*const px = endPx/.test(ie) && /st\.direct/.test(src) && /st\.blend !== "source-over" && st\.blend !== "destination-out"/.test(src));
+  check("3.61.0: a brush stroke reaches E.paint16 (imageedit.js endStroke, before endPx); Normal paint / erase only, never the pixel tools (st.direct)", /if \(E\.paint16\) E\.paint16\(L, d, st, rect\);[^\n]*\n\s*const px = endPx/.test(ie) && /st\.direct/.test(src) && /st\.blend !== "source-over" && st\.blend !== "destination-out"/.test(src) && /CONT\.indexOf\(S\.tool\) >= 0 \? delta\(L, d, R\)/.test(src));
   const bgi = read("ext/imageeditdock/pcbgi.js");
   check(".bgi keeps a 16-bit document: bits in <document>, layers16/<id>.png per pixel layer (written / read back through E.b16)", /bits: S\.bits === 16 \? 16 : 8/.test(bgi) && /r\.hi16 = put\(`layers16\/\$\{id\}\.png`/.test(bgi) && /E\.b16\.setHi\(L, d\.rgba16\)/.test(bgi));
   check("File ▸ Export 16-bit TIFF… after the 16-bit PNG; #ieFile accepts .tif / .tiff and they are read here", /addCmd\("file\.exporttif16", "Export 16-bit TIFF…"/.test(src) && /\.tif", "\.tiff"/.test(src) && /isTiff\(bytes\)/.test(src));

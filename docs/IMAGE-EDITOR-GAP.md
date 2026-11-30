@@ -32,6 +32,8 @@ Vignette in 16 bits; the rest of filters.js and filters2-7 to follow.
 out / TIFF in + .bgi keeps 16 bits. Left of item 12: painting in 16 bits, 16-bit PSD, 32-bit.
 **Update (3.61.0):** stage (d) - Brush / Pencil / Eraser (Normal) strokes in 16 bits. Left: the pixel tools (smudge,
 blur / sharpen, dodge / burn, clone, healing) and other stroke blend modes in 16 bits, 16-bit PSD, 32-bit.
+**Update (3.62.0):** Dodge / Burn / Sponge / Blur / Sharpen / Smudge keep the in-between levels; Duplicate Layer keeps 16
+bits. Left of item 12: Clone / Healing / History Brush, other stroke blend modes, 16-bit PSD, 32-bit.
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.
@@ -41,7 +43,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Photoshop | bitGen now | | Size |
 |---|---|---|---|
 | **Engine** | | | |
-| 16-bit / 32-bit per channel editing (HDR, smooth gradients after heavy grading) | 🟡 **3.58.0** Image ▸ Mode ▸ 16 Bits/Channel: a 16-bit copy per pixel layer; 14 colour adjustments (Levels, Curves, Exposure, Light …) in 16 bits, as commands and as adjustment layers in the export; undo keeps 16 bits; 16-bit PNG in / out, RAW in 16 bits; **3.59.0 - 3.60.0** ~90 filters in 16 bits, 16-bit TIFF out + TIFF in, .bgi keeps 16 bits; **3.61.0** Brush / Pencil / Eraser in 16 bits. Not yet: the pixel tools (smudge, dodge / burn, clone …), 16-bit PSD, 32-bit | 🟡 | L |
+| 16-bit / 32-bit per channel editing (HDR, smooth gradients after heavy grading) | 🟡 **3.58.0** Image ▸ Mode ▸ 16 Bits/Channel: a 16-bit copy per pixel layer; 14 colour adjustments (Levels, Curves, Exposure, Light …) in 16 bits, as commands and as adjustment layers in the export; undo keeps 16 bits; 16-bit PNG in / out, RAW in 16 bits; **3.59.0 - 3.60.0** ~90 filters in 16 bits, 16-bit TIFF out + TIFF in, .bgi keeps 16 bits; **3.61.0 - 3.62.0** Brush / Pencil / Eraser in 16 bits, Dodge / Burn / Sponge / Blur / Sharpen / Smudge keep the in-between levels, Duplicate keeps 16 bits. Not yet: Clone / Healing / History Brush, 16-bit PSD, 32-bit | 🟡 | L |
 | RAW files (Camera Raw: CR3, NEF, ARW, DNG …) | ✅ **3.57.0** File ▸ Open takes 39 RAW kinds → 📷 Camera Raw (LibRaw through rawpy, an optional download): white balance as shot / auto / named lights / temperature + tint / 🎯 a grey picked, exposure + auto brightness, highlight recovery + soft highlights, noise, demosaic, into the working space; opens in 16 bits since 3.58.0 | ✅ | M |
 | Colour management: embedded ICC profiles, Assign / Convert to Profile; OCIO 2.5 + ACES 2.0 (27.x) | ✅ **3.56.0** Color Settings (5 working spaces), embedded profiles read (PNG / JPEG / WebP) + written on export, Assign / Convert, correct on screen; ACES stays on the timeline (3.41.0) | ✅ | M |
 | **AI (2025-26)** | | | |
@@ -116,7 +118,8 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
     float paths), 16-bit composite of pixel + adjustment layers, 16-bit PNG in / out, RAW in 16 bits. (c) begun in
     3.59.0 (eight filters through `like(s)` / float `unplanes`), finished in 3.60.0 (LIKE / COPY in every filter file,
     ~90 pass the float-vs-8-bit harness) + 16-bit TIFF out / TIFF in + .bgi 16 bits. (d) 3.61.0: Brush / Pencil /
-    Eraser in 16 bits (E.paint16 lays the stroke buffer over the 16-bit copy). Next: the pixel tools, 16-bit PSD.
+    Eraser in 16 bits (E.paint16 lays the stroke buffer over the 16-bit copy); 3.62.0 the continuous retouch tools
+    (deltaApply) + Duplicate Layer. Next: Clone / Healing / History in 16 bits, 16-bit PSD.
 13. Vanishing Point; variable fonts; Rotate Object (the picture → 3D route, rendered back as a layer).
 
 **Round 4 - automation (M, about 3 releases)**

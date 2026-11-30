@@ -10813,9 +10813,10 @@ takes the change back. Each open document has its own depth; a new one starts at
   yet (a group, a clipping mask, layer styles, a blend mode, text or shapes) is exported from the 8-bit picture - the
   status line names the layer, so you can merge it first.
 - **Painting** (3.61.0): the Brush, Pencil and Eraser in Normal mode paint in 16 bits - a soft or half-opacity stroke
-  keeps the 16-bit steps of what is under it. The tools that rework the pixels themselves (Smudge, Blur / Sharpen,
-  Dodge / Burn, Clone, Healing, History Brush) and strokes in other blend modes still work in 8 bits.
-- Still to come: those tools in 16 bits and 16-bit PSD (it saves 8 bits).
+  keeps the 16-bit steps of what is under it. From 3.62.0 Dodge, Burn, Sponge, Blur, Sharpen and Smudge keep the
+  in-between levels of what they rework, and **Duplicate Layer** keeps the 16 bits. Clone, Healing, the History Brush
+  and strokes in other blend modes still work in 8 bits.
+- Still to come: those and 16-bit PSD (it saves 8 bits).
   The screen always shows 8 bits.
 
 ## 🖼 Image editor - 📷 camera RAW files (3.57.0)
