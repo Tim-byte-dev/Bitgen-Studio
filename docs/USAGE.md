@@ -10814,9 +10814,10 @@ takes the change back. Each open document has its own depth; a new one starts at
   status line names the layer, so you can merge it first.
 - **Painting** (3.61.0): the Brush, Pencil and Eraser in Normal mode paint in 16 bits - a soft or half-opacity stroke
   keeps the 16-bit steps of what is under it. From 3.62.0 Dodge, Burn, Sponge, Blur, Sharpen and Smudge keep the
-  in-between levels of what they rework, and **Duplicate Layer** keeps the 16 bits. From 3.63.0 **Merge Down**, **Merge
-  Visible** and **Flatten Image** keep them too (when the layers are ones the 16-bit export can put together). Clone, Healing, the History Brush
-  and strokes in other blend modes still work in 8 bits.
+  in-between levels of what they rework, and **Duplicate Layer** keeps the 16 bits. From 3.64.0 the **Clone Stamp**
+  (sampling the current layer) copies the source's 16-bit values, and Healing / History Brush keep the in-between levels. From 3.63.0 **Merge Down**, **Merge
+  Visible** and **Flatten Image** keep them too (when the layers are ones the 16-bit export can put together). Strokes in other blend
+  modes still work in 8 bits.
 - Still to come: those and 16-bit PSD (it saves 8 bits).
   The screen always shows 8 bits.
 

@@ -28,7 +28,9 @@
  *     (or any layer whose pixels equal another's) takes that layer's 16 bits.
  *   - 3.63.0: Layer ▸ Merge Down / Merge Visible / Flatten Image keep 16 bits (E.mergeDown / E.mergeVisible wrapped:
  *     composited in 16 bits first, the merged layer's canvas made from that and the undo step told).
- * Not yet in 16 bits: Clone, Healing, the History Brush, strokes in other blend modes, PSD (8 bits).
+ *   - 3.64.0: the Clone Stamp (current layer) mixes the 16-bit source in (cloneApply); Healing, History Brush and Clone
+ *     from all layers keep the in-between part (deltaApply).
+ * Not yet in 16 bits: strokes in other blend modes, PSD (8 bits).
  * Pure (Node: scripts/test-ie35800.js): ALLOW, to16, to8, reconcile, sig, region, putRegion, blendF, composite16,
  * encodePng16(rgba16, w, h, deflate), decodePng(bytes, inflate), isPng16(bytes).
  */
@@ -128,6 +130,30 @@
         const frac = hi[o + c] - b8 * 257, v = a8 * 257 + (frac > 128 ? 128 : frac < -128 ? -128 : frac);
         hi[o + c] = v < 0 ? 0 : v > 65535 ? 65535 : v; n++;
       }
+    }
+    return n;
+  }
+
+  /** 3.64.0: a clone stroke in 16 bits. after = before x (1 - A) + source x A (any number of overlapping dabs keep that
+   *  form); A is read per pixel from the channel where source and before differ most (≥ 3 levels), then the 16-bit
+   *  before and source are mixed by it - held within half a level of the canvas. Where A cannot be read, deltaApply's rule. */
+  function cloneApply(hi, src, W, H, R, before, after, off) {
+    let n = 0;
+    for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) {
+      const a = (y * R.w + x) * 4, X = R.x + x, Y = R.y + y, o = (Y * W + X) * 4;
+      if (after[a] === before[o] && after[a + 1] === before[o + 1] && after[a + 2] === before[o + 2] && after[a + 3] === before[o + 3]) continue;
+      const sx = X + off[0], sy = Y + off[1], inside = sx >= 0 && sy >= 0 && sx < W && sy < H, so = inside ? (sy * W + sx) * 4 : -1;
+      let A = -1;
+      if (inside) { let best = 0, k = -1; for (let c = 0; c < 3; c++) { const dd = Math.abs(Math.round(src[so + c] / 257) - before[o + c]); if (dd > best) { best = dd; k = c; } }
+        if (k >= 0 && best >= 3) A = Math.max(0, Math.min(1, (after[a + k] - before[o + k]) / (Math.round(src[so + k] / 257) - before[o + k]))); }
+      for (let c = 0; c < 4; c++) {
+        const t = after[a + c] * 257;
+        let v = A >= 0 && c < 3 ? hi[o + c] * (1 - A) + src[so + c] * A : t + Math.max(-128, Math.min(128, hi[o + c] - before[o + c] * 257));
+        if (after[a + c] === before[o + c] && !(A >= 0 && c < 3)) continue;
+        v = Math.max(t - 128, Math.min(t + 128, v));
+        hi[o + c] = Math.max(0, Math.min(65535, Math.round(v)));
+      }
+      n++;
     }
     return n;
   }
@@ -360,7 +386,7 @@
     E.paint16 = function (L, d, st, R) {
       try {
         if (!on() || !d || d.which || !L || L.type !== "pixel" || !st) return false;
-        if (st.direct) return CONT.indexOf(S.tool) >= 0 ? delta(L, d, R) : false;
+        if (st.direct) return S.tool === "clone" && !S.cloneAll && S.cloneOff ? cloneHi(L, d, R, S.cloneOff) : CONT.indexOf(S.tool) >= 0 ? delta(L, d, R) : false;
         if (!st.buffer) return false;
         if (st.blend !== "source-over" && st.blend !== "destination-out") return false;
         if ((L.locks && L.locks.alpha) || (S.chTarget && win.PCChannels && !win.PCChannels.all(S.chTarget))) return false;
@@ -387,7 +413,18 @@
     /** 3.62.0: the tools that rework the pixels a little where they pass (Dodge, Burn, Sponge, Blur, Sharpen, Smudge): the
      *  canvas's 8-bit change is added to the 16-bit copy, which keeps its in-between part - a dodged gradient stays smooth.
      *  (Clone, Healing and the History Brush put other pixels there - those are taken as they are, by reconcile.) */
-    const CONT = ["dodge", "burn", "sponge", "blurtool", "sharpen", "smudge"];
+    const CONT = ["dodge", "burn", "sponge", "blurtool", "sharpen", "smudge", "heal", "histbrush", "clone"];   // 3.64.0: + heal, history, clone from all layers
+    /** 3.64.0: the Clone Stamp (current layer): every changed pixel is the layer's own pixel at the offset laid over what
+     *  was there by some amount; that amount is read from the 8-bit change and the 16-bit values mixed by it */
+    function cloneHi(L, d, R, off) {
+      if ((L.locks && L.locks.alpha) || (S.chTarget && win.PCChannels && !win.PCChannels.all(S.chTarget))) return false;
+      const before = ctx(d.copy).getImageData(0, 0, S.w, S.h).data, hi = hiOf(L, before);
+      remember(L, sig(before), hi);
+      const src = hi.slice(), after = ctx(L.canvas).getImageData(R.x, R.y, R.w, R.h).data;
+      cloneApply(hi, src, S.w, S.h, R, before, after, off);
+      const s2 = sig(pix(L)), r = recs.get(L); if (r) r.sig = s2; remember(L, s2, hi);
+      return true;
+    }
     function delta(L, d, R) {
       if ((L.locks && L.locks.alpha) || (S.chTarget && win.PCChannels && !win.PCChannels.all(S.chTarget))) return false;
       const before = ctx(d.copy).getImageData(0, 0, S.w, S.h).data, hi = hiOf(L, before);
@@ -565,7 +602,7 @@
     badge();
   }
 
-  const api = { ALLOW, ADJ_ALLOW, HISTORY, to16, to8, reconcile, deltaApply, sig, region, putRegion, blendF, composite16, crc32, encodePng16, decodePng, isPng16, encodeTiff16, decodeTiff, isTiff, install };
+  const api = { ALLOW, ADJ_ALLOW, HISTORY, to16, to8, reconcile, deltaApply, cloneApply, sig, region, putRegion, blendF, composite16, crc32, encodePng16, decodePng, isPng16, encodeTiff16, decodeTiff, isTiff, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PC16 = api;
 })(typeof window !== "undefined" ? window : globalThis);

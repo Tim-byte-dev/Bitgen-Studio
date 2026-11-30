@@ -112,6 +112,11 @@ const deflate = async (b) => new Uint8Array(zlib.deflateSync(Buffer.from(b))), i
   const dln = B.deltaApply(dlh, 2, { x: 0, y: 0, w: 2, h: 1 }, dlB, dlA);
   check("deltaApply: a changed value moves by the 8-bit change and keeps its in-between part (100+90/257 → 110+90/257), unchanged ones stay, clamped at 65535; it still rounds to the canvas",
     dln === 3 && dlh[0] === 110 * 257 + 90 && dlh[1] === 100 * 257 - 60 && dlh[2] === 49 * 257 + 10 && dlh[4] === 65535 && Array.from(dlh).every((v, i) => Math.round(v / 257) === dlA[i]), Array.from(dlh));
+  /* ---- 3.64.0: cloneApply */
+  const ch = new Uint16Array([60 * 257 + 100, 60 * 257 + 100, 60 * 257 + 100, 65535, 0, 0, 0, 65535, 200 * 257 - 90, 180 * 257 + 40, 160 * 257 + 7, 65535, 0, 0, 0, 65535]);
+  const csrc = ch.slice(), cb = B.to8(ch), wantR = (ch[0] + ch[8]) / 2, cla = new Uint8ClampedArray([Math.round(wantR / 257), Math.round((ch[1] + ch[9]) / 2 / 257), Math.round((ch[2] + ch[10]) / 2 / 257), 255]);
+  const cn = B.cloneApply(ch, csrc, 4, 1, { x: 0, y: 0, w: 1, h: 1 }, cb, cla, [2, 0]);
+  check("cloneApply: a pixel cloned from 2 to the right at 50 %: the 16-bit before and source mixed (not the 8-bit ones), still rounding to the canvas", cn === 1 && Math.abs(ch[0] - wantR) <= 129 && Math.abs(ch[0] - wantR) < Math.abs(cla[0] * 257 - wantR) + 1 && [0, 1, 2].every((c) => Math.round(ch[c] / 257) === cla[c]), [ch[0], wantR, cla[0] * 257]);
   /* ---- 3.60.0: TIFF */
   const tf = await B.encodeTiff16(px, w, h, deflate, new Uint8Array([1, 2, 3, 4, 5, 6, 7]));
   const tb = await B.decodeTiff(tf, inflate);

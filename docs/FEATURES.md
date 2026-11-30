@@ -1021,6 +1021,7 @@ A layered picture editor with selections, retouching, smart objects, type, vecto
 - **Painting in 16 bits** — in a 16-bit document the Brush, Pencil and Eraser (Normal mode) lay their strokes on in 16 bits, so a soft or half-opacity stroke over a gradient keeps it smooth; undo brings the exact 16-bit values back. *Where:* B, N, E. *Since:* 3.61.0
 - **Retouching tools in 16 bits** — in a 16-bit document Dodge, Burn, Sponge, Blur, Sharpen and Smudge keep the in-between levels of the pixels they rework (a dodged sky stays smooth), and Duplicate Layer keeps the 16 bits. *Where:* O, R, the retouch tools. *Since:* 3.62.0
 - **Merging in 16 bits** — in a 16-bit document Merge Down, Merge Visible and Flatten Image put the layers together in 16 bits (an adjustment layer merged down stays smooth); undo and redo keep the 16-bit values. *Where:* Layer ▸ Merge Down (Ctrl+E), Merge Visible, Flatten Image. *Since:* 3.63.0
+- **Clone Stamp in 16 bits** — in a 16-bit document the Clone Stamp (sampling the current layer) copies the source's 16-bit values, and the Healing Brush and History Brush keep the in-between levels. *Where:* S, J, Y. *Since:* 3.64.0
 - **Background and Magic Eraser** — erase what is like the colour under the brush, or a whole area of one colour. *Where:* E. *Since:* 2.423.0
 - **Gradient tool** — linear, radial, angle, reflected or diamond. *Where:* G
 - **Paint Bucket** — fill with the foreground, the background or a gradient, with tolerance, contiguous and all layers. *Where:* G, Shift+G. *Since:* 2.396.0

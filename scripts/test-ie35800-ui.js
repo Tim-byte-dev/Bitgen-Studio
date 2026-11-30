@@ -102,6 +102,16 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       E.setTool("rect"); return { agree, all: d.length, moved, kept }; });
     check("a Dodge stroke in a 16-bit document: the values it lightens keep their in-between part (moved by whole 8-bit steps), canvas = copy", dg.agree === dg.all && dg.moved > 500 && dg.kept === dg.moved, dg);
     await ev(() => window.imageEditorInstance.E.undo());
+    /* ---- 3.64.0: the Clone Stamp (current layer) in 16 bits */
+    const cl = await ev(() => { const E = window.imageEditorInstance.E, S = E.S, r = E.stage.getBoundingClientRect(); E.changeSel(new Uint8Array(S.w * S.h)); E.setTool("clone"); S.size = 30; S.opacity = 1; S.cloneAligned = true; S.cloneAll = false;
+      window.__b16before = E.b16.hiOf(E.layer()).slice(); const X = (x) => r.left + S.panX + x * S.zoom, Y = (y) => r.top + S.panY + y * S.zoom; return { sx: X(60), sy: Y(8), x0: X(300), x1: X(420), y: Y(8) }; });
+    await p.keyboard.down("Alt"); await p.mouse.click(cl.sx, cl.sy); await p.keyboard.up("Alt"); await p.waitForTimeout(100);
+    await p.mouse.move(cl.x0, cl.y); await p.mouse.down(); for (let k = 1; k <= 12; k++) await p.mouse.move(cl.x0 + (cl.x1 - cl.x0) * k / 12, cl.y); await p.mouse.up(); await p.waitForTimeout(300);
+    const cs = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(), W = E.S.w, hi = E.b16.hiOf(L), d = L.canvas.getContext("2d").getImageData(0, 0, W, E.S.h).data, b = window.__b16before;
+      let agree = 0, moved = 0, off = 0; for (let i = 0; i < d.length; i++) { if (Math.round(hi[i] / 257) === d[i]) agree++; if ((i & 3) !== 3 && hi[i] !== b[i]) { moved++; if (hi[i] % 257) off++; } }
+      const st = document.getElementById("ieStatus").textContent, tool = E.S.tool, offv = E.S.cloneOff; E.setTool("rect"); return { agree, all: d.length, moved, off, st, tool, offv }; });
+    check("a Clone Stamp stroke in a 16-bit document: the cloned pixels carry the source's in-between values (not whole 8-bit steps), canvas = copy", cs.agree === cs.all && cs.moved > 300 && cs.off > cs.moved * 0.8, cs);
+    await ev(() => window.imageEditorInstance.E.undo());
     const du = await ev(() => { const E = window.imageEditorInstance.E, src = E.b16.hiOf(E.layer()).slice(); E.duplicateLayer(); const hi = E.b16.hiOf(E.layer()); let same = 0; for (let i = 0; i < hi.length; i++) if (hi[i] === src[i]) same++; const n = E.S.layers.length; E.undo(); return { same, all: hi.length, n }; });
     check("Layer ▸ Duplicate Layer: the copy has the original's 16-bit values", du.n >= 2 && du.same === du.all, du);
     /* ---- File ▸ Export 16-bit PNG, read back */
