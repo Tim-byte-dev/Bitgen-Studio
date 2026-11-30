@@ -50,6 +50,8 @@ Left of the row: planes torn off at an angle (wrapping round a corner), marquee 
 Rotate Object.
 **Update (3.69.0):** Rotate Object - Layer ▸ 🔄 Rotate Object: drag to turn, ⚡ a 2.5D relief at once or 🧊 an AI 3D model
 all the way round, back on a new layer. Round 3 is done; Round 4 (automation) is next.
+**Update (3.70.0):** (Tim's own ask) a 3D path for text - Properties ▸ 🧊 3D path (flat turned in space, cylinder, ball,
+spiral; perspective; letters lying or standing; the back faded / hidden). Beyond Photoshop.
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.

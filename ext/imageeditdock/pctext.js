@@ -221,6 +221,12 @@
     const tab = arcTable(poly), m = measurer(t, g), chars = Array.from(strOf(t).replace(/\n/g, " "));
     const widths = chars.map((c) => m(c)); m.done();
     const circle = t.path.kind === "circle", mir = !!t.path.mirror;
+    // 3.70.0: a 3D PATH (pcpath3d.js - t.path.d3): the letters on the path lifted into 3D, turned and seen in perspective
+    const P3 = root.PCPath3D || (typeof require === "function" ? (() => { try { return require("./pcpath3d.js"); } catch (e) { return null; } })() : null);
+    if (t.path.d3 && t.path.d3.on && P3) {
+      const r = P3.places(t, poly, widths, { offset: circle ? 0 : +t.path.offset || 0, align: circle ? "center" : t.align, closed: circle, size: t.size });
+      return { places: r.places, chars, tab, mid: r.mid, eff: "rainbow", dy: alignShift(t.path.align, t.size) - (+t.path.lift || 0), d3: true };
+    }
     // 3.47.0: mirrored = the same stretch of the path from the other end: the start % and left / right swap
     const mo = (o) => (mir && !circle ? 100 - (+o || 0) : +o || 0), ma = (a) => (!mir ? a : a === "left" || !a ? "right" : a === "right" ? "left" : a);
     let places = layoutPath(widths, tab, { offset: circle ? 0 : mo(t.path.offset), align: circle ? "center" : ma(t.align), closed: circle });
@@ -319,10 +325,13 @@
     const pp = pathPlaces(t, g); if (!pp) return;
     g.save(); g.font = fontOf(t); g.fillStyle = t.color || "#000"; g.textBaseline = "alphabetic"; g.textAlign = "center";
     if ("letterSpacing" in g) g.letterSpacing = "0px";
-    for (const p of pp.places) {
+    // 3.70.0: a 3D path - the far letters first, each with its own fade (pcpath3d.js)
+    const list = pp.d3 ? pp.places.slice().sort((u, v) => u.z - v.z) : pp.places;
+    for (const p of list) {
       if (!p.on || !pp.chars[p.i].trim()) continue;
       const M = p.m; if (Math.abs(M[0] * M[3] - M[1] * M[2]) < 1e-3 && pp.eff !== "skew") continue;   // edge-on: nothing to see
-      g.save(); g.translate(p.x, p.y); g.transform(M[0], M[1], M[2], M[3], 0, 0); g.fillText(pp.chars[p.i], 0, pp.dy || 0); g.restore();
+      g.save(); if (pp.d3 && p.alpha < 1) g.globalAlpha *= p.alpha;
+      g.translate(p.x, p.y); g.transform(M[0], M[1], M[2], M[3], 0, 0); g.fillText(pp.chars[p.i], 0, pp.dy || 0); g.restore();
     }
     g.restore();
   }

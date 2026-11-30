@@ -3178,6 +3178,7 @@
     if (win.PCSubText && win.PCSubText.install) win.PCSubText.install(E);   // 3.67.0: a subtext on the other side of a text's path (Properties ▸ Subtext)
     if (win.PCVanish && win.PCVanish.install) win.PCVanish.install(E);       // 3.68.0: Filter ▸ Vanishing Point (perspective planes, place / stamp in them)
     if (win.PCRotObj && win.PCRotObj.install) win.PCRotObj.install(E);       // 3.69.0: Layer ▸ Rotate Object (a 2.5D relief or a 3D model, turned, back as a layer)
+    if (win.PCPath3D && win.PCPath3D.install) win.PCPath3D.install(E);       // 3.70.0: a text's path lifted into 3D (Properties ▸ 🧊 3D path)
     if (win.PCCardSheet && win.PCCardSheet.install) win.PCCardSheet.install(E);   // 2.884.0: 📇 File ▸ Business Card Sheet… - cards many-up with cut marks as a PDF (pccardsheet.js)
     if (win.PCUELive && win.PCUELive.placeFirst) win.PCUELive.placeFirst(E);
 

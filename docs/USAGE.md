@@ -10786,6 +10786,24 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - a 3D path for text (3.70.0)
+
+A text on a path (a curve or round a circle) can have its path lifted into 3D. Pick the text, then **Properties ▸ 🧊 3D
+path** (click the heading to open it) and tick **3D**.
+
+- **Shape**: **Flat, turned in space** - the path as you drew it, on a sheet you turn and tilt (a ring of text seen at
+  an angle); **Round a cylinder** and **Round a ball** - the path wrapped round them (**Wrap %** = how much of the way
+  round its width goes); **A spiral (helix)** - the words climb round an upright axis (**Turns** - 0 = as many as the
+  words need, **Height**, **Radius**; the path's drawn shape is not used).
+- **Turn** and **Tilt** turn the whole thing; **Lens** is the perspective (0 = none, more = stronger). Letters further
+  away are smaller.
+- **Letters stand up** (flat shape): the letters stand on the path like a crown instead of lying on it like writing
+  round a plate - the side nearest you reads the right way. On a circle, Start 180° brings the words to the front.
+- **Back**: letters whose face turns away from you are shown mirrored, faded or hidden; **Fade far side** dims the far
+  side.
+- The subtext (3.67.0) follows the 3D path on its own side. The Move tool still slides the text along its path. Every
+  change is one undo step; Save Project keeps it.
+
 ## 🖼 Image editor - Rotate Object (3.69.0)
 
 **Layer ▸ 🔄 Rotate Object…** (or right-click the layer) turns the object on a layer to a new view, as if it were a
