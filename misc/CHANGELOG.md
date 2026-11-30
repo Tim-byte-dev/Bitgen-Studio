@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.68.0** — Image Editor: Vanishing Point - Perspective Planes, Pictures Placed on Them and the Clone Stamp in Perspective, the Result on a New Layer
 - **3.67.0** — Image Editor: Subtext on the Other Side of a Text's Path - Its Own Font, Style, Size, Colour, Start and Gap, Round the Other Way or Hanging
 - **3.66.0** — Image Editor: Variable Fonts - a Slider for Every Axis (Weight, Width, the Font's Own) in Character, Named Instances, Variable Fonts Marked in the Font Lists
 - **3.65.0** — Image Editor: Brush Strokes in Multiply, Screen, Overlay and the Other Separable Blend Modes in 16 Bits; 16-Bit PSDs Open as 16-Bit Documents

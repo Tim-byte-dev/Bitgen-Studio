@@ -10786,6 +10786,29 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - Vanishing Point (3.68.0)
+
+**Filter ▸ Vanishing Point…** (Alt+Ctrl+V) turns the picture into the Vanishing Point workspace - its own tool and
+options bar on the picture (zoom and pan as always). You mark the flat things in the picture (a wall, a floor, the side
+of a box) as **planes**; whatever you then place or clone on a plane follows its perspective.
+
+- **⊞ Create Plane**: click the four corners of something flat, going round it. A **blue grid** = a good plane; four
+  corners that make no plane (a corner folded in, sides crossing) are refused. **Grid** sets the grid's spacing.
+- **✥ Edit Plane**: drag a corner to fit the plane to the picture (the grid follows), drag inside a plane to move it,
+  **🗑 Plane** or Delete removes the picked one. Several planes can be made.
+- **🖼 Place**: pick a layer in the list and **+ Place** - its visible picture goes on the picked plane, in perspective.
+  Drag it ON the plane: further away it gets smaller, nearer it grows; it is cut off at the plane's edges. **Size %** and
+  **Turn °** on the bar; ✕ or Delete takes it off. Place as many as you like.
+- **⎘ Stamp** - the Clone Stamp in perspective: **Alt+click** a source on a plane, then paint on a plane - the copy keeps
+  the perspective (smaller where the plane is further away) and may come from another plane. **Size** (on the plane),
+  **Hardness**, **Opacity**, **Sample** All layers / Current layer. A stroke stays on the plane it began on.
+- **Ctrl+Z** inside the workspace takes back the last stroke or placing.
+- **✔ Apply** (or Enter) puts everything placed and stamped on a **new layer "Vanishing Point"** - one undo step; the
+  layers under it are not touched. **✕ Cancel** (or Esc) leaves without it.
+- The planes stay with the document: open Vanishing Point again and they are there. **Save Project (.bgi)** keeps them.
+- Not yet: planes torn off an edge at a right angle (a box's corner) so a picture can wrap round it, and the selection
+  marquee / brush in perspective.
+
 ## 🖼 Image editor - subtext on the other side of a path (3.67.0)
 
 A text on a path (↝ Add Text to Path, the Type on a Path tool, or a text round a circle) can have a **subtext**: a second

@@ -1040,6 +1040,7 @@ A layered picture editor with selections, retouching, smart objects, type, vecto
 - **Content-Aware Scale** — narrower or wider while faces, objects and edges keep their shape; protect the selection. *Where:* Edit > Content-Aware Scale (Alt+Shift+Ctrl+C). *Since:* 2.422.0
 - **Liquify** — forward warp, reconstruct, twirl, pucker, bloat, freeze and thaw masks. *Where:* Filter > Liquify (Shift+Ctrl+X). *Since:* 2.422.0
 - **Liquify extras** — Smooth, Push Left and face-aware sliders for the eyes, nose, mouth and face shape. *Where:* Filter > Liquify. *Since:* 2.450.0
+- **Vanishing Point** — perspective planes drawn on the picture (four corners, a grid, corners dragged); a layer's picture placed on a plane in perspective and dragged along it (smaller further away, clipped to the plane); the Clone Stamp in perspective (its source on the same or another plane); the result on a new layer, the planes kept with the document. *Where:* Filter > Vanishing Point (Alt+Ctrl+V). *Since:* 3.68.0
 - **Move tool handles** — a double-click for the scale handles (no box, the handles alone), a click on it again for rotate and skew handles (2.819.0); type stays editable and shapes stay vector. *Where:* V. *Since:* 2.452.0
 - **Transform options** — angle, rotate by 90, flips and W x H percentages round the centre. *Where:* the Move tool's options bar. *Since:* 2.452.0
 

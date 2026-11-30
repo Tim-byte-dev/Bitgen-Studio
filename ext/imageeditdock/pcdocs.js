@@ -27,7 +27,7 @@
   const DOC_KEYS = ["w", "h", "name", "layers", "active", "sel", "selVer", "selCount", "undo", "redo", "results", "preview", "previewIndex",
     "float", "pts", "maskEdit", "fmaskEdit", "qm", "qmDirty", "qmBefore", "lastSel", "histSrc", "paths", "work", "ptarget", "channels",
     "picks", "zoom", "panX", "panY", "userView", "lastPaint", "viewMask", "cloneSrc", "cloneOff", "cloneMark", "savedTop",
-    "comps", "compOn", "compSel", "compLast",                                      // 2.434.0: a document's layer comps (pccomps.js)
+    "comps", "compOn", "compSel", "compLast", "vp",                                      // 2.434.0: a document's layer comps (pccomps.js)
     "bgiName", "guides", "dimScale",
     "samplers", "notes", "counts", "fileInfo", "imgMode", "imgModeOpt", "zones",
     "pages", "profile", "bits"];   // 3.58.0: 8 / 16 bits per channel (pc16.js)   // 3.56.0: the document's colour profile (pcicc.js - null = sRGB)   // 2.799.0: a document's pages (pcpages.js - each page keeps its own layers)   // 2.569.0: 🔲 zones (pczones.js)   // 2.487.0: Image ▸ Mode (pcmode.js; S.mode is the selection mode)                                                // 2.483.0: colour samplers, notes, count marks (pcmeasure.js)                                              // 2.441.0: its dimension scale (pcdims.js)                                                          // 2.440.0: its guidelines (pcguides.js)                                                                    // 2.436.0: the .bgi it was opened / saved as (pcbgi.js)

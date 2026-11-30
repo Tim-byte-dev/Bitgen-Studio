@@ -43,6 +43,11 @@ vendored ag-psd refuses: "bitsPerChannel other than 8 are not supported for writ
 **Update (3.66.0):** Round 3 item 13 begun - variable fonts: Character ▸ Variable has a slider per axis (Weight, Width,
 Optical size, Slant, the font's own) at any value + the named instances; the font lists mark variable fonts. Left of
 item 13: Vanishing Point, Rotate Object.
+**Update (3.67.0):** (Tim's own ask) a subtext on the other side of a text's path - Properties ▸ Subtext.
+**Update (3.68.0):** Vanishing Point - Filter ▸ Vanishing Point: planes (create / edit, a grid), Place a layer's picture
+in perspective, the Clone Stamp in perspective, the result on a new layer, the planes kept with the document (.bgi too).
+Left of the row: planes torn off at an angle (wrapping round a corner), marquee / brush in perspective. Left of item 13:
+Rotate Object.
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.
@@ -84,7 +89,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Scripting (JavaScript / UXP plug-ins) | Actions, batch, droplets, conditionals | 🟡 | M |
 | Variables and data sets (one template, a CSV, many pictures) | mail merge exists in the documents view | 🟡 | S |
 | Content Credentials on exported pictures | ✅ **3.48.0** File ▸ 🔏 Export with Content Credentials (PNG / JPEG, C2PA Tool) | ✅ | S |
-| Vanishing Point (paste / clone in perspective planes) | Perspective Crop, Distort / Perspective | ❌ | M |
+| Vanishing Point (paste / clone in perspective planes) | ✅ **3.68.0** Filter ▸ Vanishing Point (Alt+Ctrl+V): ⊞ planes by four corners (a grid, refused when they make none), ✥ corners dragged / planes moved, 🖼 a layer's picture placed on a plane in perspective and dragged along it (Size, Turn, clipped to the plane), ⎘ the Clone Stamp in perspective (a source on any plane), Ctrl+Z in the workspace, ✔ Apply = a new layer; the planes kept with the document and the .bgi. Not yet: planes torn off at an angle (wrap round a corner), marquee / brush in perspective | ✅ | M |
 | **Not for bitGen** | | | |
 | Adobe Stock, Firefly Boards, cloud Projects, Freemium | against local-first / not ours | ➖ | |
 | Frame / video timeline in the image editor | the 🎞 timeline does it | ➖ | |
@@ -130,7 +135,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
     Eraser in 16 bits (E.paint16 lays the stroke buffer over the 16-bit copy); 3.62.0 the continuous retouch tools
     (deltaApply) + Duplicate Layer; 3.63.0 Merge Down / Visible / Flatten; 3.64.0 Clone (cloneApply), Healing / History.
     3.65.0 the separable stroke blend modes + 16-bit PSD read. ✅ done (see the row for what stays 8-bit).
-13. Vanishing Point; ✅ (3.66.0) variable fonts; Rotate Object (the picture → 3D route, rendered back as a layer).
+13. ✅ (3.68.0) Vanishing Point; ✅ (3.66.0) variable fonts; Rotate Object (the picture → 3D route, rendered back as a layer).
 
 **Round 4 - automation (M, about 3 releases)**
 14. Scripts: a documented JavaScript API over the editor's commands (the same ones Actions record), run from a panel.
