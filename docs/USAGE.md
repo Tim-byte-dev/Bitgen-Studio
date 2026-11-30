@@ -10787,6 +10787,27 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - ✨ the Assistant and ✏ Visual Markup (3.55.0)
+
+- **✨ Assistant** (Edit ▸ ✨ Assistant…, the **✨ Ask the assistant…** box at the right of the quick bar, or the Command
+  Palette - Ctrl+K, type what you want, then **Ctrl+Enter** or click *✨ Ask the assistant*): say what you want in your
+  own words - "make it warmer and a bit brighter", "blur the background", "add a vignette", "remove this", "put a red
+  balloon here". Your **local LLM** (the prompt docker's model, on this computer) works out the steps from the editor's
+  own tools and they run, each its own undo step:
+  - a filter or adjustment with its settings, or a new adjustment layer;
+  - a selection - the subject, the sky, all, none, invert, things found by words, or your markup;
+  - a ✨ run of your image / edit model (generate, edit, remove, refine, a new background) - a new layer, through
+    ⏳ Pending;
+  - any menu command (some open their dialog for you).
+  The panel shows what you asked, the reply and each step with ✓ or ✗ (and why). **↶ Undo all** takes back everything
+  the last request did. Untick **Run straight away** to see the plan first and press **▶ Run** when it looks right. A
+  question ("how big is the picture?") gets an answer and changes nothing. The activity pill turns while it thinks.
+- **🖊 Mark** (✏ Visual Markup): press it and draw on the picture where a change should go - a magenta line; a loop drawn
+  round something is filled in. Then say "remove this", "make this red", "put a lamp here" - *this* and *here* mean the
+  markup. **✕ marks** clears it. The markup is never part of the picture, and the tool underneath does not paint while
+  🖊 Mark is on.
+- It needs the LLM running (Settings ▸ LLM, the prompt docker's model); without it the panel says the LLM did not answer.
+
 ## 🖼 Image editor - the Neural filters (3.54.0)
 
 Filter ▸ **Neural** holds six filters. The first three work straight on the pixels - instant, nothing to download, with

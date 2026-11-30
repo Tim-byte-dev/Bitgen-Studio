@@ -5,7 +5,9 @@
  *                                         (🧹 Layer Cleanup - the local vision model names each layer)
  *   POST /api/imageedit/c2pa?ext=png&ai=1&title=…   the picture's bytes -> the same picture with 🔏 Content Credentials
  *   POST /api/imageedit/depth             the picture's bytes -> its depth (PNG, 16 bits over R / G) for ✨ Relight (3.52.0);
- *                                         409 {need: "look_depth"} while the depth model is not installed */
+ *                                         409 {need: "look_depth"} while the depth model is not installed
+ *   POST /api/imageedit/assist            {ask, state, commands, filters, adjust} -> {reply, steps} (3.55.0, ✨ the editor
+ *                                         assistant - lib/editorAssist.js, the local LLM) */
 "use strict";
 const express = require("express");
 
@@ -23,6 +25,9 @@ function mount(app) {
       res.set("X-C2PA-Test-Signer", r.test ? "1" : "0");
       res.send(r.buffer);
     } catch (e) { fail(res, e); }
+  });
+  app.post("/api/imageedit/assist", express.json({ limit: "4mb" }), async (req, res) => {
+    try { res.json(Object.assign({ ok: true }, await require("../lib/editorAssist").plan(req.body || {}))); } catch (e) { fail(res, e); }
   });
   app.post("/api/imageedit/depth", express.raw({ type: () => true, limit: 64 * 1024 * 1024 + 1024 }), async (req, res) => {
     try { res.set("Content-Type", "image/png"); res.send(await A().depthImage(req.body)); } catch (e) { res.removeHeader("Content-Type"); fail(res, e); }

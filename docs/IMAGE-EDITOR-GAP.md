@@ -21,6 +21,9 @@ any model, Krita-style live AI). The gap is mostly **Photoshop's 2025-26 AI feat
 Rough coverage: classic toolset ~90 %, the 2025-26 AI additions ~40 % (several have a bitGen equivalent by another
 route), overall ~85 %.
 
+**Update (3.55.0):** Rounds 1 and 2 are done - every 2025-26 AI row is ✅ except Rotate Object in 3D (Round 3, item 13).
+What is left is the engine (Round 3: ICC profiles, RAW, 16-bit, Vanishing Point, variable fonts) and automation (Round 4).
+
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.
 
@@ -40,7 +43,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Generative Restyle with an intensity slider; Recompose to a new aspect ratio (28.0) | ✅ **3.53.0** Image ▸ ✨ Restyle (12 looks or words, Intensity, Keep the composition) and ✨ Recompose (the canvas grown to the shape, the new room outpainted) | ✅ | S |
 | Rotate an object in 3D (a new view of a 2D thing) | picture → 3D model exists (3D scenes from pictures) - not wired to a layer | 🟡 | M |
 | Neural-filter set: colorize, photo restoration, JPEG clean-up, depth blur, smart portrait, style transfer | ✅ **3.54.0** Filter ▸ Neural: JPEG Clean-up, Photo Restoration, Skin Smoothing (on the pixels), ✨ Colorize, ✨ Smart Portrait (the edit model), ✨ Depth Blur (AI depth); style transfer = ✨ Restyle (3.53.0) | ✅ | M |
-| AI Assistant / AI Assisted Editor: a chat that RUNS the edits; natural-language edits in the task bar; Visual Markup (draw where) | the prompt docker's Edit; the local LLM cannot drive the editor's commands | 🟡 | M |
+| AI Assistant / AI Assisted Editor: a chat that RUNS the edits; natural-language edits in the task bar; Visual Markup (draw where) | ✅ **3.55.0** Edit ▸ ✨ Assistant (the local LLM plans steps from the editor's own filters, adjustments, selections, ✨ runs and commands; undo all), the quick bar's ✨ box, the Command Palette; 🖊 Mark = Visual Markup | ✅ | M |
 | Layer Cleanup: empty layers removed, layers named by what is on them | ✅ **3.48.0** Layer ▸ 🧹 Layer Cleanup (text by its words, pictures by the local vision model) | ✅ | S |
 | Select People / Details (hair, face, clothes, accessories as parts) | ✅ **3.53.0** Select ▸ ✨ People & Details: 10 parts by words (Segment Anything), the selection + each part as a channel | ✅ | S |
 | Sky Replacement | ✅ **3.48.0** Edit ▸ ☁ Sky Replacement: 7 built-in skies or a file, edge / tone / lighting, live, masked layers | ✅ | S |
@@ -78,7 +81,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
 4. ✅ (3.48.0) Layer Cleanup (the local LLM / vision model names layers, empty ones removed) + Sky Replacement + Content Credentials on
    exported pictures + image upscaling in the editor (the app's own upscalers).
 
-**Round 2 - AI parity, all local (M, about 5 releases)**
+**Round 2 - AI parity, all local (M, about 5 releases)** - ✅ done (3.50.0 - 3.55.0)
 5. ✅ (3.50.0) The Remove TOOL: brush over it, ✨ Find distractions (people, wires, cables - found by segmentation by words), shadows
    and reflections taken too; a new layer or the same.
 6. ✅ (3.51.0 Harmonize, 3.52.0 Relight + the Light layer's AI half) Harmonize (a pasted layer matched to the scene's light and colour) + Relight (move / add a light - an IC-Light-class
@@ -87,7 +90,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
    ComfyUI is left for when its node pack can be checked on a real install.
 7. ✅ (3.53.0) Restyle with an intensity slider + Recompose to an aspect ratio + Select People / Details (parts as separate masks).
 8. ✅ (3.54.0) The neural set: colorize, photo restoration, JPEG clean-up, depth blur (the 3.37.0 depth model), smart portrait.
-9. The editor assistant: the local LLM drives the editor's own commands (the command palette as its tools), Visual
+9. ✅ (3.55.0) The editor assistant: the local LLM drives the editor's own commands (the command palette as its tools), Visual
    Markup (draw where), natural-language edits on the quick bar.
 
 **Round 3 - the engine (L, about 6 releases)**

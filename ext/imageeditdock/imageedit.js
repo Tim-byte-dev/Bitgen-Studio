@@ -3164,6 +3164,7 @@
     if (win.PCPano && win.PCPano.install) win.PCPano.install(E);   // 2.971.0: Image ▸ 🌐 360 Panorama… - pictures on a 2:1 green sphere, Qwen 2.1 + the 360 LoRA fills it (pcpano.js, /api/pano360)
     if (win.PCWebAi && win.PCWebAi.install) win.PCWebAi.install(E);       // 2.852.0: 🌐 Build Me a Website - the whole site from one ask     // 2.849.0: ✨ Create With the AI - documents, stories, flyers, brochures, business cards, websites, invoices (pccreate.js)
     if (win.PCQuickBar && win.PCQuickBar.install) win.PCQuickBar.install(E);   // 2.849.0: the icon toolbar under the menus + 🔍 Print Preview (pcquickbar.js)
+    if (win.PCAssist && win.PCAssist.install) win.PCAssist.install(E);         // 3.55.0: ✨ the editor assistant + ✏ visual markup (after the quick bar - its ✨ ask box goes on it)
     if (win.PCCardSheet && win.PCCardSheet.install) win.PCCardSheet.install(E);   // 2.884.0: 📇 File ▸ Business Card Sheet… - cards many-up with cut marks as a PDF (pccardsheet.js)
     if (win.PCUELive && win.PCUELive.placeFirst) win.PCUELive.placeFirst(E);
 
