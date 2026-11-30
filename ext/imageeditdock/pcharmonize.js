@@ -275,6 +275,7 @@
       q("phX").onclick = () => close();
       el.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") close(); if (e.key === "Enter") q("phOk").click(); });
     }
+    E.sceneBelow = sceneBelow;                                      // 3.52.0: the ☼ Light layer's ✨ Auto looks under itself too (pclightai.js)
     E.harmonize = { open, apply, close, set: (o) => { if (st) { Object.assign(st.opts, o || {}); compute(); } }, state: () => st };
     const can = () => { const L = E.layer && E.layer(); return ok(L) && S.layers.indexOf(L) > 0; };
     if (E.ui && E.ui.addCmd) {

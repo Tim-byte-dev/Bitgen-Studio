@@ -70,7 +70,7 @@
       hint: "about 150 MB: GarmentCode's pattern programs (MIT) and numpy, scipy and matplotlib in their own Python - no graphics card needed",
       status: "/api/garment", addon: "garment" },
     // 3.37.0: 🎯 focus / 🙂 face retouch on a clip (Settings ▸ Add-ons ▸ 🎯 Focus & face retouch) - one part at a time
-    look_depth: { name: "🎯 Focus - Depth Anything V2 Small", desc: "Finds how far everything in the picture is, so what you point at stays sharp and the rest is blurred by its distance.",
+    look_depth: { name: "🎯 Focus - Depth Anything V2 Small", desc: "Finds how far everything in the picture is, so what you point at stays sharp and the rest is blurred by its distance - and so ✨ Relight's lights fall on the picture's real shape.",
       hint: "about 190 MB, once: onnxruntime, OpenCV and numpy in their own Python (~90 MB, shared with face retouch) and the depth model (99 MB, Apache-2.0); it runs on the CPU",
       status: "/api/clipfx/look/status?part=depth", addon: "look", items: ["depth"] },
     look_face: { name: "🙂 Face retouch - YuNet", desc: "Finds the faces in each frame, so only their skin is smoothed, brightened and warmed.",

@@ -10787,6 +10787,30 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - Relight, and the Light layer's ✨ Auto / Subject / Background (3.52.0)
+
+- **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
+  picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
+  own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:
+  - **Shape from**: *⚡ Quick* (from the picture's brightness - nothing to download, softer, good for broad light) or
+    *✨ AI depth* (Depth Anything V2 Small on this computer - the depth part of Settings ▸ Add-ons ▸ 🎯 Focus & face
+    retouch, about 190 MB once). The first time you pick ✨ AI depth and it is not there, the Download / Cancel box asks;
+    Cancel keeps ⚡ Quick. Once it is installed, Relight starts with it next time.
+  - Each light: **Colour**, **Brightness**, **Height** (low = a raking light across the surface, high = from the front)
+    and **Reach** (how far its light goes).
+  - For the picture: **Dim its own light** (for a night or a single-lamp look), **Shine** (highlights where the surface
+    faces the light), **Shape** (how much the shape bends the light) and **☐ Cast shadows** (what stands up blocks the
+    light behind it - soft-edged).
+  **Apply** puts the result on a new *Relight* layer on top - the layers under it stay as they were - in one undo step.
+- **☼ Light adjustment layer** (Layer ▸ New Adjustment Layer ▸ Light), in Properties:
+  - **✨ Auto** sets its six sliders for the picture under it: the middle tones to a natural brightness, deep shadows
+    opened, blown highlights brought back, the brightest and darkest parts to the ends without clipping. Only what the
+    layer's mask shows counts - so mask it to the subject first and Auto lights the subject, not the sky behind it.
+  - **✨ Subject** / **✨ Background** make the layer's mask the picture's main subject (Select Subject - the AI matte
+    when it is installed, else built in) or everything but it, so the light changes only there. **⬜ Everywhere** takes
+    the mask off.
+  - **Layer ▸ ✨ Light on the Subject…** does it all at once: a new Light layer, masked to the subject, set by ✨ Auto.
+
 ## 🖼 Image editor - Harmonize, and the waiting pill for every wait (3.51.0)
 
 - **✨ Harmonize** (Layer ▸ ✨ Harmonize…, the layer's right-click menu, or the button in Properties): pick a layer you

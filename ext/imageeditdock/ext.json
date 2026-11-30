@@ -86,6 +86,8 @@
     "pcexportplus.js",
     "pcremove.js",
     "pcharmonize.js",
+    "pcrelight.js",
+    "pclightai.js",
     "brushdyn.js",
     "pcfileplus.js",
     "pcmerge.js",

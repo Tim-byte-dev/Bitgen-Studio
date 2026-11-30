@@ -35,7 +35,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | **AI (2025-26)** | | | |
 | Remove tool: brush it on, Find distractions (people, wires, cables), clears shadows and reflections (28.0), on-device | ✅ **3.50.0** 🩹 Remove tool (✨ AI / ⚡ Quick on this computer, Shadows too, new layer) + ✨ Find distractions (Segment Anything by words) | ✅ | M |
 | Harmonize: match a pasted object's light, colour and shadows to the scene | ✅ **3.51.0** Layer ▸ ✨ Harmonize: light, colour, shading from the light's side, a shadow layer on the ground - live, + an optional ✨ AI pass | ✅ | M |
-| Relight: add / reshape light after the shot (28.0); Light adjustment layer (27.x) | relighting only on 3D mannequins | ❌ | M |
+| Relight: add / reshape light after the shot (28.0); Light adjustment layer (27.x) | ✅ **3.52.0** Image ▸ ✨ Relight: up to 4 lights on the picture's shape (✨ AI depth - Depth Anything, an optional download - or ⚡ Quick), shine, cast shadows; ☼ Light layers: ✨ Auto, ✨ Subject / Background | ✅ | M |
 | Generative Upscale (Firefly Upscaler 2 / Topaz) | ✅ **3.48.0** Image ▸ ⏫ Upscale: the app's upscalers (SeedVR2 / a model / Lanczos), the result opens in the editor | ✅ | S |
 | Generative Restyle with an intensity slider; Recompose to a new aspect ratio (28.0) | ✨ Refine at a strength; ✨ Expand (outpaint) | 🟡 | S |
 | Rotate an object in 3D (a new view of a 2D thing) | picture → 3D model exists (3D scenes from pictures) - not wired to a layer | 🟡 | M |
@@ -81,8 +81,10 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
 **Round 2 - AI parity, all local (M, about 5 releases)**
 5. ✅ (3.50.0) The Remove TOOL: brush over it, ✨ Find distractions (people, wires, cables - found by segmentation by words), shadows
    and reflections taken too; a new layer or the same.
-6. 🟡 (3.51.0 Harmonize ✅) Harmonize (a pasted layer matched to the scene's light and colour) + Relight (move / add a light - an IC-Light-class
-   model, offered as an optional download per the install rules) + the Light adjustment layer's AI half.
+6. ✅ (3.51.0 Harmonize, 3.52.0 Relight + the Light layer's AI half) Harmonize (a pasted layer matched to the scene's light and colour) + Relight (move / add a light - an IC-Light-class
+   model, offered as an optional download per the install rules) + the Light adjustment layer's AI half. Relight works on
+   the picture's depth (Depth Anything V2 Small, the optional download) - an IC-Light-class diffusion relight through
+   ComfyUI is left for when its node pack can be checked on a real install.
 7. Restyle with an intensity slider + Recompose to an aspect ratio + Select People / Details (parts as separate masks).
 8. The neural set: colorize, photo restoration, JPEG clean-up, depth blur (the 3.37.0 depth model), smart portrait.
 9. The editor assistant: the local LLM drives the editor's own commands (the command palette as its tools), Visual
