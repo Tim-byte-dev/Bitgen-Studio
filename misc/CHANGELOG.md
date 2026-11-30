@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.63.0** — Image Editor: Merge Down, Merge Visible and Flatten Image Keep 16 Bits (Undo and Redo Too)
 - **3.62.0** — Image Editor: Dodge, Burn, Sponge, Blur, Sharpen and Smudge Keep the In-Between Levels in a 16-Bit Document; Duplicate Layer Keeps 16 Bits
 - **3.61.0** — Image Editor: Painting in 16 Bits - the Brush, Pencil and Eraser (Normal) Lay Their Strokes On in 16 Bits; Undo Brings the 16-Bit Values Back
 - **3.60.0** — Image Editor: 16 Bits Nearly Everywhere - About 90 Filters and Adjustments in 16 Bits, File ▸ Export 16-bit TIFF, TIFF Files Open (8 or 16 Bits), Save Project (.bgi) Keeps 16 Bits

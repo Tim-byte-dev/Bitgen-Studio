@@ -26,6 +26,8 @@
  *   - 3.61.0: Brush / Pencil / Eraser strokes (Normal) are laid on in 16 bits (E.paint16, from imageedit.js endStroke).
  *   - 3.62.0: Dodge / Burn / Sponge / Blur / Sharpen / Smudge keep the in-between part (deltaApply); a duplicated layer
  *     (or any layer whose pixels equal another's) takes that layer's 16 bits.
+ *   - 3.63.0: Layer ▸ Merge Down / Merge Visible / Flatten Image keep 16 bits (E.mergeDown / E.mergeVisible wrapped:
+ *     composited in 16 bits first, the merged layer's canvas made from that and the undo step told).
  * Not yet in 16 bits: Clone, Healing, the History Brush, strokes in other blend modes, PSD (8 bits).
  * Pure (Node: scripts/test-ie35800.js): ALLOW, to16, to8, reconcile, sig, region, putRegion, blendF, composite16,
  * encodePng16(rgba16, w, h, deflate), decodePng(bytes, inflate), isPng16(bytes).
@@ -505,6 +507,53 @@
     }, true);
 
     if (ief) { const acc = String(ief.accept || "image/*").split(",").map((x) => x.trim()).filter(Boolean); for (const x of [".tif", ".tiff"]) if (acc.indexOf(x) < 0) acc.push(x); ief.accept = acc.join(","); }
+    /** 3.63.0: a merge's 16-bit result given to the merged layer: its canvas is made from it (the 16-bit merge differs from
+     *  the 8-bit one by more than a rounding where it was graded hard) and the undo step just pushed is told, so redo
+     *  brings back the same canvas - and with it, by its fingerprint, these 16 bits */
+    function mergedHi(L, hi) {
+      setHi(L, hi);
+      const top = S.undo && S.undo[S.undo.length - 1]; if (!top) return;
+      try {
+        if (top.t === "multi") { const px = (top.list || []).find((x) => x && x.t === "px" && x.L === L); if (px && px.rect) px.after = ctx(L.canvas).getImageData(px.rect.x, px.rect.y, px.rect.w, px.rect.h); }
+        else if (top.t === "doc" && top.after && top.after.layers) { const k = S.layers.indexOf(L), a = top.after.layers[k]; if (a && a.canvas) { const g = ctx(a.canvas); g.clearRect(0, 0, a.canvas.width, a.canvas.height); g.drawImage(L.canvas, 0, 0); } }
+      } catch (e) { /* the undo step keeps the 8-bit merge - reconcile copes */ }
+    }
+    const simple = (L) => L && L.visible !== false && !L.control && !L.parent && !L.clip && !L.fmask && !(D && D.hasStyles && D.hasStyles(L)) && (!L.blend || L.blend === "normal") && !(L.fillOpacity != null && L.fillOpacity < 1);
+    const maskOf = (L) => { if (!(L.mask && L.mask.on !== false && D && D.maskAlpha)) return null; const mc = D.maskAlpha(L, { newCanvas: (w, h) => E.newCanvas(w, h) }, S.w, S.h); if (!mc) return null; const md = ctx(mc).getImageData(0, 0, S.w, S.h).data, m = new Uint8Array(S.w * S.h); for (let i = 0; i < m.length; i++) m[i] = md[i * 4 + 3]; return m; };
+    /** Layer ▸ Merge Down in 16 bits: a pixel or ALLOWed adjustment layer (Normal, no styles / clip) onto a pixel layer */
+    const prevMerge = E.mergeDown;
+    if (prevMerge) E.mergeDown = function () {
+      let res = null, below = null;
+      try {
+        const top = E.layer();
+        if (on() && top && simple(top)) {
+          const T = D.toTree(S.layers), r = D.findNode(T, top.id);
+          below = r && r.i > 0 ? r.list[r.i - 1].L : null;
+          if (below && below.type === "pixel" && (top.type === "pixel" || (top.type === "adjust" && top.adj && ADJ_ALLOW.indexOf(top.adj.kind) >= 0))) {
+            const W = S.w, H = S.h, op = top.opacity == null ? 1 : top.opacity, items = [{ kind: "pixel", data: region(hiOf(below), W, { x: 0, y: 0, w: W, h: H }), opacity: 1, mask: null }];
+            if (top.type === "pixel") items.push({ kind: "pixel", data: region(hiOf(top), W, { x: 0, y: 0, w: W, h: H }), opacity: op, mask: maskOf(top) });
+            else { const kind = top.adj.kind, prm = Object.assign(FX.defaults(FX.byId(kind)), top.adj.params || {}); items.push({ kind: "adjust", fn: (acc) => { const o = FX.run(kind, acc, W, H, prm); return o instanceof Float32Array ? o : null; }, opacity: op, mask: maskOf(top) }); }
+            const acc = composite16(items, W, H); res = new Uint16Array(acc.length); for (let i = 0; i < acc.length; i++) { const v = acc[i]; res[i] = v <= 0 ? 0 : v >= 255 ? 65535 : Math.round(v * 257); }
+          }
+        }
+      } catch (e) { res = null; }
+      const out = prevMerge.apply(this, arguments);
+      if (res && below && S.layers.indexOf(below) >= 0) mergedHi(below, res);
+      return out;
+    };
+    /** Merge Visible / Flatten Image in 16 bits (when the picture composites in 16 bits - composite()); Flatten on white */
+    const prevVisible = E.mergeVisible;
+    if (prevVisible) E.mergeVisible = function (flat) {
+      let res = null;
+      try { if (on() && S.w) { const c = composite(); if (c.exact) res = c.rgba16; } } catch (e) { res = null; }
+      const out = prevVisible.apply(this, arguments);
+      const M = E.layer();
+      if (res && M && M.type === "pixel") {
+        if (flat) for (let i = 0; i < res.length; i += 4) { const a = res[i + 3] / 65535; for (let c = 0; c < 3; c++) res[i + c] = Math.round(res[i + c] * a + 65535 * (1 - a)); res[i + 3] = 65535; }
+        mergedHi(M, res);
+      }
+      return out;
+    };
     E.b16 = { on, set: setBits, hiOf, setHi, composite, exportPng16, exportTiff16, openHi, decodeTiff: (b) => decodeTiff(b, inflate), decodePng: (b) => decodePng(b, inflate), encodePng16: (a, w, h) => encodePng16(a, w, h, deflate), badge, ALLOW };
     if (E.ui && E.ui.addCmd) {
       E.ui.addCmd("mode.16bit", "16 Bits/Channel", "", () => setBits(16), { enabled: () => !!S.w, checked: () => on() });

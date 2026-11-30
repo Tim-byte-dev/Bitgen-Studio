@@ -115,6 +115,14 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       const r = await E.b16.exportPng16("adj", false), d = await E.b16.decodePng(r.png), W = E.S.w, c8 = new Set(); for (let x = 0; x < W; x++) c8.add(Math.round(d.rgba16[(8 * W + x) * 4] / 257));
       return { c8: c8.size, exact: r.exact, why: r.why }; });
     check("a Levels ADJUSTMENT LAYER over the 16-bit ramp: the 16-bit export is smooth (250+ values), nothing taken from the 8-bit picture", ad.c8 >= 250 && ad.exact && !ad.why, ad);
+    /* ---- 3.63.0: Merge Down / Flatten Image keep 16 bits */
+    const md = await ev(() => { const E = window.imageEditorInstance.E, W = E.S.w; E.mergeDown(); const L = E.layer(), hi = E.b16.hiOf(L), d = L.canvas.getContext("2d").getImageData(0, 0, W, E.S.h).data;
+      const c16 = new Set(); for (let x = 0; x < W; x++) c16.add(hi[(8 * W + x) * 4]); let agree = 0; for (let i = 0; i < d.length; i++) if (Math.round(hi[i] / 257) === d[i]) agree++;
+      const n = E.S.layers.length, keep = hi.slice(); E.undo(); E.redo(); const h2 = E.b16.hiOf(E.layer()); let same = 0; for (let i = 0; i < h2.length; i++) if (h2[i] === keep[i]) same++; E.undo();
+      return { c16: c16.size, agree, all: d.length, n, type: L.type, redoSame: same === h2.length }; });
+    check("Layer ▸ Merge Down of the Levels adjustment layer: the merged pixels are 16-bit (500+ different values in a row), canvas = copy; undo + redo = the same 16-bit values", md.type === "pixel" && md.n === 1 && md.c16 >= 500 && md.agree === md.all && md.redoSame, md);
+    const fl = await ev(() => { const E = window.imageEditorInstance.E, W = E.S.w; E.mergeVisible(true); const L = E.layer(), hi = E.b16.hiOf(L); const c16 = new Set(); for (let x = 0; x < W; x++) c16.add(hi[(8 * W + x) * 4]); E.undo(); return { c16: c16.size, name: L.name }; });
+    check("Layer ▸ Flatten Image keeps the 16 bits too", fl.name === "Background" && fl.c16 >= 500, fl);
     const tx = await ev(async () => { const E = window.imageEditorInstance.E, L = E.layer(); E.setLayer(L, "blend", (x) => { x.blend = "multiply"; }); const r = await E.b16.exportPng16("bl", false), d = await E.b16.decodePng(r.png);
       let off = 0; for (let i = 0; i < d.rgba16.length; i++) if (d.rgba16[i] % 257) off++; return { exact: r.exact, why: r.why, off, status: document.getElementById("ieStatus").textContent }; });
     check("a layer it cannot composite in 16 bits yet (a blend mode): the PNG is the 8-bit picture, and the status says which layer", !tx.exact && tx.off === 0 && /not composited in 16 bits yet/.test(tx.status) && tx.why, tx);
