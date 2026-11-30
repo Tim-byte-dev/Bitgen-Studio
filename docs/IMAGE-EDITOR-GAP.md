@@ -34,7 +34,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Colour management: embedded ICC profiles, Assign / Convert to Profile; OCIO 2.5 + ACES 2.0 (27.x) | proof colours + gamut warning; no ICC; ACES exists for the timeline (3.41.0) but not here | 🟡 | M |
 | **AI (2025-26)** | | | |
 | Remove tool: brush it on, Find distractions (people, wires, cables), clears shadows and reflections (28.0), on-device | ✅ **3.50.0** 🩹 Remove tool (✨ AI / ⚡ Quick on this computer, Shadows too, new layer) + ✨ Find distractions (Segment Anything by words) | ✅ | M |
-| Harmonize: match a pasted object's light, colour and shadows to the scene | ✨ Compose (layers as references) - not a one-click match | 🟡 | M |
+| Harmonize: match a pasted object's light, colour and shadows to the scene | ✅ **3.51.0** Layer ▸ ✨ Harmonize: light, colour, shading from the light's side, a shadow layer on the ground - live, + an optional ✨ AI pass | ✅ | M |
 | Relight: add / reshape light after the shot (28.0); Light adjustment layer (27.x) | relighting only on 3D mannequins | ❌ | M |
 | Generative Upscale (Firefly Upscaler 2 / Topaz) | ✅ **3.48.0** Image ▸ ⏫ Upscale: the app's upscalers (SeedVR2 / a model / Lanczos), the result opens in the editor | ✅ | S |
 | Generative Restyle with an intensity slider; Recompose to a new aspect ratio (28.0) | ✨ Refine at a strength; ✨ Expand (outpaint) | 🟡 | S |
@@ -81,7 +81,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
 **Round 2 - AI parity, all local (M, about 5 releases)**
 5. ✅ (3.50.0) The Remove TOOL: brush over it, ✨ Find distractions (people, wires, cables - found by segmentation by words), shadows
    and reflections taken too; a new layer or the same.
-6. Harmonize (a pasted layer matched to the scene's light and colour) + Relight (move / add a light - an IC-Light-class
+6. 🟡 (3.51.0 Harmonize ✅) Harmonize (a pasted layer matched to the scene's light and colour) + Relight (move / add a light - an IC-Light-class
    model, offered as an optional download per the install rules) + the Light adjustment layer's AI half.
 7. Restyle with an intensity slider + Recompose to an aspect ratio + Select People / Details (parts as separate masks).
 8. The neural set: colorize, photo restoration, JPEG clean-up, depth blur (the 3.37.0 depth model), smart portrait.

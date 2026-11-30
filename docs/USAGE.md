@@ -10787,6 +10787,34 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - Harmonize, and the waiting pill for every wait (3.51.0)
+
+- **✨ Harmonize** (Layer ▸ ✨ Harmonize…, the layer's right-click menu, or the button in Properties): pick a layer you
+  pasted in - a person, an object, a cut-out - and it takes on the light and colour of the scene under it. It is live on
+  the canvas while you set:
+  - **Amount** - how much of the change is kept.
+  - **Light** - its brightness and contrast moved toward the scene around it.
+  - **Colour** - the scene's colour cast taken on (a blue evening makes it cooler, a sunset warmer); its own colours stay.
+  - **Shading** and **Light from** - the side the light comes from comes out brighter, the other side darker. *Auto*
+    finds the direction from where the scene around the layer is brighter; untick it to set the **Angle** (0° = from the
+    right, 90° = from above).
+  - **Shadow on the ground** - a soft shadow below it, thrown away from the light, with **Opacity**, **Length** and
+    **Softness**. It is its own *Shadow* layer (Multiply), so you can move, mask or delete it.
+  - **Output** - *a new layer* (the original is hidden under it - 👁 compares) or *replace the layer*.
+  - **✨ AI pass after** - then a light ✨ Refine (30 %) of the layer and its edge with your image model; the result comes
+    in as a new layer (through ⏳ Pending like every AI run).
+  **Apply** (or Enter) is one undo step. The scene is everything visible below the layer, so put the pasted layer above
+  the picture it should sit in.
+- **The waiting pill** (bottom centre, spinning, with the seconds counting) now shows for every wait, so you never
+  wonder whether bitGen has stopped:
+  - any call that does something and takes longer than about a second ("Working…", "Thinking…", "Finding it in the
+    picture…", "Sending to the AI…", "Saving…");
+  - every render you are waiting on - one pill for all of them: "Waiting in the queue", "Rendering · step 3 of 20",
+    "Rendering 2 jobs…";
+  - heavy work on a big picture in the image editor (a filter's OK, ✨ Harmonize, 🩹 Remove ⚡ Quick): the pill comes up
+    first and keeps turning while the work runs.
+  Quick things never flash it, and it never gets in the way of the pointer.
+
 ## 🖼 Image editor - the Remove tool, Find distractions, full screen keys (3.50.0)
 
 - **🩹 Remove tool** (in the healing group, J / Shift+J after Spot Healing): brush over what should go - a red trail

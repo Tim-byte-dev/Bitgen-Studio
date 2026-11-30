@@ -2412,17 +2412,28 @@
       dlg.querySelector(".ok").onclick = () => {
         unpick();
         if (done) return; done = true; clearTimeout(timer);
-        const R = fxCompute(f, params, copy, tgt);
-        const px = endPx(L, copy, R, f.name, which); if (px) push(px);
-        fxLast = { id, params: D.clone(params) }; store.set("fx." + id, params);
-        dlg.remove(); fxDlg = null; refresh(); renderLayersPanel();
-        if (E.onFilterDone) E.onFilterDone(id, D.clone(params));                 // 2.427.0: Actions record it
-        say(`${f.name} applied${hasSel() ? " inside the selection" : ""} - Ctrl+Z undoes, Ctrl+F repeats`);
+        heavy("Applying " + f.name, () => {                                     // 3.51.0: a big picture - the pill first
+          const R = fxCompute(f, params, copy, tgt);
+          const px = endPx(L, copy, R, f.name, which); if (px) push(px);
+          fxLast = { id, params: D.clone(params) }; store.set("fx." + id, params);
+          dlg.remove(); fxDlg = null; refresh(); renderLayersPanel();
+          if (E.onFilterDone) E.onFilterDone(id, D.clone(params));                 // 2.427.0: Actions record it
+          say(`${f.name} applied${hasSel() ? " inside the selection" : ""} - Ctrl+Z undoes, Ctrl+F repeats`);
+        });
       };
       fxDlg = { cancel };
       preview();
     }
     function repeatFilter() { if (!fxLast) return say("no filter to repeat yet"); openFilter(fxLast.id, true); }
+    /** 3.51.0 (Tim: "when working or waiting on system to complete a task show user animated waiting icon so user doesn't
+     *  think bitgen crashed"): work that holds the page. A picture over HEAVY_PX pixels: the activity pill goes up and is
+     *  painted FIRST, then fn runs (-> a promise); a smaller one runs at once (-> fn's result) */
+    const HEAVY_PX = 1.2e6;
+    function heavy(words, fn) {
+      const B = win.H3Busy;
+      if (!B || !B.heavy || S.w * S.h < HEAVY_PX) return fn();
+      return B.heavy(words, fn).catch((e) => { say(words + " failed: " + ((e && e.message) || e)); });
+    }
     /** a filter / adjustment straight on, no dialog (Auto Tone / Contrast / Color, Desaturate ...) - one undo step */
     function applyFilter(id, params, label) {
       const f = FX.byId(id), L = layer();
@@ -3026,7 +3037,7 @@
       setSize, choosePreset, shiftLayer, shiftMask, layerAt, alignLayer, nudge, pickColor, fillAt, clearSelectionArea, fillSelection, selectAll, deselect, reselect,
       selectInverse, modifySel, colorRange, quickMask, setFg, setBg, openFilter, repeatFilter, applyFilter, paramHtml, bindParams, docEnv, docOp, remapLayers,
       snapHistorySource, saveToImages, toggleFull, setFull, setAiMode, runAI, applyResult, discardResults, controlFromImage, closePoly, alphaBox,
-      blobOf, imgOf, api,
+      blobOf, imgOf, api, heavy,   // 3.51.0: heavy - the activity pill first, then the work
     });
     if (win.PCTools && win.PCTools.install) win.PCTools.install(E);
     if (win.PCUI && win.PCUI.install) win.PCUI.install(E);
@@ -3123,6 +3134,7 @@
     if (win.PCSky && win.PCSky.install) win.PCSky.install(E);                   // 3.48.0: ☁ Sky Replacement
     if (win.PCExportPlus && win.PCExportPlus.install) win.PCExportPlus.install(E);   // 3.48.0: ⏫ Upscale in the editor + 🔏 Content Credentials export
     if (win.PCRemove && win.PCRemove.install) win.PCRemove.install(E);         // 3.50.0: 🩹 the Remove tool + ✨ Find distractions
+    if (win.PCHarmonize && win.PCHarmonize.install) win.PCHarmonize.install(E);   // 3.51.0: ✨ Harmonize (a pasted layer matched to the scene)
     if (win.PCZones && win.PCZones.install) win.PCZones.install(E);       // 2.569.0: 🔲 zones - boxes that say what the AI puts where (pczones.js)
     if (win.PCMeasure && win.PCMeasure.install) win.PCMeasure.install(E);   // 2.483.0: Navigator / Histogram / Info / Notes, sampler, ruler, note, count, perspective crop, Grow / Similar / Focus Area, Matting
     if (win.IEBrushDyn && win.IEBrushDyn.install) win.IEBrushDyn.install(E); // 2.484.0: the 🖌 Brush tab - Brush Settings, presets, .abr brushes (brushdyn.js)

@@ -29,9 +29,12 @@
     async function wait(j) {
       waiting = j.id;
       say(`⏫ upscaling in the queue (${j.target ? j.target.width + "×" + j.target.height : ""}) - it opens here when it is done`);
+      const B = win.H3Busy && win.H3Busy.jobWait ? win.H3Busy : null, tok = B ? B.jobWait(j.id) : null;   // 3.51.0: the waiting pill
+      try {
       for (let k = 0; k < 3600 && waiting === j.id; k++) {
         await new Promise((r) => setTimeout(r, 2000));
         let s = null; try { s = await (await fetch("/api/jobs/" + encodeURIComponent(j.id))).json(); } catch (e) { continue; }
+        if (B && tok) B.jobTick(tok, s);
         if (!jobEnded(s && s.status)) continue;
         waiting = null;
         if (s.status !== "done") return say("⏫ the upscale did not finish (" + s.status + ") - see the queue"), null;
@@ -39,6 +42,7 @@
         return j.output;
       }
       return null;
+      } finally { if (B && tok) B.jobEnd(tok); }
     }
     async function upscale() {
       if (!S.w) return say("open a picture first"), false;

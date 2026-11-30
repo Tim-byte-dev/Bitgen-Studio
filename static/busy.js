@@ -22,7 +22,19 @@
  * remove | install-zip, /api/bintools/<id>/install-zip, /api/solidcraft/install...) keeps its pill up - with the job's
  * last line - until the job is finished (followJob, GET /api/addons/job), unless the page already shows an install pill of
  * its own (needinstall.js, installbtn.js). Pure (Node): followsJob(method, url) - which calls start a job to follow.
- * scripts/test-busyrule-33200.js holds every install / download route of the app to it. */
+ * scripts/test-busyrule-33200.js holds every install / download route of the app to it.
+ * 3.51.0 EVERY WAIT SHOWS IT (Tim: "when working or waiting on system to complete a task show user animated waiting icon so
+ * user doesn't think bitgen crashed"):
+ *   BY ITSELF (2): any other call that DOES something (POST / PUT / PATCH / DELETE on /api/, not a status / poll call) and
+ *                  takes longer than SLOW ms shows the pill too - "Working…", or what it is (workWords: Finding it in the
+ *                  picture, Thinking, Saving, Sending to the AI …). init.h3quiet: never.
+ *   jobWait(id) · jobTick(id, job) · jobEnd(id)   jobs being waited on (index.html awaitJob - every docker's render, the
+ *                  image editor's ✨ results): ONE pill for all of them - "Rendering · step 3 of 20" / "Rendering 3 jobs…" /
+ *                  "Waiting in the queue" - gone when the last one ends.
+ *   heavy(words, fn) work that holds the page for a while (a filter on a big picture): the pill is put up and PAINTED
+ *                  first, then fn runs - the ring keeps turning while the page is busy (a compositor animation). -> fn's
+ *                  result (a promise).
+ *   Pure (Node): workWords(method, url), jobWords(list). */
 (function (root) {
   "use strict";
   function label(doing, s) { return String(doing || "Working") + "…" + (s >= 2 ? " " + s + " s" : ""); }
@@ -68,7 +80,41 @@
     if (p.charAt(0) !== "/") p = "/" + p;
     return String(method || "GET").toUpperCase() === "POST" && JOBCALL.test(p);
   }
-  if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = { label: label, wordsFor: wordsFor, followsJob: followsJob }; return; }
+  /* 3.51.0: a call that does something (not a read) -> what the pill says while it takes long ("" = never) */
+  var WORK = [
+    [/\/(segment|matte|subject|sam)\b/i, "Finding it in the picture"],
+    [/\/(depth|relight|harmoni[sz]e)\b/i, "Working out the light"],
+    [/\/(llm|chat|ask|caption|describe|screenplay|prompt|translate|layernames|vision|assist)/i, "Thinking"],
+    [/\/(aiedit|generate|txt2img|img2img|compose|render|queue|enqueue|imgupscale|upscale)/i, "Sending to the AI"],
+    [/\/(tts|speak|voice|transcribe|stt|dub)/i, "Working on the sound"],
+    [/\/(export|c2pa|zip|pack)/i, "Exporting"],
+    [/\/(save|write|store|put|upload)/i, "Saving"],
+    [/\/(delete|remove|trash|clear)/i, "Removing"],
+    [/\/(scan|index|analy[sz]e|probe|detect|find|search)/i, "Looking through it"]
+  ];
+  function workWords(method, url) {
+    var m = String(method || "GET").toUpperCase(), path = String(url || "").replace(/^[a-z]+:\/\/[^/]+/i, "");
+    if (m === "GET" || m === "HEAD" || m === "OPTIONS") return "";
+    if (path.indexOf("/api/") !== 0 && path.indexOf("api/") !== 0) return "";
+    if (QUIET.test(path) || /\/cancel\b|\/tev\b|\/telemetry|\/beacon|\/log\b/i.test(path)) return "";
+    var p = path.split("?")[0];
+    for (var i = 0; i < WORK.length; i++) if (WORK[i][0].test(p)) return WORK[i][1];
+    return "Working";
+  }
+  /* 3.51.0: the jobs being waited on -> the one pill's words. list = [{status, progress}] */
+  function jobWords(list) {
+    var L = (list || []).filter(Boolean);
+    if (!L.length) return "";
+    var run = L.filter(function (j) { return j.status === "running"; });
+    if (!run.length) return L.length > 1 ? "Waiting in the queue (" + L.length + " jobs)" : "Waiting in the queue";
+    var pr = run[0].progress, st = "";
+    if (pr && typeof pr === "object") {
+      var ch = pr.chunk && pr.chunk.n > 1 ? "chunk " + pr.chunk.i + "/" + pr.chunk.n + " · " : "";
+      st = pr.total > 0 ? ch + "step " + Math.max(0, Math.min(+pr.step || 0, +pr.total)) + " of " + pr.total : ch + "loading the models";
+    }
+    return "Rendering" + (L.length > 1 ? " " + L.length + " jobs" : "") + (st ? " · " + st : "");
+  }
+  if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = { label: label, wordsFor: wordsFor, followsJob: followsJob, workWords: workWords, jobWords: jobWords }; return; }
 
   function css() {
     if (document.getElementById("h3busyCss")) return;
@@ -120,14 +166,14 @@
     return true;
   }
   /* ---- 3.27.1 the activity pill */
-  var DELAY = 350, acts = [], seq = 0, pill = null, ptick = 0;
+  var DELAY = 350, SLOW = 900, acts = [], seq = 0, pill = null, ptick = 0;
   function pillCss() {
     if (document.getElementById("h3actCss")) return;
     var st = document.createElement("style"); st.id = "h3actCss";
     st.textContent = "#h3Activity{position:fixed;left:50%;bottom:44px;transform:translateX(-50%);z-index:2147483000;pointer-events:none;display:flex;flex-direction:column;gap:6px;align-items:center}"
       + "#h3Activity .h3act{display:flex;align-items:center;gap:10px;padding:9px 18px;border-radius:999px;background:rgba(24,21,17,.94);color:var(--text,#e8e2d6);"
       + "border:1px solid var(--tiger,#f59e2c);box-shadow:0 6px 24px rgba(0,0,0,.55);font:600 .95rem system-ui,sans-serif;white-space:nowrap;max-width:80vw;overflow:hidden;text-overflow:ellipsis}"
-      + "#h3Activity .h3act .h3ring{width:1.1em;height:1.1em;flex:none;border:3px solid var(--tiger,#f59e2c);border-right-color:transparent;border-radius:50%;animation:h3spin .8s linear infinite}"
+      + "#h3Activity .h3act .h3ring{width:1.1em;height:1.1em;flex:none;border:3px solid var(--tiger,#f59e2c);border-right-color:transparent;border-radius:50%;animation:h3spin .8s linear infinite;will-change:transform}"
       + "#h3Activity .h3act.ok{border-color:var(--ok,#4c4)}#h3Activity .h3act.bad{border-color:var(--bad,#e55);color:var(--bad,#f88)}#h3Activity .h3act.ok .h3ring,#h3Activity .h3act.bad .h3ring{display:none}"
       + "@keyframes h3spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){#h3Activity .h3act .h3ring{animation-duration:2.4s}}";
     document.head.appendChild(st);
@@ -147,7 +193,8 @@
   function begin(words, o) {
     var a = { id: ++seq, words: String(words || "Working"), t0: Date.now(), shown: false, state: "" };
     acts.push(a);
-    a.timer = setTimeout(function () { a.shown = true; paintPill(); }, o && o.now ? 0 : DELAY);
+    a.timer = setTimeout(function () { a.shown = true; paintPill(); }, o && o.now ? 0 : o && o.delay != null ? o.delay : DELAY);
+    if (o && o.now && document.body) { a.shown = true; clearTimeout(a.timer); paintPill(); }   // 3.51.0: on screen at once (heavy work is next)
     return a.id;
   }
   function find(id) { for (var i = 0; i < acts.length; i++) if (acts[i].id === id) return acts[i]; return null; }
@@ -187,6 +234,25 @@
     };
     setTimeout(tick, 600);
   }
+  /* 3.51.0: the jobs being waited on - ONE pill for all of them */
+  var waits = {}, waitTok = 0;
+  function paintWaits() {
+    var list = Object.keys(waits).map(function (k) { return waits[k]; });
+    if (!list.length) { if (waitTok) { end(waitTok, true); waitTok = 0; } return; }
+    var w = jobWords(list);
+    if (!waitTok) waitTok = begin(w, { delay: 600 }); else update(waitTok, w);
+  }
+  function jobWait(id) { if (id == null) return null; waits[String(id)] = waits[String(id)] || { status: "queued", progress: null }; paintWaits(); return String(id); }
+  function jobTick(id, j) { var k = String(id); if (!waits[k] || !j) return; waits[k] = { status: j.status || waits[k].status, progress: j.progress || null }; paintWaits(); }
+  function jobEnd(id) { delete waits[String(id)]; paintWaits(); }
+  /* 3.51.0: work that holds the page - the pill painted first, then fn */
+  function heavy(words, fn) {
+    var id = begin(words, { now: true });
+    var raf = root.requestAnimationFrame || function (f) { return setTimeout(f, 16); };
+    return new Promise(function (ok) { raf(function () { raf(function () { setTimeout(ok, 0); }); }); })
+      .then(function () { return fn(); })
+      .then(function (r) { end(id, true); return r; }, function (e) { end(id, false); throw e; });
+  }
   function activity() { return acts.filter(function (a) { return !a.state; }).map(function (a) { return { words: a.words, s: Math.floor((Date.now() - a.t0) / 1000), shown: a.shown }; }); }
   // BY ITSELF: loading / installing calls (the page's fetch, kept exactly - same arguments, same answer)
   if (typeof root.fetch === "function" && !root.fetch._h3act) {
@@ -198,9 +264,13 @@
         var method = (init && init.method) || (input && typeof input === "object" && input.method) || "GET";
         if (!(init && init.h3quiet)) w = wordsFor(method, url, init && init.body);
       } catch (e) { w = ""; }
-      var p = f0.apply(this, arguments);
+      var p = f0.apply(this, arguments), slow = false;
+      if (!w) {                                             // 3.51.0: any other call that does something, when it is slow
+        try { if (!(init && init.h3quiet)) w = workWords((init && init.method) || (input && typeof input === "object" && input.method) || "GET", typeof input === "string" ? input : (input && input.url) || ""); } catch (e) { w = ""; }
+        slow = !!w;
+      }
       if (!w) return p;
-      var id = begin(w), follow = false;
+      var id = begin(w, slow ? { delay: SLOW } : null), follow = false;
       try { follow = followsJob((init && init.method) || "GET", typeof input === "string" ? input : (input && input.url) || ""); } catch (e) { follow = false; }
       p.then(function (r) { end(id, !!(r && r.ok)); if (follow && r && r.ok) followJob(w, f0); }, function () { end(id, false); });
       return p;
@@ -208,5 +278,6 @@
     wf._h3act = true; wf._orig = f0;
     root.fetch = wf;
   }
-  root.H3Busy = { run: run, wrap: wrap, isBusy: isBusy, label: label, wordsFor: wordsFor, followsJob: followsJob, followJob: followJob, begin: begin, update: update, end: end, task: task, activity: activity };
+  root.H3Busy = { run: run, wrap: wrap, isBusy: isBusy, label: label, wordsFor: wordsFor, followsJob: followsJob, followJob: followJob, begin: begin, update: update, end: end, task: task, activity: activity,
+                  workWords: workWords, jobWords: jobWords, jobWait: jobWait, jobTick: jobTick, jobEnd: jobEnd, heavy: heavy };
 })(typeof window !== "undefined" ? window : globalThis);

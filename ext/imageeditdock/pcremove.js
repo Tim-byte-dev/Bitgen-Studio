@@ -76,7 +76,7 @@
       const area = areaOf(m);
       mask = null; found = null; ver++; if (E.drawOverlay) E.drawOverlay();
       if (!area) return say("paint over what should go first (or ✨ Find distractions)"), false;
-      if (S.rmMode === "quick") return quick(area);
+      if (S.rmMode === "quick") return E.heavy ? E.heavy("🩹 Removing", () => quick(area)) : quick(area);   // 3.51.0: a big picture shows the pill first
       if (!E.runAI) return say("the AI is not connected (reload the page)"), false;
       await E.runAI({ mode: "remove", mask: area });
       return true;

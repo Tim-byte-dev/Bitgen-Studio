@@ -6072,11 +6072,16 @@ window.splitPrompt = splitPrompt;
 
 /** Wait for one queued job to reach a terminal state. Returns its final status. */
 async function awaitJob(id, onTick) {
+  // 3.51.0 (Tim: "when working or waiting on system to complete a task show user animated waiting icon so user doesn't
+  // think bitgen crashed"): every job waited on shows the activity pill - one pill for all of them (static/busy.js jobWait)
+  const B = window.H3Busy && H3Busy.jobWait ? H3Busy : null, tok = B ? B.jobWait(id) : null;
+  try {
   for (;;) {
     await new Promise((r) => setTimeout(r, 1200));
     let j;
     try { j = await (await fetch("/api/jobs/" + encodeURIComponent(id))).json(); }
     catch { continue; }                       // a blip is not an answer
+    if (B && tok) B.jobTick(tok, j);
     if (onTick) onTick(j);
     // 2.574.0: every poll tells the page too ("h3:jobtick", the job) - a docker's card / tile shows its step from it
     try { document.dispatchEvent(new CustomEvent("h3:jobtick", { detail: j })); } catch (e) { /* old browser */ }
@@ -6085,6 +6090,7 @@ async function awaitJob(id, onTick) {
        treated as still-running and the queue stalls forever. */
     if (j.status && j.status !== "running" && j.status !== "queued") return j.status;
   }
+  } finally { if (B && tok) B.jobEnd(tok); }
 }
 
 /* ================= THE GENERATION QUEUE (2.122.0, by instruction) ==========
