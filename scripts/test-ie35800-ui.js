@@ -64,10 +64,10 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("Ctrl+Y: and the 16-bit Levels result again", a3.mid === a1.mid && a3.c16 === a1.c16 && a3.c8 === a1.c8, { a1, a3 });
     /* ---- an 8-bit filter (not in 16 bits yet) taken in pixel by pixel */
     const g8 = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(); E.selectAll ? E.selectAll() : null; E.deselect && E.deselect();
-      E.applyFilter("noise", { amount: 30 });
+      E.applyFilter("median", { radius: 2 });
       const d = L.canvas.getContext("2d").getImageData(0, 0, E.S.w, E.S.h).data, hi = E.b16.hiOf(L); let agree = 0; for (let i = 0; i < d.length; i++) if (Math.round(hi[i] / 257) === d[i]) agree++;
       return { agree, n: d.length }; });
-    check("an 8-bit filter (Add Noise): the 16-bit copy takes its pixels - it agrees with the canvas everywhere", g8.agree === g8.n, g8);
+    check("an 8-bit filter (Median): the 16-bit copy takes its pixels - it agrees with the canvas everywhere", g8.agree === g8.n, g8);
     await ev(() => window.imageEditorInstance.E.undo());
     /* ---- a selection: Invert on the left half only */
     const sel = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(), W = E.S.w, H = E.S.h, before = E.b16.hiOf(L).slice();
@@ -76,6 +76,11 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       const L0 = (8 * W + 10) * 4, R0 = (8 * W + 400) * 4; return { left: [before[L0], hi[L0]], right: [before[R0], hi[R0]] }; });
     check("Invert inside a selection (the left half): 16-bit values inverted there (65535 - v), the right half untouched", sel.left[1] === 65535 - sel.left[0] && sel.right[1] === sel.right[0], sel);
     await ev(() => window.imageEditorInstance.E.undo());
+    /* ---- a filter in 16 bits: Gaussian Blur */
+    const gz = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(); E.applyFilter("gaussian", { radius: 3 });
+      const d = L.canvas.getContext("2d").getImageData(0, 0, E.S.w, E.S.h).data, hi = E.b16.hiOf(L); let agree = 0, off = 0; for (let i = 0; i < d.length; i++) { if (Math.round(hi[i] / 257) === d[i]) agree++; if (hi[i] % 257) off++; }
+      E.undo(); return { agree, off, n: d.length }; });
+    check("Gaussian Blur in a 16-bit document works in 16 bits (in-between values), the canvas made from them", gz.agree === gz.n && gz.off > gz.n / 4, gz);
     /* ---- File ▸ Export 16-bit PNG, read back */
     const ex = await ev(async () => { const E = window.imageEditorInstance.E, L = E.layer(), r = await E.b16.exportPng16("rt", false), d = await E.b16.decodePng(r.png), hi = E.b16.hiOf(L);
       let same = 0; for (let i = 0; i < hi.length; i++) if (Math.abs(d.rgba16[i] - hi[i]) <= 1) same++; return { bits: d.bits, w: d.w, same, n: hi.length, exact: r.exact, name: r.name }; });

@@ -31,9 +31,10 @@ const deflate = async (b) => new Uint8Array(zlib.deflateSync(Buffer.from(b))), i
     if (!(a instanceof Uint8ClampedArray) || !(b instanceof Float32Array)) { bad.push(id + ": types " + a.constructor.name + " / " + b.constructor.name); continue; }
     let worst = 0; for (let i = 0; i < a.length; i++) worst = Math.max(worst, Math.abs(a[i] - b[i]));
     // a curves composition rounds in the middle in 8 bits (two tables) - up to 1.5; posterize / threshold switch at the same places
-    if (worst > (id === "curves" ? 2 : 1)) bad.push(id + ": off by " + worst.toFixed(2));
+    // two rounded steps in a row in 8 bits (curves' two tables, unsharp's rounded blur x its amount) can be up to ~2.4 off
+    if (worst > (id === "curves" || id === "unsharp" ? 2.5 : 1)) bad.push(id + ": off by " + worst.toFixed(2));
   }
-  check("every ALLOWed adjustment: a Float32Array in = a Float32Array out, the same picture as the 8-bit one (within a rounding)", !bad.length, bad);
+  check("every ALLOWed adjustment and filter (Gaussian, Motion, Unsharp, Noise, Pixelate, Emboss, Find Edges, Vignette too): a Float32Array in = a Float32Array out, the same picture as the 8-bit one (within a rounding)", !bad.length, bad);
   const cut = new Float32Array([100.25, 100.5, 100.75, 255]);
   const lv = FX.run("levels", cut, 1, 1, { inBlack: 100, inWhite: 101 }), lv8 = FX.run("levels", new Uint8ClampedArray([100, 100, 101, 255]), 1, 1, { inBlack: 100, inWhite: 101 });
   check("Levels 100 → 101 stretched to 0 → 255: 16 bits keeps the three in-between values apart (63.75, 127.5, 191.25); 8 bits cannot", Math.abs(lv[0] - 63.75) < 0.01 && Math.abs(lv[1] - 127.5) < 0.01 && Math.abs(lv[2] - 191.25) < 0.01 && lv8[0] === 0 && lv8[2] === 255, [Array.from(lv), Array.from(lv8)]);
@@ -43,7 +44,10 @@ const deflate = async (b) => new Uint8Array(zlib.deflateSync(Buffer.from(b))), i
   const steps = (a) => new Set(Array.from(a).filter((v, i) => i % 4 === 0).map((v) => Math.round(v))).size;
   const g16 = FX.run("light", FX.run("levels", ramp, 1024, 1, { inBlack: 100, inWhite: 120 }), 1024, 1, { contrast: 20 }), g8 = FX.run("light", FX.run("levels", ramp8, 1024, 1, { inBlack: 100, inWhite: 120 }), 1024, 1, { contrast: 20 });
   check("a smooth 100 → 120 ramp graded hard (Levels then Light): 16 bits still has ~200+ distinct 8-bit steps, 8 bits only ~21 (banding)", steps(g16) > 200 && steps(g8) <= 22, [steps(g16), steps(g8)]);
-  check("a filter not made float-safe (Gaussian Blur) gives back 8 bits - pc16 then leaves it to the 8-bit path", !(FX.run("gaussian", f32, W, H, { radius: 1 }) instanceof Float32Array));
+  check("a filter not made float-safe (Median - a histogram of whole values) gives back 8 bits - pc16 then leaves it to the 8-bit path", !(FX.run("median", f32, W, H, { radius: 1 }) instanceof Float32Array) && B.ALLOW.indexOf("median") < 0);
+  const gr = new Float32Array(32 * 4); for (let i = 0; i < 32; i++) { gr[i * 4] = gr[i * 4 + 1] = gr[i * 4 + 2] = i < 16 ? 100.3 : 100.6; gr[i * 4 + 3] = 255; }
+  const gb = FX.run("gaussian", gr, 32, 1, { radius: 4 });
+  check("Gaussian Blur in 16 bits: an edge between 100.3 and 100.6 blurs into values between them (8 bits sees one flat 100 / 101 step)", gb[15 * 4] > 100.3 && gb[15 * 4] < 100.6 && Math.abs(gb[15 * 4] - Math.round(gb[15 * 4])) > 0.01 && B.ADJ_ALLOW.indexOf("gaussian") < 0, [gb[15 * 4], gb[16 * 4]]);
 
   /* ---- the 16-bit copy */
   const h16 = B.to16(new Uint8ClampedArray([0, 1, 128, 255]));

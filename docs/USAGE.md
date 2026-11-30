@@ -10794,7 +10794,8 @@ takes the change back. Each open document has its own depth; a new one starts at
 - **What works in 16 bits now**: Image ▸ Adjustments ▸ Levels, Curves, Exposure, Light, Brightness / Contrast,
   Hue / Saturation, Color Balance, Vibrance, Black & White, Sepia, Photo Filter, Invert, Posterize and Threshold - from the
   menu, Ctrl+F, the Assistant or an Action, inside a selection too - and the same kinds as **adjustment layers** in the
-  16-bit export.
+  16-bit export. From 3.59.0 also the filters **Gaussian Blur, Motion Blur, Unsharp Mask, Add Noise, Pixelate, Emboss,
+  Find Edges** and **Vignette**.
 - **Everything else** (painting, the other filters, the ✨ AI, text …) still works in 8 bits on what you see; the 16-bit
   pixels take those changes where they changed something, so nothing is ever out of step - those pixels just lose the
   extra levels.
@@ -10805,7 +10806,7 @@ takes the change back. Each open document has its own depth; a new one starts at
   layer masks and the colour adjustment layers above are put together in 16 bits; a document with a layer that cannot be
   yet (a group, a clipping mask, layer styles, a blend mode, text or shapes) is exported from the 8-bit picture - the
   status line names the layer, so you can merge it first.
-- Still to come: the other filters and painting in 16 bits, and 16-bit .bgi / PSD / TIFF (they save 8 bits for now).
+- Still to come: the rest of the filters and painting in 16 bits, and 16-bit .bgi / PSD / TIFF (they save 8 bits for now).
   The screen always shows 8 bits.
 
 ## 🖼 Image editor - 📷 camera RAW files (3.57.0)

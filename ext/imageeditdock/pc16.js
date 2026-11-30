@@ -7,7 +7,8 @@
  * copy is what the 16-bit work reads and writes:
  *   - Image ▸ Adjustments in 16 bits: Levels, Curves, Exposure, Light, Brightness / Contrast, Hue / Saturation, Color
  *     Balance, Vibrance, Black & White, Sepia, Photo Filter, Invert, Posterize, Threshold (filters.js / filters5.js take a
- *     Float32Array 0..255 with fractions - ALLOW). Inside a selection too (its soft edge in float). Grade hard twice and
+ *     Float32Array 0..255 with fractions - ALLOW); and the filters Gaussian Blur, Motion Blur, Unsharp Mask, Add Noise,
+ *     Pixelate, Emboss, Find Edges and Vignette (stage c, the first of them). Inside a selection too (its soft edge in float). Grade hard twice and
  *     there are no steps - the in-between values were kept.
  *   - Anything else (painting, the other filters, the AI …) works on the 8-bit canvas as always; the 16-bit copy then takes
  *     those changes pixel by pixel (reconcile: where the canvas no longer matches the copy's 8-bit value, the canvas wins) -
@@ -26,7 +27,10 @@
  */
 (function (root) {
   "use strict";
-  const ALLOW = ["levels", "curves", "exposure", "light", "brightness", "huesat", "colorbalance", "vibrance", "bw", "sepia", "photofilter", "invert", "posterize", "threshold"];
+  const ALLOW = ["levels", "curves", "exposure", "light", "brightness", "huesat", "colorbalance", "vibrance", "bw", "sepia", "photofilter", "invert", "posterize", "threshold",
+    // stage c (3.58.0 too): the filters made float-safe so far
+    "gaussian", "motion", "unsharp", "noise", "pixelate", "emboss", "edges", "vignette"];
+  const ADJ_ALLOW = ALLOW.slice(0, 14);                    // the adjustment-layer kinds composited in 16 bits
   const HISTORY = 6, BUDGET = 512 * 1024 * 1024;           // per layer · all layers' kept copies together (bytes)
 
   /** 8-bit RGBA -> 16-bit (x 257: 255 -> 65535) */
@@ -249,7 +253,7 @@
       const env = { newCanvas: (w, h) => E.newCanvas(w, h) };
       for (const L of S.layers) {
         if (L.visible === false || L.control) continue;
-        const kindOk = L.type === "pixel" || (L.type === "adjust" && L.adj && ALLOW.indexOf(L.adj.kind) >= 0);
+        const kindOk = L.type === "pixel" || (L.type === "adjust" && L.adj && ADJ_ALLOW.indexOf(L.adj.kind) >= 0);
         if (!kindOk || L.parent || L.clip || L.fmask || (D && D.hasStyles && D.hasStyles(L)) || (L.blend && L.blend !== "normal") || (L.fillOpacity != null && L.fillOpacity < 1)) { why = why || L.name; continue; }
         let mask = null;
         if (L.mask && L.mask.on !== false && D && D.maskAlpha) { const mc = D.maskAlpha(L, env, W, H); if (mc) { const md = ctx(mc).getImageData(0, 0, W, H).data; mask = new Uint8Array(W * H); for (let i = 0; i < mask.length; i++) mask[i] = md[i * 4 + 3]; } }
@@ -331,7 +335,7 @@
     badge();
   }
 
-  const api = { ALLOW, HISTORY, to16, to8, reconcile, sig, region, putRegion, blendF, composite16, crc32, encodePng16, decodePng, isPng16, install };
+  const api = { ALLOW, ADJ_ALLOW, HISTORY, to16, to8, reconcile, sig, region, putRegion, blendF, composite16, crc32, encodePng16, decodePng, isPng16, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PC16 = api;
 })(typeof window !== "undefined" ? window : globalThis);

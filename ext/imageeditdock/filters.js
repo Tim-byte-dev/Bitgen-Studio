@@ -27,6 +27,7 @@
      function it was made from (t.fn) so a fractional value is worked out exactly, not looked up; a table without one is
      read between its entries. The 8-bit path is exactly as it was. */
   const isF = (a) => a instanceof Float32Array;
+  const like = (s) => (isF(s) ? new Float32Array(s.length) : new Uint8ClampedArray(s.length));   // 3.58.0: the output as the input (16 bits = floats)
   function lut(fn) { const t = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) t[i] = clamp(Math.round(fn(i))); t.fn = fn; return t; }
   function lutAt(t, v) {                     // a table at a fractional value: its function, else between two entries
     if (t.fn) return clamp(t.fn(v));
@@ -81,7 +82,12 @@
     for (let i = 0; i < n; i++) { const a = src[i * 4 + 3] / 255; A[i] = a; R[i] = src[i * 4] * a; G[i] = src[i * 4 + 1] * a; B[i] = src[i * 4 + 2] * a; }
     return [R, G, B, A];
   }
-  function unplanes(P, w, h) {
+  function unplanes(P, w, h, float) {            // 3.58.0 stage c: float = a Float32Array back, not rounded (16 bits)
+    if (float) {
+      const [R, G, B, A] = P, out = new Float32Array(w * h * 4);
+      for (let i = 0; i < w * h; i++) { const a = A[i]; if (a > 1e-6) { out[i * 4] = clamp(R[i] / a); out[i * 4 + 1] = clamp(G[i] / a); out[i * 4 + 2] = clamp(B[i] / a); } out[i * 4 + 3] = clamp(a * 255); }
+      return out;
+    }
     const [R, G, B, A] = P, out = new Uint8ClampedArray(w * h * 4);
     for (let i = 0; i < w * h; i++) {
       const a = A[i];
@@ -118,8 +124,8 @@
     });
   }
   function gaussian(src, w, h, radius) {
-    if (!(radius > 0.2)) return Uint8ClampedArray.from(src);
-    return unplanes(gaussPlanes(planes(src, w, h), w, h, radius / 2), w, h);
+    if (!(radius > 0.2)) return isF(src) ? Float32Array.from(src) : Uint8ClampedArray.from(src);
+    return unplanes(gaussPlanes(planes(src, w, h), w, h, radius / 2), w, h, isF(src));
   }
   function rngOf(seed) {
     let a = seed >>> 0 || 1;
@@ -219,7 +225,7 @@
       apply(s, w, h, p) { return gaussian(s, w, h, p.radius); } },
     { id: "motion", group: "Filters", name: "Motion Blur", params: [N("angle", "Angle (°)", -180, 180, 1, 0), N("distance", "Distance (px)", 1, 120, 1, 20)], pad: (p) => Math.ceil(p.distance),
       apply(s, w, h, p) {
-        const out = new Uint8ClampedArray(s.length), a = p.angle * Math.PI / 180, dx = Math.cos(a), dy = -Math.sin(a);
+        const out = like(s), a = p.angle * Math.PI / 180, dx = Math.cos(a), dy = -Math.sin(a);
         const n = Math.max(2, Math.round(p.distance)), step = p.distance / n;
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           let R = 0, G = 0, B = 0, A = 0;
@@ -236,7 +242,7 @@
       } },
     { id: "unsharp", group: "Filters", name: "Unsharp Mask", params: [N("amount", "Amount (%)", 1, 500, 1, 120), N("radius", "Radius (px)", 0.3, 50, 0.1, 1.5), N("threshold", "Threshold", 0, 255, 1, 2)], pad: (p) => Math.ceil(p.radius * 2),
       apply(s, w, h, p) {
-        const bl = gaussian(s, w, h, p.radius), out = new Uint8ClampedArray(s.length), a = p.amount / 100;
+        const bl = gaussian(s, w, h, p.radius), out = like(s), a = p.amount / 100;
         for (let i = 0; i < s.length; i += 4) {
           for (let c = 0; c < 3; c++) { const d = s[i + c] - bl[i + c]; out[i + c] = Math.abs(d) >= p.threshold ? clamp(s[i + c] + d * a) : s[i + c]; }
           out[i + 3] = s[i + 3];
@@ -245,7 +251,7 @@
       } },
     { id: "noise", group: "Filters", name: "Add Noise", params: [N("amount", "Amount", 0, 100, 1, 12), CHK("mono", "Monochromatic", true), CHK("gauss", "Gaussian", true), N("seed", "Seed", 1, 9999, 1, 7)],
       apply(s, w, h, p) {
-        const rnd = rngOf(p.seed), out = new Uint8ClampedArray(s.length), amp = p.amount * 1.28;
+        const rnd = rngOf(p.seed), out = like(s), amp = p.amount * 1.28;
         const draw = () => (p.gauss ? Math.sqrt(-2 * Math.log(rnd() + 1e-9)) * Math.cos(2 * Math.PI * rnd()) * 0.5 : rnd() * 2 - 1);
         for (let i = 0; i < s.length; i += 4) {
           const m = draw() * amp;
@@ -277,7 +283,7 @@
       } },
     { id: "pixelate", group: "Filters", name: "Pixelate", params: [N("cell", "Cell size (px)", 2, 200, 1, 12)], pad: (p) => p.cell,
       apply(s, w, h, p) {
-        const k = Math.max(2, Math.round(p.cell)), out = new Uint8ClampedArray(s.length);
+        const k = Math.max(2, Math.round(p.cell)), out = like(s);
         for (let by = 0; by < h; by += k) for (let bx = 0; bx < w; bx += k) {
           let R = 0, G = 0, B = 0, A = 0, n = 0;
           for (let y = by; y < Math.min(h, by + k); y++) for (let x = bx; x < Math.min(w, bx + k); x++) { const i = (y * w + x) * 4, al = s[i + 3]; R += s[i] * al; G += s[i + 1] * al; B += s[i + 2] * al; A += al; n++; }
@@ -291,7 +297,7 @@
       } },
     { id: "emboss", group: "Filters", name: "Emboss", params: [N("angle", "Angle (°)", -180, 180, 1, 135), N("height", "Height", 1, 10, 1, 2), N("amount", "Amount (%)", 1, 500, 1, 100), CHK("color", "Keep the colours", false)], pad: (p) => p.height,
       apply(s, w, h, p) {
-        const a = p.angle * Math.PI / 180, dx = Math.cos(a) * p.height, dy = -Math.sin(a) * p.height, k = p.amount / 100, out = new Uint8ClampedArray(s.length);
+        const a = p.angle * Math.PI / 180, dx = Math.cos(a) * p.height, dy = -Math.sin(a) * p.height, k = p.amount / 100, out = like(s);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           const i = (y * w + x) * 4;
           const L = (xx, yy) => luma(sample(s, w, h, xx, yy, 0), sample(s, w, h, xx, yy, 1), sample(s, w, h, xx, yy, 2));
@@ -304,7 +310,7 @@
       } },
     { id: "edges", group: "Filters", name: "Find Edges", params: [N("strength", "Strength", 0.2, 5, 0.1, 1), CHK("invert", "Dark lines on white", true)], pad: () => 1,
       apply(s, w, h, p) {
-        const out = new Uint8ClampedArray(s.length);
+        const out = like(s);
         const at = (x, y, c) => s[(Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))) * 4 + c];
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           const i = (y * w + x) * 4;
@@ -320,7 +326,7 @@
       } },
     { id: "vignette", group: "Filters", name: "Vignette", params: [N("amount", "Amount", -100, 100, 1, -50), N("size", "Midpoint (%)", 0, 100, 1, 50), N("feather", "Feather (%)", 1, 100, 1, 60)],
       apply(s, w, h, p) {
-        const out = new Uint8ClampedArray(s.length), cx = w / 2, cy = h / 2, rmax = Math.hypot(cx, cy);
+        const out = like(s), cx = w / 2, cy = h / 2, rmax = Math.hypot(cx, cy);
         const mid = 0.3 + (p.size / 100) * 0.7, soft = Math.max(0.01, p.feather / 100);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           const d = Math.hypot((x + 0.5 - cx) / cx * 0.7071, (y + 0.5 - cy) / cy * 0.7071) * Math.SQRT2 * (rmax / rmax);

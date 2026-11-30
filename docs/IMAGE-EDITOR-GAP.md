@@ -26,6 +26,8 @@ What is left is the engine (Round 3: ICC profiles, RAW, 16-bit, Vanishing Point,
 **Update (3.57.0):** Round 3 items 10 (colour management, 3.56.0) and 11 (RAW files) are ✅; item 12 (16-bit editing) is next.
 **Update (3.58.0):** item 12 stage (a)+(b) ✅ - 16-bit documents, the colour adjustments in 16 bits, 16-bit PNG in / out;
 stage (c) the filters and (d) painting are next.
+**Update (3.59.0):** stage (c) begun - Gaussian Blur, Motion Blur, Unsharp Mask, Add Noise, Pixelate, Emboss, Find Edges,
+Vignette in 16 bits; the rest of filters.js and filters2-7 to follow.
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.
@@ -107,8 +109,9 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
     16-bit PNG / TIFF / PSD in and out. The largest single item - it touches every filter; staged per tool family.
     ✅ (3.58.0) stages (a) + (b): the 16-bit copy beside each pixel layer's canvas (pc16.js - reconciled pixel by pixel
     with 8-bit work, its own undo history by fingerprint), all 14 per-pixel colour adjustments in 16 bits (filters.js
-    float paths), 16-bit composite of pixel + adjustment layers, 16-bit PNG in / out, RAW in 16 bits. Next: (c) the
-    filters (blurs, sharpen, noise …), (d) painting, then 16-bit TIFF / PSD / .bgi.
+    float paths), 16-bit composite of pixel + adjustment layers, 16-bit PNG in / out, RAW in 16 bits. (c) begun in
+    3.59.0 (eight filters through `like(s)` / float `unplanes`); next: the rest of the filters, (d) painting, then
+    16-bit TIFF / PSD / .bgi.
 13. Vanishing Point; variable fonts; Rotate Object (the picture → 3D route, rendered back as a layer).
 
 **Round 4 - automation (M, about 3 releases)**

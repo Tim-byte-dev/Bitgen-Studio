@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.59.0** — Image Editor: 16-Bit Filters - Gaussian Blur, Motion Blur, Unsharp Mask, Add Noise, Pixelate, Emboss, Find Edges and Vignette Work on the 16-Bit Pixels in a 16-Bit Document
 - **3.58.0** — Image Editor: 16 Bits per Channel - Image ▸ Mode ▸ 16 Bits/Channel; Levels, Curves, Exposure, Light and the Other Colour Adjustments in 16 Bits (No Banding), Undo Brings the 16-Bit Values Back, 16-Bit PNGs Open as 16-Bit Documents, 📷 Camera Raw Opens in 16 Bits, File ▸ Export 16-bit PNG
 - **3.57.0** — Image Editor: 📷 Camera RAW Files - File ▸ Open Takes CR2, CR3, NEF, ARW, DNG, RAF, ORF, RW2 … Into 📷 Camera Raw (White Balance As Shot / Auto / Named Lights / Temperature + Tint / 🎯 Pick a Grey, Exposure + Auto Brightness, Highlight Recovery, Noise, Demosaic, the Working Space); LibRaw on This Computer, Downloaded the First Time
 - **3.56.0** — Image Editor: Colour Management - Color Settings (Working Space: sRGB / Display P3 / ClayRGB / ProPhoto / Rec. 2020; Embedded Profiles Kept, Converted or Asked), Assign / Convert to Profile, Correct on Screen, Profiles Embedded on Export
