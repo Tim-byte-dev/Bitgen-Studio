@@ -10787,6 +10787,24 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - Restyle, Recompose, Select People & Details (3.53.0)
+
+- **✨ Restyle** (Image ▸ ✨ Restyle…): the picture drawn again in another look by your image model, on this computer.
+  Pick a **Look** (Watercolour, Oil painting, Pencil sketch, Ink and wash, Anime, Comic book, Pixel art, Cinematic,
+  Vintage film, Clay 3D, Stained glass, Neon - or *Only my words*), add **Your words** if you like (they go after the
+  look), and set the **Intensity**: low = a touch of the look, high = the look takes over. **☐ Keep the composition**
+  holds it at 70 % or less, so shapes and faces stay where they are. With a selection only that part is restyled. The
+  result comes in as a new layer (through ⏳ Pending).
+- **✨ Recompose** (Image ▸ ✨ Recompose…): a new **Shape** (1:1, 4:5, 5:4, 3:2, 2:3, 4:3, 3:4, 16:9, 9:16, 21:9 - the
+  dialog shows the new size) without cutting anything off: the canvas grows and the picture stays where you **keep** it
+  (the 3 × 3 anchor). **New room**: *✨ Paint it in* (your image model continues the scene - **Words** can say what is out
+  there; the fill is a new layer) or *Leave it as it is*. The canvas change is one undo step, the fill its own layer.
+- **✨ Select People & Details** (Select ▸ ✨ People & Details…): tick the parts - Whole person, Face, Hair, Skin, Eyes,
+  Mouth, Top, Bottom, Shoes, Accessories - and each is found by Segment Anything by words (the app's own segmenter, the
+  same as Select ▸ Subject by Words). Together they become the selection (**New**, **Add to it**, **Take away from it**,
+  **Where both are**); **☐ Save each part as a channel** keeps each part found as its own alpha channel (*Hair*, *Face*
+  …) to load on its own later (Select ▸ Load Selection, the Channels panel). Parts not found are named in the status line.
+
 ## 🖼 Image editor - Relight, and the Light layer's ✨ Auto / Subject / Background (3.52.0)
 
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the

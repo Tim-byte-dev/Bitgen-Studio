@@ -51,7 +51,7 @@ check("blurF: a box blur that keeps the sum near", Math.abs(bl.reduce((s, v) => 
 
 /* ---- the page */
 const src = read("ext/imageeditdock/pcharmonize.js"), ie = read("ext/imageeditdock/imageedit.js"), ext = JSON.parse(read("ext/imageeditdock/ext.json")).scripts;
-check("Layer ▸ ✨ Harmonize… (after Remove Background), in the layer's right-click menu, a Properties button", /addCmd\("layer\.harmonize", "✨ Harmonize…"/.test(src) && /\["Layer", "layer\.removebg"\]/.test(src) && /layerCtxItems/.test(src) && /id="ppHarmBtn"/.test(src));
+check("Layer ▸ ✨ Harmonize… (after Remove Background), in the layer's right-click menu, a Properties button", /addCmd\("layer\.harmonize", "✨ Harmonize…"/.test(src) && /\["Layer", "layer\.clip"\]/.test(src) && /layerCtxItems/.test(src) && /id="ppHarmBtn"/.test(src));
 check("Apply = one undo step: a 'Shadow' layer (Multiply) above the original, the result above it, the original hidden (or replaced)", /E\.structOp\("✨ harmonize"/.test(src) && /Sh\.blend = "multiply"/.test(src) && /L\.visible = false/.test(src) && /filter\(\(x\) => x !== L\)/.test(src));
 check("☐ ✨ AI pass = a Refine at 30 % over the layer and its edge (runAI with a mask)", /E\.runAI\(\{ mode: "refine", strength: 30, mask: aiMask/.test(src));
 check("ext.json (after pcremove) + installed", ext.indexOf("pcharmonize.js") === ext.indexOf("pcremove.js") + 1 && /PCHarmonize\.install\(E\)/.test(ie));

@@ -279,7 +279,7 @@
     E.harmonize = { open, apply, close, set: (o) => { if (st) { Object.assign(st.opts, o || {}); compute(); } }, state: () => st };
     const can = () => { const L = E.layer && E.layer(); return ok(L) && S.layers.indexOf(L) > 0; };
     if (E.ui && E.ui.addCmd) {
-      E.ui.addCmd("layer.harmonize", "✨ Harmonize…", "", () => open(), { enabled: can }, ["Layer", "layer.removebg"]);
+      E.ui.addCmd("layer.harmonize", "✨ Harmonize…", "", () => open(), { enabled: can }, ["Layer", "layer.clip"]);   // pcsubject adds Remove Background after Create Clipping Mask later -> clip, Remove Background, ✨ Harmonize
       E.ui.layerCtxItems = (E.ui.layerCtxItems || []).concat(["layer.harmonize"]);
       E.ui.propsExtra = (E.ui.propsExtra || []).concat([(A, box) => {
         if (!ok(A) || S.layers.indexOf(A) <= 0) return;

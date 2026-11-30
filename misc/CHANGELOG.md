@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.53.0** — Image Editor: ✨ Restyle (Twelve Looks or Your Words, an Intensity Slider, Keep the Composition); ✨ Recompose to a Shape (Nothing Cut Off - the New Room Painted In); ✨ Select People & Details (Face, Hair, Skin, Clothes … by Words, Each as a Channel)
 - **3.52.0** — Image Editor: ✨ Relight (Up to Four Lights Dragged on the Picture's Own Shape - ✨ AI Depth Downloaded Only When Picked, or ⚡ Quick; Shine, Cast Shadows, Dim Its Own Light); ☼ Light Layers: ✨ Auto, ✨ Subject / ✨ Background, ✨ Light on the Subject
 - **3.51.0** — Image Editor: ✨ Harmonize (a Pasted Layer Takes the Scene's Light, Colour and a Shadow - Live, One Undo, Optional ✨ AI Pass); the Waiting Pill for Every Wait (Slow Calls, Renders Waited On, Heavy Work on Big Pictures)
 - **3.50.0** — Image Editor: 🩹 the Remove Tool (Brush It Away - ✨ AI or ⚡ Quick, Shadows Too, This Layer or a New One) + ✨ Find Distractions (People, Wires, Text, Cars, Litter); Full Screen: Tab Back to Normal Mode, Shift+Tab Toolbox + Panels

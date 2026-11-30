@@ -3137,6 +3137,9 @@
     if (win.PCHarmonize && win.PCHarmonize.install) win.PCHarmonize.install(E);   // 3.51.0: ✨ Harmonize (a pasted layer matched to the scene)
     if (win.PCRelight && win.PCRelight.install) win.PCRelight.install(E);       // 3.52.0: ✨ Relight (lights on the picture's shape)
     if (win.PCLightAI && win.PCLightAI.install) win.PCLightAI.install(E);       // 3.52.0: the ☼ Light layer's ✨ Auto / Subject / Background
+    if (win.PCRestyle && win.PCRestyle.install) win.PCRestyle.install(E);       // 3.53.0: ✨ Restyle with an intensity slider
+    if (win.PCRecompose && win.PCRecompose.install) win.PCRecompose.install(E);   // 3.53.0: ✨ Recompose to an aspect ratio (the new room outpainted)
+    if (win.PCPeople && win.PCPeople.install) win.PCPeople.install(E);         // 3.53.0: ✨ Select People & Details (parts by words, + channels)
     if (win.PCZones && win.PCZones.install) win.PCZones.install(E);       // 2.569.0: 🔲 zones - boxes that say what the AI puts where (pczones.js)
     if (win.PCMeasure && win.PCMeasure.install) win.PCMeasure.install(E);   // 2.483.0: Navigator / Histogram / Info / Notes, sampler, ruler, note, count, perspective crop, Grow / Similar / Focus Area, Matting
     if (win.IEBrushDyn && win.IEBrushDyn.install) win.IEBrushDyn.install(E); // 2.484.0: the 🖌 Brush tab - Brush Settings, presets, .abr brushes (brushdyn.js)
