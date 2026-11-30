@@ -10786,6 +10786,29 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - variable fonts (3.66.0)
+
+A **variable font** holds its weights, widths and other designs as **axes** you can set to any value - Bahnschrift and
+Segoe UI Variable on Windows, Roboto, Open Sans, Montserrat, DM Sans and many others. The font lists mark them
+**(variable)** (type "variable" in a list's search to see them all).
+
+- **Character panel ▸ Variable** (a text in a variable font picked): a slider and a number for each axis the font has -
+  **Weight**, **Width** and the font's own (Optical size, Slant, Grade, or whatever its designer named them), each
+  between the font's own limits. Dragging shows the change as you go and is **one undo step**. Any value works - weight
+  350, width 87 - not only the named weights.
+- **The instances list** (next to "Variable"): the font's named styles (Light, Condensed Bold …) - picking one sets
+  every axis to it; it shows the one the text is on, or Custom. **⟲** puts every axis back to the font's default.
+- **Bold** (the Type tool's B, the Style list) sets the Weight axis to 700, as before; Weight is the same setting.
+- An axis you have not touched stays at the font's default - Optical size then follows the text's size by itself.
+- Character styles keep the axes; Save Project (.bgi) keeps them. The OpenType features and optical kerning draw the
+  same axes (the font's glyphs at those values).
+- The text is drawn with the font's own file from your computer; until it is read (a moment the first time), it shows
+  in the family's ordinary style.
+- **Exports:** Save as PDF and the page exports write a variable-font text that is off the font's default as a
+  **picture** (an embedded font file can only draw its default style); at the default it stays real text.
+- If your computer's browser engine cannot set a font's own axes, the panel says so and only Weight and Width can be
+  set (the check is made once, on the first variable font).
+
 ## 🖼 Image editor - 16 bits per channel (3.58.0)
 
 **Image ▸ Mode ▸ 16 Bits/Channel** makes the document keep 65,536 levels per channel instead of 256, so hard grading
@@ -10820,7 +10843,7 @@ takes the change back. Each open document has its own depth; a new one starts at
   blend modes Multiply, Screen, Overlay, Darken, Lighten, Color Dodge / Burn, Hard / Soft Light, Difference and Exclusion
   are 16-bit too (Hue, Saturation, Color and Luminosity still 8-bit), and **File ▸ Open PSD…** opens a 16-bit PSD as a
   16-bit document. Save as PSD writes 8 bits (the PSD writer here cannot write 16) - use .bgi, 16-bit TIFF or PNG.
-- Still to come: those and 16-bit PSD (it saves 8 bits).
+- 8 bits only: strokes in Hue / Saturation / Color / Luminosity, the filters listed above, saving a PSD, and 32 bits.
   The screen always shows 8 bits.
 
 ## 🖼 Image editor - 📷 camera RAW files (3.57.0)

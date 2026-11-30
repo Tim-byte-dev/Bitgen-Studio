@@ -40,6 +40,9 @@ item 12: strokes in other blend modes, 16-bit PSD, 32-bit.
 **Update (3.65.0):** strokes in the 11 separable blend modes in 16 bits; a 16-bit PSD opens in 16 bits. Item 12 is done
 as far as it goes here: what stays 8-bit is strokes in Hue / Saturation / Color / Luminosity, writing a 16-bit PSD (the
 vendored ag-psd refuses: "bitsPerChannel other than 8 are not supported for writing") and 32-bit.
+**Update (3.66.0):** Round 3 item 13 begun - variable fonts: Character ▸ Variable has a slider per axis (Weight, Width,
+Optical size, Slant, the font's own) at any value + the named instances; the font lists mark variable fonts. Left of
+item 13: Vanishing Point, Rotate Object.
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.
@@ -75,7 +78,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Glyphs panel | ✅ **3.46.0** Layer ▸ Type: Glyphs… - 8 sets + Recent, a click puts it at the caret | ✅ | S |
 | Find and Replace Text; spell check in type layers | ✅ **3.46.0** Edit ▸ Find and Replace Text (Shift+Ctrl+H, all text layers, one undo); spell check while typing + right-click suggestions | ✅ | S |
 | Copy / paste character styles (28.0); Dynamic Text (text resizes with its box); placeholder text | ✅ **3.46.0** Copy / Paste Character Style, Paste Placeholder Text; **3.47.0** kerning / leading / vertical alignment in Properties; **3.49.0** ☐ Dynamic text | ✅ | S |
-| Variable fonts (weight / width axes) | ❌ | ❌ | M |
+| Variable fonts (weight / width axes) | ✅ **3.66.0** Character ▸ Variable: a slider + number per axis (any value, one undo step per drag), the named instances, ⟲ defaults; drawn through the font file with the axes pinned (wght / wdth by the face's weight / stretch, the rest by its variation settings), the OpenType engine at the same axes; "(variable)" in every font list. A text off the default exports to PDF / SVG as a picture | ✅ | M |
 | Match Font (find the font in a picture) | ❌ | ❌ | M |
 | **Automation and files** | | | |
 | Scripting (JavaScript / UXP plug-ins) | Actions, batch, droplets, conditionals | 🟡 | M |
@@ -127,7 +130,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
     Eraser in 16 bits (E.paint16 lays the stroke buffer over the 16-bit copy); 3.62.0 the continuous retouch tools
     (deltaApply) + Duplicate Layer; 3.63.0 Merge Down / Visible / Flatten; 3.64.0 Clone (cloneApply), Healing / History.
     3.65.0 the separable stroke blend modes + 16-bit PSD read. ✅ done (see the row for what stays 8-bit).
-13. Vanishing Point; variable fonts; Rotate Object (the picture → 3D route, rendered back as a layer).
+13. Vanishing Point; ✅ (3.66.0) variable fonts; Rotate Object (the picture → 3D route, rendered back as a layer).
 
 **Round 4 - automation (M, about 3 releases)**
 14. Scripts: a documented JavaScript API over the editor's commands (the same ones Actions record), run from a panel.

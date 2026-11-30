@@ -22,7 +22,7 @@
  */
 (function (root) {
   "use strict";
-  const CHAR_KEYS = ["font", "weight", "italic", "size", "leading", "tracking", "color", "hscale", "vscale", "baseline", "kern", "fauxBold", "fauxItalic", "caps", "smallcaps", "pos", "underline", "strike", "ot"];   // 2.466.0: + OpenType features (pcotype.js)
+  const CHAR_KEYS = ["font", "weight", "italic", "size", "leading", "tracking", "color", "hscale", "vscale", "baseline", "kern", "fauxBold", "fauxItalic", "caps", "smallcaps", "pos", "underline", "strike", "ot", "axes"];   // 2.466.0: + OpenType features (pcotype.js); 3.66.0: + a variable font's axes (pcvfont.js)
   const PARA_KEYS = ["align", "justify", "indL", "indR", "indF", "spB", "spA", "hyph"];
   const SUPER = 0.583, SMALL = 0.75;
   const n0 = (v) => (isFinite(+v) ? +v : 0);
@@ -471,7 +471,7 @@
       const style = (t.weight || 400) >= 600 ? (t.italic ? "bi" : "b") : (t.italic ? "i" : "r");
       box0.innerHTML = `<div class="pcty">
         <div class="dim">${L ? `"${esc(L.name)}"` : "The next text (no text layer picked)"}</div>
-        <div class="r"><select id="pcyFont" title="Font family">${FONTS.map((f) => `<option${f === t.font ? " selected" : ""}>${esc(f)}</option>`).join("")}</select>
+        <div class="r"><select id="pcyFont" title="Font family">${(t.font && !FONTS.includes(t.font) ? [t.font] : []).concat(FONTS).map((f) => `<option${f === t.font ? " selected" : ""}>${esc(f)}</option>`).join("")}</select>
           <select id="pcyStyle" title="Font style">${[["r", "Regular"], ["b", "Bold"], ["i", "Italic"], ["bi", "Bold Italic"]].map(([v, n]) => `<option value="${v}"${v === style ? " selected" : ""}>${n}</option>`).join("")}</select></div>
         <div class="r"><label title="Size (px)">tT <input type="number" id="pcySize" min="1" max="2000" step="0.5" value="${Math.round((t.size || 48) * 10) / 10}"></label>
           <label title="Leading - line height (× the size)">↕ <input type="number" id="pcyLead" min="0.5" max="5" step="0.05" value="${t.leading || 1.2}"></label></div>
@@ -483,6 +483,7 @@
           <label title="Colour">Color <input type="color" id="pcyCol" value="${t.color || "#000000"}"></label></div>
         <div class="r">${tog("pcyFB", t.fauxBold, "<b>T</b>", "Faux Bold")}${tog("pcyFI", t.fauxItalic, "<i>T</i>", "Faux Italic")}${tog("pcyCaps", t.caps, "TT", "All Caps")}${tog("pcySC", t.smallcaps, "Tᴛ", "Small Caps")}
           ${tog("pcySup", t.pos === "super", "T¹", "Superscript")}${tog("pcySub", t.pos === "sub", "T₁", "Subscript")}${tog("pcyU", t.underline, "<u>T</u>", "Underline")}${tog("pcyS", t.strike, "<s>T</s>", "Strikethrough")}</div>
+        ${varRow(t)}
         ${otRow(t)}
         <div class="r" style="margin-top:4px"><b>Character Styles</b><span class="dim">${cur ? "· " + esc(cur) + (matches(L.text, st.find((s) => s.name === cur), CHAR_KEYS) ? "" : " +") : ""}</span><span style="flex:1"></span><button class="ghost tg" id="pcyCNew" title="New character style from the text">＋</button><button class="ghost tg" id="pcyCRedef" title="Redefine the applied style from the text">⟲</button>
           <button class="ghost tg" id="pcyCClear" title="Clear override: the text back to its style">⌫</button><button class="ghost tg" id="pcyCDel" title="Delete the picked style">🗑</button></div>
@@ -504,8 +505,60 @@
       flip("pcyFB", "faux bold", "fauxBold"); flip("pcyFI", "faux italic", "fauxItalic"); flip("pcyCaps", "all caps", "caps"); flip("pcySC", "small caps", "smallcaps"); flip("pcyU", "underline", "underline"); flip("pcyS", "strikethrough", "strike");
       q("pcySup").onclick = () => setT("superscript", (x) => { if (x.pos === "super") delete x.pos; else x.pos = "super"; });
       q("pcySub").onclick = () => setT("subscript", (x) => { if (x.pos === "sub") delete x.pos; else x.pos = "sub"; });
+      bindVar(box0);
       bindStyles(box0, "C", CHAR_KEYS, "t.cstyles", "cstyle", "character style");
     }
+
+    /* ---------------- 3.66.0: a variable font's axes (pcvfont.js) ---------------- */
+    let varDrag = null, varPainted = "";
+    const V = () => root.PCVFont;
+    /** what the Variable rows show (repainted when it changes - the axes / the face came in) */
+    const varSig = (t) => { const v = V(); if (!v) return ""; const inf = v.info(t.font, !!t.italic); return (inf ? inf.file + ":" + inf.axes.length : "-") + "|" + v.state(t) + "|" + v.vsOK(); };
+    function varRow(t) {
+      const v = V(); varPainted = varSig(t); if (!v) return "";
+      const inf = v.info(t.font, !!t.italic), st = v.state(t);
+      if (!inf) {
+        const F = root.H3Fonts, maybe = F && F.isVariable && F.isVariable(t.font);
+        return st === "loading" && maybe ? `<div class="r" style="margin-top:4px"><b>Variable</b><span class="dim">· reading the font's axes…</span></div>` : "";
+      }
+      const axes = inf.axes.filter((a) => !a.hidden), c = v.coordsOf(t, inf.axes, inf.italic), cur = v.instanceOf(t, inf), vs = v.vsOK();
+      const note = st === "ready" ? `· ${esc(inf.file)}` : "· loading the font file…";
+      const rows = axes.map((a) => {
+        const lo = Math.min(a.min, a.max), hi = Math.max(a.min, a.max), step = hi - lo > 20 ? 1 : 0.1, own = a.tag === "wght" || a.tag === "wdth";
+        const off = !own && vs === false, tip = `${a.name} (${a.tag}) ${lo} – ${hi}, the font's default ${a.def}` + (off ? " - this browser cannot set this axis (weight and width only)" : "");
+        return `<div class="r" title="${esc(tip)}"><span style="min-width:70px">${esc(a.name)}</span><input type="range" data-vax="${esc(a.tag)}" min="${lo}" max="${hi}" step="${step}" value="${c[a.tag]}" style="flex:1;min-width:80px"${off ? " disabled" : ""}>`
+          + `<input type="number" data-vaxn="${esc(a.tag)}" min="${lo}" max="${hi}" step="${step}" value="${c[a.tag]}"${off ? " disabled" : ""}></div>`;
+      }).join("");
+      const inst = inf.instances.length ? `<select id="pcyVInst" title="The font's named instances (its designer's presets)"><option value="">${cur ? "" : "Custom"}</option>${inf.instances.map((i, k) => `<option value="${k}"${i.name === cur ? " selected" : ""}>${esc(i.name)}</option>`).join("")}</select>` : "";
+      return `<div class="r" style="margin-top:4px"><b>Variable</b><span class="dim">${note}</span><span style="flex:1"></span>${inst}<button class="ghost tg" id="pcyVReset" title="Every axis back to the font's default">⟲</button></div>${rows}`;
+    }
+    function bindVar(box0) {
+      const v = V(); if (!v) return;
+      const t0 = view(), inf = v.info(t0.font, !!t0.italic); if (!inf) return;
+      const axes = inf.axes, name = (tag) => ((axes.find((a) => a.tag === tag) || {}).name || tag);
+      const live = (tag, val) => {                                     // the drag: drawn as it goes, one undo step at the end
+        const L = curT(); if (!L) return;
+        if (!varDrag || varDrag.L !== L) varDrag = { L, weight: L.text.weight, axes: L.text.axes ? Object.assign({}, L.text.axes) : undefined };
+        v.setAxis(L.text, tag, val, axes); D.rasterize(L); E.renderSoon();
+      };
+      const commit = (tag, val) => {
+        const L = curT(), d = varDrag; varDrag = null;
+        if (L && d && d.L === L) { L.text.weight = d.weight; if (d.axes) L.text.axes = d.axes; else delete L.text.axes; }
+        setT("variable font: " + name(tag), (x) => { v.setAxis(x, tag, val, axes); });
+      };
+      box0.querySelectorAll("[data-vax]").forEach((r) => {
+        const tag = r.dataset.vax, n = box0.querySelector(`[data-vaxn="${tag}"]`);
+        r.oninput = () => { if (n) n.value = r.value; live(tag, +r.value); };
+        r.onchange = () => commit(tag, +r.value);
+      });
+      box0.querySelectorAll("[data-vaxn]").forEach((n) => { n.onchange = () => { if (isFinite(+n.value)) commit(n.dataset.vaxn, +n.value); }; });
+      const is = box0.querySelector("#pcyVInst");
+      if (is) is.onchange = () => { const i = inf.instances[+is.value]; if (is.value !== "" && i) setT("font instance " + i.name, (x) => { v.applyInstance(x, i, axes); }); };
+      const rs = box0.querySelector("#pcyVReset");
+      if (rs) rs.onclick = () => setT("variable font: defaults", (x) => { delete x.axes; const w = axes.find((a) => a.tag === "wght"); if (w) x.weight = Math.round(w.def); });
+    }
+    // the axes / the face / the browser check came in: the panel again (never in the middle of a drag)
+    if (root.addEventListener) root.addEventListener("h3fontload", () => { if (varDrag) return; const b = $("pcChar"); if (!b || !b.classList.contains("on")) return; if (varSig(view()) !== varPainted) paintChar(); });
 
     /* ---------------- the Paragraph panel ---------------- */
     function paintPara() {

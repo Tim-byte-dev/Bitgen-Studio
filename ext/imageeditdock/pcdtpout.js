@@ -453,7 +453,8 @@
     const plainPara = (t) => !!(root.PCType && root.PCType.owns && root.PCType.owns(t)) && (!t.hscale || +t.hscale === 100) && (!t.vscale || +t.vscale === 100) && !n0(t.baseline)
       && !t.smallcaps && !t.pos && !t.fauxBold && !t.fauxItalic && !t.underline && !t.strike && !(root.PCOType && root.PCOType.engineOn && root.PCOType.engineOn(t));
     const isText = (L) => L.type === "text" && L.text && plainLayer(L) && !L.text.fx && !L.text.rot && !L.text.xm && !L.text.mesh
-      && !(root.PCText && root.PCText.wants(L.text)) && (!(root.PCType && root.PCType.owns && root.PCType.owns(L.text)) || plainPara(L.text)) && !(root.PCRuns && root.PCRuns.owns && root.PCRuns.owns(L.text));
+      && !(root.PCText && root.PCText.wants(L.text)) && (!(root.PCType && root.PCType.owns && root.PCType.owns(L.text)) || plainPara(L.text)) && !(root.PCRuns && root.PCRuns.owns && root.PCRuns.owns(L.text))
+      && !(root.PCVFont && root.PCVFont.varied && root.PCVFont.varied(L.text));         // 3.66.0: a variable font off its default - a picture
     const simplePath = (p) => ((p && p.subs) || []).every((s, i) => s.op === "add" || (i === 0 && s.op !== "subtract" && s.op !== "intersect"));
     /** a shape layer as paths, or null (then a picture) */
     function vectorOf(L, w, h) {

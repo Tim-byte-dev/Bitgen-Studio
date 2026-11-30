@@ -181,7 +181,7 @@
       const bold = ((t.weight || 400) >= 600) ? 1 : 0, it = t.italic ? 1 : 0;
       for (const fam of familiesOf(t)) {
         try {
-          const r = await root.fetch(`/api/fonts/file?family=${encodeURIComponent(fam)}&bold=${bold}&italic=${it}`);
+          const r = await root.fetch(`/api/fonts/file?family=${encodeURIComponent(fam)}&bold=${bold}&italic=${it}&variable=1`);   // 3.66.0: the variable file when there is one
           if (!r.ok) continue;
           const buf = new Uint8Array(await r.arrayBuffer());
           let f = fk.create(buf); if (f && f.fonts && !f.layout) f = f.fonts[0];          // a collection: its first font
@@ -196,7 +196,8 @@
     return rec.p;
   }
   /** the font of t now (null while it loads / when the computer has none) - asking starts the load */
-  function fontFor(t) { const k = keyOf(t); if (!fonts.has(k)) load(t); const r = fonts.get(k); return r ? r.font : null; }
+  function fontFor(t) { const k = keyOf(t); if (!fonts.has(k)) load(t); const r = fonts.get(k); const f = r ? r.font : null;
+    return f && root.PCVFont && root.PCVFont.instance ? root.PCVFont.instance(f, t) : f; }        // 3.66.0: a variable font at t's axes
   const stateOf = (t) => { const r = fonts.get(keyOf(t)); return !r ? "none" : r.font ? "ready" : r.missing ? "missing" : "loading"; };
   const fileOf = (t) => { const r = fonts.get(keyOf(t)); return r && r.file ? r.file : ""; };
   function whenReady(f) { ready.push(f); }

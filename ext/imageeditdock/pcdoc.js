@@ -200,7 +200,10 @@
     "Times New Roman": "'Times New Roman', Times, serif", Verdana: "Verdana, sans-serif", "Courier New": "'Courier New', monospace",
     Impact: "Impact, 'Arial Black', sans-serif", "Trebuchet MS": "'Trebuchet MS', sans-serif", "Segoe UI": "'Segoe UI', system-ui, sans-serif",
     "Comic Sans MS": "'Comic Sans MS', cursive", serif: "serif", "sans-serif": "sans-serif", monospace: "monospace" };
-  const fontCss = (t) => `${t.italic ? "italic " : ""}${t.weight || 400} ${Math.max(1, t.size)}px ${FONT_STACK[t.font] || `'${String(t.font || "Arial").replace(/'/g, "")}', sans-serif`}`;
+  /* 3.66.0: a variable font's text is drawn with its own face - the family's file with the axes pinned (pcvfont.js);
+     while that face loads, or for any other font, the family itself as before */
+  const fontCss = (t) => { const V = root.PCVFont, a = V && V.alias ? V.alias(t) : null;
+    return `${t.italic ? "italic " : ""}${t.weight || 400} ${Math.max(1, t.size)}px ${a ? `"${a}", ` : ""}${FONT_STACK[t.font] || `'${String(t.font || "Arial").replace(/'/g, "")}', sans-serif`}`; };
   /** 2.604.0: a text's own 2 x 2 matrix [a, b, c, d] (canvas order) round its centre - turned (t.rot, degrees) then the
    *  rest of a transform type keeps as type: t.xm (a skew / a stretch / a flip, the Move tool's side handles) - or null */
   function textMat(t) {

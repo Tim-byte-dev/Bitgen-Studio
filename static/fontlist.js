@@ -31,14 +31,25 @@
   var api = { merge: merge, SELECTORS: SELECTORS };
   if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = api; return; }
 
-  var doc = root.document, list = null, loading = null, waiting = [];
+  var doc = root.document, list = null, loading = null, waiting = [], vary = null;
   function load() {
     if (list) return Promise.resolve(list);
     if (!loading) loading = fetch("/api/fonts").then(function (r) { return r.ok ? r.json() : { families: [] }; })
-      .then(function (j) { list = Array.isArray(j.families) ? j.families : []; return list; })
+      .then(function (j) {
+        list = Array.isArray(j.families) ? j.families : [];
+        vary = {}; (Array.isArray(j.variable) ? j.variable : []).forEach(function (f) { vary[String(f).toLowerCase()] = 1; });
+        return list;
+      })
       .catch(function () { list = []; return list; });
     return loading;
   }
+  /* 3.66.0: VARIABLE FONTS (weight / width ... axes - the image editor's Character panel sets them, pcvfont.js) are
+     marked "(variable)" in every list - typing "variable" in a list's search finds them all.
+     isVariable(f): true / false, null while the list loads */
+  function isVariable(f) { return vary ? !!vary[String(f || "").trim().toLowerCase()] : null; }
+  function label(f) { return isVariable(f) ? f + " (variable)" : f; }
+  /* an <option> with no value attribute takes its text as its value - the value is set before the text changes */
+  function markOwn(sel) { [].forEach.call(sel.options, function (o) { if (o.value && isVariable(o.value) && o.textContent === o.value) { o.setAttribute("value", o.value); o.textContent = label(o.value); o.title = "A variable font: Character sets its weight, width and other axes"; } }); }
   /* ---- can the browser draw it by name? (a missing family measures exactly like its fallback) */
   var probe = null;
   function drawable(fam) {
@@ -93,14 +104,14 @@
       if (!sel.isConnected || sel.querySelector("optgroup.h3f-more")) return;
       var cur = sel.value, own = [].map.call(sel.options, function (o) { return o.value; });
       var m = merge(own, fams);
-      if (!m.more.length) { preview(sel); return; }
+      if (!m.more.length) { markOwn(sel); preview(sel); return; }
       // the select's own options into a "Common" group (their text / values unchanged), the computer's below
       var g0 = doc.createElement("optgroup"); g0.label = "Common"; g0.className = "h3f-common";
       [].slice.call(sel.children).forEach(function (o) { if (o.tagName === "OPTION" && o.value !== "") g0.appendChild(o); });
       sel.appendChild(g0);
       var g = doc.createElement("optgroup"); g.label = "This computer (" + m.more.length + ")"; g.className = "h3f-more";
-      g.innerHTML = m.more.map(function (f) { return '<option value="' + esc(f) + '">' + esc(f) + "</option>"; }).join("");
-      sel.appendChild(g);
+      g.innerHTML = m.more.map(function (f) { return '<option value="' + esc(f) + '">' + esc(label(f)) + "</option>"; }).join("");
+      sel.appendChild(g); markOwn(sel);
       sel.value = cur;
       if (sel.value !== cur && cur) { var o = doc.createElement("option"); o.value = cur; o.textContent = cur; g0.appendChild(o); sel.value = cur; }
       sel.title = (sel.title ? sel.title.replace(/ - \d+ fonts.*$/, "") + " - " : "") + (m.common.length + m.more.length) + " fonts (every font installed on this computer)";
@@ -119,20 +130,20 @@
   }
   /** 2.617.0: fonts were added (a text effect zip brought its fonts into <install>/fonts) - every font list asks again */
   function reload() {
-    list = null; loading = null; tried = {};
+    list = null; loading = null; tried = {}; vary = null;
     return load().then(function (fams) {
       [].forEach.call(doc.querySelectorAll("optgroup.h3f-more"), function (g) {
         var sel = g.parentNode; if (!sel) return;
         var cur = sel.value, own = [].filter.call(sel.options, function (o) { return o.parentNode !== g && o.value; }).map(function (o) { return o.value; });
         var m = merge(own, fams);
         g.label = "This computer (" + m.more.length + ")";
-        g.innerHTML = m.more.map(function (f) { return '<option value="' + esc(f) + '">' + esc(f) + "</option>"; }).join("");
-        sel.value = cur; preview(sel);
+        g.innerHTML = m.more.map(function (f) { return '<option value="' + esc(f) + '">' + esc(label(f)) + "</option>"; }).join("");
+        markOwn(sel); sel.value = cur; preview(sel);
       });
       return fams;
     });
   }
-  Object.assign(api, { familyCss: familyCss, preview: preview, load: load, reload: reload, ensure: ensure, enhance: enhance, drawable: drawable, families: function () { return list || []; } });
+  Object.assign(api, { isVariable: isVariable, label: label, familyCss: familyCss, preview: preview, load: load, reload: reload, ensure: ensure, enhance: enhance, drawable: drawable, families: function () { return list || []; } });
   root.H3Fonts = api;
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", start); else start();
 })(typeof window !== "undefined" ? window : globalThis);

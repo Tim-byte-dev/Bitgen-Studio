@@ -1091,6 +1091,7 @@ A layered picture editor with selections, retouching, smart objects, type, vecto
 - **Character and paragraph styles** — make, apply, clear overrides and redefine styles. *Where:* the Character and Paragraph panels. *Since:* 2.426.0
 - **Per-character settings** — select letters while typing and change only their font, size, colour or any Character setting. *Where:* the Type tool. *Since:* 2.449.0
 - **OpenType features** — ligatures, alternates, swash, ordinals, fractions, figure styles, small caps and stylistic sets from the font's own file. *Where:* the Character panel. *Since:* 2.466.0
+- **Variable fonts** — a slider for every axis of a variable font (Weight, Width, Optical size, Slant and the font's own) at any value, its named instances, one undo step per drag; the font lists mark variable fonts. *Where:* the Character panel ▸ Variable. *Since:* 3.66.0
 - **Optical kerning** — letters spaced from their shapes. *Where:* the Character panel. *Since:* 2.466.0
 - **Type to outlines** — convert text to a shape layer of its outlines, or create a work path from it. *Where:* Layer > Type. *Since:* 2.466.0
 - **Text in a shape** — click inside a shape with the Type tool and the text flows inside its outline. *Where:* the Type tool. *Since:* 2.466.0

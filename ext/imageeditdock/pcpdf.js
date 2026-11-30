@@ -251,7 +251,8 @@
     /* ---------------- save ---------------- */
     /** a text layer the standard fonts can write as real text? */
     // anyText (2.435.0, Embed fonts): any alphabet - the embedded font decides; else only what the standard fonts can write
-    const writable = (L, layers, anyText) => L.type === "text" && L.visible !== false && D.shown(layers, L) && L.text && !(root.PCText && root.PCText.wants(L.text)) && !(root.PCType && root.PCType.wants(L.text)) && !L.text.fx && !D.hasStyles(L) && !L.mask && !L.vmask && (anyText || winAnsi(L.text.str)) && (L.opacity == null || L.opacity >= 0.99) && (L.blend || "normal") === "normal";
+    const writable = (L, layers, anyText) => L.type === "text" && L.visible !== false && D.shown(layers, L) && L.text && !(root.PCText && root.PCText.wants(L.text)) && !(root.PCType && root.PCType.wants(L.text)) && !L.text.fx && !D.hasStyles(L) && !L.mask && !L.vmask && (anyText || winAnsi(L.text.str)) && (L.opacity == null || L.opacity >= 0.99) && (L.blend || "normal") === "normal"
+      && !(root.PCVFont && root.PCVFont.varied && root.PCVFont.varied(L.text));   // 3.66.0: a variable font off its default - a picture (an embedded file draws its default)
     /** opts.embed (2.435.0): each text line in its OWN font, embedded (only the letters used) - the file from this
      *  computer (GET /api/fonts/file, lib/fontFiles.js); a font that is not here, or lacks a letter, = the standard font
      *  (when it can write the line) or the picture, as before */
