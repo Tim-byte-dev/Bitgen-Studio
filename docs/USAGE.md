@@ -10816,8 +10816,10 @@ takes the change back. Each open document has its own depth; a new one starts at
   keeps the 16-bit steps of what is under it. From 3.62.0 Dodge, Burn, Sponge, Blur, Sharpen and Smudge keep the
   in-between levels of what they rework, and **Duplicate Layer** keeps the 16 bits. From 3.64.0 the **Clone Stamp**
   (sampling the current layer) copies the source's 16-bit values, and Healing / History Brush keep the in-between levels. From 3.63.0 **Merge Down**, **Merge
-  Visible** and **Flatten Image** keep them too (when the layers are ones the 16-bit export can put together). Strokes in other blend
-  modes still work in 8 bits.
+  Visible** and **Flatten Image** keep them too (when the layers are ones the 16-bit export can put together). From 3.65.0 strokes in the
+  blend modes Multiply, Screen, Overlay, Darken, Lighten, Color Dodge / Burn, Hard / Soft Light, Difference and Exclusion
+  are 16-bit too (Hue, Saturation, Color and Luminosity still 8-bit), and **File ▸ Open PSD…** opens a 16-bit PSD as a
+  16-bit document. Save as PSD writes 8 bits (the PSD writer here cannot write 16) - use .bgi, 16-bit TIFF or PNG.
 - Still to come: those and 16-bit PSD (it saves 8 bits).
   The screen always shows 8 bits.
 

@@ -166,10 +166,12 @@
       // 2.425.0: vector lines' outline pens (arrowheads...) kept in the file's XMP by bitGen, in vector-shape order
       let vlines = []; let vk = 0;
       try { const m = /bitgen:vlines="([^"]*)"/.exec((psd.imageResources && psd.imageResources.xmpMetadata) || ""); if (m) vlines = JSON.parse(decodeURIComponent(m[1])) || []; } catch (e) { vlines = []; }
+      const chL = new Map();
       const build = (kids) => (kids || []).map((ch) => {
         const isG = Array.isArray(ch.children);
         if (!isG && ch.adjustment) { notes.adjust++; return null; }
         const L = E.makeLayer(String(ch.name || (isG ? "Group" : "Layer")).slice(0, 60), W, H, isG ? "group" : "pixel");
+        chL.set(ch, L);                                                          // 3.65.0: for a 16-bit PSD (below)
         L.visible = !ch.hidden;
         L.opacity = ch.opacity != null ? clamp(+ch.opacity, 0, 1) : 1;
         const b = blendIn(ch.blendMode, isG);
@@ -218,12 +220,33 @@
       S.layers = D.fromTree(tree);
       for (const L of S.layers) if (L.type === "smart" && L.smart && root.PCSmart) root.PCSmart.render(L);     // 2.469.0
       if (!S.layers.length) S.layers = [E.makeLayer("Background", W, H)];
+      // 3.65.0: a 16-bit PSD opens as a 16-bit document - its pixel layers' 16-bit values read a second time (ag-psd's
+      // imageData keeps them; its canvas has 8 bits) and given to each layer (pc16.js). It cannot WRITE 16 bits - Save as PSD
+      // stays 8 bits.
+      if (psd.bitsPerChannel === 16 && E.b16 && E.b16.setHi) {
+        try {
+          const p2 = A.readPsd(buf, { skipThumbnail: true, useImageData: true });
+          S.bits = 16; let n16 = 0;
+          const walk = (a, b) => (a || []).forEach((ch, i) => {
+            const c2 = b && b[i]; if (!c2) return;
+            if (Array.isArray(ch.children)) return walk(ch.children, c2.children);
+            const L = chL.get(ch), id = c2.imageData;
+            if (!L || L.type !== "pixel" || ch.text || !id || !(id.data instanceof Uint16Array) || id.data.length !== id.width * id.height * 4) return;
+            const hi = new Uint16Array(W * H * 4), ox = c2.left || 0, oy = c2.top || 0;
+            for (let y = 0; y < id.height; y++) { const Y = y + oy; if (Y < 0 || Y >= H) continue; for (let x = 0; x < id.width; x++) { const X = x + ox; if (X < 0 || X >= W) continue; const s2 = (y * id.width + x) * 4, d = (Y * W + X) * 4; hi[d] = id.data[s2]; hi[d + 1] = id.data[s2 + 1]; hi[d + 2] = id.data[s2 + 2]; hi[d + 3] = id.data[s2 + 3]; } }
+            E.b16.setHi(L, hi); n16++;
+          });
+          walk(psd.children, p2.children);
+          if (E.b16.badge) E.b16.badge();
+          notes.bits16 = n16;
+        } catch (e) { notes.bits16 = -1; }
+      }
       S.active = S.layers.length - 1;
       S.undo = []; S.redo = [];
       E.snapHistorySource(); E.refresh(); E.renderLayersPanel(); if (E.ui.history) E.ui.history();
       const said = [notes.adjust && `${notes.adjust} adjustment layer(s) left out`, notes.text && `${notes.text} text layer(s) as pixels`,
         notes.smartKept && `${notes.smartKept} smart object(s) kept as smart objects`, notes.smart && `${notes.smart} smart object(s) as pixels`, notes.vector && `${notes.vector} vector mask(s) / shape(s) kept as paths`, notes.blend && `${notes.blend} blend mode(s) we do not draw opened as Normal`,
-        notes.fx && `${notes.fx} pattern overlay(s) left out (the PSD's own patterns are not read)`].filter(Boolean);
+        notes.fx && `${notes.fx} pattern overlay(s) left out (the PSD's own patterns are not read)`, notes.bits16 > 0 && `16 bits per channel (${notes.bits16} layer(s))`, notes.bits16 === -1 && "its 16 bits could not be read - opened in 8 bits"].filter(Boolean);
       say(`${name}: ${S.layers.length} layer(s), ${W}×${H}` + (said.length ? " · " + said.join(" · ") : ""));
       return { layers: S.layers.length, notes };
     }

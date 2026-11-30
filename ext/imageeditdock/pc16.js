@@ -30,7 +30,9 @@
  *     composited in 16 bits first, the merged layer's canvas made from that and the undo step told).
  *   - 3.64.0: the Clone Stamp (current layer) mixes the 16-bit source in (cloneApply); Healing, History Brush and Clone
  *     from all layers keep the in-between part (deltaApply).
- * Not yet in 16 bits: strokes in other blend modes, PSD (8 bits).
+ *   - 3.65.0: strokes in the separable blend modes (Multiply, Screen, Overlay, Darken, Lighten, Color Dodge / Burn, Hard /
+ *     Soft Light, Difference, Exclusion) in float (blendPx / compositePx - the canvas's own formulas).
+ * Not yet in 16 bits: strokes in Hue / Saturation / Color / Luminosity, PSD (8 bits).
  * Pure (Node: scripts/test-ie35800.js): ALLOW, to16, to8, reconcile, sig, region, putRegion, blendF, composite16,
  * encodePng16(rgba16, w, h, deflate), decodePng(bytes, inflate), isPng16(bytes).
  */
@@ -156,6 +158,32 @@
       n++;
     }
     return n;
+  }
+
+  /** 3.65.0: the separable blend modes of the canvas (W3C Compositing and Blending), b = backdrop, s = source, 0..1 */
+  const SEPARABLE = ["multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion"];
+  function blendPx(mode, b, s) {
+    switch (mode) {
+      case "multiply": return b * s;
+      case "screen": return b + s - b * s;
+      case "overlay": return blendPx("hard-light", s, b);
+      case "darken": return Math.min(b, s);
+      case "lighten": return Math.max(b, s);
+      case "color-dodge": return b === 0 ? 0 : s >= 1 ? 1 : Math.min(1, b / (1 - s));
+      case "color-burn": return b >= 1 ? 1 : s <= 0 ? 0 : 1 - Math.min(1, (1 - b) / s);
+      case "hard-light": return s <= 0.5 ? b * 2 * s : blendPx("screen", b, 2 * s - 1);
+      case "soft-light": { if (s <= 0.5) return b - (1 - 2 * s) * b * (1 - b); const d = b <= 0.25 ? ((16 * b - 12) * b + 4) * b : Math.sqrt(b); return b + (2 * s - 1) * (d - b); }
+      case "difference": return Math.abs(b - s);
+      case "exclusion": return b + s - 2 * b * s;
+      default: return s;
+    }
+  }
+  /** a source pixel (rgb 0..1, alpha as) over a backdrop (rgb 0..1, alpha ab) in a blend mode -> [r, g, b, a] 0..1 */
+  function compositePx(mode, cb, ab, cs, as) {
+    const ao = as + ab * (1 - as), out = [0, 0, 0, ao];
+    if (ao <= 0) return out;
+    for (let c = 0; c < 3; c++) { const B = mode === "source-over" ? cs[c] : blendPx(mode, cb[c], cs[c]); out[c] = (cs[c] * as * (1 - ab) + cb[c] * ab * (1 - as) + as * ab * B) / ao; }
+    return out;
   }
 
   /* ---------------- PNG, 16 bits (and reading any PNG) ---------------- */
@@ -388,7 +416,7 @@
         if (!on() || !d || d.which || !L || L.type !== "pixel" || !st) return false;
         if (st.direct) return S.tool === "clone" && !S.cloneAll && S.cloneOff ? cloneHi(L, d, R, S.cloneOff) : CONT.indexOf(S.tool) >= 0 ? delta(L, d, R) : false;
         if (!st.buffer) return false;
-        if (st.blend !== "source-over" && st.blend !== "destination-out") return false;
+        if (st.blend !== "source-over" && st.blend !== "destination-out" && SEPARABLE.indexOf(st.blend) < 0) return false;   // 3.65.0: + the separable modes
         if ((L.locks && L.locks.alpha) || (S.chTarget && win.PCChannels && !win.PCChannels.all(S.chTarget))) return false;
         const before = ctx(d.copy).getImageData(0, 0, S.w, S.h).data, hi = hiOf(L, before);
         remember(L, sig(before), hi);
@@ -401,6 +429,11 @@
           if (erase) { hi[o + 3] = Math.round(hi[o + 3] * (1 - a)); continue; }
           const exact = cr >= 0 && Math.abs(buf[b] - cr) <= 3 && Math.abs(buf[b + 1] - cg) <= 3 && Math.abs(buf[b + 2] - cb) <= 3;
           const pr = (exact ? cr : buf[b]) * 257, pg = (exact ? cg : buf[b + 1]) * 257, pb = (exact ? cb : buf[b + 2]) * 257;
+          if (st.blend !== "source-over") {                    // 3.65.0: Multiply, Screen, Overlay … in float
+            const r = compositePx(st.blend, [hi[o] / 65535, hi[o + 1] / 65535, hi[o + 2] / 65535], ah, [pr / 65535, pg / 65535, pb / 65535], a);
+            for (let c = 0; c < 4; c++) hi[o + c] = Math.max(0, Math.min(65535, Math.round(r[c] * 65535)));
+            continue;
+          }
           const ao = a + ah * (1 - a), k = ah * (1 - a);
           hi[o] = Math.round((pr * a + hi[o] * k) / ao); hi[o + 1] = Math.round((pg * a + hi[o + 1] * k) / ao); hi[o + 2] = Math.round((pb * a + hi[o + 2] * k) / ao);
           hi[o + 3] = Math.round(ao * 65535);
@@ -602,7 +635,7 @@
     badge();
   }
 
-  const api = { ALLOW, ADJ_ALLOW, HISTORY, to16, to8, reconcile, deltaApply, cloneApply, sig, region, putRegion, blendF, composite16, crc32, encodePng16, decodePng, isPng16, encodeTiff16, decodeTiff, isTiff, install };
+  const api = { ALLOW, ADJ_ALLOW, HISTORY, SEPARABLE, blendPx, compositePx, to16, to8, reconcile, deltaApply, cloneApply, sig, region, putRegion, blendF, composite16, crc32, encodePng16, decodePng, isPng16, encodeTiff16, decodeTiff, isTiff, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PC16 = api;
 })(typeof window !== "undefined" ? window : globalThis);

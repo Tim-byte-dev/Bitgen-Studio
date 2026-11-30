@@ -37,6 +37,9 @@ bits. Left of item 12: Clone / Healing / History Brush, other stroke blend modes
 **Update (3.63.0):** Merge Down / Merge Visible / Flatten Image keep 16 bits.
 **Update (3.64.0):** the Clone Stamp copies 16-bit values; Healing / History Brush keep the in-between levels. Left of
 item 12: strokes in other blend modes, 16-bit PSD, 32-bit.
+**Update (3.65.0):** strokes in the 11 separable blend modes in 16 bits; a 16-bit PSD opens in 16 bits. Item 12 is done
+as far as it goes here: what stays 8-bit is strokes in Hue / Saturation / Color / Luminosity, writing a 16-bit PSD (the
+vendored ag-psd refuses: "bitsPerChannel other than 8 are not supported for writing") and 32-bit.
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.
@@ -46,7 +49,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Photoshop | bitGen now | | Size |
 |---|---|---|---|
 | **Engine** | | | |
-| 16-bit / 32-bit per channel editing (HDR, smooth gradients after heavy grading) | 🟡 **3.58.0** Image ▸ Mode ▸ 16 Bits/Channel: a 16-bit copy per pixel layer; 14 colour adjustments (Levels, Curves, Exposure, Light …) in 16 bits, as commands and as adjustment layers in the export; undo keeps 16 bits; 16-bit PNG in / out, RAW in 16 bits; **3.59.0 - 3.60.0** ~90 filters in 16 bits, 16-bit TIFF out + TIFF in, .bgi keeps 16 bits; **3.61.0 - 3.62.0** Brush / Pencil / Eraser in 16 bits, Dodge / Burn / Sponge / Blur / Sharpen / Smudge keep the in-between levels, Duplicate keeps 16 bits; **3.63.0 - 3.64.0** Merge Down / Visible / Flatten, Clone / Healing / History Brush. Not yet: strokes in other blend modes, 16-bit PSD, 32-bit | 🟡 | L |
+| 16-bit / 32-bit per channel editing (HDR, smooth gradients after heavy grading) | ✅ **3.58.0** Image ▸ Mode ▸ 16 Bits/Channel: a 16-bit copy per pixel layer; 14 colour adjustments (Levels, Curves, Exposure, Light …) in 16 bits, as commands and as adjustment layers in the export; undo keeps 16 bits; 16-bit PNG in / out, RAW in 16 bits; **3.59.0 - 3.60.0** ~90 filters in 16 bits, 16-bit TIFF out + TIFF in, .bgi keeps 16 bits; **3.61.0 - 3.62.0** Brush / Pencil / Eraser in 16 bits, Dodge / Burn / Sponge / Blur / Sharpen / Smudge keep the in-between levels, Duplicate keeps 16 bits; **3.63.0 - 3.64.0** Merge Down / Visible / Flatten, Clone / Healing / History Brush. **3.65.0** blend-mode strokes, 16-bit PSD read. 8-bit only: Hue / Saturation / Color / Luminosity strokes, writing a 16-bit PSD (the PSD library cannot), 32-bit | ✅ | L |
 | RAW files (Camera Raw: CR3, NEF, ARW, DNG …) | ✅ **3.57.0** File ▸ Open takes 39 RAW kinds → 📷 Camera Raw (LibRaw through rawpy, an optional download): white balance as shot / auto / named lights / temperature + tint / 🎯 a grey picked, exposure + auto brightness, highlight recovery + soft highlights, noise, demosaic, into the working space; opens in 16 bits since 3.58.0 | ✅ | M |
 | Colour management: embedded ICC profiles, Assign / Convert to Profile; OCIO 2.5 + ACES 2.0 (27.x) | ✅ **3.56.0** Color Settings (5 working spaces), embedded profiles read (PNG / JPEG / WebP) + written on export, Assign / Convert, correct on screen; ACES stays on the timeline (3.41.0) | ✅ | M |
 | **AI (2025-26)** | | | |
@@ -114,7 +117,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
     (as shot, auto, a temperature + tint worked out through the camera's own matrix, 🎯 a neutral spot), exposure,
     highlight recovery, noise, demosaic, the working space; 8-bit into the editor (scripts/raw_develop.py can already
     write 16-bit PNGs for item 12).
-12. 16-bit editing: a float / 16-bit buffer per layer (WebGL2), adjustments and filters in 16 bits, 8-bit display;
+12. ✅ 16-bit editing: a float / 16-bit buffer per layer (WebGL2), adjustments and filters in 16 bits, 8-bit display;
     16-bit PNG / TIFF / PSD in and out. The largest single item - it touches every filter; staged per tool family.
     ✅ (3.58.0) stages (a) + (b): the 16-bit copy beside each pixel layer's canvas (pc16.js - reconciled pixel by pixel
     with 8-bit work, its own undo history by fingerprint), all 14 per-pixel colour adjustments in 16 bits (filters.js
@@ -123,7 +126,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
     ~90 pass the float-vs-8-bit harness) + 16-bit TIFF out / TIFF in + .bgi 16 bits. (d) 3.61.0: Brush / Pencil /
     Eraser in 16 bits (E.paint16 lays the stroke buffer over the 16-bit copy); 3.62.0 the continuous retouch tools
     (deltaApply) + Duplicate Layer; 3.63.0 Merge Down / Visible / Flatten; 3.64.0 Clone (cloneApply), Healing / History.
-    Left: other stroke blend modes, 16-bit PSD.
+    3.65.0 the separable stroke blend modes + 16-bit PSD read. ✅ done (see the row for what stays 8-bit).
 13. Vanishing Point; variable fonts; Rotate Object (the picture → 3D route, rendered back as a layer).
 
 **Round 4 - automation (M, about 3 releases)**

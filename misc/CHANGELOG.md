@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.65.0** — Image Editor: Brush Strokes in Multiply, Screen, Overlay and the Other Separable Blend Modes in 16 Bits; 16-Bit PSDs Open as 16-Bit Documents
 - **3.64.0** — Image Editor: the Clone Stamp Copies 16-Bit Values; Healing and History Brush Keep the In-Between Levels
 - **3.63.0** — Image Editor: Merge Down, Merge Visible and Flatten Image Keep 16 Bits (Undo and Redo Too)
 - **3.62.0** — Image Editor: Dodge, Burn, Sponge, Blur, Sharpen and Smudge Keep the In-Between Levels in a 16-Bit Document; Duplicate Layer Keeps 16 Bits

@@ -114,6 +114,13 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => window.imageEditorInstance.E.undo());
     const du = await ev(() => { const E = window.imageEditorInstance.E, src = E.b16.hiOf(E.layer()).slice(); E.duplicateLayer(); const hi = E.b16.hiOf(E.layer()); let same = 0; for (let i = 0; i < hi.length; i++) if (hi[i] === src[i]) same++; const n = E.S.layers.length; E.undo(); return { same, all: hi.length, n }; });
     check("Layer ▸ Duplicate Layer: the copy has the original's 16-bit values", du.n >= 2 && du.same === du.all, du);
+    /* ---- 3.65.0: the blend modes' formulas against the browser's own compositing */
+    const bm = await ev(() => { const P = window.PC16, out = {};
+      for (const m of P.SEPARABLE) { const c = document.createElement("canvas"); c.width = c.height = 1; const g = c.getContext("2d"); g.fillStyle = "rgb(100,150,200)"; g.fillRect(0, 0, 1, 1); g.globalAlpha = 0.6; g.globalCompositeOperation = m; g.fillStyle = "rgb(200,80,30)"; g.fillRect(0, 0, 1, 1);
+        const d = g.getImageData(0, 0, 1, 1).data, r = P.compositePx(m, [100 / 255, 150 / 255, 200 / 255], 1, [200 / 255, 80 / 255, 30 / 255], 0.6);
+        out[m] = Math.max(...[0, 1, 2].map((k) => Math.abs(d[k] - r[k] * 255))); }
+      return out; });
+    check("every separable blend mode in 16 bits = the browser's own compositing (within 2 levels) - Multiply, Screen, Overlay … Exclusion", Object.values(bm).every((v) => v <= 2) && Object.keys(bm).length === 11, bm);
     /* ---- File ▸ Export 16-bit PNG, read back */
     const ex = await ev(async () => { const E = window.imageEditorInstance.E, L = E.layer(), r = await E.b16.exportPng16("rt", false), d = await E.b16.decodePng(r.png), hi = E.b16.hiOf(L);
       let same = 0; for (let i = 0; i < hi.length; i++) if (Math.abs(d.rgba16[i] - hi[i]) <= 1) same++; return { bits: d.bits, w: d.w, same, n: hi.length, exact: r.exact, name: r.name }; });
@@ -146,6 +153,13 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const bg = await ev(async () => { const E = window.imageEditorInstance.E, before = E.b16.hiOf(E.layer()).slice(), r = await E.bgi.toBytes(); await E.bgi.openBytes(r.bytes, "kept16.bgi");
       const hi = E.b16.hiOf(E.layer()); let same = 0; for (let i = 0; i < hi.length; i++) if (hi[i] === before[i]) same++; return { bits: E.S.bits, same, n: hi.length, badge: (document.getElementById("pc16Badge") || {}).textContent }; });
     check("Save Project (.bgi) and open it again: still 16 bits, every 16-bit value the same", bg.bits === 16 && bg.same === bg.n && /16-bit/.test(bg.badge), bg);
+    /* ---- 3.65.0: a 16-bit PSD opens as a 16-bit document */
+    const psdPath = path.join(os.tmpdir(), "r16-" + process.pid + ".psd"); execFileSync(process.env.PYTHON || "python3", [path.join(__dirname, "make_psd16.py"), psdPath, "128", "8"]);
+    await p.setInputFiles("#pcPsdFile", { name: "ramp16.psd", mimeType: "image/vnd.adobe.photoshop", buffer: fs.readFileSync(psdPath) }); fs.rmSync(psdPath, { force: true });
+    await p.waitForFunction(() => /ramp16/.test(window.imageEditorInstance.E.S.name || "") && window.imageEditorInstance.E.S.w === 128, null, { timeout: 20000 }); await p.waitForTimeout(400);
+    const ps = await ev(() => { const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.type === "pixel"), hi = E.b16.hiOf(L), c = new Set(); for (let x = 0; x < 128; x++) c.add(hi[(4 * 128 + x) * 4]);
+      return { bits: E.S.bits, c16: c.size, v0: hi[(4 * 128) * 4], name: L.name, status: document.getElementById("ieStatus").textContent }; });
+    check("File ▸ Open PSD… of a 16-bit PSD: a 16-bit document, the layer's own 16-bit values (128 different in a row, the first 100 x 257)", ps.bits === 16 && ps.c16 === 128 && ps.v0 === 25700 && ps.name === "Ramp", ps);
     /* ---- Image ▸ Mode ▸ 8 Bits/Channel and undo */
     await ev(() => window.imageEditorInstance.E.ui.run("mode.8bit")); const m8 = await stat();
     await ev(() => window.imageEditorInstance.E.undo()); const m16 = await stat();

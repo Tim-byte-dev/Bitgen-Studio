@@ -117,6 +117,15 @@ const deflate = async (b) => new Uint8Array(zlib.deflateSync(Buffer.from(b))), i
   const csrc = ch.slice(), cb = B.to8(ch), wantR = (ch[0] + ch[8]) / 2, cla = new Uint8ClampedArray([Math.round(wantR / 257), Math.round((ch[1] + ch[9]) / 2 / 257), Math.round((ch[2] + ch[10]) / 2 / 257), 255]);
   const cn = B.cloneApply(ch, csrc, 4, 1, { x: 0, y: 0, w: 1, h: 1 }, cb, cla, [2, 0]);
   check("cloneApply: a pixel cloned from 2 to the right at 50 %: the 16-bit before and source mixed (not the 8-bit ones), still rounding to the canvas", cn === 1 && Math.abs(ch[0] - wantR) <= 129 && Math.abs(ch[0] - wantR) < Math.abs(cla[0] * 257 - wantR) + 1 && [0, 1, 2].every((c) => Math.round(ch[c] / 257) === cla[c]), [ch[0], wantR, cla[0] * 257]);
+  /* ---- 3.65.0: blend modes */
+  const bp = (m, b, s2) => Math.round(B.blendPx(m, b, s2) * 1000) / 1000;
+  check("blendPx: multiply .25, screen .75, overlay(.5,.5) .5, darken / lighten, colour dodge 1, colour burn 0, difference .3, exclusion .5, hard light, soft light",
+    bp("multiply", 0.5, 0.5) === 0.25 && bp("screen", 0.5, 0.5) === 0.75 && bp("overlay", 0.5, 0.5) === 0.5 && bp("darken", 0.2, 0.7) === 0.2 && bp("lighten", 0.2, 0.7) === 0.7
+    && bp("color-dodge", 0.5, 0.5) === 1 && bp("color-burn", 0.5, 0.5) === 0 && bp("difference", 0.2, 0.5) === 0.3 && bp("exclusion", 0.5, 0.5) === 0.5
+    && bp("hard-light", 0.4, 0.8) === bp("screen", 0.4, 0.6) && bp("soft-light", 0.5, 0.5) === 0.5 && B.SEPARABLE.length === 11);
+  const cp = B.compositePx("multiply", [0.8, 0.5, 0.2], 1, [0.5, 0.5, 0.5], 0.5), cnv = B.compositePx("source-over", [0.8, 0.5, 0.2], 1, [0, 0, 0], 0.5);
+  check("compositePx: a 50 % multiply over an opaque backdrop = backdrop x (1 - .5) + multiply x .5; source-over = plain over; alpha a + b(1 - a)",
+    Math.abs(cp[0] - (0.8 * 0.5 + 0.4 * 0.5)) < 1e-9 && cp[3] === 1 && Math.abs(cnv[0] - 0.4) < 1e-9 && Math.abs(B.compositePx("screen", [0, 0, 0], 0, [1, 1, 1], 0.5)[3] - 0.5) < 1e-9);
   /* ---- 3.60.0: TIFF */
   const tf = await B.encodeTiff16(px, w, h, deflate, new Uint8Array([1, 2, 3, 4, 5, 6, 7]));
   const tb = await B.decodeTiff(tf, inflate);
