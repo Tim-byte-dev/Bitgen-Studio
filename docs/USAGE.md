@@ -10787,6 +10787,29 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - Layer Cleanup, Sky Replacement, Upscale, Content Credentials (3.48.0)
+
+- **🧹 Layer Cleanup** (Layer ▸ 🧹 Layer Cleanup…): the dialog says how many layers are empty and how many still have the
+  names the editor gave them ("Layer 3", "Layer 1 copy", "Shape 2" …). **Clean up** deletes the empty ones (picture
+  layers with nothing on them, text layers with no words, groups left empty) and names the others by what is on them: a
+  text layer by its words, a picture layer by your **local vision model** (the one in the prompt docker's vision
+  dropdown - it looks at each layer cropped to what is on it). Names you gave yourself are never changed. Each part is
+  one undo.
+- **☁ Sky Replacement** (Edit ▸ ☁ Sky Replacement…): the sky is found like Select ▸ Sky does (or your selection is
+  used, when you made one) and the new sky shows on the canvas straight away. Pick a **Sky** - Clear blue, Blue with
+  clouds, Sunset, Golden hour, Dusk, Overcast, Night, or *From a file…* for your own picture - and adjust **Shift edge**
+  (more / less sky along the skyline), **Fade edge**, **Brightness**, **Temperature**, **Scale**, **Flip** and
+  **Lighting** (how much the foreground takes on the sky's colour). **Apply** adds two layers in one undo step: *Sky*
+  (with the skyline as its layer mask - paint the mask to fix any edge) and *Sky Lighting* (a Photo Filter in the
+  sky's colour, masked to the foreground).
+- **⏫ Upscale** (Image ▸ ⏫ Upscale…): the picture as you see it goes to the app's own picture upscaler - the same ⏫
+  panel as the gallery's (SeedVR2, an upscale model or Lanczos; ×2 / ×3 / ×4 or a size). It runs in the queue; when it
+  is done the bigger picture opens in the editor as a new document (and is in the gallery's Images).
+- **🔏 Export with Content Credentials** (File ▸ …): saves a PNG or JPEG with a C2PA record signed into it - made with
+  bitGen Studio, edited, and *made with AI* when you tick it. Needs C2PA Tool (Settings ▸ Add-ons), as the timeline's
+  export does; without your own certificate it is signed with C2PA's test certificate, so viewers show the signer as
+  untrusted.
+
 ## 🖼 Image editor - text layer right-click, Hide paths, text alignment, path text mirror (3.47.0)
 
 - **Right-click a text layer anywhere**: with a text layer picked (in the Layers panel or by clicking it), a right-click

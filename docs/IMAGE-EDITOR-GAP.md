@@ -36,14 +36,14 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Remove tool: brush it on, Find distractions (people, wires, cables), clears shadows and reflections (28.0), on-device | ✨ Remove inside a selection (edit model / inpaint) | 🟡 | M |
 | Harmonize: match a pasted object's light, colour and shadows to the scene | ✨ Compose (layers as references) - not a one-click match | 🟡 | M |
 | Relight: add / reshape light after the shot (28.0); Light adjustment layer (27.x) | relighting only on 3D mannequins | ❌ | M |
-| Generative Upscale (Firefly Upscaler 2 / Topaz) | upscalers exist for video / generation, not in the editor | 🟡 | S |
+| Generative Upscale (Firefly Upscaler 2 / Topaz) | ✅ **3.48.0** Image ▸ ⏫ Upscale: the app's upscalers (SeedVR2 / a model / Lanczos), the result opens in the editor | ✅ | S |
 | Generative Restyle with an intensity slider; Recompose to a new aspect ratio (28.0) | ✨ Refine at a strength; ✨ Expand (outpaint) | 🟡 | S |
 | Rotate an object in 3D (a new view of a 2D thing) | picture → 3D model exists (3D scenes from pictures) - not wired to a layer | 🟡 | M |
 | Neural-filter set: colorize, photo restoration, JPEG clean-up, depth blur, smart portrait, style transfer | ✨ Edit by words covers some; AI focus / depth exists on the timeline (3.37.0) | 🟡 | M |
 | AI Assistant / AI Assisted Editor: a chat that RUNS the edits; natural-language edits in the task bar; Visual Markup (draw where) | the prompt docker's Edit; the local LLM cannot drive the editor's commands | 🟡 | M |
-| Layer Cleanup: empty layers removed, layers named by what is on them | ❌ | ❌ | S |
+| Layer Cleanup: empty layers removed, layers named by what is on them | ✅ **3.48.0** Layer ▸ 🧹 Layer Cleanup (text by its words, pictures by the local vision model) | ✅ | S |
 | Select People / Details (hair, face, clothes, accessories as parts) | Select Subject, Segment Anything, find by words, Segment Layer | 🟡 | S |
-| Sky Replacement | Select Sky only | 🟡 | S |
+| Sky Replacement | ✅ **3.48.0** Edit ▸ ☁ Sky Replacement: 7 built-in skies or a file, edge / tone / lighting, live, masked layers | ✅ | S |
 | Generate Image / Fill with partner and custom models; on-device processing | ✅ any local model, LoRAs, styles - all on this computer | ✅ | - |
 | **Adjustments and viewing** | | | |
 | Clarity, Dehaze, Grain and Light as ADJUSTMENT LAYERS (non-destructive) | ✅ **3.45.0** ☼ Light, ◇ Clarity, ◌ Dehaze, ⁘ Film Grain adjustment layers (the Develop maths, maskable) | ✅ | S |
@@ -54,13 +54,13 @@ Size: S = one release, M = two or three, L = a round of its own.
 | **Type** | | | |
 | Glyphs panel | ✅ **3.46.0** Layer ▸ Type: Glyphs… - 8 sets + Recent, a click puts it at the caret | ✅ | S |
 | Find and Replace Text; spell check in type layers | ✅ **3.46.0** Edit ▸ Find and Replace Text (Shift+Ctrl+H, all text layers, one undo); spell check while typing + right-click suggestions | ✅ | S |
-| Copy / paste character styles (28.0); Dynamic Text (text resizes with its box); placeholder text | ✅ **3.46.0** Copy / Paste Character Style, Paste Placeholder Text; Dynamic Text still to do | 🟡 | S |
+| Copy / paste character styles (28.0); Dynamic Text (text resizes with its box); placeholder text | ✅ **3.46.0** Copy / Paste Character Style, Paste Placeholder Text; **3.47.0** kerning / leading / vertical alignment in Properties; Dynamic Text still to do | 🟡 | S |
 | Variable fonts (weight / width axes) | ❌ | ❌ | M |
 | Match Font (find the font in a picture) | ❌ | ❌ | M |
 | **Automation and files** | | | |
 | Scripting (JavaScript / UXP plug-ins) | Actions, batch, droplets, conditionals | 🟡 | M |
 | Variables and data sets (one template, a CSV, many pictures) | mail merge exists in the documents view | 🟡 | S |
-| Content Credentials on exported pictures | C2PA signing exists for video (3.30.0) | 🟡 | S |
+| Content Credentials on exported pictures | ✅ **3.48.0** File ▸ 🔏 Export with Content Credentials (PNG / JPEG, C2PA Tool) | ✅ | S |
 | Vanishing Point (paste / clone in perspective planes) | Perspective Crop, Distort / Perspective | ❌ | M |
 | **Not for bitGen** | | | |
 | Adobe Stock, Firefly Boards, cloud Projects, Freemium | against local-first / not ours | ➖ | |
@@ -75,7 +75,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
 1. ✅ (3.44.0) Quick Compare (before / after split, a sliding divider) + paint symmetry (mirror, radial up to 12, mandala).
 2. ✅ (3.45.0) Clarity / Dehaze / Grain / Light as adjustment layers (the Develop filter's maths, maskable) + Adjust Colors on canvas.
 3. ✅ (3.46.0) Type set: Glyphs panel, Find and Replace Text, copy / paste character style, placeholder text, spell check in type layers.
-4. Layer Cleanup (the local LLM / vision model names layers, empty ones removed) + Sky Replacement + Content Credentials on
+4. ✅ (3.48.0) Layer Cleanup (the local LLM / vision model names layers, empty ones removed) + Sky Replacement + Content Credentials on
    exported pictures + image upscaling in the editor (the app's own upscalers).
 
 **Round 2 - AI parity, all local (M, about 5 releases)**

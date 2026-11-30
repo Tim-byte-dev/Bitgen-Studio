@@ -3118,6 +3118,9 @@
     if (win.IEFilters6 && win.IEFilters6.install) win.IEFilters6.install(E); // 3.45.0: Light / Clarity / Dehaze / Film Grain / Adjust Colors adjustment layers + 🎯 on canvas
     if (win.PCTypeSet && win.PCTypeSet.install) win.PCTypeSet.install(E);     // 3.46.0: Find and Replace Text, Glyphs, character style, placeholder text, spell check
     if (win.PCTextPlus && win.PCTextPlus.install) win.PCTextPlus.install(E);   // 3.47.0: text layer right-click, ☐ Hide paths, text properties (kerning, leading, alignment)
+    if (win.PCCleanup && win.PCCleanup.install) win.PCCleanup.install(E);       // 3.48.0: 🧹 Layer Cleanup (empty layers, names by the vision model)
+    if (win.PCSky && win.PCSky.install) win.PCSky.install(E);                   // 3.48.0: ☁ Sky Replacement
+    if (win.PCExportPlus && win.PCExportPlus.install) win.PCExportPlus.install(E);   // 3.48.0: ⏫ Upscale in the editor + 🔏 Content Credentials export
     if (win.PCZones && win.PCZones.install) win.PCZones.install(E);       // 2.569.0: 🔲 zones - boxes that say what the AI puts where (pczones.js)
     if (win.PCMeasure && win.PCMeasure.install) win.PCMeasure.install(E);   // 2.483.0: Navigator / Histogram / Info / Notes, sampler, ruler, note, count, perspective crop, Grow / Similar / Focus Area, Matting
     if (win.IEBrushDyn && win.IEBrushDyn.install) win.IEBrushDyn.install(E); // 2.484.0: the 🖌 Brush tab - Brush Settings, presets, .abr brushes (brushdyn.js)

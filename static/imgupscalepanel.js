@@ -4,7 +4,7 @@
  *
  * The prompt docker's ⏫ Enhance opens it when the last thing clicked was a picture (static/selvideo.js SelVideo.kind()
  * === "image": a gallery image, an Image asset, a reference-dock picture); a video still opens the SeedVR2 panel.
- *   ImgUpscalePanel.open({name, from, url, anchor})   from: gallery | asset | ref (url = the picture in the browser -
+ *   ImgUpscalePanel.open({name, from, url, anchor, onQueued})   from: gallery | asset | ref (url = the picture in the browser -
  *                                                     sent first: POST /api/imgupscale/upload)
  * Size (×2 / ×3 / ×4 / 1080 / 1440 / 2160 short side), Way (SeedVR2 / an upscale model / Lanczos), Model, Colour match,
  * Denoise; what it will make (POST /api/imgupscale/plan) before ⏫ Upscale queues it (POST /api/imgupscale). The result
@@ -138,6 +138,7 @@
       say(`⏫ picture upscale queued: ${name} → ${j.target.width}×${j.target.height} (${j.output})`);
       try { if (window.H3TestEvent) window.H3TestEvent("img_upscale", j.output); } catch { /* the 🧪 list */ }
       close();
+      if (typeof cur.onQueued === "function") { try { cur.onQueued(j); } catch { /* the caller's */ } }   // 3.48.0: the image editor waits for it
       try { if (typeof refreshJobs === "function") refreshJobs(); if (typeof selectJob === "function") selectJob(j.id); } catch { /* the queue polls anyway */ }
     }).catch((e) => { el("iuPlan").textContent = "not queued: " + e.message; })
       .then(() => { if (shown()) el("iuGo").disabled = !cur.name; });
@@ -145,7 +146,7 @@
   function open(o) {
     o = o || {};
     build();
-    cur = { name: String(o.name || ""), from: String(o.from || ""), url: String(o.url || ""), anchor: o.anchor || null, upload: null };
+    cur = { name: String(o.name || ""), from: String(o.from || ""), url: String(o.url || ""), anchor: o.anchor || null, upload: null, onQueued: typeof o.onQueued === "function" ? o.onQueued : null };
     built.classList.remove("hidden");
     el("iuSrc").textContent = cur.name ? label() : "";
     el("iuPlan").textContent = cur.name ? "reading the picture…" : "";
