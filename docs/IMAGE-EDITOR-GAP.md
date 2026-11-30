@@ -39,7 +39,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Generative Upscale (Firefly Upscaler 2 / Topaz) | ✅ **3.48.0** Image ▸ ⏫ Upscale: the app's upscalers (SeedVR2 / a model / Lanczos), the result opens in the editor | ✅ | S |
 | Generative Restyle with an intensity slider; Recompose to a new aspect ratio (28.0) | ✅ **3.53.0** Image ▸ ✨ Restyle (12 looks or words, Intensity, Keep the composition) and ✨ Recompose (the canvas grown to the shape, the new room outpainted) | ✅ | S |
 | Rotate an object in 3D (a new view of a 2D thing) | picture → 3D model exists (3D scenes from pictures) - not wired to a layer | 🟡 | M |
-| Neural-filter set: colorize, photo restoration, JPEG clean-up, depth blur, smart portrait, style transfer | ✨ Edit by words covers some; AI focus / depth exists on the timeline (3.37.0) | 🟡 | M |
+| Neural-filter set: colorize, photo restoration, JPEG clean-up, depth blur, smart portrait, style transfer | ✅ **3.54.0** Filter ▸ Neural: JPEG Clean-up, Photo Restoration, Skin Smoothing (on the pixels), ✨ Colorize, ✨ Smart Portrait (the edit model), ✨ Depth Blur (AI depth); style transfer = ✨ Restyle (3.53.0) | ✅ | M |
 | AI Assistant / AI Assisted Editor: a chat that RUNS the edits; natural-language edits in the task bar; Visual Markup (draw where) | the prompt docker's Edit; the local LLM cannot drive the editor's commands | 🟡 | M |
 | Layer Cleanup: empty layers removed, layers named by what is on them | ✅ **3.48.0** Layer ▸ 🧹 Layer Cleanup (text by its words, pictures by the local vision model) | ✅ | S |
 | Select People / Details (hair, face, clothes, accessories as parts) | ✅ **3.53.0** Select ▸ ✨ People & Details: 10 parts by words (Segment Anything), the selection + each part as a channel | ✅ | S |
@@ -86,7 +86,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
    the picture's depth (Depth Anything V2 Small, the optional download) - an IC-Light-class diffusion relight through
    ComfyUI is left for when its node pack can be checked on a real install.
 7. ✅ (3.53.0) Restyle with an intensity slider + Recompose to an aspect ratio + Select People / Details (parts as separate masks).
-8. The neural set: colorize, photo restoration, JPEG clean-up, depth blur (the 3.37.0 depth model), smart portrait.
+8. ✅ (3.54.0) The neural set: colorize, photo restoration, JPEG clean-up, depth blur (the 3.37.0 depth model), smart portrait.
 9. The editor assistant: the local LLM drives the editor's own commands (the command palette as its tools), Visual
    Markup (draw where), natural-language edits on the quick bar.
 

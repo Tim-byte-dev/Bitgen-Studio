@@ -10787,6 +10787,36 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - the Neural filters (3.54.0)
+
+Filter ▸ **Neural** holds six filters. The first three work straight on the pixels - instant, nothing to download, with
+the filter dialog's live preview; they also work as smart filters and in Actions. With a selection, only that part
+changes.
+- **JPEG Clean-up**: for a picture saved as a heavily squeezed JPEG. The 8 × 8 blocks are smoothed across their edges
+  (only where the step is the compression's - real edges stay sharp), the speckle round edges is calmed, and **Smooth
+  the colour blotches** evens out the smeared colour. **Strength** and **Block size** (8, or 16 for a picture that was
+  scaled up).
+- **Photo Restoration**: for an old photo. **Dust & scratches** fills specks and thin scratches from what is round
+  them; **Fade** stretches each colour back to the full range and brings back the colour (a black-and-white photo stays
+  black and white); **Grain** cleans film grain lightly; **Sharpen**.
+- **Skin Smoothing**: skin tones only are smoothed with an edge-keeping blur - eyes, hair and the background stay as
+  they are. **Blur**, **Smoothness** and **Texture kept** (how much of the skin's own fine detail stays).
+
+The other three are ✨ AI, on this computer:
+- **✨ Colorize…**: a black-and-white or faded photo given natural colour by your **edit model** (the ✨ panel's ✏ Edit
+  style). **Your words** steer it ("her dress is dark red"); **Period colours** gives the muted colours of a colour
+  photo of its time. The result is a new layer.
+- **✨ Smart Portrait…**: sliders for **Happiness**, **Age**, **Head turn**, **Gaze**, **Light from** and **Hair**. Each
+  one you move becomes words for the edit model - the dialog shows what it will be asked - and the same person,
+  clothes and background are kept. Reset sets every slider back to 0. The result is a new layer.
+- **✨ Depth Blur…**: a shallow depth of field after the shot. **Click the picture** where it should stay sharp (or
+  **✨ Focus on the subject**), then set **Blur**, **Focal range** (how deep the sharp part is) and **Blur what is nearer
+  too**. **Shape from**: *⚡ Quick* (from the brightness) or *✨ AI depth* (the same depth model as ✨ Relight - the
+  Download / Cancel box asks the first time). **Apply** puts the result on a new *Depth Blur* layer on top, one undo
+  step.
+
+Colorize and Smart Portrait need an edit model picked; without one they say so and nothing is sent.
+
 ## 🖼 Image editor - Restyle, Recompose, Select People & Details (3.53.0)
 
 - **✨ Restyle** (Image ▸ ✨ Restyle…): the picture drawn again in another look by your image model, on this computer.

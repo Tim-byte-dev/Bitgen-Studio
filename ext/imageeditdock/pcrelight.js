@@ -185,38 +185,16 @@
       });
       g.restore();
     });
-    async function depthInstalled() {
-      try { return !!(await (await win.fetch("/api/clipfx/look/status?part=depth")).json()).installed; } catch (e) { return false; }
-    }
-    /** ✨ AI depth: the picture (≤ 1024 px) to the depth model; missing = the Download / Cancel box, then again */
-    async function fetchDepth(again) {
-      const k = Math.min(1, 1024 / Math.max(S.w, S.h)), w = Math.max(2, Math.round(S.w * k)), h = Math.max(2, Math.round(S.h * k));
-      const c = doc.createElement("canvas"); c.width = w; c.height = h; ctx(c).drawImage(st.flat, 0, 0, w, h);
-      const png = await new Promise((ok) => c.toBlob(ok, "image/png"));
-      const go = async () => {
-        const r = await win.fetch("/api/imageedit/depth", { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: png });
-        if (r.status === 409) { const j = await r.json().catch(() => ({})); return { need: j.need || "look_depth", error: j.error }; }
-        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "the depth model did not answer");
-        const bmp = await (win.createImageBitmap ? win.createImageBitmap(await r.blob()) : null);
-        const t = doc.createElement("canvas"); t.width = w; t.height = h; const g = ctx(t); g.imageSmoothingEnabled = false; g.drawImage(bmp, 0, 0, w, h);
-        return { D: decodeDepth(g.getImageData(0, 0, w, h).data, w, h), w, h };
-      };
-      const res = await (win.H3Busy && win.H3Busy.task ? win.H3Busy.task("✨ Finding the shape of the picture (depth)", go) : go());
-      if (res && res.need) {
-        if (again || !win.H3NeedInstall) throw new Error(res.error || "the depth model is not installed");
-        const ok = await win.H3NeedInstall.ensure(res.need, "✨ Relight - the shape of the picture, so the light falls on it as it would");
-        if (!ok) return null;
-        return fetchDepth(true);
-      }
-      return res;
-    }
+    // 3.54.0: the depth comes from pcdepth.js (E.depth) - ✨ Depth Blur asks for it the same way
+    const depthInstalled = () => (E.depth ? E.depth.installed() : Promise.resolve(false));
+    const fetchDepth = () => (E.depth ? E.depth.ai(st.flat, "✨ Relight - the shape of the picture, so the light falls on it as it would") : Promise.reject(new Error("the depth helper is not loaded (reload the page)")));
     async function setDepth(mode) {
       if (!st) return false;
       if (mode !== "ai") { st.opts.depth = "quick"; store.set("depth", "quick"); compute(); syncDlg(); return true; }
       if (!st.ai) {
         say("✨ Relight: finding the shape of the picture…");
         let got = null;
-        try { got = await fetchDepth(false); } catch (e) { say("✨ Relight: " + e.message + " - ⚡ Quick instead"); }
+        try { got = await fetchDepth(); } catch (e) { say("✨ Relight: " + e.message + " - ⚡ Quick instead"); }
         if (!st) return false;
         if (!got) { st.opts.depth = "quick"; syncDlg(); compute(); return false; }
         st.ai = got;
