@@ -3574,6 +3574,7 @@
 <script src="/static/remoteui.js"></script>
 <script src="/static/segmap.js"></script>
 <!-- 2.298.0: the project's media (every subfolder) in every media dropdown -->
+<script src="/static/autosave.js"></script>  <!-- 3.43.0: crash-safe autosave - the timeline a moment after each edit, the project every 30 s (H3Autosave) -->
 <script src="/static/colourmgmt.js"></script>  <!-- 3.41.0: 🎨 colour management - camera log inputs, ACEScct, the ACES 2.0 output (H3Colour) -->
 <script src="/static/clipfx.js"></script>  <!-- 2.406.0: a clip's speed / reverse / ramp + colour grade + LUT maths (H3ClipFx) - the page, the canvas, the exporter -->
 <script src="/static/gradegl.js"></script>
@@ -10832,7 +10833,7 @@ try {
 } catch {}
 let playheadUnused;
 let playhead = null;   // seconds on the V1 track, session-only
-function tlSave() { store.set("tl", JSON.stringify(tl)); }
+function tlSave() { store.set("tl", JSON.stringify(tl)); if (window.H3Autosave) H3Autosave.edited(); }   // 3.43.0: + to the disk a moment later (static/autosave.js)
 /* NAMED TIMELINES (2.107.0, by instruction): the active timeline lives in
    projects/<name>/timelines/<tlName>.json and is saved with the project;
    the toolbar can switch between several, save, and save as. */
@@ -13415,8 +13416,10 @@ async function loadProjectReferences(m) {
 }
 function applyProjectState(d) {
   if (!d) return;
+  // 3.43.0: after a crash the browser's copy can be newer than the timeline file (an edit not yet saved) - keep it
+  const keepLocal = !!(d.tl && window.H3Autosave && H3Autosave.preferLocal(d));
   if (d.tl) {
-    tl = d.tl;
+    tl = keepLocal ? tl : d.tl;
     tl.markers = tl.markers || { ff: null, lf: null, refs: [] };
     tl.vlayers = (tl.vlayers || []).map((x, i) => asLayer(x, "V" + (i + 2)));
     tl.audio = (tl.audio || []).map((x, i) => asLayer(x, "A" + (i + 1)));
@@ -13481,7 +13484,7 @@ function applyProjectState(d) {
    project left on screen is cleared here, before its (empty) state is applied. */
 function resetWorkspace() {
   tl = EMPTY_TL(); tlName = "main"; tlList = []; playhead = null;
-  tlSave(); renderTimeline(); paintTlSel();
+  tlSave(); if (window.H3Autosave) H3Autosave.cancel(); renderTimeline(); paintTlSel();   // 3.43.0: the empty timeline is not autosaved
   $("prompt").value = "";
   if (typeof rgClear === "function") rgClear(); else { refs.length = 0; refVids.length = 0; refAuds.length = 0; }
   renderTray(); renderRefLists();
@@ -15576,7 +15579,13 @@ async function startGraphJob() {
   refreshAssets(); renderRefLists(); rgRefresh();
   fetch("/api/projects/current").then(r => r.json()).then(j => {
     paintProject(j.name, j.data);
+    const kept = !!(j.data && j.data.tl && window.H3Autosave && H3Autosave.preferLocal(j.data, j.name));   // 3.43.0
     if (j.data) applyProjectState(j.data);
+    if (kept) {
+      window.H3_PROJECT_READY = true; H3Autosave.flush();
+      logLine("[timeline] restored the changes made before bitGen closed unexpectedly - saved to the project now");
+      if (typeof appNote === "function") appNote("Your last timeline changes were kept: bitGen closed before it could save them, and they are saved now.", "Timeline");
+    }
   }).catch(() => {}).finally(() => { window.H3_PROJECT_READY = true; });   // 2.389.0: the boot's project is in (tests wait on it)
   try {   // 2.372.0: the reload after Open / Save as
     const op = sessionStorage.getItem("h3.openedProject");

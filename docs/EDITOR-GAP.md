@@ -135,7 +135,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 | **Hardware decoding of every layer while playing** (WebCodecs) | all (native) | 🟡 | L | ✅ **3.39.0**: 🎞 MP4 / MOV still pictures frame-exact through WebCodecs (static/mp4demux.js, ext/timelinedock/tlcodec.js) - faster than the `<video>` seek on Tim's PC (93 vs 130 ms on the hour); playing stays on `<video>`, which plays two 4K streams in real time with the GPU (26.8 new pictures / s); WebCodecs playback (🎞▶, opt-in) measured worse (11.8); WebGPU not needed (docs/PERF.md) |
 | Proxies, render bar, ⚡ render | all | ✅ | - | 2.416 / 2.418 |
 | **Long-timeline performance proof** (1 h, 200+ clips, 4K) | all | 🟡 | M | ✅ **3.38.0**: stress project (1 h, 764 clips) + scripts/perf-harness.js; 413 on save / compile, select and playback costs fixed - still to run on a real PC (docs/PERF.md) |
-| **Crash-safe autosave, project recovery** | all | 🟡 | S | check the timeline autosaves and restores after a crash |
+| **Crash-safe autosave, project recovery** | all | ✅ | S | ✅ **3.43.0**: checked - it did NOT survive a crash (the timeline reached the disk only on a clean exit / 💾, and the next start overwrote the browser's copy with the old file). Now: the timeline saved 1.5 s after each edit, the project every 30 s, the newest copy wins at start, the .prj / timeline files written crash-safe (.tmp + rename, .bak) |
 | **Real-project testing** | all (millions of users) | ❌ | ongoing | the README's own ⚠ - weekly real edits, then beta users |
 
 ## The order I would do it in
@@ -160,7 +160,7 @@ Compared against **Premiere 27** (Nov 2026), **After Effects 27** (Nov 2026), **
 1. ✅ (3.38.0) A stress project + performance harness; fix the worst bottlenecks it shows (docs/PERF.md).
 2. ✅ (3.39.0) WebCodecs: frame-exact still pictures (seeks, scrubbing, steps). Tim's PC (headed): real-time 4K playback already on the `<video>` path, WebCodecs playback slower (opt-in 🎞▶), WebGPU not needed (docs/PERF.md).
 3. ✅ (3.41.0) Colour management: the ACES 2.0 output, an ACEScct working space for the grade, 17 log camera inputs (OpenColorIO 2.6 as the reference). Follow-ups: a .ocio config, HDR, camera auto-detect, linear-light compositing.
-4. Crash recovery check; weekly real projects by Tim; then beta users.
+4. ✅ (3.43.0) Crash recovery check - found and fixed (crash-safe autosave). Next: weekly real projects by Tim; then beta users.
 
 **Not worth chasing now:** node compositing (Fusion), VST hosting, camera RAW SDKs, a mobile app, cloud collaboration
 (it goes against local-first), hardware control surfaces.

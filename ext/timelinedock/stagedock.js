@@ -164,7 +164,9 @@
         x = Math.max(-(fw - 80), Math.min(W - 80, Math.round(nx)));
         y = Math.max(0, Math.min(H - 32, Math.round(ny)));
       }
-      F.style.left = x + "px"; F.style.top = y + "px";
+      // 3.43.0: written only when it moved - the once-a-second check no longer dirties the page's style every time
+      if (F.style.left !== x + "px") F.style.left = x + "px";
+      if (F.style.top !== y + "px") F.style.top = y + "px";
     }
     F.style.width = Math.max(220, w) + "px"; F.style.height = Math.max(140, h) + "px";
     place(isFinite(x) ? x : vw - w - 40, isFinite(y) ? y : 110);
@@ -266,7 +268,13 @@
       if (cEl && !cEl.nodeType) cEl = null;
       if (cEl) new ResizeObserver(function () { if (shown() && !side) place(x, y); }).observe(cEl);
     }
-    if (o.confine) setInterval(function () { if (shown() && !side) place(x, y); }, 1000);   // + after a docker's animation settles
+    // + after a docker's animation settles. 3.43.0: measured just after a frame is drawn (the layout is clean then, so the
+    // reads cost nothing - before, offsetWidth / getBoundingClientRect could force a whole layout when the page had
+    // changed since the last frame), and not at all while the window is hidden
+    if (o.confine) setInterval(function () {
+      if (document.hidden || !shown() || side) return;
+      requestAnimationFrame(function () { setTimeout(function () { if (shown() && !side) place(x, y); }, 0); });
+    }, 1000);
 
     /* 2.432.0: ⊞ Docker layout keeps it (shown, docked side, where / how big floating) and puts it back */
     function state() { return { shown: shown(), side: side, x: x, y: y, w: w, h: h }; }

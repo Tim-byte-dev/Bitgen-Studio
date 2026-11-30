@@ -79,7 +79,7 @@ function mount(app) {
         timelines.write(pdir, as, v.tl);
         let d = {}; try { d = JSON.parse(fs.readFileSync(core.prjPath(core.getProject()), "utf8")) || {}; } catch { /* new */ }
         d.timeline = as; delete d.tl;
-        fs.writeFileSync(core.prjPath(core.getProject()), JSON.stringify(d, null, 2));
+        require("../lib/durableFile").writeJson(core.prjPath(core.getProject()), d);   // 3.43.0: crash-safe
         out.applied = as;
       }
       res.json(out);

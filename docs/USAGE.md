@@ -10787,6 +10787,20 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🛟 Crash-safe autosave (3.43.0)
+
+You do not have to press 💾 to keep your work. Every timeline edit is written to the project's files about a second
+and a half after you stop (at the latest every 8 s while you keep editing), and the rest of the project - the prompt,
+the references' settings, the negative prompt - every 30 s when it changed. If bitGen crashes, the power goes or it is
+force-quit, a second or two is the most you lose.
+
+- When bitGen starts after a crash, it uses the newest copy. If your last edit had not reached the disk yet, the copy
+  kept in the app is used and saved at once, and a note says so.
+- The project and timeline files are written safely: the new copy is written beside the old one and then swapped in,
+  and the last good copy is kept as `<file>.bak`. A save cut off halfway (a power cut at the wrong moment) leaves the
+  last good timeline, not an empty one.
+- 💾 Save and Save as work as before; the timeline's named versions too.
+
 ## ▦ Spreadsheet - typing and filling like Excel (3.42.0)
 
 - **Function names offered**: type **=SU** and a list of the functions that fit appears under the cell (SUM, SUMIF,

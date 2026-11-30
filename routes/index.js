@@ -77,6 +77,7 @@ const tledit = require("../lib/timelineEdit");
 const tlspan = require("../lib/timelineSpan");
 const clipFx = require("../lib/clipFx");             // 2.406.0: speed / reverse / ramps, grade + LUTs, sound clean-up, the mix
 const colourMgmt = require("../lib/colourMgmt");     // 3.41.0: 🎨 colour management (tl.colour.out onto managed clips)
+const durableFile = require("../lib/durableFile");   // 3.43.0: crash-safe .prj / timeline saves
 const captionsLib = require("../lib/captions");      // 2.406.0: the caption track
 const deliverLib = require("../lib/deliver");
 const c2paLib = require("../lib/c2pa");        // 3.30.0: 🔏 Content Credentials on export (scripts/c2pa_sign.py)
@@ -2332,7 +2333,7 @@ function mount(app) {
      `missing_references`, never served as a broken tray slot. */
   const readProject = () => {
     let data = null;
-    try { data = JSON.parse(fs.readFileSync(core.prjPath(core.getProject()), "utf8")); } catch {}
+    data = durableFile.readJson(core.prjPath(core.getProject()));   // 3.43.0: a cut-off .prj = its .bak
     let missing = [];
     if (data && data.references) {
       const v = projectRefs.verify(core.projDir(core.getProject()), data.references);
@@ -2670,7 +2671,7 @@ const trap = require("../lib/trap");
         let d = {};
         try { d = JSON.parse(fs.readFileSync(core.prjPath(core.getProject()), "utf8")) || {}; } catch { /* new */ }
         d.timeline = name; delete d.tl;
-        fs.writeFileSync(core.prjPath(core.getProject()), JSON.stringify(d, null, 2));
+        durableFile.writeJson(core.prjPath(core.getProject()), d);   // 3.43.0: crash-safe
       }
       res.json({ saved: true, name, active: b.activate !== false ? name : undefined, timelines: timelines.list(pdir) });
     } catch (e) { res.status(400).json({ error: e.message }); }
@@ -2986,7 +2987,7 @@ const trap = require("../lib/trap");
     // under `scenes`, `chapterRefs`); writing the page's object alone wiped the video docker's song and scenes
     const merged = projects.mergeState(prev, data);
     delete merged.tl; delete merged.timelines;      // the timeline lives in timelines/<name>.json (2.107.0)
-    fs.writeFileSync(core.prjPath(core.getProject()), JSON.stringify(merged, null, 2));
+    durableFile.writeJson(core.prjPath(core.getProject()), merged);   // 3.43.0: crash-safe (.tmp + rename, .bak kept)
     res.json({ name: core.getProject(), saved: true, timeline: merged.timeline, references: merged.references || null,
                copied_from: copied ? copied.from : undefined });
   });
