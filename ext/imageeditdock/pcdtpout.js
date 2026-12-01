@@ -291,6 +291,7 @@
     const stdFont = async (name) => (std[name] = std[name] || await pdf.embedFont(PL.StandardFonts[name] || PL.StandardFonts.Helvetica));
     const order = [], all = [];
     const pr = o.print || null, cmykOf = pr && pr.cmyk ? pr.cmyk : null, marked = !!(pr && (pr.crop || pr.reg || pr.slug));
+    const layered = !(o.pdfx && o.pdfx.layers === false);   // 3.101.0: PDF/X-1a has no layers (pcpdfx.js)
     if (pr) Object.assign(notes, { print: true, cmyk: !!cmykOf, bleed: pr.bleed || 0, standard: 0 });
     const colour = (c) => (cmykOf ? PL.cmyk(...cmykOf(c.r, c.g, c.b).slice(0, 4)) : PL.rgb(c.r / 255, c.g / 255, c.b / 255));
     for (let pi = 0; pi < pages.length; pi++) {
@@ -308,10 +309,12 @@
       if (bx.M) page.pushOperators(op("q"), op("cm", [1, 0, 0, 1, r3(bx.M), r3(bx.M)]));   // the trim's corner = (M, M)
       for (let li = 0; li < p.layers.length; li++) {
         const L = p.layers[li];
-        const ref = pdf.context.register(pdf.context.obj({ Type: "OCG", Name: PL.PDFHexString.fromText((p.name || "Page " + (pi + 1)) + " / " + L.name) }));
-        all.push(ref); group.push(ref);
-        const tag = "OC" + all.length; props.set(N(tag), ref);
-        page.pushOperators(op("BDC", [N("OC"), N(tag)]));
+        if (layered) {
+          const ref = pdf.context.register(pdf.context.obj({ Type: "OCG", Name: PL.PDFHexString.fromText((p.name || "Page " + (pi + 1)) + " / " + L.name) }));
+          all.push(ref); group.push(ref);
+          const tag = "OC" + all.length; props.set(N(tag), ref);
+          page.pushOperators(op("BDC", [N("OC"), N(tag)]));
+        }
         for (const it of L.items) {
           if (it.t === "vec") {
             for (const v of it.items) {
@@ -369,16 +372,19 @@
             notes.text++;
           }
         }
-        page.pushOperators(op("EMC"));
+        if (layered) page.pushOperators(op("EMC"));
         notes.layers++;
       }
       if (bx.M) page.pushOperators(op("Q"));
       // 2.802.0: printer's marks + page information on their own PDF layer, in registration colour (every ink) / black
       if (marked) {
-        const ref = pdf.context.register(pdf.context.obj({ Type: "OCG", Name: PL.PDFHexString.fromText((p.name || "Page " + (pi + 1)) + " / Printer's marks") }));
-        all.push(ref); group.push(ref);
-        const tag = "OC" + all.length; props.set(N(tag), ref);
-        page.pushOperators(op("BDC", [N("OC"), N(tag)]), op("q"), cmykOf ? op("K", [1, 1, 1, 1]) : op("RG", [0, 0, 0]), op("w", [0.25]));
+        if (layered) {
+          const ref = pdf.context.register(pdf.context.obj({ Type: "OCG", Name: PL.PDFHexString.fromText((p.name || "Page " + (pi + 1)) + " / Printer's marks") }));
+          all.push(ref); group.push(ref);
+          const tag = "OC" + all.length; props.set(N(tag), ref);
+          page.pushOperators(op("BDC", [N("OC"), N(tag)]));
+        }
+        page.pushOperators(op("q"), cmykOf ? op("K", [1, 1, 1, 1]) : op("RG", [0, 0, 0]), op("w", [0.25]));
         const W0 = r3(p.w * k), H0 = r3(p.h * k);
         for (const m of marksOps(W0, H0, bPt, { crop: !!pr.crop, reg: !!pr.reg })) {
           if (m[0] === "line") page.pushOperators(op("m", [m[1], m[2]]), op("l", [m[3], m[4]]), op("S"));
@@ -390,13 +396,17 @@
           let t2 = txt; try { f.encodeText(t2); } catch (e) { t2 = [...t2].map((ch) => { try { f.encodeText(ch); return ch; } catch (e2) { return "?"; } }).join(""); }
           page.drawText(t2, { x: r3(bx.M), y: 4, size: 6, font: f, color: cmykOf ? PL.cmyk(0, 0, 0, 1) : PL.rgb(0, 0, 0) });
         }
-        page.pushOperators(op("EMC"));
+        if (layered) page.pushOperators(op("EMC"));
       }
       order.push(pdf.context.obj(group));
       notes.pages++;
     }
-    pdf.catalog.set(N("OCProperties"), pdf.context.obj({ OCGs: all, D: { Name: PL.PDFHexString.fromText("bitGen layers"), Order: order, ON: all, BaseState: N("ON") } }));
-    return { bytes: await pdf.save(), notes };
+    if (layered) pdf.catalog.set(N("OCProperties"), pdf.context.obj({ OCGs: all, D: { Name: PL.PDFHexString.fromText("bitGen layers"), Order: order, ON: all, BaseState: N("ON") } }));
+    // 3.101.0: PDF/X (pcpdfx.js) - only when every font went in (a standard-font fallback is not allowed)
+    if (o.pdfx && o.pdfx.finish) { if (notes.standard || notes.lost) notes.pdfxFailed = notes.standard ? "a font could not be embedded" : "some letters had no glyph"; else notes.pdfx = o.pdfx.finish(pdf); }
+    const bytes = await pdf.save(o.pdfx ? { useObjectStreams: false } : undefined);
+    if (notes.pdfx) { const v = "%PDF-" + notes.pdfx.pdf; for (let i = 0; i < 8; i++) bytes[i] = v.charCodeAt(i); }   // pdf-lib always writes 1.7: the standard's version (same length - no offset moves)
+    return { bytes, notes };
   }
   /** pages side by side as one page (a spread): the second one's items moved right by the first one's width; layer
    *  names get the page's name in front */
@@ -560,28 +570,67 @@
       return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
     }
     /** build the file(s): fmt pdf | ai | svg | cdr -> {bytes, ext, notes} */
+    /** 3.101.0: can each type layer's font go in? {fontKey: {ok, why}} (its file from this computer, every letter in it) */
+    const fontChecks = new Map();
+    async function fontsOk(pages) {
+      const X = root.PCPdfX, out = {}, chars = new Map();
+      for (const p of pages) for (const L of p.layers) for (const it of L.items) if (it.t === "text") { const k = X.fontKey(it); if (!chars.has(k)) chars.set(k, { it, set: new Set() }); for (const ln of it.lines) for (const ch of ln.s || "") if (!/\s/.test(ch)) chars.get(k).set.add(ch); }
+      let fk = null; try { fk = await fontkitLib(); } catch (e) { fk = null; }
+      for (const [k, { it, set }] of chars) {
+        const ck = k + "|" + [...set].sort().join("");
+        if (!fontChecks.has(ck)) {
+          let res;
+          try {
+            const b = await fontFor(it);
+            if (!b) res = { ok: false, why: "no font file on this computer" };
+            else if (fk) { let f = fk.create(b); if (f && f.fonts) f = f.fonts[0]; const miss = [...set].filter((ch) => !f.hasGlyphForCodePoint(ch.codePointAt(0))); res = miss.length ? { ok: false, why: "it has no " + miss.slice(0, 5).map((c) => "“" + c + "”").join(" ") } : { ok: true }; }
+            else res = { ok: true };
+          } catch (e) { res = { ok: false, why: "its file could not be read" }; }
+          fontChecks.set(ck, res);
+        }
+        out[k] = fontChecks.get(ck);
+      }
+      return out;
+    }
+    const iccs = new Map();
     async function build(fmt, opts) {
       const op2 = opts || {};
-      const pr = fmt !== "svg" && op2.print ? op2.print : null;
+      const pr = fmt !== "svg" && op2.print ? Object.assign({}, op2.print) : null;
+      const X = root.PCPdfX, std = pr && pr.std && X && X.STANDARDS[pr.std] ? pr.std : null;
+      if (std) pr.cmyk = true;                               // 3.101.0: PDF/X = CMYK, fonts embedded
       const embed = !!op2.embed || !!pr;                     // print-ready: the fonts go inside
       const pages = await pagesOut({ anyText: embed, spreads: !!op2.spreads, bleedMm: pr ? Math.max(0, +pr.bleedMm || 0) : 0, cmyk: !!(pr && pr.cmyk) });
       const title = safeStem(S.bgiName || S.name);
       let pdf = null, notes = { pages: pages.length };
+      let cmyk = null, lut = null;
+      if (pr && pr.cmyk) {
+        const MO = root.PCMode;
+        if (MO && MO.buildLut) { lut = MO.buildLut({ press: pr.press || "coated", gcr: "medium" }, 17); const out = [0, 0, 0, 0]; cmyk = (r, g, b) => (r === g && g === b ? [0, 0, 0, 1 - r / 255] : MO.lutAt(lut, lut.cmyk, 4, r, g, b, out)); }
+        else cmyk = cmykSimple;
+      }
+      // 3.101.0: the preflight (before every PDF/X export, or on its own)
+      let pre = null;
+      if (X && fmt !== "svg" && (std || op2.preflightOnly)) {
+        pre = X.preflight(pages, { std, print: !!pr, cmyk: !!cmyk, bleedMm: pr ? pr.bleedMm : 0, embed, fonts: await fontsOk(pages), inkOf: cmyk ? (r, g, b) => cmyk(r, g, b).slice(0, 4) : null, tac: lut ? lut.press.tac : 3 });
+        if (op2.preflightOnly) return { preflight: pre };
+        if (std && pre.errors && !op2.force) return { preflight: pre, blocked: true };
+      }
       if (fmt !== "svg") {
         const PL = await pdflib(); let fk = null;
         if (embed) { try { fk = await fontkitLib(); } catch (e) { fk = null; } }
-        let print = null;
-        if (pr) {
-          let cmyk = null;
-          if (pr.cmyk) {
-            const MO = root.PCMode;
-            if (MO && MO.buildLut) { const lut = MO.buildLut({ press: pr.press || "coated", gcr: "medium" }, 17), out = [0, 0, 0, 0]; cmyk = (r, g, b) => (r === g && g === b ? [0, 0, 0, 1 - r / 255] : MO.lutAt(lut, lut.cmyk, 4, r, g, b, out)); }
-            else cmyk = cmykSimple;
-          }
-          print = { bleed: Math.max(0, +pr.bleedMm || 0) * 72 / 25.4, crop: !!pr.crop, reg: !!pr.reg, slug: !!pr.slug, cmyk, doc: title, date: new Date().toISOString().slice(0, 10) };
+        let print = null, pdfx = null;
+        if (pr) print = { bleed: Math.max(0, +pr.bleedMm || 0) * 72 / 25.4, crop: !!pr.crop, reg: !!pr.reg, slug: !!pr.slug, cmyk, doc: title, date: new Date().toISOString().slice(0, 10) };
+        if (std && !(pre && pre.errors) && lut) {
+          const press = pr.press || "coated", MO = root.PCMode;
+          if (!iccs.has(press)) iccs.set(press, X.iccProfile(lut.press, (r, g, b) => MO.lutAt(lut, lut.cmyk, 4, r, g, b), "bitGen " + press + " press", { gamut: (r, g, b) => MO.lutAt(lut, lut.de, 1, r, g, b)[0] }));
+          const id = Array.from((win.crypto || root.crypto).getRandomValues(new Uint8Array(16))).map((v) => v.toString(16).padStart(2, "0")).join("");
+          const cond = (MO.PRESS[press] || MO.PRESS.coated).name + " - bitGen press model";
+          pdfx = { layers: X.STANDARDS[std].layers, finish: (doc2) => X.finish(PL, doc2, { std, icc: iccs.get(press), condition: cond, title, id }) };
         }
-        const r = await buildPdf(PL, pages, { title, fontkit: fk, fontFor: fk ? fontFor : null, stdOf, print });
+        const r = await buildPdf(PL, pages, { title, fontkit: fk, fontFor: fk ? fontFor : null, stdOf, print, pdfx });
         pdf = r.bytes; notes = r.notes;
+        if (pre) notes.preflight = pre;
+        if (std && !pdfx) notes.pdfxFailed = notes.pdfxFailed || "the preflight found errors";
       }
       if (fmt === "pdf" || fmt === "ai") return { bytes: pdf, ext: extOf(fmt), notes };
       const Z = await zipLib(), files = [];
@@ -594,8 +643,13 @@
       if (!S.w) { say("open or make a document first"); return null; }
       const op2 = opts || {};
       try {
-        say("exporting the document…");
-        const r = await build(fmt, op2);
+        say(op2.preflightOnly ? "checking the document for print…" : "exporting the document…");
+        const B = win.H3Busy, run = () => build(fmt, op2);   // 3.101.0: the busy pill while it works
+        const r = await (B && B.heavy ? B.heavy(op2.preflightOnly ? "Preflight" : "Exporting the document", run) : run());
+        if (r.preflight && !r.bytes) {   // 3.101.0: a preflight only, or a PDF/X export stopped by errors
+          const p = r.preflight; say(`preflight: ${p.errors} error(s), ${p.warnings} warning(s)${r.blocked ? " - nothing exported (Export anyway = a print PDF without the PDF/X marks)" : ""}`);
+          return { blocked: !!r.blocked, preflight: p };
+        }
         const stem = safeStem(op2.name || S.bgiName || S.name) + (fmt === "cdr" ? " (for cdr)" : fmt === "svg" ? " (SVG)" : "");
         let saved = null;
         if (op2.save !== false) {
@@ -609,8 +663,9 @@
         const n = r.notes;
         say(`exported ${saved ? saved.name : stem + r.ext}: ${n.pages} page(s)` + (n.layers != null ? `, ${n.layers} layer(s) - ${n.vector} as paths, ${n.text} as real text${n.embedded ? ` (${n.embedded} in their own font)` : ""}, ${n.pictures} as pictures` : "")
           + (n.print ? ` · print-ready${n.cmyk ? " CMYK" : ""}${n.bleed ? `, ${Math.round(n.bleed * 25.4 / 72 * 10) / 10} mm bleed` : ""}${n.standard ? ` - ${n.standard} type layer(s) in a standard font (not embedded: their font is not on this computer)` : ""}` : "")
+          + (n.pdfx ? ` · ${n.pdfx.version} (PDF ${n.pdfx.pdf})` : n.pdfxFailed ? ` · not PDF/X: ${n.pdfxFailed}` : "")
           + (saved ? " · in the project's dtp folder" : "") + (op2.download !== false ? " · downloaded" : ""));
-        return Object.assign({ ext: r.ext, size: r.bytes.length }, saved || {}, n);
+        return Object.assign({ ext: r.ext, size: r.bytes.length, bytes: op2.keepBytes ? r.bytes : undefined }, saved || {}, n);
       } catch (e) { say("Export failed: " + e.message); return null; }
     }
     function dialog() {
@@ -629,29 +684,47 @@
           <div id="dtpPrintOpts"${pv.on ? "" : ' style="display:none"'}>
             <div class="kxrow"><span style="width:60px">Bleed</span><input type="number" id="dtpBleed" value="${pv.bleedMm}" min="0" max="20" step="0.5" style="width:60px"> mm</div>
             <div class="kxrow" style="flex-wrap:wrap;gap:8px"><label><input type="checkbox" id="dtpCrop"${pv.crop ? " checked" : ""}> Crop marks</label><label><input type="checkbox" id="dtpReg"${pv.reg ? " checked" : ""}> Registration marks</label><label><input type="checkbox" id="dtpSlug"${pv.slug ? " checked" : ""}> Page information</label></div>
+            <div class="kxrow"><span style="width:60px">Standard</span><select id="dtpStd" title="PDF/X: the print shops' standard - CMYK, every font inside, the press's colour profile in the file. X-4 keeps transparency and layers; X-1a has neither (the oldest, accepted everywhere)"><option value="">None</option>${Object.entries(root.PCPdfX ? root.PCPdfX.STANDARDS : {}).map(([v, x]) => `<option value="${v}"${v === pv.std ? " selected" : ""}>${x.label}</option>`).join("")}</select></div>
             <div class="kxrow"><span style="width:60px">Colour</span><select id="dtpColour"><option value="rgb"${pv.cmyk ? "" : " selected"}>RGB</option><option value="cmyk"${pv.cmyk ? " selected" : ""}>CMYK</option></select><select id="dtpPress" title="The press the CMYK numbers are made for"${pv.cmyk ? "" : ' style="display:none"'}>${[["coated", "Coated paper"], ["uncoated", "Uncoated paper"], ["newsprint", "Newsprint"]].map(([v, l]) => `<option value="${v}"${v === pv.press ? " selected" : ""}>${l}</option>`).join("")}</select></div>
-            <div style="color:var(--pc-dim,#999);line-height:1.4">Content touching the page edge is carried into the bleed; fonts are embedded. A simple press model, not a colour profile - ask your printer for a proof.</div>
+            <div style="color:var(--pc-dim,#999);line-height:1.4">Content touching the page edge is carried into the bleed; fonts are embedded. The CMYK numbers come from a simple press model (a PDF/X file carries it as its colour profile) - ask your printer for a proof.</div>
           </div>
         </div>
         <label class="kxrow" title="Each type layer in its own font from this computer (only the letters used) - else Helvetica / Times / Courier"><input type="checkbox" id="dtpEmbed"${store.get("dtp.embed", true) ? " checked" : ""}> Embed fonts</label>
         <div style="color:var(--pc-dim,#999);margin:6px 0;line-height:1.4">Shapes go as paths, plain type as real text, everything else as pictures; each layer is a PDF / SVG layer. A .cdr file has no open way to be written - open the PDF (or the SVG pages) in your vector app and save as .cdr there.</div>
-        <div class="kxrow" style="justify-content:flex-end;gap:6px"><button class="ghost" id="dtpCancel">Cancel</button><button id="dtpGo">⤓ Export</button></div>`;
+        <div id="dtpReport" style="max-height:240px;overflow:auto;margin:4px 0;display:none"></div>
+        <div class="kxrow" style="justify-content:flex-end;gap:6px"><button class="ghost" id="dtpPre" title="Check the document for print: fonts, picture resolution, colour, hairlines, bleed, text near the edge, ink, transparency">🔍 Preflight</button><button class="ghost" id="dtpCancel">Cancel</button><button id="dtpGo">⤓ Export</button></div>`;
       doc.body.appendChild(d);
       $("dtpCancel").onclick = () => d.remove();
-      const showPrint = () => { const svg = $("dtpFmt").value === "svg"; $("dtpPrintBox").style.display = svg ? "none" : ""; $("dtpPrintOpts").style.display = $("dtpPrint").checked ? "" : "none"; $("dtpPress").style.display = $("dtpColour").value === "cmyk" ? "" : "none"; };
-      $("dtpFmt").onchange = showPrint; $("dtpPrint").onchange = showPrint; $("dtpColour").onchange = showPrint; showPrint();
+      let force = false;
+      const showPrint = () => {
+        const svg = $("dtpFmt").value === "svg", std = !!$("dtpStd").value && $("dtpPrint").checked && !svg;
+        if (std) { $("dtpColour").value = "cmyk"; $("dtpEmbed").checked = true; }   // PDF/X: CMYK, fonts inside
+        $("dtpColour").disabled = std; $("dtpEmbed").disabled = std;
+        $("dtpPrintBox").style.display = svg ? "none" : ""; $("dtpPrintOpts").style.display = $("dtpPrint").checked ? "" : "none"; $("dtpPress").style.display = $("dtpColour").value === "cmyk" ? "" : "none";
+        $("dtpPre").style.display = svg ? "none" : ""; force = false; $("dtpGo").textContent = "⤓ Export";
+      };
+      $("dtpFmt").onchange = showPrint; $("dtpPrint").onchange = showPrint; $("dtpColour").onchange = showPrint; $("dtpStd").onchange = showPrint; showPrint();
+      const readPr = () => ({ on: $("dtpPrint").checked, bleedMm: Math.max(0, Math.min(20, +$("dtpBleed").value || 0)), crop: $("dtpCrop").checked, reg: $("dtpReg").checked, slug: $("dtpSlug").checked, cmyk: $("dtpColour").value === "cmyk", press: $("dtpPress").value, std: $("dtpStd").value || "" });
+      const showReport = (p) => { const R = $("dtpReport"); R.innerHTML = root.PCPdfX.reportHtml(p); R.style.display = ""; };
+      $("dtpPre").onclick = async () => {
+        const pr = readPr(), r = await exportDoc($("dtpFmt").value, { embed: $("dtpEmbed").checked, spreads: !!($("dtpSpreads") && $("dtpSpreads").checked), print: pr.on ? pr : null, preflightOnly: true });
+        if (r && r.preflight) showReport(r.preflight);
+      };
       $("dtpGo").onclick = async () => {
         const f = $("dtpFmt").value, embed = $("dtpEmbed").checked, name = $("dtpName").value, spreads = !!($("dtpSpreads") && $("dtpSpreads").checked);
-        const pr = { on: $("dtpPrint").checked, bleedMm: Math.max(0, Math.min(20, +$("dtpBleed").value || 0)), crop: $("dtpCrop").checked, reg: $("dtpReg").checked, slug: $("dtpSlug").checked, cmyk: $("dtpColour").value === "cmyk", press: $("dtpPress").value };
-        store.set("dtp.fmt", f); store.set("dtp.embed", embed); store.set("dtp.print", pr); if ($("dtpSpreads")) store.set("dtp.spreads", spreads); d.remove();
-        await exportDoc(f, { embed, name, spreads, print: pr.on && f !== "svg" ? pr : null });
+        const pr = readPr();
+        store.set("dtp.fmt", f); store.set("dtp.embed", embed); store.set("dtp.print", pr); if ($("dtpSpreads")) store.set("dtp.spreads", spreads);
+        const r = await exportDoc(f, { embed, name, spreads, print: pr.on && f !== "svg" ? pr : null, force });
+        if (r && r.blocked) { showReport(r.preflight); force = true; $("dtpGo").textContent = "⤓ Export anyway (not PDF/X)"; return; }   // 3.101.0: stopped by the preflight
+        if (r && r.preflight && r.preflight.warnings && !r.preflight.errors) { showReport(r.preflight); $("dtpGo").style.display = "none"; $("dtpCancel").textContent = "Close"; return; }
+        d.remove();
       };
     }
     const C = E.ui.addCmd;
     C("file.exportdtp", "Document (PDF / AI / SVG)…", "", dialog, { enabled: () => !!S.w });
     const F = E.ui.MENUS.find(([x]) => x === "File");
     if (F) { const items = F[1], at = items.indexOf("file.export"); items.splice(at >= 0 ? at + 1 : items.length, 0, "file.exportdtp"); }
-    E.dtpOut = { build, exportDoc, dialog, pagesOut, vectorOf, isText };
+    E.dtpOut = { build, exportDoc, dialog, pagesOut, vectorOf, isText, fontsOk };
   }
 
   const pure = { cmykSimple, bleedSegs, marksOps, printBoxes, MARK, joinSpread, recorder, ellipseCurves, parseColor, plan, alphaBox, toPdfOps, buildPdf, buildSvg, b64, extOf, safeStem, FORMATS };

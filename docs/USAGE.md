@@ -10557,7 +10557,30 @@ The image editor's **Export ▸ Document…** dialog (or **⤓ Export…** in th
 - **Page boxes** - each page's TrimBox (the finished size), BleedBox and MediaBox are set, so print software knows where to cut.
 - **Colour: CMYK** - shape and text colours as CMYK, pictures as CMYK images (their transparency kept), made for **coated**, **uncoated** or **newsprint** paper with the same press model as Image ▸ Mode ▸ CMYK; greys and black text use black ink only. **RGB** keeps the colours as they are.
 - **Fonts** are embedded (only the letters used). A font that is not on this computer falls back to Helvetica / Times / Courier and the message says how many.
-- It is a careful print file, not a certified PDF/X file (no colour profile inside) - ask your printer for a proof.
+- Without a **Standard** it is a careful print file, not a PDF/X file - ask your printer for a proof.
+
+### PDF/X and preflight (3.101.0)
+
+- **Standard** (in the Print-ready box): **PDF/X-4** or **PDF/X-1a** - the standards print shops ask for. Either one
+  switches **Colour** to CMYK and **Embed fonts** on (both locked) and puts into the file:
+  - the **output intent** - a colour profile of the chosen press (coated / uncoated / newsprint), made from the same
+    press model the CMYK numbers come from, so the file says how it was separated;
+  - the PDF/X version, XMP metadata, a document ID and the right PDF version (1.6 for X-4, 1.4 for X-1a).
+  - **PDF/X-4** keeps transparency and the layers. **PDF/X-1a** is the oldest and is accepted everywhere: no
+    transparency and no layers.
+- **🔍 Preflight** (next to Export) checks the document for print and lists, errors first, with the page and layer:
+  - ⛔ a **font** that can't be embedded (no font file on this computer, or letters it doesn't have) - an error for
+    PDF/X, a warning otherwise;
+  - ⚠ **pictures** below 300 ppi (the page's dpi - set it to 300 in Pages ▸ Page setup before the pictures go in);
+  - ⚠ **RGB** colour in a print job;
+  - ⚠ **hairlines** - outlines thinner than 0.25 pt;
+  - ⚠ **bleed** - layers touching the page edge with less than 3 mm bleed (a paper-white background doesn't count);
+  - ⚠ **text within 3 mm** of the page edge;
+  - ⚠ **ink** over the press's limit (300 % coated, 260 % uncoated, 240 % newsprint);
+  - ⛔ **transparency** in a PDF/X-1a (ℹ in PDF/X-4); ℹ empty pages.
+- A PDF/X export runs the preflight first. **Errors stop it** and the list shows; **Export anyway (not PDF/X)** then
+  makes a plain print PDF without the PDF/X marks. With warnings only, the file is exported and the list stays open.
+- If a font still has to fall back while exporting, the file is not marked PDF/X and the message says why.
 
 ## Laser panel: toolpaths and G-code (2.803.0)
 

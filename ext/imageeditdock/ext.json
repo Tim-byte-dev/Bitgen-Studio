@@ -58,6 +58,7 @@
     "pcblend.js",
     "pcenvelope.js",
     "pcmeshfill.js",
+    "pcpdfx.js",
     "pcguides.js",
     "pcdims.js",
     "pcframes.js",

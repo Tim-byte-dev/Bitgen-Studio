@@ -53,7 +53,7 @@ the last step to the print shop. Below is what is missing, then the plan.
 
 | What | bitGen now | Effort |
 |---|---|---|
-| **PDF/X** (X-1a / X-4) and a **preflight** list (fonts, image resolution, RGB in a CMYK job, hairlines, bleed) | PDF with bleed, crop marks, CMYK | M |
+| **PDF/X** (X-1a / X-4) and a **preflight** list (fonts, image resolution, RGB in a CMYK job, hairlines, bleed) | ✅ 3.101.0 (X-4 / X-1a with an output intent from the press model; preflight: fonts, ppi, RGB, hairlines, bleed, text near the trim, ink, transparency) | M |
 | **Imposition** (2-up, booklet, n-up on a sheet) and a **separations preview** | ❌ | M |
 | **Spot inks** you name yourself (no Pantone data - "just use the standards") and **overprint** | spot channels in the image editor only | M |
 | **Barcodes** (EAN, UPC, Code 128) and **QR codes** as vectors | ❌ (QR only for phone pairing) | S |
@@ -83,7 +83,7 @@ because that is what Tim likes about it.
 
 **Round B - vector effects (3 releases):** ✅ (3.97.0) Blend + Contour (left: blend along a path); ✅ (3.98.0) Envelope + Distort (left: an envelope baked into a text as curves - convert the text first); ✅ (3.99.0) Mesh fill (+ 3.100.0 Tim's ask: a grid line by double-click, Bézier handles on the nodes). **Round B is done.**
 
-**Round C - to the print shop (3 releases):** PDF/X + preflight; imposition + separations preview; named spot inks +
+**Round C - to the print shop (3 releases):** ✅ (3.101.0) PDF/X + preflight (left: a certified profile from a standards body - the profile is our own press model; no external validator here, checked with qpdf / pikepdf / littlecms); imposition + separations preview; named spot inks +
 overprint, barcodes / QR codes, symbols and object styles.
 
 **Round D - tracing (2 releases):** image tracing (colour / outline / centreline); text-to-vector through the local

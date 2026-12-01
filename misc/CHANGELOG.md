@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.101.0** — Document Export: PDF/X-4 and PDF/X-1a (an Output Intent With a Colour Profile From the Press Model, XMP, CMYK and Fonts Forced) and a Preflight List (Fonts, Resolution, RGB, Hairlines, Bleed, Text Near the Trim, Ink, Transparency)
 - **3.100.0** — Image Editor: Mesh Fill - a Double-Click Adds a Grid Line (a Row, a Column or Both - Curves and Colours Kept); Bézier Handles on the Nodes (In Line or Alt on Their Own, Auto Handles)
 - **3.99.0** — Image Editor: the Mesh Fill Tool (a Grid of Colour Nodes Over a Shape - Pick, Colour From the Palette, Opacity, Drag to Bend the Colours, Re-grid, Remove)
 - **3.98.0** — Image Editor: the Envelope Tool (Nodes Round a Shape or a Text - Corners, Side Middles, Handles; Arch, Bulge, Pinch, Flag, Perspective, Slant; Text Stays Text, Apply to a Shape) and the Distort Tool (Push / Pull, Zipper, Twister - Live Until the Next Edit, Clear); Smoother Mesh Warps (No Seams)
