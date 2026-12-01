@@ -11762,6 +11762,21 @@ Both are in the Gradient group of the tool column (**G**, Shift+G steps through 
     in the shape's middle and **✕ Clear** puts the outline back as it was. After another edit the result is simply
     the shape's outline. Each drag or change is one undo step. A text: make it a shape first.
 
+### Mesh fill (3.99.0)
+
+The **Mesh Fill tool** is the last tool in the Gradient group of the tool column (**G**, Shift+G steps through it).
+
+- Press on a filled vector shape (a rectangle, an ellipse, a polygon, a curve …): a grid of nodes covers it, every node in
+  the shape's colour. **Columns** and **Rows** on the bar set the grid (1 - 24 each).
+- **Pick nodes:** click one; Shift+click adds or takes one away; drag across empty space for a box of them; **▦ All**
+  picks every node; Esc picks none.
+- **Colour them:** click a palette colour (the picked nodes take it), drop a palette colour on a node, or use the
+  bar's **Colour**. Each node's colour flows smoothly into its neighbours.
+- **Opacity** on the bar makes the picked nodes see-through (0 %) or solid (100 %) - the fill fades between them.
+- **Drag picked nodes** to bend the colour flow; the grid lines curve with them. Each drag is one undo step.
+- Changing **Columns** / **Rows** on a mesh re-grids it with the colours kept.
+- **✕ Remove** gives the shape its plain fill back. The mesh moves and scales with the shape.
+
 ## 🖌 Image editor - the Transparency tool, fade sliders, lines close only on their start (2.830.0)
 
 - **Transparency Tool** (the Gradient group - Shift+G cycles Fill → Gradient → Drop Shadow → Transparency): press in a layer (a picture, a shape, text, a WP layer, a group) and drag across it - it fades from **Start** % (at the press) to **End** % (at the pointer). ▭ Linear / ◎ Radial. The line stays on the picked layer: drag its ends, or the **diamond** on it - the fade slider, where it is half way (**Fade** %). ⇄ swaps Start and End, ✕ Remove takes it off; the options bar changes the picked layer at once. It is kept as a share of the layer's size, so it moves and grows with the layer; the layer's drop shadow fades with it. One Ctrl+Z per drag.

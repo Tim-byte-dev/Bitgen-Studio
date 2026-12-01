@@ -276,7 +276,7 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
   function drawShape0(g, s) {
     if (s.kind === "path") { if (root.PCPath) { g.save(); root.PCPath.drawPathShape(g, s); g.restore(); } return; }
     g.save(); shapePath(g, s);
-    if (s.kind !== "line" && s.fillOn !== false) { g.fillStyle = s.fillGrad ? gradStyle(g, s, { x: Math.min(s.x, s.x + s.w), y: Math.min(s.y, s.y + s.h), w: Math.abs(s.w), h: Math.abs(s.h) }) : s.fill || "#000"; g.fill(); }
+    if (s.kind !== "line" && s.fillOn !== false) { g.fillStyle = s.fillGrad || s.meshFill ? gradStyle(g, s, { x: Math.min(s.x, s.x + s.w), y: Math.min(s.y, s.y + s.h), w: Math.abs(s.w), h: Math.abs(s.h) }) : s.fill || "#000"; g.fill(); }
     const sw = s.kind === "line" ? Math.max(1, s.strokeW || 4) : (s.strokeOn ? s.strokeW || 0 : 0);
     if (sw > 0) {
       g.lineWidth = sw; g.strokeStyle = s.kind === "line" ? (s.strokeOn ? s.stroke : s.fill) || "#000" : s.stroke || "#000";
@@ -301,6 +301,7 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
     return out;
   }
   function gradStyle(g, s, box) {
+    if (s && s.meshFill && root.PCMeshFill) { const M = root.PCMeshFill.style(g, s, box); if (M) return M; }   // 3.99.0: a mesh fill (pcmeshfill.js)
     const gr = s && s.fillGrad; if (!gr || !g.createLinearGradient) return (s && s.fill) || "#000";
     const b = box && box.w > 0 && box.h > 0 ? box : { x: 0, y: 0, w: 1, h: 1 }, cx = b.x + b.w / 2, cy = b.y + b.h / 2;
     let x0, y0, x1, y1;

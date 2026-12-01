@@ -41,7 +41,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     async function drag(pts, steps) { const s = []; for (const [x, y] of pts) s.push(await XY(x, y)); await p.mouse.move(s[0][0], s[0][1]); await p.mouse.down(); for (let i = 1; i < s.length; i++) for (let k = 1; k <= (steps || 8); k++) await p.mouse.move(s[i - 1][0] + (s[i][0] - s[i - 1][0]) * k / (steps || 8), s[i - 1][1] + (s[i][1] - s[i - 1][1]) * k / (steps || 8)); await p.mouse.up(); await p.waitForTimeout(300); }
     const alphaTop = () => ev(() => { const L = window.imageEditorInstance.E.layer(), c = L.canvas, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, W = c.width; const top = (x) => { let best = c.height; for (let xx = Math.max(0, x - 25); xx <= Math.min(W - 1, x + 25); xx++) for (let y = 0; y < best; y++) if (d[(y * W + xx) * 4 + 3] > 100) { best = y; break; } return best; }; let x0 = W, x1 = 0; for (let y = 0; y < c.height; y += 2) for (let x = 0; x < W; x += 2) if (d[(y * W + x) * 4 + 3] > 100) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); } return { mid: top(Math.round((x0 + x1) / 2)), left: top(x0 + 25), x0, x1 }; });
     const grp = await ev(() => document.querySelector('.ietool[data-group="g"]').dataset.tools);
-    check("the tool column: Distort and Envelope in the Gradient group (G)", /blend,contour,distort,envelope$/.test(grp), grp);
+    check("the tool column: Distort and Envelope in the Gradient group (G)", /blend,contour,distort,envelope(,|$)/.test(grp), grp);
     const t0 = await alphaTop();
     const u0 = await ev(() => window.imageEditorInstance.E.S.undo.length);
     await ev(() => document.querySelector('[data-envp="arch"]').click());

@@ -684,7 +684,7 @@
     // 2.846.0 (Tim: "fix the pen tool - don't close the shape until the endpoint is 5 px away from the start point"): only CLOSED
     // parts are filled - an open one (a pen path still being drawn, or ended open) is a line, never closed by its fill
     const fp = fillPathOf(p);
-    if (s.fillOn !== false && fp.subs.length) fillArea(g, fp, s.fillGrad && root.PCDoc && root.PCDoc.gradStyle ? root.PCDoc.gradStyle(g, s, bbox(p)) : s.fill || "#000");   // 2.821.0: a gradient fill
+    if (s.fillOn !== false && fp.subs.length) fillArea(g, fp, (s.fillGrad || s.meshFill) && root.PCDoc && root.PCDoc.gradStyle ? root.PCDoc.gradStyle(g, s, bbox(p)) : s.fill || "#000");   // 2.821.0: a gradient fill
     const sw = s.strokeOn ? s.strokeW || 0 : 0;
     const bare = p.subs.filter((q) => !q.closed && q.pts.length > 1);
     if (sw <= 0 && bare.length) {             // no outline: an open part still shows as a thin line in the fill colour
