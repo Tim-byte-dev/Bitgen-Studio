@@ -291,7 +291,7 @@
     const stdFont = async (name) => (std[name] = std[name] || await pdf.embedFont(PL.StandardFonts[name] || PL.StandardFonts.Helvetica));
     const order = [], all = [];
     const pr = o.print || null, cmykOf = pr && pr.cmyk ? pr.cmyk : null, marked = !!(pr && (pr.crop || pr.reg || pr.slug));
-    const layered = !(o.pdfx && o.pdfx.layers === false);   // 3.101.0: PDF/X-1a has no layers (pcpdfx.js)
+    const layered = !o.noLayers && !(o.pdfx && o.pdfx.layers === false);   // (3.102.0: none for imposition either)   // 3.101.0: PDF/X-1a has no layers (pcpdfx.js)
     if (pr) Object.assign(notes, { print: true, cmyk: !!cmykOf, bleed: pr.bleed || 0, standard: 0 });
     const colour = (c) => (cmykOf ? PL.cmyk(...cmykOf(c.r, c.g, c.b).slice(0, 4)) : PL.rgb(c.r / 255, c.g / 255, c.b / 255));
     for (let pi = 0; pi < pages.length; pi++) {
@@ -627,8 +627,20 @@
           const cond = (MO.PRESS[press] || MO.PRESS.coated).name + " - bitGen press model";
           pdfx = { layers: X.STANDARDS[std].layers, finish: (doc2) => X.finish(PL, doc2, { std, icc: iccs.get(press), condition: cond, title, id }) };
         }
-        const r = await buildPdf(PL, pages, { title, fontkit: fk, fontFor: fk ? fontFor : null, stdOf, print, pdfx });
+        const IM = root.PCImpose, imp = pr && pr.impose && pr.impose.mode && pr.impose.mode !== "none" && IM ? pr.impose : null;
+        // 3.102.0: imposition - the pages built without marks or layers, then laid out on sheets (pcimpose.js)
+        const r = await buildPdf(PL, pages, imp ? { title, fontkit: fk, fontFor: fk ? fontFor : null, stdOf, print: Object.assign({}, print, { crop: false, reg: false, slug: false }), noLayers: true } : { title, fontkit: fk, fontFor: fk ? fontFor : null, stdOf, print, pdfx });
         pdf = r.bytes; notes = r.notes;
+        if (imp) {
+          const ir = await IM.imposePdf(PL, pdf, { mode: imp.mode, sheet: imp.sheet, gapMm: imp.gapMm, bleed: print.bleed, cmyk: !!print.cmyk, reg: print.reg });
+          if (!ir.sheets) throw new Error(ir.tooBig ? "the page is bigger than the sheet - pick a bigger sheet" : "nothing to lay out");
+          ir.doc.setTitle(title); ir.doc.setProducer("bitGen Studio"); ir.doc.setCreator("bitGen Studio");
+          if (pdfx && !(notes.standard || notes.lost)) notes.pdfx = pdfx.finish(ir.doc);
+          else if (pdfx) notes.pdfxFailed = notes.standard ? "a font could not be embedded" : "some letters had no glyph";
+          pdf = await ir.doc.save(pdfx ? { useObjectStreams: false } : undefined);
+          if (notes.pdfx) { const v = "%PDF-" + notes.pdfx.pdf; for (let i = 0; i < 8; i++) pdf[i] = v.charCodeAt(i); }
+          notes.imposed = { mode: imp.mode, sheets: ir.sheets, perSheet: ir.perSheet };
+        }
         if (pre) notes.preflight = pre;
         if (std && !pdfx) notes.pdfxFailed = notes.pdfxFailed || "the preflight found errors";
       }
@@ -663,6 +675,7 @@
         const n = r.notes;
         say(`exported ${saved ? saved.name : stem + r.ext}: ${n.pages} page(s)` + (n.layers != null ? `, ${n.layers} layer(s) - ${n.vector} as paths, ${n.text} as real text${n.embedded ? ` (${n.embedded} in their own font)` : ""}, ${n.pictures} as pictures` : "")
           + (n.print ? ` · print-ready${n.cmyk ? " CMYK" : ""}${n.bleed ? `, ${Math.round(n.bleed * 25.4 / 72 * 10) / 10} mm bleed` : ""}${n.standard ? ` - ${n.standard} type layer(s) in a standard font (not embedded: their font is not on this computer)` : ""}` : "")
+          + (n.imposed ? ` · imposed: ${n.imposed.sheets} ${n.imposed.mode === "booklet" ? "sides (booklet)" : `sheet(s), ${n.imposed.perSheet} a sheet`}` : "")
           + (n.pdfx ? ` · ${n.pdfx.version} (PDF ${n.pdfx.pdf})` : n.pdfxFailed ? ` · not PDF/X: ${n.pdfxFailed}` : "")
           + (saved ? " · in the project's dtp folder" : "") + (op2.download !== false ? " · downloaded" : ""));
         return Object.assign({ ext: r.ext, size: r.bytes.length, bytes: op2.keepBytes ? r.bytes : undefined }, saved || {}, n);
@@ -685,6 +698,7 @@
             <div class="kxrow"><span style="width:60px">Bleed</span><input type="number" id="dtpBleed" value="${pv.bleedMm}" min="0" max="20" step="0.5" style="width:60px"> mm</div>
             <div class="kxrow" style="flex-wrap:wrap;gap:8px"><label><input type="checkbox" id="dtpCrop"${pv.crop ? " checked" : ""}> Crop marks</label><label><input type="checkbox" id="dtpReg"${pv.reg ? " checked" : ""}> Registration marks</label><label><input type="checkbox" id="dtpSlug"${pv.slug ? " checked" : ""}> Page information</label></div>
             <div class="kxrow"><span style="width:60px">Standard</span><select id="dtpStd" title="PDF/X: the print shops' standard - CMYK, every font inside, the press's colour profile in the file. X-4 keeps transparency and layers; X-1a has neither (the oldest, accepted everywhere)"><option value="">None</option>${Object.entries(root.PCPdfX ? root.PCPdfX.STANDARDS : {}).map(([v, x]) => `<option value="${v}"${v === pv.std ? " selected" : ""}>${x.label}</option>`).join("")}</select></div>
+            <div class="kxrow" style="flex-wrap:wrap;gap:6px"><span style="width:60px">Imposition</span><select id="dtpImp" title="Lay the pages out on press sheets: in order, each repeated, or as a saddle-stitched booklet">${(root.PCImpose ? root.PCImpose.MODES : [["none", "None"]]).map(([v, l]) => `<option value="${v}"${v === ((pv.impose || {}).mode || "none") ? " selected" : ""}>${l}</option>`).join("")}</select><select id="dtpSheet" title="The press sheet">${Object.keys(root.PCImpose ? root.PCImpose.SHEETS : { A4: 0 }).map((v) => `<option${v === ((pv.impose || {}).sheet || "A4") ? " selected" : ""}>${v}</option>`).join("")}</select><label title="The space between the pages on the sheet (at least twice the bleed)">Gap <input type="number" id="dtpGap" value="${(pv.impose || {}).gapMm == null ? 6 : pv.impose.gapMm}" min="0" max="50" step="1" style="width:46px"> mm</label></div>
             <div class="kxrow"><span style="width:60px">Colour</span><select id="dtpColour"><option value="rgb"${pv.cmyk ? "" : " selected"}>RGB</option><option value="cmyk"${pv.cmyk ? " selected" : ""}>CMYK</option></select><select id="dtpPress" title="The press the CMYK numbers are made for"${pv.cmyk ? "" : ' style="display:none"'}>${[["coated", "Coated paper"], ["uncoated", "Uncoated paper"], ["newsprint", "Newsprint"]].map(([v, l]) => `<option value="${v}"${v === pv.press ? " selected" : ""}>${l}</option>`).join("")}</select></div>
             <div style="color:var(--pc-dim,#999);line-height:1.4">Content touching the page edge is carried into the bleed; fonts are embedded. The CMYK numbers come from a simple press model (a PDF/X file carries it as its colour profile) - ask your printer for a proof.</div>
           </div>
@@ -692,7 +706,7 @@
         <label class="kxrow" title="Each type layer in its own font from this computer (only the letters used) - else Helvetica / Times / Courier"><input type="checkbox" id="dtpEmbed"${store.get("dtp.embed", true) ? " checked" : ""}> Embed fonts</label>
         <div style="color:var(--pc-dim,#999);margin:6px 0;line-height:1.4">Shapes go as paths, plain type as real text, everything else as pictures; each layer is a PDF / SVG layer. A .cdr file has no open way to be written - open the PDF (or the SVG pages) in your vector app and save as .cdr there.</div>
         <div id="dtpReport" style="max-height:240px;overflow:auto;margin:4px 0;display:none"></div>
-        <div class="kxrow" style="justify-content:flex-end;gap:6px"><button class="ghost" id="dtpPre" title="Check the document for print: fonts, picture resolution, colour, hairlines, bleed, text near the edge, ink, transparency">🔍 Preflight</button><button class="ghost" id="dtpCancel">Cancel</button><button id="dtpGo">⤓ Export</button></div>`;
+        <div class="kxrow" style="justify-content:flex-end;gap:6px"><button class="ghost" id="dtpSep" title="See the page ink by ink (cyan, magenta, yellow, black) as the press prints it">◐ Separations</button><button class="ghost" id="dtpPre" title="Check the document for print: fonts, picture resolution, colour, hairlines, bleed, text near the edge, ink, transparency">🔍 Preflight</button><button class="ghost" id="dtpCancel">Cancel</button><button id="dtpGo">⤓ Export</button></div>`;
       doc.body.appendChild(d);
       $("dtpCancel").onclick = () => d.remove();
       let force = false;
@@ -704,7 +718,11 @@
         $("dtpPre").style.display = svg ? "none" : ""; force = false; $("dtpGo").textContent = "⤓ Export";
       };
       $("dtpFmt").onchange = showPrint; $("dtpPrint").onchange = showPrint; $("dtpColour").onchange = showPrint; $("dtpStd").onchange = showPrint; showPrint();
-      const readPr = () => ({ on: $("dtpPrint").checked, bleedMm: Math.max(0, Math.min(20, +$("dtpBleed").value || 0)), crop: $("dtpCrop").checked, reg: $("dtpReg").checked, slug: $("dtpSlug").checked, cmyk: $("dtpColour").value === "cmyk", press: $("dtpPress").value, std: $("dtpStd").value || "" });
+      const readPr = () => ({ on: $("dtpPrint").checked, bleedMm: Math.max(0, Math.min(20, +$("dtpBleed").value || 0)), crop: $("dtpCrop").checked, reg: $("dtpReg").checked, slug: $("dtpSlug").checked, cmyk: $("dtpColour").value === "cmyk", press: $("dtpPress").value, std: $("dtpStd").value || "",
+        impose: { mode: $("dtpImp").value, sheet: $("dtpSheet").value, gapMm: Math.max(0, Math.min(50, +$("dtpGap").value || 0)) } });
+      const showImp = () => { const on = $("dtpImp").value !== "none"; $("dtpSheet").style.display = on ? "" : "none"; $("dtpGap").parentNode.style.display = on && $("dtpImp").value !== "booklet" ? "" : "none"; };
+      $("dtpImp").onchange = showImp; showImp();
+      if ($("dtpSep")) $("dtpSep").onclick = () => { store.set("dtp.print", readPr()); if (E.separations) E.separations.dialog(); };
       const showReport = (p) => { const R = $("dtpReport"); R.innerHTML = root.PCPdfX.reportHtml(p); R.style.display = ""; };
       $("dtpPre").onclick = async () => {
         const pr = readPr(), r = await exportDoc($("dtpFmt").value, { embed: $("dtpEmbed").checked, spreads: !!($("dtpSpreads") && $("dtpSpreads").checked), print: pr.on ? pr : null, preflightOnly: true });

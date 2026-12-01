@@ -59,6 +59,7 @@
     "pcenvelope.js",
     "pcmeshfill.js",
     "pcpdfx.js",
+    "pcimpose.js",
     "pcguides.js",
     "pcdims.js",
     "pcframes.js",

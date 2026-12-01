@@ -3088,6 +3088,7 @@
     if (win.PCBlend && win.PCBlend.install) win.PCBlend.install(E);   // 3.97.0: the Blend and Contour tools
     if (win.PCEnvelope && win.PCEnvelope.install) win.PCEnvelope.install(E);   // 3.98.0: the Envelope and Distort tools
     if (win.PCMeshFill && win.PCMeshFill.install) win.PCMeshFill.install(E);   // 3.99.0: the Mesh Fill tool
+    if (win.PCImpose && win.PCImpose.install) win.PCImpose.install(E);   // 3.102.0: View ▸ Separations Preview (imposition: the export)
     if (win.PCGuides && win.PCGuides.install) win.PCGuides.install(E);   // 2.440.0: rulers in units, guidelines, snapping
     if (win.PCDims && win.PCDims.install) win.PCDims.install(E);
     if (win.PCFrames && win.PCFrames.install) win.PCFrames.install(E);

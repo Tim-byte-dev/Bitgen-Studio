@@ -10582,6 +10582,26 @@ The image editor's **Export ▸ Document…** dialog (or **⤓ Export…** in th
   makes a plain print PDF without the PDF/X marks. With warnings only, the file is exported and the list stays open.
 - If a font still has to fall back while exporting, the file is not marked PDF/X and the message says why.
 
+### Imposition and the separations preview (3.102.0)
+
+- **Imposition** (in the Print-ready box) lays the pages out on press sheets, with crop marks at the cut lines outside
+  the grid and registration marks:
+  - **N-up** - as many pages as fit on the sheet, in order (2-up, 4-up, 9-up …), the sheet turned whichever way holds
+    more;
+  - **Step & repeat** - each page repeated to fill its own sheet (business cards, labels, flyers);
+  - **Booklet (saddle stitch)** - blank pages added to make a multiple of 4, the pages in printer's spreads (8 | 1,
+    2 | 7 …), the front and back of each sheet in turn: print both sides, fold, staple. The spine is cut clean, the
+    other edges keep their bleed. A sheet too small for the spread is made the spread's size.
+  - **Sheet** A4 / A3 / SRA3 / Letter / Tabloid and the **Gap** between pages (mm, at least twice the bleed). Each page
+    goes in as itself (vectors, real text, its fonts); a PDF/X export stays PDF/X; the message says how many sheets.
+- **◐ Separations** (in the export dialog) or **View ▸ Separations Preview…** shows the page as the press prints it, ink
+  by ink:
+  - tick **Cyan**, **Magenta**, **Yellow**, **Black** on and off; each plate also shows as a grey picture;
+  - point at the picture to read its inks and the total (C 1 % M 96 % Y 89 % K 7 % · total 194 %);
+  - **⚠ Over … % ink** paints in red what uses more ink than the number you set (it starts at the press's own limit;
+    put in your print shop's);
+  - the press (coated / uncoated / newsprint) is the same model the CMYK export uses.
+
 ## Laser panel: toolpaths and G-code (2.803.0)
 
 The image editor can make a laser cutter / engraver job from the picture's layers. **Window ▸ Laser** opens the panel:
