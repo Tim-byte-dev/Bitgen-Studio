@@ -65,7 +65,7 @@ the last step to the print shop. Below is what is missing, then the plan.
 | What | bitGen now | Effort |
 |---|---|---|
 | **Image tracing** - a photo or a logo into filled vector shapes (colours merged, smoothing, corners), centreline trace for line art | ✅ 3.106.0 (Layer ▸ Trace Picture: colour / outline / centreline; optional ControlNet line art first) | M |
-| **Text-to-vector** - words into an editable vector drawing | ❌ - here: a local image model makes a flat picture, then the tracer turns it into shapes (no cloud, no credits) | S after tracing |
+| **Text-to-vector** - words into an editable vector drawing | ✅ 3.107.0 (Layer ▸ ✨ Vector From Words: the local image style draws a flat logo / icon / illustration / line drawing / silhouette, the tracer turns it into shapes - no cloud, no credits) | S after tracing |
 | AI images, background removal, masking | ✅ already, and local | - |
 
 ## The catch-up plan
@@ -85,8 +85,7 @@ because that is what Tim likes about it.
 
 **Round C - to the print shop (3 releases):** ✅ (3.101.0) PDF/X + preflight (left: a certified profile from a standards body - the profile is our own press model; no external validator here, checked with qpdf / pikepdf / littlecms); ✅ (3.102.0) imposition + separations preview (left: creep for thick booklets, perfect binding, a spot-ink plate - with C3); ✅ (3.103.0) named spot inks + overprint, barcodes / QR codes (left: spot inks on text and outlines, overprint preview on the canvas); ✅ (3.104.0) symbols and object styles (+ 3.105.0 Tim's ask: turned copies keep their turn, pictures in a symbol, Edit Symbol). **Round C is done.**
 
-**Round D - tracing (2 releases):** ✅ (3.106.0) image tracing (colour / outline / centreline, + Tim's ask: ControlNet line art first when ComfyUI is running; left: per-stroke widths for centreline - one width for the whole trace, the thinner lines'); text-to-vector through the local
-image models.
+**Round D - tracing (2 releases):** ✅ (3.106.0) image tracing (colour / outline / centreline, + Tim's ask: ControlNet line art first when ComfyUI is running; left: per-stroke widths for centreline - one width for the whole trace, the thinner lines'); ✅ (3.107.0) text-to-vector through the local image models (+ soft-edge blends left out of colour traces). **Round D is done - the whole plan is done.**
 
 About 14 releases. After Round A the drawing should feel like CorelDRAW's; after Round C a job can go to a print shop
 without another program.

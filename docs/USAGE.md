@@ -10670,6 +10670,36 @@ The busy pill shows while it works. The shapes arrive in a group named **Traced 
 step. They are ordinary vector shapes: reshape them with the Shape tool, change fills and outlines, or ungroup them.
 Big pictures are traced at about 700 px across and scaled back up, so the shapes fit the picture exactly.
 
+(3.107.0) Traces in colour leave out the soft edges between colours: a small colour that is only a blend of two others
+(the anti-aliasing round a shape) is not given a shape of its own, so asking for more colours than a picture has no
+longer leaves pale rings round the shapes.
+
+### ✨ Vector From Words - an editable vector drawing from a description (3.107.0)
+
+**Layer ▸ ✨ Vector From Words…** makes vector shapes from words, all on this computer: the image style picked in the
+prompt docker draws a picture, and Trace Picture turns it into shapes.
+
+1. Write what to draw - "a fox head for a coffee shop", "a mountain road", "a cat sitting".
+2. Pick the **Kind** - it adds the right words for the image model and picks how the picture is traced:
+   - **Logo**, **Icon**, **Illustration**: flat colours on a plain white background, traced in colour (6, 5 and 12
+     colours; set **Colours** to change it). The white background is left out.
+   - **Line drawing**: black lines on white, traced as single strokes down each line (Centreline).
+   - **Silhouette**: one solid black shape (Outline).
+3. **Shape**: square, wide or tall. **How many**: 1 to 4 pictures at once.
+4. **Keep the picture** puts the drawn picture under the shapes, hidden - turn it on to compare, or to trace it again
+   another way with Trace Picture.
+5. **✨ Draw & trace** (Ctrl+Enter). The busy pill shows while the image model works (the job is also in the queue).
+   **Stop** cancels it.
+
+With more than one picture, the dialog shows them: click one to trace it, or **▦ All** to trace every one side by side.
+The shapes arrive in a group named **✨** and the words, fitted on the page and centred. With no page open, a white page
+the size of the picture is made for it. Everything is one undo step, and the shapes are ordinary vectors to recolour
+and reshape.
+
+Tips: a style made for flat art or logos gives the cleanest shapes. Photographic styles work too, but trace into many
+small pieces - use fewer Colours, or Silhouette. If the picture fails (no style picked, the image model not running),
+the dialog says why and nothing is added.
+
 ## Laser panel: toolpaths and G-code (2.803.0)
 
 The image editor can make a laser cutter / engraver job from the picture's layers. **Window ▸ Laser** opens the panel:
