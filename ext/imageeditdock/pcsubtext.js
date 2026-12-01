@@ -12,6 +12,11 @@
  *   mode "hang"  the same way as the text, its letters hanging on the far side (under an arch, still upright)
  *   start        where it begins (% of the path in its own reading direction; on a circle the angle: 50 % = the bottom)
  *   gap          how far from the path (px), on top of the room the main text's own letters take on that side
+ * 3.75.0 (Tim: "when subtext is assigned middle, left or right alignment, the start point will be the start point of the main
+ * text and end point will be the end point of the main text. reposition the subtext as the main text changes. for absolute
+ * position use a slider"): align left | center | right = lined up with the MAIN text's start / middle / end (path.rel - pctext
+ * pathPlaces works it out from where the main text is, every time); "abs" = at start % (a Position slider). angle / twist =
+ * the subtext's own (pctext turnLetter). E.ui.slider / bindSlider: a live slider row (liveSet, one undo step on let go).
  * Properties panel ▸ ▾ Subtext (a text on a path picked): Text, Font + Style, Size, Colour, Start %, Align, Reads, Gap,
  * ✕ Remove. pctext.js draws it (drawFace), boxes it (box) and hits it (hit) through subText(t).
  * Pure (Node: scripts/test-ie36700.js): clean(s, t), on(t), defaults(t), subText(t).
@@ -19,7 +24,9 @@
 (function (root) {
   "use strict";
   const MODES = [["flip", "Round the other way"], ["hang", "Hanging, the same way"]];
-  const ALIGNS = [["left", "Start"], ["center", "Centre"], ["right", "End"]];
+  // 3.75.0: Start / Middle / End = lined up with the MAIN text's own start, middle, end on the path (it follows the main
+  // text); Absolute = at the Start slider's place on the path
+  const ALIGNS = [["left", "Start of the text"], ["center", "Middle of the text"], ["right", "End of the text"], ["abs", "Absolute position"]];
   const STYLES = [["r", "Regular", 400, false], ["b", "Bold", 700, false], ["i", "Italic", 400, true], ["bi", "Bold Italic", 700, true]];
   const num = (v, lo, hi, d) => { const x = Number(v); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; };
   const isCircle = (t) => !!(t && t.path && t.path.kind === "circle");
@@ -27,7 +34,7 @@
   function defaults(t) {
     const c = isCircle(t), sz = +(t && t.size) || 48;
     return { str: "", font: (t && t.font) || "Arial", weight: +(t && t.weight) || 400, italic: !!(t && t.italic), size: Math.max(4, Math.round(sz * 0.8)),
-      color: (t && t.color) || "#000000", start: c ? 50 : 0, align: c ? "center" : "left", mode: c ? "flip" : "hang", gap: Math.round(sz * 0.12) };
+      color: (t && t.color) || "#000000", start: c ? 50 : 0, align: c ? "abs" : "center", mode: c ? "flip" : "hang", gap: Math.round(sz * 0.12), angle: 0, twist: 0 };
   }
   /** t.sub made safe (missing values from defaults(t)) */
   function clean(s, t) {
@@ -37,6 +44,7 @@
       size: num(o.size, 1, 2000, d.size), color: /^#[0-9a-f]{6}$/i.test(String(o.color)) ? String(o.color) : d.color,
       start: num(o.start, -100, 200, d.start), align: ALIGNS.some(([v]) => v === o.align) ? o.align : d.align,
       mode: MODES.some(([v]) => v === o.mode) ? o.mode : d.mode, gap: num(o.gap, -500, 2000, d.gap),
+      angle: num(o.angle, -180, 180, 0), twist: num(o.twist, -720, 720, 0),
     };
   }
   /** does t draw a subtext? (on a path, words in it) */
@@ -51,13 +59,14 @@
   function subText(t) {
     if (!on(t)) return null;
     const s = clean(t.sub, t), p = t.path, c = isCircle(t), reach = mainReach(t);
-    const path = Object.assign({}, p, { pat: null });
+    const path = Object.assign({}, p, { pat: null, angle: s.angle, twist: s.twist, rel: null });
     if (s.mode === "flip") { path.flip = !p.flip; path.align = "baseline"; path.lift = s.gap + reach; }
     else { path.align = "ascender"; path.lift = -(s.gap + reach); }
-    if (c) path.start = (+p.start || 0) + s.start * 3.6; else path.offset = s.start;
+    if (s.align === "abs") { if (c) path.start = (+p.start || 0) + s.start * 3.6; else path.offset = s.start; }
+    else path.rel = { align: s.align, main: t };           // pctext.js pathPlaces lines it up with the main text
     const q = Object.assign({}, t, {
       str: s.str.replace(/\n/g, " "), font: s.font, weight: s.weight, italic: s.italic, size: s.size, color: s.color,
-      align: c ? "center" : s.align, path, sub: null, warp: null, env: null, vertical: false, underline: false, strike: false,
+      align: c ? "center" : s.align === "abs" ? "left" : s.align, path, sub: null, warp: null, env: null, vertical: false, underline: false, strike: false,
     });
     if (s.font !== t.font) delete q.axes;
     if (s.font !== t.font || s.weight !== (+t.weight || 400)) delete q.ot;
@@ -72,6 +81,19 @@
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     let openWanted = null;                          // the section folded / unfolded by hand (kept while picking other texts)
     const onPath = (A) => !!(A && A.type === "text" && A.text && A.text.path && (A.text.path.kind === "curve" || A.text.path.kind === "circle"));
+    /** 3.75.0: a slider row (live while dragging - one undo step when let go) - html; bindSlider wires it */
+    function slider(id, label, v, lo, hi, step, unit, tip) {
+      const val = Math.round((+v || 0) * 100) / 100;
+      return `<div class="kxrow" title="${esc(tip || "")}"><span style="min-width:52px">${esc(label)}</span><input type="range" id="${id}" min="${lo}" max="${hi}" step="${step}" value="${val}" style="flex:1;min-width:90px"><span id="${id}V" style="min-width:42px;text-align:right">${val}${unit}</span></div>`;
+    }
+    function bindSlider(A, id, label, apply) {
+      const el = doc.getElementById(id); if (!el) return;
+      const lab = doc.getElementById(id + "V"), unit = lab ? lab.textContent.replace(/^[-\d.]+/, "") : "";
+      el.oninput = () => { const v = +el.value; if (lab) lab.textContent = v + unit; E.liveSet(A, (x) => apply(x, v)); };
+      el.onchange = () => { E.commitLive(label); };
+      el.ondblclick = () => { const v = Math.max(+el.min, Math.min(+el.max, 0)); el.value = v; el.oninput(); el.onchange(); };   // a double-click = 0
+    }
+    E.ui.slider = slider; E.ui.bindSlider = bindSlider;
     function set(A, label, patch) {
       E.setLayer(A, label, (x) => { x.text.sub = Object.assign(clean(x.text.sub, x.text), patch); });
       if (E.ui.props) E.ui.props();
@@ -91,8 +113,10 @@
           <select id="ppSubS" title="The subtext's style">${STYLES.map(([v, l]) => `<option value="${v}"${v === style ? " selected" : ""}>${l}</option>`).join("")}</select></div>
         <div class="kxrow"><span>Size</span>${n("ppSubZ", s.size, 1, 2000, 56, "The subtext's size (px)")}<span>px</span>
           <input type="color" id="ppSubC" value="${esc(s.color)}" title="The subtext's colour"></div>
-        <div class="kxrow"><span title="Where the subtext begins: % of the path, counted in its own reading direction (on a circle: 0 = the top, 50 = the bottom)">Start</span>${n("ppSubA", s.start, -100, 200, 56, "Start (%)")}<span>%</span>
-          ${isCircle(t) ? "" : `<select id="ppSubL" title="The subtext's alignment at its start point">${ALIGNS.map(([v, l]) => `<option value="${v}"${v === s.align ? " selected" : ""}>${l}</option>`).join("")}</select>`}</div>
+        <div class="kxrow"><span title="Start / Middle / End: lined up with the main text's own start, middle or end on the path (it follows the main text). Absolute: at a place of its own on the path">Align</span><select id="ppSubL">${ALIGNS.map(([v, l]) => `<option value="${v}"${v === s.align ? " selected" : ""}>${l}</option>`).join("")}</select></div>
+        ${s.align === "abs" ? slider("ppSubA", "Position", s.start, 0, 100, 0.5, "%", "Where the subtext begins: % of the path in its own reading direction (on a circle: 0 = the top, 50 = the bottom)") : ""}
+        ${slider("ppSubAn", "Angle", s.angle, -180, 180, 1, "°", "Each subtext letter turned on its spot")}
+        ${slider("ppSubTw", "Twist", s.twist, -720, 720, 1, "°", "The subtext's letters turned round the path's direction - 0 at the first letter, this much at the last")}
         <div class="kxrow"><span>Reads</span><select id="ppSubM" title="Round the other way: its letters on the far side reading back along the path (a badge's bottom line). Hanging: the same way as the text, hanging on the far side">${MODES.map(([v, l]) => `<option value="${v}"${v === s.mode ? " selected" : ""}>${l}</option>`).join("")}</select>
           <span title="How far from the path (px)">Gap</span>${n("ppSubG", s.gap, -500, 2000, 48, "Gap from the path (px)")}</div>
         <div class="kxrow"><button class="ghost" id="ppSubX" title="Take the subtext off"${has ? "" : " disabled"}>✕ Remove subtext</button></div>`;
@@ -104,8 +128,10 @@
       $("ppSubS").onchange = () => { const st = STYLES.find(([v]) => v === $("ppSubS").value) || STYLES[0]; set(A, "subtext style", { weight: st[2], italic: st[3] }); };
       $("ppSubZ").onchange = () => set(A, "subtext size", { size: +$("ppSubZ").value });
       $("ppSubC").onchange = () => set(A, "subtext colour", { color: $("ppSubC").value });
-      $("ppSubA").onchange = () => set(A, "subtext start", { start: +$("ppSubA").value });
-      if ($("ppSubL")) $("ppSubL").onchange = () => set(A, "subtext align", { align: $("ppSubL").value });
+      bindSlider(A, "ppSubA", "subtext position", (x, v) => { x.text.sub = Object.assign(clean(x.text.sub, x.text), { start: v }); });
+      bindSlider(A, "ppSubAn", "subtext angle", (x, v) => { x.text.sub = Object.assign(clean(x.text.sub, x.text), { angle: v }); });
+      bindSlider(A, "ppSubTw", "subtext twist", (x, v) => { x.text.sub = Object.assign(clean(x.text.sub, x.text), { twist: v }); });
+      $("ppSubL").onchange = () => set(A, "subtext align", { align: $("ppSubL").value });
       $("ppSubM").onchange = () => set(A, "subtext reads", { mode: $("ppSubM").value });
       $("ppSubG").onchange = () => set(A, "subtext gap", { gap: +$("ppSubG").value });
       $("ppSubX").onclick = () => { E.setLayer(A, "subtext off", (x) => { delete x.text.sub; }); if (E.ui.props) E.ui.props(); };

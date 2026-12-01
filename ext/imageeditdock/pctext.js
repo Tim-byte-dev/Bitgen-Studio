@@ -147,10 +147,62 @@
     const rev = !!p.flip !== !!p.mirror;
     if (p.kind === "circle") { const poly = circlePoly(t.x, t.y, p.r || 120, p.start || 0, p.side, 240); return rev ? poly.reverse() : poly; }
     if (p.kind === "curve" && Array.isArray(p.pts) && p.pts.length >= 2) {
-      const poly = catmull(p.pts.map((q) => [t.x + q[0], t.y + q[1]]), 16);
+      const abs = p.pts.map((q) => [t.x + q[0], t.y + q[1]]);
+      // 3.75.0: a path's own Bézier NODES (↝ Add Text to Path keeps the original path's anchors + handles, bez = the
+      // handles relative to each anchor) - else a smooth line through the points (the Type on a Path tool's clicks)
+      const poly = bezOk(p) ? bezSamples(abs, p.bez, !!p.closed).map((q) => [q[0], q[1]]) : catmull(abs, 16);
       return rev ? poly.reverse() : poly;
     }
     return null;
+  }
+  /** 3.75.0: a letter's 2 x 2 transform m [a, b, c, d] turned: Angle (°, on its spot - its own plane) then Twist (°, round
+   *  the path's direction: the part across the path shrinks by cos, turned over past 90°) */
+  function turnLetter(m, angDeg, twDeg) {
+    const th = (+angDeg || 0) * Math.PI / 180, ph = (+twDeg || 0) * Math.PI / 180, ct = Math.cos(th), st = Math.sin(th), cp = Math.cos(ph);
+    const X = [m[0], m[1]], Y = [m[2], m[3]], lx = Math.hypot(X[0], X[1]) || 1, T = [X[0] / lx, X[1] / lx];
+    let N = [-T[1], T[0]]; if (N[0] * Y[0] + N[1] * Y[1] < 0) N = [-N[0], -N[1]];
+    const tw = (v) => { const a = v[0] * T[0] + v[1] * T[1], b = (v[0] * N[0] + v[1] * N[1]) * cp; return [a * T[0] + b * N[0], a * T[1] + b * N[1]]; };
+    const x = tw([ct * X[0] + st * Y[0], ct * X[1] + st * Y[1]]), y = tw([-st * X[0] + ct * Y[0], -st * X[1] + ct * Y[1]]);
+    return [x[0], x[1], y[0], y[1]];
+  }
+  /** 3.75.0: does a curve carry Bézier handles for each of its points? */
+  const bezOk = (p) => !!(p && Array.isArray(p.bez) && Array.isArray(p.pts) && p.bez.length === p.pts.length && p.pts.length >= 2);
+  /** 3.75.0: a Bézier path through the anchors abs [[x, y]] with handles bez [{ix, iy, ox, oy}] (relative to each anchor)
+   *  as points [[x, y, seg, u]] (seg = the segment from anchor seg, u = 0..1 along it); closed adds last -> first */
+  function bezSamples(abs, bez, closed) {
+    const n = abs.length, out = [[abs[0][0], abs[0][1], 0, 0]], segs = closed ? n : n - 1;
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % n, a = abs[i], b = abs[j], h0 = bez[i] || {}, h1 = bez[j] || {};
+      const c1 = [a[0] + (+h0.ox || 0), a[1] + (+h0.oy || 0)], c2 = [b[0] + (+h1.ix || 0), b[1] + (+h1.iy || 0)];
+      const len = Math.hypot(c1[0] - a[0], c1[1] - a[1]) + Math.hypot(c2[0] - c1[0], c2[1] - c1[1]) + Math.hypot(b[0] - c2[0], b[1] - c2[1]);
+      const k = Math.max(2, Math.min(96, Math.ceil(len / 4)));
+      for (let s = 1; s <= k; s++) {
+        const u = s / k, v = 1 - u, w0 = v * v * v, w1 = 3 * v * v * u, w2 = 3 * v * u * u, w3 = u * u * u;
+        out.push([w0 * a[0] + w1 * c1[0] + w2 * c2[0] + w3 * b[0], w0 * a[1] + w1 * c1[1] + w2 * c2[1] + w3 * b[1], s === k ? i + 1 : i, s === k ? 0 : u]);
+      }
+    }
+    return out;
+  }
+  /** 3.75.0: a node put in a curve's segment seg at u (0..1) - the shape kept (a Bézier split in two; a smooth line: the
+   *  point on it); the depths (d3.z) get the depth there. Changes p in place, -> the new node's index */
+  function insertNode(p, seg, u, at) {
+    const n = p.pts.length, j = (seg + 1) % n, k = seg + 1;
+    if (bezOk(p)) {
+      const a = p.pts[seg], b = p.pts[j], h0 = p.bez[seg], h1 = p.bez[j];
+      const P0 = a, P1 = [a[0] + (+h0.ox || 0), a[1] + (+h0.oy || 0)], P2 = [b[0] + (+h1.ix || 0), b[1] + (+h1.iy || 0)], P3 = b;
+      const L = (p, q) => [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u];
+      const A = L(P0, P1), B = L(P1, P2), C = L(P2, P3), D2 = L(A, B), E2 = L(B, C), M = L(D2, E2);
+      const r = (v) => Math.round(v * 100) / 100;
+      p.bez[seg] = Object.assign({}, h0, { ox: r(A[0] - P0[0]), oy: r(A[1] - P0[1]) });
+      p.bez[j] = Object.assign({}, h1, { ix: r(C[0] - P3[0]), iy: r(C[1] - P3[1]) });
+      p.pts.splice(k, 0, [r(M[0]), r(M[1])]);
+      p.bez.splice(k, 0, { ix: r(D2[0] - M[0]), iy: r(D2[1] - M[1]), ox: r(E2[0] - M[0]), oy: r(E2[1] - M[1]) });
+    } else p.pts.splice(k, 0, [Math.round(at[0] * 100) / 100, Math.round(at[1] * 100) / 100]);
+    if (p.d3 && Array.isArray(p.d3.z)) {
+      const z = p.d3.z.slice(); while (z.length < n) z.push(0);
+      const za = +z[seg] || 0, zb = +z[j] || 0; z.splice(k, 0, Math.round((at && isFinite(at[2]) ? +at[2] : za + (zb - za) * u) * 10) / 10); p.d3.z = z;
+    }
+    return k;
   }
   /** Ramer-Douglas-Peucker: a hand-drawn line down to its corners (eps px), at most `max` points */
   function simplify(pts, eps, max) {
@@ -185,6 +237,7 @@
   function scalePath(t, kx, ky) {
     const p = t.path; if (!p) return;
     if (p.kind === "curve" && Array.isArray(p.pts)) p.pts = p.pts.map((q) => [q[0] * kx, q[1] * ky]);
+    if (p.kind === "curve" && Array.isArray(p.bez)) p.bez = p.bez.map((h) => ({ ix: (+h.ix || 0) * kx, iy: (+h.iy || 0) * ky, ox: (+h.ox || 0) * kx, oy: (+h.oy || 0) * ky }));
     if (p.kind === "circle") p.r = (p.r || 120) * Math.min(kx, ky);
   }
 
@@ -220,16 +273,37 @@
     const poly = polyOf(t); if (!poly) return null;
     const tab = arcTable(poly), m = measurer(t, g), chars = Array.from(strOf(t).replace(/\n/g, " "));
     const widths = chars.map((c) => m(c)); m.done();
-    const circle = t.path.kind === "circle", mir = !!t.path.mirror;
+    const circle = t.path.kind === "circle", mir = !!t.path.mirror, rev = !!t.path.flip !== mir, W = widths.reduce((a, w) => a + w, 0);
+    // 3.75.0: a SUBTEXT lined up with the main text (pcsubtext.js path.rel = {align, main}): Start / Middle / End = the main
+    // text's own start, middle, end on the path (worked out from where the main text is now - it follows it); span = where
+    // this text runs, as fractions of the path from its drawn start (a, b), for its subtext
+    let relOff = null, relAlign = null;
+    const rel = t.path.rel;
+    if (rel && rel.main) {
+      const mp = pathPlaces(rel.main, g);
+      if (mp && mp.span) {
+        let fa = mp.span.a, fb = mp.span.b; if (rev) { const x = fa; fa = 1 - fb; fb = 1 - x; }
+        relAlign = rel.align === "left" || rel.align === "right" ? rel.align : "center";
+        relOff = (relAlign === "left" ? fa : relAlign === "right" ? fb : (fa + fb) / 2) * 100;
+      }
+    }
+    const spanOf = (s0, T) => { if (!(T > 0)) return null; let a = s0 / T, b = (s0 + W) / T; if (rev) { const x = a; a = 1 - b; b = 1 - x; } return { a, b }; };
+    const turnAll = (places) => {        // 3.75.0: Angle (each letter turned on its spot) + Twist (round the path's direction, 0 -> twist)
+      const ang = +t.path.angle || 0, tw = +t.path.twist || 0; if (!ang && !tw) return;
+      const n = chars.length;
+      for (const p of places) if (p.m) p.m = turnLetter(p.m, ang, n > 1 ? tw * ((p.i % n) / (n - 1)) : tw);
+    };
     // 3.70.0: a 3D PATH (pcpath3d.js - t.path.d3): the letters on the path lifted into 3D, turned and seen in perspective
     const P3 = root.PCPath3D || (typeof require === "function" ? (() => { try { return require("./pcpath3d.js"); } catch (e) { return null; } })() : null);
     if (t.path.d3 && t.path.d3.on && P3) {
-      const r = P3.places(t, poly, widths, { offset: circle ? 0 : +t.path.offset || 0, align: circle ? "center" : t.align, closed: circle, size: t.size });
-      return { places: r.places, chars, tab, mid: r.mid, eff: "rainbow", dy: alignShift(t.path.align, t.size) - (+t.path.lift || 0), d3: true };
+      const r = P3.places(t, poly, widths, { offset: relOff != null ? relOff : circle ? 0 : +t.path.offset || 0, align: relAlign || (circle ? "center" : t.align), closed: circle, size: t.size, angle: +t.path.angle || 0, twist: +t.path.twist || 0 });
+      return { places: r.places, chars, tab, mid: r.mid, eff: "rainbow", dy: alignShift(t.path.align, t.size) - (+t.path.lift || 0), d3: true, span: spanOf(r.s0, r.T) };
     }
     // 3.47.0: mirrored = the same stretch of the path from the other end: the start % and left / right swap
     const mo = (o) => (mir && !circle ? 100 - (+o || 0) : +o || 0), ma = (a) => (!mir ? a : a === "left" || !a ? "right" : a === "right" ? "left" : a);
-    let places = layoutPath(widths, tab, { offset: circle ? 0 : mo(t.path.offset), align: circle ? "center" : ma(t.align), closed: circle });
+    const off0 = relOff != null ? relOff : circle ? 0 : mo(t.path.offset), al0 = relAlign || (circle ? "center" : ma(t.align));
+    let places = layoutPath(widths, tab, { offset: off0, align: al0, closed: circle });
+    const span = spanOf(off0 / 100 * tab.total - (al0 === "center" ? W / 2 : al0 === "right" ? W : 0), tab.total);
     // 3.25.0: the text as a PATTERN along its path (pconpath.js - Number, From / To %, Size first -> last): copy k starts at
     // From + (To - From) k / (n - 1) %, its letters k-sized; the copies' letters follow one another in `chars`
     const pat = circle ? null : patOf(t.path);
@@ -251,7 +325,8 @@
       p.m = effectMatrix(eff, p.a, p.x, p.y, mid.x, mid.y); if (p.k && p.k !== 1) p.m = p.m.map((v) => v * p.k);
       if (mir) p.m = [p.m[0], p.m[1], -p.m[2], -p.m[3]];      // 3.47.0: turned over (the letter's own y flipped): the path's side kept, the text mirrored
     }
-    return { places, chars: allChars, tab, mid, eff, dy };
+    turnAll(places);
+    return { places, chars: allChars, tab, mid, eff, dy, span };
   }
   /** the box a text covers in picture px (path, warp, vertical, 3D included) */
   function box(t, g) {
@@ -529,7 +604,7 @@
       const line = (pts, dash) => { if (pts.length < 2) return; g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
         g.lineWidth = 1.5 * px; g.setLineDash([]); g.strokeStyle = "#000"; g.stroke(); g.strokeStyle = "#fff"; g.setLineDash(dash ? [4 * px, 4 * px] : []); g.stroke(); g.setLineDash([]); };
       const dots = (pts) => { for (const [x, y] of pts) { g.fillStyle = "#fff"; g.fillRect(x - 3.5 * px, y - 3.5 * px, 7 * px, 7 * px); g.strokeStyle = "#000"; g.lineWidth = px; g.strokeRect(x - 3.5 * px, y - 3.5 * px, 7 * px, 7 * px); } };
-      if (L) { const abs = L.text.path.pts.map((q) => [L.text.x + q[0], L.text.y + q[1]]); line(catmull(abs, 12), true); dots(abs); }
+      if (L) { const abs = L.text.path.pts.map((q) => [L.text.x + q[0], L.text.y + q[1]]); line(bezOk(L.text.path) ? polyOf(Object.assign({}, L.text, { path: Object.assign({}, L.text.path, { flip: false, mirror: false }) })) : catmull(abs, 12), true); dots(abs); }   // 3.75.0: a path's own Bézier nodes
       if (draft) { line(draft.free ? draft.pts : catmull(draft.pts, 12), false); if (!draft.free) dots(draft.pts); }
     });
 
@@ -607,7 +682,7 @@
     void store; void $;
   }
 
-  const api = { envOn, WARPS, warpColumn, warpExtent, catmull, circlePoly, arcTable, pointAt, layoutPath, polyOf, simplify, extrudeSteps, wants, scalePath, PATH_EFFECTS, PATH_ALIGNS, effectMatrix, alignShift, effectOf,
+  const api = { bezOk, bezSamples, insertNode, turnLetter, envOn, WARPS, warpColumn, warpExtent, catmull, circlePoly, arcTable, pointAt, layoutPath, polyOf, simplify, extrudeSteps, wants, scalePath, PATH_EFFECTS, PATH_ALIGNS, effectMatrix, alignShift, effectOf,
     box, straightBox, draw, install, darker, hit, patOf, pathPlaces };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCText = api;

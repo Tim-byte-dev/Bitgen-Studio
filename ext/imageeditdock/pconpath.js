@@ -88,13 +88,20 @@
     /** put the layer on the path: a text's letters follow it; a layer becomes a pattern of it along it */
     function attach(L, c, hx, hy, mode) {
       if (L.type === "text" && mode !== "layer") {
-        // the sub-path clicked (the nearest), its points relative to the text's x / y, kept to <= 160 points
-        let best = c.polys[0], bd = Infinity;
-        for (const p of c.polys) { const q = R().project([p], hx, hy); if (q && q.d < bd) { bd = q.d; best = p; } }
-        const pts = TX().simplify(best.pts, 0.4, 160);
+        // the sub-path clicked (the nearest). 3.75.0: its own NODES (anchors + Bézier handles) - only the nodes the path
+        // has (a path with no anchors to read: its points, kept to <= 160)
+        let best = c.polys[0], bd = Infinity, bi = 0;
+        c.polys.forEach((p, i) => { const q = R().project([p], hx, hy); if (q && q.d < bd) { bd = q.d; best = p; bi = i; } });
+        const path = E.repeat && E.repeat.pathOf ? E.repeat.pathOf(c.ref) : null, P = root.PCPath;
+        const subs = path && P ? (path.subs || []).filter((sb) => sb && sb.pts && sb.pts.length && P.flatten(sb, 0.3).length >= 2) : [];
+        const sb = subs[bi] && subs[bi].pts.length >= 2 ? subs[bi] : null;
+        const pts = sb ? sb.pts.map((q) => [q.x, q.y]) : TX().simplify(best.pts, 0.4, 160);
+        const r2 = (v) => Math.round(v * 100) / 100;
+        const bez = sb ? sb.pts.map((q) => ({ ix: r2((isFinite(q.ix) ? q.ix : q.x) - q.x), iy: r2((isFinite(q.iy) ? q.iy : q.y) - q.y), ox: r2((isFinite(q.ox) ? q.ox : q.x) - q.x), oy: r2((isFinite(q.oy) ? q.oy : q.y) - q.y) })) : null;
         E.setLayer(L, "↝ text on the path", (x) => {
           const t = x.text, was = t.path ? null : { align: t.align };
-          t.path = { kind: "curve", pts: pts.map((q) => [q[0] - t.x, q[1] - t.y]), offset: 0, flip: false, effect: "rainbow", align: "baseline", src: Object.assign({}, c.ref), pat: { count: 1, end: 100, scale0: 100, scale1: 100 } };
+          t.path = { kind: "curve", pts: pts.map((q) => [r2(q[0] - t.x), r2(q[1] - t.y)]), offset: 0, flip: false, effect: "rainbow", align: "baseline", src: Object.assign({}, c.ref), pat: { count: 1, end: 100, scale0: 100, scale1: 100 } };
+          if (bez) { t.path.bez = bez; if (sb.closed) t.path.closed = true; }
           if (was) t.path.was = was;
           t.align = "left";
         });
@@ -127,8 +134,12 @@
           <div class="kxrow"><span title="The first copy's size and the last one's">Size</span>${n("ppOpS0", q.scale0, 1, 1000)}<span>% →</span>${n("ppOpS1", q.scale1, 1, 1000)}<span>%</span>
             <button class="ghost" id="ppOpOff" title="Take the text off the path (straight again)">✕ Off the path</button></div>
           <div class="kxrow"><label title="The text on the other side of the path (it reads the other way round)"><input type="checkbox" id="ppOpFlip"${p.flip ? " checked" : ""}> Other side of the path</label>
-            <label title="3.47.0: the text stays on its side of the path, mirrored (reads back to front, like a reflection)"><input type="checkbox" id="ppOpMir"${p.mirror ? " checked" : ""}> Mirror</label></div>`;
+            <label title="3.47.0: the text stays on its side of the path, mirrored (reads back to front, like a reflection)"><input type="checkbox" id="ppOpMir"${p.mirror ? " checked" : ""}> Mirror</label></div>`
+          + (E.ui.slider ? E.ui.slider("ppOpAn", "Angle", p.angle || 0, -180, 180, 1, "°", "3.75.0: each letter of the text turned on its spot (double-click = 0)")
+            + E.ui.slider("ppOpTw", "Twist", p.twist || 0, -720, 720, 1, "°", "3.75.0: the letters turned round the path's direction - 0 at the first letter, this much at the last (double-click = 0)") : "")
+          + (TX().bezOk && TX().bezOk(p) ? `<div class="kxrow" style="color:var(--pc-dim);font-size:11px">${p.pts.length} nodes from the path - 🧊 Orbit: double-click the path to add one</div>` : "");
         box.appendChild(row);
+        if (E.ui.bindSlider) { E.ui.bindSlider(A, "ppOpAn", "path text: angle", (x, v) => { x.text.path.angle = v; }); E.ui.bindSlider(A, "ppOpTw", "path text: twist", (x, v) => { x.text.path.twist = v; }); }
         const apply = () => E.setLayer(A, "↝ text on the path", (x) => {
           const t = x.text.path; t.offset = Math.max(-100, Math.min(100, +$("ppOpA").value || 0));
           t.pat = { count: Math.max(1, Math.min(200, Math.round(+$("ppOpN").value || 1))), end: Math.max(-100, Math.min(100, +$("ppOpB").value || 0)), scale0: Math.max(1, +$("ppOpS0").value || 100), scale1: Math.max(1, +$("ppOpS1").value || 100) };

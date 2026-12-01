@@ -1491,6 +1491,13 @@ The Pattern properties (the picture shows the result while you change them):
 5. **Properties ▸ ↝ On the path** - the pattern properties:
    - a text: **Number** (how many times it runs along the path), **From / To %** (where the first and the last copy start),
      **Size** first → last %, **⇅ Flip**, **✕ Off the path** (straight again).
+     3.75.0: **Angle** - each letter turned on its spot (0 = as it sits on the path); **Twist** - the letters turned round
+     the path's direction, 0° at the first letter building to the value at the last, like a twisted ribbon (90° = the last
+     letter seen edge-on, 180° = upside down). Both are sliders: the text changes while you drag, one undo step when you let
+     go, a double-click puts it back to 0. The subtext has its own pair.
+     3.75.0: a text put on a Pen path keeps **the path's own nodes** (its anchors and their handles) - the same curve, and
+     only those nodes in 🧊 Orbit the Path (the section says how many). **Double-click the path in the orbit view to add a
+     node** there (the curve keeps its shape; the new node gets the depth the path had there).
    - a layer: **Type** (Path - upright, To path - turned, Rectangular, Circular), **Number**, **From / To %**, **Turn**,
      **Size** first → last %, **⚙ All settings…** (the full 🔁 Pattern dialog).
 
@@ -10960,9 +10967,12 @@ line of words on the other side of the same path - the bottom line of a round ba
 - Pick the text, then **Properties ▸ ▾ Subtext** (click the heading to open it): type the words in the box (Enter or
   leaving the box puts them on the path).
 - **Font** and **Style** (Regular, Bold, Italic, Bold Italic), **Size** and **Colour** are the subtext's own.
-- **Start (%)**: where it begins along the path, counted in its own reading direction. On a circle it is where its
-  middle sits: 0 = the top, 50 = the bottom (the default). On a curve, **Align** (Start / Centre / End) says whether it
-  begins, is centred or ends there.
+- **Align** (3.75.0): **Start of the text**, **Middle of the text** or **End of the text** line the subtext up with the
+  main text itself - it begins where the main text begins, is centred under its middle, or ends where it ends - and it
+  follows the main text when you slide or change it (the default on a curve: the middle). **Absolute position** puts it
+  at a place of its own: the **Position** slider (% of the path, counted in its own reading direction; on a circle it is
+  where its middle sits - 0 = the top, 50 = the bottom, the default for circles).
+- **Angle** and **Twist** sliders (3.75.0) are the subtext's own - see the text's below.
 - **Reads**: **Round the other way** - its letters on the far side reading back along the path (on a circle the bottom
   line reads the right way up; the default for circles); **Hanging, the same way** - it reads the same way as the text
   with its letters hanging on the far side (under an arch, still upright; the default for curves).

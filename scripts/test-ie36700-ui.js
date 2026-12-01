@@ -54,7 +54,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.screenshot({ path: "/tmp/ie36700-badge.png", clip: { x: 0, y: 0, width: 1700, height: 1000 } });
 
     /* each setting */
-    const setv = (id, v) => ev(([id, v]) => { const e = document.getElementById(id); e.value = String(v); e.dispatchEvent(new Event("change")); }, [id, v]);
+    const setv = (id, v) => ev(([id, v]) => { const e = document.getElementById(id); e.value = String(v); if (e.type === "range") e.dispatchEvent(new Event("input")); e.dispatchEvent(new Event("change")); }, [id, v]);
     const sig = () => ev(() => { const L = window.imageEditorInstance.E.layer(), d = L.canvas.getContext("2d").getImageData(0, 0, 700, 700).data; let h = 0, n = 0; for (let i = 3; i < d.length; i += 4) { h = (h * 31 + d[i]) >>> 0; if (d[i] > 100) n++; } return { h, n }; });
     let a = await sig(), changed = [];
     for (const [id, v] of [["ppSubS", "b"], ["ppSubZ", 52], ["ppSubC", "#ff0000"], ["ppSubA", 30], ["ppSubG", 30], ["ppSubF", "Arial"]]) {
@@ -78,7 +78,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => { document.getElementById("ppSub").open = true; const i = document.getElementById("ppSubT"); i.value = "and under it"; i.dispatchEvent(new Event("change")); });
     await p.waitForTimeout(250);
     const s3 = await st(), below1 = await ink(200, 160, 300, 100);
-    check("an arch: the subtext hangs UNDER it, the same way (Hanging is an open path's default), from its start", s3.sub.mode === "hang" && s3.sub.start === 0 && s3.sub.align === "left" && below1 > below0 + 200, { sub: s3.sub, below0, below1, above0 });
+    check("an arch: the subtext hangs UNDER it, the same way (Hanging is an open path's default), under the middle of the text (3.75.0)", s3.sub.mode === "hang" && s3.sub.start === 0 && s3.sub.align === "center" && below1 > below0 + 200, { sub: s3.sub, below0, below1, above0 });
     const hangUp = await ink(230, 160, 120, 60);
     await setv("ppSubM", "flip"); await p.waitForTimeout(200);
     const s4 = await st();

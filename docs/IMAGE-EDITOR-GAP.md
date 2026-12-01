@@ -57,6 +57,8 @@ dragging. **Update (3.72.0):** Round 4 begun - item 14 Scripts (File ▸ 📜 Sc
 **Update (3.73.0):** (Tim's ask) the 3D path's orbit view - right-click ▸ 🧊 Orbit the Path: one view, a clickable view
 cube, points moved in the plane you look at, the other layers shown or hidden.
 **Update (3.74.0):** Round 4 item 15 - Variables and Data Sets (Image ▸ Variables; File ▸ Data Sets as Files). Left: item 16 Match Font.
+**Update (3.75.0):** (Tim's ask) text on a path: the subtext lined up with the main text, Angle / Twist sliders, the Pen
+path's own nodes (double-click adds one).
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.

@@ -44,6 +44,8 @@
   }
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const crossV = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  /** v turned by ph radians round the unit axis k (Rodrigues) */
+  const spin = (v, k, ph) => { const c = Math.cos(ph), sn = Math.sin(ph), d = (k[0] * v[0] + k[1] * v[1] + k[2] * v[2]) * (1 - c), x = crossV(k, v); return [v[0] * c + x[0] * sn + k[0] * d, v[1] * c + x[1] * sn + k[1] * d, v[2] * c + x[2] * sn + k[2] * d]; };
   const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   /** the path in 3D round its own middle: [{p: [x, y, z], nrm: [x, y, z] (outward / towards the viewer)}] (y down, z towards
    *  the viewer); poly = the 2D path (picture px), mid its middle */
@@ -92,9 +94,18 @@
   function depthPoly(t) {
     const p = t && t.path, d = p && p.d3;
     if (!p || p.kind !== "curve" || !d || !Array.isArray(d.z) || !d.z.some((v) => +v) || !Array.isArray(p.pts) || p.pts.length < 2) return null;
-    const out = catmull3(p.pts.map((q, i) => [t.x + q[0], t.y + q[1], +d.z[i] || 0]), 16);
+    const TX = PT();
+    const out = TX && TX.bezOk(p) ? TX.bezSamples(p.pts.map((q) => [t.x + q[0], t.y + q[1]]), p.bez, !!p.closed).map((q) => [q[0], q[1], zAt(d.z, q[2], q[3], p.pts.length, !!p.closed)])
+      : catmull3(p.pts.map((q, i) => [t.x + q[0], t.y + q[1], +d.z[i] || 0]), 16);
     return !!p.flip !== !!p.mirror ? out.reverse() : out;
   }
+  /** 3.75.0: the depth between nodes: a smooth (Catmull-Rom) run through the nodes' depths - segment seg at u */
+  function zAt(z, seg, u, n, closed) {
+    const g = (i) => { const k = closed ? ((i % n) + n) % n : Math.max(0, Math.min(n - 1, i)); return +(z && z[k]) || 0; };
+    const a = g(seg - 1), b = g(seg), c = g(seg + 1), d = g(seg + 2), t2 = u * u, t3 = t2 * u;
+    return 0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+  }
+  const PT = () => root.PCText || (typeof require === "function" ? (() => { try { return require("./pctext.js"); } catch (e) { return null; } })() : null);
   /** the path with a point every `step` px (its own points kept) */
   function resample(poly, step) {
     const out = [poly[0]];
@@ -132,6 +143,7 @@
     const T = len[len.length - 1] || 1, total = widths.reduce((s, w) => s + w, 0), closed = !!op.closed && o.shape !== "helix";   // a spiral has two ends
     const anchor = (op.offset == null ? 0 : +op.offset) / 100 * T;
     let s = anchor - (op.align === "center" ? total / 2 : op.align === "right" ? total : 0);
+    const s0 = s, th = (+op.angle || 0) * Math.PI / 180, nL = widths.length;
     let ext = 0; for (const c of C) ext = Math.max(ext, Math.hypot(c.p[0], c.p[1], c.p[2]));
     const f = lensDist(o, Math.max(1, ext * 2));
     const at = (q) => {
@@ -150,7 +162,13 @@
       const up = stand ? k.nrm : norm(crossV(k.tan, k.nrm));          // the letter's up (canvas y is its down)
       let face = stand ? norm(crossV(k.tan, k.nrm)) : k.nrm;           // which way its face looks: standing - out from the middle
       if (stand && face[0] * k.p[0] + face[1] * k.p[1] + face[2] * k.p[2] < 0) face = [-face[0], -face[1], -face[2]];
-      const P = rotate(k.p, o), Tn = rotate(k.tan, o), U = rotate(up, o), N = rotate(face, o);
+      // 3.75.0: Angle - the letter turned on its spot (round its face's normal); Twist - round the path's direction, 0 at the
+      // first letter -> twist at the last (a ribbon)
+      let Xv = k.tan, Dv = [-up[0], -up[1], -up[2]];
+      if (th) { const c = Math.cos(th), sn = Math.sin(th); const X2 = [c * Xv[0] + sn * Dv[0], c * Xv[1] + sn * Dv[1], c * Xv[2] + sn * Dv[2]]; Dv = [-sn * Xv[0] + c * Dv[0], -sn * Xv[1] + c * Dv[1], -sn * Xv[2] + c * Dv[2]]; Xv = X2; }
+      const ph = (+op.twist || 0) * Math.PI / 180 * (nL > 1 ? i / (nL - 1) : 1);
+      if (ph) { Xv = spin(Xv, k.tan, ph); Dv = spin(Dv, k.tan, ph); face = spin(face, k.tan, ph); }
+      const P = rotate(k.p, o), Tn = rotate(Xv, o), U = rotate([-Dv[0], -Dv[1], -Dv[2]], o), N = rotate(face, o);
       const p0 = project(P, f), pa = project([P[0] + Tn[0] * h, P[1] + Tn[1] * h, P[2] + Tn[2] * h], f), pd = project([P[0] - U[0] * h, P[1] - U[1] * h, P[2] - U[2] * h], f);
       const m = [(pa[0] - p0[0]) / h, (pa[1] - p0[1]) / h, (pd[0] - p0[0]) / h, (pd[1] - p0[1]) / h];
       const facing = N[2] >= 0, far = zmax > zmin ? (zmax - P[2]) / (zmax - zmin) : 0;
@@ -159,7 +177,7 @@
       out.push({ i, x: mid.x + p0[0], y: mid.y + p0[1], a: Math.atan2(m[1], m[0]), w, m, on: on && alpha > 0.01, z: P[2], alpha: Math.max(0, Math.min(1, alpha)), facing });
       s += w;
     });
-    return { places: out, mid, f };
+    return { places: out, mid, f, T, s0 };
   }
   /** 3.71.0: where a curve path's control points are seen (picture px) - the canvas handles. poly = pctext.js polyOf(t) */
   function handles(t, poly) {
@@ -172,7 +190,40 @@
     return p.pts.map((q, i) => { const P = rotate([t.x + q[0] - mid.x, t.y + q[1] - mid.y, +z[i] || 0], o), s0 = project(P, f), base = project(rotate([t.x + q[0] - mid.x, t.y + q[1] - mid.y, 0], o), f);
       return { i, x: mid.x + s0[0], y: mid.y + s0[1], bx: mid.x + base[0], by: mid.y + base[1], z: +z[i] || 0 }; });
   }
-  const pure = { SHAPES, BACKS, clean, curve3d, rotate, project, lensDist, places, catmull3, depthPoly, handles };
+  /** 3.75.0: the place on a curve path nearest (x, y) as it is SEEN (t = the text with the view's turn / tilt; poly =
+   *  pctext.js polyOf(t)) -> {seg, u, at: [x, y, z] (relative to the text's x / y), d} | null (a spiral: its drawing is not
+   *  the path). For adding a node there (pctext.js insertNode). */
+  function segHit(t, poly, x, y) {
+    const o = clean(t.path && t.path.d3), p = t.path, TX = PT();
+    if (!p || p.kind !== "curve" || !Array.isArray(p.pts) || p.pts.length < 2 || !poly || !poly.length || o.shape === "helix") return null;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const q of poly) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    const mid = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, dp = o.shape === "tilt" ? depthPoly(t) : null, C = curve3d(dp || poly, o, mid, 0);
+    let ext = 0; for (const c of C) ext = Math.max(ext, Math.hypot(c.p[0], c.p[1], c.p[2]));
+    const f = lensDist(o, Math.max(1, ext * 2)), n = p.pts.length, abs = p.pts.map((q) => [t.x + q[0], t.y + q[1]]);
+    const bz = TX && TX.bezOk(p), closed = bz && !!p.closed;
+    const samples = bz ? TX.bezSamples(abs, p.bez, closed) : (() => { const out = []; for (let i = 0; i < n - 1; i++) for (let k = 0; k < 16; k++) { const c = catmullAt(abs, i, k / 16); out.push([c[0], c[1], i, k / 16]); } out.push([abs[n - 1][0], abs[n - 1][1], n - 1, 0]); return out; })();
+    const W = Math.max(1, x1 - x0), R = (o.wrap / 100 * 2 * Math.PI) > 0 ? W / (o.wrap / 100 * 2 * Math.PI) : W;
+    const map = (q, z) => {
+      if (o.shape === "cylinder") { const lon = (q[0] - mid.x) / R; return [R * Math.sin(lon), q[1] - mid.y, R * Math.cos(lon)]; }
+      if (o.shape === "sphere") { const lon = (q[0] - mid.x) / R, lat = Math.max(-1.55, Math.min(1.55, (q[1] - mid.y) / R)); return [R * Math.cos(lat) * Math.sin(lon), R * Math.sin(lat), R * Math.cos(lat) * Math.cos(lon)]; }
+      return [q[0] - mid.x, q[1] - mid.y, z];
+    };
+    let best = null;
+    for (const q of samples) {
+      const z = o.shape === "tilt" ? zAt(o.z, q[2], q[3], n, closed) : 0, s0 = project(rotate(map(q, z), o), f), X = mid.x + s0[0], Y = mid.y + s0[1], d = Math.hypot(X - x, Y - y);
+      const last = closed ? n - 1 : n - 2, sg = Math.min(q[2], last), u = q[2] > last ? 1 : q[3];   // the very end = the last segment at 1
+      if (!best || d < best.d) best = { seg: sg, u, at: [q[0] - t.x, q[1] - t.y, z], d };
+    }
+    return best;
+  }
+  /** a smooth line's point in segment i at u (pctext.js catmull, one point) */
+  function catmullAt(P, i, u) {
+    const n = P.length, p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[Math.min(n - 1, i + 1)], p3 = P[Math.min(n - 1, i + 2)], t2 = u * u, t3 = t2 * u;
+    const cr = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+    return [cr(p0[0], p1[0], p2[0], p3[0]), cr(p0[1], p1[1], p2[1], p3[1])];
+  }
+  const pure = { segHit, catmullAt, zAt, SHAPES, BACKS, clean, curve3d, rotate, project, lensDist, places, catmull3, depthPoly, handles };
   if (!root.document) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
   /* ================================ Properties ▸ 🧊 3D path ================================ */
@@ -284,6 +335,14 @@
         if (h) { const o = clean(A.text.path.d3); ed.drag = { kind: e.altKey ? "z" : "move", i: h.i, x0: e.clientX, y0: e.clientY, z0: h.z, pts0: A.text.path.pts.map((p) => p.slice()), zs0: o.z.slice(), n: A.text.path.pts.length, flat: o.shape === "tilt" }; return true; }
         ed.drag = { kind: "orbit", x0: e.clientX, y0: e.clientY, view: Object.assign({}, ed.view) };
         return true;
+      },
+      /** 3.75.0: a DOUBLE-CLICK on the path adds a node there (the shape kept) */
+      dblclick(e, x, y) {
+        const A = curA(), TX = root.PCText; if (!A || !TX || A.text.path.kind !== "curve") return;
+        const hit = segHit(tView(A.text), TX.polyOf(tView(A.text)), x, y);
+        if (!hit || hit.d > 10 / (S.zoom || 1)) { say("🧊 double-click ON the path to add a node"); return; }
+        let k = -1; E.setLayer(A, "3D path: a node added", (L) => { L.text.path.d3 = clean(L.text.path.d3); k = TX.insertNode(L.text.path, hit.seg, hit.u, hit.at); });
+        L_hidden(A); E.drawOverlay(); say(`🧊 node ${k + 1} added - ${A.text.path.pts.length} nodes`);
       },
       move(e) {
         const A = curA(), d = ed && ed.drag; if (!A || !d) return;
