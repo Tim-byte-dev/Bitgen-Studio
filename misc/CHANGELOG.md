@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.94.0** — Image Editor: ⧓ Vector Symmetry - Live Mirror Copies of a Shape, Line or Text (1 - 12 Lines), the Centre and Angle Dragged on the Canvas, Finish as Layers, the Symmetry Drawing Mode
 - **3.93.0** — Image Editor: Shadows in Perspective (Dragged From an Edge, Fade and Stretch), a Feather Direction, the Inner Shadow and a Solid Block Shadow Dragged on the Canvas
 - **3.92.0** — Image Editor: Transparency Nodes on the Canvas (Any Number, Grey From the Palette), Elliptical / Conical / Rectangular, Repeat / Mirror, Fill Only or Outline Only
 - **3.91.0** — Image Editor: Gradient Nodes on the Canvas (Drag, Double-Click, Palette Colours Dropped On; Linear / Elliptical / Conical / Rectangular, Repeat / Mirror), the Rectangle's Property Bar (Angle, Mirror, Corner Types, Relative Scaling), the ✒ Outline Tool and Outline Units

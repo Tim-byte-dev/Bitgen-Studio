@@ -1375,6 +1375,7 @@
       const d = makeLayer(L.name + " copy", S.w, S.h, L.type);
       for (const k of ["opacity", "fillOpacity", "blend", "clip", "label"]) d[k] = L[k];
       for (const k of ["styles", "transp", "adj", "text", "shape", "fill", "locks", "vmask", "smart", "frame", "artboard", "sketch", "doc"]) d[k] = D.clone(L[k]);   // 2.462.0: + sketch
+      if (L.sym) d.sym = D.clone(L.sym);                   // 3.94.0: vector symmetry (pcvsym.js)
       if (L.fmask) { d.fmask = { canvas: newCanvas(S.w, S.h), on: L.fmask.on, ver: 0 }; ctx(d.fmask.canvas).drawImage(L.fmask.canvas, 0, 0); }   // 2.422.0
       ctx(d.canvas).drawImage(L.canvas, 0, 0);
       if (L.mask) { d.mask = newMask("#000"); ctx(d.mask.canvas).drawImage(L.mask.canvas, 0, 0); Object.assign(d.mask, { on: L.mask.on, density: L.mask.density, feather: L.mask.feather }); }
@@ -3081,6 +3082,7 @@
     if (win.PCPanels && win.PCPanels.install) win.PCPanels.install(E);   // 2.438.0: the Layers / Colour groups float; named dockers
     if (win.PCPropBar && win.PCPropBar.install) win.PCPropBar.install(E);   // 2.439.0: the property bar (X Y W H 🔒, corners, outline) + draw modes
     if (win.PCOutline && win.PCOutline.install) win.PCOutline.install(E);   // 3.91.0: ✒ the Outline tool + the outline on the property bar
+    if (win.PCVSym && win.PCVSym.install) win.PCVSym.install(E);   // 3.94.0: vector symmetry (live mirror copies, the drawing mode)
     if (win.PCGuides && win.PCGuides.install) win.PCGuides.install(E);   // 2.440.0: rulers in units, guidelines, snapping
     if (win.PCDims && win.PCDims.install) win.PCDims.install(E);
     if (win.PCFrames && win.PCFrames.install) win.PCFrames.install(E);

@@ -11660,6 +11660,23 @@ force-quit, a second or two is the most you lose.
   drag's (for signs, vinyl and long flat shadows). **Colour** on the bar; no blur.
 - Each kind is one undo step per drag; ✕ Remove takes the kind you are on off the layer.
 
+### ⧓ Vector symmetry (3.94.0)
+
+- Pick a vector shape, a line or a text and **Layer ▸ Symmetry: ⧓ Create New Symmetry**: it gets a mirror copy across an
+  upright line through its middle. The copies are drawn live - change the shape (its nodes with the Shape tool, its fill,
+  outline, words …) and every copy follows.
+- On the canvas the symmetry lines show dashed (pink) with the centre **⊕** and a turn handle **◆** - drag ⊕ to move the
+  centre, drag ◆ round it to turn the lines (Shift = 15° steps). One undo step each.
+- The property bar (the Object row) shows **⧓ Lines** (1 - 12: with 4 lines you get 8 copies in all, turned and
+  mirrored, like a kaleidoscope), **∠** the first line's angle (90 = upright), **⊙** the centre back on the object's
+  middle, **✔ Finish** and **✕**.
+- Moving, scaling or turning the layer takes its symmetry centre along. Duplicate Layer keeps the symmetry.
+- **✔ Finish** (Layer ▸ Symmetry: Finish) turns every copy into a layer of its own (the picture looks the same; one undo
+  step). **✕ Remove** takes the copies away and keeps the layer.
+- **Symmetry drawing mode**: **⧓** on the curve and shape tools' bar (F5 / F6 - Bézier, Freehand, Rectangle, Ellipse,
+  Polygon, Star …) or Layer ▸ Symmetry: Drawing Mode. While it is on, the lines show across the picture and every new
+  shape, line or text you draw is born symmetric round the picture's middle, with the **Lines** set next to ⧓.
+
 ## 🖌 Image editor - the Transparency tool, fade sliders, lines close only on their start (2.830.0)
 
 - **Transparency Tool** (the Gradient group - Shift+G cycles Fill → Gradient → Drop Shadow → Transparency): press in a layer (a picture, a shape, text, a WP layer, a group) and drag across it - it fades from **Start** % (at the press) to **End** % (at the pointer). ▭ Linear / ◎ Radial. The line stays on the picked layer: drag its ends, or the **diamond** on it - the fade slider, where it is half way (**Fade** %). ⇄ swaps Start and End, ✕ Remove takes it off; the options bar changes the picked layer at once. It is kept as a share of the layer's size, so it moves and grows with the layer; the layer's drop shadow fades with it. One Ctrl+Z per drag.
