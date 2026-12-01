@@ -56,6 +56,7 @@
     "pcvarline.js",
     "pctexthand.js",
     "pcblend.js",
+    "pcenvelope.js",
     "pcguides.js",
     "pcdims.js",
     "pcframes.js",

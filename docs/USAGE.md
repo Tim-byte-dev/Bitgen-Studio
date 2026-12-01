@@ -11738,6 +11738,30 @@ Both are in the Gradient group of the tool column (**G**, Shift+G steps through 
     **Steps** (how many rings), **Offset** (px between them), **End** colour, **✕ Remove**.
   - The contour is part of the layer's effects: it moves and scales with the layer and comes back on undo.
 
+### Envelope and Distort (3.98.0)
+
+Both are in the Gradient group of the tool column (**G**, Shift+G steps through it), after Blend and Contour.
+
+- **Envelope tool**: pick a shape or a **text** layer (or press on one). A box of nodes appears round it:
+  - **□ corners**: drag one and the object stretches to it (its two handles go with it).
+  - **◇ the middle of a side**: drag it and that side bends as one arc through the point you let go at.
+  - **• handles**: drag one for an S-curve or a lopsided arc.
+  - The bar: the presets **◠ Arch**, **◡ Arch down**, **◯ Bulge**, **⧗ Pinch**, **∿ Flag**, **⏢ Perspective**,
+    **▱ Slant**; **⌇ Free** (every node and handle moves freely) or **▱ Straight** (moving a corner keeps the sides
+    straight); **✕ Remove**.
+  - A text stays text: type into it, change its font or size and the envelope follows.
+  - On a shape, **⤓ Apply** bakes the envelope into the outline - an ordinary vector path again, with its nodes.
+  - A layer that already has a warp grid (Edit ▸ Transform ▸ Warp) keeps it; remove it first to use an envelope.
+- **Distort tool**: press on a vector shape (a rectangle, an ellipse, a curve …) and drag. Pick the kind on the bar:
+  - **⇔ Push / pull**: drag right = the sides bulge out and the corners go in (petals); drag left = the corners go out
+    and the sides in (a star).
+  - **⩘ Zipper**: drag away = the size of the zigzag along every side; **Frequency** (waves per side), **∿ Smooth**
+    (waves instead of points), **⁂ Random** (teeth of different sizes) on the bar.
+  - **꩜ Twister**: drag round the middle - each full circle is one turn at the rim, the middle hardly turns.
+  - While it is the last thing done to the shape, **Amount** on the bar changes it, **⊙ Centre** puts its middle back
+    in the shape's middle and **✕ Clear** puts the outline back as it was. After another edit the result is simply
+    the shape's outline. Each drag or change is one undo step. A text: make it a shape first.
+
 ## 🖌 Image editor - the Transparency tool, fade sliders, lines close only on their start (2.830.0)
 
 - **Transparency Tool** (the Gradient group - Shift+G cycles Fill → Gradient → Drop Shadow → Transparency): press in a layer (a picture, a shape, text, a WP layer, a group) and drag across it - it fades from **Start** % (at the press) to **End** % (at the pointer). ▭ Linear / ◎ Radial. The line stays on the picked layer: drag its ends, or the **diamond** on it - the fade slider, where it is half way (**Fade** %). ⇄ swaps Start and End, ✕ Remove takes it off; the options bar changes the picked layer at once. It is kept as a share of the layer's size, so it moves and grows with the layer; the layer's drop shadow fades with it. One Ctrl+Z per drag.

@@ -44,8 +44,8 @@ the last step to the print shop. Below is what is missing, then the plan.
 |---|---|---|
 | **Blend** - shape A into shape B in N steps (colour and shape), along a path | ✅ 3.97.0 (live, steps, acceleration, separate; not yet along a path) | M |
 | **Contour** - steps inside / outside / to the centre, colours graded | ✅ 3.97.0 (outside / inside / to centre, steps, offset, end colour) | S |
-| **Envelope** - drag a box of nodes round an object (text too) and it bends to it; presets | 🟡 Warp presets and mesh warp on pixels; not live on vectors | M |
-| **Distort** - push-pull, zipper, twister, live | ❌ | S |
+| **Envelope** - drag a box of nodes round an object (text too) and it bends to it; presets | ✅ 3.98.0 (corners, side middles, handles; 7 presets; free / straight; text stays text; Apply bakes a shape) | M |
+| **Distort** - push-pull, zipper, twister, live | ✅ 3.98.0 (live until the next edit, Amount / Frequency / Smooth / Random, Centre, Clear) | S |
 | **Mesh fill** - a grid of colour points over a shape | ❌ (mesh warp moves pixels, it does not colour) | M |
 | **Roughen / smear / twirl / attract-repel / smooth** brushes on vectors | 🟡 some | S |
 
@@ -81,7 +81,7 @@ because that is what Tim likes about it.
 5. ✅ (3.95.0) The Shape tool's node work (it was there - + elastic mode) + variable-width outlines + LiveSketch + (Tim's ask) Artistic Media's Brush.
 6. ✅ (3.96.0) Text by hand - drag letters, kerning / leading handles, Fit Text to Path, drop caps and bullets. **Round A is done.**
 
-**Round B - vector effects (3 releases):** ✅ (3.97.0) Blend + Contour (left: blend along a path); Envelope + Distort; Mesh fill.
+**Round B - vector effects (3 releases):** ✅ (3.97.0) Blend + Contour (left: blend along a path); ✅ (3.98.0) Envelope + Distort (left: an envelope baked into a text as curves - convert the text first); Mesh fill.
 
 **Round C - to the print shop (3 releases):** PDF/X + preflight; imposition + separations preview; named spot inks +
 overprint, barcodes / QR codes, symbols and object styles.

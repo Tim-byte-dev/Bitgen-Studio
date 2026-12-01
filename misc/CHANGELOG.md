@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.98.0** — Image Editor: the Envelope Tool (Nodes Round a Shape or a Text - Corners, Side Middles, Handles; Arch, Bulge, Pinch, Flag, Perspective, Slant; Text Stays Text, Apply to a Shape) and the Distort Tool (Push / Pull, Zipper, Twister - Live Until the Next Edit, Clear); Smoother Mesh Warps (No Seams)
 - **3.97.0** — Image Editor: the Blend Tool (One Vector Shape Into Another in Steps - a Live Layer That Follows Its Ends, Steps, Acceleration, Separate) and the Contour Tool (Rings Outside, Inside or to the Centre, Graded to an End Colour)
 - **3.96.0** — Image Editor: Text by Hand - Letter Nodes With the Shape Tool (Move, Turn, Put Back), Letter / Line Spacing Handles, Drop Caps, Bulleted and Numbered Lists, a Path Text's Distance
 - **3.95.0** — Image Editor: the Variable Outline Tool (Width Nodes on the Outline), Artistic Media's Brush (Built-In and Your Own Brush Strokes Along the Path), LiveSketch, the Shape Tool's Elastic Mode

@@ -250,8 +250,12 @@
     const S = (k) => [ox + mesh.src[k][0] * sw, oy + mesh.src[k][1] * sh], Dd = (k) => mesh.dst[k];
     const tri = (a, b, c) => {
       const d0 = Dd(a), d1 = Dd(b), d2 = Dd(c), m = affineTri(S(a), S(b), S(c), d0, d1, d2); if (!m) return;
-      const cx = (d0[0] + d1[0] + d2[0]) / 3, cy = (d0[1] + d1[1] + d2[1]) / 3;
-      const grow = (p) => { const dx = p[0] - cx, dy = p[1] - cy, l = Math.hypot(dx, dy) || 1; return [p[0] + dx / l * 0.6, p[1] + dy / l * 0.6]; };
+      // 3.98.0: every EDGE pushed out 0.75 px (scaled round the incentre) - the old 0.6 px along the corners' rays hardly
+      // widened a thin triangle, and the clips' soft edges left light seams through a warped text / envelope
+      const la = Math.hypot(d1[0] - d2[0], d1[1] - d2[1]), lb = Math.hypot(d0[0] - d2[0], d0[1] - d2[1]), lc = Math.hypot(d0[0] - d1[0], d0[1] - d1[1]), per = la + lb + lc || 1;
+      const cx = (la * d0[0] + lb * d1[0] + lc * d2[0]) / per, cy = (la * d0[1] + lb * d1[1] + lc * d2[1]) / per;
+      const ar = Math.abs((d1[0] - d0[0]) * (d2[1] - d0[1]) - (d2[0] - d0[0]) * (d1[1] - d0[1])) / 2, rin = 2 * ar / per;
+      const grow = (p) => { const dx = p[0] - cx, dy = p[1] - cy, l = Math.hypot(dx, dy) || 1, k = rin > 1e-6 ? Math.min(0.75 / rin * l, 4) : 0.6; return [p[0] + dx / l * k, p[1] + dy / l * k]; };
       const e0 = grow(d0), e1 = grow(d1), e2 = grow(d2);
       g.save(); g.beginPath(); g.moveTo(e0[0], e0[1]); g.lineTo(e1[0], e1[1]); g.lineTo(e2[0], e2[1]); g.closePath(); g.clip();
       g.transform(m[0], m[1], m[2], m[3], m[4], m[5]); g.drawImage(src, 0, 0); g.restore();

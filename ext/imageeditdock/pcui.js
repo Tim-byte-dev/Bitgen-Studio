@@ -56,6 +56,8 @@
     typepath: '<path d="M3 19c4-10 14-10 18 0" stroke-dasharray="2 2"/><path d="M8 6h8M12 6v8"/>',
     doctext: '<path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 12h6M9 15h4"/>',   // 2.811.0: a page with lines (pcdoctext.js)
     transparency: '<rect x="3" y="5" width="18" height="14"/><path d="M6 8h3v3H6zM12 8h3v3h-3zM9 11h3v3H9zM15 11h3v3h-3zM6 14h3v3H6zM12 14h3v3h-3z" fill="currentColor" opacity=".55"/><path d="M3 19L21 5"/>',   // 2.830.0: a checkerboard fading (pctransp.js)
+    distort: '<path d="M3 12c2-6 4 6 6 0s4 6 6 0 4 6 6 0"/><circle cx="12" cy="12" r="9" opacity=".35"/>',   // 3.98.0: a zigzag in a ring (pcenvelope.js)
+    envelope: '<path d="M4 6q8-5 16 0v12q-8-5-16 0z"/><rect x="2.5" y="4.5" width="3" height="3"/><rect x="18.5" y="4.5" width="3" height="3"/><rect x="2.5" y="16.5" width="3" height="3"/><rect x="18.5" y="16.5" width="3" height="3"/>',   // 3.98.0: an arched box with corner nodes (pcenvelope.js)
     blend: '<circle cx="5" cy="17" r="3"/><circle cx="10" cy="13" r="3" opacity=".7"/><circle cx="14" cy="10" r="3" opacity=".5"/><rect x="16" y="3" width="6" height="6"/>',   // 3.97.0: a circle stepping into a square (pcblend.js)
     contour: '<rect x="8" y="8" width="8" height="8"/><rect x="5" y="5" width="14" height="14" opacity=".7"/><rect x="2" y="2" width="20" height="20" opacity=".45"/>',   // 3.97.0: rings round a square (pcblend.js)
     dropshadow: '<rect x="3" y="3" width="12" height="12"/><path d="M15 7h5v13H7v-5" fill="currentColor" opacity=".45"/><path d="M12 12l6 6"/>',   // 2.829.0: a square with its shadow (pcshadowtool.js)
@@ -140,7 +142,7 @@
     { k: "s", tools: [["clone", "Clone Stamp Tool"]] },
     { k: "y", tools: [["histbrush", "History Brush Tool"]] },
     { k: "e", tools: [["erase", "Eraser Tool"], ["bgerase", "Background Eraser Tool"], ["magicerase", "Magic Eraser Tool"]] },
-    { k: "g", tools: [["gradient", "Gradient Tool"], ["dropshadow", "Drop Shadow Tool (press in a layer, drag)"], ["transparency", "Transparency Tool (press in a layer, drag: from x % to y % opacity)"], ["blend", "Blend Tool (press on a vector shape, drag to another)"], ["contour", "Contour Tool (press in a layer, drag out or in)"]] },   // 2.830.0: + the transparency gradient (pctransp.js)   // 2.829.0: + the interactive drop shadow (pcshadowtool.js)
+    { k: "g", tools: [["gradient", "Gradient Tool"], ["dropshadow", "Drop Shadow Tool (press in a layer, drag)"], ["transparency", "Transparency Tool (press in a layer, drag: from x % to y % opacity)"], ["blend", "Blend Tool (press on a vector shape, drag to another)"], ["contour", "Contour Tool (press in a layer, drag out or in)"], ["distort", "Distort Tool (push / pull, zipper, twister - press on a vector shape, drag)"], ["envelope", "Envelope Tool (a box of nodes round a shape or a text - drag them to bend it)"]] },   // 2.830.0: + the transparency gradient (pctransp.js)   // 2.829.0: + the interactive drop shadow (pcshadowtool.js)
     { k: "g", tools: [["fill", "Paint Bucket Tool"]] },   // 2.396.0: its own button (fills with the foreground, the background or a gradient)
     { k: "r", tools: [["blurtool", "Blur Tool"], ["sharpen", "Sharpen Tool"], ["smudge", "Smudge Tool"]] },
     { k: "o", tools: [["dodge", "Dodge Tool"], ["burn", "Burn Tool"], ["sponge", "Sponge Tool"]] },
