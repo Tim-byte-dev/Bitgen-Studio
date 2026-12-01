@@ -450,11 +450,19 @@
     const st = L.styles || {}, out = env.newCanvas(W, H), g = out.getContext("2d");
     const blurOf = (px) => (px > 0 ? `blur(${(px / 2).toFixed(1)}px)` : "none");
     const shs = (Array.isArray(st.shadows) ? st.shadows.slice().reverse() : []).concat(st.shadow ? [st.shadow] : []);
+    const ST = root.PCShadowTool;
     for (const s1 of shs) {
       if (!s1 || !s1.on) continue;
+      // 3.93.0: a perspective shadow / a feather direction (pcshadowtool.js castShadow) - else the plain offset blur as before
+      if (ST && ST.castShadow && ((s1.persp && s1.persp.on) || (s1.fdir && s1.fdir !== "average"))) {
+        g.save(); g.globalAlpha = s1.opacity == null ? 0.75 : s1.opacity; g.drawImage(ST.castShadow(env, silhouette(env, content, s1.color || "#000", W, H), s1, W, H), 0, 0); g.restore();
+        continue;
+      }
       const a = (s1.angle || 0) * Math.PI / 180, dx = -Math.cos(a) * (s1.distance || 0), dy = Math.sin(a) * (s1.distance || 0);
       g.save(); g.globalAlpha = s1.opacity == null ? 0.75 : s1.opacity; g.filter = blurOf(s1.size); g.drawImage(silhouette(env, content, s1.color || "#000", W, H), dx, dy); g.restore();
     }
+    const bk = st.blockShadow;                                                // 3.93.0: the block shadow (solid, swept)
+    if (bk && bk.on && bk.depth > 0 && ST && ST.blockShadow) g.drawImage(ST.blockShadow(env, silhouette(env, content, bk.color || "#333333", W, H), bk, W, H), 0, 0);
     const og = st.outerGlow;
     if (og && og.on) {
       const sil = silhouette(env, content, og.color || "#ffffbe", W, H);

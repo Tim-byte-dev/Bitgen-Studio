@@ -11642,6 +11642,24 @@ force-quit, a second or two is the most you lose.
   Repeat, Mirror), **Apply to** (a vector shape: **All**, only its **Fill**, or only its **Outline**), **⇄** (every node
   the other way round) and ✕ Remove. **Start** and **End** set the two end nodes; **Fade** still bends the whole line.
 
+### Shadows: in perspective, inner and block (3.93.0)
+
+- The **Drop Shadow tool** (in the Gradient group) has three kinds at the start of its bar: ◪ **Drop**, ◩ **Inner** and
+  ▰ **Block**.
+- **◪ Drop**, pressed in the **middle** of a layer and dragged: a flat shadow, as before. Pressed near an **edge** - the
+  bottom, top, left or right band (a fifth of that side, up to 40 px, just outside counts too) - and dragged: a shadow
+  **in perspective**, lying on the ground from that edge. The edge stays where it is (it shows orange) and the far side
+  of the shadow goes where you let go - behind the object, in front of it or to one side. Drag its square handle to
+  reshape it.
+  - **Fade**: how much it thins out away from the edge. **Stretch**: its length (100 % = as dragged).
+  - **Feather** (every drop shadow): **Average** - soft both ways; **Inside** - soft only inward, so the shadow keeps its
+    outline; **Outside** - a hard core with a soft edge outward. Blur, Opacity and Colour as before.
+- **◩ Inner**: press in the layer and drag - the inner shadow moves with the drag (its distance and angle), with the
+  same handle, the opacity diamond, Blur, Opacity and Colour.
+- **▰ Block**: press in the layer and drag - a **solid** shadow swept from the layer along the drag, its length the
+  drag's (for signs, vinyl and long flat shadows). **Colour** on the bar; no blur.
+- Each kind is one undo step per drag; ✕ Remove takes the kind you are on off the layer.
+
 ## 🖌 Image editor - the Transparency tool, fade sliders, lines close only on their start (2.830.0)
 
 - **Transparency Tool** (the Gradient group - Shift+G cycles Fill → Gradient → Drop Shadow → Transparency): press in a layer (a picture, a shape, text, a WP layer, a group) and drag across it - it fades from **Start** % (at the press) to **End** % (at the pointer). ▭ Linear / ◎ Radial. The line stays on the picked layer: drag its ends, or the **diamond** on it - the fade slider, where it is half way (**Fade** %). ⇄ swaps Start and End, ✕ Remove takes it off; the options bar changes the picked layer at once. It is kept as a share of the layer's size, so it moves and grows with the layer; the layer's drop shadow fades with it. One Ctrl+Z per drag.
