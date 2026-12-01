@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.96.0** — Image Editor: Text by Hand - Letter Nodes With the Shape Tool (Move, Turn, Put Back), Letter / Line Spacing Handles, Drop Caps, Bulleted and Numbered Lists, a Path Text's Distance
 - **3.95.0** — Image Editor: the Variable Outline Tool (Width Nodes on the Outline), Artistic Media's Brush (Built-In and Your Own Brush Strokes Along the Path), LiveSketch, the Shape Tool's Elastic Mode
 - **3.94.0** — Image Editor: ⧓ Vector Symmetry - Live Mirror Copies of a Shape, Line or Text (1 - 12 Lines), the Centre and Angle Dragged on the Canvas, Finish as Layers, the Symmetry Drawing Mode
 - **3.93.0** — Image Editor: Shadows in Perspective (Dragged From an Edge, Fade and Stretch), a Feather Direction, the Inner Shadow and a Solid Block Shadow Dragged on the Canvas

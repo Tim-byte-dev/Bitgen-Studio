@@ -15,14 +15,24 @@
  * those keep one style). Each piece is drawn by pctype.js's drawRun with its own settings; a line's pieces share one
  * baseline and the line is as tall as its largest letters.
  *
- * Pure (Node: scripts/test-pcruns.js): RUN_KEYS, normRuns, applyRun, styleAt, rangeHas, shiftRuns, pieces, layout,
- * sameMetrics, scale.
+ * 3.96.0 (CORELDRAW-GAP Round A item 6 - text by hand, pctexthand.js): + dx (a letter moved sideways, px) and rot (a
+ *   letter turned, ° - counter-clockwise) - drawn letter by letter, the others stay where they are; t.dropcap {lines 2..6, gap} - a
+ *   paragraph text's first letter as tall as that many lines, the lines beside it moved in; t.list {kind bullet | dash |
+ *   check | arrow | number, indent} - each paragraph with its mark, the wrapped lines hanging under the words.
+ *   charBoxes(t, g) - every letter's place (for the Shape tool's letter nodes).
+ * Pure (Node: scripts/test-pcruns.js, test-ie39600.js): RUN_KEYS, normRuns, applyRun, styleAt, rangeHas, shiftRuns,
+ * pieces, layout, sameMetrics, scale, LISTS, markOf, charBoxes.
  */
 (function (root) {
   "use strict";
-  const RUN_KEYS = ["font", "weight", "italic", "size", "tracking", "color", "hscale", "vscale", "baseline", "fauxBold", "fauxItalic", "caps", "smallcaps", "pos", "underline", "strike"];
+  const RUN_KEYS = ["font", "weight", "italic", "size", "tracking", "color", "hscale", "vscale", "baseline", "fauxBold", "fauxItalic", "caps", "smallcaps", "pos", "underline", "strike", "dx", "rot"];
   const LOOKS_ONLY = ["color", "underline", "strike"];          // the letters stay where they are (the typing box can lie over them)
-  const DEF = { weight: 400, italic: false, tracking: 0, hscale: 100, vscale: 100, baseline: 0, fauxBold: false, fauxItalic: false, caps: false, smallcaps: false, pos: "", underline: false, strike: false };
+  const DEF = { weight: 400, italic: false, tracking: 0, hscale: 100, vscale: 100, baseline: 0, fauxBold: false, fauxItalic: false, caps: false, smallcaps: false, pos: "", underline: false, strike: false, dx: 0, rot: 0 };
+  /** 3.96.0: list marks - kind -> the mark for paragraph n (0-based) */
+  const LISTS = [["none", "None"], ["bullet", "• Bullets"], ["dash", "– Dashes"], ["check", "✓ Ticks"], ["arrow", "➤ Arrows"], ["number", "1. Numbers"], ["letter", "a. Letters"]];
+  function markOf(kind, n) { switch (kind) { case "bullet": return "•"; case "dash": return "–"; case "check": return "✓"; case "arrow": return "➤"; case "number": return (n + 1) + "."; case "letter": return String.fromCharCode(97 + (n % 26)) + "."; default: return ""; } }
+  const listOn = (t) => !!(t && t.list && t.list.kind && t.list.kind !== "none");
+  const dropOn = (t) => !!(t && t.box && t.box.w > 0 && t.dropcap && +t.dropcap.lines >= 2 && String(t.str || "").length > 1 && String(t.str || "")[0] !== "\n");
   /** a value as the layer would read it (missing = its default) */
   const val = (t, k) => (t && t[k] !== undefined && t[k] !== null ? t[k] : DEF[k] !== undefined ? DEF[k] : undefined);
   const off = (x) => x == null || x === false || x === "";
@@ -106,7 +116,20 @@
     const m = M || emMeasure, lead = +t.leading || 1.2, box = t.box && t.box.w > 0 ? t.box : null, lines = [];
     const sizeOf = (st) => effSize(Object.assign({}, t, st));
     let y = t.y;
-    for (const par of pieces(t)) {
+    // 3.96.0: a list's hanging indent; a drop cap (its letter out of the flow, the first lines moved in)
+    const LI = listOn(t) ? Math.max(0, t.list.indent != null ? +t.list.indent : effSize(t) * 1.3) : 0;
+    let dc = null;
+    if (dropOn(t)) {
+      const n = Math.max(2, Math.min(6, Math.round(+t.dropcap.lines))), st0 = styleAt(t, 0), lh = effSize(Object.assign({}, t, st0)) * lead;
+      const dst = Object.assign({}, t, st0, { size: Math.max(1, (lh * (n - 1) + m.ascent(Object.assign({}, t, st0))) / 0.72) });
+      const ch = String(t.str)[0], w = m.width(dst, st0.caps ? ch.toUpperCase() : ch), gap = t.dropcap.gap != null ? +t.dropcap.gap : effSize(t) * 0.25;
+      dc = { ch, st: dst, n, w, gap, size: dst.size };
+    }
+    let pi = -1;
+    for (const par0 of pieces(t)) {
+      pi++;
+      let par = par0;
+      if (dc && pi === 0 && par.length) { const f = par[0]; par = [Object.assign({}, f, { s: f.s + 1, text: f.text.slice(1) })].filter((x) => x.text.length).concat(par.slice(1)); }
       // words (with their spaces) made of pieces, so a wrap never splits a style mid-word
       const toks = []; let tok = null;
       for (const pc of par) { let at = pc.s; for (const part of pc.text.split(/( +)/).filter((x) => x.length)) {
@@ -116,14 +139,17 @@
       } }
       const width = (it) => m.width(it.st, it.text);
       const rows = [[]]; let rowW = 0;
+      const inset = (r) => LI + (dc && pi === 0 && r < dc.n ? dc.w + dc.gap : 0);        // 3.96.0
       for (const tk of toks) {
         const w = tk.items.reduce((a, it) => a + width(it), 0);
-        if (box && !tk.sp && rowW > 0 && rowW + w > box.w + 0.5) { while (rows[rows.length - 1].length && /^ +$/.test(rows[rows.length - 1][rows[rows.length - 1].length - 1].text)) rows[rows.length - 1].pop(); rows.push([]); rowW = 0; }
+        if (box && !tk.sp && rowW > 0 && rowW + w > box.w - inset(rows.length - 1) + 0.5) { while (rows[rows.length - 1].length && /^ +$/.test(rows[rows.length - 1][rows[rows.length - 1].length - 1].text)) rows[rows.length - 1].pop(); rows.push([]); rowW = 0; }
         if (box && tk.sp && rowW === 0) continue;                       // no spaces at the start of a wrapped line
         for (const it of tk.items) rows[rows.length - 1].push(it);
         rowW += w;
       }
+      let ri = -1;
       for (const row of rows) {
+        ri++;
         let asc = 0, big = 0, x = 0;
         const base = row.length ? row : [{ text: "", st: (par[0] && par[0].st) || styleAt(t, 0) }];
         for (const it of base) { asc = Math.max(asc, m.ascent(Object.assign({}, t, it.st))); big = Math.max(big, sizeOf(it.st)); }
@@ -131,11 +157,14 @@
         const w = x, h = big * lead;
         const align = t.justify ? (t.justify === "all" ? "left" : t.justify) : t.align || "left";
         let x0;
-        if (box) x0 = align === "center" ? t.x + (box.w - w) / 2 : align === "right" ? t.x + box.w - w : t.x;
-        else x0 = align === "center" ? t.x - w / 2 : align === "right" ? t.x - w : t.x;
+        const ins = inset(ri);
+        if (box) x0 = align === "center" ? t.x + ins + (box.w - ins - w) / 2 : align === "right" ? t.x + box.w - w : t.x + ins;
+        else x0 = (align === "center" ? t.x - w / 2 : align === "right" ? t.x - w : t.x) + ins;
         items.forEach((it) => { it.x += x0; });
         // the first line's top stays at t.y; the next ones go down by their own height (the tallest letters)
-        lines.push({ x: x0, y, h, base: asc, w, items, over: !!box && y + h > t.y + box.h + 0.5 });
+        const ln = { x: x0, y, h, base: asc, w, items, over: !!box && y + h > t.y + box.h + 0.5 };
+        if (LI && ri === 0) { ln.mark = markOf(t.list.kind, pi); ln.mx = x0 - ins + (dc && pi === 0 ? dc.w + dc.gap : 0); }
+        lines.push(ln);
         y += h;
       }
     }
@@ -146,15 +175,26 @@
     let bx;
     if (box) bx = { x: t.x, y: t.y, w: box.w, h: box.h };
     else { const x0 = Math.min(...lines.map((l) => l.x)), x1 = Math.max(...lines.map((l) => l.x + l.w)); bx = { x: x0, y: t.y + vy, w: Math.max(1, x1 - x0), h: Math.max(1, y - t.y) }; }
-    return { lines, box: bx, overflow: lines.some((l) => l.over), vy };
+    if (dc && lines.length) { const L0 = lines[0], Ln = lines[Math.min(lines.length, dc.n) - 1]; dc.x = t.x + LI; dc.base = Ln.y + Ln.base; dc.top = L0.y; }
+    return { lines, box: bx, overflow: lines.some((l) => l.over), vy, dc };
   }
   /** only colours / lines differ - the letters sit where the layer's own settings put them */
   const sameMetrics = (t) => (t.runs || []).every((r) => Object.keys(propsOf(r)).every((k) => LOOKS_ONLY.includes(k)));
   /** Image Size / a scaled layer: sizes and baseline shifts in the ranges too */
-  function scale(t, k) { for (const r of (t && t.runs) || []) { if (r.size) r.size = Math.max(1, r.size * k); if (r.baseline) r.baseline *= k; } }
+  function scale(t, k) { for (const r of (t && t.runs) || []) { if (r.size) r.size = Math.max(1, r.size * k); if (r.baseline) r.baseline *= k; if (r.dx) r.dx *= k; } }
   const has = (t) => !!(t && Array.isArray(t.runs) && t.runs.length);
-  /** pcdoc draws it with us: ranges, and not a path / vertical / warped / 3D text or a text effect preset */
-  const owns = (t) => has(t) && !t.fx && !(root.PCType && root.PCType.pctextOnly ? root.PCType.pctextOnly(t) : (t.vertical || (t.path && t.path.kind)));
+  /** pcdoc draws it with us: ranges (3.96.0: or a drop cap / a list), and not a path / vertical / warped / 3D text or a text effect preset */
+  const owns = (t) => (has(t) || dropOn(t) || listOn(t)) && !t.fx && !(root.PCType && root.PCType.pctextOnly ? root.PCType.pctextOnly(t) : (t.vertical || (t.path && t.path.kind)));
+  /** 3.96.0: every letter's place: [{i, x, base, w, size, ch}] (x / base before its own dx / baseline / rot; the drop cap too) */
+  function charBoxes(t, g) {
+    const Lo = layout(t, g ? canvasM(g) : emMeasure), m = g ? canvasM(g) : emMeasure, out = [];
+    if (Lo.dc) out.push({ i: 0, x: Lo.dc.x, base: Lo.dc.base, w: Lo.dc.w, size: Lo.dc.size, ch: Lo.dc.ch, drop: true });
+    for (const ln of Lo.lines) for (const it of ln.items) {
+      const st = Object.assign({}, t, it.st), cs = Array.from(it.text); let x = it.x, k = 0;
+      for (const ch of cs) { const w = m.width(st, ch); out.push({ i: it.s + k, x, base: ln.y + ln.base, w, size: effSize(st), ch }); x += w; k += ch.length; }
+    }
+    return out;
+  }
 
   /* ================================ the page ================================ */
   function canvasM(g) {
@@ -169,10 +209,19 @@
     const T = root.PCType, Lo = layout(t, canvasM(g));
     for (const ln of Lo.lines) {
       if (ln.over) continue;
+      if (ln.mark) {                                    // 3.96.0: the list's mark
+        const st = Object.assign({}, t, styleAt(t, (ln.items[0] && ln.items[0].s) || 0)), es = effSize(st), bl = ln.y + ln.base;
+        if (T && T.drawRun) T.drawRun(g, Object.assign({}, st, { tracking: 0 }), ln.mark, ln.mx, bl - T.baseOff(g, st, es));
+        else { g.save(); g.font = (root.PCDoc ? root.PCDoc.fontCss(st) : `${st.size}px sans-serif`); g.fillStyle = st.color || "#000"; g.fillText(ln.mark, ln.mx, bl); g.restore(); }
+      }
       for (const it of ln.items) {
         const st = Object.assign({}, t, it.st), es = effSize(st), bl = ln.y + ln.base;
-        if (T && T.drawRun) T.drawRun(g, st, it.text, it.x, bl - T.baseOff(g, st, es));
-        else { g.save(); g.font = (root.PCDoc ? root.PCDoc.fontCss(st) : `${st.size}px sans-serif`); g.fillStyle = st.color || "#000"; g.textBaseline = "alphabetic"; g.fillText(it.text, it.x, bl); g.restore(); }
+        const one = (text, x) => { if (T && T.drawRun) T.drawRun(g, st, text, x, bl - T.baseOff(g, st, es)); else { g.save(); g.font = (root.PCDoc ? root.PCDoc.fontCss(st) : `${st.size}px sans-serif`); g.fillStyle = st.color || "#000"; g.textBaseline = "alphabetic"; g.fillText(text, x, bl); g.restore(); } };
+        const dx = +it.st.dx || 0, rot = +it.st.rot || 0;
+        if (rot) {                                         // 3.96.0: turned letters - each round its own foot's middle
+          const mm = canvasM(g); let x = it.x;
+          for (const ch of Array.from(it.text)) { const w = mm.width(st, ch); g.save(); g.translate(x + dx + w / 2, bl); g.rotate(-rot * Math.PI / 180); g.translate(-(x + dx + w / 2), -bl); one(ch, x + dx); g.restore(); x += w; }
+        } else one(it.text, it.x + dx);
         if ((st.underline || st.strike) && it.text.trim()) {
           const th = Math.max(1, es / 14), shift = -(+st.baseline || 0) + (st.pos === "sub" ? (+st.size || 48) * 0.45 : 0);
           g.save(); g.fillStyle = st.color || "#000";
@@ -182,11 +231,16 @@
         }
       }
     }
+    if (Lo.dc) {                                         // 3.96.0: the drop cap
+      const st = Lo.dc.st, ch = st.caps ? Lo.dc.ch.toUpperCase() : Lo.dc.ch, dx = +styleAt(t, 0).dx || 0;
+      if (T && T.drawRun) T.drawRun(g, st, ch, Lo.dc.x + dx, Lo.dc.base - T.baseOff(g, st, effSize(st)));
+      else { g.save(); g.font = (root.PCDoc ? root.PCDoc.fontCss(st) : `${st.size}px sans-serif`); g.fillStyle = st.color || "#000"; g.fillText(ch, Lo.dc.x + dx, Lo.dc.base); g.restore(); }
+    }
     return Lo;
   }
   function box(t, g) {
     const Lo = layout(t, canvasM(g)), b = Lo.box;
-    let extra = 0; for (const r of t.runs || []) { extra = Math.max(extra, Math.abs(+r.baseline || 0), r.fauxItalic ? (+r.size || +t.size || 48) * 0.25 : 0); }
+    let extra = 0; for (const r of t.runs || []) { extra = Math.max(extra, Math.abs(+r.baseline || 0), Math.abs(+r.dx || 0), r.rot ? (+r.size || +t.size || 48) * 0.6 : 0, r.fauxItalic ? (+r.size || +t.size || 48) * 0.25 : 0); }
     return { x: Math.floor(b.x - extra * 0.2), y: Math.floor(b.y - extra), w: Math.ceil(b.w + extra * 1.2) + 1, h: Math.ceil(b.h + extra * 2) + 1 };
   }
 
@@ -251,7 +305,7 @@
     if (E.ui.addCmd) E.ui.addCmd("type.clearruns", "Type: Clear Character Overrides", "", () => E.runs.clear(), { enabled: () => { const L = E.layer(); return !!(L && L.type === "text" && has(L.text)); } }, ["Layer", "type.point"]);
   }
 
-  const PCRuns = { RUN_KEYS, LOOKS_ONLY, normRuns, applyRun, styleAt, rangeHas, allBold, shiftRuns, pieces, layout, emMeasure, sameMetrics, scale, has, owns, draw, box, install };
+  const PCRuns = { RUN_KEYS, LOOKS_ONLY, LISTS, markOf, charBoxes, listOn, dropOn, normRuns, applyRun, styleAt, rangeHas, allBold, shiftRuns, pieces, layout, emMeasure, sameMetrics, scale, has, owns, draw, box, install };
   if (typeof module !== "undefined" && module.exports) module.exports = PCRuns;
   if (root && root.document) root.PCRuns = PCRuns;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -30,7 +30,7 @@ const t = { str: "Hello", font: "Georgia", size: 40, weight: 400, color: "#11223
 const st = T.pickStyle(t, null), st2 = T.pickStyle(t, 2);
 check("pickStyle: the layer's character settings, never the paragraph ones (align)", st.font === "Georgia" && st.size === 40 && st.color === "#112233" && st.align === undefined, st);
 check("pickStyle at a styled letter: its run on top", st2.color === "#ff0000" && st2.weight === 700 && st2.font === "Georgia", st2);
-check("STYLE_KEYS covers the per-letter keys (pcruns RUN_KEYS) + leading", R.RUN_KEYS.every((k) => T.STYLE_KEYS.includes(k)) && T.STYLE_KEYS.includes("leading"));
+check("STYLE_KEYS covers the per-letter keys (pcruns RUN_KEYS - not 3.96.0's dx / rot: where a letter sits, not its style) + leading", R.RUN_KEYS.filter((k) => k !== "dx" && k !== "rot").every((k) => T.STYLE_KEYS.includes(k)) && T.STYLE_KEYS.includes("leading"));
 // glyphs
 const all = Object.values(T.GLYPHS).join("");
 check("Glyphs: the sets (punctuation, symbols, arrows, currency, maths, Latin, Greek, boxes), no duplicates inside a set", ["Punctuation", "Symbols", "Arrows", "Currency", "Maths", "Latin", "Greek", "Boxes"].every((k) => T.GLYPHS[k] && [...T.GLYPHS[k]].length > 10) && Object.values(T.GLYPHS).every((s) => new Set([...s]).size === [...s].length) && all.includes("€") && all.includes("→") && all.includes("é"));

@@ -138,11 +138,12 @@
           <div class="kxrow"><label title="The text on the other side of the path (it reads the other way round)"><input type="checkbox" id="ppOpFlip"${p.flip ? " checked" : ""}> Other side of the path</label>
             <label title="3.47.0: the text stays on its side of the path, mirrored (reads back to front, like a reflection)"><input type="checkbox" id="ppOpMir"${p.mirror ? " checked" : ""}> Mirror</label></div>`
           + (E.ui.slider ? E.ui.slider("ppOpAn", "Angle", p.angle || 0, -180, 180, 1, "°", "3.75.0: each letter of the text turned on its spot (double-click = 0)")
-            + E.ui.slider("ppOpTw", "Twist", p.twist || 0, -720, 720, 1, "°", "3.75.0: the letters turned round the path's direction - 0 at the first letter, this much at the last (double-click = 0)") : "")
+            + E.ui.slider("ppOpTw", "Twist", p.twist || 0, -720, 720, 1, "°", "3.75.0: the letters turned round the path's direction - 0 at the first letter, this much at the last (double-click = 0)")
+            + E.ui.slider("ppOpLift", "Distance", p.lift || 0, -300, 300, 1, "px", "3.96.0: how far the letters sit from the path (+ away on their side, - toward the other; double-click = 0)") : "")
           + (TX().bezOk && TX().bezOk(p) ? `<div class="kxrow" style="color:var(--pc-dim);font-size:11px">${p.pts.length} nodes from the path - 🧊 Orbit: double-click the path to add one</div>` : "");
         box.appendChild(row);
         { const d3 = E.path3d && E.path3d.section ? E.path3d.section(A) : null; if (d3) row.appendChild(d3); }   // 3.76.0: the path's 🧊 3D - a path property
-        if (E.ui.bindSlider) { E.ui.bindSlider(A, "ppOpAn", "path text: angle", (x, v) => { x.text.path.angle = v; }); E.ui.bindSlider(A, "ppOpTw", "path text: twist", (x, v) => { x.text.path.twist = v; }); }
+        if (E.ui.bindSlider) { E.ui.bindSlider(A, "ppOpAn", "path text: angle", (x, v) => { x.text.path.angle = v; }); E.ui.bindSlider(A, "ppOpTw", "path text: twist", (x, v) => { x.text.path.twist = v; }); E.ui.bindSlider(A, "ppOpLift", "path text: distance", (x, v) => { x.text.path.lift = v; }); }
         const apply = () => E.setLayer(A, "↝ text on the path", (x) => {
           const t = x.text.path; t.offset = Math.max(-100, Math.min(100, +$("ppOpA").value || 0));
           t.pat = { count: Math.max(1, Math.min(200, Math.round(+$("ppOpN").value || 1))), end: Math.max(-100, Math.min(100, +$("ppOpB").value || 0)), scale0: Math.max(1, +$("ppOpS0").value || 100), scale1: Math.max(1, +$("ppOpS1").value || 100) };

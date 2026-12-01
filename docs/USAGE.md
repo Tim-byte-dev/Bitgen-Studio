@@ -11697,6 +11697,26 @@ force-quit, a second or two is the most you lose.
 - **Elastic mode** (⥈ on the Shape tool's bar, F10): with several nodes picked, the one you drag moves all the way and
   the others follow by how near they are to it - the far ones hardly move. Good for bending a whole curve gently.
 
+### Text by hand: letter nodes, spacing handles, drop caps and lists (3.96.0)
+
+- Pick a text layer and take the **Shape tool** (F10): every letter shows a small node at its foot.
+  - **Click a node** and drag it: only that letter moves - sideways and up / down - the rest of the text stays put.
+    Shift-click (or drag a box round them) to pick several and move them together; Ctrl keeps the drag straight; the
+    arrow keys nudge them (Shift = 10 px).
+  - The bar shows the picked letters' **↔** (moved sideways, px), **↕** (baseline shift, px, + = up) and **∠** (turned on
+    their spot, ° counter-clockwise), **⟲** puts them back, **⟲ All letters** puts every letter back.
+  - **⇔** at the bottom right of the text: drag it right / left for wider / tighter letter spacing. **⇕** at the bottom
+    left: drag it down / up for more / less line spacing.
+  - Each drag is one undo step. A turned text works too. Text on a path, vertical, warped text and text effects keep
+    their letters together.
+- The **property bar** on a text layer (the Object row):
+  - **¶ Drop cap** - none, 2 … 6 lines: the first letter of a **paragraph text** (drag a box with the Type tool) grows as
+    tall as that many lines and the lines beside it move in.
+  - **List** - None, • Bullets, – Dashes, ✓ Ticks, ➤ Arrows, 1. Numbers, a. Letters: each paragraph gets its mark and its
+    words move in by **⇥** (px); wrapped lines hang under the words.
+- **Text on a path**: its properties have a **Distance** slider - how far the letters sit from the path (+ away on
+  their side, − towards the other).
+
 ## 🖌 Image editor - the Transparency tool, fade sliders, lines close only on their start (2.830.0)
 
 - **Transparency Tool** (the Gradient group - Shift+G cycles Fill → Gradient → Drop Shadow → Transparency): press in a layer (a picture, a shape, text, a WP layer, a group) and drag across it - it fades from **Start** % (at the press) to **End** % (at the pointer). ▭ Linear / ◎ Radial. The line stays on the picked layer: drag its ends, or the **diamond** on it - the fade slider, where it is half way (**Fade** %). ⇄ swaps Start and End, ✕ Remove takes it off; the options bar changes the picked layer at once. It is kept as a share of the layer's size, so it moves and grows with the layer; the layer's drop shadow fades with it. One Ctrl+Z per drag.

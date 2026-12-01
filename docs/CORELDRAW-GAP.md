@@ -36,7 +36,7 @@ the last step to the print shop. Below is what is missing, then the plan.
 | **Symmetry drawing mode**: draw a curve, shape or text and its mirror copies are drawn live (any number of lines, at an angle); the source stays editable; works on existing objects too | ✅ **3.94.0** ⧓ vector symmetry: live copies (1 - 12 lines, turned + mirrored) of a shape / line / text, its centre and angle dragged on the canvas, Lines / Angle on the bar, Finish = layers, the symmetry drawing mode (F5 / F6 tools) | left: editing a copy edits the source (here the source is the one to edit) | - |
 | **Rectangle and outline on the property bar**: angle, mirror, corner type (round / scallop / chamfer), relative corner scaling, the four radii; outline width in real units, line style, outline colour, arrowheads; the Outline flyout (Outline Pen, colour, none, preset widths) | ✅ **3.91.0** all of these (the rectangle stays live when turned, mirrored or resized; width in px / pt / mm; ✒ on the tool column) | - | - |
 | **Vectors - the Shape tool**: every node cusp / smooth / symmetrical; reduce nodes; break / join; extract a subpath; elastic mode; **variable-width outlines** (a width profile); LiveSketch (strokes become a clean curve); B-spline; Artistic Media's Brush | ✅ the F10 Shape tool (2.425.0: node types, reduce, break / join, extract, auto-close, B-spline); **3.95.0** ⥈ elastic mode, the Variable Outline tool (width nodes + presets), LiveSketch, Artistic Media ▸ Brush (7 built-in strokes, your own from a shape, the picked line brushed) | left: LiveSketch's timer (strokes made within a delay join; here: by distance) | - |
-| **Text by hand**: the Shape tool on text - drag a letter's node to move, turn or scale that one letter; drag the frame's handles for kerning and line spacing; Fit Text to Path (distance, which side); drop caps, bullets | per-letter styles, text on a path (offset, angle, twist), linked frames, wrap | the letters dragged on the canvas; kerning / leading handles; drop caps and bullets | M |
+| **Text by hand**: the Shape tool on text - drag a letter's node to move, turn or scale that one letter; drag the frame's handles for kerning and line spacing; Fit Text to Path (distance, which side); drop caps, bullets | ✅ **3.96.0** letter nodes (drag, a box, Shift, arrows; ↔ ↕ ∠ ⟲ on the bar), ⇔ / ⇕ spacing handles, drop caps (2 - 6 lines), lists (bullets, dashes, ticks, arrows, numbers, letters), the path text's Distance (its side / mirror were there) | left: a letter's own size by its node (the Character panel does it for picked letters) | - |
 
 ## 2. Vector effects
 
@@ -79,7 +79,7 @@ because that is what Tim likes about it.
 3. ✅ (3.93.0) Shadows - perspective (cast) shadows with fade and stretch, feather direction, an on-canvas Inner Shadow, Block Shadow.
 4. ✅ (3.94.0) Symmetry drawing mode for vectors and text (an editable symmetry group).
 5. ✅ (3.95.0) The Shape tool's node work (it was there - + elastic mode) + variable-width outlines + LiveSketch + (Tim's ask) Artistic Media's Brush.
-6. Text by hand - drag letters, kerning / leading handles, Fit Text to Path, drop caps and bullets.
+6. ✅ (3.96.0) Text by hand - drag letters, kerning / leading handles, Fit Text to Path, drop caps and bullets. **Round A is done.**
 
 **Round B - vector effects (3 releases):** Blend + Contour; Envelope + Distort; Mesh fill.
 
