@@ -10620,6 +10620,26 @@ The image editor's **Export ▸ Document…** dialog (or **⤓ Export…** in th
   the bars. It comes in as a group: the bars (or squares) as one vector path - sharp at any size, real paths in the PDF -
   and the digits as a type layer.
 
+### Symbols and object styles (3.104.0)
+
+**Window ▸ Symbols & Styles…** opens a small window with both; the symbol commands are also in **Layer ▸ Symbols**.
+
+- **Symbols** - one drawing used many times:
+  - **＋ Make symbol** (Layer ▸ Symbols ▸ Make Symbol): the picked shape, type layer or group of them becomes a symbol - a
+    group marked **⧉** in the Layers panel. (A symbol holds shapes and type; for pictures use a smart object.)
+  - **⧉ Place** (Place Symbol Copy): another copy beside it. Move it, make it bigger or smaller - each copy has its own
+    place and size.
+  - To change the symbol, change **any** copy's insides (recolour a shape, reshape it, change the words), then
+    **⟳ Update copies**: every copy takes the change, each staying where it is at its own size. One undo step.
+  - **✂ Break link**: that copy becomes plain layers. ▣ picks a symbol's copies.
+  - Each copy remembers the drawing, so the symbol survives deleting any one copy, and it saves in the .bgi.
+- **Object styles** - a named look you can put on many layers and change in one place:
+  - **＋ New from selection**: a style from the picked layer - for a shape its fill, outline (colour, width, on / off,
+    dashes) and opacity; for type its font, size, colour, weight and italic.
+  - **Apply**: the picked layers take the style (a shape style goes on shapes, a type style on type).
+  - **⟳** (redefine): the style takes the picked layer's look - **every layer with that style changes**.
+  - 🗑 deletes the style (the layers keep their look). Your styles are kept for your next documents.
+
 ## Laser panel: toolpaths and G-code (2.803.0)
 
 The image editor can make a laser cutter / engraver job from the picture's layers. **Window ▸ Laser** opens the panel:

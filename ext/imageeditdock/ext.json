@@ -62,6 +62,7 @@
     "pcimpose.js",
     "pcspotink.js",
     "pcbarcode.js",
+    "pcsymbols.js",
     "pcguides.js",
     "pcdims.js",
     "pcframes.js",
