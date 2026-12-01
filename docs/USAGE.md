@@ -11629,6 +11629,19 @@ force-quit, a second or two is the most you lose.
   Colour…**, **⊘ No outline**, and the widths **Hairline, 0.5, 1, 2, 4, 8, 16, 24 pt**.
 - It works on the picked vector shapes and lines (Ctrl-click in Layers for several) or the active one - one undo step.
 
+### Transparency nodes (3.92.0)
+
+- The **Transparency tool** (in the Gradient group, Shift+G) works like the gradient nodes: its line on a faded layer
+  has a **node** for every opacity, shown as a grey square - **black = solid, white = see-through**.
+- **Double-click the line** for a new node (at the opacity that was there), **drag a node** along the line, **double-click
+  it** or press **Delete** to take it away (the ends stay).
+- With a node picked, the bar shows **Node n … %** (its opacity: 100 = solid) and **Pos.**; a **palette colour** clicked
+  sets the picked node by how light it is (black = solid, white = see-through, the greys in between). **Drag a palette
+  colour onto the line** for a new node, or onto a node to set it.
+- The bar also has the type - ▭ **Linear**, ◎ **Elliptical**, ◔ **Conical**, ▣ **Rectangular** - **Repeat** (None,
+  Repeat, Mirror), **Apply to** (a vector shape: **All**, only its **Fill**, or only its **Outline**), **⇄** (every node
+  the other way round) and ✕ Remove. **Start** and **End** set the two end nodes; **Fade** still bends the whole line.
+
 ## 🖌 Image editor - the Transparency tool, fade sliders, lines close only on their start (2.830.0)
 
 - **Transparency Tool** (the Gradient group - Shift+G cycles Fill → Gradient → Drop Shadow → Transparency): press in a layer (a picture, a shape, text, a WP layer, a group) and drag across it - it fades from **Start** % (at the press) to **End** % (at the pointer). ▭ Linear / ◎ Radial. The line stays on the picked layer: drag its ends, or the **diamond** on it - the fade slider, where it is half way (**Fade** %). ⇄ swaps Start and End, ✕ Remove takes it off; the options bar changes the picked layer at once. It is kept as a share of the layer's size, so it moves and grows with the layer; the layer's drop shadow fades with it. One Ctrl+Z per drag.

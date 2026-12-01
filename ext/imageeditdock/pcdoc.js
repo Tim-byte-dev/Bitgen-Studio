@@ -412,7 +412,10 @@
     // 2.421.0: + the VECTOR mask (a path - pcpath.js), on top of the pixel mask
     const v = L.vmask && L.vmask.on !== false && root.PCPath ? root.PCPath.vmaskAlpha(L, W, H, env.newCanvas) : null;
     // 2.830.0: + the TRANSPARENCY GRADIENT (pctransp.js - L.transp: from x % to y % opacity along a line, its fade point)
-    const tp = L.transp && L.transp.on !== false && root.PCTransp ? root.PCTransp.alphaFor(env, L, content, W, H) : null;
+    let tp = L.transp && L.transp.on !== false && root.PCTransp ? root.PCTransp.alphaFor(env, L, content, W, H) : null;
+    // 3.92.0: a vector shape's fill only / outline only - the shape drawn again with just that part faded (pctransp.js)
+    const tc = tp && root.PCTransp.contentFor ? root.PCTransp.contentFor(env, L, tp, W, H) : null;
+    if (tc) { content = tc; tp = null; }
     if (!m && !v && !tp) return content;
     const c = copyOf(env, content, W, H), g = c.getContext("2d");
     g.globalCompositeOperation = "destination-in"; if (m) g.drawImage(m, 0, 0); if (v) g.drawImage(v, 0, 0); if (tp) g.drawImage(tp, 0, 0); g.globalCompositeOperation = "source-over";

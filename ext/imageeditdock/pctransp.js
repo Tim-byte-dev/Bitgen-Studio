@@ -16,11 +16,18 @@
  *   The Gradient tool's line: a vector shape's / a text's gradient fill shows its line too (with the Gradient tool) - its ends
  *   dragged, its fade slider (fillGrad.mid / gradientOverlay.mid). The Drop Shadow tool's slider is in pcshadowtool.js.
  *
- * Pure (Node: scripts/test-830.js): TYPES, clean, ease, toPx, fromPx, opacityAt, project, boxOf.
+ * 3.92.0 (CorelDRAW-GAP Round A item 2 - the Interactive Transparency): L.transp.stops [{t, a}] - any number of NODES, each
+ *   its own opacity (pcfillnodes.js draws / drags / adds / deletes them, the palette's greys set them: black = solid,
+ *   white = see-through); types Linear, Elliptical (radial), Conical (angle), Rectangular; repeat none / repeat / mirror;
+ *   `target` all | fill | outline (a vector shape: only its fill or only its outline fades). a0 / a1 stay the end nodes'.
+ * Pure (Node: scripts/test-830.js, test-ie39200.js): TYPES, TARGETS, clean, ease, toPx, fromPx, opacityAt, valueAt,
+ * project, boxOf.
  */
 (function (root) {
   "use strict";
-  const TYPES = ["linear", "radial"];
+  const TYPES = ["linear", "radial", "angle", "rectangular"];
+  const TARGETS = ["all", "fill", "outline"];
+  const REPEATS = ["none", "repeat", "mirror"];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const num = (v, d) => (v == null || v === "" || isNaN(+v) ? d : +v);
   /** p (0..1 along the line) -> how far from the start opacity to the end one: half way at `mid` */
@@ -30,9 +37,38 @@
   }
   function clean(tp) {
     const t = tp || {};
-    return { on: t.on !== false, type: TYPES.includes(t.type) ? t.type : "linear",
+    const o = { on: t.on !== false, type: TYPES.includes(t.type) ? t.type : "linear",
       u0: num(t.u0, 0), v0: num(t.v0, 0.5), u1: num(t.u1, 1), v1: num(t.v1, 0.5),
       a0: clamp(num(t.a0, 1), 0, 1), a1: clamp(num(t.a1, 0), 0, 1), mid: clamp(num(t.mid, 0.5), 0.02, 0.98) };
+    // 3.92.0: the nodes (sorted; the ends at 0 and 1 are a0 / a1), repeat, what it applies to
+    if (Array.isArray(t.stops) && t.stops.length >= 2) {
+      const st = t.stops.map((q) => ({ t: clamp(num(q.t, 0), 0, 1), a: clamp(num(q.a, 1), 0, 1) })).sort((p, q) => p.t - q.t);
+      st[0].t = 0; st[st.length - 1].t = 1; o.a0 = st[0].a; o.a1 = st[st.length - 1].a; o.stops = st;
+    } else o.stops = [{ t: 0, a: o.a0 }, { t: 1, a: o.a1 }];
+    o.repeat = REPEATS.includes(t.repeat) ? t.repeat : "none";
+    o.target = TARGETS.includes(t.target) ? t.target : "all";
+    return o;
+  }
+  /** the opacity at p (0..1 along the line): the fade point bends p, then between the nodes */
+  function valueAt(t, p) {
+    const st = t.stops, x = ease(clamp(p, 0, 1), t.mid);
+    if (x <= st[0].t) return st[0].a;
+    for (let i = 1; i < st.length; i++) if (x <= st[i].t) { const A = st[i - 1], B = st[i]; return A.a + (B.a - A.a) * (x - A.t) / Math.max(1e-9, B.t - A.t); }
+    return st[st.length - 1].a;
+  }
+  /** p for each type (before repeat) - as the fill's (pcfillnodes.lineT) */
+  function lineT(type, l, x, y) {
+    const dx = l.x1 - l.x0, dy = l.y1 - l.y0, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, px = x - l.x0, py = y - l.y0;
+    const u = px * ux + py * uy, v = -px * uy + py * ux;
+    if (type === "radial") return Math.hypot(px, py) / len;
+    if (type === "rectangular") return Math.max(Math.abs(u), Math.abs(v)) / len;
+    if (type === "angle") { let a = Math.atan2(v, u) / (2 * Math.PI); if (a < 0) a += 1; return a; }
+    return u / len;
+  }
+  function repeatP(p, mode) {
+    if (mode === "repeat") { const f = p - Math.floor(p); return p > 0 && f === 0 ? 1 : f; }
+    if (mode === "mirror") { const f = Math.abs(p) % 2; return f > 1 ? 2 - f : f; }
+    return clamp(p, 0, 1);
   }
   /** the line in picture px from the layer's box {x, y, w, h} */
   function toPx(tp, box) { const t = clean(tp); return { x0: box.x + t.u0 * box.w, y0: box.y + t.v0 * box.h, x1: box.x + t.u1 * box.w, y1: box.y + t.v1 * box.h }; }
@@ -44,7 +80,7 @@
     return clamp(((x - l.x0) * dx + (y - l.y0) * dy) / L2, 0, 1);
   }
   /** the opacity (0..1) at a picture point */
-  function opacityAt(tp, box, x, y) { const t = clean(tp); return t.a0 + (t.a1 - t.a0) * ease(project(t.type, toPx(t, box), x, y), t.mid); }
+  function opacityAt(tp, box, x, y) { const t = clean(tp); return valueAt(t, repeatP(lineT(t.type, toPx(t, box), x, y), t.repeat)); }
   /** the alpha box of an RGBA plane (every 2nd pixel - quick; whole picture when empty) */
   function boxOf(data, W, H) {
     let x0 = W, y0 = H, x1 = -1, y1 = -1;
@@ -59,13 +95,36 @@
   /** the alpha plane (a canvas, black at the opacity) pcdoc.masked() multiplies the layer by */
   function alphaFor(env, L, content, W, H, box) {
     const t = clean(L.transp), b = box || layerBox(L, W, H), l = toPx(t, b), c = env.newCanvas(W, H), g = c.getContext("2d");
-    const len = Math.max(1, Math.hypot(l.x1 - l.x0, l.y1 - l.y0));
-    const G = t.type === "radial" ? g.createRadialGradient(l.x0, l.y0, 0, l.x0, l.y0, len) : g.createLinearGradient(l.x0, l.y0, l.x1, l.y1);
-    for (let k = 0; k <= 24; k++) { const p = k / 24; G.addColorStop(p, `rgba(0,0,0,${(t.a0 + (t.a1 - t.a0) * ease(p, t.mid)).toFixed(4)})`); }
-    g.fillStyle = G; g.fillRect(0, 0, W, H);
+    const len = Math.max(1, Math.hypot(l.x1 - l.x0, l.y1 - l.y0)), N = Math.max(24, t.stops.length * 12);
+    if (t.repeat === "none" && t.type !== "rectangular" && (t.type !== "angle" || g.createConicGradient)) {
+      const G = t.type === "radial" ? g.createRadialGradient(l.x0, l.y0, 0, l.x0, l.y0, len) : t.type === "angle" ? g.createConicGradient(Math.atan2(l.y1 - l.y0, l.x1 - l.x0), l.x0, l.y0) : g.createLinearGradient(l.x0, l.y0, l.x1, l.y1);
+      for (let k = 0; k <= N; k++) { const p = k / N; G.addColorStop(p, `rgba(0,0,0,${valueAt(t, p).toFixed(4)})`); }
+      g.fillStyle = G; g.fillRect(0, 0, W, H);
+    } else {                                              // rectangular / repeated: pixel by pixel (a 256-step table), at most 640 px across
+      const k = Math.max(1, Math.max(W, H) / 640), w = Math.max(1, Math.ceil(W / k)), h = Math.max(1, Math.ceil(H / k));
+      const s = env.newCanvas(w, h), sg = s.getContext("2d"), id = sg.createImageData(w, h), A = new Float32Array(256);
+      for (let i = 0; i < 256; i++) A[i] = valueAt(t, i / 255);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const p = repeatP(lineT(t.type, l, (x + 0.5) * k, (y + 0.5) * k), t.repeat), o = (y * w + x) * 4;
+        id.data[o + 3] = Math.round(A[Math.round(p * 255)] * 255);
+      }
+      sg.putImageData(id, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(s, 0, 0, w * k, h * k);
+    }
     return c;
   }
 
+  /** 3.92.0: a vector shape whose transparency applies to its FILL or its OUTLINE only - the shape drawn again in two parts,
+   *  the faded part multiplied by the plane, the other part solid (the outline over the fill, as the shape draws). null =
+   *  the whole layer fades (pcdoc.masked() uses the plane as before) */
+  function contentFor(env, L, plane, W, H) {
+    const t = L && L.transp && clean(L.transp), sh = L && L.type === "shape" && L.shape, D = root.PCDoc;
+    if (!t || t.target === "all" || !sh || !D || !D.drawShape || !plane) return null;
+    const part = (fill) => { const m = env.newCanvas(W, H), mg = m.getContext("2d"); D.drawShape(mg, Object.assign({}, sh, fill ? { strokeOn: false } : { fillOn: false, fillGrad: null, tfill: null })); return m; };
+    const f = part(true), o = part(false), faded = t.target === "fill" ? f : o, fg = faded.getContext("2d");
+    fg.globalCompositeOperation = "destination-in"; fg.drawImage(plane, 0, 0);
+    const c = env.newCanvas(W, H), g = c.getContext("2d"); g.drawImage(f, 0, 0); g.drawImage(o, 0, 0);
+    return c;
+  }
   /* ================================ the editor ================================ */
   function install(E) {
     const S = E.S, D = root.PCDoc, PS = root.PCStyles, win = root;
@@ -93,7 +152,11 @@
     }
     function setOpt(label) {                              // the options bar changes the picked layer at once
       const Ly = L(); if (!tpOf(Ly)) return;
-      E.setLayer(Ly, label, (x) => { x.transp = clean(Object.assign({}, x.transp, { type: opt.type, a0: opt.a0 / 100, a1: opt.a1 / 100, mid: opt.mid / 100 })); });
+      E.setLayer(Ly, label, (x) => {
+        const st = x.transp && Array.isArray(x.transp.stops) && x.transp.stops.length >= 2 ? x.transp.stops.map((q) => Object.assign({}, q)) : null;
+        if (st) { st[0].a = opt.a0 / 100; st[st.length - 1].a = opt.a1 / 100; }      // 3.92.0: Start / End = the end nodes
+        x.transp = clean(Object.assign({}, x.transp, { type: opt.type, a0: opt.a0 / 100, a1: opt.a1 / 100, mid: opt.mid / 100 }, st ? { stops: st } : {}));
+      });
     }
 
     E.tools.transparency = {
@@ -102,12 +165,15 @@
         const tp = tpOf(L());
         if (tp) { opt.type = tp.type; opt.a0 = Math.round(tp.a0 * 100); opt.a1 = Math.round(tp.a1 * 100); opt.mid = Math.round(tp.mid * 100); }
         const rng = (id, label, v, min, max, title, unit) => `<label title="${title}">${label} <input type="range" id="${id}" min="${min}" max="${max}" value="${v}"> <span id="${id}V">${v}${unit}</span></label>`;
-        return `<span style="color:var(--pc-dim)">Press in a layer and drag - it fades from the press to the pointer</span><span class="sep"></span>`
-          + TYPES.map((k) => `<button class="ghost ptpt${k === opt.type ? " on" : ""}" type="button" data-tpt="${k}" title="${k === "linear" ? "Linear transparency" : "Radial transparency (from the middle out)"}">${k === "linear" ? "▭" : "◎"}</button>`).join("")
+        const TN = { linear: ["▭", "Linear transparency"], radial: ["◎", "Elliptical transparency (from the start out)"], angle: ["◔", "Conical transparency (round the start)"], rectangular: ["▣", "Rectangular transparency (rectangles round the start)"] };
+        return (tp ? "" : `<span style="color:var(--pc-dim)">Press in a layer and drag - it fades from the press to the pointer</span><span class="sep"></span>`)
+          + TYPES.map((k) => `<button class="ghost ptpt${k === opt.type ? " on" : ""}" type="button" data-tpt="${k}" title="${TN[k][1]}">${TN[k][0]}</button>`).join("")
           + `<span class="sep"></span>` + rng("ptpA0", "Start", opt.a0, 0, 100, "The opacity where the line starts (100 = solid)", "%")
           + rng("ptpA1", "End", opt.a1, 0, 100, "The opacity where the line ends (0 = see-through)", "%")
           + rng("ptpMid", "Fade", opt.mid, 2, 98, "Where the fade is half way along the line (the diamond on the line)", "%")
-          + (tp ? `<span class="sep"></span><button class="ghost" type="button" id="ptpFlip" title="Swap the start and end opacity">⇄</button><button class="ghost" type="button" id="ptpOff" title="Take the transparency off this layer">✕ Remove</button>` : "");
+          + (tp ? `<span class="sep"></span><label title="Past the line's ends: held, repeated or mirrored">Repeat <select id="ptpRep">${REPEATS.map((r) => `<option value="${r}"${tp.repeat === r ? " selected" : ""}>${{ none: "None", repeat: "Repeat", mirror: "Mirror" }[r]}</option>`).join("")}</select></label>`
+            + (L() && L().type === "shape" && L().shape ? `<label title="What fades: the whole shape, only its fill or only its outline">Apply to <select id="ptpTgt">${TARGETS.map((r) => `<option value="${r}"${tp.target === r ? " selected" : ""}>${{ all: "All", fill: "Fill", outline: "Outline" }[r]}</option>`).join("")}</select></label>` : "")
+            + `<button class="ghost" type="button" id="ptpFlip" title="Reverse the transparency (every node the other way round)">⇄</button><button class="ghost" type="button" id="ptpOff" title="Take the transparency off this layer">✕ Remove</button>` : "");
       },
       bindOptions(o) {
         const q = (id) => o.querySelector("#" + id);
@@ -117,7 +183,13 @@
           r.oninput = () => { opt[k] = +r.value; q(id + "V").textContent = r.value + "%"; };
           r.onchange = () => { store.set(k, opt[k]); setOpt(label); };
         }
-        if (q("ptpFlip")) q("ptpFlip").onclick = () => { const a = opt.a0; opt.a0 = opt.a1; opt.a1 = a; setOpt("transparency swap"); E.renderOptions(); };
+        if (q("ptpFlip")) q("ptpFlip").onclick = () => {   // 3.92.0: every node the other way round
+          const Ly = L(); if (!tpOf(Ly)) return;
+          E.setLayer(Ly, "transparency reverse", (x) => { const t = clean(x.transp); x.transp = clean(Object.assign({}, x.transp, { stops: t.stops.map((q) => ({ t: 1 - q.t, a: q.a })).reverse() })); });
+          E.renderOptions(); E.drawOverlay();
+        };
+        if (q("ptpRep")) q("ptpRep").onchange = (e) => { const Ly = L(); E.setLayer(Ly, "transparency repeat", (x) => { x.transp = clean(Object.assign({}, x.transp, { repeat: e.target.value })); }); E.drawOverlay(); };
+        if (q("ptpTgt")) q("ptpTgt").onchange = (e) => { const Ly = L(); E.setLayer(Ly, "transparency applies to", (x) => { x.transp = clean(Object.assign({}, x.transp, { target: e.target.value })); }); E.drawOverlay(); };
         if (q("ptpOff")) q("ptpOff").onclick = () => { const Ly = L(); E.setLayer(Ly, "remove transparency", (x) => { delete x.transp; }); E.renderOptions(); E.drawOverlay(); };
       },
       down(e, fx, fy) {
@@ -249,10 +321,10 @@
         drawLine(g, px, l, l.mid, [[l.x0, l.y0, "#fff"], [l.x1, l.y1, "#fff"]], fdrag && fdrag.part === "m" ? [["fade " + Math.round(l.mid * 100) + "%", midPt(l, l.mid).x, midPt(l, l.mid).y]] : null);
       }
     });
-    E.transp = { clean, toPx, fromPx, fillLine, layerBox };
+    E.transp = { clean, toPx, fromPx, fillLine, layerBox, line: (Ly) => { const tp = tpOf(Ly); return tp ? { tp, l: toPx(tp, boxNow(Ly)) } : null; } };   // 3.92.0: line - the transparency nodes (pcfillnodes.js)
   }
 
-  const PCTransp = { TYPES, clean, ease, toPx, fromPx, project, opacityAt, boxOf, layerBox, alphaFor, install };
+  const PCTransp = { TYPES, TARGETS, REPEATS, contentFor, clean, ease, toPx, fromPx, project, opacityAt, valueAt, lineT, repeatP, boxOf, layerBox, alphaFor, install };
   if (typeof module !== "undefined" && module.exports) module.exports = PCTransp;
   if (root && root.document) root.PCTransp = PCTransp;
 })(typeof window !== "undefined" ? window : globalThis);

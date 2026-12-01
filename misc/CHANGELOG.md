@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.92.0** — Image Editor: Transparency Nodes on the Canvas (Any Number, Grey From the Palette), Elliptical / Conical / Rectangular, Repeat / Mirror, Fill Only or Outline Only
 - **3.91.0** — Image Editor: Gradient Nodes on the Canvas (Drag, Double-Click, Palette Colours Dropped On; Linear / Elliptical / Conical / Rectangular, Repeat / Mirror), the Rectangle's Property Bar (Angle, Mirror, Corner Types, Relative Scaling), the ✒ Outline Tool and Outline Units
 - **3.90.0** — Image Editor: the Brush's Mode (Any Blend Mode), Hue / Saturation / Color / Luminosity Strokes in 16 Bits, Save as PSD Writes a 16-Bit PSD
 - **3.89.0** — Image Editor: ✨ Match Font - the Text in a Selection Matched to the Computer's Fonts (by the Words' Shapes, or Letter by Letter), a New Text in It

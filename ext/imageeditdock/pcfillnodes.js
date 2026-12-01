@@ -16,8 +16,10 @@
  * Rectangular fills, diamond fills and repeated / mirrored ones are drawn from the stops pixel by pixel (patternStyle,
  * through pcdoc.gradStyle); the rest stay the canvas's own gradients. One undo step per change / drag.
  *
- * Pure (Node: scripts/test-ie39100.js): TYPES, REPEATS, parseColor, stopsOf, sampleAt, addStop, removeStop, moveStop,
- * withStops, reverseStops, repeatT, tAt, lineT, needsPixels, lut, paint.
+ * 3.92.0: the same nodes for the TRANSPARENCY tool's line (L.transp.stops, pctransp.js) - each node a grey (black = solid,
+ *   white = see-through), its opacity on the bar, a palette grey clicked / dragged = its opacity (one engine: attach()).
+ * Pure (Node: scripts/test-ie39100.js, test-ie39200.js): TYPES, REPEATS, parseColor, greyOf, opacityOfColour, stopsOf,
+ * sampleAt, addStop, removeStop, moveStop, withStops, reverseStops, repeatT, tAt, lineT, needsPixels, lut, paint.
  */
 (function (root) {
   "use strict";
@@ -139,190 +141,213 @@
   }
 
   /* ================================ the editor ================================ */
+  /** 3.92.0: a grey for an opacity (CorelDRAW's transparency nodes: black = solid, white = see-through) and back */
+  const greyOf = (a) => { const v = Math.round(255 * (1 - clamp(a, 0, 1))); return "#" + hex2(v) + hex2(v) + hex2(v); };
+  const opacityOfColour = (hex) => { const c = parseColor(hex); return clamp(1 - (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255, 0, 1); };
   function install(E) {
-    const S = E.S, doc = E.doc || root.document, say = E.say;
-    const G = E.tools && E.tools.gradient;
-    if (!G || G._fillnodes || !E.transp) return;
-    G._fillnodes = true;
-    let sel = null;              // {Ly, i} the picked node
-    let drag = null;             // {Ly, i, l, moved}
-    let lastDown = { t: 0, x: 0, y: 0 };
+    if (!E.transp) return;
+    const G = E.tools && E.tools.gradient, TP = E.tools && E.tools.transparency;
     const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    /** what the nodes belong to: the active shape's fill or text's Gradient Overlay */
-    function target(Ly) {
-      const A = Ly || E.layer(), l = A && E.transp.fillLine(A); if (!l) return null;
-      if (l.kind === "shape") {
-        const gr = A.shape.fillGrad;
-        return { Ly: A, l, kind: "shape", gr, stops: stopsOf(gr, A.shape.fill), type: gr.type || "linear", repeat: gr.repeat || "none" };
-      }
-      const go = A.styles.gradientOverlay;
-      return { Ly: A, l, kind: "text", gr: go, stops: stopsOf(go).map((q) => Object.assign(q, { a: 1 })), type: go.style || "linear", repeat: "none" };
-    }
+    /* ---- the FILL's nodes (the Gradient tool): a shape's fillGrad or a text's Gradient Overlay */
+    const fill = {
+      tool: "gradient", T: G, word: "fill",
+      target(Ly) {
+        const A = Ly || E.layer(), l = A && E.transp.fillLine(A); if (!l) return null;
+        if (l.kind === "shape") { const gr = A.shape.fillGrad; return { Ly: A, l, kind: "shape", gr, stops: stopsOf(gr, A.shape.fill), type: gr.type || "linear", repeat: gr.repeat || "none" }; }
+        const go = A.styles.gradientOverlay;
+        return { Ly: A, l, kind: "text", gr: go, stops: stopsOf(go).map((q) => Object.assign(q, { a: 1 })), type: go.style || "linear", repeat: "none" };
+      },
+      put(x, T, stops, more) {
+        if (T.kind === "shape") x.shape.fillGrad = Object.assign(withStops(x.shape.fillGrad, stops), more || {});
+        else { x.styles = Object.assign({}, x.styles); x.styles.gradientOverlay = Object.assign({}, x.styles.gradientOverlay, { stops: stops.map((q) => ({ c: q.c, at: +q.t.toFixed(4) })), c1: stops[0].c, c2: stops[stops.length - 1].c }, more || {}); }
+      },
+      css: (q) => { const c = parseColor(q.c); return `rgba(${c[0]},${c[1]},${c[2]},${q.a})`; },
+      fromPalette: (hex) => ({ c: hex }),
+      say: (q) => q.c,
+    };
+    /* ---- the TRANSPARENCY's nodes (the Transparency tool): L.transp.stops [{t, a = opacity}] */
+    const transp = {
+      tool: "transparency", T: TP, word: "transparency",
+      target(Ly) {
+        const A = Ly || E.layer(), r = A && E.transp.line(A); if (!r) return null;
+        return { Ly: A, l: r.l, kind: "transp", stops: r.tp.stops.map((q) => ({ t: q.t, a: q.a, c: greyOf(q.a) })), type: r.tp.type, repeat: r.tp.repeat };
+      },
+      put(x, T, stops) { x.transp = E.transp.clean(Object.assign({}, x.transp, { stops: stops.map((q) => ({ t: +q.t.toFixed(4), a: +(+q.a).toFixed(4) })), on: true })); },
+      css: (q) => greyOf(q.a),
+      fromPalette: (hex) => { const a = opacityOfColour(hex); return { a, c: greyOf(a) }; },
+      say: (q) => `${Math.round(q.a * 100)} % opaque`,
+    };
+    const specs = [fill, transp].filter((sp) => sp.T && !sp.T["_nodes_" + sp.tool]);
+    for (const sp of specs) attach(E, sp, esc);
+    const api = {};
+    for (const sp of specs) api[sp.word] = sp.api;
+    E.fillNodes = fill.api || null;
+    E.transpNodes = transp.api || null;
+    return api;
+  }
+  /** one tool's nodes: picks, drags, double-clicks, Delete, the palette, the overlay, the bar's node part */
+  function attach(E, sp, esc) {
+    const S = E.S, doc = E.doc || root.document, say = E.say, T0 = sp.T;
+    T0["_nodes_" + sp.tool] = true;
+    let sel = null, drag = null, lastDown = { t: 0, x: 0, y: 0 };
+    const target = sp.target;
     const nodeXY = (l, t) => ({ x: l.x0 + (l.x1 - l.x0) * t, y: l.y0 + (l.y1 - l.y0) * t });
+    const selOf = (T) => (sel && T && sel.Ly === T.Ly && sel.i < T.stops.length ? sel.i : -1);
     function hitNode(T, fx, fy) {
       const r = 8 / S.zoom; let best = -1, bd = r;
       T.stops.forEach((q, i) => { const p = nodeXY(T.l, q.t), d = Math.hypot(p.x - fx, p.y - fy); if (d <= bd) { bd = d; best = i; } });
       return best;
     }
-    function nearLine(T, fx, fy) {
-      const t = tAt(T.l, fx, fy); if (t < 0 || t > 1) return null;
-      const p = nodeXY(T.l, t); return Math.hypot(p.x - fx, p.y - fy) <= 7 / S.zoom ? t : null;
-    }
-    /** the fill / overlay with new stops (+ more) on the layer x (inside setLayer / liveSet) */
-    function put(x, T, stops, more) {
-      if (T.kind === "shape") x.shape.fillGrad = Object.assign(withStops(x.shape.fillGrad, stops), more || {});
-      else {
-        x.styles = Object.assign({}, x.styles);
-        x.styles.gradientOverlay = Object.assign({}, x.styles.gradientOverlay, { stops: stops.map((q) => ({ c: q.c, at: +q.t.toFixed(4) })), c1: stops[0].c, c2: stops[stops.length - 1].c }, more || {});
-      }
-    }
-    function change(label, fn) {
-      const T = target(); if (!T) return;
-      E.setLayer(T.Ly, label, (x) => fn(x, T));
-      E.drawOverlay(); E.renderOptions();
-    }
-    const selOf = (T) => (sel && T && sel.Ly === T.Ly && sel.i < T.stops.length ? sel.i : -1);
+    function nearLine(T, fx, fy) { const t = tAt(T.l, fx, fy); if (t < 0 || t > 1) return null; const p = nodeXY(T.l, t); return Math.hypot(p.x - fx, p.y - fy) <= 7 / S.zoom ? t : null; }
+    function change(label, fn) { const T = target(); if (!T) return; E.setLayer(T.Ly, label, (x) => fn(x, T)); E.drawOverlay(); E.renderOptions(); }
     function addAt(T, t, c, a) {
       const r = addStop(T.stops, t, c, a);
-      E.setLayer(T.Ly, "add fill node", (x) => put(x, T, r.stops));
+      E.setLayer(T.Ly, `add ${sp.word} node`, (x) => sp.put(x, T, r.stops));
       sel = { Ly: T.Ly, i: r.index }; E.drawOverlay(); E.renderOptions();
-      say(`fill node added at ${Math.round(t * 100)} % - drag it, colour it from the palette, double-click or Delete takes it away`);
+      say(`${sp.word} node added at ${Math.round(t * 100)} % (${sp.say(r.stops[r.index])}) - drag it, set it from the palette, double-click or Delete takes it away`);
     }
     function removeSel() {
-      const T = target(), i = selOf(T); if (i <= 0 || i >= T.stops.length - 1) return false;
-      E.setLayer(T.Ly, "delete fill node", (x) => put(x, T, removeStop(T.stops, i)));
-      sel = null; E.drawOverlay(); E.renderOptions(); say("fill node deleted"); return true;
+      const T = target(), i = selOf(T); if (!T || i <= 0 || i >= T.stops.length - 1) return false;
+      E.setLayer(T.Ly, `delete ${sp.word} node`, (x) => sp.put(x, T, removeStop(T.stops, i)));
+      sel = null; E.drawOverlay(); E.renderOptions(); say(`${sp.word} node deleted`); return true;
     }
-    function colourSel(c) {
+    /** the picked node set from a palette colour (a transparency node: its grey = its opacity) or the bar */
+    function setSel(patch, label) {
       const T = target(), i = selOf(T); if (i < 0) return false;
-      const st = T.stops.map((q, k) => (k === i ? Object.assign({}, q, { c }) : q));
-      E.setLayer(T.Ly, "fill node colour", (x) => put(x, T, st)); E.drawOverlay(); E.renderOptions();
-      say(`fill node ${i + 1}: ${c}`); return true;
+      const st = T.stops.map((q, k) => (k === i ? Object.assign({}, q, patch) : q));
+      E.setLayer(T.Ly, label || `${sp.word} node`, (x) => sp.put(x, T, st)); E.drawOverlay(); E.renderOptions();
+      say(`${sp.word} node ${i + 1}: ${sp.say(st[i])}`); return true;
     }
+    const fromPal = (hex) => setSel(sp.fromPalette(hex));
 
-    /* ---- the tool: presses on the nodes first, then pctransp's ends / diamond, then a new drag */
-    const d0 = G.down, m0 = G.move, u0 = G.up, k0 = G.key, l0 = G.leave;
-    G.down = function (e, fx, fy) {
+    /* ---- the tool: presses on the nodes first, then the line's ends / diamond (pctransp), then a new drag */
+    const d0 = T0.down, m0 = T0.move, u0 = T0.up, k0 = T0.key, l0 = T0.leave;
+    T0.down = function (e, fx, fy) {
       const T = target(), now = Date.now(), dbl = now - lastDown.t < 380 && Math.hypot(fx - lastDown.x, fy - lastDown.y) < 6 / S.zoom;
       lastDown = { t: now, x: fx, y: fy };
       if (T) {
-        const i = hitNode(T, fx, fy);
-        if (dbl && i > 0 && i < T.stops.length - 1) { sel = { Ly: T.Ly, i }; removeSel(); return; }
-        if (i > 0 && i < T.stops.length - 1) { sel = { Ly: T.Ly, i }; drag = { Ly: T.Ly, i, T }; E.drawOverlay(); E.renderOptions(); return; }
-        if (i === 0 || i === T.stops.length - 1) { sel = { Ly: T.Ly, i }; E.renderOptions(); }   // an end: picked, and its end moves (pctransp)
+        const i = hitNode(T, fx, fy), inner = i > 0 && i < T.stops.length - 1;
+        if (dbl && inner) { sel = { Ly: T.Ly, i }; removeSel(); return; }
+        if (inner) { sel = { Ly: T.Ly, i }; drag = { Ly: T.Ly, i, T }; E.drawOverlay(); E.renderOptions(); return; }
+        if (i === 0 || i === T.stops.length - 1) { sel = { Ly: T.Ly, i }; E.renderOptions(); }   // an end: picked, and its end moves
         else if (dbl) { const t = nearLine(T, fx, fy); if (t != null) { addAt(T, t); return; } }
-        else if (nearLine(T, fx, fy) == null && !(e && e.shiftKey)) { /* a new drag below - the pick goes */ }
       }
       return d0.apply(this, arguments);
     };
-    G.move = function (e, fx, fy) {
+    T0.move = function (e, fx, fy) {
       if (!drag) return m0.apply(this, arguments);
       const d = drag; d.moved = true;
       const st = moveStop(d.T.stops, d.i, tAt(d.T.l, fx, fy));
-      E.liveSet(d.Ly, (x) => put(x, d.T, st));
+      E.liveSet(d.Ly, (x) => sp.put(x, d.T, st));
       d.t = st[d.i].t; E.drawOverlay();
     };
-    G.up = function () {
+    T0.up = function () {
       if (!drag) return u0.apply(this, arguments);
       const d = drag; drag = null;
-      if (d.moved) { E.commitLive("move fill node"); say(`fill node ${d.i + 1} at ${Math.round(d.t * 100)} %`); E.renderOptions(); }
+      if (d.moved) { E.commitLive(`move ${sp.word} node`); say(`${sp.word} node ${d.i + 1} at ${Math.round(d.t * 100)} %`); E.renderOptions(); }
       E.drawOverlay();
     };
-    G.key = function (ev) {
+    T0.key = function (ev) {
       if ((ev.key === "Delete" || ev.key === "Backspace") && sel && target() && removeSel()) return true;
       if (ev.key === "Escape" && drag) { if (drag.moved) E.cancelLive(); drag = null; E.drawOverlay(); return true; }
       return k0 ? k0.apply(this, arguments) : false;
     };
-    G.leave = function () { if (drag) { if (drag.moved) E.cancelLive(); drag = null; } return l0 ? l0.apply(this, arguments) : undefined; };
+    T0.leave = function () { if (drag) { if (drag.moved) E.cancelLive(); drag = null; } return l0 ? l0.apply(this, arguments) : undefined; };
 
-    /* ---- the nodes drawn over pctransp's line */
+    /* ---- the nodes drawn over the line */
     (E.overlayHooks = E.overlayHooks || []).push((g, px) => {
-      if (S.tool !== "gradient") return;
+      if (S.tool !== sp.tool) return;
       const T = target(); if (!T) return;
       const si = selOf(T);
       g.save();
       T.stops.forEach((q, i) => {
         const p = nodeXY(T.l, q.t), r = (i === si ? 6 : 4.5) * px;
-        if (q.a < 1) { g.fillStyle = "#fff"; g.fillRect(p.x - r, p.y - r, 2 * r, 2 * r); g.fillStyle = "#bbb"; g.fillRect(p.x - r, p.y - r, r, r); g.fillRect(p.x, p.y, r, r); }
-        const c = parseColor(q.c); g.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${q.a})`; g.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
-        g.lineWidth = (i === si ? 2 : 1) * px; g.strokeStyle = i === si ? "#f59e2c" : "#1a1a1a"; g.strokeRect(p.x - r, p.y - r, 2 * r, 2 * r);
+        if (sp.tool === "gradient" && q.a < 1) { g.fillStyle = "#fff"; g.fillRect(p.x - r, p.y - r, 2 * r, 2 * r); g.fillStyle = "#bbb"; g.fillRect(p.x - r, p.y - r, r, r); g.fillRect(p.x, p.y, r, r); }
+        g.fillStyle = sp.css(q); g.fillRect(p.x - r, p.y - r, 2 * r, 2 * r);
+        g.lineWidth = (i === si ? 2 : 1) * px; g.strokeStyle = i === si ? "#f59e2c" : "#2680eb"; g.strokeRect(p.x - r, p.y - r, 2 * r, 2 * r);
         if (i !== 0 && i !== T.stops.length - 1) { g.strokeStyle = "#fff"; g.lineWidth = px; g.strokeRect(p.x - r - px, p.y - r - px, 2 * r + 2 * px, 2 * r + 2 * px); }
       });
       if (drag && drag.moved) { const p = nodeXY(T.l, drag.t); g.font = `${11 * px}px sans-serif`; g.lineWidth = 3 * px; g.strokeStyle = "#fff"; g.fillStyle = "#000"; const s = Math.round(drag.t * 100) + " %"; g.strokeText(s, p.x + 8 * px, p.y - 8 * px); g.fillText(s, p.x + 8 * px, p.y - 8 * px); }
       g.restore();
     });
 
-    /* ---- the Gradient tool's bar: the picked fill's type, its node, repeat, reverse */
-    const o0 = G.options, b0 = G.bindOptions;
-    G.options = function () {
+    /* ---- the tool's bar */
+    const o0 = T0.options, b0 = T0.bindOptions;
+    T0.options = function () {
       const base = o0.apply(this, arguments), T = S.w ? target() : null; if (!T) return base;
-      const i = selOf(T), q = i >= 0 ? T.stops[i] : null, shape = T.kind === "shape";
-      const types = shape ? TYPES : TYPES.filter(([k]) => k === "linear" || k === "radial" || k === "angle");
-      return base + `<span class="sep"></span><span class="pcfn" id="pcFillNodes" style="display:inline-flex;align-items:center;gap:4px"><span class="tn" title="The picked ${shape ? "shape" : "text"}'s gradient fill">Fill</span>`
-        + types.map(([k, n, g]) => `<button type="button" class="ghost kxsm fnty${T.type === k ? " on" : ""}" data-fty="${k}" title="${n} fill">${g}</button>`).join("")
-        + `<span class="sep"></span>` + (q
-          ? `<label title="The picked node's colour">Node ${i + 1} <input type="color" id="fnC" value="${esc(q.c)}"></label>`
-            + (shape ? `<label title="The picked node's transparency (%)">Transp. <input type="number" id="fnA" min="0" max="100" step="1" value="${Math.round((1 - q.a) * 100)}" style="width:48px"></label>` : "")
-            + `<label title="The node's place along the line (%) - the end nodes stay at 0 and 100">Pos. <input type="number" id="fnP" min="0" max="100" step="1" value="${Math.round(q.t * 100)}" style="width:48px"${i === 0 || i === T.stops.length - 1 ? " disabled" : ""}></label>`
-            + `<button type="button" class="ghost" id="fnDel" title="Delete the node (Delete; or double-click it)"${i === 0 || i === T.stops.length - 1 ? " disabled" : ""}>✕</button>`
-          : `<span style="color:var(--pc-dim);font-size:11px" title="Click a node on the line to pick it; double-click the line to add one; drag a palette colour onto the line">${T.stops.length} nodes - click one</span>`)
-        + (shape ? `<label title="Past the line's ends: held, repeated or mirrored">Repeat <select id="fnR">${REPEATS.map((r) => `<option value="${r}"${T.repeat === r ? " selected" : ""}>${{ none: "None", repeat: "Repeat", mirror: "Mirror" }[r]}</option>`).join("")}</select></label>` : "")
-        + `<button type="button" class="ghost" id="fnRev" title="Reverse the fill">⇄</button></span>`;
+      const i = selOf(T), q = i >= 0 ? T.stops[i] : null, end = i === 0 || i === T.stops.length - 1;
+      let h = `<span class="sep"></span><span class="pcfn" id="${sp.tool === "gradient" ? "pcFillNodes" : "pcTranspNodes"}" style="display:inline-flex;align-items:center;gap:4px">`;
+      if (sp.tool === "gradient") {
+        const shape = T.kind === "shape", types = shape ? TYPES : TYPES.filter(([k]) => k === "linear" || k === "radial" || k === "angle");
+        h += `<span class="tn" title="The picked ${shape ? "shape" : "text"}'s gradient fill">Fill</span>` + types.map(([k, n, gl]) => `<button type="button" class="ghost kxsm fnty${T.type === k ? " on" : ""}" data-fty="${k}" title="${n} fill">${gl}</button>`).join("") + `<span class="sep"></span>`;
+        h += q ? `<label title="The picked node's colour">Node ${i + 1} <input type="color" id="fnC" value="${esc(q.c)}"></label>`
+          + (shape ? `<label title="The picked node's transparency (%)">Transp. <input type="number" id="fnA" min="0" max="100" step="1" value="${Math.round((1 - q.a) * 100)}" style="width:48px"></label>` : "") : "";
+      } else if (q) h += `<label title="The picked node's opacity (%) - 100 = solid, 0 = see-through; a palette grey sets it too (black = solid, white = see-through)">Node ${i + 1} <input type="number" id="tnA" min="0" max="100" step="1" value="${Math.round(q.a * 100)}" style="width:48px"> %</label>`;
+      h += q ? `<label title="The node's place along the line (%) - the end nodes stay at 0 and 100">Pos. <input type="number" id="${sp.tool === "gradient" ? "fnP" : "tnP"}" min="0" max="100" step="1" value="${Math.round(q.t * 100)}" style="width:48px"${end ? " disabled" : ""}></label>`
+          + `<button type="button" class="ghost" id="${sp.tool === "gradient" ? "fnDel" : "tnDel"}" title="Delete the node (Delete; or double-click it)"${end ? " disabled" : ""}>✕</button>`
+        : `<span style="color:var(--pc-dim);font-size:11px" title="Click a node on the line to pick it; double-click the line to add one; drag a palette colour onto the line">${T.stops.length} nodes - click one</span>`;
+      if (sp.tool === "gradient") h += (T.kind === "shape" ? `<label title="Past the line's ends: held, repeated or mirrored">Repeat <select id="fnR">${REPEATS.map((r) => `<option value="${r}"${T.repeat === r ? " selected" : ""}>${{ none: "None", repeat: "Repeat", mirror: "Mirror" }[r]}</option>`).join("")}</select></label>` : "")
+        + `<button type="button" class="ghost" id="fnRev" title="Reverse the fill">⇄</button>`;
+      return base + h + "</span>";
     };
-    G.bindOptions = function (o) {
+    T0.bindOptions = function (o) {
       const r = b0.apply(this, arguments), T = target(); if (!T) return r;
-      const q = (id) => o.querySelector("#" + id);
-      // a vector fill is picked: the bar's pixel-only parts (Mode, Opacity, the drag's own types, Reverse) step aside so the
-      // fill's own part fits - its type buttons set the next drag's type too
-      const hide = (el) => { const lb = el && (el.closest("label") || el); if (lb) lb.style.display = "none"; };
-      hide(q("ptGBlend")); hide(q("ptGOp")); hide(q("ptGRev")); o.querySelectorAll(".ptgt").forEach((x) => { x.style.display = "none"; });
-      o.querySelectorAll("[data-fty]").forEach((b) => { b.onclick = () => { if (["linear", "radial", "angle"].includes(b.dataset.fty)) { S.gradType = b.dataset.fty; if (E.store) E.store.set("t.gtype", S.gradType); } change("fill type", (x, T2) => { if (T2.kind === "shape") x.shape.fillGrad = Object.assign({}, x.shape.fillGrad, { type: b.dataset.fty }); else { x.styles = Object.assign({}, x.styles); x.styles.gradientOverlay = Object.assign({}, x.styles.gradientOverlay, { style: b.dataset.fty }); } }); }; });
-      const i = selOf(T);
-      if (q("fnC")) q("fnC").onchange = (e) => colourSel(e.target.value);
-      if (q("fnA")) q("fnA").onchange = (e) => change("fill node transparency", (x, T2) => put(x, T2, T2.stops.map((s, k) => (k === i ? Object.assign({}, s, { a: clamp(1 - (+e.target.value || 0) / 100, 0, 1) }) : s))));
-      if (q("fnP")) q("fnP").onchange = (e) => change("move fill node", (x, T2) => put(x, T2, moveStop(T2.stops, i, (+e.target.value || 0) / 100)));
-      if (q("fnDel")) q("fnDel").onclick = () => removeSel();
-      if (q("fnR")) q("fnR").onchange = (e) => change("fill repeat", (x) => { x.shape.fillGrad = Object.assign({}, x.shape.fillGrad, { repeat: e.target.value }); });
-      if (q("fnRev")) q("fnRev").onclick = () => { if (sel && sel.Ly === T.Ly) sel = { Ly: T.Ly, i: T.stops.length - 1 - sel.i }; change("reverse fill", (x, T2) => put(x, T2, reverseStops(T2.stops))); };
-      o.querySelectorAll("#pcFillNodes input").forEach((x) => x.addEventListener("keydown", (e) => e.stopPropagation()));
+      const q = (id) => o.querySelector("#" + id), i = selOf(T);
+      if (sp.tool === "gradient") {
+        // a vector fill is picked: the bar's pixel-only parts (Mode, Opacity, the drag's own types, Reverse) step aside so the
+        // fill's own part fits - its type buttons set the next drag's type too
+        const hide = (el) => { const lb = el && (el.closest("label") || el); if (lb) lb.style.display = "none"; };
+        hide(q("ptGBlend")); hide(q("ptGOp")); hide(q("ptGRev")); o.querySelectorAll(".ptgt").forEach((x) => { x.style.display = "none"; });
+        o.querySelectorAll("[data-fty]").forEach((b) => { b.onclick = () => { if (["linear", "radial", "angle"].includes(b.dataset.fty)) { S.gradType = b.dataset.fty; if (E.store) E.store.set("t.gtype", S.gradType); } change("fill type", (x, T2) => { if (T2.kind === "shape") x.shape.fillGrad = Object.assign({}, x.shape.fillGrad, { type: b.dataset.fty }); else { x.styles = Object.assign({}, x.styles); x.styles.gradientOverlay = Object.assign({}, x.styles.gradientOverlay, { style: b.dataset.fty }); } }); }; });
+        if (q("fnC")) q("fnC").onchange = (e) => setSel({ c: e.target.value.toLowerCase() }, "fill node colour");
+        if (q("fnA")) q("fnA").onchange = (e) => setSel({ a: clamp(1 - (+e.target.value || 0) / 100, 0, 1) }, "fill node transparency");
+        if (q("fnP")) q("fnP").onchange = (e) => change("move fill node", (x, T2) => sp.put(x, T2, moveStop(T2.stops, i, (+e.target.value || 0) / 100)));
+        if (q("fnDel")) q("fnDel").onclick = () => removeSel();
+        if (q("fnR")) q("fnR").onchange = (e) => change("fill repeat", (x) => { x.shape.fillGrad = Object.assign({}, x.shape.fillGrad, { repeat: e.target.value }); });
+        if (q("fnRev")) q("fnRev").onclick = () => { if (sel && sel.Ly === T.Ly) sel = { Ly: T.Ly, i: T.stops.length - 1 - sel.i }; change("reverse fill", (x, T2) => sp.put(x, T2, reverseStops(T2.stops))); };
+      } else {
+        if (q("tnA")) q("tnA").onchange = (e) => { const a = clamp((+e.target.value || 0) / 100, 0, 1); setSel({ a, c: greyOf(a) }, "transparency node"); };
+        if (q("tnP")) q("tnP").onchange = (e) => change("move transparency node", (x, T2) => sp.put(x, T2, moveStop(T2.stops, i, (+e.target.value || 0) / 100)));
+        if (q("tnDel")) q("tnDel").onclick = () => removeSel();
+        const fl = q("ptpFlip"); if (fl) { const f0 = fl.onclick; fl.onclick = () => { if (sel && sel.Ly === T.Ly) sel = { Ly: T.Ly, i: T.stops.length - 1 - sel.i }; f0(); }; }
+      }
+      o.querySelectorAll(".pcfn input").forEach((x) => x.addEventListener("keydown", (e) => e.stopPropagation()));
       return r;
     };
 
-    /* ---- the palette: a click colours the picked node; a colour dragged onto the line adds a node / colours one */
+    /* ---- the palette: a click sets the picked node; a colour dragged onto the line adds a node / sets one */
     const chips = doc.getElementById("pcPalChips");
     if (chips) {
       let pd = null, swallow = false;
       chips.addEventListener("click", (e) => {
         if (swallow) { swallow = false; e.stopImmediatePropagation(); e.preventDefault(); return; }
-        if (S.tool !== "gradient") return;
-        const b = e.target.closest(".c"); if (!b || b.dataset.c === "none" || !/^#[0-9a-f]{6}$/i.test(b.dataset.c)) return;
-        if (sel && selOf(target()) >= 0 && colourSel(b.dataset.c.toLowerCase())) { e.stopImmediatePropagation(); e.preventDefault(); }
+        if (S.tool !== sp.tool) return;
+        const b = e.target.closest(".c"); if (!b || !/^#[0-9a-f]{6}$/i.test(b.dataset.c || "")) return;
+        if (sel && selOf(target()) >= 0 && fromPal(b.dataset.c.toLowerCase())) { e.stopImmediatePropagation(); e.preventDefault(); }
       }, true);
       chips.addEventListener("pointerdown", (e) => {
-        if (S.tool !== "gradient" || e.button !== 0) return;
+        if (S.tool !== sp.tool || e.button !== 0) return;
         const b = e.target.closest(".c"); if (!b || !/^#[0-9a-f]{6}$/i.test(b.dataset.c || "") || !target()) return;
         pd = { c: b.dataset.c.toLowerCase(), x: e.clientX, y: e.clientY, on: false };
       });
-      doc.addEventListener("pointermove", (e) => {
-        if (!pd) return;
-        if (!pd.on && Math.hypot(e.clientX - pd.x, e.clientY - pd.y) > 5) { pd.on = true; doc.body.style.cursor = "copy"; }
-      });
+      doc.addEventListener("pointermove", (e) => { if (pd && !pd.on && Math.hypot(e.clientX - pd.x, e.clientY - pd.y) > 5) { pd.on = true; doc.body.style.cursor = "copy"; } });
       doc.addEventListener("pointerup", (e) => {
         const d = pd; pd = null; if (!d || !d.on) return;
         doc.body.style.cursor = ""; swallow = true; setTimeout(() => { swallow = false; }, 400);
         const st = E.stage, T = target(); if (!st || !T) return;
         const r = st.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
         const fx = (e.clientX - r.left - S.panX) / S.zoom, fy = (e.clientY - r.top - S.panY) / S.zoom, i = hitNode(T, fx, fy);
-        if (i >= 0) { sel = { Ly: T.Ly, i }; colourSel(d.c); return; }
-        const t = nearLine(T, fx, fy);
-        if (t != null) addAt(T, t, d.c);
-        else say("drop the colour on the fill's line (a new node) or on a node (its colour)");
+        if (i >= 0) { sel = { Ly: T.Ly, i }; fromPal(d.c); return; }
+        const t = nearLine(T, fx, fy), v = sp.fromPalette(d.c);
+        if (t != null) addAt(T, t, v.c, v.a);
+        else say(`drop the colour on the ${sp.word} line (a new node) or on a node`);
       });
     }
-    E.fillNodes = { target, select: (i) => { const T = target(); sel = T ? { Ly: T.Ly, i } : null; E.drawOverlay(); E.renderOptions(); }, selected: () => selOf(target()), addAt: (t, c, a) => { const T = target(); if (T) addAt(T, t, c, a); }, remove: removeSel, colour: colourSel };
+    sp.api = { target, select: (i) => { const T = target(); sel = T ? { Ly: T.Ly, i } : null; E.drawOverlay(); E.renderOptions(); }, selected: () => selOf(target()),
+      addAt: (t, c, a) => { const T = target(); if (T) addAt(T, t, c, a); }, remove: removeSel, colour: fromPal, set: setSel };
   }
 
-  const api = { TYPES, REPEATS, parseColor, stopsOf, sampleAt, addStop, removeStop, moveStop, withStops, reverseStops, repeatT, tAt, lineT, needsPixels, lut, paint, patternStyle, install };
+  const api = { TYPES, REPEATS, parseColor, greyOf, opacityOfColour, stopsOf, sampleAt, addStop, removeStop, moveStop, withStops, reverseStops, repeatT, tAt, lineT, needsPixels, lut, paint, patternStyle, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCFillNodes = api;
 })(typeof window !== "undefined" ? window : globalThis);
