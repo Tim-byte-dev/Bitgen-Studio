@@ -42,8 +42,8 @@ the last step to the print shop. Below is what is missing, then the plan.
 
 | What | bitGen now | Effort |
 |---|---|---|
-| **Blend** - shape A into shape B in N steps (colour and shape), along a path | ❌ | M |
-| **Contour** - steps inside / outside / to the centre, colours graded | 🟡 Offset (one copy) | S |
+| **Blend** - shape A into shape B in N steps (colour and shape), along a path | ✅ 3.97.0 (live, steps, acceleration, separate; not yet along a path) | M |
+| **Contour** - steps inside / outside / to the centre, colours graded | ✅ 3.97.0 (outside / inside / to centre, steps, offset, end colour) | S |
 | **Envelope** - drag a box of nodes round an object (text too) and it bends to it; presets | 🟡 Warp presets and mesh warp on pixels; not live on vectors | M |
 | **Distort** - push-pull, zipper, twister, live | ❌ | S |
 | **Mesh fill** - a grid of colour points over a shape | ❌ (mesh warp moves pixels, it does not colour) | M |
@@ -81,7 +81,7 @@ because that is what Tim likes about it.
 5. ✅ (3.95.0) The Shape tool's node work (it was there - + elastic mode) + variable-width outlines + LiveSketch + (Tim's ask) Artistic Media's Brush.
 6. ✅ (3.96.0) Text by hand - drag letters, kerning / leading handles, Fit Text to Path, drop caps and bullets. **Round A is done.**
 
-**Round B - vector effects (3 releases):** Blend + Contour; Envelope + Distort; Mesh fill.
+**Round B - vector effects (3 releases):** ✅ (3.97.0) Blend + Contour (left: blend along a path); Envelope + Distort; Mesh fill.
 
 **Round C - to the print shop (3 releases):** PDF/X + preflight; imposition + separations preview; named spot inks +
 overprint, barcodes / QR codes, symbols and object styles.

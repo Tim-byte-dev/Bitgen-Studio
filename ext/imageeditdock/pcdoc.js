@@ -177,7 +177,8 @@
   const DEEP = ["control", "locks", "styles", "transp", "adj", "text", "shape", "fill", "vmask", "smart", "frame", "artboard", "dimg", "dimPart", "l3d", "sketch", "bscene", "doc", "cal"];   // 2.846.0: + a booking calendar (pccalendar.js)   // 2.811.0: + a document frame (pcdoctext.js)   // 2.542.0: + a Blender layer's scene (pcblendlayer.js)   // 2.462.0: + a sketch layer's sketch (pcsketch.js)   // 2.460.0: + a 3D layer (pc3d.js)   // 2.457.0: + a dimension group and its parts (pcdimgroup.js)   // 2.442.0: + a frame (pcframes.js)   // 2.422.0: + a smart object's settings (pcsmart.js)   // 2.421.0: + the vector mask (pcpath.js)
   DEEP.push("webVideo");   // 2.853.0: + a 🎬 web film (pcwebai.js)
   DEEP.push("vars");       // 3.74.0: + a layer's variables (pcdatasets.js)
-  DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
+  DEEP.push("vblend");     // 3.97.0: + a blend (pcblend.js)
+DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
   DEEP.push("repeat");     // 3.76.0: + a pattern's settings (pcrepeat.js - its 3D path too) come back on undo
   function snapLayer(L) {
     const s = { L };
@@ -353,6 +354,7 @@
     // 2.608.0: a WARP GRID on a text / shape layer (pclivewarp.js): its plain picture (painted only when it changed) warped
     if (root.PCLiveWarp && root.PCLiveWarp.on(L) && root.PCLiveWarp.draw(L, () => paint(L, g, c))) { if (L.sym && root.PCVSym) root.PCVSym.replicate(L, c); L.ver = (L.ver || 0) + 1; return; }
     paint(L, g, c);
+    if (L.vblend && root.PCBlend) root.PCBlend.draw(g, L);   // 3.97.0: a blend - the shapes between its two ends (pcblend.js)
     if (L.sym && root.PCVSym) root.PCVSym.replicate(L, c);   // 3.94.0: vector symmetry - the mirror copies (pcvsym.js)
     L.ver = (L.ver || 0) + 1;
   }
@@ -471,6 +473,9 @@
       g.save(); g.globalAlpha = og.opacity == null ? 0.75 : og.opacity; g.filter = blurOf(og.size); g.globalCompositeOperation = "screen";
       g.drawImage(sil, 0, 0); g.drawImage(sil, 0, 0); g.restore();
     }
+    const ctr = st.contour, CB = root.PCBlend;                               // 3.97.0: contour rings (pcblend.js) - outside behind the content
+    const ctrC = ctr && ctr.on && CB && CB.contourCanvas ? CB.contourCanvas(env, content, ctr, W, H) : null;
+    if (ctrC && ctr.dir !== "inside" && ctr.dir !== "center") g.drawImage(ctrC, 0, 0);
     // the content (fill opacity) with its overlays - 2.397.0: pcstyles.js (pattern / gradient / colour, blend modes)
     let body = content;
     const co = st.colorOverlay, go = st.gradientOverlay, PS = root.PCStyles;
@@ -488,6 +493,7 @@
       bg.globalAlpha = 1; bg.globalCompositeOperation = "source-over";
     }
     g.save(); g.globalAlpha = fo; g.drawImage(body, 0, 0); g.restore();
+    if (ctrC && (ctr.dir === "inside" || ctr.dir === "center")) g.drawImage(ctrC, 0, 0);   // 3.97.0: inside rings over it
     const sa = st.satin;                                                     // 2.397.0
     if (PS && sa && sa.on) { g.save(); g.globalAlpha = sa.opacity == null ? 0.5 : sa.opacity; g.globalCompositeOperation = PS.compOf(sa.blend || "multiply"); g.drawImage(PS.satinCanvas(env, content, sa, W, H), 0, 0); g.restore(); }
     for (const [k, off] of [["innerGlow", false], ["innerShadow", true]]) {

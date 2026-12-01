@@ -11717,6 +11717,27 @@ force-quit, a second or two is the most you lose.
 - **Text on a path**: its properties have a **Distance** slider - how far the letters sit from the path (+ away on
   their side, − towards the other).
 
+### Blend and Contour (3.97.0)
+
+Both are in the Gradient group of the tool column (**G**, Shift+G steps through it).
+
+- **Blend tool**: press on one vector shape (a rectangle, an ellipse, a polygon, a Bézier or freehand curve …) and
+  drag to another, then let go. The shapes in between appear: the outline turns from the first shape into the second
+  and the fill, outline colour and outline width change step by step.
+  - The blend is a layer of its own, put between the two ends. It **follows them**: move, reshape or recolour either
+    end and the steps are drawn again.
+  - The bar (with the blend layer picked): **Steps** (1 - 500 shapes in between), **Acceleration** (+ bunches the
+    steps toward the first shape, − toward the second), **⤓ Separate** (each step becomes a vector shape layer of its
+    own, the blend goes), **✕ Remove** (the blend goes, the two ends stay).
+  - A closed shape blends with a closed shape, an open line with an open line; each change is one undo step.
+- **Contour tool**: press in a shape, a text or a picture layer and drag.
+  - Let go **outside** it = rings round the outside; let go **inside** it = rings inside the edge. How far you drag
+    sets the space between the rings.
+  - The rings go from the object's own colour (its fill, or the text colour) to the **End** colour on the bar.
+  - The bar: **◎ Outside**, **◉ Inside**, **⦿ To centre** (inside rings all the way to the middle - as many as fit),
+    **Steps** (how many rings), **Offset** (px between them), **End** colour, **✕ Remove**.
+  - The contour is part of the layer's effects: it moves and scales with the layer and comes back on undo.
+
 ## 🖌 Image editor - the Transparency tool, fade sliders, lines close only on their start (2.830.0)
 
 - **Transparency Tool** (the Gradient group - Shift+G cycles Fill → Gradient → Drop Shadow → Transparency): press in a layer (a picture, a shape, text, a WP layer, a group) and drag across it - it fades from **Start** % (at the press) to **End** % (at the pointer). ▭ Linear / ◎ Radial. The line stays on the picked layer: drag its ends, or the **diamond** on it - the fade slider, where it is half way (**Fade** %). ⇄ swaps Start and End, ✕ Remove takes it off; the options bar changes the picked layer at once. It is kept as a share of the layer's size, so it moves and grows with the layer; the layer's drop shadow fades with it. One Ctrl+Z per drag.
