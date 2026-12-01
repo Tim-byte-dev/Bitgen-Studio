@@ -57,7 +57,7 @@ const check = (n, cond, got) => {
     const t3 = await ev(() => window.imageEditorInstance.state.tool);
     const groups = await ev(() => [...document.querySelectorAll("#kxTools .ietool")].map((x) => x.dataset.tools));
     check("F5 = the Bézier tool, F5 again = the next curve tool (Freehand), F10 = the Shape tool; the column has the F5 group, F10 and the Curvature Pen in P",
-      t1 === "bezier" && t2 === "freehand" && t3 === "shapetool" && groups.some((g) => /^bezier,freehand,line2,polyline,curve3,bspline,cpen(,cmedia)?$/.test(g)) && groups.includes("shapetool") && groups.some((g) => /^pen,freepen,curvpen,/.test(g)), [t1, t2, t3, groups]);
+      t1 === "bezier" && t2 === "freehand" && t3 === "shapetool" && groups.some((g) => /^bezier,freehand,line2,polyline,curve3,bspline,cpen(,cmedia(,livesketch)?)?$/.test(g)) && groups.some((g) => /^shapetool(,varline)?$/.test(g)) && groups.some((g) => /^pen,freepen,curvpen,/.test(g)), [t1, t2, t3, groups]);
 
     /* 2 Bézier: click = cusp, drag = smooth, Enter ends */
     await tool("bezier");

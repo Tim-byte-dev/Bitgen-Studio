@@ -53,6 +53,7 @@
     "pcpropbar.js",
     "pcoutline.js",
     "pcvsym.js",
+    "pcvarline.js",
     "pcguides.js",
     "pcdims.js",
     "pcframes.js",

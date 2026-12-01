@@ -81,6 +81,8 @@
     cgraph: '<rect x="3" y="5" width="18" height="14"/><path d="M9 5v14M15 5v14M3 12h18"/>',
     ccommon: '<path d="M3 9h11V5l7 7-7 7v-4H3z"/>',
     cmedia: '<path d="M3 18c4-1 5-9 9-9s4 7 9 4" stroke-width="3"/>',
+    livesketch: '<path d="M3 17c3-6 6-9 9-6s5 4 9-3" stroke-dasharray="2 2"/><path d="M3 19c3-6 6-9 9-6s5 4 9-3"/>',
+    varline: '<path d="M3 16c4-8 8 2 12-6 2-4 4-4 6-4" stroke-width="1"/><path d="M5 15.5c3-3 5 1 8-2" stroke-width="4"/>',
     cdimpar: '<path d="M4 17L17 4M7 20L20 7M5 19l14-14" /><path d="M4 17l3 3M17 4l3 3"/>',
     cdimhv: '<path d="M3 8v10M21 8v10M3 13h18"/><path d="M6 10l-3 3 3 3M18 10l3 3-3 3"/>',
     sk_select: '<path d="M5 3l12 8-5 1.5L9.5 18z"/><rect x="15" y="15" width="5" height="5" rx="0.5"/>',   // 2.462.0: the sketch tools
@@ -146,8 +148,8 @@
     { k: "a", tools: [["pathsel", "Path Selection Tool"], ["directsel", "Direct Selection Tool"]] },   // 2.421.0
     { k: "u", tools: [["shape", "Shape Tool (rectangle, ellipse, polygon, line)"], ["customshape", "Custom Shape Tool"]] },
     // 2.425.0: CorelDRAW's keys (pcvline.js) - F5 = the curve tools (F5 again cycles), F10 = the Shape tool (nodes)
-    { k: "f5", tools: [["bezier", "Bézier Tool"], ["freehand", "Freehand Tool"], ["line2", "2-Point Line Tool"], ["polyline", "Polyline Tool"], ["curve3", "3-Point Curve Tool"], ["bspline", "B-Spline Tool"], ["cpen", "Node Pen Tool"], ["cmedia", "Artistic Media Tool"]] },
-    { k: "f10", tools: [["shapetool", "Shape Tool (nodes)"]] },
+    { k: "f5", tools: [["bezier", "Bézier Tool"], ["freehand", "Freehand Tool"], ["line2", "2-Point Line Tool"], ["polyline", "Polyline Tool"], ["curve3", "3-Point Curve Tool"], ["bspline", "B-Spline Tool"], ["cpen", "Node Pen Tool"], ["cmedia", "Artistic Media Tool"], ["livesketch", "LiveSketch Tool"]] },
+    { k: "f10", tools: [["shapetool", "Shape Tool (nodes)"], ["varline", "Variable Outline Tool"]] },
     // 2.428.0 (pcdraw.js): F6 = CorelDRAW's shape tools, F8 = dimensions + connectors (F-key again cycles)
     { k: "f6", tools: [["crect", "Rectangle Tool"], ["crect3", "3-Point Rectangle Tool"], ["cellipse", "Ellipse Tool"], ["cellipse3", "3-Point Ellipse Tool"], ["cpolygon", "Polygon Tool"], ["cstar", "Star Tool"], ["ccstar", "Complex Star Tool"], ["cspiral", "Spiral Tool"], ["cgraph", "Graph Paper Tool"], ["ccommon", "Common Shapes Tool"]] },
     { k: "f8", tools: [["cdimpar", "Parallel Dimension Tool"], ["cdimhv", "Horizontal / Vertical Dimension Tool"], ["cdimchain", "Chain Dimension Tool"], ["cdimang", "Angular Dimension Tool"], ["ccallout", "3-Point Callout Tool"], ["cconnect", "Connector Tool"]] },

@@ -11677,6 +11677,26 @@ force-quit, a second or two is the most you lose.
   Polygon, Star …) or Layer ▸ Symmetry: Drawing Mode. While it is on, the lines show across the picture and every new
   shape, line or text you draw is born symmetric round the picture's middle, with the **Lines** set next to ⧓.
 
+### Variable outlines, the artistic Brush, LiveSketch and elastic nodes (3.95.0)
+
+- **Variable Outline tool** (F10 group, with the Shape tool): pick a vector line or shape (a Bézier / Freehand line, or a
+  shape after Ctrl+Q). **Click the outline** for a width node there and **drag it** away from the line - the outline
+  grows to that width at that point and tapers to its neighbours. Drag a node again to change it, **double-click** it
+  to take it away. The bar: **Uniform, Taper, Thin start, Thin end, Bulge, Pinch**, the picked node's width (× the
+  outline width) and **✕ Even**. Arrowheads still sit on the ends.
+- **Artistic Media ▸ Brush** (F5 group): a brush stroke is laid along what you draw, bent and stretched with it. Built
+  in: **Brush, Dry brush, Ribbon, Rope, Arrow, Ink drop, Bubbles**; **W** is how wide it is.
+  - **＋** saves the picked shape as a brush of your own (★ in the list, kept in this browser) - draw a leaf, a scroll
+    or a logo once and paint with it.
+  - **↝** brushes the picked line: its path becomes the stroke.
+  - Change the brush or the width on the bar and the picked Artistic Media stroke changes with it.
+- **LiveSketch** (last in the F5 group): draw rough strokes. Each one becomes a smooth curve. A stroke started (or
+  ended) near the curve's end **carries it on**; one drawn along the curve **pulls it there** (☑ Adjust); anything else
+  starts a new curve (**＋ New curve** forces one). **Join** is how near counts, **Smoothing** how much each stroke is
+  evened out; the outline and fill settings are the curve tools'.
+- **Elastic mode** (⥈ on the Shape tool's bar, F10): with several nodes picked, the one you drag moves all the way and
+  the others follow by how near they are to it - the far ones hardly move. Good for bending a whole curve gently.
+
 ## 🖌 Image editor - the Transparency tool, fade sliders, lines close only on their start (2.830.0)
 
 - **Transparency Tool** (the Gradient group - Shift+G cycles Fill → Gradient → Drop Shadow → Transparency): press in a layer (a picture, a shape, text, a WP layer, a group) and drag across it - it fades from **Start** % (at the press) to **End** % (at the pointer). ▭ Linear / ◎ Radial. The line stays on the picked layer: drag its ends, or the **diamond** on it - the fade slider, where it is half way (**Fade** %). ⇄ swaps Start and End, ✕ Remove takes it off; the options bar changes the picked layer at once. It is kept as a share of the layer's size, so it moves and grows with the layer; the layer's drop shadow fades with it. One Ctrl+Z per drag.

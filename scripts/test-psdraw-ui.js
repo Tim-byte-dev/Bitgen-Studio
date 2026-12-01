@@ -47,7 +47,7 @@ const check = (n, cond, got) => {
     await key("F8"); const t3 = await ev(() => window.imageEditorInstance.state.tool);
     const groups = await ev(() => [...document.querySelectorAll("#kxTools .ietool")].map((x) => x.dataset.tools));
     check("F6 = the Rectangle tool (again = 3-Point Rectangle), F8 = the dimension / connector tools; Artistic Media in the F5 group",
-      t1 === "crect" && t2 === "crect3" && t3 === "cdimpar" && groups.includes("crect,crect3,cellipse,cellipse3,cpolygon,cstar,ccstar,cspiral,cgraph,ccommon") && groups.includes("cdimpar,cdimhv,cdimchain,cdimang,ccallout,cconnect") && groups.some((g) => /,cmedia$/.test(g)), [t1, t2, t3]);
+      t1 === "crect" && t2 === "crect3" && t3 === "cdimpar" && groups.includes("crect,crect3,cellipse,cellipse3,cpolygon,cstar,ccstar,cspiral,cgraph,ccommon") && groups.includes("cdimpar,cdimhv,cdimchain,cdimang,ccallout,cconnect") && groups.some((g) => /,cmedia(,livesketch)?$/.test(g)), [t1, t2, t3]);
 
     /* 2 Rectangle: live corners */
     await tool("crect"); await drag([50, 50], [250, 170]);

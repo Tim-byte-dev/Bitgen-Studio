@@ -49,6 +49,7 @@
     S.vlFillOn = !!store.get("vl.autofill", true);     // 2.430.0: auto-fill closed curves (with the colour picked last), on by default
     S.vlSmooth = +store.get("vl.smooth", 50);
     S.vlReduce = +store.get("vl.reduce", 30);
+    S.vlElastic = !!store.get("vl.elastic", false);       // 3.95.0: elastic mode (the Shape tool)
     const saveDefaults = () => { store.set("vl.w", S.vlW); store.set("vl.line", S.vlLine); store.set("vl.autofill", S.vlFillOn); };
     const auto = () => (E.autoFill ? E.autoFill() : { fill: S.bg, fillOn: S.vlFillOn });
     const R = () => 6 / (S.zoom || 1), JOIN = () => 8 / (S.zoom || 1);
@@ -464,6 +465,7 @@
           btn("vlAdd", "＋", "Add node(s) - in the middle of each picked segment (+, or double-click the line)") + btn("vlDel", "－", "Delete the picked node(s) (Delete / -, or double-click a node)")
           + btn("vlJoin", "⊶", "Join two nodes: the two picked open ends meet (one line closes, two lines become one)") + btn("vlBreak", "⊸", "Break curve at the picked node(s)")
           + `<span class="sep"></span>` + btn("vlToLine", "⟋", "The segment(s) after the picked node(s) become straight") + btn("vlToCurve", "⌒", "The segment(s) after the picked node(s) become curves (with handles)")
+          + `<button class="ghost vlb${S.vlElastic ? " on" : ""}" id="vlElastic" title="Elastic mode: picked nodes dragged together move by how near they are to the node you hold (the far ones less)">⥈</button>`
           + `<span class="sep"></span>` + tb("cusp", "∠", "Cusp: the handles move freely (C)") + tb("smooth", "∿", "Smooth: the handles stay in line (S)") + tb("symmetrical", "⇔", "Symmetrical: in line and the same length (Y)")
           + `<span class="sep"></span>` + btn("vlRev", "⇄", "Reverse direction (the start / end arrowheads swap ends)") + btn("vlExt", "⊐", "Extend curve to close (the picked sub-path, or every open one)")
           + btn("vlExtract", "⇱", "Extract subpath: the picked one becomes its own line") + btn("vlAuto", "◯", "Auto-close every open sub-path")
@@ -477,6 +479,7 @@
         on("vlToLine", () => stSegs("to line", B.toLine)); on("vlToCurve", () => stSegs("to curve", B.toCurve));
         o.querySelectorAll("[data-vlnt]").forEach((b) => { b.onclick = () => stType(b.dataset.vlnt); });
         on("vlRev", () => stReverse()); on("vlExt", () => stClose(false)); on("vlExtract", () => stExtract()); on("vlAuto", () => stClose(true));
+        on("vlElastic", () => { S.vlElastic = !S.vlElastic; store.set("vl.elastic", S.vlElastic); E.renderOptions(); say(S.vlElastic ? "elastic mode on - picked nodes follow the one you drag by how near they are" : "elastic mode off"); });   // 3.95.0
         on("vlReduce", () => stReduce()); on("vlAll", () => { const i = stInfo(); if (!i) return; nsel.clear(); i.path.subs.forEach((sb, s) => sb.pts.forEach((_, k) => nsel.add(nk(s, k)))); E.drawOverlay(); E.renderOptions(); });
         on("vlSpl2Bez", () => { const L = stSpline(); if (L) once("B-spline to Bézier", () => { const ln = Object.assign({}, L.shape.line); delete ln.spline; L.shape.line = ln; D.rasterize(L); }); });
         const red = o.querySelector("#vlRed"); if (red) red.onchange = () => { S.vlReduce = +red.value; store.set("vl.reduce", S.vlReduce); };
@@ -501,7 +504,7 @@
         if (h) {
           const k = nk(h.s, h.i);
           if (e.shiftKey) { if (nsel.has(k)) nsel.delete(k); else nsel.add(k); } else if (!nsel.has(k)) { nsel.clear(); nsel.add(k); }
-          begin(); sh = { mode: "nodes", x0: fx, y0: fy, orig: Q.clone(info.path), list: nodes() }; E.drawOverlay(); E.renderOptions(); return;
+          begin(); sh = { mode: "nodes", x0: fx, y0: fy, orig: Q.clone(info.path), list: nodes(), grab: [h.s, h.i] }; E.drawOverlay(); E.renderOptions(); return;
         }
         const ns = Q.nearestSeg(info.path, fx, fy);
         if (ns && ns.d <= R()) { begin(); if (!e.shiftKey) nsel.clear(); nsel.add(nk(ns.s, ns.i)); sh = { mode: "bend", s: ns.s, i: ns.i, t: ns.t, x0: fx, y0: fy, orig: Q.clone(info.path) }; E.renderOptions(); return; }
@@ -517,7 +520,11 @@
         if (e.ctrlKey || e.metaKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
         sh.moved = sh.moved || Math.hypot(dx, dy) > 0.5;
         if (sh.mode === "bend") stWrite(info, B.bendSegment(sh.orig, sh.s, sh.i, sh.t, dx, dy));
-        else stWrite(info, Q.moveAnchors(sh.orig, sh.list, dx, dy));
+        else if (S.vlElastic && sh.grab && sh.list.length > 1) {          // 3.95.0: ELASTIC - each picked node by its nearness to the held one
+          const g0 = sh.orig.subs[sh.grab[0]].pts[sh.grab[1]], ds = sh.list.map(([s2, i2]) => { const a = sh.orig.subs[s2].pts[i2]; return Math.hypot(a.x - g0.x, a.y - g0.y); }), dmax = Math.max(...ds) || 1;
+          let p = sh.orig; sh.list.forEach((n, k) => { const w = 1 - 0.85 * ds[k] / dmax; p = Q.moveAnchors(p, [n], dx * w, dy * w); });
+          stWrite(info, p);
+        } else stWrite(info, Q.moveAnchors(sh.orig, sh.list, dx, dy));
       },
       up() {
         const d = sh; sh = null; if (!d) return;

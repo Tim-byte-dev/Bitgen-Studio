@@ -499,8 +499,9 @@
 
     /* ---------------- F5: Artistic Media ---------------- */
     let am = null;            // {pts: [[x, y, pressure]], t0}
-    const mediaOpts = () => ({ mode: S.cd.mmode, preset: S.cd.mpreset, width: S.cd.mwidth, angle: S.cd.mangle, item: S.cd.mitem, size: S.cd.msize, spacing: S.cd.mspace });
-    const mediaPath = (pts, o) => (o.mode === "sprayer" ? sprayItems(pts, o) : mediaOutline(pts, o));
+    const mediaOpts = () => ({ mode: S.cd.mmode, preset: S.cd.mpreset, width: S.cd.mwidth, angle: S.cd.mangle, item: S.cd.mitem, size: S.cd.msize, spacing: S.cd.mspace, brush: S.cd.mbrush || "brush" });
+    // 3.95.0: + the BRUSH (pcvarline.js E.artBrush - a brush stroke laid along the stroke)
+    const mediaPath = (pts, o) => (o.mode === "sprayer" ? sprayItems(pts, o) : o.mode === "brush" && E.artBrush ? E.artBrush.path(pts, o) : mediaOutline(pts, o));
     /** a media setting: the defaults (S.cd[sk]) and the picked Artistic Media stroke (its o[mk]) - one undo step */
     function chgMedia(mk, sk, v) {
       S.cd[sk] = v; save();
@@ -511,10 +512,11 @@
       id: "cmedia", name: "Artistic Media", cursor: "crosshair",
       options() {
         const L = active(), m = L && L.shape.media ? L.shape.media.o : mediaOpts(), md = m.mode;
-        return `<select id="cdMM" title="Artistic media">${opts([["preset", "Preset"], ["calligraphic", "Calligraphic"], ["pressure", "Pressure"], ["sprayer", "Sprayer"]], md)}</select>`
+        return `<select id="cdMM" title="Artistic media">${opts([["preset", "Preset"], ["brush", "Brush"], ["calligraphic", "Calligraphic"], ["pressure", "Pressure"], ["sprayer", "Sprayer"]].filter(([k]) => k !== "brush" || E.artBrush), md)}</select>`
           + (md === "preset" ? `<select id="cdMP" title="The stroke's shape">${opts([["taper", "◖▬◗ Taper"], ["teardrop", "Teardrop"], ["flare", "Flare"], ["uniform", "Uniform"]], m.preset)}</select>` : "")
           + (md !== "sprayer" ? `<label title="Stroke width (px)">W ${num("cdMW", m.width, 1, 1000, 1, "Stroke width", 52)}</label>` : "")
           + (md === "calligraphic" ? `<label title="Nib angle (°)">∠ ${num("cdMA", m.angle, -180, 180, 1, "Nib angle", 50)}</label>` : "")
+          + (md === "brush" && E.artBrush ? E.artBrush.bar(m) : "")
           + (md === "sprayer" ? `<select id="cdMI" title="What it sprays">${opts([["stars", "★ Stars"], ["dots", "● Dots"], ["leaves", "💧 Leaves"], ["hearts", "♥ Hearts"], ["bubbles", "◎ Bubbles"], ["confetti", "▬ Confetti"]], m.item)}</select><label title="Item size (px)">size ${num("cdMS", m.size, 2, 500, 1, "Item size", 50)}</label><label title="Spacing (px)">gap ${num("cdMG", m.spacing, 2, 1000, 1, "Spacing", 50)}</label>` : "")
           + V.lineBar() + hint("draw a stroke - it becomes a filled shape (the Fill colour; the outline pen draws round it) · the bar changes the picked one too");
       },
@@ -523,6 +525,7 @@
         const map = [["cdMM", "mode", "mmode", (v) => v], ["cdMP", "preset", "mpreset", (v) => v], ["cdMW", "width", "mwidth", (v) => Math.max(1, +v || 1)], ["cdMA", "angle", "mangle", (v) => +v || 0],
           ["cdMI", "item", "mitem", (v) => v], ["cdMS", "size", "msize", (v) => Math.max(2, +v || 2)], ["cdMG", "spacing", "mspace", (v) => Math.max(2, +v || 2)]];
         for (const [id, mk, sk, f] of map) { const x = o.querySelector("#" + id); if (x) x.onchange = () => { chgMedia(mk, sk, f(x.value)); if (id === "cdMM") E.renderOptions(); }; }
+        if (E.artBrush) E.artBrush.bind(o, (mk, sk, v) => chgMedia(mk, sk, v));   // 3.95.0
       },
       down(e, fx, fy) { if (!S.w) return false; am = { pts: [[fx, fy, e.pointerType === "pen" ? (E.tablet ? E.tablet.pressure(e) : e.pressure) : 0.5]], t: performance.now() }; },   // 2.570.0: the 🖊 Pen tab's curve
       move(e, fx, fy) {

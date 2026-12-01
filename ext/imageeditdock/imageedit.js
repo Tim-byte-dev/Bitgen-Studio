@@ -3083,6 +3083,7 @@
     if (win.PCPropBar && win.PCPropBar.install) win.PCPropBar.install(E);   // 2.439.0: the property bar (X Y W H 🔒, corners, outline) + draw modes
     if (win.PCOutline && win.PCOutline.install) win.PCOutline.install(E);   // 3.91.0: ✒ the Outline tool + the outline on the property bar
     if (win.PCVSym && win.PCVSym.install) win.PCVSym.install(E);   // 3.94.0: vector symmetry (live mirror copies, the drawing mode)
+    if (win.PCVarLine && win.PCVarLine.install) win.PCVarLine.install(E);   // 3.95.0: Variable Outline, the artistic Brush, LiveSketch
     if (win.PCGuides && win.PCGuides.install) win.PCGuides.install(E);   // 2.440.0: rulers in units, guidelines, snapping
     if (win.PCDims && win.PCDims.install) win.PCDims.install(E);
     if (win.PCFrames && win.PCFrames.install) win.PCFrames.install(E);

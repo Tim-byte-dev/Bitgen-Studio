@@ -431,7 +431,9 @@
     };
     const stroke = () => {
       if (w <= 0) return;
-      if (P.closedStroke.subs.length) {
+      // 3.95.0: a VARIABLE-WIDTH outline (pcvarline.js - L.vw width nodes) is filled as a band instead of stroked
+      const vdone = !!(root.PCVarLine && root.PCVarLine.drawVar(g, s, P, w));
+      if (!vdone && P.closedStroke.subs.length) {
         if (L.pos === "inside" || L.pos === "outside") {
           const W = g.canvas.width, H = g.canvas.height, t = mk(g, W, H), tg = t && t.getContext("2d");
           if (tg) {
@@ -441,7 +443,7 @@
           }
         } else { g.save(); strokeStyle(g, s, L, w); g.beginPath(); for (const q of P.closedStroke.subs) Q.trace(g, q); g.stroke(); g.restore(); }
       }
-      if (P.open.length) { g.save(); strokeStyle(g, s, L, w); g.beginPath(); for (const q of P.open) Q.trace(g, q); g.stroke(); g.restore(); }
+      if (!vdone && P.open.length) { g.save(); strokeStyle(g, s, L, w); g.beginPath(); for (const q of P.open) Q.trace(g, q); g.stroke(); g.restore(); }
       if (P.heads.length) {
         g.save(); g.setLineDash && g.setLineDash([]); g.fillStyle = s.stroke || "#000"; g.strokeStyle = s.stroke || "#000"; g.lineWidth = w; g.lineCap = "round"; g.lineJoin = "round";
         for (const h of P.heads) { g.beginPath(); h.pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (h.fill) { g.closePath(); g.fill(); } else g.stroke(); }

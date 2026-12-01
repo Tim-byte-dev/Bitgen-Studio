@@ -86,7 +86,7 @@ const EXT = JSON.parse(read("ext", "imageeditdock", "ext.json")).scripts, IE = r
 check("ext.json: pcdraw right after pcvline; installed after PCVLine", EXT.indexOf("pcdraw.js") === EXT.indexOf("pcvline.js") + 1 && IE.indexOf("PCVLine.install(E)") < IE.indexOf("PCDraw.install(E)"));
 check("pcui: the F6 group (10 shape tools), the F8 group (dimensions + connector), Artistic Media in F5; F6 / F8 select (again = the next); icons",
   /\{ k: "f6", tools: \[\["crect", "Rectangle Tool"\], \["crect3", "3-Point Rectangle Tool"\], \["cellipse"/.test(UI) && /\["ccommon", "Common Shapes Tool"\]\] \}/.test(UI) && /\{ k: "f8", tools: \[\["cdimpar"/.test(UI) && /\["cconnect", "Connector Tool"\]\] \}/.test(UI)
-  && /\["cpen", "Node Pen Tool"\], \["cmedia", "Artistic Media Tool"\]\] \}/.test(UI) && /k === "f6" \|\| k === "f8"/.test(UI)
+  && /\["cpen", "Node Pen Tool"\], \["cmedia", "Artistic Media Tool"\](, \["livesketch", "LiveSketch Tool"\])?\] \}/.test(UI) && /k === "f6" \|\| k === "f8"/.test(UI)
   && ["crect", "crect3", "cellipse", "cellipse3", "cpolygon", "cstar", "ccstar", "cspiral", "cgraph", "ccommon", "cmedia", "cdimpar", "cdimhv", "cdimang", "ccallout", "cconnect"].every((t) => new RegExp("\\n    " + t + ": '").test(UI) && new RegExp("T\\." + t + " = ").test(DR)));
 check("pcbezier: plain sub-paths get no arrowheads; an even-odd fill (complex stars); labels drawn and in the SVG", /if \(w > 0 && sub\.pts\.length >= 2 && !sub\.plain\)/.test(BZ) && /if \(L\.evenodd\)/.test(BZ) && /for \(const lb of L\.labels \|\| \[\]\)/.test(BZ) && /<text x=/.test(BZ));
 check("pcvline: editing nodes / Ctrl+Q ends a live shape or an artistic-media stroke; the bar shared (E.vline.lineBar); pcpath keeps `plain`",
