@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.83.0** — Image Editor: Vanishing Point ⎘ Stamp Round the Folds of Joined Planes, With Heal Off / On / Luminance; 🖌 Brush in Perspective
 - **3.82.0** — Image Editor: Every New Path a Row of Its Own (👁, Hide / Show All), the Black Arrow Over a Path, Click = 〰 Path Properties With ☐ 🧊 3D Path; a Rotate Slider for Text
 - **3.81.0** — Image Editor: Vanishing Point - a Text or Shape on the Grid Edited Live (the Bar's ✎ Row: Font, Size, Colour, Rotate), Enter Applies, Right-Click ▸ ⤓ Extract Contents (Planes Unfolded Flat)
 - **3.80.0** — Image Editor: Vanishing Point ⬚ Marquee in Perspective - Drag Moves the Pixels Along the Plane (Where They Were Filled), Alt+Drag Copies, Ctrl+Drag Fills From; Heal Off / On / Luminance

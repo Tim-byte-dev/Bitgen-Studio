@@ -11012,6 +11012,18 @@ of a box) as **planes**; whatever you then place or clone on a plane follows its
   edge ◆ still tears off a plane). Delete (in 🖼 Place) takes it off and shows the layer as it was. The photo itself (a
   layer opaque in all four corners) is not put on the grid - the planes are drawn on it.
 
+### ⎘ Stamp round the folds with Heal, 🖌 Brush in perspective (3.83.0)
+
+- **⎘ Stamp** now goes **round the folds**: start a stroke on one plane and carry on onto a plane joined to it (a cube's
+  next face, a torn-off wall, the strips of a curve) - the copy follows round, in each plane's perspective. The source
+  (Alt+click) can be on any plane, and is read round its folds too.
+- **Heal** on the stamp's bar: **Off** (the copy as it is), **On** (when you let go, the copy is blended with the colour and
+  light of where it landed - a patch from the sunny wall matches the shaded one), **Luminance** (its own colour, the light
+  of where it landed). The waiting pill shows while it heals.
+- **🖌 Brush**: paint in perspective - Size (on the plane, so smaller far away), Hardness, Opacity and a colour on the
+  bar. The stroke goes round the folds too, and overlapping dabs do not build up past the Opacity.
+- Each stroke is one undo step (Ctrl+Z); ✔ Apply puts it in, as before.
+
 ### Edit on the grid, Enter, ⤓ Extract (3.81.0)
 
 - **Edit a text or a shape while it is on the grid**: whatever you change on the layer - in Properties, the Character

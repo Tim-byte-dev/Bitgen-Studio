@@ -51,6 +51,14 @@
  * the grid's own menu (E.vanishMenu, asked by pcframes.js; pctextplus.js steps aside): ⤓ Extract Contents (the plane
  * clicked and every plane joined to it unfolded flat, the perspective taken out - a new layer centred on the planes),
  * Apply, Close, Delete This Plane. Pure (Node: scripts/test-ie38100.js): unfoldBox, extractPlanes.
+ * 3.83.0 (Tim: "ok, lets continue with the vp catchup" - claude/VP-CATCHUP-PLAN.md release 2): STROKES ROUND THE FOLDS -
+ * strokeAt: a stroke starts on a plane and the pointer is read on whichever joined plane it is over (onItemPlane), the dabs
+ * laid on the pieces (eachInDab). ⎘ Stamp: foldStampDab (the source read through its own plane's pieces); Heal Off / On /
+ * Luminance - while painting the copy ALONE is recorded (o.pure, a ring 1.3 R wide) with the weights (o.mask); on letting
+ * go strokeEnd redoes the stroke's box as poisson(the picture before, the copy alone) blended by the weights (Luminance:
+ * healLum) under the waiting pill. 🖌 Brush: maskDab keeps the stroke's cover (the most, so the opacity does not build up)
+ * and paintOver lays the colour over the stroke's start - Size / Hardness / Opacity / colour. One undo step a stroke.
+ * Pure (Node: scripts/test-ie38300.js): eachInDab, foldStampDab, maskDab, paintOver.
  */
 (function (root) {
   "use strict";
@@ -333,7 +341,51 @@
     }
     return { data: out, W, H, scale: sc, box: b };
   }
-  const pure = { unfoldBox, extractPlanes, rectOf, inRect, shiftRect, featherW, affineOf, invAffine, piecesOf, picOfHome, homeOfPic, rectBox, rectOutline, rectMask, mqCopy, healLum,
+  /* ---- 3.83.0: ⎘ THE STAMP ROUND THE FOLDS, WITH HEAL; 🖌 THE BRUSH IN PERSPECTIVE (VP-CATCHUP-PLAN release 2) ---- */
+  /** every picture pixel a round dab covers - radius R plane px round home point c, on the pieces (round the folds):
+   *  fn(i (pixel), d (distance / R), P (its home point)) -> the box | null */
+  function eachInDab(pcs, c, R, w, h, fn) {
+    const b = rectBox(pcs, { u: c[0] - R, v: c[1] - R, w: 2 * R, h: 2 * R }, w, h); if (!b) return null;
+    for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) {
+      const P = homeOfPic(pcs, x + 0.5, y + 0.5); if (!P) continue;
+      const d = Math.hypot(P[0] - c[0], P[1] - c[1]) / R; if (d < 1) fn(y * w + x, d, P);
+    }
+    return b;
+  }
+  /** ONE STAMP DAB ROUND THE FOLDS into dst: each pixel copies src at the same plane offset from the source anchor - aS +
+   *  (P - aD), read on the source plane's pieces (sPcs) - laid OVER dst with the falloff x opacity. o.pure / o.mask (Heal):
+   *  the copy ALONE (a ring 1.3 R wide - the solve reads the copy's own gradients to the edge) and the weights (max) -> box */
+  function foldStampDab(dst, src, w, h, o) {
+    const R = Math.max(1, +o.R || 1), ring = o.pure ? 1.3 : 1, op = Math.max(0, Math.min(1, o.opacity == null ? 1 : +o.opacity)), hard = o.hardness == null ? 0.5 : +o.hardness;
+    return eachInDab(o.pcs, o.c, R * ring, w, h, (i, d, P) => {
+      const sp = picOfHome(o.sPcs, [o.aS[0] + P[0] - o.aD[0], o.aS[1] + P[1] - o.aD[1]]), s = sp && bilinear(src, w, h, sp[0], sp[1]); if (!s) return;
+      const j = i * 4;
+      if (o.pure) for (let k = 0; k < 4; k++) o.pure[j + k] = Math.round(s[k]);
+      const wt = falloff(d * ring, hard) * op; if (wt <= 0) return;
+      if (o.mask) o.mask[i] = Math.max(o.mask[i], Math.round(wt * 255));
+      const sa = (s[3] / 255) * wt, da = dst[j + 3] / 255, oa = sa + da * (1 - sa); if (oa <= 0) return;
+      for (let k = 0; k < 3; k++) dst[j + k] = Math.round((s[k] * sa + dst[j + k] * da * (1 - sa)) / oa);
+      dst[j + 3] = Math.round(oa * 255);
+    });
+  }
+  /** 🖌 a brush dab's cover into mask (0..255, the most so far - so a stroke's opacity does not build up where dabs overlap)
+   *  -> box */
+  function maskDab(mask, w, h, o) {
+    const hard = o.hardness == null ? 0.5 : +o.hardness;
+    return eachInDab(o.pcs, o.c, Math.max(0.5, +o.R || 1), w, h, (i, d) => { const v = Math.round(falloff(d, hard) * 255); if (v > mask[i]) mask[i] = v; });
+  }
+  /** a stroke's colour over base (RGBA w x h) inside box: out = colour at mask x opacity, over base -> Uint8ClampedArray (box) */
+  function paintOver(base, mask, w, box, rgb, opacity) {
+    const bw = box.x1 - box.x0, bh = box.y1 - box.y0, out = new Uint8ClampedArray(Math.max(0, bw * bh * 4)), op = Math.max(0, Math.min(1, +opacity));
+    for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+      const i = (box.y0 + y) * w + box.x0 + x, j = i * 4, t = (y * bw + x) * 4, a = mask[i] / 255 * op, da = base[j + 3] / 255, oa = a + da * (1 - a);
+      if (oa <= 0) continue;
+      for (let k = 0; k < 3; k++) out[t + k] = Math.round((rgb[k] * a + base[j + k] * da * (1 - a)) / oa);
+      out[t + 3] = Math.round(oa * 255);
+    }
+    return out;
+  }
+  const pure = { eachInDab, foldStampDab, maskDab, paintOver, unfoldBox, extractPlanes, rectOf, inRect, shiftRect, featherW, affineOf, invAffine, piecesOf, picOfHome, homeOfPic, rectBox, rectOutline, rectMask, mqCopy, healLum,
     PRESETS, presetPlanes, boxOf, itemST, sharedEdge, foldT, tearQuad, curveStrips, quadOk, planeOf, toPic, toPlane, gridLines, itemPlanePt, itemCorners, itemMesh, inQuad, nearCorner, falloff, bilinear, dabBox, stampDab };
   if (!root.document) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
@@ -357,7 +409,7 @@
       for (const p of S.vp.planes) nid = Math.max(nid, (p.id | 0) + 1);
       V = { mode: planes().length ? "edit" : "create", pending: [], sel: planes().length ? planes()[0].id : null, items: [], active: -1, stamp: newCanvas(S.w, S.h),
         hist: [], src: null, srcPt: null, anchor: null, prevTool: S.tool, view: null, drag: null, dirty: true,
-        opts: { grid: 50, size: 40, hard: 50, opacity: 100, sample: T ? "layer" : "all", layer: null, feather: 0, mqOp: 100, heal: "off" }, mq: null, float: null, busy: false, target: T ? T.id : null, into: T && paintable(T) ? "layer" : "new" };
+        opts: { grid: 50, size: 40, hard: 50, opacity: 100, sample: T ? "layer" : "all", layer: null, feather: 0, mqOp: 100, heal: "off", sheal: "off", bcol: /^#[0-9a-f]{6}$/i.test(S.fg || "") ? S.fg : "#000000" }, mq: null, float: null, busy: false, target: T ? T.id : null, into: T && paintable(T) ? "layer" : "new" };
       if (E.setTool) E.setTool("vanishpt");
       // 3.79.0 (Tim: "when a layer is selected and vanishing point is selected show the layer inside the vp grid the same as
       // warp, if user ctrl+drag move the layer around the vp grid"): the picked layer is shown ON the planes at once (or as
@@ -518,8 +570,8 @@
         if (V.float && V.float.kind === "fill" && V.drag) { g.lineDashOffset = 0; ln(shiftRect(V.float.r0, [-V.float.off[0], -V.float.off[1]]), "#ff8a00"); }
         g.restore();
       }
-      if (V.mode === "stamp") {
-        if (V.srcPt) { const s = V.srcPt.pic; g.strokeStyle = "#ff8a00"; g.lineWidth = 1.5 * px; g.beginPath(); g.moveTo(s[0] - 8 * px, s[1]); g.lineTo(s[0] + 8 * px, s[1]); g.moveTo(s[0], s[1] - 8 * px); g.lineTo(s[0], s[1] + 8 * px); g.stroke(); }
+      if (V.mode === "stamp" || V.mode === "brush") {
+        if (V.srcPt && V.mode === "stamp") { const s = V.srcPt.pic; g.strokeStyle = "#ff8a00"; g.lineWidth = 1.5 * px; g.beginPath(); g.moveTo(s[0] - 8 * px, s[1]); g.lineTo(s[0] + 8 * px, s[1]); g.moveTo(s[0], s[1] - 8 * px); g.lineTo(s[0], s[1] + 8 * px); g.stroke(); }
         const p = cursor && planeAt(cursor[0], cursor[1]), pl = plOf(p);
         if (pl) {                                              // the brush as it lies on the plane (an ellipse in perspective)
           const c = toPlane(pl, cursor[0], cursor[1]), R = V.opts.size / 2;
@@ -537,23 +589,65 @@
       const back = (V.hidden || []).map((h) => S.layers.find((l) => l.id === h.id)).filter(Boolean).map((L) => [L, L.visible]); back.forEach(([L]) => { L.visible = true; });
       try { const F = E.flatten(); return F.getContext("2d").getImageData(0, 0, S.w, S.h).data; } finally { back.forEach(([L, v]) => { L.visible = v; }); }
     }
-    function stampStroke(x, y, first) {
-      const p = planeAt(x, y), plD = plOf(p); if (!plD) return;
-      const plS = plOf(planes().find((q) => q.id === V.srcPt.pl)); if (!plS) return;
-      const c = toPlane(plD, x, y), R = Math.max(1, V.opts.size / 2);
+    /* ---- 3.83.0: STROKES - ⎘ the stamp (round the folds, Heal) and 🖌 the brush, both lying on the plane. A stroke starts on
+       a plane and goes on round every plane joined to it (the pointer read on whichever one it is over - onItemPlane) */
+    const hexRgb = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || "")); const n = m ? parseInt(m[1], 16) : 0; return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+    function strokeAt(x, y, first) {
+      const w = S.w, h = S.h, o = V.opts, R = Math.max(1, o.size / 2);
       if (first) {
-        V.hist.push(V.stamp.getContext("2d").getImageData(0, 0, S.w, S.h)); if (V.hist.length > 12) V.hist.shift();
-        V.src = sourcePixels(); V.anchor = { pl: p.id, at: c }; V.last = null; V.touched = true;
+        const p = planeAt(x, y), pl = plOf(p); if (!pl) return false;
+        const base = V.stamp.getContext("2d").getImageData(0, 0, w, h);
+        V.hist.push(base); if (V.hist.length > 12) V.hist.shift(); V.touched = true;
+        const st = V.stroke = { kind: V.mode, pl: p.id, pcs: pcsOf(p.id), at: toPlane(pl, x, y), last: null, base, box: null };
+        if (st.kind === "stamp") {
+          st.sPcs = pcsOf(V.srcPt.pl); V.src = sourcePixels();
+          if (o.sheal !== "off") { st.vis0 = visiblePixels(); st.pure = st.vis0.slice(); st.mask = new Uint8Array(w * h); }
+        } else { st.mask = new Uint8Array(w * h); st.rgb = hexRgb(o.bcol); }
       }
-      if (V.anchor.pl !== p.id) return;                         // a stroke stays on the plane it began on
-      if (V.last && Math.hypot(c[0] - V.last[0], c[1] - V.last[1]) < R * 0.25) return;
-      const steps = V.last ? Math.max(1, Math.ceil(Math.hypot(c[0] - V.last[0], c[1] - V.last[1]) / (R * 0.25))) : 1, from = V.last || c;
-      const g = V.stamp.getContext("2d"), dd = g.getImageData(0, 0, S.w, S.h);
-      for (let k = 1; k <= steps; k++) {
-        const t = k / steps, cc = [from[0] + (c[0] - from[0]) * t, from[1] + (c[1] - from[1]) * t];
-        stampDab(dd.data, V.src, S.w, S.h, { plD, plS, c: cc, aD: V.anchor.at, aS: V.srcPt.at, R, hardness: V.opts.hard / 100, opacity: V.opts.opacity / 100 });
+      const st = V.stroke; if (!st) return false;
+      const c = onItemPlane({ pl: st.pl }, x, y); if (!c) return false;
+      if (st.last && Math.hypot(c[0] - st.last[0], c[1] - st.last[1]) < R * 0.25) return true;
+      const steps = st.last ? Math.max(1, Math.ceil(Math.hypot(c[0] - st.last[0], c[1] - st.last[1]) / (R * 0.25))) : 1, from = st.last || c;
+      const g = V.stamp.getContext("2d");
+      if (st.kind === "stamp") {
+        const dd = g.getImageData(0, 0, w, h);
+        for (let k = 1; k <= steps; k++) {
+          const t = k / steps, cc = [from[0] + (c[0] - from[0]) * t, from[1] + (c[1] - from[1]) * t];
+          st.box = union(st.box, foldStampDab(dd.data, V.src, w, h, { pcs: st.pcs, sPcs: st.sPcs, c: cc, aD: st.at, aS: V.srcPt.at, R, hardness: o.hard / 100, opacity: o.opacity / 100, pure: st.pure, mask: st.mask }));
+        }
+        g.putImageData(dd, 0, 0);
+      } else {
+        let bb = null;
+        for (let k = 1; k <= steps; k++) { const t = k / steps, cc = [from[0] + (c[0] - from[0]) * t, from[1] + (c[1] - from[1]) * t]; bb = union(bb, maskDab(st.mask, w, h, { pcs: st.pcs, c: cc, R, hardness: o.hard / 100 })); }
+        if (bb && bb.x1 > bb.x0 && bb.y1 > bb.y0) {
+          st.box = union(st.box, bb);
+          const id = g.createImageData(bb.x1 - bb.x0, bb.y1 - bb.y0); id.data.set(paintOver(st.base.data, st.mask, w, bb, st.rgb, o.opacity / 100)); g.putImageData(id, bb.x0, bb.y0);
+        }
       }
-      g.putImageData(dd, 0, 0); V.last = c; changed();
+      st.last = c; changed(); return true;
+    }
+    /** the stroke let go: ⎘ with Heal - the copy blended with the light and colour where it landed (Poisson, the copy alone as
+     *  the texture; Luminance: its own colour) - redone from the stroke's start over its box. -> a promise (the waiting pill) */
+    function strokeEnd() {
+      const st = V.stroke; V.stroke = null;
+      if (!st || st.kind !== "stamp" || !st.pure || !st.box) return null;
+      const Rt = root.PCRetouch; if (!Rt || !Rt.poisson) return null;
+      const go = () => {
+        const w = S.w, h = S.h, b = st.box, m = new Uint8Array(w * h);
+        for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) { const i = y * w + x; if (st.mask[i]) m[i] = 255; }
+        let hd = Rt.poisson(st.vis0, st.pure, m, w, h, { iters: 300 }); if (V.opts.sheal === "lum") hd = healLum(st.pure, hd, m, w, b);
+        const bw = b.x1 - b.x0, bh = b.y1 - b.y0; if (bw <= 0 || bh <= 0) return true;
+        const g = V.stamp.getContext("2d"), id = g.createImageData(bw, bh), B = st.base.data, V0 = st.vis0;
+        for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) {
+          const i = (b.y0 + y) * w + b.x0 + x, j = i * 4, t = (y * bw + x) * 4, wt = st.mask[i] / 255;
+          if (!wt) { for (let k = 0; k < 4; k++) id.data[t + k] = B[j + k]; continue; }
+          for (let k = 0; k < 3; k++) id.data[t + k] = Math.round(V0[j + k] * (1 - wt) + hd[j + k] * wt);
+          id.data[t + 3] = Math.round(V0[j + 3] * (1 - wt) + st.pure[j + 3] * wt);
+        }
+        g.putImageData(id, b.x0, b.y0); changed(); return true;
+      };
+      if (root.H3Busy && root.H3Busy.heavy) { V.busy = true; return Promise.resolve(root.H3Busy.heavy(V.opts.sheal === "lum" ? "Vanishing Point: healing (luminance)" : "Vanishing Point: healing", go)).finally(() => { if (V) V.busy = false; }); }
+      return go();
     }
 
     /* ---- placing */
@@ -673,7 +767,8 @@
     /* ---- the tool */
     const MODES = [["create", "⊞ Create Plane", "Click the four corners of something flat"], ["edit", "✥ Edit Plane", "Drag a plane's corners, or inside it to move it; Delete removes it"],
       ["place", "🖼 Place", "Put a layer's picture on a plane in perspective and drag it there"], ["marquee", "⬚ Marquee", "Draw a rectangle on a plane; drag it = move its pixels along the plane, Alt+drag = a copy, Ctrl+drag = fill it from where you drag"],
-      ["stamp", "⎘ Stamp", "Alt+click a source on a plane, then paint - a clone in perspective"]];
+      ["stamp", "⎘ Stamp", "Alt+click a source on a plane, then paint - a clone in perspective, round the folds of joined planes; Heal blends it"],
+      ["brush", "🖌 Brush", "Paint in perspective - the brush lies on the plane (smaller far away) and goes round the folds"]];
     const num = (id, v, lo, hi, w, tip) => `<input type="number" id="${id}" min="${lo}" max="${hi}" step="1" value="${Math.round(v)}" style="width:${w}px" title="${esc(tip)}">`;
     E.tools.vanishpt = {
       id: "vanishpt", name: "Vanishing Point", cursor: "crosshair",
@@ -711,8 +806,11 @@
           + `<button class="ghost" id="vpDesel" title="Deselect (Esc)"${V.mq ? "" : " disabled"}>Deselect</button>`
           + `<span style="color:var(--pc-dim)">${V.mq ? "drag = move · Alt+drag = copy · Ctrl+drag = fill from" : "draw a rectangle on a plane"}</span>`;
         if (V.mode === "stamp") more += `<span>Size</span>${num("vpSize", o.size, 1, 2000, 52, "Brush size on the plane (plane px)")}<span>Hardness</span>${num("vpHard", o.hard, 0, 100, 44, "Hardness %")}<span>Opacity</span>${num("vpOp", o.opacity, 1, 100, 44, "Opacity %")}`
+          + `<span>Heal</span><select id="vpSHeal" title="Off: the copy as it is · On: blended with the colour and light where it lands (when you let go) · Luminance: its own colour, the light where it lands"><option value="off"${o.sheal === "off" ? " selected" : ""}>Off</option><option value="on"${o.sheal === "on" ? " selected" : ""}>On</option><option value="lum"${o.sheal === "lum" ? " selected" : ""}>Luminance</option></select>`
           + `<select id="vpSample" title="What is copied"><option value="all"${o.sample === "all" ? " selected" : ""}>All layers</option><option value="layer"${o.sample === "layer" ? " selected" : ""}>Current layer</option></select>`
           + `<span style="color:var(--pc-dim)">${V.srcPt ? "source set" : "Alt+click the source"}</span>`;
+        if (V.mode === "brush") more += `<span>Size</span>${num("vpSize", o.size, 1, 2000, 52, "Brush size on the plane (plane px)")}<span>Hardness</span>${num("vpHard", o.hard, 0, 100, 44, "Hardness %")}<span>Opacity</span>${num("vpOp", o.opacity, 1, 100, 44, "Opacity %")}`
+          + `<input type="color" id="vpBCol" value="${esc(o.bcol)}" title="The brush's colour"><span style="color:var(--pc-dim)">paint on a plane - it goes round the folds</span>`;
         const T = targetL();
         const into = `<select id="vpInto" title="Where ✔ Apply puts the result"><option value="new"${V.into === "new" ? " selected" : ""}>Into a new layer</option>${T ? `<option value="layer"${V.into === "layer" ? " selected" : ""}${paintable(T) ? "" : " disabled"}>Into "${esc(T.name)}"</option>` : ""}</select>`;
         return `<b>Vanishing Point</b>${T ? ` <span style="color:var(--pc-dim)">on "${esc(T.name)}"</span>` : ""} ${modes} ${more} <span style="flex:1"></span>${into}<button class="ghost" id="vpOk" title="Put what was placed and stamped on a new layer">✔ Apply</button><button class="ghost" id="vpCancel" title="Leave without it (the planes are kept)">✕ Cancel</button>`;
@@ -740,6 +838,8 @@
         for (const [id, k, kind] of [["vpSF", "fill", "v"], ["vpSS", "stroke", "v"], ["vpSFOn", "fillOn", "c"], ["vpSSOn", "strokeOn", "c"], ["vpSSW", "strokeW", "n"]]) if (q(id)) q(id).onchange = () => editLayer("shape " + k, (x) => { const el = q(id); x.shape[k] = kind === "c" ? el.checked : kind === "n" ? Math.max(0, +el.value || 0) : el.value; if (k === "strokeOn" && el.checked && !x.shape.strokeW) x.shape.strokeW = 3; });
         for (const [id, k] of [["vpSize", "size"], ["vpHard", "hard"], ["vpOp", "opacity"]]) if (q(id)) q(id).onchange = () => { V.opts[k] = +q(id).value; E.drawOverlay(); };
         if (q("vpSample")) q("vpSample").onchange = () => { V.opts.sample = q("vpSample").value; };
+        if (q("vpSHeal")) q("vpSHeal").onchange = () => { V.opts.sheal = q("vpSHeal").value; };
+        if (q("vpBCol")) q("vpBCol").onchange = () => { V.opts.bcol = q("vpBCol").value; };
         // 3.80.0: the marquee's settings - changed straight after a move / copy, it is done again with them (as Photoshop)
         for (const [id, k] of [["vpFeather", "feather"], ["vpMqOp", "mqOp"], ["vpHeal", "heal"]]) if (q(id)) q(id).onchange = () => { V.opts[k] = k === "heal" ? q(id).value : +q(id).value; if (V.float && !V.drag) mqRun(true); else E.drawOverlay(); };
         if (q("vpDesel")) q("vpDesel").onclick = () => { V.mq = null; V.float = null; E.renderOptions(); E.drawOverlay(); };
@@ -813,7 +913,13 @@
           if (e.altKey) { if (!pl) { say("⎘ Alt+click ON a plane to set the source"); return false; } V.srcPt = { pl: p.id, at: toPlane(pl, x, y), pic: [x, y] }; E.renderOptions(); E.drawOverlay(); say("⎘ source set - now paint on a plane"); return false; }
           if (!V.srcPt) { say("⎘ Alt+click a source on a plane first"); return false; }
           if (!pl) { say("⎘ paint on a plane"); return false; }
-          stampStroke(x, y, true); V.drag = { kind: "stamp" }; return true;
+          if (V.busy) return false;
+          strokeAt(x, y, true); V.drag = { kind: "stroke" }; return true;
+        }
+        if (V.mode === "brush") {                       // 3.83.0
+          if (V.busy) return false;
+          if (strokeAt(x, y, true) === false) { say("🖌 paint on a plane"); return false; }
+          V.drag = { kind: "stroke" }; return true;
         }
         return false;
       },
@@ -832,7 +938,7 @@
         }
         else if (d.kind === "plane") { const ids = new Set(group(d.p).map((q) => q.id)); for (const s0 of d.all) if (ids.has(s0.p.id)) s0.p.q = s0.q.map((c) => [c[0] + x - d.x0, c[1] + y - d.y0]); changed(); }
         else if (d.kind === "item") { const c = onItemPlane(d.it, x, y); if (c) { d.it.u = c[0] + d.du; d.it.v = c[1] + d.dv; changed(); } }
-        else if (d.kind === "stamp") stampStroke(x, y, false);
+        else if (d.kind === "stroke") strokeAt(x, y, false);
         else if (d.kind === "mqnew") { const P = onItemPlane({ pl: V.mq.pl }, x, y); if (P) { V.mq.r = rectOf(d.a, P); E.drawOverlay(); } }
         else if (d.kind === "mq") {
           const P = onItemPlane({ pl: V.mq.pl }, x, y), F = V.float; if (!P || !F) return;
@@ -845,7 +951,7 @@
         const d = V && V.drag; if (!d) return; V.drag = null;
         if ((d.kind === "corner" || d.kind === "edge" || d.kind === "gscale") && planes().some((q) => !planeOf(q.q))) { for (const s0 of d.all) { s0.p.q = s0.q; if (s0.W) { s0.p.W = s0.W; s0.p.H = s0.H; } } say("✥ that made no plane - put back"); changed(); }
         if (d.kind === "tear") { if (!d.ok) { S.vp.planes = planes().filter((q) => q !== d.p); V.sel = d.from.id; say("⤴ drag further to tear off a plane"); } else say("⤴ a plane round the corner - a picture placed on either goes round it; drag its corners to fit the wall"); changed(); E.renderOptions(); }
-        if (d.kind === "stamp") { V.last = null; V.anchor = null; }
+        if (d.kind === "stroke") return strokeEnd();
         if (d.kind === "mqnew") { if (!V.mq || V.mq.r.w < 2 || V.mq.r.h < 2) V.mq = null; else say("⬚ drag it = move its pixels along the plane · Alt+drag = a copy · Ctrl+drag = fill it from where you drag"); E.renderOptions(); E.drawOverlay(); }
         if (d.kind === "mq") return mqRun(true);
       },
