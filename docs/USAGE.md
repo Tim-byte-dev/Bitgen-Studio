@@ -11012,6 +11012,14 @@ of a box) as **planes**; whatever you then place or clone on a plane follows its
   edge ◆ still tears off a plane). Delete (in 🖼 Place) takes it off and shows the layer as it was. The photo itself (a
   layer opaque in all four corners) is not put on the grid - the planes are drawn on it.
 
+### ✋ Move inside the grid, handles only (3.86.0)
+
+- With Vanishing Point open, picking the **Move tool** (its button or V) keeps you in the grid: **✋ Move** - drag a layer
+  on the planes (round the folds too).
+- No layer bounding boxes are drawn on the grid - the picked layer shows **handles only**: the **corners** make it bigger
+  or smaller, the **middles of its edges** stretch it one way, the **middle** moves it, the **round** handle turns it.
+- **Double-click a text** on the grid to change its words; its font, size, colour and rotation are on the bar's ✎ row.
+
 ### ∠ Exact angles, ✥ handles, 📏 Measure, ▦ Grid → layer (3.85.0)
 
 - **∠ Angle of a torn-off plane**: tear a plane off an edge (Ctrl+drag the edge's ◆), then in ✥ Edit Plane type its

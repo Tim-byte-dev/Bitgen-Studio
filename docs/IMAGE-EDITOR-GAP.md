@@ -63,6 +63,7 @@ path's own nodes (double-click adds one).
 **Update (3.77.0):** Vanishing Point round corners and curves, and on a layer (right-click ▸ Filters).
 **Update (3.78.0):** Vanishing Point presets (cube, cylinder, sphere), resizing, a clicked layer put into perspective.
 **Update (3.79.0):** the picked layer shown on the Vanishing Point grid at once, Ctrl+drag moves it.
+**Update (3.86.0):** (Tim's ask) Vanishing Point: the Move tool stays in the grid, handles only (size, stretch, move, turn).
 **Update (3.85.0):** Vanishing Point catch-up 3 of 4 - exact angles for torn-off planes, handles on placed pictures, Measure, Grid → layer.
 **Update (3.84.0):** (Tim's ask) a path shown as its text sees it in 3D, edited on the canvas, the view cube, double-click = Orbit.
 **Update (3.83.0):** Vanishing Point catch-up 2 of 4 - the stamp round the folds with Heal, the brush in perspective.

@@ -52,7 +52,7 @@ check("pickable: shapes / smart / text / pixel yes; groups, adjustment layers, f
 const PS = read("ext", "imageeditdock", "pcselhl.js"), PH = read("ext", "imageeditdock", "pchandles.js");
 check("pcselhl: a click on nothing = nothing picked (the press stops there), Esc, a Layers-panel click picks again, a selection / Auto-select left alone; pchandles hides its handles when nothing is picked; store draw.automove",
   /e\.stopImmediatePropagation\(\); e\.preventDefault\(\);/.test(PS) && /e\.key === "Escape"/.test(PS) && /closest\("\.kxlayer"\)/.test(PS) && /S\.autoSelect \|\| E\.hasSel\(\)/.test(PS) && /draw\.automove/.test(PS)
-  && /const shown = \(\) => S\.tool === "move" && !S\.drag && S\.objSel !== false && !!target\(\);/.test(PH));
+  && /const shown = \(\) => S\.tool === "move" && !S\.drag && S\.objSel !== false && !!target\(\)( && !\(E\.vanish[^;]*\))?;/.test(PH));
 
 // wiring
 const EXT = JSON.parse(read("ext", "imageeditdock", "ext.json")).scripts, IE = read("ext", "imageeditdock", "imageedit.js");

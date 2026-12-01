@@ -117,7 +117,7 @@
       st.cache = { key, b };
       return b;
     }
-    const shown = () => S.tool === "move" && !S.drag && S.objSel !== false && !!target();   // 2.470.0: nothing picked (pcselhl.js) = no handles
+    const shown = () => S.tool === "move" && !S.drag && S.objSel !== false && !!target() && !(E.vanish && E.vanish.state && E.vanish.state());   // 3.86.0: not on the Vanishing Point grid   // 2.470.0: nothing picked (pcselhl.js) = no handles
     const R = () => 7 / (S.zoom || 1);
 
     /* ---- the overlay: the box, its handles, and the layer where it will go while dragging */

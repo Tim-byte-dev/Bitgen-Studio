@@ -69,7 +69,7 @@
     }
     E.overlayHooks.push((g, px) => {
       if (S.active !== lastActive) { lastActive = S.active; S.objSel = true; }        // picked again (Layers panel, a command…)
-      if (!hoverTool() || !S.w || S.drag) return;                                     // 2.474.0: + no tool (pcmultisel.js); 2.605.0: + the drawing tools
+      if (!hoverTool() || !S.w || S.drag || (E.vanish && E.vanish.state && E.vanish.state())) return;   // 3.86.0: no layer boxes on the Vanishing Point grid                                     // 2.474.0: + no tool (pcmultisel.js); 2.605.0: + the drawing tools
       const A = E.layer(), sel = (S.tool === "move" || S.tool === "none") && S.objSel !== false && pickable(A) && !isBackground(A, S.layers, boxOf(A), S.w, S.h) ? A : null;
       if (hover && hover !== sel && S.layers.includes(hover)) frame(g, hover, px);
       // 2.604.0: with the Move tool the picked object shows only its handles' frame (pchandles.js); with no tool the same frame

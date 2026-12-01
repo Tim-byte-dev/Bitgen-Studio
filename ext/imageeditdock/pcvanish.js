@@ -66,6 +66,12 @@
  * turn (itemHandleAt, on its plane); 📏 Measure (a mode): lines on the planes round the folds, Set scale (S.vp.unit - cm,
  * m, mm, in, ft, kept with the document); ▦ Grid → layer (gridToLayer). Pure (Node: scripts/test-ie38500.js): cameraOf,
  * tearAt.
+ * 3.86.0 (Tim: "when in a vp grid and the user selects move move the layer inside the grid, edit inside the grid, don't show
+ * the layers bounding boxes when in the vp grid, only show the handles at the edges and middle for easy transforms"): the
+ * Move tool (its button, V) while the grid is open = ✋ Move (E.setTool wrapped); the picked picture shows handles only
+ * (itemHandles, round the folds): corners = size, the edges' middles = stretch one way (it.sx / it.sy - itemPlanePt,
+ * itemST), the middle = move, the round one = turn; pchandles.js / pcselhl.js draw no layer box while it is open; a
+ * double-click on a text on the grid = its words (editWords). Pure (Node: scripts/test-ie38600.js).
  */
 (function (root) {
   "use strict";
@@ -103,7 +109,7 @@
   /** a placed picture {w, h, u, v (its centre, plane px), k (size: plane px per picture px), rot °}: its point at (s, t) in
    *  0..1 of the picture -> plane px */
   function itemPlanePt(it, s, t) {
-    const a = (+it.rot || 0) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), dx = (s - 0.5) * it.w * it.k, dy = (t - 0.5) * it.h * it.k;
+    const a = (+it.rot || 0) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), dx = (s - 0.5) * it.w * it.k * (it.sx || 1), dy = (t - 0.5) * it.h * it.k * (it.sy || 1);   // 3.86.0: sx / sy - stretched one way
     return [it.u + dx * c - dy * sn, it.v + dx * sn + dy * c];
   }
   const itemCorners = (pl, it) => [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => { const p = itemPlanePt(it, s, t); return toPic(pl, p[0], p[1]); });
@@ -241,7 +247,7 @@
   /** a placed picture's (s, t) (0..1) at plane point P - itemPlanePt undone */
   function itemST(it, P) {
     const a = -(+it.rot || 0) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), dx = P[0] - it.u, dy = P[1] - it.v;
-    return [(dx * c - dy * sn) / (it.w * it.k) + 0.5, (dx * sn + dy * c) / (it.h * it.k) + 0.5];
+    return [(dx * c - dy * sn) / (it.w * it.k * (it.sx || 1)) + 0.5, (dx * sn + dy * c) / (it.h * it.k * (it.sy || 1)) + 0.5];
   }
   /* ---- 3.80.0: ⬚ THE MARQUEE IN PERSPECTIVE (VP-CATCHUP-PLAN release 1: Tim "can we catch up to photoshop?") ----
      A selection is a rectangle r {u, v, w, h} in the plane coordinates of its HOME plane; the planes joined to it are
@@ -600,11 +606,17 @@
         for (const c of V.pending) { g.fillStyle = "#ff8a00"; g.fillRect(c[0] - 3 * px, c[1] - 3 * px, 6 * px, 6 * px); }
       }
       const it = V.items[V.active];
-      if (it && V.mode === "place") { const p0 = planes().find((x) => x.id === it.pl), pl0 = plOf(p0); if (pl0) {        // 3.85.0: ✥ its handles
-          const cs = itemCorners(pl0, it), tp = itemPlanePt(it, 0.5, -0.18), rh = toPic(pl0, tp[0], tp[1]), top = toPic(pl0, ...itemPlanePt(it, 0.5, 0)), r = 4 * px;
+      if (it && V.mode === "place") { const p0 = planes().find((x) => x.id === it.pl), pl0 = plOf(p0); if (pl0) {
+          // 3.86.0 (Tim: "don't show the layers bounding boxes when in the vp grid, only show the handles at the edges and middle
+          // for easy transforms"): no box - corners (size), the edges' middles (stretch one way), the middle (move), the round one (turn)
+          const r = 4 * px, hh = itemHandles(pl0, it), rh = hh.find((h) => h.kind === "rot").p, top = hh[4].p;
           g.strokeStyle = "#ff8a00"; g.lineWidth = px; g.beginPath(); g.moveTo(top[0], top[1]); g.lineTo(rh[0], rh[1]); g.stroke();
-          for (const c of cs) { g.fillStyle = "#fff"; g.fillRect(c[0] - r, c[1] - r, 2 * r, 2 * r); g.strokeRect(c[0] - r, c[1] - r, 2 * r, 2 * r); }
-          g.fillStyle = "#ff8a00"; g.beginPath(); g.arc(rh[0], rh[1], r * 1.2, 0, Math.PI * 2); g.fill(); g.stroke(); } }
+          for (const h of hh) {
+            g.lineWidth = px; g.strokeStyle = "#1a1a1a";
+            if (h.kind === "move") { g.fillStyle = "rgba(255,255,255,.95)"; g.beginPath(); g.arc(h.p[0], h.p[1], r * 1.4, 0, Math.PI * 2); g.fill(); g.stroke(); g.beginPath(); g.moveTo(h.p[0] - r, h.p[1]); g.lineTo(h.p[0] + r, h.p[1]); g.moveTo(h.p[0], h.p[1] - r); g.lineTo(h.p[0], h.p[1] + r); g.stroke(); }
+            else if (h.kind === "rot") { g.fillStyle = "#ff8a00"; g.beginPath(); g.arc(h.p[0], h.p[1], r * 1.2, 0, Math.PI * 2); g.fill(); g.stroke(); }
+            else { g.fillStyle = h.kind === "size" ? "#fff" : "#ffd9b0"; g.fillRect(h.p[0] - r, h.p[1] - r, 2 * r, 2 * r); g.strokeRect(h.p[0] - r, h.p[1] - r, 2 * r, 2 * r); }
+          } } }
       for (const m of V.mode === "measure" ? V.measures || [] : []) {                                          // 3.85.0: 📏
         const pcs = pcsOf(m.pl), n = 24, pts = []; for (let i = 0; i <= n; i++) { const q = picOfHome(pcs, [m.a[0] + (m.b[0] - m.a[0]) * i / n, m.a[1] + (m.b[1] - m.a[1]) * i / n]); if (q) pts.push(q); }
         if (pts.length < 2) continue;
@@ -612,7 +624,6 @@
         const mid = pts[Math.floor(pts.length / 2)], t = fmtLen(m.len); g.font = `bold ${12 * px}px sans-serif`; const w = g.measureText(t).width;
         g.fillStyle = "rgba(0,0,0,.7)"; g.fillRect(mid[0] + 6 * px, mid[1] - 16 * px, w + 8 * px, 16 * px); g.fillStyle = "#fff"; g.fillText(t, mid[0] + 10 * px, mid[1] - 4 * px); g.restore();
       }
-      if (it && V.mode === "place") { const p = planes().find((x) => x.id === it.pl), pl = plOf(p); if (pl) { const q = itemCorners(pl, it); g.setLineDash([5 * px, 4 * px]); g.strokeStyle = "#ff8a00"; g.lineWidth = 1.5 * px; g.beginPath(); q.forEach((c, i) => (i ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1]))); g.closePath(); g.stroke(); g.setLineDash([]); } }
       if (V.mq && V.mode === "marquee") {                // 3.80.0: the marquee in perspective (round the folds), marching-ants style
         const pcs = pcsOf(V.mq.pl), ln = (r, col) => { const o = rectOutline(pcs, r, 24); if (o.length < 3) return; g.beginPath(); o.forEach((c, i) => (i ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1]))); g.closePath(); g.strokeStyle = col; g.stroke(); };
         g.save(); g.lineWidth = 1.2 * px; g.setLineDash([5 * px, 4 * px]); ln(V.mq.r, "#000"); g.lineDashOffset = 5 * px; ln(V.mq.r, "#fff");
@@ -739,6 +750,7 @@
     }
     /** the layer of the picked placed picture (a text / a shape is edited from the bar) */
     const itemLayer = () => { const it = V && V.items[V.active]; return it && it.src != null ? S.layers.find((l) => l.id === it.src) || null : null; };
+    function editWords() { const L = itemLayer(); if (!L || L.type !== "text") return false; E.ui.dialog("✎ The words", `<textarea id="vpTStrIn" rows="4" style="width:100%">${esc(L.text.str)}</textarea>`, (d) => { const v = d.querySelector("#vpTStrIn").value; if (v.trim()) editLayer("text", (x) => { x.text.str = v; }); E.renderOptions(); }, { okLabel: "✔ Change" }); return true; }
     function editLayer(label, f) {
       const L = itemLayer(); if (!L) return;
       E.setLayer(L, label, (x) => f(x)); syncItems(); E.drawOverlay(); if (E.ui.props) E.ui.props();
@@ -828,15 +840,27 @@
       return q;
     }
     /** ✥ the picked placed picture's handles: a corner (size) / the round one beyond its top (turn) -> a drag | null */
+    /** the picked placed picture's handles (picture px): corners = size, the edges' middles = stretch that way, the middle =
+     *  move, the round one beyond its top = turn */
+    function itemHandles(pl, it) {
+      const pcs = pcsOf(it.pl), P = (s2, t2) => { const q = itemPlanePt(it, s2, t2); return picOfHome(pcs, q) || toPic(pl, q[0], q[1]); };   // round the folds
+      return [[0, 0, "size"], [1, 0, "size"], [1, 1, "size"], [0, 1, "size"], [0.5, 0, "sy"], [1, 0.5, "sx"], [0.5, 1, "sy"], [0, 0.5, "sx"]].map(([a, b, kind]) => ({ kind, p: P(a, b) }))
+        .concat([{ kind: "move", p: P(0.5, 0.5) }, { kind: "rot", p: P(0.5, -0.18) }]);
+    }
     function itemHandleAt(x, y) {
       const it = V.items[V.active]; if (!it) return null;
       const p = planes().find((z) => z.id === it.pl), pl = plOf(p); if (!pl) return null;
-      const r = 8 / (S.zoom || 1), cs = itemCorners(pl, it), tp = itemPlanePt(it, 0.5, -0.18), rh = toPic(pl, tp[0], tp[1]);
-      const P0 = onItemPlane(it, x, y); if (!P0) return null;
-      if (Math.hypot(rh[0] - x, rh[1] - y) <= r) return { kind: "irot", it, rot0: +it.rot || 0, a0: Math.atan2(P0[1] - it.v, P0[0] - it.u) };
-      if (cs.some((c) => Math.hypot(c[0] - x, c[1] - y) <= r)) return { kind: "iscale", it, k0: it.k, d0: Math.max(1, Math.hypot(P0[0] - it.u, P0[1] - it.v)) };
-      return null;
+      const r = 8 / (S.zoom || 1), P0 = onItemPlane(it, x, y); if (!P0) return null;
+      const order = ["rot", "size", "sx", "sy", "move"], hs = itemHandles(pl, it).filter((h) => Math.hypot(h.p[0] - x, h.p[1] - y) <= r).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+      const h = hs[0]; if (!h) return null;
+      if (h.kind === "rot") return { kind: "irot", it, rot0: +it.rot || 0, a0: Math.atan2(P0[1] - it.v, P0[0] - it.u) };
+      if (h.kind === "size") return { kind: "iscale", it, k0: it.k, d0: Math.max(1, Math.hypot(P0[0] - it.u, P0[1] - it.v)) };
+      if (h.kind === "move") return { kind: "item", it, du: it.u - P0[0], dv: it.v - P0[1] };
+      const loc = itemLocal(it, P0);
+      return { kind: "istretch", it, axis: h.kind, s0: it[h.kind] || 1, l0: Math.max(0.5, Math.abs(h.kind === "sx" ? loc[0] : loc[1])) };
     }
+    /** a plane point in the picture's own turned frame round its middle */
+    function itemLocal(it, P) { const a = -(+it.rot || 0) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), dx = P[0] - it.u, dy = P[1] - it.v; return [dx * c - dy * sn, dx * sn + dy * c]; }
     const fmtLen = (len) => { const u = S.vp && S.vp.unit; return u && u.per > 0 ? `${Math.round(len / u.per * 100) / 100} ${u.name}` : `${Math.round(len * 10) / 10} px on the plane`; };
     /** ▦ every plane's grid drawn onto a new layer */
     function gridToLayer() {
@@ -854,7 +878,7 @@
 
     /* ---- the tool */
     const MODES = [["create", "⊞ Create Plane", "Click the four corners of something flat"], ["edit", "✥ Edit Plane", "Drag a plane's corners, or inside it to move it; Delete removes it"],
-      ["place", "🖼 Place", "Put a layer's picture on a plane in perspective and drag it there"], ["marquee", "⬚ Marquee", "Draw a rectangle on a plane; drag it = move its pixels along the plane, Alt+drag = a copy, Ctrl+drag = fill it from where you drag"],
+      ["place", "✋ Move", "Move, size, stretch and turn what is on the grid (the Move tool comes here too); + Place puts another layer's picture on a plane"], ["marquee", "⬚ Marquee", "Draw a rectangle on a plane; drag it = move its pixels along the plane, Alt+drag = a copy, Ctrl+drag = fill it from where you drag"],
       ["stamp", "⎘ Stamp", "Alt+click a source on a plane, then paint - a clone in perspective, round the folds of joined planes; Heal blends it"],
       ["brush", "🖌 Brush", "Paint in perspective - the brush lies on the plane (smaller far away) and goes round the folds"],
       ["measure", "📏 Measure", "Drag along a plane to measure in its own units (round the folds too); set what a line is in cm / m / in to measure the rest"]];
@@ -883,7 +907,7 @@
         if (V.mode === "place") {
           more += `<select id="vpLayer" title="The layer whose picture is placed">${S.layers.slice().reverse().filter((l) => l.canvas && l.type !== "group").map((l) => `<option value="${l.id}"${l.id === (o.layer || (E.layer() || {}).id) ? " selected" : ""}>${esc(l.name)}</option>`).join("")}</select>`
             + `<button class="ghost" id="vpPlace" title="Put it on the picked plane">+ Place</button>` + (edRow ? "" : `<span style="color:var(--pc-dim)" title="Click a layer in the Layers panel: that layer goes onto the picked plane - ✔ Apply turns its own pixels into the perspective version">or click a layer</span>`)
-            + (it ? `<span>Size</span>${num("vpK", it.k * 100, 1, 5000, 60, "Size (%)")}<span>%</span><span>Turn</span>${num("vpRot", it.rot, -360, 360, 52, "Turn (°)")}<span>°</span><button class="ghost" id="vpItemDel" title="Take this picture off">✕</button>` : "");
+            + (it && !edRow ? `<span>Size</span>${num("vpK", it.k * 100, 1, 5000, 60, "Size (%)")}<span>%</span><span>Turn</span>${num("vpRot", it.rot, -360, 360, 52, "Turn (°)")}<span>°</span><button class="ghost" id="vpItemDel" title="Take this picture off">✕</button>` : "");
         }
         { const IL = itemLayer();                    // 3.81.0: the picked picture's text / shape edited here (it follows on the grid)
           if (IL && IL.type === "text" && IL.text && (V.mode === "place" || V.mode === "marquee" || V.mode === "edit")) {
@@ -936,7 +960,7 @@
         if (q("vpTSize")) q("vpTSize").onchange = () => editLayer("text size", (x) => { x.text.size = Math.max(1, +q("vpTSize").value || 1); });
         if (q("vpTCol")) q("vpTCol").onchange = () => editLayer("text colour", (x) => { x.text.color = q("vpTCol").value; });
         if (q("vpTRot")) q("vpTRot").onchange = () => editLayer("text rotate", (x) => { const v = +q("vpTRot").value || 0; if (v) x.text.rot = v; else delete x.text.rot; });
-        if (q("vpTStr")) q("vpTStr").onclick = () => { const L = itemLayer(); if (!L) return; E.ui.dialog("✎ The words", `<textarea id="vpTStrIn" rows="4" style="width:100%">${esc(L.text.str)}</textarea>`, (d) => { const v = d.querySelector("#vpTStrIn").value; if (v.trim()) editLayer("text", (x) => { x.text.str = v; }); E.renderOptions(); }, { okLabel: "✔ Change" }); };
+        if (q("vpTStr")) q("vpTStr").onclick = () => editWords();
         for (const [id, k, kind] of [["vpSF", "fill", "v"], ["vpSS", "stroke", "v"], ["vpSFOn", "fillOn", "c"], ["vpSSOn", "strokeOn", "c"], ["vpSSW", "strokeW", "n"]]) if (q(id)) q(id).onchange = () => editLayer("shape " + k, (x) => { const el = q(id); x.shape[k] = kind === "c" ? el.checked : kind === "n" ? Math.max(0, +el.value || 0) : el.value; if (k === "strokeOn" && el.checked && !x.shape.strokeW) x.shape.strokeW = 3; });
         for (const [id, k] of [["vpSize", "size"], ["vpHard", "hard"], ["vpOp", "opacity"]]) if (q(id)) q(id).onchange = () => { V.opts[k] = +q(id).value; E.drawOverlay(); };
         if (q("vpSample")) q("vpSample").onchange = () => { V.opts.sample = q("vpSample").value; };
@@ -1045,9 +1069,10 @@
           changed();
         }
         else if (d.kind === "plane") { const ids = new Set(group(d.p).map((q) => q.id)); for (const s0 of d.all) if (ids.has(s0.p.id)) s0.p.q = s0.q.map((c) => [c[0] + x - d.x0, c[1] + y - d.y0]); changed(); }
-        else if (d.kind === "iscale" || d.kind === "irot") {
+        else if (d.kind === "iscale" || d.kind === "irot" || d.kind === "istretch") {
           const c = onItemPlane(d.it, x, y); if (!c) return;
           if (d.kind === "iscale") d.it.k = Math.max(0.005, d.k0 * Math.hypot(c[0] - d.it.u, c[1] - d.it.v) / d.d0);
+          else if (d.kind === "istretch") { const l = itemLocal(d.it, c); d.it[d.axis] = Math.max(0.02, d.s0 * Math.abs(d.axis === "sx" ? l[0] : l[1]) / d.l0); }
           else d.it.rot = Math.round((d.rot0 + (Math.atan2(c[1] - d.it.v, c[0] - d.it.u) - d.a0) * 180 / Math.PI) * 10) / 10;
           changed();
         }
@@ -1067,12 +1092,14 @@
         if ((d.kind === "corner" || d.kind === "edge" || d.kind === "gscale") && planes().some((q) => !planeOf(q.q))) { for (const s0 of d.all) { s0.p.q = s0.q; if (s0.W) { s0.p.W = s0.W; s0.p.H = s0.H; } } say("✥ that made no plane - put back"); changed(); }
         if (d.kind === "tear") { if (!d.ok) { S.vp.planes = planes().filter((q) => q !== d.p); V.sel = d.from.id; say("⤴ drag further to tear off a plane"); } else say("⤴ a plane round the corner - a picture placed on either goes round it; drag its corners to fit the wall"); changed(); E.renderOptions(); }
         if (d.kind === "stroke") return strokeEnd();
-        if (d.kind === "iscale" || d.kind === "irot") E.renderOptions();
+        if (d.kind === "iscale" || d.kind === "irot" || d.kind === "istretch") E.renderOptions();
         if (d.kind === "meas") { if (V.meas && V.meas.len < 2) { V.measures = V.measures.filter((m) => m !== V.meas); V.meas = null; } E.renderOptions(); if (V.meas) say(`📏 ${fmtLen(V.meas.len)} - type its real length on the bar and Set scale to measure in cm / m / in`); }
         if (d.kind === "mqnew") { if (!V.mq || V.mq.r.w < 2 || V.mq.r.h < 2) V.mq = null; else say("⬚ drag it = move its pixels along the plane · Alt+drag = a copy · Ctrl+drag = fill it from where you drag"); E.renderOptions(); E.drawOverlay(); }
         if (d.kind === "mq") return mqRun(true);
       },
       hover() { /* the stamp's brush follows the pointer (drawn in the overlay) */ },
+      /** 3.86.0: a double-click on a text on the grid = change its words (edit inside the grid) */
+      dblclick(e, x, y) { if (!V || V.mode !== "place") return; const hit = itemAt(x, y); if (!hit) return; V.active = hit.i; E.renderOptions(); if (!editWords()) say("✎ edit it on the bar or in Properties - it follows on the grid"); },
       key(e) {
         if (!V) return false;
         if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) { undoStep(); return true; }
@@ -1123,6 +1150,17 @@
     // point constraint"): while 🖼 Place is on, clicking a layer in the Layers panel puts THAT layer on the picked plane -
     // drag it on the planes (round their corners); ✔ Apply replaces the layer's pixels with it in perspective
     if (E.setActive) { const base = E.setActive; E.setActive = function (i) { const r = base.apply(this, arguments); try { if (V && V.mode === "place" && !V.drag) { const L = S.layers[S.active]; if (L && L.canvas && L.type !== "group" && planes().length) { place(L); E.renderOptions(); } } } catch (e) { /* fine */ } return r; }; }
+    // 3.86.0 (Tim: "when in a vp grid and the user selects move move the layer inside the grid, edit inside the grid"): picking
+    // the Move tool (its button, V) while Vanishing Point is open stays in it - ✋ Move / Place: drag what is on the grid
+    { const baseSet = E.setTool;
+      if (baseSet) E.setTool = function (t) {
+        if (V && t === "move" && S.tool === "vanishpt") {
+          V.mode = "place"; V.pending = []; V.float = null; if (V.active < 0 && V.items.length) V.active = V.items.length - 1;
+          E.renderOptions(); E.drawOverlay(); say("✋ Move inside the grid - drag a layer on the planes; its handles: corners = size, edges = stretch, middle = move, round = turn");
+          return;
+        }
+        return baseSet.apply(this, arguments);
+      }; }
     E.ui.addCmd("flt.vanish", "Vanishing Point…", "Alt+Ctrl+V", () => enter(), { enabled: () => !!S.w }, ["Filter", "flt.liquify"]);
     // 3.77.0 (Tim: "when user clicks selects a layer and right clicks, add filters->vanishing point to the context menu, that
     // will be the layer the vanishing point applies to")
