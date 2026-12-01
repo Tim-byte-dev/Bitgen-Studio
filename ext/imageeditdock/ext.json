@@ -63,6 +63,7 @@
     "pcspotink.js",
     "pcbarcode.js",
     "pcsymbols.js",
+    "pctrace.js",
     "pcguides.js",
     "pcdims.js",
     "pcframes.js",

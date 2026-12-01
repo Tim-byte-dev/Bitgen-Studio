@@ -3092,6 +3092,7 @@
     if (win.PCSpotInk && win.PCSpotInk.install) win.PCSpotInk.install(E);   // 3.103.0: spot inks + overprint (the property bar)
     if (win.PCBarcode && win.PCBarcode.install) win.PCBarcode.install(E);   // 3.103.0: Layer ▸ Barcode / QR Code
     if (win.PCSymbols && win.PCSymbols.install) win.PCSymbols.install(E);   // 3.104.0: symbols + object styles (Window ▸ Symbols & Styles)
+    if (win.PCTrace && win.PCTrace.install) win.PCTrace.install(E);   // 3.106.0: Layer ▸ Trace Picture
     if (win.PCGuides && win.PCGuides.install) win.PCGuides.install(E);   // 2.440.0: rulers in units, guidelines, snapping
     if (win.PCDims && win.PCDims.install) win.PCDims.install(E);
     if (win.PCFrames && win.PCFrames.install) win.PCFrames.install(E);

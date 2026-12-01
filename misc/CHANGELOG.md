@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.106.0** — Image Editor: Trace Picture - a Picture Into Vector Shapes (Colour: Merged Colours as Filled Shapes With Holes; Outline: Black & White; Centreline: Line Art as Single Strokes), Smoothing With Corners, Detail, Optional ControlNet Line Art First
 - **3.105.0** — Image Editor: Symbols - Turned / Skewed / Flipped Copies Keep Their Turn on Update, Pictures and Smart Objects in a Symbol, Edit Symbol (One Copy Alone, Done / Cancel)
 - **3.104.0** — Image Editor: Symbols (One Drawing, Many Copies - Update Copies From Any Copy, Each at Its Own Place and Size) and Object Styles (Named Looks Applied and Redefined in One Place) - the Print Round Done
 - **3.103.0** — Image Editor: Named Spot Inks (Tint, Separation Colours in the PDF, Their Own Plate in the Separations Preview) and Overprint; Barcodes and QR Codes as Vectors (EAN-13, UPC-A, Code 128, QR)

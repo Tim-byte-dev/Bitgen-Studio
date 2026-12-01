@@ -10626,7 +10626,7 @@ The image editor's **Export ▸ Document…** dialog (or **⤓ Export…** in th
 
 - **Symbols** - one drawing used many times:
   - **＋ Make symbol** (Layer ▸ Symbols ▸ Make Symbol): the picked shape, type layer or group of them becomes a symbol - a
-    group marked **⧉** in the Layers panel. (A symbol holds shapes and type; for pictures use a smart object.)
+    group marked **⧉** in the Layers panel.
   - **⧉ Place** (Place Symbol Copy): another copy beside it. Move it, make it bigger or smaller - each copy has its own
     place and size.
   - To change the symbol, change **any** copy's insides (recolour a shape, reshape it, change the words), then
@@ -10645,6 +10645,30 @@ The image editor's **Export ▸ Document…** dialog (or **⤓ Export…** in th
   - **Apply**: the picked layers take the style (a shape style goes on shapes, a type style on type).
   - **⟳** (redefine): the style takes the picked layer's look - **every layer with that style changes**.
   - 🗑 deletes the style (the layers keep their look). Your styles are kept for your next documents.
+
+### Trace Picture - a picture into vector shapes (3.106.0)
+
+Pick a picture layer (or none, to trace everything you can see) and choose **Layer ▸ Trace Picture…**.
+
+- **Trace as**:
+  - **Colour - filled shapes**: the picture's colours are merged to the number you set in **Colours** (2 - 32), and
+    each colour becomes one filled vector shape, with its holes kept. The biggest colour goes at the back. Good for
+    logos, flat art and posters.
+  - **Outline - black & white**: the dark parts become one black shape. Good for signs, stencils and scans.
+  - **Centreline - line art strokes**: each drawn line becomes a single stroke down its middle, as wide as the lines
+    in the drawing. Good for drawings, plans and handwriting.
+- **Smoothing**: left keeps every corner and wobble; right gives smoother curves with fewer nodes. Sharp corners stay
+  sharp.
+- **Detail**: left keeps every speck; right keeps only the bigger parts.
+- **Leave out the white background** (Colour): the white paper is not traced.
+- **✎ ControlNet line art first**: when ComfyUI is running with the ControlNet preprocessors, a photo is turned into
+  clean line art before it is traced - use it with Centreline to turn a photo into a drawing. If ComfyUI isn't there,
+  the picture is traced as it is and the status bar says why.
+- **Hide the picture layer after**: the original is hidden, not deleted.
+
+The busy pill shows while it works. The shapes arrive in a group named **Traced …** above the picture, in one undo
+step. They are ordinary vector shapes: reshape them with the Shape tool, change fills and outlines, or ungroup them.
+Big pictures are traced at about 700 px across and scaled back up, so the shapes fit the picture exactly.
 
 ## Laser panel: toolpaths and G-code (2.803.0)
 
