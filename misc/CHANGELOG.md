@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.74.0** — Image Editor: Variables and Data Sets - a Layer's Visibility, Text and Picture From a Table, Each Data Set Shown or Exported as PNG / JPEG / One PDF; the Scripts Panel Stays Open Over the Canvas
 - **3.73.0** — Image Editor: Orbit the 3D Path - One 3D View with a Clickable View Cube, Points Moved in the Plane You Look At, the Other Layers Shown or Hidden, Right-Click ▸ Orbit
 - **3.72.0** — Image Editor: Scripts - a Scripts Panel and a Documented JavaScript API Over the Editor's Commands
 - **3.71.0** — Image Editor: the 3D Path Finished - Drag a Path's Points Nearer or Further on the Canvas, Drag to Turn the View

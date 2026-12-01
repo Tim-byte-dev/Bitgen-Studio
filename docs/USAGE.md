@@ -10786,6 +10786,42 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - Variables and Data Sets (3.74.0)
+
+One design, a table of data, many pictures: name cards, certificates, price tags, social posts. **Image ▸ Variables ▸
+📊 Define…** (or right-click a layer ▸ **📊 Variables…**) and **Image ▸ Variables ▸ Data Sets…** open the same panel;
+**File ▸ Data Sets as Files…** opens it at the export.
+
+**Data sets** are the rows of a table. **📂 Import…** a .csv, .tsv or .txt file (commas, semicolons or tabs - the first
+row names the columns), or **📋 Paste…** rows copied from a spreadsheet, or build the table with **＋ Column** /
+**＋ Row** and type in the cells (click a column's name to rename it). **⤓ CSV** downloads the table. The table is kept
+with the picture (and its .bgi).
+
+**Variables** tie a layer to a column - pick the layer, then tick in the panel's top part:
+
+- **Visibility** (any layer): the layer is shown when the cell says true, yes, 1, x, on or show, and hidden when it
+  says false, no, 0, off, hide or is empty.
+- **Text** (text layers): the text is replaced by the cell. Without a Text variable, write **{Column}** in the text
+  itself - *Hello {Name}, {Job Title}* - and each data set fills it in; **{#}** is the data set's number.
+- **Picture** (picture layers): the cell names a picture - pick them with **📁 Pictures…** (a folder or some files);
+  a cell with a full path (*E:\photos\ann.jpg*) or a web address is matched by its file name. The picture goes into the
+  layer's **box** - its pixels' bounds when you ticked Picture (**⊡ Use its bounds now** takes them again) - **Fit** (all
+  of it inside), **Fill** (the box covered), **As is** (its own size) or **Conform** (stretched), at one of 9 **Align**
+  points, **Clip to the box** or not. A picture that is not found leaves the layer as you designed it. The pictures you
+  pick stay picked until the app is closed.
+
+Properties shows a layer's variables (📊 Picture ← Photo …). Problems are listed under the table: a variable whose
+column is missing, pictures not among the ones picked.
+
+**◀ ▶** or the list shows a data set in the picture - one undo step each, the view stays where it is. **— as
+designed —** puts your design back. A text you edit while a data set is shown becomes the new design.
+
+**Export**: **Names** from a pattern - **{doc}** the picture's name, **{#}** the data set's number (0-padded), **{Column}**
+a column's value (*{Name}_{#}* → *Ann_1.png*); **PNG**, **JPEG** (Quality) or **One PDF (a page each)**; all the data sets
+or a range; into the **project folder** (batch/<folder>), the **image gallery** or **downloaded**. A PDF goes into the
+project's PDFs and is downloaded too. **⤓ Export Data Sets as Files** shows the waiting pill and a count; afterwards
+the picture is exactly as it was, and a box lists any problems.
+
 ## 🖼 Image editor - Scripts (3.72.0)
 
 **File ▸ 📜 Scripts…** (Alt+Shift+Ctrl+J, or Window ▸ Scripts) opens the Scripts panel: write a little JavaScript that

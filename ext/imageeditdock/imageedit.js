@@ -3180,6 +3180,7 @@
     if (win.PCRotObj && win.PCRotObj.install) win.PCRotObj.install(E);       // 3.69.0: Layer ▸ Rotate Object (a 2.5D relief or a 3D model, turned, back as a layer)
     if (win.PCPath3D && win.PCPath3D.install) win.PCPath3D.install(E);       // 3.70.0: a text's path lifted into 3D (Properties ▸ 🧊 3D path)
     if (win.PCScripts && win.PCScripts.install) win.PCScripts.install(E);     // 3.72.0: File ▸ 📜 Scripts - a JavaScript API (bg) over the editor's commands
+    if (win.PCDataSets && win.PCDataSets.install) win.PCDataSets.install(E);  // 3.74.0: Image ▸ Variables + Data Sets, File ▸ Export: Data Sets as Files
     if (win.PCCardSheet && win.PCCardSheet.install) win.PCCardSheet.install(E);   // 2.884.0: 📇 File ▸ Business Card Sheet… - cards many-up with cut marks as a PDF (pccardsheet.js)
     if (win.PCUELive && win.PCUELive.placeFirst) win.PCUELive.placeFirst(E);
 

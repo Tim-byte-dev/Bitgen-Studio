@@ -132,9 +132,9 @@
     let panel = null, lastRun = null;
     async function openPanel() {
       if (panel && panel.isConnected) { panel.querySelector("#scCode").focus(); return panel; }
-      const d = doc.createElement("div"); d.className = "kxdlg pcd"; d.id = "pcScripts";
-      d.style.cssText = "position:fixed;right:24px;top:90px;width:560px;max-width:92vw;z-index:60";
-      d.innerHTML = `<h4 style="cursor:move">📜 Scripts</h4>
+      const d = doc.createElement("div"); d.className = "kxdlg"; d.id = "pcScripts";   // 3.74.0: not .pcd (a dialog closed it), above the canvas (z-index 60 put it under)
+      d.style.cssText = "position:fixed;left:auto;right:24px;top:90px;transform:none;width:560px;max-width:92vw;padding:0 8px 8px";
+      d.innerHTML = `<h4 style="cursor:move;margin:0 -8px 6px">📜 Scripts</h4>
         <div class="kxrow"><select id="scList" style="flex:1" title="The project's scripts and the examples"></select><button class="ghost" id="scNew" title="A new, empty script">New</button><button class="ghost" id="scDel" title="Delete the saved script">🗑</button></div>
         <div class="kxrow"><span>Name</span><input type="text" id="scName" style="flex:1" placeholder="the script's name"><button class="ghost" id="scSave" title="Keep it in the project (editor_scripts/)">💾 Save</button></div>
         <textarea id="scCode" spellcheck="false" style="width:100%;height:240px;font:12px/1.45 ui-monospace,Consolas,monospace;tab-size:2;white-space:pre" placeholder="// bg.text(&quot;Hello&quot;, { x: 40, y: 40, size: 64, color: &quot;#ffffff&quot; })"></textarea>
@@ -142,7 +142,7 @@
         <pre id="scRefBox" style="display:none;max-height:180px;overflow:auto;font:11px/1.4 ui-monospace,Consolas,monospace;white-space:pre-wrap;margin:4px 0"></pre>
         <pre id="scOut" style="max-height:140px;min-height:40px;overflow:auto;font:11px/1.4 ui-monospace,Consolas,monospace;white-space:pre-wrap;margin:4px 0;background:rgba(0,0,0,.25);padding:4px"></pre>
         <div style="color:var(--pc-dim);font-size:11px">A script runs in the editor with everything it can do - run only scripts you trust.</div>`;
-      (E.host || doc.body).appendChild(d); panel = d; if (E.ui.dragDialog) E.ui.dragDialog(d);
+      (E.kx || E.host || doc.body).appendChild(d); panel = d;   // inside .kx: its theme colours if (E.ui.dragDialog) E.ui.dragDialog(d);
       const q = (id) => d.querySelector("#" + id), outBox = q("scOut");
       const write = (s, bad) => { const line = doc.createElement("div"); line.textContent = s; if (bad) line.style.color = "#ff6b6b"; outBox.appendChild(line); outBox.scrollTop = outBox.scrollHeight; };
       q("scRefBox").textContent = refText();

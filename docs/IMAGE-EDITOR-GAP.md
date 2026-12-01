@@ -56,6 +56,7 @@ spiral; perspective; letters lying or standing; the back faded / hidden). Beyond
 dragging. **Update (3.72.0):** Round 4 begun - item 14 Scripts (File ▸ 📜 Scripts: a panel + the `bg` API).
 **Update (3.73.0):** (Tim's ask) the 3D path's orbit view - right-click ▸ 🧊 Orbit the Path: one view, a clickable view
 cube, points moved in the plane you look at, the other layers shown or hidden.
+**Update (3.74.0):** Round 4 item 15 - Variables and Data Sets (Image ▸ Variables; File ▸ Data Sets as Files). Left: item 16 Match Font.
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.
@@ -95,7 +96,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Match Font (find the font in a picture) | ❌ | ❌ | M |
 | **Automation and files** | | | |
 | Scripting (JavaScript / UXP plug-ins) | ✅ **3.72.0** File ▸ 📜 Scripts (Alt+Shift+Ctrl+J): a panel (the project's scripts in editor_scripts/, examples, ▶ Run, 💾 Save, ↶ Undo the run, the output, errors with their line) and the documented `bg` API (layers + handles, text, fill, selections, filters, any menu command, Actions, pixels, ask); Actions, batch, droplets, conditionals as before | ✅ | M |
-| Variables and data sets (one template, a CSV, many pictures) | mail merge exists in the documents view | 🟡 | S |
+| Variables and data sets (one template, a CSV, many pictures) | ✅ **3.74.0** Image ▸ Variables ▸ 📊 Define / Data Sets: Visibility, Text (or {Column} in the text, {#}) and Picture variables (Fit / Fill / As is / Conform into the layer's box, 9 align points, clip) bound to a CSV / pasted / typed table kept with the document; ◀ ▶ shows a data set (one undo step), as designed; File ▸ Data Sets as Files: PNG / JPEG named {doc} {#} {Column} to the project / gallery / downloads, or one PDF a page each | ✅ | S |
 | Content Credentials on exported pictures | ✅ **3.48.0** File ▸ 🔏 Export with Content Credentials (PNG / JPEG, C2PA Tool) | ✅ | S |
 | Vanishing Point (paste / clone in perspective planes) | ✅ **3.68.0** Filter ▸ Vanishing Point (Alt+Ctrl+V): ⊞ planes by four corners (a grid, refused when they make none), ✥ corners dragged / planes moved, 🖼 a layer's picture placed on a plane in perspective and dragged along it (Size, Turn, clipped to the plane), ⎘ the Clone Stamp in perspective (a source on any plane), Ctrl+Z in the workspace, ✔ Apply = a new layer; the planes kept with the document and the .bgi. Not yet: planes torn off at an angle (wrap round a corner), marquee / brush in perspective | ✅ | M |
 | **Not for bitGen** | | | |
@@ -147,7 +148,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
 
 **Round 4 - automation (M, about 3 releases)**
 14. ✅ (3.72.0) Scripts: a documented JavaScript API over the editor's commands (the same ones Actions record), run from a panel.
-15. Variables and data sets (text, picture and visibility from a CSV → batch export).
+15. ✅ (3.74.0) Variables and data sets (text, picture and visibility from a CSV → batch export).
 16. Match Font (render the installed fonts and compare against the picked text).
 
 **Total: about 18 releases.** Rounds 1 and 2 close what users notice day to day; Round 3 is what professionals check

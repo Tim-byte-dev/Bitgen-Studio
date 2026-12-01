@@ -1198,6 +1198,7 @@ bitGen Studio 是一款本地離線的 AI 影片與影像工作室：無需帳�
 - **編輯動作** — 步驟開 / 關、在對話方塊處停止、插入停止和選單專案、功能鍵、按鈕模式、載入和儲存。*Where:* Actions 分頁。*Since:* 2.427.0
 - **批處理** — 對多張圖片或一個資料夾播放動作，結果儲存到專案、相簿或下載資料夾。*Where:* File > Automate > Batch。*Since:* 2.427.0
 - **指令碼** — 用 JavaScript 呼叫編輯器自己的命令：指令碼面板（專案中的指令碼、範例、▶ 執行、💾 儲存、↶ 復原本次執行、輸出）和有文件的 `bg` API（圖層、文字、填色、選取範圍、濾鏡、任何選單命令、動作）。*Where:* File > 📜 Scripts (Alt+Shift+Ctrl+J)、Window > Scripts。*Since:* 3.72.0
+- **變數與資料組** — 一個設計、一張表、許多圖片：把圖層的可見性、文字（或寫在文字裡的 {欄名}）和圖片綁定到 CSV／貼上／手動輸入的表格欄；圖片依圖層的框符合、填滿、原樣或拉伸放置；在畫面中顯示任一資料組（一步復原）或恢復設計；把全部資料組（或一個範圍）依 {doc} {#} {欄名} 命名匯出為 PNG／JPEG（存入專案、圖庫或下載），或匯出為每組一頁的單一 PDF。*Where:* Image > Variables > 📊 Define… / Data Sets…，File > Data Sets as Files…，右鍵圖層 > 📊 Variables…。*Since:* 3.74.0
 - **錄製畫筆筆觸和手繪選取範圍** — 在相同位置回放，並按畫面大小縮放。*Where:* Actions 分頁。*Since:* 2.468.0
 - **條件步驟** — 如果文件為橫向、縱向或方形，有選取範圍，或含某類圖層，則播放一個動作，否則播放另一個。*Where:* Actions > Insert Conditional。*Since:* 2.468.0
 - **影像處理器** — 將圖片儲存為 JPEG 和 / 或 PNG，可調整大小，也可先執行一個動作。*Where:* File > Scripts > Image Processor。*Since:* 2.468.0
