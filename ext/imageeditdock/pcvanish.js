@@ -236,8 +236,39 @@
         hist: [], src: null, srcPt: null, anchor: null, prevTool: S.tool, view: null, drag: null, dirty: true,
         opts: { grid: 50, size: 40, hard: 50, opacity: 100, sample: T ? "layer" : "all", layer: null }, target: T ? T.id : null, into: T && paintable(T) ? "layer" : "new" };
       if (E.setTool) E.setTool("vanishpt");
+      // 3.79.0 (Tim: "when a layer is selected and vanishing point is selected show the layer inside the vp grid the same as
+      // warp, if user ctrl+drag move the layer around the vp grid"): the picked layer is shown ON the planes at once (or as
+      // soon as there is one) - Ctrl+drag moves it round them; ✔ Apply turns its pixels into that
+      const S0 = T || E.layer(); V.auto = showable(S0) ? S0.id : null;
       say(planes().length ? "Vanishing Point - ✥ drag a plane's corners, 🖼 Place a picture or ⎘ Stamp on it; ✔ Apply" : "Vanishing Point - ⊞ click the four corners of something flat in the picture");
+      tryAuto();
       E.drawOverlay();
+    }
+    /** 3.79.0: a layer worth showing on the planes when Vanishing Point opens: a picture layer with pixels that is not the
+     *  whole photo itself (opaque in all four corners - that is what the planes are drawn on) */
+    function showable(L) {
+      if (!L || !L.canvas || L.type === "group" || L.type === "adjust" || (L.locks && (L.locks.all || L.locks.pixels))) return false;
+      try {
+        const c = L.canvas, g = c.getContext("2d"), a = (x, y) => g.getImageData(x, y, 1, 1).data[3];
+        if (a(0, 0) > 250 && a(c.width - 1, 0) > 250 && a(0, c.height - 1) > 250 && a(c.width - 1, c.height - 1) > 250) return false;
+      } catch (e) { return false; }
+      return !!layerPicture(L);
+    }
+    /** put the picked layer on the planes once there is a plane (the mode kept) */
+    function tryAuto() {
+      if (!V || V.auto == null || !planes().length) return;
+      const L = S.layers.find((l) => l.id === V.auto); V.auto = null;
+      if (!L || V.items.some((it) => it.own === L.id)) return;
+      const m = V.mode; place(L); V.mode = m === "create" ? "edit" : m; E.renderOptions();
+      say(`🖼 ${L.name} is on the grid - Ctrl+drag it to move it round the planes; ✔ Apply puts it there`);
+    }
+    /** the placed picture under (x, y) - on its own plane or any plane joined to it: {i, it, c (its plane point)} | null */
+    function itemAt(x, y) {
+      for (let i = V.items.length - 1; i >= 0; i--) {
+        const it = V.items[i], c = onItemPlane(it, x, y); if (!c) continue;
+        const st = itemST(it, c); if (st[0] >= 0 && st[0] <= 1 && st[1] >= 0 && st[1] <= 1) return { i, it, c };
+      }
+      return null;
     }
     const paintable = (L) => !!(L && L.type === "pixel" && L.canvas && L.canvas.width === S.w && L.canvas.height === S.h && !(L.locks && (L.locks.all || L.locks.pixels)));
     const targetL = () => (V && V.target != null ? S.layers.find((l) => l.id === V.target) || null : null);
@@ -372,7 +403,9 @@
     /* ---- stamping */
     function sourcePixels() {
       if (V.opts.sample === "layer") { const L = targetL() || E.layer(); if (L && L.canvas && L.canvas.width === S.w && L.canvas.height === S.h) return L.canvas.getContext("2d").getImageData(0, 0, S.w, S.h).data; }
-      const F = E.flatten(); return F.getContext("2d").getImageData(0, 0, S.w, S.h).data;
+      // 3.79.0: a layer shown on the grid is hidden meanwhile - it still counts as what is there to copy
+      const back = (V.hidden || []).map((h) => S.layers.find((l) => l.id === h.id)).filter(Boolean).map((L) => [L, L.visible]); back.forEach(([L]) => { L.visible = true; });
+      try { const F = E.flatten(); return F.getContext("2d").getImageData(0, 0, S.w, S.h).data; } finally { back.forEach(([L, v]) => { L.visible = v; }); }
     }
     function stampStroke(x, y, first) {
       const p = planeAt(x, y), plD = plOf(p); if (!plD) return;
@@ -407,7 +440,7 @@
       const L = own || S.layers.find((l) => l.id === V.opts.layer) || E.layer(), pic = layerPicture(L); if (!pic) return say("that layer has nothing to place");
       if (own) {                                         // 3.78.0: the LAYER ITSELF goes into perspective: hidden while here, its pixels replaced on Apply
         if (V.items.some((it) => it.own === L.id)) { say(`🖼 ${L.name} is already on the planes - drag it`); return null; }
-        V.hidden = V.hidden || []; V.hidden.push({ id: L.id, vis: L.visible !== false }); L.visible = false; if (E.renderSoon) E.renderSoon();
+        V.hidden = V.hidden || []; if (!V.hidden.some((h) => h.id === L.id)) V.hidden.push({ id: L.id, vis: L.visible !== false }); L.visible = false; if (E.renderSoon) E.renderSoon();
       }
       const gw = Math.max(pl.W, (() => { const b = boxOf(group(p)); return b.x1 - b.x0; })());   // 3.78.0: on a strip of a curve - sized to the whole surface
       const k = Math.min(gw * 0.6 / pic.width, pl.H * 0.6 / pic.height);
@@ -471,12 +504,20 @@
       down(e, x, y) {
         if (!V) return false;
         const r = 8 / (S.zoom || 1);
+        // 3.79.0: Ctrl+drag a placed picture (the picked layer shown on the grid) = move it round the planes, in any mode -
+        // except on the picked plane's edge ◆ in Edit Plane (Ctrl+drag there tears off a plane)
+        if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+          const sp = V.mode === "edit" ? selPlane() : null;
+          const onEdge = !!sp && [0, 1, 2, 3].some((k) => { const a = sp.q[k], b = sp.q[(k + 1) % 4]; return Math.hypot((a[0] + b[0]) / 2 - x, (a[1] + b[1]) / 2 - y) <= r; });
+          const hit = onEdge ? null : itemAt(x, y);
+          if (hit) { V.active = hit.i; V.hist.push({ items: V.items.map((z) => Object.assign({}, z)) }); V.drag = { kind: "item", it: hit.it, du: hit.it.u - hit.c[0], dv: hit.it.v - hit.c[1] }; E.renderOptions(); return true; }
+        }
         if (V.mode === "create") {
           V.pending.push([x, y]);
           if (V.pending.length === 4) {
             const q = V.pending; V.pending = [];
             if (!planeOf(q)) { say("⊞ those four corners make no plane (a corner folded in, or sides crossing) - click four corners round something flat"); E.drawOverlay(); return false; }
-            const p = { id: nid++, q }; S.vp.planes.push(p); V.sel = p.id; V.mode = "edit"; E.renderOptions();
+            const p = { id: nid++, q }; S.vp.planes.push(p); V.sel = p.id; V.mode = "edit"; E.renderOptions(); tryAuto();
             say("⊞ a plane - drag its corners to fit (✥ Edit Plane); 🖼 Place a picture or ⎘ Stamp on it");
           }
           E.drawOverlay(); return false;
@@ -504,11 +545,8 @@
           E.drawOverlay(); return false;
         }
         if (V.mode === "place") {
-          for (let i = V.items.length - 1; i >= 0; i--) {
-            const it = V.items[i], c = onItemPlane(it, x, y); if (!c) continue;
-            const st = itemST(it, c); if (!(st[0] >= 0 && st[0] <= 1 && st[1] >= 0 && st[1] <= 1)) continue;
-            V.active = i; V.hist.push({ items: V.items.map((z) => Object.assign({}, z)) }); V.drag = { kind: "item", it, du: it.u - c[0], dv: it.v - c[1] }; E.renderOptions(); return true;
-          }
+          const hit = itemAt(x, y);
+          if (hit) { V.active = hit.i; V.hist.push({ items: V.items.map((z) => Object.assign({}, z)) }); V.drag = { kind: "item", it: hit.it, du: hit.it.u - hit.c[0], dv: hit.it.v - hit.c[1] }; E.renderOptions(); return true; }
           say(V.items.length ? "🖼 press on a placed picture to drag it" : "🖼 + Place puts a layer's picture on the picked plane"); return false;
         }
         if (V.mode === "stamp") {
@@ -559,7 +597,7 @@
     function addPreset(kind, cx, cy, size) {
       const list = presetPlanes(kind, cx == null ? S.w / 2 : cx, cy == null ? S.h / 2 : cy, size || Math.min(S.w, S.h) * 0.45); if (!list.length) return null;
       const made = list.map((x) => Object.assign({ id: nid++, q: x.q, preset: kind }, x.W ? { W: x.W, H: x.H } : {}));
-      S.vp.planes.push(...made); V.sel = made[0].id; V.mode = "edit"; changed(); E.renderOptions();
+      S.vp.planes.push(...made); V.sel = made[0].id; V.mode = "edit"; changed(); E.renderOptions(); tryAuto();
       say(`${(PRESETS.find(([k]) => k === kind) || [0, kind])[1]}: ${made.length} joined planes - drag the orange box's corners (or Alt+drag a plane) to resize, drag a plane to move it, its corners to fit; 🖼 Place a picture on it`);
       return made;
     }
@@ -582,7 +620,13 @@
         <div class="rw"><label><input type="checkbox" id="vpcR" checked> Round (a column, a can - narrower towards the sides)</label></div>`,
       (d) => curve(+d.querySelector("#vpcN").value, +d.querySelector("#vpcB").value, d.querySelector("#vpcR").checked) !== false, { okLabel: "⌒ Curve it" });
     }
-    function delItem() { if (!V.items[V.active]) return; V.hist.push({ items: V.items.map((x) => Object.assign({}, x)) }); V.items.splice(V.active, 1); V.active = V.items.length - 1; changed(); E.renderOptions(); }
+    function delItem() {
+      const it = V.items[V.active]; if (!it) return; V.hist.push({ items: V.items.map((x) => Object.assign({}, x)) }); V.items.splice(V.active, 1); V.active = V.items.length - 1;
+      if (it.own != null && !V.items.some((x) => x.own === it.own)) {      // 3.79.0: a layer taken off the grid is shown again as it is
+        const h = (V.hidden || []).find((x) => x.id === it.own), L = S.layers.find((l) => l.id === it.own); if (h && L) { L.visible = h.vis; V.hidden = V.hidden.filter((x) => x !== h); if (E.renderSoon) E.renderSoon(); }
+      }
+      changed(); E.renderOptions();
+    }
 
     // 3.78.0 (Tim: "click a layer to apply the vanishing point to the layer, but user can move the layer inside the vanishing
     // point constraint"): while 🖼 Place is on, clicking a layer in the Layers panel puts THAT layer on the picked plane -

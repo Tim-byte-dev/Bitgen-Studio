@@ -41,6 +41,7 @@ const WALL = [[100, 100], [600, 200], [600, 400], [100, 500]];
     const st = () => ev(() => { const E = window.imageEditorInstance.E, V = E.vanish.state(); return { tool: E.S.tool, on: !!V, mode: V && V.mode, planes: JSON.parse(JSON.stringify(E.vanish.planes())), items: V ? V.items.map((i) => ({ u: i.u, v: i.v, k: i.k, w: i.w, h: i.h })) : null, layers: E.S.layers.map((l) => l.name), undo: E.S.undo.length }; });
     const inMenu = await ev(() => { const m = window.imageEditorInstance.E.ui.MENUS.find(([n]) => n === "Filter"); const c = window.imageEditorInstance.E.ui.CMD.get("flt.vanish"); return { inMenu: !!m && m[1].includes("flt.vanish"), key: c && c.key }; });
     check("Filter ▸ Vanishing Point… is in the Filter menu (Alt+Ctrl+V)", inMenu.inMenu && /Alt\+Ctrl\+V/.test(inMenu.key || ""), inMenu);
+    await ev(() => { const E = window.imageEditorInstance.E; E.setActive(0); });   // 3.79.0: the picked layer is shown on the grid at once - the Background (the photo) is not, so + Place is tested on its own
     await ev(() => window.imageEditorInstance.E.ui.run("flt.vanish")); await p.waitForTimeout(200);
     let s = await st();
     check("it opens the workspace: its own tool, ⊞ Create Plane (no planes yet), the options bar with Apply / Cancel", s.tool === "vanishpt" && s.on && s.mode === "create" && await ev(() => !!document.getElementById("vpOk") && !!document.getElementById("vpCancel")), s);

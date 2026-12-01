@@ -11005,6 +11005,12 @@ of a box) as **planes**; whatever you then place or clone on a plane follows its
   corners and curves (onto whichever joined plane the pointer is over). **✔ Apply** replaces that layer's own pixels
   with its perspective version (one undo step); ✕ Cancel leaves it as it was. Pictures placed with + Place still go
   into the layer Vanishing Point works on (or a new layer).
+- **The picked layer on the grid at once** (3.79.0, as Warp shows it): open Vanishing Point with a layer picked (Filter ▸
+  Vanishing Point… or right-click it ▸ Filters) and it appears on the planes as soon as there is one - straight away if
+  the picture already has planes, else the moment you finish ⊞ a plane or add a + Preset. Your mode stays as it is.
+  **Ctrl+drag the layer** in any mode to move it round the grid in perspective (in ✥ Edit Plane a Ctrl+drag on a plane's
+  edge ◆ still tears off a plane). Delete (in 🖼 Place) takes it off and shows the layer as it was. The photo itself (a
+  layer opaque in all four corners) is not put on the grid - the planes are drawn on it.
 
 ## 🖼 Image editor - subtext on the other side of a path (3.67.0)
 

@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.79.0** — Image Editor: Vanishing Point Shows the Picked Layer on the Grid at Once (as Warp); Ctrl+Drag Moves It Round the Planes
 - **3.78.0** — Image Editor: Vanishing Point Presets (Cube, Cylinder, Sphere), Resizing a Set of Planes, a Clicked Layer Put Into Perspective and Moved Round the Planes
 - **3.77.0** — Image Editor: Vanishing Point on a Layer (Right-Click ▸ Filters), Round Corners (Ctrl+Drag an Edge Tears Off a Joined Plane) and Curves (⌒ Curve Into Joined Strips) - a Placed Picture Goes Round Them
 - **3.76.0** — Image Editor: the 3D Path Is a Path Property (↝ On the Path) - Layers, Shapes and Pictures on a Path in 3D Too, Orbit With Node Depths; a Changed Pattern Undoes Its Pixels
