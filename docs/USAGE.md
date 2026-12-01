@@ -10970,6 +10970,27 @@ of a box) as **planes**; whatever you then place or clone on a plane follows its
 - Not yet: planes torn off an edge at a right angle (a box's corner) so a picture can wrap round it, and the selection
   marquee / brush in perspective.
 
+### On a layer, round corners and curves (3.77.0)
+
+- **Right-click a layer** (in Layers or on the picture) ▸ **Filters ▸ Vanishing Point…** opens it for THAT layer: the bar
+  says *on "Wall"*, **✔ Apply** paints the result onto that layer (one undo step) - the bar's **Into** list can still
+  send it to a new layer - and ⎘ Stamp's *Current layer* copies from it. (A layer that cannot be painted - a text, a
+  shape - gets a new layer above it.) Filter ▸ Vanishing Point… works as before (a new layer).
+- **As many planes as you like**: ⊞ Create Plane again for each wall, floor or box side - each has its own vanishing
+  point. The bar counts them.
+- **Round a corner**: in ✥ Edit Plane each side of the picked plane has an orange ◆ in its middle. **Ctrl+drag a ◆** to
+  tear a new plane off that side - it is joined to the first along that edge. Drag its far
+  corners onto the other wall. A plain drag on a ◆ moves that edge. Joined planes stay joined: a shared corner dragged
+  moves on both, a plane dragged takes the planes joined to it along. Tear off as many as you need (round a box, down
+  a stair). A picture you 🖼 **Place** goes **round the corner** - the part past the edge carries on onto the joined
+  plane, unfolded, at the right size there - and on round every plane joined after it.
+- **Round a curve** (a column, a can, a curved wall or shop front): fit a plane's four corners to the curved surface's
+  ends, then **⌒ Curve…** (Edit Plane): **Strips** (how many flat strips make the curve), **Bend** (how much its top and
+  bottom bow, + towards the bottom edge, - away), **Round** (the strips get narrower towards the sides - a round
+  surface seen from the front - and as wide as the surface really is, so a picture wrapped on it squeezes at the
+  sides). The strips are joined planes, so a placed picture goes round them; drag any strip's corners to fit better.
+  On a torn-off plane the strips run away from the corner.
+
 ## 🖼 Image editor - subtext on the other side of a path (3.67.0)
 
 A text on a path (↝ Add Text to Path, the Type on a Path tool, or a text round a circle) can have a **subtext**: a second

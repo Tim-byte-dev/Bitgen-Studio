@@ -368,7 +368,8 @@
       return [...(E.ui.layerMenuTop ? E.ui.layerMenuTop() : []),
         "layer.dup", "layer.del", sep, "layer.style", "style.copy", "style.paste", "style.clear", sep, "mask.reveal", "mask.sel", "mask.delete", "mask.apply", sep,
         "layer.clip", "layer.group", "layer.ungroup", sep, "layer.rasterize", "layer.mergedown", "layer.mergevisible", "layer.flatten", sep,
-        ...(E.ui.layerCtxItems || []).filter((x) => x === sep || CMD.has(x)), ...((E.ui.layerCtxItems || []).length ? [sep] : []),   // 2.437.0: modules' items (pcgenfill.js)
+        ...(E.ui.layerCtxItems || []).filter((x) => x === sep || CMD.has(x) || (x && typeof x === "object" && Array.isArray(x.items))),   // 3.77.0: + a submenu (Filters ▸ Vanishing Point)
+        ...((E.ui.layerCtxItems || []).length ? [sep] : []),   // 2.437.0: modules' items (pcgenfill.js)
         { label: "Color label", items: D.LABELS.map((lab) => { const id = "label." + lab; if (!CMD.has(id)) cmd(id, lab[0].toUpperCase() + lab.slice(1), "", () => E.structOp("colour label", () => { L().label = lab; }), { enabled: hasL }); return id; }) }];
     }
     E.ui.layerMenuItems = layerMenuItems;

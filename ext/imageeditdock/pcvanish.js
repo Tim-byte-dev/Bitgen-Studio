@@ -18,6 +18,14 @@
  * A plane: the four corners q (picture px, in order round it). Plane coordinates (u, v) in "plane px": a W x H rectangle,
  * W / H = the mean lengths of its opposite sides, taken onto q by a homography (pcmesh.js) - so a placed picture keeps
  * about its proportions and a brush keeps its size ON the plane.
+ * 3.77.0 (Tim: "when user clicks selects a layer and right clicks, add filters->vanishing point to the context menu, that
+ * will be the layer the vanishing point applies to. multiple vanishing points can be added. how do i take the vanishing
+ * point around corners or curves"): right-click ▸ Filters ▸ Vanishing Point… (flt.vanishlayer) = V.target: Apply paints
+ * onto it (E.pxOp; Into: a new layer too), the stamp samples it. Edit Plane: an edge's ◆ - drag = move the edge,
+ * Ctrl+drag = TEAR OFF a plane joined along it (tearQuad); planes sharing two corners are joined (sharedEdge): a corner /
+ * edge moves on all of them, a plane moves its group; a placed picture is drawn on every joined plane, unfolded across
+ * each fold (reach + foldT - a similarity, mirrored when needed). ⌒ Curve… = curveStrips: joined strips with sizes of
+ * their own (p.W / p.H: planeOf(q, W, H)). Pure (Node: scripts/test-ie37700.js): sharedEdge, foldT, tearQuad, curveStrips.
  * Pure (Node: scripts/test-ie36800.js): quadOk, planeOf, toPlane, toPic, gridLines, itemCorners, itemMesh, dabBox,
  * stampDab, falloff, bilinear, nearCorner, inQuad.
  */
@@ -35,9 +43,10 @@
   }
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   /** the plane's coordinates: {q, W, H, H (to the picture), Hi (from it)} | null */
-  function planeOf(q) {
+  function planeOf(q, ow, oh) {
     if (!quadOk(q)) return null;
-    const W = Math.max(1, (dist(q[0], q[1]) + dist(q[3], q[2])) / 2), Hh = Math.max(1, (dist(q[0], q[3]) + dist(q[1], q[2])) / 2);
+    // 3.77.0: ow / oh = the plane's own size on the surface (a strip of a curve - narrower in the picture than it is)
+    const W = ow > 0 ? +ow : Math.max(1, (dist(q[0], q[1]) + dist(q[3], q[2])) / 2), Hh = oh > 0 ? +oh : Math.max(1, (dist(q[0], q[3]) + dist(q[1], q[2])) / 2);
     const m = M(), Hm = m.homography([[0, 0], [W, 0], [W, Hh], [0, Hh]], q); if (!Hm) return null;
     const Hi = m.invertH(Hm); if (!Hi) return null;
     return { q: q.map((p) => [p[0], p[1]]), W, H: Hh, Hm, Hi };
@@ -103,7 +112,61 @@
     }
     return n;
   }
-  const pure = { quadOk, planeOf, toPic, toPlane, gridLines, itemPlanePt, itemCorners, itemMesh, inQuad, nearCorner, falloff, bilinear, dabBox, stampDab };
+  /* ---- 3.77.0: ROUND CORNERS AND CURVES (Tim: "how do i take the vanishing point around corners or curves") ---- */
+  const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= 1;
+  /** the edge two planes share (two corners in the same place, next to each other in both): {a: [i, j], b: [m, n]} | null
+   *  (a[0] is where b[0] is) */
+  function sharedEdge(A, B) {
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4, m = B.q.findIndex((c) => same(c, A.q[i])), n = B.q.findIndex((c) => same(c, A.q[j]));
+      if (m >= 0 && n >= 0 && (Math.abs(m - n) === 1 || Math.abs(m - n) === 3)) return { a: [i, j], b: [m, n] };
+    }
+    return null;
+  }
+  const RECT = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const cornerUV = (pl, k) => [RECT[k][0] * pl.W, RECT[k][1] * pl.H];
+  /** plane A's coordinates carried over the fold onto plane B (unfolded flat: the shared edge matched, A's side beyond it)
+   *  -> f([u, v]) | null. A similarity (turn + size + shift), mirrored when needed so A lands on the far side */
+  function foldT(plA, plB, e) {
+    const a0 = cornerUV(plA, e.a[0]), a1 = cornerUV(plA, e.a[1]), b0 = cornerUV(plB, e.b[0]), b1 = cornerUV(plB, e.b[1]);
+    const cdiv = (p, q) => { const d = q[0] * q[0] + q[1] * q[1]; return [(p[0] * q[0] + p[1] * q[1]) / d, (p[1] * q[0] - p[0] * q[1]) / d]; };
+    const cmul = (p, q) => [p[0] * q[0] - p[1] * q[1], p[0] * q[1] + p[1] * q[0]];
+    const da = [a1[0] - a0[0], a1[1] - a0[1]], db = [b1[0] - b0[0], b1[1] - b0[1]]; if (!(da[0] || da[1])) return null;
+    const make = (mir) => { const al = cdiv(db, mir ? [da[0], -da[1]] : da); return (p) => { const z = [p[0] - a0[0], p[1] - a0[1]], w = cmul(al, mir ? [z[0], -z[1]] : z); return [b0[0] + w[0], b0[1] + w[1]]; }; };
+    const side = (p) => (b1[0] - b0[0]) * (p[1] - b0[1]) - (b1[1] - b0[1]) * (p[0] - b0[0]);
+    const inB = side([plB.W / 2, plB.H / 2]), f = make(false), cA = f([plA.W / 2, plA.H / 2]);
+    return side(cA) * inB < 0 ? f : make(true);
+  }
+  /** a plane TORN OFF plane q at its edge k (corners k, k + 1) pulled out by d [dx, dy] (picture px): four corners sharing
+   *  that edge, wound like q | null */
+  function tearQuad(q, k, d) {
+    const e0 = q[k], e1 = q[(k + 1) % 4];
+    // the shared edge is the new plane's FIRST side (q3 -> q0): its width runs away from the corner (⌒ Curve splits it that way)
+    const add = (p) => [p[0] + d[0], p[1] + d[1]];
+    for (const c of [[e1, add(e1), add(e0), e0], [e0, add(e0), add(e1), e1]]) {
+      const qq = c.map((p) => [p[0], p[1]]); if (quadOk(qq) && Math.sign(cross(qq[0], qq[1], qq[2])) === Math.sign(cross(q[0], q[1], q[2]))) return qq;
+    }
+    return null;
+  }
+  /** a plane bent into a CURVE: n strips side by side (each a plane, sharing its edges), the top and bottom edges bowed
+   *  by bend (-100..100 % of half the width, + = towards the bottom edge); round = a round surface (a column, a can):
+   *  strips narrower towards the sides and as wide as the surface really is -> [{q, W, H}] | null */
+  function curveStrips(q, n, bend, round) {
+    const N = Math.max(2, Math.min(48, Math.round(+n || 8))), pl = planeOf(q); if (!pl) return null;
+    const tl = q[0], tr = q[1], br = q[2], bl = q[3], half = dist(tl, tr) / 2, b = (+bend || 0) / 100;
+    let nx = -(tr[1] - tl[1]), ny = tr[0] - tl[0]; const ln = Math.hypot(nx, ny) || 1; nx /= ln; ny /= ln;
+    if (nx * (bl[0] - tl[0]) + ny * (bl[1] - tl[1]) < 0) { nx = -nx; ny = -ny; }
+    const top = [], bot = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, f = round ? (1 - Math.cos(Math.PI * t)) / 2 : t, bow = b * half * Math.sin(Math.PI * t);
+      top.push([tl[0] + (tr[0] - tl[0]) * f + nx * bow, tl[1] + (tr[1] - tl[1]) * f + ny * bow]);
+      bot.push([bl[0] + (br[0] - bl[0]) * f + nx * bow, bl[1] + (br[1] - bl[1]) * f + ny * bow]);
+    }
+    const W = pl.W * (round ? Math.PI / 2 : 1) / N, out = [];
+    for (let i = 0; i < N; i++) { const qq = [top[i], top[i + 1], bot[i + 1], bot[i]]; if (!quadOk(qq)) return null; out.push({ q: qq, W, H: pl.H }); }
+    return out;
+  }
+  const pure = { sharedEdge, foldT, tearQuad, curveStrips, quadOk, planeOf, toPic, toPlane, gridLines, itemPlanePt, itemCorners, itemMesh, inQuad, nearCorner, falloff, bilinear, dabBox, stampDab };
   if (!root.document) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
   /* ================================ the workspace ================================ */
@@ -114,27 +177,37 @@
     const newCanvas = (w, h) => { const c = doc.createElement("canvas"); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
     let V = null;        // the session: {mode, pending, sel, items, active, stamp (canvas), hist, src, srcPt, anchor, prevTool, opts, dirty, view}
     const planes = () => (S.vp && Array.isArray(S.vp.planes) ? S.vp.planes : []);
-    const plOf = (p) => (p ? planeOf(p.q) : null);
+    const plOf = (p) => (p ? planeOf(p.q, p.W, p.H) : null);
     let nid = 1;
-    function enter() {
+    function enter(opts) {
       if (!S.w) return say("open a picture first");
       if (V) return;
+      // 3.77.0: opened from a layer (right-click ▸ Filters ▸ Vanishing Point…) - THAT layer is the one it works on: Apply
+      // puts the result onto it (a layer that cannot be painted: a new layer above it), the stamp copies from it
+      const T = opts && opts.target != null ? S.layers.find((l) => l.id === opts.target) : null;
       if (!S.vp || !Array.isArray(S.vp.planes)) S.vp = { planes: [] };
       for (const p of S.vp.planes) nid = Math.max(nid, (p.id | 0) + 1);
       V = { mode: planes().length ? "edit" : "create", pending: [], sel: planes().length ? planes()[0].id : null, items: [], active: -1, stamp: newCanvas(S.w, S.h),
         hist: [], src: null, srcPt: null, anchor: null, prevTool: S.tool, view: null, drag: null, dirty: true,
-        opts: { grid: 50, size: 40, hard: 50, opacity: 100, sample: "all", layer: null } };
+        opts: { grid: 50, size: 40, hard: 50, opacity: 100, sample: T ? "layer" : "all", layer: null }, target: T ? T.id : null, into: T && paintable(T) ? "layer" : "new" };
       if (E.setTool) E.setTool("vanishpt");
       say(planes().length ? "Vanishing Point - ✥ drag a plane's corners, 🖼 Place a picture or ⎘ Stamp on it; ✔ Apply" : "Vanishing Point - ⊞ click the four corners of something flat in the picture");
       E.drawOverlay();
     }
+    const paintable = (L) => !!(L && L.type === "pixel" && L.canvas && L.canvas.width === S.w && L.canvas.height === S.h && !(L.locks && (L.locks.all || L.locks.pixels)));
+    const targetL = () => (V && V.target != null ? S.layers.find((l) => l.id === V.target) || null : null);
     function leave(apply) {
       if (!V) return;
       const v = V; V = null;
       if (apply) {
         const R = render(v);
-        if (v.items.length || v.touched) {
-          const A = E.layer(); let N = null;
+        const T = v.target != null ? S.layers.find((l) => l.id === v.target) : null;
+        if ((v.items.length || v.touched) && v.into === "layer" && paintable(T)) {
+          S.active = S.layers.indexOf(T); E.renderLayersPanel && E.renderLayersPanel();
+          E.pxOp("Vanishing Point", (c, g) => { g.drawImage(R, 0, 0); });
+          say(`Vanishing Point: put onto "${T.name}"`);
+        } else if (v.items.length || v.touched) {
+          const A = T || E.layer(); let N = null;
           E.structOp("Vanishing Point", () => {
             N = E.makeLayer("Vanishing Point", S.w, S.h); N.canvas.getContext("2d").drawImage(R, 0, 0);
             S.layers = D.insert(S.layers, N, A ? A.id : null, false); S.active = S.layers.indexOf(N);
@@ -154,12 +227,34 @@
       g.clearRect(0, 0, S.w, S.h); g.drawImage(v.stamp, 0, 0);
       for (const it of v.items) {
         const p = planes().find((x) => x.id === it.pl), pl = plOf(p); if (!pl) continue;
-        g.save(); g.beginPath(); pl.q.forEach((c, i) => (i ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1]))); g.closePath(); g.clip();
-        M().drawMesh(g, it.canvas, itemMesh(pl, it, 24)); g.restore();
+        // 3.77.0: the picture carried ROUND THE CORNERS - onto every plane joined to its own (shared edges), unfolded
+        for (const { plane, f } of reach(p)) {
+          const plB = plOf(plane); if (!plB) continue;
+          const mesh = M().gridMesh(24, (s2, t2) => { const q0 = itemPlanePt(it, s2, t2), q1 = f(q0); return toPic(plB, q1[0], q1[1]); });
+          g.save(); g.beginPath(); plB.q.forEach((c, i) => (i ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1]))); g.closePath(); g.clip();
+          M().drawMesh(g, it.canvas, mesh); g.restore();
+        }
       }
       v.view = R; v.dirty = false; return R;
     }
     const changed = () => { if (V) { V.dirty = true; E.drawOverlay(); } };
+    /** the planes joined to p (through shared edges, any number of folds) with p's coordinates carried onto each:
+     *  [{plane, f}] - p itself first (f = as it is) */
+    function reach(p) {
+      const out = [{ plane: p, f: (x) => x }], seen = new Set([p.id]);
+      for (let k = 0; k < out.length && out.length < 64; k++) {
+        const A = out[k], plA = plOf(A.plane); if (!plA) continue;
+        for (const B of planes()) {
+          if (seen.has(B.id)) continue;
+          const e = sharedEdge(A.plane, B), plB = e && plOf(B); if (!plB) continue;
+          const g1 = foldT(plA, plB, e); if (!g1) continue;
+          seen.add(B.id); const f0 = A.f; out.push({ plane: B, f: (x) => g1(f0(x)) });
+        }
+      }
+      return out;
+    }
+    /** the planes joined to p, p included (shared corners) */
+    function group(p) { const out = [p]; for (let k = 0; k < out.length; k++) for (const B of planes()) if (!out.includes(B) && sharedEdge(out[k], B)) out.push(B); return out; }
     const selPlane = () => planes().find((p) => p.id === (V && V.sel)) || null;
     function planeAt(x, y) { const ps = planes(); for (let i = ps.length - 1; i >= 0; i--) if (inQuad(ps[i].q, x, y)) return ps[i]; return null; }
 
@@ -173,6 +268,10 @@
         if (pl) for (const [a, b] of gridLines(pl, V.opts.grid)) { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
         g.lineWidth = (on ? 2.5 : 1.5) * px; g.beginPath(); p.q.forEach((c, i) => (i ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1]))); g.closePath(); g.stroke();
         if (on || V.mode === "edit") for (const c of p.q) { const r = 4 * px; g.fillStyle = "#fff"; g.fillRect(c[0] - r, c[1] - r, 2 * r, 2 * r); g.strokeRect(c[0] - r, c[1] - r, 2 * r, 2 * r); }
+        if (on && V.mode === "edit") for (let k = 0; k < 4; k++) {          // 3.77.0: the edges' middles - drag = move the edge, Ctrl+drag = tear off a plane
+          const a = p.q[k], b = p.q[(k + 1) % 4], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r = 4.5 * px;
+          g.fillStyle = "#ff8a00"; g.beginPath(); g.moveTo(m[0], m[1] - r); g.lineTo(m[0] + r, m[1]); g.lineTo(m[0], m[1] + r); g.lineTo(m[0] - r, m[1]); g.closePath(); g.fill(); g.stroke();
+        }
       }
       if (V.pending.length) {
         g.strokeStyle = "#ff8a00"; g.lineWidth = 1.5 * px; g.beginPath(); V.pending.forEach((c, i) => (i ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1])));
@@ -195,7 +294,7 @@
 
     /* ---- stamping */
     function sourcePixels() {
-      if (V.opts.sample === "layer") { const L = E.layer(); if (L && L.canvas && L.canvas.width === S.w && L.canvas.height === S.h) return L.canvas.getContext("2d").getImageData(0, 0, S.w, S.h).data; }
+      if (V.opts.sample === "layer") { const L = targetL() || E.layer(); if (L && L.canvas && L.canvas.width === S.w && L.canvas.height === S.h) return L.canvas.getContext("2d").getImageData(0, 0, S.w, S.h).data; }
       const F = E.flatten(); return F.getContext("2d").getImageData(0, 0, S.w, S.h).data;
     }
     function stampStroke(x, y, first) {
@@ -252,7 +351,9 @@
         const it = V.items[V.active], o = V.opts;
         const modes = MODES.map(([m, l, tip]) => `<button class="ghost tg${V.mode === m ? " on" : ""}" data-vpm="${m}" title="${esc(tip)}">${l}</button>`).join("");
         let more = `<span title="The grid's spacing on the plane">Grid</span>${num("vpGrid", o.grid, 4, 2000, 52, "Grid (plane px)")}`;
-        if (V.mode === "edit") more += `<button class="ghost" id="vpDel" title="Remove the picked plane"${selPlane() ? "" : " disabled"}>🗑 Plane</button>`;
+        if (V.mode === "edit") more += `<button class="ghost" id="vpDel" title="Remove the picked plane"${selPlane() ? "" : " disabled"}>🗑 Plane</button>`
+          + `<button class="ghost" id="vpCurve" title="Bend the picked plane into a curve (a column, a can, a curved wall): strips joined side by side - a picture placed on it goes round"${selPlane() ? "" : " disabled"}>⌒ Curve…</button>`
+          + `<span style="color:var(--pc-dim)" title="Drag an edge's orange middle to move the edge; Ctrl+drag it to tear off a plane round the corner">${planes().length} plane${planes().length === 1 ? "" : "s"} · Ctrl+drag an edge ◆ = round a corner</span>`;
         if (V.mode === "place") {
           more += `<select id="vpLayer" title="The layer whose picture is placed">${S.layers.slice().reverse().filter((l) => l.canvas && l.type !== "group").map((l) => `<option value="${l.id}"${l.id === (o.layer || (E.layer() || {}).id) ? " selected" : ""}>${esc(l.name)}</option>`).join("")}</select>`
             + `<button class="ghost" id="vpPlace" title="Put it on the picked plane">+ Place</button>`
@@ -261,7 +362,9 @@
         if (V.mode === "stamp") more += `<span>Size</span>${num("vpSize", o.size, 1, 2000, 52, "Brush size on the plane (plane px)")}<span>Hardness</span>${num("vpHard", o.hard, 0, 100, 44, "Hardness %")}<span>Opacity</span>${num("vpOp", o.opacity, 1, 100, 44, "Opacity %")}`
           + `<select id="vpSample" title="What is copied"><option value="all"${o.sample === "all" ? " selected" : ""}>All layers</option><option value="layer"${o.sample === "layer" ? " selected" : ""}>Current layer</option></select>`
           + `<span style="color:var(--pc-dim)">${V.srcPt ? "source set" : "Alt+click the source"}</span>`;
-        return `<b>Vanishing Point</b> ${modes} ${more} <span style="flex:1"></span><button class="ghost" id="vpOk" title="Put what was placed and stamped on a new layer">✔ Apply</button><button class="ghost" id="vpCancel" title="Leave without it (the planes are kept)">✕ Cancel</button>`;
+        const T = targetL();
+        const into = `<select id="vpInto" title="Where ✔ Apply puts the result"><option value="new"${V.into === "new" ? " selected" : ""}>Into a new layer</option>${T ? `<option value="layer"${V.into === "layer" ? " selected" : ""}${paintable(T) ? "" : " disabled"}>Into "${esc(T.name)}"</option>` : ""}</select>`;
+        return `<b>Vanishing Point</b>${T ? ` <span style="color:var(--pc-dim)">on "${esc(T.name)}"</span>` : ""} ${modes} ${more} <span style="flex:1"></span>${into}<button class="ghost" id="vpOk" title="Put what was placed and stamped on a new layer">✔ Apply</button><button class="ghost" id="vpCancel" title="Leave without it (the planes are kept)">✕ Cancel</button>`;
       },
       bindOptions(o) {
         if (!V) return;
@@ -269,6 +372,8 @@
         o.querySelectorAll("[data-vpm]").forEach((b) => { b.onclick = () => { V.mode = b.dataset.vpm; V.pending = []; E.renderOptions(); E.drawOverlay(); }; });
         if (q("vpGrid")) q("vpGrid").onchange = () => { V.opts.grid = Math.max(4, +q("vpGrid").value || 50); E.drawOverlay(); };
         if (q("vpDel")) q("vpDel").onclick = () => delPlane();
+        if (q("vpCurve")) q("vpCurve").onclick = () => curveDialog();
+        if (q("vpInto")) q("vpInto").onchange = () => { V.into = q("vpInto").value; };
         if (q("vpLayer")) q("vpLayer").onchange = () => { V.opts.layer = +q("vpLayer").value || q("vpLayer").value; };
         if (q("vpPlace")) q("vpPlace").onclick = () => { if (q("vpLayer")) V.opts.layer = S.layers.find((l) => String(l.id) === q("vpLayer").value)?.id ?? null; place(); };
         const it = V.items[V.active];
@@ -293,10 +398,21 @@
           E.drawOverlay(); return false;
         }
         if (V.mode === "edit") {
+          const snap = () => planes().map((q) => ({ p: q, q: q.q.map((c) => c.slice()) }));
           const hit = nearCorner(planes(), x, y, r);
-          if (hit) { const p = planes()[hit.i]; V.sel = p.id; V.drag = { kind: "corner", p, k: hit.k, before: p.q.map((c) => c.slice()) }; E.renderOptions(); return true; }
+          if (hit) { const p = planes()[hit.i]; V.sel = p.id; const at = p.q[hit.k].slice(); V.drag = { kind: "corner", p, k: hit.k, at, before: p.q.map((c) => c.slice()), all: snap() }; E.renderOptions(); return true; }
+          const sp = selPlane();
+          if (sp) for (let k = 0; k < 4; k++) {         // 3.77.0: an edge's middle
+            const a = sp.q[k], b = sp.q[(k + 1) % 4], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+            if (Math.hypot(m[0] - x, m[1] - y) > r) continue;
+            if (e.ctrlKey || e.metaKey) {               // TEAR OFF a plane round the corner (Photoshop's Ctrl+drag)
+              const np = { id: nid++, q: tearQuad(sp.q, k, [0.001, 0.001]) || [a.slice(), b.slice(), b.slice(), a.slice()], tear: true };
+              S.vp.planes.push(np); V.sel = np.id; V.drag = { kind: "tear", p: np, from: sp, k, m, all: snap() }; E.renderOptions(); return true;
+            }
+            V.drag = { kind: "edge", p: sp, k, x0: x, y0: y, at: [a.slice(), b.slice()], all: snap() }; return true;
+          }
           const p = planeAt(x, y); V.sel = p ? p.id : null; E.renderOptions();
-          if (p) { V.drag = { kind: "plane", p, x0: x, y0: y, before: p.q.map((c) => c.slice()) }; return true; }
+          if (p) { V.drag = { kind: "plane", p, x0: x, y0: y, before: p.q.map((c) => c.slice()), all: snap() }; return true; }
           E.drawOverlay(); return false;
         }
         if (V.mode === "place") {
@@ -317,14 +433,20 @@
       },
       move(e, x, y) {
         const d = V && V.drag; if (!d) return;
-        if (d.kind === "corner") { d.p.q[d.k] = [x, y]; changed(); }
-        else if (d.kind === "plane") { d.p.q = d.before.map((c) => [c[0] + x - d.x0, c[1] + y - d.y0]); changed(); }
+        // 3.77.0: a corner / an edge moves the same corner of the planes joined there too (the fold stays shut); a plane
+        // moves with every plane joined to it
+        const moveAt = (from, to) => { for (const s0 of d.all) s0.q.forEach((c, k) => { if (Math.hypot(c[0] - from[0], c[1] - from[1]) <= 1) s0.p.q[k] = [to[0], to[1]]; }); };
+        if (d.kind === "corner") { moveAt(d.at, [x, y]); d.p.q[d.k] = [x, y]; changed(); }
+        else if (d.kind === "edge") { const dx = x - d.x0, dy = y - d.y0; moveAt(d.at[0], [d.at[0][0] + dx, d.at[0][1] + dy]); moveAt(d.at[1], [d.at[1][0] + dx, d.at[1][1] + dy]); changed(); }
+        else if (d.kind === "tear") { const q = tearQuad(d.from.q, d.k, [x - d.m[0], y - d.m[1]]); if (q) { d.p.q = q; d.ok = true; } changed(); }
+        else if (d.kind === "plane") { const ids = new Set(group(d.p).map((q) => q.id)); for (const s0 of d.all) if (ids.has(s0.p.id)) s0.p.q = s0.q.map((c) => [c[0] + x - d.x0, c[1] + y - d.y0]); changed(); }
         else if (d.kind === "item") { const c = toPlane(d.pl, x, y); d.it.u = c[0] + d.du; d.it.v = c[1] + d.dv; changed(); }
         else if (d.kind === "stamp") stampStroke(x, y, false);
       },
       up() {
         const d = V && V.drag; if (!d) return; V.drag = null;
-        if (d.kind === "corner" && !planeOf(d.p.q)) { d.p.q = d.before; say("✥ that corner made no plane - put back"); changed(); }
+        if ((d.kind === "corner" || d.kind === "edge") && planes().some((q) => !planeOf(q.q))) { for (const s0 of d.all) s0.p.q = s0.q; say("✥ that made no plane - put back"); changed(); }
+        if (d.kind === "tear") { if (!d.ok) { S.vp.planes = planes().filter((q) => q !== d.p); V.sel = d.from.id; say("⤴ drag further to tear off a plane"); } else say("⤴ a plane round the corner - a picture placed on either goes round it; drag its corners to fit the wall"); changed(); E.renderOptions(); }
         if (d.kind === "stamp") { V.last = null; V.anchor = null; }
       },
       hover() { /* the stamp's brush follows the pointer (drawn in the overlay) */ },
@@ -339,10 +461,33 @@
       leave() { if (V) { const v = V; V = null; E.drawOverlay(); if (v.items.length || v.touched) say("Vanishing Point closed without applying (another tool was picked)"); } },
     };
     function delPlane() { const p = selPlane(); if (!p) return; S.vp.planes = planes().filter((x) => x !== p); V.items = V.items.filter((it) => it.pl !== p.id); V.active = V.items.length - 1; V.sel = planes().length ? planes()[0].id : null; changed(); E.renderOptions(); }
+    /** 3.77.0: ⌒ Curve - the picked plane made into strips joined side by side (curveStrips) */
+    function curve(n, bend, round) {
+      const p = selPlane(); if (!p) return say("pick a plane first");
+      const st = curveStrips(p.q, n, bend, round); if (!st) { say("⌒ those strips would be too thin to be planes - try fewer strips or less bend"); return false; }
+      const i = planes().indexOf(p), made = st.map((x) => ({ id: nid++, q: x.q, W: x.W, H: x.H, strip: p.id }));
+      V.items.forEach((it) => { if (it.pl === p.id) it.pl = made[0].id; });
+      S.vp.planes.splice(i, 1, ...made); V.sel = made[Math.floor(made.length / 2)].id; changed(); E.renderOptions();
+      say(`⌒ ${made.length} strips - a picture placed on any of them goes round the curve; drag their corners to fit`);
+      return true;
+    }
+    function curveDialog() {
+      E.ui.dialog("⌒ Curve", `<div style="color:var(--pc-dim)">The picked plane becomes strips joined side by side, its top and bottom bowed - a picture placed on it goes round the curve. Fit the plane's four corners to the curved surface's ends first.</div>
+        <div class="rw"><span>Strips</span><input type="number" id="vpcN" min="2" max="48" value="8"></div>
+        <div class="rw"><span>Bend (%)</span><input type="number" id="vpcB" min="-100" max="100" value="25" title="How much the top and bottom edges bow: + towards the bottom edge, - away from it"></div>
+        <div class="rw"><label><input type="checkbox" id="vpcR" checked> Round (a column, a can - narrower towards the sides)</label></div>`,
+      (d) => curve(+d.querySelector("#vpcN").value, +d.querySelector("#vpcB").value, d.querySelector("#vpcR").checked) !== false, { okLabel: "⌒ Curve it" });
+    }
     function delItem() { if (!V.items[V.active]) return; V.hist.push({ items: V.items.map((x) => Object.assign({}, x)) }); V.items.splice(V.active, 1); V.active = V.items.length - 1; changed(); E.renderOptions(); }
 
     E.ui.addCmd("flt.vanish", "Vanishing Point…", "Alt+Ctrl+V", () => enter(), { enabled: () => !!S.w }, ["Filter", "flt.liquify"]);
-    E.vanish = { enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf };
+    // 3.77.0 (Tim: "when user clicks selects a layer and right clicks, add filters->vanishing point to the context menu, that
+    // will be the layer the vanishing point applies to")
+    E.ui.addCmd("flt.vanishlayer", "Vanishing Point…", "", () => { const L = E.layer(); enter({ target: L ? L.id : null }); }, { enabled: () => !!(S.w && E.layer()) });
+    const sub = { label: "Filters", items: ["flt.vanishlayer"] };
+    E.ui.layerCtxItems = (E.ui.layerCtxItems || []).concat([sub]);
+    E.ui.stageCtxItems = (E.ui.stageCtxItems || []).concat([sub]);
+    E.vanish = { enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf, curve, reach: (p) => reach(p) };
   }
 
   const api = Object.assign({ install }, pure);

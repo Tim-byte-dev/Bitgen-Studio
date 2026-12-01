@@ -60,6 +60,7 @@ cube, points moved in the plane you look at, the other layers shown or hidden.
 **Update (3.75.0):** (Tim's ask) text on a path: the subtext lined up with the main text, Angle / Twist sliders, the Pen
 path's own nodes (double-click adds one).
 **Update (3.76.0):** the 3D path is a path property (↝ On the path) - layers, shapes and pictures on a path go 3D too.
+**Update (3.77.0):** Vanishing Point round corners and curves, and on a layer (right-click ▸ Filters).
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.
@@ -101,7 +102,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Scripting (JavaScript / UXP plug-ins) | ✅ **3.72.0** File ▸ 📜 Scripts (Alt+Shift+Ctrl+J): a panel (the project's scripts in editor_scripts/, examples, ▶ Run, 💾 Save, ↶ Undo the run, the output, errors with their line) and the documented `bg` API (layers + handles, text, fill, selections, filters, any menu command, Actions, pixels, ask); Actions, batch, droplets, conditionals as before | ✅ | M |
 | Variables and data sets (one template, a CSV, many pictures) | ✅ **3.74.0** Image ▸ Variables ▸ 📊 Define / Data Sets: Visibility, Text (or {Column} in the text, {#}) and Picture variables (Fit / Fill / As is / Conform into the layer's box, 9 align points, clip) bound to a CSV / pasted / typed table kept with the document; ◀ ▶ shows a data set (one undo step), as designed; File ▸ Data Sets as Files: PNG / JPEG named {doc} {#} {Column} to the project / gallery / downloads, or one PDF a page each | ✅ | S |
 | Content Credentials on exported pictures | ✅ **3.48.0** File ▸ 🔏 Export with Content Credentials (PNG / JPEG, C2PA Tool) | ✅ | S |
-| Vanishing Point (paste / clone in perspective planes) | ✅ **3.68.0** Filter ▸ Vanishing Point (Alt+Ctrl+V): ⊞ planes by four corners (a grid, refused when they make none), ✥ corners dragged / planes moved, 🖼 a layer's picture placed on a plane in perspective and dragged along it (Size, Turn, clipped to the plane), ⎘ the Clone Stamp in perspective (a source on any plane), Ctrl+Z in the workspace, ✔ Apply = a new layer; the planes kept with the document and the .bgi. Not yet: planes torn off at an angle (wrap round a corner), marquee / brush in perspective | ✅ | M |
+| Vanishing Point (paste / clone in perspective planes) | ✅ **3.68.0** Filter ▸ Vanishing Point (Alt+Ctrl+V): ⊞ planes by four corners (a grid, refused when they make none), ✥ corners dragged / planes moved, 🖼 a layer's picture placed on a plane in perspective and dragged along it (Size, Turn, clipped to the plane), ⎘ the Clone Stamp in perspective (a source on any plane), Ctrl+Z in the workspace, ✔ Apply = a new layer; the planes kept with the document and the .bgi. **3.77.0** planes torn off round a corner (Ctrl+drag an edge; joined planes move together) and ⌒ curves (joined strips) - a placed picture goes round them; right-click a layer ▸ Filters ▸ Vanishing Point works on that layer. Not yet: marquee / brush in perspective, the stamp across a fold | ✅ | M |
 | **Not for bitGen** | | | |
 | Adobe Stock, Firefly Boards, cloud Projects, Freemium | against local-first / not ours | ➖ | |
 | Frame / video timeline in the image editor | the 🎞 timeline does it | ➖ | |
