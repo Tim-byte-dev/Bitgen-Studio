@@ -33,7 +33,7 @@ const check = (n, cond, got) => {
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.vline, null, { timeout: 60000 });
     await p.waitForTimeout(1000);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     await ev(() => { const E = window.imageEditorInstance.E; E.setBg("#ffffff"); E.setFg("#d01010"); });
     await p.click('#pcMenus .mi[data-menu="File"]'); await p.waitForTimeout(120); await p.click('.kxmenu [data-cmd="file.new"]'); await p.waitForTimeout(200);
     await p.fill(".kxdlg.pcd #pdW", "600"); await p.fill(".kxdlg.pcd #pdH", "400"); await p.click(".kxdlg.pcd .ok"); await p.waitForTimeout(400);
@@ -218,7 +218,7 @@ const check = (n, cond, got) => {
     /* 12 the Curvature Pen + path align */
     await ev(() => { window.imageEditorInstance.E.S.penMode = "path"; });
     await tool("curvpen"); await click(100, 200); await click(200, 120); await click(300, 200); await key("Enter");
-    const cvp = await ev(() => { const S = window.imageEditorInstance.state, w = S.work, Q = window.PCPath, sub = w && w.subs[w.subs.length - 1]; if (!sub) return null; const pts = Q.flatten(sub, 0.2); return { n: sub.pts.length, smooth: sub.pts[1].smooth, near: Math.min(...pts.map(([x, y]) => Math.hypot(x - 200, y - 120))) }; });
+    const cvp = await ev(() => { const S = window.imageEditorInstance.state, w = S.ptarget && S.ptarget.k === "saved" ? (S.paths.find((e) => e.id === S.ptarget.id) || {}).path : S.work, Q = window.PCPath, sub = w && w.subs[w.subs.length - 1];   /* 3.82.0: a new path is a Path N of its own */ if (!sub) return null; const pts = Q.flatten(sub, 0.2); return { n: sub.pts.length, smooth: sub.pts[1].smooth, near: Math.min(...pts.map(([x, y]) => Math.hypot(x - 200, y - 120))) }; });
     check("Curvature Pen: three clicks = a smooth curve THROUGH the middle point (a smooth anchor there)", cvp && cvp.n === 3 && cvp.smooth && cvp.near < 0.5, cvp);
     await ev(() => { const E = window.imageEditorInstance.E, S = E.S, Q = window.PCPath; E.pen.once("comps", () => { S.work = { subs: [Q.fromShape({ kind: "rect", x: 50, y: 50, w: 40, h: 40 }).subs[0], Q.fromShape({ kind: "rect", x: 150, y: 90, w: 40, h: 40 }).subs[0], Q.fromShape({ kind: "rect", x: 330, y: 20, w: 40, h: 40 }).subs[0]] }; S.ptarget = { k: "work" }; }); });
     await tool("pathsel");

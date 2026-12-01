@@ -32,7 +32,7 @@ const check = (n, cond, got) => {
     await p.evaluate(() => { const E = window.imageEditorInstance.E; if (E.selHl) E.selHl.hold(true); });   // 2.470.0: these draw and then keep using the tool (no switch to the Move tool after drawing)
     await p.waitForTimeout(1000);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     await ev(() => { const E = window.imageEditorInstance.E; E.setBg("#ffffff"); E.setFg("#ff0000"); });
     await p.click('#pcMenus .mi[data-menu="File"]'); await p.waitForTimeout(120); await p.click('.kxmenu [data-cmd="file.new"]'); await p.waitForTimeout(200);
     await p.fill(".kxdlg.pcd #pdW", "600"); await p.fill(".kxdlg.pcd #pdH", "400"); await p.click(".kxdlg.pcd .ok"); await p.waitForTimeout(400);
@@ -76,20 +76,23 @@ const check = (n, cond, got) => {
     await ev(() => { const S = window.imageEditorInstance.state; S.penMode = "path"; S.penOp = "add"; S.ptarget = null; window.imageEditorInstance.E.renderOptions(); });
     await click(60, 360); await drag(200, 360, 260, 300); await key("Enter");
     s = await st();
-    const sp = s.work && s.work.subs[0] && s.work.subs[0].pts[1];
-    check("Pen (Path mode): drawing with no path picked starts the WORK PATH; a drag makes a smooth anchor whose handles mirror (out = the pointer)",
-      s.work && s.work.subs.length === 1 && sp && sp.smooth && Math.round(sp.ox) === 260 && Math.round(sp.oy) === 300 && Math.round(sp.ix) === 140 && Math.round(sp.iy) === 420 && s.target && s.target.k === "work", s.work);
+    // 3.82.0 (Tim: "new paths will get their own layer with visibility options"): no longer a temporary Work Path - Path 1
+    const pth = (x) => (x.target && x.target.k === "saved" ? ((x.paths.find((e) => e.id === x.target.id) || {}).path || null) : x.work);
+    const cp = pth(s), sp = cp && cp.subs[0] && cp.subs[0].pts[1];
+    check("Pen (Path mode): drawing with no path picked starts a NEW PATH of its own (Path 1, not a Work Path); a drag makes a smooth anchor whose handles mirror (out = the pointer)",
+      !s.work && s.paths.length === 1 && s.paths[0].name === "Path 1" && cp && cp.subs.length === 1 && sp && sp.smooth && Math.round(sp.ox) === 260 && Math.round(sp.oy) === 300 && Math.round(sp.ix) === 140 && Math.round(sp.iy) === 420 && s.target && s.target.k === "saved", s.paths);
     const panel = await ev(() => [...document.querySelectorAll("#pcPaths .pnrow")].map((r) => r.textContent));
-    check("...the Paths panel lists the Work Path (and the active shape layer's Shape Path)", panel.includes("Work Path") && panel.some((t) => /Shape Path/.test(t)), panel);
+    check("...the Paths panel lists Path 1 with its 👁 (and the active shape layer's Shape Path)", panel.some((t) => t === "👁Path 1") && panel.some((t) => /Shape Path/.test(t)), panel);
 
     /* 4 Pen auto add / delete on the work path */
-    const before = anchors(s.work);
-    const mid = await ev(() => { const S = window.imageEditorInstance.state, Q = window.PCPath, c = Q.segs(S.work.subs[0])[0]; return Q.cubicAt(c, 0.5); });
+    const before = anchors(pth(s));
+    const mid = await ev(() => { const S = window.imageEditorInstance.state, Q = window.PCPath, e = S.paths.find((x) => x.id === S.ptarget.id), c = Q.segs(e.path.subs[0])[0]; return Q.cubicAt(c, 0.5); });
     await click(mid[0], mid[1]);
-    s = await st(); const afterAdd = anchors(s.work);
+    s = await st(); const afterAdd = anchors(pth(s));
     await click(mid[0], mid[1]);
-    s = await st(); const afterDel = anchors(s.work);
+    s = await st(); const afterDel = anchors(pth(s));
     check("Pen over the path: a click on a segment ADDS an anchor (the curve kept), a click on an anchor DELETES it", afterAdd === before + 1 && afterDel === before, { before, afterAdd, afterDel });
+    await ev(() => { const S = window.imageEditorInstance.state; S.paths = []; S.ptarget = null; });     // the Work Path steps below start clean
 
     /* 5 Direct Selection: move an anchor of the triangle shape */
     await ev((id) => { const E = window.imageEditorInstance.E, S = E.S; E.setActive(S.layers.findIndex((L) => L.id === id)); E.pen.setTarget({ k: "shape", id }); }, shapeId);
@@ -237,8 +240,9 @@ const check = (n, cond, got) => {
     for (let i = 1; i <= 40; i++) { const a = i / 40 * Math.PI * 2; const [x, y] = await T(160 - Math.cos(a) * 60, 100 - Math.sin(a) * 60 * 0.8); await p.mouse.move(x, y); }
     await p.mouse.up(); await p.waitForTimeout(150);
     s = await st();
-    check("Freeform Pen: a hand-drawn loop becomes a closed work path with a few smooth anchors (not one per mouse move)",
-      s.work && s.work.subs.length === 1 && s.work.subs[0].closed && s.work.subs[0].pts.length >= 4 && s.work.subs[0].pts.length <= 16 && s.work.subs[0].pts.some((a) => a.smooth), s.work && s.work.subs[0].pts.length);
+    const fw = pth(s);
+    check("Freeform Pen: a hand-drawn loop becomes a closed path of its own (3.82.0: Path N) with a few smooth anchors (not one per mouse move)",
+      fw && fw.subs.length === 1 && fw.subs[0].closed && fw.subs[0].pts.length >= 4 && fw.subs[0].pts.length <= 16 && fw.subs[0].pts.some((a) => a.smooth), fw && fw.subs[0].pts.length);
 
     await ev(() => window.imageEditorInstance.E.ui.run("help.guide")); await p.waitForTimeout(800);
     const help = await ev(() => { const d = document.querySelector("dialog.hpdlg[open]"); return d ? d.textContent : ""; });

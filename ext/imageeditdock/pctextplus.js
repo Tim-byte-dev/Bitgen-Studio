@@ -89,6 +89,7 @@
     /* ---------------- ☐ Hide paths (the top bar + View) ---------------- */
     let hidden = !!store.get("hidePaths", false);
     E.pathsHidden = () => hidden;
+    E.setPathsHidden = (v) => setHidden(v);       // 3.82.0: the Paths tab's 👁 Show all paths turns it off too
     function setHidden(v) {
       hidden = !!v; store.set("hidePaths", hidden);
       const cb = doc.getElementById("pcHidePaths"); if (cb) cb.checked = hidden;
@@ -115,7 +116,10 @@
       const hal = para && t.justify ? "justify" : t.align || "left";
       const PA = root.PCText && root.PCText.PATH_ALIGNS ? root.PCText.PATH_ALIGNS : [["baseline", "Baseline"], ["ascender", "Ascender"], ["descender", "Descender"], ["center", "Centre"]];
       const row = doc.createElement("div"); row.id = "ppTPlus"; row.style.marginTop = "6px";
-      row.innerHTML = `<div class="kxrow"><span title="Kerning: Metrics = the font's own pairs; Optical = from the letters' shapes; 0 = none">Kerning</span>
+      // 3.82.0 (Tim: "add a rotate slider in text properties"): the text turned round its own middle (t.rot - as the Move tool's
+      // rotate handles), live while dragging, one undo step on letting go; double-click = 0
+      const rot = E.ui.slider ? E.ui.slider("ppTRot", "Rotate", Math.round((+t.rot || 0) * 10) / 10, -180, 180, 1, "°", "The text turned round its middle (double-click = 0)") : "";
+      row.innerHTML = rot + `<div class="kxrow"><span title="Kerning: Metrics = the font's own pairs; Optical = from the letters' shapes; 0 = none">Kerning</span>
           <select id="ppTKern">${KERNS.map(([v, l]) => `<option value="${v}"${v === kern ? " selected" : ""}>${l}</option>`).join("")}</select>
           <span title="Tracking: the space between all the letters (1/1000 em)">Tracking</span><input type="number" id="ppTTrk" min="-1000" max="5000" step="5" value="${Math.round(+t.tracking || 0)}" style="width:56px"></div>
         <div class="kxrow"><span title="Leading: the distance from one line to the next (px); empty = Auto (1.2 × the size)">Leading</span>
@@ -130,6 +134,7 @@
       box.appendChild(row);
       const $ = (id) => row.querySelector("#" + id);
       const set = (label, f) => { E.setLayer(A, label, (x) => f(x.text, x)); if (E.ui.props) E.ui.props(); };
+      if (E.ui.bindSlider) E.ui.bindSlider(A, "ppTRot", "text: rotate", (x, v) => { if (v) x.text.rot = v; else delete x.text.rot; });
       $("ppTKern").onchange = (e) => set("kerning", (x) => { const v = e.target.value; if (v === "metrics") delete x.kern; else x.kern = v; });
       $("ppTTrk").onchange = (e) => set("tracking", (x) => { const v = Math.max(-1000, Math.min(5000, Math.round(+e.target.value || 0))); if (v) x.tracking = v; else delete x.tracking; });
       $("ppTLead").onchange = (e) => set("leading", (x) => { const m = leadingFrom(e.target.value, x.size); if (m == null) delete x.leading; else x.leading = m; });

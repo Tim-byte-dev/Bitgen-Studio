@@ -7,6 +7,15 @@
  *
  * Every change is ONE undo step (a struct entry - snapStruct carries the document's paths, pcdoc's DEEP keys the
  * layers' shape and vmask). A path is edited where it lives: S.work, S.paths[i].path, L.shape.path, L.vmask.path.
+ * 3.82.0 (Tim: "when user is mouseover a path change icon to black arrow. when user clicks the path open path properties. in
+ * path properties have 3d path checkbox. create a new tab in layers for path layers. new paths will get their own layer with
+ * visibility options. a button on the top of the paths tab will toggle all paths on/off"): ▣ New Path (the default op in
+ * Path mode) - drawTarget makes every new path a saved Path N of its own; e.hidden / S.work.hidden = its 👁 (hiddenOf -
+ * not drawn, not picked); 👁 Hide / Show all paths at the top of the Paths tab (setAllPaths; Show also clears ☐ Hide paths);
+ * the Move tool / no tool over a path = the black arrow (pathHover, E.pathArrow - pcselhl.js and pchandles.js let such a
+ * press through to the path); a click opens Properties (openProps) with the 〰 Path block (propsExtra, on top): name,
+ * Visible, ☐ 🧊 3D path (e.d3 / S.work.d3 - setPath3d passes it to every text / layer on the path via E.path3d.set;
+ * pconpath.js gives it to what is put on the path later - E.pathD3Of), what is on it (objectsOn), ✕ Let go.
  */
 (function (root) {
   "use strict";
@@ -45,13 +54,15 @@
       return null;
     }
     function writePath(info, path) {
-      if (info.k === "work") S.work = path;
+      if (info.k === "work") { if (S.work && path && path !== S.work) { if (S.work.hidden) path.hidden = true; if (S.work.d3) path.d3 = S.work.d3; } S.work = path; }
       else if (info.k === "saved") info.e.path = path;
       else if (info.k === "shape") { const L = info.L; if (L.shape.kind !== "path") L.shape = Q.toPathShape(L.shape); L.shape.path = path; Q.syncShape(L.shape); D.rasterize(L); }
       else if (info.k === "vmask") info.L.vmask.path = path;
       info.path = path;
     }
-    function setTarget(t) { S.ptarget = t; asel.clear(); csel.clear(); cur = null; paintPaths(); E.drawOverlay(); }
+    function setTarget(t) { S.ptarget = t; asel.clear(); csel.clear(); cur = null; paintPaths(); E.drawOverlay(); if (E.ui.props) { try { E.ui.props(); } catch (e) { /* fine */ } } }
+    /** 3.82.0 (Tim: "when user clicks the path open path properties"): the Properties tab shown, the path's block on top */
+    function openProps() { if (E.ui.showTab) E.ui.showTab("pcProps"); if (E.ui.props) E.ui.props(); }
     /** the active layer's own path (shape / vector mask) when nothing is picked */
     function autoTarget() {
       const info = targetInfo(); if (info) return info;
@@ -112,8 +123,11 @@
         S.ptarget = { k: "shape", id: L.id };
         return targetInfo();
       }
-      if (info && (info.k === "work" || info.k === "saved" || info.k === "vmask" || info.k === "shape")) return info;
-      S.work = Q.empty(); S.ptarget = { k: "work" };       // Photoshop: drawing with no path picked starts a NEW work path
+      // 3.82.0 (Tim: "new paths will get their own layer with visibility options"): ▣ New Path (the default) - every new
+      // path is a row of its own in the Paths tab (Path N, with its 👁); the other ops add to the picked path
+      if (op !== "new" && info && (info.k === "work" || info.k === "saved" || info.k === "vmask" || info.k === "shape")) return info;
+      const id = nid(), used = new Set(S.paths.map((x) => x.name)); let n = S.paths.length + 1; while (used.has("Path " + n)) n++;
+      S.paths.push({ id, name: "Path " + n, path: Q.empty() }); S.ptarget = { k: "saved", id };
       return targetInfo();
     }
     /** a layer above the active one, no undo of its own (the caller's step covers it) */
@@ -124,7 +138,7 @@
     }
 
     /* ---------------- options bar pieces ---------------- */
-    const opButtons = (cur, withNew, attr) => (withNew ? [["new", "New Layer", "▣"]] : []).concat(Q.OPS.map((o) => [o, Q.OP_NAMES[o], Q.OP_ICON[o]]))
+    const opButtons = (cur, withNew, attr) => (withNew ? [["new", typeof withNew === "string" ? withNew : "New Layer", "▣"]] : []).concat(Q.OPS.map((o) => [o, Q.OP_NAMES[o], Q.OP_ICON[o]]))
       .map(([o, n, ic]) => `<button class="ghost pnop${cur === o ? " on" : ""}" ${attr}="${o}" title="${n}">${ic}</button>`).join("");
     const modeSel = () => `<label title="Draw a SHAPE layer, or a PATH (the Paths panel)">Mode <select id="pnMode"><option value="shape"${S.penMode === "shape" ? " selected" : ""}>Shape</option><option value="path"${S.penMode === "path" ? " selected" : ""}>Path</option></select></label>`;
     const fillStroke = () => (S.penMode === "shape" ? `<label title="Fill">Fill <input type="color" id="pnFill" value="${E.autoFill ? E.autoFill(true).fill : S.fg}"></label><label title="Stroke colour">Stroke <input type="color" id="pnStroke" value="${S.bg}"></label><label title="Stroke width (px)">W <input type="number" id="pnSW" min="0" max="200" value="${S.penStrokeW || 0}"></label>` : "");
@@ -148,7 +162,7 @@
     T.pen = {
       id: "pen", name: "Pen", cursor: "crosshair",
       options() {
-        return modeSel() + `<span class="sep"></span>` + opButtons(S.penOp, S.penMode === "shape", "data-pnop") + `<span class="sep"></span>` + fillStroke()
+        return modeSel() + `<span class="sep"></span>` + opButtons(S.penOp, S.penMode === "shape" ? true : "New Path (a row of its own in Paths)", "data-pnop") + `<span class="sep"></span>` + fillStroke()
           + `<label title="Over the path the Pen adds an anchor on a segment and deletes one on an anchor"><input type="checkbox" id="pnAuto" ${S.penAuto ? "checked" : ""}> Auto Add/Delete</label>`
           + `<label title="Rubber Band: the next segment follows the pointer before you click"><input type="checkbox" id="pnRubber" ${S.penRubber ? "checked" : ""}> Rubber Band</label>` + makeBtns()
           + `<span class="pnhint" title="click = corner · drag = curve · click the first anchor = close · Alt = cusp · Ctrl = Direct Selection · Enter / Esc ends">ⓘ</span>`;
@@ -231,7 +245,7 @@
     T.freepen = {
       id: "freepen", name: "Freeform Pen", cursor: "crosshair",
       options() {
-        return modeSel() + `<span class="sep"></span>` + opButtons(S.penOp, S.penMode === "shape", "data-pnop") + `<span class="sep"></span>` + fillStroke()
+        return modeSel() + `<span class="sep"></span>` + opButtons(S.penOp, S.penMode === "shape" ? true : "New Path (a row of its own in Paths)", "data-pnop") + `<span class="sep"></span>` + fillStroke()
           + `<label title="How closely the path follows your hand (px): small = more anchors">Curve Fit <input type="number" id="pnFit" min="0.5" max="10" step="0.5" value="${S.penFit}"></label>` + makeBtns()
           + `<span class="pnhint" title="draw - ending near the start closes it">ⓘ</span>`;
       },
@@ -454,8 +468,10 @@
       if (t && (t.k === "work" || t.k === "saved")) out.push(t);
       if (S.work && !(t && t.k === "work")) out.push({ k: "work", name: "Work Path", path: S.work });
       (S.paths || []).forEach((e) => { if (!(t && t.k === "saved" && t.e === e)) out.push({ k: "saved", e, name: e.name, path: e.path }); });
-      return out.filter((c) => c.path && c.path.subs && c.path.subs.length);
+      return out.filter((c) => c.path && c.path.subs && c.path.subs.length && !hiddenOf(c));
     }
+    /** 3.82.0: a path's 👁 - hidden paths are not drawn or picked on the canvas */
+    function hiddenOf(c) { return !!(c && (c.k === "saved" ? c.e && c.e.hidden : c.k === "work" ? S.work && S.work.hidden : false)); }
     /** the path whose line (or a node of the picked one) is under (x, y) */
     function pathUnder(fx, fy) {
       const t = targetInfo();
@@ -476,7 +492,8 @@
       if (!S.ptarget || S.ptarget.k !== tk.k || S.ptarget.id !== tk.id) setTarget(tk);
       const info = targetInfo(); if (!info) return null;
       const d = { x0: fx, y0: fy, orig: Q.clone(info.path), moved: false, idx: info.path.subs.map((_, k) => k) };
-      say(`${info.name} picked - drag moves it · double-click a node deletes it · Delete removes the path`);
+      say(`${info.name} picked - its properties are open (🧊 3D path) · drag moves it · double-click a node deletes it · Delete removes the path`);
+      openProps();
       begin();
       return {
         move(ev, x, y) {
@@ -500,6 +517,68 @@
       return ok;
     }
     E.pathPress = pathPress; E.pathDbl = pathDbl;
+    /* ---- 3.82.0 (Tim: "when user is mouseover a path change icon to black arrow"): the Move tool / No tool over a path's
+       line = the black arrow (the path selection arrow); a click picks it and opens its properties */
+    const ARROW = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='22' viewBox='0 0 20 22'><path d='M2 1 L2 17 L6.2 13 L9.2 20 L12 18.8 L9 11.9 L14.6 11.9 Z' fill='black' stroke='white' stroke-width='1.3' stroke-linejoin='round'/></svg>") 2 1, default`;
+    const arrow = { on: false, was: "", tool: null };
+    function pathHover(e) {
+      if (!E.stage || e.buttons) return;
+      let over = false;
+      if (S.w && MOVE_LIKE.includes(S.tool) && !(E.pathsHidden && E.pathsHidden())) { const fp = E.pos(e); over = !!pathUnder(fp[0], fp[1]); }
+      if (over && !arrow.on) { arrow.was = E.stage.style.cursor; arrow.tool = S.tool; E.stage.style.cursor = ARROW; arrow.on = true; }
+      else if (!over && arrow.on) { if (S.tool === arrow.tool) E.stage.style.cursor = arrow.was; arrow.on = false; }
+    }
+    if (E.stage) E.stage.addEventListener("pointermove", pathHover);
+    E.pathArrow = () => arrow.on;
+
+    /* ---- 3.82.0 (Tim: "when user clicks the path open path properties. in path properties have 3d path checkbox"): the
+       picked path's block at the top of Properties - its name, 👁, 🧊 3D path (passed on to every text / layer on it, and
+       to whatever is put on it later), what is on it */
+    const sameRef = (a, b) => !!a && !!b && a.k === b.k && (a.id || 0) === (b.id || 0);
+    const refOf = (info) => (info.k === "work" ? { k: "work" } : { k: "saved", id: info.e.id });
+    /** the texts and layers on a path (↝ On the path / a 🔁 pattern along it) */
+    function objectsOn(ref) {
+      return S.layers.filter((L) => (L.type === "text" && L.text && L.text.path && L.text.path.kind === "curve" && sameRef(L.text.path.src, ref))
+        || (L.repeat && L.repeat.o && (L.repeat.o.type === "path" || L.repeat.o.type === "topath") && sameRef(L.repeat.path, ref)));
+    }
+    function d3OfRef(ref) { if (!ref) return null; if (ref.k === "work") return S.work && S.work.d3 ? S.work.d3 : null; const e = S.paths.find((x) => x.id === ref.id); return e && e.d3 ? e.d3 : null; }
+    E.pathD3Of = d3OfRef;
+    function setPath3d(info, patch) {
+      const P3 = root.PCPath3D; if (!P3) return say("the 3D path is not loaded");
+      const ref = refOf(info), nd = Object.assign(P3.clean(d3OfRef(ref)), patch);
+      once(nd.on ? "path: 3D" : "path: 3D off", () => { if (info.k === "work") { if (S.work) S.work.d3 = nd; } else info.e.d3 = nd; });
+      const pass = patch.on ? { on: true, shape: nd.shape, turn: nd.turn, tilt: nd.tilt, lens: nd.lens } : patch;
+      const on = objectsOn(ref);
+      for (const L of on) if (E.path3d && E.path3d.set) { try { E.path3d.set(L, pass); } catch (e) { /* that one */ } }
+      { const a = doc.activeElement; if (a && a.closest && a.closest("#ppPath") && a.blur) a.blur(); }   // Properties redraws (Turn / Tilt / Lens show)
+      if (E.ui.props) E.ui.props();
+      say(`🧊 ${info.name}: 3D ${nd.on ? "on" : "off"}${on.length ? ` - ${on.length} on it follow${on.length === 1 ? "s" : ""}` : " - what you put on this path takes it"}`);
+    }
+    const escH = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    E.ui.propsExtra = (E.ui.propsExtra || []).concat([(A, box) => {
+      const info = targetInfo(); if (!info || (info.k !== "work" && info.k !== "saved")) return;
+      const P3 = root.PCPath3D, ref = refOf(info), d = P3 ? P3.clean(d3OfRef(ref)) : { on: false }, hid = hiddenOf(info), on = objectsOn(ref);
+      const nodes = info.path.subs.reduce((n, sb) => n + sb.pts.length, 0);
+      const num = (id, v, lo, hi, tip) => `<input type="number" id="${id}" min="${lo}" max="${hi}" step="1" value="${Math.round(+v || 0)}" style="width:52px" title="${escH(tip)}">`;
+      const row = doc.createElement("div"); row.id = "ppPath"; row.style.cssText = "margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid var(--pc-line)";
+      row.innerHTML = `<div class="kxrow"><b>〰 Path</b>${info.k === "saved" ? `<input type="text" id="ppPName" value="${escH(info.e.name)}" style="width:120px" title="The path's name">` : `<i>Work Path</i>`}
+          <label title="Show the path on the picture (its 👁 in the Paths tab)"><input type="checkbox" id="ppPVis"${hid ? "" : " checked"}> Visible</label>
+          <span style="color:var(--pc-dim)">${info.path.subs.length} part${info.path.subs.length === 1 ? "" : "s"} · ${nodes} nodes</span></div>
+        <div class="kxrow"><label title="The path lifted into 3D - turned, tilted, in perspective - with every text and layer on it (and whatever is put on it later)"><input type="checkbox" id="ppP3D"${d.on ? " checked" : ""}> 🧊 3D path</label>
+          ${P3 ? `<select id="ppP3S"${d.on ? "" : " disabled"}>${P3.SHAPES.map(([v, l]) => `<option value="${v}"${v === d.shape ? " selected" : ""}>${escH(l)}</option>`).join("")}</select>` : ""}</div>
+        ${d.on && P3 ? `<div class="kxrow"><span>Turn</span>${num("ppP3T", d.turn, -180, 180, "Turn round the upright axis (°)")}<span>Tilt</span>${num("ppP3I", d.tilt, -180, 180, "Tilt - the top away from you (°)")}<span>Lens</span>${num("ppP3L", d.lens, 0, 120, "Lens (°) - 0 = no perspective")}</div>` : ""}
+        <div class="kxrow" style="color:var(--pc-dim);font-size:11px">${on.length ? "On it: " + on.map((L) => escH(L.name)).join(", ") : "Nothing on it yet - right-click a text or a layer ▸ ↝ Add to Path, then click this path"}</div>
+        <div class="kxrow">${on.length && d.on && E.path3d && E.path3d.edit ? `<button class="ghost" id="ppPOrbit" title="Orbit the path in 3D (its first text / layer)">🧊 Orbit…</button>` : ""}<button class="ghost" id="ppPDone" title="Let go of the path (Esc)">✕ Let go</button></div>`;
+      box.insertBefore(row, box.firstChild);
+      const q = (id) => row.querySelector("#" + id);
+      if (q("ppPName")) q("ppPName").onchange = () => { const v = q("ppPName").value.trim().slice(0, 60); if (v && v !== info.e.name) once("rename path", () => { info.e.name = v; }); paintPaths(); };
+      q("ppPVis").onchange = () => setHiddenPath(ref, !q("ppPVis").checked);
+      q("ppP3D").onchange = () => setPath3d(info, { on: q("ppP3D").checked });
+      if (q("ppP3S")) q("ppP3S").onchange = () => setPath3d(info, { shape: q("ppP3S").value, on: true });
+      for (const [id, k] of [["ppP3T", "turn"], ["ppP3I", "tilt"], ["ppP3L", "lens"]]) if (q(id)) q(id).onchange = () => setPath3d(info, { [k]: +q(id).value || 0 });
+      if (q("ppPOrbit")) q("ppPOrbit").onclick = () => { E.setActive(S.layers.indexOf(on[0])); E.path3d.edit(on[0]); };
+      q("ppPDone").onclick = () => setTarget(null);
+    }]);
     /** keys on a path picked with Move / No tool: arrows nudge it (Shift ×10), Esc lets it go, Delete removes it */
     E.pathKey = (e) => {
       const info = targetInfo(); if (!movePicked(info) || e.ctrlKey || e.metaKey || e.altKey) return false;
@@ -542,7 +621,7 @@
       options() {
         const def = allShapes().find((c) => c.id === S.cshape) || Q.CUSTOM[0];
         return `<button class="ghost" id="pnCsPick" title="Pick a shape">${shapeIcon(def)} ${esc(def.name)} ▾</button>` + modeSel() + `<span class="sep"></span>`
-          + opButtons(S.penOp, S.penMode === "shape", "data-pnop") + `<span class="sep"></span>` + fillStroke() + `<span class="pnhint" title="drag to draw · Shift keeps its proportions">ⓘ</span>`;
+          + opButtons(S.penOp, S.penMode === "shape" ? true : "New Path (a row of its own in Paths)", "data-pnop") + `<span class="sep"></span>` + fillStroke() + `<span class="pnhint" title="drag to draw · Shift keeps its proportions">ⓘ</span>`;
       },
       bindOptions(o) {
         bindCommon(o, "data-pnop", "penOp");
@@ -628,7 +707,7 @@
         for (const c of allPaths()) if (!(info && c.path === info.path)) { g.beginPath(); Q.traceAll(g, c.path); g.stroke(); }
         g.restore();
       }
-      if (info && info.path.subs.length && (pathTool || S.ptarget)) {
+      if (info && info.path.subs.length && (pathTool || S.ptarget) && !(hiddenOf(info) && !PEN_TOOLS.includes(S.tool))) {
         const p = info.path;
         g.lineWidth = 1.25 * px; g.strokeStyle = "#2680eb"; g.setLineDash([]);
         Q.traceAll(g, p); g.stroke();
@@ -866,7 +945,9 @@
         if (A && A.vmask) rows.push({ t: { k: "vmask", id: A.id }, name: A.name + " Vector Mask", path: A.vmask.path, italic: true, invert: A.vmask.invert });
       }
       const same = (a, b) => !!a && !!b && a.k === b.k && (a.id || 0) === (b.id || 0);
-      box.innerHTML = `<div class="kxlayers" id="pnList" style="min-height:90px"></div>
+      const pv = rows.filter((r) => r.t.k === "saved" || r.t.k === "work"), anyOn = pv.some((r) => !(r.t.k === "saved" ? r.saved.hidden : S.work && S.work.hidden));
+      box.innerHTML = `<div class="kxrow" id="pnTop" style="margin-bottom:4px"><button class="ghost" id="pnAllB" title="Show or hide every path on the picture (each path's 👁 below)"${pv.length ? "" : " disabled"}>${anyOn ? "👁 Hide all paths" : "👁 Show all paths"}</button><span style="color:var(--pc-dim)">${pv.length} path${pv.length === 1 ? "" : "s"}</span></div>
+        <div class="kxlayers" id="pnList" style="min-height:90px"></div>
         <div class="kxlbtns" id="pnBtns">
           <button class="ghost" id="pnFillB" title="Fill path with the foreground colour (Alt-click: options)">●</button>
           <button class="ghost" id="pnStrokeB" title="Stroke path with the brush (Alt-click: options)">○</button>
@@ -886,6 +967,13 @@
         const th = thumb(r.path, r.invert); th.title = "Ctrl-click: load as a selection";
         const nm = doc.createElement("span"); nm.className = "nm"; nm.textContent = r.name; if (r.italic) nm.style.fontStyle = "italic";
         nm.title = r.saved ? "double-click to rename" : r.t.k === "work" ? "a temporary path - double-click to save it" : "";
+        // 3.82.0: a path's 👁 (Tim: "new paths will get their own layer with visibility options")
+        if (r.t.k === "saved" || r.t.k === "work") {
+          const hid = r.t.k === "saved" ? !!r.saved.hidden : !!(S.work && S.work.hidden), eye = doc.createElement("span");
+          eye.className = "pneye"; eye.textContent = hid ? "·" : "👁"; eye.title = hid ? "Show this path" : "Hide this path"; eye.style.cssText = "width:20px;text-align:center;cursor:pointer;flex:none";
+          eye.onclick = (e) => { e.stopPropagation(); setHiddenPath(r.t, !hid); };
+          row.append(eye);
+        }
         row.append(th, nm);
         row.onclick = (e) => {
           if (e.ctrlKey || e.metaKey) { setTarget(r.t); toSelection(e.shiftKey ? "add" : e.altKey ? "subtract" : "replace"); return; }
@@ -909,6 +997,7 @@
       }
       list.onclick = (e) => { if (e.target === list) setTarget(null); };
       const q = (id) => box.querySelector("#" + id);
+      q("pnAllB").onclick = () => setAllPaths(!anyOn);
       q("pnFillB").onclick = (e) => (e.altKey ? dlgFill() : fillPath(S.fg, 1, 0));
       q("pnStrokeB").onclick = (e) => (e.altKey ? dlgStroke() : strokePath("brush", false));
       q("pnSelB").onclick = (e) => (e.altKey ? dlgMakeSel() : toSelection("replace"));
@@ -922,6 +1011,26 @@
         E.ui.menuAt(["path.save", "path.dup", "path.del", E.ui.sep, "path.fill", "path.stroke", "path.tosel", "path.fromsel", E.ui.sep, "vmask.path", "path.shape", "vl.frompath", "path.custom", E.ui.sep, "path.svgout", "path.svgin", "path.svgshape"], r.left - kr.left - 180, r.top - kr.top - 330, 0); };
     }
     E.ui.paths = paintPaths;
+    /** 3.82.0: one path's 👁 / every path's - one undo step */
+    function setHiddenPath(t, hid) {
+      once(hid ? "hide path" : "show path", () => {
+        if (t.k === "work") { if (S.work) { if (hid) S.work.hidden = true; else delete S.work.hidden; } }
+        else { const e = S.paths.find((x) => x.id === t.id); if (e) { if (hid) e.hidden = true; else delete e.hidden; } }
+        if (hid && S.ptarget && S.ptarget.k === t.k && (S.ptarget.id || 0) === (t.id || 0)) S.ptarget = null;
+      });
+      paintPaths(); E.drawOverlay(); if (E.ui.props) E.ui.props();
+    }
+    function setAllPaths(show) {
+      once(show ? "show all paths" : "hide all paths", () => {
+        for (const e of S.paths) { if (show) delete e.hidden; else e.hidden = true; }
+        if (S.work) { if (show) delete S.work.hidden; else S.work.hidden = true; }
+        if (!show && S.ptarget && (S.ptarget.k === "saved" || S.ptarget.k === "work")) S.ptarget = null;
+      });
+      if (show && E.pathsHidden && E.pathsHidden() && E.setPathsHidden) E.setPathsHidden(false);   // the top bar's ☐ Hide paths off too
+      paintPaths(); E.drawOverlay(); if (E.ui.props) E.ui.props();
+      say(show ? "👁 every path shown" : "every path hidden - 👁 Show all paths (Paths tab) brings them back");
+    }
+    E.pathVis = { set: (t, hid) => setHiddenPath(t, hid), all: (show) => setAllPaths(show) };
     if (E.ui.layers) { const base = E.ui.layers; E.ui.layers = function () { const r = base.apply(this, arguments); paintPaths(); return r; }; }
 
     /* ---------------- the vector mask in Layers + Properties ---------------- */

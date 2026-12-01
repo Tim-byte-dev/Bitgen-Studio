@@ -32,7 +32,7 @@ const check = (n, cond, got) => {
     await p.evaluate(() => { const E = window.imageEditorInstance.E; if (E.selHl) E.selHl.hold(true); });   // 2.470.0: these draw and then keep using the tool (no switch to the Move tool after drawing)
     await p.waitForTimeout(1000);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     await ev(() => { const E = window.imageEditorInstance.E; E.openDoc(900, 560, "draw.png", (g) => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, 900, 560); }); E.setFg("#102040"); E.setBg("#e0b040"); const S = E.S; S.vlFillOn = true; S.vlW = 3; S.cd.corners = [0, 0, 0, 0]; S.cd.cornerStyle = "round"; S.cd.sides = 5; S.cd.points = 5; S.cd.sharp = 53; S.cd.cpoints = 9; S.cd.csharp = 2; S.cd.unit = "px"; S.cd.dec = 0; S.cd.conn = "right"; S.cd.rlock = true; });
     const T = async (x, y) => { const v = await ev(() => { const s = window.imageEditorInstance.state; return { z: s.zoom, x: s.panX, y: s.panY }; }); const r = await p.locator("#ieStage").boundingBox(); return [r.x + v.x + x * v.z, r.y + v.y + y * v.z]; };
     const drag = async (a, c, mods) => { await p.waitForTimeout(120); for (const m of mods || []) await p.keyboard.down(m); const s = await T(...a), e = await T(...c); await p.mouse.move(...s); await p.mouse.down(); await p.mouse.move(...e, { steps: 6 }); await p.mouse.up(); for (const m of mods || []) await p.keyboard.up(m); await p.waitForTimeout(180); };

@@ -1115,7 +1115,7 @@ A layered picture editor with selections, retouching, smart objects, type, vecto
 - **Move / No tool pick paths** — a click on a path's line (the work path or a saved one - shown faintly while these tools are on) picks it; drag moves it, arrows nudge, Esc lets go, Delete removes; double-click a node to delete it (Direct Selection too). *Where:* the Move tool (V), No tool. *Since:* 3.24.0
 - **Shape or Path mode** — draw a shape layer or the work path; combine, subtract, intersect or exclude. *Where:* the options bar. *Since:* 2.421.0
 - **Custom Shape tool** — heart, star, burst, arrow, speech bubble, cloud and more, plus your own. *Where:* U, Edit > Define Custom Shape. *Since:* 2.421.0
-- **The Paths panel** — the work path, saved paths, shape paths and vector masks; fill, stroke, make a selection or a mask. *Where:* the Paths tab. *Since:* 2.421.0
+- **The Paths panel** — the work path, saved paths, shape paths and vector masks; fill, stroke, make a selection or a mask. 3.82.0: every new path is a row of its own (Path N, ▣ New Path) with a 👁, 👁 Hide / Show all paths at the top; the Move tool shows a black arrow over a path, a click opens its 〰 Path properties (name, visible, ☐ 🧊 3D path passed to everything on it). *Where:* the Paths tab. *Since:* 2.421.0
 - **Vector masks** — reveal all, hide all, the current path; density, feather, invert, link and rasterize. *Where:* Layer > Vector Mask. *Since:* 2.421.0
 - **Paths follow the picture** — crop, canvas size, image size and rotate move the paths too. *Where:* the image editor. *Since:* 2.421.0
 - **Round corners on any path** — round the picked corners of a path, a joined shape or a vector mask. *Where:* Direct Selection, the Radius box. *Since:* 2.466.0

@@ -63,6 +63,7 @@ path's own nodes (double-click adds one).
 **Update (3.77.0):** Vanishing Point round corners and curves, and on a layer (right-click ▸ Filters).
 **Update (3.78.0):** Vanishing Point presets (cube, cylinder, sphere), resizing, a clicked layer put into perspective.
 **Update (3.79.0):** the picked layer shown on the Vanishing Point grid at once, Ctrl+drag moves it.
+**Update (3.82.0):** (Tim's ask) paths as rows of their own (👁, Hide / Show all), the black arrow, Path properties with 🧊 3D path, a Rotate slider for text.
 **Update (3.81.0):** (Tim's ask) Vanishing Point: texts / shapes on the grid edited live, Enter applies, right-click ▸ ⤓ Extract Contents.
 **Update (3.80.0):** catching Vanishing Point up with Photoshop (claude/VP-CATCHUP-PLAN.md, 1 of 4): ⬚ the marquee in perspective - move / copy / fill from, Heal Off / On / Luminance.
 

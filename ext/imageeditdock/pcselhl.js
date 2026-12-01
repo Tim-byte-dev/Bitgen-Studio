@@ -86,6 +86,7 @@
     stage.addEventListener("pointerdown", (e) => {
       if (S.tool !== "move" || !S.w || e.button !== 0 || S.space || S.autoSelect || E.hasSel()) return;   // a selection: the Move tool moves its pixels (as before); Auto-select keeps its own picking
       if (!onPicture(e.target)) return;                                                  // the rulers, a handle, a frame's button… keep the press
+      if (E.pathArrow && E.pathArrow()) return;                                          // 3.82.0: over a path (the black arrow) - the Move tool picks the path (pcpen.js)
       const [x, y] = E.pos(e);
       const M = E.multi, add = e.shiftKey || e.ctrlKey || e.metaKey;
       if (!add && M && M.count() > 1 && M.hit(x, y)) return;                             // 2.474.0: one of several picked: the core moves them all

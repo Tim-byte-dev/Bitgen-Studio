@@ -11041,6 +11041,22 @@ of a box) as **planes**; whatever you then place or clone on a plane follows its
 - **Esc** deselects (a second Esc leaves Vanishing Point), **Deselect** on the bar does too. **Ctrl+Z** takes back one
   drag. **✔ Apply** puts the result on a new layer (or onto the layer Vanishing Point was opened on), as the stamp does.
 
+## 🖼 Image editor - paths as rows of their own, Path properties, text Rotate (3.82.0)
+
+- **New paths are rows of their own**: with the Pen (or Freeform / Curvature Pen) in **Path** mode, the new **▣ New Path**
+  button on the bar is on by default - every new path you draw becomes **Path 1, Path 2 …** in the **Paths** tab (next to
+  Layers), not a temporary Work Path. Pick ⊕ / ⊖ / ⊗ / ⊘ instead to add parts to the path you have picked.
+- **Show and hide paths**: each path in the Paths tab has its own **👁** - a hidden path is not drawn on the picture and
+  cannot be clicked. **👁 Hide all paths / Show all paths** at the top of the tab does every path at once (Show all also
+  turns the top bar's ☐ Hide paths off). Each is one undo step.
+- **The black arrow**: with the Move tool (or no tool), the pointer turns into a black arrow over a path's line.
+  **Click** the path: it is picked and **Properties** opens with its **〰 Path** block on top - its name (type a new one),
+  ☑ Visible, how many parts / nodes, what is on it, and **☐ 🧊 3D path** with its Shape, Turn, Tilt and Lens. Ticking 3D
+  lifts every text and layer on that path into 3D, and anything you put on the path later takes the same 3D. ✕ Let go
+  (or Esc) lets go of the path.
+- **Text ▸ Rotate**: Properties of a text layer has a **Rotate** slider - the text turns round its middle while you drag
+  (one undo step when you let go); double-click it for 0°.
+
 ## 🖼 Image editor - subtext on the other side of a path (3.67.0)
 
 A text on a path (↝ Add Text to Path, the Type on a Path tool, or a text round a circle) can have a **subtext**: a second

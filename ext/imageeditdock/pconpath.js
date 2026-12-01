@@ -102,6 +102,7 @@
           const t = x.text, was = t.path ? null : { align: t.align };
           t.path = { kind: "curve", pts: pts.map((q) => [r2(q[0] - t.x), r2(q[1] - t.y)]), offset: 0, flip: false, effect: "rainbow", align: "baseline", src: Object.assign({}, c.ref), pat: { count: 1, end: 100, scale0: 100, scale1: 100 } };
           if (bez) { t.path.bez = bez; if (sb.closed) t.path.closed = true; }
+          { const d3p = E.pathD3Of ? E.pathD3Of(c.ref) : null; if (d3p && d3p.on) t.path.d3 = JSON.parse(JSON.stringify(d3p)); }   // 3.82.0: the path's 🧊 3D (Path properties) taken along
           if (was) t.path.was = was;
           t.align = "left";
         });
@@ -110,7 +111,8 @@
         return;
       }
       if (!E.repeat) return;
-      const P = E.repeat.make(L, c.ref, { type: "topath", count: 1, start: 0, end: 100, scale0: 100, scale1: 100, hideSrc: true, hidePath: false }, null);
+      const d3p = E.pathD3Of ? E.pathD3Of(c.ref) : null;                 // 3.82.0: the path's 🧊 3D (Path properties) taken along
+      const P = E.repeat.make(L, c.ref, Object.assign({ type: "topath", count: 1, start: 0, end: 100, scale0: 100, scale1: 100, hideSrc: true, hidePath: false }, d3p && d3p.on ? { d3: JSON.parse(JSON.stringify(d3p)) } : {}), null);
       if (P) { if (E.ui.props) E.ui.props(); say(`↝ ${L.name} is on ${c.name} - drag it along the path with the Move tool; Properties ▸ ↝ On the path for more copies`); }
     }
 
