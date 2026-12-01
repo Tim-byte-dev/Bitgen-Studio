@@ -11012,6 +11012,18 @@ of a box) as **planes**; whatever you then place or clone on a plane follows its
   edge ◆ still tears off a plane). Delete (in 🖼 Place) takes it off and shows the layer as it was. The photo itself (a
   layer opaque in all four corners) is not put on the grid - the planes are drawn on it.
 
+### ✨ Match Font - find the font of text in a picture (3.89.0)
+
+- Put a selection round some text in the picture (the Rectangular Marquee is enough), then **Layer ▸ Type: ✨ Match
+  Font…**. The text found in it shows as black on white.
+- Type **the words in it** for the closest match - every font on this computer draws them and the shapes are compared.
+  Without the words the fonts are compared **letter by letter**. ☑ Bold and italic too also tries the best ten in bold,
+  italic and both. Press **🔍 Find the font**; the waiting pill shows while it compares.
+- The list shows each font writing the words, best first, with how alike it is. Pick one and **✔ Use it**: a picked text
+  layer takes that font (and bold / italic); otherwise a **new text layer** is made with the words, in that font, the
+  text's colour and about its size, where the text is - move it over the original.
+- Nothing leaves the computer: the fonts are the ones installed here (and in the studio's own fonts folder).
+
 ### Vanishing Point, text and path tools on the timeline (3.88.0)
 
 - The timeline's CAD toolbar (☐ CAD toolbar on the timeline's menu bar) has two more tabs:

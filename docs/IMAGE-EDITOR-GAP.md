@@ -63,6 +63,7 @@ path's own nodes (double-click adds one).
 **Update (3.77.0):** Vanishing Point round corners and curves, and on a layer (right-click ▸ Filters).
 **Update (3.78.0):** Vanishing Point presets (cube, cylinder, sphere), resizing, a clicked layer put into perspective.
 **Update (3.79.0):** the picked layer shown on the Vanishing Point grid at once, Ctrl+drag moves it.
+**Update (3.89.0):** Round 4 item 16 - Match Font. Every row of the audit is ✅ (or ➖ not for bitGen); what stays is inside the 16-bit row (8-bit-only strokes in 4 blend modes, writing a 16-bit PSD, 32-bit).
 **Update (3.87.0):** Vanishing Point catch-up 4 of 4 - speed on big pictures (the plan is done).
 **Update (3.86.0):** (Tim's ask) Vanishing Point: the Move tool stays in the grid, handles only (size, stretch, move, turn).
 **Update (3.85.0):** Vanishing Point catch-up 3 of 4 - exact angles for torn-off planes, handles on placed pictures, Measure, Grid → layer.
@@ -107,7 +108,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Find and Replace Text; spell check in type layers | ✅ **3.46.0** Edit ▸ Find and Replace Text (Shift+Ctrl+H, all text layers, one undo); spell check while typing + right-click suggestions | ✅ | S |
 | Copy / paste character styles (28.0); Dynamic Text (text resizes with its box); placeholder text | ✅ **3.46.0** Copy / Paste Character Style, Paste Placeholder Text; **3.47.0** kerning / leading / vertical alignment in Properties; **3.49.0** ☐ Dynamic text | ✅ | S |
 | Variable fonts (weight / width axes) | ✅ **3.66.0** Character ▸ Variable: a slider + number per axis (any value, one undo step per drag), the named instances, ⟲ defaults; drawn through the font file with the axes pinned (wght / wdth by the face's weight / stretch, the rest by its variation settings), the OpenType engine at the same axes; "(variable)" in every font list. A text off the default exports to PDF / SVG as a picture | ✅ | M |
-| Match Font (find the font in a picture) | ❌ | ❌ | M |
+| Match Font (find the font in a picture) | ✅ **3.89.0** Layer ▸ Type: ✨ Match Font… - the text in the selection (its ink found by Otsu) against every font on this computer (/api/fonts; a file loaded when the page cannot draw it by name): by the shapes of the typed words, else letter by letter; bold / italic of the best ten; a list best first; ✔ Use it - the picked text's font, or a new text (the words, the font, the colour, the size) | ✅ | M |
 | **Automation and files** | | | |
 | Scripting (JavaScript / UXP plug-ins) | ✅ **3.72.0** File ▸ 📜 Scripts (Alt+Shift+Ctrl+J): a panel (the project's scripts in editor_scripts/, examples, ▶ Run, 💾 Save, ↶ Undo the run, the output, errors with their line) and the documented `bg` API (layers + handles, text, fill, selections, filters, any menu command, Actions, pixels, ask); Actions, batch, droplets, conditionals as before | ✅ | M |
 | Variables and data sets (one template, a CSV, many pictures) | ✅ **3.74.0** Image ▸ Variables ▸ 📊 Define / Data Sets: Visibility, Text (or {Column} in the text, {#}) and Picture variables (Fit / Fill / As is / Conform into the layer's box, 9 align points, clip) bound to a CSV / pasted / typed table kept with the document; ◀ ▶ shows a data set (one undo step), as designed; File ▸ Data Sets as Files: PNG / JPEG named {doc} {#} {Column} to the project / gallery / downloads, or one PDF a page each | ✅ | S |
@@ -163,7 +164,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
 **Round 4 - automation (M, about 3 releases)**
 14. ✅ (3.72.0) Scripts: a documented JavaScript API over the editor's commands (the same ones Actions record), run from a panel.
 15. ✅ (3.74.0) Variables and data sets (text, picture and visibility from a CSV → batch export).
-16. Match Font (render the installed fonts and compare against the picked text).
+16. ✅ (3.89.0) Match Font (render the installed fonts and compare against the picked text).
 
 **Total: about 18 releases.** Rounds 1 and 2 close what users notice day to day; Round 3 is what professionals check
 first (bit depth, RAW, profiles) and is the hardest. Every AI item runs on this computer - the edge bitGen keeps.
