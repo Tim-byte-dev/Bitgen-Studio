@@ -10882,6 +10882,17 @@ await bg.run("layer.dup");   // any menu command by its id - bg.commands("dup") 
 A text on a path (a curve or round a circle) can have its path lifted into 3D. Pick the text, then **Properties ▸ 🧊 3D
 path** (click the heading to open it) and tick **3D**.
 
+**3.76.0 - the 3D path is a property of the PATH**: the 🧊 3D path section now sits inside **↝ On the path** (a text round a
+circle, which has no On the path section, keeps it on its own). And it works for anything put on a path - **a layer, a
+shape, a picture** (right-click ▸ ↝ Add Layer to Path, or a 🔁 Pattern of type Path / To path): tick **3D** in its On the
+path section and the copies follow the path into 3D - turned and tilted with it, round a cylinder or a ball, smaller
+further away, the far side faded, their backs shown, faded or hidden (**Copies stand up** stands them on a flat path).
+*To path* copies turn and foreshorten with the path; *Path* copies stay upright and only grow and shrink. Number, From /
+To, Size and the Pattern dialog keep the 3D. **🧊 Orbit the Path** works on such a layer too: its handles are the path's
+own nodes (the path is shared, so a drag sets that node's **depth** - move the node itself with the Pen), and 📷 Use this
+view, ⟲ Flat, the view cube and Show the other layers work as for a text. Every change is one undo step (the layer's
+pixels come back with it). On a path with several sub-paths the first one is used in 3D.
+
 - **Shape**: **Flat, turned in space** - the path as you drew it, on a sheet you turn and tilt (a ring of text seen at
   an angle); **Round a cylinder** and **Round a ball** - the path wrapped round them (**Wrap %** = how much of the way
   round its width goes); **A spiral (helix)** - the words climb round an upright axis (**Turns** - 0 = as many as the

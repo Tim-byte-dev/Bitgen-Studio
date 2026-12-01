@@ -59,6 +59,7 @@ cube, points moved in the plane you look at, the other layers shown or hidden.
 **Update (3.74.0):** Round 4 item 15 - Variables and Data Sets (Image ▸ Variables; File ▸ Data Sets as Files). Left: item 16 Match Font.
 **Update (3.75.0):** (Tim's ask) text on a path: the subtext lined up with the main text, Angle / Twist sliders, the Pen
 path's own nodes (double-click adds one).
+**Update (3.76.0):** the 3D path is a path property (↝ On the path) - layers, shapes and pictures on a path go 3D too.
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.

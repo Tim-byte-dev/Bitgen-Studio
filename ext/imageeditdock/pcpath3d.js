@@ -27,6 +27,13 @@
  * 📷 Use this view = d3 turn / tilt; right-click ▸ 🧊 Orbit the Path (path3d.orbit, Layer menu + both context menus).
  * Properties ▸ 🧊 3D path (a text on a path picked): ☐ 3D, Shape, Turn, Tilt, Lens, Wrap / Turns / Height / Radius, Back,
  * Fade far side - one undo step each.
+ * 3.75.0: places takes angle / twist and returns T / s0 (the subtext lines up); depthPoly follows a Bézier path (zAt);
+ * segHit -> the orbit view's double-click adds a node (pctext insertNode).
+ * 3.76.0 (Tim: "move 3d path options to path properties (3d path will be able to take shapes,layers, images,)"): section(A)
+ * = the 🧊 3D path settings, put inside ↝ On the path by pconpath.js (a text round a circle: on its own); a LAYER on a path
+ * (pcrepeat.js pattern Path / To path) keeps them in L.repeat.o.d3 - vtOfPath = its path's first sub-path as a word-less
+ * text, places({fracs}) = each copy's place in 3D (k = its perspective size); the orbit view works on it (vtOf, patDraw: a
+ * node drag = depth; the path's own nodes are shared - move them with the Pen).
  * Pure (Node: scripts/test-ie37000.js): clean, curve3d, rotate, project, places, SHAPES, BACKS.
  */
 (function (root) {
@@ -158,7 +165,7 @@
     const zmin = Math.min(...zs), zmax = Math.max(...zs), h = Math.max(1, +op.size || 40) * 0.5;
     const out = [];
     widths.forEach((w, i) => {
-      const midS = s + w / 2, on = closed || (midS >= 0 && midS <= T), k = at(midS);
+      const midS = op.fracs ? op.fracs[i] * T : s + w / 2, on = closed || (midS >= -0.01 && midS <= T + 0.01), k = at(midS);   // 3.76.0: fracs = copies at places of their own (pcrepeat.js)
       const up = stand ? k.nrm : norm(crossV(k.tan, k.nrm));          // the letter's up (canvas y is its down)
       let face = stand ? norm(crossV(k.tan, k.nrm)) : k.nrm;           // which way its face looks: standing - out from the middle
       if (stand && face[0] * k.p[0] + face[1] * k.p[1] + face[2] * k.p[2] < 0) face = [-face[0], -face[1], -face[2]];
@@ -174,7 +181,7 @@
       const facing = N[2] >= 0, far = zmax > zmin ? (zmax - P[2]) / (zmax - zmin) : 0;
       let alpha = 1 - (o.fade / 100) * far;
       if (!facing) { if (o.back === "hide") alpha = 0; else if (o.back === "fade") alpha *= 0.35; }
-      out.push({ i, x: mid.x + p0[0], y: mid.y + p0[1], a: Math.atan2(m[1], m[0]), w, m, on: on && alpha > 0.01, z: P[2], alpha: Math.max(0, Math.min(1, alpha)), facing });
+      out.push({ i, x: mid.x + p0[0], y: mid.y + p0[1], a: Math.atan2(m[1], m[0]), w, m, k: p0[2], on: on && alpha > 0.01, z: P[2], alpha: Math.max(0, Math.min(1, alpha)), facing });
       s += w;
     });
     return { places: out, mid, f, T, s0 };
@@ -223,7 +230,15 @@
     const cr = (a, b, c, d) => 0.5 * (2 * b + (-a + c) * u + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
     return [cr(p0[0], p1[0], p2[0], p3[0]), cr(p0[1], p1[1], p2[1], p3[1])];
   }
-  const pure = { segHit, catmullAt, zAt, SHAPES, BACKS, clean, curve3d, rotate, project, lensDist, places, catmull3, depthPoly, handles };
+  /** 3.76.0: a Pen path / shape outline ({subs: [{pts: [{x, y, ix, iy, ox, oy}], closed}]}) as a "text" of no words whose
+   *  path is the first sub-path's own nodes - so a layer pattern on the path (pcrepeat.js) goes into 3D like a text does */
+  function vtOfPath(path, d3) {
+    const sb = ((path && path.subs) || []).find((x) => x && Array.isArray(x.pts) && x.pts.length >= 2); if (!sb) return null;
+    const f = (v, d) => (isFinite(v) ? +v : d);
+    return { x: 0, y: 0, str: "", size: 40, path: { kind: "curve", pts: sb.pts.map((q) => [q.x, q.y]), closed: !!sb.closed, d3: d3 || {},
+      bez: sb.pts.map((q) => ({ ix: f(q.ix, q.x) - q.x, iy: f(q.iy, q.y) - q.y, ox: f(q.ox, q.x) - q.x, oy: f(q.oy, q.y) - q.y })) } };
+  }
+  const pure = { vtOfPath, segHit, catmullAt, zAt, SHAPES, BACKS, clean, curve3d, rotate, project, lensDist, places, catmull3, depthPoly, handles };
   if (!root.document) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
   /* ================================ Properties ▸ 🧊 3D path ================================ */
@@ -231,32 +246,54 @@
     const doc = root.document;
     const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     let openWanted = null;
-    const onPath = (A) => !!(A && A.type === "text" && A.text && A.text.path && (A.text.path.kind === "curve" || A.text.path.kind === "circle"));
-    function set(A, label, patch) { E.setLayer(A, label, (x) => { x.text.path.d3 = Object.assign(clean(x.text.path.d3), patch); }); if (E.ui.props) E.ui.props(); }
-    E.ui.propsExtra = (E.ui.propsExtra || []).concat([(A, box) => {
-      if (!onPath(A)) return;
-      const o = clean(A.text.path.d3), $ = (id) => doc.getElementById(id);
+    const isText = (A) => !!(A && A.type === "text" && A.text && A.text.path && (A.text.path.kind === "curve" || A.text.path.kind === "circle"));
+    // 3.76.0: a LAYER (a shape, a picture, a text as a picture …) put on a path is a pattern along it (pcrepeat.js L.repeat,
+    // Path / To path) - its 3D settings are L.repeat.o.d3, its path the source path's own nodes (vtOfPath)
+    const isPat = (A) => !!(A && A.repeat && A.repeat.o && (A.repeat.o.type === "path" || A.repeat.o.type === "topath") && E.repeat && E.repeat.pathOf);
+    const onPath = (A) => isText(A) || (isPat(A) && !!vtOf(A));
+    const srcOf = (A) => E.S.layers.find((l) => l.id === A.repeat.src) || null;
+    /** the "text" whose path is drawn in 3D: a text's own; a pattern's - its path's nodes, no words */
+    function vtOf(A) { if (isText(A)) return A.text; if (!isPat(A)) return null; return vtOfPath(E.repeat.pathOf(A.repeat.path), A.repeat.o.d3); }
+    const d3Of = (A) => clean(isText(A) ? A.text.path.d3 : A.repeat.o.d3);
+    /** a pattern drawn again with other settings - its layer's pixels and settings (no undo step: inside liveSet / structOp) */
+    function patDraw(A, o2) { const src = srcOf(A); if (!src) return false; const res = E.repeat.render(src, A.repeat.path, o2); if (res.error) return false; const g = A.canvas.getContext("2d"); g.clearRect(0, 0, A.canvas.width, A.canvas.height); g.drawImage(res.canvas, 0, 0); A.ver = (A.ver || 0) + 1; A.repeat.o = root.PCRepeat ? root.PCRepeat.clean(o2) : o2; return true; }
+    function set(A, label, patch) {
+      if (isText(A)) E.setLayer(A, label, (x) => { x.text.path.d3 = Object.assign(clean(x.text.path.d3), patch); });
+      else if (isPat(A)) { const src = srcOf(A); if (!src) return say("the pattern's original layer is gone"); E.repeat.make(src, A.repeat.path, Object.assign({}, A.repeat.o, { d3: Object.assign(clean(A.repeat.o.d3), patch) }), A); }
+      if (E.ui.props) E.ui.props();
+    }
+    /** 3.76.0 (Tim: "move 3d path options to path properties (3d path will be able to take shapes, layers, images)"): the
+        🧊 3D path settings as a section of the PATH's properties - ↝ On the path (pconpath.js puts it in, for a text and for
+        a layer on a path); a text round a circle (no On the path) gets it on its own */
+    function section(A) {
+      if (!onPath(A)) return null;
+      const o = d3Of(A), $ = (id) => doc.getElementById(id), txt = isText(A), what = txt ? "letters" : "copies";
       const num = (id, v, lo, hi, w, tip) => `<input type="number" id="${id}" min="${lo}" max="${hi}" step="any" value="${Math.round((+v || 0) * 100) / 100}" style="width:${w}px" title="${esc(tip)}">`;
       const d = doc.createElement("details"); d.id = "pp3dPath"; d.style.marginTop = "6px"; d.open = openWanted == null ? o.on : openWanted;
       const more = o.shape === "helix" ? `<span>Turns</span>${num("pp3N", o.turns, 0, 20, 46, "How many times round - 0 = as many as the words need")}<span>Height</span>${num("pp3H", o.height, 0, 20000, 56, "The spiral's height (px) - 0 = from the path")}<span>Radius</span>${num("pp3R", o.radius, 0, 20000, 56, "The spiral's radius (px) - 0 = half the path's width")}`
         : o.shape === "tilt" ? "" : `<span title="How much of the way round the path's width goes">Wrap</span>${num("pp3W", o.wrap, 5, 100, 46, "Wrap (%)")}<span>%</span>`;
-      d.innerHTML = `<summary style="cursor:pointer" title="The text's path lifted into 3D - turned, tilted, seen in perspective"><b>🧊 3D path</b> <span style="color:var(--pc-dim)">${o.on ? esc((SHAPES.find(([v]) => v === o.shape) || SHAPES[0])[1]) : "off"}</span></summary>
+      d.innerHTML = `<summary style="cursor:pointer" title="The path lifted into 3D - turned, tilted, seen in perspective - and whatever is on it with it"><b>🧊 3D path</b> <span style="color:var(--pc-dim)">${o.on ? esc((SHAPES.find(([v]) => v === o.shape) || SHAPES[0])[1]) : "off"}</span></summary>
         <div class="kxrow"><label><input type="checkbox" id="pp3On"${o.on ? " checked" : ""}> 3D</label><select id="pp3S" title="How the path goes into 3D">${SHAPES.map(([v, l]) => `<option value="${v}"${v === o.shape ? " selected" : ""}>${l}</option>`).join("")}</select></div>
         <div class="kxrow"><span>Turn</span>${num("pp3T", o.turn, -180, 180, 50, "Turn round the upright axis (°)")}<span>Tilt</span>${num("pp3I", o.tilt, -180, 180, 50, "Tilt - the top away from you (°)")}<span>Lens</span>${num("pp3L", o.lens, 0, 120, 44, "The lens angle (°): 0 = no perspective, more = stronger")}</div>
         ${more ? `<div class="kxrow">${more}</div>` : ""}
-        ${o.shape === "tilt" ? `<div class="kxrow"><label title="The letters stand up on the path (a crown, an orbit) instead of lying on it (writing round a plate)"><input type="checkbox" id="pp3U"${o.stand ? " checked" : ""}> Letters stand up</label></div>` : ""}
+        ${o.shape === "tilt" ? `<div class="kxrow"><label title="The ${what} stand up on the path (a crown, an orbit) instead of lying on it"><input type="checkbox" id="pp3U"${o.stand ? " checked" : ""}> ${txt ? "Letters" : "Copies"} stand up</label></div>` : ""}
         <div class="kxrow"><button class="ghost" id="pp3Edit" title="The picture becomes the path's 3D view: orbit it, a view cube for Front / Top / Left …, move its points (also: right-click ▸ 🧊 Orbit the Path)">🧊 Orbit / shape it</button><label title="While orbiting: the other layers behind the path - off = the path alone"><input type="checkbox" id="pp3Oth"${showOthers ? " checked" : ""}> Show the other layers</label>${o.z.some((v) => v) ? `<span style="color:var(--pc-dim)">${o.z.filter((v) => v).length} point(s) in depth</span>` : ""}</div>
-        <div class="kxrow"><span>Back</span><select id="pp3B" title="The letters whose face turns away from you">${BACKS.map(([v, l]) => `<option value="${v}"${v === o.back ? " selected" : ""}>${l}</option>`).join("")}</select>
+        <div class="kxrow"><span>Back</span><select id="pp3B" title="The ${what} whose face turns away from you">${BACKS.map(([v, l]) => `<option value="${v}"${v === o.back ? " selected" : ""}>${l}</option>`).join("")}</select>
           <span title="The far side dimmer">Fade far side</span>${num("pp3F", o.fade, 0, 100, 44, "Fade (%)")}<span>%</span></div>`;
-      box.appendChild(d);
       d.addEventListener("toggle", () => { openWanted = d.open; });
-      $("pp3On").onchange = () => set(A, $("pp3On").checked ? "3D path on" : "3D path off", { on: $("pp3On").checked });
-      $("pp3S").onchange = () => set(A, "3D path shape", { shape: $("pp3S").value, on: true });
-      for (const [id, k] of [["pp3T", "turn"], ["pp3I", "tilt"], ["pp3L", "lens"], ["pp3W", "wrap"], ["pp3N", "turns"], ["pp3H", "height"], ["pp3R", "radius"], ["pp3F", "fade"]]) if ($(id)) $(id).onchange = () => set(A, "3D path", { [k]: +$(id).value });
-      $("pp3B").onchange = () => set(A, "3D path back", { back: $("pp3B").value });
-      $("pp3Edit").onclick = () => editStart(A);
-      $("pp3Oth").onchange = () => setOthers($("pp3Oth").checked);
-      if ($("pp3U")) $("pp3U").onchange = () => set(A, "3D path: letters stand up", { stand: $("pp3U").checked });
+      const q = (id) => d.querySelector("#" + id);
+      q("pp3On").onchange = () => set(A, q("pp3On").checked ? "3D path on" : "3D path off", { on: q("pp3On").checked });
+      q("pp3S").onchange = () => set(A, "3D path shape", { shape: q("pp3S").value, on: true });
+      for (const [id, k] of [["pp3T", "turn"], ["pp3I", "tilt"], ["pp3L", "lens"], ["pp3W", "wrap"], ["pp3N", "turns"], ["pp3H", "height"], ["pp3R", "radius"], ["pp3F", "fade"]]) if (q(id)) q(id).onchange = () => set(A, "3D path", { [k]: +q(id).value });
+      q("pp3B").onchange = () => set(A, "3D path back", { back: q("pp3B").value });
+      q("pp3Edit").onclick = () => editStart(A);
+      q("pp3Oth").onchange = () => setOthers(q("pp3Oth").checked);
+      if (q("pp3U")) q("pp3U").onchange = () => set(A, "3D path: " + what + " stand up", { stand: q("pp3U").checked });
+      return d;
+    }
+    E.ui.propsExtra = (E.ui.propsExtra || []).concat([(A, box) => {
+      // a text round a circle has no ↝ On the path section: its 3D path stands on its own (the others are in On the path)
+      if (isText(A) && A.text.path.kind === "circle") { const d = section(A); if (d) box.appendChild(d); }
     }]);
     /* ---- 3.71.0 / 3.73.0: 🧊 ORBIT - the picture becomes the path's 3D view (Tim: "just have 1 viewport, the rotatable view
        cube will quickly select a view when clicked, add a checkbox to properties to other visible layers so the path can be
@@ -277,10 +314,10 @@
     const tView = (t) => Object.assign({}, t, { path: Object.assign({}, t.path, { d3: Object.assign(clean(t.path.d3), { on: true, turn: ed.view.turn, tilt: ed.view.tilt }) }) });
     function editStart(A) {
       A = A || E.layer();
-      if (!onPath(A)) return say("🧊 pick a text on a path first");
+      if (!onPath(A)) return say("🧊 pick a text or a layer on a path first");
       if (ed) editStop();
-      if (!clean(A.text.path.d3).on) set(A, "3D path on", { on: true });
-      const o = clean(A.text.path.d3);
+      if (!d3Of(A).on) set(A, "3D path on", { on: true });
+      const o = d3Of(A);
       ed = { A: A.id, prevTool: S.tool, drag: null, view: { turn: o.turn, tilt: o.tilt }, vis: A.visible !== false };
       A.visible = false; E.renderSoon();                       // the view draws it (see the overlay) - put back on leaving
       if (E.setTool) E.setTool("path3d");
@@ -292,7 +329,7 @@
       if (E.setTool && S.tool === "path3d") E.setTool(e.prevTool && e.prevTool !== "path3d" ? e.prevTool : "move");
       if (E.ui.props) E.ui.props(); E.renderSoon(); E.drawOverlay();
     }
-    const handlesOf = (A) => { const TX = root.PCText; return A && TX && TX.polyOf && ed ? handles(tView(A.text), TX.polyOf(A.text)) : []; };
+    const handlesOf = (A) => { const TX = root.PCText, vt = vtOf(A); return vt && TX && TX.polyOf && ed ? handles(tView(vt), TX.polyOf(vt)) : []; };
     /** the view cube: its faces seen through the view, in picture px (top right of the picture) */
     function cubeFaces() {
       const z = S.zoom || 1, size = 46 / z, cx = S.w - 70 / z, cy = 70 / z, o = { turn: ed.view.turn, tilt: ed.view.tilt };
@@ -324,21 +361,24 @@
         q("p3Done").onclick = () => editStop();
         q("p3View").onchange = () => { const v = VIEWS.find(([id]) => id === q("p3View").value); if (v) setView({ turn: v[2], tilt: v[3] }); };
         q("p3Others").onchange = () => setOthers(q("p3Others").checked);
-        q("p3Use").onclick = () => { const A = curA(); if (A) { set(A, "3D path: turned to the view", { turn: ed.view.turn, tilt: ed.view.tilt }); say("📷 the text is turned to this view"); } };
-        q("p3Flat").onclick = () => { const A = curA(); if (A) set(A, "3D path: flat", { z: [] }); E.drawOverlay(); };
+        q("p3Use").onclick = () => { const A = curA(); if (A) { set(A, "3D path: turned to the view", { turn: ed.view.turn, tilt: ed.view.tilt }); L_hidden(A); say("📷 " + (isText(A) ? "the text" : "the pattern") + " is turned to this view"); } };
+        q("p3Flat").onclick = () => { const A = curA(); if (A) { set(A, "3D path: flat", { z: [] }); L_hidden(A); } E.drawOverlay(); };
       },
       down(e, x, y) {
         const A = curA(); if (!A) { editStop(); return false; }
         const hitFace = cubeFaces().reverse().find((f) => f.facing && inPoly(f.pts, x, y));
         if (hitFace) { ed.drag = { kind: "cube", face: hitFace.id, x0: e.clientX, y0: e.clientY, view: Object.assign({}, ed.view), moved: false }; return true; }
-        const r = 10 / (S.zoom || 1), h = A.text.path.kind === "curve" ? handlesOf(A).find((k) => Math.hypot(k.x - x, k.y - y) <= r) : null;
-        if (h) { const o = clean(A.text.path.d3); ed.drag = { kind: e.altKey ? "z" : "move", i: h.i, x0: e.clientX, y0: e.clientY, z0: h.z, pts0: A.text.path.pts.map((p) => p.slice()), zs0: o.z.slice(), n: A.text.path.pts.length, flat: o.shape === "tilt" }; return true; }
+        const vt = vtOf(A), r = 10 / (S.zoom || 1), h = vt && vt.path.kind === "curve" ? handlesOf(A).find((k) => Math.hypot(k.x - x, k.y - y) <= r) : null;
+        // a layer on a path: its nodes are the path's own (shared) - dragging one sets its DEPTH (move the path with the Pen)
+        if (h) { const o = d3Of(A); ed.drag = { kind: e.altKey || !isText(A) ? "z" : "move", i: h.i, x0: e.clientX, y0: e.clientY, z0: h.z, pts0: vt.path.pts.map((p) => p.slice()), zs0: o.z.slice(), n: vt.path.pts.length, flat: o.shape === "tilt" }; return true; }
         ed.drag = { kind: "orbit", x0: e.clientX, y0: e.clientY, view: Object.assign({}, ed.view) };
         return true;
       },
       /** 3.75.0: a DOUBLE-CLICK on the path adds a node there (the shape kept) */
       dblclick(e, x, y) {
-        const A = curA(), TX = root.PCText; if (!A || !TX || A.text.path.kind !== "curve") return;
+        const A = curA(), TX = root.PCText; if (!A || !TX) return;
+        if (!isText(A)) { say("🧊 a layer on a path uses the path's own nodes - add one with the Pen (on the path itself)"); return; }
+        if (A.text.path.kind !== "curve") return;
         const hit = segHit(tView(A.text), TX.polyOf(tView(A.text)), x, y);
         if (!hit || hit.d > 10 / (S.zoom || 1)) { say("🧊 double-click ON the path to add a node"); return; }
         let k = -1; E.setLayer(A, "3D path: a node added", (L) => { L.text.path.d3 = clean(L.text.path.d3); k = TX.insertNode(L.text.path, hit.seg, hit.u, hit.at); });
@@ -348,6 +388,10 @@
         const A = curA(), d = ed && ed.drag; if (!A || !d) return;
         const dx = (e.clientX - d.x0) / (S.zoom || 1), dy = (e.clientY - d.y0) / (S.zoom || 1);
         if (d.kind === "orbit" || d.kind === "cube") { if (d.kind === "cube" && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 3) d.moved = true; setView({ turn: d.view.turn + (e.clientX - d.x0) * 0.4, tilt: d.view.tilt + (e.clientY - d.y0) * 0.4 }); return; }
+        if (!isText(A)) {                     // a pattern: drawn again with the depth while dragging (one undo step when let go)
+          const z = d.zs0.slice(); while (z.length < d.n) z.push(0); z[d.i] = Math.round((d.z0 - dy * 1.5) * 10) / 10;
+          E.liveSet(A, (L) => { patDraw(L, Object.assign({}, L.repeat.o, { d3: Object.assign(clean(L.repeat.o.d3), { z }) })); }); L_hidden(A); return;
+        }
         E.liveSet(A, (L) => {
           const p = L.text.path, d3 = p.d3 = clean(p.d3), z = d.zs0.slice(); while (z.length < d.n) z.push(0);
           if (d.kind === "z") z[d.i] = Math.round((d.z0 - dy * 1.5) * 10) / 10;
@@ -360,6 +404,10 @@
         const d = ed && ed.drag; if (!d) return; ed.drag = null;
         if (d.kind === "cube") { if (!d.moved) { const v = VIEWS.find(([id]) => id === d.face); if (v) setView({ turn: v[2], tilt: v[3] }); } return; }
         if (d.kind === "orbit") { E.renderOptions(); return; }
+        const A = curA();
+        if (A && !isText(A)) {               // a pattern: the drag's last depths made one whole step (its pixels come back on undo too)
+          const z = clean(A.repeat.o.d3).z; if (E.cancelLive) E.cancelLive(); const B = curA(); if (B) patDraw(B, B.repeat.o); set(B || A, "3D path: a point's depth", { z }); L_hidden(curA()); E.drawOverlay(); return;
+        }
         E.commitLive(d.kind === "z" ? "3D path: a point's depth" : "3D path: a point moved"); L_hidden(curA()); E.drawOverlay();
       },
       key(e) { if (!ed) return false; if (e.key === "Escape" || e.key === "Enter") { editStop(); return true; } return false; },
@@ -370,8 +418,12 @@
       if (!ed || S.tool !== "path3d") return;
       const A = curA(); if (!A) return;
       if (!showOthers) { g.fillStyle = "#f2f2f2"; g.fillRect(0, 0, S.w, S.h); }
-      const TX = root.PCText, tv = tView(A.text);
-      if (TX && TX.draw) { g.save(); g.globalAlpha *= A.opacity == null ? 1 : A.opacity; TX.draw(g, tv); g.restore(); }
+      const TX = root.PCText;
+      if (isText(A)) { if (TX && TX.draw) { g.save(); g.globalAlpha *= A.opacity == null ? 1 : A.opacity; TX.draw(g, tView(A.text)); g.restore(); } }
+      else {                               // a pattern: drawn through the view (its own pose kept)
+        const src = srcOf(A), res = src ? E.repeat.render(src, A.repeat.path, Object.assign({}, A.repeat.o, { d3: Object.assign(d3Of(A), { on: true, turn: ed.view.turn, tilt: ed.view.tilt }) })) : null;
+        if (res && res.canvas) { g.save(); g.globalAlpha *= A.opacity == null ? 1 : A.opacity; g.drawImage(res.canvas, 0, 0); g.restore(); }
+      }
       // the points' handles (a dashed line to where each would be flat)
       for (const h of handlesOf(A)) {
         g.strokeStyle = "rgba(38,128,235,.6)"; g.lineWidth = px; g.setLineDash([3 * px, 3 * px]); g.beginPath(); g.moveTo(h.bx, h.by); g.lineTo(h.x, h.y); g.stroke(); g.setLineDash([]);
@@ -390,7 +442,7 @@
     E.ui.addCmd("path3d.orbit", "🧊 Orbit the Path…", "", () => editStart(E.layer()), { enabled: () => onPath(E.layer()) }, ["Layer", null]);
     E.ui.layerCtxItems = (E.ui.layerCtxItems || []).concat(["path3d.orbit"]);
     E.ui.stageCtxItems = (E.ui.stageCtxItems || []).concat(["path3d.orbit"]);
-    E.path3d = { clean, set: (A, patch) => set(A, "3D path", patch), edit: editStart, stop: editStop, handles: (A) => handlesOf(A || curA()), editing: () => !!ed,
+    E.path3d = { section, onPath, clean, set: (A, patch) => set(A, "3D path", patch), edit: editStart, stop: editStop, handles: (A) => handlesOf(A || curA()), editing: () => !!ed,
       view: () => (ed ? Object.assign({}, ed.view) : null), setView, cube: () => (ed ? cubeFaces() : []), showOthers: () => showOthers, setOthers };
   }
 

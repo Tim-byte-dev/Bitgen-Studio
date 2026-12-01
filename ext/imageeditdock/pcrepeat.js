@@ -33,7 +33,8 @@
       start: num(o.start, 0, 100, 0), end: num(o.end, 0, 100, 100), turn: num(o.turn, -360, 360, 0),
       cx: o.cx == null || o.cx === "" ? null : num(o.cx, -100000, 100000, 0), cy: o.cy == null || o.cy === "" ? null : num(o.cy, -100000, 100000, 0),
       radius: num(o.radius, 1, 100000, 150), angle0: num(o.angle0, -360, 360, 0), spread: num(o.spread, 1, 360, 360), turnCircle: o.turnCircle !== false,
-      scale0: num(o.scale0, 1, 1000, 100), scale1: num(o.scale1, 1, 1000, 100), hideSrc: o.hideSrc !== false, hidePath: o.hidePath !== false };
+      scale0: num(o.scale0, 1, 1000, 100), scale1: num(o.scale1, 1, 1000, 100), hideSrc: o.hideSrc !== false, hidePath: o.hidePath !== false,
+      d3: o.d3 && typeof o.d3 === "object" ? JSON.parse(JSON.stringify(o.d3)) : null };   // 3.76.0: the path's 3D (pcpath3d.js)
   }
   /** a polyline's length table: [[x, y], ...] -> {pts, len (cumulative), total} */
   function polyLen(pts) {
@@ -50,6 +51,13 @@
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m] <= q) lo = m; else hi = m; }
     const seg = L[hi] - L[lo] || 1, t = (q - L[lo]) / seg;
     return { x: P[lo][0] + (P[hi][0] - P[lo][0]) * t, y: P[lo][1] + (P[hi][1] - P[lo][1]) * t, a: Math.atan2(P[hi][1] - P[lo][1], P[hi][0] - P[lo][0]) };
+  }
+  /** 3.76.0: where the copies go along ONE path, as fractions 0..1 of it (along()'s rule: a closed path the whole way round
+   *  = n even steps) */
+  function fracsOf(o, closed) {
+    const n = o.count, a = Math.min(o.start, o.end) / 100, b = Math.max(o.start, o.end) / 100, whole = !!closed && a <= 0 && b >= 1, out = [];
+    for (let i = 0; i < n; i++) out.push(n === 1 ? a : whole ? a + (b - a) * i / n : a + (b - a) * i / (n - 1));
+    return out;
   }
   const scaleAt = (o, i, n) => (n <= 1 ? o.scale0 : o.scale0 + (o.scale1 - o.scale0) * i / (n - 1)) / 100;
   /** copies along the path(s): polys = [{pts, closed}] (one after another, as one long path) -> [{x, y, rot, s}] */
@@ -111,7 +119,7 @@
     if (o.type === "circle") return circlePlaces(o, o.cx == null ? W / 2 : o.cx, o.cy == null ? H / 2 : o.cy);
     return along(polys, o);
   }
-  const pure = { TYPES, clean, polyLen, pointOn, along, project, gridPlaces, circlePlaces, places, scaleAt };
+  const pure = { fracsOf, TYPES, clean, polyLen, pointOn, along, project, gridPlaces, circlePlaces, places, scaleAt };
 
   /* ================================ the editor ================================ */
   function install(E) {
@@ -166,6 +174,25 @@
       const st = stamp(src); if (!st) return { error: "the shape layer is empty" };
       let polys = [];
       if (o.type === "path" || o.type === "topath") { polys = polysOf(pathOf(pathRef)); if (!polys.length) return { error: "pick a path first - the Pen's path, a saved path, or a shape layer drawn as a line / curve" }; }
+      const P3 = root.PCPath3D, TX = root.PCText;
+      if ((o.type === "path" || o.type === "topath") && o.d3 && P3 && TX && P3.clean(o.d3).on) {
+        // 3.76.0: the PATH IN 3D (Tim: "3d path will be able to take shapes, layers, images"): its first sub-path's own nodes
+        // turned / tilted / wrapped / seen in perspective like a text's; each copy at its place, sized by its distance, the
+        // far ones first, faded / its back as the 3D settings say; To path - turned with it, Path - upright
+        const vt = P3.vtOfPath(pathOf(pathRef), o.d3), poly = vt ? TX.polyOf(vt) : null;
+        if (poly && poly.length >= 2) {
+          const fr = fracsOf(o, vt.path.closed), r3 = P3.places(vt, poly, fr.map(() => st.w), { fracs: fr, closed: vt.path.closed, size: st.h, offset: 0, align: "left" });
+          const c = E.newCanvas(S.w, S.h), g = c.getContext("2d"); g.imageSmoothingQuality = "high";
+          const list = r3.places.map((p, i) => Object.assign(p, { s: scaleAt(o, i, fr.length) })).sort((a, b) => a.z - b.z);
+          for (const p of list) {
+            if (!p.on || p.alpha <= 0.01) continue;
+            g.save(); g.globalAlpha = p.alpha; g.translate(p.x, p.y);
+            if (o.type === "topath") g.transform(p.m[0], p.m[1], p.m[2], p.m[3], 0, 0); else g.scale(p.k, p.k);
+            g.rotate(o.turn * Math.PI / 180); g.scale(p.s, p.s); g.drawImage(st.c, -st.w / 2, -st.h / 2); g.restore();
+          }
+          return { canvas: c, n: list.length, places: list.map((p) => ({ x: p.x, y: p.y, rot: p.a, s: p.s * p.k })), d3: true };
+        }
+      }
       const pl = places(o, polys, st, S.w, S.h), c = E.newCanvas(S.w, S.h), g = c.getContext("2d");
       g.imageSmoothingQuality = "high";
       for (const p of pl) { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(p.s, p.s); g.drawImage(st.c, -st.w / 2, -st.h / 2); g.restore(); }
@@ -176,7 +203,10 @@
       o = clean(o);
       const r = render(src, pathRef, o); if (r.error) { say("🔁 " + r.error); return null; }
       let L = pat;
-      E.structOp(pat ? "🔁 pattern changed" : "🔁 pattern", () => {
+      // 3.76.0: a pattern CHANGED is a whole-document step (its pixels and its settings come back on undo - a structure
+      // step kept neither); the view kept
+      const view = { zoom: S.zoom, panX: S.panX, panY: S.panY, userView: S.userView };
+      (pat && E.docOp ? E.docOp : E.structOp)(pat ? "🔁 pattern changed" : "🔁 pattern", () => {
         if (!L) {
           L = E.makeLayer(("🔁 Pattern of " + src.name).slice(0, 60), S.w, S.h);
           S.layers = D.insert(S.layers, L, src.id, false);
@@ -187,6 +217,7 @@
         if (o.hidePath && pathRef && pathRef.k === "shape" && (o.type === "path" || o.type === "topath")) { const P = byId(pathRef.id); if (P && P !== src) P.visible = false; }
         S.active = S.layers.indexOf(L);
       });
+      if (pat && E.docOp) { Object.assign(S, view); if (E.applyView) E.applyView(); }
       E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel();
       say(`🔁 ${r.n} copies of ${src.name}`);
       return L;
@@ -227,7 +258,7 @@
         return clean({ type: v("paType").value, count: v("paCount").value, cols: v("paCols").value, rows: v("paRows").value, gapX: v("paGx").value, gapY: v("paGy").value,
           start: v("paStart").value, end: v("paEnd").value, turn: v("paTurn").value, cx: v("paCx").value, cy: v("paCy").value, radius: v("paRad").value,
           angle0: v("paA0").value, spread: v("paSpread").value, turnCircle: v("paTurnC").checked, scale0: v("paS0").value, scale1: v("paS1").value,
-          hideSrc: v("paHideSrc").checked, hidePath: v("paHidePath").checked }); };
+          hideSrc: v("paHideSrc").checked, hidePath: v("paHidePath").checked, d3: pat && pat.repeat && pat.repeat.o ? pat.repeat.o.d3 : null }); };   // 3.76.0: the 3D kept
       const refOf = (d) => { const k = d.querySelector("#paPath").value, p = paths.find((x) => x.key === k); return p ? p.ref : null; };
       const srcOf = (d) => byId(+d.querySelector("#paSrc").value) || byId(d.querySelector("#paSrc").value) || src0;
       E.ui.dialog("🔁 Pattern", html, (d) => {

@@ -139,6 +139,7 @@
             + E.ui.slider("ppOpTw", "Twist", p.twist || 0, -720, 720, 1, "°", "3.75.0: the letters turned round the path's direction - 0 at the first letter, this much at the last (double-click = 0)") : "")
           + (TX().bezOk && TX().bezOk(p) ? `<div class="kxrow" style="color:var(--pc-dim);font-size:11px">${p.pts.length} nodes from the path - 🧊 Orbit: double-click the path to add one</div>` : "");
         box.appendChild(row);
+        { const d3 = E.path3d && E.path3d.section ? E.path3d.section(A) : null; if (d3) row.appendChild(d3); }   // 3.76.0: the path's 🧊 3D - a path property
         if (E.ui.bindSlider) { E.ui.bindSlider(A, "ppOpAn", "path text: angle", (x, v) => { x.text.path.angle = v; }); E.ui.bindSlider(A, "ppOpTw", "path text: twist", (x, v) => { x.text.path.twist = v; }); }
         const apply = () => E.setLayer(A, "↝ text on the path", (x) => {
           const t = x.text.path; t.offset = Math.max(-100, Math.min(100, +$("ppOpA").value || 0));
@@ -161,6 +162,7 @@
             <span title="The first copy's size and the last one's">Size</span>${n("ppOpS0", o.scale0, 1, 1000)}<span>% →</span>${n("ppOpS1", o.scale1, 1, 1000)}<span>%</span></div>
           <div class="kxrow"><button class="ghost" id="ppOpAll" title="Every pattern setting (grid, circle, the path …)">⚙ All settings…</button></div>`;
         box.appendChild(row);
+        if (along) { const d3 = E.path3d && E.path3d.section ? E.path3d.section(A) : null; if (d3) row.appendChild(d3); }   // 3.76.0: the path's 🧊 3D - a layer, a shape, a picture on the path too
         const src = () => S.layers.find((l) => l.id === A.repeat.src);
         const apply = () => {
           const s0 = src(); if (!s0) return say("the pattern's original layer is gone");

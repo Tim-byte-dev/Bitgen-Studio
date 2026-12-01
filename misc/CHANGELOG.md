@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.76.0** — Image Editor: the 3D Path Is a Path Property (↝ On the Path) - Layers, Shapes and Pictures on a Path in 3D Too, Orbit With Node Depths; a Changed Pattern Undoes Its Pixels
 - **3.75.0** — Image Editor: Text on a Path - the Subtext Lined Up With the Main Text (Start / Middle / End, or a Position Slider), Angle and Twist Sliders for the Text and the Subtext, the Pen Path's Own Nodes, a Double-Click Adds a Node
 - **3.74.0** — Image Editor: Variables and Data Sets - a Layer's Visibility, Text and Picture From a Table, Each Data Set Shown or Exported as PNG / JPEG / One PDF; the Scripts Panel Stays Open Over the Canvas
 - **3.73.0** — Image Editor: Orbit the 3D Path - One 3D View with a Clickable View Cube, Points Moved in the Plane You Look At, the Other Layers Shown or Hidden, Right-Click ▸ Orbit
