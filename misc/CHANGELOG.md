@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.87.0** — Image Editor: Vanishing Point About Twice as Fast on Big Pictures (Only the Painted Box Read and Written, the Source Kept, One Redraw a Frame)
 - **3.86.0** — Image Editor: Vanishing Point - the Move Tool Stays in the Grid (✋ Move), No Layer Boxes There, Handles Only (Size, Stretch, Move, Turn), Double-Click a Text = Its Words
 - **3.85.0** — Image Editor: Vanishing Point - a Torn-Off Plane at an Exact Angle (the Camera From Its Parent), Size / Turn Handles on a Placed Picture, 📏 Measure With a Scale, ▦ Grid → Layer
 - **3.84.0** — Image Editor: a Path Shown as Its Text Sees It (in 3D Too), Its Nodes Dragged and Added on the Canvas in 3D, the View Cube, Double-Click = 🧊 Orbit

@@ -72,6 +72,10 @@
  * (itemHandles, round the folds): corners = size, the edges' middles = stretch one way (it.sx / it.sy - itemPlanePt,
  * itemST), the middle = move, the round one = turn; pchandles.js / pcselhl.js draw no layer box while it is open; a
  * double-click on a text on the grid = its words (editWords). Pure (Node: scripts/test-ie38600.js).
+ * 3.87.0 (release 4 - speed): a stroke reads / writes only the box it paints (foldStampDab dbox; was the whole picture each
+ * move); the flattened source kept while the document is unchanged (sourcePixels - docKey: layers' ver, visibility,
+ * opacity, blend, masks); the overlay redrawn once a frame (changed - requestAnimationFrame) and, with nothing placed, the
+ * stamp layer drawn straight on. scripts/bench-vp-stamp.js: a 30-move stroke on 4000 x 3000 - 2.86 s -> 1.23 s (cached).
  */
 (function (root) {
   "use strict";
@@ -361,7 +365,7 @@
     const b = rectBox(pcs, { u: c[0] - R, v: c[1] - R, w: 2 * R, h: 2 * R }, w, h); if (!b) return null;
     for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) {
       const P = homeOfPic(pcs, x + 0.5, y + 0.5); if (!P) continue;
-      const d = Math.hypot(P[0] - c[0], P[1] - c[1]) / R; if (d < 1) fn(y * w + x, d, P);
+      const d = Math.hypot(P[0] - c[0], P[1] - c[1]) / R; if (d < 1) fn(y * w + x, d, P, x, y);
     }
     return b;
   }
@@ -370,10 +374,12 @@
    *  the copy ALONE (a ring 1.3 R wide - the solve reads the copy's own gradients to the edge) and the weights (max) -> box */
   function foldStampDab(dst, src, w, h, o) {
     const R = Math.max(1, +o.R || 1), ring = o.pure ? 1.3 : 1, op = Math.max(0, Math.min(1, o.opacity == null ? 1 : +o.opacity)), hard = o.hardness == null ? 0.5 : +o.hardness;
-    return eachInDab(o.pcs, o.c, R * ring, w, h, (i, d, P) => {
+    const db = o.dbox || null;            // 3.87.0: dst only the box of the picture being painted ({x0, y0, w}) - not the whole picture
+    return eachInDab(o.pcs, o.c, R * ring, w, h, (i, d, P, x, y) => {
+      if (db && (x < db.x0 || y < db.y0 || x >= db.x0 + db.w || y >= db.y0 + db.h)) return;
       const sp = picOfHome(o.sPcs, [o.aS[0] + P[0] - o.aD[0], o.aS[1] + P[1] - o.aD[1]]), s = sp && bilinear(src, w, h, sp[0], sp[1]); if (!s) return;
-      const j = i * 4;
-      if (o.pure) for (let k = 0; k < 4; k++) o.pure[j + k] = Math.round(s[k]);
+      const j0 = i * 4, j = db ? ((y - db.y0) * db.w + (x - db.x0)) * 4 : j0;
+      if (o.pure) for (let k = 0; k < 4; k++) o.pure[j0 + k] = Math.round(s[k]);
       const wt = falloff(d * ring, hard) * op; if (wt <= 0) return;
       if (o.mask) o.mask[i] = Math.max(o.mask[i], Math.round(wt * 255));
       const sa = (s[3] / 255) * wt, da = dst[j + 3] / 255, oa = sa + da * (1 - sa); if (oa <= 0) return;
@@ -546,7 +552,9 @@
       }
       v.view = R; v.dirty = false; return R;
     }
-    const changed = () => { if (V) { V.dirty = true; E.drawOverlay(); } };
+    // 3.87.0: the overlay drawn again once a frame at most (a stroke's moves no longer each redraw the whole picture)
+    let drawSoon = false;
+    const changed = () => { if (!V) return; V.dirty = true; if (drawSoon) return; drawSoon = true; const go = () => { drawSoon = false; E.drawOverlay(); }; if (root.requestAnimationFrame) root.requestAnimationFrame(go); else setTimeout(go, 16); };
     /** the planes joined to p (through shared edges, any number of folds) with p's coordinates carried onto each:
      *  [{plane, f}] - p itself first (f = as it is) */
     function reach(p) {
@@ -584,7 +592,7 @@
     E.overlayHooks.push((g, px, cursor) => {
       if (!V) return;
       syncItems();
-      g.drawImage(render(), 0, 0);
+      g.drawImage(V.items.length ? render() : V.stamp, 0, 0);     // 3.87.0: nothing placed - the stamp layer straight on (no full-size compose)
       for (const p of planes()) {
         const pl = plOf(p), on = p.id === V.sel, col = pl ? (on ? "rgba(38,128,235,1)" : "rgba(38,128,235,.6)") : "rgba(230,40,40,.95)";
         g.strokeStyle = col; g.lineWidth = (on ? 1.2 : 0.8) * px;
@@ -643,7 +651,14 @@
     });
 
     /* ---- stamping */
+    /** 3.87.0: the flattened picture kept while nothing in the document changed (a stroke no longer flattens it again) */
+    let srcCache = null;
+    const docKey = () => (V.opts.sample || "all") + "|" + (V.target || "") + "|" + S.w + "x" + S.h + "|" + S.layers.map((l) => [l.id, l.ver || 0, l.visible !== false ? 1 : 0, l.opacity == null ? 1 : l.opacity, l.blend || "", l.canvas ? l.canvas.width : 0, (l.mask && l.mask.ver) || 0].join(":")).join(",") + "|" + (V.hidden || []).map((h) => h.id).join(",");
     function sourcePixels() {
+      const key = docKey(); if (srcCache && srcCache.key === key) return srcCache.data;
+      const data = sourcePixels0(); srcCache = { key, data }; return data;
+    }
+    function sourcePixels0() {
       if (V.opts.sample === "layer") { const L = targetL() || E.layer(); if (L && L.canvas && L.canvas.width === S.w && L.canvas.height === S.h) return L.canvas.getContext("2d").getImageData(0, 0, S.w, S.h).data; }
       // 3.79.0: a layer shown on the grid is hidden meanwhile - it still counts as what is there to copy
       const back = (V.hidden || []).map((h) => S.layers.find((l) => l.id === h.id)).filter(Boolean).map((L) => [L, L.visible]); back.forEach(([L]) => { L.visible = true; });
@@ -670,12 +685,14 @@
       const steps = st.last ? Math.max(1, Math.ceil(Math.hypot(c[0] - st.last[0], c[1] - st.last[1]) / (R * 0.25))) : 1, from = st.last || c;
       const g = V.stamp.getContext("2d");
       if (st.kind === "stamp") {
-        const dd = g.getImageData(0, 0, w, h);
-        for (let k = 1; k <= steps; k++) {
-          const t = k / steps, cc = [from[0] + (c[0] - from[0]) * t, from[1] + (c[1] - from[1]) * t];
-          st.box = union(st.box, foldStampDab(dd.data, V.src, w, h, { pcs: st.pcs, sPcs: st.sPcs, c: cc, aD: st.at, aS: V.srcPt.at, R, hardness: o.hard / 100, opacity: o.opacity / 100, pure: st.pure, mask: st.mask }));
+        // 3.87.0: only the box this move paints is read and written back (was the whole picture each move)
+        const ring = st.pure ? 1.3 : 1, cs = []; let bx = null;
+        for (let k = 1; k <= steps; k++) { const t = k / steps, cc = [from[0] + (c[0] - from[0]) * t, from[1] + (c[1] - from[1]) * t]; cs.push(cc); bx = union(bx, rectBox(st.pcs, { u: cc[0] - R * ring, v: cc[1] - R * ring, w: 2 * R * ring, h: 2 * R * ring }, w, h)); }
+        if (bx && bx.x1 > bx.x0 && bx.y1 > bx.y0) {
+          const db = { x0: bx.x0, y0: bx.y0, w: bx.x1 - bx.x0, h: bx.y1 - bx.y0 }, dd = g.getImageData(db.x0, db.y0, db.w, db.h);
+          for (const cc of cs) st.box = union(st.box, foldStampDab(dd.data, V.src, w, h, { pcs: st.pcs, sPcs: st.sPcs, c: cc, aD: st.at, aS: V.srcPt.at, R, hardness: o.hard / 100, opacity: o.opacity / 100, pure: st.pure, mask: st.mask, dbox: db }));
+          g.putImageData(dd, db.x0, db.y0);
         }
-        g.putImageData(dd, 0, 0);
       } else {
         let bb = null;
         for (let k = 1; k <= steps; k++) { const t = k / steps, cc = [from[0] + (c[0] - from[0]) * t, from[1] + (c[1] - from[1]) * t]; bb = union(bb, maskDab(st.mask, w, h, { pcs: st.pcs, c: cc, R, hardness: o.hard / 100 })); }
@@ -1214,7 +1231,7 @@
       say(`⤓ extracted ${pcs.length > 1 ? pcs.length + " joined planes, unfolded" : "the plane"} flat - ${ex.W} × ${ex.H} px${k < 1 ? ` (shown at ${Math.round(k * 100)} %)` : ""} on a new layer "${N ? N.name : ""}"`);
       return { layer: N, W: ex.W, H: ex.H, planes: pcs.length };
     }
-    E.vanish = { extract: (at) => extract(at), syncItems: () => syncItems(), enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf, curve, reach: (p) => reach(p), addPreset, onItemPlane: (it, x, y) => onItemPlane(it, x, y), tearTo: (p, d, l) => tearTo(p, d, l), gridToLayer: () => gridToLayer(), measures: () => (V ? V.measures || [] : []), mqRun: (f) => mqRun(f), pieces: (id) => pcsOf(id) };
+    E.vanish = { extract: (at) => extract(at), syncItems: () => syncItems(), enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf, curve, reach: (p) => reach(p), addPreset, onItemPlane: (it, x, y) => onItemPlane(it, x, y), srcCached: () => !!srcCache, tearTo: (p, d, l) => tearTo(p, d, l), gridToLayer: () => gridToLayer(), measures: () => (V ? V.measures || [] : []), mqRun: (f) => mqRun(f), pieces: (id) => pcsOf(id) };
   }
 
   const api = Object.assign({ install }, pure);

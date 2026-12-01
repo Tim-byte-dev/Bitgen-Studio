@@ -11012,6 +11012,12 @@ of a box) as **planes**; whatever you then place or clone on a plane follows its
   edge ◆ still tears off a plane). Delete (in 🖼 Place) takes it off and shows the layer as it was. The photo itself (a
   layer opaque in all four corners) is not put on the grid - the planes are drawn on it.
 
+### Faster on big pictures (3.87.0)
+
+- Stamping, brushing and moving in Vanishing Point are about twice as fast on big pictures: each move only reads and
+  writes the part of the picture it paints, the picture is not flattened again for every stroke while nothing else
+  changed, and the screen is redrawn at most once a frame.
+
 ### ✋ Move inside the grid, handles only (3.86.0)
 
 - With Vanishing Point open, picking the **Move tool** (its button or V) keeps you in the grid: **✋ Move** - drag a layer
