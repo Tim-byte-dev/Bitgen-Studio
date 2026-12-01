@@ -54,6 +54,8 @@ all the way round, back on a new layer. Round 3 is done; Round 4 (automation) is
 spiral; perspective; letters lying or standing; the back faded / hidden). Beyond Photoshop.
 **Update (3.71.0):** the 3D path finished - a curve's points dragged nearer / further on the canvas, the view turned by
 dragging. **Update (3.72.0):** Round 4 begun - item 14 Scripts (File ▸ 📜 Scripts: a panel + the `bg` API).
+**Update (3.73.0):** (Tim's ask) the 3D path's orbit view - right-click ▸ 🧊 Orbit the Path: one view, a clickable view
+cube, points moved in the plane you look at, the other layers shown or hidden.
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.

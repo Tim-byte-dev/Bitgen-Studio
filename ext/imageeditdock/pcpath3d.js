@@ -19,6 +19,12 @@
  * 3.71.0 (Tim: "finish the 3d path"): z [per control point, px towards you] - a curve with the Flat shape bends into depth
  * (catmull3 / depthPoly); ✋ Shape it on the canvas = the tool "path3d": drag a point's handle up / down (nearer / further),
  * drag anywhere else to turn the view (Turn / Tilt); one undo step per drag (liveSet / commitLive); ⟲ Flat; Enter / Esc.
+ * 3.73.0 (Tim: "just have 1 viewport, the rotatable view cube will quickly select a view when clicked, add a checkbox ... so
+ * the path can be isolated or shown in the composition ... right click ... with orbit in context menu"): the tool is now an
+ * ORBIT view - ed.view {turn, tilt} is the camera only (the text's own d3 pose kept); the layer is hidden and the overlay
+ * draws tView(text); the view cube (cubeFaces, top right) - a click on a face = that view, a drag orbits; a point drag
+ * moves it in the view plane (unview), Alt = depth; showOthers (localStorage ie.path3d.others) off = a plain ground;
+ * 📷 Use this view = d3 turn / tilt; right-click ▸ 🧊 Orbit the Path (path3d.orbit, Layer menu + both context menus).
  * Properties ▸ 🧊 3D path (a text on a path picked): ☐ 3D, Shape, Turn, Tilt, Lens, Wrap / Turns / Height / Radius, Back,
  * Fade far side - one undo step each.
  * Pure (Node: scripts/test-ie37000.js): clean, curve3d, rotate, project, places, SHAPES, BACKS.
@@ -188,7 +194,7 @@
         <div class="kxrow"><span>Turn</span>${num("pp3T", o.turn, -180, 180, 50, "Turn round the upright axis (°)")}<span>Tilt</span>${num("pp3I", o.tilt, -180, 180, 50, "Tilt - the top away from you (°)")}<span>Lens</span>${num("pp3L", o.lens, 0, 120, 44, "The lens angle (°): 0 = no perspective, more = stronger")}</div>
         ${more ? `<div class="kxrow">${more}</div>` : ""}
         ${o.shape === "tilt" ? `<div class="kxrow"><label title="The letters stand up on the path (a crown, an orbit) instead of lying on it (writing round a plate)"><input type="checkbox" id="pp3U"${o.stand ? " checked" : ""}> Letters stand up</label></div>` : ""}
-        <div class="kxrow"><button class="ghost" id="pp3Edit" title="On the canvas: drag a curve's points nearer / further (Flat shape), drag elsewhere to turn the view">✋ Shape it on the canvas</button>${o.z.some((v) => v) ? `<span style="color:var(--pc-dim)">${o.z.filter((v) => v).length} point(s) in depth</span>` : ""}</div>
+        <div class="kxrow"><button class="ghost" id="pp3Edit" title="The picture becomes the path's 3D view: orbit it, a view cube for Front / Top / Left …, move its points (also: right-click ▸ 🧊 Orbit the Path)">🧊 Orbit / shape it</button><label title="While orbiting: the other layers behind the path - off = the path alone"><input type="checkbox" id="pp3Oth"${showOthers ? " checked" : ""}> Show the other layers</label>${o.z.some((v) => v) ? `<span style="color:var(--pc-dim)">${o.z.filter((v) => v).length} point(s) in depth</span>` : ""}</div>
         <div class="kxrow"><span>Back</span><select id="pp3B" title="The letters whose face turns away from you">${BACKS.map(([v, l]) => `<option value="${v}"${v === o.back ? " selected" : ""}>${l}</option>`).join("")}</select>
           <span title="The far side dimmer">Fade far side</span>${num("pp3F", o.fade, 0, 100, 44, "Fade (%)")}<span>%</span></div>`;
       box.appendChild(d);
@@ -198,56 +204,135 @@
       for (const [id, k] of [["pp3T", "turn"], ["pp3I", "tilt"], ["pp3L", "lens"], ["pp3W", "wrap"], ["pp3N", "turns"], ["pp3H", "height"], ["pp3R", "radius"], ["pp3F", "fade"]]) if ($(id)) $(id).onchange = () => set(A, "3D path", { [k]: +$(id).value });
       $("pp3B").onchange = () => set(A, "3D path back", { back: $("pp3B").value });
       $("pp3Edit").onclick = () => editStart(A);
+      $("pp3Oth").onchange = () => setOthers($("pp3Oth").checked);
       if ($("pp3U")) $("pp3U").onchange = () => set(A, "3D path: letters stand up", { stand: $("pp3U").checked });
     }]);
-    /* ---- 3.71.0: ✋ on the canvas - drag a curve's points nearer / further, drag elsewhere to turn the view */
+    /* ---- 3.71.0 / 3.73.0: 🧊 ORBIT - the picture becomes the path's 3D view (Tim: "just have 1 viewport, the rotatable view
+       cube will quickly select a view when clicked, add a checkbox to properties to other visible layers so the path can be
+       isolated or shown in the composition. and user can right click when a path is selected with orbit in context menu").
+       The VIEW (its own Turn / Tilt) is only a way of looking: the text's pose in the picture changes only with 📷 Use this
+       view. Drag a point's handle = move it in the plane you look at (the Sketcher's way; Alt+drag = nearer / further);
+       drag elsewhere or on the cube = orbit; click a cube face = that view. Show the other layers (Properties ▸ 🧊 3D path
+       and the bar): off = the path alone on a plain ground. */
     const S = E.S, say = (x) => (E.say ? E.say(x) : null);
-    let ed = null;                       // {A, prevTool, drag}
+    let ed = null;                       // {A, prevTool, drag, view {turn, tilt}, vis}
+    let showOthers = true;
+    try { const v = root.localStorage && root.localStorage.getItem("ie.path3d.others"); if (v === "0") showOthers = false; } catch (e) { /* fine */ }
+    const setOthers = (on) => { showOthers = !!on; try { root.localStorage.setItem("ie.path3d.others", on ? "1" : "0"); } catch (e) { /* fine */ } E.drawOverlay(); };
     const curA = () => (ed ? E.S.layers.find((l) => l.id === ed.A) : null);
+    const VIEWS = [["front", "Front", 0, 0], ["back", "Back", 180, 0], ["left", "Left", 90, 0], ["right", "Right", -90, 0], ["top", "Top", 0, -90], ["bottom", "Bottom", 0, 90]];
+    const viewName = (v) => (VIEWS.find(([, , t, i]) => Math.abs(t - v.turn) < 0.5 && Math.abs(i - v.tilt) < 0.5) || [""])[0];
+    /** the text as the view sees it (the view's Turn / Tilt instead of its own pose) */
+    const tView = (t) => Object.assign({}, t, { path: Object.assign({}, t.path, { d3: Object.assign(clean(t.path.d3), { on: true, turn: ed.view.turn, tilt: ed.view.tilt }) }) });
     function editStart(A) {
+      A = A || E.layer();
       if (!onPath(A)) return say("🧊 pick a text on a path first");
+      if (ed) editStop();
       if (!clean(A.text.path.d3).on) set(A, "3D path on", { on: true });
-      ed = { A: A.id, prevTool: S.tool, drag: null }; if (E.setTool) E.setTool("path3d");
-      say(A.text.path.kind === "curve" && clean(A.text.path.d3).shape === "tilt" ? "🧊 drag a point up = nearer, down = further · drag anywhere else to turn the view · Enter / Esc when done" : "🧊 drag to turn the view (point depths are for a curve with the Flat shape) · Enter / Esc when done");
+      const o = clean(A.text.path.d3);
+      ed = { A: A.id, prevTool: S.tool, drag: null, view: { turn: o.turn, tilt: o.tilt }, vis: A.visible !== false };
+      A.visible = false; E.renderSoon();                       // the view draws it (see the overlay) - put back on leaving
+      if (E.setTool) E.setTool("path3d");
+      say("🧊 orbit: drag to turn the view, click a face of the cube for that view · drag a point to move it in the plane you see (Alt = nearer / further) · Enter / Esc when done");
     }
-    function editStop() { const e = ed; ed = null; if (e && E.setTool) E.setTool(e.prevTool && e.prevTool !== "path3d" ? e.prevTool : "move"); if (E.ui.props) E.ui.props(); E.drawOverlay(); }
-    const handlesOf = (A) => { const TX = root.PCText; return A && TX && TX.polyOf ? handles(A.text, TX.polyOf(A.text)) : []; };
+    function editStop() {
+      const e = ed; ed = null; if (!e) return;
+      const A = E.S.layers.find((l) => l.id === e.A); if (A) A.visible = e.vis;
+      if (E.setTool && S.tool === "path3d") E.setTool(e.prevTool && e.prevTool !== "path3d" ? e.prevTool : "move");
+      if (E.ui.props) E.ui.props(); E.renderSoon(); E.drawOverlay();
+    }
+    const handlesOf = (A) => { const TX = root.PCText; return A && TX && TX.polyOf && ed ? handles(tView(A.text), TX.polyOf(A.text)) : []; };
+    /** the view cube: its faces seen through the view, in picture px (top right of the picture) */
+    function cubeFaces() {
+      const z = S.zoom || 1, size = 46 / z, cx = S.w - 70 / z, cy = 70 / z, o = { turn: ed.view.turn, tilt: ed.view.tilt };
+      const F = [["FRONT", [0, 0, 1], "front"], ["BACK", [0, 0, -1], "back"], ["RIGHT", [1, 0, 0], "right"], ["LEFT", [-1, 0, 0], "left"], ["TOP", [0, -1, 0], "top"], ["BOTTOM", [0, 1, 0], "bottom"]];
+      return F.map(([label, nrm, id]) => {
+        const ax = nrm[0] ? [0, 0, 1] : [1, 0, 0], ay = nrm[1] ? [0, 0, 1] : [0, 1, 0];
+        const corner = (a, b) => rotate([nrm[0] + ax[0] * a + ay[0] * b, nrm[1] + ax[1] * a + ay[1] * b, nrm[2] + ax[2] * a + ay[2] * b], o);
+        const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const p = corner(a, b); return [cx + p[0] * size / 2, cy + p[1] * size / 2]; });
+        const n = rotate(nrm, o), c = rotate(nrm, o);
+        return { id, label, pts, depth: c[2], facing: n[2] > 0.02, cx: cx + c[0] * size / 2, cy: cy + c[1] * size / 2 };
+      }).sort((a, b) => a.depth - b.depth);
+    }
+    const inPoly = (pts, x, y) => { let s = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; const c = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]); s += c > 0 ? 1 : c < 0 ? -1 : 0; } return Math.abs(s) === pts.length; };
+    function setView(v) { if (!ed) return; ed.view = { turn: Math.max(-180, Math.min(180, v.turn)), tilt: Math.max(-180, Math.min(180, v.tilt)) }; E.renderOptions(); E.drawOverlay(); }
+    /** a screen move (picture px) as a move of the path's own 3D frame (the view undone) */
+    const unview = (d) => rotate(rotate(d, { turn: -ed.view.turn, tilt: 0 }), { turn: 0, tilt: -ed.view.tilt });
     E.tools.path3d = {
-      id: "path3d", name: "3D path", cursor: "grab",
-      options: () => `<b>🧊 3D path</b><span style="color:var(--pc-dim)">drag a point: up = nearer, down = further · drag elsewhere: turn the view</span><button class="ghost" id="p3Flat" title="Every point back to depth 0">⟲ Flat</button><span style="flex:1"></span><button class="ghost" id="p3Done" title="Enter / Esc">✔ Done</button>`,
+      id: "path3d", name: "Orbit", cursor: "grab",
+      options() {
+        if (!ed) return "";
+        const vn = viewName(ed.view);
+        return `<b>🧊 Orbit</b><select id="p3View" title="Look from">${VIEWS.map(([id, l]) => `<option value="${id}"${id === vn ? " selected" : ""}>${l}</option>`).join("")}<option value=""${vn ? "" : " selected"}>Custom</option></select>`
+          + `<label title="The other layers behind the path - off: the path alone"><input type="checkbox" id="p3Others"${showOthers ? " checked" : ""}> Show the other layers</label>`
+          + `<button class="ghost" id="p3Use" title="Turn the text in the picture to this view (one undo step)">📷 Use this view</button><button class="ghost" id="p3Flat" title="Every point back to depth 0">⟲ Flat</button>`
+          + `<span style="color:var(--pc-dim)">drag = orbit · a point = move it (Alt = depth)</span><span style="flex:1"></span><button class="ghost" id="p3Done" title="Enter / Esc">✔ Done</button>`;
+      },
       bindOptions(o) {
-        const q = (id) => o.querySelector("#" + id);
+        const q = (id) => o.querySelector("#" + id); if (!q("p3Done")) return;
         q("p3Done").onclick = () => editStop();
+        q("p3View").onchange = () => { const v = VIEWS.find(([id]) => id === q("p3View").value); if (v) setView({ turn: v[2], tilt: v[3] }); };
+        q("p3Others").onchange = () => setOthers(q("p3Others").checked);
+        q("p3Use").onclick = () => { const A = curA(); if (A) { set(A, "3D path: turned to the view", { turn: ed.view.turn, tilt: ed.view.tilt }); say("📷 the text is turned to this view"); } };
         q("p3Flat").onclick = () => { const A = curA(); if (A) set(A, "3D path: flat", { z: [] }); E.drawOverlay(); };
       },
       down(e, x, y) {
         const A = curA(); if (!A) { editStop(); return false; }
-        const r = 10 / (S.zoom || 1), h = handlesOf(A).find((k) => Math.hypot(k.x - x, k.y - y) <= r);
-        const o = clean(A.text.path.d3);
-        ed.drag = h ? { kind: "z", i: h.i, y0: e.clientY, z0: h.z, n: A.text.path.pts.length } : { kind: "orbit", x0: e.clientX, y0: e.clientY, turn: o.turn, tilt: o.tilt };
+        const hitFace = cubeFaces().reverse().find((f) => f.facing && inPoly(f.pts, x, y));
+        if (hitFace) { ed.drag = { kind: "cube", face: hitFace.id, x0: e.clientX, y0: e.clientY, view: Object.assign({}, ed.view), moved: false }; return true; }
+        const r = 10 / (S.zoom || 1), h = A.text.path.kind === "curve" ? handlesOf(A).find((k) => Math.hypot(k.x - x, k.y - y) <= r) : null;
+        if (h) { const o = clean(A.text.path.d3); ed.drag = { kind: e.altKey ? "z" : "move", i: h.i, x0: e.clientX, y0: e.clientY, z0: h.z, pts0: A.text.path.pts.map((p) => p.slice()), zs0: o.z.slice(), n: A.text.path.pts.length, flat: o.shape === "tilt" }; return true; }
+        ed.drag = { kind: "orbit", x0: e.clientX, y0: e.clientY, view: Object.assign({}, ed.view) };
         return true;
       },
       move(e) {
         const A = curA(), d = ed && ed.drag; if (!A || !d) return;
+        const dx = (e.clientX - d.x0) / (S.zoom || 1), dy = (e.clientY - d.y0) / (S.zoom || 1);
+        if (d.kind === "orbit" || d.kind === "cube") { if (d.kind === "cube" && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 3) d.moved = true; setView({ turn: d.view.turn + (e.clientX - d.x0) * 0.4, tilt: d.view.tilt + (e.clientY - d.y0) * 0.4 }); return; }
         E.liveSet(A, (L) => {
-          const d3 = L.text.path.d3 = Object.assign(clean(L.text.path.d3), {});
-          if (d.kind === "z") { const z = d3.z.slice(); while (z.length < d.n) z.push(0); z[d.i] = Math.round((d.z0 - (e.clientY - d.y0) / (S.zoom || 1) * 1.5) * 10) / 10; d3.z = z; }
-          else { d3.turn = Math.max(-180, Math.min(180, d.turn + (e.clientX - d.x0) * 0.4)); d3.tilt = Math.max(-180, Math.min(180, d.tilt + (e.clientY - d.y0) * 0.4)); }
+          const p = L.text.path, d3 = p.d3 = clean(p.d3), z = d.zs0.slice(); while (z.length < d.n) z.push(0);
+          if (d.kind === "z") z[d.i] = Math.round((d.z0 - dy * 1.5) * 10) / 10;
+          else { const m = unview([dx, dy, 0]); p.pts = d.pts0.map((q, i) => (i === d.i ? [Math.round((q[0] + m[0]) * 10) / 10, Math.round((q[1] + m[1]) * 10) / 10] : q.slice())); if (d.flat) z[d.i] = Math.round(((+d.zs0[d.i] || 0) + m[2]) * 10) / 10; }
+          d3.z = z;
         });
+        L_hidden(A);
       },
-      up() { const d = ed && ed.drag; if (!d) return; ed.drag = null; E.commitLive(d.kind === "z" ? "3D path: a point's depth" : "3D path: turned"); E.drawOverlay(); },
+      up() {
+        const d = ed && ed.drag; if (!d) return; ed.drag = null;
+        if (d.kind === "cube") { if (!d.moved) { const v = VIEWS.find(([id]) => id === d.face); if (v) setView({ turn: v[2], tilt: v[3] }); } return; }
+        if (d.kind === "orbit") { E.renderOptions(); return; }
+        E.commitLive(d.kind === "z" ? "3D path: a point's depth" : "3D path: a point moved"); L_hidden(curA()); E.drawOverlay();
+      },
       key(e) { if (!ed) return false; if (e.key === "Escape" || e.key === "Enter") { editStop(); return true; } return false; },
-      leave() { ed = null; },
+      leave() { if (ed) { const e = ed; ed = null; const A = E.S.layers.find((l) => l.id === e.A); if (A) A.visible = e.vis; E.renderSoon(); } },
     };
+    const L_hidden = (A) => { if (A && ed && A.id === ed.A && A.visible !== false) { A.visible = false; E.renderSoon(); } };   // liveSet's undo record may show it again
     E.overlayHooks.push((g, px) => {
       if (!ed || S.tool !== "path3d") return;
-      for (const h of handlesOf(curA())) {
+      const A = curA(); if (!A) return;
+      if (!showOthers) { g.fillStyle = "#f2f2f2"; g.fillRect(0, 0, S.w, S.h); }
+      const TX = root.PCText, tv = tView(A.text);
+      if (TX && TX.draw) { g.save(); g.globalAlpha *= A.opacity == null ? 1 : A.opacity; TX.draw(g, tv); g.restore(); }
+      // the points' handles (a dashed line to where each would be flat)
+      for (const h of handlesOf(A)) {
         g.strokeStyle = "rgba(38,128,235,.6)"; g.lineWidth = px; g.setLineDash([3 * px, 3 * px]); g.beginPath(); g.moveTo(h.bx, h.by); g.lineTo(h.x, h.y); g.stroke(); g.setLineDash([]);
         g.fillStyle = h.z > 0 ? "#ff8a00" : h.z < 0 ? "#2680eb" : "#fff"; g.strokeStyle = "#1a1a1a"; g.lineWidth = 1.5 * px;
         g.beginPath(); g.arc(h.x, h.y, 6 * px, 0, Math.PI * 2); g.fill(); g.stroke();
       }
+      // the view cube
+      for (const f of cubeFaces()) {
+        if (!f.facing) continue;
+        g.beginPath(); f.pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath();
+        g.fillStyle = viewName(ed.view) === f.id ? "rgba(255,138,0,.92)" : "rgba(235,238,245,.92)"; g.fill(); g.strokeStyle = "#555"; g.lineWidth = px; g.stroke();
+        g.fillStyle = "#222"; g.font = `bold ${9 * px}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(f.label, f.cx, f.cy);
+      }
     });
-    E.path3d = { clean, set: (A, patch) => set(A, "3D path", patch), edit: editStart, stop: editStop, handles: (A) => handlesOf(A || curA()), editing: () => !!ed };
+    // right-click a text on a path ▸ 🧊 Orbit
+    E.ui.addCmd("path3d.orbit", "🧊 Orbit the Path…", "", () => editStart(E.layer()), { enabled: () => onPath(E.layer()) }, ["Layer", null]);
+    E.ui.layerCtxItems = (E.ui.layerCtxItems || []).concat(["path3d.orbit"]);
+    E.ui.stageCtxItems = (E.ui.stageCtxItems || []).concat(["path3d.orbit"]);
+    E.path3d = { clean, set: (A, patch) => set(A, "3D path", patch), edit: editStart, stop: editStop, handles: (A) => handlesOf(A || curA()), editing: () => !!ed,
+      view: () => (ed ? Object.assign({}, ed.view) : null), setView, cube: () => (ed ? cubeFaces() : []), showOthers: () => showOthers, setOthers };
   }
 
   const api = Object.assign({ install }, pure);

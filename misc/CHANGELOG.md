@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.73.0** — Image Editor: Orbit the 3D Path - One 3D View with a Clickable View Cube, Points Moved in the Plane You Look At, the Other Layers Shown or Hidden, Right-Click ▸ Orbit
 - **3.72.0** — Image Editor: Scripts - a Scripts Panel and a Documented JavaScript API Over the Editor's Commands
 - **3.71.0** — Image Editor: the 3D Path Finished - Drag a Path's Points Nearer or Further on the Canvas, Drag to Turn the View
 - **3.70.0** — Image Editor: a 3D Path for Text - Flat and Turned, Round a Cylinder, Round a Ball or a Spiral, in Perspective, Letters Lying or Standing, the Back Faded or Hidden

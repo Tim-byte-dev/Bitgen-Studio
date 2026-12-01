@@ -10855,6 +10855,21 @@ path** (click the heading to open it) and tick **3D**.
   that point **nearer**, **down** to send it further away (orange = nearer, blue = further) - the path bends into depth
   and its letters grow and shrink with it (a curve with the Flat shape). Drag anywhere else on the picture to **turn the
   view** (Turn / Tilt). Each drag is one undo step; **⟲ Flat** puts every point back; Enter or Esc when done.
+- **🧊 Orbit the Path** (3.73.0 - replaces ✋ Shape it): right-click the text on the canvas or in Layers ▸ **🧊 Orbit the
+  Path…** (also Layer menu, or Properties ▸ 🧊 3D path ▸ **🧊 Orbit / shape it**). The picture becomes one 3D view of the
+  path - 3D is turned on if it was off:
+  - **Drag on empty canvas** to orbit round the path. This only moves your view - the text in the picture keeps its own
+    Turn / Tilt (no undo step).
+  - **The view cube** (top right of the picture): **click a face** - Front, Back, Left, Right, Top, Bottom - to jump to
+    that view; drag the cube to orbit like the canvas. The face you are looking at is orange. The bar's **view list**
+    does the same.
+  - **Drag a point** (a curve's handles) to move it in the plane you are looking at: from the Front it moves left / right
+    / up / down; from the Top, up / down on the screen moves it **nearer / further**; from the side, left / right moves
+    it in depth. **Alt+drag** = depth straight away (up = nearer). One undo step per drag.
+  - **☐ Show the other layers** (on the bar and in Properties ▸ 🧊 3D path): off = the path alone on a plain ground, so
+    you can see its shape; on = the path in the composition. Remembered.
+  - **📷 Use this view** turns the text in the picture to the view you are looking from (one undo step); **⟲ Flat**
+    puts every point's depth back to 0; **✔ Done**, Enter or Esc ends it and the layer draws itself again.
 
 ## 🖼 Image editor - Rotate Object (3.69.0)
 
