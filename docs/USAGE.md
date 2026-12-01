@@ -10991,6 +10991,21 @@ of a box) as **planes**; whatever you then place or clone on a plane follows its
   sides). The strips are joined planes, so a placed picture goes round them; drag any strip's corners to fit better.
   On a torn-off plane the strips run away from the corner.
 
+### Presets, resizing, a layer put into perspective (3.78.0)
+
+- **Presets**: in ⊞ Create Plane or ✥ Edit Plane, pick **Cube**, **Cylinder** or **Sphere** on the bar and click **+ Preset**:
+  a ready-made set of joined planes in the middle of the picture - a cube's three faces, a cylinder's side (round strips,
+  its ends bowed), a sphere's facing side (patches between lines of latitude and longitude). Fit it like any planes:
+  drag a plane to move the whole set, drag corners to fit.
+- **Resize**: the picked plane's set has an orange dashed box - **drag one of its corners** to make the whole set bigger
+  or smaller (round its middle), or **Alt+drag a plane**. The sizes on the surface scale with it, so a picture on it keeps
+  its place.
+- **A layer into perspective**: in 🖼 Place, **click a layer in the Layers panel** - that layer goes onto the picked plane
+  (sized to the whole set) and is hidden meanwhile. **Drag it** - it stays in perspective and goes round the set's
+  corners and curves (onto whichever joined plane the pointer is over). **✔ Apply** replaces that layer's own pixels
+  with its perspective version (one undo step); ✕ Cancel leaves it as it was. Pictures placed with + Place still go
+  into the layer Vanishing Point works on (or a new layer).
+
 ## 🖼 Image editor - subtext on the other side of a path (3.67.0)
 
 A text on a path (↝ Add Text to Path, the Type on a Path tool, or a text round a circle) can have a **subtext**: a second

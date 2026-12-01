@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.78.0** — Image Editor: Vanishing Point Presets (Cube, Cylinder, Sphere), Resizing a Set of Planes, a Clicked Layer Put Into Perspective and Moved Round the Planes
 - **3.77.0** — Image Editor: Vanishing Point on a Layer (Right-Click ▸ Filters), Round Corners (Ctrl+Drag an Edge Tears Off a Joined Plane) and Curves (⌒ Curve Into Joined Strips) - a Placed Picture Goes Round Them
 - **3.76.0** — Image Editor: the 3D Path Is a Path Property (↝ On the Path) - Layers, Shapes and Pictures on a Path in 3D Too, Orbit With Node Depths; a Changed Pattern Undoes Its Pixels
 - **3.75.0** — Image Editor: Text on a Path - the Subtext Lined Up With the Main Text (Start / Middle / End, or a Position Slider), Angle and Twist Sliders for the Text and the Subtext, the Pen Path's Own Nodes, a Double-Click Adds a Node

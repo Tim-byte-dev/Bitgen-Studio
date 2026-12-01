@@ -61,6 +61,7 @@ cube, points moved in the plane you look at, the other layers shown or hidden.
 path's own nodes (double-click adds one).
 **Update (3.76.0):** the 3D path is a path property (↝ On the path) - layers, shapes and pictures on a path go 3D too.
 **Update (3.77.0):** Vanishing Point round corners and curves, and on a layer (right-click ▸ Filters).
+**Update (3.78.0):** Vanishing Point presets (cube, cylinder, sphere), resizing, a clicked layer put into perspective.
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.
