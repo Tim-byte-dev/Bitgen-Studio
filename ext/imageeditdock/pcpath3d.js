@@ -35,6 +35,15 @@
  * text, places({fracs}) = each copy's place in 3D (k = its perspective size); the orbit view works on it (vtOf, patDraw: a
  * node drag = depth; the path's own nodes are shared - move them with the Pen).
  * Pure (Node: scripts/test-ie37000.js): clean, curve3d, rotate, project, places, SHAPES, BACKS.
+ * 3.84.0 (Tim: "when a layer is added to a path even in 3d mode, show the path unless it is turned off in paths layer, move
+ * the path to conform with the settings ... allow user to add nodes and edit the path even in 3d mode. when a path is 3d
+ * show the top right cube and double click on the path will go into orbit mode"): seen(t, poly) - the path as the text sees
+ * it (3D through its own pose, else flat; segHit is the nearest of it); the overlay draws it for every visible text / layer
+ * on a path (pathOff: its 👁 / ☐ Hide paths), pcpen.js leaves out the flat line of a path a 3D object is on (conformed);
+ * the Move tool (E.path3dPress, asked first by pconpath.js): a node of the picked text dragged in the plane you see
+ * (unposeOf), Alt+click on its path = a node (insertNode), the view cube (cubeFacesOf its own pose; a face = that view);
+ * E.path3dDbl (asked first by pctools.js and pcpen.js's E.pathDbl): a double-click on a 3D path = Orbit; E.path3dWants lets
+ * pcselhl.js / pchandles.js step aside. Pure (Node: scripts/test-ie38400.js): seen.
  */
 (function (root) {
   "use strict";
@@ -189,6 +198,7 @@
   /** 3.71.0: where a curve path's control points are seen (picture px) - the canvas handles. poly = pctext.js polyOf(t) */
   function handles(t, poly) {
     const o = clean(t.path && t.path.d3), p = t.path; if (!p || p.kind !== "curve" || !Array.isArray(p.pts) || !poly || !poly.length) return [];
+    if (!o.on) return p.pts.map((q, i) => ({ i, x: t.x + q[0], y: t.y + q[1], bx: t.x + q[0], by: t.y + q[1], z: 0 }));   // 3.84.0: a flat path - its nodes where they are
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const q of poly) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
     const mid = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, dp = depthPoly(t), C = curve3d(dp || poly, o, mid, 0);
@@ -201,8 +211,16 @@
    *  pctext.js polyOf(t)) -> {seg, u, at: [x, y, z] (relative to the text's x / y), d} | null (a spiral: its drawing is not
    *  the path). For adding a node there (pctext.js insertNode). */
   function segHit(t, poly, x, y) {
+    let best = null;
+    for (const q of seen(t, poly)) { const d = Math.hypot(q.x - x, q.y - y); if (!best || d < best.d) best = { seg: q.seg, u: q.u, at: q.at, d }; }
+    return best;
+  }
+  /** 3.84.0: a curve path AS IT IS SEEN - in 3D through its own pose (t.path.d3 on: its shape, turn, tilt, lens, depths), else
+   *  flat: [{x, y (picture px), seg, u, at: [x, y, z] (relative to t.x / y)}] in order along it | [] (a spiral: its drawing is
+   *  not the path). The path drawn where the text really sits on it (Tim: "move the path to conform with the settings") */
+  function seen(t, poly) {
     const o = clean(t.path && t.path.d3), p = t.path, TX = PT();
-    if (!p || p.kind !== "curve" || !Array.isArray(p.pts) || p.pts.length < 2 || !poly || !poly.length || o.shape === "helix") return null;
+    if (!p || p.kind !== "curve" || !Array.isArray(p.pts) || p.pts.length < 2 || !poly || !poly.length || (o.on && o.shape === "helix")) return [];
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
     for (const q of poly) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
     const mid = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, dp = o.shape === "tilt" ? depthPoly(t) : null, C = curve3d(dp || poly, o, mid, 0);
@@ -216,13 +234,14 @@
       if (o.shape === "sphere") { const lon = (q[0] - mid.x) / R, lat = Math.max(-1.55, Math.min(1.55, (q[1] - mid.y) / R)); return [R * Math.cos(lat) * Math.sin(lon), R * Math.sin(lat), R * Math.cos(lat) * Math.cos(lon)]; }
       return [q[0] - mid.x, q[1] - mid.y, z];
     };
-    let best = null;
+    const out = [];
     for (const q of samples) {
-      const z = o.shape === "tilt" ? zAt(o.z, q[2], q[3], n, closed) : 0, s0 = project(rotate(map(q, z), o), f), X = mid.x + s0[0], Y = mid.y + s0[1], d = Math.hypot(X - x, Y - y);
-      const last = closed ? n - 1 : n - 2, sg = Math.min(q[2], last), u = q[2] > last ? 1 : q[3];   // the very end = the last segment at 1
-      if (!best || d < best.d) best = { seg: sg, u, at: [q[0] - t.x, q[1] - t.y, z], d };
+      const z = o.shape === "tilt" ? zAt(o.z, q[2], q[3], n, closed) : 0, last = closed ? n - 1 : n - 2, sg = Math.min(q[2], last), u = q[2] > last ? 1 : q[3];
+      let X = q[0], Y = q[1];
+      if (o.on) { const s0 = project(rotate(map(q, z), o), f); X = mid.x + s0[0]; Y = mid.y + s0[1]; }
+      out.push({ x: X, y: Y, seg: sg, u, at: [q[0] - t.x, q[1] - t.y, o.on ? z : 0] });
     }
-    return best;
+    return out;
   }
   /** a smooth line's point in segment i at u (pctext.js catmull, one point) */
   function catmullAt(P, i, u) {
@@ -238,7 +257,7 @@
     return { x: 0, y: 0, str: "", size: 40, path: { kind: "curve", pts: sb.pts.map((q) => [q.x, q.y]), closed: !!sb.closed, d3: d3 || {},
       bez: sb.pts.map((q) => ({ ix: f(q.ix, q.x) - q.x, iy: f(q.iy, q.y) - q.y, ox: f(q.ox, q.x) - q.x, oy: f(q.oy, q.y) - q.y })) } };
   }
-  const pure = { vtOfPath, segHit, catmullAt, zAt, SHAPES, BACKS, clean, curve3d, rotate, project, lensDist, places, catmull3, depthPoly, handles };
+  const pure = { seen, vtOfPath, segHit, catmullAt, zAt, SHAPES, BACKS, clean, curve3d, rotate, project, lensDist, places, catmull3, depthPoly, handles };
   if (!root.document) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
   /* ================================ Properties ▸ 🧊 3D path ================================ */
@@ -331,8 +350,10 @@
     }
     const handlesOf = (A) => { const TX = root.PCText, vt = vtOf(A); return vt && TX && TX.polyOf && ed ? handles(tView(vt), TX.polyOf(vt)) : []; };
     /** the view cube: its faces seen through the view, in picture px (top right of the picture) */
-    function cubeFaces() {
-      const z = S.zoom || 1, size = 46 / z, cx = S.w - 70 / z, cy = 70 / z, o = { turn: ed.view.turn, tilt: ed.view.tilt };
+    function cubeFaces() { return cubeFacesOf(ed.view); }
+    /** 3.84.0: the view cube for any pose (a 3D path's own, on the canvas) */
+    function cubeFacesOf(view) {
+      const z = S.zoom || 1, size = 46 / z, cx = S.w - 70 / z, cy = 70 / z, o = { turn: view.turn, tilt: view.tilt };
       const F = [["FRONT", [0, 0, 1], "front"], ["BACK", [0, 0, -1], "back"], ["RIGHT", [1, 0, 0], "right"], ["LEFT", [-1, 0, 0], "left"], ["TOP", [0, -1, 0], "top"], ["BOTTOM", [0, 1, 0], "bottom"]];
       return F.map(([label, nrm, id]) => {
         const ax = nrm[0] ? [0, 0, 1] : [1, 0, 0], ay = nrm[1] ? [0, 0, 1] : [0, 1, 0];
@@ -438,12 +459,124 @@
         g.fillStyle = "#222"; g.font = `bold ${9 * px}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(f.label, f.cx, f.cy);
       }
     });
+    /* ---- 3.84.0 (Tim: "when a layer is added to a path even in 3d mode, show the path unless it is turned off in paths layer,
+       move the path to conform with the settings for an accurate representation of the text on the path. allow user to add
+       nodes and edit the path even in 3d mode. when a path is 3d show the top right cube and double click on the path will
+       go into orbit mode"): every text / layer on a path shows its path AS IT SEES IT (seen - in 3D through its own pose),
+       unless that path's 👁 is off (Paths tab) or ☐ Hide paths; the picked text's nodes are dragged on the canvas (in the
+       plane you see), Alt+click on its path adds one; a 3D path shows the view cube (a face = that pose); a double-click on
+       the path = 🧊 Orbit */
+    const sameRef = (a, b) => !!a && !!b && a.k === b.k && (a.id || 0) === (b.id || 0);
+    const refOfL = (L) => (isText(L) ? L.text.path.src || null : isPat(L) ? L.repeat.path : null);
+    function pathOff(ref) {
+      if (E.pathsHidden && E.pathsHidden()) return true;
+      if (!ref) return false;
+      if (ref.k === "work") return !!(S.work && S.work.hidden);
+      if (ref.k === "saved") { const e = (S.paths || []).find((x) => x.id === ref.id); return !!(e && e.hidden); }
+      return false;
+    }
+    /** the path of a text / a layer on a path as it sees it -> {pts: [{x, y, seg, u, at}], closed, t, poly} | null */
+    function seenOf(L) {
+      const TX = root.PCText; if (!TX || !TX.polyOf) return null;
+      const t = vtOf(L); if (!t || !t.path || t.path.kind !== "curve") return null;
+      const poly = TX.polyOf(t); if (!poly || !poly.length) return null;
+      const pts = seen(t, poly); return pts.length ? { pts, closed: !!t.path.closed, t, poly } : null;
+    }
+    const shown = () => S.layers.filter((L) => L.visible !== false && onPath(L) && !pathOff(refOfL(L)));
+    /** a path some VISIBLE 3D object is on (pcpen.js leaves its flat line out - this draws it as it is seen) */
+    const conformed = (ref) => S.layers.some((L) => L.visible !== false && onPath(L) && d3Of(L).on && sameRef(refOfL(L), ref));
+    const unposeOf = (o) => (d) => rotate(rotate(d, { turn: -o.turn, tilt: 0 }), { turn: 0, tilt: -o.tilt });
+    E.overlayHooks.push((g, px) => {
+      if (!S.w || ed || S.tool === "path3d" || (E.vanish && E.vanish.state && E.vanish.state())) return;
+      const A = E.layer();
+      for (const L of shown()) {
+        const sv = seenOf(L); if (!sv) continue;
+        const act = L === A;
+        g.save(); g.lineWidth = (act ? 1.5 : 1) * px; g.strokeStyle = act ? "rgba(38,128,235,.95)" : "rgba(38,128,235,.6)"; g.setLineDash(d3Of(L).on ? [] : [5 * px, 3 * px]);
+        g.beginPath(); sv.pts.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y))); if (sv.closed) g.closePath(); g.stroke(); g.restore();
+        if (act && isText(L) && ["move", "none"].includes(S.tool)) for (const h of handles(L.text, sv.poly)) {
+          const r = 3.5 * px; g.fillStyle = "#fff"; g.strokeStyle = "#2680eb"; g.lineWidth = px; g.fillRect(h.x - r, h.y - r, 2 * r, 2 * r); g.strokeRect(h.x - r, h.y - r, 2 * r, 2 * r);
+        }
+      }
+      if (A && onPath(A) && d3Of(A).on && ["move", "none"].includes(S.tool)) {             // a 3D path: the view cube (its own pose)
+        const o = d3Of(A), vn = viewName(o);
+        for (const f of cubeFacesOf(o)) {
+          if (!f.facing) continue;
+          g.beginPath(); f.pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath();
+          g.fillStyle = vn === f.id ? "rgba(255,138,0,.92)" : "rgba(235,238,245,.88)"; g.fill(); g.strokeStyle = "#555"; g.lineWidth = px; g.stroke();
+          g.fillStyle = "#222"; g.font = `bold ${9 * px}px sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(f.label, f.cx, f.cy);
+        }
+      }
+    });
+    /** the Move tool's press on the active layer (pconpath.js asks first): the cube, a node, Alt+click = a node added -> a
+     *  drag handler {move, up} | null */
+    E.path3dPress = (e, x, y, A) => {
+      if (!A || !onPath(A) || ed || pathOff(refOfL(A))) return null;
+      const o = d3Of(A);
+      if (o.on) {
+        const hit = cubeFacesOf(o).reverse().find((f) => f.facing && inPoly(f.pts, x, y));
+        if (hit) return { move() { /* a click */ }, up() { const v = VIEWS.find(([id]) => id === hit.id); if (v) { set(A, "3D path: " + v[1] + " view", { turn: v[2], tilt: v[3] }); say(`🧊 ${A.name} seen from the ${v[1].toLowerCase()} - double-click its path to orbit`); } E.drawOverlay(); } };
+      }
+      if (!isText(A) || A.text.path.kind !== "curve") return null;
+      const sv = seenOf(A); if (!sv) return null;
+      const r = 8 / (S.zoom || 1), h = handles(A.text, sv.poly).find((k) => Math.hypot(k.x - x, k.y - y) <= r);
+      if (h) {
+        const d = { x0: e.clientX, y0: e.clientY, pts0: A.text.path.pts.map((q) => q.slice()), zs0: o.z.slice(), n: A.text.path.pts.length, i: h.i, moved: false };
+        const un = o.on ? unposeOf(o) : (v) => v;
+        say(`node ${h.i + 1} - drag it${o.on ? " (in the plane you see)" : ""}`);
+        return {
+          move(ev) {
+            const dx = (ev.clientX - d.x0) / (S.zoom || 1), dy = (ev.clientY - d.y0) / (S.zoom || 1); if (Math.hypot(dx, dy) < 0.5 && !d.moved) return; d.moved = true;
+            const m = un([dx, dy, 0]);
+            E.liveSet(A, (L) => {
+              const p = L.text.path; p.pts = d.pts0.map((q, i) => (i === d.i ? [Math.round((q[0] + m[0]) * 10) / 10, Math.round((q[1] + m[1]) * 10) / 10] : q.slice()));
+              if (o.on && o.shape === "tilt" && Math.abs(m[2]) > 0.01) { const z = d.zs0.slice(); while (z.length < d.n) z.push(0); z[d.i] = Math.round(((+d.zs0[d.i] || 0) + m[2]) * 10) / 10; p.d3 = Object.assign(clean(p.d3), { z }); }
+            });
+          },
+          up() { if (d.moved) E.commitLive("path: a node moved"); E.drawOverlay(); },
+        };
+      }
+      if (e.altKey) {
+        const hit = segHit(A.text, sv.poly, x, y);
+        if (hit && hit.d <= r) {
+          const TX = root.PCText; let k = -1;
+          E.setLayer(A, "path: a node added", (L) => { if (o.on) L.text.path.d3 = clean(L.text.path.d3); k = TX.insertNode(L.text.path, hit.seg, hit.u, hit.at); });
+          say(`node ${k + 1} added - ${A.text.path.pts.length} nodes`); E.drawOverlay();
+          return { move() { /* added */ }, up() { /* done */ } };
+        }
+      }
+      return null;
+    };
+    /** a double-click on a 3D path (the active layer's, else any shown) = 🧊 Orbit -> true when it went in (pctools.js asks
+     *  first - a double-click inside a text would edit it) */
+    E.path3dDbl = (e, x, y) => {
+      if (ed || !["move", "none"].includes(S.tool)) return false;
+      const r = 9 / (S.zoom || 1), A = E.layer(), cand = (A && onPath(A) ? [A] : []).concat(shown().filter((L) => L !== A));
+      for (const L of cand) {
+        if (!d3Of(L).on || pathOff(refOfL(L))) continue;
+        const sv = seenOf(L); if (!sv) continue;
+        if (sv.pts.some((q) => Math.hypot(q.x - x, q.y - y) <= r)) { if (L !== A) E.setActive(S.layers.indexOf(L)); editStart(L); return true; }
+      }
+      return false;
+    };
+    { const base = E.pathDbl; E.pathDbl = function (e, x, y) { return E.path3dDbl(e, x, y) || (base ? base.apply(this, arguments) : false); }; }
+    /** is a press at (x, y) one this module takes (the cube, a node, Alt on the path)? - pcselhl.js / pchandles.js let it by */
+    E.path3dWants = (x, y, e) => {
+      const A = E.layer(); if (ed || !A || !onPath(A) || pathOff(refOfL(A)) || !["move", "none"].includes(S.tool)) return false;
+      const o = d3Of(A);
+      if (o.on && cubeFacesOf(o).some((f) => f.facing && inPoly(f.pts, x, y))) return true;
+      if (!isText(A) || A.text.path.kind !== "curve") return false;
+      const sv = seenOf(A); if (!sv) return false; const r = 8 / (S.zoom || 1);
+      if (handles(A.text, sv.poly).some((k) => Math.hypot(k.x - x, k.y - y) <= r)) return true;
+      return !!(e && e.altKey && sv.pts.some((q) => Math.hypot(q.x - x, q.y - y) <= r));
+    };
     // right-click a text on a path ▸ 🧊 Orbit
     E.ui.addCmd("path3d.orbit", "🧊 Orbit the Path…", "", () => editStart(E.layer()), { enabled: () => onPath(E.layer()) }, ["Layer", null]);
     E.ui.layerCtxItems = (E.ui.layerCtxItems || []).concat(["path3d.orbit"]);
     E.ui.stageCtxItems = (E.ui.stageCtxItems || []).concat(["path3d.orbit"]);
     E.path3d = { section, onPath, clean, set: (A, patch) => set(A, "3D path", patch), edit: editStart, stop: editStop, handles: (A) => handlesOf(A || curA()), editing: () => !!ed,
-      view: () => (ed ? Object.assign({}, ed.view) : null), setView, cube: () => (ed ? cubeFaces() : []), showOthers: () => showOthers, setOthers };
+      view: () => (ed ? Object.assign({}, ed.view) : null), setView, cube: () => (ed ? cubeFaces() : []), showOthers: () => showOthers, setOthers,
+      seenOf: (L) => seenOf(L), conformed, shown: () => shown().map((L) => L.id), cubeOf: (L) => (L && onPath(L) && d3Of(L).on ? cubeFacesOf(d3Of(L)) : []) };
   }
 
   const api = Object.assign({ install }, pure);

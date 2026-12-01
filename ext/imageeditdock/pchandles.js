@@ -187,6 +187,7 @@
       st.click = null;
       if (S.tool !== "move" || !S.w || e.button !== 0 || S.space || !shown()) return;
       if (E.pathArrow && E.pathArrow()) return;          // 3.82.0: the black arrow is showing - the path under it is what is clicked (pcpen.js)
+      if (E.path3dWants) { const [wx, wy] = E.pos(e); if (E.path3dWants(wx, wy, e)) return; }   // 3.84.0: the view cube, a node, Alt on the path (pcpath3d.js)
       const L = target(), b = boxNow(L); if (!b) return;
       const [fx, fy] = E.pos(e), h = hitHandle(b, fx, fy, R());
       // 2.819.0: a press on the object that is ALREADY picked - a click there (no drag) switches the handles (CorelDRAW)

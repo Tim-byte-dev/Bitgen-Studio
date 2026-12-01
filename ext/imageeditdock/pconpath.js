@@ -227,7 +227,7 @@
       }
       return null;
     }
-    E.onPathPress = press;
+    E.onPathPress = function (e, fx, fy, A) { return (E.path3dPress && E.path3dPress(e, fx, fy, A)) || press.apply(this, arguments); };   // 3.84.0: a node / the cube / Alt+click first (pcpath3d.js)
     E.onPath = { start, stop, attach, press, picking: () => !!picking };
   }
 

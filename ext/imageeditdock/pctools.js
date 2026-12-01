@@ -562,6 +562,7 @@
        handles it still switches the rotate / skew handles (pchandles.js) */
     E.stage.addEventListener("dblclick", (ev) => {
       if (S.tool !== "move" || !S.w || ta) return;
+      { const [px0, py0] = E.pos(ev); if (E.path3dDbl && E.path3dDbl(ev, px0, py0)) { ev.stopImmediatePropagation(); ev.preventDefault(); return; } }   // 3.84.0: ON a 3D path = 🧊 Orbit (pcpath3d.js)
       const [fx, fy] = E.pos(ev), i = textAt(fx, fy); if (i < 0) return;
       const H = root.PCHandles, b = E.handles && E.handles.box ? E.handles.box() : null;
       if (H && b && E.layer() === S.layers[i] && H.hitHandle(b, fx, fy, 7 / (S.zoom || 1))) return;   // on a handle: the handles' own double-click

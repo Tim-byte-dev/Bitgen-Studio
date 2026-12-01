@@ -63,6 +63,7 @@ path's own nodes (double-click adds one).
 **Update (3.77.0):** Vanishing Point round corners and curves, and on a layer (right-click ▸ Filters).
 **Update (3.78.0):** Vanishing Point presets (cube, cylinder, sphere), resizing, a clicked layer put into perspective.
 **Update (3.79.0):** the picked layer shown on the Vanishing Point grid at once, Ctrl+drag moves it.
+**Update (3.84.0):** (Tim's ask) a path shown as its text sees it in 3D, edited on the canvas, the view cube, double-click = Orbit.
 **Update (3.83.0):** Vanishing Point catch-up 2 of 4 - the stamp round the folds with Heal, the brush in perspective.
 **Update (3.82.0):** (Tim's ask) paths as rows of their own (👁, Hide / Show all), the black arrow, Path properties with 🧊 3D path, a Rotate slider for text.
 **Update (3.81.0):** (Tim's ask) Vanishing Point: texts / shapes on the grid edited live, Enter applies, right-click ▸ ⤓ Extract Contents.

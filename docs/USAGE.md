@@ -11053,6 +11053,17 @@ of a box) as **planes**; whatever you then place or clone on a plane follows its
 - **Esc** deselects (a second Esc leaves Vanishing Point), **Deselect** on the bar does too. **Ctrl+Z** takes back one
   drag. **✔ Apply** puts the result on a new layer (or onto the layer Vanishing Point was opened on), as the stamp does.
 
+## 🖼 Image editor - a path shown as its text sees it, edited in 3D (3.84.0)
+
+- A text or a layer put on a path now **shows its path** all the time (a dashed blue line; solid when the path is 3D) -
+  unless that path's 👁 is off in the Paths tab or ☐ Hide paths is on.
+- In **🧊 3D** the path is drawn **where the text really sits on it** - turned, tilted and in perspective, as the letters
+  are - instead of where the Pen left it.
+- **Edit it in 3D too**: pick the text, Move tool - **drag a node** (the small squares) to move it in the plane you see;
+  **Alt+click** on the path adds a node there. Each is one undo step.
+- A 3D path shows the **view cube** top right: click a face to turn the text to that view (Front, Top, Left …).
+- **Double-click the 3D path** to go into **🧊 Orbit** (Esc or Enter to come back).
+
 ## 🖼 Image editor - paths as rows of their own, Path properties, text Rotate (3.82.0)
 
 - **New paths are rows of their own**: with the Pen (or Freeform / Curvature Pen) in **Path** mode, the new **▣ New Path**

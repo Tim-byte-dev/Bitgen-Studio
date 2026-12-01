@@ -704,7 +704,7 @@
       const pathTool = PEN_TOOLS.includes(S.tool) || movePicked(info);    // 3.24.0: + a path picked with Move / No tool
       if (MOVE_LIKE.includes(S.tool)) {                                    // 3.24.0: every path, faintly, so it can be clicked
         g.save(); g.lineWidth = px; g.setLineDash([4 * px, 3 * px]); g.strokeStyle = "rgba(38,128,235,.55)";
-        for (const c of allPaths()) if (!(info && c.path === info.path)) { g.beginPath(); Q.traceAll(g, c.path); g.stroke(); }
+        for (const c of allPaths()) if (!(info && c.path === info.path) && !(E.path3d && E.path3d.conformed && E.path3d.conformed(c.k === "work" ? { k: "work" } : { k: "saved", id: c.e && c.e.id }))) { g.beginPath(); Q.traceAll(g, c.path); g.stroke(); }   // 3.84.0: a path a 3D object is on is drawn as it is seen (pcpath3d.js)
         g.restore();
       }
       if (info && info.path.subs.length && (pathTool || S.ptarget) && !(hiddenOf(info) && !PEN_TOOLS.includes(S.tool))) {
