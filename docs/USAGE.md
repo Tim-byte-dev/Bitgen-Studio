@@ -10786,6 +10786,54 @@ date pulled out of text works in a sum: with B204 = *Rent to 05-Dec-26*,
 as the date. A two-digit year is 2000-2029 below 30, else the 1900s; a day the month does not have (31-Feb, 12/31) stays
 text, and words + a number are still #VALUE!.
 
+## 🖼 Image editor - Scripts (3.72.0)
+
+**File ▸ 📜 Scripts…** (Alt+Shift+Ctrl+J, or Window ▸ Scripts) opens the Scripts panel: write a little JavaScript that
+drives the editor - the same commands the menus, Actions and the Assistant use.
+
+- The list has **This project**'s scripts (kept in the project's editor_scripts folder) and some **Examples** - pick one
+  to load it. **New** clears the box; **💾 Save** keeps it under its Name; **🗑** deletes the picked saved one.
+- **▶ Run** (Ctrl+Enter in the box) runs it. What it writes with `bg.log` shows under it, then how long it took and how
+  many undo steps it made. An error stops it and says its line.
+- **↶ Undo the run** takes back every step the last run made in one go (each step is also in History as usual).
+- **📖 API** shows the reference. A script is the body of an async function: use `await` for `bg.run`, `bg.action`,
+  `bg.wait` and `bg.ask`.
+- A script runs in the editor with everything the editor can do - run only scripts you trust (also ones sent to you).
+
+The API (`bg`):
+
+  - `bg.doc()` - the picture: {w, h, name, bits, layers} (null with no picture open)
+  - `bg.layers()` - every layer, bottom first: [{index, id, name, type, visible, opacity (%), blend}]
+  - `bg.layer(which)` - a layer handle - by name, by index (0 = the bottom one) or none for the picked layer
+  - `bg.active()` - the picked layer's handle
+  - `bg.newLayer(name)` - a new empty picture layer above the picked one (picked) -> its handle
+  - `bg.text(words, {x, y, size, font, color, bold, italic})` - a new text layer -> its handle
+  - `bg.fill(color, {x, y, w, h})` - fill the picked picture layer: a rectangle, else the selection, else all of it
+  - `bg.select(x, y, w, h)` - a rectangular selection (px)
+  - `bg.selectAll(), bg.deselect()` - select everything / nothing
+  - `bg.filter(id, params)` - a filter / adjustment by its id with its settings (no dialog) -> true when applied
+  - `bg.filters()` - the filter ids (the ones Actions record)
+  - `bg.run(id)` - any menu command by its id (its dialog opens and is waited for) - await it
+  - `bg.commands(match)` - the command ids: [{id, label, key}] (match = words in the id or the label)
+  - `bg.action(set, name)` - play a recorded Action - await it
+  - `bg.undo(n), bg.redo(n)` - step back / forward
+  - `bg.pixel(x, y)` - the picture's colour there: [r, g, b, a] (all layers)
+  - `bg.log(...)` - write to the panel's output
+  - `bg.wait(ms)` - await a pause
+  - `bg.ask(question, default)` - await a typed answer (null = Cancel)
+  - `layer handle` - {id, name, type, select(), rename(name), show(true|false), opacity(pct), blend(mode), duplicate(), remove()}
+
+Example - a white title and a red frame:
+
+```js
+const d = bg.doc();
+bg.text("My Title", { x: 40, y: 30, size: 72, color: "#ffffff", bold: true });
+const frame = bg.newLayer("Frame");
+bg.fill("#c0392b", { x: 0, y: 0, w: d.w, h: 12 });
+bg.fill("#c0392b", { x: 0, y: d.h - 12, w: d.w, h: 12 });
+await bg.run("layer.dup");   // any menu command by its id - bg.commands("dup") finds ids
+```
+
 ## 🖼 Image editor - a 3D path for text (3.70.0)
 
 A text on a path (a curve or round a circle) can have its path lifted into 3D. Pick the text, then **Properties ▸ 🧊 3D

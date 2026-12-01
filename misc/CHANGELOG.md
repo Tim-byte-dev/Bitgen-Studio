@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.72.0** — Image Editor: Scripts - a Scripts Panel and a Documented JavaScript API Over the Editor's Commands
 - **3.71.0** — Image Editor: the 3D Path Finished - Drag a Path's Points Nearer or Further on the Canvas, Drag to Turn the View
 - **3.70.0** — Image Editor: a 3D Path for Text - Flat and Turned, Round a Cylinder, Round a Ball or a Spiral, in Perspective, Letters Lying or Standing, the Back Faded or Hidden
 - **3.69.0** — Image Editor: Rotate Object - Drag to Turn a Layer's Object in 3D (a Quick 2.5D Relief or an AI 3D Model), Back on a New Layer

@@ -1197,6 +1197,7 @@ A layered picture editor with selections, retouching, smart objects, type, vecto
 - **Actions** — record menu commands, dialogs, filters and Layers panel changes, then play them; sets of actions with a default set. *Where:* the Actions tab (Alt+F9). *Since:* 2.427.0
 - **Edit actions** — step on / off, stop in a dialog, insert stops and menu items, function keys, button mode, load and save. *Where:* the Actions tab. *Since:* 2.427.0
 - **Batch** — play an action on many pictures or a folder, saved to the project, the gallery or downloads. *Where:* File > Automate > Batch. *Since:* 2.427.0
+- **Scripts** — JavaScript over the editor's own commands: a Scripts panel (the project's scripts, examples, ▶ Run, 💾 Save, ↶ Undo the run, the output) and a documented `bg` API - layers, text, fill, selections, filters, any menu command, Actions. *Where:* File > 📜 Scripts (Alt+Shift+Ctrl+J), Window > Scripts. *Since:* 3.72.0
 - **Brush strokes and hand-made selections recorded** — played back at the same place, scaled to the picture. *Where:* the Actions tab. *Since:* 2.468.0
 - **Conditional steps** — if the document is landscape, portrait or square, has a selection, or a kind of layer, play one action, else another. *Where:* Actions > Insert Conditional. *Since:* 2.468.0
 - **Image Processor** — save pictures as JPEG and / or PNG, resized, optionally after an action. *Where:* File > Scripts > Image Processor. *Since:* 2.468.0

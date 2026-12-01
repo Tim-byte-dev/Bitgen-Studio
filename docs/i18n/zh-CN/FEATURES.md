@@ -1197,6 +1197,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **动作** — 录制菜单命令、对话框、滤镜和 Layers 面板中的更改，然后播放；动作可分组，并带有一个默认组。*Where:* Actions 选项卡（Alt+F9）。*Since:* 2.427.0
 - **编辑动作** — 步骤开 / 关、在对话框处停止、插入停止和菜单项目、功能键、按钮模式、载入和存储。*Where:* Actions 选项卡。*Since:* 2.427.0
 - **批处理** — 对多张图片或一个文件夹播放动作，结果保存到项目、图库或下载文件夹。*Where:* File > Automate > Batch。*Since:* 2.427.0
+- **脚本** — 用 JavaScript 调用编辑器自己的命令：脚本面板（项目中的脚本、示例、▶ 运行、💾 保存、↶ 撤销本次运行、输出）和有文档的 `bg` API（图层、文字、填充、选区、滤镜、任意菜单命令、动作）。*Where:* File > 📜 Scripts (Alt+Shift+Ctrl+J)、Window > Scripts。*Since:* 3.72.0
 - **录制画笔笔触和手绘选区** — 在相同位置回放，并按画面大小缩放。*Where:* Actions 选项卡。*Since:* 2.468.0
 - **条件步骤** — 如果文档为横向、纵向或方形，有选区，或含某类图层，则播放一个动作，否则播放另一个。*Where:* Actions > Insert Conditional。*Since:* 2.468.0
 - **图像处理器** — 将图片存储为 JPEG 和 / 或 PNG，可调整大小，也可先执行一个动作。*Where:* File > Scripts > Image Processor。*Since:* 2.468.0

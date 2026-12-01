@@ -52,6 +52,8 @@ Rotate Object.
 all the way round, back on a new layer. Round 3 is done; Round 4 (automation) is next.
 **Update (3.70.0):** (Tim's own ask) a 3D path for text - Properties ▸ 🧊 3D path (flat turned in space, cylinder, ball,
 spiral; perspective; letters lying or standing; the back faded / hidden). Beyond Photoshop.
+**Update (3.71.0):** the 3D path finished - a curve's points dragged nearer / further on the canvas, the view turned by
+dragging. **Update (3.72.0):** Round 4 begun - item 14 Scripts (File ▸ 📜 Scripts: a panel + the `bg` API).
 
 Legend: ✅ have · 🟡 part (a route exists, not the Photoshop way) · ❌ missing · ➖ not for bitGen.
 Size: S = one release, M = two or three, L = a round of its own.
@@ -90,7 +92,7 @@ Size: S = one release, M = two or three, L = a round of its own.
 | Variable fonts (weight / width axes) | ✅ **3.66.0** Character ▸ Variable: a slider + number per axis (any value, one undo step per drag), the named instances, ⟲ defaults; drawn through the font file with the axes pinned (wght / wdth by the face's weight / stretch, the rest by its variation settings), the OpenType engine at the same axes; "(variable)" in every font list. A text off the default exports to PDF / SVG as a picture | ✅ | M |
 | Match Font (find the font in a picture) | ❌ | ❌ | M |
 | **Automation and files** | | | |
-| Scripting (JavaScript / UXP plug-ins) | Actions, batch, droplets, conditionals | 🟡 | M |
+| Scripting (JavaScript / UXP plug-ins) | ✅ **3.72.0** File ▸ 📜 Scripts (Alt+Shift+Ctrl+J): a panel (the project's scripts in editor_scripts/, examples, ▶ Run, 💾 Save, ↶ Undo the run, the output, errors with their line) and the documented `bg` API (layers + handles, text, fill, selections, filters, any menu command, Actions, pixels, ask); Actions, batch, droplets, conditionals as before | ✅ | M |
 | Variables and data sets (one template, a CSV, many pictures) | mail merge exists in the documents view | 🟡 | S |
 | Content Credentials on exported pictures | ✅ **3.48.0** File ▸ 🔏 Export with Content Credentials (PNG / JPEG, C2PA Tool) | ✅ | S |
 | Vanishing Point (paste / clone in perspective planes) | ✅ **3.68.0** Filter ▸ Vanishing Point (Alt+Ctrl+V): ⊞ planes by four corners (a grid, refused when they make none), ✥ corners dragged / planes moved, 🖼 a layer's picture placed on a plane in perspective and dragged along it (Size, Turn, clipped to the plane), ⎘ the Clone Stamp in perspective (a source on any plane), Ctrl+Z in the workspace, ✔ Apply = a new layer; the planes kept with the document and the .bgi. Not yet: planes torn off at an angle (wrap round a corner), marquee / brush in perspective | ✅ | M |
@@ -142,7 +144,7 @@ Ordered by what Tim's work gains most per release; each round is a few releases 
 13. ✅ (3.68.0) Vanishing Point; ✅ (3.66.0) variable fonts; ✅ (3.69.0) Rotate Object (a 2.5D relief or the picture → 3D route, rendered back as a layer).
 
 **Round 4 - automation (M, about 3 releases)**
-14. Scripts: a documented JavaScript API over the editor's commands (the same ones Actions record), run from a panel.
+14. ✅ (3.72.0) Scripts: a documented JavaScript API over the editor's commands (the same ones Actions record), run from a panel.
 15. Variables and data sets (text, picture and visibility from a CSV → batch export).
 16. Match Font (render the installed fonts and compare against the picked text).
 
