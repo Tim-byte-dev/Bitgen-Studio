@@ -11012,6 +11012,19 @@ of a box) as **planes**; whatever you then place or clone on a plane follows its
   edge ◆ still tears off a plane). Delete (in 🖼 Place) takes it off and shows the layer as it was. The photo itself (a
   layer opaque in all four corners) is not put on the grid - the planes are drawn on it.
 
+### Vanishing Point, text and path tools on the timeline (3.88.0)
+
+- The timeline's CAD toolbar (☐ CAD toolbar on the timeline's menu bar) has two more tabs:
+  - **Vanishing Point** - **on This Frame** (the frame at the playhead) or **on a Blank Picture**, then every mode (Create /
+    Edit Plane, Move, Marquee, Stamp, Brush, Measure), + Cube / Cylinder / Sphere, ⤓ Extract Contents, ▦ Grid → layer,
+    ✔ Apply and ✕ Close.
+  - **Text & Path** - the timeline's own Text, 3D Text and camera Path, and the image editor's Horizontal / Vertical Type,
+    Type on a Path, ↝ Add Text to Path, 🧊 Orbit the Path, every pen tool (the Pen group's ▾: Pen, Freeform, Curvature,
+    Add / Delete Anchor, Convert Point, Path Selection, Direct Selection, Custom Shape), 👁 Show / Hide all paths and the
+    Paths tab.
+- An image-editor tool opens the frame at the playhead in the image editor (shown and scrolled to) the first time, then
+  keeps working on that picture. In a narrow timeline the tabs wrap onto a second line.
+
 ### Faster on big pictures (3.87.0)
 
 - Stamping, brushing and moving in Vanishing Point are about twice as fast on big pictures: each move only reads and
