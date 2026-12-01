@@ -10803,6 +10803,10 @@ path** (click the heading to open it) and tick **3D**.
   side.
 - The subtext (3.67.0) follows the 3D path on its own side. The Move tool still slides the text along its path. Every
   change is one undo step; Save Project keeps it.
+- **✋ Shape it on the canvas** (3.71.0): a handle shows on each point of the text's path. Drag a handle **up** to bring
+  that point **nearer**, **down** to send it further away (orange = nearer, blue = further) - the path bends into depth
+  and its letters grow and shrink with it (a curve with the Flat shape). Drag anywhere else on the picture to **turn the
+  view** (Turn / Tilt). Each drag is one undo step; **⟲ Flat** puts every point back; Enter or Esc when done.
 
 ## 🖼 Image editor - Rotate Object (3.69.0)
 

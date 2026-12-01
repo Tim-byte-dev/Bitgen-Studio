@@ -51,6 +51,17 @@ const pp = T.pathPlaces(t), pp0 = T.pathPlaces(Object.assign({}, t, { path: Obje
 check("pctext pathPlaces: a 3D path's places (d3), off = as before", pp.d3 === true && !pp0.d3 && pp.places.length === pp0.places.length);
 const b3 = T.box(t), b2 = T.box(Object.assign({}, t, { path: Object.assign({}, t.path, { d3: null }) }));
 check("pctext box: the tilted ring's box is flatter than the flat one's", b3.h < b2.h * 0.75, { b3, b2 });
+/* 3.71.0: a point's depth */
+const pts = [[0, 0], [100, -50], [200, 0], [300, 40]], c2 = T.catmull(pts, 16), c3 = P.catmull3(pts, 16);
+check("catmull3: with no depths the same curve as pctext's catmull (z 0)", c2.length === c3.length && c2.every((q, i) => near(q[0], c3[i][0]) && near(q[1], c3[i][1]) && c3[i][2] === 0));
+const td = { str: "NEAR AND FAR", font: "x", x: 100, y: 300, size: 30, align: "left", path: { kind: "curve", pts: [[0, 0], [200, 0], [400, 0]], offset: 0, d3: { on: true, shape: "tilt", tilt: 0, lens: 40, fade: 0, z: [0, 0, 300] } } };
+const dp = P.depthPoly(td);
+check("depthPoly: the curve with its points' depths (0 at the start, 300 at the end); none without depths", dp && dp[0][2] === 0 && dp[dp.length - 1][2] === 300 && P.depthPoly(Object.assign({}, td, { path: Object.assign({}, td.path, { d3: { on: true } }) })) === null);
+const hd = P.handles(td, T.polyOf(td));
+check("handles: one per point; the deep one seen further out (perspective), the others where they are", hd.length === 3 && near(hd[0].x, 100, 1e-6) && hd[2].x > 520 && hd[2].z === 300, hd);
+const tw = Object.assign({}, td, { str: "W".repeat(40) }), pl = T.pathPlaces(tw).places.filter((q) => q.on), scl = (q) => Math.hypot(q.m[2], q.m[3]);   // the letter's height (its width foreshortens where the path turns towards you)
+check("pathPlaces with a depth: the letters near the deep end bigger", scl(pl[pl.length - 1]) > scl(pl[0]) * 1.1, [scl(pl[0]), scl(pl[pl.length - 1])]);
+check("clean keeps the depths (numbers, held in range)", JSON.stringify(P.clean({ z: [1, "2", 1e9] }).z) === JSON.stringify([1, 2, 20000]));
 const tx = read("ext/imageeditdock/pctext.js"), ext = JSON.parse(read("ext/imageeditdock/ext.json")), ie = read("ext/imageeditdock/imageedit.js");
 check("pctext drawPath: the far letters first, each with its fade", /pp\.d3 \? pp\.places\.slice\(\)\.sort\(\(u, v\) => u\.z - v\.z\)/.test(tx) && /g\.globalAlpha \*= p\.alpha/.test(tx));
 check("ext.json: pcpath3d.js after pcrotobj.js; imageedit.js installs it; Properties ▸ 🧊 3D path", ext.scripts.indexOf("pcpath3d.js") === ext.scripts.indexOf("pcrotobj.js") + 1 && /win\.PCPath3D\.install\(E\)/.test(ie) && /<b>🧊 3D path<\/b>/.test(read("ext/imageeditdock/pcpath3d.js")));
