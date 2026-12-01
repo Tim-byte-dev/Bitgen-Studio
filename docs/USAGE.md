@@ -11012,6 +11012,19 @@ of a box) as **planes**; whatever you then place or clone on a plane follows its
   edge ◆ still tears off a plane). Delete (in 🖼 Place) takes it off and shows the layer as it was. The photo itself (a
   layer opaque in all four corners) is not put on the grid - the planes are drawn on it.
 
+### Edit on the grid, Enter, ⤓ Extract (3.81.0)
+
+- **Edit a text or a shape while it is on the grid**: whatever you change on the layer - in Properties, the Character
+  panel, a preset, a colour, painting on it - shows on the grid at once, still in perspective. With a text picked on the
+  grid the bar has a **✎ row**: font, size, colour, **⟳ rotate** and **Aa…** (change the words); with a shape: fill,
+  stroke and stroke width. Each change is one undo step.
+- **Enter** applies Vanishing Point and hides the grid, wherever you last clicked in the editor (a bar button, a panel,
+  the Layers list) - but not while you are typing in a box.
+- **Right-click the grid**: its own menu - **⤓ Extract Contents from Vanishing Point** takes what is on the plane you
+  clicked (and on every plane joined to it, unfolded flat - a cube's faces side by side) out of the perspective onto a new
+  layer "Extracted from Vanishing Point", centred where the planes are (made smaller if it is bigger than the picture).
+  Also ✔ Apply, ✕ Close and 🗑 Delete This Plane.
+
 ### ⬚ Marquee in perspective - move, copy, fill from (3.80.0)
 
 - Pick **⬚ Marquee** on the Vanishing Point bar and **drag on a plane**: the selection is a rectangle ON the plane (drawn

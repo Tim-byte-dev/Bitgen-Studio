@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.81.0** — Image Editor: Vanishing Point - a Text or Shape on the Grid Edited Live (the Bar's ✎ Row: Font, Size, Colour, Rotate), Enter Applies, Right-Click ▸ ⤓ Extract Contents (Planes Unfolded Flat)
 - **3.80.0** — Image Editor: Vanishing Point ⬚ Marquee in Perspective - Drag Moves the Pixels Along the Plane (Where They Were Filled), Alt+Drag Copies, Ctrl+Drag Fills From; Heal Off / On / Luminance
 - **3.79.0** — Image Editor: Vanishing Point Shows the Picked Layer on the Grid at Once (as Warp); Ctrl+Drag Moves It Round the Planes
 - **3.78.0** — Image Editor: Vanishing Point Presets (Cube, Cylinder, Sphere), Resizing a Set of Planes, a Clicked Layer Put Into Perspective and Moved Round the Planes

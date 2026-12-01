@@ -75,6 +75,7 @@
     function onContext(e) {
       if (!S.w || !E.ui || !E.ui.menuAt || !E.ui.layerMenuItems) return;
       const L = E.layer && E.layer(); if (!isText(L)) return;
+      if (E.vanish && E.vanish.state && E.vanish.state()) return;   // 3.81.0: Vanishing Point open - the grid's own menu (pcvanish.js)
       const A = area(); if (!A || !A.contains(e.target)) return;
       // the typing box (any text field): the browser's own menu - spelling suggestions - and no editor menu over it
       if (e.target.closest && e.target.closest("textarea, input, select, [contenteditable='true']")) { e.stopPropagation(); return; }

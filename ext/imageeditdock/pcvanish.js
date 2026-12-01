@@ -42,6 +42,15 @@
  * its own colour, the light where it lands); changed straight after, the move is done again with them. A second plain drag
  * goes on moving the same pixels. Esc deselects; Ctrl+Z takes back one drag. Pure (Node: scripts/test-ie38000.js): rectOf,
  * featherW, affineOf, invAffine, piecesOf, picOfHome, homeOfPic, rectBox, rectOutline, rectMask, mqCopy, healLum.
+ * 3.81.0 (Tim: "allow me to still edit the text/shapes while in vanishing point grid, including rotation, preset, color,size,
+ * font etc.. ... when in a vp grid and user presses enter , apply the vp. and hide the grid, right click on a vp grid will
+ * have option to extract contents from vp"): a placed picture FOLLOWS ITS LAYER (it.src / sig / cv - syncItems in the
+ * overlay: any edit from Properties, Character, a preset, painting is taken again in perspective); the picked text / shape
+ * has a ✎ row on the bar (font, size, colour, rotate, the words / fill, stroke) - one undo step each; Enter applies wherever
+ * the focus is in the editor (a capture listener - not while typing in a box or a dialog); a right-click on the picture =
+ * the grid's own menu (E.vanishMenu, asked by pcframes.js; pctextplus.js steps aside): ⤓ Extract Contents (the plane
+ * clicked and every plane joined to it unfolded flat, the perspective taken out - a new layer centred on the planes),
+ * Apply, Close, Delete This Plane. Pure (Node: scripts/test-ie38100.js): unfoldBox, extractPlanes.
  */
 (function (root) {
   "use strict";
@@ -301,7 +310,30 @@
     for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) { const j = y * w + x; if (mask[j] <= 127) continue; const i = j * 4, d = Y(healed, i) - Y(copy, i); for (let k = 0; k < 3; k++) out[i + k] = copy[i + k] + d; }
     return out;
   }
-  const pure = { rectOf, inRect, shiftRect, featherW, affineOf, invAffine, piecesOf, picOfHome, homeOfPic, rectBox, rectOutline, rectMask, mqCopy, healLum,
+  /* ---- 3.81.0: ⤓ EXTRACT - the planes' contents taken out flat (Tim: "right click on a vp grid will have option to extract
+     contents from vp") ---- */
+  /** joined planes unfolded flat: the box they cover in home-plane coordinates {u0, v0, u1, v1} */
+  function unfoldBox(pcs) {
+    let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+    for (const k of pcs) for (const c of [[0, 0], [k.pl.W, 0], [k.pl.W, k.pl.H], [0, k.pl.H]]) { const P = k.back(c); u0 = Math.min(u0, P[0]); v0 = Math.min(v0, P[1]); u1 = Math.max(u1, P[0]); v1 = Math.max(v1, P[1]); }
+    return { u0, v0, u1, v1 };
+  }
+  /** the planes' contents with the perspective taken out and the folds unfolded: src (RGBA w x h) read through each plane
+   *  -> {data (W x H RGBA, empty where no plane is), W, H, scale (px per plane px - 1, less when over maxSide)} */
+  function extractPlanes(src, w, h, pcs, scale, maxSide) {
+    const b = unfoldBox(pcs), bw = Math.max(1e-6, b.u1 - b.u0), bh = Math.max(1e-6, b.v1 - b.v0), lim = maxSide || 4096;
+    const sc = Math.min(scale || 1, lim / bw, lim / bh), W = Math.max(1, Math.round(bw * sc)), H = Math.max(1, Math.round(bh * sc)), out = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const P = [b.u0 + (x + 0.5) / sc, b.v0 + (y + 0.5) / sc];
+      for (const k of pcs) {
+        const c = k.fwd(P); if (!(c[0] >= 0 && c[1] >= 0 && c[0] <= k.pl.W && c[1] <= k.pl.H)) continue;
+        const p = toPic(k.pl, c[0], c[1]), s = bilinear(src, w, h, p[0], p[1]); if (s) { const i = (y * W + x) * 4; out[i] = s[0]; out[i + 1] = s[1]; out[i + 2] = s[2]; out[i + 3] = s[3]; }
+        break;
+      }
+    }
+    return { data: out, W, H, scale: sc, box: b };
+  }
+  const pure = { unfoldBox, extractPlanes, rectOf, inRect, shiftRect, featherW, affineOf, invAffine, piecesOf, picOfHome, homeOfPic, rectBox, rectOutline, rectMask, mqCopy, healLum,
     PRESETS, presetPlanes, boxOf, itemST, sharedEdge, foldT, tearQuad, curveStrips, quadOk, planeOf, toPic, toPlane, gridLines, itemPlanePt, itemCorners, itemMesh, inQuad, nearCorner, falloff, bilinear, dabBox, stampDab };
   if (!root.document) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
@@ -456,6 +488,7 @@
     /* ---- the overlay: the result, the planes' grids, the corners, what is being made */
     E.overlayHooks.push((g, px, cursor) => {
       if (!V) return;
+      syncItems();
       g.drawImage(render(), 0, 0);
       for (const p of planes()) {
         const pl = plOf(p), on = p.id === V.sel, col = pl ? (on ? "rgba(38,128,235,1)" : "rgba(38,128,235,.6)") : "rgba(230,40,40,.95)";
@@ -542,10 +575,32 @@
       const gw = Math.max(pl.W, (() => { const b = boxOf(group(p)); return b.x1 - b.x0; })());   // 3.78.0: on a strip of a curve - sized to the whole surface
       const k = Math.min(gw * 0.6 / pic.width, pl.H * 0.6 / pic.height);
       V.hist.push({ items: V.items.map((x) => Object.assign({}, x)) });
-      V.items.push(Object.assign({ pl: p.id, canvas: pic, w: pic.width, h: pic.height, u: pl.W / 2, v: pl.H / 2, k, rot: 0, name: L.name }, own ? { own: L.id } : {}));
+      V.items.push(Object.assign({ pl: p.id, canvas: pic, w: pic.width, h: pic.height, u: pl.W / 2, v: pl.H / 2, k, rot: 0, name: L.name, src: L.id, sig: sigOf(L), cv: L.canvas }, own ? { own: L.id } : {}));
       V.active = V.items.length - 1; V.mode = "place"; changed(); E.renderOptions();
       say(`🖼 ${L.name} is on the plane - drag it on the plane; Size / Turn on the bar`);
     }
+    /* ---- 3.81.0 (Tim: "allow me to still edit the text/shapes while in vanishing point grid, including rotation, preset,
+       color, size, font etc.."): a placed picture FOLLOWS ITS LAYER - a text / a shape / a picture changed while Vanishing
+       Point is open (Properties, Character, the bar's ✎ row below, a preset, painting) is taken again, in perspective */
+    function sigOf(L) { try { return [L.ver || 0, L.canvas ? L.canvas.width + "x" + L.canvas.height : "", JSON.stringify(L.text || L.shape || L.fill || null)].join("|"); } catch (e) { return String(L.ver || 0); } }
+    function syncItems() {
+      if (!V) return false; let any = false;
+      for (const it of V.items) {
+        const L = it.src != null ? S.layers.find((l) => l.id === it.src) : null; if (!L) continue;
+        const sg = sigOf(L); if (sg === it.sig && L.canvas === it.cv) continue;
+        it.sig = sg; it.cv = L.canvas; const pic = layerPicture(L); if (!pic) continue;
+        it.canvas = pic; it.w = pic.width; it.h = pic.height; any = true;
+      }
+      if (any) V.dirty = true;
+      return any;
+    }
+    /** the layer of the picked placed picture (a text / a shape is edited from the bar) */
+    const itemLayer = () => { const it = V && V.items[V.active]; return it && it.src != null ? S.layers.find((l) => l.id === it.src) || null : null; };
+    function editLayer(label, f) {
+      const L = itemLayer(); if (!L) return;
+      E.setLayer(L, label, (x) => f(x)); syncItems(); E.drawOverlay(); if (E.ui.props) E.ui.props();
+    }
+
     function undoStep() {
       const h = V.hist.pop(); if (!h) return say("nothing to take back in Vanishing Point");
       if (h.items) { V.items = h.items; V.active = Math.min(V.active, V.items.length - 1); }
@@ -628,13 +683,28 @@
         const modes = MODES.map(([m, l, tip]) => `<button class="ghost tg${V.mode === m ? " on" : ""}" data-vpm="${m}" title="${esc(tip)}">${l}</button>`).join("");
         let more = `<span title="The grid's spacing on the plane">Grid</span>${num("vpGrid", o.grid, 4, 2000, 52, "Grid (plane px)")}`;
         if (V.mode === "create" || V.mode === "edit") more += `<select id="vpPre" title="A ready-made set of joined planes">${PRESETS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select><button class="ghost" id="vpPreAdd" title="Put the preset in the middle of the picture - drag its orange box corners (or Alt+drag a plane) to resize it, drag a plane to move it, its corners to fit">+ Preset</button>`;
+        const edRow = !!(itemLayer() && /^(text|shape)$/.test(itemLayer().type) && /^(place|marquee|edit)$/.test(V.mode));   // 3.81.0: room for the ✎ row
         if (V.mode === "edit") more += `<button class="ghost" id="vpDel" title="Remove the picked plane"${selPlane() ? "" : " disabled"}>🗑 Plane</button>`
           + `<button class="ghost" id="vpCurve" title="Bend the picked plane into a curve (a column, a can, a curved wall): strips joined side by side - a picture placed on it goes round"${selPlane() ? "" : " disabled"}>⌒ Curve…</button>`
-          + `<span style="color:var(--pc-dim)" title="Drag an edge's orange middle to move the edge; Ctrl+drag it to tear off a plane round the corner">${planes().length} plane${planes().length === 1 ? "" : "s"} · Ctrl+drag an edge ◆ = round a corner</span>`;
+          + (edRow ? "" : `<span style="color:var(--pc-dim)" title="Drag an edge's orange middle to move the edge; Ctrl+drag it to tear off a plane round the corner">${planes().length} plane${planes().length === 1 ? "" : "s"} · Ctrl+drag an edge ◆ = round a corner</span>`);
         if (V.mode === "place") {
           more += `<select id="vpLayer" title="The layer whose picture is placed">${S.layers.slice().reverse().filter((l) => l.canvas && l.type !== "group").map((l) => `<option value="${l.id}"${l.id === (o.layer || (E.layer() || {}).id) ? " selected" : ""}>${esc(l.name)}</option>`).join("")}</select>`
-            + `<button class="ghost" id="vpPlace" title="Put it on the picked plane">+ Place</button><span style="color:var(--pc-dim)" title="Click a layer in the Layers panel: that layer goes onto the picked plane - ✔ Apply turns its own pixels into the perspective version">or click a layer</span>`
+            + `<button class="ghost" id="vpPlace" title="Put it on the picked plane">+ Place</button>` + (edRow ? "" : `<span style="color:var(--pc-dim)" title="Click a layer in the Layers panel: that layer goes onto the picked plane - ✔ Apply turns its own pixels into the perspective version">or click a layer</span>`)
             + (it ? `<span>Size</span>${num("vpK", it.k * 100, 1, 5000, 60, "Size (%)")}<span>%</span><span>Turn</span>${num("vpRot", it.rot, -360, 360, 52, "Turn (°)")}<span>°</span><button class="ghost" id="vpItemDel" title="Take this picture off">✕</button>` : "");
+        }
+        { const IL = itemLayer();                    // 3.81.0: the picked picture's text / shape edited here (it follows on the grid)
+          if (IL && IL.type === "text" && IL.text && (V.mode === "place" || V.mode === "marquee" || V.mode === "edit")) {
+            const t = IL.text, fonts = Object.keys((D && D.FONT_STACK) || {}).filter((f) => !/^(serif|sans-serif|monospace)$/.test(f));
+            more += `<span class="sep"></span><span title="The text on the grid - edited here, in Properties or Character; it follows in perspective">✎</span>`
+              + `<select id="vpTFont" title="Font" style="max-width:96px">${(t.font && !fonts.includes(t.font) ? [t.font] : []).concat(fonts).map((f) => `<option${f === t.font ? " selected" : ""}>${esc(f)}</option>`).join("")}</select>`
+              + `${num("vpTSize", t.size || 48, 1, 2000, 50, "Font size (px)")}<input type="color" id="vpTCol" value="${esc(/^#[0-9a-f]{6}$/i.test(t.color || "") ? t.color : "#000000")}" title="Colour">`
+              + `<span title="The text turned (°)">⟳</span>${num("vpTRot", t.rot || 0, -360, 360, 48, "Rotate (°)")}<button class="ghost" id="vpTStr" title="Change the words">Aa…</button>`;
+          } else if (IL && IL.type === "shape" && IL.shape && (V.mode === "place" || V.mode === "marquee" || V.mode === "edit")) {
+            const sh = IL.shape, hx = (c, d) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : d);
+            more += `<span class="sep"></span><span title="The shape on the grid - edited here or in Properties; it follows in perspective">✎ Shape</span>`
+              + `<label title="Fill"><input type="checkbox" id="vpSFOn"${sh.fillOn !== false ? " checked" : ""}><input type="color" id="vpSF" value="${hx(sh.fill, "#2680eb")}"></label>`
+              + `<label title="Stroke"><input type="checkbox" id="vpSSOn"${sh.strokeOn ? " checked" : ""}><input type="color" id="vpSS" value="${hx(sh.stroke, "#000000")}"></label>${num("vpSSW", sh.strokeW || 0, 0, 500, 44, "Stroke width (px)")}`;
+          }
         }
         if (V.mode === "marquee") more += `<span title="A soft edge, on the plane">Feather</span>${num("vpFeather", o.feather, 0, 500, 48, "Feather (plane px)")}<span>Opacity</span>${num("vpMqOp", o.mqOp, 1, 100, 44, "Opacity of what is moved or copied (%)")}`
           + `<span>Heal</span><select id="vpHeal" title="Off: the pixels as they are · On: blended with the colour and light where they land · Luminance: their own colour, the light where they land"><option value="off"${o.heal === "off" ? " selected" : ""}>Off</option><option value="on"${o.heal === "on" ? " selected" : ""}>On</option><option value="lum"${o.heal === "lum" ? " selected" : ""}>Luminance</option></select>`
@@ -662,6 +732,12 @@
         if (it && q("vpK")) q("vpK").onchange = () => { V.hist.push({ items: V.items.map((x) => Object.assign({}, x)) }); it.k = Math.max(0.01, +q("vpK").value / 100); changed(); };
         if (it && q("vpRot")) q("vpRot").onchange = () => { V.hist.push({ items: V.items.map((x) => Object.assign({}, x)) }); it.rot = +q("vpRot").value || 0; changed(); };
         if (q("vpItemDel")) q("vpItemDel").onclick = () => delItem();
+        if (q("vpTFont")) q("vpTFont").onchange = () => editLayer("text font", (x) => { x.text.font = q("vpTFont").value; });
+        if (q("vpTSize")) q("vpTSize").onchange = () => editLayer("text size", (x) => { x.text.size = Math.max(1, +q("vpTSize").value || 1); });
+        if (q("vpTCol")) q("vpTCol").onchange = () => editLayer("text colour", (x) => { x.text.color = q("vpTCol").value; });
+        if (q("vpTRot")) q("vpTRot").onchange = () => editLayer("text rotate", (x) => { const v = +q("vpTRot").value || 0; if (v) x.text.rot = v; else delete x.text.rot; });
+        if (q("vpTStr")) q("vpTStr").onclick = () => { const L = itemLayer(); if (!L) return; E.ui.dialog("✎ The words", `<textarea id="vpTStrIn" rows="4" style="width:100%">${esc(L.text.str)}</textarea>`, (d) => { const v = d.querySelector("#vpTStrIn").value; if (v.trim()) editLayer("text", (x) => { x.text.str = v; }); E.renderOptions(); }, { okLabel: "✔ Change" }); };
+        for (const [id, k, kind] of [["vpSF", "fill", "v"], ["vpSS", "stroke", "v"], ["vpSFOn", "fillOn", "c"], ["vpSSOn", "strokeOn", "c"], ["vpSSW", "strokeW", "n"]]) if (q(id)) q(id).onchange = () => editLayer("shape " + k, (x) => { const el = q(id); x.shape[k] = kind === "c" ? el.checked : kind === "n" ? Math.max(0, +el.value || 0) : el.value; if (k === "strokeOn" && el.checked && !x.shape.strokeW) x.shape.strokeW = 3; });
         for (const [id, k] of [["vpSize", "size"], ["vpHard", "hard"], ["vpOp", "opacity"]]) if (q(id)) q(id).onchange = () => { V.opts[k] = +q(id).value; E.drawOverlay(); };
         if (q("vpSample")) q("vpSample").onchange = () => { V.opts.sample = q("vpSample").value; };
         // 3.80.0: the marquee's settings - changed straight after a move / copy, it is done again with them (as Photoshop)
@@ -831,7 +907,53 @@
     const sub = { label: "Filters", items: ["flt.vanishlayer"] };
     E.ui.layerCtxItems = (E.ui.layerCtxItems || []).concat([sub]);
     E.ui.stageCtxItems = (E.ui.stageCtxItems || []).concat([sub]);
-    E.vanish = { enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf, curve, reach: (p) => reach(p), addPreset, onItemPlane: (it, x, y) => onItemPlane(it, x, y), mqRun: (f) => mqRun(f), pieces: (id) => pcsOf(id) };
+    /* ---- 3.81.0 (Tim: "when in a vp grid and user presses enter, apply the vp. and hide the grid"): Enter applies wherever the
+       focus is in the editor (a bar button, a panel, the Layers list) - not while typing in a box */
+    doc.addEventListener("keydown", (e) => {
+      if (!V || e.key !== "Enter" || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      const t = e.target, tag = (t && t.tagName) || "";
+      if (/INPUT|TEXTAREA|SELECT/.test(tag) && t.type !== "range" && t.type !== "checkbox" && t.type !== "color") return;
+      if (t && t.isContentEditable) return;
+      if (doc.querySelector(".kxdlg, .pcd") && t && t.closest && t.closest(".kxdlg, .pcd")) return;   // a dialog's own Enter
+      if (E.kx && !E.kx.contains(t) && t !== doc.body) return;
+      if (V.busy) return;
+      e.preventDefault(); e.stopPropagation(); leave(true);
+    }, true);
+    /* ---- 3.81.0 (Tim: "right click on a vp grid will have option to extract contents from vp"): the grid's own menu */
+    let ctxAt = null;
+    E.ui.addCmd("vp.extract", "⤓ Extract Contents from Vanishing Point", "", () => extract(ctxAt), { enabled: () => !!V && planes().length > 0 });
+    E.ui.addCmd("vp.apply", "✔ Apply Vanishing Point", "Enter", () => leave(true), { enabled: () => !!V });
+    E.ui.addCmd("vp.cancel", "✕ Close Vanishing Point (nothing put in)", "Esc", () => leave(false), { enabled: () => !!V });
+    E.ui.addCmd("vp.delplane", "🗑 Delete This Plane", "", () => { if (ctxAt && ctxAt.p) { V.sel = ctxAt.p.id; delPlane(); } }, { enabled: () => !!(V && ctxAt && ctxAt.p) });
+    /** the menu a right-click on the picture shows while Vanishing Point is open (pcframes.js asks) | null */
+    E.vanishMenu = (e) => {
+      if (!V) return null;
+      const [x, y] = E.pos(e), p = planeAt(x, y); ctxAt = { x, y, p };
+      return ["vp.extract", E.ui.sep, "vp.apply", "vp.cancel"].concat(p ? [E.ui.sep, "vp.delplane"] : []);
+    };
+    /** ⤓ the contents of the plane right-clicked (and every plane joined to it, unfolded flat) taken out of the perspective
+     *  onto a new layer - what the grid shows (the picture, the stamping, the placed pictures) */
+    function extract(at) {
+      if (!V) return null;
+      const p = (at && at.p) || selPlane() || planes()[0]; if (!p || !plOf(p)) { say("⤓ make a plane first"); return null; }
+      const c = newCanvas(S.w, S.h), g = c.getContext("2d"), id = g.createImageData(S.w, S.h);
+      id.data.set(E.flatten().getContext("2d").getImageData(0, 0, S.w, S.h).data); g.putImageData(id, 0, 0); g.drawImage(render(), 0, 0);
+      const pcs = pcsOf(p.id), ex = extractPlanes(g.getImageData(0, 0, S.w, S.h).data, S.w, S.h, pcs, 1, 4096);
+      const flat = newCanvas(ex.W, ex.H), fg = flat.getContext("2d"), fd = fg.createImageData(ex.W, ex.H); fd.data.set(ex.data); fg.putImageData(fd, 0, 0);
+      // where it goes: centred on the planes, made smaller when it is bigger than the picture
+      const bx = boxOf(group(p)), k = Math.min(1, S.w / ex.W, S.h / ex.H), dw = Math.round(ex.W * k), dh = Math.round(ex.H * k);
+      const x0 = Math.round(Math.max(0, Math.min(S.w - dw, bx.cx - dw / 2))), y0 = Math.round(Math.max(0, Math.min(S.h - dh, bx.cy - dh / 2)));
+      let N = null; const view = { zoom: S.zoom, panX: S.panX, panY: S.panY, userView: S.userView };
+      E.structOp("Extract from Vanishing Point", () => {
+        N = E.makeLayer("Extracted from Vanishing Point", S.w, S.h); const ng = N.canvas.getContext("2d"); ng.imageSmoothingQuality = "high"; ng.drawImage(flat, x0, y0, dw, dh);
+        const A = E.layer(); S.layers = D.insert(S.layers, N, A ? A.id : null, false); S.active = S.layers.indexOf(N);
+      });
+      Object.assign(S, view); if (E.applyView) E.applyView();
+      if (E.renderLayersPanel) E.renderLayersPanel(); E.drawOverlay();
+      say(`⤓ extracted ${pcs.length > 1 ? pcs.length + " joined planes, unfolded" : "the plane"} flat - ${ex.W} × ${ex.H} px${k < 1 ? ` (shown at ${Math.round(k * 100)} %)` : ""} on a new layer "${N ? N.name : ""}"`);
+      return { layer: N, W: ex.W, H: ex.H, planes: pcs.length };
+    }
+    E.vanish = { extract: (at) => extract(at), syncItems: () => syncItems(), enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf, curve, reach: (p) => reach(p), addPreset, onItemPlane: (it, x, y) => onItemPlane(it, x, y), mqRun: (f) => mqRun(f), pieces: (id) => pcsOf(id) };
   }
 
   const api = Object.assign({ install }, pure);

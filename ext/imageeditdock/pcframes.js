@@ -365,6 +365,8 @@
     E.stage.addEventListener("contextmenu", (e) => {
       if (!S.w || !E.ui.menuAt) return;
       e.preventDefault(); e.stopPropagation();
+      // 3.81.0: Vanishing Point open - the grid's own menu (⤓ Extract Contents, Apply, Close; pcvanish.js)
+      { const vm = E.vanishMenu ? E.vanishMenu(e) : null; if (vm && vm.length) { const kr = (kx || E.stage).getBoundingClientRect(); E.ui.menuAt(vm, e.clientX - kr.left, e.clientY - kr.top, 0); return; } }
       { const [fx, fy] = E.pos(e); let i = E.layerAt(Math.floor(fx), Math.floor(fy));
         // editing a frame: its own fill is under its contents - the content under the pointer wins
         if (S.frameEdit != null && S.layers[i] && S.layers[i].id === S.frameEdit) {
