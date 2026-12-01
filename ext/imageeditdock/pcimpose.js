@@ -141,6 +141,30 @@
     return out;
   }
 
+  /** spot-ink plates from their layers' pixels (alpha x tint), one a name: [{name, color, overprint, plate Uint8Array}] */
+  function spotPlates(list, w, h) {
+    const by = new Map();
+    for (const s of list) {
+      let p = by.get(s.name); if (!p) { p = { name: s.name, color: s.color, overprint: s.overprint, plate: new Uint8Array(w * h), knock: new Uint8Array(w * h) }; by.set(s.name, p); }
+      for (let i = 0; i < w * h; i++) { const a = s.alpha[i * 4 + 3]; if (!a) continue; p.plate[i] = Math.max(p.plate[i], Math.round(a * s.tint)); if (!s.overprint) p.knock[i] = Math.max(p.knock[i], a); }
+    }
+    return [...by.values()];
+  }
+  /** the process plates knocked out under the spot inks (unless they overprint), the spot plates added to the total */
+  function withSpots(sep, spots) {
+    for (const sp of spots) for (let i = 0; i < sep.w * sep.h; i++) {
+      if (sp.knock[i]) { const f = 1 - sp.knock[i] / 255; for (let k = 0; k < 4; k++) sep.plates[k][i] = Math.round(sep.plates[k][i] * f); }
+      if (sp.plate[i]) sep.total[i] = Math.round(sep.plates.reduce((t, P) => t + P[i], 0) / 2.55) + Math.round(spots.reduce((t, s) => t + s.plate[i], 0) / 2.55);
+    }
+    return sep;
+  }
+  /** a spot ink printed over a simulated picture (multiplied: an ink is a filter on the paper) */
+  function overSpot(rgba, sp) {
+    const c = [1, 3, 5].map((j) => parseInt(String(sp.color || "#000000").slice(j, j + 2), 16) / 255);
+    for (let i = 0; i < sp.plate.length; i++) { const t = sp.plate[i] / 255; if (!t) continue; const o = i * 4; for (let k = 0; k < 3; k++) rgba[o + k] = Math.round(rgba[o + k] * (1 - t + t * c[k])); }
+    return rgba;
+  }
+
   /* ================================ the editor ================================ */
   function install(E) {
     const { S, doc, win, say, store } = E;
@@ -154,35 +178,43 @@
       const d = doc.createElement("div"); d.id = "pcSepDlg"; d.className = "pcdlg";
       d.style.cssText = "position:fixed;left:50%;top:8%;transform:translateX(-50%);z-index:9001;background:var(--pc-panel,#222);color:var(--pc-text,#eee);border:1px solid var(--pc-line,#444);border-radius:6px;padding:10px 12px;font-size:12px;box-shadow:0 8px 30px rgba(0,0,0,.5);max-width:94vw;max-height:90vh;overflow:auto";
       const INK = [["C", "Cyan", "#00aeef"], ["M", "Magenta", "#ec008c"], ["Y", "Yellow", "#fff200"], ["K", "Black", "#231f20"]];
+      const SPOTS = [...new Set(S.layers.filter((L) => L.visible !== false && L.shape && L.shape.spot && L.shape.spot.name).map((L) => L.shape.spot.name))];
       d.innerHTML = `<div style="font-weight:600;margin-bottom:6px">Separations preview - ${E.pages && E.pages.count && E.pages.count() > 1 ? "this page" : "the document"}</div>
-        <div class="kxrow" style="gap:10px;flex-wrap:wrap">${INK.map(([k, n, c]) => `<label title="Print the ${n.toLowerCase()} plate"><input type="checkbox" data-ink="${k}" checked> <span style="display:inline-block;width:10px;height:10px;background:${c};border:1px solid #888"></span> ${n}</label>`).join("")}
+        <div class="kxrow" style="gap:10px;flex-wrap:wrap">${INK.map(([k, n, c]) => `<label title="Print the ${n.toLowerCase()} plate"><input type="checkbox" data-ink="${k}" checked> <span style="display:inline-block;width:10px;height:10px;background:${c};border:1px solid #888"></span> ${n}</label>`).join("")}${SPOTS.map((n, i) => `<label title="The spot ink “${n}” - a plate of its own"><input type="checkbox" data-ink="S${i}" checked> ◉ ${n.replace(/[<>&"]/g, "")}</label>`).join("")}
           <select id="sepPress" title="The press the inks are separated for">${[["coated", "Coated paper"], ["uncoated", "Uncoated paper"], ["newsprint", "Newsprint"]].map(([v, l]) => `<option value="${v}"${v === press0 ? " selected" : ""}>${l}</option>`).join("")}</select>
           <label title="Paint the areas with more ink than this in red - the press model keeps to its own limit; set your print shop's (often 260 - 320 %)"><input type="checkbox" id="sepOver"> ⚠ Over <input type="number" id="sepTac" min="100" max="400" step="5" style="width:52px"> % ink</label>
           <span id="sepInfo" style="color:var(--pc-dim,#999);min-width:220px">Point at the picture for its inks</span></div>
         <div style="display:flex;gap:10px;margin-top:6px;align-items:flex-start"><canvas id="sepView" style="max-width:62vw;max-height:70vh;background:#fff;cursor:crosshair"></canvas>
-          <div id="sepPlates" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${INK.map(([k, n]) => `<div style="text-align:center"><canvas data-plate="${k}" style="width:120px;max-height:30vh;object-fit:contain;background:#fff;border:1px solid #555"></canvas><div>${n}</div></div>`).join("")}</div></div>
+          <div id="sepPlates" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${INK.concat(SPOTS.map((n, i) => ["S" + i, "◉ " + n.replace(/[<>&"]/g, "")])).map(([k, n]) => `<div style="text-align:center"><canvas data-plate="${k}" style="width:120px;max-height:30vh;object-fit:contain;background:#fff;border:1px solid #555"></canvas><div>${n}</div></div>`).join("")}</div></div>
         <div class="kxrow" style="justify-content:flex-end;margin-top:6px"><button id="sepClose">Close</button></div>`;
       doc.body.appendChild(d);
       const $ = (id) => doc.getElementById(id);
       $("sepClose").onclick = () => d.remove();
-      const comp = E.flatten(), k = Math.min(1, 900 / Math.max(comp.width, comp.height)), w = Math.max(1, Math.round(comp.width * k)), h = Math.max(1, Math.round(comp.height * k));
+      // 3.103.0: spot-ink layers (pcspotink.js) are their own plates - the process plates are made without them
+      const spotLs = S.layers.filter((L) => L.visible !== false && L.shape && L.shape.spot && L.shape.spot.name && L.canvas), was = spotLs.map((L) => L.visible);
+      spotLs.forEach((L) => { L.visible = false; });
+      let comp; try { comp = E.flatten(); } finally { spotLs.forEach((L, i) => { L.visible = was[i]; }); }
+      const k = Math.min(1, 900 / Math.max(comp.width, comp.height)), w = Math.max(1, Math.round(comp.width * k)), h = Math.max(1, Math.round(comp.height * k));
       const sc = doc.createElement("canvas"); sc.width = w; sc.height = h; const sg = sc.getContext("2d"); sg.fillStyle = "#fff"; sg.fillRect(0, 0, w, h); sg.drawImage(comp, 0, 0, w, h);
       const rgba = sg.getImageData(0, 0, w, h).data;
+      const spots = spotPlates(spotLs.map((L) => { const c = doc.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(L.canvas, 0, 0, w, h); return { name: L.shape.spot.name, color: L.shape.spot.color, tint: L.shape.spot.tint == null ? 1 : +L.shape.spot.tint, overprint: !!L.shape.overprint, alpha: c.getContext("2d").getImageData(0, 0, w, h).data }; }), w, h);
       let sep = null, L = null;
       const draw = () => {
         const on = INK.map(([kk]) => d.querySelector(`[data-ink="${kk}"]`).checked);
         if (!$("sepTac").value) $("sepTac").value = Math.round(L.press.tac * 100);
         const tac = Math.max(100, Math.min(400, +$("sepTac").value || 300));
         const v = $("sepView"); v.width = w; v.height = h;
-        const id = v.getContext("2d").createImageData(w, h); id.data.set(simulate(sep, on, L.press.rel, $("sepOver").checked ? tac : 0)); v.getContext("2d").putImageData(id, 0, 0);
+        const sim = simulate(sep, on, L.press.rel, $("sepOver").checked ? tac : 0);
+        spots.forEach((sp, si) => { const cb = d.querySelector(`[data-ink="S${si}"]`); if (cb && cb.checked) overSpot(sim, sp); });
+        const id = v.getContext("2d").createImageData(w, h); id.data.set(sim); v.getContext("2d").putImageData(id, 0, 0);
         d.querySelectorAll("[data-plate]").forEach((c, pi) => {
-          c.width = w; c.height = h; const g = c.getContext("2d"), pd = g.createImageData(w, h), P = sep.plates[pi];
+          c.width = w; c.height = h; const g = c.getContext("2d"), pd = g.createImageData(w, h), P = pi < 4 ? sep.plates[pi] : spots[pi - 4].plate;
           for (let i = 0; i < w * h; i++) { const g8 = 255 - P[i]; pd.data[i * 4] = pd.data[i * 4 + 1] = pd.data[i * 4 + 2] = g8; pd.data[i * 4 + 3] = 255; }
           g.putImageData(pd, 0, 0);
         });
       };
       const run = () => {
-        const go = () => { L = lutOf($("sepPress").value); const out = [0, 0, 0, 0]; sep = separate(rgba, w, h, (r, g, b) => (r === g && g === b ? [0, 0, 0, 1 - r / 255] : MO.lutAt(L, L.cmyk, 4, r, g, b, out))); draw(); };
+        const go = () => { L = lutOf($("sepPress").value); const out = [0, 0, 0, 0]; sep = separate(rgba, w, h, (r, g, b) => (r === g && g === b ? [0, 0, 0, 1 - r / 255] : MO.lutAt(L, L.cmyk, 4, r, g, b, out))); withSpots(sep, spots); draw(); };
         const B = win.H3Busy; return B && B.heavy ? B.heavy("Separating the inks", async () => go()) : go();
       };
       d.querySelectorAll("[data-ink]").forEach((x) => { x.onchange = draw; });
@@ -201,7 +233,7 @@
     E.separations = { dialog };
   }
 
-  const api = { SHEETS, MODES, MARGIN, gridFit, nUpSheets, bookletOrder, sheetMarks, imposePdf, separate, simulate, install };
+  const api = { SHEETS, MODES, MARGIN, gridFit, nUpSheets, bookletOrder, sheetMarks, imposePdf, separate, simulate, spotPlates, withSpots, overSpot, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCImpose = api;
 })(typeof window !== "undefined" ? window : globalThis);

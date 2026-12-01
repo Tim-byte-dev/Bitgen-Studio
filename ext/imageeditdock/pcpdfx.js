@@ -196,6 +196,10 @@ ${pdfx}
     else if (transp.length) add("info", "transp", `${transp.length} layer(s) use transparency${pdfx ? " (fine in " + st.label + ")" : ""}.`, transp);
     if (ink.length) add("warn", "ink", `${ink.length} layer(s) use more than ${Math.round(tac * 100)} % ink - it may not dry. Lighten the darkest colours.`, ink);
     else if (cmyk && opt.inkOf) add("ok", "ink", `Ink: within ${Math.round(tac * 100)} %.`);
+    // 3.103.0: the spot inks (pcspotink.js) - each one its own plate
+    const spot = new Map();
+    for (const p of pages) for (const L of p.layers) for (const it of L.items) if (it.t === "vec" && it.spot && it.spot.name) { if (!spot.has(it.spot.name)) spot.set(it.spot.name, []); spot.get(it.spot.name).push(p.name + " / " + L.name); }
+    if (spot.size) add("info", "spot", `Spot inks: ${[...spot.keys()].map((n) => "“" + n + "”").join(", ")} - each prints from a plate of its own; tell your printer.`, [...spot.values()].flat());
     const errors = list.filter((x) => x.level === "error").length, warnings = list.filter((x) => x.level === "warn").length;
     return { list, errors, warnings };
   }

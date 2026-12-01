@@ -287,7 +287,7 @@
     if (o.title) pdf.setTitle(o.title);
     pdf.setCreator("bitGen Studio"); pdf.setProducer("bitGen Studio");
     const N = (n) => PL.PDFName.of(n), op = (name, args) => PL.PDFOperator.of(name, (args || []).map((v) => (typeof v === "number" ? PL.PDFNumber.of(v) : v)));
-    const std = {}, own = {}, notes = { pages: 0, layers: 0, vector: 0, text: 0, embedded: 0, pictures: 0 };
+    const std = {}, own = {}, notes = { pages: 0, layers: 0, vector: 0, text: 0, embedded: 0, pictures: 0 }, spotRefs = {};
     const stdFont = async (name) => (std[name] = std[name] || await pdf.embedFont(PL.StandardFonts[name] || PL.StandardFonts.Helvetica));
     const order = [], all = [];
     const pr = o.print || null, cmykOf = pr && pr.cmyk ? pr.cmyk : null, marked = !!(pr && (pr.crop || pr.reg || pr.slug));
@@ -304,6 +304,11 @@
       let props = res.lookup(N("Properties"));
       if (!props) { props = pdf.context.obj({}); res.set(N("Properties"), props); }
       const gsKey = {};
+      // 3.103.0: spot inks as Separation colour spaces (the ink's name, its CMYK stand-in) and an overprint state
+      let csDict = res.lookup(N("ColorSpace")); if (!csDict) { csDict = pdf.context.obj({}); res.set(N("ColorSpace"), csDict); }
+      const sepCS = (spt) => { const key = "Sp" + (spotRefs[spt.name] || (spotRefs[spt.name] = { n: Object.keys(spotRefs).length + 1, ref: pdf.context.register(pdf.context.obj([N("Separation"), N(spt.name), N("DeviceCMYK"), pdf.context.obj({ FunctionType: 2, Domain: [0, 1], C0: [0, 0, 0, 0], C1: (spt.cmyk || [0, 0, 0, 1]).map(r3), N: 1 })])) })).n; if (!csDict.get(N(key))) csDict.set(N(key), spotRefs[spt.name].ref); return N(key); };
+      let opGS = null;
+      const gsOP = () => opGS || (opGS = page.node.newExtGState("GS", pdf.context.obj({ Type: "ExtGState", OP: true, op: true, OPM: 1 })));
       const gs = (a) => { const key = r3(a); if (!gsKey[key]) gsKey[key] = page.node.newExtGState("GS", pdf.context.obj({ Type: "ExtGState", ca: key, CA: key })); return gsKey[key]; };
       const group = [PL.PDFHexString.fromText(p.name || ("Page " + (pi + 1)))];
       if (bx.M) page.pushOperators(op("q"), op("cm", [1, 0, 0, 1, r3(bx.M), r3(bx.M)]));   // the trim's corner = (M, M)
@@ -320,7 +325,10 @@
             for (const v of it.items) {
               page.pushOperators(op("q"));
               if (v.alpha < 1) page.pushOperators(op("gs", [gs(v.alpha)]));
-              for (const o2 of toPdfOps(bPx ? Object.assign({}, v, { segs: bleedSegs(v.segs, p.w, p.h, bPx) }) : v, k, H, cmykOf)) {
+              if (it.op && v.t === "fill") page.pushOperators(op("gs", [gsOP()]));   // 3.103.0: overprint
+              let ops2 = toPdfOps(bPx ? Object.assign({}, v, { segs: bleedSegs(v.segs, p.w, p.h, bPx) }) : v, k, H, cmykOf);
+              if (it.spot && v.t === "fill") { ops2 = ops2.flatMap((o3) => (o3[0] === "k" || o3[0] === "rg" ? [["cs", sepCS(it.spot)], ["scn", r3(it.spot.tint == null ? 1 : +it.spot.tint)]] : [o3])); notes.spot = notes.spot || {}; notes.spot[it.spot.name] = (notes.spot[it.spot.name] || 0) + 1; }
+              for (const o2 of ops2) {
                 if (o2[0] === "d") page.pushOperators(PL.setDashPattern(o2[1], o2[2]));
                 else page.pushOperators(op(o2[0], o2.slice(1)));
               }
@@ -525,7 +533,12 @@
           if (mo) for (const ml of mo.layers) out.layers.push({ name: "Master / " + ml.name, items: ml.items });
           continue;
         }
-        if (g.kind === "vector") items.push({ t: "vec", items: vectorOf(layers.find((x) => x.id === g.ids[0]), W, H) });
+        if (g.kind === "vector") {
+          const VL = layers.find((x) => x.id === g.ids[0]), vi = { t: "vec", items: vectorOf(VL, W, H) };
+          if (VL.shape && VL.shape.spot && VL.shape.spot.name) vi.spot = Object.assign({}, VL.shape.spot);   // 3.103.0: a spot ink (pcspotink.js)
+          if (VL.shape && VL.shape.overprint) vi.op = true;
+          items.push(vi);
+        }
         else if (g.kind === "text") items.push(textOf(layers.find((x) => x.id === g.ids[0])));
         else {
           const keep = new Set(g.ids), was = leaves.map((L) => [L, L.visible]);

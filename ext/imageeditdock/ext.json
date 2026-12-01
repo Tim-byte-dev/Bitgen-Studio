@@ -60,6 +60,8 @@
     "pcmeshfill.js",
     "pcpdfx.js",
     "pcimpose.js",
+    "pcspotink.js",
+    "pcbarcode.js",
     "pcguides.js",
     "pcdims.js",
     "pcframes.js",

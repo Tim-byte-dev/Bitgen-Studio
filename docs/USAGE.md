@@ -10602,6 +10602,24 @@ The image editor's **Export ▸ Document…** dialog (or **⤓ Export…** in th
     put in your print shop's);
   - the press (coated / uncoated / newsprint) is the same model the CMYK export uses.
 
+### Spot inks, overprint, barcodes and QR codes (3.103.0)
+
+- **Spot inks** - on a vector shape's property bar, **◉ Spot** sets the fill to an ink of its own instead of the four
+  process inks:
+  - **＋ New spot ink…** - a **name** (the one your printer uses for the ink - no colour library is built in) and how it
+    **looks** here; your inks are kept for next time and any ink the document uses is offered;
+  - **Tint** (%) - the ink lighter (the shape shows it mixed with the paper); **◉ Process** takes the spot ink off.
+  - In the PDF the fill is a **Separation** colour with the ink's name (its own plate) and a CMYK stand-in for proofs.
+    The separations preview shows it as a plate of its own (the process inks are knocked out under it); the preflight
+    lists the spot inks to tell your printer.
+- **⊕ Overprint** (the property bar) - the shape's fill prints over what is under it instead of knocking it out, so a
+  slightly-off plate leaves no white gap (black text and thin rules usually overprint).
+- **Layer ▸ Barcode / QR Code…** - **EAN-13** (12 digits; the check digit is added, or checked if you type 13),
+  **UPC-A** (11 digits), **Code 128** (any text - digits in pairs when that is shorter) or a **QR code** (text or a link,
+  up to 213 bytes). Set the **width** (mm), the **colour** (dark on light scans best) and whether the **digits** go under
+  the bars. It comes in as a group: the bars (or squares) as one vector path - sharp at any size, real paths in the PDF -
+  and the digits as a type layer.
+
 ## Laser panel: toolpaths and G-code (2.803.0)
 
 The image editor can make a laser cutter / engraver job from the picture's layers. **Window ▸ Laser** opens the panel:

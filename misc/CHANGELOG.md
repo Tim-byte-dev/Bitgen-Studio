@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.103.0** — Image Editor: Named Spot Inks (Tint, Separation Colours in the PDF, Their Own Plate in the Separations Preview) and Overprint; Barcodes and QR Codes as Vectors (EAN-13, UPC-A, Code 128, QR)
 - **3.102.0** — Document Export: Imposition (N-up, Step & Repeat, Saddle-Stitched Booklet on A4 / A3 / SRA3 / Letter / Tabloid Sheets, Marks, PDF/X Kept) and a Separations Preview (Inks On / Off, Plates, Ink Readout, Over-Limit Areas)
 - **3.101.0** — Document Export: PDF/X-4 and PDF/X-1a (an Output Intent With a Colour Profile From the Press Model, XMP, CMYK and Fonts Forced) and a Preflight List (Fonts, Resolution, RGB, Hairlines, Bleed, Text Near the Trim, Ink, Transparency)
 - **3.100.0** — Image Editor: Mesh Fill - a Double-Click Adds a Grid Line (a Row, a Column or Both - Curves and Colours Kept); Bézier Handles on the Nodes (In Line or Alt on Their Own, Auto Handles)

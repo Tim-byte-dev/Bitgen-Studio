@@ -55,8 +55,8 @@ the last step to the print shop. Below is what is missing, then the plan.
 |---|---|---|
 | **PDF/X** (X-1a / X-4) and a **preflight** list (fonts, image resolution, RGB in a CMYK job, hairlines, bleed) | ✅ 3.101.0 (X-4 / X-1a with an output intent from the press model; preflight: fonts, ppi, RGB, hairlines, bleed, text near the trim, ink, transparency) | M |
 | **Imposition** (2-up, booklet, n-up on a sheet) and a **separations preview** | ✅ 3.102.0 (N-up, step & repeat, saddle-stitch booklet; C / M / Y / K plates, ink readout, over-limit areas) | M |
-| **Spot inks** you name yourself (no Pantone data - "just use the standards") and **overprint** | spot channels in the image editor only | M |
-| **Barcodes** (EAN, UPC, Code 128) and **QR codes** as vectors | ❌ (QR only for phone pairing) | S |
+| **Spot inks** you name yourself (no Pantone data - "just use the standards") and **overprint** | ✅ 3.103.0 (vector fills: named ink, tint, Separation colour in the PDF, its plate in the preview; overprint) | M |
+| **Barcodes** (EAN, UPC, Code 128) and **QR codes** as vectors | ✅ 3.103.0 (EAN-13, UPC-A, Code 128, QR - one vector path + the digits) | S |
 | **Symbols** (one master, many linked copies) and **object styles** | ❌ | M |
 | Drop caps, bulleted / numbered lists in text frames | 🟡 lists in the WP layer | S |
 
@@ -83,8 +83,7 @@ because that is what Tim likes about it.
 
 **Round B - vector effects (3 releases):** ✅ (3.97.0) Blend + Contour (left: blend along a path); ✅ (3.98.0) Envelope + Distort (left: an envelope baked into a text as curves - convert the text first); ✅ (3.99.0) Mesh fill (+ 3.100.0 Tim's ask: a grid line by double-click, Bézier handles on the nodes). **Round B is done.**
 
-**Round C - to the print shop (3 releases):** ✅ (3.101.0) PDF/X + preflight (left: a certified profile from a standards body - the profile is our own press model; no external validator here, checked with qpdf / pikepdf / littlecms); ✅ (3.102.0) imposition + separations preview (left: creep for thick booklets, perfect binding, a spot-ink plate - with C3); named spot inks +
-overprint, barcodes / QR codes, symbols and object styles.
+**Round C - to the print shop (3 releases):** ✅ (3.101.0) PDF/X + preflight (left: a certified profile from a standards body - the profile is our own press model; no external validator here, checked with qpdf / pikepdf / littlecms); ✅ (3.102.0) imposition + separations preview (left: creep for thick booklets, perfect binding, a spot-ink plate - with C3); ✅ (3.103.0) named spot inks + overprint, barcodes / QR codes (left: spot inks on text and outlines, overprint preview on the canvas); symbols and object styles (next).
 
 **Round D - tracing (2 releases):** image tracing (colour / outline / centreline); text-to-vector through the local
 image models.

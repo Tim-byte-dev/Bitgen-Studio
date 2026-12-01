@@ -18,6 +18,7 @@
 //   /api/panodepth   2.994.0: ⛰ Panorama depth (routes/panoDepth.js - PaGeR, non-commercial weights)
 //   /api/dazlib/library|structure|zips|import   2.993.0: ⤓ Import Daz content zips (routes/dazImport.js)
 //   /api/dazlib   2.977.0: 📚 the Daz library - browse, dials, a character -> .glb, our own cloth drape, a face from a photo (routes/dazLibrary.js)
+//   GET /api/barcode/qr?text=     3.103.0: a QR code's modules for the image editor (routes/barcode.js, lib/qrcode.js)
 //   GET /api/about                  the version + the credits (routes/about.js, lib/credits.json)
 //   GET/POST /api/basic-settings/styles  Basic Settings per style - misc/basic_settings.tmp (routes/basicTmp.js)
 //   POST /api/timeline/join         a cut clip's parts joined into one file (routes/tlJoin.js, lib/tlJoin.js)
@@ -294,6 +295,7 @@ function mount(app) {
   require("./pushPull").mount(app);    // 2.619.0: the 📏 PushPull docker's models (lib/pushPull.js)
   require("./ppProfiles").mount(app);  // 2.640.0: the Sketcher's own profiles - skirting, cornice, frames, sills (lib/ppProfiles.js)
   require("./ppJoinery").mount(app);   // 2.689.0: the Sketcher's cupboard / shelving templates (lib/ppJoinery.js)
+  require("./barcode").mount(app);     // 3.103.0: Insert ▸ Barcode / QR code - a QR code's modules (lib/qrcode.js)
   require("./about").mount(app);       // 2.642.0: Settings ▸ About - the version + the credits (lib/credits.js)
   require("./speechDialog").mount(app);
   require("./comfyDetect").mount(app);    // 2.622.0: the ComfyUI installed here, when Settings has no folder (lib/comfyDetect.js)   // 2.621.0: the SFX docker's speech / dialog (lib/speechDialog.js)
