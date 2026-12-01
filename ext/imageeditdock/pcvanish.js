@@ -59,6 +59,13 @@
  * healLum) under the waiting pill. 🖌 Brush: maskDab keeps the stroke's cover (the most, so the opacity does not build up)
  * and paintOver lays the colour over the stroke's start - Size / Hardness / Opacity / colour. One undo step a stroke.
  * Pure (Node: scripts/test-ie38300.js): eachInDab, foldStampDab, maskDab, paintOver.
+ * 3.85.0 (release 3 - planes and placing): cameraOf(pl, w, h) - the camera from a plane (focal length from its two vanishing
+ * points at right angles, the picture's middle as its centre); a torn-off plane remembers {from, k} and Edit Plane's
+ * ∠ Angle / Depth turn it round the shared edge to an exact angle (tearAt: 90 = away, 180 = flat on, 270 = towards you;
+ * tearTo keeps planes joined at its far corners); ✥ the picked placed picture's handles - corners = size, the round one =
+ * turn (itemHandleAt, on its plane); 📏 Measure (a mode): lines on the planes round the folds, Set scale (S.vp.unit - cm,
+ * m, mm, in, ft, kept with the document); ▦ Grid → layer (gridToLayer). Pure (Node: scripts/test-ie38500.js): cameraOf,
+ * tearAt.
  */
 (function (root) {
   "use strict";
@@ -385,7 +392,37 @@
     }
     return out;
   }
-  const pure = { eachInDab, foldStampDab, maskDab, paintOver, unfoldBox, extractPlanes, rectOf, inRect, shiftRect, featherW, affineOf, invAffine, piecesOf, picOfHome, homeOfPic, rectBox, rectOutline, rectMask, mqCopy, healLum,
+  /* ---- 3.85.0: THE CAMERA; A TORN-OFF PLANE AT AN EXACT ANGLE (VP-CATCHUP-PLAN release 3) ---- */
+  const v3 = { add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], k: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    unit: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; } };
+  /** the CAMERA a plane was seen with (square pixels, its centre the middle of the picture): the focal length from the plane's
+   *  two vanishing points being at right angles (a plane with no perspective: a long lens) -> {f, cx, cy, A, B, C, X(u, v) ->
+   *  [x, y, z] (camera space, any scale), P([x, y, z]) -> picture [x, y] | null behind} */
+  function cameraOf(pl, w, h) {
+    const H = pl.Hm, cx = w / 2, cy = h / 2, h1 = [H[0], H[3], H[6]], h2 = [H[1], H[4], H[7]], h3 = [H[2], H[5], H[8]];
+    const f2 = -((h1[0] - cx * h1[2]) * (h2[0] - cx * h2[2]) + (h1[1] - cy * h1[2]) * (h2[1] - cy * h2[2])) / (h1[2] * h2[2]);
+    const lo = Math.max(w, h) * 0.25, hi = Math.max(w, h) * 30, f = Math.max(lo, Math.min(hi, isFinite(f2) && f2 > 0 ? Math.sqrt(f2) : hi));
+    const Ki = (v) => [(v[0] - cx * v[2]) / f, (v[1] - cy * v[2]) / f, v[2]];
+    let A = Ki(h1), B = Ki(h2), C = Ki(h3); if (C[2] < 0) { A = v3.k(A, -1); B = v3.k(B, -1); C = v3.k(C, -1); }
+    return { f, cx, cy, A, B, C, X: (u, v) => v3.add(v3.add(v3.k(A, u), v3.k(B, v)), C), P: (q) => (q[2] > 1e-9 ? [f * q[0] / q[2] + cx, f * q[1] / q[2] + cy] : null) };
+  }
+  /** a plane TORN OFF plane pl at its edge k (corners k, k + 1) standing at deg to it - 180 = carrying on flat, 90 = turned
+   *  away from you (a box's side), 270 = towards you - len plane px deep, through the camera (cameraOf) -> four corners
+   *  wound like tearQuad's | null (behind the camera / no plane) */
+  function tearAt(pl, k, deg, len, cam) {
+    const q0 = pl.q[k], q1 = pl.q[(k + 1) % 4], c0 = cornerUV(pl, k), c1 = cornerUV(pl, (k + 1) % 4);
+    const E0 = cam.X(c0[0], c0[1]), E1 = cam.X(c1[0], c1[1]), M = cam.X(pl.W / 2, pl.H / 2), e = v3.sub(E1, E0);
+    let o = v3.sub(v3.k(v3.add(E0, E1), 0.5), M); o = v3.unit(v3.sub(o, v3.k(e, v3.dot(o, e) / (v3.dot(e, e) || 1))));
+    let n = v3.unit(v3.cross(cam.A, cam.B)); if (v3.dot(n, M) < 0) n = v3.k(n, -1);          // away from the camera
+    const ph = Math.PI - (+deg || 0) * Math.PI / 180, d = v3.add(v3.k(o, Math.cos(ph)), v3.k(n, Math.sin(ph)));
+    const across = k % 2 === 1 ? cam.A : cam.B, L = Math.max(1e-6, +len || 1) * Math.hypot(across[0], across[1], across[2]);   // len in the plane's own units across that edge
+    const F0 = cam.P(v3.add(E0, v3.k(d, L))), F1 = cam.P(v3.add(E1, v3.k(d, L))); if (!F0 || !F1) return null;
+    const wind = Math.sign(cross(pl.q[0], pl.q[1], pl.q[2]));
+    for (const c of [[q1, F1, F0, q0], [q0, F0, F1, q1]]) { const qq = c.map((p) => [p[0], p[1]]); if (quadOk(qq) && Math.sign(cross(qq[0], qq[1], qq[2])) === wind) return qq; }
+    return null;
+  }
+  const pure = { cameraOf, tearAt, eachInDab, foldStampDab, maskDab, paintOver, unfoldBox, extractPlanes, rectOf, inRect, shiftRect, featherW, affineOf, invAffine, piecesOf, picOfHome, homeOfPic, rectBox, rectOutline, rectMask, mqCopy, healLum,
     PRESETS, presetPlanes, boxOf, itemST, sharedEdge, foldT, tearQuad, curveStrips, quadOk, planeOf, toPic, toPlane, gridLines, itemPlanePt, itemCorners, itemMesh, inQuad, nearCorner, falloff, bilinear, dabBox, stampDab };
   if (!root.document) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
@@ -563,6 +600,18 @@
         for (const c of V.pending) { g.fillStyle = "#ff8a00"; g.fillRect(c[0] - 3 * px, c[1] - 3 * px, 6 * px, 6 * px); }
       }
       const it = V.items[V.active];
+      if (it && V.mode === "place") { const p0 = planes().find((x) => x.id === it.pl), pl0 = plOf(p0); if (pl0) {        // 3.85.0: ✥ its handles
+          const cs = itemCorners(pl0, it), tp = itemPlanePt(it, 0.5, -0.18), rh = toPic(pl0, tp[0], tp[1]), top = toPic(pl0, ...itemPlanePt(it, 0.5, 0)), r = 4 * px;
+          g.strokeStyle = "#ff8a00"; g.lineWidth = px; g.beginPath(); g.moveTo(top[0], top[1]); g.lineTo(rh[0], rh[1]); g.stroke();
+          for (const c of cs) { g.fillStyle = "#fff"; g.fillRect(c[0] - r, c[1] - r, 2 * r, 2 * r); g.strokeRect(c[0] - r, c[1] - r, 2 * r, 2 * r); }
+          g.fillStyle = "#ff8a00"; g.beginPath(); g.arc(rh[0], rh[1], r * 1.2, 0, Math.PI * 2); g.fill(); g.stroke(); } }
+      for (const m of V.mode === "measure" ? V.measures || [] : []) {                                          // 3.85.0: 📏
+        const pcs = pcsOf(m.pl), n = 24, pts = []; for (let i = 0; i <= n; i++) { const q = picOfHome(pcs, [m.a[0] + (m.b[0] - m.a[0]) * i / n, m.a[1] + (m.b[1] - m.a[1]) * i / n]); if (q) pts.push(q); }
+        if (pts.length < 2) continue;
+        g.save(); g.strokeStyle = m === V.meas ? "#ff8a00" : "#ffd000"; g.lineWidth = 2 * px; g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke();
+        const mid = pts[Math.floor(pts.length / 2)], t = fmtLen(m.len); g.font = `bold ${12 * px}px sans-serif`; const w = g.measureText(t).width;
+        g.fillStyle = "rgba(0,0,0,.7)"; g.fillRect(mid[0] + 6 * px, mid[1] - 16 * px, w + 8 * px, 16 * px); g.fillStyle = "#fff"; g.fillText(t, mid[0] + 10 * px, mid[1] - 4 * px); g.restore();
+      }
       if (it && V.mode === "place") { const p = planes().find((x) => x.id === it.pl), pl = plOf(p); if (pl) { const q = itemCorners(pl, it); g.setLineDash([5 * px, 4 * px]); g.strokeStyle = "#ff8a00"; g.lineWidth = 1.5 * px; g.beginPath(); q.forEach((c, i) => (i ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1]))); g.closePath(); g.stroke(); g.setLineDash([]); } }
       if (V.mq && V.mode === "marquee") {                // 3.80.0: the marquee in perspective (round the folds), marching-ants style
         const pcs = pcsOf(V.mq.pl), ln = (r, col) => { const o = rectOutline(pcs, r, 24); if (o.length < 3) return; g.beginPath(); o.forEach((c, i) => (i ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1]))); g.closePath(); g.strokeStyle = col; g.stroke(); };
@@ -764,11 +813,51 @@
       return go();
     }
 
+    /* ---- 3.85.0: planes and placing (VP-CATCHUP-PLAN release 3) */
+    /** a torn-off plane turned round its edge to an exact angle, depth in its parent's own units (cameraOf / tearAt) */
+    function tearTo(p, deg, len) {
+      if (!p || !p.tear || p.tear.from == null) return null;
+      const par = planes().find((x) => x.id === p.tear.from), pp = plOf(par); if (!pp) return say("the plane it was torn off is gone");
+      const k = p.tear.k, L = len > 0 ? len : (k % 2 === 1 ? pp.W : pp.H), q = tearAt(pp, k, deg, L, cameraOf(pp, S.w, S.h));
+      if (!q) { say(`∠ ${deg}° would put that plane behind the camera - try another angle`); E.renderOptions(); return null; }
+      const oldQ = p.q.map((c) => c.slice());
+      p.q = q; p.tear.angle = deg; p.tear.len = L;
+      // a plane joined to this one at its far corners keeps up (the shared corners move with it)
+      for (const B of planes()) if (B !== p && B !== par) B.q = B.q.map((c) => { const i = oldQ.findIndex((o) => Math.hypot(o[0] - c[0], o[1] - c[1]) <= 1); return i >= 0 ? q[i].slice() : c; });
+      changed(); E.renderOptions(); say(`∠ the plane at ${deg}° to the one it was torn off, ${Math.round(L)} deep`);
+      return q;
+    }
+    /** ✥ the picked placed picture's handles: a corner (size) / the round one beyond its top (turn) -> a drag | null */
+    function itemHandleAt(x, y) {
+      const it = V.items[V.active]; if (!it) return null;
+      const p = planes().find((z) => z.id === it.pl), pl = plOf(p); if (!pl) return null;
+      const r = 8 / (S.zoom || 1), cs = itemCorners(pl, it), tp = itemPlanePt(it, 0.5, -0.18), rh = toPic(pl, tp[0], tp[1]);
+      const P0 = onItemPlane(it, x, y); if (!P0) return null;
+      if (Math.hypot(rh[0] - x, rh[1] - y) <= r) return { kind: "irot", it, rot0: +it.rot || 0, a0: Math.atan2(P0[1] - it.v, P0[0] - it.u) };
+      if (cs.some((c) => Math.hypot(c[0] - x, c[1] - y) <= r)) return { kind: "iscale", it, k0: it.k, d0: Math.max(1, Math.hypot(P0[0] - it.u, P0[1] - it.v)) };
+      return null;
+    }
+    const fmtLen = (len) => { const u = S.vp && S.vp.unit; return u && u.per > 0 ? `${Math.round(len / u.per * 100) / 100} ${u.name}` : `${Math.round(len * 10) / 10} px on the plane`; };
+    /** ▦ every plane's grid drawn onto a new layer */
+    function gridToLayer() {
+      if (!planes().length) return null;
+      let N = null; const view = { zoom: S.zoom, panX: S.panX, panY: S.panY, userView: S.userView };
+      E.structOp("Vanishing Point grid", () => {
+        N = E.makeLayer("Vanishing Point Grid", S.w, S.h); const g = N.canvas.getContext("2d"); g.strokeStyle = "rgba(38,128,235,1)"; g.lineWidth = 1;
+        for (const p of planes()) { const pl = plOf(p); if (!pl) continue; for (const [a, b] of gridLines(pl, V.opts.grid)) { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } g.lineWidth = 2; g.beginPath(); p.q.forEach((c, i) => (i ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1]))); g.closePath(); g.stroke(); g.lineWidth = 1; }
+        const A = E.layer(); S.layers = D.insert(S.layers, N, A ? A.id : null, false); S.active = S.layers.indexOf(N);
+      });
+      Object.assign(S, view); if (E.applyView) E.applyView(); if (E.renderLayersPanel) E.renderLayersPanel(); E.drawOverlay();
+      say(`▦ the grid of ${planes().length} plane${planes().length === 1 ? "" : "s"} is on a new layer "${N ? N.name : ""}"`);
+      return N;
+    }
+
     /* ---- the tool */
     const MODES = [["create", "⊞ Create Plane", "Click the four corners of something flat"], ["edit", "✥ Edit Plane", "Drag a plane's corners, or inside it to move it; Delete removes it"],
       ["place", "🖼 Place", "Put a layer's picture on a plane in perspective and drag it there"], ["marquee", "⬚ Marquee", "Draw a rectangle on a plane; drag it = move its pixels along the plane, Alt+drag = a copy, Ctrl+drag = fill it from where you drag"],
       ["stamp", "⎘ Stamp", "Alt+click a source on a plane, then paint - a clone in perspective, round the folds of joined planes; Heal blends it"],
-      ["brush", "🖌 Brush", "Paint in perspective - the brush lies on the plane (smaller far away) and goes round the folds"]];
+      ["brush", "🖌 Brush", "Paint in perspective - the brush lies on the plane (smaller far away) and goes round the folds"],
+      ["measure", "📏 Measure", "Drag along a plane to measure in its own units (round the folds too); set what a line is in cm / m / in to measure the rest"]];
     const num = (id, v, lo, hi, w, tip) => `<input type="number" id="${id}" min="${lo}" max="${hi}" step="1" value="${Math.round(v)}" style="width:${w}px" title="${esc(tip)}">`;
     E.tools.vanishpt = {
       id: "vanishpt", name: "Vanishing Point", cursor: "crosshair",
@@ -779,6 +868,15 @@
         let more = `<span title="The grid's spacing on the plane">Grid</span>${num("vpGrid", o.grid, 4, 2000, 52, "Grid (plane px)")}`;
         if (V.mode === "create" || V.mode === "edit") more += `<select id="vpPre" title="A ready-made set of joined planes">${PRESETS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select><button class="ghost" id="vpPreAdd" title="Put the preset in the middle of the picture - drag its orange box corners (or Alt+drag a plane) to resize it, drag a plane to move it, its corners to fit">+ Preset</button>`;
         const edRow = !!(itemLayer() && /^(text|shape)$/.test(itemLayer().type) && /^(place|marquee|edit)$/.test(V.mode));   // 3.81.0: room for the ✎ row
+        { const sp = V.mode === "edit" ? selPlane() : null, par = sp && sp.tear && sp.tear.from != null ? planes().find((x) => x.id === sp.tear.from) : null;     // 3.85.0
+          if (par && plOf(par)) { const pp = plOf(par), dep = sp.tear.len || (sp.tear.k % 2 === 1 ? pp.W : pp.H);
+            more += `<span title="The angle between this plane and the one it was torn off: 90° = turned away (a box's side), 180° = carrying on flat, 270° = towards you">∠ Angle</span>${num("vpTAng", sp.tear.angle == null ? 90 : sp.tear.angle, 1, 359, 48, "Angle (°)")}<span>°</span><span title="How deep it goes, in the other plane's own units">Depth</span>${num("vpTLen", dep, 1, 20000, 54, "Depth (plane px)")}`; } }
+        if (V.mode === "edit") more += `<button class="ghost" id="vpGridL" title="Draw every plane's grid onto a new layer"${planes().length ? "" : " disabled"}>▦ Grid → layer</button>`;
+        if (V.mode === "measure") { const u = (S.vp && S.vp.unit) || null, m = V.meas;
+          more += `<span style="color:var(--pc-dim)">${m ? "this line: <b>" + esc(fmtLen(m.len)) + "</b>" : "drag along a plane"}</span>`
+            + `<span title="Say what the last line really is - every length is then shown in that unit">= </span><input type="number" id="vpMVal" min="0.001" step="any" value="${m && u ? Math.round(m.len / u.per * 100) / 100 : ""}" placeholder="real length" style="width:70px">`
+            + `<select id="vpMUnit">${["cm", "m", "mm", "in", "ft"].map((x) => `<option${u && u.name === x ? " selected" : ""}>${x}</option>`).join("")}</select><button class="ghost" id="vpMSet" title="The last line is this long - set the scale"${m ? "" : " disabled"}>Set scale</button>`
+            + `<button class="ghost" id="vpMClr" title="Take the measuring lines off"${(V.measures || []).length ? "" : " disabled"}>✕ Lines</button>`; }
         if (V.mode === "edit") more += `<button class="ghost" id="vpDel" title="Remove the picked plane"${selPlane() ? "" : " disabled"}>🗑 Plane</button>`
           + `<button class="ghost" id="vpCurve" title="Bend the picked plane into a curve (a column, a can, a curved wall): strips joined side by side - a picture placed on it goes round"${selPlane() ? "" : " disabled"}>⌒ Curve…</button>`
           + (edRow ? "" : `<span style="color:var(--pc-dim)" title="Drag an edge's orange middle to move the edge; Ctrl+drag it to tear off a plane round the corner">${planes().length} plane${planes().length === 1 ? "" : "s"} · Ctrl+drag an edge ◆ = round a corner</span>`);
@@ -821,6 +919,10 @@
         o.querySelectorAll("[data-vpm]").forEach((b) => { b.onclick = () => { V.mode = b.dataset.vpm; V.pending = []; V.float = null; E.renderOptions(); E.drawOverlay(); }; });
         if (q("vpGrid")) q("vpGrid").onchange = () => { V.opts.grid = Math.max(4, +q("vpGrid").value || 50); E.drawOverlay(); };
         if (q("vpDel")) q("vpDel").onclick = () => delPlane();
+        for (const id of ["vpTAng", "vpTLen"]) if (q(id)) q(id).onchange = () => tearTo(selPlane(), +((q("vpTAng") || {}).value) || 90, +((q("vpTLen") || {}).value) || 0);
+        if (q("vpGridL")) q("vpGridL").onclick = () => gridToLayer();
+        if (q("vpMSet")) q("vpMSet").onclick = () => { const v = +q("vpMVal").value; if (!(v > 0) || !V.meas) return say("📏 type how long the last line really is"); S.vp.unit = { per: V.meas.len / v, name: q("vpMUnit").value }; E.renderOptions(); E.drawOverlay(); say(`📏 scale set - the last line is ${v} ${S.vp.unit.name}; every line shows in ${S.vp.unit.name}`); };
+        if (q("vpMClr")) q("vpMClr").onclick = () => { V.measures = []; V.meas = null; E.renderOptions(); E.drawOverlay(); };
         if (q("vpCurve")) q("vpCurve").onclick = () => curveDialog();
         if (q("vpPreAdd")) q("vpPreAdd").onclick = () => addPreset(q("vpPre").value);
         if (q("vpInto")) q("vpInto").onchange = () => { V.into = q("vpInto").value; };
@@ -879,7 +981,7 @@
             const a = sp.q[k], b = sp.q[(k + 1) % 4], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
             if (Math.hypot(m[0] - x, m[1] - y) > r) continue;
             if (e.ctrlKey || e.metaKey) {               // TEAR OFF a plane round the corner (Photoshop's Ctrl+drag)
-              const np = { id: nid++, q: tearQuad(sp.q, k, [0.001, 0.001]) || [a.slice(), b.slice(), b.slice(), a.slice()], tear: true };
+              const np = { id: nid++, q: tearQuad(sp.q, k, [0.001, 0.001]) || [a.slice(), b.slice(), b.slice(), a.slice()], tear: { from: sp.id, k } };
               S.vp.planes.push(np); V.sel = np.id; V.drag = { kind: "tear", p: np, from: sp, k, m, all: snap() }; E.renderOptions(); return true;
             }
             V.drag = { kind: "edge", p: sp, k, x0: x, y0: y, at: [a.slice(), b.slice()], all: snap() }; return true;
@@ -889,6 +991,8 @@
           E.drawOverlay(); return false;
         }
         if (V.mode === "place") {
+          const ih = itemHandleAt(x, y);                  // 3.85.0: ✥ a corner = size, the round handle = turn
+          if (ih) { V.hist.push({ items: V.items.map((z) => Object.assign({}, z)) }); V.drag = ih; return true; }
           const hit = itemAt(x, y);
           if (hit) { V.active = hit.i; V.hist.push({ items: V.items.map((z) => Object.assign({}, z)) }); V.drag = { kind: "item", it: hit.it, du: hit.it.u - hit.c[0], dv: hit.it.v - hit.c[1] }; E.renderOptions(); return true; }
           say(V.items.length ? "🖼 press on a placed picture to drag it" : "🖼 + Place puts a layer's picture on the picked plane"); return false;
@@ -916,6 +1020,10 @@
           if (V.busy) return false;
           strokeAt(x, y, true); V.drag = { kind: "stroke" }; return true;
         }
+        if (V.mode === "measure") {                     // 3.85.0
+          const p = planeAt(x, y), pl = plOf(p); if (!pl) { say("📏 drag along a plane"); return false; }
+          const a = toPlane(pl, x, y); V.meas = { pl: p.id, a, b: a, len: 0 }; V.measures = (V.measures || []).concat([V.meas]).slice(-12); V.drag = { kind: "meas" }; return true;
+        }
         if (V.mode === "brush") {                       // 3.83.0
           if (V.busy) return false;
           if (strokeAt(x, y, true) === false) { say("🖌 paint on a plane"); return false; }
@@ -937,6 +1045,13 @@
           changed();
         }
         else if (d.kind === "plane") { const ids = new Set(group(d.p).map((q) => q.id)); for (const s0 of d.all) if (ids.has(s0.p.id)) s0.p.q = s0.q.map((c) => [c[0] + x - d.x0, c[1] + y - d.y0]); changed(); }
+        else if (d.kind === "iscale" || d.kind === "irot") {
+          const c = onItemPlane(d.it, x, y); if (!c) return;
+          if (d.kind === "iscale") d.it.k = Math.max(0.005, d.k0 * Math.hypot(c[0] - d.it.u, c[1] - d.it.v) / d.d0);
+          else d.it.rot = Math.round((d.rot0 + (Math.atan2(c[1] - d.it.v, c[0] - d.it.u) - d.a0) * 180 / Math.PI) * 10) / 10;
+          changed();
+        }
+        else if (d.kind === "meas") { const c = onItemPlane({ pl: V.meas.pl }, x, y); if (c) { V.meas.b = c; V.meas.len = Math.hypot(c[0] - V.meas.a[0], c[1] - V.meas.a[1]); E.drawOverlay(); } }
         else if (d.kind === "item") { const c = onItemPlane(d.it, x, y); if (c) { d.it.u = c[0] + d.du; d.it.v = c[1] + d.dv; changed(); } }
         else if (d.kind === "stroke") strokeAt(x, y, false);
         else if (d.kind === "mqnew") { const P = onItemPlane({ pl: V.mq.pl }, x, y); if (P) { V.mq.r = rectOf(d.a, P); E.drawOverlay(); } }
@@ -952,6 +1067,8 @@
         if ((d.kind === "corner" || d.kind === "edge" || d.kind === "gscale") && planes().some((q) => !planeOf(q.q))) { for (const s0 of d.all) { s0.p.q = s0.q; if (s0.W) { s0.p.W = s0.W; s0.p.H = s0.H; } } say("✥ that made no plane - put back"); changed(); }
         if (d.kind === "tear") { if (!d.ok) { S.vp.planes = planes().filter((q) => q !== d.p); V.sel = d.from.id; say("⤴ drag further to tear off a plane"); } else say("⤴ a plane round the corner - a picture placed on either goes round it; drag its corners to fit the wall"); changed(); E.renderOptions(); }
         if (d.kind === "stroke") return strokeEnd();
+        if (d.kind === "iscale" || d.kind === "irot") E.renderOptions();
+        if (d.kind === "meas") { if (V.meas && V.meas.len < 2) { V.measures = V.measures.filter((m) => m !== V.meas); V.meas = null; } E.renderOptions(); if (V.meas) say(`📏 ${fmtLen(V.meas.len)} - type its real length on the bar and Set scale to measure in cm / m / in`); }
         if (d.kind === "mqnew") { if (!V.mq || V.mq.r.w < 2 || V.mq.r.h < 2) V.mq = null; else say("⬚ drag it = move its pixels along the plane · Alt+drag = a copy · Ctrl+drag = fill it from where you drag"); E.renderOptions(); E.drawOverlay(); }
         if (d.kind === "mq") return mqRun(true);
       },
@@ -1059,7 +1176,7 @@
       say(`⤓ extracted ${pcs.length > 1 ? pcs.length + " joined planes, unfolded" : "the plane"} flat - ${ex.W} × ${ex.H} px${k < 1 ? ` (shown at ${Math.round(k * 100)} %)` : ""} on a new layer "${N ? N.name : ""}"`);
       return { layer: N, W: ex.W, H: ex.H, planes: pcs.length };
     }
-    E.vanish = { extract: (at) => extract(at), syncItems: () => syncItems(), enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf, curve, reach: (p) => reach(p), addPreset, onItemPlane: (it, x, y) => onItemPlane(it, x, y), mqRun: (f) => mqRun(f), pieces: (id) => pcsOf(id) };
+    E.vanish = { extract: (at) => extract(at), syncItems: () => syncItems(), enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf, curve, reach: (p) => reach(p), addPreset, onItemPlane: (it, x, y) => onItemPlane(it, x, y), tearTo: (p, d, l) => tearTo(p, d, l), gridToLayer: () => gridToLayer(), measures: () => (V ? V.measures || [] : []), mqRun: (f) => mqRun(f), pieces: (id) => pcsOf(id) };
   }
 
   const api = Object.assign({ install }, pure);

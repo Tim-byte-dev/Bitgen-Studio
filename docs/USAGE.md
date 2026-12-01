@@ -11012,6 +11012,18 @@ of a box) as **planes**; whatever you then place or clone on a plane follows its
   edge ◆ still tears off a plane). Delete (in 🖼 Place) takes it off and shows the layer as it was. The photo itself (a
   layer opaque in all four corners) is not put on the grid - the planes are drawn on it.
 
+### ∠ Exact angles, ✥ handles, 📏 Measure, ▦ Grid → layer (3.85.0)
+
+- **∠ Angle of a torn-off plane**: tear a plane off an edge (Ctrl+drag the edge's ◆), then in ✥ Edit Plane type its
+  **Angle** - 90° turns it away from you like a box's side, 180° carries on flat, 270° turns it towards you - and its
+  **Depth**. bitGen works out the camera from the plane it was torn off, so the new plane really stands at that angle.
+- **✥ Handles on a placed picture** (🖼 Place): drag a **corner** to make it bigger or smaller, the **round handle** above
+  it to turn it - on the plane, in perspective.
+- **📏 Measure**: drag along a plane to measure in its own units (round folds too). Type what the last line really is
+  (say 200 cm) and **Set scale** - every line then shows in cm, m, mm, in or ft. The scale is kept with the document.
+  ✕ Lines takes the lines off.
+- **▦ Grid → layer** (✥ Edit Plane): every plane's grid drawn onto a new layer.
+
 ### ⎘ Stamp round the folds with Heal, 🖌 Brush in perspective (3.83.0)
 
 - **⎘ Stamp** now goes **round the folds**: start a stroke on one plane and carry on onto a plane joined to it (a cube's
