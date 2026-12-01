@@ -11012,6 +11012,22 @@ of a box) as **planes**; whatever you then place or clone on a plane follows its
   edge ◆ still tears off a plane). Delete (in 🖼 Place) takes it off and shows the layer as it was. The photo itself (a
   layer opaque in all four corners) is not put on the grid - the planes are drawn on it.
 
+### ⬚ Marquee in perspective - move, copy, fill from (3.80.0)
+
+- Pick **⬚ Marquee** on the Vanishing Point bar and **drag on a plane**: the selection is a rectangle ON the plane (drawn
+  in perspective, marching ants). It can run over the fold onto a joined plane (a torn-off plane, a preset, a curve).
+- **Drag inside it** - the pixels MOVE along the plane: further away they get smaller, nearer bigger. When you let go,
+  the place they came from is filled from the wall round it (content-aware). Drag again to go on moving the same pixels.
+- **Alt+drag** - a COPY (the original stays). Alt+drag the copy again for a row of windows, tiles or posters.
+- **Ctrl+drag** - FILL the selection from where you drag: an orange outline shows the source as you drag; let go and the
+  selection takes what was under it.
+- On the bar: **Feather** (a soft edge, plane px), **Opacity**, and **Heal** - Off (the pixels as they are), On (blended
+  with the colour and light where they land - a brick from the sunny side matches the shade), Luminance (their own
+  colour, the light where they land). Change Feather, Opacity or Heal straight after a drag and it is done again with
+  the new setting.
+- **Esc** deselects (a second Esc leaves Vanishing Point), **Deselect** on the bar does too. **Ctrl+Z** takes back one
+  drag. **✔ Apply** puts the result on a new layer (or onto the layer Vanishing Point was opened on), as the stamp does.
+
 ## 🖼 Image editor - subtext on the other side of a path (3.67.0)
 
 A text on a path (↝ Add Text to Path, the Type on a Path tool, or a text round a circle) can have a **subtext**: a second
