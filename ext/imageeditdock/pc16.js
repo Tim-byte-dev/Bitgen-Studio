@@ -32,7 +32,8 @@
  *     from all layers keep the in-between part (deltaApply).
  *   - 3.65.0: strokes in the separable blend modes (Multiply, Screen, Overlay, Darken, Lighten, Color Dodge / Burn, Hard /
  *     Soft Light, Difference, Exclusion) in float (blendPx / compositePx - the canvas's own formulas).
- * Not yet in 16 bits: strokes in Hue / Saturation / Color / Luminosity, PSD (8 bits).
+ *   - 3.90.0: strokes in the non-separable modes (Hue, Saturation, Color, Luminosity) too (blendNonSep), and a
+ *     16-bit document saves a 16-bit PSD (pcpsd.js psd16).
  * Pure (Node: scripts/test-ie35800.js): ALLOW, to16, to8, reconcile, sig, region, putRegion, blendF, composite16,
  * encodePng16(rgba16, w, h, deflate), decodePng(bytes, inflate), isPng16(bytes).
  */
@@ -178,11 +179,39 @@
       default: return s;
     }
   }
+  /** 3.90.0: the non-separable modes (W3C Compositing and Blending) - Hue, Saturation, Color, Luminosity work on the
+   *  whole colour at once: lum = 0.3 R + 0.59 G + 0.11 B, sat = max - min */
+  const NONSEP = ["hue", "saturation", "color", "luminosity"];
+  const lumOf = (C) => 0.3 * C[0] + 0.59 * C[1] + 0.11 * C[2];
+  const satOf = (C) => Math.max(C[0], C[1], C[2]) - Math.min(C[0], C[1], C[2]);
+  function clipColor(C) {
+    const L = lumOf(C), n = Math.min(C[0], C[1], C[2]), x = Math.max(C[0], C[1], C[2]), o = C.slice();
+    if (n < 0) for (let c = 0; c < 3; c++) o[c] = L + (o[c] - L) * L / (L - n);
+    if (x > 1) for (let c = 0; c < 3; c++) o[c] = L + (o[c] - L) * (1 - L) / (x - L);
+    return o;
+  }
+  const setLum = (C, l) => { const d = l - lumOf(C); return clipColor([C[0] + d, C[1] + d, C[2] + d]); };
+  function setSat(C, s) {
+    const idx = [0, 1, 2].sort((a, b) => C[a] - C[b]), o = [0, 0, 0], lo = C[idx[0]], mid = C[idx[1]], hi = C[idx[2]];
+    if (hi > lo) { o[idx[1]] = (mid - lo) * s / (hi - lo); o[idx[2]] = s; }
+    return o;
+  }
+  /** the blended colour of a non-separable mode, b / s = [r, g, b] 0..1 */
+  function blendNonSep(mode, b, s) {
+    switch (mode) {
+      case "hue": return setLum(setSat(s, satOf(b)), lumOf(b));
+      case "saturation": return setLum(setSat(b, satOf(s)), lumOf(b));
+      case "color": return setLum(s, lumOf(b));
+      case "luminosity": return setLum(b, lumOf(s));
+      default: return s.slice();
+    }
+  }
   /** a source pixel (rgb 0..1, alpha as) over a backdrop (rgb 0..1, alpha ab) in a blend mode -> [r, g, b, a] 0..1 */
   function compositePx(mode, cb, ab, cs, as) {
     const ao = as + ab * (1 - as), out = [0, 0, 0, ao];
     if (ao <= 0) return out;
-    for (let c = 0; c < 3; c++) { const B = mode === "source-over" ? cs[c] : blendPx(mode, cb[c], cs[c]); out[c] = (cs[c] * as * (1 - ab) + cb[c] * ab * (1 - as) + as * ab * B) / ao; }
+    const NB = NONSEP.indexOf(mode) >= 0 ? blendNonSep(mode, cb, cs) : null;
+    for (let c = 0; c < 3; c++) { const B = mode === "source-over" ? cs[c] : NB ? NB[c] : blendPx(mode, cb[c], cs[c]); out[c] = (cs[c] * as * (1 - ab) + cb[c] * ab * (1 - as) + as * ab * B) / ao; }
     return out;
   }
 
@@ -416,7 +445,7 @@
         if (!on() || !d || d.which || !L || L.type !== "pixel" || !st) return false;
         if (st.direct) return S.tool === "clone" && !S.cloneAll && S.cloneOff ? cloneHi(L, d, R, S.cloneOff) : CONT.indexOf(S.tool) >= 0 ? delta(L, d, R) : false;
         if (!st.buffer) return false;
-        if (st.blend !== "source-over" && st.blend !== "destination-out" && SEPARABLE.indexOf(st.blend) < 0) return false;   // 3.65.0: + the separable modes
+        if (st.blend !== "source-over" && st.blend !== "destination-out" && SEPARABLE.indexOf(st.blend) < 0 && NONSEP.indexOf(st.blend) < 0) return false;   // 3.65.0: + the separable modes, 3.90.0: + Hue / Saturation / Color / Luminosity
         if ((L.locks && L.locks.alpha) || (S.chTarget && win.PCChannels && !win.PCChannels.all(S.chTarget))) return false;
         const before = ctx(d.copy).getImageData(0, 0, S.w, S.h).data, hi = hiOf(L, before);
         remember(L, sig(before), hi);
@@ -635,7 +664,7 @@
     badge();
   }
 
-  const api = { ALLOW, ADJ_ALLOW, HISTORY, SEPARABLE, blendPx, compositePx, to16, to8, reconcile, deltaApply, cloneApply, sig, region, putRegion, blendF, composite16, crc32, encodePng16, decodePng, isPng16, encodeTiff16, decodeTiff, isTiff, install };
+  const api = { ALLOW, ADJ_ALLOW, HISTORY, SEPARABLE, NONSEP, blendPx, blendNonSep, lumOf, satOf, compositePx, to16, to8, reconcile, deltaApply, cloneApply, sig, region, putRegion, blendF, composite16, crc32, encodePng16, decodePng, isPng16, encodeTiff16, decodeTiff, isTiff, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PC16 = api;
 })(typeof window !== "undefined" ? window : globalThis);

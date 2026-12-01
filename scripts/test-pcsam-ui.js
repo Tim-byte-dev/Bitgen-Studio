@@ -51,7 +51,7 @@ const field = (body, k) => { const m = new RegExp(`name="${k}"\\r\\n\\r\\n([^\\r
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.H3_PROJECT_READY, null, { timeout: 60000 });
     await p.waitForTimeout(800);
     await p.evaluate(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     const ev = (f, a) => p.evaluate(f, a);
     // the picture: light grey, a red box (20,30 60x90), a blue box (120,40 60x60)
     await ev(() => {

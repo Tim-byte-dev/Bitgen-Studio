@@ -47,6 +47,83 @@
   const first = (x) => (Array.isArray(x) ? x[0] : x);
   const on = (e) => !!e && e.enabled !== false;
 
+  /* ---------------- 3.90.0: a 16-BIT PSD of our own (ag-psd writes 8 bits only) ----------------
+   * writePsd16({ w, h, layers, composite }) -> Uint8Array. layers bottom first, each
+   *   { name, hidden, opacity 0..1, blend (ours), clipping, rgba16 (w*h*4 Uint16Array, the whole document) | null,
+   *     mask: { grey: Uint8Array w*h, off } | null, group: "open" | "closed" | "end" | undefined }
+   * (a group = an "end" divider record, its children, then the group's own record - Photoshop's order). Layers go in the
+   * Lr16 block as Photoshop writes them for 16 bits, raw (compression 0), big-endian; the composite is the merged picture. */
+  const KEYS = { "normal": "norm", "pass-through": "pass", "multiply": "mul ", "screen": "scrn", "overlay": "over", "darken": "dark", "lighten": "lite",
+    "color-dodge": "div ", "color-burn": "idiv", "hard-light": "hLit", "soft-light": "sLit", "difference": "diff", "exclusion": "smud",
+    "hue": "hue ", "saturation": "sat ", "color": "colr", "luminosity": "lum " };
+  function blendKey(b) { return KEYS[b] || "norm"; }
+  function writePsd16(d) {
+    const W = d.w, H = d.h, N = W * H, parts = []; let size = 0;
+    const put = (u8) => { parts.push(u8); size += u8.length; };
+    const u8 = (n) => put(Uint8Array.of(n & 255));
+    const u16 = (n) => put(Uint8Array.of((n >> 8) & 255, n & 255));
+    const u32 = (n) => put(Uint8Array.of((n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255));
+    const str = (t) => put(Uint8Array.from(String(t), (c) => c.charCodeAt(0) & 255));
+    const at = () => parts.length;
+    const lenAt = (i) => { let n = 0; for (let k = i; k < parts.length; k++) n += parts[k].length; return n; };
+    const hole = () => { const b = new Uint8Array(4); put(b); return b; };
+    const fill = (b, n) => { b[0] = (n >>> 24) & 255; b[1] = (n >>> 16) & 255; b[2] = (n >>> 8) & 255; b[3] = n & 255; };
+    // a plane of 16-bit values, big-endian, from rgba16 channel c inside rect r
+    const plane = (rgba, c, r) => { const o = new Uint8Array(r.w * r.h * 2); let k = 0;
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const v = rgba[(y * W + x) * 4 + c]; o[k++] = v >> 8; o[k++] = v & 255; } return o; };
+    const greyPlane = (g, r) => { const o = new Uint8Array(r.w * r.h * 2); let k = 0;
+      for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const v = g[y * W + x] * 257; o[k++] = v >> 8; o[k++] = v & 255; } return o; };
+    const boundsOf = (rgba) => { let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (rgba[(y * W + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      return x1 < 0 ? { x: 0, y: 0, w: 0, h: 0 } : { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 }; };
+    // the merged picture over white, 3 channels (a see-through one matted the way the file format does it; the layers keep
+    // their own transparency - a 16-bit merged alpha is one readers trip on)
+    const alpha = false, comp = d.composite && (() => { const c = new Uint16Array(d.composite.length);
+      for (let i = 0; i < c.length; i += 4) { const a = d.composite[i + 3] / 65535; for (let k = 0; k < 3; k++) c[i + k] = Math.round(d.composite[i + k] * a + 65535 * (1 - a)); c[i + 3] = 65535; } return c; })();
+    // header
+    str("8BPS"); u16(1); put(new Uint8Array(6)); u16(alpha ? 4 : 3); u32(H); u32(W); u16(16); u16(3);
+    u32(0);                                        // colour mode data
+    u32(0);                                        // image resources
+    // layer and mask information
+    const lmLen = hole(), lmStart = at();
+    u32(0);                                        // the layer info itself is in Lr16 (16 bits)
+    u32(0);                                        // global layer mask info
+    str("8BIM"); str("Lr16"); const lrLen = hole(), lrStart = at();
+    const L = d.layers || [];
+    u16((alpha ? -L.length : L.length) & 0xffff);
+    const chans = [];
+    for (const l of L) {
+      const r = l.rgba16 && !l.group ? boundsOf(l.rgba16) : { x: 0, y: 0, w: 0, h: 0 };
+      const cs = [];
+      if (!l.group) for (const [id, c] of [[-1, 3], [0, 0], [1, 1], [2, 2]]) cs.push({ id, data: l.rgba16 ? plane(l.rgba16, c, r) : new Uint8Array(0) });
+      else for (const id of [-1, 0, 1, 2]) cs.push({ id, data: new Uint8Array(0) });
+      const m = l.mask && l.mask.grey && !l.group ? l.mask : null;
+      if (m) cs.push({ id: -2, data: greyPlane(m.grey, { x: 0, y: 0, w: W, h: H }) });
+      u32(r.y); u32(r.x); u32(r.y + r.h); u32(r.x + r.w);
+      u16(cs.length); for (const c of cs) { u16(c.id & 0xffff); u32(c.data.length + 2); }
+      str("8BIM"); str(l.group === "end" ? "norm" : blendKey(l.group ? (l.blend || "pass-through") : (l.blend === "pass-through" ? "normal" : l.blend)));
+      u8(Math.round(Math.max(0, Math.min(1, l.opacity == null ? 1 : l.opacity)) * 255)); u8(l.clipping ? 1 : 0);
+      u8((l.hidden ? 2 : 0) | 8); u8(0);
+      const exLen = hole(), exStart = at();
+      if (m) { u32(20); u32(0); u32(0); u32(H); u32(W); u8(255); u8(m.off ? 2 : 0); u16(0); } else u32(0);
+      u32(0);                                      // blending ranges
+      const nm = String(l.group === "end" ? "</Layer group>" : (l.name || "Layer")).replace(/[^\x20-\x7e]/g, "?").slice(0, 255);
+      const pl = 1 + nm.length, pad = (4 - (pl % 4)) % 4; u8(nm.length); str(nm); put(new Uint8Array(pad));
+      if (l.group) { str("8BIM"); str("lsct"); u32(12); u32(l.group === "end" ? 3 : l.group === "closed" ? 2 : 1); str("8BIM"); str(blendKey(l.blend || "pass-through")); }
+      fill(exLen, lenAt(exStart));
+      chans.push(cs);
+    }
+    for (const cs of chans) for (const c of cs) { u16(0); put(c.data); }
+    const lrN = lenAt(lrStart), lrPad = (4 - (lrN % 4)) % 4; put(new Uint8Array(lrPad)); fill(lrLen, lrN + lrPad);
+    fill(lmLen, lenAt(lmStart));
+    // the merged picture
+    u16(0);
+    const all = { x: 0, y: 0, w: W, h: H };
+    for (let c = 0; c < (alpha ? 4 : 3); c++) put(comp ? plane(comp, c, all) : new Uint8Array(N * 2));
+    const out = new Uint8Array(size); let o = 0; for (const p2 of parts) { out.set(p2, o); o += p2.length; }
+    return out;
+  }
+
   /** our layer styles -> ag-psd's `effects` (null = none on) */
   function stylesToEffects(st) {
     const s = st || {}, fx = {};
@@ -221,8 +298,8 @@
       for (const L of S.layers) if (L.type === "smart" && L.smart && root.PCSmart) root.PCSmart.render(L);     // 2.469.0
       if (!S.layers.length) S.layers = [E.makeLayer("Background", W, H)];
       // 3.65.0: a 16-bit PSD opens as a 16-bit document - its pixel layers' 16-bit values read a second time (ag-psd's
-      // imageData keeps them; its canvas has 8 bits) and given to each layer (pc16.js). It cannot WRITE 16 bits - Save as PSD
-      // stays 8 bits.
+      // imageData keeps them; its canvas has 8 bits) and given to each layer (pc16.js). ag-psd cannot WRITE 16 bits - 3.90.0
+      // writes them itself (writePsd16).
       if (psd.bitsPerChannel === 16 && E.b16 && E.b16.setHi) {
         try {
           const p2 = A.readPsd(buf, { skipThumbnail: true, useImageData: true });
@@ -332,10 +409,43 @@
       }
       return { buf: ab, notes };
     }
-    async function saveAs(name, download) {
+    /** 3.90.0: a 16-bit document saves a 16-bit PSD (writePsd16): pixel layers with their 16 bits, other layers (text,
+     *  shapes, smart objects, fills) as their pixels, groups, masks, opacity, blend modes, the 16-bit composite. Layer
+     *  styles and vector masks / shapes need the 8-bit writer (the dialog's choice) - said. */
+    function toBuffer16() {
+      const W = S.w, H = S.h, notes = { adjust: 0, control: 0, styles: 0, vector: 0, bits16: 0 }, out = [];
+      const ctx2 = (c) => c.getContext("2d", { willReadFrequently: true });
+      const node = (n) => {
+        const L = n.L;
+        if (L.control) { notes.control++; return; }
+        if (L.type === "adjust") { notes.adjust++; return; }
+        const base = { name: String(L.name || "Layer").slice(0, 60), hidden: L.visible === false, opacity: L.opacity == null ? 1 : L.opacity, blend: L.blend || "normal", clipping: !!L.clip };
+        if (L.type === "group" || (L.frame && n.kids.length)) {
+          out.push({ group: "end" });
+          if (L.frame && n.kids.length) node({ L: Object.assign(Object.create(Object.getPrototypeOf(L)), L, { frame: null, clip: false, type: L.type === "group" ? "pixel" : L.type }), kids: [] });
+          n.kids.forEach((k) => { const at = out.length; node(k); if (L.frame) for (let i = at; i < out.length; i++) if (!out[i].group) out[i].clipping = true; });
+          out.push(Object.assign(base, { group: L.open === false ? "closed" : "open", blend: L.type === "group" ? (L.blend || "pass-through") : "pass-through" }));
+          return;
+        }
+        let rgba16 = null;
+        if (L.type === "pixel" && E.b16 && E.b16.on()) { rgba16 = E.b16.hiOf(L); notes.bits16++; }
+        else if (L.canvas) { const d8 = ctx2(L.canvas).getImageData(0, 0, W, H).data; rgba16 = new Uint16Array(d8.length); for (let i = 0; i < d8.length; i++) rgba16[i] = d8[i] * 257; }
+        let mask = null;
+        if (L.mask && L.mask.canvas) { const md = ctx2(L.mask.canvas).getImageData(0, 0, W, H).data, g = new Uint8Array(W * H); for (let i = 0; i < g.length; i++) g[i] = md[i * 4]; mask = { grey: g, off: L.mask.on === false }; }
+        if (L.styles && stylesToEffects(L.styles)) notes.styles++;
+        if (L.vmask || (L.type === "shape" && L.shape && L.shape.kind === "path")) notes.vector++;
+        out.push(Object.assign(base, { rgba16, mask }));
+      };
+      D.toTree(S.layers).forEach(node);
+      const c = E.b16.composite();
+      return { buf: writePsd16({ w: W, h: H, layers: out, composite: c.rgba16 }), notes: Object.assign(notes, { exact: c.exact, why: c.why }) };
+    }
+    async function saveAs(name, download, bits) {
       if (!S.w) return say("open a picture first");
       try {
-        const { buf, notes } = await toBuffer();
+        const use16 = bits !== 8 && !!(E.b16 && E.b16.on && E.b16.on());
+        const job = async () => (use16 ? toBuffer16() : toBuffer());
+        const { buf, notes } = await (win.H3Busy && win.H3Busy.heavy ? win.H3Busy.heavy(use16 ? "Saving a 16-bit PSD" : "Saving the PSD", job) : job());
         const nm = String(name || S.name || "picture").replace(/\.(png|jpe?g|webp|psd|jxl)$/i, "") + ".psd";
         const r = await win.fetch("/api/psd/save?name=" + encodeURIComponent(nm), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: buf });
         const j = await r.json();
@@ -345,6 +455,8 @@
           doc.body.appendChild(a); a.click(); setTimeout(() => { win.URL.revokeObjectURL(a.href); a.remove(); }, 4000);
         }
         const said = [notes.adjust && `${notes.adjust} adjustment layer(s) left out (their look is in the composite)`, notes.control && `${notes.control} control layer(s) left out`, notes.smartKept && `${notes.smartKept} smart object content(s) embedded`, notes.smartPixels && `${notes.smartPixels} smart object(s) as pixels`].filter(Boolean);
+        if (use16) said.unshift(`16 bits per channel (${notes.bits16} layer(s))`, notes.styles && `${notes.styles} layer style(s) left out - save in 8 bits to keep them`, notes.vector && `${notes.vector} vector mask(s) / shape(s) as pixels`, notes.exact === false && `the composite from the 8-bit picture (“${notes.why}”)`);
+        for (let k = said.length - 1; k >= 0; k--) if (!said[k]) said.splice(k, 1);
         say(`saved ${j.name} (${Math.round(j.size / 1024)} KB) in the project's psd folder${download ? " and downloaded" : ""}` + (said.length ? " · " + said.join(" · ") : ""));
         return j;
       } catch (e) { say("Save as PSD failed: " + e.message); return null; }
@@ -366,8 +478,9 @@
       const nm = String(S.name || "picture").replace(/\.(png|jpe?g|webp|psd|jxl)$/i, "");
       E.ui.dialog("Save as PSD", `<div class="kxrow"><span>Name</span><input type="text" id="psN" value="${String(nm).replace(/"/g, "&quot;")}" style="flex:1"><span>.psd</span></div>
         <div class="kxrow"><label><input type="checkbox" id="psDl" checked> also download it</label></div>
+        ${E.b16 && E.b16.on && E.b16.on() ? `<div class="kxrow"><label><input type="checkbox" id="ps16" checked> 16 bits per channel</label><span style="color:var(--pc-dim)">(off: 8 bits, with layer styles and vector shapes)</span></div>` : ""}
         <div class="kxrow" style="color:var(--pc-dim)">Kept in the project's psd folder. Layers, groups, masks, opacity, blend modes and layer styles go in; text / shape / fill layers as pixels.</div>`,
-      (d) => { saveAs(d.querySelector("#psN").value.trim() || nm, d.querySelector("#psDl").checked); }, { okLabel: "💾 Save" });
+      (d) => { const b16 = d.querySelector("#ps16"); saveAs(d.querySelector("#psN").value.trim() || nm, d.querySelector("#psDl").checked, b16 && !b16.checked ? 8 : 16); }, { okLabel: "💾 Save" });
     }
     const docOpen = () => !!S.w;
     E.ui.addCmd("file.openpsd", "Open PSD…", "", () => input.click(), {}, ["File", "file.open"]);
@@ -379,10 +492,10 @@
       const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
       if (f && /\.ps[db]$/i.test(f.name)) { e.preventDefault(); e.stopImmediatePropagation(); openFile(f); }
     }, true);
-    Object.assign(E, { psdOpenBuffer: openBuffer, psdToBuffer: toBuffer, psdSaveAs: saveAs, psdOpenFromProject: openFromProject, agPsd });
+    Object.assign(E, { psdOpenBuffer: openBuffer, psdToBuffer: toBuffer, psdToBuffer16: toBuffer16, psdSaveAs: saveAs, psdOpenFromProject: openFromProject, agPsd });
   }
 
-  const api = { install, blendIn, blendOut, hexToRgb, rgbToHex, stylesToEffects, effectsToStyles, OURS };
+  const api = { install, blendIn, blendOut, hexToRgb, rgbToHex, stylesToEffects, effectsToStyles, OURS, writePsd16, blendKey };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.PCPsd = api;
 })(typeof window !== "undefined" ? window : globalThis);

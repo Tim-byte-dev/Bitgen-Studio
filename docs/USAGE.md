@@ -11207,10 +11207,23 @@ takes the change back. Each open document has its own depth; a new one starts at
   (sampling the current layer) copies the source's 16-bit values, and Healing / History Brush keep the in-between levels. From 3.63.0 **Merge Down**, **Merge
   Visible** and **Flatten Image** keep them too (when the layers are ones the 16-bit export can put together). From 3.65.0 strokes in the
   blend modes Multiply, Screen, Overlay, Darken, Lighten, Color Dodge / Burn, Hard / Soft Light, Difference and Exclusion
-  are 16-bit too (Hue, Saturation, Color and Luminosity still 8-bit), and **File ▸ Open PSD…** opens a 16-bit PSD as a
-  16-bit document. Save as PSD writes 8 bits (the PSD writer here cannot write 16) - use .bgi, 16-bit TIFF or PNG.
-- 8 bits only: strokes in Hue / Saturation / Color / Luminosity, the filters listed above, saving a PSD, and 32 bits.
-  The screen always shows 8 bits.
+  are 16-bit too, and **File ▸ Open PSD…** opens a 16-bit PSD as a 16-bit document. From 3.90.0 strokes in **Hue,
+  Saturation, Color and Luminosity** are 16-bit as well - pick them in the Brush's **Mode** (see below).
+- **Save as PSD** (3.90.0) of a 16-bit document writes a **16-bit PSD**: ☑ 16 bits per channel in the dialog (on). Pixel
+  layers go with their 16-bit values; text, shapes, smart objects and fills as their pixels; groups, layer masks, opacity,
+  blend modes, clipping and the 16-bit composite go in. Layer styles and vector masks / shapes need 8 bits - untick the box
+  to save those (the status line says what was left out).
+- 8 bits only: the filters listed above and 32 bits. The screen always shows 8 bits.
+
+### The Brush's Mode (3.90.0)
+
+- With the **Brush** (B) the options bar has **Mode**: *Preset (…)* uses the brush preset's own blend mode (Marker =
+  Multiply, Glow = Screen …); or pick Normal, Multiply, Screen, Overlay, Darken, Lighten, Color Dodge / Burn, Hard / Soft
+  Light, Difference, Exclusion, **Hue, Saturation, Color** or **Luminosity**. Each preset remembers its Mode.
+- **Color** recolours what is under the brush and keeps its shading (paint a grey photo red-orange and the light and dark
+  stay); **Hue** changes only the hue; **Saturation** only how strong the colour is (grey takes it out); **Luminosity**
+  only the brightness.
+- In a 16-bit document every Mode is painted in 16 bits.
 
 ## 🖼 Image editor - 📷 camera RAW files (3.57.0)
 

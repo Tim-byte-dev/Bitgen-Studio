@@ -757,6 +757,7 @@
     const P2 = B ? B.byId(S.preset) : null;
     S.size = store.get("size." + S.preset, P2 ? P2.size : 24);
     S.opacity = store.get("opacity." + S.preset, P2 ? P2.opacity : 1);
+    S.bmode = store.get("bmode." + S.preset, "");                                 // 3.90.0: the brush's blend mode ("" = the preset's own)
     S.flow = store.get("flow." + S.preset, P2 ? P2.flow : 1);
 
     const tab = (grp, id, label, on) => `<button type="button" data-tab="${id}" data-grp="${grp}"${on ? ' class="on"' : ""}>${label}</button>`;
@@ -1608,6 +1609,7 @@
           + `<label title="Brush size ([ and ])">Size <input type="range" id="kxSize" min="1" max="600" value="${Math.round(S.size)}"><input type="number" id="kxSizeN" min="1" max="600" value="${Math.round(S.size)}"></label>`
           + `<label title="Stroke opacity (1-0 keys: 10-100 %)">Opacity <input type="range" id="kxOpa" min="1" max="100" value="${Math.round(S.opacity * 100)}"></label>`
           + `<label title="Flow: each dab's strength (strokes build up to the opacity)">Flow <input type="range" id="kxFlow" min="1" max="100" value="${Math.round(S.flow * 100)}"></label>`
+          + (S.tool === "paint" && B.BLENDS ? (() => { const own = B.byId(S.preset).blend || "normal"; return `<label title="The brush's blend mode - how its paint mixes with the pixels under it (Hue / Saturation / Color / Luminosity recolour without changing the shading)">Mode <select id="kxBMode"><option value=""${S.bmode ? "" : " selected"}>Preset (${own})</option>${B.BLENDS.map((m) => `<option value="${m}"${S.bmode === m ? " selected" : ""}>${m.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase())}</option>`).join("")}</select></label>`; })() : "")
           + (E.symmetry ? E.symmetry.button() : "");                                         // 3.44.0: 🦋 paint symmetry
       } else if (S.tool === "fill") {
         h += `<label title="Fill tolerance when there is no selection">Tolerance <input type="number" id="ieTol" min="0" max="255" value="${S.tol}"></label>`;
@@ -1627,6 +1629,7 @@
       const sz = o.querySelector("#kxSize"), szn = o.querySelector("#kxSizeN");
       if (sz) { sz.oninput = () => { setSize(+sz.value); szn.value = sz.value; }; szn.onchange = () => { setSize(+szn.value); sz.value = szn.value; }; }
       const op = o.querySelector("#kxOpa"); if (op) op.oninput = () => { S.opacity = op.value / 100; store.set("opacity." + S.preset, S.opacity); };
+      const bmd = o.querySelector("#kxBMode"); if (bmd) bmd.onchange = () => { S.bmode = bmd.value; store.set("bmode." + S.preset, S.bmode); };
       const fl = o.querySelector("#kxFlow"); if (fl) fl.oninput = () => { S.flow = fl.value / 100; store.set("flow." + S.preset, S.flow); };
       const pb = o.querySelector("#kxPreset"); if (pb) pb.onclick = (e) => { e.stopPropagation(); togglePresets(pb); };
       const sp = o.querySelector("#pcSample"); if (sp) sp.onchange = () => { S.sampleAll = sp.value === "all"; store.set("sampleall", S.sampleAll); };
@@ -1644,7 +1647,7 @@
     function setSize(v) { S.size = Math.max(1, Math.min(600, v || 1)); store.set("size." + S.preset, S.size); drawOverlay(); }
     function choosePreset(id) {
       const p = B.byId(id); S.preset = p.id; store.set("preset", p.id);
-      S.size = store.get("size." + p.id, p.size); S.opacity = store.get("opacity." + p.id, p.opacity); S.flow = store.get("flow." + p.id, p.flow);
+      S.size = store.get("size." + p.id, p.size); S.opacity = store.get("opacity." + p.id, p.opacity); S.flow = store.get("flow." + p.id, p.flow); S.bmode = store.get("bmode." + p.id, "");
       if (S.tool !== "paint" && S.tool !== "erase") S.tool = "paint";
       setTool(p.engine === "erase" ? "erase" : S.tool);
     }
@@ -1751,7 +1754,7 @@
     // 2.570.0: the 🖊 Pen tab's pressure curve / levels / tilt (pctablet.js) when it is loaded
     const pressureOf = (e) => (E.tablet ? E.tablet.pressure(e) : e.pointerType === "mouse" || !e.pressure ? 1 : e.pressure);
     function effectivePreset() {
-      const p = B.byId(S.preset);
+      const p0 = B.byId(S.preset), p = S.tool === "paint" && S.bmode && p0.engine === "paint" ? Object.assign({}, p0, { blend: S.bmode }) : p0;   // 3.90.0: Mode
       if (S.tool !== "erase" && !(S.fgNone && S.tool === "paint")) return p;               // 2.430.0: ⊠ transparent paints transparency
       if (p.engine === "erase") return p;
       if (p.engine !== "paint") return B.byId("erase");

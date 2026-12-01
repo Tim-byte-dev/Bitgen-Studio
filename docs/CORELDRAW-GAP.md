@@ -1,0 +1,100 @@
+# bitGen Studio vs CorelDRAW - drawing and desktop publishing gap (1 Dec 2026, bitGen 3.90.0)
+
+Compared against **CorelDRAW Graphics Suite 2026** (March 2026, with the September 2026 update: text-to-vector, a better
+PowerTRACE). bitGen's side was checked against `docs/FEATURES.md`, `docs/USAGE.md` and the code. Other products are named
+here only to compare; the app and the Guide never name them (scripts/test-brandnames.py).
+
+**✅ have · 🟡 partly · ❌ missing.** Effort: **S** = a day or two, **M** = about a week, **L** = several weeks.
+
+## The short version
+
+**Is CorelDRAW the better drawing and DTP program? Today, yes - for vector illustration and print production.** It has
+thirty years of refinement in one thing: drawing with vectors and getting them onto paper. Its strength is the *feel*:
+nearly every effect is an interactive tool you drag on the object itself (fills, transparency, shadows, blends,
+contours, envelopes), with a property bar that changes with the tool, and colours dropped from the palette straight
+onto a gradient's nodes. Then the print side: tracing photos into vectors, PDF/X with preflight, imposition, spot inks
+and overprint.
+
+**bitGen is ahead everywhere else:** local AI (images, video, voices, music, text), a word processor, slides, web pages,
+spreadsheets, a video timeline, 3D and CAD - all offline, no subscription, no cloud credits. It also has more of the
+drawing basics than people expect: the Shape / Pen / Freehand / Bezier / Artistic Media tools, connectors, callouts,
+dimensions, the Shaping docker (weld / trim / intersect …), frames (place inside), artboards, an on-canvas Drop Shadow
+tool, on-canvas transparency gradients, a Gradient Editor with stops that each have an opacity, layer styles, text on a
+path (in 3D too), multi-page documents with master pages, linked text frames, text wrap, mail merge, print-ready PDF
+with bleed / crop marks / CMYK.
+
+So the gap is not the feature list - it is **how the vector tools feel in the hand**, a handful of vector effects, and
+the last step to the print shop. Below is what is missing, then the plan.
+
+## 1. The drawing feel (Tim's list: vectors, text, symmetry, shadows, gradients, gradient transparency)
+
+| What CorelDRAW does | bitGen now | Gap | Effort |
+|---|---|---|---|
+| **Interactive Fill**: drag on the object = a gradient line on it; drop a palette colour on the line = a new node; double-click adds, drag moves, each node its own colour *and* transparency; linear, elliptical, conical, rectangular; repeat / mirror; a skew / rotate handle | the Gradient tool's drag fills a shape (it stays a shape) or a text; stops edited in the Gradient Editor dialog | the nodes live on the canvas, not in a dialog; elliptical / conical / rectangular on shapes; repeat / mirror; skew | M |
+| **Interactive Transparency**: the same node line for transparency - any number of nodes, each its own %, the four shapes; on the fill only, the outline only, or both; pattern / texture transparency; merge modes | 🖌 transparency gradient: Start % → End %, linear or radial, drag the ends | many nodes; the other shapes; fill / outline only; pattern transparency | M |
+| **Shadows**: Drop Shadow dragged from the middle (flat) or from an edge (a *perspective* shadow lying on the ground, with fade and stretch); feather direction and edges; **Inner Shadow** tool; **Block Shadow** (a solid vector shadow, for signs and vinyl) | 🖌 Drop Shadow tool (drag where it falls; blur, opacity, colour); inner shadow as a layer style | perspective / cast shadows with fade and stretch; feather direction; an on-canvas inner shadow; Block Shadow | M |
+| **Symmetry drawing mode**: draw a curve, shape or text and its mirror copies are drawn live (any number of lines, at an angle); the source stays editable; works on existing objects too | 🦋 paint symmetry for the Brush / Pencil / Eraser (pixels only) | live symmetry for vector curves, shapes and text, as an editable symmetry group | M |
+| **Vectors - the Shape tool**: every node cusp / smooth / symmetrical; reduce nodes; break / join; extract a subpath; elastic mode; **variable-width outlines** (a width profile); LiveSketch (strokes become a clean curve); B-spline | Pen, Bezier, Freehand, Curvature, Add / Delete / Convert Point, Direct Selection; Artistic Media (pressure, calligraphic) | node types and reduce-nodes as one tool; variable-width outline; stroke-to-curve sketching | M |
+| **Text by hand**: the Shape tool on text - drag a letter's node to move, turn or scale that one letter; drag the frame's handles for kerning and line spacing; Fit Text to Path (distance, which side); drop caps, bullets | per-letter styles, text on a path (offset, angle, twist), linked frames, wrap | the letters dragged on the canvas; kerning / leading handles; drop caps and bullets | M |
+
+## 2. Vector effects
+
+| What | bitGen now | Effort |
+|---|---|---|
+| **Blend** - shape A into shape B in N steps (colour and shape), along a path | ❌ | M |
+| **Contour** - steps inside / outside / to the centre, colours graded | 🟡 Offset (one copy) | S |
+| **Envelope** - drag a box of nodes round an object (text too) and it bends to it; presets | 🟡 Warp presets and mesh warp on pixels; not live on vectors | M |
+| **Distort** - push-pull, zipper, twister, live | ❌ | S |
+| **Mesh fill** - a grid of colour points over a shape | ❌ (mesh warp moves pixels, it does not colour) | M |
+| **Roughen / smear / twirl / attract-repel / smooth** brushes on vectors | 🟡 some | S |
+
+## 3. Desktop publishing to print
+
+| What | bitGen now | Effort |
+|---|---|---|
+| **PDF/X** (X-1a / X-4) and a **preflight** list (fonts, image resolution, RGB in a CMYK job, hairlines, bleed) | PDF with bleed, crop marks, CMYK | M |
+| **Imposition** (2-up, booklet, n-up on a sheet) and a **separations preview** | ❌ | M |
+| **Spot inks** you name yourself (no Pantone data - "just use the standards") and **overprint** | spot channels in the image editor only | M |
+| **Barcodes** (EAN, UPC, Code 128) and **QR codes** as vectors | ❌ (QR only for phone pairing) | S |
+| **Symbols** (one master, many linked copies) and **object styles** | ❌ | M |
+| Drop caps, bulleted / numbered lists in text frames | 🟡 lists in the WP layer | S |
+
+## 4. Tracing and AI
+
+| What | bitGen now | Effort |
+|---|---|---|
+| **Image tracing** - a photo or a logo into filled vector shapes (colours merged, smoothing, corners), centreline trace for line art | ❌ (Laser has a centreline trace for toolpaths) | M |
+| **Text-to-vector** - words into an editable vector drawing | ❌ - here: a local image model makes a flat picture, then the tracer turns it into shapes (no cloud, no credits) | S after tracing |
+| AI images, background removal, masking | ✅ already, and local | - |
+
+## The catch-up plan
+
+Each item is one release with the usual ritual (tests, screenshots, docs, the Guide). The drawing feel comes first,
+because that is what Tim likes about it.
+
+**Round A - the drawing feel (6 releases)**
+1. Interactive Fill on the canvas - the gradient's nodes on the object, palette colours dropped on, the four shapes, repeat / mirror, skew.
+2. Interactive Transparency - the same, for transparency; fill / outline / both; pattern transparency.
+3. Shadows - perspective (cast) shadows with fade and stretch, feather direction, an on-canvas Inner Shadow, Block Shadow.
+4. Symmetry drawing mode for vectors and text (an editable symmetry group).
+5. The Shape tool's node work in one place (cusp / smooth / symmetrical, reduce, break / join, extract) + variable-width outlines.
+6. Text by hand - drag letters, kerning / leading handles, Fit Text to Path, drop caps and bullets.
+
+**Round B - vector effects (3 releases):** Blend + Contour; Envelope + Distort; Mesh fill.
+
+**Round C - to the print shop (3 releases):** PDF/X + preflight; imposition + separations preview; named spot inks +
+overprint, barcodes / QR codes, symbols and object styles.
+
+**Round D - tracing (2 releases):** image tracing (colour / outline / centreline); text-to-vector through the local
+image models.
+
+About 14 releases. After Round A the drawing should feel like CorelDRAW's; after Round C a job can go to a print shop
+without another program.
+
+## Sources
+
+- CorelDRAW Graphics Suite 2026 announcement (3 March 2026): https://www.corel.com/en/newsroom/news/press-releases/20260303-introducing-ai-powered-creativity-coreldraw-graphics-suite/
+- What's new in CorelDRAW Graphics Suite 2026: https://www.coreldraw.com/en/blog/product/coreldraw-graphics-suite-2026/
+- Upgrade page (text-to-vector, shadow tools, PowerTRACE): https://www.coreldraw.com/upgrade
+- Version comparison (LiveSketch, fountain and mesh fills, layout tools): https://www.coreldraw.com/en/product/coreldraw/compare/
+- Symmetry drawing mode: https://product.corel.com/help/PHOTO-PAINT/540227992/Versions/EN/Documentation/Corel-PHOTO-PAINT-Creative.html
