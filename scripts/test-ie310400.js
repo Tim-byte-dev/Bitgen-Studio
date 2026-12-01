@@ -26,7 +26,7 @@ check("symbolsOf: the symbols in a document and how many copies each", JSON.stri
 
 const sy = read("ext/imageeditdock/pcsymbols.js"), ie = read("ext/imageeditdock/imageedit.js"), ext = JSON.parse(read("ext/imageeditdock/ext.json"));
 check("installed after the barcode; ext.json after pcbarcode.js", /PCBarcode\.install\(E\);[^\n]*\n\s*if \(win\.PCSymbols/.test(ie) && ext.scripts.indexOf("pcsymbols.js") === ext.scripts.indexOf("pcbarcode.js") + 1);
-check("symbols: shapes and type only (a picture refused), Update Copies fits the new drawing into each copy's own box, one undo step each action", /OK_TYPES = \["shape", "text"\]/.test(sy) && /E\.structOp\("update symbol copies"/.test(sy) && /fit\(C\.symbol\.box, placed\)/.test(sy) && /E\.structOp\("place symbol copy"/.test(sy) && /E\.structOp\("make symbol"/.test(sy));
+check("symbols: shapes, type, pictures, smart objects (3.105.0: + pictures); Update Copies puts the new drawing into each copy by its own matrix, one undo step each action", /OK_TYPES = \["shape", "text", "pixel", "smart"\]/.test(sy) && /E\.structOp\("update symbol copies"/.test(sy) && /fresh = build\(def, m\)/.test(sy) && /E\.structOp\("place symbol copy"/.test(sy) && /E\.structOp\("make symbol"/.test(sy));
 check("styles: kept with the app (objStyles) + read from the document's layers; Redefine changes every layer with the style", /store\.get\("objStyles"/.test(sy) && /X2\.ostyle && X2\.ostyle\.id === id/.test(sy) && /E\.structOp\("redefine object style"/.test(sy));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -35,7 +35,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       });
     });
     const menus = await ev(() => { const E = window.imageEditorInstance.E, L = E.ui.MENUS.find(([x]) => x === "Layer")[1], W = E.ui.MENUS.find(([x]) => x === "Window")[1]; const sub = L.find((x) => x && x.label === "Symbols"); return { sub: sub && sub.items.join(), win: W.includes("win.symbols") }; });
-    check("Layer ▸ Symbols (Make / Place Copy / Update Copies / Break Link) and Window ▸ Symbols & Styles…", menus.sub === "layer.symbolmake,layer.symbolcopy,layer.symbolupdate,layer.symbolbreak" && menus.win, menus);
+    check("Layer ▸ Symbols (Make / Place Copy / Edit (3.105.0) / Update Copies / Break Link) and Window ▸ Symbols & Styles…", menus.sub === "layer.symbolmake,layer.symbolcopy,layer.symboledit,layer.symbolupdate,layer.symbolbreak" && menus.win, menus);
     const m1 = await ev(() => { const E = window.imageEditorInstance.E, G = E.symbols.make(); return G && { name: G.name, def: G.symbol.def.length, box: G.symbol.box }; });
     check("⧉ Make Symbol on the group: marked ⧉, its drawing (2 shapes) and frame remembered", m1 && m1.name === "⧉ Badge" && m1.def === 2 && m1.box.w === 120, m1);
     const c2 = await ev(() => { const E = window.imageEditorInstance.E, S = E.S, X = E.dockers, N = E.symbols.placeCopy(null, 400, 0); X.xformLayer(N, [2, 0, 0, 2, -500, -100], []); return { copies: S.layers.filter((l) => l.symbol).length, box: X.boxOf(N), kids: S.layers.filter((l) => l.parent === N.id).length }; });

@@ -13,7 +13,13 @@
  *     its font, size, colour, weight - taken from the picked layer (＋ New from selection), applied to the picked layers
  *     (Apply), and changed in one place: ⟳ Redefine from selection = every layer with that style takes the new look.
  *     L.ostyle = {id, name}; the styles live with the app (yours for next time) and the document's layers.
- * Pure (Node: scripts/test-ie310400.js): fit, inv, mul, defOf, propsOf, applyProps, symbolsOf.
+ *   3.105.0 (Tim: "complete these first please"): a TURNED copy keeps its turn (each copy carries its own matrix,
+ *     L.symbol.m - read again from its shapes' nodes when it is updated, so a copy turned / skewed / flipped since stays
+ *     so); PICTURES go in a symbol too (pixel layers kept as PNG in the drawing, smart objects by their settings); ✎ EDIT
+ *     SYMBOL - the copy alone on the canvas (the rest hidden) under a banner: ✔ Done = every copy updated, ✕ Cancel =
+ *     the edits taken back.
+ * Pure (Node: scripts/test-ie310400.js, test-ie310500.js): fit, inv, mul, affineFit, defOf, propsOf, applyProps,
+ *   symbolsOf.
  */
 (function (root) {
   "use strict";
@@ -23,12 +29,32 @@
   function fit(a, b) { const sx = b.w / (a.w || 1), sy = b.h / (a.h || 1); return [sx, 0, 0, sy, b.x - a.x * sx, b.y - a.y * sy].map(r4); }
   const inv = (m) => { const d = m[0] * m[3] - m[1] * m[2]; return [m[3] / d, -m[1] / d, -m[2] / d, m[0] / d, (m[2] * m[5] - m[3] * m[4]) / d, (m[1] * m[4] - m[0] * m[5]) / d]; };
   const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
-  const OK_TYPES = ["shape", "text"];
+  const OK_TYPES = ["shape", "text", "pixel", "smart"];
+  /** the affine matrix [a, b, c, d, e, f] that best takes points src onto dst (least squares; >= 3 points not in a line)
+   *  -> {m, err (the largest miss, px)} or null */
+  function affineFit(src, dst) {
+    const n = Math.min(src.length, dst.length); if (n < 3) return null;
+    let sxx = 0, sxy = 0, syy = 0, sx = 0, sy = 0;
+    const r = [0, 0, 0, 0, 0, 0];   // Σ x·X, Σ y·X, Σ X, Σ x·Y, Σ y·Y, Σ Y
+    for (let i = 0; i < n; i++) { const [x, y] = src[i], [X2, Y2] = dst[i]; sxx += x * x; sxy += x * y; syy += y * y; sx += x; sy += y; r[0] += x * X2; r[1] += y * X2; r[2] += X2; r[3] += x * Y2; r[4] += y * Y2; r[5] += Y2; }
+    const M = [sxx, sxy, sx, sxy, syy, sy, sx, sy, n], det = M[0] * (M[4] * M[8] - M[5] * M[7]) - M[1] * (M[3] * M[8] - M[5] * M[6]) + M[2] * (M[3] * M[7] - M[4] * M[6]);
+    if (Math.abs(det) < 1e-9) return null;
+    const solve = (v) => { const c = (A, B, C) => A[0] * (B[1] * C[2] - B[2] * C[1]) - A[1] * (B[0] * C[2] - B[2] * C[0]) + A[2] * (B[0] * C[1] - B[1] * C[0]); const col = [[M[0], M[3], M[6]], [M[1], M[4], M[7]], [M[2], M[5], M[8]]]; return [c(v, col[1], col[2]) / det, c(col[0], v, col[2]) / det, c(col[0], col[1], v) / det]; };
+    const [a, c, e] = solve([r[0], r[1], r[2]]), [b, d, f] = solve([r[3], r[4], r[5]]), m = [a, b, c, d, e, f];
+    let err = 0; for (let i = 0; i < n; i++) { const [x, y] = src[i]; err = Math.max(err, Math.hypot(a * x + c * y + e - dst[i][0], b * x + d * y + f - dst[i][1])); }
+    return { m: m.map((v) => Math.round(v * 1e6) / 1e6), err };
+  }
+  const PXC = new Map();   // a picture's PNG (data URL) -> its decoded canvas
   /** a layer's settings for a symbol's drawing (shape / type: what makes it look as it does) */
   function defOf(L) {
     const o = { type: L.type, name: L.name || "Layer" };
-    for (const k of ["shape", "text", "styles", "opacity", "blend", "fill"]) if (L[k] != null && !(k === "fill" && L.type !== "shape")) o[k] = clone(L[k]);
+    for (const k of ["shape", "text", "styles", "opacity", "blend", "fill", "smart"]) if (L[k] != null && !(k === "fill" && L.type !== "shape")) o[k] = clone(L[k]);
     if (o.shape) { delete o.shape._wbox; }
+    if (L.type === "pixel" && L.canvas && L.canvas.toDataURL) {   // 3.105.0: a picture - its pixels (cut to what they cover) as PNG
+      const g = L.canvas.getContext("2d"), W = L.canvas.width, H = L.canvas.height, d = g.getImageData(0, 0, W, H).data;
+      let x0 = W, y0 = H, x1 = -1, y1 = -1; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 >= 0) { const c = L.canvas.ownerDocument.createElement("canvas"); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1; c.getContext("2d").drawImage(L.canvas, -x0, -y0); const url = c.toDataURL("image/png"); PXC.set(url, c); o.px = { data: url, x: x0, y: y0 }; }
+    }
     return o;
   }
   /** the looks an object style keeps, read from a layer */
@@ -54,26 +80,46 @@
     const symOf = (L) => { let x = L; for (let g = 0; x && g < 50; g++) { if (x.symbol) return x; x = x.parent != null ? S.layers.find((y) => y.id === x.parent) : null; } return null; };
     const uid = () => "sym" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     const leaves = (L) => (L.type === "group" ? S.layers.filter((x) => x.parent === L.id).flatMap(leaves) : [L]);
+    /** a drawing's pictures decoded (a .bgi opened since: their PNGs read again) */
+    async function ready(def) {
+      for (const d of def) if (d.px && !PXC.has(d.px.data)) await new Promise((ok) => { const im = new Image(); im.onload = () => { const c = doc.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); PXC.set(d.px.data, c); ok(); }; im.onerror = () => ok(); im.src = d.px.data; });
+    }
     /** new layers drawn from a symbol's drawing, placed by m */
     function build(def, m) {
       return def.map((d) => {
         const L = E.makeLayer(d.name, S.w, S.h, d.type);
-        for (const k of Object.keys(d)) if (k !== "type" && k !== "name") L[k] = clone(d[k]);
-        D.rasterize(L); X.xformLayer(L, m, []); return L;
+        for (const k of Object.keys(d)) if (k !== "type" && k !== "name" && k !== "px") L[k] = clone(d[k]);
+        if (d.px && PXC.get(d.px.data)) L.canvas.getContext("2d").drawImage(PXC.get(d.px.data), d.px.x, d.px.y);
+        if (d.type !== "pixel") D.rasterize(L);
+        X.xformLayer(L, m, []); return L;
       });
+    }
+    /** the nodes of a shape (any kind) - for reading a copy's matrix back */
+    const nodesOf = (sh) => { const Qp = root.PCPath; if (!Qp || !sh) return []; const p = sh.kind === "path" ? sh.path : Qp.fromShape(sh); return p && p.subs ? p.subs.flatMap((q) => q.pts.map((a) => [a.x, a.y])) : []; };
+    /** where a copy stands now: the matrix from its symbol's drawing, read from a shape that was not reshaped (turned,
+     *  skewed, flipped, moved - all kept); else the one it was built with; else its box */
+    function matrixOf(C) {
+      const sym = C.symbol, parts = leaves(C);
+      for (let i = 0; i < Math.min(parts.length, sym.def.length); i++) {
+        const d = sym.def[i], L = parts[i]; if (!d.shape || !L.shape) continue;
+        const a = nodesOf(d.shape), b = nodesOf(L.shape); if (a.length < 3 || a.length !== b.length) continue;
+        const f = affineFit(a, b); if (f && f.err < 0.75) return f.m;
+      }
+      if (sym.m) return sym.m;
+      return fit(sym.box, X.boxOf(C) || sym.at);
     }
     function make() {
       const L = E.layer(); if (!L) return say("pick a shape, a type layer or a group of them");
       if (symOf(L)) return say("that is already a symbol (⧉ Place Copy makes another)");
       const parts = leaves(L);
-      if (!parts.length || parts.some((x) => !OK_TYPES.includes(x.type))) return say("a symbol holds shapes and type - this has a picture in it (make it a smart object instead)");
+      if (!parts.length || parts.some((x) => !OK_TYPES.includes(x.type))) return say("a symbol holds shapes, type, pictures and smart objects - not adjustment / fill layers");
       const box = X.boxOf(L); if (!box) return say("nothing to make a symbol of");
       const id = uid(), name = L.name || "Symbol";
       let G;
       E.structOp("make symbol", () => {
         if (L.type === "group") G = L;
         else { G = E.makeLayer(name, S.w, S.h, "group"); S.layers = D.group(S.layers, [L.id], G); }
-        G.symbol = { id, name, def: parts.map(defOf), box: { x: box.x, y: box.y, w: box.w, h: box.h }, at: { x: box.x, y: box.y, w: box.w, h: box.h } };
+        G.symbol = { id, name, def: parts.map(defOf), box: { x: box.x, y: box.y, w: box.w, h: box.h }, at: { x: box.x, y: box.y, w: box.w, h: box.h }, m: [1, 0, 0, 1, 0, 0] };
         G.name = "⧉ " + name.replace(/^⧉ /, ""); S.active = S.layers.indexOf(G);
       });
       E.renderLayersPanel && E.renderLayersPanel(); refreshPanel();
@@ -82,13 +128,15 @@
     }
     function placeCopy(G0, dx, dy) {
       const G = G0 || symOf(E.layer()); if (!G) return say("pick a symbol (⧉) first");
+      if (G.symbol.def.some((d) => d.px && !PXC.has(d.px.data))) return ready(G.symbol.def).then(() => placeCopy(G, dx, dy));
       const sym = G.symbol, at = X.boxOf(G) || sym.at, to = { x: at.x + (dx == null ? 30 : dx), y: at.y + (dy == null ? 30 : dy), w: at.w, h: at.h };
+      const mm = mul([1, 0, 0, 1, dx == null ? 30 : dx, dy == null ? 30 : dy], matrixOf(G));
       let N;
       E.structOp("place symbol copy", () => {
-        const parts = build(sym.def, fit(sym.box, to));
+        const parts = build(sym.def, mm);
         const gi = S.layers.indexOf(G); S.layers.splice(gi + 1, 0, ...parts);
         N = E.makeLayer(G.name, S.w, S.h, "group"); S.layers = D.group(S.layers, parts.map((x) => x.id), N);
-        N.symbol = { id: sym.id, name: sym.name, def: clone(sym.def), box: clone(sym.box), at: to }; S.active = S.layers.indexOf(N);
+        N.symbol = { id: sym.id, name: sym.name, def: clone(sym.def), box: clone(sym.box), at: to, m: mm }; S.active = S.layers.indexOf(N);
       });
       E.renderLayersPanel && E.renderLayersPanel(); refreshPanel(); return N;
     }
@@ -96,24 +144,54 @@
     function updateCopies(G0) {
       const G = G0 || symOf(E.layer()); if (!G) return say("pick a copy of a symbol (⧉) whose insides you changed");
       const parts = leaves(G); if (parts.some((x) => !OK_TYPES.includes(x.type))) return say("a symbol holds shapes and type - take the picture out first");
-      const sym = G.symbol, back = inv(fit(sym.box, sym.at));
+      if (G.symbol.def.some((d) => d.px && !PXC.has(d.px.data))) return ready(G.symbol.def).then(() => updateCopies(G));
+      const sym = G.symbol, mats = new Map(S.layers.filter((x) => x.symbol && x.symbol.id === sym.id).map((C) => [C, C === G ? (G.__m0 || matrixOf(C)) : matrixOf(C)])), back = inv(mats.get(G));
+      delete G.__m0;
       let n = 0;
       E.structOp("update symbol copies", () => {
         // the new drawing in the symbol's own frame: this copy's layers put back by the inverse of how it was placed
-        const tmp = parts.map((x) => { const c = E.makeLayer(x.name, S.w, S.h, x.type); Object.assign(c, clone(defOf(x))); D.rasterize(c); X.xformLayer(c, back, []); return c; });
+        const tmp = build(parts.map(defOf), back);   // (pictures too: defOf keeps their pixels, build draws them back)
         const def = tmp.map(defOf), bx = tmp.map((c) => X.boxOf(c)).filter(Boolean), box = bx.length ? (() => { const x0 = Math.min(...bx.map((b) => b.x)), y0 = Math.min(...bx.map((b) => b.y)), x1 = Math.max(...bx.map((b) => b.x + b.w)), y1 = Math.max(...bx.map((b) => b.y + b.h)); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; })() : sym.box;
         for (const C of S.layers.filter((x) => x.symbol && x.symbol.id === sym.id)) {
           // each copy: where it stands now (the edited one: where it stood before the edit), the new drawing fitted the same way
-          const placed = C === G ? sym.at : (X.boxOf(C) || C.symbol.at), m = mul(fit(C.symbol.box, placed), [1, 0, 0, 1, 0, 0]);
-          const fresh = build(def, m), old = kids(C);
+          const m = mats.get(C), fresh = build(def, m), old = kids(C);
           S.layers = S.layers.filter((x) => !old.includes(x) && !(x.parent != null && old.some((o) => o.id === x.parent)));
           const gi = S.layers.indexOf(C); fresh.forEach((f) => { f.parent = C.id; }); S.layers.splice(gi, 0, ...fresh);
-          C.symbol = Object.assign({}, C.symbol, { def: clone(def), box: clone(box), at: X.boxOf(C) || placed }); n++;
+          C.symbol = Object.assign({}, C.symbol, { def: clone(def), box: clone(box), at: X.boxOf(C) || C.symbol.at, m }); n++;
         }
         S.active = S.layers.indexOf(G);
       });
       E.renderLayersPanel && E.renderLayersPanel(); refreshPanel();
       say(`⟳ ${n} cop${n === 1 ? "y" : "ies"} of “${sym.name}” updated`); return n;
+    }
+    /* ---- ✎ Edit symbol: the copy alone on the canvas, a banner; Done = every copy updated, Cancel = the edits taken back */
+    let editing = null;
+    function editSymbol(G0) {
+      const G = G0 || symOf(E.layer()); if (!G) return say("pick a symbol copy (⧉) to edit");
+      if (editing) return say("already editing a symbol - ✔ Done or ✕ Cancel first");
+      const inside = new Set([G.id]); let grew = true; while (grew) { grew = false; for (const L of S.layers) if (L.parent != null && inside.has(L.parent) && !inside.has(L.id)) { inside.add(L.id); grew = true; } }
+      G.__m0 = matrixOf(G);   // where it stood before the edit (its shapes may be reshaped now)
+      editing = { G, gid: G.id, start: S.undo.length, vis: S.layers.filter((L) => !inside.has(L.id)).map((L) => [L.id, L.visible]) };
+      S.layers.forEach((L) => { if (!inside.has(L.id)) L.visible = false; });
+      S.active = S.layers.indexOf(G); E.refresh(); E.renderLayersPanel && E.renderLayersPanel();
+      const bar = doc.createElement("div"); bar.className = "sobanner"; bar.id = "pcSymBanner";
+      bar.innerHTML = `<span>✎ Editing the symbol <b></b> - only it shows</span><button class="ghost" id="pcSymDone" title="Every copy takes the change">✔ Done</button><button class="ghost" id="pcSymCancel" title="Take the edits back">✕ Cancel</button>`;
+      bar.querySelector("b").textContent = G.symbol.name;
+      bar.querySelector("#pcSymDone").onclick = () => endEdit(true); bar.querySelector("#pcSymCancel").onclick = () => endEdit(false);
+      (E.stage && E.stage.parentElement ? E.stage.parentElement : doc.body).appendChild(bar);
+      say(`✎ editing “${G.symbol.name}” - change its shapes, type and pictures; ✔ Done updates every copy`);
+      return bar;
+    }
+    function endEdit(keep) {
+      const ed = editing; if (!ed) return 0; editing = null;
+      const b = doc.getElementById("pcSymBanner"); if (b) b.remove();
+      // by id: an undo puts layer objects back from its snapshots
+      const show = () => { for (const [id, v] of ed.vis) { const L = S.layers.find((x) => x.id === id); if (L) L.visible = v; } };
+      let n = 0;
+      if (keep) { show(); const G = S.layers.find((x) => x.id === ed.gid); if (G) n = updateCopies(G); }
+      else { while (S.undo.length > ed.start && E.undo) { const k = S.undo.length; E.undo(); if (S.undo.length >= k) break; } show(); const G = S.layers.find((x) => x.id === ed.gid); if (G) delete G.__m0; }
+      E.refresh(); E.renderLayersPanel && E.renderLayersPanel(); refreshPanel();
+      return n;
     }
     function breakLink(G0) {
       const G = G0 || symOf(E.layer()); if (!G) return say("pick a symbol copy (⧉)");
@@ -161,12 +239,12 @@
       d.style.cssText = "position:fixed;right:330px;top:140px;z-index:8990;background:var(--pc-panel,#222);color:var(--pc-text,#eee);border:1px solid var(--pc-line,#444);border-radius:6px;padding:10px 12px;width:330px;font-size:12px;box-shadow:0 8px 30px rgba(0,0,0,.5);max-height:70vh;overflow:auto";
       d.innerHTML = `<div class="kxrow" style="font-weight:600"><span style="flex:1">Symbols &amp; Styles</span><button class="ghost kxsm" id="symClose">✕</button></div>
         <div style="font-weight:600;margin:6px 0 2px">⧉ Symbols</div><div id="symList"></div>
-        <div class="kxrow" style="gap:4px;flex-wrap:wrap;margin:4px 0"><button class="ghost kxsm" id="symMake" title="The picked shape / type / group becomes a symbol">＋ Make symbol</button><button class="ghost kxsm" id="symUpd" title="The picked copy's insides go to every copy">⟳ Update copies</button><button class="ghost kxsm" id="symBreak" title="The picked copy becomes plain layers">✂ Break link</button></div>
+        <div class="kxrow" style="gap:4px;flex-wrap:wrap;margin:4px 0"><button class="ghost kxsm" id="symMake" title="The picked shape / type / group becomes a symbol">＋ Make symbol</button><button class="ghost kxsm" id="symEdit" title="The picked copy alone on the canvas - ✔ Done updates every copy">✎ Edit symbol</button><button class="ghost kxsm" id="symUpd" title="The picked copy's insides go to every copy">⟳ Update copies</button><button class="ghost kxsm" id="symBreak" title="The picked copy becomes plain layers">✂ Break link</button></div>
         <div style="font-weight:600;margin:8px 0 2px">◆ Object styles</div><div id="stList"></div>
         <div class="kxrow" style="gap:4px;margin:4px 0"><button class="ghost kxsm" id="stNew" title="A new style from the picked layer's fill / outline (or type)">＋ New from selection</button></div>`;
       doc.body.appendChild(d);
       const $ = (id) => d.querySelector("#" + id);
-      $("symClose").onclick = () => d.remove(); $("symMake").onclick = () => make(); $("symUpd").onclick = () => updateCopies(); $("symBreak").onclick = () => breakLink(); $("stNew").onclick = () => newStyle();
+      $("symClose").onclick = () => d.remove(); $("symMake").onclick = () => make(); $("symUpd").onclick = () => updateCopies(); $("symEdit").onclick = () => editSymbol(); $("symBreak").onclick = () => breakLink(); $("stNew").onclick = () => newStyle();
       refreshPanel(); return d;
     }
     const C = E.ui.addCmd;
@@ -174,14 +252,15 @@
     C("layer.symbolcopy", "Place Symbol Copy", "", () => placeCopy(), { enabled: () => !!symOf(E.layer()) });
     C("layer.symbolupdate", "Update Symbol Copies", "", () => updateCopies(), { enabled: () => !!symOf(E.layer()) });
     C("layer.symbolbreak", "Break Symbol Link", "", () => breakLink(), { enabled: () => !!symOf(E.layer()) });
+    C("layer.symboledit", "Edit Symbol", "", () => editSymbol(), { enabled: () => !!symOf(E.layer()) && !editing });
     C("win.symbols", "Symbols & Styles…", "", panel, {});
     const Lm = E.ui.MENUS.find(([x]) => x === "Layer"), Wm = E.ui.MENUS.find(([x]) => x === "Window");
-    if (Lm) Lm[1].push({ label: "Symbols", items: ["layer.symbolmake", "layer.symbolcopy", "layer.symbolupdate", "layer.symbolbreak"] });   // a submenu (pcui's sub())
+    if (Lm) Lm[1].push({ label: "Symbols", items: ["layer.symbolmake", "layer.symbolcopy", "layer.symboledit", "layer.symbolupdate", "layer.symbolbreak"] });   // a submenu (pcui's sub())
     if (Wm) { const at = Wm[1].indexOf("win.tools"); Wm[1].splice(at >= 0 ? at : Wm[1].length, 0, "win.symbols"); }
-    E.symbols = { make, placeCopy, updateCopies, breakLink, panel, symOf, newStyle, applyStyle, redefine, removeStyle, styles };
+    E.symbols = { make, placeCopy, updateCopies, breakLink, editSymbol, endEdit, matrixOf, ready, panel, symOf, newStyle, applyStyle, redefine, removeStyle, styles };
   }
 
-  const api = { fit, inv, mul, defOf, propsOf, applyProps, symbolsOf, install };
+  const api = { fit, inv, mul, affineFit, defOf, propsOf, applyProps, symbolsOf, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCSymbols = api;
 })(typeof window !== "undefined" ? window : globalThis);

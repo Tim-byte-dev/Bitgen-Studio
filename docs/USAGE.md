@@ -10633,6 +10633,12 @@ The image editor's **Export ▸ Document…** dialog (or **⤓ Export…** in th
     **⟳ Update copies**: every copy takes the change, each staying where it is at its own size. One undo step.
   - **✂ Break link**: that copy becomes plain layers. ▣ picks a symbol's copies.
   - Each copy remembers the drawing, so the symbol survives deleting any one copy, and it saves in the .bgi.
+  - (3.105.0) A copy can be **turned, skewed or flipped** too - an update keeps each copy's own turn (it is read from
+    the copy's shapes).
+  - (3.105.0) **Pictures** and smart objects can be part of a symbol (shapes, type, pictures, smart objects - not
+    adjustment or fill layers); paint on a copy's picture and Update Copies paints every copy.
+  - (3.105.0) **✎ Edit symbol** (Layer ▸ Symbols ▸ Edit Symbol, or the window): only that copy shows, under a banner -
+    change it, then **✔ Done** (every copy takes the change) or **✕ Cancel** (the changes taken back).
 - **Object styles** - a named look you can put on many layers and change in one place:
   - **＋ New from selection**: a style from the picked layer - for a shape its fill, outline (colour, width, on / off,
     dashes) and opacity; for type its font, size, colour, weight and italic.
