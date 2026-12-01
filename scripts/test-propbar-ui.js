@@ -35,7 +35,7 @@ const check = (n, cond, got) => {
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.propbar, null, { timeout: 60000 });
     await p.waitForTimeout(800);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(800);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(800);
     await ev(() => { const E = window.imageEditorInstance.E; E.docs.setTabs(true); E.openDoc(400, 300, "propbar.png", (g) => { g.fillStyle = "#fff"; g.fillRect(0, 0, 400, 300); }); E.S.fg = "#000000"; E.S.lastColor = "#3366cc"; });
     const pt = (x, y) => ev(([x, y]) => { const r = document.getElementById("kxPaper").getBoundingClientRect(), z = window.imageEditorInstance.E.S.zoom; return [r.left + x * z, r.top + y * z]; }, [x, y]);
     const drag = async (x0, y0, x1, y1) => { const [a, bb] = await pt(x0, y0), [c, d] = await pt(x1, y1); await p.mouse.move(a, bb); await p.mouse.down(); await p.mouse.move(c, d, { steps: 8 }); await p.mouse.up(); await p.waitForTimeout(250); };

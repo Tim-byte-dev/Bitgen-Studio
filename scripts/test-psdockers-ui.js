@@ -33,7 +33,7 @@ const check = (n, cond, got) => {
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.dockers, null, { timeout: 60000 });
     await p.waitForTimeout(1000);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     // three shapes: a red rectangle, a blue ellipse overlapping it, a green square; a pixel layer with a dot
     await ev(() => {
       const E = window.imageEditorInstance.E, S = E.S, P = window.PCDraw;

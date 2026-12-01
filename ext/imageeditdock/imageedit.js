@@ -3080,6 +3080,7 @@
     if (win.PCPattern && win.PCPattern.install) win.PCPattern.install(E);   // 2.437.0: the pattern library (patterns/<name>.png)
     if (win.PCPanels && win.PCPanels.install) win.PCPanels.install(E);   // 2.438.0: the Layers / Colour groups float; named dockers
     if (win.PCPropBar && win.PCPropBar.install) win.PCPropBar.install(E);   // 2.439.0: the property bar (X Y W H 🔒, corners, outline) + draw modes
+    if (win.PCOutline && win.PCOutline.install) win.PCOutline.install(E);   // 3.91.0: ✒ the Outline tool + the outline on the property bar
     if (win.PCGuides && win.PCGuides.install) win.PCGuides.install(E);   // 2.440.0: rulers in units, guidelines, snapping
     if (win.PCDims && win.PCDims.install) win.PCDims.install(E);
     if (win.PCFrames && win.PCFrames.install) win.PCFrames.install(E);
@@ -3128,6 +3129,7 @@
     if (win.PCSite && win.PCSite.install) win.PCSite.install(E);   // 2.843.0: 🌐 a website (static or PHP + MySQL) from the document's pages
     if (win.PCShadowTool && win.PCShadowTool.install) win.PCShadowTool.install(E);
     if (win.PCTransp && win.PCTransp.install) win.PCTransp.install(E);   // 2.830.0: the transparency gradient + the fade sliders on the gradient lines   // 2.829.0: the interactive Drop Shadow tool (press in a layer, drag)
+    if (win.PCFillNodes && win.PCFillNodes.install) win.PCFillNodes.install(E);   // 3.91.0: the Interactive Fill's nodes on the gradient line
     if (win.PCCadBar && win.PCCadBar.install) win.PCCadBar.install(E);     // 2.470.0: the CAD toolbar along the top (static/cadbar.js)
     if (win.PCBody && win.PCBody.install) win.PCBody.install(E);           // 2.471.0: parametric 3D bodies (static/body3d.js) - the SOLID tab, the 🧊 Body tab
     if (win.PCUnreal && win.PCUnreal.install) win.PCUnreal.install(E);     // 2.472.0: Unreal Engine 5.8 + MetaHuman layers (static/unreal.js) - the UNREAL tab

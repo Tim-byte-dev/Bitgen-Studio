@@ -35,7 +35,7 @@ const near = (a, b, t) => a && b && a.slice(0, 3).every((v, i) => Math.abs(v - b
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.swapColors, null, { timeout: 60000 });
     await p.waitForTimeout(1200);
     await ev(() => { localStorage.removeItem("kx.fg"); const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     const lpx = (i, x, y) => ev(([i, x, y]) => Array.from(window.imageEditorInstance.state.layers[i].canvas.getContext("2d").getImageData(x, y, 1, 1).data), [i, x, y]);
     const st = () => ev(() => { const s = window.imageEditorInstance.state; return { w: s.w, h: s.h, n: s.layers.length, tool: s.tool, undo: s.undo.length, fg: s.fg, bg: s.bg, last: (s.undo[s.undo.length - 1] || {}).label }; });
     const T = async (x, y) => { const v = await ev(() => { const s = window.imageEditorInstance.state; return { z: s.zoom, x: s.panX, y: s.panY }; }); const r = await p.locator("#ieStage").boundingBox(); return [r.x + v.x + x * v.z, r.y + v.y + y * v.z]; };

@@ -11589,6 +11589,46 @@ force-quit, a second or two is the most you lose.
 - **WP layer** - the word-processor layer: Layer ▸ New ▸ 📄 WP Layer (word processor); a **WP** badge in Layers; ✎ Type in This WP Layer on the Layers right-click menu, or double-click its thumbnail. It moves in the stack like any layer.
 - **▦ Spreadsheet ▸ Export ▸ Excel** adds a **Constants** sheet: one row per amount (Type, Income / Expense, Amount, Every, From, To - the day before the next amount or its end -, Description, Entered by ⟳) and the ledger's name. Opening the .xlsx in bitGen brings the 📌 Constants back (the sheet is not opened as an ordinary sheet).
 
+## ✒ Image editor - gradient nodes on the canvas, the rectangle's property bar, the Outline tool (3.91.0)
+
+### Gradient nodes on the canvas
+
+- Pick a vector shape (or a text) with a gradient fill and take the **Gradient tool** (G). Its line shows on the shape
+  with a **node** for every colour of the gradient - a small square in that colour (a checked square when it is
+  partly see-through). The ends move the line as before, the yellow diamond still sets where it is half way.
+- **Click a node** to pick it (orange). **Drag it** along the line to move that colour. **Double-click the line** for a new
+  node there, in the colour that was there. **Double-click a node** or press **Delete** to take it away (the two ends
+  stay).
+- With a node picked, **click a colour in the palette** on the right: the node takes it (the fill stays a gradient).
+  **Drag a palette colour onto the line** for a new node in that colour, or onto a node to recolour it.
+- The Gradient tool's bar then shows the fill's own settings (Mode, Opacity and the drag's type buttons step aside):
+  - **Fill** type: ▭ Linear, ◎ Elliptical, ◔ Conical, ▣ Rectangular.
+  - The picked node's **colour**, **Transp.** (its transparency, %) and **Pos.** (its place along the line, %), and ✕.
+  - **Repeat**: None (the end colours carry on), Repeat (the gradient again and again), Mirror (back and forth).
+  - **⇄** reverses the gradient.
+- Every change is one undo step. A text's gradient (its Gradient Overlay) has nodes too: Linear, Elliptical and Conical,
+  no transparency per node.
+
+### The rectangle's property bar
+
+- With a rectangle picked, the property bar under the options shows, after X, Y, W, H and 🔒:
+  - **∠** the rotation angle, and **⇆ / ⇅** mirror;
+  - the **corner type**: ◜ round, ◠ scallop (cut in as a quarter circle), ◣ chamfer (cut off straight);
+  - **⇲ relative corner scaling**: on, the corners grow and shrink with the rectangle when you change W / H;
+  - the four corner radii and 🔗.
+- A rectangle stays a rectangle: turned, mirrored or resized, its corners can still be changed. (A rectangle drawn
+  with the Shape tool becomes this kind on its first change.) ∠ on other objects turns them about their middle.
+- Every vector shape or line shows its **outline**: the width with its unit (**px, pt or mm** - the presets follow the
+  unit; pt and mm at 96 dpi, or the dpi set for the dimension tools), the line style, the **outline colour** (a swatch),
+  **⊘** no outline, an open line's **start and end arrowheads**, and **🖋** the Outline Pen (F12) for the rest: corners,
+  caps, inside / centre / outside, dashes, behind the fill, scale with the object.
+
+### ✒ The Outline tool
+
+- **✒** on the tool column (above the colours) opens the outline flyout: **🖋 Outline Pen…** (F12), **🎨 Outline
+  Colour…**, **⊘ No outline**, and the widths **Hairline, 0.5, 1, 2, 4, 8, 16, 24 pt**.
+- It works on the picked vector shapes and lines (Ctrl-click in Layers for several) or the active one - one undo step.
+
 ## 🖌 Image editor - the Transparency tool, fade sliders, lines close only on their start (2.830.0)
 
 - **Transparency Tool** (the Gradient group - Shift+G cycles Fill → Gradient → Drop Shadow → Transparency): press in a layer (a picture, a shape, text, a WP layer, a group) and drag across it - it fades from **Start** % (at the press) to **End** % (at the pointer). ▭ Linear / ◎ Radial. The line stays on the picked layer: drag its ends, or the **diamond** on it - the fade slider, where it is half way (**Fade** %). ⇄ swaps Start and End, ✕ Remove takes it off; the options bar changes the picked layer at once. It is kept as a share of the layer's size, so it moves and grows with the layer; the layer's drop shadow fades with it. One Ctrl+Z per drag.

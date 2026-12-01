@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.91.0** — Image Editor: Gradient Nodes on the Canvas (Drag, Double-Click, Palette Colours Dropped On; Linear / Elliptical / Conical / Rectangular, Repeat / Mirror), the Rectangle's Property Bar (Angle, Mirror, Corner Types, Relative Scaling), the ✒ Outline Tool and Outline Units
 - **3.90.0** — Image Editor: the Brush's Mode (Any Blend Mode), Hue / Saturation / Color / Luminosity Strokes in 16 Bits, Save as PSD Writes a 16-Bit PSD
 - **3.89.0** — Image Editor: ✨ Match Font - the Text in a Selection Matched to the Computer's Fonts (by the Words' Shapes, or Letter by Letter), a New Text in It
 - **3.88.0** — Timeline: the Vanishing Point and Text & Path Tools on the Timeline's CAD Toolbar (They Open the Frame at the Playhead in the Image Editor)

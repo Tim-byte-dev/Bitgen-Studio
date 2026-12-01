@@ -34,7 +34,7 @@ const near = (a, b, t) => a && b && a.slice(0, 3).every((v, i) => Math.abs(v - b
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E, null, { timeout: 60000 });
     await p.waitForTimeout(1500);
     await p.evaluate(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     const ev = (f, a) => p.evaluate(f, a);
     const E = "window.imageEditorInstance.E";
     const px = (x, y) => ev(([x, y]) => Array.from(document.getElementById("ieCanvas").getContext("2d").getImageData(x, y, 1, 1).data), [x, y]);
@@ -53,7 +53,7 @@ const near = (a, b, t) => a && b && a.slice(0, 3).every((v, i) => Math.abs(v - b
     const lay = await ev(() => ({ menus: [...document.querySelectorAll("#pcMenus .mi")].map((m) => m.textContent).join(","), tools: [...document.querySelectorAll("#kxTools .ietool")].map((b) => b.dataset.tools).join("|"),
       tabs: [...document.querySelectorAll(".pctabs button[data-tab]")].map((b) => b.dataset.tab).join(","), theme: document.querySelector(".kx").dataset.theme }));
     check("the Photoshop layout: 9 menus, the tool column's 21 buttons (39 tools - 2.390.0: + Object Selection; 2.396.0: the Paint Bucket its own; 2.397.0: + Vertical Type, Type on a Path; 2.421.0: + the Pen group, Path / Direct Selection, Custom Shape), the three panel groups (+ Paths)", lay.menus === "File,Edit,Image,Layer,Select,Filter,View,Window,Help"
-      && lay.tools.split("|").length === 27 && lay.tools.split(/[|,]/).length === 100 && lay.tools.startsWith("move,artboard|") &&   /* 2.484.0: + the 🖌 Brush tab; 2.483.0: + Color Sampler, Ruler, Note, Count, Perspective Crop + the Navigator / Histogram / Info / Notes tabs; 2.458.0: + the Chain Dimension tool; 2.447.0: + the Artboard tool */ lay.tools.includes("type,vtype,typepath,doctext") /* 2.811.0: + Document Text; the counts / tabs re-pinned (stale since 2.570 / 2.590: pcTablet, kbl, kuelive, the zones / sketch groups) */ && lay.tabs === "pcColor,pcSwatches,pcChar,pcPara,pcNav,pcHist,pcInfo,pcNotes,dkXf,dkShape,dkAlign,dkProps,pcProps,pcAdjs,pcBrush,pcTablet,kxAi,kxCtl,kbl,k3d,ksk,kbody,kue,kuecam,kuelights,pcLayers,pcPaths,pcChannels,pcHistory,pcActions,pcComps,kuelive", lay);
+      && lay.tools.split("|").length === 29 && lay.tools.split(/[|,]/).length === 105 && lay.tools.startsWith("move,artboard|") &&   /* 2.484.0: + the 🖌 Brush tab; 2.483.0: + Color Sampler, Ruler, Note, Count, Perspective Crop + the Navigator / Histogram / Info / Notes tabs; 2.458.0: + the Chain Dimension tool; 2.447.0: + the Artboard tool */ lay.tools.includes("type,vtype,typepath,doctext") /* 2.811.0: + Document Text; the counts / tabs re-pinned (stale since 2.570 / 2.590: pcTablet, kbl, kuelive, the zones / sketch groups) */ && lay.tabs === "pcColor,pcSwatches,pcChar,pcPara,pcNav,pcHist,pcInfo,pcNotes,dkXf,dkShape,dkAlign,dkProps,pcProps,pcAdjs,pcBrush,pcTablet,kxAi,kxCtl,kbl,k3d,ksk,kbody,kue,kuecam,kuelights,pcLayers,pcPaths,pcChannels,pcHistory,pcActions,pcComps,kuelive", lay);
 
     // File ▸ New
     await menu("File", "file.new");
@@ -128,7 +128,7 @@ const near = (a, b, t) => a && b && a.slice(0, 3).every((v, i) => Math.abs(v - b
     await ev(() => window.imageEditorInstance.E.deleteLayer());
     // Shift+G cycles to the paint bucket; M / Shift+M; I = eyedropper
     await key("Shift+g"); const t1 = (await st()).tool; await key("m"); const t2 = (await st()).tool; await key("Shift+m"); const t3 = (await st()).tool; await key("i"); const t4 = (await st()).tool;
-    check("Photoshop's keys: Shift+G cycles to the Paint Bucket, M marquee, Shift+M ellipse, I eyedropper", t1 === "fill" && t2 === "rect" && t3 === "ellipse" && t4 === "picker", [t1, t2, t3, t4]);
+    check("Photoshop's keys: Shift+G cycles the Gradient group (2.829.0: the Drop Shadow tool next), M marquee, Shift+M ellipse, I eyedropper", t1 === "dropshadow" && t2 === "rect" && t3 === "ellipse" && t4 === "picker", [t1, t2, t3, t4]);
     // Clone Stamp (S)
     await ev(() => { const E = window.imageEditorInstance.E; E.setActive(0); E.setSize(16); });
     await key("s");

@@ -309,6 +309,9 @@
       : Array.isArray(gr.stops) && gr.stops.length > 1 ? gr.stops.map((q) => { const n = parseInt(String(q.c || "#000000").slice(1), 16) || 0; return [+q.t || 0, `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${q.a == null ? 1 : q.a})`]; })
       : [[0, gr.c1 || s.fill || "#000"], [1, gr.c2 || "#fff"]];
     if (gr.mid != null && Math.abs(gr.mid - 0.5) > 1e-3) stops = midStops(stops, gr.mid);   // 2.830.0: the fade point (the slider on the line)
+    // 3.91.0: rectangular / diamond fills and repeated / mirrored ones, pixel by pixel (pcfillnodes.js)
+    const FN = root.PCFillNodes;
+    if (FN && FN.needsPixels(gr)) { const P = FN.patternStyle(g, b, { x0, y0, x1, y1 }, stops, type, gr.repeat); if (P) return P; }
     let G;
     if (type === "radial" || type === "diamond") G = g.createRadialGradient(x0, y0, 0, x0, y0, len);
     else if (type === "angle" && g.createConicGradient) G = g.createConicGradient(Math.atan2(y1 - y0, x1 - x0), x0, y0);
