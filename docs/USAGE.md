@@ -11776,6 +11776,13 @@ The **Mesh Fill tool** is the last tool in the Gradient group of the tool column
 - **Drag picked nodes** to bend the colour flow; the grid lines curve with them. Each drag is one undo step.
 - Changing **Columns** / **Rows** on a mesh re-grids it with the colours kept.
 - **✕ Remove** gives the shape its plain fill back. The mesh moves and scales with the shape.
+- **Double-click** in the mesh to add a single grid line (3.100.0): on a column line = a new row through that point,
+  on a row line = a new column, inside a cell = both. The curves stay where they were and the new nodes take the
+  colours already there.
+- **Bézier handles** (3.100.0): pick one node and its handles show (up to four - along its row and its column). Drag
+  one and the grid lines through the node bend; the opposite handle turns to stay in line (hold **Alt** to move one
+  on its own). Handles you have set are orange; **↺ Auto handles** on the bar puts the picked nodes' handles back to
+  smooth. Each drag is one undo step.
 
 ## 🖌 Image editor - the Transparency tool, fade sliders, lines close only on their start (2.830.0)
 

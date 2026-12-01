@@ -46,7 +46,7 @@ the last step to the print shop. Below is what is missing, then the plan.
 | **Contour** - steps inside / outside / to the centre, colours graded | ✅ 3.97.0 (outside / inside / to centre, steps, offset, end colour) | S |
 | **Envelope** - drag a box of nodes round an object (text too) and it bends to it; presets | ✅ 3.98.0 (corners, side middles, handles; 7 presets; free / straight; text stays text; Apply bakes a shape) | M |
 | **Distort** - push-pull, zipper, twister, live | ✅ 3.98.0 (live until the next edit, Amount / Frequency / Smooth / Random, Centre, Clear) | S |
-| **Mesh fill** - a grid of colour points over a shape | ✅ 3.99.0 (columns / rows, pick + palette colour, opacity, drag nodes, re-grid) | M |
+| **Mesh fill** - a grid of colour points over a shape | ✅ 3.99.0 (columns / rows, pick + palette colour, opacity, drag nodes, re-grid); 3.100.0 a grid line by double-click, Bézier handles | M |
 | **Roughen / smear / twirl / attract-repel / smooth** brushes on vectors | 🟡 some | S |
 
 ## 3. Desktop publishing to print
@@ -81,7 +81,7 @@ because that is what Tim likes about it.
 5. ✅ (3.95.0) The Shape tool's node work (it was there - + elastic mode) + variable-width outlines + LiveSketch + (Tim's ask) Artistic Media's Brush.
 6. ✅ (3.96.0) Text by hand - drag letters, kerning / leading handles, Fit Text to Path, drop caps and bullets. **Round A is done.**
 
-**Round B - vector effects (3 releases):** ✅ (3.97.0) Blend + Contour (left: blend along a path); ✅ (3.98.0) Envelope + Distort (left: an envelope baked into a text as curves - convert the text first); ✅ (3.99.0) Mesh fill (left: adding a single node line by double-click; the nodes have no Bézier handles). **Round B is done.**
+**Round B - vector effects (3 releases):** ✅ (3.97.0) Blend + Contour (left: blend along a path); ✅ (3.98.0) Envelope + Distort (left: an envelope baked into a text as curves - convert the text first); ✅ (3.99.0) Mesh fill (+ 3.100.0 Tim's ask: a grid line by double-click, Bézier handles on the nodes). **Round B is done.**
 
 **Round C - to the print shop (3 releases):** PDF/X + preflight; imposition + separations preview; named spot inks +
 overprint, barcodes / QR codes, symbols and object styles.
