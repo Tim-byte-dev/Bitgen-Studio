@@ -2,5 +2,6 @@
   "id": "chatdock",
   "name": "Prompt chat",
   "order": 70,
-  "html": "dock.html"
+  "html": "dock.html",
+  "scripts": ["chatsize.js"]
 }

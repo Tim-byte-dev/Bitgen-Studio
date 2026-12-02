@@ -19,6 +19,11 @@
                (the window and what the model is given); saved chats are kept -->
           <button class="ghost gbtn" id="chatClear" title="Clear the chat - empties this conversation (saved chats are kept)" aria-label="Clear the chat">🧹</button>
           <button class="ghost gbtn" id="chatLoadBtn" title="Load the picked conversation — it opens as a fresh copy; the original is never edited again">📂 Load</button>
+          <!-- 3.133.0 (Tim: "add a slider to the top toolbar in chat docker to resize text"): the chat's text size, 70 - 200 %,
+               kept in this browser; double-click = back to 100 % (chatsize.js) -->
+          <label class="dim" id="chatSizeBox" title="Text size of the chat (double-click the slider = 100 %)" style="display:flex;align-items:center;gap:4px;font-size:11px">
+            <span style="font-size:10px">A</span><input type="range" id="chatTextSize" min="70" max="200" step="5" value="100" style="width:90px" aria-label="Chat text size"><span style="font-size:15px">A</span><span id="chatTextSizeV" style="min-width:34px">100%</span>
+          </label>
           <span id="chatnote" class="dim" style="margin-left:auto;font-size:11px"></span>
         </div>
         <!-- NO INPUT OF ITS OWN (2.85.2, by instruction): the Prompt box below

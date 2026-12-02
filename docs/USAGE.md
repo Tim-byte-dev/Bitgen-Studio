@@ -3007,6 +3007,9 @@ go back to it; everything is where you left it.
 - **The list** next to it shows every saved chat, newest first. **📂 Load** opens one.
 - **🧹** (right after the list) clears the current conversation: both the window and what the model remembers.
   Saved chats are kept. If the chat has messages, it asks first.
+- **The text-size slider** (A — A, at the end of the chat's top bar) makes the chat's text smaller or bigger, 70 % to
+  200 % (3.133.0). The size is kept in this browser. Double-click the slider to go back to 100 %, or hold Ctrl and turn the
+  mouse wheel over the chat to step it by 5 %.
 
 ## Screenshots and screen recordings (promos, tutorials)
 
