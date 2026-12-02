@@ -97,8 +97,31 @@
     });
     return fuseAll(parts);
   }
+  /** 3.139.0: the body's face / edge nearest a point (a picked face / edge found again after a rebuild) */
+  function nearest(R, list, p) {
+    const v = R.makeVertex(p); let best = null, bd = Infinity;
+    for (const x of list) { let d = Infinity; try { d = R.measureDistanceBetween(x, v); } catch (e) { d = Infinity; } if (d < bd) { bd = d; best = x; } }
+    return { shape: best, d: bd };
+  }
+  /** a prism: a face -> a solid, an edge -> a face, a vertex -> an edge (OpenCascade BRepPrimAPI_MakePrism) */
+  function prism(R, shape, vec) {
+    const oc = R.getOC(), V = new R.Vector(vec), b = new oc.BRepPrimAPI_MakePrism(shape.wrapped, V.wrapped, false, true), out = R.cast(b.Shape()); b.delete(); return out;
+  }
+  /** the face it was picked as: of the faces facing the same way (planar normal within ~6°), the nearest to the point -
+      so a top face pushed further by an earlier feature is still found; else the face the point is on */
+  function pickedFace(R, body, ref) {
+    const n = ref.n || [0, 0, 1], v = R.makeVertex(ref.p); let best = null, bd = Infinity, any = null, ad = Infinity;
+    for (const f of body.faces) {
+      let d = Infinity; try { d = R.measureDistanceBetween(f, v); } catch (e) { continue; }
+      if (d < ad) { ad = d; any = f; }
+      let m = null; try { const q = f.normalAt(); m = [q.x, q.y, q.z]; } catch (e) { m = null; }
+      if (m && m[0] * n[0] + m[1] * n[1] + m[2] * n[2] > 0.995 && d < bd) { bd = d; best = f; }
+    }
+    if (best) return best;
+    return any && ad < 1e-3 ? any : null;
+  }
   function buildWith(R, job) {
-    let body = null; const warnings = [];
+    let body = null; const warnings = [], extras = [];   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
     for (const op of job.ops || []) {
       try {
         if (op.op === "extrude" || op.op === "revolve" || op.op === "loft" || op.op === "sweep") {
@@ -114,6 +137,17 @@
             : t.rotate(+st[2] || 0, [0, 0, 0], st[1] === "x" ? [1, 0, 0] : st[1] === "y" ? [0, 1, 0] : [0, 0, 1]);
           body = op.mode === "cut" ? body.cut(t) : op.mode === "intersect" ? body.intersect(t) : body.fuse(t);
         }
+        else if (op.op === "pushface") {                 // 3.139.0: a picked face pushed / pulled along its normal
+          const F = pickedFace(R, body, op.ref); if (!F) throw new Error("the picked face is gone");
+          let n = op.ref.n || [0, 0, 1]; try { const q = F.normalAt(); const m = [q.x, q.y, q.z]; n = m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < 0 ? m.map((x) => -x) : m; } catch (e) { /* the normal it was picked with */ }
+          const s = prism(R, F, n.map((x) => x * op.dist));
+          body = op.dist > 0 ? body.fuse(s) : body.cut(s);
+        } else if (op.op === "edgeface" || op.op === "vertline") {   // 3.139.0: an edge -> a new face, a vertex -> a new edge
+          let src;
+          if (op.op === "edgeface") { const hit = nearest(R, body.edges, op.ref.p); if (!hit.shape) throw new Error("the picked edge is gone"); src = hit.shape; }
+          else src = R.makeVertex(op.ref.p);
+          extras.push(prism(R, src, op.v.map((x) => x * op.dist)));
+        }
         else if (op.op === "fillet") body = body.fillet(op.radius, edgeFinder(op.edges, body));
         else if (op.op === "chamfer") body = body.chamfer(op.dist, edgeFinder(op.edges, body));
         else if (op.op === "split") {
@@ -128,22 +162,27 @@
         }
       } catch (e) { warnings.push({ id: op.id, msg: String((e && e.message) || e || "OpenCascade could not do it") }); }
     }
-    return { body, warnings };
+    let solidVol = null;                                  // the volume is the solid's (a sheet in a compound confuses it) - taken before
+    if (body && extras.length) { try { solidVol = R.measureVolume(body); } catch (e) { solidVol = null; } }
+    if (body && extras.length) { try { body = R.makeCompound([body].concat(extras)); } catch (e) { warnings.push({ id: "extras", msg: "the new faces / edges: " + (e.message || e) }); } }
+    return { body, warnings, solidVol };
   }
-  function meshOf(body, tol, atol) {   // 3.136.0: atol = replicad's angular tolerance in RADIANS (the Sketcher's solids: 0.1 - ~63 sides a circle); 12 = none
+  function meshOf(body, tol, atol, solidVol) {   // 3.136.0: atol = replicad's angular tolerance in RADIANS (the Sketcher's solids: 0.1 - ~63 sides a circle); 12 = none
     const at = atol > 0 ? atol : 12, m = body.mesh({ tolerance: tol || 0.05, angularTolerance: at }), e = body.meshEdges({ tolerance: tol || 0.05, angularTolerance: at });
-    let vol = 0; try { vol = root.replicad && root.replicad.measureVolume ? root.replicad.measureVolume(body) : 0; } catch (x) { vol = 0; }
-    return { vertices: Float32Array.from(m.vertices), normals: Float32Array.from(m.normals), triangles: Uint32Array.from(m.triangles), edgeLines: Float32Array.from(e.lines), smooth: true, volume: vol };
+    let vol = 0; try { vol = root.replicad && root.replicad.measureVolume ? (solidVol != null ? solidVol : root.replicad.measureVolume(body)) : 0; } catch (x) { vol = 0; }
+    // 3.139.0: + faceGroups / edgeGroups (which triangles / lines make which face / edge - picking them on the canvas)
+    return { vertices: Float32Array.from(m.vertices), normals: Float32Array.from(m.normals), triangles: Uint32Array.from(m.triangles), edgeLines: Float32Array.from(e.lines), smooth: true, volume: vol,
+      faceGroups: (m.faceGroups || []).map((g) => [g.start, g.count, g.faceId]), edgeGroups: (e.edgeGroups || []).map((g) => [g.start, g.count, g.edgeId]) };
   }
   function build(job) {
     return load().then((R) => {
-      const { body, warnings } = buildWith(R, job);
+      const { body, warnings, solidVol } = buildWith(R, job);
       if (!body) throw new Error(warnings.length ? warnings.map((w) => w.msg).join("; ") : "nothing to build");
-      return Object.assign(meshOf(body, job.tol, job.atol), { warnings });
+      return Object.assign(meshOf(body, job.tol, job.atol, solidVol), { warnings });
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, drawPath, edgeFinder };
+  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -260,15 +260,19 @@
       root.addEventListener("resize", place);
       const box = row.querySelector("#pc3dBar"), B = () => BD();
       const SOLIDS = ["extrude", "revolve", "loft", "sweep"];
+      U3.mode = store.get("bar3d.pick", "body"); U3.pick = null;      // 3.139.0: what a click picks on a body - body | face | edge | vertex | any
       const EDGES = [["all", "All"], ["top", "Top"], ["bottom", "Bottom"], ["vertical", "Vertical"], ["horizontal", "Horizontal"]];
+      const DIRS = [["out", "Out (away from the body)"], ["x", "+X"], ["y", "+Y"], ["z", "+Z"], ["-x", "−X"], ["-y", "−Y"], ["-z", "−Z"]];
       const FIELDS = {
         extrude: [["dist", "Depth", "t"], ["dir", "", [["one", "One side"], ["sym", "Symmetric"], ["two", "Two sides"]]], ["dist2", "Other side", "t", (f) => f.dir === "two"]],
         revolve: [["angle", "Angle °", "t"], ["axis", "Round", AXES, (f) => AXES.some(([v]) => v === f.axis)]],
         fillet: [["radius", "Radius", "t"], ["edges", "Edges", EDGES]], chamfer: [["dist", "Size", "t"], ["edges", "Edges", EDGES]],
         shell: [["thick", "Wall", "t"], ["face", "Open", [["top", "Top"], ["bottom", "Bottom"], ["none", "Closed"]]]],
         loft: [["ruled", "Ruled", "c"]], split: [["offset", "At", "t"]],
+        pushface: [["dist", "Distance", "t"]],                       // 3.139.0: a picked face / edge / vertex extruded
+        edgeface: [["dist", "Length", "t"], ["dir", "Direction", DIRS]], vertline: [["dist", "Length", "t"], ["dir", "Direction", DIRS]],
       };
-      const ICO = { extrude: "⬆", revolve: "↻", fillet: "◜", chamfer: "◺", shell: "▢", loft: "⧖", sweep: "➰", combine: "⊕", split: "⫽" };
+      const ICO = { extrude: "⬆", revolve: "↻", fillet: "◜", chamfer: "◺", shell: "▢", loft: "⧖", sweep: "➰", combine: "⊕", split: "⫽", pushface: "⬆", edgeface: "▱", vertline: "╱" };
       const scenes = () => (E.body.scenes ? E.body.scenes() : []);
       const nextName = () => { let n = 1; const used = new Set(S.layers.map((l) => l.name)); while (used.has("🧊 3D Layer " + n)) n++; return "🧊 3D Layer " + n; };
       const usesShape = (f, id) => !!f && (String(f.sketch) === String(id) || (f.sketches || []).some((x) => String(x) === String(id)) || String(f.path) === String(id)
@@ -329,7 +333,7 @@
         place();
         const L = S.w ? E.layer() : null, shape = isShape(L), body = !shape && L && E.body.isBody && E.body.isBody(L);
         const ac = body ? E.body.active(L) : null;
-        const key = JSON.stringify([shape ? "s" : body ? "b" : "", L && L.id, L && L.visible, ac && ac.id, ac && ac.features, body && L.smart.scene3d ? L.smart.scene3d.bodies.map((b) => b.id + b.name) : 0, U3.into, scenes().map((x) => x.id + x.name), U3.feat, E.multi ? E.multi.list().length : 0]);
+        const key = JSON.stringify([shape ? "s" : body ? "b" : "", L && L.id, L && L.visible, ac && ac.id, ac && ac.features, body && L.smart.scene3d ? L.smart.scene3d.bodies.map((b) => b.id + b.name) : 0, U3.into, scenes().map((x) => x.id + x.name), U3.feat, E.multi ? E.multi.list().length : 0, U3.mode, U3.pick ? [U3.pick.L, U3.pick.bid, U3.pick.kind, U3.pick.ref.p] : 0]);
         if (key === U3.key) return;
         if (row.contains(doc.activeElement) && doc.activeElement.tagName === "INPUT") return;        // typing: not under the pointer's feet
         U3.key = key;
@@ -351,6 +355,14 @@
         }
         if (!body || !ac) return;
         const X = L.smart.scene3d;
+        // 3.139.0: Pick ▾ - a click on the body picks a face / an edge / a vertex (Fusion's selection filter); then ⬆ Extrude it
+        sel("Pick", [["body", "Body"], ["face", "Face"], ["edge", "Edge"], ["vertex", "Vertex"], ["any", "Face / edge / vertex"]], U3.mode, (v) => { U3.mode = v; store.set("bar3d.pick", v); if (v === "body") U3.pick = null; U3.key = ""; paint3d(); E.drawOverlay(); }, "pc3dPickMode", "What a click on a body picks (the Move tool): the body, or one of its faces / edges / vertices to extrude");
+        const pk = U3.pick && U3.pick.L === L.id && X && X.bodies.some((b) => b.id === U3.pick.bid) ? U3.pick : null;
+        if (pk) {
+          const what = { face: "face", edge: "edge", vertex: "vertex" }[pk.kind];
+          btn("⬆ Extrude " + what, { face: "Push / pull the picked face along its normal (a minus = a pocket)", edge: "Sweep the picked edge into a NEW FACE", vertex: "Pull the picked vertex into a NEW EDGE" }[pk.kind] + " - then drag its arrow or type the distance", () => extrudePick(L), "pc3dExtPick");
+          sep();
+        } else if (U3.mode !== "body") { box.appendChild(Object.assign(doc.createElement("span"), { className: "pc3h", textContent: "click a " + (U3.mode === "any" ? "face, edge or vertex" : U3.mode) + " of the body" })); sep(); }
         if (X && X.bodies.length > 1) sel("Body", X.bodies.map((b) => [b.id, b.name || "body"]), ac.id, (v) => { E.body.pickBody(L, v); U3.key = ""; paint3d(); }, "pc3dBody");
         else box.appendChild(Object.assign(doc.createElement("span"), { className: "pc3h", textContent: ac.name || "Body" }));
         const feats = ac.features || [], fk = L.id + "/" + ac.id;
@@ -415,22 +427,29 @@
       /** the arrow of the picked Extrude: {L, fid, d, a (canvas, its base on the end face), u (canvas unit dir), per (canvas px a model unit), sg} | null */
       function arrowOf() {
         const L = S.w ? E.layer() : null; if (!L || !E.body.isBody || !E.body.isBody(L) || !E.body.pointOnCanvas || S.tool !== "move") return null;
-        const fn = featNow(L); if (!fn || fn.f.off || fn.one.type !== "extrude") return null;
-        const { ac, f, one } = fn, shp = byId(one.sketch);
-        const sk = shp && isShape(shp) ? sketchOf(shp) : (ac.snap && ac.snap[one.sketch]) || (f.tool && f.tool.snap && f.tool.snap[one.sketch]) || null;
-        if (!sk || !sk.box) return null;
-        let d, z; try { const vals = B().resolveParams(ac.params || []).values; d = B().expr(one.dist, vals); z = B().expr(one.z == null ? "0" : one.z, vals); } catch (e) { return null; }
-        const end = one.dir === "sym" ? z + d / 2 : z + d, c = [sk.box.w / 2, sk.box.h / 2];
+        const fn = featNow(L); if (!fn || fn.f.off || !["extrude", "pushface", "edgeface", "vertline"].includes(fn.one.type)) return null;
+        const { ac, f, one } = fn;
+        let d; try { d = B().expr(one.dist, B().resolveParams(ac.params || []).values); } catch (e) { return null; }
+        let endP, dirL;
+        if (one.type === "extrude") {
+          const shp = byId(one.sketch), sk = shp && isShape(shp) ? sketchOf(shp) : (ac.snap && ac.snap[one.sketch]) || (f.tool && f.tool.snap && f.tool.snap[one.sketch]) || null;
+          if (!sk || !sk.box) return null;
+          let z; try { z = B().expr(one.z == null ? "0" : one.z, B().resolveParams(ac.params || []).values); } catch (e) { return null; }
+          endP = [sk.box.w / 2, sk.box.h / 2, one.dir === "sym" ? z + d / 2 : z + d]; dirL = [0, 0, 1];
+        } else {                                                          // 3.139.0: a picked face / edge / vertex: on it, along its way
+          dirL = one.type === "pushface" ? (one.ref.n || [0, 0, 1]) : B().dirVec(one); const p0 = one.ref.p || [0, 0, 0];
+          endP = [0, 1, 2].map((i) => p0[i] + dirL[i] * d);
+        }
         const xf = PB().itemXf ? PB().itemXf(ac) : (a, b, cc) => [a, b, cc], st = f.type === "combine" && PB().applySteps ? (p) => PB().applySteps(f.steps || [], p) : (p) => p;
         const toC = (p) => { const q = st(p); return E.body.pointOnCanvas(L, xf(q[0], q[1], q[2])); };
-        const a = toC([c[0], c[1], end]), a2 = toC([c[0], c[1], end + 1]), dv = [a2[0] - a[0], a2[1] - a[1]], per = Math.hypot(dv[0], dv[1]);
+        const a = toC(endP), a2 = toC(endP.map((v, i) => v + dirL[i])), dv = [a2[0] - a[0], a2[1] - a[1]], per = Math.hypot(dv[0], dv[1]);
         if (!(per > 0.02)) return null;
-        return { L, fid: f.id, d, a, u: [dv[0] / per, dv[1] / per], per, sg: d < 0 ? -1 : 1 };
+        return { L, fid: f.id, d, a, u: [dv[0] / per, dv[1] / per], per, sg: d < 0 ? -1 : 1, word: one.type === "extrude" ? "Depth" : one.type === "pushface" ? "Distance" : "Length" };
       }
       const tipOf = (A, z) => [A.a[0] + A.u[0] * A.sg * ARROW / z, A.a[1] + A.u[1] * A.sg * ARROW / z];
       function nearArrow(A, p, z) {
         const t = tipOf(A, z), ab = [t[0] - A.a[0], t[1] - A.a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1, k = Math.max(0, Math.min(1, ((p[0] - A.a[0]) * ab[0] + (p[1] - A.a[1]) * ab[1]) / L2));
-        return Math.hypot(p[0] - A.a[0] - ab[0] * k, p[1] - A.a[1] - ab[1] * k) * z < 9;
+        return k > 0.3 && Math.hypot(p[0] - A.a[0] - ab[0] * k, p[1] - A.a[1] - ab[1] * k) * z < 9;   // 3.139.0: its outer part - the face under its foot stays clickable
       }
       const niceD = (v, fine) => { const r = fine ? Math.round(v * 10) / 10 : Math.round(v); return Math.abs(r) < (fine ? 0.1 : 1) ? (v < 0 ? -1 : 1) * (fine ? 0.1 : 1) : r; };
       E.overlayHooks.push((g, px) => {
@@ -446,7 +465,7 @@
         g.beginPath(); g.moveTo(t[0] + ux * hs * 0.6, t[1] + uy * hs * 0.6); g.lineTo(t[0] - ux * hs * 0.6 - uy * hs * 0.55, t[1] - uy * hs * 0.6 + ux * hs * 0.55); g.lineTo(t[0] - ux * hs * 0.6 + uy * hs * 0.55, t[1] - uy * hs * 0.6 - ux * hs * 0.55); g.closePath(); g.fill();
         g.beginPath(); g.arc(base[0], base[1], 4 * p, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#2680eb"; g.lineWidth = 1.5 * p; g.stroke();
         if (man && man.cur != null) {
-          const txt = "Depth " + man.cur; g.font = `600 ${12 * p}px system-ui,sans-serif`; const w = g.measureText(txt).width;
+          const txt = (A.word || "Depth") + " " + man.cur; g.font = `600 ${12 * p}px system-ui,sans-serif`; const w = g.measureText(txt).width;
           g.fillStyle = "rgba(20,20,20,.85)"; g.fillRect(t[0] + 10 * p, t[1] - 18 * p, w + 10 * p, 18 * p); g.fillStyle = "#fff"; g.fillText(txt, t[0] + 15 * p, t[1] - 5 * p);
         }
       });
@@ -469,7 +488,98 @@
         if (m.cur == null || m.cur === m.A.d) { E.drawOverlay(); return; }
         setVal(m.A.L, m.A.fid, "dist", String(m.cur)); E.drawOverlay();
       }, true);
-      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, nav3d, bodyUsing, state: U3, arrow: arrowOf, dragging: () => !!man };
+      /* ---- 3.139.0 (Tim: "allow user to select edge or face or vertex on a body and extrude that face or edge (will create
+         a new face) or vertex (will create a new edge)"): Pick ▾ Face / Edge / Vertex / any - a click on a body (the Move
+         tool) picks one (its mesh's faceGroups / edgeGroups from OpenCascade, projected; the front-most; vertex > edge > face
+         within 8 px); it lights up blue; ⬆ Extrude it adds a parametric feature (body3d pushface / edgeface / vertline -
+         found again by its point when the body is rebuilt) and picks it, so its arrow drags the distance. */
+      const projCache = new WeakMap();
+      function projOf(L, b) {
+        const m = E.body.meshOf && E.body.meshOf(L, b); if (!m || !PB().itemXf) return null;
+        const X = L.smart.scene3d || L.smart.body, sm = L.smart, key = JSON.stringify([X.view, X.k, X.anchor, sm.t && sm.t.quad, b.pos, b.rot, b.piv]);
+        const c = projCache.get(m); if (c && c.key === key) return c;
+        const xf = PB().itemXf(b), pr = (x, y, z) => { const w = xf(x, y, z), q = E.body.pointOnCanvas(L, w); return [q[0], q[1], PB().toScreen(X.view, w)[2]]; };
+        const V = m.vertices, P = []; for (let i = 0; i + 2 < V.length; i += 3) P.push(pr(V[i], V[i + 1], V[i + 2]));
+        const EL = m.edgeLines || [], Q = []; for (let i = 0; i + 2 < EL.length; i += 3) Q.push(pr(EL[i], EL[i + 1], EL[i + 2]));
+        const out = { key, m, P, Q }; projCache.set(m, out); return out;
+      }
+      const bary = (q, a, b, c) => { const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(d) < 1e-12) return null; const l1 = ((b[1] - c[1]) * (q[0] - c[0]) + (c[0] - b[0]) * (q[1] - c[1])) / d, l2 = ((c[1] - a[1]) * (q[0] - c[0]) + (a[0] - c[0]) * (q[1] - c[1])) / d, l3 = 1 - l1 - l2; return l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6 ? [l1, l2, l3] : null; };
+      const segD = (q, a, b) => { const ab = [b[0] - a[0], b[1] - a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1e-12, t = Math.max(0, Math.min(1, ((q[0] - a[0]) * ab[0] + (q[1] - a[1]) * ab[1]) / L2)); return { d: Math.hypot(q[0] - a[0] - ab[0] * t, q[1] - a[1] - ab[1] * t), t }; };
+      /** what is under canvas point q on the 3D layer's bodies -> {L, bid, kind, ref, vo, ...} | null */
+      function pickAt(L, q, mode) {
+        const X = L.smart.scene3d; if (!X) return null;
+        const z = S.zoom || 1, tolV = 8 / z, tolE = 6 / z;
+        let face = null, edge = null, vert = null;
+        for (const b of X.bodies) {
+          if (b.hidden) continue; const pj = projOf(L, b); if (!pj) continue;
+          const { m, P, Q } = pj, T = m.triangles, info = B().meshInfo(m), bb = info.bbox, size = Math.hypot(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1], bb[1][2] - bb[0][2]) || 1;
+          let fz = -Infinity, ft = -1;
+          for (let t = 0; t + 2 < T.length; t += 3) { const w = bary(q, P[T[t]], P[T[t + 1]], P[T[t + 2]]); if (!w) continue; const dz = w[0] * P[T[t]][2] + w[1] * P[T[t + 1]][2] + w[2] * P[T[t + 2]][2]; if (dz > fz) { fz = dz; ft = t; } }
+          const eps = size * 0.02 + 0.5, front = (dz) => ft < 0 || dz >= fz - eps;
+          if (ft >= 0 && (!face || fz > face.z)) face = { b, m, t: ft, z: fz, size };
+          for (const g of m.edgeGroups || []) {
+            const s0 = g[0], n = g[1];
+            for (let k = s0; k + 1 < s0 + n; k += 2) { const r = segD(q, Q[k], Q[k + 1]), dz = Q[k][2] + (Q[k + 1][2] - Q[k][2]) * r.t; if (r.d < tolE && front(dz) && (!edge || r.d < edge.d - 1e-9 || (Math.abs(r.d - edge.d) < 1e-9 && dz > edge.z))) edge = { b, m, g, d: r.d, z: dz, size }; }
+            for (const k of [s0, s0 + n - 1]) { const dd = Math.hypot(q[0] - Q[k][0], q[1] - Q[k][1]); if (dd < tolV && front(Q[k][2]) && (!vert || dd < vert.d)) vert = { b, m, k, d: dd, z: Q[k][2], size }; }
+          }
+        }
+        const md = mode || U3.mode, V = (x) => [x[0], x[1], x[2]];
+        const mid = (m) => { const bb = B().meshInfo(m).bbox; return [0, 1, 2].map((i) => (bb[0][i] + bb[1][i]) / 2); };
+        const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return v.map((x) => Math.round((x / l) * 1e6) / 1e6); };
+        const r6 = (v) => v.map((x) => Math.round(x * 1e4) / 1e4);
+        if (vert && (md === "vertex" || md === "any")) {
+          const EL = vert.m.edgeLines, p = r6([EL[3 * vert.k], EL[3 * vert.k + 1], EL[3 * vert.k + 2]]), c = mid(vert.m);
+          return { L: L.id, bid: vert.b.id, kind: "vertex", ref: { p }, vo: unit([p[0] - c[0], p[1] - c[1], p[2] - c[2]]) };
+        }
+        if (edge && (md === "edge" || md === "any")) {
+          const EL = edge.m.edgeLines, pts = []; for (let k = edge.g[0]; k < edge.g[0] + edge.g[1]; k++) pts.push([EL[3 * k], EL[3 * k + 1], EL[3 * k + 2]]);
+          const segs = []; let tot = 0; for (let k = 0; k + 1 < pts.length; k += 2) { const l = Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1], pts[k + 1][2] - pts[k][2]); segs.push([pts[k], pts[k + 1], l]); tot += l; }
+          let acc = 0, p = pts[0]; for (const [a, b2, l] of segs) { if (acc + l >= tot / 2) { const t = l ? (tot / 2 - acc) / l : 0; p = [0, 1, 2].map((i) => a[i] + (b2[i] - a[i]) * t); break; } acc += l; }
+          const a = pts[0], b2 = pts[pts.length - 1], c = mid(edge.m), dv = unit([b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]]), w = [p[0] - c[0], p[1] - c[1], p[2] - c[2]], k = w[0] * dv[0] + w[1] * dv[1] + w[2] * dv[2];
+          let vo = [w[0] - dv[0] * k, w[1] - dv[1] * k, w[2] - dv[2] * k]; if (Math.hypot(...vo) < 1e-9) vo = [0, 0, 1];
+          return { L: L.id, bid: edge.b.id, kind: "edge", ref: { p: r6(p), a: r6(V(a)), b: r6(V(b2)) }, vo: unit(vo), g: edge.g[2] };
+        }
+        if (face && (md === "face" || md === "any")) {
+          const m = face.m, T = m.triangles, Vv = m.vertices, Nn = m.normals, t = face.t, ids = [T[t], T[t + 1], T[t + 2]];
+          const p = [0, 1, 2].map((i) => (Vv[3 * ids[0] + i] + Vv[3 * ids[1] + i] + Vv[3 * ids[2] + i]) / 3);
+          let n = [0, 1, 2].map((i) => Nn[3 * ids[0] + i] + Nn[3 * ids[1] + i] + Nn[3 * ids[2] + i]);
+          if (!(Math.hypot(...n) > 1e-9)) { const A = ids.map((j) => [Vv[3 * j], Vv[3 * j + 1], Vv[3 * j + 2]]), u = [A[1][0] - A[0][0], A[1][1] - A[0][1], A[1][2] - A[0][2]], v = [A[2][0] - A[0][0], A[2][1] - A[0][1], A[2][2] - A[0][2]]; n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; }
+          const grp = (m.faceGroups || []).find((g) => t >= g[0] && t < g[0] + g[1]);
+          return { L: L.id, bid: face.b.id, kind: "face", ref: { p: r6(p), n: unit(n) }, g: grp ? grp[2] : null, gr: grp ? [grp[0], grp[1]] : [t, 3] };
+        }
+        return null;
+      }
+      function extrudePick(L) {
+        const pk = U3.pick; if (!pk || pk.L !== L.id) return;
+        const X = L.smart.scene3d, b0 = X.bodies.find((b) => b.id === pk.bid); if (!b0) return;
+        if (E.body.active(L).id !== b0.id) E.body.pickBody(L, b0.id, true);
+        const m = E.body.meshOf(L, b0), bb = m ? B().meshInfo(m).bbox : [[0, 0, 0], [100, 100, 100]], size = Math.max(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1], bb[1][2] - bb[0][2]) || 100;
+        const nice = (x) => { const p = Math.pow(10, Math.floor(Math.log10(x))), q = x / p; return (q < 1.5 ? 1 : q < 3.5 ? 2 : q < 7.5 ? 5 : 10) * p; };
+        const type = { face: "pushface", edge: "edgeface", vertex: "vertline" }[pk.kind], b2 = clone(b0);
+        const f = B().normFeature(Object.assign({ type, ref: pk.ref, dist: String(nice(size * 0.25)) }, pk.kind === "face" ? {} : { dir: "out", vo: pk.vo }));
+        f.name = { pushface: "FaceExtrude", edgeface: "EdgeExtrude", vertline: "VertexExtrude" }[type] + (b2.features.filter((x) => x.type === type).length + 1);
+        b2.features.push(f); U3.feat[L.id + "/" + b2.id] = f.id; U3.pick = null;
+        return E.body.commit(L, b2, "🧊 extrude the " + pk.kind).then(() => { U3.key = ""; paint3d(); E.drawOverlay(); });
+      }
+      E.stage.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || man || U3.mode === "body" || S.tool !== "move" || !E.pos) return;
+        const L = S.w ? E.layer() : null; if (!L || !L.smart || !L.smart.scene3d) return;
+        const hit = pickAt(L, E.pos(e));
+        if (!hit) { if (U3.pick) { U3.pick = null; U3.key = ""; paint3d(); E.drawOverlay(); } return; }
+        e.stopImmediatePropagation(); e.preventDefault();
+        U3.pick = hit; if (E.body.active(L).id !== hit.bid) E.body.pickBody(L, hit.bid, true);
+        U3.key = ""; paint3d(); E.drawOverlay();
+      }, true);
+      E.overlayHooks.push((g, px) => {                                   // the picked face / edge / vertex, blue
+        const pk = U3.pick, L = S.w ? E.layer() : null; if (!pk || !L || L.id !== pk.L || !L.smart.scene3d) return;
+        const b = L.smart.scene3d.bodies.find((x) => x.id === pk.bid); if (!b) return; const pj = projOf(L, b); if (!pj) return;
+        const p = px || 1 / (S.zoom || 1), { m, P, Q } = pj;
+        g.fillStyle = "rgba(38,128,235,.38)"; g.strokeStyle = "#2680eb"; g.lineWidth = 3 * p; g.lineCap = "round";
+        if (pk.kind === "face") { const T = m.triangles; g.beginPath(); for (let t = pk.gr[0]; t < pk.gr[0] + pk.gr[1] && t + 2 < T.length; t += 3) { const a = P[T[t]], c = P[T[t + 1]], d = P[T[t + 2]]; g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); } g.fill(); }
+        else if (pk.kind === "edge") { const gr = (m.edgeGroups || []).find((x) => x[2] === pk.g); if (gr) { g.beginPath(); for (let k = gr[0]; k + 1 < gr[0] + gr[1]; k += 2) { g.moveTo(Q[k][0], Q[k][1]); g.lineTo(Q[k + 1][0], Q[k + 1][1]); } g.stroke(); } }
+        else { const xf = PB().itemXf(b), c = E.body.pointOnCanvas(L, xf(pk.ref.p[0], pk.ref.p[1], pk.ref.p[2])); g.beginPath(); g.arc(c[0], c[1], 5 * p, 0, Math.PI * 2); g.fill(); g.stroke(); }
+      });
+      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, nav3d, bodyUsing, state: U3, arrow: arrowOf, dragging: () => !!man, pickAt, extrudePick };
     }
   }
 

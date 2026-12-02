@@ -39,7 +39,7 @@ const rd = (...p) => fs.readFileSync(path.join(__dirname, "..", ...p), "utf8");
 const occ = rd("static", "body3docc.js"), bs = rd("ext", "imageeditdock", "pcbodyshape.js"), pb = rd("ext", "imageeditdock", "pcbody.js"), b3 = rd("static", "body3d.js");
 check("OpenCascade: loftWith between the profiles at their heights, sweepSketch of the profile along the path (frenet); both new / join / cut / intersect like an extrude; Blender hands them over",
   /sk\[0\]\.loftWith\(sk\.slice\(1\), \{ ruled: !!op\.ruled \}\)/.test(occ) && /\.sweepSketch\(\(plane, origin\) => drawProfile\(R, op\.profile\)\.sketchOnPlane\(plane, origin\), \{ frenet: true \}\)/.test(occ)
-  && /op\.op === "extrude" \|\| op\.op === "revolve" \|\| op\.op === "loft" \|\| op\.op === "sweep"/.test(occ) && /o\.op === "loft" \|\| o\.op === "sweep"\)\) e = "occ"/.test(b3));
+  && /op\.op === "extrude" \|\| op\.op === "revolve" \|\| op\.op === "loft" \|\| op\.op === "sweep"/.test(occ) && /(o\.op === "loft" \|\| o\.op === "sweep"\)|\["combine", "loft", "sweep"[^\]]*\]\.includes\(o\.op\)\))\) e = "occ"/.test(b3));
 check("Layer ▸ 🧊 Loft Shapes… / 🧊 Sweep Shape… (+ right-click); ✎ edits them; a body follows ALL its layers (a loft's profiles, a sweep's path)",
   /"solid\.shapeloft", "🧊 Loft Shapes…"/.test(bs) && /"solid\.shapesweep", "🧊 Sweep Shape…"/.test(bs) && /"solid\.shapeloft", "solid\.shapesweep"\]/.test(bs)
   && /E\.bodyShape\.formDialog\(f\.type, L, f\)/.test(pb) && /const idsOf = \(f\) => \[f\.sketch\]\.concat\(f\.sketches \|\| \[\], f\.path != null \? \[f\.path\] : \[\]\)/.test(pb));

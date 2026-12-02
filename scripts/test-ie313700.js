@@ -18,7 +18,7 @@ check("a 3D layer picked: Body ▾, Feature ▾ + its values (each change = E.bo
   /sel\("Body"/.test(BS) && /"pc3dFeat"/.test(BS) && /return E\.body\.commit\(T, b2, "🧊 " \+ \(one\.name/.test(BS) && /"pc3dOn"/.test(BS) && /addFeat\(L, "shell"\)/.test(BS) && /btn\("⊕ Combine…"/.test(BS));
 check("the arrow keys with a 3D layer picked = the Sketcher's (E.ui.key wrapped: pan a tenth / Shift a third, Ctrl+↑↓ ×1.15, Ctrl+← fit, Ctrl+→ zoom to it)",
   /E\.ui\.key = \(e\) => \{[\s\S]{0,200}E\.body\.isBody\(L\) && !e\.altKey && \/\^Arrow/.test(BS) && /const d = e\.shiftKey \? 1 \/ 3 : 0\.1;/.test(BS) && /Math\.pow\(1\.15, k === "ArrowUp" \? m : -m\)/.test(BS) && /E\.fitView\(\); return true;/.test(BS) && /E\.zoomToSel\(\); return true;/.test(BS));
-check("the view cube: top LEFT of the canvas (past the rulers, under the 3D bar)", /cube\.style\.left = Math\.round\(r\.left - kr\.left \+ ru \+ 12\)/.test(BD) && /getElementById\("pc3dRow"\)/.test(BD) && !/r\.right - kr\.left - CUBE - 14/.test(BD));
+check("the view cube: top RIGHT of the canvas again (3.139.0 - Tim: consistent), pushed under the 3D bar when the bar reaches it", /const cl = r\.right - kr\.left - CUBE - 14/.test(BD) && /getElementById\("pc3dRow"\)/.test(BD) && /Math\.max\(22, under\)/.test(BD));
 check("no ComfyUI / AI in the 3D bar (no server calls at all - OpenCascade in the page)", !/fetch\(|\/api\//.test(BS.slice(BS.indexOf("THE 🧊 3D BAR"))));
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

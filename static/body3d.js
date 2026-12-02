@@ -41,7 +41,7 @@
   const UNITS = { mm: 1, cm: 10, m: 1000, in: 25.4, px: 1, deg: Math.PI / 180, rad: 1 };
   const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs,
     min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
-  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep"];   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
+  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline"];   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
   const MODES = ["new", "join", "cut", "intersect"];
   const EDGE_SETS = ["all", "top", "bottom", "vertical", "horizontal"];
   const bad = (m) => { const e = new Error(m); e.bad = true; return e; };
@@ -190,6 +190,15 @@
     // 3.132.0: LOFT between profiles (sketches: 2+ ids, zs: their heights) and SWEEP a profile (sketch) along a path (path = a layer id)
     if (t === "loft") Object.assign(o, { sketches: Array.isArray(o.sketches) ? o.sketches : [], zs: (Array.isArray(o.zs) ? o.zs : []).map(String), ruled: !!o.ruled, mode: MODES.includes(o.mode) ? o.mode : "join" });
     if (t === "sweep") Object.assign(o, { path: o.path == null ? null : o.path, mode: MODES.includes(o.mode) ? o.mode : "join" });
+    // 3.139.0 (Tim: "allow user to select edge or face or vertex on a body and extrude that face or edge (will create a new
+    // face) or vertex (will create a new edge)"): ref = where it was picked, in the body's own space - a face {p (a point
+    // inside it), n (its outward normal)}, an edge {p (its middle), a, b}, a vertex {p}; found again by that point when
+    // the body is rebuilt (the nearest face / edge), so they follow the features before them.
+    //   pushface  the face pushed / pulled along its normal: dist > 0 = joined (a boss), < 0 = cut (a pocket)
+    //   edgeface  the edge swept along dir = a NEW FACE (a sheet);  vertline  the vertex along dir = a NEW EDGE (a line)
+    //   dir: "out" (vo - away from the body, set when picked) | "x" | "y" | "z" | "-x" | "-y" | "-z"
+    if (t === "pushface" || t === "edgeface" || t === "vertline") Object.assign(o, { ref: o.ref && Array.isArray(o.ref.p) ? o.ref : { p: [0, 0, 0] }, dist: o.dist == null ? "20" : String(o.dist),
+      dir: ["out", "x", "y", "z", "-x", "-y", "-z"].includes(o.dir) ? o.dir : "out", vo: Array.isArray(o.vo) ? o.vo : [0, 0, 1] });
     if (t === "combine") Object.assign(o, { mode: ["join", "cut", "intersect"].includes(o.mode) ? o.mode : "join", tool: o.tool || { params: [], features: [] }, steps: Array.isArray(o.steps) ? o.steps : [] });
     return o;
   }
@@ -202,6 +211,12 @@
   function shiftSegs(segs, dx, dy) {
     const m = (p) => (p ? [p[0] + dx, p[1] + dy] : p);
     return (segs || []).map((g) => { const o = Object.assign({}, g); for (const k of ["a", "b", "c1", "c2", "m", "c"]) if (Array.isArray(g[k])) o[k] = m(g[k]); return o; });
+  }
+  /** 3.139.0: an edge / vertex extrusion's direction (a unit vector in the body's space) */
+  function dirVec(f) {
+    const A = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1], "-x": [-1, 0, 0], "-y": [0, -1, 0], "-z": [0, 0, -1] }[f.dir];
+    const v = A || (Array.isArray(f.vo) ? f.vo.map((x) => +x || 0) : [0, 0, 1]), l = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / l, v[1] / l, v[2] / l];
   }
   function plan(body, sketchOf, K) {
     const { values, errors: perr } = resolveParams(body.params);
@@ -248,6 +263,10 @@
           if (f.type === "chamfer") { const d = val(f.dist, values, "distance"); if (d <= 0) throw bad("the distance must be more than 0"); ops.push({ op: "chamfer", id: f.id, dist: d, edges: f.edges }); }
           if (f.type === "split") ops.push({ op: "split", id: f.id, plane: f.plane, offset: val(f.offset, values, "offset"), keep: f.keep });
           if (f.type === "shell") { const t = val(f.thick, values, "thickness"); if (t <= 0) throw bad("the thickness must be more than 0"); ops.push({ op: "shell", id: f.id, thick: t, face: f.face }); }
+          if (f.type === "pushface" || f.type === "edgeface" || f.type === "vertline") {
+            const d = val(f.dist, values, "distance"); if (Math.abs(d) < 1e-6) throw bad("the distance is 0");
+            ops.push({ op: f.type, id: f.id, ref: f.ref, dist: d, v: f.type === "pushface" ? null : dirVec(f) });
+          }
           if (f.type === "combine") {
             const tool = f.tool, sub = plan(tool, (id) => sketchOf(id) || (tool.snap && tool.snap[id]) || null, K);
             if (!sub.job.ops.length) throw bad("the other body has nothing to build" + (sub.errors.length ? " (" + sub.errors.map((x) => x.msg).join("; ") + ")" : ""));
@@ -425,7 +444,7 @@
   function build(job, eng) {
     const t0 = Date.now();
     return (eng ? Promise.resolve(eng) : engine()).then((e0) => { let e = e0;
-      if (e === "blender" && (job.ops || []).some((o) => o.op === "combine" || o.op === "loft" || o.op === "sweep")) e = "occ";   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
+      if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "pushface", "edgeface", "vertline"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
       if (e === "blender") {
         return fetch("/api/body3d/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job) })
           .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "Blender: " + r.status); return j; }))
@@ -436,7 +455,7 @@
     });
   }
 
-  const Body3D = { TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan,
+  const Body3D = { TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, dirVec,
     meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, shiftSegs, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;

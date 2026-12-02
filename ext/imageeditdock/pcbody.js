@@ -128,6 +128,11 @@
     if (f.type === "loft") return `◇ ${f.name} - ${(f.sketches || []).length} profiles${f.ruled ? " (ruled)" : ""}${m}`;
     if (f.type === "sweep") return `〰 ${f.name} - along a path${m}`;
     if (f.type === "combine") return `⊕ ${f.name} - ${{ join: "Join", cut: "Cut", intersect: "Intersect" }[f.mode] || "Join"} ${(f.tool && f.tool.name) || "a body"}`;
+    // 3.139.0: a picked face / edge / vertex extruded (pcbodyshape.js's 3D bar)
+    const DW = { out: "out", x: "+X", y: "+Y", z: "+Z", "-x": "−X", "-y": "−Y", "-z": "−Z" };
+    if (f.type === "pushface") return `⬆ ${f.name} - the face ${String(f.dist).trim().startsWith("-") ? "pushed in" : "pulled out"} ${String(f.dist).replace(/^-/, "")}`;
+    if (f.type === "edgeface") return `▱ ${f.name} - a new face from an edge, ${f.dist} ${DW[f.dir] || "out"}`;
+    if (f.type === "vertline") return `╱ ${f.name} - a new edge from a vertex, ${f.dist} ${DW[f.dir] || "out"}`;
     return f.name;
   }
   /** 2.494.0: the view cube's faces (the VIEWS names) - outward normal + the face's two edge directions */
@@ -760,10 +765,11 @@
       const L = curBody(), on = !!(L && S.w);
       cube.style.display = on ? "" : "none"; if (!on) return;
       const r = E.stage.getBoundingClientRect(), kr = kx.getBoundingClientRect();
-      // 3.137.0 (Tim: "when it becomes a 3d layer use the 3d cube on the top left"): top LEFT of the canvas (past the rulers)
-      const ru = kx.classList.contains("rulers") ? 30 : 0;
-      const bar = doc.getElementById("pc3dRow"), bh = bar && bar.classList.contains("on") ? bar.offsetHeight : 0;   // under the 🧊 3D bar (pcbodyshape.js)
-      cube.style.left = Math.round(r.left - kr.left + ru + 12) + "px"; cube.style.top = Math.round(r.top - kr.top + Math.max(ru, bh) + 12) + "px";
+      // 3.139.0 (Tim: "move view cube to top right to keep it consistent"): top RIGHT again (3.137.0 had it top left);
+      // pushed under the floating 🧊 3D bar (pcbodyshape.js) when the bar reaches it
+      const bar = doc.getElementById("pc3dRow"), br = bar && bar.classList.contains("on") ? bar.getBoundingClientRect() : null;
+      const cl = r.right - kr.left - CUBE - 14, under = br && br.right - kr.left > cl - 8 ? br.bottom - r.top + 6 : 0;
+      cube.style.left = Math.round(cl) + "px"; cube.style.top = Math.round(r.top - kr.top + Math.max(22, under)) + "px";
       const g = cv.getContext("2d"), view = scOf(L).view; g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, CUBE, CUBE);
       for (const f of cubeFaces(view, CUBE)) {
         g.beginPath(); f.pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath();
@@ -957,7 +963,7 @@
           + `<div class="r"><span>Place</span>${["X", "Y", "Z"].map((a, i) => `<span class="hint">${a}</span><input type="number" step="1" data-bp="${i}" value="${Math.round((+P[i] || 0) * 100) / 100}" style="width:58px">`).join("")}<button class="ghost${moveOn ? " on" : ""}" id="bdMvB" title="Drag the picked body on the canvas (flat to the screen)">✥ Move</button></div>`
           + `<div class="r"><span>Turn</span>${["X", "Y", "Z"].map((a, i) => `<span class="hint">${a}</span><input type="number" step="15" data-br="${i}" value="${Math.round((+(body.rot || [])[i] || 0) * 100) / 100}" style="width:58px">`).join("")}<button class="ghost${turnOn ? " on" : ""}" id="bdTuB" title="Drag on the canvas to turn the picked body round its middle (right / left = round the screen's up axis, up / down = round its side axis)">⟳ Turn</button></div>`
           + `<div class="r"><button class="ghost" id="bdCmb" title="Join / Cut / Intersect bodies of this 3D layer (Fusion's Combine)"${X.bodies.length < 2 ? " disabled" : ""}>⊕ Combine…</button></div>` : "")
-        + `<div class="r"><span class="hint">${info ? `${esc(sc ? (body.name || "") + ": " : "")}${info.tris} triangles · volume ${Math.round(info.volume)} · ${m.mesh.engine === "blender" ? "Blender" : "OpenCascade"} ${Math.round(m.mesh.ms || 0)} ms` : ""}</span></div>`
+        + `<div class="r"><span class="hint">${info ? `${esc(sc ? (body.name || "") + ": " : "")}${info.tris} triangles · volume ${Math.round(m.mesh.volume > 0 ? m.mesh.volume : info.volume)} · ${m.mesh.engine === "blender" ? "Blender" : "OpenCascade"} ${Math.round(m.mesh.ms || 0)} ms` : ""}</span></div>`
         + "<h5>Features</h5>" + body.features.map((f, i) => `<div class="ft${f.off ? " off" : ""}${bad.has(f.id) ? " err" : ""}" data-i="${i}" title="${esc(bad.get(f.id) || "double-click to edit")}"><input type="checkbox" data-on="${i}"${f.off ? "" : " checked"} title="On / off (suppress)"><span class="nm">${esc(featureLabel(f))}</span>`
           + `<button class="ghost" data-up="${i}" title="Earlier">↑</button><button class="ghost" data-dn="${i}" title="Later">↓</button><button class="ghost" data-ed="${i}" title="Edit">✎</button><button class="ghost" data-del="${i}" title="Delete">✕</button></div>`).join("")
         + `<div class="r"><button class="ghost" id="bdTabPar">ƒx Parameters${body.params.length ? " (" + body.params.length + ")" : ""}</button>${body.params.map((p) => `<span class="hint">${esc(p.name)} = ${esc(p.expr)}</span>`).join(" ")}</div>`

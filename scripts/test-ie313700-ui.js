@@ -61,8 +61,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const i2 = await info();
     check("⬆ Extrude (no dialog): a body 100 × 60 × 40 = 240000 at once in a NEW 3D layer ('🧊 3D Layer 1'), the 3D layer picked, the shape HIDDEN (not changed) - in ONE undo step; the bar now shows the body's feature + its Depth (40)",
       i2.n === 1 && i2.names[0] === "🧊 3D Layer 1" && Math.abs(i2.parts.Plate.vol - 240000) < 240 && i2.hidden.join() === "Plate" && i2.active === "🧊 3D Layer 1" && i2.undo === u0 + 1 && i2.dist === "40" && /pc3dFeat pc3d_dist pc3d_dir pc3dOn ✎ pc3dAddFillet pc3dAddChamfer pc3dAddShell ⌂/.test(i2.bar), i2);
-    const cube = await ev(() => { const c = document.getElementById("bdCube"), s = window.imageEditorInstance.E.stage.getBoundingClientRect(), r = c.getBoundingClientRect(); return { shown: c.style.display !== "none", dx: Math.round(r.left - s.left), dy: Math.round(r.top - s.top), w: Math.round(s.width) }; });
-    check("the view cube shows at the TOP LEFT of the canvas with the 3D layer picked", cube.shown && cube.dx >= 0 && cube.dx < 60 && cube.dy >= 0 && cube.dy < 110, cube);
+    const cube = await ev(() => { const c = document.getElementById("bdCube"), s = window.imageEditorInstance.E.stage.getBoundingClientRect(), r = c.getBoundingClientRect(); return { shown: c.style.display !== "none", right: Math.round(s.right - r.right), dy: Math.round(r.top - s.top) }; });
+    check("the view cube shows at the TOP RIGHT of the canvas with the 3D layer picked (3.139.0: back where it was, for consistency)", cube.shown && cube.right >= 0 && cube.right < 40 && cube.dy >= 0 && cube.dy < 110, cube);
 
     await setIn("pc3d_dist", "80"); await idle();
     const i3 = await info();

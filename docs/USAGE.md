@@ -11020,6 +11020,22 @@ by itself), a **blue arrow** stands on the extrude's end face, pointing the way 
 - Seen straight along the extrude (the arrow would be a dot) it hides - turn the view with the cube.
 - Pick a Fillet, a Chamfer … in the bar and the arrow goes; pick the Extrude again and it is back.
 
+### 🧊 Pick a face, an edge or a vertex of a body and extrude it (3.139.0)
+
+With a 3D layer picked, the 🧊 3D bar has **Pick ▾** - what a click on a body picks (the Move tool): **Body** (as before),
+**Face**, **Edge**, **Vertex**, or **Face / edge / vertex** (whichever is under the pointer - a vertex first, then an
+edge, then a face). The picked one lights up blue, and the bar offers **⬆ Extrude face / edge / vertex**:
+
+- **A face** is pulled out along its normal (a minus distance pushes it in - a pocket cut into the body).
+- **An edge** sweeps into a **new face** (a sheet beside the solid); **a vertex** pulls into a **new edge** (a line).
+  Their **Direction**: Out (away from the body - the default), or ±X / ±Y / ±Z.
+- The distance starts at a quarter of the body (rounded); change it in the bar or drag its blue arrow (the arrow grabs by
+  its outer part - the face under its foot can still be clicked).
+- **Parametric**: each is a feature of the body (FaceExtrude1, EdgeExtrude1, VertexExtrude1 in the bar and the 🧊 3D Bodies
+  tab). It is found again by where it was picked when the body is built again - make the first extrude deeper and the
+  pulled face moves with it. Fillets / shells after it work on the solid; the new faces / edges stay beside it.
+- The **view cube** is back at the canvas's top right (moved down when the 3D bar reaches it).
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved
