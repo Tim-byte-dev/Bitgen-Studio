@@ -63,7 +63,26 @@
       return e;
     };
   }
+  /** 3.132.0: an OPEN path (a sweep's spine): its pieces drawn without closing (closed when it ends where it starts) */
+  function drawPath(R, segs) {
+    const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-7, closed = segs.length > 1 && near(segs[segs.length - 1].b, segs[0].a);
+    let pen = R.draw(segs[0].a);
+    segs.forEach((g, i) => {
+      if (closed && i === segs.length - 1 && g.k === "L") return;
+      if (g.k === "L") pen = pen.lineTo(g.b); else if (g.k === "A") pen = pen.threePointsArcTo(g.b, g.m); else if (g.k === "B") pen = pen.cubicBezierCurveTo(g.b, g.c1, g.c2);
+    });
+    return closed ? pen.close() : pen.done();
+  }
+  function loftOf(R, op) {
+    const sk = op.sections.map((sec) => drawLoop(R, sec.outer).sketchOnPlane("XY", sec.z));
+    return sk[0].loftWith(sk.slice(1), { ruled: !!op.ruled });
+  }
+  function sweepOf(R, op) {
+    return drawPath(R, op.path).sketchOnPlane("XY").sweepSketch((plane, origin) => drawProfile(R, op.profile).sketchOnPlane(plane, origin), { frenet: true });
+  }
   function solidOf(R, op) {
+    if (op.op === "loft") return loftOf(R, op);
+    if (op.op === "sweep") return sweepOf(R, op);
     const parts = op.profiles.map((p) => {
       const d = drawProfile(R, p);
       if (op.op === "extrude") {
@@ -82,7 +101,7 @@
     let body = null; const warnings = [];
     for (const op of job.ops || []) {
       try {
-        if (op.op === "extrude" || op.op === "revolve") {
+        if (op.op === "extrude" || op.op === "revolve" || op.op === "loft" || op.op === "sweep") {
           const s = solidOf(R, op);
           if (!body || op.mode === "new") body = body && op.mode === "new" ? body.fuse(s) : s;
           else if (op.mode === "join") body = body.fuse(s);
@@ -123,7 +142,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, edgeFinder };
+  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, drawPath, edgeFinder };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

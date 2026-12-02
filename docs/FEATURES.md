@@ -1234,6 +1234,7 @@ A layered picture editor with selections, retouching, smart objects, type, vecto
 - **A vector shape in 3D** — Layer ▸ 🧊 Extrude Shape… / 🧊 Revolve Shape…: any vector shape (holes and all) becomes a 3D body layer with a see-through background, with Fillet / Chamfer edges; it rebuilds when the shape is edited. *Where:* Layer ▸ 🧊 Extrude Shape… / 🧊 Revolve Shape… (3.129.0)
 - **The 3D layer** — a group of 3D bodies drawn as one scene (one view, the bodies hiding each other, a see-through background): click a body to pick it, move it (Place X / Y / Z, ✥ Move), show / hide / rename / take it out, Group into a 3D Layer, STL / glTF of a body or the whole layer. *Where:* 🧊 Extrude / Revolve Shape ▸ Into; the 🧊 3D Bodies tab; Layer ▸ 🧊 Group into a 3D Layer (3.130.0)
 - **Turn a body and Combine bodies** — in a 3D layer each body turns on its own (Turn X / Y / Z, ⟳ Turn by dragging, round its middle); ⊕ Combine joins, cuts or intersects bodies of the layer (Fusion's Combine: target + tools, keep the tools, take a tool out again). *Where:* the 🧊 3D Bodies tab; Layer ▸ ⊕ Combine Bodies… (3.131.0)
+- **Loft and Sweep** — Fusion-style: a loft between two or more vector shapes, each lifted to its height (smooth or ruled); a sweep of a closed shape along a path (a line or a Pen curve, the profile square to it). Both follow their shapes; new body, Join, Cut or Intersect. *Where:* Layer ▸ 🧊 Loft Shapes… / 🧊 Sweep Shape… (3.132.0)
 
 ### Actions and automation
 

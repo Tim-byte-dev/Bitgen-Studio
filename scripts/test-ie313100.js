@@ -58,7 +58,7 @@ check("projBoxItems / pickAt follow the turn (front view: 120 wide, 20 high; a p
 const rd = (...p) => fs.readFileSync(path.join(__dirname, "..", ...p), "utf8");
 const pbs = rd("ext", "imageeditdock", "pcbody.js"), occ = rd("static", "body3docc.js"), b3 = rd("static", "body3d.js");
 check("render turns each body round its pivot; OpenCascade does combine (translate / rotate the tool, then fuse / cut / intersect); Blender hands a combine to OpenCascade",
-  /outer\.rotation\.set\(/.test(b3) && /op\.op === "combine"/.test(occ) && /t\.rotate\(\+st\[2\] \|\| 0, \[0, 0, 0\]/.test(occ) && /some\(\(o\) => o\.op === "combine"\)\) e = "occ"/.test(b3));
+  /outer\.rotation\.set\(/.test(b3) && /op\.op === "combine"/.test(occ) && /t\.rotate\(\+st\[2\] \|\| 0, \[0, 0, 0\]/.test(occ) && /some\(\(o\) => o\.op === "combine" \|\|/.test(b3));
 check("the 🧊 3D Bodies tab: Turn X / Y / Z + ⟳ Turn + ⊕ Combine…; Layer ▸ ⊕ Combine Bodies…; a combine feature can be edited / taken out",
   /data-br="\$\{i\}"/.test(pbs) && /id="bdTuB"/.test(pbs) && /id="bdCmb"/.test(pbs) && /"solid\.combine", "⊕ Combine Bodies…"/.test(pbs) && /Take it out again/.test(pbs));
 const ad = require("../lib/addons.js");

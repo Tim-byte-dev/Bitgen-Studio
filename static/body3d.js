@@ -41,7 +41,7 @@
   const UNITS = { mm: 1, cm: 10, m: 1000, in: 25.4, px: 1, deg: Math.PI / 180, rad: 1 };
   const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs,
     min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
-  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine"];   // 3.131.0: + combine (bodies of a 3D layer)
+  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep"];   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
   const MODES = ["new", "join", "cut", "intersect"];
   const EDGE_SETS = ["all", "top", "bottom", "vertical", "horizontal"];
   const bad = (m) => { const e = new Error(m); e.bad = true; return e; };
@@ -187,6 +187,9 @@
     if (t === "shell") Object.assign(o, { thick: o.thick == null ? "2" : String(o.thick), face: ["top", "bottom", "none"].includes(o.face) ? o.face : "top" });
     // 3.131.0: COMBINE (Fusion's Combine) - another body of the 3D layer (a copy: its params / features / snap) joined / cut /
     // intersected; steps = the move from its place into this body's own space ([["t", [x, y, z]] | ["r", "x"|"y"|"z", deg]])
+    // 3.132.0: LOFT between profiles (sketches: 2+ ids, zs: their heights) and SWEEP a profile (sketch) along a path (path = a layer id)
+    if (t === "loft") Object.assign(o, { sketches: Array.isArray(o.sketches) ? o.sketches : [], zs: (Array.isArray(o.zs) ? o.zs : []).map(String), ruled: !!o.ruled, mode: MODES.includes(o.mode) ? o.mode : "join" });
+    if (t === "sweep") Object.assign(o, { path: o.path == null ? null : o.path, mode: MODES.includes(o.mode) ? o.mode : "join" });
     if (t === "combine") Object.assign(o, { mode: ["join", "cut", "intersect"].includes(o.mode) ? o.mode : "join", tool: o.tool || { params: [], features: [] }, steps: Array.isArray(o.steps) ? o.steps : [] });
     return o;
   }
@@ -194,6 +197,12 @@
     return Object.assign({ v: 1, params: [], features: [], view: { yaw: -35, pitch: 25, roll: 0 }, look: { color: "#b8c4d0", metal: 0.1, rough: 0.45, edges: true, edgeColor: "#1b2733" } }, o || {});
   }
   /** body -> {job, errors: [{id, msg}], values}; sketchOf(layerId) -> the sketch data (s) | null; K = PCSketch */
+  /** 3.132.0: the biggest profile; segments moved by (dx, dy) */
+  const biggest = (prs) => (prs || []).slice().sort((a, b) => (b.area || 0) - (a.area || 0))[0] || null;
+  function shiftSegs(segs, dx, dy) {
+    const m = (p) => (p ? [p[0] + dx, p[1] + dy] : p);
+    return (segs || []).map((g) => { const o = Object.assign({}, g); for (const k of ["a", "b", "c1", "c2", "m", "c"]) if (Array.isArray(g[k])) o[k] = m(g[k]); return o; });
+  }
   function plan(body, sketchOf, K) {
     const { values, errors: perr } = resolveParams(body.params);
     const errors = Object.keys(perr).map((n) => ({ id: "param:" + n, msg: n + ": " + perr[n] }));
@@ -215,6 +224,23 @@
             const a = val(f.angle, values, "angle"); if (Math.abs(a) < 1e-6) throw bad("the angle is 0");
             ops.push({ op: "revolve", id: f.id, profiles, z, axis: s.shapeAxes && s.shapeAxes[f.axis] ? s.shapeAxes[f.axis] : axisOf(K, s, f.axis), angle: Math.max(-360, Math.min(360, a)), mode: first ? "new" : f.mode });
           }
+          first = false;
+        } else if (f.type === "loft") {
+          if (f.sketches.length < 2) throw bad("a loft needs two profiles or more");
+          const S0 = sketchOf(f.sketches[0]), sections = f.sketches.map((id, i) => {
+            const s = sketchOf(id); if (!s) throw bad("profile " + (i + 1) + " is gone");
+            const pr = biggest(s.shapeProfiles ? s.shapeProfiles : profilesOf(K, s)); if (!pr) throw bad("profile " + (i + 1) + " has no closed outline");
+            // shapes: each where it is on the canvas, against the first one's box (bottom-left = 0, 0; Y up)
+            const dx = s.box && S0 && S0.box ? s.box.x - S0.box.x : 0, dy = s.box && S0 && S0.box ? (S0.box.y + S0.box.h) - (s.box.y + s.box.h) : 0;
+            return { outer: shiftSegs(pr.outer, dx, dy), z: val(f.zs[i] == null ? String(i * 50) : f.zs[i], values, "height " + (i + 1)) };
+          });
+          ops.push({ op: "loft", id: f.id, sections, ruled: f.ruled, mode: first ? "new" : f.mode }); first = false;
+        } else if (f.type === "sweep") {
+          const s = sketchOf(f.sketch); if (!s) throw bad("its profile is gone");
+          const P = sketchOf(f.path); if (!P || !P.shapePath || !P.shapePath.length) throw bad("its path is gone (a line or a shape layer)");
+          const pr = biggest(s.shapeProfiles ? s.shapeProfiles : profilesOf(K, s)); if (!pr) throw bad("the profile has no closed outline");
+          const cx = s.box ? s.box.w / 2 : 0, cy = s.box ? s.box.h / 2 : 0;           // the profile round the path: centred on it
+          ops.push({ op: "sweep", id: f.id, profile: { outer: shiftSegs(pr.outer, -cx, -cy), holes: (pr.holes || []).map((h) => shiftSegs(h, -cx, -cy)) }, path: P.shapePath, mode: first ? "new" : f.mode });
           first = false;
         } else {
           if (first) throw bad("make a body first (Extrude or Revolve)");
@@ -399,7 +425,7 @@
   function build(job, eng) {
     const t0 = Date.now();
     return (eng ? Promise.resolve(eng) : engine()).then((e0) => { let e = e0;
-      if (e === "blender" && (job.ops || []).some((o) => o.op === "combine")) e = "occ";   // 3.131.0: Combine is built by OpenCascade
+      if (e === "blender" && (job.ops || []).some((o) => o.op === "combine" || o.op === "loft" || o.op === "sweep")) e = "occ";   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
       if (e === "blender") {
         return fetch("/api/body3d/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job) })
           .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "Blender: " + r.status); return j; }))
@@ -411,7 +437,7 @@
   }
 
   const Body3D = { TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan,
-    meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, hexRGB, render, engine, setEngine, build };
+    meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, shiftSegs, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -10942,6 +10942,21 @@ Like Fusion 360's **Combine**: one body of a 3D layer takes others into it.
   any feature. A combined shape body still follows its shape when you edit it.
 - Combine is built by OpenCascade (also when Settings ▸ 3D is set to Blender).
 
+### Loft and Sweep - shapes into 3D like Fusion 360 (3.132.0)
+
+- **Layer ▸ 🧊 Loft Shapes…** (also on the layer's right-click): pick two or more closed shapes (Ctrl / Shift + click in
+  the Layers panel). Each one is a profile; give each a **height** (the first is the bottom, the next 60 higher… - numbers or
+  parameters). Each profile stays where it is on the canvas and is lifted to its height, and the body runs smoothly from one
+  to the next. **Ruled** makes straight sides between the profiles.
+- **Layer ▸ 🧊 Sweep Shape…**: pick the closed shape to sweep (the profile), then choose the **Path** - any other shape
+  layer, a straight line or a curve drawn with the Pen. The profile is centred on the path's start, square to it, and
+  follows it to the end (a circle along a line makes a rod, along a curve a bent pipe).
+- **Into**, as for Extrude: a new body in a new 3D layer or in the one there is, or Join / Cut / Intersect into any body.
+  **Hide the shapes** is on at first.
+- Both follow their shapes: move or reshape a profile or the path and the body is rebuilt. ✎ on the feature in the 🧊 3D
+  Bodies tab changes a loft's heights / Ruled, or a sweep's path. They are built by OpenCascade (also when Settings ▸ 3D is
+  set to Blender).
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

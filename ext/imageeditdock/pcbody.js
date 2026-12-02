@@ -125,6 +125,8 @@
     if (f.type === "chamfer") return `${ICON.chamfer} ${f.name} - ${f.dist} (${f.edges})`;
     if (f.type === "split") return `${ICON.split} ${f.name} - ${f.plane} at ${f.offset} (${f.keep === "neg" ? "the − side" : "the + side"})`;
     if (f.type === "shell") return `${ICON.shell} ${f.name} - ${f.thick} (open ${f.face})`;
+    if (f.type === "loft") return `◇ ${f.name} - ${(f.sketches || []).length} profiles${f.ruled ? " (ruled)" : ""}${m}`;
+    if (f.type === "sweep") return `〰 ${f.name} - along a path${m}`;
     if (f.type === "combine") return `⊕ ${f.name} - ${{ join: "Join", cut: "Cut", intersect: "Intersect" }[f.mode] || "Join"} ${(f.tool && f.tool.name) || "a body"}`;
     return f.name;
   }
@@ -215,8 +217,10 @@
     const sketchFor = (body) => (id) => { const L = byId(id); if (L && L.type === "sketch" && L.sketch) return L.sketch;
       if (L && L.type === "shape" && L.shape && E.bodyShape) { const s = E.bodyShape.sketchOf(L); if (s) return s; }   // 3.129.0: a vector shape as the profile (pcbodyshape.js)
       return body.snap && body.snap[id] ? body.snap[id] : null; };
-    const sketchKey = (body) => JSON.stringify((body.features || []).filter((f) => f.sketch != null || (f.type === "combine" && f.tool)).map((f) => { if (f.type === "combine") return sketchKey(f.tool);   // 3.131.0: a combined body follows its shapes too
-      const s = sketchFor(body)(f.sketch); return s ? (s.shapeProfiles ? [s.shapeProfiles, s.shapeAxes] : [s.pts, s.ents, s.origin]) : null; }));
+    /** 3.132.0: every sketch / shape layer a feature uses (a loft's profiles, a sweep's path) */
+    const idsOf = (f) => [f.sketch].concat(f.sketches || [], f.path != null ? [f.path] : []).filter((x) => x != null);
+    const sketchKey = (body) => JSON.stringify((body.features || []).filter((f) => idsOf(f).length || (f.type === "combine" && f.tool)).map((f) => { if (f.type === "combine") return sketchKey(f.tool);   // 3.131.0: a combined body follows its shapes too
+      return idsOf(f).map((id) => { const s = sketchFor(body)(id); return s ? (s.shapeProfiles ? [s.shapeProfiles, s.shapeAxes, s.shapePath || null, s.box ? [s.box.x, s.box.y, s.box.w, s.box.h] : null] : [s.pts, s.ents, s.origin]) : null; }); }));
     const keyOf = (body) => JSON.stringify([body.params, body.features]) + sketchKey(body);
     async function three() { if (!root.H3M3D || !root.H3M3D.load) throw new Error("the 3D renderer (static/m3d.js) is not loaded"); return root.H3M3D.load(); }
     /** the scene with body b2 put in (by its id; a new id = added); an older one-body layer: b2 is the scene */
@@ -257,7 +261,7 @@
     }
     /** the body's picture (from its mesh) -> {canvas, w, h, anchor} (one body on its own) */
     async function picture(body, mesh) { const m = new Map([[body, { mesh }]]); return pictureOf(body, m); }
-    function keepSnaps(body) { body.snap = {}; for (const f of body.features || []) if (f.sketch != null) { const s = sketchFor(body)(f.sketch); if (s) body.snap[f.sketch] = clone(s); } }
+    function keepSnaps(body) { const old = body.snap || {}; body.snap = {}; for (const f of body.features || []) for (const id of idsOf(f)) { const s = sketchFor(Object.assign({}, body, { snap: old }))(id); if (s) body.snap[id] = clone(s); } }
     /** put a new picture on the layer (inside a struct op or not); X = the new scene (an older layer: the body) */
     function applyPic(L, X, pic) {
       const sm = L.smart, X0 = sceneOf(sm), a0 = (X0 && X0.anchor) || [sm.w / 2, sm.h / 2];
@@ -524,6 +528,7 @@
     function editFeature(L, f) {
       if ((f.type === "extrude" || f.type === "revolve") && f.fromShape && E.bodyShape) return E.bodyShape.dialog(f.type, L, f);   // 3.129.0
       if (f.type === "extrude" || f.type === "revolve") return sketchDialog(f.type, L, f);
+      if ((f.type === "loft" || f.type === "sweep") && E.bodyShape && E.bodyShape.formDialog) return E.bodyShape.formDialog(f.type, L, f);   // 3.132.0
       if (f.type === "fillet" || f.type === "chamfer") return edgeDialog(f.type, L, f);
       if (f.type === "split") return splitDialog(L, f);
       if (f.type === "shell") return shellDialog(L, f);
