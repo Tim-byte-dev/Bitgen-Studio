@@ -62,7 +62,9 @@
     btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 20l3-1 11-11-2-2L5 17z"/><path d="M14 6l2 2"/><path d="M3 22h18" stroke-width="2.4"/></svg>';
     btn.title = "Outline (F12 = Outline Pen) - click: the outline's width, colour, none, the Outline Pen for the picked vector shapes / lines";
     btn.setAttribute("aria-label", "Outline");
-    const sw = box.querySelector(".kxsw"); box.insertBefore(btn, sw || null);
+    // 3.134.0 (Tim: "in image-editor remove outline pen from left toolbox"): the button is no longer put on the tool column -
+    // the Outline Pen stays on F12, the property bar's 🖋 and the menus
+    void box;
     let fly = null;
     const close = () => { if (fly) { fly.remove(); fly = null; } };
     function open() {

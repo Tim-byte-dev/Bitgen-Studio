@@ -65,6 +65,6 @@ check("installed after the transparency gradient / the property bar; in ext.json
   && ext.scripts.indexOf("pcfillnodes.js") === ext.scripts.indexOf("pctransp.js") + 1 && ext.scripts.indexOf("pcoutline.js") === ext.scripts.indexOf("pcpropbar.js") + 1);
 check("the nodes: double-click adds / removes, Delete, drag = one live step, the palette click and drag", /if \(dbl && inner\) \{ sel = \{ Ly: T\.Ly, i \}; removeSel\(\)/.test(fn) && /E\.commitLive\(`move \$\{sp\.word\} node`\)/.test(fn) && /ev\.key === "Delete"/.test(fn) && /chips\.addEventListener\("pointerdown"/.test(fn) && /fromPal\(b\.dataset\.c\.toLowerCase\(\)\)/.test(fn));
 check("the bar: corner type, relative scaling, angle, mirror, the width's unit", /data-pbcs=/.test(pb) && /id="pbRS"/.test(pb) && /id="pbA"/.test(pb) && /id="pbMH"/.test(pb) && /id="pbOU"/.test(pb) && /unitFactor\(st\.ounit, dpi\(\)\)/.test(pb));
-check("✒ the Outline tool on the tool column; the bar's colour, arrowheads and 🖋", /btn\.id = "pcOutlineTool"/.test(ol) && /id="pbOC"/.test(ol) && /sel\("pbAS"/.test(ol) && /id="pbPen"/.test(ol));
+check("✒ the Outline flyout (3.134.0: no longer on the tool column - /void box;/); the bar's colour, arrowheads and 🖋", /btn\.id = "pcOutlineTool"/.test(ol) && /void box;/.test(ol) && !/box\.insertBefore\(btn/.test(ol) && /id="pbOC"/.test(ol) && /sel\("pbAS"/.test(ol) && /id="pbPen"/.test(ol));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

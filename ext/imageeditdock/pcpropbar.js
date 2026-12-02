@@ -204,7 +204,7 @@
       const cs = cornerStyleOf(L);
       if (c) h += `<span class="sep"></span>` + CORNER_STYLES.map(([k, g, t]) => `<button type="button" class="ghost kxsm${cs === k ? " on" : ""}" data-pbcs="${k}" title="${t}">${g}</button>`).join("")
         + `<button type="button" class="ghost kxsm${st.rscale ? " on" : ""}" id="pbRS" title="Relative corner scaling: the corners grow and shrink with the rectangle">⇲</button><span class="pcc" style="display:flex;gap:2px;align-items:center" title="Corner radius of each corner (px)">${["⌜", "⌝", "⌟", "⌞"].map((g, i) => `<label title="${["Top left", "Top right", "Bottom right", "Bottom left"][i]} corner radius">${g}<input type="number" id="pbC${i}" min="0" step="1" value="${n(c[i])}"></label>`).join("")}`
-        + `<button type="button" class="ghost${st.rlink ? " on" : ""}" id="pbRL" title="All four corners together">🔗</button></span>`;
+        + `<button type="button" class="ghost${st.rlink ? " on" : ""}" id="pbRL" title="${st.rlink ? "Locked: all four corners the same - click to set each corner on its own" : "Unlocked: each corner its own radius - click to lock all four to one value"}">${st.rlink ? "🔗" : "⛓️‍💥"}</button></span>`;
       if (isVec(L)) {
         const s = L.shape, w = s.strokeOn ? s.strokeW : 0, style = (s.line && s.line.style) || "solid";
         const f = unitFactor(st.ounit, dpi());
@@ -217,7 +217,16 @@
       q("pbX").onchange = (e) => setPos("x", e.target.value); q("pbY").onchange = (e) => setPos("y", e.target.value);
       q("pbW").onchange = (e) => setSize("w", e.target.value); q("pbH").onchange = (e) => setSize("h", e.target.value);
       q("pbLock").onclick = () => { st.lock = !st.lock; keep(); render(); };
-      if (c) { for (let i = 0; i < 4; i++) q("pbC" + i).onchange = (e) => setRadii(i, e.target.value); q("pbRL").onclick = () => { st.rlink = !st.rlink; keep(); render(); }; }
+      // 3.134.0 (Tim: "lock should show all the same value, unlock values can be different for each corner"): locked, a corner
+      // typed shows in all four as you type, and locking makes the four one value (the top left's); unlocked, each its own
+      if (c) {
+        for (let i = 0; i < 4; i++) {
+          q("pbC" + i).onchange = (e) => setRadii(i, e.target.value);
+          q("pbC" + i).oninput = (e) => { if (st.rlink) for (let k = 0; k < 4; k++) if (k !== i) q("pbC" + k).value = e.target.value; };
+        }
+        q("pbRL").onclick = () => { st.rlink = !st.rlink; keep(); const cc = cornersOf(E.layer()) || c;   // read NOW (this render's c can be stale)
+          if (st.rlink && cc.some((v) => v !== cc[0])) setRadii(0, cc[0]); else render(); };
+      }
       ob.querySelectorAll("[data-pbcs]").forEach((x) => { x.onclick = () => setCornerStyle(x.dataset.pbcs); });
       if (q("pbRS")) q("pbRS").onclick = () => { st.rscale = !st.rscale; keep(); render(); say(st.rscale ? "relative corner scaling: the corners grow with the rectangle" : "the corners keep their size when the rectangle is resized"); };
       q("pbA").onchange = (e) => setAngle(e.target.value); q("pbMH").onclick = () => mirror("h"); q("pbMV").onclick = () => mirror("v");

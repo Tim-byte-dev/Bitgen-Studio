@@ -7295,7 +7295,8 @@ the height with it, and back), 🔓 changes one side only. Each change is one un
 (its corners and outline stay sharp), text is resized, pixels are resampled.
 
 A **rectangle** (a Rectangle-tool rectangle, F6, or a Shape-tool rectangle, U) shows its four **corner radii** ⌜ ⌝ ⌟ ⌞ -
-**🔗** changes all four together, unlinked each corner is its own. A **vector shape or line** shows its **outline
+**🔗** locked: all four show and take the same value - locking makes them all the top left's, and a number typed in any
+corner shows in all four as you type; unlocked (⛓️‍💥) each corner is its own (3.134.0). A **vector shape or line** shows its **outline
 width** (type it, or pick from the list: none, hairline, 1 … 24 px) and its **line style**, picked from a picture of
 each (solid, dashed, dotted, dash-dot …; Custom… opens the Outline Pen, F12).
 
@@ -12083,7 +12084,7 @@ force-quit, a second or two is the most you lose.
 
 ### ✒ The Outline tool
 
-- **✒** on the tool column (above the colours) opens the outline flyout: **🖋 Outline Pen…** (F12), **🎨 Outline
+- (3.134.0: the ✒ button was taken off the tool column - the Outline Pen is on **F12** and the property bar's **🖋**.) The outline flyout: **🖋 Outline Pen…** (F12), **🎨 Outline
   Colour…**, **⊘ No outline**, and the widths **Hairline, 0.5, 1, 2, 4, 8, 16, 24 pt**.
 - It works on the picked vector shapes and lines (Ctrl-click in Layers for several) or the active one - one undo step.
 

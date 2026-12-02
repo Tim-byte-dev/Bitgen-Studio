@@ -74,6 +74,17 @@ const check = (n, cond, got) => {
     check("corners: 🔗 = all four (20); unlinked, ⌟ alone (5) - the live rectangle keeps its corners", JSON.stringify(c1.shape.gen.corners) === "[20,20,20,20]" && JSON.stringify(c2.shape.gen.corners) === "[20,20,5,20]" && c2.shape.gen.type === "rect", [c1.shape.gen, c2.shape.gen]);
     const cornerPx = await ev(() => { const E = window.imageEditorInstance.E, A = E.layer(), d = A.canvas.getContext("2d"); return [d.getImageData(21, 51, 1, 1).data[3], d.getImageData(318, 148, 1, 1).data[3], d.getImageData(60, 100, 1, 1).data[3]]; });
     check("...drawn: the round top-left corner is empty, the small bottom-right one filled, the middle filled", cornerPx[0] === 0 && cornerPx[1] > 200 && cornerPx[2] > 200, cornerPx);
+    // 3.134.0 (Tim: "lock should show all the same value, unlock values can be different for each corner")
+    const fv = () => ev(() => [0, 1, 2, 3].map((i) => document.getElementById("pbC" + i).value).join());
+    await p.fill("#pbC1", "12"); await p.press("#pbC1", "Enter"); await p.waitForTimeout(300);
+    const u1 = await L(), f1 = await fv();
+    await p.click("#pbRL"); await p.waitForTimeout(300);
+    const k1 = await L(), f2 = await fv(), rlOn2 = await ev(() => document.getElementById("pbRL").classList.contains("on"));
+    await p.fill("#pbC3", "33"); const f3 = await fv(); await p.press("#pbC3", "Enter"); await p.waitForTimeout(300);
+    const k2 = await L(), f4 = await fv();
+    check("3.134.0 corners: unlocked each its own (20, 12, 5, 20 - the fields show them); 🔗 lock = all four the top left's (20) at once; locked, typing 33 shows in all four as you type, Enter sets all four",
+      JSON.stringify(u1.shape.gen.corners) === "[20,12,5,20]" && f1 === "20,12,5,20" && rlOn2 && JSON.stringify(k1.shape.gen.corners) === "[20,20,20,20]" && f2 === "20,20,20,20"
+      && f3 === "33,33,33,33" && JSON.stringify(k2.shape.gen.corners) === "[33,33,33,33]" && f4 === "33,33,33,33", { u1: u1.shape.gen.corners, f1, k1: k1.shape.gen.corners, f2, f3, k2: k2.shape.gen.corners, f4 });
     // outline width + line style
     await p.fill("#pbOW", "4"); await p.press("#pbOW", "Enter"); await p.waitForTimeout(250);
     await p.click("#pbLS"); await p.waitForTimeout(150);

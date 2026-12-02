@@ -107,7 +107,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("the bar's outline colour swatch", oc === "#ff8800", oc);
     await p.screenshot({ path: "/tmp/pb391.png" });
     /* ---- ✒ the Outline tool */
-    await p.click("#pcOutlineTool"); await p.waitForTimeout(200);
+    // 3.134.0: no ✒ button on the tool column any more (Tim: "remove outline pen from left toolbox") - its flyout opened by code
+    check("3.134.0: the Outline button is not on the left toolbox", await ev(() => !document.getElementById("pcOutlineTool")));
+    await ev(() => window.imageEditorInstance.E.outline.open()); await p.waitForTimeout(200);
     const fly = await ev(() => [...document.querySelectorAll("#pcOutlineFly [data-o]")].map((d) => d.dataset.o));
     check("✒ the Outline tool's flyout: Outline Pen, Outline Colour, No outline, Hairline … 24 pt", fly.join() === "pen,colour,none,whair,w0.5,w1,w2,w4,w8,w16,w24", fly);
     await p.click('#pcOutlineFly [data-o="w8"]'); await p.waitForTimeout(250);
