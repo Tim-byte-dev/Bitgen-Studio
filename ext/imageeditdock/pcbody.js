@@ -105,8 +105,10 @@
     let lastErr = "";
     const clone = (o) => JSON.parse(JSON.stringify(o));
     /** a sketch for a feature: the live sketch layer, else the copy kept when the body was last built */
-    const sketchFor = (body) => (id) => { const L = byId(id); if (L && L.type === "sketch" && L.sketch) return L.sketch; return body.snap && body.snap[id] ? body.snap[id] : null; };
-    const sketchKey = (body) => JSON.stringify((body.features || []).filter((f) => f.sketch != null).map((f) => { const s = sketchFor(body)(f.sketch); return s ? [s.pts, s.ents, s.origin] : null; }));
+    const sketchFor = (body) => (id) => { const L = byId(id); if (L && L.type === "sketch" && L.sketch) return L.sketch;
+      if (L && L.type === "shape" && L.shape && E.bodyShape) { const s = E.bodyShape.sketchOf(L); if (s) return s; }   // 3.129.0: a vector shape as the profile (pcbodyshape.js)
+      return body.snap && body.snap[id] ? body.snap[id] : null; };
+    const sketchKey = (body) => JSON.stringify((body.features || []).filter((f) => f.sketch != null).map((f) => { const s = sketchFor(body)(f.sketch); return s ? (s.shapeProfiles ? [s.shapeProfiles, s.shapeAxes] : [s.pts, s.ents, s.origin]) : null; }));
     const keyOf = (body) => JSON.stringify([body.params, body.features]) + sketchKey(body);
     async function three() { if (!root.H3M3D || !root.H3M3D.load) throw new Error("the 3D renderer (static/m3d.js) is not loaded"); return root.H3M3D.load(); }
 
@@ -340,6 +342,7 @@
       }, { wide: true, init: draw });
     }
     function editFeature(L, f) {
+      if ((f.type === "extrude" || f.type === "revolve") && f.fromShape && E.bodyShape) return E.bodyShape.dialog(f.type, L, f);   // 3.129.0
       if (f.type === "extrude" || f.type === "revolve") return sketchDialog(f.type, L, f);
       if (f.type === "fillet" || f.type === "chamfer") return edgeDialog(f.type, L, f);
       if (f.type === "split") return splitDialog(L, f);
@@ -455,6 +458,7 @@
     let pickP = null;                       // {type, L, list, picked: Set, hover, prev}
     function pickProfiles(type) {
       const A = S.w ? E.layer() : null, sks = sketches();
+      if (A && A.type === "shape" && A.shape && E.bodyShape) return E.bodyShape.dialog(type);   // 3.129.0: the picked vector shape
       if (!sks.length || curBody()) return sketchDialog(type);
       const skL = A && A.type === "sketch" && A.sketch ? A : sks[sks.length - 1];
       const list = K().profiles(skL.sketch, { withPaths: false });
@@ -636,7 +640,7 @@
     if (!addTab()) root.setTimeout(addTab, 300);
     // the tab follows the work: a body picked -> SOLID
     let seenBody = null;
-    E.overlayHooks.push(() => { const L = curBody(), id = L ? L.id : null; if (id !== seenBody) { seenBody = id; if (id && E.cadBar && E.cadBar.ui && E.cadBar.ui.tab() !== "solid") E.cadBar.ui.setTab("solid"); } });
+    E.overlayHooks.push(() => { const L = curBody(), id = L ? L.id : null; if (id !== seenBody) { seenBody = id; const sh = L && (L.smart.body.features || []).some((f) => f.fromShape); if (id && !sh && E.cadBar && E.cadBar.ui && E.cadBar.ui.tab() !== "solid") E.cadBar.ui.setTab("solid"); } });   // 3.129.0: a 3D layer made from a vector shape stays out of the CAD bar
 
     E.body = { isBody, bodies, sketchDialog, pickProfiles, pickDone, picking: () => (pickP ? { type: pickP.type, sketch: pickP.L.id, picked: [...pickP.picked], n: pickP.list.length } : null), cubeAt, paintCube, edgeDialog, shellDialog, splitDialog, paramsDialog, editFeature, commit, newBodyLayer, buildBody, picture, redraw, setView, setLook, exportAs, toTimeline, pushTimeline, meshOf, ensureMesh, checkAll,
       orbit: (v) => { if (v != null) orbitOn = !!v; return orbitOn; }, paintTab, busy: () => busy.size > 0 || pending > 0, lastError: () => lastErr };

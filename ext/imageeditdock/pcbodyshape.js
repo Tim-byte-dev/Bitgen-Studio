@@ -1,0 +1,145 @@
+/* bitGen Studio — 3.129.0: A VECTOR SHAPE THROUGH 3D (Illustrator's 3D and Materials ▸ Extrude / Revolve), Illustrator
+ * gap Round H, window.PCBodyShape. Tim: "please go round h, we have all the drawing tools, extrude and revolve, fillet and
+ * chamfer would be great. with a uv unwrapper/creator".
+ *
+ * Pick a vector shape layer (a rectangle, an ellipse, a polygon, a Pen path, a Shape Builder / Blob Brush result - holes
+ * and all) and Layer ▸ 🧊 Extrude Shape… / 🧊 Revolve Shape… (or Extrude… / Revolve… with the shape picked):
+ *   Extrude    Depth (numbers / sums / the body's parameters), One side / Symmetric
+ *   Revolve    round the shape's Left / Right / Bottom / Top edge, an Angle (360 = all the way round - a vase from its
+ *              half outline)
+ *   Edges      None / Fillet (round) / Chamfer (cut) - a size, which edges (all / top / bottom / vertical / horizontal)
+ *   Into       a New Body (a 3D body layer, coloured like the shape's fill) or Join / Cut / Intersect into a body there is
+ *   ☑ Hide the shape
+ * The result is an ordinary parametric 3D BODY (pcbody.js, OpenCascade in the page or Blender): the 🧊 Body tab lists its
+ * features (edit / suppress / reorder), Fillet… / Chamfer… / Shell… / Split… add more, the view cube turns it, and STL /
+ * glTF / STEP / → Timeline export it. The body follows its shape: edit the shape's nodes and the body is built again
+ * (the shape's outline is kept in the body, so it still builds if the shape is deleted).
+ * Model space: the shape's box's bottom-left corner = (0, 0), X right, Y up; 1 unit = 1 picture px.
+ *
+ * Pure (Node: scripts/test-ie312900.js): pathProfiles(path, box) -> [{outer, holes, area}] (segments L / B in model space;
+ * holes found by containment, a hole in a hole = a profile again), axesOf(box), segsOfSub(sub, ox, oy). */
+(function (root) {
+  "use strict";
+  const PP = () => root.PCPath || (typeof require === "function" ? require("./pcpath.js") : null);
+  const same = (a, b) => Math.abs(a - b) < 1e-9;
+  /** one closed sub-path -> segments in model space (x - ox, oy - y): straight where both handles sit on their nodes */
+  function segsOfSub(sub, ox, oy) {
+    const P = sub.pts || [], n = P.length, out = [], M = (x, y) => [x - ox, oy - y];
+    if (n < 2) return out;
+    for (let i = 0; i < n; i++) {
+      const a = P[i], b = P[(i + 1) % n];
+      if (i === n - 1 && same(a.x, b.x) && same(a.y, b.y)) continue;
+      const straight = same(a.ox, a.x) && same(a.oy, a.y) && same(b.ix, b.x) && same(b.iy, b.y);
+      if (same(a.x, b.x) && same(a.y, b.y) && straight) continue;           // a zero-length piece
+      if (straight) out.push({ k: "L", a: M(a.x, a.y), b: M(b.x, b.y) });
+      else out.push({ k: "B", a: M(a.x, a.y), c1: M(a.ox, a.oy), c2: M(b.ix, b.iy), b: M(b.x, b.y) });
+    }
+    return out;
+  }
+  function polyArea(p) { let s = 0; for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; }
+  function inside(pt, poly) {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i], b = poly[j];
+      if ((a[1] > pt[1]) !== (b[1] > pt[1]) && pt[0] < ((b[0] - a[0]) * (pt[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
+    }
+    return c;
+  }
+  /** a path (picture px) -> the profiles to extrude / revolve, in model space (box = the shape's box) */
+  function pathProfiles(path, box) {
+    const ox = box.x, oy = box.y + box.h, loops = [];
+    for (const sub of (path && path.subs) || []) {
+      if (!sub || !sub.pts || sub.pts.length < 3) continue;                 // open lines / single points have no inside
+      const segs = segsOfSub(sub, ox, oy); if (!segs.length) continue;
+      const poly = PP().flatten(Object.assign({}, sub, { closed: true }), 0.5).map(([x, y]) => [x - ox, oy - y]);
+      const area = Math.abs(polyArea(poly)); if (poly.length < 3 || area < 0.5) continue;
+      loops.push({ segs, poly, area });
+    }
+    // depth = how many other loops it lies in: even = an outline of its own, odd = a hole of the smallest one round it
+    for (const L of loops) {
+      const probe = L.poly[0];
+      L.within = loops.filter((M) => M !== L && M.area > L.area && inside(probe, M.poly));
+      L.depth = L.within.length;
+    }
+    const out = [];
+    for (const L of loops) if (L.depth % 2 === 0) out.push({ L, outer: L.segs, holes: [], area: L.area });
+    for (const H of loops) if (H.depth % 2 === 1) {
+      const host = H.within.filter((M) => M.depth === H.depth - 1).sort((a, b) => a.area - b.area)[0];
+      const pr = host && out.find((p) => p.L === host); if (pr) { pr.holes.push(H.segs); pr.area -= H.area; }
+    }
+    return out.map((p) => ({ outer: p.outer, holes: p.holes, area: p.area }));
+  }
+  /** the four edges of the shape's box as revolve axes (model space) */
+  function axesOf(box) {
+    return { left: { o: [0, 0], d: [0, 1] }, right: { o: [box.w, 0], d: [0, 1] }, bottom: { o: [0, 0], d: [1, 0] }, top: { o: [0, box.h], d: [1, 0] } };
+  }
+  const AXES = [["left", "Left edge"], ["right", "Right edge"], ["bottom", "Bottom edge"], ["top", "Top edge"]];
+  const pure = { segsOfSub, pathProfiles, axesOf, AXES };
+
+  function install(E) {
+    const S = E.S, store = E.store, say = E.say || (() => {});
+    if (!E.ui || !E.ui.addCmd || !E.ui.dialog) return;
+    const BD = () => root.Body3D, esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const byId = (id) => S.layers.find((L) => String(L.id) === String(id)) || null;
+    const isShape = (L) => !!L && L.type === "shape" && !!L.shape && L.shape.kind !== "line";
+    const clone = (o) => JSON.parse(JSON.stringify(o));
+    /** the shape layer as a sketch stand-in for a body feature (pcbody.js sketchFor -> body3d.js plan) */
+    function sketchOf(L) {
+      if (!isShape(L) || !PP()) return null;
+      const path = PP().fromShape(L.shape), box = PP().bbox(path); if (!box || !(box.w > 0) || !(box.h > 0)) return null;
+      const prof = pathProfiles(path, box); if (!prof.length) return null;
+      return { from: "shape", shapeProfiles: prof, shapeAxes: axesOf(box), box };
+    }
+    const opt = (v, cur, label) => `<option value="${esc(v)}"${String(v) === String(cur) ? " selected" : ""}>${esc(label)}</option>`;
+    const row = (label, inner) => `<div class="rw" style="display:flex;gap:8px;align-items:center;margin:3px 0"><span style="min-width:96px">${label}</span>${inner}</div>`;
+    /** Extrude / Revolve a shape: a new body, into a body there is, or the feature edited (L0 = its body, f0 = the feature) */
+    function dialog(type, L0, f0) {
+      const B = BD(); if (!B || !E.body) return say("3D: the body engine (static/body3d.js) is not loaded");
+      const A = E.layer(), shapeL = f0 ? byId(f0.sketch) : isShape(A) ? A : null;
+      if (!f0 && !shapeL) return say(`🧊 ${type === "extrude" ? "Extrude" : "Revolve"} Shape: pick a vector shape layer first (a closed one)`);
+      if (!f0 && !sketchOf(shapeL)) return say(`🧊 ${shapeL.name} has no closed outline to make a body of`);
+      const f = f0 ? clone(f0) : B.normFeature({ type, sketch: shapeL.id, fromShape: true, mode: "new", dist: "40", axis: "left", angle: "360" });
+      const sv = JSON.parse(store.get("bodyshape.o", "{}") || "{}"), bodies = E.body.bodies();
+      const html = (f0 ? "" : row("Shape", `<b>${esc(shapeL.name)}</b>`))
+        + (type === "extrude"
+          ? row("Depth", `<input type="text" id="bsD" value="${esc(f.dist)}" style="width:110px" spellcheck="false"> <select id="bsDir">${opt("one", f.dir, "One side")}${opt("sym", f.dir, "Symmetric")}</select>`)
+          : row("Round", `<select id="bsAx">${AXES.map(([v, l]) => opt(v, f.axis, l)).join("")}</select> <input type="text" id="bsA" value="${esc(f.angle)}" style="width:70px" spellcheck="false"> °`))
+        + (f0 ? "" : row("Edges", `<select id="bsEdge">${opt("none", sv.edge || "none", "None")}${opt("fillet", sv.edge, "Fillet (round)")}${opt("chamfer", sv.edge, "Chamfer (cut)")}</select>
+            <input type="text" id="bsR" value="${esc(sv.r || "4")}" style="width:56px" title="The fillet's radius / the chamfer's size"> <select id="bsWhich">${B.EDGE_SETS.map((e) => opt(e, sv.which || "all", e === "all" ? "all edges" : e + " edges")).join("")}</select>`)
+          + row("Into", `<select id="bsOp">${opt("new", "new", "New Body (a new layer)")}${bodies.length ? opt("join", "", "Join") + opt("cut", "", "Cut") + opt("intersect", "", "Intersect") : ""}</select>${bodies.length ? ` <select id="bsTgt">${bodies.map((b) => opt(b.id, bodies[bodies.length - 1].id, b.name)).join("")}</select>` : ""}`)
+          + `<label style="display:flex;gap:6px;margin:4px 0"><input type="checkbox" id="bsHide"${sv.hide !== false ? " checked" : ""}> Hide the shape</label>`)
+        + `<div class="hint" style="opacity:.75;margin-top:4px">${type === "revolve" ? "Revolve turns the outline round one of its box's edges - draw half a vase, revolve round its left edge. " : ""}The body follows the shape: edit its nodes and it is built again.</div>`;
+      E.ui.dialog(f0 ? `Edit ${f.name}` : type === "extrude" ? "🧊 Extrude Shape" : "🧊 Revolve Shape", html, (d) => {
+        const q = (id) => d.querySelector("#" + id);
+        if (type === "extrude") { f.dist = q("bsD").value.trim() || "40"; f.dir = q("bsDir").value; }
+        else { f.axis = q("bsAx").value; f.angle = q("bsA").value.trim() || "360"; }
+        if (f0) { const b2 = clone(L0.smart.body), i = b2.features.findIndex((x) => x.id === f.id); b2.features[i] = f; E.body.commit(L0, b2, "edit " + f.name.toLowerCase()); return true; }
+        const edge = q("bsEdge").value, r = q("bsR").value.trim() || "4", which = q("bsWhich").value, op = q("bsOp").value, hide = q("bsHide").checked;
+        store.set("bodyshape.o", JSON.stringify({ edge, r, which, hide }));
+        const more = edge === "none" ? [] : [B.normFeature(edge === "fillet" ? { type: "fillet", radius: r, edges: which } : { type: "chamfer", dist: r, edges: which })];
+        const after = (ok) => { if (ok && hide) { shapeL.visible = false; E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel(); } };
+        if (op === "new" || !bodies.length) {
+          const body = B.newBody(); f.mode = "new"; f.name = type === "extrude" ? "Extrude1" : "Revolve1"; body.features.push(f, ...more);
+          const fill = shapeL.shape.fillOn !== false && typeof shapeL.shape.fill === "string" && /^#[0-9a-f]{6}$/i.test(shapeL.shape.fill) ? shapeL.shape.fill : null;
+          if (fill) body.look.color = fill;                                       // the body takes the shape's colour
+          const sk = sketchOf(shapeL);
+          E.body.newBodyLayer(body, "🧊 " + shapeL.name, [sk.box.x, sk.box.y + sk.box.h], shapeL).then((L) => after(!!L));
+          return true;
+        }
+        const T = byId(q("bsTgt").value) || bodies[bodies.length - 1], b2 = clone(T.smart.body);
+        const n = b2.features.filter((x) => x.type === type).length + 1;
+        f.mode = op; f.name = (type === "extrude" ? "Extrude" : "Revolve") + n; b2.features.push(f, ...more);
+        E.body.commit(T, b2, `${type} ${op}`).then((ok) => after(ok));
+        return true;
+      }, { okLabel: f0 ? "OK" : type === "extrude" ? "🧊 Extrude" : "🧊 Revolve" });
+    }
+    E.ui.addCmd("solid.shapeextrude", "🧊 Extrude Shape…", "", () => dialog("extrude"), { enabled: () => isShape(E.layer()) }, ["Layer", "solid.totimeline"]);
+    E.ui.addCmd("solid.shaperevolve", "🧊 Revolve Shape…", "", () => dialog("revolve"), { enabled: () => isShape(E.layer()) }, ["Layer", "solid.shapeextrude"]);
+    E.ui.layerCtxItems = (E.ui.layerCtxItems || []).concat(["solid.shapeextrude", "solid.shaperevolve"]);
+    E.bodyShape = { sketchOf, dialog, isShape };
+  }
+
+  const api = Object.assign({ install }, pure);
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.PCBodyShape = api;
+})(typeof window !== "undefined" ? window : globalThis);

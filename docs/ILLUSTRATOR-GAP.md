@@ -70,7 +70,7 @@ Those four are the round worth doing. The rest are smaller conveniences, listed 
 
 | Illustrator | bitGen now | Value | Effort |
 |---|---|---|---|
-| **3D and Materials**: extrude, revolve or inflate a vector shape, with materials and lights, still editable | 🟡 3D text, extruded 3D letters, the Solid tab's extrude / revolve (CAD), Blender | ★★ | M (a vector shape through the 3D text path) |
+| **3D and Materials**: extrude, revolve or inflate a vector shape, with materials and lights, still editable | 🟡 3.129.0 any vector shape → a 3D body layer (Extrude / Revolve + Fillet / Chamfer, parametric, follows the shape, see-through) - next: a 3D layer as a group of bodies, Fusion-style tools + Loft / Sweep, UV unwrap + materials | ★★ | M |
 | **Turntable**: other angles of a flat drawing, made by AI | 🟡 3D models turn; a flat drawing doesn't - here: a local multi-view model could | ★ | L |
 | **Mockup**: vector art placed on a product photo, bent to its surface | ❌ - here: the depth model (✨ Relight's) + the warp grid | ★★ | M |
 | Perspective grid: draw shapes straight onto a 1 / 2 / 3-point grid | ✅ the Vanishing Point grid (3.66 - 3.88) | - | - |

@@ -10886,6 +10886,24 @@ wherever it is and whatever its colour, and marked with magenta corners.
 - The others' change is part of the same **undo** step, so undo gives each one back its own earlier state.
 - **Esc**, **✓ Done**, or picking something else ends it.
 
+### A vector shape in 3D - Extrude, Revolve, Fillet, Chamfer (3.129.0)
+
+Pick a vector shape layer: a rectangle, an ellipse, a polygon, a Pen path, or a Shape Builder / Blob Brush result, holes
+and all. Then choose **Layer ▸ 🧊 Extrude Shape…** or **🧊 Revolve Shape…** (also on the layer's right-click; Extrude… /
+Revolve… open the same dialog when a shape is picked).
+
+- **Extrude**: a **Depth** (numbers or sums), One side or Symmetric.
+- **Revolve**: round the shape's **Left / Right / Bottom / Top edge**, by an **Angle**. Draw half a vase and revolve it
+  round its left edge.
+- **Edges**: None, **Fillet** (rounded) or **Chamfer** (cut), with a size and which edges (all, top, bottom, vertical,
+  horizontal).
+- **Into**: a **New Body** or Join / Cut / Intersect into a body there is. The new body takes the shape's colour, and
+  **Hide the shape** is on at first.
+
+The result is a **3D layer with a see-through background**, so the layers under it show round it and through its holes.
+The **🧊 Body** tab lists its features: edit one (the same dialog), switch it off, reorder it, or add Fillet / Chamfer /
+Shell / Split. It **follows its shape**: edit the shape's nodes and the body is built again.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

@@ -201,7 +201,8 @@
       try {
         if (f.type === "extrude" || f.type === "revolve") {
           const s = sketchOf(f.sketch); if (!s) throw bad("its sketch is gone");
-          const profiles = profilesOf(K, s, f.profiles); if (!profiles.length) throw bad("the sketch has no closed profile");
+          // 3.129.0: a VECTOR SHAPE layer stands in for a sketch (ext/imageeditdock/pcbodyshape.js: s.shapeProfiles / s.shapeAxes)
+          const profiles = s.shapeProfiles ? JSON.parse(JSON.stringify(s.shapeProfiles)) : profilesOf(K, s, f.profiles); if (!profiles.length) throw bad("the sketch has no closed profile");
           const z = val(f.z, values, "plane offset");
           if (f.type === "extrude") {
             const d = val(f.dist, values, "distance"), d2 = f.dir === "two" ? val(f.dist2, values, "second distance") : 0;
@@ -209,7 +210,7 @@
             ops.push({ op: "extrude", id: f.id, profiles, z, dist: d, dist2: d2, dir: f.dir, mode: first ? "new" : f.mode, taper: val(f.taper, values, "taper") });
           } else {
             const a = val(f.angle, values, "angle"); if (Math.abs(a) < 1e-6) throw bad("the angle is 0");
-            ops.push({ op: "revolve", id: f.id, profiles, z, axis: axisOf(K, s, f.axis), angle: Math.max(-360, Math.min(360, a)), mode: first ? "new" : f.mode });
+            ops.push({ op: "revolve", id: f.id, profiles, z, axis: s.shapeAxes && s.shapeAxes[f.axis] ? s.shapeAxes[f.axis] : axisOf(K, s, f.axis), angle: Math.max(-360, Math.min(360, a)), mode: first ? "new" : f.mode });
           }
           first = false;
         } else {
