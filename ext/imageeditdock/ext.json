@@ -72,6 +72,8 @@
     "pcshaper.js",
     "pcblob.js",
     "pcsmartguides.js",
+    "pcisolate.js",
+    "pcglobaledit.js",
     "pcguides.js",
     "pcdims.js",
     "pcframes.js",

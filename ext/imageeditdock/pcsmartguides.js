@@ -72,6 +72,7 @@
       const out = [];
       for (const X of S.layers) {
         if (skip.has(X) || !D.shown(S.layers, X) || X.type === "group" || X.type === "adjust" || X.type === "fill") continue;
+        if (E.isolate && !E.isolate.inside(X)) continue;                   // 3.125.0: isolated - only the group's parts
         const b = E.dockers.boxOf(X); if (b && b.w > 0 && b.h > 0 && !(X.type === "pixel" && b.w >= S.w - 1 && b.h >= S.h - 1)) out.push(b);
       }
       return out;

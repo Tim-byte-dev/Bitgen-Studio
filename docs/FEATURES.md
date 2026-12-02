@@ -1227,6 +1227,7 @@ A layered picture editor with selections, retouching, smart objects, type, vecto
 - **Blob Brush: pen pressure, Live Paint** — a pen's pressure sets the Blob Brush's width (a fifth of the size at the lightest touch, through the Tablet curve; Pressure off = even); strokes painted inside a Live Paint group become shapes of that group (new areas to fill), same-colour blobs there merge, and the eraser cuts the group's outlines. *Where:* Layer ▸ 🖌 Blob Brush (Shift+B) (3.122.0)
 - **Smart Guides** — while the Move tool drags a layer it snaps to other layers' edges and centres, draws magenta guides between them named by what lines up, and snaps to equal spacing in a row or column with both gaps shown; Alt = free. *Where:* View ▸ Smart Guides (3.123.0)
 - **Fixes** — ✨ Generate with a closed shape active puts the picture inside it again, AI results get their names back, and the timeline's ⚙ Compile waits for a text picture still being saved (3.124.0)
+- **Isolation mode + Global Edit** — double-click a group's part (or Layer ▸ ⧉ Isolate Group) to work inside it with the rest dimmed and out of reach, new layers going in, a breadcrumb bar and Esc to leave; Edit ▸ 🌐 Global Edit changes every similar shape at once (outline and changed look settings, each keeps its place, one undo step). *Where:* Layer ▸ ⧉ Isolate Group · Edit ▸ 🌐 Global Edit (3.125.0)
 
 ### Actions and automation
 

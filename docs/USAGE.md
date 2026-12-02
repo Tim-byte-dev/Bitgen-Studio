@@ -10858,6 +10858,34 @@ centres** - left, centre, right, top, middle, bottom - even when View ▸ Snap T
   there, it snaps to the same gap, and both gaps are shown with their size.
 - Guidelines and the grid (View ▸ Snap To) win where they already snapped. Hold **Alt** while dragging to move freely.
 
+### Isolation mode - work inside a group, the rest out of the way (3.125.0)
+
+**Double-click** a part of a group with the **Move** tool (or pick it and use **Layer ▸ ⧉ Isolate Group**): the group is
+worked on alone.
+
+- Everything else is **dimmed** on the canvas and can't be picked; the Layers panel greys those rows.
+- New layers and shapes go **into the group**.
+- **Groups inside groups**: double-click a part again to go one level deeper.
+- The **bar** at the top shows where you are (*Picture ▸ Outer ▸ Inner*); click a name to go back to that level.
+- **Esc**, a double-click on empty canvas, or **⤺ Leave** goes one level up; **Layer ▸ Exit Isolation Mode** leaves
+  completely.
+- Smart Guides line up with the group's parts only. Exports and Save are not dimmed: isolation is only a way of looking.
+- **View ▸ Double-Click a Group Isolates It** (on at first): turn it off to have a double-click pick the part for
+  transforming, as before.
+
+### Global Edit - change every similar shape at once (3.125.0)
+
+Pick a vector shape and choose **Edit ▸ 🌐 Global Edit**. Every shape with the same kind, size and outline is found,
+wherever it is and whatever its colour, and marked with magenta corners.
+
+- An edit to any one of them goes to **all of them**: the outline (nodes, corners, a resize, a turn) and the look settings
+  you changed (fill, outline, gradient, appearance stack). A colour you didn't touch stays as it is.
+- Each shape keeps **its own place**, so moving one moves only that one.
+- Pick another of them to carry on from that one.
+- **☑ Same look too** (on the bar) keeps only the shapes that also have the same fill, outline and appearance.
+- The others' change is part of the same **undo** step, so undo gives each one back its own earlier state.
+- **Esc**, **✓ Done**, or picking something else ends it.
+
 ### Fixes in 3.124.0
 
 - **✨ Generate with a closed shape active** puts the picture inside the shape again (a frame), and AI results are named

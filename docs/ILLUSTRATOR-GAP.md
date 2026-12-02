@@ -54,7 +54,7 @@ Those four are the round worth doing. The rest are smaller conveniences, listed 
 | **Graphic Styles**: a saved appearance, applied with one click | ✅ 3.116.0 (Object Styles keep the whole appearance; ◆ Save as style) | ★★ | S (after Appearance) |
 | **Recolor Artwork**: every colour of a selection on a wheel - move together, swap, reduce to N, map to a harmony, a swatch group or a colour library | ✅ 3.118.0 (Edit ▸ 🎨 Recolor Artwork: wheel + list, linked drags, H / S / L, reduce, harmonies, your swatches, swap, keep) | ★★★ | M |
 | **Generative Recolor**: words -> palettes for the artwork | ✅ 3.118.0 (✨ palettes from words by the local LLM - /api/palette/words; the ⬇ Download / Cancel box when there is none) | ★★ | S (after Recolor) |
-| **Global Edit**: pick one object, edit every similar one at once | 🟡 Symbols do this for drawings made into symbols | ★★ | S |
+| **Global Edit**: pick one object, edit every similar one at once | ✅ 3.125.0 (Edit ▸ 🌐 Global Edit: the same kind / size / outline, ☑ Same look too; the outline and the changed look settings spread, each keeps its place, one undo step) | ★★ | S |
 | **Gradient on a stroke**: along the stroke or across it, not just within it | ❌ (an outline's gradient follows the box) | ★★ | S |
 | Opacity masks (a vector shape's greys as the mask) | 🟡 layer masks, clipping, transparency nodes (3.92), pattern transparency (3.110) | ★ | S |
 
@@ -80,7 +80,7 @@ Those four are the round worth doing. The rest are smaller conveniences, listed 
 | Illustrator | bitGen now | Value | Effort |
 |---|---|---|---|
 | **Export for Screens / Asset Export**: every artboard or picked asset at several sizes (1x, 2x, 3x) and formats in one go | 🟡 Export As (one size); artboards export | ★★ | S |
-| **Isolation mode**: double-click a group to edit inside it, everything else dimmed | 🟡 in the 3D push/pull models only | ★ | S |
+| **Isolation mode**: double-click a group to edit inside it, everything else dimmed | ✅ 3.125.0 (double-click a group's part / Layer ▸ ⧉ Isolate Group: the rest dimmed and out of reach, new layers go in, groups in groups, a breadcrumb bar, Esc) | ★ | S |
 | Smart Guides (alignment hints to other objects while dragging) | ✅ 3.123.0 (View ▸ Smart Guides: snap to other layers' edges / centres, guides between them, equal spacing) | ★★ | S |
 | Text to Vector Graphic, Image Trace, Retype | ✅ ✨ Vector From Words (3.107), Trace Picture (3.106), ✨ Match Font (3.89) - all local | - | - |
 | Variable data (CSV into text / pictures) | ✅ mail merge | - | - |
@@ -104,8 +104,8 @@ optional.
    swatches) + ✨ palettes from words through the local LLM. 3.119.0: colour libraries (named web colours, your
    spot inks, swatches, three built-in sets). **Round E is done.**
 
-**Round F - drawing conveniences (2 releases):** ✅ Shaper + Join (3.120.0), ✅ Blob Brush (3.121.0); ✅ Smart Guides (3.123.0) (+ Isolation
-mode, Global Edit).
+**Round F - drawing conveniences (2 releases):** ✅ Shaper + Join (3.120.0), ✅ Blob Brush (3.121.0); ✅ Smart Guides (3.123.0), ✅ Isolation
+mode + Global Edit (3.125.0). **Round F is done.**
 
 **Round G - patterns and brushes (2 releases):** the Pattern editing mode (grid, brick, hex, live copies); Pattern and
 Scatter brushes along a path.
