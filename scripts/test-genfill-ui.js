@@ -37,7 +37,7 @@ const check = (n, cond, got) => {
     await p.waitForTimeout(800);
     proj = (await (await fetch(URL_ + "api/projects")).json()).current;
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(800);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(800);
     // the AI stubbed: one magenta result of the size asked for
     await ev(() => {
       const E = window.imageEditorInstance.E;
@@ -62,7 +62,7 @@ const check = (n, cond, got) => {
     await p.waitForFunction(() => { const S = window.imageEditorInstance.E.S; return S.results.length && S.results[0].layer; }, null, { timeout: 15000 });
     const r1 = await ev(() => { const E = window.imageEditorInstance.E, S = E.S, H = S.layers[1]; const a = H.canvas.getContext("2d").getImageData(0, 0, 200, 150).data; let inShape = 0, sel = 0, both = 0; for (let i = 0; i < 30000; i++) { const s = S.sel[i] > 127, h = a[i * 4 + 3] > 127; if (s) sel++; if (h) inShape++; if (s && h) both++; }
       return { req: window.__gf[0], sel, inShape, both, tab: document.getElementById("kxAi").classList.contains("on"), into: S.results[0].info.into, feather: S.results[0].info.feather }; });
-    check("...it generates (✨ AI panel) with the prompt inside the shape: the shape's outline is the selection, the target kept, no feather", r1.req.prompt === "red bricks" && r1.req.mode === "generate" && Math.abs(r1.sel - r1.inShape) < 30 && r1.both > 3000 && r1.tab && r1.into && r1.into.how === "shape" && r1.feather === 0, r1);
+    check("...it generates with the prompt inside the shape: the shape's outline is the selection, the target kept, no feather", r1.req.prompt === "red bricks" && r1.req.mode === "generate" && Math.abs(r1.sel - r1.inShape) < 30 && r1.both > 3000 && r1.into && r1.into.how === "shape" && r1.feather === 0, r1);
     await ev(() => document.getElementById("kxApply").click()); await p.waitForTimeout(250);
     const a1 = await ev(() => { const S = window.imageEditorInstance.E.S; return { names: S.layers.map((L) => L.name), clip: S.layers[2].clip, active: S.active, shapeType: S.layers[1].type }; });
     const inP = await flatPx(60, 50), outP = await flatPx(22, 22);

@@ -377,7 +377,18 @@
       }, "image/png");
     });
   }
+  // 3.124.0: one text's uploads go one after another (a slow sharp picture of older words could land AFTER the newer
+  // one), and flushText() also waits for the ones already on their way - ⚙ Compile read the previous picture when its
+  // 350 ms timer had fired but the upload was not done yet (typed 'ARENA GO', compiled 'ARENA')
+  var inflight = {};           // text id -> the chain of its uploads
   function uploadText(c) {
+    var id = c && c.tid ? c.tid : "", prev = inflight[id] || Promise.resolve(true);
+    var run = prev.then(function () { return uploadNow(c); }, function () { return uploadNow(c); });
+    inflight[id] = run;
+    run.then(function () { if (inflight[id] === run) delete inflight[id]; }, function () { if (inflight[id] === run) delete inflight[id]; });
+    return run;
+  }
+  function uploadNow(c) {
     // 2.411.0: a preset's text goes up SHARP (the full picture, not the quick one shown while typing)
     var picP = c.text && c.text.fx && window.H3TextFx
       ? H3TextFx.full(fxSpec(c.text), c.text.fx).then(function (r) { return r ? r.canvas : renderText(c.text); }, function () { return renderText(c.text); })
@@ -407,10 +418,11 @@
   }
   /* every text picture still waiting goes NOW (⚙ Compile reads them from disk) */
   function flushText() {
-    return Promise.all(Object.keys(pending).map(function (id) {
+    var now = Object.keys(pending).map(function (id) {
       clearTimeout(pending[id]); var c = pendingClip[id]; delete pending[id]; delete pendingClip[id];
       return c ? uploadText(c) : true;
-    }));
+    });
+    return Promise.all(now.concat(Object.keys(inflight).map(function (id) { return inflight[id]; })));   // 3.124.0: + the ones on their way
   }
 
   /* ------------------------------------------------------------------ geometry */

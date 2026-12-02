@@ -143,7 +143,7 @@ fs.writeFileSync(FIX, A.writePsdBuffer({ width: 400, height: 300, linkedFiles: [
     try { await fetch(URL_ + "api/docker-status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ docks: { imageeditdock: { state: "open", hidden: false, maximized: false } } }) }); } catch { /* older */ }
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
     await p.waitForFunction(() => window.imageEditorInstance && window.imageEditorInstance.E, null, { timeout: 30000 });
-    await p.click("#kxFull"); await p.waitForTimeout(700);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(700);
     await ev(() => { const E = window.imageEditorInstance.E; E.setBg("#0d5ea0"); E.setFg("#ffffff"); });
     await p.click('#pcMenus .mi[data-menu="File"]'); await p.waitForTimeout(120); await p.click('.kxmenu [data-cmd="file.new"]'); await p.waitForTimeout(200);
     await p.fill(".kxdlg.pcd #pdW", "1200"); await p.fill(".kxdlg.pcd #pdH", "500"); await p.click(".kxdlg.pcd .ok"); await p.waitForTimeout(400);

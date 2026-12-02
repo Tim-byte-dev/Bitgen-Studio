@@ -40,7 +40,7 @@ const check = (n, cond, got) => {
     await p.waitForTimeout(800);
     proj = (await (await fetch(URL_ + "api/projects")).json()).current;
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(800);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(800);
     await ev(() => { const E = window.imageEditorInstance.E, D = window.PCDoc; Object.assign(E.guides.settings, { snap: true, guides: true, objects: true, nodes: true, midpoints: false, intersections: true, page: false });
       E.docs.setTabs(true); E.openDoc(520, 340, "dima.png", (g) => { g.fillStyle = "#fff"; g.fillRect(0, 0, 520, 340); });
       const P = E.makeLayer("Block", 520, 340); const g = P.canvas.getContext("2d"); g.fillStyle = "#c00"; g.fillRect(60, 100, 200, 80); E.addLayer(P, "t", false);

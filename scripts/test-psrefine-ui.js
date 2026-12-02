@@ -32,7 +32,7 @@ const check = (n, cond, got) => {
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.refine && window.imageEditorInstance.E.heal, null, { timeout: 60000 });
     await p.waitForTimeout(1000);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     await ev(() => { const E = window.imageEditorInstance.E; E.setBg("#ffffff"); E.setFg("#000000"); });
     await p.click('#pcMenus .mi[data-menu="File"]'); await p.waitForTimeout(120); await p.click('.kxmenu [data-cmd="file.new"]'); await p.waitForTimeout(200);
     await p.fill(".kxdlg.pcd #pdW", "600"); await p.fill(".kxdlg.pcd #pdH", "400"); await p.click(".kxdlg.pcd .ok"); await p.waitForTimeout(400);
@@ -51,7 +51,7 @@ const check = (n, cond, got) => {
     /* 1 the tools are there */
     const groups = await ev(() => [...document.querySelectorAll(".ietool")].map((x) => x.dataset.tools));
     check("tools: L + Magnetic Lasso, W + Quick Selection, J + Patch / Content-Aware Move / Red Eye, B + Mixer Brush, E + Background / Magic Eraser; a Channels tab",
-      groups.includes("lasso,poly,maglasso") && groups.some((g) => /qsel/.test(g)) && groups.includes("spotheal,heal,patch,cmove,redeye") && groups.includes("paint,pencil,mixer") && groups.includes("erase,bgerase,magicerase")
+      groups.includes("lasso,poly,maglasso") && groups.some((g) => /qsel/.test(g)) && groups.some((g) => /^spotheal,(remove,)?heal,patch,cmove,redeye$/.test(g)) && groups.includes("paint,pencil,mixer") && groups.includes("erase,bgerase,magicerase")
       && await ev(() => !!document.querySelector('.pctabs [data-tab="pcChannels"]')), groups);
 
     /* 2 quick selection grows to the disc's edge */

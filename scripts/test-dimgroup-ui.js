@@ -40,13 +40,13 @@ const check = (n, cond, got) => {
     await p.waitForTimeout(800);
     proj = (await (await fetch(URL_ + "api/projects")).json()).current;
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(800);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(800);
     await ev(() => { const E = window.imageEditorInstance.E, D = window.PCDoc; Object.assign(E.guides.settings, { snap: true, guides: true, objects: false, nodes: true, midpoints: false, intersections: true, page: false });
       E.docs.setTabs(true); E.openDoc(500, 320, "dimg.png", (g) => { g.fillStyle = "#fff"; g.fillRect(0, 0, 500, 320); });
       const P = E.makeLayer("Block", 500, 320); const g = P.canvas.getContext("2d"); g.fillStyle = "#c00"; g.fillRect(100, 100, 200, 80); E.addLayer(P, "t", false);
       const T = E.makeLayer("Rect", 500, 320, "shape"); T.shape = Object.assign({}, D.SHAPE_DEFAULT, { kind: "path", path: { subs: [{ closed: true, op: "add", pts: [[350, 200], [450, 200], [450, 260], [350, 260]].map(([x, y]) => ({ x, y, ix: x, iy: y, ox: x, oy: y })) }] }, fill: "#3366cc" });
       window.PCPath.syncShape(T.shape); D.rasterize(T); E.addLayer(T, "t", false);
-      Object.assign(E.S.cd, { unit: "px", dec: 1 }); E.setTool("cdimpar"); });
+      Object.assign(E.S.cd, { unit: "px", dec: 1 }); if (E.smartGuides) E.smartGuides.opt.on = false; E.setTool("cdimpar"); });   // 3.124.0: exact moves here - Smart Guides (3.123.0) would line the group up with the Block
     await p.waitForTimeout(300);
     const sc = (x, y) => ev(([x, y]) => { const r = document.getElementById("kxPaper").getBoundingClientRect(), z = window.imageEditorInstance.E.S.zoom; return [r.left + x * z, r.top + y * z]; }, [x, y]);
     const click = async (x, y) => { const [a, bb] = await sc(x, y); await p.mouse.move(a, bb, { steps: 2 }); await p.mouse.down(); await p.mouse.up(); await p.waitForTimeout(140); };

@@ -35,7 +35,7 @@ const check = (n, cond, got) => {
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.docs && window.imageEditorInstance.E.palette, null, { timeout: 60000 });
     await p.waitForTimeout(800);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     const st = () => ev(() => { const E = window.imageEditorInstance.E, s = document.getElementById("ieStage");
       return { list: E.docs.list(), name: E.S.name, tabs: [...document.querySelectorAll(".pcdtab")].map((t) => t.querySelector(".nm").textContent + (t.classList.contains("on") ? "*" : "") + t.querySelector(".dt").textContent),
         wins: [...document.querySelectorAll(".pcdwin")].map((w) => w.querySelector(".nm").textContent + (w.classList.contains("on") ? "*" : "")), inWin: !!s.closest(".pcdwin"), docked: !!s.closest("#pcDHold") && !s.closest(".pcdwin"),

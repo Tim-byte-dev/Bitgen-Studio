@@ -49,7 +49,7 @@ const OUT = "zz_pspdfui_" + process.pid;
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.pdf, null, { timeout: 60000 });
     await p.waitForTimeout(1000);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
 
     /* 1 the File menu */
     await p.click('#pcMenus .mi[data-menu="File"]'); await p.waitForTimeout(150);

@@ -35,7 +35,7 @@ const check = (n, cond, got) => {
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.pdf && window.imageEditorInstance.E.pdf.addBlank, null, { timeout: 60000 });
     await p.waitForTimeout(1000);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     await p.setInputFiles("#pcPdfFile", { name: "three.pdf", mimeType: "application/pdf", buffer: three });
     await p.waitForFunction(() => { const P = window.imageEditorInstance.E.pdf.state(); return P && P.cur === 0; }, null, { timeout: 30000 });
     await p.waitForTimeout(800);

@@ -10858,6 +10858,13 @@ centres** - left, centre, right, top, middle, bottom - even when View ▸ Snap T
   there, it snaps to the same gap, and both gaps are shown with their size.
 - Guidelines and the grid (View ▸ Snap To) win where they already snapped. Hold **Alt** while dragging to move freely.
 
+### Fixes in 3.124.0
+
+- **✨ Generate with a closed shape active** puts the picture inside the shape again (a frame), and AI results are named
+  after their mode and prompt again (they had become "✨ undefined"). Generate from a source picture uses that picture again.
+- **Timeline ⚙ Compile** waits for a text picture that is still being saved, so the text you just typed is the one in the
+  video (it could use the words from before the last pause).
+
 ## Laser panel: toolpaths and G-code (2.803.0)
 
 The image editor can make a laser cutter / engraver job from the picture's layers. **Window ▸ Laser** opens the panel:

@@ -2664,7 +2664,7 @@
       if (mode === "edit" && activeControls().length) say("control layers guide Generate / Refine / Remove - an Edit model takes the picture itself, so they are left out");
       if (!pend) { S.busy = true; $("kxRun").disabled = true; discardResults(true); }
       // 2.437.0: ✨ Generate Fill in Shape / in Mask (pcgenfill.js) - the result goes onto that layer (clipped / masked)
-      const ctxInfo = { box, cropMask, whole, feather: whole || S.genInto || clip || opt.hardEdge ? 0 : S.feather,   // 2.836.0: opt.hardEdge - nothing outside a shaped selection mode, prompt, into: S.genInto || null, label: opt.label || "", source: source || null,
+      const ctxInfo = { box, cropMask, whole, feather: whole || S.genInto || clip || opt.hardEdge ? 0 : S.feather, mode, prompt, into: S.genInto || null, label: opt.label || "", source: source || null,   // 2.836.0: opt.hardEdge - nothing outside a shaped selection; 3.124.0: that note had swallowed mode, prompt, into, label and source
         orig: origData, mp, soft: false,                                                          // 2.552.0
         blendInto: !S.genInto && opt.into && mode === "generate" && layer() ? layer().id : null };   // 2.444.0: ✔ Apply = into that layer
       S.genInto = null;

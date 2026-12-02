@@ -36,7 +36,7 @@ const RUN = "zz_psactions_" + process.pid;
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.actions, null, { timeout: 60000 });
     await p.waitForTimeout(1000);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     const newDoc = (w, h, col) => ev(([w, h, col]) => { const E = window.imageEditorInstance.E; E.openDoc(w, h, "act.png", (g) => { g.fillStyle = col; g.fillRect(0, 0, w, h); }); }, [w, h, col]);
     await newDoc(400, 300, "#808080");
     const st = () => ev(() => { const S = window.imageEditorInstance.state, L = S.layers[S.active]; return { w: S.w, h: S.h, n: S.layers.length, undo: S.undo.length, op: L && Math.round(L.opacity * 100), blend: L && L.blend, dlg: document.querySelectorAll(".kx .kxdlg").length }; });

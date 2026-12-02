@@ -31,7 +31,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.handles && window.TlCtx, null, { timeout: 60000 });
     await p.waitForTimeout(1000);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     await ev(() => { const E = window.imageEditorInstance.E; E.setBg("#ffffff"); E.setFg("#000000"); });
     await p.click('#pcMenus .mi[data-menu="File"]'); await p.waitForTimeout(120); await p.click('.kxmenu [data-cmd="file.new"]'); await p.waitForTimeout(200);
     await p.fill(".kxdlg.pcd #pdW", "400"); await p.fill(".kxdlg.pcd #pdH", "300"); await p.click(".kxdlg.pcd .ok"); await p.waitForTimeout(400);
@@ -73,7 +73,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     /* 4 right-click ▸ Rasterize Text */
     await p.mouse.click(...(await T(80, 50)), { button: "right" }); await p.waitForTimeout(250);
     const items = await ev(() => [...document.querySelectorAll(".kxmenu [data-cmd]")].map((x) => x.dataset.cmd));
-    check("right-click on a text layer: the menu starts with Rasterize Text", items[0] === "layer.rasterizetext", items);
+    check("right-click on a text layer: the menu starts with ✎ Edit Text then Rasterize Text", items[0] === "type.edittext" && items[1] === "layer.rasterizetext", items);   // 3.124.0: ✎ Edit Text came first later (pctextplus.js)
     await p.click('.kxmenu [data-cmd="layer.rasterizetext"]'); await p.waitForTimeout(250);
     const after = await ev(() => { const L = window.imageEditorInstance.E.layer(); return { type: L.type, text: !!L.text }; });
     check("…Rasterize Text: the layer is pixels now (one undo step)", after.type === "pixel" && !after.text, after);

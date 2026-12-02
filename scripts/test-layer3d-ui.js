@@ -46,7 +46,7 @@ const check = (n, cond, got) => {
     blend = path.join(dazDir, tag + ".blend");
     execSync(`"${BLENDER}" -b --factory-startup -P "${path.join(ROOT, "scripts", "make_layer3d_fixture.py")}" -- "${blend}"`, { stdio: "ignore", timeout: 300000 });
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(800);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(800);
     await ev(() => { const E = window.imageEditorInstance.E; E.docs.setTabs(true); E.openDoc(640, 480, "l3d.png", (g) => { g.fillStyle = "#fff"; g.fillRect(0, 0, 640, 480); }); });
     const L3 = () => ev(() => { const E = window.imageEditorInstance.E, L = E.layer(); if (!L || !L.l3d) return null; const g = L.canvas.getContext("2d"), d = g.getImageData(0, 0, L.canvas.width, L.canvas.height).data;
       let red = 0, blue = 0, armBlue = 0; for (let y = 0; y < 480; y += 2) for (let x = 0; x < 640; x += 2) { const i = (y * 640 + x) * 4; if (d[i] > 120 && d[i + 1] < 90 && d[i + 2] < 90) red++; if (d[i + 2] > 120 && d[i + 2] > d[i] + 50) { blue++; if (x >= 360 && x < 500 && y >= 180 && y < 240) armBlue++; } }

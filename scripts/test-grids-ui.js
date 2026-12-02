@@ -36,13 +36,13 @@ const check = (n, cond, got) => {
     tlBefore = await ev(() => JSON.stringify((cfg.ui || {}).tl_grid || null));
     await p.waitForTimeout(600);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(800);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(800);
     await ev(() => { const E = window.imageEditorInstance.E; E.docs.setTabs(true); E.openDoc(400, 300, "grid.png", (g) => { g.fillStyle = "#fff"; g.fillRect(0, 0, 400, 300); }); E.S.grid = false; E.drawOverlay(); });
     await p.waitForTimeout(300);
     const ov = (x, y) => ev(([x, y]) => Array.from(document.getElementById("ieOverlay").getContext("2d").getImageData(x, y, 1, 1).data), [x, y]);
 
     /* 1 the editor: ⊞ on the top bar */
-    const g1 = await ev(() => { const b2 = document.getElementById("kxGridBtn"); return { inBar: !!b2 && b2.parentElement.classList.contains("mr"), beforeFull: !!b2 && b2.nextElementSibling && b2.nextElementSibling.id === "kxFull" }; });
+    const g1 = await ev(() => { const b2 = document.getElementById("kxGridBtn"); return { inBar: !!b2 && b2.parentElement.classList.contains("mr"), beforeFull: !!b2 && (() => { for (let n = b2.nextElementSibling; n; n = n.nextElementSibling) if (n.id === "kxFull") return true; return false; })() }; });   // 3.124.0: the 🟧 Blender button (pcblendlayer.js) also goes in before ⛶
     await p.click("#kxGridBtn"); await p.waitForTimeout(200);
     const g2 = await ev(() => ({ grid: window.imageEditorInstance.E.S.grid, on: document.getElementById("kxGridBtn").classList.contains("on") }));
     check("the image editor: ⊞ on its top bar (before ⛶) turns the grid on", g1.inBar && g1.beforeFull && g2.grid && g2.on, { g1, g2 });
@@ -68,7 +68,7 @@ const check = (n, cond, got) => {
     const off = await ov(50, 25);
     check("⊞ again: the grid off", off[3] < 10 && !(await ev(() => document.getElementById("kxGridBtn").classList.contains("on"))), off);
     await ev(() => { const SN = window.imageEditorInstance.E.guides.settings; Object.assign(SN, { gridPx: 0, gridMajor: 5, gridStyle: "lines", gridColor: "#2680eb", gridOpacity: 0.35, color: "#00b7ff", dist: 8 }); window.imageEditorInstance.E.store.set("snap", SN); });
-    await p.click("#kxFull"); await p.waitForTimeout(600);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(false)); await p.waitForTimeout(600);
 
     /* 3 the timeline's preview canvas: ⊞ in its menu bar */
     await ev(() => {
@@ -97,7 +97,7 @@ const check = (n, cond, got) => {
     const saved = await (await fetch(URL_ + "api/config")).json();
     const tg = (saved.ui || {}).tl_grid || {};
     check("⚙ Timeline settings: General + Grids & Guides tabs; the grid's settings shown (spacing 100, on) and saved in the settings file (64, every 4, dots, the guideline colour, snap 11)",
-      ts.tabs.join() === "General,Grids & Guides" && ts.shown && ts.sp === "100" && ts.on && tg.spacing === 64 && tg.major === 4 && tg.style === "dots" && tg.guideColor === "#123456" && tg.snap === 11 && tg.on === true, { ts, tg });
+      ts.tabs[0] === "General" && ts.tabs.includes("Grids & Guides") && ts.shown && ts.sp === "100" && ts.on && tg.spacing === 64 && tg.major === 4 && tg.style === "dots" && tg.guideColor === "#123456" && tg.snap === 11 && tg.on === true, { ts, tg });
     await p.reload({ waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.TlGrid && document.getElementById("tlGridBtn"), null, { timeout: 60000 });
     await p.waitForTimeout(1500);

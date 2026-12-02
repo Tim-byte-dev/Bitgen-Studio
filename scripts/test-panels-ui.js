@@ -47,7 +47,7 @@ const LAYF = ["dialog_layout.cfg", "panel_layout.cfg"].map((f) => path.join(ROOT
     try { await fetch(URL_ + "api/docker-status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ docks: { imageeditdock: { state: "open", hidden: false, maximized: false } } }) }); } catch { /* older */ }
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
     await boot();
-    await p.click("#kxFull"); await p.waitForTimeout(800);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(800);
     await ev(() => { const E = window.imageEditorInstance.E; E.docs.setTabs(true); E.openDoc(300, 200, "panels.png", (g) => { g.fillStyle = "#fff"; g.fillRect(0, 0, 300, 200); }); E.addLayer(E.makeLayer("Second", 300, 200), "t", false); });
 
     /* 1 the editor's dialogs open in the middle of the screen */

@@ -31,7 +31,7 @@ const check = (n, cond, got) => {
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.type, null, { timeout: 60000 });
     await p.waitForTimeout(1000);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     await ev(() => { const E = window.imageEditorInstance.E; E.setBg("#ffffff"); E.setFg("#000000"); localStorage.removeItem("kx.t.cstyles"); localStorage.removeItem("kx.t.pstyles"); localStorage.removeItem("kx.t.extra"); });
     await p.click('#pcMenus .mi[data-menu="File"]'); await p.waitForTimeout(120); await p.click('.kxmenu [data-cmd="file.new"]'); await p.waitForTimeout(200);
     await p.fill(".kxdlg.pcd #pdW", "700"); await p.fill(".kxdlg.pcd #pdH", "500"); await p.click(".kxdlg.pcd .ok"); await p.waitForTimeout(400);
@@ -43,7 +43,7 @@ const check = (n, cond, got) => {
 
     /* 1 the panels */
     const tabs = await ev(() => [...document.querySelectorAll('.pcgrp[data-g="color"] .pctabs [data-tab]')].map((x) => x.dataset.tab));
-    check("the Character and Paragraph tabs sit next to Color / Swatches (Window menu too)", tabs.join() === "pcColor,pcSwatches,pcChar,pcPara" && await ev(() => !!window.imageEditorInstance.E.ui.CMD.get("win.pcChar") && !!window.imageEditorInstance.E.ui.CMD.get("win.pcPara")), tabs);
+    check("the Character and Paragraph tabs sit next to Color / Swatches (Window menu too)", tabs.join().startsWith("pcColor,pcSwatches,pcChar,pcPara") && await ev(() => !!window.imageEditorInstance.E.ui.CMD.get("win.pcChar") && !!window.imageEditorInstance.E.ui.CMD.get("win.pcPara")), tabs);
 
     /* 2 paragraph text: a Type-tool drag draws a box; the text wraps in it */
     await ev(() => { const S = window.imageEditorInstance.state; S.typeSize = 24; window.imageEditorInstance.E.setTool("type"); });

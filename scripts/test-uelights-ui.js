@@ -35,7 +35,7 @@ const check = (n, cond, got) => {
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.ueLights && window.TlUnreal && window.UERig, null, { timeout: 60000 });
     await p.waitForTimeout(1000);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     await ev(() => { const E = window.imageEditorInstance.E; E.setBg("#ffffff"); E.setFg("#ff0000"); });
     await p.click('#pcMenus .mi[data-menu="File"]'); await p.waitForTimeout(120); await p.click('.kxmenu [data-cmd="file.new"]'); await p.waitForTimeout(200);
     await p.fill(".kxdlg.pcd #pdW", "600"); await p.fill(".kxdlg.pcd #pdH", "400"); await p.click(".kxdlg.pcd .ok"); await p.waitForTimeout(400);
@@ -54,6 +54,7 @@ const check = (n, cond, got) => {
     const ue = () => ev(() => { const E = window.imageEditorInstance.E, L = E.layer(); return L && L.smart && L.smart.ue ? JSON.parse(JSON.stringify({ ue: L.smart.ue, undo: E.S.undo.length, tool: E.S.tool })) : null; });
     const idle = async () => { await p.waitForTimeout(450); for (let i = 0; i < 60; i++) { await p.waitForTimeout(120); if (!(await ev(() => window.imageEditorInstance.E.unreal.busy()))) break; } await p.waitForTimeout(150); };
     const pix = (fx, fy) => ev(([fx, fy]) => { const E = window.imageEditorInstance.E, L = E.layer(), q = L.smart.t.quad; const x = Math.round(q[0][0] + (q[1][0] - q[0][0]) * fx), y = Math.round(q[0][1] + (q[3][1] - q[0][1]) * fy); return Array.from(L.canvas.getContext("2d").getImageData(x, y, 1, 1).data); }, [fx, fy]);
+    await ev(() => { const E = window.imageEditorInstance.E; if (E.cadBar) E.cadBar.show(true); }); await p.waitForTimeout(200);   // 3.124.0: the CAD toolbar is off by default (only with a sketch / 3D layer picked)
     await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbtab[data-tab="unreal"]'); await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbb[data-id="u_scene"]'); await p.waitForTimeout(700);
     await p.selectOption(".kxdlg.pcd #ueCam", "CineCam_Wide"); await p.fill(".kxdlg.pcd #ueW", "320"); await p.fill(".kxdlg.pcd #ueH", "180"); await p.click(".kxdlg.pcd .ok"); await idle();
     const fig0 = await pix(0.5, 0.6), bg0 = await pix(0.05, 0.1);

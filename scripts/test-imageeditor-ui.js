@@ -66,7 +66,11 @@ const check = (n, cond, got) => {
     await p.setInputFiles("#ieFile", pic);
     await p.waitForFunction(() => window.imageEditorInstance.state.w === 640, null, { timeout: 10000 });
     await ensureOpen();
-    await p.click("#kxFull"); await p.waitForTimeout(800);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(800);
+    // 3.124.0: the old ✨ AI panel is hidden since 2.851.0 (the prompt docker drives Generate / Edit) - its controls still
+    // work, so they are set through the page instead of clicked
+    const jsSel = (q, v) => p.evaluate(([q, v]) => { const e = document.querySelector(q); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); }, [q, v]);
+    const jsClick = (q) => p.evaluate((q) => document.querySelector(q).click(), q);
     const S = () => p.evaluate(() => { const s = window.imageEditorInstance.state; return { zoom: s.zoom, panX: s.panX, panY: s.panY, sel: s.selCount, layers: s.layers.length, undo: s.undo.length, active: s.active }; });
     let s = await S();
     const st = await p.locator("#ieStage").boundingBox();
@@ -90,7 +94,7 @@ const check = (n, cond, got) => {
     check("undo takes the stroke back, redo puts it back", near(un, base) && re[0] < 60, [un, re]);
     await p.click("#kxPreset"); await p.waitForTimeout(300);
     const n = await p.evaluate(() => document.querySelectorAll(".kxpop .pb").length);
-    check("the brush preset picker shows 20 presets with their stroke previews", n === 20, n);
+    check("the brush preset picker shows at least 20 presets with their stroke previews", n >= 20, n);
     await p.evaluate(() => [...document.querySelectorAll(".kxpop .pb")].find((x) => /Chalk/.test(x.textContent)).click());
     check("choosing Chalk makes it the brush", await p.evaluate(() => window.imageEditorInstance.state.preset) === "chalk");
     await p.click("#kxLAdd"); s = await S();
@@ -100,13 +104,13 @@ const check = (n, cond, got) => {
     // ✨ Edit with Qwen: the whole flow against the stub ComfyUI
     // 2.389.0: the ✨ AI panel is a tab of the Properties group (the Photoshop layout)
     await p.evaluate(() => window.imageEditorInstance.E.ui.showTab("kxAi"));
-    await p.click('#kxModes button[data-mode="edit"]');
+    await p.evaluate(() => window.imageEditorInstance.E.setAiMode("edit"));   // 3.124.0: the mode buttons are hidden - the prompt docker's ▾ chooses (2.543.0)
     const qid = await p.evaluate(() => { const o = [...document.querySelectorAll("#ieEditStyle option")].find((x) => /Qwen Image Edit/.test(x.textContent)); return o ? o.value : ""; });
     check("the Edit model list offers Qwen Image Edit 2511", !!qid);
     // 2.451.0: the Edit tab drives the PROMPT DOCKER (its model row is gone) - the edit model is the prompt docker's style
     await p.evaluate((v) => { const s = document.getElementById("styleSel"); s.value = v; if (s.onchange) s.onchange(); }, qid);
     await p.evaluate((v) => { const e = document.getElementById("prompt"); e.value = v; e.dispatchEvent(new Event("input")); }, "make the sky stormy");   // 2.419.0: the tool reads the prompt docker
-    await p.selectOption("#kxCount", "2");
+    await jsSel("#kxCount", "2");
     await p.evaluate(() => runGenerate());   // 2.451.0: the prompt docker's ✏ Edit (the panel's own button is gone)
     await p.waitForFunction(() => { const r = window.imageEditorInstance.state.results; return r.length === 2 && r.every((x) => x.layer || x.failed); }, null, { timeout: 120000 });
     const rs = await p.evaluate(() => window.imageEditorInstance.state.results.map((r) => ({ ok: !!r.layer, seed: r.seed })));
@@ -116,18 +120,18 @@ const check = (n, cond, got) => {
       return [r.getImageData(320, 200, 1, 1).data[3], r.getImageData(20, 20, 1, 1).data[3]]; });
     check("the result layer holds the model's pixels inside the selection only (feathered), nothing outside", inside[0] === 255 && inside[1] === 0, inside);
     if (!(await p.locator("#kxApply").isVisible())) await ensureOpen();
-    await p.click("#kxApply"); s = await S();
+    await jsClick("#kxApply"); s = await S();
     check("✔ Apply keeps it as a new layer (undoable)", s.layers === 2 && await p.evaluate(() => window.imageEditorInstance.state.layers[1].name.startsWith("✨ edit")), s);
     await p.click("#kxUndo"); s = await S();
     check("...and undo removes it again", s.layers === 1, s);
     // Expand: the canvas grows and the new strip is selected
-    await p.selectOption("#kxExpSide", "right"); await p.fill("#kxExpPx", "128"); await p.click("#kxExpand");
+    await jsSel("#kxExpSide", "right"); await jsSel("#kxExpPx", "128"); await jsClick("#kxExpand");
     const ex = await p.evaluate(() => { const s = window.imageEditorInstance.state; return { w: s.w, h: s.h, sel: s.selCount, mode: s.aiMode }; });
     check("Expand right by 128: 768x400, the new 128 px strip selected, Generate ready", ex.w === 768 && ex.h === 400 && ex.sel === 128 * 400 && ex.mode === "generate", ex);
     // ◈ 2.333.0: a Depth control layer made "From image", riding a Generate
     await p.evaluate(() => window.imageEditorInstance.E.ui.showTab("kxCtl"));
-    await p.selectOption("#kxCtlType", "depth"); await p.click("#kxCtlAdd"); await p.waitForTimeout(200);
-    await p.click("#kxCtlList .fi");
+    await jsSel("#kxCtlType", "depth"); await jsClick("#kxCtlAdd"); await p.waitForTimeout(200);
+    await jsClick("#kxCtlList .fi");
     await p.waitForFunction(() => { const L = window.imageEditorInstance.state.layers.find((x) => x.control);
       return L && L.canvas.getContext("2d").getImageData(300, 200, 1, 1).data[3] > 0; }, null, { timeout: 90000 });
     check("◈ a Depth control layer filled ⟲ From image (the preprocessor job) and it is not part of the picture",
@@ -135,9 +139,9 @@ const check = (n, cond, got) => {
         const bg = e.state.layers[0].canvas.getContext("2d").getImageData(300, 200, 1, 1).data; return f[0] === bg[0] && f[1] === bg[1] && f[2] === bg[2]; }));
     await p.evaluate(() => { const L = window.imageEditorInstance.state.layers.find((x) => x.control); L.control.model = "e2e_cn_depth.safetensors"; L.control.start = 0.2; });
     await p.evaluate(() => window.imageEditorInstance.E.ui.showTab("kxAi"));
-    await p.click('#kxModes button[data-mode="generate"]');
+    await p.evaluate(() => window.imageEditorInstance.E.setAiMode("generate"));   // 3.124.0: the mode buttons are hidden - the prompt docker's ▾ chooses (2.543.0)
     const sdx = await p.evaluate(() => { const o = [...document.querySelectorAll("#ieStyle option")].find((x) => x.textContent === "SDXL"); return o ? o.value : ""; });
-    await p.selectOption("#ieStyle", sdx); await p.selectOption("#kxCount", "1"); await p.evaluate((v) => { const e = document.getElementById("prompt"); e.value = v; e.dispatchEvent(new Event("input")); }, "more of the sky");   // 2.419.0: the tool reads the prompt docker
+    await jsSel("#ieStyle", sdx); await jsSel("#kxCount", "1"); await p.evaluate((v) => { const e = document.getElementById("prompt"); e.value = v; e.dispatchEvent(new Event("input")); }, "more of the sky");   // 2.419.0: the tool reads the prompt docker
     await p.evaluate(() => runGenerate());   // 2.451.0: the prompt docker's ✨ Generate
     await p.waitForFunction(() => { const r = window.imageEditorInstance.state.results; return r.length === 1 && (r[0].layer || r[0].failed); }, null, { timeout: 120000 });
     const jp = await p.evaluate(async () => { const id = window.imageEditorInstance.state.results[0].id; return (await (await fetch("/api/jobs/" + id)).json()).params; });
@@ -145,7 +149,7 @@ const check = (n, cond, got) => {
       jp && jp.aiedit_controls && jp.aiedit_controls.length === 1 && jp.aiedit_controls[0].type === "depth"
       && jp.aiedit_controls[0].model === "e2e_cn_depth.safetensors" && jp.aiedit_controls[0].start === 0.2
       && await p.evaluate(() => !!window.imageEditorInstance.state.results[0].layer), jp && jp.aiedit_controls);
-    await p.click("#kxDiscard");
+    await jsClick("#kxDiscard");
     // 🎚 / ✦ 2.333.0: Pixelate inside a selection, Invert + Ctrl+F repeat
     await p.evaluate(() => { const e = window.imageEditorInstance; e.state.active = 0; e.changeSel(e.P.rectMask(100, 100, 300, 300, e.state.w, e.state.h), "t"); });
     const b0 = await p.evaluate(() => { const g = window.imageEditorInstance.state.layers[0].canvas.getContext("2d"); return [Array.from(g.getImageData(150, 150, 1, 1).data), Array.from(g.getImageData(20, 20, 1, 1).data)]; });

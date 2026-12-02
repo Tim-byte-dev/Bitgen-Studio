@@ -32,7 +32,7 @@ const check = (n, cond, got) => {
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.handles, null, { timeout: 60000 });
     await p.waitForTimeout(600);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(800);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(800);
     await ev(() => {
       const E = window.imageEditorInstance.E;
       E.docs.setTabs(true); E.openDoc(600, 400, "hd.png", (g) => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, 600, 400); });

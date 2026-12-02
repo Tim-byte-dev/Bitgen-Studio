@@ -32,10 +32,10 @@ const check = (n, cond, got) => {
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.frames && window.imageEditorInstance.E.handles, null, { timeout: 60000 });
     await p.waitForTimeout(600);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(800);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(800);
     await ev(() => {
       const E = window.imageEditorInstance.E, D = window.PCDoc;
-      if (E.guides && E.guides.settings) Object.assign(E.guides.settings, { snap: false });
+      if (E.guides && E.guides.settings) Object.assign(E.guides.settings, { snap: false }); if (E.smartGuides) E.smartGuides.opt.on = false;   // 3.124.0: exact moves (Smart Guides would line things up)
       E.docs.setTabs(true); E.openDoc(600, 400, "frames2.png", (g) => { g.fillStyle = "#fff"; g.fillRect(0, 0, 600, 400); });
       const P = E.makeLayer("Pic", 600, 400), g = P.canvas.getContext("2d"); g.fillStyle = "#e00000"; g.fillRect(150, 100, 200, 150); E.addLayer(P, "t", false);
       const F = E.makeLayer("Frame", 600, 400, "shape"); F.shape = Object.assign({}, D.SHAPE_DEFAULT, { kind: "rect", x: 200, y: 125, w: 100, h: 100, fill: "#ffee00" }); D.rasterize(F); E.addLayer(F, "t", false);

@@ -45,7 +45,7 @@ const check = (n, cond, got) => { if (cond) { pass++; console.log("PASS: " + n);
 
     /* 2. the image editor's dockers */
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     await ev(() => { const E = window.imageEditorInstance.E; ["layers", "color", "props"].forEach((g) => { E.panels.open(g); E.panels.fold(g, false); }); });
     await p.waitForTimeout(300);
     const L = '#pcPanels > .pcgrp[data-g="layers"]';

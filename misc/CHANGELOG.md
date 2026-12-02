@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.124.0** — Fixes: a 2.836.0 comment had swallowed mode / prompt / into / label / source in the AI run's context (Generate into a closed shape, result names, a source picture); timeline text uploads go one after another per text and flushText waits for those in flight (⚙ Compile read the previous picture). Tests: 56 browser tests set full screen through E.setFull instead of clicking the clipped ⛶ (the dimension tests among them), and stale expectations updated (Neural filters, the Remove tool, ✎ Edit Text, the CAD toolbar off by default, the hidden AI panel, Smart Guides off where exact moves are tested).
 - **3.123.0** — Image Editor: Smart Guides - Layers Snap to Each Other's Edges and Centres With Guides Between Them, and to Equal Spacing
 - **3.122.0** — Image Editor: the Blob Brush Follows a Pen's Pressure and Paints Inside Live Paint Groups
 - **3.121.0** — Image Editor: the Blob Brush - Painted Strokes Become One Filled Shape, Same Colour Merges, Alt-Drag Erases (Round F Item 1 Done)

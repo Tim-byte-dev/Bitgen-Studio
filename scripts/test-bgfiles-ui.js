@@ -41,7 +41,7 @@ const api = async (p, o) => { const r = await fetch(URL_ + p.replace(/^\//, ""),
     proj = (await api("/api/projects")).current;
     tlBefore = (await api("/api/timelines")).active;
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(800);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(800);
 
     /* 1 a document with every kind of layer */
     await ev(() => {

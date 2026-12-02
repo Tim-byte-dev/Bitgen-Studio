@@ -66,7 +66,7 @@ bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
     port0 = (await ev(() => fetch("/api/unreal/settings").then((r) => r.json()))).port;
     await ev((port) => fetch("/api/unreal/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ port, alphaInverted: false }) }), STUB.port);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     await p.click('#pcMenus .mi[data-menu="File"]'); await p.waitForTimeout(120); await p.click('.kxmenu [data-cmd="file.new"]'); await p.waitForTimeout(200);
     await p.fill(".kxdlg.pcd #pdW", "640"); await p.fill(".kxdlg.pcd #pdH", "360"); await p.click(".kxdlg.pcd .ok"); await p.waitForTimeout(400);
     await ev(() => window.imageEditorInstance.E.cadBar.show(true)); await p.waitForTimeout(200);   // the CAD toolbar is off by default since 2.513.0

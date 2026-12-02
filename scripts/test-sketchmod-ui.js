@@ -40,7 +40,7 @@ const check = (n, cond, got) => {
     await p.waitForTimeout(800);
     proj = (await (await fetch(URL_ + "api/projects")).json()).current;
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(800);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(800);
     await ev(() => { const E = window.imageEditorInstance.E; Object.assign(E.guides.settings, { snap: false }); E.docs.setTabs(true); E.openDoc(800, 500, "skm.png", (g) => { g.fillStyle = "#fff"; g.fillRect(0, 0, 800, 500); }); E.ui.run("layer.newsketch"); });
     await p.waitForTimeout(300);
     const sc = (x, y) => ev(([x, y]) => { const r = document.getElementById("kxPaper").getBoundingClientRect(), z = window.imageEditorInstance.E.S.zoom; return [r.left + x * z, r.top + y * z]; }, [x, y]);

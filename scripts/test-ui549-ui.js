@@ -120,7 +120,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     /* 7 Ctrl+G after clicks in the Layers panel */
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
     await p.waitForFunction(() => window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.multi, null, { timeout: 30000 });
-    await p.click("#kxFull"); await p.waitForTimeout(800);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(800);
     await ev(() => new Promise((ok) => { const c = document.createElement("canvas"); c.width = 300; c.height = 200; window.imageEditorInstance.load(c.toDataURL("image/png"), "g549"); setTimeout(ok, 700); }));
     await ev(() => { const E = window.imageEditorInstance.E; for (const n of ["A", "B", "C"]) { E.newLayer(); E.layer().name = n; } E.multi.clear(); E.renderLayersPanel(); document.getElementById("prompt").focus(); });
     const row = async (nm, mods) => { const i = await ev((nm) => window.imageEditorInstance.E.S.layers.findIndex((L) => L.name === nm), nm); for (const m of mods || []) await p.keyboard.down(m); await p.click(`#kxLayers .kxlayer[data-i="${i}"] .nm`); for (const m of mods || []) await p.keyboard.up(m); await p.waitForTimeout(150); };

@@ -73,7 +73,7 @@ const near = (a, b, t) => !!a && b.every((v, i) => Math.abs(a[i] - v) <= (t == n
 
     // 2
     await p.evaluate(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
-    await p.click("#kxFull"); await p.waitForTimeout(900);
+    await p.evaluate(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(900);
     await p.evaluate(() => {
       const I = window.imageEditorInstance, E = I.E, S = E.S;
       E.openDoc(200, 150, "mask.png", (g) => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, 200, 150); });
