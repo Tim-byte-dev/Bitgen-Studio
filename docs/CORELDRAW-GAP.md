@@ -33,10 +33,10 @@ the last step to the print shop. Below is what is missing, then the plan.
 | **Interactive Fill**: drag on the object = a gradient line on it; drop a palette colour on the line = a new node; double-click adds, drag moves, each node its own colour *and* transparency; linear, elliptical, conical, rectangular; repeat / mirror; a skew / rotate handle | ✅ **3.91.0** a node per colour on the Gradient tool's line: drag, double-click adds / deletes, Delete, a palette colour clicked (the picked node) or dragged onto the line / a node; the bar: Linear / Elliptical / Conical / Rectangular, the node's colour / transparency / place, Repeat / Mirror, Reverse | + 3.109.0 the ◇ free-scale / skew handle | - |
 | **Interactive Transparency**: the same node line for transparency - any number of nodes, each its own %, the four shapes; on the fill only, the outline only, or both; pattern / texture transparency; merge modes | ✅ **3.92.0** a node per opacity on the Transparency tool's line (greys: black solid, white see-through; drag, double-click, Delete, a palette grey clicked / dropped), Linear / Elliptical / Conical / Rectangular, Repeat / Mirror, Apply to All / Fill / Outline | + 3.110.0 pattern / texture transparency, merge modes | - |
 | **Shadows**: Drop Shadow dragged from the middle (flat) or from an edge (a *perspective* shadow lying on the ground, with fade and stretch); feather direction and edges; **Inner Shadow** tool; **Block Shadow** (a solid vector shadow, for signs and vinyl) | ✅ **3.93.0** the Drop Shadow tool's ◪ Drop (from an edge = in perspective, Fade, Stretch; Feather average / inside / outside), ◩ Inner (dragged on the canvas), ▰ Block (solid, swept along the drag) | + 3.110.0 the feather edge types, the block shadow ⤓ To shape (a vector object of its own) | - |
-| **Symmetry drawing mode**: draw a curve, shape or text and its mirror copies are drawn live (any number of lines, at an angle); the source stays editable; works on existing objects too | ✅ **3.94.0** ⧓ vector symmetry: live copies (1 - 12 lines, turned + mirrored) of a shape / line / text, its centre and angle dragged on the canvas, Lines / Angle on the bar, Finish = layers, the symmetry drawing mode (F5 / F6 tools) | left: editing a copy edits the source (here the source is the one to edit) | - |
+| **Symmetry drawing mode**: draw a curve, shape or text and its mirror copies are drawn live (any number of lines, at an angle); the source stays editable; works on existing objects too | ✅ **3.94.0** ⧓ vector symmetry: live copies (1 - 12 lines, turned + mirrored) of a shape / line / text, its centre and angle dragged on the canvas, Lines / Angle on the bar, Finish = layers, the symmetry drawing mode (F5 / F6 tools) | by design here: the source is the one you edit and the copies follow it | - |
 | **Rectangle and outline on the property bar**: angle, mirror, corner type (round / scallop / chamfer), relative corner scaling, the four radii; outline width in real units, line style, outline colour, arrowheads; the Outline flyout (Outline Pen, colour, none, preset widths) | ✅ **3.91.0** all of these (the rectangle stays live when turned, mirrored or resized; width in px / pt / mm; ✒ on the tool column) | - | - |
-| **Vectors - the Shape tool**: every node cusp / smooth / symmetrical; reduce nodes; break / join; extract a subpath; elastic mode; **variable-width outlines** (a width profile); LiveSketch (strokes become a clean curve); B-spline; Artistic Media's Brush | ✅ the F10 Shape tool (2.425.0: node types, reduce, break / join, extract, auto-close, B-spline); **3.95.0** ⥈ elastic mode, the Variable Outline tool (width nodes + presets), LiveSketch, Artistic Media ▸ Brush (7 built-in strokes, your own from a shape, the picked line brushed) | left: LiveSketch's timer (strokes made within a delay join; here: by distance) | - |
-| **Text by hand**: the Shape tool on text - drag a letter's node to move, turn or scale that one letter; drag the frame's handles for kerning and line spacing; Fit Text to Path (distance, which side); drop caps, bullets | ✅ **3.96.0** letter nodes (drag, a box, Shift, arrows; ↔ ↕ ∠ ⟲ on the bar), ⇔ / ⇕ spacing handles, drop caps (2 - 6 lines), lists (bullets, dashes, ticks, arrows, numbers, letters), the path text's Distance (its side / mirror were there) | left: a letter's own size by its node (the Character panel does it for picked letters) | - |
+| **Vectors - the Shape tool**: every node cusp / smooth / symmetrical; reduce nodes; break / join; extract a subpath; elastic mode; **variable-width outlines** (a width profile); LiveSketch (strokes become a clean curve); B-spline; Artistic Media's Brush | ✅ the F10 Shape tool (2.425.0: node types, reduce, break / join, extract, auto-close, B-spline); **3.95.0** ⥈ elastic mode, the Variable Outline tool (width nodes + presets), LiveSketch, Artistic Media ▸ Brush (7 built-in strokes, your own from a shape, the picked line brushed) | + 3.112.0 LiveSketch's timer | - |
+| **Text by hand**: the Shape tool on text - drag a letter's node to move, turn or scale that one letter; drag the frame's handles for kerning and line spacing; Fit Text to Path (distance, which side); drop caps, bullets | ✅ **3.96.0** letter nodes (drag, a box, Shift, arrows; ↔ ↕ ∠ ⟲ on the bar), ⇔ / ⇕ spacing handles, drop caps (2 - 6 lines), lists (bullets, dashes, ticks, arrows, numbers, letters), the path text's Distance (its side / mirror were there) | + 3.112.0 a letter's own size by its node | - |
 
 ## 2. Vector effects
 
@@ -58,7 +58,7 @@ the last step to the print shop. Below is what is missing, then the plan.
 | **Spot inks** you name yourself (no Pantone data - "just use the standards") and **overprint** | ✅ 3.103.0 (vector fills: named ink, tint, Separation colour in the PDF, its plate in the preview; overprint) | M |
 | **Barcodes** (EAN, UPC, Code 128) and **QR codes** as vectors | ✅ 3.103.0 (EAN-13, UPC-A, Code 128, QR - one vector path + the digits) | S |
 | **Symbols** (one master, many linked copies) and **object styles** | ✅ 3.104.0 (symbols of shapes / type - update every copy from any copy, each at its own place and size; named shape / type styles, apply, redefine) | M |
-| Drop caps, bulleted / numbered lists in text frames | 🟡 lists in the WP layer | S |
+| Drop caps, bulleted / numbered lists in text frames | ✅ 3.96.0 (paragraph text: drop caps, bullets, numbers) | S |
 
 ## 4. Tracing and AI
 
@@ -89,6 +89,13 @@ because that is what Tim likes about it.
 
 About 14 releases. After Round A the drawing should feel like CorelDRAW's; after Round C a job can go to a print shop
 without another program.
+
+**Done (2 Dec 2026):** Rounds A - D in 3.91 - 3.107, and the left-overs in 3.108 - 3.112 (vector brushes, per-stroke
+centreline widths, blend along a path, a text's envelope as curves, the fill's skew handle, pattern transparency and
+merge modes, shadow edges, the block shadow as a shape, creep, perfect binding, spot inks on outlines and text, overprint
+preview, LiveSketch's timer, a letter's own size). What stays different on purpose: a symmetry's copies follow its
+source (edit the source); the colour profile is bitGen's own press model, not a certified standards-body profile.
+Next: docs/ILLUSTRATOR-GAP.md.
 
 ## Sources
 

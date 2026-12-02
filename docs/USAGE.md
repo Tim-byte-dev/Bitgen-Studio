@@ -11862,6 +11862,9 @@ force-quit, a second or two is the most you lose.
   ended) near the curve's end **carries it on**; one drawn along the curve **pulls it there** (☑ Adjust); anything else
   starts a new curve (**＋ New curve** forces one). **Join** is how near counts, **Smoothing** how much each stroke is
   evened out; the outline and fill settings are the curve tools'.
+  (3.112.0) **Timer** (seconds): a stroke started within that time of the last one goes on the **same** curve -
+  joined or reshaping it when it is near, another part of it when it is away from it; after the time, a new curve
+  starts. 0 = no timer (joined by distance only).
 - **Elastic mode** (⥈ on the Shape tool's bar, F10): with several nodes picked, the one you drag moves all the way and
   the others follow by how near they are to it - the far ones hardly move. Good for bending a whole curve gently.
 
@@ -11873,6 +11876,8 @@ force-quit, a second or two is the most you lose.
     arrow keys nudge them (Shift = 10 px).
   - The bar shows the picked letters' **↔** (moved sideways, px), **↕** (baseline shift, px, + = up) and **∠** (turned on
     their spot, ° counter-clockwise), **⟲** puts them back, **⟲ All letters** puts every letter back.
+  - (3.112.0) **A** sets the picked letters' **own size** (a big first letter, a smaller word) - the rest of the text
+    keeps its size; type the text's own size to put them back.
   - **⇔** at the bottom right of the text: drag it right / left for wider / tighter letter spacing. **⇕** at the bottom
     left: drag it down / up for more / less line spacing.
   - Each drag is one undo step. A turned text works too. Text on a path, vertical, warped text and text effects keep

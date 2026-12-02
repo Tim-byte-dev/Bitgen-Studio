@@ -62,7 +62,7 @@
     /** a drag in picture px as the text's own (unturned) direction */
     const unturn = (M, dx, dy) => { if (!M) return [dx, dy]; const det = M[0] * M[3] - M[1] * M[2] || 1; return [(M[3] * dx - M[2] * dy) / det, (-M[1] * dx + M[0] * dy) / det]; };
     const R0 = () => 7 / (S.zoom || 1);
-    const pickedVals = (L) => { const i = [...sel][0]; if (i == null) return null; const st = R.styleAt(L.text, i); return { dx: +st.dx || 0, base: +st.baseline || 0, rot: +st.rot || 0 }; };
+    const pickedVals = (L) => { const i = [...sel][0]; if (i == null) return null; const st = R.styleAt(L.text, i); return { dx: +st.dx || 0, base: +st.baseline || 0, rot: +st.rot || 0, size: +st.size || +L.text.size || 0 }; };   // 3.112.0: + size
 
     /* ---- the Shape tool on a text */
     const d0 = T.down, m0 = T.move, u0 = T.up, o0 = T.options, b0 = T.bindOptions, k0 = T.key, l0 = T.leave;
@@ -124,7 +124,7 @@
       const v = pickedVals(L);
       return `<span style="color:var(--pc-dim)">${sel.size ? `${sel.size} letter(s)` : "Click a letter's node (Shift = more, or drag a box) and drag it; ⇔ / ⇕ = letter / line spacing"}</span><span class="sep"></span>`
         + (v ? `<label title="The picked letters moved sideways (px)">↔ <input type="number" id="thDx" value="${r2(v.dx)}" style="width:52px"></label><label title="Baseline shift (px, + = up)">↕ <input type="number" id="thBl" value="${r2(v.base)}" style="width:52px"></label>`
-          + `<label title="The picked letters turned on their spot (°)">∠ <input type="number" id="thRot" value="${r2(v.rot)}" style="width:52px"></label><button type="button" class="ghost" id="thReset" title="The picked letters back to their places (straight)">⟲</button>` : "")
+          + `<label title="The picked letters turned on their spot (°)">∠ <input type="number" id="thRot" value="${r2(v.rot)}" style="width:52px"></label><label title="The picked letters' own size (3.112.0) - the rest of the text keeps its size">A <input type="number" id="thSz" min="1" max="2000" value="${r2(v.size)}" style="width:52px"></label><button type="button" class="ghost" id="thReset" title="The picked letters back to their places (straight)">⟲</button>` : "")
         + `<span class="sep"></span><button type="button" class="ghost" id="thAll" title="Every letter back to its place (no shifts - baseline shifts too - no turns)">⟲ All letters</button>`;
     };
     T.bindOptions = function (o) {
@@ -135,6 +135,7 @@
       if (q("thDx")) q("thDx").onchange = (e) => setAll("letters ↔", () => ({ dx: +e.target.value || null }));
       if (q("thBl")) q("thBl").onchange = (e) => setAll("letters ↕", () => ({ baseline: +e.target.value || null }));
       if (q("thRot")) q("thRot").onchange = (e) => setAll("turn letters", () => ({ rot: +e.target.value || null }));
+      if (q("thSz")) q("thSz").onchange = (e) => { const v = Math.max(1, Math.min(2000, +e.target.value || 0)); setAll("letter size", () => ({ size: v === +L.text.size ? null : v })); };   // 3.112.0: a letter's own size
       if (q("thReset")) q("thReset").onclick = () => setAll("letters back", () => ({ dx: null, baseline: null, rot: null }));
       q("thAll").onclick = () => { E.setLayer(L, "all letters back", (x) => { const len = String(x.text.str || "").length; x.text.runs = R.applyRun(x.text.runs || [], 0, len, { dx: null, rot: null, baseline: null }, len, x.text); if (!x.text.runs.length) delete x.text.runs; }); E.drawOverlay(); };
     };

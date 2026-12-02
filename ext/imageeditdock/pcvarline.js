@@ -129,6 +129,10 @@
     const n = pts.length, K = Math.max(0, Math.round(k)); if (n < 3 || !K) return pts.map((p) => [p[0], p[1]]);
     return pts.map((p, i) => { if (i === 0 || i === n - 1) return [p[0], p[1]]; let sx = 0, sy = 0, c = 0; for (let j = Math.max(0, i - K); j <= Math.min(n - 1, i + K); j++) { sx += pts[j][0]; sy += pts[j][1]; c++; } return [sx / c, sy / c]; });
   }
+  /** 3.112.0: LiveSketch's timer - a stroke started within `sec` seconds of the last one goes on the same curve (near =
+   *  joined or reshaped as before, far = another part of it); after that a new curve starts. sec 0 = no timer (distance
+   *  only, as before) -> "same" | "new" | "distance" */
+  function timerSays(lastEnd, now, sec) { if (!(sec > 0)) return "distance"; return lastEnd && now - lastEnd <= sec * 1000 ? "same" : "new"; }
   /** the nearest point of a polyline to p: {d, i (the segment), x, y} */
   function nearestOn(pts, p) {
     let best = { d: Infinity, i: 0, x: pts[0][0], y: pts[0][1] };
@@ -273,9 +277,11 @@
     });
 
     /* ---- LiveSketch */
-    const ls = Object.assign({ join: 20, smooth: 40, adjust: true }, store.get("lsk", {}));
-    let lk = null, fresh = false;
-    const keepLs = () => store.set("lsk", { join: ls.join, smooth: ls.smooth, adjust: ls.adjust });
+    const ls = Object.assign({ join: 20, smooth: 40, adjust: true, timer: 0 }, store.get("lsk", {}));
+    let lk = null, fresh = false, lastEnd = 0;
+    const keepLs = () => store.set("lsk", { join: ls.join, smooth: ls.smooth, adjust: ls.adjust, timer: ls.timer });
+    /** the sketch's path: its main curve + the parts the timer added (shape.lsk.more) */
+    const pathOf = (lsk) => ({ subs: [fit(lsk.pts)].concat((lsk.more || []).map((p) => fit(p))) });
     const fit = (pts) => Q.fromPolygon(pts, false, 0.6 + ls.smooth / 40, 35);
     T.livesketch = {
       id: "livesketch", name: "LiveSketch", cursor: "crosshair",
@@ -284,6 +290,7 @@
           + `<label title="How near a stroke must start / run to the sketch to join it (screen px)">Join <input type="number" id="lskJ" min="2" max="200" value="${ls.join}" style="width:48px"></label>`
           + `<label title="How much each stroke is smoothed">Smoothing <input type="range" id="lskS" min="0" max="100" value="${ls.smooth}" style="width:70px"></label>`
           + `<label title="A stroke drawn along the sketch pulls it there"><input type="checkbox" id="lskA"${ls.adjust ? " checked" : ""}> Adjust</label>`
+          + `<label title="Timer (seconds): strokes started within this time of the last one go on the same curve, even away from it; after it, a new curve starts. 0 = off (joined by distance only)">Timer <input type="number" id="lskT" min="0" max="10" step="0.1" value="${ls.timer}" style="width:46px"> s</label>`
           + `<button type="button" class="ghost" id="lskN" title="The next stroke starts a new curve">＋ New curve</button>` + V.lineBar();
       },
       bindOptions(o) {
@@ -292,6 +299,7 @@
         q("lskJ").addEventListener("keydown", (e) => e.stopPropagation()); q("lskJ").onchange = () => { ls.join = clamp(+q("lskJ").value || 20, 2, 200); keepLs(); };
         q("lskS").onchange = () => { ls.smooth = +q("lskS").value; keepLs(); };
         q("lskA").onchange = () => { ls.adjust = q("lskA").checked; keepLs(); };
+        q("lskT").addEventListener("keydown", (e) => e.stopPropagation()); q("lskT").onchange = () => { ls.timer = clamp(+q("lskT").value || 0, 0, 10); keepLs(); };
         q("lskN").onclick = () => { fresh = true; say("LiveSketch: the next stroke starts a new curve"); };
       },
       down(e, fx, fy) { if (!S.w) return false; lk = { pts: [[fx, fy]] }; },
@@ -300,10 +308,15 @@
         const d = lk; lk = null; E.drawOverlay();
         if (!d || d.pts.length < 3) return;
         const stroke = smooth(d.pts, 1 + ls.smooth / 12).map(([x, y]) => [r3(x), r3(y)]), A = E.layer();
-        const cur = !fresh && A && isLine(A) && A.shape.lsk ? A : null; fresh = false;
+        const tm = timerSays(lastEnd, Date.now(), ls.timer); lastEnd = Date.now();   // 3.112.0: the timer
+        const cur = !fresh && tm !== "new" && A && isLine(A) && A.shape.lsk ? A : null; fresh = false;
         const m = liveMerge(cur ? cur.shape.lsk.pts : null, stroke, ls.join / (S.zoom || 1), ls.adjust);
+        if (cur && m.kind === "new" && tm === "same") {   // within the time, away from the curve: another part of it
+          V.once("LiveSketch part", () => { cur.shape.lsk = Object.assign({}, cur.shape.lsk, { more: (cur.shape.lsk.more || []).concat([stroke]) }); cur.shape.path = pathOf(cur.shape.lsk); Q.syncShape(cur.shape); D.rasterize(cur); });
+          return say(`LiveSketch: another part of the same curve (the timer - ${ls.timer} s)`);
+        }
         if (cur && m.kind !== "new") {
-          V.once(m.kind === "join" ? "LiveSketch join" : "LiveSketch adjust", () => { cur.shape.lsk = { pts: m.pts }; cur.shape.path = { subs: [fit(m.pts)] }; Q.syncShape(cur.shape); D.rasterize(cur); });
+          V.once(m.kind === "join" ? "LiveSketch join" : "LiveSketch adjust", () => { cur.shape.lsk = Object.assign({}, cur.shape.lsk, { pts: m.pts }); cur.shape.path = pathOf(cur.shape.lsk); Q.syncShape(cur.shape); D.rasterize(cur); });
           return say(m.kind === "join" ? "LiveSketch: carried on" : "LiveSketch: the curve reshaped along your stroke");
         }
         V.once("LiveSketch", () => { const L = V.newLine(fit(stroke), "Sketch " + (S.layers.filter((x) => x.shape && x.shape.lsk).length + 1), { fillOn: false }); L.shape.lsk = { pts: stroke }; Q.syncShape(L.shape); D.rasterize(L); });
@@ -317,7 +330,7 @@
     E.varline = { nodesXY, locate, brushPath, mine, live: () => Object.assign({}, ls) };
   }
 
-  const api = { PRESETS, widthAt, polyLen, along, varBand, drawVar, BRUSHES, brushUnit, mapBrush, toBrush, smooth, nearestOn, liveMerge, install };
+  const api = { PRESETS, widthAt, polyLen, along, varBand, drawVar, BRUSHES, brushUnit, mapBrush, toBrush, smooth, nearestOn, liveMerge, timerSays, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCVarLine = api;
 })(typeof window !== "undefined" ? window : globalThis);
