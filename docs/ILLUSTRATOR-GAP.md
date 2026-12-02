@@ -81,7 +81,7 @@ Those four are the round worth doing. The rest are smaller conveniences, listed 
 |---|---|---|---|
 | **Export for Screens / Asset Export**: every artboard or picked asset at several sizes (1x, 2x, 3x) and formats in one go | 🟡 Export As (one size); artboards export | ★★ | S |
 | **Isolation mode**: double-click a group to edit inside it, everything else dimmed | 🟡 in the 3D push/pull models only | ★ | S |
-| Smart Guides (alignment hints to other objects while dragging) | 🟡 snapping to guides, the picture's edges / centre and the grid - not to other objects' edges / centres | ★★ | S |
+| Smart Guides (alignment hints to other objects while dragging) | ✅ 3.123.0 (View ▸ Smart Guides: snap to other layers' edges / centres, guides between them, equal spacing) | ★★ | S |
 | Text to Vector Graphic, Image Trace, Retype | ✅ ✨ Vector From Words (3.107), Trace Picture (3.106), ✨ Match Font (3.89) - all local | - | - |
 | Variable data (CSV into text / pictures) | ✅ mail merge | - | - |
 
@@ -104,7 +104,7 @@ optional.
    swatches) + ✨ palettes from words through the local LLM. 3.119.0: colour libraries (named web colours, your
    spot inks, swatches, three built-in sets). **Round E is done.**
 
-**Round F - drawing conveniences (2 releases):** ✅ Shaper + Join (3.120.0), ✅ Blob Brush (3.121.0); Smart Guides to other objects (+ Isolation
+**Round F - drawing conveniences (2 releases):** ✅ Shaper + Join (3.120.0), ✅ Blob Brush (3.121.0); ✅ Smart Guides (3.123.0) (+ Isolation
 mode, Global Edit).
 
 **Round G - patterns and brushes (2 releases):** the Pattern editing mode (grid, brick, hex, live copies); Pattern and

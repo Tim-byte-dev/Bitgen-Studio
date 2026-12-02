@@ -1225,6 +1225,7 @@ A layered picture editor with selections, retouching, smart objects, type, vecto
 - **Shaper and Join tool** — rough drawing becomes clean shapes (line, triangle, rectangle or turned four-sided shape, regular polygon of 5 - 8 sides, ellipse); a scribble over overlapping shapes merges the parts it crosses or cuts one away; the Join tool joins two open ends where you scrub (crossing ends trimmed) or closes one path. *Where:* Layer ▸ ✎ Shaper (Shift+N), Layer ▸ ⟗ Join Tool (3.120.0)
 - **Blob Brush** — painted strokes become one filled vector shape in the foreground colour; strokes touching a shape of the same colour merge with it, another colour makes its own shape on top; Alt-drag erases from filled shapes; [ / ] size. *Where:* Layer ▸ 🖌 Blob Brush (Shift+B) (3.121.0)
 - **Blob Brush: pen pressure, Live Paint** — a pen's pressure sets the Blob Brush's width (a fifth of the size at the lightest touch, through the Tablet curve; Pressure off = even); strokes painted inside a Live Paint group become shapes of that group (new areas to fill), same-colour blobs there merge, and the eraser cuts the group's outlines. *Where:* Layer ▸ 🖌 Blob Brush (Shift+B) (3.122.0)
+- **Smart Guides** — while the Move tool drags a layer it snaps to other layers' edges and centres, draws magenta guides between them named by what lines up, and snaps to equal spacing in a row or column with both gaps shown; Alt = free. *Where:* View ▸ Smart Guides (3.123.0)
 
 ### Actions and automation
 

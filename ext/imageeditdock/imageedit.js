@@ -3101,6 +3101,7 @@
     if (win.PCShaper && win.PCShaper.install) win.PCShaper.install(E);   // 3.120.0: Layer ▸ Shaper (Shift+N) / Join Tool
     if (win.PCBlob && win.PCBlob.install) win.PCBlob.install(E);   // 3.121.0: Layer ▸ Blob Brush (Shift+B)
     if (win.PCGuides && win.PCGuides.install) win.PCGuides.install(E);   // 2.440.0: rulers in units, guidelines, snapping
+    if (win.PCSmartGuides && win.PCSmartGuides.install) win.PCSmartGuides.install(E);   // 3.123.0: View ▸ Smart Guides (after the snapping it wraps)
     if (win.PCDims && win.PCDims.install) win.PCDims.install(E);
     if (win.PCFrames && win.PCFrames.install) win.PCFrames.install(E);
     if (win.PCPrefs && win.PCPrefs.install) win.PCPrefs.install(E);   // 2.444.0: ⚙ the editor's settings (tabs modules add)

@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.123.0** — Image Editor: Smart Guides - Layers Snap to Each Other's Edges and Centres With Guides Between Them, and to Equal Spacing
 - **3.122.0** — Image Editor: the Blob Brush Follows a Pen's Pressure and Paints Inside Live Paint Groups
 - **3.121.0** — Image Editor: the Blob Brush - Painted Strokes Become One Filled Shape, Same Colour Merges, Alt-Drag Erases (Round F Item 1 Done)
 - **3.120.0** — Image Editor: the Shaper (Rough Drawing to Clean Lines, Triangles, Rectangles, Polygons, Ellipses; Scribble to Merge or Cut) and the Join Tool (Ends Joined, Crossings Trimmed)

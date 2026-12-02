@@ -10848,6 +10848,16 @@ foreground colour - an outline whose nodes the Shape tool can edit, not pixels.
   eraser also cuts the group's own outlines.
 - Each stroke is one undo step. **Esc**, **Enter** or **✔ Done** goes back to the tool you had before.
 
+### Smart Guides - line layers up with each other while moving them (3.123.0)
+
+**View ▸ Smart Guides** (on at first): while the **Move** tool drags a layer, it snaps to the other layers' **edges and
+centres** - left, centre, right, top, middle, bottom - even when View ▸ Snap To ▸ Objects is off.
+
+- A magenta guide is drawn **between** the layer and the ones it lines up with, named by what lines up.
+- **Equal spacing**: when the gap to the next layer in the row (or column) is close to a gap between two other layers
+  there, it snaps to the same gap, and both gaps are shown with their size.
+- Guidelines and the grid (View ▸ Snap To) win where they already snapped. Hold **Alt** while dragging to move freely.
+
 ## Laser panel: toolpaths and G-code (2.803.0)
 
 The image editor can make a laser cutter / engraver job from the picture's layers. **Window ▸ Laser** opens the panel:
