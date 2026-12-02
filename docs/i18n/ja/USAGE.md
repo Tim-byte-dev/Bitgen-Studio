@@ -3420,7 +3420,7 @@ Install ボタンにはパッケージ名とダウンロードサイズが表示
   - すべてのクリップは作成方法を記憶しています：Unreal プロジェクトを変更した後、**Render Again** で作り直せます。
 
 ## パラメトリック 3D ボディ：Extrude、Revolve、Fillet、Chamfer、Shell、Split Body（2.471.0）
-<!-- en: parametric-3d-bodies-extrude-revolve-fillet-chamfer-shell-split-body-2-471-0 63bdeef9db33 -->
+<!-- en: parametric-3d-bodies-extrude-revolve-fillet-chamfer-shell-split-body-2-471-0 791257461528 -->
 
 - CAD ツールバーの **SOLID タブ**（および Layer ▸ Extrude… / Revolve… / Fillet… / Chamfer… / Shell… / Split Body… / Change Parameters…）。閉じたスケッチを描いてから（SKETCH タブ）、次の操作を行います：
   - **Extrude**（押し出し）：スケッチの閉じたプロファイル（すべて - 穴は切り抜かれます - またはチェックを付けたもの）、距離、One side / Symmetric / Two sides、開始オフセットを指定します。**New Body** で新しい **ボディレイヤー** を作り、**Join / Cut / Intersect** は選んだボディに対して働きます。
@@ -3428,7 +3428,7 @@ Install ボタンにはパッケージ名とダウンロードサイズが表示
   - **Fillet**（フィレット）/ **Chamfer**（面取り）で鋭いエッジを処理します - すべて、上側または下側のエッジ、垂直なエッジ、または面の周囲のエッジ。**Shell**（シェル）はボディを中空にし、上側または下側を開口させます。
   - **Split Body**（ボディの分割）：平面（XY / XZ / YZ、距離を指定）で分割します。このレイヤーには片側が残り、もう片側は **新しいボディレイヤー** になります。どちらもパラメトリックなままです。
 - **パラメトリック**：すべての数値は入力できる式です - `25`、`depth`、`depth / 10 + 2`、`1 in`、`30 deg`（入力中に値が表示されます）。**ƒx Change Parameters** で数値に名前を付けられます（互いに参照できます）。1 つを変更すると、それを使うすべてのフィーチャーが追従します。後から **スケッチ** を編集すると、そのボディは自動的に作り直されます。
-- **🧊 Body タブ**（Properties）には **フィーチャー** が順番に並びます：☑ でオフ（抑制）、✎ またはダブルクリックで編集、↑ ↓ で並べ替え、✕ で削除します。失敗したフィーチャーは理由とともに赤で表示され、ボディの残りの部分はそのまま保たれます。その下には **View**（Home / Front / Back / Top / Bottom / Right / Left、Turn / Tilt / Roll、**🖐 Orbit**）があります。
+- **🧊 3D Bodies タブ**（Properties）には **フィーチャー** が順番に並びます：☑ でオフ（抑制）、✎ またはダブルクリックで編集、↑ ↓ で並べ替え、✕ で削除します。失敗したフィーチャーは理由とともに赤で表示され、ボディの残りの部分はそのまま保たれます。その下には **View**（Home / Front / Back / Top / Bottom / Right / Left、Turn / Tilt / Roll、**🖐 Orbit**）があります。
   - **🖐 Orbit** ではキャンバス上でボディをドラッグして回転させます。ほかに **Look**（色、金属、粗さ、エッジ、ディテール）と **Export**（STL、glTF .glb、STEP、→ Timeline）があります。変更はそれぞれ元に戻す 1 ステップです。
 - ボディレイヤーは **スマートオブジェクト** です：移動、拡大縮小、回転、ワープ、フィルター、マスクがすべて使えます。
 - **Settings ▸ 3D** でエンジンを選びます：**In the browser (OpenCascade)** - 正確なソリッドで、インストール不要 - または **Blender (on this computer)**。どちらでも同じボディが作られます。

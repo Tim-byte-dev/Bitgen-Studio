@@ -3520,7 +3520,7 @@ Install 按钮上会显示软件包名称和下载大小。如果软件包超出
   - 每个片段都会记住自己的生成方式：修改 Unreal 项目后，用 **Render Again** 即可重新生成。
 
 ## 参数化 3D 实体：Extrude、Revolve、Fillet、Chamfer、Shell、Split Body（2.471.0）
-<!-- en: parametric-3d-bodies-extrude-revolve-fillet-chamfer-shell-split-body-2-471-0 63bdeef9db33 -->
+<!-- en: parametric-3d-bodies-extrude-revolve-fillet-chamfer-shell-split-body-2-471-0 791257461528 -->
 
 - CAD 工具栏上的 **SOLID** 选项卡（以及 Layer ▸ Extrude… / Revolve… / Fillet… / Chamfer… / Shell… / Split Body… / Change Parameters…）。先绘制一个闭合草图（SKETCH 选项卡），然后：
   - **Extrude**（拉伸）：草图的闭合轮廓（全部轮廓——孔洞会被挖空——或你勾选的轮廓）、距离、One side / Symmetric / Two sides、起始偏移。**New Body** 新建一个**实体图层**；**Join / Cut / Intersect** 作用于你选中的实体。
@@ -3528,7 +3528,7 @@ Install 按钮上会显示软件包名称和下载大小。如果软件包超出
   - 对锐边进行 **Fillet**（圆角）/ **Chamfer**（倒角）——全部边、顶部或底部的边、竖直边，或环绕各面的边。**Shell**（抽壳）将实体挖空，在顶部或底部开口。
   - **Split Body**（分割实体）：一个平面（XY / XZ / YZ，位于指定距离）；本图层保留一侧，另一侧成为一个**新的实体图层**。两者都保持参数化。
 - **参数化**：每个数值都是可以输入的算式——`25`、`depth`、`depth / 10 + 2`、`1 in`、`30 deg`（输入时即显示计算结果）。**ƒx Change Parameters** 为你的数值命名（每个参数都可以引用其他参数）；修改其中一个，所有使用它的特征都会随之更新。之后编辑**草图**，其实体会自动重建。
-- **🧊 Body** 选项卡（Properties）按顺序列出各个**特征**：☑ 关闭某个特征（抑制），✎ 或双击进行编辑，↑ ↓ 调整顺序，✕ 删除。失败的特征以红色显示并给出原因；实体的其余部分保持不变。下方依次是：**View**（Home / Front / Back / Top / Bottom / Right / Left，Turn / Tilt / Roll，**🖐 Orbit**
+- **🧊 3D Bodies** 选项卡（Properties）按顺序列出各个**特征**：☑ 关闭某个特征（抑制），✎ 或双击进行编辑，↑ ↓ 调整顺序，✕ 删除。失败的特征以红色显示并给出原因；实体的其余部分保持不变。下方依次是：**View**（Home / Front / Back / Top / Bottom / Right / Left，Turn / Tilt / Roll，**🖐 Orbit**
   - 在画布上拖动实体）、**Look**（颜色、金属度、粗糙度、边线、细节）和 **Export**（STL、glTF .glb、STEP、→ Timeline）。每次更改都是一个撤销步骤。
 - 实体图层是一个**智能对象**：移动、缩放、旋转、变形、滤镜和蒙版都对它有效。
 - **Settings ▸ 3D** 用于选择引擎：**In the browser (OpenCascade)**——精确实体，无需安装任何东西——或 **Blender (on this computer)**。两者构建出的实体相同。

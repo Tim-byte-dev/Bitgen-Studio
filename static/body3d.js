@@ -276,26 +276,34 @@
   const hexRGB = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || "")); const n = m ? parseInt(m[1], 16) : 0xb8c4d0; return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]; };
   /** a .glb: one mesh, positions + normals (flat per triangle) + indices, one PBR material; model units -> metres / 100
    *  so a 200-pixel body is 2 m in a 3D layer (glTF is Y up - as model space) */
-  function toGLB(m, o) {
-    const opt = o || {}, k = opt.scale == null ? 0.01 : opt.scale;
-    const V = m.vertices, T = m.triangles, n = T.length;
-    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = new Uint32Array(n);
-    const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
-    for (let t = 0; t < n; t += 3) {
-      const P = [T[t], T[t + 1], T[t + 2]].map((i) => [V[i * 3] * k, V[i * 3 + 1] * k, V[i * 3 + 2] * k]);
-      const u = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], v = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]];
-      const N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...N) || 1;
-      for (let j = 0; j < 3; j++) { for (let q = 0; q < 3; q++) { pos[(t + j) * 3 + q] = P[j][q]; nor[(t + j) * 3 + q] = N[q] / l; mn[q] = Math.min(mn[q], P[j][q]); mx[q] = Math.max(mx[q], P[j][q]); } idx[t + j] = t + j; }
-    }
-    const bin = new Uint8Array(pos.byteLength + nor.byteLength + idx.byteLength);
-    bin.set(new Uint8Array(pos.buffer), 0); bin.set(new Uint8Array(nor.buffer), pos.byteLength); bin.set(new Uint8Array(idx.buffer), pos.byteLength * 2);
-    const [r, g, b] = hexRGB(opt.color);
-    const gltf = { asset: { version: "2.0", generator: "bitGen Studio body3d" }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0, name: opt.name || "body" }],
-      meshes: [{ name: opt.name || "body", primitives: [{ attributes: { POSITION: 0, NORMAL: 1 }, indices: 2, material: 0 }] }],
-      materials: [{ name: "body", pbrMetallicRoughness: { baseColorFactor: [r, g, b, 1], metallicFactor: opt.metal == null ? 0.1 : +opt.metal, roughnessFactor: opt.rough == null ? 0.45 : +opt.rough } }],
-      buffers: [{ byteLength: bin.byteLength }],
-      bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: pos.byteLength, target: 34962 }, { buffer: 0, byteOffset: pos.byteLength, byteLength: nor.byteLength, target: 34962 }, { buffer: 0, byteOffset: pos.byteLength * 2, byteLength: idx.byteLength, target: 34963 }],
-      accessors: [{ bufferView: 0, componentType: 5126, count: n, type: "VEC3", min: mn, max: mx }, { bufferView: 1, componentType: 5126, count: n, type: "VEC3" }, { bufferView: 2, componentType: 5125, count: n, type: "SCALAR" }] };
+  function toGLB(m, o) { const opt = o || {}; return toGLBParts([{ mesh: m, color: opt.color, metal: opt.metal, rough: opt.rough, name: opt.name }], opt); }
+  /** 3.130.0: a .glb of SEVERAL bodies (a 3D layer): parts = [{mesh, pos: [x, y, z], color, metal, rough, name}] - one node,
+   *  mesh and material each, the part's place baked into its positions */
+  function toGLBParts(parts, o) {
+    const opt = o || {}, k = opt.scale == null ? 0.01 : opt.scale, chunks = [], nodes = [], meshes = [], materials = [], views = [], accs = [];
+    let off = 0;
+    parts.filter((pt) => pt && pt.mesh && pt.mesh.triangles && pt.mesh.triangles.length).forEach((pt, pi) => {
+      const V = pt.mesh.vertices, T = pt.mesh.triangles, n = T.length, P0 = pt.pos || [0, 0, 0];
+      const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = new Uint32Array(n);
+      const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+      for (let t = 0; t < n; t += 3) {
+        const P = [T[t], T[t + 1], T[t + 2]].map((i) => [(V[i * 3] + (+P0[0] || 0)) * k, (V[i * 3 + 1] + (+P0[1] || 0)) * k, (V[i * 3 + 2] + (+P0[2] || 0)) * k]);
+        const u = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], v = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]];
+        const N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...N) || 1;
+        for (let j = 0; j < 3; j++) { for (let q = 0; q < 3; q++) { pos[(t + j) * 3 + q] = P[j][q]; nor[(t + j) * 3 + q] = N[q] / l; mn[q] = Math.min(mn[q], P[j][q]); mx[q] = Math.max(mx[q], P[j][q]); } idx[t + j] = t + j; }
+      }
+      const b0 = views.length;
+      for (const [arr, tgt] of [[pos, 34962], [nor, 34962], [idx, 34963]]) { views.push({ buffer: 0, byteOffset: off, byteLength: arr.byteLength, target: tgt }); chunks.push(new Uint8Array(arr.buffer)); off += arr.byteLength; }
+      const a0 = accs.length;
+      accs.push({ bufferView: b0, componentType: 5126, count: n, type: "VEC3", min: mn, max: mx }, { bufferView: b0 + 1, componentType: 5126, count: n, type: "VEC3" }, { bufferView: b0 + 2, componentType: 5125, count: n, type: "SCALAR" });
+      const [r, g, b] = hexRGB(pt.color), nm = pt.name || (parts.length > 1 ? "body" + (pi + 1) : opt.name || "body");
+      materials.push({ name: nm, pbrMetallicRoughness: { baseColorFactor: [r, g, b, 1], metallicFactor: pt.metal == null ? 0.1 : +pt.metal, roughnessFactor: pt.rough == null ? 0.45 : +pt.rough } });
+      meshes.push({ name: nm, primitives: [{ attributes: { POSITION: a0, NORMAL: a0 + 1 }, indices: a0 + 2, material: materials.length - 1 }] });
+      nodes.push({ mesh: meshes.length - 1, name: nm });
+    });
+    const bin = new Uint8Array(off); { let o2 = 0; for (const c of chunks) { bin.set(c, o2); o2 += c.byteLength; } }
+    const gltf = { asset: { version: "2.0", generator: "bitGen Studio body3d" }, scene: 0, scenes: [{ nodes: nodes.map((_, i) => i) }], nodes, meshes, materials,
+      buffers: [{ byteLength: bin.byteLength }], bufferViews: views, accessors: accs };
     let js = new TextEncoder().encode(JSON.stringify(gltf)); const jpad = (4 - (js.length % 4)) % 4;
     if (jpad) { const t = new Uint8Array(js.length + jpad); t.set(js); t.fill(0x20, js.length); js = t; }
     const total = 12 + 8 + js.length + 8 + bin.length, out = new Uint8Array(total), dv = new DataView(out.buffer);
@@ -304,6 +312,18 @@
     const bo = 20 + js.length; dv.setUint32(bo, bin.length, true); dv.setUint32(bo + 4, 0x004e4942, true); out.set(bin, bo + 8);
     return out;
   }
+  /** 3.130.0: several bodies -> one mesh (for STL): items = [{mesh, pos}] */
+  function mergeMeshes(items) {
+    let nv = 0, nt = 0; for (const it of items) if (it && it.mesh) { nv += it.mesh.vertices.length; nt += it.mesh.triangles.length; }
+    const V = new Float32Array(nv), T = new Uint32Array(nt); let vo = 0, to = 0;
+    for (const it of items) {
+      if (!it || !it.mesh) continue; const m = it.mesh, p = it.pos || [0, 0, 0], base = vo / 3;
+      for (let i = 0; i < m.vertices.length; i += 3) { V[vo + i] = m.vertices[i] + (+p[0] || 0); V[vo + i + 1] = m.vertices[i + 1] + (+p[1] || 0); V[vo + i + 2] = m.vertices[i + 2] + (+p[2] || 0); }
+      for (let i = 0; i < m.triangles.length; i++) T[to + i] = m.triangles[i] + base;
+      vo += m.vertices.length; to += m.triangles.length;
+    }
+    return { vertices: V, triangles: T };
+  }
 
   /* ================================ drawing it (three.js) ================================ */
   let R = null;
@@ -311,14 +331,23 @@
     const w = Math.max(1, Math.round(o.w)), h = Math.max(1, Math.round(o.h));
     if (!R) { R = new T.WebGLRenderer({ canvas: root.document.createElement("canvas"), alpha: true, antialias: true, preserveDrawingBuffer: true, premultipliedAlpha: false }); R.setClearColor(0x000000, 0); }
     R.setSize(w, h, false);
-    const scene = new T.Scene(), geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(Array.from(m.vertices), 3));
-    geo.setIndex(Array.from(m.triangles)); geo.computeVertexNormals();
-    const mat = new T.MeshStandardMaterial({ color: new T.Color(o.color || "#b8c4d0"), metalness: o.metal == null ? 0.1 : o.metal, roughness: o.rough == null ? 0.45 : o.rough, flatShading: !m.smooth, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: T.DoubleSide });
-    const grp = new T.Group(); grp.add(new T.Mesh(geo, mat));
-    if (o.edges !== false) {
-      const eg = new T.BufferGeometry(); eg.setAttribute("position", new T.Float32BufferAttribute(Array.from(o.edgeLines || featureEdges(m, 30)), 3));
-      grp.add(new T.LineSegments(eg, new T.LineBasicMaterial({ color: new T.Color(o.edgeColor || "#1b2733") })));
+    // 3.130.0: o.items = [{mesh, pos: [x, y, z], color, metal, rough, edges, edgeColor, edgeLines}] = a 3D LAYER (a group of
+    // bodies) drawn as ONE scene - one camera, one view, the bodies hiding each other properly; else the one mesh m
+    const items = o.items || [{ mesh: m, color: o.color, metal: o.metal, rough: o.rough, edges: o.edges, edgeColor: o.edgeColor, edgeLines: o.edgeLines }];
+    const scene = new T.Scene(), grp = new T.Group(), trash = [];
+    for (const it of items) {
+      const mm = it.mesh; if (!mm || !mm.vertices) continue;
+      const geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.Float32BufferAttribute(Array.from(mm.vertices), 3));
+      geo.setIndex(Array.from(mm.triangles)); geo.computeVertexNormals();
+      const mat = new T.MeshStandardMaterial({ color: new T.Color(it.color || "#b8c4d0"), metalness: it.metal == null ? 0.1 : it.metal, roughness: it.rough == null ? 0.45 : it.rough, flatShading: !mm.smooth, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: T.DoubleSide });
+      const sub = new T.Group(); sub.add(new T.Mesh(geo, mat)); trash.push(geo, mat);
+      if (it.edges !== false) {
+        const eg = new T.BufferGeometry(); eg.setAttribute("position", new T.Float32BufferAttribute(Array.from(it.edgeLines || mm.edgeLines || featureEdges(mm, 30)), 3));
+        const em = new T.LineBasicMaterial({ color: new T.Color(it.edgeColor || "#1b2733") }); sub.add(new T.LineSegments(eg, em)); trash.push(eg, em);
+      }
+      const p = it.pos || [0, 0, 0]; sub.position.set(+p[0] || 0, +p[1] || 0, +p[2] || 0);
+      grp.add(sub);
     }
     const v = o.view || {}, rad = (d) => (d || 0) * Math.PI / 180;
     grp.rotation.order = "XYZ"; grp.rotation.set(rad(v.pitch), rad(v.yaw), rad(v.roll));
@@ -331,7 +360,7 @@
     const cam = new T.OrthographicCamera(-p.x / k, (w - p.x) / k, p.y / k, -(h - p.y) / k, -1e5, 1e5);
     cam.position.set(0, 0, 1e4); cam.lookAt(0, 0, 0);
     R.render(scene, cam);
-    geo.dispose(); mat.dispose();
+    for (const t of trash) t.dispose();
     return R.domElement;
   }
 
@@ -356,7 +385,7 @@
   }
 
   const Body3D = { TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan,
-    meshInfo, featureEdges, toSTL, toGLB, hexRGB, render, engine, setEngine, build };
+    meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;
 })(typeof window !== "undefined" ? window : globalThis);

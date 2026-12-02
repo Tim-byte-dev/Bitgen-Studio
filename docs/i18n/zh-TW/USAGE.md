@@ -3520,7 +3520,7 @@ Install 按鈕上會顯示軟體套件名稱和下載大小。如果軟體套件
   - 每個片段都會記住自己的生成方式：修改 Unreal 專案後，用 **Render Again** 即可重新生成。
 
 ## 參數化 3D 實體：Extrude、Revolve、Fillet、Chamfer、Shell、Split Body（2.471.0）
-<!-- en: parametric-3d-bodies-extrude-revolve-fillet-chamfer-shell-split-body-2-471-0 63bdeef9db33 -->
+<!-- en: parametric-3d-bodies-extrude-revolve-fillet-chamfer-shell-split-body-2-471-0 791257461528 -->
 
 - CAD 工具列上的 **SOLID** 分頁（以及 Layer ▸ Extrude… / Revolve… / Fillet… / Chamfer… / Shell… / Split Body… / Change Parameters…）。先繪製一個閉合草圖（SKETCH 分頁），然後：
   - **Extrude**（拉伸）：草圖的閉合輪廓（全部輪廓——孔洞會被挖空——或你勾選的輪廓）、距離、One side / Symmetric / Two sides、起始偏移。**New Body** 新增一個**實體圖層**；**Join / Cut / Intersect** 作用於你選取的實體。
@@ -3528,7 +3528,7 @@ Install 按鈕上會顯示軟體套件名稱和下載大小。如果軟體套件
   - 對銳邊進行 **Fillet**（圓角）/ **Chamfer**（倒角）——全部邊、頂部或底部的邊、豎直邊，或環繞各面的邊。**Shell**（抽殼）將實體挖空，在頂部或底部開口。
   - **Split Body**（分割實體）：一個平面（XY / XZ / YZ，位於指定距離）；本圖層保留一側，另一側成為一個**新的實體圖層**。兩者都保持參數化。
 - **參數化**：每個數值都是可以輸入的算式——`25`、`depth`、`depth / 10 + 2`、`1 in`、`30 deg`（輸入時即顯示計算結果）。**ƒx Change Parameters** 為你的數值命名（每個參數都可以引用其他參數）；修改其中一個，所有使用它的特徵都會隨之更新。之後編輯**草圖**，其實體會自動重建。
-- **🧊 Body** 分頁（Properties）按順序列出各個**特徵**：☑ 關閉某個特徵（抑制），✎ 或雙擊進行編輯，↑ ↓ 調整順序，✕ 刪除。失敗的特徵以紅色顯示並給出原因；實體的其餘部分保持不變。下方依次是：**View**（Home / Front / Back / Top / Bottom / Right / Left，Turn / Tilt / Roll，**🖐 Orbit**
+- **🧊 3D Bodies** 分頁（Properties）按順序列出各個**特徵**：☑ 關閉某個特徵（抑制），✎ 或雙擊進行編輯，↑ ↓ 調整順序，✕ 刪除。失敗的特徵以紅色顯示並給出原因；實體的其餘部分保持不變。下方依次是：**View**（Home / Front / Back / Top / Bottom / Right / Left，Turn / Tilt / Roll，**🖐 Orbit**
   - 在畫布上拖曳實體）、**Look**（顏色、金屬度、粗糙度、邊線、細節）和 **Export**（STL、glTF .glb、STEP、→ Timeline）。每次更改都是一個復原步驟。
 - 實體圖層是一個**智慧型物件**：移動、縮放、旋轉、變形、濾鏡和遮罩都對它有效。
 - **Settings ▸ 3D** 用於選擇引擎：**In the browser (OpenCascade)**——精確實體，無需安裝任何東西——或 **Blender (on this computer)**。兩者構建出的實體相同。

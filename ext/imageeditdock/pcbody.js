@@ -22,8 +22,18 @@
  *     it = orbit; under it Home · Orbit · Pan · Fit. PICK THE PROFILE: Extrude / Revolve on a sketch with more than one
  *     closed region -> click the regions on the canvas (they light up; again = off), Enter / ✓ = the settings; regions
  *     already picked with Sketch Select (their lines) are taken as they are.
- * Pure (Node: scripts/test-pcbody.js): rotM(view), projBox(mesh, view, k, pad), reanchor(quad, w0, h0, a0, w1, h1, a1),
- *   VIEWS, featureLabel(f), CUBE_FACES, cubeFaces(view, size), cornerView(sx, sy, sz).
+ *   3.130.0 (Tim: "the 3d layer will be a group of bodies" - in the image editor, not the CAD Solid tab): a 3D LAYER =
+ *     L.smart.scene3d = {view, k, anchor, active, bodies: [{id, name, params, features, look, pos: [x, y, z], hidden}]} -
+ *     ONE three.js scene (one camera, one view; the bodies hide each other; the background see-through, layers under it
+ *     show). A click on a body picks it (its outline dashed orange); the 🧊 3D Bodies tab: Bodies (show / hide, rename,
+ *     ⇱ out to a 3D layer of its own, ✕), Place X / Y / Z + ✥ Move (drag it flat to the screen), the picked body's
+ *     features and look, the layer's view; STL / glTF of the body or the whole layer; → Timeline sends the whole layer.
+ *     Layer ▸ 🧊 Group into a 3D Layer: picked body layers / 3D layers -> one (each body stays where it was). Shape bodies
+ *     (pcbodyshape.js) go into a new 3D layer or one there is. Older one-body layers (L.smart.body) work as before.
+ * Pure (Node: scripts/test-pcbody.js, test-ie313000.js): rotM(view), projBox(mesh, view, k, pad), projBoxItems(items, …),
+ *   reanchor(quad, w0, h0, a0, w1, h1, a1), VIEWS, featureLabel(f), CUBE_FACES, cubeFaces(view, size), cornerView(sx, sy, sz),
+ *   toScreen / toModel (screen <-> model), quadFwd / quadInv (picture <-> canvas), pickAt (the body under a point),
+ *   sceneOf / membersOf / activeOf.
  */
 (function (root) {
   "use strict";
@@ -36,11 +46,17 @@
     return [[cb * cc, -cb * sc, sb], [ca * sc + sa * sb * cc, ca * cc - sa * sb * sc, -sa * cb], [sa * sc - ca * sb * cc, sa * cc + ca * sb * sc, ca * cb]];
   }
   /** the body's picture box when drawn with `view` at k px per unit: {w, h, ox, oy} (ox / oy = the model origin) */
-  function projBox(m, view, k, pad) {
-    const R = rotM(view), V = m.vertices; let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (let i = 0; i < V.length; i += 3) {
-      const x = R[0][0] * V[i] + R[0][1] * V[i + 1] + R[0][2] * V[i + 2], y = R[1][0] * V[i] + R[1][1] * V[i + 1] + R[1][2] * V[i + 2];
-      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  function projBox(m, view, k, pad) { return projBoxItems([{ mesh: m }], view, k, pad); }
+  /** 3.130.0: the same for a 3D LAYER - several bodies, each at its place: items = [{mesh, pos: [x, y, z]}] */
+  function projBoxItems(items, view, k, pad) {
+    const R = rotM(view); let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const it of items) {
+      if (!it || !it.mesh) continue; const V = it.mesh.vertices, P = it.pos || [0, 0, 0];
+      for (let i = 0; i < V.length; i += 3) {
+        const a = V[i] + (+P[0] || 0), b = V[i + 1] + (+P[1] || 0), c = V[i + 2] + (+P[2] || 0);
+        const x = R[0][0] * a + R[0][1] * b + R[0][2] * c, y = R[1][0] * a + R[1][1] * b + R[1][2] * c;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
     }
     if (!Number.isFinite(x0)) { x0 = y0 = -1; x1 = y1 = 1; }
     const p = pad == null ? 6 : pad;
@@ -87,23 +103,69 @@
     const yaw = Math.round(Math.atan2(-sx, sz) * 180 / Math.PI), pitch = Math.round(Math.atan2(sy, Math.SQRT2) * 180 / Math.PI);
     return { yaw: sz < 0 && sx === 0 ? 180 : yaw, pitch, roll: 0 };
   }
-  const pure = { VIEWS, rotM, projBox, reanchor, featureLabel, ICON, CUBE_FACES, cubeFaces, cornerView };
+  /* 3.130.0: A 3D LAYER = a group of bodies (L.smart.scene3d = {view, k, anchor, active, bodies: [{id, name, params, features,
+   * look, pos: [x, y, z], hidden, snap, built}]}) drawn as ONE scene. Screen units: x right, y up (the picture's y is down). */
+  /** a model point -> the screen: [x, y, z] (z toward the viewer) */
+  function toScreen(view, p) { const R = rotM(view); return [0, 1, 2].map((r) => R[r][0] * p[0] + R[r][1] * p[1] + R[r][2] * p[2]); }
+  /** a move on the screen (units, x right, y up) -> the model move that makes it, flat to the screen (R is a rotation: R^-1 = R^T) */
+  function toModel(view, dx, dy) { const R = rotM(view); return [0, 1, 2].map((c) => R[0][c] * dx + R[1][c] * dy); }
+  /** the picture point under a canvas point (a parallelogram quad of a w x h picture), and back */
+  function quadInv(q, w, h, pt) {
+    const u = [(q[1][0] - q[0][0]) / w, (q[1][1] - q[0][1]) / w], v = [(q[3][0] - q[0][0]) / h, (q[3][1] - q[0][1]) / h];
+    const det = u[0] * v[1] - u[1] * v[0]; if (Math.abs(det) < 1e-12) return [0, 0];
+    const dx = pt[0] - q[0][0], dy = pt[1] - q[0][1];
+    return [(dx * v[1] - dy * v[0]) / det, (u[0] * dy - u[1] * dx) / det];
+  }
+  function quadFwd(q, w, h, p) {
+    const u = [(q[1][0] - q[0][0]) / w, (q[1][1] - q[0][1]) / w], v = [(q[3][0] - q[0][0]) / h, (q[3][1] - q[0][1]) / h];
+    return [q[0][0] + u[0] * p[0] + v[0] * p[1], q[0][1] + u[1] * p[0] + v[1] * p[1]];
+  }
+  /** which body is under picture point (x, y): items = [{mesh, pos, hidden}] drawn with view / k / anchor -> its index, -1 = none
+   *  (each triangle projected; the nearest one under the point wins - the bodies hide each other as on the screen) */
+  function pickAt(items, view, k, anchor, x, y) {
+    const R = rotM(view), sx = (x - anchor[0]) / k, sy = (anchor[1] - y) / k; let best = -1, bz = -Infinity;
+    items.forEach((it, idx) => {
+      if (!it || !it.mesh || it.hidden) return; const V = it.mesh.vertices, T = it.mesh.triangles, P = it.pos || [0, 0, 0];
+      const pr = (i) => { const a = V[i * 3] + (+P[0] || 0), b = V[i * 3 + 1] + (+P[1] || 0), c = V[i * 3 + 2] + (+P[2] || 0); return [R[0][0] * a + R[0][1] * b + R[0][2] * c, R[1][0] * a + R[1][1] * b + R[1][2] * c, R[2][0] * a + R[2][1] * b + R[2][2] * c]; };
+      for (let t = 0; t < T.length; t += 3) {
+        const A = pr(T[t]), B = pr(T[t + 1]), C = pr(T[t + 2]);
+        const d = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]); if (Math.abs(d) < 1e-12) continue;
+        const l1 = ((B[1] - C[1]) * (sx - C[0]) + (C[0] - B[0]) * (sy - C[1])) / d, l2 = ((C[1] - A[1]) * (sx - C[0]) + (A[0] - C[0]) * (sy - C[1])) / d, l3 = 1 - l1 - l2;
+        if (l1 < -1e-6 || l2 < -1e-6 || l3 < -1e-6) continue;
+        const z = l1 * A[2] + l2 * B[2] + l3 * C[2]; if (z > bz) { bz = z; best = idx; }
+      }
+    });
+    return best;
+  }
+  /** the scene settings (view, k, anchor) and its bodies: a 3D layer, or an older one-body layer (the body is both) */
+  const sceneOf = (sm) => (sm && (sm.scene3d || sm.body)) || null;
+  const membersOf = (X) => (X ? (X.bodies ? X.bodies : [X]) : []);
+  const activeOf = (X) => (X && X.bodies ? X.bodies.find((b) => b.id === X.active) || X.bodies[0] || null : X || null);
+  const pure = { VIEWS, rotM, projBox, projBoxItems, reanchor, featureLabel, ICON, CUBE_FACES, cubeFaces, cornerView, toScreen, toModel, quadInv, quadFwd, pickAt, sceneOf, membersOf, activeOf };
 
   function install(E) {
-    const { S, doc, say, store, kx } = E, SM = root.PCSmart, X = root.PCMesh, BD = () => root.Body3D, K = () => root.PCSketch;
-    if (!SM || !X || !E.stage) return;
+    const { S, doc, say, store, kx } = E, SM = root.PCSmart, XM = root.PCMesh, BD = () => root.Body3D, K = () => root.PCSketch;
+    if (!SM || !XM || !E.stage) return;
     const $ = (id) => doc.getElementById(id);
     const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    const isBody = (L) => !!(L && L.type === "smart" && L.smart && L.smart.body);
+    const isBody = (L) => !!(L && L.type === "smart" && L.smart && (L.smart.body || L.smart.scene3d));
+    const isScene = (L) => !!(L && L.type === "smart" && L.smart && L.smart.scene3d);   // 3.130.0: a 3D layer (a group of bodies)
+    const fieldOf = (L) => (L.smart.scene3d ? "scene3d" : "body");
+    const scOf = (L) => L.smart[fieldOf(L)];                     // the view / k / anchor holder
+    const act = (L) => activeOf(scOf(L));                        // the picked body (an older layer: its one body)
     const curBody = () => { const L = S.w ? E.layer() : null; return isBody(L) ? L : null; };
     const sketches = () => S.layers.filter((L) => L.type === "sketch" && L.sketch);
     const bodies = () => S.layers.filter(isBody);
+    const scenes = () => S.layers.filter(isScene);
     const byId = (id) => S.layers.find((L) => String(L.id) === String(id)) || null;
-    const meshes = new Map();                 // layer id -> {key, mesh, errors, warnings}
+    const meshes = new Map();                 // layer id + "/" + body id -> {key, mesh, errors, warnings}
+    const mk = (L, b) => L.id + "/" + ((b && b.id) || "");
     let pending = 0;                                  // new bodies being built
     const busy = new Set(), failed = new Map();     // layer id -> the key that would not build (not tried again until it changes)
     let lastErr = "";
     const clone = (o) => JSON.parse(JSON.stringify(o));
+    let bseq = 0;
+    const bid = () => "b" + Date.now().toString(36) + (++bseq).toString(36);
     /** a sketch for a feature: the live sketch layer, else the copy kept when the body was last built */
     const sketchFor = (body) => (id) => { const L = byId(id); if (L && L.type === "sketch" && L.sketch) return L.sketch;
       if (L && L.type === "shape" && L.shape && E.bodyShape) { const s = E.bodyShape.sketchOf(L); if (s) return s; }   // 3.129.0: a vector shape as the profile (pcbodyshape.js)
@@ -111,6 +173,13 @@
     const sketchKey = (body) => JSON.stringify((body.features || []).filter((f) => f.sketch != null).map((f) => { const s = sketchFor(body)(f.sketch); return s ? (s.shapeProfiles ? [s.shapeProfiles, s.shapeAxes] : [s.pts, s.ents, s.origin]) : null; }));
     const keyOf = (body) => JSON.stringify([body.params, body.features]) + sketchKey(body);
     async function three() { if (!root.H3M3D || !root.H3M3D.load) throw new Error("the 3D renderer (static/m3d.js) is not loaded"); return root.H3M3D.load(); }
+    /** the scene with body b2 put in (by its id; a new id = added); an older one-body layer: b2 is the scene */
+    function withMember(L, b2) {
+      if (!isScene(L)) return b2;
+      const X = clone(L.smart.scene3d), i = X.bodies.findIndex((x) => x.id === b2.id);
+      if (i < 0) X.bodies.push(b2); else X.bodies[i] = b2;
+      return X;
+    }
 
     /** plan + build (the engine chosen in Settings ▸ 3D) -> {mesh, errors, warnings} */
     async function buildBody(body) {
@@ -120,90 +189,151 @@
       const mesh = await B.build(pl.job);
       return { mesh, errors: pl.errors, warnings: mesh.warnings || [] };
     }
-    /** the body's picture (from its mesh) -> {canvas, w, h, anchor} */
-    async function picture(body, mesh) {
-      const T = await three(), B = BD(), k = body.k || 2, box = projBox(mesh, body.view, k, 6);
-      const lk = body.look || {};
-      const cv = B.render(T, mesh, { w: box.w, h: box.h, view: body.view, place: { x: box.ox, y: box.oy, scale: k }, color: lk.color, metal: lk.metal, rough: lk.rough, edges: lk.edges !== false, edgeColor: lk.edgeColor, edgeLines: mesh.edgeLines });
+    /** every body of scene X built (from the cache when its key is the same) -> Map(body -> {key, mesh, errors, warnings}) */
+    async function buildAll(L, X, force) {
+      const out = new Map();
+      for (const b of membersOf(X)) {
+        const key = keyOf(b), c = meshes.get(mk(L, b));
+        if (c && c.key === key && !force) { out.set(b, c); continue; }
+        const r = await buildBody(b); out.set(b, { key, mesh: r.mesh, errors: r.errors, warnings: r.warnings });
+      }
+      return out;
+    }
+    const itemsOf = (X, built) => membersOf(X).map((b) => { const r = built.get(b), lk = b.look || {}; return { body: b, mesh: r ? r.mesh : null, pos: b.pos || [0, 0, 0], hidden: !!b.hidden,
+      color: lk.color, metal: lk.metal, rough: lk.rough, edges: lk.edges !== false, edgeColor: lk.edgeColor, edgeLines: r && r.mesh ? r.mesh.edgeLines : null }; });
+    /** the scene's picture (all its shown bodies in one three.js scene) -> {canvas, w, h, anchor} */
+    async function pictureOf(X, built) {
+      const T = await three(), B = BD(), k = X.k || 2, items = itemsOf(X, built).filter((it) => it.mesh && !it.hidden);
+      const box = projBoxItems(items.length ? items : [], X.view, k, 6);
+      const cv = B.render(T, null, { w: box.w, h: box.h, view: X.view, place: { x: box.ox, y: box.oy, scale: k }, items });
       const c = doc.createElement("canvas"); c.width = box.w; c.height = box.h; c.getContext("2d").drawImage(cv, 0, 0);
       return { canvas: c, w: box.w, h: box.h, anchor: [box.ox, box.oy] };
     }
+    /** the body's picture (from its mesh) -> {canvas, w, h, anchor} (one body on its own) */
+    async function picture(body, mesh) { const m = new Map([[body, { mesh }]]); return pictureOf(body, m); }
     function keepSnaps(body) { body.snap = {}; for (const f of body.features || []) if (f.sketch != null) { const s = sketchFor(body)(f.sketch); if (s) body.snap[f.sketch] = clone(s); } }
-    /** put a new picture on the layer (inside a struct op or not) */
-    function applyPic(L, body, pic) {
-      const sm = L.smart, a0 = (sm.body && sm.body.anchor) || [sm.w / 2, sm.h / 2];
+    /** put a new picture on the layer (inside a struct op or not); X = the new scene (an older layer: the body) */
+    function applyPic(L, X, pic) {
+      const sm = L.smart, X0 = sceneOf(sm), a0 = (X0 && X0.anchor) || [sm.w / 2, sm.h / 2];
       const id = SM.addSource(pic.canvas, null);
       if (sm.t && sm.t.quad && !sm.t.warp) sm.t.quad = reanchor(sm.t.quad, sm.w, sm.h, a0, pic.w, pic.h, pic.anchor);
       sm.src = id; sm.w = pic.w; sm.h = pic.h;
-      body.anchor = pic.anchor; sm.body = body;
+      X.anchor = pic.anchor; sm[fieldOf(L)] = X;
       SM.render(L); L.ver = (L.ver || 0) + 1;
     }
-    /** change a body: the new body built, then one undo step */
-    async function commit(L, body, label) {
+    const engineOf = (built) => { for (const r of built.values()) if (r.mesh) return r.mesh.engine === "blender" ? "Blender" : "OpenCascade"; return "OpenCascade"; };
+    const msOf = (built) => { let t = 0; for (const r of built.values()) t += (r.mesh && r.mesh.ms) || 0; return t; };
+    const msgsOf = (built) => { const a = []; for (const r of built.values()) a.push(...(r.errors || []), ...(r.warnings || [])); return a.map((x) => x.msg).join("; "); };
+    /** change a 3D layer / a body: the new scene built (only the bodies that changed), then one undo step */
+    async function commitScene(L, X, label) {
       if (busy.has(L.id)) return say("3D: still building - one moment");
       busy.add(L.id); paintTab("building…");
       try {
-        const r = await buildBody(body), pic = await picture(body, r.mesh);
-        keepSnaps(body); body.built = keyOf(body);
-        meshes.set(L.id, { key: keyOf(body), mesh: r.mesh, errors: r.errors, warnings: r.warnings });
-        E.structOp(label, () => applyPic(L, body, pic));
+        const built = await buildAll(L, X), pic = await pictureOf(X, built);
+        for (const b of membersOf(X)) { keepSnaps(b); b.built = keyOf(b); meshes.set(mk(L, b), Object.assign({}, built.get(b), { key: keyOf(b) })); }
+        E.structOp(label, () => applyPic(L, X, pic));
         E.refresh(); E.renderLayersPanel(); pushSoon(L);
-        lastErr = r.errors.concat(r.warnings).map((x) => x.msg).join("; ");
-        say(`${label}: ${r.mesh.engine === "blender" ? "Blender" : "OpenCascade"} - ${Math.round(r.mesh.ms)} ms${lastErr ? " · " + lastErr : ""}`);
+        lastErr = msgsOf(built);
+        say(`${label}: ${engineOf(built)} - ${Math.round(msOf(built))} ms${lastErr ? " · " + lastErr : ""}`);
         return true;
       } catch (e) { lastErr = e.message; say("3D body: " + e.message); return false; }
       finally { busy.delete(L.id); paintTab(); }
     }
-    /** a new body layer (above `after`) built from `body` */
-    async function newBodyLayer(body, name, at, after) {
+    /** change a body (b2 = the changed copy of one of the layer's bodies) */
+    function commit(L, b2, label) { return commitScene(L, withMember(L, b2), label); }
+    /** a new body layer (above `after`) built from `body`; opts.scene = a 3D LAYER holding it (3.130.0) */
+    async function newBodyLayer(body, name, at, after, opts) {
       if (!S.w) return say("open or make a picture first");
+      const o = opts || {};
       pending++; paintTab("building…");
       try {
-        const r = await buildBody(body), pic = await picture(body, r.mesh);
-        keepSnaps(body); body.anchor = pic.anchor; body.built = keyOf(body);
+        let X = body;
+        if (o.scene) {
+          const b = Object.assign({}, body, { id: body.id || bid(), name: o.bodyName || body.name || "Body1", pos: body.pos || [0, 0, 0] });
+          X = { v: 1, view: clone(body.view || VIEWS.home), k: body.k || 2, active: b.id, bodies: [b] };
+          delete b.view; delete b.k; delete b.anchor;
+        }
+        const built = await buildAll({ id: "new" }, X, true), pic = await pictureOf(X, built);
+        for (const b of membersOf(X)) { keepSnaps(b); b.built = keyOf(b); }
+        X.anchor = pic.anchor;
         let L = null;
-        const id = SM.addSource(pic.canvas, null), k = body.k || 2;
-        E.structOp("new body", () => {
+        const id = SM.addSource(pic.canvas, null), k = X.k || 2;
+        E.structOp(o.scene ? "new 3D layer" : "new body", () => {
           L = E.makeLayer(name, S.w, S.h, "smart");
           const x = at[0] - pic.anchor[0] / k, y = at[1] - pic.anchor[1] / k;
-          L.smart = { src: id, w: pic.w, h: pic.h, t: { quad: X.rectQuad(x, y, pic.w / k, pic.h / k), warp: null }, filters: [], body };
+          L.smart = { src: id, w: pic.w, h: pic.h, t: { quad: XM.rectQuad(x, y, pic.w / k, pic.h / k), warp: null }, filters: [] };
+          L.smart[o.scene ? "scene3d" : "body"] = X;
           const i = after ? S.layers.indexOf(after) + 1 : S.layers.length; S.layers.splice(i, 0, L); S.active = S.layers.indexOf(L);
           SM.render(L);
         });
-        meshes.set(L.id, { key: keyOf(body), mesh: r.mesh, errors: r.errors, warnings: r.warnings });
+        for (const b of membersOf(X)) meshes.set(mk(L, b), Object.assign({}, built.get(b), { key: keyOf(b) }));
         E.refresh(); E.renderLayersPanel();
-        lastErr = r.errors.concat(r.warnings).map((x) => x.msg).join("; ");
-        say(`${name}: a 3D body (${r.mesh.engine === "blender" ? "Blender" : "OpenCascade"}, ${Math.round(r.mesh.ms)} ms)${lastErr ? " · " + lastErr : ""} - the 🧊 Body tab has its features`);
+        lastErr = msgsOf(built);
+        say(`${name}: ${o.scene ? "a 3D layer" : "a 3D body"} (${engineOf(built)}, ${Math.round(msOf(built))} ms)${lastErr ? " · " + lastErr : ""} - the 🧊 3D Bodies tab has its ${o.scene ? "bodies and " : ""}features`);
         if (S.tool !== "move" && E.setTool) E.setTool("move");             // the work moves on from the sketch (the body picked)
         if (E.ui.showTab) E.ui.showTab("kbody");
         return L;
       } catch (e) { lastErr = e.message; say("3D body: " + e.message); return null; }
       finally { pending--; }
     }
-    /** drawn again (the view / the look), no rebuild */
-    async function redraw(L, body, label, quiet) {
-      const m = meshes.get(L.id);
-      if (!m || m.key !== keyOf(body)) return commit(L, body, label);
-      const pic = await picture(body, m.mesh);
-      if (quiet) { applyPic(L, body, pic); E.refresh(); return true; }
-      E.structOp(label, () => applyPic(L, body, pic)); E.refresh(); return true;
+    /** 3.130.0: a new body INTO a 3D layer, its model origin at canvas point `at` (flat to the screen, at the scene's middle depth) */
+    async function addBody(L, body, at, label) {
+      if (!isScene(L)) return null;
+      const X = clone(L.smart.scene3d), sm = L.smart, k = X.k || 2;
+      const p = quadInv(sm.t.quad, sm.w, sm.h, at), a = X.anchor || [sm.w / 2, sm.h / 2];
+      const pos = toModel(X.view, (p[0] - a[0]) / k, (a[1] - p[1]) / k).map((v) => Math.round(v * 100) / 100);
+      const b = Object.assign({}, body, { id: bid(), pos }); if (!b.name) b.name = uniqueBodyName(X);
+      delete b.view; delete b.k; delete b.anchor;
+      X.bodies.push(b); X.active = b.id;
+      const ok = await commitScene(L, X, label || "add a body to the 3D layer");
+      if (ok) { const i = S.layers.indexOf(L); if (i >= 0 && i !== S.active) E.setActive(i); if (S.tool !== "move" && E.setTool) E.setTool("move"); if (E.ui.showTab) E.ui.showTab("kbody"); }   // the 3D layer picked, its new body too
+      return ok ? b.id : null;
+    }
+    const uniqueBodyName = (X) => { let n = 1; while (X.bodies.some((b) => b.name === "Body" + n)) n++; return "Body" + n; };
+    /** drawn again (the view / the look / the places), no rebuild unless a body changed; X = the new scene */
+    async function redraw(L, X, label, quiet) {
+      const ok = membersOf(X).every((b) => { const m = meshes.get(mk(L, b)); return m && m.key === keyOf(b); });
+      if (!ok) return commitScene(L, X, label);
+      const built = new Map(membersOf(X).map((b) => [b, meshes.get(mk(L, b))]));
+      const pic = await pictureOf(X, built);
+      if (quiet) { applyPic(L, X, pic); E.refresh(); return true; }
+      E.structOp(label, () => applyPic(L, X, pic)); E.refresh(); pushSoon(L); return true;
     }
     /** a sketch changed (or an undo brought back another body): built again, quietly (no undo step - it follows) */
     let checkT = 0;
     function scheduleCheck() { root.clearTimeout(checkT); checkT = root.setTimeout(checkAll, 350); }
     async function checkAll() {
       for (const L of bodies()) {
-        const body = L.smart.body, m = meshes.get(L.id), key = keyOf(body);
-        if (m && m.key === key) continue;
-        if (!m && body.built === key) continue;             // opened from a file: its picture is right
-        if (busy.has(L.id) || failed.get(L.id) === key) continue;
+        const X = scOf(L), need = membersOf(X).filter((b) => {
+          const m = meshes.get(mk(L, b)), key = keyOf(b);
+          if (m && m.key === key) return false;
+          if (!m && b.built === key && !isScene(L)) return false;            // opened from a file: its picture is right
+          return failed.get(mk(L, b)) !== key;
+        });
+        // a 3D layer opened from a file: its picture is right, but its bodies are built for picking / exports later
+        if (!need.length) continue;
+        if (isScene(L) && need.every((b) => !meshes.get(mk(L, b)) && b.built === keyOf(b))) {
+          if (busy.has(L.id)) continue; busy.add(L.id);
+          try { for (const b of need) { const r = await buildBody(b); meshes.set(mk(L, b), { key: keyOf(b), mesh: r.mesh, errors: r.errors, warnings: r.warnings }); } }
+          catch (e) { for (const b of need) failed.set(mk(L, b), keyOf(b)); }
+          finally { busy.delete(L.id); }
+          continue;
+        }
+        if (busy.has(L.id)) continue;
         busy.add(L.id);
         try {
-          const r = await buildBody(body), b2 = clone(body), pic = await picture(b2, r.mesh);
-          keepSnaps(b2); b2.built = key;
-          meshes.set(L.id, { key, mesh: r.mesh, errors: r.errors, warnings: r.warnings });
-          if (S.layers.includes(L)) { applyPic(L, b2, pic); E.refresh(); pushSoon(L); }
-        } catch (e) { lastErr = e.message; failed.set(L.id, key); }
+          const X2 = clone(X), built = new Map();
+          for (const b of membersOf(X2)) {
+            const key = keyOf(b), c = meshes.get(mk(L, b));
+            if (c && c.key === key) { built.set(b, c); continue; }
+            try { const r = await buildBody(b); built.set(b, { key, mesh: r.mesh, errors: r.errors, warnings: r.warnings }); }
+            catch (e) { lastErr = e.message; failed.set(mk(L, b), key); if (c) built.set(b, c); }
+          }
+          if (![...built.values()].some((r) => r.mesh)) continue;
+          for (const b of membersOf(X2)) { const r = built.get(b); if (!r || r.key !== keyOf(b)) continue; keepSnaps(b); b.built = r.key; meshes.set(mk(L, b), r); }
+          const pic = await pictureOf(X2, built);
+          if (S.layers.includes(L)) { applyPic(L, X2, pic); E.refresh(); pushSoon(L); }
+        } catch (e) { lastErr = e.message; }
         finally { busy.delete(L.id); }
       }
       paintTab();
@@ -240,7 +370,7 @@
     /** Extrude / Revolve: f = the feature (edit) or null (new); L = the body layer (edit / join) or null */
     function sketchDialog(type, L0, f0, pre) {
       const sks = sketches(); if (!sks.length) return say(`${type === "extrude" ? "Extrude" : "Revolve"}: draw a sketch first (SKETCH ▸ Create Sketch) - a closed shape`);
-      const A = E.layer(), Lb = L0 || (isBody(A) ? A : null), body = Lb ? Lb.smart.body : B0().newBody();
+      const A = E.layer(), Lb = L0 || (isBody(A) ? A : null), body = Lb ? act(Lb) : B0().newBody();
       const f = f0 ? clone(f0) : B0().normFeature(Object.assign({ type, sketch: (pre && pre.sketch != null ? byId(pre.sketch) || A : A && A.type === "sketch" ? A : sks[sks.length - 1]).id, mode: Lb ? "join" : "new" }, pre && pre.profiles != null ? { profiles: pre.profiles } : {}));
       const bl = bodies(), isFirst = Lb && body.features.findIndex((x) => x.id === f.id) === 0;
       const html = `<div class="rw"><span>Sketch</span><select id="bdSk">${sks.map((s) => opt(s.id, f.sketch, s.name)).join("")}</select></div>`
@@ -259,14 +389,14 @@
         if (type === "extrude") { f.dist = q("bdD").value; f.dir = q("bdDir").value; f.dist2 = q("bdD2").value; }
         else { f.axis = q("bdAx").value; f.angle = q("bdA").value; }
         const op = q("bdOp") ? q("bdOp").value : f.mode;
-        if (f0) { const b2 = clone(Lb.smart.body); const i = b2.features.findIndex((x) => x.id === f.id); f.mode = op; b2.features[i] = f; commit(Lb, b2, "edit " + f.name.toLowerCase()); return; }
+        if (f0) { const b2 = clone(act(Lb)); const i = b2.features.findIndex((x) => x.id === f.id); f.mode = op; b2.features[i] = f; commit(Lb, b2, "edit " + f.name.toLowerCase()); return; }
         if (op === "new" || !bl.length) {
           const b2 = B0().newBody(); f.mode = "new"; f.name = type === "extrude" ? "Extrude1" : "Revolve1"; b2.features.push(f);
           const skL = byId(f.sketch), o = skL && K().pt(skL.sketch, skL.sketch.origin.pt);
           newBodyLayer(b2, nextName(), o ? [o.x, o.y] : [S.w / 2, S.h / 2], skL || null).then((L) => { if (L && skL && store.get("body.hideSketch", true) !== false) { skL.visible = false; E.refresh(); E.renderLayersPanel(); } });
           return;
         }
-        const T = byId(q("bdTgt") ? q("bdTgt").value : (Lb || bl[bl.length - 1]).id) || bl[bl.length - 1], b2 = clone(T.smart.body);
+        const T = byId(q("bdTgt") ? q("bdTgt").value : (Lb || bl[bl.length - 1]).id) || bl[bl.length - 1], b2 = clone(act(T));
         f.mode = op; f.name = uniqueName(b2, type === "extrude" ? "Extrude" : "Revolve"); b2.features.push(f);
         commit(T, b2, type + " " + op);
       }, { okLabel: "OK", init: (d) => {
@@ -280,7 +410,7 @@
     const needBody = (what) => { const L = curBody(); if (!L) say(`${what}: pick a body layer first (Extrude or Revolve a sketch to make one)`); return L; };
     function edgeDialog(type, L0, f0) {
       const L = L0 || needBody(type === "fillet" ? "Fillet" : "Chamfer"); if (!L) return;
-      const body = L.smart.body, f = f0 ? clone(f0) : B0().normFeature({ type });
+      const body = act(L), f = f0 ? clone(f0) : B0().normFeature({ type });
       const k = type === "fillet" ? "radius" : "dist";
       E.ui.dialog(f0 ? `Edit ${f.name}` : type === "fillet" ? "Fillet" : "Chamfer",
         exprRow("bdR", type === "fillet" ? "Radius" : "Distance", f[k], "")
@@ -293,7 +423,7 @@
     }
     function shellDialog(L0, f0) {
       const L = L0 || needBody("Shell"); if (!L) return;
-      const body = L.smart.body, f = f0 ? clone(f0) : B0().normFeature({ type: "shell" });
+      const body = act(L), f = f0 ? clone(f0) : B0().normFeature({ type: "shell" });
       E.ui.dialog(f0 ? `Edit ${f.name}` : "Shell", exprRow("bdT", "Thickness", f.thick, "") + `<div class="rw"><span>Open face</span><select id="bdF">${opt("top", f.face, "Top (Z max)")}${opt("bottom", f.face, "Bottom (Z min)")}</select></div>`, (d) => {
         f.thick = d.querySelector("#bdT").value; f.face = d.querySelector("#bdF").value;
         const b2 = clone(body); if (f0) b2.features[b2.features.findIndex((x) => x.id === f.id)] = f; else { f.name = uniqueName(b2, "Shell"); b2.features.push(f); }
@@ -303,7 +433,7 @@
     /** Split Body: this layer keeps one side; the other side = a new body layer (both stay parametric) */
     function splitDialog(L0, f0) {
       const L = L0 || needBody("Split Body"); if (!L) return;
-      const body = L.smart.body, f = f0 ? clone(f0) : B0().normFeature({ type: "split" });
+      const body = act(L), f = f0 ? clone(f0) : B0().normFeature({ type: "split" });
       E.ui.dialog(f0 ? `Edit ${f.name}` : "Split Body", `<div class="rw"><span>Plane</span><select id="bdP">${opt("XY", f.plane, "XY (across Z)")}${opt("XZ", f.plane, "XZ (across Y)")}${opt("YZ", f.plane, "YZ (across X)")}</select></div>`
         + exprRow("bdO", "At", f.offset, "") + `<div class="rw"><span>This layer keeps</span><select id="bdK">${opt("pos", f.keep, "the + side")}${opt("neg", f.keep, "the − side")}</select></div>`
         + (f0 ? "" : '<label class="rw"><input type="checkbox" id="bdNew" checked> the other side becomes a new body layer</label>'), (d) => {
@@ -314,9 +444,13 @@
         commit(L, b2, "split body").then((ok) => {
           if (!ok || !other) return;
           const b3 = clone(body), g = Object.assign({}, f, { id: undefined, keep: f.keep === "pos" ? "neg" : "pos" }); b3.features.push(B0().normFeature(g));
-          const q = L.smart.t.quad, u = [(q[1][0] - q[0][0]) / L.smart.w, (q[1][1] - q[0][1]) / L.smart.w], v = [(q[3][0] - q[0][0]) / L.smart.h, (q[3][1] - q[0][1]) / L.smart.h], a = L.smart.body.anchor;
+          if (isScene(L)) {                                        // 3.130.0: in a 3D layer the other side = a new body beside it
+            const X2 = clone(L.smart.scene3d); b3.id = bid(); b3.name = (body.name || "Body") + " (2)"; X2.bodies.push(b3); X2.active = b3.id;
+            commitScene(L, X2, "split body: the other side"); return;
+          }
+          const q = L.smart.t.quad, u = [(q[1][0] - q[0][0]) / L.smart.w, (q[1][1] - q[0][1]) / L.smart.w], v = [(q[3][0] - q[0][0]) / L.smart.h, (q[3][1] - q[0][1]) / L.smart.h], a = scOf(L).anchor;
           const O = [q[0][0] + u[0] * a[0] + v[0] * a[1], q[0][1] + u[1] * a[0] + v[1] * a[1]];
-          b3.k = L.smart.body.k; b3.view = clone(L.smart.body.view); b3.look = clone(L.smart.body.look);
+          b3.k = scOf(L).k; b3.view = clone(scOf(L).view); b3.look = clone(act(L).look);
           newBodyLayer(b3, L.name + " (2)", O, L);
         });
       }, { init: (d) => liveValues(d, body) });
@@ -324,7 +458,7 @@
     /** ƒx Change Parameters: name = expression (each may use the others) */
     function paramsDialog(L0) {
       const L = L0 || needBody("Parameters"); if (!L) return;
-      const body = L.smart.body; let rows = clone(body.params);
+      const body = act(L); let rows = clone(body.params);
       const draw = (d) => {
         const r = B0().resolveParams(rows), host = d.querySelector("#bdPar");
         host.innerHTML = rows.map((p, i) => `<div class="rw"><input type="text" data-n="${i}" value="${esc(p.name)}" style="width:90px" spellcheck="false"> = <input type="text" data-e="${i}" value="${esc(p.expr)}" style="width:130px" spellcheck="false">`
@@ -349,12 +483,14 @@
       if (f.type === "shell") return shellDialog(L, f);
     }
     /* ---- view / look */
-    function setView(v, L0) { const L = L0 || needBody("View"); if (!L) return; const b2 = clone(L.smart.body); b2.view = Object.assign({}, v); return redraw(L, b2, "body view"); }
-    function setLook(o, L0) { const L = L0 || curBody(); if (!L) return; const b2 = clone(L.smart.body); b2.look = Object.assign({}, b2.look, o); return redraw(L, b2, "body look"); }
+    function setView(v, L0) { const L = L0 || needBody("View"); if (!L) return; const X2 = clone(scOf(L)); X2.view = Object.assign({}, v); return redraw(L, X2, isScene(L) ? "3D layer view" : "body view"); }
+    function setLook(o, L0) { const L = L0 || curBody(); if (!L) return; const b2 = clone(act(L)); b2.look = Object.assign({}, b2.look, o); return redraw(L, withMember(L, b2), "body look"); }
     /* ---- 🖐 orbit: drag on the body turns it (Shift = roll) */
-    let orbitOn = false, orb = null;
+    let orbitOn = false, orb = null, moveOn = false, mv = null, clk = null;
     E.stage.addEventListener("pointerdown", (e) => {
       const mid = e.button === 1 && e.shiftKey;                // 2.494.0: Shift + middle-drag = orbit (any tool)
+      clk = !mid && e.button === 0 && S.tool === "move" && !orbitOn && !moveOn ? { x: e.clientX, y: e.clientY } : null;   // 3.130.0: a click picks a body
+      if (!mid && e.button === 0 && moveOn && S.tool === "move") { const L = curBody(); if (L && isScene(L)) { e.stopImmediatePropagation(); e.preventDefault(); startMove(L, e); return; } }
       if (!mid && (!orbitOn || e.button !== 0 || S.tool !== "move")) return;
       const L = curBody(); if (!L) return;
       e.stopImmediatePropagation(); e.preventDefault();
@@ -363,26 +499,151 @@
     }, true);
     function startOrbit(L, e, mid, el) {
       const sm = L.smart;
-      orb = { L, x: e.clientX, y: e.clientY, v0: Object.assign({}, sm.body.view), body0: clone(sm.body), sm0: { src: sm.src, w: sm.w, h: sm.h, quad: clone(sm.t.quad) }, t: 0, mid };
+      orb = { L, x: e.clientX, y: e.clientY, v0: Object.assign({}, scOf(L).view), body0: clone(scOf(L)), sm0: { src: sm.src, w: sm.w, h: sm.h, quad: clone(sm.t.quad) }, t: 0, mid };
       try { el.setPointerCapture(e.pointerId); } catch (er) { /* fine */ }
     }
     function orbitMove(e) {
       if (!orb) return false;
-      const dx = e.clientX - orb.x, dy = e.clientY - orb.y, v = orb.L.smart.body.view;
+      const dx = e.clientX - orb.x, dy = e.clientY - orb.y, v = scOf(orb.L).view;
       if (e.shiftKey && !orb.mid) v.roll = Math.round(orb.v0.roll + dx * 0.5); else { v.yaw = Math.round(orb.v0.yaw + dx * 0.5); v.pitch = Math.max(-90, Math.min(90, Math.round(orb.v0.pitch + dy * 0.5))); }
-      if (!orb.t) orb.t = root.setTimeout(() => { if (!orb) return; orb.t = 0; const L = orb.L; redraw(L, L.smart.body, "", true); paintCube(); }, 30);
+      if (!orb.t) orb.t = root.setTimeout(() => { if (!orb) return; orb.t = 0; const L = orb.L; redraw(L, scOf(L), "", true); paintCube(); }, 30);
       paintCube();
       return true;
     }
     function orbitEnd() {
       if (!orb) return; const o = orb; orb = null; root.clearTimeout(o.t);
-      const after = clone(o.L.smart.body), sm = o.L.smart;
-      if (JSON.stringify(after.view) === JSON.stringify(o.body0.view)) { sm.body = o.body0; return; }
-      sm.body = o.body0; sm.src = o.sm0.src; sm.w = o.sm0.w; sm.h = o.sm0.h; sm.t.quad = o.sm0.quad;   // as it was: the drag = one undo step
-      redraw(o.L, after, "body view");
+      const fld = fieldOf(o.L), after = clone(o.L.smart[fld]), sm = o.L.smart;
+      if (JSON.stringify(after.view) === JSON.stringify(o.body0.view)) { sm[fld] = o.body0; return; }
+      sm[fld] = o.body0; sm.src = o.sm0.src; sm.w = o.sm0.w; sm.h = o.sm0.h; sm.t.quad = o.sm0.quad;   // as it was: the drag = one undo step
+      redraw(o.L, after, isScene(o.L) ? "3D layer view" : "body view");
     }
-    E.stage.addEventListener("pointermove", (e) => { orbitMove(e); });
-    E.stage.addEventListener("pointerup", orbitEnd);
+    E.stage.addEventListener("pointermove", (e) => { orbitMove(e); moveMove(e); });
+    E.stage.addEventListener("pointerup", (e) => { orbitEnd(); moveEnd(); clickPick(e); });
+
+    /* ---- 3.130.0: THE 3D LAYER - a group of bodies in one scene: pick a body (a click on it, or the 🧊 3D Bodies tab's Bodies),
+     * ✥ move it (flat to the screen), take it out to a 3D layer of its own, delete it; Group into a 3D Layer */
+    function pickBody(L, id, quiet) {
+      if (!isScene(L)) return false; const X = L.smart.scene3d, b = X.bodies.find((x) => x.id === id); if (!b) return false;
+      X.active = id; const host = $("kbodyBody"); if (host) host.dataset.k = ""; paintTab(); E.drawOverlay();
+      if (!quiet) say(`🧊 ${b.name || "body"} picked - the 🧊 3D Bodies tab shows its features (a click on another body picks that one)`);
+      return true;
+    }
+    /** the body under a canvas point of a 3D layer (from the built meshes) -> its id | null */
+    function bodyAt(L, pt) {
+      if (!isScene(L)) return null; const sm = L.smart, X = sm.scene3d, p = quadInv(sm.t.quad, sm.w, sm.h, pt);
+      const items = X.bodies.map((b) => ({ mesh: meshOf(L, b), pos: b.pos, hidden: b.hidden }));
+      const i = pickAt(items, X.view, X.k || 2, X.anchor || [sm.w / 2, sm.h / 2], p[0], p[1]);
+      return i >= 0 ? X.bodies[i].id : null;
+    }
+    function clickPick(e) {
+      const c = clk; clk = null; if (!c || Math.hypot(e.clientX - c.x, e.clientY - c.y) > 4) return;
+      const L = curBody(); if (!L || !isScene(L) || L.smart.scene3d.bodies.length < 2) return;
+      const id = bodyAt(L, E.pos(e)); if (id && id !== L.smart.scene3d.active) pickBody(L, id);
+    }
+    function startMove(L, e) {
+      const sm = L.smart, X = sm.scene3d, b = activeOf(X);
+      mv = { L, id: b.id, x: e.clientX, y: e.clientY, p0: (b.pos || [0, 0, 0]).slice(), X0: clone(X), sm0: { src: sm.src, w: sm.w, h: sm.h, quad: clone(sm.t.quad) }, t: 0 };
+      try { E.stage.setPointerCapture(e.pointerId); } catch (er) { /* fine */ }
+    }
+    /** a drag of (dx, dy) screen px -> the body's new place (the move flat to the screen) */
+    function dragPos(o, dx, dy) {
+      const q = o.sm0.quad, w = o.sm0.w, h = o.sm0.h, z = S.zoom || 1, X = o.L.smart.scene3d, k = X.k || 2;
+      const d0 = quadInv(q, w, h, q[0]), d1 = quadInv(q, w, h, [q[0][0] + dx / z, q[0][1] + dy / z]);
+      const d = toModel(X.view, (d1[0] - d0[0]) / k, -(d1[1] - d0[1]) / k);
+      return o.p0.map((v, i) => Math.round(((+v || 0) + d[i]) * 100) / 100);
+    }
+    function moveMove(e) {
+      if (!mv) return false;
+      const X = mv.L.smart.scene3d, b = X.bodies.find((x) => x.id === mv.id); if (!b) return false;
+      b.pos = dragPos(mv, e.clientX - mv.x, e.clientY - mv.y);
+      if (!mv.t) mv.t = root.setTimeout(() => { if (!mv) return; mv.t = 0; redraw(mv.L, mv.L.smart.scene3d, "", true); }, 30);
+      return true;
+    }
+    function moveEnd() {
+      if (!mv) return; const o = mv; mv = null; root.clearTimeout(o.t);
+      const sm = o.L.smart, after = clone(sm.scene3d);
+      sm.scene3d = o.X0; sm.src = o.sm0.src; sm.w = o.sm0.w; sm.h = o.sm0.h; sm.t.quad = o.sm0.quad;   // as it was: the drag = one undo step
+      if (JSON.stringify(after.bodies.map((b) => b.pos)) === JSON.stringify(o.X0.bodies.map((b) => b.pos))) return;
+      redraw(o.L, after, "move body");
+    }
+    /** a body's model origin on the canvas */
+    function originOnCanvas(L, b) {
+      const sm = L.smart, X = scOf(L), k = X.k || 2, a = X.anchor || [sm.w / 2, sm.h / 2], s3 = toScreen(X.view, (b && b.pos) || [0, 0, 0]);
+      return quadFwd(sm.t.quad, sm.w, sm.h, [a[0] + s3[0] * k, a[1] - s3[1] * k]);
+    }
+    function removeBody(L, id) {
+      if (!isScene(L)) return false; const X = L.smart.scene3d;
+      if (X.bodies.length < 2) { say("the last body of a 3D layer - delete the layer instead"); return false; }
+      const X2 = clone(X); X2.bodies = X2.bodies.filter((b) => b.id !== id); if (X2.active === id) X2.active = X2.bodies[0].id;
+      if (X2.bodies.every((b) => b.hidden)) X2.bodies[0].hidden = false;
+      return redraw(L, X2, "delete body");
+    }
+    /** a body out of its 3D layer into a 3D layer of its own, where it was on the canvas */
+    async function bodyOut(L, id) {
+      if (!isScene(L)) return null; const X = L.smart.scene3d, b = X.bodies.find((x) => x.id === id); if (!b) return null;
+      if (X.bodies.length < 2) { say("it is the only body of this 3D layer already"); return null; }
+      const at = originOnCanvas(L, b), b2 = clone(b), X2 = clone(X);
+      X2.bodies = X2.bodies.filter((x) => x.id !== id); if (X2.active === id) X2.active = X2.bodies[0].id;
+      if (X2.bodies.every((x) => x.hidden)) X2.bodies[0].hidden = false;
+      const mesh = meshOf(L, b);
+      await redraw(L, X2, "body out of the 3D layer");
+      b2.pos = [0, 0, 0]; b2.hidden = false; b2.view = clone(X.view); b2.k = X.k;
+      const NL = await newBodyLayer(b2, "🧊 " + (b.name || "Body"), at, L, { scene: true, bodyName: b.name });
+      if (NL && mesh) meshes.set(mk(NL, NL.smart.scene3d.bodies[0]), { key: keyOf(NL.smart.scene3d.bodies[0]), mesh });
+      return NL;
+    }
+    /** 🧊 Group into a 3D Layer: the picked body layers / 3D layers (2 or more) become ONE 3D layer - each body where it was */
+    async function groupLayers(list0) {
+      const list = (list0 || (E.multi ? E.multi.list() : [])).filter(isBody);
+      if (list.length < 2) { say("🧊 Group into a 3D Layer: pick two or more 3D layers / bodies (Ctrl / Shift + click in the Layers panel)"); return null; }
+      const T = list[0], X0 = scOf(T), sm = T.smart, k = X0.k || 2, a = X0.anchor || [sm.w / 2, sm.h / 2];
+      const X = isScene(T) ? clone(T.smart.scene3d) : { v: 1, view: clone(X0.view), k, anchor: a, active: null, bodies: [] };
+      const carry = [];
+      if (!isScene(T)) { const b = clone(T.smart.body); delete b.view; delete b.k; delete b.anchor; b.id = bid(); b.pos = [0, 0, 0]; b.name = T.name.replace(/^🧊\s*/, ""); if (b.tl) { X.tl = b.tl; delete b.tl; } X.bodies.push(b); carry.push([b, meshOf(T, T.smart.body)]); X.active = b.id; }
+      else for (const b of X.bodies) carry.push([b, meshOf(T, T.smart.scene3d.bodies.find((x) => x.id === b.id))]);
+      for (const Ls of list.slice(1)) for (const b0 of membersOf(scOf(Ls))) {
+        const at = originOnCanvas(Ls, isScene(Ls) ? b0 : null), p = quadInv(sm.t.quad, sm.w, sm.h, at);
+        const pos = toModel(X.view, (p[0] - a[0]) / k, (a[1] - p[1]) / k).map((v) => Math.round(v * 100) / 100);
+        const b = clone(b0); delete b.view; delete b.k; delete b.anchor; delete b.tl; b.id = bid(); b.pos = pos;
+        if (!b.name) b.name = Ls.name.replace(/^🧊\s*/, "");
+        X.bodies.push(b); carry.push([b, meshOf(Ls, b0)]);
+      }
+      for (const [b, m] of carry) if (m) meshes.set(mk(T, b), { key: keyOf(b), mesh: m });
+      busy.add(T.id); paintTab("building…");
+      try {
+        const built = await buildAll(T, X), pic = await pictureOf(X, built);
+        for (const b of X.bodies) { keepSnaps(b); b.built = keyOf(b); meshes.set(mk(T, b), Object.assign({}, built.get(b), { key: keyOf(b) })); }
+        E.structOp("group into a 3D layer", () => {
+          const wasBody = !isScene(T);
+          sm.scene3d = Object.assign(X, { anchor: a }); delete sm.body;
+          if (wasBody) T.name = nextLayerName();
+          applyPic(T, X, pic);
+          for (const Lx of list.slice(1)) { const i = S.layers.indexOf(Lx); if (i >= 0) S.layers.splice(i, 1); } S.active = S.layers.indexOf(T);
+        });
+        if (E.multi && E.multi.clear) E.multi.clear();
+        E.refresh(); E.renderLayersPanel(); pushSoon(T);
+        say(`🧊 ${T.name}: one 3D layer of ${X.bodies.length} bodies - one view for all, click a body to pick it`);
+        return T;
+      } catch (e) { lastErr = e.message; say("🧊 Group into a 3D Layer: " + e.message); return null; }
+      finally { busy.delete(T.id); paintTab(); }
+    }
+    const nextLayerName = () => { let n = 1; while (S.layers.some((L) => L.name === "🧊 3D Layer " + n)) n++; return "🧊 3D Layer " + n; };
+    // the picked body's outline on the canvas (a 3D layer with more than one body)
+    const bboxes = new WeakMap();
+    E.overlayHooks.push((g, px) => {
+      const L = curBody(); if (!L || !isScene(L) || L.smart.scene3d.bodies.length < 2 || !g) return;
+      const sm = L.smart, X = sm.scene3d, b = activeOf(X), m = meshOf(L, b); if (!m || b.hidden) return;
+      let bb = bboxes.get(m); if (!bb) { bb = BD().meshInfo(m).bbox; bboxes.set(m, bb); }
+      const k = X.k || 2, a = X.anchor || [sm.w / 2, sm.h / 2], P = b.pos || [0, 0, 0]; let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const cx of [0, 1]) for (const cy of [0, 1]) for (const cz of [0, 1]) {
+        const s3 = toScreen(X.view, [bb[cx][0] + (+P[0] || 0), bb[cy][1] + (+P[1] || 0), bb[cz][2] + (+P[2] || 0)]), x = a[0] + s3[0] * k, y = a[1] - s3[1] * k;
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      }
+      const c = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map((p) => quadFwd(sm.t.quad, sm.w, sm.h, p));
+      g.save(); g.strokeStyle = "#f59e2c"; g.lineWidth = 1.3 * (px || 1); g.setLineDash([5 * (px || 1), 3 * (px || 1)]);
+      g.beginPath(); c.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.stroke(); g.restore();
+    });
+
     E.stage.addEventListener("auxclick", (e) => { if (e.button === 1 && e.shiftKey && curBody()) e.preventDefault(); });
 
     /* ---- 2.494.0: the VIEW CUBE + the navigation buttons (top right of the canvas while a body is picked) */
@@ -402,7 +663,7 @@
       cube.style.display = on ? "" : "none"; if (!on) return;
       const r = E.stage.getBoundingClientRect(), kr = kx.getBoundingClientRect();
       cube.style.left = Math.round(r.right - kr.left - CUBE - 14) + "px"; cube.style.top = Math.round(r.top - kr.top + 22) + "px";
-      const g = cv.getContext("2d"), view = L.smart.body.view; g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, CUBE, CUBE);
+      const g = cv.getContext("2d"), view = scOf(L).view; g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, CUBE, CUBE);
       for (const f of cubeFaces(view, CUBE)) {
         g.beginPath(); f.pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath();
         const lit = 0.55 + 0.4 * f.z; g.fillStyle = cubeHover === f.name ? "rgba(38,128,235,0.85)" : `rgba(${Math.round(200 * lit)},${Math.round(205 * lit)},${Math.round(215 * lit)},0.92)`; g.fill();
@@ -416,13 +677,13 @@
     /** what is under (x, y) on the cube: {face} | {corner: [sx, sy, sz]} | null */
     function cubeAt(x, y) {
       const L = curBody(); if (!L) return null;
-      const R = rotM(L.smart.body.view), h = CUBE / 2, sc = CUBE * 0.27;
+      const R = rotM(scOf(L).view), h = CUBE / 2, sc = CUBE * 0.27;
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
         const p = [sx, sy, sz], z = R[2][0] * sx + R[2][1] * sy + R[2][2] * sz; if (z < 0.2) continue;
         const X = h + (R[0][0] * p[0] + R[0][1] * p[1] + R[0][2] * p[2]) * sc, Y = h - (R[1][0] * p[0] + R[1][1] * p[1] + R[1][2] * p[2]) * sc;
         if (Math.hypot(X - x, Y - y) < 7) return { corner: [sx, sy, sz] };
       }
-      const fs = cubeFaces(L.smart.body.view, CUBE).reverse(); for (const f of fs) if (inPoly([x, y], f.pts)) return { face: f.name };
+      const fs = cubeFaces(scOf(L).view, CUBE).reverse(); for (const f of fs) if (inPoly([x, y], f.pts)) return { face: f.name };
       return null;
     }
     let cubeDown = null;
@@ -435,7 +696,7 @@
     cv.addEventListener("pointerup", (e) => {
       e.stopPropagation(); const d = cubeDown; cubeDown = null; if (!d) return;
       if (d.moved) { orbitEnd(); return; }
-      if (orb) { const o = orb; orb = null; root.clearTimeout(o.t); o.L.smart.body = o.body0; }
+      if (orb) { const o = orb; orb = null; root.clearTimeout(o.t); o.L.smart[fieldOf(o.L)] = o.body0; }
       if (d.at && d.at.face) setView(VIEWS[d.at.face]); else if (d.at && d.at.corner) setView(cornerView(...d.at.corner));
     });
     cv.addEventListener("pointerleave", () => { if (cubeHover) { cubeHover = null; paintCube(); } });
@@ -514,48 +775,62 @@
       g.restore();
     });
     /* ---- export */
-    function meshOf(L) { const m = meshes.get(L.id); return m && m.key === keyOf(L.smart.body) ? m.mesh : null; }
-    async function ensureMesh(L) { let m = meshOf(L); if (m) return m; const r = await buildBody(L.smart.body); meshes.set(L.id, { key: keyOf(L.smart.body), mesh: r.mesh, errors: r.errors, warnings: r.warnings }); return r.mesh; }
-    async function exportAs(kind, L0) {
+    function meshOf(L, b0) { const b = b0 || act(L), m = meshes.get(mk(L, b)); return m && m.key === keyOf(b) ? m.mesh : null; }
+    async function ensureMesh(L, b0) { const b = b0 || act(L); let m = meshOf(L, b); if (m) return m; const r = await buildBody(b); meshes.set(mk(L, b), { key: keyOf(b), mesh: r.mesh, errors: r.errors, warnings: r.warnings }); return r.mesh; }
+    /** 3.130.0: every shown body of the layer with its mesh: [{body, mesh, pos, color, metal, rough, name}] */
+    async function partsOf(L) {
+      const out = [];
+      for (const b of membersOf(scOf(L))) { if (b.hidden) continue; const m = await ensureMesh(L, b), lk = b.look || {}; out.push({ body: b, mesh: m, pos: b.pos || [0, 0, 0], color: lk.color, metal: lk.metal, rough: lk.rough, name: b.name || L.name }); }
+      return out;
+    }
+    /** a .glb of the layer: an older one-body layer = its body; a 3D layer = all its shown bodies, each at its place */
+    async function glbOf(L) {
+      if (!isScene(L)) { const b = act(L), m = await ensureMesh(L); return BD().toGLB(m, { color: b.look.color, metal: b.look.metal, rough: b.look.rough, name: L.name }); }
+      return BD().toGLBParts(await partsOf(L), { name: L.name });
+    }
+    /** kind = stl / glb / step; whole = the whole 3D layer (else the picked body) */
+    async function exportAs(kind, L0, whole) {
       const L = L0 || needBody("Export"); if (!L) return;
       try {
-        let blob, name = L.name.replace(/[^\w.-]+/g, "_");
-        if (kind === "step") { if (!root.Body3DOCC) throw new Error("STEP needs the OpenCascade engine"); blob = await root.Body3DOCC.step(BD().plan(L.smart.body, sketchFor(L.smart.body), K()).job); name += ".step"; }
-        else { const m = await ensureMesh(L); blob = new root.Blob([kind === "stl" ? BD().toSTL(m, L.name) : BD().toGLB(m, { color: L.smart.body.look.color, metal: L.smart.body.look.metal, rough: L.smart.body.look.rough, name: L.name })], { type: kind === "stl" ? "model/stl" : "model/gltf-binary" }); name += kind === "stl" ? ".stl" : ".glb"; }
+        const b = act(L), all = whole && isScene(L);
+        let blob, name = (all || !isScene(L) ? L.name : L.name + "_" + (b.name || "body")).replace(/[^\w.-]+/g, "_");
+        if (kind === "step") { if (!root.Body3DOCC) throw new Error("STEP needs the OpenCascade engine"); if (all) throw new Error("STEP saves one body at a time - pick it in the 🧊 3D Bodies tab"); blob = await root.Body3DOCC.step(BD().plan(b, sketchFor(b), K()).job); name += ".step"; }
+        else if (all) { const parts = await partsOf(L); blob = new root.Blob([kind === "stl" ? BD().toSTL(BD().mergeMeshes(parts), L.name) : BD().toGLBParts(parts, { name: L.name })], { type: kind === "stl" ? "model/stl" : "model/gltf-binary" }); name += kind === "stl" ? ".stl" : ".glb"; }
+        else { const m = await ensureMesh(L); blob = new root.Blob([kind === "stl" ? BD().toSTL(m, L.name) : BD().toGLB(m, { color: b.look.color, metal: b.look.metal, rough: b.look.rough, name: b.name || L.name })], { type: kind === "stl" ? "model/stl" : "model/gltf-binary" }); name += kind === "stl" ? ".stl" : ".glb"; }
         const a = doc.createElement("a"); a.href = root.URL.createObjectURL(blob); a.download = name; doc.body.appendChild(a); a.click(); a.remove();
         say(`${name} saved (your downloads)`);
         return { name, size: blob.size };
       } catch (e) { say("Export: " + e.message); return null; }
     }
-    /** → Timeline: a .glb into the project's 3D models, a 3D layer at the playhead (ext/timelinedock/m3d.js) */
+    /** → Timeline: a .glb into the project's 3D models, a 3D layer at the playhead (ext/timelinedock/m3d.js); a 3D layer goes whole */
     async function toTimeline(L0) {
       const L = L0 || needBody("→ Timeline"); if (!L) return;
       try {
-        const m = await ensureMesh(L), glb = BD().toGLB(m, { color: L.smart.body.look.color, metal: L.smart.body.look.metal, rough: L.smart.body.look.rough, name: L.name });
+        const glb = await glbOf(L);
         const name = "body_" + L.name.replace(/[^\w-]+/g, "_") + ".glb";
         const r = await fetch("/api/tlcanvas/model?name=" + encodeURIComponent(name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: glb });
         const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
         if (root.TlM3D && root.TlM3D.add) root.TlM3D.add("model", j.name || name, { x: 0, y: 0 });
-        L.smart.body.tl = j.name || name;
+        scOf(L).tl = j.name || name;
         say(`${L.name} → the timeline: a 3D layer of ${j.name || name}`);
         return j.name || name;
       } catch (e) { say("→ Timeline: " + e.message); return null; }
     }
     /** the live link: a body sent to the timeline is sent again (same file) and its 3D layers re-baked */
     async function pushTimeline(L) {
-      const name = L.smart.body.tl; if (!name) return 0;
-      const m = await ensureMesh(L), glb = BD().toGLB(m, { color: L.smart.body.look.color, metal: L.smart.body.look.metal, rough: L.smart.body.look.rough, name: L.name });
+      const name = scOf(L).tl; if (!name) return 0;
+      const glb = await glbOf(L);
       const r = await fetch("/api/tlcanvas/model?name=" + encodeURIComponent(name), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: glb });
       if (!r.ok) return 0;
       return root.TlBody && root.TlBody.reload ? root.TlBody.reload(name) : 0;
     }
     const tlTimers = new Map();
-    function pushSoon(L) { if (!L.smart.body.tl) return; root.clearTimeout(tlTimers.get(L.id)); tlTimers.set(L.id, root.setTimeout(() => { pushTimeline(L).catch(() => {}); }, 600)); }
+    function pushSoon(L) { if (!isBody(L) || !scOf(L).tl) return; root.clearTimeout(tlTimers.get(L.id)); tlTimers.set(L.id, root.setTimeout(() => { pushTimeline(L).catch(() => {}); }, 600)); }
     /* ================================ the 🧊 Body tab ================================ */
     const ctl = kx.querySelector('.pcgrp .pctabs [data-tab="kxCtl"]');
     if (ctl) {
       const tabs = ctl.parentElement, holder = tabs.parentElement;
-      const b = doc.createElement("button"); b.type = "button"; b.dataset.tab = "kbody"; b.dataset.grp = "props"; b.textContent = "🧊 Body";
+      const b = doc.createElement("button"); b.type = "button"; b.dataset.tab = "kbody"; b.dataset.grp = "props"; b.textContent = "🧊 3D Bodies"; b.title = "The picked 3D layer of bodies (or body layer): its bodies, features, view and look";
       b.onclick = () => E.ui.showTab("kbody");
       (tabs.querySelector('[data-tab="ksk"]') || ctl).after(b);
       const body = doc.createElement("div"); body.className = "pcbody kxsec"; body.dataset.body = "kbody"; body.id = "kbodyBody"; holder.appendChild(body);
@@ -563,7 +838,8 @@
       css.textContent = "#kbodyBody{padding:6px 8px;font-size:11px}#kbodyBody .r{display:flex;gap:4px;align-items:center;margin:3px 0;flex-wrap:wrap}#kbodyBody h5{margin:8px 0 2px;font-size:11px}"
         + "#kbodyBody .ft{display:flex;align-items:center;gap:4px;padding:2px 3px;border-radius:3px;cursor:default}#kbodyBody .ft:hover{background:var(--pc-bg)}#kbodyBody .ft.off .nm{opacity:.45;text-decoration:line-through}"
         + "#kbodyBody .ft .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#kbodyBody .ft.err .nm{color:#e5534b}#kbodyBody .ft button{min-width:0;padding:0 4px}#kbodyBody .msg{color:var(--pc-dim);margin-top:4px;min-height:14px}"
-        + "#kbodyBody input[type=range]{flex:1;min-width:70px}#kbodyBody .bdv button{min-width:0;padding:1px 5px}.kxdlg .bdpc{margin-right:6px}";
+        + "#kbodyBody input[type=range]{flex:1;min-width:70px}#kbodyBody .bdv button{min-width:0;padding:1px 5px}.kxdlg .bdpc{margin-right:6px}"
+        + "#kbodyBody .bdb{cursor:pointer}#kbodyBody .bdb.on{background:rgba(245,158,44,.18);outline:1px solid var(--pc-accent,#f59e2c)}#kbodyBody .sw{width:10px;height:10px;border-radius:2px;flex:none;border:1px solid rgba(0,0,0,.4)}#kbodyBody button.on{border-color:var(--pc-accent,#f59e2c);color:var(--pc-accent,#f59e2c)}";
       doc.head.appendChild(css);
       const prev = E.ui.showTab;
       E.ui.showTab = function (id) { const r = prev.apply(this, arguments); if (id === "kbody") paintTab(); return r; };
@@ -571,18 +847,23 @@
     function paintTab(msg) {
       const host = $("kbodyBody"); if (!host || !host.classList.contains("on")) return;
       const L = curBody();
-      if (!L) { host.innerHTML = '<div class="msg">Pick a body layer - or draw a closed sketch and press SOLID ▸ Extrude / Revolve (the CAD toolbar along the top).</div>'; return; }
-      const body = L.smart.body, m = meshes.get(L.id), pl = BD().plan(body, sketchFor(body), K()), bad = new Map(pl.errors.concat((m && m.warnings) || []).map((x) => [x.id, x.msg]));
-      const info = m && m.mesh ? BD().meshInfo(m.mesh) : null;
-      host.innerHTML = `<div class="r"><b>${esc(L.name)}</b><span class="hint">${info ? `${info.tris} triangles · volume ${Math.round(info.volume)} · ${m.mesh.engine === "blender" ? "Blender" : "OpenCascade"} ${Math.round(m.mesh.ms || 0)} ms` : ""}</span></div>`
+      if (!L) { host.innerHTML = '<div class="msg">Pick a 3D layer - or pick a closed vector shape and Layer ▸ 🧊 Extrude Shape… / 🧊 Revolve Shape… (a sketch: the CAD toolbar\'s SOLID ▸ Extrude / Revolve).</div>'; return; }
+      const X = scOf(L), body = act(L), sc = isScene(L), m = meshes.get(mk(L, body)), pl = BD().plan(body, sketchFor(body), K()), bad = new Map(pl.errors.concat((m && m.warnings) || []).map((x) => [x.id, x.msg]));
+      const info = m && m.mesh ? BD().meshInfo(m.mesh) : null, P = body.pos || [0, 0, 0];
+      host.innerHTML = `<div class="r"><b>${esc(L.name)}</b><span class="hint">${sc ? `a 3D layer · ${X.bodies.length} bod${X.bodies.length === 1 ? "y" : "ies"}` : ""}</span></div>`
+        + (sc ? "<h5>Bodies</h5>" + X.bodies.map((b, i) => `<div class="ft bdb${b.id === body.id ? " on" : ""}${b.hidden ? " off" : ""}" data-b="${i}" title="Click = pick it · double-click = rename"><input type="checkbox" data-bv="${i}"${b.hidden ? "" : " checked"} title="Shown / hidden"><span class="sw" style="background:${esc((b.look || {}).color || "#b8c4d0")}"></span><span class="nm">${esc(b.name || "Body" + (i + 1))}</span>`
+            + `<button class="ghost" data-bo="${i}" title="Out to a 3D layer of its own">⇱</button><button class="ghost" data-bx="${i}" title="Delete this body">✕</button></div>`).join("")
+          + `<div class="r"><span>Place</span>${["X", "Y", "Z"].map((a, i) => `<span class="hint">${a}</span><input type="number" step="1" data-bp="${i}" value="${Math.round((+P[i] || 0) * 100) / 100}" style="width:58px">`).join("")}<button class="ghost${moveOn ? " on" : ""}" id="bdMvB" title="Drag the picked body on the canvas (flat to the screen)">✥ Move</button></div>` : "")
+        + `<div class="r"><span class="hint">${info ? `${esc(sc ? (body.name || "") + ": " : "")}${info.tris} triangles · volume ${Math.round(info.volume)} · ${m.mesh.engine === "blender" ? "Blender" : "OpenCascade"} ${Math.round(m.mesh.ms || 0)} ms` : ""}</span></div>`
         + "<h5>Features</h5>" + body.features.map((f, i) => `<div class="ft${f.off ? " off" : ""}${bad.has(f.id) ? " err" : ""}" data-i="${i}" title="${esc(bad.get(f.id) || "double-click to edit")}"><input type="checkbox" data-on="${i}"${f.off ? "" : " checked"} title="On / off (suppress)"><span class="nm">${esc(featureLabel(f))}</span>`
           + `<button class="ghost" data-up="${i}" title="Earlier">↑</button><button class="ghost" data-dn="${i}" title="Later">↓</button><button class="ghost" data-ed="${i}" title="Edit">✎</button><button class="ghost" data-del="${i}" title="Delete">✕</button></div>`).join("")
         + `<div class="r"><button class="ghost" id="bdTabPar">ƒx Parameters${body.params.length ? " (" + body.params.length + ")" : ""}</button>${body.params.map((p) => `<span class="hint">${esc(p.name)} = ${esc(p.expr)}</span>`).join(" ")}</div>`
-        + "<h5>View</h5>" + `<div class="r bdv">${Object.keys(VIEWS).map((k) => `<button class="ghost" data-v="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}<button class="ghost${orbitOn ? " on" : ""}" id="bdOrb" title="Drag the body round on the canvas (Shift = roll)">🖐 Orbit</button></div>`
-        + ["yaw", "pitch", "roll"].map((k) => `<div class="r"><span style="min-width:34px">${{ yaw: "Turn", pitch: "Tilt", roll: "Roll" }[k]}</span><input type="range" min="${k === "pitch" ? -90 : -180}" max="${k === "pitch" ? 90 : 180}" value="${body.view[k] || 0}" data-vw="${k}"><span class="hint">${body.view[k] || 0}°</span></div>`).join("")
-        + "<h5>Look</h5>" + `<div class="r"><input type="color" id="bdCol" value="${esc(body.look.color)}"><span>Metal</span><input type="range" min="0" max="1" step="0.05" id="bdMet" value="${body.look.metal}"><span>Rough</span><input type="range" min="0" max="1" step="0.05" id="bdRou" value="${body.look.rough}"><label><input type="checkbox" id="bdEdg"${body.look.edges !== false ? " checked" : ""}> edges</label></div>`
-        + `<div class="r"><span>Detail</span><select id="bdK">${[1, 2, 3, 4].map((k) => opt(k, body.k || 2, k + " px / unit")).join("")}</select></div>`
-        + "<h5>Export</h5>" + '<div class="r"><button class="ghost" data-x="stl">STL</button><button class="ghost" data-x="glb">glTF (.glb)</button><button class="ghost" data-x="step">STEP</button><button class="ghost" id="bdTl">→ Timeline</button></div>'
+        + `<h5>View${sc ? " (the whole 3D layer)" : ""}</h5>` + `<div class="r bdv">${Object.keys(VIEWS).map((k) => `<button class="ghost" data-v="${k}">${k[0].toUpperCase() + k.slice(1)}</button>`).join("")}<button class="ghost${orbitOn ? " on" : ""}" id="bdOrb" title="Drag on the canvas to turn it round (Shift = roll)">🖐 Orbit</button></div>`
+        + ["yaw", "pitch", "roll"].map((k) => `<div class="r"><span style="min-width:34px">${{ yaw: "Turn", pitch: "Tilt", roll: "Roll" }[k]}</span><input type="range" min="${k === "pitch" ? -90 : -180}" max="${k === "pitch" ? 90 : 180}" value="${X.view[k] || 0}" data-vw="${k}"><span class="hint">${X.view[k] || 0}°</span></div>`).join("")
+        + `<h5>Look${sc ? " (the picked body)" : ""}</h5>` + `<div class="r"><input type="color" id="bdCol" value="${esc(body.look.color)}"><span>Metal</span><input type="range" min="0" max="1" step="0.05" id="bdMet" value="${body.look.metal}"><span>Rough</span><input type="range" min="0" max="1" step="0.05" id="bdRou" value="${body.look.rough}"><label><input type="checkbox" id="bdEdg"${body.look.edges !== false ? " checked" : ""}> edges</label></div>`
+        + `<div class="r"><span>Detail</span><select id="bdK">${[1, 2, 3, 4].map((k) => opt(k, X.k || 2, k + " px / unit")).join("")}</select></div>`
+        + "<h5>Export</h5>" + `<div class="r">${sc ? '<span class="hint">this body</span>' : ""}<button class="ghost" data-x="stl">STL</button><button class="ghost" data-x="glb">glTF (.glb)</button><button class="ghost" data-x="step">STEP</button>${sc ? "" : '<button class="ghost" id="bdTl">→ Timeline</button>'}</div>`
+        + (sc ? '<div class="r"><span class="hint">the whole layer</span><button class="ghost" data-xa="stl">STL</button><button class="ghost" data-xa="glb">glTF (.glb)</button><button class="ghost" id="bdTl">→ Timeline</button></div>' : "")
         + `<div class="msg" id="bdMsg">${esc(msg || lastErr || "")}</div>`;
       const q = (s) => host.querySelector(s);
       const change = (fn, label) => { const b2 = clone(body); fn(b2); commit(L, b2, label); };
@@ -590,21 +871,33 @@
       host.querySelectorAll("[data-up]").forEach((x) => { x.onclick = () => { const i = +x.dataset.up; if (i > 0) change((b2) => { const t = b2.features[i]; b2.features[i] = b2.features[i - 1]; b2.features[i - 1] = t; }, "reorder features"); }; });
       host.querySelectorAll("[data-dn]").forEach((x) => { x.onclick = () => { const i = +x.dataset.dn; if (i < body.features.length - 1) change((b2) => { const t = b2.features[i]; b2.features[i] = b2.features[i + 1]; b2.features[i + 1] = t; }, "reorder features"); }; });
       host.querySelectorAll("[data-ed]").forEach((x) => { x.onclick = () => editFeature(L, body.features[+x.dataset.ed]); });
-      host.querySelectorAll(".ft").forEach((x) => { x.ondblclick = () => editFeature(L, body.features[+x.dataset.i]); });
-      host.querySelectorAll("[data-del]").forEach((x) => { x.onclick = () => { if (body.features.length === 1) return say("a body needs one feature at least - delete the layer instead"); change((b2) => { b2.features.splice(+x.dataset.del, 1); }, "delete feature"); }; });
+      host.querySelectorAll(".ft[data-i]").forEach((x) => { x.ondblclick = () => editFeature(L, body.features[+x.dataset.i]); });
+      host.querySelectorAll("[data-del]").forEach((x) => { x.onclick = () => { if (body.features.length === 1) return say(sc ? "a body needs one feature at least - delete the body instead (✕ in Bodies)" : "a body needs one feature at least - delete the layer instead"); change((b2) => { b2.features.splice(+x.dataset.del, 1); }, "delete feature"); }; });
+      if (sc) {
+        host.querySelectorAll(".bdb").forEach((x) => {
+          x.onclick = (e) => { if (e.target.closest("button,input")) return; pickBody(L, X.bodies[+x.dataset.b].id); };
+          x.ondblclick = (e) => { if (e.target.closest("button,input")) return; const b = X.bodies[+x.dataset.b]; E.ui.dialog("Rename the body", `<div class="rw"><span>Name</span><input type="text" id="bdRn" value="${esc(b.name || "")}" spellcheck="false"></div>`, (d) => { const v = d.querySelector("#bdRn").value.trim(); if (!v) return; const b2 = clone(b); b2.name = v; redraw(L, withMember(L, b2), "rename body"); }); };
+        });
+        host.querySelectorAll("[data-bv]").forEach((x) => { x.onchange = () => { const b2 = clone(X.bodies[+x.dataset.bv]); b2.hidden = !x.checked; if (membersOf(withMember(L, b2)).every((b) => b.hidden)) { x.checked = true; return say("a 3D layer shows one body at least - hide the layer instead"); } redraw(L, withMember(L, b2), x.checked ? "show body" : "hide body"); }; });
+        host.querySelectorAll("[data-bx]").forEach((x) => { x.onclick = () => removeBody(L, X.bodies[+x.dataset.bx].id); });
+        host.querySelectorAll("[data-bo]").forEach((x) => { x.onclick = () => bodyOut(L, X.bodies[+x.dataset.bo].id); });
+        host.querySelectorAll("[data-bp]").forEach((x) => { x.onchange = () => { const b2 = clone(act(L)); b2.pos = [0, 1, 2].map((i) => +host.querySelector(`[data-bp="${i}"]`).value || 0); redraw(L, withMember(L, b2), "place body"); }; });   // all three read together
+        q("#bdMvB").onclick = () => { moveOn = !moveOn; if (moveOn) { orbitOn = false; if (S.tool !== "move") E.setTool("move"); } say(moveOn ? "✥ Move body: drag the picked body on the canvas (flat to the screen) - again to stop" : "Move body off"); paintTab(); };
+        host.querySelectorAll("[data-xa]").forEach((x) => { x.onclick = () => exportAs(x.dataset.xa, L, true); });
+      }
       q("#bdTabPar").onclick = () => paramsDialog(L);
       host.querySelectorAll("[data-v]").forEach((x) => { x.onclick = () => setView(VIEWS[x.dataset.v], L); });
-      q("#bdOrb").onclick = () => { orbitOn = !orbitOn; paintTab(); say(orbitOn ? "🖐 Orbit: drag the body on the canvas to turn it (Shift = roll) - again to stop" : "Orbit off"); };
-      host.querySelectorAll("[data-vw]").forEach((x) => { x.oninput = () => { x.nextElementSibling.textContent = x.value + "°"; }; x.onchange = () => { const v = Object.assign({}, body.view); v[x.dataset.vw] = +x.value; setView(v, L); }; });
+      q("#bdOrb").onclick = () => { orbitOn = !orbitOn; if (orbitOn) moveOn = false; paintTab(); say(orbitOn ? "🖐 Orbit: drag on the canvas to turn it (Shift = roll) - again to stop" : "Orbit off"); };
+      host.querySelectorAll("[data-vw]").forEach((x) => { x.oninput = () => { x.nextElementSibling.textContent = x.value + "°"; }; x.onchange = () => { const v = Object.assign({}, X.view); v[x.dataset.vw] = +x.value; setView(v, L); }; });
       q("#bdCol").onchange = () => setLook({ color: q("#bdCol").value }, L);
       q("#bdMet").onchange = () => setLook({ metal: +q("#bdMet").value }, L);
       q("#bdRou").onchange = () => setLook({ rough: +q("#bdRou").value }, L);
       q("#bdEdg").onchange = () => setLook({ edges: q("#bdEdg").checked }, L);
-      q("#bdK").onchange = () => { const b2 = clone(body); b2.k = +q("#bdK").value; redraw(L, b2, "body detail"); };
+      q("#bdK").onchange = () => { const X2 = clone(X); X2.k = +q("#bdK").value; redraw(L, X2, "body detail"); };
       host.querySelectorAll("[data-x]").forEach((x) => { x.onclick = () => exportAs(x.dataset.x, L); });
       q("#bdTl").onclick = () => toTimeline(L);
     }
-    E.overlayHooks.push(() => { const host = $("kbodyBody"); const L = curBody(); const k = L ? L.id + ":" + (L.ver || 0) : "-"; if (host && host.dataset.k !== k) { host.dataset.k = k; paintTab(); } });
+    E.overlayHooks.push(() => { const host = $("kbodyBody"); const L = curBody(); const k = L ? L.id + ":" + (L.ver || 0) + ":" + (isScene(L) ? L.smart.scene3d.active : "") : "-"; if (host && host.dataset.k !== k) { host.dataset.k = k; paintTab(); } });
 
     /* ================================ commands + the SOLID tab ================================ */
     const C = E.ui.addCmd, has = () => !!curBody();
@@ -617,6 +910,8 @@
       C("solid.split", "Split Body…", "", () => splitDialog(), { enabled: has }, ["Layer", "solid.shell"]);
       C("solid.params", "Change Parameters…", "", () => paramsDialog(), { enabled: has }, ["Layer", "solid.split"]);
       C("solid.totimeline", "3D Body → Timeline", "", () => toTimeline(), { enabled: has }, ["Layer", "solid.params"]);
+      C("solid.group3d", "🧊 Group into a 3D Layer", "", () => groupLayers(), { enabled: () => !!E.multi && E.multi.list().filter(isBody).length > 1 }, ["Layer", "solid.totimeline"]);
+      E.ui.layerCtxItems = (E.ui.layerCtxItems || []).concat(["solid.group3d"]);
     }
     const addTab = () => {
       if (!E.cadBar || !E.cadBar.addTab) return false;
@@ -639,10 +934,11 @@
     };
     if (!addTab()) root.setTimeout(addTab, 300);
     // the tab follows the work: a body picked -> SOLID
-    let seenBody = null;
-    E.overlayHooks.push(() => { const L = curBody(), id = L ? L.id : null; if (id !== seenBody) { seenBody = id; const sh = L && (L.smart.body.features || []).some((f) => f.fromShape); if (id && !sh && E.cadBar && E.cadBar.ui && E.cadBar.ui.tab() !== "solid") E.cadBar.ui.setTab("solid"); } });   // 3.129.0: a 3D layer made from a vector shape stays out of the CAD bar
+    let seenBody = null, lastScene = null;
+    E.overlayHooks.push(() => { const L = curBody(), id = L ? L.id : null; if (id !== seenBody) { seenBody = id; if (L && isScene(L)) lastScene = L.id; const sh = L && (isScene(L) || (L.smart.body.features || []).some((f) => f.fromShape)); if (id && !sh && E.cadBar && E.cadBar.ui && E.cadBar.ui.tab() !== "solid") E.cadBar.ui.setTab("solid"); } });   // 3.129.0: a 3D layer made from a vector shape stays out of the CAD bar
 
-    E.body = { isBody, bodies, sketchDialog, pickProfiles, pickDone, picking: () => (pickP ? { type: pickP.type, sketch: pickP.L.id, picked: [...pickP.picked], n: pickP.list.length } : null), cubeAt, paintCube, edgeDialog, shellDialog, splitDialog, paramsDialog, editFeature, commit, newBodyLayer, buildBody, picture, redraw, setView, setLook, exportAs, toTimeline, pushTimeline, meshOf, ensureMesh, checkAll,
+    E.body = { isBody, isScene, scenes, sceneOf: (L) => (isBody(L) ? scOf(L) : null), active: (L) => (isBody(L) ? act(L) : null), withMember, commitScene, addBody, pickBody, bodyAt, removeBody, bodyOut, groupLayers, originOnCanvas, partsOf, glbOf, dragPos,
+      lastScene: () => { const L = byId(lastScene); return L && isScene(L) ? L : scenes().slice(-1)[0] || null; }, moveMode: (v) => { if (v != null) { moveOn = !!v; if (moveOn) orbitOn = false; } return moveOn; }, bodies, sketchDialog, pickProfiles, pickDone, picking: () => (pickP ? { type: pickP.type, sketch: pickP.L.id, picked: [...pickP.picked], n: pickP.list.length } : null), cubeAt, paintCube, edgeDialog, shellDialog, splitDialog, paramsDialog, editFeature, commit, newBodyLayer, buildBody, picture, redraw, setView, setLook, exportAs, toTimeline, pushTimeline, meshOf, ensureMesh, checkAll,
       orbit: (v) => { if (v != null) orbitOn = !!v; return orbitOn; }, paintTab, busy: () => busy.size > 0 || pending > 0, lastError: () => lastErr };
   }
   const PCBody = Object.assign({ install }, pure);

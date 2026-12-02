@@ -1232,6 +1232,7 @@ A layered picture editor with selections, retouching, smart objects, type, vecto
 - **Pattern editing mode** — pick layers, Edit ▸ ▦ Make Pattern: the tile repeated round itself live while you edit it (grid, brick by row / column, hex), sized to the art with spacing or set by hand; ✓ Done saves a seamless tile to the Pattern Library and keeps the art for ▦ Edit Pattern. *Where:* Edit ▸ ▦ Make Pattern / ▦ Edit Pattern (3.127.0)
 - **Scatter and Pattern brushes** — 🔁 Pattern's Scatter brush strews copies along a path (spacing, random size / scatter / rotation, a seed) and its Pattern brush bends a tile along it (the shape or a Pattern Library tile, Stretch to fit / Add space); both follow the path and the shape live. *Where:* Layer ▸ 🔁 Pattern (Repeat the Shape)… (3.128.0)
 - **A vector shape in 3D** — Layer ▸ 🧊 Extrude Shape… / 🧊 Revolve Shape…: any vector shape (holes and all) becomes a 3D body layer with a see-through background, with Fillet / Chamfer edges; it rebuilds when the shape is edited. *Where:* Layer ▸ 🧊 Extrude Shape… / 🧊 Revolve Shape… (3.129.0)
+- **The 3D layer** — a group of 3D bodies drawn as one scene (one view, the bodies hiding each other, a see-through background): click a body to pick it, move it (Place X / Y / Z, ✥ Move), show / hide / rename / take it out, Group into a 3D Layer, STL / glTF of a body or the whole layer. *Where:* 🧊 Extrude / Revolve Shape ▸ Into; the 🧊 3D Bodies tab; Layer ▸ 🧊 Group into a 3D Layer (3.130.0)
 
 ### Actions and automation
 

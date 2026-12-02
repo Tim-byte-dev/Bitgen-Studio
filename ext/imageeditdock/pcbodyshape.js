@@ -8,7 +8,8 @@
  *   Revolve    round the shape's Left / Right / Bottom / Top edge, an Angle (360 = all the way round - a vase from its
  *              half outline)
  *   Edges      None / Fillet (round) / Chamfer (cut) - a size, which edges (all / top / bottom / vertical / horizontal)
- *   Into       a New Body (a 3D body layer, coloured like the shape's fill) or Join / Cut / Intersect into a body there is
+ *   Into       a new body (coloured like the shape's fill) in a NEW 3D layer or in a 3D layer there is (3.130.0: a 3D layer
+ *              = a group of bodies in one scene - the last one used is offered), or Join / Cut / Intersect into any body
  *   ☑ Hide the shape
  * The result is an ordinary parametric 3D BODY (pcbody.js, OpenCascade in the page or Blender): the 🧊 Body tab lists its
  * features (edit / suppress / reorder), Fillet… / Chamfer… / Shell… / Split… add more, the view cube turns it, and STL /
@@ -99,39 +100,50 @@
       if (!f0 && !shapeL) return say(`🧊 ${type === "extrude" ? "Extrude" : "Revolve"} Shape: pick a vector shape layer first (a closed one)`);
       if (!f0 && !sketchOf(shapeL)) return say(`🧊 ${shapeL.name} has no closed outline to make a body of`);
       const f = f0 ? clone(f0) : B.normFeature({ type, sketch: shapeL.id, fromShape: true, mode: "new", dist: "40", axis: "left", angle: "360" });
-      const sv = JSON.parse(store.get("bodyshape.o", "{}") || "{}"), bodies = E.body.bodies();
+      const sv = JSON.parse(store.get("bodyshape.o", "{}") || "{}"), bodies = E.body.bodies(), scenes = E.body.scenes ? E.body.scenes() : [];
+      // 3.130.0: every body there is (a 3D layer's bodies one by one) for Join / Cut / Intersect, and the 3D layers a new body can go in
+      const targets = []; for (const L of bodies) { if (E.body.isScene && E.body.isScene(L)) for (const b of L.smart.scene3d.bodies) targets.push([L.id + "|" + b.id, L.name + " ▸ " + (b.name || "body")]); else targets.push([L.id + "|", L.name]); }
+      const ls = E.body.lastScene ? E.body.lastScene() : null, inDef = ls ? String(ls.id) : "new";
       const html = (f0 ? "" : row("Shape", `<b>${esc(shapeL.name)}</b>`))
         + (type === "extrude"
           ? row("Depth", `<input type="text" id="bsD" value="${esc(f.dist)}" style="width:110px" spellcheck="false"> <select id="bsDir">${opt("one", f.dir, "One side")}${opt("sym", f.dir, "Symmetric")}</select>`)
           : row("Round", `<select id="bsAx">${AXES.map(([v, l]) => opt(v, f.axis, l)).join("")}</select> <input type="text" id="bsA" value="${esc(f.angle)}" style="width:70px" spellcheck="false"> °`))
         + (f0 ? "" : row("Edges", `<select id="bsEdge">${opt("none", sv.edge || "none", "None")}${opt("fillet", sv.edge, "Fillet (round)")}${opt("chamfer", sv.edge, "Chamfer (cut)")}</select>
             <input type="text" id="bsR" value="${esc(sv.r || "4")}" style="width:56px" title="The fillet's radius / the chamfer's size"> <select id="bsWhich">${B.EDGE_SETS.map((e) => opt(e, sv.which || "all", e === "all" ? "all edges" : e + " edges")).join("")}</select>`)
-          + row("Into", `<select id="bsOp">${opt("new", "new", "New Body (a new layer)")}${bodies.length ? opt("join", "", "Join") + opt("cut", "", "Cut") + opt("intersect", "", "Intersect") : ""}</select>${bodies.length ? ` <select id="bsTgt">${bodies.map((b) => opt(b.id, bodies[bodies.length - 1].id, b.name)).join("")}</select>` : ""}`)
+          + row("Into", `<select id="bsOp">${opt("new", "new", "A new body")}${targets.length ? opt("join", "", "Join") + opt("cut", "", "Cut") + opt("intersect", "", "Intersect") : ""}</select>`
+            + ` <select id="bsIn" title="The 3D layer the new body goes in (a 3D layer = a group of bodies, one view)">${opt("new", inDef, "in a new 3D layer")}${scenes.map((L) => opt(L.id, inDef, "in " + L.name)).join("")}</select>`
+            + (targets.length ? ` <select id="bsTgt" style="display:none" title="Into which body">${targets.map(([v, l]) => opt(v, targets[targets.length - 1][0], l)).join("")}</select>` : ""))
           + `<label style="display:flex;gap:6px;margin:4px 0"><input type="checkbox" id="bsHide"${sv.hide !== false ? " checked" : ""}> Hide the shape</label>`)
         + `<div class="hint" style="opacity:.75;margin-top:4px">${type === "revolve" ? "Revolve turns the outline round one of its box's edges - draw half a vase, revolve round its left edge. " : ""}The body follows the shape: edit its nodes and it is built again.</div>`;
       E.ui.dialog(f0 ? `Edit ${f.name}` : type === "extrude" ? "🧊 Extrude Shape" : "🧊 Revolve Shape", html, (d) => {
         const q = (id) => d.querySelector("#" + id);
         if (type === "extrude") { f.dist = q("bsD").value.trim() || "40"; f.dir = q("bsDir").value; }
         else { f.axis = q("bsAx").value; f.angle = q("bsA").value.trim() || "360"; }
-        if (f0) { const b2 = clone(L0.smart.body), i = b2.features.findIndex((x) => x.id === f.id); b2.features[i] = f; E.body.commit(L0, b2, "edit " + f.name.toLowerCase()); return true; }
+        if (f0) { const b2 = clone(E.body.active ? E.body.active(L0) : L0.smart.body), i = b2.features.findIndex((x) => x.id === f.id); b2.features[i] = f; E.body.commit(L0, b2, "edit " + f.name.toLowerCase()); return true; }
         const edge = q("bsEdge").value, r = q("bsR").value.trim() || "4", which = q("bsWhich").value, op = q("bsOp").value, hide = q("bsHide").checked;
         store.set("bodyshape.o", JSON.stringify({ edge, r, which, hide }));
         const more = edge === "none" ? [] : [B.normFeature(edge === "fillet" ? { type: "fillet", radius: r, edges: which } : { type: "chamfer", dist: r, edges: which })];
         const after = (ok) => { if (ok && hide) { shapeL.visible = false; E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel(); } };
-        if (op === "new" || !bodies.length) {
-          const body = B.newBody(); f.mode = "new"; f.name = type === "extrude" ? "Extrude1" : "Revolve1"; body.features.push(f, ...more);
-          const fill = shapeL.shape.fillOn !== false && typeof shapeL.shape.fill === "string" && /^#[0-9a-f]{6}$/i.test(shapeL.shape.fill) ? shapeL.shape.fill : null;
+        const fill = shapeL.shape.fillOn !== false && typeof shapeL.shape.fill === "string" && /^#[0-9a-f]{6}$/i.test(shapeL.shape.fill) ? shapeL.shape.fill : null;
+        if (op === "new" || !targets.length) {
+          const body = B.newBody({ name: shapeL.name }); f.mode = "new"; f.name = type === "extrude" ? "Extrude1" : "Revolve1"; body.features.push(f, ...more);
           if (fill) body.look.color = fill;                                       // the body takes the shape's colour
-          const sk = sketchOf(shapeL);
-          E.body.newBodyLayer(body, "🧊 " + shapeL.name, [sk.box.x, sk.box.y + sk.box.h], shapeL).then((L) => after(!!L));
+          const sk = sketchOf(shapeL), at = [sk.box.x, sk.box.y + sk.box.h], inL = q("bsIn") && q("bsIn").value !== "new" ? byId(q("bsIn").value) : null;
+          if (inL && E.body.addBody) { E.body.addBody(inL, body, at, "add " + shapeL.name + " to " + inL.name).then((id) => after(!!id)); return true; }   // 3.130.0: into a 3D layer
+          E.body.newBodyLayer(body, "🧊 " + shapeL.name, at, shapeL, { scene: true, bodyName: shapeL.name }).then((L) => after(!!L));
           return true;
         }
-        const T = byId(q("bsTgt").value) || bodies[bodies.length - 1], b2 = clone(T.smart.body);
+        const [tl, tb] = String(q("bsTgt").value).split("|"), T = byId(tl) || bodies[bodies.length - 1];
+        const mem = E.body.isScene && E.body.isScene(T) ? T.smart.scene3d.bodies.find((x) => x.id === tb) || E.body.active(T) : E.body.active ? E.body.active(T) : T.smart.body, b2 = clone(mem);
         const n = b2.features.filter((x) => x.type === type).length + 1;
         f.mode = op; f.name = (type === "extrude" ? "Extrude" : "Revolve") + n; b2.features.push(f, ...more);
         E.body.commit(T, b2, `${type} ${op}`).then((ok) => after(ok));
         return true;
-      }, { okLabel: f0 ? "OK" : type === "extrude" ? "🧊 Extrude" : "🧊 Revolve" });
+      }, { okLabel: f0 ? "OK" : type === "extrude" ? "🧊 Extrude" : "🧊 Revolve", init: (d) => {
+        const op = d.querySelector("#bsOp"), inS = d.querySelector("#bsIn"), tg = d.querySelector("#bsTgt");
+        if (!op) return; const sync = () => { const nw = op.value === "new"; if (inS) inS.style.display = nw ? "" : "none"; if (tg) tg.style.display = nw ? "none" : ""; };
+        op.addEventListener("change", sync); sync();
+      } });
     }
     E.ui.addCmd("solid.shapeextrude", "🧊 Extrude Shape…", "", () => dialog("extrude"), { enabled: () => isShape(E.layer()) }, ["Layer", "solid.totimeline"]);
     E.ui.addCmd("solid.shaperevolve", "🧊 Revolve Shape…", "", () => dialog("revolve"), { enabled: () => isShape(E.layer()) }, ["Layer", "solid.shapeextrude"]);

@@ -41,6 +41,6 @@ check("an extrude of a shape uses the body's parameters (d * 2 = 30, symmetric)"
 const src = fs.readFileSync(path.join(__dirname, "../ext/imageeditdock/pcbodyshape.js"), "utf8"), pb = fs.readFileSync(path.join(__dirname, "../ext/imageeditdock/pcbody.js"), "utf8"), ie = fs.readFileSync(path.join(__dirname, "../ext/imageeditdock/imageedit.js"), "utf8");
 check("editor: Layer ▸ 🧊 Extrude Shape… / 🧊 Revolve Shape… (+ the layer's right-click); pcbody takes a shape as the sketch, rebuilds when it changes, edits its feature here, and keeps the CAD bar OUT of it; installed after PCBody",
   /"solid\.shapeextrude", "🧊 Extrude Shape…"/.test(src) && /"solid\.shaperevolve", "🧊 Revolve Shape…"/.test(src) && /layerCtxItems/.test(src) && /E\.bodyShape\.sketchOf\(L\)/.test(pb) && /s\.shapeProfiles \? \[s\.shapeProfiles, s\.shapeAxes\]/.test(pb)
-  && /f\.fromShape && E\.bodyShape\) return E\.bodyShape\.dialog/.test(pb) && /const sh = L && \(L\.smart\.body\.features \|\| \[\]\)\.some\(\(f\) => f\.fromShape\)/.test(pb) && ie.indexOf("PCBody.install(E)") < ie.indexOf("PCBodyShape.install(E)"));
+  && /f\.fromShape && E\.bodyShape\) return E\.bodyShape\.dialog/.test(pb) && /const sh = L && \(isScene\(L\) \|\| \(L\.smart\.body\.features \|\| \[\]\)\.some\(\(f\) => f\.fromShape\)\)/.test(pb) && ie.indexOf("PCBody.install(E)") < ie.indexOf("PCBodyShape.install(E)"));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

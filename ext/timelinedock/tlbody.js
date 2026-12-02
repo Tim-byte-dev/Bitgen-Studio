@@ -34,7 +34,7 @@
       var list = bodiesOf();
       if (!list.length) { C.say("no 3D bodies in the image editor's picture - make one there (SOLID ▸ Extrude a sketch)"); return; }
       menu = document.createElement("div"); menu.className = "cbmenu"; menu.id = "tlBodyMenu";
-      menu.innerHTML = '<div class="mi dis"><b>' + title + "</b></div>" + list.map(function (L, i) { return '<div class="mi" data-i="' + i + '"><span class="ic">🧊</span><span>' + String(L.name).replace(/[<>&]/g, "") + "</span>" + (L.smart.body.tl ? '<span class="ky">on the timeline</span>' : "") + "</div>"; }).join("");
+      menu.innerHTML = '<div class="mi dis"><b>' + title + "</b></div>" + list.map(function (L, i) { return '<div class="mi" data-i="' + i + '"><span class="ic">🧊</span><span>' + String(L.name).replace(/[<>&]/g, "") + "</span>" + ((L.smart.body || L.smart.scene3d).tl ? '<span class="ky">on the timeline</span>' : "") + "</div>"; }).join("");
       document.body.appendChild(menu);
       var bar = $("tlCadBar"), r = bar ? bar.getBoundingClientRect() : { left: 40, bottom: 80 };
       menu.style.left = Math.max(4, r.left + 20) + "px"; menu.style.top = r.bottom + 2 + "px";
@@ -42,7 +42,7 @@
     }
     function toLayer(L) { var E = ie(); return E.body.toTimeline(L).then(function (n) { if (n) C.say("🧊 " + L.name + " → a 3D layer (" + n + ")"); return n; }); }
     function updateAll() {
-      var E = ie(), list = bodiesOf().filter(function (L) { return L.smart.body.tl; });
+      var E = ie(), list = bodiesOf().filter(function (L) { return (L.smart.body || L.smart.scene3d).tl; });   // 3.130.0: a 3D layer too
       if (!list.length) { C.say("no bodies sent to the timeline yet (SOLID ▸ Body → 3D Layer)"); return Promise.resolve(0); }
       return list.reduce(function (p, L) { return p.then(function (n) { return E.body.pushTimeline(L).then(function (k) { return n + (k || 0); }); }); }, Promise.resolve(0))
         .then(function (n) { C.say("🧊 " + list.length + " bod" + (list.length === 1 ? "y" : "ies") + " updated - " + n + " 3D layer(s) re-baking"); return n; });

@@ -6731,7 +6731,7 @@ repeated with Ctrl+F, used as a smart filter or recorded in an action:
 - **Parametric**: every number is a sum you can type - `25`, `depth`, `depth / 10 + 2`, `1 in`, `30 deg` (the
   value shows as you type). **ƒx Change Parameters** names your numbers (each may use the others); change one and
   every feature that uses it follows. Edit the **sketch** later and its bodies are built again by themselves.
-- **The 🧊 Body tab** (Properties) lists the **features** in order: ☑ switches one off (suppress), ✎ or a
+- **The 🧊 3D Bodies tab** (Properties) lists the **features** in order: ☑ switches one off (suppress), ✎ or a
   double-click edits it, ↑ ↓ reorder, ✕ deletes. A feature that fails is shown in red with the reason; the rest of
   the body stays. Below: **View** (Home / Front / Back / Top / Bottom / Right / Left, Turn / Tilt / Roll, **🖐 Orbit**
   - drag the body on the canvas), **Look** (colour, metal, rough, edges, detail) and **Export** (STL, glTF .glb,
@@ -10897,12 +10897,34 @@ Revolve… open the same dialog when a shape is picked).
   round its left edge.
 - **Edges**: None, **Fillet** (rounded) or **Chamfer** (cut), with a size and which edges (all, top, bottom, vertical,
   horizontal).
-- **Into**: a **New Body** or Join / Cut / Intersect into a body there is. The new body takes the shape's colour, and
-  **Hide the shape** is on at first.
+- **Into**: **A new body**, in a **new 3D layer** or in a 3D layer there is (the last one used is offered), or Join /
+  Cut / Intersect into any body. The new body takes the shape's colour, and **Hide the shape** is on at first.
 
 The result is a **3D layer with a see-through background**, so the layers under it show round it and through its holes.
-The **🧊 Body** tab lists its features: edit one (the same dialog), switch it off, reorder it, or add Fillet / Chamfer /
+The **🧊 3D Bodies** tab lists its features: edit one (the same dialog), switch it off, reorder it, or add Fillet / Chamfer /
 Shell / Split. It **follows its shape**: edit the shape's nodes and the body is built again.
+
+### The 3D layer - a group of bodies in one scene (3.130.0)
+
+A **3D layer** holds several 3D bodies and draws them as **one scene**: one view for all of them, and the bodies hide
+each other properly where they overlap. Its background is see-through, so the layers under it show as the background.
+
+- **Make one**: 🧊 Extrude Shape… / 🧊 Revolve Shape… with **Into: A new body - in a new 3D layer**. The next shape you
+  extrude goes **into that 3D layer** by itself (pick another 3D layer, or a new one, in the same list). The new body lands
+  where its shape was on the canvas.
+- **Pick a body**: click it on the canvas (the Move tool), or click its row under **Bodies** in the **🧊 3D Bodies** tab.
+  The picked body gets a dashed orange outline, and the tab shows its features and its look.
+- **Bodies**: ☑ shows or hides one, double-click renames it, **⇱** takes it out to a 3D layer of its own (where it was),
+  **✕** deletes it (the last body stays - delete the layer instead).
+- **Place X / Y / Z** moves the picked body in the scene. **✥ Move**: drag the picked body on the canvas, flat to the
+  screen. Each move is one undo step.
+- **The view** (Home / Front / Top…, the sliders, the view cube, 🖐 Orbit, Shift + middle-drag) turns the **whole** 3D
+  layer.
+- **Layer ▸ 🧊 Group into a 3D Layer** (also on the right-click): pick two or more 3D layers or body layers (Ctrl / Shift +
+  click in the Layers panel) and they become one 3D layer. Each body stays where it was on the canvas; they all take the
+  first layer's view.
+- **Export**: STL / glTF / STEP of the picked body, or STL / glTF of **the whole layer** (glTF keeps each body's colour).
+  **→ Timeline** sends the whole 3D layer, and it follows your changes.
 
 ### Scatter and Pattern brushes along a path (3.128.0)
 

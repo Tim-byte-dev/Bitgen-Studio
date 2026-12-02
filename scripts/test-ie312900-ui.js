@@ -42,18 +42,18 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForSelector("#bsD", { timeout: 10000 });
     await ev(() => { const q = (id) => document.getElementById(id); q("bsD").value = "30"; q("bsEdge").value = "fillet"; q("bsR").value = "3"; q("bsWhich").value = "top";
       const ok = [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "🧊 Extrude"); ok.click(); });
-    await p.waitForFunction(() => window.imageEditorInstance.E.S.layers.some((l) => l.smart && l.smart.body), null, { timeout: 120000 }); await idle();
+    await p.waitForFunction(() => window.imageEditorInstance.E.S.layers.some((l) => l.smart && l.smart.scene3d), null, { timeout: 120000 }); await idle();
     const r1 = await ev(async () => {
-      const E = window.imageEditorInstance.E, S = E.S, L = S.layers.find((l) => l.smart && l.smart.body), m = await E.body.ensureMesh(L), I = window.Body3D.meshInfo(m);
-      return { name: L.name, feats: L.smart.body.features.map((f) => [f.type, !!f.fromShape, f.edges || f.dist || f.radius]), color: L.smart.body.look.color, vol: I.volume,
+      const E = window.imageEditorInstance.E, S = E.S, L = S.layers.find((l) => l.smart && l.smart.scene3d), m = await E.body.ensureMesh(L), I = window.Body3D.meshInfo(m);
+      return { name: L.name, feats: E.body.active(L).features.map((f) => [f.type, !!f.fromShape, f.edges || f.dist || f.radius]), color: E.body.active(L).look.color, vol: I.volume,
         shapeHidden: S.layers.find((l) => l.name === "Ring").visible === false, cad: E.cadBar && E.cadBar.ui ? E.cadBar.ui.tab() : null };
     });
     const want = (20000 - Math.PI * 900) * 30;
-    check("🧊 Extrude Shape on a rectangle with a round hole, depth 30, top edges filleted 3: a 3D body layer '🧊 Ring' (Extrude1 from the shape + Fillet), coloured like the shape, the shape hidden",
+    check("🧊 Extrude Shape on a rectangle with a round hole, depth 30, top edges filleted 3: a 3D layer '🧊 Ring' (3.130.0: a group of bodies) holding the body (Extrude1 from the shape + Fillet), coloured like the shape, the shape hidden",
       r1.name === "🧊 Ring" && JSON.stringify(r1.feats) === '[["extrude",true,"30"],["fillet",false,"top"]]' && r1.color === "#e08020" && r1.shapeHidden, r1);
     check("...its volume = the outline with the hole x 30, a little less for the fillet (within 3 %)", r1.vol < want && r1.vol > want * 0.97, { vol: r1.vol, want });
     check("...the CAD bar did not switch to its Solid tab", r1.cad !== "solid", r1.cad);
-    const px = await ev(() => { const E = window.imageEditorInstance.E, S = E.S, L = S.layers.find((l) => l.smart && l.smart.body); E.renderLayers(); const g = E.cv.getContext("2d");
+    const px = await ev(() => { const E = window.imageEditorInstance.E, S = E.S, L = S.layers.find((l) => l.smart && l.smart.scene3d); E.renderLayers(); const g = E.cv.getContext("2d");
       const at = (x, y) => Array.from(g.getImageData(x, y, 1, 1).data); const own = L.canvas.getContext("2d"); let bb = null; { const W = L.canvas.width, H = L.canvas.height, d = own.getImageData(0, 0, W, H).data; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 200) bb = bb ? [Math.min(bb[0], x), Math.min(bb[1], y), Math.max(bb[2], x), Math.max(bb[3], y)] : [x, y, x, y];
         // through the hole: along the body's middle row, solid -> see-through -> solid
         const y = Math.round((bb[1] + bb[3]) / 2) + 10, row = own.getImageData(bb[0], y, bb[2] - bb[0] + 1, 1).data; let runs = "", last = ""; for (let i = 3; i < row.length; i += 4) { const c = row[i] > 200 ? "s" : row[i] < 10 ? "o" : ""; if (c && c !== last) { runs += c; last = c; } }
@@ -64,7 +64,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     // the shape edited: the body is built again
     await ev(() => { const E = window.imageEditorInstance.E, S = E.S, R = S.layers.find((l) => l.name === "Ring"); E.setLayer(R, "wider", () => { R.shape.path.subs[0].pts.forEach((a) => { if (a.x > 250) { a.x += 100; a.ix += 100; a.ox += 100; } }); window.PCPath.syncShape(R.shape); E.D.rasterize(R); }); E.refresh(); });
     await p.waitForTimeout(800); await idle(); await p.waitForTimeout(500); await idle();
-    const v2 = await ev(async () => { const E = window.imageEditorInstance.E, L = E.S.layers.find((l) => l.smart && l.smart.body); return window.Body3D.meshInfo(await E.body.ensureMesh(L)).volume; });
+    const v2 = await ev(async () => { const E = window.imageEditorInstance.E, L = E.S.layers.find((l) => l.smart && l.smart.scene3d); return window.Body3D.meshInfo(await E.body.ensureMesh(L)).volume; });
     check("the shape made 100 px wider: the body built again from it (about 30 x 100 x 100 more)", v2 > r1.vol + 280000 && v2 < r1.vol + 310000, { before: r1.vol, after: v2 });
     // revolve: half a cylinder's outline round its left edge
     await ev(() => {
@@ -76,12 +76,12 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => { const c = [...document.querySelectorAll("button")].find((x) => /^cancel$/i.test(x.textContent.trim())); if (c) c.click(); });
     await ev(() => { const E = window.imageEditorInstance.E; E.setActive(E.S.layers.findIndex((l) => l.name === "Half")); E.ui.run("solid.shaperevolve"); });
     await p.waitForSelector("#bsAx", { timeout: 10000 });
-    await ev(() => { document.getElementById("bsEdge").value = "none"; document.getElementById("bsOp").value = "new"; [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "🧊 Revolve").click(); });
+    await ev(() => { document.getElementById("bsEdge").value = "none"; document.getElementById("bsOp").value = "new"; document.getElementById("bsIn").value = "new"; [...document.querySelectorAll("button")].find((x) => x.textContent.trim() === "🧊 Revolve").click(); });
     await p.waitForFunction(() => window.imageEditorInstance.E.S.layers.some((l) => l.name === "🧊 Half"), null, { timeout: 120000 }); await idle();
     const rv = await ev(async () => { const E = window.imageEditorInstance.E, L = E.S.layers.find((l) => l.name === "🧊 Half"); return window.Body3D.meshInfo(await E.body.ensureMesh(L)).volume; });
     const cyl = Math.PI * 40 * 40 * 100;
     check("Extrude… with a shape picked opens the shape dialog; 🧊 Revolve Shape of a 40 x 100 rectangle round its left edge = a cylinder r 40, h 100 (within 2 %)", Math.abs(rv - cyl) / cyl < 0.02, { rv, cyl });
-    const ed = await ev(() => { const E = window.imageEditorInstance.E, L = E.S.layers.find((l) => l.name === "🧊 Half"); E.body.editFeature(L, L.smart.body.features[0]); return !!document.getElementById("bsAx") && document.getElementById("bsAx").value; });
+    const ed = await ev(() => { const E = window.imageEditorInstance.E, L = E.S.layers.find((l) => l.name === "🧊 Half"); E.body.editFeature(L, E.body.active(L).features[0]); return !!document.getElementById("bsAx") && document.getElementById("bsAx").value; });
     check("editing that Revolve from the 🧊 Body tab opens the shape's dialog (round the left edge)", ed === "left", ed);
     await ev(() => { const c = [...document.querySelectorAll("button")].find((x) => /^cancel$/i.test(x.textContent.trim())); if (c) c.click(); });
     check("no page errors", errs.length === 0, errs);
