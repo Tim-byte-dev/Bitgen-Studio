@@ -84,6 +84,10 @@
     vision: { name: "Vision model (WeVisOne-VL)", desc: "Looks at your pictures and videos once and writes down what is in them, so 🔎 Search finds a shot by its content.",
       hint: "pick one below - from 2.2 GB (2B Q4_K_M + its projector) to 5.6 GB (4B Q8_0 + projector), into your vision models folder (Settings ▸ LLM); it runs on llama.cpp on the vision GPU",
       status: "/api/mediafind/vision", addon: "wevisone", choose: true },
+    // 3.118.0: the local LLM (Settings ▸ Add-ons ▸ LLM) - ✨ palettes from words (Recolor Artwork) and anything else that asks it
+    llm: { name: "LLM (the local language model)", desc: "Writes for you on this computer, offline - here: colour palettes from your words.",
+      hint: "pick one below - from about 3 GB (Qwen3 4B) to 29 GB; it goes into the LLM folder (Settings ▸ LLM) and runs on llama.cpp",
+      status: "/api/palette/llm", addon: "llm", choose: true },
     // 3.30.0: ready-made command-line tools (Settings ▸ Add-ons ▸ RIFE / C2PA Tool)
     // 3.33.0: 🗣 who speaks when (Settings ▸ Add-ons ▸ 🗣 Speaker detection)
     speakers: { name: "🗣 Speaker detection", desc: "Tells the voices apart, so each caption knows who says it.",

@@ -52,8 +52,8 @@ Those four are the round worth doing. The rest are smaller conveniences, listed 
 |---|---|---|---|
 | **Appearance panel**: several fills and strokes on one shape, each with its own opacity, blend mode and effect; drag to reorder | ✅ 3.116.0 (Window ▸ ◈ Appearance: fills / outlines stacked, opacity, blend, Offset / Shift / Blur, ↑ ↓) | ★★★ | M |
 | **Graphic Styles**: a saved appearance, applied with one click | ✅ 3.116.0 (Object Styles keep the whole appearance; ◆ Save as style) | ★★ | S (after Appearance) |
-| **Recolor Artwork**: every colour of a selection on a wheel - move together, swap, reduce to N, map to a harmony, a swatch group or a colour library | ❌ (Replace Color works on pixels) | ★★★ | M |
-| **Generative Recolor**: words -> palettes for the artwork | ❌ - here: the local LLM writes the palettes | ★★ | S (after Recolor) |
+| **Recolor Artwork**: every colour of a selection on a wheel - move together, swap, reduce to N, map to a harmony, a swatch group or a colour library | ✅ 3.118.0 (Edit ▸ 🎨 Recolor Artwork: wheel + list, linked drags, H / S / L, reduce, harmonies, your swatches, swap, keep) | ★★★ | M |
+| **Generative Recolor**: words -> palettes for the artwork | ✅ 3.118.0 (✨ palettes from words by the local LLM - /api/palette/words; the ⬇ Download / Cancel box when there is none) | ★★ | S (after Recolor) |
 | **Global Edit**: pick one object, edit every similar one at once | 🟡 Symbols do this for drawings made into symbols | ★★ | S |
 | **Gradient on a stroke**: along the stroke or across it, not just within it | ❌ (an outline's gradient follows the box) | ★★ | S |
 | Opacity masks (a vector shape's greys as the mask) | 🟡 layer masks, clipping, transparency nodes (3.92), pattern transparency (3.110) | ★ | S |
@@ -100,8 +100,8 @@ optional.
    offset, shift, blur), reordered in a panel; Object Styles keep whole appearances (Graphic Styles). 3.117.0: stacks as vector SVG,
    grown gradient fills, stacks on type, Live Paint keeps a line's arrowheads / width profile. (left: effects in a
    print PDF = a picture of the shape.)
-4. **Recolor Artwork** - the selection's colours on a wheel (move together, swap, reduce, harmonies, the swatches) +
-   ✨ palettes from words through the local LLM.
+4. ✅ (3.118.0) **Recolor Artwork** - the selection's colours on a wheel (move together, swap, reduce, harmonies, the
+   swatches) + ✨ palettes from words through the local LLM. **Round E is done.**
 
 **Round F - drawing conveniences (2 releases):** Shaper + Blob Brush + Join; Smart Guides to other objects (+ Isolation
 mode, Global Edit).

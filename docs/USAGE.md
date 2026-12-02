@@ -10787,6 +10787,28 @@ shape's own, the same as on the property bar.
   outline away from the letters' edge; Shift and Blur make shadows and glows. The words stay editable. A type layer with
   a stack is placed as a picture in a PDF or SVG. Type styles in Symbols & Styles keep the stack.
 
+### 🎨 Recolor Artwork - every colour of the artwork in one window (3.118.0)
+
+**Edit ▸ 🎨 Recolor Artwork…** collects every colour of the picked layers, or the whole picture when nothing is picked.
+A picked group counts with everything in it. It finds the fills, outlines and gradient stops of shapes, appearance items,
+type, Live Paint fills and edges, and fill layers. Pixels are not changed (for those, use Image ▸ Adjustments).
+
+- Each colour is a **row** (old → new, and how many times it is used) and a **dot on the colour wheel**.
+- **Drag a dot** to change that colour's hue and saturation. With **🔗 Link the colours** on, all the dots turn and
+  spread together, so the colours keep their relationship.
+- **Hue / Saturation / Lightness** change every colour at once.
+- **Reduce to N** merges the colours into N (the closest ones join, weighted by how much they are used).
+- **Harmony** (complementary, analogous, triad, split, tetrad, monochrome) gives new hues from the most used colour.
+  Each colour keeps its own saturation and lightness, and greys stay grey.
+- **Your swatches** snaps each colour to the nearest of your swatches.
+- **✨ Palettes from words**: type what the colours should feel like ("sunset over the sea", "a calm forest morning")
+  and the number of colours, then **✨ Ask**. The local language model writes four palettes, offline. Click one to put
+  it on the artwork: the darkest colour takes the palette's darkest, the lightest its lightest. If no language model is
+  installed yet, a box offers to download one (**⬇ Download** / **Cancel**).
+- In a row, **⊘** keeps that colour as it is, the new swatch can be picked by hand, and ticking two rows then
+  **⇄ Swap** swaps their new colours. **↺ Reset** starts again.
+- The picture changes as you go. **✔ Apply** keeps it as one undo step; **Cancel** or **✕** puts it back as it was.
+
 ## Laser panel: toolpaths and G-code (2.803.0)
 
 The image editor can make a laser cutter / engraver job from the picture's layers. **Window ▸ Laser** opens the panel:

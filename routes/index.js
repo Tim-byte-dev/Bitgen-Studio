@@ -143,6 +143,7 @@ function mount(app) {
   require("./sheets").mount(app);      // 2.822.0: ▦ Spreadsheet - workbooks (.bgs) in projects/<p>/sheets
   require("./slides").mount(app);      // 2.831.0: 🎞 Slides - decks (.bgk) in projects/<p>/slides, .pptx in / out, PDF kept
   require("./docAi").mount(app);       // 2.837.0: 📄 ✨ a document by the LLM into a WP layer (lib/docAi.js) - before the 100 KB json parser
+  require("./paletteAi").mount(app);   // 3.118.0: ✨ palettes from words for Recolor Artwork (lib/paletteAi.js)
   require("./editorScripts").mount(app);   // 3.72.0: the image editor's Scripts (projects/<p>/editor_scripts, lib/editorScripts.js) - before the 100 KB json parser
   require("./imageEditAi").mount(app); // 3.48.0: 🧹 Layer Cleanup names (vision model) + 🔏 Content Credentials on exported pictures - before the 100 KB json parser
   require("./docTemplates").mount(app);   // 2.841.0: 🧾 the image editor's document templates (lib/docTemplates.js) - before the 100 KB json parser
