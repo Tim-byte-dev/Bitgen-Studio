@@ -760,7 +760,10 @@
       const L = curBody(), on = !!(L && S.w);
       cube.style.display = on ? "" : "none"; if (!on) return;
       const r = E.stage.getBoundingClientRect(), kr = kx.getBoundingClientRect();
-      cube.style.left = Math.round(r.right - kr.left - CUBE - 14) + "px"; cube.style.top = Math.round(r.top - kr.top + 22) + "px";
+      // 3.137.0 (Tim: "when it becomes a 3d layer use the 3d cube on the top left"): top LEFT of the canvas (past the rulers)
+      const ru = kx.classList.contains("rulers") ? 30 : 0;
+      const bar = doc.getElementById("pc3dRow"), bh = bar && bar.classList.contains("on") ? bar.offsetHeight : 0;   // under the 🧊 3D bar (pcbodyshape.js)
+      cube.style.left = Math.round(r.left - kr.left + ru + 12) + "px"; cube.style.top = Math.round(r.top - kr.top + Math.max(ru, bh) + 12) + "px";
       const g = cv.getContext("2d"), view = scOf(L).view; g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, CUBE, CUBE);
       for (const f of cubeFaces(view, CUBE)) {
         g.beginPath(); f.pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath();

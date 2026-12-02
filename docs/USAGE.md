@@ -10987,6 +10987,27 @@ that keep their features, like Fusion 360:
 - A solid is moved, turned and scaled with Move / Rotate / Scale like any group; changed later, it is rebuilt where it is
   now. Its triangles can be edited inside (double-click) but come back on the next rebuild.
 
+### 🧊 The 3D bar in the image editor - shapes into 3D in one click (3.137.0)
+
+Pick a closed vector shape and a **🧊 3D bar** appears at the top of the canvas (it floats there - the canvas does not move):
+
+- **⬆ Extrude**, **↻ Revolve**, **◜ Fillet**, **◺ Chamfer** - at once, no dialog: the shape becomes a 3D body (depth 40, or
+  turned 360° round its left edge; Fillet / Chamfer = extruded with rounded / bevelled edges). The body goes into a
+  **3D layer** (a group of bodies with one view) - **Into** picks which: the last 3D layer (the default), another one, or a
+  new one. **⧖ Loft…** and **➰ Sweep…** open their dialogs.
+- **Non-destructive**: the shape is only HIDDEN, never changed - the body follows it (show it, edit its nodes, the body is
+  built again). ↶ Undo takes the body away and shows the shape again in one step. With a shape that already made a body,
+  ◜ Fillet / ◺ Chamfer add to that body.
+- **A 3D layer picked**: the bar shows the picked **Body**, its **features** (Extrude1, Fillet1 …) and the picked feature's
+  values right there - Depth, Direction, Angle, Round (which edge), Radius, Edges, Wall … (numbers, sums or parameters;
+  Enter = rebuilt, one undo step each), **on** (suppress it), **✎** its full dialog; **◜ Fillet / ◺ Chamfer / ▢ Shell** add
+  one to the body at once; **⊕ Combine…**; **⌂** the home view.
+- The **view cube** is at the canvas's top left (click a face / a corner, drag to orbit).
+- **The arrow keys** with a 3D layer picked work as in the 📏 Sketcher: **↑ ↓ ← →** move the view (a tenth, **Shift** a
+  third), **Ctrl+↑ / Ctrl+↓** zoom, **Ctrl+←** everything in view, **Ctrl+→** zoom to the 3D layer. (With any other layer
+  the arrows still nudge it.)
+- All of it runs in the page (OpenCascade) - no ComfyUI or AI.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

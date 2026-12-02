@@ -225,6 +225,184 @@
     E.ui.addCmd("solid.shapesweep", "🧊 Sweep Shape…", "", () => formDialog("sweep"), { enabled: () => isShape(E.layer()) }, ["Layer", "solid.shapeloft"]);
     E.ui.layerCtxItems = (E.ui.layerCtxItems || []).concat(["solid.shapeextrude", "solid.shaperevolve", "solid.shapeloft", "solid.shapesweep"]);
     E.bodyShape = { sketchOf, dialog, isShape, formDialog, spineOf };
+    bar3d();
+
+    /* ================= 3.137.0: THE 🧊 3D BAR (Tim: "in image-editor when a shape is selected show an additional top
+       toolbar for 3d tools, extrude, revolve, fillet, chamfer. as soon as a 3d operation is done it gets put in a 3d layer
+       group ... when it becomes a 3d layer use the 3d cube on the top left. and arrow keys will work the same as in sketcher
+       docker. make it parametric, so it is non-destructive") - a row under the property bar:
+         a SHAPE picked     ⬆ Extrude ↻ Revolve ◜ Fillet ◺ Chamfer (at once - no dialog) · ⧖ Loft ➰ Sweep (their dialogs) ·
+                            Into: the last 3D layer (the default) / any 3D layer / a new one. The shape is HIDDEN, never
+                            changed: the body follows it (edit its nodes - built again); Fillet / Chamfer on a shape that
+                            already made a body add to that body.
+         a 3D LAYER picked  Body ▾ · Feature ▾ with its values right there (Depth, Angle, Radius … - any expression, each
+                            change one undo step, rebuilt) · ☑ on (suppress) · ✎ the full dialog · ◜ ◺ ▢ add a Fillet /
+                            Chamfer / Shell to the picked body at once · ⊕ Combine · ⌂ the home view
+       The arrow keys with a 3D layer picked: the Sketcher's - ↑ ↓ ← → pan the view (a tenth, Shift a third), Ctrl+↑ / ↓ zoom
+       (×1.15, Shift ×1.15³), Ctrl+← everything in view, Ctrl+→ zoom to the picked layer. No ComfyUI / AI anywhere here. */
+    function bar3d() {
+      const doc = root.document, after = doc.getElementById("pcObjRow") || doc.getElementById("kxBar"); if (!after || !E.body) return;
+      const U3 = { into: store.get("bar3d.into", "last"), feat: {}, key: "" };
+      const css = doc.createElement("style");
+      css.textContent = "#pc3dRow{display:none;position:absolute;z-index:8;margin:0;background:var(--pc-panel,#1f1c17);border:1px solid var(--pc-line,#444);border-top:0;border-radius:0 0 6px 6px;box-shadow:0 6px 16px rgba(0,0,0,.45);box-sizing:border-box}#pc3dRow.on{display:flex}#pc3dRow .pc3b{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}"
+        + "#pc3dRow button.kxsm{min-width:0;padding:0 7px;white-space:nowrap}#pc3dRow label{display:flex;align-items:center;gap:3px;color:var(--pc-dim);font-size:11px;white-space:nowrap}"
+        + "#pc3dRow input[type=text]{width:62px}#pc3dRow select{max-width:160px}#pc3dRow .pc3s{width:1px;height:16px;background:var(--pc-line,#444);margin:0 3px}#pc3dRow .pc3h{color:var(--pc-dim);font-size:11px;white-space:nowrap}";
+      doc.head.appendChild(css);
+      const row = doc.createElement("div"); row.className = "kxbar pc3drow"; row.id = "pc3dRow";
+      row.innerHTML = '<span class="tn" title="3D - Fusion-style and parametric: the shape is kept (hidden), every value can be changed later">🧊 3D</span><span class="sep"></span><span class="pc3b" id="pc3dBar"></span>';
+      // over the top of the canvas (not a row of the layout - the canvas never jumps when it shows / hides)
+      (E.kx || after.parentNode).appendChild(row);
+      const place = () => {
+        if (!row.classList.contains("on") || !E.stage) return;
+        const r = E.stage.getBoundingClientRect(), kr = (E.kx || row.parentNode).getBoundingClientRect(), ru = E.kx && E.kx.classList.contains("rulers") ? 30 : 0;
+        row.style.left = Math.round(r.left - kr.left + ru) + "px"; row.style.top = Math.round(r.top - kr.top) + "px"; row.style.maxWidth = Math.max(200, Math.round(r.width - ru)) + "px";
+      };
+      root.addEventListener("resize", place);
+      const box = row.querySelector("#pc3dBar"), B = () => BD();
+      const SOLIDS = ["extrude", "revolve", "loft", "sweep"];
+      const EDGES = [["all", "All"], ["top", "Top"], ["bottom", "Bottom"], ["vertical", "Vertical"], ["horizontal", "Horizontal"]];
+      const FIELDS = {
+        extrude: [["dist", "Depth", "t"], ["dir", "", [["one", "One side"], ["sym", "Symmetric"], ["two", "Two sides"]]], ["dist2", "Other side", "t", (f) => f.dir === "two"]],
+        revolve: [["angle", "Angle °", "t"], ["axis", "Round", AXES, (f) => AXES.some(([v]) => v === f.axis)]],
+        fillet: [["radius", "Radius", "t"], ["edges", "Edges", EDGES]], chamfer: [["dist", "Size", "t"], ["edges", "Edges", EDGES]],
+        shell: [["thick", "Wall", "t"], ["face", "Open", [["top", "Top"], ["bottom", "Bottom"], ["none", "Closed"]]]],
+        loft: [["ruled", "Ruled", "c"]], split: [["offset", "At", "t"]],
+      };
+      const ICO = { extrude: "⬆", revolve: "↻", fillet: "◜", chamfer: "◺", shell: "▢", loft: "⧖", sweep: "➰", combine: "⊕", split: "⫽" };
+      const scenes = () => (E.body.scenes ? E.body.scenes() : []);
+      const nextName = () => { let n = 1; const used = new Set(S.layers.map((l) => l.name)); while (used.has("🧊 3D Layer " + n)) n++; return "🧊 3D Layer " + n; };
+      const usesShape = (f, id) => !!f && (String(f.sketch) === String(id) || (f.sketches || []).some((x) => String(x) === String(id)) || String(f.path) === String(id)
+        || (f.type === "combine" && f.tool && (f.tool.features || []).some((g) => usesShape(g, id))));
+      function bodyUsing(id) { for (const L of scenes()) for (const b of L.smart.scene3d.bodies) if ((b.features || []).some((f) => usesShape(f, id))) return { L, b }; return null; }
+      function intoLayer() { if (U3.into === "new") return null; if (U3.into === "last") return (E.body.lastScene && E.body.lastScene()) || scenes().slice(-1)[0] || null; return byId(U3.into) || (E.body.lastScene && E.body.lastScene()) || null; }
+      const pickLayer = (T) => { const i = S.layers.indexOf(T); if (i >= 0 && i !== S.active && E.setActive) E.setActive(i); };
+      /** the shapes hidden INSIDE the undo step that made the body (undo shows them again) */
+      function hideIn(shapes) {
+        const e = S.undo && S.undo[S.undo.length - 1];
+        for (const l of shapes) l.visible = false;
+        if (e && e.t === "struct") e.after = E.snapStruct(); else E.structOp("hide the shape", () => {});
+        E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel();
+      }
+      const fillOf = (L) => { const s = L.shape; return s.fillOn !== false && typeof s.fill === "string" && /^#[0-9a-f]{6}$/i.test(s.fill) ? s.fill : null; };
+      /** ⬆ ↻ ◜ ◺ with a shape picked: a body at once, in a 3D layer */
+      function quick(type) {
+        const L = E.layer(); if (!isShape(L)) return say("🧊 pick a closed vector shape first");
+        const sk = sketchOf(L); if (!sk || !sk.shapeProfiles.length) return say(`🧊 ${L.name} has no closed outline to make a body of`);
+        if (E.body.busy && E.body.busy()) return say("🧊 still building - one moment");
+        if (type === "fillet" || type === "chamfer") { const u = bodyUsing(L.id); if (u) { pickLayer(u.L); E.body.pickBody(u.L, u.b.id, true); return addFeat(u.L, type); } }
+        const base = type === "revolve" ? "revolve" : "extrude";
+        const f = B().normFeature({ type: base, sketch: L.id, fromShape: true, mode: "new", dist: "40", dir: "one", axis: "left", angle: "360" }); f.name = base === "extrude" ? "Extrude1" : "Revolve1";
+        const more = type === "fillet" ? [B().normFeature({ type: "fillet", radius: "4", edges: "all" })] : type === "chamfer" ? [B().normFeature({ type: "chamfer", dist: "4", edges: "all" })] : [];
+        if (more[0]) more[0].name = more[0].type === "fillet" ? "Fillet1" : "Chamfer1";
+        const body = B().newBody({ name: L.name }); body.features.push(f, ...more); const fill = fillOf(L); if (fill) body.look.color = fill;
+        const at = [sk.box.x, sk.box.y + sk.box.h], inL = intoLayer(), last = (more[0] || f).id;
+        const done = (T) => { if (!T) return; hideIn([L]); const ac = E.body.active(T); if (ac) U3.feat[T.id + "/" + ac.id] = last; U3.key = ""; paint3d(); say(`🧊 ${L.name} → ${T.name}: change its values in the 3D bar (the shape is hidden, not changed - the body follows it)`); };
+        if (inL) return E.body.addBody(inL, body, at, "🧊 " + base + " " + L.name).then((id) => done(id ? inL : null));
+        return E.body.newBodyLayer(body, nextName(), at, L, { scene: true, bodyName: L.name }).then((NL) => done(NL || null));
+      }
+      /** ◜ ◺ ▢ on the picked body of a 3D layer: the feature added at once (r / size 4, all edges) */
+      function addFeat(T, type) {
+        const b0 = E.body.active(T); if (!b0) return;
+        if (!(b0.features || []).some((f) => !f.off && (SOLIDS.includes(f.type) || f.type === "combine"))) return say("🧊 the body has no solid yet");
+        const b2 = clone(b0), f = B().normFeature(type === "fillet" ? { type, radius: "4", edges: "all" } : type === "chamfer" ? { type, dist: "4", edges: "all" } : { type: "shell", thick: "2", face: "top" });
+        f.name = type[0].toUpperCase() + type.slice(1) + (b2.features.filter((x) => x.type === type).length + 1);
+        b2.features.push(f); U3.feat[T.id + "/" + b2.id] = f.id;
+        return E.body.commit(T, b2, "🧊 " + type).then(() => { U3.key = ""; paint3d(); });
+      }
+      /** a value of a feature changed (the combine's tool feature for a body made "Into" another) - one undo step */
+      function setVal(T, fid, k, v) {
+        const b2 = clone(E.body.active(T)), f = b2.features.find((x) => x.id === fid); if (!f) return;
+        const one = f.type === "combine" && k !== "mode" && f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : f;
+        if (k === "off") f.off = !v; else one[k] = v;
+        if (k !== "off" && k !== "mode" && typeof v === "string") { try { const vals = B().resolveParams(b2.params || []).values; if (["dir", "axis", "edges", "face"].includes(k)) throw 0; B().expr(v, vals); } catch (e) { if (e && e.message) { U3.key = ""; paint3d(); return say("🧊 " + f.name + ": " + e.message); } } }
+        return E.body.commit(T, b2, "🧊 " + (one.name || f.name).toLowerCase() + " " + k).then(() => { U3.key = ""; paint3d(); });
+      }
+      const btn = (txt, title, fn, id) => { const b = doc.createElement("button"); b.type = "button"; b.className = "kxsm"; b.textContent = txt; b.title = title; if (id) b.id = id; b.onclick = () => { fn(); try { E.stage.focus({ preventScroll: true }); } catch (e) { /* fine */ } }; box.appendChild(b); return b; };
+      const sep = () => box.appendChild(Object.assign(doc.createElement("span"), { className: "pc3s" }));
+      const sel = (label, opts, cur, on, id, title) => {
+        const w = doc.createElement("label"); if (label) w.appendChild(doc.createTextNode(label));
+        const x = doc.createElement("select"); if (id) x.id = id; if (title) w.title = title;
+        opts.forEach(([v, t]) => { const o = doc.createElement("option"); o.value = v; o.textContent = t; x.appendChild(o); }); x.value = cur; x.onchange = () => on(x.value);
+        w.appendChild(x); box.appendChild(w); return x;
+      };
+      function paint3d() {
+        place();
+        const L = S.w ? E.layer() : null, shape = isShape(L), body = !shape && L && E.body.isBody && E.body.isBody(L);
+        const ac = body ? E.body.active(L) : null;
+        const key = JSON.stringify([shape ? "s" : body ? "b" : "", L && L.id, L && L.visible, ac && ac.id, ac && ac.features, body && L.smart.scene3d ? L.smart.scene3d.bodies.map((b) => b.id + b.name) : 0, U3.into, scenes().map((x) => x.id + x.name), U3.feat, E.multi ? E.multi.list().length : 0]);
+        if (key === U3.key) return;
+        if (row.contains(doc.activeElement) && doc.activeElement.tagName === "INPUT") return;        // typing: not under the pointer's feet
+        U3.key = key;
+        row.classList.toggle("on", !!(shape || body)); box.innerHTML = ""; place();
+        if (shape) {
+          btn("⬆ Extrude", "Extrude the shape into a 3D body at once (depth 40 - change it here after) - the shape is kept, hidden; the body follows it", () => quick("extrude"), "pc3dExtrude");
+          btn("↻ Revolve", "Turn the shape round its left edge, 360° (change the edge / angle after) - draw half a vase, revolve it", () => quick("revolve"), "pc3dRevolve");
+          btn("◜ Fillet", "Round the edges - of the body this shape already made, else extrude it with rounded edges", () => quick("fillet"), "pc3dFillet");
+          btn("◺ Chamfer", "Bevel the edges - of the body this shape already made, else extrude it with bevelled edges", () => quick("chamfer"), "pc3dChamfer");
+          sep();
+          btn("⧖ Loft…", "Between two or more picked shapes (Ctrl / Shift + click in Layers), each at a height", () => formDialog("loft"));
+          btn("➰ Sweep…", "This shape along a path (a line or a Pen curve)", () => formDialog("sweep"));
+          sep();
+          const sc = scenes(), ls = (E.body.lastScene && E.body.lastScene()) || sc.slice(-1)[0];
+          sel("Into", [["last", ls ? "the last 3D layer (" + ls.name + ")" : "a new 3D layer"]].concat(sc.filter((x) => x !== ls).map((x) => [String(x.id), x.name]), [["new", "a new 3D layer"]]),
+            U3.into === "last" || U3.into === "new" || sc.some((x) => String(x.id) === U3.into) ? U3.into : "last", (v) => { U3.into = v; store.set("bar3d.into", v); U3.key = ""; }, "pc3dInto", "The 3D layer (a group of bodies, one view) the new body goes in");
+          const u = bodyUsing(L.id); if (u) box.appendChild(Object.assign(doc.createElement("span"), { className: "pc3h", textContent: "· makes " + u.b.name + " in " + u.L.name }));
+          return;
+        }
+        if (!body || !ac) return;
+        const X = L.smart.scene3d;
+        if (X && X.bodies.length > 1) sel("Body", X.bodies.map((b) => [b.id, b.name || "body"]), ac.id, (v) => { E.body.pickBody(L, v); U3.key = ""; paint3d(); }, "pc3dBody");
+        else box.appendChild(Object.assign(doc.createElement("span"), { className: "pc3h", textContent: ac.name || "Body" }));
+        const feats = ac.features || [], fk = L.id + "/" + ac.id;
+        let fid = U3.feat[fk]; if (!feats.some((f) => f.id === fid)) fid = feats.length ? feats[feats.length - 1].id : null;
+        if (fid) {
+          sel("", feats.map((f) => [f.id, (ICO[f.type] || "•") + " " + f.name + (f.off ? " (off)" : "")]), fid, (v) => { U3.feat[fk] = v; U3.key = ""; paint3d(); }, "pc3dFeat", "The body's features, first to last - the values of the picked one are beside it");
+          const f = feats.find((x) => x.id === fid), one = f.type === "combine" && f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : f;
+          if (f.type === "combine") sel("", [["join", "Join"], ["cut", "Cut"], ["intersect", "Intersect"]], f.mode, (v) => setVal(L, f.id, "mode", v), "pc3dMode");
+          for (const [k, label, kind, when] of FIELDS[one.type] || []) {
+            if (when && !when(one)) continue;
+            if (kind === "t") {
+              const w = doc.createElement("label"); w.appendChild(doc.createTextNode(label)); const i = doc.createElement("input"); i.type = "text"; i.spellcheck = false; i.value = one[k] == null ? "" : one[k]; i.id = "pc3d_" + k;
+              i.title = "A number, a sum or a parameter (40, 2 * w, 10 mm …) - Enter"; i.onchange = () => { const v = i.value.trim(); if (v && v !== String(one[k])) setVal(L, f.id, k, v); };
+              i.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") { i.blur(); } if (e.key === "Escape") { i.value = one[k]; i.blur(); } };
+              i.onblur = () => { root.setTimeout(() => { U3.key = ""; paint3d(); }, 0); };
+              w.appendChild(i); box.appendChild(w);
+            } else if (kind === "c") { const w = doc.createElement("label"), c = doc.createElement("input"); c.type = "checkbox"; c.checked = !!one[k]; c.onchange = () => setVal(L, f.id, k, c.checked); w.appendChild(c); w.appendChild(doc.createTextNode(label)); box.appendChild(w); }
+            else sel(label, kind, one[k], (v) => setVal(L, f.id, k, v), "pc3d_" + k);
+          }
+          const w = doc.createElement("label"), on = doc.createElement("input"); on.type = "checkbox"; on.checked = !f.off; on.id = "pc3dOn"; w.title = "On / suppressed (kept, left out)"; on.onchange = () => setVal(L, f.id, "off", on.checked); w.appendChild(on); w.appendChild(doc.createTextNode("on")); box.appendChild(w);
+          btn("✎", "Its full dialog", () => E.body.editFeature && E.body.editFeature(L, f));
+        }
+        sep();
+        btn("◜ Fillet", "Round the picked body's edges at once (radius 4, all edges - change them here)", () => addFeat(L, "fillet"), "pc3dAddFillet");
+        btn("◺ Chamfer", "Bevel the picked body's edges at once (size 4, all edges)", () => addFeat(L, "chamfer"), "pc3dAddChamfer");
+        btn("▢ Shell", "Hollow the picked body (wall 2, open at the top)", () => addFeat(L, "shell"), "pc3dAddShell");
+        if (X && X.bodies.length > 1 && E.body.combineDialog) btn("⊕ Combine…", "Join / Cut / Intersect other bodies of this 3D layer into the picked one", () => E.body.combineDialog(L));
+        sep();
+        btn("⌂", "The home view (the view cube, top left, turns it; the arrow keys move the view like the Sketcher's)", () => E.body.setView && E.body.setView({ yaw: -35, pitch: 25, roll: 0 }, L));
+      }
+      E.overlayHooks.push(() => paint3d());
+      /* the arrow keys with a 3D layer picked: the Sketcher's navigation (not the nudge) */
+      const key0 = E.ui.key;
+      E.ui.key = (e) => {
+        const L = S.w ? E.layer() : null;
+        if (L && E.body.isBody && E.body.isBody(L) && !e.altKey && /^Arrow(Up|Down|Left|Right)$/.test(e.key)) return nav3d(e);
+        return key0 ? key0(e) : false;
+      };
+      function nav3d(e) {
+        const k = e.key, st = E.stage, w = st.clientWidth, h = st.clientHeight;
+        if (e.ctrlKey || e.metaKey) {
+          const m = e.shiftKey ? 3 : 1;
+          if (k === "ArrowUp" || k === "ArrowDown") { E.zoomAt(Math.pow(1.15, k === "ArrowUp" ? m : -m), w / 2, h / 2); return true; }
+          if (k === "ArrowLeft") { S.userView = false; E.fitView(); return true; }
+          E.zoomToSel(); return true;
+        }
+        const d = e.shiftKey ? 1 / 3 : 0.1;
+        if (k === "ArrowLeft") S.panX += d * w; else if (k === "ArrowRight") S.panX -= d * w; else if (k === "ArrowUp") S.panY += d * h; else S.panY -= d * h;
+        S.userView = true; E.applyView(); return true;
+      }
+      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, nav3d, bodyUsing, state: U3 };
+    }
   }
 
   const api = Object.assign({ install }, pure);
