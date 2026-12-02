@@ -54,6 +54,19 @@
   }
   const hexLab = (h) => { const c = hexRgb(h) || [0, 0, 0]; return rgbLab(c[0], c[1], c[2]); };
   const labDist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  /** 3.119.0: CIEDE2000 - how different two Lab colours LOOK (hue errors weigh more than plain Lab distance gives them) */
+  function de2000(x, y) {
+    const [L1, a1, b1] = x, [L2, a2, b2] = y, rad = Math.PI / 180, C1 = Math.hypot(a1, b1), C2 = Math.hypot(a2, b2), Cb = (C1 + C2) / 2;
+    const G = 0.5 * (1 - Math.sqrt(Math.pow(Cb, 7) / (Math.pow(Cb, 7) + Math.pow(25, 7)))), a1p = (1 + G) * a1, a2p = (1 + G) * a2;
+    const C1p = Math.hypot(a1p, b1), C2p = Math.hypot(a2p, b2), hp = (b, a) => (a === 0 && b === 0 ? 0 : (Math.atan2(b, a) / rad + 360) % 360), h1 = hp(b1, a1p), h2 = hp(b2, a2p);
+    const dL = L2 - L1, dC = C2p - C1p; let dh = h2 - h1; if (C1p * C2p === 0) dh = 0; else if (dh > 180) dh -= 360; else if (dh < -180) dh += 360;
+    const dH = 2 * Math.sqrt(C1p * C2p) * Math.sin((dh / 2) * rad), Lb = (L1 + L2) / 2, Cbp = (C1p + C2p) / 2;
+    let hb = h1 + h2; if (C1p * C2p !== 0) hb = Math.abs(h1 - h2) <= 180 ? hb / 2 : (h1 + h2 < 360 ? (hb + 360) / 2 : (hb - 360) / 2);
+    const T = 1 - 0.17 * Math.cos((hb - 30) * rad) + 0.24 * Math.cos(2 * hb * rad) + 0.32 * Math.cos((3 * hb + 6) * rad) - 0.2 * Math.cos((4 * hb - 63) * rad);
+    const dTh = 30 * Math.exp(-Math.pow((hb - 275) / 25, 2)), Rc = 2 * Math.sqrt(Math.pow(Cbp, 7) / (Math.pow(Cbp, 7) + Math.pow(25, 7)));
+    const Sl = 1 + (0.015 * Math.pow(Lb - 50, 2)) / Math.sqrt(20 + Math.pow(Lb - 50, 2)), Sc = 1 + 0.045 * Cbp, Sh = 1 + 0.015 * Cbp * T, Rt = -Math.sin(2 * dTh * rad) * Rc;
+    return Math.sqrt(Math.pow(dL / Sl, 2) + Math.pow(dC / Sc, 2) + Math.pow(dH / Sh, 2) + Rt * (dC / Sc) * (dH / Sh));
+  }
 
   /* ---- where colours live in a layer */
   const isHex = (c) => /^#[0-9a-f]{6}$/i.test(String(c || ""));
@@ -131,10 +144,26 @@
   function snap(cols, swatches) {
     const out = new Map(), sw = (swatches || []).filter(isHex).map((h) => ({ h: h.toLowerCase(), lab: hexLab(h) }));
     if (!sw.length) return out;
-    for (const c of cols) { const lab = hexLab(c.hex); let b = sw[0], bd = Infinity; for (const s of sw) { const d = labDist(lab, s.lab); if (d < bd) { bd = d; b = s; } } out.set(c.hex, b.h); }
+    for (const c of cols) { const lab = hexLab(c.hex); let b = sw[0], bd = Infinity; for (const s of sw) { const d = de2000(lab, s.lab); if (d < bd) { bd = d; b = s; } } out.set(c.hex, b.h); }
     return out;
   }
 
+
+  /* ---- 3.119.0: COLOUR LIBRARIES - named colours a picture's colours can be mapped onto (the nearest, by eye: Lab) */
+  const CSS_NAMES = "aliceblue f0f8ff antiquewhite faebd7 aqua 00ffff aquamarine 7fffd4 azure f0ffff beige f5f5dc bisque ffe4c4 black 000000 blanchedalmond ffebcd blue 0000ff blueviolet 8a2be2 brown a52a2a burlywood deb887 cadetblue 5f9ea0 chartreuse 7fff00 chocolate d2691e coral ff7f50 cornflowerblue 6495ed cornsilk fff8dc crimson dc143c darkblue 00008b darkcyan 008b8b darkgoldenrod b8860b darkgray a9a9a9 darkgreen 006400 darkkhaki bdb76b darkmagenta 8b008b darkolivegreen 556b2f darkorange ff8c00 darkorchid 9932cc darkred 8b0000 darksalmon e9967a darkseagreen 8fbc8f darkslateblue 483d8b darkslategray 2f4f4f darkturquoise 00ced1 darkviolet 9400d3 deeppink ff1493 deepskyblue 00bfff dimgray 696969 dodgerblue 1e90ff firebrick b22222 floralwhite fffaf0 forestgreen 228b22 fuchsia ff00ff gainsboro dcdcdc ghostwhite f8f8ff gold ffd700 goldenrod daa520 gray 808080 green 008000 greenyellow adff2f honeydew f0fff0 hotpink ff69b4 indianred cd5c5c indigo 4b0082 ivory fffff0 khaki f0e68c lavender e6e6fa lavenderblush fff0f5 lawngreen 7cfc00 lemonchiffon fffacd lightblue add8e6 lightcoral f08080 lightcyan e0ffff lightgoldenrodyellow fafad2 lightgray d3d3d3 lightgreen 90ee90 lightpink ffb6c1 lightsalmon ffa07a lightseagreen 20b2aa lightskyblue 87cefa lightslategray 778899 lightsteelblue b0c4de lightyellow ffffe0 lime 00ff00 limegreen 32cd32 linen faf0e6 maroon 800000 mediumaquamarine 66cdaa mediumblue 0000cd mediumorchid ba55d3 mediumpurple 9370db mediumseagreen 3cb371 mediumslateblue 7b68ee mediumspringgreen 00fa9a mediumturquoise 48d1cc mediumvioletred c71585 midnightblue 191970 mintcream f5fffa mistyrose ffe4e1 moccasin ffe4b5 navajowhite ffdead navy 000080 oldlace fdf5e6 olive 808000 olivedrab 6b8e23 orange ffa500 orangered ff4500 orchid da70d6 palegoldenrod eee8aa palegreen 98fb98 paleturquoise afeeee palevioletred db7093 papayawhip ffefd5 peachpuff ffdab9 peru cd853f pink ffc0cb plum dda0dd powderblue b0e0e6 purple 800080 rebeccapurple 663399 red ff0000 rosybrown bc8f8f royalblue 4169e1 saddlebrown 8b4513 salmon fa8072 sandybrown f4a460 seagreen 2e8b57 seashell fff5ee sienna a0522d silver c0c0c0 skyblue 87ceeb slateblue 6a5acd slategray 708090 snow fffafa springgreen 00ff7f steelblue 4682b4 tan d2b48c teal 008080 thistle d8bfd8 tomato ff6347 turquoise 40e0d0 violet ee82ee wheat f5deb3 white ffffff whitesmoke f5f5f5 yellow ffff00 yellowgreen 9acd32".split(" ");
+  const LIBS = {
+    web: { name: "Web colours (named)", list: (() => { const o = []; for (let i = 0; i < CSS_NAMES.length; i += 2) o.push([CSS_NAMES[i], "#" + CSS_NAMES[i + 1]]); return o; })() },
+    pastel: { name: "Pastels", list: [["Blush", "#f6c1c7"], ["Peach", "#fbd5b5"], ["Butter", "#fbf0b5"], ["Mint", "#c7ecd5"], ["Sky", "#c4e1f6"], ["Lilac", "#d9c8f0"], ["Rose", "#efb6d0"], ["Sand", "#ecdcc2"], ["Fog", "#e4e7ea"], ["Ink", "#5a6270"]] },
+    earth: { name: "Earth tones", list: [["Bark", "#4a3426"], ["Umber", "#6f4e37"], ["Clay", "#b5651d"], ["Terracotta", "#c8553d"], ["Ochre", "#cc8e35"], ["Wheat", "#e4c99b"], ["Moss", "#6b7c3a"], ["Sage", "#a3b18a"], ["Slate", "#5e6b73"], ["Bone", "#f1ead8"]] },
+    bright: { name: "Brights", list: [["Ink", "#14141f"], ["Cherry", "#e4002b"], ["Tangerine", "#ff8200"], ["Sunshine", "#ffd100"], ["Lime", "#78be20"], ["Jade", "#00a376"], ["Azure", "#0085ca"], ["Violet", "#7b2d8e"], ["Magenta", "#e0218a"], ["Paper", "#ffffff"]] },
+  };
+  /** each colour to the nearest colour of a library [[name, hex]] -> {map: old -> hex, names: hex -> name} */
+  function mapToLibrary(cols, list) {
+    const lib = (list || []).filter((e) => isHex(String(e[1]).toLowerCase())).map(([n, h]) => ({ n, h: h.toLowerCase(), lab: hexLab(h) })), map = new Map(), names = new Map();
+    if (!lib.length) return { map, names };
+    for (const c of cols) { const lab = hexLab(c.hex); let b = lib[0], bd = Infinity; for (const e of lib) { const d = de2000(lab, e.lab); if (d < bd) { bd = d; b = e; } } map.set(c.hex, b.h); names.set(b.h, b.n); }
+    return { map, names };
+  }
   /* ================================ the editor ================================ */
   function install(E) {
     const S = E.S, D = E.D, doc = E.doc || root.document, say = E.say, store = E.store;
@@ -181,7 +210,7 @@
     }
     /** the current mapping baked in (sliders back to 0), so a new edit starts from what is shown */
     function bake() { for (const c of st.cols) if (!st.off.has(c.hex)) st.base.set(c.hex, finalOf(c.hex)); st.adj = { h: 0, s: 0, l: 0 }; }
-    function setMap(m, label) { st.adj = { h: 0, s: 0, l: 0 }; for (const c of st.cols) st.base.set(c.hex, m.get(c.hex) || c.hex); refresh(); preview(); if (label) say("🎨 " + label); }
+    function setMap(m, label) { st.names = null; st.adj = { h: 0, s: 0, l: 0 }; for (const c of st.cols) st.base.set(c.hex, m.get(c.hex) || c.hex); refresh(); preview(); if (label) say("🎨 " + label); }
     /* ---- the window */
     const WHEEL = 210;
     function drawWheel(cv) {
@@ -206,7 +235,7 @@
           <input type="checkbox" data-rc="sel" ${st.sel.has(c.hex) ? "checked" : ""} title="Tick two rows, then ⇄ Swap">
           <span title="${c.hex}" style="display:inline-block;width:26px;height:18px;border:1px solid #666;background:${c.hex}"></span>→
           <input type="color" data-rc="to" value="${to}" title="The new colour" style="width:34px;height:22px;padding:0" ${st.off.has(c.hex) ? "disabled" : ""}>
-          <span style="width:5.5em;color:var(--pc-dim,#aaa)">${c.hex}</span><span style="flex:1;color:var(--pc-dim,#aaa)">× ${c.count}</span>
+          <span style="width:5.5em;color:var(--pc-dim,#aaa)" title="${st.names && st.names.get(to) ? esc(st.names.get(to)) : ""}">${st.names && st.names.get(to) ? esc(st.names.get(to)).slice(0, 14) : c.hex}</span><span style="flex:1;color:var(--pc-dim,#aaa)">× ${c.count}</span>
           <button class="ghost kxsm" data-rc="off" title="${st.off.has(c.hex) ? "Change this colour again" : "Keep this colour as it is"}">${st.off.has(c.hex) ? "↺" : "⊘"}</button></div>`;
       }).join("");
       d.querySelectorAll("[data-ri]").forEach((r) => {
@@ -257,7 +286,7 @@
         <div class="kxrow" style="gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center">
           <button class="ghost kxsm" id="rcRed" title="Merge the colours into this many">Reduce to</button><input id="rcRN" type="number" min="1" max="24" value="${Math.max(1, Math.min(cols.length, 3))}" style="width:46px">
           <span class="sep"></span><select id="rcHk" title="A colour harmony from the most used colour">${Object.keys(HARMONIES).map((k) => `<option value="${k}">${k}</option>`).join("")}</select><button class="ghost kxsm" id="rcHar">Harmony</button>
-          <span class="sep"></span><button class="ghost kxsm" id="rcSw" title="Each colour to the nearest of your swatches (Color Palette ▸ Your Swatches)">Your swatches</button>
+          <span class="sep"></span><select id="rcLib" title="A colour library: each colour goes to its nearest colour there (and shows its name)"><option value="mine">Your swatches</option><option value="spot">Your spot inks</option>${Object.entries(LIBS).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select><button class="ghost kxsm" id="rcSw" title="Each colour to the nearest colour of the library">Map to library</button>
         </div>
         <div class="kxrow" style="gap:6px;margin-top:8px;align-items:center"><span>✨</span><input id="rcWords" type="text" placeholder="palettes from words - e.g. sunset over the sea" style="flex:1"><input id="rcWN" type="number" min="2" max="12" value="${Math.min(8, Math.max(3, cols.length))}" style="width:46px" title="Colours in each palette"><button class="ghost kxsm" id="rcAsk" title="The local LLM writes 4 palettes">✨ Ask</button></div>
         <div id="rcPals" style="margin:4px 0"></div>
@@ -269,7 +298,11 @@
       $("rcSwap").onclick = () => { const t = [...st.sel]; if (t.length !== 2) return say("🎨 tick exactly two rows to swap"); bake(); const a = st.base.get(t[0]), b = st.base.get(t[1]); st.base.set(t[0], b); st.base.set(t[1], a); st.sel.clear(); refresh(); preview(); };
       $("rcRed").onclick = () => { const n = clamp(+$("rcRN").value || 1, 1, 24); setMap(reduce(st.cols, n), `the colours reduced to ${n}`); };
       $("rcHar").onclick = () => setMap(applyHarmony(st.cols, $("rcHk").value), `a ${$("rcHk").value} harmony`);
-      $("rcSw").onclick = () => { const sw = store.get("swatches", []) || []; if (!sw.filter(isHex).length) return say("🎨 you have no swatches yet - Color Palette ▸ Your Swatches"); setMap(snap(st.cols, sw), "each colour snapped to your nearest swatch"); };
+      $("rcSw").onclick = () => {
+        const k = $("rcLib").value, list = k === "mine" ? (store.get("swatches", []) || []).filter(isHex).map((h, i) => ["swatch " + (i + 1), h]) : k === "spot" ? (store.get("spotInks", []) || []).filter((x) => x && isHex(x.color)).map((x) => [x.name, x.color]) : (LIBS[k] || LIBS.web).list;
+        if (!list.length) return say(k === "spot" ? "🎨 you have no spot inks yet - the property bar's ◉ ink ▸ ＋ New ink" : "🎨 you have no swatches yet - Color Palette ▸ Your Swatches");
+        const r = mapToLibrary(st.cols, list); setMap(r.map, `each colour mapped to its nearest in ${$("rcLib").selectedOptions[0].textContent}`); st.names = r.names; refresh();
+      };
       $("rcAsk").onclick = () => ask($("rcWords").value, +$("rcWN").value);
       $("rcWords").onkeydown = (e) => { if (e.key === "Enter") ask($("rcWords").value, +$("rcWN").value); };
       for (const k of ["h", "s", "l"]) $("rc" + k.toUpperCase()).oninput = (e) => { st.adj[k] = +e.target.value; drawWheel($("rcWheel")); d.querySelectorAll("[data-ri]").forEach((r) => { const c = st.cols[+r.dataset.ri]; r.querySelector("[data-rc=to]").value = finalOf(c.hex); }); preview(); };
@@ -297,7 +330,7 @@
     E.recolor = { open, close, apply, ask, usePalette, setMap, state: () => st, preview };
   }
 
-  const api = { hexRgb, rgbHex, rgbHsl, hslRgb, hexHsl, hslHex, rgbLab, labRgb, labDist, collect, setAt, adjust, reduce, HARMONIES, harmonyHues, applyHarmony, byLightness, snap, install };
+  const api = { hexRgb, rgbHex, rgbHsl, hslRgb, hexHsl, hslHex, rgbLab, labRgb, labDist, collect, setAt, adjust, reduce, HARMONIES, harmonyHues, applyHarmony, byLightness, snap, LIBS, mapToLibrary, de2000, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCRecolor = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -61,7 +61,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       return { n, red, redNextToDark, ap: L.text.appear.map((i) => i.k + (i.c || "")).join(), rows: document.querySelectorAll("#pcApDlg [data-ai]").length }; });
     check("type: the panel shows “Type (as it is)”; ＋ Outline (a click) puts a red outline round every letter (more covered, red along the dark letters' edges), one item more", /Type \(as it is\)/.test(t0.row) && t0.red === 0 && t1.ap === "base-fill,stroke#ff0000" && t1.rows === 2 && t1.n > t0.n + 200 && t1.red > 300 && t1.redNextToDark > 100, { t0, t1 });
     const sv2 = await ev(async () => { const E = window.imageEditorInstance.E, pages = await E.dtpOut.pagesOut({}); const pg = pages[0], ti = pg.layers.find((l) => /Title/.test(l.name)); return ti && ti.items.map((i) => i.t).join(); });
-    check("…a type layer with a stack exports as a picture (its outline kept), not as live text", sv2 === "img", sv2);
+    check("…a type layer with a stack exports as its letters' outlines - vectors (3.119.0; was a picture in 3.117.0)", sv2 === "vec", sv2);
     const un = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(); E.undo(); return L.text.appear == null || L.text.appear.length === 1; });
     check("undo: the outline goes", un === true);
     // 4. Live Paint with a vector line: its triangle head stays when its middle edge is coloured

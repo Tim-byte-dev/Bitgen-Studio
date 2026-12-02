@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.119.0** — Image Editor: Appearance Stacks as Vectors in Print PDFs (Offset Outlines, Blend Modes), Type Stacks as Letter Outlines; Recolor Artwork Maps to Colour Libraries by Eye (CIEDE2000)
 - **3.118.0** — Image Editor: Recolor Artwork - Every Colour on a Wheel (Linked Drags, Hue / Saturation / Lightness, Reduce, Harmonies, Swatches) and Palettes From Words by the Local LLM (Round E Done)
 - **3.117.0** — Image Editor: Appearance Stacks as Vector SVG, Grown Gradient Fills, Appearance Stacks on Type; Live Paint Keeps a Line's Arrowheads and Width Profile
 - **3.116.0** — Image Editor: the Appearance Stack - Several Fills and Outlines on One Shape, Each With Opacity, Blend, Offset, Shift and Blur; Object Styles Keep the Whole Stack (Graphic Styles)

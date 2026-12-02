@@ -221,6 +221,7 @@
       out.push(`<g id="layer${li + 1}" inkscape:groupmode="layer" inkscape:label="${xesc(L.name)}">`);
       for (const it of L.items) {
         if (it.svg) { out.push(it.svg); continue; }   // 3.117.0: an appearance stack as SVG of its own (pcappear.js)
+        if (it.svgSkip) continue;   // 3.119.0: the rest of a stack whose SVG came with its first piece
         if (it.t === "vec") {
           for (const v of it.items) {
             const op = v.alpha < 1 ? (v.t === "fill" ? ` fill-opacity="${r3(v.alpha)}"` : ` stroke-opacity="${r3(v.alpha)}"`) : "";
@@ -311,6 +312,7 @@
       let opGS = null;
       const gsOP = () => opGS || (opGS = page.node.newExtGState("GS", pdf.context.obj({ Type: "ExtGState", OP: true, op: true, OPM: 1 })));
       const gs = (a) => { const key = r3(a); if (!gsKey[key]) gsKey[key] = page.node.newExtGState("GS", pdf.context.obj({ Type: "ExtGState", ca: key, CA: key })); return gsKey[key]; };
+      const gsBM = (b) => gsKey["bm" + b] || (gsKey["bm" + b] = page.node.newExtGState("GS", pdf.context.obj({ Type: "ExtGState", BM: N(b) })));   // 3.119.0: an appearance item's blend mode (/BM)
       const group = [PL.PDFHexString.fromText(p.name || ("Page " + (pi + 1)))];
       if (bx.M) page.pushOperators(op("q"), op("cm", [1, 0, 0, 1, r3(bx.M), r3(bx.M)]));   // the trim's corner = (M, M)
       for (let li = 0; li < p.layers.length; li++) {
@@ -326,6 +328,7 @@
             for (const v of it.items) {
               page.pushOperators(op("q"));
               if (v.alpha < 1) page.pushOperators(op("gs", [gs(v.alpha)]));
+              if (v.bm) page.pushOperators(op("gs", [gsBM(v.bm)]));   // 3.119.0
               if (it.op && v.t === "fill") page.pushOperators(op("gs", [gsOP()]));   // 3.103.0: overprint
               let ops2 = toPdfOps(bPx ? Object.assign({}, v, { segs: bleedSegs(v.segs, p.w, p.h, bPx) }) : v, k, H, cmykOf);
               if (it.spotStroke && v.t === "stroke") { ops2 = ops2.flatMap((o3) => (o3[0] === "K" || o3[0] === "RG" ? [["CS", sepCS(it.spotStroke)], ["SCN", r3(it.spotStroke.tint == null ? 1 : +it.spotStroke.tint)]] : [o3])); notes.spot = notes.spot || {}; notes.spot[it.spotStroke.name] = (notes.spot[it.spotStroke.name] || 0) + 1; }   // 3.111.0: an outline's spot ink
@@ -527,13 +530,38 @@
       const info = leaves.map((L) => {
         let kind = "raster";
         if (L.master != null && E.pages && E.pages.masterOut) kind = "master";   // 2.800.0: its master's own layers
-        else if (L.type === "text" && L.text && root.PCAppear && root.PCAppear.textExtra && root.PCAppear.textExtra(L.text)) kind = "raster";   // 3.117.0: type with an appearance stack = a picture
+        else if (L.type === "text" && L.text && root.PCAppear && root.PCAppear.textExtra && root.PCAppear.textExtra(L.text)) kind = isText(L) && root.PCType && root.PCType.outlinesOf ? "appear" : "raster";   // 3.117.0: type with an appearance stack (3.119.0: its letters' outlines as vectors - a picture when they can't be read)
         else if (L.type === "text" && isText(L) && (o.anyText || !PP().winAnsi || PP().winAnsi(L.text.str))) kind = "text";
+        else if (L.type === "shape" && L.shape && root.PCAppear && root.PCAppear.extra && root.PCAppear.extra(L.shape) && !root.PCAppear.vectorOK(L.shape) && plainLayer(L) && !(L.shape.tfill && L.shape.tfill.on)) kind = "appear";   // 3.119.0: a stack with effects - vectors where it can (pcappear.pdfPieces)
         else if (vectorOf(L, W, H)) kind = "vector";
         const path = []; let p = L.parent; for (let g = 0; p != null && g < 50; g++) { const G = layers.find((x) => x.id === p); if (!G) break; path.unshift(G.name); p = G.parent; }
         return { id: L.id, name: path.concat([L.name || "Layer"]).join(" / "), kind, needsBelow: L.type === "adjust" || (L.blend || "normal") !== "normal" || !!L.clip };
       });
       const out = { w: W, h: H, k, name, layers: [] };
+      /** 3.119.0: a layer with an appearance stack - its pieces in order (vectors; a blurred item = a picture of it alone); type = its letters' outlines. false = draw it as a picture */
+      async function appearOut(g, items) {
+        const AL = layers.find((x) => x.id === g.ids[0]), A = root.PCAppear; if (!AL || !A || !A.pdfPieces) return false;
+        let sh = AL.shape;
+        if (AL.type === "text") { let r = null; try { r = await root.PCType.outlinesOf(AL.text, ctx(newCanvas(4, 4))); } catch (e) { r = null; } sh = r && !r.err && r.path && r.path.subs && r.path.subs.length ? A.textAsShape(AL.text, r.path) : null; }
+        if (!sh) return false;
+        const a = AL.opacity == null ? 1 : AL.opacity, svg = A.svgShape ? A.svgShape(sh) : "";
+        const pieces = A.pdfPieces(sh, (fn) => { const R = recorder(W, H); try { fn(R.ctx); } catch (e) { R.bad = R.bad || "an error"; } return R; }, D.drawShape, root.PCShapeOps && root.PCShapeOps.offsetPath);
+        let first = true;
+        for (const pc of pieces) {
+          let item = null;
+          if (pc.t === "vec") { if (a < 1) pc.items.forEach((v) => { v.alpha *= a; }); item = { t: "vec", items: pc.items }; }
+          else {
+            const cv = newCanvas(W, H), cg = ctx(cv); cg.globalAlpha = a; D.drawShape(cg, Object.assign({}, sh, { appear: [pc.it] }));
+            const b = alphaBox(cg.getImageData(0, 0, W, H).data, W, H); if (!b) continue;
+            const cut = newCanvas(b.w, b.h); ctx(cut).drawImage(cv, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
+            item = { t: "img", png: await pngOf(cut), x: b.x, y: b.y, w: b.w, h: b.h };
+            if (o.cmyk) Object.assign(item, { rgba: ctx(cut).getImageData(0, 0, b.w, b.h).data, iw: b.w, ih: b.h });
+          }
+          if (svg) { if (first) item.svg = a < 1 ? `<g opacity="${a}">${svg}</g>` : svg; else item.svgSkip = true; }   // the SVG gets the whole stack once
+          first = false; items.push(item);
+        }
+        return items.length > 0;
+      }
       for (const g of plan(info)) {
         const items = [];
         if (g.kind === "master") {
@@ -542,6 +570,7 @@
           if (mo) for (const ml of mo.layers) out.layers.push({ name: "Master / " + ml.name, items: ml.items });
           continue;
         }
+        if (g.kind === "appear" && (await appearOut(g, items))) { out.layers.push({ name: g.name, items }); continue; }   // 3.119.0
         if (g.kind === "vector") {
           const VL = layers.find((x) => x.id === g.ids[0]), vi = { t: "vec", items: vectorOf(VL, W, H) };
           if (VL.shape && VL.shape.spot && VL.shape.spot.name) vi.spot = Object.assign({}, VL.shape.spot);   // 3.103.0: a spot ink (pcspotink.js)

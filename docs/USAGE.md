@@ -10777,15 +10777,17 @@ shape's own, the same as on the property bar.
 - **↺ Clear** goes back to the shape's plain fill and outline. Every change is one undo step.
 - **◆ Save as style** keeps the whole stack as a graphic style in **Window ▸ Symbols & Styles**. **Apply** puts the same
   stack on other shapes, and **⟳ Redefine** changes every shape that has the style.
-- **Export:** in a print-ready PDF, a plain stack (fills, outlines, opacity, grown fills) stays as vectors. A stack with
-  a blend, shift, blur, shrunk fill or moved outline is placed as a picture of the shape in the PDF, but stays **vector
-  in the SVG** (3.117.0): masks for the moved outlines and shrunk fills, blur filters, blend modes and gradients. A
-  vector line's SVG (its outline pen, arrowheads) carries its stack too.
+- **Export:** in a print-ready PDF the stack stays **vectors** (3.119.0): fills, outlines, opacity, shifts, blend modes,
+  grown and shrunk fills, and outlines moved off the edge (worked out as offset outlines). Only a **blurred** item (and a
+  gradient fill) is placed as a picture of that item alone, in its place in the stack. In an SVG everything stays
+  vector (3.117.0): masks, blur filters, blend modes and gradients. A vector line's SVG (its outline pen, arrowheads)
+  carries its stack too.
 - **A grown gradient fill** (3.117.0) keeps its gradient out to its new edge.
 - **Type layers** (3.117.0) have a stack too: pick a type layer and the panel shows **Type (as it is)**. ＋ Outline puts
   an outline round every letter, ＋ Fill a colour or gradient over them; Offset grows or shrinks them and moves an
-  outline away from the letters' edge; Shift and Blur make shadows and glows. The words stay editable. A type layer with
-  a stack is placed as a picture in a PDF or SVG. Type styles in Symbols & Styles keep the stack.
+  outline away from the letters' edge; Shift and Blur make shadows and glows. The words stay editable. In a PDF or SVG a
+  type layer with a stack is written as its letters' **outlines** (3.119.0, from the font file) with the stack on them -
+  vectors; a blur is a picture of its own. Type styles in Symbols & Styles keep the stack.
 
 ### 🎨 Recolor Artwork - every colour of the artwork in one window (3.118.0)
 
@@ -10800,7 +10802,9 @@ type, Live Paint fills and edges, and fill layers. Pixels are not changed (for t
 - **Reduce to N** merges the colours into N (the closest ones join, weighted by how much they are used).
 - **Harmony** (complementary, analogous, triad, split, tetrad, monochrome) gives new hues from the most used colour.
   Each colour keeps its own saturation and lightness, and greys stay grey.
-- **Your swatches** snaps each colour to the nearest of your swatches.
+- **Map to library** (3.119.0) snaps each colour to the nearest colour **by eye** in a colour library, and the rows
+  show the names: **Your swatches**, **Your spot inks** (their names), **Web colours (named)** (the 139 named web
+  colours - coral, royalblue, …), **Pastels**, **Earth tones**, **Brights**.
 - **✨ Palettes from words**: type what the colours should feel like ("sunset over the sea", "a calm forest morning")
   and the number of colours, then **✨ Ask**. The local language model writes four palettes, offline. Click one to put
   it on the artwork: the darkest colour takes the palette's darkest, the lightest its lightest. If no language model is

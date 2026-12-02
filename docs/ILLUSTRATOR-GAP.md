@@ -98,10 +98,11 @@ optional.
    overlap (no jumping colours).
 3. ✅ (3.116.0) **The Appearance stack** - several fills / outlines per shape (each colour or gradient, opacity, blend,
    offset, shift, blur), reordered in a panel; Object Styles keep whole appearances (Graphic Styles). 3.117.0: stacks as vector SVG,
-   grown gradient fills, stacks on type, Live Paint keeps a line's arrowheads / width profile. (left: effects in a
-   print PDF = a picture of the shape.)
+   grown gradient fills, stacks on type, Live Paint keeps a line's arrowheads / width profile. 3.119.0: vector print PDFs (only a blur is a
+   picture), type stacks as letter outlines.
 4. ✅ (3.118.0) **Recolor Artwork** - the selection's colours on a wheel (move together, swap, reduce, harmonies, the
-   swatches) + ✨ palettes from words through the local LLM. **Round E is done.**
+   swatches) + ✨ palettes from words through the local LLM. 3.119.0: colour libraries (named web colours, your
+   spot inks, swatches, three built-in sets). **Round E is done.**
 
 **Round F - drawing conveniences (2 releases):** Shaper + Blob Brush + Join; Smart Guides to other objects (+ Isolation
 mode, Global Edit).

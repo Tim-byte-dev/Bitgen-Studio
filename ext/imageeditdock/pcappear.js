@@ -253,6 +253,61 @@
     g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.drawImage(res, bx, by); g.restore();
     return true;
   }
+
+  /* ================================ print PDF (3.119.0) ================================ */
+  const PDF_BM = { multiply: "Multiply", screen: "Screen", overlay: "Overlay", darken: "Darken", lighten: "Lighten", "color-dodge": "ColorDodge", "color-burn": "ColorBurn", "hard-light": "HardLight", "soft-light": "SoftLight", difference: "Difference", exclusion: "Exclusion", hue: "Hue", saturation: "Saturation", color: "Color", luminosity: "Luminosity" };
+  /** a blend name -> the PDF's /BM name (normal / unknown = null) */
+  const pdfBM = (b) => PDF_BM[b] || null;
+  /** two offset outlines as ONE path for an even-odd fill (the ring between them) */
+  const ringPath = (outer, inner) => ({ subs: (outer ? outer.subs : []).concat(inner ? inner.subs : []) });
+  /** the stack for a print PDF, in order: vector pieces {t: "vec", items (the recorder's), with v.bm for a blend} and,
+   *  only for an item that cannot be a vector (a blur, a gradient), {t: "pic", it} for the export to draw as a picture.
+   *  A shrunk fill = the outline offset inward (offsetPath); a moved outline = the ring between two offsets, filled
+   *  even-odd; a shift = the recorder's transform; opacity = its alpha. rec(fn) -> a recorder fn drew on ({items, bad});
+   *  draw0 = pcdoc.drawShape; offsetPath = PCShapeOps.offsetPath */
+  function pdfPieces(s, rec, draw0, offsetPath) {
+    const Q = root.PCPath, out = [], P0 = pathsOfObj(s);
+    const vec = (items) => { const last = out[out.length - 1]; if (last && last.t === "vec") last.items.push(...items); else out.push({ t: "vec", items: items.slice() }); };
+    for (const it of items(s)) {
+      if (it.on === false) continue;
+      const o = itemShape(s, it); if (!o) continue;
+      if (+it.blur > 0) { out.push({ t: "pic", it }); continue; }
+      const fillish = it.k === "fill" || it.k === "base-fill", off = +it.off || 0, closed = s.kind !== "line" && !s.line;
+      let geo = null;
+      if (fillish && off < 0) { const p = P0 && offsetPath ? offsetPath(P0.fill, off) : null; if (!p) continue; geo = { path: p, rule: "nonzero", col: it.k === "fill" ? it.c : s.fill }; }
+      else if (!fillish && off) {
+        const w = it.k === "stroke" ? Math.max(0.1, +it.w || 1) : s.strokeOn ? +s.strokeW || 0 : 0; if (!(w > 0)) continue;
+        if (!closed || !P0 || !offsetPath) { out.push({ t: "pic", it }); continue; }
+        const d = Math.abs(off), h = w / 2, oP = (v) => (Math.abs(v) < 1e-6 ? P0.fill : offsetPath(P0.fill, v));
+        const outer = off > 0 ? oP(d + h) : (d - h > 0 ? oP(-(d - h)) : P0.fill), inner = off > 0 ? (d - h > 0 ? oP(d - h) : P0.fill) : oP(-(d + h));
+        if (!outer) continue;
+        geo = { path: ringPath(outer, inner), rule: "evenodd", col: it.k === "stroke" ? it.c : s.stroke };
+      }
+      const R = rec((g) => {
+        g.globalAlpha = it.a == null ? 1 : Math.max(0, Math.min(1, +it.a));
+        if (+it.dx || +it.dy) g.translate(+it.dx || 0, +it.dy || 0);
+        if (geo) { Q.traceAll(g, geo.path); g.fillStyle = geo.col || "#000000"; g.fill(geo.rule); }
+        else drawPlain(g, o, draw0);
+      });
+      if (!R || R.bad || !R.items.length) { out.push({ t: "pic", it }); continue; }
+      const bm = pdfBM(it.b); if (bm) R.items.forEach((v) => { v.bm = bm; });
+      vec(R.items);
+    }
+    return out;
+  }
+  /** the shape's outline as a path object (the whole path + its closed parts) */
+  function pathsOfObj(s) {
+    const Q = root.PCPath; if (!Q) return null;
+    const t = JSON.parse(JSON.stringify(s)); let p;
+    if (t.kind === "path") { if (Q.fitShape) Q.fitShape(t); p = t.path; } else p = Q.fromShape(t);
+    if (!p || !p.subs || !p.subs.length) return null;
+    return { all: p, fill: Q.fillPathOf ? Q.fillPathOf(p) : { subs: p.subs.filter((q) => q.closed) } };
+  }
+  /** a type layer's stack as a shape stack over its letters' outlines (path from PCType.outlinesOf): the type's own look
+   *  = a fill in its colour - so type with a stack exports as vectors too */
+  function textAsShape(t, path) {
+    return { kind: "path", path, fill: t.color || "#000000", fillOn: true, stroke: "#000000", strokeW: 0, strokeOn: false, appear: clone(textItems(t)) };
+  }
   function mk(like, W, H) {
     const d = like && like.ownerDocument;
     if (d && d.createElement) { const c = d.createElement("canvas"); c.width = W; c.height = H; return c; }
@@ -359,7 +414,7 @@
     E.appearance = { panel, refreshPanel, addItem, clear, setList, target };
   }
 
-  const api = { BLENDS, items, extra, plainItem, vectorOK, compOf, itemShape, ringWidths, add, move, remove, dup, draw, gradOf, boxOf, svgGrad, svgShape, svgFor, textItems, textExtra, sdOf, coverFill, coverStroke, textStack, install };
+  const api = { BLENDS, items, extra, plainItem, vectorOK, compOf, itemShape, ringWidths, add, move, remove, dup, draw, gradOf, boxOf, svgGrad, svgShape, svgFor, textItems, textExtra, sdOf, coverFill, coverStroke, textStack, pdfBM, ringPath, pdfPieces, textAsShape, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCAppear = api;
 })(typeof window !== "undefined" ? window : globalThis);
