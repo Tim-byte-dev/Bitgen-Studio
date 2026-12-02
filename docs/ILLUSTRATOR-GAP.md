@@ -38,7 +38,7 @@ Those four are the round worth doing. The rest are smaller conveniences, listed 
 | Illustrator | bitGen now | Value | Effort |
 |---|---|---|---|
 | **Shape Builder** (Shift+M): drag across overlapping shapes - the crossed regions merge into one shape; Alt-drag deletes regions; gaps between paths detected | ✅ 3.113.0 (Layer ▸ ⬢ Shape Builder, Shift+M: hover, drag to merge, Alt-drag to delete) | ★★★ | M |
-| **Live Paint**: overlapping paths become regions you fill with a bucket (and gaps it closes); fills follow the edited paths | ❌ (the Fill tool floods pixels) | ★★★ | M |
+| **Live Paint**: overlapping paths become regions you fill with a bucket (and gaps it closes); fills follow the edited paths | ✅ 3.114.0 (Layer ▸ 🪣 Live Paint, Alt+Ctrl+X: the bucket, Gaps, fills follow the paths, ⤓ Expand) | ★★★ | M |
 | **Shaper tool**: draw a rough rectangle / ellipse / polygon and it becomes a clean one; scribble over overlaps to cut or merge | ❌ (LiveSketch makes clean curves, not shapes) | ★★ | S |
 | **Blob Brush**: paint strokes that become one merged filled shape (an outline you can edit) | 🟡 Artistic Media's strokes become shapes, but each stroke is its own | ★★ | S |
 | **Join tool**: scrub across two open ends - they join (extra bits trimmed) | 🟡 the Shape tool joins two picked nodes | ★ | S |
@@ -93,7 +93,8 @@ optional.
 **Round E - shapes and colour (4 releases)**
 1. ✅ (3.113.0) **Shape Builder** - the regions between overlapping vector shapes, drag to merge, Alt-drag to delete,
    a hover highlight (left: open paths cutting a shape into regions - fills only for now).
-2. **Live Paint** - the regions as a live group: the bucket fills them, the fills follow the paths; Expand.
+2. ✅ (3.114.0) **Live Paint** - the regions as a live group: the bucket fills them, the fills follow the paths, Gaps,
+   Expand / Release (left: a fill is one flat colour; outlines in the group are not yet coloured edge by edge).
 3. **The Appearance stack** - several fills / outlines per shape (each colour or gradient, opacity, blend, offset,
    effect), reordered in a panel; Object Styles keep whole appearances (Graphic Styles).
 4. **Recolor Artwork** - the selection's colours on a wheel (move together, swap, reduce, harmonies, the swatches) +

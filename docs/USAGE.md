@@ -10727,6 +10727,25 @@ the dialog says why and nothing is added.
 - Each drag is one undo step. Shapes the drag does not touch keep their exact outlines. **Esc**, **Enter** or **✔ Done**
   ends it.
 
+### 🪣 Live Paint - fill the areas between shapes and lines like a colouring book (3.114.0)
+
+**Layer ▸ 🪣 Live Paint** (**Alt+Ctrl+X**) - colour a drawing made of lines without cutting it into shapes first.
+
+- Draw the outlines: shapes, curves and open lines all count, and they don't have to be joined end to end - lines
+  that cross close off areas too. Pick them (Ctrl-click in Layers), or pick a group of them, then choose Live Paint.
+- They become a **Live Paint group** ("Live Paint 1"). The areas their outlines close off are **regions**. Each region
+  starts with the fill of the shape that was on top of it, and the shapes keep only their outlines. The fills live on
+  the group's bottom layer, **Live Paint fills**.
+- The **Live Paint Bucket** is on: the region under the pointer lights up blue. **Click** fills it with the foreground
+  colour; **Alt-click** empties it. Each click is one undo step.
+- **The fills follow the paths.** Move, reshape or add a shape or line in the group and the regions are found again;
+  each fill stays with its region.
+- **Gaps** (on the bar: none, small 3 px, medium 6 px, large 12 px) closes small openings between lines, so a line that
+  stops just short of another still closes off its area.
+- **⤓ Expand** turns every filled region into an ordinary filled shape under the outlines (also Layer ▸ ⤓ Expand Live
+  Paint). **✖ Release** drops the fills and leaves an ordinary group. **Esc**, **Enter** or **✔ Done** ends the bucket;
+  choose Live Paint again on the group to go back to it.
+
 ## Laser panel: toolpaths and G-code (2.803.0)
 
 The image editor can make a laser cutter / engraver job from the picture's layers. **Window ▸ Laser** opens the panel:

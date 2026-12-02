@@ -178,6 +178,7 @@
   DEEP.push("webVideo");   // 2.853.0: + a 🎬 web film (pcwebai.js)
   DEEP.push("vars");       // 3.74.0: + a layer's variables (pcdatasets.js)
   DEEP.push("vblend");     // 3.97.0: + a blend (pcblend.js)
+  DEEP.push("lpaint");     // 3.114.0: + a Live Paint group's fills (pclivepaint.js)
 DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
   DEEP.push("repeat");     // 3.76.0: + a pattern's settings (pcrepeat.js - its 3D path too) come back on undo
   function snapLayer(L) {
@@ -358,6 +359,7 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
     paint(L, g, c);
     if (L.vblend && root.PCBlend) root.PCBlend.draw(g, L);   // 3.97.0: a blend - the shapes between its two ends (pcblend.js)
     if (L.sym && root.PCVSym) root.PCVSym.replicate(L, c);   // 3.94.0: vector symmetry - the mirror copies (pcvsym.js)
+    if (L.lpaint && root.PCLivePaint) root.PCLivePaint.draw(g, L);   // 3.114.0: a Live Paint group's fills (pclivepaint.js)
     L.ver = (L.ver || 0) + 1;
   }
   function paint(L, g, c) {
