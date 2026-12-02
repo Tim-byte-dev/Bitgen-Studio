@@ -10670,6 +10670,9 @@ The busy pill shows while it works. The shapes arrive in a group named **Traced 
 step. They are ordinary vector shapes: reshape them with the Shape tool, change fills and outlines, or ungroup them.
 Big pictures are traced at about 700 px across and scaled back up, so the shapes fit the picture exactly.
 
+(3.108.0) A **Centreline** trace gives each stroke its own width: thick lines and thin lines stay that way. Strokes of
+about the same width share a layer, named after the width ("Centreline 4 px", "Centreline 14 px").
+
 (3.107.0) Traces in colour leave out the soft edges between colours: a small colour that is only a blend of two others
 (the anti-aliasing round a shape) is not given a shape of its own, so asking for more colours than a picture has no
 longer leaves pale rings round the shapes.
@@ -11902,6 +11905,17 @@ Both are in the Gradient group of the tool column (**G**, Shift+G steps through 
   - While it is the last thing done to the shape, **Amount** on the bar changes it, **⊙ Centre** puts its middle back
     in the shape's middle and **✕ Clear** puts the outline back as it was. After another edit the result is simply
     the shape's outline. Each drag or change is one undo step. A text: make it a shape first.
+- (3.108.0) **Brushes** on the same bar - paint over the edge of a vector shape (or a line / curve); only the outline
+  under the round brush changes, and the result is an ordinary vector path:
+  - **☞ Smear**: the edge is pulled along with the brush.
+  - **꩜ Twirl**: hold or drag - the edge turns round the brush's middle (Alt: the other way).
+  - **⊕ Attract** / **⊖ Repel**: the edge is drawn in to the brush's middle, or pushed out (Alt swaps them). Hold the
+    button to keep going.
+  - **⌇ Roughen**: the edge under the brush becomes jagged - **Size** (how far the teeth stick out) and **Spacing** on
+    the bar. Painting over the same place in one stroke adds no more teeth.
+  - **〰 Smooth**: the bumps under the brush are evened out (a roughened edge, a shaky curve).
+  - **Brush** (its radius) and **Strength** on the bar; **[** and **]** make the brush smaller or bigger. The brush shows
+    as a ring. Each stroke is one undo step. **⇔ ⩘ ꩜** on the bar goes back to Push / pull, Zipper and Twister.
 
 ### Mesh fill (3.99.0)
 

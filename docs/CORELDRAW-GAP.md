@@ -47,7 +47,7 @@ the last step to the print shop. Below is what is missing, then the plan.
 | **Envelope** - drag a box of nodes round an object (text too) and it bends to it; presets | ✅ 3.98.0 (corners, side middles, handles; 7 presets; free / straight; text stays text; Apply bakes a shape) | M |
 | **Distort** - push-pull, zipper, twister, live | ✅ 3.98.0 (live until the next edit, Amount / Frequency / Smooth / Random, Centre, Clear) | S |
 | **Mesh fill** - a grid of colour points over a shape | ✅ 3.99.0 (columns / rows, pick + palette colour, opacity, drag nodes, re-grid); 3.100.0 a grid line by double-click, Bézier handles | M |
-| **Roughen / smear / twirl / attract-repel / smooth** brushes on vectors | 🟡 some | S |
+| **Roughen / smear / twirl / attract-repel / smooth** brushes on vectors | ✅ 3.108.0 (the Distort tool's brushes: smear, twirl, attract / repel, roughen, smooth) | S |
 
 ## 3. Desktop publishing to print
 
@@ -85,7 +85,7 @@ because that is what Tim likes about it.
 
 **Round C - to the print shop (3 releases):** ✅ (3.101.0) PDF/X + preflight (left: a certified profile from a standards body - the profile is our own press model; no external validator here, checked with qpdf / pikepdf / littlecms); ✅ (3.102.0) imposition + separations preview (left: creep for thick booklets, perfect binding, a spot-ink plate - with C3); ✅ (3.103.0) named spot inks + overprint, barcodes / QR codes (left: spot inks on text and outlines, overprint preview on the canvas); ✅ (3.104.0) symbols and object styles (+ 3.105.0 Tim's ask: turned copies keep their turn, pictures in a symbol, Edit Symbol). **Round C is done.**
 
-**Round D - tracing (2 releases):** ✅ (3.106.0) image tracing (colour / outline / centreline, + Tim's ask: ControlNet line art first when ComfyUI is running; left: per-stroke widths for centreline - one width for the whole trace, the thinner lines'); ✅ (3.107.0) text-to-vector through the local image models (+ soft-edge blends left out of colour traces). **Round D is done - the whole plan is done.**
+**Round D - tracing (2 releases):** ✅ (3.106.0) image tracing (colour / outline / centreline, + Tim's ask: ControlNet line art first when ComfyUI is running; + 3.108.0 each stroke its own width); ✅ (3.107.0) text-to-vector through the local image models (+ soft-edge blends left out of colour traces). **Round D is done - the whole plan is done.**
 
 About 14 releases. After Round A the drawing should feel like CorelDRAW's; after Round C a job can go to a print shop
 without another program.

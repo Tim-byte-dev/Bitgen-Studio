@@ -131,7 +131,9 @@
     for (let i = 0; i < w * h; i++) if (sk[i]) ds.push(dist[i]);
     ds.sort((a, b) => a - b);
     const width = Math.max(1, (ds.length ? ds[Math.floor(ds.length / 4)] : 1) * 2 - 1);   // the thinner lines' width (a filled patch in the picture doesn't widen every stroke)
-    const paths = LZf().skeletonPaths(sk, w, h, opt.minLen == null ? 4 : opt.minLen).map((p) => ({ pts: LZf().rdp(p.pts, opt.eps == null ? 0.8 : opt.eps), closed: !!p.closed })).filter((p) => p.pts.length >= 2);
+    // 3.108.0: each stroke its own width - the median distance along ITS skeleton (a thick line and a thin one stay so)
+    const wOf = (pts) => { const v = []; for (const [x, y] of pts) { const i = Math.round(y) * w + Math.round(x); if (i >= 0 && i < w * h && dist[i]) v.push(dist[i]); } if (!v.length) return width; v.sort((a, b) => a - b); return Math.max(1, v[Math.floor(v.length / 2)] * 2 - 1); };
+    const paths = LZf().skeletonPaths(sk, w, h, opt.minLen == null ? 4 : opt.minLen).map((p) => ({ pts: LZf().rdp(p.pts, opt.eps == null ? 0.8 : opt.eps), closed: !!p.closed, width: wOf(p.pts) })).filter((p) => p.pts.length >= 2);
     return { paths, width };
   }
 
@@ -193,9 +195,14 @@
         if (o.mode === "centre") {
           const r = traceCentre(rgba, w, h, { eps, minLen: 2 + Math.round((o.detail || 2) * 2) });
           if (!r.paths.length) return [];
-          const L = E.makeLayer("Centreline", S.w, S.h, "shape");
-          L.shape = Object.assign({}, D.SHAPE_DEFAULT, { kind: "path", path: { subs: r.paths.map((p) => { const s = Q.fromPolygon(scale(p.pts), p.closed, 0.5, corner); s.op = "add"; return s; }) }, fillOn: false, strokeOn: true, stroke: "#000000", strokeW: Math.round(r.width * up * pl.s * 10) / 10 });
-          Q.syncShape(L.shape); D.rasterize(L); layers.push(L);
+          // 3.108.0: strokes grouped by their own width (within 20 %) - one shape layer a width, thickest first
+          const groups = [];
+          for (const p of r.paths.slice().sort((a, b) => b.width - a.width)) { const g = groups.find((q) => Math.abs(q.w - p.width) <= Math.max(1, q.w * 0.2)); if (g) g.ps.push(p); else groups.push({ w: p.width, ps: [p] }); }
+          for (const gq of groups) {
+            const sw = Math.round(gq.w * up * pl.s * 10) / 10, L = E.makeLayer("Centreline " + sw + " px", S.w, S.h, "shape");
+            L.shape = Object.assign({}, D.SHAPE_DEFAULT, { kind: "path", path: { subs: gq.ps.map((p) => { const s = Q.fromPolygon(scale(p.pts), p.closed, 0.5, corner); s.op = "add"; return s; }) }, fillOn: false, strokeOn: true, stroke: "#000000", strokeW: sw });
+            Q.syncShape(L.shape); D.rasterize(L); layers.push(L);
+          }
         } else {
           const res = traceColour(rgba, w, h, { mode: o.mode, colors: o.colors, eps, minArea: Math.max(1, (o.detail || 2) ** 2), dropWhite: !!o.dropWhite, blur: sm > 30 ? 1 : 0 });
           for (const part of res) {

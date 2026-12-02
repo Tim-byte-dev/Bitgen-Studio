@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.108.0** — Image Editor: Vector Brushes on the Distort Tool (Smear, Twirl, Attract / Repel, Roughen, Smooth - Brush, Strength, [ ]); Centreline Traces Give Each Stroke Its Own Width
 - **3.107.0** — Image Editor: Vector From Words - an Editable Vector Drawing From a Description (the Local Image Style Draws a Flat Logo / Icon / Illustration / Line Drawing / Silhouette, the Tracer Turns It Into Shapes; 1–4 at Once, Pick or All); Colour Traces Leave Out Soft-Edge Blends - **the Drawing & Print Catch-Up Plan Done**
 - **3.106.0** — Image Editor: Trace Picture - a Picture Into Vector Shapes (Colour: Merged Colours as Filled Shapes With Holes; Outline: Black & White; Centreline: Line Art as Single Strokes), Smoothing With Corners, Detail, Optional ControlNet Line Art First
 - **3.105.0** — Image Editor: Symbols - Turned / Skewed / Flipped Copies Keep Their Turn on Update, Pictures and Smart Objects in a Symbol, Edit Symbol (One Copy Alone, Done / Cancel)
