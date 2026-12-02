@@ -76,6 +76,7 @@ const os = require("os");
 const { spawnSync } = require("child_process");
 const tledit = require("../lib/timelineEdit");
 const tlspan = require("../lib/timelineSpan");
+const v1Base = require("../lib/v1Base");   // 3.126.0: ⚙ Compile with an empty V1 - a black base under the layers
 const clipFx = require("../lib/clipFx");             // 2.406.0: speed / reverse / ramps, grade + LUTs, sound clean-up, the mix
 const colourMgmt = require("../lib/colourMgmt");     // 3.41.0: 🎨 colour management (tl.colour.out onto managed clips)
 const durableFile = require("../lib/durableFile");   // 3.43.0: crash-safe .prj / timeline saves
@@ -3012,11 +3013,12 @@ const trap = require("../lib/trap");
       dyn: trackDyn.clean(L.dyn) || undefined,                 // 3.26.0: ⚡ the track's dynamics
     };
   };
-  app.post("/api/export", (req, res) => {
+  app.post("/api/export", async (req, res) => {
     const t = req.body || {};
     if (Array.isArray(t.video)) t.video = t.video.map((c) => typeof c === "string" ? { name: c } : c);
+    try { await v1Base.fill(t); } catch (e) { return res.status(e.status || 500).json({ error: "V1 is empty and its black base could not be made: " + e.message }); }   // 3.126.0
     if (!Array.isArray(t.video) || !t.video.length)
-      return res.status(400).json({ error: "timeline has no video clips" });
+      return res.status(400).json({ error: "the timeline has nothing to compile (no clip on any layer)" });
     try { clipFx.check(t); } catch (e) { return res.status(e.status || 400).json({ error: e.message }); }   // 2.406.0
     colourMgmt.resolve(t);                                                  // 3.41.0: 🎨 the timeline's output on managed clips
     let c2paJob = null;                                                     // 3.30.0: 🔏 (a signer file not there = 400)

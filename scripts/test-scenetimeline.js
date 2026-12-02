@@ -232,8 +232,8 @@ setTimeout(() => {
   check("the render queue reads the SAME window rule the placement does (one rule, lib/sceneTimeline.windowFor)",
     RC.includes("const w0 = sceneTimeline.windowFor(st, n);")
     && !RC.includes("let a0 = Number.isFinite(r.audio_start)"));
-  check("the core tlPlaceScene always pushes a NEW video layer (never V1) and is on window for the video docker",
-    IX.includes("function tlPlaceScene(o) {") && IX.includes("tl.vlayers.push(L);")
+  check("the core tlPlaceScene: V1 while it is empty (3.126.0), then a NEW video layer per scene; on window for the video docker",
+    IX.includes("function tlPlaceScene(o) {") && IX.includes("tl.vlayers.push(L);") && IX.includes("if (!(tl.video || []).length) {\n    tl.video = [clip];")
     && IX.includes("window.tlPlaceScene = tlPlaceScene;"));
 }
 

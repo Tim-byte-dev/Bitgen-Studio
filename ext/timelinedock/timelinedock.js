@@ -201,9 +201,16 @@ function exportBody(X, o) {
 /** 2.516.0: a clip's ◇ keyed colour / effect settings as the compile animates them (static/anykeys.js forCompile) */
 function tlAnyKeys(c) { try { return window.H3AnyKeys && c && Array.isArray(c.kf) && c.kf.length ? H3AnyKeys.forCompile(c, window.H3Keyframes) || undefined : undefined; } catch (e) { return undefined; } }
 window.TlExportBody = exportBody;
+/** 3.126.0: anything to compile - V1, a video layer, a picture / text layer or a sound (an empty V1 gets a black base
+ *  on the server, lib/v1Base.js) */
+function tlHasContent(X) {
+  const n = (L) => ((L && L.clips) || []).length;
+  return !!X && ((X.video || []).length > 0 || (X.vlayers || []).some(n) || (X.images || []).some(n) || (X.audio || []).some(n));
+}
+window.TlHasContent = tlHasContent;
 
 $("tlExport").onclick = async () => {
-  if (!tl.video.length) { alert("Add at least one video clip."); return; }
+  if (!tlHasContent(tl)) { alert("The timeline is empty - add a clip first."); return; }   // 3.126.0: V1 may be empty (a black base goes under the layers)
   // 2.382.0: the text pictures and every 3D layer's bake (video/m3d_<id>.webm) are on disk before the compile reads them
   if (window.TlCanvas && typeof TlCanvas.beforeExport === "function") {
     try { await TlCanvas.beforeExport(); }

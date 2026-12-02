@@ -10906,8 +10906,16 @@ function tlPlaceScene(o) {
   const dur = Math.max(0.1, +o.dur || 5);
   const prevEnd = o.after ? tlClipEnd(o.after) : null;
   const start = Math.max(0, prevEnd !== null ? prevEnd : (+o.start || 0));
-  const L = mkLayer(o.label || ("Scene " + (o.n || "?")),
-    [{ name: o.name, dur, in: 0, out: dur, opacity: 1, start, src: "video" }]);
+  const clip = { name: o.name, dur, in: 0, out: dur, opacity: 1, start, src: "video" };
+  // 3.126.0 (Tim: "when storyboard adds clips to the timeline, it skips v1"): V1 while it is still EMPTY (as a drop does),
+  // a new layer for every scene after that (2.291.0)
+  if (!(tl.video || []).length) {
+    tl.video = [clip]; if (typeof resolveOverlaps === "function") resolveOverlaps();
+    tlKaraokeOnTop(); tlSave(); renderTimeline();
+    logLine(`[timeline] scene ${o.n || "?"}: ${o.name} on V1 (it was empty) at ${start.toFixed(2)}s`);
+    return clip;
+  }
+  const L = mkLayer(o.label || ("Scene " + (o.n || "?")), [clip]);
   tl.vlayers.push(L);
   tlKaraokeOnTop();                                  // 2.373.0: the lyrics stay above every scene
   tlSave(); renderTimeline();

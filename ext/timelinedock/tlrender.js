@@ -62,7 +62,7 @@
   /** compile the timeline as a preview -> green; resolves with {id, url, stretches} */
   function render() {
     if (busy) return busy;
-    if (!(tl.video || []).length) return Promise.reject(new Error("the timeline compiles from V1 - put a clip on V1 first"));
+    if (!(window.TlHasContent ? TlHasContent(tl) : (tl.video || []).length)) return Promise.reject(new Error("the timeline is empty - add a clip first"));   // 3.126.0: an empty V1 is fine
     var L = list(), fpsList = L.map(function (s) { return s.fp; });
     var id = R().hash(fpsList.join(",")) + ("0000000" + (Date.now() >>> 0).toString(16)).slice(-8);
     var btn = $("tlRenderBtn"); if (btn) btn.classList.add("busy");

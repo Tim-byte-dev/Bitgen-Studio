@@ -10886,6 +10886,15 @@ wherever it is and whatever its colour, and marked with magenta corners.
 - The others' change is part of the same **undo** step, so undo gives each one back its own earlier state.
 - **Esc**, **✓ Done**, or picking something else ends it.
 
+### Fixes in 3.126.0 - V1 and ⚙ Compile
+
+- **The StoryBoard's scenes and V1**: a finished scene goes onto **V1** while V1 is still empty, as a dropped clip does.
+  The scenes after it go on new layers, each starting where the one before it ends, as before.
+- **⚙ Compile with an empty V1**: when V1 has no clip but another video layer, a picture / text layer or a sound has,
+  the compile goes ahead. V1 gets a silent **black base** as long as the whole timeline, the size of the timeline's frame,
+  or of the first video on the layers when no frame size is set. ⚡ Render preview does the same. Only a timeline with
+  nothing on it says "the timeline is empty".
+
 ### Fixes in 3.124.0
 
 - **✨ Generate with a closed shape active** puts the picture inside the shape again (a frame), and AI results are named
