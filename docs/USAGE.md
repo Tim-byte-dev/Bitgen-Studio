@@ -10963,6 +10963,30 @@ Like Fusion 360's **Combine**: one body of a 3D layer takes others into it.
   Bodies tab changes a loft's heights / Ruled, or a sweep's path. They are built by OpenCascade (also when Settings ▸ 3D is
   set to Blender).
 
+### 🧊 Solids in the 📏 Sketcher - Fusion-style, parametric (3.136.0)
+
+The Sketcher's tool column has a **Solid** section (under Ground): **⬆ Extrude, ↻ Revolve, ⧖ Loft, ➰ Sweep, ◜ Fillet,
+◺ Chamfer, ▢ Shell, ⊕ Combine**. They make real solids (OpenCascade, the same engine as the image editor's 3D layers)
+that keep their features, like Fusion 360:
+
+1. Draw a rectangle (R) or a circle (C) on the ground, pick it (Select), click **⬆ Extrude**. A panel opens top-right of
+   the view with a live preview: **Distance** (or type `0.3` + Enter - the Measurements box), One side / Symmetric / Two
+   sides, **Into** a new solid or Join / Cut / Intersect into one that is there. **✓ OK** (Enter) - one undo step;
+   **✕ Cancel** (Esc) puts it back. The drawn face is used up (tick **Keep the profile** to leave it).
+2. Draw a circle **on** the solid's top and Extrude it: Into is **Join** by itself; type a minus distance and it turns
+   to **Cut** - a round hole (a Circle-tool circle is a true circle in a solid, not 24 flat sides).
+3. Click the solid: its panel lists its features - **✎** changes one (rebuilt live), **👁** suppresses it, **✕** removes
+   it; **◜ Fillet / ◺ Chamfer** its all / top / bottom / vertical / horizontal edges, **▢ Shell** it (open at the top or
+   bottom, or closed); its name, colour, **⤓ STEP** (a CAD file in millimetres) and **⧉ Plain** (plain faces again).
+- **↻ Revolve**: round the face's left / right / bottom / top edge, or a line in its plane picked with it (Ctrl+click).
+- **⧖ Loft**: two or more parallel faces (a square on the ground, a circle above it) - smooth or **Ruled**.
+- **➰ Sweep**: a face + the lines of a path joined end to end (Ctrl+click them) - the face, centred on the path's start
+  and square to it, runs along it (a circle along a line = a rod).
+- **⊕ Combine**: two solids (click one, Ctrl+click the other) - Join / Cut / Intersect; the second is the tool (⇄ Swap;
+  **Keep the tool** keeps it).
+- A solid is moved, turned and scaled with Move / Rotate / Scale like any group; changed later, it is rebuilt where it is
+  now. Its triangles can be edited inside (double-click) but come back on the next rebuild.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

@@ -70,7 +70,7 @@ Those four are the round worth doing. The rest are smaller conveniences, listed 
 
 | Illustrator | bitGen now | Value | Effort |
 |---|---|---|---|
-| **3D and Materials**: extrude, revolve or inflate a vector shape, with materials and lights, still editable | 🟡 3.129.0 any vector shape → a 3D body (Extrude / Revolve + Fillet / Chamfer, parametric, follows the shape, see-through); 3.130.0 the 3D layer = a group of bodies in one scene (pick, move, group); 3.131.0 a body turns on its own, ⊕ Combine across bodies; 3.132.0 Loft + Sweep - next: on-canvas Fusion-style manipulators, the tools in the 📏 Sketcher, UV unwrap + materials | ★★ | M |
+| **3D and Materials**: extrude, revolve or inflate a vector shape, with materials and lights, still editable | 🟡 3.129.0 any vector shape → a 3D body (Extrude / Revolve + Fillet / Chamfer, parametric, follows the shape, see-through); 3.130.0 the 3D layer = a group of bodies in one scene (pick, move, group); 3.131.0 a body turns on its own, ⊕ Combine across bodies; 3.132.0 Loft + Sweep; 3.136.0 the solid tools in the 📏 Sketcher (Extrude / Revolve / Loft / Sweep / Fillet / Chamfer / Shell / Combine, parametric) - next: on-canvas Fusion-style manipulators, the vector tools in the Sketcher, UV unwrap + materials | ★★ | M |
 | **Turntable**: other angles of a flat drawing, made by AI | 🟡 3D models turn; a flat drawing doesn't - here: a local multi-view model could | ★ | L |
 | **Mockup**: vector art placed on a product photo, bent to its surface | ❌ - here: the depth model (✨ Relight's) + the warp grid | ★★ | M |
 | Perspective grid: draw shapes straight onto a 1 / 2 / 3-point grid | ✅ the Vanishing Point grid (3.66 - 3.88) | - | - |

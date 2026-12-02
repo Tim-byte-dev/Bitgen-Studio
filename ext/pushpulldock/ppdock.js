@@ -52,6 +52,7 @@
     if (root.PPOutline && root.PPOutline.paint) try { root.PPOutline.paint(); } catch (e) { console.warn("Sketcher outline:", e); }   // 2.639.0: the 🗂 outline docker
     if (root.PPWallType && root.PPWallType.paint) try { root.PPWallType.paint(); } catch (e) { console.warn("Sketcher wall types:", e); }   // 2.661.0: the 🧱 wall types docker
     if (root.PPCons && root.PPCons.paint) try { root.PPCons.paint(); } catch (e) { console.warn("Sketcher construction:", e); }   // 2.667.0: construction planes / lines
+    if (root.PPSolid && root.PPSolid.paint) try { root.PPSolid.paint(); } catch (e) { console.warn("Sketcher solids:", e); }   // 3.136.0: the 🧊 solid panel
     const el = $("ppInfo"); if (!el || !S.M) return;
     const s = S.sel, M = S.M, nf = (s.f || []).length, ne = (s.e || []).length + (s.k || []).length, np = (s.p || []).length;
     let t = "";
@@ -315,17 +316,19 @@
     const box = $("ppTools"); if (!box || box.children.length) return;
     const AT = root.PPArchTools;
     // 2.985.0: cls "pparch" = an architecture tool (🏛 Architecture hides them - pparchtoggle.js)
-    const one = ([id, icon, label, key], hint, cls) => {
+    const one = ([id, icon, label, key], hint, cls, run) => {   // 3.136.0: run = a button that does a thing (the 🧊 Solid section), not a tool
       const b = doc.createElement("button"); b.type = "button"; b.className = "ghost" + (cls ? " " + cls : ""); b.id = "ppT_" + id; b.textContent = icon;
       if (id === "select" && root.H3PointerIcon) root.H3PointerIcon.apply(b, { size: 17 });   // 2.648.0 (Tim: "change the selection icon to a pointer")
       b.title = label + (key ? " (" + (key === " " ? "Space" : key.length > 1 ? key : key.toUpperCase()) + ")" : "") + " - " + hint;   // 2.657.0: a tool without a key b.setAttribute("aria-label", label);
-      b.onclick = () => { S.T.use(id); S.V.canvas.focus({ preventScroll: true }); };
+      b.onclick = () => { if (run) { run(id); return; } S.T.use(id); S.V.canvas.focus({ preventScroll: true }); };
       box.appendChild(b);
     };
     root.PPTools.TOOLS.forEach((t) => one(t, root.PPTools.HINT[t[0]]));
     if (AT && S.A) { const sep = doc.createElement("div"); sep.className = "pptsep pparch"; sep.textContent = "Build"; box.appendChild(sep); AT.TOOLS.forEach((t) => one(t, AT.HINT[t[0]], "pparch")); }
     const TT = root.PPTerrainTools;                                      // 2.653.0: ⛰ the ground
     if (TT && S.TV) { const sep = doc.createElement("div"); sep.className = "pptsep pparch"; sep.textContent = "Ground"; box.appendChild(sep); TT.TOOLS.forEach((t) => one(t, TT.HINT[t[0]], "pparch")); }
+    // 3.136.0 (Tim: "the tools go in sketcher and image-editor"): 🧊 SOLID - Fusion-style parametric solids (ppsolid.js)
+    const SO = root.PPSolid; if (SO) { const sep = doc.createElement("div"); sep.className = "pptsep ppsolidsep"; sep.textContent = "Solid"; box.appendChild(sep); SO.TOOLS.forEach((t) => one(t, SO.HINT[t[0]], "ppsolid", SO.run)); }
     const sw = $("ppSw");
     PALETTE.forEach((c) => { const b = doc.createElement("button"); b.type = "button"; b.style.background = c; b.title = c; b.dataset.c = c; b.onclick = () => setColor(c); sw.appendChild(b); });
     paintSw();
@@ -474,6 +477,7 @@
     $("ppName").addEventListener("change", () => { const was = S.name; S.name = nameNow(); if (S.name !== was && S.M) save(false); });
     $("ppVcb").addEventListener("keydown", (e) => {
       e.stopPropagation();
+      if (e.key === "Enter" && root.PPSolid && root.PPSolid.vcb && root.PPSolid.vcb($("ppVcb").value)) { e.preventDefault(); $("ppVcb").value = ""; S.V.canvas.focus({ preventScroll: true }); return; }   // 3.136.0: a 🧊 solid tool's distance / angle / radius
       if (e.key === "Enter") { e.preventDefault(); if (S.T && S.T.vcb($("ppVcb").value)) { $("ppVcb").value = ""; S.V.canvas.focus({ preventScroll: true }); } }
       if (e.key === "Escape") { $("ppVcb").value = ""; S.V.canvas.focus({ preventScroll: true }); if (S.T && S.T.escape) S.T.escape(); }   // 2.647.0: Esc = no tool, Orbit
     });

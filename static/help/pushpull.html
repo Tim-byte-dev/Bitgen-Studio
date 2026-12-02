@@ -64,6 +64,19 @@ at any moment into the <b>Measurements</b> box (bottom right) - no need to click
 <p>Drag a door or window along its wall (or onto another wall); drag a light, the stairs or a floor. Click anything built and the panel shows its settings - a room's size, wall height and thickness, the colours of its walls inside, its floor and ceiling, and of all the outside walls; ⟳ 90°, ⧉ Duplicate (a copy beside it that shares the wall), △ Roof. <b>Delete</b> erases what is picked; <b>E</b> Eraser erases with a click; <b>B</b> Paint paints a room's walls, a floor, a ceiling, a door or a roof.</p>
 <p><b>🌙 Night</b> turns the sun and sky down so the lights light the rooms (they are dark by day - a light here shines through walls, so by day it would light the outside too). <b>⌂ Cut-away</b> hides every roof and ceiling to look in from above.</p>
 
+<h3>🧊 Solid - Fusion-style solids (3.136.0)</h3>
+<p>The <b>Solid</b> tools (the last section of the tool column) make real solids - OpenCascade, as on the image editor's 3D layers - that stay editable: each keeps its features, like Fusion 360. Pick, then click a tool: its panel opens top-right of the view with a <b>live preview</b>; <b>✓ OK</b> (Enter) keeps it as one undo step, <b>✕ Cancel</b> (Esc) puts everything back. The main value (distance, angle, radius) can also be typed into the Measurements box.</p>
+<ul>
+  <li><b>⬆ Extrude</b> - the picked flat face(s) of one plane (holes kept; a Circle-tool circle becomes a true round one): <b>Distance</b> (a minus = the other way), One side / Symmetric / Two sides.</li>
+  <li><b>↻ Revolve</b> - round the face's left / right / bottom / top edge, or a line in its plane picked with it (Ctrl+click): the <b>Angle</b>.</li>
+  <li><b>⧖ Loft</b> - two or more parallel faces (Ctrl+click), e.g. a square on the ground and a circle above it: a smooth solid through them, or <b>Ruled</b> (straight sides).</li>
+  <li><b>➰ Sweep</b> - a face plus the lines of a path joined end to end (Ctrl+click them): the face, centred on the path's start and square to it, swept along it.</li>
+  <li><b>Into</b>: a new solid, or Join / Cut / Intersect into a solid that is there - a shape drawn on a solid picks Join by itself, and Cut when the distance goes into it. <b>Keep the profile</b> leaves the drawn face (otherwise a face that borders nothing else is used up).</li>
+  <li><b>◜ Fillet</b>, <b>◺ Chamfer</b>, <b>▢ Shell</b> - on a picked solid: all / top / bottom / vertical / horizontal edges ("top" = the side the solid grew toward); a shell's thickness, open at the top or bottom, or closed.</li>
+  <li><b>⊕ Combine</b> - two solids (click one, Ctrl+click the other): Join / Cut / Intersect; the second is the tool (used up unless <b>Keep the tool</b>; ⇄ Swap).</li>
+  <li><b>A solid picked</b> = its panel: name, colour, its features (✎ change, 👁 suppress, ✕ remove), ◜ ◺ ▢, <b>⤓ STEP</b> (a CAD file, millimetres) and <b>⧉ Plain</b> (plain faces, no longer a solid). Move / Rotate / Scale it like a group - a rebuild keeps it where it is.</li>
+</ul>
+
 <h3>Inference - where the pointer snaps</h3>
 <ul>
   <li>The marker and its words show what the point is on: <b>Endpoint</b>, <b>Midpoint</b>, <b>Origin</b>, <b>On Edge</b>, <b>On Face</b>, <b>On Ground</b>.</li>

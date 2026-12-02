@@ -147,7 +147,9 @@
       // an imported group (soft) draws no line between two flat neighbours (its triangles read as one surface)
       const soft = new Set((M.g || []).filter((x) => x.soft).map((x) => x.id)), byKey = new Map();
       if (soft.size) M.f.forEach((F) => { if (soft.has(F.grp)) F.loops.forEach((l) => g.loopEdges(l).forEach(([a, c]) => { const k = g.edgeKey(a, c); (byKey.get(k) || byKey.set(k, []).get(k)).push(F); })); });
-      const hidden = (k) => { const L = byKey.get(k); if (!L || L.length !== 2) return false; return g.v3.dot(g.faceNormal(M, L[0]), g.faceNormal(M, L[1])) > 0.9995; };
+      // 3.136.0: a 🧊 solid's group (crease = degrees) also hides the lines across its curved faces - only its real edges show
+      const crease = new Map((M.g || []).filter((x) => x.soft && x.crease > 0).map((x) => [x.id, Math.cos(x.crease * Math.PI / 180)]));
+      const hidden = (k) => { const L = byKey.get(k); if (!L || L.length !== 2) return false; const c = L[0].grp === L[1].grp && crease.has(L[0].grp) ? crease.get(L[0].grp) : 0.9995; return g.v3.dot(g.faceNormal(M, L[0]), g.faceNormal(M, L[1])) > c; };
       const hg = g.hiddenGroups ? g.hiddenGroups(M, V.group) : new Set(), gone = (x) => (g.isHidden ? g.isHidden(M, x, hg) : false);   // 3.8.0: 👁 hidden in the outline
       M.f.forEach((F) => {
         if (gone(F)) return;

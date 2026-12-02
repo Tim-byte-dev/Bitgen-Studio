@@ -110,7 +110,8 @@
         } else if (!body) continue;
         else if (op.op === "combine") {                   // 3.131.0: another body moved into this one's space, then the boolean
           let t = buildWith(R, op.job).body; if (!t) throw new Error("the other body did not build");
-          for (const st of op.steps || []) t = st[0] === "t" ? t.translate([+st[1][0] || 0, +st[1][1] || 0, +st[1][2] || 0]) : t.rotate(+st[2] || 0, [0, 0, 0], st[1] === "x" ? [1, 0, 0] : st[1] === "y" ? [0, 1, 0] : [0, 0, 1]);
+          for (const st of op.steps || []) t = st[0] === "t" ? t.translate([+st[1][0] || 0, +st[1][1] || 0, +st[1][2] || 0]) : st[0] === "s" ? t.scale(+st[1] || 1, [0, 0, 0])   // 3.136.0: ["s", k] (the Sketcher's solids)
+            : t.rotate(+st[2] || 0, [0, 0, 0], st[1] === "x" ? [1, 0, 0] : st[1] === "y" ? [0, 1, 0] : [0, 0, 1]);
           body = op.mode === "cut" ? body.cut(t) : op.mode === "intersect" ? body.intersect(t) : body.fuse(t);
         }
         else if (op.op === "fillet") body = body.fillet(op.radius, edgeFinder(op.edges, body));
@@ -129,8 +130,8 @@
     }
     return { body, warnings };
   }
-  function meshOf(body, tol) {
-    const m = body.mesh({ tolerance: tol || 0.05, angularTolerance: 12 }), e = body.meshEdges({ tolerance: tol || 0.05, angularTolerance: 12 });
+  function meshOf(body, tol, atol) {   // 3.136.0: atol = replicad's angular tolerance in RADIANS (the Sketcher's solids: 0.1 - ~63 sides a circle); 12 = none
+    const at = atol > 0 ? atol : 12, m = body.mesh({ tolerance: tol || 0.05, angularTolerance: at }), e = body.meshEdges({ tolerance: tol || 0.05, angularTolerance: at });
     let vol = 0; try { vol = root.replicad && root.replicad.measureVolume ? root.replicad.measureVolume(body) : 0; } catch (x) { vol = 0; }
     return { vertices: Float32Array.from(m.vertices), normals: Float32Array.from(m.normals), triangles: Uint32Array.from(m.triangles), edgeLines: Float32Array.from(e.lines), smooth: true, volume: vol };
   }
@@ -138,7 +139,7 @@
     return load().then((R) => {
       const { body, warnings } = buildWith(R, job);
       if (!body) throw new Error(warnings.length ? warnings.map((w) => w.msg).join("; ") : "nothing to build");
-      return Object.assign(meshOf(body, job.tol), { warnings });
+      return Object.assign(meshOf(body, job.tol, job.atol), { warnings });
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }

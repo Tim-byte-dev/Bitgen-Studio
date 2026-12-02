@@ -33,6 +33,7 @@
     "ppcons.js",
     "pptools.js",
     "ppdock.js",
+    "ppsolid.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",
