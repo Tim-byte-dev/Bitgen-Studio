@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.113.0** — Image Editor: Shape Builder - Overlapping Shapes Cut Into Regions, Drag to Merge, Alt-Drag to Delete (Round E Starts)
 - **3.112.0** — Image Editor: LiveSketch's Timer (Strokes Within a Delay on One Curve), a Letter's Own Size From Its Node - the Drawing Catch-Up's Left-Overs Done
 - **3.111.0** — Document Export: Creep for Booklets, Perfect Binding in Signatures; Spot Inks on Outlines and Text; View ▸ Overprint Preview
 - **3.110.0** — Image Editor: Pattern / Texture Transparency and Merge Modes, the Drop Shadow's Feather Edge (Linear, Squared, Inverse Squared, Flat), the Block Shadow as a Vector Shape of Its Own

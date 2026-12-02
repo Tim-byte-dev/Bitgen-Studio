@@ -65,6 +65,7 @@
     "pcsymbols.js",
     "pctrace.js",
     "pcsculpt.js",
+    "pcshapebuild.js",
     "pcguides.js",
     "pcdims.js",
     "pcframes.js",

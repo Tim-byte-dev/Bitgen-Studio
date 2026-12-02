@@ -3094,6 +3094,7 @@
     if (win.PCSymbols && win.PCSymbols.install) win.PCSymbols.install(E);   // 3.104.0: symbols + object styles (Window ▸ Symbols & Styles)
     if (win.PCTrace && win.PCTrace.install) win.PCTrace.install(E);   // 3.106.0: Layer ▸ Trace Picture
     if (win.PCSculpt && win.PCSculpt.install) win.PCSculpt.install(E);   // 3.108.0: the Distort tool's brushes (smear, twirl, attract / repel, roughen, smooth)
+    if (win.PCShapeBuild && win.PCShapeBuild.install) win.PCShapeBuild.install(E);   // 3.113.0: Layer ▸ Shape Builder (Shift+M)
     if (win.PCGuides && win.PCGuides.install) win.PCGuides.install(E);   // 2.440.0: rulers in units, guidelines, snapping
     if (win.PCDims && win.PCDims.install) win.PCDims.install(E);
     if (win.PCFrames && win.PCFrames.install) win.PCFrames.install(E);

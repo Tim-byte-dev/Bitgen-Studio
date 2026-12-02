@@ -10714,6 +10714,19 @@ Tips: a style made for flat art or logos gives the cleanest shapes. Photographic
 small pieces - use fewer Colours, or Silhouette. If the picture fails (no style picked, the image model not running),
 the dialog says why and nothing is added.
 
+### ⬢ Shape Builder - merge or delete the regions overlapping shapes make (3.113.0)
+
+**Layer ▸ ⬢ Shape Builder** (**Shift+M**) - the quickest way to build icons and logos from circles and rectangles.
+
+- Draw overlapping vector shapes with a fill (rectangles, ellipses, polygons, curves). Pick the ones to work on
+  (Ctrl-click in Layers), or pick one or none to use every visible shape.
+- Shape Builder cuts them into the **regions** their overlaps make. The region under the pointer lights up blue.
+- **Drag across regions**: they become **one shape**, in the colour of the region you started in; the shapes they came
+  from lose those parts.
+- **Alt-drag** across regions: they are **deleted** (they light up red as you cross them).
+- Each drag is one undo step. Shapes the drag does not touch keep their exact outlines. **Esc**, **Enter** or **✔ Done**
+  ends it.
+
 ## Laser panel: toolpaths and G-code (2.803.0)
 
 The image editor can make a laser cutter / engraver job from the picture's layers. **Window ▸ Laser** opens the panel:
