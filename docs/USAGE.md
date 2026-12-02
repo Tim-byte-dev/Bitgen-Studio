@@ -10831,6 +10831,18 @@ foreground colour - a **line**, a **triangle**, a **rectangle** (or a turned fou
 
 Both are modes: **Esc**, **Enter** or **✔ Done** goes back to the tool you had before.
 
+### 🖌 Blob Brush - paint strokes that become one filled shape (3.121.0)
+
+**Layer ▸ 🖌 Blob Brush** (**Shift+B**): paint with the mouse or pen, and each stroke becomes a **filled shape** in the
+foreground colour - an outline whose nodes the Shape tool can edit, not pixels.
+
+- A stroke that **touches a shape of the same colour** (a plain fill, without an outline, gradient or appearance stack)
+  **merges** with it, so many strokes build one shape. A stroke in another colour makes a shape of its own, on top.
+- **Alt-drag** is the **blob eraser**: the stroke is taken out of the filled shapes it crosses (a shape erased to
+  nothing goes).
+- **Size** on the bar; **[** and **]** make the brush smaller and bigger. The circle shows the brush.
+- Each stroke is one undo step. **Esc**, **Enter** or **✔ Done** goes back to the tool you had before.
+
 ## Laser panel: toolpaths and G-code (2.803.0)
 
 The image editor can make a laser cutter / engraver job from the picture's layers. **Window ▸ Laser** opens the panel:
