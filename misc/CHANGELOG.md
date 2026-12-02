@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.122.0** — Image Editor: the Blob Brush Follows a Pen's Pressure and Paints Inside Live Paint Groups
 - **3.121.0** — Image Editor: the Blob Brush - Painted Strokes Become One Filled Shape, Same Colour Merges, Alt-Drag Erases (Round F Item 1 Done)
 - **3.120.0** — Image Editor: the Shaper (Rough Drawing to Clean Lines, Triangles, Rectangles, Polygons, Ellipses; Scribble to Merge or Cut) and the Join Tool (Ends Joined, Crossings Trimmed)
 - **3.119.0** — Image Editor: Appearance Stacks as Vectors in Print PDFs (Offset Outlines, Blend Modes), Type Stacks as Letter Outlines; Recolor Artwork Maps to Colour Libraries by Eye (CIEDE2000)

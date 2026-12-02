@@ -10841,6 +10841,11 @@ foreground colour - an outline whose nodes the Shape tool can edit, not pixels.
 - **Alt-drag** is the **blob eraser**: the stroke is taken out of the filled shapes it crosses (a shape erased to
   nothing goes).
 - **Size** on the bar; **[** and **]** make the brush smaller and bigger. The circle shows the brush.
+- **Pressure** (3.122.0, on the bar): with a pen, a light touch paints thin (down to a fifth of the size) and a hard one
+  the full size, through your Tablet pressure curve. A mouse always paints the full size. Untick it for an even stroke.
+- **Inside a Live Paint group** (3.122.0): a stroke started inside one of the group's areas becomes a shape **of that
+  group**. Its outline makes new areas the Live Paint Bucket can fill, and same-colour blobs in the group merge. The
+  eraser also cuts the group's own outlines.
 - Each stroke is one undo step. **Esc**, **Enter** or **✔ Done** goes back to the tool you had before.
 
 ## Laser panel: toolpaths and G-code (2.803.0)
