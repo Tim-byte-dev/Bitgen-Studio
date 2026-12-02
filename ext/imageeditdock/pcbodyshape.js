@@ -452,8 +452,39 @@
         return k > 0.3 && Math.hypot(p[0] - A.a[0] - ab[0] * k, p[1] - A.a[1] - ab[1] * k) * z < 9;   // 3.139.0: its outer part - the face under its foot stays clickable
       }
       const niceD = (v, fine) => { const r = fine ? Math.round(v * 10) / 10 : Math.round(v); return Math.abs(r) < (fine ? 0.1 : 1) ? (v < 0 ? -1 : 1) * (fine ? 0.1 : 1) : r; };
+      /* ---- 3.140.0: a REVOLVE's angle handle - the profile's middle carried round the axis: an arc from 0 to the angle and a
+         round handle at its end; drag the handle round = the angle (1°; Shift = 15° steps), let go = rebuilt once. */
+      function arcOf() {
+        const L = S.w ? E.layer() : null; if (!L || !E.body.isBody || !E.body.isBody(L) || !E.body.pointOnCanvas || S.tool !== "move") return null;
+        const fn = featNow(L); if (!fn || fn.f.off || fn.one.type !== "revolve") return null;
+        const { ac, f, one } = fn, shp = byId(one.sketch), sk = shp && isShape(shp) ? sketchOf(shp) : (ac.snap && ac.snap[one.sketch]) || (f.tool && f.tool.snap && f.tool.snap[one.sketch]) || null;
+        const ax = sk && sk.shapeAxes && sk.shapeAxes[one.axis]; if (!sk || !sk.box || !ax) return null;
+        let ang, z; try { const vals = B().resolveParams(ac.params || []).values; ang = B().expr(one.angle, vals); z = B().expr(one.z == null ? "0" : one.z, vals); } catch (e) { return null; }
+        const dl = Math.hypot(ax.d[0], ax.d[1]) || 1, d = [ax.d[0] / dl, ax.d[1] / dl], c = [sk.box.w / 2, sk.box.h / 2], k = (c[0] - ax.o[0]) * d[0] + (c[1] - ax.o[1]) * d[1];
+        const foot = [ax.o[0] + d[0] * k, ax.o[1] + d[1] * k], rv = [c[0] - foot[0], c[1] - foot[1]], r = Math.hypot(rv[0], rv[1]); if (r < 1e-6) return null;
+        const rh = [rv[0] / r, rv[1] / r], sz = d[0] * rh[1] - d[1] * rh[0];          // d × r̂ = (0, 0, sz): the right-hand turn round d
+        const xf = PB().itemXf ? PB().itemXf(ac) : (a, b, cc) => [a, b, cc], st = f.type === "combine" && PB().applySteps ? (q) => PB().applySteps(f.steps || [], q) : (q) => q;
+        const at = (deg) => { const t = (deg * Math.PI) / 180, q = st([foot[0] + rh[0] * r * Math.cos(t), foot[1] + rh[1] * r * Math.cos(t), z + sz * r * Math.sin(t)]); return E.body.pointOnCanvas(L, xf(q[0], q[1], q[2])); };
+        return { L, fid: f.id, ang, at };
+      }
       E.overlayHooks.push((g, px) => {
-        const A = man ? man.A : arrowOf(); if (!A) return;
+        const R = man && man.R ? man.R : man ? null : arcOf(); if (!R) return;
+        const p = px || 1 / (S.zoom || 1), cur = man && man.R && man.cur != null ? man.cur : R.ang, n = Math.max(8, Math.ceil(Math.abs(cur) / 4));
+        g.strokeStyle = "rgba(38,128,235,.8)"; g.lineWidth = 2 * p; g.setLineDash([5 * p, 3 * p]); g.beginPath();
+        for (let i = 0; i <= n; i++) { const q = R.at((cur * i) / n); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); } g.stroke(); g.setLineDash([]);
+        const h = R.at(cur); g.beginPath(); g.arc(h[0], h[1], 6 * p, 0, Math.PI * 2); g.fillStyle = "#2680eb"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1.5 * p; g.stroke();
+        if (man && man.R && man.cur != null) { const txt = "Angle " + man.cur + "°"; g.font = `600 ${12 * p}px system-ui,sans-serif`; const w = g.measureText(txt).width; g.fillStyle = "rgba(20,20,20,.85)"; g.fillRect(h[0] + 10 * p, h[1] - 18 * p, w + 10 * p, 18 * p); g.fillStyle = "#fff"; g.fillText(txt, h[0] + 15 * p, h[1] - 5 * p); }
+      });
+      const nearArc = (R, q, z) => { const h = R.at(R.ang); return Math.hypot(q[0] - h[0], q[1] - h[1]) * z < 10; };
+      /** the angle whose handle is nearest the pointer, within half a turn of the angle the drag is at */
+      function arcAngle(R, q, from, snap) {
+        let best = from, bd = Infinity;
+        for (let a = from - 180; a <= from + 180; a += 1) { if (Math.abs(a) > 360 || a === 0) continue; const h = R.at(a), dd = Math.hypot(q[0] - h[0], q[1] - h[1]); if (dd < bd) { bd = dd; best = a; } }
+        if (snap) { best = Math.round(best / 15) * 15; if (!best) best = from > 0 ? 15 : -15; }
+        return Math.max(-360, Math.min(360, best));
+      }
+      E.overlayHooks.push((g, px) => {
+        const A = man && !man.R ? man.A : man ? null : arrowOf(); if (!A) return;
         const z = S.zoom || 1, p = px || 1 / z;
         let base = A.a;
         if (man && man.cur != null) { const dd = (man.cur - A.d) * A.per; base = [A.a[0] + A.u[0] * dd, A.a[1] + A.u[1] * dd]; }
@@ -471,20 +502,24 @@
       });
       E.stage.addEventListener("pointerdown", (e) => {
         if (e.button !== 0 || man || !E.pos) return;
+        const p = E.pos(e), R = arcOf();
+        if (R && nearArc(R, p, S.zoom || 1)) { e.stopImmediatePropagation(); e.preventDefault(); man = { R, cur: null }; try { E.stage.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } return; }   // 3.140.0
         const A = arrowOf(); if (!A) return;
-        const p = E.pos(e); if (!nearArrow(A, p, S.zoom || 1)) return;
+        if (!nearArrow(A, p, S.zoom || 1)) return;
         e.stopImmediatePropagation(); e.preventDefault();
         man = { A, p0: p, cur: null }; try { E.stage.setPointerCapture(e.pointerId); } catch (er) { /* fine */ }
       }, true);
       E.stage.addEventListener("pointermove", (e) => {
-        if (!man) { const A = arrowOf(); if (A && E.pos) E.stage.style.cursor = nearArrow(A, E.pos(e), S.zoom || 1) ? "grab" : ""; return; }
+        if (!man) { if (!E.pos) return; const A = arrowOf(), R = arcOf(), q = E.pos(e); if (A || R) E.stage.style.cursor = (A && nearArrow(A, q, S.zoom || 1)) || (R && nearArc(R, q, S.zoom || 1)) ? "grab" : ""; return; }
         e.stopImmediatePropagation();
+        if (man.R) { man.cur = arcAngle(man.R, E.pos(e), man.cur == null ? man.R.ang : man.cur, e.shiftKey); E.stage.style.cursor = "grabbing"; E.drawOverlay(); return; }
         const p = E.pos(e), along = (p[0] - man.p0[0]) * man.A.u[0] + (p[1] - man.p0[1]) * man.A.u[1];
         man.cur = niceD(man.A.d + along / man.A.per, e.shiftKey); E.stage.style.cursor = "grabbing"; E.drawOverlay();
       }, true);
       E.stage.addEventListener("pointerup", (e) => {
         if (!man) return; e.stopImmediatePropagation();
         const m = man; man = null; E.stage.style.cursor = "";
+        if (m.R) { if (m.cur != null && m.cur !== m.R.ang) setVal(m.R.L, m.R.fid, "angle", String(m.cur)); E.drawOverlay(); return; }
         if (m.cur == null || m.cur === m.A.d) { E.drawOverlay(); return; }
         setVal(m.A.L, m.A.fid, "dist", String(m.cur)); E.drawOverlay();
       }, true);
@@ -579,7 +614,7 @@
         else if (pk.kind === "edge") { const gr = (m.edgeGroups || []).find((x) => x[2] === pk.g); if (gr) { g.beginPath(); for (let k = gr[0]; k + 1 < gr[0] + gr[1]; k += 2) { g.moveTo(Q[k][0], Q[k][1]); g.lineTo(Q[k + 1][0], Q[k + 1][1]); } g.stroke(); } }
         else { const xf = PB().itemXf(b), c = E.body.pointOnCanvas(L, xf(pk.ref.p[0], pk.ref.p[1], pk.ref.p[2])); g.beginPath(); g.arc(c[0], c[1], 5 * p, 0, Math.PI * 2); g.fill(); g.stroke(); }
       });
-      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, nav3d, bodyUsing, state: U3, arrow: arrowOf, dragging: () => !!man, pickAt, extrudePick };
+      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, nav3d, bodyUsing, state: U3, arrow: arrowOf, arc: arcOf, dragging: () => !!man, pickAt, extrudePick };
     }
   }
 

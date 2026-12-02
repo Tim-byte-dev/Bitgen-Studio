@@ -11036,6 +11036,13 @@ edge, then a face). The picked one lights up blue, and the bar offers **⬆ Extr
   pulled face moves with it. Fillets / shells after it work on the solid; the new faces / edges stay beside it.
 - The **view cube** is back at the canvas's top right (moved down when the 3D bar reaches it).
 
+### 🧊 Drag a Revolve's angle on the canvas (3.140.0)
+
+With a 3D layer picked (the Move tool) and a **Revolve** picked in the 🧊 3D bar, a dashed **arc** shows how far the
+profile turns round its axis, with a round **handle** at its end. Drag the handle round: **Angle n°** shows beside it (whole
+degrees; hold **Shift** while dragging for 15° steps); let go and the body is built again - one undo step. 360° = all the
+way round (the handle sits back at the start); a minus angle turns the other way.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved
