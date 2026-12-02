@@ -29,7 +29,10 @@
   /** the spot inks a document's layers use: {name: {color, cmyk, layers}} */
   function collect(layers) {
     const out = {};
-    for (const L of layers || []) { const s = L && L.shape && L.shape.spot; if (!s || !s.name) continue; (out[s.name] = out[s.name] || { color: s.color, cmyk: s.cmyk, layers: 0 }).layers++; }
+    for (const L of layers || []) {
+      // 3.111.0: + an outline's ink (shape.spotStroke) and a text's (text.spot)
+      for (const s of [L && L.shape && L.shape.spot, L && L.shape && L.shape.spotStroke, L && L.text && L.text.spot]) { if (!s || !s.name) continue; (out[s.name] = out[s.name] || { color: s.color, cmyk: s.cmyk, layers: 0 }).layers++; }
+    }
     return out;
   }
 
@@ -49,6 +52,21 @@
         x.shape = s;
       });
       rerender();
+    }
+    /** 3.111.0: an outline's or a text's spot ink (part "stroke" | "text") */
+    function setPartSpot(L, part, ink, tint) {
+      E.setLayer(L, ink ? (part === "text" ? "text spot ink" : "outline spot ink") : "process colour", (x) => {
+        if (part === "text") { const t = Object.assign({}, x.text); if (ink) { t.spot = { name: ink.name, color: ink.color, cmyk: ink.cmyk || cmykOf(ink.color), tint: tint == null ? (t.spot && t.spot.tint != null ? t.spot.tint : 1) : tint }; t.color = mixLook(ink.color, t.spot.tint); } else delete t.spot; x.text = t; }
+        else { const s = Object.assign({}, x.shape); if (ink) { s.spotStroke = { name: ink.name, color: ink.color, cmyk: ink.cmyk || cmykOf(ink.color), tint: tint == null ? (s.spotStroke && s.spotStroke.tint != null ? s.spotStroke.tint : 1) : tint }; s.stroke = mixLook(ink.color, s.spotStroke.tint); s.strokeOn = true; } else delete s.spotStroke; x.shape = s; }
+        if (D.rasterize) D.rasterize(x);
+      });
+      rerender();
+    }
+    /** 3.111.0: View ▸ Overprint Preview - layers set to overprint are drawn multiplied over what is under them (as the inks mix) */
+    api.opPreview = api.opPreview || { on: false };
+    if (E.ui && E.ui.addCmd) {
+      E.ui.addCmd("view.oppreview", "Overprint Preview", "", () => { api.opPreview.on = !api.opPreview.on; E.refresh && E.refresh(); E.render ? E.render() : E.drawOverlay(); say(api.opPreview.on ? "overprint preview: layers set to overprint (⊕) mix with what is under them, as the inks will" : "overprint preview off"); }, { checked: () => api.opPreview.on });
+      const VM = E.ui.MENUS && E.ui.MENUS.find(([x]) => x === "View"); if (VM) VM[1].push("view.oppreview");
     }
     let lastOb = null;
     const rerender = () => { if (lastOb) lastOb.dataset.lid = ""; if (E.propbar.render) E.propbar.render(); };
@@ -74,6 +92,23 @@
       };
       return d;
     }
+    const inkSel = (id, cur, title) => `<select id="${id}" title="${title}" style="max-width:110px"><option value="">◉ Process</option>${inks().map((x) => `<option value="${esc(x.name)}"${cur && cur.name === x.name ? " selected" : ""}>● ${esc(x.name)}</option>`).join("")}<option value="+">＋ New ink…</option></select>`;
+    // 3.111.0: a text's ink, and (below) a shape outline's
+    E.propbar.extras.push((L, ob) => {
+      if (!L || L.type !== "text" || !L.text) return;
+      lastOb = ob;
+      const span = doc.createElement("span"); span.style.cssText = "display:inline-flex;align-items:center;gap:3px"; span.className = "pbSpotT";
+      span.innerHTML = inkSel("pbSpotT", L.text.spot, "Spot ink for the text: printed with an ink of its own (its own plate)");
+      ob.appendChild(span);
+      const q = span.querySelector("#pbSpotT"); q.onchange = () => { const v = q.value; if (v === "+") return newInk((ink) => setPartSpot(L, "text", ink, 1)); setPartSpot(L, "text", v ? inks().find((x) => x.name === v) : null); };
+    });
+    E.propbar.extras.push((L, ob) => {
+      if (!isVec(L) || !L.shape.strokeOn) return;
+      const span = doc.createElement("span"); span.style.cssText = "display:inline-flex;align-items:center;gap:3px"; span.className = "pbSpotO";
+      span.innerHTML = `<span style="color:var(--pc-dim)" title="The outline's ink">✒</span>` + inkSel("pbSpotO", L.shape.spotStroke, "Spot ink for the outline: printed with an ink of its own");
+      ob.appendChild(span);
+      const q = span.querySelector("#pbSpotO"); q.onchange = () => { const v = q.value; if (v === "+") return newInk((ink) => setPartSpot(L, "stroke", ink, 1)); setPartSpot(L, "stroke", v ? inks().find((x) => x.name === v) : null); };
+    });
     E.propbar.extras.push((L, ob) => {
       if (!isVec(L)) return;
       lastOb = ob;
@@ -92,10 +127,10 @@
       if (q("pbTint")) { q("pbTint").addEventListener("keydown", (e) => e.stopPropagation()); q("pbTint").onchange = () => setSpot(L, s.spot, clamp(+q("pbTint").value || 0, 0, 100) / 100); }
       q("pbOP").onclick = () => { E.setLayer(L, "overprint", (x) => { x.shape = Object.assign({}, x.shape, { overprint: !x.shape.overprint }); }); rerender(); };
     });
-    E.spotInk = { setSpot, newInk, inks, collect: () => collect(S.layers) };
+    E.spotInk = { setSpot, setPartSpot, newInk, inks, collect: () => collect(S.layers) };
   }
 
-  const api = { tintOf, mixLook, spotOps, collect, install };
+  const api = { tintOf, mixLook, spotOps, collect, install, opPreview: { on: false } };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCSpotInk = api;
 })(typeof window !== "undefined" ? window : globalThis);

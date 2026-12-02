@@ -15,6 +15,10 @@
  *   SEPARATIONS PREVIEW (View ▸ Separations Preview… or the export dialog's ◐ button): the page as the press prints it,
  *     ink by ink - tick Cyan / Magenta / Yellow / Black on and off, each plate as a grey picture, the total ink under the
  *     pointer, ⚠ the areas over the press's ink limit in red. The same press model as the CMYK export.
+ * 3.111.0 (Tim: "finish up the corel gap please"): CREEP for a thick saddle-stitched booklet (the inner sheets' pages moved
+ *   toward the spine, up to `creepMm` at the middle spread - their fore-edges stick out once folded and trimmed) and PERFECT
+ *   BINDING (folded signatures of `sig` sheets each, stacked - not nested - for a glued spine; creep within each).
+ *   Pure (scripts/test-ie311100.js): perfectOrder, creepShift.
  * Pure (Node: scripts/test-ie310200.js): SHEETS, gridFit, nUpSheets, bookletOrder, sheetMarks, imposePdf (given pdf-lib),
  *   separate, simulate.
  */
@@ -22,7 +26,7 @@
   "use strict";
   const MM = 72 / 25.4, r3 = (v) => Math.round(v * 1000) / 1000;
   const SHEETS = { A4: [595.28, 841.89], A3: [841.89, 1190.55], SRA3: [907.09, 1275.59], Letter: [612, 792], Tabloid: [792, 1224] };
-  const MODES = [["none", "None"], ["nup", "N-up (pages in order)"], ["repeat", "Step & repeat"], ["booklet", "Booklet (saddle stitch)"]];
+  const MODES = [["none", "None"], ["nup", "N-up (pages in order)"], ["repeat", "Step & repeat"], ["booklet", "Booklet (saddle stitch)"], ["perfect", "Perfect bound (signatures)"]];
   const MARGIN = 30;   // pt round the grid: crop and registration marks
 
   /** how many cells of cw x ch (+ gap) fit on a sheet W x H (a margin round it), whichever way round holds more ->
@@ -54,6 +58,19 @@
     }
     return out;
   }
+  /** 3.111.0: perfect binding - signatures of `sig` sheets (4 × sig pages each), each folded like a little booklet, stacked
+   *  in order -> sides [[left, right] …] (-1 = blank) */
+  function perfectOrder(n, sig) {
+    const P = 4 * Math.max(1, Math.min(8, Math.round(sig || 4))), out = [];
+    for (let g = 0; g * P < Math.max(n, 1); g++) for (const [l, r] of bookletOrder(P)) { const f = (i) => (i < 0 || g * P + i >= n ? -1 : g * P + i); out.push([f(l), f(r)]); }
+    return out;
+  }
+  /** 3.111.0: creep - side k of `sides` (2 sides a sheet, the sheets nested from the outside in, `per` sheets nested
+   *  together) -> how far (pt) its pages move toward the spine: 0 on the outer sheet, `creep` on the innermost */
+  function creepShift(k, sides, creep, per) {
+    const S = Math.max(1, per || Math.ceil(sides / 2)), s = Math.floor(k / 2) % S;
+    return S <= 1 ? 0 : (+creep || 0) * s / (S - 1);
+  }
   /** crop marks for a grid of trims: xs, ys = the cut lines (pt), the grid's box [x0, y0, x1, y1] (with the bleed), d =
    *  the gap from it -> [[x0, y0, x1, y1] lines] - ticks outside the grid only (inside they would cross the next page) */
   function sheetMarks(xs, ys, box, d, len) {
@@ -72,24 +89,26 @@
     const line = (pg, l) => pg.drawLine({ start: { x: l[0], y: l[1] }, end: { x: l[2], y: l[3] }, thickness: 0.25, color: ink });
     const reg = (pg, cx, cy) => { pg.drawCircle({ x: cx, y: cy, size: 4, borderWidth: 0.25, borderColor: ink }); line(pg, [cx - 6.4, cy, cx + 6.4, cy]); line(pg, [cx, cy - 6.4, cx, cy + 6.4]); };
     let sheets = 0, perSheet = 0;
-    if (o.mode === "booklet") {
-      const sides = bookletOrder(n), sw = 2 * tw, need = [sw + 2 * b + 2 * MARGIN, PH + 2 * MARGIN];
+    if (o.mode === "booklet" || o.mode === "perfect") {
+      const perf = o.mode === "perfect", sg = Math.max(1, Math.min(8, Math.round(+o.sig || 4)));
+      const sides = perf ? perfectOrder(n, sg) : bookletOrder(n), sw = 2 * tw, creep = Math.max(0, +o.creepMm || 0) * MM, need = [sw + 2 * b + 2 * MARGIN, PH + 2 * MARGIN];
       let [W, H] = sheetWH; if (need[0] > W || need[1] > H) { if (need[0] <= H && need[1] <= W) [W, H] = [H, W]; else [W, H] = need; }
       const x0 = (W - sw) / 2, y0 = (H - th) / 2;
-      for (const [l, r] of sides) {
+      for (let k = 0; k < sides.length; k++) {
+        const [l, r] = sides[k], cs = creepShift(k, sides.length, creep, perf ? sg : 0);   // 3.111.0
         const pg = out.addPage([r3(W), r3(H)]);
         // the left page: its bleed on the left / top / bottom, cut at the spine; the right page the other way
         for (const [i, left] of [[l, true], [r, false]]) {
           if (i < 0) continue;
           const bb = left ? { left: 0, bottom: 0, right: b + tw, top: PH } : { left: b, bottom: 0, right: PW, top: PH };
           const [e] = await out.embedPages([src.getPage(i)], [bb]);
-          pg.drawPage(e, { x: r3(left ? x0 - b : x0 + tw), y: r3(y0 - b), width: r3(bb.right - bb.left), height: r3(bb.top - bb.bottom) });
+          pg.drawPage(e, { x: r3((left ? x0 - b : x0 + tw) + (left ? cs : -cs)), y: r3(y0 - b), width: r3(bb.right - bb.left), height: r3(bb.top - bb.bottom) });
         }
         for (const m of sheetMarks([x0, x0 + tw, x0 + sw], [y0, y0 + th], [x0 - b, y0 - b, x0 + sw + b, y0 + th + b], 3)) line(pg, m);
         if (o.reg !== false) { reg(pg, W / 2, y0 - b - 18); reg(pg, W / 2, y0 + th + b + 18); }
         sheets++;
       }
-      return { doc: out, sheets, perSheet: 2, sides: sides.length, W, H };
+      return { doc: out, sheets, perSheet: 2, sides: sides.length, W, H, creep: creep / MM, signatures: perf ? Math.ceil(sides.length / (2 * sg)) : 1 };
     }
     const gap = Math.max(2 * b, (+o.gapMm || 0) * MM), G = gridFit(sheetWH[0], sheetWH[1], tw + 2 * b, th + 2 * b, gap - 2 * b > 0 ? gap - 2 * b : 0, MARGIN);
     // the cells: trim + bleed each, `gap` between the trims (the bleeds meet when gap = 2 b)
@@ -233,7 +252,7 @@
     E.separations = { dialog };
   }
 
-  const api = { SHEETS, MODES, MARGIN, gridFit, nUpSheets, bookletOrder, sheetMarks, imposePdf, separate, simulate, spotPlates, withSpots, overSpot, install };
+  const api = { SHEETS, MODES, MARGIN, gridFit, nUpSheets, bookletOrder, perfectOrder, creepShift, sheetMarks, imposePdf, separate, simulate, spotPlates, withSpots, overSpot, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCImpose = api;
 })(typeof window !== "undefined" ? window : globalThis);

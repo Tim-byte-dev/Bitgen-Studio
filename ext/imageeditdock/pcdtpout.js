@@ -327,6 +327,7 @@
               if (v.alpha < 1) page.pushOperators(op("gs", [gs(v.alpha)]));
               if (it.op && v.t === "fill") page.pushOperators(op("gs", [gsOP()]));   // 3.103.0: overprint
               let ops2 = toPdfOps(bPx ? Object.assign({}, v, { segs: bleedSegs(v.segs, p.w, p.h, bPx) }) : v, k, H, cmykOf);
+              if (it.spotStroke && v.t === "stroke") { ops2 = ops2.flatMap((o3) => (o3[0] === "K" || o3[0] === "RG" ? [["CS", sepCS(it.spotStroke)], ["SCN", r3(it.spotStroke.tint == null ? 1 : +it.spotStroke.tint)]] : [o3])); notes.spot = notes.spot || {}; notes.spot[it.spotStroke.name] = (notes.spot[it.spotStroke.name] || 0) + 1; }   // 3.111.0: an outline's spot ink
               if (it.spot && v.t === "fill") { ops2 = ops2.flatMap((o3) => (o3[0] === "k" || o3[0] === "rg" ? [["cs", sepCS(it.spot)], ["scn", r3(it.spot.tint == null ? 1 : +it.spot.tint)]] : [o3])); notes.spot = notes.spot || {}; notes.spot[it.spot.name] = (notes.spot[it.spot.name] || 0) + 1; }
               for (const o2 of ops2) {
                 if (o2[0] === "d") page.pushOperators(PL.setDashPattern(o2[1], o2[2]));
@@ -374,6 +375,11 @@
               let str = ln.s;
               try { font.encodeText(str); } catch (e) { str = [...str].map((ch) => { try { font.encodeText(ch); return ch; } catch (e2) { notes.lost = (notes.lost || 0) + 1; return "?"; } }).join(""); }
               if (tr) page.pushOperators(PL.setCharacterSpacing(tr));
+              if (it.spot && it.spot.name && page.node && page.node.newFontDictionary) {   // 3.111.0: a text in a spot ink - the text operators by hand (drawText always sets its own colour)
+                const fk = page.node.newFontDictionary(font.name, font.ref);
+                page.pushOperators(PL.pushGraphicsState(), ...(it.alpha != null && it.alpha < 1 ? [op("gs", [gs(it.alpha)])] : []), op("cs", [sepCS(it.spot)]), op("scn", [r3(it.spot.tint == null ? 1 : +it.spot.tint)]), PL.beginText(), PL.setFontAndSize(fk, size), PL.moveText(r3(x), r3((H - ln.y) * k)), PL.showText(font.encodeText(str)), PL.endText(), PL.popGraphicsState());
+                notes.spot = notes.spot || {}; notes.spot[it.spot.name] = (notes.spot[it.spot.name] || 0) + 1;
+              } else
               page.drawText(str, Object.assign({ x: r3(x), y: r3((H - ln.y) * k), size, font, color: colour(c) }, it.alpha != null && it.alpha < 1 ? { opacity: it.alpha } : {}));
               if (tr) page.pushOperators(PL.setCharacterSpacing(0));
             }
@@ -537,9 +543,10 @@
           const VL = layers.find((x) => x.id === g.ids[0]), vi = { t: "vec", items: vectorOf(VL, W, H) };
           if (VL.shape && VL.shape.spot && VL.shape.spot.name) vi.spot = Object.assign({}, VL.shape.spot);   // 3.103.0: a spot ink (pcspotink.js)
           if (VL.shape && VL.shape.overprint) vi.op = true;
+          if (VL.shape && VL.shape.spotStroke && VL.shape.spotStroke.name) vi.spotStroke = Object.assign({}, VL.shape.spotStroke);   // 3.111.0
           items.push(vi);
         }
-        else if (g.kind === "text") items.push(textOf(layers.find((x) => x.id === g.ids[0])));
+        else if (g.kind === "text") { const TL = layers.find((x) => x.id === g.ids[0]), ti = textOf(TL); if (TL.text && TL.text.spot && TL.text.spot.name) ti.spot = Object.assign({}, TL.text.spot); items.push(ti); }   // 3.111.0: + its spot ink
         else {
           const keep = new Set(g.ids), was = leaves.map((L) => [L, L.visible]);
           leaves.forEach((L) => { if (!keep.has(L.id)) L.visible = false; });
@@ -645,14 +652,14 @@
         const r = await buildPdf(PL, pages, imp ? { title, fontkit: fk, fontFor: fk ? fontFor : null, stdOf, print: Object.assign({}, print, { crop: false, reg: false, slug: false }), noLayers: true } : { title, fontkit: fk, fontFor: fk ? fontFor : null, stdOf, print, pdfx });
         pdf = r.bytes; notes = r.notes;
         if (imp) {
-          const ir = await IM.imposePdf(PL, pdf, { mode: imp.mode, sheet: imp.sheet, gapMm: imp.gapMm, bleed: print.bleed, cmyk: !!print.cmyk, reg: print.reg });
+          const ir = await IM.imposePdf(PL, pdf, { mode: imp.mode, sheet: imp.sheet, gapMm: imp.gapMm, creepMm: imp.creepMm, sig: imp.sig, bleed: print.bleed, cmyk: !!print.cmyk, reg: print.reg });   // 3.111.0: + creep, signatures
           if (!ir.sheets) throw new Error(ir.tooBig ? "the page is bigger than the sheet - pick a bigger sheet" : "nothing to lay out");
           ir.doc.setTitle(title); ir.doc.setProducer("bitGen Studio"); ir.doc.setCreator("bitGen Studio");
           if (pdfx && !(notes.standard || notes.lost)) notes.pdfx = pdfx.finish(ir.doc);
           else if (pdfx) notes.pdfxFailed = notes.standard ? "a font could not be embedded" : "some letters had no glyph";
           pdf = await ir.doc.save(pdfx ? { useObjectStreams: false } : undefined);
           if (notes.pdfx) { const v = "%PDF-" + notes.pdfx.pdf; for (let i = 0; i < 8; i++) pdf[i] = v.charCodeAt(i); }
-          notes.imposed = { mode: imp.mode, sheets: ir.sheets, perSheet: ir.perSheet };
+          notes.imposed = { mode: imp.mode, sheets: ir.sheets, perSheet: ir.perSheet, creep: ir.creep || 0, signatures: ir.signatures || 1 };   // 3.111.0: + creep, signatures
         }
         if (pre) notes.preflight = pre;
         if (std && !pdfx) notes.pdfxFailed = notes.pdfxFailed || "the preflight found errors";
@@ -688,7 +695,7 @@
         const n = r.notes;
         say(`exported ${saved ? saved.name : stem + r.ext}: ${n.pages} page(s)` + (n.layers != null ? `, ${n.layers} layer(s) - ${n.vector} as paths, ${n.text} as real text${n.embedded ? ` (${n.embedded} in their own font)` : ""}, ${n.pictures} as pictures` : "")
           + (n.print ? ` · print-ready${n.cmyk ? " CMYK" : ""}${n.bleed ? `, ${Math.round(n.bleed * 25.4 / 72 * 10) / 10} mm bleed` : ""}${n.standard ? ` - ${n.standard} type layer(s) in a standard font (not embedded: their font is not on this computer)` : ""}` : "")
-          + (n.imposed ? ` · imposed: ${n.imposed.sheets} ${n.imposed.mode === "booklet" ? "sides (booklet)" : `sheet(s), ${n.imposed.perSheet} a sheet`}` : "")
+          + (n.imposed ? ` · imposed: ${n.imposed.sheets} ${n.imposed.mode === "booklet" || n.imposed.mode === "perfect" ? `sides (${n.imposed.mode === "perfect" ? "perfect bound" : "booklet"})` : `sheet(s), ${n.imposed.perSheet} a sheet`}` : "")
           + (n.pdfx ? ` · ${n.pdfx.version} (PDF ${n.pdfx.pdf})` : n.pdfxFailed ? ` · not PDF/X: ${n.pdfxFailed}` : "")
           + (saved ? " · in the project's dtp folder" : "") + (op2.download !== false ? " · downloaded" : ""));
         return Object.assign({ ext: r.ext, size: r.bytes.length, bytes: op2.keepBytes ? r.bytes : undefined }, saved || {}, n);
@@ -711,7 +718,7 @@
             <div class="kxrow"><span style="width:60px">Bleed</span><input type="number" id="dtpBleed" value="${pv.bleedMm}" min="0" max="20" step="0.5" style="width:60px"> mm</div>
             <div class="kxrow" style="flex-wrap:wrap;gap:8px"><label><input type="checkbox" id="dtpCrop"${pv.crop ? " checked" : ""}> Crop marks</label><label><input type="checkbox" id="dtpReg"${pv.reg ? " checked" : ""}> Registration marks</label><label><input type="checkbox" id="dtpSlug"${pv.slug ? " checked" : ""}> Page information</label></div>
             <div class="kxrow"><span style="width:60px">Standard</span><select id="dtpStd" title="PDF/X: the print shops' standard - CMYK, every font inside, the press's colour profile in the file. X-4 keeps transparency and layers; X-1a has neither (the oldest, accepted everywhere)"><option value="">None</option>${Object.entries(root.PCPdfX ? root.PCPdfX.STANDARDS : {}).map(([v, x]) => `<option value="${v}"${v === pv.std ? " selected" : ""}>${x.label}</option>`).join("")}</select></div>
-            <div class="kxrow" style="flex-wrap:wrap;gap:6px"><span style="width:60px">Imposition</span><select id="dtpImp" title="Lay the pages out on press sheets: in order, each repeated, or as a saddle-stitched booklet">${(root.PCImpose ? root.PCImpose.MODES : [["none", "None"]]).map(([v, l]) => `<option value="${v}"${v === ((pv.impose || {}).mode || "none") ? " selected" : ""}>${l}</option>`).join("")}</select><select id="dtpSheet" title="The press sheet">${Object.keys(root.PCImpose ? root.PCImpose.SHEETS : { A4: 0 }).map((v) => `<option${v === ((pv.impose || {}).sheet || "A4") ? " selected" : ""}>${v}</option>`).join("")}</select><label title="The space between the pages on the sheet (at least twice the bleed)">Gap <input type="number" id="dtpGap" value="${(pv.impose || {}).gapMm == null ? 6 : pv.impose.gapMm}" min="0" max="50" step="1" style="width:46px"> mm</label></div>
+            <div class="kxrow" style="flex-wrap:wrap;gap:6px"><span style="width:60px">Imposition</span><select id="dtpImp" title="Lay the pages out on press sheets: in order, each repeated, or as a saddle-stitched booklet">${(root.PCImpose ? root.PCImpose.MODES : [["none", "None"]]).map(([v, l]) => `<option value="${v}"${v === ((pv.impose || {}).mode || "none") ? " selected" : ""}>${l}</option>`).join("")}</select><select id="dtpSheet" title="The press sheet">${Object.keys(root.PCImpose ? root.PCImpose.SHEETS : { A4: 0 }).map((v) => `<option${v === ((pv.impose || {}).sheet || "A4") ? " selected" : ""}>${v}</option>`).join("")}</select><label title="The space between the pages on the sheet (at least twice the bleed)">Gap <input type="number" id="dtpGap" value="${(pv.impose || {}).gapMm == null ? 6 : pv.impose.gapMm}" min="0" max="50" step="1" style="width:46px"> mm</label><label id="dtpCreepL" title="Creep: the inner sheets' pages moved toward the spine by up to this much at the middle (their edges stick out once folded) - ask your printer; about the paper's thickness × the sheets">Creep <input type="number" id="dtpCreep" value="${(pv.impose || {}).creepMm || 0}" min="0" max="10" step="0.1" style="width:52px"> mm</label><label id="dtpSigL" title="Perfect binding: sheets in each folded signature (4 pages a sheet)">Signature <select id="dtpSig">${[1, 2, 3, 4, 6, 8].map((v) => `<option value="${v}"${v === ((pv.impose || {}).sig || 4) ? " selected" : ""}>${v} sheet${v > 1 ? "s" : ""} (${v * 4} pages)</option>`).join("")}</select></label></div>
             <div class="kxrow"><span style="width:60px">Colour</span><select id="dtpColour"><option value="rgb"${pv.cmyk ? "" : " selected"}>RGB</option><option value="cmyk"${pv.cmyk ? " selected" : ""}>CMYK</option></select><select id="dtpPress" title="The press the CMYK numbers are made for"${pv.cmyk ? "" : ' style="display:none"'}>${[["coated", "Coated paper"], ["uncoated", "Uncoated paper"], ["newsprint", "Newsprint"]].map(([v, l]) => `<option value="${v}"${v === pv.press ? " selected" : ""}>${l}</option>`).join("")}</select></div>
             <div style="color:var(--pc-dim,#999);line-height:1.4">Content touching the page edge is carried into the bleed; fonts are embedded. The CMYK numbers come from a simple press model (a PDF/X file carries it as its colour profile) - ask your printer for a proof.</div>
           </div>
@@ -732,9 +739,9 @@
       };
       $("dtpFmt").onchange = showPrint; $("dtpPrint").onchange = showPrint; $("dtpColour").onchange = showPrint; $("dtpStd").onchange = showPrint; showPrint();
       const readPr = () => ({ on: $("dtpPrint").checked, bleedMm: Math.max(0, Math.min(20, +$("dtpBleed").value || 0)), crop: $("dtpCrop").checked, reg: $("dtpReg").checked, slug: $("dtpSlug").checked, cmyk: $("dtpColour").value === "cmyk", press: $("dtpPress").value, std: $("dtpStd").value || "",
-        impose: { mode: $("dtpImp").value, sheet: $("dtpSheet").value, gapMm: Math.max(0, Math.min(50, +$("dtpGap").value || 0)) } });
+        impose: { mode: $("dtpImp").value, sheet: $("dtpSheet").value, gapMm: Math.max(0, Math.min(50, +$("dtpGap").value || 0)), creepMm: Math.max(0, Math.min(10, +$("dtpCreep").value || 0)), sig: +$("dtpSig").value || 4 } });
       const showImp = () => { const on = $("dtpImp").value !== "none"; $("dtpSheet").style.display = on ? "" : "none"; $("dtpGap").parentNode.style.display = on && $("dtpImp").value !== "booklet" ? "" : "none"; };
-      $("dtpImp").onchange = showImp; showImp();
+      { const s0 = showImp; const sh2 = () => { s0(); const m = $("dtpImp").value; $("dtpCreepL").style.display = m === "booklet" || m === "perfect" ? "" : "none"; $("dtpSigL").style.display = m === "perfect" ? "" : "none"; if (m === "perfect") $("dtpGap").parentNode.style.display = "none"; }; $("dtpImp").onchange = sh2; sh2(); }   // 3.111.0
       if ($("dtpSep")) $("dtpSep").onclick = () => { store.set("dtp.print", readPr()); if (E.separations) E.separations.dialog(); };
       const showReport = (p) => { const R = $("dtpReport"); R.innerHTML = root.PCPdfX.reportHtml(p); R.style.display = ""; };
       $("dtpPre").onclick = async () => {

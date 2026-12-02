@@ -571,7 +571,7 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
     if (!isShown(env, L)) return;                           // a hidden base hides its clipped layers too
     const g = acc.getContext("2d");
     if (L.type === "adjust") { applyAdjust(env, L, acc, W, H); for (const c of clips) drawUnit(env, c, [], acc, W, H); return; }
-    const blend = L.blend || (L.type === "group" ? "pass-through" : "normal");
+    const blend = (!L.blend || L.blend === "normal") && L.shape && L.shape.overprint && root.PCSpotInk && root.PCSpotInk.opPreview && root.PCSpotInk.opPreview.on ? "multiply" : L.blend || (L.type === "group" ? "pass-through" : "normal");   // 3.111.0: + View ▸ Overprint Preview
     if (L.type === "group" && !L.artboard && blend === "pass-through" && !(L.mask && L.mask.on !== false) && (L.opacity == null || L.opacity >= 1) && !hasStyles(L)) {
       renderList(env, node.kids, acc, W, H);
       for (const c of clips) drawUnit(env, c, [], acc, W, H);

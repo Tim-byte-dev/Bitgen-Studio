@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.111.0** — Document Export: Creep for Booklets, Perfect Binding in Signatures; Spot Inks on Outlines and Text; View ▸ Overprint Preview
 - **3.110.0** — Image Editor: Pattern / Texture Transparency and Merge Modes, the Drop Shadow's Feather Edge (Linear, Squared, Inverse Squared, Flat), the Block Shadow as a Vector Shape of Its Own
 - **3.109.0** — Image Editor: Blend Along a Path (Rotate, Ends Onto It, Follows It), a Text's Envelope Applied as Curves, the Fill's Free-Scale / Skew Handle (Elliptical, Rectangular, Conical)
 - **3.108.0** — Image Editor: Vector Brushes on the Distort Tool (Smear, Twirl, Attract / Repel, Roughen, Smooth - Brush, Strength, [ ]); Centreline Traces Give Each Stroke Its Own Width

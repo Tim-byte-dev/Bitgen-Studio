@@ -10592,6 +10592,12 @@ The image editor's **Export ▸ Document…** dialog (or **⤓ Export…** in th
   - **Booklet (saddle stitch)** - blank pages added to make a multiple of 4, the pages in printer's spreads (8 | 1,
     2 | 7 …), the front and back of each sheet in turn: print both sides, fold, staple. The spine is cut clean, the
     other edges keep their bleed. A sheet too small for the spread is made the spread's size.
+  - (3.111.0) **Creep** (booklets and perfect binding): a thick booklet's inner sheets stick out at the fore-edge once
+    folded, so the trim cuts into them - Creep moves the inner pages toward the spine, from 0 on the outer sheet up to
+    the amount you give at the middle spread (about the paper's thickness times the sheets; ask your printer).
+  - (3.111.0) **Perfect bound (signatures)** - for a glued spine: the pages go into folded **signatures** of 1 - 8
+    sheets each (4 to 32 pages), each one folded like a little booklet and stacked in order (not nested); the last
+    one padded with blanks. Creep applies within each signature.
   - **Sheet** A4 / A3 / SRA3 / Letter / Tabloid and the **Gap** between pages (mm, at least twice the bleed). Each page
     goes in as itself (vectors, real text, its fonts); a PDF/X export stays PDF/X; the message says how many sheets.
 - **◐ Separations** (in the export dialog) or **View ▸ Separations Preview…** shows the page as the press prints it, ink
@@ -10614,6 +10620,11 @@ The image editor's **Export ▸ Document…** dialog (or **⤓ Export…** in th
     lists the spot inks to tell your printer.
 - **⊕ Overprint** (the property bar) - the shape's fill prints over what is under it instead of knocking it out, so a
   slightly-off plate leaves no white gap (black text and thin rules usually overprint).
+- (3.111.0) **Outlines and text** take spot inks too: a vector shape with an outline shows **✒** and a second ink list
+  for the outline; a type layer shows its own ink list. In the PDF the outline and the letters print with that ink
+  (a Separation colour, its own plate), the letters still real text.
+- (3.111.0) **View ▸ Overprint Preview** shows the layers set to overprint (⊕) mixed with what is under them, as the
+  inks will print, instead of covering it. Turn it off to see them as plain colours again.
 - **Layer ▸ Barcode / QR Code…** - **EAN-13** (12 digits; the check digit is added, or checked if you type 13),
   **UPC-A** (11 digits), **Code 128** (any text - digits in pairs when that is shorter) or a **QR code** (text or a link,
   up to 213 bytes). Set the **width** (mm), the **colour** (dark on light scans best) and whether the **digits** go under

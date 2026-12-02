@@ -56,7 +56,7 @@ const MM = 72 / 25.4;
 
   // ---- the wiring
   const dt = read("ext/imageeditdock/pcdtpout.js"), ie = read("ext/imageeditdock/imageedit.js"), ext = JSON.parse(read("ext/imageeditdock/ext.json")), im = read("ext/imageeditdock/pcimpose.js");
-  check("the export dialog: Imposition (None / N-up / Step & repeat / Booklet), the sheet, the gap; ◐ Separations", /id="dtpImp"/.test(dt) && /id="dtpSheet"/.test(dt) && /id="dtpGap"/.test(dt) && /id="dtpSep"/.test(dt) && I.MODES.map((m) => m[0]).join() === "none,nup,repeat,booklet");
+  check("the export dialog: Imposition (None / N-up / Step & repeat / Booklet / Perfect bound - 3.111.0), the sheet, the gap; ◐ Separations", /id="dtpImp"/.test(dt) && /id="dtpSheet"/.test(dt) && /id="dtpGap"/.test(dt) && /id="dtpSep"/.test(dt) && I.MODES.map((m) => m[0]).join() === "none,nup,repeat,booklet,perfect");
   check("build: imposed pages built without marks or layers, laid out by imposePdf, then PDF/X finished on the sheets", /print: Object\.assign\(\{\}, print, \{ crop: false, reg: false, slug: false \}\), noLayers: true/.test(dt) && /IM\.imposePdf\(PL, pdf,/.test(dt) && /notes\.pdfx = pdfx\.finish\(ir\.doc\)/.test(dt));
   check("View ▸ Separations Preview… (installed after the mesh fill), plates, ink under the pointer, the over-limit check, the busy pill", /PCImpose\.install\(E\)/.test(ie) && /"view\.separations", "Separations Preview…"/.test(im) && /data-plate/.test(im) && /id="sepOver"/.test(im) && /id="sepTac"/.test(im) && /B\.heavy\("Separating the inks"/.test(im) && ext.scripts.indexOf("pcimpose.js") === ext.scripts.indexOf("pcpdfx.js") + 1);
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
