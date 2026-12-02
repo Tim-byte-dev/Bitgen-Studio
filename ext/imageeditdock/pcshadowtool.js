@@ -21,7 +21,11 @@
  *   - BLOCK: a solid shadow swept from the layer along the drag (styles.blockShadow {on, color, angle, depth}) - for signs and
  *     vinyl; no blur.
  *   pcdoc.styled draws them through this file's castShadow / blockShadow / featherShadow.
- * Pure (Node: scripts/test-829.js, test-ie39300.js): geom, offset, perspMatrix, perspHandle, perspFrom, edgeAt, sweepSteps.
+ *   3.110.0 (Tim: "finish up the corel gap please"): the drop shadow's FEATHER EDGE (shadow.fedge: linear | squared |
+ *   invsquared | flat - how the blur fades: as it is, faster, slower, or a flat even band) and the block shadow ⤓ To shape:
+ *   the swept shadow traced (pctrace.js) into a vector shape layer of its own under the layer (the style goes off).
+ * Pure (Node: scripts/test-829.js, test-ie39300.js): geom, offset, perspMatrix, perspHandle, perspFrom, edgeAt, sweepSteps;
+ *   (scripts/test-ie311000.js) edgeCurve, EDGE_TYPES.
  */
 (function (root) {
   "use strict";
@@ -80,6 +84,16 @@
    *  (doubling: each pass draws what is there again, shifted by the length covered so far) */
   function sweepSteps(depth) { const n = Math.max(0, Math.round(depth)), out = []; let have = 1; while (have <= n) { const step = Math.min(have, n + 1 - have); out.push(step); have += step; } return out; }
 
+  /** 3.110.0: the feather edge - a blurred alpha (0..1) remapped: linear (as it is), squared (fades faster - a tighter
+   *  shadow), invsquared (fades slower - a wider glow), flat (an even band: solid inside, gone past the middle of the blur) */
+  const EDGE_TYPES = [["linear", "Linear"], ["squared", "Squared"], ["invsquared", "Inverse squared"], ["flat", "Flat"]];
+  function edgeCurve(a, type) {
+    const x = clamp(a, 0, 1);
+    if (type === "squared") return x * x;
+    if (type === "invsquared") return 1 - (1 - x) * (1 - x);
+    if (type === "flat") return clamp((x - 0.42) / 0.16, 0, 1);
+    return x;
+  }
   /* ---- drawing (pcdoc.styled calls these; env.newCanvas) */
   function silBox(c, W, H) {
     const d = c.getContext("2d").getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
@@ -98,6 +112,12 @@
       const hard = env.newCanvas(W, H), hg = hard.getContext("2d"); hg.save(); place(hg); hg.drawImage(sil, 0, 0); hg.restore();
       if (fd === "inside") { g.globalCompositeOperation = "destination-in"; g.drawImage(hard, 0, 0); g.globalCompositeOperation = "source-over"; }
       else if (fd === "outside") g.drawImage(hard, 0, 0);
+    }
+    if (s1.fedge && s1.fedge !== "linear" && s1.size > 0) {   // 3.110.0: the feather edge's curve on the blurred alpha
+      const id = g.getImageData(0, 0, W, H), d = id.data, T = new Uint8Array(256);
+      for (let i = 0; i < 256; i++) T[i] = Math.round(edgeCurve(i / 255, s1.fedge) * 255);
+      for (let i = 3; i < d.length; i += 4) d[i] = T[d[i]];
+      g.putImageData(id, 0, 0);
     }
     if (P && box && (+P.fade || 0) > 0) {                 // fade: thins out from the edge to the far side
       const h = perspHandle(box, P), G = g.createLinearGradient(h.ax, h.ay, h.x, h.y);
@@ -118,7 +138,7 @@
     const S = E.S, D = root.PCDoc, win = root;
     if (!E.tools || !D) return;
     const store = { get: (k, d) => { try { const v = win.localStorage.getItem("pc.ds." + k); return v == null ? d : v; } catch (e) { return d; } }, set: (k, v) => { try { win.localStorage.setItem("pc.ds." + k, String(v)); } catch (e) { /* fine */ } } };
-    const opt = { size: +store.get("size", 10), opacity: +store.get("opacity", 75), color: store.get("color", "#000000"), kind: store.get("kind", "drop"), fdir: store.get("fdir", "average"), fade: +store.get("fade", 50), stretch: +store.get("stretch", 100), bcolor: store.get("bcolor", "#333333") };
+    const opt = { size: +store.get("size", 10), opacity: +store.get("opacity", 75), color: store.get("color", "#000000"), kind: store.get("kind", "drop"), fdir: store.get("fdir", "average"), fedge: store.get("fedge", "linear"), fade: +store.get("fade", 50), stretch: +store.get("stretch", 100), bcolor: store.get("bcolor", "#333333") };
     if (!["drop", "inner", "block"].includes(opt.kind)) opt.kind = "drop";
     const KEY = { drop: "shadow", inner: "innerShadow", block: "blockShadow" };
     const anchors = new WeakMap();                        // where each layer's shadow was pulled from (the handle's line starts there)
@@ -164,13 +184,37 @@
         }
       });
     }
+    /** 3.110.0: the block shadow as a vector shape layer of its own (traced from the swept silhouette), under the layer */
+    function blockToShape(Ly) {
+      const bs = Ly && Ly.styles && Ly.styles.blockShadow, TR = root.PCTrace, Q = root.PCPath;
+      if (!bs || !bs.on || !TR || !Q || !Ly.canvas) return E.say("⤓ To shape: pick a layer with a block shadow");
+      const W = S.w, H = S.h, env = { newCanvas: (w, h) => { const c = E.doc.createElement("canvas"); c.width = w; c.height = h; return c; } };
+      const sil = env.newCanvas(W, H), sg = sil.getContext("2d"); sg.drawImage(Ly.canvas, 0, 0);
+      const c = blockShadow(env, sil, bs, W, H), k = Math.min(1, 1400 / Math.max(W, H)), w = Math.max(1, Math.round(W * k)), h = Math.max(1, Math.round(H * k));
+      const t = env.newCanvas(w, h), tg = t.getContext("2d"); tg.drawImage(c, 0, 0, w, h);
+      const d = tg.getImageData(0, 0, w, h).data, rgba = new Uint8ClampedArray(w * h * 4);
+      for (let i = 0; i < w * h; i++) { const v = d[i * 4 + 3] >= 128 ? 0 : 255; rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = v; rgba[i * 4 + 3] = 255; }
+      const res = TR.traceColour(rgba, w, h, { mode: "outline", eps: 0.6, minArea: 4 });
+      if (!res.length) return E.say("⤓ To shape: the block shadow is empty");
+      const up = 1 / k, N = E.makeLayer(Ly.name + " block shadow", W, H, "shape");
+      N.shape = Object.assign({}, D.SHAPE_DEFAULT, { kind: "path", path: { subs: res[0].rings.map((r) => { const s = Q.fromPolygon(r.pts.map(([x, y]) => [x * up, y * up]), true, 0.5, 40); s.op = "add"; return s; }) }, fill: bs.color || "#333333", fillOn: true, strokeOn: false });
+      Q.syncShape(N.shape); D.rasterize(N);
+      E.structOp("block shadow to shape", () => {
+        N.parent = Ly.parent == null ? null : Ly.parent; S.layers.splice(S.layers.indexOf(Ly), 0, N);   // under the layer, in its group
+        Ly.styles = Object.assign({}, Ly.styles); Ly.styles.blockShadow = Object.assign({}, bs, { on: false }); D.rasterize(Ly);
+        S.active = S.layers.indexOf(N);
+      });
+      E.renderLayersPanel && E.renderLayersPanel(); E.renderOptions();
+      E.say(`block shadow → “${N.name}”: a vector shape under the layer (${N.shape.path.subs.length} outline(s)) - edit its nodes, recolour it, cut it`);
+      return N;
+    }
     function setOpt(label, patch) {                       // the options bar changes the active layer's shadow at once
       const Ly = L(), k = KEY[opt.kind]; if (!styleOf(Ly)) return;
       E.setLayer(Ly, label, (x) => {
         x.styles = Object.assign({}, x.styles);
         if (opt.kind === "block") { x.styles.blockShadow = Object.assign({}, x.styles.blockShadow, { color: opt.bcolor }); return; }
         const s = Object.assign({}, x.styles[k], { size: opt.size, opacity: opt.opacity / 100, color: opt.color });
-        if (opt.kind === "drop") { s.fdir = opt.fdir; if (s.persp && s.persp.on) s.persp = Object.assign({}, s.persp, { fade: opt.fade, stretch: opt.stretch }); }
+        if (opt.kind === "drop") { s.fdir = opt.fdir; s.fedge = opt.fedge; if (s.persp && s.persp.on) s.persp = Object.assign({}, s.persp, { fade: opt.fade, stretch: opt.stretch }); }
         x.styles[k] = Object.assign(s, patch || {});
       });
     }
@@ -185,11 +229,12 @@
         let h = [["drop", "◪", "Drop shadow - drag from the middle = flat; from an edge (the bottom, top, left or right band) = in perspective, lying on the ground"], ["inner", "◩", "Inner shadow - drag inside the layer"], ["block", "▰", "Block shadow - a solid shadow swept along the drag"]]
           .map(([k, g, t]) => `<button class="ghost kxsm${kind === k ? " on" : ""}" type="button" data-dsk="${k}" title="${t}">${g}</button>`).join("") + `<span class="sep"></span>`;
         if (!sh) h += `<span style="color:var(--pc-dim)">${kind === "block" ? "Press in a layer and drag - the block shadow follows" : kind === "inner" ? "Press in a layer and drag - the inner shadow moves the other way" : "Press in a layer and drag where its shadow falls (from an edge: in perspective)"}</span><span class="sep"></span>`;
-        if (kind === "block") h += `<label title="The block shadow's colour">Colour <input type="color" id="pdsBColor" value="${opt.bcolor}"></label>` + (sh ? `<span id="pdsNow" style="color:var(--pc-dim)">${Math.round(sh.depth || 0)} px at ${Math.round(sh.angle || 0)}°</span>` : "");
+        if (kind === "block") h += `<label title="The block shadow's colour">Colour <input type="color" id="pdsBColor" value="${opt.bcolor}"></label>` + (sh ? `<span id="pdsNow" style="color:var(--pc-dim)">${Math.round(sh.depth || 0)} px at ${Math.round(sh.angle || 0)}°</span><button class="ghost" type="button" id="pdsBShape" title="The block shadow becomes a vector shape layer of its own, under this layer (to cut as vinyl, recolour, edit its nodes)">⤓ To shape</button>` : "");
         else {
           h += rng("pdsSize", "Blur", opt.size, 0, 100, "How soft the shadow is (px)") + rng("pdsOp", "Opacity", opt.opacity, 0, 100, "How dark the shadow is", "%")
             + `<label title="The shadow's colour">Colour <input type="color" id="pdsColor" value="${opt.color}"></label>`;
           if (kind === "drop") h += `<label title="Feather direction: Average = soft both ways; Inside = soft only inward (the shadow's edge stays); Outside = a hard core, soft outward">Feather <select id="pdsFd">${[["average", "Average"], ["inside", "Inside"], ["outside", "Outside"]].map(([v, n]) => `<option value="${v}"${opt.fdir === v ? " selected" : ""}>${n}</option>`).join("")}</select></label>`;
+          if (kind === "drop") h += `<label title="Feather edge: how the blur fades - Linear as it is, Squared faster (tighter), Inverse squared slower (a wider glow), Flat an even band">Edge <select id="pdsFe">${EDGE_TYPES.map(([v, n]) => `<option value="${v}"${(sh && sh.fedge || opt.fedge) === v ? " selected" : ""}>${n}</option>`).join("")}</select></label>`;
           if (persp) h += rng("pdsFade", "Fade", opt.fade, 0, 100, "How much the shadow thins out away from its edge (%)", "%") + rng("pdsStr", "Stretch", opt.stretch, 10, 300, "The shadow's length (%)", "%");
           if (sh && !persp) h += `<span id="pdsNow" style="color:var(--pc-dim)">${Math.round(sh.distance || 0)} px at ${Math.round(sh.angle || 0)}°</span>`;
           if (persp) h += `<span id="pdsNow" style="color:var(--pc-dim)">in perspective from the ${sh.persp.edge}</span>`;
@@ -205,6 +250,8 @@
         if (q("pdsColor")) q("pdsColor").onchange = (e) => { opt.color = e.target.value; store.set("color", opt.color); setOpt("shadow colour"); };
         if (q("pdsBColor")) q("pdsBColor").onchange = (e) => { opt.bcolor = e.target.value; store.set("bcolor", opt.bcolor); setOpt("block shadow colour"); };
         if (q("pdsFd")) q("pdsFd").onchange = (e) => { opt.fdir = e.target.value; store.set("fdir", opt.fdir); setOpt("shadow feather"); };
+        if (q("pdsFe")) q("pdsFe").onchange = (e) => { opt.fedge = e.target.value; store.set("fedge", opt.fedge); setOpt("shadow feather edge"); };
+        if (q("pdsBShape")) q("pdsBShape").onclick = () => blockToShape(L());
         if (q("pdsOff")) q("pdsOff").onclick = () => { const Ly = L(), k = KEY[opt.kind]; E.setLayer(Ly, `remove ${opt.kind === "drop" ? "drop" : opt.kind} shadow`, (x) => { x.styles = Object.assign({}, x.styles); x.styles[k] = Object.assign({}, x.styles[k], { on: false }); }); E.renderOptions(); E.drawOverlay(); };
       },
       down(e, fx, fy) {
@@ -265,7 +312,7 @@
     });
     E.shadowTool = { geom, offset, handleOf, anchors, along, boxOf, kind: () => opt.kind, setKind: (k) => { opt.kind = k; E.renderOptions(); E.drawOverlay(); } };
   }
-  const PCShadowTool = { install, geom, offset, EDGES, perspMatrix, perspHandle, perspFrom, edgeAt, sweepSteps, castShadow, blockShadow };
+  const PCShadowTool = { install, geom, offset, EDGES, perspMatrix, perspHandle, perspFrom, edgeAt, sweepSteps, castShadow, blockShadow, EDGE_TYPES, edgeCurve };
   if (typeof module !== "undefined" && module.exports) module.exports = PCShadowTool;
   if (root && root.document) root.PCShadowTool = PCShadowTool;
 })(typeof window !== "undefined" ? window : globalThis);

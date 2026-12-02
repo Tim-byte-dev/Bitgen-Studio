@@ -11788,6 +11788,12 @@ force-quit, a second or two is the most you lose.
 - The bar also has the type - ▭ **Linear**, ◎ **Elliptical**, ◔ **Conical**, ▣ **Rectangular** - **Repeat** (None,
   Repeat, Mirror), **Apply to** (a vector shape: **All**, only its **Fill**, or only its **Outline**), **⇄** (every node
   the other way round) and ✕ Remove. **Start** and **End** set the two end nodes; **Fade** still bends the whole line.
+- (3.110.0) **Pattern** on the bar: a built-in pattern or texture (Checkerboard, Stripes, Polka dots, Grid, Bricks,
+  Waves, Carbon fibre, Noise, Halftone, Glitter …) or one from your Pattern Library makes the layer see-through in that
+  pattern - the pattern's **black** takes the **Start** opacity, its **white** the **End** one. **Scale** sizes it;
+  (none - the line) goes back to the line.
+- (3.110.0) **Merge**: how the see-through layer mixes with what is under it - Normal, Multiply, Screen, Overlay … (it is
+  the layer's blend mode, the same as in the Layers panel).
 
 ### Shadows: in perspective, inner and block (3.93.0)
 
@@ -11801,10 +11807,14 @@ force-quit, a second or two is the most you lose.
   - **Fade**: how much it thins out away from the edge. **Stretch**: its length (100 % = as dragged).
   - **Feather** (every drop shadow): **Average** - soft both ways; **Inside** - soft only inward, so the shadow keeps its
     outline; **Outside** - a hard core with a soft edge outward. Blur, Opacity and Colour as before.
+  - (3.110.0) **Edge** (every drop shadow): how the blur fades - **Linear** (as it is), **Squared** (fades faster, a
+    tighter shadow), **Inverse squared** (fades slower, a wider glow), **Flat** (an even band with a crisp edge).
 - **◩ Inner**: press in the layer and drag - the inner shadow moves with the drag (its distance and angle), with the
   same handle, the opacity diamond, Blur, Opacity and Colour.
 - **▰ Block**: press in the layer and drag - a **solid** shadow swept from the layer along the drag, its length the
   drag's (for signs, vinyl and long flat shadows). **Colour** on the bar; no blur.
+  (3.110.0) **⤓ To shape** on the bar makes the block shadow a **vector shape layer of its own**, right under the
+  layer, in its colour - edit its nodes, recolour it, or cut it as vinyl. The style goes off; one undo step.
 - Each kind is one undo step per drag; ✕ Remove takes the kind you are on off the layer.
 
 ### ⧓ Vector symmetry (3.94.0)

@@ -20,6 +20,11 @@
  *   its own opacity (pcfillnodes.js draws / drags / adds / deletes them, the palette's greys set them: black = solid,
  *   white = see-through); types Linear, Elliptical (radial), Conical (angle), Rectangular; repeat none / repeat / mirror;
  *   `target` all | fill | outline (a vector shape: only its fill or only its outline fades). a0 / a1 stay the end nodes'.
+ * 3.110.0 (Tim: "finish up the corel gap please"): PATTERN / TEXTURE transparency - L.transp.pattern (a built-in pattern
+ *   or texture: checker, stripes, dots, bricks, waves, carbon, noise, halftone, glitter … or user:<name> from the pattern
+ *   library) + pscale (%): the pattern's black = the Start opacity, its white = the End one (the line is not used); and the
+ *   MERGE mode on the bar (the layer's blend mode - how the see-through layer mixes with what is under it).
+ *   Pure: patternAlpha.
  * Pure (Node: scripts/test-830.js, test-ie39200.js): TYPES, TARGETS, clean, ease, toPx, fromPx, opacityAt, valueAt,
  * project, boxOf.
  */
@@ -47,6 +52,7 @@
     } else o.stops = [{ t: 0, a: o.a0 }, { t: 1, a: o.a1 }];
     o.repeat = REPEATS.includes(t.repeat) ? t.repeat : "none";
     o.target = TARGETS.includes(t.target) ? t.target : "all";
+    if (t.pattern) { o.pattern = String(t.pattern); o.pscale = clamp(num(t.pscale, 100), 5, 1000); }   // 3.110.0
     return o;
   }
   /** the opacity at p (0..1 along the line): the fade point bends p, then between the nodes */
@@ -93,8 +99,20 @@
     try { return boxOf(c.getContext("2d").getImageData(0, 0, Math.min(W, c.width), Math.min(H, c.height)).data, Math.min(W, c.width), Math.min(H, c.height)); } catch (e) { return { x: 0, y: 0, w: W, h: H }; }
   }
   /** the alpha plane (a canvas, black at the opacity) pcdoc.masked() multiplies the layer by */
+  /** 3.110.0: a pattern's pixels (RGBA) -> opacities: black = a0 (Start), white = a1 (End), greys between (in place) */
+  function patternAlpha(data, a0, a1) {
+    for (let i = 0; i < data.length; i += 4) {
+      const lum = (0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]) / 255, a = (a0 + (a1 - a0) * lum) * (data[i + 3] / 255);
+      data[i] = data[i + 1] = data[i + 2] = 0; data[i + 3] = Math.round(clamp(a, 0, 1) * 255);
+    }
+    return data;
+  }
   function alphaFor(env, L, content, W, H, box) {
     const t = clean(L.transp), b = box || layerBox(L, W, H), l = toPx(t, b), c = env.newCanvas(W, H), g = c.getContext("2d");
+    if (t.pattern && root.PCStyles && root.PCStyles.patternFill) {   // 3.110.0: pattern / texture transparency
+      const pc = root.PCStyles.patternFill(env, { pattern: t.pattern, scale: t.pscale, c1: "#000000", c2: "#ffffff" }, W, H), pg = pc.getContext("2d"), id = pg.getImageData(0, 0, W, H);
+      patternAlpha(id.data, t.a0, t.a1); g.putImageData(id, 0, 0); return c;
+    }
     const len = Math.max(1, Math.hypot(l.x1 - l.x0, l.y1 - l.y0)), N = Math.max(24, t.stops.length * 12);
     if (t.repeat === "none" && t.type !== "rectangular" && (t.type !== "angle" || g.createConicGradient)) {
       const G = t.type === "radial" ? g.createRadialGradient(l.x0, l.y0, 0, l.x0, l.y0, len) : t.type === "angle" ? g.createConicGradient(Math.atan2(l.y1 - l.y0, l.x1 - l.x0), l.x0, l.y0) : g.createLinearGradient(l.x0, l.y0, l.x1, l.y1);
@@ -159,6 +177,13 @@
       });
     }
 
+    const MERGES = (root.PCStyles && root.PCStyles.BLENDS) || ["normal", "multiply", "screen", "overlay"];
+    function patOptions(cur) {
+      const PS = root.PCStyles, PP = root.PCPattern, esc = (t) => String(t).replace(/[<>&"]/g, "");
+      const built = (PS && PS.PATTERNS ? PS.PATTERNS : []).map(([v, n]) => `<option value="${v}"${cur === v ? " selected" : ""}>${n}</option>`).join("");
+      const user = PP && PP.names ? PP.names().map((n) => `<option value="user:${esc(n)}"${cur === "user:" + n ? " selected" : ""}>▦ ${esc(n)}</option>`).join("") : "";
+      return built + user;
+    }
     E.tools.transparency = {
       id: "transparency", name: "Transparency", cursor: "crosshair",
       options() {
@@ -173,6 +198,7 @@
           + rng("ptpMid", "Fade", opt.mid, 2, 98, "Where the fade is half way along the line (the diamond on the line)", "%")
           + (tp ? `<span class="sep"></span><label title="Past the line's ends: held, repeated or mirrored">Repeat <select id="ptpRep">${REPEATS.map((r) => `<option value="${r}"${tp.repeat === r ? " selected" : ""}>${{ none: "None", repeat: "Repeat", mirror: "Mirror" }[r]}</option>`).join("")}</select></label>`
             + (L() && L().type === "shape" && L().shape ? `<label title="What fades: the whole shape, only its fill or only its outline">Apply to <select id="ptpTgt">${TARGETS.map((r) => `<option value="${r}"${tp.target === r ? " selected" : ""}>${{ all: "All", fill: "Fill", outline: "Outline" }[r]}</option>`).join("")}</select></label>` : "")
+            + `<label title="Pattern / texture transparency: the pattern's black = Start, its white = End (the line is not used)">Pattern <select id="ptpPat" style="max-width:120px"><option value="">(none - the line)</option>${patOptions(tp.pattern)}</select></label>${tp.pattern ? `<label title="The pattern's size (%)">Scale <input type="number" id="ptpPs" min="5" max="1000" value="${tp.pscale}" style="width:52px">%</label>` : ""}<label title="Merge mode: how the see-through layer mixes with what is under it (the layer's blend mode)">Merge <select id="ptpMerge">${MERGES.map((m) => `<option value="${m}"${(L().blend || "normal") === m ? " selected" : ""}>${m[0].toUpperCase() + m.slice(1).replace("-", " ")}</option>`).join("")}</select></label>`
             + `<button class="ghost" type="button" id="ptpFlip" title="Reverse the transparency (every node the other way round)">⇄</button><button class="ghost" type="button" id="ptpOff" title="Take the transparency off this layer">✕ Remove</button>` : "");
       },
       bindOptions(o) {
@@ -190,6 +216,9 @@
         };
         if (q("ptpRep")) q("ptpRep").onchange = (e) => { const Ly = L(); E.setLayer(Ly, "transparency repeat", (x) => { x.transp = clean(Object.assign({}, x.transp, { repeat: e.target.value })); }); E.drawOverlay(); };
         if (q("ptpTgt")) q("ptpTgt").onchange = (e) => { const Ly = L(); E.setLayer(Ly, "transparency applies to", (x) => { x.transp = clean(Object.assign({}, x.transp, { target: e.target.value })); }); E.drawOverlay(); };
+        if (q("ptpPat")) q("ptpPat").onchange = (e) => { const Ly = L(), v = e.target.value; E.setLayer(Ly, v ? "pattern transparency" : "line transparency", (x) => { const t = Object.assign({}, x.transp); if (v) { t.pattern = v; t.pscale = t.pscale || 100; } else { delete t.pattern; delete t.pscale; } x.transp = clean(t); }); E.renderOptions(); E.drawOverlay(); };
+        if (q("ptpPs")) { q("ptpPs").addEventListener("keydown", (e) => e.stopPropagation()); q("ptpPs").onchange = (e) => { const Ly = L(); E.setLayer(Ly, "pattern transparency scale", (x) => { x.transp = clean(Object.assign({}, x.transp, { pscale: +e.target.value || 100 })); }); }; }
+        if (q("ptpMerge")) q("ptpMerge").onchange = (e) => { const Ly = L(), v = e.target.value; E.setLayer(Ly, "merge mode", (x) => { if (v === "normal") delete x.blend; else x.blend = v; }); E.renderLayersPanel && E.renderLayersPanel(); };
         if (q("ptpOff")) q("ptpOff").onclick = () => { const Ly = L(); E.setLayer(Ly, "remove transparency", (x) => { delete x.transp; }); E.renderOptions(); E.drawOverlay(); };
       },
       down(e, fx, fy) {
@@ -324,7 +353,7 @@
     E.transp = { clean, toPx, fromPx, fillLine, layerBox, line: (Ly) => { const tp = tpOf(Ly); return tp ? { tp, l: toPx(tp, boxNow(Ly)) } : null; } };   // 3.92.0: line - the transparency nodes (pcfillnodes.js)
   }
 
-  const PCTransp = { TYPES, TARGETS, REPEATS, contentFor, clean, ease, toPx, fromPx, project, opacityAt, valueAt, lineT, repeatP, boxOf, layerBox, alphaFor, install };
+  const PCTransp = { TYPES, TARGETS, REPEATS, contentFor, clean, patternAlpha, ease, toPx, fromPx, project, opacityAt, valueAt, lineT, repeatP, boxOf, layerBox, alphaFor, install };
   if (typeof module !== "undefined" && module.exports) module.exports = PCTransp;
   if (root && root.document) root.PCTransp = PCTransp;
 })(typeof window !== "undefined" ? window : globalThis);

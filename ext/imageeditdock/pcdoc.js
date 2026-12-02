@@ -460,6 +460,7 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
     for (const s1 of shs) {
       if (!s1 || !s1.on) continue;
       // 3.93.0: a perspective shadow / a feather direction (pcshadowtool.js castShadow) - else the plain offset blur as before
+      if (ST && ST.castShadow && s1.fedge && s1.fedge !== "linear" && !((s1.persp && s1.persp.on) || (s1.fdir && s1.fdir !== "average"))) { g.save(); g.globalAlpha = s1.opacity == null ? 0.75 : s1.opacity; g.drawImage(ST.castShadow(env, silhouette(env, content, s1.color || "#000", W, H), s1, W, H), 0, 0); g.restore(); continue; }   // 3.110.0: a feather edge
       if (ST && ST.castShadow && ((s1.persp && s1.persp.on) || (s1.fdir && s1.fdir !== "average"))) {
         g.save(); g.globalAlpha = s1.opacity == null ? 0.75 : s1.opacity; g.drawImage(ST.castShadow(env, silhouette(env, content, s1.color || "#000", W, H), s1, W, H), 0, 0); g.restore();
         continue;
