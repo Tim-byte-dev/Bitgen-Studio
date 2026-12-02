@@ -103,7 +103,7 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
     await p.waitForFunction(() => window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.zoomToSel, null, { timeout: 30000 });
     await ev(() => { const E = window.imageEditorInstance.E; if (E.setFull) E.setFull(true); else if (E.toggleFull) E.toggleFull(); }); await p.waitForTimeout(600);
     await ev(() => { const E = window.imageEditorInstance.E; E.openDoc(1200, 800, "zoom648", (g) => { g.fillStyle = "#3060c0"; g.fillRect(0, 0, 1200, 800); }); }); await p.waitForTimeout(500);
-    check("image editor: ✥ Move is a pointer (an arrow) on the tool column; ⊡ Zoom to Selection beside 🔍", await ev(() => { const b = document.querySelector('#kxTools .ietool[data-group="v"]'); return !!b && b.dataset.tool === "move" && b.querySelector("path").getAttribute("d") === H3PointerIcon.PATH && !!document.getElementById("pcZoomSel"); }));
+    check("image editor: ✥ Move is a pointer (an arrow) on the tool column; ⊡ Zoom to Selection in 🔍's flyout (3.135.0)", await ev(() => { const b = document.querySelector('#kxTools .ietool[data-group="v"]'); return !!b && b.dataset.tool === "move" && b.querySelector("path").getAttribute("d") === H3PointerIcon.PATH && !document.getElementById("pcZoomSel") && document.querySelector('#kxTools .ietool[data-group="z"]').classList.contains("grp"); }));   // 3.135.0: in the Zoom flyout
     const st = await ev(() => { const r = window.imageEditorInstance.E.stage.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
     const iz = () => ev(() => window.imageEditorInstance.E.S.zoom);
     const z0 = await iz(); await sdrag(st[0], st[1], -100); const z1 = await iz(); await sdrag(st[0], st[1], 200); const z2 = await iz();
@@ -111,7 +111,8 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
     check("…no menu, nothing painted (the picture still one colour)", (await menus()) === 0 && await ev(() => { const L = window.imageEditorInstance.E.S.layers[0], d = L.canvas.getContext("2d").getImageData(600, 400, 1, 1).data; return d[0] === 0x30 && d[2] === 0xc0; }));
     // a selection, then ⊡
     await ev(() => { const E = window.imageEditorInstance.E, S = E.S, m = new Uint8Array(S.w * S.h); for (let y = 100; y < 200; y++) for (let x = 900; x < 1100; x++) m[y * S.w + x] = 255; E.setSel(m); });
-    await p.click("#pcZoomSel"); await p.waitForTimeout(250);
+    await p.click('#kxTools .ietool[data-group="z"]', { button: "right" }); await p.waitForTimeout(200);   // 3.135.0: the Zoom flyout
+    await p.click('.pcfly [data-act="view.zoomsel"]'); await p.waitForTimeout(250);
     const isel = await ev(() => { const E = window.imageEditorInstance.E, S = E.S, st = E.stage; return { z: S.zoom, cx: Math.round(S.panX + 1000 * S.zoom - st.clientWidth / 2), cy: Math.round(S.panY + 150 * S.zoom - st.clientHeight / 2), fill: Math.round(200 * S.zoom), w: st.clientWidth }; });
     check("image editor ⊡ Zoom to Selection: the selection's box in the middle, filling the view", Math.abs(isel.cx) <= 2 && Math.abs(isel.cy) <= 2 && isel.fill > isel.w * 0.5, isel);
     check("…View ▸ Zoom to Selection (Ctrl+Alt+0) is a command", await ev(() => { const c = window.imageEditorInstance.E.ui.CMD.get("view.zoomsel"); return !!c && c.key === "Alt+Ctrl+0"; }));

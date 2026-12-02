@@ -143,8 +143,9 @@
     { k: "s", tools: [["clone", "Clone Stamp Tool"]] },
     { k: "y", tools: [["histbrush", "History Brush Tool"]] },
     { k: "e", tools: [["erase", "Eraser Tool"], ["bgerase", "Background Eraser Tool"], ["magicerase", "Magic Eraser Tool"]] },
-    { k: "g", tools: [["gradient", "Gradient Tool"], ["dropshadow", "Drop Shadow Tool (press in a layer, drag)"], ["transparency", "Transparency Tool (press in a layer, drag: from x % to y % opacity)"], ["blend", "Blend Tool (press on a vector shape, drag to another)"], ["contour", "Contour Tool (press in a layer, drag out or in)"], ["distort", "Distort Tool (push / pull, zipper, twister - press on a vector shape, drag)"], ["envelope", "Envelope Tool (a box of nodes round a shape or a text - drag them to bend it)"], ["meshfill", "Mesh Fill Tool (a grid of colour nodes over a shape)"]] },   // 2.830.0: + the transparency gradient (pctransp.js)   // 2.829.0: + the interactive drop shadow (pcshadowtool.js)
-    { k: "g", tools: [["fill", "Paint Bucket Tool"]] },   // 2.396.0: its own button (fills with the foreground, the background or a gradient)
+    { k: "g", tools: [["gradient", "Gradient Tool"], ["dropshadow", "Drop Shadow Tool (press in a layer, drag)"], ["transparency", "Transparency Tool (press in a layer, drag: from x % to y % opacity)"], ["blend", "Blend Tool (press on a vector shape, drag to another)"], ["contour", "Contour Tool (press in a layer, drag out or in)"], ["distort", "Distort Tool (push / pull, zipper, twister - press on a vector shape, drag)"], ["envelope", "Envelope Tool (a box of nodes round a shape or a text - drag them to bend it)"], ["meshfill", "Mesh Fill Tool (a grid of colour nodes over a shape)"], ["fill", "Paint Bucket Tool"]] },   // 2.830.0: + the transparency gradient (pctransp.js)   // 2.829.0: + the interactive drop shadow (pcshadowtool.js)
+    // 3.135.0 (Tim: "group anything you can on the toolbar to simplify the left toolbar"): the Paint Bucket back in the Gradient
+    // group (both are G - Shift+G cycles them, as before)
     { k: "r", tools: [["blurtool", "Blur Tool"], ["sharpen", "Sharpen Tool"], ["smudge", "Smudge Tool"]] },
     { k: "o", tools: [["dodge", "Dodge Tool"], ["burn", "Burn Tool"], ["sponge", "Sponge Tool"]] },
     null,
@@ -162,7 +163,9 @@
     { k: "n", tools: [["sk_select", "Sketch Select Tool"], ["sk_line", "Line Tool (sketch)"], ["sk_rect", "2-Point Rectangle Tool (sketch)"], ["sk_rectc", "Center Rectangle Tool (sketch)"], ["sk_circle", "Circle Tool (sketch)"], ["sk_arc", "3-Point Arc Tool (sketch)"], ["sk_point", "Point Tool (sketch)"], ["sk_dim", "Sketch Dimension Tool"], ["sk_trim", "Trim Tool (sketch)"], ["sk_extend", "Extend Tool (sketch)"], ["sk_fillet", "Fillet Tool (sketch)"], ["sk_chamfer", "Chamfer Tool (sketch)"], ["sk_poly", "Polygon Tool (sketch)"], ["sk_slot", "Slot Tool (sketch)"], ["sk_circle2", "2-Point Circle Tool (sketch)"], ["sk_circle3", "3-Point Circle Tool (sketch)"], ["sk_spline", "Spline Tool (sketch)"], ["sk_measure", "Measure Tool (sketch)"]] },   // 2.463.0: + modify / more shapes; 2.464.0: + measure
     null,
     { k: "h", tools: [["hand", "Hand Tool"]] },
-    { k: "z", tools: [["zoom", "Zoom Tool"]] },
+    // 3.135.0 (Tim: "put the zoom extent tool … inside the zoom tool as a flyout"): the Zoom button's flyout also holds ⊡ Zoom to
+    // Selection and ⤢ Fit on Screen (acts = flyout commands, not tools)
+    { k: "z", tools: [["zoom", "Zoom Tool"]], acts: [["view.zoomsel", "Zoom to Selection (Ctrl+Alt+0)", '<rect x="5" y="5" width="14" height="14" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="3"/><path d="M14.2 14.2 18 18"/>'], ["view.fit", "Fit on Screen - zoom extents (Ctrl+0)", '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>']] },
   ];
   const toolName = (id) => { for (const g of GROUPS) if (g) for (const [t, n] of g.tools) if (t === id) return n; return id === "transform" ? "Free Transform" : id; };
   const groupOf = (id) => GROUPS.find((g) => g && g.tools.some(([t]) => t === id)) || null;
@@ -445,7 +448,8 @@
       if (!g) { const gap = doc.createElement("div"); gap.className = "gap"; toolsBox.insertBefore(gap, swatch); return; }
       const t = cur[g.k] && g.tools.some(([x]) => x === cur[g.k]) ? cur[g.k] : g.tools[0][0];
       const b = doc.createElement("button");
-      b.className = "ghost ietool" + (g.tools.length > 1 ? " grp" : ""); b.dataset.tool = t; b.dataset.tools = g.tools.map(([x]) => x).join(","); b.dataset.group = g.k;
+      const more = g.tools.length > 1 || (g.acts && g.acts.length);
+      b.className = "ghost ietool" + (more ? " grp" : ""); b.dataset.tool = t; b.dataset.tools = g.tools.map(([x]) => x).join(","); b.dataset.group = g.k;
       const fk = /^f\d+$/.test(g.k);     // 2.425.0: an F key - pressing it again cycles (Shift+F5 stays Fill…)
       const paint = (id) => { b.dataset.tool = id; b.innerHTML = svg(id); b.title = `${toolName(id)} (${g.k.toUpperCase()}${g.tools.length > 1 ? (fk ? ", " + g.k.toUpperCase() + " again cycles" : ", Shift+" + g.k.toUpperCase() + " cycles") + "; right-click for the others" : ""})`; };
       paint(t);
@@ -457,22 +461,22 @@
           d.onclick = () => { cur[g.k] = id; store.set("groups", cur); paint(id); closeFly(); E.setTool(id); };
           fly.appendChild(d);
         }
+        for (const [cid, n, ic] of g.acts || []) {                       // 3.135.0: commands in the flyout (the Zoom button's)
+          const d = doc.createElement("div"); d.dataset.act = cid; d.innerHTML = `<svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6">${ic}</svg><span>${esc(n)}</span>`;
+          d.onclick = () => { closeFly(); if (E.ui.run) E.ui.run(cid); };
+          fly.appendChild(d);
+        }
         const r = b.getBoundingClientRect(), kr = kx.getBoundingClientRect();
         fly.style.left = (r.right - kr.left + 2) + "px"; fly.style.top = (r.top - kr.top) + "px"; kx.appendChild(fly);
       };
-      b.oncontextmenu = (e) => { e.preventDefault(); if (g.tools.length > 1) openFly(); };
+      b.oncontextmenu = (e) => { e.preventDefault(); if (more) openFly(); };
       let hold = null;
-      b.onpointerdown = () => { if (g.tools.length > 1) hold = setTimeout(openFly, 380); };
+      b.onpointerdown = () => { if (more) hold = setTimeout(openFly, 380); };
       b.onpointerup = b.onpointerleave = () => clearTimeout(hold);
       g.paint = paint;
       toolsBox.insertBefore(b, swatch);
     });
-    // 2.648.0: ⊡ Zoom to Selection on the tool column (under 🔍 Zoom's group)
-    const zsBtn = doc.createElement("button"); zsBtn.className = "ghost ietool"; zsBtn.id = "pcZoomSel"; zsBtn.type = "button";
-    zsBtn.innerHTML = '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="3"/><path d="M14.2 14.2 18 18"/></svg>';
-    zsBtn.title = "Zoom to Selection (Ctrl+Alt+0) - the selection fills the view (no selection: the picked layer) · Shift + right-drag: forward zooms in, back zooms out";
-    zsBtn.setAttribute("aria-label", "Zoom to selection"); zsBtn.onclick = () => E.zoomToSel();
-    const zgrp = toolsBox.querySelector('.ietool[data-group="z"]'); toolsBox.insertBefore(zsBtn, zgrp ? zgrp.nextSibling : swatch);
+    // 2.648.0: ⊡ Zoom to Selection was a button of its own under 🔍 - 3.135.0: it is in the Zoom button's flyout (GROUPS z acts)
     const qmBtn = doc.createElement("button"); qmBtn.className = "ghost qm"; qmBtn.id = "pcQm"; qmBtn.textContent = "◘"; qmBtn.title = "Edit in Quick Mask mode (Q)";
     qmBtn.onclick = () => E.quickMask(); toolsBox.appendChild(qmBtn);
     E.ui.qm = (on) => qmBtn.classList.toggle("on", on);

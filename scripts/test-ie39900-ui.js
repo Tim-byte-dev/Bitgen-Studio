@@ -42,7 +42,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     async function drag(pts, steps) { const s = []; for (const [x, y] of pts) s.push(await XY(x, y)); await p.mouse.move(s[0][0], s[0][1]); await p.mouse.down(); for (let i = 1; i < s.length; i++) for (let k = 1; k <= (steps || 8); k++) await p.mouse.move(s[i - 1][0] + (s[i][0] - s[i - 1][0]) * k / (steps || 8), s[i - 1][1] + (s[i][1] - s[i - 1][1]) * k / (steps || 8)); await p.mouse.up(); await p.waitForTimeout(300); }
     const comp = (x, y) => ev(([x, y]) => [...window.imageEditorInstance.E.flatten().getContext("2d").getImageData(x, y, 1, 1).data], [x, y]);
     const grp = await ev(() => document.querySelector('.ietool[data-group="g"]').dataset.tools);
-    check("the tool column: Mesh Fill in the Gradient group (G)", /envelope,meshfill$/.test(grp), grp);
+    check("the tool column: Mesh Fill in the Gradient group (G)", /envelope,meshfill(,fill)?$/.test(grp)   /* 3.135.0: + the Paint Bucket last */, grp);
     const u0 = await ev(() => window.imageEditorInstance.E.S.undo.length);
     await click(210, 210);
     const m1 = await ev(() => { const E = window.imageEditorInstance.E, m = E.layer().shape.meshFill; return m && { n: m.P.length, c: m.C[0], cols: m.cols, undo: E.S.undo.length, bar: !!document.getElementById("mfC") }; });

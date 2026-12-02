@@ -8135,8 +8135,10 @@ orange line shows where it will go - and let go.
     drag still pans in the Sketcher; a right-click with no drag still opens the menus. In 🎨 Full Screen the drag zooms
     and a Shift+right-**click** (no drag) still takes you out.
   - **⊡ Zoom to selection**: the Sketcher (beside ⤢ - what is picked: faces, a room, a wall, a door, a piece, a camera …,
-    or several), the timeline (beside ⤢ - the picked layer) and the image editor (under 🔍 on the tool column, View ▸
-    Zoom to Selection, Ctrl+Alt+0 - the selection, or else the picked layer's pixels).
+    or several), the timeline (beside ⤢ - the picked layer) and the image editor (in 🔍 Zoom's flyout on the tool column - right-click or hold 🔍 - with ⤢ Fit on Screen
+    (zoom extents, Ctrl+0); View ▸ Zoom to Selection, Ctrl+Alt+0 - the selection, or else the picked layer's pixels). 3.135.0:
+    the tool column is shorter - ⊡ is no longer a button of its own, and the Paint Bucket is in the Gradient group (G,
+    Shift+G cycles).
   - **The pointer**: the Sketcher's Select and the timeline's and image editor's Move tools are drawn as a pointer arrow.
   - **Sketcher Esc**: in 🔄 Orbit, Esc goes to ➤ Select; any other time it drops the tool and the pick and goes to Orbit.
     It never docks the maximized Sketcher any more (⇲ Dock / ⛶ do).
