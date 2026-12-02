@@ -39,9 +39,9 @@ Those four are the round worth doing. The rest are smaller conveniences, listed 
 |---|---|---|---|
 | **Shape Builder** (Shift+M): drag across overlapping shapes - the crossed regions merge into one shape; Alt-drag deletes regions; gaps between paths detected | ✅ 3.113.0 (Layer ▸ ⬢ Shape Builder, Shift+M: hover, drag to merge, Alt-drag to delete) | ★★★ | M |
 | **Live Paint**: overlapping paths become regions you fill with a bucket (and gaps it closes); fills follow the edited paths | ✅ 3.114.0 (Layer ▸ 🪣 Live Paint, Alt+Ctrl+X: the bucket, Gaps, fills follow the paths, ⤓ Expand) | ★★★ | M |
-| **Shaper tool**: draw a rough rectangle / ellipse / polygon and it becomes a clean one; scribble over overlaps to cut or merge | ❌ (LiveSketch makes clean curves, not shapes) | ★★ | S |
+| **Shaper tool**: draw a rough rectangle / ellipse / polygon and it becomes a clean one; scribble over overlaps to cut or merge | ✅ 3.120.0 (Layer ▸ ✎ Shaper, Shift+N: line, triangle, rectangle, polygon, ellipse; scribble = merge / cut) | ★★ | S |
 | **Blob Brush**: paint strokes that become one merged filled shape (an outline you can edit) | 🟡 Artistic Media's strokes become shapes, but each stroke is its own | ★★ | S |
-| **Join tool**: scrub across two open ends - they join (extra bits trimmed) | 🟡 the Shape tool joins two picked nodes | ★ | S |
+| **Join tool**: scrub across two open ends - they join (extra bits trimmed) | ✅ 3.120.0 (Layer ▸ ⟗ Join Tool: crossing ends trimmed, one path closed) | ★ | S |
 | **Intertwine**: one object weaves over and under another where you click the crossings | ❌ | ★★ | S |
 | **Free Distort** / **Puppet Warp on vectors**: pins on a vector shape bend its outline, it stays a path | 🟡 Puppet Warp bends a layer's picture; Envelope / Distort bend vectors | ★ | M |
 | Curvature tool, Width tool, Scissors / Knife, Simplify, Smooth, Offset Path, Round Corners | ✅ (Curvature Pen, Variable Outline, the Shape tool, the Shaping docker, shape operators, live rectangle corners) | - | - |
@@ -104,7 +104,7 @@ optional.
    swatches) + ✨ palettes from words through the local LLM. 3.119.0: colour libraries (named web colours, your
    spot inks, swatches, three built-in sets). **Round E is done.**
 
-**Round F - drawing conveniences (2 releases):** Shaper + Blob Brush + Join; Smart Guides to other objects (+ Isolation
+**Round F - drawing conveniences (2 releases):** ✅ Shaper + Join (3.120.0), Blob Brush next; Smart Guides to other objects (+ Isolation
 mode, Global Edit).
 
 **Round G - patterns and brushes (2 releases):** the Pattern editing mode (grid, brick, hex, live copies); Pattern and

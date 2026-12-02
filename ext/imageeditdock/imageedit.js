@@ -3098,6 +3098,7 @@
     if (win.PCLivePaint && win.PCLivePaint.install) win.PCLivePaint.install(E);   // 3.114.0: Layer ▸ Live Paint (Alt+Ctrl+X)
     if (win.PCAppear && win.PCAppear.install) win.PCAppear.install(E);   // 3.116.0: Window ▸ Appearance
     if (win.PCRecolor && win.PCRecolor.install) win.PCRecolor.install(E);   // 3.118.0: Edit ▸ Recolor Artwork
+    if (win.PCShaper && win.PCShaper.install) win.PCShaper.install(E);   // 3.120.0: Layer ▸ Shaper (Shift+N) / Join Tool
     if (win.PCGuides && win.PCGuides.install) win.PCGuides.install(E);   // 2.440.0: rulers in units, guidelines, snapping
     if (win.PCDims && win.PCDims.install) win.PCDims.install(E);
     if (win.PCFrames && win.PCFrames.install) win.PCFrames.install(E);

@@ -10813,6 +10813,24 @@ type, Live Paint fills and edges, and fill layers. Pixels are not changed (for t
   **⇄ Swap** swaps their new colours. **↺ Reset** starts again.
 - The picture changes as you go. **✔ Apply** keeps it as one undo step; **Cancel** or **✕** puts it back as it was.
 
+### ✎ Shaper and ⟗ Join tool - rough drawing to clean shapes, open ends joined (3.120.0)
+
+**Layer ▸ ✎ Shaper** (**Shift+N**): draw a shape roughly with the mouse or pen and it becomes a clean one in the
+foreground colour - a **line**, a **triangle**, a **rectangle** (or a turned four-sided shape), a **regular polygon**
+(5 - 8 sides) or an **ellipse**. Each shape is one undo step, and the Shaper stays on for the next one.
+
+- **Scribble** (a zig-zag) over shapes to cut or merge them: across the parts where shapes overlap, those parts **merge**
+  into one shape; inside one part only, that part is **cut away**.
+
+**Layer ▸ ⟗ Join Tool**: scrub across the place where two open ends meet.
+
+- Ends that **cross** are joined where they cross, and the bits sticking past the crossing are trimmed off.
+- Ends that stop short are joined with a straight piece (ends that touch become one point).
+- Scrub between the **two ends of one open path** and it closes (trimmed to the loop when its ends cross).
+- Ends in two different layers become one path in the first layer's look.
+
+Both are modes: **Esc**, **Enter** or **✔ Done** goes back to the tool you had before.
+
 ## Laser panel: toolpaths and G-code (2.803.0)
 
 The image editor can make a laser cutter / engraver job from the picture's layers. **Window ▸ Laser** opens the panel:
