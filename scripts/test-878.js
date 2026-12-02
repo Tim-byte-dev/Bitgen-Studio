@@ -35,7 +35,7 @@ check("a customer's wrong ABN refused; a quantity of 0 refused", throws(() => A.
 let B = A.load("t");
 check("a quote posts nothing - no journal, no ledger, not in the BAS, not owed to us; no payment against it", A.postings(B).length === 0 && A.bas(B, "2026-10-01", "2026-12-31", "accrual").G1 === 0
   && A.aged(B, "invoice", "2026-12-31").rows.length === 0 && throws(() => A.savePayment("t", { doc: q.id, date: "2026-11-02", amount: 1 }), /bill or an invoice/));
-check("a quote's state: draft -> sent; expired after its date while draft / sent; a wrong state refused", A.quoteState("t", q.id, "sent").status === "sent" && A.docState(A.load("t"), A.load("t").docs[0], "2026-12-05").status === "expired" && throws(() => A.quoteState("t", q.id, "paid"), /draft, sent/));
+check("a quote's state: draft -> sent; expired after its date while draft / sent; a wrong state refused", A.quoteState("t", q.id, "sent").qstatus === "sent" && A.docState(A.load("t"), A.load("t").docs[0], "2026-12-05").status === "expired" && throws(() => A.quoteState("t", q.id, "paid"), /draft, sent/));
 const edited = A.saveDoc("t", Object.assign({}, A.load("t").docs[0], { notes: "Thanks", lines: q.lines.map((l) => Object.assign({}, l, { amount: l.amount / 100, unit: l.unit / 100 })) }));
 check("changing a quote keeps its state and number", edited.qstatus === "sent" && edited.number === "Q-0001" && edited.notes === "Thanks", edited);
 A.saveSettings("t", { terms: 7, payTo: "BSB 062-000  Acc 1234 5678", quotePrefix: "QT-", profile: prof.id });
