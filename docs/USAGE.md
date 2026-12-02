@@ -7566,7 +7566,7 @@ orange line shows where it will go - and let go.
   = a natural standing stance; **📂 Open folder** shows the folder, **↻ Refresh** reads it again after you save new
   ones. The sheet keeps your pose sheet's panel layout and the pose and camera angle in each panel, with your
   character in them. The pick is remembered. The folder is yours - it is never in a release zip or the repository.
-- 2.578.0: **📐 SolidCraft docker** - SolidCraft (open-source parametric 3D CAD, MIT OR Apache-2.0, solidcraft.io) runs
+- 2.578.0: **📐 SolidCraft docker** (**removed for now in 3.131.0** - the 📏 Sketcher is to take its place) - SolidCraft (open-source parametric 3D CAD, MIT OR Apache-2.0, solidcraft.io) runs
   inside the app in its own docker (the 📐 SolidCraft button in the status bar), all of it: sketches with constraints,
   extrude, revolve, sweep, loft, fillets, chamfers, shells, holes, threads, patterns, sheet metal, plastic parts,
   assemblies with joints and motion studies, parameters, STEP / IGES / STL / OBJ / 3MF / glTF. **Install** it once in
@@ -10917,7 +10917,9 @@ each other properly where they overlap. Its background is see-through, so the la
 - **Bodies**: ☑ shows or hides one, double-click renames it, **⇱** takes it out to a 3D layer of its own (where it was),
   **✕** deletes it (the last body stays - delete the layer instead).
 - **Place X / Y / Z** moves the picked body in the scene. **✥ Move**: drag the picked body on the canvas, flat to the
-  screen. Each move is one undo step.
+  screen. **Turn X / Y / Z** (degrees) turns the picked body on its own, round its middle; **⟳ Turn**: drag on the canvas -
+  right / left turns it round the screen's up axis, up / down round its side axis (3.131.0). Each move or turn is one undo
+  step.
 - **The view** (Home / Front / Top…, the sliders, the view cube, 🖐 Orbit, Shift + middle-drag) turns the **whole** 3D
   layer.
 - **Layer ▸ 🧊 Group into a 3D Layer** (also on the right-click): pick two or more 3D layers or body layers (Ctrl / Shift +
@@ -10925,6 +10927,20 @@ each other properly where they overlap. Its background is see-through, so the la
   first layer's view.
 - **Export**: STL / glTF / STEP of the picked body, or STL / glTF of **the whole layer** (glTF keeps each body's colour).
   **→ Timeline** sends the whole 3D layer, and it follows your changes.
+
+### Combine bodies - Join / Cut / Intersect across a 3D layer (3.131.0)
+
+Like Fusion 360's **Combine**: one body of a 3D layer takes others into it.
+
+- **⊕ Combine…** in the 🧊 3D Bodies tab, or **Layer ▸ ⊕ Combine Bodies…** (a 3D layer with two bodies or more picked).
+- **Target**: the body that is kept (its features and its look). **Tools**: the bodies that go into it, each where it sits -
+  moved and turned as you see it.
+- **Operation**: **Join** (one body of both), **Cut** (the tools taken out of the target) or **Intersect** (only where
+  they overlap). **Keep the tools** leaves them in the layer as well.
+- Each tool becomes a **⊕ Combine** feature of the target (it shows in Features). ✎ on it changes the operation, or
+  **Take it out again** gives the tool back as a body of its own, exactly where it was. ✕ / ☐ remove or switch it off like
+  any feature. A combined shape body still follows its shape when you edit it.
+- Combine is built by OpenCascade (also when Settings ▸ 3D is set to Blender).
 
 ### Scatter and Pattern brushes along a path (3.128.0)
 

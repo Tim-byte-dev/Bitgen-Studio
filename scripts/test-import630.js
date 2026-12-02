@@ -38,9 +38,9 @@ check("…an upper floor's room stands on its elevation; a wall on no room = a f
 check("…a 3D-model piece / a roof are named as not carried", I.fromHouse({ items: [{ type: "model", model: "sc_x.obj", x: 0, y: 0 }], roof: { type: "gable" } }).notes.length >= 1);
 
 /* the House builder is gone */
-const IH = read("static/index.html"), SC = read("ext/solidcraftdock/scdock.js"), SH = read("ext/solidcraftdock/dock.html"), DK = read("ext/pushpulldock/ppdock.js"), FR = read("ext/pushpulldock/ppframe.js"), EJ = JSON.parse(read("ext/pushpulldock/ext.json")), TL = read("ext/pushpulldock/pparchtools.js");
+const IH = read("static/index.html"), DK = read("ext/pushpulldock/ppdock.js"), FR = read("ext/pushpulldock/ppframe.js"), EJ = JSON.parse(read("ext/pushpulldock/ext.json")), TL = read("ext/pushpulldock/pparchtools.js");
 check("the House builder is gone: no static/housebuilder.js, no script tag (housegeo.js stays - the furniture, lib/house.js)", !fs.existsSync(path.join(R0, "static", "housebuilder.js")) && !/housebuilder\.js/.test(IH.replace(/<!--[\s\S]*?-->/g, "")) && /\/static\/housegeo\.js/.test(IH));
-check("nothing sends to it: the Sketcher's Send menu, SolidCraft's 📏 Send to Sketcher (into the Sketcher as a group)", !/toHouse|H3House/.test(DK) && !/H3House/.test(SC) && /id="scToSketcher"/.test(SH) && /function toSketcher/.test(SC) && /H3PushPull\.importModel\(saved\)/.test(SC));
+check("nothing sends to it: the Sketcher's Send menu (3.131.0: SolidCraft's 📏 Send to Sketcher went with its docker)", !/toHouse|H3House/.test(DK) && /importModel/.test(DK + FR));
 check("☰ File ▸ 🏠 A house from the House builder… (GET /api/house, ppimport.js, saved as a Sketcher model); 🧍 People in 🛋 Furniture", /A house from the House builder/.test(FR) && /PPImport\.fromHouse/.test(FR) && EJ.scripts.includes("ppimport.js") && /"People"/.test(TL) && /data-pose|dataset\.pose/.test(TL));
 check("the 🧪 checklist has no House builder items left", !/"g524"|"g528"|"g529"|"hs_size"|"house_light"|"house_tex"/.test(read("lib/testPlan.json")));
 check("server.js untouched by this release", !/ppimport|housebuilder|toSketcher/.test(read("misc/server.js")));

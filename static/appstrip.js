@@ -1,7 +1,7 @@
 /* static/appstrip.js — THE APP STRIP ON THE MENU BAR (2.817.0), window.H3AppStrip.
  *
  * Tim (verbatim): "put the button for this on the top menu-strip as icon only, not in the statusbar, add a separator
- * before and after this group of buttons (editor,mail,spreadsheet,slides) then add (solidcraft and sketcher buttons)
+ * before and after this group of buttons (editor,mail,spreadsheet,slides) then add (solidcraft and sketcher buttons) - 3.131.0: the SolidCraft docker removed for now, its button with it
  * these are more like mini apps so they can be separated from the statusbar docker" + "there aren't many users yet, so a
  * good time for the change. and lets go with your suggestions".
  *
@@ -15,7 +15,7 @@
   "use strict";
   // [button id, icon, name] in order; group 1 = the office-style apps, group 2 = the 3D apps
   const APPS = [["tIE", "🖼", "Image editor"], ["tX_maildock", "✉", "Mail"], ["tX_sheetdock", "▦", "Spreadsheet"], ["tX_slidesdock", "🎞", "Slides"], ["tX_dbdock", "🗄", "Database"], ["tX_webdock", "🌐", "Web editor"], ["tX_acctdock", "📒", "Accounts"]];
-  const MINI = [["tX_solidcraftdock", "📐", "SolidCraft"], ["tX_pushpulldock", "📏", "Sketcher"], ["tX_chasedock", "🚓", "Police Chase"], ["tX_lifedock", "🎓", "Life Choices"]];   // 2.935.0: the game; 2.944.0: + 🎓 Life Choices
+  const MINI = [["tX_pushpulldock", "📏", "Sketcher"], ["tX_chasedock", "🚓", "Police Chase"], ["tX_lifedock", "🎓", "Life Choices"]];   // 2.935.0: the game; 2.944.0: + 🎓 Life Choices
   let strip = null;
   function build() {
     const mb = document.getElementById("menubar"); if (!mb) return null;

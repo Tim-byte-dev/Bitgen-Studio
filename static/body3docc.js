@@ -89,6 +89,11 @@
           else if (op.mode === "cut") body = body.cut(s);
           else if (op.mode === "intersect") body = body.intersect(s);
         } else if (!body) continue;
+        else if (op.op === "combine") {                   // 3.131.0: another body moved into this one's space, then the boolean
+          let t = buildWith(R, op.job).body; if (!t) throw new Error("the other body did not build");
+          for (const st of op.steps || []) t = st[0] === "t" ? t.translate([+st[1][0] || 0, +st[1][1] || 0, +st[1][2] || 0]) : t.rotate(+st[2] || 0, [0, 0, 0], st[1] === "x" ? [1, 0, 0] : st[1] === "y" ? [0, 1, 0] : [0, 0, 1]);
+          body = op.mode === "cut" ? body.cut(t) : op.mode === "intersect" ? body.intersect(t) : body.fuse(t);
+        }
         else if (op.op === "fillet") body = body.fillet(op.radius, edgeFinder(op.edges, body));
         else if (op.op === "chamfer") body = body.chamfer(op.dist, edgeFinder(op.edges, body));
         else if (op.op === "split") {

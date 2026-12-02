@@ -41,7 +41,7 @@
   const UNITS = { mm: 1, cm: 10, m: 1000, in: 25.4, px: 1, deg: Math.PI / 180, rad: 1 };
   const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs,
     min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
-  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell"];
+  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine"];   // 3.131.0: + combine (bodies of a 3D layer)
   const MODES = ["new", "join", "cut", "intersect"];
   const EDGE_SETS = ["all", "top", "bottom", "vertical", "horizontal"];
   const bad = (m) => { const e = new Error(m); e.bad = true; return e; };
@@ -185,6 +185,9 @@
     if (t === "chamfer") Object.assign(o, { dist: o.dist == null ? "2" : String(o.dist), edges: EDGE_SETS.includes(o.edges) ? o.edges : "all" });
     if (t === "split") Object.assign(o, { plane: ["XY", "XZ", "YZ"].includes(o.plane) ? o.plane : "XY", offset: o.offset == null ? "0" : String(o.offset), keep: o.keep === "neg" ? "neg" : "pos" });
     if (t === "shell") Object.assign(o, { thick: o.thick == null ? "2" : String(o.thick), face: ["top", "bottom", "none"].includes(o.face) ? o.face : "top" });
+    // 3.131.0: COMBINE (Fusion's Combine) - another body of the 3D layer (a copy: its params / features / snap) joined / cut /
+    // intersected; steps = the move from its place into this body's own space ([["t", [x, y, z]] | ["r", "x"|"y"|"z", deg]])
+    if (t === "combine") Object.assign(o, { mode: ["join", "cut", "intersect"].includes(o.mode) ? o.mode : "join", tool: o.tool || { params: [], features: [] }, steps: Array.isArray(o.steps) ? o.steps : [] });
     return o;
   }
   function newBody(o) {
@@ -219,6 +222,11 @@
           if (f.type === "chamfer") { const d = val(f.dist, values, "distance"); if (d <= 0) throw bad("the distance must be more than 0"); ops.push({ op: "chamfer", id: f.id, dist: d, edges: f.edges }); }
           if (f.type === "split") ops.push({ op: "split", id: f.id, plane: f.plane, offset: val(f.offset, values, "offset"), keep: f.keep });
           if (f.type === "shell") { const t = val(f.thick, values, "thickness"); if (t <= 0) throw bad("the thickness must be more than 0"); ops.push({ op: "shell", id: f.id, thick: t, face: f.face }); }
+          if (f.type === "combine") {
+            const tool = f.tool, sub = plan(tool, (id) => sketchOf(id) || (tool.snap && tool.snap[id]) || null, K);
+            if (!sub.job.ops.length) throw bad("the other body has nothing to build" + (sub.errors.length ? " (" + sub.errors.map((x) => x.msg).join("; ") + ")" : ""));
+            ops.push({ op: "combine", id: f.id, mode: f.mode, job: sub.job, steps: f.steps });
+          }
         }
       } catch (e) { errors.push({ id: f.id, msg: f.name + ": " + e.message }); }
     }
@@ -283,11 +291,11 @@
     const opt = o || {}, k = opt.scale == null ? 0.01 : opt.scale, chunks = [], nodes = [], meshes = [], materials = [], views = [], accs = [];
     let off = 0;
     parts.filter((pt) => pt && pt.mesh && pt.mesh.triangles && pt.mesh.triangles.length).forEach((pt, pi) => {
-      const V = pt.mesh.vertices, T = pt.mesh.triangles, n = T.length, P0 = pt.pos || [0, 0, 0];
+      const V = pt.mesh.vertices, T = pt.mesh.triangles, n = T.length, xf = xfOf(pt);
       const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = new Uint32Array(n);
       const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
       for (let t = 0; t < n; t += 3) {
-        const P = [T[t], T[t + 1], T[t + 2]].map((i) => [(V[i * 3] + (+P0[0] || 0)) * k, (V[i * 3 + 1] + (+P0[1] || 0)) * k, (V[i * 3 + 2] + (+P0[2] || 0)) * k]);
+        const P = [T[t], T[t + 1], T[t + 2]].map((i) => xf(V[i * 3], V[i * 3 + 1], V[i * 3 + 2]).map((v) => v * k));
         const u = [P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]], v = [P[2][0] - P[0][0], P[2][1] - P[0][1], P[2][2] - P[0][2]];
         const N = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...N) || 1;
         for (let j = 0; j < 3; j++) { for (let q = 0; q < 3; q++) { pos[(t + j) * 3 + q] = P[j][q]; nor[(t + j) * 3 + q] = N[q] / l; mn[q] = Math.min(mn[q], P[j][q]); mx[q] = Math.max(mx[q], P[j][q]); } idx[t + j] = t + j; }
@@ -317,8 +325,8 @@
     let nv = 0, nt = 0; for (const it of items) if (it && it.mesh) { nv += it.mesh.vertices.length; nt += it.mesh.triangles.length; }
     const V = new Float32Array(nv), T = new Uint32Array(nt); let vo = 0, to = 0;
     for (const it of items) {
-      if (!it || !it.mesh) continue; const m = it.mesh, p = it.pos || [0, 0, 0], base = vo / 3;
-      for (let i = 0; i < m.vertices.length; i += 3) { V[vo + i] = m.vertices[i] + (+p[0] || 0); V[vo + i + 1] = m.vertices[i + 1] + (+p[1] || 0); V[vo + i + 2] = m.vertices[i + 2] + (+p[2] || 0); }
+      if (!it || !it.mesh) continue; const m = it.mesh, xf = xfOf(it), base = vo / 3;
+      for (let i = 0; i < m.vertices.length; i += 3) { const w = xf(m.vertices[i], m.vertices[i + 1], m.vertices[i + 2]); V[vo + i] = w[0]; V[vo + i + 1] = w[1]; V[vo + i + 2] = w[2]; }
       for (let i = 0; i < m.triangles.length; i++) T[to + i] = m.triangles[i] + base;
       vo += m.vertices.length; to += m.triangles.length;
     }
@@ -327,6 +335,19 @@
 
   /* ================================ drawing it (three.js) ================================ */
   let R = null;
+  /** 3.131.0: a body's own turn in a 3D layer: rot = [x, y, z] degrees (the view's order: X then Y then Z, as three.js "XYZ")
+   *  round piv; then moved by pos -> (x, y, z) => the scene point */
+  function eulerM(r) {
+    const d = (v) => ((+v || 0) * Math.PI) / 180, a = d(r && r[0]), b = d(r && r[1]), c = d(r && r[2]);
+    const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cc = Math.cos(c), sc = Math.sin(c);
+    return [[cb * cc, -cb * sc, sb], [ca * sc + sa * sb * cc, ca * cc - sa * sb * sc, -sa * cb], [sa * sc - ca * sb * cc, sa * cc + ca * sb * sc, ca * cb]];
+  }
+  function xfOf(it) {
+    const P = (it && it.pos) || [0, 0, 0], C = (it && it.piv) || [0, 0, 0], r = it && it.rot, turned = !!(r && (+r[0] || +r[1] || +r[2])), M = turned ? eulerM(r) : null;
+    const px = +P[0] || 0, py = +P[1] || 0, pz = +P[2] || 0, cx = +C[0] || 0, cy = +C[1] || 0, cz = +C[2] || 0;
+    if (!M) return (x, y, z) => [x + px, y + py, z + pz];
+    return (x, y, z) => { const a = x - cx, b = y - cy, c = z - cz; return [M[0][0] * a + M[0][1] * b + M[0][2] * c + cx + px, M[1][0] * a + M[1][1] * b + M[1][2] * c + cy + py, M[2][0] * a + M[2][1] * b + M[2][2] * c + cz + pz]; };
+  }
   function render(T, m, o) {
     const w = Math.max(1, Math.round(o.w)), h = Math.max(1, Math.round(o.h));
     if (!R) { R = new T.WebGLRenderer({ canvas: root.document.createElement("canvas"), alpha: true, antialias: true, preserveDrawingBuffer: true, premultipliedAlpha: false }); R.setClearColor(0x000000, 0); }
@@ -346,8 +367,12 @@
         const eg = new T.BufferGeometry(); eg.setAttribute("position", new T.Float32BufferAttribute(Array.from(it.edgeLines || mm.edgeLines || featureEdges(mm, 30)), 3));
         const em = new T.LineBasicMaterial({ color: new T.Color(it.edgeColor || "#1b2733") }); sub.add(new T.LineSegments(eg, em)); trash.push(eg, em);
       }
-      const p = it.pos || [0, 0, 0]; sub.position.set(+p[0] || 0, +p[1] || 0, +p[2] || 0);
-      grp.add(sub);
+      // 3.131.0: turned round its pivot: outer at pos + piv, turned; the mesh inside moved by -piv
+      const p = it.pos || [0, 0, 0], c = it.piv || [0, 0, 0], r = it.rot || [0, 0, 0], outer = new T.Group(), d2r = Math.PI / 180;
+      sub.position.set(-(+c[0] || 0), -(+c[1] || 0), -(+c[2] || 0));
+      outer.position.set((+p[0] || 0) + (+c[0] || 0), (+p[1] || 0) + (+c[1] || 0), (+p[2] || 0) + (+c[2] || 0));
+      outer.rotation.order = "XYZ"; outer.rotation.set((+r[0] || 0) * d2r, (+r[1] || 0) * d2r, (+r[2] || 0) * d2r);
+      outer.add(sub); grp.add(outer);
     }
     const v = o.view || {}, rad = (d) => (d || 0) * Math.PI / 180;
     grp.rotation.order = "XYZ"; grp.rotation.set(rad(v.pitch), rad(v.yaw), rad(v.roll));
@@ -373,7 +398,8 @@
   function setEngine(e) { ENGINE = e === "blender" ? "blender" : "occ"; return fetch("/api/body3d/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ engine: ENGINE }) }).then((r) => r.json()).catch(() => ({ engine: ENGINE })); }
   function build(job, eng) {
     const t0 = Date.now();
-    return (eng ? Promise.resolve(eng) : engine()).then((e) => {
+    return (eng ? Promise.resolve(eng) : engine()).then((e0) => { let e = e0;
+      if (e === "blender" && (job.ops || []).some((o) => o.op === "combine")) e = "occ";   // 3.131.0: Combine is built by OpenCascade
       if (e === "blender") {
         return fetch("/api/body3d/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job) })
           .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "Blender: " + r.status); return j; }))
@@ -385,7 +411,7 @@
   }
 
   const Body3D = { TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan,
-    meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, hexRGB, render, engine, setEngine, build };
+    meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;
 })(typeof window !== "undefined" ? window : globalThis);

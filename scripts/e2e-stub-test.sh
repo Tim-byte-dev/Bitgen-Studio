@@ -12281,20 +12281,12 @@ H3_URL=http://127.0.0.1:8311/ node scripts/test-ui576-ui.js > /tmp/ui576.log 2>&
 # ---- 2.577.0 the user's own pose sheets: gone in 2.870.0 (the H3 Character Sheet Designer makes the sheet)
 
 # ---- 2.578.0 (the 📐 SolidCraft docker: SolidCraft's browser build as an add-on + the bridge)
-node scripts/test-solidcraft578.js > /tmp/sc578.log 2>&1 \
-  && ok "2.578.0 units (the add-on: a web zip checked / unpacked / swapped, GitHub's newest release, offline fallback, no climbing paths; the project's solidcraft folder; SolidCraft's camera convention + the fitted frame; routes + docker wiring)" \
-  || { bad "2.578.0 units"; grep -a "^FAIL" -A2 /tmp/sc578.log | head -14; }
-H3_URL=http://127.0.0.1:8311/ node scripts/test-ui578-ui.js > /tmp/ui578.log 2>&1 \
-  && ok "2.578.0 browser test: SolidCraft in its docker (installed from a release zip), commands through the bridge, → image editor (view + Shift render), View presets + Named Views, Save to project + SolidCraft's Save synced, STEP export, → timeline (and again = updated), sketch layer → SolidCraft, Designs - or SKIP without playwright / a web zip" \
-  || { bad "2.578.0 browser test"; grep -a "FAIL\\|Error" -A2 /tmp/ui578.log | head -14; }
+echo "  (3.131.0: test-solidcraft578.js parked with the SolidCraft docker - scripts/parked-solidcraft/README.md)"
+echo "  (3.131.0: test-ui578-ui.js parked with the SolidCraft docker - scripts/parked-solidcraft/README.md)"
 
 # ---- 2.579.0 (SolidCraft sends: House / Blender / Unreal; the docker only when installed; model delete; Settings ▸ Dockers)
-node scripts/test-send579.js > /tmp/sd579.log 2>&1 \
-  && ok "2.579.0 units (model delete from the disk: sidecars, model_info, no other model; dockers defaults + reset wiring; Blender send args + script; Unreal Y-up cm + import_mesh 1.4.0; House 3D model items: load / normalize / build; the docker's visibility + Add-ons zip)" \
-  || { bad "2.579.0 units"; grep -a "^FAIL" -A2 /tmp/sd579.log | head -14; }
-H3_URL=http://127.0.0.1:8311/ node scripts/test-ui579-ui.js > /tmp/ui579.log 2>&1 \
-  && ok "2.579.0 browser test: 🗑 a model from the model manager and the disk; SolidCraft docker hidden when not installed; Settings ▸ Dockers lists every docker incl. a new extension, ↺ Reset timeline / the extension / gallery / Basic Settings; Blender's script (headless) - or SKIP without playwright" \
-  || { bad "2.579.0 browser test"; grep -a "FAIL\\|Error" -A2 /tmp/ui579.log | head -14; }
+echo "  (3.131.0: test-send579.js parked with the SolidCraft docker - scripts/parked-solidcraft/README.md)"
+echo "  (3.131.0: test-ui579-ui.js parked with the SolidCraft docker - scripts/parked-solidcraft/README.md)"
 
 # ---- 2.580.0 (the Model manager's 📁 Model paths tab: extra_model_paths.yaml groups + ⟳ Restart ComfyUI)
 node scripts/test-extrapaths580.js > /tmp/xp580.log 2>&1 \
@@ -12311,15 +12303,11 @@ node scripts/test-civitaimedia581.js > /tmp/cm581.log 2>&1 \
 node scripts/test-lorawords581.js > /tmp/lw581.log 2>&1 \
   && ok "2.581.0 units (the selected LoRAs' keywords: matched by path / name / stem, 5 each, the LLM's rule, missing ones added as whole words; Enhance + chat wiring)" \
   || { bad "2.581.0 LoRA keyword units"; grep -a "^FAIL" -A2 /tmp/lw581.log | head -14; }
-node scripts/test-cadgen581.js > /tmp/cg581.log 2>&1 \
-  && ok "2.581.0 units (✨ Generate: the LLM's code repaired with its error, cadrille -> the LLM on a model failure (Auto), a picture described first, the files, the add-on, the docker's replay + volume check)" \
-  || { bad "2.581.0 CAD generate units"; grep -a "^FAIL" -A2 /tmp/cg581.log | head -14; }
+echo "  (3.131.0: test-cadgen581.js parked with the SolidCraft docker - scripts/parked-solidcraft/README.md)"
 "${CADGEN_PY:-python3}" scripts/test-cadworker581.py > /tmp/cw581.log 2>&1 \
   && ok "2.581.0 cad_worker.py (the code check, the plan; with CadQuery (CADGEN_PY): boxes, sketches with arcs, holes, cut-through-all, spheres, fillets, chamfers recorded as SolidCraft commands, revolve / shell named)" \
   || { bad "2.581.0 cad_worker.py"; grep -a "^FAIL" -A2 /tmp/cw581.log | head -14; }
-H3_URL=http://127.0.0.1:8311/ node scripts/test-ui581-ui.js > /tmp/ui581.log 2>&1 \
-  && ok "2.581.0 browser test: a video thumbnail / examples / viewer; ✨ Enhance + chat told the picked LoRA's keywords, the missing one added; ✨ Generate (stub LLM, broken code repaired) -> SolidCraft features with CadQuery's volume, a revolve as one solid, a just-written STEP opened (dropped) - or SKIP / NOTE without playwright / SolidCraft zip / CadQuery (CADGEN_VENV)" \
-  || { bad "2.581.0 browser test"; grep -a "FAIL\\|Error" -A2 /tmp/ui581.log | head -14; }
+echo "  (3.131.0: test-ui581-ui.js parked with the SolidCraft docker - scripts/parked-solidcraft/README.md)"
 
 # ---- 2.582.0 (Fibo 2.0 in the edit tools: the styles, ✨ Edit, <image_n>, Settings ▸ Add-ons ▸ Fibo 2.0; README links)
 node scripts/test-fibo582.js > /tmp/fb582.log 2>&1 \

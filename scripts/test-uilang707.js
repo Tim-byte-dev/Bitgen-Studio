@@ -18,7 +18,7 @@ check("the editors' dockers are no longer left out (image editor, timeline, Sket
   !/imageeditdock|timelinedock|pushpulldock|solidcraftdock/.test(U.SKIP) && ["#hlpBody .hlpc", "code", "textarea", "[data-noi18n]"].every((x) => U.SKIP.includes(x)));
 const files = Y.allFiles().map((f) => path.relative(ROOT, f).replace(/\\/g, "/"));
 check("ui-dynamic reads all the app's code: every docker's ext/<id>/*.js and static/*.js (not the translation layer itself)",
-  ["ext/imageeditdock/pcui.js", "ext/timelinedock/canvas.js", "ext/pushpulldock/pparch.js", "ext/solidcraftdock/scdock.js", "ext/videodock/storyboard.js", "static/modelmgr.js"].every((f) => files.includes(f)) && !files.includes("static/uilang.js"), files.length);
+  ["ext/imageeditdock/pcui.js", "ext/timelinedock/canvas.js", "ext/pushpulldock/pparch.js", "ext/videodock/storyboard.js", "static/modelmgr.js"].every((f) => files.includes(f)) && !files.includes("static/uilang.js"), files.length);
 if (!Y.hasParser) console.log("SKIP: the extractor checks (no TypeScript compiler here - a developer tool; dynamic.json is checked below)");
 else {
   const sample = `const TOOLS = [{ id: "lasso", label: "Lasso Tool", tip: "Draw a free selection" }, { id: "x", name: "KSampler_x" }];
@@ -36,7 +36,7 @@ check("ui-strings leaves out readouts (sizes, levels, dates, colour codes) and w
 const dyn = JSON.parse(rd("static/i18n/ui/dynamic.json"));
 const from = (d) => dyn.strings.filter((x) => x.src.startsWith("ext/" + d + "/")).length + dyn.patterns.filter((x) => x.src.startsWith("ext/" + d + "/")).length;
 check("dynamic.json covers all the code (scope all) - each editor's words are in it (image editor 500+, timeline 400+, Sketcher 100+, SolidCraft 10+)",
-  dyn.scope === "all" && from("imageeditdock") > 500 && from("timelinedock") > 400 && from("pushpulldock") > 100 && from("solidcraftdock") > 10, { ie: from("imageeditdock"), tl: from("timelinedock"), pp: from("pushpulldock"), sc: from("solidcraftdock") });
+  dyn.scope === "all" && from("imageeditdock") > 500 && from("timelinedock") > 400 && from("pushpulldock") > 100, { ie: from("imageeditdock"), tl: from("timelinedock"), pp: from("pushpulldock") });   // 3.131.0: the SolidCraft docker removed for now
 const S = JSON.parse(rd("static/i18n/ui/strings.json"));
 check("strings.json: the dockers collected from the running app too (5000+; the image editor's tool panel, the timeline's, the Sketcher's)",
   S.strings.length > 5000 && ["#ieKx", "#tl", "#pp"].every((w) => S.strings.some((x) => x.where.some((y) => y.includes(w)))));
