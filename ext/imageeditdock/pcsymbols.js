@@ -60,6 +60,7 @@
   /** the looks an object style keeps, read from a layer */
   function propsOf(L) {
     if (L.type === "shape" && L.shape && Array.isArray(L.shape.appear) && L.shape.appear.length) { const p = propsOf(Object.assign({}, L, { shape: Object.assign({}, L.shape, { appear: null }) })); p.appear = clone(L.shape.appear); return p; }   // 3.116.0: a graphic style keeps the whole appearance (pcappear.js)
+    if (L.type === "text" && L.text && Array.isArray(L.text.appear) && L.text.appear.length) { const p = propsOf(Object.assign({}, L, { text: Object.assign({}, L.text, { appear: null }) })); p.appear = clone(L.text.appear); return p; }   // 3.117.0: a type style keeps the type's appearance too
     if (L.type === "text" && L.text) { const t = L.text; return { kind: "text", font: t.font, size: t.size, color: t.color, weight: t.weight || 400, italic: !!t.italic, opacity: L.opacity == null ? 1 : L.opacity }; }
     if (L.type === "shape" && L.shape) { const s = L.shape; return { kind: "shape", fill: s.fill, fillOn: s.fillOn !== false, stroke: s.stroke, strokeOn: !!s.strokeOn, strokeW: s.strokeW || 0, dash: !!s.dash, opacity: L.opacity == null ? 1 : L.opacity }; }
     return null;
@@ -67,6 +68,7 @@
   /** a style's looks put on a layer (only what fits it: a type style on type, a shape style on shapes) -> true if changed */
   function applyProps(L, p) {
     if (!p) return false;
+    if (p.kind === "text" && L.type === "text" && L.text) L.text = Object.assign({}, L.text, { appear: Array.isArray(p.appear) ? clone(p.appear) : null });   // 3.117.0
     if (p.kind === "text" && L.type === "text" && L.text) { L.text = Object.assign({}, L.text, { font: p.font, size: p.size, color: p.color, weight: p.weight, italic: p.italic }); L.opacity = p.opacity; return true; }
     if (p.kind === "shape" && L.type === "shape" && L.shape) L.shape = Object.assign({}, L.shape, { appear: Array.isArray(p.appear) ? clone(p.appear) : null });   // 3.116.0: the style's appearance (none = the plain look)
     if (p.kind === "shape" && L.type === "shape" && L.shape) { const s = Object.assign({}, L.shape, { fill: p.fill, fillOn: p.fillOn, stroke: p.stroke, strokeOn: p.strokeOn, strokeW: p.strokeW, dash: p.dash }); if (p.fillOn) { delete s.fillGrad; delete s.meshFill; delete s.spot; } L.shape = s; L.opacity = p.opacity; return true; }

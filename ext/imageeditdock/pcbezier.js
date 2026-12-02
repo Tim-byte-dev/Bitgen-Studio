@@ -347,6 +347,7 @@
     return { fill: { subs: closed }, closedStroke: { subs: closed }, open: lines, heads, w, L };
   }
   function svgLine(s) {
+    if (s && s.appear && root.PCAppear && root.PCAppear.extra && root.PCAppear.extra(s) && root.PCAppear.svgShape) return root.PCAppear.svgShape(s);   // 3.117.0: the line's appearance stack (pcappear.js)
     const P = parts(s), L = P.L, w = P.w, out = [];
     const fillOn = s.fillOn !== false && P.fill.subs.length;
     const dash = dashOf(L, w);

@@ -220,6 +220,7 @@
     p.layers.forEach((L, li) => {
       out.push(`<g id="layer${li + 1}" inkscape:groupmode="layer" inkscape:label="${xesc(L.name)}">`);
       for (const it of L.items) {
+        if (it.svg) { out.push(it.svg); continue; }   // 3.117.0: an appearance stack as SVG of its own (pcappear.js)
         if (it.t === "vec") {
           for (const v of it.items) {
             const op = v.alpha < 1 ? (v.t === "fill" ? ` fill-opacity="${r3(v.alpha)}"` : ` stroke-opacity="${r3(v.alpha)}"`) : "";
@@ -526,6 +527,7 @@
       const info = leaves.map((L) => {
         let kind = "raster";
         if (L.master != null && E.pages && E.pages.masterOut) kind = "master";   // 2.800.0: its master's own layers
+        else if (L.type === "text" && L.text && root.PCAppear && root.PCAppear.textExtra && root.PCAppear.textExtra(L.text)) kind = "raster";   // 3.117.0: type with an appearance stack = a picture
         else if (L.type === "text" && isText(L) && (o.anyText || !PP().winAnsi || PP().winAnsi(L.text.str))) kind = "text";
         else if (vectorOf(L, W, H)) kind = "vector";
         const path = []; let p = L.parent; for (let g = 0; p != null && g < 50; g++) { const G = layers.find((x) => x.id === p); if (!G) break; path.unshift(G.name); p = G.parent; }
@@ -568,6 +570,7 @@
           const img = { t: "img", png: await pngOf(cut), x: b.x - ex.l, y: b.y - ex.t, w: cw, h: chh };
           if (o.cmyk) Object.assign(img, { rgba: cg.getImageData(0, 0, cw, chh).data, iw: cw, ih: chh });   // for a CMYK picture
           items.push(img);
+          if (g.ids.length === 1 && root.PCAppear && root.PCAppear.svgFor) { const AL = layers.find((x) => x.id === g.ids[0]); if (AL && !AL.mask && !AL.vmask && !AL.styles && !AL.transp && (AL.blend || "normal") === "normal") { const sv = root.PCAppear.svgFor(AL); if (sv) img.svg = sv; } }   // 3.117.0: a stack with effects - vector in the SVG (the PDF keeps the picture)
         }
         out.layers.push({ name: g.name, items });
       }

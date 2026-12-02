@@ -171,11 +171,25 @@
     };
     for (const p of P) {
       const cs = p.cuts.filter((s) => s > 0.5 && s < p.len - 0.5).sort((x, y) => x - y).filter((s, i, A) => !i || s - A[i - 1] > 0.5);
-      const f = (s) => s / p.len, push = (s0, s1) => { const L0 = s1 >= s0 ? s1 - s0 : p.len - s0 + s1; out.push({ id: p.q.id, sub: p.q.sub, a: f(s0), b: f(s1), mid: f((s0 + L0 / 2) % p.len), pts: sub(p, s0, s1) }); };
+      const f = (s) => s / p.len, push = (s0, s1) => { const L0 = s1 >= s0 ? s1 - s0 : p.len - s0 + s1; out.push({ id: p.q.id, sub: p.q.sub, a: f(s0), b: f(s1), mid: f((s0 + L0 / 2) % p.len), pts: sub(p, s0, s1), closed: !!p.q.closed }); };
       if (p.q.closed) { if (cs.length < 2) push(0, p.len); else for (let i = 0; i < cs.length; i++) push(cs[i], cs[(i + 1) % cs.length]); }
       else { const b = [0].concat(cs, [p.len]); for (let i = 0; i + 1 < b.length; i++) push(b[i], b[i + 1]); }
     }
     return out;
+  }
+  /** 3.117.0: a width profile [{t, w}] (0..1 along the whole part) cut to the piece a..b and spread over it again */
+  function profileOf(vw, a, b, widthAt) {
+    if (!Array.isArray(vw) || vw.length < 2 || !widthAt) return vw;
+    if (a > b) { const w = widthAt(vw, (a + b + 1) / 2 % 1); return [{ t: 0, w }, { t: 1, w }]; }   // over a closed outline's start: its middle width
+    const span = Math.max(1e-6, b - a), r4 = (v) => Math.round(v * 1e4) / 1e4;
+    return [{ t: 0, w: r4(widthAt(vw, a)) }].concat(vw.filter((v) => v.t > a + 1e-6 && v.t < b - 1e-6).sort((x, y) => x.t - y.t).map((v) => ({ t: r4((v.t - a) / span), w: v.w })), [{ t: 1, w: r4(widthAt(vw, b)) }]);
+  }
+  /** 3.117.0: a VECTOR LINE's edge as a vector line of its own: arrowheads only where the edge reaches the line's own ends,
+   *  its width profile cut to the edge (anchor = PCPath.anchor) */
+  function pieceShape(s, e, col, w, anchor, widthAt) {
+    const L0 = s.line || {}, ln = Object.assign({}, L0, { start: !e.closed && e.a < 1e-6 ? L0.start : "none", end: !e.closed && e.b > 1 - 1e-6 ? L0.end : "none" });
+    if (Array.isArray(L0.vw)) ln.vw = profileOf(L0.vw, e.a, e.b, widthAt);
+    return Object.assign({}, s, { appear: null, kind: "path", path: { subs: [{ closed: false, op: "add", pts: e.pts.map(([x, y]) => anchor(x, y)) }] }, fillOn: false, strokeOn: true, stroke: col, strokeW: w, line: ln });
   }
   /** is the point t (0..1 along an outline) on the piece? (a > b = it runs over the start) */
   const onPiece = (e, t) => (e.a <= e.b ? t >= e.a - 1e-9 && t <= e.b + 1e-9 : t >= e.a - 1e-9 || t <= e.b + 1e-9);
@@ -299,6 +313,11 @@
       g.clearRect(0, 0, c.width, c.height);
       if (s.fillOn !== false && s.kind !== "line" && !s.line) D.drawShape(g, Object.assign({}, s, { strokeOn: false }));
       const line = (e, w, col, cap) => { g.save(); g.lineWidth = w; g.strokeStyle = col; g.lineJoin = "round"; g.lineCap = cap; if (cap === "round" && s.dash && g.setLineDash) g.setLineDash([w * 3, w * 2]); g.beginPath(); e.pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke(); g.restore(); };
+      if (s.line && Q.anchor) {   // 3.117.0: a vector line keeps its arrowheads (on its own ends) and its width profile
+        const VL = root.PCVarLine, wa = VL && VL.widthAt;
+        for (const [e, i] of mine) { const o = C.looks.has(i) ? looks[C.looks.get(i)] : null, col = o ? o.c : own.c, w = o ? +o.w || own.w || 2 : own.w; if (col && w > 0) D.drawShape(g, pieceShape(s, e, col, w, Q.anchor, wa)); }
+        return;
+      }
       for (const [e, i] of mine) if (!C.looks.has(i) && own.w > 0) line(e, own.w, own.c, "round");
       for (const [e, i] of mine) { if (!C.looks.has(i)) continue; const o = looks[C.looks.get(i)]; if (o.c) line(e, +o.w || own.w || 2, o.c, "butt"); }
     };
@@ -471,7 +490,7 @@
             const o = C.looks.has(i) ? F.lpaint.edges[C.looks.get(i)] : null, w = o ? +o.w || own.w || 2 : own.w, col = o ? o.c : own.c;
             if (!col || !(w > 0)) return;
             const X = E.makeLayer(`${L.name} edge ${parts.length + 1}`, S.w, S.h, "shape");
-            X.shape = Object.assign({}, D.SHAPE_DEFAULT, { kind: "path", path: { subs: [Q.fromPolygon(e.pts, false, 0.3, 35)] }, fillOn: false, strokeOn: true, stroke: col, strokeW: w, fill: col });
+            X.shape = L.shape.line && Q.anchor ? pieceShape(L.shape, e, col, w, Q.anchor, root.PCVarLine && root.PCVarLine.widthAt) : Object.assign({}, D.SHAPE_DEFAULT, { kind: "path", path: { subs: [Q.fromPolygon(e.pts, false, 0.3, 35)] }, fillOn: false, strokeOn: true, stroke: col, strokeW: w, fill: col });
             Q.syncShape(X.shape); X.parent = L.parent; D.rasterize(X); parts.push(X);
           });
           const i = S.layers.indexOf(L);
@@ -561,7 +580,7 @@
   /** 3.115.0 pcdoc.rasterize: a shape in a Live Paint group whose edges have their own look is drawn edge by edge */
   function member(g, L, c) { for (const E of eds) if (E.livePaintMember && (E.S.layers.includes(L) || (pending && pending.layers.includes(L)))) return E.livePaintMember(g, L, c); }
 
-  const api = { GAPS, nearestOf, regionsFrom, regionAtPx, growSeed, owners, hasGrad, paintRGBA, grownMask, anchors, transfer, edgesOf, onPiece, edgeLooks, keyOf, draw, member, install };
+  const api = { GAPS, nearestOf, regionsFrom, regionAtPx, growSeed, owners, hasGrad, paintRGBA, grownMask, anchors, transfer, edgesOf, onPiece, edgeLooks, profileOf, pieceShape, keyOf, draw, member, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCLivePaint = api;
 })(typeof window !== "undefined" ? window : globalThis);

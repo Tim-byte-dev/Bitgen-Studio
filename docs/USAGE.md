@@ -10747,7 +10747,8 @@ the dialog says why and nothing is added.
   background colour at the **∠** angle, across the region.
 - **Edges** (3.115.0): each outline is cut into **edges** where it crosses (or touches) another one. Point at an outline
   and the edge under the pointer lights up orange. **Click** gives that edge alone the foreground colour, **Alt-click**
-  hides it, **Shift-click** gives it back its shape's own outline. **Paint** on the bar picks what the bucket paints:
+  hides it, **Shift-click** gives it back its shape's own outline. A line with arrowheads or a width profile keeps them
+  (3.117.0): the heads stay on its own ends and each edge keeps its part of the profile. **Paint** on the bar picks what the bucket paints:
   fills and edges, fills only or edges only.
 - **Moving a line through a filled area** (3.115.0): each area keeps the colour of the area it mostly came from, so
   colours don't jump across. An area split in two keeps its colour on both halves. When an opened gap merges two areas
@@ -10777,7 +10778,14 @@ shape's own, the same as on the property bar.
 - **◆ Save as style** keeps the whole stack as a graphic style in **Window ▸ Symbols & Styles**. **Apply** puts the same
   stack on other shapes, and **⟳ Redefine** changes every shape that has the style.
 - **Export:** in a print-ready PDF, a plain stack (fills, outlines, opacity, grown fills) stays as vectors. A stack with
-  a blend, shift, blur, shrunk fill or moved outline is placed as a picture of the shape.
+  a blend, shift, blur, shrunk fill or moved outline is placed as a picture of the shape in the PDF, but stays **vector
+  in the SVG** (3.117.0): masks for the moved outlines and shrunk fills, blur filters, blend modes and gradients. A
+  vector line's SVG (its outline pen, arrowheads) carries its stack too.
+- **A grown gradient fill** (3.117.0) keeps its gradient out to its new edge.
+- **Type layers** (3.117.0) have a stack too: pick a type layer and the panel shows **Type (as it is)**. ＋ Outline puts
+  an outline round every letter, ＋ Fill a colour or gradient over them; Offset grows or shrinks them and moves an
+  outline away from the letters' edge; Shift and Blur make shadows and glows. The words stay editable. A type layer with
+  a stack is placed as a picture in a PDF or SVG. Type styles in Symbols & Styles keep the stack.
 
 ## Laser panel: toolpaths and G-code (2.803.0)
 

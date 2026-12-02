@@ -97,8 +97,9 @@ optional.
    Expand / Release; 3.115.0: gradient / mesh fills, edges coloured or hidden one by one, fills carried over an edit by
    overlap (no jumping colours).
 3. ✅ (3.116.0) **The Appearance stack** - several fills / outlines per shape (each colour or gradient, opacity, blend,
-   offset, shift, blur), reordered in a panel; Object Styles keep whole appearances (Graphic Styles). (left: SVG export
-   draws the shape's own fill / outline; effects in a print PDF = a picture of the shape.)
+   offset, shift, blur), reordered in a panel; Object Styles keep whole appearances (Graphic Styles). 3.117.0: stacks as vector SVG,
+   grown gradient fills, stacks on type, Live Paint keeps a line's arrowheads / width profile. (left: effects in a
+   print PDF = a picture of the shape.)
 4. **Recolor Artwork** - the selection's colours on a wheel (move together, swap, reduce, harmonies, the swatches) +
    ✨ palettes from words through the local LLM.
 

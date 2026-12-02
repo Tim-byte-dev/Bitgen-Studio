@@ -51,6 +51,14 @@
     if ((it.k === "fill" || it.k === "base-fill") && +it.off > 0) Object.assign(o, { strokeOn: true, stroke: it.k === "fill" ? it.c || "#000000" : s.fill || "#000000", strokeW: 2 * +it.off, dash: false });
     return o;
   }
+  /** 3.117.0: the gradient (or mesh) a fill item paints with, or null (a flat colour) */
+  const gradOf = (s, it) => (it.k === "fill" ? (it.g ? { fill: it.c || "#000000", fillGrad: it.g } : null) : it.k === "base-fill" && (s.fillGrad || s.meshFill) ? { fill: s.fill, fillGrad: s.fillGrad || null, meshFill: s.meshFill || null } : null);
+  /** the box a shape's gradient spans (what drawShape uses: the path's box, else x / y / w / h) */
+  function boxOf(s) {
+    const Q = root.PCPath;
+    if (s.kind === "path" && Q && Q.bbox) { const t = JSON.parse(JSON.stringify(s)); if (Q.fitShape) Q.fitShape(t); const b = Q.bbox(t.path); if (b) return b; }
+    return { x: Math.min(s.x, s.x + s.w), y: Math.min(s.y, s.y + s.h), w: Math.abs(s.w), h: Math.abs(s.h) };
+  }
   /** an outline moved off the edge: the ring between these two widths (a wide stroke minus a narrower one) */
   function ringWidths(w, off) { const d = Math.abs(+off || 0), h = Math.max(0.1, +w || 1) / 2; return { outer: 2 * (d + h), inner: Math.max(0, 2 * (d - h)) }; }
   /* the stack edits (pure: a new list each time) */
@@ -83,6 +91,11 @@
       if ((it.k === "stroke" || it.k === "base-stroke") && +it.off) ring(tg, s, o, it, draw0, W, H, M);
       else if ((it.k === "fill" || it.k === "base-fill") && +it.off < 0) {   // a fill shrunk: the fill minus an outline twice the offset wide
         draw0(tg, o); tg.globalCompositeOperation = "destination-out"; draw0(tg, Object.assign({}, s, { appear: null, fillOn: false, fillGrad: null, meshFill: null, tfill: null, strokeOn: true, stroke: "#000000", strokeW: -2 * +it.off, dash: false })); tg.globalCompositeOperation = "source-over";
+      } else if ((it.k === "fill" || it.k === "base-fill") && +it.off > 0 && gradOf(s, it) && root.PCDoc && root.PCDoc.gradStyle) {
+        // 3.117.0: a grown GRADIENT fill - the grown shape as a mask, the gradient over the shape's box through it (no flat ring)
+        draw0(tg, Object.assign({}, o, { fill: "#000000", stroke: "#000000", fillGrad: null, meshFill: null }));
+        tg.globalCompositeOperation = "source-in"; const b = boxOf(s), pad = +it.off + 2;
+        tg.fillStyle = root.PCDoc.gradStyle(tg, gradOf(s, it), b); tg.fillRect(b.x - pad, b.y - pad, b.w + 2 * pad, b.h + 2 * pad); tg.globalCompositeOperation = "source-over";
       } else draw0(tg, o);
       const sc = Math.sqrt(Math.abs(M.a * M.d - M.b * M.c)) || 1, ddx = M.a * (+it.dx || 0) + M.c * (+it.dy || 0), ddy = M.b * (+it.dx || 0) + M.d * (+it.dy || 0);
       g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
@@ -118,6 +131,128 @@
     tg.globalCompositeOperation = "source-in"; tg.save(); tg.setTransform(1, 0, 0, 1, 0, 0); tg.fillStyle = col; tg.fillRect(0, 0, W, H); tg.restore();
     tg.globalCompositeOperation = "source-over";
   }
+
+  /* ================================ SVG (3.117.0) ================================ */
+  let uid = 0;
+  const r3 = (v) => Math.round(v * 1000) / 1000, xa = (t) => String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  /** a gradient as an SVG paint server over the box (userSpaceOnUse - the same coordinates as on the canvas) -> {def, url} */
+  function svgGrad(gr, fill, b) {
+    const id = "apg" + (++uid);
+    const stops = Array.isArray(gr.stops) && gr.stops.length > 1 ? gr.stops.map((q) => `<stop offset="${r3(+q.t || 0)}" stop-color="${xa(q.c || "#000000")}"${q.a != null && q.a < 1 ? ` stop-opacity="${r3(+q.a)}"` : ""}/>`).join("")
+      : Array.isArray(gr.css) && gr.css.length > 1 ? gr.css.map(([t, c]) => `<stop offset="${r3(+t)}" stop-color="${xa(c)}"/>`).join("")
+      : `<stop offset="0" stop-color="${xa(gr.c1 || fill || "#000000")}"/><stop offset="1" stop-color="${xa(gr.c2 || "#ffffff")}"/>`;
+    if (gr.type === "radial" || gr.type === "diamond") {
+      const cx = gr.x0 != null ? +gr.x0 : b.x + b.w / 2, cy = gr.y0 != null ? +gr.y0 : b.y + b.h / 2, r = gr.x1 != null ? Math.hypot(+gr.x1 - cx, +gr.y1 - cy) : Math.max(b.w, b.h) / 2;
+      return { def: `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${r3(cx)}" cy="${r3(cy)}" r="${r3(Math.max(0.5, r))}">${stops}</radialGradient>`, url: `url(#${id})` };
+    }
+    let x0, y0, x1, y1;
+    if (gr.x0 != null && gr.x1 != null) { x0 = +gr.x0; y0 = +gr.y0; x1 = +gr.x1; y1 = +gr.y1; }
+    else { const a = (+gr.angle || 0) * Math.PI / 180, cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = Math.abs(b.w * Math.cos(a)) / 2 + Math.abs(b.h * Math.sin(a)) / 2; x0 = cx - Math.cos(a) * r; y0 = cy + Math.sin(a) * r; x1 = cx + Math.cos(a) * r; y1 = cy - Math.sin(a) * r; }
+    return { def: `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${r3(x0)}" y1="${r3(y0)}" x2="${r3(x1)}" y2="${r3(y1)}">${stops}</linearGradient>`, url: `url(#${id})` };
+  }
+  /** the shape's outline as SVG path data: the whole path (outlines) and its closed parts (fills) */
+  function pathsOf(s) {
+    const Q = root.PCPath; if (!Q || !Q.toSvg) return null;
+    const t = JSON.parse(JSON.stringify(s)); let p;
+    if (t.kind === "path") { if (Q.fitShape) Q.fitShape(t); p = t.path; } else p = Q.fromShape(t);
+    if (!p || !p.subs || !p.subs.length) return null;
+    return { all: Q.toSvg(p), fill: Q.toSvg(Q.fillPathOf ? Q.fillPathOf(p) : { subs: p.subs.filter((q) => q.closed) }) };
+  }
+  /** the stack as SVG markup (a <g>): every item in order, each in a <g> with its opacity, blend, shift and blur; grown /
+   *  shrunk fills and moved outlines through masks - so a stack with effects stays vector in an SVG */
+  function svgShape(s) {
+    const P = pathsOf(s); if (!P) return "";
+    const B = root.PCBez, b = boxOf(s), defs = [], out = [];
+    for (const it of items(s)) {
+      if (it.on === false) continue;
+      const o = itemShape(s, it); if (!o) continue;
+      const fillish = it.k === "fill" || it.k === "base-fill", off = +it.off || 0;
+      let body = "";
+      if (fillish) {
+        const gr = gradOf(s, it), G = gr && gr.fillGrad ? svgGrad(gr.fillGrad, gr.fill, b) : null; if (G) defs.push(G.def);
+        const paint = G ? G.url : xa(it.k === "fill" ? it.c || "#000000" : s.fill || "#000000");
+        if (off < 0) { const m = "apm" + (++uid); defs.push(`<mask id="${m}" maskUnits="userSpaceOnUse"><path d="${P.fill}" fill="#fff"/><path d="${P.all}" fill="none" stroke="#000" stroke-width="${r3(-2 * off)}" stroke-linejoin="round"/></mask>`); body = `<path d="${P.fill}" fill="${paint}" mask="url(#${m})"/>`; }
+        else body = `<path d="${P.fill}" fill="${paint}"${off > 0 ? ` stroke="${paint}" stroke-width="${r3(2 * off)}" stroke-linejoin="round"` : ""}/>`;
+      } else {
+        const w = it.k === "stroke" ? Math.max(0.1, +it.w || 1) : (s.kind === "line" ? Math.max(1, s.strokeW || 4) : s.strokeOn ? +s.strokeW || 0 : 0);
+        const col = it.k === "stroke" ? it.c || "#000000" : s.kind === "line" ? (s.strokeOn ? s.stroke : s.fill) || "#000000" : s.stroke || "#000000";
+        if (!(w > 0)) continue;
+        if (off) {   // a moved outline: a ring - the wide stroke minus the narrow one, cut to the outside / inside
+          const r = ringWidths(w, off), m = "apm" + (++uid), closed = s.kind !== "line" && !s.line;
+          defs.push(`<mask id="${m}" maskUnits="userSpaceOnUse"><path d="${P.all}" fill="none" stroke="#fff" stroke-width="${r3(r.outer)}" stroke-linejoin="round" stroke-linecap="round"/>${r.inner > 0 ? `<path d="${P.all}" fill="none" stroke="#000" stroke-width="${r3(r.inner)}" stroke-linejoin="round" stroke-linecap="round"/>` : ""}${closed && off > 0 ? `<path d="${P.fill}" fill="#000"/>` : ""}</mask>`);
+          let clip = "";
+          if (closed && off < 0) { const c = "apc" + (++uid); defs.push(`<clipPath id="${c}"><path d="${P.fill}"/></clipPath>`); clip = ` clip-path="url(#${c})"`; }
+          const pad = r.outer;
+          body = `<rect x="${r3(b.x - pad)}" y="${r3(b.y - pad)}" width="${r3(b.w + 2 * pad)}" height="${r3(b.h + 2 * pad)}" fill="${xa(col)}" mask="url(#${m})"${clip}/>`;
+        } else if (o.line && B && B.svgLine) body = B.svgLine(Object.assign({}, o, { appear: null })).replace(/ data-bitgen-vline="[^"]*"/, "");   // a vector line: its arrowheads, dashes, profile
+        else body = `<path d="${P.all}" fill="none" stroke="${xa(col)}" stroke-width="${r3(w)}" stroke-linejoin="round" stroke-linecap="round"${o.dash ? ` stroke-dasharray="${r3(w * 3)} ${r3(w * 2)}"` : ""}/>`;
+      }
+      const at = [];
+      if (it.a != null && +it.a < 1) at.push(`opacity="${r3(Math.max(0, +it.a))}"`);
+      if (it.b && it.b !== "normal") at.push(`style="mix-blend-mode:${it.b}"`);
+      if (+it.dx || +it.dy) at.push(`transform="translate(${r3(+it.dx || 0)} ${r3(+it.dy || 0)})"`);
+      if (+it.blur > 0) { const f = "apf" + (++uid); defs.push(`<filter id="${f}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${r3(+it.blur)}"/></filter>`); at.push(`filter="url(#${f})"`); }
+      out.push(at.length ? `<g ${at.join(" ")}>${body}</g>` : body);
+    }
+    // a vector line keeps its settings for coming back in (data-bitgen-vline, + the stack)
+    let data = "";
+    if (s.line && B && B.svgLine) { const m = /data-bitgen-vline="([^"]*)"/.exec(B.svgLine(Object.assign({}, s, { appear: null }))); if (m) { try { const j = JSON.parse(m[1].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&amp;/g, "&")); j.appear = s.appear; data = ` data-bitgen-vline="${xa(JSON.stringify(j))}"`; } catch (e) { /* plain */ } } }
+    return `<g${data}>${defs.length ? `<defs>${defs.join("")}</defs>` : ""}${out.join("")}</g>`;
+  }
+  /** a layer with an appearance as SVG (its opacity too) - null when it has no stack of its own */
+  function svgFor(L) {
+    if (!L || L.type !== "shape" || !L.shape || !extra(L.shape)) return null;
+    const a = L.opacity == null ? 1 : +L.opacity, m = svgShape(L.shape);
+    return m ? (a < 1 ? `<g opacity="${r3(a)}">${m}</g>` : m) : null;
+  }
+
+  /* ================================ TYPE (3.117.0) ================================ */
+  /** a type layer's stack: the type as it is drawn ("base-fill") + fills and outlines worked out from its letters' shape */
+  const textItems = (t) => (t && Array.isArray(t.appear) && t.appear.length ? t.appear : [{ k: "base-fill", on: true }]);
+  const textExtra = (t) => !!(t && Array.isArray(t.appear) && t.appear.length && !(t.appear.length === 1 && t.appear[0].k === "base-fill" && t.appear[0].on !== false && plainItem(t.appear[0])));
+  /** signed distance to the letters' edge (px; < 0 inside) from an inside mask - edt = PCBlend.edt (distance to set pixels) */
+  function sdOf(inside, W, H, edt) {
+    const dIn = edt(inside, W, H), out = new Uint8Array(W * H); for (let i = 0; i < out.length; i++) out[i] = inside[i] ? 0 : 1;
+    const dOut = edt(out, W, H), sd = new Float32Array(W * H);
+    for (let i = 0; i < sd.length; i++) sd[i] = inside[i] ? -(dOut[i] - 0.5) : dIn[i] - 0.5;
+    return sd;
+  }
+  /** how much of a pixel a fill grown by `off` covers / an outline `w` wide, `off` from the edge (anti-aliased, 0..1) */
+  const coverFill = (sd, off) => Math.max(0, Math.min(1, 0.5 - (sd - (+off || 0))));
+  const coverStroke = (sd, w, off) => Math.max(0, Math.min(1, Math.max(0.1, +w || 1) / 2 + 0.5 - Math.abs(sd - (+off || 0))));
+  /** pcdoc.rasterize: a type layer with a stack - its letters as drawn, then each item worked out from their shape */
+  function textStack(L, c) {
+    const t = L && L.text; if (!textExtra(t) || !c || !c.getContext) return false;
+    const edt = root.PCBlend && root.PCBlend.edt; if (!edt) return false;
+    const W = c.width, H = c.height, g = c.getContext("2d"), all = g.getImageData(0, 0, W, H).data;
+    let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (all[(y * W + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return false;
+    const list = textItems(t), m = 2 + Math.max(0, ...list.map((it) => Math.abs(+it.off || 0) + (it.k === "stroke" ? +it.w || 1 : 0) + 3 * (+it.blur || 0) + Math.abs(+it.dx || 0) + Math.abs(+it.dy || 0)));
+    const bx = Math.max(0, Math.floor(x0 - m)), by = Math.max(0, Math.floor(y0 - m)), bw = Math.min(W, Math.ceil(x1 + m + 1)) - bx, bh = Math.min(H, Math.ceil(y1 + m + 1)) - by;
+    const base = g.getImageData(bx, by, bw, bh), inside = new Uint8Array(bw * bh);
+    for (let i = 0; i < inside.length; i++) inside[i] = base.data[i * 4 + 3] > 127 ? 1 : 0;
+    const sd = sdOf(inside, bw, bh, edt), res = mk(c, bw, bh), rg = res.getContext("2d");
+    const box = { x: x0 - bx, y: y0 - by, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+    for (const it of list) {
+      if (it.on === false) continue;
+      const tc = mk(c, bw, bh), tg = tc.getContext("2d");
+      if (it.k === "base-fill" && !+it.off) tg.putImageData(base, 0, 0);
+      else {
+        const id = tg.createImageData(bw, bh), st = it.k === "stroke" || it.k === "base-stroke";
+        for (let i = 0; i < sd.length; i++) id.data[i * 4 + 3] = Math.round(255 * (st ? coverStroke(sd[i], it.w, it.off) : coverFill(sd[i], it.off)));
+        tg.putImageData(id, 0, 0); tg.globalCompositeOperation = "source-in";
+        const col = it.k === "base-fill" ? t.color || "#000000" : it.c || "#000000";
+        tg.fillStyle = it.k === "fill" && it.g && root.PCDoc && root.PCDoc.gradStyle ? root.PCDoc.gradStyle(tg, { fill: col, fillGrad: it.g }, box) : col;
+        tg.fillRect(0, 0, bw, bh); tg.globalCompositeOperation = "source-over";
+      }
+      rg.save(); rg.globalAlpha = it.a == null ? 1 : Math.max(0, Math.min(1, +it.a)); rg.globalCompositeOperation = compOf(it.b);
+      if (+it.blur > 0) rg.filter = `blur(${+it.blur}px)`;
+      rg.drawImage(tc, +it.dx || 0, +it.dy || 0); rg.restore();
+    }
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.drawImage(res, bx, by); g.restore();
+    return true;
+  }
   function mk(like, W, H) {
     const d = like && like.ownerDocument;
     if (d && d.createElement) { const c = d.createElement("canvas"); c.width = W; c.height = H; return c; }
@@ -129,24 +264,26 @@
   function install(E) {
     const S = E.S, D = E.D, doc = E.doc || root.document, say = E.say;
     if (!D || !E.ui || !E.ui.addCmd) return;
-    const ok = (L) => !!(L && L.type === "shape" && L.shape && !L.shape.dim && !L.vblend && !L.lpaint);
+    const ok = (L) => !!(L && ((L.type === "shape" && L.shape && !L.shape.dim && !L.vblend && !L.lpaint) || (L.type === "text" && L.text)));   // 3.117.0: + type
+    const isT = (L) => L.type === "text";
     const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     const target = () => (ok(E.layer()) ? E.layer() : null);
     /** the active shape's stack changed (one undo step) */
     function setList(L, label, list) {
-      E.setLayer(L, label, (x) => { x.shape = Object.assign({}, x.shape, { appear: list && list.length ? list : null }); });
+      E.setLayer(L, label, (x) => { if (isT(x)) x.text = Object.assign({}, x.text, { appear: list && list.length ? list : null }); else x.shape = Object.assign({}, x.shape, { appear: list && list.length ? list : null }); });
       refreshPanel();
     }
-    const listOf = (L) => clone(items(L.shape));
+    const listOf = (L) => clone(isT(L) ? textItems(L.text) : items(L.shape));
+    const apOf = (L) => (isT(L) ? L.text.appear : L.shape.appear);
     const NAMES = { "base-fill": "Fill (the shape's)", "base-stroke": "Outline (the shape's)", fill: "Fill", stroke: "Outline" };
     function row(L, it, i) {
-      const s = L.shape, base = isBase(it), fillish = it.k === "fill" || it.k === "base-fill", col = it.k === "base-fill" ? s.fill : it.k === "base-stroke" ? s.stroke : it.c;
+      const s = isT(L) ? { fill: L.text.color, stroke: "#000000", strokeW: 0 } : L.shape, base = isBase(it), fillish = it.k === "fill" || it.k === "base-fill", col = it.k === "base-fill" ? s.fill : it.k === "base-stroke" ? s.stroke : it.c;
       const IN = "width:58px;min-width:0;padding:2px 4px;box-sizing:border-box";
       const num = (f, v, step, t, lab) => `<label title="${t}" style="display:inline-flex;align-items:center;gap:3px;white-space:nowrap">${lab}<input data-ap="${f}" type="number" step="${step}" value="${v == null ? "" : v}" style="${IN}"></label>`;
       return `<div data-ai="${i}" style="border-top:1px solid var(--pc-line,#444);padding:4px 0">
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
           <input type="checkbox" data-ap="on" ${it.on === false ? "" : "checked"} title="Shown">
-          <span style="width:9.5em;${base ? "font-style:italic" : "font-weight:600"}">${fillish ? "▧" : "▢"} ${NAMES[it.k]}</span>
+          <span style="width:9.5em;${base ? "font-style:italic" : "font-weight:600"}">${fillish ? "▧" : "▢"} ${isT(L) && it.k === "base-fill" ? "Type (as it is)" : NAMES[it.k]}</span>
           <input type="color" data-ap="c" value="${/^#[0-9a-f]{6}$/i.test(col || "") ? col : "#000000"}" title="${base ? "The shape's own colour" : "The colour"}" style="width:34px;height:22px;padding:0">
           ${it.k === "fill" ? `<label title="A gradient from this colour to the background colour" style="white-space:nowrap"><input type="checkbox" data-ap="grad" ${it.g ? "checked" : ""}> Gradient</label>` : ""}
           ${it.k === "stroke" ? num("w", it.w, 0.5, "Width (px)", "Width") + `<label title="Dashed" style="white-space:nowrap"><input type="checkbox" data-ap="dash" ${it.dash ? "checked" : ""}> Dashed</label>` : it.k === "base-stroke" ? num("bw", s.strokeOn ? s.strokeW : 0, 0.5, "The shape's outline width (0 = none)", "Width") : ""}
@@ -162,11 +299,12 @@
       </div>`;
     }
     let seen = "", timer = null;
+    const sig = (L) => (!L ? "" : isT(L) ? L.id + ":" + JSON.stringify(L.text.appear || null) + L.text.color : L.id + ":" + JSON.stringify(L.shape.appear || null) + JSON.stringify([L.shape.fill, L.shape.stroke, L.shape.strokeW, L.shape.strokeOn]));
     function refreshPanel() {
       const d = doc.getElementById("pcApDlg"); if (!d) return;
       const L = target(), box = d.querySelector("#apList");
-      seen = L ? L.id + ":" + JSON.stringify(L.shape.appear || null) + JSON.stringify([L.shape.fill, L.shape.stroke, L.shape.strokeW, L.shape.strokeOn]) : "";
-      if (!L) { box.innerHTML = `<div style="color:var(--pc-dim,#999);padding:6px 0">Pick a shape (a rectangle, an ellipse, a curve, a line …) to see its appearance.</div>`; return; }
+      seen = sig(L);
+      if (!L) { box.innerHTML = `<div style="color:var(--pc-dim,#999);padding:6px 0">Pick a shape (a rectangle, an ellipse, a curve, a line …) or a type layer to see its appearance.</div>`; return; }
       const list = listOf(L);
       // the top of the stack first, as it is seen
       box.innerHTML = `<div style="color:var(--pc-dim,#999);margin:2px 0">${esc(L.name)} - top first</div>` + list.map((it, i) => [it, i]).reverse().map(([it, i]) => row(L, it, i)).join("");
@@ -175,6 +313,7 @@
         r.querySelectorAll("[data-ap]").forEach((inp) => {
           inp.onchange = () => {
             const T = target(); if (!T) return; const l = listOf(T), it = l[i], f = inp.dataset.ap, v = inp.type === "checkbox" ? inp.checked : inp.value;
+            if (f === "c" && it.k === "base-fill" && isT(T)) return E.setLayer(T, "type colour", (x) => { x.text = Object.assign({}, x.text, { color: v }); }), refreshPanel();
             if (f === "c" && it.k === "base-fill") return E.setLayer(T, "fill colour", (x) => { x.shape = Object.assign({}, x.shape, { fill: v, fillOn: true }); }), refreshPanel();
             if (f === "c" && it.k === "base-stroke") return E.setLayer(T, "outline colour", (x) => { x.shape = Object.assign({}, x.shape, { stroke: v }); }), refreshPanel();
             if (f === "bw") return E.setLayer(T, "outline width", (x) => { const w = Math.max(0, +v || 0); x.shape = Object.assign({}, x.shape, { strokeW: w || x.shape.strokeW, strokeOn: w > 0 }); }), refreshPanel();
@@ -193,11 +332,11 @@
     }
     function addItem(k) {
       const L = target(); if (!L) return say("Appearance: pick a shape first");
-      const look = k === "stroke" ? { c: S.fg || "#000000", w: Math.max(2, (+L.shape.strokeW || 2) * 2) } : { c: S.fg || "#808080" };
-      setList(L, k === "stroke" ? "appearance: new outline" : "appearance: new fill", add(L.shape.appear, k, look));
+      const look = k === "stroke" ? { c: S.fg || "#000000", w: isT(L) ? 3 : Math.max(2, (+L.shape.strokeW || 2) * 2) } : { c: S.fg || "#808080" };
+      setList(L, k === "stroke" ? "appearance: new outline" : "appearance: new fill", isT(L) ? clone(textItems(L.text)).concat([add([], k, look).pop()]) : add(L.shape.appear, k, look));
       say(k === "stroke" ? "Appearance: a new outline on top - ↓ moves it under the shape's own" : "Appearance: a new fill on top");
     }
-    function clear() { const L = target(); if (!L || !L.shape.appear) return; setList(L, "appearance: clear", null); say("Appearance: the shape's plain fill and outline again"); }
+    function clear() { const L = target(); if (!L || !apOf(L)) return; setList(L, "appearance: clear", null); say("Appearance: the shape's plain fill and outline again"); }
     function panel() {
       const old = doc.getElementById("pcApDlg"); if (old) { old.remove(); if (timer) clearInterval(timer); timer = null; return null; }
       const d = doc.createElement("div"); d.id = "pcApDlg"; d.className = "pcdlg";
@@ -212,7 +351,7 @@
       $("apStyle").onclick = () => { if (!target()) return say("Appearance: pick a shape first"); if (E.symbols && E.symbols.newStyle) E.symbols.newStyle(); };
       refreshPanel();
       // another shape picked, an undo, the property bar: the panel follows (only while it is open)
-      timer = setInterval(() => { if (!doc.getElementById("pcApDlg")) { clearInterval(timer); timer = null; return; } const L = target(), k = L ? L.id + ":" + JSON.stringify(L.shape.appear || null) + JSON.stringify([L.shape.fill, L.shape.stroke, L.shape.strokeW, L.shape.strokeOn]) : ""; if (k !== seen && !d.contains(doc.activeElement)) refreshPanel(); }, 400);
+      timer = setInterval(() => { if (!doc.getElementById("pcApDlg")) { clearInterval(timer); timer = null; return; } if (sig(target()) !== seen && !d.contains(doc.activeElement)) refreshPanel(); }, 400);
       return d;
     }
     E.ui.addCmd("win.appearance", "◈ Appearance…", "", panel, {});
@@ -220,7 +359,7 @@
     E.appearance = { panel, refreshPanel, addItem, clear, setList, target };
   }
 
-  const api = { BLENDS, items, extra, plainItem, vectorOK, compOf, itemShape, ringWidths, add, move, remove, dup, draw, install };
+  const api = { BLENDS, items, extra, plainItem, vectorOK, compOf, itemShape, ringWidths, add, move, remove, dup, draw, gradOf, boxOf, svgGrad, svgShape, svgFor, textItems, textExtra, sdOf, coverFill, coverStroke, textStack, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCAppear = api;
 })(typeof window !== "undefined" ? window : globalThis);
