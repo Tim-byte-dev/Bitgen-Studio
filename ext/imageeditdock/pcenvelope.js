@@ -185,7 +185,29 @@
       E.setLayer(L, "envelope " + name, (x) => { setEnv(x, preset(name, b.box), b.box); });
       E.renderOptions(); E.drawOverlay();
     }
+    /** 3.109.0: a text's envelope applied - the text becomes curves (its outlines from the font file), bent by the envelope */
+    async function bakeText(L) {
+      const m = envOf(L), TY = root.PCType; if (!m || !TY || !TY.outlinesOf) return say("⤓ Apply: the type engine is not loaded");
+      const b = LW.base(L); if (!b) return;
+      const P = LW.toAbs(m.P, b.box), cv = E.doc.createElement("canvas"); cv.width = 4; cv.height = 4;
+      say("⤓ Apply: the text's outlines - reading the font file…");
+      const r = await TY.outlinesOf(L.text, cv.getContext("2d"));
+      if (r.err) return say("⤓ Apply: " + r.err + " - the envelope stays live on the text");
+      if (!r.path || !r.path.subs.length) return say("⤓ Apply: the text has nothing to outline");
+      const t = L.text; let N = null;
+      E.structOp("apply envelope (text to curves)", () => {
+        N = E.makeLayer(L.name, S.w, S.h, "shape");
+        N.shape = Object.assign({}, D.SHAPE_DEFAULT, { kind: "path", path: mapPath(r.path, P, b.box), fill: t.color || "#000000", fillOn: true, stroke: t.color || "#000000", strokeW: 0, strokeOn: false });
+        for (const k of ["opacity", "blend", "visible", "parent", "styles", "fillOpacity", "clip"]) if (L[k] !== undefined) N[k] = JSON.parse(JSON.stringify(L[k]));
+        Q.syncShape(N.shape); D.rasterize(N);
+        S.layers = D.insert(S.layers, N, L.id, false); S.layers = D.remove(S.layers, L.id); S.active = S.layers.indexOf(N);
+      });
+      E.renderLayersPanel && E.renderLayersPanel(); E.renderOptions(); E.drawOverlay();
+      say(`envelope applied: “${L.name}” is curves now (${N.shape.path.subs.length} contours) - edit them with the Shape tool`);
+      return N;
+    }
     function bake(L) {
+      if (L && L.type === "text" && envOf(L)) return bakeText(L);   // 3.109.0
       const m = envOf(L); if (!m || L.type !== "shape") return say("⤓ Apply: a shape's envelope becomes its outline (a text keeps its envelope live)");
       const b = LW.base(L); if (!b) return;
       const P = LW.toAbs(m.P, b.box);
@@ -202,7 +224,7 @@
         return (on ? "" : `<span style="color:var(--pc-dim)">${envOk(L) ? "Press on the layer for its envelope, or pick a preset" : "Pick a shape or a text"}</span><span class="sep"></span>`)
           + PRESETS.map(([k, n]) => `<button type="button" class="ghost" data-envp="${k}" title="${n.slice(2)}">${n}</button>`).join("")
           + `<span class="sep"></span><button type="button" class="ghost${eopt.straight ? "" : " on"}" data-envm="free" title="Every node and handle moves freely">⌇ Free</button><button type="button" class="ghost${eopt.straight ? " on" : ""}" data-envm="straight" title="Moving a corner keeps the sides straight">▱ Straight</button>`
-          + (on ? `<span class="sep"></span>${L.type === "shape" ? `<button type="button" class="ghost" id="envApply" title="Bake the envelope into the shape's outline (a vector path again)">⤓ Apply</button>` : ""}<button type="button" class="ghost" id="envOff" title="Take the envelope off">✕ Remove</button>` : "");
+          + (on ? `<span class="sep"></span>${L.type === "shape" ? `<button type="button" class="ghost" id="envApply" title="Bake the envelope into the shape's outline (a vector path again)">⤓ Apply</button>` : `<button type="button" class="ghost" id="envApply" title="The text becomes curves (its outlines from the font file), bent by the envelope - no longer editable as text">⤓ Apply</button>`}<button type="button" class="ghost" id="envOff" title="Take the envelope off">✕ Remove</button>` : "");
       },
       bindOptions(o) {
         o.querySelectorAll("[data-envp]").forEach((b) => { b.onclick = () => applyPreset(E.layer(), b.dataset.envp); });

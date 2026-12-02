@@ -11750,6 +11750,9 @@ force-quit, a second or two is the most you lose.
   - The picked node's **colour**, **Transp.** (its transparency, %) and **Pos.** (its place along the line, %), and ✕.
   - **Repeat**: None (the end colours carry on), Repeat (the gradient again and again), Mirror (back and forth).
   - **⇄** reverses the gradient.
+- (3.109.0) On an **Elliptical**, **Rectangular** or **Conical** fill, a **◇ handle** sits beside the start node on a
+  dashed line: drag it in or out to squash or stretch the fill across the line (an oval glow, a flattened box), round it
+  to slant it; **Shift** squashes without slanting. Double-click the ◇ to make the fill round / square again.
 - Every change is one undo step. A text's gradient (its Gradient Overlay) has nodes too: Linear, Elliptical and Conical,
   no transparency per node.
 
@@ -11873,6 +11876,9 @@ Both are in the Gradient group of the tool column (**G**, Shift+G steps through 
   - The bar (with the blend layer picked): **Steps** (1 - 500 shapes in between), **Acceleration** (+ bunches the
     steps toward the first shape, − toward the second), **⤓ Separate** (each step becomes a vector shape layer of its
     own, the blend goes), **✕ Remove** (the blend goes, the two ends stay).
+  - (3.109.0) **Path** on the bar: pick a line, curve or shape - the steps are spread along it (by its length;
+    Acceleration still bunches them). **⟳ Rotate** turns each step with the path, **⤒ Ends** moves the two ends onto
+    the path's start and end. Change or move the path and the blend follows it; (straight) puts it back.
   - A closed shape blends with a closed shape, an open line with an open line; each change is one undo step.
 - **Contour tool**: press in a shape, a text or a picture layer and drag.
   - Let go **outside** it = rings round the outside; let go **inside** it = rings inside the edge. How far you drag
@@ -11895,6 +11901,8 @@ Both are in the Gradient group of the tool column (**G**, Shift+G steps through 
     straight); **✕ Remove**.
   - A text stays text: type into it, change its font or size and the envelope follows.
   - On a shape, **⤓ Apply** bakes the envelope into the outline - an ordinary vector path again, with its nodes.
+  - (3.109.0) On a text, **⤓ Apply** turns it into curves - its letters' outlines from the font file, bent by the
+    envelope - a shape you can edit node by node (it is no longer text). One undo step.
   - A layer that already has a warp grid (Edit ▸ Transform ▸ Warp) keeps it; remove it first to use an envelope.
 - **Distort tool**: press on a vector shape (a rectangle, an ellipse, a curve …) and drag. Pick the kind on the bar:
   - **⇔ Push / pull**: drag right = the sides bulge out and the corners go in (petals); drag left = the corners go out

@@ -11,7 +11,12 @@
  *     drag in = rings INSIDE; the bar: Outside / Inside / To centre, Steps, Offset (px between the rings), the End
  *     colour (the rings go from the object's colour to it), ✕ Remove. styles.contour {on, dir, steps, offset, color} -
  *     pcdoc.styled draws it (from a distance field of the layer's own shape - exact rings, any shape).
- * Pure (Node: scripts/test-ie39700.js): resample, align, lerpPoly, lerpHex, accelT, polyOf, edt, contourPixels.
+ * 3.109.0 (Tim: "finish up the corel gap please") BLEND ALONG A PATH: the bar's Path picks a line / curve / shape - the
+ *   steps are spread along it (by length; Acceleration still bunches them), ⟳ Rotate turns each with the path, ⤒ Ends
+ *   puts the two ends on the path's start and end. The blend follows the path too. vblend.path = its id, .rot, .P (its
+ *   outline, kept up to date).
+ * Pure (Node: scripts/test-ie39700.js): resample, align, lerpPoly, lerpHex, accelT, polyOf, edt, contourPixels;
+ *   (scripts/test-ie310900.js) pointAt, along.
  */
 (function (root) {
   "use strict";
@@ -62,13 +67,33 @@
     const b = align(A.pts, B.pts, A.closed && B.closed), out = [], N = Math.max(1, Math.min(500, Math.round(n)));
     for (let k = 1; k <= N; k++) {
       const t = accelT(k / (N + 1), accel);
-      out.push({ pts: lerpPoly(A.pts, b, t), closed: A.closed && B.closed, fill: lerpHex(A.fill, B.fill, t), fillOn: A.fillOn || B.fillOn, stroke: lerpHex(A.stroke, B.stroke, t), strokeW: A.strokeW + (B.strokeW - A.strokeW) * t });
+      out.push({ t, pts: lerpPoly(A.pts, b, t), closed: A.closed && B.closed, fill: lerpHex(A.fill, B.fill, t), fillOn: A.fillOn || B.fillOn, stroke: lerpHex(A.stroke, B.stroke, t), strokeW: A.strokeW + (B.strokeW - A.strokeW) * t });
     }
     return out;
   }
+  /** a point on a polyline at fraction t of its length -> {x, y, a (the tangent's angle)} */
+  function pointAt(P, t) {
+    const pts = P.closed ? P.pts.concat([P.pts[0]]) : P.pts, cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const L = cum[cum.length - 1] || 1, s = clamp(t, 0, 1) * L; let i = 1; while (i < pts.length - 1 && cum[i] < s) i++;
+    const a = pts[i - 1], b = pts[i], seg = (cum[i] - cum[i - 1]) || 1, u = clamp((s - cum[i - 1]) / seg, 0, 1);
+    return { x: a[0] + (b[0] - a[0]) * u, y: a[1] + (b[1] - a[1]) * u, a: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+  }
+  const centroid = (pts) => { let x = 0, y = 0; for (const p of pts) { x += p[0]; y += p[1]; } return [x / pts.length, y / pts.length]; };
+  /** the steps moved onto a path: each step's middle at its t along the path; rot = turned with the path (from its start) */
+  function along(list, P, rot) {
+    if (!P || !P.pts || P.pts.length < 2) return list;
+    const a0 = pointAt(P, 0).a;
+    return list.map((s) => {
+      const q = pointAt(P, s.t), [cx, cy] = centroid(s.pts), da = rot ? q.a - a0 : 0, c = Math.cos(da), sn = Math.sin(da);
+      return Object.assign({}, s, { pts: s.pts.map(([x, y]) => { const dx = x - cx, dy = y - cy; return [r2(q.x + dx * c - dy * sn), r2(q.y + dx * sn + dy * c)]; }) });
+    });
+  }
+  /** the blend's steps as drawn (along its path when it has one) */
+  const laid = (v) => { const l = steps(v.A, v.B, v.steps, v.accel); return v.path && v.P ? along(l, v.P, v.rot) : l; };
   function draw(g, L) {
     const v = L && L.vblend; if (!v || !v.A || !v.B) return;
-    for (const s of steps(v.A, v.B, v.steps, v.accel)) {
+    for (const s of laid(v)) {
       g.beginPath(); s.pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (s.closed) g.closePath();
       if (s.fillOn && s.closed) { g.fillStyle = s.fill; g.fill(); }
       if (s.strokeW > 0.05 || !s.closed) { g.lineWidth = Math.max(0.5, s.strokeW); g.strokeStyle = s.strokeW > 0.05 ? s.stroke : s.fill; g.lineJoin = "round"; g.stroke(); }
@@ -129,9 +154,10 @@
     /** the blend's ends kept up to date (their outlines / colours) - a changed end redraws the blend */
     function refresh(L) {
       const v = L.vblend, A = byId(v.a), B = byId(v.b); if (!A || !B) return false;
-      const key = (A.ver || 0) + ":" + (B.ver || 0) + ":" + JSON.stringify([A.shape && [A.shape.x, A.shape.y, A.shape.w, A.shape.h], B.shape && [B.shape.x, B.shape.y, B.shape.w, B.shape.h]]);
+      const Pa = v.path ? byId(v.path) : null;   // 3.109.0: the path it runs along (gone = straight again)
+      const key = (A.ver || 0) + ":" + (B.ver || 0) + ":" + (Pa ? Pa.ver || 0 : "-") + ":" + JSON.stringify([A.shape && [A.shape.x, A.shape.y, A.shape.w, A.shape.h], B.shape && [B.shape.x, B.shape.y, B.shape.w, B.shape.h], Pa && Pa.shape && [Pa.shape.x, Pa.shape.y, Pa.shape.w, Pa.shape.h]]);
       if (v.key === key && v.A && v.B) return false;
-      v.A = polyOf(A.shape); v.B = polyOf(B.shape); v.key = key; D.rasterize(L); return true;
+      v.A = polyOf(A.shape); v.B = polyOf(B.shape); v.P = Pa && Pa.shape ? polyOf(Pa.shape, 400) : null; v.key = key; D.rasterize(L); return true;
     }
     let busy = false;
     const rf = E.refresh;
@@ -148,7 +174,9 @@
         const v = L.vblend;
         return `<label title="How many shapes in between">Steps <input type="number" id="blN" min="1" max="500" value="${v.steps}" style="width:52px"></label>`
           + `<label title="Bunch the steps toward the start (+) or the end (-)">Acceleration <input type="range" id="blAc" min="-100" max="100" value="${v.accel || 0}" style="width:90px"> <span id="blAcV">${v.accel || 0}</span></label>`
-          + `<button type="button" class="ghost" id="blSep" title="Each step a vector shape layer of its own (the blend goes)">⤓ Separate</button><button type="button" class="ghost" id="blOff" title="Remove the blend (the two ends stay)">✕ Remove</button>`;
+          + `<span class="sep"></span><label title="Spread the steps along a line, curve or shape (3.109.0)">Path <select id="blPath" style="max-width:130px"><option value="">(straight)</option>${S.layers.filter((x) => x !== L && x.id !== v.a && x.id !== v.b && isVec(x)).map((x) => `<option value="${x.id}"${x.id === v.path ? " selected" : ""}>${String(x.name).replace(/[<>&"]/g, "")}</option>`).join("")}</select></label>`
+          + (v.path ? `<button type="button" class="ghost${v.rot ? " on" : ""}" id="blRot" title="Each step turns with the path">⟳ Rotate</button><button type="button" class="ghost" id="blEnds" title="The two ends moved onto the path's start and end">⤒ Ends</button>` : "")
+          + `<span class="sep"></span><button type="button" class="ghost" id="blSep" title="Each step a vector shape layer of its own (the blend goes)">⤓ Separate</button><button type="button" class="ghost" id="blOff" title="Remove the blend (the two ends stay)">✕ Remove</button>`;
       },
       bindOptions(o) {
         const L = blendOf(); if (!L) return;
@@ -159,6 +187,9 @@
         q("blAc").onchange = () => { E.setLayer(L, "blend acceleration", (x) => { x.vblend = Object.assign({}, x.vblend, { accel: +q("blAc").value }); }); };
         q("blOff").onclick = () => { E.structOp("remove blend", () => { S.layers.splice(S.layers.indexOf(L), 1); }); E.renderOptions(); };
         q("blSep").onclick = () => separate(L);
+        q("blPath").onchange = () => setPath(L, q("blPath").value);
+        if (q("blRot")) q("blRot").onclick = () => { E.setLayer(L, "blend rotate", (x) => { x.vblend = Object.assign({}, x.vblend, { rot: !x.vblend.rot }); D.rasterize(x); }); E.renderOptions(); };
+        if (q("blEnds")) q("blEnds").onclick = () => endsOnPath(L);
       },
       down(e, fx, fy) {
         const i = E.layerAt(Math.round(fx), Math.round(fy)), A = i >= 0 ? S.layers[i] : null;
@@ -189,9 +220,25 @@
       say(`blend: ${A.name} → ${B.name}, 10 steps - Steps / Acceleration on the bar; move or change either end and it follows`);
       return L;
     }
+    /** 3.109.0: along a path (id; "" = straight again) */
+    function setPath(L, id) {
+      const Pa = id ? S.layers.find((x) => String(x.id) === String(id)) : null;   // a <select> value is a string, layer ids may be numbers
+      E.setLayer(L, id ? "blend along a path" : "blend straight", (x) => { x.vblend = Object.assign({}, x.vblend, { path: Pa ? Pa.id : null, P: Pa ? polyOf(Pa.shape, 400) : null, key: "" }); D.rasterize(x); });
+      E.renderOptions(); say(Pa ? `blend along “${Pa.name}” - ⟳ Rotate turns the steps with it, ⤒ Ends puts the two ends on it` : "blend: straight again");
+    }
+    /** the two ends' middles moved onto the path's start and end (one undo step) */
+    function endsOnPath(L) {
+      const v = L.vblend, A = byId(v.a), B = byId(v.b), X = E.dockers; if (!v.P || !A || !B || !X || !X.xformLayer) return;
+      const s = pointAt(v.P, 0), e = pointAt(v.P, 1);
+      E.structOp("blend ends onto the path", () => {
+        for (const [Ly, q] of [[A, s], [B, e]]) { const p = polyOf(Ly.shape); if (!p) continue; const [cx, cy] = centroid(p.pts); X.xformLayer(Ly, [1, 0, 0, 1, q.x - cx, q.y - cy], []); D.rasterize(Ly); }
+        L.vblend = Object.assign({}, L.vblend, { key: "" }); refresh(L);
+      });
+      E.renderOptions(); say("blend: the ends are on the path's start and end");
+    }
     function separate(L) {
       const v = L.vblend; if (!v) return;
-      const list = steps(v.A, v.B, v.steps, v.accel);
+      const list = laid(v);
       E.structOp("separate blend", () => {
         const at = S.layers.indexOf(L), made = list.map((s, k) => {
           const X = E.makeLayer(`${L.name} ${k + 1}`, S.w, S.h, "shape");
@@ -260,7 +307,7 @@
     E.blend = { create, separate, refresh, steps };
   }
 
-  const api = { resample, align, lerpPoly, lerpHex, accelT, polyOf, steps, draw, edt, contourPixels, contourCanvas, install };
+  const api = { resample, align, lerpPoly, lerpHex, accelT, polyOf, steps, pointAt, along, draw, edt, contourPixels, contourCanvas, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCBlend = api;
 })(typeof window !== "undefined" ? window : globalThis);

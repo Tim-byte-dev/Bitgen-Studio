@@ -87,11 +87,23 @@
   function tAt(l, x, y) { const dx = l.x1 - l.x0, dy = l.y1 - l.y0, d2 = dx * dx + dy * dy || 1; return ((x - l.x0) * dx + (y - l.y0) * dy) / d2; }
   /** the fill's t at a point for each type (before repeat): linear projected, radial / diamond / rectangular from the start
    *  (rectangular = the larger of the two distances in the line's own frame), conical = the angle round the start */
+  /** 3.109.0: the fill's second axis - perpendicular to the line, `aspect` times its length, turned by `skew` degrees
+   *  (the free-scale / skew handle): {x0, y0, x1, y1, aspect, skew} -> [ex, ey] (from the start) */
+  function axis2(l) {
+    const dx = l.x1 - l.x0, dy = l.y1 - l.y0, a = l.aspect == null ? 1 : +l.aspect, s = (+l.skew || 0) * Math.PI / 180;
+    const px = -dy * a, py = dx * a; return [px * Math.cos(s) - py * Math.sin(s), px * Math.sin(s) + py * Math.cos(s)];
+  }
+  /** squashed or slanted (needs the pixel painter) */
+  const squashed = (l) => !!l && ((l.aspect != null && Math.abs(+l.aspect - 1) > 1e-3) || Math.abs(+l.skew || 0) > 1e-3);
   function lineT(type, l, x, y) {
     const dx = l.x1 - l.x0, dy = l.y1 - l.y0, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, px = x - l.x0, py = y - l.y0;
-    const u = px * ux + py * uy, v = -px * uy + py * ux;
+    let u = px * ux + py * uy, v = -px * uy + py * ux;
+    if (squashed(l) && type !== "linear" && type !== "reflected") {   // 3.109.0: in the frame of the line and the second axis
+      const [ex, ey] = axis2(l), det = dx * ey - dy * ex;
+      if (Math.abs(det) > 1e-9) { const a = (px * ey - py * ex) / det, b = (dx * py - dy * px) / det; u = a * len; v = b * len; }
+    }
     switch (type) {
-      case "radial": return Math.hypot(px, py) / len;
+      case "radial": return Math.hypot(u, v) / len;
       case "rectangular": return Math.max(Math.abs(u), Math.abs(v)) / len;
       case "diamond": return (Math.abs(u) + Math.abs(v)) / len;
       case "angle": { let a = Math.atan2(v, u) / (2 * Math.PI); if (a < 0) a += 1; return a; }
@@ -100,7 +112,7 @@
     }
   }
   /** drawn pixel by pixel (the canvas has no such gradient) */
-  function needsPixels(gr) { return !!gr && (gr.type === "rectangular" || gr.type === "diamond" || (gr.repeat === "repeat" || gr.repeat === "mirror")); }
+  function needsPixels(gr) { return !!gr && (gr.type === "rectangular" || gr.type === "diamond" || (gr.repeat === "repeat" || gr.repeat === "mirror") || (squashed(gr) && gr.type && gr.type !== "linear" && gr.type !== "reflected")); }
   /** [[t, css]] -> 256 RGBA (straight alpha) */
   function lut(cssStops) {
     const st = cssStops.map(([t, c]) => [clamp(+t || 0, 0, 1), parseColor(c)]).sort((a, b) => a[0] - b[0]), o = new Uint8ClampedArray(256 * 4);
@@ -127,7 +139,7 @@
   function patternStyle(g, box, l, cssStops, type, repeat) {
     const doc = root.document; if (!doc || !g.createPattern || !box || !(box.w > 0) || !(box.h > 0)) return null;
     const k = Math.max(1, Math.max(box.w, box.h) / 640), W = Math.max(1, Math.ceil(box.w / k)), H = Math.max(1, Math.ceil(box.h / k));
-    const key = JSON.stringify([box.x, box.y, W, H, k, l.x0, l.y0, l.x1, l.y1, cssStops, type, repeat]);
+    const key = JSON.stringify([box.x, box.y, W, H, k, l.x0, l.y0, l.x1, l.y1, l.aspect, l.skew, cssStops, type, repeat]);
     let c = cache.get(key);
     if (!c) {
       c = doc.createElement("canvas"); c.width = W; c.height = H;
@@ -222,9 +234,20 @@
 
     /* ---- the tool: presses on the nodes first, then the line's ends / diamond (pctransp), then a new drag */
     const d0 = T0.down, m0 = T0.move, u0 = T0.up, k0 = T0.key, l0 = T0.leave;
+    /* 3.109.0: the free-scale / skew handle (◇ beside the start) on an elliptical, rectangular, diamond or conical fill */
+    const skewOk = (T) => !!(T && sp.word === "fill" && T.kind === "shape" && T.type !== "linear" && T.type !== "reflected");
+    const handleXY = (T) => { const l = Object.assign({}, T.l, { aspect: T.gr.aspect, skew: T.gr.skew }), [ex, ey] = axis2(l); return { x: T.l.x0 + ex, y: T.l.y0 + ey }; };
+    let sk = null;
     T0.down = function (e, fx, fy) {
       const T = target(), now = Date.now(), dbl = now - lastDown.t < 380 && Math.hypot(fx - lastDown.x, fy - lastDown.y) < 6 / S.zoom;
       lastDown = { t: now, x: fx, y: fy };
+      if (skewOk(T)) {
+        const h = handleXY(T);
+        if (Math.hypot(h.x - fx, h.y - fy) <= 8 / S.zoom) {
+          if (dbl) { E.setLayer(T.Ly, "fill shape reset", (x) => { const g2 = Object.assign({}, x.shape.fillGrad); delete g2.aspect; delete g2.skew; x.shape.fillGrad = g2; }); E.drawOverlay(); say("fill: round / square again (no squash, no skew)"); return; }
+          sk = { T }; return;
+        }
+      }
       if (T) {
         const i = hitNode(T, fx, fy), inner = i > 0 && i < T.stops.length - 1;
         if (dbl && inner) { sel = { Ly: T.Ly, i }; removeSel(); return; }
@@ -235,6 +258,15 @@
       return d0.apply(this, arguments);
     };
     T0.move = function (e, fx, fy) {
+      if (sk) {
+        const l = sk.T.l, dx = l.x1 - l.x0, dy = l.y1 - l.y0, len = Math.hypot(dx, dy) || 1, hx = fx - l.x0, hy = fy - l.y0;
+        let skew = (Math.atan2(hy, hx) - Math.atan2(dx, -dy)) * 180 / Math.PI; while (skew > 180) skew -= 360; while (skew < -180) skew += 360;
+        if (e && e.shiftKey) skew = 0;   // Shift: squash only
+        skew = Math.max(-80, Math.min(80, skew));
+        const aspect = Math.max(0.05, Math.min(20, Math.hypot(hx, hy) / len));
+        sk.moved = true; sk.v = { aspect: Math.round(aspect * 1000) / 1000, skew: Math.round(skew * 10) / 10 };
+        E.liveSet(sk.T.Ly, (x) => { x.shape.fillGrad = Object.assign({}, x.shape.fillGrad, sk.v); }); E.drawOverlay(); return;
+      }
       if (!drag) return m0.apply(this, arguments);
       const d = drag; d.moved = true;
       const st = moveStop(d.T.stops, d.i, tAt(d.T.l, fx, fy));
@@ -242,6 +274,7 @@
       d.t = st[d.i].t; E.drawOverlay();
     };
     T0.up = function () {
+      if (sk) { const g2 = sk; sk = null; if (g2.moved) { E.commitLive("fill squash / skew"); say(`fill: ${Math.round(g2.v.aspect * 100)} % wide, skewed ${g2.v.skew}° - double-click the ◇ to put it back`); } E.drawOverlay(); return; }
       if (!drag) return u0.apply(this, arguments);
       const d = drag; drag = null;
       if (d.moved) { E.commitLive(`move ${sp.word} node`); say(`${sp.word} node ${d.i + 1} at ${Math.round(d.t * 100)} %`); E.renderOptions(); }
@@ -258,6 +291,10 @@
     (E.overlayHooks = E.overlayHooks || []).push((g, px) => {
       if (S.tool !== sp.tool) return;
       const T = target(); if (!T) return;
+      if (skewOk(T)) {   // 3.109.0: the ◇ free-scale / skew handle, on a dashed line from the start
+        const h = handleXY(T); g.save(); g.setLineDash([3 * px, 3 * px]); g.strokeStyle = "rgba(38,128,235,.8)"; g.lineWidth = px; g.beginPath(); g.moveTo(T.l.x0, T.l.y0); g.lineTo(h.x, h.y); g.stroke(); g.setLineDash([]);
+        const r = 5 * px; g.fillStyle = "#fff"; g.strokeStyle = "#2680eb"; g.lineWidth = 1.5 * px; g.beginPath(); g.moveTo(h.x, h.y - r); g.lineTo(h.x + r, h.y); g.lineTo(h.x, h.y + r); g.lineTo(h.x - r, h.y); g.closePath(); g.fill(); g.stroke(); g.restore();
+      }
       const si = selOf(T);
       g.save();
       T.stops.forEach((q, i) => {
@@ -347,7 +384,7 @@
       addAt: (t, c, a) => { const T = target(); if (T) addAt(T, t, c, a); }, remove: removeSel, colour: fromPal, set: setSel };
   }
 
-  const api = { TYPES, REPEATS, parseColor, greyOf, opacityOfColour, stopsOf, sampleAt, addStop, removeStop, moveStop, withStops, reverseStops, repeatT, tAt, lineT, needsPixels, lut, paint, patternStyle, install };
+  const api = { TYPES, REPEATS, parseColor, greyOf, opacityOfColour, stopsOf, sampleAt, addStop, removeStop, moveStop, withStops, reverseStops, repeatT, tAt, lineT, axis2, squashed, needsPixels, lut, paint, patternStyle, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCFillNodes = api;
 })(typeof window !== "undefined" ? window : globalThis);
