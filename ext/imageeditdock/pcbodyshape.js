@@ -401,7 +401,75 @@
         if (k === "ArrowLeft") S.panX += d * w; else if (k === "ArrowRight") S.panX -= d * w; else if (k === "ArrowUp") S.panY += d * h; else S.panY -= d * h;
         S.userView = true; E.applyView(); return true;
       }
-      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, nav3d, bodyUsing, state: U3 };
+      /* ---- 3.138.0: ON-CANVAS MANIPULATORS (Fusion's) - the picked feature in the bar is an Extrude: a blue ARROW on its end
+         face, along the extrude direction; drag it = the Depth (its value beside the pointer as you drag; Shift = steps of
+         0.1), let go = rebuilt once - one undo step. Looking straight along it (the arrow would be a dot) it hides. */
+      const PB = () => root.PCBody || {};
+      const ARROW = 46;                                                  // screen px
+      let man = null;                                                    // a drag going: {A, d0, x0, y0, cur}
+      function featNow(L) {
+        const ac = E.body.active(L); if (!ac) return null;
+        const feats = ac.features || [], fk = L.id + "/" + ac.id; let fid = U3.feat[fk]; if (!feats.some((f) => f.id === fid)) fid = feats.length ? feats[feats.length - 1].id : null;
+        const f = feats.find((x) => x.id === fid); return f ? { ac, f, one: f.type === "combine" && f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : f } : null;
+      }
+      /** the arrow of the picked Extrude: {L, fid, d, a (canvas, its base on the end face), u (canvas unit dir), per (canvas px a model unit), sg} | null */
+      function arrowOf() {
+        const L = S.w ? E.layer() : null; if (!L || !E.body.isBody || !E.body.isBody(L) || !E.body.pointOnCanvas || S.tool !== "move") return null;
+        const fn = featNow(L); if (!fn || fn.f.off || fn.one.type !== "extrude") return null;
+        const { ac, f, one } = fn, shp = byId(one.sketch);
+        const sk = shp && isShape(shp) ? sketchOf(shp) : (ac.snap && ac.snap[one.sketch]) || (f.tool && f.tool.snap && f.tool.snap[one.sketch]) || null;
+        if (!sk || !sk.box) return null;
+        let d, z; try { const vals = B().resolveParams(ac.params || []).values; d = B().expr(one.dist, vals); z = B().expr(one.z == null ? "0" : one.z, vals); } catch (e) { return null; }
+        const end = one.dir === "sym" ? z + d / 2 : z + d, c = [sk.box.w / 2, sk.box.h / 2];
+        const xf = PB().itemXf ? PB().itemXf(ac) : (a, b, cc) => [a, b, cc], st = f.type === "combine" && PB().applySteps ? (p) => PB().applySteps(f.steps || [], p) : (p) => p;
+        const toC = (p) => { const q = st(p); return E.body.pointOnCanvas(L, xf(q[0], q[1], q[2])); };
+        const a = toC([c[0], c[1], end]), a2 = toC([c[0], c[1], end + 1]), dv = [a2[0] - a[0], a2[1] - a[1]], per = Math.hypot(dv[0], dv[1]);
+        if (!(per > 0.02)) return null;
+        return { L, fid: f.id, d, a, u: [dv[0] / per, dv[1] / per], per, sg: d < 0 ? -1 : 1 };
+      }
+      const tipOf = (A, z) => [A.a[0] + A.u[0] * A.sg * ARROW / z, A.a[1] + A.u[1] * A.sg * ARROW / z];
+      function nearArrow(A, p, z) {
+        const t = tipOf(A, z), ab = [t[0] - A.a[0], t[1] - A.a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1, k = Math.max(0, Math.min(1, ((p[0] - A.a[0]) * ab[0] + (p[1] - A.a[1]) * ab[1]) / L2));
+        return Math.hypot(p[0] - A.a[0] - ab[0] * k, p[1] - A.a[1] - ab[1] * k) * z < 9;
+      }
+      const niceD = (v, fine) => { const r = fine ? Math.round(v * 10) / 10 : Math.round(v); return Math.abs(r) < (fine ? 0.1 : 1) ? (v < 0 ? -1 : 1) * (fine ? 0.1 : 1) : r; };
+      E.overlayHooks.push((g, px) => {
+        const A = man ? man.A : arrowOf(); if (!A) return;
+        const z = S.zoom || 1, p = px || 1 / z;
+        let base = A.a;
+        if (man && man.cur != null) { const dd = (man.cur - A.d) * A.per; base = [A.a[0] + A.u[0] * dd, A.a[1] + A.u[1] * dd]; }
+        const B2 = Object.assign({}, A, { a: base, sg: man && man.cur != null ? (man.cur < 0 ? -1 : 1) : A.sg }), t = tipOf(B2, z);
+        if (man && man.cur != null) { g.strokeStyle = "rgba(38,128,235,.55)"; g.setLineDash([4 * p, 3 * p]); g.lineWidth = 1.5 * p; g.beginPath(); g.moveTo(A.a[0], A.a[1]); g.lineTo(base[0], base[1]); g.stroke(); g.setLineDash([]); }
+        g.strokeStyle = "#2680eb"; g.fillStyle = "#2680eb"; g.lineWidth = 3 * p; g.lineCap = "round";
+        g.beginPath(); g.moveTo(base[0], base[1]); g.lineTo(t[0], t[1]); g.stroke();
+        const ux = (t[0] - base[0]) / (ARROW * p), uy = (t[1] - base[1]) / (ARROW * p), hs = 11 * p;
+        g.beginPath(); g.moveTo(t[0] + ux * hs * 0.6, t[1] + uy * hs * 0.6); g.lineTo(t[0] - ux * hs * 0.6 - uy * hs * 0.55, t[1] - uy * hs * 0.6 + ux * hs * 0.55); g.lineTo(t[0] - ux * hs * 0.6 + uy * hs * 0.55, t[1] - uy * hs * 0.6 - ux * hs * 0.55); g.closePath(); g.fill();
+        g.beginPath(); g.arc(base[0], base[1], 4 * p, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#2680eb"; g.lineWidth = 1.5 * p; g.stroke();
+        if (man && man.cur != null) {
+          const txt = "Depth " + man.cur; g.font = `600 ${12 * p}px system-ui,sans-serif`; const w = g.measureText(txt).width;
+          g.fillStyle = "rgba(20,20,20,.85)"; g.fillRect(t[0] + 10 * p, t[1] - 18 * p, w + 10 * p, 18 * p); g.fillStyle = "#fff"; g.fillText(txt, t[0] + 15 * p, t[1] - 5 * p);
+        }
+      });
+      E.stage.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || man || !E.pos) return;
+        const A = arrowOf(); if (!A) return;
+        const p = E.pos(e); if (!nearArrow(A, p, S.zoom || 1)) return;
+        e.stopImmediatePropagation(); e.preventDefault();
+        man = { A, p0: p, cur: null }; try { E.stage.setPointerCapture(e.pointerId); } catch (er) { /* fine */ }
+      }, true);
+      E.stage.addEventListener("pointermove", (e) => {
+        if (!man) { const A = arrowOf(); if (A && E.pos) E.stage.style.cursor = nearArrow(A, E.pos(e), S.zoom || 1) ? "grab" : ""; return; }
+        e.stopImmediatePropagation();
+        const p = E.pos(e), along = (p[0] - man.p0[0]) * man.A.u[0] + (p[1] - man.p0[1]) * man.A.u[1];
+        man.cur = niceD(man.A.d + along / man.A.per, e.shiftKey); E.stage.style.cursor = "grabbing"; E.drawOverlay();
+      }, true);
+      E.stage.addEventListener("pointerup", (e) => {
+        if (!man) return; e.stopImmediatePropagation();
+        const m = man; man = null; E.stage.style.cursor = "";
+        if (m.cur == null || m.cur === m.A.d) { E.drawOverlay(); return; }
+        setVal(m.A.L, m.A.fid, "dist", String(m.cur)); E.drawOverlay();
+      }, true);
+      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, nav3d, bodyUsing, state: U3, arrow: arrowOf, dragging: () => !!man };
     }
   }
 

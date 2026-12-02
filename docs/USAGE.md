@@ -11008,6 +11008,18 @@ Pick a closed vector shape and a **🧊 3D bar** appears at the top of the canva
   the arrows still nudge it.)
 - All of it runs in the page (OpenCascade) - no ComfyUI or AI.
 
+### 🧊 Drag the depth on the canvas - Fusion's arrow (3.138.0)
+
+With a 3D layer picked (the Move tool) and an **Extrude** picked in the 🧊 3D bar's feature list (a new extrude is picked
+by itself), a **blue arrow** stands on the extrude's end face, pointing the way it grows:
+
+- **Drag the arrow** - the end face's new place shows with a dashed line and **Depth n** beside the pointer; let go and the
+  body is built again (one undo step). Drag back past where it started to make it shorter, or past zero to grow the
+  other way. **Shift** while dragging = steps of 0.1.
+- It follows the body's place and turn, and works for an extrude joined / cut into another body too.
+- Seen straight along the extrude (the arrow would be a dot) it hides - turn the view with the cube.
+- Pick a Fillet, a Chamfer … in the bar and the arrow goes; pick the Extrude again and it is back.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved
