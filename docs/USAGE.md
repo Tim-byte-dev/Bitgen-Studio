@@ -10886,6 +10886,25 @@ wherever it is and whatever its colour, and marked with magenta corners.
 - The others' change is part of the same **undo** step, so undo gives each one back its own earlier state.
 - **Esc**, **✓ Done**, or picking something else ends it.
 
+### Scatter and Pattern brushes along a path (3.128.0)
+
+Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved
+path, or a shape layer drawn as a line or curve.
+
+- **Scatter brush - strewn along**: copies spread along the path.
+  - **Spacing** is in % of a copy's width (100 = touching).
+  - **Size** is random between two %, and **Scatter ±** moves each copy off the path at random (% of its height).
+  - **Rotation ±** turns each copy at random, and **Turned with the path** follows the curve.
+  - **Seed**: the same number spreads them the same way, another number another way.
+- **Pattern brush - tiles along**: a tile bent along the path.
+  - The tile is the picked shape, or a tile from the **Pattern Library** (make one with Edit ▸ ▦ Make Pattern).
+  - **Size %** scales the tile.
+  - **Fit: Stretch to fit** uses a whole number of tiles, stretched a little to fill the path; **Add space** keeps the
+    tiles at their size and spreads the rest as gaps.
+  - Each part of a path with several parts gets its own row of tiles.
+- **Live** (on for these two): the brush is drawn again by itself when its path or its shape changes. Move the path's
+  nodes or recolour the shape, and the brush follows (undo follows too).
+
 ### The pattern editing mode - make a repeating pattern from your own drawing (3.127.0)
 
 Pick the layers to repeat (Shift-click several, or pick a group), then **Edit ▸ ▦ Make Pattern**. They become the

@@ -12,7 +12,7 @@ let pass = 0, fail = 0;
 const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 600))); } };
 const near = (a, b, e) => Math.abs(a - b) <= (e || 1e-6);
 const R = require(path.join(ROOT, "ext/imageeditdock/pcrepeat.js"));
-check("four types: Path, To path, Rectangular, Circular", R.TYPES.map((t) => t[0]).join() === "path,topath,rect,circle");
+check("the types: Path, To path, Rectangular, Circular (+ 3.128.0: Scatter brush, Pattern brush)", R.TYPES.map((t) => t[0]).join() === "path,topath,rect,circle,scatter,brush");
 const c = R.clean({ type: "x", count: 0, cols: 999, start: -5, end: 500, scale0: 0 });
 check("clean: a known type, 1+ copies, at most 200 columns, start / end 0 - 100 %, size >= 1 %", c.type === "path" && c.count === 1 && c.cols === 200 && c.start === 0 && c.end === 100 && c.scale0 === 1, c);
 const line = [{ pts: [[0, 0], [100, 0], [100, 100]], closed: false }];   // 200 px: right then down

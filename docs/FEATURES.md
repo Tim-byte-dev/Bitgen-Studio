@@ -1230,6 +1230,7 @@ A layered picture editor with selections, retouching, smart objects, type, vecto
 - **Isolation mode + Global Edit** — double-click a group's part (or Layer ▸ ⧉ Isolate Group) to work inside it with the rest dimmed and out of reach, new layers going in, a breadcrumb bar and Esc to leave; Edit ▸ 🌐 Global Edit changes every similar shape at once (outline and changed look settings, each keeps its place, one undo step). *Where:* Layer ▸ ⧉ Isolate Group · Edit ▸ 🌐 Global Edit (3.125.0)
 - **Compile without V1** — the StoryBoard's first scene fills an empty V1, and ⚙ Compile / ⚡ Render preview go ahead with an empty V1 when other layers have clips (a black base the timeline's length goes under them) (3.126.0)
 - **Pattern editing mode** — pick layers, Edit ▸ ▦ Make Pattern: the tile repeated round itself live while you edit it (grid, brick by row / column, hex), sized to the art with spacing or set by hand; ✓ Done saves a seamless tile to the Pattern Library and keeps the art for ▦ Edit Pattern. *Where:* Edit ▸ ▦ Make Pattern / ▦ Edit Pattern (3.127.0)
+- **Scatter and Pattern brushes** — 🔁 Pattern's Scatter brush strews copies along a path (spacing, random size / scatter / rotation, a seed) and its Pattern brush bends a tile along it (the shape or a Pattern Library tile, Stretch to fit / Add space); both follow the path and the shape live. *Where:* Layer ▸ 🔁 Pattern (Repeat the Shape)… (3.128.0)
 
 ### Actions and automation
 

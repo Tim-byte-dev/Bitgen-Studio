@@ -3126,6 +3126,7 @@
     if (win.PCTunnel && win.PCTunnel.install) win.PCTunnel.install(E);   // 3.16.0: Layer ▸ 🕳 Text Tunnel Tool / From Shape - 3D tunnel typography (pctunnel.js)
     if (win.PCMosaic && win.PCMosaic.install) win.PCMosaic.install(E);   // 3.18.0: Image ▸ 🧩 Photo Mosaic… - a folder of pictures as the tiles (pcmosaic.js)
     if (win.PCRepeat && win.PCRepeat.install) win.PCRepeat.install(E);   // 3.20.0: 🔁 Pattern (Repeat the Shape)… - along a path, a grid, a circle (pcrepeat.js)   // 3.18.0: Image ▸ 🧩 Photo Mosaic… - a folder of pictures as the tiles (pcmosaic.js)
+    if (win.PCPathBrush && win.PCPathBrush.install) win.PCPathBrush.install(E);   // 3.128.0: 🔁 Scatter / Pattern brushes follow their path (live)
     if (win.PCOnPath && win.PCOnPath.install) win.PCOnPath.install(E);   // 3.25.0: ↝ Add Text / Layer to Path, slide along it (pconpath.js)
     if (win.PCLayerScene && win.PCLayerScene.install) win.PCLayerScene.install(E);   // 3.14.0: Layer ▸ 🏞 Scene in Layers… - a scene made as separate layers (pclayerscene.js)
     if (win.PCBlendAi && win.PCBlendAi.install) win.PCBlendAi.install(E);   // 2.855.0: 🟧 ✨ Model with AI + 🧰 Blender tools (the Blender skills, lib/blendSkills.js)

@@ -75,6 +75,7 @@
     "pcisolate.js",
     "pcglobaledit.js",
     "pcpatternedit.js",
+    "pcpathbrush.js",
     "pcguides.js",
     "pcdims.js",
     "pcframes.js",

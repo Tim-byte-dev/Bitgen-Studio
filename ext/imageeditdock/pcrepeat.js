@@ -24,7 +24,9 @@
 (function (root) {
   "use strict";
   /* ================================ pure ================================ */
-  const TYPES = [["path", "Path - copies along it, upright"], ["topath", "To path - turned with the path"], ["rect", "Rectangular - a grid"], ["circle", "Circular - round a centre"]];
+  const TYPES = [["path", "Path - copies along it, upright"], ["topath", "To path - turned with the path"], ["rect", "Rectangular - a grid"], ["circle", "Circular - round a centre"],
+    ["scatter", "Scatter brush - strewn along"], ["brush", "Pattern brush - tiles along"]];   // 3.128.0 (pcpathbrush.js)
+  const ALONG = ["path", "topath", "scatter", "brush"];      // the types that need a path
   const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
   function clean(o) {
     o = o || {};
@@ -34,7 +36,12 @@
       cx: o.cx == null || o.cx === "" ? null : num(o.cx, -100000, 100000, 0), cy: o.cy == null || o.cy === "" ? null : num(o.cy, -100000, 100000, 0),
       radius: num(o.radius, 1, 100000, 150), angle0: num(o.angle0, -360, 360, 0), spread: num(o.spread, 1, 360, 360), turnCircle: o.turnCircle !== false,
       scale0: num(o.scale0, 1, 1000, 100), scale1: num(o.scale1, 1, 1000, 100), hideSrc: o.hideSrc !== false, hidePath: o.hidePath !== false,
-      d3: o.d3 && typeof o.d3 === "object" ? JSON.parse(JSON.stringify(o.d3)) : null };   // 3.76.0: the path's 3D (pcpath3d.js)
+      d3: o.d3 && typeof o.d3 === "object" ? JSON.parse(JSON.stringify(o.d3)) : null,   // 3.76.0: the path's 3D (pcpath3d.js)
+      // 3.128.0: the Scatter brush (spacing % of a copy's width, size range %, scatter % of its height, rotation ± °, turned with
+      // the path, seed) and the Pattern brush (fit, a Pattern Library tile or the shape); live = drawn again when the path / shape changes
+      spacing: num(o.spacing, 5, 2000, 100), sizeLo: num(o.sizeLo, 1, 1000, 100), sizeHi: num(o.sizeHi, 1, 1000, 100), scatter: num(o.scatter, 0, 1000, 0),
+      rotRand: num(o.rotRand, 0, 180, 0), turned: o.turned !== false, seed: Math.round(num(o.seed, 1, 99999, 1)), fit: o.fit === "space" ? "space" : "stretch",
+      tile: typeof o.tile === "string" ? o.tile.slice(0, 80) : "", live: o.live != null ? !!o.live : (o.type === "scatter" || o.type === "brush") };
   }
   /** a polyline's length table: [[x, y], ...] -> {pts, len (cumulative), total} */
   function polyLen(pts) {
@@ -119,7 +126,7 @@
     if (o.type === "circle") return circlePlaces(o, o.cx == null ? W / 2 : o.cx, o.cy == null ? H / 2 : o.cy);
     return along(polys, o);
   }
-  const pure = { fracsOf, TYPES, clean, polyLen, pointOn, along, project, gridPlaces, circlePlaces, places, scaleAt };
+  const pure = { fracsOf, TYPES, ALONG, clean, polyLen, pointOn, along, project, gridPlaces, circlePlaces, places, scaleAt };
 
   /* ================================ the editor ================================ */
   function install(E) {
@@ -173,7 +180,7 @@
       o = clean(o);
       const st = stamp(src); if (!st) return { error: "the shape layer is empty" };
       let polys = [];
-      if (o.type === "path" || o.type === "topath") { polys = polysOf(pathOf(pathRef)); if (!polys.length) return { error: "pick a path first - the Pen's path, a saved path, or a shape layer drawn as a line / curve" }; }
+      if (ALONG.includes(o.type)) { polys = polysOf(pathOf(pathRef)); if (!polys.length) return { error: "pick a path first - the Pen's path, a saved path, or a shape layer drawn as a line / curve" }; }
       const P3 = root.PCPath3D, TX = root.PCText;
       if ((o.type === "path" || o.type === "topath") && o.d3 && P3 && TX && P3.clean(o.d3).on) {
         // 3.76.0: the PATH IN 3D (Tim: "3d path will be able to take shapes, layers, images"): its first sub-path's own nodes
@@ -193,7 +200,16 @@
           return { canvas: c, n: list.length, places: list.map((p) => ({ x: p.x, y: p.y, rot: p.a, s: p.s * p.k })), d3: true };
         }
       }
-      const pl = places(o, polys, st, S.w, S.h), c = E.newCanvas(S.w, S.h), g = c.getContext("2d");
+      const PB = root.PCPathBrush;
+      if (o.type === "brush" && PB) {                     // 3.128.0: the Pattern brush - the tile bent along the path
+        const T0 = o.tile && E.patterns ? E.patterns.scaled(o.tile, 100) : st.c;
+        if (!T0) { if (E.patterns) E.patterns.tile(o.tile); return { error: `the tile "${o.tile}" is still loading - try again in a moment` }; }
+        const sl = PB.tileSlices(polys, T0.width, T0.height, o), c = E.newCanvas(S.w, S.h), g = c.getContext("2d");
+        g.imageSmoothingQuality = "high";
+        for (const q of sl) { g.save(); g.translate(q.x, q.y); g.rotate(q.a + o.turn * Math.PI / 180); g.drawImage(T0, q.sx, 0, q.sw, T0.height, -q.dw / 2, -q.dh / 2, q.dw, q.dh); g.restore(); }
+        return { canvas: c, n: sl.length, slices: sl.length };
+      }
+      const pl = o.type === "scatter" && PB ? PB.scatterPlaces(polys, o, st.w, st.h) : places(o, polys, st, S.w, S.h), c = E.newCanvas(S.w, S.h), g = c.getContext("2d");
       g.imageSmoothingQuality = "high";
       for (const p of pl) { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(p.s, p.s); g.drawImage(st.c, -st.w / 2, -st.h / 2); g.restore(); }
       return { canvas: c, n: pl.length, places: pl };
@@ -214,12 +230,12 @@
         const g = L.canvas.getContext("2d"); g.clearRect(0, 0, L.canvas.width, L.canvas.height); g.drawImage(r.canvas, 0, 0); L.ver = (L.ver || 0) + 1;
         L.repeat = { src: src.id, path: pathRef ? Object.assign({}, pathRef) : null, o };
         if (o.hideSrc) src.visible = false;
-        if (o.hidePath && pathRef && pathRef.k === "shape" && (o.type === "path" || o.type === "topath")) { const P = byId(pathRef.id); if (P && P !== src) P.visible = false; }
+        if (o.hidePath && pathRef && pathRef.k === "shape" && ALONG.includes(o.type)) { const P = byId(pathRef.id); if (P && P !== src) P.visible = false; }
         S.active = S.layers.indexOf(L);
       });
       if (pat && E.docOp) { Object.assign(S, view); if (E.applyView) E.applyView(); }
       E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel();
-      say(`🔁 ${r.n} copies of ${src.name}`);
+      say(r.slices ? `🔁 Pattern brush: ${o.tile ? "▦ " + o.tile : src.name} along the path` : `🔁 ${r.n} copies of ${src.name}`);
       return L;
     }
 
@@ -250,7 +266,18 @@
           <label><input type="checkbox" id="paTurnC"${o.turnCircle ? " checked" : ""}> Turn them with the circle</label></div>
         <div class="kxrow" style="gap:4px 12px;flex-wrap:wrap">
           <label title="Every copy turned this much more">Turn each ${n("paTurn", o.turn, -360, 360, 52)}°</label>
-          <label title="The first copy's size and the last one's - the ones between grow or shrink evenly">Size ${n("paS0", o.scale0, 1, 1000, 56)} % → ${n("paS1", o.scale1, 1, 1000, 56)} %</label></div>
+          <label class="paSize" title="The first copy's size and the last one's - the ones between grow or shrink evenly">Size ${n("paS0", o.scale0, 1, 1000, 56)} %<span class="paS1"> → ${n("paS1", o.scale1, 1, 1000, 56)} %</span></label></div>
+        <div class="kxrow paScat" style="gap:4px 12px;flex-wrap:wrap">
+          <label title="From one copy to the next, in % of a copy's width (100 = touching)">Spacing ${n("paSp", o.spacing, 5, 2000, 56)} %</label>
+          <label title="Each copy's size, at random between these two">Size ${n("paSzA", o.sizeLo, 1, 1000, 52)} – ${n("paSzB", o.sizeHi, 1, 1000, 52)} %</label>
+          <label title="How far off the path, at random (% of a copy's height)">Scatter ± ${n("paScatter", o.scatter, 0, 1000, 52)} %</label>
+          <label title="Each copy turned at random up to this much either way">Rotation ± ${n("paRot", o.rotRand, 0, 180, 48)}°</label>
+          <label><input type="checkbox" id="paTurned"${o.turned ? " checked" : ""}> Turned with the path</label>
+          <label title="The same seed strews them the same way - another number, another strewing">Seed ${n("paSeed", o.seed, 1, 99999, 64)}</label></div>
+        <div class="kxrow paBrush" style="gap:4px 12px;flex-wrap:wrap">
+          <label title="The tile bent along the path: the picked shape, or a tile from the Pattern Library (Edit ▸ ▦ Make Pattern)">Tile <select id="paTile"><option value="">the shape (Repeat)</option>${(E.patterns && E.patterns.names ? E.patterns.names() : []).map((nm) => `<option value="${esc(nm)}"${nm === o.tile ? " selected" : ""}>▦ ${esc(nm)}</option>`).join("")}</select></label>
+          <label title="Stretch to fit: a whole number of tiles, stretched a little to fill the path; Add space: tiles at their size, the rest as gaps">Fit <select id="paFit"><option value="stretch"${o.fit !== "space" ? " selected" : ""}>Stretch to fit</option><option value="space"${o.fit === "space" ? " selected" : ""}>Add space</option></select></label></div>
+        <div class="kxrow paLive" style="gap:4px 12px;flex-wrap:wrap"><label title="Drawn again by itself when the path or the shape changes"><input type="checkbox" id="paLive"${o.live ? " checked" : ""}> Live - follows the path and the shape</label></div>
         <div class="kxrow" style="gap:4px 12px;flex-wrap:wrap"><label><input type="checkbox" id="paHideSrc"${o.hideSrc ? " checked" : ""}> Hide the original</label>
           <label class="paPath"><input type="checkbox" id="paHidePath"${o.hidePath ? " checked" : ""}> Hide the path's layer</label></div>
         <div id="paMsg" style="color:var(--pc-dim);min-height:1em">${pat ? "Changing " + esc(pat.name) + " - drawn again from the shape and the path as they are now." : ""}</div>`;
@@ -258,7 +285,9 @@
         return clean({ type: v("paType").value, count: v("paCount").value, cols: v("paCols").value, rows: v("paRows").value, gapX: v("paGx").value, gapY: v("paGy").value,
           start: v("paStart").value, end: v("paEnd").value, turn: v("paTurn").value, cx: v("paCx").value, cy: v("paCy").value, radius: v("paRad").value,
           angle0: v("paA0").value, spread: v("paSpread").value, turnCircle: v("paTurnC").checked, scale0: v("paS0").value, scale1: v("paS1").value,
-          hideSrc: v("paHideSrc").checked, hidePath: v("paHidePath").checked, d3: pat && pat.repeat && pat.repeat.o ? pat.repeat.o.d3 : null }); };   // 3.76.0: the 3D kept
+          hideSrc: v("paHideSrc").checked, hidePath: v("paHidePath").checked, d3: pat && pat.repeat && pat.repeat.o ? pat.repeat.o.d3 : null,   // 3.76.0: the 3D kept
+          spacing: v("paSp").value, sizeLo: v("paSzA").value, sizeHi: v("paSzB").value, scatter: v("paScatter").value, rotRand: v("paRot").value,   // 3.128.0
+          turned: v("paTurned").checked, seed: v("paSeed").value, tile: v("paTile").value, fit: v("paFit").value, live: v("paLive").checked }); };
       const refOf = (d) => { const k = d.querySelector("#paPath").value, p = paths.find((x) => x.key === k); return p ? p.ref : null; };
       const srcOf = (d) => byId(+d.querySelector("#paSrc").value) || byId(d.querySelector("#paSrc").value) || src0;
       E.ui.dialog("🔁 Pattern", html, (d) => {
@@ -267,14 +296,17 @@
         return make(srcOf(d), refOf(d), o2, pat) ? true : false;
       }, { okLabel: pat ? "🔁 Change it" : "🔁 Make the pattern", width: "780px", cancel: () => { preview = null; E.drawOverlay(); }, init: (d) => {
         const show = () => { const t = d.querySelector("#paType").value;
-          d.querySelectorAll(".paPath").forEach((e) => { e.style.display = t === "path" || t === "topath" ? "" : "none"; });
-          d.querySelector(".paRect").style.display = t === "rect" ? "" : "none"; d.querySelector(".paNum").style.display = t === "rect" ? "none" : "";
+          d.querySelectorAll(".paPath").forEach((e) => { e.style.display = ALONG.includes(t) ? "" : "none"; });
+          d.querySelector(".paRect").style.display = t === "rect" ? "" : "none"; d.querySelector(".paNum").style.display = t === "rect" || t === "scatter" || t === "brush" ? "none" : "";
+          d.querySelector(".paScat").style.display = t === "scatter" ? "" : "none"; d.querySelector(".paBrush").style.display = t === "brush" ? "" : "none";   // 3.128.0
+          d.querySelector(".paSize").style.display = t === "scatter" ? "none" : ""; d.querySelector(".paS1").style.display = t === "brush" ? "none" : "";
           d.querySelector(".paCirc").style.display = t === "circle" ? "" : "none"; };
         let raf = 0;
         const live = () => { show(); if (raf) return; raf = (root.requestAnimationFrame || ((f) => setTimeout(f, 16)))(() => { raf = 0;
           const r = render(srcOf(d), refOf(d), read(d)), m = d.querySelector("#paMsg");
-          preview = r.error ? null : r.canvas; m.style.color = r.error ? "#e88" : "var(--pc-dim)"; m.textContent = r.error ? "⚠ " + r.error : `${r.n} copies`; E.drawOverlay(); }); };
+          preview = r.error ? null : r.canvas; m.style.color = r.error ? "#e88" : "var(--pc-dim)"; m.textContent = r.error ? "⚠ " + r.error : r.slices ? "the tile bent along the path" : `${r.n} copies`; E.drawOverlay(); }); };
         d.querySelectorAll("input, select").forEach((e) => { e.addEventListener("input", live); e.addEventListener("change", live); });
+        d.querySelector("#paType").addEventListener("change", () => { const t = d.querySelector("#paType").value; d.querySelector("#paLive").checked = t === "scatter" || t === "brush"; });   // 3.128.0: live on for the brushes
         live();
       } });
     }
