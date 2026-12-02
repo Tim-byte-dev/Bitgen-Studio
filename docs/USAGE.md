@@ -10742,8 +10742,18 @@ the dialog says why and nothing is added.
   each fill stays with its region.
 - **Gaps** (on the bar: none, small 3 px, medium 6 px, large 12 px) closes small openings between lines, so a line that
   stops just short of another still closes off its area.
-- **⤓ Expand** turns every filled region into an ordinary filled shape under the outlines (also Layer ▸ ⤓ Expand Live
-  Paint). **✖ Release** drops the fills and leaves an ordinary group. **Esc**, **Enter** or **✔ Done** ends the bucket;
+- **Gradients** (3.115.0): a region made from a shape with a gradient (or a mesh) keeps it, spread over the shape's
+  whole box as before. On the bar, **Fill: Gradient** makes the bucket paint a gradient from the foreground to the
+  background colour at the **∠** angle, across the region.
+- **Edges** (3.115.0): each outline is cut into **edges** where it crosses (or touches) another one. Point at an outline
+  and the edge under the pointer lights up orange. **Click** gives that edge alone the foreground colour, **Alt-click**
+  hides it, **Shift-click** gives it back its shape's own outline. **Paint** on the bar picks what the bucket paints:
+  fills and edges, fills only or edges only.
+- **Moving a line through a filled area** (3.115.0): each area keeps the colour of the area it mostly came from, so
+  colours don't jump across. An area split in two keeps its colour on both halves. When an opened gap merges two areas
+  the bigger one's colour wins, and closing the gap again gives each area its own colour back.
+- **⤓ Expand** turns every filled region into an ordinary filled shape under the outlines, gradients included (also
+  Layer ▸ ⤓ Expand Live Paint). A shape with edges of their own colour becomes one line per edge that shows. **✖ Release** drops the fills and leaves an ordinary group. **Esc**, **Enter** or **✔ Done** ends the bucket;
   choose Live Paint again on the group to go back to it.
 
 ## Laser panel: toolpaths and G-code (2.803.0)

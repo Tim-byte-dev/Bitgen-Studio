@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.115.0** — Image Editor: Live Paint - Gradient and Mesh Fills, Edges Coloured or Hidden One by One, Colours That Stay Put When a Line Moves Through a Filled Area
 - **3.114.0** — Image Editor: Live Paint - the Regions Between Shapes and Lines Filled With a Bucket, the Fills Follow the Paths, Gaps Closed, Expand
 - **3.113.0** — Image Editor: Shape Builder - Overlapping Shapes Cut Into Regions, Drag to Merge, Alt-Drag to Delete (Round E Starts)
 - **3.112.0** — Image Editor: LiveSketch's Timer (Strokes Within a Delay on One Curve), a Letter's Own Size From Its Node - the Drawing Catch-Up's Left-Overs Done

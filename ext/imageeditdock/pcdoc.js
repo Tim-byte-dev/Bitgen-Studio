@@ -360,6 +360,7 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
     if (L.vblend && root.PCBlend) root.PCBlend.draw(g, L);   // 3.97.0: a blend - the shapes between its two ends (pcblend.js)
     if (L.sym && root.PCVSym) root.PCVSym.replicate(L, c);   // 3.94.0: vector symmetry - the mirror copies (pcvsym.js)
     if (L.lpaint && root.PCLivePaint) root.PCLivePaint.draw(g, L);   // 3.114.0: a Live Paint group's fills (pclivepaint.js)
+    if (L.type === "shape" && !L.lpaint && root.PCLivePaint && root.PCLivePaint.member) root.PCLivePaint.member(g, L, c);   // 3.115.0: a shape in a Live Paint group whose edges have their own look
     L.ver = (L.ver || 0) + 1;
   }
   function paint(L, g, c) {

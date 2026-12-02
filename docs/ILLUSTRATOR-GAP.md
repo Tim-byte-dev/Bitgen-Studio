@@ -94,7 +94,8 @@ optional.
 1. ✅ (3.113.0) **Shape Builder** - the regions between overlapping vector shapes, drag to merge, Alt-drag to delete,
    a hover highlight (left: open paths cutting a shape into regions - fills only for now).
 2. ✅ (3.114.0) **Live Paint** - the regions as a live group: the bucket fills them, the fills follow the paths, Gaps,
-   Expand / Release (left: a fill is one flat colour; outlines in the group are not yet coloured edge by edge).
+   Expand / Release; 3.115.0: gradient / mesh fills, edges coloured or hidden one by one, fills carried over an edit by
+   overlap (no jumping colours).
 3. **The Appearance stack** - several fills / outlines per shape (each colour or gradient, opacity, blend, offset,
    effect), reordered in a panel; Object Styles keep whole appearances (Graphic Styles).
 4. **Recolor Artwork** - the selection's colours on a wheel (move together, swap, reduce, harmonies, the swatches) +
