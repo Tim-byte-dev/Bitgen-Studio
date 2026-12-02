@@ -8,6 +8,7 @@ Made by `python3 scripts/make_changelog.py` from the release notes.
 
 ## 2.600–2.699
 
+- **3.116.0** — Image Editor: the Appearance Stack - Several Fills and Outlines on One Shape, Each With Opacity, Blend, Offset, Shift and Blur; Object Styles Keep the Whole Stack (Graphic Styles)
 - **3.115.0** — Image Editor: Live Paint - Gradient and Mesh Fills, Edges Coloured or Hidden One by One, Colours That Stay Put When a Line Moves Through a Filled Area
 - **3.114.0** — Image Editor: Live Paint - the Regions Between Shapes and Lines Filled With a Bucket, the Fills Follow the Paths, Gaps Closed, Expand
 - **3.113.0** — Image Editor: Shape Builder - Overlapping Shapes Cut Into Regions, Drag to Merge, Alt-Drag to Delete (Round E Starts)

@@ -55,7 +55,7 @@
     let A = null, prevTool = null, hov = -1, drag = null;
     function maskOf(L, W, H) {
       const c = doc.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
-      g.setTransform(K2, 0, 0, K2, 0, 0); D.drawShape(g, Object.assign({}, L.shape, { fill: "#000000", fillOn: true, fillGrad: null, meshFill: null, strokeOn: false, spot: null, tfill: null }));
+      g.setTransform(K2, 0, 0, K2, 0, 0); D.drawShape(g, Object.assign({}, L.shape, { appear: null, fill: "#000000", fillOn: true, fillGrad: null, meshFill: null, strokeOn: false, spot: null, tfill: null }));
       const d = g.getImageData(0, 0, W, H).data, m = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) m[i] = d[i * 4 + 3] > 127 ? 255 : 0; return m;
     }
     /** the arrangement of the shapes in play */

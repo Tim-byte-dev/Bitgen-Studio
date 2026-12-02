@@ -487,6 +487,7 @@
       if (s.tfill && s.tfill.on) return null;
       const R = recorder(w, h);
       try {
+        if (s.appear && root.PCAppear && root.PCAppear.extra(s)) { if (!root.PCAppear.vectorOK(s) || (s.kind === "path" && (s.line || !root.PCPath || !simplePath(s.path)))) return null; D.drawShape(R.ctx, s); } else   // 3.116.0: an appearance stack - its items as vectors (effects = a picture)
         if (s.kind === "path") {
           if (s.line || !root.PCPath || !simplePath(s.path)) return null;
           const g = R.ctx; root.PCPath.traceAll(g, s.path);

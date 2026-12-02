@@ -50,8 +50,8 @@ Those four are the round worth doing. The rest are smaller conveniences, listed 
 
 | Illustrator | bitGen now | Value | Effort |
 |---|---|---|---|
-| **Appearance panel**: several fills and strokes on one shape, each with its own opacity, blend mode and effect; drag to reorder | 🟡 one fill + one outline; layer styles stack effects on the whole layer | ★★★ | M |
-| **Graphic Styles**: a saved appearance, applied with one click | 🟡 Object Styles (3.104) keep one fill / outline look | ★★ | S (after Appearance) |
+| **Appearance panel**: several fills and strokes on one shape, each with its own opacity, blend mode and effect; drag to reorder | ✅ 3.116.0 (Window ▸ ◈ Appearance: fills / outlines stacked, opacity, blend, Offset / Shift / Blur, ↑ ↓) | ★★★ | M |
+| **Graphic Styles**: a saved appearance, applied with one click | ✅ 3.116.0 (Object Styles keep the whole appearance; ◆ Save as style) | ★★ | S (after Appearance) |
 | **Recolor Artwork**: every colour of a selection on a wheel - move together, swap, reduce to N, map to a harmony, a swatch group or a colour library | ❌ (Replace Color works on pixels) | ★★★ | M |
 | **Generative Recolor**: words -> palettes for the artwork | ❌ - here: the local LLM writes the palettes | ★★ | S (after Recolor) |
 | **Global Edit**: pick one object, edit every similar one at once | 🟡 Symbols do this for drawings made into symbols | ★★ | S |
@@ -96,8 +96,9 @@ optional.
 2. ✅ (3.114.0) **Live Paint** - the regions as a live group: the bucket fills them, the fills follow the paths, Gaps,
    Expand / Release; 3.115.0: gradient / mesh fills, edges coloured or hidden one by one, fills carried over an edit by
    overlap (no jumping colours).
-3. **The Appearance stack** - several fills / outlines per shape (each colour or gradient, opacity, blend, offset,
-   effect), reordered in a panel; Object Styles keep whole appearances (Graphic Styles).
+3. ✅ (3.116.0) **The Appearance stack** - several fills / outlines per shape (each colour or gradient, opacity, blend,
+   offset, shift, blur), reordered in a panel; Object Styles keep whole appearances (Graphic Styles). (left: SVG export
+   draws the shape's own fill / outline; effects in a print PDF = a picture of the shape.)
 4. **Recolor Artwork** - the selection's colours on a wheel (move together, swap, reduce, harmonies, the swatches) +
    ✨ palettes from words through the local LLM.
 

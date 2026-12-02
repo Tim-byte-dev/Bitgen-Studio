@@ -10756,6 +10756,29 @@ the dialog says why and nothing is added.
   Layer ▸ ⤓ Expand Live Paint). A shape with edges of their own colour becomes one line per edge that shows. **✖ Release** drops the fills and leaves an ordinary group. **Esc**, **Enter** or **✔ Done** ends the bucket;
   choose Live Paint again on the group to go back to it.
 
+### ◈ Appearance - several fills and outlines on one shape (3.116.0)
+
+**Window ▸ ◈ Appearance…** shows the picked shape's **stack**, top first: everything it is drawn with. A rectangle,
+ellipse, polygon, curve or line starts with two items, its own **Fill** and **Outline**. Their colours and width are the
+shape's own, the same as on the property bar.
+
+- **＋ Fill** / **＋ Outline** adds a new fill or outline in the foreground colour, on top. Use it for a double outline
+  (a wide outline under a narrow one), a colour over a gradient, or a glow under a sharp edge.
+- **↑ / ↓** moves an item over or under its neighbour. A new outline moved under the shape's own makes a double outline.
+- **The checkbox** hides an item, **⧉** duplicates it and **✖** deletes it. The shape's own fill and outline can be
+  hidden but not deleted.
+- **Each item** has its own colour (fills: **Gradient**, from the colour to the background colour), **Width** and
+  **Dashed** (outlines), **Opacity**, and a **blend mode**.
+- **Effects for each item:**
+  - **Offset**: a fill grows (+) or shrinks (-); an outline moves out from the edge (+) or in (-);
+  - **Shift x / y**: moves the item, for example a shadow;
+  - **Blur**: softens it.
+- **↺ Clear** goes back to the shape's plain fill and outline. Every change is one undo step.
+- **◆ Save as style** keeps the whole stack as a graphic style in **Window ▸ Symbols & Styles**. **Apply** puts the same
+  stack on other shapes, and **⟳ Redefine** changes every shape that has the style.
+- **Export:** in a print-ready PDF, a plain stack (fills, outlines, opacity, grown fills) stays as vectors. A stack with
+  a blend, shift, blur, shrunk fill or moved outline is placed as a picture of the shape.
+
 ## Laser panel: toolpaths and G-code (2.803.0)
 
 The image editor can make a laser cutter / engraver job from the picture's layers. **Window ▸ Laser** opens the panel:

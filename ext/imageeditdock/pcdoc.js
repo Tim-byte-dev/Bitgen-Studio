@@ -271,6 +271,7 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
     else g.rect(x, y, w, h);
   }
   function drawShape(g, s) {
+    if (s && s.appear && root.PCAppear && root.PCAppear.draw(g, s, drawShape0)) { if (s.tfill && s.tfill.on && root.PCTextFill) root.PCTextFill.fillShape(g, s, drawShape0); return; }   // 3.116.0: several fills / outlines (pcappear.js)
     drawShape0(g, s);
     if (s.tfill && s.tfill.on && root.PCTextFill) root.PCTextFill.fillShape(g, s, drawShape0);   // 2.608.0: the shape filled with text (pctextfill.js)
   }

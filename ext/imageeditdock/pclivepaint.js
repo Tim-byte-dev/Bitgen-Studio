@@ -357,7 +357,7 @@
           const masks = tops.map((L) => {
             if (L.shape.fillOn === false || L.shape.kind === "line" || L.shape.line) return null;
             const c = newC(C.cw, C.ch), g = c.getContext("2d"); g.setTransform(C.K, 0, 0, C.K, -C.ox * C.K, -C.oy * C.K);
-            D.drawShape(g, Object.assign({}, L.shape, { fill: "#000000", fillOn: true, fillGrad: null, meshFill: null, strokeOn: false, spot: null, tfill: null }));
+            D.drawShape(g, Object.assign({}, L.shape, { appear: null, fill: "#000000", fillOn: true, fillGrad: null, meshFill: null, strokeOn: false, spot: null, tfill: null }));
             return g.getImageData(0, 0, C.cw, C.ch).data;
           });
           for (const r of C.R.list) {
