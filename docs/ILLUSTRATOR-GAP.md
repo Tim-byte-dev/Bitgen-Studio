@@ -1,0 +1,119 @@
+# bitGen Studio vs Illustrator - what would be worth taking (2 Dec 2026, bitGen 3.110.0)
+
+Compared against **Adobe Illustrator 2026** (v30.x, through the 2026 updates: Turntable, Text to Vector Graphic with partner
+models, Concept to Vector, smoother blends, the refreshed font browser). bitGen's side was checked against
+`docs/FEATURES.md`, `docs/USAGE.md` and the code. Other products are named here only to compare; the app and the Guide
+never name them (scripts/test-brandnames.py).
+
+**✅ have · 🟡 partly · ❌ missing.** Effort: **S** = a day or two, **M** = about a week, **L** = several weeks.
+Value: **★★★** would change how people draw in bitGen · **★★** a real help · **★** nice to have.
+
+## The short version
+
+**Yes - but less than you might expect, because the CorelDRAW catch-up (3.91 - 3.110) already brought in most of what
+the two programs share:** gradient / transparency nodes on the canvas, blends (now along a path), envelopes, mesh fills,
+width profiles, image tracing, text-to-vector, symbols, object styles, PDF/X, spot inks. bitGen also already has much of
+Illustrator's own toolkit: the Curvature Pen, Puppet Warp (on pictures), the Shaping docker (weld / trim / intersect /
+simplify / boundary), the Pattern (repeat a shape along a path, in a grid or round a circle), Offset Paths, snapping to
+guides / edges / centres, 3D text, Match Font, a perspective (vanishing point) grid.
+
+**What Illustrator does that nothing in bitGen does yet is how it treats overlapping shapes and a shape's look:**
+
+1. **Shape Builder** - drag across overlapping shapes to merge the regions you cross, Alt-drag to delete them. It is the
+   fastest way anyone has found to build icons and logos from circles and rectangles, and it is the one tool CorelDRAW
+   users most often say they miss.
+2. **Live Paint** - the regions that overlapping lines make become fillable, like a colouring book, and the fills
+   follow when the lines move.
+3. **The Appearance stack** - one shape with several fills and several outlines stacked, each with its own colour,
+   opacity, blend mode and effect (a double outline, a fill with a pattern over a colour). Saved appearances are
+   Graphic Styles.
+4. **Recolor Artwork** - every colour in a selection on one colour wheel: move them together, swap them, map them to a
+   harmony or a palette - and **Generative Recolor**, which turns words ("sunset over the sea") into a palette for it.
+   Here the local LLM can do that part, offline.
+
+Those four are the round worth doing. The rest are smaller conveniences, listed below with what bitGen already has.
+
+## 1. Building shapes
+
+| Illustrator | bitGen now | Value | Effort |
+|---|---|---|---|
+| **Shape Builder** (Shift+M): drag across overlapping shapes - the crossed regions merge into one shape; Alt-drag deletes regions; gaps between paths detected | ❌ (the Shaping docker does weld / trim / intersect on whole shapes, not on the regions between them) | ★★★ | M |
+| **Live Paint**: overlapping paths become regions you fill with a bucket (and gaps it closes); fills follow the edited paths | ❌ (the Fill tool floods pixels) | ★★★ | M |
+| **Shaper tool**: draw a rough rectangle / ellipse / polygon and it becomes a clean one; scribble over overlaps to cut or merge | ❌ (LiveSketch makes clean curves, not shapes) | ★★ | S |
+| **Blob Brush**: paint strokes that become one merged filled shape (an outline you can edit) | 🟡 Artistic Media's strokes become shapes, but each stroke is its own | ★★ | S |
+| **Join tool**: scrub across two open ends - they join (extra bits trimmed) | 🟡 the Shape tool joins two picked nodes | ★ | S |
+| **Intertwine**: one object weaves over and under another where you click the crossings | ❌ | ★★ | S |
+| **Free Distort** / **Puppet Warp on vectors**: pins on a vector shape bend its outline, it stays a path | 🟡 Puppet Warp bends a layer's picture; Envelope / Distort bend vectors | ★ | M |
+| Curvature tool, Width tool, Scissors / Knife, Simplify, Smooth, Offset Path, Round Corners | ✅ (Curvature Pen, Variable Outline, the Shape tool, the Shaping docker, shape operators, live rectangle corners) | - | - |
+
+## 2. Colour and appearance
+
+| Illustrator | bitGen now | Value | Effort |
+|---|---|---|---|
+| **Appearance panel**: several fills and strokes on one shape, each with its own opacity, blend mode and effect; drag to reorder | 🟡 one fill + one outline; layer styles stack effects on the whole layer | ★★★ | M |
+| **Graphic Styles**: a saved appearance, applied with one click | 🟡 Object Styles (3.104) keep one fill / outline look | ★★ | S (after Appearance) |
+| **Recolor Artwork**: every colour of a selection on a wheel - move together, swap, reduce to N, map to a harmony, a swatch group or a colour library | ❌ (Replace Color works on pixels) | ★★★ | M |
+| **Generative Recolor**: words -> palettes for the artwork | ❌ - here: the local LLM writes the palettes | ★★ | S (after Recolor) |
+| **Global Edit**: pick one object, edit every similar one at once | 🟡 Symbols do this for drawings made into symbols | ★★ | S |
+| **Gradient on a stroke**: along the stroke or across it, not just within it | ❌ (an outline's gradient follows the box) | ★★ | S |
+| Opacity masks (a vector shape's greys as the mask) | 🟡 layer masks, clipping, transparency nodes (3.92), pattern transparency (3.110) | ★ | S |
+
+## 3. Patterns, brushes and repeats
+
+| Illustrator | bitGen now | Value | Effort |
+|---|---|---|---|
+| **Pattern editing mode**: edit a tile with live copies round it (grid, brick by row / column, hex), the overlap and the spacing shown | 🟡 the Pattern Library (define a pattern from a selection); 🔁 Pattern repeats a shape | ★★ | M |
+| **Pattern brush** (tiles along a path, with corner and end tiles) and **Scatter brush** (copies strewn along a path - size, spacing, scatter, rotation randomised) | 🟡 Artistic Media's Brush stretches one drawing along a path (an Art brush); 🔁 Pattern places copies along a path | ★★ | M |
+| **Repeat**: radial, grid, mirror - live, edit one to change all | ✅ ⧓ vector symmetry (radial + mirror, live), 🔁 Pattern (grid, circle) | - | - |
+
+## 4. 3D, perspective and mockups
+
+| Illustrator | bitGen now | Value | Effort |
+|---|---|---|---|
+| **3D and Materials**: extrude, revolve or inflate a vector shape, with materials and lights, still editable | 🟡 3D text, extruded 3D letters, the Solid tab's extrude / revolve (CAD), Blender | ★★ | M (a vector shape through the 3D text path) |
+| **Turntable**: other angles of a flat drawing, made by AI | 🟡 3D models turn; a flat drawing doesn't - here: a local multi-view model could | ★ | L |
+| **Mockup**: vector art placed on a product photo, bent to its surface | ❌ - here: the depth model (✨ Relight's) + the warp grid | ★★ | M |
+| Perspective grid: draw shapes straight onto a 1 / 2 / 3-point grid | ✅ the Vanishing Point grid (3.66 - 3.88) | - | - |
+
+## 5. Output and the rest
+
+| Illustrator | bitGen now | Value | Effort |
+|---|---|---|---|
+| **Export for Screens / Asset Export**: every artboard or picked asset at several sizes (1x, 2x, 3x) and formats in one go | 🟡 Export As (one size); artboards export | ★★ | S |
+| **Isolation mode**: double-click a group to edit inside it, everything else dimmed | 🟡 in the 3D push/pull models only | ★ | S |
+| Smart Guides (alignment hints to other objects while dragging) | 🟡 snapping to guides, the picture's edges / centre and the grid - not to other objects' edges / centres | ★★ | S |
+| Text to Vector Graphic, Image Trace, Retype | ✅ ✨ Vector From Words (3.107), Trace Picture (3.106), ✨ Match Font (3.89) - all local | - | - |
+| Variable data (CSV into text / pictures) | ✅ mail merge | - | - |
+
+## The plan (if Tim says go)
+
+Each item is one release with the usual ritual. Round E is the one that makes a difference; F and G are worth it, H is
+optional.
+
+**Round E - shapes and colour (4 releases)**
+1. **Shape Builder** - the regions between overlapping vector shapes (pcpath's boolean engine on their planar
+   arrangement), drag to merge, Alt-drag to delete, a hover highlight.
+2. **Live Paint** - the regions as a live group: the bucket fills them, the fills follow the paths; Expand.
+3. **The Appearance stack** - several fills / outlines per shape (each colour or gradient, opacity, blend, offset,
+   effect), reordered in a panel; Object Styles keep whole appearances (Graphic Styles).
+4. **Recolor Artwork** - the selection's colours on a wheel (move together, swap, reduce, harmonies, the swatches) +
+   ✨ palettes from words through the local LLM.
+
+**Round F - drawing conveniences (2 releases):** Shaper + Blob Brush + Join; Smart Guides to other objects (+ Isolation
+mode, Global Edit).
+
+**Round G - patterns and brushes (2 releases):** the Pattern editing mode (grid, brick, hex, live copies); Pattern and
+Scatter brushes along a path.
+
+**Round H - optional:** a vector shape through 3D and materials; Mockup on a photo (depth + warp); gradient on a
+stroke; Export for Screens; Intertwine.
+
+## Sources
+
+- What's new in Illustrator on desktop (2026 releases): https://helpx.adobe.com/illustrator/using/whats-new.html
+- Illustrator release notes: https://helpx.adobe.com/illustrator/release-notes.html
+- Illustrator 2026 (v30.0) announcement: https://community.adobe.com/announcements-651/illustrator-2026-v30-0-font-browser-color-snapping-artboards-enhancements-turntable-and-more-1546612
+- Illustrator features: https://www.adobe.com/nz/products/illustrator/features.html
+- Moving from CorelDRAW to Illustrator (Shape Builder, Pathfinder): https://community.adobe.com/questions-652/transitioning-from-coreldraw-to-illustrator-1655395
+- Live Paint vs a flood fill: https://community.adobe.com/questions-652/corel-vs-illustrator-826539
+- Global Edit, Pattern Maker: https://dev.to/dadkeys/5-hidden-adobe-illustrator-features-every-designer-and-dev-should-know-3k28
