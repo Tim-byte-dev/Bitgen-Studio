@@ -3104,6 +3104,7 @@
     if (win.PCSmartGuides && win.PCSmartGuides.install) win.PCSmartGuides.install(E);   // 3.123.0: View ▸ Smart Guides (after the snapping it wraps)
     if (win.PCIsolate && win.PCIsolate.install) win.PCIsolate.install(E);   // 3.125.0: Layer ▸ ⧉ Isolate Group (double-click a group's part)
     if (win.PCGlobalEdit && win.PCGlobalEdit.install) win.PCGlobalEdit.install(E);   // 3.125.0: Edit ▸ 🌐 Global Edit
+    if (win.PCPatternEdit && win.PCPatternEdit.install) win.PCPatternEdit.install(E);   // 3.127.0: Edit ▸ ▦ Make Pattern / Edit Pattern (the pattern editing mode)
     if (win.PCDims && win.PCDims.install) win.PCDims.install(E);
     if (win.PCFrames && win.PCFrames.install) win.PCFrames.install(E);
     if (win.PCPrefs && win.PCPrefs.install) win.PCPrefs.install(E);   // 2.444.0: ⚙ the editor's settings (tabs modules add)

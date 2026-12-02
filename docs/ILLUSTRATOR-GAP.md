@@ -62,7 +62,7 @@ Those four are the round worth doing. The rest are smaller conveniences, listed 
 
 | Illustrator | bitGen now | Value | Effort |
 |---|---|---|---|
-| **Pattern editing mode**: edit a tile with live copies round it (grid, brick by row / column, hex), the overlap and the spacing shown | 🟡 the Pattern Library (define a pattern from a selection); 🔁 Pattern repeats a shape | ★★ | M |
+| **Pattern editing mode**: edit a tile with live copies round it (grid, brick by row / column, hex), the overlap and the spacing shown | ✅ 3.127.0 (Edit ▸ ▦ Make Pattern: live copies, grid / brick / hex, sized to art + spacing or set, a seamless tile into the Pattern Library, ▦ Edit Pattern) | ★★ | M |
 | **Pattern brush** (tiles along a path, with corner and end tiles) and **Scatter brush** (copies strewn along a path - size, spacing, scatter, rotation randomised) | 🟡 Artistic Media's Brush stretches one drawing along a path (an Art brush); 🔁 Pattern places copies along a path | ★★ | M |
 | **Repeat**: radial, grid, mirror - live, edit one to change all | ✅ ⧓ vector symmetry (radial + mirror, live), 🔁 Pattern (grid, circle) | - | - |
 
@@ -107,8 +107,8 @@ optional.
 **Round F - drawing conveniences (2 releases):** ✅ Shaper + Join (3.120.0), ✅ Blob Brush (3.121.0); ✅ Smart Guides (3.123.0), ✅ Isolation
 mode + Global Edit (3.125.0). **Round F is done.**
 
-**Round G - patterns and brushes (2 releases):** the Pattern editing mode (grid, brick, hex, live copies); Pattern and
-Scatter brushes along a path.
+**Round G - patterns and brushes (2 releases):** ✅ the Pattern editing mode (3.127.0); Pattern and Scatter brushes
+along a path.
 
 **Round H - optional:** a vector shape through 3D and materials; Mockup on a photo (depth + warp); gradient on a
 stroke; Export for Screens; Intertwine.

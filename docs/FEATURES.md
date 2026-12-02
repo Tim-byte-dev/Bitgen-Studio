@@ -1229,6 +1229,7 @@ A layered picture editor with selections, retouching, smart objects, type, vecto
 - **Fixes** — ✨ Generate with a closed shape active puts the picture inside it again, AI results get their names back, and the timeline's ⚙ Compile waits for a text picture still being saved (3.124.0)
 - **Isolation mode + Global Edit** — double-click a group's part (or Layer ▸ ⧉ Isolate Group) to work inside it with the rest dimmed and out of reach, new layers going in, a breadcrumb bar and Esc to leave; Edit ▸ 🌐 Global Edit changes every similar shape at once (outline and changed look settings, each keeps its place, one undo step). *Where:* Layer ▸ ⧉ Isolate Group · Edit ▸ 🌐 Global Edit (3.125.0)
 - **Compile without V1** — the StoryBoard's first scene fills an empty V1, and ⚙ Compile / ⚡ Render preview go ahead with an empty V1 when other layers have clips (a black base the timeline's length goes under them) (3.126.0)
+- **Pattern editing mode** — pick layers, Edit ▸ ▦ Make Pattern: the tile repeated round itself live while you edit it (grid, brick by row / column, hex), sized to the art with spacing or set by hand; ✓ Done saves a seamless tile to the Pattern Library and keeps the art for ▦ Edit Pattern. *Where:* Edit ▸ ▦ Make Pattern / ▦ Edit Pattern (3.127.0)
 
 ### Actions and automation
 

@@ -10886,6 +10886,25 @@ wherever it is and whatever its colour, and marked with magenta corners.
 - The others' change is part of the same **undo** step, so undo gives each one back its own earlier state.
 - **Esc**, **✓ Done**, or picking something else ends it.
 
+### The pattern editing mode - make a repeating pattern from your own drawing (3.127.0)
+
+Pick the layers to repeat (Shift-click several, or pick a group), then **Edit ▸ ▦ Make Pattern**. They become the
+pattern's **tile**, shown repeated all round itself, live, while you keep drawing and editing it. The rest of the picture
+is dimmed and out of reach, and anything you draw meanwhile becomes part of the tile.
+
+The **Pattern Options** panel:
+- **Name**.
+- **Tile type**: Grid, Brick by Row, Brick by Column (offset 1/2 to 1/5), Hex by Column, Hex by Row.
+- **Size tile to art** with an **H / V spacing** (a negative spacing lets the copies overlap), or the tile's own
+  **Width / Height**.
+- **Copies** 3 × 3, 5 × 5 or 7 × 7, how much they are **dimmed**, and **Show tile edge**.
+- **Then a Pattern fill layer with it**: after ✓ Done, a new Pattern fill layer uses it.
+
+**✓ Done** puts a seamless tile into the **Pattern Library**. Art crossing the tile's edge comes in on the other side,
+and brick and hex rows are built in. Pattern fill layers and Layer Style ▸ Pattern Overlay can use it from there. The art
+is kept, hidden, in a group **▦ Pattern: name** with its settings: **Edit ▸ ▦ Edit Pattern** opens it again, and ✓ Done
+then saves over the same name. **💾 Copy** saves a copy and keeps editing; **✕ Cancel** or **Esc** leaves without saving.
+
 ### Fixes in 3.126.0 - V1 and ⚙ Compile
 
 - **The StoryBoard's scenes and V1**: a finished scene goes onto **V1** while V1 is still empty, as a dropped clip does.
