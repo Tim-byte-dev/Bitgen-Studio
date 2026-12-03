@@ -11057,6 +11057,18 @@ way round (the handle sits back at the start); a minus angle turns the other way
 - Draw while looking straight at the face (⊥ Look at): a shape drawn with the face at a slant is put on it at the wrong
   size (a warning says so).
 
+### 🧊 Drag a Fillet / Chamfer's size; hover before you pick (3.142.0)
+
+- **Fillet / Chamfer size handle:** with a 3D layer picked (the Move tool) and a **Fillet** or **Chamfer** picked in the 🧊 3D
+  bar, a blue handle sits in the middle of a rounded (bevelled) edge - round for a fillet, a diamond for a chamfer, with a
+  short arrow and a dashed line back to where the sharp edge was. Drag it away from the edge: **Radius n** / **Size n** shows
+  beside it (0.5 steps; hold **Shift** while dragging for 0.1); let go and the body is built again - one undo step. The handle
+  sits on an edge of the body's top, bottom or upright corners that is really rounded (the front-most one); a body whose
+  edges are not square to its box (a revolved vase, a slanted side) shows none - type the size in the bar.
+- **Two sides extrude:** an Extrude set to **Two sides** has a second arrow on its other end - drag it for **Other side**.
+- **Hover:** with **Pick ▾** set to Face, Edge, Vertex or any, what a click would pick lights up faintly under the pointer
+  (the pointer turns into a hand) - click to pick it.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

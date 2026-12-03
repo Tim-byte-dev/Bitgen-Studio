@@ -85,7 +85,47 @@
     return { left: { o: [0, 0], d: [0, 1] }, right: { o: [box.w, 0], d: [0, 1] }, bottom: { o: [0, 0], d: [1, 0] }, top: { o: [0, box.h], d: [1, 0] } };
   }
   const AXES = [["left", "Left edge"], ["right", "Right edge"], ["bottom", "Bottom edge"], ["top", "Top edge"]];
-  const pure = { segsOfSub, pathProfiles, axesOf, AXES, spineOf };
+  /* 3.142.0 (pure - test-ie314200.js): a Fillet / Chamfer's size handle sits where the round / bevel crosses the middle of
+     a rounded edge; sizeRefs(mesh, type, edges, v) finds those edges on a body's mesh (see the handle in bar3d) */
+  const KF = { fillet: 1 - Math.SQRT1_2, chamfer: 0.5 };
+  /** the closest point of triangle abc to p (Ericson's Real-Time Collision Detection 5.1.5) - its distance */
+  function triDist(p, a, b, c) {
+    const sub = (x, y) => [x[0] - y[0], x[1] - y[1], x[2] - y[2]], dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2], at = (q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), d1 = dot(ab, ap), d2 = dot(ac, ap); if (d1 <= 0 && d2 <= 0) return at(a);
+    const bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp); if (d3 >= 0 && d4 <= d3) return at(b);
+    const vc = d1 * d4 - d3 * d2; if (vc <= 0 && d1 >= 0 && d3 <= 0) { const v = d1 / (d1 - d3); return at([a[0] + ab[0] * v, a[1] + ab[1] * v, a[2] + ab[2] * v]); }
+    const cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp); if (d6 >= 0 && d5 <= d6) return at(c);
+    const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) { const w = d2 / (d2 - d6); return at([a[0] + ac[0] * w, a[1] + ac[1] * w, a[2] + ac[2] * w]); }
+    const va = d3 * d6 - d5 * d4; if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / (d4 - d3 + (d5 - d6)); return at([b[0] + (c[0] - b[0]) * w, b[1] + (c[1] - b[1]) * w, b[2] + (c[2] - b[2]) * w]); }
+    const dn = 1 / (va + vb + vc), v = vb * dn, w = vc * dn; return at([a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w]);
+  }
+  /** how far point p is from the mesh's surface (only the triangles near it) */
+  function meshDist(m, p, lim) {
+    const V = m.vertices, T = m.triangles, P = (i) => [V[3 * i], V[3 * i + 1], V[3 * i + 2]]; let best = Infinity;
+    for (let t = 0; t + 2 < T.length; t += 3) {
+      const i = T[t], j = T[t + 1], k = T[t + 2]; let out = false;
+      for (let ax = 0; ax < 3 && !out; ax++) { const lo = Math.min(V[3 * i + ax], V[3 * j + ax], V[3 * k + ax]), hi = Math.max(V[3 * i + ax], V[3 * j + ax], V[3 * k + ax]); out = p[ax] < lo - lim || p[ax] > hi + lim; }
+      if (!out) best = Math.min(best, triDist(p, P(i), P(j), P(k)));
+    }
+    return best;
+  }
+  /** the rounded / bevelled edges a handle can sit on: [{C, s, t}] (the body's own space), checked on the mesh */
+  function sizeRefs(m, type, edges, v) {
+    const V = m.vertices, n = Math.floor(V.length / 3); if (!n) return [];
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { const x = V[3 * i + a]; if (x < lo[a]) lo[a] = x; if (x > hi[a]) hi[a] = x; }
+    const size = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) || 1, tol = size * 1e-3 + 1e-3;
+    const across = (ax, ext, o) => { let a = Infinity, b = -Infinity; for (let i = 0; i < n; i++) if (Math.abs(V[3 * i + ax] - ext) < tol) { const w = V[3 * i + o]; if (w < a) a = w; if (w > b) b = w; } return a <= b ? (a + b) / 2 : null; };
+    const cands = [], zs = edges === "top" ? [1] : edges === "bottom" ? [-1] : edges === "vertical" ? [] : [1, -1];
+    for (const zz of zs) for (const [ax, sg] of [[0, 1], [0, -1], [1, 1], [1, -1]]) {     // a side's middle, at the top / bottom
+      const ext = sg > 0 ? hi[ax] : lo[ax], o = 1 - ax, mid = across(ax, ext, o); if (mid == null) continue;
+      const C = [0, 0, 0], s = [0, 0, 0]; C[ax] = ext; C[o] = mid; C[2] = zz > 0 ? hi[2] : lo[2]; s[ax] = sg; cands.push({ C, s, t: [0, 0, zz] });
+    }
+    if (edges === "vertical" || edges === "all") for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) cands.push({ C: [sx > 0 ? hi[0] : lo[0], sy > 0 ? hi[1] : lo[1], (lo[2] + hi[2]) / 2], s: [sx, 0, 0], t: [0, sy, 0] });
+    const kf = KF[type], lim = 0.12 * v + 0.06 + tol;                // a sharp edge's point lies 0.29 r (0.5 d) inside: refused
+    return cands.filter(({ C, s, t }) => meshDist(m, [0, 1, 2].map((i) => C[i] - (s[i] + t[i]) * v * kf), lim) < lim);
+  }
+  const pure = { segsOfSub, pathProfiles, axesOf, AXES, spineOf, KF, triDist, meshDist, sizeRefs };
 
   function install(E) {
     const S = E.S, store = E.store, say = E.say || (() => {});
@@ -440,18 +480,20 @@
         const feats = ac.features || [], fk = L.id + "/" + ac.id; let fid = U3.feat[fk]; if (!feats.some((f) => f.id === fid)) fid = feats.length ? feats[feats.length - 1].id : null;
         const f = feats.find((x) => x.id === fid); return f ? { ac, f, one: f.type === "combine" && f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : f } : null;
       }
-      /** the arrow of the picked Extrude: {L, fid, d, a (canvas, its base on the end face), u (canvas unit dir), per (canvas px a model unit), sg} | null */
-      function arrowOf() {
+      /** the arrow of the picked Extrude: {L, fid, d, a (canvas, its base on the end face), u (canvas unit dir), per (canvas px a model unit), sg, k} | null;
+          3.142.0: which = 2 - a "Two sides" extrude's OTHER side (its Other side value, k "dist2", pointing down the extrude) */
+      function arrowOf(which) {
         const L = S.w ? E.layer() : null; if (!L || !E.body.isBody || !E.body.isBody(L) || !E.body.pointOnCanvas || S.tool !== "move") return null;
         const fn = featNow(L); if (!fn || fn.f.off || !["extrude", "pushface", "edgeface", "vertline"].includes(fn.one.type)) return null;
-        const { ac, f, one } = fn;
-        let d; try { d = B().expr(one.dist, B().resolveParams(ac.params || []).values); } catch (e) { return null; }
+        const { ac, f, one } = fn, two = which === 2;
+        if (two && !(one.type === "extrude" && one.dir === "two")) return null;
+        let d; try { d = B().expr(two ? (one.dist2 == null ? "0" : one.dist2) : one.dist, B().resolveParams(ac.params || []).values); } catch (e) { return null; }
         let endP, dirL;
         if (one.type === "extrude") {
           const shp = byId(one.sketch), sk = shp && isShape(shp) ? sketchOf(shp) : (ac.snap && ac.snap[one.sketch]) || (f.tool && f.tool.snap && f.tool.snap[one.sketch]) || null;
           if (!sk || !sk.box) return null;
           let z; try { z = B().expr(one.z == null ? "0" : one.z, B().resolveParams(ac.params || []).values); } catch (e) { return null; }
-          endP = [sk.box.w / 2, sk.box.h / 2, one.dir === "sym" ? z + d / 2 : z + d]; dirL = [0, 0, 1];
+          endP = [sk.box.w / 2, sk.box.h / 2, two ? z - d : one.dir === "sym" ? z + d / 2 : z + d]; dirL = [0, 0, two ? -1 : 1];
         } else {                                                          // 3.139.0: a picked face / edge / vertex: on it, along its way
           dirL = one.type === "pushface" ? (one.ref.n || [0, 0, 1]) : B().dirVec(one); const p0 = one.ref.p || [0, 0, 0];
           endP = [0, 1, 2].map((i) => p0[i] + dirL[i] * d);
@@ -460,8 +502,9 @@
         const toC = (p) => { const q = st(p); return E.body.pointOnCanvas(L, xf(q[0], q[1], q[2])); };
         const a = toC(endP), a2 = toC(endP.map((v, i) => v + dirL[i])), dv = [a2[0] - a[0], a2[1] - a[1]], per = Math.hypot(dv[0], dv[1]);
         if (!(per > 0.02)) return null;
-        return { L, fid: f.id, d, a, u: [dv[0] / per, dv[1] / per], per, sg: d < 0 ? -1 : 1, word: one.type === "extrude" ? "Depth" : one.type === "pushface" ? "Distance" : "Length" };
+        return { L, fid: f.id, d, a, u: [dv[0] / per, dv[1] / per], per, sg: d < 0 ? -1 : 1, k: two ? "dist2" : "dist", word: two ? "Other side" : one.type === "extrude" ? "Depth" : one.type === "pushface" ? "Distance" : "Length" };
       }
+      const arrows = () => [arrowOf(), arrowOf(2)].filter(Boolean);
       const tipOf = (A, z) => [A.a[0] + A.u[0] * A.sg * ARROW / z, A.a[1] + A.u[1] * A.sg * ARROW / z];
       function nearArrow(A, p, z) {
         const t = tipOf(A, z), ab = [t[0] - A.a[0], t[1] - A.a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1, k = Math.max(0, Math.min(1, ((p[0] - A.a[0]) * ab[0] + (p[1] - A.a[1]) * ab[1]) / L2));
@@ -499,8 +542,49 @@
         if (snap) { best = Math.round(best / 15) * 15; if (!best) best = from > 0 ? 15 : -15; }
         return Math.max(-360, Math.min(360, best));
       }
+      /* ---- 3.142.0: a FILLET / CHAMFER's size handle - on a rounded (bevelled) edge of the body, in the middle of the round
+         (the bevel): the sharp edge it replaced C, its two faces' normals s and t (the body's own space); a fillet of radius r
+         passes through C - r (1 - 1/√2) (s + t), a chamfer of size d through C - d/2 (s + t). Candidate edges come from the
+         body's box (each side's middle at the top / bottom; the four upright corners) and the edge set; one counts only when
+         that point is ON the body's mesh (so a sharp edge, a slanted side or a revolved body offer none) - the front-most is
+         shown. Drag it away from the edge = bigger (0.5 steps; Shift 0.1), let go = rebuilt once - one undo step. */
+      const sizeCache = new WeakMap();
+      /** the picked Fillet / Chamfer's handle: {L, fid, k, v, at(r) -> canvas, u, per, word, c (canvas of the sharp edge)} | null */
+      function sizeOf() {
+        const L = S.w ? E.layer() : null; if (!L || !E.body.isBody || !E.body.isBody(L) || !E.body.pointOnCanvas || !E.body.meshOf || S.tool !== "move" || !PB().itemXf) return null;
+        const fn = featNow(L); if (!fn || fn.f.off || !KF[fn.f.type]) return null;
+        const { ac, f } = fn, k = f.type === "fillet" ? "radius" : "dist";
+        let v; try { v = B().expr(f[k], B().resolveParams(ac.params || []).values); } catch (e) { return null; }
+        const m = E.body.meshOf(L, ac); if (!(v > 0) || !m) return null;
+        const ck = [f.id, f.type, f.edges, v].join("|"); let c = sizeCache.get(m);
+        if (!c || c.key !== ck) { c = { key: ck, refs: sizeRefs(m, f.type, f.edges, v) }; sizeCache.set(m, c); }
+        if (!c.refs.length) return null;
+        const xf = PB().itemXf(ac), X = L.smart.scene3d || L.smart.body, kf = KF[f.type], P3 = (r, R) => [0, 1, 2].map((i) => R.C[i] - (R.s[i] + R.t[i]) * r * kf);
+        const dz = (R) => (PB().toScreen ? PB().toScreen(X.view, xf(...P3(v, R)))[2] : 0), R = c.refs.slice().sort((a, b) => dz(b) - dz(a))[0];   // the front-most
+        const at = (r) => { const q = P3(r, R); return E.body.pointOnCanvas(L, xf(q[0], q[1], q[2])); };
+        const a = at(v), a2 = at(v + 1), dv = [a2[0] - a[0], a2[1] - a[1]], per = Math.hypot(dv[0], dv[1]); if (!(per > 0.02)) return null;
+        return { L, fid: f.id, k, v, at, u: [dv[0] / per, dv[1] / per], per, word: f.type === "fillet" ? "Radius" : "Size", kind: f.type, c: E.body.pointOnCanvas(L, xf(R.C[0], R.C[1], R.C[2])) };
+      }
+      const SZ_ARROW = 24;
+      const nearSize = (Z, q, z) => { const h = Z.at(Z.v), t = [h[0] + Z.u[0] * SZ_ARROW / z, h[1] + Z.u[1] * SZ_ARROW / z]; return Math.hypot(q[0] - h[0], q[1] - h[1]) * z < 10 || segD(q, h, t).d * z < 7; };
+      const niceR = (v, fine) => { const st = fine ? 0.1 : 0.5; return Math.max(st, Math.round(Math.round(v / st) * st * 10) / 10); };
       E.overlayHooks.push((g, px) => {
-        const A = man && !man.R ? man.A : man ? null : arrowOf(); if (!A) return;
+        const Z = man && man.Z ? man.Z : man ? null : sizeOf(); if (!Z) return;
+        const z = S.zoom || 1, p = px || 1 / z, cur = man && man.Z && man.cur != null ? man.cur : Z.v, h = Z.at(cur), t = [h[0] + Z.u[0] * SZ_ARROW * p, h[1] + Z.u[1] * SZ_ARROW * p];
+        g.save(); g.strokeStyle = "rgba(38,128,235,.6)"; g.lineWidth = 1.5 * p; g.setLineDash([4 * p, 3 * p]); g.beginPath(); g.moveTo(Z.c[0], Z.c[1]); g.lineTo(h[0], h[1]); g.stroke(); g.setLineDash([]);
+        g.strokeStyle = "#2680eb"; g.fillStyle = "#2680eb"; g.lineWidth = 2.5 * p; g.lineCap = "round"; g.beginPath(); g.moveTo(h[0], h[1]); g.lineTo(t[0], t[1]); g.stroke();
+        const ux = Z.u[0], uy = Z.u[1], hs = 9 * p;
+        g.beginPath(); g.moveTo(t[0] + ux * hs * 0.6, t[1] + uy * hs * 0.6); g.lineTo(t[0] - ux * hs * 0.6 - uy * hs * 0.5, t[1] - uy * hs * 0.6 + ux * hs * 0.5); g.lineTo(t[0] - ux * hs * 0.6 + uy * hs * 0.5, t[1] - uy * hs * 0.6 - ux * hs * 0.5); g.closePath(); g.fill();
+        g.beginPath(); if (Z.kind === "chamfer") { const r = 6.5 * p; g.moveTo(h[0], h[1] - r); g.lineTo(h[0] + r, h[1]); g.lineTo(h[0], h[1] + r); g.lineTo(h[0] - r, h[1]); g.closePath(); } else g.arc(h[0], h[1], 5.5 * p, 0, Math.PI * 2);
+        g.fillStyle = "#2680eb"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1.5 * p; g.stroke();
+        if (man && man.Z && man.cur != null) { const txt = Z.word + " " + man.cur; g.font = `600 ${12 * p}px system-ui,sans-serif`; const w = g.measureText(txt).width; g.fillStyle = "rgba(20,20,20,.85)"; g.fillRect(t[0] + 10 * p, t[1] - 18 * p, w + 10 * p, 18 * p); g.fillStyle = "#fff"; g.fillText(txt, t[0] + 15 * p, t[1] - 5 * p); }
+        g.restore();
+      });
+      E.overlayHooks.push((g, px) => {
+        const As = man && man.A ? [man.A] : man ? [] : arrows();
+        for (const A of As) drawArrow(g, px, A);
+      });
+      function drawArrow(g, px, A) {
         const z = S.zoom || 1, p = px || 1 / z;
         let base = A.a;
         if (man && man.cur != null) { const dd = (man.cur - A.d) * A.per; base = [A.a[0] + A.u[0] * dd, A.a[1] + A.u[1] * dd]; }
@@ -515,29 +599,29 @@
           const txt = (A.word || "Depth") + " " + man.cur; g.font = `600 ${12 * p}px system-ui,sans-serif`; const w = g.measureText(txt).width;
           g.fillStyle = "rgba(20,20,20,.85)"; g.fillRect(t[0] + 10 * p, t[1] - 18 * p, w + 10 * p, 18 * p); g.fillStyle = "#fff"; g.fillText(txt, t[0] + 15 * p, t[1] - 5 * p);
         }
-      });
+      }
       E.stage.addEventListener("pointerdown", (e) => {
         if (e.button !== 0 || man || !E.pos) return;
-        const p = E.pos(e), R = arcOf();
-        if (R && nearArc(R, p, S.zoom || 1)) { e.stopImmediatePropagation(); e.preventDefault(); man = { R, cur: null }; try { E.stage.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } return; }   // 3.140.0
-        const A = arrowOf(); if (!A) return;
-        if (!nearArrow(A, p, S.zoom || 1)) return;
-        e.stopImmediatePropagation(); e.preventDefault();
-        man = { A, p0: p, cur: null }; try { E.stage.setPointerCapture(e.pointerId); } catch (er) { /* fine */ }
+        const p = E.pos(e), z = S.zoom || 1, R = arcOf(), grab = (m) => { e.stopImmediatePropagation(); e.preventDefault(); man = m; U3.hover = null; try { E.stage.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } };
+        if (R && nearArc(R, p, z)) return grab({ R, cur: null });                       // 3.140.0
+        const Z = sizeOf(); if (Z && nearSize(Z, p, z)) return grab({ Z, p0: p, cur: null });   // 3.142.0
+        const A = arrows().find((x) => nearArrow(x, p, z)); if (!A) return;             // 3.142.0: + a two sides extrude's other arrow
+        grab({ A, p0: p, cur: null });
       }, true);
       E.stage.addEventListener("pointermove", (e) => {
-        if (!man) { if (!E.pos) return; const A = arrowOf(), R = arcOf(), q = E.pos(e); if (A || R) E.stage.style.cursor = (A && nearArrow(A, q, S.zoom || 1)) || (R && nearArc(R, q, S.zoom || 1)) ? "grab" : ""; return; }
+        if (!man) { if (!E.pos) return; const q = E.pos(e), z = S.zoom || 1, R = arcOf(), Z = sizeOf(), As = arrows(); const on = As.some((A) => nearArrow(A, q, z)) || (R && nearArc(R, q, z)) || (Z && nearSize(Z, q, z)); E.stage.style.cursor = on ? "grab" : U3.hover ? "pointer" : ""; return; }
         e.stopImmediatePropagation();
         if (man.R) { man.cur = arcAngle(man.R, E.pos(e), man.cur == null ? man.R.ang : man.cur, e.shiftKey); E.stage.style.cursor = "grabbing"; E.drawOverlay(); return; }
-        const p = E.pos(e), along = (p[0] - man.p0[0]) * man.A.u[0] + (p[1] - man.p0[1]) * man.A.u[1];
-        man.cur = niceD(man.A.d + along / man.A.per, e.shiftKey); E.stage.style.cursor = "grabbing"; E.drawOverlay();
+        const M = man.Z || man.A, p = E.pos(e), along = (p[0] - man.p0[0]) * M.u[0] + (p[1] - man.p0[1]) * M.u[1];
+        man.cur = man.Z ? niceR(M.v + along / M.per, e.shiftKey) : niceD(M.d + along / M.per, e.shiftKey); E.stage.style.cursor = "grabbing"; E.drawOverlay();
       }, true);
       E.stage.addEventListener("pointerup", (e) => {
         if (!man) return; e.stopImmediatePropagation();
         const m = man; man = null; E.stage.style.cursor = "";
         if (m.R) { if (m.cur != null && m.cur !== m.R.ang) setVal(m.R.L, m.R.fid, "angle", String(m.cur)); E.drawOverlay(); return; }
+        if (m.Z) { if (m.cur != null && m.cur !== m.Z.v) setVal(m.Z.L, m.Z.fid, m.Z.k, String(m.cur)); E.drawOverlay(); return; }
         if (m.cur == null || m.cur === m.A.d) { E.drawOverlay(); return; }
-        setVal(m.A.L, m.A.fid, "dist", String(m.cur)); E.drawOverlay();
+        setVal(m.A.L, m.A.fid, m.A.k || "dist", String(m.cur)); E.drawOverlay();
       }, true);
       /* ---- 3.139.0 (Tim: "allow user to select edge or face or vertex on a body and extrude that face or edge (will create
          a new face) or vertex (will create a new edge)"): Pick ▾ Face / Edge / Vertex / any - a click on a body (the Move
@@ -621,6 +705,35 @@
         U3.pick = hit; if (E.body.active(L).id !== hit.bid) E.body.pickBody(L, hit.bid, true);
         U3.key = ""; paint3d(); E.drawOverlay();
       }, true);
+      /* 3.142.0: a HOVER highlight - with Pick ▾ Face / Edge / Vertex / any, what a click would pick lights up faintly under
+         the pointer (the Move tool, no button held; once a frame at most); a dashed edge, a ring for a vertex. */
+      U3.hover = null; let hovQ = null, hovRaf = 0;
+      const hovSig = (h) => (h ? [h.L, h.bid, h.kind, h.kind === "face" ? h.gr.join(",") : h.kind === "edge" ? h.g : h.ref.p.join(",")].join("|") : "");
+      function hoverNow() {
+        hovRaf = 0; const q = hovQ; if (!q) return;
+        const L = S.w ? E.layer() : null, ok = !man && U3.mode !== "body" && S.tool === "move" && L && L.smart && L.smart.scene3d;
+        let h = ok ? pickAt(L, q) : null;
+        if (h && U3.pick && hovSig(h) === hovSig(U3.pick)) h = null;          // already picked: its own blue shows
+        if (hovSig(h) === hovSig(U3.hover)) return;
+        U3.hover = h; E.stage.style.cursor = h ? "pointer" : ""; E.drawOverlay();
+      }
+      E.stage.addEventListener("pointermove", (e) => {
+        if (man || e.buttons || !E.pos) return;
+        if (U3.mode === "body" && !U3.hover) return;
+        hovQ = E.pos(e); if (!hovRaf) hovRaf = (root.requestAnimationFrame || ((f) => root.setTimeout(f, 16)))(hoverNow);
+      });
+      E.stage.addEventListener("pointerleave", () => { hovQ = null; if (U3.hover) { U3.hover = null; E.drawOverlay(); } });
+      E.stage.addEventListener("pointerdown", () => { if (U3.hover) { U3.hover = null; E.drawOverlay(); } });
+      E.overlayHooks.push((g, px) => {
+        const hv = U3.hover, L = S.w ? E.layer() : null; if (!hv || !L || L.id !== hv.L || !L.smart.scene3d || U3.mode === "body" || man) return;
+        const b = L.smart.scene3d.bodies.find((x) => x.id === hv.bid); if (!b) return; const pj = projOf(L, b); if (!pj) return;
+        const p = px || 1 / (S.zoom || 1), { m, P, Q } = pj; g.save();
+        g.fillStyle = "rgba(38,128,235,.16)"; g.strokeStyle = "rgba(38,128,235,.85)"; g.lineWidth = 2 * p; g.lineCap = "round";
+        if (hv.kind === "face") { const T = m.triangles; g.beginPath(); for (let t = hv.gr[0]; t < hv.gr[0] + hv.gr[1] && t + 2 < T.length; t += 3) { const a = P[T[t]], c = P[T[t + 1]], d = P[T[t + 2]]; g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); } g.fill(); }
+        else if (hv.kind === "edge") { const gr = (m.edgeGroups || []).find((x) => x[2] === hv.g); if (gr) { g.setLineDash([5 * p, 3 * p]); g.beginPath(); for (let k = gr[0]; k + 1 < gr[0] + gr[1]; k += 2) { g.moveTo(Q[k][0], Q[k][1]); g.lineTo(Q[k + 1][0], Q[k + 1][1]); } g.stroke(); } }
+        else { const c = E.body.pointOnCanvas(L, PB().itemXf(b)(hv.ref.p[0], hv.ref.p[1], hv.ref.p[2])); g.beginPath(); g.arc(c[0], c[1], 6 * p, 0, Math.PI * 2); g.stroke(); }
+        g.restore();
+      });
       E.overlayHooks.push((g, px) => {                                   // the picked face / edge / vertex, blue
         const pk = U3.pick, L = S.w ? E.layer() : null; if (!pk || !L || L.id !== pk.L || !L.smart.scene3d) return;
         const b = L.smart.scene3d.bodies.find((x) => x.id === pk.bid); if (!b) return; const pj = projOf(L, b); if (!pj) return;
@@ -704,7 +817,7 @@
         const p = px || 1 / (S.zoom || 1), T = pj.m.triangles, P = pj.P; g.save(); g.fillStyle = "rgba(245,158,44,.12)"; g.strokeStyle = "rgba(245,158,44,.9)"; g.lineWidth = 1.5 * p; g.setLineDash([6 * p, 4 * p]);
         g.beginPath(); for (let t = U3.plane.gr[0]; t < U3.plane.gr[0] + U3.plane.gr[1] && t + 2 < T.length; t += 3) { const a = P[T[t]], c = P[T[t + 1]], d = P[T[t + 2]]; g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); } g.fill(); g.restore();
       });
-      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, nav3d, bodyUsing, state: U3, arrow: arrowOf, arc: arcOf, dragging: () => !!man, pickAt, extrudePick,
+      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, nav3d, bodyUsing, state: U3, arrow: arrowOf, arrows, arc: arcOf, size: sizeOf, hover: () => U3.hover, dragging: () => !!man, pickAt, extrudePick,
         onFace: () => !!planeNow(), toFace, lookView, lookAtFace, sketchOnFace, faceSteps };
     }
   }

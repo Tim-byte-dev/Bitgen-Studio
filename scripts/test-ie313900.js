@@ -34,7 +34,7 @@ check("body3docc: the mesh keeps faceGroups / edgeGroups (picking on the canvas)
 check("the 3D bar: Pick ▾ Body / Face / Edge / Vertex / any (kept), a capture press picks (front-most, vertex > edge > face), ⬆ Extrude face / edge / vertex adds the feature and picks it",
   /\["body", "Body"\], \["face", "Face"\], \["edge", "Edge"\], \["vertex", "Vertex"\], \["any", "Face \/ edge \/ vertex"\]/.test(BS) && /store\.set\("bar3d\.pick", v\)/.test(BS) && /const hit = pickAt\(L, E\.pos\(e\)\);/.test(BS)
   && /if \(vert && \(md === "vertex" \|\| md === "any"\)\)/.test(BS) && /btn\("⬆ Extrude " \+ what/.test(BS) && /U3\.feat\[L\.id \+ "\/" \+ b2\.id\] = f\.id; U3\.pick = null;/.test(BS));
-check("the arrow drags their distance too ('Distance' / 'Length'), and only by its outer part (the face under its foot stays clickable)", /word: one\.type === "extrude" \? "Depth" : one\.type === "pushface" \? "Distance" : "Length"/.test(BS) && /return k > 0\.3 && Math\.hypot/.test(BS));
+check("the arrow drags their distance too ('Distance' / 'Length'), and only by its outer part (the face under its foot stays clickable)", /word: (two \? "Other side" : )?one\.type === "extrude" \? "Depth" : one\.type === "pushface" \? "Distance" : "Length"/.test(BS) && /return k > 0\.3 && Math\.hypot/.test(BS));
 check("the 3D Bodies tab names them (⬆ the face pulled out / pushed in, ▱ a new face from an edge, ╱ a new edge from a vertex)", /the face \$\{String\(f\.dist\)\.trim\(\)\.startsWith\("-"\) \? "pushed in" : "pulled out"\}/.test(PB) && /a new face from an edge/.test(PB) && /a new edge from a vertex/.test(PB));
 check("the view cube is top RIGHT again", /const cl = r\.right - kr\.left - CUBE - 14/.test(PB));
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
