@@ -336,7 +336,7 @@
   function css() {
     if ($("ppSolidCss")) return;
     const s = doc.createElement("style"); s.id = "ppSolidCss";
-    s.textContent = "#ppSolid{position:absolute;right:8px;top:8px;z-index:6;width:236px;max-height:calc(100% - 16px);overflow:auto;background:var(--panel,#1f1c17);border:1px solid var(--line,#444);border-radius:6px;padding:6px 8px;font-size:11px;box-shadow:0 6px 20px #0008;display:none}"
+    s.textContent = "#ppSolid{position:absolute;right:calc(8px + var(--ppSecW,0px));top:8px;z-index:6;width:236px;max-height:calc(100% - 16px);overflow:auto;background:var(--panel,#1f1c17);border:1px solid var(--line,#444);border-radius:6px;padding:6px 8px;font-size:11px;box-shadow:0 6px 20px #0008;display:none}"
       + "#ppSolid .sh{font-weight:600;color:var(--tiger,#f59e2c);margin:0 0 6px;display:flex;gap:4px;align-items:center}#ppSolid .sh input{flex:1;min-width:0;font-size:11px}"
       + "#ppSolid .sr{display:grid;grid-template-columns:1fr 112px;gap:4px;align-items:center;margin:3px 0}#ppSolid .sr input[type=text],#ppSolid .sr input[type=number],#ppSolid .sr select{width:112px;font-size:11px;padding:1px 3px}"
       + "#ppSolid .sb{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 2px}#ppSolid .sb button{font-size:11px;padding:2px 6px}#ppSolid .sf{display:flex;gap:2px;align-items:center;padding:2px 0;border-bottom:1px solid #ffffff10}"

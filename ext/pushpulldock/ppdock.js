@@ -492,6 +492,7 @@
       }
       if (!(S.over || inDock || $("pushpulldock").matches(":hover"))) return;
       if (a && a !== S.V.canvas && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+      if (a && a.closest && a.closest("[data-ownkeys]")) return;          // 3.164.0: a control with its own keys (the ✂ section's handles: ↑ ↓)
       if (doc.querySelector("dialog[open]")) return;
       const k = e.key, ctl = e.ctrlKey || e.metaKey;
       const done = () => { e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };

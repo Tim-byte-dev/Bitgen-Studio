@@ -28,7 +28,8 @@
     const T = await three();
     const V = { T, host, M: null, sel: { f: [], e: [] }, hover: null, group: null, styleName: "edges", isOrtho: false };
     host.style.position = host.style.position || "relative";
-    const R = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false });
+    const R = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, alpha: false, stencil: true });   // 3.164.0: stencil - the section's filled cut faces
+    R.localClippingEnabled = true;
     // 2.624.0 (Tim: "in push/pull docker make it the same theme colors as bitgen"): the sky, the grid and the tip take the theme's
     // colours (--ink / --panel / --line / --dim / --text / --tiger) - read again when the theme changes (h3theme)
     const css = (k, d) => { try { const v = getComputedStyle(document.documentElement).getPropertyValue(k).trim(); return v || d; } catch (e) { return d; } };
@@ -83,6 +84,19 @@
     root.addEventListener("h3theme", () => setTimeout(retheme, 30));
     host.appendChild(tip);
     let faceMeshes = [], edges = [], dirty = true, raf = 0;
+    /* 3.164.0: THE SECTION (ppsection.js) - V.clip = the planes that cut the model open (three.js Planes; what is kept is on
+       their + side); every material in the model and the selection is clipped by them, a cut-away point cannot be picked or
+       snapped to, and V.hooks run after each rebuild (the caps are drawn again from the new model) */
+    V.clip = null; V.hooks = [];
+    const kept = (p) => !V.clip || V.clip.every((pl) => pl.normal.x * p[0] + pl.normal.y * p[1] + pl.normal.z * p[2] + pl.constant >= -1e-6);
+    function clipMats(g) {
+      const L = V.clip && V.clip.length ? V.clip : null;
+      g.traverse((o) => { if (!o.material) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => {
+        if (m.userData.noClip) return;
+        const n = L ? L.length : 0; m.clippingPlanes = L; if ((m.userData.nclip || 0) !== n) { m.userData.nclip = n; m.needsUpdate = true; }
+      }); });
+    }
+    function setClip(planes) { V.clip = planes && planes.length ? planes : null; clipMats(model); clipMats(over); draw(); }
 
     function size() {
       const w = Math.max(10, host.clientWidth), h = Math.max(10, host.clientHeight);
@@ -181,6 +195,7 @@
       }
       if (V.after) try { V.after(); } catch (e) { console.warn("PushPull architecture:", e); }   // 2.620.0: pparchview.js
       if (root.PPProject && root.PPProject.paint) try { root.PPProject.paint(V); } catch (e) { console.warn("Sketcher projections:", e); }   // 3.6.0: 📽 the pictures thrown on the model (ppproject.js)
+      clipMats(model); V.hooks.forEach((fn) => { try { fn(V); } catch (e) { console.warn("Sketcher view hook:", e); } });   // 3.164.0
       paintSel(); draw();
     }
     function paintSel() {
@@ -210,6 +225,7 @@
       if (hov && hov.vertex != null && M.v[hov.vertex]) { const q = M.v[hov.vertex]; vp.push(q[0], q[1], q[2]); }
       if (vp.length) { const pg = new T.BufferGeometry(); pg.setAttribute("position", new T.Float32BufferAttribute(vp, 3)); over.add(new T.Points(pg, new T.PointsMaterial({ color: new T.Color(V.theme.accent).getHex(), size: 9, sizeAttenuation: false, depthTest: false }))); }
       if (lp.length) { const lg = new T.BufferGeometry(); lg.setAttribute("position", new T.Float32BufferAttribute(lp, 3)); over.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: new T.Color(V.theme.accent).getHex(), depthTest: false }))); }
+      clipMats(over);                                                    // 3.164.0: the selection is cut with the model
     }
 
     /* ---- the mouse in the scene */
@@ -222,6 +238,7 @@
       cam.updateMatrixWorld(); rc.setFromCamera(ndc(ev), cam);      // 2.624.0: a camera moved since the last frame (not drawn yet) is picked where it is now
       const hits = rc.intersectObjects(faceMeshes.filter((m) => m.visible || V.styleName === "wire"), false);
       for (const h of hits) {
+        if (!kept([h.point.x, h.point.y, h.point.z])) continue;           // 3.164.0: cut away by the section - not there to click
         const fid = h.object.userData.tri2f[h.faceIndex]; const F = G().face(V.M, fid); if (!F) continue;
         if (grp !== undefined && grp !== null && F.grp !== grp) continue;
         return { face: fid, point: [h.point.x, h.point.y, h.point.z], n: G().faceNormal(V.M, F), dist: h.distance };
@@ -242,7 +259,7 @@
     function pick(ev, o) {
       const M = V.M, m = mouse(ev);
       let best = null;
-      edges.forEach((E) => { if (!inGroup(E, o)) return; const s = segScreenDist(m, M.v[E.a], M.v[E.b]); if (s.d < 6 && (!best || s.d < best.d)) best = { d: s.d, E }; });
+      edges.forEach((E) => { if (!inGroup(E, o)) return; const s = segScreenDist(m, M.v[E.a], M.v[E.b]); if (s.d < 6 && (!best || s.d < best.d) && kept(G().v3.add(M.v[E.a], G().v3.mul(G().v3.sub(M.v[E.b], M.v[E.a]), s.t)))) best = { d: s.d, E }; });
       const hf = hitFace(ev, o && o.group);
       if (best) {                                        // a line near the mouse - unless a face is clearly in front of it
         const r = ray(ev), p = closestOnSegToRay(M.v[best.E.a], M.v[best.E.b], r);
@@ -262,8 +279,8 @@
       // endpoints + midpoints
       let best = null;
       const usedV = new Set(); edges.forEach((E) => { if (inGroup(E, opt)) { usedV.add(E.a); usedV.add(E.b); } });
-      usedV.forEach((i) => { const s = screen(M.v[i]); if (s[2] > 1) return; const d = d2(m, s); if (d < 10 && (!best || d < best.d)) best = { d, p: M.v[i], kind: "Endpoint" }; });
-      if (!best) edges.forEach((E) => { if (!inGroup(E, opt)) return; const mid = g.v3.mul(g.v3.add(M.v[E.a], M.v[E.b]), 0.5), s = screen(mid); if (s[2] > 1) return; const d = d2(m, s); if (d < 9 && (!best || d < best.d)) best = { d, p: mid, kind: "Midpoint" }; });
+      usedV.forEach((i) => { const s = screen(M.v[i]); if (s[2] > 1 || !kept(M.v[i])) return; const d = d2(m, s); if (d < 10 && (!best || d < best.d)) best = { d, p: M.v[i], kind: "Endpoint" }; });
+      if (!best) edges.forEach((E) => { if (!inGroup(E, opt)) return; const mid = g.v3.mul(g.v3.add(M.v[E.a], M.v[E.b]), 0.5), s = screen(mid); if (s[2] > 1 || !kept(mid)) return; const d = d2(m, s); if (d < 9 && (!best || d < best.d)) best = { d, p: mid, kind: "Midpoint" }; });
       if (!best) { const so = screen([0, 0, 0]), d0 = d2(m, so); if (so[2] <= 1 && d0 < 10) best = { d: d0, p: [0, 0, 0], kind: "Origin" }; }
       (opt.extra || []).forEach((x) => { const s = screen(x.p); const d = d2(m, s); if (d < 10 && (!best || d < best.d)) best = { d, p: x.p, kind: x.kind || "Center" }; });
       if (best) return found(best.p, best.kind);
@@ -515,7 +532,7 @@
       R, scene, controls, canvas: R.domElement, cam: () => cam, hemi, sun, grid, ground, axes,   // 2.647.0: + axes (the floorplan hides them)
       setModel(M) { V.M = M; rebuild(); }, pano, rebuild, setSel(s) { V.sel = s || { f: [], e: [] }; paintSel(); draw(); }, setHover(h) { V.hover = h; paintSel(); draw(); },
       setGroup(gid) { V.group = gid || null; rebuild(); },
-      ray, screen, pick, snap, preview, tri, faceMeshes: () => faceMeshes, view, lookAlong, extents: () => extents(), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
+      ray, screen, pick, snap, preview, tri, setClip, kept, model3: model, faceMeshes: () => faceMeshes, view, lookAlong, extents: () => extents(), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
     });
     size(); view("iso");
     return V;

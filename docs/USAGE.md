@@ -11155,6 +11155,23 @@ the solid you picked (with none picked, pick one in its ▾ list).
 - While a tool's panel is open and its own step cannot be built, the panel says why in words and **✓ OK** stays off until
   you change the values.
 
+### ✂ The section slider - cut the model open (3.164.0)
+
+On the right of the 📏 Sketcher's view sits a **✂ Section** tab. Click it and a slider opens (» folds it away again):
+
+- **⇕ One way:** a top and a bottom handle on one direction - **Z** (height, like a slicer's layer slider), **X**, **Y**, or
+  **◪** square to the face you picked. Drag the top handle down and everything above it is cut away; drag the bottom one up
+  for what is below. Drag the blue band between them to move both at once (a slice that keeps its thickness).
+- **⬚ Box:** a pair of handles for each of X, Y and Z - the model cut down to a box.
+- The cut is only a view - the model is not changed. Orbit, zoom and pan as usual; the cut follows, and it stays when the
+  model changes (undo, a new feature …).
+- **Closed solids show their cut faces filled** (in the theme's colour), and every face gets a dark section outline. **■**
+  turns the filling off to look into the walls. Open faces (a single wall face, a floor) are cut but not filled.
+- The handles **snap to the model's levels** - where its flat faces sit (floors, a solid's top, a step); hold **Shift** to
+  move freely. Click a handle and **↑ / ↓** step it to the next level; double-click a handle to send it back to its end.
+- What is cut away cannot be clicked or snapped to, so you can work on what you see.
+- **↺** brings the whole model back. Folded with a cut on, the tab turns orange (**✂ Section ‹**) so you know the model is cut.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

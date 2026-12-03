@@ -63,7 +63,7 @@
   function css() {
     if ($("ppTimelineCss")) return;
     const s = doc.createElement("style"); s.id = "ppTimelineCss";
-    s.textContent = "#ppTimeline{position:absolute;left:8px;right:8px;bottom:8px;z-index:6;display:none;align-items:center;gap:4px;background:var(--panel,#1f1c17);border:1px solid var(--line,#444);border-radius:6px;padding:3px 6px;font-size:11px;box-shadow:0 4px 16px #0007;user-select:none}"
+    s.textContent = "#ppTimeline{position:absolute;left:8px;right:calc(8px + var(--ppSecW,0px));bottom:8px;z-index:6;display:none;align-items:center;gap:4px;background:var(--panel,#1f1c17);border:1px solid var(--line,#444);border-radius:6px;padding:3px 6px;font-size:11px;box-shadow:0 4px 16px #0007;user-select:none}"
       + "#ppTimeline select{font-size:11px;max-width:130px}#ppTimeline .tlb{font-size:12px;padding:1px 5px;min-width:24px}"
       + "#ppTimeline .tls{flex:1;min-width:60px;display:flex;align-items:center;gap:3px;overflow-x:auto;overflow-y:hidden;padding:2px 4px;position:relative;scrollbar-width:thin}"
       + "#ppTimeline .tli{flex:none;min-width:26px;height:24px;border:1px solid var(--line,#555);border-radius:4px;display:flex;align-items:center;justify-content:center;padding:0 5px;cursor:grab;background:#ffffff0a;font-size:13px;line-height:1;position:relative}"

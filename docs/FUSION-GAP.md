@@ -37,8 +37,12 @@ the whole product (CAM, simulation, drawings, assemblies, data management …).
 **Round I-B - the Design core**
 4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a
    pull direction).
-5. ❌ **Measure and inspect**: distance / angle between picks, area, volume, mass from a material's density, centre of mass;
-   a **section view** (a plane cuts the view open).
+5. 🟡 **Measure and inspect**: distance / angle between picks, area, volume, mass from a material's density, centre of mass ❌;
+   ✅ (3.164.0) the **section view** - Tim's ✂ section slider on the right of the view (like a slicer's layer slider): one way
+   (Z / X / Y / square to a picked face, a top and a bottom handle) or a box (X, Y and Z at once); closed solids show their cut
+   faces filled, a section outline, handles snap to the model's levels, ↑ ↓ step level to level, the cut follows the orbit and
+   the model's changes, cut-away geometry cannot be picked. Fixed on the way: the Sketcher's own keys took the arrow keys from
+   any control in the view (now a control can keep its keys - [data-ownkeys]).
 6. ❌ **STEP import** as solids (a base feature with no history, faces still pushed / filleted after it).
 7. ❌ **Components and assemblies**: a browser tree (components, bodies, sketches, planes), solids as components, ground one,
    move / rotate them.
