@@ -33,7 +33,7 @@ const src = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
 
   const nA = V.note("assistant", "", false), nF = V.note("friend", "", true);
   check("the assistant's note: a personal assistant, practical, honest about what it cannot do, today's date, said aloud (no markdown)",
-    /personal assistant/.test(nA) && /cannot do/.test(nA) && /(Today is \w+day|NOW \(the user's computer\): \w+day)/.test(nA) && /read aloud/.test(nA) && !/search the web/.test(nA));
+    /personal assistant/.test(nA) && /cannot do/.test(nA) && /(Today is \w+day|NOW \((the user's computer|read from the user's computer clock)\): \w+day)/.test(nA) && /read aloud/.test(nA) && !/search the web/.test(nA));
   check("the friend's note: a friend, warm, a question back, honest it is an AI; with 🌐 the web note", /as a friend/.test(nF) && /warm/.test(nF) && /question back/.test(nF) && /an AI on their PC, not\s+a person/.test(nF) && /You can search the web/.test(nF));
 
   // handle() with stand-in LLMs: which way it went, what it was told

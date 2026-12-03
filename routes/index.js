@@ -3543,8 +3543,11 @@ const trap = require("../lib/trap");
       const notes = [dsc.note, fd.note].filter(Boolean).join("; ");
       refBlock = refContext.block(refDock, rProf) + (notes ? "\n(" + notes + ")" : "");
     }
+    // 3.161.0 (Tim: "the llm thinks it was in 2023. can we use python to get the date and time from my pc"): the PC's clock
+    // read by Python (scripts/pc_now.py via lib/sysClock.pcNow) - FIRST in the system message, and short on the end of the turn
+    const SC = require("../lib/sysClock"), pcClock = await SC.pcNow(), pageClock = b.context && b.context.now;
     const messages = [{ role: "system",
-      content: llmChat.CHAT_SYSTEM + llmChat.selectionContext(core.STYLES_DIR, b.context,
+      content: SC.line(Date.now(), pageClock, pcClock) + "\n\n" + llmChat.CHAT_SYSTEM + llmChat.selectionContext(core.STYLES_DIR, b.context,
         recalled.filter((m) => m.role === "user").map((m) => m.text).join("\n"))
         + chatRecall.castNote(charsLib.list(b.project), envsLib.list(b.project))
         + (boardPrompt ? "\n\nTHE BOARD'S GLOBAL PROMPT (the StoryBoard's "
@@ -3555,9 +3558,10 @@ const trap = require("../lib/trap");
         + (songAsk ? songwriter.FORMAT_NOTE : "")
         + loraWords.systemNote(loraWords.forPaths(loraWords.pathsFor(b.context || {}, core.STYLES_DIR)))   // 2.581.0 / 2.585.0: the LoRAs in use - override -> temporary, else the style's
         + visionNote
-        + require("../lib/security").nameNote()      // 2.940.0: the user's preferred name (Settings ▸ Security), used warmly
-        + require("../lib/sysClock").note(b.context && b.context.now) }];   // 3.160.0 (Tim: "tell my llm the date and time of my system")
+        + require("../lib/security").nameNote() }];   // 2.940.0: the user's preferred name (Settings ▸ Security), used warmly
     for (const m of recalled) messages.push({ role: m.role, content: m.text });
+    { const last = messages[messages.length - 1];          // 3.161.0: the clock again where a small model reads best (the copy sent; the saved chat is untouched)
+      if (last && last.role === "user") last.content = String(last.content || "") + "\n\n" + SC.short(Date.now(), pageClock, pcClock); }
     if (arena) { try { await llmArena.setPrompt(core, arena.id, llmChat.alternate(messages)); } catch { /* the reply still joins */ } }   // 2.585.0: the full prompt - the training set's input
     const t0 = Date.now();
     // 2.885.0: 🌐 web search on (the prompt docker's 🌐) = the tool loop - search + read pages only (routes/webSearch.js)

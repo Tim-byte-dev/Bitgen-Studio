@@ -3040,8 +3040,11 @@ go back to it; everything is where you left it.
   mouse wheel over the chat to step it by 5 %.
 - **The prompt box has its own text-size slider** (A — A, in the Prompt docker's top bar, 3.160.0): 70 % to 250 %, kept in
   this browser; double-click = 100 %, Ctrl + mouse wheel over the prompt box steps it by 5 %.
-- **The chat's LLM knows the date and time** (3.160.0): every chat turn tells it the date, the time and the time zone of
-  your computer (and the 🗣 voice assistant hears them too), so "today", "tomorrow", "how long until…" are answered right.
+- **The chat's LLM knows the date and time** (3.160.0; 3.161.0: read from your PC by Python): every chat turn reads your
+  PC's clock (date, time, time zone) and tells the LLM first thing - with the year said outright and "trust this over what you
+  remember" - and again in a short note on the end of your message, where small local models pay most attention (the saved
+  chat keeps only what you typed). The 🗣 voice assistant hears it too. A model that still insists on an older year is
+  repeating its training - a newer or larger model listens better.
 
 ## Screenshots and screen recordings (promos, tutorials)
 
