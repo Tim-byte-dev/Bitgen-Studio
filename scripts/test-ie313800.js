@@ -7,7 +7,7 @@ const BS = fs.readFileSync(path.join(__dirname, "..", "ext/imageeditdock/pcbodys
 let pass = 0, fail = 0;
 const check = (n, c) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n); } };
 check("the arrow belongs to the feature picked in the 3D bar - an Extrude (or a Combine holding one), the Move tool, not suppressed",
-  /function arrowOf\((which)?\)/.test(BS) && /\["extrude", "pushface", "edgeface", "vertline"(, "offsetface")?(, "pattern")?(, "plane")?(, "hole")?\]\.includes\(fn\.one\.type\)/.test(BS) && /S\.tool !== "move"/.test(BS) && /fn\.f\.off/.test(BS));
+  /function arrowOf\((which)?\)/.test(BS) && /\["extrude", "pushface", "edgeface", "vertline"(, "offsetface")?(, "pattern")?(, "plane")?(, "hole")?(, "dimface")?\]\.includes\(fn\.one\.type\)/.test(BS) && /S\.tool !== "move"/.test(BS) && /fn\.f\.off/.test(BS));
 check("it stands on the END face (z + depth; a symmetric one: z + depth / 2) at the profile's middle, through the body's place / turn and a combine's steps",
   /one\.dir === "sym" \? z \+ d \/ 2 : z \+ d\]/.test(BS) && /PB\(\)\.itemXf\(ac\)/.test(BS) && /PB\(\)\.applySteps\(f\.steps/.test(BS) && /E\.body\.pointOnCanvas\(L, xf\(/.test(BS));
 check("seen end-on it hides (less than 0.02 canvas px a unit)", /if \(!\(per > 0\.02\)\) return null;/.test(BS));

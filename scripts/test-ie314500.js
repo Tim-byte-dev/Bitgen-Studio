@@ -40,7 +40,7 @@ const done = () => { console.log("\nRESULT: " + pass + " passed, " + fail + " fa
   const tri = O.triangulate([[0, 0], [10, 0], [10, 10], [0, 10]], [[[3, 3], [7, 3], [7, 7], [3, 7]]]);
   const ar = (t, P) => Math.abs((P[t[1]][0] - P[t[0]][0]) * (P[t[2]][1] - P[t[0]][1]) - (P[t[1]][1] - P[t[0]][1]) * (P[t[2]][0] - P[t[0]][0])) / 2, PP = [[0, 0], [10, 0], [10, 10], [0, 10], [3, 3], [7, 3], [7, 7], [3, 7]];
   check("triangulate: a 10 × 10 square with a 4 × 4 hole = triangles covering 84", Math.abs(tri.reduce((s, t) => s + ar(t, PP), 0) - 84) < 1e-9, tri);
-  check("a Blender engine hands vmove / offsetface to OpenCascade", /"vertline", "vmove", "offsetface"(, "pattern", "mirror")?(, "wrap")?(, "hole")?\]\.includes\(o\.op\)\)\) e = "occ"/.test(BD));
+  check("a Blender engine hands vmove / offsetface to OpenCascade", /"vertline", "vmove", "offsetface"(, "pattern", "mirror")?(, "wrap")?(, "hole")?(, "dimface")?\]\.includes\(o\.op\)\)\) e = "occ"/.test(BD));
 
   check("picks: Shift+click adds / takes out, Alt+click an edge = its loop, Ctrl+Alt = its ring (Vertex mode: their corners); modifier presses taken at the document's capture phase (the editor's own Shift / Ctrl clicks are higher up)",
     /const allPicks = \(L\) =>/.test(BS) && /function loopOf\(T, e0, faceZ\)/.test(BS) && /function ringOf\(T, e0\)/.test(BS) && /loopPicks\(L, eh, e\.ctrlKey \|\| e\.metaKey, U3\.mode === "vertex"\)/.test(BS)
@@ -49,7 +49,7 @@ const done = () => { console.log("\nRESULT: " + pass + " passed, " + fail + " fa
     /function topoOf\(m\)/.test(BS) && /if \(n === 1\) \{ const \[a, b\] = k\.split/.test(BS) && /c\.length !== 1\) return;/.test(BS) && /poles: the outline of the face facing you/.test(BS) && /if \(F\.edges\.length !== 4\) break;/.test(BS));
   check("G with picks = a Move feature (vmove: every picked corner / edge end / face corner by the same move, live while moving); E on many = all extruded and moved together; I = ⧈ Offset (Inset / Depth in the bar, a Depth arrow)",
     /function moveGq\(L\)/.test(BS) && /type: "vmove", id: G2\.vfid/.test(BS) && /function multiGq\(L, ids\)/.test(BS) && /for \(const fid of G2\.fids \|\| \[G2\.fid\]\)/.test(BS) && /function offsetPick\(L\)/.test(BS)
-    && /offsetface: \[\["inset", "Inset", "t"\], \["depth", "Depth", "t"\]\]/.test(BS) && /k: two \? "dist2" : ofs \? "depth" : "dist"/.test(BS) && /if \(k === "i"\)/.test(BS));
+    && /offsetface: \[\["inset", "Inset", "t"\], \["depth", "Depth", "t"\]\]/.test(BS) && /k: two \? "dist2" : ofs \? "depth" : (dim \? "value" : )?"dist"/.test(BS) && /if \(k === "i"\)/.test(BS));
   check("the AI's picture of a 3D layer: drawn again with no outlines, filmic tone mapping, a softer light (Body3D.render o.real) through the layer's transform - flatten(true) / layerPicture; the bar's Lines toggle",
     /function cleanCanvas\(L\)/.test(PB) && /real: true \}\)/.test(PB) && /E\.aiSrcFor = \(L\) =>/.test(PB) && /if \(it\.edges !== false && !real\)/.test(BD) && /ACESFilmicToneMapping/.test(BD)
     && /srcFor: ai === true \? aiSrc : \(L\) => L\.canvas/.test(IE) && /const src = source \|\| flatten\(true\);/.test(IE) && /docEnv\(\{ srcFor: aiSrc, maskSrc: null/.test(IE) && /c\.id = "pc3dLines"/.test(BS));

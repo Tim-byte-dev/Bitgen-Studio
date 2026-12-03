@@ -323,6 +323,22 @@
     const X = v3u(v3x(n, Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
     return { t: d.close().sketchOnPlane(new R.Plane(p, X, v3x(X, n))).revolve(n, { origin: p }), rOut: Math.max(rTop, r) };
   }
+  /* ---- 3.153.0 a DRIVING DIMENSION between two parallel faces (direct edit - no sketch): both found again on the body as it is
+     at this point of the history (pickedFace), the signed gap s = (B − A)·nA measured, and the face(s) pushed (prisms - out =
+     join, in = cut) so the gap is the value: move b | a | sym (half each). Value 0 with faces facing the same way = flush. */
+  function dimFaces(R, body, op) {
+    const FA = pickedFace(R, body, op.a), FB = pickedFace(R, body, op.b); if (!FA || !FB) throw new Error("a face of the dimension is gone");
+    if (FA === FB || (FA.isSame && FA.isSame(FB))) throw new Error("pick two different faces");
+    const nrm = (F, ref) => { let n = ref.n; try { const q = F.normalAt(); const m = [q.x, q.y, q.z]; n = v3d(m, ref.n) < 0 ? v3m(m, -1) : m; } catch (e) { /* as picked */ } return v3u(n); };
+    const nA = nrm(FA, op.a), nB = nrm(FB, op.b), ab = v3d(nA, nB); if (Math.abs(ab) < 0.9999) throw new Error("the two faces are not parallel");
+    const cA = FA.center, cB = FB.center, s = v3d(v3s([cB.x, cB.y, cB.z], [cA.x, cA.y, cA.z]), nA);
+    const sg = Math.abs(s) > 1e-9 ? Math.sign(s) : Math.sign(ab), dA = op.value * sg - s;   // how far B must go along nA (A the other way)
+    if (Math.abs(dA) < 1e-9) return body;
+    const da = op.move === "a" ? -dA : op.move === "sym" ? -dA / 2 : 0, db = (op.move === "b" ? dA : op.move === "sym" ? dA / 2 : 0) * Math.sign(ab);
+    const pr = [[FA, nA, da], [FB, nB, db]].filter((x) => Math.abs(x[2]) > 1e-9).map(([F, n, d]) => [prism(R, F, v3m(n, d)), d]);
+    for (const [t, d] of pr) body = d > 0 ? body.fuse(t) : body.cut(t);
+    return body;
+  }
   const applyTool = (body, c, mode) => (mode === "cut" ? body.cut(c) : body.fuse(c));
   function buildWith(R, job) {
     let body = null; const warnings = [], extras = [], tools = {};   // 3.148.0: tools[feature id] = {t (its material, the body's space), mode} - what a Pattern / Mirror repeats   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
@@ -365,6 +381,7 @@
           for (const c of copies) body = applyTool(body, c, src.mode);
           tools[op.id] = { t: copies.reduce((a, c) => a.fuse(c.clone()), src.t.clone()), mode: src.mode };   // a pattern of a pattern / a mirrored pattern
         }
+        else if (op.op === "dimface") body = dimFaces(R, body, op);      // 3.153.0
         else if (op.op === "hole") {                                      // 3.151.0: all the points in ONE cut (holes that overlap fused first); its tool = them (⊞ Pattern / ⇋ Mirror of a hole)
           const bb = body.boundingBox.bounds, big = Math.hypot(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1], bb[1][2] - bb[0][2]) * 2 + 10;
           const hs = op.pts.map((q) => Object.assign(holeTool(R, q.p, v3u(q.n), op, big), { p: q.p })), par = hs.map((_, i) => i), rt = (i) => (par[i] === i ? i : (par[i] = rt(par[i])));
@@ -412,7 +429,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool };
+  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -327,6 +327,7 @@
           ["count2", "× rows", "t", (f) => f.kind === "rect"], ["dir2", "along", AX6, (f) => f.kind === "rect" && f.count2 !== "1"], ["spacing2", "apart", "t", (f) => f.kind === "rect" && f.count2 !== "1"],
           ["axis", "Round", AX6.slice(0, 3), (f) => f.kind === "circ"], ["angle", "Angle °", "t", (f) => f.kind === "circ"]],   // 3.148.0
         mirror: [["of", "Of", "of"], ["axis", "Across", [["x", "X (its middle)"], ["y", "Y (its middle)"], ["z", "Z (its middle)"], ["face", "the picked face"], ["plane", "a plane"]]], ["planeId", "", "plane", (f) => f.axis === "plane"]],
+        dimface: [["value", "Distance", "t"], ["move", "Move", [["b", "the 2nd face"], ["a", "the 1st face"], ["sym", "both, half each"]]]],   // 3.153.0
         hole: [["kind", "", [["simple", "Simple"], ["cbore", "Counterbore"], ["csink", "Countersink"]]], ["dia", "⌀", "t"], ["thru", "Through all", "c"], ["depth", "Depth", "t", (f) => !f.thru],   // 3.151.0
           ["cbDia", "Bore ⌀", "t", (f) => f.kind === "cbore"], ["cbDepth", "Bore depth", "t", (f) => f.kind === "cbore"], ["csDia", "Sink ⌀", "t", (f) => f.kind === "csink"], ["csAngle", "Sink °", "t", (f) => f.kind === "csink"],
           ["tip", "", [["flat", "Flat bottom"], ["drill", "Drill point 118°"]], (f) => !f.thru]],
@@ -336,7 +337,7 @@
           ["rep", "×", "t", (f) => f.map !== "even"], ["rep2", "× rows", "t", (f) => f.map !== "even"], ["gap", "Gap %", "t", (f) => f.map !== "even"], ["count", "Count", "t", (f) => f.map === "even"], ["size", "Size", "t", (f) => f.map === "even"]],
         plane: [["dist", "Offset", "t", (f) => f.how === "offset"], ["angle", "Angle °", "t", (f) => f.how === "angle"]],   // 3.149.0: a construction plane
       };
-      const ICO = { extrude: "⬆", revolve: "↻", fillet: "◜", chamfer: "◺", shell: "▢", loft: "⧖", sweep: "➰", combine: "⊕", split: "⫽", pushface: "⬆", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", pattern: "⊞", plane: "◇", wrap: "◍", hole: "⊙", mirror: "⇋" };
+      const ICO = { extrude: "⬆", revolve: "↻", fillet: "◜", chamfer: "◺", shell: "▢", loft: "⧖", sweep: "➰", combine: "⊕", split: "⫽", pushface: "⬆", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", pattern: "⊞", plane: "◇", wrap: "◍", hole: "⊙", dimface: "↔", mirror: "⇋" };
       const scenes = () => (E.body.scenes ? E.body.scenes() : []);
       const nextName = () => { let n = 1; const used = new Set(S.layers.map((l) => l.name)); while (used.has("🧊 3D Layer " + n)) n++; return "🧊 3D Layer " + n; };
       const usesShape = (f, id) => !!f && (String(f.sketch) === String(id) || (f.sketches || []).some((x) => String(x) === String(id)) || String(f.path) === String(id)
@@ -385,7 +386,7 @@
         if (E.body.liveEnd) E.body.liveEnd(T, true);                    // 3.144.0: a live preview (a drag) ends - the commit draws it
         const b2 = clone(E.body.active(T)), f = b2.features.find((x) => x.id === fid); if (!f) { E.refresh(); return; }
         const one = withVal(b2, fid, k, v); if (!one) { E.refresh(); U3.key = ""; paint3d(); return say("🧊 " + f.name + ": the move is 0 - nothing to extrude"); }
-        if (k !== "off" && k !== "mode" && typeof v === "string") { try { const vals = B().resolveParams(b2.params || []).values; if (["dir", "axis", "edges", "face", "of", "kind", "dir2", "planeId", "map", "fit", "prof", "tip"].includes(k)) throw 0; B().expr(v, vals); } catch (e) { if (e && e.message) { E.refresh(); U3.key = ""; paint3d(); return say("🧊 " + f.name + ": " + e.message); } } }
+        if (k !== "off" && k !== "mode" && typeof v === "string") { try { const vals = B().resolveParams(b2.params || []).values; if (["dir", "axis", "edges", "face", "of", "kind", "dir2", "planeId", "map", "fit", "prof", "tip", "move"].includes(k)) throw 0; B().expr(v, vals); } catch (e) { if (e && e.message) { E.refresh(); U3.key = ""; paint3d(); return say("🧊 " + f.name + ": " + e.message); } } }
         return E.body.commit(T, b2, "🧊 " + (one.name || f.name).toLowerCase() + " " + k).then(() => { U3.key = ""; paint3d(); });
       }
       /** 3.144.0: value k of feature fid set in body b (a combine's single tool feature for its values) -> the feature changed | null;
@@ -454,6 +455,10 @@
           btn("⬆ Extrude all (E)", "Extrude every pick: faces pushed, edges -> new faces, vertices -> new edges (then move them together)", () => Promise.resolve(extrudePick(L)).then((ids) => { const Gq = multiGq(L, ids || []); if (Gq) startGrab(Gq, lastQ || Gq.c, true, true); }), "pc3dExtPick");
           if (n("edge")) { btn("◜ Fillet edges", "Round just the picked edges (Fusion's fillet) - then drag the handle on the edge, the body follows live", () => filletPick(L, "fillet"), "pc3dFilletPick"); btn("◺ Chamfer edges", "Bevel just the picked edges - then drag the handle", () => filletPick(L, "chamfer"), "pc3dChamferPick"); }   // 3.146.0
           if (n("face")) btn("⧈ Offset (I)", "Offset the picked faces' outlines into them (an inset) - each face split, the inner one to push", () => offsetPick(L), "pc3dOffset");
+          if (n("face") === 2 && pks.length === 2) {                      // 3.153.0: two parallel faces - a driving dimension / flush
+            const [B2, A2] = pks, dt = A2.ref.n[0] * B2.ref.n[0] + A2.ref.n[1] * B2.ref.n[1] + A2.ref.n[2] * B2.ref.n[2];
+            if (Math.abs(dt) > 0.9999) { btn("↔ Dimension", "A driving distance between the two faces: type it (or drag its arrow) - the 2nd face moves to keep it, even when earlier features change the body", () => addDim(L, false), "pc3dDim"); if (dt > 0) btn("≡ Flush", "Make the 2nd face flush with the 1st (a distance of 0 - it stays flush)", () => addDim(L, true), "pc3dFlush"); }
+          }
           if (n("face")) btn("⊙ Holes", "A hole where each face was clicked (one feature - Simple / Counterbore / Countersink, ⌀, Depth or Through all in the bar after)", () => addHole(L), "pc3dHole");   // 3.151.0
           btn("✕", "Pick nothing", () => { U3.pick = null; U3.sel = []; U3.key = ""; paint3d(); E.drawOverlay(); }, "pc3dPickNone");
           sep();
@@ -586,21 +591,23 @@
           3.142.0: which = 2 - a "Two sides" extrude's OTHER side (its Other side value, k "dist2", pointing down the extrude) */
       function arrowOf(which) {
         const L = S.w ? E.layer() : null; if (!L || !E.body.isBody || !E.body.isBody(L) || !E.body.pointOnCanvas || S.tool !== "move") return null;
-        const fn = featNow(L); if (!fn || fn.f.off || !["extrude", "pushface", "edgeface", "vertline", "offsetface", "pattern", "plane", "hole"].includes(fn.one.type)) return null;
+        const fn = featNow(L); if (!fn || fn.f.off || !["extrude", "pushface", "edgeface", "vertline", "offsetface", "pattern", "plane", "hole", "dimface"].includes(fn.one.type)) return null;
         if (fn.one.type === "hole" && (fn.one.thru || !fn.one.pts.length)) return null;   // 3.151.0: a blind hole's arrow = its Depth (at its first point, into the body)
         if (fn.one.type === "plane" && fn.one.how !== "offset") return null;   // 3.149.0: an offset plane's arrow = its Offset
         if (fn.one.type === "pattern") return patternArrow(L, fn, which);   // 3.148.0
         const { ac, f, one } = fn, two = which === 2;
         if (two && !(one.type === "extrude" && one.dir === "two")) return null;
         const ofs = one.type === "offsetface" || one.type === "hole";      // 3.145.0: an Offset's Depth; 3.151.0: a hole's
-        let d; try { d = B().expr(two ? (one.dist2 == null ? "0" : one.dist2) : ofs ? one.depth : one.dist, B().resolveParams(ac.params || []).values); } catch (e) { return null; }
+        const dim = one.type === "dimface";                                // 3.153.0: a dimension's arrow = its Distance, on the 2nd face
+        let d; try { d = B().expr(two ? (one.dist2 == null ? "0" : one.dist2) : ofs ? one.depth : dim ? one.value : one.dist, B().resolveParams(ac.params || []).values); } catch (e) { return null; }
         let endP, dirL;
         if (one.type === "extrude") {
           const shp = byId(one.sketch), sk = shp && isShape(shp) ? sketchOf(shp) : (ac.snap && ac.snap[one.sketch]) || (f.tool && f.tool.snap && f.tool.snap[one.sketch]) || null;
           if (!sk || !sk.box) return null;
           let z; try { z = B().expr(one.z == null ? "0" : one.z, B().resolveParams(ac.params || []).values); } catch (e) { return null; }
           endP = [sk.box.w / 2, sk.box.h / 2, two ? z - d : one.dir === "sym" ? z + d / 2 : z + d]; dirL = [0, 0, two ? -1 : 1];
-        } else if (one.type === "hole") { const q = one.pts[0]; dirL = v3.unit(q.n).map((x) => -x); endP = [0, 1, 2].map((i) => q.p[i] + dirL[i] * d); }
+        } else if (dim) { const nA = v3.unit(one.a.n), s0 = v3.dot(v3.sub(one.b.p, one.a.p), nA), sg = Math.abs(s0) > 1e-9 ? Math.sign(s0) : Math.sign(v3.dot(nA, v3.unit(one.b.n))) || 1; dirL = v3.mul(nA, sg); const p0 = v3.sub(one.b.p, v3.mul(nA, s0)); endP = v3.add(p0, v3.mul(dirL, d)); }
+        else if (one.type === "hole") { const q = one.pts[0]; dirL = v3.unit(q.n).map((x) => -x); endP = [0, 1, 2].map((i) => q.p[i] + dirL[i] * d); }
         else {                                                          // 3.139.0: a picked face / edge / vertex: on it, along its way
           dirL = one.type === "pushface" || one.type === "plane" || ofs ? v3.unit(one.ref.n || [0, 0, 1]) : B().dirVec(one); const p0 = one.ref.p || [0, 0, 0];
           endP = [0, 1, 2].map((i) => p0[i] + dirL[i] * d);
@@ -609,7 +616,7 @@
         const toC = (p) => { const q = st(p); return E.body.pointOnCanvas(L, xf(q[0], q[1], q[2])); };
         const a = toC(endP), a2 = toC(endP.map((v, i) => v + dirL[i])), dv = [a2[0] - a[0], a2[1] - a[1]], per = Math.hypot(dv[0], dv[1]);
         if (!(per > 0.02)) return null;
-        return { L, fid: f.id, d, a, u: [dv[0] / per, dv[1] / per], per, sg: d < 0 ? -1 : 1, k: two ? "dist2" : ofs ? "depth" : "dist", word: two ? "Other side" : ofs ? "Depth" : one.type === "extrude" ? "Depth" : one.type === "pushface" ? "Distance" : one.type === "plane" ? "Offset" : "Length" };
+        return { L, fid: f.id, d, a, u: [dv[0] / per, dv[1] / per], per, sg: d < 0 ? -1 : 1, k: two ? "dist2" : ofs ? "depth" : dim ? "value" : "dist", word: two ? "Other side" : ofs ? "Depth" : dim ? "Distance" : one.type === "extrude" ? "Depth" : one.type === "pushface" ? "Distance" : one.type === "plane" ? "Offset" : "Length" };
       }
       const arrows = () => [arrowOf(), arrowOf(2)].filter(Boolean);
       /** 3.148.0: a rectangular Pattern's arrow - on the last copy (from its 'at'), along its direction; dragging it moves every
@@ -881,6 +888,32 @@
         b2.features.push(f); U3.feat[L.id + "/" + b2.id] = f.id; if (fc) { U3.pick = null; U3.sel = []; }
         return E.body.commit(L, b2, "🧊 " + type + " " + (of ? of.name : "the body")).then(() => { U3.key = ""; paint3d(); E.drawOverlay(); say("🧊 " + f.name + " of " + (of ? of.name : "the whole body") + (type === "pattern" ? " - Count / Spacing / Rectangular · Circular in the bar, drag its arrow for the spacing" : fc && fc.kind === "plane" ? " across " + fc.name : barPl ? " across " + barPl.name : fc ? " across the picked face" : " - Across X / Y / Z or a picked face in the bar")); });
       }
+      /* ---- 3.153.0 CONSTRAINTS without a sketch mode (Tim: "i would like constraints but i prefer our workstyle without the need to go
+         into a sketch mode"): pick two parallel faces (Shift) ▸ ↔ Dimension - a driving distance between them, a feature of the
+         body (body3docc dimFaces measures them again where it sits in the history and pushes the 2nd face / the 1st / both to
+         keep it) - or ≡ Flush (0, faces facing the same way). Its arrow on the 2nd face drags the distance; a dimension line with
+         its value is drawn while it is the bar's feature. The 1st face = the one clicked first. */
+      function addDim(L, flush) {
+        const b0 = E.body.active(L); if (!b0) return;
+        const F = allPicks(L).filter((k) => k.kind === "face" && k.bid === b0.id); if (F.length !== 2) return say("↔ pick two faces (Pick ▾ Face, Shift+click the second)");
+        const A = F[1], Bf = F[0], nA = v3.unit(A.ref.n), dt = v3.dot(nA, v3.unit(Bf.ref.n)); if (Math.abs(dt) < 0.9999) return say("↔ the two faces are not parallel");
+        if (flush && dt < 0) return say("≡ Flush: two faces facing the same way (two tops, two sides …)");
+        const sv = v3.dot(v3.sub(Bf.ref.p, A.ref.p), nA), b2 = clone(b0);
+        const f = B().normFeature({ type: "dimface", a: { p: A.ref.p, n: A.ref.n }, b: { p: Bf.ref.p, n: Bf.ref.n }, value: flush ? "0" : String(Math.round(Math.abs(sv) * 1e4) / 1e4), move: "b" });
+        f.name = (flush ? "Flush" : "Dim") + (b2.features.filter((x) => x.type === "dimface").length + 1); b2.features.push(f); U3.feat[L.id + "/" + b2.id] = f.id; U3.pick = null; U3.sel = [];
+        return E.body.commit(L, b2, flush ? "🧊 flush" : "🧊 a dimension").then(() => { U3.key = ""; paint3d(); E.drawOverlay(); say(flush ? "≡ " + f.name + ": the 2nd face is flush with the 1st - it stays so" : "↔ " + f.name + " = " + f.value + " - type a Distance (or drag its arrow): the 2nd face moves to keep it; Move picks which face goes"); });
+      }
+      E.overlayHooks.push((g, px) => {                                    // the bar's dimension: a line between the faces + its value
+        const L = S.w ? E.layer() : null; if (!L || !L.smart || !L.smart.scene3d || !PB().itemXf) return; const fn = featNow(L); if (!fn || fn.f.type !== "dimface" || fn.f.off) return;
+        const A = arrowOf(); if (!A || A.k !== "value") return;
+        const one = fn.one, nA = v3.unit(one.a.n), s0 = v3.dot(v3.sub(one.b.p, one.a.p), nA), xf = PB().itemXf(fn.ac), p0 = v3.sub(one.b.p, v3.mul(nA, s0)), c0 = E.body.pointOnCanvas(L, xf(p0[0], p0[1], p0[2])), c1 = A.a;
+        const p = px || 1 / (S.zoom || 1), dx = c1[0] - c0[0], dy = c1[1] - c0[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l * 5 * p, ny = dx / l * 5 * p;
+        g.save(); g.strokeStyle = "#2680eb"; g.fillStyle = "#2680eb"; g.lineWidth = 1.5 * p; g.setLineDash([4 * p, 3 * p]);
+        g.beginPath(); g.moveTo(c0[0], c0[1]); g.lineTo(c1[0], c1[1]); g.stroke(); g.setLineDash([]);
+        g.beginPath(); g.moveTo(c0[0] - nx, c0[1] - ny); g.lineTo(c0[0] + nx, c0[1] + ny); g.moveTo(c1[0] - nx, c1[1] - ny); g.lineTo(c1[0] + nx, c1[1] + ny); g.stroke();
+        const t = "↔ " + (Math.round(A.d * 1000) / 1000), mx = (c0[0] + c1[0]) / 2 + nx * 2, my = (c0[1] + c1[1]) / 2 + ny * 2; g.font = "bold " + Math.round(12 * p) + "px sans-serif";
+        const w = g.measureText(t).width; g.fillStyle = "rgba(255,255,255,.9)"; g.fillRect(mx - 3 * p, my - 12 * p, w + 6 * p, 16 * p); g.fillStyle = "#2680eb"; g.fillText(t, mx, my); g.restore();
+      });
       /* ---- 3.152.0 (Tim: "allow user to put several holes on a face, click will add a new hole alt+click on the hole or hole center
          will remove the hole"): while a Hole is the bar's feature (and ＋ click = a hole is on), a click on a face / plane of its
          body adds a spot to it (one undo step); Alt+click on a hole's rim or middle takes that spot out (the last one = the Hole
@@ -1480,7 +1513,7 @@
         g.beginPath(); for (let t = U3.plane.gr[0]; t < U3.plane.gr[0] + U3.plane.gr[1] && t + 2 < T.length; t += 3) { const a = P[T[t]], c = P[T[t + 1]], d = P[T[t + 2]]; g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); } g.fill(); g.restore();
       });
       E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, wants: (e) => { try { return wants(E.pos(e), S.zoom || 1); } catch (er) { return false; } }, quick, addFeat, setVal, withVal, grab: grabOf, grabbing: () => !!(man && man.Gr), grabState: () => (man && man.Gr ? { cur: man.cur.slice(), axis: man.axis, modal: man.modal } : null), nav3d, bodyUsing, state: U3, arrow: arrowOf, arrows, arc: arcOf, size: sizeOf, hover: () => U3.hover, dragging: () => !!man, pickAt, extrudePick, filletPick, textOnFace, editText, addPattern, textPath: (L) => textPath(L),
-        onFace: () => !!planeNow(), toFace, addPlane, planesOf, planePick, wrapOnto, addTexture, wrapAuto, addHole, holeAt: (e) => { const L = E.layer(), fn = holeNow(L); return fn ? holeAt(L, fn, E.pos(e)) : -1; }, lookView, lookAtFace, sketchOnFace, faceSteps };
+        onFace: () => !!planeNow(), toFace, addPlane, planesOf, planePick, wrapOnto, addTexture, wrapAuto, addHole, addDim, holeAt: (e) => { const L = E.layer(), fn = holeNow(L); return fn ? holeAt(L, fn, E.pos(e)) : -1; }, lookView, lookAtFace, sketchOnFace, faceSteps };
     }
   }
 

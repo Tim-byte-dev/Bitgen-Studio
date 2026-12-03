@@ -11224,6 +11224,16 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
 - While it works this way the holes are marked on the canvas (an orange rim and a cross). The bar shows **＋ click = a hole (N)**
   - untick it to have clicks pick faces again (it stays as you left it).
 
+### 🧊 Dimensions and flush - constraints without a sketch (3.153.0)
+
+- Pick ▾ Face, click a face, **Shift+click** a second face parallel to it, then **↔ Dimension**: the distance between them is
+  measured and kept as a feature of the body. Type a new **Distance** (or drag its arrow on the second face) and that face
+  moves to make it so. Because it sits in the body's history it keeps holding: change an earlier feature (an extrude's depth,
+  say) and the dimension still comes out right.
+- **Move** picks which face goes: the 2nd face (the one clicked second), the 1st, or both - half each.
+- **≡ Flush** (two faces facing the same way - two tops, two sides) makes the 2nd face line up with the 1st and keeps it so.
+- While the dimension is the bar's feature a dimension line with its value is drawn between the faces.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved
