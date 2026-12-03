@@ -41,7 +41,7 @@
   const UNITS = { mm: 1, cm: 10, m: 1000, in: 25.4, px: 1, deg: Math.PI / 180, rad: 1 };
   const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs,
     min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
-  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror"];   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
+  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "plane"];   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
   const MODES = ["new", "join", "cut", "intersect"];
   const EDGE_SETS = ["all", "top", "bottom", "vertical", "horizontal"];
   const bad = (m) => { const e = new Error(m); e.bad = true; return e; };
@@ -218,7 +218,14 @@
     const DIRN = ["x", "y", "z", "-x", "-y", "-z"], v3n = (a, d) => (Array.isArray(a) && a.length === 3 ? a.map((x) => +x || 0) : d);
     if (t === "pattern") Object.assign(o, { of: o.of == null || o.of === "" ? null : String(o.of), kind: o.kind === "circ" ? "circ" : "rect", dir: DIRN.includes(o.dir) ? o.dir : "x", count: o.count == null ? "3" : String(o.count), spacing: o.spacing == null ? "20" : String(o.spacing),
       dir2: DIRN.includes(o.dir2) ? o.dir2 : "y", count2: o.count2 == null ? "1" : String(o.count2), spacing2: o.spacing2 == null ? "20" : String(o.spacing2), axis: DIRN.includes(o.axis) ? o.axis : "z", angle: o.angle == null ? "360" : String(o.angle), center: v3n(o.center, [0, 0, 0]), at: v3n(o.at, [0, 0, 0]) });
-    if (t === "mirror") Object.assign(o, { of: o.of == null || o.of === "" ? null : String(o.of), axis: ["x", "y", "z", "face"].includes(o.axis) ? o.axis : "x", n: v3n(o.n, [1, 0, 0]), o: v3n(o.o, [0, 0, 0]) });
+    if (t === "mirror") Object.assign(o, { of: o.of == null || o.of === "" ? null : String(o.of), axis: ["x", "y", "z", "face", "plane"].includes(o.axis) ? o.axis : "x", planeId: o.planeId == null || o.planeId === "" ? null : String(o.planeId), n: v3n(o.n, [1, 0, 0]), o: v3n(o.o, [0, 0, 0]) });
+    if (t === "plane") {                                                 // 3.149.0: a construction plane - no material; planeOf(f) = {o, n}
+      const r = (x) => ({ p: v3n(x && x.p, [0, 0, 0]), n: v3n(x && x.n, [0, 0, 1]) });
+      Object.assign(o, { how: ["offset", "angle", "mid", "three"].includes(o.how) ? o.how : "offset", ref: r(o.ref), dist: o.dist == null ? "20" : String(o.dist), angle: o.angle == null ? "45" : String(o.angle) });
+      if (o.how === "angle") o.hinge = { p: v3n(o.hinge && o.hinge.p, o.ref.p), d: v3n(o.hinge && o.hinge.d, [1, 0, 0]) }; else delete o.hinge;
+      if (o.how === "mid") o.ref2 = r(o.ref2); else delete o.ref2;
+      if (o.how === "three") o.pts = [0, 1, 2].map((k) => v3n(Array.isArray(o.pts) ? o.pts[k] : null, [k === 1 ? 1 : 0, k === 2 ? 1 : 0, 0])); else delete o.pts;
+    }
     if ((t === "edgeface" || t === "vertline") && Array.isArray(o.vec) && o.vec.length === 3) o.vec = o.vec.map((x) => +x || 0); else if (t === "edgeface" || t === "vertline") delete o.vec;
     if (t === "combine") Object.assign(o, { mode: ["join", "cut", "intersect"].includes(o.mode) ? o.mode : "join", tool: o.tool || { params: [], features: [] }, steps: Array.isArray(o.steps) ? o.steps : [] });
     return o;
@@ -240,11 +247,30 @@
     const v = A || fv || (Array.isArray(f.vo) ? f.vo.map((x) => +x || 0) : [0, 0, 1]), l = Math.hypot(v[0], v[1], v[2]) || 1;
     return [v[0] / l, v[1] / l, v[2] / l];
   }
+  /** 3.149.0: a construction plane feature -> {o, n} (n a unit vector; the body's own space). offset: the face moved along its
+      normal; angle: the face turned round the hinge (an edge's line) - right-hand round its direction; mid: half way between two
+      parallel faces; three: through three points (a → b → c counter-clockwise seen from n's side). values = the parameters. */
+  function planeOf(f, values) {
+    const V = values || {}, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const U = (v, why) => { const l = Math.hypot(v[0], v[1], v[2]); if (!(l > 1e-9)) throw bad(why || "the plane has no direction"); return v.map((x) => x / l); };
+    const r6 = (v) => v.map((x) => Math.round(x * 1e6) / 1e6);
+    if (f.how === "angle") {
+      const d = U(f.hinge.d, "the hinge edge has no length"), n0 = U(f.ref.n), a = (val(f.angle, V, "angle") * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), dn = cross(d, n0), k = dot(d, n0);
+      return { o: r6(f.hinge.p), n: r6(U([0, 1, 2].map((i) => n0[i] * c + dn[i] * s + d[i] * k * (1 - c)))) };
+    }
+    if (f.how === "mid") {
+      const n1 = U(f.ref.n), n2 = U(f.ref2.n); if (Math.abs(dot(n1, n2)) < 0.9999) throw bad("the two faces are not parallel");
+      const h = dot(sub(f.ref2.p, f.ref.p), n1) / 2; return { o: r6(f.ref.p.map((x, i) => x + n1[i] * h)), n: r6(n1) };
+    }
+    if (f.how === "three") { const [a, b, c] = f.pts; return { o: r6(a), n: r6(U(cross(sub(b, a), sub(c, a)), "the three points are in a line")) }; }
+    const n = U(f.ref.n), d = val(f.dist, V, "offset"); return { o: r6(f.ref.p.map((x, i) => x + n[i] * d)), n: r6(n) };
+  }
   const AXV = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1], "-x": [-1, 0, 0], "-y": [0, -1, 0], "-z": [0, 0, -1] };
   function plan(body, sketchOf, K) {
     const { values, errors: perr } = resolveParams(body.params);
     const errors = Object.keys(perr).map((n) => ({ id: "param:" + n, msg: n + ": " + perr[n] }));
-    const ops = [];
+    const ops = [], planes = {};
     let first = true;
     for (const f0 of body.features || []) {
       const f = normFeature(f0); if (!f || f.off) continue;
@@ -296,7 +322,11 @@
               for (let k = 1; k < n; k++) xf.push({ k: "r", deg: step * k, c: f.center, ax: AXV[f.axis] }); }
             ops.push({ op: "pattern", id: f.id, of: f.of, xforms: xf });
           }
-          if (f.type === "mirror") ops.push({ op: "mirror", id: f.id, of: f.of, n: f.axis === "face" ? f.n : AXV[f.axis], o: f.o });
+          if (f.type === "plane") planes[f.id] = planeOf(f, values);   // 3.149.0: nothing built - the later features may use it
+          if (f.type === "mirror") {
+            const P = f.axis === "plane" ? planes[f.planeId] : null; if (f.axis === "plane" && !P) throw bad("its plane is gone, off or after it");
+            ops.push({ op: "mirror", id: f.id, of: f.of, n: P ? P.n : f.axis === "face" ? f.n : AXV[f.axis], o: P ? P.o : f.o });
+          }
           if (f.type === "vmove") { if (!f.moves.length) throw bad("no corners to move"); ops.push({ op: "vmove", id: f.id, moves: f.moves }); }
           if (f.type === "offsetface") { const ins = val(f.inset, values, "inset"); if (Math.abs(ins) < 1e-6) throw bad("the inset is 0"); ops.push({ op: "offsetface", id: f.id, ref: f.ref, inset: ins, depth: val(f.depth, values, "depth") }); }
           if (f.type === "pushface" || f.type === "edgeface" || f.type === "vertline") {
@@ -311,7 +341,7 @@
         }
       } catch (e) { errors.push({ id: f.id, msg: f.name + ": " + e.message }); }
     }
-    return { job: { v: 1, ops, tol: 0.05 }, errors, values };
+    return { job: { v: 1, ops, tol: 0.05 }, errors, values, planes };
   }
 
   /* ================================ meshes ================================ */
@@ -536,7 +566,7 @@
     const kf = SIZE_K[type], lim = 0.12 * v + 0.06 + tol;                // a sharp edge's point lies 0.29 r (0.5 d) inside: refused
     return cands.filter(({ C, s, t }) => meshDist(m, [0, 1, 2].map((i) => C[i] - (s[i] + t[i]) * v * kf), lim) < lim);
   }
-  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, dirVec,
+  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, planeOf, dirVec,
     meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, shiftSegs, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;

@@ -11168,6 +11168,22 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
 - A fillet, chamfer, shell or move changes the body rather than adding material, so it cannot be patterned - pick the
   extrude or pocket it sits on instead (you are told so).
 
+### 🧊 Construction planes (3.149.0)
+
+- **◇ Plane** (3D bar, after ⇋ Mirror) makes a construction plane from what is picked (Pick ▾ Face / Edge / Vertex,
+  Shift+click for more):
+  - **one face** - a plane offset from it (a quarter of the body to start); change **Offset** in the bar or drag its arrow;
+  - **two parallel faces** - the plane midway between them;
+  - **one edge** - a plane hinged on the edge at an **Angle** (45° to start, measured from one of the edge's two faces towards
+    the other: 90 = the other face);
+  - **three vertices** - the plane through them.
+- A plane builds nothing - it is a feature of the body (in its feature list, can be turned off), drawn as an orange square
+  round the body with its name. Click its **border** (or inside it, off the body) with Pick ▾ Face to pick it.
+- With a plane picked (or chosen in the bar's feature list): **✎ Sketch on plane** makes it the drawing plane - the view looks
+  straight at it; draw a shape, pick it and ⬆ Extrude / ↻ Revolve / ⧖ Loft / ➰ Sweep put it on the plane, just like a face.
+  **⇋ Mirror across it** mirrors the feature in the bar (or the whole body) across the plane - and the mirror **follows the
+  plane** when its Offset / Angle changes. A Mirror's **Across** can be switched to "a plane" and the plane chosen there.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved
