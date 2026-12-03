@@ -11143,6 +11143,17 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
   bevelled tops (an engraving: its floor). Depth and sizes start to suit the text; the letters stay a feature of the body -
   drag the depth arrow or type the values, and editing the hidden text shape rebuilds them.
 
+### 🧊 3D text stays editable (3.147.0)
+
+- **T Text on face…** now makes a real **text layer** (not a shape), so the text stays text. After **⬆ Extrude** (or Fillet /
+  Chamfer), the 3D bar shows the feature's **Text**, **Font** and **Size** - change them and the letters on the body are made
+  again (their outlines are read from the font file; the body follows a moment later). Each change is one undo step
+  (Ctrl+Z puts the old text and its letters back). The text layer is hidden, not changed - show it (👁) and edit it with the
+  Type tool too.
+- **Any text layer** picked shows the 🧊 3D bar like a shape does: ⬆ Extrude / ↻ Revolve / ◜ Fillet / ◺ Chamfer make a body of
+  its letters (holes in A, B, O … kept), and the body follows when the text is edited. Text on a path, vertical or warped
+  text cannot be used this way.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

@@ -97,12 +97,32 @@
     if (!E.ui || !E.ui.addCmd || !E.ui.dialog) return;
     const BD = () => root.Body3D, esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
     const byId = (id) => S.layers.find((L) => String(L.id) === String(id)) || null;
-    const isShape = (L) => !!L && L.type === "shape" && !!L.shape && L.shape.kind !== "line";
+    const isText = (L) => !!L && L.type === "text" && !!L.text && !L.text.path && !L.text.vertical && !L.text.warp;   // 3.147.0: a TEXT layer is a profile too (its letters' outlines) - it stays editable
+    const isShape = (L) => (!!L && L.type === "shape" && !!L.shape && L.shape.kind !== "line") || isText(L);
+    /* 3.147.0 (Tim: "can we keep the text editable"): a text layer's outlines come from its font FILE (pctype outlinesOf -
+       async), so they are kept per layer and worked out again when the text changes (the string, font, size, place …);
+       until then the last outlines (or the body's own copy of the sketch) build it, and once they are in the 3D layers
+       are checked again (an overlay draw -> pcbody's scheduleCheck) - so the body follows the text, quietly. */
+    const textCache = new Map();                                       // layer id -> {key, path, pending}
+    function textPath(L) {
+      const key = JSON.stringify(L.text), c = textCache.get(L.id);
+      if (c && c.key === key) return c.path;
+      if (!(c && c.pending === key) && E.type && E.type.outlinesOf) {
+        const was = c ? c.path : null; textCache.set(L.id, { key: c ? c.key : null, path: was, pending: key });
+        Promise.resolve(E.type.outlinesOf(JSON.parse(key))).then((r) => {
+          const now = textCache.get(L.id); if (!now || now.pending !== key) return;
+          textCache.set(L.id, r && !r.err && r.path && r.path.subs && r.path.subs.length ? { key, path: r.path } : { key, path: was, err: r && r.err });
+          if (r && r.err) say("T " + L.name + ": " + r.err);
+          if (E.drawOverlay) E.drawOverlay();
+        }).catch(() => { const now = textCache.get(L.id); if (now && now.pending === key) textCache.set(L.id, { key, path: was }); });
+      }
+      return c ? c.path : null;
+    }
     const clone = (o) => JSON.parse(JSON.stringify(o));
     /** the shape layer as a sketch stand-in for a body feature (pcbody.js sketchFor -> body3d.js plan) */
     function sketchOf(L) {
-      if (!(L && L.type === "shape" && L.shape) || !PP()) return null;              // 3.132.0: a line too (a Sweep's path)
-      const path = PP().fromShape(L.shape), box = PP().bbox(path); if (!box || !(box.w > 0 || box.h > 0)) return null;
+      if (!PP() || !(L && ((L.type === "shape" && L.shape) || isText(L)))) return null;   // 3.132.0: a line too (a Sweep's path); 3.147.0: a text layer
+      const path = isText(L) ? textPath(L) : PP().fromShape(L.shape), box = path && PP().bbox(path); if (!box || !(box.w > 0 || box.h > 0)) return null;
       const prof = box.w > 0 && box.h > 0 ? pathProfiles(path, box) : [], sp = spineOf(path, box);   // 3.132.0: + the path (a Sweep's spine)
       if (!prof.length && !sp.length) return null;
       return { from: "shape", shapeProfiles: prof, shapeAxes: axesOf(box), box, shapePath: sp };
@@ -140,7 +160,7 @@
         store.set("bodyshape.o", JSON.stringify({ edge, r, which, hide }));
         const more = edge === "none" ? [] : [B.normFeature(edge === "fillet" ? { type: "fillet", radius: r, edges: which } : { type: "chamfer", dist: r, edges: which })];
         const after = (ok) => { if (ok && hide) { shapeL.visible = false; E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel(); } };
-        const fill = shapeL.shape.fillOn !== false && typeof shapeL.shape.fill === "string" && /^#[0-9a-f]{6}$/i.test(shapeL.shape.fill) ? shapeL.shape.fill : null;
+        const fill = shapeL.shape && shapeL.shape.fillOn !== false && typeof shapeL.shape.fill === "string" && /^#[0-9a-f]{6}$/i.test(shapeL.shape.fill) ? shapeL.shape.fill : null;
         if (op === "new" || !targets.length) {
           const body = B.newBody({ name: shapeL.name }); f.mode = "new"; f.name = type === "extrude" ? "Extrude1" : "Revolve1"; body.features.push(f, ...more);
           if (fill) body.look.color = fill;                                       // the body takes the shape's colour
@@ -294,15 +314,15 @@
         if (e && e.t === "struct") e.after = E.snapStruct(); else E.structOp("hide the shape", () => {});
         E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel();
       }
-      const fillOf = (L) => { const s = L.shape; return s.fillOn !== false && typeof s.fill === "string" && /^#[0-9a-f]{6}$/i.test(s.fill) ? s.fill : null; };
+      const fillOf = (L) => { const s = L.shape; if (!s) return null; return s.fillOn !== false && typeof s.fill === "string" && /^#[0-9a-f]{6}$/i.test(s.fill) ? s.fill : null; };
       /** ⬆ ↻ ◜ ◺ with a shape picked: a body at once, in a 3D layer */
       function quick(type) {
         const L = E.layer(); if (!isShape(L)) return say("🧊 pick a closed vector shape first");
-        const sk = sketchOf(L); if (!sk || !sk.shapeProfiles.length) return say(`🧊 ${L.name} has no closed outline to make a body of`);
+        const sk = sketchOf(L); if (!sk || !sk.shapeProfiles.length) return say(isText(L) ? `T ${L.name}: reading the font for its outlines - one moment` : `🧊 ${L.name} has no closed outline to make a body of`);
         if (E.body.busy && E.body.busy()) return say("🧊 still building - one moment");
         if (type === "fillet" || type === "chamfer") { const u = bodyUsing(L.id); if (u) { pickLayer(u.L); E.body.pickBody(u.L, u.b.id, true); return addFeat(u.L, type); } }
         const base = type === "revolve" ? "revolve" : "extrude";
-        const tx = !!L.shape.fromText, th = Math.max(1, sk.box.h);       // 3.146.0: text from 'T Text on face': a depth and an edge for its size, the letters' top edges
+        const tx = isText(L) || !!(L.shape && L.shape.fromText), th = Math.max(1, sk.box.h);       // 3.146.0: text from 'T Text on face': a depth and an edge for its size, the letters' top edges
         const f = B().normFeature({ type: base, sketch: L.id, fromShape: true, mode: "new", dist: tx ? String(niceOf(th * 0.3)) : "40", dir: "one", axis: "left", angle: "360" }); f.name = base === "extrude" ? "Extrude1" : "Revolve1";
         const er = tx ? String(Math.max(0.5, niceOf(th * 0.04))) : "4", ew = tx ? (U3.plane && U3.plane.mode === "cut" ? "bottom" : "top") : "all";   // engraved: its floor
         const more = type === "fillet" ? [B().normFeature({ type: "fillet", radius: er, edges: ew })] : type === "chamfer" ? [B().normFeature({ type: "chamfer", dist: er, edges: ew })] : [];
@@ -353,6 +373,7 @@
       function paint3d() {
         place();
         const L = S.w ? E.layer() : null, shape = isShape(L), body = !shape && L && E.body.isBody && E.body.isBody(L);
+        if (isText(L)) textPath(L);                                       // 3.147.0: its outlines read ahead
         const ac = body ? E.body.active(L) : null;
         const key = JSON.stringify([shape ? "s" : body ? "b" : "", L && L.id, L && L.visible, ac && ac.id, ac && ac.features, body && L.smart.scene3d ? L.smart.scene3d.bodies.map((b) => b.id + b.name) : 0, U3.into, scenes().map((x) => x.id + x.name), U3.feat, E.multi ? E.multi.list().length : 0, U3.mode, U3.pick ? [U3.pick.L, U3.pick.bid, U3.pick.kind, U3.pick.ref.p] : 0, (U3.sel || []).length, U3.plane ? [U3.plane.L, U3.plane.bid, U3.plane.mode] : 0]);
         if (key === U3.key) return;
@@ -442,6 +463,16 @@
               });
             } else if (kind === "c") { const w = doc.createElement("label"), c = doc.createElement("input"); c.type = "checkbox"; c.checked = !!one[k]; c.onchange = () => setVal(L, f.id, k, c.checked); w.appendChild(c); w.appendChild(doc.createTextNode(label)); box.appendChild(w); }
             else sel(label, k === "edges" && one.edges === "picked" ? kind.concat([["picked", "Picked (" + (one.refs || []).length + ")"]]) : kind, one[k], (v) => setVal(L, f.id, k, v), "pc3d_" + k);   // 3.146.0
+          }
+          const TL = one && one.sketch != null ? byId(one.sketch) : null;   // 3.147.0: its profile is a TEXT layer - edit the text here, the body follows
+          if (isText(TL)) {
+            const tf = (label, id, val, w, apply, title) => { const lb = doc.createElement("label"); lb.appendChild(doc.createTextNode(label)); const i = doc.createElement("input"); i.type = "text"; i.spellcheck = false; i.id = id; i.value = val; i.style.width = w; i.title = title;
+              i.onchange = () => { const v = i.value; if (v.trim() !== "" && v !== String(val)) apply(v); };
+              i.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") i.blur(); if (e.key === "Escape") { i.value = val; i.blur(); } };
+              i.onblur = () => { root.setTimeout(() => { U3.key = ""; paint3d(); }, 0); }; lb.appendChild(i); box.appendChild(lb); };
+            tf("Text", "pc3dText", TL.text.str, "110px", (v) => editText(TL, { str: v }), "The text (it stays editable: the letters on the body follow it)");
+            tf("Font", "pc3dTextFont", TL.text.font, "90px", (v) => editText(TL, { font: v.trim() }), "The font (its file is read for the letters' outlines)");
+            tf("Size", "pc3dTextSize", TL.text.size, "44px", (v) => { const n = parseFloat(v); if (n > 0) editText(TL, { size: n }); }, "The text's size (px on the canvas)");
           }
           const w = doc.createElement("label"), on = doc.createElement("input"); on.type = "checkbox"; on.checked = !f.off; on.id = "pc3dOn"; w.title = "On / suppressed (kept, left out)"; on.onchange = () => setVal(L, f.id, "off", on.checked); w.appendChild(on); w.appendChild(doc.createTextNode("on")); box.appendChild(w);
           btn("✎", "Its full dialog", () => E.body.editFeature && E.body.editFeature(L, f));
@@ -739,16 +770,22 @@
         const path = r.path, bb = PP().bbox(path); if (!bb || !(bb.w > 0)) return say("T Text on face: the text has nothing to outline");
         const dx = cx - (bb.x + bb.w / 2), dy = cy - (bb.y + bb.h / 2);
         for (const sub of path.subs || []) for (const q of sub.pts || []) { q.x += dx; q.y += dy; q.ix += dx; q.iy += dy; q.ox += dx; q.oy += dy; }
+        t.x = (+t.x || 0) + dx; t.y = (+t.y || 0) + dy;                  // 3.147.0: a TEXT layer (it stays editable), its outlines already known
         let N = null;
         E.structOp("text on a face", () => {
-          N = E.makeLayer("T " + o.str.slice(0, 24), S.w, S.h, "shape");
-          N.shape = Object.assign({}, E.D.SHAPE_DEFAULT, { kind: "path", path, fill: "#222222", fillOn: true, strokeOn: false, strokeW: 0, fromText: o.str });
-          if (root.PCPath && root.PCPath.syncShape) root.PCPath.syncShape(N.shape); E.D.rasterize(N);
+          N = E.makeLayer("T " + o.str.slice(0, 24), S.w, S.h, "text"); N.text = t; E.D.rasterize(N);
           S.layers.push(N); S.active = S.layers.length - 1;
         });
+        textCache.set(N.id, { key: JSON.stringify(N.text), path });
         E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel(); U3.key = ""; paint3d(); E.drawOverlay();
-        say("T \"" + o.str + "\" on the face (" + (r.font || o.font) + ") - ⬆ Extrude / ◜ Fillet / ◺ Chamfer in the 3D bar put the letters on it (Join = raised, Cut = engraved)");
+        say("T \"" + o.str + "\" on the face (" + (r.font || o.font) + ") - ⬆ Extrude / ◜ Fillet / ◺ Chamfer in the 3D bar put the letters on it (Join = raised, Cut = engraved); the text stays editable - its Text / Font / Size are in the 3D bar");
         return N;
+      }
+      /** 3.147.0: the text of a 3D text feature changed - one undo step; its outlines are read again and the body follows */
+      function editText(TL, o) {
+        E.structOp("edit the 3D text", () => { Object.assign(TL.text, o); if (o.str != null && /^T /.test(TL.name)) TL.name = "T " + String(o.str).slice(0, 24); E.D.rasterize(TL); });
+        textPath(TL); E.refresh(); U3.key = ""; paint3d();
+        say("T " + TL.name + ": the letters are made again from the text - the body follows");
       }
       /** ⧈ OFFSET the picked face(s) (Tim: "add an offset tool to offset a face") - the outline offset into the face (Blender's
           Inset, SketchUp's Offset): the face split in two, the inner one to pick and push; its Depth pushes / sinks it at once */
@@ -1158,7 +1195,7 @@
         const p = px || 1 / (S.zoom || 1), T = pj.m.triangles, P = pj.P; g.save(); g.fillStyle = "rgba(245,158,44,.12)"; g.strokeStyle = "rgba(245,158,44,.9)"; g.lineWidth = 1.5 * p; g.setLineDash([6 * p, 4 * p]);
         g.beginPath(); for (let t = U3.plane.gr[0]; t < U3.plane.gr[0] + U3.plane.gr[1] && t + 2 < T.length; t += 3) { const a = P[T[t]], c = P[T[t + 1]], d = P[T[t + 2]]; g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); } g.fill(); g.restore();
       });
-      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, withVal, grab: grabOf, grabbing: () => !!(man && man.Gr), grabState: () => (man && man.Gr ? { cur: man.cur.slice(), axis: man.axis, modal: man.modal } : null), nav3d, bodyUsing, state: U3, arrow: arrowOf, arrows, arc: arcOf, size: sizeOf, hover: () => U3.hover, dragging: () => !!man, pickAt, extrudePick, filletPick, textOnFace,
+      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, withVal, grab: grabOf, grabbing: () => !!(man && man.Gr), grabState: () => (man && man.Gr ? { cur: man.cur.slice(), axis: man.axis, modal: man.modal } : null), nav3d, bodyUsing, state: U3, arrow: arrowOf, arrows, arc: arcOf, size: sizeOf, hover: () => U3.hover, dragging: () => !!man, pickAt, extrudePick, filletPick, textOnFace, editText, textPath: (L) => textPath(L),
         onFace: () => !!planeNow(), toFace, lookView, lookAtFace, sketchOnFace, faceSteps };
     }
   }

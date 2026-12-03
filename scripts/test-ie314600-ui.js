@@ -76,15 +76,15 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => document.getElementById("pc3dTextFace").click()); await p.waitForTimeout(300);
     await ev(() => { document.getElementById("b3tStr").value = "AB"; document.getElementById("b3tFont").value = "Open Sans"; document.getElementById("b3tBold").checked = true; });
     await ev(() => [...document.querySelectorAll("button")].find((x) => x.textContent === "T Place the text").click());
-    await p.waitForFunction(() => window.imageEditorInstance.E.S.layers.some((l) => l.type === "shape" && l.shape && l.shape.fromText), null, { timeout: 30000 }); await idle();
-    const tl = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(), sk = E.bodyShape.sketchOf(L); return { name: L.name, type: L.type, subs: L.shape.path.subs.length, prof: sk ? sk.shapeProfiles.length : 0, holes: sk ? sk.shapeProfiles.reduce((a, q) => a + q.holes.length, 0) : 0, onFace: E.bar3d.onFace(), bar: document.getElementById("pc3dBar").innerText }; });
+    await p.waitForFunction(() => window.imageEditorInstance.E.S.layers.some((l) => /^T AB/.test(l.name) && (l.type === "text" || (l.shape && l.shape.fromText))), null, { timeout: 30000 }); await idle();
+    const tl = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(), sk = E.bodyShape.sketchOf(L); return { name: L.name, type: L.type, prof: sk ? sk.shapeProfiles.length : 0, holes: sk ? sk.shapeProfiles.reduce((a, q) => a + q.holes.length, 0) : 0, onFace: E.bar3d.onFace(), bar: document.getElementById("pc3dBar").innerText }; });
     check("Pick Face (the top) ▸ T Text on face… 'AB' (Open Sans, bold): the view looks at the face and the letters' outlines become a shape layer on it ('T AB' - 2 letters, the holes in A and B kept), picked, the bar says it goes on the face",
-      tl.type === "shape" && /^T AB/.test(tl.name) && tl.prof === 2 && tl.holes >= 3 && tl.onFace === true && /on a face of/.test(tl.bar), tl);
+      (tl.type === "text" || tl.type === "shape") && /^T AB/.test(tl.name) && tl.prof === 2 && tl.holes >= 3 && tl.onFace === true && /on a face of/.test(tl.bar), tl);
     await ev(() => document.getElementById("pc3dExtrude").click()); await idle();
     const t1 = await last(), vt = await vol();
     check("⬆ Extrude: raised letters ON the face - one combine feature (Join) of the text's extrude, the body bigger, the text shape hidden", /on face/.test(t1.name) && t1.type === "combine" && t1.tool && t1.tool[0] === "extrude" && vt > 240000, { t1, vt });
     await ev(() => window.imageEditorInstance.E.undo()); await idle();
-    await ev(() => { const E = window.imageEditorInstance.E; E.setActive(E.S.layers.findIndex((l) => l.shape && l.shape.fromText)); E.refresh(); }); await p.waitForTimeout(300);
+    await ev(() => { const E = window.imageEditorInstance.E; E.setActive(E.S.layers.findIndex((l) => /^T AB/.test(l.name))); E.refresh(); }); await p.waitForTimeout(300);
     await ev(() => document.getElementById("pc3dFillet").click()); await idle();
     const t2 = await last(), vf = await vol();
     check("…◜ Fillet instead: the letters extruded with their TOP edges rounded (a size for text, not 4), on the face; less than the plain raised letters", t2.type === "combine" && JSON.stringify(t2.tool) === '["extrude","fillet:top"]' && vf > 240000 && vf < vt, { t2, vf, vt });

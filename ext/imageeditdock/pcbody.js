@@ -221,7 +221,7 @@
     const bid = () => "b" + Date.now().toString(36) + (++bseq).toString(36);
     /** a sketch for a feature: the live sketch layer, else the copy kept when the body was last built */
     const sketchFor = (body) => (id) => { const L = byId(id); if (L && L.type === "sketch" && L.sketch) return L.sketch;
-      if (L && L.type === "shape" && L.shape && E.bodyShape) { const s = E.bodyShape.sketchOf(L); if (s) return s; }   // 3.129.0: a vector shape as the profile (pcbodyshape.js)
+      if (L && ((L.type === "shape" && L.shape) || (L.type === "text" && L.text)) && E.bodyShape) { const s = E.bodyShape.sketchOf(L); if (s) return s; }   // 3.147.0: + a text layer (editable 3D text)   // 3.129.0: a vector shape as the profile (pcbodyshape.js)
       return body.snap && body.snap[id] ? body.snap[id] : null; };
     /** 3.132.0: every sketch / shape layer a feature uses (a loft's profiles, a sweep's path) */
     const idsOf = (f) => [f.sketch].concat(f.sketches || [], f.path != null ? [f.path] : []).filter((x) => x != null);
