@@ -11043,6 +11043,20 @@ profile turns round its axis, with a round **handle** at its end. Drag the handl
 degrees; hold **Shift** while dragging for 15° steps); let go and the body is built again - one undo step. 360° = all the
 way round (the handle sits back at the start); a minus angle turns the other way.
 
+### 🧊 Sketch on a face of a body (3.141.0)
+
+1. Pick the 3D layer, set the 3D bar's **Pick ▾** to **Face** and click a face of the body.
+2. **✎ Sketch on face**: that face becomes the drawing plane and the view turns to look straight at it (**⊥ Look at** does
+   only the turn - any time, for any picked face).
+3. Draw a shape on the face with any shape tool (a rectangle, an ellipse, the Pen …) and pick it. The 3D bar now says
+   **✎ on a face of …** with **Join / Cut** and **✕** (off the face).
+4. **⬆ Extrude / ↻ Revolve / ◜ Fillet / ◺ Chamfer** (and the **⧖ Loft… / ➰ Sweep…** dialogs) put it ON that face: a boss
+   growing out of the face (Join) or a pocket / hole into the body (Cut). It is a feature of the same body - drag its depth
+   arrow or angle handle (turn the view a little first: looking straight down an arrow hides it), or change it in the bar.
+   The shape is hidden, not changed, and the body follows it.
+- Draw while looking straight at the face (⊥ Look at): a shape drawn with the face at a slant is put on it at the wrong
+  size (a warning says so).
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

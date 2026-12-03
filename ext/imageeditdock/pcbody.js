@@ -85,6 +85,7 @@
     let q = p.slice();
     for (const st of steps) {
       if (st[0] === "t") q = [q[0] + st[1][0], q[1] + st[1][1], q[2] + st[1][2]];
+      else if (st[0] === "s") q = q.map((v) => v * (+st[1] || 1));      // 3.141.0: a scale (a shape put on a face)
       else { const M = rotM(st[1] === "x" ? { pitch: st[2] } : st[1] === "y" ? { yaw: st[2] } : { roll: st[2] }); q = [0, 1, 2].map((i) => M[i][0] * q[0] + M[i][1] * q[1] + M[i][2] * q[2]); }
     }
     return q;

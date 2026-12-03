@@ -171,6 +171,7 @@
       const sync = () => { const nw = op.value === "new"; if (inS) inS.style.display = nw ? "" : "none"; if (tg) tg.style.display = nw ? "none" : ""; }; op.addEventListener("change", sync); sync(); };
     /** the new feature f as a new body (in a new / that 3D layer) or into a body there is */
     function intoCommit(d, P, I, f, shapes, at, name) {
+      if (E.bar3d && E.bar3d.onFace && E.bar3d.onFace()) return E.bar3d.toFace([f], shapes, f.type === "sweep" ? shapes[1] : shapes[0]);   // 3.141.0: sketched on a face
       const B = BD(), q = (id) => d.querySelector("#" + P + id), op = q("Op").value, hide = q("Hide").checked;
       const after = (ok) => { if (ok && hide) { for (const l of shapes) l.visible = false; E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel(); } };
       const s0 = shapes[0].shape, fill = s0.fillOn !== false && typeof s0.fill === "string" && /^#[0-9a-f]{6}$/i.test(s0.fill) ? s0.fill : null;
@@ -298,6 +299,7 @@
         const f = B().normFeature({ type: base, sketch: L.id, fromShape: true, mode: "new", dist: "40", dir: "one", axis: "left", angle: "360" }); f.name = base === "extrude" ? "Extrude1" : "Revolve1";
         const more = type === "fillet" ? [B().normFeature({ type: "fillet", radius: "4", edges: "all" })] : type === "chamfer" ? [B().normFeature({ type: "chamfer", dist: "4", edges: "all" })] : [];
         if (more[0]) more[0].name = more[0].type === "fillet" ? "Fillet1" : "Chamfer1";
+        if (planeNow()) return toFace([f].concat(more), [L], L);       // 3.141.0: sketched on a face - onto that face
         const body = B().newBody({ name: L.name }); body.features.push(f, ...more); const fill = fillOf(L); if (fill) body.look.color = fill;
         const at = [sk.box.x, sk.box.y + sk.box.h], inL = intoLayer(), last = (more[0] || f).id;
         const done = (T) => { if (!T) return; hideIn([L]); const ac = E.body.active(T); if (ac) U3.feat[T.id + "/" + ac.id] = last; U3.key = ""; paint3d(); say(`🧊 ${L.name} → ${T.name}: change its values in the 3D bar (the shape is hidden, not changed - the body follows it)`); };
@@ -333,7 +335,7 @@
         place();
         const L = S.w ? E.layer() : null, shape = isShape(L), body = !shape && L && E.body.isBody && E.body.isBody(L);
         const ac = body ? E.body.active(L) : null;
-        const key = JSON.stringify([shape ? "s" : body ? "b" : "", L && L.id, L && L.visible, ac && ac.id, ac && ac.features, body && L.smart.scene3d ? L.smart.scene3d.bodies.map((b) => b.id + b.name) : 0, U3.into, scenes().map((x) => x.id + x.name), U3.feat, E.multi ? E.multi.list().length : 0, U3.mode, U3.pick ? [U3.pick.L, U3.pick.bid, U3.pick.kind, U3.pick.ref.p] : 0]);
+        const key = JSON.stringify([shape ? "s" : body ? "b" : "", L && L.id, L && L.visible, ac && ac.id, ac && ac.features, body && L.smart.scene3d ? L.smart.scene3d.bodies.map((b) => b.id + b.name) : 0, U3.into, scenes().map((x) => x.id + x.name), U3.feat, E.multi ? E.multi.list().length : 0, U3.mode, U3.pick ? [U3.pick.L, U3.pick.bid, U3.pick.kind, U3.pick.ref.p] : 0, U3.plane ? [U3.plane.L, U3.plane.bid, U3.plane.mode] : 0]);
         if (key === U3.key) return;
         if (row.contains(doc.activeElement) && doc.activeElement.tagName === "INPUT") return;        // typing: not under the pointer's feet
         U3.key = key;
@@ -347,6 +349,13 @@
           btn("⧖ Loft…", "Between two or more picked shapes (Ctrl / Shift + click in Layers), each at a height", () => formDialog("loft"));
           btn("➰ Sweep…", "This shape along a path (a line or a Pen curve)", () => formDialog("sweep"));
           sep();
+          const pl = planeNow();
+          if (pl) {                                                       // 3.141.0: drawn on a face - the tools put it there
+            box.appendChild(Object.assign(doc.createElement("span"), { className: "pc3h", textContent: "✎ on a face of " + (pl.b.name || "the body") }));
+            sel("", [["join", "Join"], ["cut", "Cut"]], U3.plane.mode || "join", (v) => { U3.plane.mode = v; U3.key = ""; }, "pc3dFaceMode", "Join it to the body (out of the face) or Cut it into the body");
+            btn("✕", "Off the face (the tools make bodies of their own again)", () => { U3.plane = null; U3.key = ""; paint3d(); E.drawOverlay(); }, "pc3dFaceOff");
+            return;
+          }
           const sc = scenes(), ls = (E.body.lastScene && E.body.lastScene()) || sc.slice(-1)[0];
           sel("Into", [["last", ls ? "the last 3D layer (" + ls.name + ")" : "a new 3D layer"]].concat(sc.filter((x) => x !== ls).map((x) => [String(x.id), x.name]), [["new", "a new 3D layer"]]),
             U3.into === "last" || U3.into === "new" || sc.some((x) => String(x.id) === U3.into) ? U3.into : "last", (v) => { U3.into = v; store.set("bar3d.into", v); U3.key = ""; }, "pc3dInto", "The 3D layer (a group of bodies, one view) the new body goes in");
@@ -361,7 +370,14 @@
         if (pk) {
           const what = { face: "face", edge: "edge", vertex: "vertex" }[pk.kind];
           btn("⬆ Extrude " + what, { face: "Push / pull the picked face along its normal (a minus = a pocket)", edge: "Sweep the picked edge into a NEW FACE", vertex: "Pull the picked vertex into a NEW EDGE" }[pk.kind] + " - then drag its arrow or type the distance", () => extrudePick(L), "pc3dExtPick");
+          if (pk.kind === "face") {                                        // 3.141.0
+            btn("✎ Sketch on face", "Use this face as the drawing plane: the view turns to look straight at it - draw a shape on it (any shape tool), pick the shape, then ⬆ Extrude / ↻ Revolve / ⧖ Loft / ➰ Sweep put it ON the face (Join or Cut)", () => sketchOnFace(L, pk), "pc3dSketchFace");
+            btn("⊥ Look at", "Turn the view to look straight at this face", () => lookAtFace(L, pk.bid, pk.ref.n), "pc3dLookAt");
+          }
           sep();
+        } else if (U3.plane && U3.plane.L === L.id) {
+          btn("⊥ Look at the face", "Look straight at the face being sketched on", () => lookAtFace(L, U3.plane.bid, U3.plane.n), "pc3dLookAt");
+          btn("✕ Off the face", "Stop sketching on the face", () => { U3.plane = null; U3.key = ""; paint3d(); E.drawOverlay(); }, "pc3dFaceOff"); sep();
         } else if (U3.mode !== "body") { box.appendChild(Object.assign(doc.createElement("span"), { className: "pc3h", textContent: "click a " + (U3.mode === "any" ? "face, edge or vertex" : U3.mode) + " of the body" })); sep(); }
         if (X && X.bodies.length > 1) sel("Body", X.bodies.map((b) => [b.id, b.name || "body"]), ac.id, (v) => { E.body.pickBody(L, v); U3.key = ""; paint3d(); }, "pc3dBody");
         else box.appendChild(Object.assign(doc.createElement("span"), { className: "pc3h", textContent: ac.name || "Body" }));
@@ -614,7 +630,82 @@
         else if (pk.kind === "edge") { const gr = (m.edgeGroups || []).find((x) => x[2] === pk.g); if (gr) { g.beginPath(); for (let k = gr[0]; k + 1 < gr[0] + gr[1]; k += 2) { g.moveTo(Q[k][0], Q[k][1]); g.lineTo(Q[k + 1][0], Q[k + 1][1]); } g.stroke(); } }
         else { const xf = PB().itemXf(b), c = E.body.pointOnCanvas(L, xf(pk.ref.p[0], pk.ref.p[1], pk.ref.p[2])); g.beginPath(); g.arc(c[0], c[1], 5 * p, 0, Math.PI * 2); g.fill(); g.stroke(); }
       });
-      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, nav3d, bodyUsing, state: U3, arrow: arrowOf, arc: arcOf, dragging: () => !!man, pickAt, extrudePick };
+      /* ---- 3.141.0 (Tim: "allow user to create a new shape on a face of the selected object (use that face as a plane.
+         allow user to drag extrude/revolve/loft/sweep from the new shape. add a look at button to look at that face"):
+         U3.plane = {L, bid, o, n (the body's own space), mode: join | cut, mesh, gr}. ✎ Sketch on face sets it and looks at
+         the face; a shape drawn then is put ON the face by the tools: a combine feature of the body (Join / Cut) whose tool
+         is the shape's extrude / revolve / loft / sweep and whose steps take the shape's sketch space (its box's bottom-left,
+         Y up, canvas px) onto the face plane - each canvas point carried along the view's line of sight onto the plane. The
+         shape stays (hidden) and the body follows it; the depth arrow / angle handle drag it like any feature. */
+      const I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+      const mv = (M, v) => [0, 1, 2].map((i) => M[i][0] * v[0] + M[i][1] * v[1] + M[i][2] * v[2]);
+      const mtv = (M, v) => [0, 1, 2].map((i) => M[0][i] * v[0] + M[1][i] * v[1] + M[2][i] * v[2]);
+      const v3 = { sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], mul: (a, k) => a.map((x) => x * k), dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+        cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return a.map((x) => x / l); } };
+      const bodyRot = (b) => { const r = b.rot; return r && (+r[0] || +r[1] || +r[2]) && PB().rotM ? PB().rotM({ pitch: +r[0] || 0, yaw: +r[1] || 0, roll: +r[2] || 0 }) : I3; };
+      function planeNow() {
+        const P = U3.plane; if (!P) return null; const L = byId(P.L); const b = L && L.smart && L.smart.scene3d && L.smart.scene3d.bodies.find((x) => x.id === P.bid);
+        return b ? { L, b } : null;
+      }
+      /** the view that looks straight at a face (its outward normal n, the body's space): the screen's z = the normal */
+      function lookView(L, bid, n) {
+        const b = L.smart.scene3d.bodies.find((x) => x.id === bid), N = v3.unit(mv(bodyRot(b), n));
+        let up = v3.sub([0, 1, 0], v3.mul(N, N[1])); if (Math.hypot(...up) < 1e-6) up = N[1] > 0 ? [0, 0, -1] : [0, 0, 1];
+        up = v3.unit(up); const right = v3.cross(up, N), e = PB().eulerOf([right, up, N]);
+        return { pitch: e[0], yaw: e[1], roll: e[2] };
+      }
+      function lookAtFace(L, bid, n) { if (!PB().eulerOf || !E.body.setView) return; return E.body.setView(lookView(L, bid, n), L); }
+      function sketchOnFace(L, pk) {
+        const m = E.body.meshOf(L, L.smart.scene3d.bodies.find((x) => x.id === pk.bid));
+        U3.plane = { L: L.id, bid: pk.bid, o: pk.ref.p, n: pk.ref.n, mode: "join", mesh: m, gr: pk.gr }; U3.pick = null; U3.key = "";
+        say("✎ Sketch on the face: draw a shape on it (any shape tool), pick it, then ⬆ Extrude / ↻ Revolve / ⧖ Loft / ➰ Sweep in the 3D bar - it goes onto the face (Join or Cut)");
+        return Promise.resolve(lookAtFace(L, pk.bid, pk.ref.n)).then(() => { paint3d(); E.drawOverlay(); });
+      }
+      /** a canvas point -> the body's own space, carried along the view's line of sight onto the face plane (o, n) */
+      function canvasToFace(L, b, c, o, n) {
+        const sm = L.smart, X = sm.scene3d, k = X.k || 2, a = X.anchor || [sm.w / 2, sm.h / 2], pp = PB().quadInv(sm.t.quad, sm.w, sm.h, c);
+        const V = PB().rotM(X.view), P0 = mtv(V, [(pp[0] - a[0]) / k, (a[1] - pp[1]) / k, 0]), D = mtv(V, [0, 0, 1]);
+        const Mb = bodyRot(b), xf = PB().itemXf(b), O = xf(o[0], o[1], o[2]), Ns = mv(Mb, n), den = v3.dot(D, Ns);
+        if (Math.abs(den) < 1e-6) return null;
+        const P = v3.add(P0, v3.mul(D, v3.dot(v3.sub(O, P0), Ns) / den)), piv = (b.piv || [0, 0, 0]).map((x) => +x || 0), pos = (b.pos || [0, 0, 0]).map((x) => +x || 0);
+        return v3.add(mtv(Mb, v3.sub(v3.sub(P, pos), piv)), piv);
+      }
+      /** the steps (scale, turns X / Y / Z, move) from a shape's sketch space onto the face plane */
+      function faceSteps(L, b, shapeL) {
+        const sk = sketchOf(shapeL), bx = sk && sk.box; if (!bx) return null;
+        const P = U3.plane, at = (sx, sy) => canvasToFace(L, b, [bx.x + sx, bx.y + bx.h - sy], P.o, P.n);
+        const B0 = at(0, 0), Bx = at(100, 0), By = at(0, 100); if (!B0 || !Bx || !By) return null;
+        const ex = v3.mul(v3.sub(Bx, B0), 0.01), ey = v3.mul(v3.sub(By, B0), 0.01), sc = Math.hypot(...ex); if (!(sc > 1e-9)) return null;
+        U3.skew = Math.abs(Math.hypot(...ey) - sc) / sc > 0.02 || Math.abs(v3.dot(v3.unit(ex), v3.unit(ey))) > 0.02;   // drawn at a slant: its true shape is lost
+        const u = v3.unit(ex), w = v3.unit(v3.sub(ey, v3.mul(u, v3.dot(u, ey)))), zz = v3.cross(u, w), R = [0, 1, 2].map((i) => [u[i], w[i], zz[i]]);
+        const bb = Math.asin(Math.max(-1, Math.min(1, -R[2][0]))), cb = Math.cos(bb);
+        let aa, cc; if (Math.abs(cb) > 1e-6) { aa = Math.atan2(R[2][1], R[2][2]); cc = Math.atan2(R[1][0], R[0][0]); } else { aa = 0; cc = Math.atan2(-R[0][1], R[1][1]); }
+        const dg = (x) => Math.round((x * 180) / Math.PI * 1e6) / 1e6, out = [];
+        if (Math.abs(sc - 1) > 1e-6) out.push(["s", Math.round(sc * 1e6) / 1e6]);
+        if (Math.abs(aa) > 1e-9) out.push(["r", "x", dg(aa)]); if (Math.abs(bb) > 1e-9) out.push(["r", "y", dg(bb)]); if (Math.abs(cc) > 1e-9) out.push(["r", "z", dg(cc)]);
+        out.push(["t", B0.map((x) => Math.round(x * 1e4) / 1e4)]);
+        return out;
+      }
+      /** feats (the first a solid: extrude / revolve / loft / sweep) made from `shapes` -> a combine feature of the face's body;
+          mapShape = the shape whose sketch space the feature uses (a sweep: its path) */
+      function toFace(feats, shapes, mapShape) {
+        const pn = planeNow(); if (!pn) return say("✎ the face's body is gone");
+        const { L, b } = pn, st = faceSteps(L, b, mapShape); if (!st) return say("✎ that face is edge-on in this view - ⊥ Look at it first");
+        const mode = U3.plane.mode || "join", f0 = feats[0];
+        f0.mode = "new"; if (mode === "cut" && f0.type === "extrude" && !String(f0.dist).trim().startsWith("-")) f0.dist = "-" + f0.dist;   // a cut goes INTO the body
+        const b2 = clone(b), n = b2.features.filter((x) => x.type === "combine").length + 1;
+        const cf = B().normFeature({ type: "combine", mode, name: f0.name.replace(/\d+$/, "") + " on face " + n, tool: { name: shapes[0].name, params: [], features: feats, snap: {} }, steps: st });
+        b2.features.push(cf); U3.feat[L.id + "/" + b2.id] = cf.id;
+        const i = S.layers.indexOf(L);
+        return E.body.commit(L, b2, "🧊 " + f0.type + " on the face").then((ok) => { if (!ok) return; hideIn(shapes); if (i >= 0 && i !== S.active && E.setActive) E.setActive(i); U3.key = ""; paint3d(); E.drawOverlay(); say("🧊 " + shapes[0].name + " → on the face of " + b.name + " (" + mode + ") - drag its arrow / handle, or change it in the bar" + (U3.skew ? " · ⚠ it was drawn with the face at a slant - ⊥ Look at the face and draw it again for its true shape" : "")); });
+      }
+      E.overlayHooks.push((g, px) => {                                    // the face being sketched on: a dashed outline (when its mesh is the same)
+        const pn = planeNow(); if (!pn) return; const { L, b } = pn, pj = projOf(L, b); if (!pj || pj.m !== U3.plane.mesh || !U3.plane.gr) return;
+        const p = px || 1 / (S.zoom || 1), T = pj.m.triangles, P = pj.P; g.save(); g.fillStyle = "rgba(245,158,44,.12)"; g.strokeStyle = "rgba(245,158,44,.9)"; g.lineWidth = 1.5 * p; g.setLineDash([6 * p, 4 * p]);
+        g.beginPath(); for (let t = U3.plane.gr[0]; t < U3.plane.gr[0] + U3.plane.gr[1] && t + 2 < T.length; t += 3) { const a = P[T[t]], c = P[T[t + 1]], d = P[T[t + 2]]; g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); } g.fill(); g.restore();
+      });
+      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, nav3d, bodyUsing, state: U3, arrow: arrowOf, arc: arcOf, dragging: () => !!man, pickAt, extrudePick,
+        onFace: () => !!planeNow(), toFace, lookView, lookAtFace, sketchOnFace, faceSteps };
     }
   }
 
