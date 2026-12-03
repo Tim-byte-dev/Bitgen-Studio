@@ -10005,6 +10005,8 @@ async function chatPost(t, chatLlm, arena) {
   if (window.H3AgentTools && H3AgentTools.on()) chatCtx.files = true;   // 2.887.0: 🧰 files + commands on for this chat turn (ext/promptdock/ptagent.js)
   if (window.H3CodeMode && H3CodeMode.on()) chatCtx.code = true;   // 3.154.0: 💻 code as files for the Code docker (ext/promptdock/ptue.js, ext/codedock)
   if (window.H3UeTools && H3UeTools.on()) chatCtx.ue = true;       // 3.154.0: 🎮 the LLM works in the open Unreal Editor (lib/ueAgentTools.js)
+  // 3.160.0 (Tim: "tell my llm the date and time of my system"): this computer's clock + time zone -> lib/sysClock.js
+  try { chatCtx.now = { ms: Date.now(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone || "", offset: -new Date().getTimezoneOffset() }; } catch (e) { chatCtx.now = { ms: Date.now(), offset: -new Date().getTimezoneOffset() }; }
   if (window.H3AppTools && H3AppTools.on()) { chatCtx.app = true; try { chatCtx.app_state = window.H3Voice && H3Voice.state ? H3Voice.state() : null; } catch (e) { chatCtx.app_state = null; } }   // 2.888.0: 🎛 app actions + skills (ext/promptdock/ptapp.js)
   /* 2.354.0 (Tim: "the llm now returns <filename.ext> instead of <picture 1>"): the reference dock rides
      with a VIDEO chat - the pictures in tray order (Reference mode), the videos, the sounds - so the

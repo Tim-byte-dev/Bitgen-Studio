@@ -49,7 +49,9 @@ const REPLY = "A click counter, a crate in Unreal and its BeginPlay graph.\n```h
     check("the prompt docker has 💻 and 🎮 (and the 💻 Code docker is on the page); clicked = both on", JSON.stringify(pd) === "[true,true,true]" && JSON.stringify(on) === '[true,true,"true","true"]', { pd, on });
     await ev(() => window.chatSend("make me a click counter and a crate in Unreal"));
     await p.waitForFunction(() => window.H3CodeDock.state().answers > 0, null, { timeout: 20000 }); await p.waitForTimeout(500);
-    const ctx = sent && (sent.context || (sent.raw ? null : null));
+    // 3.160.0: a multipart turn (the reference dock / prompt chips hold pictures) carries the context as a form field
+    const mp = sent && sent.raw ? /name="context"\r\n\r\n([\s\S]*?)\r\n--/.exec(sent.raw) : null;
+    const ctx = sent && (sent.context || (mp ? JSON.parse(mp[1]) : null));
     check("the chat turn sent context.code + context.ue", !!(ctx && ctx.code === true && ctx.ue === true), sent && sent.context);
     const st = await ev(() => Object.assign(window.H3CodeDock.state(), { open: !document.getElementById("codedock").classList.contains("collapsed"), tabs: [...document.querySelectorAll("#cdTabs .cdtab")].map((x) => x.textContent), frame: !!document.getElementById("cdFrame") }));
     check("the reply's code -> the 💻 Code docker OPENED by itself with the answer's 5 files (index.html, style.css, app.js, 🎮 unreal_script.py, 🧩 BP_Lamp graph); the web app shown running first",

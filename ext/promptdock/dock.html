@@ -25,6 +25,11 @@
                captioner is never started — the switch for when the VL model
                is not wanted warm. Persisted (store pdDescribe). -->
           <label class="chk" title="Describe attached pictures with the local vision model and let the chat LLM use the descriptions. Off: pictures attach as files only and the vision model is never started."><input type="checkbox" id="pdDescribe" checked> 🖼 Describe image</label>
+          <!-- 3.160.0 (Tim: "add a font size slider for prompt input in prompt docker"): the prompt box's text size, 70 - 250 %,
+               kept in this browser; double-click = 100 %; Ctrl + wheel over the box (promptsize.js) -->
+          <label class="dim" id="promptSizeBox" title="Text size of the prompt box (double-click the slider = 100 %; Ctrl + mouse wheel over the box)" style="display:flex;align-items:center;gap:4px;font-size:11px">
+            <span style="font-size:10px">A</span><input type="range" id="promptTextSize" min="70" max="250" step="5" value="100" style="width:90px" aria-label="Prompt text size"><span style="font-size:15px">A</span><span id="promptTextSizeV" style="min-width:34px">100%</span>
+          </label>
         </div>
         <div id="mapline" class="hidden"><div id="maphead"></div><div id="mapbody" class="hidden"></div></div>
         <div class="prow">

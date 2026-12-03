@@ -3555,7 +3555,8 @@ const trap = require("../lib/trap");
         + (songAsk ? songwriter.FORMAT_NOTE : "")
         + loraWords.systemNote(loraWords.forPaths(loraWords.pathsFor(b.context || {}, core.STYLES_DIR)))   // 2.581.0 / 2.585.0: the LoRAs in use - override -> temporary, else the style's
         + visionNote
-        + require("../lib/security").nameNote() }];   // 2.940.0: the user's preferred name (Settings ▸ Security), used warmly
+        + require("../lib/security").nameNote()      // 2.940.0: the user's preferred name (Settings ▸ Security), used warmly
+        + require("../lib/sysClock").note(b.context && b.context.now) }];   // 3.160.0 (Tim: "tell my llm the date and time of my system")
     for (const m of recalled) messages.push({ role: m.role, content: m.text });
     if (arena) { try { await llmArena.setPrompt(core, arena.id, llmChat.alternate(messages)); } catch { /* the reply still joins */ } }   // 2.585.0: the full prompt - the training set's input
     const t0 = Date.now();

@@ -3038,6 +3038,10 @@ go back to it; everything is where you left it.
 - **The text-size slider** (A — A, at the end of the chat's top bar) makes the chat's text smaller or bigger, 70 % to
   200 % (3.133.0). The size is kept in this browser. Double-click the slider to go back to 100 %, or hold Ctrl and turn the
   mouse wheel over the chat to step it by 5 %.
+- **The prompt box has its own text-size slider** (A — A, in the Prompt docker's top bar, 3.160.0): 70 % to 250 %, kept in
+  this browser; double-click = 100 %, Ctrl + mouse wheel over the prompt box steps it by 5 %.
+- **The chat's LLM knows the date and time** (3.160.0): every chat turn tells it the date, the time and the time zone of
+  your computer (and the 🗣 voice assistant hears them too), so "today", "tomorrow", "how long until…" are answered right.
 
 ## Screenshots and screen recordings (promos, tutorials)
 

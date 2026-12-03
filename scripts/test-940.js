@@ -51,7 +51,7 @@ check("...the sign-in cover loads at the top of the page (before the studio pain
   && /root\.addEventListener\(k, block, true\)/.test(JSI) && /focusin", keepFocus/.test(JSI) && /sessionStorage", SK, "1"/.test(JSI));
 check("routes: GET / POST /api/security, POST /api/security/login (a wrong pair waits); mounted from routes/index.js, not server.js",
   /require\("\.\/security"\)\.mount\(app\)/.test(R) && /app\.post\("\/api\/security\/login"/.test(src("routes/security.js")) && /setTimeout\(\(\) => res\.status\(401\)/.test(src("routes/security.js")) && !/security/i.test(src("misc/server.js")));
-check("the chat and the 📱 voice get the name line", /require\("\.\.\/lib\/security"\)\.nameNote\(\) \}\];/.test(R) && /require\("\.\/security"\)\.nameNote\(\)/.test(src("lib/appVoice.js")));
+check("the chat and the 📱 voice get the name line", /require\("\.\.\/lib\/security"\)\.nameNote\(\)( \}\];|\s)/.test(R) && /require\("\.\/security"\)\.nameNote\(\)/.test(src("lib/appVoice.js")));
 check("settings/ (security.json) never goes in the repo", /^\/settings\/$/m.test(src(".gitignore")));
 check("General ▸ Hide the splash screen = ui.no_splash; the desktop shell reads it", /id="s_nosplash"/.test(H) && /ui: \{ no_splash: c\.checked \}/.test(JSI)
   && /require\("\.\/startPrefs"\)\.noSplash\(ROOT\)/.test(src("electron/main.js")));
