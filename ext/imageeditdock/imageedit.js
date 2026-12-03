@@ -3180,6 +3180,7 @@
     if (win.PCCadBar && win.PCCadBar.install) win.PCCadBar.install(E);     // 2.470.0: the CAD toolbar along the top (static/cadbar.js)
     if (win.PCBody && win.PCBody.install) win.PCBody.install(E);           // 2.471.0: parametric 3D bodies (static/body3d.js) - the SOLID tab, the 🧊 Body tab
     if (win.PCBodyShape && win.PCBodyShape.install) win.PCBodyShape.install(E);   // 3.129.0: 🧊 Extrude / Revolve a vector shape (after PCBody - it uses E.body)
+    if (win.PCShapeCons && win.PCShapeCons.install) win.PCShapeCons.install(E);   // 3.155.0: 📐 2D constraints on a vector shape (after PCBodyShape - its bar)
     if (win.PCUnreal && win.PCUnreal.install) win.PCUnreal.install(E);     // 2.472.0: Unreal Engine 5.8 + MetaHuman layers (static/unreal.js) - the UNREAL tab
     if (win.PCUECam && win.PCUECam.install) win.PCUECam.install(E);       // 2.475.0: the Unreal camera tool + the 🎥 Camera tab (lens, f-stop, exposure, presets)
     if (win.PCUELights && win.PCUELights.install) win.PCUELights.install(E); // 2.476.0: Unreal lights, volumetric lights + fog (static/uerig.js) - the 💡 Lights tab + the light tool

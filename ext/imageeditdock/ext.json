@@ -77,6 +77,7 @@
     "pcpatternedit.js",
     "pcpathbrush.js",
     "pcbodyshape.js",
+    "pcshapecons.js",
     "pcguides.js",
     "pcdims.js",
     "pcframes.js",

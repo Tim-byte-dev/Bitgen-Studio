@@ -53,10 +53,11 @@
       if (t.k === "vmask") return L.vmask ? { k: "vmask", L, name: L.name + " Vector Mask", path: L.vmask.path } : null;
       return null;
     }
-    function writePath(info, path) {
+    function writePath(info, path, held) {   // held (3.155.0): the anchors [[s, i]] the pointer moves - a shape's 📐 constraints keep them there
       if (info.k === "work") { if (S.work && path && path !== S.work) { if (S.work.hidden) path.hidden = true; if (S.work.d3) path.d3 = S.work.d3; } S.work = path; }
       else if (info.k === "saved") info.e.path = path;
-      else if (info.k === "shape") { const L = info.L; if (L.shape.kind !== "path") L.shape = Q.toPathShape(L.shape); L.shape.path = path; Q.syncShape(L.shape); D.rasterize(L); }
+      else if (info.k === "shape") { const L = info.L; if (E.shapeCons && L.shape.cons && L.shape.cons.length) path = E.shapeCons.beforeWrite(info, path, held);   // 3.155.0: 📐 the constraints hold (pcshapecons.js)
+        if (L.shape.kind !== "path") L.shape = Q.toPathShape(L.shape); L.shape.path = path; Q.syncShape(L.shape); D.rasterize(L); }
       else if (info.k === "vmask") info.L.vmask.path = path;
       info.path = path;
     }
@@ -213,7 +214,7 @@
         const info = targetInfo(); if (!pd || !info || !info.path.subs[pd.s]) return;
         if (!pd.moved && Math.hypot(fx - pd.x0, fy - pd.y0) < 2 / (S.zoom || 1)) return;
         pd.moved = true;
-        if (pd.moveAnchor) { const a = pd.orig.subs[pd.s].pts[pd.i]; writePath(info, Q.moveAnchors(pd.orig, [[pd.s, pd.i]], fx - a.x, fy - a.y)); redraw(info); return; }
+        if (pd.moveAnchor) { const a = pd.orig.subs[pd.s].pts[pd.i]; writePath(info, Q.moveAnchors(pd.orig, [[pd.s, pd.i]], fx - a.x, fy - a.y), [[pd.s, pd.i]]); redraw(info); return; }
         const cusp = pd.cusp || e.altKey;
         writePath(info, pd.close ? closingPull(info.path, pd.s, fx, fy, cusp) : Q.pullHandles(info.path, pd.s, pd.i, fx, fy, cusp));
         redraw(info);
@@ -281,7 +282,7 @@
         begin(); writePath(info, Q.insertAt(info.path, ns.s, ns.i, ns.t));
         pd = { s: ns.s, i: ns.i + 1, orig: Q.clone(info.path) }; asel.clear(); asel.add(key(ns.s, ns.i + 1)); redraw(info);
       },
-      move(e, fx, fy) { const info = targetInfo(); if (!pd || !info) return; const a = pd.orig.subs[pd.s].pts[pd.i]; writePath(info, Q.moveAnchors(pd.orig, [[pd.s, pd.i]], fx - a.x, fy - a.y)); redraw(info); },
+      move(e, fx, fy) { const info = targetInfo(); if (!pd || !info) return; const a = pd.orig.subs[pd.s].pts[pd.i]; writePath(info, Q.moveAnchors(pd.orig, [[pd.s, pd.i]], fx - a.x, fy - a.y), [[pd.s, pd.i]]); redraw(info); },
       up() { pd = null; commit("add anchor point"); },
       key: (e) => pathKeys(e),
     };
@@ -371,7 +372,7 @@
         let dx = fx - sd.x0, dy = fy - sd.y0;
         if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
         sd.moved = sd.moved || Math.hypot(dx, dy) > 0.5;
-        writePath(info, Q.moveAnchors(sd.orig, sd.list, dx, dy)); redraw(info);
+        writePath(info, Q.moveAnchors(sd.orig, sd.list, dx, dy), sd.list); redraw(info);
       },
       up() {
         const d = sd; sd = null; if (!d) return;
@@ -604,7 +605,7 @@
       }
       if (/^Arrow/.test(k) && (asel.size || csel.size)) {
         const n = e.shiftKey ? 10 : 1, dx = k === "ArrowLeft" ? -n : k === "ArrowRight" ? n : 0, dy = k === "ArrowUp" ? -n : k === "ArrowDown" ? n : 0;
-        once("nudge path", () => writePath(info, S.tool === "pathsel" && csel.size ? Q.moveSubs(info.path, [...csel], dx, dy) : Q.moveAnchors(info.path, picked(), dx, dy)));
+        once("nudge path", () => writePath(info, S.tool === "pathsel" && csel.size ? Q.moveSubs(info.path, [...csel], dx, dy) : Q.moveAnchors(info.path, picked(), dx, dy), S.tool === "pathsel" && csel.size ? null : picked()));
         return true;
       }
       if (k === "Escape" && (asel.size || csel.size)) { asel.clear(); csel.clear(); E.drawOverlay(); return true; }

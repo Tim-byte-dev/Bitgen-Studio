@@ -438,8 +438,8 @@
     }
     /** stInfo without changing the pick (the overlay draws from it) */
     function stPeek() { const L = E.layer(); if (L && L.type === "shape" && L.shape) return { k: "shape", L, path: L.shape.kind === "path" ? L.shape.path : Q.fromShape(L.shape) }; return E.pen.targetInfo(); }
-    function stWrite(info, p) {
-      E.pen.writePath(info, p);
+    function stWrite(info, p, held) {
+      E.pen.writePath(info, p, held);
       if (info.k === "shape") {
         if (info.L.shape.line && info.L.shape.line.spline && !sh) delete info.L.shape.line.spline;
         // 2.428.0: editing nodes turns a live shape (rectangle, star, spiral ... pcdraw.js) / an artistic-media stroke into curves
@@ -523,8 +523,8 @@
         else if (S.vlElastic && sh.grab && sh.list.length > 1) {          // 3.95.0: ELASTIC - each picked node by its nearness to the held one
           const g0 = sh.orig.subs[sh.grab[0]].pts[sh.grab[1]], ds = sh.list.map(([s2, i2]) => { const a = sh.orig.subs[s2].pts[i2]; return Math.hypot(a.x - g0.x, a.y - g0.y); }), dmax = Math.max(...ds) || 1;
           let p = sh.orig; sh.list.forEach((n, k) => { const w = 1 - 0.85 * ds[k] / dmax; p = Q.moveAnchors(p, [n], dx * w, dy * w); });
-          stWrite(info, p);
-        } else stWrite(info, Q.moveAnchors(sh.orig, sh.list, dx, dy));
+          stWrite(info, p, sh.list);
+        } else stWrite(info, Q.moveAnchors(sh.orig, sh.list, dx, dy), sh.list);
       },
       up() {
         const d = sh; sh = null; if (!d) return;
@@ -563,7 +563,7 @@
         if ((k === "Delete" || k === "Backspace" || k === "-") && nsel.size) { stDelNodes(); return true; }
         if ((k === "+" || k === "Insert") && nsel.size) { stAddNodes(); return true; }
         if (/^[csy]$/i.test(k) && nsel.size) { stType({ c: "cusp", s: "smooth", y: "symmetrical" }[k.toLowerCase()]); return true; }
-        if (/^Arrow/.test(k) && nsel.size) { const n = e.shiftKey ? 10 : 1; once("nudge nodes", () => stWrite(info, Q.moveAnchors(info.path, nodes(), k === "ArrowLeft" ? -n : k === "ArrowRight" ? n : 0, k === "ArrowUp" ? -n : k === "ArrowDown" ? n : 0))); return true; }
+        if (/^Arrow/.test(k) && nsel.size) { const n = e.shiftKey ? 10 : 1; once("nudge nodes", () => stWrite(info, Q.moveAnchors(info.path, nodes(), k === "ArrowLeft" ? -n : k === "ArrowRight" ? n : 0, k === "ArrowUp" ? -n : k === "ArrowDown" ? n : 0), nodes())); return true; }
         if (k === "Escape" && nsel.size) { nsel.clear(); E.drawOverlay(); E.renderOptions(); return true; }
         return false;
       },

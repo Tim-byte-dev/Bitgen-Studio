@@ -11252,6 +11252,24 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
   the Blueprint's graph in Unreal, click in it and press Ctrl+V.
 - A block of Unreal Python in a reply gets **▶ Run in Unreal** in the Code docker - it runs when you click it.
 
+### 📐 2D constraints on a vector shape - no sketch mode (3.155.0)
+
+- Pick a vector shape (a rectangle, a polygon, a Pen path …) and click **📐 Constraints** at the front of the 🧊 bar above the
+  canvas. The 3D buttons make way for the constraint buttons; click it again to go back.
+- Click a **side** (a segment) or a **corner** (an anchor) of the shape on the canvas - it turns orange. **Shift+click** picks
+  another one (or takes one out).
+  - one side: **═ Horizontal**, **‖ Vertical**, **↔ Length** (its length now - type another in the list after)
+  - two sides: **∥ Parallel**, **⊥ Perpendicular**, **= Equal length**, **∠ Angle**
+  - two corners: **● Coincident** (on one spot), **↔ Distance**
+  - one corner: **📌 Fixed** (it stays where it is)
+- Each constraint shows as a small blue label outside the shape, next to its side or corner, and is listed in the bar: type
+  a new length / distance / angle and the shape follows; **✕** takes one off. Each change is one undo step.
+- Then just **edit the shape as always**: drag a corner with Direct Selection (A) or the Pen, nudge it with the arrow keys,
+  move nodes with the line tools - the corner goes where you put it and the rest of the shape follows so every constraint
+  still holds (the handles move with their corners). A drag the constraints cannot follow moves the corner free and says so.
+- Adding or deleting anchors leaves the constraints as they are (one whose corners are gone is skipped). A curved side counts
+  by its straight line from end to end.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

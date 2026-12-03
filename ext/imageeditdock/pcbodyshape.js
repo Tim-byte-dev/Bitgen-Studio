@@ -414,12 +414,13 @@
         const L = S.w ? E.layer() : null, shape = isShape(L), body = !shape && L && E.body.isBody && E.body.isBody(L);
         if (isText(L)) textPath(L);                                       // 3.147.0: its outlines read ahead
         const ac = body ? E.body.active(L) : null;
-        const key = JSON.stringify([shape ? "s" : body ? "b" : "", L && L.id, L && L.visible, ac && ac.id, ac && ac.features, body && L.smart.scene3d ? L.smart.scene3d.bodies.map((b) => b.id + b.name) : 0, U3.into, scenes().map((x) => x.id + x.name), U3.feat, E.multi ? E.multi.list().length : 0, U3.mode, U3.pick ? [U3.pick.L, U3.pick.bid, U3.pick.kind, U3.pick.ref.p] : 0, (U3.sel || []).length, U3.plane ? [U3.plane.L, U3.plane.bid, U3.plane.mode] : 0]);
+        const key = JSON.stringify([shape ? "s" : body ? "b" : "", L && L.id, L && L.visible, ac && ac.id, ac && ac.features, body && L.smart.scene3d ? L.smart.scene3d.bodies.map((b) => b.id + b.name) : 0, U3.into, scenes().map((x) => x.id + x.name), U3.feat, E.multi ? E.multi.list().length : 0, U3.mode, U3.pick ? [U3.pick.L, U3.pick.bid, U3.pick.kind, U3.pick.ref.p] : 0, (U3.sel || []).length, U3.plane ? [U3.plane.L, U3.plane.bid, U3.plane.mode] : 0, shape && E.shapeCons ? E.shapeCons.key(L) : 0]);   // 3.155.0: + the 📐 state
         if (key === U3.key) return;
         if (row.contains(doc.activeElement) && doc.activeElement.tagName === "INPUT") return;        // typing: not under the pointer's feet
         U3.key = key;
         row.classList.toggle("on", !!(shape || body)); box.innerHTML = ""; place();
         if (shape) {
+          if (E.shapeCons && !isText(L) && E.shapeCons.renderBar(box, L, btn, sep)) return;   // 3.155.0: 📐 Constraints - on: its buttons in place of the 3D ones (pcshapecons.js)
           btn("⬆ Extrude", "Extrude the shape into a 3D body at once (depth 40 - change it here after) - the shape is kept, hidden; the body follows it", () => quick("extrude"), "pc3dExtrude");
           btn("↻ Revolve", "Turn the shape round its left edge, 360° (change the edge / angle after) - draw half a vase, revolve it", () => quick("revolve"), "pc3dRevolve");
           btn("◜ Fillet", "Round the edges - of the body this shape already made, else extrude it with rounded edges", () => quick("fillet"), "pc3dFillet");

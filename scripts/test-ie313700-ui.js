@@ -53,8 +53,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const i0 = await info();
     await pick("Plate"); await p.waitForTimeout(300);
     const i1 = await info();
-    check("the 🧊 3D bar is hidden with the background picked, and shows with a shape picked: ⬆ Extrude ↻ Revolve ◜ Fillet ◺ Chamfer · ⧖ Loft ➰ Sweep · Into (a new 3D layer when there is none)",
-      i0.bar === "" && /^pc3dExtrude pc3dRevolve pc3dFillet pc3dChamfer ⧖ Loft… ➰ Sweep… pc3dInto$/.test(i1.bar), { i0: i0.bar, i1: i1.bar });
+    check("the 🧊 3D bar is hidden with the background picked, and shows with a shape picked: 📐 Constraints (3.155.0) ⬆ Extrude ↻ Revolve ◜ Fillet ◺ Chamfer · ⧖ Loft ➰ Sweep · Into (a new 3D layer when there is none)",
+      i0.bar === "" && /^pcConsMode pc3dExtrude pc3dRevolve pc3dFillet pc3dChamfer ⧖ Loft… ➰ Sweep… pc3dInto$/.test(i1.bar), { i0: i0.bar, i1: i1.bar });
     const u0 = i1.undo;
     await ev(() => document.getElementById("pc3dExtrude").click());
     await p.waitForFunction(() => window.imageEditorInstance.E.S.layers.some((l) => l.smart && l.smart.scene3d), null, { timeout: 120000 }); await idle();
