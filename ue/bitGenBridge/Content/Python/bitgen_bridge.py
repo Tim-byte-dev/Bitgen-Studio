@@ -35,6 +35,11 @@
 #   add_constraint {a, b, kind hinge|ball|fixed|slider, axis, limit, loc?}   a Physics Constraint Actor joining two actors
 #   soft_body {asset, label, loc, rot}   a Chaos Flesh deformable solid (the Chaos Flesh plugin must be on)
 #   exec_python {code}        Unreal Python the user said yes to (bitGen shows it first) -> {output (print), result}
+#   (1.7.0, bitGen 3.156.0 - the 🎮 Unreal View docker beside the chat)
+#   simulate {on?}            ▶ Simulate in Editor (on), ⏹ end it (off), or just ask (no on) -> {simulating}
+#   frame / still {play: true}   while simulating: the picture is taken in the PLAY world (the actors as physics moves them)
+#   bounds {actor}            an actor's box -> {center, extent, radius} (the docker's "focus on an actor")
+#   export_mesh {asset | actor, out}   a Static / Skeletal Mesh written as .glb (the glTF Exporter) or .obj -> {file, format}
 # A still / render may carry a LENS (2.475.0): {focal, sensor, fstop, focus, exposure} - depth of field + exposure.
 # ... and a RIG (2.476.0): {lights: [{type point|spot|rect|directional|sky, loc, rot, color, temperature, intensity, radius,
 #     source, inner, outer, width, height, volumetric, shadows, on}], fog: {on, density, falloff, color, start, volumetric,
@@ -54,7 +59,7 @@ import re
 
 import unreal
 
-VERSION = "1.6.0"
+VERSION = "1.7.0"
 PORT = int(os.environ.get("BITGEN_UE_PORT", "30020"))
 _jobs = {}
 _queue = []
@@ -76,6 +81,28 @@ def _world():
         return _subsys(unreal.UnrealEditorSubsystem).get_editor_world()
     except Exception:
         return unreal.EditorLevelLibrary.get_editor_world()
+
+
+def _game_world():
+    """1.7.0: the play world while Simulate / Play in Editor runs (None when it does not)"""
+    try:
+        return _subsys(unreal.UnrealEditorSubsystem).get_game_world()
+    except Exception:
+        return None
+
+
+def _simulating():
+    try:
+        return bool(_subsys(unreal.LevelEditorSubsystem).is_in_play_in_editor())
+    except Exception:
+        return _game_world() is not None
+
+
+def _spawn_in_play(world, cls, loc, rot):
+    """1.7.0: an actor in the PLAY world (the editor's actor subsystem spawns into the editor world only)"""
+    t = unreal.Transform(location=loc, rotation=rot, scale=unreal.Vector(1, 1, 1))
+    act = unreal.GameplayStatics.begin_deferred_actor_spawn_from_class(world, cls, t)
+    return unreal.GameplayStatics.finish_spawning_actor(act, t)
 
 
 def _vec(v):
@@ -423,24 +450,25 @@ def cmd_still(a):
     out = a.get("out")
     if not out:
         raise ValueError("no output file")
-    if a.get("level"):
+    play = _game_world() if a.get("play") else None          # 1.7.0: while simulating - the play world's actors
+    if a.get("level") and not play:
         cur = _world()
         if not cur or not cur.get_path_name().startswith(a["level"]):
             cmd_open_level({"path": a["level"]})
-    world = _world()
+    world = play or _world()
     actors = _subsys(unreal.EditorActorSubsystem)
     spawned = []
     try:
         mh = None
-        if a.get("metahuman"):
+        if a.get("metahuman") and not play:
             mh = _spawn_metahuman(a["metahuman"])
             spawned.append(mh)
-        rig = a.get("rig")
+        rig = None if play else a.get("rig")
         placed = _apply_rig(rig)                              # 2.476.0: bitGen's lights + fog for this picture
         if not (rig or {}).get("keep"):
             spawned.extend(placed)
         loc, rot, fov = _camera_of(a)
-        cap = actors.spawn_actor_from_class(unreal.SceneCapture2D, loc, rot)
+        cap = _spawn_in_play(play, unreal.SceneCapture2D, loc, rot) if play else actors.spawn_actor_from_class(unreal.SceneCapture2D, loc, rot)
         spawned.append(cap)
         comp = cap.get_editor_property("capture_component2d")
         alpha = bool(a.get("alpha"))
@@ -479,7 +507,10 @@ def cmd_still(a):
     finally:
         for s in spawned:
             try:
-                actors.destroy_actor(s)
+                if play:
+                    s.destroy_actor()
+                else:
+                    actors.destroy_actor(s)
             except Exception:
                 pass
 
@@ -1074,11 +1105,105 @@ def cmd_exec_python(a):
     return {"output": buf.getvalue()[-20000:], "result": None if res is None else repr(res)[:4000]}
 
 
+# ---------------------------------------------------------------- 1.7.0: the 🎮 Unreal View docker (bitGen 3.156.0)
+def cmd_simulate(a):
+    """▶ Simulate in Editor / ⏹ end it - physics runs in the level viewport; frames with play: true show it"""
+    les = _subsys(unreal.LevelEditorSubsystem)
+    on = a.get("on")
+    if on is not None:
+        if on and not _simulating():
+            les.editor_play_simulate()
+            for _ in range(60):                     # the play world appears a few frames later
+                yield
+                if _game_world() is not None:
+                    break
+        elif not on and _simulating():
+            les.editor_request_end_play()
+            for _ in range(60):
+                yield
+                if not _simulating():
+                    break
+    return {"simulating": _simulating(), "play_world": _game_world() is not None}
+
+
+def _actor_by_label(label, play=False):
+    world = _game_world() if play else None
+    if world is not None:
+        for act in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.Actor):
+            if act.get_actor_label() == label:
+                return act
+    for act in _subsys(unreal.EditorActorSubsystem).get_all_level_actors():
+        if act.get_actor_label() == label:
+            return act
+    raise ValueError("no actor labelled " + str(label) + " in the open level")
+
+
+def cmd_bounds(a):
+    act = _actor_by_label(a.get("actor"), bool(a.get("play")))
+    origin, ext = act.get_actor_bounds(False)
+    return {"actor": act.get_actor_label(), "center": _vec(origin), "extent": _vec(ext), "radius": round(float(ext.length()), 3)}
+
+
+def _mesh_of(a):
+    if a.get("asset"):
+        obj = unreal.load_asset(_object_path(a["asset"]))
+        if not obj:
+            raise ValueError("no asset at " + str(a["asset"]))
+        return obj
+    act = _actor_by_label(a.get("actor"))
+    for comp in act.get_components_by_class(unreal.StaticMeshComponent):
+        m = comp.get_editor_property("static_mesh")
+        if m:
+            return m
+    for comp in act.get_components_by_class(unreal.SkeletalMeshComponent):
+        for prop in ("skeletal_mesh_asset", "skeletal_mesh"):
+            try:
+                m = comp.get_editor_property(prop)
+            except Exception:
+                m = None
+            if m:
+                return m
+    raise ValueError(str(a.get("actor")) + " has no Static / Skeletal Mesh to export")
+
+
+def cmd_export_mesh(a):
+    """a mesh asset (or an actor's) written for bitGen's 3D viewer: .glb through the glTF Exporter, else .obj"""
+    out = a.get("out")
+    if not out:
+        raise ValueError("no output file")
+    obj = _mesh_of(a)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    base = os.path.splitext(out)[0]
+    glb = base + ".glb"
+    try:
+        opts = unreal.GLTFExportOptions()
+        r = unreal.GLTFExporter.export_to_gltf(obj, glb, opts, set())
+        if (r[0] if isinstance(r, tuple) else r) and os.path.exists(glb):
+            return {"file": glb, "format": "glb", "asset": obj.get_path_name()}
+    except Exception as e:
+        log("glTF export: %s (trying .obj)" % e)
+    objf = base + ".obj"
+    task = unreal.AssetExportTask()
+    task.set_editor_property("object", obj)
+    task.set_editor_property("filename", objf)
+    task.set_editor_property("automated", True)
+    task.set_editor_property("prompt", False)
+    task.set_editor_property("replace_identical", True)
+    try:
+        task.set_editor_property("exporter", unreal.StaticMeshExporterOBJ())
+    except Exception:
+        pass
+    if not unreal.Exporter.run_asset_export_task(task) or not os.path.exists(objf):
+        raise RuntimeError("Unreal could not export " + obj.get_path_name() + " (.glb needs the glTF Exporter plugin: Edit > Plugins > glTF Exporter)")
+    return {"file": objf, "format": "obj", "asset": obj.get_path_name()}
+
+
 COMMANDS = {"actors_in_view": cmd_actors_in_view, "set_viewport": cmd_set_viewport, "focus_at": cmd_focus_at, "ping": cmd_ping, "levels": cmd_levels, "sequences": cmd_sequences, "metahumans": cmd_metahumans, "anims": cmd_anims, "cameras": cmd_cameras,
             "viewport": cmd_viewport, "open_level": cmd_open_level, "still": cmd_still, "render": cmd_render, "job": cmd_job,
             "import_mesh": cmd_import_mesh, "frame": cmd_frame, "keep_fast": cmd_keep_fast,
             "assets": cmd_assets, "actors": cmd_actors, "spawn": cmd_spawn, "make_blueprint": cmd_make_blueprint, "set_physics": cmd_set_physics,
-            "add_constraint": cmd_add_constraint, "soft_body": cmd_soft_body, "exec_python": cmd_exec_python}
+            "add_constraint": cmd_add_constraint, "soft_body": cmd_soft_body, "exec_python": cmd_exec_python,
+            "simulate": cmd_simulate, "bounds": cmd_bounds, "export_mesh": cmd_export_mesh}
 
 
 # ---------------------------------------------------------------- the editor's thread does the work

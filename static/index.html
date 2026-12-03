@@ -1831,6 +1831,7 @@
     <!-- ext:dock synthdock -->
     <!-- ext:dock chatdock -->
     <!-- ext:dock codedock -->
+    <!-- ext:dock ueviewdock -->
     <!-- ext:dock promptdock -->
     <!-- ext:dock consoledock -->
     <!-- ext:dock * -->
@@ -10055,6 +10056,7 @@ window.chatPost = chatPost;
 function chatApplyReply(j) {
   readAloud(j.reply);
   if (window.H3CodeDock && j.reply) { try { H3CodeDock.take(j.reply); } catch (e) { /* the reply still shows */ } }   // 3.154.0: its code -> the 💻 Code docker
+  if (window.H3UeView && j.reply) { try { H3UeView.take(j.reply); } catch (e) { /* the reply still shows */ } }     // 3.156.0: it worked in Unreal -> the 🎮 Unreal View docker, live
   chatApplyKind(j.reply);            // 2.114.0: ```image / ```video fences drive the mode
   // 2.244.0 (by instruction): a "create a song" ask whose reply parsed
   // pours into the music dock — lyrics → Lyrics, style → the style

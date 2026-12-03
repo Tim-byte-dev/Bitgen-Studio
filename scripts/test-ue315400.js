@@ -102,7 +102,7 @@ const done = () => { console.log("\nRESULT: " + pass + " passed, " + fail + " fa
   const PY = rd("ue", "bitGenBridge", "Content", "Python", "bitgen_bridge.py"), UP = JSON.parse(rd("ue", "bitGenBridge", "bitGenBridge.uplugin")), SB = rd("scripts", "ue-stub.js");
   const cmds = ["assets", "actors", "spawn", "make_blueprint", "set_physics", "add_constraint", "soft_body", "exec_python"];
   check("bridge 1.6.0: the eight commands in the plugin AND the stand-in; Blueprints through the Subobject Data Subsystem + BlueprintEditorLibrary; physics on the body instance + a physical material; constraints by Swing1 / Swing2 / Twist; Chaos Flesh looked for; Python run in an editor transaction with its print captured",
-    /VERSION = "1\.6\.0"/.test(PY) && UP.VersionName === "1.6.0" && cmds.every((c) => new RegExp('"' + c + '": cmd_' + c).test(PY) && new RegExp("\\b" + c + ": \\(").test(SB))
+    /VERSION = "1\.[6-9]\.0"/.test(PY) && /^1\.[6-9]\.0$/.test(UP.VersionName) && cmds.every((c) => new RegExp('"' + c + '": cmd_' + c).test(PY) && new RegExp("\\b" + c + ": \\(").test(SB))
     && /SubobjectDataSubsystem/.test(PY) && /BlueprintEditorLibrary\.compile_blueprint/.test(PY) && /"simulate_physics"/.test(PY) && /PhysicalMaterialFactoryNew/.test(PY) && /set_angular_swing1_limit/.test(PY)
     && /ChaosDeformableSolidActor/.test(PY) && /contextlib\.redirect_stdout\(buf\)/.test(PY) && /ScopedEditorTransaction\("bitGen: Python from the chat"\)/.test(PY));
   const RI = rd("routes", "index.js"), RC = rd("routes", "codeDock.js"), IDX = rd("static", "index.html"), PD = rd("ext", "promptdock", "dock.html"), PJ = JSON.parse(rd("ext", "promptdock", "ext.json")), CJ = JSON.parse(rd("ext", "codedock", "ext.json"));

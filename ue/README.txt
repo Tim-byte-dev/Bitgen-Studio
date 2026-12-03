@@ -89,3 +89,16 @@ bitGen shows Unreal's error - please send that back so it can be fixed.
                            (or the 💻 Code docker's ▶ Run in Unreal, which you click yourself)
   The Blueprint / physics / soft body calls were written from Unreal 5.8's Python documentation and tested against bitGen's
   stand-in, not a real editor - if one fails, the Output Log line starting "[bitGen Bridge]" says why.
+
+1.7.0 (bitGen Studio 3.156.0) - THE 🎮 UNREAL VIEW DOCKER BESIDE THE CHAT
+  The 🎮 Unreal View docker shows the open level live through bitGen's own orbit camera (drag = orbit, Shift / right drag =
+  pan, wheel = zoom) - the editor's own viewport is not moved. New commands:
+    simulate               ▶ Simulate in Editor / ⏹ end it (the docker's button, or the chat's LLM - ue_simulate). While it runs
+                           the live frames are taken in the PLAY world, so you see things fall and swing; ending it puts the
+                           level back as it was (Unreal's own Simulate rule).
+    bounds                 an actor's box - 🎯 turns the view to the actor picked in the docker
+    export_mesh            a Static / Skeletal Mesh (or a picked actor's) written into bitGen's project (3D models) as .glb -
+                           Unreal's glTF Exporter plugin (Edit > Plugins > glTF Exporter) - or as .obj without it; the docker's
+                           🧊 Mesh tab turns it in bitGen's own viewer, and the timeline can use it as a 3D layer.
+  Written from Unreal 5.8's Python documentation and tested against bitGen's stand-in, not a real editor - if a call fails,
+  the Output Log line starting "[bitGen Bridge]" says why.

@@ -26,6 +26,7 @@ const DOCKS = ["previewdock", "timelinedock", "videodock", "imageeditdock",
                "synthdock",                             // 2.953.0: 🎹 Synth at column 67 (the Audio docker's 4th tab)
                "chatdock",
                "codedock",                              // 3.154.0: 💻 Code at column 75 (between the chat and the prompt)
+               "ueviewdock",                            // 3.156.0: 🎮 Unreal View at column 76 (after the Code docker)
                "promptdock", "consoledock"];
 
 /* ---- the real install ---- */

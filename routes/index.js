@@ -314,6 +314,7 @@ function mount(app) {
   require("./body3d").mount(app);       // 2.471.0: parametric 3D bodies - the engine setting + the Blender engine
   require("./unreal").mount(app);       // 2.472.0: the Unreal Engine 5.8 bridge (lib/unreal.js <-> ue/bitGenBridge)
   require("./codeDock").mount(app);     // 3.154.0: the 💻 Code docker - save to the 🧰 folder, ▶ Run in Unreal (ext/codedock)
+  require("./ueView").mount(app);       // 3.156.0: the 🎮 Unreal View docker - ▶ Simulate, focus an actor, a mesh in bitGen's viewer (ext/ueviewdock)
   require("./layout").mount(app);      // 2.438.0: dialog_layout.cfg / panel_layout.cfg - where windows were left
   require("./stylesRestore").mount(app);   // 2.547.0: ↺ the built-in styles back (Krea 2 …)
   require("./refKeep").mount(app);         // 2.548.0: the reference docker kept as it changes (POST /api/projects/refs)

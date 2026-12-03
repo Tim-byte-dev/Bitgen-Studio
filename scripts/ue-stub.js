@@ -42,6 +42,7 @@ const scene = (w, h, alpha, k, ev, rig) => {
 function start(port, opts) {
   const st = { level: "/Game/Maps/Studio", jobs: {}, seq: 0 };
   const legacy = !!(opts && opts.legacy);                 // 2.590.0: a 1.4.0 bridge (no frame / keep_fast)
+  const before17 = !!(opts && opts.before17);             // 3.156.0: a 1.6.0 bridge (no simulate / bounds / export_mesh)
   const calls = [];
   const C = {
     ping: () => ({ bridge: "1.0.0", engine: "5.8.1-stub", project: "C:/Unreal/StubProject/StubProject.uproject", level: st.level + ".Studio", port }),
@@ -96,7 +97,7 @@ function start(port, opts) {
     },
     // 1.5.0 (bitGen 2.590.0): one live frame for the 📺 Unreal View (a still that settles one frame; a sequence at a time)
     frame: (a) => {
-      st.frames = (st.frames || 0) + 1;
+      st.frames = (st.frames || 0) + 1; if (a.play) { if (!st.simulating) throw new Error("not simulating - ▶ Simulate first"); st.playFrames = (st.playFrames || 0) + 1; }
       if (a.sequence) { st.seqAt = { sequence: a.sequence, time: +a.time || 0 }; a = Object.assign({}, a, { camera: { viewport: true }, w: a.w, h: a.h }); }
       return C.still(Object.assign({}, a, { w: Math.min(1920, a.w || 640), h: Math.min(1080, a.h || 360) }));
     },
@@ -127,6 +128,22 @@ function start(port, opts) {
     add_constraint: (a) => { const has = (l) => l === "Floor" || (st.placed || []).some((x) => x.label === l); if (!has(a.a) || (a.b && !has(a.b))) throw new Error("no actor labelled " + (has(a.a) ? a.b : a.a)); const label = a.label || "Joint_" + a.a + "_" + (a.b || "World"); st.joints = (st.joints || []).concat([Object.assign({ label }, a)]); return { label, kind: a.kind, a: a.a, b: a.b || null, loc: a.loc || [0, 0, 0] }; },
     soft_body: () => { throw new Error("soft bodies need Unreal's Chaos Flesh plugin: Edit > Plugins > search Chaos Flesh > tick it > restart the editor"); },
     exec_python: (a) => { st.python = (st.python || []).concat([a.code]); if (/raise /.test(a.code)) throw new Error("Traceback (most recent call last):\n  File \"<bitGen chat>\", line 1\nRuntimeError: as asked"); const out = [...String(a.code).matchAll(/print\((["'])(.*?)\1\)/g)].map((m) => m[2]).join("\n"); return { output: out ? out + "\n" : "", result: /result\s*=/.test(a.code) ? "'ok'" : null }; },
+    // 1.7.0 (bitGen 3.156.0): the 🎮 Unreal View docker - ▶ Simulate (st.simulating; a frame with play: true counted in st.playFrames,
+    // the floor's ball drawn lower as the simulation runs), an actor's box, a mesh written as a small .obj (a 1 m cube)
+    simulate: (a) => { if (a.on != null) { st.simulating = !!a.on; st.simStart = Date.now(); } return { simulating: !!st.simulating, play_world: !!st.simulating }; },
+    bounds: (a) => {
+      const B = { Floor: [[0, 0, -5], [2000, 2000, 5]], Lamp: [[0, 0, 300], [20, 20, 20]] }, p = (st.placed || []).find((x) => x.label === a.actor);
+      const b = B[a.actor] || (p ? [p.loc || [0, 0, 0], [50, 50, 50]] : null); if (!b) throw new Error("no actor labelled " + a.actor + " in the open level");
+      return { actor: a.actor, center: b[0], extent: b[1], radius: Math.round(Math.hypot(...b[1]) * 1000) / 1000 };
+    },
+    export_mesh: (a) => {
+      if (!a.out) throw new Error("no output file");
+      const asset = a.asset || ((st.placed || []).find((x) => x.label === a.actor) || {}).asset; if (!asset || !/^\/Game\//.test(asset)) throw new Error(a.actor ? a.actor + " has no Static / Skeletal Mesh to export" : "no asset at " + a.asset);
+      const file = a.out.replace(/\.[^.\/\\]+$/, "") + ".obj"; fs.mkdirSync(path.dirname(file), { recursive: true });
+      const v = [[-50, -50, 0], [50, -50, 0], [50, 50, 0], [-50, 50, 0], [-50, -50, 100], [50, -50, 100], [50, 50, 100], [-50, 50, 100]], f = [[1, 2, 3, 4], [5, 8, 7, 6], [1, 5, 6, 2], [2, 6, 7, 3], [3, 7, 8, 4], [4, 8, 5, 1]];
+      fs.writeFileSync(file, "# " + asset + "\n" + v.map((q) => "v " + q.join(" ")).join("\n") + "\n" + f.map((q) => "f " + q.join(" ")).join("\n") + "\n");
+      st.exported = (st.exported || []).concat([asset]); return { file, format: "obj", asset };
+    },
     job: (a) => { const j = st.jobs[a.id]; if (!j) throw new Error("no such job"); return { state: j.state, error: j.error, frames: fs.readdirSync(j.out).length, sequence: "" }; },
   };
   const srv = http.createServer((req, res) => {
@@ -136,7 +153,7 @@ function start(port, opts) {
     req.on("end", () => {
       let q; try { q = JSON.parse(body || "{}"); } catch (e) { return send(400, { ok: false, error: "not JSON" }); }
       calls.push(q);
-      const f = legacy && ["frame", "keep_fast", "assets", "actors", "spawn", "make_blueprint", "set_physics", "add_constraint", "soft_body", "exec_python"].includes(q.cmd) ? null : C[q.cmd]; if (!f) return send(422, { ok: false, error: "unknown command " + q.cmd });
+      const f = legacy && ["frame", "keep_fast", "assets", "actors", "spawn", "make_blueprint", "set_physics", "add_constraint", "soft_body", "exec_python", "simulate", "bounds", "export_mesh"].includes(q.cmd) ? null : before17 && ["simulate", "bounds", "export_mesh"].includes(q.cmd) ? null : C[q.cmd]; if (!f) return send(422, { ok: false, error: "unknown command " + q.cmd });
       try { send(200, Object.assign({ ok: true }, f(q.args || {}))); } catch (e) { send(422, { ok: false, error: e.message }); }
     });
   });

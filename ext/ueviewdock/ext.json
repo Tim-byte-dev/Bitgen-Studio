@@ -1,0 +1,7 @@
+{
+  "id": "ueviewdock",
+  "name": "Unreal View",
+  "order": 76,
+  "html": "dock.html",
+  "scripts": ["ueview.js"]
+}

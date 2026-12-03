@@ -1,0 +1,44 @@
+    <div class="bdock" id="ueviewdock" style="height:var(--uvh, 360px);resize:vertical;overflow:hidden">
+      <div class="bhead" data-collapse="ueviewdock">▾ 🎮 Unreal View<button class="maxbtn" data-max="ueviewdock" type="button" title="Maximize" aria-label="Maximize" style="margin-left:auto">⛶</button></div>
+      <div class="bbody" id="uvBody" style="display:flex;flex-direction:column;gap:4px;min-height:0;padding:4px">
+        <!-- 3.156.0 (Tim: "is it possible to preview the mesh/body/physics in another docker in prompt chat?" … "both"): the open Unreal
+             level LIVE beside the chat (📺 - drag = orbit, Shift / right drag = pan, wheel = zoom; 🎯 focus an actor; ▶ Simulate / ⏹ Stop
+             runs the physics and the picture shows it moving - bitGen Bridge 1.7.0) and a mesh in bitGen's OWN 3D viewer (🧊 - the
+             bridge exports it as .glb / .obj into the project's 3D models). ueview.js, window.H3UeView; lib/ueView.js + routes/ueView.js. -->
+        <style>
+          #ueviewdock .uvbar { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; font-size: 12px; }
+          #ueviewdock .uvbar button, #ueviewdock .uvbar select { padding: 2px 7px; font-size: 12px; }
+          #ueviewdock .uvtab.on { border-color: var(--tiger, #f5a623); color: var(--tiger, #f5a623); }
+          #ueviewdock button.uvsim.on { background: #c0392b; color: #fff; border-color: transparent; }
+          #ueviewdock .uvpane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+          #ueviewdock .uvpane.off { display: none; }
+          #ueviewdock #uvLive { flex: 1; min-height: 0; }
+          #ueviewdock #uvLive .uelp { cursor: grab; touch-action: none; }
+          #ueviewdock #uvLive .uelp.drag { cursor: grabbing; }
+          #ueviewdock .uvmesh { flex: 1; min-height: 0; position: relative; background: #1b1b1b; border-radius: 4px; overflow: hidden; }
+          #ueviewdock .uvmesh canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+          #ueviewdock .uvmesh .e { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #999; padding: 12px; text-align: center; font-size: 12px; }
+          #ueviewdock .uvout { font: 11px/1.4 system-ui, sans-serif; min-height: 1.4em; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        </style>
+        <div class="uvbar">
+          <button class="ghost uvtab on" id="uvTabLive" type="button" title="The open Unreal level, live (drag = orbit, Shift / right drag = pan, wheel = zoom)">📺 Live</button>
+          <button class="ghost uvtab" id="uvTabMesh" type="button" title="A mesh of the Unreal project in bitGen's own 3D viewer (exported as .glb / .obj into this project's 3D models)">🧊 Mesh</button>
+          <span style="width:6px"></span>
+          <span id="uvLiveBar" style="display:flex;flex-wrap:wrap;gap:3px;align-items:center">
+            <button class="ghost" id="uvStart" type="button" title="Start / stop the live picture (it asks Unreal for a frame after each frame)">▶ Live</button>
+            <select id="uvActor" title="An actor of the open level - 🎯 turns the view to it" style="max-width:150px"><option value="">(actors)</option></select>
+            <button class="ghost" id="uvFocus" type="button" title="🎯 Focus: the view turns round the picked actor, framed to fit">🎯</button>
+            <button class="ghost" id="uvFromEd" type="button" title="Start from where the Unreal editor's viewport looks">📷 Editor view</button>
+            <button class="ghost uvsim" id="uvSim" type="button" title="▶ Simulate in Editor: the level's physics runs (things fall, joints swing) - the picture shows it; ⏹ stops it (bitGen Bridge 1.7.0)">▶ Simulate</button>
+          </span>
+          <span id="uvMeshBar" style="display:none;flex-wrap:wrap;gap:3px;align-items:center">
+            <select id="uvMeshSel" title="A Static / Skeletal Mesh of the Unreal project (or the picked actor's)" style="max-width:190px"><option value="">(meshes)</option></select>
+            <button class="ghost" id="uvMeshShow" type="button" title="Export it from Unreal and show it here (drag = turn, right drag = pan, wheel = zoom)">🧊 Show</button>
+            <button class="ghost" id="uvMeshActor" type="button" title="The mesh of the actor picked in 📺 Live">← actor's</button>
+          </span>
+        </div>
+        <div class="uvpane" id="uvPaneLive"><div id="uvLive"></div></div>
+        <div class="uvpane off" id="uvPaneMesh"><div class="uvmesh" id="uvMesh"><div class="e">🧊 pick a mesh and press Show - Unreal exports it (.glb, or .obj without the glTF Exporter plugin) into this project's 3D models and it turns here</div></div></div>
+        <div class="uvout" id="uvOut"></div>
+      </div>
+    </div>

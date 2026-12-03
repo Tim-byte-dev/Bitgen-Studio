@@ -11270,6 +11270,22 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
 - Adding or deleting anchors leaves the constraints as they are (one whose corners are gone is skipped). A curved side counts
   by its straight line from end to end.
 
+### 🎮 The Unreal View docker - the level live, ▶ Simulate, a mesh in bitGen's viewer (3.156.0)
+
+- A **🎮 Unreal View** docker sits beside the chat, after the 💻 Code docker (its button is in the bottom bar). It needs the
+  bitGen Bridge plugin **1.7.0** (🎮 Load UE project puts the new version in your project; restart the editor).
+- **📺 Live**: press **▶ Live** and the open Unreal level shows here, frame after frame, through bitGen's own camera (the
+  editor's viewport is not moved). **Drag** to orbit, **Shift+drag** or **right-drag** to pan, the **wheel** to zoom.
+  - Pick an actor in the list and press **🎯** - the view turns round it, framed to fit.
+  - **📷 Editor view** starts from where the editor's viewport looks.
+  - **▶ Simulate** runs the level's physics in Unreal (Simulate in Editor): crates fall, hinges swing, and the picture shows
+    it. **⏹ Stop** ends it and Unreal puts the level back as it was.
+- **🧊 Mesh**: pick a Static / Skeletal Mesh of the Unreal project (or **← actor's** for the actor picked in 📺 Live) and press
+  **🧊 Show**. Unreal exports it into this project's 3D models (.glb - turn on Unreal's glTF Exporter plugin - or .obj
+  without it) and it turns here: drag to turn, right-drag to pan, wheel to zoom. The timeline can use it as a 3D layer too.
+- With 🎮 on in the Prompt docker the chat's LLM can start and stop the physics itself; whenever a reply did something in
+  Unreal ("In Unreal:" under it), the docker opens on 📺 Live by itself.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved
