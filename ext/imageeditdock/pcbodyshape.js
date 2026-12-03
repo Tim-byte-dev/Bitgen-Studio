@@ -57,11 +57,35 @@
     return c;
   }
   /** a path (picture px) -> the profiles to extrude / revolve, in model space (box = the shape's box) */
+  /** 3.150.0: a sub-path that IS a circle (the editor's ellipse with rx = ry: 4 Béziers on one radius) -> one exact circle - a true
+      cylinder / sphere for OpenCascade (its booleans on one are ~4× faster than on the Bézier surface) */
+  function circleOf(sub, ox, oy) {
+    const P = sub.pts; if (!sub.closed || P.length !== 4) return null;
+    const c = [(P[0].x + P[1].x + P[2].x + P[3].x) / 4, (P[0].y + P[1].y + P[2].y + P[3].y) / 4], r = Math.hypot(P[0].x - c[0], P[0].y - c[1]); if (!(r > 1e-6)) return null;
+    const cub = (a, b, t) => { const u = 1 - t; return [u * u * u * a.x + 3 * u * u * t * a.ox + 3 * u * t * t * b.ix + t * t * t * b.x, u * u * u * a.y + 3 * u * u * t * a.oy + 3 * u * t * t * b.iy + t * t * t * b.y]; };
+    for (let i = 0; i < 4; i++) for (const t of [0, 0.25, 0.5, 0.75]) { const q = cub(P[i], P[(i + 1) % 4], t); if (Math.abs(Math.hypot(q[0] - c[0], q[1] - c[1]) - r) > r * 4e-4) return null; }
+    return [{ k: "C", c: [c[0] - ox, oy - c[1]], r }];
+  }
+  /** 3.150.0: a Bézier piece that IS a circular arc (the editor's ellipse / rounded corners with equal radii) -> a true arc through
+      its middle - a revolved half circle is then a true sphere, a rounded corner a true cylinder */
+  function arcify(g) {
+    if (!g || g.k !== "B") return g;
+    const u3 = (t) => { const u = 1 - t; return [0, 1].map((i) => u * u * u * g.a[i] + 3 * u * u * t * g.c1[i] + 3 * u * t * t * g.c2[i] + t * t * t * g.b[i]); };
+    const m = u3(0.5), [ax, ay] = g.a, [bx, by] = g.b, [mx, my] = m, d = 2 * (ax * (by - my) + bx * (my - ay) + mx * (ay - by)); if (Math.abs(d) < 1e-9) return g;
+    const A2 = ax * ax + ay * ay, B2 = bx * bx + by * by, M2 = mx * mx + my * my, cx = (A2 * (by - my) + B2 * (my - ay) + M2 * (ay - by)) / d, cy = (A2 * (mx - bx) + B2 * (ax - mx) + M2 * (bx - ax)) / d, r = Math.hypot(ax - cx, ay - cy);
+    if (!(r > 1e-6) || r > 1e6) return g;
+    for (const t of [0.125, 0.25, 0.375, 0.625, 0.75, 0.875]) { const q = u3(t); if (Math.abs(Math.hypot(q[0] - cx, q[1] - cy) - r) > r * 4e-4) return g; }
+    // its ends must leave along the circle (the handles square to the radius) - else the arc meets its neighbours at a crease (a letter's bowl)
+    const sq = (p, h) => { const t = [h[0] - p[0], h[1] - p[1]], lt = Math.hypot(t[0], t[1]); return lt < 1e-9 || Math.abs((t[0] * (p[0] - cx) + t[1] * (p[1] - cy)) / (lt * r)) < 1e-4; };
+    if (!sq(g.a, g.c1) || !sq(g.b, g.c2)) return g;
+    return { k: "A", a: g.a, b: g.b, m };
+  }
   function pathProfiles(path, box) {
     const ox = box.x, oy = box.y + box.h, loops = [];
     for (const sub of (path && path.subs) || []) {
       if (!sub || !sub.pts || sub.pts.length < 3) continue;                 // open lines / single points have no inside
-      const segs = segsOfSub(sub, ox, oy); if (!segs.length) continue;
+      const raw = segsOfSub(sub, ox, oy), arcs = raw.map(arcify);   // all its curves arcs (a rounded rect, a half circle) - else as drawn: an arc meeting a free curve (a letter) makes a crease a fillet cannot follow
+      const segs = circleOf(sub, ox, oy) || (arcs.every((g, i) => raw[i].k !== "B" || g.k === "A") ? arcs : raw); if (!segs.length) continue;
       const poly = PP().flatten(Object.assign({}, sub, { closed: true }), 0.5).map(([x, y]) => [x - ox, oy - y]);
       const area = Math.abs(polyArea(poly)); if (poly.length < 3 || area < 0.5) continue;
       loops.push({ segs, poly, area });
@@ -303,9 +327,13 @@
           ["count2", "× rows", "t", (f) => f.kind === "rect"], ["dir2", "along", AX6, (f) => f.kind === "rect" && f.count2 !== "1"], ["spacing2", "apart", "t", (f) => f.kind === "rect" && f.count2 !== "1"],
           ["axis", "Round", AX6.slice(0, 3), (f) => f.kind === "circ"], ["angle", "Angle °", "t", (f) => f.kind === "circ"]],   // 3.148.0
         mirror: [["of", "Of", "of"], ["axis", "Across", [["x", "X (its middle)"], ["y", "Y (its middle)"], ["z", "Z (its middle)"], ["face", "the picked face"], ["plane", "a plane"]]], ["planeId", "", "plane", (f) => f.axis === "plane"]],
+        wrap: [["map", "Wrap", [["cyl", "Round an axis"], ["sphere", "Round its middle"], ["plane", "Straight on"], ["even", "All over, evenly"]]],   // 3.150.0
+          ["axis", "Axis", [["x", "X"], ["y", "Y"], ["z", "Z"]], (f) => f.map !== "even"], ["fit", "", [["around", "Stretched all round"], ["own", "Its own size"]], (f) => f.map !== "even"],
+          ["prof", "", [["flat", "Flat (its outline)"], ["round", "Round (a dimple / dome)"]]], ["depth", "Depth", "t"],
+          ["rep", "×", "t", (f) => f.map !== "even"], ["rep2", "× rows", "t", (f) => f.map !== "even"], ["gap", "Gap %", "t", (f) => f.map !== "even"], ["count", "Count", "t", (f) => f.map === "even"], ["size", "Size", "t", (f) => f.map === "even"]],
         plane: [["dist", "Offset", "t", (f) => f.how === "offset"], ["angle", "Angle °", "t", (f) => f.how === "angle"]],   // 3.149.0: a construction plane
       };
-      const ICO = { extrude: "⬆", revolve: "↻", fillet: "◜", chamfer: "◺", shell: "▢", loft: "⧖", sweep: "➰", combine: "⊕", split: "⫽", pushface: "⬆", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", pattern: "⊞", plane: "◇", mirror: "⇋" };
+      const ICO = { extrude: "⬆", revolve: "↻", fillet: "◜", chamfer: "◺", shell: "▢", loft: "⧖", sweep: "➰", combine: "⊕", split: "⫽", pushface: "⬆", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", pattern: "⊞", plane: "◇", wrap: "◍", mirror: "⇋" };
       const scenes = () => (E.body.scenes ? E.body.scenes() : []);
       const nextName = () => { let n = 1; const used = new Set(S.layers.map((l) => l.name)); while (used.has("🧊 3D Layer " + n)) n++; return "🧊 3D Layer " + n; };
       const usesShape = (f, id) => !!f && (String(f.sketch) === String(id) || (f.sketches || []).some((x) => String(x) === String(id)) || String(f.path) === String(id)
@@ -354,7 +382,7 @@
         if (E.body.liveEnd) E.body.liveEnd(T, true);                    // 3.144.0: a live preview (a drag) ends - the commit draws it
         const b2 = clone(E.body.active(T)), f = b2.features.find((x) => x.id === fid); if (!f) { E.refresh(); return; }
         const one = withVal(b2, fid, k, v); if (!one) { E.refresh(); U3.key = ""; paint3d(); return say("🧊 " + f.name + ": the move is 0 - nothing to extrude"); }
-        if (k !== "off" && k !== "mode" && typeof v === "string") { try { const vals = B().resolveParams(b2.params || []).values; if (["dir", "axis", "edges", "face", "of", "kind", "dir2", "planeId"].includes(k)) throw 0; B().expr(v, vals); } catch (e) { if (e && e.message) { E.refresh(); U3.key = ""; paint3d(); return say("🧊 " + f.name + ": " + e.message); } } }
+        if (k !== "off" && k !== "mode" && typeof v === "string") { try { const vals = B().resolveParams(b2.params || []).values; if (["dir", "axis", "edges", "face", "of", "kind", "dir2", "planeId", "map", "fit", "prof"].includes(k)) throw 0; B().expr(v, vals); } catch (e) { if (e && e.message) { E.refresh(); U3.key = ""; paint3d(); return say("🧊 " + f.name + ": " + e.message); } } }
         return E.body.commit(T, b2, "🧊 " + (one.name || f.name).toLowerCase() + " " + k).then(() => { U3.key = ""; paint3d(); });
       }
       /** 3.144.0: value k of feature fid set in body b (a combine's single tool feature for its values) -> the feature changed | null;
@@ -407,6 +435,7 @@
           sel("Into", [["last", ls ? "the last 3D layer (" + ls.name + ")" : "a new 3D layer"]].concat(sc.filter((x) => x !== ls).map((x) => [String(x.id), x.name]), [["new", "a new 3D layer"]]),
             U3.into === "last" || U3.into === "new" || sc.some((x) => String(x.id) === U3.into) ? U3.into : "last", (v) => { U3.into = v; store.set("bar3d.into", v); U3.key = ""; }, "pc3dInto", "The 3D layer (a group of bodies, one view) the new body goes in");
           const u = bodyUsing(L.id); if (u) box.appendChild(Object.assign(doc.createElement("span"), { className: "pc3h", textContent: "· makes " + u.b.name + " in " + u.L.name }));
+          if (sc.length && !u) btn("◍ Wrap onto body", "Wrap this shape's outlines (a pattern, text, a logo …) round the picked body of the Into 3D layer - each piece pressed in (or raised) along the surface where it lands; the layer is kept, hidden - edit it and the body follows", () => wrapOnto(L), "pc3dWrap");   // 3.150.0
           return;
         }
         if (!body || !ac) return;
@@ -505,6 +534,7 @@
         btn("⊞ Pattern", "Copies of the feature picked here (a boss, a pocket, raised text …) - or of the whole body - in a row / grid or round an axis; drag its arrow for the spacing", () => addPattern(L, "pattern"), "pc3dPattern");   // 3.148.0
         btn("⇋ Mirror", "The feature picked here (or the whole body) mirrored - across the body's middle, a picked face or a plane", () => addPattern(L, "mirror"), "pc3dMirror");
         btn("◇ Plane", "A construction plane: offset from a picked face, midway between two picked faces, at an angle hinged on a picked edge, or through three picked vertices - sketch on it, mirror across it", () => addPlane(L), "pc3dPlane");   // 3.149.0
+        sel("", [["", "◍ Texture…"], ["dimples", "Dimples (a golf ball)"], ["knurl", "Knurl (a grip)"], ["bumps", "Bumps"]], "", (v) => { if (v) addTexture(L, v); }, "pc3dTexture", "A texture all over the body: a small pattern layer (kept, hidden - edit it) wrapped round it, each piece pressed in or raised along the surface (◍ Wrap - its values in the bar after)");   // 3.150.0
         if (X && X.bodies.length > 1 && E.body.combineDialog) btn("⊕ Combine…", "Join / Cut / Intersect other bodies of this 3D layer into the picked one", () => E.body.combineDialog(L));
         sep();
         { const w = doc.createElement("label"), c = doc.createElement("input"); c.type = "checkbox"; c.checked = ac.look ? ac.look.edges !== false : true; c.id = "pc3dLines"; w.title = "Draw the body's edges as lines (off = a cleaner, more realistic look; the ✨ AI always sees it without lines)"; c.onchange = () => { if (E.body.setLook) E.body.setLook({ edges: c.checked }, L); }; w.appendChild(c); w.appendChild(doc.createTextNode("Lines")); box.appendChild(w); }   // 3.145.0
@@ -837,6 +867,52 @@
         f.name = (type === "pattern" ? "Pattern" : "Mirror") + (b2.features.filter((x) => x.type === type).length + 1);
         b2.features.push(f); U3.feat[L.id + "/" + b2.id] = f.id; if (fc) { U3.pick = null; U3.sel = []; }
         return E.body.commit(L, b2, "🧊 " + type + " " + (of ? of.name : "the body")).then(() => { U3.key = ""; paint3d(); E.drawOverlay(); say("🧊 " + f.name + " of " + (of ? of.name : "the whole body") + (type === "pattern" ? " - Count / Spacing / Rectangular · Circular in the bar, drag its arrow for the spacing" : fc && fc.kind === "plane" ? " across " + fc.name : barPl ? " across " + barPl.name : fc ? " across the picked face" : " - Across X / Y / Z or a picked face in the bar")); });
+      }
+      /* ---- 3.150.0 ◍ WRAP (Tim: "can we add a shrink wrap (a layer with a pattern that can be wrapped around a body and extruded
+         along each individual part in the patterns normal?) like if we want a golfball or a knurled handle or a textured surface"):
+         a "wrap" feature of the body whose pattern is a shape / text layer (its closed outlines = the pieces; kept hidden, the
+         body follows it). How it wraps comes from the body's box: three sides alike = round its middle, two alike = round the
+         third axis, else straight on from its thinnest side. ◍ Texture makes the pattern layer too (Dimples / Knurl / Bumps). */
+      const r2 = (x) => +Number(x).toPrecision(2);
+      function wrapAuto(L, b) {
+        const m = E.body.meshOf(L, b), bb = m ? B().meshInfo(m).bbox : [[0, 0, 0], [100, 100, 100]], d = [0, 1, 2].map((i) => bb[1][i] - bb[0][i]), al = (a, c) => Math.abs(a - c) <= 0.15 * Math.max(a, c);
+        let area = 0; if (m) { const V = m.vertices, T = m.triangles; for (let t = 0; t + 2 < T.length; t += 3) { const A = [V[3 * T[t]], V[3 * T[t] + 1], V[3 * T[t] + 2]], u = [0, 1, 2].map((k) => V[3 * T[t + 1] + k] - A[k]), w = [0, 1, 2].map((k) => V[3 * T[t + 2] + k] - A[k]); area += Math.hypot(...v3.cross(u, w)) / 2; } }
+        const o = al(d[0], d[1]) && al(d[1], d[2]) ? { map: "sphere", axis: "z" } : al(d[0], d[1]) ? { map: "cyl", axis: "z" } : al(d[0], d[2]) ? { map: "cyl", axis: "y" } : al(d[1], d[2]) ? { map: "cyl", axis: "x" } : { map: "plane", axis: ["x", "y", "z"][d.indexOf(Math.min(...d))] };
+        const ai = { x: 0, y: 1, z: 2 }[o.axis], r = o.map === "cyl" ? (d[0] + d[1] + d[2] - d[ai]) / 4 : (d[0] + d[1] + d[2]) / 6;
+        const span = o.map === "cyl" ? [2 * Math.PI * r, d[ai]] : o.map === "sphere" ? [2 * Math.PI * r, 2 * r] : o.axis === "z" ? [d[0], d[1]] : o.axis === "y" ? [d[0], d[2]] : [d[1], d[2]];
+        return Object.assign(o, { size: Math.max(d[0], d[1], d[2]) || 100, area: area || 1, span });
+      }
+      /** the pattern layer picked ▸ a wrap feature of the Into 3D layer's picked body (one undo step; the layer hidden in it) */
+      function wrapOnto(PL) {
+        const T = intoLayer(); if (!T) return say("◍ Wrap: no 3D layer to wrap onto yet - ⬆ Extrude a body first (Into picks which 3D layer)");
+        const b0 = E.body.active(T), sk = sketchOf(PL); if (!b0) return; if (!sk || !sk.shapeProfiles.length) return say("◍ " + PL.name + " has no closed outline to wrap");
+        if (E.body.busy && E.body.busy()) return say("🧊 still building - one moment");
+        const a = wrapAuto(T, b0), b2 = clone(b0);
+        const f = B().normFeature({ type: "wrap", sketch: PL.id, map: a.map, axis: a.axis, fit: "around", prof: "flat", depth: String(-r2(a.size * 0.02)), rep: "1", rep2: "1" });
+        f.name = "Wrap" + (b2.features.filter((x) => x.type === "wrap").length + 1); b2.features.push(f); U3.feat[T.id + "/" + b2.id] = f.id;
+        const i = S.layers.indexOf(T);
+        return E.body.commit(T, b2, "🧊 wrap " + PL.name).then((ok) => { if (!ok) return; hideIn([PL]); if (i >= 0 && E.setActive) E.setActive(S.layers.indexOf(T)); U3.key = ""; paint3d(); E.drawOverlay(); say("◍ " + PL.name + " wrapped " + ({ cyl: "round the " + a.axis.toUpperCase() + " axis", sphere: "round the middle", plane: "on from the " + { x: "right", y: "front", z: "top" }[a.axis] })[a.map] + " of " + b0.name + " - Wrap / Depth (minus = pressed in) / Flat · Round / × repeats in the bar; the layer is kept, hidden - edit it and the body follows"); });
+      }
+      /** ◍ Texture: a pattern layer made for it (hidden) + its wrap feature, sized from the body */
+      function addTexture(L, kind) {
+        const b0 = E.body.active(L); if (!b0) return; if (!(b0.features || []).some((f) => MAKES(f))) return say("◍ the body has no solid yet");
+        if (E.body.busy && E.body.busy()) return say("🧊 still building - one moment");
+        const PP0 = PP(), D = E.D, a = wrapAuto(L, b0), round = kind !== "knurl";
+        const sub = kind === "knurl" ? { closed: true, op: "add", pts: [[50, 4], [96, 50], [50, 96], [4, 50]].map(([x, y]) => PP0.anchor(x, y, x, y, x, y, false)) } : PP0.ellipseSub(50, 50, kind === "bumps" ? 35 : 45, kind === "bumps" ? 35 : 45);
+        let o;
+        if (kind === "dimples") { const size = r2(a.size * 0.08); o = { map: "even", axis: "z", prof: "round", size: String(size), count: String(Math.max(12, Math.min(800, Math.round((0.62 * a.area) / (size * size))))), depth: String(-r2(size * 0.07)) }; }
+        else { const pitch = a.size * (kind === "knurl" ? 0.08 : 0.12); o = { map: a.map, axis: a.axis, fit: "around", prof: round ? "round" : "flat", gap: kind === "knurl" ? "9" : "40", rep: String(Math.max(1, Math.round(a.span[0] / pitch))), rep2: String(Math.max(1, Math.round(a.span[1] / pitch))), depth: String(r2(pitch * (kind === "knurl" ? 0.15 : 0.25))) }; }
+        let PL = null;
+        E.structOp("◍ texture layer", () => {
+          PL = E.makeLayer("◍ " + { dimples: "Dimple", knurl: "Knurl", bumps: "Bump" }[kind], S.w, S.h, "shape");
+          PL.shape = Object.assign({}, D.SHAPE_DEFAULT, { fillOn: true, strokeOn: false, fill: "#808890" }, { kind: "path", path: { subs: [sub] }, x: 0, y: 0, w: 100, h: 100 });
+          D.rasterize(PL); PL.visible = false; S.layers.splice(Math.max(0, S.layers.indexOf(L)), 0, PL);
+        });
+        const b2 = clone(b0), f = B().normFeature(Object.assign({ type: "wrap", sketch: PL.id }, o));
+        f.name = { dimples: "Dimples", knurl: "Knurl", bumps: "Bumps" }[kind] + (b2.features.filter((x) => x.type === "wrap").length + 1); b2.features.push(f); U3.feat[L.id + "/" + b2.id] = f.id;
+        if (E.setActive) E.setActive(S.layers.indexOf(L));
+        say("◍ " + f.name + ": building - " + (o.count || +o.rep * +o.rep2) + " pieces, it can take a few seconds");
+        return E.body.commit(L, b2, "🧊 " + kind).then(() => { U3.key = ""; paint3d(); E.drawOverlay(); say("◍ " + f.name + " - Depth / Count · Size / × repeats in the bar; its pattern layer '" + PL.name + "' is kept, hidden - edit it and the body follows"); });
       }
       /* ---- 3.149.0 (Fusion's construction planes; Tim: no sketch mode - a plane is just a feature of the body, picked like a
          face): ◇ Plane from the picks - a face = offset from it (a quarter of the body; its arrow drags it), two parallel faces =
@@ -1326,7 +1402,7 @@
         g.beginPath(); for (let t = U3.plane.gr[0]; t < U3.plane.gr[0] + U3.plane.gr[1] && t + 2 < T.length; t += 3) { const a = P[T[t]], c = P[T[t + 1]], d = P[T[t + 2]]; g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); } g.fill(); g.restore();
       });
       E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, wants: (e) => { try { return wants(E.pos(e), S.zoom || 1); } catch (er) { return false; } }, quick, addFeat, setVal, withVal, grab: grabOf, grabbing: () => !!(man && man.Gr), grabState: () => (man && man.Gr ? { cur: man.cur.slice(), axis: man.axis, modal: man.modal } : null), nav3d, bodyUsing, state: U3, arrow: arrowOf, arrows, arc: arcOf, size: sizeOf, hover: () => U3.hover, dragging: () => !!man, pickAt, extrudePick, filletPick, textOnFace, editText, addPattern, textPath: (L) => textPath(L),
-        onFace: () => !!planeNow(), toFace, addPlane, planesOf, planePick, lookView, lookAtFace, sketchOnFace, faceSteps };
+        onFace: () => !!planeNow(), toFace, addPlane, planesOf, planePick, wrapOnto, addTexture, wrapAuto, lookView, lookAtFace, sketchOnFace, faceSteps };
     }
   }
 

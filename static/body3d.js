@@ -41,7 +41,7 @@
   const UNITS = { mm: 1, cm: 10, m: 1000, in: 25.4, px: 1, deg: Math.PI / 180, rad: 1 };
   const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs,
     min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
-  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "plane"];   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
+  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "plane", "wrap"];   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
   const MODES = ["new", "join", "cut", "intersect"];
   const EDGE_SETS = ["all", "top", "bottom", "vertical", "horizontal"];
   const bad = (m) => { const e = new Error(m); e.bad = true; return e; };
@@ -219,6 +219,10 @@
     if (t === "pattern") Object.assign(o, { of: o.of == null || o.of === "" ? null : String(o.of), kind: o.kind === "circ" ? "circ" : "rect", dir: DIRN.includes(o.dir) ? o.dir : "x", count: o.count == null ? "3" : String(o.count), spacing: o.spacing == null ? "20" : String(o.spacing),
       dir2: DIRN.includes(o.dir2) ? o.dir2 : "y", count2: o.count2 == null ? "1" : String(o.count2), spacing2: o.spacing2 == null ? "20" : String(o.spacing2), axis: DIRN.includes(o.axis) ? o.axis : "z", angle: o.angle == null ? "360" : String(o.angle), center: v3n(o.center, [0, 0, 0]), at: v3n(o.at, [0, 0, 0]) });
     if (t === "mirror") Object.assign(o, { of: o.of == null || o.of === "" ? null : String(o.of), axis: ["x", "y", "z", "face", "plane"].includes(o.axis) ? o.axis : "x", planeId: o.planeId == null || o.planeId === "" ? null : String(o.planeId), n: v3n(o.n, [1, 0, 0]), o: v3n(o.o, [0, 0, 0]) });
+    if (t === "wrap") Object.assign(o, {                                 // 3.150.0: a pattern layer wrapped round the body, each piece pushed in / out along its normal
+      sketch: o.sketch == null ? null : o.sketch, map: ["cyl", "sphere", "plane", "even"].includes(o.map) ? o.map : "cyl", axis: ["x", "y", "z"].includes(o.axis) ? o.axis : "z",
+      fit: o.fit === "own" ? "own" : "around", depth: o.depth == null ? "-1" : String(o.depth), prof: o.prof === "round" ? "round" : "flat",
+      rep: o.rep == null ? "1" : String(o.rep), rep2: o.rep2 == null ? "1" : String(o.rep2), gap: o.gap == null ? "0" : String(o.gap), count: o.count == null ? "300" : String(o.count), size: o.size == null ? "4" : String(o.size) });
     if (t === "plane") {                                                 // 3.149.0: a construction plane - no material; planeOf(f) = {o, n}
       const r = (x) => ({ p: v3n(x && x.p, [0, 0, 0]), n: v3n(x && x.n, [0, 0, 1]) });
       Object.assign(o, { how: ["offset", "angle", "mid", "three"].includes(o.how) ? o.how : "offset", ref: r(o.ref), dist: o.dist == null ? "20" : String(o.dist), angle: o.angle == null ? "45" : String(o.angle) });
@@ -322,7 +326,18 @@
               for (let k = 1; k < n; k++) xf.push({ k: "r", deg: step * k, c: f.center, ax: AXV[f.axis] }); }
             ops.push({ op: "pattern", id: f.id, of: f.of, xforms: xf });
           }
-          if (f.type === "plane") planes[f.id] = planeOf(f, values);   // 3.149.0: nothing built - the later features may use it
+          if (f.type === "plane") planes[f.id] = planeOf(f, values);
+          if (f.type === "wrap") {                                          // 3.150.0
+            const s = sketchOf(f.sketch); if (!s) throw bad("its pattern layer is gone");
+            const profiles = s.shapeProfiles ? JSON.parse(JSON.stringify(s.shapeProfiles)) : profilesOf(K, s); if (!profiles.length) throw bad("the pattern layer has no closed outline");
+            const depth = val(f.depth, values, "depth"); if (Math.abs(depth) < 1e-6) throw bad("the depth is 0");
+            const even = f.map === "even", rep = even ? 1 : Math.round(val(f.rep, values, "repeat")), rep2 = even ? 1 : Math.round(val(f.rep2, values, "rows")), count = even ? Math.round(val(f.count, values, "count")) : 0, size = even ? val(f.size, values, "size") : 0;
+            if (rep < 1 || rep2 < 1) throw bad("the repeats must be 1 or more");
+            if ((even ? count : rep * rep2 * profiles.length) > 2000) throw bad("2000 pieces at most"); if (even && (count < 1 || !(size > 0))) throw bad("the count and size must be more than 0");
+            const gap = even ? 0 : val(f.gap, values, "gap"); if (gap < 0 || gap > 1000) throw bad("the gap is 0 to 1000 %");
+            const bx = s.box || { w: 1, h: 1 };
+            ops.push({ op: "wrap", id: f.id, profiles, W: bx.w || 1, H: bx.h || 1, map: f.map, axis: f.axis, fit: f.fit, depth, prof: f.prof, rep, rep2, gap, count, size });
+          }   // 3.149.0: nothing built - the later features may use it
           if (f.type === "mirror") {
             const P = f.axis === "plane" ? planes[f.planeId] : null; if (f.axis === "plane" && !P) throw bad("its plane is gone, off or after it");
             ops.push({ op: "mirror", id: f.id, of: f.of, n: P ? P.n : f.axis === "face" ? f.n : AXV[f.axis], o: P ? P.o : f.o });
@@ -513,7 +528,7 @@
   function build(job, eng) {
     const t0 = Date.now();
     return (eng ? Promise.resolve(eng) : engine()).then((e0) => { let e = e0;
-      if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
+      if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "wrap"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
       if (e === "blender") {
         return fetch("/api/body3d/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job) })
           .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "Blender: " + r.status); return j; }))

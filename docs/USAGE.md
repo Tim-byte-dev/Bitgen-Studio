@@ -11184,6 +11184,26 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
   **⇋ Mirror across it** mirrors the feature in the bar (or the whole body) across the plane - and the mirror **follows the
   plane** when its Offset / Angle changes. A Mirror's **Across** can be switched to "a plane" and the plane chosen there.
 
+### 🧊 Wrap a pattern round a body - textures (3.150.0)
+
+- **◍ Texture…** (3D bar, a 3D layer picked) puts a texture all over the body in one go:
+  - **Dimples (a golf ball)** - round dimples spread evenly all over;
+  - **Knurl (a grip)** - raised diamonds round the body's long axis;
+  - **Bumps** - round domes in a grid.
+  The sizes come from the body; a few hundred pieces take a few seconds to build. The small pattern layer it makes ("◍ Dimple",
+  "◍ Knurl", "◍ Bump") is kept hidden - show it and change the shape, and the texture follows.
+- **◍ Wrap onto body** - pick your own shape layer (a compound shape of many outlines - circles, stars, a logo - or a text layer)
+  and it is wrapped round the picked body of the **Into** 3D layer; each closed outline is pressed in (or raised) along the
+  surface where it lands. The layer is kept hidden - edit it and the body follows.
+- In the bar after: **Wrap** - *Round an axis* (a cylinder: a handle, a bottle), *Round its middle* (a ball), *Straight on*
+  (from the top / front / right) or *All over, evenly* (Count + Size: copies of the layer's biggest outline, spread like a golf
+  ball's dimples); **Axis**; **Stretched all round** (the pattern covers the whole surface) or **Its own size** (1 px = 1 unit,
+  centred - a label or text); **Flat** (the outline pushed straight) or **Round** (a spherical dimple / dome); **Depth** (minus =
+  pressed in, plus = raised); **×** and **× rows** (the layer repeated); **Gap %** (space round each repeat - a layer's box is
+  its outline's, so pieces that fill it touch their neighbours without a gap).
+- Also new: a circle (or a round corner) drawn in the editor now becomes a TRUE circle / arc in 3D - true cylinders and spheres,
+  faster to build on (a textured ball ~6 s instead of ~55 s).
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

@@ -212,6 +212,106 @@
     return (e) => e.inList(list);
   }
   /** 3.148.0: one copy (a tool moved / turned / mirrored) added to or cut from the body */
+  /* ---- 3.150.0 WRAP (Tim: "a shrink wrap - a layer with a pattern wrapped around a body and extruded along each individual
+     part in the pattern's normal - a golf ball, a knurled handle, a textured surface"): each closed outline of the pattern layer
+     is placed on the body by a ray from outside (round an axis / round its middle / straight on / all over evenly), and pushed
+     in (depth < 0) or out along the surface normal THERE - flat (its outline) or round (a spherical cap: a dimple / a dome).
+     All the pieces go in ONE boolean (a compound); pieces whose footprints overlap are fused first (a compound of overlapping
+     solids confuses the boolean). */
+  const v3s = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], v3a = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], v3m = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+  const v3d = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], v3x = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const v3u = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  /** the first hit of the ray o + t·d on a mesh -> {t, p, n (from the vertex normals)} | null */
+  function rayHit(M, o, d) {
+    const V = M.vertices, N = M.normals, T = M.triangles; let best = null;
+    for (let i = 0; i + 2 < T.length; i += 3) {
+      const a = T[i] * 3, b = T[i + 1] * 3, c = T[i + 2] * 3, A = [V[a], V[a + 1], V[a + 2]], e1 = [V[b] - A[0], V[b + 1] - A[1], V[b + 2] - A[2]], e2 = [V[c] - A[0], V[c + 1] - A[1], V[c + 2] - A[2]];
+      const pv = v3x(d, e2), det = v3d(e1, pv); if (Math.abs(det) < 1e-12) continue;
+      const iv = 1 / det, tv = v3s(o, A), u = v3d(tv, pv) * iv; if (u < -1e-9 || u > 1 + 1e-9) continue;
+      const qv = v3x(tv, e1), v = v3d(d, qv) * iv; if (v < -1e-9 || u + v > 1 + 1e-9) continue;
+      const t = v3d(e2, qv) * iv; if (t <= 1e-9 || (best && t >= best.t)) continue;
+      const w = 1 - u - v; best = { t, n: [0, 1, 2].map((k) => N[a + k] * w + N[b + k] * u + N[c + k] * v), g: v3x(e1, e2) };
+    }
+    if (!best) return null; best.p = v3a(o, v3m(d, best.t)); best.n = v3u(Math.hypot(...best.n) > 1e-9 ? best.n : best.g); if (v3d(best.n, d) > 0) best.n = v3m(best.n, -1); return best;
+  }
+  function segsBox(segs) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const put = (p) => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); };
+    for (const g of segs) { if (g.k === "C") { put([g.c[0] - g.r, g.c[1] - g.r]); put([g.c[0] + g.r, g.c[1] + g.r]); continue; } put(g.a); put(g.b); if (g.m) put(g.m); if (g.c1) { put(g.c1); put(g.c2); } }
+    return { x0, y0, x1, y1, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0 };
+  }
+  /** a profile (sketch px) -> a drawing centred on (cx, cy), scaled by sx, sy */
+  function elemDrawing(R, pr, cx, cy, sx, sy) {
+    const f = (p) => [(p[0] - cx) * sx, (p[1] - cy) * sy];
+    const loop = (segs) => {
+      if (segs.length === 1 && segs[0].k === "C") { const q = f(segs[0].c); return (Math.abs(sx - sy) < 1e-9 ? R.drawCircle(segs[0].r * sx) : R.drawEllipse(segs[0].r * sx, segs[0].r * sy)).translate(q[0], q[1]); }
+      return drawLoop(R, segs.map((g) => { const o = Object.assign({}, g); for (const k of ["a", "b", "m", "c1", "c2"]) if (g[k]) o[k] = f(g[k]); return o; }));
+    };
+    let d = loop(pr.outer); for (const h of pr.holes || []) d = d.cut(loop(h)); return d;
+  }
+  /** a round piece: the spherical cap w wide, |d| deep (a dimple) / high (a dome), cut off at its footprint, revolved round n */
+  function capTool(R, p, n, X, w, d) {
+    const ad = Math.abs(d), r = w / 2, Rs = (r * r + ad * ad) / (2 * ad), s = d < 0 ? 1 : -1, ex = Math.max(ad, r * 0.3);
+    const cy = s * (Rs - ad), a0 = -s * Math.PI / 2, a1 = Math.atan2(-cy, r), am = (a0 + a1) / 2, mid = [Rs * Math.cos(am), cy + Rs * Math.sin(am)];
+    return R.draw([0, -s * ad]).threePointsArcTo([r, 0], mid).lineTo([r, s * ex]).lineTo([0, s * ex]).close().sketchOnPlane(new R.Plane(p, X, v3x(X, n))).revolve(n, { origin: p });
+  }
+  const fibDirs = (n) => { const out = [], ga = Math.PI * (3 - Math.sqrt(5)); for (let i = 0; i < n; i++) { const z = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - z * z), th = ga * i; out.push([r * Math.cos(th), r * Math.sin(th), z]); } return out; };
+  // round an axis / its middle: θ = 0 faces the front (−Y; for Y: the top), e1 × e2 = the axis (the pattern reads right way round from outside)
+  const WRAP_B = { z: { A: [0, 0, 1], e1: [0, -1, 0], e2: [1, 0, 0] }, x: { A: [1, 0, 0], e1: [0, -1, 0], e2: [0, 0, -1] }, y: { A: [0, 1, 0], e1: [0, 0, 1], e2: [1, 0, 0] } };
+  // straight on: from the top (+Z), the front (−Y) or the right (+X) - the layer's X / Y on the body
+  const WRAP_P = { z: { from: [0, 0, 1], U: [1, 0, 0], V: [0, 1, 0] }, y: { from: [0, -1, 0], U: [1, 0, 0], V: [0, 0, 1] }, x: { from: [1, 0, 0], U: [0, 1, 0], V: [0, 0, 1] } };
+  /** op {profiles, W, H, map cyl | sphere | plane | even, axis, fit around | own, depth, rep, rep2, count, size, prof flat | round}
+      -> {tools (solids, overlapping ones fused), miss, n} */
+  function wrapTools(R, body, op) {
+    const bb = body.boundingBox.bounds, lo = bb[0], hi = bb[1], c = [0, 1, 2].map((i) => (lo[i] + hi[i]) / 2), big = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 2 + 10, d = op.depth, ad = Math.abs(d);
+    const M = body.mesh({ tolerance: Math.min(0.05, Math.max(0.003, ad * 0.04)), angularTolerance: 0.15 });
+    const ax = WRAP_B[op.axis] ? op.axis : "z", B = WRAP_B[ax], A = B.A, ai = ax === "x" ? 0 : ax === "y" ? 1 : 2, PL = WRAP_P[ax];
+    const half = [0, 1, 2].map((i) => (hi[i] - lo[i]) / 2), rCyl = (half[0] + half[1] + half[2] - half[ai]) / 2 || 1, rSph = (half[0] + half[1] + half[2]) / 3 || 1;
+    const g = 1 + Math.max(0, op.gap || 0) / 100, W0 = op.W || 1, H0 = op.H || 1, W = W0 * g, H = H0 * g, rep = Math.max(1, op.rep || 1), rep2 = Math.max(1, op.rep2 || 1), own = op.fit === "own", el = [];   // a cell = the layer's box + the gap round it
+    const prs = op.profiles.map((pr) => ({ pr, b: segsBox(pr.outer) })).filter((x) => x.b.w > 0 && x.b.h > 0);
+    if (op.map === "even") { const st = prs.slice().sort((a, b2) => b2.b.w * b2.b.h - a.b.w * a.b.h)[0]; if (st) { const s = op.size / Math.max(st.b.w, st.b.h); for (const dir of fibDirs(op.count)) el.push({ st, dir, s }); } }
+    else for (let i = 0; i < rep; i++) for (let j = 0; j < rep2; j++) for (const st of prs) {
+      const gx = (W - W0) / 2, gy = (H - H0) / 2, lx = i * W + gx + st.b.cx - (rep * W) / 2, ly = j * H + gy + st.b.cy - (rep2 * H) / 2;   // from the pattern's middle (px)
+      el.push({ st, lx, ly, u: (lx + (rep * W) / 2) / (rep * W), v: (ly + (rep2 * H) / 2) / (rep2 * H), fp: [(i * W + gx + st.b.x0) / (rep * W), (j * H + gy + st.b.y0) / (rep2 * H), (i * W + gx + st.b.x1) / (rep * W), (j * H + gy + st.b.y1) / (rep2 * H)] });
+    }
+    const out = [], hits = []; let miss = 0;
+    for (const E of el) {
+      let o, dir, t = null, sx = 1, sy = 1, P0 = null;
+      if (op.map === "even") { dir = E.dir; o = v3a(c, v3m(dir, big)); }
+      else if (op.map === "cyl") {
+        const th = own ? E.lx / rCyl : 2 * Math.PI * E.u, hh = own ? E.ly : (E.v - 0.5) * (hi[ai] - lo[ai]);
+        dir = v3a(v3m(B.e1, Math.cos(th)), v3m(B.e2, Math.sin(th))); P0 = v3a(c, v3m(A, hh)); o = v3a(P0, v3m(dir, big)); t = v3s(v3m(B.e2, Math.cos(th)), v3m(B.e1, Math.sin(th)));
+      } else if (op.map === "sphere") {
+        const th = own ? E.lx / rSph : 2 * Math.PI * E.u, z = own ? Math.sin(Math.max(-1.5, Math.min(1.5, E.ly / rSph))) : 2 * E.v - 1, rr = Math.sqrt(Math.max(0, 1 - z * z));
+        dir = v3a(v3m(A, z), v3m(v3a(v3m(B.e1, Math.cos(th)), v3m(B.e2, Math.sin(th))), rr)); o = v3a(c, v3m(dir, big)); t = v3s(v3m(B.e2, Math.cos(th)), v3m(B.e1, Math.sin(th)));
+      } else {
+        const iu = PL.U.findIndex((x) => x), iv = PL.V.findIndex((x) => x), Q = c.slice();
+        if (own) { Q[iu] += E.lx; Q[iv] += E.ly; } else { Q[iu] = lo[iu] + E.u * (hi[iu] - lo[iu]); Q[iv] = lo[iv] + E.v * (hi[iv] - lo[iv]); }
+        dir = PL.from; o = v3a(Q, v3m(dir, big)); t = PL.U;
+      }
+      const h = rayHit(M, o, v3m(dir, -1)); if (!h) { miss++; continue; }
+      const n = h.n;
+      if (op.map === "even") sx = sy = E.s;
+      else if (!own && op.map === "cyl") { const q = v3s(h.p, P0), r = Math.hypot(...v3s(q, v3m(A, v3d(q, A)))); sx = (2 * Math.PI * r) / (W * rep); sy = (hi[ai] - lo[ai]) / (H * rep2); }
+      else if (!own && op.map === "sphere") { const r = Math.hypot(...v3s(h.p, c)); sx = sy = Math.sqrt((4 * Math.PI * r * r) / (W * H * rep * rep2)); }
+      else if (!own) { const iu = PL.U.findIndex((x) => x), iv = PL.V.findIndex((x) => x); sx = (hi[iu] - lo[iu]) / (W * rep); sy = (hi[iv] - lo[iv]) / (H * rep2); }
+      if (!t || Math.abs(v3d(t, n)) > 0.99) t = Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+      const X = v3u(v3s(t, v3m(n, v3d(t, n)))), ew = E.st.b.w * sx, eh = E.st.b.h * sy;
+      let tool;
+      if (op.prof === "round") tool = capTool(R, h.p, n, X, Math.max(ew, eh), d);
+      else { const ex = Math.max(ew, eh) * 0.15 + ad * 0.05; tool = elemDrawing(R, E.st.pr, E.st.b.cx, E.st.b.cy, sx, sy).sketchOnPlane(new R.Plane(v3a(h.p, v3m(n, d < 0 ? ex : -ex)), X, n)).extrude(d < 0 ? -(ad + ex) : ad + ex); }
+      out.push(tool); hits.push({ E, p: h.p, w: Math.max(ew, eh) });
+    }
+    // pieces whose footprints overlap or touch (the layer's boxes / all over: nearer than their sizes) are fused first
+    const par = out.map((_, i) => i), root = (i) => (par[i] === i ? i : (par[i] = root(par[i])));
+    for (let i = 0; i < hits.length; i++) for (let j = i + 1; j < hits.length; j++) {
+      const a = hits[i], b2 = hits[j]; let ov;
+      if (a.E.fp && b2.E.fp) ov = a.E.fp[0] <= b2.E.fp[2] + 1e-9 && b2.E.fp[0] <= a.E.fp[2] + 1e-9 && a.E.fp[1] <= b2.E.fp[3] + 1e-9 && b2.E.fp[1] <= a.E.fp[3] + 1e-9;   // touching counts (touching solids in one compound break the boolean)
+      else ov = Math.hypot(...v3s(a.p, b2.p)) < (a.w + b2.w) / 2;
+      if (ov) par[root(i)] = root(j);
+    }
+    const groups = new Map(); out.forEach((t, i) => { const r = root(i); groups.set(r, (groups.get(r) || []).concat([t])); });
+    return { tools: [...groups.values()].map((g) => g.reduce((a, b2) => a.fuse(b2))), miss, n: el.length };
+  }
   const applyTool = (body, c, mode) => (mode === "cut" ? body.cut(c) : body.fuse(c));
   function buildWith(R, job) {
     let body = null; const warnings = [], extras = [], tools = {};   // 3.148.0: tools[feature id] = {t (its material, the body's space), mode} - what a Pattern / Mirror repeats   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
@@ -254,6 +354,11 @@
           for (const c of copies) body = applyTool(body, c, src.mode);
           tools[op.id] = { t: copies.reduce((a, c) => a.fuse(c.clone()), src.t.clone()), mode: src.mode };   // a pattern of a pattern / a mirrored pattern
         }
+        else if (op.op === "wrap") {                                      // 3.150.0
+          const w = wrapTools(R, body, op); if (!w.tools.length) throw new Error(w.n ? "none of the pattern landed on the body" : "the pattern layer has no closed outline");
+          const T = R.makeCompound(w.tools); body = op.depth < 0 ? body.cut(T) : body.fuse(T);
+          if (w.miss) warnings.push({ id: op.id, msg: w.miss + " of the " + w.n + " pattern pieces missed the body" });
+        }
         else if (op.op === "fillet") body = body.fillet(op.radius, op.edges === "picked" ? pickedEdges(R, body, op.refs) : edgeFinder(op.edges, body));
         else if (op.op === "chamfer") body = body.chamfer(op.dist, op.edges === "picked" ? pickedEdges(R, body, op.refs) : edgeFinder(op.edges, body));
         else if (op.op === "split") {
@@ -288,7 +393,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges };
+  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -16,8 +16,8 @@ const ring = { subs: [rect(100, 50, 200, 100), circ(200, 100, 30)] }, box = P.bb
 const pr = BS.pathProfiles(ring, box);
 check("a rectangle with a round hole: ONE profile with one hole, its area ~ 200 x 100 - π 30²", pr.length === 1 && pr[0].holes.length === 1 && Math.abs(pr[0].area - (20000 - Math.PI * 900)) < 60, pr.map((p) => [p.holes.length, p.area]));
 const o = pr[0].outer;
-check("the outline in model space: the box's bottom-left = (0, 0), Y up (the top edge at y 100); straight sides as L, the hole's curve as B",
-  o.every((g) => g.k === "L") && o.some((g) => g.a[0] === 0 && g.a[1] === 0) && o.some((g) => g.a[1] === 100) && pr[0].holes[0].every((g) => g.k === "B") && pr[0].holes[0].length === 4, { o, h: pr[0].holes[0][0] });
+check("the outline in model space: the box's bottom-left = (0, 0), Y up (the top edge at y 100); straight sides as L, the hole's curve as B (3.150.0: a circle - one exact C)",
+  o.every((g) => g.k === "L") && o.some((g) => g.a[0] === 0 && g.a[1] === 0) && o.some((g) => g.a[1] === 100) && (pr[0].holes[0].every((g) => g.k === "B") && pr[0].holes[0].length === 4 || (pr[0].holes[0].length === 1 && pr[0].holes[0][0].k === "C" && pr[0].holes[0][0].r === 30)), { o, h: pr[0].holes[0][0] });
 const island = { subs: [rect(0, 0, 300, 300), rect(50, 50, 200, 200), rect(100, 100, 100, 100)] };
 const pi = BS.pathProfiles(island, P.bbox(island));
 check("a square in a hole in a square: two profiles (the frame with its hole, the island on its own)", pi.length === 2 && pi.filter((p) => p.holes.length === 1).length === 1 && pi.some((p) => p.holes.length === 0 && Math.abs(p.area - 10000) < 1), pi.map((p) => [p.holes.length, p.area]));
