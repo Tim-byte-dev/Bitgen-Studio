@@ -312,6 +312,17 @@
     const groups = new Map(); out.forEach((t, i) => { const r = root(i); groups.set(r, (groups.get(r) || []).concat([t])); });
     return { tools: [...groups.values()].map((g) => g.reduce((a, b2) => a.fuse(b2))), miss, n: el.length };
   }
+  /* ---- 3.151.0 HOLE (Fusion's): one revolved profile a point - x = the radius, y along the face's outward normal (minus =
+     into the body): a margin above the face, the counterbore / countersink, the hole, a flat or 118° drill-point bottom */
+  function holeTool(R, p, n, op, big) {
+    const r = op.r, D = op.thru ? big : op.depth, rTop = op.kind === "cbore" ? op.cbR : op.kind === "csink" ? op.csR : r, top = Math.max(0.5, rTop), P = [[0, top], [rTop, top]];
+    if (op.kind === "cbore") P.push([op.cbR, -op.cbDepth], [r, -op.cbDepth]);
+    else if (op.kind === "csink") { const h = (op.csR - r) / Math.tan((op.csAngle * Math.PI) / 360); if (!op.thru && h >= D) throw new Error("the countersink is deeper than the hole"); P.push([op.csR, 0], [r, -h]); }
+    P.push([r, -D], [0, op.tip === "drill" && !op.thru ? -D - r / Math.tan((59 * Math.PI) / 180) : -D]);
+    let d = R.draw(P[0]); for (const q of P.slice(1)) d = d.lineTo(q);
+    const X = v3u(v3x(n, Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]));
+    return { t: d.close().sketchOnPlane(new R.Plane(p, X, v3x(X, n))).revolve(n, { origin: p }), rOut: Math.max(rTop, r) };
+  }
   const applyTool = (body, c, mode) => (mode === "cut" ? body.cut(c) : body.fuse(c));
   function buildWith(R, job) {
     let body = null; const warnings = [], extras = [], tools = {};   // 3.148.0: tools[feature id] = {t (its material, the body's space), mode} - what a Pattern / Mirror repeats   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
@@ -354,6 +365,14 @@
           for (const c of copies) body = applyTool(body, c, src.mode);
           tools[op.id] = { t: copies.reduce((a, c) => a.fuse(c.clone()), src.t.clone()), mode: src.mode };   // a pattern of a pattern / a mirrored pattern
         }
+        else if (op.op === "hole") {                                      // 3.151.0: all the points in ONE cut (holes that overlap fused first); its tool = them (⊞ Pattern / ⇋ Mirror of a hole)
+          const bb = body.boundingBox.bounds, big = Math.hypot(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1], bb[1][2] - bb[0][2]) * 2 + 10;
+          const hs = op.pts.map((q) => Object.assign(holeTool(R, q.p, v3u(q.n), op, big), { p: q.p })), par = hs.map((_, i) => i), rt = (i) => (par[i] === i ? i : (par[i] = rt(par[i])));
+          for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) if (Math.hypot(...v3s(hs[i].p, hs[j].p)) <= hs[i].rOut + hs[j].rOut + 1e-6) par[rt(i)] = rt(j);
+          const gs = new Map(); hs.forEach((h, i) => gs.set(rt(i), (gs.get(rt(i)) || []).concat([h.t])));
+          const T = R.makeCompound([...gs.values()].map((g) => g.reduce((a, c) => a.fuse(c))));
+          tools[op.id] = { t: T.clone(), mode: "cut" }; body = body.cut(T);
+        }
         else if (op.op === "wrap") {                                      // 3.150.0
           const w = wrapTools(R, body, op); if (!w.tools.length) throw new Error(w.n ? "none of the pattern landed on the body" : "the pattern layer has no closed outline");
           const T = R.makeCompound(w.tools); body = op.depth < 0 ? body.cut(T) : body.fuse(T);
@@ -393,7 +412,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool };
+  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

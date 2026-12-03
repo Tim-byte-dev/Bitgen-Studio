@@ -11204,6 +11204,17 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
 - Also new: a circle (or a round corner) drawn in the editor now becomes a TRUE circle / arc in 3D - true cylinders and spheres,
   faster to build on (a textured ball ~6 s instead of ~55 s).
 
+### 🧊 Holes (3.151.0)
+
+- Pick ▾ Face, click the spot on a face where the hole goes, then **⊙ Hole** - it is made right there (not at the face's
+  middle), drilled into the body along the face's normal. Shift+click spots on other faces first and **⊙ Holes** makes one
+  feature with a hole at each. A construction plane picked works too (the hole goes in from the plane).
+- In the bar after: **Simple / Counterbore / Countersink**, **⌀**, **Through all** (or a **Depth** - drag the hole's arrow for it),
+  **Bore ⌀ / Bore depth** (counterbore), **Sink ⌀ / Sink °** (countersink, 90° to start), **Flat bottom** or a **Drill point 118°**.
+  The sizes start from the body (⌀ 6 % of its size, 2.5 × ⌀ deep).
+- More holes in a row or round a circle: pick the hole in the bar and **⊞ Pattern** it (or **⇋ Mirror** it) - a hole is a
+  feature with material of its own (what it takes away), so its copies are holes too.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

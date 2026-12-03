@@ -327,13 +327,16 @@
           ["count2", "× rows", "t", (f) => f.kind === "rect"], ["dir2", "along", AX6, (f) => f.kind === "rect" && f.count2 !== "1"], ["spacing2", "apart", "t", (f) => f.kind === "rect" && f.count2 !== "1"],
           ["axis", "Round", AX6.slice(0, 3), (f) => f.kind === "circ"], ["angle", "Angle °", "t", (f) => f.kind === "circ"]],   // 3.148.0
         mirror: [["of", "Of", "of"], ["axis", "Across", [["x", "X (its middle)"], ["y", "Y (its middle)"], ["z", "Z (its middle)"], ["face", "the picked face"], ["plane", "a plane"]]], ["planeId", "", "plane", (f) => f.axis === "plane"]],
+        hole: [["kind", "", [["simple", "Simple"], ["cbore", "Counterbore"], ["csink", "Countersink"]]], ["dia", "⌀", "t"], ["thru", "Through all", "c"], ["depth", "Depth", "t", (f) => !f.thru],   // 3.151.0
+          ["cbDia", "Bore ⌀", "t", (f) => f.kind === "cbore"], ["cbDepth", "Bore depth", "t", (f) => f.kind === "cbore"], ["csDia", "Sink ⌀", "t", (f) => f.kind === "csink"], ["csAngle", "Sink °", "t", (f) => f.kind === "csink"],
+          ["tip", "", [["flat", "Flat bottom"], ["drill", "Drill point 118°"]], (f) => !f.thru]],
         wrap: [["map", "Wrap", [["cyl", "Round an axis"], ["sphere", "Round its middle"], ["plane", "Straight on"], ["even", "All over, evenly"]]],   // 3.150.0
           ["axis", "Axis", [["x", "X"], ["y", "Y"], ["z", "Z"]], (f) => f.map !== "even"], ["fit", "", [["around", "Stretched all round"], ["own", "Its own size"]], (f) => f.map !== "even"],
           ["prof", "", [["flat", "Flat (its outline)"], ["round", "Round (a dimple / dome)"]]], ["depth", "Depth", "t"],
           ["rep", "×", "t", (f) => f.map !== "even"], ["rep2", "× rows", "t", (f) => f.map !== "even"], ["gap", "Gap %", "t", (f) => f.map !== "even"], ["count", "Count", "t", (f) => f.map === "even"], ["size", "Size", "t", (f) => f.map === "even"]],
         plane: [["dist", "Offset", "t", (f) => f.how === "offset"], ["angle", "Angle °", "t", (f) => f.how === "angle"]],   // 3.149.0: a construction plane
       };
-      const ICO = { extrude: "⬆", revolve: "↻", fillet: "◜", chamfer: "◺", shell: "▢", loft: "⧖", sweep: "➰", combine: "⊕", split: "⫽", pushface: "⬆", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", pattern: "⊞", plane: "◇", wrap: "◍", mirror: "⇋" };
+      const ICO = { extrude: "⬆", revolve: "↻", fillet: "◜", chamfer: "◺", shell: "▢", loft: "⧖", sweep: "➰", combine: "⊕", split: "⫽", pushface: "⬆", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", pattern: "⊞", plane: "◇", wrap: "◍", hole: "⊙", mirror: "⇋" };
       const scenes = () => (E.body.scenes ? E.body.scenes() : []);
       const nextName = () => { let n = 1; const used = new Set(S.layers.map((l) => l.name)); while (used.has("🧊 3D Layer " + n)) n++; return "🧊 3D Layer " + n; };
       const usesShape = (f, id) => !!f && (String(f.sketch) === String(id) || (f.sketches || []).some((x) => String(x) === String(id)) || String(f.path) === String(id)
@@ -382,7 +385,7 @@
         if (E.body.liveEnd) E.body.liveEnd(T, true);                    // 3.144.0: a live preview (a drag) ends - the commit draws it
         const b2 = clone(E.body.active(T)), f = b2.features.find((x) => x.id === fid); if (!f) { E.refresh(); return; }
         const one = withVal(b2, fid, k, v); if (!one) { E.refresh(); U3.key = ""; paint3d(); return say("🧊 " + f.name + ": the move is 0 - nothing to extrude"); }
-        if (k !== "off" && k !== "mode" && typeof v === "string") { try { const vals = B().resolveParams(b2.params || []).values; if (["dir", "axis", "edges", "face", "of", "kind", "dir2", "planeId", "map", "fit", "prof"].includes(k)) throw 0; B().expr(v, vals); } catch (e) { if (e && e.message) { E.refresh(); U3.key = ""; paint3d(); return say("🧊 " + f.name + ": " + e.message); } } }
+        if (k !== "off" && k !== "mode" && typeof v === "string") { try { const vals = B().resolveParams(b2.params || []).values; if (["dir", "axis", "edges", "face", "of", "kind", "dir2", "planeId", "map", "fit", "prof", "tip"].includes(k)) throw 0; B().expr(v, vals); } catch (e) { if (e && e.message) { E.refresh(); U3.key = ""; paint3d(); return say("🧊 " + f.name + ": " + e.message); } } }
         return E.body.commit(T, b2, "🧊 " + (one.name || f.name).toLowerCase() + " " + k).then(() => { U3.key = ""; paint3d(); });
       }
       /** 3.144.0: value k of feature fid set in body b (a combine's single tool feature for its values) -> the feature changed | null;
@@ -451,6 +454,7 @@
           btn("⬆ Extrude all (E)", "Extrude every pick: faces pushed, edges -> new faces, vertices -> new edges (then move them together)", () => Promise.resolve(extrudePick(L)).then((ids) => { const Gq = multiGq(L, ids || []); if (Gq) startGrab(Gq, lastQ || Gq.c, true, true); }), "pc3dExtPick");
           if (n("edge")) { btn("◜ Fillet edges", "Round just the picked edges (Fusion's fillet) - then drag the handle on the edge, the body follows live", () => filletPick(L, "fillet"), "pc3dFilletPick"); btn("◺ Chamfer edges", "Bevel just the picked edges - then drag the handle", () => filletPick(L, "chamfer"), "pc3dChamferPick"); }   // 3.146.0
           if (n("face")) btn("⧈ Offset (I)", "Offset the picked faces' outlines into them (an inset) - each face split, the inner one to push", () => offsetPick(L), "pc3dOffset");
+          if (n("face")) btn("⊙ Holes", "A hole where each face was clicked (one feature - Simple / Counterbore / Countersink, ⌀, Depth or Through all in the bar after)", () => addHole(L), "pc3dHole");   // 3.151.0
           btn("✕", "Pick nothing", () => { U3.pick = null; U3.sel = []; U3.key = ""; paint3d(); E.drawOverlay(); }, "pc3dPickNone");
           sep();
         } else if (pk && pk.kind === "plane") {                           // 3.149.0: a construction plane picked
@@ -458,6 +462,7 @@
           btn("✎ Sketch on plane", "Use this plane as the drawing plane: the view looks straight at it - draw a shape, pick it, then ⬆ Extrude / ↻ Revolve / ⧖ Loft / ➰ Sweep put it on the plane", () => sketchOnFace(L, pk), "pc3dSketchFace");
           btn("⊥ Look at", "Turn the view to look straight at this plane", () => lookAtFace(L, pk.bid, pk.ref.n), "pc3dLookAt");
           btn("⇋ Mirror across it", "The feature in the bar (or the whole body) mirrored across this plane - it follows the plane", () => addPattern(L, "mirror"), "pc3dMirrorPlane");
+          btn("⊙ Hole", "A hole from the plane where you clicked it, into the body along the plane's normal", () => addHole(L), "pc3dHole");   // 3.151.0
           btn("✕", "Pick nothing", () => { U3.pick = null; U3.sel = []; U3.key = ""; paint3d(); E.drawOverlay(); }, "pc3dPickNone");
           sep();
         } else if (pk) {
@@ -465,6 +470,7 @@
           btn("✥ Move (G)", "Move the picked " + what + " - the body's own corners move with it (Blender's G): X / Y / Z = one axis, Shift = fine, click = done, Esc = put back", () => { const Gq = moveGq(L); if (Gq) startGrab(Gq, lastQ || Gq.c, true, true); }, "pc3dMoveSel");
           if (pk.kind === "edge") { btn("◜ Fillet edge", "Round just this edge (Fusion's fillet; Shift+click / Alt+click for more) - then drag the handle on it, the body follows live", () => filletPick(L, "fillet"), "pc3dFilletPick"); btn("◺ Chamfer edge", "Bevel just this edge - then drag the handle on it", () => filletPick(L, "chamfer"), "pc3dChamferPick"); }   // 3.146.0
           if (pk.kind === "face") btn("T Text on face…", "Type text on this face: it turns to look at the face, the text becomes a shape (its letters' outlines) on it - then ⬆ Extrude / ◜ Fillet / ◺ Chamfer put the letters on the face (Join = raised, Cut = engraved)", () => textDialog(L, pk), "pc3dTextFace");   // 3.146.0
+          if (pk.kind === "face") btn("⊙ Hole", "A hole right where you clicked the face (Fusion's Hole): Simple / Counterbore / Countersink, ⌀, Depth or Through all, a drill point - in the bar after; drag its arrow for the depth; ⊞ Pattern it for a row", () => addHole(L), "pc3dHole");   // 3.151.0
           if (pk.kind === "face") btn("⧈ Offset (I)", "Offset the face's outline into it (an inset, Blender's I / SketchUp's Offset) - the face split, the inner one to push; Depth pushes / sinks it at once", () => offsetPick(L), "pc3dOffset");
           btn("⬆ Extrude " + what, { face: "Push / pull the picked face along its normal (a minus = a pocket)", edge: "Sweep the picked edge into a NEW FACE", vertex: "Pull the picked vertex into a NEW EDGE" }[pk.kind] + " - then drag its arrow or type the distance", () => extrudePick(L), "pc3dExtPick");
           if (pk.kind === "face") {                                        // 3.141.0
@@ -575,12 +581,13 @@
           3.142.0: which = 2 - a "Two sides" extrude's OTHER side (its Other side value, k "dist2", pointing down the extrude) */
       function arrowOf(which) {
         const L = S.w ? E.layer() : null; if (!L || !E.body.isBody || !E.body.isBody(L) || !E.body.pointOnCanvas || S.tool !== "move") return null;
-        const fn = featNow(L); if (!fn || fn.f.off || !["extrude", "pushface", "edgeface", "vertline", "offsetface", "pattern", "plane"].includes(fn.one.type)) return null;
+        const fn = featNow(L); if (!fn || fn.f.off || !["extrude", "pushface", "edgeface", "vertline", "offsetface", "pattern", "plane", "hole"].includes(fn.one.type)) return null;
+        if (fn.one.type === "hole" && (fn.one.thru || !fn.one.pts.length)) return null;   // 3.151.0: a blind hole's arrow = its Depth (at its first point, into the body)
         if (fn.one.type === "plane" && fn.one.how !== "offset") return null;   // 3.149.0: an offset plane's arrow = its Offset
         if (fn.one.type === "pattern") return patternArrow(L, fn, which);   // 3.148.0
         const { ac, f, one } = fn, two = which === 2;
         if (two && !(one.type === "extrude" && one.dir === "two")) return null;
-        const ofs = one.type === "offsetface";                             // 3.145.0: an Offset's Depth
+        const ofs = one.type === "offsetface" || one.type === "hole";      // 3.145.0: an Offset's Depth; 3.151.0: a hole's
         let d; try { d = B().expr(two ? (one.dist2 == null ? "0" : one.dist2) : ofs ? one.depth : one.dist, B().resolveParams(ac.params || []).values); } catch (e) { return null; }
         let endP, dirL;
         if (one.type === "extrude") {
@@ -588,7 +595,8 @@
           if (!sk || !sk.box) return null;
           let z; try { z = B().expr(one.z == null ? "0" : one.z, B().resolveParams(ac.params || []).values); } catch (e) { return null; }
           endP = [sk.box.w / 2, sk.box.h / 2, two ? z - d : one.dir === "sym" ? z + d / 2 : z + d]; dirL = [0, 0, two ? -1 : 1];
-        } else {                                                          // 3.139.0: a picked face / edge / vertex: on it, along its way
+        } else if (one.type === "hole") { const q = one.pts[0]; dirL = v3.unit(q.n).map((x) => -x); endP = [0, 1, 2].map((i) => q.p[i] + dirL[i] * d); }
+        else {                                                          // 3.139.0: a picked face / edge / vertex: on it, along its way
           dirL = one.type === "pushface" || one.type === "plane" || ofs ? v3.unit(one.ref.n || [0, 0, 1]) : B().dirVec(one); const p0 = one.ref.p || [0, 0, 0];
           endP = [0, 1, 2].map((i) => p0[i] + dirL[i] * d);
         }
@@ -853,7 +861,7 @@
          Pattern: 3 along X, a spacing of a quarter of the body (a feature's) - its arrow drags the spacing (live); circular:
          round Z through the body's middle. Mirror: across X through the body's middle (a feature) / its +X side (the whole
          body), or across a picked face. All values in the bar - any of them, any time. */
-      const MAKES = (f) => !!f && !f.off && (["extrude", "revolve", "loft", "sweep", "combine", "pushface", "pattern", "mirror"].includes(f.type) || (f.type === "offsetface" && String(f.depth).trim() !== "0"));
+      const MAKES = (f) => !!f && !f.off && (["extrude", "revolve", "loft", "sweep", "combine", "pushface", "pattern", "mirror", "hole"].includes(f.type) || (f.type === "offsetface" && String(f.depth).trim() !== "0"));
       function addPattern(L, type) {
         const b0 = E.body.active(L); if (!b0) return;
         if (!(b0.features || []).some((f) => MAKES(f))) return say("🧊 the body has no solid yet");
@@ -867,6 +875,19 @@
         f.name = (type === "pattern" ? "Pattern" : "Mirror") + (b2.features.filter((x) => x.type === type).length + 1);
         b2.features.push(f); U3.feat[L.id + "/" + b2.id] = f.id; if (fc) { U3.pick = null; U3.sel = []; }
         return E.body.commit(L, b2, "🧊 " + type + " " + (of ? of.name : "the body")).then(() => { U3.key = ""; paint3d(); E.drawOverlay(); say("🧊 " + f.name + " of " + (of ? of.name : "the whole body") + (type === "pattern" ? " - Count / Spacing / Rectangular · Circular in the bar, drag its arrow for the spacing" : fc && fc.kind === "plane" ? " across " + fc.name : barPl ? " across " + barPl.name : fc ? " across the picked face" : " - Across X / Y / Z or a picked face in the bar")); });
+      }
+      /* ---- 3.151.0 ⊙ HOLE (Fusion's; Tim: "go for next"): a hole at each picked face / plane spot - the canvas point clicked carried
+         along the line of sight onto that face's plane (canvasToFace), drilled along its normal. One feature for all the spots;
+         sizes from the body (⌀ 6 %, depth 2.5 × ⌀). Its tool is kept, so ⊞ Pattern / ⇋ Mirror of a hole make more holes. */
+      function addHole(L) {
+        const b0 = E.body.active(L); if (!b0) return; if (!(b0.features || []).some((f) => MAKES(f))) return say("⊙ the body has no solid yet");
+        const picks = allPicks(L).filter((k) => (k.kind === "face" || k.kind === "plane") && k.bid === b0.id);
+        if (!picks.length) return say("⊙ Hole: pick the face (or a plane) where it goes - Pick ▾ Face, click the spot (Shift+click other faces for more; ⊞ Pattern a hole for a row)");
+        const pts = picks.map((pk) => { let q = null; try { q = pk.at ? canvasToFace(L, b0, pk.at, pk.ref.p, pk.ref.n) : null; } catch (e) { q = null; } return { p: (q || pk.ref.p).map((x) => Math.round(x * 1e4) / 1e4), n: pk.ref.n.slice() }; });
+        const dia = r2(sizeOfBody(L, b0) * 0.06), b2 = clone(b0);
+        const f = B().normFeature({ type: "hole", pts, dia: String(dia), depth: String(r2(dia * 2.5)), cbDia: String(r2(dia * 1.8)), cbDepth: String(r2(dia * 0.6)), csDia: String(r2(dia * 2)), csAngle: "90" });
+        f.name = "Hole" + (b2.features.filter((x) => x.type === "hole").length + 1); b2.features.push(f); U3.feat[L.id + "/" + b2.id] = f.id; U3.pick = null; U3.sel = [];
+        return E.body.commit(L, b2, "🧊 hole" + (pts.length > 1 ? "s" : "")).then(() => { U3.key = ""; paint3d(); E.drawOverlay(); say("⊙ " + f.name + (pts.length > 1 ? " (" + pts.length + " holes)" : "") + " - Simple / Counterbore / Countersink, ⌀, Depth or Through all in the bar; drag its arrow for the depth; ⊞ Pattern it for more"); });
       }
       /* ---- 3.150.0 ◍ WRAP (Tim: "can we add a shrink wrap (a layer with a pattern that can be wrapped around a body and extruded
          along each individual part in the patterns normal?) like if we want a golfball or a knurled handle or a textured surface"):
@@ -972,7 +993,7 @@
         const tol = 6 / (S.zoom || 1); let border = null, inside = null;
         for (const b of L.smart.scene3d.bodies) { if (b.hidden) continue; for (const P of planesOf(L, b)) {
           let dm = Infinity; for (let i = 0; i < 4; i++) dm = Math.min(dm, segD(q, P.C[i], P.C[(i + 1) % 4]).d);
-          const pk = () => ({ L: L.id, bid: b.id, kind: "plane", fid: P.fid, name: P.f.name, ref: { p: P.c3, n: P.n } });
+          const pk = () => ({ L: L.id, bid: b.id, kind: "plane", fid: P.fid, name: P.f.name, ref: { p: P.c3, n: P.n }, at: [q[0], q[1]] });
           if (dm < tol) { if (!border || dm < border.d) border = { d: dm, pk: pk() }; } else if (!inside && (bary(q, P.C[0], P.C[1], P.C[2]) || bary(q, P.C[0], P.C[2], P.C[3]))) inside = pk();
         } }
         return { border: border && border.pk, inside };
@@ -1180,7 +1201,7 @@
           let n = [0, 1, 2].map((i) => Nn[3 * ids[0] + i] + Nn[3 * ids[1] + i] + Nn[3 * ids[2] + i]);
           if (!(Math.hypot(...n) > 1e-9)) { const A = ids.map((j) => [Vv[3 * j], Vv[3 * j + 1], Vv[3 * j + 2]]), u = [A[1][0] - A[0][0], A[1][1] - A[0][1], A[1][2] - A[0][2]], v = [A[2][0] - A[0][0], A[2][1] - A[0][1], A[2][2] - A[0][2]]; n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; }
           const grp = (m.faceGroups || []).find((g) => t >= g[0] && t < g[0] + g[1]);
-          return { L: L.id, bid: face.b.id, kind: "face", ref: { p: r6(p), n: unit(n) }, g: grp ? grp[2] : null, gr: grp ? [grp[0], grp[1]] : [t, 3] };
+          return { L: L.id, bid: face.b.id, kind: "face", ref: { p: r6(p), n: unit(n) }, g: grp ? grp[2] : null, gr: grp ? [grp[0], grp[1]] : [t, 3], at: [q[0], q[1]] };   // 3.151.0: at = the canvas spot clicked (a hole goes there)
         }
         return null;
       }
@@ -1402,7 +1423,7 @@
         g.beginPath(); for (let t = U3.plane.gr[0]; t < U3.plane.gr[0] + U3.plane.gr[1] && t + 2 < T.length; t += 3) { const a = P[T[t]], c = P[T[t + 1]], d = P[T[t + 2]]; g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); } g.fill(); g.restore();
       });
       E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, wants: (e) => { try { return wants(E.pos(e), S.zoom || 1); } catch (er) { return false; } }, quick, addFeat, setVal, withVal, grab: grabOf, grabbing: () => !!(man && man.Gr), grabState: () => (man && man.Gr ? { cur: man.cur.slice(), axis: man.axis, modal: man.modal } : null), nav3d, bodyUsing, state: U3, arrow: arrowOf, arrows, arc: arcOf, size: sizeOf, hover: () => U3.hover, dragging: () => !!man, pickAt, extrudePick, filletPick, textOnFace, editText, addPattern, textPath: (L) => textPath(L),
-        onFace: () => !!planeNow(), toFace, addPlane, planesOf, planePick, wrapOnto, addTexture, wrapAuto, lookView, lookAtFace, sketchOnFace, faceSteps };
+        onFace: () => !!planeNow(), toFace, addPlane, planesOf, planePick, wrapOnto, addTexture, wrapAuto, addHole, lookView, lookAtFace, sketchOnFace, faceSteps };
     }
   }
 

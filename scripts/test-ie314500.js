@@ -40,7 +40,7 @@ const done = () => { console.log("\nRESULT: " + pass + " passed, " + fail + " fa
   const tri = O.triangulate([[0, 0], [10, 0], [10, 10], [0, 10]], [[[3, 3], [7, 3], [7, 7], [3, 7]]]);
   const ar = (t, P) => Math.abs((P[t[1]][0] - P[t[0]][0]) * (P[t[2]][1] - P[t[0]][1]) - (P[t[1]][1] - P[t[0]][1]) * (P[t[2]][0] - P[t[0]][0])) / 2, PP = [[0, 0], [10, 0], [10, 10], [0, 10], [3, 3], [7, 3], [7, 7], [3, 7]];
   check("triangulate: a 10 × 10 square with a 4 × 4 hole = triangles covering 84", Math.abs(tri.reduce((s, t) => s + ar(t, PP), 0) - 84) < 1e-9, tri);
-  check("a Blender engine hands vmove / offsetface to OpenCascade", /"vertline", "vmove", "offsetface"(, "pattern", "mirror")?(, "wrap")?\]\.includes\(o\.op\)\)\) e = "occ"/.test(BD));
+  check("a Blender engine hands vmove / offsetface to OpenCascade", /"vertline", "vmove", "offsetface"(, "pattern", "mirror")?(, "wrap")?(, "hole")?\]\.includes\(o\.op\)\)\) e = "occ"/.test(BD));
 
   check("picks: Shift+click adds / takes out, Alt+click an edge = its loop, Ctrl+Alt = its ring (Vertex mode: their corners); modifier presses taken at the document's capture phase (the editor's own Shift / Ctrl clicks are higher up)",
     /const allPicks = \(L\) =>/.test(BS) && /function loopOf\(T, e0, faceZ\)/.test(BS) && /function ringOf\(T, e0\)/.test(BS) && /loopPicks\(L, eh, e\.ctrlKey \|\| e\.metaKey, U3\.mode === "vertex"\)/.test(BS)
