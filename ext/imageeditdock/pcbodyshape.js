@@ -310,7 +310,7 @@
       root.addEventListener("resize", place);
       const box = row.querySelector("#pc3dBar"), B = () => BD();
       const SOLIDS = ["extrude", "revolve", "loft", "sweep"];
-      U3.mode = store.get("bar3d.pick", "body"); U3.pick = null; U3.sel = [];   // 3.145.0: U3.sel = more picks (Shift / Alt loop / Ctrl+Alt ring)      // 3.139.0: what a click picks on a body - body | face | edge | vertex | any
+      U3.mode = store.get("bar3d.pick", "body"); U3.pick = null; U3.sel = []; U3.holeAdd = store.get("bar3d.holeAdd", true) !== false;   // 3.152.0   // 3.145.0: U3.sel = more picks (Shift / Alt loop / Ctrl+Alt ring)      // 3.139.0: what a click picks on a body - body | face | edge | vertex | any
       const EDGES = [["all", "All"], ["top", "Top"], ["bottom", "Bottom"], ["vertical", "Vertical"], ["horizontal", "Horizontal"]];
       const AX6 = [["x", "X"], ["y", "Y"], ["z", "Z"], ["-x", "−X"], ["-y", "−Y"], ["-z", "−Z"]];   // 3.148.0
       const DIRS = [["out", "Out (away from the body)"], ["x", "+X"], ["y", "+Y"], ["z", "+Z"], ["-x", "−X"], ["-y", "−Y"], ["-z", "−Z"], ["free", "Free (moved - drag its ring / G)"]];
@@ -530,6 +530,11 @@
             tf("Size", "pc3dTextSize", TL.text.size, "44px", (v) => { const n = parseFloat(v); if (n > 0) editText(TL, { size: n }); }, "The text's size (px on the canvas)");
           }
           const w = doc.createElement("label"), on = doc.createElement("input"); on.type = "checkbox"; on.checked = !f.off; on.id = "pc3dOn"; w.title = "On / suppressed (kept, left out)"; on.onchange = () => setVal(L, f.id, "off", on.checked); w.appendChild(on); w.appendChild(doc.createTextNode("on")); box.appendChild(w);
+          if (f.type === "hole") {                                         // 3.152.0: more holes by clicking (any Pick mode), Alt+click one = out
+            const w = doc.createElement("label"), c = doc.createElement("input"); c.type = "checkbox"; c.checked = !!U3.holeAdd; c.id = "pc3dHoleAdd";
+            w.title = "On: a click on a face of the body adds another hole there; Alt+click a hole (its rim or middle) takes it out"; c.onchange = () => { U3.holeAdd = c.checked; store.set("bar3d.holeAdd", c.checked); U3.key = ""; paint3d(); E.drawOverlay(); };
+            w.appendChild(c); w.appendChild(doc.createTextNode("＋ click = a hole (" + (one.pts || []).length + ")")); box.appendChild(w);
+          }
           if (f.type === "plane") { const pp = planePick(L, ac, f.id); if (pp) { btn("✎ Sketch on plane", "Use this plane as the drawing plane: the view looks straight at it - draw a shape, pick it, ⬆ Extrude / ↻ Revolve … put it on the plane", () => sketchOnFace(L, pp), "pc3dSketchPlane"); btn("⊥", "Look straight at the plane", () => lookAtFace(L, ac.id, pp.ref.n), "pc3dLookPlane"); } }   // 3.149.0
           btn("✎", "Its full dialog", () => E.body.editFeature && E.body.editFeature(L, f));
         }
@@ -876,6 +881,57 @@
         b2.features.push(f); U3.feat[L.id + "/" + b2.id] = f.id; if (fc) { U3.pick = null; U3.sel = []; }
         return E.body.commit(L, b2, "🧊 " + type + " " + (of ? of.name : "the body")).then(() => { U3.key = ""; paint3d(); E.drawOverlay(); say("🧊 " + f.name + " of " + (of ? of.name : "the whole body") + (type === "pattern" ? " - Count / Spacing / Rectangular · Circular in the bar, drag its arrow for the spacing" : fc && fc.kind === "plane" ? " across " + fc.name : barPl ? " across " + barPl.name : fc ? " across the picked face" : " - Across X / Y / Z or a picked face in the bar")); });
       }
+      /* ---- 3.152.0 (Tim: "allow user to put several holes on a face, click will add a new hole alt+click on the hole or hole center
+         will remove the hole"): while a Hole is the bar's feature (and ＋ click = a hole is on), a click on a face / plane of its
+         body adds a spot to it (one undo step); Alt+click on a hole's rim or middle takes that spot out (the last one = the Hole
+         feature goes). The holes are marked on the canvas (their rims, a cross in the middle) while it is so. */
+      function holeNow(L) { if (!U3.holeAdd || !L || !L.smart || !L.smart.scene3d) return null; const fn = featNow(L); return fn && fn.f.type === "hole" && !fn.f.off ? fn : null; }
+      /** the holes of hole feature f on the canvas: [{c (middle), ring [canvas points], rad (px)}] */
+      function holeMarks(L, ac, f) {
+        let r = 3; try { r = B().expr(f.dia, B().resolveParams(ac.params || []).values) / 2; } catch (e) { /* the ⌀ is a sum that does not work - a small mark */ }
+        const xf = PB().itemXf(ac), toC = (p) => E.body.pointOnCanvas(L, xf(p[0], p[1], p[2]));
+        return (f.pts || []).map((q) => {
+          const n = v3.unit(q.n), X = v3.unit(v3.cross(n, Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])), Y = v3.cross(n, X), c = toC(q.p), ring = [];
+          for (let k = 0; k <= 24; k++) { const a = (k / 24) * 2 * Math.PI; ring.push(toC(v3.add(q.p, v3.add(v3.mul(X, r * Math.cos(a)), v3.mul(Y, r * Math.sin(a)))))); }
+          return { c, ring, rad: Math.max(...ring.map((pt) => Math.hypot(pt[0] - c[0], pt[1] - c[1]))) };
+        });
+      }
+      /** the hole under canvas point q (inside its rim, or within 8 px of its middle) -> its index | −1 */
+      function holeAt(L, fn, q) {
+        const z = S.zoom || 1; let best = -1, bd = Infinity;
+        holeMarks(L, fn.ac, fn.f).forEach((m, i) => { const d = Math.hypot(q[0] - m.c[0], q[1] - m.c[1]); if (d <= Math.max(m.rad, 8 / z) && d < bd) { bd = d; best = i; } });
+        return best;
+      }
+      function setHolePts(L, fid, pts, label, msg) {
+        const b2 = clone(E.body.active(L)), f = b2.features.find((x) => x.id === fid); if (!f) return;
+        if (pts.length) f.pts = pts; else b2.features = b2.features.filter((x) => x !== f);
+        return E.body.commit(L, b2, label).then(() => { U3.key = ""; paint3d(); E.drawOverlay(); say(msg); });
+      }
+      function holePress(e) {
+        const L = S.w ? E.layer() : null, fn = holeNow(L); if (!fn) return false;
+        if (E.body.busy && E.body.busy()) return false;
+        const q = E.pos(e), at = holeAt(L, fn, q), f = fn.f;
+        if (e.altKey) {
+          if (at < 0) return false; e.stopImmediatePropagation(); e.preventDefault();
+          const pts = f.pts.filter((_, i) => i !== at);
+          setHolePts(L, f.id, pts, "🧊 take a hole out", pts.length ? "⊙ " + f.name + ": that hole is out (" + pts.length + " left) - Ctrl+Z puts it back" : "⊙ " + f.name + ": its last hole is out - the feature is gone (Ctrl+Z puts it back)");
+          return true;
+        }
+        if (e.shiftKey || e.ctrlKey || e.metaKey) return false;
+        const hit = pickAt(L, q, "face"); if (!hit || hit.bid !== fn.ac.id) return false;
+        e.stopImmediatePropagation(); e.preventDefault();
+        if (at >= 0) { say("⊙ there is a hole there already - Alt+click it to take it out"); return true; }
+        let p3 = null; try { p3 = canvasToFace(L, fn.ac, q, hit.ref.p, hit.ref.n); } catch (er) { p3 = null; }
+        const pts = f.pts.concat([{ p: (p3 || hit.ref.p).map((x) => Math.round(x * 1e4) / 1e4), n: hit.ref.n.slice() }]);
+        setHolePts(L, f.id, pts, "🧊 another hole", "⊙ " + f.name + ": " + pts.length + " holes - click a face for another, Alt+click one to take it out");
+        return true;
+      }
+      E.overlayHooks.push((g, px) => {                                    // the holes of the Hole in the bar: rims + a cross, orange
+        const L = S.w ? E.layer() : null, fn = holeNow(L); if (!fn || man || !PB().itemXf) return;
+        const p = px || 1 / (S.zoom || 1); g.save(); g.strokeStyle = "rgba(245,158,44,.95)"; g.lineWidth = 1.5 * p;
+        for (const m of holeMarks(L, fn.ac, fn.f)) { g.beginPath(); m.ring.forEach((pt, k) => (k ? g.lineTo(pt[0], pt[1]) : g.moveTo(pt[0], pt[1]))); g.stroke(); const s = 4 * p; g.beginPath(); g.moveTo(m.c[0] - s, m.c[1]); g.lineTo(m.c[0] + s, m.c[1]); g.moveTo(m.c[0], m.c[1] - s); g.lineTo(m.c[0], m.c[1] + s); g.stroke(); }
+        g.restore();
+      });
       /* ---- 3.151.0 ⊙ HOLE (Fusion's; Tim: "go for next"): a hole at each picked face / plane spot - the canvas point clicked carried
          along the line of sight onto that face's plane (canvasToFace), drilled along its normal. One feature for all the spots;
          sizes from the body (⌀ 6 %, depth 2.5 × ⌀). Its tool is kept, so ⊞ Pattern / ⇋ Mirror of a hole make more holes. */
@@ -887,7 +943,7 @@
         const dia = r2(sizeOfBody(L, b0) * 0.06), b2 = clone(b0);
         const f = B().normFeature({ type: "hole", pts, dia: String(dia), depth: String(r2(dia * 2.5)), cbDia: String(r2(dia * 1.8)), cbDepth: String(r2(dia * 0.6)), csDia: String(r2(dia * 2)), csAngle: "90" });
         f.name = "Hole" + (b2.features.filter((x) => x.type === "hole").length + 1); b2.features.push(f); U3.feat[L.id + "/" + b2.id] = f.id; U3.pick = null; U3.sel = [];
-        return E.body.commit(L, b2, "🧊 hole" + (pts.length > 1 ? "s" : "")).then(() => { U3.key = ""; paint3d(); E.drawOverlay(); say("⊙ " + f.name + (pts.length > 1 ? " (" + pts.length + " holes)" : "") + " - Simple / Counterbore / Countersink, ⌀, Depth or Through all in the bar; drag its arrow for the depth; ⊞ Pattern it for more"); });
+        return E.body.commit(L, b2, "🧊 hole" + (pts.length > 1 ? "s" : "")).then(() => { U3.key = ""; paint3d(); E.drawOverlay(); say("⊙ " + f.name + (pts.length > 1 ? " (" + pts.length + " holes)" : "") + " - click the face again for more holes (Alt+click one = out); Simple / Counterbore / Countersink, ⌀, Depth or Through all in the bar; drag its arrow for the depth"); });
       }
       /* ---- 3.150.0 ◍ WRAP (Tim: "can we add a shrink wrap (a layer with a pattern that can be wrapped around a body and extruded
          along each individual part in the patterns normal?) like if we want a golfball or a knurled handle or a textured surface"):
@@ -1295,6 +1351,7 @@
       E.stage.addEventListener("pointerdown", (e) => { if (!modsOf(e)) pickPress(e); }, true);
       doc.addEventListener("pointerdown", (e) => { if (modsOf(e) && (e.target === E.stage || E.stage.contains(e.target))) pickPress(e); }, true);
       function pickPress(e) {
+        if (e.button === 0 && !man && S.tool === "move" && E.pos && holePress(e)) return;   // 3.152.0: a Hole in the bar - click adds one, Alt+click takes one out
         if (e.button !== 0 || man || U3.mode === "body" || S.tool !== "move" || !E.pos) return;
         const L = S.w ? E.layer() : null; if (!L || !L.smart || !L.smart.scene3d) return;
         const q = E.pos(e), hit = pickAt(L, q), add = e.shiftKey;
@@ -1423,7 +1480,7 @@
         g.beginPath(); for (let t = U3.plane.gr[0]; t < U3.plane.gr[0] + U3.plane.gr[1] && t + 2 < T.length; t += 3) { const a = P[T[t]], c = P[T[t + 1]], d = P[T[t + 2]]; g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); } g.fill(); g.restore();
       });
       E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, wants: (e) => { try { return wants(E.pos(e), S.zoom || 1); } catch (er) { return false; } }, quick, addFeat, setVal, withVal, grab: grabOf, grabbing: () => !!(man && man.Gr), grabState: () => (man && man.Gr ? { cur: man.cur.slice(), axis: man.axis, modal: man.modal } : null), nav3d, bodyUsing, state: U3, arrow: arrowOf, arrows, arc: arcOf, size: sizeOf, hover: () => U3.hover, dragging: () => !!man, pickAt, extrudePick, filletPick, textOnFace, editText, addPattern, textPath: (L) => textPath(L),
-        onFace: () => !!planeNow(), toFace, addPlane, planesOf, planePick, wrapOnto, addTexture, wrapAuto, addHole, lookView, lookAtFace, sketchOnFace, faceSteps };
+        onFace: () => !!planeNow(), toFace, addPlane, planesOf, planePick, wrapOnto, addTexture, wrapAuto, addHole, holeAt: (e) => { const L = E.layer(), fn = holeNow(L); return fn ? holeAt(L, fn, E.pos(e)) : -1; }, lookView, lookAtFace, sketchOnFace, faceSteps };
     }
   }
 

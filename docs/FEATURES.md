@@ -1254,6 +1254,7 @@ A layered picture editor with selections, retouching, smart objects, type, vecto
 - **3D construction planes** — ◇ Plane from the picks: offset from a face (its arrow drags it), midway between two faces, at an angle hinged on an edge, or through three vertices; pick it on the canvas to sketch on it or mirror across it - a mirror follows the plane. *Where:* Image editor - a 3D layer, the 3D bar (3.149.0)
 - **Wrap a pattern round a body (textures)** — ◍ Texture puts dimples (a golf ball), a knurl or bumps all over a body; ◍ Wrap onto body wraps your own shape or text layer round it (round an axis, round its middle, straight on or all over evenly; flat or round pieces pressed in or raised along the surface) - the layer stays editable and the body follows. Circles and round corners now become true circles / arcs in 3D. *Where:* Image editor - a 3D layer or a shape / text layer picked, the 3D bar (3.150.0)
 - **3D holes** — ⊙ Hole at the spot clicked on a face (or a plane; Shift for several in one feature): Simple / Counterbore / Countersink, ⌀, a depth (its arrow drags it) or Through all, a flat bottom or a 118° drill point - pattern or mirror it for more. *Where:* Image editor - a 3D layer, a face picked, the 3D bar (3.151.0)
+- **More holes by clicking** — with a Hole in the 3D bar, a click on a face adds another hole right there (one feature, the same sizes), Alt+click a hole takes it out; the holes are marked on the canvas. *Where:* Image editor - a 3D layer, a Hole in the 3D bar (3.152.0)
 
 ### Actions and automation
 

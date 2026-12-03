@@ -11215,6 +11215,15 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
 - More holes in a row or round a circle: pick the hole in the bar and **⊞ Pattern** it (or **⇋ Mirror** it) - a hole is a
   feature with material of its own (what it takes away), so its copies are holes too.
 
+### 🧊 More holes by clicking (3.152.0)
+
+- With a **Hole** showing in the 3D bar, **click** anywhere on a face of the body (or a plane) to add another hole there - all
+  in the same Hole feature, so they share ⌀ / Depth / Counterbore …. Clicking on a hole that is already there adds none.
+- **Alt+click** a hole (inside its rim, or on its middle) to take it out. Taking out the last one removes the Hole feature.
+  Each add / remove is one undo step.
+- While it works this way the holes are marked on the canvas (an orange rim and a cross). The bar shows **＋ click = a hole (N)**
+  - untick it to have clicks pick faces again (it stays as you left it).
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved
