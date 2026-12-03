@@ -71,3 +71,21 @@ bitGen shows Unreal's error - please send that back so it can be fixed.
     it is not the window in front - the live view and stills slow down with it).
   - The Unreal Editor must be running with the project open (the bridge lives inside it). It does not have to be in
     front or on screen: minimize it, or keep it behind bitGen.
+
+1.6.0 (bitGen Studio 3.154.0) - THE CHAT'S LLM IN UNREAL
+  With 🎮 on in the Prompt docker, the chat's LLM can work in the open editor through these commands (each change is one
+  undo step - Ctrl+Z in Unreal takes it back):
+    assets / actors        what is in the project / the open level (the LLM looks before it changes anything)
+    spawn                  put a Static Mesh or a Blueprint in the level (optionally with physics)
+    make_blueprint         a Blueprint class with components (meshes, lights, collision shapes, a camera ...) and variables,
+                           compiled and saved under /Game/bitGen/Blueprints. Python cannot wire a Blueprint's node graph -
+                           the 💻 Code docker draws the graph and copies Unreal's node text: open the graph, click in it, Ctrl+V.
+    set_physics            Simulate Physics, mass, gravity, damping; friction / bounciness make a Physical Material
+                           (/Game/bitGen/Physics)
+    add_constraint         a Physics Constraint Actor joining two actors (hinge / ball / fixed / slider)
+    soft_body              a Chaos Flesh deformable solid - turn the Chaos Flesh plugin on first (Edit > Plugins). Making
+                           its Flesh asset (a tetrahedral mesh from a Dataflow) is done in Unreal.
+    exec_python            Unreal Python the LLM wrote - bitGen shows it to you first and runs it only after you say yes
+                           (or the 💻 Code docker's ▶ Run in Unreal, which you click yourself)
+  The Blueprint / physics / soft body calls were written from Unreal 5.8's Python documentation and tested against bitGen's
+  stand-in, not a real editor - if one fails, the Output Log line starting "[bitGen Bridge]" says why.

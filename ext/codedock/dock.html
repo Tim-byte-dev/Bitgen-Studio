@@ -1,0 +1,37 @@
+    <div class="bdock" id="codedock" style="height:var(--cdh, 340px);resize:vertical;overflow:hidden">
+      <div class="bhead" data-collapse="codedock">▾ 💻 Code<button class="maxbtn" data-max="codedock" type="button" title="Maximize" aria-label="Maximize" style="margin-left:auto">⛶</button></div>
+      <div class="bbody" id="cdBody" style="display:flex;flex-direction:column;gap:4px;min-height:0;padding:4px">
+        <!-- 3.154.0 (Tim: "can you add a collapsible docker to prompt chat for code. i would like the llm to be able to write apps, and show
+             blueprints for unreal engine"): every fenced block of the chat's replies is a file here (codedock.js, window.H3CodeDock) -
+             📋 copy, 💾 save into the 🧰 folder, ▶ a web app run live (a sandboxed frame), ▶ Unreal Python run in the editor (the
+             bitGen Bridge), a ```blueprint graph drawn + 🧩 Unreal's paste text (cdblueprint.js). The prompt docker's 💻 tells the LLM
+             to write code this way; 🎮 lets it work in Unreal. -->
+        <style>
+          #codedock .cdbar { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; font-size: 12px; }
+          #codedock .cdbar button { padding: 2px 8px; }
+          #codedock .cdtab { padding: 1px 8px; border-radius: 10px; }
+          #codedock .cdtab.on { border-color: var(--tiger, #f5a623); color: var(--tiger, #f5a623); }
+          #codedock .cdview { flex: 1; min-height: 0; overflow: auto; background: #151515; border: 1px solid var(--line, #333); border-radius: 4px; }
+          #codedock pre.cdcode { margin: 0; padding: 6px 8px; font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre; tab-size: 2; color: #ddd; }
+          #codedock pre.cdcode .ln { color: #666; user-select: none; display: inline-block; width: 3.2em; }
+          #codedock iframe.cdframe { width: 100%; height: 100%; border: 0; background: #fff; }
+          #codedock .cdout { font: 11px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; max-height: 90px; overflow: auto; padding: 3px 6px; border-radius: 4px; background: rgba(255,255,255,.05); }
+          #codedock .cdout:empty { display: none; }
+          #codedock .cdempty { padding: 14px; opacity: .7; font-size: 12px; line-height: 1.5; }
+        </style>
+        <div class="cdbar">
+          <select id="cdAnswers" title="Answers with code, newest first" style="max-width:240px"></select>
+          <span id="cdTabs" style="display:flex;flex-wrap:wrap;gap:3px"></span>
+          <span style="flex:1"></span>
+          <button class="ghost" id="cdShowCode" type="button" title="Show the file's code">⌨ Code</button>
+          <button class="ghost" id="cdPreview" type="button" title="Run the web app here (index.html with its style / script files put in) - in a sandboxed frame">▶ Preview</button>
+          <button class="ghost" id="cdRunUe" type="button" title="Run this Unreal Python in the open Unreal Editor (the bitGen Bridge 1.6.0+) - one Ctrl+Z in Unreal undoes it">▶ Run in Unreal</button>
+          <button class="ghost" id="cdCopyT3d" type="button" title="Copy the graph as Unreal's node text - open the Blueprint's graph in Unreal and press Ctrl+V">🧩 Copy for Unreal</button>
+          <button class="ghost" id="cdCopy" type="button" title="Copy the file's text">📋</button>
+          <button class="ghost" id="cdSave" type="button" title="Save all the files of this answer into the 🧰 folder (asks for a folder name inside it; changed files are backed up first)">💾 Save…</button>
+          <button class="ghost" id="cdClear" type="button" title="Forget the code shown here (the chat keeps it)">🗑</button>
+        </div>
+        <div class="cdview" id="cdView"><div class="cdempty">Code the chat writes shows here - each fenced block is a file. Turn on 💻 in the Prompt docker so the LLM writes apps as files (they run here with ▶ Preview); 🎮 lets it work in Unreal Engine 5.8 and draw Blueprint graphs.</div></div>
+        <div class="cdout" id="cdOut"></div>
+      </div>
+    </div>

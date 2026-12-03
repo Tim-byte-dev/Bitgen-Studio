@@ -25,6 +25,16 @@
 #                             opened at that time, seen through its camera cut (the timeline's sequence clips)
 #   keep_fast {on}            (1.5.0) the editor keeps full speed when it is not the window in front (Editor
 #                             Preferences > General > Performance > "Use Less CPU when in Background" off) -> {was}
+#   (1.6.0, bitGen 3.154.0 - the chat's LLM in Unreal: lib/ueAgentTools.js; each change is one editor undo step)
+#   assets {kind, query, limit}   meshes | skeletal | blueprints | materials | flesh | sounds | all -> items [{path, name, cls}]
+#   actors {query, limit}     the open level's actors -> [{label, cls, loc}]
+#   spawn {asset, label, loc, rot, scale, physics?}   a Static Mesh / Blueprint (/ any placeable asset) put in the level
+#   make_blueprint {name, folder, parent, components, variables, spawn?}   a Blueprint class: components added (Subobject
+#                             Data Subsystem), member variables, compiled + saved; its node graph is NOT wired (Python cannot)
+#   set_physics {actor, simulate, mass, gravity, linear_damping, angular_damping, friction, restitution}
+#   add_constraint {a, b, kind hinge|ball|fixed|slider, axis, limit, loc?}   a Physics Constraint Actor joining two actors
+#   soft_body {asset, label, loc, rot}   a Chaos Flesh deformable solid (the Chaos Flesh plugin must be on)
+#   exec_python {code}        Unreal Python the user said yes to (bitGen shows it first) -> {output (print), result}
 # A still / render may carry a LENS (2.475.0): {focal, sensor, fstop, focus, exposure} - depth of field + exposure.
 # ... and a RIG (2.476.0): {lights: [{type point|spot|rect|directional|sky, loc, rot, color, temperature, intensity, radius,
 #     source, inner, outer, width, height, volumetric, shadows, on}], fog: {on, density, falloff, color, start, volumetric,
@@ -44,7 +54,7 @@ import re
 
 import unreal
 
-VERSION = "1.5.0"
+VERSION = "1.6.0"
 PORT = int(os.environ.get("BITGEN_UE_PORT", "30020"))
 _jobs = {}
 _queue = []
@@ -754,9 +764,321 @@ def cmd_keep_fast(a):
     return {"was_throttled": was, "throttled": bool(perf.get_editor_property("throttle_cpu_when_not_foreground"))}
 
 
+# ---------------------------------------------------------------- 1.6.0: the chat's LLM in Unreal (bitGen 3.154.0)
+_ASSET_KINDS = {"meshes": [("/Script/Engine", "StaticMesh")], "skeletal": [("/Script/Engine", "SkeletalMesh")],
+                "blueprints": [("/Script/Engine", "Blueprint")], "materials": [("/Script/Engine", "Material"), ("/Script/Engine", "MaterialInstanceConstant")],
+                "flesh": [("/Script/ChaosFleshEngine", "FleshAsset")], "sounds": [("/Script/Engine", "SoundWave"), ("/Script/Engine", "SoundCue")]}
+
+
+def cmd_assets(a):
+    kind = a.get("kind") or "meshes"
+    q = (a.get("query") or "").lower()
+    limit = max(1, min(300, int(a.get("limit") or 80)))
+    pairs = [p for k in _ASSET_KINDS for p in _ASSET_KINDS[k]] if kind == "all" else _ASSET_KINDS.get(kind, [])
+    out = []
+    for module, cls in pairs:
+        try:
+            for it in _assets_of(module, cls):
+                if not q or q in it["name"].lower() or q in it["path"].lower():
+                    it["cls"] = cls
+                    out.append(it)
+        except Exception as e:                       # a plugin's class that is not there (Chaos Flesh off)
+            log("assets %s: %s" % (cls, e))
+    return {"kind": kind, "items": out[:limit], "more": len(out) > limit}
+
+
+def _actors():
+    return _subsys(unreal.EditorActorSubsystem).get_all_level_actors()
+
+
+def _actor(lbl):
+    for act in _actors():
+        if act.get_actor_label() == lbl:
+            return act
+    low = (lbl or "").lower()
+    for act in _actors():
+        if act.get_actor_label().lower() == low:
+            return act
+    raise ValueError("no actor labelled %s in the open level (the actors command lists them)" % lbl)
+
+
+def cmd_actors(a):
+    q = (a.get("query") or "").lower()
+    limit = max(1, min(300, int(a.get("limit") or 120)))
+    out = []
+    for act in _actors():
+        lbl = act.get_actor_label()
+        if q and q not in lbl.lower():
+            continue
+        out.append({"label": lbl, "cls": act.get_class().get_name(), "loc": _vec(act.get_actor_location())})
+    return {"items": out[:limit], "more": len(out) > limit}
+
+
+def _phys_material(friction, restitution):
+    name = "PM_bitGen_f%s_r%s" % (str(friction).replace(".", "_"), str(restitution).replace(".", "_"))
+    path = "/Game/bitGen/Physics/" + name
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        return unreal.load_asset(path)
+    pm = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, "/Game/bitGen/Physics", unreal.PhysicalMaterial, unreal.PhysicalMaterialFactoryNew())
+    pm.set_editor_property("friction", float(friction))
+    pm.set_editor_property("restitution", float(restitution))
+    unreal.EditorAssetLibrary.save_asset(path)
+    return pm
+
+
+def _phys_comp(c, p, notes):
+    """the physics settings on one primitive component (a level actor's or a Blueprint's template)"""
+    if p.get("simulate") is not None:
+        try:
+            c.set_mobility(unreal.ComponentMobility.MOVABLE)
+        except Exception:
+            pass
+    try:
+        bi = c.get_editor_property("body_instance")
+        if p.get("simulate") is not None:
+            bi.set_editor_property("simulate_physics", bool(p["simulate"]))
+        if p.get("mass") is not None:
+            bi.set_editor_property("override_mass", True)
+            bi.set_editor_property("mass_in_kg_override", float(p["mass"]))
+        if p.get("gravity") is not None:
+            bi.set_editor_property("enable_gravity", bool(p["gravity"]))
+        for k in ("linear_damping", "angular_damping"):
+            if p.get(k) is not None:
+                bi.set_editor_property(k, float(p[k]))
+        c.set_editor_property("body_instance", bi)
+    except Exception as e:
+        notes.append("physics on %s: %s" % (c.get_name(), e))
+    if p.get("friction") is not None or p.get("restitution") is not None:
+        try:
+            c.set_phys_material_override(_phys_material(p.get("friction", 0.7), p.get("restitution", 0.3)))
+        except Exception as e:
+            notes.append("physical material: %s" % e)
+
+
+def _phys_actor(act, p, notes):
+    comps = act.get_components_by_class(unreal.PrimitiveComponent)
+    if not comps:
+        notes.append("%s has no part that can have physics" % act.get_actor_label())
+    for c in comps:
+        _phys_comp(c, p, notes)
+    return len(comps)
+
+
+def cmd_spawn(a):
+    path = a.get("asset") or ""
+    asset = unreal.load_asset(path)
+    if asset is None:
+        raise ValueError("no asset at %s (the assets command lists them)" % path)
+    sub = _subsys(unreal.EditorActorSubsystem)
+    notes = []
+    with unreal.ScopedEditorTransaction("bitGen: place " + path.split("/")[-1]):
+        if isinstance(asset, unreal.Blueprint):
+            act = sub.spawn_actor_from_class(asset.generated_class(), _V(a.get("loc")), _R(a.get("rot")))
+        else:
+            act = sub.spawn_actor_from_object(asset, _V(a.get("loc")), _R(a.get("rot")))
+        if act is None:
+            raise RuntimeError("Unreal could not place %s" % path)
+        if a.get("label"):
+            act.set_actor_label(a["label"])
+        act.set_actor_scale3d(_V(a.get("scale") or [1, 1, 1]))
+        if a.get("physics"):
+            _phys_actor(act, a["physics"], notes)
+    sub.set_selected_level_actors([act])
+    return {"label": act.get_actor_label(), "cls": act.get_class().get_name(), "loc": _vec(act.get_actor_location()), "notes": notes}
+
+
+_COMP_CLASSES = {"StaticMesh": "StaticMeshComponent", "SkeletalMesh": "SkeletalMeshComponent", "Box": "BoxComponent", "Sphere": "SphereComponent",
+                 "Capsule": "CapsuleComponent", "PointLight": "PointLightComponent", "SpotLight": "SpotLightComponent", "Camera": "CameraComponent",
+                 "Audio": "AudioComponent", "Scene": "SceneComponent", "Arrow": "ArrowComponent", "Text": "TextRenderComponent"}
+
+
+def _parent_class(name):
+    n = (name or "Actor").strip()
+    m = {"actor": unreal.Actor, "pawn": unreal.Pawn, "character": unreal.Character}
+    if n.lower() in m:
+        return m[n.lower()]
+    if n.startswith("/"):
+        obj = unreal.load_asset(n)
+        if isinstance(obj, unreal.Blueprint):
+            return obj.generated_class()
+        cls = unreal.load_class(None, n)
+        if cls:
+            return cls
+    return getattr(unreal, n, None) or unreal.Actor
+
+
+def _pin_type(t):
+    bel = unreal.BlueprintEditorLibrary
+    if t in ("vector", "rotator"):
+        return bel.get_struct_type(unreal.Vector.static_struct() if t == "vector" else unreal.Rotator.static_struct())
+    return bel.get_basic_type_by_name({"float": "real", "int": "int", "bool": "bool", "string": "string", "name": "name", "text": "text"}.get(t, "real"))
+
+
+def cmd_make_blueprint(a):
+    name = a.get("name") or "BP_bitGen"
+    folder = a.get("folder") or "/Game/bitGen/Blueprints"
+    path = folder + "/" + name
+    notes = []
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        bp = unreal.load_asset(path)
+        notes.append("%s was there already - the components were added to it" % path)
+    else:
+        f = unreal.BlueprintFactory()
+        f.set_editor_property("parent_class", _parent_class(a.get("parent")))
+        bp = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.Blueprint, f)
+    if bp is None:
+        raise RuntimeError("Unreal could not make the Blueprint %s" % path)
+    sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
+    lib = unreal.SubobjectDataBlueprintFunctionLibrary
+    handles = sds.k2_gather_subobject_data_for_blueprint(bp)
+    root = handles[0]
+    made, by_name = [], {}
+    for c in a.get("components") or []:
+        cls = getattr(unreal, _COMP_CLASSES.get(c.get("type"), "StaticMeshComponent"), None)
+        if cls is None:
+            notes.append("no component class for %s" % c.get("type"))
+            continue
+        parent = by_name.get(c.get("parent")) or root
+        h, fail = sds.add_new_subobject(unreal.AddNewSubobjectParams(parent_handle=parent, new_class=cls, blueprint_context=bp))
+        if str(fail):
+            notes.append("%s: %s" % (c.get("name"), fail))
+            continue
+        try:
+            sds.rename_subobject(h, unreal.Text(c.get("name") or c.get("type")))
+        except Exception as e:
+            notes.append("rename %s: %s" % (c.get("name"), e))
+        comp = lib.get_object(lib.get_data(h))
+        try:
+            if c.get("mesh"):
+                mesh = unreal.load_asset(c["mesh"])
+                comp.set_editor_property("skeletal_mesh_asset" if isinstance(mesh, unreal.SkeletalMesh) else "static_mesh", mesh)
+            if c.get("material"):
+                comp.set_material(0, unreal.load_asset(c["material"]))
+            comp.set_editor_property("relative_location", _V(c.get("loc")))
+            comp.set_editor_property("relative_rotation", _R(c.get("rot")))
+            comp.set_editor_property("relative_scale3d", _V(c.get("scale") or [1, 1, 1]))
+        except Exception as e:
+            notes.append("%s: %s" % (c.get("name"), e))
+        if c.get("physics") and isinstance(comp, unreal.PrimitiveComponent):
+            _phys_comp(comp, c["physics"], notes)
+        by_name[c.get("name")] = h
+        made.append(c.get("name"))
+    vars_made = []
+    for v in a.get("variables") or []:
+        try:
+            if unreal.BlueprintEditorLibrary.add_member_variable(bp, v["name"], _pin_type(v.get("type") or "float")):
+                vars_made.append(v["name"])
+        except Exception as e:
+            notes.append("variable %s: %s" % (v.get("name"), e))
+    try:
+        unreal.BlueprintEditorLibrary.compile_blueprint(bp)
+    except Exception as e:
+        notes.append("compile: %s" % e)
+    unreal.EditorAssetLibrary.save_asset(path)
+    out = {"blueprint": path, "components": made, "variables": vars_made, "notes": notes}
+    if a.get("spawn"):
+        sp = a["spawn"]
+        with unreal.ScopedEditorTransaction("bitGen: place " + name):
+            act = _subsys(unreal.EditorActorSubsystem).spawn_actor_from_class(bp.generated_class(), _V(sp.get("loc")), _R(sp.get("rot")))
+            if act:
+                act.set_actor_label(name)
+                out["actor"] = act.get_actor_label()
+    return out
+
+
+def cmd_set_physics(a):
+    act = _actor(a.get("actor"))
+    notes = []
+    with unreal.ScopedEditorTransaction("bitGen: physics on " + act.get_actor_label()):
+        n = _phys_actor(act, a, notes)
+    return {"actor": act.get_actor_label(), "parts": n, "notes": notes}
+
+
+def cmd_add_constraint(a):
+    A = _actor(a.get("a"))
+    B = _actor(a["b"]) if a.get("b") else None
+    if a.get("loc"):
+        loc = _V(a["loc"])
+    else:
+        pa = A.get_actor_location()
+        pb = B.get_actor_location() if B else pa
+        loc = unreal.Vector((pa.x + pb.x) / 2, (pa.y + pb.y) / 2, (pa.z + pb.z) / 2)
+    kind, axis, lim = a.get("kind") or "hinge", a.get("axis") or "z", float(a.get("limit") or 0)
+    AM, LM = unreal.AngularConstraintMotion, unreal.LinearConstraintMotion
+    with unreal.ScopedEditorTransaction("bitGen: %s joint" % kind):
+        act = _subsys(unreal.EditorActorSubsystem).spawn_actor_from_class(unreal.PhysicsConstraintActor, loc, unreal.Rotator(0, 0, 0))
+        comp = act.get_editor_property("constraint_comp")
+        comp.set_editor_property("constraint_actor1", A)
+        if B:
+            comp.set_editor_property("constraint_actor2", B)
+        ang = {"x": "twist", "y": "swing2", "z": "swing1"}           # Unreal: Swing1 round Z, Swing2 round Y, Twist round X
+        motion = {"swing1": AM.ACM_LOCKED, "swing2": AM.ACM_LOCKED, "twist": AM.ACM_LOCKED}
+        if kind == "hinge":
+            motion[ang[axis]] = AM.ACM_LIMITED if lim > 0 else AM.ACM_FREE
+        elif kind == "ball":
+            motion = {k: (AM.ACM_LIMITED if lim > 0 else AM.ACM_FREE) for k in motion}
+        comp.set_angular_swing1_limit(motion["swing1"], lim)
+        comp.set_angular_swing2_limit(motion["swing2"], lim)
+        comp.set_angular_twist_limit(motion["twist"], lim)
+        for ax, fn in (("x", comp.set_linear_x_limit), ("y", comp.set_linear_y_limit), ("z", comp.set_linear_z_limit)):
+            free = kind == "slider" and ax == axis
+            fn((LM.LCM_LIMITED if lim > 0 else LM.LCM_FREE) if free else LM.LCM_LOCKED, lim if free else 0)
+        act.set_actor_label(a.get("label") or "Joint_%s_%s" % (A.get_actor_label(), B.get_actor_label() if B else "World"))
+    return {"label": act.get_actor_label(), "kind": kind, "a": A.get_actor_label(), "b": B.get_actor_label() if B else None, "loc": _vec(loc)}
+
+
+def cmd_soft_body(a):
+    cls = None
+    for n in ("ChaosDeformableSolidActor", "FleshActor", "DeformableSolidActor"):
+        cls = getattr(unreal, n, None)
+        if cls:
+            break
+    if cls is None:
+        raise RuntimeError("soft bodies need Unreal's Chaos Flesh plugin: Edit > Plugins > search Chaos Flesh > tick it > restart the editor")
+    notes = []
+    with unreal.ScopedEditorTransaction("bitGen: soft body"):
+        act = _subsys(unreal.EditorActorSubsystem).spawn_actor_from_class(cls, _V(a.get("loc")), _R(a.get("rot")))
+        if act is None:
+            raise RuntimeError("Unreal could not place the soft body")
+        act.set_actor_label(a.get("label") or "SoftBody")
+        if a.get("asset"):
+            asset = unreal.load_asset(a["asset"])
+            fc = getattr(unreal, "FleshComponent", None)
+            comps = act.get_components_by_class(fc) if fc else []
+            if not comps or asset is None:
+                notes.append("the Flesh asset could not be set - set Rest Collection on the actor's Flesh component in its Details")
+            else:
+                for c in comps:
+                    try:
+                        c.set_editor_property("rest_collection", asset)
+                    except Exception as e:
+                        notes.append("rest collection: %s" % e)
+        else:
+            notes.append("no Flesh asset given - make one (a tetrahedral mesh from a Dataflow) and set it on the Flesh component")
+    return {"label": act.get_actor_label(), "cls": act.get_class().get_name(), "notes": notes}
+
+
+def cmd_exec_python(a):
+    import io
+    import contextlib
+    code = a.get("code") or ""
+    buf = io.StringIO()
+    ns = {"unreal": unreal, "__name__": "__bitgen_chat__"}
+    try:
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            with unreal.ScopedEditorTransaction("bitGen: Python from the chat"):
+                exec(compile(code, "<bitGen chat>", "exec"), ns)
+    except Exception:
+        raise RuntimeError((buf.getvalue()[-3000:] + "\n" + traceback.format_exc(limit=4))[-4000:])
+    res = ns.get("result")
+    return {"output": buf.getvalue()[-20000:], "result": None if res is None else repr(res)[:4000]}
+
+
 COMMANDS = {"actors_in_view": cmd_actors_in_view, "set_viewport": cmd_set_viewport, "focus_at": cmd_focus_at, "ping": cmd_ping, "levels": cmd_levels, "sequences": cmd_sequences, "metahumans": cmd_metahumans, "anims": cmd_anims, "cameras": cmd_cameras,
             "viewport": cmd_viewport, "open_level": cmd_open_level, "still": cmd_still, "render": cmd_render, "job": cmd_job,
-            "import_mesh": cmd_import_mesh, "frame": cmd_frame, "keep_fast": cmd_keep_fast}
+            "import_mesh": cmd_import_mesh, "frame": cmd_frame, "keep_fast": cmd_keep_fast,
+            "assets": cmd_assets, "actors": cmd_actors, "spawn": cmd_spawn, "make_blueprint": cmd_make_blueprint, "set_physics": cmd_set_physics,
+            "add_constraint": cmd_add_constraint, "soft_body": cmd_soft_body, "exec_python": cmd_exec_python}
 
 
 # ---------------------------------------------------------------- the editor's thread does the work

@@ -11,6 +11,7 @@
     "ptrestore.js",
     "ptweb.js",
     "ptagent.js",
-    "ptapp.js"
+    "ptapp.js",
+    "ptue.js"
   ]
 }

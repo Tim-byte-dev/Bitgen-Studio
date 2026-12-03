@@ -24,7 +24,9 @@ const DOCKS = ["previewdock", "timelinedock", "videodock", "imageeditdock",
                "comfydock", "musicdock",                // 2.269.0 Stems at column 65 - retired in 2.966.0 (the 🎹 Synth tab's ✂)
                "sfxdock",                               // 2.360.0: SFX at column 66
                "synthdock",                             // 2.953.0: 🎹 Synth at column 67 (the Audio docker's 4th tab)
-               "chatdock", "promptdock", "consoledock"];
+               "chatdock",
+               "codedock",                              // 3.154.0: 💻 Code at column 75 (between the chat and the prompt)
+               "promptdock", "consoledock"];
 
 /* ---- the real install ---- */
 const exts = ext.list(BASE);

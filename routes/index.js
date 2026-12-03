@@ -313,6 +313,7 @@ function mount(app) {
   require("./linked").mount(app);       // 2.469.0: linked smart objects' pictures - projects/<p>/linked/
   require("./body3d").mount(app);       // 2.471.0: parametric 3D bodies - the engine setting + the Blender engine
   require("./unreal").mount(app);       // 2.472.0: the Unreal Engine 5.8 bridge (lib/unreal.js <-> ue/bitGenBridge)
+  require("./codeDock").mount(app);     // 3.154.0: the 💻 Code docker - save to the 🧰 folder, ▶ Run in Unreal (ext/codedock)
   require("./layout").mount(app);      // 2.438.0: dialog_layout.cfg / panel_layout.cfg - where windows were left
   require("./stylesRestore").mount(app);   // 2.547.0: ↺ the built-in styles back (Krea 2 …)
   require("./refKeep").mount(app);         // 2.548.0: the reference docker kept as it changes (POST /api/projects/refs)
@@ -3563,9 +3564,13 @@ const trap = require("../lib/trap");
     const filesOn = !arena && !!(b.context && (b.context.files === true || b.context.files === "1"));
     // 2.888.0: 🎛 the app's own actions + skills on (the prompt docker's 🎛) - the page does each action and says what happened
     const appOn = !arena && !!(b.context && (b.context.app === true || b.context.app === "1"));
-    const out = webOn || filesOn || appOn ? await require("./webSearch").chatTurn(core, { messages, temperature: 0.6, max_tokens: filesOn ? 3000 : appOn ? 1500 : 900, llm_file: b.llm_file, web: webOn, files: filesOn, app: appOn, appState: appOn ? b.context.app_state : null })
+    // 3.154.0: 💻 the Code docker on (code fences = files, a live app preview) / 🎮 Unreal on (the ue_ tools, lib/ueAgentTools.js)
+    const ueOn = !arena && !!(b.context && (b.context.ue === true || b.context.ue === "1"));
+    const codeOn = !!(b.context && (b.context.code === true || b.context.code === "1"));
+    if (codeOn || ueOn) messages[0].content += require("../lib/codeNote").note({ ue: ueOn });
+    const out = webOn || filesOn || appOn || ueOn ? await require("./webSearch").chatTurn(core, { messages, temperature: 0.6, max_tokens: filesOn || codeOn ? 3000 : appOn || ueOn ? 1500 : 900, llm_file: b.llm_file, web: webOn, files: filesOn, app: appOn, ue: ueOn, appState: appOn ? b.context.app_state : null })
       : await llmChat.complete(core, {
-      messages, temperature: 0.8, max_tokens: 700, llm_file: b.llm_file });
+      messages, temperature: codeOn ? 0.4 : 0.8, max_tokens: codeOn ? 3000 : 700, llm_file: b.llm_file });
     if (!out.ok) {
       if (arena) await llmArena.addCandidate(core, arena, { llm: b.llm_file, error: out.error, secs: (Date.now() - t0) / 1000 });
       return res.status(out.status || 502).json({ error: out.error, session });

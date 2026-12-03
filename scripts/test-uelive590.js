@@ -75,7 +75,7 @@ const PU = require("../ext/imageeditdock/pcunreal.js");
     // ---- the bridge plugin 1.5.0
     const BP = rd("ue", "bitGenBridge", "Content", "Python", "bitgen_bridge.py"), UP = JSON.parse(rd("ue", "bitGenBridge", "bitGenBridge.uplugin")), RM = rd("ue", "README.txt");
     check("bridge 1.5.0: frame (a still that settles one frame; a sequence opened at the time, the viewport locked to its camera cut), keep_fast (throttle_cpu_when_not_foreground)",
-      /VERSION = "1\.5\.0"/.test(BP) && UP.VersionName === "1.5.0" && /def cmd_frame\(a\):/.test(BP) && /b\["settle"\] = 1/.test(BP) && /range\(max\(1, int\(a\.get\("settle"\) or 3\)\)\)/.test(BP)
+      /VERSION = "1\.[5-9]\.0"/.test(BP) && /^1\.[5-9]\.0$/.test(UP.VersionName) && /def cmd_frame\(a\):/.test(BP) && /b\["settle"\] = 1/.test(BP) && /range\(max\(1, int\(a\.get\("settle"\) or 3\)\)\)/.test(BP)
       && /set_lock_camera_cut_to_viewport\(True\)/.test(BP) && /les\.set_current_time\(frame\)/.test(BP) && /return \(yield from cmd_still\(b\)\)/.test(BP)
       && /throttle_cpu_when_not_foreground/.test(BP) && /"frame": cmd_frame, "keep_fast": cmd_keep_fast/.test(BP) && /does not have to be in\s+front or on screen/.test(RM));
     const RU = rd("routes", "unreal.js");

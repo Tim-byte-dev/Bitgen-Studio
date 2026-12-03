@@ -1,0 +1,7 @@
+{
+  "id": "codedock",
+  "name": "Code",
+  "order": 75,
+  "html": "dock.html",
+  "scripts": ["cdblueprint.js", "codedock.js"]
+}

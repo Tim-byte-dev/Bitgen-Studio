@@ -11234,6 +11234,24 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
 - **≡ Flush** (two faces facing the same way - two tops, two sides) makes the 2nd face line up with the 1st and keeps it so.
 - While the dimension is the bar's feature a dimension line with its value is drawn between the faces.
 
+### 💻 The Code docker, and the chat's LLM in Unreal Engine 5.8 (3.154.0)
+
+- **💻** in the Prompt docker (next to 🎛): the chat's LLM writes code as whole files, one block per file, and may write
+  longer answers. Every reply with code fills the **💻 Code** docker (it opens by itself): one tab per file, 📋 copy, and
+  **💾 Save…** writes all the files into your 🧰 folder (in a folder you name inside it; changed files are backed up first).
+  A **web app** (index.html with its style.css / app.js) runs right there with **▶ Preview**, in a sandboxed frame.
+- **🎮** in the Prompt docker: the LLM can work in your open **Unreal Engine 5.8** editor through the bitGen Bridge plugin
+  (1.6.0 - Load UE project puts the new version in your project; restart the editor). It looks first (your assets, the
+  level's actors), then can **place models**, **make Blueprints** (components - meshes, lights, collision shapes, a camera -
+  and variables), **set physics** (simulate, mass, gravity, damping, friction, bounciness), **join actors** with a hinge /
+  ball / fixed / slider constraint, and add a **soft body** (Chaos Flesh - turn that plugin on in Unreal first). Each change
+  is one undo step in Unreal. When none of those fits it may write **Unreal Python** - you see the code first and it runs
+  only if you say yes.
+- **Blueprint graphs**: Unreal's Python cannot wire a Blueprint's nodes, so the LLM shows the graph as a block the Code
+  docker **draws** (nodes, pins, wires like the Blueprint editor). **🧩 Copy for Unreal** copies Unreal's own node text - open
+  the Blueprint's graph in Unreal, click in it and press Ctrl+V.
+- A block of Unreal Python in a reply gets **▶ Run in Unreal** in the Code docker - it runs when you click it.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

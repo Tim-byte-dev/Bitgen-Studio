@@ -101,6 +101,32 @@ function start(port, opts) {
       return C.still(Object.assign({}, a, { w: Math.min(1920, a.w || 640), h: Math.min(1080, a.h || 360) }));
     },
     keep_fast: (a) => { const was = st.throttled !== false; st.throttled = a.on === false; return { was_throttled: was, throttled: st.throttled }; },
+    // 1.6.0 (bitGen 3.154.0): the chat's LLM in Unreal - a small asset list, the level's actors (placed ones added), Blueprints /
+    // physics / joints / soft bodies remembered in st, exec_python echoes (a line "print(...)" prints its text) - legacy bridges lack them
+    assets: (a) => {
+      const all = { meshes: [["/Game/Props/SM_Crate", "SM_Crate", "StaticMesh"], ["/Game/Props/SM_Ball", "SM_Ball", "StaticMesh"]], skeletal: [["/Game/Chars/SK_Robot", "SK_Robot", "SkeletalMesh"]],
+        blueprints: [["/Game/BP/BP_Door", "BP_Door", "Blueprint"]].concat((st.bps || []).map((b) => [b.path, b.name, "Blueprint"])), materials: [["/Game/Mats/M_Metal", "M_Metal", "Material"]], flesh: [], sounds: [] };
+      const kinds = a.kind === "all" ? Object.keys(all) : [a.kind || "meshes"], q = String(a.query || "").toLowerCase();
+      const items = kinds.flatMap((k) => all[k] || []).filter(([p, n]) => !q || n.toLowerCase().includes(q) || p.toLowerCase().includes(q)).map(([p, n, cls]) => ({ path: p, name: n, object: p + "." + n, cls }));
+      return { kind: a.kind, items: items.slice(0, a.limit || 80), more: items.length > (a.limit || 80) };
+    },
+    actors: (a) => { const q = String(a.query || "").toLowerCase(), base = [{ label: "Floor", cls: "StaticMeshActor", loc: [0, 0, 0] }, { label: "Lamp", cls: "PointLight", loc: [0, 0, 300] }].concat(st.placed || []); const items = base.filter((x) => !q || x.label.toLowerCase().includes(q)); return { items, more: false }; },
+    spawn: (a) => {
+      if (!/^\/Game\/(Props|BP|Chars|bitGen)\//.test(a.asset || "")) throw new Error("no asset at " + a.asset + " (the assets command lists them)");
+      const label = a.label || String(a.asset).split("/").pop() + "_" + ((st.placed || []).length + 1);
+      st.placed = (st.placed || []).concat([{ label, cls: /\/BP\/|BP_/.test(a.asset) ? "Blueprint" : "StaticMeshActor", loc: a.loc || [0, 0, 0], physics: a.physics || null, asset: a.asset }]);
+      return { label, cls: "StaticMeshActor", loc: a.loc || [0, 0, 0], notes: [] };
+    },
+    make_blueprint: (a) => {
+      const path = (a.folder || "/Game/bitGen/Blueprints") + "/" + a.name; st.bps = (st.bps || []).filter((b) => b.path !== path).concat([{ path, name: a.name, parent: a.parent, components: a.components, variables: a.variables }]);
+      const out = { blueprint: path, components: (a.components || []).map((c) => c.name), variables: (a.variables || []).map((v) => v.name), notes: [] };
+      if (a.spawn) { st.placed = (st.placed || []).concat([{ label: a.name, cls: a.name + "_C", loc: a.spawn.loc }]); out.actor = a.name; }
+      return out;
+    },
+    set_physics: (a) => { const act = (st.placed || []).concat([{ label: "Floor" }]).find((x) => x.label === a.actor); if (!act) throw new Error("no actor labelled " + a.actor + " in the open level (the actors command lists them)"); act.physics = Object.assign({}, act.physics, a); delete act.physics.actor; return { actor: a.actor, parts: 1, notes: [] }; },
+    add_constraint: (a) => { const has = (l) => l === "Floor" || (st.placed || []).some((x) => x.label === l); if (!has(a.a) || (a.b && !has(a.b))) throw new Error("no actor labelled " + (has(a.a) ? a.b : a.a)); const label = a.label || "Joint_" + a.a + "_" + (a.b || "World"); st.joints = (st.joints || []).concat([Object.assign({ label }, a)]); return { label, kind: a.kind, a: a.a, b: a.b || null, loc: a.loc || [0, 0, 0] }; },
+    soft_body: () => { throw new Error("soft bodies need Unreal's Chaos Flesh plugin: Edit > Plugins > search Chaos Flesh > tick it > restart the editor"); },
+    exec_python: (a) => { st.python = (st.python || []).concat([a.code]); if (/raise /.test(a.code)) throw new Error("Traceback (most recent call last):\n  File \"<bitGen chat>\", line 1\nRuntimeError: as asked"); const out = [...String(a.code).matchAll(/print\((["'])(.*?)\1\)/g)].map((m) => m[2]).join("\n"); return { output: out ? out + "\n" : "", result: /result\s*=/.test(a.code) ? "'ok'" : null }; },
     job: (a) => { const j = st.jobs[a.id]; if (!j) throw new Error("no such job"); return { state: j.state, error: j.error, frames: fs.readdirSync(j.out).length, sequence: "" }; },
   };
   const srv = http.createServer((req, res) => {
@@ -110,7 +136,7 @@ function start(port, opts) {
     req.on("end", () => {
       let q; try { q = JSON.parse(body || "{}"); } catch (e) { return send(400, { ok: false, error: "not JSON" }); }
       calls.push(q);
-      const f = legacy && (q.cmd === "frame" || q.cmd === "keep_fast") ? null : C[q.cmd]; if (!f) return send(422, { ok: false, error: "unknown command " + q.cmd });
+      const f = legacy && ["frame", "keep_fast", "assets", "actors", "spawn", "make_blueprint", "set_physics", "add_constraint", "soft_body", "exec_python"].includes(q.cmd) ? null : C[q.cmd]; if (!f) return send(422, { ok: false, error: "unknown command " + q.cmd });
       try { send(200, Object.assign({ ok: true }, f(q.args || {}))); } catch (e) { send(422, { ok: false, error: e.message }); }
     });
   });

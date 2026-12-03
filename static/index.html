@@ -1830,6 +1830,7 @@
     <!-- ext:dock sfxdock -->
     <!-- ext:dock synthdock -->
     <!-- ext:dock chatdock -->
+    <!-- ext:dock codedock -->
     <!-- ext:dock promptdock -->
     <!-- ext:dock consoledock -->
     <!-- ext:dock * -->
@@ -10001,6 +10002,8 @@ async function chatPost(t, chatLlm, arena) {
   Object.assign(chatCtx, window.H3LoraSel && H3LoraSel.ctx ? H3LoraSel.ctx(chatCtx.gen_mode) : { loras: [] });
   if (window.H3WebTools && H3WebTools.on()) chatCtx.web = true;   // 2.885.0: 🌐 web search on for this chat turn (ext/promptdock/ptweb.js)
   if (window.H3AgentTools && H3AgentTools.on()) chatCtx.files = true;   // 2.887.0: 🧰 files + commands on for this chat turn (ext/promptdock/ptagent.js)
+  if (window.H3CodeMode && H3CodeMode.on()) chatCtx.code = true;   // 3.154.0: 💻 code as files for the Code docker (ext/promptdock/ptue.js, ext/codedock)
+  if (window.H3UeTools && H3UeTools.on()) chatCtx.ue = true;       // 3.154.0: 🎮 the LLM works in the open Unreal Editor (lib/ueAgentTools.js)
   if (window.H3AppTools && H3AppTools.on()) { chatCtx.app = true; try { chatCtx.app_state = window.H3Voice && H3Voice.state ? H3Voice.state() : null; } catch (e) { chatCtx.app_state = null; } }   // 2.888.0: 🎛 app actions + skills (ext/promptdock/ptapp.js)
   /* 2.354.0 (Tim: "the llm now returns <filename.ext> instead of <picture 1>"): the reference dock rides
      with a VIDEO chat - the pictures in tray order (Reference mode), the videos, the sounds - so the
@@ -10051,6 +10054,7 @@ window.chatPost = chatPost;
  *  the reply picked in 🔁 Compare LLMs (2.584.0) */
 function chatApplyReply(j) {
   readAloud(j.reply);
+  if (window.H3CodeDock && j.reply) { try { H3CodeDock.take(j.reply); } catch (e) { /* the reply still shows */ } }   // 3.154.0: its code -> the 💻 Code docker
   chatApplyKind(j.reply);            // 2.114.0: ```image / ```video fences drive the mode
   // 2.244.0 (by instruction): a "create a song" ask whose reply parsed
   // pours into the music dock — lyrics → Lyrics, style → the style

@@ -66,6 +66,14 @@
                  StoryBoard scene, show a docker - the 🎙 voice chat's actions, done on this page) and load skills (ptapp.js) -->
             <button class="ghost gbtn" id="ptApp" type="button" aria-label="App actions and skills for the chat" aria-pressed="false"
               title="App actions and skills for the chat - on: the LLM can work the app for you (write the prompt, pick a style or a Basic Settings value, press Generate, add or render a StoryBoard scene, show a docker) and follow the skills in Settings ▸ General ▸ 🎛 Skills. Never while web pages are in its answer">🎛</button>
+            <!-- 3.154.0 (Tim: "add a collapsible docker to prompt chat for code. i would like the llm to be able to write apps, and show
+                 blueprints for unreal engine … add models, blueprints, physics, soft body physics using the llm to ue5.8"): 💻 = the LLM
+                 writes code as files for the 💻 Code docker (apps run there); 🎮 = it works in the open Unreal Editor through the
+                 bitGen Bridge (Unreal Python only after you say yes) - ptue.js -->
+            <button class="ghost gbtn" id="ptCode" type="button" aria-label="Code mode for the chat" aria-pressed="false"
+              title="Code for the chat - on: the LLM writes code as whole files (each in its own block), longer answers allowed; the 💻 Code docker shows them, runs web apps live and saves them into your 🧰 folder">💻</button>
+            <button class="ghost gbtn" id="ptUe" type="button" aria-label="Unreal Engine for the chat" aria-pressed="false"
+              title="Unreal Engine 5.8 for the chat - on: the LLM can list your project's assets and the level's actors, place models, make Blueprints (components, variables), set physics, join actors with constraints and add soft bodies in the open Unreal Editor (the bitGen Bridge plugin 1.6.0+); Unreal Python it writes runs only after you see it and say yes. Blueprint graphs show in the 💻 Code docker">🎮</button>
           </div>
           <div class="pleft">
             <!-- 2.233.0 ATTACHED-IMAGE LAYOUT "like this website does": a
