@@ -30,8 +30,11 @@ the whole product (CAM, simulation, drawings, assemblies, data management …).
    triangles); OpenCascade's "[object WebAssembly.Exception]" said in words; a shell / fillet / chamfer that OpenCascade
    handed back unchanged now says so instead of passing silently; a failed step of the open tool turns ✓ OK off; a picked
    solid is outlined by its real edges (not every triangle) and tinted lighter.
-2. ❌ **Pick a solid's faces, edges and corners** in the Sketcher (the B-rep faces / edges of the build, a hover highlight):
-   fillet / chamfer the picked edges, push / pull a face, offset a face, move corners.
+2. ✅ (3.165.0) **Pick a solid's faces, edges and corners** in the Sketcher (the solid panel's ◇ Pick row - OpenCascade's own
+   faces / edges, a hover highlight, Shift / Ctrl+click for more): ◜ Fillet / ◺ Chamfer the picked edges, ⇧ Push/Pull or
+   ⧈ Offset a picked face, ✥ Move the picked corners - each with the live-preview panel, at the timeline's marker, changed again
+   from the timeline. Found on the way: an edge picked through a perspective view was tested at the screen's point, not the
+   3D one (a far edge looked hidden) - the 3D point nearest the ray now.
 3. ❌ **Construction planes, patterns, mirror, holes and driving dimensions** in the Sketcher (the engine has them).
 
 **Round I-B - the Design core**

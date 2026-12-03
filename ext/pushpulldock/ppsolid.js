@@ -203,10 +203,12 @@
   }
   /** a built mesh (mm, the solid's space) -> its group's faces (the old ones go); the biggest triangle = the anchor */
   const WARN = new Map();                                             // 3.163.0: a solid's id -> the steps its last build could not do [{id, msg}]
+  const MESH = new Map();                                             // 3.165.0: a solid's id -> {key (its body), mesh (OpenCascade's, with faceGroups / edgeGroups)} - picking on it
   const warnsOf = (id) => WARN.get(id) || [];
   function placeMesh(M, so, mesh) {
     const V = mesh.vertices, T = mesh.triangles;
     WARN.set(so.id, Array.isArray(mesh.warnings) ? mesh.warnings : []);
+    MESH.set(so.id, { key: JSON.stringify(so.body), mesh });
     if (T.length / 3 > 60000) throw new Error("the solid has " + (T.length / 3) + " triangles - 60 000 at most here");
     M.f = M.f.filter((F) => F.grp !== so.gid); M.e = M.e.filter((E) => E.grp !== so.gid);
     groupRec(M, so);
@@ -251,8 +253,12 @@
     if (f.type === "revolve") return ICON.revolve + " " + f.name + " - " + f.angle + "° round the " + (f.axis === "line" ? "picked line" : f.axis + " edge");
     if (f.type === "loft") return ICON.loft + " " + f.name + " - " + (f.sketches || []).length + " profiles" + (f.ruled ? ", ruled" : "");
     if (f.type === "sweep") return ICON.sweep + " " + f.name + " - along its path";
-    if (f.type === "fillet") return ICON.fillet + " " + f.name + " - r " + fmt(f.radius) + " (" + f.edges + ")";
-    if (f.type === "chamfer") return ICON.chamfer + " " + f.name + " - " + fmt(f.dist) + " (" + f.edges + ")";
+    const eds = (x) => (x.edges === "picked" ? (x.refs || []).length + " picked edge" + ((x.refs || []).length === 1 ? "" : "s") : x.edges);   // 3.165.0
+    if (f.type === "fillet") return ICON.fillet + " " + f.name + " - r " + fmt(f.radius) + " (" + eds(f) + ")";
+    if (f.type === "chamfer") return ICON.chamfer + " " + f.name + " - " + fmt(f.dist) + " (" + eds(f) + ")";
+    if (f.type === "pushface") return ICON.pushface + " " + f.name + " - " + fmt(f.dist);
+    if (f.type === "offsetface") return ICON.offsetface + " " + f.name + " - inset " + fmt(f.inset) + (+f.depth ? ", " + fmt(f.depth) + " deep" : "");
+    if (f.type === "vmove") return ICON.vmove + " " + f.name + " - " + (f.moves || []).length + " corner" + ((f.moves || []).length === 1 ? "" : "s");
     if (f.type === "shell") return ICON.shell + " " + f.name + " - " + fmt(f.thick) + " (open " + f.face + ")";
     if (f.type === "pattern") return "⊞ " + f.name + " - " + (f.kind === "circ" ? f.count + " round" : f.count + (+f.count2 > 1 ? " × " + f.count2 : "") + " in a row");
     if (f.type === "mirror") return "⇋ " + f.name;
@@ -305,7 +311,15 @@
     if (r == null || r >= L.length) { L.push(f); delete so.body.roll; return; }
     L.splice(Math.max(1, r), 0, f); so.body.roll = Math.max(1, r) + 1;
   }
-  const pure = { warnsOf, errText, insertFeat, MM, frameOf, toLocal, toWorld, loopSegs, axesOf, profilesFrom, loftFrom, sweepFrom, chainOf, stepsOf, applySteps, refit, placeMesh, touching, labelOf, nice, spanOf, tolOf, planOf, solids, solidOf, solidByGroup, ICON };
+  /** 3.165.0: ✥ the picked corners moved by X / Y / Z (the world's axes, mm) -> the feature's moves (the solid's own space) */
+  function movesOf(so, d) {
+    const R = so && so.fr ? so.fr.R : [[1, 0, 0], [0, 1, 0], [0, 0, 1]], w = [+d.dx || 0, +d.dy || 0, +d.dz || 0];
+    const dl = [0, 1, 2].map((k) => +(w[0] * R[k][0] + w[1] * R[k][1] + w[2] * R[k][2]).toFixed(6));
+    return (d.pts || []).map((p) => ({ p, d: dl }));
+  }
+  const meshCached = (so) => { const c = MESH.get(so.id); return c && c.key === JSON.stringify(so.body) ? c.mesh : null; };
+  const cacheMesh = (so, mesh) => { MESH.set(so.id, { key: JSON.stringify(so.body), mesh }); };
+  const pure = { movesOf, meshCached, cacheMesh, warnsOf, errText, insertFeat, MM, frameOf, toLocal, toWorld, loopSegs, axesOf, profilesFrom, loftFrom, sweepFrom, chainOf, stepsOf, applySteps, refit, placeMesh, touching, labelOf, nice, spanOf, tolOf, planOf, solids, solidOf, solidByGroup, ICON };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
@@ -330,7 +344,8 @@
   const fresh = (json) => G().fromJson(JSON.parse(json));
   const pickedSolids = (st) => { const ids = []; (st.sel.f || []).forEach((id) => { const F = G().face(st.M, id); const so = F && F.grp ? solidByGroup(st.M, F.grp) : null; if (so && !ids.includes(so.id) && F.grp !== st.group) ids.push(so.id); }); return ids; };
   const nameFor = (M, base) => { let n = 1; while (solids(M).some((s) => s.name === base + " " + n)) n++; return base + " " + n; };
-  const featName = (so, type) => { const n = (so ? so.body.features.filter((f) => f.type === type).length : 0) + 1; return type[0].toUpperCase() + type.slice(1) + " " + n; };
+  const NAMES = { pushface: "Push/Pull", offsetface: "Offset", vmove: "Move corners" };   // 3.165.0
+  const featName = (so, type) => { const n = (so ? so.body.features.filter((f) => f.type === type).length : 0) + 1; return (NAMES[type] || type[0].toUpperCase() + type.slice(1)) + " " + n; };
   const lenVal = (text) => { const v = G().parseVcb(String(text).replace(/\s+/g, "")); return v && v.vals.length ? String(r6(v.vals[0] * MM)) : null; };
 
   function css() {
@@ -405,7 +420,7 @@
     }
     return { M, so };
   }
-  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face"];
+  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves"];   // 3.165.0: + what a pick carries
   const pickKeys = (d) => { const o = {}; KEYS.forEach((k) => { if (d[k] != null) o[k] = d[k]; }); return o; };
   const assign = (f, d) => Object.assign(f, pickKeys(d));
   /** build the draft (debounced) and show it */
@@ -502,6 +517,9 @@
     if (U.sess) cancel(true);
     const one = f.type === "combine" && f.tool.features.length === 1 ? f.tool.features[0] : null, base = one || f, d = pickKeys(base);
     if (f.type === "combine") d.cmode = f.mode;
+    if (base.type === "vmove" && base.moves && base.moves.length) {        // 3.165.0: the move in the world's axes again
+      const R = so.fr.R, m = base.moves[0].d; ["dx", "dy", "dz"].forEach((k, i) => { d[k] = String(+(m[0] * R[0][i] + m[1] * R[1][i] + m[2] * R[2][i]).toFixed(4)); }); d.pts = base.moves.map((x) => x.p);
+    }
     const sk = Object.assign({}, so.sk, one ? f.tool.snap : {}), skx = base.sketch && sk[base.sketch];
     start({ mode: "edit", type: base.type === "combine" ? "combine" : base.type, sid, fid, d, axes: skx && skx.shapeAxes ? Object.keys(skx.shapeAxes) : null, comb: f.type === "combine" });
   }
@@ -554,6 +572,7 @@
       const rb = el("div", "sw", "⏸ Rolled back: " + roll + " of " + so.body.features.length + " features built - a new feature goes in at the marker. ");
       const eb = el("button", "ghost", "⏭ To the end"); eb.type = "button"; eb.onclick = () => now(so.id, (x) => { delete x.body.roll; }, "timeline roll", true); rb.appendChild(eb); b.appendChild(rb);
     }
+    try { if (root.PPBrep) root.PPBrep.panel(b, so); } catch (e) { console.warn("Sketcher picks:", e); }   // 3.165.0: ◇ pick faces / edges / corners
     const bb = el("div", "sb");
     const ab = (txt, title, fn) => { const x = el("button", "ghost", txt); x.type = "button"; x.title = title; x.onclick = fn; bb.appendChild(x); };
     ab("◜ Fillet", HINT.sx_fillet, () => run("sx_fillet")); ab("◺ Chamfer", HINT.sx_chamfer, () => run("sx_chamfer")); ab("▢ Shell", HINT.sx_shell, () => run("sx_shell"));
@@ -570,7 +589,7 @@
     b.appendChild(el("div", "sh", (ICON[T] || "🧊") + " " + (s.mode === "edit" ? "Change " : "") + (T[0].toUpperCase() + T.slice(1)) + (s.mode === "add" || s.mode === "combine" || s.mode === "edit" ? " · " + ((solidOf(st.M, s.sid) || {}).name || "") : "")));
     const row = (label, input, title) => { const r = el("label", "sr"); r.appendChild(el("span", "", label)); r.appendChild(input); if (title) r.title = title; b.appendChild(r); return input; };
     const set = (k, v) => { setD(s, k, v); preview(); };
-    const lenIn = (label, k, title) => { const i = el("input"); i.type = "text"; i.value = fmt(d[k]); i.dataset.k = k; i.onchange = () => { const v = lenVal(i.value); if (v == null || (k !== "dist" && k !== "dist2" && +v <= 0)) { i.value = fmt(d[k]); return; } if (v !== d[k]) set(k, v); i.value = fmt(v); }; return row(label, i, title || "metres - or 250mm, 30cm, 2ft …"); };
+    const lenIn = (label, k, title) => { const i = el("input"); i.type = "text"; i.value = fmt(d[k]); i.dataset.k = k; i.onchange = () => { const v = lenVal(i.value); if (v == null || (!/^(dist|dist2|depth|dx|dy|dz)$/.test(k) && +v <= 0)) { i.value = fmt(d[k]); return; } if (v !== d[k]) set(k, v); i.value = fmt(v); }; return row(label, i, title || "metres - or 250mm, 30cm, 2ft …"); };
     const numIn = (label, k, title) => { const i = el("input"); i.type = "number"; i.step = "1"; i.value = d[k]; i.dataset.k = k; i.onchange = () => { const v = parseFloat(i.value); if (!Number.isFinite(v) || v === 0) { i.value = d[k]; return; } if (String(v) !== d[k]) set(k, String(v)); }; return row(label, i, title); };
     const selIn = (label, k, opts, title) => { const x = el("select"); x.dataset.k = k; opts.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; x.appendChild(o); }); x.value = d[k]; x.onchange = () => { set(k, x.value); paint(); }; return row(label, x, title); };
     const chkIn = (label, k, title) => { const x = el("input"); x.type = "checkbox"; x.checked = !!d[k]; x.dataset.k = k; x.onchange = () => set(k, x.checked); return row(label, x, title); };
@@ -586,8 +605,12 @@
       selIn("Axis", "axis", ax, "round which edge of the profile (Ctrl+click a line in its plane to turn round that)");
     }
     if (T === "loft") chkIn("Ruled", "ruled", "straight sides between the profiles (off = smooth)");
-    if (T === "fillet") { lenIn("Radius", "radius"); selIn("Edges", "edges", EDGES, "top = the side the solid grew toward"); }
-    if (T === "chamfer") { lenIn("Distance", "dist"); selIn("Edges", "edges", EDGES); }
+    const EDG = d.edges === "picked" ? [["picked", "Picked (" + (d.refs || []).length + ")"]].concat(EDGES) : EDGES;   // 3.165.0
+    if (T === "fillet") { lenIn("Radius", "radius"); selIn("Edges", "edges", EDG, "top = the side the solid grew toward"); }
+    if (T === "chamfer") { lenIn("Distance", "dist"); selIn("Edges", "edges", EDG); }
+    if (T === "pushface") lenIn("Distance", "dist", "out of the face (a minus = into it, a pocket) - metres, or 250mm, 30cm …");
+    if (T === "offsetface") { lenIn("Inset", "inset", "how far the new outline sits inside the face's edge"); lenIn("Depth", "depth", "push the inner face in (a minus) or out - 0 = only split the face"); }
+    if (T === "vmove") { lenIn("Move X", "dx"); lenIn("Move Y", "dy"); lenIn("Move Z", "dz", "up (the view's blue axis) - the corners move by X, Y, Z together"); }
     if (T === "shell") { lenIn("Thickness", "thick"); selIn("Open", "face", [["top", "Top"], ["bottom", "Bottom"], ["none", "Closed (hollow)"]]); }
     if (s.mode === "new") {
       const opts = [["new", "A new solid"]];
@@ -609,15 +632,24 @@
     if (U.err) b.appendChild(el("div", "se", "⚠ " + U.err));
     if (!U.busy && !U.err && s.warn && s.warn.length) b.appendChild(el("div", "se", "⚠ " + s.warn.join("; ")));
   }
+  /** 3.165.0: a session for a pick (◇ in the solid panel - ppbrep.js): Fillet / Chamfer the picked edges, Push/Pull / Offset a
+      picked face, Move the picked corners - mode "add" (at the timeline's marker), the usual live preview + ✓ OK */
+  function startPick(sid, type, d) {
+    if (U.sess) cancel(true);
+    const st = ST(), so = solidOf(st.M, sid); if (!so) return;
+    if (type === "vmove") d.moves = movesOf(so, d);
+    return start({ mode: "add", type, sid, d });
+  }
   /** a draft value set; Into picked by itself (the profile on a solid) follows the distance: into it = Cut, out = Join -
       until Into is chosen by hand (Fusion's way) */
   function setD(s, k, v) {
     s.d[k] = v;
+    if (/^d[xyz]$/.test(k) && s.type === "vmove") s.d.moves = movesOf(ST() && solidOf(ST().M, s.sid), s.d);   // 3.165.0
     if (k === "into") s.intoHand = true;
     if (k === "dist" && s.auto && s.d.into && s.d.into !== "new" && !s.intoHand) s.d.into = (+v < 0 ? "cut:" : "join:") + s.d.into.split(":")[1];
   }
   /** the Measurements box (type a number + Enter, as for Push/Pull) -> the open tool's main value */
-  const MAIN = { extrude: ["dist", "Distance"], revolve: ["angle", "Angle"], fillet: ["radius", "Radius"], chamfer: ["dist", "Distance"], shell: ["thick", "Thickness"] };
+  const MAIN = { extrude: ["dist", "Distance"], revolve: ["angle", "Angle"], fillet: ["radius", "Radius"], chamfer: ["dist", "Distance"], shell: ["thick", "Thickness"], pushface: ["dist", "Distance"], offsetface: ["inset", "Inset"] };
   function vcb(text) {
     const s = U.sess, m = s && MAIN[s.type]; if (!m) return false;
     const v = m[0] === "angle" ? (Number.isFinite(parseFloat(text)) && parseFloat(text) !== 0 ? String(parseFloat(text)) : null) : lenVal(text);
@@ -810,6 +842,6 @@
   /** 3.143.0: a clicked face of a solid names the sketch plane after it ("a face of Solid 1") */
   function faceLabel(M, fid) { const F = G().face(M, fid), so = F && F.grp ? solidByGroup(M, F.grp) : null; return so ? "a face of " + so.name : null; }
 
-  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, paint, ok, cancel, edit, now, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
+  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, paint, ok, cancel, edit, now, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
     handles: () => (U.sess ? handles(U.sess) : []), onScreen, dragging: () => !!drag, faceLabel, stepOf });
 })(typeof window !== "undefined" ? window : globalThis);

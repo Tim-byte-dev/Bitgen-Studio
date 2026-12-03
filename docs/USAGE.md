@@ -11172,6 +11172,23 @@ On the right of the 📏 Sketcher's view sits a **✂ Section** tab. Click it an
 - What is cut away cannot be clicked or snapped to, so you can work on what you see.
 - **↺** brings the whole model back. Folded with a cut on, the tab turns orange (**✂ Section ‹**) so you know the model is cut.
 
+### ◇ Pick a solid's faces, edges and corners (3.165.0)
+
+Pick a 🧊 solid in the 📏 Sketcher: its panel has a **◇ Pick** row - **▢ Faces**, **╱ Edges**, **• Corners**. Choose one and
+move the pointer over the solid: the real face, edge or corner under it lights up (a round face is one face, not its
+triangles). **Click** picks it (blue); **Shift** or **Ctrl+click** adds another or takes one out; a click off the solid clears
+the picks; **Esc** (or ✕) stops picking. Then:
+
+- **Edges:** **◜ Fillet picked** / **◺ Chamfer picked** round or bevel just those edges.
+- **A face:** **⇧ Push/Pull** pushes it out (a boss) or, with a minus, into the solid (a pocket); **⧈ Offset** draws a new
+  outline inside it (Inset) and can push the inner part in or out (Depth).
+- **Corners:** **✥ Move** moves them by X / Y / Z (the view's red / green / blue axes); the flat faces round them follow (a
+  face with a curved edge cannot be bent - it says so).
+
+Each opens the solid's usual panel with a live preview and ✓ OK, and goes in at the timeline's marker; double-click it on the
+timeline to change it later. The faces and edges are found again by where they are, so an earlier change that moves them
+a lot can leave a feature red on the timeline. What the ✂ section cuts away cannot be picked.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
