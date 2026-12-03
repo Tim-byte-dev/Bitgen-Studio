@@ -85,47 +85,12 @@
     return { left: { o: [0, 0], d: [0, 1] }, right: { o: [box.w, 0], d: [0, 1] }, bottom: { o: [0, 0], d: [1, 0] }, top: { o: [0, box.h], d: [1, 0] } };
   }
   const AXES = [["left", "Left edge"], ["right", "Right edge"], ["bottom", "Bottom edge"], ["top", "Top edge"]];
-  /* 3.142.0 (pure - test-ie314200.js): a Fillet / Chamfer's size handle sits where the round / bevel crosses the middle of
-     a rounded edge; sizeRefs(mesh, type, edges, v) finds those edges on a body's mesh (see the handle in bar3d) */
-  const KF = { fillet: 1 - Math.SQRT1_2, chamfer: 0.5 };
-  /** the closest point of triangle abc to p (Ericson's Real-Time Collision Detection 5.1.5) - its distance */
-  function triDist(p, a, b, c) {
-    const sub = (x, y) => [x[0] - y[0], x[1] - y[1], x[2] - y[2]], dot = (x, y) => x[0] * y[0] + x[1] * y[1] + x[2] * y[2], at = (q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-    const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a), d1 = dot(ab, ap), d2 = dot(ac, ap); if (d1 <= 0 && d2 <= 0) return at(a);
-    const bp = sub(p, b), d3 = dot(ab, bp), d4 = dot(ac, bp); if (d3 >= 0 && d4 <= d3) return at(b);
-    const vc = d1 * d4 - d3 * d2; if (vc <= 0 && d1 >= 0 && d3 <= 0) { const v = d1 / (d1 - d3); return at([a[0] + ab[0] * v, a[1] + ab[1] * v, a[2] + ab[2] * v]); }
-    const cp = sub(p, c), d5 = dot(ab, cp), d6 = dot(ac, cp); if (d6 >= 0 && d5 <= d6) return at(c);
-    const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) { const w = d2 / (d2 - d6); return at([a[0] + ac[0] * w, a[1] + ac[1] * w, a[2] + ac[2] * w]); }
-    const va = d3 * d6 - d5 * d4; if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / (d4 - d3 + (d5 - d6)); return at([b[0] + (c[0] - b[0]) * w, b[1] + (c[1] - b[1]) * w, b[2] + (c[2] - b[2]) * w]); }
-    const dn = 1 / (va + vb + vc), v = vb * dn, w = vc * dn; return at([a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w]);
-  }
-  /** how far point p is from the mesh's surface (only the triangles near it) */
-  function meshDist(m, p, lim) {
-    const V = m.vertices, T = m.triangles, P = (i) => [V[3 * i], V[3 * i + 1], V[3 * i + 2]]; let best = Infinity;
-    for (let t = 0; t + 2 < T.length; t += 3) {
-      const i = T[t], j = T[t + 1], k = T[t + 2]; let out = false;
-      for (let ax = 0; ax < 3 && !out; ax++) { const lo = Math.min(V[3 * i + ax], V[3 * j + ax], V[3 * k + ax]), hi = Math.max(V[3 * i + ax], V[3 * j + ax], V[3 * k + ax]); out = p[ax] < lo - lim || p[ax] > hi + lim; }
-      if (!out) best = Math.min(best, triDist(p, P(i), P(j), P(k)));
-    }
-    return best;
-  }
-  /** the rounded / bevelled edges a handle can sit on: [{C, s, t}] (the body's own space), checked on the mesh */
-  function sizeRefs(m, type, edges, v) {
-    const V = m.vertices, n = Math.floor(V.length / 3); if (!n) return [];
-    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < n; i++) for (let a = 0; a < 3; a++) { const x = V[3 * i + a]; if (x < lo[a]) lo[a] = x; if (x > hi[a]) hi[a] = x; }
-    const size = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) || 1, tol = size * 1e-3 + 1e-3;
-    const across = (ax, ext, o) => { let a = Infinity, b = -Infinity; for (let i = 0; i < n; i++) if (Math.abs(V[3 * i + ax] - ext) < tol) { const w = V[3 * i + o]; if (w < a) a = w; if (w > b) b = w; } return a <= b ? (a + b) / 2 : null; };
-    const cands = [], zs = edges === "top" ? [1] : edges === "bottom" ? [-1] : edges === "vertical" ? [] : [1, -1];
-    for (const zz of zs) for (const [ax, sg] of [[0, 1], [0, -1], [1, 1], [1, -1]]) {     // a side's middle, at the top / bottom
-      const ext = sg > 0 ? hi[ax] : lo[ax], o = 1 - ax, mid = across(ax, ext, o); if (mid == null) continue;
-      const C = [0, 0, 0], s = [0, 0, 0]; C[ax] = ext; C[o] = mid; C[2] = zz > 0 ? hi[2] : lo[2]; s[ax] = sg; cands.push({ C, s, t: [0, 0, zz] });
-    }
-    if (edges === "vertical" || edges === "all") for (const [sx, sy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) cands.push({ C: [sx > 0 ? hi[0] : lo[0], sy > 0 ? hi[1] : lo[1], (lo[2] + hi[2]) / 2], s: [sx, 0, 0], t: [0, sy, 0] });
-    const kf = KF[type], lim = 0.12 * v + 0.06 + tol;                // a sharp edge's point lies 0.29 r (0.5 d) inside: refused
-    return cands.filter(({ C, s, t }) => meshDist(m, [0, 1, 2].map((i) => C[i] - (s[i] + t[i]) * v * kf), lim) < lim);
-  }
-  const pure = { segsOfSub, pathProfiles, axesOf, AXES, spineOf, KF, triDist, meshDist, sizeRefs };
+  /* 3.142.0 / 3.143.0: a Fillet / Chamfer's size handle - where it can sit is found by the shared core (static/body3d.js
+     sizeRefs / meshDist / triDist / SIZE_K - the 📏 Sketcher's solids use it too) */
+  const BDm = () => root.Body3D || (typeof require === "function" ? require("../../static/body3d.js") : null);
+  const triDist = (...a) => BDm().triDist(...a), meshDist = (...a) => BDm().meshDist(...a), sizeRefs = (...a) => BDm().sizeRefs(...a);
+  const pure = { segsOfSub, pathProfiles, axesOf, AXES, spineOf, triDist, meshDist, sizeRefs };
+  Object.defineProperty(pure, "KF", { get: () => BDm().SIZE_K, enumerable: true });
 
   function install(E) {
     const S = E.S, store = E.store, say = E.say || (() => {});
@@ -548,7 +513,7 @@
          body's box (each side's middle at the top / bottom; the four upright corners) and the edge set; one counts only when
          that point is ON the body's mesh (so a sharp edge, a slanted side or a revolved body offer none) - the front-most is
          shown. Drag it away from the edge = bigger (0.5 steps; Shift 0.1), let go = rebuilt once - one undo step. */
-      const sizeCache = new WeakMap();
+      const sizeCache = new WeakMap(), KF = (BDm() && BDm().SIZE_K) || { fillet: 1 - Math.SQRT1_2, chamfer: 0.5 };
       /** the picked Fillet / Chamfer's handle: {L, fid, k, v, at(r) -> canvas, u, per, word, c (canvas of the sharp edge)} | null */
       function sizeOf() {
         const L = S.w ? E.layer() : null; if (!L || !E.body.isBody || !E.body.isBody(L) || !E.body.pointOnCanvas || !E.body.meshOf || S.tool !== "move" || !PB().itemXf) return null;

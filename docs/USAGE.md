@@ -11069,6 +11069,23 @@ way round (the handle sits back at the start); a minus angle turns the other way
 - **Hover:** with **Pick ▾** set to Face, Edge, Vertex or any, what a click would pick lights up faintly under the pointer
   (the pointer turns into a hand) - click to pick it.
 
+### 🧊 Handles in the 📏 Sketcher's solid tools; sketch on a face of a solid (3.143.0)
+
+While a 🧊 tool's panel is open in the Sketcher (⬆ Extrude, ↻ Revolve, ◜ Fillet, ◺ Chamfer - new, or ✎ a feature of a
+solid), its main value has a blue handle in the view. Drag it and the live preview follows; **✓ OK** keeps it (one undo
+step), **✕ Cancel** puts it back.
+
+- **⬆ Extrude:** an arrow on the profile's middle, at its end - drag it along for the **Distance** (a **Two sides** extrude has
+  a second arrow for **Other side**). Drag it into a solid the profile sits on and **Into** turns from Join to Cut.
+- **↻ Revolve:** a dashed arc round the axis with a round handle at its end - drag it round for the **Angle** (1°; Shift 15°).
+- **◜ Fillet / ◺ Chamfer:** a handle in the middle of a rounded (bevelled) edge - drag it away from the edge for a bigger
+  **Radius** / **Distance**.
+- Lengths go in round steps of about 4 screen pixels (hold **Shift** for a tenth of that); the value shows beside the
+  pointer. Looking straight down an arrow hides it - turn the view a little.
+- **Sketch on a face of a solid:** click a face of a solid with ➤ Select - it becomes the sketch plane (the chip says
+  "a face of Solid 1"); **⊥ Look at** turns the view to it. Draw a rectangle / circle there and ⬆ Extrude it: **Into** is
+  Join · that solid by itself, and dragging the arrow down into it makes a pocket (Cut).
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

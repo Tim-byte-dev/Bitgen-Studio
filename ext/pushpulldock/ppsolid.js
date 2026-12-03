@@ -488,6 +488,7 @@
   /* ---------------- the panel */
   function paint() {
     const b = box(), st = ST(); if (!b || !st || !st.M) return;
+    hudOn();                                                          // 3.143.0: the session's handles in the view
     if (U.sess && st.M !== U.sess.M) { U.sess = null; U.seq++; U.busy = false; }   // undone / opened another model meanwhile
     // a solid whose triangles were erased / separated / exploded: its record goes too
     if (solids(st.M).length) st.M.solids = st.M.solids.filter((so) => st.M.f.some((F) => F.grp === so.gid) || (U.sess && U.sess.sid0 === so.id));
@@ -582,5 +583,189 @@
   /** a field of the open session set as typed (tests, the Measurements box) */
   function setField(k, v) { const s = U.sess; if (!s) return false; setD(s, k, v); preview(); paint(); return true; }
 
-  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, paint, ok, cancel, edit, now, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)) });
+  /* ---------------- 3.143.0: ON-CANVAS HANDLES (Tim: "continue next" - the image editor's manipulators, in the Sketcher):
+     while a 🧊 tool's panel is open, its main value has a handle in the view - drag it and the live preview follows; ✓ OK
+     keeps it (one undo step), ✕ Cancel puts it back:
+       ⬆ Extrude   a blue ARROW on the profile's middle, at its end, along the face's normal = Distance (a Two sides
+                   extrude: a second arrow down the other way = Other side; Symmetric: the end at half the distance)
+       ↻ Revolve   a dashed ARC from the profile's middle round its axis and a round handle at its end = Angle (1°, Shift 15°)
+       ◜ ◺         a HANDLE where the round / bevel crosses the middle of a rounded edge (Body3D.sizeRefs on the preview's
+                   mesh - the front-most) = Radius / Distance, dragged away from the edge = bigger
+     Lengths snap to a round step of about 4 screen px (Shift: a tenth of it); the value shows beside the pointer. Seen
+     end-on an arrow hides (turn the view). A 2D canvas over the view (pointer-events: none), redrawn each frame while a
+     panel is open; the presses are taken in the capture phase before the tools / the orbit. */
+  const V3 = () => { const st = ST(); return st && st.V; };
+  const ARROW = 46, HBLUE = "#2680eb";
+  let hud = null, hudRaf = 0, drag = null, hudCur = null;
+  const sizeMemo = new WeakMap();
+  function hudCanvas() {
+    const V = V3(), host = $("ppView"); if (!V || !V.canvas || !host) return null;
+    if (!hud || !hud.isConnected) { hud = doc.createElement("canvas"); hud.id = "ppSolidHud"; hud.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;z-index:5"; host.appendChild(hud); }
+    const r = V.canvas.getBoundingClientRect(), hr = host.getBoundingClientRect(), dpr = root.devicePixelRatio || 1, w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+    hud.style.left = (r.left - hr.left - host.clientLeft + host.scrollLeft) + "px"; hud.style.top = (r.top - hr.top - host.clientTop + host.scrollTop) + "px"; hud.style.width = r.width + "px"; hud.style.height = r.height + "px";
+    if (hud.width !== w || hud.height !== h) { hud.width = w; hud.height = h; }
+    const g = hud.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return g;
+  }
+  /** a sketch stand-in's box (local mm) */
+  function skBox(sk) {
+    const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }, see = (p) => { if (p) { b.x0 = Math.min(b.x0, p[0]); b.y0 = Math.min(b.y0, p[1]); b.x1 = Math.max(b.x1, p[0]); b.y1 = Math.max(b.y1, p[1]); } };
+    (sk.shapeProfiles || []).forEach((pr) => [pr.outer].concat(pr.holes || []).forEach((l) => (l || []).forEach((g) => { see(g.a); see(g.b); if (g.k === "C") { see([g.c[0] - g.r, g.c[1] - g.r]); see([g.c[0] + g.r, g.c[1] + g.r]); } })));
+    return b.x0 <= b.x1 ? b : null;
+  }
+  /** the open session's geometry: its frame, sketches, the feature as drafted (and a combine's steps), the preview mesh */
+  function sessGeo(s) {
+    const st = ST(); if (!st || !st.M) return null;
+    if (s.mode === "new") return { fr: s.fr, sk: s.sk, f: s.feat(s.d), steps: null };
+    const so = solidOf(st.M, s.sid); if (!so) return null;
+    if (s.mode === "add") return { fr: so.fr, sk: so.sk, f: Object.assign({ type: s.type }, s.d), steps: null, mesh: s.mesh, so };
+    if (s.mode !== "edit") return null;
+    const f = so.body.features.find((x) => x.id === s.fid); if (!f) return null;
+    const one = f.type === "combine" && f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : null;
+    return { fr: so.fr, sk: one ? f.tool.snap : so.sk, f: Object.assign({}, one || f, pickKeys(s.d)), steps: one ? f.steps : null, mesh: s.mesh, so };
+  }
+  const numOf = (x) => { const v = parseFloat(x); return Number.isFinite(v) ? v : null; };
+  /** the session's handles: [{kind: arrow | arc | size, k, v, word, at(v) -> world}] */
+  function handles(s) {
+    const g = sessGeo(s); if (!g || !g.f) return [];
+    const f = g.f, out = [], toW = g.steps ? (q) => toWorld(g.fr, applySteps(g.steps, q)) : (q) => toWorld(g.fr, q);
+    if (f.type === "extrude" || f.type === "revolve") {
+      const sk = g.sk && g.sk[f.sketch], bx = sk && skBox(sk); if (!bx) return out;
+      const c = [(bx.x0 + bx.x1) / 2, (bx.y0 + bx.y1) / 2], z = numOf(f.z) || 0;
+      if (f.type === "extrude") {
+        const d = numOf(f.dist); if (d == null) return out;
+        out.push({ kind: "arrow", k: "dist", v: d, word: "Distance", at: (v) => toW([c[0], c[1], z + (f.dir === "sym" ? v / 2 : v)]) });
+        const d2 = numOf(f.dist2); if (f.dir === "two" && d2 != null) out.push({ kind: "arrow", k: "dist2", v: d2, word: "Other side", at: (v) => toW([c[0], c[1], z - v]) });
+        return out;
+      }
+      const ax = sk.shapeAxes && sk.shapeAxes[f.axis], ang = numOf(f.angle); if (!ax || ang == null) return out;
+      const dl = Math.hypot(ax.d[0], ax.d[1]) || 1, d = [ax.d[0] / dl, ax.d[1] / dl], k = (c[0] - ax.o[0]) * d[0] + (c[1] - ax.o[1]) * d[1];
+      const foot = [ax.o[0] + d[0] * k, ax.o[1] + d[1] * k], rv = [c[0] - foot[0], c[1] - foot[1]], r = Math.hypot(rv[0], rv[1]); if (r < 1e-6) return out;
+      const rh = [rv[0] / r, rv[1] / r], sz = d[0] * rh[1] - d[1] * rh[0];        // d × r̂ = (0, 0, sz): OpenCascade's right-hand turn
+      out.push({ kind: "arc", k: "angle", v: ang, word: "Angle", at: (deg) => { const t = (deg * Math.PI) / 180; return toW([foot[0] + rh[0] * r * Math.cos(t), foot[1] + rh[1] * r * Math.cos(t), z + sz * r * Math.sin(t)]); } });
+      return out;
+    }
+    if ((f.type === "fillet" || f.type === "chamfer") && g.mesh && B3().sizeRefs) {
+      const k = f.type === "fillet" ? "radius" : "dist", v = numOf(f[k]); if (v == null) return out;
+      let built = null; try { built = JSON.parse(s.key || "null"); } catch (e) { built = null; }
+      const bv = built && numOf(built[k]), be = (built && built.edges) || f.edges; if (bv == null) return out;
+      const mk = [k, bv, be, f.type].join("|"); let c = sizeMemo.get(g.mesh);
+      if (!c || c.key !== mk) { c = { key: mk, refs: B3().sizeRefs(g.mesh, f.type, be, bv) }; sizeMemo.set(g.mesh, c); }
+      if (!c.refs.length) return out;
+      const K = B3().SIZE_K[f.type], P3 = (R, r) => [0, 1, 2].map((i) => R.C[i] - (R.s[i] + R.t[i]) * r * K), V = V3();
+      const R = c.refs.slice().sort((a, b2) => V.screen(toW(P3(a, bv)))[2] - V.screen(toW(P3(b2, bv)))[2])[0];   // the nearest the eye
+      out.push({ kind: "size", k, v, word: f.type === "fillet" ? "Radius" : "Distance", chamfer: f.type === "chamfer", at: (r) => toW(P3(R, r)), edge: toW(R.C) });
+    }
+    return out;
+  }
+  /** a handle on screen (canvas px): {a (at v), u (growth direction), per (px a mm)} | null (behind the eye / end-on) */
+  function onScreen(h, v) {
+    const V = V3(); if (!V) return null;
+    const a = V.screen(h.at(v)); if (!(a[2] < 1)) return null;
+    if (h.kind === "arc") return { a };
+    const dd = Math.max(1e-3, Math.abs(v) * 0.02), b = V.screen(h.at(v + dd)), dv = [b[0] - a[0], b[1] - a[1]], per = Math.hypot(dv[0], dv[1]) / dd;
+    const p0 = h.at(v), p1 = h.at(v + 1), ref = Math.max(1e-9, Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]));   // a mm in metres
+    const sx = V.screen([p0[0] + ref, p0[1], p0[2]]), sy = V.screen([p0[0], p0[1] + ref, p0[2]]), sz = V.screen([p0[0], p0[1], p0[2] + ref]);
+    const across = Math.max(Math.hypot(sx[0] - a[0], sx[1] - a[1]), Math.hypot(sy[0] - a[0], sy[1] - a[1]), Math.hypot(sz[0] - a[0], sz[1] - a[1]));
+    if (!(per > 0) || per < across * 0.12) return null;                    // looking straight down it
+    return { a, u: [dv[0] / (per * dd), dv[1] / (per * dd)], per };
+  }
+  const segDist = (m, a, b) => { const ab = [b[0] - a[0], b[1] - a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1e-12, t = Math.max(0, Math.min(1, ((m[0] - a[0]) * ab[0] + (m[1] - a[1]) * ab[1]) / L2)); return { d: Math.hypot(m[0] - a[0] - ab[0] * t, m[1] - a[1] - ab[1] * t), t }; };
+  /** what a press at canvas point m grabs */
+  function grabAt(m) {
+    const s = U.sess; if (!s) return null;
+    for (const h of handles(s)) {
+      const o = onScreen(h, h.v); if (!o) continue;
+      if (h.kind === "arc") { if (Math.hypot(m[0] - o.a[0], m[1] - o.a[1]) < 10) return { h, o }; continue; }
+      if (h.kind === "size") { const t = [o.a[0] + o.u[0] * 24, o.a[1] + o.u[1] * 24]; if (Math.hypot(m[0] - o.a[0], m[1] - o.a[1]) < 10 || segDist(m, o.a, t).d < 7) return { h, o }; continue; }
+      const sg = h.v < 0 ? -1 : 1, t = [o.a[0] + o.u[0] * sg * ARROW, o.a[1] + o.u[1] * sg * ARROW], r = segDist(m, o.a, t);
+      if (r.t > 0.3 && r.d < 9) return { h, o };                           // its outer part: the face under its foot stays clickable
+    }
+    return null;
+  }
+  /** a round step of about 4 screen px (mm), Shift a tenth */
+  function stepOf(per, fine) { const x = 4 / Math.max(per, 1e-9), p = Math.pow(10, Math.floor(Math.log10(x))), m = x / p, st = (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; return fine ? st / 10 : st; }
+  const snapTo = (v, st) => r6(Math.round(v / st) * st);
+  function dragTo(m, shift) {
+    const D = drag, s = U.sess; if (!D || !s) return;
+    let v;
+    if (D.h.kind === "arc") {
+      const V = V3(), from = D.cur == null ? D.h.v : D.cur; let best = from, bd = Infinity;
+      for (let a = from - 180; a <= from + 180; a += 1) { if (Math.abs(a) > 360 || a === 0) continue; const q = V.screen(D.h.at(a)); const dd = Math.hypot(m[0] - q[0], m[1] - q[1]); if (dd < bd) { bd = dd; best = a; } }
+      if (shift) { best = Math.round(best / 15) * 15; if (!best) best = from > 0 ? 15 : -15; }
+      v = Math.max(-360, Math.min(360, best));
+    } else {
+      const along = (m[0] - D.m0[0]) * D.o.u[0] + (m[1] - D.m0[1]) * D.o.u[1], st = stepOf(D.o.per, shift);
+      v = snapTo(D.h.v + along / D.o.per, st);
+      if (D.h.kind === "size") v = Math.max(st, v); else if (v === 0) v = D.h.v < 0 ? -st : st;
+    }
+    if (v === D.cur) return;
+    D.cur = v; setField(D.h.k, String(v));
+  }
+  function drawArrowAt(g, a, u, sg) {
+    const t = [a[0] + u[0] * sg * ARROW, a[1] + u[1] * sg * ARROW], ux = u[0] * sg, uy = u[1] * sg, hs = 11;
+    g.strokeStyle = HBLUE; g.fillStyle = HBLUE; g.lineWidth = 3; g.lineCap = "round"; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(t[0], t[1]); g.stroke();
+    g.beginPath(); g.moveTo(t[0] + ux * hs * 0.6, t[1] + uy * hs * 0.6); g.lineTo(t[0] - ux * hs * 0.6 - uy * hs * 0.55, t[1] - uy * hs * 0.6 + ux * hs * 0.55); g.lineTo(t[0] - ux * hs * 0.6 + uy * hs * 0.55, t[1] - uy * hs * 0.6 - ux * hs * 0.55); g.closePath(); g.fill();
+    g.beginPath(); g.arc(a[0], a[1], 4, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = HBLUE; g.lineWidth = 1.5; g.stroke();
+    return t;
+  }
+  function label(g, at, txt) { g.font = "600 12px system-ui,sans-serif"; const w = g.measureText(txt).width; g.fillStyle = "rgba(20,20,20,.85)"; g.fillRect(at[0] + 10, at[1] - 18, w + 10, 18); g.fillStyle = "#fff"; g.fillText(txt, at[0] + 15, at[1] - 5); }
+  function drawHud() {
+    const g = hudCanvas(); if (!g) return;
+    g.clearRect(0, 0, hud.width, hud.height);
+    const s = U.sess, V = V3(); if (!s || !V) return;
+    const list = drag ? [drag.h] : handles(s);
+    for (const h of list) {
+      const v = drag && drag.h === h && drag.cur != null ? drag.cur : h.v, live = drag && drag.h === h;
+      if (h.kind === "arc") {
+        const n = Math.max(8, Math.ceil(Math.abs(v) / 4)); let ok2 = true; const pts = [];
+        for (let i = 0; i <= n; i++) { const q = V.screen(h.at((v * i) / n)); if (!(q[2] < 1)) { ok2 = false; break; } pts.push(q); }
+        if (!ok2) continue;
+        g.strokeStyle = "rgba(38,128,235,.8)"; g.lineWidth = 2; g.setLineDash([5, 3]); g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke(); g.setLineDash([]);
+        const e = pts[pts.length - 1]; g.beginPath(); g.arc(e[0], e[1], 6, 0, Math.PI * 2); g.fillStyle = HBLUE; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.stroke();
+        if (live) label(g, e, "Angle " + v + "°");
+        continue;
+      }
+      const o = onScreen(h, v); if (!o) continue;
+      if (h.kind === "arrow") {
+        if (live) { const o0 = onScreen(h, h.v); if (o0) { g.strokeStyle = "rgba(38,128,235,.55)"; g.setLineDash([4, 3]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(o0.a[0], o0.a[1]); g.lineTo(o.a[0], o.a[1]); g.stroke(); g.setLineDash([]); } }
+        const t = drawArrowAt(g, o.a, o.u, v < 0 ? -1 : 1); if (live) label(g, t, h.word + " " + fmt(v));
+        continue;
+      }
+      const e = V.screen(h.edge), t = [o.a[0] + o.u[0] * 24, o.a[1] + o.u[1] * 24];       // size: a dashed line from the sharp edge, a short arrow, the handle
+      g.save(); if (e[2] < 1) { g.strokeStyle = "rgba(38,128,235,.6)"; g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath(); g.moveTo(e[0], e[1]); g.lineTo(o.a[0], o.a[1]); g.stroke(); g.setLineDash([]); }
+      g.strokeStyle = HBLUE; g.fillStyle = HBLUE; g.lineWidth = 2.5; g.lineCap = "round"; g.beginPath(); g.moveTo(o.a[0], o.a[1]); g.lineTo(t[0], t[1]); g.stroke();
+      const ux = o.u[0], uy = o.u[1], hs = 9; g.beginPath(); g.moveTo(t[0] + ux * hs * 0.6, t[1] + uy * hs * 0.6); g.lineTo(t[0] - ux * hs * 0.6 - uy * hs * 0.5, t[1] - uy * hs * 0.6 + ux * hs * 0.5); g.lineTo(t[0] - ux * hs * 0.6 + uy * hs * 0.5, t[1] - uy * hs * 0.6 - ux * hs * 0.5); g.closePath(); g.fill();
+      g.beginPath(); if (h.chamfer) { g.moveTo(o.a[0], o.a[1] - 6.5); g.lineTo(o.a[0] + 6.5, o.a[1]); g.lineTo(o.a[0], o.a[1] + 6.5); g.lineTo(o.a[0] - 6.5, o.a[1]); g.closePath(); } else g.arc(o.a[0], o.a[1], 5.5, 0, Math.PI * 2);
+      g.fillStyle = HBLUE; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.stroke(); g.restore();
+      if (live) label(g, t, h.word + " " + fmt(v));
+    }
+  }
+  function hudLoop() { hudRaf = 0; try { drawHud(); } catch (e) { /* a frame missed */ } if (U.sess || drag) hudRaf = root.requestAnimationFrame(hudLoop); }
+  function hudOn() {
+    const V = V3(); if (!V || !V.canvas) return;
+    if (!V.canvas.ppSolidHud) {
+      V.canvas.ppSolidHud = true; const cv = V.canvas, mpos = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+      cv.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0 || drag || !U.sess) return;
+        const m = mpos(e), hit = grabAt(m); if (!hit) return;
+        e.stopImmediatePropagation(); e.preventDefault();
+        drag = { h: hit.h, o: hit.o, m0: m, cur: null }; try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
+        cv.style.cursor = "grabbing"; hudOn();
+      }, true);
+      cv.addEventListener("pointermove", (e) => {
+        if (drag) { e.stopImmediatePropagation(); dragTo(mpos(e), e.shiftKey); return; }
+        if (!U.sess) { if (hudCur != null) { cv.style.cursor = hudCur; hudCur = null; } return; }
+        const on = !!grabAt(mpos(e));
+        if (on && hudCur == null) { hudCur = cv.style.cursor || ""; cv.style.cursor = "grab"; } else if (!on && hudCur != null) { cv.style.cursor = hudCur; hudCur = null; }
+      }, true);
+      const end = (e) => { if (!drag) return; e.stopImmediatePropagation(); drag = null; cv.style.cursor = hudCur != null ? "grab" : ""; try { cv.releasePointerCapture(e.pointerId); } catch (x) { /* fine */ } };
+      cv.addEventListener("pointerup", end, true); cv.addEventListener("pointercancel", end, true);
+    }
+    if (!hudRaf) hudRaf = root.requestAnimationFrame(hudLoop);
+  }
+  /** 3.143.0: a clicked face of a solid names the sketch plane after it ("a face of Solid 1") */
+  function faceLabel(M, fid) { const F = G().face(M, fid), so = F && F.grp ? solidByGroup(M, F.grp) : null; return so ? "a face of " + so.name : null; }
+
+  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, paint, ok, cancel, edit, now, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
+    handles: () => (U.sess ? handles(U.sess) : []), onScreen, dragging: () => !!drag, faceLabel, stepOf });
 })(typeof window !== "undefined" ? window : globalThis);

@@ -108,7 +108,7 @@
       const p = V.pick(ev, { group: ctx.group() });
       const s = add ? Object.assign({ f: [], e: [], k: [] }, JSON.parse(JSON.stringify(ctx.sel()))) : { f: [], e: [], k: [] };
       if (!p) { if (!add) { ctx.setSel(s); if (root.PPSketchPlane) root.PPSketchPlane.clear(); } return null; }
-      if (p.face && p.n && root.PPSketchPlane) root.PPSketchPlane.set(p.n, p.point, "a face of the model");   // 2.663.0: the clicked face = the sketch plane
+      if (p.face && p.n && root.PPSketchPlane) root.PPSketchPlane.set(p.n, p.point, (root.PPSolid && root.PPSolid.faceLabel && root.PPSolid.faceLabel(V.M, p.face)) || "a face of the model");   // 2.663.0: the clicked face = the sketch plane (3.143.0: a solid's named)
       const grp = p.grp && p.grp !== ctx.group() ? p.grp : null;
       const tog = (arr, x) => { const i = arr.indexOf(x); if (i >= 0) { if (!only) arr.splice(i, 1); } else arr.push(x); };
       if (grp) { M().f.forEach((F) => { if (F.grp === grp) tog(s.f, F.id); }); M().e.forEach((E) => { if (E.grp === grp) tog(s.e, E.id); }); }

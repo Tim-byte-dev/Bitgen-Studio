@@ -73,6 +73,7 @@
         if (!p.face || add || ev.ctrlKey || ev.metaKey || ev.altKey) return false;
         const F = G().face(M(), p.face); if (!F) return false;
         ctx.setSel({ f: M().f.filter((x) => x.grp === p.grp).map((x) => x.id), e: M().e.filter((x) => x.grp === p.grp).map((x) => x.id), k: [], p: [] });
+        if (root.PPSketchPlane && p.n) root.PPSketchPlane.set(p.n, p.point, (root.PPSolid && root.PPSolid.faceLabel && root.PPSolid.faceLabel(M(), p.face)) || "a face of the group");   // 3.143.0: a group's (a solid's) clicked face = the sketch plane too
         begin(ev, "extrude", { p0: p.point, fid: p.face, n: G().faceNormal(M(), F), grp: p.grp });
         ctx.status("▣ the group - drag a face to push / pull it · double-click to edit inside");
         return true;
