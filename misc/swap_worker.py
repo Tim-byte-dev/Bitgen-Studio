@@ -124,6 +124,32 @@ def first_video(outputs):
     return None
 
 
+def style_models_present(base, style):
+    """3.159.0: a style naming a model ComfyUI does not list (the Singularity H3 fine-tune not downloaded yet) renders on
+    the workflow's own model instead of failing - (style, note | None)."""
+    if not isinstance(style, dict) or not style.get("phases"):
+        return style, None
+    try:
+        have = _comfy.combo_listed(base, "UNETLoader", "unet_name")
+    except Exception:                                      # noqa: BLE001
+        have = None
+    if not have:
+        return style, None
+    short = {str(h).replace("\\", "/").rsplit("/", 1)[-1].lower() for h in have}
+    out, gone = dict(style), []
+    phases = []
+    for ph in style.get("phases") or []:
+        m = str((ph or {}).get("model") or "").strip()
+        if m and m.replace("\\", "/").rsplit("/", 1)[-1].lower() not in short:
+            gone.append(m); ph = dict(ph, model="")
+        phases.append(ph)
+    if not gone:
+        return style, None
+    out["phases"] = phases
+    return out, (f"style \"{style.get('name')}\": ComfyUI has no {', '.join(gone)} - the workflow's own model renders "
+                 "(get it in Setup -> Models -> Video extras)")
+
+
 def apply_style(graph, style):
     """The swap style's overrides into the patched graph -> (graph, notes).
     No style / an empty one = the graph untouched."""
@@ -167,10 +193,23 @@ def swap_lora(base, graph, want):
     return graph
 
 
+def lora_list(base):
+    for ct in ("LoraLoaderModelOnly", "LoraLoader"):
+        try:
+            names = SG.lora_names(_comfy.object_info(base, ct), ct)
+        except Exception:                                  # noqa: BLE001
+            names = []
+        if names:
+            return names
+    return []
+
+
 def swap_quality(base, graph, quality):
     """The quality preset, with a scheduler this ComfyUI knows (beta, else
-    normal, else the workflow's own)."""
-    graph, notes = SG.apply_quality(graph, quality)
+    normal, else the workflow's own). 3.159.0: Pika = the Pika Flex Turbo LoRA
+    ComfyUI has (SG.find_pika_lora)."""
+    pika = SG.find_pika_lora(lora_list(base)) if str(quality or "").lower() == "pika" else None
+    graph, notes = SG.apply_quality(graph, quality, pika=pika)
     for n in notes:
         say(f"[worker] {n}")
     try:
@@ -388,7 +427,10 @@ def main() -> None:
         fail(f"{wf.name}: {e}")
     for n in notes:
         say(f"[worker] {n}")
-    graph, snotes = apply_style(graph, params.get("video_style"))
+    vstyle, mnote = style_models_present(base, params.get("video_style"))   # 3.159.0
+    if mnote:
+        say(f"[worker] {mnote}")
+    graph, snotes = apply_style(graph, vstyle)
     for n in snotes:
         say(f"[worker] {n}")
     # 2.334.0: akatz-ai's H3 Character Swap LoRA - trained to swap the person

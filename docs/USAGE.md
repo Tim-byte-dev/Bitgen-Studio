@@ -2303,6 +2303,13 @@ the light and the room. H3 makes the **sound** too.
   full size. It needs the **comfyui-SelfLift** node pack in ComfyUI (without it the normal sampler renders). It is not used
   on ⏫ Upscale.
 - The render's own sound is not used, and the Character Swap LoRA stays off (it would keep the grey look).
+- **The Singularity model + Pika Turbo (3.159.0)**: Setup ▸ Models ▸ **Video extras** has **H3 Singularity ref2va v1.3**
+  (a 21 GB fine-tune of H3's reference model) and **Pika H3 Flex Turbo** LoRAs (8-step HD 3.9 GB, or the 0.3 GB 4-step
+  lite). 3D → Video renders on the **mmh3_3d_singularity** style by itself (until the model is downloaded it uses the
+  stock H3 model and says so); pick another swap style in the prompt bar to override it.
+- **Quality ▸ Pika Turbo** (any H3 swap too): Pika's LoRA instead of the usual turbo, at its own steps (8 for the HD file,
+  4 for the lite one), Euler, simple - sharper than Fast and far quicker than Full. Without the LoRA in ComfyUI it renders
+  as Fast and says so.
 
 ## The H3_Viggle style
 

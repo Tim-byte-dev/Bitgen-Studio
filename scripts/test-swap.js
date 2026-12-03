@@ -64,7 +64,7 @@ try {
     bl.quality === "full" && SW.jobParams({ workflow: wf, video: vid, image: pic, quality: "fast" }).quality === "fast"
     && SW.jobParams({ workflow: wf, video: vid, image: pic, quality: "best" }).quality === "best"
     && SW.jobParams({ workflow: wf, video: vid, image: pic, quality: "ultra" }).quality === "full"
-    && SW.QUALITIES.map((q) => q.id).join() === "fast,full,best");
+    && SW.QUALITIES.map((q) => q.id).join() === "fast,full,best,pika");   // 3.159.0: + Pika Turbo
   check("jobParams: the picture at ref_image_size max + the swap LoRA on by default (2.334.0); match / off on request",
     bl.ref_image_size === "max" && bl.swap_lora === true
     && SW.jobParams({ workflow: wf, video: vid, image: pic, ref_image_size: "match", swap_lora: false }).ref_image_size === "match"
@@ -155,7 +155,7 @@ check("routes: both swap routes pick the style (resolveStyle); /api/styles lists
   && /swap_styles: Object\.fromEntries/.test(ri) && /is a character-swap style - it only runs in Swap mode/.test(ri));
 check("swap_worker.py: the style's overrides through worker.py's apply_video_style + apply_video_accel",
   /_W\.apply_video_style\(graph, style\)/.test(read("misc/swap_worker.py")) && /_W\.apply_video_accel\(/.test(read("misc/swap_worker.py"))
-  && /apply_style\(graph, params\.get\("video_style"\)\)/.test(read("misc/swap_worker.py")));
+  && /apply_style\(graph, (params\.get\("video_style"\)|vstyle)\)/.test(read("misc/swap_worker.py")));   // 3.159.0: vstyle = the style with a model ComfyUI lacks dropped
 
 // ---- 3. the UI
 const html = read("static", "index.html");

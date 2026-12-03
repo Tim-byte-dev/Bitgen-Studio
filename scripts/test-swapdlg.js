@@ -197,7 +197,7 @@ check("routes: every endpoint the dialog uses",
    "\"/api/swapdlg/discard\"", "\"/api/swapdlg/save\"", "\"/api/swapdlg/compile\"", "\"/api/swapdlg/info\"",
    "\"/api/swapdlg/file/:where/:name\""].every((k) => rt.includes(k)));
 check("routes: a segment is a swap job through the swap STYLE, filed into vidTemp (no_assets), never queued twice",
-  /swap\.resolveStyle\(/.test(rt) && /(swap\.jobParams\(|\(m3 \? M3 : swap\)\.jobParams\()/.test(rt) && /p\.no_assets = true/.test(rt)
+  /(swap\.resolveStyle\(|\(m3 \? M3 : swap\)\.resolveStyle\()/.test(rt) && /(swap\.jobParams\(|\(m3 \? M3 : swap\)\.jobParams\()/.test(rt) && /p\.no_assets = true/.test(rt)
   && /already in the queue/.test(rt) && /SS\.dirOf\(pdir\(\), "temp"\)/.test(rt));
 check("routes: Retry = a new seed; Upscale = the SAME seed + the ⚙ upscaler stage (refused without one)",
   /seed: upscale \? r0\.seed : undefined/.test(rt) && /takeUpscale\.NO_UPSCALER/.test(rt) && /p\.upscale_stage = o\.stage/.test(rt));
@@ -279,7 +279,7 @@ check("the page loads static/swapdlg.js and installs it with the prompt bar's si
     ["📂 Load video", "Start", "Duration", "Max", "✂ Auto segment", "⇄ Swap", "⇄ Swap all"].every((k) => bar.includes(k)), bar);
   const ql = cols[1] ? cols[1].querySelector(".swBar .swQual") : null;
   check("the video menubar: Quality (Fast / Full / Best), showing the record's (full)",
-    ql && Array.from(ql.options).map((o) => o.value).join() === "fast,full,best" && ql.value === "full");
+    ql && Array.from(ql.options).map((o) => o.value).join() === "fast,full,best,pika" && ql.value === "full");   // 3.159.0: + Pika Turbo
   if (ql) { ql.value = "best"; ql.dispatchEvent(new w.Event("change")); await new Promise((r) => setTimeout(r, 20)); }
   check("...changing it saves it (POST /api/swapdlg/set {quality})",
     calls.some((x) => x.url === "/api/swapdlg/set" && x.body && x.body.quality === "best"));

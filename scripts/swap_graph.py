@@ -102,7 +102,7 @@ def find_swap_lora(names):
     return next((n for n in names if SWAP_LORA_RE.search(n) and "turbo" not in n.lower()), None)
 
 
-def add_swap_lora(g, name, strength=SWAP_LORA_STRENGTH):
+def add_swap_lora(g, name, strength=SWAP_LORA_STRENGTH, what="swap LoRA"):
     """Stack the swap LoRA onto the graph's LoRA loader -> (graph, note).
     rgthree's Power Lora Loader gets one more lora_N row (on); otherwise a
     LoraLoaderModelOnly goes between the gen model's loader and whatever read
@@ -116,7 +116,7 @@ def add_swap_lora(g, name, strength=SWAP_LORA_STRENGTH):
         for kk, vv in ins.items():
             if (isinstance(vv, dict) and base(vv.get("lora")) == base(name) and vv.get("on") is not False) \
                     or (kk == "lora_name" and base(vv) == base(name)):
-                return g, f"swap LoRA: {name} is already in the graph (node {k})"
+                return g, f"{what}: {name} is already in the graph (node {k})"
     power = [k for k, v in g.items() if isinstance(v, dict)
              and str(v.get("class_type", "")).startswith("Power Lora Loader")]
     if power:
@@ -125,13 +125,13 @@ def add_swap_lora(g, name, strength=SWAP_LORA_STRENGTH):
         while f"lora_{n}" in ins:
             n += 1
         ins[f"lora_{n}"] = {"on": True, "lora": name, "strength": float(strength), "strengthTwo": None}
-        return g, f"swap LoRA: {name} @ {float(strength):g} stacked on the Power Lora Loader (node {power[0]}, lora_{n})"
+        return g, f"{what}: {name} @ {float(strength):g} stacked on the Power Lora Loader (node {power[0]}, lora_{n})"
     loaders = [k for k, v in g.items() if isinstance(v, dict) and v.get("class_type") in
                ("UNETLoader", "UnetLoaderGGUF", "CheckpointLoaderSimple", "DiffusionModelLoaderKJ")]
     if not loaders:
-        return g, "swap LoRA: the graph has no model loader to hang it on - skipped"
+        return g, f"{what}: the graph has no model loader to hang it on - skipped"
     src = loaders[0]
-    nid = "h3swaplora"
+    nid = "h3swaplora" if what == "swap LoRA" else "h3" + re.sub(r"[^a-z0-9]", "", what.lower())[:16]
     for v in g.values():
         if isinstance(v, dict):
             for kk, vv in (v.get("inputs") or {}).items():
@@ -139,8 +139,8 @@ def add_swap_lora(g, name, strength=SWAP_LORA_STRENGTH):
                     v["inputs"][kk] = [nid, 0]
     g[nid] = {"class_type": "LoraLoaderModelOnly",
               "inputs": {"model": [src, 0], "lora_name": name, "strength_model": float(strength)},
-              "_meta": {"title": "H3 Character Swap LoRA"}}
-    return g, f"swap LoRA: {name} @ {float(strength):g} (built {nid} after node {src})"
+              "_meta": {"title": "H3 Character Swap LoRA" if what == "swap LoRA" else what}}
+    return g, f"{what}: {name} @ {float(strength):g} (built {nid} after node {src})"
 
 
 # 2.336.0 (Tim: "the character swap video is still not working, i
@@ -157,7 +157,27 @@ QUALITIES = {
     "fast": {"label": "Fast (turbo LoRA, 4 steps)", "turbo": True, "steps": None, "scheduler": None},
     "full": {"label": "Full (20 steps, no turbo)", "turbo": False, "steps": 20, "scheduler": "beta"},
     "best": {"label": "Best (28 steps, no turbo - the swap LoRA's own)", "turbo": False, "steps": 28, "scheduler": "beta"},
+    # 3.159.0 (Tim linked Pika-Labs/Pika-H3-Flex-Turbo-LoRA): Pika's Flex Turbo LoRA in place of the workflow's turbo -
+    # its README: strength 1.0, cfg 1, euler, scheduler simple, the file's own steps (8 HD / 4 / 2 draft)
+    "pika": {"label": "Pika Flex Turbo (its 8 / 4 / 2 steps)", "turbo": False, "pika": True, "steps": 8, "scheduler": "simple"},
 }
+PIKA_RE = re.compile(r"pika[_-]?h3[_-]?flex[_-]?turbo", re.I)
+
+
+def find_pika_lora(names):
+    """the Pika Flex Turbo LoRA among ComfyUI's LoRAs, or None - ref2va first (this graph is reference-to-video): 8-step HD,
+    4-step (the Singularity combo), its 0.3 GB lite, the 2-step draft; an fl2va file only when there is no ref2va one"""
+    pk = [str(n) for n in (names or []) if PIKA_RE.search(str(n))]
+    for want in ("8step_hd_ref2va", "4step_ref2va", "4step_ref2va_lite", "2step_draft_ref2va", "8step_hd_fl2va", "4step_fl2va"):
+        hit = next((n for n in pk if want in n.lower().replace("-", "_") and ("lite" in want or "lite" not in n.lower())), None)
+        if hit:
+            return hit
+    return pk[0] if pk else None
+
+
+def pika_steps(name):
+    n = str(name or "").lower()
+    return 8 if "8step" in n else 2 if "2step" in n else 4
 DEFAULT_QUALITY = "full"
 TURBO_RE = re.compile(r"(turbo|lightx2v|lightning|distill|\bcausvid|[_-]4step|[_-]8step)", re.I)
 
@@ -168,15 +188,20 @@ def is_turbo(name):
     return bool(TURBO_RE.search(n)) and not SWAP_LORA_RE.search(n)
 
 
-def apply_quality(g, quality=None):
+def apply_quality(g, quality=None, pika=None):
     """Quality -> (graph, notes). fast = untouched; full / best switch every
     turbo LoRA off (Power Lora Loader rows off; a LoraLoaderModelOnly turbo
     node is bypassed - its readers get its model input) and set the
-    scheduler's steps + beta."""
+    scheduler's steps + beta. 3.159.0: pika = the other turbo LoRAs off, Pika's
+    Flex Turbo LoRA (`pika` = its name in ComfyUI) stacked at 1.0, its own steps,
+    simple, euler; no Pika LoRA in ComfyUI = Fast, said so."""
     q = str(quality or DEFAULT_QUALITY).lower()
     if q not in QUALITIES:
         q = DEFAULT_QUALITY
     spec = QUALITIES[q]
+    if spec.get("pika") and not pika:
+        g2, n2 = apply_quality(g, "fast")
+        return g2, ["quality pika: no Pika Flex Turbo LoRA in ComfyUI's loras (Setup -> Models -> Video extras) - Fast instead"] + n2
     g = copy.deepcopy(g)
     notes = []
     if spec["turbo"]:
@@ -188,11 +213,12 @@ def apply_quality(g, quality=None):
         ins = v.get("inputs") or {}
         if str(v.get("class_type", "")).startswith("Power Lora Loader"):
             for kk, row in ins.items():
-                if kk.startswith("lora_") and isinstance(row, dict) and row.get("on") is not False and is_turbo(row.get("lora")):
+                if kk.startswith("lora_") and isinstance(row, dict) and row.get("on") is not False and is_turbo(row.get("lora")) \
+                        and not (spec.get("pika") and PIKA_RE.search(str(row.get("lora")))):
                     row["on"] = False
                     off.append(str(row.get("lora")))
     for k in [k for k, v in g.items() if isinstance(v, dict) and v.get("class_type") in ("LoraLoaderModelOnly", "LoraLoader")
-              and is_turbo((v.get("inputs") or {}).get("lora_name"))]:
+              and is_turbo((v.get("inputs") or {}).get("lora_name")) and not (spec.get("pika") and PIKA_RE.search(str((v.get("inputs") or {}).get("lora_name"))))]:
         node = g[k]
         src = (node.get("inputs") or {}).get("model")
         if not _is_link(src):
@@ -204,19 +230,27 @@ def apply_quality(g, quality=None):
                         v["inputs"][kk] = list(src)
         off.append(str(node["inputs"].get("lora_name")))
         g.pop(k)
+    want_steps = pika_steps(pika) if spec.get("pika") else spec["steps"]
+    if spec.get("pika"):
+        g, pn = add_swap_lora(g, pika, 1.0, "Pika Flex Turbo LoRA")
+        notes.append(pn)
+        for v in g.values():
+            if isinstance(v, dict) and v.get("class_type") in ("KSamplerSelect", "KSampler", "KSamplerAdvanced") \
+                    and isinstance((v.get("inputs") or {}).get("sampler_name"), str):
+                v["inputs"]["sampler_name"] = "euler"
     steps = []
     for k, v in g.items():
         if not isinstance(v, dict):
             continue
         ct, ins = v.get("class_type"), v.get("inputs") or {}
         if ct in ("BasicScheduler", "KSampler", "KSamplerAdvanced") and isinstance(ins.get("steps"), int):
-            ins["steps"] = spec["steps"]
+            ins["steps"] = want_steps
             if "scheduler" in ins and not _is_link(ins.get("scheduler")):
                 ins["scheduler"] = spec["scheduler"]
             steps.append(k)
     notes.append(f"quality {q}: {spec['label']} - "
                  + (f"turbo LoRA off ({', '.join(off)})" if off else "no turbo LoRA in the graph")
-                 + (f"; {spec['steps']} steps, {spec['scheduler']} scheduler (node {', '.join(steps)})" if steps
+                 + (f"; {want_steps} steps, {spec['scheduler']} scheduler (node {', '.join(steps)})" if steps
                     else "; no scheduler node found - the steps stay the workflow's"))
     return g, notes
 

@@ -273,9 +273,9 @@ function queue(st, seg, o) {
   // 2.342.0: the ⚙ dialog - a fixed seed / a set size ride the H3 render too
   const seed = Number.isFinite(o.seed) && o.seed >= 0 ? o.seed : RS.seedFor(st.settings, () => crypto.randomInt(0, 2 ** 31));
   if (st.settings && st.settings.auto_size === false && st.settings.width && st.settings.height) { o = { ...o, width: st.settings.width, height: st.settings.height }; }
-  const ps = swap.resolveStyle(styles.read(core.STYLES_DIR, "video"), o.styleId, core.BASE);
   // 3.158.0: 🎬 3D → Video - the same H3 job, its own prompt, no swap LoRA, H3's own sound (lib/motion3d.js)
   const m3 = (o.engine || st.engine) === M3.ENGINE, vr0 = o.vr !== undefined ? o.vr : SS.vrParams(st.vr);
+  const ps = (m3 ? M3 : swap).resolveStyle(styles.read(core.STYLES_DIR, "video"), o.styleId, core.BASE);   // 3.159.0: Singularity for 3D
   const p = (m3 ? M3 : swap).jobParams({ workflow: ps.workflow, style: ps.style, video: videoPath(st.video), image,
     text: o.text != null ? o.text : st.text, start: seg.start, dur: seg.dur,
     quality: o.quality || st.quality,
