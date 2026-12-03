@@ -302,8 +302,10 @@
         if (E.body.busy && E.body.busy()) return say("🧊 still building - one moment");
         if (type === "fillet" || type === "chamfer") { const u = bodyUsing(L.id); if (u) { pickLayer(u.L); E.body.pickBody(u.L, u.b.id, true); return addFeat(u.L, type); } }
         const base = type === "revolve" ? "revolve" : "extrude";
-        const f = B().normFeature({ type: base, sketch: L.id, fromShape: true, mode: "new", dist: "40", dir: "one", axis: "left", angle: "360" }); f.name = base === "extrude" ? "Extrude1" : "Revolve1";
-        const more = type === "fillet" ? [B().normFeature({ type: "fillet", radius: "4", edges: "all" })] : type === "chamfer" ? [B().normFeature({ type: "chamfer", dist: "4", edges: "all" })] : [];
+        const tx = !!L.shape.fromText, th = Math.max(1, sk.box.h);       // 3.146.0: text from 'T Text on face': a depth and an edge for its size, the letters' top edges
+        const f = B().normFeature({ type: base, sketch: L.id, fromShape: true, mode: "new", dist: tx ? String(niceOf(th * 0.3)) : "40", dir: "one", axis: "left", angle: "360" }); f.name = base === "extrude" ? "Extrude1" : "Revolve1";
+        const er = tx ? String(Math.max(0.5, niceOf(th * 0.04))) : "4", ew = tx ? (U3.plane && U3.plane.mode === "cut" ? "bottom" : "top") : "all";   // engraved: its floor
+        const more = type === "fillet" ? [B().normFeature({ type: "fillet", radius: er, edges: ew })] : type === "chamfer" ? [B().normFeature({ type: "chamfer", dist: er, edges: ew })] : [];
         if (more[0]) more[0].name = more[0].type === "fillet" ? "Fillet1" : "Chamfer1";
         if (planeNow()) return toFace([f].concat(more), [L], L);       // 3.141.0: sketched on a face - onto that face
         const body = B().newBody({ name: L.name }); body.features.push(f, ...more); const fill = fillOf(L); if (fill) body.look.color = fill;
@@ -390,12 +392,15 @@
           box.appendChild(Object.assign(doc.createElement("span"), { className: "pc3h", textContent: words.join(" + ") + " picked" }));
           btn("✥ Move (G)", "Move them all by the same amount - the body's own corners (Blender's G): X / Y / Z = one axis, Shift = fine, click = done, Esc = put back", () => { const Gq = moveGq(L); if (Gq) startGrab(Gq, lastQ || Gq.c, true, true); }, "pc3dMoveSel");
           btn("⬆ Extrude all (E)", "Extrude every pick: faces pushed, edges -> new faces, vertices -> new edges (then move them together)", () => Promise.resolve(extrudePick(L)).then((ids) => { const Gq = multiGq(L, ids || []); if (Gq) startGrab(Gq, lastQ || Gq.c, true, true); }), "pc3dExtPick");
+          if (n("edge")) { btn("◜ Fillet edges", "Round just the picked edges (Fusion's fillet) - then drag the handle on the edge, the body follows live", () => filletPick(L, "fillet"), "pc3dFilletPick"); btn("◺ Chamfer edges", "Bevel just the picked edges - then drag the handle", () => filletPick(L, "chamfer"), "pc3dChamferPick"); }   // 3.146.0
           if (n("face")) btn("⧈ Offset (I)", "Offset the picked faces' outlines into them (an inset) - each face split, the inner one to push", () => offsetPick(L), "pc3dOffset");
           btn("✕", "Pick nothing", () => { U3.pick = null; U3.sel = []; U3.key = ""; paint3d(); E.drawOverlay(); }, "pc3dPickNone");
           sep();
         } else if (pk) {
           const what = { face: "face", edge: "edge", vertex: "vertex" }[pk.kind];
           btn("✥ Move (G)", "Move the picked " + what + " - the body's own corners move with it (Blender's G): X / Y / Z = one axis, Shift = fine, click = done, Esc = put back", () => { const Gq = moveGq(L); if (Gq) startGrab(Gq, lastQ || Gq.c, true, true); }, "pc3dMoveSel");
+          if (pk.kind === "edge") { btn("◜ Fillet edge", "Round just this edge (Fusion's fillet; Shift+click / Alt+click for more) - then drag the handle on it, the body follows live", () => filletPick(L, "fillet"), "pc3dFilletPick"); btn("◺ Chamfer edge", "Bevel just this edge - then drag the handle on it", () => filletPick(L, "chamfer"), "pc3dChamferPick"); }   // 3.146.0
+          if (pk.kind === "face") btn("T Text on face…", "Type text on this face: it turns to look at the face, the text becomes a shape (its letters' outlines) on it - then ⬆ Extrude / ◜ Fillet / ◺ Chamfer put the letters on the face (Join = raised, Cut = engraved)", () => textDialog(L, pk), "pc3dTextFace");   // 3.146.0
           if (pk.kind === "face") btn("⧈ Offset (I)", "Offset the face's outline into it (an inset, Blender's I / SketchUp's Offset) - the face split, the inner one to push; Depth pushes / sinks it at once", () => offsetPick(L), "pc3dOffset");
           btn("⬆ Extrude " + what, { face: "Push / pull the picked face along its normal (a minus = a pocket)", edge: "Sweep the picked edge into a NEW FACE", vertex: "Pull the picked vertex into a NEW EDGE" }[pk.kind] + " - then drag its arrow or type the distance", () => extrudePick(L), "pc3dExtPick");
           if (pk.kind === "face") {                                        // 3.141.0
@@ -436,7 +441,7 @@
                 w.appendChild(i); box.appendChild(w);
               });
             } else if (kind === "c") { const w = doc.createElement("label"), c = doc.createElement("input"); c.type = "checkbox"; c.checked = !!one[k]; c.onchange = () => setVal(L, f.id, k, c.checked); w.appendChild(c); w.appendChild(doc.createTextNode(label)); box.appendChild(w); }
-            else sel(label, kind, one[k], (v) => setVal(L, f.id, k, v), "pc3d_" + k);
+            else sel(label, k === "edges" && one.edges === "picked" ? kind.concat([["picked", "Picked (" + (one.refs || []).length + ")"]]) : kind, one[k], (v) => setVal(L, f.id, k, v), "pc3d_" + k);   // 3.146.0
           }
           const w = doc.createElement("label"), on = doc.createElement("input"); on.type = "checkbox"; on.checked = !f.off; on.id = "pc3dOn"; w.title = "On / suppressed (kept, left out)"; on.onchange = () => setVal(L, f.id, "off", on.checked); w.appendChild(on); w.appendChild(doc.createTextNode("on")); box.appendChild(w);
           btn("✎", "Its full dialog", () => E.body.editFeature && E.body.editFeature(L, f));
@@ -558,14 +563,26 @@
         const { ac, f } = fn, k = f.type === "fillet" ? "radius" : "dist";
         let v; try { v = B().expr(f[k], B().resolveParams(ac.params || []).values); } catch (e) { return null; }
         const m = E.body.meshOf(L, ac); if (!(v > 0) || !m) return null;
-        const ck = [f.id, f.type, f.edges, v].join("|"); let c = sizeCache.get(m);
-        if (!c || c.key !== ck) { c = { key: ck, refs: sizeRefs(m, f.type, f.edges, v) }; sizeCache.set(m, c); }
+        const ck = [f.id, f.type, f.edges, v, JSON.stringify(f.refs || 0)].join("|"); let c = sizeCache.get(m);
+        if (!c || c.key !== ck) { c = { key: ck, refs: f.edges === "picked" ? pickedSizeRefs(f) : sizeRefs(m, f.type, f.edges, v) }; sizeCache.set(m, c); }   // 3.146.0: + picked edges
         if (!c.refs.length) return null;
-        const xf = PB().itemXf(ac), X = L.smart.scene3d || L.smart.body, kf = KF[f.type], P3 = (r, R) => [0, 1, 2].map((i) => R.C[i] - (R.s[i] + R.t[i]) * r * kf);
+        const xf = PB().itemXf(ac), X = L.smart.scene3d || L.smart.body, kf = KF[f.type], P3 = (r, R) => (R.f ? R.f(r) : [0, 1, 2].map((i) => R.C[i] - (R.s[i] + R.t[i]) * r * kf));
         const dz = (R) => (PB().toScreen ? PB().toScreen(X.view, xf(...P3(v, R)))[2] : 0), R = c.refs.slice().sort((a, b) => dz(b) - dz(a))[0];   // the front-most
         const at = (r) => { const q = P3(r, R); return E.body.pointOnCanvas(L, xf(q[0], q[1], q[2])); };
         const a = at(v), a2 = at(v + 1), dv = [a2[0] - a[0], a2[1] - a[1]], per = Math.hypot(dv[0], dv[1]); if (!(per > 0.02)) return null;
         return { L, fid: f.id, k, v, at, u: [dv[0] / per, dv[1] / per], per, word: f.type === "fillet" ? "Radius" : "Size", kind: f.type, c: E.body.pointOnCanvas(L, xf(R.C[0], R.C[1], R.C[2])) };
+      }
+      /** 3.146.0: a fillet / chamfer of PICKED edges: its handle on each picked edge from the two faces' normals there -
+          a fillet r passes p + r (ŝ − s / (1 + n1·n2)) (s = n1 + n2), a chamfer d through p + d (t1 + t2) / 2 (t = along each
+          face, away from the edge) - any angle between the faces */
+      function pickedSizeRefs(f) {
+        const u = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return v.map((x) => x / l); };
+        return (f.refs || []).filter((r) => r.n1 && r.n2).map((r) => {
+          const n1 = u(r.n1), n2 = u(r.n2), c = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2], s = [0, 1, 2].map((i) => n1[i] + n2[i]), sl = Math.hypot(...s) || 1, p = r.p;
+          if (f.type === "fillet") { if (1 + c < 1e-6) return null; return { C: p, f: (rr) => [0, 1, 2].map((i) => p[i] + rr * (s[i] / sl - s[i] / (1 + c))) }; }
+          const t1 = u([0, 1, 2].map((i) => -(n2[i] - c * n1[i]))), t2 = u([0, 1, 2].map((i) => -(n1[i] - c * n2[i])));
+          return { C: p, f: (d) => [0, 1, 2].map((i) => p[i] + (d * (t1[i] + t2[i])) / 2) };
+        }).filter(Boolean);
       }
       const SZ_ARROW = 24;
       const nearSize = (Z, q, z) => { const h = Z.at(Z.v), t = [h[0] + Z.u[0] * SZ_ARROW / z, h[1] + Z.u[1] * SZ_ARROW / z]; return Math.hypot(q[0] - h[0], q[1] - h[1]) * z < 10 || segD(q, h, t).d * z < 7; };
@@ -668,6 +685,70 @@
         for (const f of fs) { if (f.type === "edgeface") { const l = edgeLine(L, gb.ac, f.ref.p); if (l) segs.push(...l); else segs.push([f.ref.a, f.ref.b]); } else dots.push(f.ref.p); }
         const c3 = cent(fs.map((f) => f.ref.p));
         return { L, kind: "multi", fids: fs.map((f) => f.id), ac: gb.ac, toC: gb.toC, segs, dots, p: c3, V0: [0, 0, 0], end: c3, c: gb.toC(c3), one: { type: fs[0].type } };
+      }
+      /* ---- 3.146.0 (Tim: "allow interactive fillet like fusion 360"): pick edges (click, Shift, Alt loop, Ctrl+Alt ring) ▸
+         ◜ Fillet edges / ◺ Chamfer edges = a fillet of just those edges (body3d edges "picked": refs = each edge's middle
+         and its two faces' normals); its handle sits on the edge - drag it and the body is built live (3.144) */
+      function edgeRefOf(m, T, pk) {
+        const e = T.edges.find((x) => x.g === pk.g), out = { p: pk.ref.p.slice() }; if (!e || e.faces.length < 2) return out;
+        const V = m.vertices, N = m.normals, Tr = m.triangles, q = pk.ref.p, nOf = (fi) => {
+          const F = T.faces[fi]; let best = -1, bd = Infinity;
+          for (let t = F.gr[0]; t + 2 < F.gr[0] + F.gr[1]; t += 3) { const c = [0, 1, 2].map((i) => (V[3 * Tr[t] + i] + V[3 * Tr[t + 1] + i] + V[3 * Tr[t + 2] + i]) / 3), d = Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]); if (d < bd) { bd = d; best = t; } }
+          if (best < 0) return null; const n = [0, 1, 2].map((i) => N[3 * Tr[best] + i] + N[3 * Tr[best + 1] + i] + N[3 * Tr[best + 2] + i]); return unit3(n);
+        };
+        const n1 = nOf(e.faces[0]), n2 = nOf(e.faces[1]); if (n1 && n2) Object.assign(out, { n1, n2 }); return out;
+      }
+      function filletPick(L, type) {
+        const edges = allPicks(L).filter((k) => k.kind === "edge"); if (!edges.length) return say("🧊 pick an edge first (Pick ▾ Edge) - Shift+click / Alt+click for more");
+        const b0 = L.smart.scene3d.bodies.find((b) => b.id === edges[0].bid), m = b0 && E.body.meshOf(L, b0); if (!m) return;
+        if (E.body.active(L).id !== b0.id) E.body.pickBody(L, b0.id, true);
+        const T = topoOf(m), refs = edges.map((pk) => edgeRefOf(m, T, pk)), b2 = clone(b0), sz = String(niceOf(sizeOfBody(L, b0) * 0.05));
+        const f = B().normFeature(type === "fillet" ? { type, radius: sz, edges: "picked", refs } : { type, dist: sz, edges: "picked", refs });
+        f.name = (type === "fillet" ? "Fillet" : "Chamfer") + (b2.features.filter((x) => x.type === type).length + 1);
+        b2.features.push(f); U3.feat[L.id + "/" + b2.id] = f.id; U3.pick = null; U3.sel = [];
+        return E.body.commit(L, b2, "🧊 " + type + " " + edges.length + " edge(s)").then(() => { U3.key = ""; paint3d(); E.drawOverlay(); say("🧊 " + f.name + " on " + edges.length + " picked edge(s) - drag its handle on the edge (the body follows live) or type the size in the bar"); });
+      }
+      /* ---- 3.146.0 (Tim: "allow text on a selected face, convert the text to a shape and allow extrude, fillet/chamfer"):
+         T Text on face… - the face becomes the drawing plane (✎ Sketch on face, the view turned to it), the text's OUTLINES
+         (pctype outlinesOf - the font's own file) a shape layer in the middle of the face, picked: the 3D bar's ⬆ Extrude /
+         ◜ Fillet / ◺ Chamfer put the letters on the face (Join = raised, Cut = engraved) as a feature that follows the shape. */
+      function textDialog(L, pk) {
+        const fonts = Object.keys((E.D && E.D.FONT_STACK) || {}).filter((f) => !/^(serif|sans-serif|monospace)$/.test(f)), sv = JSON.parse(store.get("bar3d.text", "{}") || "{}");
+        const drow = (label, inner) => `<div class="rw" style="display:flex;gap:8px;align-items:center;margin:3px 0"><span style="min-width:96px">${label}</span>${inner}</div>`;   // (row = the bar here)
+        const html = drow("Text", `<input type="text" id="b3tStr" value="${esc(sv.str || "Text")}" style="width:220px">`)
+          + drow("Font", `<input type="text" id="b3tFont" list="b3tFonts" value="${esc(sv.font || (E.D && E.D.TEXT_DEFAULT && E.D.TEXT_DEFAULT.font) || "Arial")}" style="width:160px"><datalist id="b3tFonts">${fonts.map((f) => `<option value="${esc(f)}">`).join("")}</datalist> <label><input type="checkbox" id="b3tBold"${sv.bold ? " checked" : ""}> Bold</label>`)
+          + drow("Size", `<input type="text" id="b3tSize" value="${esc(sv.size || "")}" placeholder="fits the face" style="width:80px"> px`)
+          + '<div class="hint" style="opacity:.75;margin-top:4px">The view turns to look at the face and the text\'s letters become a shape on it - then ⬆ Extrude (Join = raised, Cut = engraved), ◜ Fillet or ◺ Chamfer in the 3D bar.</div>';
+        E.ui.dialog("T Text on the face", html, (d) => {
+          const o = { str: d.querySelector("#b3tStr").value || "Text", font: d.querySelector("#b3tFont").value.trim() || "Arial", bold: d.querySelector("#b3tBold").checked, size: parseFloat(d.querySelector("#b3tSize").value) || 0 };
+          store.set("bar3d.text", JSON.stringify(Object.assign({}, o, { size: o.size || "" })));
+          textOnFace(L, pk, o); return true;
+        }, { okLabel: "T Place the text" });
+      }
+      async function textOnFace(L, pk, o) {
+        if (!E.type || !E.type.outlinesOf || !PP()) return say("T Text on face: the type engine is not loaded");
+        await sketchOnFace(L, pk);                                       // the plane + the view straight at the face
+        const b = L.smart.scene3d.bodies.find((x) => x.id === pk.bid), pj = b && projOf(L, b); if (!pj) return;
+        const T = pj.m.triangles; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (let t = pk.gr[0]; t < pk.gr[0] + pk.gr[1] && t + 2 < T.length; t += 3) for (let s = 0; s < 3; s++) { const q = pj.P[T[t + s]]; x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }
+        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, fw = x1 - x0, fh = y1 - y0;
+        let size = o.size > 0 ? o.size : Math.max(8, Math.round(Math.min(fh * 0.4, (fw * 1.4) / Math.max(1, o.str.length))));
+        const t = Object.assign({}, (E.D && E.D.TEXT_DEFAULT) || {}, { str: o.str, font: o.font, size, weight: o.bold ? 700 : 400, italic: false, color: "#222222", x: 0, y: 0 });
+        say("T the text's outlines - reading the font file…");
+        const r = await E.type.outlinesOf(t); if (!r || r.err) return say("T Text on face: " + ((r && r.err) || "no outlines"));
+        const path = r.path, bb = PP().bbox(path); if (!bb || !(bb.w > 0)) return say("T Text on face: the text has nothing to outline");
+        const dx = cx - (bb.x + bb.w / 2), dy = cy - (bb.y + bb.h / 2);
+        for (const sub of path.subs || []) for (const q of sub.pts || []) { q.x += dx; q.y += dy; q.ix += dx; q.iy += dy; q.ox += dx; q.oy += dy; }
+        let N = null;
+        E.structOp("text on a face", () => {
+          N = E.makeLayer("T " + o.str.slice(0, 24), S.w, S.h, "shape");
+          N.shape = Object.assign({}, E.D.SHAPE_DEFAULT, { kind: "path", path, fill: "#222222", fillOn: true, strokeOn: false, strokeW: 0, fromText: o.str });
+          if (root.PCPath && root.PCPath.syncShape) root.PCPath.syncShape(N.shape); E.D.rasterize(N);
+          S.layers.push(N); S.active = S.layers.length - 1;
+        });
+        E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel(); U3.key = ""; paint3d(); E.drawOverlay();
+        say("T \"" + o.str + "\" on the face (" + (r.font || o.font) + ") - ⬆ Extrude / ◜ Fillet / ◺ Chamfer in the 3D bar put the letters on it (Join = raised, Cut = engraved)");
+        return N;
       }
       /** ⧈ OFFSET the picked face(s) (Tim: "add an offset tool to offset a face") - the outline offset into the face (Blender's
           Inset, SketchUp's Offset): the face split in two, the inner one to pick and push; its Depth pushes / sinks it at once */
@@ -1077,7 +1158,7 @@
         const p = px || 1 / (S.zoom || 1), T = pj.m.triangles, P = pj.P; g.save(); g.fillStyle = "rgba(245,158,44,.12)"; g.strokeStyle = "rgba(245,158,44,.9)"; g.lineWidth = 1.5 * p; g.setLineDash([6 * p, 4 * p]);
         g.beginPath(); for (let t = U3.plane.gr[0]; t < U3.plane.gr[0] + U3.plane.gr[1] && t + 2 < T.length; t += 3) { const a = P[T[t]], c = P[T[t + 1]], d = P[T[t + 2]]; g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); } g.fill(); g.restore();
       });
-      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, withVal, grab: grabOf, grabbing: () => !!(man && man.Gr), grabState: () => (man && man.Gr ? { cur: man.cur.slice(), axis: man.axis, modal: man.modal } : null), nav3d, bodyUsing, state: U3, arrow: arrowOf, arrows, arc: arcOf, size: sizeOf, hover: () => U3.hover, dragging: () => !!man, pickAt, extrudePick,
+      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, withVal, grab: grabOf, grabbing: () => !!(man && man.Gr), grabState: () => (man && man.Gr ? { cur: man.cur.slice(), axis: man.axis, modal: man.modal } : null), nav3d, bodyUsing, state: U3, arrow: arrowOf, arrows, arc: arcOf, size: sizeOf, hover: () => U3.hover, dragging: () => !!man, pickAt, extrudePick, filletPick, textOnFace,
         onFace: () => !!planeNow(), toFace, lookView, lookAtFace, sketchOnFace, faceSteps };
     }
   }

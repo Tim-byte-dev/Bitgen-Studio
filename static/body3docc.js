@@ -204,6 +204,13 @@
     try { args.Append(body.wrapped); tools.Append(face.wrapped); sp.SetArguments(args); sp.SetTools(tools); sp.Build(); if (sp.HasErrors()) throw new Error("could not split the face"); return R.cast(sp.Shape()); }
     finally { args.delete(); tools.delete(); sp.delete(); }
   }
+  /** 3.146.0: the edges picked on the canvas, found again (the nearest edge to each picked middle) -> an EdgeFinder filter */
+  function pickedEdges(R, body, refs) {
+    const bb = body.boundingBox.bounds, tol = Math.max(1e-3, Math.hypot(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1], bb[1][2] - bb[0][2]) * 2e-3), list = [];
+    for (const r of refs || []) { const hit = nearest(R, body.edges, r.p); if (hit.shape && hit.d < tol && !list.some((e) => e.isSame(hit.shape))) list.push(hit.shape); }
+    if (!list.length) throw new Error("the picked edges are gone (an earlier feature changed them)");
+    return (e) => e.inList(list);
+  }
   function buildWith(R, job) {
     let body = null; const warnings = [], extras = [];   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
     for (const op of job.ops || []) {
@@ -234,8 +241,8 @@
         }
         else if (op.op === "vmove") body = moveCorners(R, body, op.moves);              // 3.145.0
         else if (op.op === "offsetface") body = offsetFace(R, body, op);               // 3.145.0
-        else if (op.op === "fillet") body = body.fillet(op.radius, edgeFinder(op.edges, body));
-        else if (op.op === "chamfer") body = body.chamfer(op.dist, edgeFinder(op.edges, body));
+        else if (op.op === "fillet") body = body.fillet(op.radius, op.edges === "picked" ? pickedEdges(R, body, op.refs) : edgeFinder(op.edges, body));
+        else if (op.op === "chamfer") body = body.chamfer(op.dist, op.edges === "picked" ? pickedEdges(R, body, op.refs) : edgeFinder(op.edges, body));
         else if (op.op === "split") {
           const B = 1e5, o = op.offset, pos = op.keep !== "neg";
           const box = op.plane === "XY" ? R.makeBox(pos ? [-B, -B, o] : [-B, -B, -B], pos ? [B, B, B] : [B, B, o])
@@ -268,7 +275,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace };
+  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

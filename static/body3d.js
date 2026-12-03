@@ -181,8 +181,12 @@
     const o = Object.assign({ id: f.id || fid(), name: f.name || t[0].toUpperCase() + t.slice(1), off: !!f.off }, f, { type: t });
     if (t === "extrude") Object.assign(o, { dist: o.dist == null ? "20" : String(o.dist), dist2: o.dist2 == null ? "0" : String(o.dist2), dir: ["one", "sym", "two"].includes(o.dir) ? o.dir : "one", mode: MODES.includes(o.mode) ? o.mode : "join", profiles: o.profiles == null ? "all" : o.profiles, z: o.z == null ? "0" : String(o.z), taper: o.taper == null ? "0" : String(o.taper) });
     if (t === "revolve") Object.assign(o, { angle: o.angle == null ? "360" : String(o.angle), axis: o.axis == null ? "y" : o.axis, mode: MODES.includes(o.mode) ? o.mode : "join", profiles: o.profiles == null ? "all" : o.profiles, z: o.z == null ? "0" : String(o.z) });
-    if (t === "fillet") Object.assign(o, { radius: o.radius == null ? "2" : String(o.radius), edges: EDGE_SETS.includes(o.edges) ? o.edges : "all" });
-    if (t === "chamfer") Object.assign(o, { dist: o.dist == null ? "2" : String(o.dist), edges: EDGE_SETS.includes(o.edges) ? o.edges : "all" });
+    // 3.146.0: edges "picked" = only the edges picked on the canvas (refs [{p (an edge's middle), n1, n2 (its two faces' outward
+    // normals - where the size handle goes)}], found again by the nearest edge to p when the body is rebuilt; Fusion's way)
+    const edgesOf = (o) => (EDGE_SETS.includes(o.edges) || (o.edges === "picked" && Array.isArray(o.refs) && o.refs.length) ? o.edges : "all");
+    const refsOf = (o) => (o.edges === "picked" && Array.isArray(o.refs) ? o.refs.filter((r) => r && Array.isArray(r.p)).map((r) => Object.assign({ p: r.p.map((x) => +x || 0) }, Array.isArray(r.n1) && Array.isArray(r.n2) ? { n1: r.n1.map((x) => +x || 0), n2: r.n2.map((x) => +x || 0) } : {})) : undefined);
+    if (t === "fillet") { Object.assign(o, { radius: o.radius == null ? "2" : String(o.radius), edges: edgesOf(o) }); if (o.edges === "picked") o.refs = refsOf(o); else delete o.refs; }
+    if (t === "chamfer") { Object.assign(o, { dist: o.dist == null ? "2" : String(o.dist), edges: edgesOf(o) }); if (o.edges === "picked") o.refs = refsOf(o); else delete o.refs; }
     if (t === "split") Object.assign(o, { plane: ["XY", "XZ", "YZ"].includes(o.plane) ? o.plane : "XY", offset: o.offset == null ? "0" : String(o.offset), keep: o.keep === "neg" ? "neg" : "pos" });
     if (t === "shell") Object.assign(o, { thick: o.thick == null ? "2" : String(o.thick), face: ["top", "bottom", "none"].includes(o.face) ? o.face : "top" });
     // 3.131.0: COMBINE (Fusion's Combine) - another body of the 3D layer (a copy: its params / features / snap) joined / cut /
@@ -268,8 +272,8 @@
           first = false;
         } else {
           if (first) throw bad("make a body first (Extrude or Revolve)");
-          if (f.type === "fillet") { const r = val(f.radius, values, "radius"); if (r <= 0) throw bad("the radius must be more than 0"); ops.push({ op: "fillet", id: f.id, radius: r, edges: f.edges }); }
-          if (f.type === "chamfer") { const d = val(f.dist, values, "distance"); if (d <= 0) throw bad("the distance must be more than 0"); ops.push({ op: "chamfer", id: f.id, dist: d, edges: f.edges }); }
+          if (f.type === "fillet") { const r = val(f.radius, values, "radius"); if (r <= 0) throw bad("the radius must be more than 0"); ops.push({ op: "fillet", id: f.id, radius: r, edges: f.edges, refs: f.refs }); }
+          if (f.type === "chamfer") { const d = val(f.dist, values, "distance"); if (d <= 0) throw bad("the distance must be more than 0"); ops.push({ op: "chamfer", id: f.id, dist: d, edges: f.edges, refs: f.refs }); }
           if (f.type === "split") ops.push({ op: "split", id: f.id, plane: f.plane, offset: val(f.offset, values, "offset"), keep: f.keep });
           if (f.type === "shell") { const t = val(f.thick, values, "thickness"); if (t <= 0) throw bad("the thickness must be more than 0"); ops.push({ op: "shell", id: f.id, thick: t, face: f.face }); }
           if (f.type === "vmove") { if (!f.moves.length) throw bad("no corners to move"); ops.push({ op: "vmove", id: f.id, moves: f.moves }); }

@@ -11127,6 +11127,22 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool, **Pick ▾*
   so the result looks real. An edit of the whole picture with a 3D layer picked comes back as a layer with a
   **transparent background** (the subject cut out of the result).
 
+### 🧊 Interactive fillet / chamfer of picked edges; text on a face (3.146.0)
+
+In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
+
+- **Interactive fillet (Fusion's way):** set **Pick ▾** to **Edge** and click an edge (Shift+click for more, Alt+click for a
+  loop, Ctrl+Alt+click for a ring). **◜ Fillet edge(s)** rounds just those edges, **◺ Chamfer edge(s)** bevels them. A blue
+  handle sits on the edge - drag it away from the edge and the body is rebuilt live; let go = one undo step. The bar shows
+  Radius / Size and **Edges: Picked (n)** (choose All / Top … to go back to a whole set). The edges are found again when
+  the body is rebuilt; if an earlier change removes them, a warning says so.
+- **Text on a face:** set **Pick ▾** to **Face**, click a face, **T Text on face…**: type the text, choose a font (Bold), a size
+  (empty = fits the face) and **T Place the text**. The view turns to look straight at the face and the text's letters become
+  a shape on it (their outlines from the font's file - the holes in A, B, O … kept), picked. Then in the 3D bar:
+  **⬆ Extrude** = raised letters, Join / Cut = raised or engraved, **◜ Fillet** / **◺ Chamfer** = letters with rounded /
+  bevelled tops (an engraving: its floor). Depth and sizes start to suit the text; the letters stay a feature of the body -
+  drag the depth arrow or type the values, and editing the hidden text shape rebuilds them.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved
