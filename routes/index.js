@@ -314,6 +314,7 @@ function mount(app) {
   require("./body3d").mount(app);       // 2.471.0: parametric 3D bodies - the engine setting + the Blender engine
   require("./unreal").mount(app);       // 2.472.0: the Unreal Engine 5.8 bridge (lib/unreal.js <-> ue/bitGenBridge)
   require("./codeDock").mount(app);     // 3.154.0: the 💻 Code docker - save to the 🧰 folder, ▶ Run in Unreal (ext/codedock)
+  require("./chatDocs").mount(app);     // 3.162.0: files for the chat's LLM to analyse (lib/chatDocs.js - the 📎 strip over the prompt)
   require("./ueView").mount(app);       // 3.156.0: the 🎮 Unreal View docker - ▶ Simulate, focus an actor, a mesh in bitGen's viewer (ext/ueviewdock)
   require("./layout").mount(app);      // 2.438.0: dialog_layout.cfg / panel_layout.cfg - where windows were left
   require("./stylesRestore").mount(app);   // 2.547.0: ↺ the built-in styles back (Krea 2 …)
@@ -3343,8 +3344,10 @@ const trap = require("../lib/trap");
     });
   });
 
-  app.post("/api/chat/new", (_req, res) =>
-    res.json({ session: chatStore.newSession(chatDir()), messages: [] }));
+  app.post("/api/chat/new", (_req, res) => {
+    require("../lib/chatDocs").clear(chatDir());          // 3.162.0: a new chat starts without the attached files
+    res.json({ session: chatStore.newSession(chatDir()), messages: [], docs: [] });
+  });
 
   /** SAVE (2.164.0, by instruction): freeze the current conversation file as
    *  the archive; the chat continues in a fresh copy. */
@@ -3367,6 +3370,7 @@ const trap = require("../lib/trap");
   app.post("/api/chat/clear", (_req, res) => {
     const r = chatStore.clear(chatDir());
     if (r.error) return res.status(500).json({ error: "the chat could not be cleared" });
+    require("../lib/chatDocs").clear(chatDir());          // 3.162.0: 🧹 takes the attached files off too
     res.json({ ok: true, session: r.session, cleared: r.cleared });
   });
 
@@ -3557,6 +3561,7 @@ const trap = require("../lib/trap");
         + refBlock
         + (songAsk ? songwriter.FORMAT_NOTE : "")
         + loraWords.systemNote(loraWords.forPaths(loraWords.pathsFor(b.context || {}, core.STYLES_DIR)))   // 2.581.0 / 2.585.0: the LoRAs in use - override -> temporary, else the style's
+        + require("../lib/chatDocs").blockFor(dir, core.getConfig())   // 3.162.0: the 📎 files attached for the LLM to analyse
         + visionNote
         + require("../lib/security").nameNote() }];   // 2.940.0: the user's preferred name (Settings ▸ Security), used warmly
     for (const m of recalled) messages.push({ role: m.role, content: m.text });

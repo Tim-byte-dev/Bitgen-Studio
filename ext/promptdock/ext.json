@@ -13,6 +13,7 @@
     "ptagent.js",
     "ptapp.js",
     "ptue.js",
-    "promptsize.js"
+    "promptsize.js",
+    "ptdocs.js"
   ]
 }

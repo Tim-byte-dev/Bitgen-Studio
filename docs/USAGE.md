@@ -3038,6 +3038,17 @@ go back to it; everything is where you left it.
 - **The text-size slider** (A — A, at the end of the chat's top bar) makes the chat's text smaller or bigger, 70 % to
   200 % (3.133.0). The size is kept in this browser. Double-click the slider to go back to 100 %, or hold Ctrl and turn the
   mouse wheel over the chat to step it by 5 %.
+- **📎 Files for the LLM to analyse** (3.162.0): ＋ (or drop) an Excel workbook (.xlsx / .xlsm), a .csv / .tsv, a Word
+  document (.docx), a PDF, or a .txt / .md / .json / .html file on the Prompt docker. It shows on the 📎 strip over the prompt
+  and the chat's LLM reads it with every message until you take it off (✕ on its chip, "✕ all", 🧹 Clear or New chat) - ask
+  "which category costs the most?", "summarise the report", "what changed between January and March?".
+  - For a table the app works out the facts from ALL the rows first - each column's type, and for numbers the count, sum,
+    mean, min and max, plus totals by group (Amount by Category …) - so totals are right even when a big sheet's rows do not
+    all fit; the rows follow (all of them, or the first and last when there are too many).
+  - A PDF's text is read in the page (a scanned PDF has no text - it says so). An old .xls: save it as .xlsx or .csv first.
+  - How much fits follows Settings ▸ LLM's context size (8192 tokens ≈ 15 000 characters of files) - a bigger context reads
+    more of a long document.
+  - A workbook still opens in the ▦ spreadsheet too (dashboards, payments, formatting work as before).
 - **The prompt box has its own text-size slider** (A — A, in the Prompt docker's top bar, 3.160.0): 70 % to 250 %, kept in
   this browser; double-click = 100 %, Ctrl + mouse wheel over the prompt box steps it by 5 %.
 - **The chat's LLM knows the date and time** (3.160.0; 3.161.0: read from your PC by Python): every chat turn reads your

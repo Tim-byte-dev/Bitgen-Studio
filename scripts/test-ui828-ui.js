@@ -58,7 +58,7 @@ function llmServer() {
     await p.setInputFiles("#pdAttachFile", csv);
     await p.waitForFunction(() => window.H3Sheet.W.sheets[0].name === "orders-t828" && !document.getElementById("sheetdock").classList.contains("dockgone"), null, { timeout: 15000 });
     await ev(() => { const d = document.getElementById("sheetdock"); d.dataset.t828css = d.getAttribute("style") || ""; d.style.cssText += ";position:fixed;left:10px;top:60px;width:1100px;height:820px;z-index:50"; });
-    check("＋ orders.csv on the prompt docker: it opens in the spreadsheet (shown), the chat says what to do with it", (await raw("orders-t828", "C2")) === "1" && /orders-t828\.csv is open in the spreadsheet/.test(await lastReply()), await lastReply());
+    check("＋ orders.csv on the prompt docker: it opens in the spreadsheet (shown), the chat says what to do with it", (await raw("orders-t828", "C2")) === "1" && /orders-t828\.csv is open in the spreadsheet/.test(await ev(() => document.getElementById("chatlog").textContent)), await lastReply());   // 3.162.0: the 📎 "attached for the LLM" line may come after it
     await send("format it");
     check("\"format it\": the table formatted - heading styled, the heading kept on screen, a filter; the chat says so", /formatted as a table: 4 columns, 12 rows/.test(await lastReply()) && (await ev(() => { const S = window.H3Sheet.W.sheets[0]; return !!(S.cells.A1.s && S.cells.A1.s.b) && S.freeze.r === 1 && S.filter && S.filter.r2 === 12; })), await lastReply());
     const n0 = asked.length;

@@ -9951,6 +9951,7 @@ window.chatAdd = chatAdd;   /* jsdom drives these directly; see test-imagedom.js
    is not a chat. Day separators come from the message timestamps rather than
    from the file names: one file can legitimately span midnight. */
 async function loadChat() {
+  if (window.H3ChatDocs) H3ChatDocs.refresh();   // 3.162.0: the 📎 strip follows the chat (New chat / 🧹 Clear empty it)
   const box = $("chatlog");
   if (!box) return;
   box.textContent = "";

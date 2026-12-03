@@ -90,6 +90,17 @@
             <!-- 2.270.0: the split's one-line report (segments made, scenes
                  bound) — promptdock-owned, no core seam needed -->
             <div id="pdStemNote" class="hidden" style="font-size:11px;opacity:.8;padding:2px 2px"></div>
+            <!-- 3.162.0 (Tim: "allow me to add an excel, csv, or document file to the prompt for the llm to analyze"): the files the
+                 chat's LLM reads with every message (ptdocs.js, lib/chatDocs.js) - ✕ takes one off -->
+            <style>
+              #pdDocs { display: flex; gap: 6px; flex-wrap: wrap; padding: 3px 2px; font-size: 11px; }
+              #pdDocs.hidden { display: none; }
+              #pdDocs .pddoc { display: inline-flex; align-items: center; gap: 5px; padding: 2px 4px 2px 8px; border-radius: 10px; border: 1px solid var(--line, #444); background: rgba(255,255,255,.04); max-width: 360px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+              #pdDocs .pddocx { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 3px; font-size: 11px; opacity: .7; }
+              #pdDocs .pddocx:hover { opacity: 1; color: var(--tiger, #f5a623); }
+              #pdDocs .pddocall { padding: 1px 7px; font-size: 11px; }
+            </style>
+            <div id="pdDocs" class="hidden" aria-label="Files the chat's LLM reads"></div>
             <textarea id="prompt" style="flex:1;min-height:0" placeholder="Your prompt — or a question for the chat above (💬 Send to chat, or Ctrl+Enter). e.g. <subject 1> walks through a rain-soaked laneway at night, neon reflections, handheld camera, ambient street sound."></textarea>
             <div class="llmrow">
               <!-- 2.233.0: ＋ opens a multi-image picker (png/jpg/webp);
@@ -104,7 +115,7 @@
                    (the 2.157-era comment-stripper reads slash-star as a
                    block comment opener). -->
               <input type="file" id="pdAttachFile" class="hidden" multiple
-                accept="image/png, image/jpeg, image/webp, audio/wav, audio/x-wav, audio/mpeg, audio/flac, audio/ogg, audio/mp4, audio/x-m4a, .xlsx, .xlsm, .csv, .tsv, .txt, .md, .docx, .pdf">
+                accept="image/png, image/jpeg, image/webp, audio/wav, audio/x-wav, audio/mpeg, audio/flac, audio/ogg, audio/mp4, audio/x-m4a, .xlsx, .xlsm, .csv, .tsv, .txt, .md, .docx, .pdf, .json, .html">
               <label>LLM</label>
               <select id="llmSel"><option value="">— none found —</option></select>
               <!-- 2.233.0: the VISION model — populated from /api/captioner/models
