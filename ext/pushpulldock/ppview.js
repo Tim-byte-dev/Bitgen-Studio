@@ -193,10 +193,16 @@
         const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
         over.add(new T.Mesh(geo, new T.MeshBasicMaterial({ color, transparent: true, opacity, side: T.DoubleSide, depthTest: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })));
       };
-      add(fs, new T.Color(V.theme.accent).getHex(), 0.35);   // 2.624.0: the theme's accent
+      const softSel = new Set(), sg0 = new Set((M.g || []).filter((x) => x.soft).map((x) => x.id));   // 3.163.0: a picked solid tinted lighter - its shape stays readable
+      if (sg0.size) M.f.forEach((F) => { if (fs.has(F.id) && sg0.has(F.grp)) softSel.add(F.id); });
+      add(softSel.size ? new Set([...fs].filter((id) => !softSel.has(id))) : fs, new T.Color(V.theme.accent).getHex(), 0.35);   // 2.624.0: the theme's accent
+      if (softSel.size) add(softSel, new T.Color(V.theme.accent).getHex(), 0.16);
       if (hov && hov.face && !fs.has(hov.face)) add(new Set([hov.face]), new T.Color(V.theme.text).getHex(), 0.18);
-      const lp = [];
-      M.f.forEach((F) => { if (fs.has(F.id)) F.loops.forEach((l) => G().loopEdges(l).forEach(([a, b]) => { const A = M.v[a], B = M.v[b]; lp.push(A[0], A[1], A[2], B[0], B[1], B[2]); })); });
+      const lp = [], lps = [];
+      // 3.163.0: a picked SOFT group (a 🧊 solid, an import) outlines only its drawn edges, hidden ones behind it - not every triangle
+      const softG = new Set((M.g || []).filter((x) => x.soft).map((x) => x.id)), shown = softG.size ? new Set(edges.map((x) => x.key)) : null;
+      M.f.forEach((F) => { if (fs.has(F.id)) { const sf = softG.has(F.grp); F.loops.forEach((l) => G().loopEdges(l).forEach(([a, b]) => { if (sf && !shown.has(G().edgeKey(a, b))) return; const A = M.v[a], B = M.v[b]; (sf ? lps : lp).push(A[0], A[1], A[2], B[0], B[1], B[2]); })); } });
+      if (lps.length) { const lg = new T.BufferGeometry(); lg.setAttribute("position", new T.Float32BufferAttribute(lps, 3)); over.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: new T.Color(V.theme.accent).getHex(), depthTest: true }))); }
       M.e.forEach((E) => { if (es.has(E.id)) { const A = M.v[E.a], B = M.v[E.b]; lp.push(A[0], A[1], A[2], B[0], B[1], B[2]); } });
       if (hov && hov.edge) { const E = edges.find((x) => x.key === hov.edge); if (E) { const A = M.v[E.a], B = M.v[E.b]; lp.push(A[0], A[1], A[2], B[0], B[1], B[2]); } }
       (V.sel.k || []).forEach((k) => { const [a, b] = String(k).split("_").map(Number), A = M.v[a], B = M.v[b]; if (A && B) lp.push(A[0], A[1], A[2], B[0], B[1], B[2]); });   // 2.625.0: picked edges

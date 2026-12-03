@@ -1,0 +1,61 @@
+# bitGen Studio vs Fusion 360 - the Design catch-up, in the 📏 Sketcher (3 Dec 2026, bitGen 3.162.0)
+
+Tim: "can we catchup to fusion 360 and check stability and ux". His choices: the **Design core + materials / rendering,
+sheet metal and surfaces** (not CAM, not simulation); the serious CAD lives in the **📏 Sketcher only** (the image editor
+keeps simple 3D from shapes); and **each release also checks and fixes the stability and UX of the area it touches**.
+Other products are named here only to compare; the app and the Guide never name them.
+
+**✅ have · 🟡 partly · ❌ missing.**
+
+## Where it starts
+
+The shared engine (static/body3d.js plans the features, OpenCascade in static/body3docc.js builds a real B-rep solid) already
+does extrude / revolve / loft / sweep with Join / Cut / Intersect, fillet / chamfer (all or picked edges), shell, split,
+combine, patterns, mirror, construction planes, holes (simple / counterbore / countersink), driving distances between faces,
+pushed faces, offset faces, moved corners, text on a face and wrapped textures, with expressions over named parameters, and
+STEP export. Most of that has its tools in the **image editor's 🧊 3D bar** (Round H, 3.129 - 3.155). The **Sketcher** had only
+Extrude, Revolve, Loft, Sweep, Fillet, Chamfer, Shell and Combine (3.136 / 3.143) - so the first rounds bring the Sketcher up
+to the engine, then go past it.
+
+The 3.147 estimate (the image editor's bodies): about 35-40 % of the Design workspace's part modelling; well under 10 % of
+the whole product (CAM, simulation, drawings, assemblies, data management …).
+
+## The plan (one release each, the usual ritual)
+
+**Round I-A - the Sketcher becomes the CAD place**
+1. ✅ (3.163.0) **The timeline** along the bottom of the view: the solid's features in order, the rollback marker (drag it,
+   ⏮ ◀ ▶ ⏭), a new feature goes in at the marker, drag a feature to a new place, double-click = change, right-click: suppress /
+   roll to here / rename / delete, a feature that cannot be built shows red and says why. Stability found and fixed on the
+   way: **a saved model lost its solids on disk** (lib/pushPull.js kept only the faces - after a restart a solid was plain
+   triangles); OpenCascade's "[object WebAssembly.Exception]" said in words; a shell / fillet / chamfer that OpenCascade
+   handed back unchanged now says so instead of passing silently; a failed step of the open tool turns ✓ OK off; a picked
+   solid is outlined by its real edges (not every triangle) and tinted lighter.
+2. ❌ **Pick a solid's faces, edges and corners** in the Sketcher (the B-rep faces / edges of the build, a hover highlight):
+   fillet / chamfer the picked edges, push / pull a face, offset a face, move corners.
+3. ❌ **Construction planes, patterns, mirror, holes and driving dimensions** in the Sketcher (the engine has them).
+
+**Round I-B - the Design core**
+4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a
+   pull direction).
+5. ❌ **Measure and inspect**: distance / angle between picks, area, volume, mass from a material's density, centre of mass;
+   a **section view** (a plane cuts the view open).
+6. ❌ **STEP import** as solids (a base feature with no history, faces still pushed / filleted after it).
+7. ❌ **Components and assemblies**: a browser tree (components, bodies, sketches, planes), solids as components, ground one,
+   move / rotate them.
+8. ❌ **Joints and motion**: rigid, revolute, slider, cylindrical, ball - limits, drive a joint, animate it; interference check.
+9. ❌ **2D drawings**: projected views (front / top / side / iso) with hidden lines, a section view, dimensions, a title block -
+   PDF / DXF (on the 📄 Plans sheets).
+10. ❌ **The parameters table**: named parameters with formulas (the engine reads them), a feature's value typed as one.
+
+**Round I-C - materials, sheet metal, surfaces**
+11. ❌ **Appearance and physical materials** (a library: metals, plastics, woods - colour, roughness, density) and a render
+   (the ✨ real photo / the 3D view's PBR).
+12. ❌ **Sheet metal I**: rules (thickness, bend radius, K-factor), base face, flange, bends.
+13. ❌ **Sheet metal II**: unfold / flat pattern, DXF of the flat pattern.
+14. ❌ **Surfaces I**: extrude / revolve / loft / sweep as surfaces, patch.
+15. ❌ **Surfaces II**: trim, extend, stitch (into a solid), thicken.
+
+**Then:** the image editor's 🧊 3D bar trimmed back to simple 3D from shapes - **ask Tim first** (it removes tools).
+
+**Not planned:** CAM (toolpaths), simulation (stress / thermal), T-spline sculpting (Form), cloud data / collaboration (bitGen
+is local-first).

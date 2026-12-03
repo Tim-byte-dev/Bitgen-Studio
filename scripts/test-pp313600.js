@@ -141,7 +141,7 @@ const boxMesh = (w, d, h) => {
   check("ppview: a solid's group hides the lines across its curved faces (crease)", /crease\.has\(L\[0\]\.grp\) \? crease\.get\(L\[0\]\.grp\) : 0\.9995/.test(view));
   check("body3docc: combine steps take [\"s\", k] (a scaled solid)", /st\[0\] === "s" \? t\.scale\(\+st\[1\] \|\| 1, \[0, 0, 0\]\)/.test(occ));
   check("ext.json: ppsolid.js loads right after ppdock.js (ppreal / ppsheetsdlg keep the end)", ext.scripts.indexOf("ppsolid.js") === ext.scripts.indexOf("ppdock.js") + 1 && ext.scripts[ext.scripts.length - 1] === "ppsheetsdlg.js");
-  check("PPSolid: 8 tools (Extrude, Revolve, Loft, Sweep, Fillet, Chamfer, Shell, Combine) - each with a hint", PS.ICON && Object.keys(PS.ICON).join() === "extrude,revolve,loft,sweep,fillet,chamfer,shell,combine");
+  check("PPSolid: 8 tools (Extrude, Revolve, Loft, Sweep, Fillet, Chamfer, Shell, Combine) - each with a hint", PS.ICON && Object.keys(PS.ICON).slice(0, 8).join() === "extrude,revolve,loft,sweep,fillet,chamfer,shell,combine");   // 3.163.0: + the icons the timeline shows for the engine's other features
 }
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

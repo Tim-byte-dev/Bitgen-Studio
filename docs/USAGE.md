@@ -11132,6 +11132,29 @@ step), **✕ Cancel** puts it back.
   "a face of Solid 1"); **⊥ Look at** turns the view to it. Draw a rectangle / circle there and ⬆ Extrude it: **Into** is
   Join · that solid by itself, and dragging the arrow down into it makes a pocket (Cut).
 
+### ⏱ The 📏 Sketcher's timeline - roll back, reorder, change (3.163.0)
+
+When the model has a 🧊 solid, a **timeline** runs along the bottom of the view: the solid's features as icons in the order
+they are built (⬆ Extrude, ◜ Fillet, ▢ Shell …), left to right, with an orange **marker** after the last one built. It shows
+the solid you picked (with none picked, pick one in its ▾ list).
+
+- **Roll back:** drag the marker to an earlier place (or ⏮ to the start, ◀ one back, ▶ one on, ⏭ to the end). The solid
+  shows itself as it was at that point; the features after the marker are greyed and not built. A **new feature goes in at
+  the marker** (a fillet added there comes before the later ones) and the marker moves on past it.
+- **Change a feature:** double-click it - its panel opens with the live preview (a feature after the marker is shown while you
+  change it; ✓ OK leaves the marker where it was).
+- **Reorder:** drag a feature to a new place - a blue line shows where it lands. The first feature must make the body
+  (Extrude, Revolve, Loft or Sweep).
+- **Right-click a feature:** ✎ Change… · 👁 Suppress (left out, kept) / Use it again · ⏸ Roll to here · a name box (Enter
+  renames it) · ✕ Delete.
+- **A feature that cannot be built shows red** - hover it for why (a shell too thick for a rounded corner, a fillet too big
+  for its edges …). The rest of the solid is still built, so you can drag it to a place where it works, change it or
+  suppress it. A change that would leave the solid unbuildable is not made at all (the model stays as it was and the
+  timeline says why).
+- Every change is one undo step; the marker is saved with the model.
+- While a tool's panel is open and its own step cannot be built, the panel says why in words and **✓ OK** stays off until
+  you change the values.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

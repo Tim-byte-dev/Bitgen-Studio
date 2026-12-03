@@ -340,6 +340,22 @@
     return body;
   }
   const applyTool = (body, c, mode) => (mode === "cut" ? body.cut(c) : body.fuse(c));
+  /** 3.163.0: a step that failed, in words - OpenCascade's own errors arrive as "[object WebAssembly.Exception]" */
+  const WHYNOT = {
+    fillet: "the radius is too big for these edges - try a smaller one (or fewer edges)",
+    chamfer: "the distance is too big for these edges - try a smaller one (or fewer edges)",
+    shell: "the wall is too thick for this solid (or a rounded part is thinner than the wall) - try a thinner wall",
+    hole: "the hole could not be drilled there - is the point on the body?",
+    pattern: "the copies could not be made - do they leave the body?", mirror: "the mirror could not be made",
+    combine: "the two bodies could not be combined - do they touch or overlap?", split: "the body could not be split there",
+    pushface: "the face could not be pushed that far", offsetface: "the face could not be offset that much", vmove: "the corners could not be moved there",
+    dimface: "the faces could not be moved to that distance", wrap: "the pattern could not be wrapped round the body",
+  };
+  function whyNot(kind, e) {
+    const raw = String((e && e.message) || (typeof e === "string" ? e : "") || "");
+    if (raw && !/^\[object |^\d+$|^undefined$|WebAssembly|RuntimeError|unreachable|memory access/i.test(raw)) return raw;
+    return WHYNOT[kind] || "OpenCascade could not do this step - try other values";
+  }
   function buildWith(R, job) {
     let body = null; const warnings = [], extras = [], tools = {};   // 3.148.0: tools[feature id] = {t (its material, the body's space), mode} - what a Pattern / Mirror repeats   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
     for (const op of job.ops || []) {
@@ -395,8 +411,13 @@
           const T = R.makeCompound(w.tools); body = op.depth < 0 ? body.cut(T) : body.fuse(T);
           if (w.miss) warnings.push({ id: op.id, msg: w.miss + " of the " + w.n + " pattern pieces missed the body" });
         }
-        else if (op.op === "fillet") body = body.fillet(op.radius, op.edges === "picked" ? pickedEdges(R, body, op.refs) : edgeFinder(op.edges, body));
-        else if (op.op === "chamfer") body = body.chamfer(op.dist, op.edges === "picked" ? pickedEdges(R, body, op.refs) : edgeFinder(op.edges, body));
+        else if (op.op === "fillet" || op.op === "chamfer") {
+          // 3.163.0: a round / bevel that changed nothing (no edges of that kind, or OpenCascade gave the solid back) - said so
+          const v0 = R.measureVolume(body), sel = op.edges === "picked" ? pickedEdges(R, body, op.refs) : edgeFinder(op.edges, body);
+          const out = op.op === "fillet" ? body.fillet(op.radius, sel) : body.chamfer(op.dist, sel);
+          if (!out || Math.abs(R.measureVolume(out) - v0) <= Math.abs(v0) * 1e-9) throw new Error("no " + (op.edges === "all" ? "" : op.edges + " ") + "edges were " + (op.op === "fillet" ? "rounded" : "bevelled") + " - pick other edges");
+          body = out;
+        }
         else if (op.op === "split") {
           const B = 1e5, o = op.offset, pos = op.keep !== "neg";
           const box = op.plane === "XY" ? R.makeBox(pos ? [-B, -B, o] : [-B, -B, -B], pos ? [B, B, B] : [B, B, o])
@@ -404,10 +425,13 @@
             : R.makeBox(pos ? [o, -B, -B] : [-B, -B, -B], pos ? [B, B, B] : [o, B, B]);
           body = body.intersect(box);
         } else if (op.op === "shell") {
-          const [z0, z1] = zRange(body);
-          body = body.shell(op.thick, (f) => f.inPlane("XY", op.face === "bottom" ? z0 : z1));
+          const [z0, z1] = zRange(body), v0 = R.measureVolume(body);
+          const out = body.shell(op.thick, (f) => f.inPlane("XY", op.face === "bottom" ? z0 : z1));
+          // 3.163.0: OpenCascade can hand the solid back UNCHANGED instead of failing (a chamfer round the open face …) - said so
+          if (!out || Math.abs(R.measureVolume(out) - v0) <= Math.abs(v0) * 1e-7) throw new Error(WHYNOT.shell);
+          body = out;
         }
-      } catch (e) { warnings.push({ id: op.id, msg: String((e && e.message) || e || "OpenCascade could not do it") }); }
+      } catch (e) { warnings.push({ id: op.id, op: op.op, msg: whyNot(op.op, e) }); }
     }
     let solidVol = null;                                  // the volume is the solid's (a sheet in a compound confuses it) - taken before
     if (body && extras.length) { try { solidVol = R.measureVolume(body); } catch (e) { solidVol = null; } }

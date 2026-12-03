@@ -34,6 +34,7 @@
     "pptools.js",
     "ppdock.js",
     "ppsolid.js",
+    "pptimeline.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",

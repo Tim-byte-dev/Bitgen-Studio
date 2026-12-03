@@ -202,8 +202,11 @@
     return g;
   }
   /** a built mesh (mm, the solid's space) -> its group's faces (the old ones go); the biggest triangle = the anchor */
+  const WARN = new Map();                                             // 3.163.0: a solid's id -> the steps its last build could not do [{id, msg}]
+  const warnsOf = (id) => WARN.get(id) || [];
   function placeMesh(M, so, mesh) {
     const V = mesh.vertices, T = mesh.triangles;
+    WARN.set(so.id, Array.isArray(mesh.warnings) ? mesh.warnings : []);
     if (T.length / 3 > 60000) throw new Error("the solid has " + (T.length / 3) + " triangles - 60 000 at most here");
     M.f = M.f.filter((F) => F.grp !== so.gid); M.e = M.e.filter((E) => E.grp !== so.gid);
     groupRec(M, so);
@@ -239,7 +242,7 @@
     return null;
   }
   const fmt = (mm) => (G() ? G().fmtLen((+mm || 0) / MM) : (+mm / MM) + " m");
-  const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕" };
+  const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "◇", dimface: "↔", split: "⌿", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍" };
   const MODEW = { join: "Join", cut: "Cut", intersect: "Intersect", new: "New" };
   function labelOf(f0) {
     if (!f0) return "";
@@ -251,6 +254,12 @@
     if (f.type === "fillet") return ICON.fillet + " " + f.name + " - r " + fmt(f.radius) + " (" + f.edges + ")";
     if (f.type === "chamfer") return ICON.chamfer + " " + f.name + " - " + fmt(f.dist) + " (" + f.edges + ")";
     if (f.type === "shell") return ICON.shell + " " + f.name + " - " + fmt(f.thick) + " (open " + f.face + ")";
+    if (f.type === "pattern") return "⊞ " + f.name + " - " + (f.kind === "circ" ? f.count + " round" : f.count + (+f.count2 > 1 ? " × " + f.count2 : "") + " in a row");
+    if (f.type === "mirror") return "⇋ " + f.name;
+    if (f.type === "hole") return "⊙ " + f.name + " - ⌀ " + fmt(f.dia) + " × " + ((f.pts || []).length || 1);
+    if (f.type === "plane") return "◇ " + f.name;
+    if (f.type === "dimface") return "↔ " + f.name + " - " + fmt(f.value);
+    if (f.type === "split") return "⌿ " + f.name;
     if (f.type === "combine") { const one = f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : null; return one ? labelOf(one) + " · " + MODEW[f.mode] : ICON.combine + " " + f.name + " - " + MODEW[f.mode]; }
     return f.type;
   }
@@ -273,7 +282,30 @@
     return B3().build(pl.job).then((m) => ({ mesh: m, errors: pl.errors, warnings: m.warnings || [] }));
   }
 
-  const pure = { MM, frameOf, toLocal, toWorld, loopSegs, axesOf, profilesFrom, loftFrom, sweepFrom, chainOf, stepsOf, applySteps, refit, placeMesh, touching, labelOf, nice, spanOf, tolOf, planOf, solids, solidOf, solidByGroup, ICON };
+  /** 3.163.0: OpenCascade's errors come as "[object WebAssembly.Exception]" - say what went wrong in words */
+  const WHY = {
+    fillet: "the radius is too big for these edges - try a smaller one (or fewer edges)",
+    chamfer: "the distance is too big for these edges - try a smaller one (or fewer edges)",
+    shell: "the wall is too thick for this solid (or a rounded part is thinner than the wall) - try a thinner wall",
+    extrude: "the profile could not be extruded - does its outline cross itself?",
+    revolve: "the profile could not be turned - it must not cross its axis",
+    loft: "the profiles could not be lofted - try Ruled, or profiles that face the same way",
+    sweep: "the profile could not follow the path - a tighter bend than the profile is wide?",
+    combine: "the two solids could not be combined - do they touch or overlap?",
+  };
+  function errText(e, type) {
+    const m = e && (e.message || (typeof e === "string" ? e : "")), raw = String(m || "");
+    if (raw && !/^\[object |^\d+$|^undefined$|WebAssembly|RuntimeError|unreachable|memory access/i.test(raw)) return raw;
+    const t = String(type || "").replace(/^solid /, "").split(" ")[0];
+    return WHY[t] || "OpenCascade could not build it - undo the last change (Ctrl+Z) or try other values";
+  }
+  /** 3.163.0: a feature added at the timeline's marker (after it: the marker moves on with it) */
+  function insertFeat(so, f) {
+    const L = so.body.features, r = so.body.roll;
+    if (r == null || r >= L.length) { L.push(f); delete so.body.roll; return; }
+    L.splice(Math.max(1, r), 0, f); so.body.roll = Math.max(1, r) + 1;
+  }
+  const pure = { warnsOf, errText, insertFeat, MM, frameOf, toLocal, toWorld, loopSegs, axesOf, profilesFrom, loftFrom, sweepFrom, chainOf, stepsOf, applySteps, refit, placeMesh, touching, labelOf, nice, spanOf, tolOf, planOf, solids, solidOf, solidByGroup, ICON };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
@@ -308,7 +340,7 @@
       + "#ppSolid .sh{font-weight:600;color:var(--tiger,#f59e2c);margin:0 0 6px;display:flex;gap:4px;align-items:center}#ppSolid .sh input{flex:1;min-width:0;font-size:11px}"
       + "#ppSolid .sr{display:grid;grid-template-columns:1fr 112px;gap:4px;align-items:center;margin:3px 0}#ppSolid .sr input[type=text],#ppSolid .sr input[type=number],#ppSolid .sr select{width:112px;font-size:11px;padding:1px 3px}"
       + "#ppSolid .sb{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 2px}#ppSolid .sb button{font-size:11px;padding:2px 6px}#ppSolid .sf{display:flex;gap:2px;align-items:center;padding:2px 0;border-bottom:1px solid #ffffff10}"
-      + "#ppSolid .sf span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ppSolid .sf span.off{opacity:.45;text-decoration:line-through}#ppSolid .sf button{padding:0 4px;font-size:11px}"
+      + "#ppSolid .sf span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ppSolid .sf span.off{opacity:.45;text-decoration:line-through}#ppSolid .sf.past{opacity:.4}#ppSolid .sf button{padding:0 4px;font-size:11px}"
       + "#ppSolid .se{color:#ff8a7a;margin:4px 0;white-space:normal}#ppSolid .sw{color:var(--dim,#999);margin:4px 0}#ppSolid .ok{background:var(--tiger,#f59e2c);color:#14120f;border-color:var(--tiger,#f59e2c)}"
       + "#ppTools .ppsolidsep{color:var(--tiger,#f59e2c)}";
     doc.head.appendChild(s);
@@ -347,7 +379,7 @@
         const [mode, sid] = into.split(":"); so = solidOf(M, +sid); if (!so) throw new Error("that solid is gone");
         refit(M, so);
         const inner = B3().normFeature(Object.assign(f, { name: featName(null, f.type), mode: "new" }));
-        so.body.features.push(B3().normFeature({ type: "combine", id: s.cid || (s.cid = "f" + Date.now().toString(36) + (++kseq).toString(36)), name: featName(so, f.type) + " (" + MODEW[mode] + ")", mode, tool: { params: [], features: [inner], snap: JSON.parse(JSON.stringify(s.sk)) }, steps: stepsOf(s.fr, so.fr) }));
+        insertFeat(so, B3().normFeature({ type: "combine", id: s.cid || (s.cid = "f" + Date.now().toString(36) + (++kseq).toString(36)), name: featName(so, f.type) + " (" + MODEW[mode] + ")", mode, tool: { params: [], features: [inner], snap: JSON.parse(JSON.stringify(s.sk)) }, steps: stepsOf(s.fr, so.fr) }));
       }
       if (final && !d.keep) {                                         // the profile used up: drawn faces that border nothing else
         const ids = (s.faces || []).filter((id) => { const F = G().face(M, id); return F && G().neighbours(M, F).every((N) => s.faces.includes(N.id)); });
@@ -359,14 +391,16 @@
     refit(M, so);
     if (s.mode === "edit") {
       const f = so.body.features.find((x) => x.id === s.fid); if (!f) throw new Error("that feature is gone");
+      const fi = so.body.features.indexOf(f);                          // 3.163.0: past the timeline's marker - the preview shows it (rolled forward), OK keeps the marker
+      if (so.body.roll != null && fi >= so.body.roll) { s.rolled = true; if (!final) so.body.roll = fi + 1; }
       if (f.type === "combine") { if (d.cmode) f.mode = d.cmode; const one = f.tool.features.length === 1 ? f.tool.features[0] : null; if (one) assign(one, d); }
       else assign(f, d);
     } else if (s.mode === "add") {
-      so.body.features.push(B3().normFeature(Object.assign({ id: s.fid || (s.fid = "f" + Date.now().toString(36) + (++kseq).toString(36)), type: s.type, name: featName(so, s.type) }, pickKeys(d))));
+      insertFeat(so, B3().normFeature(Object.assign({ id: s.fid || (s.fid = "f" + Date.now().toString(36) + (++kseq).toString(36)), type: s.type, name: featName(so, s.type) }, pickKeys(d))));
     } else if (s.mode === "combine") {
       const tool = solidOf(M, s.tool); if (!tool) throw new Error("the other solid is gone");
       refit(M, tool);
-      so.body.features.push(B3().normFeature({ type: "combine", id: s.fid || (s.fid = "f" + Date.now().toString(36) + (++kseq).toString(36)), name: "Combine " + tool.name, mode: d.cmode || "join", tool: { params: [], features: JSON.parse(JSON.stringify(tool.body.features)), snap: JSON.parse(JSON.stringify(tool.sk || {})) }, steps: stepsOf(tool.fr, so.fr) }));
+      insertFeat(so, B3().normFeature({ type: "combine", id: s.fid || (s.fid = "f" + Date.now().toString(36) + (++kseq).toString(36)), name: "Combine " + tool.name, mode: d.cmode || "join", tool: { params: [], features: JSON.parse(JSON.stringify(tool.body.features)), snap: JSON.parse(JSON.stringify(tool.sk || {})) }, steps: stepsOf(tool.fr, so.fr) }));
       if (!d.keep) { M.f = M.f.filter((F) => F.grp !== tool.gid); M.e = M.e.filter((E) => E.grp !== tool.gid); M.g = M.g.filter((g) => g.id !== tool.gid); M.solids = M.solids.filter((x) => x !== tool); }
     }
     return { M, so };
@@ -380,16 +414,18 @@
     clearTimeout(s.t);
     s.t = setTimeout(() => {
       const seq = ++U.seq, key = JSON.stringify(s.d);
-      let a; try { a = applyDraft(s, false); } catch (e) { U.err = e.message; paint(); return; }
+      let a; try { a = applyDraft(s, false); } catch (e) { U.err = errText(e, s.type); paint(); return; }
       U.busy = true; U.err = ""; paint();
       buildMesh(a.so).then((r) => {
         if (seq !== U.seq || U.sess !== s) return;
         placeMesh(a.M, a.so, r.mesh);
         s.mesh = r.mesh; s.key = key; s.warn = r.errors.map((e) => e.msg).concat(r.warnings.map((w) => w.msg));
+        const own = r.warnings.find((w) => w.id && (w.id === s.fid || w.id === s.cid));   // 3.163.0: the tool's OWN step failed - said in words, ✓ OK off
+        if (own) { U.err = own.msg; s.warn = s.warn.filter((x) => x !== own.msg); }
         const st = ST(); st.M = a.M; s.M = a.M; s.sid0 = a.so.id;
         P().commit("solid preview", null);
         selectSolid(a.so);
-      }).catch((e) => { if (seq === U.seq) U.err = e.message || String(e); }).finally(() => { if (seq === U.seq) { U.busy = false; paint(); } });
+      }).catch((e) => { if (seq === U.seq) U.err = errText(e, s.type); }).finally(() => { if (seq === U.seq) { U.busy = false; paint(); } });
     }, s.mesh ? 220 : 0);
   }
   function selectSolid(so) { const st = ST(); if (!st || !so) return; P().setSel({ f: st.M.f.filter((F) => F.grp === so.gid).map((F) => F.id) }); }
@@ -397,7 +433,8 @@
   function ok() {
     const s = U.sess; if (!s || U.busy) return;
     const key = JSON.stringify(s.d);
-    let a; try { a = applyDraft(s, true); } catch (e) { U.err = e.message; paint(); return; }
+    if (U.err && s.key === key) return;                                // 3.163.0: this draft cannot be built - change it first
+    let a; try { a = applyDraft(s, true); } catch (e) { U.err = errText(e, s.type); paint(); return; }
     const done = (mesh) => {
       placeMesh(a.M, a.so, mesh);
       const st = ST(); st.M = a.M; U.sess = null; U.err = "";
@@ -409,9 +446,9 @@
       say("🧊 " + a.so.name + " - " + labelOf(a.so.body.features[a.so.body.features.length - 1]) + " · ↶ Ctrl+Z takes it back");
       try { if (root.H3TestEvent) root.H3TestEvent("pp_solid", a.so.name); } catch (e) { /* fine */ }
     };
-    if (s.mesh && s.key === key) return done(s.mesh);
+    if (s.mesh && s.key === key && !s.rolled) return done(s.mesh);   // 3.163.0: a preview built rolled forward (an edit past the marker) is built again
     U.busy = true; paint();
-    buildMesh(a.so).then((r) => done(r.mesh)).catch((e) => { U.err = e.message || String(e); }).finally(() => { U.busy = false; paint(); });
+    buildMesh(a.so).then((r) => done(r.mesh)).catch((e) => { U.err = errText(e, s.type); }).finally(() => { U.busy = false; paint(); });
   }
   function cancel(quiet) {
     const s = U.sess; if (!s) return;
@@ -470,13 +507,14 @@
   }
   /** a change made at once (👁 / ✕ / colour / name) - rebuilt if the features changed - one undo step */
   function now(sid, fn, label, rebuild) {
-    const st = ST(), before = snap(), M = fresh(before), so = solidOf(M, sid); if (!so) return;
+    const st = ST(), before = snap(), M = fresh(before), so = solidOf(M, sid); if (!so) return Promise.resolve(false);
     refit(M, so);
-    if (fn(so, M) === false) return;
-    const done = () => { st.M = M; P().commit(label, before); selectSolid(solidOf(M, sid) || so); paint(); };
-    if (!rebuild) { M.f.forEach((F) => { if (F.grp === so.gid) F.mat = so.col || null; }); groupRec(M, so); return done(); }
+    if (fn(so, M) === false) return Promise.resolve(false);
+    const done = () => { st.M = M; U.err = ""; P().commit(label, before); selectSolid(solidOf(M, sid) || so); paint(); return true; };
+    if (!rebuild) { M.f.forEach((F) => { if (F.grp === so.gid) F.mat = so.col || null; }); groupRec(M, so); return Promise.resolve(done()); }
     U.busy = true; paint();
-    buildMesh(so).then((r) => { placeMesh(M, so, r.mesh); done(); }).catch((e) => { U.err = e.message || String(e); }).finally(() => { U.busy = false; paint(); });
+    // 3.163.0: a change that cannot be built is not made (the model stays as it was) - and says why
+    return buildMesh(so).then((r) => { placeMesh(M, so, r.mesh); return done(); }).catch((e) => { U.err = errText(e, label); say("🧊 not changed - " + U.err); return false; }).finally(() => { U.busy = false; paint(); });
   }
   function stepOut(so) {
     const B = B3(); if (!root.Body3DOCC || !root.Body3DOCC.step) { say("⤓ STEP needs OpenCascade (static/body3docc.js)"); return; }
@@ -487,6 +525,7 @@
 
   /* ---------------- the panel */
   function paint() {
+    try { if (root.PPTimeline) root.PPTimeline.paint(); } catch (e) { console.warn("Sketcher timeline:", e); }   // 3.163.0
     const b = box(), st = ST(); if (!b || !st || !st.M) return;
     hudOn();                                                          // 3.143.0: the session's handles in the view
     if (U.sess && st.M !== U.sess.M) { U.sess = null; U.seq++; U.busy = false; }   // undone / opened another model meanwhile
@@ -502,14 +541,19 @@
     const col = el("input"); col.type = "color"; col.value = /^#[0-9a-f]{6}$/i.test(so.col || "") ? so.col : "#c8a882"; col.title = "Its colour"; col.style.cssText = "width:28px;height:20px;padding:0;border:0";
     col.onchange = () => now(so.id, (x) => { x.col = col.value; }, "solid colour");
     h.appendChild(nm); h.appendChild(col); b.appendChild(h);
+    const roll = B3().rollOf ? B3().rollOf(so.body) : so.body.features.length;
     so.body.features.forEach((f, i) => {
-      const r = el("div", "sf"), t = el("span", f.off ? "off" : "", labelOf(B3().normFeature(f) || f)); t.title = t.textContent; r.appendChild(t);
+      const r = el("div", "sf" + (i >= roll ? " past" : "")), t = el("span", f.off ? "off" : "", labelOf(B3().normFeature(f) || f)); t.title = t.textContent + (i >= roll ? " - after the timeline's marker (not built)" : ""); r.appendChild(t);
       const btn = (txt, title, fn) => { const x = el("button", "ghost", txt); x.type = "button"; x.title = title; x.onclick = fn; r.appendChild(x); };
       btn("✎", "Change it (live preview, ✓ OK)", () => edit(so.id, f.id));
       if (i > 0) btn(f.off ? "👁‍🗨" : "👁", f.off ? "Use it again" : "Suppress it (left out, kept)", () => now(so.id, (x) => { const g = x.body.features.find((q) => q.id === f.id); g.off = !g.off; }, "solid suppress", true));
       if (i > 0) btn("✕", "Remove it", () => now(so.id, (x) => { x.body.features = x.body.features.filter((q) => q.id !== f.id); }, "solid remove feature", true));
       b.appendChild(r);
     });
+    if (roll < so.body.features.length) {                             // 3.163.0: rolled back on the timeline
+      const rb = el("div", "sw", "⏸ Rolled back: " + roll + " of " + so.body.features.length + " features built - a new feature goes in at the marker. ");
+      const eb = el("button", "ghost", "⏭ To the end"); eb.type = "button"; eb.onclick = () => now(so.id, (x) => { delete x.body.roll; }, "timeline roll", true); rb.appendChild(eb); b.appendChild(rb);
+    }
     const bb = el("div", "sb");
     const ab = (txt, title, fn) => { const x = el("button", "ghost", txt); x.type = "button"; x.title = title; x.onclick = fn; bb.appendChild(x); };
     ab("◜ Fillet", HINT.sx_fillet, () => run("sx_fillet")); ab("◺ Chamfer", HINT.sx_chamfer, () => run("sx_chamfer")); ab("▢ Shell", HINT.sx_shell, () => run("sx_shell"));
@@ -558,7 +602,7 @@
       b.appendChild(el("div", "sw", "Kept: " + ((solidOf(fresh(s.before), s.sid) || {}).name || "?") + " · tool: " + ((solidOf(fresh(s.before), s.tool) || {}).name || "?")));
     }
     const bb = el("div", "sb");
-    const okb = el("button", "ok", "✓ OK"); okb.type = "button"; okb.id = "ppSolidOk"; okb.disabled = U.busy; okb.onclick = () => ok(); bb.appendChild(okb);
+    const okb = el("button", "ok", "✓ OK"); okb.type = "button"; okb.id = "ppSolidOk"; okb.disabled = U.busy || !!U.err; if (U.err) okb.title = "Change the values first - this one cannot be built"; okb.onclick = () => ok(); bb.appendChild(okb);
     const cb = el("button", "ghost", "✕ Cancel"); cb.type = "button"; cb.id = "ppSolidCancel"; cb.onclick = () => cancel(); bb.appendChild(cb);
     b.appendChild(bb);
     if (U.busy) b.appendChild(el("div", "sw", "⏳ building… (the first time OpenCascade starts - a few seconds)"));

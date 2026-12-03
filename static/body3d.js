@@ -279,12 +279,19 @@
     const n = U(f.ref.n), d = val(f.dist, V, "offset"); return { o: r6(f.ref.p.map((x, i) => x + n[i] * d)), n: r6(n) };
   }
   const AXV = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1], "-x": [-1, 0, 0], "-y": [0, -1, 0], "-z": [0, 0, -1] };
+  /** 3.163.0: how many features are built - body.roll (the timeline's marker, 1 … n; missing = all of them) */
+  function rollOf(body) {
+    const n = ((body && body.features) || []).length, r = body ? body.roll : null;
+    return r == null || !Number.isFinite(+r) ? n : Math.max(1, Math.min(n, Math.round(+r)));
+  }
   function plan(body, sketchOf, K) {
     const { values, errors: perr } = resolveParams(body.params);
     const errors = Object.keys(perr).map((n) => ({ id: "param:" + n, msg: n + ": " + perr[n] }));
     const ops = [], planes = {};
     let first = true;
-    for (const f0 of body.features || []) {
+    const roll = rollOf(body);                                          // 3.163.0: the timeline's rollback marker - features from it on are not built
+    for (const [fi, f0] of (body.features || []).entries()) {
+      if (fi >= roll) break;
       const f = normFeature(f0); if (!f || f.off) continue;
       try {
         if (f.type === "extrude" || f.type === "revolve") {
@@ -598,7 +605,7 @@
     const kf = SIZE_K[type], lim = 0.12 * v + 0.06 + tol;                // a sharp edge's point lies 0.29 r (0.5 d) inside: refused
     return cands.filter(({ C, s, t }) => meshDist(m, [0, 1, 2].map((i) => C[i] - (s[i] + t[i]) * v * kf), lim) < lim);
   }
-  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, planeOf, dirVec,
+  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, planeOf, dirVec,
     meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, shiftSegs, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;
