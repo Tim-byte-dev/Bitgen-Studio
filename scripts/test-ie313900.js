@@ -24,7 +24,7 @@ check("plan: the ops in order with their numbers worked out (a parameter too), t
 const p2 = plan([{ id: "z", type: "pushface", ref: { p: [0, 0, 0] }, dist: "0" }]), p3 = B.plan({ params: [], features: [{ id: "w", type: "vertline", ref: { p: [0, 0, 0] }, dist: "5" }] }, sk);
 check("plan: a distance of 0 = an error on that feature; one with no body before it = 'make a body first'", p2.errors.length === 1 && /distance is 0/.test(p2.errors[0].msg) && p3.errors.length === 1 && /make a body first/.test(p3.errors[0].msg), { e2: p2.errors, e3: p3.errors });
 const BD = src("static/body3d.js"), OCC = src("static/body3docc.js"), BS = src("ext/imageeditdock/pcbodyshape.js"), PB = src("ext/imageeditdock/pcbody.js");
-check("a Blender engine hands them to OpenCascade", /\["combine", "loft", "sweep", "pushface", "edgeface", "vertline"\]\.includes\(o\.op\)\)\) e = "occ"/.test(BD));
+check("a Blender engine hands them to OpenCascade", /\["combine", "loft", "sweep", "pushface", "edgeface", "vertline"(, "vmove", "offsetface")?\]\.includes\(o\.op\)\)\) e = "occ"/.test(BD));
 check("body3docc: one prism for all three (a face -> a solid, an edge -> a face, a vertex -> an edge - BRepPrimAPI_MakePrism)", /new oc\.BRepPrimAPI_MakePrism\(shape\.wrapped, V\.wrapped, false, true\)/.test(OCC) && /extras\.push\(prism\(R, src, op\.v\.map/.test(OCC));
 check("body3docc: the picked face found again - the nearest of the faces facing the same way (so it follows an earlier feature); pushed out = fused, in = cut",
   /function pickedFace\(R, body, ref\)/.test(OCC) && /> 0\.995 && d < bd/.test(OCC) && /body = op\.dist > 0 \? body\.fuse\(s\) : body\.cut\(s\);/.test(OCC));
@@ -32,9 +32,9 @@ check("body3docc: the new faces / edges join the solid in a compound at the end 
   /body = R\.makeCompound\(\[body\]\.concat\(extras\)\)/.test(OCC) && /solidVol = R\.measureVolume\(body\)/.test(OCC));
 check("body3docc: the mesh keeps faceGroups / edgeGroups (picking on the canvas)", /faceGroups: \(m\.faceGroups \|\| \[\]\)\.map/.test(OCC) && /edgeGroups: \(e\.edgeGroups \|\| \[\]\)\.map/.test(OCC));
 check("the 3D bar: Pick ▾ Body / Face / Edge / Vertex / any (kept), a capture press picks (front-most, vertex > edge > face), ⬆ Extrude face / edge / vertex adds the feature and picks it",
-  /\["body", "Body"\], \["face", "Face"\], \["edge", "Edge"\], \["vertex", "Vertex"\], \["any", "Face \/ edge \/ vertex"\]/.test(BS) && /store\.set\("bar3d\.pick", v\)/.test(BS) && /const hit = pickAt\(L, E\.pos\(e\)\);/.test(BS)
-  && /if \(vert && \(md === "vertex" \|\| md === "any"\)\)/.test(BS) && /btn\("⬆ Extrude " \+ what/.test(BS) && /U3\.feat\[L\.id \+ "\/" \+ b2\.id\] = f\.id; U3\.pick = null;/.test(BS));
-check("the arrow drags their distance too ('Distance' / 'Length'), and only by its outer part (the face under its foot stays clickable)", /word: (two \? "Other side" : )?one\.type === "extrude" \? "Depth" : one\.type === "pushface" \? "Distance" : "Length"/.test(BS) && /return k > 0\.3 && Math\.hypot/.test(BS));
+  /\["body", "Body"\], \["face", "Face"\], \["edge", "Edge"\], \["vertex", "Vertex"\], \["any", "Face \/ edge \/ vertex"\]/.test(BS) && /store\.set\("bar3d\.pick", v\)/.test(BS) && /const (hit = pickAt\(L, E\.pos\(e\)\)|q = E\.pos\(e\), hit = pickAt\(L, q\))/.test(BS)
+  && /if \(vert && \(md === "vertex" \|\| md === "any"\)\)/.test(BS) && /btn\("⬆ Extrude " \+ what/.test(BS) && /U3\.feat\[L\.id \+ "\/" \+ b2\.id\] = f\.id;[\s\S]{0,400}U3\.pick = null;/.test(BS));
+check("the arrow drags their distance too ('Distance' / 'Length'), and only by its outer part (the face under its foot stays clickable)", /word: (two \? "Other side" : )?(ofs \? "Depth" : )?one\.type === "extrude" \? "Depth" : one\.type === "pushface" \? "Distance" : "Length"/.test(BS) && /return k > 0\.3 && Math\.hypot/.test(BS));
 check("the 3D Bodies tab names them (⬆ the face pulled out / pushed in, ▱ a new face from an edge, ╱ a new edge from a vertex)", /the face \$\{String\(f\.dist\)\.trim\(\)\.startsWith\("-"\) \? "pushed in" : "pulled out"\}/.test(PB) && /a new face from an edge/.test(PB) && /a new edge from a vertex/.test(PB));
 check("the view cube is top RIGHT again", /const cl = r\.right - kr\.left - CUBE - 14/.test(PB));
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");

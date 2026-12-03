@@ -11104,6 +11104,29 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
 - Moving a vertex of the body itself (bending its faces) is not offered: the body is rebuilt from its features, so a
   vertex is moved by extruding it (E) or by changing the feature that made it.
 
+### 🧊 Pick many, loops and rings; move the body's own corners; Offset a face; a clean 3D layer for the AI (3.145.0)
+
+In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool, **Pick ▾** on Face / Edge / Vertex):
+
+- **Pick many:** **Shift+click** adds a face / edge / vertex to the picks (again = takes it out). **Alt+click** an edge = its
+  **loop** (across each corner where four edges meet; on a box, the outline of the face facing you), **Ctrl+Alt+click** =
+  its **ring** (the edges facing it across each four-sided face - on a box, the four parallel edges). In Vertex mode a
+  loop / ring picks their corners. The bar says what is picked; **✕** picks nothing.
+- **✥ Move (G):** moves everything picked by the same amount - the body's OWN corners (the ends of picked edges, the
+  corners of picked faces), Blender's G: move the mouse, **X / Y / Z** = one axis, **Shift** = fine, click / Enter =
+  done, Esc / right-click = put back. The body is built live while you move. It becomes a **Move** feature (✥) - its X / Y / Z
+  can be typed in the bar later. Faces stay flat where they can, else they are made of triangles. Only straight-edged
+  faces can have their corners moved (not rounded ones).
+- **⬆ Extrude all (E):** extrudes every pick (faces pushed, edges into new faces, vertices into new edges) and grabs the
+  new edges / vertices together - move them, click.
+- **⧈ Offset (I):** a picked face's outline offset INTO it (Blender's Inset, SketchUp's Offset) - the face is split in two
+  and the inner one can be picked and pushed. **Inset** and **Depth** are in the bar (a Depth pushes / sinks the inner
+  face at once; drag its arrow too).
+- **Lines:** the bar's checkbox shows / hides the body's edges.
+- **✨ Edit with a prompt:** the AI now sees a 3D layer drawn again without its outlines and with a softer, filmic light,
+  so the result looks real. An edit of the whole picture with a 3D layer picked comes back as a layer with a
+  **transparent background** (the subject cut out of the result).
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

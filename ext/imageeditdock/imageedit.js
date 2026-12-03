@@ -1337,10 +1337,12 @@
       img.crossOrigin = "anonymous";
       img.src = src;
     }
-    /** the picture as saved / as the AI sees it: every visible layer (control layers never) */
-    function flatten() {
+    /** the picture as saved / as the AI sees it: every visible layer (control layers never); ai = for the AI (3.145.0: a 3D
+        layer as a clean, realistic render - no outlines - through E.aiSrcFor, pcbody.js) */
+    const aiSrc = (L) => (E.aiSrcFor && E.aiSrcFor(L)) || L.canvas;
+    function flatten(ai) {
       const c = newCanvas(S.w, S.h);
-      if (D) { const out = D.render({ w: S.w, h: S.h, layers: S.layers }, docEnv({ srcFor: (L) => L.canvas, maskSrc: null, skipControl: true, into: c })); return E.viewFinish && out ? E.viewFinish(out, false) : out; }   // 2.487.0: + the mode (pcmode.js)
+      if (D) { const out = D.render({ w: S.w, h: S.h, layers: S.layers }, docEnv({ srcFor: ai === true ? aiSrc : (L) => L.canvas, maskSrc: null, skipControl: true, into: c })); return E.viewFinish && out ? E.viewFinish(out, false) : out; }   // 2.487.0: + the mode (pcmode.js)
       return c;
     }
 
@@ -2260,7 +2262,7 @@
       S.busy = true;
       say(`⟲ ${ctlLabel(type)} from the picture…`);
       try {
-        const url = await api.preprocess(await blobOf(flatten()), type, say);
+        const url = await api.preprocess(await blobOf(flatten(true)), type, say);
         if (!url) return;
         const im = await imgOf(url);
         const copy = beginPx(L), g = ctx(L.canvas);
@@ -2587,7 +2589,7 @@
       // Krita's fill kind (workflow.py detect_inpaint_mode: a selection across the whole picture = expand)
       const fillKind = mode !== "generate" || whole ? mode : opt.fillKind === "expand" || bb.w >= S.w || bb.h >= S.h ? "expand" : (opt.fillKind || S.fillMode) === "fill" ? "fill" : "add";   // 2.834.0: + Outpaint asked for
       const cropMask = P.cropMask(sel, S.w, box);
-      const src = source || flatten();
+      const src = source || flatten(true);
       const aiSrc = E.aiIn ? E.aiIn(src) : src;                            // 3.56.0: the ✨ AI sees sRGB (pcicc.js - a document in another profile)
       // the crop at full resolution (holes filled for Remove / an expanded strip)
       const full = newCanvas(box.w, box.h), fg = ctx(full);
@@ -2666,6 +2668,7 @@
       // 2.437.0: ✨ Generate Fill in Shape / in Mask (pcgenfill.js) - the result goes onto that layer (clipped / masked)
       const ctxInfo = { box, cropMask, whole, feather: whole || S.genInto || clip || opt.hardEdge ? 0 : S.feather, mode, prompt, into: S.genInto || null, label: opt.label || "", source: source || null,   // 2.836.0: opt.hardEdge - nothing outside a shaped selection; 3.124.0: that note had swallowed mode, prompt, into, label and source
         orig: origData, mp, soft: false,                                                          // 2.552.0
+        cut3d: cut3dFor(whole, mode),                                                            // 3.145.0: a 3D layer edited - the result cut out
         blendInto: !S.genInto && opt.into && mode === "generate" && layer() ? layer().id : null };   // 2.444.0: ✔ Apply = into that layer
       S.genInto = null;
       say(`${mode}: ${box.w}×${box.h} crop` + (Math.abs(fit.scale - 1) > 0.01 ? ` rendered at ${fit.w}×${fit.h}` : "") + (fitSel ? " (made at the selection's size - this style cannot see around it; 👁 fills with the edit model)" : "") + ` · ${S.count} result(s)`
@@ -2733,7 +2736,7 @@
       const was = list.map((x) => x.visible);
       list.forEach((x) => { x.visible = true; });
       try { D.render({ w: S.w, h: S.h, layers: list.map((x) => (x === L ? Object.assign(Object.create(Object.getPrototypeOf(x)), x, { parent: null }) : x)) },
-                     docEnv({ srcFor: (x) => x.canvas, maskSrc: null, skipControl: true, into: c })); }
+                     docEnv({ srcFor: aiSrc, maskSrc: null, skipControl: true, into: c })); }   // 3.145.0: a 3D layer clean for the AI
       finally { list.forEach((x, k) => { x.visible = was[k]; }); }
       return c;
     }
@@ -2783,7 +2786,7 @@
       const creq = { pics, names, prompt, style_id: $("ieEditStyle").value, count: S.count, width: fit.w, height: fit.h, scene_refs: opt.sceneRefs || undefined };
       if (pend) {
         const T = opt.keep && S.layers.includes(opt.keep) ? opt.keep : layer();
-        const base = (() => { const k = Math.min(1, 160 / Math.max(S.w, S.h)), c = newCanvas(Math.round(S.w * k), Math.round(S.h * k)); ctx(c).drawImage(given ? picks[0].pic : flatten(), 0, 0, c.width, c.height); return c; })();
+        const base = (() => { const k = Math.min(1, 160 / Math.max(S.w, S.h)), c = newCanvas(Math.round(S.w * k), Math.round(S.h * k)); ctx(c).drawImage(given ? picks[0].pic : flatten(true), 0, 0, c.width, c.height); return c; })();
         E.pending.track();
         try {
           const r = await api.compose(creq, say);
@@ -2826,9 +2829,28 @@
     // 2.556.0: ⏳ Pending shows a result over the canvas (null = off)
     E.setPreview = (c) => { S.preview = c || null; S.previewIndex = -1; renderLayers(); };
     E.resultLayer = (im, info) => resultLayer(im, info);
+    E.cut3dFor = (whole, mode) => cut3dFor(whole, mode);                    // 3.145.0 (tests)
 
     /** the result as a full-size transparent layer: the model's pixels inside
      *  the feathered selection only */
+    /* 3.145.0 (Tim: "also make the generated layer background transparent"): an AI edit of the whole picture with a 3D
+       layer picked comes back CUT OUT - the subject found in the result (pcsubject.js's built-in finder: the plain
+       background the edit model was given is learnt from the edges), else the 3D layer's own shape grown a little; the
+       layer lands above the 3D layer with a transparent background. */
+    function cut3dFor(whole, mode) {
+      const L = layer(); if (!whole || mode === "generate" || !L || !L.canvas || !(E.body && E.body.isBody && E.body.isBody(L))) return null;
+      const W = S.w, H = S.h, d = ctx(L.canvas).getImageData(0, 0, W, H).data, m = new Uint8Array(W * H);
+      for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 8 ? 255 : 0;
+      return { sil: P.morph(m, W, H, Math.max(2, Math.round(Math.max(W, H) * 0.01))) };
+    }
+    function cutOut(c, cut) {
+      const W = S.w, H = S.h, g = ctx(c), d = g.getImageData(0, 0, W, H), SJ = win.PCSubject; let m = null, n = 0;
+      if (SJ && SJ.subjectMask) { try { m = SJ.subjectMask(d.data, W, H, {}); } catch (e) { m = null; } }
+      if (m) for (let i = 0; i < m.length; i++) if (m[i] > 127) n++;
+      if (!m || n < W * H * 0.005) m = cut.sil;                         // nothing found: the 3D layer's own shape
+      for (let i = 0; i < m.length; i++) d.data[i * 4 + 3] = Math.min(d.data[i * 4 + 3], m[i]);
+      g.putImageData(d, 0, 0);
+    }
     function resultLayer(im, I) {
       if (E.aiOut) im = E.aiOut(im);                                       // 3.56.0: the result back into the document's profile (pcicc.js)
       const c = newCanvas(S.w, S.h), g = ctx(c);
@@ -2849,6 +2871,7 @@
         P.maskAlpha(d.data, fm); pg.putImageData(d, 0, 0);
       }
       g.drawImage(patch, I.box.x, I.box.y);
+      if (I.cut3d) try { cutOut(c, I.cut3d); } catch (e) { /* kept as it came */ }   // 3.145.0
       return c;
     }
     function renderResults() {

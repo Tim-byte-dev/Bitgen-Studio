@@ -66,7 +66,7 @@ check("lib/layer3d cleanJob: objects checked - finite, bounded (±10 km, ±360°
 const IE = rd("ext", "imageeditdock", "imageedit.js"), EXT = JSON.parse(rd("ext", "imageeditdock", "ext.json")).scripts, PY = rd("scripts", "blend_layer3d.py"), C3 = rd("ext", "imageeditdock", "pc3d.js");
 check("the editor: pcimgop.js loaded and installed before the prompt link; runAI takes a source picture (Blender mode) and a label; E.setAiMode / E.setStrength; a ✔ on each result",
   EXT.includes("pcimgop.js") && IE.indexOf("PCImgOp.install(E)") > 0 && IE.indexOf("PCImgOp.install(E)") < IE.indexOf("PCPromptLink.install(E)")
-  && /const src = source \|\| flatten\(\);/.test(IE) && /label: opt\.label \|\| ""/.test(IE) && /E\.setAiMode = setAiMode;/.test(IE) && /E\.setStrength = /.test(IE) && /ok\.className = "kxthok"/.test(IE) && /showResult\(i\); applyResult\(\);/.test(IE));
+  && /const src = source \|\| flatten\((true)?\);/.test(IE) && /label: opt\.label \|\| ""/.test(IE) && /E\.setAiMode = setAiMode;/.test(IE) && /E\.setStrength = /.test(IE) && /ok\.className = "kxthok"/.test(IE) && /showResult\(i\); applyResult\(\);/.test(IE));
 check("pc3d.js: the job carries the model (objects: l.objs), Edit from the scene renders at the picture's size without touching the layer, runAI with that source",
   /objects: l\.objs \|\| \{\}/.test(C3) && /async function editFromScene\(L, text, mode, editStyle\)/.test(C3) && /renderImage\(L, true, S\.w, S\.h\)/.test(C3) && /source: c, whole: true, into: false/.test(C3));
 check("blend_layer3d.py: every job starts from the file's own places (reset), then the frame, the pose, the model (world: scale, turn, move round its origin)",

@@ -228,7 +228,8 @@
     const sketchKey = (body) => JSON.stringify((body.features || []).filter((f) => idsOf(f).length || (f.type === "combine" && f.tool)).map((f) => { if (f.type === "combine") return sketchKey(f.tool);   // 3.131.0: a combined body follows its shapes too
       return idsOf(f).map((id) => { const s = sketchFor(body)(id); return s ? (s.shapeProfiles ? [s.shapeProfiles, s.shapeAxes, s.shapePath || null, s.box ? [s.box.x, s.box.y, s.box.w, s.box.h] : null] : [s.pts, s.ents, s.origin]) : null; }); }));
     const keyOf = (body) => JSON.stringify([body.params, body.features]) + sketchKey(body);
-    async function three() { if (!root.H3M3D || !root.H3M3D.load) throw new Error("the 3D renderer (static/m3d.js) is not loaded"); return root.H3M3D.load(); }
+    let TT = null;                                                     // three.js once loaded (3.145.0: the AI's clean picture is drawn at once)
+    async function three() { if (!root.H3M3D || !root.H3M3D.load) throw new Error("the 3D renderer (static/m3d.js) is not loaded"); TT = await root.H3M3D.load(); return TT; }
     /** the scene with body b2 put in (by its id; a new id = added); an older one-body layer: b2 is the scene */
     function withMember(L, b2) {
       if (!isScene(L)) return b2;
@@ -265,6 +266,26 @@
       const c = doc.createElement("canvas"); c.width = box.w; c.height = box.h; c.getContext("2d").drawImage(cv, 0, 0);
       return { canvas: c, w: box.w, h: box.h, anchor: [box.ox, box.oy] };
     }
+    /* 3.145.0 (Tim: "when editing a 3d layer with prompt, it shows the black outlines and doesn't look realistic"): what the
+       AI sees of a 3D layer (✨ Edit / compose / a ControlNet's picture - imageedit.js flatten(true) / layerPicture) = the
+       bodies drawn again with NO outlines, filmic tone mapping and a softer studio light (Body3D.render o.real), put
+       through the layer's own transform; the screen keeps its edges. Cached per layer version. null = the layer as it is. */
+    const aiCache = new WeakMap();
+    function cleanCanvas(L) {
+      if (!isBody(L) || !TT || !SM.drawSource || !L.canvas) return null;
+      const X = scOf(L), sm = L.smart; if (!X || !sm || !sm.t) return null;
+      const key = [L.ver || 0, JSON.stringify(sm.t), sm.w, sm.h, L.canvas.width, L.canvas.height].join("|"), c0 = aiCache.get(L); if (c0 && c0.key === key) return c0.canvas;
+      const built = new Map(); for (const b of membersOf(X)) { const m = meshes.get(mk(L, b)); if (!m || m.key !== keyOf(b) || !m.mesh) return null; built.set(b, m); }
+      const items = itemsOf(X, built).filter((it) => it.mesh && !it.hidden); if (!items.length) return null;
+      const k = X.k || 2, box = projBoxItems(items, X.view, k, 6);
+      const cv = BD().render(TT, null, { w: box.w, h: box.h, view: X.view, place: { x: box.ox, y: box.oy, scale: k }, items, real: true });
+      const pic = doc.createElement("canvas"); pic.width = box.w; pic.height = box.h; pic.getContext("2d").drawImage(cv, 0, 0);
+      const quad = sm.t.warp ? sm.t.quad : reanchor(sm.t.quad, sm.w, sm.h, X.anchor || [sm.w / 2, sm.h / 2], box.w, box.h, [box.ox, box.oy]);
+      const out = doc.createElement("canvas"); out.width = L.canvas.width; out.height = L.canvas.height;
+      SM.drawSource(out.getContext("2d"), pic, Object.assign({}, sm.t, { quad }));
+      aiCache.set(L, { key, canvas: out }); return out;
+    }
+    E.aiSrcFor = (L) => { try { return cleanCanvas(L); } catch (e) { return null; } };
     /** the body's picture (from its mesh) -> {canvas, w, h, anchor} (one body on its own) */
     async function picture(body, mesh) { const m = new Map([[body, { mesh }]]); return pictureOf(body, m); }
     function keepSnaps(body) { const old = body.snap || {}; body.snap = {}; for (const f of body.features || []) for (const id of idsOf(f)) { const s = sketchFor(Object.assign({}, body, { snap: old }))(id); if (s) body.snap[id] = clone(s); } }
@@ -1092,7 +1113,7 @@
     E.body = { isBody, isScene, scenes, sceneOf: (L) => (isBody(L) ? scOf(L) : null), active: (L) => (isBody(L) ? act(L) : null), withMember, commitScene, addBody, pickBody, bodyAt, removeBody, bodyOut, groupLayers, originOnCanvas, pointOnCanvas, placeOnCanvas, middleOf, combineBodies, combineDialog, turnMode: (v) => { if (v != null) { turnOn = !!v; if (turnOn) { orbitOn = false; moveOn = false; } } return turnOn; }, partsOf, glbOf, dragPos,
       lastScene: () => { const L = byId(lastScene); return L && isScene(L) ? L : scenes().slice(-1)[0] || null; }, moveMode: (v) => { if (v != null) { moveOn = !!v; if (moveOn) { orbitOn = false; turnOn = false; } } return moveOn; }, bodies, sketchDialog, pickProfiles, pickDone, picking: () => (pickP ? { type: pickP.type, sketch: pickP.L.id, picked: [...pickP.picked], n: pickP.list.length } : null), cubeAt, paintCube, edgeDialog, shellDialog, splitDialog, paramsDialog, editFeature, commit, newBodyLayer, buildBody, picture, redraw, setView, setLook, exportAs, toTimeline, pushTimeline, meshOf, ensureMesh, checkAll,
       orbit: (v) => { if (v != null) orbitOn = !!v; return orbitOn; }, paintTab, busy: () => busy.size > 0 || pending > 0 || [...live.values()].some((s) => !!s.run), lastError: () => lastErr,
-      livePreview, liveEnd, live: (L) => !!(L && live.has(L.id)) };
+      livePreview, liveEnd, live: (L) => !!(L && live.has(L.id)), cleanCanvas, setLook };
   }
   const PCBody = Object.assign({ install }, pure);
   if (typeof module !== "undefined" && module.exports) module.exports = PCBody;

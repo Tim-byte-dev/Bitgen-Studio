@@ -30,11 +30,11 @@ check("the ring on an extruded edge / vertex's end: a drag moves it in the view'
   /function grabOf\(\)/.test(BS) && /\["edgeface", "vertline"\]\.includes\(fn\.one\.type\)/.test(BS) && /const M3 = \[G2\.r1, G2\.r2, G2\.dv\]/.test(BS) && /const t = \(d\[0\] \* c\[0\] \+ d\[1\] \* c\[1\]\) \/ cc/.test(BS)
   && /man\.axis = man\.axis === k \? null : k;/.test(BS) && /st = fine \? 0\.1 : 1/.test(BS) && /else if \(e\.key === "Escape"\) endGrab\(false\);/.test(BS) && /endGrab\(e\.button === 0\)/.test(BS));
 check("Blender's keys: G = grab the picked extrusion's end (no button - a click / Enter = done); E with an edge / vertex picked = extrude it and grab it FROM the edge / vertex (it follows the pointer); not while typing",
-  /if \(k === "g"\) \{ const Gq = grabOf\(\); if \(!Gq\) return;/.test(BS) && /startGrab\(Gq, q \|\| Gq\.c, true\)/.test(BS) && /extrudePick\(L\)\)\.then\(\(\) => \{ const Gq = grabOf\(\); if \(Gq\) startGrab\(Gq, at \|\| Gq\.c, true, true\); \}\)/.test(BS)
+  /if \(k === "g"\) \{[\s\S]{0,400}const Gq = grabOf\(\); if \(!Gq\) return;/.test(BS) && /startGrab\(Gq, q \|\| Gq\.c, true\)/.test(BS) && /extrudePick\(L\)\)\.then\(\((ids)?\) => \{ const Gq = (grabOf\(\)|multiGq\(L, ids \|\| \[\]\)); if \(Gq\) startGrab\(Gq, at \|\| Gq\.c, true, true\); \}\)/.test(BS)
   && /if \(\/INPUT\|TEXTAREA\|SELECT\/\.test\(tag\)/.test(BS) && /const base = zero \? \[0, 0, 0\] : Gq\.V0\.slice\(\);/.test(BS));
 check("drawn while moving: the new face from the edge to where it goes (orange), the axis line in its colour, 'Dx … Dy … Dz …' by the pointer; a white ring otherwise",
   /the new face: from the edge to where it is moved/.test(BS) && /AXC = \{ x: "#e0302c", y: "#2ca02c", z: "#2c6ce0" \}/.test(BS) && /"Dx " \+ r1/.test(BS) && /g\.arc\(Gq\.c\[0\], Gq\.c\[1\], 7 \* p/.test(BS));
 check("the bar: Direction 'Free (moved …)' and the move's X / Y / Z (typed = setVal vec3: dir free, vec, dist = its length; a 0 move refused)",
-  /\["free", "Free \(moved - drag its ring \/ G\)"\]/.test(BS) && /\["vec", "Move", "v3", \(f\) => f\.dir === "free"\]/.test(BS) && /setVal\(L, f\.id, "vec3", V2\)/.test(BS) && /if \(k === "vec3"\) \{ const l = Math\.hypot\(v\[0\], v\[1\], v\[2\]\); if \(!\(l > 1e-6\)\) return null;/.test(BS));
+  /\["free", "Free \(moved - drag its ring \/ G\)"\]/.test(BS) && /\["vec", "Move", "v3", \(f\) => f\.dir === "free"\]/.test(BS) && /setVal\(L, f\.id, (kind === "vm3" \? "vmove3" : )?"vec3", V2\)/.test(BS) && /if \(k === "vec3"\) \{ const l = Math\.hypot\(v\[0\], v\[1\], v\[2\]\); if \(!\(l > 1e-6\)\) return null;/.test(BS));
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

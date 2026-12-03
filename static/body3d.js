@@ -41,7 +41,7 @@
   const UNITS = { mm: 1, cm: 10, m: 1000, in: 25.4, px: 1, deg: Math.PI / 180, rad: 1 };
   const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs,
     min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
-  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline"];   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
+  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface"];   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
   const MODES = ["new", "join", "cut", "intersect"];
   const EDGE_SETS = ["all", "top", "bottom", "vertical", "horizontal"];
   const bad = (m) => { const e = new Error(m); e.bad = true; return e; };
@@ -200,6 +200,12 @@
     //        any way at all, the edge / vertex dragged freely like Blender's grab; dist = how far along it)
     if (t === "pushface" || t === "edgeface" || t === "vertline") Object.assign(o, { ref: o.ref && Array.isArray(o.ref.p) ? o.ref : { p: [0, 0, 0] }, dist: o.dist == null ? "20" : String(o.dist),
       dir: ["out", "x", "y", "z", "-x", "-y", "-z", "free"].includes(o.dir) ? o.dir : "out", vo: Array.isArray(o.vo) ? o.vo : [0, 0, 1] });
+    // 3.145.0: vmove  the body's own corners moved: moves [{p (where it is, the body's space), d (by how much)}] - the faces
+    //        round them rebuilt flat (or in triangles when they bend); straight-edged faces only
+    //        offsetface  a face's outline offset INTO it by inset (Blender's Inset / SketchUp's Offset) - the face split in two
+    //        (the inner one can be picked and pushed); depth (not 0) pushes / sinks the inner face at once
+    if (t === "vmove") o.moves = (Array.isArray(o.moves) ? o.moves : []).filter((m) => m && Array.isArray(m.p) && Array.isArray(m.d)).map((m) => ({ p: m.p.map((x) => +x || 0), d: m.d.map((x) => +x || 0) }));
+    if (t === "offsetface") Object.assign(o, { ref: o.ref && Array.isArray(o.ref.p) ? o.ref : { p: [0, 0, 0], n: [0, 0, 1] }, inset: o.inset == null ? "5" : String(o.inset), depth: o.depth == null ? "0" : String(o.depth) });
     if ((t === "edgeface" || t === "vertline") && Array.isArray(o.vec) && o.vec.length === 3) o.vec = o.vec.map((x) => +x || 0); else if (t === "edgeface" || t === "vertline") delete o.vec;
     if (t === "combine") Object.assign(o, { mode: ["join", "cut", "intersect"].includes(o.mode) ? o.mode : "join", tool: o.tool || { params: [], features: [] }, steps: Array.isArray(o.steps) ? o.steps : [] });
     return o;
@@ -266,6 +272,8 @@
           if (f.type === "chamfer") { const d = val(f.dist, values, "distance"); if (d <= 0) throw bad("the distance must be more than 0"); ops.push({ op: "chamfer", id: f.id, dist: d, edges: f.edges }); }
           if (f.type === "split") ops.push({ op: "split", id: f.id, plane: f.plane, offset: val(f.offset, values, "offset"), keep: f.keep });
           if (f.type === "shell") { const t = val(f.thick, values, "thickness"); if (t <= 0) throw bad("the thickness must be more than 0"); ops.push({ op: "shell", id: f.id, thick: t, face: f.face }); }
+          if (f.type === "vmove") { if (!f.moves.length) throw bad("no corners to move"); ops.push({ op: "vmove", id: f.id, moves: f.moves }); }
+          if (f.type === "offsetface") { const ins = val(f.inset, values, "inset"); if (Math.abs(ins) < 1e-6) throw bad("the inset is 0"); ops.push({ op: "offsetface", id: f.id, ref: f.ref, inset: ins, depth: val(f.depth, values, "depth") }); }
           if (f.type === "pushface" || f.type === "edgeface" || f.type === "vertline") {
             const d = val(f.dist, values, "distance"); if (Math.abs(d) < 1e-6) throw bad("the distance is 0");
             ops.push({ op: f.type, id: f.id, ref: f.ref, dist: d, v: f.type === "pushface" ? null : dirVec(f) });
@@ -400,6 +408,8 @@
     const w = Math.max(1, Math.round(o.w)), h = Math.max(1, Math.round(o.h));
     if (!R) { R = new T.WebGLRenderer({ canvas: root.document.createElement("canvas"), alpha: true, antialias: true, preserveDrawingBuffer: true, premultipliedAlpha: false }); R.setClearColor(0x000000, 0); }
     R.setSize(w, h, false);
+    // 3.145.0: o.real - the picture the AI sees (✨ Edit with a prompt): no outlines, filmic tone mapping, a softer studio light
+    const real = !!o.real; R.toneMapping = real && T.ACESFilmicToneMapping != null ? T.ACESFilmicToneMapping : (T.NoToneMapping != null ? T.NoToneMapping : 0); R.toneMappingExposure = real ? 1.05 : 1;
     // 3.130.0: o.items = [{mesh, pos: [x, y, z], color, metal, rough, edges, edgeColor, edgeLines}] = a 3D LAYER (a group of
     // bodies) drawn as ONE scene - one camera, one view, the bodies hiding each other properly; else the one mesh m
     const items = o.items || [{ mesh: m, color: o.color, metal: o.metal, rough: o.rough, edges: o.edges, edgeColor: o.edgeColor, edgeLines: o.edgeLines }];
@@ -411,7 +421,7 @@
       geo.setIndex(Array.from(mm.triangles)); geo.computeVertexNormals();
       const mat = new T.MeshStandardMaterial({ color: new T.Color(it.color || "#b8c4d0"), metalness: it.metal == null ? 0.1 : it.metal, roughness: it.rough == null ? 0.45 : it.rough, flatShading: !mm.smooth, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1, side: T.DoubleSide });
       const sub = new T.Group(); sub.add(new T.Mesh(geo, mat)); trash.push(geo, mat);
-      if (it.edges !== false) {
+      if (it.edges !== false && !real) {
         const eg = new T.BufferGeometry(); eg.setAttribute("position", new T.Float32BufferAttribute(Array.from(it.edgeLines || mm.edgeLines || featureEdges(mm, 30)), 3));
         const em = new T.LineBasicMaterial({ color: new T.Color(it.edgeColor || "#1b2733") }); sub.add(new T.LineSegments(eg, em)); trash.push(eg, em);
       }
@@ -425,9 +435,10 @@
     const v = o.view || {}, rad = (d) => (d || 0) * Math.PI / 180;
     grp.rotation.order = "XYZ"; grp.rotation.set(rad(v.pitch), rad(v.yaw), rad(v.roll));
     scene.add(grp);
-    scene.add(new T.HemisphereLight(0xffffff, 0x444450, 1.3));
-    const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(0.6, 1, 1.4); scene.add(sun);
-    const fill = new T.DirectionalLight(0xffffff, 0.5); fill.position.set(-1, -0.3, 0.5); scene.add(fill);
+    scene.add(new T.HemisphereLight(0xffffff, real ? 0x6a6458 : 0x444450, real ? 1.1 : 1.3));
+    const sun = new T.DirectionalLight(0xffffff, real ? 2.2 : 1.6); sun.position.set(0.6, 1, 1.4); scene.add(sun);
+    const fill = new T.DirectionalLight(real ? 0xdfe8ff : 0xffffff, real ? 0.7 : 0.5); fill.position.set(-1, -0.3, 0.5); scene.add(fill);
+    if (real) { const rim = new T.DirectionalLight(0xffffff, 0.6); rim.position.set(-0.4, 0.8, -1.2); scene.add(rim); }
     // orthographic, 1 model unit = place.scale pixels, the model origin at place.x / place.y of the picture
     const p = o.place || { x: w / 2, y: h / 2, scale: 1 }, k = p.scale || 1;
     const cam = new T.OrthographicCamera(-p.x / k, (w - p.x) / k, p.y / k, -(h - p.y) / k, -1e5, 1e5);
@@ -447,7 +458,7 @@
   function build(job, eng) {
     const t0 = Date.now();
     return (eng ? Promise.resolve(eng) : engine()).then((e0) => { let e = e0;
-      if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "pushface", "edgeface", "vertline"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
+      if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
       if (e === "blender") {
         return fetch("/api/body3d/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job) })
           .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "Blender: " + r.status); return j; }))

@@ -120,6 +120,90 @@
     if (best) return best;
     return any && ad < 1e-3 ? any : null;
   }
+  /* 3.145.0: the body's own CORNERS moved (vmove) and a face OFFSET (offsetface) */
+  const pkey = (p) => p.map((x) => Math.round(x * 1e3) / 1e3).join(",");
+  /** a wire's corners in order (straight edges only - a curved one cannot have its corners moved) */
+  function loopPts(wire) {
+    const E = wire.edges.map((e) => { if (e.geomType !== "LINE") throw new Error("only faces with straight edges can have their corners moved"); return [e.startPoint.toTuple(), e.endPoint.toTuple()]; });
+    if (!E.length) return [];
+    const out = [E[0][0], E[0][1]], used = new Set([0]);
+    while (used.size < E.length) {
+      const last = pkey(out[out.length - 1]); let k = -1, nx = null;
+      for (let i = 0; i < E.length && k < 0; i++) if (!used.has(i)) { if (pkey(E[i][0]) === last) { k = i; nx = E[i][1]; } else if (pkey(E[i][1]) === last) { k = i; nx = E[i][0]; } }
+      if (k < 0) throw new Error("a face's edges do not join up"); used.add(k); out.push(nx);
+    }
+    if (pkey(out[0]) === pkey(out[out.length - 1])) out.pop();
+    return out;
+  }
+  const newell = (P) => { const n = [0, 0, 0]; for (let i = 0; i < P.length; i++) { const a = P[i], c = P[(i + 1) % P.length]; n[0] += (a[1] - c[1]) * (a[2] + c[2]); n[1] += (a[2] - c[2]) * (a[0] + c[0]); n[2] += (a[0] - c[0]) * (a[1] + c[1]); } const l = Math.hypot(n[0], n[1], n[2]) || 1; return n.map((x) => x / l); };
+  /** polygons (outer + holes, 2D) -> triangles [i, j, k] into the joined point list (outer first, then each hole): holes
+      bridged to the outline, then ear clipping */
+  function triangulate(outer, holes) {
+    const pts = outer.concat(...holes), area = (ix) => { let s = 0; for (let i = 0; i < ix.length; i++) { const a = pts[ix[i]], b = pts[ix[(i + 1) % ix.length]]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; };
+    let ring = outer.map((_, i) => i); if (area(ring) < 0) ring.reverse();
+    let off = outer.length;
+    const hs = holes.map((h) => { const ix = h.map((_, i) => off + i); off += h.length; if (area(ix) > 0) ix.reverse(); return ix; }).sort((a, b) => Math.max(...b.map((i) => pts[i][0])) - Math.max(...a.map((i) => pts[i][0])));
+    const cross = (o, a, b) => (pts[a][0] - pts[o][0]) * (pts[b][1] - pts[o][1]) - (pts[a][1] - pts[o][1]) * (pts[b][0] - pts[o][0]);
+    const segX = (a, b, c, d) => { const s = (p, q, r) => Math.sign((pts[q][0] - pts[p][0]) * (pts[r][1] - pts[p][1]) - (pts[q][1] - pts[p][1]) * (pts[r][0] - pts[p][0])); return s(a, b, c) * s(a, b, d) < 0 && s(c, d, a) * s(c, d, b) < 0; };
+    for (const h of hs) {                                                     // bridge: the hole's rightmost corner to an outline corner it sees
+      let hi = 0; h.forEach((ix, k) => { if (pts[ix][0] > pts[h[hi]][0]) hi = k; });
+      const H = h[hi], all = [ring].concat(hs); let best = -1, bd = Infinity;
+      ring.forEach((ix, k) => { const dd = Math.hypot(pts[ix][0] - pts[H][0], pts[ix][1] - pts[H][1]); if (dd >= bd) return;
+        const blocked = all.some((L) => L.some((a, j) => { const b = L[(j + 1) % L.length]; return a !== ix && b !== ix && a !== H && b !== H && segX(H, ix, a, b); }));
+        if (!blocked) { bd = dd; best = k; } });
+      if (best < 0) throw new Error("could not cut a face with a hole into triangles");
+      const hr = h.slice(hi).concat(h.slice(0, hi));
+      ring = ring.slice(0, best + 1).concat(hr, [H, ring[best]], ring.slice(best + 1));
+    }
+    const tris = []; let guard = 0;
+    while (ring.length > 3 && guard++ < 20000) {
+      let cut = false;
+      for (let i = 0; i < ring.length && !cut; i++) {
+        const a = ring[(i + ring.length - 1) % ring.length], b = ring[i], c = ring[(i + 1) % ring.length];
+        if (cross(a, b, c) <= 1e-12) continue;
+        const inside = ring.some((q) => { if (q === a || q === b || q === c) return false; const P = pts[q]; if ((P[0] === pts[a][0] && P[1] === pts[a][1]) || (P[0] === pts[b][0] && P[1] === pts[b][1]) || (P[0] === pts[c][0] && P[1] === pts[c][1])) return false; return cross(a, b, q) >= 0 && cross(b, c, q) >= 0 && cross(c, a, q) >= 0; });
+        if (inside) continue;
+        tris.push([a, b, c]); ring.splice(i, 1); cut = true;
+      }
+      if (!cut) break;
+    }
+    if (ring.length === 3) tris.push(ring.slice());
+    return tris;
+  }
+  /** vmove: every face touching a moved corner rebuilt from its moved corners (flat = one face, bent = triangles), the rest
+      kept; sewn into a solid again */
+  function moveCorners(R, body, moves) {
+    const mv = new Map(), hit = new Set(); for (const m of moves) mv.set(pkey(m.p), m.d);
+    const at = (p) => { const k = pkey(p), d = mv.get(k); if (d) hit.add(k); return d ? [p[0] + d[0], p[1] + d[1], p[2] + d[2]] : p; };
+    const out = [];
+    for (const f of body.faces) {
+      let outer, holes;
+      try { outer = loopPts(f.clone().outerWire()); holes = f.clone().innerWires().map(loopPts); }
+      catch (e) { const ow = f.clone().outerWire(); const touch = ow.edges.some((ed) => mv.has(pkey(ed.startPoint.toTuple())) || mv.has(pkey(ed.endPoint.toTuple()))); if (touch) throw e; out.push(f); continue; }
+      if (!outer.concat(...holes).some((p) => mv.has(pkey(p)))) { out.push(f); continue; }
+      const O = outer.map(at), Hs = holes.map((h) => h.map(at)), all = O.concat(...Hs), n = newell(O), d0 = n[0] * O[0][0] + n[1] * O[0][1] + n[2] * O[0][2];
+      if (!Hs.length && all.every((p) => Math.abs(n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - d0) < 1e-6)) { out.push(R.makePolygon(O)); continue; }
+      const n0 = newell(outer), u = Math.abs(n0[2]) < 0.9 ? [n0[1], -n0[0], 0] : [0, n0[2], -n0[1]], ul = Math.hypot(...u) || 1, U = u.map((x) => x / ul), W = [n0[1] * U[2] - n0[2] * U[1], n0[2] * U[0] - n0[0] * U[2], n0[0] * U[1] - n0[1] * U[0]];
+      const to2 = (p) => [p[0] * U[0] + p[1] * U[1] + p[2] * U[2], p[0] * W[0] + p[1] * W[1] + p[2] * W[2]];   // the face's own plane before the move
+      for (const t of triangulate(outer.map(to2), holes.map((h) => h.map(to2)))) out.push(R.makePolygon(t.map((i) => all[i])));
+    }
+    if (!hit.size) throw new Error("the corners to move are not on the body any more");
+    return R.makeSolid(out);
+  }
+  /** offsetface: the face's outline offset into it (the smaller loop; a minus inset = outward), the face split by it; depth
+      pushes (> 0) / sinks (< 0) the inner face */
+  function offsetFace(R, body, op) {
+    const F = pickedFace(R, body, op.ref); if (!F) throw new Error("the picked face is gone");
+    const ow = F.clone().outerWire(), aW = ow.clone().offset2D(-Math.abs(op.inset)), bW = ow.clone().offset2D(Math.abs(op.inset)); ow.delete();
+    const area = (w) => { try { return R.measureArea(R.makeFace(w.clone())); } catch (e) { return NaN; } }, aa = area(aW), ba = area(bW);
+    const inner = op.inset > 0 ? (aa < ba ? aW : bW) : (aa < ba ? bW : aW);
+    let face; try { face = R.makeFace(inner); } catch (e) { throw new Error("the inset is too big for that face"); }
+    let n = op.ref.n || [0, 0, 1]; try { const q = F.normalAt(); const m = [q.x, q.y, q.z]; n = m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < 0 ? m.map((x) => -x) : m; } catch (e) { /* as picked */ }
+    if (Math.abs(op.depth || 0) > 1e-9) { const s = prism(R, face, n.map((x) => x * op.depth)); return op.depth > 0 ? body.fuse(s) : body.cut(s); }
+    const oc = R.getOC(), args = new oc.NCollection_List_TopoDS_Shape(), tools = new oc.NCollection_List_TopoDS_Shape(), sp = new oc.BRepAlgoAPI_Splitter();
+    try { args.Append(body.wrapped); tools.Append(face.wrapped); sp.SetArguments(args); sp.SetTools(tools); sp.Build(); if (sp.HasErrors()) throw new Error("could not split the face"); return R.cast(sp.Shape()); }
+    finally { args.delete(); tools.delete(); sp.delete(); }
+  }
   function buildWith(R, job) {
     let body = null; const warnings = [], extras = [];   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
     for (const op of job.ops || []) {
@@ -148,6 +232,8 @@
           else src = R.makeVertex(op.ref.p);
           extras.push(prism(R, src, op.v.map((x) => x * op.dist)));
         }
+        else if (op.op === "vmove") body = moveCorners(R, body, op.moves);              // 3.145.0
+        else if (op.op === "offsetface") body = offsetFace(R, body, op);               // 3.145.0
         else if (op.op === "fillet") body = body.fillet(op.radius, edgeFinder(op.edges, body));
         else if (op.op === "chamfer") body = body.chamfer(op.dist, edgeFinder(op.edges, body));
         else if (op.op === "split") {
@@ -182,7 +268,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace };
+  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

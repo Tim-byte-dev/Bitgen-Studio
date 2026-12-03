@@ -45,9 +45,9 @@ check("drawn: a dashed line from the sharp edge, a short arrow, a round (fillet)
   /word: f\.type === "fillet" \? "Radius" : "Size"/.test(BS) && /if \(Z\.kind === "chamfer"\)/.test(BS) && /Z\.word \+ " " \+ man\.cur/.test(BS));
 check("a Two sides extrude: a second arrow on the other end (down the extrude) drags 'Other side' (dist2)",
   /if \(two && !\(one\.type === "extrude" && one\.dir === "two"\)\) return null;/.test(BS) && /two \? z - d :/.test(BS) && /dirL = \[0, 0, two \? -1 : 1\]/.test(BS)
-  && /k: two \? "dist2" : "dist"/.test(BS) && /const arrows = \(\) => \[arrowOf\(\), arrowOf\(2\)\]\.filter\(Boolean\)/.test(BS) && /setVal\(m\.A\.L, m\.A\.fid, m\.A\.k \|\| "dist"/.test(BS));
+  && /k: two \? "dist2" : (ofs \? "depth" : )?"dist"/.test(BS) && /const arrows = \(\) => \[arrowOf\(\), arrowOf\(2\)\]\.filter\(Boolean\)/.test(BS) && /setVal\(m\.A\.L, m\.A\.fid, m\.A\.k \|\| "dist"/.test(BS));
 check("hover: Pick Face / Edge / Vertex lights up what a click would pick (once a frame, no button held, not the picked one), cleared on leave / press",
-  /function hoverNow\(\)/.test(BS) && /requestAnimationFrame/.test(BS) && /if \(man \|\| e\.buttons \|\| !E\.pos\) return;/.test(BS) && /hovSig\(h\) === hovSig\(U3\.pick\)/.test(BS)
+  /function hoverNow\(\)/.test(BS) && /requestAnimationFrame/.test(BS) && /if \(man \|\| e\.buttons \|\| !E\.pos\) return;/.test(BS) && /hovSig\(h\) === hovSig\(U3\.pick\)|allPicks\(\)\.some\(\(k\) => hovSig\(k\) === hovSig\(h\)\)/.test(BS)
   && /addEventListener\("pointerleave"/.test(BS) && /rgba\(38,128,235,\.16\)/.test(BS));
 check("E.bar3d offers size / arrows / hover", /size: sizeOf, hover: \(\) => U3\.hover/.test(BS) && /arrow: arrowOf, arrows,/.test(BS));
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
