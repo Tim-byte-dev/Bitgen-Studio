@@ -302,7 +302,8 @@ def main() -> None:
     work = Path.cwd()
     if params.get("mode") != "swap":
         fail(f"swap_worker.py only runs mode=swap (got {params.get('mode')!r})")
-    say("[worker] swap_worker.py mode=swap"
+    m3d = bool(params.get("motion3d"))                      # 3.158.0: 🎬 3D → Video (lib/motion3d.js)
+    say("[worker] swap_worker.py mode=swap" + (" (3D → Video: the clip = layout / motion / camera, the picture = the look)" if m3d else "")
         + (f" style={params['video_style'].get('name')}" if isinstance(params.get("video_style"), dict) else ""))
     if _comfy is None:
         fail(f"the ComfyUI modules could not be imported: {_comfy_err}")
@@ -354,7 +355,8 @@ def main() -> None:
         run_cmd(VR.cut_args(src, clip, win["start"], win["dur"], win["frames"], vr["mode"], "L",
                             view, width, height), "cutting the virtual camera's view of the left eye")
     else:
-        run_cmd(SG.trim_args(src, clip, win["start"], win["dur"], win["frames"], width, height),
+        run_cmd(SG.trim_args(src, clip, win["start"], win["dur"], win["frames"], width, height,
+                             audio=params.get("keep_audio", True) is not False),
                 "cutting the reference window")
 
     # 3. uploads + the graph
@@ -396,6 +398,13 @@ def main() -> None:
     # 28 steps; Full / Best switch the turbo row off (scripts/swap_graph.py)
     graph = swap_quality(base, graph, params.get("quality"))
     graph = swap_basic(graph, params)                       # 2.905.0: Override style's steps / cfg over the preset
+    if params.get("selflift") and not params.get("upscale_stage"):   # 3.158.0: facok/comfyui-SelfLift's H3 sampler when ComfyUI has it (not on an ⏫ upscale - that stage re-aims the sampler)
+        if _comfy.missing_classes(base, {"x": {"class_type": SG.SELFLIFT, "inputs": {}}}):
+            say("[worker] SelfLift is on but ComfyUI has no SelfLiftH3Sampler (install facok/comfyui-SelfLift) - the normal sampler")
+        else:
+            graph, lnotes = SG.selflift(graph, SG.pick_upscaler(_comfy.combo_listed(base, SG.SELFLIFT, "upscaler_model")))
+            for n in lnotes:
+                say(f"[worker] {n}")
     if params.get("upscale_stage"):
         if _us is None:
             fail(f"scripts/upscalestage.py did not load ({_us_err}) - the segment cannot be upscaled")
@@ -439,7 +448,7 @@ def main() -> None:
     name = _iname.reserve(output_dir, f"{stem}_swap.mp4")
     dest = output_dir / name
     _, _, _, clip_a = probe(clip)
-    if clip_a:
+    if clip_a and params.get("keep_audio", True) is not False:
         run_cmd(SG.mux_args(raw, clip, dest, win["dur"]), "putting the original audio back")
         say("[worker] the reference video's own audio is on the swapped take")
     else:
@@ -449,7 +458,7 @@ def main() -> None:
             run_cmd(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-c:v", "libx264",
                      "-crf", "16", "-pix_fmt", "yuv420p", "-c:a", "aac", str(dest)],
                     "encoding the swapped take")
-        say("[worker] the reference video has no audio - the model's own audio is kept")
+        say("[worker] H3's own sound is on the take (3D → Video)" if m3d else "[worker] the reference video has no audio - the model's own audio is kept")
     say(f"[worker] file 1/1 written -> {name}")
     say("@@OUT " + name)
     say("[worker] swap complete")

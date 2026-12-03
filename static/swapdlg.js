@@ -194,7 +194,7 @@
       + '<label>Duration <input type="number" class="swDur" min="0.25" step="0.04"> s</label>'
       + '<span class="swF swBoxF"></span>'
       + '<label title="The longest segment - ✂ Auto segment cuts the whole movie into pieces of this length (at most one H3 run). 5 s is the default: the new character holds best on 4-5 s shots, longer runs can drift back to the original performer">Max <input type="number" class="swMax" min="1" step="0.5"> s</label>'
-      + '<label title="MiniMax H3 = the swap LoRA through H3, one job per segment. Viggle (H3) = the same ✎ first frame, carried through the clip by Viggle-Animate on MiniMax H3 (3 steps). Viggle (native) = the same model in bitGen\'s own engine - no ComfyUI, the weights streamed to the GPU (⚙ to install it). LTX Ripple = ✎ Qwen Image 2.1 puts the character into each segment\'s first frame (check it, touch it up), then the LTX Ripple IC-LoRA carries that edit through the original clip. OpenJutsu = SAM 3.1 follows the person (or 1-4 people with roles, or a thing), a grey mannequin carries the movement and MiniMax H3 repaints only them - its settings bar opens under this one (Settings ▸ Add-ons ▸ OpenJutsu swap installs it)">Engine <select class="swEng"><option value="h3">MiniMax H3</option><option value="ripple">LTX Ripple</option><option value="viggle">Viggle (H3)</option><option value="viggle_native">Viggle (native)</option><option value="openjutsu">OpenJutsu</option></select></label>'
+      + '<label title="MiniMax H3 = the swap LoRA through H3, one job per segment. Viggle (H3) = the same ✎ first frame, carried through the clip by Viggle-Animate on MiniMax H3 (3 steps). Viggle (native) = the same model in bitGen\'s own engine - no ComfyUI, the weights streamed to the GPU (⚙ to install it). LTX Ripple = ✎ Qwen Image 2.1 puts the character into each segment\'s first frame (check it, touch it up), then the LTX Ripple IC-LoRA carries that edit through the original clip. OpenJutsu = SAM 3.1 follows the person (or 1-4 people with roles, or a thing), a grey mannequin carries the movement and MiniMax H3 repaints only them - its settings bar opens under this one (Settings ▸ Add-ons ▸ OpenJutsu swap installs it). 3D → Video (H3) = a rough 3D render (grey shapes, a stand-in figure, the camera move) becomes a real-looking shot: the layout, movement, timing and camera from the video, the look from the picture and your words, H3 makes the sound">Engine <select class="swEng"><option value="h3">MiniMax H3</option><option value="ripple">LTX Ripple</option><option value="viggle">Viggle (H3)</option><option value="viggle_native">Viggle (native)</option><option value="openjutsu">OpenJutsu</option><option value="h3_3d">3D → Video (H3)</option></select></label>'
       + '<button type="button" class="ghost gbtn swFFAll" hidden title="LTX Ripple / Viggle: make another first frame (✎×N) for the segment in the box - the box becomes a segment if it is not one yet (Qwen Image 2.1)">✎ First frames</button>'
       // 2.348.0: how many candidates each ✎ makes
       + '<select class="swFFN" hidden title="How many ✎ first-frame candidates each press makes - click one on its card to use it, double-click to see it big"><option value="1">✎×1</option><option value="2">✎×2</option><option value="3">✎×3</option><option value="4">✎×4</option></select>'
@@ -505,6 +505,9 @@
       // 2.350.0 (Tim: a Viggle take came back ALL BLACK): safe mode - ticks itself when it rescues a black take
       + '<div class="row"><label>Viggle safe</label><label style="min-width:0" title="Renders with everything that can make NaNs (a black take) switched off: no speed patches, no fp16 accumulation, ComfyUI\'s own attention instead of the workflow\'s backend, a full-precision H3 VAE when you have one. Slower. A black take is always tried once more like this - and when that works, this ticks itself">'
       + '<input type="checkbox" class="ssVSafe"> safe mode (a black take is re-rendered like this automatically)</label></div>'
+      // 3.158.0: 🎬 3D → Video - facok/comfyui-SelfLift's H3 sampler (the early steps at half size; ComfyUI must have it)
+      + '<div class="row"><label>3D → Video</label><label style="min-width:0" title="SelfLift (facok/comfyui-SelfLift): the first half of the steps run at half the size, the latent is lifted (the H3 latent upscaler when ComfyUI has it) and the rest finish at full size - faster, an experimental H3 route. Off, or without the node pack, the normal sampler renders">'
+      + '<input type="checkbox" class="ssSelfLift"> SelfLift sampler (faster - needs the comfyui-SelfLift node pack)</label></div>'
       // 2.351.0 (Tim: "can we build our own wan2gp engine?"): Viggle (native) - install, where, how
       + '<div class="row ssVnHead"><label>Viggle native</label><span class="note ssVnState">…</span>'
       + '<button type="button" class="ghost ssVnInst" title="The native engine\'s install: its Python environment, then what Viggle still needs - your ComfyUI Viggle files are used when the engine can read them, the rest comes from the official download (resumable). A gated repo needs its license accepted on huggingface.co and your token in Settings">⤓ Install</button></div>'
@@ -567,6 +570,7 @@
     g("ssVStr").value = set.viggle_strength != null ? set.viggle_strength : 1;
     g("ssVSol").checked = set.viggle_solattn === true;
     g("ssVSafe").checked = set.viggle_safe === true;
+    g("ssSelfLift").checked = set.selflift === true;                         // 3.158.0
     g("ssVnSteps").value = set.vn_steps || 4;
     g("ssVnShift").value = set.vn_shift || 3;
     vnState();
@@ -585,7 +589,7 @@
              seed_mode: g("ssSeedMode").value, seed: +g("ssSeed").value || 0, auto_render: g("ssAutoRender").checked,
              viggle_steps: +g("ssVSteps").value || 3, viggle_strength: g("ssVStr").value === "" ? 1 : +g("ssVStr").value,
              viggle_solattn: g("ssVSol").checked, viggle_safe: g("ssVSafe").checked,
-             vn_steps: +g("ssVnSteps").value || 4, vn_shift: +g("ssVnShift").value || 3 };
+             vn_steps: +g("ssVnSteps").value || 4, vn_shift: +g("ssVnShift").value || 3, selflift: g("ssSelfLift").checked };
   }
   // 2.351.0: Viggle (native) - its state in the ⚙ dialog, ⤓ Install, the folder
   function vnPaint(s) {
@@ -1090,6 +1094,7 @@
           + (j.engine === "viggle" ? " - Viggle-Animate on MiniMax H3, 3 steps" : "")
           + (j.engine === "viggle_native" ? " - Viggle-Animate in bitGen's own engine (no ComfyUI), 4 steps" : "")
           : j.engine === "openjutsu" ? "OpenJutsu: set it up in the bar under the menubar (mode, size, roles) - segments can be up to a minute, ✂ Auto segment cuts 30 s pieces"
+          : j.engine === "h3_3d" ? "🎬 3D → Video: load a rough 3D render as the video (grey shapes, a stand-in figure, the camera move) and a picture of the character - H3 keeps the layout, movement, timing and camera, and makes everything real from the picture and your words (✎ Write prompt writes the scene; H3 makes the sound; ⚙ SelfLift for speed)"
           : "MiniMax H3");
         if (!j.error && j.engine === "viggle_native") vnState().then(function (s) { if (s && !s.ready) msg("⚠ " + s.note, true); });
       });

@@ -388,7 +388,7 @@ def patch(g, video, image, prompt, width, height, frames, seed, prefix="bitgen_s
     return g, notes
 
 
-def trim_args(src, dst, start, dur, frames, width, height):
+def trim_args(src, dst, start, dur, frames, width, height, audio=True):
     """ffmpeg: the window, 24 fps, cropped to the render size (the aspect
     was kept by size(), so the crop only trims the 16-px rounding), the
     original audio kept (AAC) - the clip ComfyUI loads AND the audio the
@@ -397,8 +397,8 @@ def trim_args(src, dst, start, dur, frames, width, height):
           f"crop={width}:{height},setsar=1")
     return ["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{float(start):.3f}", "-i", str(src),
             "-t", f"{float(dur):.4f}", "-vf", vf, "-frames:v", str(int(frames)),
-            "-c:v", "libx264", "-crf", "12", "-preset", "veryfast", "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "192k", str(dst)]
+            "-c:v", "libx264", "-crf", "12", "-preset", "veryfast", "-pix_fmt", "yuv420p"] + \
+        (["-c:a", "aac", "-b:a", "192k"] if audio else ["-an"]) + [str(dst)]   # 3.158.0: 3D → Video - no sound in
 
 
 def mux_args(swapped, clip, dst, dur):
@@ -410,3 +410,56 @@ def mux_args(swapped, clip, dst, dur):
     return ["ffmpeg", "-y", "-loglevel", "error", "-i", str(swapped), "-i", str(clip),
             "-map", "0:v:0", "-map", "1:a:0"] + v + ["-c:a", "aac", "-b:a", "192k",
             "-t", f"{float(dur):.4f}", str(dst)]
+
+
+# ---- 3.158.0: 🎬 3D → Video's optional SelfLift sampler (facok/comfyui-SelfLift) ----
+SELFLIFT = "SelfLiftH3Sampler"
+
+
+def pick_upscaler(choices):
+    """the H3 latent upscaler SelfLift lists (its upscaler_model dropdown), else "none" """
+    ch = [str(c) for c in (choices or []) if str(c) != "none"]
+    return next((c for c in ch if "latent_upscaler" in c.lower()), ch[0] if ch else "none")
+
+
+def selflift(g, upscaler="none", lowres=0.5):
+    """SamplerCustomAdvanced -> SelfLiftH3Sampler IN PLACE (same node id, so VAEDecode / VAEDecodeAudio keep their
+    links): the early steps at `lowres` size, lifted (the H3 latent upscaler, or SelfLift-zero when there is none -
+    rho 0.6), finished at full size. It takes Euler only (KSamplerSelect set to euler) and the guider's parts: a
+    BasicGuider = cfg 1 with a zeroed negative (ConditioningZeroOut added), a CFGGuider = its own positive / negative /
+    cfg. -> (graph, notes); the graph untouched with a note when there is no sampler to replace."""
+    g = copy.deepcopy(g)
+    sid = next((k for k, v in g.items() if isinstance(v, dict) and v.get("class_type") == "SamplerCustomAdvanced"), None)
+    if sid is None:
+        return g, ["selflift: no SamplerCustomAdvanced in the graph - the normal sampler is used"]
+    si = g[sid].get("inputs") or {}
+    guider, noise = _feeder(g, si.get("guider")), _feeder(g, si.get("noise"))
+    gen = next((v for v in g.values() if isinstance(v, dict) and v.get("class_type") == GEN), None)
+    if not guider or guider.get("class_type") not in ("BasicGuider", "CFGGuider") or not gen or not _is_link((gen.get("inputs") or {}).get("vae")):
+        return g, ["selflift: the graph's guider / video VAE is not the usual one - the normal sampler is used"]
+    gi = guider.get("inputs") or {}
+    if guider["class_type"] == "BasicGuider":
+        pos, cfg = gi.get("conditioning"), 1.0
+        zid = str(max(int(k) for k in g if str(k).isdigit()) + 1) if any(str(k).isdigit() for k in g) else "selflift_zero"
+        g[zid] = {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": pos}}
+        neg = [zid, 0]
+    else:
+        pos, neg, cfg = gi.get("positive"), gi.get("negative"), float(gi.get("cfg") or 1.0)
+    samp = _feeder(g, si.get("sampler"))
+    if samp and samp.get("class_type") == "KSamplerSelect":
+        samp.setdefault("inputs", {})["sampler_name"] = "euler"
+    sched = _feeder(g, si.get("sigmas"))
+    steps = int(((sched or {}).get("inputs") or {}).get("steps") or 8)
+    seed = int(((noise or {}).get("inputs") or {}).get("noise_seed") or 0)
+    trans = max(1, int(round(steps * 0.5)))
+    g[sid] = {"class_type": SELFLIFT, "inputs": {
+        "model": gi.get("model"), "positive": pos, "negative": neg, "vae": gen["inputs"]["vae"], "latent_image": si.get("latent_image"),
+        "sampler": si.get("sampler"), "sigmas": si.get("sigmas"), "seed": seed & 0xFFFFFFFFFFFFFFFF, "cfg": cfg,
+        "transition_step": trans, "lowres_scale": float(lowres), "rho": 0.0 if upscaler != "none" else 0.6,
+        "w_min": 0.5, "w_max": 1.0, "upscaler_model": upscaler, "upscaler_unload": True}}
+    for v in g.values():                                   # SamplerCustomAdvanced's 2nd output (denoised) -> SelfLift's one
+        for k, x in list((v or {}).get("inputs", {}).items()) if isinstance(v, dict) else []:
+            if _is_link(x) and str(x[0]) == str(sid) and x[1] != 0:
+                v["inputs"][k] = [x[0], 0]
+    return g, [f"selflift: {SELFLIFT} - {trans} of {steps} steps at {lowres:g} size, lifted with {upscaler}"
+               + (" (SelfLift-zero, rho 0.6)" if upscaler == "none" else "") + ", euler"]

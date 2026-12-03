@@ -123,7 +123,7 @@ check("comfy_client: a ComfyUI job makes a loaded native Viggle engine hand back
 check("viggle_native_worker: ComfyUI's models freed first, then the resident server (the model stays loaded)",
   read("misc/viggle_native_worker.py").includes("NC.free_comfy(job[\"config\"], say)") && read("misc/viggle_native_worker.py").includes('fin = NC.run(base, "viggle", body, say)'));
 check("rippleSwap: Viggle (native) an engine; vn_steps / vn_shift only", RS.engineOf("viggle_native") === "viggle_native"
-  && JSON.stringify(RS.settingsSafe({ vn_steps: 6, vn_offload: "gpu" })).includes('"vn_steps":6,"vn_shift":3}') && !("vn_offload" in RS.settingsBlank()));
+  && JSON.stringify(RS.settingsSafe({ vn_steps: 6, vn_offload: "gpu" })).includes('"vn_steps":6,"vn_shift":3') && !("vn_offload" in RS.settingsBlank()));
 check("routes/swapdlg: readiness from the native engine; no ComfyUI needed for a native render with its frames",
   SW.includes('if (native) { const why = require("./viggleNative").statusView().note; if (why) return { error: why }; }')
   && SW.includes('const down = st.engine !== "viggle_native" || todo.some((g) => !ffReady(g)) ? await comfyUp() : "";'));

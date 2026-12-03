@@ -73,7 +73,7 @@ check("jobParams refuses in words: a too-short segment, no workflow", /too short
   && /LTX_Ripple_FFAF_Edit_v11_api\.json is missing - it ships in the full zip/.test(RS.jobParams({ frames: 124 }).error));
 check("summary", /^LTX Ripple swap · 124 frames \(5\.17s from 5\.50s, rendered as 129\) · LTX25_Ripple_v11\.safetensors @ 1\.2 · 1152x768 · 10 steps · \+1 LoRA\(s\)$/.test(RS.summary(p)), RS.summary(p));
 check("settings (2.342.0): the defaults (size from the video, 8 steps, random seed, 1.35, 2.343: render after the first frame), junk clamped",
-  JSON.stringify(RS.settingsBlank()) === '{"auto_size":true,"width":0,"height":0,"steps":8,"seed_mode":"random","seed":0,"strength":1.35,"auto_render":true,"viggle_steps":3,"viggle_strength":1,"viggle_solattn":false,"viggle_safe":false,"vn_steps":4,"vn_shift":3}'
+  JSON.stringify(RS.settingsBlank()) === '{"auto_size":true,"width":0,"height":0,"steps":8,"seed_mode":"random","seed":0,"strength":1.35,"auto_render":true,"viggle_steps":3,"viggle_strength":1,"viggle_solattn":false,"viggle_safe":false,"vn_steps":4,"vn_shift":3,"selflift":false}'
   && RS.settingsSafe({ auto_size: false, width: 1000, height: 10, steps: 999, seed_mode: "x", strength: 9 }).auto_size === true
   && RS.settingsSafe({ steps: 999 }).steps === 100 && RS.settingsSafe({ strength: 9 }).strength === 3);
 check("sizeFor: the video's aspect at 768 (32-multiples), or the fixed size", JSON.stringify(RS.sizeFor({}, 1920, 1080)) === '{"width":1376,"height":768,"auto":true}'

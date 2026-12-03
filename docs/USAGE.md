@@ -2283,6 +2283,27 @@ stays a swap style). Swap mode uses the style picked in the dropdown when it
 is a swap style, otherwise mmh3_chr_swap. A swap style can't be used
 for a normal render (the app says so).
 
+### 🎬 3D → Video (3.158.0)
+
+Turn a **rough 3D render** into a real-looking shot. The render can be grey shapes, a simple stand-in figure and the camera
+move, made in the image editor's 3D layer, a Blender layer or Unreal. MiniMax H3 keeps **where things are, how they move,
+when, and the camera path**. Everything you see comes from your **picture** and your **words**: the person, the materials,
+the light and the room. H3 makes the **sound** too.
+
+1. Open the character-swap dialog (the Video docker's **Swap**) and set **Engine ▸ 3D → Video (H3)**.
+2. **📂 Load video**: the 3D render. **The picture on the left**: the character (`<Picture 1>` - their face, hair and
+   outfit are kept).
+3. Write the scene in the box - what the shapes really are, the place, the light, what happens, the sounds. Or press
+   **✎ Write prompt**: the vision model looks at the picture and a frame of the render, and the LLM writes the whole
+   structured prompt (who is who, what to keep from each, the shot, the sound).
+4. **⇄ Swap** (the box) or **✂ Auto segment** + **⇄ Swap all**. Takes, ↻ Retry, ⏫ Upscale, Keep and 🎬 Compile work as
+   for a swap.
+
+- **⚙ ▸ SelfLift sampler**: faster renders - the first half of the steps at half the size, then lifted and finished at
+  full size. It needs the **comfyui-SelfLift** node pack in ComfyUI (without it the normal sampler renders). It is not used
+  on ⏫ Upscale.
+- The render's own sound is not used, and the Character Swap LoRA stays off (it would keep the grey look).
+
 ## The H3_Viggle style
 
 **H3_Viggle** (2.352.0) renders a scene the Viggle-Animate way, through

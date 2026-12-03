@@ -65,6 +65,7 @@ const captioner = require("../lib/captioner");
 const llmChat = require("../lib/llmChat");
 const swapPrompt = require("../lib/swapPrompt");
 const RS = require("../lib/rippleSwap");              // 2.339.0
+const M3 = require("../lib/motion3d");                 // 3.158.0: 🎬 3D → Video
 const VS = require("../lib/viggleSwap");              // 2.344.0: the Viggle engine
 const VN = require("../lib/viggleNative");            // 2.351.0: Viggle (native) - our own engine
 const OJ = require("../lib/openjutsu");               // 2.949.0: the OpenJutsu engine (routes/openjutsu.js: its bar's endpoints)
@@ -273,10 +274,13 @@ function queue(st, seg, o) {
   const seed = Number.isFinite(o.seed) && o.seed >= 0 ? o.seed : RS.seedFor(st.settings, () => crypto.randomInt(0, 2 ** 31));
   if (st.settings && st.settings.auto_size === false && st.settings.width && st.settings.height) { o = { ...o, width: st.settings.width, height: st.settings.height }; }
   const ps = swap.resolveStyle(styles.read(core.STYLES_DIR, "video"), o.styleId, core.BASE);
-  const p = swap.jobParams({ workflow: ps.workflow, style: ps.style, video: videoPath(st.video), image,
+  // 3.158.0: 🎬 3D → Video - the same H3 job, its own prompt, no swap LoRA, H3's own sound (lib/motion3d.js)
+  const m3 = (o.engine || st.engine) === M3.ENGINE, vr0 = o.vr !== undefined ? o.vr : SS.vrParams(st.vr);
+  const p = (m3 ? M3 : swap).jobParams({ workflow: ps.workflow, style: ps.style, video: videoPath(st.video), image,
     text: o.text != null ? o.text : st.text, start: seg.start, dur: seg.dur,
     quality: o.quality || st.quality,
-    width: o.width, height: o.height, seed, cfg: core.getConfig() });
+    width: o.width, height: o.height, seed, cfg: core.getConfig(),
+    ...(m3 ? { vr: vr0 || null, selflift: RS.settingsSafe(st.settings).selflift } : {}) });
   if (p.error) { fs.rmSync(dir, { recursive: true, force: true }); return { error: p.error }; }
   // 2.329.0: a dialog segment files itself into vidTemp (routes: take), not
   // into the Video assets - no_assets tells lib/core to leave it alone
@@ -288,6 +292,7 @@ function queue(st, seg, o) {
   const vr = o.vr !== undefined ? o.vr : SS.vrParams(st.vr);
   if (vr) p.vr = vr;
   const job = core.makeJob(p, id, dir);
+  if (m3) return { job, seed, vr: null, engine: M3.ENGINE, note: M3.summary(p) };
   return { job, seed, vr, note: swap.summary(p) + (vr ? ` - VR ${vr.mode}: the virtual camera at yaw ${vr.yaw}, pitch ${vr.pitch}, ${vr.fov}° (${vr.shape})` : "") };
 }
 
@@ -440,7 +445,8 @@ function mount(app) {
     writing = true;
     try {
       const frame = frameAt(st, b.t);
-      const out = await swapPrompt.write({
+      const m3w = st.engine === M3.ENGINE;                  // 3.158.0: 3D → Video writes its own structured prompt
+      const out = await (m3w ? M3 : swapPrompt).write({
         describe: (files) => captioner.describe(core, files),
         complete: (o) => llmChat.complete(core, o),
         guide: swapPrompt.guide(core.STYLES_DIR),
@@ -450,7 +456,7 @@ function mount(app) {
       fresh.text = out.prompt;
       const saved = SS.save(pdir(), fresh);
       const said = [out.described ? "the picture described" : "the picture NOT described",
-                    out.framed ? `the performer = ${out.performer.main}` : (frame ? "the frame not described" : "no video frame"),
+                    out.framed ? (m3w ? "the 3D layout described" : `the performer = ${out.performer.main}`) : (frame ? "the frame not described" : "no video frame"),
                     out.fallback ? "prompt composed from the descriptions" : "prompt written by the LLM"];
       res.json({ ...view(saved), prompt: out.prompt, fallback: out.fallback, described: out.described, framed: out.framed,
                  character: out.character, performer: out.performer, notes: out.notes,

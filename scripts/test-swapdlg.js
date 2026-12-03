@@ -197,7 +197,7 @@ check("routes: every endpoint the dialog uses",
    "\"/api/swapdlg/discard\"", "\"/api/swapdlg/save\"", "\"/api/swapdlg/compile\"", "\"/api/swapdlg/info\"",
    "\"/api/swapdlg/file/:where/:name\""].every((k) => rt.includes(k)));
 check("routes: a segment is a swap job through the swap STYLE, filed into vidTemp (no_assets), never queued twice",
-  /swap\.resolveStyle\(/.test(rt) && /swap\.jobParams\(/.test(rt) && /p\.no_assets = true/.test(rt)
+  /swap\.resolveStyle\(/.test(rt) && /(swap\.jobParams\(|\(m3 \? M3 : swap\)\.jobParams\()/.test(rt) && /p\.no_assets = true/.test(rt)
   && /already in the queue/.test(rt) && /SS\.dirOf\(pdir\(\), "temp"\)/.test(rt));
 check("routes: Retry = a new seed; Upscale = the SAME seed + the ⚙ upscaler stage (refused without one)",
   /seed: upscale \? r0\.seed : undefined/.test(rt) && /takeUpscale\.NO_UPSCALER/.test(rt) && /p\.upscale_stage = o\.stage/.test(rt));
