@@ -11154,6 +11154,20 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
   its letters (holes in A, B, O … kept), and the body follows when the text is edited. Text on a path, vertical or warped
   text cannot be used this way.
 
+### 🧊 Pattern and Mirror (3.148.0)
+
+- **⊞ Pattern** (3D bar, after ▢ Shell) copies a feature - or the whole body - in a row, a grid or round an axis. **Of** says
+  what is copied: the feature showing in the bar when it makes material of its own (an extrude, a pushed face, a combine, an
+  offset with a depth, another pattern / mirror …), else **the whole body**. A pocket's copies are pockets, a boss's copies
+  are bosses. **Rectangular**: Along X / Y / Z, Count, Spacing, then **× rows** (a second direction) for a grid - a minus
+  spacing goes the other way. **Circular**: Count copies round X / Y / Z through the body's middle, all the way round (360)
+  or spread over an Angle.
+- Drag the **Spacing** arrow on the last copy: the copies move apart live, let go = the new spacing (one undo step).
+- **⇋ Mirror** makes the mirror image of a feature (or the whole body) across the body's middle in X / Y / Z - or, with a
+  **face picked**, across that face (a plate mirrored across its side face = two plates side by side).
+- A fillet, chamfer, shell or move changes the body rather than adding material, so it cannot be patterned - pick the
+  extrude or pocket it sits on instead (you are told so).
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

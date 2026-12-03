@@ -192,17 +192,17 @@
   }
   /** offsetface: the face's outline offset into it (the smaller loop; a minus inset = outward), the face split by it; depth
       pushes (> 0) / sinks (< 0) the inner face */
-  function offsetFace(R, body, op) {
+  function offsetFace(R, body, op, tools) {
     const F = pickedFace(R, body, op.ref); if (!F) throw new Error("the picked face is gone");
     const ow = F.clone().outerWire(), aW = ow.clone().offset2D(-Math.abs(op.inset)), bW = ow.clone().offset2D(Math.abs(op.inset)); ow.delete();
     const area = (w) => { try { return R.measureArea(R.makeFace(w.clone())); } catch (e) { return NaN; } }, aa = area(aW), ba = area(bW);
     const inner = op.inset > 0 ? (aa < ba ? aW : bW) : (aa < ba ? bW : aW);
     let face; try { face = R.makeFace(inner); } catch (e) { throw new Error("the inset is too big for that face"); }
     let n = op.ref.n || [0, 0, 1]; try { const q = F.normalAt(); const m = [q.x, q.y, q.z]; n = m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < 0 ? m.map((x) => -x) : m; } catch (e) { /* as picked */ }
-    if (Math.abs(op.depth || 0) > 1e-9) { const s = prism(R, face, n.map((x) => x * op.depth)); return op.depth > 0 ? body.fuse(s) : body.cut(s); }
-    const oc = R.getOC(), args = new oc.NCollection_List_TopoDS_Shape(), tools = new oc.NCollection_List_TopoDS_Shape(), sp = new oc.BRepAlgoAPI_Splitter();
-    try { args.Append(body.wrapped); tools.Append(face.wrapped); sp.SetArguments(args); sp.SetTools(tools); sp.Build(); if (sp.HasErrors()) throw new Error("could not split the face"); return R.cast(sp.Shape()); }
-    finally { args.delete(); tools.delete(); sp.delete(); }
+    if (Math.abs(op.depth || 0) > 1e-9) { const s = prism(R, face, n.map((x) => x * op.depth)); if (tools) tools[op.id] = { t: s.clone(), mode: op.depth > 0 ? "join" : "cut" }; return op.depth > 0 ? body.fuse(s) : body.cut(s); }
+    const oc = R.getOC(), args = new oc.NCollection_List_TopoDS_Shape(), tl = new oc.NCollection_List_TopoDS_Shape(), sp = new oc.BRepAlgoAPI_Splitter();
+    try { args.Append(body.wrapped); tl.Append(face.wrapped); sp.SetArguments(args); sp.SetTools(tl); sp.Build(); if (sp.HasErrors()) throw new Error("could not split the face"); return R.cast(sp.Shape()); }
+    finally { args.delete(); tl.delete(); sp.delete(); }
   }
   /** 3.146.0: the edges picked on the canvas, found again (the nearest edge to each picked middle) -> an EdgeFinder filter */
   function pickedEdges(R, body, refs) {
@@ -211,12 +211,15 @@
     if (!list.length) throw new Error("the picked edges are gone (an earlier feature changed them)");
     return (e) => e.inList(list);
   }
+  /** 3.148.0: one copy (a tool moved / turned / mirrored) added to or cut from the body */
+  const applyTool = (body, c, mode) => (mode === "cut" ? body.cut(c) : body.fuse(c));
   function buildWith(R, job) {
-    let body = null; const warnings = [], extras = [];   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
+    let body = null; const warnings = [], extras = [], tools = {};   // 3.148.0: tools[feature id] = {t (its material, the body's space), mode} - what a Pattern / Mirror repeats   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
     for (const op of job.ops || []) {
       try {
         if (op.op === "extrude" || op.op === "revolve" || op.op === "loft" || op.op === "sweep") {
           const s = solidOf(R, op);
+          tools[op.id] = { t: s.clone(), mode: !body || op.mode === "new" || op.mode === "join" ? "join" : op.mode };
           if (!body || op.mode === "new") body = body && op.mode === "new" ? body.fuse(s) : s;
           else if (op.mode === "join") body = body.fuse(s);
           else if (op.mode === "cut") body = body.cut(s);
@@ -226,12 +229,14 @@
           let t = buildWith(R, op.job).body; if (!t) throw new Error("the other body did not build");
           for (const st of op.steps || []) t = st[0] === "t" ? t.translate([+st[1][0] || 0, +st[1][1] || 0, +st[1][2] || 0]) : st[0] === "s" ? t.scale(+st[1] || 1, [0, 0, 0])   // 3.136.0: ["s", k] (the Sketcher's solids)
             : t.rotate(+st[2] || 0, [0, 0, 0], st[1] === "x" ? [1, 0, 0] : st[1] === "y" ? [0, 1, 0] : [0, 0, 1]);
+          tools[op.id] = { t: t.clone(), mode: op.mode === "cut" ? "cut" : op.mode === "intersect" ? "intersect" : "join" };
           body = op.mode === "cut" ? body.cut(t) : op.mode === "intersect" ? body.intersect(t) : body.fuse(t);
         }
         else if (op.op === "pushface") {                 // 3.139.0: a picked face pushed / pulled along its normal
           const F = pickedFace(R, body, op.ref); if (!F) throw new Error("the picked face is gone");
           let n = op.ref.n || [0, 0, 1]; try { const q = F.normalAt(); const m = [q.x, q.y, q.z]; n = m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < 0 ? m.map((x) => -x) : m; } catch (e) { /* the normal it was picked with */ }
           const s = prism(R, F, n.map((x) => x * op.dist));
+          tools[op.id] = { t: s.clone(), mode: op.dist > 0 ? "join" : "cut" };
           body = op.dist > 0 ? body.fuse(s) : body.cut(s);
         } else if (op.op === "edgeface" || op.op === "vertline") {   // 3.139.0: an edge -> a new face, a vertex -> a new edge
           let src;
@@ -240,7 +245,15 @@
           extras.push(prism(R, src, op.v.map((x) => x * op.dist)));
         }
         else if (op.op === "vmove") body = moveCorners(R, body, op.moves);              // 3.145.0
-        else if (op.op === "offsetface") body = offsetFace(R, body, op);               // 3.145.0
+        else if (op.op === "offsetface") body = offsetFace(R, body, op, tools);        // 3.145.0
+        else if (op.op === "pattern" || op.op === "mirror") {             // 3.148.0
+          const src = op.of ? tools[op.of] : { t: body.clone(), mode: "join" };
+          if (!src) throw new Error("that feature has no material of its own to " + (op.op === "pattern" ? "pattern" : "mirror") + " (a fillet / chamfer / shell / move changes the body instead) - pick an extrude, a face pushed, a combine, an offset with a depth …");
+          if (src.mode === "intersect") throw new Error("an Intersect cannot be repeated");
+          const copies = op.op === "mirror" ? [src.t.clone().mirror(op.n, op.o)] : op.xforms.map((x) => (x.k === "t" ? src.t.clone().translate(x.v) : src.t.clone().rotate(x.deg, x.c, x.ax)));
+          for (const c of copies) body = applyTool(body, c, src.mode);
+          tools[op.id] = { t: copies.reduce((a, c) => a.fuse(c.clone()), src.t.clone()), mode: src.mode };   // a pattern of a pattern / a mirrored pattern
+        }
         else if (op.op === "fillet") body = body.fillet(op.radius, op.edges === "picked" ? pickedEdges(R, body, op.refs) : edgeFinder(op.edges, body));
         else if (op.op === "chamfer") body = body.chamfer(op.dist, op.edges === "picked" ? pickedEdges(R, body, op.refs) : edgeFinder(op.edges, body));
         else if (op.op === "split") {

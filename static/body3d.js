@@ -41,7 +41,7 @@
   const UNITS = { mm: 1, cm: 10, m: 1000, in: 25.4, px: 1, deg: Math.PI / 180, rad: 1 };
   const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs,
     min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
-  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface"];   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
+  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror"];   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
   const MODES = ["new", "join", "cut", "intersect"];
   const EDGE_SETS = ["all", "top", "bottom", "vertical", "horizontal"];
   const bad = (m) => { const e = new Error(m); e.bad = true; return e; };
@@ -210,6 +210,15 @@
     //        (the inner one can be picked and pushed); depth (not 0) pushes / sinks the inner face at once
     if (t === "vmove") o.moves = (Array.isArray(o.moves) ? o.moves : []).filter((m) => m && Array.isArray(m.p) && Array.isArray(m.d)).map((m) => ({ p: m.p.map((x) => +x || 0), d: m.d.map((x) => +x || 0) }));
     if (t === "offsetface") Object.assign(o, { ref: o.ref && Array.isArray(o.ref.p) ? o.ref : { p: [0, 0, 0], n: [0, 0, 1] }, inset: o.inset == null ? "5" : String(o.inset), depth: o.depth == null ? "0" : String(o.depth) });
+    // 3.148.0: pattern  copies of a feature's own material (of = its id - a boss, a pocket, raised text …) or of the whole body so
+    //        far (of empty): kind rect = count × spacing along dir (+ count2 × spacing2 along dir2), circ = count round the axis
+    //        through center over angle (360 = evenly all the way round); at = where its handle sits (the body's space)
+    //        mirror   a feature's material (or the whole body) mirrored across a plane: normal axis x / y / z or n (a picked face),
+    //        through o
+    const DIRN = ["x", "y", "z", "-x", "-y", "-z"], v3n = (a, d) => (Array.isArray(a) && a.length === 3 ? a.map((x) => +x || 0) : d);
+    if (t === "pattern") Object.assign(o, { of: o.of == null || o.of === "" ? null : String(o.of), kind: o.kind === "circ" ? "circ" : "rect", dir: DIRN.includes(o.dir) ? o.dir : "x", count: o.count == null ? "3" : String(o.count), spacing: o.spacing == null ? "20" : String(o.spacing),
+      dir2: DIRN.includes(o.dir2) ? o.dir2 : "y", count2: o.count2 == null ? "1" : String(o.count2), spacing2: o.spacing2 == null ? "20" : String(o.spacing2), axis: DIRN.includes(o.axis) ? o.axis : "z", angle: o.angle == null ? "360" : String(o.angle), center: v3n(o.center, [0, 0, 0]), at: v3n(o.at, [0, 0, 0]) });
+    if (t === "mirror") Object.assign(o, { of: o.of == null || o.of === "" ? null : String(o.of), axis: ["x", "y", "z", "face"].includes(o.axis) ? o.axis : "x", n: v3n(o.n, [1, 0, 0]), o: v3n(o.o, [0, 0, 0]) });
     if ((t === "edgeface" || t === "vertline") && Array.isArray(o.vec) && o.vec.length === 3) o.vec = o.vec.map((x) => +x || 0); else if (t === "edgeface" || t === "vertline") delete o.vec;
     if (t === "combine") Object.assign(o, { mode: ["join", "cut", "intersect"].includes(o.mode) ? o.mode : "join", tool: o.tool || { params: [], features: [] }, steps: Array.isArray(o.steps) ? o.steps : [] });
     return o;
@@ -231,6 +240,7 @@
     const v = A || fv || (Array.isArray(f.vo) ? f.vo.map((x) => +x || 0) : [0, 0, 1]), l = Math.hypot(v[0], v[1], v[2]) || 1;
     return [v[0] / l, v[1] / l, v[2] / l];
   }
+  const AXV = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1], "-x": [-1, 0, 0], "-y": [0, -1, 0], "-z": [0, 0, -1] };
   function plan(body, sketchOf, K) {
     const { values, errors: perr } = resolveParams(body.params);
     const errors = Object.keys(perr).map((n) => ({ id: "param:" + n, msg: n + ": " + perr[n] }));
@@ -276,6 +286,17 @@
           if (f.type === "chamfer") { const d = val(f.dist, values, "distance"); if (d <= 0) throw bad("the distance must be more than 0"); ops.push({ op: "chamfer", id: f.id, dist: d, edges: f.edges, refs: f.refs }); }
           if (f.type === "split") ops.push({ op: "split", id: f.id, plane: f.plane, offset: val(f.offset, values, "offset"), keep: f.keep });
           if (f.type === "shell") { const t = val(f.thick, values, "thickness"); if (t <= 0) throw bad("the thickness must be more than 0"); ops.push({ op: "shell", id: f.id, thick: t, face: f.face }); }
+          if (f.type === "pattern") {                                       // 3.148.0: the copies as moves / turns (the first stays)
+            const n = Math.round(val(f.count, values, "count")), n2 = f.kind === "rect" ? Math.round(val(f.count2, values, "second count")) : 1;
+            if (n < 1 || n2 < 1 || n * n2 < 2) throw bad("a pattern needs 2 or more"); if (n * n2 > 400) throw bad("400 copies at most");
+            const xf = [];
+            if (f.kind === "rect") { const a = AXV[f.dir], b = AXV[f.dir2], s1 = val(f.spacing, values, "spacing"), s2 = n2 > 1 ? val(f.spacing2, values, "second spacing") : 0;
+              for (let i = 0; i < n; i++) for (let j = 0; j < n2; j++) if (i || j) xf.push({ k: "t", v: [0, 1, 2].map((q) => a[q] * s1 * i + b[q] * s2 * j) }); }
+            else { const ang = val(f.angle, values, "angle"), full = Math.abs(Math.abs(ang) - 360) < 1e-9, step = full ? ang / n : n > 1 ? ang / (n - 1) : 0;
+              for (let k = 1; k < n; k++) xf.push({ k: "r", deg: step * k, c: f.center, ax: AXV[f.axis] }); }
+            ops.push({ op: "pattern", id: f.id, of: f.of, xforms: xf });
+          }
+          if (f.type === "mirror") ops.push({ op: "mirror", id: f.id, of: f.of, n: f.axis === "face" ? f.n : AXV[f.axis], o: f.o });
           if (f.type === "vmove") { if (!f.moves.length) throw bad("no corners to move"); ops.push({ op: "vmove", id: f.id, moves: f.moves }); }
           if (f.type === "offsetface") { const ins = val(f.inset, values, "inset"); if (Math.abs(ins) < 1e-6) throw bad("the inset is 0"); ops.push({ op: "offsetface", id: f.id, ref: f.ref, inset: ins, depth: val(f.depth, values, "depth") }); }
           if (f.type === "pushface" || f.type === "edgeface" || f.type === "vertline") {
@@ -462,7 +483,7 @@
   function build(job, eng) {
     const t0 = Date.now();
     return (eng ? Promise.resolve(eng) : engine()).then((e0) => { let e = e0;
-      if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
+      if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
       if (e === "blender") {
         return fetch("/api/body3d/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job) })
           .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "Blender: " + r.status); return j; }))
