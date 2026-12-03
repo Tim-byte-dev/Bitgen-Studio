@@ -12,6 +12,6 @@ check("it is the profile's middle carried round the axis (right-hand turn: r̂ c
 check("an arc from 0 to the angle + a round handle; 'Angle n°' while dragging", /"Angle " \+ man\.cur \+ "°"/.test(BS) && /R\.at\(\(cur \* i\) \/ n\)/.test(BS));
 check("the drag: the angle whose handle is nearest the pointer within half a turn (1°; Shift = 15°), −360 … 360, never 0; let go = setVal(angle) once",
   /for \(let a = from - 180; a <= from \+ 180; a \+= 1\)/.test(BS) && /Math\.round\(best \/ 15\) \* 15/.test(BS) && /Math\.max\(-360, Math\.min\(360, best\)\)/.test(BS) && /setVal\(m\.R\.L, m\.R\.fid, "angle", String\(m\.cur\)\)/.test(BS));
-check("the press tries the angle handle before the depth arrow (both capture, before the Move tool)", /const p = E\.pos\(e\), (z = S\.zoom \|\| 1, )?R = arcOf\(\)[^\n]*\n?\s*if \(R && nearArc\(R, p, (S\.zoom \|\| 1|z)\)\)/.test(BS));
+check("the press tries the angle handle before the depth arrow (both capture, before the Move tool)", /const p = E\.pos\(e\), (z = S\.zoom \|\| 1, )?R = arcOf\(\)[^\n]*\n?(\s*const Gq = grabOf\(\)[^\n]*\n)?\s*if \(R && nearArc\(R, p, (S\.zoom \|\| 1|z)\)\)/.test(BS));
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

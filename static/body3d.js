@@ -196,9 +196,11 @@
     // the body is rebuilt (the nearest face / edge), so they follow the features before them.
     //   pushface  the face pushed / pulled along its normal: dist > 0 = joined (a boss), < 0 = cut (a pocket)
     //   edgeface  the edge swept along dir = a NEW FACE (a sheet);  vertline  the vertex along dir = a NEW EDGE (a line)
-    //   dir: "out" (vo - away from the body, set when picked) | "x" | "y" | "z" | "-x" | "-y" | "-z"
+    //   dir: "out" (vo - away from the body, set when picked) | "x" | "y" | "z" | "-x" | "-y" | "-z" | "free" (3.144.0: vec -
+    //        any way at all, the edge / vertex dragged freely like Blender's grab; dist = how far along it)
     if (t === "pushface" || t === "edgeface" || t === "vertline") Object.assign(o, { ref: o.ref && Array.isArray(o.ref.p) ? o.ref : { p: [0, 0, 0] }, dist: o.dist == null ? "20" : String(o.dist),
-      dir: ["out", "x", "y", "z", "-x", "-y", "-z"].includes(o.dir) ? o.dir : "out", vo: Array.isArray(o.vo) ? o.vo : [0, 0, 1] });
+      dir: ["out", "x", "y", "z", "-x", "-y", "-z", "free"].includes(o.dir) ? o.dir : "out", vo: Array.isArray(o.vo) ? o.vo : [0, 0, 1] });
+    if ((t === "edgeface" || t === "vertline") && Array.isArray(o.vec) && o.vec.length === 3) o.vec = o.vec.map((x) => +x || 0); else if (t === "edgeface" || t === "vertline") delete o.vec;
     if (t === "combine") Object.assign(o, { mode: ["join", "cut", "intersect"].includes(o.mode) ? o.mode : "join", tool: o.tool || { params: [], features: [] }, steps: Array.isArray(o.steps) ? o.steps : [] });
     return o;
   }
@@ -215,7 +217,8 @@
   /** 3.139.0: an edge / vertex extrusion's direction (a unit vector in the body's space) */
   function dirVec(f) {
     const A = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1], "-x": [-1, 0, 0], "-y": [0, -1, 0], "-z": [0, 0, -1] }[f.dir];
-    const v = A || (Array.isArray(f.vo) ? f.vo.map((x) => +x || 0) : [0, 0, 1]), l = Math.hypot(v[0], v[1], v[2]) || 1;
+    const fv = f.dir === "free" && Array.isArray(f.vec) && Math.hypot(+f.vec[0] || 0, +f.vec[1] || 0, +f.vec[2] || 0) > 1e-9 ? f.vec.map((x) => +x || 0) : null;   // 3.144.0
+    const v = A || fv || (Array.isArray(f.vo) ? f.vo.map((x) => +x || 0) : [0, 0, 1]), l = Math.hypot(v[0], v[1], v[2]) || 1;
     return [v[0] / l, v[1] / l, v[2] / l];
   }
   function plan(body, sketchOf, K) {

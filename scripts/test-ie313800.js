@@ -13,7 +13,7 @@ check("it stands on the END face (z + depth; a symmetric one: z + depth / 2) at 
 check("seen end-on it hides (less than 0.02 canvas px a unit)", /if \(!\(per > 0\.02\)\) return null;/.test(BS));
 check("the drag: capture listeners (before the Move tool / the body pick), the depth along the arrow (px / px-per-unit), Shift = 0.1 steps, never 0",
   /E\.stage\.addEventListener\("pointerdown", \(e\) => \{\s*if \(e\.button !== 0 \|\| man/.test(BS) && /\}, true\);\s*E\.stage\.addEventListener\("pointermove"/.test(BS) && /(man\.A|M)\.d \+ along \/ (man\.A|M)\.per, e\.shiftKey/.test(BS) && /Math\.abs\(r\) < \(fine \? 0\.1 : 1\)/.test(BS));
-check("let go = setVal(dist) once (one undo step, rebuilt); a press without a move changes nothing", /if \(m\.cur == null \|\| m\.cur === m\.A\.d\) \{ E\.drawOverlay\(\); return; \}\s*setVal\(m\.A\.L, m\.A\.fid, ("dist"|m\.A\.k \|\| "dist"), String\(m\.cur\)\)/.test(BS));
+check("let go = setVal(dist) once (one undo step, rebuilt); a press without a move changes nothing", /if \(m\.cur == null \|\| m\.cur === m\.A\.d\) \{ (unLive\(m\.A\.L\); )?E\.drawOverlay\(\); return; \}\s*setVal\(m\.A\.L, m\.A\.fid, ("dist"|m\.A\.k \|\| "dist"), String\(m\.cur\)\)/.test(BS));
 check("while dragging: the arrow moved out with a dashed line from the old end face and 'Depth n' beside it", /\(A\.word \|\| "Depth"\) \+ " " \+ man\.cur/.test(BS) && /setLineDash\(\[4 \* p, 3 \* p\]\)/.test(BS));
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

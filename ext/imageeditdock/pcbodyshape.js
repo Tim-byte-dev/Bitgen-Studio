@@ -268,7 +268,7 @@
       const SOLIDS = ["extrude", "revolve", "loft", "sweep"];
       U3.mode = store.get("bar3d.pick", "body"); U3.pick = null;      // 3.139.0: what a click picks on a body - body | face | edge | vertex | any
       const EDGES = [["all", "All"], ["top", "Top"], ["bottom", "Bottom"], ["vertical", "Vertical"], ["horizontal", "Horizontal"]];
-      const DIRS = [["out", "Out (away from the body)"], ["x", "+X"], ["y", "+Y"], ["z", "+Z"], ["-x", "−X"], ["-y", "−Y"], ["-z", "−Z"]];
+      const DIRS = [["out", "Out (away from the body)"], ["x", "+X"], ["y", "+Y"], ["z", "+Z"], ["-x", "−X"], ["-y", "−Y"], ["-z", "−Z"], ["free", "Free (moved - drag its ring / G)"]];
       const FIELDS = {
         extrude: [["dist", "Depth", "t"], ["dir", "", [["one", "One side"], ["sym", "Symmetric"], ["two", "Two sides"]]], ["dist2", "Other side", "t", (f) => f.dir === "two"]],
         revolve: [["angle", "Angle °", "t"], ["axis", "Round", AXES, (f) => AXES.some(([v]) => v === f.axis)]],
@@ -276,7 +276,7 @@
         shell: [["thick", "Wall", "t"], ["face", "Open", [["top", "Top"], ["bottom", "Bottom"], ["none", "Closed"]]]],
         loft: [["ruled", "Ruled", "c"]], split: [["offset", "At", "t"]],
         pushface: [["dist", "Distance", "t"]],                       // 3.139.0: a picked face / edge / vertex extruded
-        edgeface: [["dist", "Length", "t"], ["dir", "Direction", DIRS]], vertline: [["dist", "Length", "t"], ["dir", "Direction", DIRS]],
+        edgeface: [["dist", "Length", "t"], ["dir", "Direction", DIRS], ["vec", "Move", "v3", (f) => f.dir === "free"]], vertline: [["dist", "Length", "t"], ["dir", "Direction", DIRS], ["vec", "Move", "v3", (f) => f.dir === "free"]],   // 3.144.0: + free (X / Y / Z)
       };
       const ICO = { extrude: "⬆", revolve: "↻", fillet: "◜", chamfer: "◺", shell: "▢", loft: "⧖", sweep: "➰", combine: "⊕", split: "⫽", pushface: "⬆", edgeface: "▱", vertline: "╱" };
       const scenes = () => (E.body.scenes ? E.body.scenes() : []);
@@ -322,11 +322,21 @@
       }
       /** a value of a feature changed (the combine's tool feature for a body made "Into" another) - one undo step */
       function setVal(T, fid, k, v) {
-        const b2 = clone(E.body.active(T)), f = b2.features.find((x) => x.id === fid); if (!f) return;
-        const one = f.type === "combine" && k !== "mode" && f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : f;
-        if (k === "off") f.off = !v; else one[k] = v;
-        if (k !== "off" && k !== "mode" && typeof v === "string") { try { const vals = B().resolveParams(b2.params || []).values; if (["dir", "axis", "edges", "face"].includes(k)) throw 0; B().expr(v, vals); } catch (e) { if (e && e.message) { U3.key = ""; paint3d(); return say("🧊 " + f.name + ": " + e.message); } } }
+        if (E.body.liveEnd) E.body.liveEnd(T, true);                    // 3.144.0: a live preview (a drag) ends - the commit draws it
+        const b2 = clone(E.body.active(T)), f = b2.features.find((x) => x.id === fid); if (!f) { E.refresh(); return; }
+        const one = withVal(b2, fid, k, v); if (!one) { E.refresh(); U3.key = ""; paint3d(); return say("🧊 " + f.name + ": the move is 0 - nothing to extrude"); }
+        if (k !== "off" && k !== "mode" && typeof v === "string") { try { const vals = B().resolveParams(b2.params || []).values; if (["dir", "axis", "edges", "face"].includes(k)) throw 0; B().expr(v, vals); } catch (e) { if (e && e.message) { E.refresh(); U3.key = ""; paint3d(); return say("🧊 " + f.name + ": " + e.message); } } }
         return E.body.commit(T, b2, "🧊 " + (one.name || f.name).toLowerCase() + " " + k).then(() => { U3.key = ""; paint3d(); });
+      }
+      /** 3.144.0: value k of feature fid set in body b (a combine's single tool feature for its values) -> the feature changed | null;
+          k "vec3" = an edge / vertex extrusion moved freely ([x, y, z] from its start: dir free, vec, dist = its length) */
+      function withVal(b, fid, k, v) {
+        const f = b.features.find((x) => x.id === fid); if (!f) return null;
+        const one = f.type === "combine" && k !== "mode" && f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : f;
+        if (k === "off") { f.off = !v; return one; }
+        if (k === "vec3") { const l = Math.hypot(v[0], v[1], v[2]); if (!(l > 1e-6)) return null; one.dir = "free"; one.vec = v.map((x) => Math.round(x * 1e4) / 1e4); one.dist = String(Math.round(l * 1e4) / 1e4); return one; }
+        if (k === "dir" && v === "free" && one.dir !== "free") one.vec = B().dirVec(one).map((x) => Math.round(x * 1e6) / 1e6);   // free from where it points now
+        one[k] = v; return one;
       }
       const btn = (txt, title, fn, id) => { const b = doc.createElement("button"); b.type = "button"; b.className = "kxsm"; b.textContent = txt; b.title = title; if (id) b.id = id; b.onclick = () => { fn(); try { E.stage.focus({ preventScroll: true }); } catch (e) { /* fine */ } }; box.appendChild(b); return b; };
       const sep = () => box.appendChild(Object.assign(doc.createElement("span"), { className: "pc3s" }));
@@ -400,6 +410,16 @@
               i.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") { i.blur(); } if (e.key === "Escape") { i.value = one[k]; i.blur(); } };
               i.onblur = () => { root.setTimeout(() => { U3.key = ""; paint3d(); }, 0); };
               w.appendChild(i); box.appendChild(w);
+            } else if (kind === "v3") {                                     // 3.144.0: a free move's X / Y / Z (from the edge / vertex)
+              let V = [0, 0, 0]; try { const dd = B().expr(one.dist, B().resolveParams(ac.params || []).values), u = B().dirVec(one); V = u.map((x) => Math.round(x * dd * 1000) / 1000); } catch (e) { /* the length is a sum that does not work */ }
+              ["x", "y", "z"].forEach((ax, j) => {
+                const w = doc.createElement("label"); w.appendChild(doc.createTextNode(ax.toUpperCase())); const i = doc.createElement("input"); i.type = "text"; i.spellcheck = false; i.value = V[j]; i.id = "pc3d_v" + ax; i.style.width = "48px";
+                i.title = "How far the " + (one.type === "edgeface" ? "edge" : "vertex") + " moved along the body's " + ax.toUpperCase() + " (a number) - Enter";
+                i.onchange = () => { const n = parseFloat(i.value); if (!Number.isFinite(n)) { i.value = V[j]; return; } const V2 = V.slice(); V2[j] = n; setVal(L, f.id, "vec3", V2); };
+                i.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") i.blur(); if (e.key === "Escape") { i.value = V[j]; i.blur(); } };
+                i.onblur = () => { root.setTimeout(() => { U3.key = ""; paint3d(); }, 0); };
+                w.appendChild(i); box.appendChild(w);
+              });
             } else if (kind === "c") { const w = doc.createElement("label"), c = doc.createElement("input"); c.type = "checkbox"; c.checked = !!one[k]; c.onchange = () => setVal(L, f.id, k, c.checked); w.appendChild(c); w.appendChild(doc.createTextNode(label)); box.appendChild(w); }
             else sel(label, kind, one[k], (v) => setVal(L, f.id, k, v), "pc3d_" + k);
           }
@@ -565,29 +585,145 @@
           g.fillStyle = "rgba(20,20,20,.85)"; g.fillRect(t[0] + 10 * p, t[1] - 18 * p, w + 10 * p, 18 * p); g.fillStyle = "#fff"; g.fillText(txt, t[0] + 15 * p, t[1] - 5 * p);
         }
       }
+      /* ---- 3.144.0 (Tim: "drag faces and edges with the arrow in realtime to show exactly where it is, when user extrudes an
+         edge allow the user to move the edge in all directions, extrapolate to fit, when user moves a vertex, make it more
+         like the blender editor"):
+         · REALTIME: every handle drag (an arrow, the angle arc, a fillet / chamfer size) shows the body built at the value
+           under the pointer (E.body.livePreview - OpenCascade, no undo step, the newest value next); let go = one undo step.
+         · An extruded EDGE / VERTEX (EdgeExtrude / VertexExtrude picked in the bar) has a white RING on its moved end: drag it
+           = move it ANY way - in the view's plane (Blender's grab), the new face stretched from the edge to wherever it goes
+           (a prism along the move: dir "free", vec = the move); while moving: X / Y / Z = only along the body's axis (again =
+           free), Shift = fine (0.1), Esc / right-click = put back. Blender's keys too: G = grab the picked extrusion's end
+           (move the mouse, click / Enter = done), E with an edge / vertex picked (Pick ▾) = extrude it and grab its end. */
+      const AXC = { x: "#e0302c", y: "#2ca02c", z: "#2c6ce0" };
+      let lastQ = null;                                                  // the pointer on the canvas (G / E start where it is)
+      function liveVal(m) {                                              // the body at the value being dragged, built live
+        const H = m.R || m.Z || m.A || m.Gr; if (!H || !m.b0 || !E.body.livePreview) return;
+        const b2 = clone(m.b0), k = m.Gr ? "vec3" : m.R ? "angle" : m.Z ? m.Z.k : m.A.k || "dist", v = m.Gr ? m.cur : String(m.cur);
+        if (!withVal(b2, H.fid, k, v)) return;
+        E.body.livePreview(H.L, b2);
+      }
+      const unLive = (L) => { if (E.body.liveEnd) E.body.liveEnd(L); };
+      /** the picked EdgeExtrude / VertexExtrude's moved end: {L, fid, one, p (its start, the body's space), V0 (the move now), end, c (canvas)} */
+      function grabOf() {
+        const L = S.w ? E.layer() : null; if (!L || !E.body.isBody || !E.body.isBody(L) || !L.smart.scene3d || !E.body.pointOnCanvas || S.tool !== "move" || !PB().itemXf) return null;
+        const fn = featNow(L); if (!fn || fn.f.off || fn.f !== fn.one || !["edgeface", "vertline"].includes(fn.one.type)) return null;
+        const { ac, one } = fn; let d; try { d = B().expr(one.dist, B().resolveParams(ac.params || []).values); } catch (e) { return null; }
+        const u = B().dirVec(one), p = (one.ref.p || [0, 0, 0]).map((x) => +x || 0), V0 = u.map((x) => x * d), end = [0, 1, 2].map((i) => p[i] + V0[i]);
+        const xf = PB().itemXf(ac), toC = (q) => E.body.pointOnCanvas(L, xf(q[0], q[1], q[2]));
+        return { L, fid: fn.f.id, one, p, V0, end, c: toC(end), toC, ac };
+      }
+      const nearRing = (Gq, q, z) => Math.hypot(q[0] - Gq.c[0], q[1] - Gq.c[1]) * z < 9;
+      /** the source edge's polyline (the body's space) from the mesh: the edge group running through ref.p */
+      function edgeLine(L, ac, p) {
+        const m = E.body.meshOf(L, ac); if (!m || !m.edgeGroups) return null;
+        const EL = m.edgeLines, at = (k) => [EL[3 * k], EL[3 * k + 1], EL[3 * k + 2]]; let best = null, bd = Infinity;
+        for (const g of m.edgeGroups) for (let k = g[0]; k + 1 < g[0] + g[1]; k += 2) {
+          const a = at(k), b2 = at(k + 1), ab = [b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]], L2 = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2] || 1e-12;
+          const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1] + (p[2] - a[2]) * ab[2]) / L2)), dd = Math.hypot(p[0] - a[0] - ab[0] * t, p[1] - a[1] - ab[1] * t, p[2] - a[2] - ab[2] * t);
+          if (dd < bd) { bd = dd; best = g; }
+        }
+        if (!best) return null; const out = []; for (let k = best[0]; k + 1 < best[0] + best[1]; k += 2) out.push([at(k), at(k + 1)]); return out;
+      }
+      /** a grab starts at canvas point q: the canvas move of a unit along the body's X / Y / Z there (orthographic: the same everywhere) */
+      function startGrab(Gq, q, modal, zero) {                          // zero: from the edge / vertex itself (after E - it follows the pointer from there)
+        const J = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((e) => { const c2 = Gq.toC([Gq.end[0] + e[0], Gq.end[1] + e[1], Gq.end[2] + e[2]]); return [c2[0] - Gq.c[0], c2[1] - Gq.c[1]]; });
+        const r1 = J.map((c) => c[0]), r2 = J.map((c) => c[1]), dv = v3.cross(r1, r2);
+        if (!(Math.hypot(...dv) > 1e-12)) return say("🧊 the view is flat on - turn it a little");
+        const base = zero ? [0, 0, 0] : Gq.V0.slice();
+        man = { Gr: Object.assign({}, Gq, { J, r1, r2, dv, base, line: Gq.one.type === "edgeface" ? edgeLine(Gq.L, Gq.ac, Gq.p) : null }), m0: q.slice(), cur: base.slice(), axis: null, modal: !!modal, b0: clone(E.body.active(Gq.L)), q: q.slice() };
+        U3.hover = null; E.stage.style.cursor = "move"; E.drawOverlay();
+        say("🧊 move the " + (Gq.one.type === "edgeface" ? "edge" : "vertex") + " any way · X / Y / Z = along one axis (again = free) · Shift = fine · " + (modal ? "click / Enter = done" : "let go = done") + " · Esc / right-click = put back");
+      }
+      /** the pointer at q while grabbing: the move in the view's plane (or along the axis), rounded (1; Shift 0.1) */
+      function moveGrab(q, fine) {
+        const m = man, G2 = m.Gr, d = [q[0] - m.m0[0], q[1] - m.m0[1]], st = fine ? 0.1 : 1; m.q = q.slice(); let D;
+        if (m.axis) { const j = { x: 0, y: 1, z: 2 }[m.axis], c = G2.J[j], cc = c[0] * c[0] + c[1] * c[1]; if (cc < 1e-12) return; const t = (d[0] * c[0] + d[1] * c[1]) / cc; D = [0, 0, 0]; D[j] = t; }
+        else {                                                           // J·D = d with D square to the line of sight (r1 × r2)
+          const M3 = [G2.r1, G2.r2, G2.dv], det = (A) => A[0][0] * (A[1][1] * A[2][2] - A[1][2] * A[2][1]) - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0]) + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]);
+          const dt = det(M3), rhs = [d[0], d[1], 0]; if (Math.abs(dt) < 1e-12) return;
+          D = [0, 1, 2].map((c) => det(M3.map((row, i) => row.map((x, j) => (j === c ? rhs[i] : x)))) / dt);
+        }
+        const V = [0, 1, 2].map((i) => Math.round((G2.base[i] + D[i]) / st) * st).map((x) => Math.round(x * 1e4) / 1e4);
+        if (JSON.stringify(V) === JSON.stringify(m.cur)) { E.drawOverlay(); return; }
+        m.cur = V; E.drawOverlay(); if (Math.hypot(...V) > 1e-6) liveVal(m);
+      }
+      function endGrab(ok) {
+        const m = man; if (!m || !m.Gr) return; man = null; E.stage.style.cursor = "";
+        const same = JSON.stringify(m.cur.map((x) => Math.round(x * 1e4) / 1e4)) === JSON.stringify(m.Gr.V0.map((x) => Math.round(x * 1e4) / 1e4));
+        if (!ok || same || !(Math.hypot(...m.cur) > 1e-6)) { unLive(m.Gr.L); E.drawOverlay(); if (!ok) say("🧊 put back"); return; }
+        setVal(m.Gr.L, m.Gr.fid, "vec3", m.cur); E.drawOverlay();
+      }
       E.stage.addEventListener("pointerdown", (e) => {
+        if (man && man.Gr && man.modal) { e.stopImmediatePropagation(); e.preventDefault(); endGrab(e.button === 0); return; }   // 3.144.0: G / E - a click = done, right = put back
         if (e.button !== 0 || man || !E.pos) return;
-        const p = E.pos(e), z = S.zoom || 1, R = arcOf(), grab = (m) => { e.stopImmediatePropagation(); e.preventDefault(); man = m; U3.hover = null; try { E.stage.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } };
+        const p = E.pos(e), z = S.zoom || 1, R = arcOf(), grab = (m) => { e.stopImmediatePropagation(); e.preventDefault(); const L = (m.R || m.Z || m.A).L; man = Object.assign(m, { b0: clone(E.body.active(L)) }); U3.hover = null; try { E.stage.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } };
+        const Gq = grabOf(); if (Gq && nearRing(Gq, p, z)) { e.stopImmediatePropagation(); e.preventDefault(); try { E.stage.setPointerCapture(e.pointerId); } catch (er) { /* fine */ } return startGrab(Gq, p, false); }   // 3.144.0
         if (R && nearArc(R, p, z)) return grab({ R, cur: null });                       // 3.140.0
         const Z = sizeOf(); if (Z && nearSize(Z, p, z)) return grab({ Z, p0: p, cur: null });   // 3.142.0
         const A = arrows().find((x) => nearArrow(x, p, z)); if (!A) return;             // 3.142.0: + a two sides extrude's other arrow
         grab({ A, p0: p, cur: null });
       }, true);
+      E.stage.addEventListener("contextmenu", (e) => { if (man && man.Gr) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
       E.stage.addEventListener("pointermove", (e) => {
-        if (!man) { if (!E.pos) return; const q = E.pos(e), z = S.zoom || 1, R = arcOf(), Z = sizeOf(), As = arrows(); const on = As.some((A) => nearArrow(A, q, z)) || (R && nearArc(R, q, z)) || (Z && nearSize(Z, q, z)); E.stage.style.cursor = on ? "grab" : U3.hover ? "pointer" : ""; return; }
+        if (E.pos) lastQ = E.pos(e);
+        if (!man) { if (!E.pos) return; const q = E.pos(e), z = S.zoom || 1, R = arcOf(), Z = sizeOf(), As = arrows(), Gq = grabOf(); const on = As.some((A) => nearArrow(A, q, z)) || (R && nearArc(R, q, z)) || (Z && nearSize(Z, q, z)); E.stage.style.cursor = Gq && nearRing(Gq, q, z) ? "move" : on ? "grab" : U3.hover ? "pointer" : ""; return; }
         e.stopImmediatePropagation();
-        if (man.R) { man.cur = arcAngle(man.R, E.pos(e), man.cur == null ? man.R.ang : man.cur, e.shiftKey); E.stage.style.cursor = "grabbing"; E.drawOverlay(); return; }
-        const M = man.Z || man.A, p = E.pos(e), along = (p[0] - man.p0[0]) * M.u[0] + (p[1] - man.p0[1]) * M.u[1];
+        if (man.Gr) { moveGrab(E.pos(e), e.shiftKey); return; }
+        if (man.R) { const was = man.cur; man.cur = arcAngle(man.R, E.pos(e), man.cur == null ? man.R.ang : man.cur, e.shiftKey); E.stage.style.cursor = "grabbing"; E.drawOverlay(); if (man.cur !== was) liveVal(man); return; }
+        const M = man.Z || man.A, p = E.pos(e), along = (p[0] - man.p0[0]) * M.u[0] + (p[1] - man.p0[1]) * M.u[1], was = man.cur;
         man.cur = man.Z ? niceR(M.v + along / M.per, e.shiftKey) : niceD(M.d + along / M.per, e.shiftKey); E.stage.style.cursor = "grabbing"; E.drawOverlay();
+        if (man.cur !== was) liveVal(man);
       }, true);
       E.stage.addEventListener("pointerup", (e) => {
         if (!man) return; e.stopImmediatePropagation();
+        if (man.Gr) { if (!man.modal) endGrab(true); return; }
         const m = man; man = null; E.stage.style.cursor = "";
-        if (m.R) { if (m.cur != null && m.cur !== m.R.ang) setVal(m.R.L, m.R.fid, "angle", String(m.cur)); E.drawOverlay(); return; }
-        if (m.Z) { if (m.cur != null && m.cur !== m.Z.v) setVal(m.Z.L, m.Z.fid, m.Z.k, String(m.cur)); E.drawOverlay(); return; }
-        if (m.cur == null || m.cur === m.A.d) { E.drawOverlay(); return; }
+        if (m.R) { if (m.cur != null && m.cur !== m.R.ang) setVal(m.R.L, m.R.fid, "angle", String(m.cur)); else unLive(m.R.L); E.drawOverlay(); return; }
+        if (m.Z) { if (m.cur != null && m.cur !== m.Z.v) setVal(m.Z.L, m.Z.fid, m.Z.k, String(m.cur)); else unLive(m.Z.L); E.drawOverlay(); return; }
+        if (m.cur == null || m.cur === m.A.d) { unLive(m.A.L); E.drawOverlay(); return; }
         setVal(m.A.L, m.A.fid, m.A.k || "dist", String(m.cur)); E.drawOverlay();
       }, true);
+      /* the keys while grabbing (before the tools) and Blender's G / E to start one */
+      doc.addEventListener("keydown", (e) => {
+        if (man && man.Gr) {
+          const k = e.key.toLowerCase();
+          if (["x", "y", "z"].includes(k) && !e.ctrlKey && !e.metaKey && !e.altKey) { man.axis = man.axis === k ? null : k; moveGrab(man.q, e.shiftKey); }
+          else if (e.key === "Escape") endGrab(false);
+          else if (e.key === "Enter") endGrab(true);
+          else if (e.key === "Shift") return;
+          else return;
+          e.preventDefault(); e.stopImmediatePropagation(); return;
+        }
+        if (man || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+        const k = e.key.toLowerCase(); if (k !== "g" && k !== "e") return;
+        const t = e.target, tag = (t && t.tagName) || ""; if (/INPUT|TEXTAREA|SELECT/.test(tag) || (t && t.isContentEditable)) return;
+        const host = E.stage.parentNode; if (!(t === E.stage || (host && host.contains(t)) || (E.kx && E.kx.contains(t)))) return;
+        const L = S.w ? E.layer() : null; if (!L || !L.smart || !L.smart.scene3d || S.tool !== "move") return;
+        const q = lastQ || null;
+        if (k === "g") { const Gq = grabOf(); if (!Gq) return; e.preventDefault(); e.stopImmediatePropagation(); startGrab(Gq, q || Gq.c, true); return; }
+        const pk = U3.pick; if (!pk || pk.L !== L.id || !["edge", "vertex"].includes(pk.kind)) return;
+        e.preventDefault(); e.stopImmediatePropagation();
+        const at = lastQ;                                                 // where the pointer is - the edge / vertex under it
+        Promise.resolve(extrudePick(L)).then(() => { const Gq = grabOf(); if (Gq) startGrab(Gq, at || Gq.c, true, true); });
+      }, true);
+      E.overlayHooks.push((g, px) => {                                   // 3.144.0: the ring; while grabbing the moved edge / vertex + its new face
+        const p = px || 1 / (S.zoom || 1);
+        if (!man) { const Gq = grabOf(); if (!Gq) return; g.save(); g.beginPath(); g.arc(Gq.c[0], Gq.c[1], 7 * p, 0, Math.PI * 2); g.lineWidth = 3 * p; g.strokeStyle = "rgba(20,20,20,.75)"; g.stroke(); g.lineWidth = 1.6 * p; g.strokeStyle = "#fff"; g.stroke(); g.restore(); return; }
+        if (!man.Gr) return;
+        const G2 = man.Gr, V = man.cur, mvd = (q) => G2.toC([q[0] + V[0], q[1] + V[1], q[2] + V[2]]), c = G2.toC([G2.p[0] + V[0], G2.p[1] + V[1], G2.p[2] + V[2]]);
+        g.save();
+        if (man.axis) { const j = { x: 0, y: 1, z: 2 }[man.axis], u = G2.J[j], l = Math.hypot(u[0], u[1]) || 1, far = 4000; g.strokeStyle = AXC[man.axis]; g.lineWidth = 1.5 * p; g.beginPath(); g.moveTo(G2.c[0] - (u[0] / l) * far, G2.c[1] - (u[1] / l) * far); g.lineTo(G2.c[0] + (u[0] / l) * far, G2.c[1] + (u[1] / l) * far); g.stroke(); }
+        g.fillStyle = "rgba(245,158,44,.28)"; g.strokeStyle = "#f59e2c"; g.lineWidth = 2.5 * p; g.lineCap = "round";
+        if (G2.line && G2.line.length) {                                 // the new face: from the edge to where it is moved
+          g.beginPath(); for (const [a, b2] of G2.line) { const A0 = G2.toC(a), B0 = G2.toC(b2), A1 = mvd(a), B1 = mvd(b2); g.moveTo(A0[0], A0[1]); g.lineTo(B0[0], B0[1]); g.lineTo(B1[0], B1[1]); g.lineTo(A1[0], A1[1]); g.closePath(); } g.fill();
+          g.beginPath(); for (const [a, b2] of G2.line) { const A1 = mvd(a), B1 = mvd(b2); g.moveTo(A1[0], A1[1]); g.lineTo(B1[0], B1[1]); } g.stroke();
+        } else { const s0 = G2.toC(G2.p); g.beginPath(); g.moveTo(s0[0], s0[1]); g.lineTo(c[0], c[1]); g.stroke(); }
+        g.beginPath(); g.arc(c[0], c[1], 5 * p, 0, Math.PI * 2); g.fillStyle = "#f59e2c"; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1.5 * p; g.stroke();
+        const r1 = (x) => (Math.abs(x) < 1e-9 ? 0 : x), txt = "Dx " + r1(+(V[0] - G2.base[0]).toFixed(1)) + "   Dy " + r1(+(V[1] - G2.base[1]).toFixed(1)) + "   Dz " + r1(+(V[2] - G2.base[2]).toFixed(1)) + (man.axis ? "   along " + man.axis.toUpperCase() : "   (free)"), at = man.q || c;
+        g.font = `600 ${12 * p}px system-ui,sans-serif`; const w = g.measureText(txt).width; g.fillStyle = "rgba(20,20,20,.85)"; g.fillRect(at[0] + 14 * p, at[1] + 10 * p, w + 10 * p, 18 * p); g.fillStyle = "#fff"; g.fillText(txt, at[0] + 19 * p, at[1] + 23 * p);
+        g.restore();
+      });
       /* ---- 3.139.0 (Tim: "allow user to select edge or face or vertex on a body and extrude that face or edge (will create
          a new face) or vertex (will create a new edge)"): Pick ▾ Face / Edge / Vertex / any - a click on a body (the Move
          tool) picks one (its mesh's faceGroups / edgeGroups from OpenCascade, projected; the front-most; vertex > edge > face
@@ -782,7 +918,7 @@
         const p = px || 1 / (S.zoom || 1), T = pj.m.triangles, P = pj.P; g.save(); g.fillStyle = "rgba(245,158,44,.12)"; g.strokeStyle = "rgba(245,158,44,.9)"; g.lineWidth = 1.5 * p; g.setLineDash([6 * p, 4 * p]);
         g.beginPath(); for (let t = U3.plane.gr[0]; t < U3.plane.gr[0] + U3.plane.gr[1] && t + 2 < T.length; t += 3) { const a = P[T[t]], c = P[T[t + 1]], d = P[T[t + 2]]; g.moveTo(a[0], a[1]); g.lineTo(c[0], c[1]); g.lineTo(d[0], d[1]); g.closePath(); } g.fill(); g.restore();
       });
-      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, nav3d, bodyUsing, state: U3, arrow: arrowOf, arrows, arc: arcOf, size: sizeOf, hover: () => U3.hover, dragging: () => !!man, pickAt, extrudePick,
+      E.bar3d = { paint: () => { U3.key = ""; paint3d(); }, quick, addFeat, setVal, withVal, grab: grabOf, grabbing: () => !!(man && man.Gr), grabState: () => (man && man.Gr ? { cur: man.cur.slice(), axis: man.axis, modal: man.modal } : null), nav3d, bodyUsing, state: U3, arrow: arrowOf, arrows, arc: arcOf, size: sizeOf, hover: () => U3.hover, dragging: () => !!man, pickAt, extrudePick,
         onFace: () => !!planeNow(), toFace, lookView, lookAtFace, sketchOnFace, faceSteps };
     }
   }

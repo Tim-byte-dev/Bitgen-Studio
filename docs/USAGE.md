@@ -11086,6 +11086,24 @@ step), **✕ Cancel** puts it back.
   "a face of Solid 1"); **⊥ Look at** turns the view to it. Draw a rectangle / circle there and ⬆ Extrude it: **Into** is
   Join · that solid by itself, and dragging the arrow down into it makes a pocket (Cut).
 
+### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
+
+In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
+
+- **Live:** while you drag any handle - an Extrude's or a pushed face's arrow, a Revolve's angle, a Fillet / Chamfer's
+  size, an edge / vertex's ring - the body is built again under the pointer, so you see exactly where it goes. Letting go
+  keeps it (one undo step).
+- **Move an extruded edge or vertex any way:** pick **EdgeExtrude** / **VertexExtrude** in the bar. A white **ring** sits on
+  its moved end - drag it anywhere: the edge (vertex) follows the pointer in the view's plane and the new face (line) is
+  stretched from where it started to where you put it. While moving: **X / Y / Z** = only along the body's axis (press it
+  again = free), **Shift** = fine steps (0.1), **Esc** or a right-click = put it back. The bar then shows Direction
+  **Free** with the move's **X / Y / Z** to type.
+- **Blender's keys:** **G** with an EdgeExtrude / VertexExtrude picked = grab its end without holding the button (move the
+  mouse, click or Enter = done). With **Pick ▾** on Edge or Vertex and one picked, **E** = extrude it and grab the new end
+  at once - it grows from the edge / vertex under the pointer.
+- Moving a vertex of the body itself (bending its faces) is not offered: the body is rebuilt from its features, so a
+  vertex is moved by extruding it (E) or by changing the feature that made it.
+
 ### Scatter and Pattern brushes along a path (3.128.0)
 
 Two more types in **🔁 Pattern (Repeat the Shape)…**. As before, pick the shape, then the path: the Pen's path, a saved

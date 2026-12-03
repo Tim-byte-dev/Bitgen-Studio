@@ -296,7 +296,45 @@
       finally { busy.delete(L.id); paintTab(); }
     }
     /** change a body (b2 = the changed copy of one of the layer's bodies) */
-    function commit(L, b2, label) { return commitScene(L, withMember(L, b2), label); }
+    function commit(L, b2, label) { liveEnd(L, true); return commitScene(L, withMember(L, b2), label); }
+    /* 3.144.0 (Tim: "drag faces and edges with the arrow in realtime to show exactly where it is"): a LIVE preview while a
+       handle is dragged - the 3D layer shows body b2 built (OpenCascade, no undo step; one build at a time, the newest b2
+       next), its picture through ONE reused source; liveEnd(L) puts the layer back as it was (quiet = no redraw - a commit
+       follows at once and draws it). Its mesh stays cached, so the commit after the drag does not build it again. */
+    const live = new Map();                                            // L.id -> {orig, next, run, src, mesh0}
+    function livePreview(L, b2) {
+      if (!isScene(L)) return Promise.resolve(false);
+      let st = live.get(L.id);
+      if (!st) { const sm = L.smart; st = { orig: { src: sm.src, w: sm.w, h: sm.h, quad: clone(sm.t.quad), X: sm.scene3d }, next: null, run: null, src: null, mesh0: new Map() }; live.set(L.id, st); }
+      st.next = clone(b2); if (st.run) return st.run;
+      st.run = (async () => {
+        try {
+          while (st.next && live.get(L.id) === st) {
+            const b = st.next; st.next = null;
+            const X = clone(st.orig.X), i = X.bodies.findIndex((x) => x.id === b.id); if (i < 0) return false; X.bodies[i] = b;
+            const built = await buildAll(L, X); if (live.get(L.id) !== st) return false;
+            const pic = await pictureOf(X, built); if (live.get(L.id) !== st) return false;
+            const k = mk(L, b); if (!st.mesh0.has(k)) st.mesh0.set(k, meshes.get(k)); meshes.set(k, Object.assign({}, built.get(b), { key: keyOf(b) }));
+            const sm = L.smart, a0 = (st.orig.X && st.orig.X.anchor) || [st.orig.w / 2, st.orig.h / 2];
+            if (!st.src || !SM.setSource || !SM.setSource(st.src, pic.canvas)) st.src = SM.addSource(pic.canvas, null);
+            if (!(sm.t && sm.t.warp)) sm.t.quad = reanchor(st.orig.quad, st.orig.w, st.orig.h, a0, pic.w, pic.h, pic.anchor);
+            sm.src = st.src; sm.w = pic.w; sm.h = pic.h; X.anchor = pic.anchor; sm.scene3d = X;
+            SM.render(L); L.ver = (L.ver || 0) + 1; E.refresh();
+          }
+          return true;
+        } catch (e) { lastErr = e.message; say("3D: " + e.message); return false; }
+        finally { st.run = null; }
+      })();
+      return st.run;
+    }
+    function liveEnd(L, quiet) {
+      const st = L && live.get(L.id); if (!st) return false;
+      live.delete(L.id);
+      const sm = L.smart; Object.assign(sm, { src: st.orig.src, w: st.orig.w, h: st.orig.h }); sm.t.quad = st.orig.quad; sm.scene3d = st.orig.X;
+      if (!quiet) for (const [k, m] of st.mesh0) { if (m) meshes.set(k, m); else meshes.delete(k); }   // given up: the body as it was, no rebuild
+      SM.render(L); L.ver = (L.ver || 0) + 1; if (!quiet) E.refresh();
+      return true;
+    }
     /** a new body layer (above `after`) built from `body`; opts.scene = a 3D LAYER holding it (3.130.0) */
     async function newBodyLayer(body, name, at, after, opts) {
       if (!S.w) return say("open or make a picture first");
@@ -1053,7 +1091,8 @@
 
     E.body = { isBody, isScene, scenes, sceneOf: (L) => (isBody(L) ? scOf(L) : null), active: (L) => (isBody(L) ? act(L) : null), withMember, commitScene, addBody, pickBody, bodyAt, removeBody, bodyOut, groupLayers, originOnCanvas, pointOnCanvas, placeOnCanvas, middleOf, combineBodies, combineDialog, turnMode: (v) => { if (v != null) { turnOn = !!v; if (turnOn) { orbitOn = false; moveOn = false; } } return turnOn; }, partsOf, glbOf, dragPos,
       lastScene: () => { const L = byId(lastScene); return L && isScene(L) ? L : scenes().slice(-1)[0] || null; }, moveMode: (v) => { if (v != null) { moveOn = !!v; if (moveOn) { orbitOn = false; turnOn = false; } } return moveOn; }, bodies, sketchDialog, pickProfiles, pickDone, picking: () => (pickP ? { type: pickP.type, sketch: pickP.L.id, picked: [...pickP.picked], n: pickP.list.length } : null), cubeAt, paintCube, edgeDialog, shellDialog, splitDialog, paramsDialog, editFeature, commit, newBodyLayer, buildBody, picture, redraw, setView, setLook, exportAs, toTimeline, pushTimeline, meshOf, ensureMesh, checkAll,
-      orbit: (v) => { if (v != null) orbitOn = !!v; return orbitOn; }, paintTab, busy: () => busy.size > 0 || pending > 0, lastError: () => lastErr };
+      orbit: (v) => { if (v != null) orbitOn = !!v; return orbitOn; }, paintTab, busy: () => busy.size > 0 || pending > 0 || [...live.values()].some((s) => !!s.run), lastError: () => lastErr,
+      livePreview, liveEnd, live: (L) => !!(L && live.has(L.id)) };
   }
   const PCBody = Object.assign({ install }, pure);
   if (typeof module !== "undefined" && module.exports) module.exports = PCBody;

@@ -27,6 +27,8 @@
   let sid = 0;
   const M = () => root.PCMesh;
   function addSource(canvas, doc) { const id = "so" + (++sid) + "-" + Date.now().toString(36); STORE.set(id, { id, canvas, w: canvas.width, h: canvas.height, doc: doc || null }); return id; }
+  /** 3.144.0: a source's picture replaced in place (a live 3D preview reuses one source while dragging) */
+  function setSource(id, canvas) { const s = STORE.get(id); if (!s) return false; Object.assign(s, { canvas, w: canvas.width, h: canvas.height }); return true; }
   function addField(f) { const id = "lq" + (++sid) + "-" + Date.now().toString(36); FIELDS.set(id, f); return id; }
   const mk = (like, w, h) => { const d = like && like.ownerDocument; const c = d ? d.createElement("canvas") : new root.OffscreenCanvas(w, h); c.width = w; c.height = h; return c; };
 
@@ -492,7 +494,7 @@
     E.smart = { convert, viaCopy, editContents, finish, replaceContents, exportContents, toLayers, rasterize, smartFilter, editFilter, render, sessions: () => sessions.length, addField, FIELDS, STORE };
   }
 
-  const api = { STORE, FIELDS, addSource, addField, drawSource, runFilter, render, mapT, mapFilters, install, BLEND_MODES, blendPx, blendInto };
+  const api = { STORE, FIELDS, addSource, setSource, addField, drawSource, runFilter, render, mapT, mapFilters, install, BLEND_MODES, blendPx, blendInto };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCSmart = api;
 })(typeof window !== "undefined" ? window : globalThis);
