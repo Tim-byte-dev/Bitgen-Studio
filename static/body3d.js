@@ -206,7 +206,9 @@
       twist: o.twist == null ? "0" : String(o.twist), scaleX: o.scaleX == null ? "100" : String(o.scaleX), scaleY: o.scaleY == null ? "100" : String(o.scaleY), round: o.round == null ? "0" : String(o.round),
       // 3.168.0: ◎ stations - the profile's size (% X / Y) and turn (°) at a place along the path (t 0 … 1), blended in between
       stations: (Array.isArray(o.stations) ? o.stations : []).filter((q) => q && Number.isFinite(+q.t) && +q.t > 0 && +q.t < 1)
-        .map((q) => ({ t: Math.round(+q.t * 1e6) / 1e6, sx: q.sx == null ? "100" : String(q.sx), sy: q.sy == null ? "100" : String(q.sy), a: q.a == null ? "0" : String(q.a) })).sort((a, b) => a.t - b.t) });
+        .map((q) => Object.assign({ t: Math.round(+q.t * 1e6) / 1e6, sx: q.sx == null ? "100" : String(q.sx), sy: q.sy == null ? "100" : String(q.sy), a: q.a == null ? "0" : String(q.a) },
+          // 3.172.0: a station's own SHAPE (round ⌀ sd / rect sw × sh) - the profile blends into it by the station and keeps it on
+          q.shape === "round" || q.shape === "rect" ? { shape: q.shape, sd: q.sd == null ? "50" : String(q.sd), sw: q.sw == null ? "50" : String(q.sw), sh: q.sh == null ? "50" : String(q.sh) } : {})).sort((a, b) => a.t - b.t) });
     // 3.171.0: ⊚ a PIPE - the profile made here instead of a drawn face: pshape round (⌀ dia) | rect (pw × ph), wall = a hollow
     // pipe's wall (0 = solid); no sketch needed
     if (t === "sweep") { if (o.pshape === "round" || o.pshape === "rect") Object.assign(o, { dia: o.dia == null ? "50" : String(o.dia), pw: o.pw == null ? "50" : String(o.pw), ph: o.ph == null ? "50" : String(o.ph), wall: o.wall == null ? "0" : String(o.wall) }); else delete o.pshape; }
@@ -430,6 +432,66 @@
       return { p: n.p.slice(), i: r(v3.sub(n.p, v3.mul(u, v3.len(v3.sub(n.p, pv.p)) / 3))), o: r(v3.add(n.p, v3.mul(u, v3.len(v3.sub(nx.p, n.p)) / 3))) };
     });
   }
+  /* 3.172.0: ◎ SHAPES ALONG A PATH - every profile sampled on the same rays from its middle (96 + every straight piece's corner),
+     each section along the path the point-by-point blend of the shape before and the one after (lines between them): a
+     square becomes a circle smoothly; the profile must surround its middle (each ray meets it) */
+  function loopPoly(segs) {
+    const out = [];
+    for (const g of placeSegs(segs, 1, 1, 0)) {
+      if (g.k === "A" && g.m) {
+        const [ax, ay] = g.a, [bx, by] = g.m, [cx, cy] = g.b, d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+        if (Math.abs(d) < 1e-12) { out.push(g.a); continue; }
+        const ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d, uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d;
+        const r = Math.hypot(ax - ux, ay - uy), t0 = Math.atan2(ay - uy, ax - ux), tm = Math.atan2(by - uy, bx - ux), t1 = Math.atan2(cy - uy, cx - ux);
+        const nm = (t) => { while (t < t0) t += 2 * Math.PI; while (t > t0 + 2 * Math.PI) t -= 2 * Math.PI; return t; };
+        let e = nm(t1); if (nm(tm) > e) e -= 2 * Math.PI;
+        const k = Math.max(8, Math.ceil(Math.abs(e - t0) / (Math.PI / 128)));
+        for (let i = 0; i < k; i++) { const t = t0 + (e - t0) * (i / k); out.push([ux + r * Math.cos(t), uy + r * Math.sin(t)]); }
+      } else if (g.k === "B" && g.c1) { for (let i = 0; i < 32; i++) { const t = i / 32, u = 1 - t; out.push([0, 1].map((j) => u * u * u * g.a[j] + 3 * u * u * t * g.c1[j] + 3 * u * t * t * g.c2[j] + t * t * t * g.b[j])); } }
+      else out.push(g.a);
+    }
+    return out;
+  }
+  /** the farthest place a ray from the middle at th meets a polygon (-1 = it misses) */
+  function rayDist(P, th) {
+    const dx = Math.cos(th), dy = Math.sin(th); let best = -1;
+    for (let i = 0; i < P.length; i++) {
+      const p = P[i], q = P[(i + 1) % P.length], ex = q[0] - p[0], ey = q[1] - p[1], den = dx * ey - dy * ex; if (Math.abs(den) < 1e-15) continue;
+      const s = (p[0] * ey - p[1] * ex) / den, v = (p[0] * dy - p[1] * dx) / den;
+      if (s > 1e-12 && v >= -1e-9 && v <= 1 + 1e-9) best = Math.max(best, s);
+    }
+    return best;
+  }
+  /** the rays: 96 even ones + each straight piece's ends (a rectangle's corners stay corners) */
+  function morphAngles(loops) {
+    const A = []; for (let i = 0; i < 96; i++) A.push((i * 2 * Math.PI) / 96);
+    loops.forEach((segs) => segs.forEach((g) => { if (g.k === "L") [g.a, g.b].forEach((p) => { if (Math.hypot(p[0], p[1]) > 1e-9) A.push(((Math.atan2(p[1], p[0]) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)); }); }));
+    A.sort((a, b) => a - b);
+    return A.filter((a, i) => i === 0 || a - A[i - 1] > 1e-6).filter((a, i, B) => i < B.length - 1 || 2 * Math.PI - a > 1e-6);
+  }
+  /** a loop on the rays -> its points (refused when a ray misses: the shape does not surround its middle) */
+  function radialPoly(segs, angs) {
+    const P = loopPoly(segs);
+    return angs.map((th) => { const r = rayDist(P, th); if (!(r > 0)) throw bad("a profile that changes shape must surround its middle (a ray from it misses the outline)"); return [Math.round(r * Math.cos(th) * 1e6) / 1e6, Math.round(r * Math.sin(th) * 1e6) / 1e6]; });
+  }
+  /** ◎ each station's section points: start profile -> the shaped stations (each blended into by the station, kept after) */
+  function morphStations(st, prof0, shaped, wall, values) {
+    if ((prof0.holes || []).length > 1) throw bad("a profile with more than one hole cannot change shape along the path");
+    const profs = [prof0].concat(shaped.map((q, i) => { try { return pipeProfile({ pshape: q.shape, dia: q.sd, pw: q.sw, ph: q.sh, wall: String(wall) }, values); } catch (e) { throw bad("station " + (i + 1) + ": " + e.message); } }));
+    if (profs.some((p) => (p.holes || []).length !== (prof0.holes || []).length)) throw bad("a hollow profile and a solid one cannot blend - the stations' shapes take the pipe's wall");
+    const angs = morphAngles(profs.map((p) => p.outer).concat(...profs.map((p) => p.holes || [])));
+    const rings = profs.map((p) => ({ o: radialPoly(p.outer, angs), h: (p.holes || []).map((h) => radialPoly(h, angs)) }));
+    const marks = [{ t: 0, k: 0 }].concat(shaped.map((q, i) => ({ t: +q.t, k: i + 1 })));
+    const mix = (A, B, u) => A.map((p, i) => [Math.round((p[0] + (B[i][0] - p[0]) * u) * 1e6) / 1e6, Math.round((p[1] + (B[i][1] - p[1]) * u) * 1e6) / 1e6]);
+    st.forEach((q) => {
+      let j = 0; while (j + 1 < marks.length && marks[j + 1].t <= q.t + 1e-9) j++;
+      const A = rings[marks[j].k], nx = marks[j + 1];
+      if (!nx) { q.poly = A.o; q.hpoly = A.h; return; }
+      const B = rings[nx.k], u = (q.t - marks[j].t) / (nx.t - marks[j].t || 1);
+      q.poly = mix(A.o, B.o, u); q.hpoly = A.h.map((h, i) => mix(h, B.h[i], u));
+    });
+    return st;
+  }
   /** 3.171.0: ⊚ a pipe's profile (centred, mm) from its feature - round ⌀ dia / rect pw × ph, a wall = a hole inside */
   function pipeProfile(f, values) {
     const wall = val(f.wall, values, "wall");
@@ -492,7 +554,11 @@
             const st = sweepStations(path3, P.px || [1, 0, 0], { twist: tw, sx, sy, keys });
             if (st.length < 2) throw bad("its path is too short");
             const cx = s.box ? s.box.w / 2 : 0, cy = s.box ? s.box.h / 2 : 0;
-            ops.push({ op: "sweep3", id: f.id, profile: { outer: shiftSegs(pr.outer, -cx, -cy), holes: (pr.holes || []).map((h) => shiftSegs(h, -cx, -cy)) }, path3, stations: st, keys: sweepKeys(st, tw), mode: first ? "new" : f.mode });
+            const prof0 = { outer: shiftSegs(pr.outer, -cx, -cy), holes: (pr.holes || []).map((h) => shiftSegs(h, -cx, -cy)) };
+            const shaped = (f.stations || []).filter((q) => q.shape);          // 3.172.0: ◎ shapes along the path
+            if (shaped.length && path3.closed) throw bad("a closed path cannot change shape along it (its end would have to jump back to the start's)");
+            if (shaped.length) morphStations(st, prof0, shaped, pipe ? val(f.wall, values, "wall") : 0, values);
+            ops.push({ op: "sweep3", id: f.id, profile: prof0, path3, stations: st, keys: sweepKeys(st, tw), morph: shaped.length > 0, mode: first ? "new" : f.mode });
             first = false; continue;
           }
           const cx = s.box ? s.box.w / 2 : 0, cy = s.box ? s.box.h / 2 : 0;           // the profile round the path: centred on it
@@ -787,7 +853,7 @@
     const kf = SIZE_K[type], lim = 0.12 * v + 0.06 + tol;                // a sharp edge's point lies 0.29 r (0.5 d) inside: refused
     return cands.filter(({ C, s, t }) => meshDist(m, [0, 1, 2].map((i) => C[i] - (s[i] + t[i]) * v * kf), lim) < lim);
   }
-  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, smoothPath,
+  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
     meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, shiftSegs, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;

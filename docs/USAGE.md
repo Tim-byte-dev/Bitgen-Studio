@@ -11280,6 +11280,17 @@ it, **◎ stations** (the ✂ section) size / turn it along the way.
 Also fixed: a sweep along a **closed** path never built; a very detailed solid (a pipe along a smooth path) was refused for having too many
 triangles - it is now drawn a little coarser instead (the solid itself, its volume and its STEP stay exact).
 
+### ◎ Shapes along a path - round into square and back (3.172.0)
+
+A **◎ station** on a sweep or pipe (from the ✂ section's **◎ Station**) can now change the profile's **shape**. Under each station's row in the
+solid's panel there is a second line:
+- **Shape: same** - the profile keeps its shape (only the station's X % / Y % / ↻ apply).
+- **◯ Round** with **⌀** (mm), or **▭ Rect** with **W** × **H** (mm) - the profile blends into that shape by the station and keeps it from there on.
+  Its size starts at the sweep's own (a ⊚ pipe's ⌀ 50 → a 50 × 50 rectangle). A hollow pipe's stations keep its wall.
+For round → square → round, add two stations: ▭ at the first, ◯ at the second. A station's X % / Y % / ↻ still scale and turn its shape.
+A profile that changes shape must surround its middle (a U whose middle is in its gap is refused), and a closed path (a ring) cannot change
+shape. A changing shape is built from straight pieces round it (96 + every corner), so a circle on such a sweep is a very fine polygon.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

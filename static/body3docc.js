@@ -99,14 +99,34 @@
     // 3.171.0: a CLOSED path (a ring) - its last station sits where the first does: the pipe takes the start's profile only (two
     // sections at one place and it failed - closed sweeps never built before)
     if (op.path3.closed && keys.length > 1) { const a = keys[0].o, z = keys[keys.length - 1].o; if (Math.hypot(a[0] - z[0], a[1] - z[1], a[2] - z[2]) < 1e-6) keys = keys.slice(0, -1); }
-    const pipe = (segs) => {
+    // 3.172.0: segsOf(station) - a ◎ shape-changing sweep gives each station its own section (q.poly / q.hpoly: points on the
+    // same rays - straight pieces), else the one profile everywhere
+    const polySegs = (P) => P.map((a, i) => ({ k: "L", a, b: P[(i + 1) % P.length] }));
+    const pipe = (segsOf) => {
       const spine = R.assembleWire(edges.map((e) => e.clone ? e.clone() : e)), pb = new oc.BRepOffsetAPI_MakePipeShell(spine.wrapped);
-      keys.forEach((st) => { const w = drawLoop(R, B3.placeSegs(segs, st.s[0], st.s[1], st.a)).sketchOnPlane(new R.Plane(st.o, st.x, st.n)).wire; pb.Add(w.wrapped, false, true); });
+      keys.forEach((st) => { const w = drawLoop(R, B3.placeSegs(segsOf(st), st.s[0], st.s[1], st.a)).sketchOnPlane(new R.Plane(st.o, st.x, st.n)).wire; pb.Add(w.wrapped, false, true); });
       pb.Build(); if (!pb.IsDone()) { pb.delete(); throw new Error("the profile could not follow the path - a tighter bend than the profile is wide?"); }
       pb.MakeSolid(); const out = R.cast(pb.Shape()); pb.delete(); return out;
     };
-    let body = pipe(op.profile.outer);
-    for (const h of op.profile.holes || []) body = body.cut(pipe(h));
+    // 3.172.0: a HOLLOW shape-changing sweep - cutting one faceted pipe out of the other took minutes (≈ 100 × 100 freeform faces to
+    // intersect); instead the outer and inner skins (open pipe shells) + two ring caps (the inner loop reversed = a hole) are sewn
+    // into one shell -> a solid (≈ 2 s, the same volume)
+    if (op.morph && (op.profile.holes || []).length === 1) {
+      const skin = (segsOf) => {
+        const spine = R.assembleWire(edges.map((e) => e.clone ? e.clone() : e)), pb = new oc.BRepOffsetAPI_MakePipeShell(spine.wrapped);
+        keys.forEach((st) => { const w = drawLoop(R, B3.placeSegs(segsOf(st), st.s[0], st.s[1], st.a)).sketchOnPlane(new R.Plane(st.o, st.x, st.n)).wire; pb.Add(w.wrapped, false, true); });
+        pb.Build(); if (!pb.IsDone()) { pb.delete(); throw new Error("the profile could not follow the path - a tighter bend than the profile is wide?"); }
+        const out = { sh: R.cast(pb.Shape()), first: R.cast(pb.FirstShape()), last: R.cast(pb.LastShape()) }; pb.delete(); return out;
+      };
+      const A = skin((st) => polySegs(st.poly)), Bk = skin((st) => polySegs(st.hpoly[0])), rv = (w) => R.cast(w.wrapped.Reversed());
+      const sw = new oc.BRepBuilderAPI_Sewing(1e-4, true, true, true, false);
+      [A.sh, Bk.sh, R.makeFace(A.first, [rv(Bk.first)]), R.makeFace(A.last, [rv(Bk.last)])].forEach((x) => sw.Add(x.wrapped));
+      sw.Perform(new oc.Message_ProgressRange());
+      const fx = new oc.ShapeFix_Solid(), solid = R.cast(fx.SolidFromShell(oc.TopoDS.Shell(sw.SewedShape()))); sw.delete(); fx.delete();
+      return solid;
+    }
+    let body = pipe((st) => (op.morph && st.poly ? polySegs(st.poly) : op.profile.outer));
+    (op.profile.holes || []).forEach((h, i) => { body = body.cut(pipe((st) => (op.morph && st.hpoly && st.hpoly[i] ? polySegs(st.hpoly[i]) : h))); });
     return body;
   }
   function solidOf(R, op) {

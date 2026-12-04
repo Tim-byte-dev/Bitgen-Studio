@@ -150,8 +150,21 @@
     return S().now(sid, (so) => { const sw = sweepOf(so); if (!sw) return false; const L = (sw.f.stations || []).slice(); if (L.some((q) => Math.abs(q.t - t) < 0.005)) return false; L.push({ t, sx: "100", sy: "100", a: "0" }); L.sort((a, b) => a.t - b.t); sw.f.stations = L; }, "sweep station in", true)
       .then((ok) => { if (ok) say("◎ a station at " + Math.round(t * 100) + " % along the path - set its size / turn in the solid's panel"); draw(); return ok; });
   }
+  /** 3.172.0: the sweep's own profile size (mm) - a shaped station starts from it: [w, h] */
+  function profSize(so, f) {
+    if (f.pshape === "round") return [num(f.dia, 50), num(f.dia, 50)];
+    if (f.pshape === "rect") return [num(f.pw, 50), num(f.ph, 50)];
+    const pr = so.sk && so.sk[f.sketch] && so.sk[f.sketch].shapeProfiles && so.sk[f.sketch].shapeProfiles[0]; if (!pr) return [50, 50];
+    const P = sampleLoop(pr.outer || [], 8); if (!P.length) return [50, 50];
+    const xs = P.map((p) => p[0]), ys = P.map((p) => p[1]); return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)].map((x) => Math.round(x * 100) / 100);
+  }
   function setStation(sid, i, k, v) {
-    return S().now(sid, (so) => { const sw = sweepOf(so); if (!sw || !sw.f.stations || !sw.f.stations[i]) return false; if (k === "del") sw.f.stations.splice(i, 1); else sw.f.stations[i][k] = String(v); }, k === "del" ? "sweep station out" : "sweep station", true).then((ok) => { draw(); return ok; });
+    return S().now(sid, (so) => { const sw = sweepOf(so); if (!sw || !sw.f.stations || !sw.f.stations[i]) return false; const q = sw.f.stations[i];
+      if (k === "del") sw.f.stations.splice(i, 1);
+      else if (k === "shape") {                                         // 3.172.0: its own shape (from here on) / the same again
+        if (v !== "round" && v !== "rect") { delete q.shape; delete q.sd; delete q.sw; delete q.sh; }
+        else { const [w, h] = profSize(so, sw.f); q.shape = v; q.sd = q.sd || String(Math.min(w, h)); q.sw = q.sw || String(w); q.sh = q.sh || String(h); }
+      } else q[k] = String(v); }, k === "del" ? "sweep station out" : "sweep station", true).then((ok) => { draw(); return ok; });
   }
   function draw(preview) {
     const st = ST(), V = st && st.V; if (!V) return;
@@ -321,9 +334,20 @@
           x.onchange = () => { const v = parseFloat(x.value); if (!Number.isFinite(v) || (k !== "a" && !(v > 0))) { x.value = q[k]; return; } setStation(so.id, i, k, v); }; rw.appendChild(el("span", "", label)); rw.appendChild(x); };
         box("sx", "X", "its width - % of the profile"); box("sy", "Y", "its height - % of the profile"); box("a", "↻", "its turn - degrees", 36);
         const del = el("button", "ghost", "✕"); del.type = "button"; del.style.cssText = "padding:0 4px;margin-left:auto"; del.title = "Take this station out"; del.onclick = () => setStation(so.id, i, "del"); rw.appendChild(del);
-        b.appendChild(rw);
+        // 3.172.0: a second line - the station's own SHAPE (◯ ⌀ / ▭ w × h, mm): the profile blends into it by here and keeps it on
+        const r2 = el("div", "sb"); r2.dataset.stationShape = i; r2.style.cssText = "display:flex;flex-wrap:nowrap;align-items:center;gap:3px;font-size:11px;white-space:nowrap;padding-left:22px";
+        const sh = el("select"); sh.dataset.k = "shape"; sh.title = "Its shape: the same, or the profile blends into a circle / rectangle by this station and keeps it from here on";
+        sh.style.cssText = "font-size:11px;padding:0 2px;width:84px;flex:0 0 84px";
+        [["", "Shape: same"], ["round", "◯ Round"], ["rect", "▭ Rect"]].forEach(([vv, tt]) => { const o = el("option", "", tt); o.value = vv; sh.appendChild(o); });
+        sh.value = q.shape || ""; sh.onchange = () => setStation(so.id, i, "shape", sh.value); r2.appendChild(sh);
+        const mm = (k, label, title) => { const x = el("input"); x.type = "number"; x.step = "5"; x.min = "0.1"; x.value = q[k]; x.title = title; x.dataset.k = k;
+          x.style.cssText = "width:46px;min-width:0;padding:1px 2px;font-size:11px;flex:0 0 auto";
+          x.onchange = () => { const v = parseFloat(x.value); if (!(v > 0)) { x.value = q[k]; return; } setStation(so.id, i, k, v); }; r2.appendChild(el("span", "", label)); r2.appendChild(x); };
+        if (q.shape === "round") mm("sd", "⌀", "its diameter (mm)");
+        if (q.shape === "rect") { mm("sw", "W", "its width (mm) - across the profile's X"); mm("sh", "H", "its height (mm)"); }
+        b.appendChild(rw); b.appendChild(r2);
       });
     }
   }
-  root.PPPath = Object.assign({}, pure, { state: PE, start, stop, commit, isolate, panel, draw, setNode, delNode, sweepOf, crossings, addStation, setStation });
+  root.PPPath = Object.assign({}, pure, { profSize, state: PE, start, stop, commit, isolate, panel, draw, setNode, delNode, sweepOf, crossings, addStation, setStation });
 })(typeof window !== "undefined" ? window : globalThis);

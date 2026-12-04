@@ -65,13 +65,15 @@ a fully flexible part")** - five releases before item 3:
   ✅ (3.170.0) ⤳ Sweep face (◇ Pick faces ▸ ⤳ Sweep): the face swept out (or in - a cut) a distance, bent by an angle toward
   a way in its plane (an arc: radius = distance / angle), its end scaled X / Y - the outline read by OpenCascade after the steps
   before it (lines / arcs / circles / holes), built with the 3D sweep's exact pipe (volumes within 0.001 % of Pappus).
-- A4. 🟡 **〰 Draw a 3D path** (smooth points, snaps), **pipe profiles** (⌀ / w × h typed), several profiles along one path.
+- A4. ✅ **〰 Draw a 3D path** (smooth points, snaps), **pipe profiles** (⌀ / w × h typed), several profiles along one path.
   ✅ (3.171.0) ⊚ Pipe: lines drawn with the Line tool (any way in 3D, its snaps / axis locks) picked as the path - a round (⌀) or
   rectangular (w × h) profile made in code, hollow (a wall) or solid, the corners rounded (r following the size) or Smooth path
   (a curve through the points); editable later; a closed chain = a ring. Found on the way: a CLOSED path never built (the start
   and end sections at one place - now the start's only), and a pipe along a smooth path made 40 000 - 80 000 triangles (refused
-  at 60 000) - the drawing is now made coarser instead (body3docc maxTris; the solid stays exact). ❌ (next, A4b) several
-  profiles along one path.
+  at 60 000) - the drawing is now made coarser instead (body3docc maxTris; the solid stays exact).
+  ✅ (3.172.0) ◎ Shapes along a path: a station may carry its own shape (◯ ⌀ / ▭ w × h) - the profile blends into it by
+  the station and keeps it on (every outline on the same rays from its middle, corners kept). Found on the way: a hollow
+  blend cut from its outer pipe took minutes (≈ 100 × 100 freeform faces) - it is now sewn from its two skins + ring caps (≈ 2 s).
 - A5. ❌ **The on-model handles** (rotate ring, edge / corner scale) for face sweeps and stations.
 
 **Round I-B - the Design core**
