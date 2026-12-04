@@ -241,7 +241,7 @@
     return null;
   }
   const fmt = (mm) => (G() ? G().fmtLen((+mm || 0) / MM) : (+mm / MM) + " m");
-  const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "◇", dimface: "↔", split: "⌿", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍" };
+  const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "◇", dimface: "↔", split: "⌿", facesweep: "⤳", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍" };
   const MODEW = { join: "Join", cut: "Cut", intersect: "Intersect", new: "New" };
   function labelOf(f0) {
     if (!f0) return "";
@@ -254,6 +254,7 @@
     if (f.type === "fillet") return ICON.fillet + " " + f.name + " - r " + fmt(f.radius) + " (" + eds(f) + ")";
     if (f.type === "chamfer") return ICON.chamfer + " " + f.name + " - " + fmt(f.dist) + " (" + eds(f) + ")";
     if (f.type === "pushface") return ICON.pushface + " " + f.name + " - " + fmt(f.dist);
+    if (f.type === "facesweep") return ICON.facesweep + " " + f.name + " - " + fmt(f.dist) + (+f.angle ? ", bent " + f.angle + "°" : "") + (+f.scaleX !== 100 || +f.scaleY !== 100 ? ", end " + f.scaleX + " × " + f.scaleY + " %" : "");   // 3.170.0
     if (f.type === "offsetface") return ICON.offsetface + " " + f.name + " - inset " + fmt(f.inset) + (+f.depth ? ", " + fmt(f.depth) + " deep" : "");
     if (f.type === "vmove") return ICON.vmove + " " + f.name + " - " + (f.moves || []).length + " corner" + ((f.moves || []).length === 1 ? "" : "s");
     if (f.type === "shell") return ICON.shell + " " + f.name + " - " + fmt(f.thick) + " (open " + f.face + ")";
@@ -341,7 +342,7 @@
   const fresh = (json) => G().fromJson(JSON.parse(json));
   const pickedSolids = (st) => { const ids = []; (st.sel.f || []).forEach((id) => { const F = G().face(st.M, id); const so = F && F.grp ? solidByGroup(st.M, F.grp) : null; if (so && !ids.includes(so.id) && F.grp !== st.group) ids.push(so.id); }); return ids; };
   const nameFor = (M, base) => { let n = 1; while (solids(M).some((s) => s.name === base + " " + n)) n++; return base + " " + n; };
-  const NAMES = { pushface: "Push/Pull", offsetface: "Offset", vmove: "Move corners" };   // 3.165.0
+  const NAMES = { pushface: "Push/Pull", offsetface: "Offset", vmove: "Move corners", facesweep: "Sweep face" };   // 3.170.0: + ⤳   // 3.165.0
   const featName = (so, type) => { const n = (so ? so.body.features.filter((f) => f.type === type).length : 0) + 1; return (NAMES[type] || type[0].toUpperCase() + type.slice(1)) + " " + n; };
   const lenVal = (text) => { const v = G().parseVcb(String(text).replace(/\s+/g, "")); return v && v.vals.length ? String(r6(v.vals[0] * MM)) : null; };
 
@@ -417,7 +418,7 @@
     }
     return { M, so };
   }
-  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep"];   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
+  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv"];   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
   const pickKeys = (d) => { const o = {}; KEYS.forEach((k) => { if (d[k] != null) o[k] = d[k]; }); return o; };
   const assign = (f, d) => Object.assign(f, pickKeys(d));
   /** build the draft (debounced) and show it */
@@ -592,7 +593,7 @@
   function paintSess(b, s, st) {
     b.style.display = "block";
     const d = s.d, T = s.type;
-    b.appendChild(el("div", "sh", (ICON[T] || "🧊") + " " + (s.mode === "edit" ? "Change " : "") + (T[0].toUpperCase() + T.slice(1)) + (s.mode === "add" || s.mode === "combine" || s.mode === "edit" ? " · " + ((solidOf(st.M, s.sid) || {}).name || "") : "")));
+    b.appendChild(el("div", "sh", (ICON[T] || "🧊") + " " + (s.mode === "edit" ? "Change " : "") + (NAMES[T] || T[0].toUpperCase() + T.slice(1)) + (s.mode === "add" || s.mode === "combine" || s.mode === "edit" ? " · " + ((solidOf(st.M, s.sid) || {}).name || "") : "")));
     const row = (label, input, title) => { const r = el("label", "sr"); r.appendChild(el("span", "", label)); r.appendChild(input); if (title) r.title = title; b.appendChild(r); return input; };
     const set = (k, v) => { setD(s, k, v); preview(); };
     const lenIn = (label, k, title) => { const i = el("input"); i.type = "text"; i.value = fmt(d[k]); i.dataset.k = k; i.onchange = () => { const v = lenVal(i.value); if (v == null || (!/^(dist|dist2|depth|dx|dy|dz|c)$/.test(k) && +v <= 0)) { i.value = fmt(d[k]); return; } if (v !== d[k]) set(k, v); i.value = fmt(v); }; return row(label, i, title || "metres - or 250mm, 30cm, 2ft …"); };
@@ -626,6 +627,17 @@
     if (T === "pushface") lenIn("Distance", "dist", "out of the face (a minus = into it, a pocket) - metres, or 250mm, 30cm …");
     if (T === "offsetface") { lenIn("Inset", "inset", "how far the new outline sits inside the face's edge"); lenIn("Depth", "depth", "push the inner face in (a minus) or out - 0 = only split the face"); }
     if (T === "vmove") { lenIn("Move X", "dx"); lenIn("Move Y", "dy"); lenIn("Move Z", "dz", "up (the view's blue axis) - the corners move by X, Y, Z together"); }
+    if (T === "facesweep") {                                           // 3.170.0: ⤳ a picked face swept (ppflex.js bendOpts: the ways in its plane)
+      lenIn("Distance", "dist", "how far it goes (along the bend when it bends) - a minus = into the solid (a cut)");
+      const ang = el("input"); ang.type = "number"; ang.step = "15"; ang.value = d.angle; ang.dataset.k = "angle";
+      ang.onchange = () => { const v = parseFloat(ang.value); if (!Number.isFinite(v) || Math.abs(v) >= 180) { ang.value = d.angle; return; } set("angle", String(v)); paint(); };
+      row("Bend (°)", ang, "how far it turns along the way (0 = straight out; a minus = the other way)");
+      const opts = [["none", "Straight"]].concat(root.PPFlex ? root.PPFlex.bendOpts(solidOf(st.M, s.sid), d.ref).map((o) => [o.key, o.label]) : []);
+      selIn("Bend toward", "bend", opts, "which way it bends (a way in the face's plane)");
+      const pc = (label, k, title) => { const i = el("input"); i.type = "number"; i.step = "5"; i.min = "1"; i.value = d[k]; i.dataset.k = k; i.onchange = () => { const v = parseFloat(i.value); if (!(v > 0)) { i.value = d[k]; return; } set(k, String(v)); }; row(label, i, title); };
+      pc("End width %", "scaleX", "the face's size at the end, across the bend (or its own X) - 100 = the same");
+      pc("End height %", "scaleY", "the face's size at the end, the other way - 100 = the same");
+    }
     if (T === "split" && d.c != null) {                                 // 3.169.0: a ⌿ cut (ppflex.js) - its plane moved along its slant / the other side kept
       lenIn("Plane", "c", "moves the cut along its slant - more = more of the solid kept");
       selIn("Keep", "keep", [["pos", "The side the section showed"], ["neg", "The other side"]]);
@@ -665,10 +677,11 @@
     s.d[k] = v;
     if (/^d[xyz]$/.test(k) && s.type === "vmove") s.d.moves = movesOf(ST() && solidOf(ST().M, s.sid), s.d);   // 3.165.0
     if (k === "into") s.intoHand = true;
+    if (s.type === "facesweep" && root.PPFlex) root.PPFlex.bendSet(ST() && solidOf(ST().M, s.sid), s.d, k);   // 3.170.0: Bend toward -> bv (the solid's space); an angle with no way = the first way
     if (k === "dist" && s.auto && s.d.into && s.d.into !== "new" && !s.intoHand) s.d.into = (+v < 0 ? "cut:" : "join:") + s.d.into.split(":")[1];
   }
   /** the Measurements box (type a number + Enter, as for Push/Pull) -> the open tool's main value */
-  const MAIN = { extrude: ["dist", "Distance"], revolve: ["angle", "Angle"], fillet: ["radius", "Radius"], chamfer: ["dist", "Distance"], shell: ["thick", "Thickness"], pushface: ["dist", "Distance"], offsetface: ["inset", "Inset"] };
+  const MAIN = { extrude: ["dist", "Distance"], revolve: ["angle", "Angle"], fillet: ["radius", "Radius"], chamfer: ["dist", "Distance"], shell: ["thick", "Thickness"], pushface: ["dist", "Distance"], offsetface: ["inset", "Inset"], facesweep: ["dist", "Distance"] };
   function vcb(text) {
     const s = U.sess, m = s && MAIN[s.type]; if (!m) return false;
     const v = m[0] === "angle" ? (Number.isFinite(parseFloat(text)) && parseFloat(text) !== 0 ? String(parseFloat(text)) : null) : lenVal(text);

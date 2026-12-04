@@ -42,7 +42,7 @@
   const UNITS = { mm: 1, cm: 10, m: 1000, in: 25.4, px: 1, deg: Math.PI / 180, rad: 1 };
   const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs,
     min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
-  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "plane", "wrap", "hole", "dimface"];   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
+  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "plane", "wrap", "hole", "dimface", "facesweep"];   // 3.170.0: + ⤳ a picked face swept (straight or bent, scaled)   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
   const MODES = ["new", "join", "cut", "intersect"];
   const EDGE_SETS = ["all", "top", "bottom", "vertical", "horizontal"];
   const bad = (m) => { const e = new Error(m); e.bad = true; return e; };
@@ -215,6 +215,12 @@
     //   edgeface  the edge swept along dir = a NEW FACE (a sheet);  vertline  the vertex along dir = a NEW EDGE (a line)
     //   dir: "out" (vo - away from the body, set when picked) | "x" | "y" | "z" | "-x" | "-y" | "-z" | "free" (3.144.0: vec -
     //        any way at all, the edge / vertex dragged freely like Blender's grab; dist = how far along it)
+    // 3.170.0: ⤳ FACESWEEP - a picked face (ref) swept out along its normal by dist (a minus = into the solid, a cut), bent by
+    // angle (°) toward bv (a direction in the solid's own space, in the face's plane), its end scaled scaleX / scaleY % (X =
+    // the bend's way, else the face's own X); bend = the world-axis word it was picked as (the panel's)
+    if (t === "facesweep") Object.assign(o, { ref: o.ref && Array.isArray(o.ref.p) ? o.ref : { p: [0, 0, 0] }, dist: o.dist == null ? "20" : String(o.dist), angle: o.angle == null ? "0" : String(o.angle),
+      bv: Array.isArray(o.bv) && o.bv.length === 3 && o.bv.every((x) => Number.isFinite(+x)) && Math.hypot(...o.bv.map(Number)) > 1e-9 ? o.bv.map(Number) : null, bend: typeof o.bend === "string" ? o.bend : "none",
+      scaleX: o.scaleX == null ? "100" : String(o.scaleX), scaleY: o.scaleY == null ? "100" : String(o.scaleY) });
     if (t === "pushface" || t === "edgeface" || t === "vertline") Object.assign(o, { ref: o.ref && Array.isArray(o.ref.p) ? o.ref : { p: [0, 0, 0] }, dist: o.dist == null ? "20" : String(o.dist),
       dir: ["out", "x", "y", "z", "-x", "-y", "-z", "free"].includes(o.dir) ? o.dir : "out", vo: Array.isArray(o.vo) ? o.vo : [0, 0, 1] });
     // 3.145.0: vmove  the body's own corners moved: moves [{p (where it is, the body's space), d (by how much)}] - the faces
@@ -505,6 +511,14 @@
           }
           if (f.type === "vmove") { if (!f.moves.length) throw bad("no corners to move"); ops.push({ op: "vmove", id: f.id, moves: f.moves }); }
           if (f.type === "offsetface") { const ins = val(f.inset, values, "inset"); if (Math.abs(ins) < 1e-6) throw bad("the inset is 0"); ops.push({ op: "offsetface", id: f.id, ref: f.ref, inset: ins, depth: val(f.depth, values, "depth") }); }
+          if (f.type === "facesweep") {                                   // 3.170.0: ⤳ a picked face swept (ppbrep's ◇ Pick)
+            const d = val(f.dist, values, "distance"), a = val(f.angle, values, "angle"), sx = val(f.scaleX, values, "end width") / 100, sy = val(f.scaleY, values, "end height") / 100;
+            if (Math.abs(d) < 1e-6) throw bad("the distance is 0");
+            if (!(sx > 0) || !(sy > 0)) throw bad("the end's size must be more than 0 %");
+            if (Math.abs(a) >= 180) throw bad("the bend must be less than 180°");
+            if (Math.abs(a) > 1e-6 && !f.bv) throw bad("pick which way it bends (Bend toward)");
+            ops.push({ op: "facesweep", id: f.id, ref: f.ref, dist: d, angle: a, bv: f.bv, sx, sy });
+          }
           if (f.type === "pushface" || f.type === "edgeface" || f.type === "vertline") {
             const d = val(f.dist, values, "distance"); if (Math.abs(d) < 1e-6) throw bad("the distance is 0");
             ops.push({ op: f.type, id: f.id, ref: f.ref, dist: d, v: f.type === "pushface" ? null : dirVec(f) });
@@ -690,7 +704,7 @@
     const t0 = Date.now();
     return (eng ? Promise.resolve(eng) : engine()).then((e0) => { let e = e0;
       if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "sweep3", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "wrap", "hole", "dimface"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
-      if (e === "blender" && (job.ops || []).some((o) => o.op === "split" && o.plane === "any")) e = "occ";   // 3.169.0: a ⌿ cut of any slant - OpenCascade
+      if (e === "blender" && (job.ops || []).some((o) => (o.op === "split" && o.plane === "any") || o.op === "facesweep")) e = "occ";   // 3.169.0: a ⌿ cut of any slant - OpenCascade   // 3.170.0: + ⤳ face sweep
       if (e === "blender") {
         return fetch("/api/body3d/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job) })
           .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "Blender: " + r.status); return j; }))

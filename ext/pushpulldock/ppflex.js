@@ -11,7 +11,10 @@
  * ⇔ Make flexible (a solid's panel, an extruded solid): its extrusion becomes a sweep along a straight 3D path (the same
  *   solid) - so ✎ Path (bend it), ◎ stations (size / turn along it) and the sweep's twist / end size work on it.
  *
- * Pure (Node: scripts/test-pp316900.js): planeLocal, sidesOf, shiftSegs, flexOf.
+ * 3.170.0 ⤳ Sweep face (◇ Pick faces ▸ ⤳ Sweep): the picked face swept out (or in - a cut) a distance, bent toward a way in its
+ *   plane (Bend toward: the world's axes as they lie in the face - → +X, ↑ up …), its end scaled - bendOpts / bendSet here.
+ *
+ * Pure (Node: scripts/test-pp316900.js, test-pp317000.js): planeLocal, sidesOf, shiftSegs, flexOf, bendOptsOf.
  */
 (function (root) {
   "use strict";
@@ -57,7 +60,21 @@
     const path3 = { nodes: [{ p: [r6(cx), r6(cy), r6(z0)] }, { p: [r6(cx), r6(cy), r6(z1)] }], closed: false };
     return { i, prof, path3, f: { type: "sweep", id: f.id, name: (f.name || "Extrude") + " (flexible)", mode: f.mode, off: false, twist: "0", scaleX: "100", scaleY: "100", round: "0" } };
   }
-  const pure = { planeLocal, sidesOf, shiftSegs, flexOf };
+  /** 3.170.0: ⤳ the ways a face can bend - the world's axes as they lie in its plane (one near its normal left out), each with
+      its direction in the solid's own space: [{key (+x | -x | +y | -y | +z | -z), label, bv}] (fr = the solid's frame, nL = the
+      face's normal in its space) */
+  function bendOptsOf(fr, nL) {
+    const nw = [0, 1, 2].map((j) => nL[0] * fr.R[0][j] + nL[1] * fr.R[1][j] + nL[2] * fr.R[2][j]), l = Math.hypot(nw[0], nw[1], nw[2]) || 1, n = nw.map((x) => x / l);
+    const W = [["+x", "→ +X", [1, 0, 0]], ["-x", "← −X", [-1, 0, 0]], ["+y", "↗ +Y", [0, 1, 0]], ["-y", "↙ −Y", [0, -1, 0]], ["+z", "↑ up", [0, 0, 1]], ["-z", "↓ down", [0, 0, -1]]];
+    const out = [];
+    for (const [key, label, v] of W) {
+      const p = v.map((x, i) => x - dot(v, n) * n[i]), pl = Math.hypot(p[0], p[1], p[2]); if (pl < 0.5) continue;   // nearly along the normal
+      const u = p.map((x) => x / pl), bv = [0, 1, 2].map((i) => r9(dot(fr.R[i], u)));
+      out.push({ key, label, bv });
+    }
+    return out;
+  }
+  const pure = { planeLocal, sidesOf, shiftSegs, flexOf, bendOptsOf };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
@@ -113,6 +130,13 @@
       t.onclick = () => run("both"); b.appendChild(t);
     }
   }
+  /** 3.170.0: ⤳ the session's Bend toward options (ppsolid's panel) */
+  function bendOpts(so, ref) { return so && ref && Array.isArray(ref.n) ? bendOptsOf(so.fr, ref.n) : []; }
+  /** 3.170.0: ⤳ a field set (ppsolid setD): Bend toward -> its bv; a bend angle with no way picked = the first way */
+  function bendSet(so, d, k) {
+    if (k === "angle" && Math.abs(parseFloat(d.angle) || 0) > 1e-9 && (!d.bend || d.bend === "none")) { const o = bendOpts(so, d.ref)[0]; if (o) d.bend = o.key; }
+    if (k === "angle" || k === "bend") { const o = bendOpts(so, d.ref).find((x) => x.key === d.bend); d.bv = o ? o.bv : null; if (!o) d.bend = "none"; }
+  }
   /** ⇔ an extruded solid made a sweep along a straight 3D path (one undo step) */
   function makeFlexible(sid) {
     let why = "";
@@ -133,5 +157,5 @@
     x.disabled = !!r.why; x.onclick = () => makeFlexible(so.id);
     const row = el("div", "sb"); row.appendChild(x); b.appendChild(row);
   }
-  root.PPFlex = Object.assign({}, pure, { crossed, cutSolid, sectionButtons, makeFlexible, panel });
+  root.PPFlex = Object.assign({}, pure, { crossed, cutSolid, sectionButtons, makeFlexible, panel, bendOpts, bendSet });
 })(typeof window !== "undefined" ? window : globalThis);

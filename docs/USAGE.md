@@ -11251,6 +11251,20 @@ cut along its slant (more = more kept), **Keep** switches to the other side.
 straight path through it - the same solid, in the same place. Then **✎ Path** bends it (drag the path's nodes), **◎ stations**
 (from the ✂ section) change its size / turn along it, and the sweep's Twist / End width / End height work on it.
 
+### ⤳ Sweep a picked face - straight, bent, bigger or smaller at the end (3.170.0)
+
+Pick a solid, then **◇ Pick ▸ ▢ Faces** and click a flat face. **⤳ Sweep** (next to ⇧ Push/Pull) sweeps that face out of the solid:
+- **Distance** - how far it goes (along the bend when it bends). A **minus** sweeps it **into** the solid - a cut.
+- **Bend (°)** - how far it turns along the way (0 = straight out; a minus turns the other way). The bend is an arc: its radius is
+  the distance ÷ the angle, so a longer distance makes a gentler bend. A bend tighter than the face is wide is refused (it says
+  its radius).
+- **Bend toward** - which way it turns: the world's directions that lie in the face (**→ +X**, **↑ up** …). Giving a Bend with
+  Straight picked chooses the first way by itself.
+- **End width % / End height %** - the face's size at the end (100 = the same; across the bend, and the other way).
+
+It goes into the solid's timeline as **⤳ Sweep face n** - ✎ changes it later; it follows the face if earlier steps move it. Faces
+with curved edges or holes work too (a cylinder's top, a plate with a hole).
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

@@ -377,12 +377,77 @@
     combine: "the two bodies could not be combined - do they touch or overlap?", split: "the body could not be split there",
     splitnone: "nothing of the solid is on the side kept - the cut is past it", splitall: "the cut does not cross the solid - nothing was taken off",
     pushface: "the face could not be pushed that far", offsetface: "the face could not be offset that much", vmove: "the corners could not be moved there",
-    dimface: "the faces could not be moved to that distance", wrap: "the pattern could not be wrapped round the body",
+    dimface: "the faces could not be moved to that distance", facesweep: "the face could not be swept that way - a tighter bend than the face is wide, or it runs into itself?", wrap: "the pattern could not be wrapped round the body",
   };
   function whyNot(kind, e) {
     const raw = String((e && e.message) || (typeof e === "string" ? e : "") || "");
     if (raw && !/^\[object |^\d+$|^undefined$|WebAssembly|RuntimeError|unreachable|memory access/i.test(raw)) return raw;
     return WHYNOT[kind] || "OpenCascade could not do this step - try other values";
+  }
+  /** 3.170.0: a planar face's loops as 2D pieces in a frame (o, X, Y) -> {outer, holes} (L / A / C pieces, other curves in 24
+      straight steps) - chained end to end (OpenCascade gives a wire's edges each its own way round) */
+  function faceLoops2D(R, F, o, X, Y) {
+    const P2 = (p) => { const d = [p[0] - o[0], p[1] - o[1], p[2] - o[2]]; return [d[0] * X[0] + d[1] * X[1] + d[2] * X[2], d[0] * Y[0] + d[1] * Y[1] + d[2] * Y[2]]; };
+    const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6;
+    const loopOf = (wire) => {
+      const segs = [];
+      for (const e of wire.edges) {
+        const a = P2(e.startPoint.toTuple()), b = P2(e.endPoint.toTuple()), t = e.geomType;
+        if (t === "LINE") segs.push({ k: "L", a, b });
+        else if (t === "CIRCLE") {
+          const m = P2(e.pointAt(0.5).toTuple());
+          if (same(a, b)) { const c = [(a[0] + m[0]) / 2, (a[1] + m[1]) / 2]; segs.push({ k: "C", c, r: Math.hypot(a[0] - c[0], a[1] - c[1]) }); }
+          else segs.push({ k: "A", a, m, b });
+        } else { let q = a; for (let i = 1; i <= 24; i++) { const w = i === 24 ? b : P2(e.pointAt(i / 24).toTuple()); segs.push({ k: "L", a: q, b: w }); q = w; } }
+      }
+      if (segs.length === 1 && segs[0].k === "C") return segs;
+      const out = [segs.shift()];                                        // chained: each piece starts where the last ended
+      while (segs.length) {
+        const end = out[out.length - 1].b, i = segs.findIndex((g) => same(g.a, end) || same(g.b, end)); if (i < 0) throw new Error("the face's outline does not join up");
+        const g = segs.splice(i, 1)[0]; out.push(Object.assign({}, g, same(g.a, end) ? { a: end.slice() } : { a: end.slice(), b: g.a }));
+      }
+      out[out.length - 1].b = out[0].a.slice();                        // closed exactly (the outline's own corners, no float gap)
+      return out;
+    };
+    const outer = loopOf(F.clone().outerWire()), holes = F.clone().innerWires().map(loopOf);
+    return { outer, holes };
+  }
+  /** 3.170.0: ⤳ a picked face swept out along its normal (into the solid for a minus), bent by angle° toward bv, its end scaled -
+      the face's outline read here (after the steps before it), the path built ON the solid from the face's middle, then the
+      same exact pipe as a 3D sweep (sweep3Of) -> {solid, mode} */
+  function faceSweep(R, body, op) {
+    const B3 = root.Body3D || (typeof require === "function" ? require("./body3d.js") : null);
+    const F = pickedFace(R, body, op.ref); if (!F) throw new Error("the picked face is gone");
+    if (F.geomType !== "PLANE") throw new Error("⤳ sweeps a flat face - this one is curved");
+    let n = op.ref.n || [0, 0, 1]; try { const q = F.normalAt(); const m = [q.x, q.y, q.z]; n = m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < 0 ? m.map((x) => -x) : m; } catch (e) { /* as picked */ }
+    const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return l > 1e-12 ? v.map((x) => x / l) : null; }, dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const Z = op.dist < 0 ? n.map((x) => -x) : n.slice(), L = Math.abs(op.dist), th = (Math.abs(op.angle) * Math.PI) / 180;
+    const inPlane = (v) => (v ? unit(v.map((x, i) => x - dt(v, Z) * Z[i])) : null);
+    let X = th > 1e-9 ? inPlane(op.bv) : null; if (th > 1e-9 && !X) throw new Error("the bend's direction lies along the face's normal - pick another");
+    if (!X) X = inPlane(Math.abs(Z[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]);
+    if (op.angle < 0) X = X.map((x) => -x);                              // a minus angle bends the other way
+    const Y = crs(Z, X), o = op.ref.p;
+    const lp = faceLoops2D(R, F, o, X, Y), xs = [], ys = [];
+    const take = (g) => { if (g.k === "C") { xs.push(g.c[0] - g.r, g.c[0] + g.r); ys.push(g.c[1] - g.r, g.c[1] + g.r); } else ["a", "b", "m"].forEach((k) => { if (g[k]) { xs.push(g[k][0]); ys.push(g[k][1]); } }); };
+    lp.outer.forEach(take);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, half = (Math.max(...xs) - Math.min(...xs)) / 2;
+    const sh = (segs) => segs.map((g) => { const q = Object.assign({}, g); ["a", "b", "m", "c"].forEach((k) => { if (q[k]) q[k] = [q[k][0] - cx, q[k][1] - cy]; }); return q; });
+    const c = [0, 1, 2].map((i) => o[i] + X[i] * cx + Y[i] * cy), at = (u, v) => [0, 1, 2].map((i) => c[i] + X[i] * u + Z[i] * v);
+    let nodes;
+    if (th <= 1e-9) nodes = [{ p: c }, { p: at(0, L) }];
+    else {                                                              // an arc of length L turning th toward +X: radius L / th, round a line through c + X·r
+      const r = L / th;
+      if (r <= half * (op.sx > 1 ? op.sx : 1) + 1e-6) throw new Error("the bend is too tight for this face - more distance or less angle (its radius " + r.toFixed(1) + " mm is inside the face)");
+      const k = Math.max(1, Math.ceil(th / (Math.PI / 2))), ph = th / k, h = (4 / 3) * Math.tan(ph / 4) * r;
+      const P = (f) => at(r - r * Math.cos(f), r * Math.sin(f)), T = (f) => [0, 1, 2].map((i) => X[i] * Math.sin(f) + Z[i] * Math.cos(f));
+      nodes = [];
+      for (let j = 0; j <= k; j++) { const f = j * ph, p = P(f), t = T(f), nd = { p }; if (j > 0) nd.i = p.map((x, i) => x - t[i] * h); if (j < k) nd.o = p.map((x, i) => x + t[i] * h); nodes.push(nd); }
+    }
+    const path3 = { nodes, closed: false }, st = B3.sweepStations(path3, X, { sx: op.sx, sy: op.sy });
+    if (st.length < 2) throw new Error("the sweep is too short");
+    const solid = sweep3Of(R, { path3, stations: st, keys: B3.sweepKeys(st, 0), profile: { outer: sh(lp.outer), holes: lp.holes.map(sh) } });
+    return { solid, mode: op.dist > 0 ? "join" : "cut" };
   }
   /** 3.169.0: the half space n · q + c ≥ 0 as a big box (z ≥ 0 turned so +Z = n, moved onto the plane) - a ⌿ cut of any slant */
   function halfSpace(R, n0, c0) {
@@ -422,6 +487,12 @@
           if (op.op === "edgeface") { const hit = nearest(R, body.edges, op.ref.p); if (!hit.shape) throw new Error("the picked edge is gone"); src = hit.shape; }
           else src = R.makeVertex(op.ref.p);
           extras.push(prism(R, src, op.v.map((x) => x * op.dist)));
+        }
+        else if (op.op === "facesweep") {                                  // 3.170.0: ⤳ a picked face swept (straight / bent, scaled)
+          const fs = faceSweep(R, body, op), v0 = R.measureVolume(body);
+          const out = fs.mode === "join" ? body.fuse(fs.solid.clone()) : body.cut(fs.solid.clone());
+          if (Math.abs(R.measureVolume(out) - v0) <= Math.abs(v0) * 1e-9) throw new Error(fs.mode === "join" ? "the swept face added nothing" : "the swept face cut nothing");
+          tools[op.id] = { t: fs.solid, mode: fs.mode }; body = out;
         }
         else if (op.op === "vmove") body = moveCorners(R, body, op.moves);              // 3.145.0
         else if (op.op === "offsetface") body = offsetFace(R, body, op, tools);        // 3.145.0
@@ -496,7 +567,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, halfSpace, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces };
+  const Body3DOCC = { load, build, step, buildWith, halfSpace, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -28,7 +28,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
   const ex = { id: "e", type: "extrude", sketch: "p", dist: "100", mode: "new" };
   const pl = body([ex, { id: "c", type: "split", plane: "any", n: [0, 0, 1], c: "-30", keep: "pos" }], sk1).plan();
   check("plan: the split goes in as {op split, plane any, n, c (a number), keep}", pl.job.ops[1] && pl.job.ops[1].plane === "any" && pl.job.ops[1].c === -30 && pl.job.ops[1].n.join() === "0,0,1", pl.job.ops[1]);
-  check("a Blender engine hands a split of any slant to OpenCascade", /some\(\(o\) => o\.op === "split" && o\.plane === "any"\)\) e = "occ"/.test(read("static/body3d.js")));
+  check("a Blender engine hands a split of any slant to OpenCascade", /some\(\(o\) => \(?o\.op === "split" && o\.plane === "any"\)?(?: \|\| o\.op === "\w+")*\)\) e = "occ"/.test(read("static/body3d.js")));
 
   if (R) {
     const O = require(path.join(ROOT, "static", "body3docc.js"));
@@ -94,7 +94,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
     EJ.scripts.indexOf("ppflex.js") === EJ.scripts.indexOf("pppath.js") + 1 && /root\.PPFlex\.sectionButtons\(b, planesFor\(C\)\)/.test(SE) && /root\.PPFlex\.panel\(b, so\)/.test(SS) && /dataset\.cut = "keep"/.test(PF) && /dataset\.cut = "both"/.test(PF));
   check("PPSolid.now builds the solids a change made too (⌿ Split's other part) in the SAME undo step, and refuses a change whose own step failed (opts.own)",
     /function now\(sid, fn, label, rebuild, opts\)/.test(SS) && /const more = Array\.isArray\(got\)/.test(SS) && /\[so\]\.concat\(more\)\.map/.test(SS) && /own\.includes\(w\.id\)/.test(SS) && /\{ own: ids \}/.test(PF));
-  check("a ⌿ Cut step can be edited (Plane - a minus too - and Keep: the side the section showed / the other)", /T === "split" && d\.c != null/.test(SS) && /"c", "keep"\]/.test(SS) && /dz\|c\)\$\/\.test\(k\)/.test(SS));
+  check("a ⌿ Cut step can be edited (Plane - a minus too - and Keep: the side the section showed / the other)", /T === "split" && d\.c != null/.test(SS) && /"c", "keep"[,\]]/.test(SS) && /dz\|c\)\$\/\.test\(k\)/.test(SS));
   check("nothing in server.js", !/ppflex|PPFlex/.test(read("misc/server.js")));
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);
