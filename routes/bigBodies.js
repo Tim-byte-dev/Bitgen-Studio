@@ -7,5 +7,12 @@
 "use strict";
 const PATHS = ["/api/timelines", "/api/timeline", "/api/export", "/api/captions", "/api/tlai", "/api/autoedit"];
 const LIMIT = "64mb";
-function mount(app) { app.use(PATHS, require("express").json({ limit: LIMIT })); }
-module.exports = { mount, PATHS, LIMIT };
+// 3.168.0: OWN  route families with a limit of their own, parsed here too because their routes mount AFTER the global
+//   100 KB parser - 📏 the Sketcher's models (POST /api/pushpull/<name>: solids + sweeps + paths) past 100 KB were refused
+//   ("not saved: the request is too big") before routes/pushPull.js's 33 MB parser ran
+const OWN = [["/api/pushpull", "33mb"]];
+function mount(app) {
+  app.use(PATHS, require("express").json({ limit: LIMIT }));
+  OWN.forEach(([p, l]) => app.use(p, require("express").json({ limit: l })));
+}
+module.exports = { mount, PATHS, LIMIT, OWN };

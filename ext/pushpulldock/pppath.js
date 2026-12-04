@@ -127,7 +127,31 @@
   function stationsOf(so, nodes) {
     const sw = sweepOf(so); if (!sw) return [];
     const f = sw.f, path3 = { nodes: B3().roundCorners(nodes, num(f.round, 0), PE.closed), closed: PE.closed };
-    return B3().sweepStations(path3, sw.ps.px || [1, 0, 0], { twist: num(f.twist, 0), sx: num(f.scaleX, 100) / 100, sy: num(f.scaleY, 100) / 100 });
+    const keys = (f.stations || []).map((q) => ({ t: +q.t, sx: num(q.sx, 100) / 100, sy: num(q.sy, 100) / 100, a: num(q.a, 0) }));
+    return B3().sweepStations(path3, sw.ps.px || [1, 0, 0], { twist: num(f.twist, 0), sx: num(f.scaleX, 100) / 100, sy: num(f.scaleY, 100) / 100, keys });
+  }
+  /** 3.168.0: where the section's planes cross the 3D sweeps' paths -> [{sid, name, t}] (one a plane a solid - the first) */
+  function crossings(planes) {
+    const st = ST(); if (!st || !st.M || !planes || !planes.length) return [];
+    const out = [];
+    S().solids(st.M).forEach((so) => {
+      if (st.V && st.V.only && !st.V.only.has(so.gid)) return;
+      const sw = sweepOf(so); if (!sw) return;
+      const W = frameW(so), sts = stationsOf(so, sw.path.nodes).map((q) => ({ w: W(q.o), t: q.t }));
+      planes.forEach((pl) => {
+        const f = (w) => pl.n[0] * w[0] + pl.n[1] * w[1] + pl.n[2] * w[2] + pl.c;
+        for (let i = 0; i + 1 < sts.length; i++) { const a = f(sts[i].w), b = f(sts[i + 1].w); if ((a > 0) !== (b > 0) && a !== b) { const t = sts[i].t + (sts[i + 1].t - sts[i].t) * (a / (a - b)); if (t > 0.001 && t < 0.999) out.push({ sid: so.id, name: so.name, t: Math.round(t * 1e4) / 1e4 }); return; } }
+      });
+    });
+    return out;
+  }
+  /** ◎ a station added to a solid's sweep at t (one undo step) */
+  function addStation(sid, t) {
+    return S().now(sid, (so) => { const sw = sweepOf(so); if (!sw) return false; const L = (sw.f.stations || []).slice(); if (L.some((q) => Math.abs(q.t - t) < 0.005)) return false; L.push({ t, sx: "100", sy: "100", a: "0" }); L.sort((a, b) => a.t - b.t); sw.f.stations = L; }, "sweep station in", true)
+      .then((ok) => { if (ok) say("◎ a station at " + Math.round(t * 100) + " % along the path - set its size / turn in the solid's panel"); draw(); return ok; });
+  }
+  function setStation(sid, i, k, v) {
+    return S().now(sid, (so) => { const sw = sweepOf(so); if (!sw || !sw.f.stations || !sw.f.stations[i]) return false; if (k === "del") sw.f.stations.splice(i, 1); else sw.f.stations[i][k] = String(v); }, k === "del" ? "sweep station out" : "sweep station", true).then((ok) => { draw(); return ok; });
   }
   function draw(preview) {
     const st = ST(), V = st && st.V; if (!V) return;
@@ -147,6 +171,15 @@
     const pts = (arr, col, size) => { if (!arr.length) return; const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(arr, 3)); g.add(new T.Points(geo, new T.PointsMaterial({ color: col, size, sizeAttenuation: false, depthTest: false }))); };
     if (hl.length) { const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(hl, 3)); g.add(new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0x2680eb, depthTest: false }))); }
     pts(np, acc, 11); pts(sp, 0x2680eb, 13); pts(hp, 0x2680eb, 8);
+    {                                                                  // 3.168.0: ◎ each station's ring (the profile at its size / turn)
+      const sw = sweepOf(so), prof = sw && so.sk[sw.f.sketch] && so.sk[sw.f.sketch].shapeProfiles && so.sk[sw.f.sketch].shapeProfiles[0];
+      if (prof) { const loop = sampleLoop(prof.outer, 10), rl = [];
+        sts.filter((q) => q.key).forEach((q) => { const y = cross(q.n, q.x), c = Math.cos(q.a), sn = Math.sin(q.a);
+          const P = loop.map(([u, v]) => { const X = u * q.s[0] * c - v * q.s[1] * sn, Y = u * q.s[0] * sn + v * q.s[1] * c; return W(add(q.o, add(mul(q.x, X), mul(y, Y)))); });
+          P.forEach((p0, i) => rl.push(...p0, ...P[(i + 1) % P.length])); });
+        if (rl.length) { const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(rl, 3)); const ln = new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0x2680eb, depthTest: false })); ln.userData.station = true; g.add(ln); }
+      }
+    }
     if (preview) {                                                     // the live solid while a node / handle is dragged
       const sw = sweepOf(so), prof = sw && so.sk[sw.f.sketch] && so.sk[sw.f.sketch].shapeProfiles && so.sk[sw.f.sketch].shapeProfiles[0];
       if (prof && sts.length > 1) {
@@ -276,6 +309,21 @@
     const iso = el("button", "ghost" + (PE.iso === so.id ? " on" : ""), "👁 Isolate"); iso.type = "button"; iso.title = "Show only this solid (the ✂ section slider then works on it alone)";
     iso.onclick = () => { PE.sid = so.id; isolate(PE.iso !== so.id); }; r.appendChild(iso);
     b.appendChild(r);
+    if (sw) {                                                          // 3.168.0: ◎ the sweep's stations - size / turn at a place along the path
+      const L = sw.f.stations || [];
+      const h = el("div", "sb"); h.appendChild(el("span", "", "◎ Stations (" + L.length + ")")); h.title = "A station = the profile's size and turn at a place along the path - add one with the ✂ section slider's ◎ (where it cuts the path)"; b.appendChild(h);
+      L.forEach((q, i) => {
+        const rw = el("div", "sb"); rw.dataset.station = i;                  // one line: t · X · Y · ↻ · ✕ (the boxes were wrapping)
+        rw.style.cssText = "display:flex;flex-wrap:nowrap;align-items:center;gap:3px;font-size:11px;white-space:nowrap";
+        const at = el("span", "", Math.round(q.t * 100) + " %"); at.style.cssText = "min-width:30px;opacity:.8"; rw.appendChild(at);
+        const box = (k, label, title, w) => { const x = el("input"); x.type = "number"; x.step = k === "a" ? "15" : "5"; x.value = q[k]; x.title = title; x.dataset.k = k;
+          x.style.cssText = "width:" + (w || 40) + "px;min-width:0;padding:1px 2px;font-size:11px;flex:0 0 auto";
+          x.onchange = () => { const v = parseFloat(x.value); if (!Number.isFinite(v) || (k !== "a" && !(v > 0))) { x.value = q[k]; return; } setStation(so.id, i, k, v); }; rw.appendChild(el("span", "", label)); rw.appendChild(x); };
+        box("sx", "X", "its width - % of the profile"); box("sy", "Y", "its height - % of the profile"); box("a", "↻", "its turn - degrees", 36);
+        const del = el("button", "ghost", "✕"); del.type = "button"; del.style.cssText = "padding:0 4px;margin-left:auto"; del.title = "Take this station out"; del.onclick = () => setStation(so.id, i, "del"); rw.appendChild(del);
+        b.appendChild(rw);
+      });
+    }
   }
-  root.PPPath = Object.assign({}, pure, { state: PE, start, stop, commit, isolate, panel, draw, setNode, delNode, sweepOf });
+  root.PPPath = Object.assign({}, pure, { state: PE, start, stop, commit, isolate, panel, draw, setNode, delNode, sweepOf, crossings, addStation, setStation });
 })(typeof window !== "undefined" ? window : globalThis);

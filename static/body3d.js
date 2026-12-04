@@ -196,7 +196,10 @@
     if (t === "sweep") Object.assign(o, { path: o.path == null ? null : o.path, mode: MODES.includes(o.mode) ? o.mode : "join",
       // 3.166.0: a 3D path's sweep - twist (degrees over the path), the end's size (% of the start, the profile's X / Y),
       // round (the corners of a path of straight lines rounded by this radius - a profile cannot turn a sharp corner)
-      twist: o.twist == null ? "0" : String(o.twist), scaleX: o.scaleX == null ? "100" : String(o.scaleX), scaleY: o.scaleY == null ? "100" : String(o.scaleY), round: o.round == null ? "0" : String(o.round) });
+      twist: o.twist == null ? "0" : String(o.twist), scaleX: o.scaleX == null ? "100" : String(o.scaleX), scaleY: o.scaleY == null ? "100" : String(o.scaleY), round: o.round == null ? "0" : String(o.round),
+      // 3.168.0: ◎ stations - the profile's size (% X / Y) and turn (°) at a place along the path (t 0 … 1), blended in between
+      stations: (Array.isArray(o.stations) ? o.stations : []).filter((q) => q && Number.isFinite(+q.t) && +q.t > 0 && +q.t < 1)
+        .map((q) => ({ t: Math.round(+q.t * 1e6) / 1e6, sx: q.sx == null ? "100" : String(q.sx), sy: q.sy == null ? "100" : String(q.sy), a: q.a == null ? "0" : String(q.a) })).sort((a, b) => a.t - b.t) });
     // 3.139.0 (Tim: "allow user to select edge or face or vertex on a body and extrude that face or edge (will create a new
     // face) or vertex (will create a new edge)"): ref = where it was picked, in the body's own space - a face {p (a point
     // inside it), n (its outward normal)}, an edge {p (its middle), a, b}, a vertex {p}; found again by that point when
@@ -323,21 +326,37 @@
   /** the stations a 3D sweep is lofted through: [{o, x, n, s: [sx, sy], a (radians)}] - the profile centred on the path, its X
       along x0 at the start (turned square to the path), twisted / grown evenly along the length */
   function sweepStations(path3, x0, opt) {
-    const o = Object.assign({ twist: 0, sx: 1, sy: 1, per: 10 }, opt || {});
-    const grows = Math.abs(o.sx - 1) > 1e-9 || Math.abs(o.sy - 1) > 1e-9;
-    const extra = Math.ceil(Math.abs(o.twist) / 12) + (grows ? 6 : 0);
+    const o = Object.assign({ twist: 0, sx: 1, sy: 1, per: 10, keys: [] }, opt || {});
+    const keys = (o.keys || []).filter((k) => k.t > 0 && k.t < 1).sort((a, b) => a.t - b.t);
+    const grows = Math.abs(o.sx - 1) > 1e-9 || Math.abs(o.sy - 1) > 1e-9 || keys.length;
+    const extra = Math.ceil(Math.abs(o.twist) / 12) + (keys.length ? 24 : grows ? 6 : 0);
     const S = samplePath(path3, o.per, Math.max(1, extra));
     if (S.pts.length < 2) return [];
+    // 3.168.0: a point EXACTLY at each ◎ station's t (between the two samples round it) - the pipe passes through its size / turn
+    for (const k of keys) {
+      const i = S.pts.findIndex((q) => q.t >= k.t - 1e-9);
+      if (i <= 0 || Math.abs(S.pts[i].t - k.t) < 1e-6) continue;
+      const A = S.pts[i - 1], B = S.pts[i], u = (k.t - A.t) / (B.t - A.t || 1);
+      S.pts.splice(i, 0, { p: v3.add(A.p, v3.mul(v3.sub(B.p, A.p), u)), d: v3.unit(v3.add(A.d, v3.mul(v3.sub(B.d, A.d), u))), t: k.t, key: true });
+    }
+    S.pts.forEach((q) => { if (keys.some((k) => Math.abs(k.t - q.t) < 1e-6)) q.key = true; });
+    // the size / turn along the path: start (1, 1, 0) → each station → the end (sx, sy, twist), straight between them
+    const marks = [{ t: 0, sx: 1, sy: 1, a: 0 }].concat(keys.map((k) => ({ t: k.t, sx: k.sx, sy: k.sy, a: k.a }))).concat([{ t: 1, sx: o.sx, sy: o.sy, a: o.twist }]);
+    const at = (t) => { let j = 0; while (j + 1 < marks.length - 1 && marks[j + 1].t <= t) j++; const A = marks[j], B = marks[j + 1], u = B.t > A.t ? Math.max(0, Math.min(1, (t - A.t) / (B.t - A.t))) : 0;
+      return { sx: A.sx + (B.sx - A.sx) * u, sy: A.sy + (B.sy - A.sy) * u, a: A.a + (B.a - A.a) * u }; };
     const X = rmf(S.pts, x0 || [1, 0, 0]);
-    return S.pts.slice(0, 80).map((q, i) => ({ o: q.p.map((v) => Math.round(v * 1e6) / 1e6), x: X[i], n: q.d, s: [1 + (o.sx - 1) * q.t, 1 + (o.sy - 1) * q.t], a: (o.twist * Math.PI / 180) * q.t, t: q.t }));
+    return S.pts.slice(0, 96).map((q, i) => { const m = at(q.t); return { o: q.p.map((v) => Math.round(v * 1e6) / 1e6), x: X[i], n: q.d, s: [m.sx, m.sy], a: m.a * Math.PI / 180, t: q.t, key: !!q.key }; });
   }
   /** the stations the profile is ADDED at (the pipe interpolates between them): the start, the end, and one every quarter turn
       of a twist (a turn of more than 180° between two would go the short way round) */
   function sweepKeys(st, twist) {
     const n = st.length; if (n < 2) return [0];
-    const k = Math.max(1, Math.ceil(Math.abs(+twist || 0) / 90)), out = [0];
-    for (let j = 1; j < k; j++) { const t = j / k; let bi = 0; st.forEach((q, i) => { if (Math.abs(q.t - t) < Math.abs(st[bi].t - t)) bi = i; }); if (bi > out[out.length - 1] && bi < n - 1) out.push(bi); }
-    out.push(n - 1); return out;
+    const k = Math.max(1, Math.ceil(Math.abs(+twist || 0) / 90)), want = new Set([0, n - 1]);
+    for (let j = 1; j < k; j++) { const t = j / k; let bi = 0; st.forEach((q, i) => { if (Math.abs(q.t - t) < Math.abs(st[bi].t - t)) bi = i; }); want.add(bi); }
+    // 3.168.0: with ◎ stations the pipe gets the profile at EVERY station - between only a few it blends point by point (a
+    // turn cuts the corners, a size dips), the size / turn blended straight from one station to the next
+    if (st.some((q) => q.key)) st.forEach((q, i) => want.add(i));
+    return [...want].sort((a, b) => a - b);
   }
   /** a profile's pieces scaled (sx, sy) and turned (a) about its centre - the loop at one station (arcs keep 3 points: a slightly
       uneven scale bends them a little, the loft follows) */
@@ -425,7 +444,9 @@
             const sx = val(f.scaleX, values, "end width") / 100, sy = val(f.scaleY, values, "end height") / 100, tw = val(f.twist, values, "twist"), rr = val(f.round, values, "corner radius");
             if (!(sx > 0) || !(sy > 0)) throw bad("the end's size must be more than 0 %");
             const path3 = { nodes: roundCorners(P.shapePath3.nodes, rr, P.shapePath3.closed), closed: !!P.shapePath3.closed };
-            const st = sweepStations(path3, P.px || [1, 0, 0], { twist: tw, sx, sy });
+            const keys = (f.stations || []).map((q, i) => ({ t: q.t, sx: val(q.sx, values, "station " + (i + 1) + " width") / 100, sy: val(q.sy, values, "station " + (i + 1) + " height") / 100, a: val(q.a, values, "station " + (i + 1) + " turn") }));
+            if (keys.some((k) => !(k.sx > 0) || !(k.sy > 0))) throw bad("a station's size must be more than 0 %");
+            const st = sweepStations(path3, P.px || [1, 0, 0], { twist: tw, sx, sy, keys });
             if (st.length < 2) throw bad("its path is too short");
             const cx = s.box ? s.box.w / 2 : 0, cy = s.box ? s.box.h / 2 : 0;
             ops.push({ op: "sweep3", id: f.id, profile: { outer: shiftSegs(pr.outer, -cx, -cy), holes: (pr.holes || []).map((h) => shiftSegs(h, -cx, -cy)) }, path3, stations: st, keys: sweepKeys(st, tw), mode: first ? "new" : f.mode });

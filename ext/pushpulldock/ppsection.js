@@ -242,6 +242,14 @@
     const C = cuts();
     if (!C.length) row.appendChild(el("div", "lb", SEC.axis === "face" ? "pick a face, then ◪" : "no model"));
     C.forEach((k) => row.appendChild(range(k)));
+    // 3.168.0: ◎ a station where the cut crosses a swept solid's path (its size / turn set in the solid's panel)
+    const X = root.PPPath && on ? root.PPPath.crossings(planesFor(C)) : [];
+    if (X.length) {
+      const sb = el("button", "ghost", "◎ Station"); sb.type = "button"; sb.dataset.station = "1";
+      sb.title = "Add a station where this cut crosses " + X.map((x) => x.name + " (" + Math.round(x.t * 100) + " %)").join(", ") + " - then set its size / turn in the solid's panel";
+      sb.onclick = () => { X.reduce((p, x) => p.then(() => root.PPPath.addStation(x.sid, x.t)), Promise.resolve()); };
+      b.appendChild(sb);
+    }
     const ft = el("div", "sm");
     const rb = el("button", "ghost", "↺"); rb.type = "button"; rb.title = "The whole model again (no cut)"; rb.disabled = !on; rb.onclick = reset; ft.appendChild(rb);
     const cb = el("button", "ghost" + (SEC.caps ? " on" : ""), "■"); cb.type = "button"; cb.title = "Fill the cut faces of closed solids (off: see into them)"; cb.onclick = () => { SEC.caps = !SEC.caps; apply(); }; ft.appendChild(cb);

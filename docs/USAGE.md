@@ -11221,6 +11221,22 @@ Pick a solid swept along a 3D path (➰ Sweep): its panel has **✎ Path** and *
 snaps and fills only that solid, so you can slice along a bent pipe without the rest of the model in the way. **👁 … only ✕**
 shows everything again.
 
+### ◎ Stations along a sweep - size and turn at a cut (3.168.0)
+
+A **station** sets a swept solid's profile size and turn at one place along its path; the solid passes through each station,
+blending straight from the start to each station and on to the end (the sweep's own End width / End height / Twist).
+
+- **Add one from the ✂ section slider:** move the cut so it crosses the swept solid - the section panel shows **◎ Station**. Click
+  it: a station goes where the cut crosses the path (one undo step; 👁 Isolate first to work on that solid alone).
+- **Set it in the solid's panel:** under **◎ Stations (n)** each station is one line - where it is along the path (%), **X** its
+  width %, **Y** its height %, **↻** its turn in degrees, and **✕** to take it out. A size must be more than 0 %.
+- **✎ Path** draws each station as a ring on the see-through solid, so you can see where they sit as you move the path's nodes.
+
+Sizes and turns are exact (OpenCascade's pipe), so a turn does not lose volume at the corners.
+
+Also fixed: a 📏 Sketcher model bigger than 100 KB (several solids, sweeps and paths) said **"not saved: the request is too big"** -
+it saves now.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
