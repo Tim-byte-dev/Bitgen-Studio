@@ -207,6 +207,9 @@
       // 3.168.0: ◎ stations - the profile's size (% X / Y) and turn (°) at a place along the path (t 0 … 1), blended in between
       stations: (Array.isArray(o.stations) ? o.stations : []).filter((q) => q && Number.isFinite(+q.t) && +q.t > 0 && +q.t < 1)
         .map((q) => ({ t: Math.round(+q.t * 1e6) / 1e6, sx: q.sx == null ? "100" : String(q.sx), sy: q.sy == null ? "100" : String(q.sy), a: q.a == null ? "0" : String(q.a) })).sort((a, b) => a.t - b.t) });
+    // 3.171.0: ⊚ a PIPE - the profile made here instead of a drawn face: pshape round (⌀ dia) | rect (pw × ph), wall = a hollow
+    // pipe's wall (0 = solid); no sketch needed
+    if (t === "sweep") { if (o.pshape === "round" || o.pshape === "rect") Object.assign(o, { dia: o.dia == null ? "50" : String(o.dia), pw: o.pw == null ? "50" : String(o.pw), ph: o.ph == null ? "50" : String(o.ph), wall: o.wall == null ? "0" : String(o.wall) }); else delete o.pshape; }
     // 3.139.0 (Tim: "allow user to select edge or face or vertex on a body and extrude that face or edge (will create a new
     // face) or vertex (will create a new edge)"): ref = where it was picked, in the body's own space - a face {p (a point
     // inside it), n (its outward normal)}, an edge {p (its middle), a, b}, a vertex {p}; found again by that point when
@@ -415,6 +418,32 @@
     const n = ((body && body.features) || []).length, r = body ? body.roll : null;
     return r == null || !Number.isFinite(+r) ? n : Math.max(1, Math.min(n, Math.round(+r)));
   }
+  /** 3.171.0: 〰 a path of points made smooth - every inner point gets Bézier handles in line with its neighbours (a third of the
+      way to each, as ✎ Path's ● Smooth); the ends stay as they are (a closed path: every point) */
+  function smoothPath(nodes, closed) {
+    const N = nodes.length, r = (v) => v.map((x) => Math.round(x * 1e6) / 1e6);
+    return nodes.map((n, i) => {
+      const pv = closed ? nodes[(i - 1 + N) % N] : nodes[i - 1], nx = closed ? nodes[(i + 1) % N] : nodes[i + 1];
+      if (!pv || !nx) return { p: n.p.slice() };
+      const d = v3.sub(nx.p, pv.p), L = v3.len(d); if (!(L > 1e-9)) return { p: n.p.slice() };
+      const u = v3.mul(d, 1 / L);
+      return { p: n.p.slice(), i: r(v3.sub(n.p, v3.mul(u, v3.len(v3.sub(n.p, pv.p)) / 3))), o: r(v3.add(n.p, v3.mul(u, v3.len(v3.sub(nx.p, n.p)) / 3))) };
+    });
+  }
+  /** 3.171.0: ⊚ a pipe's profile (centred, mm) from its feature - round ⌀ dia / rect pw × ph, a wall = a hole inside */
+  function pipeProfile(f, values) {
+    const wall = val(f.wall, values, "wall");
+    if (wall < 0) throw bad("the wall must be 0 (solid) or more");
+    if (f.pshape === "round") {
+      const r = val(f.dia, values, "diameter") / 2; if (!(r > 0)) throw bad("the diameter must be more than 0");
+      if (wall > 0 && wall >= r) throw bad("the wall is as thick as the pipe is wide - set Wall 0 for a solid rod");
+      return { outer: [{ k: "C", c: [0, 0], r }], holes: wall > 0 ? [[{ k: "C", c: [0, 0], r: r - wall }]] : [] };
+    }
+    const w = val(f.pw, values, "width"), h = val(f.ph, values, "height"); if (!(w > 0) || !(h > 0)) throw bad("the width and height must be more than 0");
+    if (wall > 0 && (2 * wall >= w || 2 * wall >= h)) throw bad("the wall is as thick as the pipe is wide - set Wall 0 for a solid bar");
+    const rect = (a, b) => [[-a / 2, -b / 2], [a / 2, -b / 2], [a / 2, b / 2], [-a / 2, b / 2]].map((p, i, A) => ({ k: "L", a: p, b: A[(i + 1) % 4] }));
+    return { outer: rect(w, h), holes: wall > 0 ? [rect(w - 2 * wall, h - 2 * wall)] : [] };
+  }
   function plan(body, sketchOf, K) {
     const { values, errors: perr } = resolveParams(body.params);
     const errors = Object.keys(perr).map((n) => ({ id: "param:" + n, msg: n + ": " + perr[n] }));
@@ -450,9 +479,10 @@
           });
           ops.push({ op: "loft", id: f.id, sections, ruled: f.ruled, mode: first ? "new" : f.mode }); first = false;
         } else if (f.type === "sweep") {
-          const s = sketchOf(f.sketch); if (!s) throw bad("its profile is gone");
+          const pipe = f.pshape === "round" || f.pshape === "rect";       // 3.171.0: ⊚ a pipe - no drawn profile
+          const s = pipe ? { box: null } : sketchOf(f.sketch); if (!s) throw bad("its profile is gone");
           const P = sketchOf(f.path); if (!P || !((P.shapePath && P.shapePath.length) || (P.shapePath3 && P.shapePath3.nodes && P.shapePath3.nodes.length > 1))) throw bad("its path is gone (a line or a shape layer)");
-          const pr = biggest(s.shapeProfiles ? s.shapeProfiles : profilesOf(K, s)); if (!pr) throw bad("the profile has no closed outline");
+          const pr = pipe ? pipeProfile(f, values) : biggest(s.shapeProfiles ? s.shapeProfiles : profilesOf(K, s)); if (!pr) throw bad("the profile has no closed outline");
           if (P.shapePath3) {                                                 // 3.166.0: a 3D path - the profile lofted through stations along it
             const sx = val(f.scaleX, values, "end width") / 100, sy = val(f.scaleY, values, "end height") / 100, tw = val(f.twist, values, "twist"), rr = val(f.round, values, "corner radius");
             if (!(sx > 0) || !(sy > 0)) throw bad("the end's size must be more than 0 %");
@@ -757,7 +787,7 @@
     const kf = SIZE_K[type], lim = 0.12 * v + 0.06 + tol;                // a sharp edge's point lies 0.29 r (0.5 d) inside: refused
     return cands.filter(({ C, s, t }) => meshDist(m, [0, 1, 2].map((i) => C[i] - (s[i] + t[i]) * v * kf), lim) < lim);
   }
-  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec,
+  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, smoothPath,
     meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, shiftSegs, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;

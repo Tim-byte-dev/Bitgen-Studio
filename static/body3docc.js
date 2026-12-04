@@ -95,7 +95,10 @@
       const c1 = a.o || a.p, c2 = b.i || b.p, L = Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]);
       return off(c1, a.p, b.p) < L * 1e-7 && off(c2, a.p, b.p) < L * 1e-7 ? R.makeLine(a.p, b.p) : R.makeBezierCurve([a.p, c1, c2, b.p]);
     });
-    const keys = op.keys && op.keys.length ? op.keys.map((i) => op.stations[i]) : [op.stations[0]];
+    let keys = op.keys && op.keys.length ? op.keys.map((i) => op.stations[i]) : [op.stations[0]];
+    // 3.171.0: a CLOSED path (a ring) - its last station sits where the first does: the pipe takes the start's profile only (two
+    // sections at one place and it failed - closed sweeps never built before)
+    if (op.path3.closed && keys.length > 1) { const a = keys[0].o, z = keys[keys.length - 1].o; if (Math.hypot(a[0] - z[0], a[1] - z[1], a[2] - z[2]) < 1e-6) keys = keys.slice(0, -1); }
     const pipe = (segs) => {
       const spine = R.assembleWire(edges.map((e) => e.clone ? e.clone() : e)), pb = new oc.BRepOffsetAPI_MakePipeShell(spine.wrapped);
       keys.forEach((st) => { const w = drawLoop(R, B3.placeSegs(segs, st.s[0], st.s[1], st.a)).sketchOnPlane(new R.Plane(st.o, st.x, st.n)).wire; pb.Add(w.wrapped, false, true); });
@@ -563,7 +566,12 @@
     return load().then((R) => {
       const { body, warnings, solidVol } = buildWith(R, job);
       if (!body) throw new Error(warnings.length ? warnings.map((w) => w.msg).join("; ") : "nothing to build");
-      return Object.assign(meshOf(body, job.tol, job.atol, solidVol), { warnings });
+      // 3.171.0: job.maxTris - a mesh past it is made again coarser (the tolerance × 2, the angle × 1.5, up to 4 times) instead
+      // of being refused: a pipe along a smooth path made 40 000 - 80 000 triangles (the swept surface's many knots); the solid
+      // itself (its volume, STEP) is exact either way - only the drawing is coarser (coarse = how many times)
+      let tol = job.tol || 0.05, at = job.atol || 0, m = meshOf(body, tol, at, solidVol), k = 0;
+      while (job.maxTris && m.triangles.length / 3 > job.maxTris && k < 4) { tol *= 2; at = Math.min(0.5, (at > 0 ? at : 0.1) * 1.5); m = meshOf(body, tol, at, solidVol); k++; }
+      return Object.assign(m, { warnings, coarse: k });
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }

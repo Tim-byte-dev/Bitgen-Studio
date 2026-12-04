@@ -11265,6 +11265,21 @@ Pick a solid, then **◇ Pick ▸ ▢ Faces** and click a flat face. **⤳ Sweep
 It goes into the solid's timeline as **⤳ Sweep face n** - ✎ changes it later; it follows the face if earlier steps move it. Faces
 with curved edges or holes work too (a cylinder's top, a plate with a hole).
 
+### ⊚ Pipe along lines - round or rectangular, hollow or solid, cornered or smooth (3.171.0)
+
+Draw the path with the **Line tool** - any way in 3D (up a wall, across, out into the air; its snaps and axis locks work as usual) -
+then pick the lines (**Ctrl+click** each; they must join end to end) and press **⊚ Pipe** in the Solid tools. No profile face is needed:
+- **Shape** - **◯ Round** (**Diameter**) or **▭ Rectangle** (**Width** × **Height**). Typing a size into the Measurements box sets it.
+- **Wall** - a hollow pipe's wall thickness; **0** = solid (a rod / bar).
+- **Smooth path** - a smooth curve through the path's points; off = straight runs with rounded corners (**Round corners** follows the
+  pipe's size until you set it - a pipe cannot turn tighter than about its own width).
+- **Twist / End width / End height** and **Into** (a new solid, or join / cut it into one - a cut = a channel along the path) as for ➰ Sweep.
+A closed chain of lines makes a **ring**. Afterwards **✎** on its timeline step (**⊚ Pipe 1 - ⌀ …**) changes the size / wall, **✎ Path** bends
+it, **◎ stations** (the ✂ section) size / turn it along the way.
+
+Also fixed: a sweep along a **closed** path never built; a very detailed solid (a pipe along a smooth path) was refused for having too many
+triangles - it is now drawn a little coarser instead (the solid itself, its volume and its STEP stay exact).
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

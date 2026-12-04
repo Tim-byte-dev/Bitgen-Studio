@@ -146,6 +146,20 @@
     return { fr, prof, path3: { nodes, closed }, px: [1, 0, 0], faces: [F.id], round: nodes.length > 2 ? Math.ceil((half * 1.5) / 5) * 5 : 0 };   // above half the width: the inside of a bend never folds
   }
 
+  /** 3.171.0: ⊚ a pipe's path from picked lines -> {fr (from its start, local Z = the way it sets off), path3, len (mm), faces: []} | {why} */
+  function pipeFrom(M, lineIds) {
+    const ch = chainOf(M, lineIds);
+    if (!ch) return { why: "⊚ Pipe: Ctrl+click the path's lines - they must join end to end in one chain (draw them with the Line tool, any way in 3D)" };
+    const closed = ch.length > 2 && ch[0] === ch[ch.length - 1], pts = ch.map((i) => M.v[i]);
+    const d0 = sub(pts[1], pts[0]); if (len(d0) < 1e-9) return { why: "⊚ Pipe: the path's first line has no length" };
+    const fr = frameOf(d0, pts[0]);
+    const nodes = (closed ? pts.slice(0, -1) : pts).map((p) => ({ p: toLocal(fr, p).map(r6) }));
+    let L = 0; for (let i = 0; i + 1 < pts.length; i++) L += len(sub(pts[i + 1], pts[i])) * MM;
+    return { fr, path3: { nodes, closed }, len: L, faces: [] };
+  }
+  /** 3.171.0: ⊚ a corner radius that a pipe can turn (1.5 × its half width, in 5 mm steps) */
+  const pipeRound = (d) => { const half = (d.pshape === "rect" ? Math.max(+d.pw || 0, +d.ph || 0) : +d.dia || 0) / 2; return String(Math.max(5, Math.ceil((half * 1.5) / 5) * 5)); };
+
   /* ================================ solids ================================ */
   const solids = (M) => (M && Array.isArray(M.solids) ? M.solids : []);
   const solidOf = (M, id) => solids(M).find((s) => s.id === id) || null;
@@ -206,7 +220,7 @@
     const V = mesh.vertices, T = mesh.triangles;
     WARN.set(so.id, Array.isArray(mesh.warnings) ? mesh.warnings : []);
     MESH.set(so.id, { key: JSON.stringify(so.body), mesh });
-    if (T.length / 3 > 60000) throw new Error("the solid has " + (T.length / 3) + " triangles - 60 000 at most here");
+    if (T.length / 3 > MAXTRI) throw new Error("the solid has " + (T.length / 3) + " triangles - 60 000 at most here (even drawn coarser)");
     M.f = M.f.filter((F) => F.grp !== so.gid); M.e = M.e.filter((E) => E.grp !== so.gid);
     groupRec(M, so);
     const map = new Map(), byPos = new Map(), loc = (i) => [V[3 * i], V[3 * i + 1], V[3 * i + 2]];
@@ -249,6 +263,7 @@
     if (f.type === "extrude") return ICON.extrude + " " + f.name + " - " + fmt(f.dist) + (f.dir === "sym" ? " ⇕" : f.dir === "two" ? " / " + fmt(f.dist2) : "");
     if (f.type === "revolve") return ICON.revolve + " " + f.name + " - " + f.angle + "° round the " + (f.axis === "line" ? "picked line" : f.axis + " edge");
     if (f.type === "loft") return ICON.loft + " " + f.name + " - " + (f.sketches || []).length + " profiles" + (f.ruled ? ", ruled" : "");
+    if (f.type === "sweep" && f.pshape) return "⊚ " + f.name + " - " + (f.pshape === "round" ? "⌀ " + fmt(f.dia) : fmt(f.pw) + " × " + fmt(f.ph)) + (+f.wall ? ", wall " + fmt(f.wall) : "");   // 3.171.0
     if (f.type === "sweep") return ICON.sweep + " " + f.name + " - along its path" + (+f.twist ? ", twist " + f.twist + "°" : "") + ((f.scaleX && +f.scaleX !== 100) || (f.scaleY && +f.scaleY !== 100) ? ", end " + (f.scaleX === f.scaleY ? f.scaleX : f.scaleX + "×" + f.scaleY) + " %" : "");
     const eds = (x) => (x.edges === "picked" ? (x.refs || []).length + " picked edge" + ((x.refs || []).length === 1 ? "" : "s") : x.edges);   // 3.165.0
     if (f.type === "fillet") return ICON.fillet + " " + f.name + " - r " + fmt(f.radius) + " (" + eds(f) + ")";
@@ -276,13 +291,14 @@
     return Number.isFinite(x1 - x0) ? Math.max(1, x1 - x0) : 100;
   }
   const tolOf = (so) => Math.max(0.02, Math.min(10, spanOf(so) / 1000));
+  const MAXTRI = 60000;                                               // 3.171.0: a solid's triangles at most (body3docc draws it coarser first)
   const ATOL = 0.1;                                                   // radians: ~63 sides a full circle (smooth enough flat-shaded)
   function planOf(so) { const sk = so.sk || {}; return B3().plan(so.body, (id) => sk[id] || null); }
   /** -> Promise {mesh, errors, warnings} */
   function buildMesh(so) {
     const pl = planOf(so);
     if (!pl.job.ops.length) return Promise.reject(new Error(pl.errors.map((e) => e.msg).join("; ") || "nothing to build"));
-    pl.job.tol = tolOf(so); pl.job.atol = ATOL;
+    pl.job.tol = tolOf(so); pl.job.atol = ATOL; pl.job.maxTris = MAXTRI;   // 3.171.0: past it the drawing is made coarser, not refused
     return B3().build(pl.job).then((m) => ({ mesh: m, errors: pl.errors, warnings: m.warnings || [] }));
   }
 
@@ -317,20 +333,21 @@
   }
   const meshCached = (so) => { const c = MESH.get(so.id); return c && c.key === JSON.stringify(so.body) ? c.mesh : null; };
   const cacheMesh = (so, mesh) => { MESH.set(so.id, { key: JSON.stringify(so.body), mesh }); };
-  const pure = { movesOf, meshCached, cacheMesh, warnsOf, errText, insertFeat, MM, frameOf, toLocal, toWorld, loopSegs, axesOf, profilesFrom, loftFrom, sweepFrom, chainOf, stepsOf, applySteps, refit, placeMesh, touching, labelOf, nice, spanOf, tolOf, planOf, solids, solidOf, solidByGroup, ICON };
+  const pure = { pipeFrom, pipeRound, movesOf, meshCached, cacheMesh, warnsOf, errText, insertFeat, MM, frameOf, toLocal, toWorld, loopSegs, axesOf, profilesFrom, loftFrom, sweepFrom, chainOf, stepsOf, applySteps, refit, placeMesh, touching, labelOf, nice, spanOf, tolOf, planOf, solids, solidOf, solidByGroup, ICON };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
   /* ================================ the panel (the browser) ================================ */
   const P = () => root.H3PushPull, ST = () => (P() ? P().state : null);
   const $ = (id) => doc.getElementById(id);
-  const TOOLS = [["sx_extrude", "⬆", "Extrude"], ["sx_revolve", "↻", "Revolve"], ["sx_loft", "⧖", "Loft"], ["sx_sweep", "➰", "Sweep"],
+  const TOOLS = [["sx_extrude", "⬆", "Extrude"], ["sx_revolve", "↻", "Revolve"], ["sx_loft", "⧖", "Loft"], ["sx_sweep", "➰", "Sweep"], ["sx_pipe", "⊚", "Pipe"],
     ["sx_fillet", "◜", "Fillet"], ["sx_chamfer", "◺", "Chamfer"], ["sx_shell", "▢", "Shell"], ["sx_combine", "⊕", "Combine"]];
   const HINT = {
     sx_extrude: "🧊 a solid from the picked flat face(s) - a distance, one side / both / two; a new solid or Join / Cut / Intersect into one (Fusion-style, rebuilt when you change it)",
     sx_revolve: "🧊 turn the picked face round its left / right / bottom / top edge or a picked line (Ctrl+click it) - an angle",
     sx_loft: "🧊 a smooth solid through two or more parallel faces (Ctrl+click them - e.g. a square on the ground and a circle above it)",
     sx_sweep: "🧊 the picked face swept along a path - Ctrl+click the path's lines (joined end to end; any way in 3D - up, round corners …); it can twist and grow along it",
+    sx_pipe: "🧊 a pipe along the picked lines (Ctrl+click them - joined end to end, any way in 3D): round ⌀ or a rectangle, hollow (a wall) or solid, the path straight-cornered or smooth - no profile face needed",
     sx_fillet: "🧊 round the picked solid's edges (all / top / bottom / vertical / horizontal)",
     sx_chamfer: "🧊 bevel the picked solid's edges",
     sx_shell: "🧊 hollow the picked solid - a wall thickness, open at the top / bottom or closed",
@@ -377,22 +394,25 @@
     U.sess = sess; U.err = ""; paint(); preview();
     const lb = $("ppVcbL"), m = MAIN[sess.type]; if (lb && m) lb.textContent = m[1];   // typed + Enter = this value
   }
+  /** 3.171.0: the session's sketches - a tool may make them from its values (⊚ Pipe's Smooth path) */
+  const skOf = (s) => (s.skOf ? s.skOf(s.d) : s.sk);
   /** the session's draft applied to a fresh copy of the model (before) -> {M, so} */
   function applyDraft(s, final) {
     const M = fresh(s.before), d = s.d;
     if (s.mode === "new") {
       const f = Object.assign({ id: s.fid || (s.fid = "f" + Date.now().toString(36) + (++kseq).toString(36)) }, s.feat(d));
+      const fname = f.pshape ? "Pipe 1" : null;                       // 3.171.0: ⊚ a pipe is named so
       const into = d.into || "new";
       let so;
       if (into === "new") {
         const sid = M.n++, gid = M.n++;
-        so = { id: sid, gid, name: s.name || (s.name = nameFor(M, "Solid")), col: s.col || null, body: { params: [], features: [B3().normFeature(Object.assign(f, { name: featName(null, f.type) }))] }, sk: JSON.parse(JSON.stringify(s.sk)), fr: JSON.parse(JSON.stringify(s.fr)) };
+        so = { id: sid, gid, name: s.name || (s.name = nameFor(M, "Solid")), col: s.col || null, body: { params: [], features: [B3().normFeature(Object.assign(f, { name: fname || featName(null, f.type) }))] }, sk: JSON.parse(JSON.stringify(skOf(s))), fr: JSON.parse(JSON.stringify(s.fr)) };
         (M.solids = M.solids || []).push(so); groupRec(M, so);
       } else {
         const [mode, sid] = into.split(":"); so = solidOf(M, +sid); if (!so) throw new Error("that solid is gone");
         refit(M, so);
-        const inner = B3().normFeature(Object.assign(f, { name: featName(null, f.type), mode: "new" }));
-        insertFeat(so, B3().normFeature({ type: "combine", id: s.cid || (s.cid = "f" + Date.now().toString(36) + (++kseq).toString(36)), name: featName(so, f.type) + " (" + MODEW[mode] + ")", mode, tool: { params: [], features: [inner], snap: JSON.parse(JSON.stringify(s.sk)) }, steps: stepsOf(s.fr, so.fr) }));
+        const inner = B3().normFeature(Object.assign(f, { name: fname || featName(null, f.type), mode: "new" }));
+        insertFeat(so, B3().normFeature({ type: "combine", id: s.cid || (s.cid = "f" + Date.now().toString(36) + (++kseq).toString(36)), name: (f.pshape ? "Pipe " + (so.body.features.length + 1) : featName(so, f.type)) + " (" + MODEW[mode] + ")", mode, tool: { params: [], features: [inner], snap: JSON.parse(JSON.stringify(skOf(s))) }, steps: stepsOf(s.fr, so.fr) }));
       }
       if (final && !d.keep) {                                         // the profile used up: drawn faces that border nothing else
         const ids = (s.faces || []).filter((id) => { const F = G().face(M, id); return F && G().neighbours(M, F).every((N) => s.faces.includes(N.id)); });
@@ -418,7 +438,7 @@
     }
     return { M, so };
   }
-  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv"];   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
+  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv", "pshape", "dia", "pw", "ph", "wall"];   // 3.171.0: + a ◯ pipe's   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
   const pickKeys = (d) => { const o = {}; KEYS.forEach((k) => { if (d[k] != null) o[k] = d[k]; }); return o; };
   const assign = (f, d) => Object.assign(f, pickKeys(d));
   /** build the draft (debounced) and show it */
@@ -491,6 +511,15 @@
       const F0 = G().face(st.M, r.faces[0]);
       return start({ mode: "new", type: "loft", sk, fr: r.fr, faces: r.faces, col: F0 && /^#/.test(F0.mat || "") ? F0.mat : null, d: { ruled: false, into: "new" },
         feat: (dd) => ({ type: "loft", sketches: ids, zs, ruled: !!dd.ruled, mode: "new" }) });
+    }
+    if (t === "pipe") {                                                 // 3.171.0: ⊚ a pipe along picked lines (no face)
+      const r = pipeFrom(st.M, sel.e); if (r.why) { say(r.why); return; }
+      const kp = kid(), sk0 = { [kp]: { shapePath3: r.path3, px: [1, 0, 0] } }, dia = String(Math.max(5, nice(r.len * 0.04)));
+      const d = { into: "new", p3: true, pshape: "round", dia, pw: dia, ph: dia, wall: "0", smooth: false, twist: "0", scaleX: "100", scaleY: "100" };
+      d.round = r.path3.nodes.length > 2 ? pipeRound(d) : "0";
+      return start({ mode: "new", type: "sweep", pipe: true, sk: sk0, fr: r.fr, faces: [], col: st.color && /^#/.test(st.color) ? st.color : null, d,
+        skOf: (dd) => (dd.smooth ? { [kp]: { shapePath3: { nodes: B3().smoothPath(r.path3.nodes, r.path3.closed), closed: r.path3.closed }, px: [1, 0, 0] } } : sk0),
+        feat: (dd) => ({ type: "sweep", path: kp, mode: "new", pshape: dd.pshape, dia: dd.dia, pw: dd.pw, ph: dd.ph, wall: dd.wall, twist: dd.twist, scaleX: dd.scaleX, scaleY: dd.scaleY, round: dd.round }) });
     }
     if (t === "sweep") {
       const r = sweepFrom(st.M, sel.f, sel.e, st.group); if (r.why) { say(r.why); return; }
@@ -593,10 +622,11 @@
   function paintSess(b, s, st) {
     b.style.display = "block";
     const d = s.d, T = s.type;
-    b.appendChild(el("div", "sh", (ICON[T] || "🧊") + " " + (s.mode === "edit" ? "Change " : "") + (NAMES[T] || T[0].toUpperCase() + T.slice(1)) + (s.mode === "add" || s.mode === "combine" || s.mode === "edit" ? " · " + ((solidOf(st.M, s.sid) || {}).name || "") : "")));
+    const isPipe = T === "sweep" && !!d.pshape;                         // 3.171.0: ⊚ a pipe says so
+    b.appendChild(el("div", "sh", (isPipe ? "⊚" : ICON[T] || "🧊") + " " + (s.mode === "edit" ? "Change " : "") + (isPipe ? "Pipe" : NAMES[T] || T[0].toUpperCase() + T.slice(1)) + (s.mode === "add" || s.mode === "combine" || s.mode === "edit" ? " · " + ((solidOf(st.M, s.sid) || {}).name || "") : "")));
     const row = (label, input, title) => { const r = el("label", "sr"); r.appendChild(el("span", "", label)); r.appendChild(input); if (title) r.title = title; b.appendChild(r); return input; };
     const set = (k, v) => { setD(s, k, v); preview(); };
-    const lenIn = (label, k, title) => { const i = el("input"); i.type = "text"; i.value = fmt(d[k]); i.dataset.k = k; i.onchange = () => { const v = lenVal(i.value); if (v == null || (!/^(dist|dist2|depth|dx|dy|dz|c)$/.test(k) && +v <= 0)) { i.value = fmt(d[k]); return; } if (v !== d[k]) set(k, v); i.value = fmt(v); }; return row(label, i, title || "metres - or 250mm, 30cm, 2ft …"); };
+    const lenIn = (label, k, title) => { const i = el("input"); i.type = "text"; i.value = fmt(d[k]); i.dataset.k = k; i.onchange = () => { const v = lenVal(i.value); if (v == null || (!/^(dist|dist2|depth|dx|dy|dz|c)$/.test(k) && +v <= 0 && !(k === "wall" && +v === 0))) { i.value = fmt(d[k]); return; } if (v !== d[k]) set(k, v); i.value = fmt(v); }; return row(label, i, title || "metres - or 250mm, 30cm, 2ft …"); };
     const numIn = (label, k, title) => { const i = el("input"); i.type = "number"; i.step = "1"; i.value = d[k]; i.dataset.k = k; i.onchange = () => { const v = parseFloat(i.value); if (!Number.isFinite(v) || v === 0) { i.value = d[k]; return; } if (String(v) !== d[k]) set(k, String(v)); }; return row(label, i, title); };
     const selIn = (label, k, opts, title) => { const x = el("select"); x.dataset.k = k; opts.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; x.appendChild(o); }); x.value = d[k]; x.onchange = () => { set(k, x.value); paint(); }; return row(label, x, title); };
     const chkIn = (label, k, title) => { const x = el("input"); x.type = "checkbox"; x.checked = !!d[k]; x.dataset.k = k; x.onchange = () => set(k, x.checked); return row(label, x, title); };
@@ -612,6 +642,12 @@
       selIn("Axis", "axis", ax, "round which edge of the profile (Ctrl+click a line in its plane to turn round that)");
     }
     if (T === "loft") chkIn("Ruled", "ruled", "straight sides between the profiles (off = smooth)");
+    if (T === "sweep" && d.pshape) {                                   // 3.171.0: ⊚ a pipe's own profile
+      selIn("Shape", "pshape", [["round", "◯ Round"], ["rect", "▭ Rectangle"]]);
+      if (d.pshape === "round") lenIn("Diameter", "dia", "the pipe's outside diameter"); else { lenIn("Width", "pw", "across (the path's start: the view's level way)"); lenIn("Height", "ph"); }
+      lenIn("Wall", "wall", "a hollow pipe's wall thickness - 0 = solid (a rod / bar)");
+      if (s.skOf) chkIn("Smooth path", "smooth", "a smooth curve through the path's points (off: straight with rounded corners) - ✎ Path changes it later");
+    }
     if (T === "sweep" && d.p3) {                                       // 3.166.0: a 3D path's sweep
       const n0 = el("input"); n0.type = "number"; n0.step = "15"; n0.value = d.twist; n0.dataset.k = "twist"; n0.onchange = () => { const v = parseFloat(n0.value); if (!Number.isFinite(v)) { n0.value = d.twist; return; } set("twist", String(v)); };
       row("Twist (°)", n0, "the profile turns this much from the start to the end (0 = keeps its way up)");
@@ -647,7 +683,7 @@
       const opts = [["new", "A new solid"]];
       solids(fresh(s.before)).forEach((so) => ["join", "cut", "intersect"].forEach((m) => opts.push([m + ":" + so.id, MODEW[m] + " · " + so.name])));
       selIn("Into", "into", opts, "a new solid, or join / cut / intersect it into a solid that is there (picked by itself when the profile sits on a solid: Join, or Cut when the distance goes into it)");
-      chkIn("Keep the profile", "keep", "leave the drawn face(s) in the model (off: a face that borders nothing else is used up)");
+      if (!s.pipe) chkIn("Keep the profile", "keep", "leave the drawn face(s) in the model (off: a face that borders nothing else is used up)");
     }
     if (s.comb || s.mode === "combine") selIn("Operation", "cmode", [["join", "Join"], ["cut", "Cut"], ["intersect", "Intersect"]]);
     if (s.mode === "combine") {
@@ -677,13 +713,15 @@
     s.d[k] = v;
     if (/^d[xyz]$/.test(k) && s.type === "vmove") s.d.moves = movesOf(ST() && solidOf(ST().M, s.sid), s.d);   // 3.165.0
     if (k === "into") s.intoHand = true;
+    if (k === "round") s.roundHand = true;                              // 3.171.0: ⊚ the corner radius follows the pipe's size until set by hand
+    if (s.d.pshape && /^(pshape|dia|pw|ph)$/.test(k) && !s.roundHand && +s.d.round > 0) s.d.round = pipeRound(s.d);
     if (s.type === "facesweep" && root.PPFlex) root.PPFlex.bendSet(ST() && solidOf(ST().M, s.sid), s.d, k);   // 3.170.0: Bend toward -> bv (the solid's space); an angle with no way = the first way
     if (k === "dist" && s.auto && s.d.into && s.d.into !== "new" && !s.intoHand) s.d.into = (+v < 0 ? "cut:" : "join:") + s.d.into.split(":")[1];
   }
   /** the Measurements box (type a number + Enter, as for Push/Pull) -> the open tool's main value */
   const MAIN = { extrude: ["dist", "Distance"], revolve: ["angle", "Angle"], fillet: ["radius", "Radius"], chamfer: ["dist", "Distance"], shell: ["thick", "Thickness"], pushface: ["dist", "Distance"], offsetface: ["inset", "Inset"], facesweep: ["dist", "Distance"] };
   function vcb(text) {
-    const s = U.sess, m = s && MAIN[s.type]; if (!m) return false;
+    const s = U.sess, m = s && (s.d && s.d.pshape ? (s.d.pshape === "round" ? ["dia", "Diameter"] : ["pw", "Width"]) : MAIN[s.type]); if (!m) return false;   // 3.171.0: ⊚ a typed size
     const v = m[0] === "angle" ? (Number.isFinite(parseFloat(text)) && parseFloat(text) !== 0 ? String(parseFloat(text)) : null) : lenVal(text);
     if (v == null || (m[0] !== "dist" && +v <= 0)) { say("🧊 " + m[1] + ": type a " + (m[0] === "angle" ? "number of degrees" : "length - 0.3, 300mm, 30cm …")); return true; }
     setField(m[0], v); return true;

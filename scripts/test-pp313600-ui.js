@@ -54,7 +54,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const empty = await ev(() => H3PushPull.state.M.f.length + H3PushPull.state.M.v.length);
     if (empty) throw new Error("the new model is not empty (" + empty + ")");
     const tools = await ev(() => [...document.querySelectorAll("#ppTools .ppsolid")].map((x) => x.textContent + (x.title.includes("🧊") ? "" : "?")).join(" ") + " | " + ((document.querySelector("#ppTools .ppsolidsep") || {}).textContent || ""));
-    check("the tool column has a 'Solid' section: ⬆ ↻ ⧖ ➰ ◜ ◺ ▢ ⊕", tools === "⬆ ↻ ⧖ ➰ ◜ ◺ ▢ ⊕ | Solid", tools);
+    check("the tool column has a 'Solid' section: ⬆ ↻ ⧖ ➰ (⊚ from 3.171.0) ◜ ◺ ▢ ⊕", /^⬆ ↻ ⧖ ➰ (?:⊚ )?◜ ◺ ▢ ⊕ \| Solid$/.test(tools), tools);
 
     /* ⬆ Extrude */
     await face([[0, 0, 0], [1, 0, 0], [1, 0.5, 0], [0, 0.5, 0]]);
