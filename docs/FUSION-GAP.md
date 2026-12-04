@@ -74,10 +74,14 @@ a fully flexible part")** - five releases before item 3:
   ✅ (3.172.0) ◎ Shapes along a path: a station may carry its own shape (◯ ⌀ / ▭ w × h) - the profile blends into it by
   the station and keeps it on (every outline on the same rays from its middle, corners kept). Found on the way: a hollow
   blend cut from its outer pipe took minutes (≈ 100 × 100 freeform faces) - it is now sewn from its two skins + ring caps (≈ 2 s).
-- A5. 🟡 **The on-model handles** (rotate ring, edge / corner scale) for face sweeps and stations.
+- A5. ✅ **The on-model handles** (rotate ring, edge / corner scale) for face sweeps and stations.
   ✅ (3.173.0) ⤳ Sweep face: a Distance arrow, a Bend arc handle (±179°, through straight), End width / End height arrows on the
   end's sides and a corner arrow for both - where the engine builds (the face's points read off the solid's mesh when ⤳ Sweep is
-  pressed, kept on the step); a handle under the pointer shows its name and value. ❌ (next, A5b) the same for ◎ stations.
+  pressed, kept on the step); a handle under the pointer shows its name and value.
+  ✅ (3.174.0) ◎ station handles while ✎ Path is on: X / Y edges, the corner (both in proportion), a turn handle - dragged on the
+  station's own plane, a live preview, one undo step. Found on the way: a ⊚ pipe's (or any round profile's) station rings and
+  live preview never drew - a full circle could not be sampled (now two arcs, the pipe's profile made from its size).
+  Flexible parts A1 - A5 done.
 
 **Round I-B - the Design core**
 4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a

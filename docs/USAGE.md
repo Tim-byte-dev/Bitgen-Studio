@@ -11302,6 +11302,17 @@ finer steps); hover one to see its name and value:
 - the **diagonal arrow** - both at once, keeping their proportion.
 ✓ OK keeps it as one step; ✎ on the timeline step brings the handles back.
 
+### ◎ Handles on stations while editing the path (3.174.0)
+
+With **✎ Path** on, each ◎ station's ring has handles - drag them instead of typing in the station's row:
+- the **green dots on the ring's sides** - its **X %** and **Y %** (the ring stretches that way);
+- the **green dot on its corner** - both at once, keeping their proportion;
+- the **violet dot on a dashed line** - its **turn** (↻): drag it round the ring (Shift = 15° steps).
+The solid previews live while you drag; letting go rebuilds it (one undo step each drag). Path nodes win if a node and a station handle
+overlap. On a thin pipe seen from far away the handles sit close together - zoom in on the ring.
+
+Also fixed: a ⊚ pipe's (or any round profile's) station rings and live preview in ✎ Path never drew.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

@@ -124,10 +124,36 @@
 
   /* ---------------- the overlay: the curve, the nodes, the handles, the live preview */
   function frameW(so) { return (q) => S().toWorld(so.fr, q); }
+  /** 3.174.0: the sweep's profile for the rings / the live preview - a ⊚ pipe's made from its size (it has no drawn sketch: its
+      rings never showed), else the drawn one */
+  function profOf(so, f) {
+    let pr = null;
+    if (f && f.pshape) { try { pr = B3().pipeProfile(f, {}); } catch (e) { pr = null; } }
+    else { const sk = f && so.sk[f.sketch]; pr = sk && sk.shapeProfiles ? sk.shapeProfiles[0] : null; }
+    // a full circle ("C") as two arcs - sampleLoop draws arcs; a round profile (a pipe, a drawn circle) threw here before
+    return pr ? { outer: B3().placeSegs(pr.outer || [], 1, 1, 0), holes: (pr.holes || []).map((h) => B3().placeSegs(h, 1, 1, 0)) } : null;
+  }
+  /** 3.174.0: ◎ the stations' handles (solid space): [{i, kind x | y | xy | a, p, o, xr, yr, n, hx, hy, s0, s1, a}] - X / Y edges of its
+      ring, the corner (both), a turn handle at −45° beyond the ring */
+  function stHandles(so) {
+    const sw = sweepOf(so); if (!sw || !(sw.f.stations || []).length) return [];
+    const sts = stationsOf(so, PE.nodes), [w, h] = profSize(so, sw.f), out = [];
+    sw.f.stations.forEach((q0, i) => {
+      const q = sts.find((x) => x.key && Math.abs(x.t - q0.t) < 1e-6); if (!q) return;
+      const y = cross(q.n, q.x), c = Math.cos(q.a), sn = Math.sin(q.a), xr = add(mul(q.x, c), mul(y, sn)), yr = add(mul(q.x, -sn), mul(y, c));
+      const hx = (q0.shape === "round" ? num(q0.sd, w) : q0.shape === "rect" ? num(q0.sw, w) : w) / 2, hy = (q0.shape === "round" ? num(q0.sd, h) : q0.shape === "rect" ? num(q0.sh, h) : h) / 2;
+      const ex = mul(xr, hx * q.s[0]), ey = mul(yr, hy * q.s[1]), R = 1.3 * Math.max(hx * q.s[0], hy * q.s[1]);
+      const base = { i, o: q.o, xr, yr, n: q.n, x: q.x, y, hx, hy, s0: q.s[0], s1: q.s[1], a: q.a };
+      out.push(Object.assign({ kind: "x", p: add(q.o, ex) }, base), Object.assign({ kind: "y", p: add(q.o, ey) }, base), Object.assign({ kind: "xy", p: add(q.o, add(ex, ey)) }, base),
+        Object.assign({ kind: "a", p: add(q.o, mul(sub(xr, yr), R / Math.SQRT2)) }, base));
+    });
+    return out;
+  }
   function stationsOf(so, nodes) {
     const sw = sweepOf(so); if (!sw) return [];
     const f = sw.f, path3 = { nodes: B3().roundCorners(nodes, num(f.round, 0), PE.closed), closed: PE.closed };
-    const keys = (f.stations || []).map((q) => ({ t: +q.t, sx: num(q.sx, 100) / 100, sy: num(q.sy, 100) / 100, a: num(q.a, 0) }));
+    const keys = (f.stations || []).map((q0, i) => { const q = PE.stOv && PE.stOv.i === i ? Object.assign({}, q0, PE.stOv) : q0;   // 3.174.0: a station handle being dragged
+      return { t: +q.t, sx: num(q.sx, 100) / 100, sy: num(q.sy, 100) / 100, a: num(q.a, 0) }; });
     return B3().sweepStations(path3, sw.ps.px || [1, 0, 0], { twist: num(f.twist, 0), sx: num(f.scaleX, 100) / 100, sy: num(f.scaleY, 100) / 100, keys });
   }
   /** 3.168.0: where the section's planes cross the 3D sweeps' paths -> [{sid, name, t}] (one a plane a solid - the first) */
@@ -161,6 +187,7 @@
   function setStation(sid, i, k, v) {
     return S().now(sid, (so) => { const sw = sweepOf(so); if (!sw || !sw.f.stations || !sw.f.stations[i]) return false; const q = sw.f.stations[i];
       if (k === "del") sw.f.stations.splice(i, 1);
+      else if (k && typeof k === "object") Object.keys(k).forEach((kk) => { q[kk] = String(k[kk]); });   // 3.174.0: a handle's values in one step
       else if (k === "shape") {                                         // 3.172.0: its own shape (from here on) / the same again
         if (v !== "round" && v !== "rect") { delete q.shape; delete q.sd; delete q.sw; delete q.sh; }
         else { const [w, h] = profSize(so, sw.f); q.shape = v; q.sd = q.sd || String(Math.min(w, h)); q.sw = q.sw || String(w); q.sh = q.sh || String(h); }
@@ -185,7 +212,7 @@
     if (hl.length) { const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(hl, 3)); g.add(new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0x2680eb, depthTest: false }))); }
     pts(np, acc, 11); pts(sp, 0x2680eb, 13); pts(hp, 0x2680eb, 8);
     {                                                                  // 3.168.0: ◎ each station's ring (the profile at its size / turn)
-      const sw = sweepOf(so), prof = sw && so.sk[sw.f.sketch] && so.sk[sw.f.sketch].shapeProfiles && so.sk[sw.f.sketch].shapeProfiles[0];
+      const sw = sweepOf(so), prof = sw && profOf(so, sw.f);
       if (prof) { const loop = sampleLoop(prof.outer, 10), rl = [];
         sts.filter((q) => q.key).forEach((q) => { const y = cross(q.n, q.x), c = Math.cos(q.a), sn = Math.sin(q.a);
           const P = loop.map(([u, v]) => { const X = u * q.s[0] * c - v * q.s[1] * sn, Y = u * q.s[0] * sn + v * q.s[1] * c; return W(add(q.o, add(mul(q.x, X), mul(y, Y)))); });
@@ -193,8 +220,14 @@
         if (rl.length) { const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(rl, 3)); const ln = new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0x2680eb, depthTest: false })); ln.userData.station = true; g.add(ln); }
       }
     }
+    {                                                                  // 3.174.0: ◎ the stations' handles - green: size (X / Y / both), violet: turn
+      const H = stHandles(so), sz = [], tn = [], gl = [];
+      H.forEach((hd) => { (hd.kind === "a" ? tn : sz).push(...W(hd.p)); if (hd.kind === "a") gl.push(...W(hd.o), ...W(hd.p)); });
+      pts(sz, 0x22c55e, 10); pts(tn, 0xa855f7, 12);
+      if (gl.length) { const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(gl, 3)); const ln = new T.LineSegments(geo, new T.LineDashedMaterial({ color: 0xa855f7, depthTest: false, dashSize: 0.01, gapSize: 0.01 })); ln.computeLineDistances(); ln.userData.stHandle = true; g.add(ln); }
+    }
     if (preview) {                                                     // the live solid while a node / handle is dragged
-      const sw = sweepOf(so), prof = sw && so.sk[sw.f.sketch] && so.sk[sw.f.sketch].shapeProfiles && so.sk[sw.f.sketch].shapeProfiles[0];
+      const sw = sweepOf(so), prof = sw && profOf(so, sw.f);
       if (prof && sts.length > 1) {
         const loop = sampleLoop(prof.outer, 10), tris = ringMesh(sts, loop), wpos = [];
         for (let i = 0; i < tris.length; i += 3) wpos.push(...W([tris[i], tris[i + 1], tris[i + 2]]));
@@ -266,8 +299,30 @@
     return add(r.o, mul(r.d, dot(n, sub(w0, r.o)) / den));
   }
   const onCanvas = (ev) => { const st = ST(); return PE.on && st && st.V && ev.target === st.V.canvas; };
+  /** 3.174.0: a station handle under the pointer (9 px) */
+  function hitStation(ev) {
+    const st = ST(), V = st.V, so = solid(); if (!so) return null;
+    const W = frameW(so), r = V.canvas.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top; let best = null;
+    stHandles(so).forEach((hd) => { const q = V.screen(W(hd.p)); if (q[2] > 1) return; const d = Math.hypot(q[0] - mx, q[1] - my); if (d < 9 && (!best || d < best.d)) best = Object.assign({ d }, hd); });
+    return best;
+  }
+  /** 3.174.0: a station handle dragged to the pointer - the hit on the station's own plane -> its X / Y % or turn */
+  function stDragTo(ev) {
+    const D = PE.sdrag, so = solid(), V = ST().V; if (!D || !so) return;
+    const r = V.ray(ev), a = toLocalW(so.fr, r.o), b = toLocalW(so.fr, add(r.o, r.d)), d = sub(b, a), den = dot(d, D.n); if (Math.abs(den) < 1e-12) return;
+    const t = dot(sub(D.o, a), D.n) / den, v = sub(add(a, mul(d, t)), D.o), fine = ev.shiftKey, rnd = (x, st) => Math.round(x / st) * st, ov = { i: D.i };
+    if (D.kind === "x") ov.sx = Math.max(1, rnd((dot(v, D.xr) / D.hx) * 100, fine ? 0.1 : 1));
+    else if (D.kind === "y") ov.sy = Math.max(1, rnd((dot(v, D.yr) / D.hy) * 100, fine ? 0.1 : 1));
+    else if (D.kind === "xy") { const e = add(mul(D.xr, D.hx * D.s0), mul(D.yr, D.hy * D.s1)), k = dot(v, e) / dot(e, e); ov.sx = Math.max(1, rnd(D.s0 * k * 100, fine ? 0.1 : 1)); ov.sy = Math.max(1, rnd(D.s1 * k * 100, fine ? 0.1 : 1)); }
+    else { const ang = (Math.atan2(dot(v, D.y), dot(v, D.x)) + Math.PI / 4) * 180 / Math.PI; let deg = rnd(((ang + 540) % 360) - 180, fine ? 15 : 1); if (Object.is(deg, -0)) deg = 0; ov.a = deg; }
+    PE.stOv = ov; D.moved = true;
+    say("◎ station " + (D.i + 1) + ": " + (ov.a != null ? "turn " + ov.a + "°" : [ov.sx != null ? "X " + ov.sx + " %" : "", ov.sy != null ? "Y " + ov.sy + " %" : ""].filter(Boolean).join(" · ")));
+    if (!PE.raf) PE.raf = root.requestAnimationFrame(() => { PE.raf = 0; draw(true); });
+  }
   root.addEventListener("pointerdown", (ev) => {
     if (!onCanvas(ev) || ev.button !== 0) return;
+    const hs = hitPoint(ev) ? null : hitStation(ev);                     // 3.174.0: a station's handle (nodes win)
+    if (hs) { ev.preventDefault(); ev.stopImmediatePropagation(); PE.sdrag = Object.assign({ moved: false }, hs); PE.stOv = null; return; }
     const h = hitPoint(ev); if (!h) return;                             // not on a node / handle: the Sketcher (orbit, select …) as usual
     ev.preventDefault(); ev.stopImmediatePropagation();
     const so = solid(), W = frameW(so), n = PE.nodes[h.i];
@@ -275,6 +330,7 @@
     bar(); draw();
   }, true);
   root.addEventListener("pointermove", (ev) => {
+    if (PE.sdrag) { ev.stopImmediatePropagation(); stDragTo(ev); return; }   // 3.174.0
     if (!PE.drag) return; ev.stopImmediatePropagation();
     const so = solid(); if (!so) return;
     const w = planeHit(ev, PE.drag.w0); if (!w) return;
@@ -289,6 +345,13 @@
     if (!PE.raf) PE.raf = root.requestAnimationFrame(() => { PE.raf = 0; draw(true); });
   }, true);
   root.addEventListener("pointerup", (ev) => {
+    if (PE.sdrag) {                                                      // 3.174.0: the station's new values - one undo step
+      ev.stopImmediatePropagation(); const D = PE.sdrag, ov = PE.stOv; PE.sdrag = null;
+      if (!D.moved || !ov) { PE.stOv = null; draw(); return; }
+      const vals = Object.assign({}, ov); delete vals.i;
+      setStation(PE.sid, D.i, vals).then(() => { PE.stOv = null; draw(); });
+      return;
+    }
     if (!PE.drag) return; ev.stopImmediatePropagation();
     const moved = PE.drag.moved; PE.drag = null;
     if (moved) commit("path edit"); else draw();
@@ -338,7 +401,7 @@
         const r2 = el("div", "sb"); r2.dataset.stationShape = i; r2.style.cssText = "display:flex;flex-wrap:nowrap;align-items:center;gap:3px;font-size:11px;white-space:nowrap;padding-left:22px";
         const sh = el("select"); sh.dataset.k = "shape"; sh.title = "Its shape: the same, or the profile blends into a circle / rectangle by this station and keeps it from here on";
         sh.style.cssText = "font-size:11px;padding:0 2px;width:84px;flex:0 0 84px";
-        [["", "Shape: same"], ["round", "◯ Round"], ["rect", "▭ Rect"]].forEach(([vv, tt]) => { const o = el("option", "", tt); o.value = vv; sh.appendChild(o); });
+        [["", "Same"], ["round", "◯ Round"], ["rect", "▭ Rect"]].forEach(([vv, tt]) => { const o = el("option", "", tt); o.value = vv; sh.appendChild(o); });
         sh.value = q.shape || ""; sh.onchange = () => setStation(so.id, i, "shape", sh.value); r2.appendChild(sh);
         const mm = (k, label, title) => { const x = el("input"); x.type = "number"; x.step = "5"; x.min = "0.1"; x.value = q[k]; x.title = title; x.dataset.k = k;
           x.style.cssText = "width:46px;min-width:0;padding:1px 2px;font-size:11px;flex:0 0 auto";
@@ -349,5 +412,5 @@
       });
     }
   }
-  root.PPPath = Object.assign({}, pure, { profSize, state: PE, start, stop, commit, isolate, panel, draw, setNode, delNode, sweepOf, crossings, addStation, setStation });
+  root.PPPath = Object.assign({}, pure, { profSize, profOf, stHandles, state: PE, start, stop, commit, isolate, panel, draw, setNode, delNode, sweepOf, crossings, addStation, setStation });
 })(typeof window !== "undefined" ? window : globalThis);
