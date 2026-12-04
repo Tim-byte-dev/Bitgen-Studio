@@ -250,6 +250,7 @@
       sb.onclick = () => { X.reduce((p, x) => p.then(() => root.PPPath.addStation(x.sid, x.t)), Promise.resolve()); };
       b.appendChild(sb);
     }
+    if (root.PPFlex && on) root.PPFlex.sectionButtons(b, planesFor(C));   // 3.169.0: ⌿ Keep / ⌿ Split - the cut made real (ppflex.js)
     const ft = el("div", "sm");
     const rb = el("button", "ghost", "↺"); rb.type = "button"; rb.title = "The whole model again (no cut)"; rb.disabled = !on; rb.onclick = reset; ft.appendChild(rb);
     const cb = el("button", "ghost" + (SEC.caps ? " on" : ""), "■"); cb.type = "button"; cb.title = "Fill the cut faces of closed solids (off: see into them)"; cb.onclick = () => { SEC.caps = !SEC.caps; apply(); }; ft.appendChild(cb);

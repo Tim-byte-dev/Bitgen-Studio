@@ -375,6 +375,7 @@
     hole: "the hole could not be drilled there - is the point on the body?",
     pattern: "the copies could not be made - do they leave the body?", mirror: "the mirror could not be made",
     combine: "the two bodies could not be combined - do they touch or overlap?", split: "the body could not be split there",
+    splitnone: "nothing of the solid is on the side kept - the cut is past it", splitall: "the cut does not cross the solid - nothing was taken off",
     pushface: "the face could not be pushed that far", offsetface: "the face could not be offset that much", vmove: "the corners could not be moved there",
     dimface: "the faces could not be moved to that distance", wrap: "the pattern could not be wrapped round the body",
   };
@@ -382,6 +383,14 @@
     const raw = String((e && e.message) || (typeof e === "string" ? e : "") || "");
     if (raw && !/^\[object |^\d+$|^undefined$|WebAssembly|RuntimeError|unreachable|memory access/i.test(raw)) return raw;
     return WHYNOT[kind] || "OpenCascade could not do this step - try other values";
+  }
+  /** 3.169.0: the half space n · q + c ≥ 0 as a big box (z ≥ 0 turned so +Z = n, moved onto the plane) - a ⌿ cut of any slant */
+  function halfSpace(R, n0, c0) {
+    const B = 1e5, l = Math.hypot(n0[0], n0[1], n0[2]), n = n0.map((x) => x / l), c = c0 / l;
+    let h = R.makeBox([-B, -B, 0], [B, B, B]);
+    const ax = [-n[1], n[0], 0], s = Math.hypot(ax[0], ax[1]), a = (Math.atan2(s, n[2]) * 180) / Math.PI;
+    if (s > 1e-12) h = h.rotate(a, [0, 0, 0], ax); else if (n[2] < 0) h = h.rotate(180, [0, 0, 0], [1, 0, 0]);
+    return h.translate(n.map((x) => -c * x));
   }
   function buildWith(R, job) {
     let body = null; const warnings = [], extras = [], tools = {};   // 3.148.0: tools[feature id] = {t (its material, the body's space), mode} - what a Pattern / Mirror repeats   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
@@ -445,6 +454,13 @@
           if (!out || Math.abs(R.measureVolume(out) - v0) <= Math.abs(v0) * 1e-9) throw new Error("no " + (op.edges === "all" ? "" : op.edges + " ") + "edges were " + (op.op === "fillet" ? "rounded" : "bevelled") + " - pick other edges");
           body = out;
         }
+        else if (op.op === "split" && op.plane === "any") {         // 3.169.0: any slant - the half space n · q + c ≥ 0 (or ≤ 0)
+          const v0 = R.measureVolume(body), out = body.intersect(halfSpace(R, op.keep === "neg" ? op.n.map((x) => -x) : op.n, op.keep === "neg" ? -op.c : op.c));
+          const v1 = out ? R.measureVolume(out) : 0;
+          if (!(v1 > Math.abs(v0) * 1e-9)) throw new Error(WHYNOT.splitnone);
+          if (Math.abs(v1 - v0) <= Math.abs(v0) * 1e-9) throw new Error(WHYNOT.splitall);
+          body = out;
+        }
         else if (op.op === "split") {
           const B = 1e5, o = op.offset, pos = op.keep !== "neg";
           const box = op.plane === "XY" ? R.makeBox(pos ? [-B, -B, o] : [-B, -B, -B], pos ? [B, B, B] : [B, B, o])
@@ -480,7 +496,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces };
+  const Body3DOCC = { load, build, step, buildWith, halfSpace, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -13,6 +13,7 @@
  *   fillet   {radius, edges: all | top | bottom | vertical | horizontal}
  *   chamfer  {dist, edges}
  *   split    {plane: XY | XZ | YZ, offset, keep: pos | neg}       (Split Body: the other half becomes a new body layer)
+ *            {plane: "any", n [x, y, z], c, keep}                  (3.169.0: any slant - n · q + c ≥ 0 = pos; the Sketcher's ⌿ cut)
  *   shell    {thick, face: top | bottom | none}                    (hollow it - the open face)
  *   each with {id, name, off (suppressed)}.
  * Model space: the sketch's origin = (0, 0, 0), X right, Y up (the picture's y turned over), Z toward you; units = the
@@ -187,7 +188,13 @@
     const refsOf = (o) => (o.edges === "picked" && Array.isArray(o.refs) ? o.refs.filter((r) => r && Array.isArray(r.p)).map((r) => Object.assign({ p: r.p.map((x) => +x || 0) }, Array.isArray(r.n1) && Array.isArray(r.n2) ? { n1: r.n1.map((x) => +x || 0), n2: r.n2.map((x) => +x || 0) } : {})) : undefined);
     if (t === "fillet") { Object.assign(o, { radius: o.radius == null ? "2" : String(o.radius), edges: edgesOf(o) }); if (o.edges === "picked") o.refs = refsOf(o); else delete o.refs; }
     if (t === "chamfer") { Object.assign(o, { dist: o.dist == null ? "2" : String(o.dist), edges: edgesOf(o) }); if (o.edges === "picked") o.refs = refsOf(o); else delete o.refs; }
-    if (t === "split") Object.assign(o, { plane: ["XY", "XZ", "YZ"].includes(o.plane) ? o.plane : "XY", offset: o.offset == null ? "0" : String(o.offset), keep: o.keep === "neg" ? "neg" : "pos" });
+    if (t === "split") {
+      // 3.169.0: ⌿ plane "any" = a plane of any slant in the solid's own space: n (its normal) · q + c ≥ 0 is the "pos" side (the
+      // Sketcher's ✂ section cut made real)
+      const n = Array.isArray(o.n) && o.n.length === 3 && o.n.every((x) => Number.isFinite(+x)) ? o.n.map(Number) : null, nl = n ? Math.hypot(n[0], n[1], n[2]) : 0;
+      Object.assign(o, { plane: nl > 1e-9 && o.plane === "any" ? "any" : ["XY", "XZ", "YZ"].includes(o.plane) ? o.plane : "XY", offset: o.offset == null ? "0" : String(o.offset), keep: o.keep === "neg" ? "neg" : "pos" });
+      if (o.plane === "any") { o.n = n.map((x) => Math.round((x / nl) * 1e9) / 1e9); o.c = o.c == null ? "0" : String(o.c); } else { delete o.n; delete o.c; }
+    }
     if (t === "shell") Object.assign(o, { thick: o.thick == null ? "2" : String(o.thick), face: ["top", "bottom", "none"].includes(o.face) ? o.face : "top" });
     // 3.131.0: COMBINE (Fusion's Combine) - another body of the 3D layer (a copy: its params / features / snap) joined / cut /
     // intersected; steps = the move from its place into this body's own space ([["t", [x, y, z]] | ["r", "x"|"y"|"z", deg]])
@@ -459,7 +466,7 @@
           if (first) throw bad("make a body first (Extrude or Revolve)");
           if (f.type === "fillet") { const r = val(f.radius, values, "radius"); if (r <= 0) throw bad("the radius must be more than 0"); ops.push({ op: "fillet", id: f.id, radius: r, edges: f.edges, refs: f.refs }); }
           if (f.type === "chamfer") { const d = val(f.dist, values, "distance"); if (d <= 0) throw bad("the distance must be more than 0"); ops.push({ op: "chamfer", id: f.id, dist: d, edges: f.edges, refs: f.refs }); }
-          if (f.type === "split") ops.push({ op: "split", id: f.id, plane: f.plane, offset: val(f.offset, values, "offset"), keep: f.keep });
+          if (f.type === "split") ops.push(f.plane === "any" ? { op: "split", id: f.id, plane: "any", n: f.n, c: val(f.c, values, "plane offset"), keep: f.keep } : { op: "split", id: f.id, plane: f.plane, offset: val(f.offset, values, "offset"), keep: f.keep });
           if (f.type === "shell") { const t = val(f.thick, values, "thickness"); if (t <= 0) throw bad("the thickness must be more than 0"); ops.push({ op: "shell", id: f.id, thick: t, face: f.face }); }
           if (f.type === "pattern") {                                       // 3.148.0: the copies as moves / turns (the first stays)
             const n = Math.round(val(f.count, values, "count")), n2 = f.kind === "rect" ? Math.round(val(f.count2, values, "second count")) : 1;
@@ -683,6 +690,7 @@
     const t0 = Date.now();
     return (eng ? Promise.resolve(eng) : engine()).then((e0) => { let e = e0;
       if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "sweep3", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "wrap", "hole", "dimface"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
+      if (e === "blender" && (job.ops || []).some((o) => o.op === "split" && o.plane === "any")) e = "occ";   // 3.169.0: a ⌿ cut of any slant - OpenCascade
       if (e === "blender") {
         return fetch("/api/body3d/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job) })
           .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "Blender: " + r.status); return j; }))

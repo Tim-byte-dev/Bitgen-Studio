@@ -417,7 +417,7 @@
     }
     return { M, so };
   }
-  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round"];   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
+  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep"];   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
   const pickKeys = (d) => { const o = {}; KEYS.forEach((k) => { if (d[k] != null) o[k] = d[k]; }); return o; };
   const assign = (f, d) => Object.assign(f, pickKeys(d));
   /** build the draft (debounced) and show it */
@@ -522,15 +522,21 @@
     start({ mode: "edit", type: base.type === "combine" ? "combine" : base.type, sid, fid, d, axes: skx && skx.shapeAxes ? Object.keys(skx.shapeAxes) : null, comb: f.type === "combine" });
   }
   /** a change made at once (👁 / ✕ / colour / name) - rebuilt if the features changed - one undo step */
-  function now(sid, fn, label, rebuild) {
+  function now(sid, fn, label, rebuild, opts) {
     const st = ST(), before = snap(), M = fresh(before), so = solidOf(M, sid); if (!so) return Promise.resolve(false);
     refit(M, so);
-    if (fn(so, M) === false) return Promise.resolve(false);
+    const got = fn(so, M); if (got === false) return Promise.resolve(false);
+    const more = Array.isArray(got) ? got.filter((x) => x && x !== so) : [];   // 3.169.0: solids the change made too (⌿ keep both sides) - built in the same step
     const done = () => { st.M = M; U.err = ""; P().commit(label, before); selectSolid(solidOf(M, sid) || so); paint(); return true; };
     if (!rebuild) { M.f.forEach((F) => { if (F.grp === so.gid) F.mat = so.col || null; }); groupRec(M, so); return Promise.resolve(done()); }
     U.busy = true; paint();
     // 3.163.0: a change that cannot be built is not made (the model stays as it was) - and says why
-    return buildMesh(so).then((r) => { placeMesh(M, so, r.mesh); return done(); }).catch((e) => { U.err = errText(e, label); say("🧊 not changed - " + U.err); return false; }).finally(() => { U.busy = false; paint(); });
+    // 3.169.0: opts.own = [feature ids] - one of THOSE steps failing (a warning, the rest built) = not made either
+    const own = opts && Array.isArray(opts.own) ? opts.own : null;
+    return Promise.all([so].concat(more).map((x) => buildMesh(x).then((r) => {
+      const bad = own && r.warnings.find((w) => own.includes(w.id)); if (bad) throw new Error(bad.msg);
+      return [x, r];
+    }))).then((L) => { L.forEach(([x, r]) => placeMesh(M, x, r.mesh)); return done(); }).catch((e) => { U.err = errText(e, label); say("🧊 not changed - " + U.err); return false; }).finally(() => { U.busy = false; paint(); });
   }
   function stepOut(so) {
     const B = B3(); if (!root.Body3DOCC || !root.Body3DOCC.step) { say("⤓ STEP needs OpenCascade (static/body3docc.js)"); return; }
@@ -572,6 +578,7 @@
     }
     try { if (root.PPBrep) root.PPBrep.panel(b, so); } catch (e) { console.warn("Sketcher picks:", e); }   // 3.165.0: ◇ pick faces / edges / corners
     try { if (root.PPPath) root.PPPath.panel(b, so); } catch (e) { console.warn("Sketcher path:", e); }   // 3.167.0: ✎ Path / 👁 Isolate
+    try { if (root.PPFlex) root.PPFlex.panel(b, so); } catch (e) { console.warn("Sketcher flex:", e); }   // 3.169.0: ⇔ Make flexible
     const bb = el("div", "sb");
     const ab = (txt, title, fn) => { const x = el("button", "ghost", txt); x.type = "button"; x.title = title; x.onclick = fn; bb.appendChild(x); };
     ab("◜ Fillet", HINT.sx_fillet, () => run("sx_fillet")); ab("◺ Chamfer", HINT.sx_chamfer, () => run("sx_chamfer")); ab("▢ Shell", HINT.sx_shell, () => run("sx_shell"));
@@ -588,7 +595,7 @@
     b.appendChild(el("div", "sh", (ICON[T] || "🧊") + " " + (s.mode === "edit" ? "Change " : "") + (T[0].toUpperCase() + T.slice(1)) + (s.mode === "add" || s.mode === "combine" || s.mode === "edit" ? " · " + ((solidOf(st.M, s.sid) || {}).name || "") : "")));
     const row = (label, input, title) => { const r = el("label", "sr"); r.appendChild(el("span", "", label)); r.appendChild(input); if (title) r.title = title; b.appendChild(r); return input; };
     const set = (k, v) => { setD(s, k, v); preview(); };
-    const lenIn = (label, k, title) => { const i = el("input"); i.type = "text"; i.value = fmt(d[k]); i.dataset.k = k; i.onchange = () => { const v = lenVal(i.value); if (v == null || (!/^(dist|dist2|depth|dx|dy|dz)$/.test(k) && +v <= 0)) { i.value = fmt(d[k]); return; } if (v !== d[k]) set(k, v); i.value = fmt(v); }; return row(label, i, title || "metres - or 250mm, 30cm, 2ft …"); };
+    const lenIn = (label, k, title) => { const i = el("input"); i.type = "text"; i.value = fmt(d[k]); i.dataset.k = k; i.onchange = () => { const v = lenVal(i.value); if (v == null || (!/^(dist|dist2|depth|dx|dy|dz|c)$/.test(k) && +v <= 0)) { i.value = fmt(d[k]); return; } if (v !== d[k]) set(k, v); i.value = fmt(v); }; return row(label, i, title || "metres - or 250mm, 30cm, 2ft …"); };
     const numIn = (label, k, title) => { const i = el("input"); i.type = "number"; i.step = "1"; i.value = d[k]; i.dataset.k = k; i.onchange = () => { const v = parseFloat(i.value); if (!Number.isFinite(v) || v === 0) { i.value = d[k]; return; } if (String(v) !== d[k]) set(k, String(v)); }; return row(label, i, title); };
     const selIn = (label, k, opts, title) => { const x = el("select"); x.dataset.k = k; opts.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; x.appendChild(o); }); x.value = d[k]; x.onchange = () => { set(k, x.value); paint(); }; return row(label, x, title); };
     const chkIn = (label, k, title) => { const x = el("input"); x.type = "checkbox"; x.checked = !!d[k]; x.dataset.k = k; x.onchange = () => set(k, x.checked); return row(label, x, title); };
@@ -619,6 +626,10 @@
     if (T === "pushface") lenIn("Distance", "dist", "out of the face (a minus = into it, a pocket) - metres, or 250mm, 30cm …");
     if (T === "offsetface") { lenIn("Inset", "inset", "how far the new outline sits inside the face's edge"); lenIn("Depth", "depth", "push the inner face in (a minus) or out - 0 = only split the face"); }
     if (T === "vmove") { lenIn("Move X", "dx"); lenIn("Move Y", "dy"); lenIn("Move Z", "dz", "up (the view's blue axis) - the corners move by X, Y, Z together"); }
+    if (T === "split" && d.c != null) {                                 // 3.169.0: a ⌿ cut (ppflex.js) - its plane moved along its slant / the other side kept
+      lenIn("Plane", "c", "moves the cut along its slant - more = more of the solid kept");
+      selIn("Keep", "keep", [["pos", "The side the section showed"], ["neg", "The other side"]]);
+    }
     if (T === "shell") { lenIn("Thickness", "thick"); selIn("Open", "face", [["top", "Top"], ["bottom", "Bottom"], ["none", "Closed (hollow)"]]); }
     if (s.mode === "new") {
       const opts = [["new", "A new solid"]];

@@ -38,6 +38,7 @@
     "ppsection.js",
     "ppbrep.js",
     "pppath.js",
+    "ppflex.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",

@@ -57,8 +57,11 @@ a fully flexible part")** - five releases before item 3:
   sections it is given point by point - with only the stations given, a turn cut the corners (lost volume) - so with stations
   the profile goes in at every sample (exact volumes within 0.2 %). Stability: a Sketcher model past 100 KB could not be
   saved (the global 100 KB parser refused it before the Sketcher's own 33 MB one) - routes/bigBodies.js parses it first now.
-- A3. ❌ **⤳ Face sweep** (distance + rotate round a hinge + scale X / Y), **⌿ Make this cut real**, **⇔ Make flexible** (a
+- A3. 🟡 **⤳ Face sweep** (distance + rotate round a hinge + scale X / Y), **⌿ Make this cut real**, **⇔ Make flexible** (a
   straight-through solid into a loft).
+  ✅ (3.169.0) ⌿ Keep / ⌿ Split in the section panel (a split by a plane of any slant in the solid's own space - a ⌿ Cut step,
+  editable: Plane / Keep; Split = the rest a new solid, one undo step) and ⇔ Make flexible (an extrusion -> a sweep along a
+  straight path, the same volume and place; then ✎ Path / ◎ stations work on it). ❌ (next, A3b) ⤳ face sweep.
 - A4. ❌ **〰 Draw a 3D path** (smooth points, snaps), **pipe profiles** (⌀ / w × h typed), several profiles along one path.
 - A5. ❌ **The on-model handles** (rotate ring, edge / corner scale) for face sweeps and stations.
 

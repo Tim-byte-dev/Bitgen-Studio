@@ -11237,6 +11237,20 @@ Sizes and turns are exact (OpenCascade's pipe), so a turn does not lose volume a
 Also fixed: a 📏 Sketcher model bigger than 100 KB (several solids, sweeps and paths) said **"not saved: the request is too big"** -
 it saves now.
 
+### ⌿ Make the section's cut real; ⇔ make an extruded solid flexible (3.169.0)
+
+**⌿ Keep / ⌿ Split** - when the **✂ section slider** cuts through a solid, its panel shows:
+- **⌿ Keep** - the part of the solid the section shows is kept; the rest is cut off. A **⌿ Cut** step goes into the solid's
+  timeline (it moves with the solid; suppress or delete it to get the whole solid back).
+- **⌿ Split** (one cut, not the box) - the solid is cut in two: the part shown stays, the other part becomes a new solid named
+  "… (cut off)" (the section hides it - **↺** shows everything).
+Each is one undo step. Use **👁 Isolate** first to cut only one solid. **✎** on the ⌿ Cut step in the timeline: **Plane** moves the
+cut along its slant (more = more kept), **Keep** switches to the other side.
+
+**⇔ Make flexible** - in the panel of a solid made with **⬆ Extrude** (one outline, no taper): the extrusion becomes a sweep along a
+straight path through it - the same solid, in the same place. Then **✎ Path** bends it (drag the path's nodes), **◎ stations**
+(from the ✂ section) change its size / turn along it, and the sweep's Twist / End width / End height work on it.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

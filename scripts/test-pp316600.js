@@ -67,7 +67,7 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
     !r.why && r.path3 && r.path3.nodes.length === 4 && Math.hypot(...r.path3.nodes[0].p) < 1e-6 && near(Math.hypot(...r.path3.nodes[3].p), Math.hypot(500, 500, 1000), 1e-3) && r.round === 75, r.why || r.path3);
   const SO = fs.readFileSync(path.join(ROOT, "ext", "pushpulldock", "ppsolid.js"), "utf8");
   check("ppsolid: the sweep's session carries twist / scaleX / scaleY / round (KEYS, the feature), its fields (Twist °, End width / height %, Round corners), the path kept as shapePath3 + px",
-    /"twist", "scaleX", "scaleY", "round"\]/.test(SO) && /row\("Twist \(°\)", n0/.test(SO) && /pc\("End width %", "scaleX"/.test(SO) && /row\("Round corners", rr/.test(SO) && /\[kp\]: \{ shapePath3: r\.path3, px: r\.px \}/.test(SO));
+    /"twist", "scaleX", "scaleY", "round"(?:, "c", "keep")?\]/.test(SO) && /row\("Twist \(°\)", n0/.test(SO) && /pc\("End width %", "scaleX"/.test(SO) && /row\("Round corners", rr/.test(SO) && /\[kp\]: \{ shapePath3: r\.path3, px: r\.px \}/.test(SO));
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);
 })();
