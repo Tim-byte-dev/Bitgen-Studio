@@ -11408,6 +11408,27 @@ line. Each shows at once laid on the surface, and the bar counts them ("1 line (
 - **✂ Caps** (the section slider): ■ is a dropdown - **■ Both / ▀ Top / ▄ Bottom / ☐ None** - which cut faces of closed solids
   are filled. The same choice is in a solid's panel while the section cuts.
 
+### Qwen4 35B-A3B with MTP in the LLM folder (3.181.0)
+
+**Settings ▸ Add-ons ▸ LLM** has three Qwen4 35B-A3B downloads (unsloth's GGUFs - a mixture-of-experts model, 3B active, so it
+answers fast). Each puts three files straight into the LLM folder you set in Settings ▸ LLM:
+
+- the weights (part 1 of 2) and its per-layer n-gram table (part 2 of 2) - the table stays in **system RAM**, not on the card;
+- the shared **MTP head** (`mtp-Qwen4-35B-A3B-Q8_0.gguf`, 2 GB) - multi-token prediction.
+
+| Pick | Download | On the GPU (with MTP) | In system RAM |
+|---|---|---|---|
+| UD-Q4_K_XL | 38.2 GB | ~27 GB - the 5090 | 11.5 GB |
+| UD-Q5_K_XL | 45.2 GB | ~30 GB - the 5090, a shorter context | 15.4 GB |
+| UD-IQ4_XS | 34 GB | ~22.5 GB - the 3090, a short context | 11.5 GB |
+
+The LLM dropdown shows it once (part 1) - the second part, the MTP head and any `mmproj` are not listed.
+
+**Settings ▸ LLM ▸ MTP (faster replies)**: Off / 1-4 tokens ahead (2 by default). A model with its MTP head beside it
+(`mtp-<its name>.gguf` - Qwen4, Gemma 4) guesses that many tokens ahead and checks them in one step: about 1.4-2.2x faster
+replies for ~2 GB more VRAM. It takes effect when the model next loads. Qwen4 needs a **recent llama.cpp** (Settings ▸ LLM, or
+`misc\get-llama.ps1`); an engine too old for MTP loads the model without it (the console says so).
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

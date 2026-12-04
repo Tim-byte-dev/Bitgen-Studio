@@ -2612,6 +2612,13 @@
       <div><label class="f">Context (tokens)</label>
         <input id="s_llmctx" type="number" min="0" max="262144" step="1024" value="8192"
                title="llama-server's context window (-c). The screenplay's instructions alone can pass the 4096 default; 0 = the model's own training context. Takes effect when the model next loads."></div>
+      <!-- 3.181.0 (Tim: "add qwen 4 … with mtp?"): multi-token prediction - a model with its MTP head beside it
+           (mtp-<family>.gguf: Qwen4, Gemma 4) drafts this many tokens ahead (llama-server --spec-type draft-mtp) -->
+      <div><label class="f">MTP (faster replies)</label><select id="s_llmmtp"
+             title="Multi-token prediction: a model with its MTP head in the LLM folder (mtp-….gguf - Qwen4 35B-A3B, Gemma 4) guesses this many tokens ahead and checks them in one step - about 1.4-2.2x faster replies, ~2 GB more VRAM. 2 is the usual start; try 1-4. Needs a recent llama.cpp (an older one loads the model without it). Takes effect when the model next loads.">
+        <option value="0">Off</option><option value="1">1 token ahead</option><option value="2" selected>2 tokens ahead</option>
+        <option value="3">3 tokens ahead</option><option value="4">4 tokens ahead</option>
+      </select></div>
       <div id="s_llmlayersrow"><label class="f">Layers on GPU</label>
         <input id="s_llmlayers" type="number" min="0" max="200" step="1" value="20"
                title="How many layers stay in VRAM when offloading (llama-server -ngl). Lower = less VRAM, slower replies."></div>
@@ -5298,6 +5305,10 @@ $("openSettings").onclick = async () => {
   deviceOptions($("s_visdev"), (cfg.captioner || {}).device || "");
   $("s_llmctx").value = Number.isFinite(parseInt((cfg.llm || {}).ctx, 10))
     ? parseInt(cfg.llm.ctx, 10) : 8192;
+  {  // 3.181.0: MTP draft tokens (2 when not set)
+    const md = parseInt((cfg.llm || {}).mtp_draft, 10);
+    $("s_llmmtp").value = String(Number.isFinite(md) ? Math.max(0, Math.min(4, md)) : 2);
+  }
   {  // 2.148.0: -1 (or absent) = all layers on GPU; >=0 = hybrid with N layers
     const nl = parseInt((cfg.llm || {}).gpu_layers, 10);
     const hybrid = Number.isFinite(nl) && nl >= 0;
@@ -5769,6 +5780,7 @@ $("s_save").onclick = async () => {
              autostart: $("s_lauto").checked,
              port: parseInt($("s_llmport").value, 10) || 8090, device: $("s_llmdev").value,
              ctx: Math.max(0, Math.min(262144, parseInt($("s_llmctx").value, 10) || 8192)),
+             mtp_draft: Math.max(0, Math.min(4, parseInt($("s_llmmtp").value, 10) || 0)),   // 3.181.0
              gpu_layers: $("s_llmoffload").value === "hybrid"
                ? Math.max(0, Math.min(200, parseInt($("s_llmlayers").value, 10) || 0))
                : -1,

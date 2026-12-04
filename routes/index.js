@@ -3187,10 +3187,10 @@ const trap = require("../lib/trap");
   app.get("/api/llms", (_req, res) => {
     const { dir, exe } = core.llmPaths();
     let files = [];
-    try { files = fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith(".gguf")).sort(); } catch {}
+    files = require("../lib/llmFiles").modelFiles(dir);   // 3.181.0: no second parts / MTP heads / projectors in the dropdown
     const llama = core.llamaState();
     res.json({ files, engine_found: fs.existsSync(exe),
-               running: llama.proc ? { file: llama.file, ready: llama.ready } : null,
+               running: llama.proc ? { file: llama.file, ready: llama.ready, mtp: llama.mtp || "" } : null,
                external: !!core.getConfig().llm.external_url });
   });
   // Start llama-server explicitly. ensureLlama is a no-op when the requested
@@ -3203,7 +3203,7 @@ const trap = require("../lib/trap");
       // no model named: fall back to the only/first .gguf in the folder, which
       // is what "just start it" means on a machine with one model
       let files = [];
-      try { files = fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith(".gguf")).sort(); } catch {}
+      files = require("../lib/llmFiles").modelFiles(dir);   // 3.181.0: loadable models only
       if (!files.length) return res.status(400).json({
         error: `no .gguf models in ${dir} — drop one in, or set the LLM folder in Settings → LLM` });
       file = files[0];

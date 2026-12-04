@@ -22,7 +22,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bg-llmaddon586-"));
   try {
     const cat = JSON.parse(fs.readFileSync(path.join(ROOT, "lib", "modelCatalog.json"), "utf8")).models;
     const by = (id) => cat.find((m) => m.id === id);
-    check("every dropdown item is one catalog file: an LLM .gguf for the LLM folder", L.ITEMS.every((it) => it.files.length === 1 && by(it.files[0]) && by(it.files[0]).llm === true && by(it.files[0]).dest === "app/llm-models" && /\.gguf$/.test(by(it.files[0]).file)), L.ITEMS.map((i) => i.files[0]));
+    check("every dropdown item's first file is an LLM .gguf for the LLM folder (3.181.0: Qwen4's - its two parts + the MTP head - all .gguf, there too)", L.ITEMS.every((it) => (it.files.length === 1 || /^qwen4_/.test(it.id)) && it.files.every((id) => by(id) && by(id).dest === "app/llm-models" && /\.gguf$/.test(by(id).file)) && by(it.files[0]).llm === true), L.ITEMS.map((i) => i.files[0]));
     check("the new files are the repos' own names (checked 23 Oct 2026)",
       by("llm_qwen38_q4xl").repo === "unsloth/Qwen3.8-27B-GGUF" && by("llm_qwen38_q4xl").file === "Qwen3.8-27B-UD-Q4_K_XL.gguf" && by("llm_qwen38_q8").file === "Qwen3.8-27B-Q8_0.gguf"
       && by("llm_gemma4_31b_q4xl").repo === "unsloth/gemma-4-31B-it-GGUF" && by("llm_gemma4_31b_q4xl").file === "gemma-4-31B-it-UD-Q4_K_XL.gguf"
@@ -34,7 +34,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bg-llmaddon586-"));
     const pl = L.inDir(by("llm_gemma4_12b_qat"), dir);
     check("the file lands in the LLM folder itself, wherever Settings ▸ LLM points", SM.destPath(pl.entry, pl.paths) === path.join(dir, "gemma-4-12B-it-qat-UD-Q4_K_XL.gguf"));
     let st = L.status(dir);
-    check("status: none there yet - not installed, a dropdown (select), nine items with sizes", !st.installed && st.select && st.items.length === 9 && st.items.every((i) => !i.present && i.size), st.items.slice(0, 2));
+    check("status: none there yet - not installed, a dropdown (select), twelve items with sizes (3.181.0: + three Qwen4)", !st.installed && st.select && st.items.length === 12 && st.items.every((i) => !i.present && i.size), st.items.slice(0, 2));
     const got = [], lines = [];
     const r = await L.install((l) => lines.push(l), ["gemma4_12b"], { dir, download: async (m, p) => { got.push([m.file, SM.destPath(m, p)]); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(SM.destPath(m, p), "GGUF"); return { ok: true }; } });
     check("install: only the picked one, into the LLM folder; says to pick it in the LLM dropdown + the trainer's base + llama.cpp for Gemma 4",
