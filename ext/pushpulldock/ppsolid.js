@@ -279,9 +279,10 @@
     if (f.type === "plane") return "◇ " + f.name;
     if (f.type === "dimface") return "↔ " + f.name + " - " + fmt(f.value);
     if (f.type === "split") return "⌿ " + f.name;
-    if (f.type === "surfsketch") return ({ emboss: "⧈ ", deboss: "▣ ", boss: "⬆ ", pocket: "⬇ ", cut: "⌧ " }[f.use] || "✏ ") + f.name + " - " + (f.how === "wrap" ? "wrapped" : "projected") + (+f.turn ? ", turned " + f.turn + "°" : "") + (f.size && +f.size !== 100 ? ", " + f.size + " %" : "")
+    if (f.type === "surfsketch") return ({ emboss: "⧈ ", deboss: "▣ ", boss: "⬆ ", pocket: "⬇ ", cut: "⌧ ", path: "〰 " }[f.use] || "✏ ") + f.name + " - " + (f.how === "wrap" ? "wrapped" : "projected") + (+f.turn ? ", turned " + f.turn + "°" : "") + (f.size && +f.size !== 100 ? ", " + f.size + " %" : "")
       + (f.use === "emboss" || f.use === "deboss" ? ", " + (f.use === "emboss" ? "embossed " : "debossed ") + fmt(f.height) + (f.flat ? (f.use === "emboss" ? " flat top" : " flat floor") : "") : "")
-      + (f.use === "boss" ? ", a boss " + fmt(f.height) : f.use === "pocket" ? ", a pocket " + fmt(f.height) : f.use === "cut" ? ", cut through" : "");   // 3.176.0 (ppsurf.js)   // 3.177.0: + ⧈ / ▣   // 3.178.0: + ⬆ ⬇ ⌧
+      + (f.use === "boss" ? ", a boss " + fmt(f.height) : f.use === "pocket" ? ", a pocket " + fmt(f.height) : f.use === "cut" ? ", cut through" : "")
+      + (f.use === "path" ? (f.place === "groove" ? ", a groove ⌀ " : ", a pipe ⌀ ") + fmt(f.dia) + (f.place === "half" ? " half sunk" : f.place === "groove" ? "" : " on it") : "");   // 3.179.0: 〰   // 3.176.0 (ppsurf.js)   // 3.177.0: + ⧈ / ▣   // 3.178.0: + ⬆ ⬇ ⌧
     if (f.type === "combine") { const one = f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : null; return one ? labelOf(one) + " · " + MODEW[f.mode] : ICON.combine + " " + f.name + " - " + MODEW[f.mode]; }
     return f.type;
   }
@@ -441,7 +442,7 @@
     }
     return { M, so };
   }
-  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv", "pshape", "dia", "pw", "ph", "wall", "fpts", "pts", "kind", "thru", "cbDia", "cbDepth", "csDia", "csAngle", "tip", "of", "count", "spacing", "dir2", "count2", "spacing2", "center", "n", "o", "how", "turn", "size", "ox", "oy", "use", "height", "flat"];   // 3.177.0: + ⧈ emboss / ▣ deboss   // 3.176.0: + ✏ a surface sketch's   // 3.175.0: + ⊙ ⊞ ⇋   // 3.173.0: + ⤳ the face's points (its handles)   // 3.171.0: + a ◯ pipe's   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
+  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv", "pshape", "dia", "pw", "ph", "wall", "fpts", "pts", "kind", "thru", "cbDia", "cbDepth", "csDia", "csAngle", "tip", "of", "count", "spacing", "dir2", "count2", "spacing2", "center", "n", "o", "how", "turn", "size", "ox", "oy", "use", "height", "flat", "place"];   // 3.179.0: + 〰 a pipe's place (dia is the pipe's)   // 3.177.0: + ⧈ emboss / ▣ deboss   // 3.176.0: + ✏ a surface sketch's   // 3.175.0: + ⊙ ⊞ ⇋   // 3.173.0: + ⤳ the face's points (its handles)   // 3.171.0: + a ◯ pipe's   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
   const pickKeys = (d) => { const o = {}; KEYS.forEach((k) => { if (d[k] != null) o[k] = d[k]; }); return o; };
   const assign = (f, d) => Object.assign(f, pickKeys(d));
   /** build the draft (debounced) and show it */

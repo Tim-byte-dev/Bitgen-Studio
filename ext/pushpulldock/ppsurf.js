@@ -16,6 +16,8 @@
  *   (an arrow on the model too); Flat top / floor. They FOLLOW the surface (the golf-ball case): body3docc surfMaterial.
  *   3.178.0 (S3): + ⬆ Boss / ⬇ Pocket (straight along the sketch plane's normal: a flat top the height above the highest point
  *   under it / a flat floor the depth below the lowest) / ⌧ Cut through.
+ *   3.179.0 (S4): open ╱ LINES drawn on the plane are laid on the surface too - Use 〰 Pipe along its lines (⌀, sits on it / half
+ *   sunk / a groove); a sketch of lines only opens the chooser at 〰.
  * Pure (Node: scripts/test-pp317600.js): subsToProfiles, worldFrame, localFrame, faceProfiles, drawnFaces, kindAt, previewLines,
  *   (the step's words: ppsolid labelOf).
  */
@@ -83,6 +85,17 @@
     const t = tol || 1e-4;
     return M.f.filter((F) => F.id >= n0 && !F.grp && F.loops.every((l) => l.every((i) => Math.abs(dot(sub(M.v[i], W.o), W.n)) < t))).map((F) => F.id);
   }
+  /** 3.179.0: the loose LINES drawn since the sketch began, in its plane, chained into open polylines of the plane's 2D mm
+      ({paths, ids}) - a 〰 pipe's path (a closed ring of lines makes a face, not a line) */
+  function drawnPaths(M, n0, W, tol) {
+    const t = tol || 1e-4, on = (i) => Math.abs(dot(sub(M.v[i], W.o), W.n)) < t;
+    const E = (M.e || []).filter((x) => x.id >= n0 && !x.grp && on(x.a) && on(x.b)), adj = new Map(), used = new Set(), paths = [];
+    E.forEach((x) => { [x.a, x.b].forEach((v) => { if (!adj.has(v)) adj.set(v, []); adj.get(v).push(x); }); });
+    const walk = (v0) => { const pl = [v0]; let v = v0; for (;;) { const nx = (adj.get(v) || []).find((x) => !used.has(x.id)); if (!nx) break; used.add(nx.id); v = nx.a === v ? nx.b : nx.a; pl.push(v); if (v === v0) break; } return pl; };
+    [...adj.keys()].filter((v) => adj.get(v).length !== 2).concat([...adj.keys()]).forEach((v) => { if ((adj.get(v) || []).some((x) => !used.has(x.id))) { const pl = walk(v); if (pl.length > 1) paths.push(pl); } });
+    const to2 = (i) => { const d = sub(M.v[i], W.o); return [r6(dot(d, W.X) * MM), r6(dot(d, W.Y) * MM)]; };
+    return { paths: paths.map((pl) => pl.map(to2)), ids: E.map((x) => x.id) };
+  }
   /** faces of the plane -> profiles in its 2D millimetres (a 16+ sided even polygon = a true circle, as Extrude reads them) */
   function faceProfiles(M, fids, W) {
     const out = [];
@@ -125,7 +138,7 @@
     }
     return lines;
   }
-  const pure = { subsToProfiles, centred, worldFrame, localFrame, drawnFaces, faceProfiles, kindAt, previewLines, inPoly, area2s };
+  const pure = { subsToProfiles, centred, worldFrame, localFrame, drawnFaces, drawnPaths, faceProfiles, kindAt, previewLines, inPoly, area2s };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
@@ -148,12 +161,12 @@
 
   /** the sketch now: the drawn faces + the texts (the plane's mm) */
   function current() {
-    const st = ST(); if (!st || !st.M || !SS.on) return { ids: [], profiles: [] };
-    const ids = drawnFaces(st.M, SS.n0, SS.W);
-    return { ids, profiles: faceProfiles(st.M, ids, SS.W).concat(...SS.texts.map((t) => t.profiles)) };
+    const st = ST(); if (!st || !st.M || !SS.on) return { ids: [], profiles: [], paths: [], eids: [] };
+    const ids = drawnFaces(st.M, SS.n0, SS.W), dp = drawnPaths(st.M, SS.n0, SS.W);   // 3.179.0: + the open lines
+    return { ids, profiles: faceProfiles(st.M, ids, SS.W).concat(...SS.texts.map((t) => t.profiles)), paths: dp.paths, eids: dp.ids };
   }
   function mapFor(so, m, profiles) {
-    let span = 1; profiles.forEach((pr) => B3().segPoly(pr.outer).forEach((q) => { span = Math.max(span, Math.abs(q[0]) * 2, Math.abs(q[1]) * 2); }));
+    let span = 1; profiles.forEach((pr) => B3().segPoly(pr.outer).concat(pr.outer.filter((g) => g.b).map((g) => g.b)).forEach((q) => { span = Math.max(span, Math.abs(q[0]) * 2, Math.abs(q[1]) * 2); }));
     let kind = "plane", prm = null; SS.note = "";
     if (SS.how === "wrap") {
       const k = kindAt(m, SS.at.o, span * 0.25);
@@ -192,10 +205,10 @@
     if (SS.on) {
       const so = solid(), m = so && meshNow(so);
       if (so && m) {
-        const cur = current();
-        if (cur.profiles.length) {
-          const mp = mapFor(so, m, cur.profiles), big = spanMm(m) * 2 + 10, pos = [];
-          previewLines(idxOf(m), cur.profiles, mp.map, Math.max(mp.span / 160, 0.01), big).forEach((L) => { for (let i = 0; i + 1 < L.length; i++) pos.push(...SO().toWorld(so.fr, L[i]), ...SO().toWorld(so.fr, L[i + 1])); });
+        const cur = current(), lines2 = cur.paths.map((pl) => ({ outer: pl.slice(1).map((b, i) => ({ k: "L", a: pl[i], b })), holes: [] })), both = cur.profiles.concat(lines2);
+        if (both.length) {
+          const mp = mapFor(so, m, both), big = spanMm(m) * 2 + 10, pos = [];
+          previewLines(idxOf(m), both, mp.map, Math.max(mp.span / 160, 0.01), big).forEach((L) => { for (let i = 0; i + 1 < L.length; i++) pos.push(...SO().toWorld(so.fr, L[i]), ...SO().toWorld(so.fr, L[i + 1])); });
           lines(pos, 0xf59e2c, true);
         }
       }
@@ -222,9 +235,9 @@
     b.style.top = doc.getElementById("ppPathBar") ? "44px" : "8px";
     b.innerHTML = "";
     const btn = (txt, title, fn, on, dis, host) => { const x = el("button", "ghost" + (on ? " on" : ""), txt); x.type = "button"; x.title = title; x.disabled = !!dis; x.onclick = fn; (host || b).appendChild(x); return x; };
-    const so = solid(), cur = current(), n = cur.profiles.length, pl = root.PPSketchPlane && root.PPSketchPlane.get();
+    const so = solid(), cur = current(), n = cur.profiles.length + cur.paths.length, pl = root.PPSketchPlane && root.PPSketchPlane.get();
     b.appendChild(el("span", "t", "✏ On " + (so ? so.name : "the solid")));
-    b.appendChild(el("span", "d", n ? n + " shape" + (n === 1 ? "" : "s") + " laid on it" : "draw on the plane touching it here: ▭ ◯ ⬠ ╱ (closed shapes) or T Text…"));
+    b.appendChild(el("span", "d", n ? [cur.profiles.length ? cur.profiles.length + " shape" + (cur.profiles.length === 1 ? "" : "s") : "", cur.paths.length ? cur.paths.length + " line" + (cur.paths.length === 1 ? "" : "s") + " (a 〰 pipe's path)" : ""].filter(Boolean).join(" + ") + " laid on it" : "draw on the plane touching it here: ▭ ◯ ⬠ (shapes), ╱ open lines (a pipe's path) or T Text…"));
     btn("T Text…", "Lettering - the font's own outlines, centred where you clicked", () => { SS.tform = !SS.tform; bar(); }, SS.tform);
     btn("⤓ Project", "Lay it straight down onto the surface", () => setHow("project"), SS.how === "project");
     btn("◠ Wrap", "Lay it like a decal - its sizes kept along the surface (exact on spheres, cylinders and cones)", () => setHow("wrap"), SS.how === "wrap");
@@ -296,14 +309,14 @@
   function finish() {
     const st = ST(), so = solid(); if (!so || SS.busy) { if (!so) end(); return Promise.resolve(false); }
     const cur = current();
-    if (!cur.profiles.length) { say("✏ draw a closed shape first (▭ Rectangle, ◯ Circle, ⬠ Polygon, closed ╱ lines) or add T Text…"); return Promise.resolve(false); }
+    if (!cur.profiles.length && !cur.paths.length) { say("✏ draw a closed shape (▭ Rectangle, ◯ Circle, ⬠ Polygon), an open ╱ line (a pipe's path) or add T Text… first"); return Promise.resolve(false); }
     const k = "k" + Date.now().toString(36) + "s", fid = "f" + Date.now().toString(36) + "s" + (++SS.tseq), n = so.body.features.filter((f) => f.type === "surfsketch").length + 1;
-    const at = JSON.parse(JSON.stringify(SS.at)), how = SS.how, profiles = JSON.parse(JSON.stringify(cur.profiles)), ids = cur.ids.slice();
+    const at = JSON.parse(JSON.stringify(SS.at)), how = SS.how, profiles = JSON.parse(JSON.stringify(cur.profiles)), ids = cur.ids.slice(), paths = JSON.parse(JSON.stringify(cur.paths)), eids = cur.eids.slice();
     SS.busy = true; bar();
     return S().now(so.id, (x, M) => {
-      x.sk = x.sk || {}; x.sk[k] = { shapeProfiles: profiles };
+      x.sk = x.sk || {}; x.sk[k] = paths.length ? { shapeProfiles: profiles, shapePaths: paths } : { shapeProfiles: profiles };   // 3.179.0: + the open lines
       S().insertFeat(x, B3().normFeature({ type: "surfsketch", id: fid, name: "Surface sketch " + n, sketch: k, at, how }));
-      const gone = ids.filter((id) => G().face(M, id)); if (gone.length) G().remove(M, { f: gone });
+      const gone = ids.filter((id) => G().face(M, id)), goneE = eids.filter((id) => (M.e || []).some((E) => E.id === id)); if (gone.length || goneE.length) G().remove(M, { f: gone, e: goneE });
     }, "solid surface sketch", true, { own: [fid] }).then((ok) => {
       SS.busy = false;
       if (ok) {
@@ -311,7 +324,8 @@
         // 3.177.0: THE CHOOSER - the step's panel opens at once set to ⧈ Emboss (a live preview; ✓ OK keeps it, ✕ Cancel = the sketch only)
         // the view turned to a three-quarter look at the spot - straight on, a raised drawing and its Height arrow are end-on (unseen)
         const V = ST().V; if (V && V.lookAlong && SS.W) { const W = SS.W, d = [0, 1, 2].map((k) => W.n[k] + W.X[k] * 0.55 - W.Y[k] * 0.45); V.lookAlong(d, W.o, 0.3); if (V.zoomAt && SS.zf > 1) V.zoomAt(SS.zf); }
-        if (x && SS.choose !== false) { S().edit(x.id, fid); S().setField("height", String(embossHeight(profiles))); S().setField("use", "emboss"); say("✏ Surface sketch " + n + " laid on " + x.name + " - ⧈ Emboss shown: Use / Height (or drag the arrow), ✓ OK keeps it · ✕ Cancel keeps just the sketch"); }
+        if (x && SS.choose !== false && !profiles.length) { S().edit(x.id, fid); S().setField("dia", String(embossHeight(paths.map((pl) => ({ outer: pl.slice(1).map((b, i) => ({ k: "L", a: pl[i], b })) }))))); S().setField("use", "path"); say("✏ Surface sketch " + n + " laid on " + x.name + " - 〰 a pipe along its line shown: Diameter / Sits, ✓ OK keeps it · ✕ Cancel keeps just the line"); }   // 3.179.0: only lines - a pipe
+        else if (x && SS.choose !== false) { S().edit(x.id, fid); S().setField("height", String(embossHeight(profiles))); S().setField("use", "emboss"); say("✏ Surface sketch " + n + " laid on " + x.name + " - ⧈ Emboss shown: Use / Height (or drag the arrow), ✓ OK keeps it · ✕ Cancel keeps just the sketch"); }
         else say("✏ " + (x ? x.name : "") + " - Surface sketch " + n + " " + (how === "wrap" ? "wrapped" : "projected") + " onto it (blue) · ✎ it in the panel / timeline · ↶ Ctrl+Z takes it back");
       }
       else bar();
@@ -322,7 +336,7 @@
   /** 3.177.0: an emboss's first height - a twentieth of the drawing's size, a round number (text 12 mm high: 0.5 mm) */
   function embossHeight(profiles) {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    (profiles || []).forEach((pr) => B3().segPoly(pr.outer).forEach((q) => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }));
+    (profiles || []).forEach((pr) => B3().segPoly(pr.outer).concat(pr.outer.filter((g) => g.b).map((g) => g.b)).forEach((q) => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }));
     const sp = Number.isFinite(x1 - x0) ? Math.max(x1 - x0, y1 - y0) : 10;
     return Math.max(0.1, S().nice(sp * 0.05));
   }
@@ -339,8 +353,12 @@
     selIn("Lay", "how", [["project", "⤓ Project (straight down)"], ["wrap", "◠ Wrap (like a decal)"]], "Wrap keeps its sizes along the surface - exact on spheres, cylinders and cones");
     const num = (label, k, title, ok) => { const i = el("input"); i.type = "number"; i.step = k === "turn" ? "15" : "5"; i.value = d[k]; i.dataset.k = k; i.onchange = () => { const v = parseFloat(i.value); if (!Number.isFinite(v) || !ok(v)) { i.value = d[k]; return; } set(k, String(v)); }; row(label, i, title); };
     // 3.177.0: what it does - the chooser after ✓ Finish opens here set to ⧈ Emboss
-    selIn("Use", "use", [["sketch", "✏ Sketch only"], ["emboss", "⧈ Emboss (raise it)"], ["deboss", "▣ Deboss (sink it)"], ["boss", "⬆ Boss (straight out)"], ["pocket", "⬇ Pocket (straight in)"], ["cut", "⌧ Cut through"]],
+    selIn("Use", "use", [["sketch", "✏ Sketch only"], ["emboss", "⧈ Emboss (raise it)"], ["deboss", "▣ Deboss (sink it)"], ["boss", "⬆ Boss (straight out)"], ["pocket", "⬇ Pocket (straight in)"], ["cut", "⌧ Cut through"], ["path", "〰 Pipe along its lines"]],
       "Emboss / Deboss follow the surface: the top (floor) is the surface moved out (in) - over dimples it keeps the dimples. Boss / Pocket / Cut through go straight along the sketch plane's normal: a flat top the height above the highest point under it, a flat floor the depth below the lowest, or right through the solid");
+    if (d.use === "path") {                                             // 3.179.0: 〰 a pipe along the sketch's open lines
+      lenIn("Diameter", "dia", "the pipe's diameter");
+      selIn("Sits", "place", [["on", "on it (a bead)"], ["half", "half sunk"], ["groove", "a groove (cut in)"]], "on it: sitting on the surface (a fifth sunk, so it joins) · half sunk: its middle on the surface · a groove: cut half its diameter deep");
+    }
     if (d.use === "boss" || d.use === "pocket") lenIn(d.use === "boss" ? "Height" : "Depth", "height", d.use === "boss" ? "a flat top this far above the HIGHEST point of the surface under it (straight sides)" : "a flat floor this far below the LOWEST point of the surface under it (straight sides)");
     if (d.use === "emboss" || d.use === "deboss") {
       lenIn(d.use === "emboss" ? "Height" : "Depth", "height", d.use === "emboss" ? "how high it stands off the surface (all over - it follows the surface)" : "how deep it sinks (all over - its floor follows the surface)");

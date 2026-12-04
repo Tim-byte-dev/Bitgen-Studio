@@ -484,6 +484,12 @@
     if (segs.length === 1 && segs[0].k === "C") return R.assembleWire([R.makeCircle(segs[0].r, at(segs[0].c), F.n)]);
     return drawLoop(R, segs).sketchOnPlane(new R.Plane(at([0, 0]), F.X, F.n)).wire;
   }
+  /** 3.179.0: where the line through p along n (± e) crosses the solid's surface, as a height along n nearest 0 (0 = none found):
+      the part of the line inside the solid, its ends but the line's own two (BRepAlgoAPI_Section of a solid with a line is empty) */
+  function crossing(R, body, p, n, e) {
+    const a = [0, 1, 2].map((k) => p[k] + n[k] * e), b = [0, 1, 2].map((k) => p[k] - n[k] * e);
+    try { const inside = body.clone().intersect(R.makeLine(a, b)); let best = 0, bd = Infinity; for (const ed of (inside.edges || [])) for (const pt of [ed.startPoint, ed.endPoint]) { const hv = (pt.x - p[0]) * n[0] + (pt.y - p[1]) * n[1] + (pt.z - p[2]) * n[2]; if (Math.abs(Math.abs(hv) - e) < e * 1e-6) continue; if (Math.abs(hv) < bd) { bd = Math.abs(hv); best = hv; } } return best; } catch (err) { return 0; }
+  }
   /** the analytic surface of the face nearest p: {kind: sphere | cylinder | cone | plane | other, prm, type} (read off
       the face's own parameters: two circles of it at u 0 / π) */
   function surfaceAt(R, body, p, reach) {
@@ -521,9 +527,12 @@
   function surfSketch(R, body, op) {
     const B3 = root.Body3D || (typeof require === "function" ? require("./body3d.js") : null), oc = R.getOC();
     const loops = []; (op.profiles || []).forEach((pr) => [pr.outer].concat(pr.holes || []).forEach((l) => { if (l && l.length) loops.push(l); }));
-    if (!loops.length) throw new Error("the sketch has no closed shape");
+    // 3.179.0: + its OPEN lines (polylines) - laid the same way, their curves shown, a 〰 pipe's path
+    const nClosed = loops.length; (op.paths || []).forEach((pl) => { if (pl.length > 1) loops.push(pl.slice(1).map((b, i) => ({ k: "L", a: pl[i], b }))); });
+    if (!loops.length) throw new Error("the sketch has no shape or line");
     const bb = body.boundingBox.bounds, diag = Math.hypot(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1], bb[1][2] - bb[0][2]) || 1;
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; loops.forEach((l) => B3.segPoly(l).forEach((q) => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }));
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; loops.forEach((l) => B3.segPoly(l).concat(l.filter((g) => g.b).map((g) => g.b)).forEach((q) => {   // + each piece's end: an open line's segPoly lists only starts (its size was 0)
+      x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }));
     const span = Math.max(x1 - x0, y1 - y0, 1e-3), F = B3.layFrame(op.at);
     let kind = "plane", prm = null, note = null;
     const straightUse = op.use === "boss" || op.use === "pocket" || op.use === "cut";   // 3.178.0: these go straight along the plane's normal - laid by Project
@@ -560,7 +569,9 @@
     }
     const fences = loops.map((l, i) => {
       if (kind === "plane") {
-        return prism(R, planeWire(R, l, F, bnd.hi), F.n.map((x) => -x * (bnd.hi - bnd.lo)));
+        const at3 = (p) => [0, 1, 2].map((k) => F.o[k] + F.n[k] * bnd.hi + F.X[k] * p[0] + F.Y[k] * p[1]);
+        const w = i >= nClosed ? R.assembleWire(l.map((g) => R.makeLine(at3(g.a), at3(g.b)))) : planeWire(R, l, F, bnd.hi);   // an open line: its own wire
+        return prism(R, w, F.n.map((x) => -x * (bnd.hi - bnd.lo)));
       }
       const ring = (h) => R.assembleWire(samp[i].map((S) => { const P = S.map((q) => [0, 1, 2].map((k) => q.p[k] + q.n[k] * h)); return P.length < 3 ? R.makeLine(P[0], P[P.length - 1]) : R.makeBSplineApproximation(P, { tolerance: tol / 4, degMax: 3, degMin: 1 }); }));
       return R.loft([ring(bnd.hi), ring(bnd.lo)], { ruled: true }, true);
@@ -568,7 +579,8 @@
     const fence = R.makeCompound(fences.map((f) => f.clone())), sec = new oc.BRepAlgoAPI_Section(body.wrapped, fence.wrapped, true);
     let edges; try { edges = R.cast(sec.Shape()); } finally { sec.delete(); }
     if (!edges || !edges.edges || !edges.edges.length) throw new Error("the sketch did not reach the surface");
-    return { edges, fences, kind, prm, note, lo: bnd.lo, hi: bnd.hi, minF: bnd.minF, maxF: bnd.maxF, span, tol, diag };
+    // the closed loops' fences (an emboss / boss … splits by them) apart from the open lines' (a pipe's path)
+    return { edges, fences: fences.slice(0, nClosed), openFences: fences.slice(nClosed), kind, prm, map, note, lo: bnd.lo, hi: bnd.hi, minF: bnd.minF, maxF: bnd.maxF, span, tol, diag, step };
   }
   /** 3.177.0: ⧈ EMBOSS / ▣ DEBOSS a surface sketch (op.use, op.height, op.flat) -> {body, t (its material), mode}:
       conformal (the golf-ball case - its top is the surface moved out by the height, so it keeps the dimples; its sides are the
@@ -577,15 +589,43 @@
       flat: the drawing on the tangent plane, a prism from below the surface up to the plane at the height (or from the plane at
       the depth up past the surface). */
   function surfMaterial(R, body, op, sk) {
-    const B3 = root.Body3D || (typeof require === "function" ? require("./body3d.js") : null), oc = R.getOC(), h = +op.height || 0, emb = op.use === "emboss" || op.use === "boss", F = B3.layFrame(op.at);
+    const B3 = root.Body3D || (typeof require === "function" ? require("./body3d.js") : null), oc = R.getOC(), h = +op.height || 0, emb = op.use === "emboss" || op.use === "boss" || (op.use === "path" && op.place !== "groove"), F = B3.layFrame(op.at);
     const r2 = (x) => Math.round(x * 100) / 100;
     let T = null;
     // 3.178.0: STRAIGHT ones - the drawing's prism along the sketch plane's normal: ⬆ boss - from below the surface to a flat top
     // the height above its HIGHEST point under the drawing (that tall everywhere); ⬇ pocket - from above the surface to a flat floor
     // the depth below its LOWEST point; ⌧ cut through - right through the solid both ways
+    // 3.179.0: 〰 a PIPE along each open line laid on the surface - its points found on the solid (a fine mesh, down each point's
+    // normal, the surface nearest it), the centre on the surface (half / groove) or a radius out along its normal (on); the
+    // engine's own 3D sweep (sweep3Of) round it; fused (on / half) or cut (groove)
+    if (op.use === "path") {
+      const r = (+op.dia || 0) / 2; if (!(r > 0)) throw new Error("the diameter must be more than 0");
+      if (!(op.paths || []).length) throw new Error("draw an open line (╱) on it for the pipe's path");
+      const fine = B3.rayIndex(body.mesh({ tolerance: Math.min(sk.tol, r * 0.05), angularTolerance: 0.1 })), big = (sk.diag || 1000) * 2 + 10, off = op.place === "on" ? r * 0.8 : 0;   // on = sitting on it, a fifth sunk (a pipe that only TOUCHES the surface is a line contact - booleans fail)
+      const pipes = op.paths.map((pl, pi) => {
+        const pts = [];
+        for (let i = 0; i + 1 < pl.length; i++) for (const q of B3.segPts({ k: "L", a: pl[i], b: pl[i + 1] }, Math.max(r * 0.5, sk.step))) {
+          const m = sk.map(q[0], q[1]), H = fine.hits([0, 1, 2].map((k) => m.p[k] + m.n[k] * big), m.n.map((x) => -x));
+          let best = null; for (const hh of H) { const ht = big - hh.t; if (hh.s < 0 && (!best || Math.abs(ht) < Math.abs(best.ht))) best = { ht, n: hh.n }; }
+          if (!best) throw new Error("line " + (pi + 1) + " runs off the solid - draw it on the surface");
+          const sp = [0, 1, 2].map((k) => m.p[k] + m.n[k] * best.ht);
+          if (!pts.length || Math.hypot(...sp.map((x, k) => x - pts[pts.length - 1].sp[k])) > r * 0.25) pts.push({ sp, n: best.n });
+        }
+        if (pts.length < 2) throw new Error("line " + (pi + 1) + " is too short for a pipe ⌀ " + r2(2 * r) + " mm");
+        // a node about every diameter (a smooth curve through them - smoothPath), the ends kept - each moved onto the TRUE surface (the
+        // mesh's chords sat inside a curve: 2 % of a half-sunk pipe), then out by off along the surface's normal
+        let sel = [pts[0]], acc = 0; for (let i = 1; i < pts.length; i++) { acc += Math.hypot(...pts[i].sp.map((x, k) => x - pts[i - 1].sp[k])); if (acc >= 2 * r || i === pts.length - 1) { sel.push(pts[i]); acc = 0; } }
+        const keep = sel.map((q) => { const dh = crossing(R, body, q.sp, q.n, Math.max(sk.tol * 40, r)); return [0, 1, 2].map((k) => q.sp[k] + q.n[k] * (dh + off)); });
+        const path3 = { nodes: keep.length > 2 ? B3.smoothPath(keep.map((p) => ({ p })), false) : keep.map((p) => ({ p })), closed: false }, st = B3.sweepStations(path3, F.X, {});
+        if (st.length < 2) throw new Error("line " + (pi + 1) + " is too short");
+        return sweep3Of(R, { path3, stations: st, keys: B3.sweepKeys(st, 0), profile: { outer: [{ k: "C", c: [0, 0], r }], holes: [] } });
+      });
+      T = pipes.reduce((a, b) => (a ? a.fuse(b) : b), null);
+    }
     const straight = op.use === "boss" || op.use === "pocket" || op.use === "cut";
     const prismZ = (z0, z1) => (op.profiles || []).map((pr) => prism(R, R.makeFace(planeWire(R, pr.outer, F, z0), (pr.holes || []).map((hl) => planeWire(R, hl, F, z0))), F.n.map((x) => x * (z1 - z0)))).reduce((a, b) => (a ? a.fuse(b) : b), null);
-    if (straight) {
+    if (op.use === "path") { /* T made above */ }
+    else if (straight) {
       const big = (sk.diag || 1000) * 2 + 10;
       T = op.use === "boss" ? prismZ(sk.lo, sk.maxF + h) : op.use === "pocket" ? prismZ(sk.minF - h, sk.hi) : prismZ(-big, big);
     } else if (op.flat) {
@@ -639,7 +679,7 @@
     const tb = T.boundingBox.bounds, near2 = (x) => x.intersect(R.makeBox(tb[0].map((q) => q - 1), tb[1].map((q) => q + 1)));
     const v0 = mvol(body), vt = mvol(T), inBody = mvol(emb ? near2(body.clone()).intersect(T.clone()) : T.clone().cut(near2(body.clone())));
     const out = emb ? body.fuse(T.clone()) : body.cut(T.clone()), dv = mvol(out) - v0, want = emb ? vt - inBody : -(vt - inBody);
-    const word = { emboss: "the emboss", deboss: "the deboss", boss: "the boss", pocket: "the pocket", cut: "the cut" }[op.use] || "it";
+    const word = { emboss: "the emboss", deboss: "the deboss", boss: "the boss", pocket: "the pocket", cut: "the cut", path: op.place === "groove" ? "the groove" : "the pipe" }[op.use] || "it";
     if (!(Math.abs(want) > 1e-9)) throw new Error(emb ? word + " added nothing" : word + " took nothing away");
     if (Math.abs(dv - want) > Math.abs(want) * 0.25 + Math.abs(v0) * 1e-6) throw new Error("OpenCascade could not " + (emb ? "join" : "cut") + " it cleanly here - try another height, or Wrap / Project");
     return { body: out, t: T, mode: emb ? "join" : "cut" };
@@ -775,7 +815,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, halfSpace, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial };
+  const Body3DOCC = { load, build, step, buildWith, halfSpace, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

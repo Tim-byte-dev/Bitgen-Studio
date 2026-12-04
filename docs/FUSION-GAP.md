@@ -103,7 +103,9 @@ surface?" - and emboss that follows the surface, "a golf ball and the extruded t
 - S3. ✅ (3.178.0) ⬆ Boss / ⬇ Pocket / ⌧ Cut through - straight along the sketch plane's normal (a flat top the height above the
   highest point under the drawing / a flat floor the depth below the lowest - found exactly by a line cut with the solid; or right
   through). Pocket is straight-walled: ▣ Deboss already follows the surface.
-- S4. ❌ draw straight on the surface -> a path for ⊚ Pipe / ➰ Sweep.
+- S4. ✅ (3.179.0) open ╱ lines drawn on the surface (laid on it like the shapes) + Use 〰 Pipe along its lines - a round pipe on it /
+  half sunk / a groove, its path snapped onto the true surface. (A drawn profile ➰ swept along it is not offered yet - the pipe is.)
+  Found on the way: an open line's size counted as 0 (tolerances at their minimum - 50 s a build).
 
 **Round I-B - the Design core**
 4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a

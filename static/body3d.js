@@ -265,7 +265,10 @@
         turn: o.turn == null ? "0" : String(o.turn), size: o.size == null ? "100" : String(o.size), ox: o.ox == null ? "0" : String(o.ox), oy: o.oy == null ? "0" : String(o.oy),
         // 3.177.0: what it does - sketch (only its curves) | emboss (raised by height, its top the surface moved out: it follows
         // the surface) | deboss (sunk, its floor follows the surface); flat = a flat top / floor at height from the touch point
-        use: ["emboss", "deboss", "boss", "pocket", "cut"].includes(o.use) ? o.use : "sketch", height: o.height == null ? "1" : String(o.height), flat: !!o.flat });   // 3.178.0: + boss / pocket / cut (through)
+        use: ["emboss", "deboss", "boss", "pocket", "cut", "path"].includes(o.use) ? o.use : "sketch", height: o.height == null ? "1" : String(o.height), flat: !!o.flat,   // 3.178.0: + boss / pocket / cut (through)
+        // 3.179.0: 〰 path - a round pipe ⌀ dia along the sketch's OPEN lines laid on the surface; place on (sitting on it) | half
+        // (half sunk) | groove (cut in, half deep)
+        dia: o.dia == null ? "5" : String(o.dia), place: ["on", "half", "groove"].includes(o.place) ? o.place : "on" });
     }
     if (t === "plane") {                                                 // 3.149.0: a construction plane - no material; planeOf(f) = {o, n}
       const r = (x) => ({ p: v3n(x && x.p, [0, 0, 0]), n: v3n(x && x.n, [0, 0, 1]) });
@@ -622,7 +625,7 @@
       const pv = v3k.cross(d, e2), det = v3k.dot(e1, pv); if (Math.abs(det) < 1e-14) continue;
       const iv = 1 / det, tv = [o[0] - V[a], o[1] - V[a + 1], o[2] - V[a + 2]], u = v3k.dot(tv, pv) * iv; if (u < -1e-9 || u > 1 + 1e-9) continue;
       const qv = v3k.cross(tv, e1), v = v3k.dot(d, qv) * iv; if (v < -1e-9 || u + v > 1 + 1e-9) continue;
-      const t = v3k.dot(e2, qv) * iv; if (t > 1e-9) out.push({ t, s: v3k.dot(v3k.cross(e1, e2), d) < 0 ? -1 : 1 });
+      const t = v3k.dot(e2, qv) * iv; if (t > 1e-9) { const g = v3k.cross(e1, e2); out.push({ t, s: v3k.dot(g, d) < 0 ? -1 : 1, n: v3k.unit(g) }); }   // 3.179.0: + n (the triangle's, by its winding = outward)
     }
     out.sort((p, q) => p.t - q.t);
     return out.filter((h, i) => !i || h.s !== out[i - 1].s || h.t - out[i - 1].t > 1e-7 * (1 + h.t));
@@ -658,7 +661,7 @@
           const pv = v3k.cross(d, e2), det = v3k.dot(e1, pv); if (Math.abs(det) < 1e-14) continue;
           const iv = 1 / det, tv = [o[0] - V[a], o[1] - V[a + 1], o[2] - V[a + 2]], u = v3k.dot(tv, pv) * iv; if (u < -1e-9 || u > 1 + 1e-9) continue;
           const qv = v3k.cross(tv, e1), v = v3k.dot(d, qv) * iv; if (v < -1e-9 || u + v > 1 + 1e-9) continue;
-          const tt = v3k.dot(e2, qv) * iv; if (tt > 1e-9) out.push({ t: tt, s: v3k.dot(v3k.cross(e1, e2), d) < 0 ? -1 : 1 });
+          const tt = v3k.dot(e2, qv) * iv; if (tt > 1e-9) { const g = v3k.cross(e1, e2); out.push({ t: tt, s: v3k.dot(g, d) < 0 ? -1 : 1, n: v3k.unit(g) }); }
         }
         let k = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : (tMax[1] < tMax[2] ? 1 : 2);
         if (tMax[k] > t1) break;
@@ -711,6 +714,11 @@
     if (up && !(above > up + 1e-6)) throw new Error("another part of the solid is only " + r2(above) + " mm above the sketch - raise it less than that");
     const mg = margin > 0 ? margin : 1, lo = minF - dn - Math.min(mg, (below - dn) / 2), hi = maxF + up + Math.min(mg, (above - up) / 2);
     return { lo, hi, hF, minF, maxF };
+  }
+  /** 3.179.0: its open lines (polylines of [x, y]) as laid out on its plane, turned / sized / moved like the profiles */
+  function surfPaths(f, s, values) {
+    const k = val(f.size, values, "size") / 100, a = (val(f.turn, values, "turn") * Math.PI) / 180, dx = val(f.ox, values, "move X"), dy = val(f.oy, values, "move Y"), c = Math.cos(a), sn = Math.sin(a);
+    return (s.shapePaths || []).filter((pl) => Array.isArray(pl) && pl.length > 1).map((pl) => pl.map((p) => [k * (c * p[0] - sn * p[1]) + dx, k * (sn * p[0] + c * p[1]) + dy]));
   }
   /** a surface sketch's profiles as laid out on its plane (turned / sized / moved) */
   function surfProfiles(f, s, values) {
@@ -794,10 +802,11 @@
           }
           if (f.type === "plane") planes[f.id] = planeOf(f, values);
           if (f.type === "surfsketch") {                                    // 3.176.0: ✏ laid on the surface - nothing built (the engine gives its curves)
-            const s = sketchOf(f.sketch); if (!s || !(s.shapeProfiles || []).length) throw bad("its drawing is gone");
-            const o2 = { op: "surfsketch", id: f.id, profiles: surfProfiles(f, s, values), at: f.at, how: f.how, use: f.use };
+            const s = sketchOf(f.sketch); if (!s || !((s.shapeProfiles || []).length || (s.shapePaths || []).length)) throw bad("its drawing is gone");   // 3.179.0: lines only is fine
+            const o2 = { op: "surfsketch", id: f.id, profiles: surfProfiles(f, s, values), paths: surfPaths(f, s, values), at: f.at, how: f.how, use: f.use };   // 3.179.0: + the open lines
             const sink = f.use === "deboss" || f.use === "pocket";
-            if (f.use !== "sketch" && f.use !== "cut") { o2.height = val(f.height, values, sink ? "depth" : "height"); o2.flat = f.flat; if (!(o2.height > 0)) throw bad("the " + (sink ? "depth" : "height") + " must be more than 0"); }   // 3.177.0; 3.178.0: cut through has none
+            if (f.use === "path") { if (!o2.paths.length) throw bad("draw an open line (╱) on it for the pipe's path"); o2.dia = val(f.dia, values, "diameter"); o2.place = f.place; if (!(o2.dia > 0)) throw bad("the diameter must be more than 0"); }   // 3.179.0
+            else if (f.use !== "sketch" && f.use !== "cut") { o2.height = val(f.height, values, sink ? "depth" : "height"); o2.flat = f.flat; if (!(o2.height > 0)) throw bad("the " + (sink ? "depth" : "height") + " must be more than 0"); }   // 3.177.0; 3.178.0: cut through has none
             ops.push(o2);
           }
           if (f.type === "dimface") { const v = val(f.value, values, "distance"); if (!(v >= 0)) throw bad("the distance must be 0 or more"); ops.push({ op: "dimface", id: f.id, a: f.a, b: f.b, value: v, move: f.move }); }   // 3.153.0
@@ -1073,7 +1082,7 @@
     const kf = SIZE_K[type], lim = 0.12 * v + 0.06 + tol;                // a sharp edge's point lies 0.29 r (0.5 d) inside: refused
     return cands.filter(({ C, s, t }) => meshDist(m, [0, 1, 2].map((i) => C[i] - (s[i] + t[i]) * v * kf), lim) < lim);
   }
-  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, xformSegs, densePoly, layFrame, layMap, layInv, inProfiles, rayHits, rayIndex, segPts, layBounds, surfProfiles, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
+  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, xformSegs, densePoly, layFrame, layMap, layInv, inProfiles, rayHits, rayIndex, segPts, layBounds, surfProfiles, surfPaths, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
     meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, shiftSegs, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;

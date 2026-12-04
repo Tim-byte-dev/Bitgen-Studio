@@ -11378,6 +11378,18 @@ go **straight** along the sketch plane's normal, with straight sides:
 They lay the drawing by Project even when ◠ Wrap is chosen (the panel says so). Drag the blue arrow or type the Height / Depth; a pocket
 deeper than the solid is thick there is refused in words. Next: draw a path straight on the surface for ⊚ Pipe / ➰ Sweep.
 
+### 〰 A pipe along a line drawn on a curved surface (3.179.0)
+
+While drawing on a surface (✏ Draw on it), open **╱ lines** count too: click, click (more clicks for more pieces), **Esc** to end the
+line. Each shows at once laid on the surface, and the bar counts them ("1 line (a 〰 pipe's path)").
+
+- **✓ Finish** with only lines opens the chooser at **〰 Pipe along its lines**; with shapes too, choose it in **Use**.
+- **Diameter** - the pipe's (it starts at a twentieth of the line).
+- **Sits** - **on it** (a bead lying on the surface, a fifth sunk so it joins), **half sunk** (its middle on the surface) or **a groove**
+  (cut in, half its diameter deep).
+- The pipe follows the surface along the whole line - over a ball, round a cylinder; ⤓ Project or ◠ Wrap lays the line like the shapes.
+- Refused in words: a line that runs off the solid, a pipe with no line, a diameter of 0.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
