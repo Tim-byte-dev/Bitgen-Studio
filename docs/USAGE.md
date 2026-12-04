@@ -11390,6 +11390,24 @@ line. Each shows at once laid on the surface, and the bar counts them ("1 line (
 - The pipe follows the surface along the whole line - over a ball, round a cylinder; ⤓ Project or ◠ Wrap lays the line like the shapes.
 - Refused in words: a line that runs off the solid, a pipe with no line, a diameter of 0.
 
+### ⬚ Shapes, ◯ Segments, ✂ Caps, 🏛 hidden building tools (3.180.0)
+
+- **🏛 Architecture** now starts **off**: the building tools (Build, Ground, 📐 Plan, ⌂ Cut-away, 🧱 Wall types, 📄 Plans) are
+  hidden until you press it. A building tool taken by its key (W, R …) shows them again.
+- **⬚ Shapes** (the toolbox, under Solid): **◼ Box, ⌭ Cylinder, ⊙ Tube, ● Sphere, ▲ Cone, ◎ Torus** - a click puts one in the
+  model, on the ground beside what is there, as a 🧊 solid (exact curves). Its sizes are in the solid panel (**⬚ Box: Width /
+  Depth / Height**, a sphere's Radius, a cone's Top radius - 0 = a point …): change one and it is rebuilt, fillets and all.
+  Then fillet, shell, combine, ✏ draw on it - or ⧉ Plain it into faces to Push/Pull.
+- **◯ Segments**: with ◯ Circle (or ⬠ Polygon) on, **⚙ Properties** shows its **Segments** - for the next one, then for the
+  circle just drawn (change it, or its **Radius**, and the circle is redrawn - the next ones get the same). Pick a drawn circle
+  with Select and its Segments / Radius are there too, until something is built on it (push/pulled, a line drawn to it).
+- **Drawing fixes**: a rectangle / circle / polygon started on a face is drawn on that face (also from its corner), only corners
+  and middles you can **see** snap (a hidden one behind the box took the click and drew nothing), the second corner stays on the
+  first one's plane, and a shape with no size says so. **Esc** ends a line (or drops a half-drawn shape) and the tool **stays on**
+  - before, the same Esc also left the tool for 🔄 Orbit, so the next click turned the view; Esc again = 🔄 Orbit as before.
+- **✂ Caps** (the section slider): ■ is a dropdown - **■ Both / ▀ Top / ▄ Bottom / ☐ None** - which cut faces of closed solids
+  are filled. The same choice is in a solid's panel while the section cuts.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

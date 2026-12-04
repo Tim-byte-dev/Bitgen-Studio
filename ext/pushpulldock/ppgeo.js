@@ -392,6 +392,34 @@
     return { point: add(p1, mul(d1, t)), t };
   }
   /** a rectangle's 4 corners from two opposite corners on a plane (n) - on the ground: axis-aligned */
+  /** 3.180.0: a face drawn by ◯ Circle / ⬠ Polygon that is still a regular polygon -> {kind, c, r, n, sides, start, free}
+   *  (free: nothing else is built on it - its corners are its own, or only the hole it made in the face it was drawn on) */
+  function circleOf(M, F) {
+    if (!F || (F.circ !== "circle" && F.circ !== "polygon") || F.loops.length !== 1) return null;
+    const P = loopPts(M, F.loops[0]), k = P.length; if (k < 3) return null;
+    const c = mul(P.reduce((s, p) => add(s, p), [0, 0, 0]), 1 / k), r = len(sub(P[0], c)); if (r < 1e-9) return null;
+    if (P.some((p) => Math.abs(len(sub(p, c)) - r) > 1e-6 * (1 + r))) return null;
+    for (let i = 0; i < k; i++) if (Math.abs(len(sub(P[(i + 1) % k], P[i])) - len(sub(P[1], P[0]))) > 1e-6 * (1 + r)) return null;
+    const n = faceNormal(M, F), B = basis(n), d = sub(P[0], c), start = Math.atan2(dot(d, B.w), dot(d, B.u));
+    const mine = new Set(F.loops[0]), key = [...mine].sort((x, y) => x - y).join(",");
+    const free = !M.f.some((G) => G !== F && G.loops.some((l) => l.some((i) => mine.has(i)) && [...new Set(l)].sort((x, y) => x - y).join(",") !== key))
+      && !M.e.some((E) => mine.has(E.a) || mine.has(E.b));
+    return { kind: F.circ, c, r, n, sides: k, start, free };
+  }
+  /** 3.180.0: the circle / polygon redrawn with other segments / radius (same centre, plane, first corner's direction) ->
+   *  the new face | null (built on - push/pulled, lines drawn to it - or the new one would not fit) */
+  function recircle(M, fid, sides, r) {
+    const F = face(M, fid), C = circleOf(M, F); if (!C || !C.free) return null;
+    const k = Math.max(3, Math.min(360, Math.round(+sides || C.sides))), R = +r > 1e-6 ? +r : C.r;
+    const key = [...new Set(F.loops[0])].sort((x, y) => x - y).join(",");
+    M.f = M.f.filter((G) => G !== F);
+    M.f.forEach((G) => { G.loops = G.loops.filter((l, j) => j === 0 || [...new Set(l)].sort((x, y) => x - y).join(",") !== key); });   // the hole it made
+    gc(M);
+    const N = addFace(M, circlePts(C.c, R, C.n, k, C.start), { grp: F.grp, mat: F.mat, keepWinding: true });
+    if (!N) return null;
+    N.circ = F.circ; if (F.nm) N.nm = F.nm;
+    return N;
+  }
   function rectPts(a, b, n) {
     const N = norm(n || [0, 0, 1]);
     let u = Math.abs(N[2]) > 0.999 ? [1, 0, 0] : norm(cross([0, 0, 1], N));
@@ -426,7 +454,7 @@
     const ok = (i) => Number.isInteger(i) && i >= 0 && i < M.v.length;
     M.f = (Array.isArray(o.f) ? o.f : []).filter((F) => F && Array.isArray(F.loops) && F.loops.length && F.loops.every((l) => Array.isArray(l) && l.length >= 3 && l.every(ok)))
       .map((F) => Object.assign({ id: +F.id || 0, loops: F.loops.map((l) => l.slice()), mat: typeof F.mat === "string" && (/^#[0-9a-f]{6}$/i.test(F.mat) || /^(mat:[a-z_]{2,24}|tex:[a-z0-9_]{1,24})$/.test(F.mat)) ? F.mat : null, grp: +F.grp || null },
-        typeof F.nm === "string" && F.nm.trim() ? { nm: F.nm.trim().slice(0, 60) } : {}, F.hid ? { hid: true } : {}));   // 2.667.0: a shape's name (the objects panel) rides on its faces; 3.8.0: 👁 hidden
+        typeof F.nm === "string" && F.nm.trim() ? { nm: F.nm.trim().slice(0, 60) } : {}, F.hid ? { hid: true } : {}, F.circ === "circle" || F.circ === "polygon" ? { circ: F.circ } : {}));   // 3.180.0: drawn by ◯ / ⬠ (its Segments in ⚙ Properties)   // 2.667.0: a shape's name (the objects panel) rides on its faces; 3.8.0: 👁 hidden
     M.e = (Array.isArray(o.e) ? o.e : []).filter((E) => E && ok(E.a) && ok(E.b) && E.a !== E.b).map((E) => Object.assign({ id: +E.id || 0, a: E.a, b: E.b, grp: +E.grp || null }, E.hid ? { hid: true } : {}));
     M.g = (Array.isArray(o.g) ? o.g : []).filter((g) => g && +g.id).map((g) => Object.assign({ id: +g.id, name: String(g.name || "Group").slice(0, 60) }, g.soft ? { soft: true } : {}, g.hidden ? { hidden: true } : {},
       +g.crease > 0 ? { crease: Math.min(89, +g.crease) } : {}, +g.solid ? { solid: +g.solid } : {}));   // 3.136.0: a 🧊 solid's triangles (ppsolid.js) - lines hidden under crease degrees
@@ -454,7 +482,7 @@
 
   const api = { partsOf, separate, EPS, newModel, vAt, face, newell, faceNormal, facePlane, faceArea, loopPts, basis, to2, inPoly2, neighbours, innerFaces, hostOf,
     addFace, addEdge, insertOnEdge, pushPull, offset, offsetLoop2, selVerts, move, rotateZ, scale, copyOf, remove, group, explode, gc, bbox,
-    closestOnLine, linesClosest, hiddenGroups, isHidden, setHidden, rectPts, circlePts, parseVcb, fmtLen, fromJson, toJson, edgeKey, faceEdgeKeys, loopEdges,
+    closestOnLine, linesClosest, hiddenGroups, isHidden, setHidden, rectPts, circlePts, circleOf, recircle, parseVcb, fmtLen, fromJson, toJson, edgeKey, faceEdgeKeys, loopEdges,
     v3: { sub, add, mul, dot, cross, len, norm } };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && typeof root === "object") root.PPGeo = api;

@@ -227,6 +227,15 @@
       if (s.f.length === 1) {
         const F = G().face(m, s.f[0]); if (!F) return;
         K.head("▭ Face · " + (+G().faceArea(m, F).toFixed(3)) + " m²");
+        // 3.180.0 (Tim: "when circles are drawn add segments to properties"): a ◯ circle / ⬠ polygon - its Segments + Radius
+        const C = G().circleOf(m, F);
+        if (C) {
+          const redo = (k, r) => { const b = ctx.snapshot(), N = G().recircle(M(), F.id, k, r); if (!N) { ctx.restore(b); ctx.status("that circle cannot be redrawn - something is built on it"); return; } ctx.commit((C.kind === "circle" ? "circle" : "polygon") + " segments", b); ctx.setSel({ f: [N.id], e: [], k: [], p: [] }); ctx.status((C.kind === "circle" ? "◯ " : "⬠ ") + N.loops[0].length + " segments"); K.refresh(); };
+          K.box.appendChild(K.el("div", "pph", (C.kind === "circle" ? "◯ Circle" : "⬠ Polygon") + " · r " + fmt(C.r)));
+          const si = K.numIn(C.kind === "circle" ? "Segments" : "Sides", C.sides, (v) => redo(v), 1, 3, 360); si.dataset.segments = "1";
+          const ri = K.numIn("Radius", C.r, (v) => redo(C.sides, v), 0.01, 0.001, 1e4, "m"); ri.dataset.radius = "1";
+          if (!C.free) { si.disabled = true; ri.disabled = true; hint(K, "Built on (push/pulled or lines drawn to it): its segments are fixed now - undo to change them."); }
+        }
         const isLast = last && last.fid2 === F.id, d0 = isLast ? last.d : state.fx.d, t0 = isLast ? last.twist : state.fx.twist;
         K.numIn("Extrude", d0, (v) => { if (isLast) finishExtrude(last.base, last.fid, v, last.twist); else state.fx.d = v; K.refresh(); }, 0.05, -1e3, 1e3, "m");
         K.numIn("Twist", t0, (v) => { if (isLast) finishExtrude(last.base, last.fid, last.d, v); else state.fx.twist = v; K.refresh(); }, 5, -720, 720, "°");

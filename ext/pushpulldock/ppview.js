@@ -248,6 +248,14 @@
       return null;
     }
     const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    /** 3.180.0: is the point in sight - no face of the model in front of it (see-through styles: always) */
+    function seen(p) {
+      if (V.styleName === "wire" || V.styleName === "xray") return true;
+      const r = R.domElement.getBoundingClientRect(), s = screen(p), e = { clientX: r.left + s[0], clientY: r.top + s[1] }, h = hitFace(e);
+      if (!h) return true;
+      const o = rc.ray.origin, dv = rc.ray.direction, t = (p[0] - o.x) * dv.x + (p[1] - o.y) * dv.y + (p[2] - o.z) * dv.z;
+      return h.dist >= t - (1e-3 * Math.abs(t) + 1e-5);
+    }
     function segScreenDist(m, A, B) {
       const a = screen(A), b = screen(B); if (a[2] > 1 || b[2] > 1) return { d: Infinity, t: 0 };
       const ab = [b[0] - a[0], b[1] - a[1]], L = ab[0] * ab[0] + ab[1] * ab[1]; let t = L ? ((m[0] - a[0]) * ab[0] + (m[1] - a[1]) * ab[1]) / L : 0; t = Math.max(0, Math.min(1, t));
@@ -281,8 +289,13 @@
       // endpoints + midpoints
       let best = null;
       const usedV = new Set(); edges.forEach((E) => { if (inGroup(E, opt)) { usedV.add(E.a); usedV.add(E.b); } });
-      usedV.forEach((i) => { const s = screen(M.v[i]); if (s[2] > 1 || !kept(M.v[i])) return; const d = d2(m, s); if (d < 10 && (!best || d < best.d)) best = { d, p: M.v[i], kind: "Endpoint" }; });
-      if (!best) edges.forEach((E) => { if (!inGroup(E, opt)) return; const mid = g.v3.mul(g.v3.add(M.v[E.a], M.v[E.b]), 0.5), s = screen(mid); if (s[2] > 1 || !kept(mid)) return; const d = d2(m, s); if (d < 9 && (!best || d < best.d)) best = { d, p: mid, kind: "Midpoint" }; });
+      // 3.180.0: only a corner / middle you can SEE - one hidden behind a face (the far side of a box) took the click from the
+      // face you were drawing on (Tim: "drawing tools fail after first use" - a rect on a pushed box's top went nowhere)
+      const near = (list) => { list.sort((x, y) => x.d - y.d); for (let k = 0; k < list.length && k < 6; k++) if (seen(list[k].p)) return list[k]; return null; };
+      let cand = [];
+      usedV.forEach((i) => { const s = screen(M.v[i]); if (s[2] > 1 || !kept(M.v[i])) return; const d = d2(m, s); if (d < 10) cand.push({ d, p: M.v[i], kind: "Endpoint" }); });
+      best = near(cand);
+      if (!best) { cand = []; edges.forEach((E) => { if (!inGroup(E, opt)) return; const mid = g.v3.mul(g.v3.add(M.v[E.a], M.v[E.b]), 0.5), s = screen(mid); if (s[2] > 1 || !kept(mid)) return; const d = d2(m, s); if (d < 9) cand.push({ d, p: mid, kind: "Midpoint" }); }); best = near(cand); }
       if (!best) { const so = screen([0, 0, 0]), d0 = d2(m, so); if (so[2] <= 1 && d0 < 10) best = { d: d0, p: [0, 0, 0], kind: "Origin" }; }
       (opt.extra || []).forEach((x) => { const s = screen(x.p); const d = d2(m, s); if (d < 10 && (!best || d < best.d)) best = { d, p: x.p, kind: x.kind || "Center" }; });
       if (best) return found(best.p, best.kind);
@@ -534,7 +547,7 @@
       R, scene, controls, canvas: R.domElement, cam: () => cam, hemi, sun, grid, ground, axes,   // 2.647.0: + axes (the floorplan hides them)
       setModel(M) { V.M = M; rebuild(); }, pano, rebuild, setSel(s) { V.sel = s || { f: [], e: [] }; paintSel(); draw(); }, setHover(h) { V.hover = h; paintSel(); draw(); },
       setGroup(gid) { V.group = gid || null; rebuild(); },
-      ray, screen, pick, snap, preview, tri, setClip, kept, model3: model, faceMeshes: () => faceMeshes, view, lookAlong, extents: () => extents(), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
+      ray, screen, pick, snap, seen, preview, tri, setClip, kept, model3: model, faceMeshes: () => faceMeshes, view, lookAlong, extents: () => extents(), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
     });
     size(); view("iso");
     return V;

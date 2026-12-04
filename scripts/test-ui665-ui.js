@@ -32,7 +32,7 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
     await api("/api/projects/new", { name: PN }); await api("/api/projects/load", { name: PN });
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.H3PushPull && window.PPSheets && window.PPSheetsDlg && document.getElementById("tX_pushpulldock"), null, { timeout: 60000 });
-    await ev(() => { const d = document.getElementById("pushpulldock"); if (d.classList.contains("dockgone")) toggleDockGone("pushpulldock", "tX_pushpulldock"); (localStorage.setItem("h3.dockmax.off", "1"), localStorage.removeItem("pp.sheets"), H3PushPullFrame.toggleMaxed(true)); });
+    await ev(() => { const d = document.getElementById("pushpulldock"); if (d.classList.contains("dockgone")) toggleDockGone("pushpulldock", "tX_pushpulldock"); (localStorage.setItem("h3.dockmax.off", "1"), localStorage.setItem("h3.pparch.shown", "1"), window.H3PPArch && H3PPArch.paint(), localStorage.removeItem("pp.sheets"), H3PushPullFrame.toggleMaxed(true)); });
     await p.waitForFunction(() => H3PushPull.state.booted && H3PushPull.state.M, null, { timeout: 40000 });
     const bar = await ev(() => { const b = document.getElementById("ppPlans"); return b && { t: b.textContent, prev: b.previousElementSibling && b.previousElementSibling.id, shown: b.offsetWidth > 0 }; });
     check("the bar: 📄 Plans right after ✨ Photo", bar && bar.t === "📄 Plans" && bar.prev === "ppReal" && bar.shown, bar);

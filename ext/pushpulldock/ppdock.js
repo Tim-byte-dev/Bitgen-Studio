@@ -329,6 +329,8 @@
     if (TT && S.TV) { const sep = doc.createElement("div"); sep.className = "pptsep pparch"; sep.textContent = "Ground"; box.appendChild(sep); TT.TOOLS.forEach((t) => one(t, TT.HINT[t[0]], "pparch")); }
     // 3.136.0 (Tim: "the tools go in sketcher and image-editor"): 🧊 SOLID - Fusion-style parametric solids (ppsolid.js)
     const SO = root.PPSolid; if (SO) { const sep = doc.createElement("div"); sep.className = "pptsep ppsolidsep"; sep.textContent = "Solid"; box.appendChild(sep); SO.TOOLS.forEach((t) => one(t, SO.HINT[t[0]], "ppsolid", SO.run)); }
+    // 3.180.0 (Tim: "create some primatives as a starting point for a model"): ⬚ SHAPES - a box, cylinder, sphere … as 🧊 solids (ppprim.js)
+    const PR = root.PPPrim; if (PR) { const sep = doc.createElement("div"); sep.className = "pptsep ppsolidsep ppprimsep"; sep.textContent = "Shapes"; box.appendChild(sep); PR.TOOLS.forEach((t) => one(t, PR.HINT[t[0]], "ppprim", PR.make)); }
     const sw = $("ppSw");
     PALETTE.forEach((c) => { const b = doc.createElement("button"); b.type = "button"; b.style.background = c; b.title = c; b.dataset.c = c; b.onclick = () => setColor(c); sw.appendChild(b); });
     paintSw();
@@ -418,7 +420,7 @@
       V: S.V, model: () => S.M, sel: () => S.sel, setSel: (s) => { S.sel = Object.assign({ f: [], e: [], k: [], p: [] }, s); S.V.setSel(S.sel); info(); if (S.T && S.T.arch && !S.T.arch.sel()) S.T.arch.props(); },
       group: () => S.group, enterGroup, status: msg, statusText: () => ($("ppMsg") || {}).textContent || "", vcbLabel: (t) => { $("ppVcbL").textContent = t || "Measurements"; }, vcbValue: (t) => { if (doc.activeElement !== $("ppVcb")) $("ppVcb").value = t || ""; },
       snapshot, commit, restore, redraw: () => { S.V.rebuild(); }, color: () => S.color, setColor, erase, separate,
-      toolChanged: (n) => { doc.querySelectorAll("#ppTools button").forEach((b) => b.classList.toggle("on", b.id === "ppT_" + n)); },
+      toolChanged: (n) => { doc.querySelectorAll("#ppTools button").forEach((b) => b.classList.toggle("on", b.id === "ppT_" + n)); if (root.H3PPArch && root.H3PPArch.used) root.H3PPArch.used(n); },   // 3.180.0: a hidden building tool taken = 🏛 shown
       archView: S.A ? () => S.A : null, terrainView: S.TV ? () => S.TV : null, onSel: () => info(), onThrough: () => paintViewSel(), leavePlan: () => { if (S.P && S.P.on()) setPlan(false, true); }, zoomPicked: () => zoomSel(), resized: () => { if (S.V) S.V.size(); },
       // 2.628.0: the 🛋 Furniture tool's "3D models" - the project's models (as a group, like ⤒ Import)
       models: () => api("/api/tlcanvas/models").then((j) => (j.models || []).filter((x) => /\.(glb|gltf|obj|fbx)$/i.test(x.name)).map((x) => x.name)),

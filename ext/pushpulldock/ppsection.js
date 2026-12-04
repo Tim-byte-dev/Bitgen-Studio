@@ -15,7 +15,11 @@
  * level; double-click a handle = back to its end. ↺ puts the whole model back; ■ fills or not. » folds the panel to a tab
  * (the cut stays - the tab shows ✂ in orange while it cuts).
  *
- * Pure (Node: scripts/test-pp316400.js): AXES, extentAlong, levelsAlong, snapTo, planesFor, sliceTris, closedSets, stepLevel.
+ * 3.180.0 (Tim: "add cap top, cap bottom, cap both dropdown - slider to cut works"): ■ is a dropdown - Caps: ■ Both /
+ *   ▀ Top (the cut from above: the top handle, each box's high side) / ▄ Bottom (the low handles) / ☐ None. The same choice
+ *   shows in a 🧊 solid's panel while the section cuts (ppsolid.js -> capsRow).
+ * Pure (Node: scripts/test-pp316400.js): AXES, extentAlong, levelsAlong, snapTo, planesFor, sliceTris, closedSets, stepLevel,
+ *   CAPS, capsOf (true / false / a word -> "both" | "top" | "bottom" | "none"), capped(caps, side).
  */
 (function (root) {
   "use strict";
@@ -51,6 +55,10 @@
   }
   /** the cutting planes {n, c} (kept where n·p + c ≥ 0) for the cuts [{dir, lo, hi}] - an end at (or past) the model's end cuts
    *  nothing; ext per cut = its [min, max] */
+  /** 3.180.0: which cut faces are filled */
+  const CAPS = [["both", "■ Both"], ["top", "▀ Top"], ["bottom", "▄ Bottom"], ["none", "☐ None"]];
+  const capsOf = (v) => (v === true || v == null ? "both" : v === false ? "none" : CAPS.some((c) => c[0] === v) ? v : "both");
+  const capped = (caps, side) => { const c = capsOf(caps); return c === "both" || (c === "top" && side === "hi") || (c === "bottom" && side === "lo"); };
   function planesFor(cuts) {
     const out = [];
     for (const k of cuts || []) {
@@ -89,7 +97,7 @@
     return out;
   }
 
-  const pure = { AXES, extentAlong, levelsAlong, snapTo, stepLevel, planesFor, sliceTris, closedSets };
+  const pure = { AXES, extentAlong, levelsAlong, snapTo, stepLevel, planesFor, sliceTris, closedSets, CAPS, capsOf, capped };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
@@ -97,7 +105,7 @@
   const P = () => root.H3PushPull, ST = () => (P() ? P().state : null), G = () => root.PPGeo;
   const $ = (id) => doc.getElementById(id);
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } return null; };
-  const SEC = { open: ls("h3.pp.section.open") === "1", mode: "one", axis: "z", one: { lo: null, hi: null }, box: { x: [null, null], y: [null, null], z: [null, null] }, caps: true, face: null, V: null, cache: null, group: null, drag: null };
+  const SEC = { open: ls("h3.pp.section.open") === "1", mode: "one", axis: "z", one: { lo: null, hi: null }, box: { x: [null, null], y: [null, null], z: [null, null] }, caps: "both", face: null, V: null, cache: null, group: null, drag: null };
   const el = (tag, cls, txt) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const fmt = (v) => (G() && G().fmtLen ? G().fmtLen(v) : (+v).toFixed(3) + " m");
 
@@ -107,7 +115,7 @@
     s.textContent = "#ppSection{position:absolute;right:8px;top:8px;bottom:8px;z-index:6;display:flex;flex-direction:column;gap:4px;background:var(--panel,#1f1c17);border:1px solid var(--line,#444);border-radius:6px;padding:5px;font-size:11px;box-shadow:0 4px 16px #0007;user-select:none;box-sizing:border-box}"
       + "#ppSection.fold{top:auto;bottom:auto;top:50%;transform:translateY(-50%);padding:4px 2px;cursor:pointer;writing-mode:vertical-rl;text-orientation:mixed;width:24px;align-items:center}#ppSection.fold.on{border-color:var(--tiger,#f59e2c);color:var(--tiger,#f59e2c)}"
       + "#ppSection .sh{display:flex;align-items:center;justify-content:space-between;gap:4px;font-weight:600;color:var(--tiger,#f59e2c)}#ppSection button{font-size:11px;padding:1px 5px;min-width:22px}"
-      + "#ppSection .sm{display:flex;gap:2px}#ppSection .sm button{flex:1}#ppSection button.on{background:var(--tiger,#f59e2c);color:#111;border-color:var(--tiger,#f59e2c)}"
+      + "#ppSection .sm{display:flex;gap:2px}#ppSection .sm button{flex:1}#ppSection select.caps{font-size:11px;min-width:0;flex:1;max-width:100%}#ppSection button.on{background:var(--tiger,#f59e2c);color:#111;border-color:var(--tiger,#f59e2c)}"
       + "#ppSection .sr{flex:1;display:flex;gap:6px;justify-content:center;min-height:120px}#ppSection .rg{display:flex;flex-direction:column;align-items:center;gap:2px;width:30px}"
       + "#ppSection .tr{position:relative;flex:1;width:8px;border-radius:4px;background:var(--line,#444);cursor:pointer}#ppSection .bd{position:absolute;left:0;right:0;border-radius:4px;background:#2680eb;cursor:grab}"
       + "#ppSection .hd{position:absolute;left:-7px;width:22px;height:12px;margin-top:-6px;border-radius:3px;background:var(--tiger,#f59e2c);border:1px solid #0008;cursor:ns-resize;outline:none}#ppSection .hd:focus{box-shadow:0 0 0 2px #fff8}"
@@ -163,7 +171,7 @@
       let size = 10; if (c.pts.length) { const e = ["x", "y", "z"].map((k) => extentAlong(c.pts, AXES[k])); size = Math.max(1, Math.hypot(...e.map((x) => x[1] - x[0]))) * 3; }
       planes.forEach((pl, i) => {
         const others = planes.filter((_, j) => j !== i);
-        if (SEC.caps && shut) {
+        if (capped(SEC.caps, list[i].side) && shut) {
           // the stencil counts how many closed surfaces lie behind each pixel of the cut: back faces +1, front faces −1
           const base = { depthWrite: false, depthTest: false, colorWrite: false, stencilWrite: true, stencilFunc: T.AlwaysStencilFunc, clippingPlanes: [pl] };
           const back = new T.MeshBasicMaterial(Object.assign({}, base, { side: T.BackSide, stencilFail: T.IncrementWrapStencilOp, stencilZFail: T.IncrementWrapStencilOp, stencilZPass: T.IncrementWrapStencilOp }));
@@ -184,6 +192,7 @@
       V.scene.add(g);
     }
     V.draw(); paint();
+    const on = planes.length > 0; if (on !== SEC.was) { SEC.was = on; try { if (root.PPSolid && root.PPSolid.paint) root.PPSolid.paint(); } catch (e) { /* fine */ } }   // 3.180.0: its ✂ Caps row comes / goes
   }
 
   /* ---------------- the panel */
@@ -203,7 +212,7 @@
     if (o.axis) { SEC.axis = o.axis; if (o.axis === "face") pickFace(); SEC.one = { lo: null, hi: null }; }
     if ("lo" in o) SEC.one.lo = o.lo; if ("hi" in o) SEC.one.hi = o.hi;
     if (o.box) Object.keys(o.box).forEach((k) => { SEC.box[k] = o.box[k].slice(); });
-    if ("caps" in o) SEC.caps = !!o.caps;
+    if ("caps" in o) SEC.caps = capsOf(o.caps);
     apply();
   }
   function reset() { SEC.one = { lo: null, hi: null }; SEC.box = { x: [null, null], y: [null, null], z: [null, null] }; apply(); }
@@ -253,8 +262,20 @@
     if (root.PPFlex && on) root.PPFlex.sectionButtons(b, planesFor(C));   // 3.169.0: ⌿ Keep / ⌿ Split - the cut made real (ppflex.js)
     const ft = el("div", "sm");
     const rb = el("button", "ghost", "↺"); rb.type = "button"; rb.title = "The whole model again (no cut)"; rb.disabled = !on; rb.onclick = reset; ft.appendChild(rb);
-    const cb = el("button", "ghost" + (SEC.caps ? " on" : ""), "■"); cb.type = "button"; cb.title = "Fill the cut faces of closed solids (off: see into them)"; cb.onclick = () => { SEC.caps = !SEC.caps; apply(); }; ft.appendChild(cb);
+    ft.appendChild(capsSel());
     b.appendChild(ft);
+  }
+  /** 3.180.0: the Caps dropdown (here, and in a 🧊 solid's panel) */
+  function capsSel() {
+    const x = el("select", "caps"); x.dataset.caps = "1"; x.title = "Fill the cut faces of closed solids: both cuts, only the top one (from above), only the bottom one - or none (see into them)";
+    CAPS.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; x.appendChild(o); }); x.value = capsOf(SEC.caps);
+    x.onchange = () => { SEC.caps = capsOf(x.value); apply(); try { if (root.PPSolid) root.PPSolid.paint(); } catch (e) { /* fine */ } };
+    return x;
+  }
+  /** a 🧊 solid's panel: "✂ Caps" while the section cuts */
+  function capsRow(b) {
+    if (!active()) return;
+    const r = el("label", "sr"); r.dataset.seccaps = "1"; r.appendChild(el("span", "", "✂ Caps")); r.appendChild(capsSel()); b.appendChild(r);
   }
   /** one double slider (top = the far end) for a cut */
   function range(k) {
@@ -320,5 +341,5 @@
     if (!a || !a._key || !a.closest || !a.closest("#ppSection") || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown")) return;
     ev.preventDefault(); a._key(ev);
   }, true);
-  root.PPSection = Object.assign({}, pure, { state: SEC, set, reset, apply, open: setOpen, paint, active, cuts: () => cuts(), planes: () => planesFor(cuts()) });
+  root.PPSection = Object.assign({}, pure, { state: SEC, capsRow, set, reset, apply, open: setOpen, paint, active, cuts: () => cuts(), planes: () => planesFor(cuts()) });
 })(typeof window !== "undefined" ? window : globalThis);

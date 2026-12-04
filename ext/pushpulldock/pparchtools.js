@@ -1016,7 +1016,8 @@
       if (asel && !x) asel = null;
       const ED = ctx.edit ? ctx.edit() : null, edit = !tool && !x && ED && ED.wants();     // 2.625.0: a face / edges / a corner of the model
       if (!tool && !x && !edit && ctx.otherPanel && ctx.otherPanel()) return;   // 2.653.0: the ⛰ Terrain tool's own panel
-      if (!tool && !x && !edit) { box.style.display = "none"; ctx.resized && ctx.resized(); return; }
+      const shp = !tool && !x && !edit && ctx.shapeTool ? ctx.shapeTool() : null;   // 3.180.0: ◯ / ⬠ on - its Segments
+      if (!tool && !x && !edit && !shp) { box.style.display = "none"; ctx.resized && ctx.resized(); return; }
       box.style.display = "block";
       const el = (tag, cls, txt) => { const e = root.document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
       // a narrow docker: the panel folds to a ⚙ tab over the view (it would cover it) - a click opens / closes it
@@ -1291,6 +1292,14 @@
         return true;
       }
       if (edit) { ED.panel({ box, el, head, row, numIn, selIn, chkIn, btns, refresh: props }); ctx.resized && ctx.resized(); return; }
+      if (shp) {
+        const word = shp.tool === "circle" ? "◯ Circle" : "⬠ Polygon", L = shp.last;
+        head(L ? word + " just drawn · r " + G().fmtLen(L.r) : word + " - the next one");
+        const si = numIn(shp.tool === "circle" ? "Segments" : "Sides", L ? L.sides : shp.sides, (v) => { shp.set(v); props(); }, 1, 3, 360); si.dataset.segments = "1";
+        if (L) { const ri = numIn("Radius", L.r, (v) => { shp.set(L.sides, v); props(); }, 0.01, 0.001, 1e4, "m"); ri.dataset.radius = "1"; }
+        box.appendChild(el("div", "pphint", L ? "Change it and the circle is redrawn (the next ones get the same) - until you build on it. Or type 32s in the Measurements box." : "The next one has this many - or type 32s in the Measurements box while drawing."));
+        ctx.resized && ctx.resized(); return;
+      }
       if (tool && !(tool === "camera" && x && asel.ak === "cam")) {     // 2.629.0: a camera just placed shows ITS panel (its buttons)
         head({ room: "⌂ Room", wall: "▮ Wall", door: "🚪 Door", window: "🪟 Window", floor: "▦ Floor", ceiling: "⌓ Ceiling", roof: "△ Roof", light: "💡 Light", stairs: "▟ Stairs", furniture: "🛋 Furniture", camera: "📷 Camera" }[tool] + " - the next one");
         const o = O[tool];

@@ -55,8 +55,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 
     // ---- 🏛 Architecture
     const ab = await ev(() => { const b = document.getElementById("ppArchBtn"), pl = document.getElementById("ppPlan"); return { there: !!b, before: !!(b && pl && b.nextElementSibling === pl), on: b && b.classList.contains("on") }; });
-    check("🏛 Architecture is on the Sketcher's top bar (before 📐 Plan), lit", ab.there && ab.before && ab.on, ab);
+    check("🏛 Architecture is on the Sketcher's top bar (before 📐 Plan) - 3.180.0: NOT lit, its tools hidden until it is pressed", ab.there && ab.before && !ab.on && await ev(() => getComputedStyle(document.getElementById("ppT_wall")).display === "none" && getComputedStyle(document.getElementById("ppPlan")).display === "none"), ab);
     await ev(() => H3PushPull.tool("wall"));
+    check("3.180.0: a building tool taken by its key / a script shows them (🏛 lit, the wall button there)", await ev(() => document.getElementById("ppArchBtn").classList.contains("on") && getComputedStyle(document.getElementById("ppT_wall")).display !== "none"));
     await p.click("#ppArchBtn"); await p.waitForTimeout(150);
     const off = await ev(() => { const d = (id) => { const e = document.getElementById(id); return e ? getComputedStyle(e).display : "gone"; }; return { wall: d("ppT_wall"), terrain: d("ppT_terrain"), plan: d("ppPlan"), cut: d("ppCut"), plans: d("ppPlans"), wt: d("ppWTBtn"), sel: d("ppT_select"), line: d("ppT_line"), seps: [...document.querySelectorAll("#ppTools .pptsep:not(.ppsolidsep)")].filter((x) => getComputedStyle(x).display !== "none").length, tool: H3PushPull.state.T.name() }; });
     check("off: the Build + Ground tools and 📐 Plan / ⌂ Cut-away / 📄 Plans / 🧱 Wall types hide; the drawing tools stay; the wall tool in use -> Select", off.wall === "none" && off.terrain === "none" && off.plan === "none" && off.cut === "none" && off.plans === "none" && off.wt === "none" && off.sel !== "none" && off.line !== "none" && off.seps === 0 && off.tool === "select", off);

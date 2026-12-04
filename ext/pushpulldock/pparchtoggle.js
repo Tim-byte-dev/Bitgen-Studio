@@ -5,15 +5,18 @@
  *   the toolbox's BUILD and GROUND parts (ppdock.js marks them .pparch) and the bar's 📐 Plan + its storey, ⌂ Cut-away,
  *   🧱 Wall types, 📄 Plans. A building tool that is in use when they hide goes back to ➤ Select. Kept (h3.pparch.on).
  *   The building itself stays in the model and in view - only the tools hide.
+ * 3.180.0 (Tim: "only show architecture tools when architecture button is pressed, hide/show architecture toggle"): HIDDEN
+ *   until 🏛 is pressed (a new key, h3.pparch.shown - so everyone starts with them hidden). A building tool taken by its key
+ *   (W, R …) or by a script shows them (it is in use - its button is lit where you can see it).
  * Pure (tested): BAR (the bar buttons it hides). */
 (function (root) {
   "use strict";
   const BAR = ["ppPlan", "ppPlanLvl", "ppCut", "ppWTBtn", "ppPlans"];
-  const KEY = "h3.pparch.on";
+  const KEY = "h3.pparch.shown";
   const doc = root.document;
   if (!doc) { if (typeof module !== "undefined") module.exports = { BAR, KEY }; return; }
   const $ = (id) => doc.getElementById(id);
-  const isOn = () => { try { return root.localStorage.getItem(KEY) !== "0"; } catch (e) { return true; } };
+  const isOn = () => { try { return root.localStorage.getItem(KEY) === "1"; } catch (e) { return false; } };
   function css() {
     if ($("ppArchCss")) return;
     const s = doc.createElement("style"); s.id = "ppArchCss";
@@ -47,5 +50,7 @@
   }
   // the bar is there at load; the toolbox and 🧱's button come when the Sketcher boots - marked again as they arrive
   const iv = setInterval(() => { if (mount() && $("ppT_select") && $("ppWTBtn")) clearInterval(iv); else paint(); }, 500);
-  root.H3PPArch = { BAR, set, on: isOn, paint, mount };
+  /** 3.180.0: a building tool taken while hidden (its key / a script) shows them */
+  function used(name) { const b = $("ppT_" + name); if (b && b.classList.contains("pparch") && !isOn()) set(true); }
+  root.H3PPArch = { BAR, KEY, set, on: isOn, paint, mount, used };
 })(typeof window !== "undefined" ? window : globalThis);

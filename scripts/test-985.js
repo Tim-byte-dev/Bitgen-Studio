@@ -51,7 +51,7 @@ const z = globalThis.PPTools.TOOLS.find((t) => t[0] === "zoom");
 check("🔍 Zoom in the toolbox (no key - Z is 📷 Camera), its hint", z && z[1] === "🔍" && z[3] === "" && /click zooms in/.test(globalThis.PPTools.HINT.zoom));
 check("🔍 left drag = dolly (ppview leftDrag), a click = zoomAt ×1.5 at the pointer (Shift: out)", /mode === "zoom" \? T\.MOUSE\.DOLLY/.test(rd("ext/pushpulldock/ppview.js")) && /V\.zoomAt\(ev\.shiftKey \? 1 \/ 1\.5 : 1\.5/.test(tl));
 const AR = require(path.join(ROOT, "ext/pushpulldock/pparchtoggle.js"));
-check("🏛 hides the bar's 📐 Plan + storey, ⌂ Cut-away, 🧱 Wall types, 📄 Plans", AR.BAR.join() === "ppPlan,ppPlanLvl,ppCut,ppWTBtn,ppPlans" && AR.KEY === "h3.pparch.on");
+check("🏛 hides the bar's 📐 Plan + storey, ⌂ Cut-away, 🧱 Wall types, 📄 Plans", AR.BAR.join() === "ppPlan,ppPlanLvl,ppCut,ppWTBtn,ppPlans" && AR.KEY === "h3.pparch.shown");
 check("ppdock marks the Build + Ground parts of the toolbox .pparch", (rd("ext/pushpulldock/ppdock.js").match(/"pparch"\)\); \}/g) || []).length === 2 && /pptsep pparch/.test(rd("ext/pushpulldock/ppdock.js")));
 const ej = JSON.parse(rd("ext/pushpulldock/ext.json"));
 check("ext.json loads pparchtoggle.js (after ppdocks.js)", ej.scripts.indexOf("pparchtoggle.js") === ej.scripts.indexOf("ppdocks.js") + 1);

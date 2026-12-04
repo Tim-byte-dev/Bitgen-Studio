@@ -26,7 +26,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   try {
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.H3PushPull && window.PPSketchPlane && document.getElementById("tX_pushpulldock"), null, { timeout: 60000 });
-    await ev(() => { const d = document.getElementById("pushpulldock"); if (d.classList.contains("dockgone")) toggleDockGone("pushpulldock", "tX_pushpulldock"); localStorage.setItem("h3.dockmax.off", "1"); H3PushPullFrame.toggleMaxed(true); });
+    await ev(() => { const d = document.getElementById("pushpulldock"); if (d.classList.contains("dockgone")) toggleDockGone("pushpulldock", "tX_pushpulldock"); localStorage.setItem("h3.dockmax.off", "1"), localStorage.setItem("h3.pparch.shown", "1"), window.H3PPArch && H3PPArch.paint(); H3PushPullFrame.toggleMaxed(true); });
     await p.waitForFunction(() => H3PushPull.state.booted && H3PushPull.state.TV && H3PushPull.state.M && document.getElementById("ppLookAt"), null, { timeout: 40000 });
     // the saved model opens a moment after boot ("📂 …") - build the test room after it, or the open replaces it
     await p.waitForFunction(() => /📂/.test((document.getElementById("ppMsg") || {}).textContent || ""), null, { timeout: 15000 }).catch(() => {});

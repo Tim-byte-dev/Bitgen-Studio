@@ -36,7 +36,7 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
     await api("/api/projects/new", { name: PN }); await api("/api/projects/load", { name: PN });
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.H3PushPull && document.getElementById("tX_pushpulldock"), null, { timeout: 60000 });
-    await ev(() => { const d = document.getElementById("pushpulldock"); if (d.classList.contains("dockgone")) toggleDockGone("pushpulldock", "tX_pushpulldock"); (localStorage.setItem("h3.dockmax.off", "1"), H3PushPullFrame.toggleMaxed(true)); });
+    await ev(() => { const d = document.getElementById("pushpulldock"); if (d.classList.contains("dockgone")) toggleDockGone("pushpulldock", "tX_pushpulldock"); (localStorage.setItem("h3.dockmax.off", "1"), localStorage.setItem("h3.pparch.shown", "1"), window.H3PPArch && H3PPArch.paint(), H3PushPullFrame.toggleMaxed(true)); });
     await p.waitForFunction(() => H3PushPull.state.booted && H3PushPull.state.A && H3PushPull.state.P && window.PPPlan, null, { timeout: 40000 });
     // a kitchen + a bedroom sharing a wall: a door, a double door, a window, stairs, a light, a bed
     await ev(() => {
@@ -123,7 +123,10 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
     await ev(() => { H3PushPull.state.V.extents(); H3PushPull.tool("line"); }); await p.waitForTimeout(200); [x, y] = await scr([-1, 6, 0]); await p.mouse.click(x, y); await p.waitForTimeout(80);
     await p.keyboard.press("Escape"); await p.waitForTimeout(150);
     const ln = await ev(() => ({ t: H3PushPull.state.T.name(), st: Object.keys(H3PushPull.state.T.state()) }));
-    check("…a Line half way: Esc ends it - 🔄 Orbit", ln.t === "orbit" && !ln.st.length, ln);
+    await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+    const ln2 = await ev(() => H3PushPull.state.T.name());
+    // 3.180.0 (Tim: "check drawing tools they fail after first use"): the first Esc ends the line and the Line tool STAYS on; the next = 🔄 Orbit
+    check("…a Line half way: Esc ends it (3.180.0: the Line tool stays on); Esc again - 🔄 Orbit", ln.t === "line" && !ln.st.length && ln2 === "orbit", { ln, ln2 });
     const e2 = await ev(() => { const S = H3PushPull.state; return { r: S.T.escape(), t: S.T.name(), sel: S.sel, a: S.T.arch.sel(), g: S.group }; });
     check("…Esc in Orbit (2.648.0): ➤ Select - still the Sketcher's (it never docks a maximized Sketcher)", e2.r === true && e2.t === "select", e2);
 

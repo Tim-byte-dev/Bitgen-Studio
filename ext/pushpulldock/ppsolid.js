@@ -572,6 +572,23 @@
       return [x, r];
     }))).then((L) => { L.forEach(([x, r]) => placeMesh(M, x, r.mesh)); return done(); }).catch((e) => { U.err = errText(e, label); say("🧊 not changed - " + U.err); return false; }).finally(() => { U.busy = false; paint(); });
   }
+  /** 3.180.0: a new solid straight from a sketch + its first feature (⬚ Shapes - ppprim.js): {name, col, sk, fr, feat, prim}
+   *  -> Promise<solid id | null> (built, committed as one step, picked) */
+  function create(spec) {
+    const st = ST(); if (!st || !st.M || !B3()) return Promise.resolve(null);
+    if (U.sess) cancel(true);
+    const before = snap(), M = fresh(before), sid = M.n++, gid = M.n++;
+    const f = B3().normFeature(Object.assign({ id: "f" + Date.now().toString(36) + (++kseq).toString(36) }, spec.feat, { name: featName(null, spec.feat.type) }));
+    const so = { id: sid, gid, name: nameFor(M, spec.name || "Solid"), col: spec.col || null, body: { params: [], features: [f] }, sk: JSON.parse(JSON.stringify(spec.sk)), fr: JSON.parse(JSON.stringify(spec.fr)) };
+    if (spec.prim) so.prim = JSON.parse(JSON.stringify(spec.prim));
+    (M.solids = M.solids || []).push(so); groupRec(M, so);
+    U.busy = true; paint();
+    return buildMesh(so).then((r) => {
+      placeMesh(M, so, r.mesh); st.M = M; U.err = ""; P().commit("shape " + so.name, before); selectSolid(so);
+      say("🧊 " + so.name + " - its sizes: ⬚ in the solid panel · ↶ Ctrl+Z takes it back");
+      return so.id;
+    }).catch((e) => { U.err = errText(e, spec.feat.type); say("🧊 not made - " + U.err); return null; }).finally(() => { U.busy = false; paint(); });
+  }
   function stepOut(so) {
     const B = B3(); if (!root.Body3DOCC || !root.Body3DOCC.step) { say("⤓ STEP needs OpenCascade (static/body3docc.js)"); return; }
     const pl = planOf(so); if (!pl.job.ops.length) return;
@@ -613,6 +630,8 @@
     try { if (root.PPBrep) root.PPBrep.panel(b, so); } catch (e) { console.warn("Sketcher picks:", e); }   // 3.165.0: ◇ pick faces / edges / corners
     try { if (root.PPPath) root.PPPath.panel(b, so); } catch (e) { console.warn("Sketcher path:", e); }   // 3.167.0: ✎ Path / 👁 Isolate
     try { if (root.PPFlex) root.PPFlex.panel(b, so); } catch (e) { console.warn("Sketcher flex:", e); }   // 3.169.0: ⇔ Make flexible
+    try { if (root.PPPrim) root.PPPrim.panel(b, so); } catch (e) { console.warn("Sketcher shapes:", e); }   // 3.180.0: ⬚ a shape's sizes
+    try { if (root.PPSection && root.PPSection.capsRow) root.PPSection.capsRow(b); } catch (e) { /* fine */ }   // 3.180.0: ✂ Caps while the section cuts
     const bb = el("div", "sb");
     const ab = (txt, title, fn) => { const x = el("button", "ghost", txt); x.type = "button"; x.title = title; x.onclick = fn; bb.appendChild(x); };
     ab("◜ Fillet", HINT.sx_fillet, () => run("sx_fillet")); ab("◺ Chamfer", HINT.sx_chamfer, () => run("sx_chamfer")); ab("▢ Shell", HINT.sx_shell, () => run("sx_shell"));
@@ -929,7 +948,7 @@
   /** 3.143.0: a clicked face of a solid names the sketch plane after it ("a face of Solid 1") */
   function faceLabel(M, fid) { const F = G().face(M, fid), so = F && F.grp ? solidByGroup(M, F.grp) : null; return so ? "a face of " + so.name : null; }
 
-  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, paint, ok, cancel, edit, now, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
+  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, paint, ok, cancel, edit, now, create, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
     MESH,                                                               // 3.175.0: the built meshes (ppfeat: a solid's box)
     handles: () => (U.sess ? handles(U.sess) : []), onScreen, dragging: () => !!drag, faceLabel, stepOf });
 })(typeof window !== "undefined" ? window : globalThis);

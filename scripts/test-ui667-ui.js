@@ -35,7 +35,7 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
     await api("/api/projects/new", { name: PN }); await api("/api/projects/load", { name: PN });
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.H3PushPull && window.PPCons && document.getElementById("tX_pushpulldock"), null, { timeout: 60000 });
-    await ev(() => { const d = document.getElementById("pushpulldock"); if (d.classList.contains("dockgone")) toggleDockGone("pushpulldock", "tX_pushpulldock"); (localStorage.setItem("h3.dockmax.off", "1"), localStorage.setItem("pp.outline", "1"), H3PushPullFrame.toggleMaxed(true)); });
+    await ev(() => { const d = document.getElementById("pushpulldock"); if (d.classList.contains("dockgone")) toggleDockGone("pushpulldock", "tX_pushpulldock"); (localStorage.setItem("h3.dockmax.off", "1"), localStorage.setItem("h3.pparch.shown", "1"), window.H3PPArch && H3PPArch.paint(), localStorage.setItem("pp.outline", "1"), H3PushPullFrame.toggleMaxed(true)); });
     await p.waitForFunction(() => H3PushPull.state.booted && H3PushPull.state.M && document.getElementById("ppOutline"), null, { timeout: 40000 });
     // a flat rectangle and a box in a group
     await ev(() => { const S = H3PushPull.state, b0 = H3PushPull.snapshot(), M = S.M; M.v = []; M.f = []; M.e = []; M.g = []; M.arch = PPArch.empty();

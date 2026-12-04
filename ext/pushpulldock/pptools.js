@@ -81,6 +81,7 @@
         ctx.status(AT.HINT[name]); ctx.vcbLabel(AT.VCB[name] || ""); ctx.toolChanged(name); AT.use(name); return;
       }
       if (!HINT[name]) return;
+      if (name !== tool) lastShape = null;
       reset(); tool = name; if (AT) AT.use(null);
       V.leftDrag(name === "orbit" ? "orbit" : name === "pan" ? "pan" : name === "zoom" ? "zoom" : "");
       V.canvas.style.cursor = name === "orbit" ? ORBIT_CURSOR : name === "pan" ? "grab" : name === "zoom" ? "zoom-in" : name === "select" ? "default" : "crosshair";   // 2.632.0: Orbit = an orbit cursor, not the hand
@@ -148,8 +149,8 @@
       }
       if (tool === "rect" || tool === "circle" || tool === "polygon") {
         const s = snapAt(ev, st.a ? { from: st.a, plane: st.plane } : {});
-        if (!st.a) { const sp = SP(); st.a = s.p; st.plane = sp ? { n: sp.n, p: sp.p } : { n: s.n && s.kind === "On Face" ? s.n : [0, 0, 1], p: s.p }; st.face = sp ? null : s.face || null; return; }
-        finishShape(s.p); return;
+        if (!st.a) { const sp = SP(); st.a = s.p; st.plane = sp ? { n: sp.n, p: sp.p } : { n: s.n && s.kind === "On Face" ? s.n : faceUnder(ev, s.p) || [0, 0, 1], p: s.p }; st.face = sp ? null : s.face || null; return; }
+        finishShape(onPlane(s.p)); return;
       }
       if (tool === "pushpull") {
         if (st.F) { finishPP(); return; }
@@ -220,11 +221,11 @@
       if (tool === "rect" || tool === "circle" || tool === "polygon") {
         const s = snapAt(ev, st.a ? { from: st.a, plane: st.plane } : {});
         if (!st.a) { show(s); return; }
-        const P = shapePts(st.a, s.p); st.cur = s.p;
+        const q = onPlane(s.p), P = shapePts(st.a, q); st.cur = q;
         if (!P) { show(s); return; }
-        const dims = tool === "rect" ? rectDims(st.a, s.p) : null;
-        show(s, { lines: loopLines(P), faces: fan(P), tip: tool === "rect" ? g.fmtLen(Math.abs(dims[0])) + " × " + g.fmtLen(Math.abs(dims[1])) : "r " + g.fmtLen(v3.len(v3.sub(s.p, st.a))) });
-        ctx.vcbValue(tool === "rect" ? (+Math.abs(dims[0]).toFixed(3)) + "," + (+Math.abs(dims[1]).toFixed(3)) : g.fmtLen(v3.len(v3.sub(s.p, st.a))));
+        const dims = tool === "rect" ? rectDims(st.a, q) : null;
+        show(s, { lines: loopLines(P), faces: fan(P), tip: tool === "rect" ? g.fmtLen(Math.abs(dims[0])) + " × " + g.fmtLen(Math.abs(dims[1])) : "r " + g.fmtLen(v3.len(v3.sub(q, st.a))) });
+        ctx.vcbValue(tool === "rect" ? (+Math.abs(dims[0]).toFixed(3)) + "," + (+Math.abs(dims[1]).toFixed(3)) : g.fmtLen(v3.len(v3.sub(q, st.a))));
         return;
       }
       if (tool === "pushpull") {
@@ -335,14 +336,43 @@
       const B = g.basis(g.v3.norm(n)), d = v3.sub(b, a), start = Math.atan2(v3.dot(d, B.w), v3.dot(d, B.u));
       return g.circlePts(a, r, n, sides[tool], start);
     }
+    /** 3.180.0: a corner / an edge snapped on a face: the shape is drawn on THAT face (it was always flat on the ground's
+     *  direction - a rect started at a side face's corner had no size) */
+    function faceUnder(ev, p) {
+      const h = V.pick(ev, { group: ctx.group() }); if (!h || !h.face || !h.n || !h.point) return null;
+      const n = g.v3.norm(h.n), d = v3.dot(v3.sub(p, h.point), n); return Math.abs(d) < 1e-4 * (1 + v3.len(p)) ? n : null;
+    }
+    /** 3.180.0: the second corner on the first one's plane (a snap to a point off it - a far edge - made a zero-size shape) */
+    function onPlane(p) {
+      if (!st.plane || !p) return p; const n = g.v3.norm(st.plane.n), d = v3.dot(v3.sub(p, st.plane.p), n);
+      return Math.abs(d) > 1e-9 ? v3.sub(p, v3.mul(n, d)) : p;
+    }
     function finishShape(b) {
-      const P = shapePts(st.a, b); if (!P) return;
+      const P = shapePts(st.a, b); if (!P) { ctx.status((tool === "rect" ? "▭ that rectangle has no width on its plane" : "that shape has no size") + " - click the opposite corner somewhere else (Esc: start again)"); return; }
       const before = ctx.snapshot(), F = g.addFace(M(), P, grpOpt());
       if (!F) { ctx.status("that shape is too small"); return; }
-      commit(tool, before); ctx.status((tool === "rect" ? "▭" : tool === "circle" ? "◯" : "⬠") + " a face - Push/Pull (P) it"); st = {}; V.preview({});
-      lastShape = { tool, a: st.a };
+      if (tool !== "rect") F.circ = tool;                                // 3.180.0: its Segments in ⚙ Properties (ppgeo circleOf)
+      lastShape = { tool, face: F.id };
+      commit(tool, before); ctx.status((tool === "rect" ? "▭" : tool === "circle" ? "◯" : "⬠") + " a face - Push/Pull (P) it" + (tool !== "rect" ? " · ⚙ Properties: its Segments" : "")); st = {}; V.preview({});
+      if (AT && AT.props) AT.props();
     }
     let lastShape = null;
+    /** 3.180.0 (Tim: "when circles are drawn add segments to properties"): ◯ / ⬠ on - ⚙ Properties shows the Segments of the
+     *  circle just drawn (changed = redrawn, and the next ones too) or of the next one */
+    function shapePanel() {
+      if (tool !== "circle" && tool !== "polygon") return null;
+      const F = lastShape && lastShape.tool === tool ? g.face(M(), lastShape.face) : null, C = F ? g.circleOf(M(), F) : null;
+      return { tool, sides: sides[tool], last: C && C.free ? { id: F.id, sides: C.sides, r: C.r } : null,
+        set(k, r) {
+          const n = Math.max(3, Math.min(360, Math.round(+k) || sides[tool])); sides[tool] = n;
+          const L = this.last; if (!L) { ctx.status((tool === "circle" ? "◯" : "⬠") + " the next ones: " + n + " segments"); return; }
+          const before = ctx.snapshot(), N = g.recircle(M(), L.id, n, r);
+          if (!N) { ctx.restore(before); ctx.status("that circle cannot be redrawn - something is built on it"); return; }
+          lastShape = { tool, face: N.id }; commit((tool === "circle" ? "circle" : "polygon") + " segments", before);
+          ctx.status((tool === "circle" ? "◯" : "⬠") + " " + n + " segments" + (r ? ", r " + g.fmtLen(r) : ""));
+        } };
+    }
+    ctx.shapeTool = shapePanel;
     function previewPP(d, label) {
       const m = M(), F = st.F, off = v3.mul(st.n, d), lines = [], faces = [];
       F.loops.forEach((l) => { const P = g.loopPts(m, l), Q = P.map((p) => v3.add(p, off)); loopLines(Q).forEach((x) => lines.push(x)); P.forEach((p, i) => lines.push([p, Q[i]])); });
@@ -409,7 +439,7 @@
       if (!P) { ctx.status("the Measurements box takes a length (1.5, 150cm, 1500mm, 5'), two (3,2), a count of sides (24s)" + (tool === "rotate" ? " or degrees" : "")); return false; }
       const m = M();
       if (tool === "select" && !P.sides && ED && ED.vcb(P)) return true;                // 2.625.0: a face picked - its extrusion
-      if (P.sides) { if (tool === "circle" || tool === "polygon") { sides[tool] = P.sides; ctx.status((tool === "circle" ? "◯" : "⬠") + " " + P.sides + " sides"); return true; } return false; }
+      if (P.sides) { if (tool === "circle" || tool === "polygon") { sides[tool] = P.sides; ctx.status((tool === "circle" ? "◯" : "⬠") + " " + P.sides + " sides"); if (AT && AT.props) AT.props(); return true; } return false; }
       const L = P.vals[0];
       if (tool === "line" && st.pts) {
         const from = st.pts[st.pts.length - 1], dir = v3.norm(v3.sub(st.cur || v3.add(from, [1, 0, 0]), from));
@@ -454,6 +484,13 @@
        always ours (a maximized Sketcher is never docked by Esc) */
     function escape() {
       const wasOrbit = tool === "orbit";
+      // 3.180.0 (Tim: "check drawing tools they fail after first use"): Esc ENDS a line run / drops a half-drawn shape and the
+      // tool stays on (the hint said "Esc ends" - but the same Esc also left the tool for 🔄 Orbit, so the next click turned the
+      // view instead of drawing); Esc again = 🔄 Orbit as before
+      if (/^(line|rect|circle|polygon)$/.test(tool) && Object.keys(st).length && (st.pts || st.a)) {
+        const was = tool === "line" && st.pts && st.pts.length > 1 ? "the line ended" : "dropped";
+        reset(); ctx.status((tool === "line" ? "╱ " : tool === "rect" ? "▭ " : tool === "circle" ? "◯ " : "⬠ ") + was + " - still drawing (Esc again: 🔄 Orbit)"); return true;
+      }
       if (root.PPSketchPlane && root.PPSketchPlane.get() && !Object.keys(st).length) root.PPSketchPlane.clear();   // 2.663.0: Esc ends the sketch plane
       let kept = "";
       if (TT) TT.escape();                                                // 2.653.0: a contour line being drawn is dropped
