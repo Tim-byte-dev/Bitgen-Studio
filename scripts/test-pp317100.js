@@ -65,7 +65,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
   check("the Solid tools have ⊚ Pipe (sx_pipe, after ➰ Sweep); it starts a sweep session with pshape (no face), Smooth path makes its sketch (skOf)",
     /\["sx_sweep", "➰", "Sweep"\], \["sx_pipe", "⊚", "Pipe"\]/.test(SS) && /if \(t === "pipe"\)/.test(SS) && /skOf: \(dd\) => \(dd\.smooth \?/.test(SS) && /const skOf = \(s\) =>/.test(SS));
   check("the session: ⊚ Pipe header, Shape / Diameter or Width + Height / Wall (0 allowed) / Smooth path; KEYS carry pshape / dia / pw / ph / wall; the timeline label '⊚ Pipe 1 - ⌀ …'",
-    /isPipe \? "Pipe"/.test(SS) && /selIn\("Shape", "pshape"/.test(SS) && /lenIn\("Wall", "wall"/.test(SS) && /chkIn\("Smooth path", "smooth"/.test(SS) && /"pshape", "dia", "pw", "ph", "wall"\]/.test(SS) && /k === "wall" && \+v === 0/.test(SS) && /return "⊚ " \+ f\.name/.test(SS));
+    /isPipe \? "Pipe"/.test(SS) && /selIn\("Shape", "pshape"/.test(SS) && /lenIn\("Wall", "wall"/.test(SS) && /chkIn\("Smooth path", "smooth"/.test(SS) && /"pshape", "dia", "pw", "ph", "wall"[,\]]/.test(SS) && /k === "wall" && \+v === 0/.test(SS) && /return "⊚ " \+ f\.name/.test(SS));
   check("nothing in server.js", !/pipeFrom|pshape/.test(read("misc/server.js")));
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);

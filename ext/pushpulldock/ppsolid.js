@@ -438,7 +438,7 @@
     }
     return { M, so };
   }
-  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv", "pshape", "dia", "pw", "ph", "wall"];   // 3.171.0: + a ◯ pipe's   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
+  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv", "pshape", "dia", "pw", "ph", "wall", "fpts"];   // 3.173.0: + ⤳ the face's points (its handles)   // 3.171.0: + a ◯ pipe's   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
   const pickKeys = (d) => { const o = {}; KEYS.forEach((k) => { if (d[k] != null) o[k] = d[k]; }); return o; };
   const assign = (f, d) => Object.assign(f, pickKeys(d));
   /** build the draft (debounced) and show it */
@@ -705,6 +705,7 @@
     if (U.sess) cancel(true);
     const st = ST(), so = solidOf(st.M, sid); if (!so) return;
     if (type === "vmove") d.moves = movesOf(so, d);
+    if (type === "facesweep" && root.PPFlex) { const mc = MESH.get(so.id); d.fpts = root.PPFlex.facePts(mc && mc.mesh, d.ref); }   // 3.173.0: the face's points (the handles' size) - read before the preview replaces the mesh
     return start({ mode: "add", type, sid, d });
   }
   /** a draft value set; Into picked by itself (the profile on a solid) follows the distance: into it = Cut, out = Join -
@@ -742,7 +743,7 @@
      panel is open; the presses are taken in the capture phase before the tools / the orbit. */
   const V3 = () => { const st = ST(); return st && st.V; };
   const ARROW = 46, HBLUE = "#2680eb";
-  let hud = null, hudRaf = 0, drag = null, hudCur = null;
+  let hud = null, hudRaf = 0, drag = null, hudCur = null, hovK = null;   // 3.173.0: hovK = the handle under the pointer (its name shown)
   const sizeMemo = new WeakMap();
   function hudCanvas() {
     const V = V3(), host = $("ppView"); if (!V || !V.canvas || !host) return null;
@@ -790,6 +791,7 @@
       out.push({ kind: "arc", k: "angle", v: ang, word: "Angle", at: (deg) => { const t = (deg * Math.PI) / 180; return toW([foot[0] + rh[0] * r * Math.cos(t), foot[1] + rh[1] * r * Math.cos(t), z + sz * r * Math.sin(t)]); } });
       return out;
     }
+    if (f.type === "facesweep" && g.so && root.PPFlex && root.PPFlex.sweepHandles) return root.PPFlex.sweepHandles(f, g.so, setField);   // 3.173.0: ⤳ on the model
     if ((f.type === "fillet" || f.type === "chamfer") && g.mesh && B3().sizeRefs) {
       const k = f.type === "fillet" ? "radius" : "dist", v = numOf(f[k]); if (v == null) return out;
       let built = null; try { built = JSON.parse(s.key || "null"); } catch (e) { built = null; }
@@ -836,16 +838,18 @@
     let v;
     if (D.h.kind === "arc") {
       const V = V3(), from = D.cur == null ? D.h.v : D.cur; let best = from, bd = Infinity;
-      for (let a = from - 180; a <= from + 180; a += 1) { if (Math.abs(a) > 360 || a === 0) continue; const q = V.screen(D.h.at(a)); const dd = Math.hypot(m[0] - q[0], m[1] - q[1]); if (dd < bd) { bd = dd; best = a; } }
-      if (shift) { best = Math.round(best / 15) * 15; if (!best) best = from > 0 ? 15 : -15; }
-      v = Math.max(-360, Math.min(360, best));
+      const lim = D.h.max || 360;                                       // 3.173.0: a handle's own limit (⤳ Bend: ±179°, 0 = straight allowed)
+      for (let a = from - 180; a <= from + 180; a += 1) { if (Math.abs(a) > lim || (a === 0 && !D.h.zero)) continue; const q = V.screen(D.h.at(a)); const dd = Math.hypot(m[0] - q[0], m[1] - q[1]); if (dd < bd) { bd = dd; best = a; } }
+      if (shift) { best = Math.round(best / 15) * 15; if (!best && !D.h.zero) best = from > 0 ? 15 : -15; }
+      v = Math.max(-lim, Math.min(lim, best));
     } else {
       const along = (m[0] - D.m0[0]) * D.o.u[0] + (m[1] - D.m0[1]) * D.o.u[1], st = stepOf(D.o.per, shift);
       v = snapTo(D.h.v + along / D.o.per, st);
       if (D.h.kind === "size") v = Math.max(st, v); else if (v === 0) v = D.h.v < 0 ? -st : st;
+      if (D.h.min != null) v = Math.max(D.h.min, v);                    // 3.173.0: ⤳ End width / height: at least 1 %
     }
     if (v === D.cur) return;
-    D.cur = v; setField(D.h.k, String(v));
+    D.cur = v; if (D.h.set) D.h.set(v); else setField(D.h.k, String(v));   // 3.173.0: a handle may set more than one value (⤳ the corner)
   }
   function drawArrowAt(g, a, u, sg) {
     const t = [a[0] + u[0] * sg * ARROW, a[1] + u[1] * sg * ARROW], ux = u[0] * sg, uy = u[1] * sg, hs = 11;
@@ -868,13 +872,13 @@
         if (!ok2) continue;
         g.strokeStyle = "rgba(38,128,235,.8)"; g.lineWidth = 2; g.setLineDash([5, 3]); g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.stroke(); g.setLineDash([]);
         const e = pts[pts.length - 1]; g.beginPath(); g.arc(e[0], e[1], 6, 0, Math.PI * 2); g.fillStyle = HBLUE; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.stroke();
-        if (live) label(g, e, "Angle " + v + "°");
+        if (live || (!drag && hovK === h.k)) label(g, e, (h.word || "Angle") + " " + v + "°");
         continue;
       }
       const o = onScreen(h, v); if (!o) continue;
       if (h.kind === "arrow") {
         if (live) { const o0 = onScreen(h, h.v); if (o0) { g.strokeStyle = "rgba(38,128,235,.55)"; g.setLineDash([4, 3]); g.lineWidth = 1.5; g.beginPath(); g.moveTo(o0.a[0], o0.a[1]); g.lineTo(o.a[0], o.a[1]); g.stroke(); g.setLineDash([]); } }
-        const t = drawArrowAt(g, o.a, o.u, v < 0 ? -1 : 1); if (live) label(g, t, h.word + " " + fmt(v));
+        const t = drawArrowAt(g, o.a, o.u, v < 0 ? -1 : 1); if (live || (!drag && hovK === h.k)) label(g, t, h.word + " " + (h.fmt ? h.fmt(v) : fmt(v)));
         continue;
       }
       const e = V.screen(h.edge), t = [o.a[0] + o.u[0] * 24, o.a[1] + o.u[1] * 24];       // size: a dashed line from the sharp edge, a short arrow, the handle
@@ -883,7 +887,7 @@
       const ux = o.u[0], uy = o.u[1], hs = 9; g.beginPath(); g.moveTo(t[0] + ux * hs * 0.6, t[1] + uy * hs * 0.6); g.lineTo(t[0] - ux * hs * 0.6 - uy * hs * 0.5, t[1] - uy * hs * 0.6 + ux * hs * 0.5); g.lineTo(t[0] - ux * hs * 0.6 + uy * hs * 0.5, t[1] - uy * hs * 0.6 - ux * hs * 0.5); g.closePath(); g.fill();
       g.beginPath(); if (h.chamfer) { g.moveTo(o.a[0], o.a[1] - 6.5); g.lineTo(o.a[0] + 6.5, o.a[1]); g.lineTo(o.a[0], o.a[1] + 6.5); g.lineTo(o.a[0] - 6.5, o.a[1]); g.closePath(); } else g.arc(o.a[0], o.a[1], 5.5, 0, Math.PI * 2);
       g.fillStyle = HBLUE; g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.stroke(); g.restore();
-      if (live) label(g, t, h.word + " " + fmt(v));
+      if (live || (!drag && hovK === h.k)) label(g, t, h.word + " " + fmt(v));
     }
   }
   function hudLoop() { hudRaf = 0; try { drawHud(); } catch (e) { /* a frame missed */ } if (U.sess || drag) hudRaf = root.requestAnimationFrame(hudLoop); }
@@ -901,7 +905,7 @@
       cv.addEventListener("pointermove", (e) => {
         if (drag) { e.stopImmediatePropagation(); dragTo(mpos(e), e.shiftKey); return; }
         if (!U.sess) { if (hudCur != null) { cv.style.cursor = hudCur; hudCur = null; } return; }
-        const on = !!grabAt(mpos(e));
+        const hit = grabAt(mpos(e)), on = !!hit; hovK = hit ? hit.h.k : null;
         if (on && hudCur == null) { hudCur = cv.style.cursor || ""; cv.style.cursor = "grab"; } else if (!on && hudCur != null) { cv.style.cursor = hudCur; hudCur = null; }
       }, true);
       const end = (e) => { if (!drag) return; e.stopImmediatePropagation(); drag = null; cv.style.cursor = hudCur != null ? "grab" : ""; try { cv.releasePointerCapture(e.pointerId); } catch (x) { /* fine */ } };

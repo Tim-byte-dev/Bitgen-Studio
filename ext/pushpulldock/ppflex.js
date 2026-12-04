@@ -14,7 +14,11 @@
  * 3.170.0 ⤳ Sweep face (◇ Pick faces ▸ ⤳ Sweep): the picked face swept out (or in - a cut) a distance, bent toward a way in its
  *   plane (Bend toward: the world's axes as they lie in the face - → +X, ↑ up …), its end scaled - bendOpts / bendSet here.
  *
- * Pure (Node: scripts/test-pp316900.js, test-pp317000.js): planeLocal, sidesOf, shiftSegs, flexOf, bendOptsOf.
+ * 3.173.0 ⤳ HANDLES on the model while Sweep face is open (ppsolid's on-canvas handles): a blue arrow = Distance (along the
+ *   way it goes), an arc handle = Bend (°), arrows on the end's two sides = End width / End height %, a corner arrow = both.
+ *
+ * Pure (Node: scripts/test-pp316900.js, test-pp317000.js, test-pp317300.js): planeLocal, sidesOf, shiftSegs, flexOf, bendOptsOf,
+ * facePts, sweepFrame, sweepEnd, extentOf.
  */
 (function (root) {
   "use strict";
@@ -74,7 +78,47 @@
     }
     return out;
   }
-  const pure = { planeLocal, sidesOf, shiftSegs, flexOf, bendOptsOf };
+  /* 3.173.0: ⤳ the face sweep's geometry as the engine builds it (body3docc faceSweep) - for the handles in the view */
+  const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit3 = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return l > 1e-12 ? v.map((x) => x / l) : null; };
+  /** the picked face's corner points (a solid's mesh, its own mm): the face group of the triangle the ref point is on */
+  function facePts(mesh, ref) {
+    if (!mesh || !mesh.triangles || !ref || !Array.isArray(ref.p)) return [];
+    const V = mesh.vertices, T = mesh.triangles, n = unit3(ref.n || [0, 0, 1]) || [0, 0, 1], vt = (i) => [V[3 * i], V[3 * i + 1], V[3 * i + 2]];
+    const inTri = (p, a, b, c) => { const N = cross3(sub3(b, a), sub3(c, a)), L = Math.hypot(...N); if (!(L > 1e-12) || Math.abs(dot(N, n)) / L < 0.995) return false;
+      if (Math.abs(dot(sub3(p, a), N)) / L > 0.01) return false;
+      const s1 = dot(cross3(sub3(b, a), sub3(p, a)), N), s2 = dot(cross3(sub3(c, b), sub3(p, b)), N), s3 = dot(cross3(sub3(a, c), sub3(p, c)), N);
+      return (s1 >= -1e-9 && s2 >= -1e-9 && s3 >= -1e-9) || (s1 <= 1e-9 && s2 <= 1e-9 && s3 <= 1e-9); };
+    let tri = -1; for (let t = 0; t + 2 < T.length && tri < 0; t += 3) if (inTri(ref.p, vt(T[t]), vt(T[t + 1]), vt(T[t + 2]))) tri = t;
+    if (tri < 0) return [];
+    const g = (mesh.faceGroups || []).find((x) => tri >= x[0] && tri < x[0] + x[1]), from = g ? g[0] : tri, to = g ? g[0] + g[1] : tri + 3;
+    const seen = new Set(), out = [];
+    for (let t = from; t < to; t++) { const i = T[t]; if (seen.has(i)) continue; seen.add(i); out.push(vt(i).map((x) => Math.round(x * 1e4) / 1e4)); if (out.length >= 256) break; }
+    return out;
+  }
+  /** the sweep's frame (the engine's rules): Z = the normal (a minus distance: into the solid), X = the bend way in the face (else
+      its own X; a minus angle flips it), Y = Z × X */
+  function sweepFrame(ref, bv, angle, dist) {
+    let n = unit3(ref && ref.n ? ref.n : [0, 0, 1]) || [0, 0, 1];
+    const Z = dist < 0 ? n.map((x) => -x) : n, inPlane = (v) => (v ? unit3(v.map((x, i) => x - dot(v, Z) * Z[i])) : null);
+    let X = Math.abs(angle) > 1e-9 ? inPlane(bv) : null; if (!X) X = inPlane(Math.abs(Z[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]);
+    if (angle < 0) X = X.map((x) => -x);
+    return { X, Y: cross3(Z, X), Z };
+  }
+  /** a face's points in a frame from the ref point -> {c (the middle, as the engine centres it), hx, hy (half sizes)} */
+  function extentOf(pts, ref, X, Y) {
+    if (!pts.length) return null;
+    const xs = pts.map((p) => dot(sub3(p, ref.p), X)), ys = pts.map((p) => dot(sub3(p, ref.p), Y)), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    return { c: [0, 1, 2].map((i) => ref.p[i] + X[i] * cx + Y[i] * cy), hx: (Math.max(...xs) - Math.min(...xs)) / 2, hy: (Math.max(...ys) - Math.min(...ys)) / 2 };
+  }
+  /** the end of the sweep: its middle E and its turned X / Z (an arc of length L turning th° toward X; straight: up Z) */
+  function sweepEnd(c, fr3, L, thDeg) {
+    const th = (Math.abs(thDeg) * Math.PI) / 180, { X, Z } = fr3;
+    if (th < 1e-9) return { E: c.map((v, i) => v + Z[i] * L), Xe: X, Ze: Z };
+    const r = L / th, cs = Math.cos(th), sn = Math.sin(th);
+    return { E: c.map((v, i) => v + X[i] * r * (1 - cs) + Z[i] * r * sn), Xe: X.map((v, i) => v * cs - Z[i] * sn), Ze: X.map((v, i) => v * sn + Z[i] * cs) };
+  }
+  const pure = { planeLocal, sidesOf, shiftSegs, flexOf, bendOptsOf, facePts, sweepFrame, sweepEnd, extentOf };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
@@ -137,6 +181,28 @@
     if (k === "angle" && Math.abs(parseFloat(d.angle) || 0) > 1e-9 && (!d.bend || d.bend === "none")) { const o = bendOpts(so, d.ref)[0]; if (o) d.bend = o.key; }
     if (k === "angle" || k === "bend") { const o = bendOpts(so, d.ref).find((x) => x.key === d.bend); d.bv = o ? o.bv : null; if (!o) d.bend = "none"; }
   }
+  /** 3.173.0: ⤳ the open Sweep face's handles (ppsolid handles()): [{kind arrow | arc, k, v, word, at(v) -> world, min, max, zero,
+      fmt, set}] - the face's points come from d.fpts (kept on the feature: read off the solid when ⤳ Sweep was pressed) */
+  function sweepHandles(f, so, setField) {
+    const ref = f.ref, pts = Array.isArray(f.fpts) ? f.fpts : []; if (!ref || !Array.isArray(ref.p) || !pts.length) return [];
+    const num = (x, d) => { const v = parseFloat(x); return Number.isFinite(v) ? v : d; };
+    const L = num(f.dist, 0), A = num(f.angle, 0), sx = num(f.scaleX, 100), sy = num(f.scaleY, 100); if (!L) return [];
+    let bv = f.bv; if (!bv && Math.abs(A) < 1e-9) { const o = bendOptsOf(so.fr, ref.n)[0]; bv = o ? o.bv : null; }   // the way a first bend will take (bendSet)
+    const toW = (q) => root.PPSolid.toWorld(so.fr, q), frameAt = (dist, ang) => sweepFrame(ref, bv, ang, dist);   // straight: the face's own X (as the engine); bent: the bend's way
+    const ex = (fr) => extentOf(pts, ref, fr.X, fr.Y), end = (dist, ang) => { const fr = frameAt(dist, ang), e = ex(fr); return e ? Object.assign(sweepEnd(e.c, fr, Math.abs(dist), ang), { e, fr }) : null; };
+    const e0 = end(L, A); if (!e0) return [];
+    const pct = (v) => Math.round(v) + " %", sameWay = Math.abs(sx - sy) < 1e-9;
+    const out = [
+      { kind: "arrow", k: "dist", v: L, word: "Distance", at: (v) => { const q = end(Math.abs(v) < 1e-6 ? (L < 0 ? -1e-6 : 1e-6) : v, A); return toW(q ? q.E : ref.p); } },
+      { kind: "arc", k: "angle", v: A, word: "Bend", zero: true, max: 179, at: (deg) => { const q = end(L, deg); return toW(q ? q.E : ref.p); } },
+      { kind: "arrow", k: "scaleX", v: sx, word: "End width", min: 1, fmt: pct, at: (v) => toW(e0.E.map((x, i) => x + e0.Xe[i] * e0.e.hx * (v / 100))) },
+      { kind: "arrow", k: "scaleY", v: sy, word: "End height", min: 1, fmt: pct, at: (v) => toW(e0.E.map((x, i) => x + e0.fr.Y[i] * e0.e.hy * (v / 100))) },
+    ];
+    if (e0.e.hx > 1e-6 && e0.e.hy > 1e-6) out.push({ kind: "arrow", k: "scaleXY", v: sx, word: sameWay ? "End size" : "End size (both)", min: 1, fmt: pct,
+      at: (v) => toW(e0.E.map((x, i) => x + (e0.Xe[i] * e0.e.hx + e0.fr.Y[i] * e0.e.hy * (sy / sx)) * (v / 100))),
+      set: (v) => { setField("scaleX", String(v)); setField("scaleY", String(Math.max(1, Math.round(v * (sy / sx) * 100) / 100))); } });
+    return out;
+  }
   /** ⇔ an extruded solid made a sweep along a straight 3D path (one undo step) */
   function makeFlexible(sid) {
     let why = "";
@@ -157,5 +223,5 @@
     x.disabled = !!r.why; x.onclick = () => makeFlexible(so.id);
     const row = el("div", "sb"); row.appendChild(x); b.appendChild(row);
   }
-  root.PPFlex = Object.assign({}, pure, { crossed, cutSolid, sectionButtons, makeFlexible, panel, bendOpts, bendSet });
+  root.PPFlex = Object.assign({}, pure, { crossed, cutSolid, sectionButtons, makeFlexible, panel, bendOpts, bendSet, sweepHandles });
 })(typeof window !== "undefined" ? window : globalThis);

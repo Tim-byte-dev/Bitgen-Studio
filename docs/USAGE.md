@@ -11291,6 +11291,17 @@ For round → square → round, add two stations: ▭ at the first, ◯ at the s
 A profile that changes shape must surround its middle (a U whose middle is in its gap is refused), and a closed path (a ring) cannot change
 shape. A changing shape is built from straight pieces round it (96 + every corner), so a circle on such a sweep is a very fine polygon.
 
+### ⤳ Handles on the model for Sweep face (3.173.0)
+
+While **⤳ Sweep** (a picked face) is open, the face has blue handles in the view - drag them instead of typing (the panel follows; Shift =
+finer steps); hover one to see its name and value:
+- the **arrow from the face's middle** - **Distance** (drag it in past the face for a cut);
+- the **round handle at the end** - **Bend**: drag it round and the sweep bends that way (up to 179°; back to the middle = straight). With
+  **Bend toward** on Straight, the first way is picked by itself;
+- the **two arrows on the end's sides** - **End width** / **End height** (%);
+- the **diagonal arrow** - both at once, keeping their proportion.
+✓ OK keeps it as one step; ✎ on the timeline step brings the handles back.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
