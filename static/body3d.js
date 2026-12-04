@@ -264,8 +264,10 @@
     const N = nodes.length, out = [];
     nodes.forEach((n, i) => {
       const prev = closed ? nodes[(i - 1 + N) % N] : nodes[i - 1], next = closed ? nodes[(i + 1) % N] : nodes[i + 1];
-      if (!prev || !next || n.i || n.o || prev.o || next.i) { out.push(Object.assign({}, n)); return; }
-      const a = v3.sub(prev.p, n.p), b = v3.sub(next.p, n.p), la = v3.len(a), lb = v3.len(b);
+      if (!prev || !next || n.i || n.o) { out.push(Object.assign({}, n)); return; }
+      // 3.167.0: the spans' directions AT the corner - toward a neighbour's handle when its span is curved
+      const a = v3.sub(prev.o || prev.p, n.p), b = v3.sub(next.i || next.p, n.p);
+      const la = Math.min(v3.len(a), v3.len(v3.sub(prev.p, n.p))), lb = Math.min(v3.len(b), v3.len(v3.sub(next.p, n.p)));
       const ang = Math.acos(Math.max(-1, Math.min(1, v3.dot(a, b) / (la * lb || 1))));   // the angle between the spans (π = straight on)
       if (!(la > 0) || !(lb > 0) || Math.PI - ang < 1e-3) { out.push(Object.assign({}, n)); return; }
       const d = Math.min(r / Math.tan(ang / 2), la / 2, lb / 2), ua = v3.unit(a), ub = v3.unit(b);

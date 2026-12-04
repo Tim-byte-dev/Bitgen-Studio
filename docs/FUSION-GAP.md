@@ -46,9 +46,12 @@ a fully flexible part")** - five releases before item 3:
   OpenCascade's pipe shell along the exact path (straight pieces + curves), the profile added at key stations - exact volumes.
   Found on the way: a smooth loft through stations bulged 17-45 % on straight runs (replaced by the pipe shell); a full-circle
   profile ("C") is split into two arcs to scale / turn.
-- A2. ❌ **Flexible editing**: ✎ Path (the solid see-through, Bézier nodes / handles dragged with a live preview, nodes added /
-  removed), 👁 Isolate (the section slider on that solid only), ◎ stations from the slicer's cut (scale X / Y, rotate, the
-  solid passes through them).
+- A2. 🟡 **Flexible editing**: ✅ (3.167.0) ✎ Path (the solid see-through, Bézier nodes / handles dragged on a plane facing you
+  or along X / Y / Z with a live preview solid, double-click the curve = a node, ● Smooth / ◆ Corner / Delete) and 👁 Isolate
+  (only that solid drawn; the section slider cuts / snaps / fills it alone). Found on the way: a straight span with handles in
+  line (a smooth node on a straight run) broke OpenCascade's pipe (a straight Bézier has no curvature) - built as a line now;
+  a sharp corner next to a curved span was not rounded (the pipe failed) - rounded along the spans' tangents now.
+  ❌ (next, A2b) ◎ stations from the slicer's cut (scale X / Y, rotate - the solid passes through them).
 - A3. ❌ **⤳ Face sweep** (distance + rotate round a hinge + scale X / Y), **⌿ Make this cut real**, **⇔ Make flexible** (a
   straight-through solid into a loft).
 - A4. ❌ **〰 Draw a 3D path** (smooth points, snaps), **pipe profiles** (⌀ / w × h typed), several profiles along one path.

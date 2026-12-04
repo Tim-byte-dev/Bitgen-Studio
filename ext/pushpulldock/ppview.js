@@ -165,23 +165,25 @@
       const crease = new Map((M.g || []).filter((x) => x.soft && x.crease > 0).map((x) => [x.id, Math.cos(x.crease * Math.PI / 180)]));
       const hidden = (k) => { const L = byKey.get(k); if (!L || L.length !== 2) return false; const c = L[0].grp === L[1].grp && crease.has(L[0].grp) ? crease.get(L[0].grp) : 0.9995; return g.v3.dot(g.faceNormal(M, L[0]), g.faceNormal(M, L[1])) > c; };
       const hg = g.hiddenGroups ? g.hiddenGroups(M, V.group) : new Set(), gone = (x) => (g.isHidden ? g.isHidden(M, x, hg) : false);   // 3.8.0: 👁 hidden in the outline
+      // 3.167.0: V.only (a Set of group ids) = 👁 isolate - nothing else is drawn; V.ghost = groups drawn see-through (✎ Path)
+      const out = (x) => !!(V.only && !V.only.has(x.grp));
       M.f.forEach((F) => {
-        if (gone(F)) return;
+        if (gone(F) || out(F)) return;
         const col = sty === "mono" ? "#f4f4f4" : (F.mat || "#d8d2c4");
-        const dim = V.group && F.grp !== V.group;
-        const key = col + (dim ? "_d" : "");
-        if (!by.has(key)) by.set(key, { col, dim, pos: [], tri2f: [] });
+        const dim = V.group && F.grp !== V.group, ghost = !!(V.ghost && V.ghost.has(F.grp));
+        const key = col + (dim ? "_d" : "") + (ghost ? "_g" : "");
+        if (!by.has(key)) by.set(key, { col, dim, ghost, pos: [], tri2f: [] });
         const b = by.get(key);
         tri(F).forEach((t) => { t.forEach((p) => b.pos.push(p[0], p[1], p[2])); b.tri2f.push(F.id); });
         F.loops.forEach((l) => g.loopEdges(l).forEach(([a, c]) => { const k = g.edgeKey(a, c); if (seen.has(k)) return; seen.add(k); if (soft.has(F.grp) && hidden(k)) return; edges.push({ a, b: c, key: k, face: F.id, grp: F.grp }); }));
       });
-      M.e.forEach((E) => { if (gone(E)) return; const k = g.edgeKey(E.a, E.b); if (seen.has(k)) return; seen.add(k); edges.push({ a: E.a, b: E.b, key: k, line: E.id, grp: E.grp }); });
+      M.e.forEach((E) => { if (gone(E) || out(E)) return; const k = g.edgeKey(E.a, E.b); if (seen.has(k)) return; seen.add(k); edges.push({ a: E.a, b: E.b, key: k, line: E.id, grp: E.grp }); });
       by.forEach((b) => {
         const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(b.pos, 3)); geo.computeVertexNormals();
         const lk = root.PPFurn ? root.PPFurn.look(T, b.col) : { color: b.col, map: null, rough: 0.9 };      // 2.629.0: "mat:<key>" = the House builder's material
         if (lk.map) geo.setAttribute("uv", new T.Float32BufferAttribute(root.PPFurn.uvs(b.pos), 2));
         const mat = new T.MeshStandardMaterial({ color: lk.color, map: lk.map || null, roughness: lk.rough, metalness: 0, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
-          transparent: sty === "xray" || b.dim, opacity: sty === "xray" ? 0.45 : b.dim ? 0.35 : 1, depthWrite: !(sty === "xray") });
+          transparent: sty === "xray" || b.dim || b.ghost, opacity: b.ghost ? 0.22 : sty === "xray" ? 0.45 : b.dim ? 0.35 : 1, depthWrite: !(sty === "xray" || b.ghost) });
         const mesh = new T.Mesh(geo, mat); mesh.userData.tri2f = b.tri2f; mesh.castShadow = true; mesh.receiveShadow = true;
         mesh.visible = sty !== "wire";
         model.add(mesh); faceMeshes.push(mesh);

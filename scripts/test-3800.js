@@ -103,7 +103,7 @@ check("a DAZ row is not renamed by the outline (the explorer names it)", OL.rena
 /* ---------------- the wiring */
 const ol = read("ext/pushpulldock/ppoutline.js"), vw = read("ext/pushpulldock/ppview.js"), gl = read("ext/pushpulldock/ppglb.js"), dk = read("ext/pushpulldock/ppdock.js");
 const sc = read("ext/pushpulldock/ppdazscene.js"), dt = read("ext/pushpulldock/ppdaztools.js"), gz = read("ext/pushpulldock/ppdazgizmo.js"), EJ = JSON.parse(read("ext/pushpulldock/ext.json"));
-check("the view draws no hidden face / line", /if \(gone\(F\)\) return;/.test(vw) && /M\.e\.forEach\(\(E\) => \{ if \(gone\(E\)\) return;/.test(vw) && /hiddenGroups\(M, V\.group\)/.test(vw));
+check("the view draws no hidden face / line", /if \(gone\(F\)( \|\| out\(F\))?\) return;/.test(vw) && /M\.e\.forEach\(\(E\) => \{ if \(gone\(E\)( \|\| out\(E\))?\) return;/.test(vw) && /hiddenGroups\(M, V\.group\)/.test(vw));
 check("Select all (Ctrl+A) leaves hidden ones out", /isHidden\(S\.M, F, hg\)/.test(dk) && /isHidden\(S\.M, E, hg\)/.test(dk));
 check("the export skips them", /F\.hid \|\| \(F\.grp != null && hg\.has\(F\.grp\)\)/.test(gl));
 check("headings get an 👁 (eyeall) that hides / shows everything under them in one undo step", /data-act="eyeall"/.test(ol) && /edit\(on \? "all hidden" : "all shown"/.test(ol));

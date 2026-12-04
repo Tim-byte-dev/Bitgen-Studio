@@ -571,6 +571,7 @@
       const eb = el("button", "ghost", "⏭ To the end"); eb.type = "button"; eb.onclick = () => now(so.id, (x) => { delete x.body.roll; }, "timeline roll", true); rb.appendChild(eb); b.appendChild(rb);
     }
     try { if (root.PPBrep) root.PPBrep.panel(b, so); } catch (e) { console.warn("Sketcher picks:", e); }   // 3.165.0: ◇ pick faces / edges / corners
+    try { if (root.PPPath) root.PPPath.panel(b, so); } catch (e) { console.warn("Sketcher path:", e); }   // 3.167.0: ✎ Path / 👁 Isolate
     const bb = el("div", "sb");
     const ab = (txt, title, fn) => { const x = el("button", "ghost", txt); x.type = "button"; x.title = title; x.onclick = fn; bb.appendChild(x); };
     ab("◜ Fillet", HINT.sx_fillet, () => run("sx_fillet")); ab("◺ Chamfer", HINT.sx_chamfer, () => run("sx_chamfer")); ab("▢ Shell", HINT.sx_shell, () => run("sx_shell"));

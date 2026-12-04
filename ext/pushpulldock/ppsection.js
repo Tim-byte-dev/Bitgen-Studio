@@ -120,16 +120,17 @@
   function model() {
     const st = ST(), V = SEC.V; if (!st || !V || !st.M) return null;
     const M = st.M;
-    if (SEC.cache && SEC.cache.M === M && SEC.cache.n === M.f.length) return SEC.cache;
+    const ok = V.only ? [...V.only].join() : "";
+    if (SEC.cache && SEC.cache.M === M && SEC.cache.n === M.f.length && SEC.cache.only === ok) return SEC.cache;
     const g = G(), hg = g.hiddenGroups ? g.hiddenGroups(M, null) : new Set(), gone = (x) => (g.isHidden ? g.isHidden(M, x, hg) : false);
-    const faces = M.f.filter((F) => !gone(F));
-    const used = new Set(); faces.forEach((F) => F.loops.forEach((l) => l.forEach((i) => used.add(i)))); M.e.forEach((E) => { if (!gone(E)) { used.add(E.a); used.add(E.b); } });
+    const faces = M.f.filter((F) => !gone(F) && !(V.only && !V.only.has(F.grp)));   // 3.167.0: 👁 isolated - only that solid is cut / measured
+    const used = new Set(); faces.forEach((F) => F.loops.forEach((l) => l.forEach((i) => used.add(i)))); M.e.forEach((E) => { if (!gone(E) && !(V.only && !V.only.has(E.grp))) { used.add(E.a); used.add(E.b); } });
     const pts = [...used].map((i) => M.v[i]);
     const info = faces.map((F) => { const pl = g.facePlane(M, F); return { id: F.id, grp: F.grp, n: pl.n, p: pl.p, edges: F.loops.flatMap((l) => g.loopEdges(l).map(([a, b]) => g.edgeKey(a, b))) }; });
     const closedIds = new Set(closedSets(info).flat());
     const all = [], shut = [];
     faces.forEach((F) => { let t; try { t = V.tri(F); } catch (e) { t = []; } const into = closedIds.has(F.id); t.forEach((tr) => tr.forEach((p) => { all.push(p[0], p[1], p[2]); if (into) shut.push(p[0], p[1], p[2]); })); });
-    SEC.cache = { M, n: M.f.length, pts, info, all: new Float32Array(all), shut: new Float32Array(shut) };
+    SEC.cache = { M, n: M.f.length, only: ok, pts, info, all: new Float32Array(all), shut: new Float32Array(shut) };
     return SEC.cache;
   }
   /** the directions in use: one way = one, box = three */

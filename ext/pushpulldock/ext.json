@@ -37,6 +37,7 @@
     "pptimeline.js",
     "ppsection.js",
     "ppbrep.js",
+    "pppath.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",

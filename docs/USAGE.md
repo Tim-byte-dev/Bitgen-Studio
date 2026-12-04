@@ -11204,6 +11204,23 @@ goes **any way in 3D** - up, across, up and sideways - not only one lying flat i
 The solid follows the path exactly (straight pieces and curves), and the path is kept with the feature - double-click it on the
 timeline to change the twist, size or corners later. Sweeps made before 3.166 keep working as they were.
 
+### ✎ Edit a sweep's path live; 👁 isolate a solid (3.167.0)
+
+Pick a solid swept along a 3D path (➰ Sweep): its panel has **✎ Path** and **👁 Isolate** (Isolate is on every solid).
+
+**✎ Path** turns the solid see-through and shows its path - the curve the solid follows, its **nodes** (●) and their Bézier
+**handles** (◦), with a bar at the top left of the view.
+- **Drag a node** (or a handle) - it moves on a plane facing you; hold **X**, **Y** or **Z** while dragging to keep it on that
+  axis. A preview of the solid follows the pointer live; letting go rebuilds the real solid (one undo step each drag).
+- **Double-click the curve** to add a node there (the curve keeps its shape - then drag it).
+- With a node picked: **● Smooth** gives it handles in line with its neighbours (a smooth curve through it); **◆ Corner**
+  takes its handles away (the sweep's Round corners rounds it); **✕** or **Delete** takes it out.
+- **Esc** or **✓ Done** ends it. A path the solid cannot follow (a bend tighter than the profile is wide) is not made - it says so.
+
+**👁 Isolate** shows only that solid - everything else is hidden from the view (not deleted). The **✂ section slider** then cuts,
+snaps and fills only that solid, so you can slice along a bent pipe without the rest of the model in the way. **👁 … only ✕**
+shows everything again.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

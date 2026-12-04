@@ -88,7 +88,13 @@
     const N = op.path3.nodes, spans = [];
     for (let i = 0; i + 1 < N.length; i++) spans.push([N[i], N[i + 1]]);
     if (op.path3.closed && N.length > 2) spans.push([N[N.length - 1], N[0]]);
-    const edges = spans.map(([a, b]) => (a.o || b.i ? R.makeBezierCurve([a.p, a.o || a.p, b.i || b.p, b.p]) : R.makeLine(a.p, b.p)));
+    // a span whose handles lie on its own line is straight - a line (a straight Bézier has no curvature and the pipe's frame fails)
+    const off = (q, a, b) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [q[0] - a[0], q[1] - a[1], q[2] - a[2]], L = Math.hypot(...d) || 1, c = [d[1] * w[2] - d[2] * w[1], d[2] * w[0] - d[0] * w[2], d[0] * w[1] - d[1] * w[0]]; return Math.hypot(...c) / L; };
+    const edges = spans.map(([a, b]) => {
+      if (!(a.o || b.i)) return R.makeLine(a.p, b.p);
+      const c1 = a.o || a.p, c2 = b.i || b.p, L = Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]);
+      return off(c1, a.p, b.p) < L * 1e-7 && off(c2, a.p, b.p) < L * 1e-7 ? R.makeLine(a.p, b.p) : R.makeBezierCurve([a.p, c1, c2, b.p]);
+    });
     const keys = op.keys && op.keys.length ? op.keys.map((i) => op.stations[i]) : [op.stations[0]];
     const pipe = (segs) => {
       const spine = R.assembleWire(edges.map((e) => e.clone ? e.clone() : e)), pb = new oc.BRepOffsetAPI_MakePipeShell(spine.wrapped);
