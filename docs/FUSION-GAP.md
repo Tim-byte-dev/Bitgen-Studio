@@ -37,6 +37,23 @@ the whole product (CAM, simulation, drawings, assemblies, data management …).
    3D one (a far edge looked hidden) - the 3D point nearest the ray now.
 3. ❌ **Construction planes, patterns, mirror, holes and driving dimensions** in the Sketcher (the engine has them).
 
+**Round I-A+ - Tim's flexible parts (asked on 4 Dec 2026: "rotate face … acts like a loft or sweep", "draw a 3d path and assign
+a solid to that path", "move nodes on the path with bezier curves and the solid changes in realtime", "isolate the curve and
+the solid so the slicer slider can work on that solid", "pick the faces the slicer stops on to scale or rotate, thereby making
+a fully flexible part")** - five releases before item 3:
+- A1. ✅ (3.166.0) **The sweep core**: ➰ Sweep takes ANY 3D path (the lines no longer have to lie in one plane), kept with the
+  feature as Bézier nodes; its corners rounded (auto 1.5 × the profile's half width); Twist (°) and End width / height %;
+  OpenCascade's pipe shell along the exact path (straight pieces + curves), the profile added at key stations - exact volumes.
+  Found on the way: a smooth loft through stations bulged 17-45 % on straight runs (replaced by the pipe shell); a full-circle
+  profile ("C") is split into two arcs to scale / turn.
+- A2. ❌ **Flexible editing**: ✎ Path (the solid see-through, Bézier nodes / handles dragged with a live preview, nodes added /
+  removed), 👁 Isolate (the section slider on that solid only), ◎ stations from the slicer's cut (scale X / Y, rotate, the
+  solid passes through them).
+- A3. ❌ **⤳ Face sweep** (distance + rotate round a hinge + scale X / Y), **⌿ Make this cut real**, **⇔ Make flexible** (a
+  straight-through solid into a loft).
+- A4. ❌ **〰 Draw a 3D path** (smooth points, snaps), **pipe profiles** (⌀ / w × h typed), several profiles along one path.
+- A5. ❌ **The on-model handles** (rotate ring, edge / corner scale) for face sweeps and stations.
+
 **Round I-B - the Design core**
 4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a
    pull direction).

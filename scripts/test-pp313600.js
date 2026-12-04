@@ -65,8 +65,9 @@ const up = G.addFace(M, [[5, 0, 0], [5, 1, 0], [5, 1, 1], [5, 0, 1]]);
   G.addEdge(W, [2, 0, 0], [2, 2, 0]); G.addEdge(W, [0, 0, 0], [2, 0, 0]);
   const ids = W.e.map((E) => E.id), r = PS.sweepFrom(W, [prof.id], ids, null);
   const ch = PS.chainOf(W, ids), wrong = PS.sweepFrom(W, [prof.id], [], null);
-  check("sweepFrom: a 0.1 m circle facing +X at the origin + an L path of two lines (picked in any order) = the path from the circle's end: (0,0) → (2000,0) → (2000,2000) in the path's plane; the profile = one circle centred",
-    !r.why && r.path.length === 2 && nearV(r.path[0].a, [0, 0], 1e-3) && near(Math.hypot(r.path[0].b[0], r.path[0].b[1]), 2000, 1e-3) && near(Math.hypot(r.path[1].b[0], r.path[1].b[1]), 2000 * Math.SQRT2, 1e-3) && r.prof.outer[0].k === "C" && nearV(r.prof.outer[0].c, [0, 0], 1e-6) && near(r.prof.outer[0].r, 100, 1e-3) && ch.length === 3 && /lines/.test(wrong.why), { r, ch, wrong });
+  const L3 = (i) => Math.hypot(...r.path3.nodes[i].p);   // 3.166.0: a 3D path (Bézier nodes in the solid's own mm) + its corners' radius
+  check("sweepFrom: a 0.1 m circle facing +X at the origin + an L path of two lines (picked in any order) = the path from the circle's end: (0,0,0) → 2000 → 2000·√2 away (3 nodes); the profile = one circle centred; corners rounded 150 mm (auto: 1.5 × the half width)",
+    !r.why && r.path3.nodes.length === 3 && !r.path3.closed && L3(0) < 1e-3 && near(L3(1), 2000, 1e-3) && near(L3(2), 2000 * Math.SQRT2, 1e-3) && r.round === 150 && r.prof.outer[0].k === "C" && nearV(r.prof.outer[0].c, [0, 0], 1e-6) && near(r.prof.outer[0].r, 100, 1e-3) && ch.length === 3 && /lines/.test(wrong.why), { r, ch, wrong });
 }
 /* combine steps */
 {

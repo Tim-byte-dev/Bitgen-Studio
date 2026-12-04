@@ -11189,6 +11189,21 @@ Each opens the solid's usual panel with a live preview and ✓ OK, and goes in a
 timeline to change it later. The faces and edges are found again by where they are, so an earlier change that moves them
 a lot can leave a feature red on the timeline. What the ✂ section cuts away cannot be picked.
 
+### ➰ Sweep along any 3D path - twist, grow, round corners (3.166.0)
+
+The 📏 Sketcher's **➰ Sweep** (pick the profile face, Ctrl+click the path's lines joined end to end) now takes a path that
+goes **any way in 3D** - up, across, up and sideways - not only one lying flat in a plane. Draw the lines with the Line tool
+(the arrow keys lock an axis to go straight up). Its panel has:
+
+- **Twist (°)** - the profile turns this much from the start to the end (0 = keeps its way up all along).
+- **End width % / End height %** - the profile's size at the end (100 = the same), growing or shrinking evenly along the path
+  (a tapered horn, a cone-like arm).
+- **Round corners** - a path of straight lines has sharp corners a profile cannot turn; they are rounded by this radius
+  (first 1.5 × half the profile's width, so the inside of a bend never folds; 0 = sharp, which may not build).
+
+The solid follows the path exactly (straight pieces and curves), and the path is kept with the feature - double-click it on the
+timeline to change the twist, size or corners later. Sweeps made before 3.166 keep working as they were.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

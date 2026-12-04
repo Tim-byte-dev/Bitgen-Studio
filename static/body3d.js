@@ -193,7 +193,10 @@
     // intersected; steps = the move from its place into this body's own space ([["t", [x, y, z]] | ["r", "x"|"y"|"z", deg]])
     // 3.132.0: LOFT between profiles (sketches: 2+ ids, zs: their heights) and SWEEP a profile (sketch) along a path (path = a layer id)
     if (t === "loft") Object.assign(o, { sketches: Array.isArray(o.sketches) ? o.sketches : [], zs: (Array.isArray(o.zs) ? o.zs : []).map(String), ruled: !!o.ruled, mode: MODES.includes(o.mode) ? o.mode : "join" });
-    if (t === "sweep") Object.assign(o, { path: o.path == null ? null : o.path, mode: MODES.includes(o.mode) ? o.mode : "join" });
+    if (t === "sweep") Object.assign(o, { path: o.path == null ? null : o.path, mode: MODES.includes(o.mode) ? o.mode : "join",
+      // 3.166.0: a 3D path's sweep - twist (degrees over the path), the end's size (% of the start, the profile's X / Y),
+      // round (the corners of a path of straight lines rounded by this radius - a profile cannot turn a sharp corner)
+      twist: o.twist == null ? "0" : String(o.twist), scaleX: o.scaleX == null ? "100" : String(o.scaleX), scaleY: o.scaleY == null ? "100" : String(o.scaleY), round: o.round == null ? "0" : String(o.round) });
     // 3.139.0 (Tim: "allow user to select edge or face or vertex on a body and extrude that face or edge (will create a new
     // face) or vertex (will create a new edge)"): ref = where it was picked, in the body's own space - a face {p (a point
     // inside it), n (its outward normal)}, an edge {p (its middle), a, b}, a vertex {p}; found again by that point when
@@ -248,6 +251,100 @@
   /** body -> {job, errors: [{id, msg}], values}; sketchOf(layerId) -> the sketch data (s) | null; K = PCSketch */
   /** 3.132.0: the biggest profile; segments moved by (dx, dy) */
   const biggest = (prs) => (prs || []).slice().sort((a, b) => (b.area || 0) - (a.area || 0))[0] || null;
+  /* ---------------- 3.166.0: THE SWEEP CORE - a 3D path (Bézier nodes) and the profile placed along it ----------------
+     path3 = {nodes: [{p: [x, y, z], i?: [x, y, z] (the handle coming in), o?: (going out)}], closed?} in the body's own space;
+     a span between two nodes is a cubic (a node without a handle = a straight span's end). */
+  const v3 = { add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    len: (a) => Math.hypot(a[0], a[1], a[2]), unit: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; } };
+  /** the corners of straight spans rounded by r (a node without handles between two straight spans -> two nodes + handles; a
+      quarter circle's handle length 0.5523 r … scaled to the corner's angle) */
+  function roundCorners(nodes, r, closed) {
+    if (!(r > 0) || nodes.length < 3) return nodes.map((n) => Object.assign({}, n));
+    const N = nodes.length, out = [];
+    nodes.forEach((n, i) => {
+      const prev = closed ? nodes[(i - 1 + N) % N] : nodes[i - 1], next = closed ? nodes[(i + 1) % N] : nodes[i + 1];
+      if (!prev || !next || n.i || n.o || prev.o || next.i) { out.push(Object.assign({}, n)); return; }
+      const a = v3.sub(prev.p, n.p), b = v3.sub(next.p, n.p), la = v3.len(a), lb = v3.len(b);
+      const ang = Math.acos(Math.max(-1, Math.min(1, v3.dot(a, b) / (la * lb || 1))));   // the angle between the spans (π = straight on)
+      if (!(la > 0) || !(lb > 0) || Math.PI - ang < 1e-3) { out.push(Object.assign({}, n)); return; }
+      const d = Math.min(r / Math.tan(ang / 2), la / 2, lb / 2), ua = v3.unit(a), ub = v3.unit(b);
+      const k = (4 / 3) * Math.tan((Math.PI - ang) / 4) * (d * Math.tan(ang / 2)) / (d || 1);   // the circle's handle along the tangent
+      const p1 = v3.add(n.p, v3.mul(ua, d)), p2 = v3.add(n.p, v3.mul(ub, d)), h = Math.min(d, d * k);
+      const q = (v) => v.map((x) => Math.round(x * 1e9) / 1e9);
+      out.push({ p: q(p1), o: q(v3.add(p1, v3.mul(ua, -h))) }, { p: q(p2), i: q(v3.add(p2, v3.mul(ub, -h))) });
+    });
+    return out;
+  }
+  /** a span's four points */
+  function spanOf(a, b) {
+    const P0 = a.p, P3 = b.p, third = v3.mul(v3.sub(P3, P0), 1 / 3);
+    return [P0, a.o || v3.add(P0, third), b.i || v3.sub(P3, third), P3];
+  }
+  const bez = (S, t) => { const u = 1 - t; return [0, 1, 2].map((k) => u * u * u * S[0][k] + 3 * u * u * t * S[1][k] + 3 * u * t * t * S[2][k] + t * t * t * S[3][k]); };
+  const bezD = (S, t) => { const u = 1 - t; return [0, 1, 2].map((k) => 3 * u * u * (S[1][k] - S[0][k]) + 6 * u * t * (S[2][k] - S[1][k]) + 3 * t * t * (S[3][k] - S[2][k])); };
+  const curved = (a, b) => !!(a.o || b.i);
+  /** points + tangents along the path: a straight span = its ends only (more when the profile twists / grows along it), a curved
+      span = `per` steps; t = 0 … 1 along the whole length */
+  function samplePath(path3, per, extra) {
+    const nodes = path3.nodes || [], closed = !!path3.closed, spans = [];
+    for (let i = 0; i + 1 < nodes.length; i++) spans.push(spanOf(nodes[i], nodes[i + 1]));
+    if (closed && nodes.length > 2) spans.push(spanOf(nodes[nodes.length - 1], nodes[0]));
+    const lenOf = (S) => { let L = 0, q = S[0]; for (let k = 1; k <= 16; k++) { const r = bez(S, k / 16); L += v3.len(v3.sub(r, q)); q = r; } return L; };
+    const lens = spans.map(lenOf), total = lens.reduce((a, b) => a + b, 0) || 1, pts = [];
+    let acc = 0;
+    spans.forEach((S, si) => {
+      const isC = curved(closed && si === spans.length - 1 ? nodes[nodes.length - 1] : nodes[si], closed && si === spans.length - 1 ? nodes[0] : nodes[si + 1]);
+      const n = Math.max(1, isC ? per : Math.ceil((lens[si] / total) * extra));
+      for (let k = si === 0 ? 0 : 1; k <= n; k++) { const t = k / n; pts.push({ p: bez(S, t), d: v3.unit(bezD(S, t)), t: (acc + lens[si] * t) / total }); }
+      acc += lens[si];
+    });
+    return { pts, length: total };
+  }
+  /** rotation-minimising frames (double reflection - Wang et al. 2008): the profile's X carried along without a sudden flip */
+  function rmf(pts, x0) {
+    const F = [];
+    let r = v3.unit(v3.sub(x0, v3.mul(pts[0].d, v3.dot(x0, pts[0].d))));
+    if (!(v3.len(r) > 0.5) || !Number.isFinite(r[0])) r = v3.unit(v3.cross(pts[0].d, Math.abs(pts[0].d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]));
+    F.push(r);
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const v1 = v3.sub(pts[i + 1].p, pts[i].p), c1 = v3.dot(v1, v1);
+      if (c1 < 1e-18) { F.push(r); continue; }
+      const rL = v3.sub(r, v3.mul(v1, (2 / c1) * v3.dot(v1, r))), tL = v3.sub(pts[i].d, v3.mul(v1, (2 / c1) * v3.dot(v1, pts[i].d)));
+      const v2 = v3.sub(pts[i + 1].d, tL), c2 = v3.dot(v2, v2);
+      r = c2 < 1e-18 ? rL : v3.sub(rL, v3.mul(v2, (2 / c2) * v3.dot(v2, rL)));
+      r = v3.unit(v3.sub(r, v3.mul(pts[i + 1].d, v3.dot(r, pts[i + 1].d))));
+      F.push(r);
+    }
+    return F;
+  }
+  /** the stations a 3D sweep is lofted through: [{o, x, n, s: [sx, sy], a (radians)}] - the profile centred on the path, its X
+      along x0 at the start (turned square to the path), twisted / grown evenly along the length */
+  function sweepStations(path3, x0, opt) {
+    const o = Object.assign({ twist: 0, sx: 1, sy: 1, per: 10 }, opt || {});
+    const grows = Math.abs(o.sx - 1) > 1e-9 || Math.abs(o.sy - 1) > 1e-9;
+    const extra = Math.ceil(Math.abs(o.twist) / 12) + (grows ? 6 : 0);
+    const S = samplePath(path3, o.per, Math.max(1, extra));
+    if (S.pts.length < 2) return [];
+    const X = rmf(S.pts, x0 || [1, 0, 0]);
+    return S.pts.slice(0, 80).map((q, i) => ({ o: q.p.map((v) => Math.round(v * 1e6) / 1e6), x: X[i], n: q.d, s: [1 + (o.sx - 1) * q.t, 1 + (o.sy - 1) * q.t], a: (o.twist * Math.PI / 180) * q.t, t: q.t }));
+  }
+  /** the stations the profile is ADDED at (the pipe interpolates between them): the start, the end, and one every quarter turn
+      of a twist (a turn of more than 180° between two would go the short way round) */
+  function sweepKeys(st, twist) {
+    const n = st.length; if (n < 2) return [0];
+    const k = Math.max(1, Math.ceil(Math.abs(+twist || 0) / 90)), out = [0];
+    for (let j = 1; j < k; j++) { const t = j / k; let bi = 0; st.forEach((q, i) => { if (Math.abs(q.t - t) < Math.abs(st[bi].t - t)) bi = i; }); if (bi > out[out.length - 1] && bi < n - 1) out.push(bi); }
+    out.push(n - 1); return out;
+  }
+  /** a profile's pieces scaled (sx, sy) and turned (a) about its centre - the loop at one station (arcs keep 3 points: a slightly
+      uneven scale bends them a little, the loft follows) */
+  function placeSegs(segs, sx, sy, a) {
+    const c = Math.cos(a), s = Math.sin(a), f = (p) => { const x = p[0] * sx, y = p[1] * sy; return [x * c - y * s, x * s + y * c]; };
+    const flat = [];                                                     // a full circle ("C": c, r) as two half arcs - they scale / turn like the rest
+    segs.forEach((g) => { if (g.k !== "C") { flat.push(g); return; } const c = g.c, r = g.r; flat.push({ k: "A", a: [c[0] + r, c[1]], m: [c[0], c[1] + r], b: [c[0] - r, c[1]] }, { k: "A", a: [c[0] - r, c[1]], m: [c[0], c[1] - r], b: [c[0] + r, c[1]] }); });
+    return flat.map((g) => { const o = { k: g.k, a: f(g.a), b: f(g.b) }; if (g.m) o.m = f(g.m); if (g.c1) o.c1 = f(g.c1); if (g.c2) o.c2 = f(g.c2); return o; });
+  }
   function shiftSegs(segs, dx, dy) {
     const m = (p) => (p ? [p[0] + dx, p[1] + dy] : p);
     return (segs || []).map((g) => { const o = Object.assign({}, g); for (const k of ["a", "b", "c1", "c2", "m", "c"]) if (Array.isArray(g[k])) o[k] = m(g[k]); return o; });
@@ -320,8 +417,18 @@
           ops.push({ op: "loft", id: f.id, sections, ruled: f.ruled, mode: first ? "new" : f.mode }); first = false;
         } else if (f.type === "sweep") {
           const s = sketchOf(f.sketch); if (!s) throw bad("its profile is gone");
-          const P = sketchOf(f.path); if (!P || !P.shapePath || !P.shapePath.length) throw bad("its path is gone (a line or a shape layer)");
+          const P = sketchOf(f.path); if (!P || !((P.shapePath && P.shapePath.length) || (P.shapePath3 && P.shapePath3.nodes && P.shapePath3.nodes.length > 1))) throw bad("its path is gone (a line or a shape layer)");
           const pr = biggest(s.shapeProfiles ? s.shapeProfiles : profilesOf(K, s)); if (!pr) throw bad("the profile has no closed outline");
+          if (P.shapePath3) {                                                 // 3.166.0: a 3D path - the profile lofted through stations along it
+            const sx = val(f.scaleX, values, "end width") / 100, sy = val(f.scaleY, values, "end height") / 100, tw = val(f.twist, values, "twist"), rr = val(f.round, values, "corner radius");
+            if (!(sx > 0) || !(sy > 0)) throw bad("the end's size must be more than 0 %");
+            const path3 = { nodes: roundCorners(P.shapePath3.nodes, rr, P.shapePath3.closed), closed: !!P.shapePath3.closed };
+            const st = sweepStations(path3, P.px || [1, 0, 0], { twist: tw, sx, sy });
+            if (st.length < 2) throw bad("its path is too short");
+            const cx = s.box ? s.box.w / 2 : 0, cy = s.box ? s.box.h / 2 : 0;
+            ops.push({ op: "sweep3", id: f.id, profile: { outer: shiftSegs(pr.outer, -cx, -cy), holes: (pr.holes || []).map((h) => shiftSegs(h, -cx, -cy)) }, path3, stations: st, keys: sweepKeys(st, tw), mode: first ? "new" : f.mode });
+            first = false; continue;
+          }
           const cx = s.box ? s.box.w / 2 : 0, cy = s.box ? s.box.h / 2 : 0;           // the profile round the path: centred on it
           ops.push({ op: "sweep", id: f.id, profile: { outer: shiftSegs(pr.outer, -cx, -cy), holes: (pr.holes || []).map((h) => shiftSegs(h, -cx, -cy)) }, path: P.shapePath, mode: first ? "new" : f.mode });
           first = false;
@@ -552,7 +659,7 @@
   function build(job, eng) {
     const t0 = Date.now();
     return (eng ? Promise.resolve(eng) : engine()).then((e0) => { let e = e0;
-      if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "wrap", "hole", "dimface"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
+      if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "sweep3", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "wrap", "hole", "dimface"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
       if (e === "blender") {
         return fetch("/api/body3d/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job) })
           .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "Blender: " + r.status); return j; }))
@@ -605,7 +712,7 @@
     const kf = SIZE_K[type], lim = 0.12 * v + 0.06 + tol;                // a sharp edge's point lies 0.29 r (0.5 d) inside: refused
     return cands.filter(({ C, s, t }) => meshDist(m, [0, 1, 2].map((i) => C[i] - (s[i] + t[i]) * v * kf), lim) < lim);
   }
-  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, planeOf, dirVec,
+  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec,
     meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, shiftSegs, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;

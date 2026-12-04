@@ -80,8 +80,29 @@
   function sweepOf(R, op) {
     return drawPath(R, op.path).sketchOnPlane("XY").sweepSketch((plane, origin) => drawProfile(R, op.profile).sketchOnPlane(plane, origin), { frenet: true });
   }
+  /** 3.166.0: a 3D path's sweep - OpenCascade's pipe shell along the exact path (straight pieces + Bézier curves), the profile
+      added at the key stations (the start, the end, and every quarter turn of a twist) scaled / turned there, so the solid
+      grows and twists evenly between them; a hole swept the same way and cut out */
+  function sweep3Of(R, op) {
+    const B3 = root.Body3D || (typeof require === "function" ? require("./body3d.js") : null), oc = R.getOC();
+    const N = op.path3.nodes, spans = [];
+    for (let i = 0; i + 1 < N.length; i++) spans.push([N[i], N[i + 1]]);
+    if (op.path3.closed && N.length > 2) spans.push([N[N.length - 1], N[0]]);
+    const edges = spans.map(([a, b]) => (a.o || b.i ? R.makeBezierCurve([a.p, a.o || a.p, b.i || b.p, b.p]) : R.makeLine(a.p, b.p)));
+    const keys = op.keys && op.keys.length ? op.keys.map((i) => op.stations[i]) : [op.stations[0]];
+    const pipe = (segs) => {
+      const spine = R.assembleWire(edges.map((e) => e.clone ? e.clone() : e)), pb = new oc.BRepOffsetAPI_MakePipeShell(spine.wrapped);
+      keys.forEach((st) => { const w = drawLoop(R, B3.placeSegs(segs, st.s[0], st.s[1], st.a)).sketchOnPlane(new R.Plane(st.o, st.x, st.n)).wire; pb.Add(w.wrapped, false, true); });
+      pb.Build(); if (!pb.IsDone()) { pb.delete(); throw new Error("the profile could not follow the path - a tighter bend than the profile is wide?"); }
+      pb.MakeSolid(); const out = R.cast(pb.Shape()); pb.delete(); return out;
+    };
+    let body = pipe(op.profile.outer);
+    for (const h of op.profile.holes || []) body = body.cut(pipe(h));
+    return body;
+  }
   function solidOf(R, op) {
     if (op.op === "loft") return loftOf(R, op);
+    if (op.op === "sweep3") return sweep3Of(R, op);
     if (op.op === "sweep") return sweepOf(R, op);
     const parts = op.profiles.map((p) => {
       const d = drawProfile(R, p);
@@ -360,7 +381,7 @@
     let body = null; const warnings = [], extras = [], tools = {};   // 3.148.0: tools[feature id] = {t (its material, the body's space), mode} - what a Pattern / Mirror repeats   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
     for (const op of job.ops || []) {
       try {
-        if (op.op === "extrude" || op.op === "revolve" || op.op === "loft" || op.op === "sweep") {
+        if (op.op === "extrude" || op.op === "revolve" || op.op === "loft" || op.op === "sweep" || op.op === "sweep3") {
           const s = solidOf(R, op);
           tools[op.id] = { t: s.clone(), mode: !body || op.mode === "new" || op.mode === "join" ? "join" : op.mode };
           if (!body || op.mode === "new") body = body && op.mode === "new" ? body.fuse(s) : s;

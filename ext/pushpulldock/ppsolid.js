@@ -137,16 +137,13 @@
     const closed = ch.length > 2 && ch[0] === ch[ch.length - 1];
     const fc = toWorld(frP, [cx, cy, 0]);
     if (!closed && len(sub(pts[pts.length - 1], fc)) < len(sub(pts[0], fc))) pts = pts.slice().reverse();   // the profile's end = the start
-    let n = null;
-    for (let i = 1; i + 1 < pts.length && !n; i++) { const c = cross(sub(pts[i], pts[0]), sub(pts[i + 1], pts[0])); if (len(c) > 1e-9) n = G().newell(closed ? pts.slice(0, -1) : pts); }
-    if (n && len(n) < 1e-12) { const c = cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])); n = c; }
-    if (!n) { const d = norm(sub(pts[pts.length - 1], pts[0])); n = cross(d, Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]); }
-    const fr = frameOf(n, pts[0]);
-    const P = pts.map((p) => toLocal(fr, p));
-    if (P.some((p) => Math.abs(p[2]) > ZTOL)) return { why: "➰ Sweep: the path must lie in one plane" };
-    const Q = P.map((p) => [r6(p[0]), r6(p[1])]), path = [];
-    for (let i = 0; i + 1 < Q.length; i++) path.push({ k: "L", a: Q[i], b: Q[i + 1] });
-    return { fr, prof, path, faces: [F.id] };
+    // 3.166.0: ANY path in 3D (it no longer has to lie in one plane) - the solid's own space = the face's (its X = the profile's
+    // X), from the path's start; the path = Bézier nodes (straight lines: no handles), its corners rounded (auto: the profile's
+    // width - a profile cannot turn tighter than about half its width)
+    const fr = frameOf(G().faceNormal(M, F), pts[0]);
+    const nodes = (closed ? pts.slice(0, -1) : pts).map((p) => ({ p: toLocal(fr, p).map(r6) }));
+    const half = Math.max(bx.x1 - bx.x0, bx.y1 - bx.y0) / 2;
+    return { fr, prof, path3: { nodes, closed }, px: [1, 0, 0], faces: [F.id], round: nodes.length > 2 ? Math.ceil((half * 1.5) / 5) * 5 : 0 };   // above half the width: the inside of a bend never folds
   }
 
   /* ================================ solids ================================ */
@@ -252,7 +249,7 @@
     if (f.type === "extrude") return ICON.extrude + " " + f.name + " - " + fmt(f.dist) + (f.dir === "sym" ? " ⇕" : f.dir === "two" ? " / " + fmt(f.dist2) : "");
     if (f.type === "revolve") return ICON.revolve + " " + f.name + " - " + f.angle + "° round the " + (f.axis === "line" ? "picked line" : f.axis + " edge");
     if (f.type === "loft") return ICON.loft + " " + f.name + " - " + (f.sketches || []).length + " profiles" + (f.ruled ? ", ruled" : "");
-    if (f.type === "sweep") return ICON.sweep + " " + f.name + " - along its path";
+    if (f.type === "sweep") return ICON.sweep + " " + f.name + " - along its path" + (+f.twist ? ", twist " + f.twist + "°" : "") + ((f.scaleX && +f.scaleX !== 100) || (f.scaleY && +f.scaleY !== 100) ? ", end " + (f.scaleX === f.scaleY ? f.scaleX : f.scaleX + "×" + f.scaleY) + " %" : "");
     const eds = (x) => (x.edges === "picked" ? (x.refs || []).length + " picked edge" + ((x.refs || []).length === 1 ? "" : "s") : x.edges);   // 3.165.0
     if (f.type === "fillet") return ICON.fillet + " " + f.name + " - r " + fmt(f.radius) + " (" + eds(f) + ")";
     if (f.type === "chamfer") return ICON.chamfer + " " + f.name + " - " + fmt(f.dist) + " (" + eds(f) + ")";
@@ -332,7 +329,7 @@
     sx_extrude: "🧊 a solid from the picked flat face(s) - a distance, one side / both / two; a new solid or Join / Cut / Intersect into one (Fusion-style, rebuilt when you change it)",
     sx_revolve: "🧊 turn the picked face round its left / right / bottom / top edge or a picked line (Ctrl+click it) - an angle",
     sx_loft: "🧊 a smooth solid through two or more parallel faces (Ctrl+click them - e.g. a square on the ground and a circle above it)",
-    sx_sweep: "🧊 the picked face swept along a path - Ctrl+click the path's lines (joined end to end)",
+    sx_sweep: "🧊 the picked face swept along a path - Ctrl+click the path's lines (joined end to end; any way in 3D - up, round corners …); it can twist and grow along it",
     sx_fillet: "🧊 round the picked solid's edges (all / top / bottom / vertical / horizontal)",
     sx_chamfer: "🧊 bevel the picked solid's edges",
     sx_shell: "🧊 hollow the picked solid - a wall thickness, open at the top / bottom or closed",
@@ -420,7 +417,7 @@
     }
     return { M, so };
   }
-  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves"];   // 3.165.0: + what a pick carries
+  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round"];   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
   const pickKeys = (d) => { const o = {}; KEYS.forEach((k) => { if (d[k] != null) o[k] = d[k]; }); return o; };
   const assign = (f, d) => Object.assign(f, pickKeys(d));
   /** build the draft (debounced) and show it */
@@ -496,10 +493,10 @@
     }
     if (t === "sweep") {
       const r = sweepFrom(st.M, sel.f, sel.e, st.group); if (r.why) { say(r.why); return; }
-      const k = kid(), kp = kid(), sk = { [k]: { shapeProfiles: [r.prof] }, [kp]: { shapePath: r.path } };
+      const k = kid(), kp = kid(), sk = { [k]: { shapeProfiles: [r.prof] }, [kp]: { shapePath3: r.path3, px: r.px } };
       const F0 = G().face(st.M, r.faces[0]);
-      return start({ mode: "new", type: "sweep", sk, fr: r.fr, faces: r.faces, col: F0 && /^#/.test(F0.mat || "") ? F0.mat : null, d: { into: "new" },
-        feat: () => ({ type: "sweep", sketch: k, path: kp, mode: "new" }) });
+      return start({ mode: "new", type: "sweep", sk, fr: r.fr, faces: r.faces, col: F0 && /^#/.test(F0.mat || "") ? F0.mat : null, d: { into: "new", p3: true, twist: "0", scaleX: "100", scaleY: "100", round: String(r.round) },
+        feat: (d) => ({ type: "sweep", sketch: k, path: kp, mode: "new", twist: d.twist, scaleX: d.scaleX, scaleY: d.scaleY, round: d.round }) });
     }
     const ps = pickedSolids(st);
     if (t === "combine") {
@@ -517,6 +514,7 @@
     if (U.sess) cancel(true);
     const one = f.type === "combine" && f.tool.features.length === 1 ? f.tool.features[0] : null, base = one || f, d = pickKeys(base);
     if (f.type === "combine") d.cmode = f.mode;
+    if (base.type === "sweep") { const ps = (one ? f.tool.snap : so.sk)[base.path] || so.sk[base.path]; if (ps && ps.shapePath3) d.p3 = true; }   // 3.166.0
     if (base.type === "vmove" && base.moves && base.moves.length) {        // 3.165.0: the move in the world's axes again
       const R = so.fr.R, m = base.moves[0].d; ["dx", "dy", "dz"].forEach((k, i) => { d[k] = String(+(m[0] * R[0][i] + m[1] * R[1][i] + m[2] * R[2][i]).toFixed(4)); }); d.pts = base.moves.map((x) => x.p);
     }
@@ -605,6 +603,15 @@
       selIn("Axis", "axis", ax, "round which edge of the profile (Ctrl+click a line in its plane to turn round that)");
     }
     if (T === "loft") chkIn("Ruled", "ruled", "straight sides between the profiles (off = smooth)");
+    if (T === "sweep" && d.p3) {                                       // 3.166.0: a 3D path's sweep
+      const n0 = el("input"); n0.type = "number"; n0.step = "15"; n0.value = d.twist; n0.dataset.k = "twist"; n0.onchange = () => { const v = parseFloat(n0.value); if (!Number.isFinite(v)) { n0.value = d.twist; return; } set("twist", String(v)); };
+      row("Twist (°)", n0, "the profile turns this much from the start to the end (0 = keeps its way up)");
+      const pc = (label, k, title) => { const i = el("input"); i.type = "number"; i.step = "5"; i.min = "1"; i.value = d[k]; i.dataset.k = k; i.onchange = () => { const v = parseFloat(i.value); if (!(v > 0)) { i.value = d[k]; return; } set(k, String(v)); }; return row(label, i, title); };
+      pc("End width %", "scaleX", "the profile's size at the end, across its X (100 = the same) - it grows / shrinks evenly along the path");
+      pc("End height %", "scaleY", "the profile's size at the end, across its Y (100 = the same)");
+      const rr = el("input"); rr.type = "text"; rr.value = fmt(d.round); rr.dataset.k = "round"; rr.onchange = () => { const v = lenVal(rr.value); if (v == null || +v < 0) { rr.value = fmt(d.round); return; } set("round", v); rr.value = fmt(v); };
+      row("Round corners", rr, "the path's sharp corners rounded by this radius - a profile cannot turn a sharp corner (0 = sharp; at least half the profile's width works best)");
+    }
     const EDG = d.edges === "picked" ? [["picked", "Picked (" + (d.refs || []).length + ")"]].concat(EDGES) : EDGES;   // 3.165.0
     if (T === "fillet") { lenIn("Radius", "radius"); selIn("Edges", "edges", EDG, "top = the side the solid grew toward"); }
     if (T === "chamfer") { lenIn("Distance", "dist"); selIn("Edges", "edges", EDG); }

@@ -39,7 +39,7 @@ check("movesOf (✥): +100 in the world's X on a solid turned 90° = (0, −100,
 /* the wiring */
 const SO = read("ext/pushpulldock/ppsolid.js"), EJ = JSON.parse(read("ext/pushpulldock/ext.json")), BR = read("ext/pushpulldock/ppbrep.js");
 check("ppsolid: the session keys carry a pick (refs / ref / inset / depth / moves), the fields for Push/Pull / Offset / Move X Y Z, an edges list with 'Picked (n)'",
-  /const KEYS = \["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves"\]/.test(SO) && /if \(T === "pushface"\) lenIn\("Distance", "dist"/.test(SO) && /lenIn\("Move X", "dx"\)/.test(SO) && /\[\["picked", "Picked \(" \+ \(d\.refs \|\| \[\]\)\.length \+ "\)"\]\]/.test(SO));
+  /const KEYS = \["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves"[\],]/.test(SO) && /if \(T === "pushface"\) lenIn\("Distance", "dist"/.test(SO) && /lenIn\("Move X", "dx"\)/.test(SO) && /\[\["picked", "Picked \(" \+ \(d\.refs \|\| \[\]\)\.length \+ "\)"\]\]/.test(SO));
 check("ppsolid: labels (2 picked edges, Push/Pull, Offset, Move corners), the mesh kept per solid by its body (meshCached / cacheMesh), startPick, the panel's ◇ hook",
   PS.labelOf({ type: "fillet", name: "Fillet 1", radius: "5", edges: "picked", refs: [{ p: [0, 0, 0] }, { p: [1, 1, 1] }] }).includes("2 picked edges") && PS.labelOf({ type: "vmove", name: "Move corners 1", moves: [{ p: [0, 0, 0], d: [1, 0, 0] }] }).includes("1 corner")
   && typeof PS.meshCached === "function" && typeof PS.cacheMesh === "function" && /function startPick\(sid, type, d\)/.test(SO) && /root\.PPBrep\.panel\(b, so\)/.test(SO));
