@@ -11429,6 +11429,18 @@ The LLM dropdown shows it once (part 1) - the second part, the MTP head and any 
 replies for ~2 GB more VRAM. It takes effect when the model next loads. Qwen4 needs a **recent llama.cpp** (Settings ▸ LLM, or
 `misc\get-llama.ps1`); an engine too old for MTP loads the model without it (the console says so).
 
+### 💭 How hard the LLM thinks (3.182.0)
+
+The small **💭** button right after **🧠 Start LLM** in the prompt docker drops a list - **Highest / High / Medium / Low** (✓ on the
+one in use). The pick is kept and every next reply uses it:
+
+- **Low** - no thinking: the fastest, as before (the default; the button is dimmed).
+- **Medium / High / Highest** - a reasoning model thinks before it answers: better answers on hard asks, slower replies. Qwen4 gets
+  its own levels (low / high / xhigh effort); Qwen3, Gemma and other thinking models just think. The thinking itself is never shown
+  or used - only the answer - and each level adds room for it (4k / 8k / 16k tokens), so give the model enough context in
+  Settings ▸ LLM.
+- Describing pictures (the vision model) never thinks.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

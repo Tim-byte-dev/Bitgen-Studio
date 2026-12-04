@@ -180,9 +180,10 @@ const at = (y, m, d, hh = 12, mm = 0, ss = 0) => new Date(y, m - 1, d, hh, mm, s
     none.ok === false && /stop/.test(none.error), none.error);
   check("a malformed body does not throw out of a request handler",
     L.readReply({}).ok === false && L.readReply(null).ok === false, null);
-  check("thinking is turned OFF in the request, which is the real fix",
-    /enable_thinking:\s*false/.test(
-      fs.readFileSync(path.join(__dirname, "..", "lib", "llmChat.js"), "utf8")), null);
+  // 3.182.0: off BY DEFAULT now - the prompt docker's 💭 (lib/llmThink.js) can turn it on; Low (the default) = off
+  check("thinking is turned OFF in the request by default (3.182.0: 💭 Low), which is the real fix",
+    /chat_template_kwargs: TH\.kwargs\(think\)/.test(fs.readFileSync(path.join(__dirname, "..", "lib", "llmChat.js"), "utf8"))
+    && require("../lib/llmThink").kwargs(undefined).enable_thinking === false && require("../lib/llmThink").DEFAULT === "low", null);
 }
 
 // 2.115.1: current() is the current session only
