@@ -39,6 +39,7 @@
     "ppbrep.js",
     "pppath.js",
     "ppflex.js",
+    "ppfeat.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",

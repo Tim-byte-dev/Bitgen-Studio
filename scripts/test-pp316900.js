@@ -94,7 +94,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
     EJ.scripts.indexOf("ppflex.js") === EJ.scripts.indexOf("pppath.js") + 1 && /root\.PPFlex\.sectionButtons\(b, planesFor\(C\)\)/.test(SE) && /root\.PPFlex\.panel\(b, so\)/.test(SS) && /dataset\.cut = "keep"/.test(PF) && /dataset\.cut = "both"/.test(PF));
   check("PPSolid.now builds the solids a change made too (⌿ Split's other part) in the SAME undo step, and refuses a change whose own step failed (opts.own)",
     /function now\(sid, fn, label, rebuild, opts\)/.test(SS) && /const more = Array\.isArray\(got\)/.test(SS) && /\[so\]\.concat\(more\)\.map/.test(SS) && /own\.includes\(w\.id\)/.test(SS) && /\{ own: ids \}/.test(PF));
-  check("a ⌿ Cut step can be edited (Plane - a minus too - and Keep: the side the section showed / the other)", /T === "split" && d\.c != null/.test(SS) && /"c", "keep"[,\]]/.test(SS) && /dz\|c\)\$\/\.test\(k\)/.test(SS));
+  check("a ⌿ Cut step can be edited (Plane - a minus too - and Keep: the side the section showed / the other)", /T === "split" && d\.c != null/.test(SS) && /"c", "keep"[,\]]/.test(SS) && /dz\|c(?:\|\w+)*\)\$\/\.test\(k\)/.test(SS));
   check("nothing in server.js", !/ppflex|PPFlex/.test(read("misc/server.js")));
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);

@@ -35,7 +35,11 @@ the whole product (CAM, simulation, drawings, assemblies, data management …).
    ⧈ Offset a picked face, ✥ Move the picked corners - each with the live-preview panel, at the timeline's marker, changed again
    from the timeline. Found on the way: an edge picked through a perspective view was tested at the screen's point, not the
    3D one (a far edge looked hidden) - the 3D point nearest the ray now.
-3. ❌ **Construction planes, patterns, mirror, holes and driving dimensions** in the Sketcher (the engine has them).
+3. 🟡 **Construction planes, patterns, mirror, holes and driving dimensions** in the Sketcher (the engine has them).
+   ✅ (3.175.0) ⊙ Hole (◇ Pick faces: simple / counterbore / countersink, a depth or right through), ⊞ Pattern (a row / grid or round
+   an axis, of the whole solid or one step) and ⇋ Mirror (across a picked face or a plane facing X / Y / Z) - the world's axes mapped
+   to the solid's own (ppfeat.js). Found on the way: the mesh cache can hold an undone preview's mesh - a solid's box is now read off
+   its faces in the model. ❌ (next, 3b) construction planes + driving dimensions.
 
 **Round I-A+ - Tim's flexible parts (asked on 4 Dec 2026: "rotate face … acts like a loft or sweep", "draw a 3d path and assign
 a solid to that path", "move nodes on the path with bezier curves and the solid changes in realtime", "isolate the curve and

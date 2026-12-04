@@ -11313,6 +11313,18 @@ overlap. On a thin pipe seen from far away the handles sit close together - zoom
 
 Also fixed: a ⊚ pipe's (or any round profile's) station rings and live preview in ✎ Path never drew.
 
+### ⊙ Holes, ⊞ patterns and ⇋ mirrors on Sketcher solids (3.175.0)
+
+- **⊙ Hole** - pick a solid, **◇ Pick ▸ ▢ Faces**, click one or more points on its faces (Ctrl+click for more), then **⊙ Hole**: a hole at
+  every point you clicked. **Kind** simple / counterbore (a wider bore on top for a bolt head) / countersink (a cone for a flat screw
+  head); **Diameter**; **Right through** or a **Depth** with a flat or drill-point **Bottom**.
+- **⊞ Pattern** - the solid's panel: copies of the **whole solid** or of **one of its steps** (Of) - **in a row / grid** (Direction, Count,
+  Spacing - a minus goes the other way - and a second direction for a grid) or **round an axis** (Axis, Count, Angle - 360 = evenly all
+  round - and the Centre the axis passes through). It starts as three in a row along +X.
+- **⇋ Mirror** - the solid's panel (across a plane facing X / Y / Z, at a distance you type) or **◇ Pick ▸ ▢ Faces ▸ ⇋ Mirror** (across the
+  picked face - e.g. a half of a symmetric part mirrored into the whole).
+Directions are the world's (→ +X, ↑ up) even when the solid was drawn on a wall. Each is one step in the timeline - ✎ changes it later.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
