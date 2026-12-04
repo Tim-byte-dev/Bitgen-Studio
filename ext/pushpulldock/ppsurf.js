@@ -14,6 +14,8 @@
  *   here lays the same points with the same maths (static/body3d.js layMap) on the solid's mesh.
  *   3.177.0 (S2): ✓ Finish opens the step set to ⧈ EMBOSS (the chooser): Use - Sketch only / ⧈ Emboss / ▣ Deboss; Height / Depth
  *   (an arrow on the model too); Flat top / floor. They FOLLOW the surface (the golf-ball case): body3docc surfMaterial.
+ *   3.178.0 (S3): + ⬆ Boss / ⬇ Pocket (straight along the sketch plane's normal: a flat top the height above the highest point
+ *   under it / a flat floor the depth below the lowest) / ⌧ Cut through.
  * Pure (Node: scripts/test-pp317600.js): subsToProfiles, worldFrame, localFrame, faceProfiles, drawnFaces, kindAt, previewLines,
  *   (the step's words: ppsolid labelOf).
  */
@@ -337,7 +339,9 @@
     selIn("Lay", "how", [["project", "⤓ Project (straight down)"], ["wrap", "◠ Wrap (like a decal)"]], "Wrap keeps its sizes along the surface - exact on spheres, cylinders and cones");
     const num = (label, k, title, ok) => { const i = el("input"); i.type = "number"; i.step = k === "turn" ? "15" : "5"; i.value = d[k]; i.dataset.k = k; i.onchange = () => { const v = parseFloat(i.value); if (!Number.isFinite(v) || !ok(v)) { i.value = d[k]; return; } set(k, String(v)); }; row(label, i, title); };
     // 3.177.0: what it does - the chooser after ✓ Finish opens here set to ⧈ Emboss
-    selIn("Use", "use", [["sketch", "✏ Sketch only"], ["emboss", "⧈ Emboss (raise it)"], ["deboss", "▣ Deboss (sink it)"]], "Emboss / Deboss follow the surface: the top (floor) is the surface moved out (in) - over dimples it keeps the dimples");
+    selIn("Use", "use", [["sketch", "✏ Sketch only"], ["emboss", "⧈ Emboss (raise it)"], ["deboss", "▣ Deboss (sink it)"], ["boss", "⬆ Boss (straight out)"], ["pocket", "⬇ Pocket (straight in)"], ["cut", "⌧ Cut through"]],
+      "Emboss / Deboss follow the surface: the top (floor) is the surface moved out (in) - over dimples it keeps the dimples. Boss / Pocket / Cut through go straight along the sketch plane's normal: a flat top the height above the highest point under it, a flat floor the depth below the lowest, or right through the solid");
+    if (d.use === "boss" || d.use === "pocket") lenIn(d.use === "boss" ? "Height" : "Depth", "height", d.use === "boss" ? "a flat top this far above the HIGHEST point of the surface under it (straight sides)" : "a flat floor this far below the LOWEST point of the surface under it (straight sides)");
     if (d.use === "emboss" || d.use === "deboss") {
       lenIn(d.use === "emboss" ? "Height" : "Depth", "height", d.use === "emboss" ? "how high it stands off the surface (all over - it follows the surface)" : "how deep it sinks (all over - its floor follows the surface)");
       const fl = el("input"); fl.type = "checkbox"; fl.checked = !!d.flat; fl.dataset.k = "flat"; fl.onchange = () => { set("flat", fl.checked); f.paint(); };

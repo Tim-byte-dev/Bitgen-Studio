@@ -526,7 +526,9 @@
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; loops.forEach((l) => B3.segPoly(l).forEach((q) => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }));
     const span = Math.max(x1 - x0, y1 - y0, 1e-3), F = B3.layFrame(op.at);
     let kind = "plane", prm = null, note = null;
-    if (op.how === "wrap") {
+    const straightUse = op.use === "boss" || op.use === "pocket" || op.use === "cut";   // 3.178.0: these go straight along the plane's normal - laid by Project
+    if (op.how === "wrap" && straightUse) note = "a boss / pocket / cut goes straight along the sketch plane's normal, so the drawing is projected";
+    else if (op.how === "wrap") {
       const sa = surfaceAt(R, body, op.at.o, span * 0.25);
       if (sa.kind === "sphere" || sa.kind === "cylinder" || sa.kind === "cone") { kind = sa.kind; prm = sa.prm; }
       else if (sa.kind !== "plane") note = "Wrap is exact on spheres, cylinders and cones - this face is free-form, so the sketch was projected";
@@ -537,11 +539,25 @@
     const samp = loops.map((l) => l.map((g) => B3.segPts(g, step).map((q) => map(q[0], q[1]))));   // each piece on its own: a wrapped corner stays sharp
     // 3.177.0: an emboss / deboss - the band reaches its height above / its depth below the surface (refused when the solid is
     // thinner than the depth there, or something of it is nearer above than the height)
-    const hh = op.use === "emboss" || op.use === "deboss" ? +op.height || 0 : 0, ext = { up: op.use === "emboss" ? hh : 0, down: op.use === "deboss" ? hh : 0 };
+    const up = op.use === "emboss" || op.use === "boss", dn = op.use === "deboss" || op.use === "pocket";   // 3.178.0: + ⬆ boss / ⬇ pocket
+    const hh = up || dn ? +op.height || 0 : 0, ext = { up: up ? hh : 0, down: dn ? hh : 0 };
     // + points INSIDE the drawing (a grid of 10 across): the surface under its middle counts too (a flat floor / top, a deboss
     // deeper than the solid is thick there)
     const inner = [], gs = span / 10; for (let x = x0 + gs / 2; x < x1; x += gs) for (let y = y0 + gs / 2; y < y1; y += gs) if (B3.inProfiles(op.profiles, [x, y])) inner.push(map(x, y));
-    const bnd = B3.layBounds(B3.rayIndex(M), [].concat(...samp.map((L) => [].concat(...L))).concat(inner), diag * 2 + 10, Math.max(span * 0.05, tol * 20, hh * 0.25), ext);
+    if (straightUse) inner.push(map(0, 0));                            // the touch point too (a dome's top)
+    const allPts = [].concat(...samp.map((L) => [].concat(...L))).concat(inner);
+    const bnd = B3.layBounds(B3.rayIndex(M), allPts, diag * 2 + 10, Math.max(span * 0.05, tol * 20, hh * 0.25), ext);
+    // 3.178.0: a boss's top / a pocket's floor hang off the HIGHEST / LOWEST point under the drawing - found on the coarse mesh, then
+    // exactly on the solid: a line down that point's normal cut with it (the mesh sat ~0.15 mm low: 3 % of a boss)
+    if (straightUse && bnd.hF && bnd.hF.length === allPts.length) {
+      const exact = (i) => {
+        const q = allPts[i], h0 = bnd.hF[i], e = Math.max(tol * 40, span * 0.02), a = [0, 1, 2].map((k) => q.p[k] + q.n[k] * (h0 + e)), b = [0, 1, 2].map((k) => q.p[k] + q.n[k] * (h0 - e));
+        // the part of the line inside the solid: its ends (but the line's own two) are where it crosses the surface
+        try { const inside = body.clone().intersect(R.makeLine(a, b)); let best = h0, bd = Infinity; for (const ed of (inside.edges || [])) for (const pt of [ed.startPoint, ed.endPoint]) { const hv = (pt.x - q.p[0]) * q.n[0] + (pt.y - q.p[1]) * q.n[1] + (pt.z - q.p[2]) * q.n[2]; if (Math.abs(Math.abs(hv - h0) - e) < e * 1e-6) continue; if (Math.abs(hv - h0) < bd) { bd = Math.abs(hv - h0); best = hv; } } return best; } catch (err) { return h0; }
+      };
+      let iMax = 0, iMin = 0; bnd.hF.forEach((v, i) => { if (v > bnd.hF[iMax]) iMax = i; if (v < bnd.hF[iMin]) iMin = i; });
+      bnd.maxF = exact(iMax); bnd.minF = exact(iMin);
+    }
     const fences = loops.map((l, i) => {
       if (kind === "plane") {
         return prism(R, planeWire(R, l, F, bnd.hi), F.n.map((x) => -x * (bnd.hi - bnd.lo)));
@@ -552,7 +568,7 @@
     const fence = R.makeCompound(fences.map((f) => f.clone())), sec = new oc.BRepAlgoAPI_Section(body.wrapped, fence.wrapped, true);
     let edges; try { edges = R.cast(sec.Shape()); } finally { sec.delete(); }
     if (!edges || !edges.edges || !edges.edges.length) throw new Error("the sketch did not reach the surface");
-    return { edges, fences, kind, prm, note, lo: bnd.lo, hi: bnd.hi, span, tol };
+    return { edges, fences, kind, prm, note, lo: bnd.lo, hi: bnd.hi, minF: bnd.minF, maxF: bnd.maxF, span, tol, diag };
   }
   /** 3.177.0: ⧈ EMBOSS / ▣ DEBOSS a surface sketch (op.use, op.height, op.flat) -> {body, t (its material), mode}:
       conformal (the golf-ball case - its top is the surface moved out by the height, so it keeps the dimples; its sides are the
@@ -561,10 +577,18 @@
       flat: the drawing on the tangent plane, a prism from below the surface up to the plane at the height (or from the plane at
       the depth up past the surface). */
   function surfMaterial(R, body, op, sk) {
-    const B3 = root.Body3D || (typeof require === "function" ? require("./body3d.js") : null), oc = R.getOC(), h = +op.height, emb = op.use === "emboss", F = B3.layFrame(op.at);
+    const B3 = root.Body3D || (typeof require === "function" ? require("./body3d.js") : null), oc = R.getOC(), h = +op.height || 0, emb = op.use === "emboss" || op.use === "boss", F = B3.layFrame(op.at);
     const r2 = (x) => Math.round(x * 100) / 100;
     let T = null;
-    if (op.flat) {
+    // 3.178.0: STRAIGHT ones - the drawing's prism along the sketch plane's normal: ⬆ boss - from below the surface to a flat top
+    // the height above its HIGHEST point under the drawing (that tall everywhere); ⬇ pocket - from above the surface to a flat floor
+    // the depth below its LOWEST point; ⌧ cut through - right through the solid both ways
+    const straight = op.use === "boss" || op.use === "pocket" || op.use === "cut";
+    const prismZ = (z0, z1) => (op.profiles || []).map((pr) => prism(R, R.makeFace(planeWire(R, pr.outer, F, z0), (pr.holes || []).map((hl) => planeWire(R, hl, F, z0))), F.n.map((x) => x * (z1 - z0)))).reduce((a, b) => (a ? a.fuse(b) : b), null);
+    if (straight) {
+      const big = (sk.diag || 1000) * 2 + 10;
+      T = op.use === "boss" ? prismZ(sk.lo, sk.maxF + h) : op.use === "pocket" ? prismZ(sk.minF - h, sk.hi) : prismZ(-big, big);
+    } else if (op.flat) {
       const z0 = emb ? sk.lo : -h, z1 = emb ? h : sk.hi;
       if (!(z1 - z0 > 1e-6)) throw new Error(emb ? "the surface under the sketch is higher than the flat top - raise it more" : "the flat floor is above the surface - sink it more");
       T = (op.profiles || []).map((pr) => prism(R, R.makeFace(planeWire(R, pr.outer, F, z0), (pr.holes || []).map((hl) => planeWire(R, hl, F, z0))), F.n.map((x) => x * (z1 - z0)))).reduce((a, b) => (a ? a.fuse(b) : b), null);
@@ -615,7 +639,8 @@
     const tb = T.boundingBox.bounds, near2 = (x) => x.intersect(R.makeBox(tb[0].map((q) => q - 1), tb[1].map((q) => q + 1)));
     const v0 = mvol(body), vt = mvol(T), inBody = mvol(emb ? near2(body.clone()).intersect(T.clone()) : T.clone().cut(near2(body.clone())));
     const out = emb ? body.fuse(T.clone()) : body.cut(T.clone()), dv = mvol(out) - v0, want = emb ? vt - inBody : -(vt - inBody);
-    if (!(Math.abs(want) > 1e-9)) throw new Error(emb ? "the emboss added nothing" : "the deboss took nothing away");
+    const word = { emboss: "the emboss", deboss: "the deboss", boss: "the boss", pocket: "the pocket", cut: "the cut" }[op.use] || "it";
+    if (!(Math.abs(want) > 1e-9)) throw new Error(emb ? word + " added nothing" : word + " took nothing away");
     if (Math.abs(dv - want) > Math.abs(want) * 0.25 + Math.abs(v0) * 1e-6) throw new Error("OpenCascade could not " + (emb ? "join" : "cut") + " it cleanly here - try another height, or Wrap / Project");
     return { body: out, t: T, mode: emb ? "join" : "cut" };
   }
@@ -677,7 +702,7 @@
         else if (op.op === "dimface") body = dimFaces(R, body, op);      // 3.153.0
         else if (op.op === "surfsketch") {                              // 3.176.0: its curves; 3.177.0: + ⧈ emboss / ▣ deboss
           const sk = surfSketch(R, body, op); sketches[op.id] = sk;
-          if (op.use === "emboss" || op.use === "deboss") { const m = surfMaterial(R, body, op, sk); tools[op.id] = { t: m.t, mode: m.mode }; body = m.body; }
+          if (op.use && op.use !== "sketch") { const m = surfMaterial(R, body, op, sk); tools[op.id] = { t: m.t, mode: m.mode }; body = m.body; }   // 3.178.0: + boss / pocket / cut
         }
         else if (op.op === "hole") {                                      // 3.151.0: all the points in ONE cut (holes that overlap fused first); its tool = them (⊞ Pattern / ⇋ Mirror of a hole)
           const bb = body.boundingBox.bounds, big = Math.hypot(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1], bb[1][2] - bb[0][2]) * 2 + 10;

@@ -100,7 +100,10 @@ surface?" - and emboss that follows the surface, "a golf ball and the extruded t
   Over a dimpled ball the emboss keeps the dimples. Found on the way: a revolved ball's booleans with a drawn circle's prism (two
   half-cylinders) returned the whole ball - circles are one edge now; OpenCascade's own volume misreads swept pieces - results are
   checked by mesh volume and refused in words when wrong. Limit: a deboss across sharp convex edges (dimple rims) - Flat floor.
-- S3. ❌ Boss / Pocket / Cut through.  S4. ❌ draw straight on the surface -> a path for ⊚ Pipe / ➰ Sweep.
+- S3. ✅ (3.178.0) ⬆ Boss / ⬇ Pocket / ⌧ Cut through - straight along the sketch plane's normal (a flat top the height above the
+  highest point under the drawing / a flat floor the depth below the lowest - found exactly by a line cut with the solid; or right
+  through). Pocket is straight-walled: ▣ Deboss already follows the surface.
+- S4. ❌ draw straight on the surface -> a path for ⊚ Pipe / ➰ Sweep.
 
 **Round I-B - the Design core**
 4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a

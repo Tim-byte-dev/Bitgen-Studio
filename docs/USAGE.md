@@ -11365,6 +11365,19 @@ preview, and the view turns so you can see it from the side.
   for now a deboss across sharp edges such as a dimple's rim (use Flat floor or less depth).
 - Next: boss / pocket / cut through, and drawing a path straight on the surface.
 
+### ⬆ Boss, ⬇ pocket and ⌧ cut through from a surface sketch (3.178.0)
+
+Three more choices in a surface sketch's **Use** (the chooser that opens on ✓ Finish, or ✎ the step later). Unlike Emboss / Deboss they
+go **straight** along the sketch plane's normal, with straight sides:
+
+- **⬆ Boss** - a flat top the **Height** above the highest point of the surface under the drawing, so it stands at least that tall
+  everywhere (its base follows the surface - no gap underneath on a curve).
+- **⬇ Pocket** - a flat floor the **Depth** below the lowest point of the surface under it.
+- **⌧ Cut through** - right through the solid (no height).
+
+They lay the drawing by Project even when ◠ Wrap is chosen (the panel says so). Drag the blue arrow or type the Height / Depth; a pocket
+deeper than the solid is thick there is refused in words. Next: draw a path straight on the surface for ⊚ Pipe / ➰ Sweep.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

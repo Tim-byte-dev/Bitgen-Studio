@@ -265,7 +265,7 @@
         turn: o.turn == null ? "0" : String(o.turn), size: o.size == null ? "100" : String(o.size), ox: o.ox == null ? "0" : String(o.ox), oy: o.oy == null ? "0" : String(o.oy),
         // 3.177.0: what it does - sketch (only its curves) | emboss (raised by height, its top the surface moved out: it follows
         // the surface) | deboss (sunk, its floor follows the surface); flat = a flat top / floor at height from the touch point
-        use: ["emboss", "deboss"].includes(o.use) ? o.use : "sketch", height: o.height == null ? "1" : String(o.height), flat: !!o.flat });
+        use: ["emboss", "deboss", "boss", "pocket", "cut"].includes(o.use) ? o.use : "sketch", height: o.height == null ? "1" : String(o.height), flat: !!o.flat });   // 3.178.0: + boss / pocket / cut (through)
     }
     if (t === "plane") {                                                 // 3.149.0: a construction plane - no material; planeOf(f) = {o, n}
       const r = (x) => ({ p: v3n(x && x.p, [0, 0, 0]), n: v3n(x && x.n, [0, 0, 1]) });
@@ -796,7 +796,8 @@
           if (f.type === "surfsketch") {                                    // 3.176.0: ✏ laid on the surface - nothing built (the engine gives its curves)
             const s = sketchOf(f.sketch); if (!s || !(s.shapeProfiles || []).length) throw bad("its drawing is gone");
             const o2 = { op: "surfsketch", id: f.id, profiles: surfProfiles(f, s, values), at: f.at, how: f.how, use: f.use };
-            if (f.use !== "sketch") { o2.height = val(f.height, values, f.use === "deboss" ? "depth" : "height"); o2.flat = f.flat; if (!(o2.height > 0)) throw bad("the " + (f.use === "deboss" ? "depth" : "height") + " must be more than 0"); }   // 3.177.0
+            const sink = f.use === "deboss" || f.use === "pocket";
+            if (f.use !== "sketch" && f.use !== "cut") { o2.height = val(f.height, values, sink ? "depth" : "height"); o2.flat = f.flat; if (!(o2.height > 0)) throw bad("the " + (sink ? "depth" : "height") + " must be more than 0"); }   // 3.177.0; 3.178.0: cut through has none
             ops.push(o2);
           }
           if (f.type === "dimface") { const v = val(f.value, values, "distance"); if (!(v >= 0)) throw bad("the distance must be 0 or more"); ops.push({ op: "dimface", id: f.id, a: f.a, b: f.b, value: v, move: f.move }); }   // 3.153.0

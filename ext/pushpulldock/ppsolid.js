@@ -279,8 +279,9 @@
     if (f.type === "plane") return "◇ " + f.name;
     if (f.type === "dimface") return "↔ " + f.name + " - " + fmt(f.value);
     if (f.type === "split") return "⌿ " + f.name;
-    if (f.type === "surfsketch") return (f.use === "emboss" ? "⧈ " : f.use === "deboss" ? "▣ " : "✏ ") + f.name + " - " + (f.how === "wrap" ? "wrapped" : "projected") + (+f.turn ? ", turned " + f.turn + "°" : "") + (f.size && +f.size !== 100 ? ", " + f.size + " %" : "")
-      + (f.use === "emboss" || f.use === "deboss" ? ", " + (f.use === "emboss" ? "embossed " : "debossed ") + fmt(f.height) + (f.flat ? (f.use === "emboss" ? " flat top" : " flat floor") : "") : "");   // 3.176.0 (ppsurf.js)   // 3.177.0: + ⧈ / ▣
+    if (f.type === "surfsketch") return ({ emboss: "⧈ ", deboss: "▣ ", boss: "⬆ ", pocket: "⬇ ", cut: "⌧ " }[f.use] || "✏ ") + f.name + " - " + (f.how === "wrap" ? "wrapped" : "projected") + (+f.turn ? ", turned " + f.turn + "°" : "") + (f.size && +f.size !== 100 ? ", " + f.size + " %" : "")
+      + (f.use === "emboss" || f.use === "deboss" ? ", " + (f.use === "emboss" ? "embossed " : "debossed ") + fmt(f.height) + (f.flat ? (f.use === "emboss" ? " flat top" : " flat floor") : "") : "")
+      + (f.use === "boss" ? ", a boss " + fmt(f.height) : f.use === "pocket" ? ", a pocket " + fmt(f.height) : f.use === "cut" ? ", cut through" : "");   // 3.176.0 (ppsurf.js)   // 3.177.0: + ⧈ / ▣   // 3.178.0: + ⬆ ⬇ ⌧
     if (f.type === "combine") { const one = f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : null; return one ? labelOf(one) + " · " + MODEW[f.mode] : ICON.combine + " " + f.name + " - " + MODEW[f.mode]; }
     return f.type;
   }
@@ -798,9 +799,9 @@
       return out;
     }
     if (f.type === "facesweep" && g.so && root.PPFlex && root.PPFlex.sweepHandles) return root.PPFlex.sweepHandles(f, g.so, setField);   // 3.173.0: ⤳ on the model
-    if (f.type === "surfsketch" && (f.use === "emboss" || f.use === "deboss") && f.at && Array.isArray(f.at.o)) {   // 3.177.0: ⧈ / ▣ an arrow out of (into) the touch point = Height
-      const hv = numOf(f.height), sg = f.use === "emboss" ? 1 : -1, n = f.at.n, L = Math.hypot(n[0], n[1], n[2]) || 1; if (hv == null) return out;
-      out.push({ kind: "arrow", k: "height", v: hv, word: f.use === "emboss" ? "Height" : "Depth", min: 0.01, at: (v) => toW([0, 1, 2].map((i) => f.at.o[i] + (sg * v * n[i]) / L)) });
+    if (f.type === "surfsketch" && ["emboss", "deboss", "boss", "pocket"].includes(f.use) && f.at && Array.isArray(f.at.o)) {   // 3.177.0: ⧈ / ▣ an arrow out of (into) the touch point = Height; 3.178.0: + ⬆ / ⬇
+      const hv = numOf(f.height), sg = f.use === "emboss" || f.use === "boss" ? 1 : -1, n = f.at.n, L = Math.hypot(n[0], n[1], n[2]) || 1; if (hv == null) return out;
+      out.push({ kind: "arrow", k: "height", v: hv, word: sg > 0 ? "Height" : "Depth", min: 0.01, at: (v) => toW([0, 1, 2].map((i) => f.at.o[i] + (sg * v * n[i]) / L)) });
       return out;
     }
     if ((f.type === "fillet" || f.type === "chamfer") && g.mesh && B3().sizeRefs) {
