@@ -95,7 +95,11 @@ surface?" - and emboss that follows the surface, "a golf ball and the extruded t
   move later, live). OpenCascade's curves: a fence per loop cut with the solid (exact). Found on the way: with a sketch plane, a
   tool's first click could snap onto the model off the plane - the shape went on a parallel plane 95 mm off; snaps now land on the
   plane. ⊥ Look at stayed 2 m away from a small solid (every click snapped onto it) - drawing on a surface looks close up.
-- S2. ❌ the chooser after finishing (default Emboss) + conformal Emboss / Deboss (the top follows the surface) + Flat top.
+- S2. ✅ (3.177.0) the chooser after ✓ Finish (the step opens at ⧈ Emboss, a Height arrow) + conformal Emboss / Deboss - the top /
+  floor is the surface moved out / in (the solid offset, the layer split by the fences, the pieces inside kept) - and Flat top / floor.
+  Over a dimpled ball the emboss keeps the dimples. Found on the way: a revolved ball's booleans with a drawn circle's prism (two
+  half-cylinders) returned the whole ball - circles are one edge now; OpenCascade's own volume misreads swept pieces - results are
+  checked by mesh volume and refused in words when wrong. Limit: a deboss across sharp convex edges (dimple rims) - Flat floor.
 - S3. ❌ Boss / Pocket / Cut through.  S4. ❌ draw straight on the surface -> a path for ⊚ Pipe / ➰ Sweep.
 
 **Round I-B - the Design core**

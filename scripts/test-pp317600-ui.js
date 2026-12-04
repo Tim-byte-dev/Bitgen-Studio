@@ -85,7 +85,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("T Text \"Hi\" in Open Sans 12 mm: its outlines (H, i's stem and dot = 3 shapes) join the sketch", tx.length === 1 && tx[0].n === 3, tx);
     await p.screenshot({ path: "/tmp/pp3176a.png" });
     const u0 = (await info()).undo;
-    await ev(() => window.PPSurf.finish()); await idle();
+    await ev(() => window.PPSurf.finish()); await idle(); await idle();
+    await ev(() => window.PPSolid.cancel()); await idle();   // 3.177.0: the chooser opens at ⧈ Emboss - ✕ Cancel = the sketch only
     const a1 = await info(), f1 = a1.feats[a1.feats.length - 1], sk1 = a1.sk && a1.sk.find((x) => x.id === f1.id);
     check("✓ Finish: a ✏ Surface sketch step (wrap, at the touch point), one undo step, the drawn face used up, the solid's volume unchanged, the bar gone",
       f1.type === "surfsketch" && f1.how === "wrap" && f1.at && a1.undo === u0 + 1 && a1.loose === 0 && Math.abs(a1.vol / a0.vol - 1) < 1e-6 && !(await ev(() => window.PPSurf.state.on || !!document.getElementById("ppSurfBar"))) && !(a1.warn || []).length, { f1, a1: { undo: a1.undo, loose: a1.loose, vol: a1.vol, warn: a1.warn } });

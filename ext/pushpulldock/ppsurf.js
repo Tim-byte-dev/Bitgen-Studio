@@ -12,7 +12,8 @@
  *   shapes used up); its curves stay drawn on the solid (blue). ✎ it: Lay / Turn / Size / Move X / Move Y, live.
  *   The curves are OpenCascade's (static/body3docc.js surfSketch: a fence per loop cut with the solid - exact); the live preview
  *   here lays the same points with the same maths (static/body3d.js layMap) on the solid's mesh.
- *   Next (S2): Emboss / Deboss that follow the surface.
+ *   3.177.0 (S2): ✓ Finish opens the step set to ⧈ EMBOSS (the chooser): Use - Sketch only / ⧈ Emboss / ▣ Deboss; Height / Depth
+ *   (an arrow on the model too); Flat top / floor. They FOLLOW the surface (the golf-ball case): body3docc surfMaterial.
  * Pure (Node: scripts/test-pp317600.js): subsToProfiles, worldFrame, localFrame, faceProfiles, drawnFaces, kindAt, previewLines,
  *   (the step's words: ppsolid labelOf).
  */
@@ -180,10 +181,10 @@
     for (const so of S().solids(st.M)) {
       if (hidden && !hidden.has(so.gid)) continue;
       const roll = B3().rollOf ? B3().rollOf(so.body) : so.body.features.length;
-      const has = so.body.features.some((f, i) => f.type === "surfsketch" && !f.off && i < roll); if (!has) continue;
+      const only = new Set(so.body.features.filter((f, i) => f.type === "surfsketch" && !f.off && i < roll && (!f.use || f.use === "sketch")).map((f) => f.id)); if (!only.size) continue;   // 3.177.0: an emboss / deboss shows itself
       const m = meshNow(so); if (!m || !m.sketches) continue;
       const pos = [];
-      m.sketches.forEach((sk) => { const L = sk.lines || []; for (let i = 0; i + 2 < L.length; i += 3) pos.push(...SO().toWorld(so.fr, [L[i], L[i + 1], L[i + 2]])); });
+      m.sketches.filter((sk) => only.has(sk.id)).forEach((sk) => { const L = sk.lines || []; for (let i = 0; i + 2 < L.length; i += 3) pos.push(...SO().toWorld(so.fr, [L[i], L[i + 1], L[i + 2]])); });
       lines(pos, 0x2680eb);
     }
     if (SS.on) {
@@ -266,7 +267,7 @@
     const st = ST(), V = st && st.V, m = S().meshCached(so), span = (m ? spanMm(m) : S().spanOf(so)) * (so.fr.s || 1 / MM);   // metres (the solid's mm × its scale)
     PS.set(SS.W.n, SS.W.o, SS.label, Math.max(0.05, span));
     // look straight at the touch point, close: ⊥ Look at keeps 2 m away (a 100 mm solid was a few pixels - every click snapped to it)
-    if (V && V.lookAlong) { if (P().leavePlan) try { P().leavePlan(); } catch (e) { /* fine */ } V.lookAlong(SS.W.n, SS.W.o, 0.3); const want = Math.max(0.01, span * 0.45); if (V.zoomAt && want < 0.3) V.zoomAt(0.3 / want); }
+    if (V && V.lookAlong) { if (P().leavePlan) try { P().leavePlan(); } catch (e) { /* fine */ } V.lookAlong(SS.W.n, SS.W.o, 0.3); const want = Math.max(0.01, span * 0.45); SS.zf = want < 0.3 ? 0.3 / want : 1; if (V.zoomAt && SS.zf > 1) V.zoomAt(SS.zf); }
     else try { PS.lookAt(); } catch (e) { /* fine */ }
     if (P().tool) P().tool("rect");
   }
@@ -303,12 +304,26 @@
       const gone = ids.filter((id) => G().face(M, id)); if (gone.length) G().remove(M, { f: gone });
     }, "solid surface sketch", true, { own: [fid] }).then((ok) => {
       SS.busy = false;
-      if (ok) { end(); const x = S().solidOf(ST().M, so.id); say("✏ " + (x ? x.name : "") + " - Surface sketch " + n + " " + (how === "wrap" ? "wrapped" : "projected") + " onto it (blue) · ✎ it in the panel / timeline · ↶ Ctrl+Z takes it back"); }
+      if (ok) {
+        end(); const x = S().solidOf(ST().M, so.id);
+        // 3.177.0: THE CHOOSER - the step's panel opens at once set to ⧈ Emboss (a live preview; ✓ OK keeps it, ✕ Cancel = the sketch only)
+        // the view turned to a three-quarter look at the spot - straight on, a raised drawing and its Height arrow are end-on (unseen)
+        const V = ST().V; if (V && V.lookAlong && SS.W) { const W = SS.W, d = [0, 1, 2].map((k) => W.n[k] + W.X[k] * 0.55 - W.Y[k] * 0.45); V.lookAlong(d, W.o, 0.3); if (V.zoomAt && SS.zf > 1) V.zoomAt(SS.zf); }
+        if (x && SS.choose !== false) { S().edit(x.id, fid); S().setField("height", String(embossHeight(profiles))); S().setField("use", "emboss"); say("✏ Surface sketch " + n + " laid on " + x.name + " - ⧈ Emboss shown: Use / Height (or drag the arrow), ✓ OK keeps it · ✕ Cancel keeps just the sketch"); }
+        else say("✏ " + (x ? x.name : "") + " - Surface sketch " + n + " " + (how === "wrap" ? "wrapped" : "projected") + " onto it (blue) · ✎ it in the panel / timeline · ↶ Ctrl+Z takes it back");
+      }
       else bar();
       return ok;
     });
   }
 
+  /** 3.177.0: an emboss's first height - a twentieth of the drawing's size, a round number (text 12 mm high: 0.5 mm) */
+  function embossHeight(profiles) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    (profiles || []).forEach((pr) => B3().segPoly(pr.outer).forEach((q) => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }));
+    const sp = Number.isFinite(x1 - x0) ? Math.max(x1 - x0, y1 - y0) : 10;
+    return Math.max(0.1, S().nice(sp * 0.05));
+  }
   /* ---------------- the solid's panel (ppsolid paint) + a step's fields (ppsolid paintSess) */
   function panel(bb, so) {
     const x = el("button", "ghost", "✏ Draw on it"); x.type = "button"; x.dataset.surf = "1";
@@ -321,6 +336,13 @@
     const { d, lenIn, selIn, row, b } = f, set = (k, v) => f.set(k, v);
     selIn("Lay", "how", [["project", "⤓ Project (straight down)"], ["wrap", "◠ Wrap (like a decal)"]], "Wrap keeps its sizes along the surface - exact on spheres, cylinders and cones");
     const num = (label, k, title, ok) => { const i = el("input"); i.type = "number"; i.step = k === "turn" ? "15" : "5"; i.value = d[k]; i.dataset.k = k; i.onchange = () => { const v = parseFloat(i.value); if (!Number.isFinite(v) || !ok(v)) { i.value = d[k]; return; } set(k, String(v)); }; row(label, i, title); };
+    // 3.177.0: what it does - the chooser after ✓ Finish opens here set to ⧈ Emboss
+    selIn("Use", "use", [["sketch", "✏ Sketch only"], ["emboss", "⧈ Emboss (raise it)"], ["deboss", "▣ Deboss (sink it)"]], "Emboss / Deboss follow the surface: the top (floor) is the surface moved out (in) - over dimples it keeps the dimples");
+    if (d.use === "emboss" || d.use === "deboss") {
+      lenIn(d.use === "emboss" ? "Height" : "Depth", "height", d.use === "emboss" ? "how high it stands off the surface (all over - it follows the surface)" : "how deep it sinks (all over - its floor follows the surface)");
+      const fl = el("input"); fl.type = "checkbox"; fl.checked = !!d.flat; fl.dataset.k = "flat"; fl.onchange = () => { set("flat", fl.checked); f.paint(); };
+      row(d.use === "emboss" ? "Flat top" : "Flat floor", fl, d.use === "emboss" ? "a flat top at the height above the point drawn at (the outline straight up from the sketch plane) instead of following the surface" : "a flat floor at the depth below the point drawn at instead of following the surface");
+    }
     num("Turn (°)", "turn", "turned round the point it was drawn at", () => true);
     num("Size %", "size", "bigger / smaller round that point (100 = as drawn)", (v) => v > 0);
     lenIn("Move X", "ox", "along the sketch plane's X (a minus = the other way)");
@@ -342,5 +364,5 @@
   }
   if (!boot()) { let k = 0; const t = setInterval(() => { if (boot() || ++k > 240) clearInterval(t); }, 500); }
 
-  root.PPSurf = Object.assign({}, pure, { state: SS, start, finish, end, panel, fields, overlay, addText, setHow, current, bar });
+  root.PPSurf = Object.assign({}, pure, { state: SS, start, finish, end, panel, fields, overlay, addText, setHow, current, bar, embossHeight });
 })(typeof window !== "undefined" ? window : globalThis);

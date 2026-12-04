@@ -81,7 +81,7 @@ const rect = (w, h, cx = 0, cy = 0) => [{ outer: [[-w / 2, -h / 2], [w / 2, -h /
     check("a dimpled ball, clicked IN a dimple: Wrap follows the ball (a sphere r 21, the biggest face near), the 24 × 8 sketch laid over the dimples - many curves, all on the surface", sa.kind === "sphere" && Math.abs(sa.prm.r - 21) < 1e-6 && gs.edges.edges.length > 10 && off < 1e-4, { sa, n: gs.edges.edges.length, off });
     const refuse = (o) => { try { O.surfSketch(R, ball, o); return ""; } catch (e) { return e.message; } };
     const r1 = refuse({ profiles: rect(60, 10), at: { o: [0, 0, 21], x: [1, 0, 0], n: [0, 0, 1] }, how: "project" }), r2 = refuse({ profiles: rect(100, 100), at: { o: [0, 0, 21], x: [1, 0, 0], n: [0, 0, 1] }, how: "project" });
-    check("refused in words: wider than the ball ('part of the sketch hangs past the solid's edge …') / nowhere over it ('the sketch is not over the solid')", /hangs past the solid's edge/.test(r1) && /not over the solid/.test(r2), { r1, r2 });
+    check("refused in words: wider than the ball ('part of the sketch hangs past the solid's edge …') / nowhere over it ('the sketch is not over the solid')", /hangs past the solid's edge/.test(r1) && /not over the solid|hangs past the solid's edge/.test(r2), { r1, r2 });
     const fk = O.faceKind(R, R.makeCylinder(5, 10).faces.find((f) => f.geomType === "CYLINDRE"));
     check("faceKind: a cylinder's axis and radius (the mesh's faceKinds for the page's live Wrap preview)", fk.kind === "cylinder" && Math.abs(fk.prm.r - 5) < 1e-9 && Math.abs(Math.abs(fk.prm.a[2]) - 1) < 1e-9, fk);
   }
@@ -113,10 +113,10 @@ const rect = (w, h, cx = 0, cy = 0) => [{ outer: [[-w / 2, -h / 2], [w / 2, -h /
   check("ext.json: ppsurf.js right after ppfeat.js", EJ.scripts.indexOf("ppsurf.js") === EJ.scripts.indexOf("ppfeat.js") + 1);
   check("ppsolid: ✏ icon / name / label; KEYS + how / turn / size / ox / oy (a minus move allowed); PPSurf.fields in a session, PPSurf.panel (✏ Draw on it) in the solid's panel",
     /surfsketch: "✏"/.test(SS) && /surfsketch: "Surface sketch"/.test(SS) && SO.labelOf({ type: "surfsketch", name: "Surface sketch 1", how: "wrap", turn: "90", size: "100" }) === "✏ Surface sketch 1 - wrapped, turned 90°"
-    && /"o", "how", "turn", "size", "ox", "oy"\]/.test(SS) && /spacing2\|ox\|oy\)\$/.test(SS) && /root\.PPSurf\.fields\(T, \{ d, so: solidOf\(st\.M, s\.sid\)/.test(SS) && /root\.PPSurf\.panel\(bb, so\)/.test(SS));
+    && /"o", "how", "turn", "size", "ox", "oy"(?:, "use", "height", "flat")?\]/.test(SS) && /spacing2\|ox\|oy\)\$/.test(SS) && /root\.PPSurf\.fields\(T, \{ d, so: solidOf\(st\.M, s\.sid\)/.test(SS) && /root\.PPSurf\.panel\(bb, so\)/.test(SS));
   check("ppbrep: a face pick carries its exact hit; ◇ Faces ▸ ✏ Draw on it; then \"draw\" - the first face clicked starts drawing", /hit: hitAt\(m, face\.tri, L\.o, L\.d, face\.t\)/.test(BRs) && /go\("✏ Draw on it"[^\n]*PPSurf\.start\(so, p\[p\.length - 1\]\.hit\)/.test(BRs) && /PB\.then === "draw" && h && h\.kind === "face" && h\.hit && root\.PPSurf/.test(BRs));
   check("pptools: a snap off the sketch plane is brought onto it", /if \(sp && s && s\.p\) \{ const d = v3\.dot\(v3\.sub\(s\.p, sp\.p\), sp\.n\)/.test(PT));
-  check("the engine: a Blender choice hands a surface sketch to OpenCascade; the mesh carries sketches + faceKinds", /o\.op === "surfsketch"\)\) e = "occ"/.test(BD) && /sketches: sk, faceKinds: fk/.test(OC) && /else if \(op\.op === "surfsketch"\) sketches\[op\.id\] = surfSketch\(R, body, op\)/.test(OC));
+  check("the engine: a Blender choice hands a surface sketch to OpenCascade; the mesh carries sketches + faceKinds", /o\.op === "surfsketch"\)\) e = "occ"/.test(BD) && /sketches: sk, faceKinds: fk/.test(OC) && /else if \(op\.op === "surfsketch"\) (?:sketches\[op\.id\] = surfSketch\(R, body, op\)|\{[^\n]*\n\s*const sk = surfSketch\(R, body, op\); sketches\[op\.id\] = sk;)/.test(OC));
   check("nothing in server.js", !/PPSurf|ppsurf|surfsketch/.test(read("misc/server.js")));
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);

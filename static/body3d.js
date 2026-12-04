@@ -262,7 +262,10 @@
     if (t === "surfsketch") {
       const v3a = (a, d) => (Array.isArray(a) && a.length === 3 && a.every((x) => Number.isFinite(+x)) ? a.map(Number) : d), at = o.at || {};
       Object.assign(o, { sketch: o.sketch == null ? null : o.sketch, at: { o: v3a(at.o, [0, 0, 0]), x: v3a(at.x, [1, 0, 0]), n: v3a(at.n, [0, 0, 1]) }, how: o.how === "wrap" ? "wrap" : "project",
-        turn: o.turn == null ? "0" : String(o.turn), size: o.size == null ? "100" : String(o.size), ox: o.ox == null ? "0" : String(o.ox), oy: o.oy == null ? "0" : String(o.oy) });
+        turn: o.turn == null ? "0" : String(o.turn), size: o.size == null ? "100" : String(o.size), ox: o.ox == null ? "0" : String(o.ox), oy: o.oy == null ? "0" : String(o.oy),
+        // 3.177.0: what it does - sketch (only its curves) | emboss (raised by height, its top the surface moved out: it follows
+        // the surface) | deboss (sunk, its floor follows the surface); flat = a flat top / floor at height from the touch point
+        use: ["emboss", "deboss"].includes(o.use) ? o.use : "sketch", height: o.height == null ? "1" : String(o.height), flat: !!o.flat });
     }
     if (t === "plane") {                                                 // 3.149.0: a construction plane - no material; planeOf(f) = {o, n}
       const r = (x) => ({ p: v3n(x && x.p, [0, 0, 0]), n: v3n(x && x.n, [0, 0, 1]) });
@@ -570,6 +573,45 @@
     }
     return (x, y) => ({ p: v3k.add(P0, v3k.add(v3k.mul(F.X, x), v3k.mul(F.Y, y))), n: n0 });
   }
+  /** 3.177.0: layMap turned round - a point q of the body -> {x, y (on the tangent plane, mm), h (how far out along the surface's
+      normal from the laid surface)}: which side of a drawing's outline a piece of the body lies, the same for every kind */
+  function layInv(kind, prm, at) {
+    const F = layFrame(at), { n: n0, X } = F, P0 = F.o, sgn = (v) => (v3k.dot(v, n0) < 0 ? -1 : 1);
+    const tframe = (N) => { const Xc = v3k.unit(v3k.sub(X, v3k.mul(N, v3k.dot(X, N)))); return [Xc, v3k.cross(N, Xc)]; };
+    if (kind === "sphere") {
+      const c = prm.c, r = prm.r, rad0 = v3k.unit(v3k.sub(P0, c)), s = sgn(rad0), [Xs, Ys] = tframe(v3k.mul(rad0, s));
+      return (q) => {
+        const w = v3k.sub(q, c), L = Math.hypot(...w), u = L > 1e-12 ? v3k.mul(w, 1 / L) : rad0, g = Math.acos(Math.max(-1, Math.min(1, v3k.dot(u, rad0))));
+        const t = v3k.sub(u, v3k.mul(rad0, v3k.dot(u, rad0))), tl = Math.hypot(...t), dir = tl > 1e-12 ? v3k.mul(t, 1 / tl) : Xs;
+        return { x: g * r * v3k.dot(dir, Xs), y: g * r * v3k.dot(dir, Ys), h: (L - r) * s };
+      };
+    }
+    if (kind === "cylinder") {
+      const a = v3k.unit(prm.a), w0 = v3k.sub(P0, prm.o), h0 = v3k.dot(w0, a), rad0 = v3k.unit(v3k.sub(w0, v3k.mul(a, h0))), T = v3k.cross(a, rad0), s = sgn(rad0), r = prm.r, [Xc, Yc] = tframe(v3k.mul(rad0, s));
+      return (q) => {
+        const w = v3k.sub(q, prm.o), al = v3k.dot(w, a) - h0, rv = v3k.sub(w, v3k.mul(a, al + h0)), ph = Math.atan2(v3k.dot(rv, T), v3k.dot(rv, rad0));
+        const d = v3k.add(v3k.mul(a, al), v3k.mul(T, ph * r));
+        return { x: v3k.dot(d, Xc), y: v3k.dot(d, Yc), h: (Math.hypot(...rv) - r) * s };
+      };
+    }
+    if (kind === "cone") {
+      const a = v3k.unit(prm.a), al = prm.al, ca = Math.cos(al), sa = Math.sin(al), w0 = v3k.sub(P0, prm.v), s0 = Math.hypot(...w0);
+      const rad0 = v3k.unit(v3k.sub(w0, v3k.mul(a, v3k.dot(w0, a)))), T = v3k.cross(a, rad0), g0 = v3k.add(v3k.mul(a, ca), v3k.mul(rad0, sa));
+      const N0 = v3k.sub(v3k.mul(rad0, ca), v3k.mul(a, sa)), s = sgn(N0), [Xc, Yc] = tframe(v3k.mul(N0, s));
+      return (q) => {
+        const w = v3k.sub(q, prm.v), rv = v3k.sub(w, v3k.mul(a, v3k.dot(w, a))), ph = Math.atan2(v3k.dot(rv, T), v3k.dot(rv, rad0));
+        const rho = v3k.add(v3k.mul(rad0, Math.cos(ph)), v3k.mul(T, Math.sin(ph))), G = v3k.add(v3k.mul(a, ca), v3k.mul(rho, sa)), N = v3k.sub(v3k.mul(rho, ca), v3k.mul(a, sa));
+        const S = v3k.dot(w, G), ps = ph * sa, d = v3k.add(v3k.mul(g0, S * Math.cos(ps) - s0), v3k.mul(T, S * Math.sin(ps)));
+        return { x: v3k.dot(d, Xc), y: v3k.dot(d, Yc), h: v3k.dot(w, N) * s };
+      };
+    }
+    return (q) => { const d = v3k.sub(q, P0); return { x: v3k.dot(d, F.X), y: v3k.dot(d, F.Y), h: v3k.dot(d, n0) }; };
+  }
+  /** a point (2D) inside a drawing's profiles: inside an outer loop and not in one of its holes (curves in small steps) */
+  function inProfiles(profiles, p) {
+    const inP = (P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < ((b[0] - a[0]) * (p[1] - a[1])) / (b[1] - a[1] || 1e-30) + a[0]) c = !c; } return c; };
+    return (profiles || []).some((pr) => inP(segPoly(pr.outer, 3 * Math.PI / 180)) && !(pr.holes || []).some((h) => inP(segPoly(h, 3 * Math.PI / 180))));
+  }
   /** every crossing of the ray o + t·d with a mesh {vertices, triangles}, nearest first: [{t, s}] (s < 0 = going in, by the
       triangle's winding; the same crossing through a shared edge counted once) */
   function rayHits(m, o, d) {
@@ -651,7 +693,7 @@
   /** the band [lo, hi] along each point's normal (heights from its point) that holds the surface under every point and nothing
       else of the body: the surface = where the ray down the normal goes IN nearest the point; below it the body's other side,
       above it anything overhanging. pts [{p, n}], big = past the whole body -> {lo, hi, hF [each point's height]} | throws */
-  function layBounds(m, pts, big, margin) {
+  function layBounds(m, pts, big, margin, ext) {
     const hF = [], hE = [], hA = []; let miss = 0;
     const X = m && m.hits ? m : rayIndex(m);                           // a mesh or its rayIndex
     for (const q of pts) {
@@ -662,10 +704,13 @@
     }
     if (miss) throw new Error(miss === pts.length ? "the sketch is not over the solid" : "part of the sketch hangs past the solid's edge (" + miss + " of " + pts.length + " points miss it) - make it smaller or move it in");
     const minF = Math.min(...hF), maxF = Math.max(...hF), below = minF - Math.max(...hE), above = Math.min(...hA) - maxF;
+    const up = (ext && ext.up) || 0, dn = (ext && ext.down) || 0, r2 = (x) => Math.round(x * 100) / 100;
     if (!(below > 1e-6)) throw new Error("the sketch reaches further round the solid than the solid is thick there - make it smaller");
     if (!(above > 1e-6)) throw new Error("another part of the solid hangs over the sketch - draw it where nothing is above it");
-    const mg = margin > 0 ? margin : 1, lo = minF - Math.min(mg, below / 2), hi = maxF + Math.min(mg, above / 2);
-    return { lo, hi, hF };
+    if (dn && !(below > dn + 1e-6)) throw new Error("the solid is only " + r2(below) + " mm thick under the sketch - sink it less than that");
+    if (up && !(above > up + 1e-6)) throw new Error("another part of the solid is only " + r2(above) + " mm above the sketch - raise it less than that");
+    const mg = margin > 0 ? margin : 1, lo = minF - dn - Math.min(mg, (below - dn) / 2), hi = maxF + up + Math.min(mg, (above - up) / 2);
+    return { lo, hi, hF, minF, maxF };
   }
   /** a surface sketch's profiles as laid out on its plane (turned / sized / moved) */
   function surfProfiles(f, s, values) {
@@ -750,7 +795,9 @@
           if (f.type === "plane") planes[f.id] = planeOf(f, values);
           if (f.type === "surfsketch") {                                    // 3.176.0: ✏ laid on the surface - nothing built (the engine gives its curves)
             const s = sketchOf(f.sketch); if (!s || !(s.shapeProfiles || []).length) throw bad("its drawing is gone");
-            ops.push({ op: "surfsketch", id: f.id, profiles: surfProfiles(f, s, values), at: f.at, how: f.how });
+            const o2 = { op: "surfsketch", id: f.id, profiles: surfProfiles(f, s, values), at: f.at, how: f.how, use: f.use };
+            if (f.use !== "sketch") { o2.height = val(f.height, values, f.use === "deboss" ? "depth" : "height"); o2.flat = f.flat; if (!(o2.height > 0)) throw bad("the " + (f.use === "deboss" ? "depth" : "height") + " must be more than 0"); }   // 3.177.0
+            ops.push(o2);
           }
           if (f.type === "dimface") { const v = val(f.value, values, "distance"); if (!(v >= 0)) throw bad("the distance must be 0 or more"); ops.push({ op: "dimface", id: f.id, a: f.a, b: f.b, value: v, move: f.move }); }   // 3.153.0
           if (f.type === "hole") {                                          // 3.151.0
@@ -1025,7 +1072,7 @@
     const kf = SIZE_K[type], lim = 0.12 * v + 0.06 + tol;                // a sharp edge's point lies 0.29 r (0.5 d) inside: refused
     return cands.filter(({ C, s, t }) => meshDist(m, [0, 1, 2].map((i) => C[i] - (s[i] + t[i]) * v * kf), lim) < lim);
   }
-  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, xformSegs, densePoly, layFrame, layMap, rayHits, rayIndex, segPts, layBounds, surfProfiles, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
+  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, xformSegs, densePoly, layFrame, layMap, layInv, inProfiles, rayHits, rayIndex, segPts, layBounds, surfProfiles, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
     meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, shiftSegs, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;

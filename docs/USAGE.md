@@ -11346,6 +11346,25 @@ Start a shape right on a curved or uneven part of a solid - no plane to make fir
   another part of the solid over it.
 - Next: raise / sink it (emboss / deboss) following the surface.
 
+### ⧈ Emboss and ▣ deboss a surface sketch (3.177.0)
+
+When you press **✓ Finish** on a drawing on a surface (✏ Draw on it), its step opens at once set to **⧈ Emboss** - the chooser - with a live
+preview, and the view turns so you can see it from the side.
+
+- **Use** - ✏ Sketch only (just the curves), **⧈ Emboss** (raise it) or **▣ Deboss** (sink it).
+- **Height** / **Depth** - type it, or drag the blue arrow on the model. It starts at a twentieth of the drawing's size (text 12 mm high:
+  0.5 mm).
+- Emboss and deboss **follow the surface**: the raised top (or the sunk floor) is the surface itself moved out (in) by the height, all
+  over. Text on a dimpled ball keeps the dimples on its top; on a cylinder the letters curve with it.
+- **Flat top** / **Flat floor** - a classic flat top at the height above the point you drew at (or a flat floor at the depth below it)
+  instead of following the surface.
+- **✓ OK** keeps it; **✕ Cancel** keeps just the sketch. **✎** the step later (the panel or the timeline) to change any of it; Ctrl+Z
+  takes the emboss back first, then the sketch.
+- Refused in words: a height bigger than a hollow under the drawing ("a hollow of radius 3 mm … raise it less than 3 mm" - the moved
+  surface would fold over itself), a depth past what the solid is thick there, something of the solid nearer above than the height, and
+  for now a deboss across sharp edges such as a dimple's rim (use Flat floor or less depth).
+- Next: boss / pocket / cut through, and drawing a path straight on the surface.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

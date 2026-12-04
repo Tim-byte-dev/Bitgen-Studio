@@ -401,7 +401,7 @@
     splitnone: "nothing of the solid is on the side kept - the cut is past it", splitall: "the cut does not cross the solid - nothing was taken off",
     pushface: "the face could not be pushed that far", offsetface: "the face could not be offset that much", vmove: "the corners could not be moved there",
     dimface: "the faces could not be moved to that distance", facesweep: "the face could not be swept that way - a tighter bend than the face is wide, or it runs into itself?", wrap: "the pattern could not be wrapped round the body",
-    surfsketch: "the sketch could not be laid on the surface there - try it smaller, or Project instead of Wrap",
+    surfsketch: "the sketch could not be laid on the surface there (or raised / sunk) - try it smaller, a smaller height, or Project instead of Wrap",
   };
   function whyNot(kind, e) {
     const raw = String((e && e.message) || (typeof e === "string" ? e : "") || "");
@@ -477,6 +477,13 @@
      at op.at, laid onto the solid - Project (straight down the plane's normal) or Wrap (a decal on a sphere / cylinder / cone) -
      as a FENCE per loop (a sheet standing across the surface: the loop moved up and down its normals by the band that holds the
      surface under it and nothing else of the solid), then the fences' section with the solid = the curves on the surface. */
+  /** 3.177.0: a loop on a plane (frame F, z along its normal) as a wire - a lone circle as ONE edge: drawCircle's two half
+      circles made a prism (two half-cylinder faces) that a revolved ball's booleans got wrong (its whole volume back) */
+  function planeWire(R, segs, F, z) {
+    const at = (p) => [0, 1, 2].map((k) => F.o[k] + F.n[k] * z + F.X[k] * p[0] + F.Y[k] * p[1]);
+    if (segs.length === 1 && segs[0].k === "C") return R.assembleWire([R.makeCircle(segs[0].r, at(segs[0].c), F.n)]);
+    return drawLoop(R, segs).sketchOnPlane(new R.Plane(at([0, 0]), F.X, F.n)).wire;
+  }
   /** the analytic surface of the face nearest p: {kind: sphere | cylinder | cone | plane | other, prm, type} (read off
       the face's own parameters: two circles of it at u 0 / π) */
   function surfaceAt(R, body, p, reach) {
@@ -528,11 +535,16 @@
     // the band is found on a coarse drawing of the solid (a ray index: 400 points × 90 000 triangles took 1.3 s one by one)
     const tol = Math.min(0.05, Math.max(0.002, span * 0.002)), M = body.mesh({ tolerance: Math.max(tol, span * 0.004), angularTolerance: 0.2 });
     const samp = loops.map((l) => l.map((g) => B3.segPts(g, step).map((q) => map(q[0], q[1]))));   // each piece on its own: a wrapped corner stays sharp
-    const bnd = B3.layBounds(B3.rayIndex(M), [].concat(...samp.map((L) => [].concat(...L))), diag * 2 + 10, Math.max(span * 0.05, tol * 20));
+    // 3.177.0: an emboss / deboss - the band reaches its height above / its depth below the surface (refused when the solid is
+    // thinner than the depth there, or something of it is nearer above than the height)
+    const hh = op.use === "emboss" || op.use === "deboss" ? +op.height || 0 : 0, ext = { up: op.use === "emboss" ? hh : 0, down: op.use === "deboss" ? hh : 0 };
+    // + points INSIDE the drawing (a grid of 10 across): the surface under its middle counts too (a flat floor / top, a deboss
+    // deeper than the solid is thick there)
+    const inner = [], gs = span / 10; for (let x = x0 + gs / 2; x < x1; x += gs) for (let y = y0 + gs / 2; y < y1; y += gs) if (B3.inProfiles(op.profiles, [x, y])) inner.push(map(x, y));
+    const bnd = B3.layBounds(B3.rayIndex(M), [].concat(...samp.map((L) => [].concat(...L))).concat(inner), diag * 2 + 10, Math.max(span * 0.05, tol * 20, hh * 0.25), ext);
     const fences = loops.map((l, i) => {
       if (kind === "plane") {
-        const top = [0, 1, 2].map((k) => F.o[k] + F.n[k] * bnd.hi), w = drawLoop(R, l).sketchOnPlane(new R.Plane(top, F.X, F.n)).wire;
-        return prism(R, w, F.n.map((x) => -x * (bnd.hi - bnd.lo)));
+        return prism(R, planeWire(R, l, F, bnd.hi), F.n.map((x) => -x * (bnd.hi - bnd.lo)));
       }
       const ring = (h) => R.assembleWire(samp[i].map((S) => { const P = S.map((q) => [0, 1, 2].map((k) => q.p[k] + q.n[k] * h)); return P.length < 3 ? R.makeLine(P[0], P[P.length - 1]) : R.makeBSplineApproximation(P, { tolerance: tol / 4, degMax: 3, degMin: 1 }); }));
       return R.loft([ring(bnd.hi), ring(bnd.lo)], { ruled: true }, true);
@@ -540,7 +552,72 @@
     const fence = R.makeCompound(fences.map((f) => f.clone())), sec = new oc.BRepAlgoAPI_Section(body.wrapped, fence.wrapped, true);
     let edges; try { edges = R.cast(sec.Shape()); } finally { sec.delete(); }
     if (!edges || !edges.edges || !edges.edges.length) throw new Error("the sketch did not reach the surface");
-    return { edges, fences, kind, note, lo: bnd.lo, hi: bnd.hi };
+    return { edges, fences, kind, prm, note, lo: bnd.lo, hi: bnd.hi, span, tol };
+  }
+  /** 3.177.0: ⧈ EMBOSS / ▣ DEBOSS a surface sketch (op.use, op.height, op.flat) -> {body, t (its material), mode}:
+      conformal (the golf-ball case - its top is the surface moved out by the height, so it keeps the dimples; its sides are the
+      fences): the solid near the sketch (clipped by a box round the fences) offset by ±height, the layer between the two split by
+      the fences, the pieces whose points map INSIDE the drawing (layInv + the band) kept - fused on / cut out.
+      flat: the drawing on the tangent plane, a prism from below the surface up to the plane at the height (or from the plane at
+      the depth up past the surface). */
+  function surfMaterial(R, body, op, sk) {
+    const B3 = root.Body3D || (typeof require === "function" ? require("./body3d.js") : null), oc = R.getOC(), h = +op.height, emb = op.use === "emboss", F = B3.layFrame(op.at);
+    const r2 = (x) => Math.round(x * 100) / 100;
+    let T = null;
+    if (op.flat) {
+      const z0 = emb ? sk.lo : -h, z1 = emb ? h : sk.hi;
+      if (!(z1 - z0 > 1e-6)) throw new Error(emb ? "the surface under the sketch is higher than the flat top - raise it more" : "the flat floor is above the surface - sink it more");
+      T = (op.profiles || []).map((pr) => prism(R, R.makeFace(planeWire(R, pr.outer, F, z0), (pr.holes || []).map((hl) => planeWire(R, hl, F, z0))), F.n.map((x) => x * (z1 - z0)))).reduce((a, b) => (a ? a.fuse(b) : b), null);
+    } else {
+      // the hollows / bumps an offset of h folds over: a concave (emboss) / convex (deboss) sphere or cylinder of radius ≤ h near
+      // the sketch is refused with its radius ("a dimple of radius 2 mm can take 1.5 mm, not 3 mm")
+      const fence = R.makeCompound(sk.fences.map((f) => f.clone())), near = h * 2 + sk.span * 0.05;
+      for (const f of body.faces) {
+        const k = faceKind(R, f); if (k.kind !== "sphere" && k.kind !== "cylinder" || k.prm.r > h + 1e-9) continue;
+        let d = Infinity; try { d = R.measureDistanceBetween(f, fence); } catch (e) { continue; } if (d > near) continue;
+        let q, n; try { q = f.pointOnSurface(0.5, 0.5); n = f.normalAt(q); } catch (e) { continue; }
+        const c = k.kind === "sphere" ? k.prm.c : (() => { const w = [q.x - k.prm.o[0], q.y - k.prm.o[1], q.z - k.prm.o[2]], t = w[0] * k.prm.a[0] + w[1] * k.prm.a[1] + w[2] * k.prm.a[2]; return k.prm.o.map((x, i) => x + k.prm.a[i] * t); })();
+        const out = (q.x - c[0]) * n.x + (q.y - c[1]) * n.y + (q.z - c[2]) * n.z > 0;   // the normal away from the centre = a bump
+        if (emb ? !out : out) throw new Error((emb ? "a hollow" : "a bump") + " of radius " + r2(k.prm.r) + " mm is under the sketch - " + (emb ? "raise it" : "sink it") + " less than " + r2(k.prm.r) + " mm (the moved surface would fold over itself)");
+      }
+      // the whole solid moved out / in by h (a compound's solids one by one - an offset refuses a compound)
+      const B = body.constructor && body.constructor.name === "Solid" ? body.clone() : (body.solids || []).map((x) => x.clone()).reduce((a, b) => (a ? a.fuse(b) : b), null);
+      if (!B) throw new Error("no solid to raise / sink");
+      const parts0 = B.constructor.name === "Solid" ? [B] : (B.solids || []);
+      // the layer overlaps the solid by a hair (ε): a piece whose face lies exactly ON the solid's surface fused / cut badly (a
+      // projected emboss on a ball came out a million mm³)
+      const eps = Math.max(h * 0.05, sk.tol * 5), offs = (d) => parts0.map((x) => R.makeOffset(x.clone(), d, 1e-5)).reduce((a, b) => (a ? a.fuse(b) : b), null);
+      // (an INWARD offset fails at sharp convex edges - a golf ball's dimple rims: the emboss then takes the layer from the solid
+      // itself; a deboss cannot - said so)
+      // both clipped to a box round the fences AFTER the offset (offsetting a clipped solid failed at the box's edges; the layer of a
+      // whole golf ball took 2 s to cut, the whole step 15 s)
+      const fb = fence.boundingBox.bounds, pad = 2 * h + Math.max(sk.span * 0.05, 0.5), clip = (x) => x.intersect(R.makeBox(fb[0].map((q) => q - pad), fb[1].map((q) => q + pad)));
+      let layer;
+      if (emb) { let up; try { up = offs(h); } catch (e) { throw new Error("the solid could not be moved out by " + r2(h) + " mm - try less"); } let base = null; try { base = offs(-eps); } catch (e) { base = null; } layer = clip(up).cut(clip(base || B.clone())); }
+      else { let dn; try { dn = offs(-h); } catch (e) { throw new Error("the solid could not be moved in by " + r2(h) + " mm here - its sharp edges (a dimple's rim …) cannot be followed inward yet: try ✓ Flat floor, or less depth"); } let top = null; try { top = offs(eps); } catch (e) { top = null; } layer = clip(top || B.clone()).cut(clip(dn)); }
+      const L = (arr) => { const x = new oc.NCollection_List_TopoDS_Shape(); arr.forEach((a) => x.Append(a.wrapped)); return x; };
+      const sp = new oc.BRepAlgoAPI_Splitter(); let parts;
+      try { sp.SetArguments(L([layer])); sp.SetTools(L(sk.fences.map((f) => f.clone()))); sp.Build(); if (sp.HasErrors()) throw new Error("the layer could not be cut by the outline"); parts = R.cast(sp.Shape()); } finally { sp.delete(); }
+      const sols = parts && parts.constructor && parts.constructor.name === "Solid" ? [parts] : (parts && parts.solids) || [];
+      const inv = B3.layInv(sk.kind, sk.prm, op.at), lo = sk.lo - eps - sk.tol * 10, hi = sk.hi + eps + sk.tol * 10;
+      const keep = sols.filter((x) => {
+        const m = x.mesh({ tolerance: Math.max(sk.tol, h * 0.05), angularTolerance: 0.3 }), V = m.vertices, Tr = m.triangles, n = Tr.length / 3, k = Math.max(1, Math.floor(n / 24));
+        let yes = 0, all = 0;
+        for (let t = 0; t < n; t += k) { const c = [0, 1, 2].map((j) => (V[Tr[3 * t] * 3 + j] + V[Tr[3 * t + 1] * 3 + j] + V[Tr[3 * t + 2] * 3 + j]) / 3), w = inv(c); all++; if (w.h >= lo && w.h <= hi && B3.inProfiles(op.profiles, [w.x, w.y])) yes++; }
+        return all && yes * 2 > all;
+      });
+      if (!keep.length) throw new Error("nothing was " + (emb ? "raised" : "sunk") + " - is the sketch on the solid?");
+      T = keep.reduce((a, b) => (a ? a.fuse(b) : b), null);
+    }
+    // the result checked by its drawing's volume (OpenCascade's own integral misreads the swept pieces): the change must be the
+    // piece's volume (the part inside / outside the solid) - else a boolean went wrong and the step says so instead of a wrong solid
+    const mt = { tolerance: Math.max(sk.tol, h * 0.1), angularTolerance: 0.25 }, mvol = (x) => B3.meshInfo(x.mesh(mt)).volume;
+    const tb = T.boundingBox.bounds, near2 = (x) => x.intersect(R.makeBox(tb[0].map((q) => q - 1), tb[1].map((q) => q + 1)));
+    const v0 = mvol(body), vt = mvol(T), inBody = mvol(emb ? near2(body.clone()).intersect(T.clone()) : T.clone().cut(near2(body.clone())));
+    const out = emb ? body.fuse(T.clone()) : body.cut(T.clone()), dv = mvol(out) - v0, want = emb ? vt - inBody : -(vt - inBody);
+    if (!(Math.abs(want) > 1e-9)) throw new Error(emb ? "the emboss added nothing" : "the deboss took nothing away");
+    if (Math.abs(dv - want) > Math.abs(want) * 0.25 + Math.abs(v0) * 1e-6) throw new Error("OpenCascade could not " + (emb ? "join" : "cut") + " it cleanly here - try another height, or Wrap / Project");
+    return { body: out, t: T, mode: emb ? "join" : "cut" };
   }
   /** 3.169.0: the half space n · q + c ≥ 0 as a big box (z ≥ 0 turned so +Z = n, moved onto the plane) - a ⌿ cut of any slant */
   function halfSpace(R, n0, c0) {
@@ -598,7 +675,10 @@
           tools[op.id] = { t: copies.reduce((a, c) => a.fuse(c.clone()), src.t.clone()), mode: src.mode };   // a pattern of a pattern / a mirrored pattern
         }
         else if (op.op === "dimface") body = dimFaces(R, body, op);      // 3.153.0
-        else if (op.op === "surfsketch") sketches[op.id] = surfSketch(R, body, op);   // 3.176.0: nothing built - its curves
+        else if (op.op === "surfsketch") {                              // 3.176.0: its curves; 3.177.0: + ⧈ emboss / ▣ deboss
+          const sk = surfSketch(R, body, op); sketches[op.id] = sk;
+          if (op.use === "emboss" || op.use === "deboss") { const m = surfMaterial(R, body, op, sk); tools[op.id] = { t: m.t, mode: m.mode }; body = m.body; }
+        }
         else if (op.op === "hole") {                                      // 3.151.0: all the points in ONE cut (holes that overlap fused first); its tool = them (⊞ Pattern / ⇋ Mirror of a hole)
           const bb = body.boundingBox.bounds, big = Math.hypot(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1], bb[1][2] - bb[0][2]) * 2 + 10;
           const hs = op.pts.map((q) => Object.assign(holeTool(R, q.p, v3u(q.n), op, big), { p: q.p })), par = hs.map((_, i) => i), rt = (i) => (par[i] === i ? i : (par[i] = rt(par[i])));
@@ -670,7 +750,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, halfSpace, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch };
+  const Body3DOCC = { load, build, step, buildWith, halfSpace, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);
