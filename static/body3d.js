@@ -42,7 +42,7 @@
   const UNITS = { mm: 1, cm: 10, m: 1000, in: 25.4, px: 1, deg: Math.PI / 180, rad: 1 };
   const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs,
     min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
-  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "plane", "wrap", "hole", "dimface", "facesweep"];   // 3.170.0: + ⤳ a picked face swept (straight or bent, scaled)   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
+  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "plane", "wrap", "hole", "dimface", "facesweep", "surfsketch"];   // 3.176.0: + ✏ a sketch laid on a curved surface   // 3.170.0: + ⤳ a picked face swept (straight or bent, scaled)   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
   const MODES = ["new", "join", "cut", "intersect"];
   const EDGE_SETS = ["all", "top", "bottom", "vertical", "horizontal"];
   const bad = (m) => { const e = new Error(m); e.bad = true; return e; };
@@ -255,6 +255,15 @@
       sketch: o.sketch == null ? null : o.sketch, map: ["cyl", "sphere", "plane", "even"].includes(o.map) ? o.map : "cyl", axis: ["x", "y", "z"].includes(o.axis) ? o.axis : "z",
       fit: o.fit === "own" ? "own" : "around", depth: o.depth == null ? "-1" : String(o.depth), prof: o.prof === "round" ? "round" : "flat",
       rep: o.rep == null ? "1" : String(o.rep), rep2: o.rep2 == null ? "1" : String(o.rep2), gap: o.gap == null ? "0" : String(o.gap), count: o.count == null ? "300" : String(o.count), size: o.size == null ? "4" : String(o.size) });
+    // 3.176.0: ✏ SURFSKETCH - a sketch drawn on the TANGENT PLANE at a point of the body (at: {o (the point), x (the plane's X),
+    // n (the outward normal)}, the body's space) and laid onto the surface: how "project" (straight down the plane's normal) |
+    // "wrap" (a decal - lengths kept along a sphere / cylinder / cone); its profiles turned (turn °), sized (size %) and moved
+    // (ox, oy, the plane's mm) before they are laid. No material - later steps (emboss …) use it; the engine gives its curves.
+    if (t === "surfsketch") {
+      const v3a = (a, d) => (Array.isArray(a) && a.length === 3 && a.every((x) => Number.isFinite(+x)) ? a.map(Number) : d), at = o.at || {};
+      Object.assign(o, { sketch: o.sketch == null ? null : o.sketch, at: { o: v3a(at.o, [0, 0, 0]), x: v3a(at.x, [1, 0, 0]), n: v3a(at.n, [0, 0, 1]) }, how: o.how === "wrap" ? "wrap" : "project",
+        turn: o.turn == null ? "0" : String(o.turn), size: o.size == null ? "100" : String(o.size), ox: o.ox == null ? "0" : String(o.ox), oy: o.oy == null ? "0" : String(o.oy) });
+    }
     if (t === "plane") {                                                 // 3.149.0: a construction plane - no material; planeOf(f) = {o, n}
       const r = (x) => ({ p: v3n(x && x.p, [0, 0, 0]), n: v3n(x && x.n, [0, 0, 1]) });
       Object.assign(o, { how: ["offset", "angle", "mid", "three"].includes(o.how) ? o.how : "offset", ref: r(o.ref), dist: o.dist == null ? "20" : String(o.dist), angle: o.angle == null ? "45" : String(o.angle) });
@@ -506,6 +515,164 @@
     const rect = (a, b) => [[-a / 2, -b / 2], [a / 2, -b / 2], [a / 2, b / 2], [-a / 2, b / 2]].map((p, i, A) => ({ k: "L", a: p, b: A[(i + 1) % 4] }));
     return { outer: rect(w, h), holes: wall > 0 ? [rect(w - 2 * wall, h - 2 * wall)] : [] };
   }
+  /* ---------------- 3.176.0: ✏ A SKETCH ON A CURVED SURFACE (Tim, 4 Dec 2026: "fusion has difficulties with starting a new shape
+     on a curved or irregular surface, first have to draw a plane then project to the surface which also has issues. can we
+     automate it and make it so we can draw on the surface?") - drawn on the tangent plane at the clicked point, laid onto the
+     surface: the maths both the engine (body3docc surfSketch) and the Sketcher's live preview (ppsurf.js) use. */
+  const v3k = { add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], mul: (a, k) => [a[0] * k, a[1] * k, a[2] * k],
+    dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+    unit: (a) => { const l = Math.hypot(a[0], a[1], a[2]); return l > 1e-12 ? [a[0] / l, a[1] / l, a[2] / l] : [0, 0, 1]; } };
+  /** segments scaled by k round (0, 0), turned deg, then moved by (dx, dy) */
+  function xformSegs(segs, k, deg, dx, dy) {
+    const a = (deg * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), f = (p) => [k * (c * p[0] - s * p[1]) + dx, k * (s * p[0] + c * p[1]) + dy];
+    return segs.map((g) => { const o = Object.assign({}, g); for (const q of ["a", "b", "m", "c1", "c2"]) if (g[q]) o[q] = f(g[q]); if (g.k === "C") { o.c = f(g.c); o.r = g.r * Math.abs(k); } return o; });
+  }
+  /** a loop as a closed polygon with no side longer than step (the curves in small turns) */
+  function densePoly(segs, step) {
+    const P = segPoly(segs, 4 * Math.PI / 180), out = [], st = step > 0 ? step : 1;
+    P.forEach((p, i) => { const q = P[(i + 1) % P.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.ceil(L / st)); for (let j = 0; j < n; j++) out.push([p[0] + (q[0] - p[0]) * j / n, p[1] + (q[1] - p[1]) * j / n]); });
+    return out;
+  }
+  /** the tangent plane's frame: {o, n, X, Y} (Y = n × X) */
+  function layFrame(at) { const n = v3k.unit(at.n), x0 = at.x || [1, 0, 0]; let X = v3k.sub(x0, v3k.mul(n, v3k.dot(x0, n))); if (Math.hypot(...X) < 1e-9) X = Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]; X = v3k.unit(v3k.sub(X, v3k.mul(n, v3k.dot(X, n)))); return { o: at.o.slice(), n, X, Y: v3k.cross(n, X) }; }
+  /** (x, y) on the tangent plane -> {p, n} on the surface (n = the body's outward normal there):
+      plane     the plane itself (Project lays it straight down n)
+      sphere    {c, r}         a decal: the distance and the way from the touch point kept along great circles
+      cylinder  {o, a, r}      unrolled: along the axis = along it, across = round it (an exact isometry)
+      cone      {v, a, al}     unrolled into its flat sector (v = the apex, a = its axis toward the wide end, al = the half angle) */
+  function layMap(kind, prm, at) {
+    const F = layFrame(at), { n: n0, X } = F, P0 = F.o, sgn = (v) => (v3k.dot(v, n0) < 0 ? -1 : 1);
+    const tframe = (N) => { const Xc = v3k.unit(v3k.sub(X, v3k.mul(N, v3k.dot(X, N)))); return [Xc, v3k.cross(N, Xc)]; };   // the plane's X / Y on the true surface's tangent plane
+    if (kind === "sphere") {
+      const c = prm.c, r = prm.r, rad0 = v3k.unit(v3k.sub(P0, c)), s = sgn(rad0), N = v3k.mul(rad0, s), [Xs, Ys] = tframe(N);
+      return (x, y) => {
+        const d = Math.hypot(x, y); if (d < 1e-12) { const p = v3k.add(c, v3k.mul(rad0, r)); return { p, n: N }; }
+        const dir = v3k.unit(v3k.add(v3k.mul(Xs, x / d), v3k.mul(Ys, y / d))), g = d / r, q = v3k.add(v3k.mul(rad0, Math.cos(g)), v3k.mul(dir, Math.sin(g)));
+        return { p: v3k.add(c, v3k.mul(q, r)), n: v3k.mul(q, s) };
+      };
+    }
+    if (kind === "cylinder") {
+      const a = v3k.unit(prm.a), w = v3k.sub(P0, prm.o), h0 = v3k.dot(w, a), rad0 = v3k.unit(v3k.sub(w, v3k.mul(a, h0))), T = v3k.cross(a, rad0), s = sgn(rad0), r = prm.r, [Xc, Yc] = tframe(v3k.mul(rad0, s));
+      return (x, y) => {
+        const d = v3k.add(v3k.mul(Xc, x), v3k.mul(Yc, y)), ph = v3k.dot(d, T) / r, q = v3k.add(v3k.mul(rad0, Math.cos(ph)), v3k.mul(T, Math.sin(ph)));
+        return { p: v3k.add(v3k.add(prm.o, v3k.mul(a, h0 + v3k.dot(d, a))), v3k.mul(q, r)), n: v3k.mul(q, s) };
+      };
+    }
+    if (kind === "cone") {
+      const a = v3k.unit(prm.a), al = prm.al, ca = Math.cos(al), sa = Math.sin(al), w = v3k.sub(P0, prm.v), s0 = Math.hypot(...w);
+      const rad0 = v3k.unit(v3k.sub(w, v3k.mul(a, v3k.dot(w, a)))), T = v3k.cross(a, rad0), g0 = v3k.add(v3k.mul(a, ca), v3k.mul(rad0, sa));
+      const N0 = v3k.sub(v3k.mul(rad0, ca), v3k.mul(a, sa)), s = sgn(N0), [Xc, Yc] = tframe(v3k.mul(N0, s));
+      return (x, y) => {
+        const d = v3k.add(v3k.mul(Xc, x), v3k.mul(Yc, y)), gx = s0 + v3k.dot(d, g0), ty = v3k.dot(d, T), S = Math.hypot(gx, ty), ph = Math.atan2(ty, gx) / sa;
+        const rho = v3k.add(v3k.mul(rad0, Math.cos(ph)), v3k.mul(T, Math.sin(ph)));
+        return { p: v3k.add(prm.v, v3k.mul(v3k.add(v3k.mul(a, ca), v3k.mul(rho, sa)), S)), n: v3k.mul(v3k.sub(v3k.mul(rho, ca), v3k.mul(a, sa)), s) };
+      };
+    }
+    return (x, y) => ({ p: v3k.add(P0, v3k.add(v3k.mul(F.X, x), v3k.mul(F.Y, y))), n: n0 });
+  }
+  /** every crossing of the ray o + t·d with a mesh {vertices, triangles}, nearest first: [{t, s}] (s < 0 = going in, by the
+      triangle's winding; the same crossing through a shared edge counted once) */
+  function rayHits(m, o, d) {
+    const V = m.vertices, T = m.triangles, out = [];
+    for (let i = 0; i + 2 < T.length; i += 3) {
+      const a = T[i] * 3, b = T[i + 1] * 3, c = T[i + 2] * 3;
+      const e1 = [V[b] - V[a], V[b + 1] - V[a + 1], V[b + 2] - V[a + 2]], e2 = [V[c] - V[a], V[c + 1] - V[a + 1], V[c + 2] - V[a + 2]];
+      const pv = v3k.cross(d, e2), det = v3k.dot(e1, pv); if (Math.abs(det) < 1e-14) continue;
+      const iv = 1 / det, tv = [o[0] - V[a], o[1] - V[a + 1], o[2] - V[a + 2]], u = v3k.dot(tv, pv) * iv; if (u < -1e-9 || u > 1 + 1e-9) continue;
+      const qv = v3k.cross(tv, e1), v = v3k.dot(d, qv) * iv; if (v < -1e-9 || u + v > 1 + 1e-9) continue;
+      const t = v3k.dot(e2, qv) * iv; if (t > 1e-9) out.push({ t, s: v3k.dot(v3k.cross(e1, e2), d) < 0 ? -1 : 1 });
+    }
+    out.sort((p, q) => p.t - q.t);
+    return out.filter((h, i) => !i || h.s !== out[i - 1].s || h.t - out[i - 1].t > 1e-7 * (1 + h.t));
+  }
+  /** a mesh's triangles in a uniform grid - ray crossings without testing every triangle: {hits(o, d) -> [{t, s}] like rayHits} */
+  function rayIndex(m) {
+    const V = m.vertices, T = m.triangles, nt = Math.floor(T.length / 3), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < V.length; i += 3) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], V[i + k]); hi[k] = Math.max(hi[k], V[i + k]); }
+    if (!nt) return { hits: () => [] };
+    const ext = [0, 1, 2].map((k) => Math.max(hi[k] - lo[k], 1e-9)), pad = Math.max(...ext) * 1e-6;
+    for (let k = 0; k < 3; k++) { lo[k] -= pad; hi[k] += pad; ext[k] += 2 * pad; }
+    const h = Math.cbrt((ext[0] * ext[1] * ext[2]) / Math.max(1, nt / 2)) || Math.max(...ext), N = ext.map((e) => Math.max(1, Math.min(96, Math.ceil(e / h)))), cs = ext.map((e, k) => e / N[k]);
+    const cell = new Map(), key = (i, j, k) => (i * N[1] + j) * N[2] + k, cl = (x, k) => Math.max(0, Math.min(N[k] - 1, Math.floor((x - lo[k]) / cs[k])));
+    for (let t = 0; t < nt; t++) {
+      const a = T[3 * t] * 3, b = T[3 * t + 1] * 3, c = T[3 * t + 2] * 3, i0 = [0, 1, 2].map((k) => cl(Math.min(V[a + k], V[b + k], V[c + k]), k)), i1 = [0, 1, 2].map((k) => cl(Math.max(V[a + k], V[b + k], V[c + k]), k));
+      for (let i = i0[0]; i <= i1[0]; i++) for (let j = i0[1]; j <= i1[1]; j++) for (let k = i0[2]; k <= i1[2]; k++) { const q = key(i, j, k); let L = cell.get(q); if (!L) cell.set(q, (L = [])); L.push(t); }
+    }
+    const stamp = new Uint32Array(nt); let round = 0;
+    function hits(o, d) {
+      round++; if (round > 4e9) { stamp.fill(0); round = 1; }
+      let t0 = 0, t1 = Infinity;                                        // the ray clipped to the grid's box
+      for (let k = 0; k < 3; k++) { if (Math.abs(d[k]) < 1e-15) { if (o[k] < lo[k] || o[k] > hi[k]) return []; continue; } let a = (lo[k] - o[k]) / d[k], b = (hi[k] - o[k]) / d[k]; if (a > b) { const x = a; a = b; b = x; } t0 = Math.max(t0, a); t1 = Math.min(t1, b); }
+      if (!(t0 <= t1)) return [];
+      const p = [0, 1, 2].map((k) => o[k] + d[k] * t0), ix = [0, 1, 2].map((k) => cl(p[k], k)), st = [0, 1, 2].map((k) => (d[k] > 0 ? 1 : d[k] < 0 ? -1 : 0));
+      const tMax = [0, 1, 2].map((k) => (st[k] ? (lo[k] + (ix[k] + (st[k] > 0 ? 1 : 0)) * cs[k] - o[k]) / d[k] : Infinity)), tD = [0, 1, 2].map((k) => (st[k] ? cs[k] / Math.abs(d[k]) : Infinity));
+      const out = [];
+      for (let guard = 0; guard < 1000; guard++) {
+        const L = cell.get(key(ix[0], ix[1], ix[2]));
+        if (L) for (const t of L) {
+          if (stamp[t] === round) continue; stamp[t] = round;
+          const a = T[3 * t] * 3, b = T[3 * t + 1] * 3, c = T[3 * t + 2] * 3;
+          const e1 = [V[b] - V[a], V[b + 1] - V[a + 1], V[b + 2] - V[a + 2]], e2 = [V[c] - V[a], V[c + 1] - V[a + 1], V[c + 2] - V[a + 2]];
+          const pv = v3k.cross(d, e2), det = v3k.dot(e1, pv); if (Math.abs(det) < 1e-14) continue;
+          const iv = 1 / det, tv = [o[0] - V[a], o[1] - V[a + 1], o[2] - V[a + 2]], u = v3k.dot(tv, pv) * iv; if (u < -1e-9 || u > 1 + 1e-9) continue;
+          const qv = v3k.cross(tv, e1), v = v3k.dot(d, qv) * iv; if (v < -1e-9 || u + v > 1 + 1e-9) continue;
+          const tt = v3k.dot(e2, qv) * iv; if (tt > 1e-9) out.push({ t: tt, s: v3k.dot(v3k.cross(e1, e2), d) < 0 ? -1 : 1 });
+        }
+        let k = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : (tMax[1] < tMax[2] ? 1 : 2);
+        if (tMax[k] > t1) break;
+        ix[k] += st[k]; if (ix[k] < 0 || ix[k] >= N[k]) break; tMax[k] += tD[k];
+      }
+      out.sort((p2, q) => p2.t - q.t);
+      return out.filter((x, i) => !i || x.s !== out[i - 1].s || x.t - out[i - 1].t > 1e-7 * (1 + x.t));
+    }
+    return { hits, cells: N };
+  }
+  /** one piece of a loop as points from its start to its end (a circle: all the way round, closed) */
+  function segPts(g, step) {
+    const st = step > 0 ? step : 1;
+    if (g.k === "C") { const n = Math.max(24, Math.ceil((TAU * g.r) / st)); const out = []; for (let i = 0; i <= n; i++) out.push([g.c[0] + g.r * Math.cos((TAU * i) / n), g.c[1] + g.r * Math.sin((TAU * i) / n)]); return out; }
+    if (g.k === "A") {
+      const c = circ3(g.a, g.m, g.b); if (c) {
+        const t0 = Math.atan2(g.a[1] - c[1], g.a[0] - c[0]), tm = Math.atan2(g.m[1] - c[1], g.m[0] - c[0]), t1 = Math.atan2(g.b[1] - c[1], g.b[0] - c[0]);
+        const ccw = ((tm - t0 + TAU) % TAU) < ((t1 - t0 + TAU) % TAU), sw = ccw ? (t1 - t0 + TAU) % TAU : -((t0 - t1 + TAU) % TAU), n = Math.max(4, Math.ceil((Math.abs(sw) * c[2]) / st)), out = [];
+        for (let i = 0; i <= n; i++) out.push(i === n ? g.b.slice() : [c[0] + c[2] * Math.cos(t0 + (sw * i) / n), c[1] + c[2] * Math.sin(t0 + (sw * i) / n)]);
+        return out;
+      }
+    }
+    if (g.k === "B") {
+      const L = Math.hypot(g.c1[0] - g.a[0], g.c1[1] - g.a[1]) + Math.hypot(g.c2[0] - g.c1[0], g.c2[1] - g.c1[1]) + Math.hypot(g.b[0] - g.c2[0], g.b[1] - g.c2[1]), n = Math.max(4, Math.ceil(L / st)), out = [];
+      for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; out.push([0, 1].map((k) => u * u * u * g.a[k] + 3 * u * u * t * g.c1[k] + 3 * u * t * t * g.c2[k] + t * t * t * g.b[k])); }
+      return out;
+    }
+    const n = Math.max(1, Math.ceil(Math.hypot(g.b[0] - g.a[0], g.b[1] - g.a[1]) / st)), out = [];   // a line (an arc of three points in a row too)
+    for (let i = 0; i <= n; i++) out.push([g.a[0] + ((g.b[0] - g.a[0]) * i) / n, g.a[1] + ((g.b[1] - g.a[1]) * i) / n]);
+    return out;
+  }
+  /** the band [lo, hi] along each point's normal (heights from its point) that holds the surface under every point and nothing
+      else of the body: the surface = where the ray down the normal goes IN nearest the point; below it the body's other side,
+      above it anything overhanging. pts [{p, n}], big = past the whole body -> {lo, hi, hF [each point's height]} | throws */
+  function layBounds(m, pts, big, margin) {
+    const hF = [], hE = [], hA = []; let miss = 0;
+    const X = m && m.hits ? m : rayIndex(m);                           // a mesh or its rayIndex
+    for (const q of pts) {
+      const n = v3k.unit(q.n), H = X.hits(v3k.add(q.p, v3k.mul(n, big)), v3k.mul(n, -1)).map((h) => ({ h: big - h.t, s: h.s }));
+      let k = -1; H.forEach((h, i) => { if (h.s < 0 && (k < 0 || Math.abs(h.h) < Math.abs(H[k].h))) k = i; });
+      if (k < 0) { miss++; continue; }
+      hF.push(H[k].h); hE.push(k + 1 < H.length ? H[k + 1].h : -Infinity); hA.push(k > 0 ? H[k - 1].h : Infinity);
+    }
+    if (miss) throw new Error(miss === pts.length ? "the sketch is not over the solid" : "part of the sketch hangs past the solid's edge (" + miss + " of " + pts.length + " points miss it) - make it smaller or move it in");
+    const minF = Math.min(...hF), maxF = Math.max(...hF), below = minF - Math.max(...hE), above = Math.min(...hA) - maxF;
+    if (!(below > 1e-6)) throw new Error("the sketch reaches further round the solid than the solid is thick there - make it smaller");
+    if (!(above > 1e-6)) throw new Error("another part of the solid hangs over the sketch - draw it where nothing is above it");
+    const mg = margin > 0 ? margin : 1, lo = minF - Math.min(mg, below / 2), hi = maxF + Math.min(mg, above / 2);
+    return { lo, hi, hF };
+  }
+  /** a surface sketch's profiles as laid out on its plane (turned / sized / moved) */
+  function surfProfiles(f, s, values) {
+    const k = val(f.size, values, "size") / 100, deg = val(f.turn, values, "turn"), dx = val(f.ox, values, "move X"), dy = val(f.oy, values, "move Y");
+    if (!(k > 0)) throw bad("the size must be more than 0 %");
+    return (s.shapeProfiles || []).map((pr) => ({ outer: xformSegs(pr.outer, k, deg, dx, dy), holes: (pr.holes || []).map((h) => xformSegs(h, k, deg, dx, dy)), area: (pr.area || 0) * k * k }));
+  }
   function plan(body, sketchOf, K) {
     const { values, errors: perr } = resolveParams(body.params);
     const errors = Object.keys(perr).map((n) => ({ id: "param:" + n, msg: n + ": " + perr[n] }));
@@ -581,6 +748,10 @@
             ops.push({ op: "pattern", id: f.id, of: f.of, xforms: xf });
           }
           if (f.type === "plane") planes[f.id] = planeOf(f, values);
+          if (f.type === "surfsketch") {                                    // 3.176.0: ✏ laid on the surface - nothing built (the engine gives its curves)
+            const s = sketchOf(f.sketch); if (!s || !(s.shapeProfiles || []).length) throw bad("its drawing is gone");
+            ops.push({ op: "surfsketch", id: f.id, profiles: surfProfiles(f, s, values), at: f.at, how: f.how });
+          }
           if (f.type === "dimface") { const v = val(f.value, values, "distance"); if (!(v >= 0)) throw bad("the distance must be 0 or more"); ops.push({ op: "dimface", id: f.id, a: f.a, b: f.b, value: v, move: f.move }); }   // 3.153.0
           if (f.type === "hole") {                                          // 3.151.0
             if (!f.pts.length) throw bad("no point to drill at");
@@ -800,7 +971,8 @@
     const t0 = Date.now();
     return (eng ? Promise.resolve(eng) : engine()).then((e0) => { let e = e0;
       if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "sweep3", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "wrap", "hole", "dimface"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
-      if (e === "blender" && (job.ops || []).some((o) => (o.op === "split" && o.plane === "any") || o.op === "facesweep")) e = "occ";   // 3.169.0: a ⌿ cut of any slant - OpenCascade   // 3.170.0: + ⤳ face sweep
+      if (e === "blender" && (job.ops || []).some((o) => (o.op === "split" && o.plane === "any") || o.op === "facesweep")) e = "occ";
+      if (e === "blender" && (job.ops || []).some((o) => o.op === "surfsketch")) e = "occ";   // 3.176.0: ✏ a sketch on a surface - OpenCascade   // 3.169.0: a ⌿ cut of any slant - OpenCascade   // 3.170.0: + ⤳ face sweep
       if (e === "blender") {
         return fetch("/api/body3d/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job) })
           .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "Blender: " + r.status); return j; }))
@@ -853,7 +1025,7 @@
     const kf = SIZE_K[type], lim = 0.12 * v + 0.06 + tol;                // a sharp edge's point lies 0.29 r (0.5 d) inside: refused
     return cands.filter(({ C, s, t }) => meshDist(m, [0, 1, 2].map((i) => C[i] - (s[i] + t[i]) * v * kf), lim) < lim);
   }
-  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
+  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, xformSegs, densePoly, layFrame, layMap, rayHits, rayIndex, segPts, layBounds, surfProfiles, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
     meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, shiftSegs, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;

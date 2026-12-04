@@ -87,6 +87,17 @@ a fully flexible part")** - five releases before item 3:
   live preview never drew - a full circle could not be sampled (now two arcs, the pipe's profile made from its size).
   Flexible parts A1 - A5 done.
 
+**Round I-A++ - Tim's ✏ draw on a curved surface** (asked on 4 Dec 2026: "can we automate it and make it so we can draw on the
+surface?" - and emboss that follows the surface, "a golf ball and the extruded text will be the same shape as the ball"), before 3b:
+- S1. ✅ (3.176.0) **✏ Draw on it**: a click on a solid = the sketch plane touching it there (the view square to it, close up); Line /
+  Rectangle / Circle / Polygon and T Text (the font's outlines) shown at once laid on the surface; ⤓ Project or ◠ Wrap (a decal -
+  exact on spheres, cylinders and cones; over a dimpled ball it follows the dimples); ✓ Finish = a ✏ Surface sketch step (turn / size /
+  move later, live). OpenCascade's curves: a fence per loop cut with the solid (exact). Found on the way: with a sketch plane, a
+  tool's first click could snap onto the model off the plane - the shape went on a parallel plane 95 mm off; snaps now land on the
+  plane. ⊥ Look at stayed 2 m away from a small solid (every click snapped onto it) - drawing on a surface looks close up.
+- S2. ❌ the chooser after finishing (default Emboss) + conformal Emboss / Deboss (the top follows the surface) + Flat top.
+- S3. ❌ Boss / Pocket / Cut through.  S4. ❌ draw straight on the surface -> a path for ⊚ Pipe / ➰ Sweep.
+
 **Round I-B - the Design core**
 4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a
    pull direction).

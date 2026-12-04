@@ -11325,6 +11325,27 @@ Also fixed: a ⊚ pipe's (or any round profile's) station rings and live preview
   picked face - e.g. a half of a symmetric part mirrored into the whole).
 Directions are the world's (→ +X, ↑ up) even when the solid was drawn on a wall. Each is one step in the timeline - ✎ changes it later.
 
+### ✏ Draw on a curved surface (3.176.0)
+
+Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.
+
+- **✏ Draw on it** - pick a solid; its panel's **✏ Draw on it**, then click the solid where you want to draw (or **◇ Pick ▸ ▢ Faces**, click
+  a point, **✏ Draw on it**). A plane touching the solid at that point becomes the sketch plane (you don't see it); the view turns to
+  look straight at it and the ▭ Rectangle tool is picked.
+- **Draw** with ╱ Line, ▭ Rectangle, ◯ Circle or ⬠ Polygon - every closed shape shows at once **laid on the surface** (orange). A snap
+  onto something off the plane (a corner of the solid behind it) lands on the plane.
+- **T Text…** - type the text, pick a font and its height (the capitals' height - 12mm, 1cm …), **＋ Add**: its outlines are centred where
+  you clicked. ✕ on its chip takes it out.
+- **⤓ Project** lays the drawing straight down onto the surface. **◠ Wrap** lays it like a decal - its sizes kept along the surface (a
+  40 mm line stays 40 mm round a cylinder). Wrap is exact on spheres, cylinders and cones; on a free-form face it projects (the bar says
+  so). On a dimpled ball it follows the ball, and the curves go down into the dimples.
+- **✓ Finish** - a **✏ Surface sketch** step in the solid's timeline (at the marker); the drawn shapes are used up and its curves stay drawn
+  on the solid in blue. **✎** it (the panel or the timeline): **Lay** (Project / Wrap), **Turn (°)**, **Size %**, **Move X / Move Y** - with
+  a live preview. **✕** on the bar stops drawing; what you drew stays (Ctrl+Z takes it back).
+- Refused in words: a drawing that hangs past the solid's edge, one that reaches further round the solid than it is thick, or one with
+  another part of the solid over it.
+- Next: raise / sink it (emboss / deboss) following the surface.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

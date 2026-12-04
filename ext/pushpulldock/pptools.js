@@ -92,7 +92,13 @@
     const hasSel = () => { const s = ctx.sel(); return !!((s.f && s.f.length) || (s.e && s.e.length) || (s.k && s.k.length) || (s.p && s.p.length)); };
     /** 2.663.0: ✎ the sketch plane (ppplane.js - a face clicked with Select): the drawing tools draw in it */
     const SP = () => (root.PPSketchPlane && root.PPSketchPlane.get && /^(line|rect|circle|polygon)$/.test(tool) ? root.PPSketchPlane.get() : null);
-    function snapAt(ev, o) { const sp = SP(), oo = Object.assign({ group: ctx.group(), lock }, o || {}); if (sp && !oo.plane) oo.plane = { n: sp.n, p: sp.p }; const s = V.snap(ev, oo); lastSnap = s; return s; }
+    function snapAt(ev, o) {
+      const sp = SP(), oo = Object.assign({ group: ctx.group(), lock }, o || {}); if (sp && !oo.plane) oo.plane = { n: sp.n, p: sp.p }; const s = V.snap(ev, oo);
+      // 3.176.0: with a sketch plane a snap OFF it (an endpoint / edge of the solid behind it) is brought onto the plane along its
+      // normal - the shape was drawn on a parallel plane through that point (95 mm off a ✏ surface sketch's tangent plane)
+      if (sp && s && s.p) { const d = v3.dot(v3.sub(s.p, sp.p), sp.n); if (Math.abs(d) > 1e-9) { s.p = v3.sub(s.p, v3.mul(sp.n, d)); s.label = s.label + " (on the plane)"; } }
+      lastSnap = s; return s;
+    }
     function show(s, o) {
       const p = o || {};
       const dashed = [];

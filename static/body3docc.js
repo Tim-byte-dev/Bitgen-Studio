@@ -401,6 +401,7 @@
     splitnone: "nothing of the solid is on the side kept - the cut is past it", splitall: "the cut does not cross the solid - nothing was taken off",
     pushface: "the face could not be pushed that far", offsetface: "the face could not be offset that much", vmove: "the corners could not be moved there",
     dimface: "the faces could not be moved to that distance", facesweep: "the face could not be swept that way - a tighter bend than the face is wide, or it runs into itself?", wrap: "the pattern could not be wrapped round the body",
+    surfsketch: "the sketch could not be laid on the surface there - try it smaller, or Project instead of Wrap",
   };
   function whyNot(kind, e) {
     const raw = String((e && e.message) || (typeof e === "string" ? e : "") || "");
@@ -472,6 +473,75 @@
     const solid = sweep3Of(R, { path3, stations: st, keys: B3.sweepKeys(st, 0), profile: { outer: sh(lp.outer), holes: lp.holes.map(sh) } });
     return { solid, mode: op.dist > 0 ? "join" : "cut" };
   }
+  /* ---- 3.176.0 ✏ A SKETCH ON A CURVED SURFACE (body3d layMap / layBounds do the maths): the outline drawn on the tangent plane
+     at op.at, laid onto the solid - Project (straight down the plane's normal) or Wrap (a decal on a sphere / cylinder / cone) -
+     as a FENCE per loop (a sheet standing across the surface: the loop moved up and down its normals by the band that holds the
+     surface under it and nothing else of the solid), then the fences' section with the solid = the curves on the surface. */
+  /** the analytic surface of the face nearest p: {kind: sphere | cylinder | cone | plane | other, prm, type} (read off
+      the face's own parameters: two circles of it at u 0 / π) */
+  function surfaceAt(R, body, p, reach) {
+    // the face nearest p - or, within reach of it, the BIGGEST face: a decal follows the main surface (a golf ball's, not the
+    // dimple under the click)
+    const v = R.makeVertex(p), near = [];
+    for (const f of body.faces) { let d = Infinity; try { d = R.measureDistanceBetween(f, v); } catch (e) { continue; } near.push({ f, d }); }
+    if (!near.length) return { kind: "other", type: "none" };
+    near.sort((a, b) => a.d - b.d);
+    let best = near[0].f;
+    if (reach > 0) { let ba = -1; for (const x of near) { if (x.d > near[0].d + reach) break; let a = 0; try { a = R.measureArea(x.f); } catch (e) { a = 0; } if (a > ba) { ba = a; best = x.f; } } }
+    return faceKind(R, best);
+  }
+  /** a face's analytic surface: {kind, type, prm} - sphere {c, r} / cylinder {o, a, r} / cone {v (apex), a (toward the wide end), al} */
+  function faceKind(R, face) {
+    const t = face.geomType, oc = R.getOC();
+    if (t === "PLANE") return { kind: "plane", type: t };
+    if (t !== "SPHERE" && t !== "CYLINDRE" && t !== "CONE") return { kind: "other", type: t };
+    const A = new oc.BRepAdaptor_Surface(face.wrapped, true);
+    try {
+      const P = (u, w) => { const q = A.Value(u, w), o = [q.X(), q.Y(), q.Z()]; q.delete(); return o; };
+      const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+      if (t === "SPHERE") { const a = P(0, 0), b = P(Math.PI, 0); return { kind: "sphere", type: t, prm: { c: mid(a, b), r: dist(a, b) / 2 } }; }
+      let w0 = A.FirstVParameter(), w1 = A.LastVParameter(); if (!Number.isFinite(w0) || !Number.isFinite(w1) || Math.abs(w1 - w0) < 1e-9) { w0 = 0; w1 = 1; }
+      const ca = mid(P(0, w0), P(Math.PI, w0)), cb = mid(P(0, w1), P(Math.PI, w1)), ra = dist(P(0, w0), P(Math.PI, w0)) / 2, rb = dist(P(0, w1), P(Math.PI, w1)) / 2, L = dist(ca, cb);
+      if (!(L > 1e-9)) return { kind: "other", type: t };
+      const ax = [0, 1, 2].map((i) => (cb[i] - ca[i]) / L);
+      if (t === "CYLINDRE" || Math.abs(rb - ra) < L * 1e-9) return { kind: "cylinder", type: t, prm: { o: ca, a: ax, r: ra } };
+      const aw = rb > ra ? ax : ax.map((x) => -x), tn = Math.abs(rb - ra) / L, apex = [0, 1, 2].map((i) => ca[i] - aw[i] * (ra / tn));
+      return { kind: "cone", type: t, prm: { v: apex, a: aw, al: Math.atan(tn) } };
+    } finally { A.delete(); }
+  }
+  /** op {profiles (the plane's mm), at {o, x, n}, how project | wrap} -> {edges (the curves), fences [one sheet a loop], kind,
+      note, lo, hi} */
+  function surfSketch(R, body, op) {
+    const B3 = root.Body3D || (typeof require === "function" ? require("./body3d.js") : null), oc = R.getOC();
+    const loops = []; (op.profiles || []).forEach((pr) => [pr.outer].concat(pr.holes || []).forEach((l) => { if (l && l.length) loops.push(l); }));
+    if (!loops.length) throw new Error("the sketch has no closed shape");
+    const bb = body.boundingBox.bounds, diag = Math.hypot(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1], bb[1][2] - bb[0][2]) || 1;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; loops.forEach((l) => B3.segPoly(l).forEach((q) => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }));
+    const span = Math.max(x1 - x0, y1 - y0, 1e-3), F = B3.layFrame(op.at);
+    let kind = "plane", prm = null, note = null;
+    if (op.how === "wrap") {
+      const sa = surfaceAt(R, body, op.at.o, span * 0.25);
+      if (sa.kind === "sphere" || sa.kind === "cylinder" || sa.kind === "cone") { kind = sa.kind; prm = sa.prm; }
+      else if (sa.kind !== "plane") note = "Wrap is exact on spheres, cylinders and cones - this face is free-form, so the sketch was projected";
+    }
+    const map = B3.layMap(kind, prm, op.at), step = Math.max(span / 160, 1e-3);
+    // the band is found on a coarse drawing of the solid (a ray index: 400 points × 90 000 triangles took 1.3 s one by one)
+    const tol = Math.min(0.05, Math.max(0.002, span * 0.002)), M = body.mesh({ tolerance: Math.max(tol, span * 0.004), angularTolerance: 0.2 });
+    const samp = loops.map((l) => l.map((g) => B3.segPts(g, step).map((q) => map(q[0], q[1]))));   // each piece on its own: a wrapped corner stays sharp
+    const bnd = B3.layBounds(B3.rayIndex(M), [].concat(...samp.map((L) => [].concat(...L))), diag * 2 + 10, Math.max(span * 0.05, tol * 20));
+    const fences = loops.map((l, i) => {
+      if (kind === "plane") {
+        const top = [0, 1, 2].map((k) => F.o[k] + F.n[k] * bnd.hi), w = drawLoop(R, l).sketchOnPlane(new R.Plane(top, F.X, F.n)).wire;
+        return prism(R, w, F.n.map((x) => -x * (bnd.hi - bnd.lo)));
+      }
+      const ring = (h) => R.assembleWire(samp[i].map((S) => { const P = S.map((q) => [0, 1, 2].map((k) => q.p[k] + q.n[k] * h)); return P.length < 3 ? R.makeLine(P[0], P[P.length - 1]) : R.makeBSplineApproximation(P, { tolerance: tol / 4, degMax: 3, degMin: 1 }); }));
+      return R.loft([ring(bnd.hi), ring(bnd.lo)], { ruled: true }, true);
+    });
+    const fence = R.makeCompound(fences.map((f) => f.clone())), sec = new oc.BRepAlgoAPI_Section(body.wrapped, fence.wrapped, true);
+    let edges; try { edges = R.cast(sec.Shape()); } finally { sec.delete(); }
+    if (!edges || !edges.edges || !edges.edges.length) throw new Error("the sketch did not reach the surface");
+    return { edges, fences, kind, note, lo: bnd.lo, hi: bnd.hi };
+  }
   /** 3.169.0: the half space n · q + c ≥ 0 as a big box (z ≥ 0 turned so +Z = n, moved onto the plane) - a ⌿ cut of any slant */
   function halfSpace(R, n0, c0) {
     const B = 1e5, l = Math.hypot(n0[0], n0[1], n0[2]), n = n0.map((x) => x / l), c = c0 / l;
@@ -481,7 +551,7 @@
     return h.translate(n.map((x) => -c * x));
   }
   function buildWith(R, job) {
-    let body = null; const warnings = [], extras = [], tools = {};   // 3.148.0: tools[feature id] = {t (its material, the body's space), mode} - what a Pattern / Mirror repeats   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
+    let body = null; const warnings = [], extras = [], tools = {}, sketches = {};   // 3.176.0: sketches[feature id] = a ✏ surface sketch (its curves / fences - shown, and used by the steps after it)   // 3.148.0: tools[feature id] = {t (its material, the body's space), mode} - what a Pattern / Mirror repeats   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
     for (const op of job.ops || []) {
       try {
         if (op.op === "extrude" || op.op === "revolve" || op.op === "loft" || op.op === "sweep" || op.op === "sweep3") {
@@ -528,6 +598,7 @@
           tools[op.id] = { t: copies.reduce((a, c) => a.fuse(c.clone()), src.t.clone()), mode: src.mode };   // a pattern of a pattern / a mirrored pattern
         }
         else if (op.op === "dimface") body = dimFaces(R, body, op);      // 3.153.0
+        else if (op.op === "surfsketch") sketches[op.id] = surfSketch(R, body, op);   // 3.176.0: nothing built - its curves
         else if (op.op === "hole") {                                      // 3.151.0: all the points in ONE cut (holes that overlap fused first); its tool = them (⊞ Pattern / ⇋ Mirror of a hole)
           const bb = body.boundingBox.bounds, big = Math.hypot(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1], bb[1][2] - bb[0][2]) * 2 + 10;
           const hs = op.pts.map((q) => Object.assign(holeTool(R, q.p, v3u(q.n), op, big), { p: q.p })), par = hs.map((_, i) => i), rt = (i) => (par[i] === i ? i : (par[i] = rt(par[i])));
@@ -573,7 +644,7 @@
     let solidVol = null;                                  // the volume is the solid's (a sheet in a compound confuses it) - taken before
     if (body && extras.length) { try { solidVol = R.measureVolume(body); } catch (e) { solidVol = null; } }
     if (body && extras.length) { try { body = R.makeCompound([body].concat(extras)); } catch (e) { warnings.push({ id: "extras", msg: "the new faces / edges: " + (e.message || e) }); } }
-    return { body, warnings, solidVol };
+    return { body, warnings, solidVol, sketches };
   }
   function meshOf(body, tol, atol, solidVol) {   // 3.136.0: atol = replicad's angular tolerance in RADIANS (the Sketcher's solids: 0.1 - ~63 sides a circle); 12 = none
     const at = atol > 0 ? atol : 12, m = body.mesh({ tolerance: tol || 0.05, angularTolerance: at }), e = body.meshEdges({ tolerance: tol || 0.05, angularTolerance: at });
@@ -584,18 +655,22 @@
   }
   function build(job) {
     return load().then((R) => {
-      const { body, warnings, solidVol } = buildWith(R, job);
+      const { body, warnings, solidVol, sketches } = buildWith(R, job);
       if (!body) throw new Error(warnings.length ? warnings.map((w) => w.msg).join("; ") : "nothing to build");
       // 3.171.0: job.maxTris - a mesh past it is made again coarser (the tolerance × 2, the angle × 1.5, up to 4 times) instead
       // of being refused: a pipe along a smooth path made 40 000 - 80 000 triangles (the swept surface's many knots); the solid
       // itself (its volume, STEP) is exact either way - only the drawing is coarser (coarse = how many times)
       let tol = job.tol || 0.05, at = job.atol || 0, m = meshOf(body, tol, at, solidVol), k = 0;
       while (job.maxTris && m.triangles.length / 3 > job.maxTris && k < 4) { tol *= 2; at = Math.min(0.5, (at > 0 ? at : 0.1) * 1.5); m = meshOf(body, tol, at, solidVol); k++; }
-      return Object.assign(m, { warnings, coarse: k });
+      // 3.176.0: each ✏ surface sketch's curves as lines (the body's space) - {id, lines, kind (what it was laid on), note}
+      const sk = Object.keys(sketches || {}).map((id) => { const x = sketches[id]; let lines = new Float32Array(0); try { lines = Float32Array.from(x.edges.meshEdges({ tolerance: tol, angularTolerance: at > 0 ? at : 0.1 }).lines); } catch (e) { /* none */ } return { id, lines, kind: x.kind, note: x.note }; });
+      // 3.176.0: each face's surface (id = the mesh's faceId) - the Sketcher's live Wrap preview lays a sketch the same way
+      let fk = []; try { fk = body.faces.map((f) => { let x = { kind: "other" }; try { x = faceKind(R, f); } catch (e) { /* other */ } return [f.hashCode, x.kind, x.prm || null]; }); } catch (e) { fk = []; }
+      return Object.assign(m, { warnings, coarse: k, sketches: sk, faceKinds: fk });
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, halfSpace, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces };
+  const Body3DOCC = { load, build, step, buildWith, halfSpace, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

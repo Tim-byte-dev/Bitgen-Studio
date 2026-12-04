@@ -12,7 +12,7 @@
  *
  * The geometry comes from the solid's last OpenCascade mesh (PPSolid.meshCached: faceGroups / edgeGroups, the solid's own
  * space, mm), built again when its features changed. Pure (Node: scripts/test-pp316500.js): rayTri, localRay, hitMesh,
- * faceRef, edgeRef, edgePolys, faceOfTri.
+ * faceRef, edgeRef, edgePolys, faceOfTri, hitAt (3.176.0).
  */
 (function (root) {
   "use strict";
@@ -71,13 +71,24 @@
     return { p: r4(p), a: r4(pts[0]), b: r4(pts[pts.length - 1]) };
   }
 
-  const pure = { rayTri, localRay, hitMesh, faceOfTri, faceRef, segToRay, edgePolys, edgeRef };
+  /** 3.176.0: the exact point a ray hits a triangle at + the normal there (the corners' normals blended) - the tangent plane of
+      ✏ Draw on it */
+  function hitAt(m, tri, o, d, t) {
+    const T = m.triangles, ids = [T[tri], T[tri + 1], T[tri + 2]], P = ids.map((i) => vtx(m, i)), p = [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t];
+    const e1 = sub(P[1], P[0]), e2 = sub(P[2], P[0]), q = sub(p, P[0]), d00 = dot(e1, e1), d01 = dot(e1, e2), d11 = dot(e2, e2), d20 = dot(q, e1), d21 = dot(q, e2), den = d00 * d11 - d01 * d01 || 1e-30;
+    const v = (d11 * d20 - d01 * d21) / den, w = (d00 * d21 - d01 * d20) / den, u = 1 - v - w, B = [u, v, w];
+    let n = [0, 0, 0]; if (m.normals && m.normals.length) ids.forEach((i, k) => { n = [n[0] + m.normals[3 * i] * B[k], n[1] + m.normals[3 * i + 1] * B[k], n[2] + m.normals[3 * i + 2] * B[k]]; });
+    if (!(Math.hypot(...n) > 1e-9)) n = cross(e1, e2);                 // no normals: the triangle's own (its winding faces out)
+    if (dot(n, d) > 0) n = n.map((x) => -x);                            // toward where the ray came from (the outside)
+    return { p: r4(p), n: unit(n) };
+  }
+  const pure = { rayTri, localRay, hitMesh, faceOfTri, faceRef, segToRay, edgePolys, edgeRef, hitAt };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
   /* ================================ picking in the view (the browser) ================================ */
   const P = () => root.H3PushPull, ST = () => (P() ? P().state : null), S = () => root.PPSolid;
-  const PB = { on: false, kind: "edge", sid: null, picks: [], hover: null, group: null, raf: 0, waiting: false };
+  const PB = { on: false, kind: "edge", sid: null, picks: [], hover: null, group: null, raf: 0, waiting: false, then: null };   // 3.176.0: then "draw" = the first face clicked starts ✏
   const el = (tag, cls, txt) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const say = (t) => { if (P() && P().msg) P().msg(t); };
   const KIND = { face: "▢ Faces", edge: "╱ Edges", vertex: "• Corners" };
@@ -94,13 +105,13 @@
     const s = doc.createElement("style"); s.id = "ppBrepCss"; s.textContent = "#ppSolid button.on{background:var(--tiger,#f59e2c);color:#111;border-color:var(--tiger,#f59e2c)}#ppSolid .sb span{margin-right:4px}";
     doc.head.appendChild(s);
   }
-  function start(sid, kind) {
-    PB.on = true; PB.sid = sid; PB.kind = kind; PB.picks = []; PB.hover = null;
+  function start(sid, kind, then) {
+    PB.on = true; PB.sid = sid; PB.kind = kind; PB.picks = []; PB.hover = null; PB.then = then || null;
     const so = solid(); if (so) meshOf(so);
     say("◇ " + KIND[kind] + ": click one on the solid - Shift / Ctrl+click adds more, Esc ends");
     draw(); if (S()) S().paint();
   }
-  function stop() { PB.on = false; PB.picks = []; PB.hover = null; draw(); if (S()) S().paint(); }
+  function stop() { PB.on = false; PB.picks = []; PB.hover = null; PB.then = null; draw(); if (S()) S().paint(); }
 
   /** what is under the pointer (a page event) -> {kind, g, ref, pts | tris} | null */
   function under(ev) {
@@ -111,7 +122,7 @@
     for (const h of hitMesh(m, L.o, L.d)) { const w = toW([L.o[0] + L.d[0] * h.t, L.o[1] + L.d[1] * h.t, L.o[2] + L.d[2] * h.t]); if (V.kept(w)) { face = { t: h.t, tri: h.tri }; break; } }
     if (PB.kind === "face") {
       if (!face) return null;
-      const g = faceOfTri(m, face.tri); return g ? { kind: "face", g: g[2], ref: faceRef(m, face.tri), gr: [g[0], g[1]] } : null;
+      const g = faceOfTri(m, face.tri); return g ? { kind: "face", g: g[2], ref: faceRef(m, face.tri), gr: [g[0], g[1]], hit: hitAt(m, face.tri, L.o, L.d, face.t) } : null;   // 3.176.0: + the exact hit (✏)
     }
     const rect = V.canvas.getBoundingClientRect(), mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
     const frontT = face ? face.t : Infinity, slack = 0.002;           // t runs in metres (the world's ray): 2 mm of slack
@@ -138,6 +149,7 @@
   const same = (a, b) => a && b && a.kind === b.kind && String(a.g) === String(b.g);
   function click(ev) {
     const h = under(ev), add = ev.shiftKey || ev.ctrlKey || ev.metaKey;
+    if (PB.then === "draw" && h && h.kind === "face" && h.hit && root.PPSurf) { const so = solid(); stop(); root.PPSurf.start(so, h.hit); return; }   // 3.176.0: ✏ Draw on it - where clicked
     if (!h) { if (!add) PB.picks = []; }
     else if (add) { const i = PB.picks.findIndex((x) => same(x, h)); if (i >= 0) PB.picks.splice(i, 1); else PB.picks.push(h); }
     else PB.picks = [h];
@@ -203,6 +215,7 @@
       go("⧈ Offset", "A new outline inside the picked face, pushed in or out" + (n > 1 ? " - the last one picked" : ""), (p) => S().startPick(so.id, "offsetface", { inset: String(nice(span * 0.05)), depth: "0", ref: p[p.length - 1].ref }), !n);
       go("⊙ Hole", "Holes at the picked points - simple / counterbore / countersink, a depth or right through (3.175.0)", (p) => root.PPFeat && root.PPFeat.start(so, "hole", p), !n);
       go("⇋ Mirror", "The solid mirrored across the picked face (the last one picked)", (p) => root.PPFeat && root.PPFeat.start(so, "mirror", p.slice(-1)), !n);
+      go("✏ Draw on it", "Draw on the surface at the point picked (the last one) - a plane touching it there takes ▭ ◯ ⬠ ╱ and T Text, laid onto the curve (3.176.0)", (p) => root.PPSurf && root.PPSurf.start(so, p[p.length - 1].hit), !n);
       go("⤳ Sweep", "Sweep the picked face out (or in - a minus): a distance, bent toward a side, its end bigger / smaller (3.170.0)" + (n > 1 ? " - the last one picked" : ""), (p) => S().startPick(so.id, "facesweep", { dist: String(nice(span * 0.3)), angle: "0", bend: "none", bv: null, scaleX: "100", scaleY: "100", ref: p[p.length - 1].ref }), !n);
     }
     if (PB.kind === "vertex") go("✥ Move", "Move the picked corners by X / Y / Z - the faces round them follow", (p) => S().startPick(so.id, "vmove", { dx: "0", dy: "0", dz: String(nice(span * 0.1)), pts: p.map((x) => x.ref.p) }), !n);

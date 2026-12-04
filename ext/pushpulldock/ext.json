@@ -40,6 +40,7 @@
     "pppath.js",
     "ppflex.js",
     "ppfeat.js",
+    "ppsurf.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",
