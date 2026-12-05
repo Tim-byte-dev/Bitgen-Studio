@@ -1,0 +1,86 @@
+/* bitGen Studio — ext/pushpulldock/ppmoveparts.js (3.198.0): ✥ LIVE MOVE / ⟳ ROTATE OF A SOLID'S PICKED FACE / EDGE / CORNER
+ * in the 📏 Sketcher (window.PPMoveParts / require()) - L1 of claude/PROPOSAL-LIVE-MOVE-AND-SPINE.md (Tim: "if a face or edge or
+ * vertex is selected and move tool is selected then move/rotate the face/edge or vertex in realtime, show the changes as the user
+ * drags the cursor").
+ *
+ * With parts of a 🧊 solid picked (➤ Select's click, 3.197.0, or ◇ Pick) the ✥ Move tool (and ⟳ Rotate) moves THEIR CORNERS:
+ * a face = all its corners, an edge = its two ends, a corner = itself. While the pointer moves the corners move in the model
+ * (the faces round them stretch, live); the second click - or letting go after a drag - is ONE step: a ✥ Move corners feature
+ * in the solid's ⏱ timeline (OpenCascade's moveCorners: the flat faces round the corners follow). A typed distance / x,y,z /
+ * angle works as for any move. (Plain sketch geometry moves live too - pptools.)
+ *
+ * Pure (Node: scripts/test-pp319800.js): cornersOf, uniq, worldToLocalVec, turnZ, movesFor, turnMoves.
+ */
+(function (root) {
+  "use strict";
+  const r4 = (x) => Math.round(x * 1e4) / 1e4, near = (a, b, e) => Math.abs(a[0] - b[0]) <= e && Math.abs(a[1] - b[1]) <= e && Math.abs(a[2] - b[2]) <= e;
+  /** points once each (within e) */
+  function uniq(ps, e = 1e-3) { const out = []; ps.forEach((p) => { if (!out.some((q) => near(p, q, e))) out.push(p.slice()); }); return out; }
+  /** the corners (the solid's own mm space) a pick moves: a face = the ends of the mesh's edges that lie on the face's triangles;
+      an edge = its two ends; a corner = itself. mesh = {vertices, triangles, edgeLines, edgeGroups}; edges = [{pts}] */
+  function cornersOf(mesh, pick, edges) {
+    if (!pick) return [];
+    if (pick.kind === "vertex") return [pick.ref.p.slice()];
+    if (pick.kind === "edge") return uniq([pick.pts[0], pick.pts[pick.pts.length - 1]]);
+    if (pick.kind !== "face" || !pick.gr) return [];
+    const T = mesh.triangles, V = mesh.vertices, on = [];
+    for (let i = pick.gr[0]; i < pick.gr[0] + pick.gr[1]; i++) { const k = T[i]; on.push([V[3 * k], V[3 * k + 1], V[3 * k + 2]]); }
+    const pts = [];
+    (edges || []).forEach((e) => [e.pts[0], e.pts[e.pts.length - 1]].forEach((q) => { if (on.some((p) => near(p, q, 1e-3))) pts.push(q); }));
+    return uniq(pts);
+  }
+  /** a world vector (metres) -> the solid's own space (mm): fr = {R rows, s metres per unit} */
+  function worldToLocalVec(fr, w) { const s = fr.s || 0.001; return [0, 1, 2].map((k) => +((w[0] * fr.R[k][0] + w[1] * fr.R[k][1] + w[2] * fr.R[k][2]) / s).toFixed(6)); }
+  /** a point turned deg round the world's Z axis through c */
+  function turnZ(p, c, deg) { const a = deg * Math.PI / 180, x = p[0] - c[0], y = p[1] - c[1]; return [c[0] + x * Math.cos(a) - y * Math.sin(a), c[1] + x * Math.sin(a) + y * Math.cos(a), p[2]]; }
+  /** the feature's moves for a world move t (metres): each corner by the same local vector */
+  function movesFor(fr, pts, t) { const d = worldToLocalVec(fr, t); return pts.map((p) => ({ p: p.map(r4), d })); }
+  /** the moves for a turn round world Z through c: each corner by its own vector (toW = local mm -> world m) */
+  function turnMoves(fr, pts, toW, c, deg) { return pts.map((p) => { const w = toW(p), q = turnZ(w, c, deg); return { p: p.map(r4), d: worldToLocalVec(fr, [q[0] - w[0], q[1] - w[1], q[2] - w[2]]) }; }); }
+  const pure = { cornersOf, uniq, worldToLocalVec, turnZ, movesFor, turnMoves };
+  if (!root.document || !root.document.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
+
+  /* ================================ the browser ================================ */
+  const P = () => root.H3PushPull, ST = () => (P() ? P().state : null), SO = () => root.PPSolid, BR = () => root.PPBrep, G = () => root.PPGeo;
+  const say = (t) => { if (P() && P().msg) P().msg(t); };
+  /** the parts picked now -> a handle {so, pts (local mm), w (world), vs (model vertex ids per corner), orig} | null */
+  function begin() {
+    const st = ST(), br = BR(), so0 = SO(); if (!st || !st.M || !br || !so0) return null;
+    const picks = br.picked(); if (!picks.length) return null;
+    const so = so0.solidOf(st.M, br.state.sid), mesh = so && so0.meshCached(so); if (!so || !mesh) return null;
+    const edges = br.edgePolys ? br.edgePolys(mesh) : [];
+    const pts = uniq([].concat(...picks.map((x) => cornersOf(mesh, x, edges)))); if (!pts.length) return null;
+    const M = st.M, mine = new Set(); M.f.forEach((F) => { if (F.grp === so.gid) F.loops.forEach((l) => l.forEach((i) => mine.add(i))); });
+    const w = pts.map((p) => so0.toWorld(so.fr, p)), ids = [...mine];
+    const vs = w.map((q) => ids.filter((i) => near(M.v[i], q, 1e-5)));
+    return { so, pts, w, vs, orig: vs.map((L) => L.map((i) => M.v[i].slice())), kinds: picks.map((x) => x.kind), M };
+  }
+  /** put the corners at their place for a world move t / a turn (c, deg) - no undo step */
+  function place(h, f) {
+    const st = ST(); if (!st || !st.M) return; const M = st.M;
+    h.vs.forEach((L, j) => L.forEach((i, k) => { M.v[i] = f(h.orig[j][k]); }));
+    if (st.V) st.V.rebuild();
+    const g = BR() && BR().state.group; if (g) g.visible = !h.moving;          // the pick's outline sits where the part WAS - hidden while it moves
+  }
+  const show = (h, t) => { h.t = t; h.deg = null; h.moving = true; place(h, (p) => [p[0] + t[0], p[1] + t[1], p[2] + t[2]]); };
+  const showTurn = (h, c, deg) => { h.c = c; h.deg = deg; h.moving = true; place(h, (p) => turnZ(p, c, deg)); };
+  const back = (h) => { h.moving = false; place(h, (p) => p.slice()); };
+  /** the step: t (world m) or a turn (c, deg) -> ONE ✥ Move corners feature; the preview stays while OpenCascade builds */
+  function commit(h, turn) {
+    const st = ST(), so = h.so; back(h);
+    const moves = turn ? turnMoves(so.fr, h.pts, (p) => SO().toWorld(so.fr, p), turn.c, turn.deg) : movesFor(so.fr, h.pts, h.t || [0, 0, 0]);
+    if (moves.every((m) => Math.hypot(...m.d) < 1e-6)) return Promise.resolve(false);
+    const what = (h.kinds.length === 1 ? "the " : h.kinds.length + " ") + { face: "face", edge: "edge", vertex: "corner" }[h.kinds[0]] + (h.kinds.length > 1 ? "s" : "");
+    const pr = SO().moveCorners(so.id, moves, turn ? "solid turn" : "solid move");
+    if (turn) showTurn(h, turn.c, turn.deg); else show(h, h.t);
+    return pr.then((fid) => {
+      if (!fid) { if (ST().M === h.M) back(h); return false; }
+      if (BR()) BR().clearAuto();
+      say("✥ " + what + " of " + so.name + (turn ? " turned " + (+turn.deg.toFixed(2)) + "°" : " moved " + G().fmtLen(Math.hypot(...h.t))) + " - a ✥ Move corners in its timeline (Ctrl+Z: back)");
+      return true;
+    });
+  }
+  /** are parts picked (the Move / Rotate tools then move them, not the whole solid) */
+  const active = () => !!(BR() && BR().picked().length && ST() && ST().M && SO() && SO().solidOf(ST().M, BR().state.sid));
+  root.PPMoveParts = Object.assign({}, pure, { begin, show, showTurn, back, commit, active });
+})(typeof window !== "undefined" ? window : globalThis);

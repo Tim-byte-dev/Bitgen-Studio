@@ -69,7 +69,7 @@
     let tool = "select", st = {}, lock = null, lastPP = null, lastSnap = null, sides = { circle: 24, polygon: 6 };
     const M = () => ctx.model();
     const grpOpt = () => (ctx.group() ? { grp: ctx.group() } : {});
-    function reset() { if (root.PPBoxSel) root.PPBoxSel.cancel(); if (st.SF && st.before) ctx.restore(st.before); st = {}; lock = null; V.preview({}); V.setHover(null); ctx.vcbValue(""); }   // 3.196.0: a solid's face half pushed goes back
+    function reset() { if (st.PM && root.PPMoveParts) root.PPMoveParts.back(st.PM); if (st.live) liveBack(); if (root.PPBoxSel) root.PPBoxSel.cancel(); if (st.SF && st.before) ctx.restore(st.before); st = {}; lock = null; V.preview({}); V.setHover(null); ctx.vcbValue(""); }   // 3.196.0: a solid's face half pushed goes back
     function use(name) {
       if (TT && TT.owns(name)) {                                         // 2.653.0
         reset(); tool = name; if (AT) AT.use(null); V.leftDrag(""); V.canvas.style.cursor = "crosshair";
@@ -94,7 +94,9 @@
     /** 2.663.0: ✎ the sketch plane (ppplane.js - a face clicked with Select): the drawing tools draw in it */
     const SP = () => (root.PPSketchPlane && root.PPSketchPlane.get && /^(line|rect|circle|polygon)$/.test(tool) ? root.PPSketchPlane.get() : null);
     function snapAt(ev, o) {
-      const sp = SP(), oo = Object.assign({ group: ctx.group(), lock }, o || {}); if (sp && !oo.plane) oo.plane = { n: sp.n, p: sp.p }; const s = V.snap(ev, oo);
+      const sp = o && o.noPlane ? null : SP(), oo = Object.assign({ group: ctx.group(), lock }, o || {}); if (sp && !oo.plane) oo.plane = { n: sp.n, p: sp.p };   // 3.198.0: noPlane - a solid's parts move in 3D
+      if (!oo.skip && (st.PM || st.live)) oo.skip = new Set(st.PM ? [].concat(...st.PM.vs) : st.live.vs);   // 3.198.0: never onto what moves
+      const s = V.snap(ev, oo);
       // 3.176.0: with a sketch plane a snap OFF it (an endpoint / edge of the solid behind it) is brought onto the plane along its
       // normal - the shape was drawn on a parallel plane through that point (95 mm off a ✏ surface sketch's tangent plane)
       if (sp && s && s.p) { const d = v3.dot(v3.sub(s.p, sp.p), sp.n); if (Math.abs(d) > 1e-9) { s.p = v3.sub(s.p, v3.mul(sp.n, d)); s.label = s.label + " (on the plane)"; } }
@@ -168,11 +170,20 @@
         return;
       }
       if (tool === "move" || tool === "rotate" || tool === "scale") {
-        if (!hasSel()) { const p = pickSel(ev, false); if (!p) return; }
-        const s = snapAt(ev, st.base ? { from: st.base } : {});
-        if (tool === "move") { if (!st.base) { st.base = s.p; st.copy = !!(ev.ctrlKey || ev.metaKey); return; } finishMove(v3.sub(s.p, st.base)); return; }
+        const PM = root.PPMoveParts && tool !== "scale" && root.PPMoveParts.active() ? root.PPMoveParts : null;   // 3.198.0: a solid's picked face / edge / corner
+        if (!PM && !hasSel()) { const p = pickSel(ev, false); if (!p) return; }
+        const s = snapAt(ev, st.base ? { from: st.base, noPlane: !!st.PM } : { noPlane: !!PM });
+        if (tool === "move") {
+          if (!st.base) {
+            st.base = s.p; st.copy = !PM && !!(ev.ctrlKey || ev.metaKey); st.press = [ev.clientX, ev.clientY]; st.pressed = true;
+            if (PM) { st.PM = PM.begin(); if (!st.PM) { st = {}; ctx.status("✥ the picked part has no corners to move (a curved face?) - pick a flat face, an edge or a corner"); return; } ctx.status("✥ move the picked " + st.PM.kinds[0] + (st.PM.kinds.length > 1 ? "s" : "") + " - live; click (or let go) where it goes · type a distance / x,y,z"); }
+            else if (!st.copy) st.live = liveBegin();                          // 3.198.0: the picked geometry follows the pointer for real
+            return;
+          }
+          finishMove(v3.sub(s.p, st.base)); return;
+        }
         if (tool === "rotate") {
-          if (!st.c) { st.c = s.p; return; }
+          if (!st.c) { st.c = s.p; if (PM) { st.PM = PM.begin(); if (!st.PM) { st = {}; ctx.status("⟳ the picked part has no corners to turn"); return; } } else st.live = liveBegin(); return; }
           if (!st.a0) { st.a0 = Math.atan2(s.p[1] - st.c[1], s.p[0] - st.c[0]); st.r = Math.hypot(s.p[0] - st.c[0], s.p[1] - st.c[1]); return; }
           finishRotate(angleTo(s.p)); return;
         }
@@ -255,19 +266,22 @@
       }
       if (tool === "move" || tool === "rotate" || tool === "scale") {
         if (tool === "move") {
-          const s = snapAt(ev, st.base ? { from: st.base } : {});
+          const s = snapAt(ev, st.base ? { from: st.base, noPlane: !!st.PM } : { noPlane: !!(root.PPMoveParts && root.PPMoveParts.active()) });
           if (!st.base) { show(s); return; }
           const t = v3.sub(s.p, st.base); st.cur = s.p;
-          show(s, { from: st.base, lines: ghost(t), dashed: [{ seg: [st.base, s.p], color: "#555" }], tip: (st.copy || ev.ctrlKey ? "copy · " : "") + g.fmtLen(v3.len(t)) });
+          if (st.PM) root.PPMoveParts.show(st.PM, t); else if (st.live) liveSet((q) => v3.add(q, t));   // 3.198.0: live - the real geometry moves
+          show(s, { from: st.base, lines: st.PM || st.live ? [] : ghost(t), dashed: [{ seg: [st.base, s.p], color: "#555" }], tip: (st.copy || ev.ctrlKey ? "copy · " : "") + g.fmtLen(v3.len(t)) });
           ctx.vcbValue(g.fmtLen(v3.len(t))); return;
         }
         if (tool === "rotate") {
-          const s = snapAt(ev, st.c ? { plane: { n: [0, 0, 1], p: st.c } } : {});
+          const s = snapAt(ev, st.c ? { plane: { n: [0, 0, 1], p: st.c }, noPlane: !!st.PM } : { noPlane: !!(root.PPMoveParts && root.PPMoveParts.active()) });
           if (!st.c) { show(s); return; }
           if (st.a0 == null) { show(s, { dashed: [{ seg: [st.c, s.p], color: "#555" }], tip: "the start" }); return; }
           const a = angleTo(s.p); st.ang = a;
+          if (st.PM) { root.PPMoveParts.showTurn(st.PM, st.c, a); show(s, { dashed: [{ seg: [st.c, s.p], color: "#555" }], tip: (+a.toFixed(1)) + "°" }); ctx.vcbValue((+a.toFixed(1)) + "°"); return; }   // 3.198.0
           const vs = selVerts(), copy = JSON.parse(JSON.stringify(m.v)), tmp = { v: copy }; g.rotateZ(tmp, vs, st.c, a);
-          show(s, { lines: ghostWith(tmp.v), dashed: [{ seg: [st.c, s.p], color: "#555" }], tip: (+a.toFixed(1)) + "°" }); ctx.vcbValue((+a.toFixed(1)) + "°"); return;
+          if (st.live) liveSet((q) => root.PPMoveParts.turnZ(q, st.c, a));      // 3.198.0: live (turned from where they were)
+          show(s, { lines: st.live ? [] : ghostWith(tmp.v), dashed: [{ seg: [st.c, s.p], color: "#555" }], tip: (+a.toFixed(1)) + "°" }); ctx.vcbValue((+a.toFixed(1)) + "°"); return;
         }
         const s = snapAt(ev, {});
         if (!st.h) { show(s); return; }
@@ -301,6 +315,7 @@
       if (tool === "select" && AT && AT.selectUp(ev)) return;
       if (tool === "select" && ED && ED.up(ev)) return;
       if (tool === "eraser" && st.erasing) { const n = st.n; if (n) commit("erase", st.before); st = {}; if (n) ctx.status("⌫ erased " + n); return; }
+      if (tool === "move" && st.base && st.pressed) { st.pressed = false; if (Math.hypot(ev.clientX - st.press[0], ev.clientY - st.press[1]) > 6) { const sp = snapAt(ev, { from: st.base, noPlane: !!st.PM }); finishMove(v3.sub(sp.p, st.base)); return; } }   // 3.198.0: press, drag, let go = moved
       if (tool === "pushpull" && st.F && st.pressed) { st.pressed = false; if (Math.hypot(ev.clientX - st.x0, ev.clientY - st.y0) > 4) finishPP(); }
     }
     function dbl(ev) {
@@ -390,6 +405,11 @@
         } };
     }
     ctx.shapeTool = shapePanel;
+    /** 3.198.0: live Move / Rotate of plain geometry - the picked vertices really move while the pointer moves (no undo step);
+        liveBack() puts them back before the one commit */
+    function liveBegin() { const m = M(), vs = selVerts(); return vs.length ? { vs, orig: vs.map((i) => m.v[i].slice()) } : null; }
+    function liveSet(f) { const m = M(), L = st.live; if (!L) return; L.vs.forEach((i, j) => { m.v[i] = f(L.orig[j], i); }); V.rebuild(); }
+    function liveBack() { const m = M(), L = st.live; if (!L) return; L.vs.forEach((i, j) => { m.v[i] = L.orig[j].slice(); }); st.live = null; V.rebuild(); }
     const softFace = (fid) => !!(root.PPSolFace && root.PPSolFace.info(fid));   // 3.196.0: a face of a solid / an imported mesh (its whole face counts)
     function previewPP(d, label) {
       const m = M(), F = st.F, off = v3.mul(st.n, d), lines = [], faces = [];
@@ -415,6 +435,8 @@
     }
     function ghost(t) { const m = M(), vs = m.v.map((p) => p); selVerts().forEach((i) => { vs[i] = v3.add(m.v[i], t); }); return ghostWith(vs); }
     function finishMove(t) {
+      if (st.PM) { const h = st.PM; h.t = t; st = {}; V.preview({}); root.PPMoveParts.commit(h); return; }   // 3.198.0: one ✥ Move corners feature
+      if (st.live) liveBack();
       const before = ctx.snapshot(), m = M();
       let sel = ctx.sel();
       if (st.copy) { sel = g.copyOf(m, sel); ctx.setSel(Object.assign({ k: [] }, sel)); }
@@ -430,6 +452,8 @@
       return a;
     }
     function finishRotate(a) {
+      if (st.PM) { const h = st.PM, c = st.c; st = {}; V.preview({}); root.PPMoveParts.commit(h, { c, deg: a }); return; }   // 3.198.0
+      if (st.live) liveBack();
       const before = ctx.snapshot(); g.rotateZ(M(), selVerts(), st.c, a); commit("rotate", before);
       ctx.status("⟳ " + (+a.toFixed(2)) + "°"); st = {}; V.preview({});
     }

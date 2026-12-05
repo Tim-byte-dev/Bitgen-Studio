@@ -347,9 +347,10 @@
       // face you were drawing on (Tim: "drawing tools fail after first use" - a rect on a pushed box's top went nowhere)
       const near = (list) => { list.sort((x, y) => x.d - y.d); for (let k = 0; k < list.length && k < 6; k++) if (seen(list[k].p)) return list[k]; return null; };
       let cand = [];
-      usedV.forEach((i) => { const s = screen(M.v[i]); if (s[2] > 1 || !kept(M.v[i])) return; const d = d2(m, s); if (d < 10) cand.push({ d, p: M.v[i], kind: "Endpoint" }); });
+      const skip = opt.skip || null, skipE = (E) => !!(skip && (skip.has(E.a) || skip.has(E.b)));   // 3.198.0: what is being moved live never snaps to itself
+      usedV.forEach((i) => { if (skip && skip.has(i)) return; const s = screen(M.v[i]); if (s[2] > 1 || !kept(M.v[i])) return; const d = d2(m, s); if (d < 10) cand.push({ d, p: M.v[i], kind: "Endpoint" }); });
       best = near(cand);
-      if (!best) { cand = []; edges.forEach((E) => { if (!inGroup(E, opt)) return; const mid = g.v3.mul(g.v3.add(M.v[E.a], M.v[E.b]), 0.5), s = screen(mid); if (s[2] > 1 || !kept(mid)) return; const d = d2(m, s); if (d < 9) cand.push({ d, p: mid, kind: "Midpoint" }); }); best = near(cand); }
+      if (!best) { cand = []; edges.forEach((E) => { if (!inGroup(E, opt) || skipE(E)) return; const mid = g.v3.mul(g.v3.add(M.v[E.a], M.v[E.b]), 0.5), s = screen(mid); if (s[2] > 1 || !kept(mid)) return; const d = d2(m, s); if (d < 9) cand.push({ d, p: mid, kind: "Midpoint" }); }); best = near(cand); }
       if (!best) { const so = screen([0, 0, 0]), d0 = d2(m, so); if (so[2] <= 1 && d0 < 10) best = { d: d0, p: [0, 0, 0], kind: "Origin" }; }
       (opt.extra || []).forEach((x) => { const s = screen(x.p); const d = d2(m, s); if (d < 10 && (!best || d < best.d)) best = { d, p: x.p, kind: x.kind || "Center" }; });
       if (best) return found(best.p, best.kind);
@@ -361,8 +362,8 @@
       }
       // on an edge / a face
       let be = null;
-      edges.forEach((E) => { if (!inGroup(E, opt)) return; const s = segScreenDist(m, M.v[E.a], M.v[E.b]); if (s.d < 6 && (!be || s.d < be.d)) be = { d: s.d, E }; });
-      const hf = hitFace(ev, opt.group);
+      edges.forEach((E) => { if (!inGroup(E, opt) || skipE(E)) return; const s = segScreenDist(m, M.v[E.a], M.v[E.b]); if (s.d < 6 && (!be || s.d < be.d)) be = { d: s.d, E }; });
+      let hf = hitFace(ev, opt.group); if (hf && skip) { const F = g.face(M, hf.face); if (F && F.loops.some((l) => l.some((i) => skip.has(i)))) hf = null; }
       if (be) { const p = closestOnSegToRay(M.v[be.E.a], M.v[be.E.b], r); if (!hf || g.v3.len(g.v3.sub(p, r.o)) <= hf.dist + 1e-3) return found(p, "On Edge", { edge: be.E.key }); }
       // 2.667.0: onto a construction line (ppcons.js sets V.guides) - where two meet first
       if (V.guides && V.guides.length) {

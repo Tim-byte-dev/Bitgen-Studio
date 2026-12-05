@@ -551,6 +551,7 @@
     if (base.type === "sweep") { const ps = (one ? f.tool.snap : so.sk)[base.path] || so.sk[base.path]; if (ps && ps.shapePath3) d.p3 = true; }   // 3.166.0
     if (base.type === "vmove" && base.moves && base.moves.length) {        // 3.165.0: the move in the world's axes again
       const R = so.fr.R, m = base.moves[0].d; ["dx", "dy", "dz"].forEach((k, i) => { d[k] = String(+(m[0] * R[0][i] + m[1] * R[1][i] + m[2] * R[2][i]).toFixed(4)); }); d.pts = base.moves.map((x) => x.p);
+      if (base.moves.some((x) => x.d.some((v, i) => Math.abs(v - m[i]) > 1e-6))) d.turned = true;   // 3.198.0: corners TURNED (each its own way) - X / Y / Z would flatten that: kept as it is
     }
     const sk = Object.assign({}, so.sk, one ? f.tool.snap : {}), skx = base.sketch && sk[base.sketch];
     start({ mode: "edit", type: base.type === "combine" ? "combine" : base.type, sid, fid, d, axes: skx && skx.shapeAxes ? Object.keys(skx.shapeAxes) : null, comb: f.type === "combine" });
@@ -577,6 +578,12 @@
   function pushFace(sid, ref, dist) {
     const fid = "f" + Date.now().toString(36) + (++kseq).toString(36);
     return now(sid, (so) => { insertFeat(so, B3().normFeature({ id: fid, type: "pushface", name: featName(so, "pushface"), dist: String(r6(dist)), ref })); }, "solid pushface", true, { own: [fid] }).then((ok) => (ok ? fid : null));
+  }
+  /** 3.198.0 (ppmoveparts.js): picked corners moved live by the ✥ Move / ⟳ Rotate tools - ONE ✥ Move corners feature at the
+   *  marker. moves = [{p, d}] in the solid's space (mm) -> Promise<the feature's id | null> */
+  function moveCorners(sid, moves, label) {
+    const fid = "f" + Date.now().toString(36) + (++kseq).toString(36);
+    return now(sid, (so) => { insertFeat(so, B3().normFeature({ id: fid, type: "vmove", name: featName(so, "vmove"), moves })); }, label || "solid move", true, { own: [fid] }).then((ok) => (ok ? fid : null));
   }
   /** 3.196.0: one feature's values changed (a typed distance after a drag) -> Promise<boolean> - one step, built again */
   function featSet(sid, fid, patch, label) {
@@ -749,7 +756,7 @@
       until Into is chosen by hand (Fusion's way) */
   function setD(s, k, v) {
     s.d[k] = v;
-    if (/^d[xyz]$/.test(k) && s.type === "vmove") s.d.moves = movesOf(ST() && solidOf(ST().M, s.sid), s.d);   // 3.165.0
+    if (/^d[xyz]$/.test(k) && s.type === "vmove" && !s.d.turned) s.d.moves = movesOf(ST() && solidOf(ST().M, s.sid), s.d);   // 3.165.0
     if (k === "into") s.intoHand = true;
     if (k === "round") s.roundHand = true;                              // 3.171.0: ⊚ the corner radius follows the pipe's size until set by hand
     if (s.d.pshape && /^(pshape|dia|pw|ph)$/.test(k) && !s.roundHand && +s.d.round > 0) s.d.round = pipeRound(s.d);
@@ -958,7 +965,7 @@
   /** 3.143.0: a clicked face of a solid names the sketch plane after it ("a face of Solid 1") */
   function faceLabel(M, fid) { const F = G().face(M, fid), so = F && F.grp ? solidByGroup(M, F.grp) : null; return so ? "a face of " + so.name : null; }
 
-  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, paint, ok, cancel, edit, now, create, pushFace, featSet, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
+  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, paint, ok, cancel, edit, now, create, pushFace, featSet, moveCorners, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
     MESH,                                                               // 3.175.0: the built meshes (ppfeat: a solid's box)
     handles: () => (U.sess ? handles(U.sess) : []), onScreen, dragging: () => !!drag, faceLabel, stepOf });
 })(typeof window !== "undefined" ? window : globalThis);

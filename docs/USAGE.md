@@ -11418,6 +11418,19 @@ A 🧊 solid in the 📏 Sketcher is drawn with triangles, but you now work with
 A group or a solid counts as one thing; inside a group (double-clicked) its own faces and lines. **Shift** = in / out,
 **Ctrl** = add, **Ctrl+Shift** = take out. Hidden things are never picked.
 
+### ✥ Move and ⟳ Rotate a solid's picked face, edge or corner - live (3.198.0)
+
+Pick part of a 🧊 solid with **➤ Select** (a face, an edge or a corner - Shift+click for more), then:
+
+- **✥ Move (M):** click on it (or press and drag) and move the pointer - the picked part **moves for real while you move**,
+  the faces round it stretch; click again (or let go) and it is **one ✥ Move corners** step in the solid's ⏱ timeline.
+  A face moves all its corners, an edge its two ends, a corner itself. The usual inference works - the red / green / blue axes
+  (← → ↑ keep one) - and the part never snaps onto itself. **Type** a distance or **x,y,z** (0,0.5,0 + Enter) instead.
+- **⟳ Rotate (Q):** click the centre, click the start, turn - the part turns live round the blue axis; click (or type the
+  angle) for one step. Turning a face can bend the faces beside it - they are split into flat triangles.
+- **Ctrl+Z** takes the step back. The step can be changed later in the timeline (a turned one keeps its turn).
+- Plain drawn geometry moves and turns **live** too (no more outline-only preview); Ctrl = a copy still shows the outline.
+
 ### Qwen4 35B-A3B with MTP in the LLM folder (3.181.0)
 
 **Settings ▸ Add-ons ▸ LLM** has three Qwen4 35B-A3B downloads (unsloth's GGUFs - a mixture-of-experts model, 3B active, so it

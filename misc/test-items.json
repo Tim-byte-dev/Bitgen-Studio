@@ -1,6 +1,33 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.198.0": [
+      {
+        "id": "move-part-live",
+        "text": "Sketcher: click a solid's top face (➤ Select), press M (✥ Move), click on the face and move the pointer up - the face rises live and its sides stretch; click again = one step (Ctrl+Z takes it back)",
+        "where": "📏 Sketcher, a solid"
+      },
+      {
+        "id": "move-part-edge",
+        "text": "Pick an edge of a box, ✥ Move, click on it and type 0,0.5,0 + Enter - the edge moves 0.5 m and the box becomes a wedge",
+        "where": "📏 Sketcher, a solid"
+      },
+      {
+        "id": "move-part-drag",
+        "text": "✥ Move also works as press, drag and let go on the picked part",
+        "where": "📏 Sketcher, a solid"
+      },
+      {
+        "id": "rotate-part-live",
+        "text": "Pick a solid's top face, ⟳ Rotate (Q): click the centre, click a start point, turn - the face turns live; click or type an angle = one step",
+        "where": "📏 Sketcher, a solid"
+      },
+      {
+        "id": "move-plain-live",
+        "text": "A plain drawn face or lines moved with ✥ Move / ⟳ Rotate now move for real while the pointer moves (not just an outline); Esc puts them back",
+        "where": "📏 Sketcher"
+      }
+    ],
     "3.197.0": [
       {
         "id": "select-parts-hover",
