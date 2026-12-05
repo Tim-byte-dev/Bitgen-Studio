@@ -11441,6 +11441,21 @@ one in use). The pick is kept and every next reply uses it:
   Settings ▸ LLM.
 - Describing pictures (the vision model) never thinks.
 
+### Qwen4 35B-A3B Uncensored (3.183.0)
+
+**Settings ▸ Add-ons ▸ LLM** also has OpenUncensored's **Qwen4 35B-A3B Uncensored** - the same Qwen4 with its refusals removed
+(abliterated, Apache 2.0): it writes whatever the story needs without lecturing. Abliterated models are usually a little less sharp
+than the original - compare them in 🔁 Compare LLMs.
+
+| Pick | Download | On the GPU | In system RAM |
+|---|---|---|---|
+| Q4_K_M + MTP | 38 GB | ~22 GB | ~14 GB |
+| Q6_K + MTP | 53 GB | ~29 GB - the 5090 | ~22 GB |
+
+Each is ONE file with its n-gram table inside (kept in system RAM, like unsloth's) plus its own MTP head
+(`mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf`) - Settings ▸ LLM ▸ MTP uses it. The repo holds only GGUF files (no code). Needs a recent
+llama.cpp.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
