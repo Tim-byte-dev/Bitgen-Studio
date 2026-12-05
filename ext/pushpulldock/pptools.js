@@ -69,7 +69,7 @@
     let tool = "select", st = {}, lock = null, lastPP = null, lastSnap = null, sides = { circle: 24, polygon: 6 };
     const M = () => ctx.model();
     const grpOpt = () => (ctx.group() ? { grp: ctx.group() } : {});
-    function reset() { if (st.SF && st.before) ctx.restore(st.before); st = {}; lock = null; V.preview({}); V.setHover(null); ctx.vcbValue(""); }   // 3.196.0: a solid's face half pushed goes back
+    function reset() { if (root.PPBoxSel) root.PPBoxSel.cancel(); if (st.SF && st.before) ctx.restore(st.before); st = {}; lock = null; V.preview({}); V.setHover(null); ctx.vcbValue(""); }   // 3.196.0: a solid's face half pushed goes back
     function use(name) {
       if (TT && TT.owns(name)) {                                         // 2.653.0
         reset(); tool = name; if (AT) AT.use(null); V.leftDrag(""); V.canvas.style.cursor = "crosshair";
@@ -136,7 +136,12 @@
       const m = M();
       if (TT && TT.owns(tool)) { TT.down(ev); return; }
       if (AT && AT.owns(tool)) { AT.down(ev); return; }
-      if (tool === "select") { if (AT && AT.selectDown(ev)) return; if (ED && ED.down(ev)) return; pickSel(ev, ev.shiftKey || ev.ctrlKey || ev.metaKey, (ev.ctrlKey || ev.metaKey) && !ev.shiftKey); return; }   // 2.648.0: Ctrl+click adds
+      if (tool === "select") {
+        if (AT && AT.selectDown(ev)) return; if (ED && ED.down(ev)) return;
+        const hit = pickSel(ev, ev.shiftKey || ev.ctrlKey || ev.metaKey, (ev.ctrlKey || ev.metaKey) && !ev.shiftKey);   // 2.648.0: Ctrl+click adds
+        if (!hit && root.PPBoxSel) root.PPBoxSel.start(ev);                // 3.197.0: on empty space - a window (→) / crossing (←) box may follow
+        return;
+      }
       if (tool === "orbit" || tool === "pan") return;
       if (tool === "zoom") { zd = [ev.clientX, ev.clientY]; return; }
       if (tool === "separate") { const p = V.pick(ev, { group: ctx.group() }); if (p && p.face != null && ctx.separate) { if (ctx.separate([p.face])) sepDone(); } else ctx.status("✂ click a group's face - or pick some loose faces first, then ✂"); return; }
@@ -212,7 +217,9 @@
       const m = M();
       if (TT && TT.owns(tool)) { TT.move(ev); return; }
       if (AT && AT.owns(tool)) { AT.move(ev); return; }
-      if (tool === "select") { if (AT && AT.selectMove(ev)) return; if (ED && ED.move(ev)) return; const p = V.pick(ev, { group: ctx.group() }); V.setHover(p ? { face: p.face && (!(p.grp && p.grp !== ctx.group()) || softFace(p.face)) ? p.face : null, edge: p.edge || null } : null); return; }   // 3.196.0: a solid's face lights up whole (a drag pushes it)
+      if (tool === "select") { if (root.PPBoxSel && root.PPBoxSel.active()) { if (ev.buttons & 1) root.PPBoxSel.move(ev); else root.PPBoxSel.end(); return; } if (AT && AT.selectMove(ev)) return; if (ED && ED.move(ev)) return; const p = V.pick(ev, { group: ctx.group() }), so = p && p.grp && p.grp !== ctx.group() && !ev.altKey && root.PPSolid ? root.PPSolid.solidByGroup(M(), p.grp) : null;
+        if (root.PPBrep && (so || root.PPBrep.state.hover) && root.PPBrep.hoverAt(ev, so)) { V.setHover(null); return; }   // 3.197.0: over a solid - what a click picks lights up (its corner / edge / face)
+        V.setHover(p ? { face: p.face && (!(p.grp && p.grp !== ctx.group()) || softFace(p.face)) ? p.face : null, edge: p.edge || null } : null); return; }   // 3.196.0: a solid's face lights up whole (a drag pushes it)
       if (tool === "orbit" || tool === "pan" || tool === "zoom") return;
       if (tool === "eraser") { if (st.erasing && ev.buttons & 1) eraseAt(ev); else { const p = V.pick(ev, { group: ctx.group() }); V.setHover(p ? { face: p.face || null, edge: p.edge || null } : null); } return; }
       if (tool === "paint") { const p = V.pick(ev, { group: ctx.group() }); V.setHover(p && p.face ? { face: p.face } : null); return; }
@@ -290,6 +297,7 @@
       if (tool === "zoom") { const z = zd; zd = null; if (z && Math.hypot(ev.clientX - z[0], ev.clientY - z[1]) < 4 && V.zoomAt) { const r = V.canvas.getBoundingClientRect(); V.zoomAt(ev.shiftKey ? 1 / 1.5 : 1.5, ev.clientX - r.left, ev.clientY - r.top); } return; }
       if (TT && TT.owns(tool)) { TT.up(ev); return; }
       if (AT && AT.owns(tool)) { AT.up(ev); return; }
+      if (tool === "select" && root.PPBoxSel && root.PPBoxSel.active()) { root.PPBoxSel.end(); return; }   // 3.197.0: the box's picks
       if (tool === "select" && AT && AT.selectUp(ev)) return;
       if (tool === "select" && ED && ED.up(ev)) return;
       if (tool === "eraser" && st.erasing) { const n = st.n; if (n) commit("erase", st.before); st = {}; if (n) ctx.status("⌫ erased " + n); return; }
@@ -307,6 +315,8 @@
       if (tool === "select" && AT && AT.selectDbl(ev)) return;            // 2.624.0: the top of a wall = a cut
       if (tool === "select") {
         const p = V.pick(ev, { group: ctx.group() });
+        const so = p && p.grp && p.grp !== ctx.group() && !ev.altKey && root.PPSolid ? root.PPSolid.solidByGroup(M(), p.grp) : null;   // 3.197.0: double-click a solid = the whole solid (Alt+double-click: inside it)
+        if (so) { if (root.PPBrep) root.PPBrep.clearAuto(); ctx.setSel({ f: M().f.filter((F) => F.grp === p.grp).map((F) => F.id), e: M().e.filter((E) => E.grp === p.grp).map((E) => E.id), k: [] }); ctx.status("🧊 " + so.name + " - the whole solid · ✥ Move / ⟳ Rotate / ⤡ Scale it as one · Alt+double-click edits its triangles"); return; }
         if (p && p.grp && p.grp !== ctx.group()) { ctx.enterGroup(p.grp); return; }
         if (p && p.face) { const F = g.face(M(), p.face); ctx.setSel({ f: [F.id], e: [], k: [...g.faceEdgeKeys(F)] }); }
         return;

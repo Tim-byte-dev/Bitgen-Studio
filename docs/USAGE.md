@@ -11398,6 +11398,26 @@ A 🧊 solid in the 📏 Sketcher is drawn with triangles, but you now work with
   **⤳ Sweep**.
 - An **imported mesh**: dragging one of its flat faces moves that face's corners (its sides stretch).
 
+### ➤ Pick a solid's faces, edges and corners with Select; ▭ window and crossing boxes (3.197.0)
+
+**➤ Select** now picks the parts of a 🧊 solid straight away - no ◇ Pick step first:
+
+- **The pointer** over a solid lights up what a click would pick: a **corner** (within about 10 px), else an **edge** (about
+  7 px), else the **face** under it.
+- **Click** picks it; the solid's panel shows what you can do with it - a face: ⇧ Push/Pull, ⧈ Offset, ⊙ Hole, ⇋ Mirror,
+  ✏ Draw on it, ⤳ Sweep; edges: ◜ Fillet picked, ◺ Chamfer picked; corners: ✥ Move. **Shift / Ctrl+click** picks more of the
+  same kind (another kind starts again). A picked flat face can be **dragged** at once to Push/Pull it.
+- **Double-click** a solid = the **whole solid** (✥ Move / ⟳ Rotate / ⤡ Scale it as one). **Alt+double-click** still edits its
+  triangles. **Esc** clears what is picked.
+
+**▭ Boxes:** with ➤ Select, press on empty space and drag:
+
+- **left → right** = a **window** (solid outline): only what lies **wholly inside** is picked;
+- **right → left** = a **crossing** (dashed outline): **anything it touches** is picked.
+
+A group or a solid counts as one thing; inside a group (double-clicked) its own faces and lines. **Shift** = in / out,
+**Ctrl** = add, **Ctrl+Shift** = take out. Hidden things are never picked.
+
 ### Qwen4 35B-A3B with MTP in the LLM folder (3.181.0)
 
 **Settings ▸ Add-ons ▸ LLM** has three Qwen4 35B-A3B downloads (unsloth's GGUFs - a mixture-of-experts model, 3B active, so it

@@ -88,7 +88,7 @@
 
   /* ================================ picking in the view (the browser) ================================ */
   const P = () => root.H3PushPull, ST = () => (P() ? P().state : null), S = () => root.PPSolid;
-  const PB = { on: false, kind: "edge", sid: null, picks: [], hover: null, group: null, raf: 0, waiting: false, then: null };   // 3.176.0: then "draw" = the first face clicked starts ✏
+  const PB = { on: false, kind: "edge", sid: null, picks: [], hover: null, group: null, raf: 0, waiting: false, then: null, auto: false };   // 3.197.0: auto = picked by ➤ Select (no ◇ mode)   // 3.176.0: then "draw" = the first face clicked starts ✏
   const el = (tag, cls, txt) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const say = (t) => { if (P() && P().msg) P().msg(t); };
   const KIND = { face: "▢ Faces", edge: "╱ Edges", vertex: "• Corners" };
@@ -111,42 +111,42 @@
     say("◇ " + KIND[kind] + ": click one on the solid - Shift / Ctrl+click adds more, Esc ends");
     draw(); if (S()) S().paint();
   }
-  function stop() { PB.on = false; PB.picks = []; PB.hover = null; PB.then = null; draw(); if (S()) S().paint(); }
+  function stop() { PB.on = false; PB.auto = false; PB.picks = []; PB.hover = null; PB.then = null; draw(); if (S()) S().paint(); }
 
-  /** what is under the pointer (a page event) -> {kind, g, ref, pts | tris} | null */
-  function under(ev) {
-    const st = ST(), V = st && st.V, so = solid(); if (!V || !so) return null;
+  /** what is under the pointer (a page event) -> {kind, g, ref, pts | tris} | null - kind0 "any" (3.197.0, ➤ Select): a corner
+      within 10 px, else an edge within 7 px, else the face */
+  function under(ev, so0, kind0) {
+    const st = ST(), V = st && st.V, so = so0 || solid(), kind = kind0 || PB.kind; if (!V || !so) return null;
     const m = meshOf(so); if (!m) return null;
     const r = V.ray(ev), L = localRay(so.fr, r.o, r.d), toW = (q) => S().toWorld(so.fr, q);
     let face = null;
     for (const h of hitMesh(m, L.o, L.d)) { const w = toW([L.o[0] + L.d[0] * h.t, L.o[1] + L.d[1] * h.t, L.o[2] + L.d[2] * h.t]); if (V.kept(w)) { face = { t: h.t, tri: h.tri }; break; } }
-    if (PB.kind === "face") {
-      if (!face) return null;
-      const g = faceOfTri(m, face.tri); return g ? { kind: "face", g: g[2], ref: faceRef(m, face.tri), gr: [g[0], g[1]], hit: hitAt(m, face.tri, L.o, L.d, face.t) } : null;   // 3.176.0: + the exact hit (✏)
-    }
+    const faceHit = () => { if (!face) return null; const g = faceOfTri(m, face.tri); return g ? { kind: "face", sid: so.id, g: g[2], ref: faceRef(m, face.tri), gr: [g[0], g[1]], hit: hitAt(m, face.tri, L.o, L.d, face.t) } : null; };   // 3.176.0: + the exact hit (✏)
+    if (kind === "face") return faceHit();
     const rect = V.canvas.getBoundingClientRect(), mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
     const frontT = face ? face.t : Infinity, slack = 0.002;           // t runs in metres (the world's ray): 2 mm of slack
     const tAlong = (q) => dot(sub(q, L.o), L.d) / dot(L.d, L.d);
     let best = null;
+    const corners = kind === "vertex" || kind === "any", lines = kind === "edge" || kind === "any";
     for (const e of edgePolys(m)) {
-      if (PB.kind === "vertex") {
+      if (corners) {
         for (const q of [e.pts[0], e.pts[e.pts.length - 1]]) {
           const w = toW(q), sp = V.screen(w); if (sp[2] > 1 || !V.kept(w)) continue;
-          const dd = Math.hypot(sp[0] - mx, sp[1] - my); if (dd < 10 && tAlong(q) <= frontT + slack && (!best || dd < best.d)) best = { d: dd, kind: "vertex", g: e.id + ":" + q.join(), ref: { p: r4(q) }, pts: [q] };
+          const dd = Math.hypot(sp[0] - mx, sp[1] - my); if (dd < 10 && tAlong(q) <= frontT + slack && (!best || dd < best.d)) best = { d: dd, kind: "vertex", sid: so.id, g: e.id + ":" + q.join(), ref: { p: r4(q) }, pts: [q] };
         }
-        continue;
       }
+      if (!lines || (best && best.kind === "vertex")) continue;
       for (let k = 0; k + 1 < e.pts.length; k += 2) {
         const a = e.pts[k], b = e.pts[k + 1], A = V.screen(toW(a)), B = V.screen(toW(b)); if (A[2] > 1 || B[2] > 1) continue;
         const ab = [B[0] - A[0], B[1] - A[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1e-12, t = Math.max(0, Math.min(1, ((mx - A[0]) * ab[0] + (my - A[1]) * ab[1]) / L2));
         const dd = Math.hypot(A[0] + ab[0] * t - mx, A[1] + ab[1] * t - my); if (dd >= 7 || (best && dd >= best.d)) continue;
         const q = segToRay(a, b, L.o, L.d); if (!V.kept(toW(q)) || tAlong(q) > frontT + slack) continue;   // the 3D point (perspective: not the screen's t)
-        best = { d: dd, kind: "edge", g: e.id, ref: edgeRef(e.pts), pts: e.pts };
+        best = { d: dd, kind: "edge", sid: so.id, g: e.id, ref: edgeRef(e.pts), pts: e.pts };
       }
     }
-    return best;
+    return best || (kind === "any" ? faceHit() : null);
   }
-  const same = (a, b) => a && b && a.kind === b.kind && String(a.g) === String(b.g);
+  const same = (a, b) => a && b && a.kind === b.kind && String(a.g) === String(b.g) && (a.sid == null || b.sid == null || a.sid === b.sid);
   function click(ev) {
     const h = under(ev), add = ev.shiftKey || ev.ctrlKey || ev.metaKey;
     if (PB.then === "draw" && h && h.kind === "face" && h.hit && root.PPSurf) { const so = solid(); stop(); root.PPSurf.start(so, h.hit); return; }   // 3.176.0: ✏ Draw on it - where clicked
@@ -160,11 +160,13 @@
   function draw() {
     const st = ST(), V = st && st.V; if (!V) return;
     if (PB.group) { PB.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); V.scene.remove(PB.group); PB.group = null; }
-    const so = solid(), m = so && PB.on ? S().meshCached(so) : null;
-    if (m) {
+    const so = solid(), m = so && (PB.on || PB.auto) ? S().meshCached(so) : null;
+    const hso = PB.hover ? (PB.hover.sid != null && st.M ? S().solidOf(st.M, PB.hover.sid) : so) : null, hm = hso ? S().meshCached(hso) : null;   // 3.197.0: the hover of ➤ Select - any solid
+    if (m || hm) {
       const T = V.T, g = new T.Group(); g.name = "pp-brep"; PB.group = g;
-      const toW = (q) => S().toWorld(so.fr, q), clip = V.clip || null;
-      const put = (x, col, hover) => {
+      const clip = V.clip || null;
+      const put = (x, col, hover, so = PB.hover === x && hso ? hso : solid(), m = so === hso && hm ? hm : S().meshCached(so)) => {
+        if (!so || !m) return; const toW = (q) => S().toWorld(so.fr, q);
         if (x.kind === "face") {
           const g0 = (m.faceGroups || []).find((f) => String(f[2]) === String(x.g)); if (!g0) return;
           const pos = []; for (let i = g0[0]; i < g0[0] + g0[1]; i += 3) [0, 1, 2].forEach((k) => pos.push(...toW(vtx(m, m.triangles[i + k]))));
@@ -183,8 +185,8 @@
           g.add(new T.Points(geo, new T.PointsMaterial({ color: col, size: hover ? 10 : 12, sizeAttenuation: false, depthTest: false, clippingPlanes: clip })));
         }
       };
-      PB.picks.forEach((x) => put(x, 0x2680eb, false));
-      if (PB.hover && !PB.picks.some((x) => same(x, PB.hover))) put(PB.hover, new T.Color(V.theme && V.theme.accent ? V.theme.accent : "#f59e2c").getHex(), true);
+      if (m) PB.picks.forEach((x) => put(x, 0x2680eb, false, so, m));
+      if (PB.hover && hm && !PB.picks.some((x) => same(x, PB.hover))) put(PB.hover, new T.Color(V.theme && V.theme.accent ? V.theme.accent : "#f59e2c").getHex(), true, hso, hm);
       V.scene.add(g);
     }
     V.draw();
@@ -193,7 +195,7 @@
   /* ---------------- the ◇ row in the solid's panel (ppsolid paint) */
   function panel(b, so) {
     css();
-    if (PB.on && PB.sid !== so.id) { PB.on = false; PB.picks = []; PB.hover = null; draw(); }
+    if ((PB.on || PB.auto) && PB.sid !== so.id) { PB.on = false; PB.auto = false; PB.picks = []; PB.hover = null; draw(); }
     const r = el("div", "sb"); r.appendChild(el("span", "", "◇ Pick:"));
     Object.keys(KIND).forEach((k) => {
       const x = el("button", "ghost" + (PB.on && PB.kind === k ? " on" : ""), KIND[k]); x.type = "button"; x.dataset.pick = k;
@@ -201,7 +203,7 @@
       x.onclick = () => (PB.on && PB.kind === k ? stop() : start(so.id, k)); r.appendChild(x);
     });
     b.appendChild(r);
-    if (!PB.on) return;
+    if (!PB.on && !(PB.auto && PB.picks.length)) return;
     const n = PB.picks.length, span = S().spanOf ? S().spanOf(so) : 100, nice = S().nice || ((x) => x), act = el("div", "sb");
     act.appendChild(el("span", "", n ? n + " picked" : (PB.waiting ? "⏳ reading the solid…" : "click on the solid")));
     const go = (txt, title, fn, dis) => { const x = el("button", "ghost", txt); x.type = "button"; x.title = title; x.disabled = !!dis; x.onclick = () => { const p = PB.picks.slice(); stop(); fn(p); }; act.appendChild(x); };
@@ -235,7 +237,29 @@
     if (PB.raf) return; const e = { clientX: ev.clientX, clientY: ev.clientY };
     PB.raf = root.requestAnimationFrame(() => { PB.raf = 0; const h = under(e); if (!same(h, PB.hover) || (!h) !== (!PB.hover)) { PB.hover = h; draw(); } });
   }, true);
-  root.addEventListener("keydown", (ev) => { if (PB.on && ev.key === "Escape") { ev.preventDefault(); ev.stopImmediatePropagation(); stop(); } }, true);
+  root.addEventListener("keydown", (ev) => { if (PB.on && ev.key === "Escape") { ev.preventDefault(); ev.stopImmediatePropagation(); stop(); } else if (PB.auto && ev.key === "Escape") clearAuto(); }, true);   // 3.197.0: Select's picks cleared, Esc goes on (Orbit)
 
-  root.PPBrep = Object.assign({}, pure, { state: PB, start, stop, panel, under, click, draw });
+  /* ---------------- 3.197.0: ➤ Select picks a solid's face / edge / corner straight away (Tim: "selection is awkward" - no ◇ mode first) */
+  /** what a click on this solid would pick: a corner (10 px), an edge (7 px), else the face | null (its mesh not read yet) */
+  function at(ev, so) { const m = so ? meshOf(so) : null; return m ? under(ev, so, "any") : null; }
+  /** a pick made by ➤ Select: add = Shift / Ctrl (toggle; another kind starts again) */
+  function pickAuto(so, h, add) {
+    if (PB.on) { PB.on = false; PB.then = null; }
+    if (!PB.auto || PB.sid !== so.id || !add || (PB.picks[0] && PB.picks[0].kind !== h.kind)) PB.picks = [];
+    PB.auto = true; PB.sid = so.id; PB.kind = h.kind;
+    const i = PB.picks.findIndex((x) => same(x, h)); if (i >= 0 && add) PB.picks.splice(i, 1); else if (i < 0) PB.picks.push(h);
+    if (!PB.picks.length) PB.auto = false;
+    draw(); if (S()) S().paint();
+  }
+  function clearAuto() { if (!PB.auto && !PB.hover) return; if (PB.auto) { PB.auto = false; PB.picks = []; } PB.hover = null; draw(); }
+  /** the pointer over a solid with ➤ Select: light up what a click picks (null = over nothing - the light goes) */
+  function hoverAt(ev, so) {
+    if (PB.on) return PB.hover;
+    const h = so ? at(ev, so) : null;
+    if (!same(h, PB.hover) || (!h) !== (!PB.hover)) { PB.hover = h; draw(); }
+    return h;
+  }
+  const picked = () => (PB.auto || PB.on ? PB.picks.slice() : []);
+
+  root.PPBrep = Object.assign({}, pure, { state: PB, start, stop, panel, under, click, draw, at, pickAuto, clearAuto, hoverAt, picked });
 })(typeof window !== "undefined" ? window : globalThis);

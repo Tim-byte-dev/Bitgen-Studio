@@ -43,6 +43,7 @@
     "ppsurf.js",
     "ppprim.js",
     "ppsolface.js",
+    "ppboxsel.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",

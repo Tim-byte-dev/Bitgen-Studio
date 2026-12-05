@@ -652,7 +652,7 @@
     b.appendChild(bb);
     if (U.busy) b.appendChild(el("div", "sw", "⏳ building…"));
     if (U.err) b.appendChild(el("div", "se", "⚠ " + U.err));
-    b.appendChild(el("div", "sw", "A solid is rebuilt from these features - Move / Rotate / Scale it like a group. Double-click edits its triangles (they come back on a rebuild)."));
+    b.appendChild(el("div", "sw", "A solid is rebuilt from these features. ➤ Click a face, edge or corner of it to pick that (Shift / Ctrl+click: more); double-click = the whole solid - Move / Rotate / Scale it like a group; Alt+double-click edits its triangles (they come back on a rebuild)."));
   }
   function paintSess(b, s, st) {
     b.style.display = "block";

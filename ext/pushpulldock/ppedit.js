@@ -59,6 +59,23 @@
 
     /* ---- the pointer (Select) */
     function down(ev) {
+      // 3.197.0 (Tim: "selection is awkward" - faces / edges need ◇ Pick first): a click on a solid picks the face, edge or corner
+      // under the pointer (a corner within 10 px, an edge within 7 px, else the face); Shift / Ctrl+click: more; a flat face picked
+      // and dragged = its Push/Pull (3.196.0); double-click = the whole solid
+      const p0 = V.pick(ev, { group: ctx.group() }), BR = root.PPBrep, SO = root.PPSolid;
+      const so = BR && SO && !ev.altKey && p0 && p0.grp && p0.grp !== ctx.group() ? SO.solidByGroup(M(), p0.grp) : null, bh = so ? BR.at(ev, so) : null;
+      if (bh) {
+        const more = ev.shiftKey || ev.ctrlKey || ev.metaKey;
+        ctx.setSel({ f: M().f.filter((x) => x.grp === p0.grp).map((x) => x.id), e: M().e.filter((x) => x.grp === p0.grp).map((x) => x.id), k: [], p: [] });   // the solid's panel
+        BR.pickAuto(so, bh, more);
+        const n = BR.picked().length, what = { face: "face", edge: "edge", vertex: "corner" }[bh.kind];
+        if (bh.kind === "face" && p0.n && root.PPSketchPlane) root.PPSketchPlane.set(p0.n, p0.point, (SO.faceLabel && SO.faceLabel(M(), p0.face)) || "a face of " + so.name);
+        const SF = root.PPSolFace, h = bh.kind === "face" && !more && SF ? SF.begin(p0) : null;
+        if (h && !h.curved) begin(ev, "solidface", { h, grp: p0.grp, pick: true });
+        ctx.status("◇ " + n + " " + what + (n > 1 ? "s" : "") + " of " + so.name + " picked" + (h && !h.curved ? " - drag it to push / pull it" : h && h.curved ? " - a curved face: ⧈ Offset / ⤳ Sweep in its panel" : "") + " · the actions in its panel · Shift+click: more · double-click: the whole solid");
+        return true;
+      }
+      if (BR) BR.clearAuto();
       const vi = vertexAt(ev), add = ev.shiftKey;
       if (vi != null) {
         const s = add ? sel() : { f: [], e: [], k: [], p: [] };
@@ -184,6 +201,7 @@
       if (d.mode === "extrude") { const r = finishExtrude(d.before, d.fid, d.d || 0, 0); if (d.grp) ctx.setSel({ f: M().f.filter((x) => x.grp === d.grp).map((x) => x.id), e: M().e.filter((x) => x.grp === d.grp).map((x) => x.id), k: [], p: [] }); return r; }   // 2.667.0: a group stays picked
       if (d.mode === "solidface") {                                              // 3.196.0: one step - a solid's Push/Pull feature, an import's face moved
         const keep = d.sel, grp = d.grp;
+        if (d.pick && root.PPBrep) root.PPBrep.clearAuto();                       // 3.197.0: the face picked by the press is gone once pushed (the solid stays picked)
         root.PPSolFace.commit(d.h, d.h.d || 0, d.before, ctx.restore).then((ok) => { if (ok && !d.h.so) ctx.setSel(grp ? { f: M().f.filter((x) => x.grp === grp).map((x) => x.id), e: [], k: [], p: [] } : keep); });
         return true;
       }
