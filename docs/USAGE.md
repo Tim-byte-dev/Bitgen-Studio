@@ -326,8 +326,11 @@ appears beside it. Press it (it shows **🌐 360 ✓**, and stays on until you p
 - **360 metadata** is written into the file, so a 360 player or headset opens it as 360. bitGen's player shows it with
   its 360 button.
 
-**The LoRA:** *360 degree panoramic shot (LTX 2.3)* by Ragamuffin20 on Civitai (civitai.com/models/2327337), saved as
-`LTX2.3_360vr.safetensors` in ComfyUI's `models/loras`. Without it the job stops and says where to get it. Its page
+**The LoRA:** *360 degree panoramic shot (LTX 2.3)* by Ragamuffin20 on Civitai (civitai.com/models/2327337).
+**Settings ▸ Add-ons ▸ 🌐 360 video LoRA (LTX 2.3) ▸ ⤓ Install** (3.188.1) downloads its newest version straight into
+ComfyUI's loras folder (the folder you set for LoRAs, if you set one) as `LTX2.3_360vr.safetensors` - nothing to move or
+rename. If Civitai asks you to sign in, put your Civitai API key in Settings ▸ General ▸ Civitai and press Install again.
+🗑 Remove deletes it. Without it a 360 render stops and points you to the add-on. Its page
 states **no licence** - treat it as personal use until its maker says more. Its maker found 0.6 - 1 works; bitGen uses
 0.6, like the example it comes from.
 

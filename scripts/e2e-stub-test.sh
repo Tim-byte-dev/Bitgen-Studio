@@ -15019,6 +15019,8 @@ python3 scripts/test-ltx360.py > /tmp/t3188py.log 2>&1 && ok "3.188.0 units: the
 node scripts/test-3188.js > /tmp/t3188.log 2>&1 && ok "3.188.0 units: lib/ltx360 (2:1, the trigger, the LoRA, refusals), the route, the wiring" || { bad "3.188.0 units"; grep -a "^FAIL" -A1 /tmp/t3188.log | head -8; }
 H3_URL=http://127.0.0.1:8311/ node scripts/test-ui3188-ui.js > /tmp/ui3188.log 2>&1 && ok "3.188.0 browser test: the prompt docker's 🌐 360 switch (LTX 2.3 only, remembered, pano360=1 sent)" || { bad "3.188.0 browser test"; grep -a "^FAIL" -A1 /tmp/ui3188.log | head -8; }
 
+node scripts/test-31881.js > /tmp/t31881.log 2>&1 && ok "3.188.1 units: the 360 LoRA add-on (Civitai's newest version, downloaded AS LTX2.3_360vr.safetensors, remove, find)" || { bad "3.188.1 units"; grep -a "^FAIL" -A1 /tmp/t31881.log | head -8; }
+
 say "======================="
 say "RESULT: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]

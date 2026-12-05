@@ -187,8 +187,9 @@ def camera_loras(base, params, style):
             names += SG.combo_list(spec.get("lora_name")) or []
         hit = pano_lora_pick(names, pl.get("path"), pl.get("re"))
         if not hit:
-            fail(f"🌐 360 needs the 360 LoRA in ComfyUI's loras: download {pl.get('path')} from {pl.get('page')} "
-                 "into ComfyUI/models/loras (its page states no licence - personal use), then render again")
+            fail(f"🌐 360 needs the 360 LoRA in ComfyUI's loras: Settings ▸ Add-ons ▸ 🌐 360 video LoRA (LTX 2.3) ▸ ⤓ Install "
+                 f"downloads it there for you (or put {pl.get('path')} from {pl.get('page')} into ComfyUI/models/loras) - "
+                 "its page states no licence: personal use. Then render again")
         style_loras.append({"path": hit, "weight": float(pl.get("weight") or 0.6)})
         say(f"[360] the 360 LoRA {hit} @ {float(pl.get('weight') or 0.6):g}")
     return style_loras
