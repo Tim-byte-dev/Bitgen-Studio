@@ -69,7 +69,7 @@ check("/firstframe/select, ✕ one candidate, ?f= only this segment's", R.includ
 check("▶ Swap with ✎×N>1 makes N and does NOT render on its own (pick first)", R.includes("const n = Math.max(1, Math.min(RS.FF_MAX_COUNT, Math.round(+b.ff_count || 1)));")
   && R.includes("...(n === 1 && RS.settingsSafe(st.settings).auto_render ?"));
 check("2.349.0 ⇄ Swap: a segment with no picked first frame gets one made, one WITH a picked frame renders from it",
-  R.includes("for (const g of todo.filter((x) => !ffReady(x))) {") && R.includes('const image = path.join(dir, (viggle ? "viggle_first" : "ripple_first") + path.extname(g.ff.file).toLowerCase());'));
+  R.includes("for (const g of todo.filter((x) => !ffReady(x))) {") && R.includes('const image = path.join(dir, "ripple_first" + path.extname(g.ff.file).toLowerCase());'));   // 3.186.0: no Viggle
 check("a picked candidate renders even while more are being made", R.includes('(seg.ff.status === "done" || seg.ff.status === "running") && fs.existsSync(ffPath(seg))'));
 
 // ---- 3. the dialog (jsdom)
@@ -85,7 +85,7 @@ check("a picked candidate renders even while more are being made", R.includes('(
   w.HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };
   const cands = [{ file: "_ripple_ff_g1.png", label: "✎ Qwen 2.1", at: 1 }, { file: "_ripple_ff_g1_2.png", label: "✎ Qwen 2.1", at: 2 }, { file: "_ripple_ff_g1_3.png", label: "⤒ mine.png", at: 3 }];
   let STATE = { video: "movie.mp4", picture: "p.png", text: "", max: 2, ceiling: 362, max_seconds: 15, best_seconds: 5, picture_url: "",
-    engine: "viggle", engines: [], quality: "full",
+    engine: "ripple", engines: [], quality: "full",
     segments: [{ id: "g1", start: 0, dur: 2, frames: 48, ff: { file: "_ripple_ff_g1_3.png", status: "done", label: "⤒ mine.png", at: 3, cands, jobs: [] } }],
     results: [], settings: {}, video_info: { width: 1920, height: 1080 }, render_size: { width: 864, height: 480, auto: true }, loras: [] };
   const calls = [];
@@ -161,7 +161,7 @@ check("a picked candidate renders even while more are being made", R.includes('(
   };
   q("swFFN").value = "1";
   // repaint from the new state (a set round-trip)
-  q("swEng").value = "viggle"; q("swEng").dispatchEvent(new w.Event("change"));
+  q("swEng").value = "ripple"; q("swEng").dispatchEvent(new w.Event("change"));
   await new Promise((res) => setTimeout(res, 40));
   let cards = Array.from(dlg.querySelectorAll(".swFFCard"));
   check("a card for each segment WITH first frames only - g3 (none) has no empty placeholder", cards.map((c) => c.dataset.seg).join() === "g1,g2"

@@ -142,7 +142,7 @@ const src = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
     st.engine === "openjutsu" && st.oj.mode === "advanced" && st.oj.roles[0] === "a" && st.results[0].oj === "color" && st.results[1].oj === undefined
     && SS.resultName("v.mp4", 2, 1, 4, false, "", "color") === "v_swap_02_1.00-5.00s_color.mp4" && SS.resultName("v.mp4", 2, 1, 4, false, "") === "v_swap_02_1.00-5.00s.mp4"
     && SS.blank().oj.mode === "simple", st.results);
-  check("engines: OpenJutsu listed, not a first-frame engine", RS.engineOf("openjutsu") === "openjutsu" && RS.ENGINES.some((e) => e.id === "openjutsu") && !RS.usesFirstFrame("openjutsu") && !RS.isViggle("openjutsu"));
+  check("engines: OpenJutsu listed, not a first-frame engine", RS.engineOf("openjutsu") === "openjutsu" && RS.ENGINES.some((e) => e.id === "openjutsu") && !RS.usesFirstFrame("openjutsu"));
   const AR = SS.addResult(SS.blank(), { seg: "s", start: 0, dur: 5, frames: 120, seed: 1, job: "j", engine: "openjutsu", oj: "mask" });
   check("addResult keeps the take's kind", AR.result.oj === "mask" && AR.result.engine === "openjutsu");
 

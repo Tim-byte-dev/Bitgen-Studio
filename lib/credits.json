@@ -27,7 +27,7 @@
           "name": "comfy-kitchen",
           "by": "Comfy Org",
           "url": "https://github.com/Comfy-Org",
-          "what": "the int8 ConvRot weight layout, re-implemented in the native engine (Apache-2.0)"
+          "what": "the kernels behind ComfyUI's accelerated attention - Settings ▸ ComfyUI installs it (Apache-2.0)"
         },
         {
           "name": "llama.cpp",
@@ -45,7 +45,7 @@
           "name": "Hugging Face diffusers",
           "by": "Hugging Face",
           "url": "https://github.com/huggingface/diffusers",
-          "what": "the MiniMax H3 weight conversion and modular pipeline the native engine follows (Apache-2.0)"
+          "what": "the pipelines the HunyuanWorld and LoRA training add-ons run on (Apache-2.0)"
         },
         {
           "name": "Hugging Face Hub",
@@ -68,12 +68,6 @@
           "by": "MiniMax",
           "url": "https://huggingface.co/Comfy-Org/MiniMax-H3",
           "what": "the main video model - text, references, first / last frame, native audio"
-        },
-        {
-          "name": "Viggle-Animate",
-          "by": "Viggle AI",
-          "url": "https://huggingface.co/Viggle/Viggle-Animate",
-          "what": "character animation; its inference code (Apache-2.0) guided the native engine"
         },
         {
           "name": "LTX-Video",
@@ -249,7 +243,7 @@
         },
         {
           "name": "YuE",
-          "what": "song generation (YuE2), as its own engine and in ComfyUI"
+          "what": "song generation (YuE2 in ComfyUI)"
         },
         {
           "name": "Demucs",

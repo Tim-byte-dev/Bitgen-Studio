@@ -97,7 +97,6 @@ const rd = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
       "model catalog: ⟳ Download again + status": /⟳ Download again/.test(rd("static", "modelsdlg.js")) && /force: again_\(ids\) > 0/.test(rd("static", "modelsdlg.js")) && /"Downloading " \+ Math\.min/.test(rd("static", "modelsdlg.js")),
       "LoRA trainer": /window\.H3Install\.job\(b, id, \{ doing: "Installing " \+ eng/.test(rd("static", "loratrain.js")),
       "Civitai ⤓ buttons": /function paintDlButtons\(\)/.test(rd("static", "modelmgr.js")),
-      "Viggle (native)": /cur\.vnTimer = setTimeout\(vnState, 2000\)/.test(rd("static", "swapdlg.js")),
       "package upgrade": /⏳ starting the upgrade…/.test(rd("static", "hwpanel.js")),
       // 2.966.0: the Stems tab is gone - demucs installs through the Download / Cancel box (static/needinstall.js "demucs")
       "demucs (the Download / Cancel box)": /demucs: \{ name: "Song separation \(demucs\)"/.test(rd("static", "needinstall.js")),

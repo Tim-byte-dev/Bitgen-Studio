@@ -30,7 +30,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const OPEN_MS = 4000, CLOSED_MS = 20000;
-  const S = { me: null, profile: null, editProfile: false, admin: false, since: 0, at: null, msgs: new Map(), friends: [], incoming: [], outgoing: [], view: "help", dms: [], unread: {}, timer: 0, rules: "", busy: false, joined: false, url: "" };
+  const S = { me: null, profile: null, editProfile: false, admin: false, testers: null, since: 0, at: null, msgs: new Map(), friends: [], incoming: [], outgoing: [], view: "help", dms: [], unread: {}, timer: 0, rules: "", busy: false, joined: false, url: "" };
   function el(tag, attrs, kids) {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs || {})) { if (v == null || v === false) continue; if (k === "text") e.textContent = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (k === "class") e.className = v; else e.setAttribute(k, v === true ? "" : v); }
@@ -256,7 +256,29 @@
     const q = $("cmFind"); if (q) { q.value = h; find(); }
     say(rel(h) === "friend" ? "already your friend" : "");
   }
-  function row(u, btns) { return el("div", { class: "cmrow", "data-handle": u.handle }, [el("span", { class: "cmdot" + (u.online ? " on" : ""), title: u.online ? "online" : "away" }), el("span", { class: "nm", "data-noi18n": true, title: "@" + u.handle, text: (u.display || u.handle) + "  @" + u.handle }), ...btns]); }
+  function row(u, btns) { return el("div", { class: "cmrow", "data-handle": u.handle }, [el("span", { class: "cmdot" + (u.online ? " on" : ""), title: u.online ? "online" : "away" }), el("span", { class: "nm", "data-noi18n": true, title: "@" + u.handle, text: (u.display || u.handle) + "  @" + u.handle }), ...btns, testerBtn(u)]); }
+  /* 3.186.0 (Tim: "add a button next to user caller tester"): an admin sees 🧪 Tester after every person (Find, friends,
+     requests) - one click makes them a tester (no request needed), again takes it away. Admins are testers already. */
+  async function loadTesters() {
+    if (!S.admin) { S.testers = null; return; }
+    const j = await call("admin_testers");
+    S.testers = j && j.ok ? { on: new Set((j.testers || []).map((t) => t.handle)), admins: new Set(j.admins || []) } : null;
+  }
+  function testerBtn(u) {
+    if (!S.admin || !S.testers || !u || !u.handle) return null;
+    if (S.testers.admins.has(u.handle)) return el("span", { class: "hint", "data-testerbtn": u.handle, title: "An admin is a tester already", text: "🧪 admin" });
+    const on = S.testers.on.has(u.handle);
+    const tb = btn(on ? "🧪 Tester ✓" : "🧪 Tester", on ? "A tester - click: not a tester any more" : "Make them a tester: they get every new version first and say whether it works", async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      const x = await call("admin_tester", { handle: u.handle, tester: !on });
+      if (!x.ok) { b.disabled = false; return say(x.error, true); }
+      if (x.tester) S.testers.on.add(u.handle); else S.testers.on.delete(u.handle);
+      say("@" + u.handle + (x.tester ? " is a tester" : " is not a tester"));
+      const nb = testerBtn(u); if (nb && b.parentNode) b.replaceWith(nb);
+    }, on ? "" : "ghost");
+    tb.setAttribute("data-testerbtn", u.handle);
+    return tb;
+  }
   const btn = (text, title, fn, cls) => el("button", { type: "button", class: cls || "ghost", title, text, onclick: fn });
   function relBtns(u) {
     const r = u.relation || rel(u.handle);
@@ -339,7 +361,7 @@
       pad.append(el("div", { class: "cmsec", text: "Testers and releases (admin)" }), tb);
       const paintTesters = () => call("admin_testers").then((j) => {
         tb.textContent = ""; if (!j || !j.ok) { tb.appendChild(el("div", { class: "hint", text: (j && j.error) || "the server does not know testers yet - put its 3.185.0 files on the website" })); return; }
-        const set = async (handle, on) => { const x = await call("admin_tester", { handle, tester: on }); say(x.ok ? (on ? "@" + handle + " is a tester" : "@" + handle + " is not a tester") : x.error, !x.ok); paintTesters(); };
+        const set = async (handle, on) => { const x = await call("admin_tester", { handle, tester: on }); if (x.ok && S.testers) { if (x.tester) S.testers.on.add(handle); else S.testers.on.delete(handle); } say(x.ok ? (on ? "@" + handle + " is a tester" : "@" + handle + " is not a tester") : x.error, !x.ok); paintTesters(); };
         const rel = async (version, state) => { const x = await call("admin_release", { version, state }); say(x.ok ? version + ": " + state + (x.verified ? " - verified now: " + x.verified.version : "") : x.error, !x.ok); paintTesters(); };
         tb.appendChild(el("div", { class: "hint", "data-verified": j.verified ? j.verified.version : "", text: j.verified ? "Everyone gets: " + j.verified.version + " (the newest verified)" : "Nothing verified yet - everyone stays on what they have" }));
         for (const a of j.asked || []) tb.appendChild(el("div", { class: "cmm", "data-asked": a.handle }, [el("span", { "data-noi18n": true, text: "@" + a.handle + " (" + a.display + ") asks to be a tester " }),
@@ -407,7 +429,7 @@
       const me = await call("me");
       if (me.ok) { S.me = me.user; S.admin = !!me.admin; S.tester = !!me.tester; S.testerAsked = !!me.tester_asked; S.profile = me.profile || { verified: true }; } else S.joined = false;   // 3.185.0: tester
     }
-    if (S.joined && confirmed()) { await loadFriends(); const h = await call("history", { room: "help", limit: 80 }); if (h.ok) for (const m of h.messages || []) { S.msgs.set(m.id, m); S.since = Math.max(S.since, m.id); } }
+    if (S.joined && confirmed()) { await loadTesters(); await loadFriends(); const h = await call("history", { room: "help", limit: 80 }); if (h.ok) for (const m of h.messages || []) { S.msgs.set(m.id, m); S.since = Math.max(S.since, m.id); } }
     if (fresh) S.view = "help";
     render(); poll();
   }

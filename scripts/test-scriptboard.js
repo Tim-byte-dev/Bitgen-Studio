@@ -118,7 +118,7 @@ const SC = require(path.join(ROOT, "lib", "sceneCount"));
   check("the dock: the pickers offer ONLY Native audio (ref2va / fl2va), H3_Video_Ref and (2.338.0) LTX 2.5 - no Character chain; a chain board moves to the native flow once; the Scenes field",
     !DH.includes('<option value="">Character chain</option>') && (DH.match(/<option value="MMH3_NativeAudio_MV">Native audio · ref2va \/ fl2va<\/option>/g) || []).length === 2
     && VC.includes('var VD_FLOWS = [["MMH3_NativeAudio_MV", "Native audio · ref2va / fl2va"], ["H3_Video_Ref", "H3_Video_Ref"],')
-    && VC.includes('["LTX25", "LTX 2.5 · text / first-last / lipsync"],') && VC.includes('["H3_Viggle", "H3_Viggle · motion video performed (ref2va / fl2va)"]];')      // 2.338.0 + 2.352.0
+    && VC.includes('["LTX25", "LTX 2.5 · text / first-last / lipsync"]];') && !VC.includes('"H3_Viggle"')      // 2.338.0 (3.186.0: H3_Viggle removed)
     && VC.includes('if (VD_FLOW_IDS.indexOf(scState.style || "") < 0 && !scFlowMoved) {')
     && DH.includes('<input type="number" id="scCount" min="1" max="40"')
     && VC.includes('scPost("/api/scenes/count", { n: scState.scene_count || null })'));

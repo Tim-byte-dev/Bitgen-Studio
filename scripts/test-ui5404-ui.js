@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /* bitGen Studio — 2.540.4 in a REAL browser: Settings ▸ Add-ons.
- * The tab is there (after Extensions); YuE2 music + Viggle (native) as cards (for / needs / size / state); ⤓ Install
- * YuE2 asks first (the size), then the job's log streams into the tab - on this test machine (no NVIDIA GPU) it ends
- * with the honest refusal; the buttons are off while it runs. Against the running app (H3_URL, default :8311). */
+ * The tab is there (after Extensions) with the add-on cards (for / needs / size / state). 3.186.0 (Tim: "lets remove viggle
+ * and viggle native and yue from bitgen"): no YuE2 music card, no Viggle (native) card any more. Against the running app
+ * (H3_URL, default :8311). */
 "use strict";
 const path = require("path");
 const { execSync } = require("child_process");
@@ -22,8 +22,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   p.setDefaultTimeout(30000);
   const ev = (f, a) => p.evaluate(f, a);
-  const dialogs = [];
-  p.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
+  p.on("dialog", (d) => d.dismiss());
   try {
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.H3Addons, null, { timeout: 60000 });
@@ -31,22 +30,13 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const tab = await ev(() => { const t = [...document.querySelectorAll("#settings .stabs button")].map((x) => x.dataset.stab); return { has: t.includes("addons"), afterExt: t.indexOf("addons") === t.indexOf("extensions") + 1 }; });
     check("Settings has an Add-ons tab, right after Extensions", tab.has && tab.afterExt, tab);
     await ev(() => window.H3Addons.open());
-    await p.waitForFunction(() => document.querySelectorAll("#stab-addons .ao").length >= 2, null, { timeout: 60000 });   // the first look scans the ComfyUI folders (Viggle)
+    await p.waitForFunction(() => document.querySelectorAll("#stab-addons .ao").length >= 2, null, { timeout: 60000 });   // the first look scans the ComfyUI folders 
     const cards = await ev(() => [...document.querySelectorAll("#stab-addons .ao")].map((c) => ({ id: c.dataset.addon, txt: c.textContent, btns: [...c.querySelectorAll("button")].map((x) => x.textContent) })));
-    const y = cards.find((c) => c.id === "yue2"), v = cards.find((c) => c.id === "viggle");
-    check("…YuE2 music: for (the Music docker), needs (24 GB VRAM), size, not installed, ⤓ Install", y && /Music docker/.test(y.txt) && /24 GB VRAM/.test(y.txt) && /PyTorch/.test(y.txt) && /not installed/.test(y.txt) && y.btns.join() === "⤓ Install", y);
-    check("…Viggle (native) with its state and ⤓ Install (its own installer)", v && /Viggle/.test(v.txt) && v.btns.includes("⤓ Install"), v);
+    check("3.186.0: no YuE2 music card and no Viggle (native) card", !cards.some((c) => /^(yue2|viggle)$/.test(c.id) || /YuE2 music|Viggle \(native\)/.test(c.txt)), cards.map((c) => c.id));
+    check("…the other cards are there (🤗 Hugging Face downloads first, 🔑 PlatoKeys second), each with a button", cards[0].id === "hf" && cards[1].id === "platokeys" && cards.every((c) => c.btns.length > 0), cards.map((c) => c.id + ":" + c.btns.join("|")));
     check("…the tab is shown (active)", await ev(() => document.getElementById("stab-addons").classList.contains("active")));
-    await p.click('#stab-addons [data-ao="yue2"][data-act="install"]');
-    await p.waitForFunction(() => document.getElementById("aoHead"), null, { timeout: 15000 });
-    check("⤓ Install asks first, with the size and what it needs", dialogs.some((m) => /Install YuE2 music\?/.test(m) && /Size:/.test(m) && /VRAM/.test(m)), dialogs);
-    await p.waitForFunction(() => /✗|✓/.test((document.getElementById("aoHead") || {}).textContent || ""), null, { timeout: 60000 });
-    const job = await ev(() => ({ head: document.getElementById("aoHead").textContent, log: document.getElementById("aoLog").textContent, srv: null }));
-    const api = await (await fetch(URL_ + "api/addons/job")).json();
-    check("…the job runs on the server and its log streams into the tab; on this machine (no NVIDIA GPU) it ends with the honest refusal, nothing installed",
-      api.job && api.job.id === "yue2" && api.job.state === "error" && /NVIDIA GPU/.test(api.job.error) && /✗ yue2/.test(job.head) && /\[failed\].*NVIDIA GPU/.test(job.log), { job, api });
-    const after = await (await fetch(URL_ + "api/addons")).json();
-    check("…GET /api/addons: YuE2 still not installed, the last job kept", after.addons.find((a) => a.id === "yue2").installed === false && after.job && after.job.state === "error", after);
+    const api = await (await fetch(URL_ + "api/addons")).json();
+    check("GET /api/addons: no yue2 / viggle", Array.isArray(api.addons) && !api.addons.some((a) => /yue2|viggle/.test(a.id)), api.addons && api.addons.map((a) => a.id));
     const busy = await (await fetch(URL_ + "api/addons/nothing/install", { method: "POST" })).json();
     check("POST /api/addons/<unknown>/install -> an error", !!busy.error, busy);
     check("no page errors", errs.length === 0, errs);

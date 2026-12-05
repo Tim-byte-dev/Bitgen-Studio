@@ -387,9 +387,7 @@
                   // 2.573.0: FastH3 Omni - the H3_Video_Ref flow on FastVideo's 8-step model (lib/extendVideo.REF_FLOWS)
                   ["FastH3 Omni", "FastH3 Omni · ref2va 8-step"],
                   // 2.338.0: LTX 2.5 - Tim's all-in-one canvas (lib/ltxScenes.js)
-                  ["LTX25", "LTX 2.5 · text / first-last / lipsync"],
-                  // 2.352.0: H3_Viggle - each scene's 🎬 motion video, performed (lib/h3Viggle.js)
-                  ["H3_Viggle", "H3_Viggle · motion video performed (ref2va / fl2va)"]];
+                  ["LTX25", "LTX 2.5 · text / first-last / lipsync"]];   // (3.186.0: H3_Viggle removed - Tim: "viggle gives poor results")
   var VD_FLOW_IDS = VD_FLOWS.map(function (f) { return f[0]; });
   var scFlowMoved = false;
   var scCountFile = 0;                  // 2.323.0: the number in scenes.txt (0 = none)
@@ -844,118 +842,6 @@
       + 'aria-label="Choose the ' + slot + ' frame of scene ' + r.n + '" style="font-size:.66rem">'
       + (cur ? "change" : "choose…") + "</button></span>";
   }
-  /* 2.352.0 (Tim: "can we incorporate viggle into these worklows but make it
-     a new viggle workflow?"): on the H3_Viggle board each scene has a 🎬
-     Motion video - the clip whose movement the character performs (Ref: the
-     first cast sheet, First / Cont / Trans: the frame it starts on) */
-  function scMotionSlot(r) {
-    var m = r.motion;
-    return '<span style="display:inline-flex;gap:3px;align-items:center;flex:none;'
-      + 'border:1px dashed #5a4a70;border-radius:4px;padding:2px 4px" data-scmotion="' + r.n + '">'
-      + '<span class="hint" style="font-size:.66rem">🎬 Motion</span>'
-      + (m
-          ? '<span class="hint" data-scmotionname="' + r.n + '" style="font-size:.66rem;max-width:160px;overflow:hidden;'
-            + 'text-overflow:ellipsis;white-space:nowrap" title="' + esc(m.label || m.file) + '">' + esc(m.label || m.file) + "</span>"
-            + '<button class="ghost" data-scmotiondel="' + r.n + '" title="Remove scene ' + r.n + '\'s motion video" '
-            + 'aria-label="Remove the motion video of scene ' + r.n + '" style="width:16px;height:16px;padding:0;'
-            + 'font-size:.6rem;line-height:1;border-radius:50%">✕</button>'
-          : '<span class="hint" style="font-size:.66rem;color:#e0a040">none - H3_Viggle needs one</span>')
-      + '<button class="ghost gbtn" data-scmotionpick="' + r.n + '" type="button" '
-      + 'title="Choose scene ' + r.n + '\'s motion video - the clip whose movement the character performs '
-      + '(a video in the project, a rendered take, or a file)" aria-label="Choose the motion video of scene ' + r.n + '" '
-      + 'style="font-size:.66rem">' + (m ? "change" : "choose…") + "</button></span>";
-  }
-  function scMotionPicker(n) {
-    var old = document.getElementById("scMotionPick");
-    if (old) old.remove();
-    var ov = document.createElement("div");
-    ov.id = "scMotionPick";
-    ov.setAttribute("role", "dialog");
-    ov.setAttribute("aria-label", "Choose scene " + n + "'s motion video");
-    ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;"
-      + "display:flex;align-items:center;justify-content:center";
-    ov.innerHTML = '<div style="background:#1b1e25;border:1px solid #333;border-radius:6px;'
-      + 'padding:10px;width:min(620px,94vw);max-height:80vh;display:flex;flex-direction:column;gap:6px">'
-      + '<div style="display:flex;gap:6px;align-items:center;font-weight:600">'
-      + '<span style="flex:1">Scene ' + n + ' — the 🎬 motion video (its movement is performed)</span>'
-      + '<button class="ghost gbtn" data-mvclose type="button" aria-label="Close">✕</button></div>'
-      + '<div style="display:flex;gap:4px">'
-      + ["project", "takes", "file"].map(function (t) {
-          return '<button class="ghost gbtn" data-mvtab="' + t + '" type="button" style="font-size:.72rem">'
-            + { project: "📁 Project videos", takes: "🎞 Takes", file: "⤒ File" }[t] + "</button>";
-        }).join("") + "</div>"
-      + '<div data-mvbody style="overflow:auto;display:flex;flex-direction:column;gap:3px;min-height:80px"></div>'
-      + '<div class="hint" data-mvnote></div></div>';
-    document.body.appendChild(ov);
-    var body = ov.querySelector("[data-mvbody]"), note = ov.querySelector("[data-mvnote]");
-    var close = function () { ov.remove(); };
-    ov.querySelector("[data-mvclose]").addEventListener("click", close);
-    ov.addEventListener("click", function (ev) { if (ev.target === ov) close(); });
-    var choose = function (payload) {
-      note.textContent = "setting…";
-      scPost("/api/scenes/" + n + "/motion", payload).then(function (d) {
-        if (d && d.error) { note.textContent = "⚠ " + d.error; return; }
-        close(); scRefresh();
-      }).catch(function (e) { note.textContent = String(e); });
-    };
-    var row = function (label, title, onPick, attr) {
-      var b = document.createElement("button");
-      b.className = "ghost gbtn"; b.type = "button"; b.style.cssText = "font-size:.72rem;text-align:left";
-      b.textContent = label; b.title = title;
-      if (attr) b.setAttribute(attr[0], attr[1]);
-      b.addEventListener("click", onPick);
-      body.appendChild(b);
-    };
-    var tabs = {
-      project: function () {
-        var lister = window.bgMedia ? window.bgMedia.load("video")
-          : fetch("/api/passets").then(function (r2) { return r2.json(); })
-              .then(function (j) { return (j && j.video || []).map(function (f) {
-                return { name: f.name || f, rel: "video/" + (f.name || f), group: "Assets", asset: true }; }); });
-        lister.then(function (list) {
-          list = list || [];
-          if (!list.length) { body.innerHTML = '<span class="hint">no videos in this project yet - ⤒ File adds one</span>'; return; }
-          list.forEach(function (x) {
-            row((x.group ? x.group + " — " : "") + x.name, x.rel, function () {
-              choose(x.asset ? { kind: "asset", name: x.name } : { kind: "project", rel: x.rel });
-            }, ["data-mvrel", x.rel]);
-          });
-        }).catch(function () { note.textContent = "could not scan the project"; });
-      },
-      takes: function () {
-        var done = (scState.list || []).filter(function (x) { return x.output && x.status !== "running" && x.n !== n; });
-        if (!done.length) { body.innerHTML = '<span class="hint">no rendered scenes yet</span>'; return; }
-        done.forEach(function (x) {
-          row("Scene " + x.n + " — " + x.output, "use scene " + x.n + "'s take as the motion",
-            function () { choose({ kind: "take", scene: x.n }); }, ["data-mvtake", String(x.n)]);
-        });
-      },
-      file: function () {
-        var inp = document.createElement("input");
-        inp.type = "file"; inp.accept = "video/*";
-        inp.setAttribute("aria-label", "Motion video for scene " + n);
-        inp.addEventListener("change", function () {
-          if (!inp.files || !inp.files[0]) return;
-          var fd = new FormData();
-          fd.append("video", inp.files[0]);
-          note.textContent = "uploading…";
-          fetch("/api/scenes/" + n + "/motion/upload", { method: "POST", body: fd })
-            .then(function (r2) { return r2.json(); })
-            .then(function (d) {
-              if (d.error) { note.textContent = "⚠ " + d.error; return; }
-              el("scNotes").textContent = d.note || "";
-              close(); scRefresh();
-            }).catch(function (e) { note.textContent = String(e); });
-        });
-        body.appendChild(inp);
-      },
-    };
-    Array.prototype.forEach.call(ov.querySelectorAll("[data-mvtab]"), function (b) {
-      b.addEventListener("click", function () { body.innerHTML = ""; note.textContent = ""; tabs[b.dataset.mvtab](); });
-    });
-    tabs.project();
-    return ov;
-  }
   function scBelowBlock(r) {
     var a = r.anchor === "last" ? "first" : (r.anchor || "reference");
     /* 2.299.0 (Tim: "add a last frame option to each scene fl2va will use
@@ -964,7 +850,6 @@
        closing picture; Ref has no First (it re-establishes) */
     var slots = a === "reference" ? ["last"] : ["first", "last"];
     return '<div data-scbelow="' + r.n + '" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">'
-      + (scState.style === "H3_Viggle" ? scMotionSlot(r) : "")
       + slots.map(function (sl) { return scFlSlot(r, sl); }).join("")
       /* 2.295.0 (Tim: "allow user to add reference images to each scene
          individually"): THIS scene's own pictures - they ride only this
@@ -1458,19 +1343,6 @@
       function (b) { b.addEventListener("click", function (ev) {
         ev.stopPropagation();
         scPost("/api/scenes/" + b.dataset.scfldel + "/fl/delete", { slot: b.dataset.slot });
-      }); });
-    // 2.352.0: the H3_Viggle 🎬 motion video
-    Array.prototype.forEach.call(el("scList").querySelectorAll("[data-scmotionpick]"),
-      function (b) { b.addEventListener("click", function (ev) {
-        ev.stopPropagation();
-        scMotionPicker(parseInt(b.dataset.scmotionpick, 10));
-      }); });
-    Array.prototype.forEach.call(el("scList").querySelectorAll("[data-scmotiondel]"),
-      function (b) { b.addEventListener("click", function (ev) {
-        ev.stopPropagation();
-        fetch("/api/scenes/" + b.dataset.scmotiondel + "/motion", { method: "DELETE",
-          headers: { "Content-Type": "application/json" }, body: "{}" })
-          .then(function (r2) { return r2.json(); }).then(function () { scRefresh(); });
       }); });
     Array.prototype.forEach.call(el("scList").querySelectorAll("[data-scflpick]"),
       function (b) { b.addEventListener("click", function (ev) {

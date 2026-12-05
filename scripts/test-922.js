@@ -54,9 +54,9 @@ const py = src("scripts/song_tags.py"), wk = src("misc/music_worker.py");
 check("scripts/song_tags.py: title / lyrics / comment / date + the bitgen JSON; WAV's JSON in its comment; the audio copied (-c copy), ComfyUI's tags kept (-map_metadata 0), any trouble leaves the song untouched",
   /tags\["lyrics"\] = d\["lyrics"\]/.test(py) && /tags\["bitgen"\] = blob/.test(py) && /if ext == "wav":[\s\S]{0,40}tags\["comment"\] = note \+ "\\nbitgen:" \+ blob/.test(py)
   && /"-map_metadata", "0"/.test(py) && /"-c", "copy"/.test(py) && /the song is untouched/.test(py) && /tmp\.replace\(p\)/.test(py));
-check("the music worker tags every song it writes - ComfyUI's and YuE2's, after the mp3 / wav conversion",
-  /import song_tags as _tags/.test(wk) && (wk.match(/_tags\.tag\(output_dir \/ name, _tags\.details\(/g) || []).length === 2
-  && /to_format\(dest, params\.get\("audio_format"\), say\)\n\s+_tags\.tag/.test(wk) && /to_format\(dest, p\.get\("audio_format"\), say\)\n[\s\S]{0,300}_tags\.tag/.test(wk));
+check("the music worker tags every song it writes (ComfyUI's - 3.186.0: YuE2's own program removed), after the mp3 / wav conversion",
+  /import song_tags as _tags/.test(wk) && (wk.match(/_tags\.tag\(output_dir \/ name, _tags\.details\(/g) || []).length === 1
+  && /to_format\(dest, p\.get\("audio_format"\), say\)\n[\s\S]{0,300}_tags\.tag/.test(wk));
 check("the stub ComfyUI writes the graph as a \"prompt\" tag, as ComfyUI's SaveAudio does", /"-metadata", "prompt=" \+ json\.dumps\(g\)/.test(src("scripts/stub-comfy.py")));
 
 const rt = src("routes/songTags.js"), ix = src("routes/index.js");

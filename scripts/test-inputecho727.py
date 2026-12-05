@@ -55,7 +55,7 @@ check("output_images skips an input picture; output_audio an input sound",
 src = (ROOT / "misc" / "seedvr2_worker.py").read_text(encoding="utf-8")
 check("every hand-rolled first_video skips the echo (seedvr2 / rtxvfx / dlss5 / ltx / viggle / graph) and worker.py's ranking does",
       all("is_input_echo(it)" in (ROOT / "misc" / f).read_text(encoding="utf-8")
-          for f in ("seedvr2_worker.py", "rtxvfx_worker.py", "dlss5_worker.py", "ltx_worker.py", "viggle_worker.py", "graph_worker.py"))
+          for f in ("seedvr2_worker.py", "rtxvfx_worker.py", "dlss5_worker.py", "ltx_worker.py", "graph_worker.py"))   # 3.186.0: viggle_worker.py removed
       and 'str(it.get("type", "")).lower() != "input"' in (ROOT / "misc" / "worker.py").read_text(encoding="utf-8"))
 
 # 2 size_verdict

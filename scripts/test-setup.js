@@ -351,15 +351,11 @@ async function main() {
   check("setup.log + setup.json are written", fs.existsSync(path.join(A, "setup.log")) && JSON.parse(fs.readFileSync(path.join(A, "setup.json"), "utf8")).comfy.main === main);
   const det2 = JSON.parse(sh(process.execPath, [path.join(A, "scripts", "setup-cli.js"), "--detect"], { env: cliEnv }).stdout);
   check("--detect: sees the configured ComfyUI and the finished setup", det2.comfy.configured === main && det2.done === true, det2.comfy);
-  // 2.355.0: the Viggle (native) choice
-  const comp = () => { try { return fs.readFileSync(path.join(A, "components.txt"), "utf8"); } catch { return ""; } };
-  check("2.355.0: no --viggle -> components.txt viggle native=2 (do not install); --detect shows the download size",
-    /\nviggle native=2\n/.test(comp()) && /viggle native=2 - the swap dialog/.test(out) && det2.viggle && det2.viggle.total_gb > 5 && det2.viggle.venv_gb === 5,
-    { comp: comp(), viggle: det2.viggle });
+  // 2.355.0 the Viggle (native) choice -> 3.186.0: gone with the engine (Tim: "viggle gives poor results")
+  check("3.186.0: no Viggle (native) choice - no components.txt written, --detect has no viggle size",
+    !fs.existsSync(path.join(A, "components.txt")) && det2.viggle === undefined && !/viggle/i.test(out), { viggle: det2.viggle });
   const again = sh(process.execPath, [path.join(A, "scripts", "setup-cli.js"), "--comfy", `existing:${main}`, "--no-omnivoice", "--no-llama", "--no-check",
-    "--models", "none", "--viggle"], { env: cliEnv });
-  check("2.355.0: --viggle -> viggle native=0 (the first start installs it), the size said", /\nviggle native=0\n/.test(comp())
-    && /Viggle \(native\) installs when the studio opens - ~[0-9.]+ GB/.test(again.stdout || ""), (again.stdout || "").slice(-400));
+    "--models", "none"], { env: cliEnv });
   check("running setup again on the EXISTING ComfyUI: nothing to add", again.status === 0 && /every node pack is already there/.test(again.stdout), (again.stdout || "").slice(-600));
   const S2 = require(path.join(A, "lib", "setupRun"));
   check("setupRun.wanted: .setup-done -> the studio; H3_SETUP=1 forces the wizard",

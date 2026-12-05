@@ -192,12 +192,11 @@ print(json.dumps(res))
 // ---- 2.238.0: "add a filetype to save the song to" — flac / mp3 / wav ----
 {
   const W38 = read("misc/music_worker.py");
-  check("2.238.0: to_format converts AFTER the render from lossless flac (lame V0 mp3, 16-bit wav), keeps the flac on any ffmpeg trouble, and BOTH engines call it",
+  check("2.238.0: to_format converts AFTER the render from lossless flac (lame V0 mp3, 16-bit wav), keeps the flac on any ffmpeg trouble, and the engine calls it (3.186.0: one engine - the native YuE2 one was removed)",
     W38.includes("def to_format(path, fmt")
     && W38.includes('"mp3": ["-c:a", "libmp3lame", "-q:a", "0"]')
     && W38.includes('"wav": ["-c:a", "pcm_s16le"]')
-    && W38.includes('to_format(dest, p.get("audio_format"), say)')
-    && W38.includes('to_format(dest, params.get("audio_format"), say)'));
+    && W38.includes('to_format(dest, p.get("audio_format"), say)'));
   check("2.238.0 LIVE: a real flac converts to wav and to mp3; an unknown format keeps the file; same-format is a no-op",
     (() => {
       const py = `
@@ -1036,7 +1035,7 @@ console.log("@@PT " + (same && one.trim() === "create screenplay"
     && !C64.includes("install_openaudio")
     && R64.includes('which must be omnivoice, whisper or demucs')   // 2.269.0: demucs joined
     && !R64.includes('app.get("/api/tts/checkpoint"')
-    && read("misc/worker.py").includes('if mode in ("install_whisper", "install_omnivoice", "install_demucs", "install_viggle", "install_native"):'));
+    && read("misc/worker.py").includes('if mode in ("install_whisper", "install_omnivoice", "install_demucs"):'));   // 3.186.0: install_viggle / install_native went with Viggle (native)
   check("2.264.0 / 2.594.0: the settings panel - the engine select (OmniVoice / Ming-3.0 TTS), Device + CUDA build in the Omni box, no checkpoint/venv/install-openaudio fields, the save sends the picked engine",
     (() => {
       const H = read("static", "index.html");
@@ -2034,7 +2033,8 @@ print("@@SY ok" if ok else "@@SY FAIL " + repr(g))
     && !SC.includes("H3TrimAndSaveVideoWithMCtx")
     && !read("misc", "NOTICE.md").includes("comfyui-obvpm-timeline")
     && require("../lib/styles").REMOVED_STYLES.includes("OBVPM_Timeline")
-    && read("lib", "styles.js").includes('if (style.kind === "video" && REMOVED_STYLES.includes(style.name)) continue;')
+    && read("lib", "styles.js").includes('if (removedStyle(style)) continue;')   // 3.186.0: removedStyle() - REMOVED_STYLES (video) + REMOVED_MUSIC
+    && require("../lib/styles").removedStyle({ kind: "video", name: "OBVPM_Timeline" })
     && RC.includes('const ch = CONVERT_STYLES[String(styleName || "")] || chainFor(styleName);'));
 }
 

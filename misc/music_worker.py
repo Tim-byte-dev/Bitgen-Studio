@@ -24,15 +24,14 @@ speaks the SAME control protocol back to lib/core.js:
     @@OUTS <json [filenames]>  every file this job produced
     [worker] ===== chunk i/N   the STABLE progress line core.js parses; 1/1.
 
-TWO ENGINES since 2.229.0 (Tim: "use dropdown to change from minimax to
-yue2(we will probably add more models later"). The dispatch is BY ARCH ID
-(ENGINE_FOR below — the shared style normalizer clamps the style's own
-engine field to "comfy", so the arch is the truth): every comfy arch rides
-an Export (API) workflow through the user's ComfyUI exactly as before;
-"yue2" shells the OFFICIAL YuE2 pipeline (pinned yue2-v0.1.6) from its own
-venv — install it in Settings > Add-ons (2.540.4; get-yue2.ps1 is the manual route), first run downloads m-a-p/YuE2-3B from
-Hugging Face. Adding a model later = a musicArch entry + a starter style
-+ (a workflow for comfy, or a run_<engine> branch here).
+The dispatch is BY ARCH ID (ENGINE_FOR below — the shared style normalizer
+clamps the style's own engine field to "comfy", so the arch is the truth):
+every arch rides an Export (API) workflow through the user's ComfyUI.
+(3.186.0: the native "yue2" engine - its own venv + the official pipeline -
+was removed, Tim: "yue doesn't work ... yue comfy works so we can keep that
+one"; YuE2 runs as the "yue2-comfy" arch.) Adding a model later = a
+musicArch entry + a starter style + (a workflow for comfy, or a
+run_<engine> branch here).
 
 THE LYRICS ARE THE PROMPT; the caption is the style's. Both reach the graph
 through scripts/comfy_image.py, which writes the prompt into the encoder's
@@ -100,154 +99,7 @@ for _sig in (signal.SIGTERM, signal.SIGINT):
 
 
 # arch id -> runner. "comfy" is the default for any arch not listed.
-ENGINE_FOR = {"yue2": "yue2"}
-
-
-def _yue2_cli(app_dir: Path):
-    """The pinned pipeline's CLI inside its own venv (Settings > Add-ons / get-yue2.ps1)."""
-    for p in (app_dir / "yue2" / ".venv" / "Scripts" / "yue2.exe",
-              app_dir / "yue2" / ".venv" / "bin" / "yue2"):
-        if p.exists():
-            return p
-    return None
-
-
-# 2.540.6: the ways to run YuE2's attention, fastest first - "auto" = scripts/yue2_run.py decides
-# (FlashAttention when PyTorch really has it, else cuDNN in the CUDA graph); "sdpa" = PyTorch's own
-# attention in the CUDA graph; "torch-eager" = no CUDA graph at all (the pipeline's --backend)
-YUE2_WAYS = ("auto", "sdpa", "torch-eager")
-ATTN_ERR = re.compile(r"FLASH_ATTENTION|FlashAttention|flash_attention|[Cc]u[Dd][Nn][Nn]|CUDNN|No available kernel|sdpa_kernel")
-
-
-def _yue2_state(cli: Path) -> Path:
-    """yue2/bitgen-attention.txt - next to yue2/.venv (cli = yue2/.venv/<Scripts|bin>/yue2)"""
-    return cli.parent.parent.parent / "bitgen-attention.txt"
-
-
-def _yue2_ways(cli: Path):
-    """the ways to try, starting with the one that worked last time"""
-    try:
-        last = _yue2_state(cli).read_text(encoding="utf-8").strip()
-    except OSError:
-        last = ""
-    return YUE2_WAYS[YUE2_WAYS.index(last):] if last in YUE2_WAYS else YUE2_WAYS
-
-
-def _yue2_remember(cli: Path, way: str) -> None:
-    try:
-        st = _yue2_state(cli)
-        if way == "auto":
-            if st.exists():
-                st.unlink()
-        else:
-            st.write_text(way, encoding="utf-8")
-    except OSError:
-        pass
-
-
-def run_yue2(params, cfg, style, output_dir, stem, batch, seed):
-    """One song (or a small batch) through the OFFICIAL YuE2 pipeline —
-    lyrics are the prompt, the style's caption IS YuE2's style prompt, one
-    fresh seed per song (seed + i, said in the log). Output: 48 kHz stereo
-    FLAC, named by the same rule as every other generation."""
-    import subprocess
-    import tempfile
-    app_dir = Path(cfg.get("_app_dir") or ".")
-    cli = _yue2_cli(app_dir)
-    if cli is None:
-        fail("YuE2 is not installed - install it in Settings > Add-ons > "
-             "YuE2 music (its own venv in yue2\\.venv, PyTorch + the pinned "
-             "pipeline). Needs an NVIDIA GPU with BF16 and ~24 GB VRAM.")
-    lyrics = str(params.get("prompt") or "").strip()
-    if not lyrics:
-        fail("YuE2 needs lyrics - the lyrics box is the prompt.")
-    caption = str(style.get("caption") or "").strip()
-    if not caption:
-        fail("YuE2 needs a style prompt - the style's caption (genre, "
-             "voice, instruments, mood, BPM).")
-    if params.get("max_duration") is not None:
-        say("[worker] YuE2: song length follows the lyrics and the model's "
-            "own plan - the Length field does not apply")
-    model = str(style.get("model") or "").strip() or "m-a-p/YuE2-3B"
-    produced = []
-    for i in range(batch):
-        s_i = seed + i
-        req = {"id": f"{stem}_{i}", "style": caption, "lyrics": lyrics,
-               "cot": "full", "seed": s_i}
-        with tempfile.TemporaryDirectory(prefix="yue2-") as td:
-            req_file = Path(td) / "request.json"
-            req_file.write_text(json.dumps(req), encoding="utf-8")
-            out_dir = Path(td) / "song"
-            say(f"[worker] ===== chunk {i + 1}/{batch}")
-            say(f"[worker] YuE2 seed {s_i} - generating (first run downloads "
-                f"{model} from Hugging Face; later runs are offline-capable)")
-            # 2.540.4: the pipeline's CLI is `yue2 generate --request FILE` (`--input` belongs to
-            # `yue2 batch`, and there is no default sub-command); the song lands in
-            # <output>/<id>/audio.flac. PYTHONUTF8: it reads the request with the
-            # locale's encoding - lyrics beyond ASCII need UTF-8 on Windows.
-            # 2.540.6: through scripts/yue2_run.py in the same venv - on Windows it stops
-            # huggingface_hub from symlinking its cache (WinError 1314 without Developer
-            # Mode); the plain CLI is the fallback when the venv's python is not found
-            vpy = cli.parent / ("python.exe" if os.name == "nt" else "python")
-            runner = Path(__file__).resolve().parent.parent / "scripts" / "yue2_run.py"
-            head = [str(vpy), str(runner)] if vpy.exists() and runner.exists() else [str(cli)]
-            # 2.540.6: an attention kernel this PyTorch build lacks ("USE_FLASH_ATTENTION was
-            # not enabled for build" - the Windows wheels) -> the next way: sdpa in the CUDA
-            # graph, then --backend torch-eager; what worked is remembered (yue2/bitgen-attention.txt)
-            ways = _yue2_ways(cli)
-            for k, way in enumerate(ways):
-                cmd = head + ["generate", "--model", model, "--request", str(req_file),
-                              "--output", str(out_dir), "--quiet"]
-                env = {**os.environ, "PYTHONUTF8": "1"}
-                if way == "sdpa":
-                    env["BITGEN_YUE2_ATTN"] = "sdpa"
-                elif way == "torch-eager":
-                    cmd += ["--backend", "torch-eager"]
-                if way != "auto":
-                    say(f"[worker] YuE2 attention: {way}")
-                say("@@CMD " + json.dumps(cmd))
-                try:
-                    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
-                                            stderr=subprocess.STDOUT, text=True,
-                                            encoding="utf-8", errors="replace", env=env)
-                    tail = []
-                    for line in proc.stdout:
-                        line = line.rstrip()
-                        if line:
-                            tail = (tail + [line])[-12:]
-                            say("[yue2] " + line)
-                    rc = proc.wait()
-                except OSError as e:
-                    fail(f"could not launch the YuE2 pipeline: {e}")
-                if rc == 0:
-                    _yue2_remember(cli, way)
-                    break
-                if k + 1 < len(ways) and ATTN_ERR.search("\n".join(tail)):
-                    say(f"[worker] YuE2: this PyTorch cannot run that attention kernel - trying {ways[k + 1]}")
-                    shutil.rmtree(out_dir, ignore_errors=True)    # a fresh start for the next way
-                    continue
-                fail("YuE2 exited with code " + str(rc) + " - last lines:\n"
-                     + "\n".join(tail))
-            flac = out_dir / req["id"] / "audio.flac"
-            if not flac.exists():
-                found = sorted(out_dir.rglob("*.flac")) if out_dir.exists() else []
-                if found:
-                    flac = found[0]
-                else:
-                    fail("YuE2 finished but wrote no audio.flac in its output "
-                         "folder - the run kept its score/settings there for "
-                         "debugging: " + str(out_dir))
-            name = _iname.reserve(
-                output_dir, _iname.image_name(stem, i, batch, ext=".flac"))
-            dest = output_dir / name
-            dest.write_bytes(flac.read_bytes())
-            if dest.stat().st_size == 0:
-                fail("the copied song is empty: " + name)
-            name = to_format(dest, params.get("audio_format"), say)
-            _tags.tag(output_dir / name, _tags.details(params, style, s_i, 0, Path(name).suffix), say)   # 2.922.0
-            produced.append(name)
-            say(f"[worker] song {i + 1}/{batch} written -> {name}")
-    return produced
+ENGINE_FOR = {}
 
 
 def title_lead(title):
@@ -452,10 +304,7 @@ def main() -> None:
     engine = ENGINE_FOR.get(str(stored.get("arch") or ""), "comfy")
     say(f"[worker] engine={engine} (arch decides - ENGINE_FOR)")
     try:
-        if engine == "yue2":
-            produced = run_yue2(params, cfg, stored, output_dir, stem, batch, seed)
-        else:
-            produced = run_comfy(params, cfg, stored, output_dir, stem, batch, seed)
+        produced = run_comfy(params, cfg, stored, output_dir, stem, batch, seed)
     except _cimg.PatchError as e:
         fail(str(e))
     except _comfy.ComfyError as e:

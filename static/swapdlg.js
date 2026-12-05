@@ -194,8 +194,8 @@
       + '<label>Duration <input type="number" class="swDur" min="0.25" step="0.04"> s</label>'
       + '<span class="swF swBoxF"></span>'
       + '<label title="The longest segment - ✂ Auto segment cuts the whole movie into pieces of this length (at most one H3 run). 5 s is the default: the new character holds best on 4-5 s shots, longer runs can drift back to the original performer">Max <input type="number" class="swMax" min="1" step="0.5"> s</label>'
-      + '<label title="MiniMax H3 = the swap LoRA through H3, one job per segment. Viggle (H3) = the same ✎ first frame, carried through the clip by Viggle-Animate on MiniMax H3 (3 steps). Viggle (native) = the same model in bitGen\'s own engine - no ComfyUI, the weights streamed to the GPU (⚙ to install it). LTX Ripple = ✎ Qwen Image 2.1 puts the character into each segment\'s first frame (check it, touch it up), then the LTX Ripple IC-LoRA carries that edit through the original clip. OpenJutsu = SAM 3.1 follows the person (or 1-4 people with roles, or a thing), a grey mannequin carries the movement and MiniMax H3 repaints only them - its settings bar opens under this one (Settings ▸ Add-ons ▸ OpenJutsu swap installs it). 3D → Video (H3) = a rough 3D render (grey shapes, a stand-in figure, the camera move) becomes a real-looking shot: the layout, movement, timing and camera from the video, the look from the picture and your words, H3 makes the sound">Engine <select class="swEng"><option value="h3">MiniMax H3</option><option value="ripple">LTX Ripple</option><option value="viggle">Viggle (H3)</option><option value="viggle_native">Viggle (native)</option><option value="openjutsu">OpenJutsu</option><option value="h3_3d">3D → Video (H3)</option></select></label>'
-      + '<button type="button" class="ghost gbtn swFFAll" hidden title="LTX Ripple / Viggle: make another first frame (✎×N) for the segment in the box - the box becomes a segment if it is not one yet (Qwen Image 2.1)">✎ First frames</button>'
+      + '<label title="MiniMax H3 = the swap LoRA through H3, one job per segment. LTX Ripple = ✎ Qwen Image 2.1 puts the character into each segment\'s first frame (check it, touch it up), then the LTX Ripple IC-LoRA carries that edit through the original clip. OpenJutsu = SAM 3.1 follows the person (or 1-4 people with roles, or a thing), a grey mannequin carries the movement and MiniMax H3 repaints only them - its settings bar opens under this one (Settings ▸ Add-ons ▸ OpenJutsu swap installs it). 3D → Video (H3) = a rough 3D render (grey shapes, a stand-in figure, the camera move) becomes a real-looking shot: the layout, movement, timing and camera from the video, the look from the picture and your words, H3 makes the sound">Engine <select class="swEng"><option value="h3">MiniMax H3</option><option value="ripple">LTX Ripple</option><option value="openjutsu">OpenJutsu</option><option value="h3_3d">3D → Video (H3)</option></select></label>'
+      + '<button type="button" class="ghost gbtn swFFAll" hidden title="LTX Ripple: make another first frame (✎×N) for the segment in the box - the box becomes a segment if it is not one yet (Qwen Image 2.1)">✎ First frames</button>'
       // 2.348.0: how many candidates each ✎ makes
       + '<select class="swFFN" hidden title="How many ✎ first-frame candidates each press makes - click one on its card to use it, double-click to see it big"><option value="1">✎×1</option><option value="2">✎×2</option><option value="3">✎×3</option><option value="4">✎×4</option></select>'
       + '<label class="swQualL" title="Fast = the turbo LoRA at 4 steps (quickest, weakest swap). Full = no turbo, 20 steps (ComfyUI\'s own H3 reference settings). Best = no turbo, 28 steps (how the H3 Character Swap LoRA was tested). Full / Best take about 5-7x longer than Fast. Pika Turbo = Pika\'s Flex Turbo LoRA (Setup ▸ Models ▸ Video extras) instead of the turbo, at its own steps (8 HD, else 4) - sharper than Fast, far quicker than Full">Quality <select class="swQual"><option value="fast">Fast (turbo, 4 steps)</option><option value="full">Full (20 steps)</option><option value="best">Best (28 steps)</option><option value="pika">Pika Turbo (8 steps HD)</option></select></label>'
@@ -255,7 +255,7 @@
      a segment render that FAILED (with the worker's reason), a first frame
      that failed, a render that started on its own after its first frame. */
   /* 2.344.0: the engines that start from a ✎ first frame (lib/rippleSwap FIRST_FRAME_ENGINES) */
-  var FF_ENGINES = { ripple: "LTX Ripple", viggle: "Viggle", viggle_native: "Viggle (native)" };   // 2.351.0: + our own engine
+  var FF_ENGINES = { ripple: "LTX Ripple" };   // (3.186.0: the Viggle engines removed)
   function failNews(a, b) {
     if (!a || !a.results || !b || !b.results) return "";
     var segNo = function (id) { var i = (b.segments || []).findIndex(function (g) { return g.id === id; }); return i >= 0 ? "#" + (i + 1) : "a segment"; };
@@ -264,9 +264,6 @@
     var out = [];
     b.results.forEach(function (r) {
       if (r.status === "failed" && was[r.id] && was[r.id] !== "failed") out.push("⚠ " + segNo(r.seg) + " " + (r.error || "the render failed"));
-      // 2.350.0: a black take that safe mode rescued
-      else if (r.status === "done" && r.safe && was[r.id] && was[r.id] !== "done")
-        out.push("🛟 " + segNo(r.seg) + " came back black - safe mode rendered it; ⚙ Viggle safe mode is on now");
       else if (!was[r.id] && FF_ENGINES[r.engine] && ffWas[r.seg] === "running" && (r.status === "queued" || r.status === "running"))
         out.push("▶ " + segNo(r.seg) + " has its first frame - rendering with " + FF_ENGINES[r.engine]);
     });
@@ -291,7 +288,7 @@
     max.max = String(st.max_seconds || 15.08);
     var ql = cur.q("swQual");
     if (ql && document.activeElement !== ql) ql.value = st.quality || "full";
-    var en = cur.q("swEng"), rip = !!FF_ENGINES[st.engine];                     // 2.339.0 (2.344.0: + Viggle)
+    var en = cur.q("swEng"), rip = !!FF_ENGINES[st.engine];                     // 2.339.0
     if (en && document.activeElement !== en) en.value = st.engine || "h3";
     var ojE = st.engine === "openjutsu";                                        // 2.949.0: OpenJutsu has its own bar
     cur.q("swQualL").hidden = rip || ojE;
@@ -494,34 +491,17 @@
       + '<div class="row"><label></label><input type="number" class="ssW" min="256" max="2048" step="32"> × <input type="number" class="ssH" min="256" max="2048" step="32">'
       + '<button type="button" class="ghost ssFromBtn" title="The loaded video\'s aspect at 768 (multiples of 32)">⟲ from video</button></div>'
       + '<div class="row"><label>Duration</label><input type="number" class="ssDur" min="1" step="0.5"> s <span class="note">each segment (✂ Auto segment cuts the video into these)</span></div>'
-      + '<div class="row"><label>Steps</label><input type="number" class="ssSteps" min="1" max="100"> <span class="note">LTX Ripple (MiniMax H3 uses Quality, Viggle its own below)</span></div>'
+      + '<div class="row"><label>Steps</label><input type="number" class="ssSteps" min="1" max="100"> <span class="note">LTX Ripple (MiniMax H3 uses Quality)</span></div>'
       + '<div class="row"><label>Ripple strength</label><input type="number" class="ssStr" min="0" max="3" step="0.05"> <span class="note">the Ripple LoRA (1.35 = its README)</span></div>'
-      // 2.344.0: Viggle's own (the 3-step DMD schedule; 5 / 7 = its slower presets)
-      + '<div class="row"><label>Viggle steps</label><input type="number" class="ssVSteps" min="1" max="50"> <span class="note">3 = the DMD fast preset (5 / 7 = slower, finer)</span></div>'
-      + '<div class="row"><label>Viggle DMD</label><input type="number" class="ssVStr" min="0" max="3" step="0.05"> <span class="note">the Viggle DMD LoRA strength (1)</span></div>'
-      // 2.346.0: Sol-Attn crashed ComfyUI on Tim's run - off unless ticked (2.350.0: + fp16 accumulation, which can turn a take black)
-      + '<div class="row"><label>Viggle speed</label><label style="min-width:0" title="The workflow\'s speed patches: the Sol-Attn attention patch (ComfyUI-SolAttn_triton) and fp16 accumulation. Faster when they work - Sol-Attn crashed ComfyUI in a real test and fp16 accumulation can make a black take, so they are off by default">'
-      + '<input type="checkbox" class="ssVSol"> speed patches (Sol-Attn + fp16 accumulation)</label></div>'
-      // 2.350.0 (Tim: a Viggle take came back ALL BLACK): safe mode - ticks itself when it rescues a black take
-      + '<div class="row"><label>Viggle safe</label><label style="min-width:0" title="Renders with everything that can make NaNs (a black take) switched off: no speed patches, no fp16 accumulation, ComfyUI\'s own attention instead of the workflow\'s backend, a full-precision H3 VAE when you have one. Slower. A black take is always tried once more like this - and when that works, this ticks itself">'
-      + '<input type="checkbox" class="ssVSafe"> safe mode (a black take is re-rendered like this automatically)</label></div>'
       // 3.158.0: 🎬 3D → Video - facok/comfyui-SelfLift's H3 sampler (the early steps at half size; ComfyUI must have it)
       + '<div class="row"><label>3D → Video</label><label style="min-width:0" title="SelfLift (facok/comfyui-SelfLift): the first half of the steps run at half the size, the latent is lifted (the H3 latent upscaler when ComfyUI has it) and the rest finish at full size - faster, an experimental H3 route. Off, or without the node pack, the normal sampler renders">'
       + '<input type="checkbox" class="ssSelfLift"> SelfLift sampler (faster - needs the comfyui-SelfLift node pack)</label></div>'
-      // 2.351.0 (Tim: "can we build our own wan2gp engine?"): Viggle (native) - install, where, how
-      + '<div class="row ssVnHead"><label>Viggle native</label><span class="note ssVnState">…</span>'
-      + '<button type="button" class="ghost ssVnInst" title="The native engine\'s install: its Python environment, then what Viggle still needs - your ComfyUI Viggle files are used when the engine can read them, the rest comes from the official download (resumable). A gated repo needs its license accepted on huggingface.co and your token in Settings">⤓ Install</button></div>'
-      + '<div class="row"><label></label><span class="note ssVnSrc" style="flex:1;min-width:0"></span>'
-      + '<button type="button" class="ghost ssVnCheck" title="Read the headers of the Viggle files in your ComfyUI models folders (no weights are loaded) and use every one the engine can read - no download for those">🔍 Use my ComfyUI files</button></div>'
-      + '<div class="row"><label></label><input type="text" class="ssVnDir" placeholder="models/native" title="Where the downloaded weights go (blank = models/native)" style="flex:1;min-width:0"></div>'
-      + '<div class="row"><label>Native steps</label><input type="number" class="ssVnSteps" min="1" max="12"> <span class="note">4 = Viggle\'s operating point (3 passes) - more is not better</span></div>'
-      + '<div class="row"><label>Native shift</label><input type="number" class="ssVnShift" min="0.5" max="12" step="0.5"> <span class="note">3 = what the distilled model wants</span></div>'
       + '<div class="row" style="align-items:flex-start"><label>LoRAs</label><div style="flex:1;min-width:0"><div id="swSetLoras" class="swSetLoras"></div>'
-      + '<button type="button" class="ghost ssAddLora" title="Add a LoRA to the LTX Ripple / Viggle render">＋ Add LoRA</button></div></div>'
+      + '<button type="button" class="ghost ssAddLora" title="Add a LoRA to the LTX Ripple render">＋ Add LoRA</button></div></div>'
       + '<div class="row"><label>Seed</label><select class="ssSeedMode"><option value="random">Random</option><option value="fixed">Fixed</option></select>'
       + '<input type="number" class="ssSeed" min="0" step="1"><button type="button" class="ghost ssDice" title="A new random number">🎲</button></div>'
       // 2.343.0 (Tim: "ltx doesn't start the render after the picture is generated")
-      + '<div class="row"><label>Ripple / Viggle</label><label style="min-width:0" title="Off: ▶ Swap stops at the ✎ first frame so you can check / touch it up, then ▶ Swap again">'
+      + '<div class="row"><label>LTX Ripple</label><label style="min-width:0" title="Off: ▶ Swap stops at the ✎ first frame so you can check / touch it up, then ▶ Swap again">'
       + '<input type="checkbox" class="ssAutoRender"> ▶ render as soon as the ✎ first frame is made</label></div>'
       + '<div class="note ssNote"></div></div>'
       + '<div class="sf"><button type="button" class="ghost ssCancel">Cancel</button><button type="button" class="ssSave">Save</button></div>';
@@ -537,8 +517,6 @@
       else g("ssNote").textContent = "the LoRA picker is not available in this window";
     };
     g("ssSave").onclick = saveSettings;
-    g("ssVnInst").onclick = vnInstall;
-    g("ssVnCheck").onclick = vnCheck;
     function fromVideo(fill) {
       var st = cur.st || {}, vi = st.video_info || {};
       var rs = sizeFrom(vi.width, vi.height);
@@ -547,10 +525,9 @@
     cur.setDlg = { dlg: d, g: g };
     return cur.setDlg;
   }
-  /** The video's aspect at 768 on the short side, multiples of 32 (lib/rippleSwap.size);
-   *  2.344.0: 480 for Viggle (lib/viggleSwap.SHORT - its reference canvas is 480x832). */
+  /** The video's aspect at 768 on the short side, multiples of 32 (lib/rippleSwap.size). */
   function sizeFrom(w, h, short) {
-    short = +short || (cur && cur.st && /^viggle/.test(cur.st.engine || "") ? 480 : 768);
+    short = +short || 768;
     w = +w || 1152; h = +h || 768;
     var k = short / Math.min(w, h), r = function (v) { return Math.max(256, Math.min(2048, Math.round(v * k / 32) * 32)); };
     return { width: r(w), height: r(h) };
@@ -566,14 +543,7 @@
     g("ssDur").max = String(st.max_seconds || 15.08);
     g("ssSteps").value = set.steps || 8;
     g("ssStr").value = set.strength != null ? set.strength : 1.35;
-    g("ssVSteps").value = set.viggle_steps || 3;
-    g("ssVStr").value = set.viggle_strength != null ? set.viggle_strength : 1;
-    g("ssVSol").checked = set.viggle_solattn === true;
-    g("ssVSafe").checked = set.viggle_safe === true;
     g("ssSelfLift").checked = set.selflift === true;                         // 3.158.0
-    g("ssVnSteps").value = set.vn_steps || 4;
-    g("ssVnShift").value = set.vn_shift || 3;
-    vnState();
     g("ssSeedMode").value = set.seed_mode === "fixed" ? "fixed" : "random";
     g("ssSeed").value = set.seed || 0;
     g("ssSeed").disabled = g("ssSeedMode").value !== "fixed";
@@ -587,69 +557,12 @@
     return { auto_size: g("ssAuto").checked, width: +g("ssW").value || 0, height: +g("ssH").value || 0,
              steps: +g("ssSteps").value || 8, strength: g("ssStr").value === "" ? 1.35 : +g("ssStr").value,
              seed_mode: g("ssSeedMode").value, seed: +g("ssSeed").value || 0, auto_render: g("ssAutoRender").checked,
-             viggle_steps: +g("ssVSteps").value || 3, viggle_strength: g("ssVStr").value === "" ? 1 : +g("ssVStr").value,
-             viggle_solattn: g("ssVSol").checked, viggle_safe: g("ssVSafe").checked,
-             vn_steps: +g("ssVnSteps").value || 4, vn_shift: +g("ssVnShift").value || 3, selflift: g("ssSelfLift").checked };
-  }
-  // 2.351.0: Viggle (native) - its state in the ⚙ dialog, ⤓ Install, the folder
-  function vnPaint(s) {
-    var d = cur && cur.setDlg; if (!d || !s) return s;
-    var g = d.g, job = s.job || {};
-    var busy = job.status === "queued" || job.status === "running";
-    g("ssVnState").textContent = s.ready ? "✓ installed - " + s.root
-      : busy ? "⏳ installing… (the full log is in the queue) " + String(job.last || "").slice(0, 90)
-      : (s.venv_ready ? "the Python environment is ready; " : "") + (s.weights_ready ? "the weights are in place" : "missing: " + (s.missing || []).join(", ") + " (~" + (s.download_gb || 0) + " GB)") + " - ⤓ Install";
-    g("ssVnInst").disabled = busy;
-    if (busy) g("ssVnInst").setAttribute("aria-busy", "true"); else g("ssVnInst").removeAttribute("aria-busy");
-    g("ssVnInst").textContent = s.ready ? "⟳ Reinstall" : "⤓ Install";
-    // 2.601.0 (Tim: "let the user know the status next to the button and disable the button when download/install
-    // starts"): while it installs the state line beside the button follows the queue job every 2 s, until it ends
-    clearTimeout(cur.vnTimer);
-    if (busy && d.dlg && d.dlg.open) cur.vnTimer = setTimeout(vnState, 2000);
-    var HOW = { comfy: "your ComfyUI file", official: "downloaded", missing: "missing", unchecked: "ComfyUI file found - 🔍 to use it" };
-    g("ssVnSrc").textContent = (s.sources || []).filter(function (x) { return x.id !== "base" && x.id !== "viggle_assets"; }).map(function (x) {
-      // 2.353.0: a file Tim's ComfyUI workflow names - used, not downloaded (checked once the venv is there)
-      if (x.how === "unchecked" && x.workflow) return x.label + ": " + String(x.workflow).split(/[\\/]/).pop() + " (your workflow's - checked after ⤓ Install)";
-      return x.label + ": " + (x.how === "comfy" ? String(x.file || "").split(/[\\/]/).pop() : (HOW[x.how] || x.how));
-    }).join(" · ");
-    g("ssVnCheck").disabled = busy || !s.venv_ready;
-    if (document.activeElement !== g("ssVnDir")) g("ssVnDir").value = s.dir_setting || "";
-    g("ssVnDir").setAttribute("data-was", s.dir_setting || "");
-    return s;
-  }
-  function vnState() {
-    return fetch("/api/viggle-native/status").then(function (r) { return r.json(); }).then(vnPaint).catch(function () { return null; });
-  }
-  function vnCheck() {
-    var S = setDlg();
-    S.g("ssVnState").textContent = "🔍 reading the ComfyUI files' headers…";
-    return jpost("/api/viggle-native/check", {}).then(function (j) {
-      if (j.error) { S.g("ssNote").textContent = "⚠ " + j.error; }
-      vnPaint(j);
-      if (!j.error) msg("🔍 checked " + (j.checked || 0) + " ComfyUI file(s) - " + (j.ready ? "Viggle (native) is ready" : (j.note || "")));
-      return j;
-    });
-  }
-  function vnInstall() {
-    var S = setDlg();
-    var dir = S.g("ssVnDir").value.trim();
-    S.g("ssVnInst").disabled = true; S.g("ssVnInst").setAttribute("aria-busy", "true");          // 2.601.0: at once
-    S.g("ssVnState").textContent = "⏳ starting the Viggle (native) install…";
-    return jpost("/api/viggle-native/config", { dir: dir }).then(function () {
-      return jpost("/api/viggle-native/install", {});
-    }).then(function (j) {
-      if (j.error) { S.g("ssNote").textContent = "⚠ " + j.error; S.g("ssVnInst").disabled = false; S.g("ssVnInst").removeAttribute("aria-busy"); S.g("ssVnState").textContent = "✗ " + j.error; return j; }
-      vnPaint(j);
-      msg("⤓ Viggle (native) is installing - the native engine's Python environment, then " + ((j.components || []).join(", ") || "no downloads") + " (follow it in the queue; it resumes if it stops)");
-      return j;
-    });
+             selflift: g("ssSelfLift").checked };
   }
   function saveSettings() {
     var S = setDlg();
     var body = { settings: readSettings(), max: +S.g("ssDur").value || undefined };
-    var vnDir = S.g("ssVnDir").value.trim(), vnWas = S.g("ssVnDir").getAttribute("data-was");
-    var pre = vnWas != null && vnDir !== vnWas ? jpost("/api/viggle-native/config", { dir: vnDir }) : Promise.resolve(null);
-    return pre.then(function () { return jpost("/api/swapdlg/set", body); }).then(function (j) {
+    return jpost("/api/swapdlg/set", body).then(function (j) {
       if (j.error) { S.g("ssNote").textContent = "⚠ " + j.error; return j; }
       apply(j);
       S.dlg.close();
@@ -1091,12 +1004,9 @@
       jpost("/api/swapdlg/set", { engine: this.value }).then(function (j) {
         apply(j);
         if (!j.error) msg(FF_ENGINES[j.engine] ? FF_ENGINES[j.engine] + ": ⇄ Swap makes each segment's ✎ first frame (Qwen Image 2.1), then renders it (⚙ to check the frames first)"
-          + (j.engine === "viggle" ? " - Viggle-Animate on MiniMax H3, 3 steps" : "")
-          + (j.engine === "viggle_native" ? " - Viggle-Animate in bitGen's own engine (no ComfyUI), 4 steps" : "")
           : j.engine === "openjutsu" ? "OpenJutsu: set it up in the bar under the menubar (mode, size, roles) - segments can be up to a minute, ✂ Auto segment cuts 30 s pieces"
           : j.engine === "h3_3d" ? "🎬 3D → Video: load a rough 3D render as the video (grey shapes, a stand-in figure, the camera move) and a picture of the character - H3 keeps the layout, movement, timing and camera, and makes everything real from the picture and your words (✎ Write prompt writes the scene; H3 makes the sound; ⚙ SelfLift for speed) - it renders on the mmh3_3d_singularity style (the Singularity H3 model, Setup ▸ Models ▸ Video extras; the stock H3 model until it is there); Quality ▸ Pika Turbo = Pika\'s 8-step HD LoRA"
           : "MiniMax H3");
-        if (!j.error && j.engine === "viggle_native") vnState().then(function (s) { if (s && !s.ready) msg("⚠ " + s.note, true); });
       });
     });
     q("swFFAll").addEventListener("click", ffAll);
@@ -1243,7 +1153,7 @@
 
   window.SwapDialog = { install: install, open: open, close: close, snapDown: snapDown, boxFrames: boxFrames, fmt: fmt,
                         state: function () { return cur; }, aimFromClick: aimFromClick, aimToFrame: aimToFrame,
-                        _api: { apply: apply, msg: msg, jpost: jpost, vnInstall: vnInstall, vnState: vnState, vnCheck: vnCheck, viewInPreview: viewInPreview, backToVideo: backToVideo, failNews: failNews, writePrompt: writePrompt, swapBox: swapBox, swapAll: swapAll, auto: auto, compile: compile, again: again,
+                        _api: { apply: apply, msg: msg, jpost: jpost, viewInPreview: viewInPreview, backToVideo: backToVideo, failNews: failNews, writePrompt: writePrompt, swapBox: swapBox, swapAll: swapAll, auto: auto, compile: compile, again: again,
                                 saveOut: saveOut, setSel: setSel, showOut: showOut, refresh: refresh, setVideo: setVideo,
                                 setVr: setVr, pickVideo: pickVideo, importPath: importPath, uploadVideo: uploadVideo,
                                 proxyFor: proxyFor, look: look, openSettings: openSettings, saveSettings: saveSettings, readSettings: readSettings, sizeFrom: sizeFrom } };

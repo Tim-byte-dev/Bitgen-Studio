@@ -9,8 +9,8 @@
   "ONE ENTRY PER MUSIC MODEL. 2.229.0 (Tim: 'use dropdown to change from",
   "minimax to yue2(we will probably add more models later'): an entry now",
   "carries `engine` - 'comfy' rides an Export (API) workflow through the",
-  "user's ComfyUI as always; 'yue2' rides the pinned YuE2 pipeline in its",
-  "own venv (get-yue2.ps1; music_worker.run_yue2). Adding a model = one",
+  "user's ComfyUI as always (3.186.0: the native 'yue2' engine was removed -",
+  "YuE2 runs as 'yue2-comfy'). Adding a model = one",
   "entry here + a starter style in lib/styles.js (+ a workflow for comfy",
   "engines, or a worker branch for a genuinely new runtime).",
   "",
@@ -71,28 +71,6 @@
    "lyrics_hint": "[Intro]\n...\n\n[Verse]\n...\n\n[Chorus]\n...",
    "note": "Text + lyrics to a full song with vocals. The caption (genre, BPM, key, mood, vocal, arrangement) is the style; the lyrics are the prompt, with [Verse] / [Chorus] / [Instrumental] section tags. cfg 1.7 and 30 steps are the ComfyUI template defaults.",
    "engine": "comfy"
-  },
-  {
-   "id": "yue2",
-   "label": "YuE2",
-   "engine": "yue2",
-   "model": "m-a-p/YuE2-3B",
-   "pin": "yue2-v0.1.6",
-   "defaults": {
-    "steps": 1,
-    "cfg": 1.0,
-    "sampler": "euler",
-    "scheduler": "simple",
-    "max_duration": 600
-   },
-   "limits": {},
-   "caption_hint": "Style prompt, one line: language, genre, voice, instruments, mood, BPM. Example: English, warm piano pop, expressive female voice, acoustic piano, rounded bass and light drums, lyrical memorable melody, unhurried phrasing, 88 BPM",
-   "notes": "Runs the official YuE2 pipeline (pinned yue2-v0.1.6) in its own venv - install with get-yue2.ps1. Needs an NVIDIA GPU with BF16 and ~24 GB VRAM; model files download from Hugging Face on FIRST use. Song length follows the lyrics and the model's plan - the Length field does not apply. Output is 48 kHz stereo FLAC.",
-   "te": [],
-   "vae": {
-    "required": false
-   },
-   "_defaults_note": "steps/cfg/sampler/scheduler are shape-fillers for the shared style normalizer - the yue2 engine ignores them (the pipeline plans its own rendering); max_duration is uncapped-in-practice"
   },
   {
    "id": "yue2-comfy",

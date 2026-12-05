@@ -185,7 +185,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 
 - **安装程序** — 每个系统一个安装程序，可安装 Node.js、Python、ComfyUI、节点包和模型，并针对你的显卡进行调优。 *Where:* 安装文件。 *Since:* 2.331.0
 - **公开测试版仓库** — 带有 README 的源代码、每个版本的更新日志、贡献指南和安全指南、问题模板，以及每次推送时运行的自动测试（scripts/ci-units.sh）；docs/BETA.md 说明哪些功能是实验性的，以及如何报告问题。 *Where:* GitHub 仓库、docs/BETA.md、CHANGELOG.md。 *Since:* 2.477.0
-- **模型目录** — 下载各功能所需的模型（视频、图像编辑、放大、3D 模型、Viggle 等），大文件可使用 Hugging Face token 和 Hugging Face CLI 下载。 *Where:* Settings > Models > Model catalog
+- **模型目录** — 下载各功能所需的模型（视频、图像编辑、放大、3D 模型等），大文件可使用 Hugging Face token 和 Hugging Face CLI 下载。 *Where:* Settings > Models > Model catalog
 - **节点包** — 安装 ComfyUI 自定义节点包；任务开始时，缺少的节点会连同其所属节点包一起列出。 *Where:* Setup > Node packs
 - **本地 LLM** — 选择模型、启动和停止其服务器、重新扫描文件夹；启动时会自动选中正在运行的模型。 *Where:* Settings > LLM。 *Since:* 2.43.0
 - **LLM token** — 实时估算提示词的 token 数，并提供回复预算滑块。 *Where:* LLM tokens 面板（L）。 *Since:* 2.148.0
@@ -196,7 +196,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **工作流转换** — 把 UI 工作流转换为 API 提示（展开子图以及 Set / Get 节点），现在使用 ComfyUI 自己的前端完成。 *Where:* Settings > ComfyUI > Graphs。 *Since:* 2.402.1
 - **模型文件匹配** — 工作流中指定的模型文件会与你的 ComfyUI 中已有的文件进行匹配，任务日志会注明匹配结果。 *Where:* 每个任务。 *Since:* 2.345.0
 - **3D 设置** — 参数化 3D 人体的引擎以及 Unreal Engine 桥接设置。 *Where:* Settings > 3D。 *Since:* 2.471.0
-- **附加组件** — Settings ▸ Add-ons 列出可选引擎（YuE2 音乐、Viggle native）：每个引擎的用途、需求和大小，以及是否已安装；可执行 ⤓ Install / ⟳ Reinstall / 🗑 Remove，日志显示在该标签页中。 *Where:* Settings ▸ Add-ons。 *Since:* 2.540.4
+- **附加组件** — Settings ▸ Add-ons 列出可选引擎（PlatoKeys、AI fill 模型、RAW 文件等）：每个引擎的用途、需求和大小，以及是否已安装；可执行 ⤓ Install / ⟳ Reinstall / 🗑 Remove，日志显示在该标签页中。 *Where:* Settings ▸ Add-ons。 *Since:* 2.540.4
 - **⟳ 重新安装与安装状态** — 任何已安装的内容都会显示 ⟳ Reinstall（已下载的模型显示 ⟳ Download again），点击会重新获取全部内容；安装或下载进行时，其按钮被禁用，旁边的状态显示当前步骤、百分比和秒数，结束后显示 ✓ 或 ✗ 及原因。 *Where:* Settings（Add-ons、Audio、ComfyUI、Models、Extensions）、模型目录、Civitai、LoRA 训练器以及各面板的安装按钮。 *Since:* 2.601.0
 - **从 GitHub 更新** — Settings ▸ General ▸ ⟳ Updates：检查 GitHub 上是否有更新的版本（列出新的提交），⤓ Update now（git 克隆的安装会切换到 GitHub 的分支，并备份你修改过的文件；zip 安装则获取有变化的文件），依赖列表有变化时运行 npm / pip，⟳ Restart now；启动后会静默检查一次。 *Where:* Settings ▸ General。 *Since:* 2.540.5
 - **整洁的应用文件夹** — 应用文件夹中只有 start.bat（+ package.json、README、LICENSE）；服务器、工作进程、默认设置、安装脚本和说明都位于 misc\ 中；从 zip 更新的安装会在首次启动时清理掉旧的副本（快捷提示词会保留）。 *Where:* 应用文件夹。 *Since:* 2.591.0
@@ -313,7 +313,6 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **H3 尺寸** — 选择如何处理介于 H3 的 32 像素步长之间的尺寸：向下取整，或以更大尺寸渲染后再精确裁切回来。 *Where:* StoryBoard 设置。 *Since:* 2.380.0
 - **以角色的声音说出带情绪的台词** — 每句台词都带有自己的情绪，并用角色的克隆声音说出；较长的声音片段会被裁剪为 8 秒的样本。 *Where:* StoryBoard 和提示词
 - **其他语言** — 在引号内加上语言标签，这句台词就会用该语言说出。 *Where:* 提示词
-- **H3_Viggle 风格** — 由一段动作视频驱动动作，由一张图片指定表演者。 *Where:* 视频风格列表。 *Since:* 2.352.0
 - **MiniMax H3 的 16 GB 模式** — 在你的 H3 渲染中使用 DENO 的 R2V Turbo 8+2 方案：采样前卸载文本编码器，第一遍以你设定的尺寸运行 8 步，然后进行潜空间放大（×1.0-2.0），再用稀疏注意力进行 2 步精修，并保留声音；Auto 会为显存 16 GB 或以下的显卡自动开启，ComfyUI 缺少的部分会被省略并附上说明。 *Where:* Settings > ComfyUI > 16 GB mode；所需文件位于 Settings > Add-ons > 16 GB mode。 *Since:* 2.708.0
 - **FastH3 Omni** — 以 8 步完成 MiniMax H3 的参考图生视频（FastVideo）：一种视频风格、一个 StoryBoard Workflow、一个负责下载的附加组件，以及在任何加载它的 H3 工作流图上应用的配方（shift 12/3、VSA、8 步）。 *Where:* Settings ▸ Add-ons ▸ FastH3 Omni；StoryBoard ▸ Workflow ▸ FastH3 Omni。 *Since:* 2.573.0
 - **π pi-H3 — 2 / 4 步的 MiniMax H3** — pi-H3 (2 steps) / (4 steps) 视频风格：Hansheng Chen 对 H3 FL2VA 模型的蒸留版，无需 VAE 解码即可生成帧（DWD）—— 文本、首帧和 / 或尾帧生成带声音的视频；使用 ComfyUI 中最好的稀疏注意力（Spark-Attn、Kijai 的 Sol-Attn，否则内置）；缺少适配器时下载框让你勾选要下载的内容（2 / 4 步、int8 / bf16、Kijai 的 Sol-Attn）。*位置：* 提示词停靠栏 ▸ 视频风格、Settings ▸ Add-ons ▸ π pi-H3。*版本：* 3.5.0
@@ -386,7 +385,6 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **StoryBoard 图片** — 用任意图像模型根据每个场景的提示词生成一张图片，并使用角色设定图、地点和参考图；可将其用作首帧或尾帧。 *Where:* StoryBoard 工具栏。 *Since:* 2.456.0
 - **生成所有缺失的图片** — 渲染每一张尚未生成的场景图片。 *Where:* StoryBoard 工具栏。 *Since:* 2.456.0
 - **信息行** — StoryBoard 的最新消息，鼠标悬停时显示全文。 *Where:* StoryBoard 底部。 *Since:* 2.391.0
-- **动作插槽** — 使用 H3_Viggle 时，每个场景可接收一段动作视频。 *Where:* 场景卡片。 *Since:* 2.352.0
 - **使用其他场景的图片；以 🅰 Picture A 生成首帧** — 场景选择器的 🎬 Scenes 标签页（每个场景自身的图片）和 🎞 Clips（任意镜次的帧）；✎ First frame 以选定的 Picture A 为起点（保留风格、构图和姿势），置于新的地点或全局提示词设定的地点，指令由 LLM 编写（🤖 Write）。 *Where:* StoryBoard 场景卡片。 *Since:* 2.563.0
 - **StoryBoard 网格；🎞 编写故事板** — 场景以类似 Model manager 的卡片排列在网格中，用 ➜ 指向下一个场景，点击可打开完整的场景卡片；LLM 编写各个场景，每个场景都会以其故事板图片作为起始（First）帧。 *Where:* StoryBoard（▦ / ☰、🎞 Write storyboard、☑ Start on it）。 *Since:* 2.565.0
 - **由 LLM 编写的 StoryBoard 图片** — 🖼 将场景发回给 LLM，为其开场帧编写图片提示词，并以角色设定表和上一个场景的最后一帧（若该场景已有镜次）作为参考图；📁 更换图片（其他场景的图片、某个镜次的帧、项目图片或文件）；图片在网格中铺满整张卡片。 *Where:* StoryBoard ▸ ▦ 网格 ▸ 卡片的 🖼 / 📁；工具栏上的 ☑ LLM writes it / ☑ Previous last frame。 *Since:* 2.568.0
@@ -410,7 +408,6 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **替换质量** — Full、Best 或 Fast。 *Where:* Swap 对话框。 *Since:* 2.336.0
 - **编写提示词** — 视觉模型和 LLM 根据图片和视频编写替换提示词。 *Where:* Swap 对话框。 *Since:* 2.335.0
 - **LTX Ripple 引擎** — 生成一张带有新角色的首帧，并将其贯穿整个片段。 *Where:* Swap 对话框的 Engine。 *Since:* 2.339.0
-- **Viggle 引擎** — 通过 ComfyUI 运行的 Viggle-Animate，或 bitGen 自己的原生引擎，后者在各分段之间始终保持模型已加载。 *Where:* Swap 对话框的 Engine。 *Since:* 2.344.0
 - **多个首帧** — 每个分段最多生成四个首帧，再从中选择一个。 *Where:* Swap 对话框。 *Since:* 2.348.0
 - **安全模式** — 出现黑屏的镜次会在关闭所有可能导致黑屏的选项后重新渲染。 *Where:* Swap 对话框的设置。 *Since:* 2.350.0
 - **OpenJutsu 引擎** — D3voz 的 OpenJutsu 工作流：SAM 3.1 跟踪人物（1-4 个带角色的人，或要更换、移除、作为背景的物体），灰色人体模型传递动作，MiniMax H3 只重绘这些部分；每段最长一分钟；👁 检查遮罩、🎨 修正颜色和可选的 🙂 修正面部（非商业 / AGPL-3.0 模型）。*位置：* Swap 对话框的 Engine ▸ OpenJutsu；Settings ▸ Add-ons ▸ OpenJutsu swap。*版本：* 2.949.0
@@ -1269,6 +1266,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **Qwen4 35B-A3B Uncensored** — OpenUncensored 的去除拒绝版 Qwen4（Q4_K_M 或 Q6_K，带 MTP 头）作为 LLM 下载: 不拒绝，n-gram 表保留在系统内存中。*位置:* 设置 ▸ 附加组件 ▸ LLM (3.183.0)
 - **无审查 LLM 下载仅限社区管理员** — 除非以管理员身份登录 bitGen 社区，否则不会在设置 ▸ 附加组件 ▸ LLM 中显示（下载也会被拒绝）; 自己放入 LLM 文件夹的模型仍可使用。*位置:* 设置 ▸ 附加组件 ▸ LLM (3.184.0)
 - **🧪 测试者与已验证版本** — 新版本先发给社区测试者; 一位测试者的 ✓（且没有 ✗）即向所有人发布（所有人克隆和更新的 stable 分支）; 申请成为测试者、管理员审批、立即发布或暂缓。*位置:* 💬 社区 ▸ ⋯ ▸ 🧪 测试、状态栏的 🧪、设置 ▸ 常规 ▸ ⟳ 更新 (3.185.0)
+- **🧪 从名字设为测试者；社区服务器自动上传** — 管理员在 👥 Friends（查找、好友、请求）中每个人后面看到 🧪 Tester，一键设为测试者，再点一次取消；GitHub 任务通过 FTPS 把已验证版本的 community/ 放到网站上（只传新的和改动的文件，从不碰 config.php）并检查 api.php 是否应答，main 的放到测试网站。*位置：* 💬 Community ▸ 👥 Friends、GitHub Actions 密钥 BGC_FTP_*（3.186.0）
 - **实时拖动；任意移动拉伸出的边 / 顶点** — 每次拖动 3D 手柄（拉伸 / 推拉面的箭头、旋转角度、圆角 / 倒角大小）时，实体在指针下实时重建，结束时一步撤销；拉伸出的边 / 顶点有一个圆环，可向任意方向移动（新面随之拉伸贴合），Blender 风格：X / Y / Z = 单轴，Shift = 精细，Esc / 右键 = 还原，G = 不按键抓取，E = 拉伸所选边 / 顶点并抓取；工具条的自由 X / Y / Z *位置:* 图像编辑器 - 选取 3D 图层，3D 工具条（3.144.0）
 - **多选、循环 / 环形选择、移动实体顶点、偏移面、给 AI 的干净 3D 图层** — Shift+点击多选面 / 边 / 顶点，Alt+点击边 = 循环，Ctrl+Alt+点击 = 环形；✥ 移动 (G) 移动实体自身的顶点（移动特征，X / Y / Z，实时），⬆ 全部拉伸 (E)，⧈ 偏移 (I) 内插面（内插 / 深度）；线条开关；✨ 提示词编辑看到的 3D 图层没有轮廓线（电影感光照），结果以透明背景返回 *位置:* 图像编辑器 - 选取 3D 图层，3D 工具条（3.145.0）
 - **对选取的边进行交互式圆角 / 倒角；面上文字** — 选取边（Shift / Alt 循环 / Ctrl+Alt 环形）▸ ◜ 圆角边 / ◺ 倒角边 只处理这些边，拖动边上的手柄时实体实时重建（Fusion 方式）；选取一个面 ▸ T 面上文字… 视图转向该面，文字轮廓成为面上的形状 - ⬆ 拉伸（凸起 / 雕刻）、◜ 圆角、◺ 倒角把文字放到面上 *位置:* 图像编辑器 - 选取 3D 图层，3D 工具条（3.146.0）
@@ -1584,7 +1582,7 @@ bitGen Studio 是一款本地离线的 AI 视频与图像工作室：无需账�
 - **💾 Save song（Edit Booth）与 SoulX / Seed-VC 修复** — 时间线的 💾 Save song 把所有图层（效果、自动化、关键帧、限幅器）混成一首 MP3（320 kb/s）或 WAV（16 位），存入 Sound assets 和图库，并复制一份到下载文件夹；🎤 Sing in my voice 的安装为 Numba 把 NumPy 保持在 2.4 以下，并检查 Seed-VC 自己的 inference.py。*位置：* 🎛 Edit Booth ▸ 时间线 ▸ 💾 Save song；Settings ▸ Add-ons ▸ 🎤 Sing in my voice。*版本：* 3.1.0
 - **🆕 New／🧹 Clear（Edit Booth 时间线）** — 🆕 New 开始一首新歌：带四个新图层的空时间线，尚无名称（💾 Save 时命名；旧歌保持已保存的样子）。🧹 Clear 删除所有片段、关键帧、自动化点和标记，但保留图层、速度和名称。两者都会先确认，↶ Undo 一步即可恢复。*位置：* Audio docker 的 🎹 Edit Booth 标签 ▸ 时间线工具栏。*版本：* 3.10.0
 - **🤗 Hugging Face downloads（hf_xet）** — 位于 Settings ▸ Add-ons 的第一项：把 hf_xet 装进应用的 Python 和每个附加组件的 Python 环境，让以 Xet 存储的 Hugging Face 模型下载更快、可续传，而不是退回普通 HTTP；之后安装的附加组件会自动带上它。*位置：* Settings ▸ Add-ons ▸ 🤗 Hugging Face downloads。*版本：* 3.3.0
-- **🔑 PlatoKeys — 为风格换用更轻的文本编码器** — Basic Settings ▸ Text encoder（图片和视频各一个，首项为 Style's own）列出 ComfyUI 中有 PlatoKeys 密钥可映射到某风格的文本编码器；选中后 MiniMax H3、MOSS-Image、Krea 2、Z-Image 的渲染会加载它（如 Qwen3.5-2B）代替原编码器，由 Patch CLIP (Plato Key) 节点映射 — 更快、更省显存；没有密钥的风格保持原样。Settings ▸ Add-ons ▸ 🔑 PlatoKeys 安装节点、Qwen3.5-2B、公开密钥及 bitGen 更新版 Viggle Remake 节点。*位置：* Basic Settings、Settings ▸ Add-ons。*版本：* 3.4.0
+- **🔑 PlatoKeys — 为风格换用更轻的文本编码器** — Basic Settings ▸ Text encoder（图片和视频各一个，首项为 Style's own）列出 ComfyUI 中有 PlatoKeys 密钥可映射到某风格的文本编码器；选中后 MiniMax H3、MOSS-Image、Krea 2、Z-Image 的渲染会加载它（如 Qwen3.5-2B）代替原编码器，由 Patch CLIP (Plato Key) 节点映射 — 更快、更省显存；没有密钥的风格保持原样。Settings ▸ Add-ons ▸ 🔑 PlatoKeys 安装节点、Qwen3.5-2B及公开密钥。*位置：* Basic Settings、Settings ▸ Add-ons。*版本：* 3.4.0
 
 ### 激光切割和雕刻
 

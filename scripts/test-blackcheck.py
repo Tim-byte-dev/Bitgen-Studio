@@ -42,7 +42,7 @@ if shutil.which("ffmpeg"):
 else:
     print("(no ffmpeg - skipped)")
 check("the words: all black, NaNs, retry, restart ComfyUI", all(x in BC.reason("Viggle") for x in ("Viggle render came back ALL BLACK", "NaNs", "Retry with a new seed", "restart ComfyUI")))
-for w in ("ripple_worker.py", "viggle_worker.py"):
+for w in ("ripple_worker.py",):   # 3.186.0: viggle_worker.py removed
     s = (ROOT / "misc" / w).read_text(encoding="utf-8")
     check(f"{w}: a black take fails in words before it is filed", "if BC.all_black(raw):" in s and "fail(BC.reason(" in s)
 print(f"RESULT: {P} passed, {F} failed")

@@ -42,7 +42,6 @@ R = (ROOT / "misc" / "ripple_worker.py").read_text(encoding="utf-8")
 check("ripple_worker: every model loader (UNETLoader / VAELoader / VAELoaderKJ / CLIPLoader) matched, said, or refused in words",
       all(c in R for c in ('"UNETLoader": ("unet_name"', '"VAELoader": ("vae_name"', '"VAELoaderKJ": ("vae_name"', '"CLIPLoader": ("clip_name"'))
       and "name, how = MM.best(listed, want, pat)" in R and "as your ComfyUI lists it" in R and "nothing like it is in" in R)
-V = (ROOT / "misc" / "viggle_worker.py").read_text(encoding="utf-8")
-check("viggle_worker.pick uses the same matcher", "return MM.best(names, want, pattern)[0]" in V)
+# (3.186.0: viggle_worker.py - the other user of the matcher - removed with the Viggle engine)
 print(f"RESULT: {P} passed, {F} failed")
 sys.exit(1 if F else 0)

@@ -364,9 +364,9 @@ check("numOrNull rejects NaN", S.numOrNull("abc") === null, null);
     S.save(w, st);
   fs.writeFileSync(path.join(w, ".starters"), "2026-08-01T00:00:00.000Z\n");
   const made = S.seedStarters(w);
-  check("an install with the old date stamp gets ONLY the starters it never had (Music3 2.90.1, MM3_Characters 2.135.0, MM3H-Character-ref 2.143.0, H3_Video_Ref 2.223.16, YuE2 2.229.0, YuE2 ComfyUI 2.236.0, MMH3_NativeAudio_MV 2.284.0, mmh3_chr_swap 2.328.0, LTX 2.5 2.338.0, H3_Viggle 2.352.0, Wan 2.1 + Wan 2.2 2.368.0, LTX 2.3 2.402.0, H3 Long Video (40 s) 2.872.0 (the 30 s one retired), FastH3 Omni 2.573.0, ACE-Step 1.5 2.741.0, PAN 2 2.890.0, LongCat Avatar 1.6 2.918.0, pi-H3 2 + 4 steps 3.5.0; the chain starters retired)",
+  check("an install with the old date stamp gets ONLY the starters it never had (Music3 2.90.1, MM3_Characters 2.135.0, MM3H-Character-ref 2.143.0, H3_Video_Ref 2.223.16, YuE2 ComfyUI 2.236.0, MMH3_NativeAudio_MV 2.284.0, mmh3_chr_swap 2.328.0, LTX 2.5 2.338.0, Wan 2.1 + Wan 2.2 2.368.0, LTX 2.3 2.402.0, H3 Long Video (40 s) 2.872.0 (the 30 s one retired), FastH3 Omni 2.573.0, ACE-Step 1.5 2.741.0, PAN 2 2.890.0, LongCat Avatar 1.6 2.918.0, pi-H3 2 + 4 steps 3.5.0; the chain starters retired; 3.186.0: YuE2 (its own venv) and H3_Viggle retired)",
     JSON.stringify(made.slice().sort())
-      === JSON.stringify(["MM3H-Character-ref", "MM3_Characters", "MiniMax Music3", "H3_Video_Ref", "YuE2", "YuE2 ComfyUI", "MMH3_NativeAudio_MV", "mmh3_chr_swap", "mmh3_3d_singularity", "LTX 2.5", "LTX 2.3", "H3_Viggle", "Wan 2.1", "Wan 2.2", "FastH3 Omni", "ACE-Step 1.5", "H3 Long Video (40 s)", "PAN 2", "LongCat Avatar 1.6", "pi-H3 (2 steps)", "pi-H3 (4 steps)"].sort()), made);
+      === JSON.stringify(["MM3H-Character-ref", "MM3_Characters", "MiniMax Music3", "H3_Video_Ref", "YuE2 ComfyUI", "MMH3_NativeAudio_MV", "mmh3_chr_swap", "mmh3_3d_singularity", "LTX 2.5", "LTX 2.3", "Wan 2.1", "Wan 2.2", "FastH3 Omni", "ACE-Step 1.5", "H3 Long Video (40 s)", "PAN 2", "LongCat Avatar 1.6", "pi-H3 (2 steps)", "pi-H3 (4 steps)"].sort()), made);
   /* Tim: "for this style we will use the workflows paths because it is made
      specifically for comfyui". The starter must therefore name NO loader: the
      graph's own are the single source of truth, and an override here would
@@ -622,8 +622,8 @@ check("numOrNull rejects NaN", S.numOrNull("abc") === null, null);
   const w2 = ws();
   S.seedStarters(w2);
   const st = S.read(w2, "music");
-  check("the starters include FOUR music styles — MiniMax Music3, YuE2, YuE2 ComfyUI (2.236.0) and ACE-Step 1.5 (2.741.0)",
-    st.length === 4
+  check("the starters include THREE music styles — MiniMax Music3, YuE2 ComfyUI (2.236.0) and ACE-Step 1.5 (2.741.0); 3.186.0: no YuE2 (its own venv)",
+    st.length === 3
     && st.some((x) => x.name === "ACE-Step 1.5" && x.arch === "ace-step-1.5" && x.workflow === "comfy_workflows/audio_ace_step_1_5.json"
          && x.steps === 8 && x.cfg === 1 && x.max_duration === 120 && x.te.length === 2 && x.bpm === null && x.keyscale === "")
     && st.some((x) => x.name === "YuE2 ComfyUI" && x.arch === "yue2-comfy"
@@ -632,8 +632,7 @@ check("numOrNull rejects NaN", S.numOrNull("abc") === null, null);
     && st.some((x) => x.name === "MiniMax Music3" && /^Global Metadata:/.test(x.caption)
          && /Vocal Details:/.test(x.caption) && /Arrangement:/.test(x.caption)
          && x.max_duration === 60)
-    && st.some((x) => x.name === "YuE2" && x.arch === "yue2"
-         && x.workflow === "" && /88 BPM/.test(x.caption)), st);
+    && !st.some((x) => x.name === "YuE2" || x.arch === "yue2"), st);
   check("...and it is not also listed as an image style",
     !S.read(w2, "image").some((x) => x.kind === "music"), null);
 }
@@ -762,38 +761,27 @@ console.log("=======================");
 
 /* ---- 2.229.0 YUE2 (Tim verbatim: "can we add this to our music docker,
  * use dropdown to change from minimax to yue2(we will probably add more
- * models later") ------------------------------------------------------- */
+ * models later") -> 3.186.0 (Tim: "yue doesn't work ... yue comfy works so
+ * we can keep that one"): the native "yue2" arch, its runner and get-yue2.ps1
+ * are gone; YuE2 through ComfyUI stays ------------------------------------ */
 {
-  const a = S.musicArchById("yue2");
-  check("the yue2 catalogue entry exists, engine-tagged and PINNED (the 🚧-repo rule)",
-    !!a && a.engine === "yue2" && a.model === "m-a-p/YuE2-3B"
-    && a.pin === "yue2-v0.1.6" && Array.isArray(a.te)
-    && /first use/i.test(a.notes || "") && /Length field does not apply/.test(a.notes || ""), a);
-  check("the minimax entry is engine-tagged comfy — the dropdown carries BOTH and more later is one entry each",
+  check("3.186.0: no native yue2 catalogue entry; yue2-comfy (comfy) stays",
+    !S.musicArchById("yue2") && (S.musicArchById("yue2-comfy") || {}).engine === "comfy");
+  check("the music archs are all comfy — MiniMax Music3, YuE2 (ComfyUI), ACE-Step 1.5 ...",
     (S.musicArchById("minimax-music3") || {}).engine === "comfy"
-    && S.musicArchIds().length === 4
-    && (S.musicArchById("yue2-comfy") || {}).engine === "comfy"
+    && S.musicArchIds().length === 3 && !S.musicArchIds().includes("yue2")
     // 2.741.0: ACE-Step 1.5 - comfy, last (the fallback arch stays MiniMax), takes LoRAs and the song's settings
-    && (S.musicArchById("ace-step-1.5") || {}).engine === "comfy" && S.musicArchIds()[3] === "ace-step-1.5"
-    && S.musicArchById("ace-step-1.5").loras === true && S.musicArchById("ace-step-1.5").meta.keyscales.length === 34);
+    && (S.musicArchById("ace-step-1.5") || {}).engine === "comfy" && S.musicArchIds()[2] === "ace-step-1.5"
+    && S.musicArchById("ace-step-1.5").loras === true && S.musicArchById("ace-step-1.5").meta.keyscales.length === 34, S.musicArchIds());
   const MW = fs.readFileSync(path.join(__dirname, "..", "misc", "music_worker.py"), "utf8");
-  check("music_worker dispatches BY ARCH (ENGINE_FOR) — comfy path untouched, yue2 shells the pinned venv CLI",
-    /ENGINE_FOR = \{"yue2": "yue2"\}/.test(MW)
-    && /def run_yue2\(/.test(MW)
-    && MW.includes('"yue2" / ".venv" / "Scripts" / "yue2.exe"')
+  check("music_worker: every arch through ComfyUI (ENGINE_FOR empty, no run_yue2, no yue2 venv CLI)",
+    /ENGINE_FOR = \{\}/.test(MW) && !/def run_yue2\(/.test(MW) && !MW.includes('"yue2" / ".venv"')
     && MW.includes('run_comfy(params, cfg, stored, output_dir, stem, batch, seed)'));
-  check("the yue2 runner: lyrics are the prompt, the caption is the style prompt, seed+i per song, Length said inapplicable, FLAC harvested by the shared naming rule",
-    MW.includes('"style": caption, "lyrics": lyrics')
-    && MW.includes("seed + i")
-    && MW.includes("the Length field does not apply")
-    && MW.includes('ext=".flac"')
-    && MW.includes("install it in Settings > Add-ons"));   // 2.540.4: the in-app installer (lib/addons.js)
-  check("get-yue2.ps1 ships, PINNED to yue2-v0.1.6, venv-local, and says the first-run download + VRAM truth",
-    (() => { const p = fs.readFileSync(path.join(__dirname, "..", "misc", "get-yue2.ps1"), "utf8");
-             return /\$Tag = "yue2-v0\.1\.6"/.test(p)
-                 && /yue2-infer @ https:\/\/github\.com\/multimodal-art-projection\/YuE\/archive\/refs\/tags\/\$Tag\.zip/.test(p)   // 2.540.4: the release zip, torch from the CUDA index first
-                 && /torch==2\.10\.0" --index-url https:\/\/download\.pytorch\.org\/whl\/cu130/.test(p)
-                 && /24 GB VRAM/.test(p) && /FIRST/.test(p); })());
+  check("get-yue2.ps1 and scripts/yue2_run.py are gone",
+    !fs.existsSync(path.join(__dirname, "..", "misc", "get-yue2.ps1")) && !fs.existsSync(path.join(__dirname, "..", "scripts", "yue2_run.py")));
+  check("an install's own YuE2 (arch yue2) and H3_Viggle styles are hidden; YuE2 ComfyUI is not",
+    S.removedStyle({ kind: "music", name: "My YuE", arch: "yue2" }) && S.removedStyle({ kind: "music", name: "YuE2" })
+    && S.removedStyle({ kind: "video", name: "H3_Viggle" }) && !S.removedStyle({ kind: "music", name: "YuE2 ComfyUI", arch: "yue2-comfy" }));
 }
 
 console.log(`RESULT: ${pass} passed, ${fail} failed`);

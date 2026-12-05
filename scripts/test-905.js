@@ -21,9 +21,7 @@ check("routes/characters.js: both board H3 job builders carry cfg_override from 
   (ch.match(/\.\.\.\(rs\.basic \? \{ cfg_override: rs\.basic\.cfg != null \} : \{\}\),/g) || []).length === 2);
 check("routes/characters.js: the board's H3 Long Video scenes take Override's steps / cfg / seed / model",
   /const ovb = rsAll\.basic_override \?/.test(ch) && /steps: ovb \? ovb\.steps : 0, cfg: ovb \? ovb\.cfg : null, model: ovb \? ovb\.model : ""/.test(ch));
-const hv = R("lib/h3Viggle.js");
-check("lib/h3Viggle.js: the board's Viggle scenes take Override's steps (cfg_override marks it)",
-  /if \(rs\.basic\) \{\s*if \(rs\.basic\.steps > 0\) pre\.params\.steps = rs\.basic\.steps;/.test(hv) && /pre\.params\.cfg_override = rs\.basic\.cfg != null;/.test(hv));
+// (3.186.0: lib/h3Viggle.js - the board's Viggle scenes - removed with the H3_Viggle style)
 
 // 2. H3 Long Video
 const L = require("../lib/h3LongVideo");

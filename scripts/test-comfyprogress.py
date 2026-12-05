@@ -89,7 +89,7 @@ finally:
 
 # 4
 uses = {f: (ROOT / "misc" / f).read_text(encoding="utf-8") for f in ("wan_worker.py", "ltx_worker.py", "ripple_worker.py", "seedvr2_worker.py",
-                                                             "swap_worker.py", "viggle_worker.py", "graph_worker.py", "music_worker.py")}
+                                                             "swap_worker.py", "graph_worker.py", "music_worker.py")}
 check("every ComfyUI video / graph / music worker queues through comfy_progress.run (none polls blind)",
       all("import comfy_progress as _CP" in t and "_CP.run(_comfy, base," in t and "pid = _comfy.queue(base" not in t for t in uses.values()),
       [f for f, t in uses.items() if "_CP.run(" not in t])

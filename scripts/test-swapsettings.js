@@ -33,12 +33,12 @@ check("a \"swap\" temporary LoRA list (projects/<p>/swap-loras-temp.json)", TL.K
 
 // ---- 2. the wiring
 const R = read("routes", "swapdlg.js"), CORE = read("lib", "core.js"), W = read("misc/ripple_worker.py");
-check("view: the video's own size, the size a render uses, the swap LoRAs", R.includes('video_info: vi, render_size: (RS.isViggle(st.engine) ? VS : RS).sizeFor(st.settings, vi && vi.width, vi && vi.height), loras: swapLoras(),'));
+check("view: the video's own size, the size a render uses, the swap LoRAs", R.includes('video_info: vi, render_size: RS.sizeFor(st.settings, vi && vi.width, vi && vi.height), loras: swapLoras(),'));   // 3.186.0: no Viggle size
 check("/set merges {settings}", R.includes("if (b.settings && typeof b.settings === \"object\") st.settings = RS.settingsSafe({ ...st.settings, ...b.settings });"));
 check("H3 takes the fixed seed and a set size", R.includes("RS.seedFor(st.settings, () => crypto.randomInt(0, 2 ** 31))")
   && R.includes("if (st.settings && st.settings.auto_size === false && st.settings.width && st.settings.height)"));
 check("Ripple: Tim's workflow (its _api.json), the size / steps / strength / LoRAs from ⚙, refused in words when the file is missing",
-  R.includes('const WF = viggle ? VS.WORKFLOW : RS.WORKFLOW;') && R.includes('const wf = path.join(core.BASE, "comfy_workflows", WF);') && R.includes("steps: set.steps,")
+  R.includes('const WF = RS.WORKFLOW;') && R.includes('const wf = path.join(core.BASE, "comfy_workflows", WF);') && R.includes("steps: set.steps,")
   && R.includes("strength: set.strength, loras: swapLoras() });") && R.includes("it ships in the full zip (unzip it over the install)"));
 check("core: mode ripple -> ripple_worker.py", /ripple: "ripple_worker\.py"/.test(CORE));
 check("ripple_worker: the cut, the classes asked (packs named), the LoRAs matched to ComfyUI's list, the finish",
@@ -112,7 +112,7 @@ check("the workflows ship in the full zip: Tim's UI export + its API conversion"
   await SD._api.saveSettings();
   const c = calls.filter((x) => x.url === "/api/swapdlg/set").pop();
   check("Save: POST /api/swapdlg/set {settings, max} - the fixed size, 12 steps, 1.2, the fixed seed, 4 s segments",
-    c && JSON.stringify(c.body) === JSON.stringify({ settings: { auto_size: false, width: 1152, height: 768, steps: 12, strength: 1.2, seed_mode: "fixed", seed: 4242, auto_render: true, viggle_steps: 3, viggle_strength: 1, viggle_solattn: false, viggle_safe: false, vn_steps: 4, vn_shift: 3 }, max: 4 }), c && c.body);
+    c && JSON.stringify(c.body) === JSON.stringify({ settings: { auto_size: false, width: 1152, height: 768, steps: 12, strength: 1.2, seed_mode: "fixed", seed: 4242, auto_render: true, selflift: false }, max: 4 }), c && c.body);
   check("...the dialog closes and the line says what was set", !d.querySelector("dialog.swSetDlg[open]")
     && /⚙ 1152×768 · 4\.00 s segments · 12 steps · seed 4242 · 1 LoRA/.test(dlg.querySelector(".swMsg").textContent), dlg.querySelector(".swMsg").textContent);
   check("pure: sizeFrom = the video's aspect at 768 in 32s", JSON.stringify(SD._api.sizeFrom(1080, 1920)) === '{"width":768,"height":1376}');

@@ -157,14 +157,7 @@ try:
 except Exception:                  # noqa: BLE001 - the fill then says "0 video slot(s)" as before
     _rs = None
 
-# 2.352.0 (Tim: "can we incorporate viggle into these worklows but make it a
-# new viggle workflow?"): the H3_Viggle style - a graph built around
-# ViggleAnimateConditioning is filled by scripts/h3viggle.py (the motion
-# video drives, the sheet / first frame performs), not by the H3 patcher.
-try:
-    import h3viggle as _hv
-except Exception as _e5:           # noqa: BLE001 - said when a Viggle graph arrives
-    _hv, _hv_err = None, _e5
+# (3.186.0: the H3_Viggle style and scripts/h3viggle.py were removed - Tim: "viggle gives poor results")
 
 # 2.313.0 (Tim: "save the last 2 seconds of the video as 1080p png, and use
 # one of those frames to continue the video"): scripts/tailpngs.py
@@ -3191,17 +3184,6 @@ def _write_run_tmp(src_path, graph):
     return tmp, json.loads(tmp.read_text(encoding="utf-8"))
 
 
-def _viggle_job(params):
-    """2.352.0: an H3_Viggle job (the board's flow marks it; a prompt-docker
-    render is known by its style) - its reference video is the MOTION, cut
-    per chunk by scripts/h3viggle.py, never extracted to PNG frames."""
-    if params.get("viggle"):
-        return True
-    st = params.get("video_style") if isinstance(params.get("video_style"), dict) else {}
-    names = [str(st.get("workflow") or "")] + [str(v or "") for v in (st.get("workflows") or {}).values()]
-    return st.get("name") == "H3_Viggle" or any(Path(n).name.startswith("H3_Viggle_") for n in names if n)
-
-
 def _h3_size(g, width, height, fit="down"):
     """2.379.2: an H3 graph renders in 32-px steps. Tim: "i think it is rendering at 1280x720, but ... mm can only do
     1280x704 so it is 16px vignette at the bottom of the video" (the "bluish bar at the bottom" of 2.377.1, and the
@@ -3224,53 +3206,6 @@ def _h3_size(g, width, height, fit="down"):
                   f"the last full step came out as a {int(height) - H}-px strip at the bottom of the take"
                   if H != int(height) else
                   f"render size {int(width)}x{int(height)} -> {W}x{H}: H3 renders in 32-px steps")
-
-
-def _is_viggle_graph(g):
-    """2.352.0: an H3_Viggle graph (built around ViggleAnimateConditioning)."""
-    if not any(isinstance(v, dict) and v.get("class_type") == "ViggleAnimateConditioning" for v in (g or {}).values()):
-        return False
-    if _hv is None:
-        fail(f"this is a Viggle-Animate graph (the H3_Viggle style) but scripts/h3viggle.py did not load: {_hv_err}")
-    return True
-
-
-def _viggle_fill(g, params, seg_mode, refs, first_frame, frames, up, uploads, vstyle):
-    """2.352.0: fill an H3_Viggle graph for this chunk. The motion video is the
-    job's first reference video; chunk 2+ carry on from params["_chunk_offset"].
-    -> (graph, the frames rendered, [video uploads], [audio uploads])."""
-    seed = int(params.get("seed", -1))
-    if seed < 0:
-        seed = random.randrange(0, 2**31)
-        say(f"[comfy] seed -1 -> random seed {seed}")
-    vids = [x for x in (params.get("ref_videos") or []) if x]
-    sent = []
-
-    def _upl(x):
-        say(f"[comfy] uploading {Path(x).name}")
-        name = up(x)
-        sent.append(name)
-        return name
-    try:
-        g2, n, notes = _hv.prepare(g, {
-            "seg_mode": seg_mode, "refs": refs, "first_frame": first_frame,
-            "motion": vids[0] if vids else None, "offset": int(params.get("_chunk_offset") or 0),
-            "frames": int(frames), "width": int(params["width"]), "height": int(params["height"]),
-            # 2.905.0 (Tim: "make sure it works with all video models"): Override style's steps beat Viggle's 3
-            # (the sigmas interpolated - scripts/viggle_graph.sigmas_for)
-            "seed": seed, "steps": (int(params.get("steps") or 0) if params.get("cfg_override") is not None
-                                    and int(params.get("steps") or 0) > 0 else 0)
-                                   or int(params.get("viggle_steps") or 0) or _hv.STEPS,
-            "loras": (vstyle or {}).get("loras") or [], "workdir": str(Path.cwd()),
-            "prefix": f"bitgen_{Path.cwd().name}"}, _upl)
-    except (ValueError, RuntimeError) as e:
-        fail(str(e))
-    for nline in notes:
-        say(f"[comfy] {nline}")
-    if len(vids) > 1:
-        say(f"[comfy] H3_Viggle: {len(vids) - 1} more reference video(s) left out - the first one is the motion")
-    uploads.extend(sent[:1])
-    return g2, n, sent[1:], []
 
 
 def comfy_generate(params, cfg, seg_mode, refs, first_frame, last_frame,
@@ -3323,218 +3258,204 @@ def comfy_generate(params, cfg, seg_mode, refs, first_frame, last_frame,
             rp_files.append((Path(x).name, str(x)))
             return Path(x).name         # serverless writes it by this name
         return _comfy_upload_image(base, x)
-    # 2.352.0 (Tim: "can we incorporate viggle into these worklows but make it
-    # a new viggle workflow?"): an H3_Viggle graph is filled by
-    # scripts/h3viggle.py - the motion video + the sheet / first frame - and
-    # none of the H3 patching below applies to it
-    viggle = _is_viggle_graph(g)
-    if viggle:
-        g, frames, up_vids, up_auds = _viggle_fill(g, params, seg_mode, refs, first_frame, frames,
-                                                   _up, uploads, vstyle)
-        # 2.905.0: Override style's cfg cannot reach a Viggle take - it reads no prompt (a fixed text embedding), so
-        # there is no negative to guide against; said, never silently dropped
-        _vc = float(params.get("cfg") or 1)
-        if params.get("cfg_override") and _vc > 1:
-            say(f"[comfy] Viggle: cfg {_vc:g} (Basic Settings) not used - Viggle reads no prompt (a fixed text embedding), "
-                "so there is nothing to guide against; its steps, seed, size and sampler are Basic Settings'")
-    else:
-        # 2.379.2: H3 renders in 32-px steps - never ask it for the strip it cannot draw (the bottom "vignette")
-        # 2.380.0: the size ASKED for stays in _req_w / _req_h (every chunk re-reads it); "up" renders the next
-        # 32-px step and the main loop crops each chunk back (_h3_crop)
-        _rw = int(params.setdefault("_req_w", int(params["width"])))
-        _rh = int(params.setdefault("_req_h", int(params["height"])))
-        _fit = "up" if str(params.get("h3_fit") or "") == "up" else "down"
-        _w32, _h32, _sznote = _h3_size(g, _rw, _rh, _fit)
-        if params.get("upscale_take"):
-            _sznote = None       # ⏫ of an existing take: the TAKE's own size decides, nothing is sampled at this size
-        if _sznote:
-            say(f"[comfy] {_sznote}")
-            params["width"], params["height"] = _w32, _h32
-            if _fit == "up":
-                params["_h3_crop"] = [_rw, _rh]
-            st_ = params.get("upscale_stage")
-            if isinstance(st_, dict) and st_.get("width") and st_.get("height"):
-                # the upscaler keeps the take's TRUE aspect (else 1280x704 would be stretched to 1920x1080)
-                uw, uh = int(st_["width"]), int(st_["height"])
-                if uw >= uh:
-                    uh = max(32, int(round(uw * _h32 / _w32 / 32.0)) * 32)
-                else:
-                    uw = max(32, int(round(uh * _w32 / _h32 / 32.0)) * 32)
-                if (uw, uh) != (int(st_["width"]), int(st_["height"])):
-                    say(f"[comfy] upscale size {st_['width']}x{st_['height']} -> {uw}x{uh} (the take's own aspect)")
-                    params["upscale_stage"] = dict(st_, width=uw, height=uh)
-                if _fit == "up":
-                    # the take comes out UPSCALED: crop back by the same factor (1920x1104 -> 1920x1080)
-                    ev = lambda v: max(2, int(round(v / 2.0)) * 2)
-                    params["_h3_crop"] = [ev(_rw * uw / _w32), ev(_rh * uh / _h32)]
-        srcs, snotes = _frame_sources(g, seg_mode, refs, first_frame, last_frame)
-        for nline in snotes:
-            say(f"[comfy] {nline}")
-        # 2.379.1: the H3 keyframe slots take the picture at its own size - fit first / last frames to the video's
-        if seg_mode != "ref2va" and _frame_slot_loaders(g):
-            keyset = {str(x) for x in (first_frame, last_frame) if x}
-            fitted = []
-            for x in srcs:
-                if str(x) in keyset:
-                    if params.get("_h3_crop"):
-                        x, fnote = _fit_keyframe(x, params["_req_w"], params["_req_h"],
-                                                 pad_to=(params["width"], params["height"]))
-                    else:
-                        x, fnote = _fit_keyframe(x, params["width"], params["height"])
-                    if fnote:
-                        say(f"[comfy] keyframe: {fnote}")
-                fitted.append(x)
-            srcs = fitted
-        for x in srcs:
-            say(f"[comfy] uploading {Path(x).name}")
-            uploads.append(_up(x))
-        up_vids, up_auds = [], []
-        # 2.292.0: an fl2va graph that LOADS audio/video (MMH3_NativeAudio_MV_fl2va:
-        # the board song feeds TrimAudioDuration -> NativeAudioLock) gets its
-        # references too - before this only ref2va uploaded them, and an fl2va
-        # native-audio scene would have starved the song loader.
-        _av_loaders = {"LoadAudio", "LoadVideo", "VHS_LoadAudio", "VHS_LoadAudioUpload",
-                       "VHS_LoadVideo"}
-        _fl_takes_av = seg_mode == "fl2va" and (any(
-            isinstance(nd, dict) and nd.get("class_type") in _av_loaders
-            for nd in (g or {}).values()) or (_rs is not None and _rs.takes_av(g or {})))
-        if seg_mode == "ref2va" or _fl_takes_av:   # video/sound references (project assets)
-            for x in params.get("ref_videos") or []:
-                say(f"[comfy] uploading {Path(x).name}")
-                up_vids.append(_up(x))
-            for x in params.get("ref_audios") or []:
-                say(f"[comfy] uploading {Path(x).name}")
-                up_auds.append(_up(x))
-        seed = int(params.get("seed", -1))
-        if seed < 0:
-            seed = random.randrange(0, 2**31)
-            say(f"[comfy] seed -1 -> random seed {seed}")
-        use_lora = bool((((cfg.get("engine") or {}).get("comfy") or {}).get("lora_4step")))
-        steps, steps_note = resolve_steps(g, params.get("steps", 0), use_lora)
-        say(f"[comfy] {steps_note}")
-        cfg_val = params.get("cfg", 1.0)
-        # 2.905.0: Basic Settings' Override style sent this cfg (routes/index.js, routes/characters.js cfg_override) -
-        # FastH3 / 16 GB mode keep it instead of their distilled cfg 1
-        cfg_kept = bool(params.get("cfg_override"))
-        if vstyle:
-            # the style's phases (model/steps/cfg per sampler), te, vae, loras.
-            # Phase 1's steps/cfg become THE steps/cfg the shared patch writes,
-            # unless Basic Settings set an explicit step count.
-            # phase 1's steps/cfg/size are NOT taken from the style here: Basic
-            # Settings inherited them when the style was picked and is the
-            # authority for the render (2.111.3). Later phases keep their own.
-            g, vnotes = apply_video_style(g, vstyle, explicit_steps=int(params.get("steps", 0) or 0))
-            for n in vnotes:
-                say(f"[comfy] style: {n}")
-        g = _patch_workflow(g, prompt=params["prompt"], seed=seed,
-                            frames=frames, width=params["width"], height=params["height"],
-                            steps=steps, cfg=cfg_val,
-                            images=uploads,
-                            videos=up_vids, audios=up_auds, use_lora=use_lora,
-                            clip_device=_clip_device(cfg),
-                            force_seed=bool(params.get("force_seed")) and seed >= 0,
-                            plan_seed=params.get("plan_seed"),
-                            # 2.905.0: Override style on (cfg_override set) - a chain graph's plan takes its values
-                            override=({"steps": int(params.get("steps") or 0),
-                                       "seed": int(params["seed"]) if int(params.get("seed", -1)) >= 0 else None}
-                                      if params.get("cfg_override") is not None else None),
-                            upscale=bool(params.get("upscale", True)) or bool(params.get("upscale_stage")))
-        g = _apply_refmods(g, params.get("refmods"))   # 2.225.0: cast identity mods
-        say("[comfy] " + _size_words(g, params))             # 2.906.0: the size the H3 node(s) render at, said
-        if _f3 is not None and _f3.detect(g):  # 2.573.0: FastH3 Omni - its recipe, whatever graph carries it
-            g, f3notes = _f3.apply(g, explicit_steps=int(params.get("steps", 0) or 0),
-                                   kitchen=None if rp else _kitchen_attn(base), keep_cfg=cfg_kept)
-            for n in f3notes:
-                say(f"[comfy] {n}")
-            if float(cfg_val or 1) > 1 and cfg_kept:      # 2.905.0: Override style's cfg wins (Tim: "it is not overiding with fast h3 omni")
-                say(f"[comfy] FastH3: cfg {cfg_val} (Basic Settings - Override style) - the model is distilled for cfg 1; "
-                    "above 1 = true CFG, a negative pass per step (about 2x the time)")
-            elif float(cfg_val or 1) > 1:
-                say(f"[comfy] FastH3: cfg {cfg_val} -> 1 (the model is distilled with guidance built in)")
-                cfg_val = 1.0
-        is_pi = _pi is not None and _pi.detect(g)
-        if is_pi:                              # 3.5.0: pi-H3 - its attention, cfg 1 (distilled), no 16 GB mode
-            try:
-                pinf = _pi.info(base)
-            except Exception:                  # noqa: BLE001
-                pinf = {}
-            pmiss = _pi.missing(g, pinf) if hasattr(_pi, "missing") else []
-            if pmiss:                          # 3.11.2: before queueing - say which pack and what to do (not "fix the template")
-                ttl = next((((v.get("_meta") or {}).get("title") or "") for v in g.values() if isinstance(v, dict) and v.get("class_type") == pmiss[0]), "")
-                hint = ""                      # 3.12.1: an OLD ComfyUI-piFlow / where it is / why it did not import
-                if _cm is not None and hasattr(_cm, "piflow_report"):
-                    try:
-                        hint = _cm.piflow_report(cfg, Path(__file__).resolve().parent.parent, pinf,
-                                                 (lambda: _cc._log_entries(base)) if _cc is not None else None)
-                    except Exception:          # noqa: BLE001 - the plain note stays
-                        hint = ""
-                fail("pi-H3: " + (hint or _cm.note(pmiss[0], ttl, pinf.get("version"))) if _cm is not None else ("pi-H3: " +
-                                  f"this ComfyUI has not loaded the pi-H3 nodes ({', '.join(pmiss)}) - restart ComfyUI (Settings ▸ Add-ons ▸ π pi-H3 installs them)"))
-            try:
-                att = str((((cfg.get("engine") or {}).get("comfy") or {}).get("pih3_attention")) or "auto")
-                g, pinotes = _pi.apply(g, pinf or _pi.info(base), attention=att)
-                for n in pinotes:
-                    say(f"[comfy] {n}")
-            except Exception as e:             # noqa: BLE001 - the graph's own attention stays
-                say(f"[comfy] pi-H3: attention check skipped ({e}) - the graph's built-in Sol-Attn renders")
-            if float(cfg_val or 1) > 1 and not cfg_kept:
-                say(f"[comfy] pi-H3: cfg {cfg_val} -> 1 (a 2 / 4-step distilled model)")
-                cfg_val = 1.0
-        if not rp and not is_pi:               # 2.708.0: 16 GB mode (Settings ▸ ComfyUI ▸ 16 GB mode); 3.5.0: not pi-H3
-            o16 = _vram16_opts(base, cfg, upscale_stage=bool(params.get("upscale_stage")))
-            if o16 is not None and int(params.get("steps", 0) or 0) > 0 and params.get("cfg_override") is not None:
-                o16["steps"] = int(params.get("steps"))       # 2.905.0: Override style's steps win in pass 1
-            if o16 is not None:
-                g, n16 = _h16.apply(g, o16)
-                for n in n16:
-                    say(f"[comfy] {n}")
-                if any(n.startswith("16 GB mode: pass 1 =") for n in n16) and float(cfg_val or 1) > 1 and cfg_kept:
-                    say(f"[comfy] 16 GB mode: cfg {cfg_val} (Basic Settings - Override style) kept - the 8-step LoRAs want 1")
-                elif any(n.startswith("16 GB mode: pass 1 =") for n in n16) and float(cfg_val or 1) > 1:
-                    say(f"[comfy] 16 GB mode: cfg {cfg_val} -> 1 (the 8-step LoRAs are distilled with guidance built in)")
-                    cfg_val = 1.0
-        elif rp and _vram16_cfg(cfg)["mode"] != "off":
-            say("[comfy] 16 GB mode: not used on a RunPod endpoint (its card is not this one)")
-        elif is_pi and _vram16_cfg(cfg)["mode"] != "off":   # 3.11.2: the note said "RunPod" for a pi-H3 render on this PC
-            say("[comfy] 16 GB mode: not used for pi-H3 (2 / 4 steps - it has its own recipe)")
-        if params.get("upscale_stage"):        # 2.312.0: the video docker's upscaler
-            if _us is None and params.get("upscale_take"):
-                raise RuntimeError("scripts/upscalestage.py did not load - the take cannot be upscaled")
-            if _us is None:
-                say("[comfy] upscale requested but scripts/upscalestage.py did not load - rendering without it")
+    # (3.186.0: the H3_Viggle branch removed - every graph is patched here)
+    # 2.379.2: H3 renders in 32-px steps - never ask it for the strip it cannot draw (the bottom "vignette")
+    # 2.380.0: the size ASKED for stays in _req_w / _req_h (every chunk re-reads it); "up" renders the next
+    # 32-px step and the main loop crops each chunk back (_h3_crop)
+    _rw = int(params.setdefault("_req_w", int(params["width"])))
+    _rh = int(params.setdefault("_req_h", int(params["height"])))
+    _fit = "up" if str(params.get("h3_fit") or "") == "up" else "down"
+    _w32, _h32, _sznote = _h3_size(g, _rw, _rh, _fit)
+    if params.get("upscale_take"):
+        _sznote = None       # ⏫ of an existing take: the TAKE's own size decides, nothing is sampled at this size
+    if _sznote:
+        say(f"[comfy] {_sznote}")
+        params["width"], params["height"] = _w32, _h32
+        if _fit == "up":
+            params["_h3_crop"] = [_rw, _rh]
+        st_ = params.get("upscale_stage")
+        if isinstance(st_, dict) and st_.get("width") and st_.get("height"):
+            # the upscaler keeps the take's TRUE aspect (else 1280x704 would be stretched to 1920x1080)
+            uw, uh = int(st_["width"]), int(st_["height"])
+            if uw >= uh:
+                uh = max(32, int(round(uw * _h32 / _w32 / 32.0)) * 32)
             else:
-                g, unotes = _us.apply(g, params["upscale_stage"], seed=seed)
-                for n in unotes:
-                    say(f"[comfy] {n}")
-                # 2.315.0 (Tim: "i would prefer to press the button so i can
-                # preview the scene"): the ⏫ upscales THE TAKE he previewed -
-                # the stage reads it (VAE-encoded) instead of a fresh sample
-                if params.get("upscale_take"):
-                    tk = Path(str(params["upscale_take"]))
-                    if not tk.exists():
-                        raise RuntimeError(f"the take to upscale is gone ({tk.name}) - "
-                                           "render the scene again, then ⏫")
-                    say(f"[comfy] uploading {tk.name} (the take to upscale)")
-                    g, tnotes = _us.from_take(g, _up(tk))
-                    for n in tnotes:
-                        say(f"[comfy] {n}")
-                    if not any(n.startswith("upscale: the stage reads the TAKE") for n in tnotes):
-                        raise RuntimeError("could not feed the take to the upscale stage: "
-                                           + "; ".join(tnotes))
-        # 2.366.0 (Tim: "even your prompt didn't work , cfg was 1, i am
-        # trying 3"): the H3 graphs guide with BasicGuider - no cfg input, so
-        # cfg 3 never reached them. Above 1, scripts/truecfg.py swaps in a
-        # CFGGuider with a negative clone of the H3 generator (same refs,
-        # negative text). Last, after the upscale stage read its guider.
-        if _tc is not None:
-            g, tc_notes = _tc.apply(
-                g, cfg_val, use_lora=use_lora,
-                negative=params.get("negative_prompt")
-                or (((cfg.get("engine") or {}).get("comfy") or {}).get("negative_prompt")))
-            for n in tc_notes:
-                say(f"[comfy] {n}")
+                uw = max(32, int(round(uh * _w32 / _h32 / 32.0)) * 32)
+            if (uw, uh) != (int(st_["width"]), int(st_["height"])):
+                say(f"[comfy] upscale size {st_['width']}x{st_['height']} -> {uw}x{uh} (the take's own aspect)")
+                params["upscale_stage"] = dict(st_, width=uw, height=uh)
+            if _fit == "up":
+                # the take comes out UPSCALED: crop back by the same factor (1920x1104 -> 1920x1080)
+                ev = lambda v: max(2, int(round(v / 2.0)) * 2)
+                params["_h3_crop"] = [ev(_rw * uw / _w32), ev(_rh * uh / _h32)]
+    srcs, snotes = _frame_sources(g, seg_mode, refs, first_frame, last_frame)
+    for nline in snotes:
+        say(f"[comfy] {nline}")
+    # 2.379.1: the H3 keyframe slots take the picture at its own size - fit first / last frames to the video's
+    if seg_mode != "ref2va" and _frame_slot_loaders(g):
+        keyset = {str(x) for x in (first_frame, last_frame) if x}
+        fitted = []
+        for x in srcs:
+            if str(x) in keyset:
+                if params.get("_h3_crop"):
+                    x, fnote = _fit_keyframe(x, params["_req_w"], params["_req_h"],
+                                             pad_to=(params["width"], params["height"]))
+                else:
+                    x, fnote = _fit_keyframe(x, params["width"], params["height"])
+                if fnote:
+                    say(f"[comfy] keyframe: {fnote}")
+            fitted.append(x)
+        srcs = fitted
+    for x in srcs:
+        say(f"[comfy] uploading {Path(x).name}")
+        uploads.append(_up(x))
+    up_vids, up_auds = [], []
+    # 2.292.0: an fl2va graph that LOADS audio/video (MMH3_NativeAudio_MV_fl2va:
+    # the board song feeds TrimAudioDuration -> NativeAudioLock) gets its
+    # references too - before this only ref2va uploaded them, and an fl2va
+    # native-audio scene would have starved the song loader.
+    _av_loaders = {"LoadAudio", "LoadVideo", "VHS_LoadAudio", "VHS_LoadAudioUpload",
+                   "VHS_LoadVideo"}
+    _fl_takes_av = seg_mode == "fl2va" and (any(
+        isinstance(nd, dict) and nd.get("class_type") in _av_loaders
+        for nd in (g or {}).values()) or (_rs is not None and _rs.takes_av(g or {})))
+    if seg_mode == "ref2va" or _fl_takes_av:   # video/sound references (project assets)
+        for x in params.get("ref_videos") or []:
+            say(f"[comfy] uploading {Path(x).name}")
+            up_vids.append(_up(x))
+        for x in params.get("ref_audios") or []:
+            say(f"[comfy] uploading {Path(x).name}")
+            up_auds.append(_up(x))
+    seed = int(params.get("seed", -1))
+    if seed < 0:
+        seed = random.randrange(0, 2**31)
+        say(f"[comfy] seed -1 -> random seed {seed}")
+    use_lora = bool((((cfg.get("engine") or {}).get("comfy") or {}).get("lora_4step")))
+    steps, steps_note = resolve_steps(g, params.get("steps", 0), use_lora)
+    say(f"[comfy] {steps_note}")
+    cfg_val = params.get("cfg", 1.0)
+    # 2.905.0: Basic Settings' Override style sent this cfg (routes/index.js, routes/characters.js cfg_override) -
+    # FastH3 / 16 GB mode keep it instead of their distilled cfg 1
+    cfg_kept = bool(params.get("cfg_override"))
+    if vstyle:
+        # the style's phases (model/steps/cfg per sampler), te, vae, loras.
+        # Phase 1's steps/cfg become THE steps/cfg the shared patch writes,
+        # unless Basic Settings set an explicit step count.
+        # phase 1's steps/cfg/size are NOT taken from the style here: Basic
+        # Settings inherited them when the style was picked and is the
+        # authority for the render (2.111.3). Later phases keep their own.
+        g, vnotes = apply_video_style(g, vstyle, explicit_steps=int(params.get("steps", 0) or 0))
+        for n in vnotes:
+            say(f"[comfy] style: {n}")
+    g = _patch_workflow(g, prompt=params["prompt"], seed=seed,
+                        frames=frames, width=params["width"], height=params["height"],
+                        steps=steps, cfg=cfg_val,
+                        images=uploads,
+                        videos=up_vids, audios=up_auds, use_lora=use_lora,
+                        clip_device=_clip_device(cfg),
+                        force_seed=bool(params.get("force_seed")) and seed >= 0,
+                        plan_seed=params.get("plan_seed"),
+                        # 2.905.0: Override style on (cfg_override set) - a chain graph's plan takes its values
+                        override=({"steps": int(params.get("steps") or 0),
+                                   "seed": int(params["seed"]) if int(params.get("seed", -1)) >= 0 else None}
+                                  if params.get("cfg_override") is not None else None),
+                        upscale=bool(params.get("upscale", True)) or bool(params.get("upscale_stage")))
+    g = _apply_refmods(g, params.get("refmods"))   # 2.225.0: cast identity mods
+    say("[comfy] " + _size_words(g, params))             # 2.906.0: the size the H3 node(s) render at, said
+    if _f3 is not None and _f3.detect(g):  # 2.573.0: FastH3 Omni - its recipe, whatever graph carries it
+        g, f3notes = _f3.apply(g, explicit_steps=int(params.get("steps", 0) or 0),
+                               kitchen=None if rp else _kitchen_attn(base), keep_cfg=cfg_kept)
+        for n in f3notes:
+            say(f"[comfy] {n}")
+        if float(cfg_val or 1) > 1 and cfg_kept:      # 2.905.0: Override style's cfg wins (Tim: "it is not overiding with fast h3 omni")
+            say(f"[comfy] FastH3: cfg {cfg_val} (Basic Settings - Override style) - the model is distilled for cfg 1; "
+                "above 1 = true CFG, a negative pass per step (about 2x the time)")
         elif float(cfg_val or 1) > 1:
-            say(f"[comfy] cfg {cfg_val} ignored: scripts/truecfg.py did not load and the H3 guider has no cfg input")
+            say(f"[comfy] FastH3: cfg {cfg_val} -> 1 (the model is distilled with guidance built in)")
+            cfg_val = 1.0
+    is_pi = _pi is not None and _pi.detect(g)
+    if is_pi:                              # 3.5.0: pi-H3 - its attention, cfg 1 (distilled), no 16 GB mode
+        try:
+            pinf = _pi.info(base)
+        except Exception:                  # noqa: BLE001
+            pinf = {}
+        pmiss = _pi.missing(g, pinf) if hasattr(_pi, "missing") else []
+        if pmiss:                          # 3.11.2: before queueing - say which pack and what to do (not "fix the template")
+            ttl = next((((v.get("_meta") or {}).get("title") or "") for v in g.values() if isinstance(v, dict) and v.get("class_type") == pmiss[0]), "")
+            hint = ""                      # 3.12.1: an OLD ComfyUI-piFlow / where it is / why it did not import
+            if _cm is not None and hasattr(_cm, "piflow_report"):
+                try:
+                    hint = _cm.piflow_report(cfg, Path(__file__).resolve().parent.parent, pinf,
+                                             (lambda: _cc._log_entries(base)) if _cc is not None else None)
+                except Exception:          # noqa: BLE001 - the plain note stays
+                    hint = ""
+            fail("pi-H3: " + (hint or _cm.note(pmiss[0], ttl, pinf.get("version"))) if _cm is not None else ("pi-H3: " +
+                              f"this ComfyUI has not loaded the pi-H3 nodes ({', '.join(pmiss)}) - restart ComfyUI (Settings ▸ Add-ons ▸ π pi-H3 installs them)"))
+        try:
+            att = str((((cfg.get("engine") or {}).get("comfy") or {}).get("pih3_attention")) or "auto")
+            g, pinotes = _pi.apply(g, pinf or _pi.info(base), attention=att)
+            for n in pinotes:
+                say(f"[comfy] {n}")
+        except Exception as e:             # noqa: BLE001 - the graph's own attention stays
+            say(f"[comfy] pi-H3: attention check skipped ({e}) - the graph's built-in Sol-Attn renders")
+        if float(cfg_val or 1) > 1 and not cfg_kept:
+            say(f"[comfy] pi-H3: cfg {cfg_val} -> 1 (a 2 / 4-step distilled model)")
+            cfg_val = 1.0
+    if not rp and not is_pi:               # 2.708.0: 16 GB mode (Settings ▸ ComfyUI ▸ 16 GB mode); 3.5.0: not pi-H3
+        o16 = _vram16_opts(base, cfg, upscale_stage=bool(params.get("upscale_stage")))
+        if o16 is not None and int(params.get("steps", 0) or 0) > 0 and params.get("cfg_override") is not None:
+            o16["steps"] = int(params.get("steps"))       # 2.905.0: Override style's steps win in pass 1
+        if o16 is not None:
+            g, n16 = _h16.apply(g, o16)
+            for n in n16:
+                say(f"[comfy] {n}")
+            if any(n.startswith("16 GB mode: pass 1 =") for n in n16) and float(cfg_val or 1) > 1 and cfg_kept:
+                say(f"[comfy] 16 GB mode: cfg {cfg_val} (Basic Settings - Override style) kept - the 8-step LoRAs want 1")
+            elif any(n.startswith("16 GB mode: pass 1 =") for n in n16) and float(cfg_val or 1) > 1:
+                say(f"[comfy] 16 GB mode: cfg {cfg_val} -> 1 (the 8-step LoRAs are distilled with guidance built in)")
+                cfg_val = 1.0
+    elif rp and _vram16_cfg(cfg)["mode"] != "off":
+        say("[comfy] 16 GB mode: not used on a RunPod endpoint (its card is not this one)")
+    elif is_pi and _vram16_cfg(cfg)["mode"] != "off":   # 3.11.2: the note said "RunPod" for a pi-H3 render on this PC
+        say("[comfy] 16 GB mode: not used for pi-H3 (2 / 4 steps - it has its own recipe)")
+    if params.get("upscale_stage"):        # 2.312.0: the video docker's upscaler
+        if _us is None and params.get("upscale_take"):
+            raise RuntimeError("scripts/upscalestage.py did not load - the take cannot be upscaled")
+        if _us is None:
+            say("[comfy] upscale requested but scripts/upscalestage.py did not load - rendering without it")
+        else:
+            g, unotes = _us.apply(g, params["upscale_stage"], seed=seed)
+            for n in unotes:
+                say(f"[comfy] {n}")
+            # 2.315.0 (Tim: "i would prefer to press the button so i can
+            # preview the scene"): the ⏫ upscales THE TAKE he previewed -
+            # the stage reads it (VAE-encoded) instead of a fresh sample
+            if params.get("upscale_take"):
+                tk = Path(str(params["upscale_take"]))
+                if not tk.exists():
+                    raise RuntimeError(f"the take to upscale is gone ({tk.name}) - "
+                                       "render the scene again, then ⏫")
+                say(f"[comfy] uploading {tk.name} (the take to upscale)")
+                g, tnotes = _us.from_take(g, _up(tk))
+                for n in tnotes:
+                    say(f"[comfy] {n}")
+                if not any(n.startswith("upscale: the stage reads the TAKE") for n in tnotes):
+                    raise RuntimeError("could not feed the take to the upscale stage: "
+                                       + "; ".join(tnotes))
+    # 2.366.0 (Tim: "even your prompt didn't work , cfg was 1, i am
+    # trying 3"): the H3 graphs guide with BasicGuider - no cfg input, so
+    # cfg 3 never reached them. Above 1, scripts/truecfg.py swaps in a
+    # CFGGuider with a negative clone of the H3 generator (same refs,
+    # negative text). Last, after the upscale stage read its guider.
+    if _tc is not None:
+        g, tc_notes = _tc.apply(
+            g, cfg_val, use_lora=use_lora,
+            negative=params.get("negative_prompt")
+            or (((cfg.get("engine") or {}).get("comfy") or {}).get("negative_prompt")))
+        for n in tc_notes:
+            say(f"[comfy] {n}")
+    elif float(cfg_val or 1) > 1:
+        say(f"[comfy] cfg {cfg_val} ignored: scripts/truecfg.py did not load and the H3 guider has no cfg input")
     # 2.301.0: the lossless master's taps (PNG frames + FLAC audio beside the
     # video save) - added before schema sync so the live server fills them
     raw_fps = None
@@ -3574,7 +3495,7 @@ def comfy_generate(params, cfg, seg_mode, refs, first_frame, last_frame,
                 ins["scene_range"] = want
             else:
                 say(f"[comfy] scene pin: rendering board scene {sc_n} ({want})")
-    if vstyle and isinstance(vstyle.get("accel"), dict) and not viggle:
+    if vstyle and isinstance(vstyle.get("accel"), dict):
         # accelerators go in AFTER the lora bypass/pruning settled the model
         # chain, and BEFORE schema sync fills their parameters (see the block
         # above apply_video_accel for why this exact spot).
@@ -3949,8 +3870,6 @@ def comfy_generate(params, cfg, seg_mode, refs, first_frame, last_frame,
         if rc != 0 or not out_path.exists():
             fail("could not normalize the ComfyUI output with ffmpeg")
     raw.unlink(missing_ok=True)
-    if viggle and _hv.black(out_path):             # 2.352.0: never file a black take
-        fail(_hv.BLACK_WORDS)
     # THE SILENT-SEGMENT SAFETY NET (2.170.0): if a single-scene render's
     # segment carries no audio track (the very fault 2.165.0 fixed by
     # preferring the assemble), fall back DETERMINISTICALLY: download the
@@ -5078,9 +4997,8 @@ def main() -> None:
         say("[worker] sd-cli installed into sd-cpp/.")
         sys.exit(0)
 
-    if mode in ("install_whisper", "install_omnivoice", "install_demucs", "install_viggle", "install_native"):
-        # 2.351.0: viggle = Viggle (native) - torch + diffusers' minimax_h3
-        # pipeline for our own ComfyUI-free Viggle engine, then its weights
+    if mode in ("install_whisper", "install_omnivoice", "install_demucs"):
+        # (3.186.0: install_viggle / install_native - Viggle (native)'s engine - removed)
         # 2.269.0: demucs (Meta htdemucs) joins - vocal/instrumental stem
         # separation in its own venv, same contract as the others
         # Build a dedicated venv per tool. They are kept apart on purpose:
@@ -5089,8 +5007,6 @@ def main() -> None:
         # takes both features down. OmniVoice (2.102.0) pins torch 2.8+ and
         # gets its own too.
         which = mode[len("install_"):]
-        if which == "viggle":        # 2.352.0: Viggle (native) runs on the native engine (venvs/native)
-            which = "native"
         want_cuda = not str(params.get("device") or "").startswith("cpu")
         # Plain `pip install torch` serves the CPU-ONLY wheel on Windows, which
         # is why a GPU box ends up with "Torch not compiled with CUDA enabled".
@@ -5103,14 +5019,14 @@ def main() -> None:
         if index == "cpu":                 # explicit CPU-only choice from the UI
             index, want_cuda = "", False
             say("[worker] CPU-only torch requested - skipping the CUDA wheels")
-        if not index and want_cuda and which in ("omnivoice", "demucs", "native"):
+        if not index and want_cuda and which in ("omnivoice", "demucs"):
             cap = float(params.get("cuda_capability") or 0)
             index = ("https://download.pytorch.org/whl/cu128" if cap >= 12.0
                      else "https://download.pytorch.org/whl/cu124")
             if which == "omnivoice" and cap < 12.0:
                 index = "https://download.pytorch.org/whl/cu126"   # its README pins torch 2.8
             say(f"[worker] GPU compute capability {cap or 'unknown'} -> {index}")
-        steps = (5 if index else 4) + (1 if which == "native" and params.get("fetch", True) else 0)
+        steps = 5 if index else 4
         step = [0]
 
         def stage(msg):
@@ -5147,9 +5063,8 @@ def main() -> None:
             # cannot resolve. torch/torchaudio live there; torchcodec does not
             # on every CUDA index, and bundling it here made the whole install
             # fail (taking torch with it) on indexes that lack it.
-            if run([str(vpy), "-m", "pip", "install", "torch", "torchaudio"]
-                   + (["torchvision"] if which == "native" else [])     # 2.352.0: the MiniMax-H3 pipeline's processors
-                   + ["--index-url", index, "--progress-bar", "off"], env=env) != 0:
+            if run([str(vpy), "-m", "pip", "install", "torch", "torchaudio",
+                    "--index-url", index, "--progress-bar", "off"], env=env) != 0:
                 fail(f"could not install torch from {index}. That index may not carry "
                      "wheels for this Python version - try a different CUDA build in "
                      "Settings > Audio (12.8 is the one 50-series cards need).")
@@ -5180,16 +5095,6 @@ def main() -> None:
             # 2.269.0: demucs pulls htdemucs weights from its own hub cache on
             # first separate; soundfile writes the stems
             pkgs = ["demucs", "soundfile"]
-        elif which == "native":
-            # 2.351.0: diffusers PINNED to the commit Viggle-Animate was tested
-            # with (its minimax_h3 modular pipeline is newer than any release);
-            # through git when there is one, else GitHub's source archive
-            commit = str(params.get("diffusers_commit") or "d6726f3")
-            pkgs = [(f"diffusers @ git+https://github.com/huggingface/diffusers@{commit}" if shutil.which("git")
-                     else f"diffusers @ https://github.com/huggingface/diffusers/archive/{commit}.zip"),
-                    "transformers", "accelerate", "peft", "safetensors", "av", "huggingface_hub[hf_xet]", "numpy", "pillow"]
-            if not index:
-                pkgs += ["torch", "torchvision"]    # a CUDA index installs both with torch above
         else:
             pkgs = ["soundfile"]
         # (2.264.0: the openaudio install branch was removed with the engine)
@@ -5206,9 +5111,7 @@ def main() -> None:
         # installs. Each venv now proves ITS OWN import.
         check = {"whisper": "import faster_whisper, sys; sys.stderr.write(faster_whisper.__name__)",
                  "omnivoice": "import omnivoice; print('omnivoice OK')",
-                 "demucs": "import demucs.separate; print('demucs OK')",
-                 "native": "from diffusers.modular_pipelines.minimax_h3 import MiniMaxH3VideoReference; "
-                           "import torchvision, accelerate, peft, av, torch; print('native engine OK, cuda', torch.cuda.is_available())"}[which]
+                 "demucs": "import demucs.separate; print('demucs OK')"}[which]
         if run([str(vpy), "-c", check], env=env) != 0:
             fail(f"{which} installed but its modules do not import - the venv is not "
                  "usable. For fish-speech this usually means a plain pip install was "
@@ -5223,17 +5126,6 @@ def main() -> None:
                      "print('CUDALIBS', len(d))"], env=env)
             say("[worker] if transcription later reports a missing cublas/cudnn DLL, "
                 "re-run this install, or set Device to cpu in Settings > Audio.")
-        comps = [str(c) for c in (params.get("fetch_components") or []) if str(c)]
-        if which == "native" and params.get("fetch", True) and comps:
-            # 2.352.0: only the official parts still missing (lib/nativeEngine.js decides which -
-            # your ComfyUI Viggle files are used when the engine can read them)
-            stage(f"downloading {', '.join(comps)} into {params.get('weights_root')} (resumable)")
-            fetch = Path(__file__).resolve().parent.parent / "scripts" / "native" / "fetch.py"
-            fenv = dict(env)
-            if params.get("hf_token"):
-                fenv["HF_TOKEN"] = str(params["hf_token"])
-            if run([str(vpy), "-u", str(fetch), str(params.get("weights_root") or ""), ",".join(comps)], env=fenv) != 0:
-                fail("the native engine download stopped - read the [fetch] lines above; ⤓ Install again resumes it")
         # (2.264.0: the openaudio install branch was removed with the engine)
         say(f"[worker] {which} is installed and importable: {vpy}")
         say(f"[worker] {which} venv ready")
@@ -6157,7 +6049,7 @@ def main() -> None:
     # reference videos -> 24fps frame dirs; reference audio -> wav
     ref_video_dirs, ref_audio_wavs = [], []
     rvids, rauds = params.get("ref_videos", []), params.get("ref_audios", [])
-    if mode == "ref2va" and (rvids or rauds) and not _viggle_job(params):
+    if mode == "ref2va" and (rvids or rauds):
         if not shutil.which("ffmpeg"):
             fail("reference video/audio needs ffmpeg on PATH.")
         for i, rv in enumerate(rvids, start=1):

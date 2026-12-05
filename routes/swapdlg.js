@@ -66,8 +66,7 @@ const llmChat = require("../lib/llmChat");
 const swapPrompt = require("../lib/swapPrompt");
 const RS = require("../lib/rippleSwap");              // 2.339.0
 const M3 = require("../lib/motion3d");                 // 3.158.0: 🎬 3D → Video
-const VS = require("../lib/viggleSwap");              // 2.344.0: the Viggle engine
-const VN = require("../lib/viggleNative");            // 2.351.0: Viggle (native) - our own engine
+// (3.186.0: the Viggle (H3) and Viggle (native) engines removed - Tim: "viggle gives poor results")
 const OJ = require("../lib/openjutsu");               // 2.949.0: the OpenJutsu engine (routes/openjutsu.js: its bar's endpoints)
 const ltx = require("../lib/ltx");
 const sceneEdit = require("../lib/sceneEdit");
@@ -192,8 +191,6 @@ function current() {
   }
   const s = SS.sync(st, jobOf, (r, out) => take(st, r, out));
   if (f.changed) s.changed = true;
-  // 2.350.0: safe mode fixed a black Viggle take -> ⚙ Viggle safe mode on
-  if (s.safe && s.state.settings.viggle_safe !== true) s.state.settings = RS.settingsSafe({ ...s.state.settings, viggle_safe: true });
   const p = SS.prune(s.state, (r) => fs.existsSync(fileOf(r)));
   if (s.changed || p.dropped) return SS.save(pdir(), p.state);
   return p.state;
@@ -224,7 +221,7 @@ function view(st) {
            oj_modes: OJ.MODES, oj_licence: OJ.LICENCE,                       // 2.949.0: the OpenJutsu bar
            engines: RS.ENGINES,
            // 2.342.0: the ⚙ dialog - the video's own size, the size a render uses, the swap LoRAs
-           video_info: vi, render_size: (RS.isViggle(st.engine) ? VS : RS).sizeFor(st.settings, vi && vi.width, vi && vi.height), loras: swapLoras(),
+           video_info: vi, render_size: RS.sizeFor(st.settings, vi && vi.width, vi && vi.height), loras: swapLoras(),
            picture_url: st.picture ? "/api/swapdlg/picture?v=" + encodeURIComponent(st.picture) : "" };
 }
 
@@ -326,46 +323,35 @@ function queueOpenjutsu(st, seg, o) {
   const job = core.makeJob(p, id, dir);
   return { job, seed, vr: null, engine: "openjutsu", oj: kind, note: OJ.summary(p) + (p.notes.length ? " - " + p.notes.join("; ") : "") };
 }
-/** 2.339.0: one segment through LTX Ripple - 2.344.0: or Viggle (its ✎ first frame must be done). */
+/** 2.339.0: one segment through LTX Ripple (its ✎ first frame must be done). */
 function queueRipple(st, seg, o) {
-  const eng = o.engine || st.engine, viggle = RS.isViggle(eng), native = eng === "viggle_native", nm = engineName(eng);
+  const eng = o.engine || st.engine, nm = engineName(eng);
   if (!st.video || !fs.existsSync(videoPath(st.video))) return { error: "load the video to swap first (📂 Load video)" };
   if (o.stage) return { error: `⏫ upscale is for MiniMax H3 takes - a ${nm} take is rendered at its size (set the size and ↻)` };
   if ((o.vr !== undefined ? o.vr : SS.vrParams(st.vr))) return { error: `${nm} swaps flat video - turn VR off (or use the MiniMax H3 engine)` };
   const g = st.segments.find((x) => x.id === seg.id) || seg;
   if (!ffReady(g)) return { error: "that segment has no first frame yet - ✎ make it first", needFirst: true };
-  // 2.351.0: Viggle (native) - our own engine; refused in words until it is installed
-  // 2.352.0: on the native engine server (routes/native.js)
-  if (native) { const why = require("./viggleNative").statusView().note; if (why) return { error: why }; }
   // 2.342.0: Tim's own workflow (comfy_workflows/LTX_Ripple_FFAF_Edit_v11_api.json)
-  // 2.344.0: Viggle = his viggle_animate_h3_api.json
-  const WF = viggle ? VS.WORKFLOW : RS.WORKFLOW;
+  const WF = RS.WORKFLOW;
   const wf = path.join(core.BASE, "comfy_workflows", WF);
-  if (!native && !fs.existsSync(wf)) return { error: `comfy_workflows/${WF} is missing - it ships in the full zip (unzip it over the install)` };
+  if (!fs.existsSync(wf)) return { error: `comfy_workflows/${WF} is missing - it ships in the full zip (unzip it over the install)` };
   const id = crypto.randomBytes(6).toString("hex");
   const dir = path.join(core.JOBS_DIR, id);
   fs.mkdirSync(dir, { recursive: true });
-  const image = path.join(dir, (viggle ? "viggle_first" : "ripple_first") + path.extname(g.ff.file).toLowerCase());
+  const image = path.join(dir, "ripple_first" + path.extname(g.ff.file).toLowerCase());
   fs.copyFileSync(ffPath(g), image);                       // the job keeps ITS frame
   const set = RS.settingsSafe(st.settings);
   const vi = videoInfo(st.video) || {};
-  const sz = (viggle ? VS : RS).sizeFor(set, vi.width, vi.height);
+  const sz = RS.sizeFor(set, vi.width, vi.height);
   const seed = Number.isFinite(o.seed) && o.seed >= 0 ? o.seed : RS.seedFor(set, () => crypto.randomInt(0, 2 ** 31));
-  const p = native
-    ? VN.jobParams({ video: videoPath(st.video), image, start: seg.start, frames: seg.frames, seed,
-        width: sz.width, height: sz.height, settings: set })
-    : viggle
-    ? VS.jobParams({ workflow: wf, video: videoPath(st.video), start: seg.start, frames: seg.frames, image, seed,
-        width: sz.width, height: sz.height, steps: set.viggle_steps, strength: set.viggle_strength, loras: swapLoras(),
-        solattn: set.viggle_solattn, safe: set.viggle_safe })
-    : RS.jobParams({ workflow: wf, video: videoPath(st.video), start: seg.start, frames: seg.frames, image,
+  const p = RS.jobParams({ workflow: wf, video: videoPath(st.video), start: seg.start, frames: seg.frames, image,
         text: o.text != null ? o.text : st.text, seed, width: sz.width, height: sz.height, steps: set.steps,
         strength: set.strength, loras: swapLoras() });
   if (p.error) { fs.rmSync(dir, { recursive: true, force: true }); return { error: p.error }; }
   p.no_assets = true;
   p.swapdlg = { seg: seg.id || "", upscaled: false };
   const job = core.makeJob(p, id, dir);
-  return { job, seed, vr: null, engine: eng, note: (native ? VN : viggle ? VS : RS).summary(p) };
+  return { job, seed, vr: null, engine: eng, note: RS.summary(p) };
 }
 
 /** One JPEG frame of the dialog's video at t (the VR virtual camera's view
@@ -522,14 +508,13 @@ function mount(app) {
     const todo = segs.filter((g) => !busy.has(g.id));
     if (!todo.length) return res.status(409).json({ error: "those segments are already in the queue", ...view(st) });
     if (!st.picture && st.engine !== "openjutsu") return res.status(400).json({ error: "pick the new character's picture first (the box on the left)" });
-    // 2.351.0: Viggle (native) renders without ComfyUI - only a missing ✎ first frame (Qwen) needs it
-    const down = st.engine !== "viggle_native" || todo.some((g) => !ffReady(g)) ? await comfyUp() : "";
+    const down = await comfyUp();
     if (down) return res.status(502).json({ error: down });
     const queued = [];
     // 2.339.0: LTX Ripple - a segment without its ✎ first frame gets that
     // made first (look at it / touch it up, then ▶ Swap again)
     const firsts = [];
-    if (RS.usesFirstFrame(st.engine)) {                              // 2.344.0: + Viggle
+    if (RS.usesFirstFrame(st.engine)) {
       for (const g of todo.filter((x) => !ffReady(x))) {
         const seg = st.segments.find((x) => x.id === g.id);
         if (seg.ff && seg.ff.status === "running") { firsts.push(seg.id); continue; }
@@ -588,7 +573,7 @@ function mount(app) {
         return res.status(400).json({ error: `${r0.file} is already ${size.width}x${size.height} - pick a larger Upscale resolution in the StoryBoard's ⚙` });
       stage = { model: rs.upscaler, width: u.width, height: u.height };
     }
-    const down = r0.engine === "viggle_native" ? "" : await comfyUp();          // 2.351.0: no ComfyUI for native
+    const down = await comfyUp();
     if (down) return res.status(502).json({ error: down });
     const seg = { id: r0.seg, start: r0.start, dur: r0.dur, frames: r0.frames };
     const saveVideo = st.video;

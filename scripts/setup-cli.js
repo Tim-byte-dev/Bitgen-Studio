@@ -7,7 +7,7 @@
  *   node scripts/setup-cli.js --bootstrap PYTHON        (the installers) use this
  *        python for the app and open the setup wizard at the next start
  *   node scripts/setup-cli.js [--comfy new[:DIR] | --comfy existing:DIR]
- *        [--no-omnivoice] [--whisper] [--no-llama] [--no-check] [--viggle | --no-viggle]
+ *        [--no-omnivoice] [--whisper] [--no-llama] [--no-check]
  *        [--models recommended|none|id,id,...] [--hf-token TOKEN]
  *        [--downloader auto|hf|builtin] [--install-hf-cli]
  *   node scripts/setup-cli.js --only-models --models id,id,... [--hf-token TOKEN]
@@ -22,8 +22,6 @@
  * >= 0.34 in the app's Python; --install-hf-cli pip-installs it first);
  * auto (the default) uses it when it is there, else the built-in downloader.
  *
- * --viggle (2.355.0): Viggle (native) installs at the studio's first start (components.txt viggle
- * native=0); without it components.txt says viggle native=2 (do not install). --detect shows its size.
  *
  * HF_TOKEN in the environment works like --hf-token. With no token only the
  * models that are not gated are downloaded. */
@@ -31,7 +29,7 @@
 const S = require("../lib/setupRun");
 
 function args(argv) {
-  const o = { comfy: { mode: "new", dir: "" }, omnivoice: true, whisper: false, llama: true, check: true, viggle: false,
+  const o = { comfy: { mode: "new", dir: "" }, omnivoice: true, whisper: false, llama: true, check: true,
               models: "recommended", token: process.env.HF_TOKEN || "", detect: false,
               downloader: "auto", installHf: false, onlyModels: false, listModels: false };
   for (let i = 0; i < argv.length; i++) {
@@ -46,8 +44,6 @@ function args(argv) {
     else if (a === "--whisper") o.whisper = true;
     else if (a === "--no-llama") o.llama = false;
     else if (a === "--no-check") o.check = false;
-    else if (a === "--viggle") o.viggle = true;                           // 2.355.0
-    else if (a === "--no-viggle") o.viggle = false;
     else if (a === "--models") o.models = next();
     else if (a === "--hf-token") o.token = next();
     else if (a === "--downloader") o.downloader = next();                 // 2.341.0
@@ -113,7 +109,7 @@ async function main() {
     if (!h.ok) { console.log("the Hugging Face CLI could not be installed - " + h.error); if (o.downloader === "hf") return 1; }
   }
   const r = o.onlyModels ? { steps: {}, warnings: [] }
-    : await S.install({ comfy: o.comfy, omnivoice: o.omnivoice, whisper: o.whisper, llama: o.llama, check: o.check, viggle: o.viggle,
+    : await S.install({ comfy: o.comfy, omnivoice: o.omnivoice, whisper: o.whisper, llama: o.llama, check: o.check,
                         package: o.package, hw: o.hw }, show);                       // 2.519.0
   if (o.package === "editor") { console.log("the Editor package: no models to download"); return 0; }
   if ((r.steps.python && !r.steps.python.ok) || (r.steps.comfy && !r.steps.comfy.ok)) {

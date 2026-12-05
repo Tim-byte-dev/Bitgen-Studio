@@ -1,7 +1,7 @@
 /* bitGen Studio — static/addons.js (2.540.4): Settings ▸ ADD-ONS (window.H3Addons).
- * Tim: "can we add an add ons tab to settings - install yue2?" - the optional engines (lib/addons.js): what each is
+ * Tim: "can we add an add ons tab to settings" - the optional engines (lib/addons.js): what each is
  * for, what it needs, how big it is, installed or not, and ⤓ Install / ⟳ Reinstall / 🗑 Remove; the running install's
- * log streams in the tab (one at a time). Viggle (native) uses its own installer - its job shows in the Queue.
+ * log streams in the tab (one at a time).
  * API: GET /api/addons, POST /api/addons/:id/install|remove, GET /api/addons/job?from=N (routes/addons.js).
  * 2.557.0: an add-on with a list (AI fill models - lib/aiFillAddon.js) shows its items with checkboxes, sizes and ✓
  * downloaded; ⤓ Download ticked sends {items} and 🗑 Remove models deletes the files.

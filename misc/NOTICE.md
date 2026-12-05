@@ -221,35 +221,6 @@ ComfyUI-H3-NativeAudioLock custom node (unmodified - it locks the song
 into the audio latent and never sees a reference) must be installed in
 ComfyUI for the MMH3_NativeAudio_MV style to render.
 
-## The native engine (2.351.0 Viggle (native); 2.352.0 the shared native engine)
-`scripts/native/` is bitGen Studio's own renderer. It is written for bitGen
-Studio and draws on three Apache-2.0 sources, re-implemented rather than
-copied wholesale:
-
-- **Viggle-Animate** (`inference/sample.py`, https://huggingface.co/Viggle/Viggle-Animate,
-  code under Apache-2.0 - `LICENSE-CODE` there; Copyright Viggle AI): the
-  frozen-prompt injection (`MiniMaxH3Ref2VATextEncoderStep.__call__` replaced),
-  the reference order `<Video 1>` then `<Picture 1>`, the canvas on the clip's
-  short edge, `load_lora_adapter(prefix=None, weight_name=...)`, flow shift 3,
-  4 steps. Modified: driven by the engine server's jobs; the LoRA is merged into
-  the packed weights at load; a check that it attached; NaN / out-of-memory
-  reasons in words; no audio track.
-- **Hugging Face diffusers** (`scripts/convert_minimax_h3_to_diffusers.py`):
-  the MiniMax-H3 key renames, the fused-QKV split, the SwiGLU half swap and the
-  VAE's per-head QKV reorder (`scripts/native/wstream.py` h3_dit_key / h3_vae_key).
-  The engine runs diffusers' own `minimax_h3` modular pipeline, installed at the
-  commit the Viggle release was tested with.
-- **comfy-kitchen** (Comfy Org, Apache-2.0): the int8 ConvRot layout - rows
-  multiplied by a normalised regular Hadamard block before row-wise int8 -
-  re-implemented in `wstream.py` (hadamard / rotate) to read ComfyUI's
-  `int8_tensorwise` + `convrot` files.
-
-The block streaming (weights packed in RAM, each block unpacked on the GPU
-just before it runs) follows the idea Wan2GP / mmgp made popular; no Wan2GP
-code is used. The weights (MiniMaxAI/MiniMax-H3, Viggle/Viggle-Animate, or
-the user's own ComfyUI files) are NOT shipped: they carry the MiniMax H3
-Community License and are fetched by the user.
-
 ## 🔎 Web search: SearXNG (2.886.0)
 
 - **[SearXNG](https://github.com/searxng/searxng)** (AGPL-3.0) through **[SimpleXNG](https://pypi.org/project/simplexng/)** (AGPL-3.0)
@@ -383,19 +354,13 @@ software. Daz 3D's End User License Agreement covers the content: renders and an
 are not read. Daz, Daz Studio, Genesis and dForce are names of Daz Productions, Inc.; bitGen's cloth is its own and is not
 dForce.
 
-## PlatoKeys + Viggle Remake nodes (3.4.0)
+## PlatoKeys (3.4.0)
 
 Settings ▸ Add-ons ▸ 🔑 PlatoKeys clones [Nynxz/ComfyUI-PlatoKeys](https://github.com/Nynxz/ComfyUI-PlatoKeys)
 (Apache-2.0) into ComfyUI's custom_nodes and downloads keys from [nynxz/PlatoKeys](https://huggingface.co/nynxz/PlatoKeys)
 (Apache-2.0) and Qwen3.5-2B from [Comfy-Org/Qwen3.5](https://huggingface.co/Comfy-Org/Qwen3.5) (Apache-2.0). bitGen Studio
 adds plato_keys.Load / plato_keys.PatchCLIP (or a user's PlatosKeyPatchCLIP node) to the graphs it sends when Basic Settings ▸
 Text encoder picks an encoder (scripts/plato_keys_apply.py). Nothing of PlatoKeys is copied into bitGen.
-
-comfy_nodes/ComfyUI-Viggle-Remake is Viggle Remake's ComfyUI node pack ([Viggle/Viggle-Remake](https://huggingface.co/Viggle/Viggle-Remake),
-SPDX Apache-2.0 - the header of its nodes.py), in the copy Tim updated to work with a PlatoKeys-patched text encoder
-(tokenize_segments). It is shipped unchanged apart from that and copied into ComfyUI's custom_nodes (lib/setupPacks.js).
-Powered by Viggle Remake (https://huggingface.co/Viggle/Viggle-Remake). The Viggle Remake model weights are not shipped and are
-under their own licence (the MiniMax-H3 Community License).
 
 ## pi-H3 (3.5.0)
 

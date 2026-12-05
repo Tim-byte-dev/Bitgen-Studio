@@ -283,12 +283,6 @@ def clear_before_gen(base, cfg, say, graph=None) -> bool:
     the same model files as the last graph ComfyUI was given (a queue of renders with one model); without a graph, or
     after an out-of-memory error / a crash (forgotten), it is freed as before.
     """
-    # 2.352.0: a running native Viggle engine hands its model back first (RAM + VRAM)
-    try:
-        import native_client as _nc
-        _nc.free_for_comfy(cfg, say)
-    except Exception:                                       # noqa: BLE001  (never blocks a ComfyUI job)
-        pass
     # 2.749.0 (Tim's log: the RunPod render said "VRAM kept ... the same model(s) as the last render" - this computer's
     # words): on RunPod Serverless (the studio's /rpsl adapter) each job may start on a fresh worker - nothing to keep
     # or free here

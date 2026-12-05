@@ -241,8 +241,6 @@
         <label class="opt"><input type="checkbox" id="cb_omni" checked><span>OmniVoice<small>voice cloning and text-to-speech for your characters (~3 GB)</small></span></label>
         <label class="opt"><input type="checkbox" id="cb_llama" checked><span>The assistant's engine (llama.cpp)<small>screenplays, the prompt chat and ✨ Enhance</small></span></label>
         <label class="opt"><input type="checkbox" id="cb_whisper"><span>faster-whisper<small>speech-to-text: transcripts, lyrics timing, 🎤 speaking to the assistant</small></span></label>
-        <!-- 2.355.0: optional - ComfyUI's Viggle (H3) works without it; unticked = components.txt viggle native=2 -->
-        <label class="opt"><input type="checkbox" id="cb_viggle"><span>Viggle (native)<small id="vg_note">Viggle-Animate in bitGen's own engine, without ComfyUI (optional - the swap dialog's Viggle (H3) uses ComfyUI and works without it). Installs when the studio first opens. Checking the download size…</small></span></label>
       </div>
     </div>
     <div class="note" id="welcome_err" style="color:var(--bad)"></div>
@@ -361,7 +359,6 @@
     if (d.comfy.configured) { $("cm_ex").checked = true; $("dir_ex").value = d.comfy.configured; modeChanged(); }
     if (d.llama) $("cb_llama").nextElementSibling.querySelector("small").textContent += " - already installed";
     if (d.omnivoice) $("cb_omni").nextElementSibling.querySelector("small").textContent += " - already installed";
-    viggleNote(d.viggle);
     hwInit(d);                                         // 2.519.0
   });
 
@@ -434,29 +431,16 @@
       $("cb_omni").checked = !editor && can("ai_voice");
       $("cb_llama").checked = !editor;
       $("cb_whisper").checked = !editor;
-      $("cb_viggle").checked = k.id === "full" && can("vid_swap");
     }
     $("pkg_tot").textContent = k.bytes ? `≈ ${gbs(k.bytes)} of models (you can untick them on the models page)` : "no models";
     $("b_install").textContent = (k.fits ? "Install " : "Install anyway: ") + k.label;
-  }
-  /* 2.355.0: the Viggle (native) box - what it downloads (less when the ComfyUI folder already has the
-     Viggle files its workflows name) */
-  function viggleNote(v) {
-    if (!v) return;
-    const base = "Viggle-Animate in bitGen's own engine, without ComfyUI (optional - the swap dialog's Viggle (H3) uses ComfyUI and works without it). ";
-    if (v.installed) { $("vg_note").textContent = base + "Already installed."; $("cb_viggle").checked = true; return; }
-    $("vg_note").textContent = base + `Download: ~${v.total_gb} GB`
-      + (v.venv_gb ? ` (its Python environment ~${v.venv_gb} GB + the models ~${v.gb} GB)` : ` (the models)`)
-      + (v.from_comfy && v.from_comfy.length ? ` - your ComfyUI's ${v.from_comfy.join(", ")} used instead of downloading them` : "")
-      + ". Installs when the studio first opens (follow it in the queue).";
-    if (v.value === "0") $("cb_viggle").checked = true;
   }
   function modeChanged() {
     const ex = $("cm_ex").checked;
     $("dir_new").disabled = ex; $("b_new").disabled = ex;
     $("dir_ex").disabled = !ex; $("b_ex").disabled = !ex;
     if (ex) inspectEx(); else { $("ex_note").textContent = ""; $("packs").innerHTML = "";
-      $("packs_note").textContent = "All the custom node packs the studio uses are installed with it."; if (D) viggleNote(D.viggle); }
+      $("packs_note").textContent = "All the custom node packs the studio uses are installed with it."; }
   }
   $("cm_new").onchange = modeChanged; $("cm_ex").onchange = modeChanged;
   async function inspectEx() {
@@ -467,7 +451,6 @@
     if (!r.ok) { $("ex_note").innerHTML = `<span style="color:var(--bad)">${esc(r.error)}</span>`; return; }
     exInfo = r;
     $("ex_note").textContent = `ComfyUI found (${r.main})` + (r.python ? ` · its Python: ${r.how}` : " · its Python was not found - node packs can be added but not their requirements");
-    viggleNote(r.viggle);                // 2.355.0: its Viggle files lower the download
     const miss = r.packs.filter((p) => !p.present);
     $("packs_note").textContent = miss.length ? `${miss.length} of the ${r.packs.length} node packs the studio uses are missing - they will be installed:`
       : "Every node pack the studio uses is already installed:";
@@ -523,8 +506,7 @@
     if (!editorOnly && !dir) { $("welcome_err").textContent = "Pick a folder for ComfyUI."; return; }
     if (!editorOnly && ex && !exInfo) { await inspectEx(); if (!exInfo) { $("welcome_err").textContent = "That folder is not a ComfyUI install."; return; } }
     const plan = { comfy: editorOnly ? { mode: "none", dir: "" } : { mode: ex ? "existing" : "new", dir }, omnivoice: $("cb_omni").checked, whisper: $("cb_whisper").checked,
-                   llama: $("cb_llama").checked, check: !editorOnly,
-                   viggle: $("cb_viggle").checked };   // 2.355.0: -> components.txt viggle native=0 / 2
+                   llama: $("cb_llama").checked, check: !editorOnly };
     if (PKG) plan.package = PKG;                        // 2.519.0
     if (HW) plan.hw = HW;
     planIds = ["python"].concat(editorOnly ? [] : ["comfy", "packs"], ["settings"], plan.omnivoice ? ["omnivoice"] : [], plan.whisper ? ["whisper"] : [],

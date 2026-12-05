@@ -1406,18 +1406,6 @@ node scripts/test-ffcands.js > /tmp/ffcands.log 2>&1 \
 python3 scripts/test-blackcheck.py > /tmp/blackcheck.log 2>&1 \
   && ok "blackcheck unit tests (2.348.0 an all-black take is caught - not a live one, not a fade-in)" \
   || { bad "blackcheck unit tests"; grep -a "^FAIL" /tmp/blackcheck.log | head -12; }
-python3 scripts/test-viggle.py > /tmp/viggle.log 2>&1 \
-  && ok "viggle unit tests (2.344.0 Viggle-Animate on H3: Tim's upload patched - size, clip, first frame, 3-step sigmas, DMD + swap LoRAs, output; speed patches stepped over; model names matched)" \
-  || { bad "viggle unit tests"; grep -a "^FAIL" /tmp/viggle.log | head -12; }
-python3 scripts/test-native.py > /tmp/vnpy.log 2>&1 \
-  && ok "native engine unit tests (2.352.0 the resident engine behind Viggle (native), app Python: the client + a stub server in a fake venv, the ComfyUI hand-back, the Viggle worker on the server, the fetch lists)" \
-  || { bad "native engine unit tests"; grep -a "^FAIL" /tmp/vnpy.log | head -12; }
-python3 scripts/test-h3viggle.py > /tmp/h3vgpy.log 2>&1 \
-  && ok "h3viggle unit tests (2.352.0 the H3_Viggle style, worker side: the picture per mode, the motion cut per chunk, the Viggle graph filled, worker.py ref2va / fl2va / two chunks through the stub ComfyUI)" \
-  || { bad "h3viggle unit tests"; grep -a "^FAIL" /tmp/h3vgpy.log | head -12; }
-node scripts/test-h3viggle.js > /tmp/h3vgjs.log 2>&1 \
-  && ok "h3viggle app tests (2.352.0 lib/h3Viggle: the starter, /api/generate's refusals, the board plan per scene type, the 🎬 motion video, routes/h3Viggle, the wiring, the dock's slot + picker in jsdom)" \
-  || { bad "h3viggle app tests"; grep -a "^FAIL" /tmp/h3vgjs.log | head -12; }
 node scripts/test-voicestyle.js > /tmp/voicestyle.log 2>&1 \
   && ok "voicestyle unit tests (2.363.0 speech with emotion in the voice's timbre, never its words: the writer's lines -> H3 <d> dialogue with the delivery outside, the timbre binding, an 8 s voice sample, the native plan, the writers' rules)" \
   || { bad "voicestyle unit tests"; grep -a "^FAIL" /tmp/voicestyle.log | head -12; }
@@ -1442,15 +1430,6 @@ node scripts/test-refcontext.js > /tmp/refctx.log 2>&1 \
 python3 scripts/test-refslots.py > /tmp/refslots.log 2>&1 \
   && ok "refslots unit tests (2.353.0 an H3 reference graph saved with pictures only gets video + sound slots for the references given; worker.py renders with them; a video-only ref2va works)" \
   || { bad "refslots unit tests"; grep -a "^FAIL" /tmp/refslots.log | head -12; }
-node scripts/test-components.js > /tmp/compjs.log 2>&1 \
-  && ok "components unit tests (2.353.0 components.txt + Viggle (native) installed on start: the file, the decision, the ComfyUI workflow's models used instead of a download, the after-install check + follow-up download, skip, never on the test server)" \
-  || { bad "components unit tests"; grep -a "^FAIL" /tmp/compjs.log | head -12; }
-node scripts/test-native.js > /tmp/vnjs.log 2>&1 \
-  && ok "native engine app tests (2.352.0 lib/nativeEngine: your ComfyUI Viggle files found + checked, the source per component, readiness; the routes; the wiring; the swap ⚙ Viggle block with 🔍 in jsdom)" \
-  || { bad "native engine app tests"; grep -a "^FAIL" /tmp/vnjs.log | head -12; }
-node scripts/test-viggleswap.js > /tmp/viggleswap.log 2>&1 \
-  && ok "viggleswap unit tests (2.344.0 the swap dialog's Viggle (H3) engine: the job, 480 size, ⚙ steps / DMD, the wiring, Setup's pack + models, the dialog in jsdom)" \
-  || { bad "viggleswap unit tests"; grep -a "^FAIL" /tmp/viggleswap.log | head -12; }
 python3 scripts/test-modelmatch.py > /tmp/modelmatch.log 2>&1 \
   && ok "modelmatch unit tests (2.345.0 a workflow's model -> the name THIS ComfyUI lists: a subfolder, the closest of its kind, never another family)" \
   || { bad "modelmatch unit tests"; grep -a "^FAIL" /tmp/modelmatch.log | head -12; }
@@ -4247,35 +4226,6 @@ assert d['params'].get('video_style_name')=='mmh3_chr_swap', d['params'].get('vi
 assert any('style=mmh3_chr_swap' in l for l in d.get('log',[])), d.get('log',[])[:3]
 " && ok "swap style: mmh3_chr_swap is seeded (role swap, the swap workflow), listed in swap_styles, and Swap mode rendered through it" \
   || { bad "swap style: mmh3_chr_swap missing / not used"; tail -3 /tmp/mcs328.log; }
-# ---- 2.352.0 THE H3_Viggle STYLE (Tim: "we should have a fl2va workflow too,
-# can we incorporate viggle into these worklows but make it a new viggle
-# workflow?"): the reference dock's first video is the MOTION, the picture
-# (ref2va) or the first frame (fl2va) performs it - ComfyUI's Viggle graph
-# filled by scripts/h3viggle.py (the stub renders the conditioning's length)
-HVS=$(echo "$VSJ" | python3 -c "
-import json,sys; d=json.load(sys.stdin)
-s=[x for x in d['styles'] if x['name']=='H3_Viggle'][0]
-assert s['workflows']['ref2va']=='comfy_workflows/H3_Viggle_ref2va.json' and s['workflows']['fl2va']=='comfy_workflows/H3_Viggle_fl2va.json', s
-print(s['id'])" 2>/tmp/hv352.log)
-[ -n "$HVS" ] && ok "h3viggle: the H3_Viggle style is seeded with its ref2va + fl2va Viggle workflows" || { bad "h3viggle: the style is missing"; tail -3 /tmp/hv352.log; }
-run_job h3viggle-ref2va 48 "performs the motion e2e_swap_src.mp4 from 0.00 s, 124 frames at 480x288" yes \
-  -F prompt="viggle e2e dance" -F mode=ref2va -F frames=48 -F width=480 -F height=288 -F seed=41 -F pipeline=auto -F format=mp4 \
-  -F video_style_id=$HVS -F references=@/tmp/ref.png -F 'ref_videos=["e2e_swap_src.mp4"]'
-curl -sf "http://127.0.0.1:8311/api/jobs/$LAST_ID?log_from=0" | python3 -c "
-import json,sys; L='\n'.join(json.load(sys.stdin).get('log',[]))
-for want in ('workflow H3_Viggle_ref2va.json for ref2va', 'H3_Viggle ref2va: the picture ', 'steps 3 (4-point Viggle sigmas)', 'fp16 accumulation off', 'the plan trims the take to 56'):
-    assert want in L, (want, L[-1500:])
-assert 'extracting frames from reference video' not in L and 'accelerator' not in L.lower(), L[-800:]
-" > /tmp/hv352b.log 2>&1 && ok "h3viggle: ref2va through the Viggle graph - 124 rendered (17n+5, Viggle's minimum), trimmed to the 48 asked, the 3-step DMD sigmas, fp16 accumulation off, no H3 patching" \
-  || { bad "h3viggle: the ref2va log is wrong"; tail -3 /tmp/hv352b.log; }
-run_job h3viggle-fl2va 30 "H3_Viggle fl2va: the first frame" yes \
-  -F prompt="viggle e2e first frame" -F mode=fl2va -F frames=30 -F width=480 -F height=288 -F seed=42 -F pipeline=auto -F format=mp4 \
-  -F video_style_id=$HVS -F references=@/tmp/ref.png -F 'ref_videos=["e2e_swap_src.mp4"]'
-HVT=$(curl -s -X POST http://127.0.0.1:8311/api/generate -F "prompt=x" -F "mode=t2va" -F "video_style_id=$HVS")
-HVN=$(curl -s -X POST http://127.0.0.1:8311/api/generate -F "prompt=x" -F "mode=ref2va" -F "video_style_id=$HVS" -F references=@/tmp/ref.png)
-echo "$HVT" | grep -q "pick ref2va (the character sheet / picture performs it) or fl2va" && echo "$HVN" | grep -q "needs a motion video" \
-  && ok "h3viggle: t2va and a render without a motion video are refused in words" || bad "h3viggle: not refused: $HVT $HVN"
-rm -f /tmp/hv352.log /tmp/hv352b.log comfy_workflows/H3_Viggle_ref2va_tmp.json comfy_workflows/H3_Viggle_fl2va_tmp.json
 # ---- 2.353.0 (Tim: "for video generation from prompt the h3_Video_ref workflow doesn't use video reference,
 # can we add video and sound slots when a reference video and/or sound is added"): Text mode with a
 # reference video goes through ref2va; the H3_Video_Ref graph's video slot takes it (no picture needed)
@@ -4438,7 +4388,7 @@ RPFJ=$(echo "$RP1" | python3 -c "
 import json,sys; d=json.load(sys.stdin); g=[x for x in d['segments'] if x['id']=='$RPID'][0]; print(g['ff']['job'])" 2>/dev/null)
 echo "$RP1" | python3 -c "
 import json,sys; d=json.load(sys.stdin)
-assert d['engine'] == 'ripple' and [e['id'] for e in d['engines']] == ['h3', 'ripple', 'viggle', 'viggle_native'], d.get('engine')
+assert d['engine'] == 'ripple' and [e['id'] for e in d['engines']] == ['h3', 'ripple', 'h3_3d', 'openjutsu'], d.get('engine')
 assert d['firsts'] == ['$RPID'] and d['queued'] == [] and 'first frame(s) being made with Qwen 2.1' in d['note'], d.get('note')
 " > /tmp/rp339.log 2>&1 && [ "$RPF" = "done" ] && [ -f "$PD/vidTemp/_ripple_ff_$RPID.png" ] \
   && [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8311/api/swapdlg/ff/$RPID")" = 200 ] \
@@ -4495,7 +4445,7 @@ SDJ set '{"settings":{"auto_size":false,"width":640,"height":352,"steps":12,"see
 curl -s -X POST http://127.0.0.1:8311/api/temploras/swap -H 'Content-Type: application/json' -d '{"loras":[{"path":"e2e_swaplook.safetensors","weight":0.6}]}' > /dev/null
 python3 -c "
 import json; d=json.load(open('/tmp/rpset.json'))
-assert d['settings'] == {'auto_size': False, 'width': 640, 'height': 352, 'steps': 12, 'seed_mode': 'fixed', 'seed': 777, 'strength': 1.2, 'auto_render': False, 'viggle_steps': 3, 'viggle_strength': 1, 'viggle_solattn': False, 'viggle_safe': False, 'vn_steps': 4, 'vn_shift': 3}, d['settings']
+assert d['settings'] == {'auto_size': False, 'width': 640, 'height': 352, 'steps': 12, 'seed_mode': 'fixed', 'seed': 777, 'strength': 1.2, 'auto_render': False, 'selflift': False}, d['settings']
 assert d['render_size'] == {'width': 640, 'height': 352, 'auto': False} and d['video_info']['width'] > 0, (d['render_size'], d.get('video_info'))
 " && ok "swap ⚙ settings: POST /api/swapdlg/set {settings} saves the size / steps / fixed seed / strength; the view carries the video's own size and the render size" \
   || bad "swap ⚙ settings wrong: $(head -c 300 /tmp/rpset.json)"
@@ -4577,228 +4527,6 @@ assert r['status'] == 'failed' and r['error'].startswith('the render failed: the
   && ok "ripple: a render that fails says WHY on its row - the worker's own ERROR line (here: the Ripple LoRA is not in ComfyUI's loras folder), not just 'see the job's log'" \
   || { bad "ripple: a failed render does not carry its reason ($RAF)"; tail -4 /tmp/rpauto2.log; }
 rm -f /tmp/rpauto.json /tmp/rpauto.log /tmp/rpauto2.log
-# ---- 2.344.0 (Tim, with API-viggle-animate-h3_workflow-v1.2.0.json: "uses a
-# 3 step viggle animate ... can you see if we can add viggle to our
-# styles\workflow"): the swap dialog's third engine, Viggle (H3) - the same ✎
-# first frame, then Viggle-Animate on MiniMax H3 through his upload
-# (viggle_worker). This "ComfyUI" lacks two speed patches (stepped over) and
-# has the fp16 H3 video VAE, not the int8 one his workflow names (matched).
-VGM="$SWLROOT/ComfyUI/models"; VGNEW=""
-for f in diffusion_models/minimax_h3_ref2va_viggle_pruned_int8_convrot.safetensors loras/viggle_animate_dmd_lora_r64.safetensors \
-         text_cond/fixed_embed_fwd_anyframe.safetensors vae/minimax_h3_video_vae_fp16.safetensors; do
-  [ -f "$VGM/$f" ] || { mkdir -p "$(dirname "$VGM/$f")"; : > "$VGM/$f"; VGNEW="$VGNEW $VGM/$f"; }
-done
-SDJ set '{"engine":"viggle","settings":{"auto_size":true,"viggle_steps":3,"viggle_strength":1}}' > /dev/null
-RPC=$(curl -s http://127.0.0.1:8311/api/swapdlg | python3 -c "import json,sys; print(json.load(sys.stdin)['segments'][2]['id'])")
-SDJ firstframe/clear "{\"id\":\"$RPC\"}" > /dev/null
-VG1=$(SDJ run "{\"ids\":[\"$RPC\"]}")
-VGS=$(rp_auto_wait "$RPC" 0)
-VGV=$(curl -s http://127.0.0.1:8311/api/swapdlg)
-VGJ=$(echo "$VGV" | python3 -c "import json,sys; print([r['job'] for r in json.load(sys.stdin)['results'] if r['seg']=='$RPC'][-1])" 2>/dev/null)
-python3 -c "
-import json, sys, os, subprocess, glob
-d = json.loads(sys.argv[1]); v = json.loads(sys.argv[2]); pd = sys.argv[3]
-assert d['engine'] == 'viggle' and d['firsts'] == ['$RPC'] and d['render_size'] == {'width': 864, 'height': 480, 'auto': True}, (d.get('engine'), d.get('firsts'), d.get('render_size'))
-g = [x for x in v['segments'] if x['id'] == '$RPC'][0]
-r = [x for x in v['results'] if x['seg'] == '$RPC'][-1]
-assert r['status'] == 'done' and r['engine'] == 'viggle' and r['where'] == 'temp', r
-f = os.path.join(pd, 'vidTemp', r['file'])
-n = subprocess.check_output(['ffprobe','-v','error','-count_frames','-select_streams','v:0','-show_entries','stream=nb_read_frames','-of','csv=p=0',f], text=True).strip()
-assert n == str(g['frames']), ('frames', n, g['frames'])
-a = subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_type','-of','csv=p=0',f], text=True)
-assert 'audio' in a, a
-rec = json.load(open(sorted(glob.glob('/tmp/stub-comfy-out/video_*.json'), key=os.path.getmtime)[-1]))
-c = rec.get('_classes', [])
-assert 'ViggleAnimateConditioning' in c and 'ViggleTextCondLoader' in c and 'CustomSigmas' in c, c
-assert not set(c) & {'SolAttnPatch', 'MiniMaxChunkFeedForward', 'JWImageResizeToMegapixels', 'ImageConcanate', 'BasicScheduler'}, c
-m = rec.get('_models', [])
-assert 'minimax_h3_video_vae_fp16.safetensors' in m and 'minimax_h3_ref2va_viggle_pruned_int8_convrot.safetensors' in m and 'viggle_animate_dmd_lora_r64.safetensors' in m, m
-" "$VG1" "$VGV" "$PD" > /tmp/vg344.log 2>&1 && [ "$VGS" = done ] \
-  && curl -s "http://127.0.0.1:8311/api/jobs/$VGJ" | python3 -c "
-import json,sys; L='\n'.join(json.load(sys.stdin).get('log',[]))
-for want in ('viggle_worker.py mode=viggle', 'cut at 864x480', 'MiniMaxChunkFeedForward, SolAttnPatch - stepped over', 'steps 3 (4-point Viggle sigmas)',
-             'DMD LoRA viggle_animate_dmd_lora_r64.safetensors @ 1', 'the original audio on',
-             'fp16 accumulation off - it can turn a take black'):
-    assert want in L, (want, L[-1200:])
-" >> /tmp/vg344.log 2>&1 \
-  && ok "viggle: Engine Viggle (H3) - ONE ▶ Swap makes the ✎ first frame and renders the segment through Tim's Viggle-Animate workflow (viggle_worker): 864x480 (the video's aspect at 480), 3 steps = the 4-point DMD sigmas, the missing speed patches stepped over, the H3 VAE matched to the fp16 one, every frame of the segment with its original audio, filed in vidTemp" \
-  || { bad "viggle: the render is wrong ($VGS): $(echo "$VG1" | head -c 300)"; tail -4 /tmp/vg344.log; }
-VGU=$(curl -s -o /tmp/vgu.json -w '%{http_code}' -X POST http://127.0.0.1:8311/api/swapdlg/upscale -H 'Content-Type: application/json' \
-  -d "{\"id\":\"$(echo "$VGV" | python3 -c "import json,sys; print([r['id'] for r in json.load(sys.stdin)['results'] if r['seg']=='$RPC'][-1])")\"}")
-[ "$VGU" = 400 ] && grep -q "a Viggle (H3) take is rendered at its size" /tmp/vgu.json \
-  && ok "viggle: ⏫ Upscale on a Viggle take is refused in words" || bad "viggle: upscale not refused: $VGU $(cat /tmp/vgu.json)"
-# 2.348.0 (Tim: "it rendered once, but now it is only rendering a black
-# video"): a take that comes back all black fails IN WORDS, never "done"
-curl -s -X POST http://127.0.0.1:8388/e2e/black -d '{"on":true}' > /dev/null
-VGRID=$(echo "$VGV" | python3 -c "import json,sys; print([r['id'] for r in json.load(sys.stdin)['results'] if r['seg']=='$RPC'][-1])")
-SDJ retry "{\"id\":\"$VGRID\"}" > /dev/null
-VGBS=$(rp_auto_wait "$RPC" 1)
-curl -s -X POST http://127.0.0.1:8388/e2e/black -d '{"on":false}' > /dev/null
-curl -s http://127.0.0.1:8311/api/swapdlg | python3 -c "
-import json,sys; d=json.load(sys.stdin); r=[x for x in d['results'] if x['seg']=='$RPC'][-1]
-assert r['status'] == 'failed' and 'render came back ALL BLACK, in safe mode too' in r['error'] and 'restart ComfyUI' in r['error'], r
-assert d['settings']['viggle_safe'] is False, d['settings']
-" > /tmp/vgblack.log 2>&1 && [ "$VGBS" = failed ] \
-  && ok "viggle: a take that comes back ALL BLACK - and black again in safe mode - fails in words (the model files / ComfyUI) instead of landing as a done black video" \
-  || { bad "viggle: a black take was not caught ($VGBS)"; tail -3 /tmp/vgblack.log; }
-# 2.350.0 (Tim: "the Viggle render came back ALL BLACK ... this was with
-# viggle"): ONE black take -> rendered again in safe mode (same seed; the
-# attention backend stepped over), filed as done, and ⚙ remembers safe mode
-curl -s -X POST http://127.0.0.1:8388/e2e/black -d '{"count":1}' > /dev/null
-VGFID=$(curl -s http://127.0.0.1:8311/api/swapdlg | python3 -c "import json,sys; print([r['id'] for r in json.load(sys.stdin)['results'] if r['seg']=='$RPC'][-1])")
-SDJ retry "{\"id\":\"$VGFID\"}" > /dev/null
-VGSS=$(rp_auto_wait "$RPC" 2)
-curl -s -X POST http://127.0.0.1:8388/e2e/black -d '{"on":false}' > /dev/null
-VGSV=$(curl -s http://127.0.0.1:8311/api/swapdlg)
-VGSJ=$(echo "$VGSV" | python3 -c "import json,sys; print([r['job'] for r in json.load(sys.stdin)['results'] if r['seg']=='$RPC'][-1])" 2>/dev/null)
-echo "$VGSV" | python3 -c "
-import json,sys,glob,os; d=json.load(sys.stdin); r=[x for x in d['results'] if x['seg']=='$RPC'][-1]
-assert r['status'] == 'done' and r.get('safe') is True, r
-assert d['settings']['viggle_safe'] is True, d['settings']
-rec = json.load(open(sorted(glob.glob('/tmp/stub-comfy-out/video_*.json'), key=os.path.getmtime)[-1]))
-assert 'ModelAttentionBackend' not in rec.get('_classes', []), rec.get('_classes')
-" > /tmp/vgsafe.log 2>&1 && [ "$VGSS" = done ] \
-  && curl -s "http://127.0.0.1:8311/api/jobs/$VGSJ" | python3 -c "
-import json,sys; L='\n'.join(json.load(sys.stdin).get('log',[]))
-for want in ('the take came back ALL BLACK - rendering it again in safe mode', \"ComfyUI's own attention (not comfy kitchen attention)\",
-             'chunk 1/1 (safe mode)', 'safe mode fixed it'):
-    assert want in L, (want, L[-1500:])
-" >> /tmp/vgsafe.log 2>&1 \
-  && ok "viggle: ONE black take is rendered again in SAFE MODE (fp16 accumulation off, no speed patches, ComfyUI's own attention, same seed) - filed as done, and ⚙ Viggle safe mode switches itself on" \
-  || { bad "viggle: the safe-mode retry is wrong ($VGSS)"; tail -4 /tmp/vgsafe.log; }
-VGSR=$(SDJ run "{\"ids\":[\"$RPC\"]}")
-VGS2=$(rp_auto_wait "$RPC" 3)
-VGSJ2=$(curl -s http://127.0.0.1:8311/api/swapdlg | python3 -c "import json,sys; print([r['job'] for r in json.load(sys.stdin)['results'] if r['seg']=='$RPC'][-1])" 2>/dev/null)
-[ "$VGS2" = done ] && curl -s "http://127.0.0.1:8311/api/jobs/$VGSJ2" | python3 -c "
-import json,sys; L='\n'.join(json.load(sys.stdin).get('log',[]))
-assert \"⚙ Viggle safe mode: ComfyUI's own attention\" in L and 'rendering it again in safe mode' not in L, L[-1200:]
-" > /tmp/vgsafe2.log 2>&1 \
-  && ok "viggle: with ⚙ safe mode on the next render starts in safe mode (no black first try)" \
-  || { bad "viggle: safe mode not used by the next render ($VGS2)"; tail -3 /tmp/vgsafe2.log; }
-SDJ set '{"settings":{"viggle_safe":false}}' > /dev/null
-# ---- 2.351.0 VIGGLE (NATIVE) + 2.352.0 ITS RESIDENT ENGINE (Tim: "the viggle
-# doesn't render at all now, 200sec elapsed and no steps started"; ComfyUI stays
-# the engine for everything else). Viggle (native) runs on a resident server in
-# venvs/native (scripts/native/server.py): int8 in RAM, streamed block by block,
-# loaded between segments, and it can use the ComfyUI Viggle files. Here the
-# "venv" is a fake whose python runs scripts/stub-native-server.py - same routes,
-# same NDJSON, same raw outputs - so route -> job -> worker -> client -> master
-# -> join runs for real (the real engine: scripts/test-native.py --tiny).
-VNROOT=/tmp/e2e_vn; rm -rf "$VNROOT"; mkdir -p "$VNROOT/venv/bin"
-curl -s -m 2 -X POST http://127.0.0.1:8398/shutdown > /dev/null 2>&1; sleep 0.5   # a server an aborted run left behind
-# 2.353.0: the START check wrote components.txt (viggle native=0 here) and - being the test server - installed nothing
-grep -q "^viggle native=0$" components.txt && grep -q "^# bitGen Studio components - 0 = install it on the next start, 1 = installed, 2 = do not install" components.txt \
-  && grep -q "\[components\] viggle native is not installed - install on start is off here" /tmp/h3srv.log \
-  && curl -s http://127.0.0.1:8311/api/native/status | python3 -c "import json,sys; assert json.load(sys.stdin)['job'] is None" \
-  && ok "components: the start check wrote components.txt (viggle native=0) and queued no install on the test server" \
-  || { bad "components: the start check did not run / write components.txt"; cat components.txt 2>/dev/null | tail -2; grep "components\]" /tmp/h3srv.log | tail -2; }
-# the ComfyUI folder the Viggle legs above filled (the model, its DMD LoRA, the H3 VAE) - put back after
-VNCD=$(curl -s http://127.0.0.1:8311/api/config | python3 -c "import json,sys; print(((json.load(sys.stdin).get('engine') or {}).get('comfy') or {}).get('dir') or '')")
-curl -sf -X POST http://127.0.0.1:8311/api/config -H 'Content-Type: application/json' -d "{\"engine\":{\"comfy\":{\"dir\":\"$SWLROOT/ComfyUI\"}}}" > /dev/null
-NEC() { curl -s -X POST "http://127.0.0.1:8311/api/native/$1" -H 'Content-Type: application/json' -d "$2"; }
-NEC config "{\"dir\":\"$VNROOT/w\",\"venv\":\"$VNROOT/venv\",\"port\":8398,\"prefer\":\"both\",\"picks\":{}}" > /dev/null
-SDJ set '{"engine":"viggle_native"}' > /dev/null
-VNN0=$(curl -s http://127.0.0.1:8311/api/swapdlg | python3 -c "import json,sys; print(len([r for r in json.load(sys.stdin)['results'] if r['seg']=='$RPC']))")
-VNR0=$(SDJ run "{\"ids\":[\"$RPC\"]}")
-curl -s http://127.0.0.1:8311/api/native/status | python3 -c "
-import json,sys; s=json.load(sys.stdin); r=json.loads(sys.argv[1])
-v = s['viggle']
-assert v['ready'] is False and s['venv_ready'] is False and 'base' in v['missing'] and 'viggle_assets' in v['missing'], v
-assert 'h3' not in s and s['paths']['root'] == '$VNROOT/w', s['paths']
-c = {x['id']: x for x in s['components']}
-assert any('minimax_h3_ref2va_viggle' in y['file'] for y in c['viggle']['candidates']) and c['viggle']['how'] == 'unchecked', c['viggle']
-# 2.353.0: the ComfyUI workflow names these files -> used, NOT counted as a download
-# (this ComfyUI has the fp16 video VAE, not the int8 one the workflow names: that 10.4 GB still counts - the 66 GB transformer does not)
-assert c['viggle']['workflow']['from'] == 'viggle_animate_h3_api.json' and c['viggle_lora']['workflow'] and v['gb'] < 20, (c['viggle'].get('workflow'), v['gb'])
-assert 'Viggle (native) is not installed yet - its Python environment' in r.get('error', ''), r
-" "$VNR0" > /tmp/vn0.log 2>&1 \
-  && ok "viggle native: not installed -> the swap ⚙ lists what is missing, finds the ComfyUI Viggle file its workflow names (not checked yet, not a download), and ▶ Swap on Viggle (native) is refused in words" \
-  || { bad "native engine: the not-installed state is wrong"; tail -3 /tmp/vn0.log; }
-cat > "$VNROOT/venv/bin/python" <<SH
-#!/bin/sh
-export STUB_NATIVE_LOG_DIR=$VNROOT
-case "\$*" in
-  *check.py*) exec python3 $PWD/scripts/stub-native-server.py --check "\$@" ;;
-  *) exec python3 $PWD/scripts/stub-native-server.py "\$@" ;;
-esac
-SH
-chmod +x "$VNROOT/venv/bin/python"
-for f in MiniMax-H3/modular_model_index.json MiniMax-H3/transformer_ref/config.json MiniMax-H3/vae/w.safetensors MiniMax-H3/audio_vae/w.safetensors \
-         Viggle-Animate/transformer/w.safetensors Viggle-Animate/lora/pytorch_lora_weights.safetensors Viggle-Animate/assets/fixed_embed_fwd_anyframe.pt; do
-  mkdir -p "$(dirname "$VNROOT/w/$f")"; echo x > "$VNROOT/w/$f"; done
-curl -s http://127.0.0.1:8311/api/native/status | python3 -c "
-import json,sys; s=json.load(sys.stdin)
-assert s['venv_ready'] and s['viggle']['ready'], s['viggle']
-c = {x['id']: x for x in s['components']}
-assert c['viggle']['how'] == 'official' and c['vae']['how'] == 'official' and c['base']['how'] == 'official', c['viggle']
-" > /tmp/vn1.log 2>&1 \
-  && ok "viggle native: installed (venv + the official files) -> ready; an unchecked ComfyUI file never beats a download" \
-  || { bad "native engine: the installed state is wrong"; tail -3 /tmp/vn1.log; }
-SDJ set '{"settings":{"seed_mode":"random","seed":0}}' > /dev/null
-VNR1=$(SDJ run "{\"ids\":[\"$RPC\"]}")
-VNS1=$(rp_auto_wait "$RPC" "$VNN0")
-VNV=$(curl -s http://127.0.0.1:8311/api/swapdlg)
-VNJ=$(echo "$VNV" | python3 -c "import json,sys; print([r['job'] for r in json.load(sys.stdin)['results'] if r['seg']=='$RPC'][-1])" 2>/dev/null)
-python3 -c "
-import json, sys, os, subprocess
-v = json.loads(sys.argv[1]); pd = sys.argv[2]
-g = [x for x in v['segments'] if x['id'] == '$RPC'][0]
-r = [x for x in v['results'] if x['seg'] == '$RPC'][-1]
-assert r['status'] == 'done' and r['engine'] == 'viggle_native' and r['where'] == 'temp', r
-f = os.path.join(pd, 'vidTemp', r['file'])
-n = subprocess.check_output(['ffprobe','-v','error','-count_frames','-select_streams','v:0','-show_entries','stream=nb_read_frames,width,height','-of','csv=p=0',f], text=True).strip()
-assert n == '864,480,' + str(g['frames']), ('frames', n, g['frames'])
-a = subprocess.check_output(['ffprobe','-v','error','-show_entries','stream=codec_type','-of','csv=p=0',f], text=True)
-assert 'audio' in a, a
-" "$VNV" "$PD" > /tmp/vn2.log 2>&1 && [ "$VNS1" = done ] \
-  && curl -s "http://127.0.0.1:8311/api/jobs/$VNJ" | python3 -c "
-import json,sys; j=json.load(sys.stdin); L='\n'.join(j.get('log',[]))
-for want in ('viggle_native_worker.py mode=viggle_native (Viggle-Animate, our own engine - no ComfyUI)', 'cut at 864x480',
-             'rendered as 124 frames (H3 makes 17n+5, at least 124)', 'starting the engine server (port 8398)', 'stub engine: viggle ref2va 124f 864x480',
-             'Viggle-Animate/transformer (the official weights)', 'LoRA pytorch_lora_weights.safetensors @ 1.0 merged', 'the original audio on'):
-    assert want in L, (want, L[-1500:])
-" >> /tmp/vn2.log 2>&1 \
-  && ok "viggle native: ▶ Swap renders on the shared native engine (no ComfyUI graph): the server started once, Viggle's transformer + DMD LoRA, 124 frames (17n+5) trimmed back to the segment, its own audio on, filed in vidTemp" \
-  || { bad "viggle native: the render is wrong ($VNS1): $(echo "$VNR1" | head -c 300)"; tail -4 /tmp/vn2.log; }
-SDJ set '{"settings":{"seed_mode":"fixed","seed":666}}' > /dev/null
-VNR2=$(SDJ run "{\"ids\":[\"$RPC\"]}")
-VNS2=$(rp_auto_wait "$RPC" "$((VNN0 + 1))")
-curl -s http://127.0.0.1:8311/api/swapdlg | python3 -c "
-import json,sys; d=json.load(sys.stdin); r=[x for x in d['results'] if x['seg']=='$RPC'][-1]
-assert r['status'] == 'failed' and 'the model produced NaN / inf pixels' in r['error'], r
-" > /tmp/vn3.log 2>&1 && [ "$VNS2" = failed ] \
-  && ok "viggle native: the engine's own reason (NaN pixels) lands on the row in words" \
-  || { bad "viggle native: a failed native render is not said ($VNS2)"; tail -3 /tmp/vn3.log; }
-# 🔍 the ComfyUI files: the header check (the stub reads nothing, says ok) -> the Viggle file you already have wins
-VNK=$(curl -s -X POST http://127.0.0.1:8311/api/viggle-native/check -H 'Content-Type: application/json' -d '{}')
-SDJ set '{"settings":{"seed_mode":"random","seed":0}}' > /dev/null
-VNR3=$(SDJ run "{\"ids\":[\"$RPC\"]}")
-VNS3=$(rp_auto_wait "$RPC" "$((VNN0 + 2))")
-VNJ3=$(curl -s http://127.0.0.1:8311/api/swapdlg | python3 -c "import json,sys; print([r['job'] for r in json.load(sys.stdin)['results'] if r['seg']=='$RPC'][-1])" 2>/dev/null)
-echo "$VNK" | python3 -c "
-import json,sys; s=json.load(sys.stdin); c={x['id']: x for x in s['sources']}
-assert s['checked'] >= 3 and s['ready'] and c['viggle']['how'] == 'comfy' and 'minimax_h3_ref2va_viggle_pruned_int8_convrot' in c['viggle']['file'], c['viggle']
-assert c['viggle_lora']['how'] == 'comfy' and c['vae']['how'] == 'comfy', (c['viggle_lora'], c['vae'])
-" > /tmp/vn4.log 2>&1 && [ "$VNS3" = done ] && curl -s "http://127.0.0.1:8311/api/jobs/$VNJ3" | python3 -c "
-import json,sys; L='\n'.join(json.load(sys.stdin).get('log',[]))
-assert 'minimax_h3_ref2va_viggle_pruned_int8_convrot.safetensors (ComfyUI file)' in L and 'LoRA viggle_animate_dmd_lora_r64.safetensors @ 1.0' in L, L[-1200:]
-assert 'starting the engine server' not in L, 'the server should have stayed up'
-" >> /tmp/vn4.log 2>&1 \
-  && curl -s -X POST http://127.0.0.1:8311/api/components/check -H 'Content-Type: application/json' -d '{"install":false}' | python3 -c "
-import json,sys; d=json.load(sys.stdin)
-assert d['values']['viggle native'] == '1' and d['decisions']['viggle native']['action'] == 'none', d['values']
-" >> /tmp/vn4.log 2>&1 && grep -q "^viggle native=1$" components.txt \
-  && ok "viggle native: 🔍 Use my ComfyUI files -> the Viggle model, its DMD LoRA and the H3 VAE you already have are used (no download); the server kept running between jobs" \
-  || { bad "native engine: the ComfyUI files were not taken ($VNS3)"; tail -3 /tmp/vn4.log; }
-NEC server '{"action":"stop"}' > /dev/null      # BEFORE the port goes back to 8199 - stops the 8398 server
-NEC config '{"dir":"","venv":"","port":8199,"picks":{}}' > /dev/null
-curl -sf -X POST http://127.0.0.1:8311/api/config -H 'Content-Type: application/json' -d "{\"engine\":{\"comfy\":{\"dir\":\"$VNCD\"}}}" > /dev/null
-SDJ set '{"engine":"viggle","settings":{"seed_mode":"random","seed":0}}' > /dev/null
-rm -f components.txt /tmp/compjs.log
-rm -rf "$VNROOT" /tmp/vn0.log /tmp/vn1.log /tmp/vn2.log /tmp/vn3.log /tmp/vn4.log
-rm -f /tmp/vgsafe.log /tmp/vgsafe2.log
-[ -n "$VGNEW" ] && rm -f $VGNEW
-rm -f /tmp/vg344.log /tmp/vgu.json /tmp/vgblack.log
 SDJ set '{"engine":"h3"}' > /dev/null
 curl -s -X POST http://127.0.0.1:8311/api/temploras/swap -H 'Content-Type: application/json' -d '{"loras":[]}' > /dev/null
 rm -f "$SWLROOT/ComfyUI/models/loras/LTX/LTX25_Ripple_v11.safetensors" "$SWLROOT/ComfyUI/models/loras/e2e_swaplook.safetensors" /tmp/rpset.json
@@ -11963,10 +11691,7 @@ H3_URL=http://127.0.0.1:8311/ node scripts/test-ui5405-ui.js > /tmp/ui5405.log 2
   && ok "2.540.5 browser test: Settings ▸ General ▸ ⟳ Updates - check, the commits, ⤓ Update now asks, the log, restart - or SKIP without playwright" \
   || { bad "2.540.5 updater browser test"; grep -a "FAIL\|Error" -A2 /tmp/ui5405.log | head -14; }
 
-# ---- 2.540.6 (YuE2 on Windows without symlink rights)
-node scripts/test-yue2run5406.js > /tmp/yr5406.log 2>&1 \
-  && ok "yue2 runner (2.540.6: the Hugging Face cache told to copy instead of symlink before yue2's CLI runs; music_worker launches it from the venv)" \
-  || { bad "2.540.6 yue2 runner"; grep -a "^FAIL" -A2 /tmp/yr5406.log | head -14; }
+# ---- 2.540.6
 node scripts/test-themeedit5406.js > /tmp/te5406.log 2>&1 \
   && ok "theme edit page guard (2.540.6: html / body / :root / * keep colours but are never sized, moved or hidden - set, cleaned on load, saved)" \
   || { bad "2.540.6 theme edit page guard"; grep -a "^FAIL" -A2 /tmp/te5406.log | head -14; }
@@ -11974,10 +11699,6 @@ node scripts/test-pushbat5406.js > /tmp/pb5406.log 2>&1 \
   && ok "push-to-github.bat (2.540.6: CRLF, labels, no parens in a block, a dropped zip runs from TEMP, tracked files only, the private notes never committed, never a force push + the zip step's git commands for real)" \
   || { bad "2.540.6 push-to-github.bat"; grep -a "^FAIL" -A2 /tmp/pb5406.log | head -14; }
 
-# ---- 2.540.7 (YuE2 without FlashAttention)
-node scripts/test-yue2attn5406.js > /tmp/ya5407.log 2>&1 \
-  && ok "yue2 attention (2.540.7: no FlashAttention in PyTorch -> cuDNN / sdpa in the CUDA graph; music_worker retries sdpa then torch-eager on an attention error, remembers it, an OOM is not retried)" \
-  || { bad "2.540.7 yue2 attention"; grep -a "^FAIL" -A2 /tmp/ya5407.log | head -14; }
 
 # ---- 2.541.0 (the prompt docker's ▾ + Blender mode in the image editor)
 node scripts/test-imgop541.js > /tmp/op541.log 2>&1 \

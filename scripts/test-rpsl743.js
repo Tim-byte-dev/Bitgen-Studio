@@ -43,7 +43,9 @@ const dangling = (g) => nodesOf(g).flatMap(([k, n]) => Object.entries(n.inputs |
   check("…a silent one gets no audio input; every VHS_VideoCombine saved is changed; no link left dangling; the workflow given is not touched",
     !("audio" in a1.graph[a1.graph["786"].inputs.video[0]].inputs) && !nodesOf(a1.graph).some(([, n]) => n.class_type === "VHS_VideoCombine")
       && dangling(a1.graph).length === 0 && JSON.stringify(rip) === rip0, dangling(a1.graph));
-  const vig = S.adapt(wf("viggle_animate_h3_api.json")).graph;
+  // (3.186.0: viggle_animate_h3_api.json is gone - a preview built here instead)
+  const vig = S.adapt({ "21": { class_type: "SaveVideo", inputs: { video: ["5", 0], filename_prefix: "x", format: "mp4", codec: "h264" } },
+    "30": { class_type: "VHS_VideoCombine", inputs: { images: ["4", 0], frame_rate: 24, save_output: false, format: "video/h264-mp4", filename_prefix: "p" } } }).graph;
   check("…a preview (save_output false) is left alone - nothing to bring back", vig["30"].class_type === "VHS_VideoCombine" && vig["21"].class_type === "SaveVideo");
   const ace = S.adapt(wf("audio_ace_step_1_5.json"));
   const asv = ace.graph["107"], acv = ace.graph[asv.inputs.video[0]], aei = ace.graph[acv.inputs.images[0]];

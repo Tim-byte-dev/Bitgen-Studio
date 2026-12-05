@@ -50,8 +50,7 @@ check("worker: FastH3 keeps Override's cfg (keep_cfg=cfg_kept) and only forces 1
       "keep_cfg=cfg_kept" in W and re.search(r"if float\(cfg_val or 1\) > 1 and cfg_kept:.*\n.*\n.*\n\s+elif float\(cfg_val or 1\) > 1:\n.*\n\s+cfg_val = 1\.0", W) is not None)
 check("worker: 16 GB mode keeps Override's cfg and gets its steps for pass 1",
       "16 GB mode: cfg {cfg_val} (Basic Settings - Override style) kept" in W and 'o16["steps"] = int(params.get("steps"))' in W)
-check("worker: Viggle takes Override's steps; its cfg said, not silently dropped",
-      'params.get("cfg_override") is not None\n' in W and "Viggle reads no prompt (a fixed text embedding)" in W)
+check("worker: the Viggle branch is gone (3.186.0) - nothing of it left in worker.py", "Viggle reads no prompt" not in W and "_viggle_job" not in W)
 check("worker: _patch_workflow gets override= only with Override style on", "override=({\"steps\": int(params.get(\"steps\") or 0)," in W
       and 'if params.get("cfg_override") is not None else None)' in W)
 import worker as WK          # noqa: E402

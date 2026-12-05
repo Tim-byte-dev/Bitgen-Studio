@@ -2062,107 +2062,14 @@ and **RES4LYF** besides KJNodes and VideoHelperSuite (*Settings → Models → �
 Model catalog*; the packs in Setup). A missing node is named, with its pack,
 when the render starts.
 
-**Engine: Viggle (H3)** (2.344.0) — Viggle-Animate, a MiniMax H3 finetune
-made for character replacement. It works exactly like LTX Ripple: each
-segment gets its ✎ first frame (the character repainted into the segment's
-first frame by Qwen Image 2.1), and Viggle carries that frame through the
-clip, keeping the motion, timing and camera. The workflow is Tim's upload,
-`viggle_animate_h3_api.json` (in the full zip's `comfy_workflows` folder).
-
-- **Size:** "from the video" is the video's aspect at **480** on the short
-  side (Viggle's own canvas is 480 × 832); set your own in ⚙.
-- **Viggle steps** (⚙): **3** is the fast DMD schedule the workflow uses
-  ("a 3 step Viggle Animate"); 5 and 7 are its slower, finer presets.
-- **Viggle DMD** (⚙): the DMD LoRA's strength (1).
-- **Speed patches** (⚙, off by default): the workflow's Sol-Attn attention
-  patch and its fp16 accumulation. Both are faster when they work, but
-  Sol-Attn crashed ComfyUI in a real test and fp16 accumulation can turn a
-  take black, so the app leaves them off unless you tick the box.
-- **Safe mode** (⚙, 2.350.0): renders with everything that can make a black
-  take switched off. That means no speed patches, no fp16 accumulation,
-  ComfyUI's own attention instead of the workflow's attention backend, and
-  the fp16 H3 VAE instead of the int8 one when you have both. It is slower.
-- **A black take:** when a Viggle take comes back all black, the app renders
-  it once more in safe mode with the same seed. If that works, the take is
-  filed as done, the line says 🛟, and ⚙ safe mode stays on for the next
-  renders (untick it to try the fast settings again). If it is black in safe
-  mode too, the row says so: then it is the model files or ComfyUI itself.
-  Restart ComfyUI, update it and its custom nodes, and check that the model
-  downloads finished.
-- ⚙ LoRAs are added after the DMD LoRA. The Direction box is not used (Viggle
-  has a fixed text conditioning).
-- The take is every frame of the segment with the original sound.
-- **Frame counts** (2.351.0): MiniMax H3 only renders 17 × n + 5 frames, at
-  least 124 (about 5.2 s) and at most 362 (15.08 s). A shorter or odd-length
-  segment is rendered at the next valid count and trimmed back afterwards.
-  Before 2.351.0 the segment's own count (for example 120 or 48) was sent,
-  which the H3 video VAE cannot encode. That was the likely cause of the
-  black takes.
-
-**Engine: Viggle (native)** (2.351.0; its own resident engine since 2.352.0)
-is the same Viggle-Animate model run by bitGen's own engine, with no ComfyUI
-graph. It is optional: ComfyUI stays the engine for everything else, and the
-plain **Viggle (H3)** engine above works without it. It uses Viggle's frozen
-prompt embedding, so no text encoder is needed, and renders 4 steps
-(3 passes) at flow shift 3, Viggle's own settings.
-
-- **Install:** ⚙ → *Viggle native* → **⤓ Install**. It builds its own
-  Python environment (`venvs/native`) and downloads only what is still
-  missing.
-- **🔍 Use my ComfyUI files:** the engine reads only each file's header and
-  uses your ComfyUI Viggle model, its DMD LoRA and the H3 VAE when it can
-  (bf16, int8, int8-ConvRot or fp8; nvfp4 cannot be read). The ⚙ block lists
-  where each part comes from: your file by name, "ComfyUI file found - 🔍 to
-  use it", or missing. Only what is still missing is downloaded.
-- **Memory** (2.352.0): the 2.351 engine loaded the 66 GB model in full
-  precision *and* a pinned copy, more RAM than a 128 GB machine has, so the
-  render sat at "no steps started". The model now stays packed as int8 in
-  RAM (about half the size). Each block is unpacked on the GPU just before it
-  runs, while the next one is already being copied (Wan2GP's technique,
-  written from scratch). A small local server keeps the model loaded between
-  segments, so only the first render of a session pays the load, and it
-  hands the RAM and GPU back when a ComfyUI job starts. The log shows the
-  load in steps ("packing the weights N%").
-- **Installed on start** (2.353.0): every start checks whether Viggle
-  (native) is installed and records it in `components.txt` in the install
-  folder. A 0 starts the install straight away (follow it in the queue). The install reads the
-  model files your ComfyUI workflows name (`viggle_animate_h3_api.json`, then
-  the H3_Viggle and other workflows): the Viggle model, its DMD LoRA and the
-  H3 video and audio VAEs. When those files are in ComfyUI's model folders
-  they are used, not downloaded. Once the Python environment is built, each
-  one is checked; only a file the engine cannot read is downloaded (one extra
-  install, and the DMD LoRA is now its own 2.5 GB download). The rest is
-  small: the configs and Viggle's prompt embedding.
-- **`components.txt`** (2.355.0): `viggle native=0` installs it on the next
-  start, `1` means it is installed (nothing happens), `2` means do not
-  install it. The setup wizard writes 0 when you tick **Viggle (native)** and
-  2 when you don't; the box shows the download size. A 2 can still be
-  installed with ⚙ → Viggle native → ⤓ Install, and becomes 1 once it is
-  installed.
-- **Native steps / shift** (⚙): 4 and 3. More steps are not better for this
-  distilled model.
-- The ✎ first frames are still made by Qwen Image in ComfyUI. The native
-  render itself does not need ComfyUI running.
-- ⚙ LoRAs and the ComfyUI speed / safe-mode switches do not apply to the
-  native engine.
-- A take is 5 to 14.4 s (124 to 345 frames): a shorter segment is rendered
-  at 124 frames and trimmed back.
-
-Viggle needs the node pack **ComfyUI-Viggle-Animate-H3** (Setup), the
-Viggle model (`minimax_h3_ref2va_viggle_pruned_int8_convrot.safetensors`,
-21 GB, in `models/diffusion_models`), the DMD LoRA
-(`viggle_animate_dmd_lora_r64.safetensors`, `models/loras`), the text
-conditioning (`fixed_embed_fwd_anyframe.safetensors`, `models/text_cond`)
-and the MiniMax H3 video VAE (either the int8 or the fp16 one). All of them
-are in *Settings → Models → ⤓ Model catalog* under **Video - Viggle-Animate**.
-The workflow's speed patches (Sol-Attn, Chunk FeedForward) are used when your
-ComfyUI has them and skipped when it doesn't.
+**Engine: Viggle (H3)** and **Viggle (native)** were removed in 3.186.0 (they gave poor results). A swap
+set to Viggle opens on MiniMax H3.
 
 Some limits:
 
-- **Quality** and **⏫ Upscale** are H3-only (not for Ripple or Viggle takes). For a bigger Ripple take, raise
+- **Quality** and **⏫ Upscale** are H3-only (not for Ripple takes). For a bigger Ripple take, raise
   the size in ⚙ and **↻ Retry**.
-- VR is not supported on Ripple or Viggle.
+- VR is not supported on Ripple.
 - The Direction box's plain words ride along (e.g. "rain on her coat"); an H3
   prompt with `<Video 1>` tags is ignored.
 
@@ -2313,56 +2220,8 @@ the light and the room. H3 makes the **sound** too.
 
 ## The H3_Viggle style
 
-**H3_Viggle** (2.352.0) renders a scene the Viggle-Animate way, through
-ComfyUI. The scene's **motion video** drives the movement, and a picture
-says who performs it:
-
-- **ref2va:** the character sheet or picture performs it
-  (`comfy_workflows/H3_Viggle_ref2va.json`);
-- **fl2va:** the scene's first frame performs it
-  (`comfy_workflows/H3_Viggle_fl2va.json`).
-
-Both are Tim's Viggle-Animate graph with the side-by-side comparison taken
-out. They need the same ComfyUI files as the swap dialog's Viggle (H3)
-engine (see *Character swap* above).
-
-**From the prompt docker:** pick the video style **H3_Viggle** and put the
-motion clip in the reference dock's **Video** tab (its first video is the
-motion). Then:
-
-- **Ref** (ref2va): the first reference picture performs it. Viggle takes
-  one picture; the others are left out and the log says so.
-- **F/L** (fl2va): the first frame performs it.
-- **t2va** is refused, because there is no one to animate.
-
-**On the scene board:** set the StoryBoard's *Workflow* to **H3_Viggle**.
-Each scene then shows a **🎬 Motion** slot. Choose… picks a video from the
-project, another scene's take, or a file; ✕ removes it. The scene's type
-picks the variant:
-
-- **Ref:** the first cast sheet (or the scene's first picture) performs,
-  ref2va.
-- **First / Cont / Trans:** the frame the scene starts on performs, fl2va.
-  That is its First picture, else the frame it continues from.
-
-A scene without a motion video is refused in words.
-
-How the length and the render work:
-
-- **Length:** the board song's window for the scene, else the scene's own
-  length, else the motion clip's length. If the clip is shorter, its last
-  frame is held.
-- **Frames:** H3 renders 17 × n + 5 frames, and Viggle at least 124. A
-  shorter scene is rendered at 124 frames and trimmed. Longer than 15 s is
-  chunked: chunk 2 onward continues from the hand-off frame (fl2va) and cuts
-  the motion from where the last chunk stopped.
-- **The motion clip** is cut per chunk at the render size (scaled to fill,
-  centre crop, multiples of 32) at 24 fps, and its own sound stays on the
-  take.
-- Viggle's 3-step DMD schedule is used, not the ⚙ step count. The style's
-  LoRAs are chained after the DMD LoRA. fp16 accumulation is off, because it
-  can turn a Viggle take black. An all-black take is refused in words.
-- The H3 accelerators, RefMods and the ⏫ upscale stage do not apply.
+Removed in 3.186.0 with the swap dialog's Viggle engines. A copy of the style in your styles folder is hidden; a scene
+board set to H3_Viggle moves to the native audio flow.
 
 ## The SFX dock
 
@@ -4634,21 +4493,13 @@ and the install log appears in the tab. One install runs at a time.
   each add-on pinned it); add-ons installed afterwards get it on their own. A gated model still needs your Hugging Face
   token.
 - **🔑 PlatoKeys - a lighter text encoder for a style (3.4.0)** - second in the list. What **Basic Settings ▸ Text encoder**
-  needs in ComfyUI: the PlatoKeys nodes (github.com/Nynxz/ComfyUI-PlatoKeys), bitGen's updated **Viggle Remake** nodes (an
-  older copy in custom_nodes is refreshed - they work with a PlatoKeys encoder), **Qwen3.5-2B** (4.5 GB) and the keys you
+  needs in ComfyUI: the PlatoKeys nodes (github.com/Nynxz/ComfyUI-PlatoKeys), **Qwen3.5-2B** (4.5 GB) and the keys you
   tick from huggingface.co/nynxz/PlatoKeys (2B → MOSS-Image, 2B → Krea 2; optional 9B → Krea 2, Qwen3-VL-4B → Z-Image) into
   ComfyUI/models/plato_keys. There is no public key for MiniMax H3: a key of your own (e.g.
   `minimax_h3_32b_pk_ridge_qwen3.5_2b.safetensors`) in models/plato_keys is found by its name and used through the
   PlatosKeyPatchCLIP node your H3 PlatoKeys workflows use. Restart ComfyUI after installing. Apache-2.0.
-- **YuE2 music**: the "YuE2" style in the Music docker (songs from lyrics plus a style caption).
-  - ⤓ Install makes its own Python environment in the app's `yue2` folder.
-  - It then installs PyTorch 2.10 with CUDA for your card and the pinned YuE2 pipeline (yue2-infer 0.1.6), about 5 GB.
-  - The model, m-a-p/YuE2-3B, downloads on the first song.
-  - It needs an NVIDIA GPU with BF16, about 24 GB of VRAM, and the app's Python 3.10 - 3.13.
-  - On Windows, PyTorch comes without FlashAttention. bitGen Studio gives YuE2 another attention kernel (cuDNN, then
-    PyTorch's own, then the slower no-graph mode), says which one in the log, and remembers the one that worked
-    (2.540.7).
-  - 🗑 Remove deletes the `yue2` folder.
+- **YuE2 music** (its own program) was removed in 3.186.0 - it did not work. YuE2 songs come from the **YuE2 ComfyUI**
+  style in the Music docker. You can delete an old `yue2` folder in the app's folder.
 - **AI fill models (the Krita AI way)** (2.557.0): what the image editor's Generate / Fill / Remove in a selection uses
   per model family (see the 2.555.0 fill). Tick what you need - each with its size, ✓ downloaded when it is there:
   - Fooocus inpaint (SDXL / Pony), MAT (Remove) and the NoobAI inpainting ControlNet (Illustrious / NoobAI) are ticked;
@@ -4658,7 +4509,6 @@ and the install log appears in the tab. One install runs at a time.
     (resumable; your Hugging Face token from Settings is used). Restart ComfyUI once after the first install.
   - **🗑 Remove models** deletes the downloaded files (the node pack stays).
   - It needs ComfyUI's folder set in Settings ▸ ComfyUI.
-- **Viggle (native)**: starts its own installer. Its progress shows in the Queue.
 
 ## 🎬 Blender and Unreal renders made real with the reference docker's pictures (2.540.0)
 
@@ -11483,6 +11333,41 @@ New versions reach **testers** first; everyone else gets a version only once a t
   that branch (a developer's).
 - The Community server needs its 3.185.0 files (`community/`) on the website; its database adds the tester columns by itself.
 
+### 🧪 Make someone a tester from their name; the Community server uploads itself (3.186.0)
+
+- **🧪 Tester next to a person.** A Community admin sees **🧪 Tester** after every person in 👥 Friends - Find, your friends,
+  friend requests (a name clicked in the Help room opens Find). One click makes them a tester (they do not have to ask);
+  it then says **🧪 Tester ✓**, and a click takes it away. Another admin shows **🧪 admin** - admins are testers already.
+- **The website updates itself.** The `community/` folder (api.php, relay.php, lib/) no longer has to be uploaded by hand.
+  After `stable` moves to a newly verified version, a GitHub job uploads that version's `community/` to the website over
+  FTPS and checks that `api.php?a=info` answers. It uploads new and changed files only, deletes nothing, and never touches
+  `config.php` (the database password), the database, `notes/` or the `.md` files. When the website already has that
+  folder, nothing is uploaded.
+- **Turning it on (once):** GitHub ▸ the repository ▸ Settings ▸ Secrets and variables ▸ Actions ▸ *New repository secret*:
+  `BGC_FTP_HOST` (e.g. `tigerart.com.au`), `BGC_FTP_USER`, `BGC_FTP_PASS` - Plesk ▸ Websites & Domains ▸ FTP Access gives
+  the user. Optional *variables*: `BGC_FTP_DIR` (default `httpdocs/bitgen-community`; cPanel: `public_html/bitgen-community`),
+  `BGC_SITE` (the api.php address to check), `BGC_FTP_INSECURE` = `1` when the FTP server only has a self-signed
+  certificate. Without the secrets the job does nothing and says so.
+- **A test website:** the same with `BGC_TEST_FTP_HOST` / `_USER` / `_PASS` (and `BGC_TEST_FTP_DIR`, `BGC_TEST_SITE`,
+  default `https://tigerart.shop/bitgen-community/api.php`): `main`'s `community/` goes there whenever a push changes it -
+  the testers' server. **Actions ▸ community ▸ Run workflow** uploads by hand: test or live, any branch / tag / commit,
+  *force* to upload even when nothing changed.
+
+### Removed: Viggle and YuE2's own program (3.186.0)
+
+Tim: "lets remove viggle and viggle native and yue from bitgen - viggle gives poor results and yue doesn't work ... yue comfy
+works so we can keep that one".
+
+- **Gone:** the swap dialog's **Viggle (H3)** and **Viggle (native)** engines (with bitGen's native engine and
+  `components.txt`), the **H3_Viggle** video style and its 🎬 motion slot on the scene board, the **YuE2** music style that
+  ran its own program in a `yue2` folder, and their add-ons (Settings ▸ Add-ons), setup-wizard box, node packs and catalog
+  models.
+- **Kept:** **YuE2 ComfyUI** - YuE2 songs through ComfyUI in the Music docker.
+- **Your copy:** a swap set to Viggle opens on MiniMax H3; your own H3_Viggle or YuE2 style is hidden; a scene board on
+  H3_Viggle moves to the native audio flow. You can delete the files these left behind: the app's `yue2` and
+  `venvs/native` folders, `components.txt`, and in ComfyUI the `ComfyUI-Viggle-Animate-H3` / `ComfyUI-Viggle-Remake` node
+  packs and the Viggle model files (about 22 GB).
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
@@ -14328,17 +14213,16 @@ bitGen Studio stands on the work of many people. Thank you to everyone below - t
 ### Generation engines
 
 - **[ComfyUI](https://github.com/Comfy-Org/ComfyUI)** (Comfy Org and comfyanonymous) - the generation engine - every image, video and music style runs as a ComfyUI graph; its own frontend's graph conversion is mirrored for workflows
-- **[comfy-kitchen](https://github.com/Comfy-Org)** (Comfy Org) - the int8 ConvRot weight layout, re-implemented in the native engine (Apache-2.0)
+- **[comfy-kitchen](https://github.com/Comfy-Org)** (Comfy Org) - the kernels behind ComfyUI's accelerated attention - Settings ▸ ComfyUI installs it (Apache-2.0)
 - **[llama.cpp](https://github.com/ggml-org/llama.cpp)** (ggml-org) - the local LLM (llama-server) behind ✨ Enhance, the prompt chat, screenplays and the vision captioner
 - **[stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp)** (leejet) - the first image and video backend (sd-cli)
-- **[Hugging Face diffusers](https://github.com/huggingface/diffusers)** (Hugging Face) - the MiniMax H3 weight conversion and modular pipeline the native engine follows (Apache-2.0)
+- **[Hugging Face diffusers](https://github.com/huggingface/diffusers)** (Hugging Face) - the pipelines the HunyuanWorld and LoRA training add-ons run on (Apache-2.0)
 - **[Hugging Face Hub](https://huggingface.co)** (Hugging Face) - where the model files come from
 - **[FFmpeg](https://ffmpeg.org)** - compiling, exporting, proxies and every audio / video conversion
 
 ### Video models
 
 - **[MiniMax H3](https://huggingface.co/Comfy-Org/MiniMax-H3)** (MiniMax) - the main video model - text, references, first / last frame, native audio
-- **[Viggle-Animate](https://huggingface.co/Viggle/Viggle-Animate)** (Viggle AI) - character animation; its inference code (Apache-2.0) guided the native engine
 - **[LTX-Video](https://github.com/Lightricks/LTX-Video)** (Lightricks) - the LTX video styles and the official templates
 - **[Wan](https://github.com/Wan-Video)** (the Wan team) - the Wan video styles, camera paths (ATI) and VR worlds
 - **SeedVR2** (ByteDance Seed) - upscaling takes
@@ -14376,7 +14260,7 @@ bitGen Studio stands on the work of many people. Thank you to everyone below - t
 - **OmniVoice** - text-to-speech and voice cloning
 - **[OpenAudio / fish-speech](https://github.com/fishaudio/fish-speech)** (Fish Audio) - the first text-to-speech engine
 - **Ming-3.0 and Bark** - the speech add-ons
-- **YuE** - song generation (YuE2), as its own engine and in ComfyUI
+- **YuE** - song generation (YuE2 in ComfyUI)
 - **[Demucs](https://github.com/facebookresearch/demucs)** (Meta) - stem separation (vocals / instrumental)
 
 ### Training
@@ -14420,7 +14304,7 @@ bitGen Studio stands on the work of many people. Thank you to everyone below - t
 - **Python, NumPy, OpenCV, soundfile and pyaaf2** - the workers, tracking, beats, sound and AAF export
 - **[OpenTimelineIO](https://opentimeline.io)** - timeline exchange (OTIO, FCP XML, EDL)
 - **[GarmentCode](https://github.com/maria-korosteleva/GarmentCode)** (Maria Korosteleva, Nico Pietrani, Olga Sorkine-Hornung and others (ETH Zurich)) - 👗 the Garment designer's sewing-pattern programs (MIT, installed as an add-on)
-- **[uv](https://github.com/astral-sh/uv)** (Astral) - the setup's Python; 2.997.0: the Python 3.11 / 3.12 the add-ons need when this computer has none
+- **[uv](https://github.com/astral-sh/uv)** (Astral) - the setup's Python
 - **ReportLab, pypdf, jsdom and Playwright** - the Guide PDFs and the test suite
 
 ### 3D models

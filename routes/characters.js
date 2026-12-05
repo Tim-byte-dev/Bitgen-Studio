@@ -53,7 +53,6 @@ const sceneEdit = require("../lib/sceneEdit");      // 2.337.0: ✎ First frame 
 const ltxScenes = require("../lib/ltxScenes");      // 2.338.0: the board's LTX 2.5 flow
 const sceneLyrics = require("../lib/sceneLyrics");
 const sceneBridge = require("../lib/sceneBridge");          // 2.358.0: bridge scenes between the song's segments  // 2.356.0: what is sung in each scene's window
-const h3Viggle = require("../lib/h3Viggle");        // 2.352.0: the board's H3_Viggle flow
 const sceneTiming = require("../lib/sceneTiming");
 const projectMedia = require("../lib/projectMedia");
 const sceneTimeline = require("../lib/sceneTimeline");   // 2.291.0: takes -> timeline dock   // 2.290.0: <Picture n>/<Audio n> for native ref2va
@@ -485,11 +484,6 @@ function queueScene(project, n, opts) {
   if (ltxScenes.isLtxFlow(st.style)) {
     if (upscale) return { status: 400, error: "⏫ upscales H3 takes - an LTX 2.5 take renders at its size (the canvas has its own x2 latent upscaler)" };
     return queueLtxScene(project, st, r);
-  }
-  // 2.352.0: the board's Workflow "H3_Viggle" - each scene's 🎬 motion video, performed
-  if (h3Viggle.isViggleFlow(st.style)) {
-    if (upscale) return { status: 400, error: "⏫ upscales H3 takes - an H3_Viggle take renders at its size" };
-    return h3Viggle.queue(project, st, r);
   }
   // 2.268.0: the board's style names WHICH chain renders — MM3_Characters
   // or MMH3_Music_Video, each through its own base + tmp pair
@@ -3406,8 +3400,7 @@ function mount(app) {
     const name = String(b.name || "");
     // 2.275.0: the note tells the TRUTH per flow — a chain style names its
     // own chain, anything unknown renders through MM3 and says so
-    const note = h3Viggle.isViggleFlow(name) ? h3Viggle.STYLE_NOTE
-      : ltxScenes.isLtxFlow(name)
+    const note = ltxScenes.isLtxFlow(name)
       ? "LTX 2.5 - ▶ renders each scene through the LTX 2.5 all-in-one canvas: text, "
         + "the frame it starts on (First / Cont), first + last (Trans); with the board's song "
         + "the lip-synced versions on each scene's slice (✎ First frame makes the opening picture)"

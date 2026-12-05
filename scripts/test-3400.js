@@ -75,43 +75,42 @@ const KEYS = ["moss_image/qwen35_2b_comfy_to_qwen35_9b_moss_ridge.safetensors", 
     byId("pk_moss_comfy").repo === "nynxz/PlatoKeys" && byId("pk_moss_comfy").dest === "comfy/plato_keys/moss_image" && byId("pk_krea2_2b").dest === "comfy/plato_keys/krea2"
     && byId("pk_te_2b").repo === "Comfy-Org/Qwen3.5" && byId("pk_te_2b").file === "text_encoders/qwen3.5_2b_bf16.safetensors" && cat.groups.some((g) => g.id === "platokeys"));
   const Packs = require(path.join(ROOT, "lib/setupPacks.js"));
-  const vr = Packs.LIST.find((p) => p.id === "viggle_remake"), pkp = Packs.LIST.find((p) => p.id === "platokeys");
-  check("node packs: ComfyUI-PlatoKeys (plato_keys.*) and Viggle Remake BUNDLED (comfy_nodes/ComfyUI-Viggle-Remake - Tim's updated node)",
-    pkp && pkp.url === "https://github.com/Nynxz/ComfyUI-PlatoKeys" && Packs.packFor("plato_keys.PatchCLIP") === pkp && vr && vr.bundled === "comfy_nodes/ComfyUI-Viggle-Remake" && Packs.packFor("RemakeConditioning") === vr);
-  const nodes = src("comfy_nodes/ComfyUI-Viggle-Remake/nodes.py");
-  check("…the bundled copy is the updated one: tokenize_segments with llama_template=\"{}\" + Plato's hf_text; Apache-2.0", /llama_template="\{\}"/.test(nodes) && /"hf_text"/.test(nodes) && /SPDX-License-Identifier: Apache-2\.0/.test(nodes) && /RemakePrefix/.test(nodes));
+  const pkp = Packs.LIST.find((p) => p.id === "platokeys");
+  check("node packs: ComfyUI-PlatoKeys (plato_keys.*); 3.186.0: no Viggle Remake pack any more (it went with the H3_Viggle style)",
+    pkp && pkp.url === "https://github.com/Nynxz/ComfyUI-PlatoKeys" && Packs.packFor("plato_keys.PatchCLIP") === pkp && !Packs.LIST.some((p) => /viggle/i.test(p.id + p.folder)) && !fs.existsSync(path.join(ROOT, "comfy_nodes", "ComfyUI-Viggle-Remake")));
   const t = fs.mkdtempSync(path.join(os.tmpdir(), "pk3400_"));
   try {
     const cn = path.join(t, "custom_nodes"); fs.mkdirSync(cn);
-    check("status: not in custom_nodes = missing", Packs.status(cn).find((p) => p.id === "viggle_remake").present === false);
-    const r1 = Packs.syncBundled(vr, cn, { base: ROOT, log: () => {} });
-    check("syncBundled: copied in; the same copy again = nothing to do", r1.ok && !r1.updated && fs.readFileSync(path.join(cn, "ComfyUI-Viggle-Remake", "nodes.py"), "utf8") === nodes && Packs.syncBundled(vr, cn, { base: ROOT }).skipped === true && Packs.status(cn).find((p) => p.id === "viggle_remake").present);
-    fs.writeFileSync(path.join(cn, "ComfyUI-Viggle-Remake", "nodes.py"), "# the old one");
-    fs.mkdirSync(path.join(cn, "ComfyUI-Viggle-Remake", "__pycache__")); fs.writeFileSync(path.join(cn, "ComfyUI-Viggle-Remake", "__pycache__", "nodes.pyc"), "x");
-    const st = Packs.status(cn).find((p) => p.id === "viggle_remake");
-    const logs = [], r2 = Packs.install(vr, cn, { base: ROOT, log: (l) => logs.push(l) });
-    const r2v = await r2;
-    check("an older Viggle Remake copy: counts as missing (Setup refreshes it); install = bitGen's copy, its __pycache__ cleared",
-      st.stale && !st.present && r2v.ok && r2v.updated && fs.readFileSync(path.join(cn, "ComfyUI-Viggle-Remake", "nodes.py"), "utf8") === nodes && !fs.existsSync(path.join(cn, "ComfyUI-Viggle-Remake", "__pycache__")) && /updated to bitGen's copy \(nodes\.py\)/.test(logs.join("\n")), { st, r2v, logs });
+    // a bundled pack (the machinery stays for the next one bitGen ships): a scratch app folder with comfy_nodes/Demo
+    const base = path.join(t, "app"), demo = { id: "demo", folder: "Demo", bundled: "comfy_nodes/Demo" };
+    fs.mkdirSync(path.join(base, "comfy_nodes", "Demo"), { recursive: true }); fs.writeFileSync(path.join(base, "comfy_nodes", "Demo", "nodes.py"), "# bitGen's copy");
+    const nodes = "# bitGen's copy";
+    const r1 = Packs.syncBundled(demo, cn, { base, log: () => {} });
+    check("syncBundled: copied in; the same copy again = nothing to do", r1.ok && !r1.updated && fs.readFileSync(path.join(cn, "Demo", "nodes.py"), "utf8") === nodes && Packs.syncBundled(demo, cn, { base }).skipped === true && !Packs.bundledStale(demo, path.join(cn, "Demo"), base));
+    fs.writeFileSync(path.join(cn, "Demo", "nodes.py"), "# the old one");
+    fs.mkdirSync(path.join(cn, "Demo", "__pycache__")); fs.writeFileSync(path.join(cn, "Demo", "__pycache__", "nodes.pyc"), "x");
+    const stale = Packs.bundledStale(demo, path.join(cn, "Demo"), base);
+    const logs = [], r2v = Packs.syncBundled(demo, cn, { base, log: (l) => logs.push(l) });
+    check("an older bundled copy: stale; synced = bitGen's copy, its __pycache__ cleared",
+      stale && r2v.ok && r2v.updated && fs.readFileSync(path.join(cn, "Demo", "nodes.py"), "utf8") === nodes && !fs.existsSync(path.join(cn, "Demo", "__pycache__")) && /updated to bitGen's copy \(nodes\.py\)/.test(logs.join("\n")), { stale, r2v, logs });
 
     // the add-on
     const A = require(path.join(ROOT, "lib/addons.js")), PA = require(path.join(ROOT, "lib/platoKeysAddon.js"));
     check("Settings ▸ Add-ons: 🔑 PlatoKeys right after 🤗 Hugging Face downloads", A.LIST[0].id === "hf" && A.LIST[1].id === "platokeys" && /PlatoKeys/.test(A.LIST[1].label) && /no public key maps onto MiniMax H3/i.test(A.LIST[1].needs));
-    check("wanted: the nodes always; defaults = nodes, Viggle Remake, the 2B, the MOSS + Krea 2 keys", PA.wanted([]).join() === "nodes,remake,te2b,moss,krea2" && PA.wanted(["zimage"]).join() === "nodes,zimage");
+    check("wanted: the nodes always; defaults = nodes, the 2B, the MOSS + Krea 2 keys (3.186.0: no Viggle Remake)", PA.wanted([]).join() === "nodes,te2b,moss,krea2" && PA.wanted(["zimage"]).join() === "nodes,zimage");
     const pl = { ok: true, customNodes: cn, models: path.join(t, "models"), python: "" };
-    fs.rmSync(path.join(cn, "ComfyUI-Viggle-Remake"), { recursive: true, force: true });
     const got = [], L = [];
-    const ir = await PA.install((l) => L.push(l), ["moss", "remake"], { place: pl, git: "", base: ROOT,
+    const ir = await PA.install((l) => L.push(l), ["moss"], { place: pl, git: "", base: ROOT,
       fetchRepo: async (url, dest) => { got.push(url); fs.mkdirSync(path.join(dest, "plato_keys"), { recursive: true }); return { ok: true }; },
       download: async (m) => { got.push(m.id); const p = require(path.join(ROOT, "lib/setupModels.js")).destPath(m, { comfyModels: pl.models, app: ROOT }); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, "k"); return { ok: true }; } });
-    check("install: the PlatoKeys pack, bitGen's Viggle Remake, the ticked keys into models/plato_keys/moss_image; the H3 note said",
-      ir.ok && got.join() === "https://github.com/Nynxz/ComfyUI-PlatoKeys,pk_moss_comfy,pk_moss" && fs.existsSync(path.join(cn, "ComfyUI-Viggle-Remake", "nodes.py"))
+    check("install: the PlatoKeys pack, the ticked keys into models/plato_keys/moss_image; the H3 note said",
+      ir.ok && got.join() === "https://github.com/Nynxz/ComfyUI-PlatoKeys,pk_moss_comfy,pk_moss"
       && fs.existsSync(path.join(pl.models, "plato_keys", "moss_image", "qwen35_2b_comfy_to_qwen35_9b_moss_ridge.safetensors")) && L.some((l) => /no public key/.test(l)), { ir, got, L });
     fs.writeFileSync(path.join(pl.models, "plato_keys", H3K), "mine");
     const s2 = PA.status(pl);
-    check("status: installed, its keys listed (Tim's own key too), the Viggle Remake copy = bitGen's", s2.installed && s2.keys.includes(H3K) && s2.keys.includes("moss_image/qwen35_2b_comfy_to_qwen35_9b_moss_ridge.safetensors") && s2.remake === "bitGen's copy" && s2.items.find((i) => i.id === "moss").present && !s2.items.find((i) => i.id === "te2b").present, s2);
+    check("status: installed, its keys listed (Tim's own key too)", s2.installed && s2.keys.includes(H3K) && s2.keys.includes("moss_image/qwen35_2b_comfy_to_qwen35_9b_moss_ridge.safetensors") && s2.remake === undefined && s2.items.find((i) => i.id === "moss").present && !s2.items.find((i) => i.id === "te2b").present, s2);
     await PA.remove(() => {}, pl);
-    check("remove: the pack + the downloaded keys go; your own key and the Viggle Remake nodes stay", !fs.existsSync(path.join(cn, "ComfyUI-PlatoKeys")) && fs.existsSync(path.join(pl.models, "plato_keys", H3K)) && !fs.existsSync(path.join(pl.models, "plato_keys", "moss_image", "qwen35_2b_comfy_to_qwen35_9b_moss_ridge.safetensors")) && fs.existsSync(path.join(cn, "ComfyUI-Viggle-Remake")));
+    check("remove: the pack + the downloaded keys go; your own key stays", !fs.existsSync(path.join(cn, "ComfyUI-PlatoKeys")) && fs.existsSync(path.join(pl.models, "plato_keys", H3K)) && !fs.existsSync(path.join(pl.models, "plato_keys", "moss_image", "qwen35_2b_comfy_to_qwen35_9b_moss_ridge.safetensors")));
   } finally { fs.rmSync(t, { recursive: true, force: true }); }
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

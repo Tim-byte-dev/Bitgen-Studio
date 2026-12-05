@@ -46,7 +46,7 @@ try {
     /app_dir \/ "misc" \/ "get-llama\.ps1"/.test(rd("misc", "worker.py")) && /app_dir \/ "misc" \/ "get-sd-cli\.ps1"/.test(rd("misc", "worker.py"))
     && /misc/.test(rd("lib", "cadGen.js")) && /clear-comfy\.bat/.test(rd("lib", "comfy.js")) && /misc/.test(rd("lib", "quickPrompts.js")) && /misc/.test(rd("lib", "setupLlama.js")));
   check("the helper scripts find the app folder above misc\\ (ps1: Split-Path -Parent $PSScriptRoot; bat: %~dp0..)",
-    ["get-comfy.ps1", "get-llama.ps1", "get-sd-cli.ps1", "get-yue2.ps1", "get-qwen3vl.ps1"].every((f) => /Split-Path -Parent \$PSScriptRoot/.test(rd("misc", f)))
+    ["get-comfy.ps1", "get-llama.ps1", "get-sd-cli.ps1", "get-qwen3vl.ps1"].every((f) => /Split-Path -Parent \$PSScriptRoot/.test(rd("misc", f)))
     && /%~dp0\.\.\\/.test(rd("misc", "clear-comfy.bat")) && /cd \/d "%~dp0\.\."/.test(rd("misc", "reset-layout.bat")));
   check("2.591.3 .gitattributes: every .bat / .cmd is checked out with CRLF (cmd needs it), whatever autocrlf did", /^\*\.bat text eol=crlf$/m.test(rd(".gitattributes")) && /^\*\.cmd text eol=crlf$/m.test(rd(".gitattributes")));
   if (!GIT) check("reset-layout.bat (+ push-to-github.bat when it is here) keep their CRLF line ends", ["misc/reset-layout.bat", ...(HASPB ? ["push-to-github.bat"] : [])].every((f) => { const s = rd(f); return /\r\n/.test(s) && !/[^\r]\n/.test(s); }));

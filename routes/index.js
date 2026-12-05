@@ -208,9 +208,6 @@ function mount(app) {
   require("./filedialog").mount(app);  // 2.326.0: the Windows-11-style file / folder dialog
   require("./assets").mount(app);      // 2.327.0: asset groups + delete to the recycle bin
   require("./swapdlg").mount(app);     // 2.329.0: the character swap dialog (segments, vidTemp / vidSwap, compile)
-  require("./viggleNative").mount(app); // 2.351.0: Viggle (native) - our own engine's install + status
-  require("./native").mount(app);       // 2.352.0: the native engine behind Viggle (native) (status / check / install)
-  require("./components").mount(app);   // 2.353.0: components.txt - Viggle (native) installed on start
   require("./sceneBridge").mount(app);  // 2.358.0: bridge scenes between the song's segments (types + the card's picker)
   require("./saveAs").mount(app);       // 2.359.0: Save / Save as for a picture, clip or song (the last save-as folder)
   require("./sfx").mount(app);          // 2.360.0: the SFX dock - audio from video / audio files, keep / delete a selection
@@ -323,7 +320,6 @@ function mount(app) {
   require("./voice").mount(app);       // 2.564.0: the 🎙 voice chat (lib/asrLive, lib/voiceAgent)
   require("./voiceStream").mount(app); // 2.919.0: the live voice stream - SAVA end of turn + the Voice Isolator (lib/voiceStream.js)
   require("./ltx").mount(app);         // 2.338.0: LTX 2.5 from the prompt docker (Tim's all-in-one canvas)
-  require("./h3Viggle").mount(app);    // 2.352.0: the H3_Viggle style - each scene's 🎬 motion video
   require("./modelsFound").mount(app); // 2.719.0: misc/models_found.json + the check before a render (lib/modelsFound.js)
   require("./setup").mount(app);       // 2.341.0: the model catalog + the Hugging Face CLI inside the studio
   require("./queuePresets").mount(app); // 2.518.0: the menu bar's ⏱ queue presets (lib/queuePresets.js)
@@ -333,7 +329,7 @@ function mount(app) {
   require("./updater").mount(app);      // 2.540.5: ⟳ Update bitGen Studio from GitHub (lib/updater.js)
   require("./comfyUpdate").mount(app);  // 2.573.0: ⤓ Update ComfyUI (lib/comfyUpdate.js)
   require("./mediaMeta").mount(app);    // 2.575.0: a file's prompt / seed / cfg / steps (lib/mediaMeta.js)
-  require("./addons").mount(app);       // 2.540.4: Settings ▸ Add-ons - optional engines (YuE2, Viggle native) installed in the app (lib/addons.js)
+  require("./addons").mount(app);       // 2.540.4: Settings ▸ Add-ons - optional engines installed in the app (lib/addons.js)
   require("./vram16").mount(app);       // 2.708.0: Settings ▸ ComfyUI ▸ 16 GB mode - its status (lib/vram16.js)
   require("./community").mount(app);    // 2.710.0: 💬 the bitGen Community - chat, friends, the Help room (lib/community.js)
   require("./llamaEngine").mount(app);  // 2.596.0: Settings ▸ LLM ▸ llama.cpp version, Install / ⟳ Update with progress (lib/llamaEngine.js)
@@ -771,9 +767,6 @@ function mount(app) {
           if (bo) try { wjob.log.push("[bitgen-studio] " + basicOverride.note(bo, "Wan")); } catch {}
           return res.json({ ...core.jobDict(wjob), note: wnote });
         } }
-      // 2.352.0: H3_Viggle - a picture performing the reference dock's first video
-      const hvWhy = require("../lib/h3Viggle").generateError(vs, mode, refVideos, files.length);
-      if (hvWhy) return res.status(400).json({ error: hvWhy });
       videoStyle = vs;
     }
     // 2.111.0: temporary VIDEO LoRAs (Basic Settings): appended to the video

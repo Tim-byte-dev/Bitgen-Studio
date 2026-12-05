@@ -51,8 +51,6 @@
       "for": "LTX Ripple (Tim's LTX_Ripple_FFAF_Edit_v11): the IC-LoRA guide (2.342.0)", "provides": ["LTXAddVideoICLoRAGuide"] },
     { "id": "res4lyf", "folder": "RES4LYF", "url": "https://github.com/ClownsharkBatwing/RES4LYF",
       "for": "LTX Ripple: Frames Slice (the guide's first frame + the clip, cut to Frames) (2.342.0)", "provides": ["Frames Slice"] },
-    { "id": "viggle", "folder": "ComfyUI-Viggle-Animate-H3", "url": "https://github.com/Saganaki22/ComfyUI-Viggle-Animate-H3",
-      "for": "the swap dialog's Viggle (H3) engine: Viggle-Animate conditioning + its text conditioning loader (2.344.0)", "provides": ["ViggleAnimateConditioning", "ViggleTextCondLoader"] },
     { "id": "inpaint", "folder": "comfyui-inpaint-nodes", "url": "https://github.com/Acly/comfyui-inpaint-nodes",
       "for": "filling a selection the Krita AI way (2.555.0): the Fooocus inpaint patch for SDXL / Pony, MAT / LaMa for Remove",
       "provides": ["INPAINT_LoadFooocusInpaint", "INPAINT_ApplyFooocusInpaint", "INPAINT_VAEEncodeInpaintConditioning", "INPAINT_LoadInpaintModel", "INPAINT_InpaintWithModel"] },
@@ -74,9 +72,6 @@
     { "id": "platokeys", "folder": "ComfyUI-PlatoKeys", "url": "https://github.com/Nynxz/ComfyUI-PlatoKeys",
       "for": "Basic Settings ▸ Text encoder (3.4.0): a lighter text encoder in place of a style's own through a PlatoKeys key (Apache-2.0)",
       "provides": ["plato_keys.Load", "plato_keys.PatchCLIP", "plato_keys.Encode", "plato_keys.Apply", "plato_keys.Compose"] },
-    { "id": "viggle_remake", "folder": "ComfyUI-Viggle-Remake", "bundled": "comfy_nodes/ComfyUI-Viggle-Remake", "url": "https://huggingface.co/Viggle/Viggle-Remake",
-      "for": "Viggle Remake on ComfyUI's MiniMax H3 - the copy bundled with bitGen, works with a PlatoKeys text encoder too (3.4.0, Apache-2.0)",
-      "provides": ["RemakeConditioning", "RemakeKeyframeUntil", "RemakeNoise", "RemakePrefix"] },
     { "id": "piflow", "folder": "ComfyUI-piFlow", "url": "https://github.com/Lakonik/ComfyUI-piFlow",
       "for": "the pi-H3 styles (3.5.0): Load LakonLab Adapter, pi-Flow Scheduler, DWD Decode (Apache-2.0)",
       "provides": ["Load LakonLab Adapter", "pi-Flow Scheduler", "DWD Decode", "pi-Flow Sampler", "Load pi-Flow Model"] }

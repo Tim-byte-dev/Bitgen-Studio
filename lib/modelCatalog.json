@@ -18,10 +18,6 @@
       "label": "Video - LTX 2.3 (the LTX 2.3 style: text / picture / first-last and 3DREAL render -> real from Blender)"
     },
     {
-      "id": "video_viggle",
-      "label": "Video - Viggle-Animate (the swap dialog's Viggle (H3) engine; also needs the MiniMax H3 video VAE)"
-    },
-    {
       "id": "images",
       "label": "Images"
     },
@@ -488,36 +484,6 @@
       "dest": "comfy/loras",
       "size": 1300000000,
       "for": "render -> real, faithful / gentle"
-    },
-    {
-      "id": "viggle_pruned",
-      "group": "video_viggle",
-      "label": "Viggle-Animate H3 model (pruned int8, 21 GB - fits a 32 GB card)",
-      "repo": "drbaph/Viggle-Animate-ComfyUI",
-      "file": "diffusion_models/minimax_h3_ref2va_viggle_pruned_int8_convrot.safetensors",
-      "dest": "comfy/diffusion_models",
-      "size": 21033720080,
-      "for": "the swap dialog's Viggle (H3) engine (2.344.0)"
-    },
-    {
-      "id": "viggle_dmd",
-      "group": "video_viggle",
-      "label": "Viggle DMD LoRA r64 (the 3-step accelerator)",
-      "repo": "drbaph/Viggle-Animate-ComfyUI",
-      "file": "loras/viggle_animate_dmd_lora_r64.safetensors",
-      "dest": "comfy/loras",
-      "size": 941893032,
-      "for": "the swap dialog's Viggle (H3) engine (2.344.0)"
-    },
-    {
-      "id": "viggle_textcond",
-      "group": "video_viggle",
-      "label": "Viggle text conditioning",
-      "repo": "drbaph/Viggle-Animate-ComfyUI",
-      "file": "text_cond/fixed_embed_fwd_anyframe.safetensors",
-      "dest": "comfy/text_cond",
-      "size": 3713456,
-      "for": "the swap dialog's Viggle (H3) engine (2.344.0)"
     },
     {
       "id": "h3_acc8",

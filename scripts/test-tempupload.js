@@ -102,8 +102,8 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
   const routes = fs.readdirSync(path.join(ROOT, "routes")).filter((f) => f.endsWith(".js"));
   const fixed = routes.filter((f) => /multer\(\{\s*dest:\s*core\.tempDir\(\)/.test(read("routes", f)));
   check("no route fixes its upload folder at start (multer({ dest: core.tempDir() }))", fixed.length === 0, fixed);
-  check("characters / h3Viggle / remote use lib/tempUpload; routes/index mounts jsonErrors last",
-    ["characters.js", "h3Viggle.js", "remote.js"].every((f) => /require\("\.\.\/lib\/tempUpload"\)\.tempUpload\(/.test(read("routes", f)))
+  check("characters / remote use lib/tempUpload (3.186.0: h3Viggle.js removed); routes/index mounts jsonErrors last",
+    ["characters.js", "remote.js"].every((f) => /require\("\.\.\/lib\/tempUpload"\)\.tempUpload\(/.test(read("routes", f)))
     && /require\("\.\.\/lib\/tempUpload"\)\.jsonErrors\(app\);\s*\}\s*module\.exports/.test(read("routes", "index.js")));
 
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
