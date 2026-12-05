@@ -318,6 +318,10 @@
      and the VIDEO dock is the elastic absorber (a scrolling list degrades
      gracefully when squeezed). */
   #previewdock { flex: 0 0 var(--pvh); min-height: 130px; border-top: none; }
+  /* 3.192.0 (Tim: "remove the preview docker from the status bar - it is redundant since we have the dialog"): the Preview
+     docker is RETIRED - never on screen, no status-bar button; it stays in the page (its <video id="player"> still plays
+     what the code sends it); its video tools are in the preview dialog (static/lbtools.js) */
+  #previewdock, #tPv { display: none !important; }
   #previewdock.maxed { flex: 1 1 auto; }   /* the ID rule must not pin a maxed preview */
   #previewdock.collapsed { flex: 0 0 30px; min-height: 30px; }
   #previewdock .bbody { padding: 0; }
@@ -1892,7 +1896,7 @@
   <button id="tL" title="System dock (left)">⟨</button>
   <button id="tRefs" title="References dock">Refs</button>
   <button id="tAssets" title="Assets dock">Assets</button>
-  <button id="tPv" title="Preview dock — the player above the timeline">Preview</button>
+  <button id="tPv" hidden title="Preview dock (retired 3.192.0 - the preview dialog shows files)">Preview</button>
   <button id="tT" title="Timeline dock">Timeline</button>
   <button id="tV" title="StoryBoard — the scenes with their storyboard pictures, the cast, 360° environments">StoryBoard</button>
   <!-- 2.760.0 (Tim: "put music stems and sfx as tabs in an new docker called audio, remove those buttons from the
@@ -3754,7 +3758,8 @@
 <script src="/static/lanpairui.js"></script>  <!-- 2.913.0: Settings ▸ General ▸ Remote ▸ 📶 the app connects over the Wi-Fi (no QR) + ☁ the relay for 6 hours away; the Allow / Deny bar (H3LanPairUi, lib/lanPair.js) -->
 <script src="/static/remoteaccessui.js"></script>  <!-- 2.914.0: Settings ▸ General ▸ Remote access ▾ (Off / Wi-Fi / relay / Cloudflare) - H3RemoteAccessUi, lib/remoteAway.js -->
 <script src="/static/timeest.js"></script>  <!-- 2.908.0: ⏱ the time estimate under Generate, from this computer's own renders (H3TimeEst, lib/timeEstimate.js) -->
-<script src="/static/lbframe.js"></script>  <!-- 2.903.0: a video in the preview - ⏴ ⏵ one frame, the frame number, 📷 Capture frame (H3LbFrame) -->
+<script src="/static/lbframe.js"></script>
+<script src="/static/lbtools.js"></script>  <!-- 3.192.0: the retired Preview docker's ⏫ ⚡ ✨ 🔁 🕺 video tools in the preview dialog (H3LbTools) -->  <!-- 2.903.0: a video in the preview - ⏴ ⏵ one frame, the frame number, 📷 Capture frame (H3LbFrame) -->
 <script src="/static/lbrestyle.js"></script>  <!-- 2.676.0: the image preview's 🎨 Style ▾ - Photoreal, Pixar, 2.5D, Anime, Cartoon (H3Restyle) -->
 <script src="/static/lbpano.js"></script>  <!-- 2.987.0: the image preview's 🌐 Panorama 3D - look round, 👓 VR side by side / top-bottom (H3LbPano) -->
 <script src="/static/uizoom.js"></script>  <!-- 2.988.0: the UI size zooms the WHOLE UI - buttons, icons, dockers, text (H3UiZoom) -->

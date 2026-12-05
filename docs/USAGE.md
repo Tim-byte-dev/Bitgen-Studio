@@ -9025,7 +9025,7 @@ playing (2.725.1).
   first.
 - On a picture or a video they page through the list as before, and nothing starts playing by itself. The strip at
   the bottom still opens anything.
-- Closing the preview stops the song. The Preview docker (its button on the status bar) is not affected.
+- Closing the preview stops the song.
 
 ## The Neural blue theme and the bitGen brain picture (2.726.0)
 
@@ -13221,6 +13221,35 @@ The **Mesh Fill tool** is the last tool in the Gradient group of the tool column
 - **🌐 Web editor ▸ ✨ AI** opens a prompt panel at the foot of the editor. Say what to change - "make the hero blue with a bigger heading", "add a price list under the gallery" - and press Enter (Shift+Enter for a new line) or **✨ Change it**. The prompt docker's LLM changes the open page (or .css / .js file); with a part selected in </> Code only that part is sent and changed.
 - **🎙** speaks instead of typing: press it, say what you want, press ⏹ - this computer's speech to text writes it into the box (asked to be downloaded the first time).
 - The change comes in as **one** change: "+3 −1 line(s)", the page marked changed; **↶ Undo** puts it back. Nothing is saved until 💾 Save. ⌚ lists your last asks to use again.
+
+## ✨ Make a whole website or a new page with the AI (3.192.0)
+
+The Web editor's **✨ AI** panel starts with a choice:
+
+- **✎ Change this file** - as before: the LLM changes the open file (or the part you selected).
+- **🌐 New site** - say what the business is and the pages you want ("a bakery in Fremantle: home, our breads, a price
+  list, opening hours and contact"), then **🌐 Make**. The LLM chosen in Settings ▸ LLM (Qwen 4 or any other) writes the
+  pages, `css/style.css` and, if needed, `js/main.js` straight into the project's `www` folder. Every page shares one menu
+  and one stylesheet, and uses no outside links or fonts. The file list updates and `index.html` opens. A project with no
+  website yet gets its `www` folder first; the starter's sample pages the LLM did not write go to `web/trash`.
+- **＋ New page** - say what the page is for ("an FAQ page about delivery and returns"); the name box is optional (empty =
+  taken from your words). The LLM is shown one of your pages and the stylesheet, so the new page matches; **＋ Make** writes
+  it, and a link to it is added to the menu of every other page.
+
+A file that is already there is never lost: the old one goes to the project's `web/trash` before the new one is written.
+`inc/config.php` (the database settings) is never written by the AI. A big site from a big model can take a few minutes; a
+smaller model may do better asked for fewer pages at a time.
+
+**The file list follows the www folder by itself** (every few seconds while the Web editor is on screen): files from
+🌐 Build Website into www, from the AI, or copied in by hand show up without pressing ⟳.
+
+## 🎞 The Preview docker is retired (3.192.0)
+
+The Preview docker and its **Preview** button on the status bar are gone: a click on a picture or a video opens the
+**preview dialog**, which does everything it did. While the dialog shows a video, its bar also has the Preview docker's
+video tools - **⏫ SeedVR2 · ⚡ DLSS 5 · ✨ RTX VFX · 🔁 RelayVSR · 🕺 Motion** - each opening the same panel for that video,
+on top of the dialog (closing the dialog closes it). The timeline plays on its own stage, as before. The Basic workspace
+shows the prompt (no preview) and the voice assistant no longer offers "show the preview".
 
 ## ◧ WYSIWYG blocks, 📱 phone + tablet layout, ⇡ auto-hide (2.866.0)
 

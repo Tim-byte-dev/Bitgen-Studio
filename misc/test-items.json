@@ -1,36 +1,131 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.192.0": [
+      {
+        "id": "preview-gone",
+        "text": "The Preview docker and its Preview button in the status bar are gone; clicking a video in the Gallery still opens the preview dialog",
+        "where": "the status bar / the Gallery"
+      },
+      {
+        "id": "dialog-tools",
+        "text": "The preview dialog showing a video has ⏫ SeedVR2 · ⚡ DLSS 5 · ✨ RTX VFX · 🔁 RelayVSR · 🕺 Motion; each opens its panel on top of the dialog",
+        "where": "click a video ▸ the dialog's bar"
+      },
+      {
+        "id": "web-new-site",
+        "text": "🌐 Web editor ▸ ✨ AI ▸ 🌐 New site: describe a business, 🌐 Make - the LLM writes the pages + css into www, the file list updates and index.html opens",
+        "where": "🌐 Web editor ▸ ✨ AI panel"
+      },
+      {
+        "id": "web-new-page",
+        "text": "✨ AI ▸ ＋ New page (e.g. 'an FAQ page about delivery'): the page is made in the site's style and linked from every page's menu",
+        "where": "🌐 Web editor ▸ ✨ AI panel"
+      },
+      {
+        "id": "web-follow",
+        "text": "The Web editor's file list updates by itself after 🌐 Build Website into www (no ⟳ needed)",
+        "where": "🌐 Web editor ▸ Files"
+      }
+    ],
     "3.191.0": [
-      { "id": "checklist", "text": "The 🧪 tester box lists what each release added, with ✓ / ✗ for each", "where": "the status bar's 🧪 button" },
-      { "id": "broken-note", "text": "✗ on an item opens a box to describe the problem; it is saved with the item", "where": "🧪 ▸ an item's ✗" },
-      { "id": "log-file", "text": "📄 Log file opens the test log (what you marked working / broken) to upload", "where": "🧪 ▸ 📄 Log file" }
+      {
+        "id": "checklist",
+        "text": "The 🧪 tester box lists what each release added, with ✓ / ✗ for each",
+        "where": "the status bar's 🧪 button"
+      },
+      {
+        "id": "broken-note",
+        "text": "✗ on an item opens a box to describe the problem; it is saved with the item",
+        "where": "🧪 ▸ an item's ✗"
+      },
+      {
+        "id": "log-file",
+        "text": "📄 Log file opens the test log (what you marked working / broken) to upload",
+        "where": "🧪 ▸ 📄 Log file"
+      }
     ],
     "3.190.0": [
-      { "id": "repaint-panel", "text": "A video clip's Properties shows 🎨 Repaint through the shot; ✎ Paint frame 1 opens the clip's first frame in the image editor", "where": "the timeline ▸ a video clip ▸ Properties" },
-      { "id": "repaint-run", "text": "▶ Carry through renders the painted / relit frame through the clip (LTX Ripple in ComfyUI); ↺ Original puts it back", "where": "Properties ▸ 🎨 Repaint" },
-      { "id": "repaint-cut", "text": "'only the cut-out' keeps the change on the 🧍 cut-out object", "where": "Properties ▸ 🎨 Repaint ▸ Where" },
-      { "id": "fluid-dialog", "text": "Right-click the timeline picture ▸ 🌊 Fluid FX… opens the dialog; ✎ Paint opens a black keyframe in the image editor", "where": "the timeline picture's right-click menu" },
-      { "id": "fluid-run", "text": "▶ Make renders the fluid and puts it on a new layer set to Screen", "where": "🌊 Fluid FX" },
-      { "id": "lora-addons", "text": "Settings ▸ Add-ons ▸ 🎨 Repaint LoRA and 🌊 Fluid FX LoRA install into ComfyUI's loras folder", "where": "Settings ▸ Add-ons" }
+      {
+        "id": "repaint-panel",
+        "text": "A video clip's Properties shows 🎨 Repaint through the shot; ✎ Paint frame 1 opens the clip's first frame in the image editor",
+        "where": "the timeline ▸ a video clip ▸ Properties"
+      },
+      {
+        "id": "repaint-run",
+        "text": "▶ Carry through renders the painted / relit frame through the clip (LTX Ripple in ComfyUI); ↺ Original puts it back",
+        "where": "Properties ▸ 🎨 Repaint"
+      },
+      {
+        "id": "repaint-cut",
+        "text": "'only the cut-out' keeps the change on the 🧍 cut-out object",
+        "where": "Properties ▸ 🎨 Repaint ▸ Where"
+      },
+      {
+        "id": "fluid-dialog",
+        "text": "Right-click the timeline picture ▸ 🌊 Fluid FX… opens the dialog; ✎ Paint opens a black keyframe in the image editor",
+        "where": "the timeline picture's right-click menu"
+      },
+      {
+        "id": "fluid-run",
+        "text": "▶ Make renders the fluid and puts it on a new layer set to Screen",
+        "where": "🌊 Fluid FX"
+      },
+      {
+        "id": "lora-addons",
+        "text": "Settings ▸ Add-ons ▸ 🎨 Repaint LoRA and 🌊 Fluid FX LoRA install into ComfyUI's loras folder",
+        "where": "Settings ▸ Add-ons"
+      }
     ],
     "3.189.0": [
-      { "id": "plate-way", "text": "🩹 Remove ▸ Way has 🧽 AI plate (LTX 2.5); choosing it shows the clean-plate words, size and seed", "where": "a video clip's Properties ▸ 🩹 Remove" },
-      { "id": "plate-run", "text": "▶ Remove with 🧽 AI plate takes the cut-out object out of the shot", "where": "Properties ▸ 🩹 Remove" },
-      { "id": "plate-addon", "text": "Settings ▸ Add-ons ▸ 🧽 AI plate LoRA installs (accept the gated repo on Hugging Face first)", "where": "Settings ▸ Add-ons" }
+      {
+        "id": "plate-way",
+        "text": "🩹 Remove ▸ Way has 🧽 AI plate (LTX 2.5); choosing it shows the clean-plate words, size and seed",
+        "where": "a video clip's Properties ▸ 🩹 Remove"
+      },
+      {
+        "id": "plate-run",
+        "text": "▶ Remove with 🧽 AI plate takes the cut-out object out of the shot",
+        "where": "Properties ▸ 🩹 Remove"
+      },
+      {
+        "id": "plate-addon",
+        "text": "Settings ▸ Add-ons ▸ 🧽 AI plate LoRA installs (accept the gated repo on Hugging Face first)",
+        "where": "Settings ▸ Add-ons"
+      }
     ],
     "3.188.1": [
-      { "id": "360-addon", "text": "Settings ▸ Add-ons ▸ 🌐 360 video LoRA downloads from Civitai into ComfyUI's loras as LTX2.3_360vr.safetensors", "where": "Settings ▸ Add-ons" }
+      {
+        "id": "360-addon",
+        "text": "Settings ▸ Add-ons ▸ 🌐 360 video LoRA downloads from Civitai into ComfyUI's loras as LTX2.3_360vr.safetensors",
+        "where": "Settings ▸ Add-ons"
+      }
     ],
     "3.188.0": [
-      { "id": "360-text", "text": "The prompt docker's 🌐 360 switch (LTX 2.3 style) makes a 2:1 360° video from text", "where": "the prompt docker" },
-      { "id": "360-seam", "text": "The 360 video has no visible seam where its left and right edges meet", "where": "a 360 render in a 360 player" }
+      {
+        "id": "360-text",
+        "text": "The prompt docker's 🌐 360 switch (LTX 2.3 style) makes a 2:1 360° video from text",
+        "where": "the prompt docker"
+      },
+      {
+        "id": "360-seam",
+        "text": "The 360 video has no visible seam where its left and right edges meet",
+        "where": "a 360 render in a 360 player"
+      }
     ],
     "3.187.0": [
-      { "id": "pano-klein", "text": "🌐 360 Panorama's Engine offers FLUX.2 Klein 4B and makes a panorama", "where": "the image editor ▸ 🌐 360 Panorama" }
+      {
+        "id": "pano-klein",
+        "text": "🌐 360 Panorama's Engine offers FLUX.2 Klein 4B and makes a panorama",
+        "where": "the image editor ▸ 🌐 360 Panorama"
+      }
     ],
     "3.186.0": [
-      { "id": "tester-btn", "text": "An admin sees 🧪 Tester after each person in 👥 Friends", "where": "💬 Community ▸ 👥 Friends" }
+      {
+        "id": "tester-btn",
+        "text": "An admin sees 🧪 Tester after each person in 👥 Friends",
+        "where": "💬 Community ▸ 👥 Friends"
+      }
     ]
   }
 }

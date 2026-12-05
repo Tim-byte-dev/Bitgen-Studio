@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* bitGen Studio — 2.560.0 in a REAL browser: the ▣ docker DOCKS by its title bar (the blue drop zone at a docker's edge -
- * above Preview / beside it), comes back docked after a reload, its title bar dragged out floats it again; Basic Settings
+ * 3.192.0: the Preview docker is retired - the target docker is the Timeline now.
+ * above Timeline / beside it), comes back docked after a reload, its title bar dragged out floats it again; Basic Settings
  * and the prompt docker dragged by their title bars go IN a ▣ docker, come back in it after a reload, and its small title
  * bar dragged out floats them on their own again (static/dgdock.js, static/dockgroup.js).
  * Tim: "the new docker is now at the right z level but won't dock and won't allow other dockers to doc in it".
@@ -41,23 +42,23 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   };
   try {
     await open(); await boot();
-    await ev(() => { const pd = document.getElementById("promptdock"); if (pd && pd.classList.contains("dockgone")) toggleDockGone("promptdock", "tP"); const pv = document.getElementById("previewdock"); if (pv.classList.contains("collapsed")) toggleCollapse("previewdock"); if (pv.classList.contains("dockgone")) toggleDockGone("previewdock", "tPv"); });
+    await ev(() => { const pd = document.getElementById("promptdock"); if (pd && pd.classList.contains("dockgone")) toggleDockGone("promptdock", "tP"); const pv = document.getElementById("timelinedock"); if (pv.classList.contains("collapsed")) toggleCollapse("timelinedock"); if (pv.classList.contains("dockgone")) toggleDockGone("timelinedock", "tT"); });
     await p.keyboard.press("Control+Alt+KeyD");
     await p.waitForFunction(() => window.H3DockGroup.shown(), null, { timeout: 8000 });
     await ev(() => H3Panels.float("fd-dockers", { x: 760, y: 520, w: 640, h: 300 }));
     await p.waitForTimeout(600);
-    // 1 the ▣ docker docks above Preview by its title bar
+    // 1 the ▣ docker docks above Timeline by its title bar
     const bar = await rectOf('.h3fp[data-fp="fd-dockers"] > .h3fp-t .h3fp-n');
-    const pv = await rectOf("#previewdock");
+    const pv = await rectOf("#timelinedock");
     await drag(bar, { x: pv.x, y: pv.t + 12 });
     const mid = await ev(() => { const z = document.getElementById("dgZone"); return { on: !!z && z.style.display === "block", label: z ? z.textContent : "" }; });
     await p.mouse.up(); await p.waitForTimeout(800);
-    const d1 = await ev(() => { const d = document.getElementById("dgp_fd-dockers"), pv = document.getElementById("previewdock"); const r = H3Panels.get("fd-dockers");
+    const d1 = await ev(() => { const d = document.getElementById("dgp_fd-dockers"), pv = document.getElementById("timelinedock"); const r = H3Panels.get("fd-dockers");
       return { d: !!d, docked: !!d && d.classList.contains("dg-docked"), before: !!d && d.nextElementSibling === pv, col: !!d && d.parentElement && d.parentElement.id, win: !!d && d.contains(r.win), dock: r.perm && r.perm.dock, h: d ? Math.round(d.getBoundingClientRect().height) : 0 }; });
-    check("a floating ▣ docker dragged by its title bar to Preview's top edge shows the blue drop zone (\"Dock Docker above Preview\")", mid.on && /above/i.test(mid.label), mid);
-    check("...let go = it docks there: a docker in the column right above Preview, its window in it, kept (perm.dock top of previewdock)",
-      d1.d && d1.docked && d1.before && d1.win && d1.dock && d1.dock.to === "previewdock" && d1.dock.side === "top" && d1.h > 100, d1);
-    await serverLay((o) => o.dockers && o.dockers["fd-dockers"] && o.dockers["fd-dockers"].perm && o.dockers["fd-dockers"].perm.dock && o.dockers["fd-dockers"].perm.dock.to === "previewdock");
+    check("a floating ▣ docker dragged by its title bar to Timeline's top edge shows the blue drop zone (\"Dock Docker above Timeline\")", mid.on && /above/i.test(mid.label), mid);
+    check("...let go = it docks there: a docker in the column right above Timeline, its window in it, kept (perm.dock top of timelinedock)",
+      d1.d && d1.docked && d1.before && d1.win && d1.dock && d1.dock.to === "timelinedock" && d1.dock.side === "top" && d1.h > 100, d1);
+    await serverLay((o) => o.dockers && o.dockers["fd-dockers"] && o.dockers["fd-dockers"].perm && o.dockers["fd-dockers"].perm.dock && o.dockers["fd-dockers"].perm.dock.to === "timelinedock");
     // 2 Basic Settings goes IN it
     await ev(() => { SecFloat.show("basic", true); SecFloat.float("basic", 120, 140, 330, 360); });
     await p.waitForTimeout(400);
@@ -81,9 +82,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await serverLay((o) => o.panels && o.panels["sf.basic"] && o.panels["sf.basic"].state === "in" && o.panels["pf.promptdock"] && o.panels["pf.promptdock"].state === "in");
     // 4 after a reload
     await p.reload({ waitUntil: "domcontentloaded" }); await boot(); await p.waitForTimeout(2500);
-    const r2 = await ev(() => { const d = document.getElementById("dgp_fd-dockers"), pv = document.getElementById("previewdock"), w = H3Panels.get("fd-dockers").win;
+    const r2 = await ev(() => { const d = document.getElementById("dgp_fd-dockers"), pv = document.getElementById("timelinedock"), w = H3Panels.get("fd-dockers").win;
       return { docked: !!d && d.classList.contains("dg-docked") && d.nextElementSibling === pv, basic: w.contains(document.getElementById("sf-basic")), prompt: w.contains(document.getElementById("promptdock")), st: (H3Panels.get("sf.basic") || {}).state }; });
-    check("after a reload: the ▣ docker docked above Preview again, Basic Settings and the prompt docker in it", r2.docked && r2.basic && r2.prompt && r2.st === "in", r2);
+    check("after a reload: the ▣ docker docked above Timeline again, Basic Settings and the prompt docker in it", r2.docked && r2.basic && r2.prompt && r2.st === "in", r2);
     // 5 Basic Settings out by its small title bar
     const mt = await rectOf('#dgp_fd-dockers .h3fp[data-fp="sf.basic"] > .h3fp-t');
     await drag({ x: mt.l + 30, y: mt.y }, { x: 300, y: 260 });
@@ -94,16 +95,16 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const hd = await rectOf("#dgp_fd-dockers > .bhead");
     await drag({ x: hd.l + 40, y: hd.y }, { x: 700, y: 400 });
     await p.mouse.up(); await p.waitForTimeout(800);
-    const f1 = await ev(() => { const r = H3Panels.get("fd-dockers"); return { st: r.state, wrap: !!document.getElementById("dgp_fd-dockers"), perm: !!r.perm, shown: !r.win.classList.contains("off"), pv: !!document.querySelector("#maincol > #previewdock, #maincol .pf-row > #previewdock") }; });
+    const f1 = await ev(() => { const r = H3Panels.get("fd-dockers"); return { st: r.state, wrap: !!document.getElementById("dgp_fd-dockers"), perm: !!r.perm, shown: !r.win.classList.contains("off"), pv: !!document.querySelector("#maincol > #timelinedock, #maincol .pf-row > #timelinedock") }; });
     check("its title bar dragged away floats the ▣ docker again (no docker in the column; Preview where it was)", f1.st === "float" && !f1.wrap && !f1.perm && f1.shown && f1.pv, f1);
-    // 7 beside: a floating ▣ docker dropped at Preview's right edge
-    const bar2 = await rectOf('.h3fp[data-fp="fd-dockers"] > .h3fp-t .h3fp-n'), pv2 = await rectOf("#previewdock");
+    // 7 beside: a floating ▣ docker dropped at Timeline's right edge
+    const bar2 = await rectOf('.h3fp[data-fp="fd-dockers"] > .h3fp-t .h3fp-n'), pv2 = await rectOf("#timelinedock");
     await drag(bar2, { x: pv2.r - 10, y: pv2.y });
     await p.mouse.up(); await p.waitForTimeout(800);
     const s1 = await ev(() => { const d = document.getElementById("dgp_fd-dockers"), row = d && d.parentElement; return { row: !!row && row.classList.contains("df-row"), order: row ? [...row.children].map((c) => c.id) : [], dock: (H3Panels.get("fd-dockers").perm || {}).dock }; });
-    check("dropped at Preview's right edge it docks beside it (a row: Preview, the ▣ docker)", s1.row && s1.order[0] === "previewdock" && s1.order[1] === "dgp_fd-dockers" && s1.dock && s1.dock.side === "right", s1);
+    check("dropped at Timeline's right edge it docks beside it (a row: Timeline, the ▣ docker)", s1.row && s1.order[0] === "timelinedock" && s1.order[1] === "dgp_fd-dockers" && s1.dock && s1.dock.side === "right", s1);
     await ev(() => H3DockGroup.remove("fd-dockers", true)); await p.waitForTimeout(500);
-    const g1 = await ev(() => ({ row: !!document.querySelector("#maincol .df-row"), pv: document.getElementById("previewdock").parentElement.id, prompt: document.getElementById("promptdock").classList.contains("pf-float") || !!document.getElementById("promptdock").closest("#maincol") }));
+    const g1 = await ev(() => ({ row: !!document.querySelector("#maincol .df-row"), pv: document.getElementById("timelinedock").parentElement.id, prompt: document.getElementById("promptdock").classList.contains("pf-float") || !!document.getElementById("promptdock").closest("#maincol") }));
     check("🗑 the docked ▣ docker: the row goes, Preview back in the column, the prompt docker that was in it floats on its own", !g1.row && g1.pv === "maincol" && g1.prompt, g1);
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed - " + (e && e.stack || e)); }

@@ -65,7 +65,8 @@ function mount(app) {
       res.set("Content-Disposition", `attachment; filename="${r.name.replace(/[^\w.-]/g, "_")}"`).type(r.type).send(r.text); }
     catch (e) { res.status(e.status || 500).json({ error: e.message }); }
   });
-  app.post("/api/web/ai/edit", J, wrap((req) => require("../lib/webAi").edit(req.body || {})));   // 2.865.0 ✨ the AI prompt docker
+  app.post("/api/web/ai/edit", J, wrap((req) => require("../lib/webAi").edit(req.body || {})));
+  app.post("/api/web/ai/create", J, wrap((req) => require("../lib/webCreate").create(req.body || {})));   // 3.192.0 ✨ New site / ＋ New page (lib/webCreate.js)   // 2.865.0 ✨ the AI prompt docker
   app.get("/api/web/host/progress", wrap(() => HF().progress()));
   app.post("/api/web/host/pay", J, wrap((req) => HF().savePay(req.body || {})));   // 2.863.0 💳 the Stripe keys, kept encrypted here
   app.post("/api/web/db/create", J, wrap((req) => DB().create(req.body || {})));

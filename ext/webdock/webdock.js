@@ -135,6 +135,23 @@
     catch (e) { msg("✗ " + e.message, true); }
   }
   async function refreshTreeQuiet() { try { St.files = (await api("/api/web/tree")).files; paintTree(); fillPics(); } catch (e) { /* the next ⟳ */ } }
+  /* 3.192.0 (Tim: "... it creates the files and our web editor is updated?"): the file list follows the www folder by itself -
+     a 🌐 Build Website into www, ✨ New site / New page, a file copied in by hand: every 5 s while the docker is on screen */
+  let wwwSig = "";
+  const sigOf = (fl) => (fl || []).map((f) => f.path + ":" + Math.round(f.mtime || 0)).join("|");
+  async function watchWww() {
+    const d = $("webdock");
+    if (!d || doc.hidden || d.classList.contains("dockgone") || d.classList.contains("collapsed") || !d.offsetParent) return;
+    try {
+      const s = await api("/api/web");
+      if (!!s.has !== !!St.has) { await refresh(); wwwSig = sigOf(St.files); return; }
+      if (!s.has) return;
+      const t = await api("/api/web/tree"), sig = sigOf(t.files);
+      if (wwwSig && sig !== wwwSig) { St.files = t.files; paintTree(); fillPics(); }
+      wwwSig = sig;
+    } catch (e) { /* the next tick */ }
+  }
+  setInterval(watchWww, 5000);
   function changed() { St.dirty = true; mark(); }
 
   /* ---------------- the tabs */
