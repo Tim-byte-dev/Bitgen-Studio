@@ -11364,6 +11364,21 @@ line. Each shows at once laid on the surface, and the bar counts them ("1 line (
 - **✂ Caps** (the section slider): ■ is a dropdown - **■ Both / ▀ Top / ▄ Bottom / ☐ None** - which cut faces of closed solids
   are filled. The same choice is in a solid's panel while the section cuts.
 
+### ⚙ The Sketcher's view settings, the Blender look and the axis gizmo (3.194.0)
+
+- **The Blender look.** The Sketcher now looks like Blender: its greys, rounded buttons, blue for the active tool and the
+  buttons that are on, a darker tool column and properties panel. **⚙ ▸ Look ▸ bitGen theme** puts the app theme's look back.
+- **⚙** (the right end of the Sketcher's top bar) opens the view settings:
+  - **Background**: **Theme** (the app theme's colour, as before), **One colour**, or **Gradient** (a top and a bottom
+    colour). A 🖼 backdrop or sky still shows over it, and 🌙 Night still darkens the view.
+  - **Grid**: tick it and pick the ground grid's colour (unticked = the theme's).
+  - **Axes X Y Z**: the colour of each axis line - the "On Red / Green / Blue Axis" tips while drawing use them too.
+  - **Blender / bitGen / Light**: one click for a whole set. Your choice is kept for next time.
+- **The axis gizmo** (top right of the view, as in Blender): X, Y and Z balls in the axis colours turn with the camera. Click
+  a ball to look along that axis (Z = from the top, -Y = from the front, X = from the right …); click its middle for the
+  3/4 view.
+- Fixed: the ground grid never took the theme's colours (three.js keeps the grid's colours per point); it does now.
+
 ### Qwen4 35B-A3B with MTP in the LLM folder (3.181.0)
 
 **Settings ▸ Add-ons ▸ LLM** has three Qwen4 35B-A3B downloads (unsloth's GGUFs - a mixture-of-experts model, 3B active, so it

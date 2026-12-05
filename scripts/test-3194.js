@@ -1,0 +1,31 @@
+// 3.194.0 the Sketcher's ⚙ view settings + Blender look + navigation gizmo (ext/pushpulldock/ppviewlook.js) and the grid
+// colour fix in ppview.js (GridHelper's colours are per vertex). Pure - no server.
+"use strict";
+const fs = require("fs"), path = require("path");
+const ROOT = path.join(__dirname, "..");
+let ok = 0, bad = 0;
+const t = (c, m) => { if (c) ok++; else { bad++; console.log("FAIL", m); } };
+const rd = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
+const L = require("../ext/pushpulldock/ppviewlook.js");
+let c = L.clean({});
+t(c.ui === "blender" && c.bg === "gradient" && c.axes.join() === "#ff3352,#8bdc00,#2890ff", "the default: Blender " + JSON.stringify(c));
+c = L.clean({ ui: "theme", bg: "color", color: "#ABCDEF", grid: "", axes: ["#111111", "nope"] });
+t(c.ui === "theme" && c.bg === "color" && c.color === "#abcdef" && c.grid === "" && c.axes[0] === "#111111" && c.axes[1] === "#8bdc00", "clean keeps good values, drops bad ones");
+t(L.clean({ bg: "plaid" }).bg === "gradient" && L.clean(L.PRESETS.bitgen).ui === "theme", "unknown background -> the default; presets clean");
+const pts = (q) => Object.fromEntries(L.gizmoPoints(q).map((p) => [p.k, p]));
+let P = pts({ x: 0, y: 0, z: 0, w: 1 });
+t(Math.abs(P.z.z - 1) < 1e-9 && Math.abs(P.x.x - 1) < 1e-9 && Math.abs(P.y.y - 1) < 1e-9, "looking down: Z towards you, X right, Y up");
+const s = Math.SQRT1_2; P = pts({ x: s, y: 0, z: 0, w: s });
+t(Math.abs(P.z.y - 1) < 1e-9 && Math.abs(P["-y"].z - 1) < 1e-9, "the front view: Z up, -Y towards you");
+t(L.gizmoPoints({ x: 0, y: 0, z: 0, w: 1 }).map((p) => p.z).every((z, i, a) => i === 0 || a[i - 1] <= z), "drawn back to front");
+t(["x", "-x", "y", "-y", "z", "-z", "?"].map(L.viewOf).join() === "right,left,back,front,top,bottom,iso", "a ball -> its view");
+const VW = rd("ext", "pushpulldock", "ppview.js");
+t(/function gridColors\(c1, c2, alpha\)/.test(VW) && !/gm\[1\]\.color\.set/.test(VW) && /getAttribute\("color"\)/.test(VW), "the grid is recoloured through its vertex colours (the old no-op gone)");
+t(/function look\(cfg\)/.test(VW) && /bottom: \[0, -1e-4, -1\]/.test(VW) && /, look,/.test(VW), "V.look + the bottom view");
+t(/sc\.background = V\.gradTex \|\| null/.test(rd("ext", "pushpulldock", "ppmatpick.js")), "a backdrop taken away gives the gradient back");
+t(/V\.look\(V\.lookCfg\)/.test(rd("ext", "pushpulldock", "pparchview.js")), "🌙 night by day puts the view colours back");
+const ext = JSON.parse(rd("ext", "pushpulldock", "ext.json")).scripts;
+t(ext[ext.length - 1] === "ppsheetsdlg.js" && ext.indexOf("ppviewlook.js") === ext.length - 3, "ppviewlook.js before ppreal.js + ppsheetsdlg.js (kept at the end)");
+t((JSON.parse(rd("misc", "test-items.json")).versions["3.194.0"] || []).length >= 3, "3.194.0's checklist items");
+console.log(`test-3194: ${ok} ok, ${bad} failed`);
+process.exit(bad ? 1 : 0);

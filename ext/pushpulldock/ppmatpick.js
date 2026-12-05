@@ -143,7 +143,7 @@
   function applyBg(V, A) {
     if (!V || !V.scene) return;
     const T = V.T, b = A && A.bg, sc = V.scene;
-    if (!b) { if (sc.userData.ppBg) { sc.background = null; sc.userData.ppBg = null; if (V.R && V.clear != null) V.R.setClearColor(V.clear, 1); V.draw && V.draw(); } return; }
+    if (!b) { if (sc.userData.ppBg) { sc.background = V.gradTex || null; sc.userData.ppBg = null;   /* 3.194.0: the ⚙ gradient back */ if (V.R && V.clear != null) V.R.setClearColor(V.clear, 1); V.draw && V.draw(); } return; }
     const key = b.kind + "|" + b.src;
     let tex = bgCache.get(key);
     const fit = () => {

@@ -15031,6 +15031,8 @@ node scripts/test-3192.js > /tmp/t3192.log 2>&1 && ok "3.192.0 units: the Previe
 H3_URL=http://127.0.0.1:8311/ node scripts/test-ui3192-ui.js > /tmp/ui3192.log 2>&1 && ok "3.192.0 browser test: no Preview docker, ⏫ SeedVR2 from the dialog, the ✨ panel's modes, the file list following www" || { bad "3.192.0 browser test"; grep -a "^FAIL" -A1 /tmp/ui3192.log | head -8; }
 node scripts/test-3193.js > /tmp/t3193.log 2>&1 && ok "3.193.0 units: show ▸ preview = the preview dialog (voice + the retired button)" || { bad "3.193.0 units"; grep -a "^FAIL" -A1 /tmp/t3193.log | head -8; }
 H3_URL=http://127.0.0.1:8311/ node scripts/test-ui3193-ui.js > /tmp/ui3193.log 2>&1 && ok "3.193.0 browser test: the voice's show ▸ preview opens the dialog on the Gallery's newest" || { bad "3.193.0 browser test"; grep -a "^FAIL" -A1 /tmp/ui3193.log | head -8; }
+node scripts/test-3194.js > /tmp/t3194.log 2>&1 && ok "3.194.0 units: the Sketcher's view settings, the gizmo maths, the grid colour fix" || { bad "3.194.0 units"; grep -a "^FAIL" -A1 /tmp/t3194.log | head -8; }
+H3_URL=http://127.0.0.1:8311/ node scripts/test-ui3194-ui.js > /tmp/ui3194.log 2>&1 && ok "3.194.0 browser test: ⚙ background / grid / axes, the Blender look, the gizmo's top view" || { bad "3.194.0 browser test"; grep -a "^FAIL" -A1 /tmp/ui3194.log | head -8; }
 
 say "======================="
 say "RESULT: $PASS passed, $FAIL failed"

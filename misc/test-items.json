@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.194.0": [
+      {
+        "id": "blender-look",
+        "text": "The Sketcher looks like Blender (greys, rounded buttons, blue for the active tool) - ⚙ ▸ Look ▸ bitGen theme puts the old look back",
+        "where": "📏 Sketcher"
+      },
+      {
+        "id": "view-settings",
+        "text": "⚙ (top bar) sets the background (theme / one colour / gradient), the grid colour and the X / Y / Z colours; they stay after a restart",
+        "where": "📏 Sketcher ▸ ⚙"
+      },
+      {
+        "id": "gizmo",
+        "text": "The X / Y / Z gizmo (top right of the view) turns with the camera; a click on a ball looks along that axis (Z = top), the middle = iso",
+        "where": "📏 Sketcher's view"
+      },
+      {
+        "id": "grid-theme",
+        "text": "The grid follows the theme / the ⚙ grid colour (it never changed colour before)",
+        "where": "📏 Sketcher's view"
+      }
+    ],
     "3.193.0": [
       {
         "id": "voice-preview",

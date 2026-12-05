@@ -153,7 +153,7 @@
       // the rooms' lights light at night - by day the sun does (no light shines through a wall here: it would by day too)
       fix.traverse((o) => { if (o.isLight) o.visible = A.isNight; });
       if (sun) sun.intensity = A.isNight ? 0 : 1.6;
-      const bg = A.isNight ? 0x0b0d12 : new T.Color((V.theme && V.theme.bg) || "#14120f").getHex(); V.R.setClearColor(bg, 1); V.clear = bg; V.nightOn = A.isNight;   // 2.624.0: the theme's sky by day
+      const bg = A.isNight ? 0x0b0d12 : new T.Color((V.theme && V.theme.bg) || "#14120f").getHex(); V.R.setClearColor(bg, 1); V.clear = bg; V.nightOn = A.isNight; if (V.lookCfg && V.look && !A.isNight) V.look(V.lookCfg); else if (A.isNight && V.gradTex && V.scene.background === V.gradTex) V.scene.background = null;   /* 3.194.0: ⚙ view colours by day */   // 2.624.0: the theme's sky by day
       if (A.onLayers) A.onLayers();                                       // 2.647.0: the floorplan keeps its paper
       V.draw();
     }

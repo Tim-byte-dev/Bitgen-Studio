@@ -58,6 +58,7 @@
     "pprig.js",
     "ppscene.js",
     "ppdetail.js",
+    "ppviewlook.js",
     "ppreal.js",
     "ppsheetsdlg.js"
   ]

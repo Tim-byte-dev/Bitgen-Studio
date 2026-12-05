@@ -61,6 +61,18 @@
     const grid = new T.GridHelper(40, 40, new T.Color(V.theme.dim), new T.Color(V.theme.line)); grid.rotation.x = Math.PI / 2; grid.position.z = -0.0005; scene.add(grid);
     // 2.620.0: the grid is drawn first and writes no depth - a floor on the ground always covers it (no lines through floors)
     (Array.isArray(grid.material) ? grid.material : [grid.material]).forEach((m) => { m.depthWrite = false; }); grid.renderOrder = -1;
+    /* 3.194.0 bug fix: three.js's GridHelper keeps its colours PER VERTEX (one vertex-coloured material), so setting
+       material[0] / [1].color (2.624.0's retheme) did nothing - the grid never followed the theme. gridColors(centre, lines)
+       writes the colour attribute: GridHelper's line i (4 vertices) is the centre line when i = divisions / 2. */
+    function gridColors(c1, c2, alpha) {
+      const at = grid.geometry.getAttribute("color"); if (!at) return;
+      const a = new T.Color(c1), b = new T.Color(c2), mid = 20;
+      for (let v = 0; v < at.count; v++) { const c = Math.floor(v / 4) === mid ? a : b; at.setXYZ(v, c.r, c.g, c.b); }
+      at.needsUpdate = true;
+      const m = Array.isArray(grid.material) ? grid.material[0] : grid.material;
+      m.transparent = alpha != null && alpha < 1; m.opacity = alpha != null ? alpha : 1; m.needsUpdate = true;
+    }
+    gridColors(V.theme.dim, V.theme.line);
     const axes = new T.Group(); scene.add(axes);
     AX.forEach((a) => {
       const pos = new T.BufferGeometry().setFromPoints([new T.Vector3(0, 0, 0), new T.Vector3(...a.dir.map((x) => x * 1000))]);
@@ -76,9 +88,43 @@
     tip.style.cssText = "position:absolute;pointer-events:none;font:11px var(--mono,monospace);padding:1px 6px;border-radius:3px;background:var(--panel-2,#26221b);color:var(--text,#e8e2d6);border:1px solid var(--tiger,#f59e2c);display:none;white-space:nowrap;z-index:3";
     function retheme() {
       V.theme = themeCols();
-      const gm = Array.isArray(grid.material) ? grid.material : [grid.material];
-      if (gm[0] && gm[0].color) gm[0].color.set(V.theme.dim); if (gm[1] && gm[1].color) gm[1].color.set(V.theme.line);
+      gridColors(V.theme.dim, V.theme.line);
       if (!V.nightOn) { V.clear = new T.Color(V.theme.bg).getHex(); R.setClearColor(V.clear, 1); }
+      if (V.lookCfg) look(V.lookCfg); else draw();         // 3.194.0: ⚙ View colours win over the theme's
+    }
+    /* 3.194.0 (Tim: "add a settings button, for background color/gradient, grid color and color for each axis. make the ui look
+       more like blender"): THE VIEW'S COLOURS (ppviewlook.js keeps them) - cfg = {bg: "theme" | "color" | "gradient", color,
+       top, bottom, grid, axes: [x, y, z]} (missing = the theme's / the old red-green-blue). A gradient is the scene's
+       background (a 2 x 256 canvas, top -> bottom) unless a 🖼 backdrop / sky is shown (ppmatpick.js keeps that) or 🌙 night
+       is on; a single colour is the clear colour. The axes recolour the lines AND PPView.AX (the inference tips read it). */
+    let gradTex = null, gradKey = "";
+    function look(cfg) {
+      const c = cfg || {}; V.lookCfg = c;
+      const gcol = c.grid || null;
+      if (gcol) { const k = new T.Color(gcol), lighter = k.clone().lerp(new T.Color(0xffffff), 0.18); gridColors("#" + lighter.getHexString(), gcol, 0.85); }
+      else gridColors(V.theme.dim, V.theme.line);
+      const ax = Array.isArray(c.axes) ? c.axes : [];
+      AX.forEach((a, i) => { if (!a.color0) a.color0 = a.color; a.color = ax[i] || a.color0; });
+      axes.children.forEach((ln, k) => { const a = AX[Math.floor(k / 2)]; if (a && ln.material && ln.material.color) ln.material.color.set(a.color); });
+      const backdrop = !!scene.userData.ppBg;
+      if (c.bg === "gradient" && c.top && c.bottom) {
+        const key = c.top + c.bottom;
+        if (!gradTex || gradKey !== key) {
+          const cv = document.createElement("canvas"); cv.width = 2; cv.height = 256;
+          const g = cv.getContext("2d"), lg = g.createLinearGradient(0, 0, 0, 256); lg.addColorStop(0, c.top); lg.addColorStop(1, c.bottom);
+          g.fillStyle = lg; g.fillRect(0, 0, 2, 256);
+          if (gradTex) gradTex.dispose();
+          gradTex = new T.CanvasTexture(cv); if (T.SRGBColorSpace) gradTex.colorSpace = T.SRGBColorSpace; gradKey = key;
+        }
+        V.gradTex = gradTex;
+        if (!backdrop) scene.background = V.nightOn ? null : gradTex;
+        V.clear = new T.Color(c.bottom).getHex();
+      } else {
+        V.gradTex = null;
+        if (!backdrop && scene.background && scene.background === gradTex) scene.background = null;
+        V.clear = new T.Color(c.bg === "color" && c.color ? c.color : V.theme.bg).getHex();
+      }
+      if (!V.nightOn) R.setClearColor(V.clear, 1);
       draw();
     }
     root.addEventListener("h3theme", () => setTimeout(retheme, 30));
@@ -367,7 +413,7 @@
     }
     function view(name) {
       const { c, r } = fitBox(), vf = persp.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * persp.aspect), D = r / Math.sin(Math.min(vf, hf) / 2) * 1.2;
-      const dirs = { iso: [1, -1.3, 0.9], top: [0, -1e-4, 1], front: [0, -1, 0], back: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0] };
+      const dirs = { iso: [1, -1.3, 0.9], top: [0, -1e-4, 1], bottom: [0, -1e-4, -1], front: [0, -1, 0], back: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0] };   // 3.194.0: + bottom (the gizmo's -Z)
       const d = G().v3.norm(dirs[name] || dirs.iso);
       controls.target.set(c[0], c[1], c[2]);
       [persp, ortho].forEach((k) => { k.position.set(c[0] + d[0] * D, c[1] + d[1] * D, c[2] + d[2] * D); k.lookAt(c[0], c[1], c[2]); });
@@ -469,6 +515,7 @@
       const lines = [], hadSh = R.shadowMap.enabled, fit = { near: persp.near, far: persp.far };
       // 2.652.0: the model's backdrop / 360° sky (ppmatpick.js) - in the photo (fitted to the shot's shape), never in a depth / normal map
       const bg0 = scene.background; if (o.depth || o.normal || o.mask) scene.background = null; else if (bg0 && V.bgFit) V.bgFit(w / h);
+      if (o.photo && bg0 && bg0 === gradTex) scene.background = null;   // 3.194.0: a ✨ photo keeps its own sky, not the view's gradient
       if (o.photo) { if (!hadSh) shadows(true); R.setClearColor(0xc9dcec, 1); }
       if (fill0) { scene.background = null; ground.visible = false; R.setClearColor(o.fill, 1); }      // (shadows() rebuilds - the lines are hidden after it)
       if (o.photo || o.depth || o.normal || o.mask) scene.traverse((x) => { if ((x.isLine || x.isLineSegments || x.isPoints || x.isSprite) && x.visible) { lines.push(x); x.visible = false; } });
@@ -547,7 +594,7 @@
       R, scene, controls, canvas: R.domElement, cam: () => cam, hemi, sun, grid, ground, axes,   // 2.647.0: + axes (the floorplan hides them)
       setModel(M) { V.M = M; rebuild(); }, pano, rebuild, setSel(s) { V.sel = s || { f: [], e: [] }; paintSel(); draw(); }, setHover(h) { V.hover = h; paintSel(); draw(); },
       setGroup(gid) { V.group = gid || null; rebuild(); },
-      ray, screen, pick, snap, seen, preview, tri, setClip, kept, model3: model, faceMeshes: () => faceMeshes, view, lookAlong, extents: () => extents(), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
+      ray, screen, pick, snap, seen, preview, tri, setClip, kept, model3: model, look, faceMeshes: () => faceMeshes, view, lookAlong, extents: () => extents(), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
     });
     size(); view("iso");
     return V;
