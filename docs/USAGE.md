@@ -5352,6 +5352,41 @@ the sound stay exactly as they were.
    time. The panel shows the chunk and its steps; **■ Stop** stops it. As with the other Ways, the clip then plays the
    new file and **↺ Original** puts it back.
 
+**🎨 Repaint through the shot: a painted or relit frame carried through the clip (3.190.0)**
+
+Paint, relight or recolour ONE frame and let LTX Ripple carry the change through the whole clip, with the motion,
+camera and timing of the original. It is the swap dialog's LTX Ripple engine (Tim's workflow) on any timeline clip, in
+5-second chunks that join. Find it in a video clip's Properties, or right-click the picture ▸ **🎨 Repaint through the
+shot…**.
+
+1. Once: **Settings ▸ Add-ons ▸ 🎨 Repaint LoRA (LTX Ripple) ▸ ⤓ Install** puts the Ripple LoRA into ComfyUI's loras
+   folder. It also needs the LTX 2.5 int8 models and the node packs the swap dialog's LTX Ripple uses.
+2. **✎ Paint frame 1** opens the clip's first frame in the image editor. Paint it, relight it, recolour the car, or run
+   an AI edit on it, then press **Ctrl+S**. It is picked as **frame 1** (or pick any picture from Images).
+3. **Where:** **the whole frame**, or **🧍 only the cut-out** (cut the object out first with 🧍; grow and feather make the
+   join soft) so the change stays on that object.
+4. Optional: a few words on **what changed** ("warm sunset light", "a red car"), the **size** (544 / 704 / 768),
+   the **seed** and the **strength** (how strongly the Ripple LoRA carries the edit - 1.35 is its own).
+5. **▶ Carry through**. The clip then plays `<clip>_paint….mp4` - the same length and times, its sound - and
+   **↺ Original** puts it back. Up to 60 seconds at a time.
+
+**🌊 Fluid FX: smoke, fire, water from a few painted keyframes (3.190.0)**
+
+AInVFX's ainvfx-fluid LoRA for LTX 2.5 turns keyframes painted in flat colours on black into a real fluid shot. Right-
+click the timeline picture ▸ **🌊 Fluid FX…**.
+
+1. Once: **Settings ▸ Add-ons ▸ 🌊 Fluid FX LoRA (ainvfx-fluid) ▸ ⤓ Install**. It also needs the LTX 2.5 int8 models
+   and ComfyUI-LTXVideo (its LTX IC-LoRA loader).
+2. Pick the **kind**: smoke, steam, heavy smoke, fire, explosion, water, dust, fog or clouds. It fills the words and
+   tells you which colour to paint: light grey for smoke, white for steam, dark grey for heavy smoke, orange and yellow
+   for fire, light blue and white for water.
+3. **Keyframes:** for **start**, **middle** and/or **end**, press **✎ Paint**. A black picture at the size opens in the
+   image editor. Paint one flat blob per volume (black means no fluid), then **Ctrl+S** and it is picked. One keyframe
+   is enough. Sharp, deliberate shapes are followed closely.
+4. **Size** (the model's own: 960×512, 1024×576, 576×1024, 512×512, 1920×1088), **length** (2 to 5 s) and **seed**.
+5. **▶ Make**. The shot is saved as `video/fluid_….mp4` and put on a NEW video layer at the playhead, set to **Screen**,
+   so its black lets your shot through and only the fluid shows.
+
 **📷 3D camera track: put layers into the filmed scene**
 
 1. Choose how the camera moved: **Auto**, **Moving camera** or **Tripod** (it only turns). Leave the lens at **0** to

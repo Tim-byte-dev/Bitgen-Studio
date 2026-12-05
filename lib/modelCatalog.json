@@ -346,6 +346,16 @@
       "for": "🩹 Remove's AI plate Way (3.189.0): LTX 2.5 paints what is behind a tracked hole through the shot. A gated repo: accept it on Hugging Face with the account of your token (LTX-2 Community License)"
     },
     {
+      "id": "ainvfx_fluid",
+      "group": "video_ltx",
+      "label": "ainvfx-fluid IC-LoRA (AInVFX)",
+      "repo": "AInVFX/ainvfx-fluid",
+      "file": "ltx-2.5/ainvfx-fluid.safetensors",
+      "dest": "comfy/loras",
+      "size": 654000000,
+      "for": "🌊 Fluid FX on the timeline (3.190.0): smoke, steam, fire, water, dust from keyframes painted in flat colours on black (LTX-2.x Community License)"
+    },
+    {
       "id": "ltx23_omninft",
       "group": "video_ltx",
       "label": "LTX 2.3 OmniNFT RL LoRA (Kijai)",

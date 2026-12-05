@@ -67,10 +67,18 @@ def run_ff(args, what):
         raise SystemExit(f"ffmpeg failed {what}: {(r.stderr or '').strip()[-300:]}")
 
 
-def check_graph(cc, base, graph, info_cache):
-    """every node class + every model file against THIS ComfyUI (names fixed in place) - else SystemExit with the fix"""
+LORA_LOADERS = ("LoraLoaderModelOnly", "LTXICLoRALoaderModelOnly")
+INOUT_RULE = (PG.LORA_RE, "the LTX in-outpainting LoRA is not in ComfyUI's loras folder - Settings -> Add-ons -> "
+              "🧽 AI plate LoRA (LTX) downloads it (huggingface.co/Lightricks/LTX-2.3-22b-IC-LoRA-In-Outpainting)")
+
+
+def check_graph(cc, base, graph, info_cache, rules=(INOUT_RULE,), models=None, hints=None):
+    """every node class + every model file against THIS ComfyUI (names fixed in place) - else SystemExit with the fix.
+    rules: (regex, message) per LoRA kind - a LoRA loader's file is matched by its own name, else by its rule's regex"""
     import model_match as MM
     import swap_graph as SG
+    hints = {**PG.PACK_HINT, **(hints or {})}
+    models = models or PG.MODELS
     missing = []
     for ct in sorted({v.get("class_type") for v in graph.values()}):
         if ct in info_cache:
@@ -81,30 +89,35 @@ def check_graph(cc, base, graph, info_cache):
         else:
             missing.append(ct)
     if missing:
-        raise SystemExit("ComfyUI does not have these node types, which the AI plate needs: "
-                         + ", ".join(f"{m} ({PG.PACK_HINT.get(m, 'install the missing custom nodes')})" for m in missing)
+        raise SystemExit("ComfyUI does not have these node types: "
+                         + ", ".join(f"{m} ({hints.get(m, 'install the missing custom nodes')})" for m in missing)
                          + ". Manager -> Install Missing Custom Nodes, then restart ComfyUI.")
-    loras = SG.lora_names(info_cache, "LoraLoaderModelOnly")
     for v in graph.values():
-        if v.get("class_type") == "LoraLoaderModelOnly":
-            want = os.path.basename(str(v["inputs"].get("lora_name")).replace("\\", "/")).lower()
-            hit = [x for x in loras if os.path.basename(x.replace("\\", "/")).lower() == want] or \
-                  [x for x in loras if PG.LORA_RE.search(x) and "ltx" in x.lower()]
+        ct = v.get("class_type")
+        if ct in LORA_LOADERS:
+            loras = SG.lora_names(info_cache, ct)
+            raw = str(v["inputs"].get("lora_name"))
+            want = os.path.basename(raw.replace("\\", "/")).lower()
+            rule = next((r for r in rules if r[0].search(raw)), None)
+            hit = [x for x in loras if os.path.basename(x.replace("\\", "/")).lower() == want]
+            if not hit and rule:
+                hit = [x for x in loras if rule[0].search(os.path.basename(x.replace("\\", "/")))]
             if not hit:
-                raise SystemExit("the LTX in-outpainting LoRA is not in ComfyUI's loras folder - Settings -> Add-ons -> "
-                                 "🧽 AI plate LoRA (LTX) downloads it (huggingface.co/Lightricks/LTX-2.3-22b-IC-LoRA-In-Outpainting)")
+                raise SystemExit(rule[1] if rule else f"the LoRA {raw} is not in ComfyUI's loras folder")
             v["inputs"]["lora_name"] = hit[0]
             continue
-        spec = PG.MODELS.get(v.get("class_type"))
+        spec = models.get(ct)
         if not spec:
             continue
         key, pat, what, where = spec
         want = v["inputs"].get(key)
-        sp = ((info_cache.get(v["class_type"]) or {}).get("input") or {})
+        if not isinstance(want, str):
+            continue
+        sp = ((info_cache.get(ct) or {}).get("input") or {})
         listed = SG.combo_list((sp.get("required") or {}).get(key) or (sp.get("optional") or {}).get(key))
         name, how = MM.best(listed, want, pat)
         if name is None:
-            raise SystemExit(f"{what} is not in ComfyUI: nothing like {want} is in {v['class_type']}.{key} - {where}")
+            raise SystemExit(f"{what} is not in ComfyUI: nothing like {want} is in {ct}.{key} - {where}")
         if how in ("subfolder", "similar"):
             log(f"[plate] {what}: {want} -> {name}")
         v["inputs"][key] = name

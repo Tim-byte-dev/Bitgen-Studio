@@ -86,6 +86,8 @@
     "tlcutout.js",
     "tlcamtrack.js",
     "tlvfill.js",
+    "tlrepaint.js",
+    "tlfluid.js",
     "tlanykey.js",
     "tltextfill.js",
     "tlmorph.js",

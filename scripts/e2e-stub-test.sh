@@ -15022,6 +15022,9 @@ H3_URL=http://127.0.0.1:8311/ node scripts/test-ui3188-ui.js > /tmp/ui3188.log 2
 node scripts/test-31881.js > /tmp/t31881.log 2>&1 && ok "3.188.1 units: the 360 LoRA add-on (Civitai's newest version, downloaded AS LTX2.3_360vr.safetensors, remove, find)" || { bad "3.188.1 units"; grep -a "^FAIL" -A1 /tmp/t31881.log | head -8; }
 python3 scripts/test-plate.py > /tmp/t3189py.log 2>&1 && ok "3.189.0 units: 🧽 AI plate - the graph (the 32 px grid, frame 1, the LoRA), the chunks joining, a fake ComfyUI end to end (the hole filled, the rest + the sound kept)" || { bad "3.189.0 plate units"; grep -a "^FAIL" -A1 /tmp/t3189py.log | head -8; }
 node scripts/test-3189.js > /tmp/t3189.log 2>&1 && ok "3.189.0 units: lib/plateFill, the AI plate LoRA add-on (download, gated hint, remove), 🩹 Remove's Way, the dispatch" || { bad "3.189.0 units"; grep -a "^FAIL" -A1 /tmp/t3189.log | head -8; }
+python3 scripts/test-plate3190.py > /tmp/t3190py.log 2>&1 && ok "3.190.0 units: 🎨 Repaint (Tim's Ripple workflow per chunk, chained, the frame / the cut-out) + 🌊 Fluid FX (the exact control video, the IC-LoRA graph) with a fake ComfyUI" || { bad "3.190.0 plate units"; grep -a "^FAIL" -A1 /tmp/t3190py.log | head -8; }
+node scripts/test-3190.js > /tmp/t3190.log 2>&1 && ok "3.190.0 units: cleanCarry / cleanFluid, the Repaint + Fluid FX LoRA add-ons, lib/plateJobs, the timeline's pure halves, the menu" || { bad "3.190.0 units"; grep -a "^FAIL" -A1 /tmp/t3190.log | head -8; }
+H3_URL=http://127.0.0.1:8311/ node scripts/test-ui3190-ui.js > /tmp/ui3190.log 2>&1 && ok "3.190.0 browser test: 🧽 AI plate's row, 🎨 Repaint in a clip's Properties, 🌊 Fluid FX from the right-click menu, the endpoints' refusals" || { bad "3.190.0 browser test"; grep -a "^FAIL" -A1 /tmp/ui3190.log | head -8; }
 
 say "======================="
 say "RESULT: $PASS passed, $FAIL failed"

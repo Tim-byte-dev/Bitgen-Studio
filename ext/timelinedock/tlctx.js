@@ -3,6 +3,8 @@
  * Tim (verbatim): "remove the thick bounding box when text or element is selected in timeline and image-editor add a
  * rightclick context menu with rasterize text".
  *   A right-click on the preview canvas picks the layer under the pointer (as a click does) and opens a small menu:
+ *     🎨 Repaint through the shot…  (3.190.0) a video layer's clip: its Properties' 🎨 panel (tlrepaint.js)
+ *     🌊 Fluid FX…                  (3.190.0) the fluid dialog (tlfluid.js)
  *     🅰 Rasterize Text   a text layer becomes a plain picture layer: its picture (projects/<p>/images/text_<id>.png,
  *                         written sharp first) stays exactly where it is, its letters can no longer be typed into -
  *                         one timeline undo step (↶ / Ctrl+Z, tlrange.js)
@@ -61,6 +63,12 @@
     b.onclick = function () { close(); rasterize(hit.c, hit.Ly); };
     m.appendChild(b);
     if (!isText) { var w = document.createElement("div"); w.className = "why"; w.textContent = hit ? "this layer is not a text" : "nothing under the pointer"; m.appendChild(w); }
+    // 3.190.0 (Tim: "please add these * Paint or relight carried through a clip ... * The fluid-effects LoRA add-on"):
+    // 🎨 Repaint through the shot (tlrepaint.js - the clip's Properties) and 🌊 Fluid FX (tlfluid.js)
+    var isVid = !!(hit && hit.c && hit.Ly && hit.Ly.kind === "vl" && !hit.c.text && !hit.c.m3d && !hit.c.gen && !hit.c.shape && !hit.c.nul && !hit.c.adjust);
+    var item = function (id, label, on, fn) { var x = document.createElement("button"); x.type = "button"; x.id = id; x.setAttribute("role", "menuitem"); x.textContent = label; x.disabled = !on; x.onclick = function () { close(); fn(); }; m.appendChild(x); return x; };
+    item("tlctxRepaint", "🎨 Repaint through the shot…", isVid && !!root.TlRepaint, function () { if (root.TlRepaint && TlRepaint.focus) TlRepaint.focus(); });
+    item("tlctxFluid", "🌊 Fluid FX…", !!root.TlFluid, function () { if (root.TlFluid) TlFluid.open(); });
     document.body.appendChild(m);
     var r = m.getBoundingClientRect();
     m.style.left = Math.min(ev.clientX, innerWidth - r.width - 4) + "px";

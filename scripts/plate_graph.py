@@ -160,3 +160,105 @@ def build(o):
 def ring_shift(orig_mean, fill_mean, limit=24.0):
     """the colour the filled picture is moved by so it meets the frame round the hole (per channel, clamped)"""
     return [max(-limit, min(limit, float(a) - float(b))) for a, b in zip(orig_mean, fill_mean)]
+
+
+# ---- 3.190.0 🎨 Repaint through the shot (LTX Ripple, Tim's workflow - scripts/plate_carry.py)
+RIPPLE_KEEP = 120                   # Tim's workflow: output frame 0 = the still, frame k = the clip's frame k-1
+
+
+def ripple_frames(keep):
+    """frames kept -> the render length: 8k+1 >= keep + 1 (the still at frame 0)"""
+    f = max(1, int(keep)) + 1
+    return max(9, 8 * ((f - 1 + 7) // 8) + 1)
+
+
+def carry_chunks(total, size=RIPPLE_KEEP):
+    """like chunks(), for the Ripple layout: [(start, keep, render)], keep <= 120, render = ripple_frames(keep)"""
+    total, size = max(1, int(total)), max(8, min(RIPPLE_KEEP, int(size)))
+    out, s = [], 0
+    while True:
+        keep = min(size, total - s)
+        out.append((s, keep, ripple_frames(keep)))
+        if s + keep >= total:
+            return out
+        s += keep - 1
+
+
+RIPPLE_MODELS = {**MODELS, "VAELoaderKJ": ("vae_name", r"ltx.?2\.?5.*audio.?vae", "the LTX 2.5 audio VAE",
+                                           "Model catalog -> LTX 2.5 audio VAE into ComfyUI/models/vae")}
+RIPPLE_HINT = {
+    "Frames Slice": "RES4LYF", "ImageResizeKJv2": "ComfyUI-KJNodes", "INTConstant": "ComfyUI-KJNodes",
+    "VAELoaderKJ": "ComfyUI-KJNodes", "PathchSageAttentionKJ": "ComfyUI-KJNodes",
+    "LTX2MemoryEfficientSageAttentionPatch": "ComfyUI-KJNodes", "SeedNode": "a newer ComfyUI (update it)",
+    "ComfyNumberConvert": "a newer ComfyUI (update it)", "BatchImagesNode": "a newer ComfyUI (update it)",
+}
+
+# ---- 3.190.0 🌊 Fluid FX (AInVFX's ainvfx-fluid IC-LoRA - scripts/fluid_make.py)
+FLUID_LORA = "ainvfx-fluid.safetensors"
+FLUID_RE = re.compile(r"ainvfx.?fluid", re.I)
+FLUID_TRIGGER = "ainvfxfluid, "
+FLUID_NEGATIVE = "blurry, low quality, distorted, watermark"
+FLUID_SIZES = [(960, 512), (1024, 576), (576, 1024), (512, 512), (1920, 1088)]     # the model card's tested sizes
+FLUID_FRAMES = [49, 73, 97, 121]                                                    # 2 .. 5 s at 24 fps (121 tested)
+
+
+def fluid_key_frame(where, n):
+    """a keyframe's frame on the model's grid: 'start' 0, 'end' n-1, 'middle' the 8-frame grid point nearest the
+    middle (1, 9, 17 ...); a number = the grid point nearest it"""
+    n = int(n)
+    if where == "start":
+        return 0
+    if where == "end":
+        return n - 1
+    t = (n - 1) / 2.0 if where == "middle" else float(where)
+    k = max(0, min((n - 2) // 8, int(round((t - 1) / 8.0))))
+    return 1 + 8 * k
+
+
+def fluid_prompt(text):
+    t = " ".join(str(text or "").split())
+    t = re.sub(r"^ainvfxfluid\s*,?\s*", "", t, flags=re.I)
+    return FLUID_TRIGGER + (t or "smoke plume")
+
+
+def build_fluid(o):
+    """the fluid graph (port of Paint-a-Plate's fluid.json, our control video): o = control (uploaded video: black
+    frames, the painted keyframes at their frames), width, height (multiples of 64), frames (8k+1), prompt, seed"""
+    W, H, N = int(o["width"]), int(o["height"]), int(o["frames"])
+    if W % 64 or H % 64:
+        raise ValueError(f"the size {W}x{H} must be multiples of 64 for ainvfx-fluid")
+    if N % 8 != 1 or not 9 <= N <= MAX_FRAMES:
+        raise ValueError(f"{N} frames: LTX needs 8k+1, 9..{MAX_FRAMES}")
+    g = {}
+
+    def n(i, ct, **inp):
+        g[str(i)] = {"class_type": ct, "inputs": inp}
+        return str(i)
+    n(1, "VHS_LoadVideo", video=o["control"], force_rate=0, custom_width=0, custom_height=0, frame_load_cap=N,
+      skip_first_frames=0, select_every_nth=1, format="None")
+    n(2, "ImageScale", image=["1", 0], upscale_method="nearest-exact", width=W, height=H, crop="disabled")
+    n(7, "UNETLoader", unet_name=o.get("unet") or UNET, weight_dtype="default")
+    n(8, "LTXICLoRALoaderModelOnly", model=["7", 0], lora_name=o.get("lora") or FLUID_LORA, strength_model=1.0)
+    n(10, "CLIPLoader", clip_name=o.get("clip") or CLIP, type="ltxv", device="default")
+    n(11, "VAELoader", vae_name=o.get("vvae") or VVAE)
+    n(12, "VAELoader", vae_name=o.get("avae") or AVAE)
+    n(13, "CLIPTextEncode", clip=["10", 0], text=fluid_prompt(o.get("prompt")))
+    n(14, "CLIPTextEncode", clip=["10", 0], text=FLUID_NEGATIVE)
+    n(15, "LTXVConditioning", positive=["13", 0], negative=["14", 0], frame_rate=float(FPS))
+    n(16, "EmptyLTXVLatentVideo", width=W, height=H, length=N, batch_size=1)
+    n(17, "LTXAddVideoICLoRAGuide", positive=["15", 0], negative=["15", 1], vae=["11", 0], latent=["16", 0],
+      image=["2", 0], frame_idx=0, strength=1.0, latent_downscale_factor=["8", 1], crop="disabled",
+      use_tiled_encode=False, tile_size=256, tile_overlap=64, use_streaming=False, tile_frames=97)
+    n(18, "LTXVEmptyLatentAudio", audio_vae=["12", 0], frames_number=N, frame_rate=FPS, batch_size=1)
+    n(19, "RandomNoise", noise_seed=int(o.get("seed") or 0) % (2 ** 31))
+    n(20, "CFGGuider", model=["8", 0], positive=["17", 0], negative=["17", 1], cfg=1.0)
+    n(21, "KSamplerSelect", sampler_name="euler_ancestral")
+    n(22, "ManualSigmas", sigmas=SIGMAS)
+    n(23, "LTXVConcatAVLatent", video_latent=["17", 2], audio_latent=["18", 0])
+    n(24, "SamplerCustomAdvanced", noise=["19", 0], guider=["20", 0], sampler=["21", 0], sigmas=["22", 0], latent_image=["23", 0])
+    n(25, "LTXVSeparateAVLatent", av_latent=["24", 0])
+    n(26, "LTXVCropGuides", positive=["17", 0], negative=["17", 1], latent=["25", 0])
+    n(27, "VAEDecodeTiled", vae=["11", 0], samples=["26", 2], tile_size=4096, overlap=64, temporal_size=128, temporal_overlap=32)
+    n(28, "VHS_VideoCombine", images=["27", 0], frame_rate=FPS, loop_count=0, filename_prefix=o.get("prefix") or "bitgen_fluid/shot",
+      format="video/h264-mp4", pix_fmt="yuv420p", crf=14, save_metadata=False, trim_to_audio=False, pingpong=False, save_output=True)
+    return g

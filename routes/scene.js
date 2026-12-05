@@ -7,6 +7,10 @@
 //   POST /api/scene/fill     {name, src, from, to, hole: {name, kind: alpha|grey, t0, invert}, grow, feather, reach,
 //                             method: auto|spatial, ref: {name, t}, work}
 //        -> {id, state}
+//   POST /api/scene/repaint  (3.190.0) 🎨 a painted / relit first frame carried through the clip by LTX Ripple (lib/plateJobs.js)
+//                             {name, src, from, to, frame1, where: frame|cut, hole, grow, feather, ltx: {prompt, short, seed, strength, steps}}
+//   POST /api/scene/fluid    (3.190.0) 🌊 Fluid FX from painted keyframes (ainvfx-fluid) {keys: [{name, at}], width, height, frames, prompt, seed}
+//        -> {id, state}
 //   GET  /api/scene/cam/:name              a kept camera solve {mode, fps, W, H, f, fov, err, frames: [{t, R, C}], points}
 //   GET  /api/scene/job/:id                {state: working|done|failed|cancelled, p, stage, error, result}
 //   POST /api/scene/job/:id/cancel
@@ -22,6 +26,9 @@ function mount(app) {
   app.post("/api/scene/cutout", J, (q, res) => send(res, () => st.cutout(q.body || {})));
   app.post("/api/scene/camtrack", J, (q, res) => send(res, () => st.camtrack(q.body || {})));
   app.post("/api/scene/fill", J, (q, res) => send(res, () => st.fill(q.body || {})));
+  const pj = require("../lib/plateJobs");
+  app.post("/api/scene/repaint", J, (q, res) => send(res, () => pj.repaint(q.body || {})));
+  app.post("/api/scene/fluid", J, (q, res) => send(res, () => pj.fluid(q.body || {})));
   app.get("/api/scene/cam/:name", (q, res) => send(res, () => st.camSolve(q.params.name)));
   app.get("/api/scene/job/:id", (q, res) => send(res, () => st.job(q.params.id)));
   app.post("/api/scene/job/:id/cancel", J, (q, res) => send(res, () => st.cancel(q.params.id)));
