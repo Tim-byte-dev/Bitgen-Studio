@@ -56,12 +56,12 @@
     const el = $("ppInfo"); if (!el || !S.M) return;
     const s = S.sel, M = S.M, nf = (s.f || []).length, ne = (s.e || []).length + (s.k || []).length, np = (s.p || []).length;
     let t = "";
-    if (nf) { let a = 0; s.f.forEach((id) => { const F = G().face(M, id); if (F) a += G().faceArea(M, F); }); t = nf + " face" + (nf > 1 ? "s" : "") + " · " + (+a.toFixed(3)) + " m²"; }
+    if (nf) { let a = 0; s.f.forEach((id) => { const F = G().face(M, id); if (F) a += G().faceArea(M, F); }); const nr = root.PPSolFace ? root.PPSolFace.count(s.f) : nf; t = nr + " face" + (nr > 1 ? "s" : "") + " · " + (+a.toFixed(3)) + " m²"; }   // 3.196.0: a solid's real faces, not its triangles
     if (ne) t += (t ? " · " : "") + ne + " line" + (ne > 1 ? "s" : "");
     if (np) t += (t ? " · " : "") + np + " corner" + (np > 1 ? "s" : "");
     const grp = nf && M.f.find((F) => F.id === s.f[0]); if (grp && grp.grp && !S.group) { const gg = M.g.find((x) => x.id === grp.grp); if (gg) t = "▣ " + gg.name + " · " + t; }
     const ar = S.T && S.T.arch ? S.T.arch.summary() : "";
-    if (!t) t = (M.f.length || !ar ? M.f.length + " faces · " + M.e.length + " lines" + (M.g.length ? " · " + M.g.length + " groups" : "") : "") + (ar ? (M.f.length ? " · " : "") + ar : "");
+    if (!t) t = (M.f.length || !ar ? (root.PPSolFace ? root.PPSolFace.count(M.f.map((F) => F.id)) : M.f.length) + " faces · " + M.e.length + " lines" + (M.g.length ? " · " + M.g.length + " groups" : "") : "") + (ar ? (M.f.length ? " · " : "") + ar : "");
     el.textContent = t;
     const gb = $("ppGroup"); if (gb) gb.textContent = groupPicked() ? "▣ Explode" : "▣ Group";
   }

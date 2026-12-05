@@ -67,7 +67,7 @@ fs.rmSync(d, { recursive: true, force: true });
 const EJ = JSON.parse(read("ext/pushpulldock/ext.json")), SO = read("ext/pushpulldock/ppsolid.js"), VW = read("ext/pushpulldock/ppview.js");
 check("ext.json: pptimeline.js right after ppsolid.js", EJ.scripts.indexOf("pptimeline.js") === EJ.scripts.indexOf("ppsolid.js") + 1);
 check("ppsolid: the panel paints the timeline; add / combine features go in through insertFeat; an edit past the marker builds rolled forward (s.rolled) and OK builds again",
-  /root\.PPTimeline\.paint\(\)/.test(SO) && (SO.match(/insertFeat\(so, /g) || []).length === 3 + 1 && /if \(so\.body\.roll != null && fi >= so\.body\.roll\) \{ s\.rolled = true; if \(!final\) so\.body\.roll = fi \+ 1; \}/.test(SO) && /s\.key === key && !s\.rolled\) return done\(s\.mesh\)/.test(SO));
+  /root\.PPTimeline\.paint\(\)/.test(SO) && (SO.match(/insertFeat\(so, /g) || []).length >= 3 + 1 && /if \(so\.body\.roll != null && fi >= so\.body\.roll\) \{ s\.rolled = true; if \(!final\) so\.body\.roll = fi \+ 1; \}/.test(SO) && /s\.key === key && !s\.rolled\) return done\(s\.mesh\)/.test(SO));
 check("ppsolid: the tool's own failed step = U.err (✓ OK off); a change that cannot be built is not made (now() resolves false)", /const own = r\.warnings\.find/.test(SO) && /okb\.disabled = U\.busy \|\| !!U\.err/.test(SO) && /say\("🧊 not changed - " \+ U\.err\); return false;/.test(SO));
 check("ppview: a picked soft group (a solid) outlines only its drawn edges and is tinted lighter", /3\.163\.0: a picked SOFT group/.test(VW) && /add\(softSel, new T\.Color\(V\.theme\.accent\)\.getHex\(\), 0\.16\)/.test(VW));
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");

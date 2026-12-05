@@ -1,6 +1,38 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.196.0": [
+      {
+        "id": "solid-face-hover",
+        "text": "Sketcher: the pointer over a solid (a ⬚ box, a ⌭ cylinder) lights up its WHOLE face - a box's top is one face, a cylinder's side is one face (no triangles)",
+        "where": "📏 Sketcher, ➤ Select"
+      },
+      {
+        "id": "solid-face-drag",
+        "text": "➤ Select: press on a solid's flat face and drag - the face follows live, its sides stretch; let go = a ⇧ Push/Pull in the solid's ⏱ timeline (Ctrl+Z takes it back in one step). It used to pull out one triangle",
+        "where": "📏 Sketcher, a solid"
+      },
+      {
+        "id": "solid-face-typed",
+        "text": "Right after that drag, type a distance (2m) + Enter - that Push/Pull changes to it",
+        "where": "📏 Sketcher ▸ Measurements box"
+      },
+      {
+        "id": "solid-face-tools",
+        "text": "⇧ Push/Pull tool (P) on a solid's face pushes the whole face (click, move, click); ⧈ Offset (F) on it opens the solid's Offset; the 🪣 paint bucket colours the whole solid and the colour stays after a rebuild",
+        "where": "📏 Sketcher, a solid"
+      },
+      {
+        "id": "solid-face-count",
+        "text": "The status line counts real faces: a box picked says 6 faces (it said 12)",
+        "where": "📏 Sketcher, bottom bar"
+      },
+      {
+        "id": "solid-face-curved",
+        "text": "Dragging a solid's curved face (a cylinder's side) changes nothing and says to use ◇ Pick ▸ ⧈ Offset / ⤳ Sweep",
+        "where": "📏 Sketcher, a cylinder"
+      }
+    ],
     "3.195.0": [
       {
         "id": "blend-keys",

@@ -74,6 +74,9 @@
         const F = G().face(M(), p.face); if (!F) return false;
         ctx.setSel({ f: M().f.filter((x) => x.grp === p.grp).map((x) => x.id), e: M().e.filter((x) => x.grp === p.grp).map((x) => x.id), k: [], p: [] });
         if (root.PPSketchPlane && p.n) root.PPSketchPlane.set(p.n, p.point, (root.PPSolid && root.PPSolid.faceLabel && root.PPSolid.faceLabel(M(), p.face)) || "a face of the group");   // 3.143.0: a group's (a solid's) clicked face = the sketch plane too
+        const SF = root.PPSolFace, h = SF ? SF.begin(p) : null;                       // 3.196.0: a solid's / an import's face = its WHOLE face, not a triangle
+        if (h && h.curved) { ctx.status("▣ the group · " + SF.curvedMsg + " · double-click to edit inside"); return true; }
+        if (h) { begin(ev, "solidface", { h, grp: p.grp }); ctx.status("▣ " + (h.so ? h.so.name : "the group") + " - drag the face to push / pull it · double-click to edit inside"); return true; }
         begin(ev, "extrude", { p0: p.point, fid: p.face, n: G().faceNormal(M(), F), grp: p.grp });
         ctx.status("▣ the group - drag a face to push / pull it · double-click to edit inside");
         return true;
@@ -92,8 +95,14 @@
       }
       if (p.face) {
         const s = add ? sel() : { f: [], e: [], k: [], p: [] };
-        const i = s.f.indexOf(p.face); if (i >= 0 && add) s.f.splice(i, 1); else if (!s.f.includes(p.face)) s.f.push(p.face);
+        const SF = root.PPSolFace, h = SF && !ev.ctrlKey && !ev.metaKey ? SF.begin(p) : null, ids = h ? h.ids : [p.face];   // 3.196.0: inside a solid / an import: its whole face
+        const i = s.f.indexOf(p.face); if (i >= 0 && add) s.f = s.f.filter((x) => !ids.includes(x)); else ids.forEach((x) => { if (!s.f.includes(x)) s.f.push(x); });
         ctx.setSel(s);
+        if (h) {
+          if (h.curved) ctx.status("▭ a curved face · " + SF.curvedMsg);
+          else { if (!add) begin(ev, "solidface", { h }); ctx.status("▭ a face of " + (h.so ? h.so.name : "the mesh") + " - drag it to push / pull it"); }
+          return true;
+        }
         if (!add) begin(ev, ev.ctrlKey || ev.metaKey ? "turn" : "extrude", { p0: p.point, fid: p.face, n: G().faceNormal(M(), G().face(M(), p.face)) });
         ctx.status("▭ a face - drag it to extrude (in = a cut) · Ctrl+drag turns it (twists its extrusion) · Extrude in the panel");
         return true;
@@ -119,7 +128,7 @@
     }
     function move(ev) {
       if (!D) { const h = hover(ev); if (h) { V.setHover({ vertex: h.vertex }); return true; } return false; }
-      if (!(ev.buttons & 1)) { D = null; return false; }
+      if (!(ev.buttons & 1)) { if (D.mode === "solidface" && D.moved) ctx.restore(D.before); D = null; return false; }   // 3.196.0: a lost release - the face goes back
       if (!D.moved && Math.hypot(ev.clientX - D.x0, ev.clientY - D.y0) < 4) return true;
       D.moved = true;
       if (D.mode === "verts") {
@@ -141,6 +150,11 @@
         D.d = Math.round(c.t * 1000) / 1000;
         apply(D.before, D.fid, D.d, 0);
         ctx.vcbValue(fmt(D.d)); ctx.status("⇧ extrude " + fmt(D.d) + (D.d < 0 ? " - a cut" : ""));
+        return true;
+      }
+      if (D.mode === "solidface") {                                              // 3.196.0: the face follows the pointer along its normal, live
+        const SF = root.PPSolFace, d = SF.dist(D.h, ev); SF.show(D.h, d);
+        ctx.vcbValue(fmt(d)); ctx.status("⇧ " + (d < 0 ? "push in " : "pull out ") + fmt(Math.abs(d)) + (D.h.so ? " - a Push/Pull of " + D.h.so.name + "'s face" : ""));
         return true;
       }
       if (D.mode === "turn") {
@@ -168,6 +182,11 @@
         ctx.commit("move", d.before); reselect(d.sel, P); return true;
       }
       if (d.mode === "extrude") { const r = finishExtrude(d.before, d.fid, d.d || 0, 0); if (d.grp) ctx.setSel({ f: M().f.filter((x) => x.grp === d.grp).map((x) => x.id), e: M().e.filter((x) => x.grp === d.grp).map((x) => x.id), k: [], p: [] }); return r; }   // 2.667.0: a group stays picked
+      if (d.mode === "solidface") {                                              // 3.196.0: one step - a solid's Push/Pull feature, an import's face moved
+        const keep = d.sel, grp = d.grp;
+        root.PPSolFace.commit(d.h, d.h.d || 0, d.before, ctx.restore).then((ok) => { if (ok && !d.h.so) ctx.setSel(grp ? { f: M().f.filter((x) => x.grp === grp).map((x) => x.id), e: [], k: [], p: [] } : keep); });
+        return true;
+      }
       if (d.mode === "turn") {
         if (d.ex) return finishExtrude(d.ex.base, d.ex.fid, d.ex.d, d.tw0 + (d.a || 0));
         ctx.restore(d.before); X().rotateFace(M(), d.fid, d.a || 0); ctx.commit("turn", d.before); ctx.setSel({ f: [d.fid], e: [], k: [], p: [] }); ctx.status("⟳ the face turned " + (d.a || 0) + "°"); return true;

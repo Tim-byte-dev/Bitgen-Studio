@@ -3437,7 +3437,7 @@ overlays in a PSD are still left out.
     it.
 - **Clipping** (Alt+Ctrl+G) shows a layer only where the layer below it has
   pixels.
-- **Blend-mode keys** (3.195.0, as in Photoshop): with a layer picked, **Alt+Shift+S** Screen, **Alt+Shift+M** Multiply,
+- **Blend-mode keys** (3.195.0, the usual ones): with a layer picked, **Alt+Shift+S** Screen, **Alt+Shift+M** Multiply,
   N Normal, O Overlay, K Darken, G Lighten, D Color Dodge, B Color Burn, H Hard Light, F Soft Light, E Difference,
   X Exclusion, U Hue, T Saturation, C Color, Y Luminosity. Each is one step Ctrl+Z undoes.
 - **Layer styles** (fx, or double-click a thumbnail): Drop Shadow, Inner
@@ -11381,6 +11381,22 @@ line. Each shows at once laid on the surface, and the bar counts them ("1 line (
   a ball to look along that axis (Z = from the top, -Y = from the front, X = from the right …); click its middle for the
   3/4 view.
 - Fixed: the ground grid never took the theme's colours (three.js keeps the grid's colours per point); it does now.
+
+### ▢ A solid's face is one face - drag it to Push/Pull (3.196.0)
+
+A 🧊 solid in the 📏 Sketcher is drawn with triangles, but you now work with its real faces:
+
+- **The pointer over a solid** lights up the whole face under it - a box's top, a cylinder's whole round side - never one
+  triangle. The status line counts real faces (a box: 6 faces).
+- **➤ Select: press on a flat face and drag.** The face follows the pointer along its normal and its sides stretch while you
+  drag; let go and it is a **⇧ Push/Pull** in the solid's ⏱ timeline (out = a boss, in = a pocket) - one step, Ctrl+Z takes
+  it back. **Type a distance** right after (2m + Enter) and that Push/Pull changes to it.
+- **⇧ Push/Pull (P)** works the same way on a solid's face (click, move, click - or drag). **⧈ Offset (F)** on a solid's face
+  opens the solid's own ⧈ Offset (its inset and depth in the panel). **🪣 Paint** colours the whole solid, and the colour stays
+  when it is built again.
+- **A curved face** (a cylinder's side) is not pushed this way - pick it with **◇ Pick ▸ ▢ Faces** and use **⧈ Offset** or
+  **⤳ Sweep**.
+- An **imported mesh**: dragging one of its flat faces moves that face's corners (its sides stretch).
 
 ### Qwen4 35B-A3B with MTP in the LLM folder (3.181.0)
 

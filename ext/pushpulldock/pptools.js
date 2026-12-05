@@ -69,7 +69,7 @@
     let tool = "select", st = {}, lock = null, lastPP = null, lastSnap = null, sides = { circle: 24, polygon: 6 };
     const M = () => ctx.model();
     const grpOpt = () => (ctx.group() ? { grp: ctx.group() } : {});
-    function reset() { st = {}; lock = null; V.preview({}); V.setHover(null); ctx.vcbValue(""); }
+    function reset() { if (st.SF && st.before) ctx.restore(st.before); st = {}; lock = null; V.preview({}); V.setHover(null); ctx.vcbValue(""); }   // 3.196.0: a solid's face half pushed goes back
     function use(name) {
       if (TT && TT.owns(name)) {                                         // 2.653.0
         reset(); tool = name; if (AT) AT.use(null); V.leftDrag(""); V.canvas.style.cursor = "crosshair";
@@ -155,7 +155,10 @@
       if (tool === "pushpull") {
         if (st.F) { finishPP(); return; }
         const p = V.pick(ev, { group: ctx.group() }); if (!p || !p.face) { ctx.status("Push/Pull: press on a face"); return; }
-        const F = g.face(m, p.face); if (p.grp && p.grp !== ctx.group()) { ctx.status("that face is in a group - double-click the group (Select) to edit inside it"); return; }
+        const F = g.face(m, p.face), SF = root.PPSolFace, h = SF ? SF.begin(p) : null;
+        if (h && h.curved) { ctx.status("Push/Pull: " + SF.curvedMsg); return; }                // 3.196.0: a solid's / an import's flat face = its whole face
+        if (h) { st = { F, SF: h, before: ctx.snapshot(), p0: p.point, d: 0, x0: ev.clientX, y0: ev.clientY, pressed: true }; ctx.status("⇧ " + (h.so ? h.so.name + "'s face" : "the mesh's face") + " - move, click (or type a distance)"); return; }
+        if (p.grp && p.grp !== ctx.group()) { ctx.status("that face is in a group - double-click the group (Select) to edit inside it"); return; }
         st = { F, n: g.faceNormal(m, F), p0: p.point, d: 0, x0: ev.clientX, y0: ev.clientY, pressed: true };
         return;
       }
@@ -174,6 +177,7 @@
       if (tool === "offset") {
         if (st.F) { finishOffset(st.d); return; }
         const p = V.pick(ev, { group: ctx.group() }); if (!p || !p.face) { ctx.status("Offset: press on a face"); return; }
+        if (softFace(p.face) && root.PPSolFace.offset(p)) { st = {}; V.preview({}); use("select"); return; }   // 3.196.0: a solid's face = its ⧈ Offset (not a triangle's)
         st = { F: g.face(m, p.face), d: 0 }; return;
       }
       if (tool === "tape") {
@@ -190,7 +194,9 @@
         if (ev.altKey) { if (F.mat) ctx.setColor(F.mat); return; }
         const before = ctx.snapshot(), col = ctx.color();
         const grp = p.grp && p.grp !== ctx.group() ? p.grp : null;
-        m.f.forEach((x) => { if (grp ? x.grp === grp : x.id === F.id) x.mat = col; });
+        const so = grp && root.PPSolid && root.PPSolid.solidByGroup ? root.PPSolid.solidByGroup(m, grp) : null; if (so) so.col = col;   // 3.196.0: a solid keeps its colour when built again
+        const ids = new Set(grp ? [] : V.region ? V.region(F.id) : [F.id]);                                     // 3.196.0: inside a solid / an import: the whole face
+        m.f.forEach((x) => { if (grp ? x.grp === grp : ids.has(x.id)) x.mat = col; });
         commit("paint", before); return;
       }
       if (tool === "eraser") { if (AT && AT.eraseAt(ev)) return; st = { before: ctx.snapshot(), n: 0, erasing: true }; eraseAt(ev); return; }
@@ -206,7 +212,7 @@
       const m = M();
       if (TT && TT.owns(tool)) { TT.move(ev); return; }
       if (AT && AT.owns(tool)) { AT.move(ev); return; }
-      if (tool === "select") { if (AT && AT.selectMove(ev)) return; if (ED && ED.move(ev)) return; const p = V.pick(ev, { group: ctx.group() }); V.setHover(p ? { face: p.face && !(p.grp && p.grp !== ctx.group()) ? p.face : null, edge: p.edge || null } : null); return; }
+      if (tool === "select") { if (AT && AT.selectMove(ev)) return; if (ED && ED.move(ev)) return; const p = V.pick(ev, { group: ctx.group() }); V.setHover(p ? { face: p.face && (!(p.grp && p.grp !== ctx.group()) || softFace(p.face)) ? p.face : null, edge: p.edge || null } : null); return; }   // 3.196.0: a solid's face lights up whole (a drag pushes it)
       if (tool === "orbit" || tool === "pan" || tool === "zoom") return;
       if (tool === "eraser") { if (st.erasing && ev.buttons & 1) eraseAt(ev); else { const p = V.pick(ev, { group: ctx.group() }); V.setHover(p ? { face: p.face || null, edge: p.edge || null } : null); } return; }
       if (tool === "paint") { const p = V.pick(ev, { group: ctx.group() }); V.setHover(p && p.face ? { face: p.face } : null); return; }
@@ -230,6 +236,7 @@
       }
       if (tool === "pushpull") {
         if (!st.F) { const p = V.pick(ev, { group: ctx.group() }); V.setHover(p && p.face ? { face: p.face } : null); return; }
+        if (st.SF) { const d = root.PPSolFace.dist(st.SF, ev); st.d = d; root.PPSolFace.show(st.SF, d); ctx.vcbValue(g.fmtLen(d)); return; }   // 3.196.0: live - the face moves, its sides stretch
         const r = V.ray(ev), c = g.linesClosest(st.p0, st.n, r.o, r.d);
         let d = c.t, label = "";
         const s = V.snap(ev, { group: ctx.group() });
@@ -373,6 +380,7 @@
         } };
     }
     ctx.shapeTool = shapePanel;
+    const softFace = (fid) => !!(root.PPSolFace && root.PPSolFace.info(fid));   // 3.196.0: a face of a solid / an imported mesh (its whole face counts)
     function previewPP(d, label) {
       const m = M(), F = st.F, off = v3.mul(st.n, d), lines = [], faces = [];
       F.loops.forEach((l) => { const P = g.loopPts(m, l), Q = P.map((p) => v3.add(p, off)); loopLines(Q).forEach((x) => lines.push(x)); P.forEach((p, i) => lines.push([p, Q[i]])); });
@@ -380,6 +388,7 @@
       ctx.vcbValue(g.fmtLen(d));
     }
     function finishPP(d) {
+      if (st.SF) { const h = st.SF, b = st.before; st = {}; V.preview({}); root.PPSolFace.commit(h, d != null ? d : h.d || 0, b, ctx.restore); lastPP = null; return; }   // 3.196.0: one step (a solid: its Push/Pull feature)
       const dist = d != null ? d : st.d, F = st.F; if (!F || Math.abs(dist) < 1e-6) { st = {}; V.preview({}); return; }
       const before = ctx.snapshot(); const r = g.pushPull(M(), F.id, dist);
       lastPP = { face0: F.id, face: r.face, d: dist, before };
@@ -438,6 +447,7 @@
       const P = g.parseVcb(text);
       if (!P) { ctx.status("the Measurements box takes a length (1.5, 150cm, 1500mm, 5'), two (3,2), a count of sides (24s)" + (tool === "rotate" ? " or degrees" : "")); return false; }
       const m = M();
+      if ((tool === "select" || (tool === "pushpull" && !st.F)) && !P.sides && root.PPSolFace && root.PPSolFace.vcb(text)) return true;   // 3.196.0: right after a solid's face was pushed - that Push/Pull changed
       if (tool === "select" && !P.sides && ED && ED.vcb(P)) return true;                // 2.625.0: a face picked - its extrusion
       if (P.sides) { if (tool === "circle" || tool === "polygon") { sides[tool] = P.sides; ctx.status((tool === "circle" ? "◯" : "⬠") + " " + P.sides + " sides"); if (AT && AT.props) AT.props(); return true; } return false; }
       const L = P.vals[0];

@@ -572,6 +572,16 @@
       return [x, r];
     }))).then((L) => { L.forEach(([x, r]) => placeMesh(M, x, r.mesh)); return done(); }).catch((e) => { U.err = errText(e, label); say("🧊 not changed - " + U.err); return false; }).finally(() => { U.busy = false; paint(); });
   }
+  /** 3.196.0 (ppsolface.js): a solid's face pushed / pulled by dragging it - a Push/Pull feature at the marker, ONE step.
+   *  ref = {p, n} in the solid's space (mm), dist mm (> 0 out = a boss, < 0 in = a pocket) -> Promise<the feature's id | null> */
+  function pushFace(sid, ref, dist) {
+    const fid = "f" + Date.now().toString(36) + (++kseq).toString(36);
+    return now(sid, (so) => { insertFeat(so, B3().normFeature({ id: fid, type: "pushface", name: featName(so, "pushface"), dist: String(r6(dist)), ref })); }, "solid pushface", true, { own: [fid] }).then((ok) => (ok ? fid : null));
+  }
+  /** 3.196.0: one feature's values changed (a typed distance after a drag) -> Promise<boolean> - one step, built again */
+  function featSet(sid, fid, patch, label) {
+    return now(sid, (so) => { const f = so.body.features.find((x) => x.id === fid); if (!f) return false; Object.assign(f, patch); }, label || "solid change", true, { own: [fid] });
+  }
   /** 3.180.0: a new solid straight from a sketch + its first feature (⬚ Shapes - ppprim.js): {name, col, sk, fr, feat, prim}
    *  -> Promise<solid id | null> (built, committed as one step, picked) */
   function create(spec) {
@@ -948,7 +958,7 @@
   /** 3.143.0: a clicked face of a solid names the sketch plane after it ("a face of Solid 1") */
   function faceLabel(M, fid) { const F = G().face(M, fid), so = F && F.grp ? solidByGroup(M, F.grp) : null; return so ? "a face of " + so.name : null; }
 
-  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, paint, ok, cancel, edit, now, create, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
+  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, paint, ok, cancel, edit, now, create, pushFace, featSet, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
     MESH,                                                               // 3.175.0: the built meshes (ppfeat: a solid's box)
     handles: () => (U.sess ? handles(U.sess) : []), onScreen, dragging: () => !!drag, faceLabel, stepOf });
 })(typeof window !== "undefined" ? window : globalThis);

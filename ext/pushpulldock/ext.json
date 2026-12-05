@@ -42,6 +42,7 @@
     "ppfeat.js",
     "ppsurf.js",
     "ppprim.js",
+    "ppsolface.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",

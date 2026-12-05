@@ -130,6 +130,7 @@
     root.addEventListener("h3theme", () => setTimeout(retheme, 30));
     host.appendChild(tip);
     let faceMeshes = [], edges = [], dirty = true, raf = 0;
+    let regs = null;                                                   // 3.196.0: a soft group's real faces (ppsolface.js regions) - made when asked, per rebuild
     /* 3.164.0: THE SECTION (ppsection.js) - V.clip = the planes that cut the model open (three.js Planes; what is kept is on
        their + side); every material in the model and the selection is clipped by them, a cut-away point cannot be picked or
        snapped to, and V.hooks run after each rebuild (the caps are drawn again from the new model) */
@@ -199,7 +200,7 @@
       });
     }
     function rebuild() {
-      clear(model); faceMeshes = []; edges = [];
+      clear(model); faceMeshes = []; edges = []; regs = null;
       const M = V.M; if (!M) { draw(); return; }
       if (root.PPFurn && root.PPFurn.setTex && M.arch) root.PPFurn.setTex(M.arch.tex);   // 2.651.0: a face painted with a picture
       const g = G(), by = new Map(), seen = new Set();
@@ -246,6 +247,12 @@
       clipMats(model); V.hooks.forEach((fn) => { try { fn(V); } catch (e) { console.warn("Sketcher view hook:", e); } });   // 3.164.0
       paintSel(); draw();
     }
+    /** 3.196.0: the whole face a face belongs to - a solid's / an import's triangles between its drawn lines; any other face = itself */
+    function region(fid) {
+      const M = V.M, PS = root.PPSolFace; if (!M || !PS) return [fid];
+      if (!regs) regs = PS.regions(M, new Set(edges.map((x) => x.key)), G());
+      return regs.get(fid) || [fid];
+    }
     function paintSel() {
       clear(over);
       const M = V.M; if (!M) return;
@@ -260,7 +267,7 @@
       if (sg0.size) M.f.forEach((F) => { if (fs.has(F.id) && sg0.has(F.grp)) softSel.add(F.id); });
       add(softSel.size ? new Set([...fs].filter((id) => !softSel.has(id))) : fs, new T.Color(V.theme.accent).getHex(), 0.35);   // 2.624.0: the theme's accent
       if (softSel.size) add(softSel, new T.Color(V.theme.accent).getHex(), 0.16);
-      if (hov && hov.face && !fs.has(hov.face)) add(new Set([hov.face]), new T.Color(V.theme.text).getHex(), 0.18);
+      if (hov && hov.face && (!fs.has(hov.face) || softSel.has(hov.face))) add(new Set(region(hov.face)), new T.Color(V.theme.text).getHex(), 0.18);   // 3.196.0: the whole face lit, not one triangle (a picked solid's too)
       const lp = [], lps = [];
       // 3.163.0: a picked SOFT group (a 🧊 solid, an import) outlines only its drawn edges, hidden ones behind it - not every triangle
       const softG = new Set((M.g || []).filter((x) => x.soft).map((x) => x.id)), shown = softG.size ? new Set(edges.map((x) => x.key)) : null;
@@ -594,7 +601,7 @@
       R, scene, controls, canvas: R.domElement, cam: () => cam, hemi, sun, grid, ground, axes,   // 2.647.0: + axes (the floorplan hides them)
       setModel(M) { V.M = M; rebuild(); }, pano, rebuild, setSel(s) { V.sel = s || { f: [], e: [] }; paintSel(); draw(); }, setHover(h) { V.hover = h; paintSel(); draw(); },
       setGroup(gid) { V.group = gid || null; rebuild(); },
-      ray, screen, pick, snap, seen, preview, tri, setClip, kept, model3: model, look, faceMeshes: () => faceMeshes, view, lookAlong, extents: () => extents(), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
+      ray, screen, pick, snap, seen, preview, tri, region, setClip, kept, model3: model, look, faceMeshes: () => faceMeshes, view, lookAlong, extents: () => extents(), frameBox, zoomAt, orbitZ, panBy, diag, ortho: setOrtho, style: setStyle, shadows, shot, state, restore, leftDrag, size, draw, edges: () => edges,
     });
     size(); view("iso");
     return V;
