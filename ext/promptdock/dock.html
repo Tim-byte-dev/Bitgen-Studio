@@ -167,6 +167,10 @@
                 <option value="3DREAL-strong.safetensors">3DREAL: strong</option>
                 <option value="3DREAL-light.safetensors">3DREAL: light</option>
               </select>
+              <!-- 3.188.0: 🌐 360 video (LTX 2.3 + the 360 LoRA, the seam closed after - static/ltx360.js, lib/ltx360.js) -->
+              <button id="ltx360Btn" class="ghost" type="button" hidden aria-pressed="false" style="margin-left:4px"
+                title="🌐 360 video: the next LTX 2.3 render (text or image to video) is a 2:1 360° panorama video - the 360 LoRA (LTX2.3_360vr, its page states no licence: personal use), the seam at the back closed after the render, 360 metadata written. Click again to turn it off"
+                aria-label="360 video">🌐 360</button>
               <select id="ltxTransSel" hidden style="margin-left:4px;max-width:150px"
                 title="The transition LoRA (ltx2.3-transition) - Auto: on in the modes that travel between pictures (first/last, first/last lipsync, first/middle/last), off in the others"
                 aria-label="LTX transition LoRA">

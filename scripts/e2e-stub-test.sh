@@ -15014,6 +15014,11 @@ H3_URL=http://127.0.0.1:8311/ node scripts/test-ui994-ui.js > /tmp/ui994.log 2>&
 node scripts/test-3187.js > /tmp/t3187.log 2>&1 && ok "3.187.0 units: the engines, the job, nomadoor's Klein 4B graph (patched for real), the catalogue, the route" || { bad "3.187.0 units"; grep -a "^FAIL" -A1 /tmp/t3187.log | head -8; }
 H3_URL=http://127.0.0.1:8311/ node scripts/test-ui3187-ui.js > /tmp/ui3187.log 2>&1 && ok "3.187.0 browser test: 🌐 360 Panorama's Engine - Qwen / Klein 4B, the licence line, Klein's four files asked, engine=klein4b sent" || { bad "3.187.0 browser test"; grep -a "^FAIL" -A1 /tmp/ui3187.log | head -8; }
 
+# ---- 3.188.0 (🌐 360 video from text: LTX 2.3 + the 360 LoRA, the seam closed)
+python3 scripts/test-ltx360.py > /tmp/t3188py.log 2>&1 && ok "3.188.0 units: the seam (overrun found, cross-faded, feathered, a real mp4), pano_finish's 360 metadata, the LoRA picked" || { bad "3.188.0 seam units"; grep -a "^FAIL" -A1 /tmp/t3188py.log | head -8; }
+node scripts/test-3188.js > /tmp/t3188.log 2>&1 && ok "3.188.0 units: lib/ltx360 (2:1, the trigger, the LoRA, refusals), the route, the wiring" || { bad "3.188.0 units"; grep -a "^FAIL" -A1 /tmp/t3188.log | head -8; }
+H3_URL=http://127.0.0.1:8311/ node scripts/test-ui3188-ui.js > /tmp/ui3188.log 2>&1 && ok "3.188.0 browser test: the prompt docker's 🌐 360 switch (LTX 2.3 only, remembered, pano360=1 sent)" || { bad "3.188.0 browser test"; grep -a "^FAIL" -A1 /tmp/ui3188.log | head -8; }
+
 say "======================="
 say "RESULT: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]

@@ -179,7 +179,58 @@ def camera_loras(base, params, style):
         else:
             say(f"[camera] no LTX camera LoRA for {cl.get('key')} in ComfyUI's loras - the camera words carry it "
                 f"(download {cl.get('file')} from huggingface.co/{cl.get('repo')} into ComfyUI/models/loras)")
+    pl = params.get("pano_lora") if isinstance(params.get("pano_lora"), dict) else None
+    if pl:                                           # 3.188.0: 🌐 360 video - the 360 LoRA (lib/ltx360.js)
+        names = []
+        for ct in ("LoraLoaderModelOnly", "LoraLoader"):
+            spec = (((_comfy.object_info(base, ct) or {}).get(ct) or {}).get("input") or {}).get("required") or {}
+            names += SG.combo_list(spec.get("lora_name")) or []
+        hit = pano_lora_pick(names, pl.get("path"), pl.get("re"))
+        if not hit:
+            fail(f"🌐 360 needs the 360 LoRA in ComfyUI's loras: download {pl.get('path')} from {pl.get('page')} "
+                 "into ComfyUI/models/loras (its page states no licence - personal use), then render again")
+        style_loras.append({"path": hit, "weight": float(pl.get("weight") or 0.6)})
+        say(f"[360] the 360 LoRA {hit} @ {float(pl.get('weight') or 0.6):g}")
     return style_loras
+
+
+def pano_lora_pick(names, want, rx):
+    """3.188.0: the 360 LoRA among ComfyUI's lora names - its own file name (any folder) first, else one named like it"""
+    import re as _re
+    want_l = Path(str(want or "").replace("\\", "/")).name.lower()
+    for n in names:
+        if Path(str(n).replace("\\", "/")).name.lower() == want_l:
+            return n
+    pat = _re.compile(str(rx or "360.?vr"), _re.I)
+    hits = sorted(n for n in names if pat.search(Path(str(n).replace("\\", "/")).name) and "ltx" in str(n).lower())
+    return hits[0] if hits else None
+
+
+def pano_finish(path, params):
+    """3.188.0: a 🌐 360 render - the seam closed (scripts/pano360_seam.py) and the spherical v1 box put in (vr_swap.inject)"""
+    pz = params.get("pano360") if isinstance(params.get("pano360"), dict) else None
+    if not pz:
+        return
+    path = Path(path)
+    if pz.get("seam", True):
+        try:
+            import pano360_seam as _PS
+            fixed = path.with_name(path.stem + "_seamfix" + path.suffix)
+            rep = _PS.fix_video(path, fixed, say=say)
+            os.replace(fixed, path)
+            say(f"[360] seam closed: the join's difference {rep['seam_before']:.3f} -> {rep['seam_after']:.3f} "
+                f"({rep['frames']} frames, {rep['width']}x{rep['height']})")
+        except ImportError:
+            say("[360] the seam was left as rendered - the app's Python has no numpy (pip install numpy)")
+        except Exception as e:                       # noqa: BLE001 - the render itself is fine; say why and go on
+            say(f"[360] the seam could not be closed ({e}) - the video is as rendered")
+    try:
+        import vr_swap as _VR
+        ok = _VR.inject(path, pz.get("mode") or "mono360")
+        say("[360] 360 metadata (spherical v1, mono) written - a 360 player or headset opens it as 360" if ok
+            else "[360] the 360 metadata could not be written into this file - its 2:1 shape still plays as 360 in bitGen's player")
+    except Exception as e:                           # noqa: BLE001
+        say(f"[360] no 360 metadata ({e})")
 
 
 OFFICIAL = {"t2v": "ltx25_official_t2v.json", "i2v": "ltx25_official_i2v.json", "flf": "ltx25_official_flf2v.json"}
@@ -340,6 +391,7 @@ def run_official(job, params, cfg, base, lmode, style, images, tpl, work, output
     _comfy.download(base, it, output_dir / name)
     if not (output_dir / name).exists() or (output_dir / name).stat().st_size == 0:
         fail(f"downloaded an empty file for {it.get('filename')}")
+    pano_finish(output_dir / name, params)          # 3.188.0: 🌐 360 - the seam + the metadata
     say(f"[worker] file 1/1 written -> {name}")
     say("@@OUT " + name)
     say("[worker] ltx complete")
@@ -578,6 +630,7 @@ def main():
         _comfy.download(base, it, output_dir / name)
     if not (output_dir / name).exists() or (output_dir / name).stat().st_size == 0:
         fail(f"downloaded an empty file for {it.get('filename')}")
+    pano_finish(output_dir / name, params)          # 3.188.0
     say(f"[worker] file 1/1 written -> {name}")
     say("@@OUT " + name)
     say("[worker] ltx complete")

@@ -310,6 +310,30 @@ yourself (add a real first picture if you like).
 The job log names the checkpoint, the encoder and the 3DREAL file it used, and says what it left out. Keep ComfyUI up
 to date: the templates use its newest LTX nodes (GetICLoRAParameters, LTXVAddGuide, LTXAVTextEncoderLoader).
 
+### 🌐 360 video from text (LTX 2.3, 3.188.0)
+
+Pick the **LTX 2.3** video style and leave the LTX mode on Auto, Text to video or Image to video. A **🌐 360** button
+appears beside it. Press it (it shows **🌐 360 ✓**, and stays on until you press it again), then Generate:
+
+- The clip is made **2:1** - a full 360° equirectangular panorama. The long side of your size is kept (768 - 2048).
+- The 360 LoRA's trigger goes in front of your words ("A 360-degree panoramic video, …") - just describe the place and
+  what happens.
+- **The seam is closed after the render.** The LoRA's own maker says its two edges don't quite meet: the picture runs a
+  little past 360°, so the same strip of the world is at both ends, and there is a line behind you. bitGen finds that
+  repeated strip, cross-fades it onto the start and cuts it off, then feathers what is left of the join. The job's log
+  says how far it ran past 360° and how much the join's difference dropped. When the picture stops *short* of 360° there
+  is nothing to cut, so only the feathering helps - the line softens instead of disappearing.
+- **360 metadata** is written into the file, so a 360 player or headset opens it as 360. bitGen's player shows it with
+  its 360 button.
+
+**The LoRA:** *360 degree panoramic shot (LTX 2.3)* by Ragamuffin20 on Civitai (civitai.com/models/2327337), saved as
+`LTX2.3_360vr.safetensors` in ComfyUI's `models/loras`. Without it the job stops and says where to get it. Its page
+states **no licence** - treat it as personal use until its maker says more. Its maker found 0.6 - 1 works; bitGen uses
+0.6, like the example it comes from.
+
+Also new in 3.188.0: 360 metadata now goes into files whose index sits at the front (some ffmpeg builds write them that
+way). The VR swap and VR World renders were left without it on those builds.
+
 ### A .blend in the preview canvas: look around, edit, render a segment to real
 
 Click **🟧** in the timeline canvas's tools and pick a `.blend`. Blender (headless) reads it and the scene appears over

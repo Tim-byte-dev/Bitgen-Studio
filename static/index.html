@@ -3562,6 +3562,7 @@
 <script src="/static/startcheck.js"></script>  <!-- 2.573.0: the update check on startup - bitGen Studio + ComfyUI -->
 <script src="/static/selsearch.js"></script>  <!-- 2.478.0: a search box in every long dropdown list (SelSearch) -->
 <script src="/static/unreal.js"></script>  <!-- 2.472.0: the Unreal Engine 5.8 bridge (the page side) -->
+<script src="/static/ltx360.js"></script>  <!-- 3.188.0: 🌐 360 video from text - the prompt docker's switch (H3Ltx360, lib/ltx360.js) -->
 <script src="/static/promptrelay.js"></script>  <!-- 2.592.0: ⏱ timed lines in an LTX prompt = Prompt Relay (H3Relay - scripts/prompt_relay.py) -->
 <script src="/static/uelive.js"></script>  <!-- 2.590.0: 📺 the Unreal View - a layer's / clip's camera live (UELive - lib/ueLive.js, bridge 1.5.0 frame) -->
 <script src="/static/uerig.js"></script>  <!-- 2.476.0: Unreal lights + fog (the image editor + the timeline) -->
@@ -6026,6 +6027,7 @@ function ltxModePaint() {
   if ($("ltxTransSel")) $("ltxTransSel").hidden = !on || is23;
   if ($("ltxRelayBtn")) { $("ltxRelayBtn").hidden = !on; if (window.H3Relay) H3Relay.wire(); }   // 2.592.0: ⏱ timed lines (Prompt Relay)
   if ($("ltx3dSel")) $("ltx3dSel").hidden = !is23 || !["auto", "3dreal"].includes(sel ? sel.value : "auto");
+  if (window.H3Ltx360) H3Ltx360.paint(is23, sel ? sel.value : "auto");   // 3.188.0: 🌐 360 video
 }
 window.ltxModePaint = ltxModePaint;
 async function submitLtx(text) {
@@ -6036,6 +6038,7 @@ async function submitLtx(text) {
   if (window.H3Neg && H3Neg.get()) fd.append("negative", H3Neg.get());   // 2.419.0: ⊖ the negative prompt docker
   fd.append("transition", $("ltxTransSel") ? $("ltxTransSel").value : "auto");   // auto | on | off
   if ($("ltx3dSel")) fd.append("ic_lora", $("ltx3dSel").value);                     // 2.402.0: 3DREAL variant ("" = auto)
+  if (window.H3Ltx360) H3Ltx360.fields(fd);                                           // 3.188.0: 🌐 360 video (pano360=1)
   fd.append("seconds", String(Math.max(1, Math.min(30, Math.round(parseFloat($("seconds").value || 5))))));
   for (const k of ["width", "height", "seed"]) fd.append(k, $(k).value);
   fd.append("format", $("format").value);   // 2.600.0: a social media Format makes the LTX clip ready for the sites too

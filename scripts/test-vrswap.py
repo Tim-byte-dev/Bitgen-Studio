@@ -203,7 +203,13 @@ else:
               and "<GSpherical:CroppedAreaLeftPixels>256<" in xml, xml[-300:])
         fs = t / "fs.mp4"
         run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(vid2), "-c", "copy", "-movflags", "+faststart", str(fs)])
-        check("inject: a moov-first file is left alone (no offsets are ever rewritten)", V.inject(fs, "sbs180") is False)
+        # 3.188.0: a moov-first (faststart) file gets the box too - every chunk offset moved on by its size; the
+        # pictures decode exactly as before (some ffmpeg builds write moov first by default - it was left without one)
+        dec = lambda f: subprocess.run(["ffmpeg", "-v", "error", "-i", str(f), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True).stdout
+        before = dec(fs)
+        okf = V.inject(fs, "sbs180")
+        check("inject: a moov-first file too (3.188.0 - its chunk offsets moved), the pictures decode exactly as before",
+              okf is True and "left-right" in V.read_spherical(fs) and dec(fs) == before and len(before) > 0)
 
 print(f"RESULT: {passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

@@ -9,7 +9,8 @@
 //                         used), audio_start, video_start, prompt, seconds,
 //                         width, height, seed, ltx_mode (auto | an id),
 //                         video_style_id, transition ("", "on", "off"), ltx_engine ("" | "canvas", 2.401.5),
-//                         ic_lora / ic_strength (2.402.0: LTX 2.3's 3DREAL - "" = the newest 3DREAL file in loras)
+//                         ic_lora / ic_strength (2.402.0: LTX 2.3's 3DREAL - "" = the newest 3DREAL file in loras),
+//                         pano360 ("1" = 🌐 360 video, 3.188.0 - lib/ltx360.js; pano360_seam "0" = leave the seam)
 //                         -> {id, params, note}
 "use strict";
 const fs = require("fs");
@@ -90,6 +91,11 @@ function mount(app) {
       ic_lora: b.ic_lora, ic_strength: b.ic_strength,           // 2.402.0: 3DREAL (LTX 2.3)
     });
     if (p.error) { fs.rmSync(dir, { recursive: true, force: true }); return res.status(400).json({ error: p.error }); }
+    let pano = null;                                 // 3.188.0: 🌐 360 video (LTX 2.3 + the 360 LoRA, the seam closed after)
+    if (b.pano360 === "1") {
+      pano = require("../lib/ltx360").apply(p, { seam: b.pano360_seam !== "0" });
+      if (pano.error) { fs.rmSync(dir, { recursive: true, force: true }); return res.status(400).json({ error: pano.error }); }
+    }
     if (cam) {                                     // 2.399.0
       if (cam.lora) p.camera_lora = cam.lora;
       if (ltxMode === "v2v" && cam.depth) p.raw_guide = true;
@@ -98,8 +104,9 @@ function mount(app) {
     { const sf = require("../lib/socialFormat").forJob(b.format); if (sf.social) p.social = sf.social; }   // 2.600.0: Format ▸ social media
     const job = core.makeJob(p, id, dir);
     for (const n of (cam && cam.notes) || []) try { job.log.push("[camera] " + n); } catch { /* fine */ }
+    for (const n of (pano && pano.notes) || []) try { job.log.push("[360] " + n); } catch { /* fine */ }
     if (bo) try { job.log.push("[bitgen-studio] " + basicOverride.note(bo, "LTX")); } catch { /* fine */ }
-    res.json({ id: job.id, params: p, note: ltx.summary(p) + (cam && cam.notes.length ? " · " + cam.notes.join(" · ") : "") });
+    res.json({ id: job.id, params: p, note: ltx.summary(p) + (cam && cam.notes.length ? " · " + cam.notes.join(" · ") : "") + (pano && pano.notes.length ? " · " + pano.notes.join(" · ") : "") });
   }));
 }
 

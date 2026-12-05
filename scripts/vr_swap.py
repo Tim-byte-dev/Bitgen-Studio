@@ -362,16 +362,18 @@ def _boxes(data, start, end):
 
 
 def inject(path, mode):
-    """Put the spherical v1 box in the VIDEO track of an mp4 whose moov
-    comes AFTER mdat (no chunk offsets move); a moov-first file is left as
-    is (its name suffix still tells players). Returns True when injected."""
+    """Put the spherical v1 box in the VIDEO track of an mp4. moov after
+    mdat: no chunk offsets move. 3.188.0: moov FIRST (a faststart file -
+    some ffmpeg builds write them so) works too - every stco / co64 chunk
+    offset is moved on by the box's size. Returns True when injected."""
     p = Path(path)
     data = bytearray(p.read_bytes())
     top = _boxes(data, 0, len(data))
     moov = next((b for b in top if b[0] == "moov"), None)
     mdat = next((b for b in top if b[0] == "mdat"), None)
-    if not moov or not mdat or moov[1] < mdat[1] or moov[3] != 8:
+    if not moov or not mdat or moov[3] != 8:
         return False
+    first = moov[1] < mdat[1]                         # 3.188.0: moov first - the chunk offsets move
     if SPHERICAL_UUID in data[moov[1]:moov[1] + moov[2]]:
         return True
     w = h = 0
@@ -391,9 +393,30 @@ def inject(path, mode):
         data[at:at] = box
         struct.pack_into(">I", data, t[1], t[2] + len(box))
         struct.pack_into(">I", data, moov[1], moov[2] + len(box))
+        if first:
+            _shift_chunks(data, moov[1], moov[2] + len(box), len(box))
         p.write_bytes(bytes(data))
         return True
     return False
+
+
+def _shift_chunks(data, start, size, delta):
+    """3.188.0: add delta to every chunk offset (stco 32-bit, co64 64-bit) inside the box at start (moov)"""
+    def walk(a, b):
+        for typ, at, sz, hdr in _boxes(data, a, b):
+            if typ in ("trak", "mdia", "minf", "stbl", "edts", "moov"):
+                walk(at + hdr, at + sz)
+            elif typ in ("stco", "co64"):
+                n = struct.unpack(">I", data[at + hdr + 4:at + hdr + 8])[0]
+                o = at + hdr + 8
+                for i in range(n):
+                    if typ == "stco":
+                        v = struct.unpack(">I", data[o + 4 * i:o + 4 * i + 4])[0]
+                        struct.pack_into(">I", data, o + 4 * i, v + delta)
+                    else:
+                        v = struct.unpack(">Q", data[o + 8 * i:o + 8 * i + 8])[0]
+                        struct.pack_into(">Q", data, o + 8 * i, v + delta)
+    walk(start + 8, start + size)
 
 
 def read_spherical(path):
