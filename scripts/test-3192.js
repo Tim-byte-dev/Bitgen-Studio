@@ -23,7 +23,7 @@ const rd = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
   const WS = require("../static/workspaces.js");
   const basic = WS.plan("basic");
   t(basic.bottom.previewdock === "gone" && basic.bottom.promptdock === "open", "the Basic workspace: the prompt, no preview");
-  t(!/"tPv"/.test(rd("static", "workspaces.js")) && !/previewdock/.test(rd("static", "voicechat.js")) && !require("../lib/voiceAgent.js").DOCKERS.includes("preview"), "no preview button / voice word left");
+  t(!/"tPv"/.test(rd("static", "workspaces.js")) && !/previewdock/.test(rd("static", "voicechat.js")), "no preview button / docker left (3.193.0: the voice's 'preview' = the dialog)");
 
   // ---- ✨ New site / ＋ New page
   const WC = require("../lib/webCreate");

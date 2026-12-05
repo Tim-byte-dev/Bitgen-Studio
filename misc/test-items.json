@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.193.0": [
+      {
+        "id": "voice-preview",
+        "text": "Voice chat: \"show the preview\" opens the preview dialog on the newest picture / video of the Gallery (nothing yet = it says so)",
+        "where": "🎙 voice chat"
+      }
+    ],
     "3.192.0": [
       {
         "id": "preview-gone",

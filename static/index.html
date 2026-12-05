@@ -9261,6 +9261,16 @@ $("pf_fix") && ($("pf_fix").onclick = async () => {
    which matters because every one of these docks rebuilds its DOM constantly. */
 const lb = { items: [], i: 0, scale: 1, x: 0, y: 0, drag: null };
 
+/** 3.193.0: "show the preview" = the preview dialog on the newest picture / video of the Gallery (else the first one on screen)
+    -> true, or throws when there is nothing to show */
+function H3ShowPreview() {
+  const el = document.querySelector("#rdock [data-lb-url]") || document.querySelector("[data-lb-url]");
+  if (!el) throw new Error("nothing to preview yet - make a picture or a video first");
+  const items = lbItemsFrom(el);
+  lbOpen(items, Math.max(0, items.findIndex(x => x.url === el.dataset.lbUrl)));
+  return true;
+}
+window.H3ShowPreview = H3ShowPreview;
 function lbItemsFrom(el) {
   const group = el.closest("[data-lb-group]") || document;
   return [...group.querySelectorAll("[data-lb-url]")].map(n => ({
@@ -14828,7 +14838,9 @@ for (const [btn, id] of Object.entries(GONE_DOCKS)) {
 $("tP").onclick = () => toggleDockGone("promptdock", "tP");
 $("tT").onclick = () => toggleDockGone("timelinedock", "tT");
 $("tV").onclick = () => toggleDockGone("videodock", "tV");
-$("tPv").onclick = () => toggleDockGone("previewdock", "tPv");
+// 3.193.0 (Tim: "\"show preview\" should open preview dialog instead"): anything that still presses the retired Preview
+// docker's button opens the preview dialog (the newest picture / video of the Gallery) - window.H3ShowPreview
+$("tPv").onclick = () => { try { H3ShowPreview(); } catch (e) { /* nothing to show yet */ } };
 // 2.760.0: Stems, SFX and Music are the Audio docker's tabs - its one button is static/audiodock.js's
 $("tCh").onclick = () => toggleDockGone("chatdock", "tCh");
 $("s_llmoffload").onchange = () => {

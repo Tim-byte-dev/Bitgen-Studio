@@ -13249,7 +13249,8 @@ The Preview docker and its **Preview** button on the status bar are gone: a clic
 **preview dialog**, which does everything it did. While the dialog shows a video, its bar also has the Preview docker's
 video tools - **⏫ SeedVR2 · ⚡ DLSS 5 · ✨ RTX VFX · 🔁 RelayVSR · 🕺 Motion** - each opening the same panel for that video,
 on top of the dialog (closing the dialog closes it). The timeline plays on its own stage, as before. The Basic workspace
-shows the prompt (no preview) and the voice assistant no longer offers "show the preview".
+shows the prompt (no preview). **"Show the preview"** (the voice assistant, 3.193.0) opens the preview dialog on the
+newest picture or video of the Gallery (with nothing made yet it says so).
 
 ## ◧ WYSIWYG blocks, 📱 phone + tablet layout, ⇡ auto-hide (2.866.0)
 

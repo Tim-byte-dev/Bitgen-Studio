@@ -810,7 +810,7 @@ check("the viewer lives inside a Preview bdock with a collapse header and maximi
 check("previewdock is in BOTH dock maps (label + status-bar sync) with a wired tPv toggle",
   /previewdock: "Preview"/.test(CODE) && (/previewdock: "tPv"/.test(CODE) || /tPv: "previewdock"/.test(CODE))   // 2.386.0: one map (GONE_DOCKS)
   && /id="tPv"/.test(HTML)
-  && /\$\("tPv"\)\.onclick = \(\) => toggleDockGone\("previewdock", "tPv"\)/.test(CODE)
+  && /\$\("tPv"\)\.onclick = \(\) => \{ try \{ H3ShowPreview\(\); \}/.test(CODE)   // 3.193.0: the retired button opens the preview dialog
   && /store\.get\("g\." \+ id\) === "1"/.test(CODE), null);
 check("2.255.0: the preview is a FIXED dock with its OWN --pvh (its handle sets its height directly); the video dock is the elastic absorber",
   /previewdock: "pvh"/.test(CODE)

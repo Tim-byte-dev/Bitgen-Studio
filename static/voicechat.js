@@ -79,7 +79,7 @@
   }
   /** a docker's words -> {el: its id, btn: the statusbar button, app: #app's class while hidden, sf: a SecFloat window} */
   const DOCKS = {
-    prompt: { el: "promptdock", btn: "tP" }, timeline: { el: "timelinedock", btn: "tT" },
+    prompt: { el: "promptdock", btn: "tP" }, preview: { lb: true }, timeline: { el: "timelinedock", btn: "tT" },
     storyboard: { el: "videodock", btn: "tV" }, music: { el: "musicdock", btn: "tAu" }, stems: { el: "synthdock", btn: "tAu" },   /* 2.966.0: the Stems tab is gone - ✂ Separate vocals is in the 🎹 Synth tab */
     sfx: { el: "sfxdock", btn: "tAu" }, "image editor": { el: "imageeditdock", btn: "tIE" }, comfyui: { el: "comfydock", btn: "tCF" },
     chat: { el: "chatdock", btn: "tCh" }, console: { el: "consoledock", btn: "tC" },
@@ -355,6 +355,13 @@
       case "render_scene": { const b = doc.querySelector(`[data-scplay="${a.n}"]`); if (!b) throw new Error(`scene ${a.n} is not on the StoryBoard`); if (b.disabled) return `scene ${a.n} is already rendering`; b.click(); return `▶ rendering scene ${a.n}`; }
       case "show": {
         const d = DOCKS[a.docker]; if (!d) throw new Error("no such docker");
+        // 3.193.0 (Tim: "\"show preview\" should open preview dialog instead"): the Preview docker is retired (3.192.0) - the
+        // preview dialog opens on the newest picture / video of the Gallery (else the first anywhere on screen)
+        if (d.lb) {
+          if (typeof root.H3ShowPreview !== "function") throw new Error("the preview dialog is not ready");
+          root.H3ShowPreview();                            // index.html: throws "nothing to preview yet" with no pictures
+          return "shown: the preview";
+        }
         if (d.sf) { if (root.SecFloat && root.SecFloat.show) root.SecFloat.show(d.sf, true); return "shown: " + a.docker; }
         const el = $(d.el), app = $("app");
         const hidden = (d.app && app && app.classList.contains(d.app)) || (el && el.classList.contains("dockgone"));
