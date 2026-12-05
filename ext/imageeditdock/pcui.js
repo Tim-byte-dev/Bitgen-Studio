@@ -255,6 +255,20 @@
     // Layer
     cmd("layer.new", "Layer", "Shift+Ctrl+N", () => E.newLayer(), { enabled: docOpen });
     cmd("layer.newgroup", "Group", "", () => E.newGroup(), { enabled: docOpen });
+    // 3.195.0 (Tim: "do we have alt+shift+s, alt+shift+m blends in image-editor"): Photoshop's blend-mode keys for the active
+    // layer - Alt+Shift+N Normal, M Multiply, S Screen, O Overlay, K Darken, G Lighten, D Color Dodge, B Color Burn, H Hard
+    // Light, F Soft Light, E Difference, X Exclusion, U Hue, T Saturation, C Color, Y Luminosity (no menu items: keys only,
+    // through the Blend select - one undo step, recorded by 🎬 Actions)
+    [["N", "normal"], ["M", "multiply"], ["S", "screen"], ["O", "overlay"], ["K", "darken"], ["G", "lighten"], ["D", "color-dodge"],
+     ["B", "color-burn"], ["H", "hard-light"], ["F", "soft-light"], ["E", "difference"], ["X", "exclusion"], ["U", "hue"],
+     ["T", "saturation"], ["C", "color"], ["Y", "luminosity"]].forEach(([k, mode]) => {
+      cmd("layer.blend." + mode, "Blend: " + mode.replace(/-/g, " "), "Alt+Shift+" + k, () => {
+        const sel = $("kxBlend"); if (!sel || !sel.querySelector('option[value="' + mode + '"]')) return;
+        if (sel.value === mode) return;
+        sel.value = mode; sel.dispatchEvent(new Event("change", { bubbles: true }));
+        try { E.say && E.say("Blend: " + mode.replace(/-/g, " ")); } catch (e) { /* fine */ }
+      }, { enabled: hasL, hidden: true });
+    });
     cmd("layer.viacopy", "Layer via Copy", "Ctrl+J", () => E.layerFromSelection(false), { enabled: isPixel });
     cmd("layer.viacut", "Layer via Cut", "Shift+Ctrl+J", () => E.layerFromSelection(true), { enabled: isPixel });
     cmd("layer.dup", "Duplicate Layer", "", () => E.duplicateLayer(), { enabled: hasL });

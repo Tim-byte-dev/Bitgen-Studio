@@ -3437,6 +3437,9 @@ overlays in a PSD are still left out.
     it.
 - **Clipping** (Alt+Ctrl+G) shows a layer only where the layer below it has
   pixels.
+- **Blend-mode keys** (3.195.0, as in Photoshop): with a layer picked, **Alt+Shift+S** Screen, **Alt+Shift+M** Multiply,
+  N Normal, O Overlay, K Darken, G Lighten, D Color Dodge, B Color Burn, H Hard Light, F Soft Light, E Difference,
+  X Exclusion, U Hue, T Saturation, C Color, Y Luminosity. Each is one step Ctrl+Z undoes.
 - **Layer styles** (fx, or double-click a thumbnail): Drop Shadow, Inner
   Shadow, Outer Glow, Inner Glow, Stroke (outside, inside or centre), Colour
   Overlay and Gradient Overlay. They can be copied and pasted.
