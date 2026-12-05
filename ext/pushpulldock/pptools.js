@@ -66,6 +66,7 @@
     if (TT) ctx.otherPanel = () => (TT.active() ? (TT.props(), true) : false);
     ctx.arch = () => AT;                                                  // 2.657.0: the Pool tool picks the pool it made
     const ALL = (AT ? TOOLS.concat(AT.TOOLS) : TOOLS).concat(TT ? TT.TOOLS : []);
+    let pressSel = null, autoSel = false;                                // 3.199.0: autoSel = ✥ / ⟳ came on by themselves (a pick, Esc, a click on the part) - M / the button = the classic tool                                                 // 3.199.0: a Select press (a click that picks something = ✥ Move)
     let tool = "select", st = {}, lock = null, lastPP = null, lastSnap = null, sides = { circle: 24, polygon: 6 };
     const M = () => ctx.model();
     const grpOpt = () => (ctx.group() ? { grp: ctx.group() } : {});
@@ -81,6 +82,7 @@
         ctx.status(AT.HINT[name]); ctx.vcbLabel(AT.VCB[name] || ""); ctx.toolChanged(name); AT.use(name); return;
       }
       if (!HINT[name]) return;
+      autoSel = false;
       if (name !== tool) lastShape = null;
       reset(); tool = name; if (AT) AT.use(null);
       V.leftDrag(name === "orbit" ? "orbit" : name === "pan" ? "pan" : name === "zoom" ? "zoom" : "");
@@ -139,7 +141,9 @@
       if (TT && TT.owns(tool)) { TT.down(ev); return; }
       if (AT && AT.owns(tool)) { AT.down(ev); return; }
       if (tool === "select") {
-        if (AT && AT.selectDown(ev)) return; if (ED && ED.down(ev)) return;
+        if (AT && AT.selectDown(ev)) return;
+        pressSel = ev.detail >= 2 ? null : { x: ev.clientX, y: ev.clientY };
+        if (ED && ED.down(ev)) return;
         const hit = pickSel(ev, ev.shiftKey || ev.ctrlKey || ev.metaKey, (ev.ctrlKey || ev.metaKey) && !ev.shiftKey);   // 2.648.0: Ctrl+click adds
         if (!hit && root.PPBoxSel) root.PPBoxSel.start(ev);                // 3.197.0: on empty space - a window (→) / crossing (←) box may follow
         return;
@@ -171,6 +175,23 @@
       }
       if (tool === "move" || tool === "rotate" || tool === "scale") {
         const PM = root.PPMoveParts && tool !== "scale" && root.PPMoveParts.active() ? root.PPMoveParts : null;   // 3.198.0: a solid's picked face / edge / corner
+        // 3.199.0 (Tim: "click and drag moves a selected face, edge or vertex. second click changes from move to rotate"): with
+        // something picked, a press ON it = drag it (✥ moves / ⟳ turns it round blue through its middle), a click on it = the
+        // other one of ✥ / ⟳; a press on anything else = ➤ Select's (it picks that - then ✥ again; on empty space: a box)
+        const auto = autoSel && tool !== "scale" && !st.base && !st.c;
+        if (auto && (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey)) { use("select"); down(ev); return; }   // 3.199.0: with a key held - ➤ Select's press (add, turn …)
+        if (auto && !hasSel() && !PM) { use("select"); down(ev); return; }   // 3.199.0: nothing picked - the press picks (➤), then ✥
+        if (auto && (hasSel() || PM)) {
+          if (ev.detail >= 2) return;                                        // the 2nd press of a double-click: dbl() has it
+          if (!onSel(ev)) { use("select"); down(ev); return; }
+          const ps = PM ? PM.begin() : null; if (PM && !ps) { ctx.status("the picked part has no corners to move (a curved face?) - pick a flat face, an edge or a corner"); return; }
+          if (tool === "move") { st.PM = ps; st.live = ps ? null : liveBegin(); const s0 = snapAt(ev, { noPlane: !!ps }); st.base = s0.p; }
+          else {
+            st.PM = ps; st.live = ps ? null : liveBegin(); st.c = ps ? root.PPMoveParts.centre(ps) : g.bbox(m, selVerts()).center;
+            const q = V.snap(ev, { plane: { n: [0, 0, 1], p: st.c }, skip: new Set(ps ? [].concat(...ps.vs) : selVerts()) }).p; st.a0 = Math.atan2(q[1] - st.c[1], q[0] - st.c[0]); st.r = Math.hypot(q[0] - st.c[0], q[1] - st.c[1]);
+          }
+          st.press = [ev.clientX, ev.clientY]; st.pressed = true; st.onSel = true; return;
+        }
         if (!PM && !hasSel()) { const p = pickSel(ev, false); if (!p) return; }
         const s = snapAt(ev, st.base ? { from: st.base, noPlane: !!st.PM } : { noPlane: !!PM });
         if (tool === "move") {
@@ -311,16 +332,32 @@
       if (tool === "zoom") { const z = zd; zd = null; if (z && Math.hypot(ev.clientX - z[0], ev.clientY - z[1]) < 4 && V.zoomAt) { const r = V.canvas.getBoundingClientRect(); V.zoomAt(ev.shiftKey ? 1 / 1.5 : 1.5, ev.clientX - r.left, ev.clientY - r.top); } return; }
       if (TT && TT.owns(tool)) { TT.up(ev); return; }
       if (AT && AT.owns(tool)) { AT.up(ev); return; }
-      if (tool === "select" && root.PPBoxSel && root.PPBoxSel.active()) { root.PPBoxSel.end(); return; }   // 3.197.0: the box's picks
-      if (tool === "select" && AT && AT.selectUp(ev)) return;
-      if (tool === "select" && ED && ED.up(ev)) return;
+      if (tool === "select") {
+        const ps = pressSel; pressSel = null;
+        if (root.PPBoxSel && root.PPBoxSel.active()) { root.PPBoxSel.end(); return; }   // 3.197.0: the box's picks
+        if (AT && AT.selectUp(ev)) return;
+        const edUp = ED && ED.up(ev);
+        // 3.199.0 (Tim: "the move tool should be selected automatically when something is selected"): a click that picked
+        // something (not a drag, not a box) = ✥ Move on it
+        if (ps && Math.hypot(ev.clientX - ps.x, ev.clientY - ps.y) < 5 && !ctx.group() && (hasSel() || (root.PPBrep && root.PPBrep.picked().length))) toMove();
+        if (edUp) return;
+      }
       if (tool === "eraser" && st.erasing) { const n = st.n; if (n) commit("erase", st.before); st = {}; if (n) ctx.status("⌫ erased " + n); return; }
+      if ((tool === "move" || tool === "rotate") && st.onSel && st.pressed) {   // 3.199.0: a press that began ON the picked thing
+        st.pressed = false; const dragged = Math.hypot(ev.clientX - st.press[0], ev.clientY - st.press[1]) > 6;
+        if (dragged && tool === "move") { const sp = snapAt(ev, { from: st.base, noPlane: !!st.PM }); finishMove(v3.sub(sp.p, st.base)); return; }
+        if (dragged) { finishRotate(st.ang || 0); return; }
+        const was = tool; reset(); use(was === "move" ? "rotate" : "move"); autoSel = true;   // a click on it: ✥ ⇄ ⟳
+        ctx.status(was === "move" ? "⟳ Rotate - drag the picked part to turn it round the blue axis · click it: ✥ Move · type an angle" : HINT_SEL);
+        return;
+      }
       if (tool === "move" && st.base && st.pressed) { st.pressed = false; if (Math.hypot(ev.clientX - st.press[0], ev.clientY - st.press[1]) > 6) { const sp = snapAt(ev, { from: st.base, noPlane: !!st.PM }); finishMove(v3.sub(sp.p, st.base)); return; } }   // 3.198.0: press, drag, let go = moved
       if (tool === "pushpull" && st.F && st.pressed) { st.pressed = false; if (Math.hypot(ev.clientX - st.x0, ev.clientY - st.y0) > 4) finishPP(); }
     }
     function dbl(ev) {
       // 2.624.0 (Tim: "when user double clicks empty space deselect everything ang go into orbit mode")
       if (TT && TT.owns(tool)) { TT.dbl(ev); return; }                  // 2.653.0: a contour line ends (never Orbit)
+      if ((tool === "move" || tool === "rotate") && autoSel && !st.base && !st.c) { use("select"); dbl(ev); if (tool === "select" && hasSel()) toMove(true); return; }   // 3.199.0: a double-click = ➤ Select's (the whole solid, inside a group …)
       const busy = Object.keys(st).length || (AT && AT.owns(tool) && Object.keys(AT.state()).filter((k) => k !== "roof" && k !== "last").length);
       if (!busy && !V.pick(ev, {}) && !(AT && ctx.archView && ctx.archView() && ctx.archView().pick(ev))) {
         ctx.setSel({ f: [], e: [], k: [] }); if (AT) AT.setSel(null); if (ctx.group()) ctx.enterGroup(null, true);
@@ -405,6 +442,29 @@
         } };
     }
     ctx.shapeTool = shapePanel;
+    /** 3.199.0: is the press on what is picked - a solid's picked part (what ◇ would pick there), a picked face / line / edge,
+        within 10 px of a picked vertex, or a face of a picked group / solid */
+    function onSel(ev) {
+      const BR = root.PPBrep, picks = BR ? BR.picked() : [];
+      if (picks.length) {
+        const so = root.PPSolid && root.PPSolid.solidOf(M(), BR.state.sid), h = so ? BR.at(ev, so) : null;
+        return !!(h && picks.some((x) => x.kind === h.kind && String(x.g) === String(h.g)));
+      }
+      const s = ctx.sel(), p = V.pick(ev, { group: ctx.group() });
+      if (p && p.face != null && (s.f || []).includes(p.face)) return true;
+      if (p && p.line != null && (s.e || []).includes(p.line)) return true;
+      if (p && p.edge != null && (s.k || []).includes(p.edge)) return true;
+      const r = V.canvas.getBoundingClientRect(), m = M();
+      return selVerts().some((i) => { const q = V.screen(m.v[i]); return q[2] <= 1 && Math.hypot(r.left + q[0] - ev.clientX, r.top + q[1] - ev.clientY) < 10; });
+    }
+    const HINT_SEL = "✥ Move - drag what is picked to move it · click it: ⟳ Rotate · type x,y,z to move it by that · Esc: nothing picked";
+    /** ✥ on what is picked; the status says WHAT is picked first (keep = the words already there, e.g. "the whole solid") */
+    function toMove(keep) {
+      const prev = keep && ctx.statusText ? ctx.statusText() : "", BR = root.PPBrep, pk = BR ? BR.picked() : [], so = pk.length && root.PPSolid ? root.PPSolid.solidOf(M(), BR.state.sid) : null;
+      use("move"); autoSel = true;
+      const what = so ? "◇ " + pk.length + " " + { face: "face", edge: "edge", vertex: "corner" }[pk[0].kind] + (pk.length > 1 ? "s" : "") + " of " + so.name + " picked · " : "";
+      ctx.status(prev ? prev + " · ✥ drag it to move it · click it: ⟳ Rotate" : what + HINT_SEL);
+    }
     /** 3.198.0: live Move / Rotate of plain geometry - the picked vertices really move while the pointer moves (no undo step);
         liveBack() puts them back before the one commit */
     function liveBegin() { const m = M(), vs = selVerts(); return vs.length ? { vs, orig: vs.map((i) => m.v[i].slice()) } : null; }
@@ -508,6 +568,15 @@
           commit("push/pull " + g.fmtLen(L * sign), lastPP.before); ctx.status("⇧ changed to " + g.fmtLen(L * sign)); return true;
         }
       }
+      if (tool === "move" && !st.base && P.vals.length >= 3 && (hasSel() || (root.PPMoveParts && root.PPMoveParts.active()))) {   // 3.199.0: picked + typed x,y,z = moved by it
+        const PM = root.PPMoveParts && root.PPMoveParts.active() ? root.PPMoveParts.begin() : null; st.PM = PM; st.base = [0, 0, 0];
+        finishMove([P.vals[0], P.vals[1], P.vals[2]]); return true;
+      }
+      if (tool === "rotate" && !st.c && (hasSel() || (root.PPMoveParts && root.PPMoveParts.active()))) {   // 3.199.0: picked + typed angle = turned round its middle
+        const deg = parseFloat(String(text).replace(/[^\d.+-]/g, "")); if (!Number.isFinite(deg)) return false;
+        const PM = root.PPMoveParts && root.PPMoveParts.active() ? root.PPMoveParts.begin() : null; st.PM = PM; st.c = PM ? root.PPMoveParts.centre(PM) : g.bbox(M(), selVerts()).center;
+        finishRotate(deg); return true;
+      }
       if (tool === "move" && st.base) {
         const t = P.vals.length >= 3 ? [P.vals[0], P.vals[1], P.vals[2]] : v3.mul(v3.norm(v3.sub(st.cur || v3.add(st.base, [1, 0, 0]), st.base)), L);
         finishMove(t); return true;
@@ -528,6 +597,9 @@
        always ours (a maximized Sketcher is never docked by Esc) */
     function escape() {
       const wasOrbit = tool === "orbit";
+      // 3.199.0 (Tim: "when in rotate or orbit mode esc changes back to move if something is selected")
+      if ((tool === "rotate" || tool === "orbit") && (hasSel() || (root.PPBrep && root.PPBrep.picked().length))) { reset(); toMove(); return true; }
+      if (root.PPBrep) root.PPBrep.clearAuto();
       // 3.180.0 (Tim: "check drawing tools they fail after first use"): Esc ENDS a line run / drops a half-drawn shape and the
       // tool stays on (the hint said "Esc ends" - but the same Esc also left the tool for 🔄 Orbit, so the next click turned the
       // view instead of drawing); Esc again = 🔄 Orbit as before

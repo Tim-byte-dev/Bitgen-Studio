@@ -176,10 +176,10 @@
           const pos = []; x.pts.forEach((q) => pos.push(...toW(q)));
           const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
           g.add(new T.LineSegments(geo, new T.LineBasicMaterial({ color: col, depthTest: false, clippingPlanes: clip })));
-          // WebGL draws lines 1 px wide - dots close together along the edge make it read as a thick line
-          const dots = []; for (let k = 0; k + 1 < x.pts.length; k += 2) { const a = toW(x.pts[k]), c = toW(x.pts[k + 1]); for (let i = 0; i <= 24; i++) dots.push(a[0] + (c[0] - a[0]) * i / 24, a[1] + (c[1] - a[1]) * i / 24, a[2] + (c[2] - a[2]) * i / 24); }
+          // 3.199.0 (Tim: "too many nodes are being drawn on the edges"): the line + ONE node at each end (it was 25 dots a piece)
+          const dots = [...toW(x.pts[0]), ...toW(x.pts[x.pts.length - 1])];
           const pg = new T.BufferGeometry(); pg.setAttribute("position", new T.Float32BufferAttribute(dots, 3));
-          g.add(new T.Points(pg, new T.PointsMaterial({ color: col, size: hover ? 4 : 5, sizeAttenuation: false, depthTest: false, clippingPlanes: clip })));
+          g.add(new T.Points(pg, new T.PointsMaterial({ color: col, size: hover ? 7 : 8, sizeAttenuation: false, depthTest: false, clippingPlanes: clip })));
         } else {
           const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(toW(x.pts[0]), 3));
           g.add(new T.Points(geo, new T.PointsMaterial({ color: col, size: hover ? 10 : 12, sizeAttenuation: false, depthTest: false, clippingPlanes: clip })));
@@ -237,7 +237,7 @@
     if (PB.raf) return; const e = { clientX: ev.clientX, clientY: ev.clientY };
     PB.raf = root.requestAnimationFrame(() => { PB.raf = 0; const h = under(e); if (!same(h, PB.hover) || (!h) !== (!PB.hover)) { PB.hover = h; draw(); } });
   }, true);
-  root.addEventListener("keydown", (ev) => { if (PB.on && ev.key === "Escape") { ev.preventDefault(); ev.stopImmediatePropagation(); stop(); } else if (PB.auto && ev.key === "Escape") clearAuto(); }, true);   // 3.197.0: Select's picks cleared, Esc goes on (Orbit)
+  root.addEventListener("keydown", (ev) => { if (PB.on && ev.key === "Escape") { ev.preventDefault(); ev.stopImmediatePropagation(); stop(); } }, true);   // 3.199.0: Select's picks are cleared by the tools' Esc (pptools escape) - Esc in ⟳ Rotate / 🔄 Orbit keeps them (back to ✥ Move)
 
   /* ---------------- 3.197.0: ➤ Select picks a solid's face / edge / corner straight away (Tim: "selection is awkward" - no ◇ mode first) */
   /** what a click on this solid would pick: a corner (10 px), an edge (7 px), else the face | null (its mesh not read yet) */
@@ -259,7 +259,7 @@
     if (!same(h, PB.hover) || (!h) !== (!PB.hover)) { PB.hover = h; draw(); }
     return h;
   }
-  const picked = () => (PB.auto || PB.on ? PB.picks.slice() : []);
+  const picked = () => { const st = ST(); return (PB.auto || PB.on) && PB.picks.length && st && st.M && S() && S().solidOf(st.M, PB.sid) ? PB.picks.slice() : []; };   // 3.199.0: never picks of a solid that is gone (another model opened, the solid erased)
 
   root.PPBrep = Object.assign({}, pure, { state: PB, start, stop, panel, under, click, draw, at, pickAuto, clearAuto, hoverAt, picked });
 })(typeof window !== "undefined" ? window : globalThis);

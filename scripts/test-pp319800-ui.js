@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-/* bitGen Studio 3.198.0 against the RUNNING app (+ a real browser, OpenCascade in the page): ✥ LIVE MOVE / ⟳ ROTATE OF A SOLID'S
- * PICKED FACE / EDGE / CORNER (L1). A ⬚ box 1 m: ➤ click its top (picked) → ✥ Move: click on it, move the pointer straight up =
- * the top rises LIVE (still 12 triangles, no step yet), the click = ONE ✥ Move corners feature (volume 1 + d); Ctrl+Z = back;
- * its front top EDGE picked + ✥ Move + typed 0,0.5,0 = a wedge (0.75 m³); the top turned 30° with ⟳ Rotate (typed) = a turned
- * vmove (each corner its own vector); a plain drawn face moves live with ✥ Move too (one step). Screenshot /tmp/pp3198.png */
+/* bitGen Studio 3.198.0 / 3.199.0 against the RUNNING app (+ a real browser, OpenCascade in the page): ✥ LIVE MOVE / ⟳ ROTATE
+ * OF A SOLID'S PICKED FACE / EDGE / CORNER (L1) + Tim's 3.199.0 fixes: a click that picks something = ✥ Move at once; press on the
+ * picked part and drag = it moves live (one ✥ Move corners step on release, the part stays picked); a click on it = ⟳ Rotate
+ * (drag = it turns round blue through its middle), a click again = ✥; Esc in ⟳ / 🔄 Orbit with something picked = ✥; edges
+ * move (drag in ✥, and a press-drag straight on an edge in ➤ Select); a picked edge is drawn with two end nodes only.
+ * A ⬚ box 1 m: top dragged up = 1 + d m³; Ctrl+Z; an edge + typed 0,0.5,0 = a wedge 0.75 m³; the top turned 30° = 1.121 m³
+ * (the sides split convexly - the prismatoid); a plain drawn face moves live. Screenshot /tmp/pp3198.png */
 "use strict";
 const path = require("path");
 const { execSync } = require("child_process");
@@ -50,52 +52,74 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const [x0, y0] = bb.mn, [x1, y1, H] = bb.mx, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const vcb = (t) => ev((t) => { const v = document.getElementById("ppVcb"); v.value = t; v.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); }, t);
     const pickAt = async (w) => { await ev(() => H3PushPull.tool("select")); const s = await scr(w); await p.mouse.move(s[0] - 10, s[1]); await p.mouse.move(s[0], s[1], { steps: 3 }); await p.mouse.click(s[0], s[1]); await p.waitForTimeout(400); return ev(() => window.PPBrep.picked().map((x) => x.kind).join()); };
-    const a0 = await info();
+    const a0 = await info(), tool = () => ev(() => H3PushPull.state.T.name());
     check("a ⬚ box 1 m (1 m³, 12 triangles)", Math.abs(a0.vol - 1) < 1e-3 && a0.tris === 12, a0);
-    const k1 = await pickAt([cx + 0.1, cy - 0.1, H]);
-    await ev(() => H3PushPull.tool("move")); await p.waitForTimeout(200);
+    const k1 = await pickAt([cx + 0.1, cy - 0.1, H]), t1 = await tool();
+    check("➤ a click on the box's top picks it AND turns ✥ Move on (Tim: the move tool selected automatically)", k1 === "face" && t1 === "move", { k1, t1 });
     const b = await scr([cx, cy, H]);
-    await p.mouse.move(b[0], b[1], { steps: 3 }); await p.mouse.click(b[0], b[1]); await p.waitForTimeout(200);
+    await p.mouse.move(b[0], b[1], { steps: 3 }); await p.mouse.down();
     for (let k = 1; k <= 8; k++) { await p.mouse.move(b[0], b[1] - k * 12); await p.waitForTimeout(40); }
     await p.waitForTimeout(300);
     const mid = await info();
-    check("➤ the top picked, ✥ Move: click on it, move straight up = the top rises LIVE (12 triangles, no step, no feature yet)", k1 === "face" && mid.zmax > H + 0.05 && mid.tris === 12 && mid.undo === a0.undo && mid.feats.length === 1, { k1, mid });
+    check("✥ press on the picked top and drag straight up = it rises LIVE (12 triangles, no step, no feature yet)", mid.zmax > H + 0.05 && mid.tris === 12 && mid.undo === a0.undo && mid.feats.length === 1, mid);
     await p.screenshot({ path: "/tmp/pp3198.png" });
-    await p.mouse.click(b[0], b[1] - 96); await idle(); await p.waitForTimeout(400);
-    const a1 = await info(), d1 = a1.zmax - H;
-    check("the click = ONE ✥ Move corners feature in the timeline: volume 1 × (1 + d), the top level", a1.feats.length === 2 && /^vmove/.test(a1.feats[1]) && a1.undo === a0.undo + 1 && d1 > 0.05 && Math.abs(a1.vol - (1 + d1)) < 2e-3 && !a1.err && !a1.loose, a1);
+    await p.mouse.up(); await idle(); await p.waitForTimeout(400);
+    const a1 = await info(), d1 = a1.zmax - H, kk = await ev(() => window.PPBrep.picked().map((x) => x.kind).join());
+    check("let go = ONE ✥ Move corners step: volume 1 × (1 + d), the moved top STILL picked, still ✥", a1.feats.length === 2 && /^vmove/.test(a1.feats[1]) && a1.undo === a0.undo + 1 && d1 > 0.05 && Math.abs(a1.vol - (1 + d1)) < 2e-3 && !a1.err && kk === "face" && (await tool()) === "move", { a1, kk });
     await ev(() => H3PushPull.undo()); await idle(); await p.waitForTimeout(300);
     const a2 = await info();
     check("Ctrl+Z = the box back (1 m³, one feature)", Math.abs(a2.vol - 1) < 1e-3 && a2.feats.length === 1, a2);
-    const k2 = await pickAt([cx, y0, H]);
-    await ev(() => H3PushPull.tool("move")); await p.waitForTimeout(200);
-    const e = await scr([cx, y0, H]); await p.mouse.move(e[0], e[1], { steps: 3 }); await p.mouse.click(e[0], e[1]); await p.waitForTimeout(200);
-    await p.mouse.move(e[0] + 30, e[1] - 10, { steps: 4 }); await p.waitForTimeout(200);
-    await vcb("0,0.5,0"); await idle(); await p.waitForTimeout(400);
+    // an edge: a press-drag straight on it in ➤ Select moves it; its pick is drawn with 2 end nodes
+    await ev(() => { H3PushPull.tool("select"); window.PPBrep.clearAuto(); H3PushPull.setSel({}); });
+    const e = await scr([cx, y0, H]), eb = await scr([cx, y0 + 0.4, H]);
+    await p.mouse.move(e[0] - 10, e[1]); await p.mouse.move(e[0], e[1], { steps: 3 }); await p.waitForTimeout(250);
+    await p.mouse.down(); await p.mouse.move(e[0] + (eb[0] - e[0]) / 2, e[1] + (eb[1] - e[1]) / 2, { steps: 5 }); await p.waitForTimeout(250);
+    const midE = await info(), nodes = await ev(() => { const g = window.PPBrep.state.group; let n = 0; if (g) g.traverse((o) => { if (o.type === "Points") n += o.geometry.attributes.position.count; }); return n; });
+    await p.mouse.up(); await idle(); await p.waitForTimeout(400);
     const a3 = await info();
-    check("its front top EDGE picked + ✥ Move + typed 0,0.5,0 = the edge moved back 0.5 m: a wedge, 0.75 m³", k2 === "edge" && a3.feats.length === 2 && /^vmove/.test(a3.feats[1]) && Math.abs(a3.vol - 0.75) < 2e-3 && !a3.err, { k2, a3 });
+    check("➤ press on an edge and drag = the edge MOVES (live, then one ✥ Move corners step - the box changed shape)", midE.undo === a2.undo && a3.feats.length === 2 && /^vmove/.test(a3.feats[1]) && Math.abs(a3.vol - 1) > 0.01 && !a3.err, { midE, a3 });
+    check("a picked / hovered edge = the line + 2 end nodes (not dozens of dots)", nodes > 0 && nodes <= 4, nodes);
     await ev(() => H3PushPull.undo()); await idle(); await p.waitForTimeout(300);
-    const k3 = await pickAt([cx + 0.1, cy - 0.1, H]);
-    await ev(() => H3PushPull.tool("rotate")); await p.waitForTimeout(200);
-    const c0 = await scr([cx, cy, H]), c1 = await scr([cx + 0.3, cy, H]);
-    await p.mouse.move(c0[0], c0[1], { steps: 3 }); await p.mouse.click(c0[0], c0[1]); await p.waitForTimeout(150);
-    await p.mouse.move(c1[0], c1[1], { steps: 3 }); await p.mouse.click(c1[0], c1[1]); await p.waitForTimeout(150);
-    const c2 = await scr([cx + 0.2, cy + 0.2, H]); await p.mouse.move(c2[0], c2[1], { steps: 4 }); await p.waitForTimeout(300);
-    const midR = await info();
+    const k2 = await pickAt([cx, y0, H]), t2 = await tool();
+    await vcb("0,0.5,0"); await idle(); await p.waitForTimeout(400);
+    const a4 = await info();
+    check("its front top EDGE picked (= ✥) + typed 0,0.5,0 = moved back 0.5 m: a wedge, 0.75 m³", k2 === "edge" && t2 === "move" && a4.feats.length === 2 && /^vmove/.test(a4.feats[1]) && Math.abs(a4.vol - 0.75) < 2e-3 && !a4.err, { k2, t2, a4 });
+    await ev(() => H3PushPull.undo()); await idle(); await p.waitForTimeout(300);
+    // ✥ ⇄ ⟳ by clicking the picked part; Esc in ⟳ / Orbit = ✥
+    const k3 = await pickAt([cx + 0.1, cy - 0.1, H]), c0 = await scr([cx + 0.1, cy - 0.1, H]);
+    await p.mouse.move(c0[0], c0[1], { steps: 2 }); await p.mouse.click(c0[0], c0[1]); await p.waitForTimeout(300);
+    const t3 = await tool();
+    await p.mouse.click(c0[0], c0[1]); await p.waitForTimeout(300);
+    const t4 = await tool();
+    await p.mouse.click(c0[0], c0[1]); await p.waitForTimeout(300);
+    await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+    const t5 = await tool(), kp = await ev(() => window.PPBrep.picked().length);
+    await ev(() => H3PushPull.tool("orbit")); await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+    const t6 = await tool();
+    check("a click on the picked top = ⟳ Rotate, again = ✥ Move; Esc in ⟳ = ✥ (still picked); Esc in 🔄 Orbit = ✥", k3 === "face" && t3 === "rotate" && t4 === "move" && t5 === "move" && kp === 1 && t6 === "move", { k3, t3, t4, t5, kp, t6 });
+    // ⟳: drag on the picked top = it turns live round blue through its middle
+    await p.mouse.click(c0[0], c0[1]); await p.waitForTimeout(300);
+    const r1 = await scr([cx + 0.4, cy + 0.3, H]);
+    await p.mouse.down(); await p.mouse.move(r1[0], r1[1], { steps: 6 }); await p.waitForTimeout(300);
+    const midR = await ev(() => ({ undo: H3PushPull.state.undo.length }));
+    await p.mouse.up(); await idle(); await p.waitForTimeout(400);
+    const a5 = await info();
+    check("⟳ drag on the picked top = it turns LIVE (no step yet) and the release = one turned ✥ Move corners", midR.undo === a2.undo && a5.feats.length === 2 && /^vmove/.test(a5.feats[1]) && !a5.err, { midR, a5 });
+    await ev(() => H3PushPull.undo()); await idle(); await p.waitForTimeout(300);
+    await pickAt([cx + 0.1, cy - 0.1, H]); await ev(() => H3PushPull.tool("rotate"));
     await vcb("30"); await idle(); await p.waitForTimeout(400);
-    const a4 = await ev(() => { const so = H3PushPull.state.M.solids[0], f = so.body.features[1]; return f ? { type: f.type, n: f.moves.length, distinct: new Set(f.moves.map((m) => m.d.map((x) => x.toFixed(3)).join())).size } : null; }), a4i = await info();
-    check("⟳ Rotate with the top picked: live while turning (no step), typed 30 = ONE turned ✥ Move corners (4 corners, each its own way): the sides split in two - prismatoid 1.121 m³", k3 === "face" && midR.undo === a2.undo && midR.feats.length === 1 && a4 && a4.type === "vmove" && a4.n === 4 && a4.distinct === 4 && !a4i.err && Math.abs(a4i.vol - 1.121) < 5e-3, { k3, midR, a4, a4i });
-    // plain geometry: a drawn face moves live with ✥ Move
+    const a6 = await ev(() => { const so = H3PushPull.state.M.solids[0], f = so.body.features[1]; return f ? { type: f.type, n: f.moves.length, distinct: new Set(f.moves.map((m) => m.d.map((x) => x.toFixed(3)).join())).size } : null; }), a6i = await info();
+    check("the top picked, ⟳ + typed 30 = ONE turned ✥ Move corners round its middle (4 corners, each its own way): 1.121 m³", a6 && a6.type === "vmove" && a6.n === 4 && a6.distinct === 4 && !a6i.err && Math.abs(a6i.vol - 1.121) < 5e-3, { a6, a6i });
+    // plain geometry: a drawn face moves live (press-drag on it)
     await ev(() => H3PushPull.newModel()); await p.waitForTimeout(900);
-    await ev(() => { const P = window.H3PushPull, s = P.state, b0 = P.snapshot(); const F = window.PPGeo.addFace(s.M, [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]]); P.commit("t", b0); P.setSel({ f: [s.M.f[0].id], e: [], k: [] }); s.V.view("iso"); s.V.extents(); H3PushPull.tool("move"); });
+    await ev(() => { const P = window.H3PushPull, s = P.state, b0 = P.snapshot(); window.PPGeo.addFace(s.M, [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]]); P.commit("t", b0); P.setSel({ f: [s.M.f[0].id], e: [], k: [] }); s.V.view("iso"); s.V.extents(); H3PushPull.tool("move"); });
     await p.waitForTimeout(500);
     const u0 = await ev(() => H3PushPull.state.undo.length), q0 = await scr([0.5, 0.5, 0]), q1 = await scr([1.3, 0.5, 0]);
-    await p.mouse.move(q0[0], q0[1], { steps: 3 }); await p.mouse.click(q0[0], q0[1]); await p.waitForTimeout(150);
-    await p.mouse.move(q1[0], q1[1], { steps: 6 }); await p.waitForTimeout(300);
+    await p.mouse.move(q0[0], q0[1], { steps: 3 }); await p.mouse.down(); await p.mouse.move(q1[0], q1[1], { steps: 6 }); await p.waitForTimeout(300);
     const live = await ev(() => { const M = H3PushPull.state.M; return { xmax: Math.max(...M.v.map((q) => q[0])), undo: H3PushPull.state.undo.length }; });
-    await p.mouse.click(q1[0], q1[1]); await p.waitForTimeout(400);
+    await p.mouse.up(); await p.waitForTimeout(400);
     const done = await ev(() => { const M = H3PushPull.state.M; return { xmax: Math.max(...M.v.map((q) => q[0])), undo: H3PushPull.state.undo.length }; });
-    check("a plain drawn face + ✥ Move: it moves LIVE (its corners really move, no step), the click = one step", live.xmax > 1.3 && live.undo === u0 && done.undo === u0 + 1 && Math.abs(done.xmax - live.xmax) < 0.05, { live, done, u0 });
+    check("a plain drawn face, ✥ press-drag on it: it moves LIVE (no step), let go = one step", live.xmax > 1.3 && live.undo === u0 && done.undo === u0 + 1 && Math.abs(done.xmax - live.xmax) < 0.05, { live, done, u0 });
     check("no page errors", errs.length === 0, errs);
   } catch (e) { check("the run finished", false, String(e.stack || e)); }
   finally { try { await ev(() => { const d = document.getElementById("pushpulldock"); if (d && d.classList.contains("maxed")) document.getElementById("ppMaxBtn").click(); }); await p.waitForTimeout(500); } catch (e) { /* closed */ } }   // leave no maximized Sketcher behind (the saved layout)

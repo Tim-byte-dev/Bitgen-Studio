@@ -72,6 +72,7 @@
         if (bh.kind === "face" && p0.n && root.PPSketchPlane) root.PPSketchPlane.set(p0.n, p0.point, (SO.faceLabel && SO.faceLabel(M(), p0.face)) || "a face of " + so.name);
         const SF = root.PPSolFace, h = bh.kind === "face" && !more && SF ? SF.begin(p0) : null;
         if (h && !h.curved) begin(ev, "solidface", { h, grp: p0.grp, pick: true });
+        else if (bh.kind !== "face" && !more && root.PPMoveParts) { const pm = root.PPMoveParts.begin(); if (pm) begin(ev, "partmove", { pm, base: bh.kind === "vertex" ? SO.toWorld(so.fr, bh.ref.p) : p0.point }); }   // 3.199.0 (Tim: "edges don't move at all"): drag an edge / a corner = move it
         ctx.status("◇ " + n + " " + what + (n > 1 ? "s" : "") + " of " + so.name + " picked" + (h && !h.curved ? " - drag it to push / pull it" : h && h.curved ? " - a curved face: ⧈ Offset / ⤳ Sweep in its panel" : "") + " · the actions in its panel · Shift+click: more · double-click: the whole solid");
         return true;
       }
@@ -145,7 +146,7 @@
     }
     function move(ev) {
       if (!D) { const h = hover(ev); if (h) { V.setHover({ vertex: h.vertex }); return true; } return false; }
-      if (!(ev.buttons & 1)) { if (D.mode === "solidface" && D.moved) ctx.restore(D.before); D = null; return false; }   // 3.196.0: a lost release - the face goes back
+      if (!(ev.buttons & 1)) { if (D.mode === "solidface" && D.moved) ctx.restore(D.before); if (D.mode === "partmove" && root.PPMoveParts) root.PPMoveParts.back(D.pm); D = null; return false; }   // 3.196.0: a lost release - the face goes back
       if (!D.moved && Math.hypot(ev.clientX - D.x0, ev.clientY - D.y0) < 4) return true;
       D.moved = true;
       if (D.mode === "verts") {
@@ -168,6 +169,11 @@
         apply(D.before, D.fid, D.d, 0);
         ctx.vcbValue(fmt(D.d)); ctx.status("⇧ extrude " + fmt(D.d) + (D.d < 0 ? " - a cut" : ""));
         return true;
+      }
+      if (D.mode === "partmove") {                                               // 3.199.0: the edge / corner follows the pointer, live
+        const sn = V.snap(ev, { from: D.base, group: ctx.group(), skip: new Set([].concat(...D.pm.vs)) }), t = [0, 1, 2].map((k) => sn.p[k] - D.base[k]);
+        root.PPMoveParts.show(D.pm, t); V.preview({ dashed: [{ seg: [D.base, sn.p], color: "#555" }], marker: { p: sn.p, color: sn.color }, tip: fmt(Math.hypot(...t)) + "  ·  " + sn.label, tipAt: sn.p });
+        ctx.vcbValue(fmt(Math.hypot(...t))); return true;
       }
       if (D.mode === "solidface") {                                              // 3.196.0: the face follows the pointer along its normal, live
         const SF = root.PPSolFace, d = SF.dist(D.h, ev); SF.show(D.h, d);
@@ -199,6 +205,7 @@
         ctx.commit("move", d.before); reselect(d.sel, P); return true;
       }
       if (d.mode === "extrude") { const r = finishExtrude(d.before, d.fid, d.d || 0, 0); if (d.grp) ctx.setSel({ f: M().f.filter((x) => x.grp === d.grp).map((x) => x.id), e: M().e.filter((x) => x.grp === d.grp).map((x) => x.id), k: [], p: [] }); return r; }   // 2.667.0: a group stays picked
+      if (d.mode === "partmove") { V.preview({}); root.PPMoveParts.commit(d.pm); return true; }   // 3.199.0: one ✥ Move corners step
       if (d.mode === "solidface") {                                              // 3.196.0: one step - a solid's Push/Pull feature, an import's face moved
         const keep = d.sel, grp = d.grp;
         if (d.pick && root.PPBrep) root.PPBrep.clearAuto();                       // 3.197.0: the face picked by the press is gone once pushed (the solid stays picked)

@@ -11431,6 +11431,20 @@ Pick part of a 🧊 solid with **➤ Select** (a face, an edge or a corner - Shi
 - **Ctrl+Z** takes the step back. The step can be changed later in the timeline (a turned one keeps its turn).
 - Plain drawn geometry moves and turns **live** too (no more outline-only preview); Ctrl = a copy still shows the outline.
 
+### ✥ Pick, then drag: Move and Rotate straight after a click (3.199.0)
+
+- **A click that picks something** (a solid's face / edge / corner, a face, a line, a group) switches to **✥ Move** at once.
+  The status line says what is picked.
+- **Press on what is picked and drag** = it moves, live; let go = one step. **Click it** (no drag) = **⟳ Rotate**: now a drag
+  on it turns it round the blue axis through its middle; click it again = back to ✥ Move. Type **x,y,z** (✥) or an **angle**
+  (⟳) + Enter to move / turn it by exactly that.
+- A press on **something else** picks that instead; on **empty space** = nothing picked, or a ▭ box. A **double-click** works as
+  in ➤ Select (a solid: the whole solid).
+- **Esc** in ⟳ Rotate or 🔄 Orbit with something picked = back to ✥ Move (still picked); Esc in ✥ = nothing picked.
+- In ➤ Select, a press-drag straight on a solid's **edge or corner** moves it (a face: ⇧ Push/Pull, as before).
+- A moved face / edge / corner **stays picked** where it went, so you can keep going.
+- A picked edge is drawn as a line with a node at each end.
+
 ### Qwen4 35B-A3B with MTP in the LLM folder (3.181.0)
 
 **Settings ▸ Add-ons ▸ LLM** has three Qwen4 35B-A3B downloads (unsloth's GGUFs - a mixture-of-experts model, 3B active, so it

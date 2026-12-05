@@ -53,7 +53,7 @@
     const M = st.M, mine = new Set(); M.f.forEach((F) => { if (F.grp === so.gid) F.loops.forEach((l) => l.forEach((i) => mine.add(i))); });
     const w = pts.map((p) => so0.toWorld(so.fr, p)), ids = [...mine];
     const vs = w.map((q) => ids.filter((i) => near(M.v[i], q, 1e-5)));
-    return { so, pts, w, vs, orig: vs.map((L) => L.map((i) => M.v[i].slice())), kinds: picks.map((x) => x.kind), M };
+    return { so, pts, w, vs, orig: vs.map((L) => L.map((i) => M.v[i].slice())), kinds: picks.map((x) => x.kind), M, picks, per: picks.map((x) => cornersOf(mesh, x, edges)) };
   }
   /** put the corners at their place for a world move t / a turn (c, deg) - no undo step */
   function place(h, f) {
@@ -75,12 +75,32 @@
     if (turn) showTurn(h, turn.c, turn.deg); else show(h, h.t);
     return pr.then((fid) => {
       if (!fid) { if (ST().M === h.M) back(h); return false; }
-      if (BR()) BR().clearAuto();
+      repick(h, moves);                                                    // 3.199.0: the same parts stay picked where they went
       say("✥ " + what + " of " + so.name + (turn ? " turned " + (+turn.deg.toFixed(2)) + "°" : " moved " + G().fmtLen(Math.hypot(...h.t))) + " - a ✥ Move corners in its timeline (Ctrl+Z: back)");
       return true;
     });
   }
+  /** 3.199.0: the parts picked again on the rebuilt solid (their corners moved by the moves) - a face: the face whose triangles
+      carry all its moved corners; an edge: the one between its two moved ends; a corner: where it went */
+  function repick(h, moves) {
+    const br = BR(), st = ST(); if (!br) return; br.clearAuto();
+    const so = SO().solidOf(st.M, h.so.id), m = so && SO().meshCached(so); if (!m) return;
+    const moved = (q) => { const j = h.pts.findIndex((p) => near(p, q, 1e-3)); return j < 0 ? q : h.pts[j].map((x, k) => x + moves[j].d[k]); };
+    const edges = br.edgePolys(m), V = m.vertices, T = m.triangles, out = [];
+    h.picks.forEach((x, i) => {
+      const c = (h.per[i] || []).map(moved);
+      if (x.kind === "vertex") out.push({ kind: "vertex", sid: so.id, g: "v:" + c[0].map(r4).join(), ref: { p: c[0].map(r4) }, pts: [c[0]] });
+      else if (x.kind === "edge") { const e = edges.find((e) => { const a = e.pts[0], b = e.pts[e.pts.length - 1]; return (near(a, c[0], 0.01) && near(b, c[1] || c[0], 0.01)) || (near(b, c[0], 0.01) && near(a, c[1] || c[0], 0.01)); }); if (e) out.push({ kind: "edge", sid: so.id, g: e.id, ref: br.edgeRef(e.pts), pts: e.pts }); }
+      else if (x.kind === "face") {
+        const g = (m.faceGroups || []).find((f) => { const on = []; for (let k = f[0]; k < f[0] + f[1]; k++) on.push([V[3 * T[k]], V[3 * T[k] + 1], V[3 * T[k] + 2]]); return c.length && c.every((q) => on.some((p) => near(p, q, 0.01))); });
+        if (g) out.push({ kind: "face", sid: so.id, g: g[2], ref: br.faceRef(m, g[0]), gr: [g[0], g[1]] });
+      }
+    });
+    out.forEach((x, i) => br.pickAuto(so, x, i > 0));
+  }
+  /** the middle of what moves (world) - ⟳ turns round the blue axis through it */
+  const centre = (h) => [0, 1, 2].map((k) => h.w.reduce((a, q) => a + q[k], 0) / h.w.length);
   /** are parts picked (the Move / Rotate tools then move them, not the whole solid) */
   const active = () => !!(BR() && BR().picked().length && ST() && ST().M && SO() && SO().solidOf(ST().M, BR().state.sid));
-  root.PPMoveParts = Object.assign({}, pure, { begin, show, showTurn, back, commit, active });
+  root.PPMoveParts = Object.assign({}, pure, { begin, show, showTurn, back, commit, active, centre, repick });
 })(typeof window !== "undefined" ? window : globalThis);

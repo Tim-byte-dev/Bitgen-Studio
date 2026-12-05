@@ -1,6 +1,43 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.199.0": [
+      {
+        "id": "edge-nodes",
+        "text": "Sketcher: pick or hover a solid's edge - it shows as a line with one node at each end (no row of dots)",
+        "where": "📏 Sketcher, a solid"
+      },
+      {
+        "id": "auto-move",
+        "text": "Click a solid's face / edge / corner (or any face or line) - ✥ Move turns on by itself and the status says what is picked",
+        "where": "📏 Sketcher"
+      },
+      {
+        "id": "drag-moves",
+        "text": "Press on the picked face / edge / corner and drag - it moves live; let go = one step; it stays picked so you can drag again",
+        "where": "📏 Sketcher, ✥ Move"
+      },
+      {
+        "id": "edge-moves",
+        "text": "Edges move: drag a picked edge in ✥ Move, or press on an edge and drag straight away in ➤ Select",
+        "where": "📏 Sketcher, a solid"
+      },
+      {
+        "id": "click-rotate",
+        "text": "Click the picked part (no drag) = ⟳ Rotate - drag it to turn it; click it again = back to ✥ Move",
+        "where": "📏 Sketcher"
+      },
+      {
+        "id": "esc-move",
+        "text": "With something picked, Esc in ⟳ Rotate or 🔄 Orbit goes back to ✥ Move (still picked)",
+        "where": "📏 Sketcher"
+      },
+      {
+        "id": "dbl-whole",
+        "text": "Double-click a solid still picks the whole solid (then ✥ Move drags all of it)",
+        "where": "📏 Sketcher, a solid"
+      }
+    ],
     "3.198.0": [
       {
         "id": "move-part-live",
