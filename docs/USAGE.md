@@ -5318,12 +5318,39 @@ box only shows a preview, because nothing is below V1. The cut-out is also what 
    - **feather**: the soft join.
    - **look**: how many seconds before and after are searched.
    - **Auto** fills the hole from the frames round it, lined up on this one. It paints in only what the shot never
-     shows, and keeps that part still. **Paint in only** is faster, but it may shimmer.
+     shows, and keeps that part still. **Paint in only** is faster, but it may shimmer. **🧽 AI plate** (3.189.0)
+     has LTX 2.5 paint what is behind it - see below.
 3. **Reference** (optional): one frame you have filled yourself. **✎ Paint one** opens the frame at the playhead in the
    image editor with the hole see-through. Fill it with Generative Fill or the Clone Stamp, press **Ctrl+S** to save it
    to the project's Images, then pick it here.
 4. Press **▶ Remove**. The clip now plays `<clip>_fill….mp4` (`.webm` for a webm clip). It is the same length and times
    as the original, with its sound. **↺ Original** puts the clip back on its own file.
+
+**🧽 AI plate: an object taken out by LTX 2.5 (3.189.0)**
+
+A Way of **🩹 Remove** for what the frames round it never show: a person walking across a wall, a car parked all
+shot long. bitGen's own take on Paint-a-Plate's clean pass. The hole is the one you already have (🧍 the cut-out, or
+the layer's ✒ masks), so it follows the object through the shot. LTX 2.5 with Lightricks' in-outpainting IC-LoRA then
+paints what is behind it, 5 seconds at a time, so it does not shimmer from frame to frame. The rest of the picture and
+the sound stay exactly as they were.
+
+1. Once: **Settings ▸ Add-ons ▸ 🧽 AI plate LoRA (LTX) ▸ ⤓ Install** downloads the LoRA (1.3 GB) into ComfyUI's
+   loras folder. Its Hugging Face repo is gated: open huggingface.co/Lightricks/LTX-2.3-22b-IC-LoRA-In-Outpainting,
+   accept the licence with your account, and put that account's token in Settings ▸ Models. It also needs the LTX 2.5
+   int8 models from the Model catalog (the ones LTX Ripple uses) and ComfyUI running.
+2. Cut out the object (🧍) or draw masks (✒) as for the other Ways, then pick **Way ▸ 🧽 AI plate (LTX 2.5 ·
+   ComfyUI)**. A row opens:
+   - **the clean plate**: what LTX should paint where the object was (optional - empty means the same shot with the
+     background carried on).
+   - **size**: the render's short side, 544, 704 or 768. Bigger is sharper and slower. The clip is rendered at that
+     size and the painted part is scaled back up into the hole, so the rest keeps its full sharpness.
+   - **seed**: -1 for a new one each time.
+3. Optional: **✎ Paint one** with the playhead on the clip's first frame, clean that frame in the image editor and pick
+   it as the **Reference**. LTX takes it as frame 1 and carries it through. A reference painted on a later frame is
+   left out (the log says so).
+4. **▶ Remove**. Each 5-second chunk starts on the last frame of the one before, so they join. Up to 60 seconds at a
+   time. The panel shows the chunk and its steps; **■ Stop** stops it. As with the other Ways, the clip then plays the
+   new file and **↺ Original** puts it back.
 
 **📷 3D camera track: put layers into the filmed scene**
 

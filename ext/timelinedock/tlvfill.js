@@ -9,7 +9,12 @@
  *     Grow / feather the hole made bigger (an edge, a shadow) and the soft join
  *     Look           how far before and after (s) the frames are looked in for what is behind it
  *     Way            Auto: the frames round it lined up on this one fill it (what is never seen is painted in, then
- *                    carried on so it stays still) · Paint in only (fast, it may shimmer)
+ *                    carried on so it stays still) · Paint in only (fast, it may shimmer) · 🧽 AI plate (3.189.0 -
+ *                    Tim: "...https://github.com/AInVFX/ainvfx-paintaplate" -> "go with your suggestions"): LTX 2.5 +
+ *                    Lightricks' in-outpainting IC-LoRA in ComfyUI paint what is behind the hole, 5 s at a time
+ *                    (scripts/plate_fill.py; the LoRA = the add-on 🧽 AI plate LoRA). Its row: describe the clean
+ *                    plate, size (short side 544 / 704 / 768), seed (-1 random); the reference = frame 1 when it is
+ *                    the range's first frame (✎ Paint one with the playhead at the clip's start)
  *     Reference      a picture of one frame already filled (✎ Paint one: the frame at the playhead opens in the image
  *                    editor with the hole see-through - fill it (Generative Fill, the clone stamp), Ctrl+S puts it into
  *                    the project's Images - then pick it here): what the shot never shows comes from it
@@ -19,10 +24,12 @@
  */
 (function (root) {
   "use strict";
-  var DEF = { what: "cut", grow: 6, feather: 4, reach: 2, method: "auto", ref: "" };
+  var DEF = { what: "cut", grow: 6, feather: 4, reach: 2, method: "auto", ref: "", prompt: "", short: 544, seed: -1 };
+  var SHORTS = [544, 704, 768];
   function clean(f) {
     f = f || {}; var n = function (v, d, lo, hi) { var x = Number(v); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; };
-    return { what: f.what === "mask" ? "mask" : "cut", grow: n(f.grow, 6, 0, 200), feather: n(f.feather, 4, 0, 100), reach: n(f.reach, 2, 0.2, 10), method: f.method === "spatial" ? "spatial" : "auto", ref: String(f.ref || "").slice(0, 200) };
+    return { what: f.what === "mask" ? "mask" : "cut", grow: n(f.grow, 6, 0, 200), feather: n(f.feather, 4, 0, 100), reach: n(f.reach, 2, 0.2, 10), method: f.method === "spatial" || f.method === "ltx" ? f.method : "auto", ref: String(f.ref || "").slice(0, 200),
+      prompt: String(f.prompt == null ? "" : f.prompt).slice(0, 600), short: SHORTS.indexOf(+f.short) >= 0 ? +f.short : 544, seed: Number.isFinite(+f.seed) && +f.seed >= 0 ? Math.floor(+f.seed) : -1 };
   }
   /** the hole the app takes out: {name, kind, t0} - the cut-out's file (alpha) or the masks' grey video - or null (+ why) */
   function holeOf(c, f) {
@@ -33,7 +40,9 @@
     if (!c.cut || !c.cut.file) return { hole: null, why: "🧍 cut out what goes first (✚ click it, ▶ Cut out)" };
     return { hole: { name: c.cut.file, kind: "alpha", t0: +c.cut.from || 0 }, why: "" };
   }
-  var pure = { DEF: DEF, clean: clean, holeOf: holeOf };
+  /** the AI plate's part of the request (null for the other Ways) */
+  function ltxOf(f) { return f.method === "ltx" ? { prompt: f.prompt, short: f.short, seed: f.seed } : null; }
+  var pure = { DEF: DEF, SHORTS: SHORTS, clean: clean, holeOf: holeOf, ltxOf: ltxOf };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
 
   /* ---------------- the page ---------------- */
@@ -59,13 +68,13 @@
         var H = holeOf(c, f); if (!H.hole) { say("🩹 " + H.why); return Promise.resolve(null); }
         say("🩹 taking it out of " + (s.Ly.L.name || c.name) + "…");
         var orig = c.vfill && c.vfill.of && c.name === c.vfill.file ? c.vfill.of : c.name;   // always from the clip's own file
-        return S.run(c, "fill", "/api/scene/fill", { name: orig, src: c.src, from: rng[0], to: rng[1], hole: H.hole, grow: f.grow, feather: f.feather, reach: f.reach, method: f.method, ref: f.ref ? { name: f.ref, t: C.srcAt(c, C.state.t) } : null }, function () { C.paintProps(); })
+        return S.run(c, "fill", "/api/scene/fill", { name: orig, src: c.src, from: rng[0], to: rng[1], hole: H.hole, grow: f.grow, feather: f.feather, reach: f.reach, method: f.method, ref: f.ref ? { name: f.ref, t: C.srcAt(c, C.state.t) } : null, ltx: ltxOf(f) }, function () { C.paintProps(); })
           .then(function (res) {
-            c.vfill = Object.assign(clean(c.vfill), { of: c.vfill && c.vfill.of ? c.vfill.of : c.name, file: res.file, info: { from_frames: res.from_frames, inpainted: res.inpainted, cached: !!res.cached } });
+            c.vfill = Object.assign(clean(c.vfill), { of: c.vfill && c.vfill.of ? c.vfill.of : c.name, file: res.file, info: { from_frames: res.from_frames, inpainted: res.inpainted, cached: !!res.cached, way: res.way || "", chunks: res.chunks, seed: res.seed } });
             c.name = res.file;                         // the clip plays the filled file (the same times)
             if (c.cut) c.cut.use = false;              // what was cut out is gone now
             save(c, true);
-            say("🩹 removed" + (res.from_frames != null ? ": " + Math.round(res.from_frames * 100) + "% from other frames, " + Math.round((res.inpainted || 0) * 100) + "% painted in" : " (made before)") + " - ↺ Original puts it back");
+            say(res.way === "ltx" ? "🩹 removed by 🧽 AI plate" + (res.cached ? " (made before)" : ": " + res.chunks + " chunk(s) at " + res.size + ", seed " + res.seed) + " - ↺ Original puts it back" : "🩹 removed" + (res.from_frames != null ? ": " + Math.round(res.from_frames * 100) + "% from other frames, " + Math.round((res.inpainted || 0) * 100) + "% painted in" : " (made before)") + " - ↺ Original puts it back");
             return res;
           }).catch(function (e) { C.paintProps(); say("🩹 " + e.message); return null; });
       };
@@ -106,14 +115,18 @@
         + '<label title="The hole made bigger - its edge, a shadow">grow <input type="number" id="tlpVfGrow" min="0" max="200" step="1" value="' + f.grow + '" style="width:44px"> px</label>'
         + '<label>feather <input type="number" id="tlpVfFe" min="0" max="100" step="1" value="' + f.feather + '" style="width:44px"> px</label>'
         + '<label title="How far before and after the frames are looked in">look <input type="number" id="tlpVfReach" min="0.2" max="10" step="0.5" value="' + f.reach + '" style="width:44px"> s</label>'
-        + '<select id="tlpVfWay"><option value="auto">Auto (other frames + paint in)</option><option value="spatial">Paint in only (fast)</option></select></div>'
+        + '<select id="tlpVfWay"><option value="auto">Auto (other frames + paint in)</option><option value="spatial">Paint in only (fast)</option><option value="ltx" title="LTX 2.5 + the in-outpainting LoRA in ComfyUI paint what is behind it, 5 s at a time (Settings ▸ Add-ons ▸ 🧽 AI plate LoRA)">🧽 AI plate (LTX 2.5 · ComfyUI)</option></select></div>'
+        + (f.method === "ltx" ? '<div class="tlp-row" style="flex-wrap:wrap" id="tlpVfLtx"><input id="tlpVfPrompt" placeholder="the clean plate (optional): what is behind it" value="' + esc(f.prompt) + '" style="flex:1;min-width:160px" title="What LTX should paint where the object was - empty = the same shot, the background carried on">'
+          + '<label title="The render\'s short side - bigger is sharper and slower">size <select id="tlpVfShort">' + SHORTS.map(function (v) { return '<option value="' + v + '"' + (v === f.short ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label>"
+          + '<label title="-1 = a new one every time">seed <input type="number" id="tlpVfSeed" min="-1" step="1" value="' + f.seed + '" style="width:80px"></label>'
+          + '<span class="tlp-none" title="LTX takes a picture as frame 1 only: paint it with the playhead on the clip\'s first frame">reference = frame 1</span></div>' : "")
         + '<div class="tlp-row" style="flex-wrap:wrap"><label title="One frame already filled - what the shot never shows comes from it">reference <select id="tlpVfRef"><option value="">none</option>' + (f.ref ? '<option value="' + esc(f.ref) + '" selected>' + esc(f.ref) + "</option>" : "") + "</select></label>"
         + '<button class="ghost" id="tlpVfPaint" title="The frame at the playhead into the image editor, the hole see-through - fill it there, Ctrl+S, pick it here">✎ Paint one</button></div>'
         + '<div class="tlp-row" style="flex-wrap:wrap">' + (run ? '<span class="tlp-none">⏳ ' + esc(run.stage || "") + " " + S.pct(run.p) + '</span><button class="ghost" id="tlpVfStop">■ Stop</button>'
           : '<button class="ghost" id="tlpVfGo"' + (H.hole ? "" : ' title="' + esc(H.why) + '"') + ">▶ Remove</button>" + (H.hole ? "" : '<span class="tlp-none">' + esc(H.why) + "</span>"));
       if (c.vfill && c.vfill.of && c.vfill.file && c.name === c.vfill.file) {
         var I = c.vfill.info || {};
-        h += '<span class="tlp-none">✓ removed' + (I.from_frames != null && !I.cached ? " (" + Math.round(I.from_frames * 100) + "% from other frames)" : "") + "</span>"
+        h += '<span class="tlp-none">✓ removed' + (I.way === "ltx" ? " (🧽 AI plate)" : "") + (I.from_frames != null && !I.cached ? " (" + Math.round(I.from_frames * 100) + "% from other frames)" : "") + "</span>"
           + '<button class="ghost" id="tlpVfOrig" title="The clip back on ' + esc(c.vfill.of) + '">↺ Original</button>';
       }
       h += "</div>";
@@ -122,8 +135,10 @@
       d.querySelectorAll("input[type=number]").forEach(function (el) { el.addEventListener("keydown", function (e) { e.stopPropagation(); }); });
       q("tlpVfWhat").value = f.what; q("tlpVfWay").value = f.method;
       images().then(function (ls) { var sel = q("tlpVfRef"); if (!sel) return; ls.forEach(function (n) { if (n === f.ref) return; var o = document.createElement("option"); o.value = n; o.textContent = n; sel.appendChild(o); }); });
-      var keep = function () { c.vfill = Object.assign(c.vfill || {}, { what: q("tlpVfWhat").value, grow: +q("tlpVfGrow").value, feather: +q("tlpVfFe").value, reach: +q("tlpVfReach").value, method: q("tlpVfWay").value, ref: q("tlpVfRef").value }); save(c, false); };
-      ["tlpVfWhat", "tlpVfGrow", "tlpVfFe", "tlpVfReach", "tlpVfWay", "tlpVfRef"].forEach(function (id) { q(id).addEventListener("change", function () { keep(); if (id === "tlpVfWhat") C.paintProps(); }); });
+      var keep = function () { c.vfill = Object.assign(c.vfill || {}, { what: q("tlpVfWhat").value, grow: +q("tlpVfGrow").value, feather: +q("tlpVfFe").value, reach: +q("tlpVfReach").value, method: q("tlpVfWay").value, ref: q("tlpVfRef").value }, q("tlpVfPrompt") ? { prompt: q("tlpVfPrompt").value, short: +q("tlpVfShort").value, seed: +q("tlpVfSeed").value } : {}); save(c, false); };
+      ["tlpVfWhat", "tlpVfGrow", "tlpVfFe", "tlpVfReach", "tlpVfWay", "tlpVfRef", "tlpVfPrompt", "tlpVfShort", "tlpVfSeed"].forEach(function (id) { if (q(id)) q(id).addEventListener("change", function () { keep(); if (id === "tlpVfWhat" || id === "tlpVfWay") C.paintProps(); }); });
+      if (q("tlpVfPrompt")) q("tlpVfPrompt").addEventListener("keydown", function (e) { e.stopPropagation(); });
+      if (q("tlpVfReach")) q("tlpVfReach").disabled = f.method === "ltx";
       if (q("tlpVfGo")) q("tlpVfGo").addEventListener("click", function () { remove(s); });
       if (q("tlpVfStop")) q("tlpVfStop").addEventListener("click", function () { S.stop(c, "fill"); });
       if (q("tlpVfPaint")) q("tlpVfPaint").addEventListener("click", function () { paintRef(s); });

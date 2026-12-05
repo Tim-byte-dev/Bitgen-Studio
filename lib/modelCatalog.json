@@ -336,6 +336,16 @@
       "for": "character swap engine LTX Ripple - carries the edited first frame through the original clip (IC-LoRA at 1.35, 2.339.0)"
     },
     {
+      "id": "ltx_inout",
+      "group": "video_ltx",
+      "label": "LTX in-outpainting IC-LoRA 0.9 (Lightricks)",
+      "repo": "Lightricks/LTX-2.3-22b-IC-LoRA-In-Outpainting",
+      "file": "ltx-2.3-22b-ic-lora-in-outpainting-0.9.safetensors",
+      "dest": "comfy/loras",
+      "size": 1308778338,
+      "for": "🩹 Remove's AI plate Way (3.189.0): LTX 2.5 paints what is behind a tracked hole through the shot. A gated repo: accept it on Hugging Face with the account of your token (LTX-2 Community License)"
+    },
+    {
       "id": "ltx23_omninft",
       "group": "video_ltx",
       "label": "LTX 2.3 OmniNFT RL LoRA (Kijai)",
