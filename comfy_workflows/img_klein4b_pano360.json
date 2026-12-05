@@ -1,0 +1,159 @@
+{
+ "_comment": {
+  "about": "3.187.0 360 PANORAMA - the FLUX.2 Klein 4B engine (the image editor's Image > 360 Panorama, Engine: FLUX.2 Klein 4B). nomadoor's own graph (huggingface.co/nomadoor/flux-2-klein-4B-360-erp-outpaint-lora, workflow/flux-2-klein-4B-360-erp-outpaint.json) with its PanoramaStickers node replaced by bitGen's green 2:1 canvas (LoadImage, node 21 - built in ext/imageeditdock/pcpano.js) and its preview / cutout nodes dropped. The BASE model (not the distilled one - the card: distilled models do not give good results), the LoRA at 0.9, Qwen3 4B as text encoder (type flux2), the FLUX.2 VAE; the canvas is VAE-encoded as the latent AND as the reference (ReferenceLatent on both prompts); KSampler 20 steps, cfg 5, euler / simple, denoise 1 - all as nomadoor's graph. Licences: FLUX.2 [klein] 4B base Apache-2.0, the LoRA apache-2.0 - commercial use is fine.",
+  "nodes": "1 UNETLoader, 2 CLIPLoader, 3 VAELoader, 11 LoraLoaderModelOnly, 21 LoadImage (the canvas), 22 VAEEncode, 6 / 33 CLIPTextEncode (+ / -), 49 / 55 ReferenceLatent, 13 KSampler, 14 VAEDecode, 15 SaveImage"
+ },
+ "1": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "flux-2-klein-base-4b.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "2": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen_3_4b.safetensors",
+   "type": "flux2",
+   "device": "default"
+  }
+ },
+ "3": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "flux2-vae.safetensors"
+  }
+ },
+ "11": {
+  "class_type": "LoraLoaderModelOnly",
+  "inputs": {
+   "model": [
+    "1",
+    0
+   ],
+   "lora_name": "flux-2-klein-4B-360-erp-outpaint-lora_V1.safetensors",
+   "strength_model": 0.9
+  }
+ },
+ "21": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "example.png"
+  }
+ },
+ "22": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "21",
+    0
+   ],
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
+ "6": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "Fill the green spaces according to the image. Outpaint as a seamless 360 equirectangular panorama (2:1). Keep the horizon level. Match left and right edges.",
+   "clip": [
+    "2",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "CLIP Text Encode (Positive Prompt)"
+  }
+ },
+ "33": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "text": "text, worst quality, blurry, ugly",
+   "clip": [
+    "2",
+    0
+   ]
+  },
+  "_meta": {
+   "title": "CLIP Text Encode (Negative Prompt)"
+  }
+ },
+ "49": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "6",
+    0
+   ],
+   "latent": [
+    "22",
+    0
+   ]
+  }
+ },
+ "55": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "33",
+    0
+   ],
+   "latent": [
+    "22",
+    0
+   ]
+  }
+ },
+ "13": {
+  "class_type": "KSampler",
+  "inputs": {
+   "model": [
+    "11",
+    0
+   ],
+   "positive": [
+    "49",
+    0
+   ],
+   "negative": [
+    "55",
+    0
+   ],
+   "latent_image": [
+    "22",
+    0
+   ],
+   "seed": 0,
+   "steps": 20,
+   "cfg": 5,
+   "sampler_name": "euler",
+   "scheduler": "simple",
+   "denoise": 1
+  }
+ },
+ "14": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "13",
+    0
+   ],
+   "vae": [
+    "3",
+    0
+   ]
+  }
+ },
+ "15": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "14",
+    0
+   ],
+   "filename_prefix": "pano360"
+  }
+ }
+}

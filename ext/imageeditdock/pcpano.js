@@ -5,6 +5,7 @@
  * Done the way that node pack does it, without needing the pack: your pictures are placed on a 2:1 EQUIRECTANGULAR canvas
  * (the whole sphere unrolled - left / right edges meet behind you), everything else PURE GREEN, and Qwen Image 2.1 with
  * nomadoor's 360 panorama outpaint LoRA fills the green into one seamless 360° picture (lib/pano360.js, /api/pano360).
+ * 3.187.0: Engine - Qwen Image 2.1 (non-commercial) or FLUX.2 Klein 4B (Apache-2.0); the Klein run checks its four files first.
  *
  *   PICTURES   ＋ the picture (flattened), ＋ the active layer, ＋ a file - each sits on the sphere where you put it: drag it on
  *              the canvas (or Turn / Tilt), the mouse wheel or Size = how much of your view it covers (its field of view).
@@ -280,14 +281,16 @@
     function blobOf(p) { return new Promise((res) => toImage(p).toBlob(res, "image/png")); }
     async function run(canvas, seam) {
       const info = st.info || (st.info = await api());
-      if (!info || !info.style_id) throw new Error((info && info.error) || "the Qwen Image 2.1 edit style is not there - Settings ▸ Styles ▸ restore the starter styles");
+      const eng = engineOf(info, $("pnEngine") && $("pnEngine").value);     // 3.187.0: qwen | klein4b
+      if (!info || (eng.id !== "klein4b" && !info.style_id)) throw new Error((info && info.error) || "the Qwen Image 2.1 edit style is not there - Settings ▸ Styles ▸ restore the starter styles (or pick the FLUX.2 Klein 4B engine)");
       if (win.H3ModelsFound && win.H3ModelsFound.ensure) {
-        const go = await win.H3ModelsFound.ensure({ kind: "image", style_id: info.style_id, extra_loras: [{ path: info.lora, weight: info.lora_weight }] });
+        const go = await win.H3ModelsFound.ensure(eng.id === "klein4b" ? { files: eng.files || [], from: "🌐 360 panorama (FLUX.2 Klein 4B)" }
+          : { kind: "image", style_id: info.style_id, extra_loras: [{ path: info.lora, weight: info.lora_weight }] });
         if (!go) throw new Error("not made - the models it needs are not there (cancelled)");
       }
       const fd = new win.FormData();
       fd.append("canvas", await blobOf(canvas), "pano360.png");
-      fd.append("desc", $("pnDesc").value || ""); fd.append("size", $("pnSize").value); fd.append("seed", $("pnSeed").value || "");
+      fd.append("desc", $("pnDesc").value || ""); fd.append("size", $("pnSize").value); fd.append("seed", $("pnSeed").value || ""); fd.append("engine", eng.id);
       if (seam) fd.append("seam", "1");
       const r = await win.fetch("/api/pano360", { method: "POST", body: fd }), j = await r.json().catch(() => ({}));
       if (!r.ok || !j.jobs) throw new Error(j.error || "HTTP " + r.status);
@@ -297,6 +300,15 @@
       const pic = await new Promise((res, rej) => { const im = new win.Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("could not load the panorama")); im.src = url; });
       return grab(pic, 8192).src;
     }
+    /* 3.187.0: the engines (GET /api/pano360 .engines); unknown = the first (Qwen Image 2.1) */
+    function engineOf(info, id) { const L = (info && info.engines) || []; return L.find((e) => e.id === id) || L[0] || { id: "qwen" }; }
+    function paintEngine() {
+      const info = st.info, e = engineOf(info, $("pnEngine") && $("pnEngine").value), lic = $("pnLic");
+      if (lic) lic.innerHTML = esc(e.licence || "") + (e.commercial ? "" : " <b>non-commercial use only</b>.")
+        + " The way of placing pictures comes from ComfyUI-Panorama-Stickers (nomadoor, MIT). Best with real scenery; people in a placed picture can come out stretched.";
+      try { win.localStorage.setItem("h3.pano360.engine", e.id); } catch (x) { /* fine */ }
+    }
+    function esc(t) { return String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
     function nameNow() { return String((S && S.name) || "panorama").replace(/\.[a-z0-9]+$/i, "").replace(/\s*360(\s*\(seam\))?$/i, "") || "panorama"; }
     function openResult(p, label) {
       st.result = p; st.resultName = nameNow() + " 360" + (label ? " (" + label + ")" : "");
@@ -364,12 +376,13 @@
         + '<button type="button" class="pp-btn" id="pnAddLayer" title="Only the active layer (its transparency stays green)">＋ Active layer</button>'
         + '<button type="button" class="pp-btn" id="pnAddFile">＋ From a file…</button><input type="file" id="pnFile" accept="image/*" hidden></div></div>'
         + '<div class="pp-sec"><h3>DESCRIBE THE PLACE</h3><textarea id="pnDesc" placeholder="What fills the green: where it is, what is round it, where the light comes from - e.g. a quiet beach at sunset, palm trees behind, the sun low on the left"></textarea>'
+        + '<div class="pp-row" style="grid-template-columns:52px 1fr"><label for="pnEngine">Engine</label><select id="pnEngine" title="Qwen Image 2.1 = the first one (non-commercial). FLUX.2 Klein 4B = Apache-2.0, commercial use is fine - smaller and faster"></select></div>'
         + '<div class="pp-row" style="grid-template-columns:52px 1fr"><label for="pnSize">Size</label><select id="pnSize"></select></div>'
         + '<div class="pp-row" style="grid-template-columns:52px 1fr"><label for="pnSeed">Seed</label><input type="number" id="pnSeed" placeholder="random" min="0"></div></div>'
         + '<button type="button" class="pp-go" id="pnGo">▶ Make the 360 panorama</button><div class="pp-msg" id="pnMsg" aria-live="polite"></div>'
         + '<div class="pp-after"><button type="button" class="pp-btn" id="pnSeam" disabled title="The LoRA is an early version - if the left / right join shows, this fills it again (a new picture)">↔ Fix the seam</button>'
         + '<button type="button" class="pp-btn" id="pnVr" disabled title="Put it in 🥽 VR World as the world (a MiniMax H3 performer inside it)">🥽 Use in VR World</button></div>'
-        + '<div class="pp-lic">Qwen Image 2.1 with nomadoor\'s 360 panorama outpaint LoRA (v0.1) - the Qwen Research License: <b>non-commercial use</b>. '
+        + '<div class="pp-lic" id="pnLic">Qwen Image 2.1 with nomadoor\'s 360 panorama outpaint LoRA (v0.1) - the Qwen Research License: <b>non-commercial use</b>. '
         + 'The way of placing pictures comes from ComfyUI-Panorama-Stickers (nomadoor, MIT). Best with real scenery; people in a placed picture can come out stretched.</div>'
         + '</div></div>';
       doc.body.appendChild(dlg);
@@ -393,9 +406,15 @@
       const info = st.info = await api();
       const sel = $("pnSize"); sel.innerHTML = "";
       ((info && info.sizes) || [{ id: "2048", label: "2048 × 1024" }, { id: "1408", label: "1408 × 704" }]).forEach((s) => { const o = doc.createElement("option"); o.value = s.id; o.textContent = s.label; sel.appendChild(o); });
+      const es = $("pnEngine"), was = es.value || (() => { try { return win.localStorage.getItem("h3.pano360.engine") || ""; } catch (x) { return ""; } })();
+      es.innerHTML = "";
+      ((info && info.engines) || [{ id: "qwen", label: "Qwen Image 2.1 - non-commercial" }]).forEach((e) => { const o = doc.createElement("option"); o.value = e.id; o.textContent = e.label; es.appendChild(o); });
+      if (was && Array.from(es.options).some((o) => o.value === was)) es.value = was;
+      es.onchange = paintEngine; paintEngine();
       if (!st.pics.length && S.w) { if (E.flattenCache) E.flattenCache(); addPic(E.flatten(), (S.name || "the picture").replace(/\.[a-z0-9]+$/i, "")); }
       paintList(); setMode(st.result ? "result" : "place"); lock(false);
-      msg(info && !info.style_id ? "the Qwen Image 2.1 edit style is not there - Settings ▸ Styles ▸ restore the starter styles" : "", info && !info.style_id);
+      const noQ = info && !info.style_id && $("pnEngine").value !== "klein4b";
+      msg(noQ ? "the Qwen Image 2.1 edit style is not there - Settings ▸ Styles ▸ restore the starter styles (or pick the FLUX.2 Klein 4B engine)" : "", noQ);
       if (!dlg.open) dlg.showModal();
       paint();
     }

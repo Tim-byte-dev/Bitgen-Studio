@@ -15010,6 +15010,10 @@ node scripts/test-3100.js > /tmp/t3100.log 2>&1 && ok "3.1.0 units: numpy_pin + 
 H3_URL=http://127.0.0.1:8311/ node scripts/test-ui3100-ui.js > /tmp/ui3100.log 2>&1 && ok "3.1.0 browser test: 💾 Save song - every layer into one MP3 / WAV in the Sound assets + the gallery" || { bad "3.1.0 browser test"; grep -a "^FAIL" -A1 /tmp/ui3100.log | head -8; }
 H3_URL=http://127.0.0.1:8311/ node scripts/test-ui994-ui.js > /tmp/ui994.log 2>&1 && ok "2.994.0 browser test: ⛰ Depth - the first-time download box (non-commercial), the job, the bent spheres, stepping round, VR stereo" || { bad "2.994.0 browser test"; grep -a "^FAIL" -A1 /tmp/ui994.log | head -8; }
 
+# ---- 3.187.0 (🌐 360 Panorama: the FLUX.2 Klein 4B engine)
+node scripts/test-3187.js > /tmp/t3187.log 2>&1 && ok "3.187.0 units: the engines, the job, nomadoor's Klein 4B graph (patched for real), the catalogue, the route" || { bad "3.187.0 units"; grep -a "^FAIL" -A1 /tmp/t3187.log | head -8; }
+H3_URL=http://127.0.0.1:8311/ node scripts/test-ui3187-ui.js > /tmp/ui3187.log 2>&1 && ok "3.187.0 browser test: 🌐 360 Panorama's Engine - Qwen / Klein 4B, the licence line, Klein's four files asked, engine=klein4b sent" || { bad "3.187.0 browser test"; grep -a "^FAIL" -A1 /tmp/ui3187.log | head -8; }
+
 say "======================="
 say "RESULT: $PASS passed, $FAIL failed"
 [ "$FAIL" = "0" ]

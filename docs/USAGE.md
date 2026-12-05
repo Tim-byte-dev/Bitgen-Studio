@@ -1574,11 +1574,28 @@ After it is made:
 
 Good to know:
 
-- **Licence:** Qwen Image 2.1 and the 360 LoRA are under the Qwen Research License - **non-commercial use only**.
+- **Licence:** Qwen Image 2.1 and the 360 LoRA are under the Qwen Research License - **non-commercial use only**. For commercial
+  use pick the **FLUX.2 Klein 4B** engine (3.187.0, Apache-2.0).
 - Best with scenery and places; people inside a placed picture can come out stretched.
 - Each run is an ordinary image job - it is in the job list and the log like any other render.
 - The way of placing pictures comes from ComfyUI-Panorama-Stickers (nomadoor, MIT). bitGen builds the green canvas
   itself, so that custom node pack is not needed - only ComfyUI's own nodes and the LoRA.
+
+### 🌐 360 Panorama: the FLUX.2 Klein 4B engine - commercial use OK (3.187.0)
+
+The image editor's **Image ▸ 🌐 360 Panorama…** has an **Engine** choice now:
+
+- **Qwen Image 2.1 - non-commercial** (as before, the default): Qwen Image 2.1 with nomadoor's Qwen 360 outpaint LoRA,
+  both under the Qwen Research License.
+- **FLUX.2 Klein 4B - commercial use OK:** the FLUX.2 [klein] 4B **base** model with nomadoor's 360 ERP outpaint LoRA (V1),
+  both **Apache-2.0** - pictures you make with it can be used commercially. It is a smaller, faster model and needs no
+  saved style. The first run checks its four files - the 4B base model (7.8 GB), its LoRA (46 MB), the Qwen3 4B text
+  encoder and the FLUX.2 VAE - and offers the usual **Download / Cancel** box for any that are missing.
+
+Everything else is the same: place your pictures, describe the place (the engine's own trigger sentence goes in front for
+you), pick the size, **▶ Make**; **↔ Fix the seam** uses the engine you picked. The line under the buttons says the picked
+engine's licence, and the dialog remembers your pick. Klein's card: it works best with real scenery, 2048 × 1024 is its
+size (a 2K panorama may want an upscale), and the seam can still need ↔ Fix the seam.
 
 ## 📽 Project a picture onto a Sketcher model (3.6.0)
 

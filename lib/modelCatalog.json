@@ -879,6 +879,26 @@
       "for": "the image editor's Image ▸ 🌐 360 Panorama - fills the green of a 2:1 canvas into a seamless 360° equirectangular picture (non-commercial licence - the Qwen Research License)"
     },
     {
+      "id": "klein4b_pano360",
+      "group": "edit",
+      "label": "FLUX.2 Klein 4B 360 panorama outpaint LoRA (V1)",
+      "repo": "nomadoor/flux-2-klein-4B-360-erp-outpaint-lora",
+      "file": "flux-2-klein-4B-360-erp-outpaint-lora_V1.safetensors",
+      "dest": "comfy/loras",
+      "size": 46224184,
+      "for": "the image editor's Image ▸ 🌐 360 Panorama, Engine: FLUX.2 Klein 4B - fills the green of a 2:1 canvas into a seamless 360° picture (Apache-2.0: commercial use is fine)"
+    },
+    {
+      "id": "klein4b_base",
+      "group": "edit",
+      "label": "FLUX.2 Klein 4B base (bf16)",
+      "repo": "black-forest-labs/FLUX.2-klein-base-4B",
+      "file": "flux-2-klein-base-4b.safetensors",
+      "dest": "comfy/diffusion_models",
+      "size": 7751105712,
+      "for": "🌐 360 Panorama's FLUX.2 Klein 4B engine (the base model - its LoRA wants it, not the distilled one); Apache-2.0"
+    },
+    {
       "id": "qwen21_turbo8",
       "group": "edit",
       "label": "Qwen Image 2.1 Turbo8 LoRA (8 steps)",
