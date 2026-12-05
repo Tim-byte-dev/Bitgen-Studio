@@ -31,6 +31,10 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   const G = fs.readFileSync(path.join(ROOT, "lib", "adminGate.js"), "utf8"), RA = fs.readFileSync(path.join(ROOT, "routes", "addons.js"), "utf8");
   check("adminGate: the Community's own 'me' answer (admin: true), kept 10 minutes per sign-in token, signed out = false; /api/addons asks first (4 s at most)",
     /C\(\)\.call\("me", \{\}\)/.test(G) && /j\.admin === true/.test(G) && /TTL = 10 \* 60 \* 1000/.test(G) && /if \(!t\) \{ kept = \{ admin: false/.test(G) && /require\("\.\.\/lib\/adminGate"\)\.refresh\(\), new Promise\(\(r\) => setTimeout\(r, 4000\)\)/.test(RA));
+  const ST = fs.readFileSync(path.join(ROOT, "routes", "setup.js"), "utf8");
+  check("the setup wizard's models dialog too: the catalog rows are marked adult; /api/setup/models lists them only for an admin, /api/setup/download leaves them out (403 when nothing else is asked)",
+    ["llm_qwen4u_q4km", "llm_qwen4u_q6k", "llm_qwen4u_mtp"].every((id) => by(id).adult === true) && cat.filter((m) => m.adult).length === 3
+    && /rows: admin \? r\.rows : \(r\.rows \|\| \[\]\)\.filter\(\(m\) => !m\.adult\)/.test(ST) && /ids = ids\.filter\(\(id\) => !adult\.includes\(id\)\)/.test(ST) && /status\(403\)/.test(ST));
   AG.clear();
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);

@@ -57,7 +57,10 @@ function mount(app) {
 
   app.post("/api/setup/models", trap.guard(async (req, res) => {
     const r = await S().models(String((req.body || {}).token || "").trim());
-    res.json({ ...r, free: S().freeSpace() });
+    // 3.184.0 (Tim: "hide uncensored models from dl … if user logs into community as admin then show the uncensored models"):
+    // a catalog row marked adult is listed only for a bitGen Community admin (lib/adminGate.js)
+    const admin = await require("../lib/adminGate").refresh().catch(() => false);
+    res.json({ ...r, rows: admin ? r.rows : (r.rows || []).filter((m) => !m.adult), free: S().freeSpace() });
   }));
 
   app.get("/api/setup/hfcli", trap.guard(async (_req, res) => {
@@ -73,9 +76,15 @@ function mount(app) {
     res.json({ ok: true, ...view() });
   }));
 
-  app.post("/api/setup/download", trap.guard((req, res) => {
+  app.post("/api/setup/download", trap.guard(async (req, res) => {
     const b = req.body || {};
-    const ids = (Array.isArray(b.ids) ? b.ids : []).map(String).filter(Boolean);
+    let ids = (Array.isArray(b.ids) ? b.ids : []).map(String).filter(Boolean);
+    // 3.184.0: an adult row (an uncensored LLM) only for a bitGen Community admin - the others are left out
+    const SMs = require("../lib/setupModels"), adult = ids.filter((id) => (SMs.byId(id) || {}).adult);
+    if (adult.length && !(await require("../lib/adminGate").refresh().catch(() => false))) {
+      ids = ids.filter((id) => !adult.includes(id));
+      if (!ids.length) return res.status(403).json({ error: "that model is only for a bitGen Community admin - sign in to the Community as one" });
+    }
     if (!ids.length) return res.status(400).json({ error: "tick at least one model" });
     if (state.busy) return res.status(409).json({ error: `busy: ${state.what} is running - wait for it` });
     const engine = ["auto", "hf", "builtin"].includes(b.engine) ? b.engine : "auto";

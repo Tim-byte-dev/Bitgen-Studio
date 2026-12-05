@@ -11458,7 +11458,7 @@ llama.cpp.
 
 ### Uncensored LLMs: Community admins only (3.184.0)
 
-The uncensored downloads in **Settings ▸ Add-ons ▸ LLM** (Qwen4 35B-A3B Uncensored) are hidden - and their download refused - unless
+The uncensored downloads in **Settings ▸ Add-ons ▸ LLM** and the setup wizard's model list (Qwen4 35B-A3B Uncensored) are hidden - and their download refused - unless
 this PC is signed in to the **bitGen Community as an admin** (the Community's own account check, asked again every 10 minutes
 and whenever you sign in as someone else). Everyone else never sees them.
 
