@@ -70,7 +70,57 @@
     const w = sub(p0, o), a = dot(n, n), b = dot(n, d), c = dot(d, d), dd = dot(n, w), e = dot(d, w), den = a * c - b * b;
     return Math.abs(den) < 1e-12 ? 0 : (b * e - c * dd) / den;
   }
-  const pure = { regions, planarN, regionVerts, localRef, along };
+  /** 3.200.0 (Tim: "each face on a cube is split into 2 triangles instead of 1 square, use rectangular topology like
+      blender"): a group's triangles merged into real faces - every flat patch (triangles joined across shared edges, all in
+      one plane) becomes ONE face: its boundary chained into loops (the outer one + holes); a corner on a straight boundary
+      that no other face uses is dropped. A cube: 12 triangles -> 6 squares; a cylinder's cap -> one n-gon; its side facets ->
+      one quad each. Returns how many faces it made. */
+  function tidy(M, gid, g0) {
+    const g = g0 || GEO(), fs = M.f.filter((F) => F.grp === gid && F.loops.length === 1); if (fs.length < 2) return 0;
+    const N = new Map(fs.map((F) => [F.id, g.faceNormal(M, F)])), by = new Map(), par = new Map(fs.map((F) => [F.id, F.id]));
+    const find = (a) => { while (par.get(a) !== a) { par.set(a, par.get(par.get(a))); a = par.get(a); } return a; };
+    fs.forEach((F) => g.loopEdges(F.loops[0]).forEach(([a, b]) => { const k = g.edgeKey(a, b); (by.get(k) || by.set(k, []).get(k)).push(F); }));
+    by.forEach((L) => {
+      if (L.length !== 2) return; const [A, B] = L, na = N.get(A.id), nb = N.get(B.id);
+      if (dot(na, nb) < 1 - 1e-7) return;
+      const p0 = M.v[A.loops[0][0]]; if (!B.loops[0].every((i) => Math.abs(dot(sub(M.v[i], p0), na)) < 1e-6)) return;
+      par.set(find(A.id), find(B.id));
+    });
+    const groups = new Map(); fs.forEach((F) => { const r = find(F.id); (groups.get(r) || groups.set(r, []).get(r)).push(F); });
+    const used = new Map(); M.f.forEach((F) => F.loops.forEach((l) => l.forEach((i) => used.set(i, (used.get(i) || 0) + 1))));
+    let made = 0; const drop = new Set(), add = [];
+    groups.forEach((G) => {
+      if (G.length < 2) return;
+      const n = N.get(G[0].id), dir = new Map(), keys = new Set();
+      G.forEach((F) => g.loopEdges(F.loops[0]).forEach(([a, b]) => keys.add(a + ">" + b)));
+      G.forEach((F) => g.loopEdges(F.loops[0]).forEach(([a, b]) => { if (!keys.has(b + ">" + a)) dir.set(a, b); }));
+      const loops = []; const seen = new Set();
+      for (const [a0] of dir) {
+        if (seen.has(a0)) continue; const L = []; let a = a0;
+        while (a != null && !seen.has(a)) { seen.add(a); L.push(a); a = dir.get(a); }
+        if (a !== a0 || L.length < 3) return;                              // a boundary that does not close (touching corners) - left as it is
+        loops.push(L);
+      }
+      const mine = new Set(); G.forEach((F) => F.loops[0].forEach((i) => mine.add(i)));
+      const clean = loops.map((L) => L.filter((i, k) => {                // a corner on a straight run that only these faces use
+        const a = M.v[L[(k + L.length - 1) % L.length]], b = M.v[i], c = M.v[L[(k + 1) % L.length]], u = sub(b, a), w = sub(c, b);
+        const cr = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+        const straight = Math.hypot(...cr) <= 1e-9 * (Math.hypot(...u) * Math.hypot(...w) + 1e-12) && dot(u, w) > 0;
+        const others = (used.get(i) || 0) - G.filter((F) => F.loops[0].includes(i)).length;
+        return !(straight && others === 0);
+      }));
+      const area = (L) => dot(g.newell ? g.newell(L.map((i) => M.v[i])) : [0, 0, 0], n);
+      const outer = clean.filter((L) => area(L) > 0); if (outer.length !== 1 || clean.some((L) => L.length < 3)) return;
+      const holes = clean.filter((L) => area(L) <= 0);
+      G.forEach((F) => drop.add(F.id));
+      add.push({ id: M.n++, loops: [outer[0]].concat(holes), grp: gid, mat: G[0].mat });
+      made++;
+    });
+    if (!made) return 0;
+    M.f = M.f.filter((F) => !drop.has(F.id)).concat(add);
+    return made;
+  }
+  const pure = { regions, planarN, regionVerts, localRef, along, tidy };
   if (!root.document || !root.document.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
   /* ================================ the browser ================================ */

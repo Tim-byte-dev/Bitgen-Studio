@@ -222,6 +222,13 @@
   }
   /** vmove: every face touching a moved corner rebuilt from its moved corners (flat = one face, bent = triangles), the rest
       kept; sewn into a solid again */
+  /** 3.200.0: one face between the corners O (4, in order) - the straight lines from side 0-1 to side 3-2 (a ruled loft) */
+  function ruledQuad(R, O) {
+    const oc = R.getOC(), ts = new oc.BRepOffsetAPI_ThruSections(false, true, 1e-6);
+    const w1 = R.assembleWire([R.makeLine(O[0], O[1])]), w2 = R.assembleWire([R.makeLine(O[3], O[2])]);
+    try { ts.AddWire(w1.wrapped); ts.AddWire(w2.wrapped); ts.Build(); const fs = R.cast(ts.Shape()).faces; if (fs.length !== 1) throw new Error("a bent face did not build"); return fs[0]; }
+    finally { ts.delete(); }
+  }
   function moveCorners(R, body, moves) {
     const mv = new Map(), hit = new Set(); for (const m of moves) mv.set(pkey(m.p), m.d);
     const at = (p) => { const k = pkey(p), d = mv.get(k); if (d) hit.add(k); return d ? [p[0] + d[0], p[1] + d[1], p[2] + d[2]] : p; };
@@ -233,6 +240,10 @@
       if (!outer.concat(...holes).some((p) => mv.has(pkey(p)))) { out.push(f); continue; }
       const O = outer.map(at), Hs = holes.map((h) => h.map(at)), all = O.concat(...Hs), n = newell(O), d0 = n[0] * O[0][0] + n[1] * O[0][1] + n[2] * O[0][2];
       if (!Hs.length && all.every((p) => Math.abs(n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - d0) < 1e-6)) { out.push(R.makePolygon(O)); continue; }
+      // 3.200.0 (Tim: "each face on a cube is split into 2 triangles instead of 1 square, use rectangular topology like blender"):
+      // a four-cornered face bent by the move stays ONE face - the ruled (bilinear) patch between two opposite sides, as a
+      // non-flat quad in Blender (its volume = the mean of the two triangle splits)
+      if (!Hs.length && O.length === 4) { try { out.push(ruledQuad(R, O)); continue; } catch (e) { /* the triangles below */ }   }
       const n0 = newell(outer), u = Math.abs(n0[2]) < 0.9 ? [n0[1], -n0[0], 0] : [0, n0[2], -n0[1]], ul = Math.hypot(...u) || 1, U = u.map((x) => x / ul), W = [n0[1] * U[2] - n0[2] * U[1], n0[2] * U[0] - n0[0] * U[2], n0[0] * U[1] - n0[1] * U[0]];
       const to2 = (p) => [p[0] * U[0] + p[1] * U[1] + p[2] * U[2], p[0] * W[0] + p[1] * W[1] + p[2] * W[2]];   // the face's own plane before the move
       for (const t of triangulate(outer.map(to2), holes.map((h) => h.map(to2)))) out.push(R.makePolygon(t.map((i) => all[i])));
@@ -815,7 +826,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, halfSpace, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing };
+  const Body3DOCC = { load, build, step, buildWith, halfSpace, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

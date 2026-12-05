@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.200.0": [
+      {
+        "id": "bent-quad",
+        "text": "Sketcher: pick a box's corner and move it out and up - the faces round it bend but each stays ONE smooth face (no diagonal line); the status still says 6 faces",
+        "where": "📏 Sketcher, a solid"
+      },
+      {
+        "id": "turned-quad",
+        "text": "Pick a box's top, click it (⟳ Rotate) and turn it - the four sides twist as one face each, no triangles",
+        "where": "📏 Sketcher, a solid"
+      },
+      {
+        "id": "plain-quads",
+        "text": "⧉ Plain on a box gives 6 square faces (Alt+double-click shows no diagonals); on a cylinder each cap is one face and the side strips are four-sided",
+        "where": "📏 Sketcher ▸ a solid's panel ▸ ⧉ Plain"
+      }
+    ],
     "3.199.0": [
       {
         "id": "edge-nodes",

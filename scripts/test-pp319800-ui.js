@@ -4,8 +4,8 @@
  * picked part and drag = it moves live (one ✥ Move corners step on release, the part stays picked); a click on it = ⟳ Rotate
  * (drag = it turns round blue through its middle), a click again = ✥; Esc in ⟳ / 🔄 Orbit with something picked = ✥; edges
  * move (drag in ✥, and a press-drag straight on an edge in ➤ Select); a picked edge is drawn with two end nodes only.
- * A ⬚ box 1 m: top dragged up = 1 + d m³; Ctrl+Z; an edge + typed 0,0.5,0 = a wedge 0.75 m³; the top turned 30° = 1.121 m³
- * (the sides split convexly - the prismatoid); a plain drawn face moves live. Screenshot /tmp/pp3198.png */
+ * A ⬚ box 1 m: top dragged up = 1 + d m³; Ctrl+Z; an edge + typed 0,0.5,0 = a wedge 0.75 m³; the top turned 30° = 0.955 m³
+ * (3.200.0: each bent side one ruled face - Simpson exact); a plain drawn face moves live. Screenshot /tmp/pp3198.png */
 "use strict";
 const path = require("path");
 const { execSync } = require("child_process");
@@ -109,7 +109,15 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await pickAt([cx + 0.1, cy - 0.1, H]); await ev(() => H3PushPull.tool("rotate"));
     await vcb("30"); await idle(); await p.waitForTimeout(400);
     const a6 = await ev(() => { const so = H3PushPull.state.M.solids[0], f = so.body.features[1]; return f ? { type: f.type, n: f.moves.length, distinct: new Set(f.moves.map((m) => m.d.map((x) => x.toFixed(3)).join())).size } : null; }), a6i = await info();
-    check("the top picked, ⟳ + typed 30 = ONE turned ✥ Move corners round its middle (4 corners, each its own way): 1.121 m³", a6 && a6.type === "vmove" && a6.n === 4 && a6.distinct === 4 && !a6i.err && Math.abs(a6i.vol - 1.121) < 5e-3, { a6, a6i });
+    check("the top picked, ⟳ + typed 30 = ONE turned ✥ Move corners round its middle (4 corners, each its own way): its 4 sides stay ONE bent face each (3.200.0, 6 faces) - (1 + 1 + 4·cos²15°)/6 = 0.955 m³", a6 && a6.type === "vmove" && a6.n === 4 && a6.distinct === 4 && !a6i.err && Math.abs(a6i.vol - 0.9553) < 3e-3 && a6i.status.includes("6 faces"), { a6, a6i });
+    // 3.200.0: one CORNER moved out and up - the three faces round it bend but stay ONE face each (Blender's quads)
+    await ev(() => H3PushPull.undo()); await idle(); await p.waitForTimeout(300);
+    const kc = await pickAt([x1, y0, H]);
+    await vcb("0.3,0,0.3"); await idle(); await p.waitForTimeout(500);
+    const ac = await info(), fg = await ev(() => { const so = H3PushPull.state.M.solids[0], m = window.PPSolid.meshCached(so); return m ? m.faceGroups.length : -1; });
+    await ev(() => { H3PushPull.setSel({}); window.PPBrep.clearAuto(); }); await p.waitForTimeout(300);
+    await p.screenshot({ path: "/tmp/pp3200.png" });
+    check("3.200.0: a corner moved 0.3 out + 0.3 up = the 3 faces round it bend but each stays ONE face (6 faces, 6 face groups, no triangles split off)", kc === "vertex" && ac.feats.length === 2 && /^vmove/.test(ac.feats[1]) && !ac.err && fg === 6 && /\b6 faces\b/.test((await info()).status), { kc, ac, fg });
     // plain geometry: a drawn face moves live (press-drag on it)
     await ev(() => H3PushPull.newModel()); await p.waitForTimeout(900);
     await ev(() => { const P = window.H3PushPull, s = P.state, b0 = P.snapshot(); window.PPGeo.addFace(s.M, [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]]); P.commit("t", b0); P.setSel({ f: [s.M.f[0].id], e: [], k: [] }); s.V.view("iso"); s.V.extents(); H3PushPull.tool("move"); });

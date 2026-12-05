@@ -28,7 +28,7 @@ const done = () => { console.log("\nRESULT: " + pass + " passed, " + fail + " fa
   r = run([ex, { type: "vmove", moves: corners(40).map((p) => ({ p, d: [0, 0, 10] })) }]);
   check("vmove: the whole top FACE up 10 = 300000", r.vol === 300000 && r.faces === 6, r);
   r = run([ex, { type: "vmove", moves: [{ p: [100, 60, 40], d: [20, 0, 10] }] }]);
-  check("vmove: one corner out and up - the faces round it bend, so they are made of triangles (8 faces), a closed solid", r.vol > 240000 && r.faces === 8 && !r.warn.length, r);
+  check("vmove: one corner out and up - the two faces it bends stay ONE face each (3.200.0: a ruled quad, as Blender's bent quad - 6 faces), a closed solid: 267000 = the mean of the two triangle splits (276000 / 258000)", r.vol === 267000 && r.faces === 6 && !r.warn.length, r);
   r = run([ex, { type: "offsetface", ref: top, inset: "10", depth: "0" }]);
   check("offsetface: the top's outline offset 10 into it = the face split in two (7 faces), the volume the same", r.vol === 240000 && r.faces === 7, r);
   r = run([ex, { type: "offsetface", ref: top, inset: "10", depth: "-5" }]);

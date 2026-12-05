@@ -11445,6 +11445,14 @@ Pick part of a 🧊 solid with **➤ Select** (a face, an edge or a corner - Shi
 - A moved face / edge / corner **stays picked** where it went, so you can keep going.
 - A picked edge is drawn as a line with a node at each end.
 
+### ▢ Faces, not triangles - Blender's four-sided faces (3.200.0)
+
+- **A face bent by a move stays one face.** Move a corner of a box, or turn its top, and each side it bends stays **one smooth
+  four-sided face** (a straight-line patch between its sides, as a bent quad in Blender) - it used to split into two triangles
+  with a line across. The box still has 6 faces.
+- **⧉ Plain makes real faces.** Turning a solid into plain faces gives Blender-like topology: a box = **6 squares**, a cylinder's
+  caps = one face each, its flat side strips = one four-sided face each, holes kept - not the triangles the solid is drawn with.
+
 ### Qwen4 35B-A3B with MTP in the LLM folder (3.181.0)
 
 **Settings ▸ Add-ons ▸ LLM** has three Qwen4 35B-A3B downloads (unsloth's GGUFs - a mixture-of-experts model, 3B active, so it
