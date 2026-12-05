@@ -9,7 +9,8 @@ if (!defined('BGC')) { http_response_code(404); exit; }
 // 4: language packs (bgc_packs) - 2.716.0
 // 5: a discussion pinned to the top, bitGen Studio's own (official) discussions - 2.721.0
 // 6: a member suspended for some days (bgc_users.suspended_until) - 2.723.0
-const BGC_SCHEMA = '6';
+// 7: testers (bgc_users.tester, tester_asked), their verdicts on versions (bgc_verdicts), admin promote / hold (bgc_releases) - 3.185.0
+const BGC_SCHEMA = '7';
 
 function db(): PDO
 {
@@ -178,6 +179,10 @@ function db_tables(): array
             . 'review_note VARCHAR(600) NOT NULL, counts TEXT NOT NULL, zip MEDIUMTEXT NULL, size INT NOT NULL, sha CHAR(64) NOT NULL, '
             . 'downloads INT NOT NULL DEFAULT 0, created_at BIGINT NOT NULL, updated_at BIGINT NOT NULL',
             ['bgc_packs_status' => 'status, code', 'bgc_packs_user' => 'user_id']],
+        // 3.185.0: a tester's verdict on a version (one per tester per version - the newest), an admin's promote / hold
+        'bgc_verdicts' => ['id {PK}, version VARCHAR(20) NOT NULL, user_id BIGINT NOT NULL, ok SMALLINT NOT NULL, note VARCHAR(600) NOT NULL, at BIGINT NOT NULL',
+            ['bgc_verdicts_version' => 'version, user_id']],
+        'bgc_releases' => ['version VARCHAR(20) NOT NULL PRIMARY KEY, state VARCHAR(10) NOT NULL, by_id BIGINT NULL, at BIGINT NOT NULL', []],
     ];
 }
 
@@ -192,6 +197,8 @@ const BGC_USER_V2 = [
     'suspended_until' => 'BIGINT NULL',           // 2.723.0: suspended until this time (ms) - no sign-in, no token; NULL = not
     'code_expires' => 'BIGINT NULL',
     'code_tries' => 'SMALLINT NOT NULL DEFAULT 0',
+    'tester' => 'SMALLINT NOT NULL DEFAULT 0',    // 3.185.0 (schema 7): a tester - gets new versions first, says if they work
+    'tester_asked' => 'BIGINT NULL',              // 3.185.0: asked to be a tester at (ms) - an admin answers
 ];
 
 // 2.721.0 (schema 5): a discussion pinned to the top by an admin; bitGen Studio's own posts (official - shipped in

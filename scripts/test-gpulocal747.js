@@ -51,7 +51,7 @@ const G = require("../lib/gpuSplit.js"), U = require("../lib/updater.js");
   const stub = (have, fetchCode) => { const seen = []; return { seen, run: async (cmd, args, opts) => {
     const a = args.slice(2), t = opts.timeout; seen.push([a[0], t]);
     const out = (l) => opts.log(l, false);
-    if (a[0] === "ls-remote") { out(NEW + "\trefs/heads/main"); return 0; }
+    if (a[0] === "ls-remote") { out(NEW + "\trefs/heads/" + (a.includes("stable") ? "stable" : "main")); return 0; }   // 3.185.0: stable there too
     if (a[0] === "rev-parse") { out(OLD); return 0; }
     if (a[0] === "cat-file") return have ? 0 : 1;
     if (a[0] === "fetch") { if (fetchCode === 0) have = true; return fetchCode; }
@@ -71,7 +71,7 @@ const G = require("../lib/gpuSplit.js"), U = require("../lib/updater.js");
   s = stub(false, 0);
   c = await U.check({ base: inst, run: s.run, git: "git", getJson: gj });
   check("not here, a quick fetch: counted against GitHub's commit", c.behind === 3 && c.commits.length === 3 && s.seen.filter(([k]) => k === "fetch").length === 1);
-  check("the update's own fetch (a background job, no request to time out) has an hour", U.UPDATE_FETCH_MS === 3600000 && /"fetch", "--progress", "origin", I\.branch\], Object\.assign\(\{ echo: true, timeout: UPDATE_FETCH_MS \}/.test(fs.readFileSync(path.join(ROOT, "lib", "updater.js"), "utf8")));
+  check("the update's own fetch (a background job, no request to time out) has an hour", U.UPDATE_FETCH_MS === 3600000 && /"fetch", "--progress", "origin", (?:I\.branch|spec\(I\.branch\))\], Object\.assign\(\{ echo: true, timeout: UPDATE_FETCH_MS \}/.test(fs.readFileSync(path.join(ROOT, "lib", "updater.js"), "utf8")));
   const SU = fs.readFileSync(path.join(ROOT, "static", "updater.js"), "utf8");
   check("the Updates panel: the browser's \"Failed to fetch\" said as \"bitGen Studio stopped answering\"; Update now's own failure shown too", /failed to fetch\|networkerror\|load failed/.test(SU) && /stopped answering/.test(SU) && /post\("\/api\/update\/start"\)[\s\S]*?\.catch\(function \(e\) \{ \$\("upMsg"\)\.textContent = "✗ " \+ said\(e\)/.test(SU));
 

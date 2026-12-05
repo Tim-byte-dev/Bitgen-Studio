@@ -146,9 +146,12 @@ environment and the models all live under the app folder by default.
 
 ```powershell
 cd D:\
-git clone https://github.com/Tim-byte-dev/Bitgen-Studio.git bitgen-studio
+git clone -b stable https://github.com/Tim-byte-dev/Bitgen-Studio.git bitgen-studio
 cd bitgen-studio
 ```
+
+`stable` is the versions a bitGen Community tester has checked (3.185.0); `main` gets every new version first, for the
+testers. ⟳ Update follows `stable` - or `main` once you are a tester (💬 Community ▸ ⋯ ▸ 🧪 Testing).
 
 No Git? Use **Code → Download ZIP** on the GitHub page and unzip it — but you
 still need Git installed for the ComfyUI step.

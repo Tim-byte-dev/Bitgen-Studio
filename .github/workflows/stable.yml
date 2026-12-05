@@ -1,0 +1,30 @@
+# bitGen Studio — the "stable" branch follows the versions the testers verified (3.185.0).
+# Tim: "update only versions verified working by a registered tester. when user clones the repo or installs only the
+# verified components will be available to them". Every new release lands on main (the testers' updates); every 30
+# minutes this reads the bitGen Community's newest verified version (a tester's ✓ and no ✗, or an admin's promote) and
+# moves stable - the default branch: what a clone, GitHub's zip and everyone else's ⟳ Update get - onto it
+# (misc/stable-branch.sh). No password on the website: the job only READS it; GitHub's own token pushes the branch.
+name: stable
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stable-branch
+  cancel-in-progress: false
+
+jobs:
+  move:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: move stable onto the newest verified version
+        run: bash misc/stable-branch.sh

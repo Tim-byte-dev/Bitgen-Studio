@@ -50,8 +50,8 @@ const C = require("../lib/community");
   C.setFetch(null); fs.rmSync(dir, { recursive: true, force: true });
 
   const H = rd("community", "lib", "human.php"), E = rd("community", "lib", "email.php"), A = rd("community", "lib", "act_account.php"), D = rd("community", "lib", "dispatch.php"), B = rd("community", "lib", "boot.php");
-  check("the server: human.php loaded, join_check an action, register calls human_check before anything is stored, the version 2.756.3",
-    /require __DIR__ \. '\/human\.php';/.test(B) && /define\('BGC', '2\.756\.3'\)/.test(B) && /'join_check' => \['act_join_check', false, false, false\]/.test(D)
+  check("the server: human.php loaded, join_check an action, register calls human_check before anything is stored, the version 2.756.3 (3.185.0: or newer - the testers)",
+    /require __DIR__ \. '\/human\.php';/.test(B) && /define\('BGC', '(2\.756\.3|3\.\d+\.\d+)'\)/.test(B) && /'join_check' => \['act_join_check', false, false, false\]/.test(D)
     && A.indexOf("human_check($b);") > 0 && A.indexOf("human_check($b);") < A.indexOf("INSERT INTO bgc_users"));
   check("…made-up names refused in v_name (register AND set_profile) before any email; users_drop_unconfirmed bans no address",
     /if \(looks_made_up\(\$v\)\) throw new ApiError\(400/.test(E) && /function users_drop_unconfirmed\(int \$olderMs\): int/.test(E) && !/banned_emails/.test((E.match(/function users_drop_unconfirmed[\s\S]*?\n\}/) || [""])[0])

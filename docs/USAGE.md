@@ -11465,6 +11465,24 @@ and whenever you sign in as someone else). Everyone else never sees them.
 A model you put in your LLM folder yourself is still yours to use: it shows in the LLM dropdown like any other (its MTP head too
 when it sits beside it).
 
+### 🧪 Testers and verified versions (3.185.0)
+
+New versions reach **testers** first; everyone else gets a version only once a tester says it works.
+
+- **Two branches on GitHub.** `main` gets every new version (the testers' updates). `stable` holds only verified versions - a
+  clone, GitHub's zip and everyone else's ⟳ Update get that one. A small GitHub job moves `stable` every 30 minutes.
+- **Becoming a tester.** 💬 Community ▸ ⋯ ▸ **🧪 Testing ▸ Ask to be a tester**. An admin answers in the same place (⋯ ▸
+  **Testers and releases**: Make a tester / No / Remove). Admins are testers.
+- **Saying whether it works.** A tester sees **🧪 3.185.0?** in the status bar (after 💬 Community) until they answer: ✓ Works /
+  ✗ Broken, with a note (🐞 opens the bug report). **One tester's ✓ - and no ✗ - releases the version to everyone.** A ✗ holds it
+  back (change it to ✓ once it is fixed).
+- **Admins** also get **Release now** (an urgent fix, no ✓ needed), **Hold back** (nobody else gets it - `stable` goes back to the
+  newest verified version, and copies already on it are taken back) and **Leave to the testers**.
+- **⟳ Update** (Settings ▸ General) says which you follow: *🧪 testing: every new version* or *✓ verified versions only*. A copy
+  newer than the verified one is offered the way back. `update.branch` in config.json, or a clone on another branch, keeps
+  that branch (a developer's).
+- The Community server needs its 3.185.0 files (`community/`) on the website; its database adds the tester columns by itself.
+
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
 In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):

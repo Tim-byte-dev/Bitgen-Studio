@@ -90,3 +90,19 @@ pinned when the note says so; a higher `rev` updates the title and text; one an 
 guest cannot post under a name with "bitgen" in it. A server whose database comes from BGC_DSN posts none unless
 BGC_NOTES_DIR names a folder.
 
+
+## Testers and verified releases (3.185.0)
+
+New versions reach testers first; everyone else gets a version only once a tester says it works (one ✓ and no ✗ from a
+tester), or an admin promotes it. Admins are testers. `me` also answers `tester` (bool) and `tester_asked` (waiting for an
+admin). Schema 7 adds `bgc_users.tester`, `bgc_users.tester_asked`, `bgc_verdicts` and `bgc_releases`.
+
+| action | body | reply |
+|---|---|---|
+| tester_request | `{}` | `{tester, asked}` - a member asks to be a tester (an admin answers) |
+| release_verdict | `{version, works, note?}` | `{release, verified}` (testers) - ✓ / ✗ on a version like `3.185.0`; one per tester per version, the newest counts |
+| release_status | `{version}` | `{release: {version, ok, broken, state, mine, notes[], verified}, verified}` (testers) |
+| verified | - | `{verified: {version, at} \| null}` - no sign-in, GET too: the newest verified version (not held). The repo's `.github/workflows/stable.yml` moves the `stable` branch onto it |
+| admin_testers | `{}` | `{testers[], admins[], asked[], releases[] (the 12 newest, tallied), verified}` (admins) |
+| admin_tester | `{handle, tester}` | `{handle, tester}` (admins) - make a tester / take them off; answers their request |
+| admin_release | `{version, state}` | `{release, verified}` (admins) - `promote` (release it now), `hold` (keep it back - stable moves back to the newest verified one), `clear` (back to the testers) |

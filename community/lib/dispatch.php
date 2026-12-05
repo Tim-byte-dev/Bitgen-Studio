@@ -53,6 +53,14 @@ const BGC_ACTIONS = [
     'pack_upload' => ['act_pack_upload', true, false, false],
     'pack_delete' => ['act_pack_delete', true, false, false],
     'admin_pack_moderate' => ['act_admin_pack_moderate', true, true, false],
+    // 3.185.0: testers + verified releases (act_testers.php)
+    'tester_request' => ['act_tester_request', true, false, false],
+    'release_verdict' => ['act_release_verdict', true, false, false],
+    'release_status' => ['act_release_status', true, false, false],
+    'verified' => ['act_verified', false, false, true],
+    'admin_testers' => ['act_admin_testers', true, true, false],
+    'admin_tester' => ['act_admin_tester', true, true, false],
+    'admin_release' => ['act_admin_release', true, true, false],
 ];
 
 /** one action -> its reply (without ok); throws ApiError. $body may carry "token" (the website keeps it in its session). */

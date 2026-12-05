@@ -42,7 +42,7 @@ const wait = async (f, ms) => { for (let i = 0; i < (ms || 20000) / 50 && !f(); 
       fs.writeFileSync(path.join(inst, "lib", "x.js"), "x = mine\n");
       fs.writeFileSync(path.join(inst, "quick_prompts.json"), '{"version":1,"prompts":[{"name":"mine","text":"mine"}]}');
       const I = U.info(inst);
-      check("info(): a git clone - its version, origin's repo, its branch", I.mode === "git" && I.version === "2.540.4" && I.branch === "main", I);
+      check("info(): a git clone - its version, origin's repo, its branch (3.185.0: main / stable = the channel - not a tester: stable, the verified versions; GitHub without a stable branch: main - below)", I.mode === "git" && I.version === "2.540.4" && I.branch === "stable" && I.channel === "verified" && I.auto === true, I);
       const c = await U.check({ base: inst, getJson: async () => ({ status: 200, json: { version: "2.540.5" } }) });
       check("check(): GitHub's version 2.540.5 > 2.540.4, 1 commit behind, the new commit listed", c.newer && c.latest === "2.540.5" && c.behind === 1 && c.ahead === 0 && c.commits.length === 1 && /2\.540\.5 - the update button/.test(c.commits[0]), c);
       // the update (npm is a stand-in; git is real)

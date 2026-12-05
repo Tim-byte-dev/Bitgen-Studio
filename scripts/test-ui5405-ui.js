@@ -41,7 +41,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForFunction(() => /bitGen Studio \d/.test(document.getElementById("upInfo").textContent), null, { timeout: 45000 }).catch(async (e) => { console.log("upInfo:", await ev(() => document.getElementById("upInfo").outerHTML)); throw e; });
     const info = await ev(() => document.getElementById("upInfo").textContent);
     check("Settings ▸ General ▸ ⟳ Updates: this version, how it was installed, the GitHub repo; ⤓ Update now off until a check finds one",
-      /bitGen Studio 2\.\d+\.\d+/.test(info) && /(git clone|installed from a zip) of Tim-byte-dev\/bitgen-studio \(main\)/.test(info) && await ev(() => document.getElementById("upGo").disabled), info);
+      /bitGen Studio \d+\.\d+\.\d+/.test(info) && /(git clone|installed from a zip) of Tim-byte-dev\/bitgen-studio \((main|stable)\)/i.test(info) && await ev(() => document.getElementById("upGo").disabled), info);
     await p.click("#upCheck");
     await p.waitForFunction(() => /2\.999\.0/.test(document.getElementById("upMsg").textContent));
     const chk = await ev(() => ({ msg: document.getElementById("upMsg").textContent, commits: [...document.querySelectorAll("#upCommits li")].map((x) => x.textContent), go: document.getElementById("upGo").disabled }));

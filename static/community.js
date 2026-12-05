@@ -322,6 +322,38 @@
           const j = await api("/api/community/leave", { password: $("cmLeavePass").value }); if (!j.ok) return say(j.error, true);
           S.joined = false; S.me = null; S.msgs.clear(); S.friends = []; say("you left the community"); render(); }, "")]));
     }
+    // 3.185.0 (Tim: "can we add tester as a category of user in the db … other testers can be assigned when requested by them"):
+    // testers get every new version first and say whether it works (🧪 in the status bar); everyone else gets a version once
+    // a tester said ✓ (the "stable" branch)
+    if (S.joined && confirmed()) {
+      pad.append(el("div", { class: "cmsec", text: "🧪 Testing" }));
+      if (S.tester) pad.append(el("div", { id: "cmTesterOn", class: "hint", text: "You are a tester: your updates bring every new version first. Say whether it works with 🧪 in the status bar - one tester's ✓ releases it to everyone." }));
+      else if (S.testerAsked) pad.append(el("div", { id: "cmTesterAsked", class: "hint", text: "You asked to be a tester - an admin will answer." }));
+      else pad.append(el("div", { class: "hint", text: "Testers get every new version first and tell us if it works. Everyone else gets a version once a tester has checked it." }),
+        el("div", { class: "rowbtns", style: "margin-top:6px" }, [btn("🧪 Ask to be a tester", "An admin will answer", async () => {
+          const j = await call("tester_request"); if (!j.ok) return say(j.error, true);
+          S.tester = !!j.tester; S.testerAsked = !!j.asked; say(j.tester ? "you are a tester" : "asked - an admin will answer"); more(); }, "")]));
+    }
+    if (S.joined && S.admin) {           // 3.185.0: the admins - who asked, the testers, the recent versions (promote / hold)
+      const tb = el("div", { id: "cmTesters" }, [el("div", { class: "hint", text: "loading…" })]);
+      pad.append(el("div", { class: "cmsec", text: "Testers and releases (admin)" }), tb);
+      const paintTesters = () => call("admin_testers").then((j) => {
+        tb.textContent = ""; if (!j || !j.ok) { tb.appendChild(el("div", { class: "hint", text: (j && j.error) || "the server does not know testers yet - put its 3.185.0 files on the website" })); return; }
+        const set = async (handle, on) => { const x = await call("admin_tester", { handle, tester: on }); say(x.ok ? (on ? "@" + handle + " is a tester" : "@" + handle + " is not a tester") : x.error, !x.ok); paintTesters(); };
+        const rel = async (version, state) => { const x = await call("admin_release", { version, state }); say(x.ok ? version + ": " + state + (x.verified ? " - verified now: " + x.verified.version : "") : x.error, !x.ok); paintTesters(); };
+        tb.appendChild(el("div", { class: "hint", "data-verified": j.verified ? j.verified.version : "", text: j.verified ? "Everyone gets: " + j.verified.version + " (the newest verified)" : "Nothing verified yet - everyone stays on what they have" }));
+        for (const a of j.asked || []) tb.appendChild(el("div", { class: "cmm", "data-asked": a.handle }, [el("span", { "data-noi18n": true, text: "@" + a.handle + " (" + a.display + ") asks to be a tester " }),
+          el("span", { class: "rowbtns", style: "gap:4px" }, [btn("Make a tester", "They get every new version first", () => set(a.handle, true), ""), btn("No", "Their request goes away", () => set(a.handle, false))])]));
+        tb.appendChild(el("div", { class: "hint", text: "Testers: " + ((j.testers || []).map((t) => "@" + t.handle).concat((j.admins || []).map((h) => "@" + h + " (admin)")).join(", ") || "none") }));
+        for (const t of j.testers || []) tb.appendChild(el("div", { class: "rowbtns", style: "gap:4px", "data-tester": t.handle }, [el("span", { "data-noi18n": true, text: "@" + t.handle }), btn("Remove", "Not a tester any more", () => set(t.handle, false))]));
+        for (const r of j.releases || []) tb.appendChild(el("div", { class: "cmm", "data-release": r.version }, [
+          el("div", { "data-noi18n": true, text: r.version + "  ✓ " + r.ok + "  ✗ " + r.broken + (r.state ? "  · " + r.state : "") + (r.verified ? "  · verified" : "") }),
+          ...(r.notes || []).filter((n) => n.note).slice(0, 3).map((n) => el("div", { class: "hint", "data-noi18n": true, text: (n.ok ? "✓ " : "✗ ") + "@" + n.handle + ": " + n.note })),
+          el("div", { class: "rowbtns", style: "gap:4px;margin-top:4px" }, [btn("Release now", "Everyone gets it (an urgent fix) - without a tester's ✓", () => rel(r.version, "promote")),
+            btn("Hold back", "Nobody else gets it - stable goes back to the newest verified one", () => rel(r.version, "hold")), r.state ? btn("Leave to the testers", "Undo Release now / Hold back", () => rel(r.version, "clear")) : null])]));
+      });
+      paintTesters();
+    }
     if (S.joined && S.admin) {           // the admins: what people reported - delete the message, ban the writer
       const box = el("div", { id: "cmReports" }, [el("div", { class: "hint", text: "loading…" })]);
       pad.append(el("div", { class: "cmsec", text: "Reports (admin)" }), box);
@@ -373,7 +405,7 @@
     const info = await call("info"); S.rules = info && info.ok ? info.rules || "" : "";
     if (S.joined) {
       const me = await call("me");
-      if (me.ok) { S.me = me.user; S.admin = !!me.admin; S.profile = me.profile || { verified: true }; } else S.joined = false;
+      if (me.ok) { S.me = me.user; S.admin = !!me.admin; S.tester = !!me.tester; S.testerAsked = !!me.tester_asked; S.profile = me.profile || { verified: true }; } else S.joined = false;   // 3.185.0: tester
     }
     if (S.joined && confirmed()) { await loadFriends(); const h = await call("history", { room: "help", limit: 80 }); if (h.ok) for (const m of h.messages || []) { S.msgs.set(m.id, m); S.since = Math.max(S.since, m.id); } }
     if (fresh) S.view = "help";

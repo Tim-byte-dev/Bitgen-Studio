@@ -42,13 +42,17 @@
   function paintInfo() {
     var i = S.info; if (!i || !$("upInfo")) return;
     $("upInfo").innerHTML = "<b>bitGen Studio " + esc(i.version) + "</b> · " + (i.mode === "git" ? "a git clone" : "installed from a zip")
-      + " of <b>" + esc(i.repo) + "</b> (" + esc(i.branch) + ")" + (i.mode === "git" && !i.git ? ' · <span class="new">git is not installed - the update needs it</span>' : "");
+      + " of <b>" + esc(i.repo) + "</b> (" + esc(i.branch) + ")" + (i.mode === "git" && !i.git ? ' · <span class="new">git is not installed - the update needs it</span>' : "")
+      // 3.185.0: the channel - a tester gets every new version (main), everyone else the ones a tester verified (stable)
+      + (i.channel === "testing" ? ' · <span title="You are a bitGen Community tester: you get every new version first - say if it works with 🧪 in the status bar">🧪 testing: every new version</span>'
+        : i.channel === "verified" ? ' · <span title="New versions reach you once a tester has checked them">✓ verified versions only</span>' : "");
   }
   function check() {
     $("upMsg").textContent = "Asking GitHub…"; $("upCheck").disabled = true;
     return post("/api/update/check").then(function (c) {
       S.chk = c; $("upCheck").disabled = false;
       var m = c.error && !c.latest ? "✗ " + c.error
+        : c.back ? '<span class="new">↩ ' + esc(c.note || "go back to the verified version") + "</span>"            // 3.185.0
         : c.newer ? '<span class="new">⬆ ' + esc(c.latest || "a newer version") + " is on GitHub</span> (you have " + esc(c.current) + (c.more ? ", new commits waiting" : c.behind ? ", " + c.behind + " new commit(s)" : "") + ")"
         : "✓ You have the newest version (" + esc(c.current) + ")";
       $("upMsg").innerHTML = m;

@@ -104,8 +104,10 @@ else and opens the setup window. Run the same file any time later to open the st
 3. **Get bitGen Studio** - open a terminal in the folder you want it in (a big, fast drive is best: ComfyUI and the
    models need about 100 GB) and run:
    ```
-   git clone https://github.com/Tim-byte-dev/Bitgen-Studio
+   git clone -b stable https://github.com/Tim-byte-dev/Bitgen-Studio
    ```
+   `stable` holds the versions a tester has checked; every new version lands on `main` first, for the testers
+   (💬 Community ▸ ⋯ ▸ 🧪 Testing).
 4. **Run `start.bat`** in the new `Bitgen-Studio` folder. Start installs bitGen Studio if it is not installed yet and
    runs it if it is - so from now on, `start.bat` is also how you open the studio. The first time it:
    - checks for **Python** (3.10 or newer). If it is not found, start says so: install it from

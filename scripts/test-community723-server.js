@@ -50,7 +50,7 @@ async function start(env) {
   await start({});
   const boss = await join("boss"), ann = await join("ann");
   let r = await call("info");
-  check("info: 2.723.0 or newer", /^2\.(72[3-9]|7[3-9]\d)\./.test(r.j.version), r.j);
+  check("info: 2.723.0 or newer", /^(2\.(72[3-9]|7[3-9]\d)|[3-9]\.\d+)\./.test(r.j.version), r.j);
   r = await call("forum_new", { category: "help", title: "Ann asks", body: "a question" }, ann);
   const tAnn = r.j.topic_id;
   check("(Ann posts a discussion)", ok(r), r.j);
@@ -90,7 +90,7 @@ async function start(env) {
   r = await call("admin_user", { handle: "ann" }, boss);
   check("…admin_user: suspended_until null once it has ended; the schema 5 database opened fine (the column kept)", ok(r) && r.j.user.suspended_until === null, r.j);
   const meta = spawnSync("php", ["-r", `$p = new PDO('sqlite:${DB}'); echo $p->query("SELECT v FROM bgc_meta WHERE k = 'schema'")->fetchColumn();`]);
-  check("…and marked schema 6 again", String(meta.stdout).trim() === "6", String(meta.stdout));
+  check("…and marked schema 6 again (3.185.0: 7 - the testers' columns + tables on top)", /^[67]$/.test(String(meta.stdout).trim()), String(meta.stdout));
   check("API.md: admin_suspend", /admin_suspend/.test(fs.readFileSync(path.join(DIR, "API.md"), "utf8")));
   php.kill();
   fs.rmSync(TMP, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 // bitGen Studio — routes/updater.js (2.540.5): ⟳ Update from GitHub (Settings ▸ General ▸ Updates).
 // Mounted by routes/index.js (never server.js); the work is lib/updater.js.
-//   GET  /api/update/info            {version, mode: git | zip, repo, branch}
+//   GET  /api/update/info            {version, mode: git | zip, repo, branch, channel: testing | verified | fixed}
 //   POST /api/update/check           {current, latest, newer, behind, ahead, commits[], error}
 //   POST /api/update/start           -> {ok} | 409 {error}   (one at a time)
 //   GET  /api/update/job?from=N      {job: {state, from, to, restart, error}, lines[], next}
@@ -17,7 +17,8 @@ const U = require("../lib/updater");
 const core = require("../lib/core");
 
 function mount(app) {
-  app.get("/api/update/info", (_req, res) => res.json(U.info()));
+  // 3.185.0: the channel needs the Community's answer (a tester follows main) - asked first, 3 s at most
+  app.get("/api/update/info", async (_req, res) => { try { await require("../lib/adminGate").testerNow(3000); } catch (e) { /* as kept */ } res.json(U.info()); });
   app.post("/api/update/check", async (_req, res) => {
     try { res.json(await U.check()); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
   });

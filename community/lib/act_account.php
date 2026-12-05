@@ -129,7 +129,8 @@ function act_logout(array $b, array $me): array
 
 function act_me(array $b, array $me): array
 {
-    return ['user' => user_out($me), 'admin' => is_admin($me), 'profile' => profile_out($me)];
+    // 3.185.0: a tester gets new versions first and says if they work (admins are testers); asked = waiting for an admin
+    return ['user' => user_out($me), 'admin' => is_admin($me), 'tester' => is_tester($me), 'tester_asked' => !is_tester($me) && ($me['tester_asked'] ?? null) !== null, 'profile' => profile_out($me)];
 }
 
 /** the user goes with their tokens, friendships, requests and blocks; what they wrote stays, from "(left)" */
