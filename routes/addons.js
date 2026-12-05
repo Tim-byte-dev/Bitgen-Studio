@@ -9,7 +9,9 @@
 const A = require("../lib/addons");
 
 function mount(app) {
-  app.get("/api/addons", (_req, res) => {
+  app.get("/api/addons", async (_req, res) => {
+    // 3.184.0: a Community admin sees the uncensored LLMs (lib/adminGate.js) - asked first, at most 4 s
+    try { await Promise.race([require("../lib/adminGate").refresh(), new Promise((r) => setTimeout(r, 4000))]); } catch (e) { /* hidden */ }
     const j = A.job();
     res.json({ addons: A.list(), job: j ? { id: j.id, action: j.action, state: j.state, error: j.error, lines: j.lines.length } : null });
   });

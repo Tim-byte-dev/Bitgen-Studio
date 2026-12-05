@@ -34,7 +34,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bg-llmaddon586-"));
     const pl = L.inDir(by("llm_gemma4_12b_qat"), dir);
     check("the file lands in the LLM folder itself, wherever Settings ▸ LLM points", SM.destPath(pl.entry, pl.paths) === path.join(dir, "gemma-4-12B-it-qat-UD-Q4_K_XL.gguf"));
     let st = L.status(dir);
-    check("status: none there yet - not installed, a dropdown (select), fourteen items with sizes (3.181.0: + three Qwen4; 3.183.0: + two uncensored)", !st.installed && st.select && st.items.length === 14 && st.items.every((i) => !i.present && i.size), st.items.slice(0, 2));
+    check("status: none there yet - not installed, a dropdown (select), twelve items with sizes (3.181.0: + three Qwen4; 3.184.0: the two uncensored only for a Community admin)", !st.installed && st.select && st.items.length === 12 && st.items.every((i) => !i.present && i.size), st.items.slice(0, 2));
     const got = [], lines = [];
     const r = await L.install((l) => lines.push(l), ["gemma4_12b"], { dir, download: async (m, p) => { got.push([m.file, SM.destPath(m, p)]); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(SM.destPath(m, p), "GGUF"); return { ok: true }; } });
     check("install: only the picked one, into the LLM folder; says to pick it in the LLM dropdown + the trainer's base + llama.cpp for Gemma 4",

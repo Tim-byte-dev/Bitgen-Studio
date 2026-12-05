@@ -11443,7 +11443,7 @@ one in use). The pick is kept and every next reply uses it:
 
 ### Qwen4 35B-A3B Uncensored (3.183.0)
 
-**Settings ▸ Add-ons ▸ LLM** also has OpenUncensored's **Qwen4 35B-A3B Uncensored** - the same Qwen4 with its refusals removed
+**Settings ▸ Add-ons ▸ LLM** also has - **for a bitGen Community admin only** (3.184.0, below) - OpenUncensored's **Qwen4 35B-A3B Uncensored** - the same Qwen4 with its refusals removed
 (abliterated, Apache 2.0): it writes whatever the story needs without lecturing. Abliterated models are usually a little less sharp
 than the original - compare them in 🔁 Compare LLMs.
 
@@ -11455,6 +11455,15 @@ than the original - compare them in 🔁 Compare LLMs.
 Each is ONE file with its n-gram table inside (kept in system RAM, like unsloth's) plus its own MTP head
 (`mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf`) - Settings ▸ LLM ▸ MTP uses it. The repo holds only GGUF files (no code). Needs a recent
 llama.cpp.
+
+### Uncensored LLMs: Community admins only (3.184.0)
+
+The uncensored downloads in **Settings ▸ Add-ons ▸ LLM** (Qwen4 35B-A3B Uncensored) are hidden - and their download refused - unless
+this PC is signed in to the **bitGen Community as an admin** (the Community's own account check, asked again every 10 minutes
+and whenever you sign in as someone else). Everyone else never sees them.
+
+A model you put in your LLM folder yourself is still yours to use: it shows in the LLM dropdown like any other (its MTP head too
+when it sits beside it).
 
 ### 🧊 Live drags; move an extruded edge / vertex any way - Blender-style (3.144.0)
 
