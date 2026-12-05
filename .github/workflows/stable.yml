@@ -28,28 +28,3 @@ jobs:
           fetch-depth: 0
       - name: move stable onto the newest verified version
         run: bash misc/stable-branch.sh
-
-  # 3.186.0 (Tim: "can you bring the folders into the website automatically?"): the verified version's community/ goes onto
-  # tigerart.com.au by itself (misc/community-deploy.sh - nothing happens while the website already has it, or while the
-  # FTP login is not in the repo's secrets: Settings ▸ Secrets and variables ▸ Actions ▸ BGC_FTP_HOST / BGC_FTP_USER /
-  # BGC_FTP_PASS, and optionally the variables BGC_FTP_DIR, BGC_SITE, BGC_FTP_INSECURE)
-  website:
-    needs: move
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-      - name: community/ of the verified version -> the website
-        env:
-          FTP_HOST: ${{ secrets.BGC_FTP_HOST }}
-          FTP_USER: ${{ secrets.BGC_FTP_USER }}
-          FTP_PASS: ${{ secrets.BGC_FTP_PASS }}
-          FTP_DIR: ${{ vars.BGC_FTP_DIR }}
-          SITE: ${{ vars.BGC_SITE }}
-          FTP_INSECURE: ${{ vars.BGC_FTP_INSECURE }}
-        run: |
-          if [ -z "$FTP_HOST" ]; then echo "no BGC_FTP_HOST secret - the website is not updated by this job"; exit 0; fi
-          git fetch --quiet origin stable || { echo "no stable branch yet - nothing to upload"; exit 0; }
-          sudo apt-get install -y -qq lftp > /dev/null
-          REF=origin/stable bash misc/community-deploy.sh

@@ -11333,25 +11333,14 @@ New versions reach **testers** first; everyone else gets a version only once a t
   that branch (a developer's).
 - The Community server needs its 3.185.0 files (`community/`) on the website; its database adds the tester columns by itself.
 
-### 🧪 Make someone a tester from their name; the Community server uploads itself (3.186.0)
+### 🧪 Make someone a tester from their name (3.186.0)
 
 - **🧪 Tester next to a person.** A Community admin sees **🧪 Tester** after every person in 👥 Friends - Find, your friends,
   friend requests (a name clicked in the Help room opens Find). One click makes them a tester (they do not have to ask);
   it then says **🧪 Tester ✓**, and a click takes it away. Another admin shows **🧪 admin** - admins are testers already.
-- **The website updates itself.** The `community/` folder (api.php, relay.php, lib/) no longer has to be uploaded by hand.
-  After `stable` moves to a newly verified version, a GitHub job uploads that version's `community/` to the website over
-  FTPS and checks that `api.php?a=info` answers. It uploads new and changed files only, deletes nothing, and never touches
-  `config.php` (the database password), the database, `notes/` or the `.md` files. When the website already has that
-  folder, nothing is uploaded.
-- **Turning it on (once):** GitHub ▸ the repository ▸ Settings ▸ Secrets and variables ▸ Actions ▸ *New repository secret*:
-  `BGC_FTP_HOST` (e.g. `tigerart.com.au`), `BGC_FTP_USER`, `BGC_FTP_PASS` - Plesk ▸ Websites & Domains ▸ FTP Access gives
-  the user. Optional *variables*: `BGC_FTP_DIR` (default `httpdocs/bitgen-community`; cPanel: `public_html/bitgen-community`),
-  `BGC_SITE` (the api.php address to check), `BGC_FTP_INSECURE` = `1` when the FTP server only has a self-signed
-  certificate. Without the secrets the job does nothing and says so.
-- **A test website:** the same with `BGC_TEST_FTP_HOST` / `_USER` / `_PASS` (and `BGC_TEST_FTP_DIR`, `BGC_TEST_SITE`,
-  default `https://tigerart.shop/bitgen-community/api.php`): `main`'s `community/` goes there whenever a push changes it -
-  the testers' server. **Actions ▸ community ▸ Run workflow** uploads by hand: test or live, any branch / tag / commit,
-  *force* to upload even when nothing changed.
+- **The Community server on tigerart.com.au** is updated by the website's own admin page: **/b_admin/ ▸ Update** (it also
+  runs when the page opens) fetches `community/` from GitHub and puts it in `bitgen-community/`, never touching
+  `config.php`. (3.186.0 briefly added an FTP upload job for this; 3.186.1 took it out again - the admin page already does it.)
 
 ### Removed: Viggle and YuE2's own program (3.186.0)
 
