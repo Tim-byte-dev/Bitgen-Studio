@@ -215,6 +215,7 @@ function mount(app) {
   require("./singVoice").mount(app);    // 2.965.0: 🎤 Sing it in my voice - the Synth tab's singing voice conversion + ✂ separation
   require("./screenCap").mount(app);    // 2.367.0: the left dock's 📷 screenshot / ⏺ screen recording -> the gallery
   require("./voRec").mount(app);        // 3.27.0: 🎙 voice-over takes recorded onto the timeline (lib/voRec.js; the chunks are screenCap's)
+  require("./testerChecks").mount(app); // 3.191.0: 🧪 the testers' checklist - each release's items, ✓ / ✗, logs/tester-log.txt (lib/testerChecks.js)
   require("./stickers").mount(app);     // 3.29.0: 😀 stickers, emoji and GIF overlays - <projects>/Stickers, onto the timeline (lib/stickers.js)
   require("./binTools").mount(app);     // 3.30.0: RIFE + C2PA Tool - the ready-made command-line tools (lib/binTools.js)
   require("./dub").mount(app);          // 3.31.0: 🌐 AI dubbing of a clip (lib/dub.js)

@@ -15025,6 +15025,8 @@ node scripts/test-3189.js > /tmp/t3189.log 2>&1 && ok "3.189.0 units: lib/plateF
 python3 scripts/test-plate3190.py > /tmp/t3190py.log 2>&1 && ok "3.190.0 units: 🎨 Repaint (Tim's Ripple workflow per chunk, chained, the frame / the cut-out) + 🌊 Fluid FX (the exact control video, the IC-LoRA graph) with a fake ComfyUI" || { bad "3.190.0 plate units"; grep -a "^FAIL" -A1 /tmp/t3190py.log | head -8; }
 node scripts/test-3190.js > /tmp/t3190.log 2>&1 && ok "3.190.0 units: cleanCarry / cleanFluid, the Repaint + Fluid FX LoRA add-ons, lib/plateJobs, the timeline's pure halves, the menu" || { bad "3.190.0 units"; grep -a "^FAIL" -A1 /tmp/t3190.log | head -8; }
 H3_URL=http://127.0.0.1:8311/ node scripts/test-ui3190-ui.js > /tmp/ui3190.log 2>&1 && ok "3.190.0 browser test: 🧽 AI plate's row, 🎨 Repaint in a clip's Properties, 🌊 Fluid FX from the right-click menu, the endpoints' refusals" || { bad "3.190.0 browser test"; grep -a "^FAIL" -A1 /tmp/ui3190.log | head -8; }
+node scripts/test-3191.js > /tmp/t3191.log 2>&1 && ok "3.191.0 units: the testers' checklist (each release's items, ✓ / ✗ with the problem / ↺, open stays open, the log file)" || { bad "3.191.0 units"; grep -a "^FAIL" -A1 /tmp/t3191.log | head -8; }
+H3_URL=http://127.0.0.1:8311/ node scripts/test-ui3191-ui.js > /tmp/ui3191.log 2>&1 && ok "3.191.0 browser test: 🧪 the tester box's checklist - ✓, ✗'s flyout, ↺, open only, the log" || { bad "3.191.0 browser test"; grep -a "^FAIL" -A1 /tmp/ui3191.log | head -8; }
 
 say "======================="
 say "RESULT: $PASS passed, $FAIL failed"

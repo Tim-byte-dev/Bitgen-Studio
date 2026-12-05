@@ -57,7 +57,7 @@ const post = async (u, b, tok) => { const r = await fetch(u, { method: "POST", h
     check("(the admin makes Ann a tester)", j.ok && j.tester === true, j);
     await p.evaluate(() => Promise.all([H3Community.refresh(), H3TesterBar.refresh()])); await p.waitForSelector("#tTest", { timeout: 15000 });
     const t0 = await p.evaluate(() => ({ txt: document.getElementById("tTest").textContent, ask: document.getElementById("tTest").classList.contains("ask"), prev: document.getElementById("tTest").previousElementSibling.id }));
-    check("a tester: 🧪 <version>? after 💬 Community, lit (not answered yet)", t0.txt === "🧪 " + ver + "?" && t0.ask && t0.prev === "tCm", t0);
+    check("a tester: 🧪 <version>? after 💬 Community, lit (not answered yet)", t0.txt.replace(/ · \d+ open$/, "") === "🧪 " + ver + "?" && t0.ask && t0.prev === "tCm", t0);
     const info1 = await (await fetch(URL0 + "api/update/info")).json();
     check("…the updater follows main now (every new version)", info1.channel === "testing" && info1.branch === "main", info1);
     await p.click("#tTest"); await p.waitForSelector("#tbBox");
@@ -66,11 +66,11 @@ const post = async (u, b, tok) => { const r = await fetch(u, { method: "POST", h
     await p.fill("#tbNote", "rendered a clip, the Sketcher opens"); await p.click("#tbWorks");
     await p.waitForFunction(() => /goes to everyone/.test((document.getElementById("tbMsg") || {}).textContent || ""), null, { timeout: 10000 });
     const v1 = await (await fetch(A("verified"))).json();
-    check("✓ Works: 'goes to everyone'; the server's verified (GET) = this version; the button shows 🧪 ✓", v1.verified && v1.verified.version === ver && (await p.textContent("#tTest")) === "🧪 ✓", v1);
+    check("✓ Works: 'goes to everyone'; the server's verified (GET) = this version; the button shows 🧪 ✓", v1.verified && v1.verified.version === ver && (await p.textContent("#tTest")).replace(/ · \d+ open$/, "") === "🧪 ✓", v1);
     await p.fill("#tbNote", "the clip has no sound"); await p.click("#tbBroken");   // the box stays open after a verdict
     await p.waitForFunction(() => /held back/.test((document.getElementById("tbMsg") || {}).textContent || ""), null, { timeout: 10000 });
     const v2 = await (await fetch(A("verified"))).json();
-    check("✗ Broken (changed her mind): 'held back'; nothing verified any more; 🧪 ✗", v2.verified === null && (await p.textContent("#tTest")) === "🧪 ✗", v2);
+    check("✗ Broken (changed her mind): 'held back'; nothing verified any more; 🧪 ✗", v2.verified === null && (await p.textContent("#tTest")).replace(/ · \d+ open$/, "") === "🧪 ✗", v2);
     await p.keyboard.press("Escape");
     // the admin's own panel
     await post(URL0 + "api/community/signout", {});

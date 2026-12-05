@@ -11439,6 +11439,21 @@ New versions reach **testers** first; everyone else gets a version only once a t
   that branch (a developer's).
 - The Community server needs its 3.185.0 files (`community/`) on the website; its database adds the tester columns by itself.
 
+### 🧪 The testers' checklist: what each release added (3.191.0)
+
+The 🧪 box (a tester's status-bar button) now lists **what's new to try**, release by release (this version first). Each
+item says what to try and where to find it.
+
+- **✓** - it works. It is written into the log as working.
+- **✗** - it does not work: a box opens under the item - say what is wrong (what you did, what happened) and press **Save ✗**.
+  It needs a few words. The problem shows under the item and goes into the log.
+- **↺** - open it again. An item you do not answer **stays open**; the 🧪 button counts them (**🧪 ✓ · 5 open**).
+- **open only** hides the ones you answered.
+- **📄 Log file** opens the log - a summary of every item (✓ works, ✗ broken with the problem, · open) on top, then each
+  answer with its time. **⤓ Download** saves it as `tester-log.txt` to upload. It is kept in the app's `logs` folder
+  (`logs/tester-log.txt`; the answers in `logs/tester-checks.json`).
+- The ✓ Works / ✗ Broken for the whole version (the release to everyone) stays below the list, as before.
+
 ### 🧪 Make someone a tester from their name (3.186.0)
 
 - **🧪 Tester next to a person.** A Community admin sees **🧪 Tester** after every person in 👥 Friends - Find, your friends,
