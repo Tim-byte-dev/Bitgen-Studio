@@ -672,6 +672,7 @@
     ab("◜ Fillet", HINT.sx_fillet, () => run("sx_fillet")); ab("◺ Chamfer", HINT.sx_chamfer, () => run("sx_chamfer")); ab("▢ Shell", HINT.sx_shell, () => run("sx_shell"));
     if (root.PPFeat) root.PPFeat.panel(bb, so);                         // 3.175.0: ⊞ Pattern / ⇋ Mirror (ppfeat.js)
     if (root.PPSurf) root.PPSurf.panel(bb, so);                         // 3.176.0: ✏ Draw on it (ppsurf.js)
+    if (root.PPDrawing) ab("📐 Drawing", "A drawing of the solid as an .svg - front / top / right + iso on an A3 sheet, its sizes and ⌀ dimensioned, hidden lines dashed (3.207.0)", () => root.PPDrawing.save([so]));
     ab("⤓ STEP", "Save the solid as a STEP file (CAD programs - exact curves, millimetres)", () => stepOut(so));
     ab("⧉ Plain", "Keep its faces but drop its features (no longer a solid - Push/Pull them like any faces)", () => now(so.id, (x, M) => { M.solids = M.solids.filter((q) => q.id !== x.id); const g = M.g.find((q) => q.id === x.gid); if (g) { delete g.solid; delete g.crease; } if (root.PPSolFace && root.PPSolFace.tidy) root.PPSolFace.tidy(M, x.gid); }, "solid plain"));   // 3.200.0: its triangles merged into real faces (a cube = 6 squares)
     b.appendChild(bb);

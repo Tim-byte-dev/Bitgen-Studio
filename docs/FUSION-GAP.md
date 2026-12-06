@@ -120,8 +120,10 @@ surface?" - and emboss that follows the surface, "a golf ball and the extruded t
 7. ❌ **Components and assemblies**: a browser tree (components, bodies, sketches, planes), solids as components, ground one,
    move / rotate them.
 8. ❌ **Joints and motion**: rigid, revolute, slider, cylindrical, ball - limits, drive a joint, animate it; interference check.
-9. ❌ **2D drawings**: projected views (front / top / side / iso) with hidden lines, a section view, dimensions, a title block -
-   PDF / DXF (on the 📄 Plans sheets).
+9. 🟡 **2D drawings**: projected views (front / top / side / iso) with hidden lines, a section view, dimensions, a title block -
+   PDF / DXF (on the 📄 Plans sheets). **3.207.0 (first step): 📐 Drawing - an A3 .svg, third-angle front / top / right + iso,
+   hidden lines dashed, overall sizes + ⌀ dimensioned, a title strip (ppdrawing.js).** Still open: a section view, more
+   dimensions (hole positions), PDF / DXF, on the 📄 Plans sheets.
 10. ❌ **The parameters table**: named parameters with formulas (the engine reads them), a feature's value typed as one.
 
 **Round I-C - materials, sheet metal, surfaces**

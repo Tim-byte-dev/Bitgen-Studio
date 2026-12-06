@@ -11513,6 +11513,17 @@ While it waits for that second click the status line says what to click; **Esc**
 the profile in the panels keeps it). A shape that does not lie on a solid (on the ground, on a plane in the air) gets
 **⬆ Extrude / ⧖ Loft to… / ➰ Sweep along…** instead. A right DRAG still pans the view - only a right-click opens the menu.
 
+### 📐 A drawing of a solid - four views, dimensioned (3.207.0)
+
+**📐 Drawing** in a solid's panel saves a drawing of it as an **.svg** (an A3 sheet in millimetres - open it in a browser, print
+it, or bring it into a drawing program): the **front**, **top** and **right** views in third-angle projection (the top view
+above the front, the side view to its right) at one usual scale picked to fit (1:1, 1:2, 1:5 … 2:1), and an **isometric** view.
+The lines are the solid's sharp edges plus the outline of its round faces from each side; what the solid hides from that side
+is drawn **dashed**. Each view gets its overall width and height dimensioned, and every round edge seen as a circle gets its
+**⌀** ("4× ⌀ 10" when it is there more than once). A title strip says the name, the scale, the units and the date.
+
+**⤓ Export ▾ ▸ To this computer ▸ .svg drawing** does the same for the whole model as it is drawn.
+
 ### Qwen4 35B-A3B with MTP in the LLM folder (3.181.0)
 
 **Settings ▸ Add-ons ▸ LLM** has three Qwen4 35B-A3B downloads (unsloth's GGUFs - a mixture-of-experts model, 3B active, so it

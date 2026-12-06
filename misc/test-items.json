@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.207.0": [
+      {
+        "id": "drawing-solid",
+        "text": "Sketcher: pick a solid (a box with a hole is best), its panel ▸ 📐 Drawing - an .svg downloads: open it in a browser - front / top / right + iso on an A3 sheet, sizes in mm, ⌀ on the hole, hidden edges dashed",
+        "where": "📏 Sketcher, a solid's panel"
+      },
+      {
+        "id": "drawing-export",
+        "text": "Sketcher: ⤓ Export ▾ ▸ .svg drawing (4 views, dimensioned - A3) - the whole model drawn the same way; print it at 100 % and the 1:1 views measure true",
+        "where": "📏 Sketcher ▸ ⤓ Export"
+      }
+    ],
     "3.206.0": [
       {
         "id": "facemenu-remove",

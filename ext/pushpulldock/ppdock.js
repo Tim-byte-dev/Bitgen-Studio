@@ -220,6 +220,7 @@
       { label: ".obj (+ .mtl)", run: () => guard("Export", () => { need(); const o = O().obj(meshes(), "pp_" + nameNow()); download("pp_" + nameNow() + ".obj", o.obj, "text/plain"); download("pp_" + nameNow().replace(/[^\w-]+/g, "_") + ".mtl", o.mtl, "text/plain"); }) },
       { label: ".stl (millimetres - 3D printing)", run: () => guard("Export", () => { need(); download("pp_" + nameNow() + ".stl", O().stl(meshes(), nameNow()), "model/stl"); }) },
       { label: ".3mf (millimetres, colours - 3D printing)", run: () => guard("Export", () => { need(); download("pp_" + nameNow() + ".3mf", O().threemf(meshes(), nameNow()), "model/3mf"); }) },   // 3.204.0
+      { label: ".svg drawing (4 views, dimensioned - A3)", run: () => guard("Export", () => { need(); if (!root.PPDrawing) throw new Error("the drawing (ppdrawing.js) did not load"); root.PPDrawing.saveWorld(meshes(), nameNow()); }) },   // 3.207.0
     ]);
   }
   function importMenu(at) {
