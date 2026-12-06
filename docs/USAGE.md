@@ -11490,6 +11490,12 @@ The 🔍 Inspect box (a solid's panel) now ends with a **🖨 Print** check for 
   needs supports.
 - **Best side down:** of its six sides, the one to lay it on for the least overhang (then the biggest footprint).
 
+### ⤓ .3mf export for 3D printing (3.204.0)
+
+**⤓ Export ▾ ▸ To this computer ▸ .3mf (millimetres, colours - 3D printing)** saves the model as a .3mf - the file slicers
+prefer: in millimetres, as ONE closed body (the corners joined, so the slicer needs no repair) and with each face's colour
+(for multi-colour printers). Hidden things are left out, as with .stl.
+
 ### Qwen4 35B-A3B with MTP in the LLM folder (3.181.0)
 
 **Settings ▸ Add-ons ▸ LLM** has three Qwen4 35B-A3B downloads (unsloth's GGUFs - a mixture-of-experts model, 3B active, so it

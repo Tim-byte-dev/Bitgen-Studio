@@ -113,7 +113,7 @@
       { label: "⤒ From this computer… (.pp3d · .glb · .gltf · .obj)", run: fromComputer },
       { label: "🏠 A house from the House builder…", run: () => houseMenu(at) },
       { head: "Out" },
-      { label: "⤓ Export… (.glb · .obj · .stl)", run: () => h.exportMenu(at) },
+      { label: "⤓ Export… (.glb · .obj · .stl · .3mf)", run: () => h.exportMenu(at) },
       { label: "🖼 → the image editor (a picture of the view)", run: g("→ Image editor", () => h.toEditor(true)) },   // 2.989.0: transparent
       { label: "🎞 → the timeline (a 3D layer)", run: g("→ Timeline", h.toTimeline) },
       { label: "➜ Send to… (image editor · timeline · Blender · Unreal)", run: () => h.sendMenu(at) },

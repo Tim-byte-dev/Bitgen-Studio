@@ -109,7 +109,53 @@
     });
     return out;
   }
-  const api = { meshes, glb, obj, stl, DEF };
+  /** 3.204.0: a zip of {name: Uint8Array | string} kept as they are (stored, no packing) - what a .3mf is */
+  let CRC = null;
+  function crc32(u) {
+    if (!CRC) { CRC = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; } }
+    let c = 0xffffffff; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0;
+  }
+  function zipStore(files) {
+    const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
+    for (const [name, data] of Object.entries(files)) {
+      const nb = enc.encode(name), d = typeof data === "string" ? enc.encode(data) : data, crc = crc32(d);
+      const h = new Uint8Array(30 + nb.length), dv = new DataView(h.buffer);
+      dv.setUint32(0, 0x04034b50, true); dv.setUint16(4, 20, true); dv.setUint16(8, 0, true); dv.setUint16(10, 0, true); dv.setUint16(12, 0x21, true);
+      dv.setUint32(14, crc, true); dv.setUint32(18, d.length, true); dv.setUint32(22, d.length, true); dv.setUint16(26, nb.length, true); h.set(nb, 30);
+      const c = new Uint8Array(46 + nb.length), cv = new DataView(c.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true); cv.setUint16(14, 0x21, true);
+      cv.setUint32(16, crc, true); cv.setUint32(20, d.length, true); cv.setUint32(24, d.length, true); cv.setUint16(28, nb.length, true); cv.setUint32(42, off, true); c.set(nb, 46);
+      parts.push(h, d); cen.push(c); off += h.length + d.length;
+    }
+    const csz = cen.reduce((a, c) => a + c.length, 0), e = new Uint8Array(22), ev = new DataView(e.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, cen.length, true); ev.setUint16(10, cen.length, true); ev.setUint32(12, csz, true); ev.setUint32(16, off, true);
+    const all = parts.concat(cen, [e]), out = new Uint8Array(all.reduce((a, x) => a + x.length, 0)); let p = 0; for (const x of all) { out.set(x, p); p += x.length; } return out;
+  }
+  /** 3.204.0 (claude/PROPOSAL-FORMA-IDEAS.md 4): the model as .3mf - ONE mesh in millimetres (the corners joined, so a slicer
+      gets a closed body), each triangle its colour (basematerials) -> Uint8Array (a zip) */
+  function threemf(list, name) {
+    const key = new Map(), V = [], T = [], cols = [];
+    const xml = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+    const hex = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || "")); return "#" + (m ? m[1].toUpperCase() : "BBBBBB") + "FF"; };
+    (list || []).forEach((g) => {
+      let ci = cols.indexOf(hex(g.color)); if (ci < 0) { cols.push(hex(g.color)); ci = cols.length - 1; }
+      const vid = (q) => { const x = +(g.pos[q] * 1000).toFixed(4), y = +(g.pos[q + 1] * 1000).toFixed(4), z = +(g.pos[q + 2] * 1000).toFixed(4), k = x + "," + y + "," + z; let i = key.get(k); if (i == null) { i = V.length; V.push([x, y, z]); key.set(k, i); } return i; };
+      for (let i = 0; i < g.idx.length; i += 3) { const a = vid(g.idx[i] * 3), b = vid(g.idx[i + 1] * 3), c = vid(g.idx[i + 2] * 3); if (a !== b && b !== c && a !== c) T.push([a, b, c, ci]); }
+    });
+    const model = '<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">\n' +
+      ' <metadata name="Title">' + xml(name || "bitGen Studio") + '</metadata>\n <metadata name="Application">bitGen Studio Sketcher</metadata>\n <resources>\n' +
+      '  <basematerials id="1">\n' + cols.map((c, i) => '   <base name="colour ' + (i + 1) + '" displaycolor="' + c + '"/>').join("\n") + '\n  </basematerials>\n' +
+      '  <object id="2" type="model" pid="1" pindex="0" name="' + xml(name || "model") + '">\n   <mesh>\n    <vertices>\n' +
+      V.map((v) => '     <vertex x="' + v[0] + '" y="' + v[1] + '" z="' + v[2] + '"/>').join("\n") + '\n    </vertices>\n    <triangles>\n' +
+      T.map((t) => '     <triangle v1="' + t[0] + '" v2="' + t[1] + '" v3="' + t[2] + '"' + (t[3] ? ' pid="1" p1="' + t[3] + '"' : "") + '/>').join("\n") + '\n    </triangles>\n   </mesh>\n  </object>\n </resources>\n' +
+      ' <build>\n  <item objectid="2"/>\n </build>\n</model>\n';
+    return zipStore({
+      "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>\n',
+      "_rels/.rels": '<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>\n',
+      "3D/3dmodel.model": model,
+    });
+  }
+  const api = { meshes, glb, obj, stl, threemf, zipStore, crc32, DEF };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && typeof root === "object") root.PPOut = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -219,6 +219,7 @@
       { label: ".glb (with the lights)", run: () => guard("Export", () => { need(); return glbOut(meshes(), true).then((b) => download("pp_" + nameNow() + ".glb", b, "model/gltf-binary")); }) },
       { label: ".obj (+ .mtl)", run: () => guard("Export", () => { need(); const o = O().obj(meshes(), "pp_" + nameNow()); download("pp_" + nameNow() + ".obj", o.obj, "text/plain"); download("pp_" + nameNow().replace(/[^\w-]+/g, "_") + ".mtl", o.mtl, "text/plain"); }) },
       { label: ".stl (millimetres - 3D printing)", run: () => guard("Export", () => { need(); download("pp_" + nameNow() + ".stl", O().stl(meshes(), nameNow()), "model/stl"); }) },
+      { label: ".3mf (millimetres, colours - 3D printing)", run: () => guard("Export", () => { need(); download("pp_" + nameNow() + ".3mf", O().threemf(meshes(), nameNow()), "model/3mf"); }) },   // 3.204.0
     ]);
   }
   function importMenu(at) {
