@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.203.0": [
+      {
+        "id": "print-overhang",
+        "text": "Sketcher: a box with a wider box on top (a T / mushroom) - 🔍 Inspect says ⚠ overhang over 45° (needs supports) and Best side down: +Z (upside down)",
+        "where": "📏 Sketcher ▸ 🔍 Inspect"
+      },
+      {
+        "id": "print-walls",
+        "text": "A box shelled 0.5 mm - 🔍 Inspect ▸ 🖨 Print says ⚠ a wall 0.5 mm under the 0.8 mm minimum; set the minimum to 0.4 mm - ✓",
+        "where": "📏 Sketcher ▸ 🔍 Inspect"
+      }
+    ],
     "3.202.0": [
       {
         "id": "inspect-box",

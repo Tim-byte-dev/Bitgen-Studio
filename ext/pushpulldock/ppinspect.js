@@ -84,11 +84,37 @@
     if (someInside(A, B) || someInside(B, A)) return { kind: "overlap", gap: 0 };   // one wholly inside the other
     return { kind: "gap", gap: d };
   }
-  const pure = { stats, wall, nearest, inside, relation, MATS, d2tri };
+  /** 3.203.0 🖨 overhangs for printing with `down` as the build direction's opposite (unit, default -Z): the area of faces that
+      face down more than `deg` from straight up, leaving out the faces lying on the bed (the lowest level) -> {area, pct, total} */
+  function overhang(m, down = [0, 0, -1], deg = 45) {
+    const up = down.map((x) => -x), st = stats(m), sgn = st.outward ? 1 : -1, lim = Math.cos((90 + deg) * Math.PI / 180);   // facing more downward than (90 + deg)° from up
+    let lo = Infinity; for (let i = 0; i < m.V.length; i += 3) lo = Math.min(lo, m.V[i] * up[0] + m.V[i + 1] * up[1] + m.V[i + 2] * up[2]);
+    const tolZ = Math.max(1e-6, len(st.size) * 1e-6); let area = 0, total = 0;
+    for (let k = 0; k < nTris(m); k++) {
+      const [a, b, c] = tri(m, k), nr = cross(sub(b, a), sub(c, a)), L = len(nr); if (L < 1e-12) continue;
+      const A = L / 2, cz = dot(nr, up) * sgn / L; total += A;
+      const onBed = [a, b, c].every((q) => Math.abs(dot(q, up) - lo) <= tolZ);
+      if (cz < lim - 1e-9 && !onBed) area += A;
+    }
+    return { area, pct: total ? area / total * 100 : 0, total };
+  }
+  const SIDES = [["-Z", [0, 0, -1]], ["+Z", [0, 0, 1]], ["-X", [-1, 0, 0]], ["+X", [1, 0, 0]], ["-Y", [0, -1, 0]], ["+Y", [0, 1, 0]]];
+  /** the side to lay it on: of the six, the least overhang (then the biggest footprint on the bed) -> {side, down, area, all} */
+  function bestDown(m, deg = 45) {
+    const all = SIDES.map(([side, down]) => {
+      const o = overhang(m, down, deg), up = down.map((x) => -x); let lo = Infinity; for (let i = 0; i < m.V.length; i += 3) lo = Math.min(lo, m.V[i] * up[0] + m.V[i + 1] * up[1] + m.V[i + 2] * up[2]);
+      let foot = 0; for (let k = 0; k < nTris(m); k++) { const t = tri(m, k); if (t.every((q) => Math.abs(dot(q, up) - lo) <= 1e-6)) foot += len(cross(sub(t[1], t[0]), sub(t[2], t[0]))) / 2; }
+      return { side, down, area: o.area, foot };
+    });
+    const best = all.slice().sort((x, y) => (x.area - y.area) || (y.foot - x.foot))[0];
+    return Object.assign({ all }, best);
+  }
+  const pure = { stats, wall, nearest, inside, relation, MATS, d2tri, overhang, bestDown, SIDES };
   if (!root.document || !root.document.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
   /* ================================ the browser ================================ */
-  const ST = () => (root.H3PushPull ? root.H3PushPull.state : null), SO = () => root.PPSolid, KEY = "h3.ppinspect.mat";
+  const ST = () => (root.H3PushPull ? root.H3PushPull.state : null), SO = () => root.PPSolid, KEY = "h3.ppinspect.mat", KEYW = "h3.ppinspect.minwall";
+  const minWallNow = () => { try { const v = parseFloat(root.localStorage.getItem(KEYW)); return [0.4, 0.8, 1.2, 2].includes(v) ? v : 0.8; } catch (e) { return 0.8; } };
   const U = { open: new Set(), memo: new Map(), with: {} };
   const matNow = () => { try { const k = root.localStorage.getItem(KEY); return MATS.find((m) => m[0] === k) || MATS[0]; } catch (e) { return MATS[0]; } };
   /** a solid's mesh in the world, mm -> {V, T} | null (not read yet) */
@@ -124,6 +150,15 @@
     sel.onchange = () => { try { root.localStorage.setItem(KEY, sel.value); } catch (e) { /* fine */ } if (SO()) SO().paint(); }; ml.appendChild(sel);
     line("Centre of mass: " + f.centre.map((x) => (+x.toFixed(1))).join(", ") + " mm");
     line(f.wall ? "Thinnest wall: " + fmtL(f.wall.min) + " (typical " + fmtL(f.wall.typical) + ")" : "Thinnest wall: -");
+    // 3.203.0 🖨 print checks (as it stands: -Z down)
+    const mw = minWallNow(), U0 = U.memo.get(so.id), oh = U0 ? (U0.oh || (U0.oh = overhang(U0.m))) : null, bd = U0 ? (U0.bd || (U0.bd = bestDown(U0.m))) : null;
+    const pl = line("🖨 Print: "); pl.dataset.print = "1";
+    const thin = f.wall && f.wall.min < mw - 1e-9;
+    const pw = doc.createElement("span"); pw.textContent = (thin ? "⚠ a wall " + fmtL(f.wall.min) + " - under " : "✓ walls ≥ ") ; pl.appendChild(pw);
+    const ms = doc.createElement("select"); ms.dataset.ownkeys = "1"; ms.dataset.minWall = "1"; [0.4, 0.8, 1.2, 2].forEach((v) => { const o = doc.createElement("option"); o.value = String(v); o.textContent = v + " mm"; o.selected = v === mw; ms.appendChild(o); });
+    ms.onchange = () => { try { root.localStorage.setItem(KEYW, ms.value); } catch (e) { /* fine */ } if (SO()) SO().paint(); }; pl.appendChild(ms);
+    if (oh) { const ol = line(oh.area > 1e-6 ? "⚠ overhang over 45°: " + (+(oh.area / 100).toFixed(2)) + " cm² (" + (+oh.pct.toFixed(1)) + "% of it) - needs supports as it stands" : "✓ no overhang over 45° as it stands"); ol.dataset.overhang = String(+oh.area.toFixed(3)); }
+    if (bd) { const bl = line("Best side down: " + bd.side + (bd.side === "-Z" ? " (as it stands)" : "") + (bd.area > 1e-6 ? " - still " + (+(bd.area / 100).toFixed(2)) + " cm² over 45°" : " - no overhang")); bl.dataset.bestDown = bd.side; }
     const others = (ST().M.solids || []).filter((x) => x !== so);
     if (others.length) {
       const wl = line("Near: "), ws = doc.createElement("select"); ws.dataset.ownkeys = "1"; ws.dataset.inspectWith = "1";

@@ -11481,6 +11481,15 @@ A solid's panel ▸ **🔍 Inspect** opens a box with its **size**, **volume** a
 **thinnest wall** (and a typical one) - handy before a 3D print. **Near:** pick another solid and it says whether they
 **overlap**, **touch**, or how big the **gap** between them is. The numbers follow the solid as it changes.
 
+### 🖨 Print checks in 🔍 Inspect (3.203.0)
+
+The 🔍 Inspect box (a solid's panel) now ends with a **🖨 Print** check for 3D printing:
+
+- **Walls:** ✓ or ⚠ against a minimum you pick - 0.4, 0.8 (default), 1.2 or 2 mm (two lines of a 0.4 mm nozzle = 0.8).
+- **Overhangs:** how much of the solid faces down more than 45° as it stands (the underside on the bed does not count) - that
+  needs supports.
+- **Best side down:** of its six sides, the one to lay it on for the least overhang (then the biggest footprint).
+
 ### Qwen4 35B-A3B with MTP in the LLM folder (3.181.0)
 
 **Settings ▸ Add-ons ▸ LLM** has three Qwen4 35B-A3B downloads (unsloth's GGUFs - a mixture-of-experts model, 3B active, so it
