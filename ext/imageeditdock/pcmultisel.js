@@ -169,7 +169,20 @@
       if (how === "ungroup") return ungroupOne ? ungroupOne() : undefined;
       return groupOne ? groupOne.apply(this, arguments) : undefined;
     };
-    E.multi = { list, count, has, clear, set, toggle, hit, deleteAll, groupAll, box: () => box && norm(box) };
+    /** 3.223.0 (Tim: Ctrl+D duplicates "just like coreldraw does"): the picked layers duplicated - ONE ↶ step, the copies picked
+        (a picked layer inside a picked group comes with its group) */
+    function duplicateAll() {
+      const Ls = list(); if (Ls.length < 2) { E.duplicateLayer(); return 1; }
+      const ids = new Set(Ls.map((L) => L.id)), under = (L) => { let p = L.parent; while (p != null) { if (ids.has(p)) return true; const P = byId(p); p = P ? P.parent : null; } return false; };
+      const todo = S.layers.filter((L) => ids.has(L.id) && !under(L)), n0 = S.undo.length, copies = [];
+      todo.forEach((L) => { E.setActive(S.layers.indexOf(L)); E.duplicateLayer(); const C = E.layer(); if (C && C !== L) copies.push(C.id); });
+      const added = S.undo.splice(n0);
+      if (added.length) { S.undo.push({ t: "struct", before: added[0].before, after: added[added.length - 1].after, label: "duplicate " + copies.length + " layers" }); if (E.ui && E.ui.history) E.ui.history(); }
+      set(copies, copies[copies.length - 1]);
+      say("⧉ " + copies.length + " layers duplicated (they are picked now)");
+      return copies.length;
+    }
+    E.multi = { list, count, has, clear, set, toggle, hit, deleteAll, groupAll, duplicateAll, box: () => box && norm(box) };
   }
   const PCMultiSel = Object.assign({ install }, pure);
   if (typeof module !== "undefined" && module.exports) module.exports = PCMultiSel;

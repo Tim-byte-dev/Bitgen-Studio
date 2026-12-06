@@ -155,7 +155,7 @@ const near = (a, b, t) => a && b && a.slice(0, 3).every((v, i) => Math.abs(v - b
     await key("q");
     s = await st();
     check("Quick Mask (Q): paint the selection, Q again makes it the selection (one step)", qm && s.sel > 1000 && s.sel < 5000, s);
-    await key("Control+d");
+    await key("Alt+d");
     // Crop (C) + Enter
     await key("c");
     await drag(await T(50, 40), await T(350, 240));

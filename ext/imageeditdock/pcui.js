@@ -271,7 +271,7 @@
     });
     cmd("layer.viacopy", "Layer via Copy", "Ctrl+J", () => E.layerFromSelection(false), { enabled: isPixel });
     cmd("layer.viacut", "Layer via Cut", "Shift+Ctrl+J", () => E.layerFromSelection(true), { enabled: isPixel });
-    cmd("layer.dup", "Duplicate Layer", "", () => E.duplicateLayer(), { enabled: hasL });
+    cmd("layer.dup", "Duplicate Layer", "Ctrl+D", () => (E.multi && E.multi.duplicateAll ? E.multi.duplicateAll() : E.duplicateLayer()), { enabled: hasL });   // 3.223.0 (Tim: "can we add ctrl + d to a layer to duplicate just like coreldraw does"): Ctrl+D; the picked layers, one step (Deselect = Alt+D)
     cmd("layer.del", "Delete Layer", "Shift+Delete", () => E.deleteLayer(), { enabled: hasL });   // 2.438.0: Shift+Del (Tim)
     cmd("layer.style", "Blending Options…", "", () => dlgStyle(), { enabled: () => hasL() && L().type !== "adjust" });
     for (const [k, n] of D.STYLE_KINDS) cmd("style." + k, n + "…", "", () => dlgStyle(k), { enabled: () => hasL() && L().type !== "adjust" });
@@ -306,7 +306,7 @@
     cmd("layer.flatten", "Flatten Image", "", () => E.mergeVisible(true), { enabled: docOpen });
     // Select
     cmd("sel.all", "All", "Ctrl+A", () => E.selectAll(), { enabled: docOpen });
-    cmd("sel.none", "Deselect", "Ctrl+D", () => E.deselect(), { enabled: docOpen });
+    cmd("sel.none", "Deselect", "Alt+D", () => E.deselect(), { enabled: docOpen });   // 3.223.0 (Tim: "make alt+d deselect"): Ctrl+D duplicates now
     cmd("sel.reselect", "Reselect", "Shift+Ctrl+D", () => E.reselect(), { enabled: () => !!S.lastSel });
     cmd("sel.inverse", "Inverse", "Shift+Ctrl+I", () => E.selectInverse(), { enabled: docOpen });
     cmd("sel.range", "Color Range…", "", () => dlgColorRange(), { enabled: docOpen });

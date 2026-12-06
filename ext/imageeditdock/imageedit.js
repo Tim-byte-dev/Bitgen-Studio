@@ -3158,6 +3158,7 @@
     if (win.PCHandles && win.PCHandles.install) win.PCHandles.install(E);   // 2.452.0: the Move tool's scale / rotate handles, transform options
     if (win.PCSelHl && win.PCSelHl.install) win.PCSelHl.install(E);       // 2.470.0: hover / picked outlines, a click on nothing picks nothing, the Move tool after drawing
     if (win.PCMultiSel && win.PCMultiSel.install) win.PCMultiSel.install(E);
+    if (win.PCBoolPick && win.PCBoolPick.install) win.PCBoolPick.install(E);   // 3.223.0: right-click ▸ Boolean ▸ Add / Subtract / Union / Intersection, then click the layer to do it on
     if (win.PCPending && win.PCPending.install) win.PCPending.install(E);   // 2.556.0: ⏳ Pending - the queued AI results, ✔ Apply into a changes group   // 2.474.0: Esc = no tool, the selection box, several layers picked, Del
     if (win.PCLive && win.PCLive.install) win.PCLive.install(E);         // 2.588.0: ⚡ live generation (pclive.js - Krita's live mode)
     if (win.PCFocus && win.PCFocus.install) win.PCFocus.install(E);       // 2.588.0: ⬚ focus mode - the canvas alone; Alt+P colours (2.646.0), Ctrl+B brushes, Ctrl+Esc back

@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.223.0": [
+      {
+        "id": "bool-subtract",
+        "text": "Image editor: draw two overlapping vector shapes (say a rectangle and an ellipse). Pick the ellipse, right-click it ▸ Boolean ▸ Subtract…, then click the rectangle - the rectangle loses where the ellipse was; one Ctrl+Z puts both back",
+        "where": "the image editor, right-click a picked shape ▸ Boolean"
+      },
+      {
+        "id": "bool-union-row",
+        "text": "Boolean ▸ Union… then click the other shape's ROW in Layers (not the canvas) - one merged outline; Esc while it waits cancels",
+        "where": "the image editor ▸ Layers"
+      },
+      {
+        "id": "bool-add-intersect",
+        "text": "Pick two shapes, Boolean ▸ Add (Combine)… then click a third - one shape with all their outlines (each still editable with the Shape tool); Boolean ▸ Intersection… - only the overlap stays",
+        "where": "the image editor, right-click ▸ Boolean"
+      },
+      {
+        "id": "ctrl-d",
+        "text": "Pick a layer (or Ctrl-click several in Layers) and press Ctrl+D - they are duplicated (several = one Ctrl+Z); Alt+D removes a selection marquee (Deselect)",
+        "where": "the image editor"
+      }
+    ],
     "3.222.0": [
       {
         "id": "weld-slide",

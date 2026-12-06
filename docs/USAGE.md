@@ -3975,6 +3975,24 @@ the **picked** layers (Ctrl-click in Layers picks several) or the active one.
   SVG too), outline (width, colour, style, F12), transparency (opacity, blend
   mode).
 
+### Right-click ▸ Boolean, then click the layer - and Ctrl+D duplicates (3.223.0)
+
+**Boolean:** pick one or more vector shapes (a click, Ctrl-click in Layers, a box, or a group - its shapes), right-click them
+(on the canvas or a row in Layers) ▸ **Boolean** ▸:
+
+- **Add (Combine)** - one shape holding every outline as its own part (not merged - each stays editable), one fill.
+- **Subtract** - the clicked shape minus the picked ones.
+- **Union** - the picked ones and the clicked one merged into one outline.
+- **Intersection** - only where the clicked shape and the picked ones overlap.
+
+Then **click the layer to do it on** - on the canvas or its row in Layers (the status says what it waits for; **Esc** or a
+right-click cancels; a click on nothing / on a pixel or text layer keeps it waiting). The result takes the clicked layer's look
+and place - ONE ↶ step. Whether the picked / clicked shapes stay is the Shaping docker's **Leave original source / target**
+(Add always joins them).
+
+**Ctrl+D** duplicates the picked layer(s) - several at once in ONE ↶ step, the copies picked. **Alt+D** deselects (it was
+Ctrl+D).
+
 ### Drawing tools: shapes (F6), Artistic Media, dimensions and connectors (F8) (2.428.0)
 
 Everything they draw is a vector line layer - the outline pen (F12), the fill,

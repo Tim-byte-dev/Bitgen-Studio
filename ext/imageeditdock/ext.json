@@ -35,6 +35,7 @@
     "pcpalette.js",
     "pcgrad.js",
     "pcsymmetry.js",
+    "pcboolpick.js",
     "pccompare.js",
     "pcsmart.js",
     "pcwarp.js",

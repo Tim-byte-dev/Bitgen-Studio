@@ -116,10 +116,23 @@
       case "backminusfront": { const bot = ids[0]; return { steps: [{ op: "add", ids: [bot] }, { op: "subtract", ids: ids.slice(1) }], style: bot, keep: [], at: bot }; }
       case "boundary": return { steps: [{ op: "add", ids: ids.slice() }], style: target, keep: ids.slice(), at: ids[ids.length - 1], outline: true };
       case "simplify": return { simplify: true, ids: ids.slice() };
+      case "combine": return { steps: [{ op: "add", ids: ids.slice() }], combine: true, style: target, keep: [], at: target };   // 3.223.0: Add (Combine) - one shape, each outline kept (not merged)
       default: return null;
     }
   }
-  const pure = { ANCHORS, anchorPt, I, mTranslate, mRotate, mScale, mSkew, mMul, about, apply, isRigidScale, transformFor, boxThrough, union, alignMoves, distributeMoves, shapingPlan };
+  /** 3.223.0: Add (Combine) - whole paths as ONE path: every outline kept as its own part (not welded - each still editable with
+   *  the Shape tool), one joint fill (all "add"); a path whose parts are joined by ops is baked first (PB = PCBool: its area as
+   *  plain outlines) so its own subtract / intersect stays its own. -> {subs} */
+  function joinPaths(paths, PB) {
+    const subs = [];
+    (paths || []).forEach((p0) => {
+      if (!p0 || !Array.isArray(p0.subs)) return;
+      const p = PB && PB.needs && PB.needs(p0) ? PB.bake(p0) || p0 : p0;
+      JSON.parse(JSON.stringify(p.subs)).forEach((q) => { if (q && q.closed) q.op = "add"; subs.push(q); });
+    });
+    return { subs };
+  }
+  const pure = { joinPaths, ANCHORS, anchorPt, I, mTranslate, mRotate, mScale, mSkew, mMul, about, apply, isRigidScale, transformFor, boxThrough, union, alignMoves, distributeMoves, shapingPlan };
   if (typeof module !== "undefined" && module.exports) { module.exports = Object.assign({ install: null }, pure); return; }
 
   /* ================================ the editor ================================ */
@@ -306,10 +319,10 @@
           return;
         }
         const parts = []; for (const s of plan.steps) for (const id of s.ids) parts.push({ path: pathOf(byId(id)), step: parts.length ? s.op : "add" });
-        const p = areaPath(parts);
+        const p = plan.combine ? joinPaths(plan.steps[0].ids.map((id) => pathOf(byId(id))), root.PCBool) : areaPath(parts);   // 3.223.0: Add (Combine)
         if (!p.subs.length) throw new Error("nothing is left (they do not overlap?)");
         const styleL = byId(plan.style), at = S.layers.indexOf(byId(plan.at));
-        const R = E.makeLayer(op === "boundary" ? "Boundary" : (styleL.name.replace(/ \(.*\)$/, "") + " (" + ({ weld: "weld", trim: "trimmed", intersect: "intersection", frontminusback: "front minus back", backminusfront: "back minus front" }[op] || op) + ")"), S.w, S.h, "shape");
+        const R = E.makeLayer(op === "boundary" ? "Boundary" : (styleL.name.replace(/ \(.*\)$/, "") + " (" + ({ combine: "combined", weld: "weld", trim: "trimmed", intersect: "intersection", frontminusback: "front minus back", backminusfront: "back minus front" }[op] || op) + ")"), S.w, S.h, "shape");
         const base = styleL.shape.kind === "path" ? styleL.shape : Q.toPathShape(styleL.shape);
         R.shape = Object.assign(JSON.parse(JSON.stringify(Object.assign({}, base, { path: null }))), { path: p });
         delete R.shape.gen; delete R.shape.media;
