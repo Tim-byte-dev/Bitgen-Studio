@@ -11474,6 +11474,13 @@ Shapes: box, cylinder, tube, sphere, cone, torus. A step that fails says its lin
 
 Fixed: ⊕ Combine of two ⬚ Shapes built the merged one with the other's outline (both kept their sketch under the same name).
 
+### 🔍 Inspect a solid (3.202.0)
+
+A solid's panel ▸ **🔍 Inspect** opens a box with its **size**, **volume** and surface area, its **mass** in a material you pick
+(PLA, PETG, ABS, resin, aluminium, steel, brass, oak, pine, concrete, water - remembered), its **centre of mass** and its
+**thinnest wall** (and a typical one) - handy before a 3D print. **Near:** pick another solid and it says whether they
+**overlap**, **touch**, or how big the **gap** between them is. The numbers follow the solid as it changes.
+
 ### Qwen4 35B-A3B with MTP in the LLM folder (3.181.0)
 
 **Settings ▸ Add-ons ▸ LLM** has three Qwen4 35B-A3B downloads (unsloth's GGUFs - a mixture-of-experts model, 3B active, so it

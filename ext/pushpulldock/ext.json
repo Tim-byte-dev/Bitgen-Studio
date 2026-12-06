@@ -46,6 +46,7 @@
     "ppboxsel.js",
     "ppmoveparts.js",
     "ppaibuild.js",
+    "ppinspect.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",

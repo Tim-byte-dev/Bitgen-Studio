@@ -110,7 +110,7 @@ surface?" - and emboss that follows the surface, "a golf ball and the extruded t
 **Round I-B - the Design core**
 4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a
    pull direction).
-5. 🟡 **Measure and inspect**: distance / angle between picks, area, volume, mass from a material's density, centre of mass ❌;
+5. 🟡 **Measure and inspect**: distance / angle between picks ❌; ✅ (3.202.0) 🔍 Inspect - size, volume, area, mass from a material's density, centre of mass, thinnest wall, overlap / touch / gap to another solid;
    ✅ (3.164.0) the **section view** - Tim's ✂ section slider on the right of the view (like a slicer's layer slider): one way
    (Z / X / Y / square to a picked face, a top and a bottom handle) or a box (X, Y and Z at once); closed solids show their cut
    faces filled, a section outline, handles snap to the model's levels, ↑ ↓ step level to level, the cut follows the orbit and

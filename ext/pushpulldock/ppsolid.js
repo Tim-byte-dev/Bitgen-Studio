@@ -664,6 +664,7 @@
     try { if (root.PPPath) root.PPPath.panel(b, so); } catch (e) { console.warn("Sketcher path:", e); }   // 3.167.0: ✎ Path / 👁 Isolate
     try { if (root.PPFlex) root.PPFlex.panel(b, so); } catch (e) { console.warn("Sketcher flex:", e); }   // 3.169.0: ⇔ Make flexible
     try { if (root.PPPrim) root.PPPrim.panel(b, so); } catch (e) { console.warn("Sketcher shapes:", e); }   // 3.180.0: ⬚ a shape's sizes
+    try { if (root.PPInspect) root.PPInspect.panel(b, so); } catch (e) { console.warn("Sketcher inspect:", e); }   // 3.202.0: 🔍 Inspect
     try { if (root.PPSection && root.PPSection.capsRow) root.PPSection.capsRow(b); } catch (e) { /* fine */ }   // 3.180.0: ✂ Caps while the section cuts
     const bb = el("div", "sb");
     const ab = (txt, title, fn) => { const x = el("button", "ghost", txt); x.type = "button"; x.title = title; x.onclick = fn; bb.appendChild(x); };
