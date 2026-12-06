@@ -372,6 +372,8 @@
     M.v = v; if (M._vx) M._vx = new Map();
     M.f.forEach((F) => { F.loops = F.loops.map((l) => l.map((i) => map.get(i))); });
     M.e.forEach((E) => { E.a = map.get(E.a); E.b = map.get(E.b); });
+    // 3.211.0: ⌒ curved edges (ppcurves.js) follow the new indices - one that lost a vertex goes
+    if (Array.isArray(M.cv)) M.cv = M.cv.filter((c) => { const a = map.get(c.a), b = map.get(c.b), mid = c.mid.map((i) => map.get(i)); if (a == null || b == null || mid.some((i) => i == null)) return false; c.a = a; c.b = b; c.mid = mid; return true; });
     const g = new Set(); M.f.forEach((F) => F.grp && g.add(F.grp)); M.e.forEach((E) => E.grp && g.add(E.grp));
     M.g = M.g.filter((x) => g.has(x.id));
     return M;
@@ -455,7 +457,7 @@
     M.f = (Array.isArray(o.f) ? o.f : []).filter((F) => F && Array.isArray(F.loops) && F.loops.length && F.loops.every((l) => Array.isArray(l) && l.length >= 3 && l.every(ok)))
       .map((F) => Object.assign({ id: +F.id || 0, loops: F.loops.map((l) => l.slice()), mat: typeof F.mat === "string" && (/^#[0-9a-f]{6}$/i.test(F.mat) || /^(mat:[a-z_]{2,24}|tex:[a-z0-9_]{1,24})$/.test(F.mat)) ? F.mat : null, grp: +F.grp || null },
         typeof F.nm === "string" && F.nm.trim() ? { nm: F.nm.trim().slice(0, 60) } : {}, F.hid ? { hid: true } : {}, F.circ === "circle" || F.circ === "polygon" ? { circ: F.circ } : {}));   // 3.180.0: drawn by ◯ / ⬠ (its Segments in ⚙ Properties)   // 2.667.0: a shape's name (the objects panel) rides on its faces; 3.8.0: 👁 hidden
-    M.e = (Array.isArray(o.e) ? o.e : []).filter((E) => E && ok(E.a) && ok(E.b) && E.a !== E.b).map((E) => Object.assign({ id: +E.id || 0, a: E.a, b: E.b, grp: +E.grp || null }, E.hid ? { hid: true } : {}));
+    M.e = (Array.isArray(o.e) ? o.e : []).filter((E) => E && ok(E.a) && ok(E.b) && E.a !== E.b).map((E) => Object.assign({ id: +E.id || 0, a: E.a, b: E.b, grp: +E.grp || null }, E.hid ? { hid: true } : {}, +E.cv ? { cv: +E.cv } : {}));   // 3.211.0: cv = a ⌒ curve's piece
     M.g = (Array.isArray(o.g) ? o.g : []).filter((g) => g && +g.id).map((g) => Object.assign({ id: +g.id, name: String(g.name || "Group").slice(0, 60) }, g.soft ? { soft: true } : {}, g.hidden ? { hidden: true } : {},
       +g.crease > 0 ? { crease: Math.min(89, +g.crease) } : {}, +g.solid ? { solid: +g.solid } : {}));   // 3.136.0: a 🧊 solid's triangles (ppsolid.js) - lines hidden under crease degrees
     let mx = 0; M.f.concat(M.e).concat(M.g).forEach((x) => { mx = Math.max(mx, x.id || 0); }); M.n = Math.max(+o.n || 1, mx + 1);
@@ -464,6 +466,13 @@
     if (o.arch && typeof o.arch === "object") M.arch = root.PPArch ? root.PPArch.clean(o.arch) : JSON.parse(JSON.stringify(o.arch));
     // 3.136.0: the 🧊 SOLIDS (ppsolid.js) - parametric bodies (features + their profiles), each drawn by a group of triangles
     if (Array.isArray(o.solids)) { const S = o.solids.filter((x) => x && +x.id && +x.gid && x.body && typeof x.body === "object"); if (S.length) M.solids = JSON.parse(JSON.stringify(S)); }
+    // 3.211.0: ⌒ curved edges (ppcurves.js) - {id, a, b, mid, h, pa, pb, how, n, sm, grp}
+    if (Array.isArray(o.cv)) {
+      const P3 = (p) => Array.isArray(p) && p.length === 3 && p.every((x) => isFinite(+x)) ? p.map(Number) : null;
+      M.cv = o.cv.filter((c) => c && ok(c.a) && ok(c.b) && Array.isArray(c.mid) && c.mid.length && c.mid.every(ok) && Array.isArray(c.h) && c.h.length === 2 && c.h.every(P3))
+        .map((c) => ({ id: +c.id || M.n++, a: c.a, b: c.b, mid: c.mid.slice(), h: c.h.map(P3), pa: P3(c.pa) || M.v[c.a].slice(), pb: P3(c.pb) || M.v[c.b].slice(), how: c.how === "free" ? "free" : "plane", n: P3(c.n), sm: Array.isArray(c.sm) ? [!!c.sm[0], !!c.sm[1]] : [false, false], grp: +c.grp || null }));
+      if (!M.cv.length) delete M.cv;
+    }
     return M;
   }
   /** 3.8.0 (Tim: "add an eye icon button to each object and object group to turn visibility on/off"): a face / line hidden
@@ -478,7 +487,7 @@
     all.forEach((x) => { if (h) x.hid = true; else delete x.hid; });
     return h;
   }
-  const toJson = (M) => Object.assign({ v: M.v, f: M.f, e: M.e, g: M.g, n: M.n }, M.arch ? { arch: M.arch } : {}, M.solids && M.solids.length ? { solids: M.solids } : {});
+  const toJson = (M) => Object.assign({ v: M.v, f: M.f, e: M.e, g: M.g, n: M.n }, M.arch ? { arch: M.arch } : {}, M.solids && M.solids.length ? { solids: M.solids } : {}, M.cv && M.cv.length ? { cv: M.cv } : {});   // 3.211.0: + cv (⌒ curved edges)
 
   const api = { partsOf, separate, EPS, newModel, vAt, face, newell, faceNormal, facePlane, faceArea, loopPts, basis, to2, inPoly2, neighbours, innerFaces, hostOf,
     addFace, addEdge, insertOnEdge, pushPull, offset, offsetLoop2, selVerts, move, rotateZ, scale, copyOf, remove, group, explode, gc, bbox,

@@ -22,6 +22,7 @@
   function nodeAt(M, p, grp) {
     if (!M || !p) return -1;
     let i = M.v.indexOf(p); if (i < 0) i = M.v.findIndex((q) => q && same(q, p)); if (i < 0) return -1;
+    if (Array.isArray(M.cv) && M.cv.some((c) => c.mid.includes(i))) return -1;   // 3.211.0: a point of a ⌒ curve is not a node (its handles shape it)
     let mine = 0, other = 0;
     M.e.forEach((E) => { if (E.a === i || E.b === i) { if (inGrp(E, grp)) mine++; else other++; } });
     M.f.forEach((F) => { if (F.loops.some((l) => l.includes(i))) { if (inGrp(F, grp)) mine++; else other++; } });

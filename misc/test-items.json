@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.211.0": [
+      {
+        "id": "curve-edge",
+        "text": "Sketcher: draw a rectangle on the ground, right-click one of its edges - the menu says ⌒ Curve - flat in the top face; pick it: the edge bulges into a curve and two round handles show - drag one (the face stays flat), Ctrl+Z undoes the drag",
+        "where": "📏 Sketcher, Select ➤ + right-click an edge"
+      },
+      {
+        "id": "curve-menu",
+        "text": "Sketcher: right-click the curve - ✥ Handles / 🌐 Free 3D (the face becomes lines, the handles go anywhere) / ╱ Make straight; Esc hides the handles, a click on the curve shows them",
+        "where": "📏 Sketcher, right-click a curved edge"
+      },
+      {
+        "id": "curve-node",
+        "text": "Sketcher: right-click a corner of the curved edge - ◠ Smooth: the next edge curves too and the handles line up (drag one, the other turns with it); ◣ Corner frees them",
+        "where": "📏 Sketcher, right-click a corner"
+      },
+      {
+        "id": "curve-extrude",
+        "text": "Sketcher: ⬆ Extrude the face with the curved edge - the solid's side is a smooth true curve (no facets in ⤓ STEP / the 🔍 Inspect volume)",
+        "where": "📏 Sketcher, Solid ⬆"
+      }
+    ],
     "3.210.0": [
       {
         "id": "frame-fold",

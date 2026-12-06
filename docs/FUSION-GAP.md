@@ -107,6 +107,15 @@ surface?" - and emboss that follows the surface, "a golf ball and the extruded t
   half sunk / a groove, its path snapped onto the true surface. (A drawn profile ➰ swept along it is not offered yet - the pipe is.)
   Found on the way: an open line's size counted as 0 (tolerances at their minimum - 50 s a build).
 
+**Round I-A+++ - Tim's ⌒ curved edges** (asked on 6 Dec 2026: "right click should work on edges too, edges cane be converted to
+bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPOSAL-CURVE-EDGES.md)
+- C1. ✅ (3.211.0) a sketch's edges: right-click an edge / a line = ⌒ Curve - flat in the named face (📐, default) or free 3D (🌐,
+  the face becomes lines); the round handles dragged in the view; ╱ Make straight; a node's ◠ Smooth / ◣ Corner; ⬆ ↻ ⧖ ➰ read the
+  TRUE curve (one Bézier segment - an exact solid); saved. Found on the way: a right-click on a line opened nothing (the menu was
+  for faces only).
+- C2. ❌ a 🧊 solid's edge (an `edgecurve` feature, the face it stays flat in named, the other face ruled / filled).
+- C3. ❌ curved edges as ➰ / ⊚ paths, Shift = symmetric handles, several edges at once.
+
 **Round I-B - the Design core**
 4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a
    pull direction).

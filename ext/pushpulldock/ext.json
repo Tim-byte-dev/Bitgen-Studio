@@ -50,6 +50,7 @@
     "ppfacemenu.js",
     "ppdrawing.js",
     "ppnodes.js",
+    "ppcurves.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",

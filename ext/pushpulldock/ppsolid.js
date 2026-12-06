@@ -78,6 +78,12 @@
   /** faces a tool may use: loose ones, or the group being edited inside */
   const usable = (M, fids, open) => [...new Set(fids || [])].map((id) => G().face(M, id)).filter((F) => F && (!F.grp || F.grp === open));
   const locLoops = (M, F, fr) => F.loops.map((l) => l.map((i) => toLocal(fr, M.v[i])));
+  /** 3.211.0: a loop's segments - its ⌒ curved edges (ppcurves.js) as ONE true Bézier each, else loopSegs of the points.
+   *  P = the loop's 2D points (mm), loc2 = a world point -> the same 2D (mm, r6) */
+  const segsFor = (M, loop, P, loc2) => {
+    const C = root.PPCurves || (typeof module !== "undefined" && module.exports ? (() => { try { return require("./ppcurves.js"); } catch (e) { return null; } })() : null);
+    return (C && M.cv && M.cv.length && C.segsOf(M, loop, loc2)) || loopSegs(P);
+  };
   /** the picked faces of one plane -> {fr, profiles [{outer, holes, area}], box, faces} | {why} */
   function profilesFrom(M, fids, open, lineIds) {
     const Fs = usable(M, fids, open);
@@ -88,7 +94,8 @@
       if (L.some((l) => l.some((p) => Math.abs(p[2]) > ZTOL))) return { why: "the picked faces are not in one plane - pick faces of one flat drawing" };
       const P = L.map((l) => l.map((p) => [r6(p[0]), r6(p[1])]));
       P[0].forEach((p) => all.push(p));
-      profiles.push({ outer: loopSegs(P[0]), holes: P.slice(1).map(loopSegs), area: area2(P[0]) - P.slice(1).reduce((a, h) => a + area2(h), 0) });
+      const loc2 = (w) => { const q = toLocal(fr, w); return [r6(q[0]), r6(q[1])]; };
+      profiles.push({ outer: segsFor(M, F.loops[0], P[0], loc2), holes: P.slice(1).map((h, k) => segsFor(M, F.loops[k + 1], h, loc2)), area: area2(P[0]) - P.slice(1).reduce((a, h) => a + area2(h), 0) });
     }
     const box = boxOf(all), axes = axesOf(box);
     // a picked line lying in the plane = a revolve axis too
@@ -105,7 +112,7 @@
     const fr = frameOf(n0, M.v[Fs[0].loops[0][0]]);
     const secs = Fs.map((F) => {
       const L = locLoops(M, F, fr)[0], z = L.reduce((a, p) => a + p[2], 0) / L.length, P = L.map((p) => [r6(p[0]), r6(p[1])]);
-      return { prof: { outer: loopSegs(P), holes: [], area: area2(P) }, z: r6(z), flat: L.every((p) => Math.abs(p[2] - z) < ZTOL) };
+      return { prof: { outer: segsFor(M, F.loops[0], P, (w) => { const q = toLocal(fr, w); return [r6(q[0]), r6(q[1])]; }), holes: [], area: area2(P) }, z: r6(z), flat: L.every((p) => Math.abs(p[2] - z) < ZTOL) };
     }).sort((a, b) => a.z - b.z);
     if (secs.some((s) => !s.flat)) return { why: "⧖ Loft: a face is not flat" };
     const z0 = secs[0].z; fr.o = toWorld(fr, [0, 0, z0]).map(r9); secs.forEach((s) => { s.z = r6(s.z - z0); });   // the lowest at 0
@@ -132,7 +139,8 @@
     const F = Fs[0], frP = frameOf(G().faceNormal(M, F), M.v[F.loops[0][0]]);
     const L = locLoops(M, F, frP).map((l) => l.map((p) => [p[0], p[1]])), bx = boxOf(L[0]), cx = (bx.x0 + bx.x1) / 2, cy = (bx.y0 + bx.y1) / 2;
     const C = L.map((l) => l.map((p) => [r6(p[0] - cx), r6(p[1] - cy)]));
-    const prof = { outer: loopSegs(C[0]), holes: C.slice(1).map(loopSegs), area: area2(C[0]) };
+    const loc2 = (w) => { const q = toLocal(frP, w); return [r6(q[0] - cx), r6(q[1] - cy)]; };
+    const prof = { outer: segsFor(M, F.loops[0], C[0], loc2), holes: C.slice(1).map((h, k) => segsFor(M, F.loops[k + 1], h, loc2)), area: area2(C[0]) };
     let pts = ch.map((i) => M.v[i]);
     const closed = ch.length > 2 && ch[0] === ch[ch.length - 1];
     const fc = toWorld(frP, [cx, cy, 0]);

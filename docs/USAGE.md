@@ -11527,6 +11527,21 @@ is drawn **dashed**. Each view gets its overall width and height dimensioned, an
 
 **⤓ Export ▾ ▸ To this computer ▸ .svg drawing** does the same for the whole model as it is drawn.
 
+### ⌒ Curved edges in the Sketcher - right-click an edge or a corner (3.211.0)
+
+In the **📏 Sketcher**, the right-click menu works on the **edges** and **corners** of what you drew (a face's edges, lines):
+
+- **Right-click an edge** (or a line): **⌒ Curve - flat in the top face** (the menu names the face by the way it looks - top,
+  front, left …) makes it a Bézier curve whose two **round handles** stay in that face's plane - the face stays flat and its
+  outline gets the curve. **⌒ Curve - free 3D** lets the handles go anywhere; a face can't stay flat then, so it becomes lines.
+  A level line's handles stay level, an upright one's upright.
+- **The handles**: they show right after, or when you click the curve. Drag one in the view (live; one ↶ step). **Esc** hides them.
+- **Right-click a curve**: **✥ Handles**, **🌐 Free 3D** / **📐 Keep in the plane**, **╱ Make straight**.
+- **Right-click a corner**: **◠ Smooth** - the two edges through it curve smoothly through it (a straight one becomes a curve), their
+  handles in one line: drag one and the other turns with it. **◣ Corner** - the handles move on their own again.
+- **⬆ Extrude, ↻ Revolve, ⧖ Loft, ➰ Sweep** use the TRUE curve - the solid's side is one smooth surface, not facets. Push/Pull,
+  snaps and Erase still work on the drawing (the curve is drawn through 16 points). A 🧊 solid's own edges are next.
+
 ### Nodes with the Pen and the Line tools: click = pick, drag = move, double-click = delete (3.208.0)
 
 In the **image editor** with the **✒ Pen** (and the **F5 Bézier / Pen** line tools on the active line), and in the **📏 Sketcher**

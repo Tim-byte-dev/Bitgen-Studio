@@ -163,7 +163,7 @@
   const el = (tag, cls, txt) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const say = (t) => { if (P() && P().msg) P().msg(t); };
   const fmt = (mm) => (G() ? G().fmtLen((+mm || 0) / 1000) : (+mm / 1000) + " m");
-  const U = { menu: null, wait: null, last: null, down: null };
+  const U = { menu: null, wait: null, last: null, down: null, extra: [] };
   let kseq = 0;
   const kid = () => "k" + Date.now().toString(36) + "m" + (++kseq).toString(36);
   const fidNew = () => "f" + Date.now().toString(36) + "m" + (++kseq).toString(36);
@@ -178,6 +178,7 @@
   function closeMenu() { if (U.menu) { U.menu.remove(); U.menu = null; } }
   /** the menu for a right-click at a pick (V.pick) - null when there is nothing for it there */
   function itemsFor(p) {
+    for (const f of U.extra || []) { try { const r = f(p); if (r) return r; } catch (e) { /* an extension's menu failed */ } }   // 3.211.0: ⌒ edges / ◆ nodes (ppcurves.js)
     const st = ST(); if (!st || !st.M || !p || !p.face) return null;
     const F = G().face(st.M, p.face); if (!F || F.grp) return null;      // a drawn (loose) face only
     const host = hostOf(st.M, p.face, p.point);
@@ -196,7 +197,7 @@
     const L = itemsFor(p); if (!L) return false;
     css();
     const v = $("ppView"); if (!v) return false;
-    pick(p.face);
+    if (p.face) pick(p.face);
     const m = el("div"); m.id = "ppFaceMenu"; U.menu = m;
     ["pointerdown", "pointerup", "pointermove", "wheel", "contextmenu", "click", "dblclick", "keydown"].forEach((t) => m.addEventListener(t, (e) => e.stopPropagation()));
     m.appendChild(el("div", "h", L.head));
