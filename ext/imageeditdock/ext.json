@@ -8,6 +8,7 @@
     "filters.js",
     "pcdoc.js",
     "pcpath.js",
+    "pcbool.js",
     "pcbezier.js",
     "pcmesh.js",
     "pcselect.js",

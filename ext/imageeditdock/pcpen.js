@@ -230,7 +230,7 @@
           return r;
         }
         const p = pd; pd = null;
-        if (p && p.close) cur = null;
+        if (p && p.close) { cur = null; bakeDrawn(targetInfo(), p.s); }   // 3.209.0: closed onto a shape layer = a real boolean
         if (live) commit(p && p.close ? "close path" : p && p.moveAnchor ? "add anchor point" : "pen");
         paintPaths();
       },
@@ -241,6 +241,20 @@
       },
       leave() { cur = null; pd = null; hoverAt = null; if (live) commit("pen"); },
     };
+    /** 3.209.0 (Tim: "when a shape is subtracted from another shape, even a shape created by the pen tool, treat it as a
+     *  boolean operation for addition , union and intersection too. so the outlines will match the remaining shape"): a part
+     *  the Pen / Freeform Pen just CLOSED on a shape layer that has other parts = applied to them by its op at once (Add =
+     *  union, Subtract, Intersect, Exclude) - one real outline (pcdockers bakeShape -> pcbool.js). It goes last first (the
+     *  op works on what is there). */
+    function bakeDrawn(info, s) {
+      if (!info || info.k !== "shape" || !E.bakeShape) return false;
+      const subs = info.path.subs, sub = subs[s];
+      if (!sub || !sub.closed || subs.filter((q) => q.closed && q.pts.length > 1).length < 2) return false;
+      if (s !== subs.length - 1) writePath(info, { subs: subs.filter((q, i) => i !== s).concat([sub]) });
+      if (!E.bakeShape(info.L, { fresh: 1 })) return false;
+      info.path = info.L.shape.path; asel.clear(); csel.clear(); cur = null;
+      return true;
+    }
     /** closing with a drag shapes the closing curve: the first anchor's handles, the IN one towards the pointer's opposite */
     function closingPull(path, s, x, y, cusp) {
       const q = Q.clone(path), a = q.subs[s].pts[0];
@@ -271,6 +285,7 @@
           const info = drawTarget(S.penMode, S.penOp);
           sub.op = opNow(!info.path.subs.length, S.penOp);
           info.path.subs.push(sub); writePath(info, info.path);
+          if (sub.closed) bakeDrawn(info, info.path.subs.length - 1);   // 3.209.0
           E.renderOptions();
         });
         paintPaths();
@@ -428,6 +443,7 @@
         o.querySelectorAll("[data-pnsop]").forEach((b) => { b.onclick = () => {
           const info = targetInfo(); if (!info || !csel.size) return say("pick components first (click them with Path Selection)");
           const op = b.getAttribute("data-pnsop");
+          // the parts stay parts here (to move / change / ⧉ Merge) - their outline is drawn as the result (pcbool.js, 3.209.0)
           once("path operation", () => { const p = Q.clone(info.path); for (const s of csel) if (p.subs[s]) p.subs[s].op = op; writePath(info, p); });
           E.renderOptions();
         }; });
@@ -460,7 +476,7 @@
     function mergeComponents() {
       const info = targetInfo(); if (!info || !info.path.subs.length) return say("pick a path first");
       const closed = { subs: info.path.subs.filter((s) => s.closed) }, open = info.path.subs.filter((s) => !s.closed);
-      const o = Q.fromMask(Q.areaMask(closed, S.w, S.h, E.cv), S.w, S.h, 0.75, 2);
+      const o = (root.PCBool && root.PCBool.areaOf(closed)) || Q.fromMask(Q.areaMask(closed, S.w, S.h, E.cv), S.w, S.h, 0.75, 2);   // 3.209.0: exact first (pcbool.js)
       once("merge shape components", () => writePath(info, { subs: o.subs.concat(open) })); csel.clear();
     }
     /* ---------------- 3.24.0: the Move tool and the picker (No tool) pick PATHS too ----------------
@@ -698,7 +714,7 @@
         S.layers.splice(S.layers.indexOf(L), 1); S.active = S.layers.indexOf(into);
         if (into.shape.kind !== "path") into.shape = Q.toPathShape(into.shape);
         into.shape.path.subs.push(...add.subs); Q.syncShape(into.shape); D.rasterize(into);
-        if (E.bakeShape) E.bakeShape(into);   // 2.821.0: a REAL cut / join - one outline (pcdockers.js)
+        if (E.bakeShape) E.bakeShape(into, { fresh: add.subs.filter((q) => q.closed && q.pts.length > 1).length });   // 2.821.0: a REAL cut / join - one outline (pcdockers.js); 3.209.0: exact, the new part applied by its op
         E.push({ t: "struct", before, after: E.snapStruct(), label: Q.OP_NAMES[op].toLowerCase() });
         E.refresh(); E.renderLayersPanel(); E.renderOptions();
       };

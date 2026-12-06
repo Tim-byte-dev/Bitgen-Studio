@@ -344,7 +344,10 @@
       }
       lines.push(d0 || d1 ? trimSub(sub, d0, d1) : sub);
     }
-    return { fill: { subs: closed }, closedStroke: { subs: closed }, open: lines, heads, w, L };
+    // 3.209.0: parts joined by ops (cut / added / intersected) are outlined as the RESULT - the cutter's whole outline used to
+    // show over the hole (pcbool.js; exact - null = plain parts, stroked as they are)
+    const ob = root.PCBool && root.PCBool.outline ? root.PCBool.outline(p) : null;
+    return { fill: { subs: closed }, closedStroke: ob || { subs: closed }, open: lines, heads, w, L };
   }
   function svgLine(s) {
     if (s && s.appear && root.PCAppear && root.PCAppear.extra && root.PCAppear.extra(s) && root.PCAppear.svgShape) return root.PCAppear.svgShape(s);   // 3.117.0: the line's appearance stack (pcappear.js)

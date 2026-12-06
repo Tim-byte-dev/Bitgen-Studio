@@ -39,7 +39,7 @@ check("…in the canvas menu, the Layers menu and Layer ▸ Frame", /items\.push
 check("the right-click menu: Bring to Front / Forward, Send Backward / to Back on the object clicked", /items\.push\(sep, "layer\.front", "layer\.forward", "layer\.backward", "layer\.back"\)/.test(FR));
 check("the Gradient tool on a shape / a text = vecGradient (shape.fillGrad / Gradient Overlay), else pixels as before", /grad = \{ x0: fx, y0: fy, x1: fx, y1: fy, vec: L \}/.test(TL) && /if \(gd\.vec\) return vecGradient\(gd\.vec, gd\);/.test(TL) && /X\.shape\.fillGrad = \{ type: S\.gradType/.test(TL) && /X\.styles\.gradientOverlay = /.test(TL));
 check("…shapes, paths and vector lines all draw shape.fillGrad (pcdoc.gradStyle)", /s\.fillGrad( \|\| s\.meshFill)? \? gradStyle\(g, s,/.test(DC) && /root\.PCDoc\.gradStyle\(g, s, bbox\(p\)\)/.test(PP) && /return root\.PCDoc\.gradStyle\(g, s, Q\.bbox\(area\)\)/.test(BZ));
-check("a real cut / join: bakeShape after the Shape tool's and the property bar's modes", /function bakeShape\(L\)/.test(DK) && /if \(E\.bakeShape\) E\.bakeShape\(into\);/.test(PN) && /if \(E\.bakeShape\) E\.bakeShape\(T\);/.test(PB));
+check("a real cut / join: bakeShape after the Shape tool's and the property bar's modes", /function bakeShape\(L(, opts)?\)/.test(DK) && /if \(E\.bakeShape\) E\.bakeShape\(into(, \{ fresh: [^\n]*\})?\);/.test(PN) && /if \(E\.bakeShape\) E\.bakeShape\(T(, \{ fresh: [^\n]*\})?\);/.test(PB));
 
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

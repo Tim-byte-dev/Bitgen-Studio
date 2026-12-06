@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.209.0": [
+      {
+        "id": "bool-pen-sub",
+        "text": "Image editor: draw a closed shape with the ✒ Pen (shape mode), then the Shape tool (U) with Alt+click on ◯ (⊖ Subtract) and drag a circle over its edge - the shape keeps ONE outline round what is left (Direct Selection shows its nodes along the bite), Ctrl+Z puts it back whole",
+        "where": "the image editor, Pen (P) + Shape (U)"
+      },
+      {
+        "id": "bool-pen-ops",
+        "text": "Image editor: with that shape active, the Pen's ⊖ / ⊕ / ⊗ buttons on its bar, draw a closed part over the shape's edge - it is cut out / joined / intersected at once (one outline, no extra part)",
+        "where": "the image editor, Pen (P)"
+      },
+      {
+        "id": "bool-lines",
+        "text": "Image editor: F6 Rectangle with an outline, then the property bar's ⊖ and an Ellipse over its edge - the outline follows the bite; no part of the ellipse's outline shows outside the rectangle",
+        "where": "the image editor, F6 Rectangle + Ellipse"
+      },
+      {
+        "id": "bool-shaping",
+        "text": "Image editor: two vector shapes picked (Ctrl-click in Layers), Window ▸ Dockers: Shaping ▸ Trim / Weld / Intersect - the result's corners stay sharp and its curves smooth (no pixel steps)",
+        "where": "the image editor, Dockers ▸ Shaping"
+      }
+    ],
     "3.208.0": [
       {
         "id": "nodes-pen",

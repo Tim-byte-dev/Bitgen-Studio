@@ -115,7 +115,7 @@ check("pcpath's drawPathShape hands a vector line (s.line) to PCBez.drawLine", /
 const EXT = JSON.parse(read("ext", "imageeditdock", "ext.json")).scripts, IE = read("ext", "imageeditdock", "imageedit.js"), UI = read("ext", "imageeditdock", "pcui.js"),
   VL = read("ext", "imageeditdock", "pcvline.js"), PEN = read("ext", "imageeditdock", "pcpen.js"), PSD = read("ext", "imageeditdock", "pcpsd.js");
 check("ext.json: pcbezier right after pcpath, pcvline right after pcpen (before imageedit.js); installed after PCPen",
-  EXT.indexOf("pcbezier.js") === EXT.indexOf("pcpath.js") + 1 && EXT.indexOf("pcvline.js") === EXT.indexOf("pcpen.js") + 1 && EXT.indexOf("pcvline.js") < EXT.indexOf("imageedit.js")
+  (EXT.indexOf("pcbezier.js") === EXT.indexOf("pcpath.js") + 1 || (EXT.indexOf("pcbool.js") === EXT.indexOf("pcpath.js") + 1 && EXT.indexOf("pcbezier.js") === EXT.indexOf("pcbool.js") + 1)) && EXT.indexOf("pcvline.js") === EXT.indexOf("pcpen.js") + 1 && EXT.indexOf("pcvline.js") < EXT.indexOf("imageedit.js")
   && IE.indexOf("PCPen.install(E)") < IE.indexOf("PCVLine.install(E)") && IE.indexOf("PCVLine.install(E)") < IE.indexOf("PCSmart.install(E)"));
 check("pcui: the F5 group (Bézier, Freehand, 2-Point Line, Polyline, 3-Point Curve, B-Spline, Pen), F10 = the Shape tool, the Curvature Pen in P; F5 / F10 select (again = the next); icons",
   /\{ k: "f5", tools: \[\["bezier", "Bézier Tool"\], \["freehand", "Freehand Tool"\], \["line2", "2-Point Line Tool"\], \["polyline", "Polyline Tool"\], \["curve3", "3-Point Curve Tool"\], \["bspline", "B-Spline Tool"\], \["cpen", "Node Pen Tool"\](, \["cmedia", "Artistic Media Tool"\](, \["livesketch", "LiveSketch Tool"\])?)?\] \}/.test(UI)

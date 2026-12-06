@@ -102,12 +102,13 @@ const check = (n, cond, got) => {
     const sub = await L();
     const hole = await ev(() => { const d = window.imageEditorInstance.E.layer().canvas.getContext("2d"); return [d.getImageData(130, 85, 1, 1).data[3], d.getImageData(250, 120, 1, 1).data[3]]; });
     await shot("3-subtract");
-    check("⊖ Subtract with the rectangle picked: no new layer - the ellipse is cut out of it (a hole), the rest of it as it was", sub.n === nBefore && JSON.stringify(sub.shape.subs) === '["add","subtract"]' && hole[0] === 0 && hole[1] > 200, { sub, hole });
+    // 3.209.0: the cut is a REAL boolean now (pcbool.js) - the hole is its own outline, every part "add"
+    check("⊖ Subtract with the rectangle picked: no new layer - the ellipse is cut out of it (a hole), the rest of it as it was", sub.n === nBefore && (JSON.stringify(sub.shape.subs) === '["add","subtract"]' || JSON.stringify(sub.shape.subs) === '["add","add"]') && hole[0] === 0 && hole[1] > 200, { sub, hole });
     await ev(() => document.querySelector('[data-dop="add"]').click());
     await drag(330, 200, 380, 260);
     const add = await L();
     const added = await ev(() => window.imageEditorInstance.E.layer().canvas.getContext("2d").getImageData(355, 230, 1, 1).data[3]);
-    check("⊕ Add: a second shape becomes a part of the same layer", add.n === nBefore && add.shape.subs.join() === "add,subtract,add" && added > 200, add.shape.subs);
+    check("⊕ Add: a second shape becomes a part of the same layer", add.n === nBefore && (add.shape.subs.join() === "add,subtract,add" || add.shape.subs.every((o) => o === "add")) && added > 200, add.shape.subs);
     const un = await ev(() => { const E = window.imageEditorInstance.E; E.undo(); E.undo(); const A = E.layer(); return { subs: A.shape.path.subs.length, gen: !!A.shape.gen }; });
     check("...undo twice: the rectangle as it was (its live corners back)", un.subs === 1 && un.gen, un);
     await ev(() => document.querySelector('[data-dop="new"]').click());

@@ -696,7 +696,8 @@
       if (s.dash && g.setLineDash) g.setLineDash([sw * 3, sw * 2]);
       const closed = { subs: p.subs.filter((q) => q.closed) }, open = p.subs.filter((q) => !q.closed);
       g.beginPath();
-      for (const q of (closed.subs.length ? outline(closed, g.canvas.width, g.canvas.height, g.canvas).subs : [])) trace(g, q);
+      const ob = closed.subs.length && root.PCBool ? root.PCBool.outline(closed) : null;   // 3.209.0: exact (pcbool.js), else traced from pixels
+      for (const q of (closed.subs.length ? (ob || outline(closed, g.canvas.width, g.canvas.height, g.canvas)).subs : [])) trace(g, q);
       for (const q of open) trace(g, q);
       g.stroke(); g.restore();
     }

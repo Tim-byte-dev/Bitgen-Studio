@@ -279,6 +279,10 @@
       return out;
     }
     function areaPath(paths) {
+      // 3.209.0: the exact way first (pcbool.js - the curves cut where they cross, no pixels); open parts / a failed check:
+      // the pixel way below
+      const PB = root.PCBool, allClosed = paths.every(({ path }) => ((path && path.subs) || []).every((q) => q.closed || q.nofill || q.pts.length < 2));
+      if (PB && allClosed) { const r = PB.combine(paths.map(({ path, step }) => ({ path, op: step }))); if (r) return r; }
       const k = Math.min(3, Math.max(1, Math.floor(4000 / Math.max(S.w, S.h)))), W = S.w, H = S.h;
       const mask = maskOf(paths, null, W, H, k), p = Q.fromMask(mask, W * k, H * k, 0.8, 6 * k);
       return Q.transform(p, [1 / k, 0, 0, 1 / k, 0, 0]);
@@ -406,13 +410,27 @@
     C("dk.props", "Dockers: Object Properties", "Alt+Enter", () => E.ui.showTab && E.ui.showTab("dkProps"), {}, ["Window", "dk.align"]);
     /** 2.821.0 (Tim: "if a shape is cut merge the shapes together and do a real cut (subtract)"): a shape whose parts are
      *  joined by Add / Subtract / Intersect / Exclude becomes ONE real outline - the cut is gone from the shape, the joined
-     *  parts are one (the same area maths as Shaping). Not for lines / open parts. -> true when it changed */
-    function bakeShape(L) {
-      const s = L && L.shape; if (!s || s.kind !== "path" || s.line || !s.path || !Array.isArray(s.path.subs)) return false;
-      const subs = s.path.subs; if (subs.length < 2 || subs.some((q) => !q.closed)) return false;
-      const p = areaPath([{ path: s.path, step: "add" }]);
-      if (!p.subs.length) return false;
-      p.subs.forEach((q) => { q.op = "add"; });
+     *  parts are one (the same area maths as Shaping). -> true when it changed
+     *  3.209.0 (Tim: "when a shape is subtracted from another shape, even a shape created by the pen tool, treat it as a
+     *  boolean operation for addition , union and intersection too. so the outlines will match the remaining shape"):
+     *  EXACT now (pcbool.js - the very curves, cut where they cross; the pixel way only if that fails its check), for
+     *  vector LINES too (every shape the F5 / F6 … tools draw - they were refused, so their outline showed the whole
+     *  cutter), open parts kept as they are. opts.fresh = the last n closed parts were just added with their op: each is
+     *  applied to what was there (an Add = a union). Without it a plain shape (all Add - a traced shape's holes) is left. */
+    function bakeShape(L, opts) {
+      const s = L && L.shape; if (!s || s.kind !== "path" || !s.path || !Array.isArray(s.path.subs)) return false;
+      if (s.line && s.line.evenodd) return false;                 // a complex star's holes are its even-odd fill, not ops
+      const closed = s.path.subs.filter((q) => q.closed && q.pts.length > 1), open = s.path.subs.filter((q) => !(q.closed && q.pts.length > 1));
+      if (closed.length < 2) return false;
+      const fresh = Math.max(0, Math.min(closed.length, (opts && +opts.fresh) || 0)), PB = root.PCBool;
+      if (!fresh && !(PB ? PB.needs(s.path) : closed.some((q, i) => i > 0 && q.op && q.op !== "add"))) return false;
+      let p = PB ? PB.bake(s.path, { fresh }) : null;
+      if (!p) {                                                   // the pixel way (the ops as drawn)
+        const a = areaPath([{ path: { subs: closed }, step: "add" }]);
+        if (!a.subs.length) return false;
+        a.subs.forEach((q) => { q.op = "add"; });
+        p = { subs: a.subs.concat(open) };
+      }
       s.path = p; delete s.gen; Q.syncShape(s); D.rasterize(L);
       return true;
     }
