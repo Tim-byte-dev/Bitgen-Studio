@@ -11450,6 +11450,11 @@ Pick part of a 🧊 solid with **➤ Select** (a face, an edge or a corner - Shi
 - Its **Width** (the height follows), **X / Y** (its middle on the plane), **Turn**, **Offset** (along the plane's normal),
   **Opacity**, **⇋ Flip H / ⇵ Flip V**, **👁 Hide / Show**, **🔒 Lock** (no change) and **🗑**. Every change is one ↶ step; the
   canvases are saved with the model.
+- **🧊 Model from canvases** (3.219.0, the box's last part): each shown canvas's picture is traced - its border colour (or a
+  see-through background) is the outside, **Threshold** per canvas says how different a pixel must be; the biggest shape and its
+  holes. **One canvas** = that outline extruded to the **Depth**. **Two or three** on different planes (front + right, + top) =
+  each extruded through the whole model and cut against the others (the three-view way: a front square + a side square = a
+  cube, + a circle from the top = a cylinder). The result is a 🧊 solid with its steps in the timeline.
 
 ### ␣ Space after a move = its dimensions (3.217.0)
 

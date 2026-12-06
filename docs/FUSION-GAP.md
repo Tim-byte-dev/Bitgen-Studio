@@ -138,7 +138,10 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
 - C1. ✅ (3.218.0) 🖼 Canvas: a picture on Top / Front / Right / the sketch plane (100 px = 1 m), 📏 Calibrate (two points + their
   real distance - scaled about the first), width / place / turn / offset / opacity / flips / hide / lock / delete, one ↶ step each,
   saved with the model (ppgeo, lib/pushPull.js); drawn as a picture quad that is never picked.
-- C2. ❌ 🧊 a model from canvases (each outline traced -> a profile -> extrude New + Intersect, or revolve).
+- C2. ✅ (3.219.0) 🧊 Model from canvases: each shown canvas's picture traced (border colour / see-through, a Threshold per canvas,
+  the biggest shape + holes, along the pixel edges, RDP) into a profile on its plane; one = extruded to a Depth, two or three =
+  each extruded through and ⊕ intersected with the first (two squares = a cube exactly, + a top circle = a cylinder within the
+  tracing's steps). (Revolve of a half-profile not offered yet.)
 - C3. ❌ ✨ AI help for busy photos.
 
 **Round I-B - the Design core**

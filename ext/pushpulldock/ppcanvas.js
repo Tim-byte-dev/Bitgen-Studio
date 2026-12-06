@@ -14,7 +14,12 @@
  *   Kept in the model (M.canvases - ppgeo toJson / fromJson, lib/pushPull.js), every change one ↶ step. Drawn in the view as a
  *   picture on a flat quad (not picked, not snapped to - the tools draw over it).
  *
- * Pure (Node: scripts/test-pp321800.js): PLANES, planeOf, clean, frameOf, toPlane, calibrate, quad.
+ * C2 (3.219.0) 🧊 A MODEL FROM CANVASES (the box's last part): each shown canvas's picture is traced (its border colour - or a
+ *   see-through background - is the outside; Threshold per canvas; the biggest shape + its holes; RDP) into a profile on its plane:
+ *   one canvas = ⬆ extruded to the Depth; two or three on different planes = each extruded THROUGH the whole model and the
+ *   others ⊕ INTERSECTED with the first (the three-view way) - a 🧊 solid whose steps stay in its ⏱ timeline.
+ * Pure (Node: scripts/test-pp321800.js, test-pp321900.js): PLANES, planeOf, clean, frameOf, toPlane, calibrate, quad, maskOf,
+ * largest, traceLoops, rdp, outlineOf, planeToWorld.
  */
 (function (root) {
   "use strict";
@@ -45,7 +50,7 @@
     const pl = c.plane, o = P3(pl.o), u = P3(pl.u), w = P3(pl.w), n = P3(pl.n); if (!o || !u || !w || !n) return null;
     const W = num(c.w, 1), H = num(c.h, 1); if (!(W > 0) || !(H > 0)) return null;
     return { id: +c.id || 0, name: String(c.name || "Canvas").slice(0, 60), src: c.src.slice(0, 400), plane: { o, u, w, n }, w: W, h: H, cx: num(c.cx, 0), cy: num(c.cy, 0), rot: num(c.rot, 0),
-      flipH: !!c.flipH, flipV: !!c.flipV, off: num(c.off, 0), op: Math.max(0.05, Math.min(1, num(c.op, 0.6))), hidden: !!c.hidden, lock: !!c.lock };
+      flipH: !!c.flipH, flipV: !!c.flipV, off: num(c.off, 0), op: Math.max(0.05, Math.min(1, num(c.op, 0.6))), hidden: !!c.hidden, lock: !!c.lock, thr: Math.max(1, Math.min(255, num(c.thr, 60))) };
   }
   /** the canvas's own axes in the world: its middle, X (along its width, turned), Y, n - flips are the quad's, not the axes' */
   function frameOf(c) {
@@ -69,7 +74,91 @@
     const uv = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => [c.flipH ? 1 - s : s, c.flipV ? 1 - t : t]);
     return { P, uv };
   }
-  const pure = { PX, PLANES, planeOf, clean, frameOf, toPlane, calibrate, quad };
+  /* ---- C2 (3.219.0): 🧊 A MODEL FROM CANVASES - each picture's outline traced (pure, on RGBA pixels) */
+  /** foreground pixels: a see-through picture = its opaque pixels; else the ones that differ from the border's colour by more than thr */
+  function maskOf(rgba, W, H, thr) {
+    const t = thr == null ? 60 : thr, m = new Uint8Array(W * H); let clear = 0, bn = 0; const bc = [0, 0, 0];
+    const px = (x, y) => 4 * (y * W + x);
+    for (let x = 0; x < W; x++) for (const y of [0, H - 1]) { const i = px(x, y); if (rgba[i + 3] < 128) clear++; bc[0] += rgba[i]; bc[1] += rgba[i + 1]; bc[2] += rgba[i + 2]; bn++; }
+    for (let y = 0; y < H; y++) for (const x of [0, W - 1]) { const i = px(x, y); if (rgba[i + 3] < 128) clear++; bc[0] += rgba[i]; bc[1] += rgba[i + 1]; bc[2] += rgba[i + 2]; bn++; }
+    const alpha = clear > bn * 0.5, b = bc.map((v) => v / bn);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = px(x, y); m[y * W + x] = alpha ? (rgba[i + 3] >= 128 ? 1 : 0) : (rgba[i + 3] >= 128 && Math.hypot(rgba[i] - b[0], rgba[i + 1] - b[1], rgba[i + 2] - b[2]) > t ? 1 : 0); }
+    return m;
+  }
+  /** the biggest 4-connected shape of a mask (the others cleared) -> {mask, n} */
+  function largest(m, W, H) {
+    const lab = new Int32Array(W * H), sizes = [0]; let id = 0;
+    for (let s0 = 0; s0 < W * H; s0++) {
+      if (!m[s0] || lab[s0]) continue; id++; let n = 0; const st = [s0]; lab[s0] = id;
+      while (st.length) { const k = st.pop(); n++; const x = k % W, y = (k - x) / W; [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]].forEach(([a, b2]) => { if (a < 0 || b2 < 0 || a >= W || b2 >= H) return; const j = b2 * W + a; if (m[j] && !lab[j]) { lab[j] = id; st.push(j); } }); }
+      sizes.push(n);
+    }
+    let best = 0; for (let i = 1; i < sizes.length; i++) if (!best || sizes[i] > sizes[best]) best = i;
+    const out = new Uint8Array(W * H); if (best) for (let k = 0; k < W * H; k++) out[k] = lab[k] === best ? 1 : 0;
+    return { mask: out, n: best ? sizes[best] : 0 };
+  }
+  /** a mask's outlines along the pixel edges (the shape on the right, y down): [{pts, area}] - the outer one has area > 0 */
+  function traceLoops(m, W, H) {
+    const on = (x, y) => x >= 0 && y >= 0 && x < W && y < H && m[y * W + x] === 1, out = new Map(), K = (x, y) => x + "," + y;
+    const addE = (a, b) => { const k = K(a[0], a[1]); if (!out.has(k)) out.set(k, []); out.get(k).push(b); };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      if (!on(x, y)) continue;
+      if (!on(x, y - 1)) addE([x, y], [x + 1, y]); if (!on(x + 1, y)) addE([x + 1, y], [x + 1, y + 1]);
+      if (!on(x, y + 1)) addE([x + 1, y + 1], [x, y + 1]); if (!on(x - 1, y)) addE([x, y + 1], [x, y]);
+    }
+    const loops = [];
+    for (const [k0, L0] of out) {
+      while (L0.length) {
+        const start = k0.split(",").map(Number), pts = [start]; let cur = start, prev = null, guard = 0;
+        for (;;) {
+          const L = out.get(K(cur[0], cur[1])); if (!L || !L.length) break;
+          let i = 0;
+          if (L.length > 1 && prev) { const d0 = [cur[0] - prev[0], cur[1] - prev[1]]; i = L.findIndex((q) => (q[0] - cur[0]) * d0[1] - (q[1] - cur[1]) * d0[0] < 0); if (i < 0) i = 0; }   // a pinch: turn the shape's way
+          const nx = L.splice(i, 1)[0]; prev = cur; cur = nx;
+          if (cur[0] === start[0] && cur[1] === start[1]) break;
+          pts.push(cur); if (++guard > 4 * W * H + 8) break;
+        }
+        // straight runs merged
+        const P = pts.filter((q, j) => { const a = pts[(j - 1 + pts.length) % pts.length], c = pts[(j + 1) % pts.length]; return (q[0] - a[0]) * (c[1] - q[1]) - (q[1] - a[1]) * (c[0] - q[0]) !== 0; });
+        let A = 0; for (let j = 0; j < P.length; j++) { const a = P[j], c = P[(j + 1) % P.length]; A += a[0] * c[1] - c[0] * a[1]; }
+        if (P.length >= 3) loops.push({ pts: P, area: A / 2 });
+      }
+    }
+    return loops;
+  }
+  /** Ramer-Douglas-Peucker on a closed loop (pixels) */
+  function rdp(P, tol) {
+    if (P.length < 4) return P.slice();
+    const seg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1e-12, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)); return Math.hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dy * t); };
+    const run = (Q) => { if (Q.length < 3) return Q; let k = 0, d = 0; for (let i = 1; i < Q.length - 1; i++) { const e = seg(Q[i], Q[0], Q[Q.length - 1]); if (e > d) { d = e; k = i; } } return d <= tol ? [Q[0], Q[Q.length - 1]] : run(Q.slice(0, k + 1)).slice(0, -1).concat(run(Q.slice(k))); };
+    let far = 0, fd = -1; P.forEach((q, i) => { const d = Math.hypot(q[0] - P[0][0], q[1] - P[0][1]); if (d > fd) { fd = d; far = i; } });
+    const a = run(P.slice(0, far + 1)), b = run(P.slice(far).concat([P[0]]));
+    return a.slice(0, -1).concat(b.slice(0, -1));
+  }
+  /** the picture's outline (the biggest shape + its holes) as points ON the canvas's plane [x, y] (m): {outer, holes} | null */
+  function outlineOf(c, rgba, W, H, thr, tol) {
+    const big = largest(maskOf(rgba, W, H, thr), W, H); if (!big.n) return null;
+    const L = traceLoops(big.mask, W, H); if (!L.length) return null;
+    const outer = L.reduce((a, x) => (x.area > a.area ? x : a));
+    const a = (c.rot || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const map = (q) => { let x = (q[0] / W - 0.5) * c.w, y = (0.5 - q[1] / H) * c.h; if (c.flipH) x = -x; if (c.flipV) y = -y; return [r9(c.cx + x * ca - y * sa), r9(c.cy + x * sa + y * ca)]; };
+    const t = tol == null ? 1 : tol;
+    return { outer: rdp(outer.pts, t).map(map), holes: L.filter((x) => x.area < 0).map((x) => rdp(x.pts, t).map(map)).filter((h) => h.length >= 3) };
+  }
+  /** an outline (outlineOf) as a solid's profile: {fr (its frame - ppsolid frameOf on the plane), sk (a sketch: mm)}; S = ppsolid */
+  function profileFor(c, o, S) {
+    const r6 = (x) => Math.round(x * 1e6) / 1e6, org = add(c.plane.o, mul(c.plane.n, c.off || 0)), fr = S.frameOf(c.plane.n, org);
+    const loc = (q) => { const p = S.toLocal(fr, planeToWorld(c, q)); return [r6(p[0]), r6(p[1])]; };
+    const outer = o.outer.map(loc), holes = o.holes.map((h) => h.map(loc));
+    let A = 0; outer.forEach((a, i) => { const b = outer[(i + 1) % outer.length]; A += a[0] * b[1] - b[0] * a[1]; });
+    const xs = outer.map((q) => q[0]), ys = outer.map((q) => q[1]);
+    return { fr, sk: { from: "shape", shapeProfiles: [{ outer: S.loopSegs(outer), holes: holes.map((h) => S.loopSegs(h)), area: Math.abs(A / 2) }], shapeAxes: {}, box: { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) } } };
+  }
+  /** the extrude of a canvas's profile: one canvas = D (mm) out along its normal; several = D through (both ways) */
+  const extrudeFeat = (k, D, one) => ({ type: "extrude", sketch: k, profiles: "all", dist: String(Math.round(D * 1e6) / 1e6), dir: one ? "one" : "sym", dist2: "0", z: "0", mode: "new" });
+  /** a point on the canvas's plane (m) -> the world */
+  const planeToWorld = (c, q) => add(add(add(c.plane.o, mul(c.plane.u, q[0])), mul(c.plane.w, q[1])), mul(c.plane.n, c.off || 0));
+  const pure = { PX, PLANES, planeOf, clean, frameOf, toPlane, calibrate, quad, maskOf, largest, traceLoops, rdp, outlineOf, planeToWorld, profileFor, extrudeFeat };
   const doc = root.document;
   if (isNode || !doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; root.PPCanvas = pure; return; }
 
@@ -165,6 +254,16 @@
     btn(c.lock ? "🔓 Unlock" : "🔒 Lock", "A locked canvas cannot be changed", () => set(c.id, { lock: !c.lock }, "canvas lock", true));
     btn("🗑", "Delete the canvas", () => { change("canvas delete", (M) => { M.canvases = list(M).filter((q) => q.id !== c.id); if (!M.canvases.length) delete M.canvases; }); U.cur = null; open(); });
     b.appendChild(acts);
+    // 3.219.0 (C2): 🧊 a model from the canvases shown - each picture's outline extruded through, the others INTERSECTED
+    const mh = el("div", "h"); mh.appendChild(el("span", "", "🧊 A model from canvases")); b.appendChild(mh);
+    const th = el("input"); th.type = "text"; th.dataset.k = "thr"; th.value = String(c.thr); th.onchange = () => { const v = parseFloat(th.value); if (v >= 1 && v <= 255) set(c.id, { thr: v }, "canvas threshold", true); else th.value = String(c.thr); };
+    row("Threshold", th, "how different from the picture's border colour a pixel must be to count as the shape (1 - 255; a see-through picture: its opaque pixels)");
+    const dp = el("input"); dp.type = "text"; dp.dataset.k = "depth"; if (U.depth == null) U.depth = Math.max(c.w, c.h) * 0.2; dp.value = G().fmtLen(U.depth);
+    dp.onchange = () => { const v = G().parseVcb(String(dp.value).replace(/\s+/g, "")); if (v && v.vals[0] > 0) U.depth = v.vals[0]; dp.value = G().fmtLen(U.depth); };
+    row("Depth", dp, "one canvas: how thick the model is (two or more: they cut each other through the whole model)");
+    const ma = el("div", "row"), mb = el("button", "", "🧊 Model from canvases"); mb.type = "button"; mb.dataset.act = "model";
+    mb.title = "Each shown canvas's outline (the biggest shape, its holes) becomes a profile: one canvas = extruded to the Depth; two or three on different planes = each extruded through and INTERSECTED (the three-view way) - a 🧊 solid with its steps in the timeline";
+    mb.onclick = () => model(); ma.appendChild(mb); b.appendChild(ma);
     if (U.cal) b.appendChild(el("div", "", U.cal.p.length < 2 ? "📏 click point " + (U.cal.p.length + 1) + " of 2 on the picture (Esc cancels)" : "📏 type the real distance in the Measurements box + Enter"));
   }
   function set(id, patch, label, evenLocked) {
@@ -227,6 +326,42 @@
     say("📏 calibrated - those two points are " + G().fmtLen(real) + " apart now (× " + (+r.k.toFixed(4)) + ")");
     return true;
   }
+  /** a picture's pixels (at most 400 px a side) -> {rgba, W, H} */
+  function pixelsOf(src) {
+    return new Promise((ok, no) => {
+      const im = new Image(); im.crossOrigin = "anonymous";
+      im.onload = () => { const k = Math.min(1, 400 / Math.max(im.naturalWidth, im.naturalHeight)), W = Math.max(2, Math.round(im.naturalWidth * k)), H = Math.max(2, Math.round(im.naturalHeight * k));
+        const cv = doc.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d"); g.drawImage(im, 0, 0, W, H); ok({ rgba: g.getImageData(0, 0, W, H).data, W, H }); };
+      im.onerror = () => no(new Error("the picture did not load")); im.src = src;
+    });
+  }
+  /** C2: the shown canvases -> one 🧊 solid (the first extruded, the others intersected with it) -> Promise<solid id | null> */
+  function model() {
+    const st = ST(), S = root.PPSolid, B = root.Body3D; if (!st || !st.M || !S || !B) return Promise.resolve(null);
+    const L = list(st.M).filter((c) => !c.hidden); if (!L.length) { say("🧊 no canvas shown"); return Promise.resolve(null); }
+    say("🧊 tracing " + L.length + " canvas" + (L.length > 1 ? "es" : "") + "…");
+    return Promise.all(L.map((c) => pixelsOf(c.src).then((px) => ({ c, o: outlineOf(c, px.rgba, px.W, px.H, c.thr, 1) })).catch(() => ({ c, o: null })))).then((R) => {
+      const ok = R.filter((r) => r.o && r.o.outer.length >= 3);
+      if (!ok.length) { say("🧊 no outline found - raise or lower the Threshold, or use a picture with a plain / see-through background"); return null; }
+      const span = Math.max(...ok.map((r) => Math.max(r.c.w, r.c.h, Math.abs(r.c.cx) * 2 + r.c.w, Math.abs(r.c.cy) * 2 + r.c.h)));
+      const one = ok.length === 1, D = (one ? U.depth || span * 0.2 : span * 2) * 1000;
+      const prof = (r) => profileFor(r.c, r.o, S), feat = (k) => extrudeFeat(k, D, one), r6 = (x) => Math.round(x * 1e6) / 1e6; void r6;
+      const P0 = prof(ok[0]);
+      return S.create({ name: "From canvases", sk: { c0: P0.sk }, fr: P0.fr, feat: feat("c0") }).then((sid) => {
+        if (sid == null) return null;
+        let chain = Promise.resolve(true);
+        ok.slice(1).forEach((r, i) => {
+          chain = chain.then((good) => {
+            if (!good) return false;
+            const so = S.solidOf(ST().M, sid); if (!so) return false;
+            const p = prof(r), k = "c" + (i + 1);
+            return S.addFeat(sid, { type: "combine", mode: "intersect", name: "Canvas " + r.c.name, tool: { params: [], features: [B.normFeature(Object.assign({ id: "fc" + Date.now().toString(36) + i }, feat(k), { name: "Extrude " + r.c.name }))], snap: { [k]: p.sk } }, steps: S.stepsOf(p.fr, so.fr) });
+          });
+        });
+        return chain.then((good) => { say(good ? "🧊 a solid from " + ok.length + " canvas" + (ok.length > 1 ? "es (each one's outline cuts the others - the three-view way)" : " - extruded " + G().fmtLen(D / 1000)) + " · its steps are in the timeline" : "🧊 " + (S.state.err || "the canvases' outlines did not meet")); return sid; });
+      });
+    });
+  }
   function install() {
     const st = ST(); if (!st || !st.V || !st.V.canvas || !st.V.hooks) { root.setTimeout(install, 500); return; }
     if (st.V.ppCanvas) return; st.V.ppCanvas = true;
@@ -251,6 +386,6 @@
     }, true);
     draw();
   }
-  root.PPCanvas = Object.assign({}, pure, { state: U, open, close, isOpen, add: addCanvas, place, set, draw, paint, startCal, calVcb, hitPlane });
+  root.PPCanvas = Object.assign({}, pure, { state: U, open, close, isOpen, add: addCanvas, place, model, pixelsOf, set, draw, paint, startCal, calVcb, hitPlane });
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", install); else root.setTimeout(install, 0);
 })(typeof window !== "undefined" ? window : globalThis);
