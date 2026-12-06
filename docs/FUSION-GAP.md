@@ -113,7 +113,13 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
   the face becomes lines); the round handles dragged in the view; ╱ Make straight; a node's ◠ Smooth / ◣ Corner; ⬆ ↻ ⧖ ➰ read the
   TRUE curve (one Bézier segment - an exact solid); saved. Found on the way: a right-click on a line opened nothing (the menu was
   for faces only).
-- C2. ❌ a 🧊 solid's edge (an `edgecurve` feature, the face it stays flat in named, the other face ruled / filled).
+- C2. ✅ (3.214.0) a 🧊 solid's edge: right-click = ⌒ Curve - flat in <each flat face on it, NAMED> / free 3D = ONE `edgecurve`
+  step (handles stored as offsets from the edge's ends, so they follow an earlier step; the edge found again by its ends, else as
+  long and the same way); OpenCascade rebuilds the two faces - the named one flat, the other RULED to its far side (a filling if
+  it is not a four-sided face) - checked by BRepCheck_Analyzer, a curve through the solid refused in words; the handles on the
+  solid (a dashed preview while dragged, one step on letting go); ✥ / 📐 / 🌐 / ╱ Make straight. Exact volumes checked in Node
+  (a box's edge bent k in the top plane = + 1000·k). Found on the way: OpenCascade lists a face's edges in no order and
+  MakeWire silently DROPS one that does not join on - chain them first (a face came out inside out).
 - C3. ❌ curved edges as ➰ / ⊚ paths, Shift = symmetric handles, several edges at once.
 
 **Round I-B - the Design core**

@@ -22,6 +22,15 @@
  *
  * Pure (Node: scripts/test-pp321100.js): faceName, canCurve, makeCurve, curveAt, isMid, resample, sync, setHandle, setHow,
  * straighten, smooth, corner, nodeEdges, segsOf, bez.
+ *
+ * C2 (3.214.0) - A 🧊 SOLID'S EDGE: right-click a straight edge of a solid = ⌒ Curve - flat in <each flat face on it, named> / free
+ *   3D. Picked = ONE `edgecurve` step in the solid's ⏱ timeline (PPSolid.curveEdge): {ref {p, a, b}, h [offsets of the two handles
+ *   from end a / end b], how, fn (the face it stays flat in), fname, fns}. OpenCascade (static/body3docc.js edgeCurve) rebuilds the
+ *   two faces on the edge: the named one flat with the curve in its outline, the other RULED to its far side (or a filling) - a curve
+ *   that runs into the solid is refused in words. The round handles show on the solid (a click on the curved edge, ✎ in the
+ *   timeline); a drag draws the curve dashed where it will go and letting go = ONE step (featSet). Right-click a curved one: ✥
+ *   Handles / 📐 Keep flat in <the other face> / 🌐 Free 3D / ╱ Make straight (its step out). Pure (scripts/test-pp321400.js):
+ *   straightPts, edgeFaces, curveDefaults, curveFeat, curveFeatAt, handlesOf, vecW.
  */
 (function (root) {
   "use strict";
@@ -57,12 +66,12 @@
     if (isMid(M, a) || isMid(M, b) || curveAt(M, a, b)) return { why: "already a curve" };
     const faces = M.f.filter((F) => inGrp(F, grp) && F.loops.some((l) => adjIn(l, a, b)));
     const line = M.e.find((E) => inGrp(E, grp) && ((E.a === a && E.b === b) || (E.a === b && E.b === a))) || null;
-    if (!faces.length && !line) return { why: "only the lines and faces you drew (a 🧊 solid's edges come next)" };
-    if (M.f.some((F) => !inGrp(F, grp) && F.loops.some((l) => adjIn(l, a, b)))) return { why: "a 🧊 solid's / a group's edge - not yet (open the group, or wait for the solid's edges)" };
+    if (!faces.length && !line) return { why: "only the lines and faces you drew here (a 🧊 solid's edge: right-click it on the solid)" };
+    if (M.f.some((F) => !inGrp(F, grp) && F.loops.some((l) => adjIn(l, a, b)))) return { why: "a group's edge - open the group first" };
     const e = sub(M.v[b], M.v[a]);
     if (faces.length) {
       const n = g.faceNormal(M, faces[0]);
-      if (faces.some((F) => Math.abs(dot(g.faceNormal(M, F), n)) < 0.999)) return { why: "an edge between two faces at an angle - a solid's edge (coming next: C2)" };
+      if (faces.some((F) => Math.abs(dot(g.faceNormal(M, F), n)) < 0.999)) return { why: "an edge between two faces at an angle - make it a 🧊 solid first (then right-click its edge)" };
       return { faces, line, n, name: faceName(n) };
     }
     // a line: the flat plane is the level one (a level line) or the upright one through it
@@ -204,14 +213,84 @@
     }
     return out;
   }
-  const pure = { N_SEG, bez, faceName, canCurve, makeCurve, curveAt, isMid, resample, sync, setHandle, setHow, straighten, smooth, corner, nodeEdges, segsOf };
+  /* ---- C2 (3.214.0): a 🧊 SOLID's edge - pure helpers on its OpenCascade mesh (the solid's own space, mm; ppbrep's edge polyline:
+     segment pairs). The edge becomes an `edgecurve` feature in the solid's ⏱ timeline (static/body3docc.js edgeCurve). */
+  const mvtx = (m, i) => [m.vertices[3 * i], m.vertices[3 * i + 1], m.vertices[3 * i + 2]];
+  function segDist(p, a, b) { const ab = sub(b, a), L2 = dot(ab, ab) || 1e-30, t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / L2)); return len(sub(p, add(a, mul(ab, t)))); }
+  const polyDist = (p, pts) => { let d = Infinity; for (let k = 0; k + 1 < pts.length; k += 2) d = Math.min(d, segDist(p, pts[k], pts[k + 1])); return d; };
+  /** a mesh edge that is one straight line (not closed) */
+  function straightPts(pts) {
+    const a = pts[0], b = pts[pts.length - 1], L = len(sub(b, a)); if (!(L > 1e-9)) return false;
+    return pts.every((q) => segDist(q, a, b) <= L * 1e-6);
+  }
+  /** the faces of the solid on an edge: [{g (the face's id), gr [start, count], flat, n (outward), c (its middle)}] */
+  function edgeFaces(m, pts) {
+    const a = pts[0], b = pts[pts.length - 1], tol = Math.max(1e-4, len(sub(b, a)) * 1e-5), out = [];
+    for (const g of m.faceGroups || []) {
+      const on = []; let nSum = [0, 0, 0], cSum = [0, 0, 0], k = 0, n0 = null, flat = true;
+      for (let i = g[0]; i + 2 < g[0] + g[1]; i += 3) {
+        const P = [0, 1, 2].map((j) => mvtx(m, m.triangles[i + j]));
+        P.forEach((q, j) => { cSum = add(cSum, q); k++; if (polyDist(q, pts) <= tol && !on.some((x) => len(sub(x, q)) <= tol)) on.push(q);
+          if (m.normals && m.normals.length) { const vi = m.triangles[i + j]; nSum = add(nSum, [m.normals[3 * vi], m.normals[3 * vi + 1], m.normals[3 * vi + 2]]); } });
+        const tn = cross(sub(P[1], P[0]), sub(P[2], P[0])); if (len(tn) > 1e-18) { const u = norm(tn); if (!n0) n0 = u; else if (Math.abs(dot(u, n0)) < 1 - 1e-6) flat = false; if (!(m.normals && m.normals.length)) nSum = add(nSum, tn); }
+      }
+      if (on.length < 2) continue;
+      let n = len(nSum) > 1e-12 ? norm(nSum) : n0 || [0, 0, 1];
+      if (flat && n0) n = dot(n0, n) < 0 ? mul(n0, -1) : n0;
+      out.push({ g: g[2], gr: [g[0], g[1]], flat, n: n.map(r9), c: mul(cSum, 1 / Math.max(1, k)) });
+    }
+    return out;
+  }
+  /** a new curve's handles as offsets from its ends [d1 (from a), d2 (from b)]: bulging 1/5 of the edge - 📐 in face F's plane, out of
+      it; 🌐 between both faces' outward normals */
+  function curveDefaults(pa, pb, faces, free, fi) {
+    const e = sub(pb, pa), L = len(e), k = 0.267 * L;
+    let d;
+    if (!free && faces[fi]) { const F = faces[fi]; d = norm(cross(F.n, e)); if (dot(d, sub(mul(add(pa, pb), 0.5), F.c)) < 0) d = mul(d, -1); }
+    else { const s = faces.reduce((acc, F) => add(acc, F.n), [0, 0, 0]); d = len(s) > 1e-9 ? norm(s) : (faces[0] ? faces[0].n : [0, 0, 1]); }
+    return [clean(add(mul(e, 1 / 3), mul(d, k))), clean(add(mul(e, -1 / 3), mul(d, k)))];
+  }
+  /** a curve feature's handles in the solid's space (as the engine puts them: 📐 into fn's plane through end a) */
+  function handlesOf(f, h0) {
+    const h = h0 || f.h, A = f.ref.a, B = f.ref.b;
+    let h1 = add(A, h[0]), h2 = add(B, h[1]);
+    if (f.how === "plane" && Array.isArray(f.fn)) { const n = norm(f.fn), fl = (q) => sub(q, mul(n, dot(sub(q, A), n))); h1 = fl(h1); h2 = fl(h2); }
+    return [h1, h2];
+  }
+  /** the edgecurve feature an edge of the solid IS (its ends = the feature's), the last one | null */
+  function curveFeatAt(so, pts) {
+    const a = pts[0], b = pts[pts.length - 1], tol = Math.max(1e-3, len(sub(b, a)) * 1e-3);
+    const L = ((so && so.body && so.body.features) || []).filter((f) => f.type === "edgecurve" && !f.off && f.ref && ((len(sub(f.ref.a, a)) <= tol && len(sub(f.ref.b, b)) <= tol) || (len(sub(f.ref.a, b)) <= tol && len(sub(f.ref.b, a)) <= tol)));
+    return L.length ? L[L.length - 1] : null;
+  }
+  /** a direction in the solid's space -> the world (its frame's rows) */
+  const vecW = (fr, v) => norm([0, 1, 2].map((i) => v[0] * fr.R[0][i] + v[1] * fr.R[1][i] + v[2] * fr.R[2][i]));
+  const toW = (fr, q) => [0, 1, 2].map((i) => fr.o[i] + fr.s * (q[0] * fr.R[0][i] + q[1] * fr.R[1][i] + q[2] * fr.R[2][i]));
+  const toL = (fr, p) => { const d = sub(p, fr.o); return [0, 1, 2].map((k) => dot(d, fr.R[k]) / fr.s); };
+  /** the feature for an edge of a solid made a curve: pts (the edge), faces (edgeFaces), fr (the solid's frame), free / fi */
+  function curveFeat(pts, faces, fr, free, fi) {
+    const a = pts[0], b = pts[pts.length - 1], mid = mul(add(a, b), 0.5);
+    const fns = faces.filter((F) => F.flat).map((F) => ({ n: F.n, name: faceName(vecW(fr, F.n)) }));
+    const F = !free ? faces[fi] : null;
+    return { ref: { p: clean(mid), a: clean(a), b: clean(b) }, h: curveDefaults(a, b, faces, free, fi), how: F ? "plane" : "free", fn: F ? F.n : null, fname: F ? faceName(vecW(fr, F.n)) : "", fns };
+  }
+  const pure = { N_SEG, bez, faceName, canCurve, makeCurve, curveAt, isMid, resample, sync, setHandle, setHow, straighten, smooth, corner, nodeEdges, segsOf, straightPts, edgeFaces, curveDefaults, handlesOf, curveFeatAt, curveFeat, vecW };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; root.PPCurves = pure; return; }
 
   /* ================================ the browser ================================ */
   const P = () => root.H3PushPull, ST = () => (P() ? P().state : null);
   const say = (t) => { if (P() && P().msg) P().msg(t); };
-  const U = { active: null, drag: null, hud: null, raf: 0, down: null };
+  const U = { active: null, drag: null, hud: null, raf: 0, down: null, solid: null };   // 3.214.0: solid = {sid, fid} - a 🧊 solid's curved edge whose handles show
+  const SO = () => root.PPSolid, BR = () => root.PPBrep;
+  /** 3.214.0: the handles being dragged (or built now) - offsets from the ends, else null */
+  const liveH = () => (U.drag && U.drag.solid ? U.drag.h : U.pend || null);
+  /** 3.214.0: the solid curve shown -> {so, f} | null (gone: an undo, another model) */
+  function solidCur() {
+    const st = ST(); if (!U.solid || !st || !st.M || !SO()) return null;
+    const so = SO().solidOf(st.M, U.solid.sid), f = so && so.body.features.find((x) => x.id === U.solid.fid);
+    return f && f.type === "edgecurve" && !f.off ? { so, f } : null;
+  }
   const curOf = (M) => (U.active != null && M && Array.isArray(M.cv) ? M.cv.find((c) => c.id === U.active) || null : null);
   function hudCanvas() {
     const st = ST(), V = st && st.V, host = doc.getElementById("ppView"); if (!V || !V.canvas || !host) return null;
@@ -223,14 +302,22 @@
   }
   /** the active curve's handles on screen: [{k, p (screen), end (screen)}] */
   function handles() {
-    const st = ST(), c = curOf(st && st.M); if (!c || !st.V) return [];
+    const st = ST(), sc = st && st.V ? solidCur() : null;
+    if (sc) { const H = handlesOf(sc.f, liveH()); return [0, 1].map((k) => ({ k, w: toW(sc.so.fr, H[k]), p: st.V.screen(toW(sc.so.fr, H[k])), end: st.V.screen(toW(sc.so.fr, k ? sc.f.ref.b : sc.f.ref.a)) })); }
+    const c = curOf(st && st.M); if (!c || !st.V) return [];
     return [0, 1].map((k) => ({ k, p: st.V.screen(c.h[k]), end: st.V.screen(st.M.v[k ? c.b : c.a]) }));
   }
   function draw() {
     U.raf = 0;
     const g = hudCanvas(); if (!g) return;
-    const st = ST(), c = curOf(st && st.M);
-    if (!c) { U.active = null; return; }
+    const st = ST(), c = curOf(st && st.M), sc = solidCur();
+    if (!c && !sc) { U.active = null; U.solid = null; return; }
+    if (sc && liveH()) {                                               // 3.214.0: the curve where it will go while a handle is dragged (built on letting go)
+      const H = handlesOf(sc.f, liveH()), A = sc.f.ref.a, B = sc.f.ref.b;
+      g.strokeStyle = "#f59e2c"; g.lineWidth = 2; g.setLineDash([6, 4]); g.beginPath();
+      for (let i = 0; i <= 32; i++) { const q = st.V.screen(toW(sc.so.fr, bez(A, H[0], H[1], B, i / 32))); if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }
+      g.stroke(); g.setLineDash([]);
+    }
     for (const h of handles()) {
       if (h.p[2] > 1 || h.end[2] > 1) continue;
       g.strokeStyle = "#2680eb"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(h.end[0], h.end[1]); g.lineTo(h.p[0], h.p[1]); g.stroke();
@@ -239,7 +326,7 @@
     }
     U.raf = root.requestAnimationFrame(draw);
   }
-  function show(c) { U.active = c ? c.id : null; if (!U.raf) U.raf = root.requestAnimationFrame(draw); if (!c) { const g = hudCanvas(); if (g) { /* cleared */ } } }
+  function show(c) { U.active = c ? c.id : null; U.solid = null; if (!U.raf) U.raf = root.requestAnimationFrame(draw); if (!c) { const g = hudCanvas(); if (g) { /* cleared */ } } }
   const mpos = (V, e) => { const r = V.canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   function grab(V, e) { const m = mpos(V, e); return handles().find((h) => h.p[2] <= 1 && Math.hypot(h.p[0] - m[0], h.p[1] - m[1]) <= 9) || null; }
   function planeHit(r, n, p) { const den = dot(n, r.d); if (Math.abs(den) < 1e-9) return null; const t = dot(sub(p, r.o), n) / den; return t > 0 ? add(r.o, mul(r.d, t)) : null; }
@@ -254,9 +341,53 @@
     P().commit(label, before); st.dirty = true; rebuild();
     return r;
   }
+  /** 3.214.0: a 🧊 solid's curved edge - its round handles shown (sid, fid = the solid, its edgecurve feature) */
+  function showSolid(sid, fid) {
+    U.active = null; U.solid = { sid, fid }; if (!U.raf) U.raf = root.requestAnimationFrame(draw);
+    const sc = solidCur(); if (sc) say("⌒ " + sc.f.name + " of " + sc.so.name + " - drag a round handle" + (sc.f.how === "plane" ? " (📐 it stays flat in " + (sc.f.fname || "its face") + ")" : " (🌐 anywhere)") + " · right-click the edge for more · Esc hides them");
+    return !!sc;
+  }
+  /** the edge of a solid under a screen point (ppbrep) -> {so, h (its pick), m (the mesh)} | {so, wait} | null */
+  function solidEdgeAt(p, at) {
+    const st = ST(); if (!st || !st.M || !p || !p.grp || p.grp === st.group || !SO() || !BR() || !at) return null;
+    const so = SO().solidByGroup(st.M, p.grp); if (!so) return null;
+    const m = SO().meshCached(so), h = BR().under({ clientX: at[0], clientY: at[1] }, so, "edge");
+    if (!m) return { so, wait: true };
+    return h && h.kind === "edge" ? { so, h, m } : { so, none: true };   // none: on the solid but not on an edge (its face / a hidden triangle line) - no edge menu
+  }
+  /** 3.214.0: the right-click menu for a 🧊 solid's edge - ⌒ Curve - flat in the <named> face / free 3D; a curved one: ✥ Handles,
+      📐 / 🌐, ╱ Make straight */
+  function solidMenu(x) {
+    const so = x.so, S = SO(), say2 = (t) => say("⌒ " + t);
+    if (x.wait) return { head: "🧊 " + so.name, keepSel: true, items: [["⏳ Reading the solid - right-click again", "Its edges are being read", () => say2("reading " + so.name + "'s edges - right-click again in a moment")]] };
+    const f = curveFeatAt(so, x.h.pts);
+    if (f) {
+      const set = (patch, label, msg) => () => { if (S.busy && S.busy()) return; S.featSet(so.id, f.id, patch, label).then((ok) => { if (ok) { showSolid(so.id, f.id); say2(msg); } }); };
+      const items = [["✥ Handles", "Show its two round handles - drag them in the view", () => showSolid(so.id, f.id)]];
+      (f.fns || []).forEach((F) => { if (!(f.how === "plane" && f.fn && dot(F.n, f.fn) > 0.999)) items.push(["📐 Keep flat in " + F.name, "Its handles kept in the plane of " + F.name + " - that face stays flat, the other one bends to the curve", set({ how: "plane", fn: F.n, fname: F.name }, "curve flat", "the curve stays flat in " + F.name)]); });
+      if (f.how === "plane") items.push(["🌐 Free 3D", "The handles go anywhere - both faces on the edge bend to the curve", set({ how: "free" }, "curve free 3D", "🌐 free 3D - drag the handles anywhere")]);
+      items.push(["╱ Make straight", "A straight edge again (its ⌒ step taken out of the timeline)", () => { if (S.busy && S.busy()) return; const del = root.PPTimeline && root.PPTimeline.del ? root.PPTimeline.del(so, f.id) : S.now(so.id, (o) => { o.body.features = o.body.features.filter((q) => q.id !== f.id); }, "solid make straight", true); Promise.resolve(del).then((ok) => { if (ok) { U.solid = null; say2("straight again"); } }); }]);
+      return { head: "⌒ A curved edge of " + so.name, keepSel: true, items };
+    }
+    const head = "╱ An edge of " + so.name;
+    if (!straightPts(x.h.pts)) return { head, keepSel: true, items: [["⌒ Curve - only a straight edge", "This edge is round already - pick a straight one", () => say2("only a straight edge of a solid can be curved")]] };
+    const faces = edgeFaces(x.m, x.h.pts);
+    if (faces.length !== 2) return { head, keepSel: true, items: [["⌒ Curve - " + (faces.length < 2 ? "an edge between two faces" : "an edge of two faces only"), "", () => say2("that edge is not between two faces of the solid")]] };
+    const make = (free, fi) => () => {
+      if (S.busy && S.busy()) return;
+      const feat = curveFeat(x.h.pts, faces, so.fr, free, fi);
+      S.curveEdge(so.id, feat).then((fid) => { if (fid) { if (BR().clearAuto) BR().clearAuto(); showSolid(so.id, fid); } });
+    };
+    const items = [];
+    faces.forEach((F, i) => { if (F.flat) { const nm = faceName(vecW(so.fr, F.n)); items.push(["⌒ Curve - flat in " + nm, "A Bézier curve whose handles stay in " + nm + " - that face stays flat (its outline gets the curve), the other one bends to it", make(false, i)]); } });
+    items.push(["⌒ Curve - free 3D", "A Bézier curve whose handles go anywhere - both faces bend to it", make(true, -1)]);
+    return { head, keepSel: true, items };
+  }
   /** the right-click menu for an edge / a node (ppfacemenu.js asks first) */
-  function menuFor(p) {
-    const st = ST(); if (!st || !st.M || !st.V || !p || !p.edge) return null;
+  function menuFor(p, at) {
+    const st = ST(); if (!st || !st.M || !st.V || !p) return null;
+    const se = solidEdgeAt(p, at); if (se) return se.none ? null : solidMenu(se);   // 3.214.0: a 🧊 solid's edge
+    if (!p.edge) return null;
     const ab = edgeOf(st, p); if (!ab) return null;
     const M = st.M, grp = st.group || null, sp = st.V.screen(p.point);
     // a node: the pick right by one end of the piece (not a curve's own sample)
@@ -299,8 +430,16 @@
     cv.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       U.down = { x: e.clientX, y: e.clientY };
-      const h = U.active != null ? grab(V, e) : null; if (!h) return;
-      const s = ST(), c = curOf(s.M); if (!c) return;
+      const h = U.active != null || U.solid ? grab(V, e) : null; if (!h) return;
+      const s = ST(), sc = solidCur();
+      if (sc) {                                                         // 3.214.0: a 🧊 solid's curve - its handle dragged on the face's plane (📐) or one facing the view (🌐)
+        if (SO().busy && SO().busy()) return;
+        e.stopImmediatePropagation(); e.preventDefault();
+        U.drag = { solid: true, k: h.k, h: sc.f.h.map((q) => q.slice()), n: sc.f.how === "plane" && sc.f.fn ? vecW(sc.so.fr, sc.f.fn) : norm(V.ray(e).d), p0: h.w, moved: false };
+        try { cv.setPointerCapture(e.pointerId); } catch (x) { /* fine */ }
+        return;
+      }
+      const c = curOf(s.M); if (!c) return;
       e.stopImmediatePropagation(); e.preventDefault();
       const r0 = V.ray(e);
       U.drag = { k: h.k, before: P().snapshot(), n: c.how === "plane" && c.n ? c.n : norm(r0.d), p0: c.h[h.k].slice(), moved: false };
@@ -309,6 +448,13 @@
     cv.addEventListener("pointermove", (e) => {
       if (!U.drag) return;
       e.stopImmediatePropagation();
+      if (U.drag.solid) {
+        const sc = solidCur(); if (!sc) { U.drag = null; return; }
+        const q = planeHit(V.ray(e), U.drag.n, U.drag.p0); if (!q) return;
+        const k = U.drag.k, L = toL(sc.so.fr, q); U.drag.h[k] = clean(sub(L, k ? sc.f.ref.b : sc.f.ref.a)); U.drag.moved = true;
+        if (!U.raf) U.raf = root.requestAnimationFrame(draw);
+        return;
+      }
       const s = ST(), c = curOf(s.M); if (!c) { U.drag = null; return; }
       const q = planeHit(V.ray(e), U.drag.n, U.drag.p0); if (!q) return;
       setHandle(s.M, c, U.drag.k, q); U.drag.moved = true; s.dirty = true; V.rebuild();
@@ -317,18 +463,26 @@
       if (!U.drag) {
         // a click on a curved edge shows its handles; a click elsewhere hides them
         if (e.type === "pointerup" && e.button === 0 && U.down && Math.hypot(e.clientX - U.down.x, e.clientY - U.down.y) < 4) {
-          const s = ST(), p = V.pick(e, { group: s.group }), ab = p && edgeOf(s, p), c = ab ? curveAt(s.M, ab[0], ab[1]) : null;
-          if (c) show(c); else if (U.active != null) show(null);
+          const s = ST(), p = V.pick(e, { group: s.group }), ab = p && p.edge ? edgeOf(s, p) : null, c = ab ? curveAt(s.M, ab[0], ab[1]) : null;
+          const se = !c ? solidEdgeAt(p, [e.clientX, e.clientY]) : null, sf = se && se.h ? curveFeatAt(se.so, se.h.pts) : null;   // 3.214.0: a click on a solid's curved edge shows its handles
+          if (c) show(c); else if (sf) showSolid(se.so.id, sf.id); else if (U.active != null || U.solid) show(null);
         }
         return;
       }
       e.stopImmediatePropagation();
-      const d = U.drag; U.drag = null; try { cv.releasePointerCapture(e.pointerId); } catch (x) { /* fine */ }
+      const d = U.drag; try { cv.releasePointerCapture(e.pointerId); } catch (x) { /* fine */ }
+      if (d.solid) {                                                    // 3.214.0: ONE step - the feature's handles changed, built again (refused in words if it can't be)
+        const sc = solidCur(); if (!d.moved || !sc) { U.drag = null; if (!U.raf) U.raf = root.requestAnimationFrame(draw); return; }
+        U.drag = null; U.pend = d.h;
+        SO().featSet(sc.so.id, sc.f.id, { h: d.h }, "solid curve handle").then((ok) => { U.pend = null; if (ok) say("⌒ " + sc.f.name + " changed - ↶ undoes it"); if (!U.raf) U.raf = root.requestAnimationFrame(draw); });
+        return;
+      }
+      U.drag = null;
       if (d.moved) { P().commit("curve handle", d.before); say("⌒ the curve changed - ↶ undoes it"); }
     };
     cv.addEventListener("pointerup", end, true); cv.addEventListener("pointercancel", end, true);
-    root.addEventListener("keydown", (e) => { if (e.key === "Escape" && U.active != null && !U.drag) { show(null); } }, true);
+    root.addEventListener("keydown", (e) => { if (e.key === "Escape" && (U.active != null || U.solid) && !U.drag) { show(null); } }, true);
   }
-  root.PPCurves = Object.assign({}, pure, { state: U, menuFor, show, handles, install });
+  root.PPCurves = Object.assign({}, pure, { state: U, menuFor, show, showSolid, solidCur, handles, install });
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", install); else root.setTimeout(install, 0);
 })(typeof window !== "undefined" ? window : globalThis);

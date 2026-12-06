@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.214.0": [
+      {
+        "id": "solid-curve-edge",
+        "text": "Sketcher: make a ⬚ box, right-click one of its top edges - the menu names the faces (⌒ Curve - flat in the top face / the front face / free 3D); pick flat in the top face: the edge bulges into a curve, the top stays flat and the side bends to it - one ⌒ step in the timeline",
+        "where": "📏 Sketcher, a ⬚ box + right-click an edge"
+      },
+      {
+        "id": "solid-curve-handles",
+        "text": "Sketcher: drag one of the curved edge's round handles - the dashed curve shows where it goes, letting go rebuilds the solid (Ctrl+Z undoes it); Esc hides the handles, a click on the curved edge shows them again",
+        "where": "📏 Sketcher, a curved edge of a solid"
+      },
+      {
+        "id": "solid-curve-menu",
+        "text": "Sketcher: right-click the curved edge - ✥ Handles / 📐 Keep flat in the other face / 🌐 Free 3D / ╱ Make straight all work; pulling a handle right through the solid is refused with a message (the solid stays as it was)",
+        "where": "📏 Sketcher, right-click a curved edge of a solid"
+      }
+    ],
     "3.213.0": [
       {
         "id": "media-along-live",

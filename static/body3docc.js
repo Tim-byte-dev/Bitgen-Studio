@@ -410,7 +410,7 @@
     pattern: "the copies could not be made - do they leave the body?", mirror: "the mirror could not be made",
     combine: "the two bodies could not be combined - do they touch or overlap?", split: "the body could not be split there",
     splitnone: "nothing of the solid is on the side kept - the cut is past it", splitall: "the cut does not cross the solid - nothing was taken off",
-    pushface: "the face could not be pushed that far", offsetface: "the face could not be offset that much", vmove: "the corners could not be moved there",
+    edgecurve: "the edge could not be curved that way - pull its handles in, or keep it flat in a face (📐)", pushface: "the face could not be pushed that far", offsetface: "the face could not be offset that much", vmove: "the corners could not be moved there",
     dimface: "the faces could not be moved to that distance", facesweep: "the face could not be swept that way - a tighter bend than the face is wide, or it runs into itself?", wrap: "the pattern could not be wrapped round the body",
     surfsketch: "the sketch could not be laid on the surface there (or raised / sunk) - try it smaller, a smaller height, or Project instead of Wrap",
   };
@@ -500,6 +500,104 @@
   function crossing(R, body, p, n, e) {
     const a = [0, 1, 2].map((k) => p[k] + n[k] * e), b = [0, 1, 2].map((k) => p[k] - n[k] * e);
     try { const inside = body.clone().intersect(R.makeLine(a, b)); let best = 0, bd = Infinity; for (const ed of (inside.edges || [])) for (const pt of [ed.startPoint, ed.endPoint]) { const hv = (pt.x - p[0]) * n[0] + (pt.y - p[1]) * n[1] + (pt.z - p[2]) * n[2]; if (Math.abs(Math.abs(hv) - e) < e * 1e-6) continue; if (Math.abs(hv) < bd) { bd = Math.abs(hv); best = hv; } } return best; } catch (err) { return 0; }
+  }
+  /* ---- 3.214.0: ⌒ EDGECURVE - a solid's straight (or curved) edge made ONE Bézier curve (C2 of claude/PROPOSAL-CURVE-EDGES.md).
+     op = {ref {p (its middle), a, b (its ends)}, h [d1 (handle 1 - from end a), d2 (handle 2 - from end b)], how "plane" | "free",
+     fn (the outward normal of the face it stays flat in)} - the body's own space (mm). The two faces on the edge are rebuilt
+     with the curve in their outline: a face whose new outline is flat = a flat face (📐: the handles are kept in fn's plane, so
+     that face stays flat); one that is not = the RULED face between the curve and its far side when it has four sides with
+     straight ones on the curve's ends (3.200.0's bent quad), else a filling surface. Sewn into a solid again and checked
+     (BRepCheck_Analyzer): a curve that runs into the solid is refused in words. Prototyped in Node against analytic volumes
+     (a 100 × 60 × 40 box's top front edge bent out k in the top plane = 240000 + 1000·k exactly) - scripts/test-pp321400.js. */
+  const tup3 = (p) => (p && p.toTuple ? p.toTuple() : p), nearP = (a, b, e) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) <= e;
+  /** the deepest a polyline's points leave their best plane (Newell's normal through their middle) */
+  function offPlane(pts) {
+    const c = [0, 1, 2].map((k) => pts.reduce((s, p) => s + p[k], 0) / pts.length); let n = [0, 0, 0];
+    for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1]); }
+    const l = Math.hypot(n[0], n[1], n[2]); if (!(l > 1e-18)) return Infinity; n = n.map((x) => x / l);
+    return Math.max(...pts.map((p) => Math.abs((p[0] - c[0]) * n[0] + (p[1] - c[1]) * n[1] + (p[2] - c[2]) * n[2])));
+  }
+  /** an edge as straight as a line (a LINE, or a B-spline that is one) */
+  function straightEdge(e) {
+    if (e.geomType === "LINE") return true;
+    const a = tup3(e.startPoint), b = tup3(e.endPoint), L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (!(L > 1e-9)) return false;
+    return [0.25, 0.5, 0.75].every((u) => { const q = tup3(e.pointAt(u)), m = [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * u); return nearP(q, m, L * 1e-7); });
+  }
+  /** the edge the feature curves: ends at ref.a / ref.b (either way round), else the nearest to its middle -> {e, pa, pb} */
+  function curvedEdgeOf(R, body, ref0) {
+    let ref = ref0;
+    const bb = body.boundingBox.bounds, tol = Math.max(1e-3, Math.hypot(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1], bb[1][2] - bb[0][2]) * 2e-3), v = R.makeVertex(ref.p);
+    let best = null, bd = Infinity, any = null, ad = Infinity;   // eslint: ref may be shifted below
+    for (const e of body.edges) {
+      let d = Infinity; try { d = R.measureDistanceBetween(e, v); } catch (x) { continue; }
+      const s = tup3(e.startPoint), t = tup3(e.endPoint), ends = (nearP(s, ref.a, tol) && nearP(t, ref.b, tol)) || (nearP(s, ref.b, tol) && nearP(t, ref.a, tol));
+      if (ends && d < bd) { bd = d; best = e; }
+      if (d < ad) { ad = d; any = e; }
+    }
+    let e = best || (ad < tol ? any : null);
+    if (!e) {                                                         // moved by an earlier step changed later (a push/pull typed again): the same edge - as long, the same way - nearest within its length
+      const u = v3s(ref.b, ref.a), L = Math.hypot(...u); let cd = Infinity;
+      for (const x of body.edges) {
+        const s = tup3(x.startPoint), t = tup3(x.endPoint), w = v3s(t, s), l = Math.hypot(...w); if (!(L > 1e-9) || Math.abs(l - L) > L * 0.01 || Math.abs(v3d(u, w)) < 0.9999 * L * l) continue;
+        let d = Infinity; try { d = R.measureDistanceBetween(x, v); } catch (y) { continue; }
+        if (d < cd && d <= L) { cd = d; e = x; }
+      }
+      if (e) { const s = tup3(e.startPoint), t = tup3(e.endPoint), sh = v3d(v3s(t, s), u) > 0 ? v3s(s, ref.a) : v3s(t, ref.a); ref = { p: v3a(ref.p, sh), a: v3a(ref.a, sh), b: v3a(ref.b, sh) }; }
+    }
+    if (!e) throw new Error("the curved edge is gone (an earlier feature changed it)");
+    const s = tup3(e.startPoint), t = tup3(e.endPoint), fwd = Math.hypot(...[0, 1, 2].map((k) => s[k] - ref.a[k])) <= Math.hypot(...[0, 1, 2].map((k) => t[k] - ref.a[k]));
+    return { e, pa: fwd ? s : t, pb: fwd ? t : s };
+  }
+  /** the handles where they go: the ends + the feature's offsets; 📐 = into the plane through end a across fn */
+  function curveHandles(op, pa, pb) {
+    let h1 = [0, 1, 2].map((k) => pa[k] + (+op.h[0][k] || 0)), h2 = [0, 1, 2].map((k) => pb[k] + (+op.h[1][k] || 0));
+    const n = op.how === "plane" && Array.isArray(op.fn) ? v3u(op.fn) : null;
+    if (n) { const fl = (q) => { const d = v3d(v3s(q, pa), n); return v3s(q, v3m(n, d)); }; h1 = fl(h1); h2 = fl(h2); }
+    return [h1, h2];
+  }
+  /** edges into one closed wire, end to end (OpenCascade lists a face's edges in no order - MakeWire DROPS one that does not join on) */
+  function chainWire(R, list) {
+    const ends = (x) => [tup3(x.startPoint), tup3(x.endPoint)], left = list.slice(), out = [left.shift()];
+    let tip = ends(out[0]), head = tip[0], cur = tip[1];
+    while (left.length) {
+      const i = left.findIndex((x) => { const [s, t] = ends(x); return nearP(s, cur, 1e-6) || nearP(t, cur, 1e-6); });
+      if (i < 0) throw new Error("a face's edges do not join up");
+      const [x] = left.splice(i, 1), [s, t] = ends(x); out.push(x); cur = nearP(s, cur, 1e-6) ? t : s;
+    }
+    if (!nearP(head, cur, 1e-6)) throw new Error("a face's edges do not close");
+    const w = R.assembleWire(out); if (w.edges.length !== list.length) throw new Error("a face's outline did not join up");
+    return w;
+  }
+  function edgeCurve(R, body, op) {
+    const { e: E, pa, pb } = curvedEdgeOf(R, body, op.ref), [h1, h2] = curveHandles(op, pa, pb);
+    if (nearP(pa, pb, 1e-9)) throw new Error("a closed edge (a circle) cannot be curved - pick a straight one");
+    const cur = R.makeBezierCurve([pa, h1, h2, pb]), out = []; let n = 0;
+    for (const f of body.faces) {
+      const ow = f.clone().outerWire(), es = ow.edges, inner = f.clone().innerWires();
+      const inOuter = es.some((x) => x.isSame(E)), inHole = inner.some((w) => w.edges.some((x) => x.isSame(E)));
+      if (!inOuter && !inHole) { out.push(f); continue; }
+      n++;
+      const swap = (list) => list.map((x) => (x.isSame(E) ? cur.clone() : x.clone()));
+      const wire = chainWire(R, swap(es)), holes = inner.map((w) => (inHole && w.edges.some((x) => x.isSame(E)) ? chainWire(R, swap(w.edges)) : w));
+      const pts = []; swap(es).concat(...holes.map((w) => w.edges)).forEach((x) => { for (let i = 0; i < 8; i++) pts.push(tup3(x.pointAt(i / 8))); });
+      if (offPlane(pts) < 1e-6) { out.push(R.makeFace(wire, holes)); continue; }
+      if (inHole || holes.length) throw new Error("a face with a hole cannot bend to the curve - keep the curve flat in that face (📐)");
+      const touches = (x, p) => nearP(tup3(x.startPoint), p, 1e-6) || nearP(tup3(x.endPoint), p, 1e-6);
+      const rest = es.filter((x) => !x.isSame(E)), sa = rest.find((x) => touches(x, pa)), sb = rest.find((x) => x !== sa && touches(x, pb)), far = rest.find((x) => x !== sa && x !== sb);
+      if (es.length === 4 && sa && sb && far && straightEdge(sa) && straightEdge(sb)) {        // a bent quad: the straight lines from the curve to its far side
+        const other = (x, p) => (nearP(tup3(x.startPoint), p, 1e-6) ? tup3(x.endPoint) : tup3(x.startPoint)), oa = other(sa, pa), ob = other(sb, pb);
+        const farE = straightEdge(far) ? R.makeLine(oa, ob) : far.clone();
+        const oc = R.getOC(), ts = new oc.BRepOffsetAPI_ThruSections(false, true, 1e-6);
+        try { ts.AddWire(R.assembleWire([cur.clone()]).wrapped); ts.AddWire(R.assembleWire([farE]).wrapped); ts.Build(); const fs = R.cast(ts.Shape()).faces; if (fs.length === 1) { out.push(fs[0]); continue; } }
+        catch (x) { /* a filling below */ } finally { ts.delete(); }
+      }
+      try { out.push(R.makeNonPlanarFace(wire)); } catch (x) { throw new Error("the face beside the edge could not follow the curve - try 📐 flat in a face, or a smaller bend"); }
+    }
+    if (n !== 2) throw new Error(n < 2 ? "that edge is not between two faces of the solid" : "that edge is shared by more than two faces");
+    let sol; try { sol = R.makeSolid(out); } catch (x) { throw new Error("the curved faces did not close into a solid - a smaller bend?"); }
+    const oc = R.getOC(), an = new oc.BRepCheck_Analyzer(sol.wrapped, true, false), ok = an.IsValid(); an.delete();
+    if (!ok || !(R.measureVolume(sol) > 0)) throw new Error("the curve runs into the solid - pull its handles in (or the other way)");
+    return sol;
   }
   /** the analytic surface of the face nearest p: {kind: sphere | cylinder | cone | plane | other, prm, type} (read off
       the face's own parameters: two circles of it at u 0 / π) */
@@ -741,6 +839,7 @@
           tools[op.id] = { t: fs.solid, mode: fs.mode }; body = out;
         }
         else if (op.op === "vmove") body = moveCorners(R, body, op.moves);              // 3.145.0
+        else if (op.op === "edgecurve") body = edgeCurve(R, body, op);                 // 3.214.0: ⌒ a solid's edge curved
         else if (op.op === "offsetface") body = offsetFace(R, body, op, tools);        // 3.145.0
         else if (op.op === "pattern" || op.op === "mirror") {             // 3.148.0
           const src = op.of ? tools[op.of] : { t: body.clone(), mode: "join" };
@@ -826,7 +925,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, halfSpace, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing };
+  const Body3DOCC = { load, build, step, buildWith, halfSpace, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

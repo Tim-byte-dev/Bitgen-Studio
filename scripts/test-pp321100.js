@@ -126,7 +126,7 @@ const polyArea = (P) => { let a = 0; for (let i = 0; i < P.length; i++) { const 
   const EJ = JSON.parse(src("ext/pushpulldock/ext.json")).scripts, FM = src("ext/pushpulldock/ppfacemenu.js"), SO = src("ext/pushpulldock/ppsolid.js"), GE = src("ext/pushpulldock/ppgeo.js");
   check("ext.json: ppcurves.js right after ppnodes.js", EJ.indexOf("ppcurves.js") === EJ.indexOf("ppnodes.js") + 1);
   check("ppfacemenu: the extensions' menus first (U.extra - ppcurves' edges / nodes), a pick without a face picks nothing",
-    /for \(const f of U\.extra \|\| \[\]\) \{ try \{ const r = f\(p\); if \(r\) return r; \}/.test(FM) && /if \(p\.face\) pick\(p\.face\);/.test(FM) && /FM\.extra = \(FM\.extra \|\| \[\]\)\.concat\(\[menuFor\]\)/.test(src("ext/pushpulldock/ppcurves.js")));
+    /for \(const f of U\.extra \|\| \[\]\) \{ try \{ const r = f\(p(?:, at)?\); if \(r\) return r; \}/.test(FM) && /if \(p\.face(?: && !L\.keepSel)?\) pick\(p\.face\);/.test(FM) && /FM\.extra = \(FM\.extra \|\| \[\]\)\.concat\(\[menuFor\]\)/.test(src("ext/pushpulldock/ppcurves.js")));
   check("ppsolid: every profile loop through segsFor (the curves as one Bézier) - extrude / revolve, loft, sweep", (SO.match(/segsFor\(M, F\.loops\[/g) || []).length >= 4);
   check("saved: ppgeo toJson / fromJson / gc and lib/pushPull.js keep cv; ppnodes: a sample is not a node",
     /M\.cv && M\.cv\.length \? \{ cv: M\.cv \}/.test(GE) && /if \(Array\.isArray\(o\.cv\)\)/.test(GE) && /if \(Array\.isArray\(M\.cv\)\) M\.cv = M\.cv\.filter/.test(GE) && /Array\.isArray\(m\.cv\) && m\.cv\.length \? \{ cv: m\.cv \}/.test(src("lib/pushPull.js"))

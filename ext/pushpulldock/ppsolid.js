@@ -263,7 +263,7 @@
     return null;
   }
   const fmt = (mm) => (G() ? G().fmtLen((+mm || 0) / MM) : (+mm / MM) + " m");
-  const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "◇", dimface: "↔", split: "⌿", facesweep: "⤳", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍", surfsketch: "✏" };   // 3.176.0: + ✏
+  const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "◇", dimface: "↔", split: "⌿", facesweep: "⤳", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍", surfsketch: "✏", edgecurve: "⌒" };   // 3.214.0: + ⌒   // 3.176.0: + ✏
   const MODEW = { join: "Join", cut: "Cut", intersect: "Intersect", new: "New" };
   function labelOf(f0) {
     if (!f0) return "";
@@ -279,6 +279,7 @@
     if (f.type === "pushface") return ICON.pushface + " " + f.name + " - " + fmt(f.dist);
     if (f.type === "facesweep") return ICON.facesweep + " " + f.name + " - " + fmt(f.dist) + (+f.angle ? ", bent " + f.angle + "°" : "") + (+f.scaleX !== 100 || +f.scaleY !== 100 ? ", end " + f.scaleX + " × " + f.scaleY + " %" : "");   // 3.170.0
     if (f.type === "offsetface") return ICON.offsetface + " " + f.name + " - inset " + fmt(f.inset) + (+f.depth ? ", " + fmt(f.depth) + " deep" : "");
+    if (f.type === "edgecurve") return ICON.edgecurve + " " + f.name + " - " + (f.how === "plane" ? "flat in " + (f.fname || "its face") : "free 3D");   // 3.214.0 (ppcurves.js)
     if (f.type === "vmove") return ICON.vmove + " " + f.name + " - " + (f.moves || []).length + " corner" + ((f.moves || []).length === 1 ? "" : "s");
     if (f.type === "shell") return ICON.shell + " " + f.name + " - " + fmt(f.thick) + " (open " + f.face + ")";
     if (f.type === "pattern") return "⊞ " + f.name + " - " + (f.kind === "circ" ? f.count + " round" : f.count + (+f.count2 > 1 ? " × " + f.count2 : "") + " in a row");
@@ -372,7 +373,7 @@
   const fresh = (json) => G().fromJson(JSON.parse(json));
   const pickedSolids = (st) => { const ids = []; (st.sel.f || []).forEach((id) => { const F = G().face(st.M, id); const so = F && F.grp ? solidByGroup(st.M, F.grp) : null; if (so && !ids.includes(so.id) && F.grp !== st.group) ids.push(so.id); }); return ids; };
   const nameFor = (M, base) => { let n = 1; while (solids(M).some((s) => s.name === base + " " + n)) n++; return base + " " + n; };
-  const NAMES = { pushface: "Push/Pull", offsetface: "Offset", vmove: "Move corners", facesweep: "Sweep face", surfsketch: "Surface sketch" };   // 3.176.0: + ✏   // 3.170.0: + ⤳   // 3.165.0
+  const NAMES = { edgecurve: "Curve edge", pushface: "Push/Pull", offsetface: "Offset", vmove: "Move corners", facesweep: "Sweep face", surfsketch: "Surface sketch" };   // 3.176.0: + ✏   // 3.170.0: + ⤳   // 3.165.0
   const featName = (so, type) => { const n = (so ? so.body.features.filter((f) => f.type === type).length : 0) + 1; return (NAMES[type] || type[0].toUpperCase() + type.slice(1)) + " " + n; };
   const lenVal = (text) => { const v = G().parseVcb(String(text).replace(/\s+/g, "")); return v && v.vals.length ? String(r6(v.vals[0] * MM)) : null; };
 
@@ -555,6 +556,7 @@
   function edit(sid, fid) {
     const st = ST(), so = solidOf(st.M, sid), f = so && so.body.features.find((x) => x.id === fid); if (!f) return;
     if (U.sess) cancel(true);
+    if (f.type === "edgecurve" && root.PPCurves && root.PPCurves.showSolid) { root.PPCurves.showSolid(sid, fid); return; }   // 3.214.0: ✎ = its round handles on the solid
     const one = f.type === "combine" && f.tool.features.length === 1 ? f.tool.features[0] : null, base = one || f, d = pickKeys(base);
     if (f.type === "combine") d.cmode = f.mode;
     if (base.type === "sweep") { const ps = (one ? f.tool.snap : so.sk)[base.path] || so.sk[base.path]; if (ps && ps.shapePath3) d.p3 = true; }   // 3.166.0
@@ -593,6 +595,11 @@
   function moveCorners(sid, moves, label) {
     const fid = "f" + Date.now().toString(36) + (++kseq).toString(36);
     return now(sid, (so) => { insertFeat(so, B3().normFeature({ id: fid, type: "vmove", name: featName(so, "vmove"), moves })); }, label || "solid move", true, { own: [fid] }).then((ok) => (ok ? fid : null));
+  }
+  /** 3.214.0 (ppcurves.js): ⌒ a solid's edge curved - an edgecurve feature at the marker, ONE step -> Promise<the feature's id | null> */
+  function curveEdge(sid, feat) {
+    const fid = "f" + Date.now().toString(36) + (++kseq).toString(36);
+    return now(sid, (so) => { insertFeat(so, B3().normFeature(Object.assign({}, feat, { id: fid, type: "edgecurve", name: featName(so, "edgecurve") }))); }, "solid curve edge", true, { own: [fid] }).then((ok) => (ok ? fid : null));
   }
   /** 3.201.0 (ppaibuild.js - the chat builds): one feature added at the marker, ONE step -> Promise<boolean> (false = it failed,
    *  the change refused - PPSolid.state.err says why) */
@@ -995,7 +1002,7 @@
   /** 3.206.0 (ppfacemenu.js - ⧖ Loft to…): a tool's session made elsewhere ({mode "new", type, sk, fr, faces, d, feat}) - the usual panel */
   function startSess(sess) { if (U.sess) cancel(true); start(sess); }
 
-  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, startSess, paint, ok, cancel, edit, now, create, pushFace, featSet, moveCorners, addFeat, combineNow, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
+  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, startSess, paint, ok, cancel, edit, now, create, pushFace, featSet, moveCorners, curveEdge, addFeat, combineNow, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
     MESH,                                                               // 3.175.0: the built meshes (ppfeat: a solid's box)
     handles: () => (U.sess ? handles(U.sess) : []), onScreen, dragging: () => !!drag, faceLabel, stepOf });
 })(typeof window !== "undefined" ? window : globalThis);

@@ -11545,7 +11545,13 @@ In the **📏 Sketcher**, the right-click menu works on the **edges** and **corn
 - **Right-click a corner**: **◠ Smooth** - the two edges through it curve smoothly through it (a straight one becomes a curve), their
   handles in one line: drag one and the other turns with it. **◣ Corner** - the handles move on their own again.
 - **⬆ Extrude, ↻ Revolve, ⧖ Loft, ➰ Sweep** use the TRUE curve - the solid's side is one smooth surface, not facets. Push/Pull,
-  snaps and Erase still work on the drawing (the curve is drawn through 16 points). A 🧊 solid's own edges are next.
+  snaps and Erase still work on the drawing (the curve is drawn through 16 points).
+- **A 🧊 solid's edge** (3.214.0): right-click a straight edge of a solid - the menu names the flat faces on it: **⌒ Curve - flat
+  in the top face** / **… in the front face** keeps that face flat (its outline gets the curve) and bends the other face to it;
+  **⌒ Curve - free 3D** bends both. It is ONE ⌒ step in the solid's ⏱ timeline. Drag a round handle - a dashed curve shows where it
+  goes, letting go rebuilds the solid (one ↶ step); click the curved edge (or ✎ its step) to show the handles again, Esc hides
+  them. Right-click the curved edge: **✥ Handles**, **📐 Keep flat in** the other face, **🌐 Free 3D**, **╱ Make straight**. A
+  curve that would run through the solid is refused with a message.
 
 ### Nodes with the Pen and the Line tools: click = pick, drag = move, double-click = delete (3.208.0)
 

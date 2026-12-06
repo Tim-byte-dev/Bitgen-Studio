@@ -177,8 +177,8 @@
   }
   function closeMenu() { if (U.menu) { U.menu.remove(); U.menu = null; } }
   /** the menu for a right-click at a pick (V.pick) - null when there is nothing for it there */
-  function itemsFor(p) {
-    for (const f of U.extra || []) { try { const r = f(p); if (r) return r; } catch (e) { /* an extension's menu failed */ } }   // 3.211.0: ⌒ edges / ◆ nodes (ppcurves.js)
+  function itemsFor(p, at) {
+    for (const f of U.extra || []) { try { const r = f(p, at); if (r) return r; } catch (e) { /* an extension's menu failed */ } }   // 3.211.0: ⌒ edges / ◆ nodes (ppcurves.js)
     const st = ST(); if (!st || !st.M || !p || !p.face) return null;
     const F = G().face(st.M, p.face); if (!F || F.grp) return null;      // a drawn (loose) face only
     const host = hostOf(st.M, p.face, p.point);
@@ -194,10 +194,10 @@
   }
   function openMenu(p, at) {
     closeMenu(); stopWait(true);
-    const L = itemsFor(p); if (!L) return false;
+    const L = itemsFor(p, at); if (!L) return false;   // 3.214.0: + where (a 🧊 solid's edge is found under it - ppcurves)
     css();
     const v = $("ppView"); if (!v) return false;
-    if (p.face) pick(p.face);
+    if (p.face && !L.keepSel) pick(p.face);                              // 3.214.0: a 🧊 solid's edge menu leaves the selection be
     const m = el("div"); m.id = "ppFaceMenu"; U.menu = m;
     ["pointerdown", "pointerup", "pointermove", "wheel", "contextmenu", "click", "dblclick", "keydown"].forEach((t) => m.addEventListener(t, (e) => e.stopPropagation()));
     m.appendChild(el("div", "h", L.head));
