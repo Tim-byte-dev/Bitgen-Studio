@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.205.0": [
+      {
+        "id": "pick-drawn-shape",
+        "text": "Sketcher: click a solid's top face, draw a ▭ rectangle (or a circle) on it, then ➤ click inside the shape - the shape is picked (it used to pick the whole face); click beside it - the solid's face",
+        "where": "📏 Sketcher, a solid"
+      }
+    ],
     "3.204.0": [
       {
         "id": "export-3mf",

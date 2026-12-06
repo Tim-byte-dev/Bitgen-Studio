@@ -293,13 +293,20 @@
     function hitFace(ev, grp) {
       cam.updateMatrixWorld(); rc.setFromCamera(ndc(ev), cam);      // 2.624.0: a camera moved since the last frame (not drawn yet) is picked where it is now
       const hits = rc.intersectObjects(faceMeshes.filter((m) => m.visible || V.styleName === "wire"), false);
+      let first = null;
       for (const h of hits) {
         if (!kept([h.point.x, h.point.y, h.point.z])) continue;           // 3.164.0: cut away by the section - not there to click
         const fid = h.object.userData.tri2f[h.faceIndex]; const F = G().face(V.M, fid); if (!F) continue;
         if (grp !== undefined && grp !== null && F.grp !== grp) continue;
-        return { face: fid, point: [h.point.x, h.point.y, h.point.z], n: G().faceNormal(V.M, F), dist: h.distance };
+        const r = { face: fid, point: [h.point.x, h.point.y, h.point.z], n: G().faceNormal(V.M, F), dist: h.distance, grp: F.grp };
+        if (!first) { first = r; if (F.grp == null) break; continue; }
+        // 3.205.0 (Tim: "if a shape is drawn on a face in sketcher it is not selectable i can only select the complete face"): a
+        // shape drawn ON a solid's / a group's face lies at the same depth - the drawn (loose) face wins the tie
+        if (h.distance - first.dist > Math.max(1e-6, first.dist * 1e-6)) break;
+        if (F.grp == null) { first = r; break; }
       }
-      return null;
+      if (first) delete first.grp;
+      return first;
     }
     const d2 = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
     /** 3.180.0: is the point in sight - no face of the model in front of it (see-through styles: always) */
