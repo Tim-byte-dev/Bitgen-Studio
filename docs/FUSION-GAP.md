@@ -141,7 +141,10 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
 - C2. ✅ (3.219.0) 🧊 Model from canvases: each shown canvas's picture traced (border colour / see-through, a Threshold per canvas,
   the biggest shape + holes, along the pixel edges, RDP) into a profile on its plane; one = extruded to a Depth, two or three =
   each extruded through and ⊕ intersected with the first (two squares = a cube exactly, + a top circle = a cylinder within the
-  tracing's steps). (Revolve of a half-profile not offered yet.)
+  tracing's steps). ✅ (3.220.0) ↻ Revolve: the picked canvas's outline cut at an axis (│ its middle / ▏ its left edge / ─ across;
+  the picture's turn followed; a hole on the axis left out, > 2 crossings refused) and turned 360° - its frame's own Y = the axis
+  (exact on a turned canvas); 👁 Outline previews the traced shapes / the kept half before building. Stability / UX: the outlines
+  traced once per picture + threshold + place (the preview and the build share them); "round the ax edge" now "round its axis".
 - C3. ❌ ✨ AI help for busy photos.
 
 **Round I-B - the Design core**

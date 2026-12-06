@@ -275,7 +275,7 @@
     if (!f0) return "";
     const f = Object.assign({}, f0, { name: f0.name || f0.type });
     if (f.type === "extrude") return ICON.extrude + " " + f.name + " - " + fmt(f.dist) + (f.dir === "sym" ? " ⇕" : f.dir === "two" ? " / " + fmt(f.dist2) : "");
-    if (f.type === "revolve") return ICON.revolve + " " + f.name + " - " + f.angle + "° round the " + (f.axis === "line" ? "picked line" : f.axis + " edge");
+    if (f.type === "revolve") return ICON.revolve + " " + f.name + " - " + f.angle + "° round " + (f.axis === "line" ? "the picked line" : f.axis === "ax" ? "its axis" : "the " + f.axis + " edge");   // 3.220.0: "ax" (⬚ Shapes, ↻ canvases) = its axis
     if (f.type === "loft") return ICON.loft + " " + f.name + " - " + (f.sketches || []).length + " profiles" + (f.ruled ? ", ruled" : "");
     if (f.type === "sweep" && f.pshape) return "⊚ " + f.name + " - " + (f.pshape === "round" ? "⌀ " + fmt(f.dia) : fmt(f.pw) + " × " + fmt(f.ph)) + (+f.wall ? ", wall " + fmt(f.wall) : "");   // 3.171.0
     if (f.type === "sweep") return ICON.sweep + " " + f.name + " - along its path" + (+f.twist ? ", twist " + f.twist + "°" : "") + ((f.scaleX && +f.scaleX !== 100) || (f.scaleY && +f.scaleY !== 100) ? ", end " + (f.scaleX === f.scaleY ? f.scaleX : f.scaleX + "×" + f.scaleY) + " %" : "");

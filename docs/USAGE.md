@@ -11455,6 +11455,14 @@ Pick part of a 🧊 solid with **➤ Select** (a face, an edge or a corner - Shi
   holes. **One canvas** = that outline extruded to the **Depth**. **Two or three** on different planes (front + right, + top) =
   each extruded through the whole model and cut against the others (the three-view way: a front square + a side square = a
   cube, + a circle from the top = a cylinder). The result is a 🧊 solid with its steps in the timeline.
+- **↻ Revolve a canvas** (3.220.0): the box's **Way** = **↻ Revolve (a turned shape)** turns the picked canvas's outline round an
+  **Axis** - **│ Up through its middle** (a whole side view of a vase, a bottle, a chess piece: its right half is turned),
+  **▏ Up along its left edge** (a half profile drawn to the right of the axis) or **─ Across its middle** (lying down: its top
+  half). The axis follows the picture as shown (its Turn). A hole the axis crosses is left out (the box says so); an outline that
+  crosses the axis more than twice is refused - pick another axis. One ↻ step, "360° round its axis", in the timeline.
+- **👁 Outline** (3.220.0): shows what will be built before you build it - the traced shape on each shown canvas, filled
+  see-through orange (holes edged blue; with ↻ only the kept half and the axis, dashed) - and the box says each one's corners. Change
+  the **Threshold** until it fits; building switches it off.
 
 ### ␣ Space after a move = its dimensions (3.217.0)
 

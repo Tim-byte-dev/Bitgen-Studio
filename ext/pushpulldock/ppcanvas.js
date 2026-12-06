@@ -18,8 +18,13 @@
  *   see-through background - is the outside; Threshold per canvas; the biggest shape + its holes; RDP) into a profile on its plane:
  *   one canvas = ⬆ extruded to the Depth; two or three on different planes = each extruded THROUGH the whole model and the
  *   others ⊕ INTERSECTED with the first (the three-view way) - a 🧊 solid whose steps stay in its ⏱ timeline.
- * Pure (Node: scripts/test-pp321800.js, test-pp321900.js): PLANES, planeOf, clean, frameOf, toPlane, calibrate, quad, maskOf,
- * largest, traceLoops, rdp, outlineOf, planeToWorld.
+ * 3.220.0 ↻ REVOLVE A HALF PROFILE + 👁 THE OUTLINE BEFORE BUILDING: the box's Way = ⬆ Extrude · ⊕ intersect (3.219) or ↻ Revolve -
+ *   the picked canvas's outline cut at the Axis (│ up through its middle / ▏ along its left edge / ─ across its middle - following
+ *   the picture as shown), its right (top) half turned a whole turn round it = a vase / bottle from ONE side picture; a hole the axis
+ *   crosses is left out. 👁 Outline draws the traced outlines on the canvases (orange, holes blue; ↻ the kept half + the axis dashed)
+ *   with their corner counts - set the Threshold before building. The outlines are traced once per picture / threshold / place.
+ * Pure (Node: scripts/test-pp321800.js, test-pp321900.js, test-pp322000.js): PLANES, planeOf, clean, frameOf, toPlane, calibrate, quad,
+ * maskOf, largest, traceLoops, rdp, outlineOf, planeToWorld, profileFor, halfOf, revolveFeat, traceKey.
  */
 (function (root) {
   "use strict";
@@ -145,27 +150,72 @@
     const t = tol == null ? 1 : tol;
     return { outer: rdp(outer.pts, t).map(map), holes: L.filter((x) => x.area < 0).map((x) => rdp(x.pts, t).map(map)).filter((h) => h.length >= 3) };
   }
-  /** an outline (outlineOf) as a solid's profile: {fr (its frame - ppsolid frameOf on the plane), sk (a sketch: mm)}; S = ppsolid */
+  /** an outline (outlineOf / halfOf) as a solid's profile: {fr (its frame - ppsolid frameOf on the plane), sk (a sketch: mm)}; S = ppsolid.
+   * 3.220.0: an outline with an `axis` (halfOf) carries it as the sketch's shapeAxes.ax - the ↻ revolve's axis */
   function profileFor(c, o, S) {
-    const r6 = (x) => Math.round(x * 1e6) / 1e6, org = add(c.plane.o, mul(c.plane.n, c.off || 0)), fr = S.frameOf(c.plane.n, org);
-    const loc = (q) => { const p = S.toLocal(fr, planeToWorld(c, q)); return [r6(p[0]), r6(p[1])]; };
+    const r6 = (x) => Math.round(x * 1e6) / 1e6, org = add(c.plane.o, mul(c.plane.n, c.off || 0));
+    let fr = S.frameOf(c.plane.n, org); const axes = {};
+    if (o.axis) {   // a revolve: the frame's own Y IS the axis (origin on it) - a slanted axis rounded in the plane's frame left points a hair off it and OpenCascade's revolve failed
+      const Dw = norm(add(mul(c.plane.u, o.axis.d[0]), mul(c.plane.w, o.axis.d[1]))), N = c.plane.n;
+      fr = { o: planeToWorld(c, o.axis.o).map(r9), R: [norm(cross(Dw, N)), Dw, N.slice()], s: fr.s }; axes.ax = { o: [0, 0], d: [0, 1] };
+    }
+    const loc = (q) => { const p = S.toLocal(fr, planeToWorld(c, q)); return [o.axis && Math.abs(p[0]) < 1e-3 ? 0 : r6(p[0]), r6(p[1])]; };
     const outer = o.outer.map(loc), holes = o.holes.map((h) => h.map(loc));
     let A = 0; outer.forEach((a, i) => { const b = outer[(i + 1) % outer.length]; A += a[0] * b[1] - b[0] * a[1]; });
     const xs = outer.map((q) => q[0]), ys = outer.map((q) => q[1]);
-    return { fr, sk: { from: "shape", shapeProfiles: [{ outer: S.loopSegs(outer), holes: holes.map((h) => S.loopSegs(h)), area: Math.abs(A / 2) }], shapeAxes: {}, box: { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) } } };
+    return { fr, sk: { from: "shape", shapeProfiles: [{ outer: S.loopSegs(outer), holes: holes.map((h) => S.loopSegs(h)), area: Math.abs(A / 2) }], shapeAxes: axes, box: { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) } } };
   }
+  /* ---- 3.220.0: ↻ REVOLVE A HALF PROFILE (the lathe case - a vase, a bottle, a chess piece from ONE side picture) */
+  const AXES = {
+    mid: "│ Up through its middle (a whole side view)",
+    left: "▏ Up along its left edge (a half profile drawn to the right)",
+    across: "─ Across its middle (lying down)",
+  };
+  /** an outline (outlineOf) cut to the half on one side of the turning axis -> {outer, holes, axis: {o, d} (on the plane, m), dropped}
+   * | {err}. The axis follows the PICTURE as shown (its turn): "mid" / "left" = upright through the shape's middle / along its left
+   * edge, the right side kept; "across" = level through its middle, the top kept. A hole the axis crosses is dropped (counted). */
+  function halfOf(c, o, kind) {
+    if (!o || !o.outer || o.outer.length < 3) return { err: "no outline" };
+    const an = (c.rot || 0) * Math.PI / 180, X = [Math.cos(an), Math.sin(an)], Y = [-Math.sin(an), Math.cos(an)];
+    const to = (q) => { const dx = q[0] - c.cx, dy = q[1] - c.cy; return [dx * X[0] + dy * X[1], dx * Y[0] + dy * Y[1]]; };
+    const back = (q) => [r9(c.cx + q[0] * X[0] + q[1] * Y[0]), r9(c.cy + q[0] * X[1] + q[1] * Y[1])];
+    const k = kind === "across" ? 1 : 0, O = o.outer.map(to), vs = O.map((q) => q[k]), lo = Math.min(...vs), hi = Math.max(...vs);
+    if (!(hi - lo > 1e-9)) return { err: "the outline has no width" };
+    const a0 = kind === "left" ? lo : (lo + hi) / 2, eps = (hi - lo) * 1e-7, inn = (q) => q[k] >= a0 - eps;
+    let tr = 0; O.forEach((q, i) => { if (inn(q) !== inn(O[(i + 1) % O.length])) tr++; });
+    if (tr > 2) return { err: "the outline crosses the axis " + tr + " times - pick another axis, or a picture whose shape crosses it once at each end" };
+    const cut = [];
+    O.forEach((cur, i) => {
+      const nx = O[(i + 1) % O.length], ci = inn(cur), ni = inn(nx);
+      if (ci) cur[k] - a0 <= eps ? cut.push(k ? [cur[0], a0] : [a0, cur[1]]) : cut.push(cur.slice());       // a point on the axis sits ON it
+      if (ci !== ni) { const t = (a0 - cur[k]) / (nx[k] - cur[k]), p = [cur[0] + t * (nx[0] - cur[0]), cur[1] + t * (nx[1] - cur[1])]; p[k] = a0; cut.push(p); }
+    });
+    const same = (a, b) => Math.abs(a[0] - b[0]) < eps && Math.abs(a[1] - b[1]) < eps;
+    let Q = cut.filter((q, i) => !same(q, cut[(i + 1) % cut.length]));
+    Q = Q.filter((q, j) => { const a = Q[(j - 1 + Q.length) % Q.length], b = Q[(j + 1) % Q.length]; return Math.abs((q[0] - a[0]) * (b[1] - q[1]) - (q[1] - a[1]) * (b[0] - q[0])) > eps * eps; });
+    let A = 0; Q.forEach((a, i) => { const b = Q[(i + 1) % Q.length]; A += a[0] * b[1] - b[0] * a[1]; });
+    if (Q.length < 3 || Math.abs(A) < eps * (hi - lo)) return { err: "nothing of the shape on the kept side of the axis" };
+    let dropped = 0; const holes = [];
+    (o.holes || []).forEach((h) => { const H = h.map(to); if (H.every((q) => q[k] > a0 + eps)) holes.push(h.map((q) => q.slice())); else dropped++; });
+    const ao = back(k ? [0, a0] : [a0, 0]), ad = k ? X : Y;
+    return { outer: Q.map(back), holes, axis: { o: ao, d: [r9(ad[0]), r9(ad[1])] }, dropped, crossings: tr };
+  }
+  /** the ↻ revolve of a half profile: a whole turn round its axis (the sketch's shapeAxes.ax) */
+  const revolveFeat = (k) => ({ type: "revolve", sketch: k, profiles: "all", angle: "360", axis: "ax", z: "0", mode: "new" });
+  /** what the 👁 preview / the build traces again only when it changed: the picture, its threshold, size, place, turn, flips */
+  const traceKey = (c) => [c.src, c.thr, c.w, c.h, c.cx, c.cy, c.rot, c.flipH ? 1 : 0, c.flipV ? 1 : 0].join("|");
   /** the extrude of a canvas's profile: one canvas = D (mm) out along its normal; several = D through (both ways) */
   const extrudeFeat = (k, D, one) => ({ type: "extrude", sketch: k, profiles: "all", dist: String(Math.round(D * 1e6) / 1e6), dir: one ? "one" : "sym", dist2: "0", z: "0", mode: "new" });
   /** a point on the canvas's plane (m) -> the world */
   const planeToWorld = (c, q) => add(add(add(c.plane.o, mul(c.plane.u, q[0])), mul(c.plane.w, q[1])), mul(c.plane.n, c.off || 0));
-  const pure = { PX, PLANES, planeOf, clean, frameOf, toPlane, calibrate, quad, maskOf, largest, traceLoops, rdp, outlineOf, planeToWorld, profileFor, extrudeFeat };
+  const pure = { PX, PLANES, AXES, planeOf, clean, frameOf, toPlane, calibrate, quad, maskOf, largest, traceLoops, rdp, outlineOf, planeToWorld, profileFor, extrudeFeat, halfOf, revolveFeat, traceKey };
   const doc = root.document;
   if (isNode || !doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; root.PPCanvas = pure; return; }
 
   /* ================================ the browser ================================ */
   const P = () => root.H3PushPull, ST = () => (P() ? P().state : null), G = () => root.PPGeo;
   const say = (t) => { if (P() && P().msg) P().msg(t); };
-  const U = { box: null, cur: null, cal: null, grp: null, tex: new Map(), pick: null, pendPick: null };
+  const U = { box: null, cur: null, cal: null, grp: null, tex: new Map(), pick: null, pendPick: null, tr: new Map(), done: new Map(), px: new Map(), prev: false, way: "ext", axis: "mid" };   // 3.220.0: + the traced outlines, the 👁 preview, the Way / Axis
   const el = (tag, cls, txt) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const list = (M) => (M && Array.isArray(M.canvases) ? M.canvases : []);
   const curOf = (M) => list(M).find((c) => c.id === U.cur) || null;
@@ -174,7 +224,7 @@
     const s = el("style"); s.id = "ppCanvasCss";
     s.textContent = "#ppCanvasBox{position:absolute;left:8px;top:8px;z-index:8;background:var(--panel,#1f1c17);border:1px solid var(--line,#444);border-radius:6px;padding:6px;font-size:11px;width:270px;max-height:calc(100% - 70px);overflow:auto;box-shadow:0 6px 20px #0008}"
       + "#ppCanvasBox .h{display:flex;justify-content:space-between;align-items:center;color:var(--tiger,#f59e2c);font-weight:600;margin-bottom:4px}#ppCanvasBox label{display:flex;gap:6px;align-items:center;margin:2px 0}"
-      + "#ppCanvasBox label span{width:70px;opacity:.85}#ppCanvasBox input[type=text],#ppCanvasBox select{width:150px;font-size:11px}#ppCanvasBox .row{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}#ppCanvasBox button{font-size:11px;padding:2px 6px}";
+      + "#ppCanvasBox label span{width:70px;opacity:.85}#ppCanvasBox input[type=text],#ppCanvasBox select{width:150px;font-size:11px}#ppCanvasBox .row{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}#ppCanvasBox button{font-size:11px;padding:2px 6px}#ppCanvasBox .pvinfo{opacity:.85;margin:2px 0 4px;line-height:1.35}";
     doc.head.appendChild(s);
   }
   /** one change = one ↶ step */
@@ -209,6 +259,7 @@
         const ln = new T.Line(ol, new T.LineBasicMaterial({ color: 0xf59e2c, depthTest: false })); ln.raycast = () => {}; g.add(ln);
       }
     });
+    if (U.prev && U.box) drawPreview(T, g, st.M);                       // 3.220.0: 👁 the traced outlines
     V.scene.add(g); V.draw();
   }
   /* ---------------- the box */
@@ -258,12 +309,30 @@
     const mh = el("div", "h"); mh.appendChild(el("span", "", "🧊 A model from canvases")); b.appendChild(mh);
     const th = el("input"); th.type = "text"; th.dataset.k = "thr"; th.value = String(c.thr); th.onchange = () => { const v = parseFloat(th.value); if (v >= 1 && v <= 255) set(c.id, { thr: v }, "canvas threshold", true); else th.value = String(c.thr); };
     row("Threshold", th, "how different from the picture's border colour a pixel must be to count as the shape (1 - 255; a see-through picture: its opaque pixels)");
-    const dp = el("input"); dp.type = "text"; dp.dataset.k = "depth"; if (U.depth == null) U.depth = Math.max(c.w, c.h) * 0.2; dp.value = G().fmtLen(U.depth);
-    dp.onchange = () => { const v = G().parseVcb(String(dp.value).replace(/\s+/g, "")); if (v && v.vals[0] > 0) U.depth = v.vals[0]; dp.value = G().fmtLen(U.depth); };
-    row("Depth", dp, "one canvas: how thick the model is (two or more: they cut each other through the whole model)");
+    // 3.220.0: the Way - ⬆ extrude / ⊕ intersect (3.219) or ↻ revolve a half profile round an axis (the lathe case)
+    const wy = el("select"); wy.dataset.k = "way";
+    [["ext", "⬆ Extrude · ⊕ intersect the views"], ["rev", "↻ Revolve (a turned shape)"]].forEach(([v, t]) => { const o = el("option", "", t); o.value = v; if ((U.way || "ext") === v) o.selected = true; wy.appendChild(o); });
+    wy.onchange = () => { U.way = wy.value; paint(); draw(); };
+    row("Way", wy, "⬆ each shown canvas's outline extruded (two or three: intersected - the three-view way) · ↻ the picked canvas's outline cut in half at the axis and turned a whole turn round it (a vase, a bottle, a chess piece)");
+    if (U.way === "rev") {
+      const ax = el("select"); ax.dataset.k = "axis";
+      Object.keys(AXES).forEach((k) => { const o = el("option", "", AXES[k]); o.value = k; if ((U.axis || "mid") === k) o.selected = true; ax.appendChild(o); });
+      ax.onchange = () => { U.axis = ax.value; paint(); draw(); };
+      row("Axis", ax, "the line it turns round - follows the picture as shown (its turn); the shape's half on the right (or the top) of it is kept");
+    } else {
+      const dp = el("input"); dp.type = "text"; dp.dataset.k = "depth"; if (U.depth == null) U.depth = Math.max(c.w, c.h) * 0.2; dp.value = G().fmtLen(U.depth);
+      dp.onchange = () => { const v = G().parseVcb(String(dp.value).replace(/\s+/g, "")); if (v && v.vals[0] > 0) U.depth = v.vals[0]; dp.value = G().fmtLen(U.depth); };
+      row("Depth", dp, "one canvas: how thick the model is (two or more: they cut each other through the whole model)");
+    }
     const ma = el("div", "row"), mb = el("button", "", "🧊 Model from canvases"); mb.type = "button"; mb.dataset.act = "model";
-    mb.title = "Each shown canvas's outline (the biggest shape, its holes) becomes a profile: one canvas = extruded to the Depth; two or three on different planes = each extruded through and INTERSECTED (the three-view way) - a 🧊 solid with its steps in the timeline";
-    mb.onclick = () => model(); ma.appendChild(mb); b.appendChild(ma);
+    mb.title = U.way === "rev" ? "The picked canvas's outline (shown), cut in half at the Axis and turned a whole turn round it - a 🧊 solid with its ↻ step in the timeline"
+      : "Each shown canvas's outline (the biggest shape, its holes) becomes a profile: one canvas = extruded to the Depth; two or three on different planes = each extruded through and INTERSECTED (the three-view way) - a 🧊 solid with its steps in the timeline";
+    mb.onclick = () => model(); ma.appendChild(mb);
+    const pv = el("button", "ghost", U.prev ? "👁 Outline: on" : "👁 Outline"); pv.type = "button"; pv.dataset.act = "prev";
+    pv.title = "Show the traced outline on each shown canvas before building (orange = the shape, blue = its holes; ↻ the kept half + the axis dashed) - change the Threshold until it fits";
+    pv.onclick = () => { U.prev = !U.prev; paint(); draw(); }; ma.appendChild(pv);
+    b.appendChild(ma);
+    if (U.prev) { const info = el("div", "pvinfo"); info.dataset.k = "previnfo"; info.textContent = previewWords(st.M); b.appendChild(info); }
     if (U.cal) b.appendChild(el("div", "", U.cal.p.length < 2 ? "📏 click point " + (U.cal.p.length + 1) + " of 2 on the picture (Esc cancels)" : "📏 type the real distance in the Measurements box + Enter"));
   }
   function set(id, patch, label, evenLocked) {
@@ -326,8 +395,58 @@
     say("📏 calibrated - those two points are " + G().fmtLen(real) + " apart now (× " + (+r.k.toFixed(4)) + ")");
     return true;
   }
-  /** a picture's pixels (at most 400 px a side) -> {rgba, W, H} */
+  /* ---------------- 3.220.0: the traced outlines kept (by traceKey) - the 👁 preview and the build share them */
+  /** a canvas's outline (outlineOf) -> Promise<{outer, holes} | null>; traced again only when its picture / threshold / place changed */
+  function traced(c) {
+    const k = traceKey(c); if (U.tr.has(k)) return U.tr.get(k);
+    if (U.tr.size > 40) { U.tr.clear(); U.done.clear(); }
+    const pr = pixelsOf(c.src).then((px) => outlineOf(c, px.rgba, px.W, px.H, c.thr, 1)).catch(() => null);
+    U.tr.set(k, pr); pr.then((o) => { U.done.set(k, o); });
+    return pr;
+  }
+  /** the canvas the ↻ revolve uses: the picked one if shown, else the first shown */
+  const revCanvas = (M) => { const L = list(M).filter((c) => !c.hidden), c = curOf(M); return c && !c.hidden ? c : L[0] || null; };
+  /** what the 👁 preview says under the button (from the outlines already traced) */
+  function previewWords(M) {
+    const L = U.way === "rev" ? [revCanvas(M)].filter(Boolean) : list(M).filter((c) => !c.hidden); if (!L.length) return "no canvas shown";
+    return L.map((c) => {
+      const k = traceKey(c); if (!U.done.has(k)) return c.name + ": tracing…";
+      const o = U.done.get(k); if (!o) return c.name + ": no outline - change the Threshold";
+      if (U.way !== "rev") return c.name + ": " + o.outer.length + " corners" + (o.holes.length ? ", " + o.holes.length + " hole" + (o.holes.length > 1 ? "s" : "") : "");
+      const h = halfOf(c, o, U.axis || "mid"); if (h.err) return c.name + ": " + h.err;
+      return c.name + ": the half - " + h.outer.length + " corners" + (h.holes.length ? ", " + h.holes.length + " hole" + (h.holes.length > 1 ? "s" : "") : "") + (h.dropped ? " (" + h.dropped + " hole" + (h.dropped > 1 ? "s" : "") + " on the axis left out)" : "");
+    }).join(" · ");
+  }
+  /** the 👁 preview's lines in the "pp-canvas" group: the outline (orange), holes (blue); ↻ the kept half + the axis (dashed) */
+  function drawPreview(T, g, M) {
+    const L = U.way === "rev" ? [revCanvas(M)].filter(Boolean) : list(M).filter((c) => !c.hidden);
+    const lift = (c, q) => { const p = planeToWorld(c, q); return add(p, mul(c.plane.n, 0.002)); };
+    const fill = (c, outer, holes) => {   // the kept shape filled see-through: plain to see over any picture
+      const sh = new T.Shape(outer.map((q) => new T.Vector2(q[0], q[1]))); holes.forEach((h) => sh.holes.push(new T.Path(h.map((q) => new T.Vector2(q[0], q[1])))));
+      const geo = new T.ShapeGeometry(sh), pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) { const w = lift(c, [pos.getX(i), pos.getY(i)]); pos.setXYZ(i, w[0], w[1], w[2]); }
+      const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0xff8a00, transparent: true, opacity: 0.35, side: T.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false }));
+      m.renderOrder = 4; m.raycast = () => {}; m.userData.prev = true; m.userData.fill = true; g.add(m);
+    };
+    const loop = (c, pts, col, closed) => { const P = pts.map((q) => lift(c, q)); if (closed) P.push(P[0]); const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute([].concat(...P), 3)); const ln = new T.Line(geo, new T.LineBasicMaterial({ color: col, depthTest: false })); ln.renderOrder = 5; ln.raycast = () => {}; ln.userData.prev = true; g.add(ln); return ln; };
+    L.forEach((c) => {
+      const k = traceKey(c);
+      if (!U.done.has(k)) { traced(c).then(() => { draw(); if (isOpen() && !U.pick) paint(); }); return; }
+      const o = U.done.get(k); if (!o) return;
+      if (U.way !== "rev") { fill(c, o.outer, o.holes); loop(c, o.outer, 0xff8a00, true); o.holes.forEach((h) => loop(c, h, 0x38bdf8, true)); return; }
+      const h = halfOf(c, o, U.axis || "mid"); if (h.err) { loop(c, o.outer, 0xef4444, true); return; }
+      fill(c, h.outer, h.holes); loop(c, h.outer, 0xff8a00, true); h.holes.forEach((x) => loop(c, x, 0x38bdf8, true));
+      const ext = Math.max(c.w, c.h) * 0.6, a = [h.axis.o[0] - h.axis.d[0] * ext, h.axis.o[1] - h.axis.d[1] * ext], b2 = [h.axis.o[0] + h.axis.d[0] * ext, h.axis.o[1] + h.axis.d[1] * ext];
+      const ax = loop(c, [a, b2], 0xf59e2c, false); ax.material.dispose(); ax.material = new T.LineDashedMaterial({ color: 0xf59e2c, dashSize: ext / 20, gapSize: ext / 30, depthTest: false }); ax.computeLineDistances(); ax.userData.axis = true;
+    });
+  }
+  /** a picture's pixels (at most 400 px a side) -> {rgba, W, H} (kept per picture) */
   function pixelsOf(src) {
+    if (U.px.has(src)) return U.px.get(src);
+    if (U.px.size > 12) U.px.clear();
+    const pr = pixelsLoad(src); U.px.set(src, pr); pr.catch(() => U.px.delete(src)); return pr;
+  }
+  function pixelsLoad(src) {
     return new Promise((ok, no) => {
       const im = new Image(); im.crossOrigin = "anonymous";
       im.onload = () => { const k = Math.min(1, 400 / Math.max(im.naturalWidth, im.naturalHeight)), W = Math.max(2, Math.round(im.naturalWidth * k)), H = Math.max(2, Math.round(im.naturalHeight * k));
@@ -339,8 +458,9 @@
   function model() {
     const st = ST(), S = root.PPSolid, B = root.Body3D; if (!st || !st.M || !S || !B) return Promise.resolve(null);
     const L = list(st.M).filter((c) => !c.hidden); if (!L.length) { say("🧊 no canvas shown"); return Promise.resolve(null); }
+    if (U.way === "rev") return revolveModel(revCanvas(st.M));
     say("🧊 tracing " + L.length + " canvas" + (L.length > 1 ? "es" : "") + "…");
-    return Promise.all(L.map((c) => pixelsOf(c.src).then((px) => ({ c, o: outlineOf(c, px.rgba, px.W, px.H, c.thr, 1) })).catch(() => ({ c, o: null })))).then((R) => {
+    return Promise.all(L.map((c) => traced(c).then((o) => ({ c, o })))).then((R) => {
       const ok = R.filter((r) => r.o && r.o.outer.length >= 3);
       if (!ok.length) { say("🧊 no outline found - raise or lower the Threshold, or use a picture with a plain / see-through background"); return null; }
       const span = Math.max(...ok.map((r) => Math.max(r.c.w, r.c.h, Math.abs(r.c.cx) * 2 + r.c.w, Math.abs(r.c.cy) * 2 + r.c.h)));
@@ -358,7 +478,22 @@
             return S.addFeat(sid, { type: "combine", mode: "intersect", name: "Canvas " + r.c.name, tool: { params: [], features: [B.normFeature(Object.assign({ id: "fc" + Date.now().toString(36) + i }, feat(k), { name: "Extrude " + r.c.name }))], snap: { [k]: p.sk } }, steps: S.stepsOf(p.fr, so.fr) });
           });
         });
-        return chain.then((good) => { say(good ? "🧊 a solid from " + ok.length + " canvas" + (ok.length > 1 ? "es (each one's outline cuts the others - the three-view way)" : " - extruded " + G().fmtLen(D / 1000)) + " · its steps are in the timeline" : "🧊 " + (S.state.err || "the canvases' outlines did not meet")); return sid; });
+        return chain.then((good) => { say(good ? "🧊 a solid from " + ok.length + " canvas" + (ok.length > 1 ? "es (each one's outline cuts the others - the three-view way)" : " - extruded " + G().fmtLen(D / 1000)) + " · its steps are in the timeline" : "🧊 " + (S.state.err || "the canvases' outlines did not meet")); if (good) { U.prev = false; draw(); paint(); } return sid; });
+      });
+    });
+  }
+  /** 3.220.0: ↻ one canvas's outline cut in half at the Axis, turned a whole turn -> Promise<solid id | null> */
+  function revolveModel(c) {
+    const S = root.PPSolid; if (!c) { say("🧊 no canvas shown"); return Promise.resolve(null); }
+    say("🧊 tracing " + c.name + "…");
+    return traced(c).then((o) => {
+      if (!o || o.outer.length < 3) { say("🧊 no outline found on " + c.name + " - raise or lower the Threshold, or use a picture with a plain / see-through background"); return null; }
+      const h = halfOf(c, o, U.axis || "mid"); if (h.err) { say("↻ " + h.err); return null; }
+      const P = profileFor(c, h, S);
+      return S.create({ name: "From " + c.name + " (turned)", sk: { c0: P.sk }, fr: P.fr, feat: revolveFeat("c0") }).then((sid) => {
+        if (sid == null) { say("↻ " + (S.state.err || "the turn did not build")); return null; }
+        say("↻ a turned solid from " + c.name + " - its half outline round the axis" + (h.dropped ? " (" + h.dropped + " hole" + (h.dropped > 1 ? "s" : "") + " on the axis left out)" : "") + " · its ↻ step is in the timeline");
+        U.prev = false; draw(); paint(); return sid;
       });
     });
   }
@@ -386,6 +521,6 @@
     }, true);
     draw();
   }
-  root.PPCanvas = Object.assign({}, pure, { state: U, open, close, isOpen, add: addCanvas, place, model, pixelsOf, set, draw, paint, startCal, calVcb, hitPlane });
+  root.PPCanvas = Object.assign({}, pure, { state: U, open, close, isOpen, add: addCanvas, place, model, revolveModel, traced, previewWords, pixelsOf, set, draw, paint, startCal, calVcb, hitPlane });
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", install); else root.setTimeout(install, 0);
 })(typeof window !== "undefined" ? window : globalThis);
