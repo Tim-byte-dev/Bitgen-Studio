@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.221.0": [
+      {
+        "id": "cover-slot",
+        "text": "Sketcher: a ⬚ box (say 10 × 6 × 2 cm), a smaller box overlapping the top of it; pick the small one, ▣ Cover + slot ▸ Cut from = the big box, Gap 0.2 mm, ✓ - a new solid '… cover' (the part of the big box inside the small one) and the big box with a slot 0.2 mm bigger all round; the small box is gone; one ↶ brings both boxes back",
+        "where": "📏 Sketcher, a solid's panel ▸ ▣ Cover + slot"
+      },
+      {
+        "id": "cover-print",
+        "text": "Export the box and its cover (⤓ .3mf / STL) and print them: the cover drops into the slot with the gap you typed (try 0.2 mm, then 0.1 / 0.3 if it is tight / loose)",
+        "where": "📏 Sketcher ▸ ⤓ Export"
+      }
+    ],
     "3.220.0": [
       {
         "id": "canvas-revolve",

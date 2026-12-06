@@ -916,6 +916,10 @@
           let t = buildWith(R, op.job).body; if (!t) throw new Error("the other body did not build");
           for (const st of op.steps || []) t = st[0] === "t" ? t.translate([+st[1][0] || 0, +st[1][1] || 0, +st[1][2] || 0]) : st[0] === "s" ? t.scale(+st[1] || 1, [0, 0, 0])   // 3.136.0: ["s", k] (the Sketcher's solids)
             : t.rotate(+st[2] || 0, [0, 0, 0], st[1] === "x" ? [1, 0, 0] : st[1] === "y" ? [0, 1, 0] : [0, 0, 1]);
+          if (+op.grow > 0) {                             // 3.221.0: ▣ a cover's slot - the tool grown outward by the gap (each solid: an offset refuses a compound)
+            const parts = t.constructor && t.constructor.name === "Solid" ? [t] : (t.solids && t.solids.length ? t.solids : [t]);
+            try { t = parts.map((x) => R.makeOffset(x.clone(), +op.grow, 1e-5)).reduce((a, b) => (a ? a.fuse(b) : b), null); } catch (e) { throw new Error("the other body could not be grown by the gap " + (+op.grow) + " mm - try a smaller gap"); }
+          }
           tools[op.id] = { t: t.clone(), mode: op.mode === "cut" ? "cut" : op.mode === "intersect" ? "intersect" : "join" };
           body = op.mode === "cut" ? body.cut(t) : op.mode === "intersect" ? body.intersect(t) : body.fuse(t);
         }

@@ -300,6 +300,7 @@
       + (f.use === "boss" ? ", a boss " + fmt(f.height) : f.use === "pocket" ? ", a pocket " + fmt(f.height) : f.use === "cut" ? ", cut through" : "")
       + (f.use === "path" ? (f.place === "groove" ? ", a groove ⌀ " : ", a pipe ⌀ ") + fmt(f.dia) + (f.place === "half" ? " half sunk" : f.place === "groove" ? "" : " on it") : "");   // 3.179.0: 〰   // 3.176.0 (ppsurf.js)   // 3.177.0: + ⧈ / ▣   // 3.178.0: + ⬆ ⬇ ⌧
     if (f.type === "combine" && f.remove) return "✂ " + f.name + " - " + (+f.depth > 0 ? fmt(f.depth) + " deep" : "through all");   // 3.206.0 (ppfacemenu.js): ✂ Remove outside / inside
+    if (f.type === "combine" && f.cover) return "▣ " + f.name;            // 3.221.0: ▣ a cover's slot / the cover - its own words (the gap)
     if (f.type === "combine") { const one = f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : null; return one ? labelOf(one) + " · " + MODEW[f.mode] : ICON.combine + " " + f.name + " - " + MODEW[f.mode]; }
     return f.type;
   }
@@ -613,6 +614,38 @@
     const ids = feats.map(() => "f" + Date.now().toString(36) + (++kseq).toString(36));
     return now(sid, (so) => { feats.forEach((ft, i) => insertFeat(so, B3().normFeature(Object.assign({}, ft, { id: ids[i], type: "edgecurve", name: featName(so, "edgecurve") })))); }, "solid curve edges", true, { own: ids }).then((ok) => (ok ? ids : null));
   }
+  /** 3.221.0 ▣ COVER + SLOT (Tim, 7 Dec: "if i draw another solid and put it over an existing solid, can we have a tool that cuts the
+   *  existing solid to where the 2 solids intersect so i can create a cap or cover and slot, like a battery cover in a keyboard so we
+   *  can make practical models for 3d print"; claude/PROPOSAL-COVER.md). The cutter (bid) drawn over the body (aid), ONE step:
+   *  the cover = a NEW solid "<body> cover" (a copy of the body + a combine Intersect with the cutter - the body's own outside where
+   *  the cutter was, flush when fitted); the body = a combine Cut with the cutter GROWN by gap (mm - the print clearance, the slot
+   *  only); the cutter used up. -> Promise<the cover's id | null> */
+  function cover(bid, aid, gap) {
+    const ids = [], out = { id: null, name: "" }, g = Math.max(0, +gap || 0);
+    return now(aid, (A, M) => {
+      const B = solidOf(M, bid); if (!B || B === A) return false;
+      refit(M, B);
+      const tool = () => ({ params: [], features: JSON.parse(JSON.stringify(B.body.features)), snap: JSON.parse(JSON.stringify(B.sk || {})) });
+      const cp = JSON.parse(JSON.stringify(A)); cp.id = M.n++; cp.gid = M.n++; delete cp.an;
+      cp.name = out.name = String(A.name || "Solid").slice(0, 48) + " cover"; out.id = cp.id;
+      const f1 = "f" + Date.now().toString(36) + (++kseq).toString(36), f2 = "f" + Date.now().toString(36) + (++kseq).toString(36); ids.push(f1, f2);
+      insertFeat(A, B3().normFeature({ type: "combine", id: f1, name: "Slot for " + cp.name + (g ? " (gap " + r6(g) + " mm)" : ""), mode: "cut", tool: tool(), steps: stepsOf(B.fr, A.fr), grow: String(r6(g)), cover: true }));
+      insertFeat(cp, B3().normFeature({ type: "combine", id: f2, name: "Cover from " + B.name, mode: "intersect", tool: tool(), steps: stepsOf(B.fr, cp.fr), cover: true }));
+      M.f = M.f.filter((F) => F.grp !== B.gid); M.e = M.e.filter((E) => E.grp !== B.gid); M.g = M.g.filter((x) => x.id !== B.gid); M.solids = M.solids.filter((x) => x !== B);
+      (M.solids = M.solids || []).push(cp); groupRec(M, cp);
+      return [cp];
+    }, "solid cover + slot", true, { own: ids }).then((ok) => {
+      if (!ok) return null;
+      say("▣ " + out.name + " made - the part of the body inside the cutter; the body has its slot" + (g ? " " + r6(g) + " mm bigger all round (the print clearance)" : " (gap 0: they touch)") + " · each is one step in its timeline");
+      return out.id;
+    });
+  }
+  /** ▣ the panel's form: the other solids, the ones whose box overlaps this one's first (biggest overlap first) */
+  function coverTargets(M, so) {
+    const boxOf = (x) => { const b = [[Infinity, Infinity, Infinity], [-Infinity, -Infinity, -Infinity]]; M.f.forEach((F) => { if (F.grp !== x.gid) return; F.loops[0].forEach((i) => { const q = M.v[i]; if (!q) return; for (let k = 0; k < 3; k++) { b[0][k] = Math.min(b[0][k], q[k]); b[1][k] = Math.max(b[1][k], q[k]); } }); }); return b; };
+    const me = boxOf(so), ov = (b) => [0, 1, 2].reduce((a, k) => a * Math.max(0, Math.min(me[1][k], b[1][k]) - Math.max(me[0][k], b[0][k])), 1);
+    return (M.solids || []).filter((x) => x !== so).map((x) => ({ so: x, ov: ov(boxOf(x)) })).sort((a, b) => b.ov - a.ov);
+  }
   /** 3.201.0 (ppaibuild.js - the chat builds): one feature added at the marker, ONE step -> Promise<boolean> (false = it failed,
    *  the change refused - PPSolid.state.err says why) */
   function addFeat(sid, feat) {
@@ -700,12 +733,32 @@
     if (root.PPFeat) root.PPFeat.panel(bb, so);                         // 3.175.0: ⊞ Pattern / ⇋ Mirror (ppfeat.js)
     if (root.PPSurf) root.PPSurf.panel(bb, so);                         // 3.176.0: ✏ Draw on it (ppsurf.js)
     if (root.PPDrawing) ab("📐 Drawing", "A drawing of the solid as an .svg - front / top / right + iso on an A3 sheet, its sizes and ⌀ dimensioned, hidden lines dashed (3.207.0)", () => root.PPDrawing.save([so]));
+    if ((ST().M.solids || []).length > 1) { ab("▣ Cover + slot", "Use THIS solid (drawn over another) as a cutter: the part of the other solid inside it becomes a separate cover, the other solid gets the slot - a little bigger by the Gap so the printed cover fits (a battery cover, a lid, a hatch)", () => { U.cover = U.cover && U.cover.b === so.id ? null : { b: so.id }; paint(); }); bb.lastChild.dataset.act = "cover"; }   // 3.221.0
     ab("⤓ STEP", "Save the solid as a STEP file (CAD programs - exact curves, millimetres)", () => stepOut(so));
     ab("⧉ Plain", "Keep its faces but drop its features (no longer a solid - Push/Pull them like any faces)", () => now(so.id, (x, M) => { M.solids = M.solids.filter((q) => q.id !== x.id); const g = M.g.find((q) => q.id === x.gid); if (g) { delete g.solid; delete g.crease; } if (root.PPSolFace && root.PPSolFace.tidy) root.PPSolFace.tidy(M, x.gid); }, "solid plain"));   // 3.200.0: its triangles merged into real faces (a cube = 6 squares)
     b.appendChild(bb);
+    if (U.cover && U.cover.b === so.id) coverForm(b, so);               // 3.221.0: ▣ the body to cut + the Gap
     if (U.busy) b.appendChild(el("div", "sw", "⏳ building…"));
     if (U.err) b.appendChild(el("div", "se", "⚠ " + U.err));
     b.appendChild(el("div", "sw", "A solid is rebuilt from these features. ➤ Click a face, edge or corner of it to pick that (Shift / Ctrl+click: more); double-click = the whole solid - Move / Rotate / Scale it like a group; Alt+double-click edits its triangles (they come back on a rebuild)."));
+  }
+  /** 3.221.0: ▣ Cover + slot's form under the action row - Cut from (overlapping solids first), Gap, ✓ Make */
+  function coverForm(b, so) {
+    const M = ST().M, T = coverTargets(M, so), f = el("div", "sb"); f.dataset.k = "cover";
+    if (!T.length) { f.appendChild(el("div", "sw", "▣ draw another solid first - then put this one over it")); b.appendChild(f); return; }
+    const C = U.cover; if (C.a == null || !T.some((t) => t.so.id === C.a)) C.a = T[0].so.id; if (C.gap == null) C.gap = 0.2;
+    const r1 = el("label", "sr"), sel = el("select"); sel.dataset.k = "coverof";
+    T.forEach((t) => { const o = el("option", "", t.so.name + (t.ov > 0 ? "" : " (not under it)")); o.value = String(t.so.id); if (t.so.id === C.a) o.selected = true; sel.appendChild(o); });
+    sel.onchange = () => { C.a = +sel.value; }; r1.appendChild(el("span", "", "Cut from")); r1.appendChild(sel); f.appendChild(r1);
+    const r2 = el("label", "sr"), gi = el("input"); gi.type = "text"; gi.dataset.k = "covergap"; gi.value = r6(C.gap) + " mm"; gi.title = "the clearance round the cover (the slot is this much bigger all round): 0.2 mm suits most filament printers, 0.1 resin; 0 = an exact split";
+    gi.onchange = () => { const v = G().parseVcb(String(gi.value).replace(/\s+/g, "")), mm = v && v.vals.length ? v.vals[0] * MM : NaN; if (Number.isFinite(mm) && mm >= 0 && mm <= 20) C.gap = r6(mm); gi.value = r6(C.gap) + " mm"; };
+    r2.appendChild(el("span", "", "Gap")); r2.appendChild(gi); f.appendChild(r2);
+    const row = el("div", "sb"), ok = el("button", "", "✓ Make cover + slot"); ok.type = "button"; ok.dataset.act = "covermake";
+    ok.onclick = () => { if (U.busy) return; const a = C.a, g = C.gap; U.cover = null; cover(so.id, a, g); };
+    const no = el("button", "ghost", "✕"); no.type = "button"; no.onclick = () => { U.cover = null; paint(); };
+    row.appendChild(ok); row.appendChild(no); f.appendChild(row);
+    f.appendChild(el("div", "sw", "The cover is the part of " + (T.find((t) => t.so.id === C.a) || T[0]).so.name + " inside this solid; this solid is used up."));
+    b.appendChild(f);
   }
   function paintSess(b, s, st) {
     b.style.display = "block";
@@ -1015,7 +1068,7 @@
   /** 3.206.0 (ppfacemenu.js - ⧖ Loft to…): a tool's session made elsewhere ({mode "new", type, sk, fr, faces, d, feat}) - the usual panel */
   function startSess(sess) { if (U.sess) cancel(true); start(sess); }
 
-  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, startSess, paint, ok, cancel, edit, now, create, pushFace, featSet, moveCorners, curveEdge, curveEdges, addFeat, combineNow, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
+  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, startSess, paint, ok, cancel, edit, now, create, pushFace, featSet, moveCorners, curveEdge, curveEdges, addFeat, combineNow, cover, coverTargets, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
     MESH,                                                               // 3.175.0: the built meshes (ppfeat: a solid's box)
     handles: () => (U.sess ? handles(U.sess) : []), onScreen, dragging: () => !!drag, faceLabel, stepOf });
 })(typeof window !== "undefined" ? window : globalThis);

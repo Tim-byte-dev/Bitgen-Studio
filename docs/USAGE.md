@@ -11439,6 +11439,18 @@ Pick part of a 🧊 solid with **➤ Select** (a face, an edge or a corner - Shi
 - **Ctrl+Z** takes the step back. The step can be changed later in the timeline (a turned one keeps its turn).
 - Plain drawn geometry moves and turns **live** too (no more outline-only preview); Ctrl = a copy still shows the outline.
 
+### ▣ Cover + slot - a lid, a hatch, a battery cover from two solids (3.221.0)
+
+For parts you will **3D print**: draw a solid where the cover should be, overlapping the part it belongs to (a box over the battery
+area of a keyboard case, say), pick that solid (the **cutter**) and press **▣ Cover + slot** in its panel.
+
+- **Cut from** - the solid to cut (the ones under the cutter come first). **Gap** - the clearance round the cover: the slot is this
+  much bigger all round, so the printed cover fits (0.2 mm suits most filament printers, 0.1 mm resin; **0** = an exact split - two
+  parts that touch).
+- **✓ Make cover + slot** = ONE ↶ step: a new solid **"<name> cover"** - the part of the solid that was inside the cutter, its outside
+  faces flush when fitted - and the solid itself with the **slot** cut (▣ Slot for … (gap 0.2 mm) in its timeline). The cutter is
+  used up. Both are ordinary solids: fillet the cover's edges, shell it, add a tab - their steps stay editable.
+
 ### 🖼 Canvases - reference pictures on planes, calibrated (3.218.0)
 
 - **🖼 Canvas** on the Sketcher's bar (after 🧱 Picture → 3D scene) opens the canvas box at the top left of the view.

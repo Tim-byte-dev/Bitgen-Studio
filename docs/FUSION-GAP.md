@@ -147,6 +147,12 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
   traced once per picture + threshold + place (the preview and the build share them); "round the ax edge" now "round its axis".
 - C3. ❌ ✨ AI help for busy photos.
 
+**Round I-A++++++ - Tim's ▣ cover + slot for 3D printing** (asked on 7 Dec 2026; claude/PROPOSAL-COVER.md)
+- ✅ (3.221.0) ▣ Cover + slot: a cutter solid drawn over another = ONE step - the cover (a copy of the body ⊕ intersected with the
+  cutter, a new solid) + the slot (the body cut by the cutter GROWN by a Gap - body3docc combine `grow`, R.makeOffset per solid);
+  the cutter used up. Next (ask): a ledge / lip under the cover, a snap tab + notch, a finger recess, the cover shown lifted out;
+  the Gap editable after (today: the combine's ✎ keeps it).
+
 **Round I-B - the Design core**
 4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a
    pull direction).
