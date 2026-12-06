@@ -70,10 +70,11 @@
         BR.pickAuto(so, bh, more);
         const n = BR.picked().length, what = { face: "face", edge: "edge", vertex: "corner" }[bh.kind];
         if (bh.kind === "face" && p0.n && root.PPSketchPlane) root.PPSketchPlane.set(p0.n, p0.point, (SO.faceLabel && SO.faceLabel(M(), p0.face)) || "a face of " + so.name);
-        const SF = root.PPSolFace, h = bh.kind === "face" && !more && SF ? SF.begin(p0) : null;
+        const WA = bh.kind === "face" && !more && root.PPWeld ? root.PPWeld.at(so, BR.picked()) : null;   // 3.222.0: 🔗 a welded boss's side face = it slides (its top: Push/Pull)
+        const SF = root.PPSolFace, h = bh.kind === "face" && !more && SF && !(WA && WA.side) ? SF.begin(p0) : null;
         if (h && !h.curved) begin(ev, "solidface", { h, grp: p0.grp, pick: true });
-        else if (bh.kind !== "face" && !more && root.PPMoveParts) { const pm = root.PPMoveParts.begin(); if (pm) begin(ev, "partmove", { pm, base: bh.kind === "vertex" ? SO.toWorld(so.fr, bh.ref.p) : p0.point }); }   // 3.199.0 (Tim: "edges don't move at all"): drag an edge / a corner = move it
-        ctx.status("◇ " + n + " " + what + (n > 1 ? "s" : "") + " of " + so.name + " picked" + (h && !h.curved ? " - drag it to push / pull it" : h && h.curved ? " - a curved face: ⧈ Offset / ⤳ Sweep in its panel" : "") + " · the actions in its panel · Shift+click: more · double-click: the whole solid");
+        else if ((bh.kind !== "face" || (WA && WA.side)) && !more && root.PPMoveParts) { const pm = root.PPMoveParts.begin(); if (pm) begin(ev, "partmove", { pm, base: (pm.weld && root.PPWeld.planePt(pm.weld, V.ray(ev))) || (bh.kind === "vertex" ? SO.toWorld(so.fr, bh.ref.p) : p0.point) }); }   // 3.199.0 (Tim: "edges don't move at all"): drag an edge / a corner = move it
+        ctx.status("◇ " + n + " " + what + (n > 1 ? "s" : "") + " of " + so.name + " picked" + (WA && WA.side ? " - 🔗 drag it: " + WA.f.name + " slides on its " + WA.f.weld.face : h && !h.curved ? " - drag it to push / pull it" : h && h.curved ? " - a curved face: ⧈ Offset / ⤳ Sweep in its panel" : "") + " · the actions in its panel · Shift+click: more · double-click: the whole solid");
         return true;
       }
       if (BR) BR.clearAuto();
@@ -171,7 +172,7 @@
         return true;
       }
       if (D.mode === "partmove") {                                               // 3.199.0: the edge / corner follows the pointer, live
-        const sn = V.snap(ev, { from: D.base, group: ctx.group(), skip: new Set([].concat(...D.pm.vs)) }), t = [0, 1, 2].map((k) => sn.p[k] - D.base[k]);
+        const wq = D.pm.weld && root.PPWeld ? root.PPWeld.planePt(D.pm.weld, V.ray(ev)) : null, sn = wq ? { p: wq, label: "🔗 on its " + D.pm.weld.f.weld.face, color: "#2563eb" } : V.snap(ev, { from: D.base, group: ctx.group(), skip: new Set([].concat(...D.pm.vs)) }), t = [0, 1, 2].map((k) => sn.p[k] - D.base[k]);
         root.PPMoveParts.show(D.pm, t); V.preview({ dashed: [{ seg: [D.base, sn.p], color: "#555" }], marker: { p: sn.p, color: sn.color }, tip: fmt(Math.hypot(...t)) + "  ·  " + sn.label, tipAt: sn.p });
         ctx.vcbValue(fmt(Math.hypot(...t))); return true;
       }

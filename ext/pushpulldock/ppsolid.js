@@ -121,6 +121,7 @@
   }
   /** lines (ids) joined end to end -> [vertex index …] (one chain; closed = first === last) | null */
   /** 3.216.0 (C3): the chain's path nodes - a ⌒ curve in it (ppcurves) as ONE Bézier span (its handles), else a node a point */
+  const weldMod = () => root.PPWeld || (typeof module !== "undefined" && module.exports ? (() => { try { return require("./ppweld.js"); } catch (e) { return null; } })() : null);   // 3.222.0
   const curvesMod = () => root.PPCurves || (typeof module !== "undefined" && module.exports ? (() => { try { return require("./ppcurves.js"); } catch (e) { return null; } })() : null);
   function nodesOf(M, ch, fr) {
     const C = curvesMod(), W = C && Array.isArray(M.cv) && M.cv.length ? C.chainNodes(M, ch) : ch.map((i) => ({ p: M.v[i] }));
@@ -301,7 +302,7 @@
       + (f.use === "path" ? (f.place === "groove" ? ", a groove ⌀ " : ", a pipe ⌀ ") + fmt(f.dia) + (f.place === "half" ? " half sunk" : f.place === "groove" ? "" : " on it") : "");   // 3.179.0: 〰   // 3.176.0 (ppsurf.js)   // 3.177.0: + ⧈ / ▣   // 3.178.0: + ⬆ ⬇ ⌧
     if (f.type === "combine" && f.remove) return "✂ " + f.name + " - " + (+f.depth > 0 ? fmt(f.depth) + " deep" : "through all");   // 3.206.0 (ppfacemenu.js): ✂ Remove outside / inside
     if (f.type === "combine" && f.cover) return "▣ " + f.name;            // 3.221.0: ▣ a cover's slot / the cover - its own words (the gap)
-    if (f.type === "combine") { const one = f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : null; return one ? labelOf(one) + " · " + MODEW[f.mode] : ICON.combine + " " + f.name + " - " + MODEW[f.mode]; }
+    if (f.type === "combine") { const one = f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : null, wt = f.weld && weldMod() ? weldMod().weldText(f, fmt) : ""; return (one ? labelOf(one) + " · " + MODEW[f.mode] : ICON.combine + " " + f.name + " - " + MODEW[f.mode]) + wt; }   // 3.222.0: + " · 🔗 its top face"
     return f.type;
   }
   /** a nice round default: about frac of span (mm) */
@@ -434,7 +435,9 @@
         const [mode, sid] = into.split(":"); so = solidOf(M, +sid); if (!so) throw new Error("that solid is gone");
         refit(M, so);
         const inner = B3().normFeature(Object.assign(f, { name: fname || featName(null, f.type), mode: "new" }));
-        insertFeat(so, B3().normFeature({ type: "combine", id: s.cid || (s.cid = "f" + Date.now().toString(36) + (++kseq).toString(36)), name: (f.pshape ? "Pipe " + (so.body.features.length + 1) : featName(so, f.type)) + " (" + MODEW[mode] + ")", mode, tool: { params: [], features: [inner], snap: JSON.parse(JSON.stringify(skOf(s))) }, steps: stepsOf(s.fr, so.fr) }));
+        const cf = B3().normFeature({ type: "combine", id: s.cid || (s.cid = "f" + Date.now().toString(36) + (++kseq).toString(36)), name: (f.pshape ? "Pipe " + (so.body.features.length + 1) : featName(so, f.type)) + " (" + MODEW[mode] + ")", mode, tool: { params: [], features: [inner], snap: JSON.parse(JSON.stringify(skOf(s))) }, steps: stepsOf(s.fr, so.fr) });
+        const Wm = weldMod(), wd = Wm && (mode === "join" || mode === "cut") ? Wm.mark(M, so, s.fr, skOf(s), inner, toLocal) : null; if (wd) cf.weld = wd;   // 3.222.0 (🔗 ppweld.js): drawn ON its face = welded to it (it slides on it)
+        insertFeat(so, cf);
       }
       if (final && !d.keep) {                                         // the profile used up: drawn faces that border nothing else
         const ids = (s.faces || []).filter((id) => { const F = G().face(M, id); return F && G().neighbours(M, F).every((N) => s.faces.includes(N.id)); });
@@ -715,6 +718,7 @@
       btn("✎", "Change it (live preview, ✓ OK)", () => edit(so.id, f.id));
       if (i > 0) btn(f.off ? "👁‍🗨" : "👁", f.off ? "Use it again" : "Suppress it (left out, kept)", () => now(so.id, (x) => { const g = x.body.features.find((q) => q.id === f.id); g.off = !g.off; }, "solid suppress", true));
       if (i > 0) btn("✕", "Remove it", () => now(so.id, (x) => { x.body.features = x.body.features.filter((q) => q.id !== f.id); }, "solid remove feature", true));
+      if (f.weld && root.PPWeld) { btn(f.weld.off ? "⛓" : "🔗", f.weld.off ? "Unwelded - ⛓ Weld again: it slides on its " + f.weld.face + " again" : "Welded to its " + f.weld.face + " (it slides on it) - click: 🔗 Unweld (the free move)", () => root.PPWeld.toggle(so.id, f.id)); r.lastChild.dataset.act = "weld"; }   // 3.222.0 (W2)
       b.appendChild(r);
     });
     if (roll < so.body.features.length) {                             // 3.163.0: rolled back on the timeline
@@ -722,6 +726,7 @@
       const eb = el("button", "ghost", "⏭ To the end"); eb.type = "button"; eb.onclick = () => now(so.id, (x) => { delete x.body.roll; }, "timeline roll", true); rb.appendChild(eb); b.appendChild(rb);
     }
     try { if (root.PPBrep) root.PPBrep.panel(b, so); } catch (e) { console.warn("Sketcher picks:", e); }   // 3.165.0: ◇ pick faces / edges / corners
+    try { if (root.PPWeld) root.PPWeld.panel(b, so); } catch (e) { console.warn("Sketcher weld:", e); }   // 3.222.0: 🔗 a welded boss picked - X / Y / ⟳, Unweld
     try { if (root.PPPath) root.PPPath.panel(b, so); } catch (e) { console.warn("Sketcher path:", e); }   // 3.167.0: ✎ Path / 👁 Isolate
     try { if (root.PPFlex) root.PPFlex.panel(b, so); } catch (e) { console.warn("Sketcher flex:", e); }   // 3.169.0: ⇔ Make flexible
     try { if (root.PPPrim) root.PPPrim.panel(b, so); } catch (e) { console.warn("Sketcher shapes:", e); }   // 3.180.0: ⬚ a shape's sizes
@@ -912,7 +917,7 @@
     if (s.mode !== "edit") return null;
     const f = so.body.features.find((x) => x.id === s.fid); if (!f) return null;
     const one = f.type === "combine" && f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : null;
-    return { fr: so.fr, sk: one ? f.tool.snap : so.sk, f: Object.assign({}, one || f, pickKeys(s.d)), steps: one ? f.steps : null, mesh: s.mesh, so };
+    return { fr: so.fr, sk: one ? f.tool.snap : so.sk, f: Object.assign({}, one || f, pickKeys(s.d)), steps: one ? B3().slideSteps(f.slide).concat(f.steps || []) : null, mesh: s.mesh, so };   // 3.222.0: + 🔗 its slide
   }
   const numOf = (x) => { const v = parseFloat(x); return Number.isFinite(v) ? v : null; };
   /** the session's handles: [{kind: arrow | arc | size, k, v, word, at(v) -> world}] */

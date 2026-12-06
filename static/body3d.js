@@ -295,6 +295,14 @@
     if (t === "combine") Object.assign(o, { mode: ["join", "cut", "intersect"].includes(o.mode) ? o.mode : "join", tool: o.tool || { params: [], features: [] }, steps: Array.isArray(o.steps) ? o.steps : [] });
     return o;
   }
+  /** 3.222.0 (🔗 W1 - ppweld.js): a welded boss / pocket's slide in the plane it was drawn on -> combine steps done BEFORE its own:
+      {x, y (mm), turn (deg), cx, cy (the turn's centre)} in the tool's own space (its Z = the host face's normal) */
+  function slideSteps(sl) {
+    if (!sl || typeof sl !== "object") return [];
+    const x = +sl.x || 0, y = +sl.y || 0, a = +sl.turn || 0, cx = +sl.cx || 0, cy = +sl.cy || 0;
+    if (Math.abs(a) > 1e-9) return [["t", [-cx, -cy, 0]], ["r", "z", a], ["t", [cx + x, cy + y, 0]]];
+    return Math.abs(x) > 1e-9 || Math.abs(y) > 1e-9 ? [["t", [x, y, 0]]] : [];
+  }
   function newBody(o) {
     return Object.assign({ v: 1, params: [], features: [], view: { yaw: -35, pitch: 25, roll: 0 }, look: { color: "#b8c4d0", metal: 0.1, rough: 0.45, edges: true, edgeColor: "#1b2733" } }, o || {});
   }
@@ -866,7 +874,7 @@
           if (f.type === "combine") {
             const tool = f.tool, sub = plan(tool, (id) => (tool.snap && tool.snap[id]) || sketchOf(id) || null, K);   // 3.201.0: the tool's OWN sketch first - two ⬚ Shapes both call theirs "prim" (the post was built with the base's box)
             if (!sub.job.ops.length) throw bad("the other body has nothing to build" + (sub.errors.length ? " (" + sub.errors.map((x) => x.msg).join("; ") + ")" : ""));
-            ops.push({ op: "combine", id: f.id, mode: f.mode, job: sub.job, steps: f.steps, grow: Math.max(0, +f.grow || 0) });   // 3.221.0: grow = the tool offset outward first (mm - ▣ a cover's slot clearance)
+            ops.push({ op: "combine", id: f.id, mode: f.mode, job: sub.job, steps: f.slide ? slideSteps(f.slide).concat(f.steps) : f.steps, grow: Math.max(0, +f.grow || 0) });   // 3.222.0: + 🔗 a welded boss's slide in its face first   // 3.221.0: grow = the tool offset outward first (mm - ▣ a cover's slot clearance)
           }
         }
       } catch (e) { errors.push({ id: f.id, msg: f.name + ": " + e.message }); }
@@ -1098,7 +1106,7 @@
     const kf = SIZE_K[type], lim = 0.12 * v + 0.06 + tol;                // a sharp edge's point lies 0.29 r (0.5 d) inside: refused
     return cands.filter(({ C, s, t }) => meshDist(m, [0, 1, 2].map((i) => C[i] - (s[i] + t[i]) * v * kf), lim) < lim);
   }
-  const Body3D = { SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, xformSegs, densePoly, layFrame, layMap, layInv, inProfiles, rayHits, rayIndex, segPts, layBounds, surfProfiles, surfPaths, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
+  const Body3D = { slideSteps, SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, xformSegs, densePoly, layFrame, layMap, layInv, inProfiles, rayHits, rayIndex, segPts, layBounds, surfProfiles, surfPaths, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
     meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, shiftSegs, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;

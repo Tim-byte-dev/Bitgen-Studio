@@ -26,7 +26,7 @@ check("the Sketcher's handles: ⬆ an arrow at the profile's middle (Symmetric: 
   /function handles\(s\)/.test(SO) && /z \+ \(f\.dir === "sym" \? v \/ 2 : v\)/.test(SO) && /f\.dir === "two" && d2 != null\) out\.push\(\{ kind: "arrow", k: "dist2"/.test(SO)
   && /sz = d\[0\] \* rh\[1\] - d\[1\] \* rh\[0\]/.test(SO) && /B3\(\)\.sizeRefs\(g\.mesh, f\.type, be, bv\)/.test(SO) && /JSON\.parse\(s\.key \|\| "null"\)/.test(SO));
 check("an edit of an Into feature maps its tool's sketch through the combine's steps; a new one uses the session's frame",
-  /steps: one \? f\.steps : null/.test(SO) && /toWorld\(g\.fr, applySteps\(g\.steps, q\)\)/.test(SO) && /if \(s\.mode === "new"\) return \{ fr: s\.fr, sk: s\.sk, f: s\.feat\(s\.d\)/.test(SO));
+  /steps: one \? (f\.steps|B3\(\)\.slideSteps\(f\.slide\)\.concat\(f\.steps \|\| \[\]\)) : null/.test(SO) && /toWorld\(g\.fr, applySteps\(g\.steps, q\)\)/.test(SO) && /if \(s\.mode === "new"\) return \{ fr: s\.fr, sk: s\.sk, f: s\.feat\(s\.d\)/.test(SO));
 check("a press on a handle is taken in the capture phase (before the tools and the orbit); an arrow only by its outer part; seen end-on it hides",
   /cv\.addEventListener\("pointerdown", \(e\) => \{[\s\S]{0,200}grabAt\(m\); if \(!hit\) return;\s*e\.stopImmediatePropagation\(\);/.test(SO) && /\}, true\);/.test(SO) && /if \(r\.t > 0\.3 && r\.d < 9\)/.test(SO) && /per < across \* 0\.12\) return null;/.test(SO));
 check("the drag sets the session's field (live preview; ✓ OK = one undo step): lengths in a round step of ~4 px (Shift a tenth), never 0 (a size at least one step), angles 1° (Shift 15°)",

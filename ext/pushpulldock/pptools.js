@@ -99,6 +99,8 @@
     const hasSel = () => { const s = ctx.sel(); return !!((s.f && s.f.length) || (s.e && s.e.length) || (s.k && s.k.length) || (s.p && s.p.length)); };
     /** 2.663.0: ✎ the sketch plane (ppplane.js - a face clicked with Select): the drawing tools draw in it */
     const SP = () => (root.PPSketchPlane && root.PPSketchPlane.get && /^(line|rect|circle|polygon)$/.test(tool) ? root.PPSketchPlane.get() : null);
+    /** 3.222.0 (🔗 ppweld.js): a welded boss / pocket's drag follows its face's plane through the press (it slides in it) */
+    const wSnap = (ev, o) => { const W = st.PM && st.PM.weld, q = W && root.PPWeld ? root.PPWeld.planePt(W, V.ray(ev)) : null; return q ? { p: q, label: "🔗 on its " + W.f.weld.face, kind: "On Face", color: "#2563eb" } : snapAt(ev, o); };
     function snapAt(ev, o) {
       const sp = o && o.noPlane ? null : SP(), oo = Object.assign({ group: ctx.group(), lock }, o || {}); if (sp && !oo.plane) oo.plane = { n: sp.n, p: sp.p };   // 3.198.0: noPlane - a solid's parts move in 3D
       if (!oo.skip && (st.PM || st.live)) oo.skip = new Set(st.PM ? [].concat(...st.PM.vs) : st.live.vs);   // 3.198.0: never onto what moves
@@ -191,7 +193,7 @@
           if (ev.detail >= 2) return;                                        // the 2nd press of a double-click: dbl() has it
           if (!onSel(ev)) { use("select"); down(ev); return; }
           const ps = PM ? PM.begin() : null; if (PM && !ps) { ctx.status("the picked part has no corners to move (a curved face?) - pick a flat face, an edge or a corner"); return; }
-          if (tool === "move") { st.PM = ps; st.live = ps ? null : liveBegin(); const s0 = snapAt(ev, { noPlane: !!ps }); st.base = s0.p; }
+          if (tool === "move") { st.PM = ps; st.live = ps ? null : liveBegin(); const s0 = wSnap(ev, { noPlane: !!ps }); st.base = s0.p; }
           else {
             st.PM = ps; st.live = ps ? null : liveBegin(); st.c = ps ? root.PPMoveParts.centre(ps) : g.bbox(m, selVerts()).center;
             const q = V.snap(ev, { plane: { n: [0, 0, 1], p: st.c }, skip: new Set(ps ? [].concat(...ps.vs) : selVerts()) }).p; st.a0 = Math.atan2(q[1] - st.c[1], q[0] - st.c[0]); st.r = Math.hypot(q[0] - st.c[0], q[1] - st.c[1]);
@@ -199,7 +201,7 @@
           st.press = [ev.clientX, ev.clientY]; st.pressed = true; st.onSel = true; return;
         }
         if (!PM && !hasSel()) { const p = pickSel(ev, false); if (!p) return; }
-        const s = snapAt(ev, st.base ? { from: st.base, noPlane: !!st.PM } : { noPlane: !!PM });
+        const s = (st.base && st.PM && st.PM.weld ? wSnap : snapAt)(ev, st.base ? { from: st.base, noPlane: !!st.PM } : { noPlane: !!PM });
         if (tool === "move") {
           if (!st.base) {
             st.base = s.p; st.copy = !PM && !!(ev.ctrlKey || ev.metaKey); st.press = [ev.clientX, ev.clientY]; st.pressed = true;
@@ -300,7 +302,7 @@
       }
       if (tool === "move" || tool === "rotate" || tool === "scale") {
         if (tool === "move") {
-          const s = snapAt(ev, st.base ? { from: st.base, noPlane: !!st.PM } : { noPlane: !!(root.PPMoveParts && root.PPMoveParts.active()) });
+          const s = (st.base && st.PM && st.PM.weld ? wSnap : snapAt)(ev, st.base ? { from: st.base, noPlane: !!st.PM } : { noPlane: !!(root.PPMoveParts && root.PPMoveParts.active()) });
           if (!st.base) { show(s); return; }
           const t = v3.sub(s.p, st.base); st.cur = s.p;
           if (st.PM) root.PPMoveParts.show(st.PM, t); else if (st.live) liveSet((q) => v3.add(q, t));   // 3.198.0: live - the real geometry moves
@@ -363,13 +365,13 @@
       if (tool === "eraser" && st.erasing) { const n = st.n; if (n) commit("erase", st.before); st = {}; if (n) ctx.status("⌫ erased " + n); return; }
       if ((tool === "move" || tool === "rotate") && st.onSel && st.pressed) {   // 3.199.0: a press that began ON the picked thing
         st.pressed = false; const dragged = Math.hypot(ev.clientX - st.press[0], ev.clientY - st.press[1]) > 6;
-        if (dragged && tool === "move") { const sp = snapAt(ev, { from: st.base, noPlane: !!st.PM }); finishMove(v3.sub(sp.p, st.base)); return; }
+        if (dragged && tool === "move") { const sp = wSnap(ev, { from: st.base, noPlane: !!st.PM }); finishMove(v3.sub(sp.p, st.base)); return; }
         if (dragged) { finishRotate(st.ang || 0); return; }
         const was = tool; reset(); use(was === "move" ? "rotate" : "move"); autoSel = true;   // a click on it: ✥ ⇄ ⟳
         ctx.status(was === "move" ? "⟳ Rotate - drag the picked part to turn it round the blue axis · click it: ✥ Move · type an angle" : HINT_SEL);
         return;
       }
-      if (tool === "move" && st.base && st.pressed) { st.pressed = false; if (Math.hypot(ev.clientX - st.press[0], ev.clientY - st.press[1]) > 6) { const sp = snapAt(ev, { from: st.base, noPlane: !!st.PM }); finishMove(v3.sub(sp.p, st.base)); return; } }   // 3.198.0: press, drag, let go = moved
+      if (tool === "move" && st.base && st.pressed) { st.pressed = false; if (Math.hypot(ev.clientX - st.press[0], ev.clientY - st.press[1]) > 6) { const sp = wSnap(ev, { from: st.base, noPlane: !!st.PM }); finishMove(v3.sub(sp.p, st.base)); return; } }   // 3.198.0: press, drag, let go = moved
       if (tool === "pushpull" && st.F && st.pressed) { st.pressed = false; if (Math.hypot(ev.clientX - st.x0, ev.clientY - st.y0) > 4) finishPP(); }
     }
     function dbl(ev) {
@@ -566,6 +568,7 @@
       const L = lastMv, S = root.H3PushPull.state;
       if (L.PM) {
         const h = L.PM, so = h.so, PMs = root.PPMoveParts, SO = root.PPSolid; if (!PMs || !SO) return false;
+        if (h.weld && root.PPWeld) return root.PPWeld.redo(h, L.kind, o).then((ok) => { if (ok) lastMv = Object.assign({}, L, L.kind === "rotate" ? { deg: o.deg } : { t: o.t.slice(), at: v3.add(PMs.centre(h), o.t) }, { n: undoN(), M: M() }); return ok; });   // 3.222.0: 🔗 a slide made again
         const moves = L.kind === "rotate" ? PMs.turnMoves(so.fr, h.pts, (p) => SO.toWorld(so.fr, p), L.c, o.deg) : PMs.movesFor(so.fr, h.pts, o.t);
         root.H3PushPull.undo();
         return SO.moveCorners(so.id, moves, L.kind === "rotate" ? "solid turn" : "solid move").then((fid) => {

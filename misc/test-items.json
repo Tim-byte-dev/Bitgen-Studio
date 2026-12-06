@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.222.0": [
+      {
+        "id": "weld-slide",
+        "text": "Sketcher: a ⬚ box (10 × 6 × 2 cm); draw a rectangle on its top and ⬆ Extrude it 5 mm (Join by itself). Click the new boss's SIDE and drag - it slides on the box's top (it does not lift off or skew), the hole round it follows; drag it far past the edge - it stops at the edge; one ↶ puts it back",
+        "where": "📏 Sketcher, ➤ Select on a boss drawn on a face"
+      },
+      {
+        "id": "weld-typed",
+        "text": "With the boss's side picked, the panel's 🔗 row: type X / Y (mm, from where it was drawn) and ⟳ 90 - it moves / turns round its middle, still on the face; the boss's line in the panel and the timeline say '🔗 its top face (moved …)'",
+        "where": "📏 Sketcher, the solid panel ▸ 🔗 row"
+      },
+      {
+        "id": "weld-pocket",
+        "text": "The same with a pocket: a rectangle on the top, ⬆ Extrude -5 mm (Cut) - drag its inside wall: the pocket slides in the face",
+        "where": "📏 Sketcher"
+      },
+      {
+        "id": "weld-unweld",
+        "text": "🔗 Unweld (the 🔗 button on the boss's line, or right-click its 🔗 in the timeline): now ✥ Move drags its corners freely again (it can be lifted off); ⛓ Weld again brings the slide back",
+        "where": "📏 Sketcher, the solid panel / ⏱ timeline"
+      }
+    ],
     "3.221.0": [
       {
         "id": "cover-slot",

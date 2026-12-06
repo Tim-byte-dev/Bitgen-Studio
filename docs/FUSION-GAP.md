@@ -153,6 +153,14 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
   the cutter used up. Next (ask): a ledge / lip under the cover, a snap tab + notch, a finger recess, the cover shown lifted out;
   the Gap editable after (today: the combine's ✎ keeps it).
 
+**Round I-A+++++++ - Tim's 🔗 weld: a boss / pocket kept on its face** (asked 6 Dec 2026, yes 7 Dec; claude/PROPOSAL-WELD.md)
+- ✅ (3.222.0) W1 + W2: a shape drawn on a solid's face and joined / cut into it = a WELDED combine (`weld: {face}`); dragging it
+  (its sides / edges / corners, ✥, ⟳) slides its sketch in the host plane - the combine's `slide` {x, y, turn, cx, cy} = body3d
+  slideSteps before its own steps; kept on the face (ppweld.js: the host's coplanar triangles, the outline sampled, bisection);
+  typed X / Y / ⟳ in the panel's 🔗 row; 🔗 in the panel / timeline, 🔗 Unweld = the old free move. Stability / UX: the drag
+  follows the face's plane (no snap to a far endpoint), a stop at the edge leaves no sliver. Next (ask): snaps / dimensions to the
+  face's edges while sliding; weld for a ↻ revolve / ⊙ hole; "quads on export" (agreed) next.
+
 **Round I-B - the Design core**
 4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a
    pull direction).

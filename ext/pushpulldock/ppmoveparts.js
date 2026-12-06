@@ -53,7 +53,11 @@
     const M = st.M, mine = new Set(); M.f.forEach((F) => { if (F.grp === so.gid) F.loops.forEach((l) => l.forEach((i) => mine.add(i))); });
     const w = pts.map((p) => so0.toWorld(so.fr, p)), ids = [...mine];
     const vs = w.map((q) => ids.filter((i) => near(M.v[i], q, 1e-5)));
-    return { so, pts, w, vs, orig: vs.map((L) => L.map((i) => M.v[i].slice())), kinds: picks.map((x) => x.kind), M, picks, per: picks.map((x) => cornersOf(mesh, x, edges)) };
+    const h = { so, pts, w, vs, orig: vs.map((L) => L.map((i) => M.v[i].slice())), kinds: picks.map((x) => x.kind), M, picks, per: picks.map((x) => cornersOf(mesh, x, edges)) };
+    // 3.222.0 (🔗 W1 - ppweld.js): the parts of ONE welded boss / pocket = it slides on its face - its own triangles move (live)
+    const W = root.PPWeld && root.PPWeld.handle(so, picks);
+    if (W) { h.weld = W; h.vs = W.ids.map((i) => [i]); h.orig = W.ids.map((i) => [M.v[i].slice()]); h.w = [W.cw]; }
+    return h;
   }
   /** put the corners at their place for a world move t / a turn (c, deg) - no undo step */
   function place(h, f) {
@@ -62,12 +66,22 @@
     if (st.V) st.V.rebuild();
     const g = BR() && BR().state.group; if (g) g.visible = !h.moving;          // the pick's outline sits where the part WAS - hidden while it moves
   }
-  const show = (h, t) => { h.t = t; h.deg = null; h.moving = true; place(h, (p) => [p[0] + t[0], p[1] + t[1], p[2] + t[2]]); };
-  const showTurn = (h, c, deg) => { h.c = c; h.deg = deg; h.moving = true; place(h, (p) => turnZ(p, c, deg)); };
+  const show = (h, t) => {
+    if (h.weld) { const u = root.PPWeld.slideFor(h.so, h.weld, t); h.t = t; h.deg = null; h.moving = true; place(h, (p) => [p[0] + u[0], p[1] + u[1], p[2] + u[2]]); return; }   // 3.222.0: 🔗 kept in its face (clamped)
+    h.t = t; h.deg = null; h.moving = true; place(h, (p) => [p[0] + t[0], p[1] + t[1], p[2] + t[2]]);
+  };
+  const showTurn = (h, c, deg) => {
+    if (h.weld) { const W = h.weld, a = root.PPWeld.turnFor(W, deg); h.c = c; h.deg = deg; h.moving = true; place(h, (p) => root.PPWeld.turnAxis(p, W.cw, W.nw, a)); return; }   // 3.222.0: 🔗 round the face's normal
+    h.c = c; h.deg = deg; h.moving = true; place(h, (p) => turnZ(p, c, deg));
+  };
   const back = (h) => { h.moving = false; place(h, (p) => p.slice()); };
   /** the step: t (world m) or a turn (c, deg) -> ONE ✥ Move corners feature; the preview stays while OpenCascade builds */
   function commit(h, turn) {
     const st = ST(), so = h.so; back(h);
+    if (h.weld) {                                                          // 3.222.0: 🔗 the slide - ONE change of its step
+      if (turn) root.PPWeld.turnFor(h.weld, turn.deg); else root.PPWeld.slideFor(so, h.weld, h.t || [0, 0, 0]);
+      return root.PPWeld.commit(h).then((ok) => { if (ok) repick(h, h.moves); else if (ST().M === h.M) back(h); return ok; });
+    }
     const moves = turn ? turnMoves(so.fr, h.pts, (p) => SO().toWorld(so.fr, p), turn.c, turn.deg) : movesFor(so.fr, h.pts, h.t || [0, 0, 0]);
     if (moves.every((m) => Math.hypot(...m.d) < 1e-6)) return Promise.resolve(false);
     const what = (h.kinds.length === 1 ? "the " : h.kinds.length + " ") + { face: "face", edge: "edge", vertex: "corner" }[h.kinds[0]] + (h.kinds.length > 1 ? "s" : "");
@@ -100,7 +114,7 @@
     out.forEach((x, i) => br.pickAuto(so, x, i > 0));
   }
   /** the middle of what moves (world) - ⟳ turns round the blue axis through it */
-  const centre = (h) => [0, 1, 2].map((k) => h.w.reduce((a, q) => a + q[k], 0) / h.w.length);
+  const centre = (h) => (h.weld ? h.weld.cw.slice() : [0, 1, 2].map((k) => h.w.reduce((a, q) => a + q[k], 0) / h.w.length));   // 3.222.0: 🔗 a boss turns round its middle
   /** are parts picked (the Move / Rotate tools then move them, not the whole solid) */
   const active = () => !!(BR() && BR().picked().length && ST() && ST().M && SO() && SO().solidOf(ST().M, BR().state.sid));
   root.PPMoveParts = Object.assign({}, pure, { begin, show, showTurn, back, commit, active, centre, repick });

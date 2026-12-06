@@ -11439,6 +11439,20 @@ Pick part of a 🧊 solid with **➤ Select** (a face, an edge or a corner - Shi
 - **Ctrl+Z** takes the step back. The step can be changed later in the timeline (a turned one keeps its turn).
 - Plain drawn geometry moves and turns **live** too (no more outline-only preview); Ctrl = a copy still shows the outline.
 
+### 🔗 A boss / pocket welded to its face - it slides on it (3.222.0)
+
+Draw a shape **on a solid's flat face** and **⬆ Extrude** it into the solid (Join = a boss, Cut = a pocket): the step is
+**welded** to that face. Its line in the solid's panel and in the ⏱ timeline says **· 🔗 its top face** (the timeline's icon is 🔗).
+
+- **Slide it:** press on its **side** (a wall, an edge or a corner) and drag - or pick it and drag (✥ by itself). It **slides in the
+  face's plane** - it never lifts off or skews - and **stops at the face's edge** (other holes and bosses in the face count as off it).
+  ⟳ (a click on the picked part, then drag) **turns it round its middle**. Its height / depth stays its own. One ↶ step each.
+  Its **top** face (parallel to the face) still drags as ⇧ Push/Pull - its height.
+- **Typed:** with a part of it picked, the panel's **🔗 row**: **X / Y** (mm, from where it was drawn - along / across the face) and
+  **⟳** (degrees).
+- **🔗 Unweld** (that row, the 🔗 button on its line, or right-click it in the timeline): the old free move - ✥ Move drags its corners
+  anywhere (it can be lifted off). **⛓ Weld again** brings the slide back. Bosses made before 3.222.0 are not welded.
+
 ### ▣ Cover + slot - a lid, a hatch, a battery cover from two solids (3.221.0)
 
 For parts you will **3D print**: draw a solid where the cover should be, overlapping the part it belongs to (a box over the battery

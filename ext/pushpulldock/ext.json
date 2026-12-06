@@ -53,6 +53,7 @@
     "ppcurves.js",
     "ppdims.js",
     "ppcanvas.js",
+    "ppweld.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",

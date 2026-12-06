@@ -150,6 +150,7 @@
     const nm = el("input"); nm.type = "text"; nm.value = f.name || ""; nm.title = "Its name - Enter keeps it"; nm.setAttribute("aria-label", "Feature name");
     nm.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); const val = nm.value; closeMenu(); rename(so, f.id, val); } if (e.key === "Escape") closeMenu(); };
     m.appendChild(nm);
+    if (f.weld && root.PPWeld) item(f.weld.off ? "⛓ Weld again" : "🔗 Unweld", f.weld.off ? "It slides on its " + f.weld.face + " again" : "The free move: ✥ Move moves its corners (it can leave its " + f.weld.face + ")", () => root.PPWeld.toggle(so.id, f.id));   // 3.222.0 (W2)
     item("✕ Delete", "Take it out of the solid", () => del(so, f.id), i === 0);
     v.appendChild(m);
     const vr = v.getBoundingClientRect(), mw = 190, mh = m.offsetHeight || 170;
@@ -167,7 +168,7 @@
     b.style.display = "flex"; if (diag) diag.style.bottom = "48px";
     const busy = !!(S().state.busy), sess = S().sess && S().sess(), n = so.body.features.length, roll = rollN(so), errs = errorsOf(so);
     // drawn again only when something it shows changed (a click's selection change must not swap the items under a double-click)
-    const sig = JSON.stringify([so.id, so.name, so.body.features.map((f) => [f.id, f.type, f.name, !!f.off]), roll, errs, busy, sess ? sess.fid || 1 : 0, TL.why, S().solids(st.M).map((x) => x.id + x.name)]);
+    const sig = JSON.stringify([so.id, so.name, so.body.features.map((f) => [f.id, f.type, f.name, !!f.off, f.weld ? !f.weld.off : null, f.slide || null]), roll, errs, busy, sess ? sess.fid || 1 : 0, TL.why, S().solids(st.M).map((x) => x.id + x.name)]);
     if (sig === TL.sig && b.firstChild) return;
     TL.sig = sig; b.innerHTML = "";
     const sel = el("select"); sel.title = "The solid the timeline shows (pick one in the view, or here)"; sel.setAttribute("aria-label", "Solid");
@@ -184,7 +185,7 @@
     so.body.features.forEach((f, i) => {
       if (i === roll) mark();
       const nf = B3().normFeature(f) || f, lab = S().labelOf(nf), bad = errs[f.id];
-      const it = el("div", "tli" + (f.off ? " off" : "") + (i >= roll ? " past" : "") + (bad ? " err" : "") + (sess && sess.fid === f.id ? " cur" : ""), (f.remove ? "✂" : S().ICON[f.type]) || "•");   // 3.206.0: ✂ a Remove outside / inside
+      const it = el("div", "tli" + (f.off ? " off" : "") + (i >= roll ? " past" : "") + (bad ? " err" : "") + (sess && sess.fid === f.id ? " cur" : ""), (f.remove ? "✂" : f.weld && !f.weld.off ? "🔗" : S().ICON[f.type]) || "•");   // 3.222.0: 🔗 a welded boss / pocket   // 3.206.0: ✂ a Remove outside / inside
       it.title = lab + (f.off ? " (suppressed)" : "") + (i >= roll ? " - after the marker, not built" : "") + (bad ? "\n⚠ " + bad : "") + "\nDouble-click: change · drag: move · right-click: more";
       it.dataset.fid = f.id; it.dataset.i = i;
       it.onmouseenter = () => { const x = b.querySelector(".tlx"); if (x && !TL.why) { x.textContent = (bad ? "⚠ " + bad : lab); x.className = "tlx" + (bad ? " bad" : ""); } };
