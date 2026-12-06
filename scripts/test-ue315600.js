@@ -82,6 +82,6 @@ const done = () => { console.log("\nRESULT: " + pass + " passed, " + fail + " fa
   check("the docker: ext/ueviewdock (order 76, its marker after the Code docker's); 📺 Live / 🧊 Mesh tabs, ▶ Live, actors + 🎯, 📷 Editor view, ▶ Simulate; chatApplyReply hands each reply to H3UeView.take",
     EJ.order === 76 && JSON.stringify(EJ.scripts) === '["ueview.js"]' && IDX.indexOf("<!-- ext:dock ueviewdock -->") > IDX.indexOf("<!-- ext:dock codedock -->") && ["uvTabLive", "uvTabMesh", "uvStart", "uvActor", "uvFocus", "uvFromEd", "uvSim", "uvMeshSel", "uvMeshShow", "uvMeshActor", "uvLive", "uvMesh"].every((id) => DH.includes('id="' + id + '"'))
     && /H3UeView\.take\(j\.reply\)/.test(IDX));
-  check("ue_simulate in the LLM's notes; parseCall lifts a flat 'on'", /ue_simulate to run the physics/.test(UT.note()) && /"limit", "on"\]\) if/.test(rd("lib", "llmAgent.js")));
+  check("ue_simulate in the LLM's notes; parseCall lifts a flat 'on'", /ue_simulate to run the physics/.test(UT.note()) && /"limit", "on"(, "[a-z_]+")*\]\) if/.test(rd("lib", "llmAgent.js")));
   done();
 })().catch((e) => { fail++; console.log("FAIL: threw " + (e.stack || e.message)); done(); });

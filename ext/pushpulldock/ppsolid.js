@@ -585,6 +585,22 @@
     const fid = "f" + Date.now().toString(36) + (++kseq).toString(36);
     return now(sid, (so) => { insertFeat(so, B3().normFeature({ id: fid, type: "vmove", name: featName(so, "vmove"), moves })); }, label || "solid move", true, { own: [fid] }).then((ok) => (ok ? fid : null));
   }
+  /** 3.201.0 (ppaibuild.js - the chat builds): one feature added at the marker, ONE step -> Promise<boolean> (false = it failed,
+   *  the change refused - PPSolid.state.err says why) */
+  function addFeat(sid, feat) {
+    const fid = "f" + Date.now().toString(36) + (++kseq).toString(36);
+    return now(sid, (so) => { insertFeat(so, B3().normFeature(Object.assign({ id: fid, name: featName(so, feat.type) }, feat))); }, "solid " + feat.type, true, { own: [fid] });
+  }
+  /** 3.201.0: solid tid merged into sid (join / cut / intersect), the way ⊕ Combine does it (tid goes) - one step */
+  function combineNow(sid, tid, mode) {
+    const fid = "f" + Date.now().toString(36) + (++kseq).toString(36);
+    return now(sid, (so, M) => {
+      const tool = solidOf(M, tid); if (!tool || tool === so) return false;
+      refit(M, tool);
+      insertFeat(so, B3().normFeature({ type: "combine", id: fid, name: "Combine " + tool.name, mode: ["join", "cut", "intersect"].includes(mode) ? mode : "join", tool: { params: [], features: JSON.parse(JSON.stringify(tool.body.features)), snap: JSON.parse(JSON.stringify(tool.sk || {})) }, steps: stepsOf(tool.fr, so.fr) }));
+      M.f = M.f.filter((F) => F.grp !== tool.gid); M.e = M.e.filter((E) => E.grp !== tool.gid); M.g = M.g.filter((g) => g.id !== tool.gid); M.solids = M.solids.filter((x) => x !== tool);
+    }, "solid combine", true, { own: [fid] });
+  }
   /** 3.196.0: one feature's values changed (a typed distance after a drag) -> Promise<boolean> - one step, built again */
   function featSet(sid, fid, patch, label) {
     return now(sid, (so) => { const f = so.body.features.find((x) => x.id === fid); if (!f) return false; Object.assign(f, patch); }, label || "solid change", true, { own: [fid] });
@@ -965,7 +981,7 @@
   /** 3.143.0: a clicked face of a solid names the sketch plane after it ("a face of Solid 1") */
   function faceLabel(M, fid) { const F = G().face(M, fid), so = F && F.grp ? solidByGroup(M, F.grp) : null; return so ? "a face of " + so.name : null; }
 
-  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, paint, ok, cancel, edit, now, create, pushFace, featSet, moveCorners, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
+  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, paint, ok, cancel, edit, now, create, pushFace, featSet, moveCorners, addFeat, combineNow, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
     MESH,                                                               // 3.175.0: the built meshes (ppfeat: a solid's box)
     handles: () => (U.sess ? handles(U.sess) : []), onScreen, dragging: () => !!drag, faceLabel, stepOf });
 })(typeof window !== "undefined" ? window : globalThis);

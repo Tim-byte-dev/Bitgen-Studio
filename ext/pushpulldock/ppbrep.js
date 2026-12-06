@@ -82,7 +82,19 @@
     if (dot(n, d) > 0) n = n.map((x) => -x);                            // toward where the ray came from (the outside)
     return { p: r4(p), n: unit(n) };
   }
-  const pure = { rayTri, localRay, hitMesh, faceOfTri, faceRef, segToRay, edgePolys, edgeRef, hitAt };
+  /** 3.201.0 (named picks - an idea from forma): a solid's edges by name, judged in the WORLD (toW: the solid's mm -> world m):
+      "vertical" = straight and upright; "top" / "bottom" = every point at the solid's highest / lowest level; "all" */
+  function namedEdges(edges, toW, set) {
+    const W = edges.map((e) => ({ e, w: e.pts.map(toW) })), zs = [].concat(...W.map((x) => x.w.map((q) => q[2]))), z1 = Math.max(...zs), z0 = Math.min(...zs), tol = Math.max(1e-6, (z1 - z0) * 1e-4);
+    return W.filter(({ w }) => {
+      if (set === "all") return true;
+      if (set === "top") return w.every((q) => Math.abs(q[2] - z1) <= tol);
+      if (set === "bottom") return w.every((q) => Math.abs(q[2] - z0) <= tol);
+      if (set === "vertical") { const a = w[0], b = w[w.length - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return L > tol && Math.abs(b[2] - a[2]) / L > 0.9999 && w.every((q) => Math.hypot(q[0] - a[0], q[1] - a[1]) <= tol + Math.abs(q[2] - a[2]) * 1e-4); }
+      return false;
+    }).map((x) => x.e);
+  }
+  const pure = { rayTri, localRay, hitMesh, faceOfTri, faceRef, segToRay, edgePolys, edgeRef, hitAt, namedEdges };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
@@ -203,6 +215,13 @@
       x.onclick = () => (PB.on && PB.kind === k ? stop() : start(so.id, k)); r.appendChild(x);
     });
     b.appendChild(r);
+    const r2 = el("div", "sb"); r2.appendChild(el("span", "", "▤ Edges:"));                    // 3.201.0: named picks
+    [["vertical", "Vertical", "every upright straight edge"], ["top", "Top rim", "every edge at its top"], ["bottom", "Bottom rim", "every edge at its bottom"], ["all", "All", "every edge"]].forEach(([k, t, why]) => {
+      const x = el("button", "ghost", t); x.type = "button"; x.dataset.named = k; x.title = "Pick " + why + " - then ◜ Fillet / ◺ Chamfer picked, or ✥ drag them";
+      x.onclick = () => { const m = meshOf(so); if (!m) return; const es = namedEdges(edgePolys(m), (q) => S().toWorld(so.fr, q), k); if (!es.length) { if (P() && P().msg) P().msg("▤ " + so.name + " has no " + t.toLowerCase() + " edges"); return; } es.forEach((e, i) => pickAuto(so, { kind: "edge", sid: so.id, g: e.id, ref: edgeRef(e.pts), pts: e.pts }, i > 0)); if (P() && P().msg) P().msg("▤ " + es.length + " " + t.toLowerCase() + " edge" + (es.length === 1 ? "" : "s") + " of " + so.name + " picked"); };
+      r2.appendChild(x);
+    });
+    b.appendChild(r2);
     if (!PB.on && !(PB.auto && PB.picks.length)) return;
     const n = PB.picks.length, span = S().spanOf ? S().spanOf(so) : 100, nice = S().nice || ((x) => x), act = el("div", "sb");
     act.appendChild(el("span", "", n ? n + " picked" : (PB.waiting ? "⏳ reading the solid…" : "click on the solid")));

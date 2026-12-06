@@ -11453,6 +11453,27 @@ Pick part of a 🧊 solid with **➤ Select** (a face, an edge or a corner - Shi
 - **⧉ Plain makes real faces.** Turning a solid into plain faces gives Blender-like topology: a box = **6 squares**, a cylinder's
   caps = one face each, its flat side strips = one four-sided face each, holes kept - not the triangles the solid is drawn with.
 
+### 🎛 The chat builds Sketcher solids; ▤ named edge picks (3.201.0)
+
+**With the prompt docker's 🎛 on**, the chat's AI can build 🧊 solids in the 📏 Sketcher. Ask it ("a 100 × 60 × 20 mm bracket
+with rounded corners, a 20 mm post on top and a 6 mm hole") - it writes a short script, each line becomes an ordinary Sketcher
+step (editable in the solid's ⏱ timeline, Ctrl+Z undoes it), and it gets back each solid's size, volume and faces, so it can
+check its work and fix a line that failed. The script (millimetres, z up):
+
+    base = box w=100 d=60 h=20 at=0,0,0
+    fillet base 2 vertical        # edges: all, top, bottom, vertical, horizontal
+    post = cylinder r=10 h=40 at=30,0,20
+    join base post                # or cut / intersect
+    hole base d=6 at=-30,15 through
+    shell base 2 open=top
+
+Shapes: box, cylinder, tube, sphere, cone, torus. A step that fails says its line; the rest still builds.
+
+**▤ Edges** (a solid's panel, under ◇ Pick): **Vertical**, **Top rim**, **Bottom rim**, **All** pick those edges at once - then
+◜ Fillet picked / ◺ Chamfer picked, or drag them with ✥.
+
+Fixed: ⊕ Combine of two ⬚ Shapes built the merged one with the other's outline (both kept their sketch under the same name).
+
 ### Qwen4 35B-A3B with MTP in the LLM folder (3.181.0)
 
 **Settings ▸ Add-ons ▸ LLM** has three Qwen4 35B-A3B downloads (unsloth's GGUFs - a mixture-of-experts model, 3B active, so it

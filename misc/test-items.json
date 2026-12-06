@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.201.0": [
+      {
+        "id": "chat-builds",
+        "text": "Turn 🎛 on in the prompt docker, open the 📏 Sketcher and ask the chat: \"make a 100 x 60 x 20 mm plate with rounded vertical edges and a 6 mm hole through it\" - it builds it in the Sketcher, the steps are in the solid's timeline and it tells you the size",
+        "where": "💬 Chat + 📏 Sketcher"
+      },
+      {
+        "id": "chat-builds-fix",
+        "text": "Ask the chat to change it (\"make the hole 10 mm\" / \"add a 20 mm post on top\") - it adds steps; Ctrl+Z undoes them one by one",
+        "where": "💬 Chat + 📏 Sketcher"
+      },
+      {
+        "id": "named-edges",
+        "text": "A solid's panel: ▤ Edges ▸ Vertical / Top rim / Bottom rim / All pick those edges at once; then ◜ Fillet picked rounds just them",
+        "where": "📏 Sketcher, a solid"
+      },
+      {
+        "id": "combine-shapes",
+        "text": "⬚ Shapes: a box and a cylinder standing on it, ⊕ Combine (Join) - the cylinder stays a cylinder (it turned into a copy of the box before)",
+        "where": "📏 Sketcher ▸ ⊕ Combine"
+      }
+    ],
     "3.200.0": [
       {
         "id": "bent-quad",

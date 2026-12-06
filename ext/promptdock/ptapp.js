@@ -20,6 +20,11 @@
   /** one ask from the server: do it here, say what happened */
   async function run(a) {
     const act = a.action || {};
+    if (/^sketch_/.test(String(act.do || ""))) {                       // 3.201.0: 📏 the Sketcher builds it (ext/pushpulldock/ppaibuild.js)
+      if (!root.PPAiBuild) return post("/api/agent/answer", { id: a.id, ok: false, why: "the 📏 Sketcher is not loaded on this page" });
+      let r; try { r = await root.PPAiBuild.act(act); } catch (e) { r = { ok: false, why: String(e && e.message || e) }; }
+      return post("/api/agent/answer", Object.assign({ id: a.id }, r));
+    }
     if (!root.H3Voice || typeof root.H3Voice.act !== "function") return post("/api/agent/answer", { id: a.id, ok: false, why: "the app's actions are not loaded on this page" });
     if (act.do === "state") {
       let st = {}; try { st = root.H3Voice.state(); } catch (e) { st = {}; }

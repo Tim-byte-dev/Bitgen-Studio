@@ -848,7 +848,7 @@
             ops.push({ op: f.type, id: f.id, ref: f.ref, dist: d, v: f.type === "pushface" ? null : dirVec(f) });
           }
           if (f.type === "combine") {
-            const tool = f.tool, sub = plan(tool, (id) => sketchOf(id) || (tool.snap && tool.snap[id]) || null, K);
+            const tool = f.tool, sub = plan(tool, (id) => (tool.snap && tool.snap[id]) || sketchOf(id) || null, K);   // 3.201.0: the tool's OWN sketch first - two ⬚ Shapes both call theirs "prim" (the post was built with the base's box)
             if (!sub.job.ops.length) throw bad("the other body has nothing to build" + (sub.errors.length ? " (" + sub.errors.map((x) => x.msg).join("; ") + ")" : ""));
             ops.push({ op: "combine", id: f.id, mode: f.mode, job: sub.job, steps: f.steps });
           }
