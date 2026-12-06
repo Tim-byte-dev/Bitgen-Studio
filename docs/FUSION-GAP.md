@@ -122,7 +122,10 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
   solid (a dashed preview while dragged, one step on letting go); ✥ / 📐 / 🌐 / ╱ Make straight. Exact volumes checked in Node
   (a box's edge bent k in the top plane = + 1000·k). Found on the way: OpenCascade lists a face's edges in no order and
   MakeWire silently DROPS one that does not join on - chain them first (a face came out inside out).
-- C3. ❌ curved edges as ➰ / ⊚ paths, Shift = symmetric handles, several edges at once.
+- C3. ✅ (3.216.0) a ⌒ curve in a ➰ Sweep / ⊚ Pipe path = ONE Bézier span (its handles on the path's nodes - a pipe along it =
+  π r² × the curve's exact length); Shift while dragging a handle = the other one mirrored (a sketch curve's and a solid's);
+  several straight edges of a solid picked + right-click = ⌒ Curve N edges - flat in <a face named on all> / free 3D in ONE
+  step (a box's four top edges = its exact volume). The ⌒ curved-edges plan (C1 - C3) is DONE.
 
 **Round I-B - the Design core**
 4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a

@@ -120,6 +120,12 @@
     return { fr, secs, faces: Fs.map((F) => F.id) };
   }
   /** lines (ids) joined end to end -> [vertex index …] (one chain; closed = first === last) | null */
+  /** 3.216.0 (C3): the chain's path nodes - a ⌒ curve in it (ppcurves) as ONE Bézier span (its handles), else a node a point */
+  const curvesMod = () => root.PPCurves || (typeof module !== "undefined" && module.exports ? (() => { try { return require("./ppcurves.js"); } catch (e) { return null; } })() : null);
+  function nodesOf(M, ch, fr) {
+    const C = curvesMod(), W = C && Array.isArray(M.cv) && M.cv.length ? C.chainNodes(M, ch) : ch.map((i) => ({ p: M.v[i] }));
+    return W.map((n) => { const o = { p: toLocal(fr, n.p).map(r6) }; if (n.i) o.i = toLocal(fr, n.i).map(r6); if (n.o) o.o = toLocal(fr, n.o).map(r6); return o; });
+  }
   function chainOf(M, lineIds) {
     const E = (lineIds || []).map((id) => M.e.find((x) => x.id === id)).filter(Boolean); if (!E.length) return null;
     const adj = new Map(), link = (a, b, i) => { if (!adj.has(a)) adj.set(a, []); adj.get(a).push([b, i]); };
@@ -141,15 +147,15 @@
     const C = L.map((l) => l.map((p) => [r6(p[0] - cx), r6(p[1] - cy)]));
     const loc2 = (w) => { const q = toLocal(frP, w); return [r6(q[0] - cx), r6(q[1] - cy)]; };
     const prof = { outer: segsFor(M, F.loops[0], C[0], loc2), holes: C.slice(1).map((h, k) => segsFor(M, F.loops[k + 1], h, loc2)), area: area2(C[0]) };
-    let pts = ch.map((i) => M.v[i]);
+    let chv = ch.slice(), pts = chv.map((i) => M.v[i]);
     const closed = ch.length > 2 && ch[0] === ch[ch.length - 1];
     const fc = toWorld(frP, [cx, cy, 0]);
-    if (!closed && len(sub(pts[pts.length - 1], fc)) < len(sub(pts[0], fc))) pts = pts.slice().reverse();   // the profile's end = the start
+    if (!closed && len(sub(pts[pts.length - 1], fc)) < len(sub(pts[0], fc))) { chv = chv.reverse(); pts = pts.slice().reverse(); }   // the profile's end = the start
     // 3.166.0: ANY path in 3D (it no longer has to lie in one plane) - the solid's own space = the face's (its X = the profile's
     // X), from the path's start; the path = Bézier nodes (straight lines: no handles), its corners rounded (auto: the profile's
     // width - a profile cannot turn tighter than about half its width)
     const fr = frameOf(G().faceNormal(M, F), pts[0]);
-    const nodes = (closed ? pts.slice(0, -1) : pts).map((p) => ({ p: toLocal(fr, p).map(r6) }));
+    const nodes = nodesOf(M, chv, fr); if (closed) { const z = nodes.pop(); if (z.i) nodes[0].i = z.i; }   // 3.216.0: a ⌒ curve in the path = its true Bézier
     const half = Math.max(bx.x1 - bx.x0, bx.y1 - bx.y0) / 2;
     return { fr, prof, path3: { nodes, closed }, px: [1, 0, 0], faces: [F.id], round: nodes.length > 2 ? Math.ceil((half * 1.5) / 5) * 5 : 0 };   // above half the width: the inside of a bend never folds
   }
@@ -161,7 +167,7 @@
     const closed = ch.length > 2 && ch[0] === ch[ch.length - 1], pts = ch.map((i) => M.v[i]);
     const d0 = sub(pts[1], pts[0]); if (len(d0) < 1e-9) return { why: "⊚ Pipe: the path's first line has no length" };
     const fr = frameOf(d0, pts[0]);
-    const nodes = (closed ? pts.slice(0, -1) : pts).map((p) => ({ p: toLocal(fr, p).map(r6) }));
+    const nodes = nodesOf(M, ch, fr); if (closed) { const z = nodes.pop(); if (z.i) nodes[0].i = z.i; }   // 3.216.0: a ⌒ curve in the path = its true Bézier
     let L = 0; for (let i = 0; i + 1 < pts.length; i++) L += len(sub(pts[i + 1], pts[i])) * MM;
     return { fr, path3: { nodes, closed }, len: L, faces: [] };
   }
@@ -602,6 +608,11 @@
     const fid = "f" + Date.now().toString(36) + (++kseq).toString(36);
     return now(sid, (so) => { insertFeat(so, B3().normFeature(Object.assign({}, feat, { id: fid, type: "edgecurve", name: featName(so, "edgecurve") }))); }, "solid curve edge", true, { own: [fid] }).then((ok) => (ok ? fid : null));
   }
+  /** 3.216.0 (ppcurves.js C3): several edges curved - their edgecurve features in ONE step -> Promise<[ids] | null> */
+  function curveEdges(sid, feats) {
+    const ids = feats.map(() => "f" + Date.now().toString(36) + (++kseq).toString(36));
+    return now(sid, (so) => { feats.forEach((ft, i) => insertFeat(so, B3().normFeature(Object.assign({}, ft, { id: ids[i], type: "edgecurve", name: featName(so, "edgecurve") })))); }, "solid curve edges", true, { own: ids }).then((ok) => (ok ? ids : null));
+  }
   /** 3.201.0 (ppaibuild.js - the chat builds): one feature added at the marker, ONE step -> Promise<boolean> (false = it failed,
    *  the change refused - PPSolid.state.err says why) */
   function addFeat(sid, feat) {
@@ -1004,7 +1015,7 @@
   /** 3.206.0 (ppfacemenu.js - ⧖ Loft to…): a tool's session made elsewhere ({mode "new", type, sk, fr, faces, d, feat}) - the usual panel */
   function startSess(sess) { if (U.sess) cancel(true); start(sess); }
 
-  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, startSess, paint, ok, cancel, edit, now, create, pushFace, featSet, moveCorners, curveEdge, addFeat, combineNow, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
+  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, startSess, paint, ok, cancel, edit, now, create, pushFace, featSet, moveCorners, curveEdge, curveEdges, addFeat, combineNow, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
     MESH,                                                               // 3.175.0: the built meshes (ppfeat: a solid's box)
     handles: () => (U.sess ? handles(U.sess) : []), onScreen, dragging: () => !!drag, faceLabel, stepOf });
 })(typeof window !== "undefined" ? window : globalThis);

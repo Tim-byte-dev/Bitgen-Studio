@@ -23,6 +23,9 @@
  * Pure (Node: scripts/test-pp321100.js): faceName, canCurve, makeCurve, curveAt, isMid, resample, sync, setHandle, setHow,
  * straighten, smooth, corner, nodeEdges, segsOf, bez.
  *
+ * C3 (3.216.0): a ⌒ curve in the lines of a ➰ Sweep / ⊚ Pipe path = its TRUE Bézier (chainNodes -> ppsolid nodesOf); Shift while
+ *   dragging a handle = the other one mirrored (a symmetric curve); several straight edges of a solid picked + right-click one =
+ *   "⌒ Curve N edges - flat in <a face named on all of them>" / free 3D - ONE step (PPSolid.curveEdges).
  * C2 (3.214.0) - A 🧊 SOLID'S EDGE: right-click a straight edge of a solid = ⌒ Curve - flat in <each flat face on it, named> / free
  *   3D. Picked = ONE `edgecurve` step in the solid's ⏱ timeline (PPSolid.curveEdge): {ref {p, a, b}, h [offsets of the two handles
  *   from end a / end b], how, fn (the face it stays flat in), fname, fns}. OpenCascade (static/body3docc.js edgeCurve) rebuilds the
@@ -267,6 +270,30 @@
   const vecW = (fr, v) => norm([0, 1, 2].map((i) => v[0] * fr.R[0][i] + v[1] * fr.R[1][i] + v[2] * fr.R[2][i]));
   const toW = (fr, q) => [0, 1, 2].map((i) => fr.o[i] + fr.s * (q[0] * fr.R[0][i] + q[1] * fr.R[1][i] + q[2] * fr.R[2][i]));
   const toL = (fr, p) => { const d = sub(p, fr.o); return [0, 1, 2].map((k) => dot(d, fr.R[k]) / fr.s); };
+  /* ---- C3 (3.216.0) */
+  /** a chain of vertices (ppsolid chainOf - a path of lines) as path nodes [{p, i?, o?}] (world): a ⌒ curve's samples inside it
+      are dropped and its ends carry its handles - ➰ Sweep / ⊚ Pipe follow the TRUE curve */
+  function chainNodes(M, ch) {
+    const cs = recs(M), mids = new Map(); cs.forEach((c) => c.mid.forEach((x) => mids.set(x, c)));
+    const out = [{ p: M.v[ch[0]].slice() }];
+    for (let k = 0; k + 1 < ch.length;) {
+      const v = ch[k], w = ch[k + 1], c = mids.get(w);
+      if (c && (v === c.a || v === c.b) && ch[k + c.mid.length + 1] === (v === c.a ? c.b : c.a)) {
+        const fwd = v === c.a, e = fwd ? c.b : c.a;
+        out[out.length - 1].o = (fwd ? c.h[0] : c.h[1]).slice();
+        out.push({ p: M.v[e].slice(), i: (fwd ? c.h[1] : c.h[0]).slice() });
+        k += c.mid.length + 1;
+      } else { out.push({ p: M.v[w].slice() }); k++; }
+    }
+    return out;
+  }
+  /** Shift: the other handle mirrored across the plane halfway between the ends (a symmetric curve) */
+  function mirrorHandle(a, b, h) { const m = mul(add(a, b), 0.5), u = norm(sub(b, a)); return sub(h, mul(u, 2 * dot(sub(h, m), u))); }
+  /** several edges of a solid: the face names flat on EVERY one of them (the menu's ⌒ Curve N edges - flat in …) */
+  function commonFlat(lists) {
+    if (!lists.length) return [];
+    return lists[0].filter((nm) => lists.every((L) => L.includes(nm)));
+  }
   /** the feature for an edge of a solid made a curve: pts (the edge), faces (edgeFaces), fr (the solid's frame), free / fi */
   function curveFeat(pts, faces, fr, free, fi) {
     const a = pts[0], b = pts[pts.length - 1], mid = mul(add(a, b), 0.5);
@@ -274,7 +301,7 @@
     const F = !free ? faces[fi] : null;
     return { ref: { p: clean(mid), a: clean(a), b: clean(b) }, h: curveDefaults(a, b, faces, free, fi), how: F ? "plane" : "free", fn: F ? F.n : null, fname: F ? faceName(vecW(fr, F.n)) : "", fns };
   }
-  const pure = { N_SEG, bez, faceName, canCurve, makeCurve, curveAt, isMid, resample, sync, setHandle, setHow, straighten, smooth, corner, nodeEdges, segsOf, straightPts, edgeFaces, curveDefaults, handlesOf, curveFeatAt, curveFeat, vecW };
+  const pure = { N_SEG, bez, faceName, canCurve, makeCurve, curveAt, isMid, resample, sync, setHandle, setHow, straighten, smooth, corner, nodeEdges, segsOf, straightPts, edgeFaces, curveDefaults, handlesOf, curveFeatAt, curveFeat, vecW, chainNodes, mirrorHandle, commonFlat };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; root.PPCurves = pure; return; }
 
@@ -373,10 +400,27 @@
     if (!straightPts(x.h.pts)) return { head, keepSel: true, items: [["⌒ Curve - only a straight edge", "This edge is round already - pick a straight one", () => say2("only a straight edge of a solid can be curved")]] };
     const faces = edgeFaces(x.m, x.h.pts);
     if (faces.length !== 2) return { head, keepSel: true, items: [["⌒ Curve - " + (faces.length < 2 ? "an edge between two faces" : "an edge of two faces only"), "", () => say2("that edge is not between two faces of the solid")]] };
+    // 3.216.0 (C3): several straight edges of this solid picked (this one among them) = ONE step curving them all - flat in a face
+    // NAMED on every one of them, or free 3D
+    const many = (BR().picked ? BR().picked() : []).filter((q) => q.kind === "edge" && q.sid === so.id);
+    if (many.length > 1 && many.some((q) => String(q.g) === String(x.h.g))) {
+      const all = many.map((q) => ({ pts: q.pts, faces: straightPts(q.pts) ? edgeFaces(x.m, q.pts) : [] }));
+      if (all.every((q) => q.faces.length === 2) && !all.some((q) => curveFeatAt(so, q.pts))) {
+        const names = all.map((q) => q.faces.map((F) => (F.flat ? faceName(vecW(so.fr, F.n)) : null)).filter(Boolean)), common = commonFlat(names), n = all.length;
+        const makeAll = (nm) => () => {
+          if (S.busy && S.busy()) return;
+          const feats = all.map((q) => { const fi = nm ? q.faces.findIndex((F) => F.flat && faceName(vecW(so.fr, F.n)) === nm) : -1; return curveFeat(q.pts, q.faces, so.fr, !nm, fi); });
+          S.curveEdges(so.id, feats).then((ids) => { if (ids && ids.length) { if (BR().clearAuto) BR().clearAuto(); if (S.paint) S.paint(); showSolid(so.id, ids[ids.length - 1]); say2(n + " edges curved in one step - drag a round handle (one edge's; click another curved edge for its own)"); } });
+        };
+        const items = common.map((nm) => ["⌒ Curve " + n + " edges - flat in " + nm, "Every picked edge a Bézier curve whose handles stay in " + nm + " - one step", makeAll(nm)]);
+        items.push(["⌒ Curve " + n + " edges - free 3D", "Every picked edge a Bézier curve whose handles go anywhere - one step", makeAll(null)]);
+        return { head: "╱ " + n + " edges of " + so.name, keepSel: true, items };
+      }
+    }
     const make = (free, fi) => () => {
       if (S.busy && S.busy()) return;
       const feat = curveFeat(x.h.pts, faces, so.fr, free, fi);
-      S.curveEdge(so.id, feat).then((fid) => { if (fid) { if (BR().clearAuto) BR().clearAuto(); showSolid(so.id, fid); } });
+      S.curveEdge(so.id, feat).then((fid) => { if (fid) { if (BR().clearAuto) BR().clearAuto(); if (S.paint) S.paint(); showSolid(so.id, fid); } });
     };
     const items = [];
     faces.forEach((F, i) => { if (F.flat) { const nm = faceName(vecW(so.fr, F.n)); items.push(["⌒ Curve - flat in " + nm, "A Bézier curve whose handles stay in " + nm + " - that face stays flat (its outline gets the curve), the other one bends to it", make(false, i)]); } });
@@ -451,13 +495,16 @@
       if (U.drag.solid) {
         const sc = solidCur(); if (!sc) { U.drag = null; return; }
         const q = planeHit(V.ray(e), U.drag.n, U.drag.p0); if (!q) return;
-        const k = U.drag.k, L = toL(sc.so.fr, q); U.drag.h[k] = clean(sub(L, k ? sc.f.ref.b : sc.f.ref.a)); U.drag.moved = true;
+        const k = U.drag.k, L = toL(sc.so.fr, q), A = sc.f.ref.a, B = sc.f.ref.b; U.drag.h[k] = clean(sub(L, k ? B : A)); U.drag.moved = true;
+        if (e.shiftKey) { const H = handlesOf(sc.f, U.drag.h), o = mirrorHandle(A, B, H[k]); U.drag.h[1 - k] = clean(sub(o, k ? A : B)); }   // 3.216.0: Shift = symmetric
         if (!U.raf) U.raf = root.requestAnimationFrame(draw);
         return;
       }
       const s = ST(), c = curOf(s.M); if (!c) { U.drag = null; return; }
       const q = planeHit(V.ray(e), U.drag.n, U.drag.p0); if (!q) return;
-      setHandle(s.M, c, U.drag.k, q); U.drag.moved = true; s.dirty = true; V.rebuild();
+      setHandle(s.M, c, U.drag.k, q); U.drag.moved = true; s.dirty = true;
+      if (e.shiftKey) { const k = U.drag.k; c.h[1 - k] = clean(mirrorHandle(s.M.v[c.a], s.M.v[c.b], c.h[k])); resample(s.M, c); }   // 3.216.0: Shift = symmetric (the curve mirrors about its middle)
+      V.rebuild();
     }, true);
     const end = (e) => {
       if (!U.drag) {

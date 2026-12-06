@@ -11562,6 +11562,10 @@ In the **📏 Sketcher**, the right-click menu works on the **edges** and **corn
   goes, letting go rebuilds the solid (one ↶ step); click the curved edge (or ✎ its step) to show the handles again, Esc hides
   them. Right-click the curved edge: **✥ Handles**, **📐 Keep flat in** the other face, **🌐 Free 3D**, **╱ Make straight**. A
   curve that would run through the solid is refused with a message.
+- **More at once and paths** (3.216.0): pick several straight edges of a solid (Shift+click, or ▤ Top rim …) and right-click one
+  of them - **⌒ Curve N edges - flat in the top face** (a face named on all of them) / **free 3D** curves them all in ONE step.
+  Hold **Shift** while you drag a round handle and the other handle mirrors it - the curve stays symmetric. A curved line in
+  the lines of a **➰ Sweep** or **⊚ Pipe** path is followed as the true curve (one smooth span), not 16 straight bits.
 
 ### Nodes with the Pen and the Line tools: click = pick, drag = move, double-click = delete (3.208.0)
 

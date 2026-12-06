@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.216.0": [
+      {
+        "id": "curve-many",
+        "text": "Sketcher: make a ⬚ box, pick it and press ▤ Top rim (4 edges picked), right-click one of those edges - ⌒ Curve 4 edges - flat in the top face: all four bulge in ONE step (Ctrl+Z takes all four back)",
+        "where": "📏 Sketcher, ▤ Top rim + right-click a picked edge"
+      },
+      {
+        "id": "curve-shift",
+        "text": "Sketcher: curve an edge (right-click it), then drag one round handle while holding Shift - the other handle mirrors it and the curve stays symmetric",
+        "where": "📏 Sketcher, a curved edge's handles + Shift"
+      },
+      {
+        "id": "curve-pipe",
+        "text": "Sketcher: draw a line, right-click it ⌒ Curve - flat…, pick the line and press ⊚ Pipe - the pipe follows the smooth curve (not straight bits)",
+        "where": "📏 Sketcher, ⊚ Pipe on a curved line"
+      }
+    ],
     "3.215.0": [
       {
         "id": "offset-face",
