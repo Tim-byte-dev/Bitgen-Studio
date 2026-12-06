@@ -184,7 +184,7 @@
     so.body.features.forEach((f, i) => {
       if (i === roll) mark();
       const nf = B3().normFeature(f) || f, lab = S().labelOf(nf), bad = errs[f.id];
-      const it = el("div", "tli" + (f.off ? " off" : "") + (i >= roll ? " past" : "") + (bad ? " err" : "") + (sess && sess.fid === f.id ? " cur" : ""), S().ICON[f.type] || "•");
+      const it = el("div", "tli" + (f.off ? " off" : "") + (i >= roll ? " past" : "") + (bad ? " err" : "") + (sess && sess.fid === f.id ? " cur" : ""), (f.remove ? "✂" : S().ICON[f.type]) || "•");   // 3.206.0: ✂ a Remove outside / inside
       it.title = lab + (f.off ? " (suppressed)" : "") + (i >= roll ? " - after the marker, not built" : "") + (bad ? "\n⚠ " + bad : "") + "\nDouble-click: change · drag: move · right-click: more";
       it.dataset.fid = f.id; it.dataset.i = i;
       it.onmouseenter = () => { const x = b.querySelector(".tlx"); if (x && !TL.why) { x.textContent = (bad ? "⚠ " + bad : lab); x.className = "tlx" + (bad ? " bad" : ""); } };

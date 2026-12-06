@@ -1,6 +1,33 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.206.0": [
+      {
+        "id": "facemenu-remove",
+        "text": "Sketcher: draw a ▭ rectangle or ◯ circle on a solid's top, RIGHT-click it - ✂ Remove inside makes a hole right through (one ✂ step in the timeline); type 20mm + Enter straight after = only 20 mm deep",
+        "where": "📏 Sketcher, a shape drawn on a solid"
+      },
+      {
+        "id": "facemenu-outside",
+        "text": "Sketcher: right-click a shape drawn on a solid ▸ ✂ Remove outside - only the shape's outline is left, straight through the solid (a depth typed after it + Enter = only that deep)",
+        "where": "📏 Sketcher, a shape drawn on a solid"
+      },
+      {
+        "id": "facemenu-loft",
+        "text": "Sketcher: right-click a shape drawn on a solid ▸ ⧖ Loft to…, then click another shape (or a flat face of a solid) facing it - the Loft panel opens (Join), ✓ OK; Esc while it waits cancels",
+        "where": "📏 Sketcher, two shapes facing each other"
+      },
+      {
+        "id": "facemenu-sweep",
+        "text": "Sketcher: right-click a drawn shape ▸ ➰ Sweep to / along…, then click a line of a path (Sweep panel) or a parallel face (Extrude up to it)",
+        "where": "📏 Sketcher"
+      },
+      {
+        "id": "facemenu-loose",
+        "text": "Sketcher: right-click a shape drawn on the ground (no solid under it) - the menu has ⬆ Extrude / ⧖ Loft to… / ➰ Sweep along… instead; a right DRAG still pans the view",
+        "where": "📏 Sketcher"
+      }
+    ],
     "3.205.0": [
       {
         "id": "pick-drawn-shape",

@@ -47,6 +47,7 @@
     "ppmoveparts.js",
     "ppaibuild.js",
     "ppinspect.js",
+    "ppfacemenu.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",

@@ -283,6 +283,7 @@
       + (f.use === "emboss" || f.use === "deboss" ? ", " + (f.use === "emboss" ? "embossed " : "debossed ") + fmt(f.height) + (f.flat ? (f.use === "emboss" ? " flat top" : " flat floor") : "") : "")
       + (f.use === "boss" ? ", a boss " + fmt(f.height) : f.use === "pocket" ? ", a pocket " + fmt(f.height) : f.use === "cut" ? ", cut through" : "")
       + (f.use === "path" ? (f.place === "groove" ? ", a groove ⌀ " : ", a pipe ⌀ ") + fmt(f.dia) + (f.place === "half" ? " half sunk" : f.place === "groove" ? "" : " on it") : "");   // 3.179.0: 〰   // 3.176.0 (ppsurf.js)   // 3.177.0: + ⧈ / ▣   // 3.178.0: + ⬆ ⬇ ⌧
+    if (f.type === "combine" && f.remove) return "✂ " + f.name + " - " + (+f.depth > 0 ? fmt(f.depth) + " deep" : "through all");   // 3.206.0 (ppfacemenu.js): ✂ Remove outside / inside
     if (f.type === "combine") { const one = f.tool && f.tool.features && f.tool.features.length === 1 ? f.tool.features[0] : null; return one ? labelOf(one) + " · " + MODEW[f.mode] : ICON.combine + " " + f.name + " - " + MODEW[f.mode]; }
     return f.type;
   }
@@ -982,7 +983,10 @@
   /** 3.143.0: a clicked face of a solid names the sketch plane after it ("a face of Solid 1") */
   function faceLabel(M, fid) { const F = G().face(M, fid), so = F && F.grp ? solidByGroup(M, F.grp) : null; return so ? "a face of " + so.name : null; }
 
-  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, paint, ok, cancel, edit, now, create, pushFace, featSet, moveCorners, addFeat, combineNow, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
+  /** 3.206.0 (ppfacemenu.js - ⧖ Loft to…): a tool's session made elsewhere ({mode "new", type, sk, fr, faces, d, feat}) - the usual panel */
+  function startSess(sess) { if (U.sess) cancel(true); start(sess); }
+
+  root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, startSess, paint, ok, cancel, edit, now, create, pushFace, featSet, moveCorners, addFeat, combineNow, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
     MESH,                                                               // 3.175.0: the built meshes (ppfeat: a solid's box)
     handles: () => (U.sess ? handles(U.sess) : []), onScreen, dragging: () => !!drag, faceLabel, stepOf });
 })(typeof window !== "undefined" ? window : globalThis);

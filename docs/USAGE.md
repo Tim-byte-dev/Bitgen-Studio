@@ -11496,6 +11496,23 @@ The 🔍 Inspect box (a solid's panel) now ends with a **🖨 Print** check for 
 prefer: in millimetres, as ONE closed body (the corners joined, so the slicer needs no repair) and with each face's colour
 (for multi-colour printers). Hidden things are left out, as with .stl.
 
+### ✂ Right-click a shape you drew - Loft to / Sweep to / Remove outside / Remove inside (3.206.0)
+
+In the 📏 Sketcher, **right-click a shape you drew on a solid's face** (a ▭ rectangle, ◯ circle or any outline drawn on it):
+
+- **✂ Remove inside** - the outline cut straight through the WHOLE solid (both ways along the face's normal): a hole.
+- **✂ Remove outside** - only what lies inside the outline is kept, straight through the whole solid.
+  Both are one ✂ step in the solid's ⏱ timeline at once. Type a depth right after (Measurements box + Enter, e.g. 20mm) and
+  it stops there instead: a pocket (inside) or the outline left standing as a boss (outside); 0 = through all again.
+- **⧖ Loft to…** - then click the face to loft to: another shape you drew, or a flat face of a solid, facing it. The ⧖ Loft
+  panel opens with Into = Join (Cut when the loft runs through the solid) - ✓ OK.
+- **➰ Sweep to / along…** - then click a line of a path (the joined lines = the ➰ Sweep panel) or a parallel face (⬆ Extrude up
+  to its plane).
+
+While it waits for that second click the status line says what to click; **Esc** cancels. The drawn shape is used up (Keep
+the profile in the panels keeps it). A shape that does not lie on a solid (on the ground, on a plane in the air) gets
+**⬆ Extrude / ⧖ Loft to… / ➰ Sweep along…** instead. A right DRAG still pans the view - only a right-click opens the menu.
+
 ### Qwen4 35B-A3B with MTP in the LLM folder (3.181.0)
 
 **Settings ▸ Add-ons ▸ LLM** has three Qwen4 35B-A3B downloads (unsloth's GGUFs - a mixture-of-experts model, 3B active, so it

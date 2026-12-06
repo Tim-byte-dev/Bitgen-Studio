@@ -481,6 +481,7 @@
     $("ppVcb").addEventListener("keydown", (e) => {
       e.stopPropagation();
       if (e.key === "Enter" && root.PPSolid && root.PPSolid.vcb && root.PPSolid.vcb($("ppVcb").value)) { e.preventDefault(); $("ppVcb").value = ""; S.V.canvas.focus({ preventScroll: true }); return; }   // 3.136.0: a 🧊 solid tool's distance / angle / radius
+      if (e.key === "Enter" && root.PPFaceMenu && root.PPFaceMenu.vcb($("ppVcb").value)) { e.preventDefault(); $("ppVcb").value = ""; S.V.canvas.focus({ preventScroll: true }); return; }   // 3.206.0: right after a ✂ Remove - its depth
       if (e.key === "Enter") { e.preventDefault(); if (S.T && S.T.vcb($("ppVcb").value)) { $("ppVcb").value = ""; S.V.canvas.focus({ preventScroll: true }); } }
       if (e.key === "Escape") { $("ppVcb").value = ""; S.V.canvas.focus({ preventScroll: true }); if (S.T && S.T.escape) S.T.escape(); }   // 2.647.0: Esc = no tool, Orbit
     });
