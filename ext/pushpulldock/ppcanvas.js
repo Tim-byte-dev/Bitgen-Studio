@@ -1,0 +1,256 @@
+/* bitGen Studio — ext/pushpulldock/ppcanvas.js (3.218.0): 🖼 CANVASES in the 📏 Sketcher - reference pictures on planes, CALIBRATED
+ * like Fusion's (C1 of claude/PROPOSAL-CANVASES.md) (window.PPCanvas / require()).
+ *
+ * Tim (5 Dec, verbatim): "can we add reference images to planes and calibrate the images like fusion and have a button to create
+ * a 3d model from the reference images, hopefully using solids tools". This is C1 - the canvases; C2 (🧊 a model from them) next.
+ *   🖼 Canvas (the Sketcher's bar, after 🧱 Picture → 3D scene) opens the canvas box (top left of the view):
+ *     ＋ New: a plane (Top - the ground / Front / Right / the sketch plane in use) + a picture (Gallery, Assets, References, a
+ *       folder or a file - pppicpick.js; a picture from this computer is saved into the project's images first) - it lies on the
+ *       plane, its middle on the origin, 100 pixels = 1 m.
+ *     the picked canvas: Width (its height follows the picture), X / Y (its middle on the plane), Turn (°), ⇋ Flip H / ⇵ Flip V,
+ *       Offset (along the plane's normal), Opacity, 👁 shown, 🔒 locked (no change), 📏 Calibrate, 🗑 Delete.
+ *     📏 Calibrate: click two points ON the canvas, type their real distance in the Measurements box + Enter - the canvas is scaled
+ *       about the first point (as Fusion's Calibrate). Esc cancels.
+ *   Kept in the model (M.canvases - ppgeo toJson / fromJson, lib/pushPull.js), every change one ↶ step. Drawn in the view as a
+ *   picture on a flat quad (not picked, not snapped to - the tools draw over it).
+ *
+ * Pure (Node: scripts/test-pp321800.js): PLANES, planeOf, clean, frameOf, toPlane, calibrate, quad.
+ */
+(function (root) {
+  "use strict";
+  const isNode = typeof module !== "undefined" && module.exports && !(root.document && root.document.getElementById);
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+  const r9 = (x) => Math.round(x * 1e9) / 1e9;
+  const PX = 100;                                                     // pixels a metre when placed
+  /** the planes a canvas can lie on: o, u (its X), w (its Y - up on an upright one), n (toward the viewer) */
+  const PLANES = {
+    top: { name: "Top (the ground)", o: [0, 0, 0], u: [1, 0, 0], w: [0, 1, 0], n: [0, 0, 1] },
+    front: { name: "Front", o: [0, 0, 0], u: [1, 0, 0], w: [0, 0, 1], n: [0, -1, 0] },
+    right: { name: "Right", o: [0, 0, 0], u: [0, 1, 0], w: [0, 0, 1], n: [1, 0, 0] },
+  };
+  /** a plane {o, u, w, n} from a kind, or from any normal + point (the sketch plane): u level when it can be */
+  function planeOf(kind, n0, o0) {
+    if (PLANES[kind]) { const P = PLANES[kind]; return { o: P.o.slice(), u: P.u.slice(), w: P.w.slice(), n: P.n.slice() }; }
+    const n = norm(n0 || [0, 0, 1]); let u = Math.abs(n[2]) > 0.9 ? [1, 0, 0] : norm(cross([0, 0, 1], n)); u = norm(sub(u, mul(n, dot(u, n))));
+    return { o: (o0 || [0, 0, 0]).slice(), u, w: cross(n, u), n };
+  }
+  const P3 = (p) => (Array.isArray(p) && p.length === 3 && p.every((x) => Number.isFinite(+x)) ? p.map(Number) : null);
+  const num = (x, d) => (Number.isFinite(+x) ? +x : d);
+  /** a canvas as kept (anything odd dropped / defaulted) | null */
+  function clean(c) {
+    if (!c || typeof c !== "object" || !c.plane || typeof c.src !== "string" || !c.src) return null;
+    const pl = c.plane, o = P3(pl.o), u = P3(pl.u), w = P3(pl.w), n = P3(pl.n); if (!o || !u || !w || !n) return null;
+    const W = num(c.w, 1), H = num(c.h, 1); if (!(W > 0) || !(H > 0)) return null;
+    return { id: +c.id || 0, name: String(c.name || "Canvas").slice(0, 60), src: c.src.slice(0, 400), plane: { o, u, w, n }, w: W, h: H, cx: num(c.cx, 0), cy: num(c.cy, 0), rot: num(c.rot, 0),
+      flipH: !!c.flipH, flipV: !!c.flipV, off: num(c.off, 0), op: Math.max(0.05, Math.min(1, num(c.op, 0.6))), hidden: !!c.hidden, lock: !!c.lock };
+  }
+  /** the canvas's own axes in the world: its middle, X (along its width, turned), Y, n - flips are the quad's, not the axes' */
+  function frameOf(c) {
+    const P = c.plane, a = (c.rot || 0) * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const X = add(mul(P.u, ca), mul(P.w, sa)), Y = add(mul(P.u, -sa), mul(P.w, ca));
+    const o = add(add(add(P.o, mul(P.u, c.cx || 0)), mul(P.w, c.cy || 0)), mul(P.n, c.off || 0));
+    return { o, X, Y, n: P.n };
+  }
+  /** a world point -> the plane's own coordinates [x, y] (along u, w from the plane's origin) */
+  function toPlane(c, p) { const d = sub(p, c.plane.o); return [dot(d, c.plane.u), dot(d, c.plane.w)]; }
+  /** 📏 two points on the canvas (plane coordinates) + their real distance -> its new size and middle (scaled about the first) */
+  function calibrate(c, p1, p2, real) {
+    const d = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]); if (!(d > 1e-9) || !(real > 0)) return null;
+    const k = real / d;
+    return { w: r9(c.w * k), h: r9(c.h * k), cx: r9(p1[0] + (c.cx - p1[0]) * k), cy: r9(p1[1] + (c.cy - p1[1]) * k), k };
+  }
+  /** the quad's four corners (world) + their picture coordinates [u, v] (flips swap them) - bottom-left, bottom-right, top-right, top-left */
+  function quad(c) {
+    const F = frameOf(c), hw = c.w / 2, hh = c.h / 2;
+    const P = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([x, y]) => add(add(F.o, mul(F.X, x)), mul(F.Y, y)).map(r9));
+    const uv = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([s, t]) => [c.flipH ? 1 - s : s, c.flipV ? 1 - t : t]);
+    return { P, uv };
+  }
+  const pure = { PX, PLANES, planeOf, clean, frameOf, toPlane, calibrate, quad };
+  const doc = root.document;
+  if (isNode || !doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; root.PPCanvas = pure; return; }
+
+  /* ================================ the browser ================================ */
+  const P = () => root.H3PushPull, ST = () => (P() ? P().state : null), G = () => root.PPGeo;
+  const say = (t) => { if (P() && P().msg) P().msg(t); };
+  const U = { box: null, cur: null, cal: null, grp: null, tex: new Map(), pick: null, pendPick: null };
+  const el = (tag, cls, txt) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const list = (M) => (M && Array.isArray(M.canvases) ? M.canvases : []);
+  const curOf = (M) => list(M).find((c) => c.id === U.cur) || null;
+  function css() {
+    if (doc.getElementById("ppCanvasCss")) return;
+    const s = el("style"); s.id = "ppCanvasCss";
+    s.textContent = "#ppCanvasBox{position:absolute;left:8px;top:8px;z-index:8;background:var(--panel,#1f1c17);border:1px solid var(--line,#444);border-radius:6px;padding:6px;font-size:11px;width:270px;max-height:calc(100% - 70px);overflow:auto;box-shadow:0 6px 20px #0008}"
+      + "#ppCanvasBox .h{display:flex;justify-content:space-between;align-items:center;color:var(--tiger,#f59e2c);font-weight:600;margin-bottom:4px}#ppCanvasBox label{display:flex;gap:6px;align-items:center;margin:2px 0}"
+      + "#ppCanvasBox label span{width:70px;opacity:.85}#ppCanvasBox input[type=text],#ppCanvasBox select{width:150px;font-size:11px}#ppCanvasBox .row{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}#ppCanvasBox button{font-size:11px;padding:2px 6px}";
+    doc.head.appendChild(s);
+  }
+  /** one change = one ↶ step */
+  function change(label, fn) {
+    const st = ST(); if (!st || !st.M) return false;
+    const before = P().snapshot(); const r = fn(st.M); if (r === false) return false;
+    P().commit(label, before); st.dirty = true; draw(); paint(); return true;
+  }
+  /* ---------------- the view: a picture on a quad per canvas (the "pp-canvas" group, drawn again after each rebuild) */
+  function texOf(T, src) {
+    if (U.tex.has(src)) return U.tex.get(src);
+    const t = new T.TextureLoader().load(src, () => { const st = ST(); if (st && st.V) st.V.draw(); }, undefined, () => say("🖼 the canvas picture did not load: " + src));
+    if (T.SRGBColorSpace) t.colorSpace = T.SRGBColorSpace;
+    U.tex.set(src, t); return t;
+  }
+  function draw() {
+    const st = ST(), V = st && st.V; if (!V || !V.scene) return;
+    const T = V.T || root.THREE; if (!T) return;
+    if (U.grp) { U.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); V.scene.remove(U.grp); U.grp = null; }
+    const L = list(st.M).filter((c) => !c.hidden); if (!L.length) { V.draw(); return; }
+    const g = new T.Group(); g.name = "pp-canvas"; U.grp = g;
+    L.forEach((c) => {
+      const q = quad(c), geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.Float32BufferAttribute([].concat(...q.P), 3));
+      geo.setAttribute("uv", new T.Float32BufferAttribute([].concat(...q.uv), 2));
+      geo.setIndex([0, 1, 2, 0, 2, 3]);
+      const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map: texOf(T, c.src), transparent: true, opacity: c.op, side: T.DoubleSide, depthWrite: false, toneMapped: false }));
+      m.renderOrder = -1; m.userData.canvas = c.id; m.raycast = () => {};                     // never picked: the tools draw over it
+      g.add(m);
+      if (c.id === U.cur && U.box) {                                    // the picked one: its outline
+        const ol = new T.BufferGeometry(); ol.setAttribute("position", new T.Float32BufferAttribute([].concat(...q.P, q.P[0]), 3));
+        const ln = new T.Line(ol, new T.LineBasicMaterial({ color: 0xf59e2c, depthTest: false })); ln.raycast = () => {}; g.add(ln);
+      }
+    });
+    V.scene.add(g); V.draw();
+  }
+  /* ---------------- the box */
+  function open() {
+    const st = ST(), v = doc.getElementById("ppView"); if (!st || !st.M || !v) return false;
+    css(); if (!U.box || !U.box.isConnected) { U.box = el("div"); U.box.id = "ppCanvasBox"; ["pointerdown", "wheel", "dblclick", "contextmenu"].forEach((t) => U.box.addEventListener(t, (e) => e.stopPropagation())); U.box.addEventListener("keydown", (e) => { if (e.key !== "Escape") e.stopPropagation(); }); v.appendChild(U.box); }
+    if (U.cur == null || !curOf(st.M)) { const L = list(st.M); U.cur = L.length ? L[L.length - 1].id : null; }
+    paint(); draw(); return true;
+  }
+  function close() { stopCal(true); if (U.box) U.box.remove(); U.box = null; U.pick = null; draw(); }
+  const isOpen = () => !!(U.box && U.box.isConnected);
+  function paint() {
+    const b = U.box, st = ST(); if (!b || !b.isConnected || !st || !st.M) return;
+    b.textContent = "";
+    const h = el("div", "h"); h.appendChild(el("span", "", "🖼 Canvases")); const x = el("button", "ghost", "✕"); x.type = "button"; x.title = "Close (the canvases stay)"; x.onclick = close; h.appendChild(x); b.appendChild(h);
+    const L = list(st.M);
+    const top = el("div", "row"), sel = el("select"); sel.dataset.k = "cur";
+    L.forEach((c) => { const o = el("option", "", c.name + (c.hidden ? " (hidden)" : "")); o.value = String(c.id); if (c.id === U.cur) o.selected = true; sel.appendChild(o); });
+    if (!L.length) { const o = el("option", "", "no canvas yet"); o.value = ""; sel.appendChild(o); }
+    sel.onchange = () => { U.cur = +sel.value || null; paint(); draw(); };
+    const nb = el("button", "ghost", "＋ New"); nb.type = "button"; nb.title = "A picture on a plane"; nb.onclick = () => { U.pick = U.pick ? null : { plane: "top" }; paint(); };
+    top.appendChild(sel); top.appendChild(nb); b.appendChild(top);
+    if (U.pick) { newForm(b); return; }
+    const c = curOf(st.M); if (!c) { b.appendChild(el("div", "", "＋ New puts a picture on a plane (Top, Front, Right or the sketch plane) - then 📏 Calibrate it to its real size.")); return; }
+    const row = (label, input, title) => { const r = el("label"); r.appendChild(el("span", "", label)); r.appendChild(input); if (title) r.title = title; b.appendChild(r); return input; };
+    const lenIn = (label, k, title, pos) => {
+      const i = el("input"); i.type = "text"; i.dataset.k = k; i.value = G().fmtLen(c[k]); i.disabled = c.lock;
+      i.onchange = () => { const v = G().parseVcb(String(i.value).replace(/\s+/g, "")), val = v && v.vals.length ? v.vals[0] : NaN; if (!Number.isFinite(val) || (pos && !(val > 0))) { i.value = G().fmtLen(c[k]); return; } set(c.id, k === "w" ? { w: val, h: c.h * (val / c.w) } : { [k]: val }, "canvas " + k); };
+      return row(label, i, title);
+    };
+    const nm = el("input"); nm.type = "text"; nm.value = c.name; nm.dataset.k = "name"; nm.onchange = () => set(c.id, { name: nm.value.trim().slice(0, 60) || c.name }, "canvas name"); row("Name", nm);
+    lenIn("Width", "w", "the picture's width (its height follows) - or 📏 Calibrate it", true);
+    lenIn("X", "cx", "its middle along the plane's X"); lenIn("Y", "cy", "its middle along the plane's Y (up on an upright plane)");
+    const rt = el("input"); rt.type = "text"; rt.dataset.k = "rot"; rt.value = String(c.rot); rt.disabled = c.lock; rt.onchange = () => { const v = parseFloat(rt.value); if (Number.isFinite(v)) set(c.id, { rot: v }, "canvas turn"); else rt.value = String(c.rot); }; row("Turn (°)", rt);
+    lenIn("Offset", "off", "moved along the plane's normal (a minus = behind it)");
+    const op = el("input"); op.type = "range"; op.min = "5"; op.max = "100"; op.value = String(Math.round(c.op * 100)); op.dataset.k = "op"; op.onchange = () => set(c.id, { op: +op.value / 100 }, "canvas opacity"); row("Opacity", op);
+    const acts = el("div", "row");
+    const btn = (t, title, fn, dis) => { const x = el("button", "ghost", t); x.type = "button"; x.title = title; x.disabled = !!dis; x.onclick = fn; acts.appendChild(x); return x; };
+    btn("📏 Calibrate", "Click two points on the picture, then type their real distance + Enter - it is scaled to that", () => startCal(c.id), c.lock).dataset.act = "cal";
+    btn("⇋ Flip H", "Mirror it left - right", () => set(c.id, { flipH: !c.flipH }, "canvas flip"), c.lock);
+    btn("⇵ Flip V", "Mirror it top - bottom", () => set(c.id, { flipV: !c.flipV }, "canvas flip"), c.lock);
+    btn(c.hidden ? "👁 Show" : "👁 Hide", "Show / hide it", () => set(c.id, { hidden: !c.hidden }, "canvas shown", true));
+    btn(c.lock ? "🔓 Unlock" : "🔒 Lock", "A locked canvas cannot be changed", () => set(c.id, { lock: !c.lock }, "canvas lock", true));
+    btn("🗑", "Delete the canvas", () => { change("canvas delete", (M) => { M.canvases = list(M).filter((q) => q.id !== c.id); if (!M.canvases.length) delete M.canvases; }); U.cur = null; open(); });
+    b.appendChild(acts);
+    if (U.cal) b.appendChild(el("div", "", U.cal.p.length < 2 ? "📏 click point " + (U.cal.p.length + 1) + " of 2 on the picture (Esc cancels)" : "📏 type the real distance in the Measurements box + Enter"));
+  }
+  function set(id, patch, label, evenLocked) {
+    return change(label, (M) => { const c = list(M).find((q) => q.id === id); if (!c || (c.lock && !evenLocked)) return false; Object.assign(c, patch); });
+  }
+  function newForm(b) {
+    const st = ST(), f = el("div");
+    const r = el("label"), s = el("select"); r.appendChild(el("span", "", "Plane")); r.appendChild(s); s.dataset.k = "plane";
+    Object.keys(PLANES).forEach((k) => { const o = el("option", "", PLANES[k].name); o.value = k; s.appendChild(o); });
+    const sp = root.PPSketchPlane && root.PPSketchPlane.get ? root.PPSketchPlane.get() : null; if (sp) { const o = el("option", "", "The sketch plane"); o.value = "sketch"; s.appendChild(o); }
+    s.value = U.pick.plane; s.onchange = () => { U.pick.plane = s.value; };
+    f.appendChild(r);
+    const host = el("div"); f.appendChild(host); b.appendChild(f);
+    if (root.H3PicPick && root.H3PicPick.mount) root.H3PicPick.mount(host, { title: "The picture", onPick: (p) => { U.pendPick = p; } });
+    else host.appendChild(el("div", "", "the picture picker (pppicpick.js) did not load"));
+    const row = el("div", "row"), ok = el("button", "", "✓ Place"); ok.type = "button"; ok.dataset.act = "place";
+    ok.onclick = () => { const p = U.pendPick; if (!p) { say("🖼 pick a picture first"); return; } place(p, U.pick.plane); };
+    const no = el("button", "ghost", "✕"); no.type = "button"; no.onclick = () => { U.pick = null; paint(); };
+    row.appendChild(ok); row.appendChild(no); b.appendChild(row);
+  }
+  /** a picked picture -> its URL (a picture from this computer saved into the project first) */
+  function srcOf(p) {
+    if (p && p.where === "output") return Promise.resolve("/outputs/" + encodeURIComponent(p.name));
+    if (p && p.where === "images") return Promise.resolve("/passets/images/" + encodeURIComponent(p.name));
+    if (p && p.url) return Promise.resolve(p.url);
+    if (p && p.blob && root.H3PicPick && root.H3PicPick.toProject) return root.H3PicPick.toProject(p).then(srcOf);
+    return Promise.reject(new Error("that picture cannot be used"));
+  }
+  /** a canvas made: src (a URL), the plane kind -> its id (one step) */
+  function addCanvas(src, kind, opts) {
+    const o = opts || {}, st = ST(); if (!st || !st.M) return Promise.resolve(null);
+    return new Promise((ok) => { const im = new Image(); im.onload = () => ok([im.naturalWidth || 100, im.naturalHeight || 100]); im.onerror = () => ok([100, 100]); im.src = src; }).then(([pw, ph]) => {
+      let id = null;
+      change("canvas add", (M) => {
+        const sp = kind === "sketch" && root.PPSketchPlane && root.PPSketchPlane.get ? root.PPSketchPlane.get() : null;
+        const plane = sp ? planeOf(null, sp.n, sp.p || sp.o) : planeOf(PLANES[kind] ? kind : "top");
+        id = M.n++; const n = list(M).length + 1;
+        (M.canvases = M.canvases || []).push(clean({ id, name: o.name || "Canvas " + n, src, plane, w: (o.w || pw / PX), h: (o.w ? o.w * ph / pw : ph / PX), cx: 0, cy: kind === "front" || kind === "right" ? (o.w ? o.w * ph / pw : ph / PX) / 2 : 0, op: 0.6 }));
+      });
+      U.cur = id; U.pick = null; U.pendPick = null; if (U.box) paint();
+      say("🖼 a canvas on the " + (PLANES[kind] ? PLANES[kind].name : "sketch plane") + " - 📏 Calibrate it: two points on it + their real distance");
+      return id;
+    });
+  }
+  function place(p, kind) { return srcOf(p).then((src) => addCanvas(src, kind)).catch((e) => say("🖼 " + (e.message || e))); }
+  /* ---------------- 📏 Calibrate: two clicks on the canvas's plane, then the Measurements box */
+  function startCal(id) { U.cal = { id, p: [] }; paint(); say("📏 click the first point on the picture (Esc cancels)"); }
+  function stopCal(quiet) { if (!U.cal) return; U.cal = null; if (!quiet) say("📏 calibrate cancelled"); paint(); }
+  function hitPlane(c, ev) {
+    const st = ST(), r = st.V.ray(ev), n = c.plane.n, F = frameOf(c), den = dot(n, r.d); if (Math.abs(den) < 1e-9) return null;
+    const t = dot(sub(F.o, r.o), n) / den; if (!(t > 0)) return null;
+    return toPlane(c, add(r.o, mul(r.d, t)));
+  }
+  function calVcb(text) {
+    const st = ST(), C = U.cal; if (!C || C.p.length < 2) return false;
+    const v = G().parseVcb(String(text).replace(/\s+/g, "")), real = v && v.vals.length ? v.vals[0] : NaN;
+    const c = curOf(st.M) && curOf(st.M).id === C.id ? curOf(st.M) : list(st.M).find((q) => q.id === C.id); if (!c) { U.cal = null; return false; }
+    const r = calibrate(c, C.p[0], C.p[1], real); if (!r) { say("📏 type a length (1.5, 150cm …)"); return true; }
+    U.cal = null; set(c.id, { w: r.w, h: r.h, cx: r.cx, cy: r.cy }, "canvas calibrate");
+    say("📏 calibrated - those two points are " + G().fmtLen(real) + " apart now (× " + (+r.k.toFixed(4)) + ")");
+    return true;
+  }
+  function install() {
+    const st = ST(); if (!st || !st.V || !st.V.canvas || !st.V.hooks) { root.setTimeout(install, 500); return; }
+    if (st.V.ppCanvas) return; st.V.ppCanvas = true;
+    st.V.hooks.push(() => { clearTimeout(U.ht); U.ht = setTimeout(() => { draw(); if (isOpen() && !U.pick) paint(); }, 0); });   // after every rebuild (an undo, another model opened)
+    const sc = doc.getElementById("ppScene");
+    if (sc && !doc.getElementById("ppCanvasBtn")) { const b = el("button", "ghost gbtn", "🖼 Canvas"); b.id = "ppCanvasBtn"; b.type = "button"; b.title = "🖼 Canvases: reference pictures on planes (Top / Front / Right), calibrated to real size - like Fusion's"; b.onclick = () => (isOpen() ? close() : open()); sc.insertAdjacentElement("afterend", b); }
+    // 📏 the two calibrate clicks (before the tools) + Enter in the Measurements box
+    root.addEventListener("pointerdown", (ev) => {
+      const s = ST(); if (!U.cal || !s || !s.V || ev.target !== s.V.canvas || ev.button !== 0) return;
+      const c = list(s.M).find((q) => q.id === U.cal.id); if (!c) { U.cal = null; return; }
+      ev.preventDefault(); ev.stopImmediatePropagation();
+      const q = hitPlane(c, ev); if (!q) return;
+      U.cal.p.push(q); paint();
+      say(U.cal.p.length < 2 ? "📏 now the second point" : "📏 type the real distance between them in the Measurements box + Enter");
+      if (U.cal.p.length >= 2) { const v = doc.getElementById("ppVcb"); if (v) v.focus(); }
+    }, true);
+    ["pointerup", "click"].forEach((t) => root.addEventListener(t, (ev) => { const s = ST(); if (U.cal && s && s.V && ev.target === s.V.canvas && ev.button === 0) ev.stopImmediatePropagation(); }, true));
+    root.addEventListener("keydown", (ev) => {
+      if (!U.cal) return;
+      if (ev.key === "Escape") { ev.preventDefault(); ev.stopImmediatePropagation(); stopCal(); return; }
+      if (ev.key === "Enter" && ev.target && ev.target.id === "ppVcb" && U.cal.p.length >= 2) { ev.preventDefault(); ev.stopImmediatePropagation(); calVcb(ev.target.value); ev.target.value = ""; }
+    }, true);
+    draw();
+  }
+  root.PPCanvas = Object.assign({}, pure, { state: U, open, close, isOpen, add: addCanvas, place, set, draw, paint, startCal, calVcb, hitPlane });
+  if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", install); else root.setTimeout(install, 0);
+})(typeof window !== "undefined" ? window : globalThis);

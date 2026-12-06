@@ -11439,6 +11439,18 @@ Pick part of a 🧊 solid with **➤ Select** (a face, an edge or a corner - Shi
 - **Ctrl+Z** takes the step back. The step can be changed later in the timeline (a turned one keeps its turn).
 - Plain drawn geometry moves and turns **live** too (no more outline-only preview); Ctrl = a copy still shows the outline.
 
+### 🖼 Canvases - reference pictures on planes, calibrated (3.218.0)
+
+- **🖼 Canvas** on the Sketcher's bar (after 🧱 Picture → 3D scene) opens the canvas box at the top left of the view.
+- **＋ New**: pick a plane - **Top** (the ground), **Front**, **Right** or the sketch plane in use - and a picture (Gallery,
+  Assets, References, a folder or a file), then **✓ Place**. It lies on the plane, its middle on the origin (standing on the
+  ground on an upright plane), 100 pixels = 1 m. The tools draw over it - it is never picked.
+- **📏 Calibrate** (as Fusion's): click two points on the picture you know the distance between, type that distance in the
+  Measurements box + Enter - the picture is scaled about the first point. Esc cancels.
+- Its **Width** (the height follows), **X / Y** (its middle on the plane), **Turn**, **Offset** (along the plane's normal),
+  **Opacity**, **⇋ Flip H / ⇵ Flip V**, **👁 Hide / Show**, **🔒 Lock** (no change) and **🗑**. Every change is one ↶ step; the
+  canvases are saved with the model.
+
 ### ␣ Space after a move = its dimensions (3.217.0)
 
 - Right after a **✥ Move** or a **⟳ Rotate** (the tool still on, nothing else changed since), press **Space**: a small box opens

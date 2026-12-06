@@ -473,6 +473,8 @@
         .map((c) => ({ id: +c.id || M.n++, a: c.a, b: c.b, mid: c.mid.slice(), h: c.h.map(P3), pa: P3(c.pa) || M.v[c.a].slice(), pb: P3(c.pb) || M.v[c.b].slice(), how: c.how === "free" ? "free" : "plane", n: P3(c.n), sm: Array.isArray(c.sm) ? [!!c.sm[0], !!c.sm[1]] : [false, false], grp: +c.grp || null }));
       if (!M.cv.length) delete M.cv;
     }
+    // 3.218.0: 🖼 canvases (ppcanvas.js) - reference pictures on planes
+    if (Array.isArray(o.canvases)) { const cl = root.PPCanvas && root.PPCanvas.clean ? root.PPCanvas.clean : (x) => (x && typeof x === "object" && typeof x.src === "string" ? JSON.parse(JSON.stringify(x)) : null); const C = o.canvases.map(cl).filter(Boolean); if (C.length) M.canvases = C; }
     return M;
   }
   /** 3.8.0 (Tim: "add an eye icon button to each object and object group to turn visibility on/off"): a face / line hidden
@@ -487,7 +489,7 @@
     all.forEach((x) => { if (h) x.hid = true; else delete x.hid; });
     return h;
   }
-  const toJson = (M) => Object.assign({ v: M.v, f: M.f, e: M.e, g: M.g, n: M.n }, M.arch ? { arch: M.arch } : {}, M.solids && M.solids.length ? { solids: M.solids } : {}, M.cv && M.cv.length ? { cv: M.cv } : {});   // 3.211.0: + cv (⌒ curved edges)
+  const toJson = (M) => Object.assign({ v: M.v, f: M.f, e: M.e, g: M.g, n: M.n }, M.arch ? { arch: M.arch } : {}, M.solids && M.solids.length ? { solids: M.solids } : {}, M.cv && M.cv.length ? { cv: M.cv } : {}, M.canvases && M.canvases.length ? { canvases: M.canvases } : {});   // 3.211.0: + cv (⌒ curved edges)   // 3.218.0: + 🖼 canvases
 
   const api = { partsOf, separate, EPS, newModel, vAt, face, newell, faceNormal, facePlane, faceArea, loopPts, basis, to2, inPoly2, neighbours, innerFaces, hostOf,
     addFace, addEdge, insertOnEdge, pushPull, offset, offsetLoop2, selVerts, move, rotateZ, scale, copyOf, remove, group, explode, gc, bbox,

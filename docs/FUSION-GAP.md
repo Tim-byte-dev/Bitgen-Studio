@@ -132,7 +132,14 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
 - L2. ✅ (3.217.0) Space after a ✥ move / ⟳ turn = its dimensions in a box beside it (X / Y / Z / Distance, or the Angle) - a value +
   Enter = done again with it (the step taken back first: one ↶ step); the Measurements box types into it; drawn geometry and a
   solid's picked part (its vmove step made again).
-- L3. ❌ every solid on a spine path. Then the 🖼 canvases (claude/PROPOSAL-CANVASES.md).
+- L3. ❌ every solid on a spine path (it changes how every solid is stored - ask Tim how branches / moving a node behave).
+
+**Round I-A+++++ - Tim's 🖼 canvases** (asked on 5 Dec 2026; claude/PROPOSAL-CANVASES.md)
+- C1. ✅ (3.218.0) 🖼 Canvas: a picture on Top / Front / Right / the sketch plane (100 px = 1 m), 📏 Calibrate (two points + their
+  real distance - scaled about the first), width / place / turn / offset / opacity / flips / hide / lock / delete, one ↶ step each,
+  saved with the model (ppgeo, lib/pushPull.js); drawn as a picture quad that is never picked.
+- C2. ❌ 🧊 a model from canvases (each outline traced -> a profile -> extrude New + Intersect, or revolve).
+- C3. ❌ ✨ AI help for busy photos.
 
 **Round I-B - the Design core**
 4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a
