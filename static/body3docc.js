@@ -239,7 +239,10 @@
       catch (e) { const ow = f.clone().outerWire(); const touch = ow.edges.some((ed) => mv.has(pkey(ed.startPoint.toTuple())) || mv.has(pkey(ed.endPoint.toTuple()))); if (touch) throw e; out.push(f); continue; }
       if (!outer.concat(...holes).some((p) => mv.has(pkey(p)))) { out.push(f); continue; }
       const O = outer.map(at), Hs = holes.map((h) => h.map(at)), all = O.concat(...Hs), n = newell(O), d0 = n[0] * O[0][0] + n[1] * O[0][1] + n[2] * O[0][2];
-      if (!Hs.length && all.every((p) => Math.abs(n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - d0) < 1e-6)) { out.push(R.makePolygon(O)); continue; }
+      if (all.every((p) => Math.abs(n[0] * p[0] + n[1] * p[1] + n[2] * p[2] - d0) < 1e-6)) {
+        if (!Hs.length) { out.push(R.makePolygon(O)); continue; }
+        try { const poly = (P) => chainWire(R, P.map((p, i) => R.makeLine(p, P[(i + 1) % P.length]))); out.push(R.makeFace(poly(O), Hs.map(poly))); continue; } catch (e) { /* the triangles below */ }   // 3.215.0: a flat face with holes stays ONE face
+      }
       // 3.200.0 (Tim: "each face on a cube is split into 2 triangles instead of 1 square, use rectangular topology like blender"):
       // a four-cornered face bent by the move stays ONE face - the ruled (bilinear) patch between two opposite sides, as a
       // non-flat quad in Blender (its volume = the mean of the two triangle splits)
@@ -410,7 +413,7 @@
     pattern: "the copies could not be made - do they leave the body?", mirror: "the mirror could not be made",
     combine: "the two bodies could not be combined - do they touch or overlap?", split: "the body could not be split there",
     splitnone: "nothing of the solid is on the side kept - the cut is past it", splitall: "the cut does not cross the solid - nothing was taken off",
-    edgecurve: "the edge could not be curved that way - pull its handles in, or keep it flat in a face (📐)", pushface: "the face could not be pushed that far", offsetface: "the face could not be offset that much", vmove: "the corners could not be moved there",
+    faceoffset: "the face could not be offset that far - try less", edgecurve: "the edge could not be curved that way - pull its handles in, or keep it flat in a face (📐)", pushface: "the face could not be pushed that far", offsetface: "the face could not be offset that much", vmove: "the corners could not be moved there",
     dimface: "the faces could not be moved to that distance", facesweep: "the face could not be swept that way - a tighter bend than the face is wide, or it runs into itself?", wrap: "the pattern could not be wrapped round the body",
     surfsketch: "the sketch could not be laid on the surface there (or raised / sunk) - try it smaller, a smaller height, or Project instead of Wrap",
   };
@@ -598,6 +601,102 @@
     const oc = R.getOC(), an = new oc.BRepCheck_Analyzer(sol.wrapped, true, false), ok = an.IsValid(); an.delete();
     if (!ok || !(R.measureVolume(sol) > 0)) throw new Error("the curve runs into the solid - pull its handles in (or the other way)");
     return sol;
+  }
+  /* ---- 3.215.0: ⬍ FACEOFFSET - picked faces moved out / in along their normals by dist, the faces round them following (Tim: "add
+     a tool to offset the selected face"). op = {refs [{p, n}], dist} (the body's space, mm). A FLAT face: each of its corners
+     slides along its own side edge (the one edge there that is not the face's) until it reaches the offset plane - so a slanted
+     neighbour stays in its plane and is extended / shortened (not a straight-walled block like ⇧ Push/Pull) - then moveCorners.
+     A ROUND face (a cylinder - a hole's wall, a post): its radius changes by dist (out of the material = bigger post / smaller
+     hole) - the ring between the two radii over the face's height and turn is added (out) or cut (in). Anything else, or a
+     corner without one straight side edge, is refused in words. Checked: BRepCheck_Analyzer, the volume > 0. */
+  function flatOffsetMoves(R, body, F, n, d) {
+    const fe = []; const ow = F.clone().outerWire(); fe.push(...ow.edges); F.clone().innerWires().forEach((w) => fe.push(...w.edges));
+    if (fe.some((e) => !straightEdge(e))) throw Object.assign(new Error("only a face with straight edges (or a round one - a cylinder) can be offset"), { round: true });
+    const pts = []; fe.forEach((e) => [tup3(e.startPoint), tup3(e.endPoint)].forEach((q) => { if (!pts.some((x) => nearP(x, q, 1e-6))) pts.push(q); }));
+    const side = body.edges.filter((e) => !fe.some((x) => x.isSame(e))).map((e) => ({ a: tup3(e.startPoint), b: tup3(e.endPoint), e }));
+    return pts.map((q) => {
+      const at = side.filter((x) => nearP(x.a, q, 1e-6) || nearP(x.b, q, 1e-6));
+      if (!at.length) throw new Error("a corner of the face has no side edge to slide along");
+      const dirs = at.map((x) => { if (!straightEdge(x.e)) throw new Error("a side edge of the face is round - use ⇧ Push/Pull"); return v3u(v3s(nearP(x.a, q, 1e-6) ? x.b : x.a, q)); });
+      if (dirs.some((u) => Math.abs(v3d(u, dirs[0])) < 1 - 1e-6)) throw new Error("a corner of the face meets more than one side edge - use ⇧ Push/Pull there");
+      const c = v3d(dirs[0], n); if (Math.abs(c) < 0.05) throw new Error("a side edge runs almost along the face - it cannot reach the offset");
+      const t = d / c, x = at[0], len = Math.hypot(...v3s(x.b, x.a));
+      if (t > len - 1e-6) throw new Error("the offset runs past the end of a side edge - offset it less than " + (+Math.abs(len * c).toFixed(3)));
+      return { p: q, d: v3m(dirs[0], t) };
+    });
+  }
+  /** a cylinder face: {c0, c1 (its axis' ends), dir, r, u0, u1, P(u, w)} (BRepAdaptor_Surface - delete A after) */
+  function cylOf(R, F) {
+    const oc = R.getOC(), A = new oc.BRepAdaptor_Surface(F.wrapped, true);
+    const P = (u, w) => { const q = A.Value(u, w), o = [q.X(), q.Y(), q.Z()]; q.delete(); return o; };
+    const u0 = A.FirstUParameter(), u1 = A.LastUParameter(), w0 = A.FirstVParameter(), w1 = A.LastVParameter();
+    const ax = (w) => v3m(v3a(P(u0, w), P(u0 + Math.PI, w)), 0.5), c0 = ax(w0), c1 = ax(w1), h = Math.hypot(...v3s(c1, c0));
+    const out = { A, P, u0, u1, w0, w1, c0, c1, h, dir: h > 1e-12 ? v3u(v3s(c1, c0)) : [0, 0, 1], r: Math.hypot(...v3s(P(u0, w0), c0)) };
+    return out;
+  }
+  /** the ring between radius r and r + d over a cylinder face's height and turn */
+  function ringOf(R, F, C, d) {
+    if (!(C.h > 1e-9)) throw new Error("the round face has no height");
+    const um = (C.u0 + C.u1) / 2, X0 = v3u(v3s(C.P(C.u0, C.w0), C.c0));
+    let nOut = null; try { const q = F.normalAt(C.P(um, (C.w0 + C.w1) / 2)); nOut = [q.x, q.y, q.z]; } catch (e) { nOut = null; }
+    const radial = v3u(v3s(C.P(um, C.w0), C.c0)), away = nOut ? v3d(nOut, radial) > 0 : true;
+    const r2 = C.r + (away ? d : -d); if (!(r2 > 1e-6)) throw new Error("the round face would close up - offset it less");
+    const rA = Math.min(C.r, r2), rB = Math.max(C.r, r2), span = C.u1 - C.u0;
+    const sk = R.draw([rA, 0]).lineTo([rB, 0]).lineTo([rB, C.h]).lineTo([rA, C.h]).close().sketchOnPlane(new R.Plane(C.c0, X0, v3x(X0, C.dir)));
+    if (span >= 2 * Math.PI - 1e-6) return sk.revolve(C.dir, { origin: C.c0 });
+    const q = v3u(v3s(C.P(C.u0 + 1e-3, C.w0), C.c0)), sg = v3d(q, v3x(C.dir, X0)) >= 0 ? 1 : -1;   // which way u runs round the axis
+    return sk.revolve(v3m(C.dir, sg), { origin: C.c0, angle: span * 180 / Math.PI });
+  }
+  /** a round face offset: its radius changed by d (out of the material = d > 0) - with every face of the same cylinder (an
+      extruded circle comes as two half faces) - the rings added (out) / cut (in) */
+  function roundOffset(R, body, F, d) {
+    const C = cylOf(R, F), rings = [];
+    try {
+      const same = (G) => { if (G.geomType !== "CYLINDRE") return false; const K = cylOf(R, G); try { const w = v3s(K.c0, C.c0), off = Math.hypot(...v3s(w, v3m(C.dir, v3d(w, C.dir))));
+        return Math.abs(K.r - C.r) < 1e-6 && Math.abs(Math.abs(v3d(K.dir, C.dir)) - 1) < 1e-9 && off < 1e-6; } finally { K.A.delete(); } };
+      for (const G of body.faces) { if (G.isSame(F) || same(G)) { const K = G.isSame(F) ? C : cylOf(R, G); try { rings.push(ringOf(R, G, K, d)); } finally { if (K !== C) K.A.delete(); } } }
+    } finally { C.A.delete(); }
+    const tool = rings.reduce((a, x) => a.fuse(x));
+    return d > 0 ? body.fuse(tool) : body.cut(tool);
+  }
+  /** every face beside F stands square to it (a plane across it, a cylinder along it) - then pushing F's own shape is its offset */
+  function squareSides(R, body, F, n) {
+    const fe = []; fe.push(...F.clone().outerWire().edges); F.clone().innerWires().forEach((w) => fe.push(...w.edges));
+    for (const G of body.faces) {
+      if (G.isSame(F)) continue;
+      const ge = []; ge.push(...G.clone().outerWire().edges); G.clone().innerWires().forEach((w) => ge.push(...w.edges));
+      if (!ge.some((e) => fe.some((x) => x.isSame(e)))) continue;
+      if (G.geomType === "PLANE") { const q = G.normalAt(); if (Math.abs(v3d([q.x, q.y, q.z], n)) > 1e-6) return false; }
+      else if (G.geomType === "CYLINDRE") { const K = cylOf(R, G); try { if (Math.abs(Math.abs(v3d(K.dir, n)) - 1) > 1e-9) return false; } finally { K.A.delete(); } }
+      else return false;
+    }
+    return true;
+  }
+  /** the face a ref points at: the one the point lies on (a round face's middle normal is not the picked one), else pickedFace */
+  function faceAt(R, body, ref) {
+    const v = R.makeVertex(ref.p), on = [];
+    for (const f of body.faces) { let d = Infinity; try { d = R.measureDistanceBetween(f, v); } catch (e) { continue; } if (d < 1e-4) on.push(f); }
+    if (on.length === 1 || (on.length > 1 && on.every((f) => f.geomType !== "PLANE"))) return on[0];   // a round face split in halves: either (the offset takes its siblings)
+    return pickedFace(R, body, ref);
+  }
+  function faceOffset(R, body, op) {
+    if (!(Math.abs(op.dist) > 1e-9)) throw new Error("the offset is 0");
+    for (const ref of op.refs || []) {
+      const F = faceAt(R, body, ref); if (!F) throw new Error("a picked face is gone (an earlier feature changed it)");
+      const t = F.geomType;
+      if (t === "PLANE") {
+        let n = ref.n || [0, 0, 1]; try { const q = F.normalAt(); const m = [q.x, q.y, q.z]; n = v3d(m, n) < 0 ? v3m(m, -1) : m; } catch (e) { /* as picked */ }
+        n = v3u(n);
+        let mv = null, why = null; try { mv = flatOffsetMoves(R, body, F, n, op.dist); } catch (e) { why = e; }
+        if (mv) body = moveCorners(R, body, mv);
+        else if (why && why.round && squareSides(R, body, F, n)) { const s0 = prism(R, F, v3m(n, op.dist)); body = op.dist > 0 ? body.fuse(s0) : body.cut(s0); }   // round edges (a hole in it), but square sides: its own shape pushed = the offset
+        else throw why;
+      } else if (t === "CYLINDRE") body = roundOffset(R, body, F, op.dist);
+      else throw new Error("only flat faces and round (cylinder) faces can be offset - this one is " + String(t).toLowerCase().replace(/_/g, " "));
+    }
+    const oc = R.getOC(), an = new oc.BRepCheck_Analyzer(body.wrapped, true, false), ok = an.IsValid(); an.delete();
+    if (!ok || !(R.measureVolume(body) > 0)) throw new Error("the offset makes the solid cross itself - offset it less");
+    return body;
   }
   /** the analytic surface of the face nearest p: {kind: sphere | cylinder | cone | plane | other, prm, type} (read off
       the face's own parameters: two circles of it at u 0 / π) */
@@ -839,7 +938,8 @@
           tools[op.id] = { t: fs.solid, mode: fs.mode }; body = out;
         }
         else if (op.op === "vmove") body = moveCorners(R, body, op.moves);              // 3.145.0
-        else if (op.op === "edgecurve") body = edgeCurve(R, body, op);                 // 3.214.0: ⌒ a solid's edge curved
+        else if (op.op === "edgecurve") body = edgeCurve(R, body, op);
+        else if (op.op === "faceoffset") body = faceOffset(R, body, op);               // 3.215.0: ⬍ faces offset (the faces round them follow)                 // 3.214.0: ⌒ a solid's edge curved
         else if (op.op === "offsetface") body = offsetFace(R, body, op, tools);        // 3.145.0
         else if (op.op === "pattern" || op.op === "mirror") {             // 3.148.0
           const src = op.of ? tools[op.of] : { t: body.clone(), mode: "join" };
@@ -925,7 +1025,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, halfSpace, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane };
+  const Body3DOCC = { load, build, step, buildWith, halfSpace, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -233,6 +233,7 @@
     }
     if (PB.kind === "face") {
       go("⇧ Push/Pull", "Push the picked face out (a boss) or in (a minus - a pocket)" + (n > 1 ? " - the last one picked" : ""), (p) => S().startPick(so.id, "pushface", { dist: String(nice(span * 0.1)), ref: p[p.length - 1].ref }), !n);
+      go("⬍ Offset face", "Move the picked face(s) out (or in - a minus) along their normals - the faces round them stretch to follow; a round face (a hole, a post) changes its radius (3.215.0)", (p) => S().startPick(so.id, "faceoffset", { dist: String(nice(span * 0.05)), refs: p.map((x) => x.ref) }), !n);
       go("⧈ Offset", "A new outline inside the picked face, pushed in or out" + (n > 1 ? " - the last one picked" : ""), (p) => S().startPick(so.id, "offsetface", { inset: String(nice(span * 0.05)), depth: "0", ref: p[p.length - 1].ref }), !n);
       go("⊙ Hole", "Holes at the picked points - simple / counterbore / countersink, a depth or right through (3.175.0)", (p) => root.PPFeat && root.PPFeat.start(so, "hole", p), !n);
       go("⇋ Mirror", "The solid mirrored across the picked face (the last one picked)", (p) => root.PPFeat && root.PPFeat.start(so, "mirror", p.slice(-1)), !n);

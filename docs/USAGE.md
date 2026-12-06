@@ -11461,6 +11461,16 @@ Pick part of a 🧊 solid with **➤ Select** (a face, an edge or a corner - Shi
 - **⧉ Plain makes real faces.** Turning a solid into plain faces gives Blender-like topology: a box = **6 squares**, a cylinder's
   caps = one face each, its flat side strips = one four-sided face each, holes kept - not the triangles the solid is drawn with.
 
+### ⬍ Offset a solid's face (3.215.0)
+
+- **Pick a face** of a 🧊 solid (➤ Select click it; Shift adds more) and **right-click it**: **⬍ Offset face…**, **⇧ Push/Pull…**,
+  **⧈ Inset outline…**. The solid panel's ◇ face row has **⬍ Offset face** too.
+- **⬍ Offset face** moves the picked face(s) out along their normal (a minus = in) by the Offset you type (or the Measurements box
+  + Enter); ✓ OK = one step in the timeline. The faces round it **stretch to follow** - a slanted side stays on its slope (⇧
+  Push/Pull adds a straight-sided block instead). Several picked faces move together.
+- **A round face** (a hole's wall, a post's side): its radius changes - out of the material = a bigger post or a smaller hole.
+- A face with rounded edges round it, or an offset that runs past the far end of its sides, is refused with a message.
+
 ### 🎛 The chat builds Sketcher solids; ▤ named edge picks (3.201.0)
 
 **With the prompt docker's 🎛 on**, the chat's AI can build 🧊 solids in the 📏 Sketcher. Ask it ("a 100 × 60 × 20 mm bracket

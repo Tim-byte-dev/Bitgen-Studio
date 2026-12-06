@@ -33,7 +33,9 @@ the whole product (CAM, simulation, drawings, assemblies, data management …).
 2. ✅ (3.165.0) **Pick a solid's faces, edges and corners** in the Sketcher (the solid panel's ◇ Pick row - OpenCascade's own
    faces / edges, a hover highlight, Shift / Ctrl+click for more): ◜ Fillet / ◺ Chamfer the picked edges, ⇧ Push/Pull or
    ⧈ Offset a picked face, ✥ Move the picked corners - each with the live-preview panel, at the timeline's marker, changed again
-   from the timeline. Found on the way: an edge picked through a perspective view was tested at the screen's point, not the
+   from the timeline. ✅ (3.215.0) ⬍ Offset face (Fusion's): the picked face(s) moved along their normals with the faces round them
+   following their own planes (a slanted side extended on its slope), a round face's radius changed (a hole / a post, both half
+   faces); right-click a solid's face = ⬍ / ⇧ / ⧈ Inset. Found on the way: an edge picked through a perspective view was tested at the screen's point, not the
    3D one (a far edge looked hidden) - the 3D point nearest the ray now.
 3. 🟡 **Construction planes, patterns, mirror, holes and driving dimensions** in the Sketcher (the engine has them).
    ✅ (3.175.0) ⊙ Hole (◇ Pick faces: simple / counterbore / countersink, a depth or right through), ⊞ Pattern (a row / grid or round

@@ -263,7 +263,7 @@
     return null;
   }
   const fmt = (mm) => (G() ? G().fmtLen((+mm || 0) / MM) : (+mm / MM) + " m");
-  const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "◇", dimface: "↔", split: "⌿", facesweep: "⤳", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍", surfsketch: "✏", edgecurve: "⌒" };   // 3.214.0: + ⌒   // 3.176.0: + ✏
+  const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "◇", dimface: "↔", split: "⌿", facesweep: "⤳", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍", surfsketch: "✏", edgecurve: "⌒", faceoffset: "⬍" };   // 3.215.0: + ⬍   // 3.214.0: + ⌒   // 3.176.0: + ✏
   const MODEW = { join: "Join", cut: "Cut", intersect: "Intersect", new: "New" };
   function labelOf(f0) {
     if (!f0) return "";
@@ -279,6 +279,7 @@
     if (f.type === "pushface") return ICON.pushface + " " + f.name + " - " + fmt(f.dist);
     if (f.type === "facesweep") return ICON.facesweep + " " + f.name + " - " + fmt(f.dist) + (+f.angle ? ", bent " + f.angle + "°" : "") + (+f.scaleX !== 100 || +f.scaleY !== 100 ? ", end " + f.scaleX + " × " + f.scaleY + " %" : "");   // 3.170.0
     if (f.type === "offsetface") return ICON.offsetface + " " + f.name + " - inset " + fmt(f.inset) + (+f.depth ? ", " + fmt(f.depth) + " deep" : "");
+    if (f.type === "faceoffset") return ICON.faceoffset + " " + f.name + " - " + fmt(f.dist) + ((f.refs || []).length > 1 ? " (" + f.refs.length + " faces)" : "");   // 3.215.0
     if (f.type === "edgecurve") return ICON.edgecurve + " " + f.name + " - " + (f.how === "plane" ? "flat in " + (f.fname || "its face") : "free 3D");   // 3.214.0 (ppcurves.js)
     if (f.type === "vmove") return ICON.vmove + " " + f.name + " - " + (f.moves || []).length + " corner" + ((f.moves || []).length === 1 ? "" : "s");
     if (f.type === "shell") return ICON.shell + " " + f.name + " - " + fmt(f.thick) + " (open " + f.face + ")";
@@ -373,7 +374,7 @@
   const fresh = (json) => G().fromJson(JSON.parse(json));
   const pickedSolids = (st) => { const ids = []; (st.sel.f || []).forEach((id) => { const F = G().face(st.M, id); const so = F && F.grp ? solidByGroup(st.M, F.grp) : null; if (so && !ids.includes(so.id) && F.grp !== st.group) ids.push(so.id); }); return ids; };
   const nameFor = (M, base) => { let n = 1; while (solids(M).some((s) => s.name === base + " " + n)) n++; return base + " " + n; };
-  const NAMES = { edgecurve: "Curve edge", pushface: "Push/Pull", offsetface: "Offset", vmove: "Move corners", facesweep: "Sweep face", surfsketch: "Surface sketch" };   // 3.176.0: + ✏   // 3.170.0: + ⤳   // 3.165.0
+  const NAMES = { faceoffset: "Offset face", edgecurve: "Curve edge", pushface: "Push/Pull", offsetface: "Offset", vmove: "Move corners", facesweep: "Sweep face", surfsketch: "Surface sketch" };   // 3.176.0: + ✏   // 3.170.0: + ⤳   // 3.165.0
   const featName = (so, type) => { const n = (so ? so.body.features.filter((f) => f.type === type).length : 0) + 1; return (NAMES[type] || type[0].toUpperCase() + type.slice(1)) + " " + n; };
   const lenVal = (text) => { const v = G().parseVcb(String(text).replace(/\s+/g, "")); return v && v.vals.length ? String(r6(v.vals[0] * MM)) : null; };
 
@@ -737,6 +738,7 @@
     if (T === "fillet") { lenIn("Radius", "radius"); selIn("Edges", "edges", EDG, "top = the side the solid grew toward"); }
     if (T === "chamfer") { lenIn("Distance", "dist"); selIn("Edges", "edges", EDG); }
     if (T === "pushface") lenIn("Distance", "dist", "out of the face (a minus = into it, a pocket) - metres, or 250mm, 30cm …");
+    if (T === "faceoffset") { lenIn("Offset", "dist", "how far the face moves out along its normal (a minus = in) - the faces round it stretch to follow; a round face's radius changes"); b.appendChild(el("div", "sh", (d.refs || []).length + " face" + ((d.refs || []).length === 1 ? "" : "s"))); }   // 3.215.0
     if (T === "offsetface") { lenIn("Inset", "inset", "how far the new outline sits inside the face's edge"); lenIn("Depth", "depth", "push the inner face in (a minus) or out - 0 = only split the face"); }
     if (T === "vmove") { lenIn("Move X", "dx"); lenIn("Move Y", "dy"); lenIn("Move Z", "dz", "up (the view's blue axis) - the corners move by X, Y, Z together"); }
     if (T === "facesweep") {                                           // 3.170.0: ⤳ a picked face swept (ppflex.js bendOpts: the ways in its plane)
@@ -798,7 +800,7 @@
     if (k === "dist" && s.auto && s.d.into && s.d.into !== "new" && !s.intoHand) s.d.into = (+v < 0 ? "cut:" : "join:") + s.d.into.split(":")[1];
   }
   /** the Measurements box (type a number + Enter, as for Push/Pull) -> the open tool's main value */
-  const MAIN = { surfsketch: ["height", "Height"], extrude: ["dist", "Distance"], revolve: ["angle", "Angle"], fillet: ["radius", "Radius"], chamfer: ["dist", "Distance"], shell: ["thick", "Thickness"], pushface: ["dist", "Distance"], offsetface: ["inset", "Inset"], facesweep: ["dist", "Distance"] };   // 3.177.0: + ⧈ a typed height
+  const MAIN = { surfsketch: ["height", "Height"], extrude: ["dist", "Distance"], revolve: ["angle", "Angle"], fillet: ["radius", "Radius"], chamfer: ["dist", "Distance"], shell: ["thick", "Thickness"], pushface: ["dist", "Distance"], offsetface: ["inset", "Inset"], facesweep: ["dist", "Distance"], faceoffset: ["dist", "Offset"] };   // 3.177.0: + ⧈ a typed height
   function vcb(text) {
     const s = U.sess, m = s && (s.d && s.d.pshape ? (s.d.pshape === "round" ? ["dia", "Diameter"] : ["pw", "Width"]) : MAIN[s.type]); if (!m) return false;   // 3.171.0: ⊚ a typed size
     const v = m[0] === "angle" ? (Number.isFinite(parseFloat(text)) && parseFloat(text) !== 0 ? String(parseFloat(text)) : null) : lenVal(text);
