@@ -11524,6 +11524,20 @@ is drawn **dashed**. Each view gets its overall width and height dimensioned, an
 
 **⤓ Export ▾ ▸ To this computer ▸ .svg drawing** does the same for the whole model as it is drawn.
 
+### Nodes with the Pen and the Line tools: click = pick, drag = move, double-click = delete (3.208.0)
+
+In the **image editor** with the **✒ Pen** (and the **F5 Bézier / Pen** line tools on the active line), and in the **📏 Sketcher**
+with **╱ Line**, a node (an anchor of the path, a node of the line, a corner of what you drew) now answers the same way:
+
+- **click** = it is picked (the image editor: shown filled; a click on an OPEN END also carries the path / line on from it;
+  the Sketcher: the picked corner shows and the line starts there);
+- **click and drag** = it moves (one undo step; in the Sketcher a face's corner stays in the face's plane, the face follows);
+- **double-click** = it is deleted (a path / line closes over the gap; in the Sketcher a square becomes a triangle, the two
+  lines through it become one).
+
+The Pen's Auto Add/Delete now only ADDS (a click on a segment); deleting is the double-click. A 🧊 solid's corners are not
+nodes here - ✥ Move does those.
+
 ### Qwen4 35B-A3B with MTP in the LLM folder (3.181.0)
 
 **Settings ▸ Add-ons ▸ LLM** has three Qwen4 35B-A3B downloads (unsloth's GGUFs - a mixture-of-experts model, 3B active, so it

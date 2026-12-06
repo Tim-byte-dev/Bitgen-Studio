@@ -153,6 +153,8 @@
       if (tool === "separate") { const p = V.pick(ev, { group: ctx.group() }); if (p && p.face != null && ctx.separate) { if (ctx.separate([p.face])) sepDone(); } else ctx.status("✂ click a group's face - or pick some loose faces first, then ✂"); return; }
       if (tool === "line") {
         const s = snapAt(ev, { from: st.pts && st.pts[st.pts.length - 1] }); const p = s.p;
+        // 3.208.0 (Tim: "... click on the node selects it, click and drag moves it" - ppnodes.js): a press on a node you drew
+        if (!st.pts && root.PPNodes) { const vi = root.PPNodes.nodeAt(m, p, ctx.group()); if (vi >= 0) { st = { node: vi, p0: m.v[vi].slice(), pl: root.PPNodes.planeOf(m, vi, ctx.group()), before: ctx.snapshot(), x0: ev.clientX, y0: ev.clientY }; ctx.setSel({ f: [], e: [], k: [], p: [vi] }); return; } }
         if (!st.pts) { st.pts = [p]; return; }
         const last = st.pts[st.pts.length - 1]; if (v3.len(v3.sub(p, last)) < 1e-6) return;
         lineTo(p);
@@ -255,6 +257,13 @@
       if (tool === "orbit" || tool === "pan" || tool === "zoom") return;
       if (tool === "eraser") { if (st.erasing && ev.buttons & 1) eraseAt(ev); else { const p = V.pick(ev, { group: ctx.group() }); V.setHover(p ? { face: p.face || null, edge: p.edge || null } : null); } return; }
       if (tool === "paint") { const p = V.pick(ev, { group: ctx.group() }); V.setHover(p && p.face ? { face: p.face } : null); return; }
+      if (tool === "line" && st.node != null) {                        // 3.208.0: a node dragged - live (the lines / faces on it follow)
+        if (!(ev.buttons & 1) || (!st.moved && Math.hypot(ev.clientX - st.x0, ev.clientY - st.y0) < 5)) return;
+        st.moved = true;
+        const sp = snapAt(ev, { from: st.p0, skip: new Set([st.node]) }), q = root.PPNodes.dragTo(st.pl, V.ray(ev), sp.p);
+        if (q) { m.v[st.node] = q.slice(); V.rebuild(); V.preview({ marker: { p: q, color: sp.color }, tip: sp.label, tipAt: q }); }
+        return;
+      }
       if (tool === "line") {
         const from = st.pts && st.pts[st.pts.length - 1];
         const s = snapAt(ev, from ? { from } : {});
@@ -332,6 +341,11 @@
       if (tool === "zoom") { const z = zd; zd = null; if (z && Math.hypot(ev.clientX - z[0], ev.clientY - z[1]) < 4 && V.zoomAt) { const r = V.canvas.getBoundingClientRect(); V.zoomAt(ev.shiftKey ? 1 / 1.5 : 1.5, ev.clientX - r.left, ev.clientY - r.top); } return; }
       if (TT && TT.owns(tool)) { TT.up(ev); return; }
       if (AT && AT.owns(tool)) { AT.up(ev); return; }
+      if (tool === "line" && st.node != null) {                        // 3.208.0: the node let go - moved = one step; a click = picked + the line starts there
+        const n = st; V.preview({});
+        if (n.moved) { st = {}; commit("move node", n.before); ctx.setSel({ f: [], e: [], k: [], p: [n.node] }); ctx.status("╱ the node moved - double-click a node deletes it"); return; }
+        st = { pts: [M().v[n.node]] }; ctx.status("╱ node picked - click on to draw a line from it · drag a node to move it · double-click deletes it · Esc ends"); return;
+      }
       if (tool === "select") {
         const ps = pressSel; pressSel = null;
         if (root.PPBoxSel && root.PPBoxSel.active()) { root.PPBoxSel.end(); return; }   // 3.197.0: the box's picks
@@ -355,6 +369,11 @@
       if (tool === "pushpull" && st.F && st.pressed) { st.pressed = false; if (Math.hypot(ev.clientX - st.x0, ev.clientY - st.y0) > 4) finishPP(); }
     }
     function dbl(ev) {
+      // 3.208.0 (Tim: "double click on a node deletes it"): ╱ Line, no line drawn yet past it - the node under the pointer goes
+      if (tool === "line" && root.PPNodes && st.node == null && (!st.pts || st.pts.length <= 1)) {
+        const vi = root.PPNodes.nodeAt(M(), snapAt(ev, {}).p, ctx.group());
+        if (vi >= 0) { const before = ctx.snapshot(); st = {}; V.preview({}); const r = root.PPNodes.removeNode(M(), vi, ctx.group()); commit("delete node", before); ctx.setSel({ f: [], e: [], k: [], p: [] }); ctx.status("╱ node deleted" + (r.faces ? " - " + r.faces + " face" + (r.faces > 1 ? "s" : "") + " one corner less" : "") + (r.lines === 1 ? " - its two lines joined" : "")); return; }
+      }
       // 2.624.0 (Tim: "when user double clicks empty space deselect everything ang go into orbit mode")
       if (TT && TT.owns(tool)) { TT.dbl(ev); return; }                  // 2.653.0: a contour line ends (never Orbit)
       if ((tool === "move" || tool === "rotate") && autoSel && !st.base && !st.c) { use("select"); dbl(ev); if (tool === "select" && hasSel()) toMove(true); return; }   // 3.199.0: a double-click = ➤ Select's (the whole solid, inside a group …)

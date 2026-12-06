@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.208.0": [
+      {
+        "id": "nodes-pen",
+        "text": "Image editor: ✒ Pen - draw a path, then with the Pen still on: click an anchor = picked, drag it = moved, double-click it = deleted; a click on an open end carries the path on",
+        "where": "the image editor, Pen (P)"
+      },
+      {
+        "id": "nodes-bezier",
+        "text": "Image editor: F5 Bézier line - on the line's nodes: click = picked, drag = moved, double-click = deleted (the line still ends with a double-click / Enter while you draw)",
+        "where": "the image editor, F5"
+      },
+      {
+        "id": "nodes-sketcher",
+        "text": "Sketcher: ╱ Line - on a corner of something you drew: drag = it moves (the face follows), click = picked and a line starts there, double-click = deleted (a square becomes a triangle)",
+        "where": "📏 Sketcher, Line (L)"
+      }
+    ],
     "3.207.0": [
       {
         "id": "drawing-solid",

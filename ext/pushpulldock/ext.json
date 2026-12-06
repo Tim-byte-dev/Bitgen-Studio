@@ -49,6 +49,7 @@
     "ppinspect.js",
     "ppfacemenu.js",
     "ppdrawing.js",
+    "ppnodes.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",

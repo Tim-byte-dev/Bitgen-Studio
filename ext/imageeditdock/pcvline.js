@@ -166,6 +166,7 @@
 
     /* ================================ F5: Bézier (and CorelDRAW's Pen) ================================ */
     let bz = null;            // the line being drawn: {L, s, n0, snap0, created, drag, hover, tool}
+    let bzNode = null;        // 3.208.0: a press on a node of the active line, handed to the Shape tool: {L, h, x0, y0, moved}
     function bzSub() { if (!bz || !S.layers.includes(bz.L) || !isVL(bz.L)) { bz = null; return null; } const sb = bz.L.shape.path.subs[bz.s]; if (!sb || sb.closed) { bz = null; return null; } return sb; }
     /** done drawing: a line of one node is dropped (and its undo steps); keep = the line stays */
     function bzFinish(drop) {
@@ -183,7 +184,7 @@
       return {
         id, name, cursor: "crosshair",
         options() {
-          return (pen ? `<label title="Over the active line: click a segment = add a node, a node = delete it"><input type="checkbox" id="vlAuto" ${S.vlAuto !== false ? "checked" : ""}> Auto add-delete</label>` : "")
+          return (pen ? `<label title="Over the active line: click a segment = add a node (a node: click picks it, drag moves it, double-click deletes it)"><input type="checkbox" id="vlAuto" ${S.vlAuto !== false ? "checked" : ""}> Auto add-delete</label>` : "")
             + lineBar() + hint(pen ? "click = straight segment · drag = curve · the next segment follows the pointer · click the first node = close · double-click / Enter / Space = done · Esc = drop the line · Ctrl = 15°"
               : "click = cusp node (straight segments) · drag = smooth node (curves) · C / S while dragging = cusp / smooth · Ctrl = 15° · click the first node = close · double-click / Enter / Space = done · Esc = drop the line · start on an open end of the active line to carry it on");
         },
@@ -193,11 +194,18 @@
           let sub = bzSub();
           if (sub && bz.tool !== id) { bzFinish(false); sub = null; }
           if (!sub) {
-            // CorelDRAW's Pen: auto add / delete on the active line
             const A = activeVL();
+            // 3.208.0 (Tim: "with pen tool or line tool ... double click on a node deletes it, click on the node selects it, click
+            // and drag moves it"): a press on a node of the active line = the Shape tool's (click = picked, drag = moved);
+            // a click on an OPEN END carries the line on from it (as before); the double-click (dblclick below) deletes it
+            const hn = A ? Q.hitAnchor(A.shape.path, fx, fy, R(), () => false) : null;
+            if (hn && hn.part === "anchor") {
+              bzNode = { L: A, h: hn, x0: fx, y0: fy, moved: false };
+              const r = T.shapetool.down({ shiftKey: e.shiftKey, ctrlKey: false, metaKey: false, altKey: false, button: e.button }, fx, fy); if (r === false) bzNode = null; return r;
+            }
+            // CorelDRAW's Pen: auto add on the active line's segments
             if (pen && S.vlAuto !== false && A) {
               const p = A.shape.path, h = Q.hitAnchor(p, fx, fy, R());
-              if (h && h.part === "anchor" && !B.isEnd(p.subs[h.s], h.i)) { once("delete node", () => setPath(A, Q.removeAnchor(p, h.s, h.i))); return false; }
               const ns = Q.nearestSeg(p, fx, fy);
               if (ns && ns.d <= R() && !(h && h.part === "anchor")) { once("add node", () => setPath(A, Q.insertAt(p, ns.s, ns.i, ns.t))); return false; }
             }
@@ -224,6 +232,7 @@
           bz.drag = { i: n, x0: x, y0: y };
         },
         move(e, fx, fy) {
+          if (bzNode) { if (Math.hypot(fx - bzNode.x0, fy - bzNode.y0) >= 2 / (S.zoom || 1)) bzNode.moved = true; return T.shapetool.move(e, fx, fy); }
           if (!bz || !bz.drag) return;
           const d = bz.drag, L = bz.L;
           if (!d.moved && Math.hypot(fx - d.x0, fy - d.y0) < 2 / (S.zoom || 1)) return;
@@ -232,7 +241,16 @@
           if (d.close) { const q = Q.clone(p), a = q.subs[bz.s].pts[0]; a.ix = 2 * a.x - fx; a.iy = 2 * a.y - fy; if (!d.cusp) { a.ox = fx; a.oy = fy; a.smooth = true; } setPath(L, q); return; }
           setPath(L, Q.pullHandles(p, bz.s, d.i, fx, fy, !!d.cusp));
         },
-        up() {
+        up(e) {
+          if (bzNode) {
+            const nd = bzNode; bzNode = null; T.shapetool.up(e);
+            const sb = S.layers.includes(nd.L) && isVL(nd.L) ? nd.L.shape.path.subs[nd.h.s] : null;
+            if (!nd.moved && sb && !sb.closed && (nd.h.i === 0 || nd.h.i === sb.pts.length - 1)) {   // an open end clicked: carry on from it
+              const hit = openEndAt(sb.pts[nd.h.i].x, sb.pts[nd.h.i].y);
+              if (hit) { const snap0 = E.snapStruct(), n0 = S.undo.length; const h = endFirst(hit); bz = { L: h.L, s: h.s, n0, snap0, created: false, tool: id, drag: null }; say(`"${h.L.name}": node picked - click on to carry the line on from it · drag a node to move it · double-click deletes it`); }
+            } else if (!nd.moved) say("node picked - drag it to move it · double-click deletes it");
+            E.drawOverlay(); return;
+          }
           if (!bz) return;
           const d = bz.drag; bz.drag = null;
           if (d && d.close) { const b = bz; bz = null; commit("close curve"); say(`${b.L.name}: closed - ${Q.count(b.L.shape.path)} nodes`); E.renderOptions(); E.drawOverlay(); return; }
@@ -240,7 +258,16 @@
           E.drawOverlay();
         },
         hover(e, fx, fy) { if (bz) { bz.hover = [fx, fy, e.ctrlKey || e.metaKey]; } },
-        dblclick() {
+        dblclick(e, fx, fy) {
+          // 3.208.0: a double-click on a node of the active line (not drawing - or on a node that is not the one just drawn) deletes it
+          const A0 = (bz && bz.L) || activeVL(), hn = A0 && fx != null ? Q.hitAnchor(A0.shape.path, fx, fy, R() * 1.3, () => false) : null, sb0 = bzSub();
+          if (hn && hn.part === "anchor" && (!sb0 || hn.s !== bz.s || hn.i < sb0.pts.length - 2)) {
+            if (sb0) bzFinish(false);
+            if (live) cancel();
+            const p = A0.shape.path;
+            if (once("delete node", () => setPath(A0, Q.removeAnchor(p, hn.s, hn.i)))) { nsel.clear(); say(`node deleted - ${Q.count(A0.shape.path)} left on ${A0.name}`); }
+            E.drawOverlay(); return;
+          }
           const sub = bzSub(); if (!sub) return;
           const n = sub.pts.length;
           if (n >= 2 && near(sub.pts[n - 1], sub.pts[n - 2].x, sub.pts[n - 2].y, 3 / (S.zoom || 1))) {
@@ -719,6 +746,7 @@
           const p = L.shape.path;
           g.strokeStyle = "rgba(38,128,235,.55)"; g.lineWidth = px; Q.traceAll(g, p); g.stroke();
           p.subs.forEach((sb) => sb.pts.forEach((a, i) => { if (!sb.closed && (i === 0 || i === sb.pts.length - 1)) sq(a.x, a.y, false, 3); }));
+          if (tool === "bezier" || tool === "cpen") nodes().forEach(([s2, i2]) => { const a = p.subs[s2] && p.subs[s2].pts[i2]; if (a) sq(a.x, a.y, true, 3.5); });   // 3.208.0: the picked node(s)
           const sb = bz ? bzSub() : null;
           if (sb) {
             const a = sb.pts[sb.pts.length - 1]; handle(a, a.ix, a.iy); handle(a, a.ox, a.oy); sq(a.x, a.y, true);

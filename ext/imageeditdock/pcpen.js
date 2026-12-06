@@ -164,9 +164,9 @@
       id: "pen", name: "Pen", cursor: "crosshair",
       options() {
         return modeSel() + `<span class="sep"></span>` + opButtons(S.penOp, S.penMode === "shape" ? true : "New Path (a row of its own in Paths)", "data-pnop") + `<span class="sep"></span>` + fillStroke()
-          + `<label title="Over the path the Pen adds an anchor on a segment and deletes one on an anchor"><input type="checkbox" id="pnAuto" ${S.penAuto ? "checked" : ""}> Auto Add/Delete</label>`
+          + `<label title="Over the path the Pen adds an anchor on a segment (an anchor: click picks it, drag moves it, double-click deletes it)"><input type="checkbox" id="pnAuto" ${S.penAuto ? "checked" : ""}> Auto Add/Delete</label>`
           + `<label title="Rubber Band: the next segment follows the pointer before you click"><input type="checkbox" id="pnRubber" ${S.penRubber ? "checked" : ""}> Rubber Band</label>` + makeBtns()
-          + `<span class="pnhint" title="click = corner · drag = curve · click the first anchor = close · Alt = cusp · Ctrl = Direct Selection · Enter / Esc ends">ⓘ</span>`;
+          + `<span class="pnhint" title="click = corner · drag = curve · click the first anchor = close · Alt = cusp · Ctrl = Direct Selection · Enter / Esc ends · on an anchor: click = pick it (an open end: carry on from it), drag = move it, double-click = delete it">ⓘ</span>`;
       },
       bindOptions(o) {
         bindCommon(o, "data-pnop", "penOp");
@@ -178,6 +178,14 @@
         if (e.ctrlKey || e.metaKey) { pd = { delegate: true }; const r = T.directsel.down(e, fx, fy); if (r === false) pd = null; return r; }
         let info = targetInfo();
         let sub = curSub(info);
+        // 3.208.0 (Tim: "with pen tool or line tool ... double click on a node deletes it, click on the node selects it, click and
+        // drag moves it"): a press on an anchor of the path = Direct Selection's (click = picked, drag = moved; the double-click
+        // = pathDbl deletes it) - except the first anchor while drawing (that click closes) and Alt on the last (a cusp)
+        const nh = info ? Q.hitAnchor(info.path, fx, fy, R(), () => false) : null;
+        if (nh && nh.part === "anchor" && !(sub && nh.s === cur.s && ((nh.i === 0 && sub.pts.length >= 2) || (e.altKey && nh.i === sub.pts.length - 1)))) {
+          pd = { delegate: true, node: nh, x0: fx, y0: fy, drawing: !!sub };
+          const r = T.directsel.down(Object.assign({}, { shiftKey: e.shiftKey, altKey: false, ctrlKey: false, metaKey: false, button: e.button }), fx, fy); if (r === false) pd = null; return r;
+        }
         begin();
         if (sub) {
           const s = cur.s, n = sub.pts.length, f = sub.pts[0], l = sub.pts[n - 1];
@@ -189,15 +197,6 @@
           writePath(info, info.path); pd = { s, i: n, x0: x, y0: y }; redraw(info); return;
         }
         if (info && S.penAuto) {
-          const h = Q.hitAnchor(info.path, fx, fy, R());
-          if (h && h.part === "anchor") {
-            const sb = info.path.subs[h.s];
-            if (!sb.closed && (h.i === sb.pts.length - 1 || h.i === 0)) {             // an open end: carry on drawing it
-              if (h.i === 0 && sb.pts.length > 1) { info.path.subs[h.s] = Q.reverseSub(sb); writePath(info, info.path); }
-              cur = { s: h.s }; live = null; E.drawOverlay(); return false;
-            }
-            writePath(info, Q.removeAnchor(info.path, h.s, h.i)); asel.clear(); commit("delete anchor point"); return false;
-          }
           const ns = Q.nearestSeg(info.path, fx, fy);
           if (ns && ns.d <= R()) { writePath(info, Q.insertAt(info.path, ns.s, ns.i, ns.t)); pd = { s: ns.s, i: ns.i + 1, x0: fx, y0: fy, moveAnchor: true, orig: Q.clone(info.path) }; redraw(info); return; }
         }
@@ -210,7 +209,7 @@
         E.renderOptions(); redraw(info);
       },
       move(e, fx, fy) {
-        if (pd && pd.delegate) return T.directsel.move(e, fx, fy);
+        if (pd && pd.delegate) { if (Math.hypot(fx - pd.x0, fy - pd.y0) >= 2 / (S.zoom || 1)) pd.moved = true; return T.directsel.move(e, fx, fy); }
         const info = targetInfo(); if (!pd || !info || !info.path.subs[pd.s]) return;
         if (!pd.moved && Math.hypot(fx - pd.x0, fy - pd.y0) < 2 / (S.zoom || 1)) return;
         pd.moved = true;
@@ -220,7 +219,16 @@
         redraw(info);
       },
       up(e) {
-        if (pd && pd.delegate) { pd = null; return T.directsel.up(e); }
+        if (pd && pd.delegate) {
+          const p0 = pd; pd = null; const r = T.directsel.up(e);
+          // 3.208.0: a CLICK (no drag) on an open end while not drawing = carry on drawing from it (picked too)
+          const info = targetInfo(), h = p0.node, sb = h && info && info.path.subs[h.s];
+          if (h && !p0.moved && !p0.drawing && sb && !sb.closed && sb.pts.length > 1 && (h.i === 0 || h.i === sb.pts.length - 1)) {
+            if (h.i === 0) { once("carry on path", () => { info.path.subs[h.s] = Q.reverseSub(sb); writePath(info, info.path); }); asel.clear(); asel.add(key(h.s, sb.pts.length - 1)); }
+            cur = { s: h.s }; E.drawOverlay(); say("anchor picked - click on to carry the path on from it · drag it to move it · double-click deletes it");
+          } else if (h && !p0.moved) say("anchor picked - drag it to move it · double-click deletes it · Delete removes the picked ones");
+          return r;
+        }
         const p = pd; pd = null;
         if (p && p.close) cur = null;
         if (live) commit(p && p.close ? "close path" : p && p.moveAnchor ? "add anchor point" : "pen");
@@ -508,13 +516,13 @@
     }
     /** a double-click: a node of the picked path is deleted (Move, No tool, Direct Selection) - true when it was */
     function pathDbl(e, fx, fy) {
-      if (!S.w || !(MOVE_LIKE.includes(S.tool) || S.tool === "directsel")) return false;
+      if (!S.w || !(MOVE_LIKE.includes(S.tool) || S.tool === "directsel" || S.tool === "pen")) return false;   // 3.208.0: + the Pen
       const info = targetInfo(); if (!info || (MOVE_LIKE.includes(S.tool) && !movePicked(info))) return false;
       const h = Q.hitAnchor(info.path, fx, fy, R() * 1.3, () => false);
       if (!h || h.part !== "anchor") return false;
       if (live) cancel();                                  // the press before the double-click started a step that moved nothing
       const ok = once("delete node", () => { writePath(info, Q.removeAnchor(info.path, h.s, h.i)); });
-      if (ok) { asel.clear(); redraw(info); say(`node deleted - ${info.path.subs.reduce((n, sub) => n + sub.pts.length, 0)} left on ${info.name}`); }
+      if (ok) { asel.clear(); if (S.tool === "pen" && cur && (!info.path.subs[cur.s] || info.path.subs[cur.s].closed)) cur = null; redraw(info); say(`node deleted - ${info.path.subs.reduce((n, sub) => n + sub.pts.length, 0)} left on ${info.name}`); }
       return ok;
     }
     E.pathPress = pathPress; E.pathDbl = pathDbl;

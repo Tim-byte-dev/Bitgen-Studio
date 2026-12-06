@@ -90,8 +90,11 @@ const check = (n, cond, got) => {
     await click(mid[0], mid[1]);
     s = await st(); const afterAdd = anchors(pth(s));
     await click(mid[0], mid[1]);
+    s = await st(); const afterPick = anchors(pth(s));
+    // 3.208.0 (Tim: "double click on a node deletes it, click on the node selects it"): a click on an anchor PICKS it, a double-click deletes it
+    { await p.waitForTimeout(400); const [a, c] = await T(mid[0], mid[1]); await p.mouse.dblclick(a, c); await p.waitForTimeout(300); }
     s = await st(); const afterDel = anchors(pth(s));
-    check("Pen over the path: a click on a segment ADDS an anchor (the curve kept), a click on an anchor DELETES it", afterAdd === before + 1 && afterDel === before, { before, afterAdd, afterDel });
+    check("Pen over the path: a click on a segment ADDS an anchor (the curve kept), a click on an anchor picks it, a double-click DELETES it", afterAdd === before + 1 && afterPick === afterAdd && afterDel === before, { before, afterAdd, afterPick, afterDel });
     await ev(() => { const S = window.imageEditorInstance.state; S.paths = []; S.ptarget = null; });     // the Work Path steps below start clean
 
     /* 5 Direct Selection: move an anchor of the triangle shape */
