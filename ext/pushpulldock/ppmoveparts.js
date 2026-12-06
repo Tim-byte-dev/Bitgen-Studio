@@ -75,6 +75,7 @@
     if (turn) showTurn(h, turn.c, turn.deg); else show(h, h.t);
     return pr.then((fid) => {
       if (!fid) { if (ST().M === h.M) back(h); return false; }
+      h.fid = fid; h.moves = moves;                                        // 3.217.0: the step (ppdims - Space changes it)
       repick(h, moves);                                                    // 3.199.0: the same parts stay picked where they went
       say("✥ " + what + " of " + so.name + (turn ? " turned " + (+turn.deg.toFixed(2)) + "°" : " moved " + G().fmtLen(Math.hypot(...h.t))) + " - a ✥ Move corners in its timeline (Ctrl+Z: back)");
       return true;

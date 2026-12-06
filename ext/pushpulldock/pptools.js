@@ -68,6 +68,10 @@
     const ALL = (AT ? TOOLS.concat(AT.TOOLS) : TOOLS).concat(TT ? TT.TOOLS : []);
     let pressSel = null, autoSel = false;                                // 3.199.0: autoSel = ✥ / ⟳ came on by themselves (a pick, Esc, a click on the part) - M / the button = the classic tool                                                 // 3.199.0: a Select press (a click that picks something = ✥ Move)
     let tool = "select", st = {}, lock = null, lastPP = null, lastSnap = null, sides = { circle: 24, polygon: 6 };
+    // 3.217.0 (L2 - ppdims.js): the last ✥ move / ⟳ turn, while nothing changed since (the undo count) - Space shows it, a value redoes it
+    let lastMv = null;
+    const undoN = () => { const S = root.H3PushPull && root.H3PushPull.state; return S && S.undo ? S.undo.length : -1; };
+    const freshLast = () => !!(lastMv && lastMv.n === undoN() && lastMv.M === M());
     const M = () => ctx.model();
     const grpOpt = () => (ctx.group() ? { grp: ctx.group() } : {});
     function reset() { if (st.PM && root.PPMoveParts) root.PPMoveParts.back(st.PM); if (st.live) liveBack(); if (root.PPBoxSel) root.PPBoxSel.cancel(); if (st.SF && st.before) ctx.restore(st.before); st = {}; lock = null; V.preview({}); V.setHover(null); ctx.vcbValue(""); }   // 3.196.0: a solid's face half pushed goes back
@@ -514,13 +518,14 @@
     }
     function ghost(t) { const m = M(), vs = m.v.map((p) => p); selVerts().forEach((i) => { vs[i] = v3.add(m.v[i], t); }); return ghostWith(vs); }
     function finishMove(t) {
-      if (st.PM) { const h = st.PM; h.t = t; st = {}; V.preview({}); root.PPMoveParts.commit(h); return; }   // 3.198.0: one ✥ Move corners feature
+      if (st.PM) { const h = st.PM; h.t = t; st = {}; V.preview({}); lastMv = null; Promise.resolve(root.PPMoveParts.commit(h)).then((ok) => { if (ok && h.fid) lastMv = { kind: "move", PM: h, t: t.slice(), at: v3.add(root.PPMoveParts.centre(h), t), n: undoN(), M: M() }; }); return; }   // 3.198.0: one ✥ Move corners feature
       if (st.live) liveBack();
       const before = ctx.snapshot(), m = M();
-      let sel = ctx.sel();
+      let sel = ctx.sel(); const sel0 = JSON.parse(JSON.stringify(sel || {}));
       if (st.copy) { sel = g.copyOf(m, sel); ctx.setSel(Object.assign({ k: [] }, sel)); }
       const vs = st.copy ? g.selVerts(m, sel) : selVerts();
       g.move(m, vs, t); commit(st.copy ? "copy" : "move", before);
+      lastMv = { kind: "move", before, vs: vs.slice(), sel0, copy: !!st.copy, t: t.slice(), at: v3.add(g.bbox(M(), vs).center, [0, 0, 0]), n: undoN(), M: M() };
       ctx.status("✥ " + (st.copy ? "copied " : "moved ") + g.fmtLen(v3.len(t)));
       st = {}; V.preview({});
     }
@@ -531,9 +536,10 @@
       return a;
     }
     function finishRotate(a) {
-      if (st.PM) { const h = st.PM, c = st.c; st = {}; V.preview({}); root.PPMoveParts.commit(h, { c, deg: a }); return; }   // 3.198.0
+      if (st.PM) { const h = st.PM, c = st.c; st = {}; V.preview({}); lastMv = null; Promise.resolve(root.PPMoveParts.commit(h, { c, deg: a })).then((ok) => { if (ok && h.fid) lastMv = { kind: "rotate", PM: h, c, deg: a, at: c, n: undoN(), M: M() }; }); return; }   // 3.198.0
       if (st.live) liveBack();
-      const before = ctx.snapshot(); g.rotateZ(M(), selVerts(), st.c, a); commit("rotate", before);
+      const before = ctx.snapshot(), vs0 = selVerts(); g.rotateZ(M(), vs0, st.c, a); commit("rotate", before);
+      lastMv = { kind: "rotate", before, vs: vs0.slice(), c: st.c.slice(), deg: a, at: st.c.slice(), n: undoN(), M: M() };
       ctx.status("⟳ " + (+a.toFixed(2)) + "°"); st = {}; V.preview({});
     }
     function finishScale(k) {
@@ -553,8 +559,36 @@
       st = {}; V.preview({});
     }
 
+    /** 3.217.0 (L2): the last move / turn done again with o = {t} (a vector, metres) | {deg} - its step taken back first (ONE step
+        in all); a solid's picked part: its ✥ Move corners step made again -> boolean | Promise<boolean> */
+    function redoLast(o) {
+      if (!freshLast()) return false;
+      const L = lastMv, S = root.H3PushPull.state;
+      if (L.PM) {
+        const h = L.PM, so = h.so, PMs = root.PPMoveParts, SO = root.PPSolid; if (!PMs || !SO) return false;
+        const moves = L.kind === "rotate" ? PMs.turnMoves(so.fr, h.pts, (p) => SO.toWorld(so.fr, p), L.c, o.deg) : PMs.movesFor(so.fr, h.pts, o.t);
+        root.H3PushPull.undo();
+        return SO.moveCorners(so.id, moves, L.kind === "rotate" ? "solid turn" : "solid move").then((fid) => {
+          if (!fid) return false;
+          h.fid = fid; PMs.repick(h, moves);
+          lastMv = Object.assign({}, L, L.kind === "rotate" ? { deg: o.deg } : { t: o.t.slice(), at: v3.add(PMs.centre(h), o.t) }, { n: undoN(), M: M() });
+          return true;
+        });
+      }
+      if (S.undo[S.undo.length - 1] === L.before) S.undo.pop();
+      ctx.restore(L.before);
+      const m = M();
+      let vs = L.vs;
+      if (L.copy) { const sel = g.copyOf(m, L.sel0); ctx.setSel(Object.assign({ k: [] }, sel)); vs = g.selVerts(m, sel); }
+      if (L.kind === "rotate") { g.rotateZ(m, vs, L.c, o.deg); commit("rotate", L.before); ctx.status("⟳ changed to " + (+o.deg.toFixed(2)) + "°"); }
+      else { g.move(m, vs, o.t); commit(L.copy ? "copy" : "move", L.before); ctx.status("✥ changed to " + g.fmtLen(v3.len(o.t))); }
+      lastMv = Object.assign({}, L, L.kind === "rotate" ? { deg: o.deg } : { t: o.t.slice(), at: g.bbox(M(), vs).center }, { vs, n: undoN(), M: M() });
+      return true;
+    }
+
     /* ---- the Measurements box */
     function vcb(text) {
+      if (root.PPDims && root.PPDims.isOpen && root.PPDims.isOpen() && (tool === "move" || tool === "rotate")) return root.PPDims.vcb(text);   // 3.217.0: typed into the open dimensions
       if (TT && TT.owns(tool)) { const ok = TT.vcb(text); if (!ok) ctx.status("the Measurements box takes the brush size in metres, or a contour's elevation"); return ok; }
       if (AT && AT.owns(tool)) { const ok = AT.vcb(text); if (!ok) ctx.status("the Measurements box takes " + (AT.VCB[tool] || "a length").toLowerCase() + " here"); return ok; }
       const P = g.parseVcb(text);
@@ -661,13 +695,14 @@
       if (k === "Control" && tool === "move") { st.copy = !st.copy; ctx.status(st.copy ? "✥ Move - a COPY (Ctrl again: move)" : HINT.move); return true; }
       if (!e.ctrlKey && !e.metaKey && !e.altKey) {
         const t = ALL.find((x) => x[3] === k.toLowerCase());
+        if (k === " " && (tool === "move" || tool === "rotate") && !st.base && !st.c && freshLast() && root.PPDims && root.PPDims.open()) return true;   // 3.217.0 (L2): Space after a move = its dimensions
         if (t && !(k === " " && tool === "select")) { use(t[0]); return true; }
       }
       return false;
     }
     function keyUp(e) { if (e.key === "Shift" && lock != null && lastSnap && lastSnap.axis === lock) { lock = null; } }
     use("select");
-    return { escape, state: () => st, use, name: () => tool, cancel: reset, key, keyUp, vcb, down, move, up, dbl, TOOLS: ALL, HINT, sides: () => sides, arch: AT, edit: ED, terrain: TT };
+    return { last: () => (freshLast() ? lastMv : null), redoLast, escape, state: () => st, use, name: () => tool, cancel: reset, key, keyUp, vcb, down, move, up, dbl, TOOLS: ALL, HINT, sides: () => sides, arch: AT, edit: ED, terrain: TT };
   }
   // 2.986.0 (pure): what an arrow key does - ↑ ↓ ← → pan (a tenth of the view, Shift: a third); Ctrl+↑ / Ctrl+↓ zoom in / out
   // (×1.15, Shift ×1.15³), Ctrl+← everything in view (reset), Ctrl+→ zoom to what is picked. While a tool is half-way (a line

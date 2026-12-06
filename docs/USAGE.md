@@ -11439,6 +11439,15 @@ Pick part of a 🧊 solid with **➤ Select** (a face, an edge or a corner - Shi
 - **Ctrl+Z** takes the step back. The step can be changed later in the timeline (a turned one keeps its turn).
 - Plain drawn geometry moves and turns **live** too (no more outline-only preview); Ctrl = a copy still shows the outline.
 
+### ␣ Space after a move = its dimensions (3.217.0)
+
+- Right after a **✥ Move** or a **⟳ Rotate** (the tool still on, nothing else changed since), press **Space**: a small box opens
+  beside what moved - **X (red) / Y (green) / Z (blue) / Distance**, or the **Angle** of a turn.
+- Change one and press **Enter**: the move is done again with that value instead - from where it started, still ONE ↶ step.
+  Distance keeps the direction; X / Y / Z set that axis. The Measurements box types into it too (x,y,z, a length, or degrees).
+- Works for what you drew and for a 🧊 solid's picked face / edge / corner (its ✥ Move corners step is made again).
+- **Esc** or a click elsewhere closes it; **Space** again = ➤ Select, as before.
+
 ### ✥ Pick, then drag: Move and Rotate straight after a click (3.199.0)
 
 - **A click that picks something** (a solid's face / edge / corner, a face, a line, a group) switches to **✥ Move** at once.

@@ -127,6 +127,13 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
   several straight edges of a solid picked + right-click = ⌒ Curve N edges - flat in <a face named on all> / free 3D in ONE
   step (a box's four top edges = its exact volume). The ⌒ curved-edges plan (C1 - C3) is DONE.
 
+**Round I-A++++ - Tim's live moves** (asked on 5 Dec 2026; claude/PROPOSAL-LIVE-MOVE-AND-SPINE.md)
+- L1. ✅ (3.198.0 / 3.199.0) a picked face / edge / corner moved and turned live.
+- L2. ✅ (3.217.0) Space after a ✥ move / ⟳ turn = its dimensions in a box beside it (X / Y / Z / Distance, or the Angle) - a value +
+  Enter = done again with it (the step taken back first: one ↶ step); the Measurements box types into it; drawn geometry and a
+  solid's picked part (its vmove step made again).
+- L3. ❌ every solid on a spine path. Then the 🖼 canvases (claude/PROPOSAL-CANVASES.md).
+
 **Round I-B - the Design core**
 4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a
    pull direction).

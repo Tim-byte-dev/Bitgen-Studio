@@ -51,6 +51,7 @@
     "ppdrawing.js",
     "ppnodes.js",
     "ppcurves.js",
+    "ppdims.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",
