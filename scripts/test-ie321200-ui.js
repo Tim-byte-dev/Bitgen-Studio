@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* bitGen Studio 3.212.0 in a REAL browser: 〰 ARTISTIC MEDIA ALONG A PATH (Tim: "can i have a brush follow a path like artistic
+/* bitGen Studio 3.212.0 / 3.213.0 (LIVE - it follows the path) in a REAL browser: 〰 ARTISTIC MEDIA ALONG A PATH (Tim: "can i have a brush follow a path like artistic
  * text in coreldraw"). A path drawn with the ✒ Pen (Path mode - Paths); the Artistic Media tool's 〰 Along a path = a filled stroke
  * layer laid along it (the preset Taper: wide in the middle, the path left as it was, one undo step); the same with an F5 Bézier
  * line layer active; the Sprayer along it. (The maths: scripts/test-ie321200.js.)
@@ -68,6 +68,15 @@ const near = (a, b, t) => Math.abs(a - b) <= t;
     const mid = await ev(() => { const s = window.imageEditorInstance.state, A = s.layers[s.active], g = A.canvas.getContext("2d"); const col = (x) => { let n = 0; for (let y = 100; y < 220; y++) if (g.getImageData(x, y, 1, 1).data[3] > 128) n++; return n; }; return { mid: col(300), end: col(95) }; });
     check("✒ a path in Paths, then Artistic Media ▸ 〰 Along a path: a new filled stroke layer laid along it (one undo step), the path left as it was", hasBtn && r.n === n0 + 1 && r.undo === u0 + 1 && r.media && /Work Path|Path/.test(r.along || "") && r.closed && r.w > 400 && r.pathsLeft === 1, r);
     check("…the preset Taper: wide in the middle (about 30 px at 300), thin at the end", mid.mid >= 20 && mid.mid <= 36 && mid.end < mid.mid / 2, mid);
+    // 3.213.0 LIVE: the path's middle node dragged up 80 px with Direct Selection - the stroke follows
+    const box0 = await ev(() => { const s = window.imageEditorInstance.state, A = s.layers[s.active]; return { y: Math.round(A.shape.y), id: A.id, src: A.shape.media.src }; });
+    await ev((src) => { window.imageEditorInstance.E.pen.setTarget(src); }, box0.src); await tool("directsel");
+    await drag([[300, 120], [300, 80], [300, 40]]); await p.waitForTimeout(400);
+    const box1 = await ev((id) => { const s = window.imageEditorInstance.state, A = s.layers.find((l) => l.id === id), g = A.canvas.getContext("2d"); let top = 0; for (let y = 30; y < 60; y++) if (g.getImageData(300, y, 1, 1).data[3] > 128) top++; return { y: Math.round(A.shape.y), top, work: window.imageEditorInstance.E.pen.targetInfo().path.subs[0].pts.map((a) => [Math.round(a.x), Math.round(a.y)]) }; }, box0.id);
+    check("LIVE (3.213.0): the path's middle node dragged up to 300,40 - the stroke follows it (its top now near y 40, its pixels there)", box1.work[1][1] === 40 && box1.y < box0.y - 50 && box1.top > 3, { box0, box1 });
+    await ev(() => window.imageEditorInstance.E.undo()); await p.waitForTimeout(400);
+    const box2 = await ev((id) => { const s = window.imageEditorInstance.state, A = s.layers.find((l) => l.id === id); return A ? Math.round(A.shape.y) : null; }, box0.id);
+    check("…↶ the node move = the path back, and the stroke follows it back", box2 != null && Math.abs(box2 - box0.y) <= 2, { box0, box2 });
     await ev(() => window.imageEditorInstance.E.undo()); await p.waitForTimeout(200);
     check("↶ = the stroke layer gone", (await ev(() => window.imageEditorInstance.state.layers.length)) === n0);
     // an F5 Bézier line layer active, the Sprayer

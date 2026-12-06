@@ -3998,7 +3998,8 @@ the Shape tool (F10) and Convert to Curves (Ctrl+Q) work on all of it.
   **〰 Along a path** (3.212.0) on its bar lays the stroke along a path you already have instead of one you draw: the path picked
   in Paths (drawn with the ✒ Pen in Path mode) or the active line / curve layer (F5 Bézier, the Pen in Shape mode …) - each part
   of it one stroke, on a new layer; the path stays as it was. Preset, Brush, Calligraphic, Pressure and Sprayer all work, and the
-  bar changes the stroke afterwards.
+  bar changes the stroke afterwards. It is **live** (3.213.0): edit the path (move its nodes, change its curves, undo) and the
+  stroke follows it; delete the path and the stroke stays as it was.
 - **F8** (again = the next): **Parallel Dimension**, **Horizontal / Vertical
   Dimension** (click the two points, then where the dimension line goes -
   above / below = horizontal, beside = vertical), **Angular Dimension** (the

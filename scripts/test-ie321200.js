@@ -14,6 +14,8 @@ check("…evenly (each step 2 px along the line)", gaps.every((g) => Math.abs(g 
 check("alongPts: nothing / a point = no stroke", D.alongPts([], 2).length === 0 && D.alongPts([[1, 1]], 2).length === 0);
 const SRC = fs.readFileSync(path.join(ROOT, "ext/imageeditdock/pcdraw.js"), "utf8");
 check("the Artistic Media bar: 〰 Along a path (#cdMAlong) -> alongPath: the picked path (work / saved) or the active line / curve layer, one stroke layer per part, one undo step, the stroke's points kept (media.along)",
-  /id="cdMAlong"/.test(SRC) && /al\.onclick = \(\) => alongPath\(\);/.test(SRC) && /V\.once\("artistic media along a path"/.test(SRC) && /L\.shape\.media = \{ pts, o, along: from \};/.test(SRC) && /alongPts\(Q\.flatten\(sub, 0\.25\), 2\)/.test(SRC));
+  /id="cdMAlong"/.test(SRC) && /al\.onclick = \(\) => alongPath\(\);/.test(SRC) && /V\.once\("artistic media along a path"/.test(SRC) && /L\.shape\.media = Object\.assign\(\{ pts, o, along: from \}, ref \? \{ src: ref, sub: k \} : \{\}\);/.test(SRC) && /alongPts\(Q\.flatten\(sub, 0\.25\), 2\)/.test(SRC));
+check("3.213.0 LIVE: the stroke keeps its source (src = work / saved / layer + sub) and is laid again when that part changes - checked before each screen render (D.render) and on the overlay (a path re-draws only there), first sight = as made",
+  /function liveFollow\(\)/.test(SRC) && /if \(was === undefined\) continue;/.test(SRC) && /D\.render = function \(d, env\)/.test(SRC) && /E\.overlayHooks\.push\(\(\) => \{ if \(liveBusy\) return;/.test(SRC) && /r\.k === "work" \? S\.work : r\.k === "saved"/.test(SRC));
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

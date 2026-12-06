@@ -530,25 +530,61 @@
      *  each, the stroke's own points kept - the bar still changes it after); the path itself is left as it is. One undo step. */
     function alongPath() {
       const info = E.pen && E.pen.targetInfo ? E.pen.targetInfo() : null, A = E.layer();
-      let src = null, from = "";
-      if (info && info.path && info.path.subs && info.path.subs.length && (info.k === "work" || info.k === "saved")) { src = info.path; from = info.name; }
-      else if (A && A.type === "shape" && A.shape && A.shape.kind === "path" && !A.shape.media && A.shape.path && A.shape.path.subs.length) { src = A.shape.path; from = A.name; }
-      else if (info && info.path && info.path.subs && info.path.subs.length) { src = info.path; from = info.name; }
+      let src = null, from = "", ref = null;
+      if (info && info.path && info.path.subs && info.path.subs.length && (info.k === "work" || info.k === "saved")) { src = info.path; from = info.name; ref = info.k === "work" ? { k: "work" } : { k: "saved", id: info.e.id }; }
+      else if (A && A.type === "shape" && A.shape && A.shape.kind === "path" && !A.shape.media && A.shape.path && A.shape.path.subs.length) { src = A.shape.path; from = A.name; ref = { k: "layer", id: A.id }; }
+      else if (info && info.path && info.path.subs && info.path.subs.length) { src = info.path; from = info.name; ref = info.L ? { k: "layer", id: info.L.id } : null; }
       if (!src) return say("〰 Along a path: pick a path in Paths (or make a line / curve layer active) first - draw one with the Pen (P) or F5");
-      const strokes = (src.subs || []).map((sub) => alongPts(Q.flatten(sub, 0.25), 2)).filter((pts) => pts.length >= 3);
+      const strokes = (src.subs || []).map((sub, k) => ({ k, pts: alongPts(Q.flatten(sub, 0.25), 2) })).filter((x) => x.pts.length >= 3);
       if (!strokes.length) return say("〰 Along a path: the path is too short");
       const o = mediaOpts();
       V.once("artistic media along a path", () => {
-        strokes.forEach((pts) => {
+        strokes.forEach(({ k, pts }) => {
           const p = mediaPath(pts, o); if (!p || !p.subs.length) return;
           const L = newShape(p, (o.mode === "sprayer" ? "Sprayer " : "Artistic Media ") + (S.layers.filter((x) => x.shape && x.shape.media).length + 1) + " (along " + from + ")", { fill: S.fg, fillOn: true, strokeW: 0, strokeOn: false });
-          L.shape.media = { pts, o, along: from };
+          L.shape.media = Object.assign({ pts, o, along: from }, ref ? { src: ref, sub: k } : {});   // 3.213.0: src + sub = LIVE - it follows the path
           D.rasterize(L);
         });
       });
-      say(`〰 ${o.mode === "sprayer" ? "sprayed" : "a " + o.mode + " stroke"} along ${from}${strokes.length > 1 ? " (" + strokes.length + " parts)" : ""} - the bar changes it; the path is left as it was`);
+      say(`〰 ${o.mode === "sprayer" ? "sprayed" : "a " + o.mode + " stroke"} along ${from}${strokes.length > 1 ? " (" + strokes.length + " parts)" : ""} - live: edit the path and it follows; the bar changes it`);
       E.renderOptions();
     }
+    /** 3.213.0 (Tim: "please make the brush on path live so it changes with the path"): a stroke laid 〰 Along a path keeps its
+     *  source (media.src = the work path / a saved path / a line layer, media.sub = which part) and is laid again whenever that
+     *  part changes - checked before each screen render (a signature of the part; no undo step of its own: it follows the
+     *  path's steps). The source gone (deleted) = the stroke stays as it is. */
+    const liveSeen = new WeakMap(); let liveBusy = false;
+    function liveSrc(m) {
+      const r = m && m.src; if (!r) return null;
+      const p = r.k === "work" ? S.work : r.k === "saved" ? ((S.paths || []).find((x) => x.id === r.id) || {}).path : (() => { const L = S.layers.find((x) => x.id === r.id); return L && L.shape ? (L.shape.kind === "path" ? L.shape.path : Q.fromShape(L.shape)) : null; })();
+      return p && p.subs && p.subs[m.sub] ? p.subs[m.sub] : null;
+    }
+    function liveFollow() {
+      let n = 0;
+      for (const L of S.layers) {
+        const m = L.shape && L.shape.media; if (!m || !m.src) continue;
+        const sub = liveSrc(m); if (!sub) continue;
+        const sig = JSON.stringify(sub.pts) + (sub.closed ? "c" : "o"), was = liveSeen.get(L);
+        if (was === sig) continue;
+        liveSeen.set(L, sig);
+        if (was === undefined) continue;                                   // first sight: as it was made
+        const pts = alongPts(Q.flatten(sub, 0.25), 2); if (pts.length < 3) continue;
+        const p = mediaPath(pts, m.o); if (!p || !p.subs.length) continue;
+        L.shape.media = Object.assign({}, m, { pts }); L.shape.path = p; Q.syncShape(L.shape); D.rasterize(L); n++;
+      }
+      return n;
+    }
+    // a path is drawn on the overlay (editing it re-draws only that): look there too, and render when a stroke followed
+    if (E.overlayHooks) E.overlayHooks.push(() => { if (liveBusy) return; let n = 0; liveBusy = true; try { n = liveFollow(); } catch (e) { /* fine */ } finally { liveBusy = false; } if (n) { if (E.renderSoon) E.renderSoon(); else E.refresh(); } });
+    if (D.render && !D.render.ppAlong) {
+      const prevR = D.render;
+      D.render = function (d, env) {
+        if (!liveBusy && env && env.screen && d && d.layers === S.layers) { liveBusy = true; try { liveFollow(); } catch (e) { /* never stop a render */ } finally { liveBusy = false; } }
+        return prevR.apply(this, arguments);
+      };
+      D.render.ppAlong = true;
+    }
+    E.mediaLive = { follow: liveFollow, srcOf: liveSrc };
     T.cmedia = {
       id: "cmedia", name: "Artistic Media", cursor: "crosshair",
       options() {

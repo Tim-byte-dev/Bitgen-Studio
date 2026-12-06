@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.213.0": [
+      {
+        "id": "media-along-live",
+        "text": "Image editor: lay an Artistic Media stroke 〰 Along a path, then move the path's nodes with Direct Selection (A) - the stroke follows the path as you edit it; Ctrl+Z on the node move puts both back",
+        "where": "the image editor, Artistic Media + Direct Selection"
+      }
+    ],
     "3.212.0": [
       {
         "id": "media-along",
