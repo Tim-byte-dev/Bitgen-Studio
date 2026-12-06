@@ -63,7 +63,12 @@ const check = (n, cond, got) => {
     const s1 = await st();
     check("Layer ▸ Frame ▸ Place Inside Frame…: the picked layer goes INTO the active closed shape (the dialog offers it), right below it in the tree", /Place Inside Frame/.test(dlg.title || "") && dlg.ctr && s1.pParent === s1.fId && s1.frame && s1.order.join() === "Background,Pic,Frame", { dlg, s1 });
     const rows = await ev(() => [...document.querySelectorAll("#kxLayers .kxlayer")].map((r) => ({ n: r.querySelector(".nm").textContent, tw: !!r.querySelector(".tw"), ind: parseInt(r.querySelector("span[style*=width]") ? r.querySelector("span[style*=width]").style.width : "0", 10) })));
-    check("...the Layers panel shows it as a tree: the frame with ▾, the picture indented under it", rows.some((r) => r.n === "Frame" && r.tw) && rows.some((r) => r.n === "Pic" && r.ind >= 12), rows);
+    // 3.210.0 (Tim: "when a layer is put in a frame hide the layer automatically"): placed = folded under the frame (▸); ▸ opens it
+    check("...the Layers panel: the frame folded (▸) - the picture hidden under it", rows.some((r) => r.n === "Frame" && r.tw) && !rows.some((r) => r.n === "Pic"), rows);
+    await ev(() => { [...document.querySelectorAll("#kxLayers .kxlayer")].find((r) => r.querySelector(".nm").textContent === "Frame").querySelector(".tw").click(); });
+    await p.waitForTimeout(150);
+    const rows2 = await ev(() => [...document.querySelectorAll("#kxLayers .kxlayer")].map((r) => ({ n: r.querySelector(".nm").textContent, tw: !!r.querySelector(".tw"), ind: parseInt(r.querySelector("span[style*=width]") ? r.querySelector("span[style*=width]").style.width : "0", 10) })));
+    check("...▸ opens it: a tree, the picture indented under the frame", rows2.some((r) => r.n === "Frame" && r.tw) && rows2.some((r) => r.n === "Pic" && r.ind >= 12), rows2);
     const in1 = await flatPx(120, 100), out1 = await flatPx(70, 100), dot = await flatPx(120, 90), yel = await flatPx(60, 60);
     check("...the picture shows only INSIDE the frame (red at 120,100; the green dot), white outside it where it was red (70,100); no fill seen where the picture covers it",
       near(in1, RED) && near(out1, WHITE, 3) && near(dot, GREEN) && near(yel, WHITE, 3), { in1, out1, dot, yel });
@@ -148,7 +153,7 @@ const check = (n, cond, got) => {
     await p.waitForFunction(() => { const S = window.imageEditorInstance.E.S; return S.results.length && S.results[0].layer; }, null, { timeout: 15000 });
     const g7 = await ev(() => { const S = window.imageEditorInstance.E.S; return { into: S.results[0].info.into, box: S.results[0].info.box, req: window.__fr[0] }; });
     await ev(() => document.getElementById("kxApply").click()); await p.waitForTimeout(300);
-    const a7 = await ev(() => { const S = window.imageEditorInstance.E.S, O = S.layers.find((L) => L.name === "Oval"), R = S.layers[S.active]; return { frame: !!O.frame, parent: R.parent === O.id, name: R.name }; });
+    const a7 = await ev(() => { const S = window.imageEditorInstance.E.S, O = S.layers.find((L) => L.name === "Oval"), R = S.layers[S.active], K = S.layers.filter((x) => x.parent === O.id); return { frame: !!O.frame, parent: R === O && K.length === 1 && O.open === false, name: R.name }; });   // 3.210.0: the frame active, folded, the picture in it
     const inO = await flatPx(80, 240), corner = await flatPx(24, 204);
     check("✨ Generate with a closed shape active (no selection): it generates in the shape's box, ✔ Apply puts the picture INSIDE the shape (a frame) - magenta in the oval, not in its box's corner",
       g7.into && g7.into.how === "frame" && g7.req && g7.req.mode === "generate" && a7.frame && a7.parent && near(inO, [255, 0, 255]) && !near(corner, [255, 0, 255]), { g7, a7, inO, corner });

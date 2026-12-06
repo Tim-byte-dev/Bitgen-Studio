@@ -7244,6 +7244,9 @@ opens / closes it).
 - **Put layers in**: Ctrl-click the layers in Layers (pick them), make the shape active, then **Layer ▸ Frame
   ▸ Place Inside Frame…** - the dialog shows the frame (any closed shape can be chosen) and can centre the contents in
   it. Or drag a layer onto the MIDDLE of a closed shape's row in Layers.
+- **Hidden in the frame (3.210.0)**: a layer put in a frame (any way - the menu, Insert Into Frame, a drop on the row, ✨ Generate
+  into a shape) is hidden under the frame in Layers - the frame's row is folded (▸) and stays the active one. ▸ shows what
+  is inside; Edit Frame Contents opens it and ✓ Finish Editing Frame folds it again.
 - **The frame moves as one**: move, turn, scale or skew the frame (the Move tool, the property bar, the Transform docker,
   the path tools) - everything inside moves, turns and scales with it (live while dragging; one undo step).
   **Lock Contents to Frame** off = the frame moves alone.

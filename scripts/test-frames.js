@@ -71,5 +71,10 @@ check("the wiring: pcdoc draws a frame through PCFrames.content; the canvas pick
 check("...a group moved / transformed leaves what is in a frame to its frame (no double move); the result into a frame (pcgenfill); a drop onto a closed shape's row; a frame in a PSD = a group with its contents clipped",
   /underFrame\(S\.layers, x, G\.id\)/.test(IE) && /underFrame\(S\.layers, x, L\.id\)/.test(DK) && /how === "frame" && E\.frames\) return E\.frames\.placeResult/.test(GF)
   && /E\.frames\.isClosedShape\(Ly\)/.test(UI) && /if \(L\.frame && n\.kids\.length\)/.test(PSD) && /clipping: true/.test(PSD));
+// 3.210.0 (Tim: "when a layer is put in a frame hide the layer automatically"): placed = the frame folded in Layers (place, ✨ into a
+// shape, Finish Editing); Edit Frame Contents still opens it
+{ const FR = read("ext", "imageeditdock", "pcframes.js");
+  check("3.210.0: a layer put in a frame is hidden under it in Layers - place / placeResult / finish fold the frame (open = false), edit opens it",
+    (FR.match(/F\.open = false;/g) || []).length === 3 && /moveInto\(D, S\.layers, ids, F\.id\);\n\s+F\.open = false;/.test(FR) && /D\.insert\(S\.layers, L, F\.id, true\);\n\s+F\.open = false;/.test(FR) && /F\.open = true;\n\s+showBar\(\); E\.refresh\(\); E\.renderLayersPanel\(\);\n\s+say\(`editing/.test(FR)); }
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

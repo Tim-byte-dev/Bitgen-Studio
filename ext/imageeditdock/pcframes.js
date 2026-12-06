@@ -13,6 +13,9 @@
  *   PLACE        Layer ▸ Frame ▸ Place Inside Frame… - the picked layers (Ctrl-click in Layers) and / or the active
  *                one go into a closed shape (the one picked with them, or chosen in the dialog); or drag a layer onto
  *                a closed shape's row in Layers (the middle of the row). "Centre the contents" is an option.
+ *                3.210.0 (Tim: "when a layer is put in a frame hide the layer automatically"): placing (any way - the menu,
+ *                Insert Into Frame, a drop on the row, ✨ Generate into a shape) FOLDS the frame in Layers (L.open = false):
+ *                the layers inside are hidden under its row (▸ opens it); Edit Frame Contents opens it, Finish folds it.
  *   EDIT         Edit Frame Contents (double-click the frame with the Move tool): the contents show whole (what is
  *                outside the frame faint), each can be moved / transformed / painted like any layer; the bar on the
  *                canvas (✓ Finish Editing Frame) or the menu goes back to normal mode.
@@ -215,7 +218,7 @@
           }
         }
         S.layers = moveInto(D, S.layers, ids, F.id);
-        F.open = true;
+        F.open = false;   // 3.210.0 (Tim: "when a layer is put in a frame hide the layer automatically"): folded under the frame in Layers
         S.active = S.layers.indexOf(F);
         S.picks = [];
         say(`${ids.length} layer(s) inside ${F.name} - they move / turn / scale with it; Edit Frame Contents (double-click it with the Move tool) to work on them`);
@@ -269,7 +272,7 @@
     function finish(quiet) {
       const F = S.frameEdit != null ? byId(S.frameEdit) : null;
       S.frameEdit = null; live.editing = null;
-      if (F) { F.frame.geo = geoOf(F.shape); E.setActive(S.layers.indexOf(F)); }
+      if (F) { F.frame.geo = geoOf(F.shape); F.open = false; E.setActive(S.layers.indexOf(F)); }   // 3.210.0: folded again
       showBar(); E.refresh(); E.renderLayersPanel();
       if (!quiet) say(F ? `${F.name}: normal mode - the frame and its contents move as one` : "normal mode");
     }
@@ -417,8 +420,8 @@
       const before = E.snapStruct();
       makeFrame(F);
       S.layers = D.insert(S.layers, L, F.id, true);
-      F.open = true;
-      S.active = S.layers.indexOf(L);
+      F.open = false;   // 3.210.0: folded under the frame in Layers - the frame is the active row (the picture is hidden in it)
+      S.active = S.layers.indexOf(F);
       const e = { t: "struct", before, after: E.snapStruct(), label: "generate into shape" };
       seen.add(e); E.push(e);
       return L;
