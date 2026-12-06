@@ -3995,6 +3995,10 @@ the Shape tool (F10) and Convert to Curves (Ctrl+Q) work on all of it.
   (nib width and angle), **Pressure** (a pen's pressure; with a mouse, slower =
   wider), **Sprayer** (stars, dots, leaves, hearts, bubbles or confetti along
   the stroke - size, spacing). It stays live too.
+  **〰 Along a path** (3.212.0) on its bar lays the stroke along a path you already have instead of one you draw: the path picked
+  in Paths (drawn with the ✒ Pen in Path mode) or the active line / curve layer (F5 Bézier, the Pen in Shape mode …) - each part
+  of it one stroke, on a new layer; the path stays as it was. Preset, Brush, Calligraphic, Pressure and Sprayer all work, and the
+  bar changes the stroke afterwards.
 - **F8** (again = the next): **Parallel Dimension**, **Horizontal / Vertical
   Dimension** (click the two points, then where the dimension line goes -
   above / below = horizontal, beside = vertical), **Angular Dimension** (the

@@ -21,7 +21,7 @@
  *        when they move.
  *
  * The geometry is pure (Node: scripts/test-psdraw.js): rectPath, ellipsePath, polygonPath, starPath, cstarPath,
- * spiralPath, graphPath, COMMON + commonPath, genPath (+ frames), rect3 / ellipse3 frames, mediaOutline, sprayItems,
+ * spiralPath, graphPath, COMMON + commonPath, genPath (+ frames), rect3 / ellipse3 frames, mediaOutline, sprayItems, alongPts (3.212.0),
  * dimParallel, dimAngular, callout, anchorsOf, route.
  */
 (function (root) {
@@ -30,6 +30,22 @@
   const A = (x, y, ix, iy, ox, oy, sm) => Q.anchor(x, y, ix, iy, ox, oy, sm);
   const K = 0.5522847498;
   const r3 = (v) => Math.round(v * 1000) / 1000;
+  /** 3.212.0: a polyline as a stroke's points every `step` px (an even pressure 0.5 - as if drawn steadily) -> [[x, y, 0.5] …] */
+  function alongPts(poly, step) {
+    const P = (poly || []).filter((q) => q && isFinite(q[0]) && isFinite(q[1])), d = Math.max(0.5, +step || 2), out = [];
+    if (P.length < 2) return out;
+    out.push([r3(P[0][0]), r3(P[0][1]), 0.5]);
+    let carry = 0;
+    for (let i = 1; i < P.length; i++) {
+      const a = P[i - 1], b = P[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-9) continue;
+      let t = d - carry;
+      while (t <= L + 1e-9) { out.push([r3(a[0] + (b[0] - a[0]) * t / L), r3(a[1] + (b[1] - a[1]) * t / L), 0.5]); t += d; }
+      carry = L - (t - d);
+    }
+    const z = P[P.length - 1], l = out[out.length - 1];
+    if (Math.hypot(z[0] - l[0], z[1] - l[1]) > d * 0.25) out.push([r3(z[0]), r3(z[1]), 0.5]);
+    return out;
+  }
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const rot = (x, y, cx, cy, a) => { const c = Math.cos(a), s = Math.sin(a); return [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]; };
   /** a path made in an unturned box, turned by `a` about the box's centre */
@@ -351,7 +367,7 @@
     return { subs: [{ closed: false, op: "add", pts: out }] };
   }
 
-  const pure = { rectPath, arcPts, ellipsePath, polygonPath, starPath, cstarPath, spiralPath, graphPath, COMMON, commonPath, genPath, frameOfDrag, frame3, frameNow,
+  const pure = { alongPts, rectPath, arcPts, ellipsePath, polygonPath, starPath, cstarPath, spiralPath, graphPath, COMMON, commonPath, genPath, frameOfDrag, frame3, frameNow,
     resample, profile, mediaOutline, SPRAY, sprayItems, UNITS, fmtLen, dimParallel, dimAngular, callout, anchorsOf, nearestAnchor, route };
   if (typeof module !== "undefined" && module.exports) { module.exports = Object.assign({ install: null }, pure); return; }
 
@@ -508,6 +524,31 @@
       const L = active(); if (!L || !L.shape.media || L.shape.media.o[mk] === v) return;
       V.once("artistic media", () => { const m = Object.assign({}, L.shape.media, { o: Object.assign({}, L.shape.media.o, { [mk]: v }) }); L.shape.media = m; const p = mediaPath(m.pts, m.o); if (p && p.subs.length) { L.shape.path = p; Q.syncShape(L.shape); D.rasterize(L); } });
     }
+    /** 3.212.0 (Tim: "can i have a brush follow a path like artistic text in coreldraw"): the Artistic Media stroke (preset /
+     *  brush / calligraphic / pressure / sprayer - the bar's settings) laid ALONG a path you already have: the picked path
+     *  (Paths: the work path or a saved one) or the active line / curve layer. Each part of the path = one stroke (a new layer
+     *  each, the stroke's own points kept - the bar still changes it after); the path itself is left as it is. One undo step. */
+    function alongPath() {
+      const info = E.pen && E.pen.targetInfo ? E.pen.targetInfo() : null, A = E.layer();
+      let src = null, from = "";
+      if (info && info.path && info.path.subs && info.path.subs.length && (info.k === "work" || info.k === "saved")) { src = info.path; from = info.name; }
+      else if (A && A.type === "shape" && A.shape && A.shape.kind === "path" && !A.shape.media && A.shape.path && A.shape.path.subs.length) { src = A.shape.path; from = A.name; }
+      else if (info && info.path && info.path.subs && info.path.subs.length) { src = info.path; from = info.name; }
+      if (!src) return say("〰 Along a path: pick a path in Paths (or make a line / curve layer active) first - draw one with the Pen (P) or F5");
+      const strokes = (src.subs || []).map((sub) => alongPts(Q.flatten(sub, 0.25), 2)).filter((pts) => pts.length >= 3);
+      if (!strokes.length) return say("〰 Along a path: the path is too short");
+      const o = mediaOpts();
+      V.once("artistic media along a path", () => {
+        strokes.forEach((pts) => {
+          const p = mediaPath(pts, o); if (!p || !p.subs.length) return;
+          const L = newShape(p, (o.mode === "sprayer" ? "Sprayer " : "Artistic Media ") + (S.layers.filter((x) => x.shape && x.shape.media).length + 1) + " (along " + from + ")", { fill: S.fg, fillOn: true, strokeW: 0, strokeOn: false });
+          L.shape.media = { pts, o, along: from };
+          D.rasterize(L);
+        });
+      });
+      say(`〰 ${o.mode === "sprayer" ? "sprayed" : "a " + o.mode + " stroke"} along ${from}${strokes.length > 1 ? " (" + strokes.length + " parts)" : ""} - the bar changes it; the path is left as it was`);
+      E.renderOptions();
+    }
     T.cmedia = {
       id: "cmedia", name: "Artistic Media", cursor: "crosshair",
       options() {
@@ -518,7 +559,8 @@
           + (md === "calligraphic" ? `<label title="Nib angle (°)">∠ ${num("cdMA", m.angle, -180, 180, 1, "Nib angle", 50)}</label>` : "")
           + (md === "brush" && E.artBrush ? E.artBrush.bar(m) : "")
           + (md === "sprayer" ? `<select id="cdMI" title="What it sprays">${opts([["stars", "★ Stars"], ["dots", "● Dots"], ["leaves", "💧 Leaves"], ["hearts", "♥ Hearts"], ["bubbles", "◎ Bubbles"], ["confetti", "▬ Confetti"]], m.item)}</select><label title="Item size (px)">size ${num("cdMS", m.size, 2, 500, 1, "Item size", 50)}</label><label title="Spacing (px)">gap ${num("cdMG", m.spacing, 2, 1000, 1, "Spacing", 50)}</label>` : "")
-          + V.lineBar() + hint("draw a stroke - it becomes a filled shape (the Fill colour; the outline pen draws round it) · the bar changes the picked one too");
+          + `<button type="button" class="ghost" id="cdMAlong" title="The stroke laid along a path you already have - the picked path (Paths) or the active line / curve layer (a path drawn with the Pen, F5 Bézier …); each part of it one stroke">〰 Along a path</button>`   // 3.212.0
+          + V.lineBar() + hint("draw a stroke - it becomes a filled shape (the Fill colour; the outline pen draws round it) · the bar changes the picked one too · 〰 Along a path lays it on a path you have");
       },
       bindOptions(o) {
         V.bindLineBar(o);
@@ -526,6 +568,7 @@
           ["cdMI", "item", "mitem", (v) => v], ["cdMS", "size", "msize", (v) => Math.max(2, +v || 2)], ["cdMG", "spacing", "mspace", (v) => Math.max(2, +v || 2)]];
         for (const [id, mk, sk, f] of map) { const x = o.querySelector("#" + id); if (x) x.onchange = () => { chgMedia(mk, sk, f(x.value)); if (id === "cdMM") E.renderOptions(); }; }
         if (E.artBrush) E.artBrush.bind(o, (mk, sk, v) => chgMedia(mk, sk, v));   // 3.95.0
+        const al = o.querySelector("#cdMAlong"); if (al) al.onclick = () => alongPath();   // 3.212.0
       },
       down(e, fx, fy) { if (!S.w) return false; am = { pts: [[fx, fy, e.pointerType === "pen" ? (E.tablet ? E.tablet.pressure(e) : e.pressure) : 0.5]], t: performance.now() }; },   // 2.570.0: the 🖊 Pen tab's curve
       move(e, fx, fy) {
