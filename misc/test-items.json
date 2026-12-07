@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.235.0": [
+      {
+        "id": "canvas-face",
+        "text": "Sketcher: make a cylinder, 🖼 Canvas ▸ ＋ New ▸ On a solid's face, pick a clock picture, ✓ Place, click the cylinder's side; 📏 Calibrate it, ✂ Trace into the face sketch, ✓ Finish ▸ Use ⌧ Cut through - a clock-shaped hole through the curve",
+        "where": "📏 Sketcher ▸ 🖼 Canvas"
+      },
+      {
+        "id": "canvas-ai",
+        "text": "Sketcher: a canvas of a busy photo (an object on a cluttered background) - ✨ AI clean, 👁 Outline: the object's outline, not the clutter (needs the AI matte - Image editor ▸ Select ▸ Subject Settings… ⬇ Install)",
+        "where": "📏 Sketcher ▸ 🖼 Canvas"
+      },
+      {
+        "id": "canvas-rev",
+        "text": "Sketcher: ↻ Revolve a side picture with Angle 180, then again with ⊕ Cut ticked and a top-view picture shown - the turned body is trimmed by it; the 🗂 Outline lists the canvases (👁 / 🔒 / 🗑)",
+        "where": "📏 Sketcher ▸ 🖼 Canvas ▸ Way ↻"
+      }
+    ],
     "3.234.0": [
       {
         "id": "blend-outline",

@@ -152,7 +152,9 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
   the picture's turn followed; a hole on the axis left out, > 2 crossings refused) and turned 360° - its frame's own Y = the axis
   (exact on a turned canvas); 👁 Outline previews the traced shapes / the kept half before building. Stability / UX: the outlines
   traced once per picture + threshold + place (the preview and the build share them); "round the ax edge" now "round its axis".
-- C3. ❌ ✨ AI help for busy photos.
+- C3. ✅ (3.235.0) ✨ AI clean per canvas (the AI matte - /api/subject/matte - before tracing; plain when not installed). Also 3.235.0:
+  ↻ an Angle + ⊕ cut by the other views, the canvases in the 🗂 Outline, and 🖼 a picture on a solid's FACE (any face - the plane
+  touching it where clicked) traced onto the surface (ppsurf) for ⌧ cut through / ⬇ pocket / ▣ deboss / ⧈ emboss / ⬆ boss.
 
 **Round I-A++++++ - Tim's ▣ cover + slot for 3D printing** (asked on 7 Dec 2026; claude/PROPOSAL-COVER.md)
 - ✅ (3.221.0) ▣ Cover + slot: a cutter solid drawn over another = ONE step - the cover (a copy of the body ⊕ intersected with the

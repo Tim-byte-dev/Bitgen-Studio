@@ -26,6 +26,8 @@
  *   group (faces' hid / M.g hidden - ppgeo.js; not drawn, picked or exported), on every heading and folder (everything under it
  *   hidden, or all shown again - one undo step), and a DAZ characters heading (each character in the scene with its pieces -
  *   H3DazTools.setHidden / pieceShow; a click picks it).
+ * 3.235.0: a 🖼 CANVASES heading (ppcanvas.js - the Sketcher's reference pictures, like Fusion's Canvases folder): 👁 / 🔒 / 🗑 on
+ *   each, a click picks it in the canvas box, double-click renames it.
  * Pure (Node: scripts/test-outline639.js, test-cons667.js, test-3800.js): tree(A, M, daz), shapeHidden, canEye, leaves,
  *   leafHidden, setLeaf, setAll, toggleKey(A, key), newGroup(A, name), setGroup(A,
  * roomId, groupId), removeGroup(A, id), renameGroup(A, id, name), rename(A, M, node, name). */
@@ -70,6 +72,8 @@
     // 2.667.0: the shapes the drawing tools made, and the construction
     const CS = root.PPCons;
     if (CS && M) sec("sec:shapes", "Shapes", "⬛", CS.shapes(M).map((sh) => ({ key: sh.key, label: CS.shapeName(M, sh), icon: { group: "▣", solid: "⬛", shape: "▭", lines: "╱" }[sh.kind], shape: sh, hidden: shapeHidden(M, sh) })));
+    // 3.235.0: the reference pictures (ppcanvas.js M.canvases)
+    if (M && Array.isArray(M.canvases)) sec("sec:canvas", "Canvases", "🖼", M.canvases.map((c) => ({ key: "canvas:" + c.id, label: c.name + (c.face ? " · on a face" : ""), icon: "🖼", canvas: c.id, hidden: !!c.hidden, lock: !!c.lock })));
     // 3.8.0: the DAZ characters in the scene (ppdazscene.js) - each with what it is made of (figure, hair, clothes …)
     sec("sec:daz", "DAZ characters", "🧍", (Array.isArray(daz) ? daz : []).map((c) => ({ key: "daz:" + c.id, label: c.name, icon: "🧍", daz: c.id, hidden: !!c.hidden, on: !!c.sel,
       children: (c.pieces || []).map((q) => ({ key: "dazp:" + c.id + ":" + q.name, label: q.name, icon: DAZ_ICON[q.kind] || "📦", dazPiece: { id: c.id, name: q.name }, hidden: !q.shown })) })));
@@ -90,7 +94,7 @@
     return xs.length > 0 && xs.every((x) => x.hid);
   }
   /** 3.8.0: rows that have an 👁 of their own */
-  const canEye = (n) => !!(n && (n.hide || n.group != null || n.cons || n.shape || n.daz || n.dazPiece));
+  const canEye = (n) => !!(n && (n.hide || n.group != null || n.cons || n.shape || n.daz || n.dazPiece || n.canvas != null));
   /** 3.8.0: what a heading's / folder's 👁 hides and shows - every row under it with an eye (through folders) */
   const leaves = (n) => (n.children || []).flatMap((k) => (canEye(k) ? [k] : k.children ? leaves(k) : []));
   /** 3.8.0: a row hidden on its own (not with what it is in) */
@@ -106,6 +110,7 @@
     on = !!on; if (leafHidden(A, M, n) === on) return false;
     if (n.hide || n.group != null) { toggleKey(A, n.group != null ? "group:" + n.group : n.hide); return true; }
     if (n.cons) { const C = A.cons || { planes: [], lines: [] }, x = (n.cons.kind === "plane" ? C.planes : C.lines).find((q) => q.id === n.cons.id); if (!x) return false; x.hidden = on; return true; }
+    if (n.canvas != null && M) { const c = (M.canvases || []).find((q) => q.id === n.canvas); if (!c) return false; c.hidden = on; return true; }   // 3.235.0
     if (n.shape && M) {
       if (n.shape.kind === "group") { const g = (M.g || []).find((x) => x.id === n.shape.grp); if (!g) return false; if (on) g.hidden = true; else delete g.hidden; return true; }
       const flag = (x) => { if (on) x.hid = true; else delete x.hid; }, fs = new Set(n.shape.f), es = new Set(n.shape.e);
@@ -147,6 +152,7 @@
     const t = String(name == null ? "" : name).replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, 60); if (!t || !n || n.section || n.folder || n.active) return false;
     if (n.daz || n.dazPiece) return false;                                   // 3.8.0: the DAZ Explorer names its characters
     if (n.group != null) return !!renameGroup(A, n.group, t);
+    if (n.canvas != null) { const c = M && (M.canvases || []).find((q) => q.id === n.canvas); if (!c) return false; c.name = t; return true; }   // 3.235.0
     if (n.shape) return root.PPCons ? root.PPCons.renameShape(M, n.shape, t) : false;
     if (n.cons) { const C = A.cons || { planes: [], lines: [] }, x = (n.cons.kind === "plane" ? C.planes : C.lines).find((q) => q.id === n.cons.id); if (!x) return false; x.name = t; return true; }
     const m = /^(room|cam):(\d+)$/.exec(n.key);
@@ -231,7 +237,8 @@
         : n.cons ? (n.cons.kind === "plane" ? '<button data-act="look" title="Look straight at it">⊥</button>' : "") + '<button data-act="delcons" title="Delete it">🗑</button>'
         : n.section === "groups" ? '<button data-act="newgroup" title="A new room group">＋</button>'
         : n.group != null ? '<button data-act="rename" title="Rename the group">✎</button><button data-act="delgroup" title="Delete the group (its rooms stay)">✕</button>'
-        : n.room != null ? '<button data-act="group" title="Put this room in a group (or out of one)">⊞</button>' : "";
+        : n.room != null ? '<button data-act="group" title="Put this room in a group (or out of one)">⊞</button>'
+        : n.canvas != null ? `<button data-act="cvlock" title="${n.lock ? "Unlock it" : "Lock it (no change)"}">${n.lock ? "🔒" : "🔓"}</button><button data-act="cvdel" title="Delete the canvas">🗑</button>` : "";
       const eye = box ? (L.length ? `<button class="oeye${allHid || parentHidden ? " off" : ""}" data-act="eyeall" title="${allHid ? "Show all of them" : "Hide all of them"}">${allHid || parentHidden ? "🚫" : "👁"}</button>` : "")
         : canEye(n) ? `<button class="oeye${hiddenNow ? " off" : ""}" data-act="eye" title="${own ? "Show it" : hiddenNow ? "Hidden with what it is in - click to hide it on its own too" : "Hide it"}">${hiddenNow ? "🚫" : "👁"}</button>` : "";
       const isOn = (n.daz && n.on) || (sel && n.sel && sameSel(sel, n.sel)) || (n.shape && shapeOn(n.shape)) || (n.cons && (n.on || (n.cons.kind === "line" && root.PPCons && root.PPCons.selLine() === n.cons.id))) || n.active;
@@ -268,6 +275,14 @@
     if (act === "fold" || (!act && (n.section || n.folder))) { const kids = (n.children || []).length; if (kids || n.section) { const cur = open[n.key] != null ? open[n.key] : true; open[n.key] = !cur; paint(); } return; }
     if (act === "eyeall") { eyeAll(n); return; }
     if (n.daz || n.dazPiece) { dazRow(n, act); return; }
+    if (n.canvas != null) {                                              // 3.235.0: the reference pictures (ppcanvas.js)
+      const CV = root.PPCanvas; if (!CV) return;
+      if (act === "eye") CV.set(n.canvas, { hidden: !n.hidden }, "canvas shown", true);
+      else if (act === "cvlock") CV.set(n.canvas, { lock: !n.lock }, "canvas lock", true);
+      else if (act === "cvdel") CV.remove(n.canvas);
+      else CV.pickCanvas(n.canvas);
+      paint(); return;
+    }
     if (act === "eye" && n.shape) { edit("shown / hidden", (A) => setLeaf(A, H().state.M, n, !leafHidden(A, H().state.M, n))); return; }
     if (act === "eye" && n.cons) { edit("shown / hidden", (A) => { const C = A.cons || { planes: [], lines: [] }, x = (n.cons.kind === "plane" ? C.planes : C.lines).find((q) => q.id === n.cons.id); if (x) x.hidden = !x.hidden; }); if (root.PPCons) root.PPCons.paint(); return; }
     if (act === "eye") { edit(n.group != null ? "group shown / hidden" : "shown / hidden", (A) => toggleKey(A, n.group != null ? "group:" + n.group : n.hide)); return; }

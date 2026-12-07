@@ -23,7 +23,18 @@
  *   the picture as shown), its right (top) half turned a whole turn round it = a vase / bottle from ONE side picture; a hole the axis
  *   crosses is left out. 👁 Outline draws the traced outlines on the canvases (orange, holes blue; ↻ the kept half + the axis dashed)
  *   with their corner counts - set the Threshold before building. The outlines are traced once per picture / threshold / place.
- * Pure (Node: scripts/test-pp321800.js, test-pp321900.js, test-pp322000.js): PLANES, planeOf, clean, frameOf, toPlane, calibrate, quad,
+ * 3.235.0 (Tim: "lets complete that plan, and could we add references to a face. for example if i need a cutout for a clock, could
+ *   i add the picture of the clock to the face i want it to sit on when the shape is irregular?") - the plan's leftovers + FACES:
+ *   - 🖼 ON A SOLID'S FACE: ＋ New ▸ Plane "On a solid's face (click it)" (or ✏ Draw on it ▸ 🖼 Picture… in the surface bar): the
+ *     picture lies on the plane TOUCHING the face where you click (c.face) - drawn over the solid; 📏 Calibrate / move / turn it as
+ *     any canvas, then ✂ Trace into the sketch (the surface bar / the box): its outline is laid ON the face (Project / Wrap -
+ *     ppsurf.js) and ✓ Finish offers ⌧ Cut through / ⬇ Pocket / ▣ Deboss / ⧈ Emboss / ⬆ Boss - the clock's cut-out on any shape.
+ *   - ✨ AI clean (per canvas): the picture's background taken away by the AI matte (Select ▸ Subject's - /api/subject/matte)
+ *     before tracing - busy photos trace. (c.ai; the cleaned pixels kept per picture.)
+ *   - ↻ Revolve: an Angle (360 = a whole turn) and ⊕ "Cut by the other views" (the other shown canvases extruded through and
+ *     intersected with the turned body - a top view trims it).
+ *   - the canvases are listed in the 🗂 Outline (ppoutline.js): 👁 / 🔒 / 🗑, a click picks it in the box, double-click renames.
+ * Pure (Node: scripts/test-pp321800.js, test-pp321900.js, test-pp322000.js, test-pp323500.js): PLANES, planeOf, clean, frameOf, toPlane, calibrate, quad,
  * maskOf, largest, traceLoops, rdp, outlineOf, planeToWorld, profileFor, halfOf, revolveFeat, traceKey.
  */
 (function (root) {
@@ -55,7 +66,8 @@
     const pl = c.plane, o = P3(pl.o), u = P3(pl.u), w = P3(pl.w), n = P3(pl.n); if (!o || !u || !w || !n) return null;
     const W = num(c.w, 1), H = num(c.h, 1); if (!(W > 0) || !(H > 0)) return null;
     return { id: +c.id || 0, name: String(c.name || "Canvas").slice(0, 60), src: c.src.slice(0, 400), plane: { o, u, w, n }, w: W, h: H, cx: num(c.cx, 0), cy: num(c.cy, 0), rot: num(c.rot, 0),
-      flipH: !!c.flipH, flipV: !!c.flipV, off: num(c.off, 0), op: Math.max(0.05, Math.min(1, num(c.op, 0.6))), hidden: !!c.hidden, lock: !!c.lock, thr: Math.max(1, Math.min(255, num(c.thr, 60))) };
+      flipH: !!c.flipH, flipV: !!c.flipV, off: num(c.off, 0), op: Math.max(0.05, Math.min(1, num(c.op, 0.6))), hidden: !!c.hidden, lock: !!c.lock, thr: Math.max(1, Math.min(255, num(c.thr, 60))),
+      ...(c.ai ? { ai: true } : {}), ...(c.face && typeof c.face === "object" ? { face: { sid: +c.face.sid || 0, label: String(c.face.label || "").slice(0, 120) } } : {}) };   // 3.235.0
   }
   /** the canvas's own axes in the world: its middle, X (along its width, turned), Y, n - flips are the quad's, not the axes' */
   function frameOf(c) {
@@ -201,21 +213,33 @@
     return { outer: Q.map(back), holes, axis: { o: ao, d: [r9(ad[0]), r9(ad[1])] }, dropped, crossings: tr };
   }
   /** the ↻ revolve of a half profile: a whole turn round its axis (the sketch's shapeAxes.ax) */
-  const revolveFeat = (k) => ({ type: "revolve", sketch: k, profiles: "all", angle: "360", axis: "ax", z: "0", mode: "new" });
+  const revolveFeat = (k, deg) => ({ type: "revolve", sketch: k, profiles: "all", angle: String(Math.max(1, Math.min(360, Math.abs(+deg) || 360))), axis: "ax", z: "0", mode: "new" });   // 3.235.0: + the angle
   /** what the 👁 preview / the build traces again only when it changed: the picture, its threshold, size, place, turn, flips */
-  const traceKey = (c) => [c.src, c.thr, c.w, c.h, c.cx, c.cy, c.rot, c.flipH ? 1 : 0, c.flipV ? 1 : 0].join("|");
+  const traceKey = (c) => [c.src, c.thr, c.w, c.h, c.cx, c.cy, c.rot, c.flipH ? 1 : 0, c.flipV ? 1 : 0].join("|") + (c.ai ? "|ai" : "");   // 3.235.0: + ✨ AI clean
   /** the extrude of a canvas's profile: one canvas = D (mm) out along its normal; several = D through (both ways) */
   const extrudeFeat = (k, D, one) => ({ type: "extrude", sketch: k, profiles: "all", dist: String(Math.round(D * 1e6) / 1e6), dir: one ? "one" : "sym", dist2: "0", z: "0", mode: "new" });
   /** a point on the canvas's plane (m) -> the world */
   const planeToWorld = (c, q) => add(add(add(c.plane.o, mul(c.plane.u, q[0])), mul(c.plane.w, q[1])), mul(c.plane.n, c.off || 0));
-  const pure = { PX, PLANES, AXES, planeOf, clean, frameOf, toPlane, calibrate, quad, maskOf, largest, traceLoops, rdp, outlineOf, planeToWorld, profileFor, extrudeFeat, halfOf, revolveFeat, traceKey };
+  /** 3.235.0: an outline on a canvas (its plane, m) -> profiles in a surface sketch's plane W {o, X, Y} (mm) - straight down W's
+   *  normal, so any canvas lying (about) parallel to it works; loops = S.loopSegs (ppsolid) */
+  function surfProfiles(c, o, W, loopSegs) {
+    const to = (q) => { const d = sub(planeToWorld(c, q), W.o); return [Math.round(dot(d, W.X) * 1e9) / 1e6, Math.round(dot(d, W.Y) * 1e9) / 1e6]; };
+    const ar = (P) => { let a = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; }); return Math.abs(a / 2); };
+    const outer = o.outer.map(to), holes = (o.holes || []).map((h) => h.map(to)).filter((h) => h.length >= 3);
+    return [{ outer: loopSegs(outer), holes: holes.map((h) => loopSegs(h)), area: ar(outer) - holes.reduce((a, h) => a + ar(h), 0) }];
+  }
+  /** 3.235.0: a canvas plane from a surface sketch's frame W (the plane touching the face) */
+  const facePlane = (W) => ({ o: W.o.slice(), u: W.X.slice(), w: W.Y.slice(), n: W.n.slice() });
+  /** 3.235.0 ✨ the AI matte's mask (grey, white = the subject; W x H RGBA) made the picture's alpha -> a see-through picture's RGBA */
+  function withMask(rgba, mask) { const out = new Uint8ClampedArray(rgba.length); for (let i = 0; i < rgba.length; i += 4) { out[i] = rgba[i]; out[i + 1] = rgba[i + 1]; out[i + 2] = rgba[i + 2]; out[i + 3] = Math.round((mask[i] + mask[i + 1] + mask[i + 2]) / 3 * (rgba[i + 3] / 255)); } return out; }
+  const pure = { PX, PLANES, AXES, planeOf, clean, frameOf, toPlane, calibrate, quad, maskOf, largest, traceLoops, rdp, outlineOf, planeToWorld, profileFor, extrudeFeat, halfOf, revolveFeat, traceKey, surfProfiles, facePlane, withMask };
   const doc = root.document;
   if (isNode || !doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; root.PPCanvas = pure; return; }
 
   /* ================================ the browser ================================ */
   const P = () => root.H3PushPull, ST = () => (P() ? P().state : null), G = () => root.PPGeo;
   const say = (t) => { if (P() && P().msg) P().msg(t); };
-  const U = { box: null, cur: null, cal: null, grp: null, tex: new Map(), pick: null, pendPick: null, tr: new Map(), done: new Map(), px: new Map(), prev: false, way: "ext", axis: "mid" };   // 3.220.0: + the traced outlines, the 👁 preview, the Way / Axis
+  const U = { box: null, cur: null, cal: null, grp: null, tex: new Map(), pick: null, pendPick: null, tr: new Map(), done: new Map(), px: new Map(), prev: false, way: "ext", axis: "mid", angle: 360, cutBy: false, facePend: null, mx: new Map() };   // 3.235.0: + the turn's angle, ⊕ cut by the other views, a picture waiting for its face, the AI-cleaned pixels   // 3.220.0: + the traced outlines, the 👁 preview, the Way / Axis
   const el = (tag, cls, txt) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
   const list = (M) => (M && Array.isArray(M.canvases) ? M.canvases : []);
   const curOf = (M) => list(M).find((c) => c.id === U.cur) || null;
@@ -231,7 +255,7 @@
   function change(label, fn) {
     const st = ST(); if (!st || !st.M) return false;
     const before = P().snapshot(); const r = fn(st.M); if (r === false) return false;
-    P().commit(label, before); st.dirty = true; draw(); paint(); return true;
+    P().commit(label, before); st.dirty = true; draw(); paint(); if (root.PPOutline && root.PPOutline.paint) try { root.PPOutline.paint(); } catch (e) { /* fine */ } return true;
   }
   /* ---------------- the view: a picture on a quad per canvas (the "pp-canvas" group, drawn again after each rebuild) */
   function texOf(T, src) {
@@ -251,8 +275,8 @@
       geo.setAttribute("position", new T.Float32BufferAttribute([].concat(...q.P), 3));
       geo.setAttribute("uv", new T.Float32BufferAttribute([].concat(...q.uv), 2));
       geo.setIndex([0, 1, 2, 0, 2, 3]);
-      const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map: texOf(T, c.src), transparent: true, opacity: c.op, side: T.DoubleSide, depthWrite: false, toneMapped: false }));
-      m.renderOrder = -1; m.userData.canvas = c.id; m.raycast = () => {};                     // never picked: the tools draw over it
+      const m = new T.Mesh(geo, new T.MeshBasicMaterial({ map: texOf(T, c.src), transparent: true, opacity: c.op, side: T.DoubleSide, depthWrite: false, depthTest: !c.face, toneMapped: false }));   // 3.235.0: on a face = drawn over the solid
+      m.renderOrder = c.face ? 3 : -1; m.userData.canvas = c.id; m.raycast = () => {};                     // never picked: the tools draw over it
       g.add(m);
       if (c.id === U.cur && U.box) {                                    // the picked one: its outline
         const ol = new T.BufferGeometry(); ol.setAttribute("position", new T.Float32BufferAttribute([].concat(...q.P, q.P[0]), 3));
@@ -303,8 +327,12 @@
     btn("⇵ Flip V", "Mirror it top - bottom", () => set(c.id, { flipV: !c.flipV }, "canvas flip"), c.lock);
     btn(c.hidden ? "👁 Show" : "👁 Hide", "Show / hide it", () => set(c.id, { hidden: !c.hidden }, "canvas shown", true));
     btn(c.lock ? "🔓 Unlock" : "🔒 Lock", "A locked canvas cannot be changed", () => set(c.id, { lock: !c.lock }, "canvas lock", true));
-    btn("🗑", "Delete the canvas", () => { change("canvas delete", (M) => { M.canvases = list(M).filter((q) => q.id !== c.id); if (!M.canvases.length) delete M.canvases; }); U.cur = null; open(); });
+    btn("🗑", "Delete the canvas", () => remove(c.id));
+    btn(c.ai ? "✨ AI clean: on" : "✨ AI clean", "Take the picture's background away with the AI matte before tracing (busy photos) - Select ▸ Subject's model", () => set(c.id, { ai: !c.ai }, "canvas AI clean", true)).dataset.act = "ai";
     b.appendChild(acts);
+    const SF = root.PPSurf && root.PPSurf.state;                         // 3.235.0: drawing on a solid's surface - the outline goes into that sketch
+    if (SF && SF.on) { const fr = el("div", "row"), tb = el("button", "", "✂ Trace into the face sketch"); tb.type = "button"; tb.dataset.act = "facetrace"; tb.title = "This canvas's outline laid on the surface you are drawing on (Project / Wrap) - then ✓ Finish: ⌧ Cut through, ⬇ Pocket, ▣ Deboss …"; tb.onclick = () => traceIntoSurf(c); fr.appendChild(tb); b.appendChild(fr); }
+    if (c.face) b.appendChild(el("div", "pvinfo", "On a face" + (c.face.label ? " (" + c.face.label + ")" : "") + " - 📏 Calibrate it, then ✂ Trace into the face sketch (✏ Draw on it's bar has it too)."));
     // 3.219.0 (C2): 🧊 a model from the canvases shown - each picture's outline extruded through, the others INTERSECTED
     const mh = el("div", "h"); mh.appendChild(el("span", "", "🧊 A model from canvases")); b.appendChild(mh);
     const th = el("input"); th.type = "text"; th.dataset.k = "thr"; th.value = String(c.thr); th.onchange = () => { const v = parseFloat(th.value); if (v >= 1 && v <= 255) set(c.id, { thr: v }, "canvas threshold", true); else th.value = String(c.thr); };
@@ -319,6 +347,10 @@
       Object.keys(AXES).forEach((k) => { const o = el("option", "", AXES[k]); o.value = k; if ((U.axis || "mid") === k) o.selected = true; ax.appendChild(o); });
       ax.onchange = () => { U.axis = ax.value; paint(); draw(); };
       row("Axis", ax, "the line it turns round - follows the picture as shown (its turn); the shape's half on the right (or the top) of it is kept");
+      const an = el("input"); an.type = "text"; an.dataset.k = "angle"; an.value = String(U.angle || 360); an.onchange = () => { const v = parseFloat(an.value); if (v > 0 && v <= 360) U.angle = v; an.value = String(U.angle); };
+      row("Angle (°)", an, "how far it turns - 360 = a whole turn (3.235.0)");
+      const cb = el("input"); cb.type = "checkbox"; cb.dataset.k = "cutby"; cb.checked = !!U.cutBy; cb.onchange = () => { U.cutBy = cb.checked; };
+      row("⊕ Cut", cb, "cut the turned body by the OTHER shown canvases (each extruded through and intersected) - a top view trims it (3.235.0)");
     } else {
       const dp = el("input"); dp.type = "text"; dp.dataset.k = "depth"; if (U.depth == null) U.depth = Math.max(c.w, c.h) * 0.2; dp.value = G().fmtLen(U.depth);
       dp.onchange = () => { const v = G().parseVcb(String(dp.value).replace(/\s+/g, "")); if (v && v.vals[0] > 0) U.depth = v.vals[0]; dp.value = G().fmtLen(U.depth); };
@@ -343,6 +375,7 @@
     const r = el("label"), s = el("select"); r.appendChild(el("span", "", "Plane")); r.appendChild(s); s.dataset.k = "plane";
     Object.keys(PLANES).forEach((k) => { const o = el("option", "", PLANES[k].name); o.value = k; s.appendChild(o); });
     const sp = root.PPSketchPlane && root.PPSketchPlane.get ? root.PPSketchPlane.get() : null; if (sp) { const o = el("option", "", "The sketch plane"); o.value = "sketch"; s.appendChild(o); }
+    if (((st.M && st.M.solids) || []).length) { const o = el("option", "", "On a solid's face (click it)"); o.value = "face"; s.appendChild(o); }   // 3.235.0
     s.value = U.pick.plane; s.onchange = () => { U.pick.plane = s.value; };
     f.appendChild(r);
     const host = el("div"); f.appendChild(host); b.appendChild(f);
@@ -368,16 +401,50 @@
       let id = null;
       change("canvas add", (M) => {
         const sp = kind === "sketch" && root.PPSketchPlane && root.PPSketchPlane.get ? root.PPSketchPlane.get() : null;
-        const plane = sp ? planeOf(null, sp.n, sp.p || sp.o) : planeOf(PLANES[kind] ? kind : "top");
+        const plane = o.plane ? o.plane : sp ? planeOf(null, sp.n, sp.p || sp.o) : planeOf(PLANES[kind] ? kind : "top");
         id = M.n++; const n = list(M).length + 1;
-        (M.canvases = M.canvases || []).push(clean({ id, name: o.name || "Canvas " + n, src, plane, w: (o.w || pw / PX), h: (o.w ? o.w * ph / pw : ph / PX), cx: 0, cy: kind === "front" || kind === "right" ? (o.w ? o.w * ph / pw : ph / PX) / 2 : 0, op: 0.6 }));
+        (M.canvases = M.canvases || []).push(clean({ id, name: o.name || "Canvas " + n, src, plane, w: (o.w || pw / PX), h: (o.w ? o.w * ph / pw : ph / PX), cx: 0, cy: kind === "front" || kind === "right" ? (o.w ? o.w * ph / pw : ph / PX) / 2 : 0, op: kind === "face" ? 0.85 : 0.6, face: o.face, off: kind === "face" ? 0.0002 : 0 }));
       });
       U.cur = id; U.pick = null; U.pendPick = null; if (U.box) paint();
-      say("🖼 a canvas on the " + (PLANES[kind] ? PLANES[kind].name : "sketch plane") + " - 📏 Calibrate it: two points on it + their real distance");
+      if (kind !== "face") say("🖼 a canvas on the " + (PLANES[kind] ? PLANES[kind].name : "sketch plane") + " - 📏 Calibrate it: two points on it + their real distance");
       return id;
     });
   }
-  function place(p, kind) { return srcOf(p).then((src) => addCanvas(src, kind)).catch((e) => say("🖼 " + (e.message || e))); }
+  function place(p, kind) {
+    if (kind === "face") return startFace(p);                          // 3.235.0: click the face first
+    return srcOf(p).then((src) => addCanvas(src, kind)).catch((e) => say("🖼 " + (e.message || e)));
+  }
+  /* ---------------- 3.235.0: 🖼 a picture on a solid's face */
+  function startFace(p) {
+    const st = ST(), L = (st && st.M && st.M.solids) || [], SO = root.PPSolid, so = L.find((x) => SO && SO.state && x.id === SO.state.sid) || L[L.length - 1];
+    if (!so || !root.PPBrep) { say("🖼 no solid to put it on"); return Promise.resolve(null); }
+    U.facePend = p; U.pick = null; paint();
+    root.PPBrep.start(so.id, "face", "draw"); say("🖼 click the face of " + so.name + " where the picture should sit");
+    return Promise.resolve(null);
+  }
+  /** ppsurf.js tells: drawing on a surface began - a picture waiting for its face is put there */
+  function onSurfStart(SS) { const p = U.facePend; if (!p) return; U.facePend = null; placeOnFace(p, SS); }
+  /** the picture on the plane touching the face (the surface sketch's frame) -> Promise<canvas id> */
+  function placeOnFace(p, SS) {
+    const W = SS && SS.W; if (!W) return Promise.resolve(null);
+    return srcOf(p).then((src) => addCanvas(src, "face", { plane: facePlane(W), face: { sid: SS.sid, label: SS.label || "" }, w: Math.max(0.01, (SS.span || 0.25) * 0.4), name: "On " + String(SS.label || "a face").replace(/^the surface of /, "") }))
+      .then((id) => { if (id != null) { if (!isOpen()) open(); if (root.PPSurf && root.PPSurf.bar) root.PPSurf.bar(); say("🖼 the picture lies on the face - 📏 Calibrate it (two points + their real size), move it, then ✂ Trace into the face sketch"); } return id; })
+      .catch((e) => say("🖼 " + (e.message || e)));
+  }
+  /** its outline laid on the surface being drawn on (ppsurf SS.texts - shown at once, used by ✓ Finish) */
+  function traceIntoSurf(c) {
+    const SF = root.PPSurf, SS = SF && SF.state, S = root.PPSolid; if (!SS || !SS.on || !S) { say("✂ start ✏ Draw on it on the solid first (or ＋ New ▸ On a solid's face)"); return Promise.resolve(false); }
+    say("✂ tracing " + c.name + "…");
+    return traced(c).then((o) => {
+      if (!o || o.outer.length < 3) { say("✂ no outline found on " + c.name + " - change the Threshold, or ✨ AI clean"); return false; }
+      SS.texts.push({ text: c.name, pic: c.id, profiles: surfProfiles(c, o, SS.W, S.loopSegs) }); SS.tform = false;
+      if (SF.overlay) SF.overlay(); if (SF.bar) SF.bar();
+      say("✂ " + c.name + "'s outline is laid on the face (orange) - ✓ Finish, then Use ⌧ Cut through / ⬇ Pocket / ▣ Deboss (a clock's cut-out)");
+      return true;
+    });
+  }
+  function remove(id) { change("canvas delete", (M) => { M.canvases = list(M).filter((q) => q.id !== id); if (!M.canvases.length) delete M.canvases; }); if (U.cur === id) U.cur = null; if (isOpen()) open(); }
+  function pickCanvas(id) { U.cur = id; U.pick = null; if (!isOpen()) open(); else { paint(); draw(); } }
   /* ---------------- 📏 Calibrate: two clicks on the canvas's plane, then the Measurements box */
   function startCal(id) { U.cal = { id, p: [] }; paint(); say("📏 click the first point on the picture (Esc cancels)"); }
   function stopCal(quiet) { if (!U.cal) return; U.cal = null; if (!quiet) say("📏 calibrate cancelled"); paint(); }
@@ -400,7 +467,7 @@
   function traced(c) {
     const k = traceKey(c); if (U.tr.has(k)) return U.tr.get(k);
     if (U.tr.size > 40) { U.tr.clear(); U.done.clear(); }
-    const pr = pixelsOf(c.src).then((px) => outlineOf(c, px.rgba, px.W, px.H, c.thr, 1)).catch(() => null);
+    const pr = (c.ai ? cleanPixels(c.src) : pixelsOf(c.src)).then((px) => outlineOf(c, px.rgba, px.W, px.H, c.thr, 1)).catch(() => null);
     U.tr.set(k, pr); pr.then((o) => { U.done.set(k, o); });
     return pr;
   }
@@ -446,6 +513,20 @@
     if (U.px.size > 12) U.px.clear();
     const pr = pixelsLoad(src); U.px.set(src, pr); pr.catch(() => U.px.delete(src)); return pr;
   }
+  /** 3.235.0 ✨ the picture with its background taken away by the AI matte (POST /api/subject/matte - lib/subjectMatte.js) -> {rgba, W, H};
+   *  not installed / failed = the plain picture (and why, in words) */
+  function cleanPixels(src) {
+    if (U.mx.has(src)) return U.mx.get(src);
+    const pr = pixelsOf(src).then((px) => {
+      const cv = doc.createElement("canvas"); cv.width = px.W; cv.height = px.H; const g = cv.getContext("2d"); g.putImageData(new ImageData(new Uint8ClampedArray(px.rgba), px.W, px.H), 0, 0);
+      return new Promise((ok) => cv.toBlob(ok, "image/png")).then((blob) => root.fetch("/api/subject/matte" + (root.H3MatteFake ? "?fake=1" : ""), { method: "POST", body: blob }))
+        .then((r) => (r.ok ? r.blob() : r.json().then((j) => { throw new Error((j && j.error) || "the AI matte failed"); })))
+        .then((mb) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(new Error("the AI matte's mask did not load")); im.src = URL.createObjectURL(mb); }))
+        .then((im) => { const c2 = doc.createElement("canvas"); c2.width = px.W; c2.height = px.H; const g2 = c2.getContext("2d"); g2.drawImage(im, 0, 0, px.W, px.H); return { rgba: withMask(px.rgba, g2.getImageData(0, 0, px.W, px.H).data), W: px.W, H: px.H }; })
+        .catch((e) => { say("✨ " + (e.message || e) + " - traced without it (Image editor ▸ Select ▸ Subject Settings… ⬇ Install puts the AI matte in)"); U.mx.delete(src); return px; });
+    });
+    U.mx.set(src, pr); return pr;
+  }
   function pixelsLoad(src) {
     return new Promise((ok, no) => {
       const im = new Image(); im.crossOrigin = "anonymous";
@@ -469,18 +550,22 @@
       const P0 = prof(ok[0]);
       return S.create({ name: "From canvases", sk: { c0: P0.sk }, fr: P0.fr, feat: feat("c0") }).then((sid) => {
         if (sid == null) return null;
-        let chain = Promise.resolve(true);
-        ok.slice(1).forEach((r, i) => {
-          chain = chain.then((good) => {
-            if (!good) return false;
-            const so = S.solidOf(ST().M, sid); if (!so) return false;
-            const p = prof(r), k = "c" + (i + 1);
-            return S.addFeat(sid, { type: "combine", mode: "intersect", name: "Canvas " + r.c.name, tool: { params: [], features: [B.normFeature(Object.assign({ id: "fc" + Date.now().toString(36) + i }, feat(k), { name: "Extrude " + r.c.name }))], snap: { [k]: p.sk } }, steps: S.stepsOf(p.fr, so.fr) });
-          });
-        });
-        return chain.then((good) => { say(good ? "🧊 a solid from " + ok.length + " canvas" + (ok.length > 1 ? "es (each one's outline cuts the others - the three-view way)" : " - extruded " + G().fmtLen(D / 1000)) + " · its steps are in the timeline" : "🧊 " + (S.state.err || "the canvases' outlines did not meet")); if (good) { U.prev = false; draw(); paint(); } return sid; });
+        return cutWith(sid, ok.slice(1), D, 1).then((good) => { say(good ? "🧊 a solid from " + ok.length + " canvas" + (ok.length > 1 ? "es (each one's outline cuts the others - the three-view way)" : " - extruded " + G().fmtLen(D / 1000)) + " · its steps are in the timeline" : "🧊 " + (S.state.err || "the canvases' outlines did not meet")); if (good) { U.prev = false; draw(); paint(); } return sid; });
       });
     });
+  }
+  /** each canvas's outline extruded THROUGH (D mm, both ways) and INTERSECTED with solid sid, one step each -> Promise<bool> */
+  function cutWith(sid, rows, D, k0) {
+    const S = root.PPSolid, B = root.Body3D; let chain = Promise.resolve(true);
+    rows.forEach((r, i) => {
+      chain = chain.then((good) => {
+        if (!good) return false;
+        const so = S.solidOf(ST().M, sid); if (!so) return false;
+        const p = profileFor(r.c, r.o, S), k = "c" + (k0 + i);
+        return S.addFeat(sid, { type: "combine", mode: "intersect", name: "Canvas " + r.c.name, tool: { params: [], features: [B.normFeature(Object.assign({ id: "fc" + Date.now().toString(36) + i }, extrudeFeat(k, D, false), { name: "Extrude " + r.c.name }))], snap: { [k]: p.sk } }, steps: S.stepsOf(p.fr, so.fr) });
+      });
+    });
+    return chain;
   }
   /** 3.220.0: ↻ one canvas's outline cut in half at the Axis, turned a whole turn -> Promise<solid id | null> */
   function revolveModel(c) {
@@ -490,10 +575,17 @@
       if (!o || o.outer.length < 3) { say("🧊 no outline found on " + c.name + " - raise or lower the Threshold, or use a picture with a plain / see-through background"); return null; }
       const h = halfOf(c, o, U.axis || "mid"); if (h.err) { say("↻ " + h.err); return null; }
       const P = profileFor(c, h, S);
-      return S.create({ name: "From " + c.name + " (turned)", sk: { c0: P.sk }, fr: P.fr, feat: revolveFeat("c0") }).then((sid) => {
+      const deg = U.angle || 360;
+      return S.create({ name: "From " + c.name + " (turned)", sk: { c0: P.sk }, fr: P.fr, feat: revolveFeat("c0", deg) }).then((sid) => {
         if (sid == null) { say("↻ " + (S.state.err || "the turn did not build")); return null; }
-        say("↻ a turned solid from " + c.name + " - its half outline round the axis" + (h.dropped ? " (" + h.dropped + " hole" + (h.dropped > 1 ? "s" : "") + " on the axis left out)" : "") + " · its ↻ step is in the timeline");
-        U.prev = false; draw(); paint(); return sid;
+        const others = U.cutBy ? list(ST().M).filter((x) => !x.hidden && x.id !== c.id) : [];
+        const done = (good, n) => { say((good ? "↻ a turned solid from " + c.name + (deg < 360 ? " (" + deg + "°)" : "") + " - its half outline round the axis" + (h.dropped ? " (" + h.dropped + " hole" + (h.dropped > 1 ? "s" : "") + " on the axis left out)" : "") + (n ? " · cut by " + n + " other view" + (n > 1 ? "s" : "") : "") : "↻ " + (S.state.err || "the other views did not meet the turned body")) + " · its steps are in the timeline"); U.prev = false; draw(); paint(); return sid; };
+        if (!others.length) return done(true, 0);
+        return Promise.all(others.map((x) => traced(x).then((ox) => ({ c: x, o: ox })))).then((R) => {
+          const ok = R.filter((r) => r.o && r.o.outer.length >= 3); if (!ok.length) return done(true, 0);
+          const span = Math.max(c.w, c.h, ...ok.map((r) => Math.max(r.c.w, r.c.h, Math.abs(r.c.cx) * 2 + r.c.w, Math.abs(r.c.cy) * 2 + r.c.h))) * 2000;
+          return cutWith(sid, ok, span, 1).then((good) => done(good, ok.length));
+        });
       });
     });
   }
@@ -521,6 +613,6 @@
     }, true);
     draw();
   }
-  root.PPCanvas = Object.assign({}, pure, { state: U, open, close, isOpen, add: addCanvas, place, model, revolveModel, traced, previewWords, pixelsOf, set, draw, paint, startCal, calVcb, hitPlane });
+  root.PPCanvas = Object.assign({}, pure, { state: U, open, close, isOpen, add: addCanvas, place, model, revolveModel, traced, previewWords, pixelsOf, set, draw, paint, startCal, calVcb, hitPlane, placeOnFace, traceIntoSurf, onSurfStart, startFace, cleanPixels, remove, pickCanvas });
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", install); else root.setTimeout(install, 0);
 })(typeof window !== "undefined" ? window : globalThis);

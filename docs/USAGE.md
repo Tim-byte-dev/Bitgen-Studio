@@ -11519,6 +11519,19 @@ area of a keyboard case, say), pick that solid (the **cutter**) and press **▣ 
 - **👁 Outline** (3.220.0): shows what will be built before you build it - the traced shape on each shown canvas, filled
   see-through orange (holes edged blue; with ↻ only the kept half and the axis, dashed) - and the box says each one's corners. Change
   the **Threshold** until it fits; building switches it off.
+- **🖼 A picture on a solid's face** (3.235.0) - a clock's cut-out, a logo on a curved or irregular shape: ＋ New ▸ Plane **On a
+  solid's face (click it)** ▸ ✓ Place, then click the face where it should sit (or ✏ Draw on it on the solid, click the spot, and
+  **🖼 Picture…** in the surface bar). The picture lies on the plane touching the face there, drawn over the solid. 📏 Calibrate
+  it to its real size (two points + their distance), move / turn it, then **✂ Trace** (the surface bar, or the box's **✂ Trace
+  into the face sketch**): its outline is laid on the face like a text (⤓ Project / ◠ Wrap). **✓ Finish** and pick **Use**:
+  **⌧ Cut through**, **⬇ Pocket**, **▣ Deboss**, **⧈ Emboss** or **⬆ Boss** - one step in the solid's timeline.
+- **✨ AI clean** (3.235.0, per canvas): the picture's background is taken away by the AI matte (the image editor's Select ▸
+  Subject model) before tracing, so a busy photo traces. Without the model installed it traces as before and says how to add it
+  (Image editor ▸ Select ▸ Subject Settings… ⬇ Install).
+- **↻ Revolve** (3.235.0): **Angle** (360 = a whole turn; 90 = a quarter) and **⊕ Cut** - the turned body cut by the other shown
+  canvases (each extruded through and intersected): a side view turned, trimmed by a top view.
+- **🗂 Outline** (3.235.0): a **Canvases** heading lists them - 👁 hide / show, 🔒 lock, 🗑 delete, a click picks it in the box,
+  a double-click renames it.
 
 ### ␣ Space after a move = its dimensions (3.217.0)
 

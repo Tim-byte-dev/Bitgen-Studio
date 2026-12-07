@@ -18,6 +18,9 @@
  *   under it / a flat floor the depth below the lowest) / ⌧ Cut through.
  *   3.179.0 (S4): open ╱ LINES drawn on the plane are laid on the surface too - Use 〰 Pipe along its lines (⌀, sits on it / half
  *   sunk / a groove); a sketch of lines only opens the chooser at 〰.
+ *   3.235.0 (Tim: "could we add references to a face … a cutout for a clock … when the shape is irregular"): 🖼 Picture… in the bar
+ *   puts a reference picture on the plane touching the face here (a 🖼 canvas - ppcanvas.js: 📏 Calibrate / move / turn it), and
+ *   ✂ Trace (its chip) lays the picture's outline on the surface like a text - ✓ Finish ▸ ⌧ Cut through / ⬇ Pocket / ▣ Deboss.
  * Pure (Node: scripts/test-pp317600.js): subsToProfiles, worldFrame, localFrame, faceProfiles, drawnFaces, kindAt, previewLines,
  *   (the step's words: ppsolid labelOf).
  */
@@ -238,14 +241,24 @@
     const so = solid(), cur = current(), n = cur.profiles.length + cur.paths.length, pl = root.PPSketchPlane && root.PPSketchPlane.get();
     b.appendChild(el("span", "t", "✏ On " + (so ? so.name : "the solid")));
     b.appendChild(el("span", "d", n ? [cur.profiles.length ? cur.profiles.length + " shape" + (cur.profiles.length === 1 ? "" : "s") : "", cur.paths.length ? cur.paths.length + " line" + (cur.paths.length === 1 ? "" : "s") + " (a 〰 pipe's path)" : ""].filter(Boolean).join(" + ") + " laid on it" : "draw on the plane touching it here: ▭ ◯ ⬠ (shapes), ╱ open lines (a pipe's path) or T Text…"));
-    btn("T Text…", "Lettering - the font's own outlines, centred where you clicked", () => { SS.tform = !SS.tform; bar(); }, SS.tform);
+    btn("T Text…", "Lettering - the font's own outlines, centred where you clicked", () => { SS.tform = !SS.tform; SS.pform = false; bar(); }, SS.tform);
+    btn("🖼 Picture…", "A reference picture on the face here (a clock, a logo …) - 📏 calibrate it to its real size, then ✂ Trace: its outline is laid on the surface (3.235.0)", () => { SS.pform = !SS.pform; SS.tform = false; bar(); }, SS.pform).id = "ppSurfPic";
     btn("⤓ Project", "Lay it straight down onto the surface", () => setHow("project"), SS.how === "project");
     btn("◠ Wrap", "Lay it like a decal - its sizes kept along the surface (exact on spheres, cylinders and cones)", () => setHow("wrap"), SS.how === "wrap");
     if (!pl || pl.label !== SS.label) btn("⊥ Back on the surface", "The sketch plane was ended - set it again (and look straight at it)", () => plane());
     btn("✓ Finish", "Make it a ✏ Surface sketch step of the solid (the drawn shapes are used up)", () => finish(), false, !n || SS.busy).id = "ppSurfOk";
     btn("✕", "Stop drawing on the surface (the shapes you drew stay - Ctrl+Z takes them back)", () => end(true));
     if (SS.note) { const r = el("div", "row"); r.appendChild(el("span", "d", SS.note)); b.appendChild(r); }
-    if (SS.texts.length) { const r = el("div", "row"); SS.texts.forEach((t, i) => { const c = el("span", "chip", "T " + t.text + " "); btn("✕", "Take this text out", () => { SS.texts.splice(i, 1); overlay(); }, false, false, c); r.appendChild(c); }); b.appendChild(r); }
+    if (SS.texts.length) { const r = el("div", "row"); SS.texts.forEach((t, i) => { const c = el("span", "chip", (t.pic != null ? "🖼 " : "T ") + t.text + " "); btn("✕", "Take this text out", () => { SS.texts.splice(i, 1); overlay(); }, false, false, c); r.appendChild(c); }); b.appendChild(r); }
+    // 3.235.0: 🖼 the canvases lying on this face (✂ Trace each into the sketch) + the picture form
+    const CV = root.PPCanvas, st0 = ST(), faceCv = CV && st0 && st0.M && Array.isArray(st0.M.canvases) ? st0.M.canvases.filter((c) => !c.hidden && Math.abs(dot(c.plane.n, SS.W.n)) > 0.98) : [];
+    if (faceCv.length) { const r = el("div", "row"); faceCv.forEach((c) => { const x = btn("✂ Trace " + c.name, "Lay this picture's outline on the surface (the shape the ✓ Finish step cuts / raises) - 📏 calibrate it first", () => CV.traceIntoSurf(c), false, false, r); x.dataset.trace = String(c.id); }); b.appendChild(r); }
+    if (SS.pform && CV) {
+      const r = el("div", "row"), host = el("div"); host.style.width = "100%"; r.appendChild(host);
+      const ok = el("button", "ghost", "✓ Place"); ok.type = "button"; ok.id = "ppSurfPicOk"; ok.onclick = () => { if (!SS.pendPic) { say("🖼 pick a picture first"); return; } const p = SS.pendPic; SS.pendPic = null; SS.pform = false; CV.placeOnFace(p, SS).then(() => bar()); };
+      r.appendChild(ok); b.appendChild(r);
+      if (root.H3PicPick && root.H3PicPick.mount) root.H3PicPick.mount(host, { title: "The picture", onPick: (p) => { SS.pendPic = p; } }); else host.appendChild(el("span", "d", "the picture picker (pppicpick.js) did not load"));
+    }
     if (SS.tform) {
       const r = el("div", "row"), tx = el("input"); tx.type = "text"; tx.id = "ppSurfText"; tx.placeholder = "Text"; tx.value = SS.lastText || ""; tx.style.width = "110px";
       const fs = el("select"); fs.id = "ppSurfFont"; fs.setAttribute("data-h3fonts", "1"); [SS.font || "Arial"].forEach((f) => { const o = el("option", "", f); o.value = f; fs.appendChild(o); }); fs.value = SS.font || "Arial";
@@ -280,7 +293,7 @@
   function plane() {
     const so = solid(), PS = root.PPSketchPlane; if (!so || !PS) return;
     const st = ST(), V = st && st.V, m = S().meshCached(so), span = (m ? spanMm(m) : S().spanOf(so)) * (so.fr.s || 1 / MM);   // metres (the solid's mm × its scale)
-    PS.set(SS.W.n, SS.W.o, SS.label, Math.max(0.05, span));
+    PS.set(SS.W.n, SS.W.o, SS.label, Math.max(0.05, span)); SS.span = span;   // 3.235.0: a picture placed here starts at a share of it
     // look straight at the touch point, close: ⊥ Look at keeps 2 m away (a 100 mm solid was a few pixels - every click snapped to it)
     if (V && V.lookAlong) { if (P().leavePlan) try { P().leavePlan(); } catch (e) { /* fine */ } V.lookAlong(SS.W.n, SS.W.o, 0.3); const want = Math.max(0.01, span * 0.45); SS.zf = want < 0.3 ? 0.3 / want : 1; if (V.zoomAt && SS.zf > 1) V.zoomAt(SS.zf); }
     else try { PS.lookAt(); } catch (e) { /* fine */ }
@@ -294,6 +307,7 @@
     const W = worldFrame(so, hit);
     Object.assign(SS, { on: true, sid: so.id, W, at: localFrame(so, W), n0: st.M.n, texts: [], how: SS.how || "project", label: "the surface of " + so.name, tform: false, note: "" });
     plane();
+    if (root.PPCanvas && root.PPCanvas.onSurfStart) try { root.PPCanvas.onSurfStart(SS); } catch (e) { /* fine */ }   // 3.235.0: a picture waiting for this face
     say("✏ Drawing on " + so.name + " - ▭ ◯ ⬠ ╱ draw on the plane touching it here (each closed shape shows laid on the surface), T Text… adds lettering · ✓ Finish");
     try { if (root.H3TestEvent) root.H3TestEvent("pp_surf", so.name); } catch (e) { /* fine */ }
     overlay();

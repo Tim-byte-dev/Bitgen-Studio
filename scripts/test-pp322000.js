@@ -69,6 +69,6 @@ const cv = (kind, extra) => C.clean(Object.assign({ id: 1, src: "x", plane: C.pl
   }
   const CV = src("ext/pushpulldock/ppcanvas.js");
   check("the box: Way (data-k way: ext / rev), Axis (data-k axis), 👁 Outline (data-act prev) + its words; the build: revolveModel -> S.create with revolveFeat; the outlines shared (traced)",
-    /dataset\.k = "way"/.test(CV) && /dataset\.k = "axis"/.test(CV) && /dataset\.act = "prev"/.test(CV) && /dataset\.k = "previnfo"/.test(CV) && /if \(U\.way === "rev"\) return revolveModel\(revCanvas\(st\.M\)\)/.test(CV) && /feat: revolveFeat\("c0"\)/.test(CV) && /L\.map\(\(c\) => traced\(c\)/.test(CV) && /drawPreview\(T, g, st\.M\)/.test(CV));
+    /dataset\.k = "way"/.test(CV) && /dataset\.k = "axis"/.test(CV) && /dataset\.act = "prev"/.test(CV) && /dataset\.k = "previnfo"/.test(CV) && /if \(U\.way === "rev"\) return revolveModel\(revCanvas\(st\.M\)\)/.test(CV) && /feat: revolveFeat\("c0"(, deg)?\)/.test(CV) && /L\.map\(\(c\) => traced\(c\)/.test(CV) && /drawPreview\(T, g, st\.M\)/.test(CV));
   done();
 })().catch((e) => { console.log("FAIL: crashed " + (e && e.stack || e)); fail++; done(); });
