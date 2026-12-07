@@ -22,6 +22,9 @@
   var SL = root.H3SafeLayout || {}, loc = root.location, ls = null;
   try { ls = root.localStorage; } catch (e) { ls = null; }
   if (SL.resetting || !ls) return;                                           // a reset in progress (safelayout.js) / no storage
+  // 3.250.0: an automated browser (the UI tests - navigator.webdriver) neither gets nor keeps the kept settings: each test starts
+  // clean and never writes its throw-away layout into settings\kept (test-kept324700-ui sets H3KeptTest to try it on purpose)
+  try { if (root.navigator && root.navigator.webdriver && !root.H3KeptTest) return; } catch (e) { /* fine */ }
   function all() { var o = {}; try { for (var i = 0; i < ls.length; i++) { var k = ls.key(i); o[k] = ls.getItem(k); } } catch (e) { /* none */ } return o; }
   function req(method, url, body, sync) {
     var x = new XMLHttpRequest(); x.open(method, url, !sync);
@@ -87,7 +90,14 @@
     root.document.getElementById("kpFresh").style.display = status.frozen ? "" : "none";
     root.document.getElementById("kpLoad").disabled = !status.saved;
   }
-  function say(t) { if (typeof root.appNote === "function") root.appNote(t); else if (root.console) root.console.log(t); }
+  // 3.250.0: a note that does not block the page (a modal note made every click wait) - bottom right, gone after 9 s or a click
+  function say(t) {
+    try {
+      var d = root.document.createElement("div"); d.className = "kpNote"; d.setAttribute("role", "status"); d.textContent = t;
+      d.style.cssText = "position:fixed;right:14px;bottom:40px;z-index:99999;max-width:420px;padding:8px 12px;border-radius:6px;background:var(--bg2,#2a2a2e);color:var(--fg,#eee);border:1px solid var(--accent,#f59e2c);box-shadow:0 4px 14px rgba(0,0,0,.4);font-size:12.5px;cursor:pointer";
+      d.onclick = function () { d.remove(); }; root.document.body.appendChild(d); root.setTimeout(function () { d.remove(); }, 9000);
+    } catch (e) { if (root.console) root.console.log(t); }
+  }
 
   /* ---- once the page stands: say what happened; after a reset ask whether to bring the last settings back */
   var tries = 0;

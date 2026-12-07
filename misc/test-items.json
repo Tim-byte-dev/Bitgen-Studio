@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.250.0": [
+      {
+        "id": "releases-panel",
+        "text": "💬 Community ▸ 🧪 Releases (admin): the panel stays open; Release now / Hold back for the version you run and a box for any version - try Release now for the version you want everyone to get",
+        "where": "💬 Community docker"
+      }
+    ],
     "3.249.0": [
       {
         "id": "mm-chat-sees",

@@ -82,6 +82,12 @@ const post = async (u, b, tok) => { const r = await fetch(u, { method: "POST", h
     await p.evaluate((v) => [...document.querySelectorAll('#cmTesters [data-release="' + v + '"] button')].find((x) => x.textContent === "Release now").click(), ver);
     await p.waitForFunction((v) => (document.querySelector("#cmTesters [data-verified]") || {}).getAttribute && document.querySelector("#cmTesters [data-verified]").getAttribute("data-verified") === v, ver, { timeout: 10000 });
     check("Release now (admin): everyone gets it - verified = this version", ((await (await fetch(A("verified"))).json()).verified || {}).version === ver);
+    // 3.250.0 (Tim: "the testers tab in community only stays open for a few seconds and i didn't see a release button")
+    await p.click("#cmTestBtn"); await p.waitForSelector("#cmTesters #cmRelVer", { timeout: 15000 });
+    const b0 = await p.evaluate(() => ({ btn: document.getElementById("cmTestBtn").textContent, own: !!document.querySelector("#cmTesters [data-release-own], #cmTesters [data-release]") }));
+    await p.waitForTimeout(9000);
+    const b1 = await p.evaluate(() => ({ still: !!document.getElementById("cmRelVer"), view: (document.getElementById("cmTestBtn") || {}).className }));
+    check("3.250.0: the head's 🧪 Releases (admin) opens Testers and releases with a Release now for any typed version - and it STAYS open through the polls", b0.btn === "🧪 Releases" && b0.own && b1.still, { b0, b1 });
     check("no page errors", errs.length === 0, errs);
   } catch (e) { check("the run finished", false, String(e && e.stack || e)); }
   finally { await post(URL0 + "api/community/signout", {}).catch(() => 0); await post(URL0 + "api/community/url", { url: was.url || "https://tigerart.com.au/bitgen-community/api.php" }).catch(() => 0); await b.close(); php.kill(); fs.rmSync(tmp, { recursive: true, force: true }); }

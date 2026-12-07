@@ -73,8 +73,8 @@
     p = el("div", { id: "cmPanel", class: "cmpanel", role: "group", "aria-label": "bitGen Community" });
     p.appendChild(el("div", { class: "cmhead" }, [el("span", { id: "cmWho", class: "cmwho", "data-noi18n": true }),
       // 3.249.0 (Tim: "the community docker doesn't have testers and releases"): it was only at the foot of ⋯ - now its own 🧪 button
-      el("button", { type: "button", class: "ghost", id: "cmTestBtn", title: "🧪 Testing - and, for an admin, Testers and releases (release a version to everyone, hold one back)", text: "🧪", hidden: true, onclick: () => testingView() }),
-      el("button", { type: "button", class: "ghost", id: "cmMore", title: "Sign out, leave the community, the server's address", text: "⋯", onclick: more })]));
+      el("button", { type: "button", class: "ghost", id: "cmTestBtn", title: "🧪 Testing - and, for an admin, Testers and releases (release a version to everyone, hold one back)", text: "🧪", hidden: true, onclick: () => { S.view = "testing"; render(); } }),
+      el("button", { type: "button", class: "ghost", id: "cmMore", title: "Sign out, leave the community, the server's address", text: "⋯", onclick: () => { S.view = "more"; render(); } })]));
     p.appendChild(el("div", { id: "cmTabs", class: "cmtabs", role: "tablist" }));
     p.appendChild(el("div", { id: "cmBody", class: "cmbody" }));
     p.appendChild(el("div", { id: "cmMsg", class: "hint cmmsg", "aria-live": "polite" }));
@@ -123,6 +123,8 @@
     if (!S.joined) return joinView(b);
     if (!confirmed() || S.editProfile) return (S.editProfile || (S.profile && S.profile.needs_profile)) ? profileView(b) : verifyView(b);
     if (S.view === "friends") return friendsView(b);
+    if (S.view === "testing") return testingView();      // 3.250.0: ⋯ and 🧪 are views now - the poll's render() kept closing them
+    if (S.view === "more") return more();
     chatView(b, S.view);
   }
   function show(view) {
@@ -360,6 +362,21 @@
           el("span", { class: "rowbtns", style: "gap:4px" }, [btn("Make a tester", "They get every new version first", () => set(a.handle, true), ""), btn("No", "Their request goes away", () => set(a.handle, false))])]));
         tb.appendChild(el("div", { class: "hint", text: "Testers: " + ((j.testers || []).map((t) => "@" + t.handle).concat((j.admins || []).map((h) => "@" + h + " (admin)")).join(", ") || "none") }));
         for (const t of j.testers || []) tb.appendChild(el("div", { class: "rowbtns", style: "gap:4px", "data-tester": t.handle }, [el("span", { "data-noi18n": true, text: "@" + t.handle }), btn("Remove", "Not a tester any more", () => set(t.handle, false))]));
+        // 3.250.0 (Tim: "i didn't see a release button"): the server lists only versions a tester already answered for - so the
+        // version this copy runs is always offered, and any version can be typed
+        const listed = new Set((j.releases || []).map((r) => r.version));
+        const relRow = (v, why) => el("div", { class: "cmm", "data-release-own": v }, [el("div", { "data-noi18n": true, text: v + "  · " + why }),
+          el("div", { class: "rowbtns", style: "gap:4px;margin-top:4px" }, [btn("Release now", "Everyone gets " + v + " (stable moves there within the hour) - without a tester's ✓", () => rel(v, "promote"), ""),
+            btn("Hold back", "Nobody else gets " + v, () => rel(v, "hold"))])]);
+        fetch("/api/update/info").then((r) => r.json()).catch(() => ({})).then((info) => {
+          const v = String((info && info.version) || "");
+          if (/^\d+\.\d+\.\d+$/.test(v) && !listed.has(v)) { const row = relRow(v, "the version you run - no tester has answered for it yet"); const first = tb.querySelector("[data-release]"); tb.insertBefore(row, first || null); }
+        });
+        const vIn = el("input", { id: "cmRelVer", type: "text", placeholder: "e.g. 3.247.0", spellcheck: "false", style: "width:90px" });
+        vIn.addEventListener("keydown", (e) => e.stopPropagation());
+        tb.appendChild(el("div", { class: "rowbtns", style: "gap:4px;margin:6px 0" }, [el("span", { text: "Any version:" }), vIn,
+          btn("Release now", "Everyone gets this version", () => { const v = vIn.value.trim(); if (!/^\d+\.\d+\.\d+$/.test(v)) return say("type a version like 3.247.0", true); rel(v, "promote"); }, ""),
+          btn("Hold back", "Nobody else gets this version", () => { const v = vIn.value.trim(); if (!/^\d+\.\d+\.\d+$/.test(v)) return say("type a version like 3.247.0", true); rel(v, "hold"); })]));
         for (const r of j.releases || []) tb.appendChild(el("div", { class: "cmm", "data-release": r.version }, [
           el("div", { "data-noi18n": true, text: r.version + "  ✓ " + r.ok + "  ✗ " + r.broken + (r.state ? "  · " + r.state : "") + (r.verified ? "  · verified" : "") }),
           ...(r.notes || []).filter((n) => n.note).slice(0, 3).map((n) => el("div", { class: "hint", "data-noi18n": true, text: (n.ok ? "✓ " : "✗ ") + "@" + n.handle + ": " + n.note })),
@@ -429,7 +446,7 @@
           }
           S.at = j.now || S.at;
           if ((j.incoming || 0) !== S.incoming.length) await loadFriends();
-          if (open) render(); else badge();
+          if (open && S.view !== "testing" && S.view !== "more") render(); else badge();   // 3.250.0: the ⋯ / 🧪 panels stay put
         }
       }
     } catch (e) { /* offline - try again later */ }

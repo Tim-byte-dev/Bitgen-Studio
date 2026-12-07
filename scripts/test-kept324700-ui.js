@@ -21,6 +21,7 @@ const ROOT = path.join(__dirname, ".."), KEPT = path.join(ROOT, "settings", "kep
   for (const f of LF) { try { saved[f] = fs.readFileSync(path.join(ROOT, f)); } catch { /* none */ } }
   const keptBefore = fs.existsSync(KEPT); if (keptBefore) fs.renameSync(KEPT, KEPT + ".testbak");
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1600, height: 1000 } });
+  await p.addInitScript(() => { window.H3KeptTest = true; });        /* 3.250.0: an automated browser is left out on purpose - this test opts in */
   const errs = []; p.on("pageerror", (e) => errs.push(String(e.stack || e.message).slice(0, 300)));
   const ev = (fn, a) => p.evaluate(fn, a);
   const standing = async () => { await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.H3Kept, null, { timeout: 60000 }); await p.waitForTimeout(3800); };
@@ -35,9 +36,8 @@ const ROOT = path.join(__dirname, ".."), KEPT = path.join(ROOT, "settings", "kep
     await p.reload({ waitUntil: "domcontentloaded" });
     const early = await ev(() => localStorage.getItem("zz.kepttest"));
     await standing();
-    const n1 = await ev(() => ({ note: window.H3Kept.restored, dlg: (document.getElementById("note_body") || {}).textContent || "" }));
-    check("the browser storage cleared: on the next start the kept settings are back BEFORE the page reads them, and it says so", early === "kept-1" && /settings\\\\kept|settings\\kept/.test(n1.note) && /cleared/.test(n1.dlg), { early, n1 });
-    await ev(() => { const d = document.getElementById("notedlg"); if (d && d.open) document.getElementById("note_ok").click(); });
+    const n1 = await ev(() => ({ note: window.H3Kept.restored, dlg: [...document.querySelectorAll(".kpNote")].map((x) => x.textContent).join(" "), modal: !!(document.getElementById("notedlg") || {}).open }));
+    check("the browser storage cleared: on the next start the kept settings are back BEFORE the page reads them, and a note that does not block the page says so", early === "kept-1" && /settings\\\\kept|settings\\kept/.test(n1.note) && /cleared/.test(n1.dlg) && !n1.modal, { early, n1 });
     // Settings ▸ Dockers shows it
     await ev(() => { if (typeof openSettings === "function") openSettings(); }); await p.waitForTimeout(300);
     await ev(() => { const t = document.querySelector('#settings .stabs [data-stab="dockers"]'); if (t) t.click(); }); await p.waitForTimeout(400);

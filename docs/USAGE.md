@@ -11871,7 +11871,8 @@ when it sits beside it).
 ### 🧪 Testers and verified versions (3.185.0)
 
 New versions reach **testers** first; everyone else gets a version only once a tester says it works. (3.249.0: the Community
-docker's **🧪** button - **🧪 Releases** for an admin - opens all of this; it is still at the foot of ⋯ too.)
+docker's **🧪** button - **🧪 Releases** for an admin - opens all of this; it is still at the foot of ⋯ too. 3.250.0: it stays open,
+and an admin always sees **Release now** / **Hold back** for the version they run, plus a box to release **any version** by number.)
 
 - **Two branches on GitHub.** `main` gets every new version (the testers' updates). `stable` holds only verified versions - a
   clone, GitHub's zip and everyone else's ⟳ Update get that one. A small GitHub job moves `stable` every 30 minutes.
