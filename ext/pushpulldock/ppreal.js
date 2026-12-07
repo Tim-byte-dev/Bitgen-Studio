@@ -252,6 +252,33 @@
   }
   /** paint the selection green in RGBA data (Krita FillMode.green); -> how many pixels */
   function greenFill(data, sel) { let n = 0; for (let i = 0; i < sel.length; i++) if (sel[i]) { data[i * 4] = 0; data[i * 4 + 1] = 255; data[i * 4 + 2] = 0; data[i * 4 + 3] = 255; n++; } return n; }
+  /** 3.230.0 (Tim: "when i render an image from sketcher with qwen 2.1 it always puts a green outline around the object being rendered, i
+   *  feel the green key is not being removed completely"): the fill came back with a green rim where the green met the model (the
+   *  feathered mask edge blends the green we sent back in, and the model leaves a thin green line). In the filled area within `band`
+   *  px of the model: key-green pixels (green over red / blue by > 60) are rebuilt from their non-green neighbours, a milder green
+   *  cast is taken out (despill: green down to the larger of red / blue). Further out (a lawn, trees) nothing is touched. -> how many */
+  function unkey(data, sel, w, h, band) {
+    const N = w * h, INF = 1e9, dist = new Float32Array(N);
+    for (let i = 0; i < N; i++) dist[i] = sel[i] ? INF : 0;           // the distance from the model (chamfer, two passes)
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; let d = dist[i]; if (!d) continue; if (x) d = Math.min(d, dist[i - 1] + 1); if (y) d = Math.min(d, dist[i - w] + 1); if (x && y) d = Math.min(d, dist[i - w - 1] + 1.414); if (y && x < w - 1) d = Math.min(d, dist[i - w + 1] + 1.414); dist[i] = d; }
+    for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; let d = dist[i]; if (!d) continue; if (x < w - 1) d = Math.min(d, dist[i + 1] + 1); if (y < h - 1) d = Math.min(d, dist[i + w] + 1); if (x < w - 1 && y < h - 1) d = Math.min(d, dist[i + w + 1] + 1.414); if (y < h - 1 && x) d = Math.min(d, dist[i + w - 1] + 1.414); dist[i] = d; }
+    const near = (i) => sel[i] && dist[i] <= band, key = (i) => { const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2]; return g - Math.max(r, b) > 60; };
+    let n = 0; const bad = new Uint8Array(N);
+    for (let i = 0; i < N; i++) if (near(i) && key(i)) { bad[i] = 1; n++; }
+    for (let pass = 0; pass < 2 * band + 4; pass++) {                 // rebuilt from the outside in: the mean of the good neighbours
+      let left = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = y * w + x; if (!bad[i]) continue;
+        let r = 0, g = 0, b = 0, k = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if ((!dx && !dy) || X < 0 || Y < 0 || X >= w || Y >= h) continue; const j = Y * w + X; if (bad[j]) continue; r += data[j * 4]; g += data[j * 4 + 1]; b += data[j * 4 + 2]; k++; }
+        if (k >= 2) { data[i * 4] = r / k; data[i * 4 + 1] = g / k; data[i * 4 + 2] = b / k; bad[i] = 2; } else left++;
+      }
+      for (let i = 0; i < N; i++) if (bad[i] === 2) bad[i] = 0;
+      if (!left) break;
+    }
+    for (let i = 0; i < N; i++) if (near(i)) { const r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2], m = Math.max(r, b); if (g > m + 10) { data[i * 4 + 1] = m + 10; n++; } }
+    return n;
+  }
   /** pass 2's words (after the route's "Fill the green spaces according to the image."): the place from the prompt, the
    *  reference's look, the model kept. {img2} = the reference when one goes along */
   function fillPrompt(text, hasRef, strict, what) {
@@ -340,7 +367,7 @@
     });
     return c;
   }
-  const api = { FACE_LIMIT, faceAngle, refsForAngle, KEEP_GREY, OWN_BG, SUBJ1, SUBJS, groupRefs, refUse, edgeCorr, judge, better, ringPrompt, EDGE_OK, plan, modelChange, greyLeft, retryPrompt, UNCHANGED, GREY_LEFT, envRef, bgMask, greenFill, fillPrompt, FILL, refTiles, sketcherStyle, DEFAULT, LEAD, DEPTH, BOARD, promptFor, sceneWords, leadFor, usedPictures, boardCaptions, linkedNow, pickEditStyle, shotSize, realName };
+  const api = { unkey, FACE_LIMIT, faceAngle, refsForAngle, KEEP_GREY, OWN_BG, SUBJ1, SUBJS, groupRefs, refUse, edgeCorr, judge, better, ringPrompt, EDGE_OK, plan, modelChange, greyLeft, retryPrompt, UNCHANGED, GREY_LEFT, envRef, bgMask, greenFill, fillPrompt, FILL, refTiles, sketcherStyle, DEFAULT, LEAD, DEPTH, BOARD, promptFor, sceneWords, leadFor, usedPictures, boardCaptions, linkedNow, pickEditStyle, shotSize, realName };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
   const doc = root.document; if (!doc) return;
   const $ = (id) => doc.getElementById(id);
@@ -497,6 +524,7 @@
       catch (e) { /* the first fill stays */ }
     }
     const out = f2.d; for (let i = 0; i < sel.length; i++) if (!sel[i]) { out.data[i * 4] = base.data[i * 4]; out.data[i * 4 + 1] = base.data[i * 4 + 1]; out.data[i * 4 + 2] = base.data[i * 4 + 2]; out.data[i * 4 + 3] = 255; }
+    R.unkeyed = unkey(out.data, sel, w, h, Math.max(3, Math.round(0.012 * Math.max(w, h))));   // 3.230.0: no green rim round the model
     R.shots.fill = { green: c, mask: m };
     return { data: out, job, left, again };
   }
