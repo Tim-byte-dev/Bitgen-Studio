@@ -580,6 +580,18 @@
         [
           "Ctrl+Q",
           "Convert to Curves"
+        ],
+        [
+          "Ctrl+Alt+C",
+          "Envelope: Make with Top Object - the picked text / shape bent into the outline of the shape on top of it (nothing fitting picked: Canvas Size)"
+        ],
+        [
+          "Ctrl+Alt+M",
+          "Envelope: Make with Mesh… - a grid of draggable nodes over the picked text / shape"
+        ],
+        [
+          "Ctrl+Alt+B",
+          "Blend the picked shapes (each pair in Layers order, one undo step)"
         ]
       ]
     },

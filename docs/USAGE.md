@@ -13394,6 +13394,18 @@ Both are in the Gradient group of the tool column (**G**, Shift+G steps through 
   - (3.109.0) On a text, **⤓ Apply** turns it into curves - its letters' outlines from the font file, bent by the
     envelope - a shape you can edit node by node (it is no longer text). One undo step.
   - A layer that already has a warp grid (Edit ▸ Transform ▸ Warp) keeps it; remove it first to use an envelope.
+- (3.238.0) **Envelope keys** (Layer menu, after the warp grid's items):
+  - **Ctrl+Alt+C - Envelope: Make with Top Object**: pick a text or shape and a closed vector shape ON TOP of it (Shift-click
+    both, a box, or Ctrl-click in Layers) and press Ctrl+Alt+C: the text / shape is bent to fill the top shape's outline
+    ("CHERRY" filling a cherry). The outline's four corners are the points nearest its box's corners and the curves between
+    them are the envelope's sides. The top shape is used up - hidden, kept in Layers. A text stays text: type into it and the
+    word is squeezed into the same outline (the envelope keeps its size; moving the layer takes it along). Edit ▸ Transform ▸
+    Warp moves its nodes; **Layer ▸ Envelope: Release Top Object** takes it off and shows the shape again. One undo step.
+    With nothing that fits picked, Ctrl+Alt+C is still Image ▸ Canvas Size….
+  - **Ctrl+Alt+M - Envelope: Make with Mesh…**: a small form (Columns, Rows - remembered), then a grid of that many curved
+    cells over the picked text / shape - drag any node (or inside a cell); Enter applies, Esc cancels. It stays text / a shape.
+  - **Ctrl+Alt+B - Blend the Picked Shapes**: two or more picked vector shapes are blended pair by pair in Layers order
+    (bottom to top: A → B, B → C …), 10 steps each - the Blend tool (G) edits each. One undo step for all.
 - **Distort tool**: press on a vector shape (a rectangle, an ellipse, a curve …) and drag. Pick the kind on the bar:
   - **⇔ Push / pull**: drag right = the sides bulge out and the corners go in (petals); drag left = the corners go out
     and the sides in (a star).

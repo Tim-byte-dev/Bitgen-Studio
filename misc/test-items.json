@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.238.0": [
+      {
+        "id": "env-top",
+        "text": "Image editor: type a word, draw an ellipse (or any closed shape) over it, pick both (Shift-click) and press Ctrl+Alt+C - the word fills the ellipse, the ellipse is hidden; type more letters - it stays inside; Layer ▸ Envelope: Release Top Object puts it back",
+        "where": "🖼 Image editor ▸ Layer ▸ Envelope"
+      },
+      {
+        "id": "env-mesh",
+        "text": "Image editor: pick a text or shape, Ctrl+Alt+M, Columns 4 / Rows 4 ▸ Make - drag a node, Enter; it stays text / a shape",
+        "where": "🖼 Image editor ▸ Layer ▸ Envelope: Make with Mesh…"
+      },
+      {
+        "id": "blend-key",
+        "text": "Image editor: pick two or three shapes and press Ctrl+Alt+B - a blend between each pair, one ↶ undoes all; Ctrl+Alt+C with only one layer picked still opens Canvas Size",
+        "where": "🖼 Image editor ▸ Layer ▸ Blend the Picked Shapes"
+      }
+    ],
     "3.237.0": [
       {
         "id": "props-sync",

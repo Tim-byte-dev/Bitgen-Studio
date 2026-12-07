@@ -512,7 +512,7 @@
     E.ui.key = (e) => {
       if (e.key === "Escape" && (openMenus.length || fly)) { closeMenus(); closeFly(); return true; }
       const a = accelOf(e);
-      if (KEYMAP.has(a) && (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key) || a === "Shift+F5" || a === "Shift+F6" || a === "Shift+Delete")) return run(KEYMAP.get(a));   // 2.438.0: + Shift+Del
+      if (KEYMAP.has(a) && (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key) || a === "Shift+F5" || a === "Shift+F6" || a === "Shift+Delete")) { E.ui.lastKey = a; try { return run(KEYMAP.get(a)); } finally { E.ui.lastKey = ""; } }   // 2.438.0: + Shift+Del; 3.238.0: lastKey - a command can tell its key from its menu item (pcenvtop Ctrl+Alt+C)
       if (e.ctrlKey || e.metaKey || e.altKey) return false;
       const k = (e.key || "").toLowerCase();
       if ((k === "f5" || k === "f6" || k === "f8" || k === "f10") && !e.shiftKey) return toolKey(k, true);   // 2.428.0: + F6 / F8     // 2.425.0: CorelDRAW's F5 (curve tools, again = the next) / F10 (Shape tool)

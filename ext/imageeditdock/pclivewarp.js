@@ -46,7 +46,16 @@
 
   /* ---------------- the page ---------------- */
   const cache = new WeakMap();                     // L -> {key, src (the plain picture, cropped), box}
-  const keyOf = (L) => { const c = L.canvas; return c.width + "x" + c.height + "|" + JSON.stringify(holder(L), (k, v) => (k === "mesh" || k === "_wbox" ? undefined : v)); };
+  const keyOf = (L) => { const c = L.canvas; return c.width + "x" + c.height + "|" + JSON.stringify(holder(L), (k, v) => (k === "mesh" || k === "_wbox" || k === "envBox" ? undefined : v)); };
+  /** 3.238.0 (pcenvtop.js): an envelope made from a top object keeps its SIZE when the text / shape's own box changes (a longer
+   *  word is squeezed into the same outline, not stretched past it) - the lattice re-expressed in the new box, top-left kept */
+  function keepEnv(h, box) {
+    const e = h && h.envBox, m = h && h.mesh; if (!e || !m || !Array.isArray(m.P) || !box) return;
+    if (e.w === box.w && e.h === box.h) { if (e.x !== box.x || e.y !== box.y) h.envBox = { x: box.x, y: box.y, w: box.w, h: box.h }; return; }   // moved: it goes along
+    const sx = e.w / Math.max(1e-9, box.w), sy = e.h / Math.max(1e-9, box.h), dx = (e.x - box.x) / Math.max(1e-9, box.w), dy = (e.y - box.y) / Math.max(1e-9, box.h);
+    m.P = m.P.map(([u, v]) => [r6(dx + u * sx), r6(dy + v * sy)]);
+    h.envBox = { x: e.x, y: e.y, w: box.w, h: box.h };
+  }
   function alphaBox(c) {
     const W = c.width, H = c.height, d = c.getContext("2d").getImageData(0, 0, W, H).data;
     let x0 = W, y0 = H, x1 = -1, y1 = -1;
@@ -59,6 +68,7 @@
     if (hit && hit.key === key) return hit;
     const c = L.canvas; paint();
     const box = alphaBox(c); let src = null;
+    if (box) keepEnv(holder(L), box);
     if (box) { src = c.ownerDocument.createElement("canvas"); src.width = box.w; src.height = box.h; src.getContext("2d").drawImage(c, -box.x, -box.y); }
     const o = { key, src, box }; cache.set(L, o); return o;
   }
@@ -85,6 +95,6 @@
   function set(L, P, G, box) { const h = holder(L); if (!h) return; h.mesh = { P: toRel(P, box), G: G && G.c ? JSON.parse(JSON.stringify(G)) : null }; }
   function tidy(L) { const h = holder(L); if (h && h.mesh && isFlat(h.mesh)) { delete h.mesh; setBox(h, null); } }
   function boxOf(L) { const h = holder(L); return h && h.mesh && h._wbox ? h._wbox : null; }
-  Object.assign(api, { draw, dirty, base, set, tidy, boxOf, alphaBox });
+  Object.assign(api, { draw, dirty, base, set, tidy, boxOf, alphaBox, keepEnv });
   root.PCLiveWarp = api;
 })(typeof window !== "undefined" ? window : globalThis);
