@@ -19,6 +19,10 @@
  *   TRANSFORM OPTIONS in the Move tool's options bar: Angle ° + ↻ (turn by it), ⟲ 90 / ⟳ 90, ⇋ / ⇵ flips, W % x H %
  *   (🔗 together) + ⤡ scale - all round the layer's centre.
  *
+ * 3.232.0 (Tim: "selecting a group of objects will allow the group to be rotated/moved or skewed all together"): with several
+ *   layers picked (pcmultisel.js) the handles go round ALL of them - scale / rotate / skew / the options bar's turns, flips and
+ *   scales act on every picked layer round the set's middle, ONE undo step (targets(), boxSet()); the preview carries them all.
+ *   Each finished transform tells E.xformDone (Ctrl+D repeats it - pcmultisel.js smart duplicate).
  * Pure (Node: scripts/test-handles.js): HANDLES, handlePoints, hitHandle, matrixFor, mul, about, turnAbout, scaleAbout.
  */
 (function (root) {
@@ -110,6 +114,27 @@
       if (L.locks && (L.locks.pos || L.locks.all)) return null;
       return L;
     }
+    /** 3.232.0: what the handles act on - every picked layer (a picked group's own layers come with it), else the active one */
+    function targets() {
+      const L = target(), M = E.multi && E.multi.list ? E.multi.list() : [];
+      if (M.length < 2) return L ? [L] : [];
+      const ok = M.filter((x) => !x.control && x.type !== "adjust" && !(x.type === "fill" && !x.mask) && !(x.locks && (x.locks.pos || x.locks.all)));
+      const ids = new Set(ok.map((x) => x.id)), under = (x) => { let p = x.parent; while (p != null) { if (ids.has(p)) return true; const P = S.layers.find((q) => q.id === p); p = P ? P.parent : null; } return false; };
+      const top = ok.filter((x) => !under(x));
+      return top.length ? top : L ? [L] : [];
+    }
+    /** the box round them all */
+    function boxSet(Ls) {
+      if (!Ls || !Ls.length) return null;
+      if (Ls.length === 1) return boxNow(Ls[0]);
+      const key = "M" + S.layers.length + ":" + Ls.map((L) => L.id + "." + (L.ver || 0) + (L.type === "group" || L.vblend ? "(" + leavesOf(L).map((x) => x.id + "." + (x.ver || 0)).join(",") + ")" : "") + (L.text ? JSON.stringify([L.text.x, L.text.y, L.text.size, L.text.rot, L.text.xm]) : "")).join("|");
+      if (st.mcache && st.mcache.key === key) return st.mcache.b;
+      const bs = Ls.map((L) => E.dockers.boxOf(L)).filter((b) => b && b.w > 0 && b.h > 0);
+      let b = null;
+      if (bs.length) { const x0 = Math.min(...bs.map((q) => q.x)), y0 = Math.min(...bs.map((q) => q.y)), x1 = Math.max(...bs.map((q) => q.x + q.w)), y1 = Math.max(...bs.map((q) => q.y + q.h)); b = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; }
+      st.mcache = { key, b };
+      return b;
+    }
     function boxNow(L) {
       const key = L.id + ":" + (L.ver || 0) + ":" + S.layers.length + ":" + (L.type === "group" || L.vblend ? leavesOf(L).map((x) => x.id + "." + (x.ver || 0)).join(",") : "") + ":" + S.w + "x" + S.h + ":" + (L.text ? JSON.stringify([L.text.x, L.text.y, L.text.size, L.text.rot, L.text.xm]) : "");
       if (st.cache && st.cache.key === key) return st.cache.b;
@@ -139,7 +164,7 @@
         return;
       }
       if (!shown()) return;
-      const L = target(), b = boxNow(L); if (!b || b.w <= 0 || b.h <= 0) return;
+      const b = boxSet(targets()); if (!b || b.w <= 0 || b.h <= 0) return;
       const P = handlePoints(b);
       // 2.819.0 (Tim: "don't show the bounding box, only show the handles"): no dashed box round it any more
       g.save(); g.strokeStyle = "#2680eb"; g.setLineDash([]);
@@ -178,7 +203,7 @@
       if (st.drag) return;
       if (!stage.contains(e.target)) { if (st.cursor) showCursor(null); return; }
       if (S.tool !== "move" || !S.w || S.space || !shown()) { if (st.cursor) showCursor(null); return; }
-      const L = target(), b = boxNow(L); if (!b) { if (st.cursor) showCursor(null); return; }
+      const b = boxSet(targets()); if (!b) { if (st.cursor) showCursor(null); return; }
       const [fx, fy] = E.pos(e), k = cursorKind(st.mode, hitHandle(b, fx, fy, R()));
       if ((k || null) !== (st.cursor || null)) showCursor(k, false);
     }, true);
@@ -189,17 +214,21 @@
       if (E.pathArrow && E.pathArrow()) return;          // 3.82.0: the black arrow is showing - the path under it is what is clicked (pcpen.js)
       if (E.path3dWants) { const [wx, wy] = E.pos(e); if (E.path3dWants(wx, wy, e)) return; }   // 3.84.0: the view cube, a node, Alt on the path (pcpath3d.js)
       if (E.bar3d && E.bar3d.wants && E.bar3d.wants(e)) return;   // 3.148.0: a 3D handle (an arrow, a ring) over a box handle - the 🧊 bar takes it (pcbodyshape.js)
-      const L = target(), b = boxNow(L); if (!b) return;
+      const Ls = targets(), L = Ls[0], b = boxSet(Ls); if (!b) return;
       const [fx, fy] = E.pos(e), h = hitHandle(b, fx, fy, R());
       // 2.819.0: a press on the object that is ALREADY picked - a click there (no drag) switches the handles (CorelDRAW)
-      if (!h) { const o = E.selHl && E.selHl.objectAt ? E.selHl.objectAt(fx, fy) : null; st.click = { x: e.clientX, y: e.clientY, same: !!o && sameObj(o, L) }; return; }
+      if (!h) { const o = E.selHl && E.selHl.objectAt ? E.selHl.objectAt(fx, fy) : null; st.click = { x: e.clientX, y: e.clientY, same: !!o && Ls.some((x) => sameObj(o, x)) }; return; }
       e.stopImmediatePropagation(); e.preventDefault();
-      const leaves = leavesOf(L).filter((x) => x.visible !== false && x.canvas);
-      // 2.453.0: a frame locked to its contents - they go with it (drawn clipped to it while dragging)
-      const isFr = !!(E.frames && E.frames.isFrame(L) && L.frame.lock !== false && E.frames.editing() !== L.id);
-      const kids = isFr ? E.frames.kidsOf(L).filter((x) => x.type !== "group" && x.visible !== false && x.canvas) : [];
+      const leaves = [], kids = []; let frame = null;
+      for (const T of Ls) {
+        for (const x of leavesOf(T)) if (x.visible !== false && x.canvas && !leaves.includes(x)) leaves.push(x);
+        // 2.453.0: a frame locked to its contents - they go with it (drawn clipped to it while dragging; several picked: unclipped)
+        const isFr = !!(E.frames && E.frames.isFrame(T) && T.frame.lock !== false && E.frames.editing() !== T.id);
+        if (isFr) { if (Ls.length === 1) frame = T; for (const x of E.frames.kidsOf(T)) if (x.type !== "group" && x.visible !== false && x.canvas && !kids.includes(x) && !leaves.includes(x)) kids.push(x); }
+      }
+      if (!frame) { leaves.push(...kids); kids.length = 0; }
       const hide = leaves.concat(kids);
-      st.drag = { L, b, h, p0: [fx, fy], m: [1, 0, 0, 1, 0, 0], leaves, kids, frame: isFr ? L : null, hide, was: hide.map((x) => x.visible) };
+      st.drag = { L, Ls, b, h, p0: [fx, fy], m: [1, 0, 0, 1, 0, 0], leaves, kids, frame, hide, was: hide.map((x) => x.visible) };
       for (const x of hide) x.visible = false;                         // shown on the overlay where it goes instead
       E.renderSoon();
       showCursor(cursorKind(st.mode, h), true);                       // 2.836.0: the arrow filled in the accent while it drags
@@ -227,7 +256,7 @@
       showCursor(cursorKind(st.mode, d.h), false);                    // 2.836.0: back to the plain arrow (still over the handle)
       d.hide.forEach((x, i) => { x.visible = d.was[i]; });
       if (isIdentity(d.m)) { E.renderSoon(); E.drawOverlay(); return; }
-      apply(d.L, d.m, st.mode === "rotate" ? (d.h.length === 2 ? "rotate" : "skew") : "scale");
+      apply(d.Ls, d.m, st.mode === "rotate" ? (d.h.length === 2 ? "rotate" : "skew") : "scale");
     };
     stage.addEventListener("pointerup", finish, true);
     stage.addEventListener("pointercancel", () => finish(null), true);
@@ -246,22 +275,24 @@
 
     /** the matrix onto the layer (all of a group's layers) - one undo step */
     function apply(L, m, label) {
+      const Ls = Array.isArray(L) ? L : [L];                            // 3.232.0: several picked = all of them, one step
       const before = E.snapStruct(), list = [];
-      try { E.dockers.xformLayer(L, m, list); }
+      try { for (const x of Ls) E.dockers.xformLayer(x, m, list); }
       catch (er) { E.putStruct(before); say(label + ": " + er.message); E.refresh(); return false; }
       list.push({ t: "struct", before, after: E.snapStruct() });
-      E.push({ t: "multi", list, label }); st.cache = null;
+      E.push({ t: "multi", list, label: Ls.length > 1 ? label + " " + Ls.length + " layers" : label }); st.cache = null; st.mcache = null;
+      if (E.xformDone) { try { E.xformDone(Ls, m); } catch (er) { /* a listener */ } }
       E.refresh(); E.renderLayersPanel(); E.drawOverlay();
       return true;
     }
     /** the options bar's transform options, round the layer's centre */
     function byOptions(kind, a, b2) {
-      const L = target(); if (!L) return say("pick a layer to transform (its position is not locked)");
-      const b = boxNow(L); if (!b) return say("nothing to transform there (empty layer?)");
+      const Ls = targets(); if (!Ls.length) return say("pick a layer to transform (its position is not locked)");
+      const b = boxSet(Ls); if (!b) return say("nothing to transform there (empty layer?)");
       const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
       const m = kind === "rotate" ? turnAbout(a, cx, cy) : kind === "flipH" ? scaleAbout(-1, 1, cx, cy) : kind === "flipV" ? scaleAbout(1, -1, cx, cy) : scaleAbout(a / 100, b2 / 100, cx, cy);
       if (isIdentity(m)) return;
-      return apply(L, m, kind === "scale" ? "scale" : kind === "rotate" ? "rotate" : "flip");
+      return apply(Ls, m, kind === "scale" ? "scale" : kind === "rotate" ? "rotate" : "flip");
     }
     const opt = Object.assign({ ang: 15, sw: 100, sh: 100, link: true }, store.get("xh.opt", {}) || {});
     function addOptions() {
@@ -293,7 +324,7 @@
     const ob = doc.getElementById("kxOpts");
     if (ob && root.MutationObserver) new root.MutationObserver(() => addOptions()).observe(ob, { childList: true });
     addOptions();
-    E.handles = { state: () => ({ mode: st.mode, dragging: !!st.drag }), setMode: (m, quiet) => setMode(m, quiet !== false), apply, byOptions, box: () => { const L = target(); return L ? boxNow(L) : null; } };
+    E.handles = { state: () => ({ mode: st.mode, dragging: !!st.drag }), setMode: (m, quiet) => setMode(m, quiet !== false), apply, byOptions, targets, box: () => boxSet(targets()) };
   }
 
   const PCHandles = { HANDLES, cursorKind, cursorCss, nextMode, mul, about, turnAbout, scaleAbout, handlePoints, hitHandle, matrixFor, isIdentity, install };

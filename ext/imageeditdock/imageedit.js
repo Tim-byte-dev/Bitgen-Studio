@@ -1754,14 +1754,22 @@
     /** arrow keys with the move tool: 1 px (Shift: 10) */
     function nudge(dx, dy) {
       const L = layer(); if (!L) return;
-      if (L.locks && (L.locks.pos || L.locks.all)) return say("the layer's position is locked");
-      const before = snapStruct(), list = [];
-      const all = withLinked(L.type === "group" ? inGroup(L) : [L]);   // 3.225.0: + a blend's ends
+      // 3.232.0 (Tim: "selecting a group of objects will allow the group to be rotated/moved or skewed all together"): every
+      // picked layer (pcmultisel.js) moves - it was the active one alone
+      const many = E.multi && E.multi.list ? E.multi.list().filter((x) => !(x.locks && (x.locks.pos || x.locks.all))) : [];
+      if (many.length < 2 && L.locks && (L.locks.pos || L.locks.all)) return say("the layer's position is locked");
+      const tops = many.length > 1 ? many : [L], before = snapStruct(), list = [];
+      const all = withLinked(spread(tops));                   // 3.225.0: + a blend's ends
       for (const x of all) shiftLayer(x, dx, dy, list);
       if (E.moveBoard) E.moveBoard(L, dx, dy);              // 2.447.0: an artboard's rectangle goes with it (pcartboards.js)
       push({ t: "multi", list: list.concat([{ t: "struct", before, after: snapStruct() }]), label: "nudge" });
+      xformed(tops, [1, 0, 0, 1, dx, dy]);
       refresh(); renderLayersPanel();
     }
+    /** 3.232.0: a group's layers in its place (several picked: each group spread into its contents) */
+    const spread = (Ls) => { const out = []; for (const x of Ls) for (const y of x.type === "group" ? inGroup(x) : [x]) if (!out.includes(y)) out.push(y); return out; };
+    /** 3.232.0: a finished move / transform of these layers - Ctrl+D repeats it on the next copy (pcmultisel.js smart duplicate) */
+    const xformed = (Ls, m) => { if (E.xformDone) { try { E.xformDone(Ls, m); } catch (er) { /* a listener */ } } };
 
     /* ---------------- pointer ---------------- */
     // 2.570.0: the 🖊 Pen tab's pressure curve / levels / tilt (pctablet.js) when it is loaded
@@ -1886,7 +1894,7 @@
         let dx = Math.round(fx - d.x0), dy = Math.round(fy - d.y0); if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
         const ddx = dx - d.last[0], ddy = dy - d.last[1]; if (!ddx && !ddy) return;
         d.last = [dx, dy];
-        const A = layer(), all = withLinked(d.multi ? d.multi : A.type === "group" ? inGroup(A) : [A]);   // 3.225.0: + a blend's ends
+        const A = layer(), all = withLinked(d.multi ? spread(d.multi) : A.type === "group" ? inGroup(A) : [A]);   // 3.225.0: + a blend's ends; 3.232.0: a picked group's contents
         for (const L of all) shiftLayer(L, ddx, ddy, d.list);
         if (E.moveBoard) E.moveBoard(A, ddx, ddy);          // 2.447.0: an artboard's rectangle goes with it
         renderSoon(); return;
@@ -1919,9 +1927,9 @@
         if (d.whole) shiftMask(L, dx, dy, list);
         if (d.whole && L.vmask && L.vmask.linked !== false && (dx || dy) && E.shiftVmask) { const vb = snapStruct(); E.shiftVmask(L, dx, dy); list.push({ t: "struct", before: vb, after: snapStruct() }); }
         if (d.selBefore && hasSel() && (dx || dy)) { const nx = P.shift(S.sel, S.w, S.h, dx, dy); list.push({ t: "sel", before: d.selBefore, after: Uint8Array.from(nx) }); setSel(nx, true); }
-        push({ t: "multi", list: list.filter(Boolean), label: "move" }); refresh(); renderLayersPanel(); return;
+        push({ t: "multi", list: list.filter(Boolean), label: "move" }); if (d.whole && (dx || dy)) xformed([L], [1, 0, 0, 1, dx, dy]); refresh(); renderLayersPanel(); return;
       }
-      if (d.moveSet) { if (d.last[0] || d.last[1]) push({ t: "multi", list: d.list.concat([{ t: "struct", before: d.before, after: snapStruct() }]), label: "move" }); refresh(); renderLayersPanel(); return; }
+      if (d.moveSet) { if (d.last[0] || d.last[1]) { push({ t: "multi", list: d.list.concat([{ t: "struct", before: d.before, after: snapStruct() }]), label: "move" }); xformed(d.multi || [layer()], [1, 0, 0, 1, d.last[0], d.last[1]]); } refresh(); renderLayersPanel(); return; }
       if (S.tool === "lasso") {
         // 2.830.0 (Tim: "don't close the selection unless the last position is 5px from the start position"): let go within 5 px of
         // the start = the selection; anywhere else the line stays open - press again to go on from its end (a straight side to the

@@ -20,6 +20,6 @@ check("RIGHT-CLICK on the canvas: the layer there picked, Edit Frame Contents / 
   /addEventListener\("contextmenu"/.test(FR) && /items\.push\("frame\.finish", sep, "frame\.extract", "frame\.lock"\)/.test(FR) && /items\.push\("frame\.edit", "frame\.extract", "frame\.lock"\)/.test(FR) && /items\.push\("frame\.insert", "frame\.place"\)/.test(FR) && /E\.ui\.menuAt\(items/.test(FR));
 check("the double-click no longer enters editing (it is the Move tool's rotate handles - 2.452.0)", !/addEventListener\("dblclick"[\s\S]{0,200}edit\(F\)/.test(FR));
 check("the handles: a locked layer's frame is the target; dragging a frame carries its contents (hidden, drawn clipped to it), applied through the frame (FOLLOW moves them in the same undo step)",
-  /E\.frames\.owner\(L\); if \(o\) L = o;/.test(HD) && /E\.frames\.kidsOf\(L\)/.test(HD) && /g\.clip\("evenodd"\)/.test(HD) && /owner, kidsOf \}/.test(FR));
+  /E\.frames\.owner\(L\); if \(o\) L = o;/.test(HD) && /E\.frames\.kidsOf\([LT]\)/.test(HD) && /g\.clip\("evenodd"\)/.test(HD) && /owner, kidsOf \}/.test(FR));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -45,7 +45,7 @@ check("outside rings leave the shape's own pixels to the content", inner === 0, 
 // ---- the wiring
 const ie = read("ext/imageeditdock/imageedit.js"), dk = read("ext/imageeditdock/pcdockers.js"), hd = read("ext/imageeditdock/pchandles.js"), bl = read("ext/imageeditdock/pcblend.js");
 check("imageedit: withLinked (E.linkedLayers, each once, the linked first) used by the drag, the arrow keys and Align; a blend's own shift = refresh",
-  /function withLinked\(list\)/.test(ie) && /all = withLinked\(d\.multi/.test(ie) && /const all = withLinked\(L\.type === "group"/.test(ie)
+  /function withLinked\(list\)/.test(ie) && /all = withLinked\(d\.multi/.test(ie) && /const all = withLinked\((L\.type === "group"|spread\(tops\))/.test(ie)
   && /for \(const x of withLinked\(\[L\]\)\) shiftLayer/.test(ie) && /L\.type === "shape" && L\.vblend\) \{ if \(E\.blend && E\.blend\.refresh\) E\.blend\.refresh\(L, true\)/.test(ie) && /shiftMask, withLinked, layerAt/.test(ie));
 check("pcdockers: boxOf asks E.blend.boxOf; xformLayer turns the linked layers once per step (the list), blends last, a blend leaf = refresh",
   /if \(L\.vblend && E\.blend && E\.blend\.boxOf\) return E\.blend\.boxOf\(L, boxOf\)/.test(dk) && /const doneIn = new WeakMap\(\)/.test(dk) && /first\.concat\(last\)/.test(dk)

@@ -19,8 +19,14 @@
  *   ungroup that group"): Layer ▸ Delete Layer - the Layers panel's 🗑, Shift+Del - deletes every picked layer too (one
  *   undo step); Ctrl+G (Layer ▸ Group Layers) puts every picked layer in ONE new group (above the top one picked, the
  *   panel's order kept), and with one group selected it ungroups it. One plain layer: grouped alone, as before.
- * Pure (Node: scripts/test-multisel.js, test-layers547.js): boxPick(boxes, rect, crossing), rangeIds(order, a, b), norm(rect),
- *   groupKey(n, activeType) -> "many" | "ungroup" | "one" | null.
+ * 3.232.0 (Tim: "when using ctrl+d can u make it like coreldraw, move or rotate the next part by the same distance/amount as the
+ *   last ctrl D object"): SMART DUPLICATE - Ctrl+D, then move / turn / scale / skew the copy (Move tool, arrow keys, the
+ *   handles, the options bar, the Transform docker), then Ctrl+D again with the copy still picked: the new copy gets the SAME
+ *   step - the same shift, and the same turn / scale / skew round its own middle - and every Ctrl+D after it repeats it (a
+ *   row, a fan, a spiral). Change the latest copy and the step changes with it. Copy + step = ONE undo step. The finished
+ *   transforms reach E.xformDone(layers, matrix) (imageedit.js move / nudge, pchandles.js, pcdockers.js).
+ * Pure (Node: scripts/test-multisel.js, test-layers547.js, test-ie323200.js): boxPick(boxes, rect, crossing), rangeIds(order, a, b),
+ *   norm(rect), groupKey(n, activeType) -> "many" | "ungroup" | "one" | null; mulM(a, b) (a after b), isId(m), smartStep(m, c).
  */
 (function (root) {
   "use strict";
@@ -44,7 +50,17 @@
     if (activeType === "group") return "ungroup";
     return activeType ? "one" : null;
   }
-  const pure = { norm, boxPick, rangeIds, groupKey };
+  /** 3.232.0: matrices [a, b, c, d, e, f] (x' = a x + c y + e, y' = b x + d y + f) - a after b */
+  const mulM = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+  const isId = (m) => !m || (Math.abs(m[0] - 1) < 1e-6 && Math.abs(m[1]) < 1e-6 && Math.abs(m[2]) < 1e-6 && Math.abs(m[3] - 1) < 1e-6 && Math.abs(m[4]) < 1e-3 && Math.abs(m[5]) < 1e-3);
+  /** 3.232.0 smart duplicate: the last copy was made with its middle at c and has been transformed by m since -> the step for
+   *  the next copy (made where the last one is now, middle c2 = m(c)): the same turn / scale / skew round c2 and the same shift
+   *  (x -> A (x - c2) + c2 + d, d = c2 - c) -> {m, c: c2} */
+  function smartStep(m, c) {
+    const c2 = [m[0] * c[0] + m[2] * c[1] + m[4], m[1] * c[0] + m[3] * c[1] + m[5]], dx = c2[0] - c[0], dy = c2[1] - c[1];
+    return { m: [m[0], m[1], m[2], m[3], c2[0] + dx - (m[0] * c2[0] + m[2] * c2[1]), c2[1] + dy - (m[1] * c2[0] + m[3] * c2[1])], c: c2 };
+  }
+  const pure = { norm, boxPick, rangeIds, groupKey, mulM, isId, smartStep };
 
   function install(E) {
     const { S, D, say } = E, SH = root.PCSelHl;
@@ -171,18 +187,34 @@
     };
     /** 3.223.0 (Tim: Ctrl+D duplicates "just like coreldraw does"): the picked layers duplicated - ONE ↶ step, the copies picked
         (a picked layer inside a picked group comes with its group) */
+    let sd = null;                                     // 3.232.0: the last Ctrl+D - {ids (the copies), c (their middle when made), m (since)}
+    const sameSet = (ids) => !!sd && ids.length === sd.ids.size && ids.every((i) => sd.ids.has(i));
+    E.xformDone = (Ls, m) => { if (sd && Ls && Ls.length && sameSet(Ls.map((x) => x.id))) sd.m = mulM(m, sd.m); };
+    const middle = (ids) => { const bs = ids.map((id) => byId(id)).filter(Boolean).map((L) => E.dockers.boxOf(L)).filter((b) => b && b.w >= 0); if (!bs.length) return [0, 0]; const x0 = Math.min(...bs.map((b) => b.x)), y0 = Math.min(...bs.map((b) => b.y)), x1 = Math.max(...bs.map((b) => b.x + b.w)), y1 = Math.max(...bs.map((b) => b.y + b.h)); return [(x0 + x1) / 2, (y0 + y1) / 2]; };
     function duplicateAll() {
-      const Ls = list(); if (Ls.length < 2) { E.duplicateLayer(); return 1; }
-      const ids = new Set(Ls.map((L) => L.id)), under = (L) => { let p = L.parent; while (p != null) { if (ids.has(p)) return true; const P = byId(p); p = P ? P.parent : null; } return false; };
-      const todo = S.layers.filter((L) => ids.has(L.id) && !under(L)), n0 = S.undo.length, copies = [];
-      todo.forEach((L) => { E.setActive(S.layers.indexOf(L)); E.duplicateLayer(); const C = E.layer(); if (C && C !== L) copies.push(C.id); });
-      const added = S.undo.splice(n0);
-      if (added.length) { S.undo.push({ t: "struct", before: added[0].before, after: added[added.length - 1].after, label: "duplicate " + copies.length + " layers" }); if (E.ui && E.ui.history) E.ui.history(); }
-      set(copies, copies[copies.length - 1]);
-      say("⧉ " + copies.length + " layers duplicated (they are picked now)");
+      const Ls = list(), src = Ls.length >= 2 ? Ls : E.layer() ? [E.layer()] : []; if (!src.length) return 0;
+      const step = sameSet(src.map((L) => L.id)) && !isId(sd.m) ? smartStep(sd.m, sd.c) : null;   // the last copy was moved / turned
+      const n0 = S.undo.length, copies = [];
+      if (Ls.length < 2) { const A = E.layer(); E.duplicateLayer(); const C = E.layer(); if (C && C !== A) copies.push(C.id); }
+      else {
+        const ids = new Set(Ls.map((L) => L.id)), under = (L) => { let p = L.parent; while (p != null) { if (ids.has(p)) return true; const P = byId(p); p = P ? P.parent : null; } return false; };
+        const todo = S.layers.filter((L) => ids.has(L.id) && !under(L));
+        todo.forEach((L) => { E.setActive(S.layers.indexOf(L)); E.duplicateLayer(); const C = E.layer(); if (C && C !== L) copies.push(C.id); });
+      }
+      if (step && copies.length && E.dockers && E.dockers.xformLayer) {   // the same step again
+        const before = E.snapStruct(), lst = [];
+        try { for (const id of copies) { const C = byId(id); if (C) E.dockers.xformLayer(C, step.m, lst); } lst.push({ t: "struct", before, after: E.snapStruct() }); E.push({ t: "multi", list: lst, label: "repeat" }); }
+        catch (er) { E.putStruct(before); }
+      }
+      const added = S.undo.splice(n0), label = (copies.length > 1 ? "duplicate " + copies.length + " layers" : "duplicate layer") + (step ? " (the same step)" : "");
+      if (added.length) { S.undo.push(added.every((x) => x.t === "struct") ? { t: "struct", before: added[0].before, after: added[added.length - 1].after, label } : { t: "multi", list: added, label }); if (E.ui && E.ui.history) E.ui.history(); }
+      if (copies.length > 1) set(copies, copies[copies.length - 1]); else { S.picks = []; S.objSel = true; }
+      sd = copies.length ? (step ? { ids: new Set(copies), c: step.c, m: step.m } : { ids: new Set(copies), c: middle(copies), m: [1, 0, 0, 1, 0, 0] }) : null;
+      if (E.refresh) E.refresh(); E.renderLayersPanel(); E.drawOverlay();
+      say(step ? `⧉ duplicated with the same step as the last copy - Ctrl+D again repeats it` : `⧉ ${copies.length > 1 ? copies.length + " layers" : "layer"} duplicated - move / turn the copy, then Ctrl+D repeats that step`);
       return copies.length;
     }
-    E.multi = { list, count, has, clear, set, toggle, hit, deleteAll, groupAll, duplicateAll, box: () => box && norm(box) };
+    E.multi = { list, count, has, clear, set, toggle, hit, deleteAll, groupAll, duplicateAll, box: () => box && norm(box), smart: () => sd && { ids: [...sd.ids], c: sd.c, m: sd.m } };
   }
   const PCMultiSel = Object.assign({ install }, pure);
   if (typeof module !== "undefined" && module.exports) module.exports = PCMultiSel;

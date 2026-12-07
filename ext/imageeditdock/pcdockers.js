@@ -240,7 +240,7 @@
       const boxes = Ls.map(boxOf).filter(Boolean); if (!boxes.length) return say("nothing to transform there (empty layer?)");
       const b = union(boxes), o = Object.assign({}, DS, { x: DS.tab === "skew" ? DS.kx : DS.x, y: DS.tab === "skew" ? DS.ky : DS.y });
       const m = transformFor(o, b), n = Math.max(0, Math.min(100, Math.round(+DS.copies || 0)));
-      if (!n) runOn("transform", Ls, (list) => { for (const L of Ls) xformLayer(L, m, list); });
+      if (!n) { if (runOn("transform", Ls, (list) => { for (const L of Ls) xformLayer(L, m, list); }) && E.xformDone) E.xformDone(Ls, m); }   // 3.232.0: Ctrl+D repeats it (smart duplicate)
       else {
         // copies: each a duplicate of the last, one more step on (Duplicate Layer + the transform: two undo steps a copy)
         let src = Ls.slice();

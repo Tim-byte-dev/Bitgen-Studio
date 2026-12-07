@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.232.0": [
+      {
+        "id": "smartdup",
+        "text": "Image editor: pick a shape, Ctrl+D, drag the copy a bit to the side (or turn it with the handles), Ctrl+D again a few times - each new copy takes the same step (a row / a fan)",
+        "where": "🖼 Image editor ▸ Ctrl+D"
+      },
+      {
+        "id": "multixf",
+        "text": "Image editor: pick two or three shapes (Shift+click), Move tool (V): the handles go round all of them - scale, click again and turn / skew - all move together; the arrow keys move them all",
+        "where": "🖼 Image editor ▸ Move tool with several picked"
+      }
+    ],
     "3.231.0": [
       {
         "id": "blend-live",

@@ -3993,6 +3993,18 @@ and place - ONE ↶ step. Whether the picked / clicked shapes stay is the Shapin
 **Ctrl+D** duplicates the picked layer(s) - several at once in ONE ↶ step, the copies picked. **Alt+D** deselects (it was
 Ctrl+D).
 
+**Smart duplicate (3.232.0):** after **Ctrl+D**, move, turn, scale or skew the copy (drag it, the arrow keys, the Move
+tool's handles, the options bar's turns / flips / scales, the Transform docker), then press **Ctrl+D** again while the copy
+is still picked: the new copy gets the **same step** - the same distance, and the same turn / scale / skew round its own
+middle. Every Ctrl+D after that repeats it, so a few presses make a row, a fan or a spiral. Change the newest copy and the
+step changes with it. Each copy (with its step) is one ↶ step. Pick something else and Ctrl+D is a plain copy again.
+
+**Several picked at once (3.232.0):** with two or more layers picked (Shift / Ctrl + click, or a box drawn with no tool),
+the Move tool's handles go round **all of them**: scale, turn (the corners in the rotate handles) and skew (the sides)
+act on every picked layer round the set's middle, and so do the options bar's ∠ / ⟲90 / ⟳90 / ⇋ / ⇵ / ⤡ - one ↶ step.
+The arrow keys move every picked layer too (they moved the active one alone), and a picked group moves with all its
+layers.
+
 ### Drawing tools: shapes (F6), Artistic Media, dimensions and connectors (F8) (2.428.0)
 
 Everything they draw is a vector line layer - the outline pen (F12), the fill,
