@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.225.0": [
+      {
+        "id": "blend-pick-move",
+        "text": "Image editor: make a Blend between two shapes (Blend tool, drag one onto the other), take the Move tool and click on the steps in the middle - the handles go round the whole blend (both ends); drag it - the two ends and the steps move together; ↶ = one step back",
+        "where": "🖼 Image editor ▸ Move tool"
+      },
+      {
+        "id": "blend-rotate",
+        "text": "Click the picked blend again (the rotate handles) and turn a corner - the whole blend turns (the ends too, the steps redrawn between them); a click on one end still picks just that end",
+        "where": "🖼 Image editor ▸ Move tool"
+      },
+      {
+        "id": "contour-centre",
+        "text": "Contour tool on a shape with an Inside contour: a ⌖ handle sits in its middle - drag it toward an edge: the rings lean toward it (a tunnel look), live, one undo step; ⌖ Re-centre on the bar puts it back; with an Outside contour the rings lean out like an extrude",
+        "where": "🖼 Image editor ▸ Contour tool (G)"
+      }
+    ],
     "3.224.0": [
       {
         "id": "obj-quads",

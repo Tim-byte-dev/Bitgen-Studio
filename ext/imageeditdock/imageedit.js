@@ -1690,6 +1690,7 @@
     /** shift a layer's content by (dx, dy): pixels (and a linked mask) or a text / shape layer's settings */
     function shiftLayer(L, dx, dy, list) {
       if (L.type === "text" && L.text) { L.text.x += dx; L.text.y += dy; D.rasterize(L); }
+      else if (L.type === "shape" && L.vblend) { if (E.blend && E.blend.refresh) E.blend.refresh(L, true); }   // 3.225.0: a blend is drawn from its ends - they moved (withLinked), it follows (pcblend.js)
       else if (L.type === "shape" && L.shape) { L.shape.x += dx; L.shape.y += dy; D.rasterize(L); }
       else if (L.type === "smart" && E.smartShift) E.smartShift(L, dx, dy);   // 2.422.0: a smart object moves its transform
       else if (L.type === "sketch" && L.sketch && win.PCSketch) { win.PCSketch.translate(L.sketch, dx, dy); D.rasterize(L); }
@@ -1701,6 +1702,14 @@
       }
       if (L.type === "pixel" || L.type === "text" || L.type === "shape" || L.type === "smart" || L.type === "sketch" || L.type === "doc") shiftMask(L, dx, dy, list);
       if (E.shiftVmask) E.shiftVmask(L, dx, dy);          // 2.421.0: a linked VECTOR mask moves too (the struct step records it)
+    }
+    /** 3.225.0 (Tim: "allow the blend layers to be picked, moved or rotated"): what moves WITH a layer - a blend's two ends and
+     *  its path (pcblend.js E.linkedLayers) - each layer once, the linked ones before the layer that follows them */
+    function withLinked(list) {
+      if (!E.linkedLayers) return list;
+      const out = [], seen = new Set(), add = (x) => { if (x && !seen.has(x)) { seen.add(x); out.push(x); } };
+      for (const L of list) { for (const x of E.linkedLayers(L) || []) if (!(x.locks && (x.locks.pos || x.locks.all))) add(x); add(L); }
+      return out;
     }
     /** a LINKED mask moves with its layer (Photoshop's chain between the thumbnails) */
     function shiftMask(L, dx, dy, list) {
@@ -1735,7 +1744,7 @@
       const dy = { top: ref.y - box.y, bottom: ref.y + ref.h - (box.y + box.h), vcenter: ref.y + ref.h / 2 - (box.y + box.h / 2) }[how] || 0;
       if (!dx && !dy) return;
       const before = snapStruct(), list = [];
-      shiftLayer(L, Math.round(dx), Math.round(dy), list);
+      for (const x of withLinked([L])) shiftLayer(x, Math.round(dx), Math.round(dy), list);   // 3.225.0: + a blend's ends
       push({ t: "multi", list: list.concat([{ t: "struct", before, after: snapStruct() }]), label: "align" });
       refresh(); renderLayersPanel();
     }
@@ -1746,7 +1755,7 @@
       const L = layer(); if (!L) return;
       if (L.locks && (L.locks.pos || L.locks.all)) return say("the layer's position is locked");
       const before = snapStruct(), list = [];
-      const all = L.type === "group" ? inGroup(L) : [L];
+      const all = withLinked(L.type === "group" ? inGroup(L) : [L]);   // 3.225.0: + a blend's ends
       for (const x of all) shiftLayer(x, dx, dy, list);
       if (E.moveBoard) E.moveBoard(L, dx, dy);              // 2.447.0: an artboard's rectangle goes with it (pcartboards.js)
       push({ t: "multi", list: list.concat([{ t: "struct", before, after: snapStruct() }]), label: "nudge" });
@@ -1876,7 +1885,7 @@
         let dx = Math.round(fx - d.x0), dy = Math.round(fy - d.y0); if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
         const ddx = dx - d.last[0], ddy = dy - d.last[1]; if (!ddx && !ddy) return;
         d.last = [dx, dy];
-        const A = layer(), all = d.multi ? d.multi : A.type === "group" ? inGroup(A) : [A];
+        const A = layer(), all = withLinked(d.multi ? d.multi : A.type === "group" ? inGroup(A) : [A]);   // 3.225.0: + a blend's ends
         for (const L of all) shiftLayer(L, ddx, ddy, d.list);
         if (E.moveBoard) E.moveBoard(A, ddx, ddy);          // 2.447.0: an artboard's rectangle goes with it
         renderSoon(); return;
@@ -3067,7 +3076,7 @@
       openDoc, openImage, load, blankDoc, setFgNone, addLayer, addImageLayer, flatten, flattenCache, renderLayersPanel, structOp, setActive, newLayer, duplicateLayer,
       deleteLayer, moveLayer, moveLayerEnd, dropLayer, groupActive, newGroup, ungroupActive, toggleClip, mergeDown, mergeVisible, rasterizeLayer,
       layerFromSelection, addMask, deleteMask, toggleMask, selectFrom, newAdjust, newFill, liveSet, commitLive, cancelLive, setLayer, setTool, renderOptions,
-      setSize, choosePreset, shiftLayer, shiftMask, layerAt, alignLayer, nudge, pickColor, fillAt, clearSelectionArea, fillSelection, selectAll, deselect, reselect,
+      setSize, choosePreset, shiftLayer, shiftMask, withLinked, layerAt, alignLayer, nudge, pickColor, fillAt, clearSelectionArea, fillSelection, selectAll, deselect, reselect,
       selectInverse, modifySel, colorRange, quickMask, setFg, setBg, openFilter, repeatFilter, applyFilter, paramHtml, bindParams, docEnv, docOp, remapLayers,
       snapHistorySource, saveToImages, toggleFull, setFull, setAiMode, runAI, applyResult, discardResults, controlFromImage, closePoly, alphaBox,
       blobOf, imgOf, api, heavy,   // 3.51.0: heavy - the activity pill first, then the work

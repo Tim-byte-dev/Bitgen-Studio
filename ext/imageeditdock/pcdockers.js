@@ -161,6 +161,7 @@
     // 2.442.0: what is inside a frame follows its frame (pcframes.js), not the group around it
     const leaves = (L) => (L.type === "group" ? D.descendants(S.layers, L.id).filter((x) => x.type !== "group" && !(root.PCFrames && root.PCFrames.underFrame(S.layers, x, L.id))) : [L]);
     function boxOf(L) {
+      if (L.vblend && E.blend && E.blend.boxOf) return E.blend.boxOf(L, boxOf);   // 3.225.0: a blend = its steps + its ends (pcblend.js)
       if (L.type === "group") { const bs = leaves(L).map(boxOf).filter(Boolean); return bs.length ? union(bs) : null; }
       if (L.type === "shape" && L.shape && L.shape.mesh && L.shape._wbox) return L.shape._wbox;   // 2.608.0: a warp grid's bounds
       if (L.type === "shape" && L.shape) { if (L.shape.kind === "path") return Q.bbox(L.shape.path); const s = L.shape; return { x: Math.min(s.x, s.x + s.w), y: Math.min(s.y, s.y + s.h), w: Math.abs(s.w), h: Math.abs(s.h) }; }
@@ -170,10 +171,16 @@
     }
 
     /* ---------------- applying a matrix to a layer (one undo step for all) ---------------- */
+    // 3.225.0 (Tim: "allow the blend layers to be picked, moved or rotated"): a blend turns / scales its two ends and its path
+    // (E.linkedLayers - pcblend.js) and is drawn again from them; each layer once per step (the step's list), blends last
+    const doneIn = new WeakMap();
     function xformLayer(L, m, list) {
-      for (const x of leaves(L)) xformLeaf(x, m, list);
+      let done = list ? doneIn.get(list) : null; if (list && !done) { done = new Set(); doneIn.set(list, done); }
+      const all = (E.linkedLayers ? E.linkedLayers(L) || [] : []).concat(leaves(L)), first = all.filter((x) => !x.vblend), last = all.filter((x) => x.vblend);
+      for (const x of first.concat(last)) { if (done) { if (done.has(x.id)) continue; done.add(x.id); } xformLeaf(x, m, list); }
     }
     function xformLeaf(L, m, list) {
+      if (L.vblend) { if (E.blend && E.blend.refresh) E.blend.refresh(L, true); return; }   // 3.225.0: drawn from its ends
       const rigid = isRigidScale(m) && Math.abs(m[0] - 1) < 1e-9 && Math.abs(m[3] - 1) < 1e-9;      // a move only
       if (rigid) { E.shiftLayer(L, m[4], m[5], list); return; }
       if (L.type === "shape" && L.shape) {

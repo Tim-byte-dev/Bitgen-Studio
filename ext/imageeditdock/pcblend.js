@@ -15,8 +15,18 @@
  *   steps are spread along it (by length; Acceleration still bunches them), ⟳ Rotate turns each with the path, ⤒ Ends
  *   puts the two ends on the path's start and end. The blend follows the path too. vblend.path = its id, .rot, .P (its
  *   outline, kept up to date).
+ * 3.225.0 (Tim: "are u able to fix the blend in image-editor tools, allow the blend layers to be picked , moved or rotated,allow
+ *   user to drag contour center in contour tool"):
+ *   - a BLEND is one object: a click on its steps picks it (the Move tool's frame / handles round the steps AND the two ends -
+ *     boxOf), a drag moves it, the handles turn / scale / skew it - the two ends (and its path) are what moves
+ *     (E.linkedLayers -> the core's withLinked, pcdockers' xformLayer, pchandles' preview) and the steps are drawn again
+ *     from them (one undo step). A click on an end still picks that end alone (it can be edited as before).
+ *   - the CONTOUR's centre: with the Contour tool on a layer with a contour, a ⌖ handle sits on its centre (the middle of the
+ *     content; the inner ring with Inside / To centre, the outer ring with Outside); dragging it slides the rings toward it -
+ *     ring k by k/n of the way, so the last ring is centred on the handle (a tunnel / an extruded look); live, one undo step;
+ *     the bar's ⌖ Re-centre puts it back. styles.contour.dx / dy (px; 0 = as before).
  * Pure (Node: scripts/test-ie39700.js): resample, align, lerpPoly, lerpHex, accelT, polyOf, edt, contourPixels;
- *   (scripts/test-ie310900.js) pointAt, along.
+ *   (scripts/test-ie310900.js) pointAt, along; (scripts/test-ie322500.js) stepsBox, linkedIds, contourPixels' dx / dy.
  */
 (function (root) {
   "use strict";
@@ -91,6 +101,15 @@
   }
   /** the blend's steps as drawn (along its path when it has one) */
   const laid = (v) => { const l = steps(v.A, v.B, v.steps, v.accel); return v.path && v.P ? along(l, v.P, v.rot) : l; };
+  /** 3.225.0: the box round the drawn steps (stroke included) -> {x, y, w, h} | null */
+  function stepsBox(v) {
+    if (!v || !v.A || !v.B) return null;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const s of laid(v)) { const h = (s.strokeW || 0) / 2; for (const [x, y] of s.pts) { if (x - h < x0) x0 = x - h; if (y - h < y0) y0 = y - h; if (x + h > x1) x1 = x + h; if (y + h > y1) y1 = y + h; } }
+    return x1 >= x0 ? { x: r2(x0), y: r2(y0), w: r2(x1 - x0), h: r2(y1 - y0) } : null;
+  }
+  /** 3.225.0: the ids that move with a blend layer - its two ends and its path (when it has one) */
+  const linkedIds = (L) => (L && L.vblend ? [L.vblend.a, L.vblend.b, L.vblend.path].filter((x) => x != null && x !== "") : []);
   function draw(g, L) {
     const v = L && L.vblend; if (!v || !v.A || !v.B) return;
     for (const s of laid(v)) {
@@ -119,6 +138,24 @@
     let n = Math.max(1, Math.round(+c.steps || 5));
     if (c.dir === "center") { let m = 0; for (let i = 0; i < W * H; i++) if (inside[i] && d[i] > m) m = d[i]; n = Math.max(1, Math.ceil(m / off)); }
     const A = hexRgb(c.from || "#000000"), B = hexRgb(c.color || "#ffffff");
+    const sx = +c.dx || 0, sy = +c.dy || 0;
+    if (sx || sy) {
+      // 3.225.0: the centre dragged - ring k is the offset outline moved k/n of (dx, dy): painted outermost first, each over the
+      // last (inside: clipped to the shape; outside: the shape's own pixels left to the content above it)
+      const at = (x, y) => { const X = Math.round(x), Y = Math.round(y); return X < 0 || Y < 0 || X >= W || Y >= H ? -1 : d[Y * W + X]; };
+      const order = []; for (let k = 1; k <= n; k++) order.push(k); if (dir === "out") order.reverse();
+      for (const k of order) {
+        const t = k / n, ox = sx * t, oy = sy * t, r = A[0] + (B[0] - A[0]) * t, gg = A[1] + (B[1] - A[1]) * t, bb = A[2] + (B[2] - A[2]) * t;
+        for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          if (dir === "out" ? inside[i] : !inside[i]) continue;
+          const ds = at(x - ox, y - oy);
+          if (dir === "out" ? !(ds >= 0 && ds <= k * off + 0.5) : !(ds >= k * off - 0.5)) continue;
+          const o = i * 4; out[o] = r; out[o + 1] = gg; out[o + 2] = bb; out[o + 3] = 255;
+        }
+      }
+      return { data: out, rings: n };
+    }
     for (let i = 0; i < W * H; i++) {
       const di = d[i];
       if (dir === "out") { if (inside[i] || di > n * off + 0.5) continue; }
@@ -137,7 +174,7 @@
     let x0 = W, y0 = H, x1 = -1, y1 = -1;
     for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (src[(y * W + x) * 4 + 3] > 127) { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; }
     if (x1 < 0) return null;
-    const reach = c.dir === "outside" || !c.dir ? Math.ceil((+c.steps || 5) * (+c.offset || 6)) + 3 : 2;
+    const reach = c.dir === "outside" || !c.dir ? Math.ceil((+c.steps || 5) * (+c.offset || 6) + Math.hypot(+c.dx || 0, +c.dy || 0)) + 3 : 2;   // 3.225.0: + the centre's shift
     const bx = Math.max(0, x0 - reach), by = Math.max(0, y0 - reach), bw = Math.min(W, x1 + 2 + reach) - bx, bh = Math.min(H, y1 + 2 + reach) - by;
     const a = new Uint8Array(bw * bh); for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) a[y * bw + x] = src[((y + by) * W + x + bx) * 4 + 3];
     const r = contourPixels(a, bw, bh, c), cv = env.newCanvas(W, H), cg = cv.getContext("2d"), id = cg.createImageData(bw, bh);
@@ -152,12 +189,23 @@
     const isVec = (L) => !!(L && L.type === "shape" && L.shape && !L.shape.dim && !L.vblend);
     const byId = (id) => S.layers.find((x) => x.id === id);
     /** the blend's ends kept up to date (their outlines / colours) - a changed end redraws the blend */
-    function refresh(L) {
+    function refresh(L, force) {
       const v = L.vblend, A = byId(v.a), B = byId(v.b); if (!A || !B) return false;
+      if (force) v.key = "";                                           // 3.225.0: its ends were moved / turned in place
       const Pa = v.path ? byId(v.path) : null;   // 3.109.0: the path it runs along (gone = straight again)
       const key = (A.ver || 0) + ":" + (B.ver || 0) + ":" + (Pa ? Pa.ver || 0 : "-") + ":" + JSON.stringify([A.shape && [A.shape.x, A.shape.y, A.shape.w, A.shape.h], B.shape && [B.shape.x, B.shape.y, B.shape.w, B.shape.h], Pa && Pa.shape && [Pa.shape.x, Pa.shape.y, Pa.shape.w, Pa.shape.h]]);
       if (v.key === key && v.A && v.B) return false;
-      v.A = polyOf(A.shape); v.B = polyOf(B.shape); v.P = Pa && Pa.shape ? polyOf(Pa.shape, 400) : null; v.key = key; D.rasterize(L); return true;
+      v.A = polyOf(A.shape); v.B = polyOf(B.shape); v.P = Pa && Pa.shape ? polyOf(Pa.shape, 400) : null; v.key = key; D.rasterize(L);
+      L.ver = (L.ver || 0) + 1;                                        // 3.225.0: the frames / handles' caches see it moved
+      return true;
+    }
+    /* 3.225.0: a blend is ONE object - its ends (and path) move / turn with it (the core's withLinked, pcdockers, pchandles) */
+    E.linkedLayers = (L) => linkedIds(L).map(byId).filter(Boolean);
+    function boxOf(L, boxFn) {
+      const bs = [stepsBox(L.vblend)].concat(E.linkedLayers(L).filter((x) => x.visible !== false).map((x) => (boxFn ? boxFn(x) : null))).filter((b) => b && b.w >= 0 && b.h >= 0);
+      if (!bs.length) return null;
+      const x0 = Math.min(...bs.map((b) => b.x)), y0 = Math.min(...bs.map((b) => b.y)), x1 = Math.max(...bs.map((b) => b.x + b.w)), y1 = Math.max(...bs.map((b) => b.y + b.h));
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
     }
     let busy = false;
     const rf = E.refresh;
@@ -266,6 +314,7 @@
           + `<label title="How many rings">Steps <input type="number" id="ctN" min="1" max="100" value="${c.steps}" style="width:48px"${c.dir === "center" ? " disabled" : ""}></label>`
           + `<label title="The space between the rings (px)">Offset <input type="number" id="ctO" min="0.5" max="200" step="0.5" value="${c.offset}" style="width:52px"></label>`
           + `<label title="The last ring's colour (they go from the object's colour to it)">End <input type="color" id="ctC" value="${c.color}"></label>`
+          + (cOf(E.layer()) && (+c.dx || +c.dy) ? `<button type="button" class="ghost" id="ctMid" title="The rings' centre back in the middle (3.225.0)">⌖ Re-centre</button>` : "")
           + (cOf(E.layer()) ? `<button type="button" class="ghost" id="ctOff" title="Take the contour off">✕ Remove</button>` : "");
       },
       bindOptions(o) {
@@ -276,9 +325,12 @@
         q("ctN").onchange = () => set("steps", clamp(Math.round(+q("ctN").value || 1), 1, 100), "contour steps");
         q("ctO").onchange = () => set("offset", clamp(+q("ctO").value || 1, 0.5, 200), "contour offset");
         q("ctC").onchange = () => set("color", q("ctC").value, "contour colour");
+        if (q("ctMid")) q("ctMid").onclick = () => { E.setLayer(L, "contour centre", (x) => { x.styles = Object.assign({}, x.styles); x.styles.contour = Object.assign({}, x.styles.contour); delete x.styles.contour.dx; delete x.styles.contour.dy; }); E.renderOptions(); };
         if (q("ctOff")) q("ctOff").onclick = () => { E.setLayer(L, "remove contour", (x) => { x.styles = Object.assign({}, x.styles); delete x.styles.contour; }); E.renderOptions(); };
       },
       down(e, fx, fy) {
+        const h = centreOf(E.layer());                                  // 3.225.0: the ⌖ handle on the contour's centre
+        if (h && Math.hypot(fx - h.x, fy - h.y) <= 9 / (S.zoom || 1)) { cd = { L: E.layer(), centre: true, x0: fx, y0: fy, dx0: h.dx, dy0: h.dy, moved: false }; return; }
         const i = E.layerAt(Math.round(fx), Math.round(fy)), L = i >= 0 ? S.layers[i] : null;
         if (!L || L.type === "adjust" || L.type === "group" || L.locked) { say("Contour: press in a shape, a text or a picture and drag out (or in)"); return false; }
         if (S.active !== i) E.setActive(i);
@@ -287,6 +339,11 @@
       move(e, fx, fy) {
         if (!cd) return; const d = cd, dist = Math.hypot(fx - d.x0, fy - d.y0); if (!d.moved && dist < 3) return;
         d.moved = true;
+        if (d.centre) {                                                 // 3.225.0: the centre dragged - live, one step on letting go
+          let dx = r2(d.dx0 + fx - d.x0), dy = r2(d.dy0 + fy - d.y0); if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
+          E.liveSet(d.L, (x) => { x.styles = Object.assign({}, x.styles || {}); x.styles.contour = Object.assign({}, x.styles.contour, { dx, dy }); });
+          d.dx = dx; d.dy = dy; E.drawOverlay(); return;
+        }
         const inside = E.layerAt(Math.round(fx), Math.round(fy)) === S.layers.indexOf(d.L), dir = copt.dir === "center" && inside ? "center" : inside ? "inside" : "outside";
         const n = copt.steps, off = clamp(r2(dist / Math.max(1, n)), 0.5, 200);
         E.liveSet(d.L, (x) => { x.styles = Object.assign({}, x.styles || {}); x.styles.contour = { on: true, dir, steps: n, offset: off, color: copt.color, from: fromOf(x) }; });
@@ -294,20 +351,38 @@
       },
       up() {
         const d = cd; cd = null; if (!d || !d.moved) return;
+        if (d.centre) { E.commitLive("contour centre"); E.renderOptions(); E.drawOverlay(); return say(`contour centre moved ${Math.round(Math.hypot(d.dx, d.dy))} px - the rings lean toward it; ⌖ Re-centre on the bar puts it back`); }
         E.commitLive("contour"); copt.dir = d.dir; copt.offset = d.off; keepC(); E.renderOptions();
         say(`contour ${d.dir}: ${copt.steps} rings, ${d.off} px apart - Steps, Offset and the End colour on the bar`);
       },
       key(ev) { if (ev.key === "Escape" && cd) { if (cd.moved) E.cancelLive(); cd = null; return true; } return false; },
       leave() { if (cd) { if (cd.moved) E.cancelLive(); cd = null; } },
     };
+    /** 3.225.0: where the contour's ⌖ handle is - the content's middle + the shift (dx, dy) -> {x, y, dx, dy} | null */
+    let cbox = null;
+    function centreOf(L) {
+      const c = cOf(L); if (!c || !L.canvas) return null;
+      const k = L.id + ":" + (L.ver || 0) + ":" + JSON.stringify(L.shape ? [L.shape.x, L.shape.y, L.shape.w, L.shape.h] : L.text ? [L.text.x, L.text.y] : 0);
+      if (!cbox || cbox.k !== k) { let b = null; try { b = E.dockers && E.dockers.boxOf && L.type !== "pixel" ? E.dockers.boxOf(L) : null; if (!b && E.alphaBox) b = E.alphaBox(L.canvas); } catch (e) { b = null; } cbox = { k, b }; }
+      const b = cbox.b; if (!b || !(b.w > 0) || !(b.h > 0)) return null;
+      const dx = +c.dx || 0, dy = +c.dy || 0;
+      return { x: b.x + b.w / 2 + dx, y: b.y + b.h / 2 + dy, dx, dy };
+    }
     (E.overlayHooks = E.overlayHooks || []).push((g, px) => {
+      if (S.tool === "contour" && !(cd && !cd.centre)) {
+        const h = centreOf(E.layer());
+        if (h) {
+          const r = 7 * px; g.save(); g.lineWidth = 2 * px; g.strokeStyle = "#ffffff"; g.beginPath(); g.arc(h.x, h.y, r, 0, Math.PI * 2); g.stroke();
+          g.lineWidth = px; g.strokeStyle = "#2680eb"; g.beginPath(); g.arc(h.x, h.y, r, 0, Math.PI * 2); g.moveTo(h.x - r * 1.6, h.y); g.lineTo(h.x + r * 1.6, h.y); g.moveTo(h.x, h.y - r * 1.6); g.lineTo(h.x, h.y + r * 1.6); g.stroke(); g.restore();
+        }
+      }
       if (S.tool === "blend" && bd) { g.save(); g.strokeStyle = "#2680eb"; g.lineWidth = 1.5 * px; g.setLineDash([5 * px, 4 * px]); g.beginPath(); g.moveTo(bd.x0, bd.y0); g.lineTo(bd.x1, bd.y1); g.stroke(); g.restore(); }
-      if (S.tool === "contour" && cd && cd.moved) { g.save(); g.strokeStyle = "#2680eb"; g.lineWidth = px; g.setLineDash([4 * px, 3 * px]); g.beginPath(); g.moveTo(cd.x0, cd.y0); g.lineTo(cd.x1, cd.y1); g.stroke(); g.restore(); }
+      if (S.tool === "contour" && cd && cd.moved && !cd.centre) { g.save(); g.strokeStyle = "#2680eb"; g.lineWidth = px; g.setLineDash([4 * px, 3 * px]); g.beginPath(); g.moveTo(cd.x0, cd.y0); g.lineTo(cd.x1, cd.y1); g.stroke(); g.restore(); }
     });
-    E.blend = { create, separate, refresh, steps };
+    E.blend = { create, separate, refresh, steps, boxOf, centreOf };
   }
 
-  const api = { resample, align, lerpPoly, lerpHex, accelT, polyOf, steps, pointAt, along, draw, edt, contourPixels, contourCanvas, install };
+  const api = { resample, align, lerpPoly, lerpHex, accelT, polyOf, steps, pointAt, along, stepsBox, linkedIds, draw, edt, contourPixels, contourCanvas, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCBlend = api;
 })(typeof window !== "undefined" ? window : globalThis);

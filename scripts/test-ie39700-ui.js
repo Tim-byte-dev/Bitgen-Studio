@@ -79,7 +79,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => { const o = document.getElementById("ctN"); o.value = "2"; o.dispatchEvent(new Event("change")); });
     const c2 = await ev(() => window.imageEditorInstance.E.layer().styles.contour.steps);
     check("Steps on the bar changes the layer's contour", c2 === 2, c2);
-    await drag([[120, 200], [100, 200]], 8);
+    await drag([[135, 200], [100, 200]], 8);   // 3.225.0: off the ⌖ centre handle (120, 200) - a press on it drags the centre
     const c3 = await ev(() => window.imageEditorInstance.E.layer().styles.contour);
     check("a drag that ends inside = an inside contour", c3 && c3.dir === "inside", c3);
     await ev(() => { window.imageEditorInstance.E.renderOptions(); document.getElementById("ctOff").click(); });

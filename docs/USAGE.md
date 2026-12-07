@@ -13242,6 +13242,18 @@ Both are in the Gradient group of the tool column (**G**, Shift+G steps through 
     **Steps** (how many rings), **Offset** (px between them), **End** colour, **✕ Remove**.
   - The contour is part of the layer's effects: it moves and scales with the layer and comes back on undo.
 
+### A blend is one object; drag the contour's centre (3.225.0)
+
+- **Pick a blend by its steps** - with the Move tool, a click on the shapes in between picks the blend: the handles go round
+  the whole thing (both ends and the steps). A **drag** moves it (the two ends move and the steps are drawn again between
+  them), the arrow keys nudge it, Align moves it; a click on it again gives the **rotate / skew** handles - the whole blend
+  turns (the ends too). One ↶ step each. A blend along a path moves its path with it.
+- A click on one **end** still picks that end alone - change its shape or colour and the blend follows, as before.
+- **The contour's centre** - with the Contour tool on a layer that has a contour, a ⌖ handle sits in its middle. Drag it and
+  the rings lean toward it: each ring moves part of the way, the last one is centred on the handle (Inside / To centre: a
+  tunnel; Outside: an extruded look). Live while dragging, one ↶ step; Esc while dragging cancels; **⌖ Re-centre** on the bar
+  puts the rings back in the middle. (A press on the ⌖ drags the centre - start a new contour away from it.)
+
 ### Envelope and Distort (3.98.0)
 
 Both are in the Gradient group of the tool column (**G**, Shift+G steps through it), after Blend and Contour.

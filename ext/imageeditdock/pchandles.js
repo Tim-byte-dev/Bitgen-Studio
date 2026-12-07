@@ -102,7 +102,7 @@
     const st = { mode: "scale", drag: null, click: null, cache: null };
     const ctx = (c) => c.getContext("2d");
     const D = E.D || root.PCDoc;
-    const leavesOf = (L) => (L.type === "group" && D ? D.descendants(S.layers, L.id).filter((x) => x.type !== "group") : [L]);
+    const leavesOf = (L) => (L.type === "group" && D ? D.descendants(S.layers, L.id).filter((x) => x.type !== "group") : E.linkedLayers ? (E.linkedLayers(L) || []).concat([L]) : [L]);   // 3.225.0: a blend turns with its ends (pcblend.js)
     function target() {
       let L = E.layer();
       if (L && E.frames && E.frames.owner) { const o = E.frames.owner(L); if (o) L = o; }   // 2.453.0: contents locked to their frame
@@ -111,7 +111,7 @@
       return L;
     }
     function boxNow(L) {
-      const key = L.id + ":" + (L.ver || 0) + ":" + S.layers.length + ":" + (L.type === "group" ? leavesOf(L).map((x) => x.id + "." + (x.ver || 0)).join(",") : "") + ":" + S.w + "x" + S.h + ":" + (L.text ? JSON.stringify([L.text.x, L.text.y, L.text.size, L.text.rot, L.text.xm]) : "");
+      const key = L.id + ":" + (L.ver || 0) + ":" + S.layers.length + ":" + (L.type === "group" || L.vblend ? leavesOf(L).map((x) => x.id + "." + (x.ver || 0)).join(",") : "") + ":" + S.w + "x" + S.h + ":" + (L.text ? JSON.stringify([L.text.x, L.text.y, L.text.size, L.text.rot, L.text.xm]) : "");
       if (st.cache && st.cache.key === key) return st.cache.b;
       const b = E.dockers.boxOf(L);
       st.cache = { key, b };

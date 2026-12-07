@@ -24,6 +24,6 @@ check("pcselhl: hover / outlines with no tool too (2.605.0: HOVER_TOOLS - and th
   /const HOVER_TOOLS = \["move", "none"\]/.test(SH) && /M\.toggle\(L\)/.test(SH) && /M\.count\(\) > 1 && M\.hit\(x, y\)/.test(SH) && /if \(M && M\.count\(\)\) M\.clear\(\);/.test(SH));
 check("the Layers panel: Ctrl-click toggles, Shift-click = the range from the last clicked, a plain click = one", /E\.multi\.toggle\(Ly\)/.test(UI) && /P\.rangeIds\(order, from, Ly\.id\)/.test(UI) && /S\.pickAnchor = Ly\.id; if \(S\.picks && S\.picks\.length\) S\.picks = \[\];/.test(UI));
 check("the core's Move tool moves every picked layer (moveSet.multi, one undo step); pcmultisel after pcselhl in ext.json and installed after it",
-  /E\.multiMove \? E\.multiMove\(fx, fy\)/.test(IE) && /all = d\.multi \? d\.multi :/.test(IE) && EXT.indexOf("pcmultisel.js") === EXT.indexOf("pcselhl.js") + 1 && IE.indexOf("PCMultiSel.install(E)") > IE.indexOf("PCSelHl.install(E)"));
+  /E\.multiMove \? E\.multiMove\(fx, fy\)/.test(IE) && /all = (withLinked\()?d\.multi \? d\.multi :/.test(IE) && EXT.indexOf("pcmultisel.js") === EXT.indexOf("pcselhl.js") + 1 && IE.indexOf("PCMultiSel.install(E)") > IE.indexOf("PCSelHl.install(E)"));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
