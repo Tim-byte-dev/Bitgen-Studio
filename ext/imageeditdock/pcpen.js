@@ -732,7 +732,9 @@
         for (const c of allPaths()) if (!(info && c.path === info.path) && !(E.path3d && E.path3d.conformed && E.path3d.conformed(c.k === "work" ? { k: "work" } : { k: "saved", id: c.e && c.e.id }))) { g.beginPath(); Q.traceAll(g, c.path); g.stroke(); }   // 3.84.0: a path a 3D object is on is drawn as it is seen (pcpath3d.js)
         g.restore();
       }
-      if (info && info.path.subs.length && (pathTool || S.ptarget) && !(hiddenOf(info) && !PEN_TOOLS.includes(S.tool))) {
+      // 3.241.0 (Tim: "outline remains even when turned off in both places"): a SHAPE layer's own path is drawn by the layer -
+      // its blue line only with the path tools (the Shape tool / the star editor draw their own), never with Move / the others
+      if (info && info.path.subs.length && (pathTool || (S.ptarget && info.k !== "shape")) && !(hiddenOf(info) && !PEN_TOOLS.includes(S.tool))) {
         const p = info.path;
         g.lineWidth = 1.25 * px; g.strokeStyle = "#2680eb"; g.setLineDash([]);
         Q.traceAll(g, p); g.stroke();

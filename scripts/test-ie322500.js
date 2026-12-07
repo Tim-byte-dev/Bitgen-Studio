@@ -53,7 +53,7 @@ check("pcdockers: boxOf asks E.blend.boxOf; xformLayer turns the linked layers o
 check("pchandles: the preview while turning shows the blend's ends too (leavesOf + linked)", /E\.linkedLayers \? \(E\.linkedLayers\(L\) \|\| \[\]\)\.concat\(\[L\]\)/.test(hd));
 check("pcblend: E.linkedLayers, the box (steps + ends), refresh(L, force) bumps ver; the contour's ⌖ handle (centreOf, live, 'contour centre' step, ⌖ Re-centre)",
   /E\.linkedLayers = \(L\) => linkedIds\(L\)/.test(bl) && /function boxOf\(L, boxFn\)/.test(bl) && /function refresh\(L, force\)/.test(bl) && /L\.ver = \(L\.ver \|\| 0\) \+ 1/.test(bl)
-  && /function centreOf\(L\)/.test(bl) && /E\.commitLive\("contour centre"\)/.test(bl) && /id="ctMid"/.test(bl) && /E\.blend = \{ create, separate, refresh, steps, boxOf, centreOf[ ,}]/.test(bl));
+  && /function centreOf\(L\)/.test(bl) && /E\.commitLive\("contour centre"\)/.test(bl) && /id="ctMid"/.test(bl) && /E\.blend = \{ (toBlendTool, )?create, separate, refresh, steps, boxOf, centreOf[ ,}]/.test(bl));   // 3.241.0: + toBlendTool first
 check("contourCanvas reaches far enough for a shifted outside contour", /Math\.hypot\(\+c\.dx \|\| 0, \+c\.dy \|\| 0\)\) \+ 3/.test(bl));
 
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

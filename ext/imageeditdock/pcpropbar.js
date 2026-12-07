@@ -241,7 +241,7 @@
     // the editor's own steps call its functions directly (not E.*): a light look every 400 ms too (the box is cached by
     // the layer's version, so nothing is measured again unless it changed)
     let lastKey = "";
-    setInterval(() => { const A = S.w ? E.layer() : null, k = A ? A.id + ":" + (A.ver || 0) + ":" + S.layers.length + ":" + JSON.stringify(A.shape ? [A.shape.radii, A.shape.gen && A.shape.gen.corners, A.shape.gen && A.shape.gen.style, A.shape.gen && A.shape.gen.frame && A.shape.gen.frame.rot, A.pbAngle, A.shape.stroke, A.shape.strokeOn, A.shape.line && [A.shape.line.start, A.shape.line.end], A.shape.strokeW, A.shape.line && A.shape.line.style] : 0) : "none"; if (k !== lastKey) { lastKey = k; soon(); } }, 400);
+    setInterval(() => { const A = S.w ? E.layer() : null, k = A ? A.id + ":" + (A.ver || 0) + ":" + S.layers.length + ":" + JSON.stringify(A.shape ? [A.shape.radii, A.shape.gen && A.shape.gen.corners, A.shape.gen && A.shape.gen.style, A.shape.gen && A.shape.gen.frame && A.shape.gen.frame.rot, A.shape.gen && [A.shape.gen.points, A.shape.gen.sides, A.shape.gen.sharp], A.vblend && [A.vblend.steps, A.vblend.mode, A.vblend.space], A.pbAngle, A.shape.stroke, A.shape.strokeOn, A.shape.line && [A.shape.line.start, A.shape.line.end], A.shape.strokeW, A.shape.line && A.shape.line.style] : 0) : "none"; if (k !== lastKey) { lastKey = k; soon(); } }, 400);
 
     /* ---- the CorelDRAW shape tools' draw mode (◻ ⊕ ⊖ ⊗ ⊘) */
     S.drawOp = store.get("pb.op", "new");

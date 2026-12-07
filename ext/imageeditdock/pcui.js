@@ -846,6 +846,7 @@
         const bE = A.vblend && E.blend && E.blend.ends ? E.blend.ends(A)[0] : null, s = bE ? Object.assign({}, A.shape, { fill: bE.shape.fill, fillOn: bE.shape.fillOn, stroke: bE.shape.stroke, strokeOn: bE.shape.strokeOn, strokeW: bE.shape.strokeW }) : A.shape;   // 3.234.0: a blend shows its start shape's fill / stroke
         h += `<div class="kxrow"><span>X</span><input type="number" id="ppSX" value="${Math.round(s.x)}"><span>Y</span><input type="number" id="ppSY" value="${Math.round(s.y)}"><span>W</span><input type="number" id="ppSW" value="${Math.round(s.w)}"><span>H</span><input type="number" id="ppSH" value="${Math.round(s.h)}"></div>
           <div class="kxrow"><label><input type="checkbox" id="ppSFOn" ${s.fillOn !== false ? "checked" : ""}> Fill</label><input type="color" id="ppSF" value="${s.fill}"><label><input type="checkbox" id="ppSSOn" ${s.strokeOn ? "checked" : ""}> Stroke</label><input type="color" id="ppSS" value="${s.stroke}"><input type="number" id="ppSSW" min="0" max="200" value="${s.strokeW}" title="Stroke width"></div>
+          ${s.gen && (s.gen.type === "star" || s.gen.type === "polygon") ? `<div class="kxrow" id="ppStRow" title="This ${s.gen.type} stays live - F10 (the Shape tool) drags its nodes, every point together"><b>${s.gen.type === "star" ? "✦ Star" : "⬠ Polygon"}</b><span>${s.gen.type === "star" ? "Points" : "Sides"}</span><input type="number" id="ppStN" min="3" max="500" value="${Math.round(+(s.gen.type === "star" ? s.gen.points : s.gen.sides) || 5)}" style="width:56px">${s.gen.type === "star" ? `<span>Sharpness</span><input type="number" id="ppStSh" min="1" max="99" value="${Math.round(+s.gen.sharp || 53)}" style="width:52px">` : ""}</div>` : ""}
           ${s.kind === "path" ? `<div style="color:var(--pc-dim)">A path shape (${root.PCPath ? root.PCPath.count(s.path) : "?"} anchors) - edit it with the Pen (P) / Direct Selection (A)</div>`
             : `<div class="kxrow"><span>Corner radius</span><input type="number" id="ppSR" min="0" value="${s.radius || 0}"><span>Sides</span><input type="number" id="ppSN" min="3" max="64" value="${s.sides || 5}"></div>`}`;
       } else if (A.type === "smart" && E.ui.smartProps) {
@@ -898,6 +899,10 @@
         if (q("ppTFxRow") && root.H3TextFx) q("ppTFxRow").appendChild(root.H3TextFx.picker({ current: t.fx || "", say: (m) => say(m),
           onPick: (id) => set("text effect preset", (x) => { if (id) x.fx = id; else delete x.fx; }) }));
       } else if (A.type === "shape") {
+        // 3.241.0 (Tim: "add an input to its properties panel ... for number of points"): a live star / polygon (pcstar.js setField - its edited nodes follow)
+        if (q("ppStN") && E.starNodes && E.starNodes.setField) { const g = A.shape.gen, pol = g.type === "polygon";
+          q("ppStN").onchange = (e) => E.starNodes.setField(pol ? "sides" : "points", Math.max(3, Math.min(500, Math.round(+e.target.value || 5))), A);
+          if (q("ppStSh")) q("ppStSh").onchange = (e) => E.starNodes.setField("sharp", Math.max(1, Math.min(99, Math.round(+e.target.value || 53))), A); }
         if (q("ppBlN")) { const blSet = (label, patch) => E.setLayer(A, label, (x) => { x.vblend = Object.assign({}, x.vblend, patch); D.rasterize(x); });
           q("ppBlN").onchange = (e) => blSet("blend steps", { steps: Math.max(1, Math.min(500, Math.round(+e.target.value || 1))), mode: "steps" });
           q("ppBlA").onchange = (e) => blSet("blend acceleration", { accel: Math.max(-100, Math.min(100, Math.round(+e.target.value || 0))) });
@@ -937,16 +942,19 @@
 
     /* ---------------- dialogs ---------------- */
     function dialog(title, html, onOk, opts) {
-      kx.querySelectorAll(".kxdlg.pcd").forEach((d) => d.remove());
+      // 3.241.0 (Tim: "Pattern doesn't clear even when a new document is created"): a dialog replaced by another one is CANCELLED
+      // (its live preview cleared - the 🔁 Pattern dialog's stayed over every document when File ▸ New's dialog took its place)
+      kx.querySelectorAll(".kxdlg.pcd").forEach((d) => { const c = d._cancel; d._cancel = null; d.remove(); if (c) { try { c(); } catch (e) { /* it is gone anyway */ } } });
       const o = opts || {}, d = doc.createElement("div"); d.className = "kxdlg pcd" + (o.wide ? " wide" : "");
+      d._cancel = o.cancel || null;
       d.innerHTML = `<h4>${esc(title)}</h4><div class="pcdb" style="padding:0 10px">${html}</div><div class="bt">${o.extra || ""}<button class="ghost cn">Cancel</button><button class="ghost ok">${esc(o.okLabel || "OK")}</button></div>`;
       // 2.893.0: a dialog can ask for its own width (never past the window) and a body that scrolls when tall
       if (o.width) { d.style.width = o.width; d.style.maxWidth = "96vw"; }
       if (o.scroll) { const b = d.querySelector(".pcdb"); b.style.maxHeight = "calc(90vh - 90px)"; b.style.overflow = "auto"; }
       kx.appendChild(d); dragDialog(d);
-      const close = () => d.remove();
+      const close = () => { d._cancel = null; d.remove(); };
       d.querySelector(".cn").onclick = () => { if (E.ui.onDialogCancel) E.ui.onDialogCancel(d, title); if (o.cancel) o.cancel(); close(); };
-      d.querySelector(".ok").onclick = () => { if (E.ui.onDialogOk) E.ui.onDialogOk(d, title); if (onOk(d) !== false) close(); };   // 2.427.0: Actions keep the dialog's values
+      d.querySelector(".ok").onclick = () => { if (E.ui.onDialogOk) E.ui.onDialogOk(d, title); const c = d._cancel; d._cancel = null; if (onOk(d) !== false) close(); else if (d.isConnected) d._cancel = c; };   // 2.427.0: Actions keep the dialog's values; 3.241.0: an OK that opens the next dialog is not a cancel
       d.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") d.querySelector(".ok").click(); if (e.key === "Escape") d.querySelector(".cn").click(); });
       if (o.init) o.init(d);
       const first = d.querySelector("input,select"); if (first) setTimeout(() => first.focus(), 0);

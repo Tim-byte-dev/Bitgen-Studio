@@ -4028,6 +4028,9 @@ the Shape tool (F10) and Convert to Curves (Ctrl+Q) work on all of it.
   = bend it). Double-click a node / Delete takes it off every side. **Points / Sides and Sharpness** on the bar keep the
   edits (spread over the new count; Sharpness moves the inner points). ↺ Reset = the plain star again; Ctrl+Q = plain
   curves whose nodes then move one by one. Every edit is one undo step.
+  (3.241.0) **✦ Points** (⬠ Sides for a polygon) and **◇ Sharpness** are also on the top bar and in ⚙ Properties whenever the
+  star / polygon is picked, with any tool - the edited nodes follow. With the outline off, nothing is drawn round it any more: the
+  thin blue line along a picked shape's edge now shows only with the path tools (Pen, Direct Selection …), not with Move.
 - **Artistic Media** (in F5): draw a stroke and it becomes a filled shape -
   **Preset** (Taper, Teardrop, Flare, Uniform) and its width, **Calligraphic**
   (nib width and angle), **Pressure** (a pen's pressure; with a mouse, slower =
@@ -13364,6 +13367,9 @@ Both are in the Gradient group of the tool column (**G**, Shift+G steps through 
     = the fill), and so do ⚙ Properties' **Fill** / **Stroke** rows (they show the start shape's). Each is one undo step.
   - (3.237.0) **A picked blend shows its path** with any tool (the dashed line, □ start / ■ end) and **"N steps"** on it;
     ⚙ Properties has a **Blend** row: **Steps**, **Accel.**, the path's name, ⚙ = the Blend tool.
+  - (3.241.0) **A click on a blend** (not a drag) with the Move tool or no tool - or on its row in Layers - turns on the **Blend
+    tool** on it: the same bar and handles as when it was made (Steps / Spacing, direction, colours, acceleration, path, map,
+    split …). A drag still moves it. The top bar has **⇶ Steps** (⇶ Spacing when it is spaced) and **⚙ Blend** too.
 - (3.237.0) The top bar and ⚙ Properties always agree: an outline switched off on the bar (✒ 0), with the palette (right-click
   ⊠) or in Properties (Stroke) shows at once in the other places - Properties used to stop redrawing after a click in it.
 - **Contour tool**: press in a shape, a text or a picture layer and drag.

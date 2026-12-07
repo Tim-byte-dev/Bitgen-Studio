@@ -44,7 +44,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.mouse.click(cx, cy); await p.waitForTimeout(60); await p.mouse.click(cx, cy); await p.waitForTimeout(300);
     let s1 = await stops();
     check("double-click on the line = a new node there, in the colour that was there (purple), picked", s1.length === 3 && Math.abs(s1[1][0] - 50) <= 2 && /^#(7f|80)00(7f|80)$/.test(s1[1][1]) && (await ev(() => window.imageEditorInstance.E.fillNodes.selected())) === 1, s1);
-    // drag it to 25 %
+    // drag it to 25 % (3.241.0: a pause past the double-click time first - a press right after the double-click is a double-click on the node = delete)
+    await p.waitForTimeout(700);
     await p.mouse.move(cx, cy); await p.mouse.down(); const [qx] = await XY(200, 200); for (let k = 1; k <= 8; k++) await p.mouse.move(cx + (qx - cx) * k / 8, cy); await p.mouse.up(); await p.waitForTimeout(300);
     s1 = await stops();
     check("drag the node along the line = its place (25 %), one undo step", Math.abs(s1[1][0] - 25) <= 2, s1);

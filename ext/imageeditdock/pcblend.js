@@ -747,7 +747,39 @@
       else if (S.objSel !== false) pathOnly(g, px);                     // 3.237.0: a picked blend shows its path with any tool
       if (S.tool === "contour" && cd && cd.moved && !cd.centre) { g.save(); g.strokeStyle = "#2680eb"; g.lineWidth = px; g.setLineDash([4 * px, 3 * px]); g.beginPath(); g.moveTo(cd.x0, cd.y0); g.lineTo(cd.x1, cd.y1); g.stroke(); g.restore(); }
     });
-    E.blend = { create, separate, refresh, steps, boxOf, centreOf, split, fuse, copied, ctlsOf, blendOf, byId, centroid, ctrlLine, polyOf, ends, styleEnds, state: () => ({ drag: bd ? { over: bd.B ? bd.B.id : null, prev: bd.prev ? bd.prev.length : 0, free: bd.free ? bd.free.length : 0 } : null, ctl: ctl ? { end: ctl.end, acc: ctl.acc, moved: ctl.moved } : null, mode, mapA }), mode: (m) => { if (m !== undefined) { mode = m || ""; mapA = null; } return mode; } };
+    /* 3.241.0 (Tim: "when a blend layer is clicked show the same tools as when it was first created so user can edit it properly,
+       add input to blend properties both in the panel and top properties bar for steps"):
+       - a CLICK (not a drag - a drag still moves it) on a blend with the Move tool / no tool, or on its Layers row = the Blend tool
+         on it: its bar (steps, spacing, direction, colours, acceleration, path, map, split …) and its handles on the canvas
+       - the top bar: Steps (Spacing in px when it is spaced) */
+    const PICK_TOOLS = ["move", "none"];
+    let press = null;
+    const toBlendTool = () => { const L = blendOf(); if (!L || !PICK_TOOLS.includes(S.tool) || S.objSel === false) return false; E.setTool("blend"); say(`${L.name || "the blend"}: the Blend tool - its steps, path and handles (V = the Move tool to drag it)`); return true; };
+    if (E.stage) {
+      E.stage.addEventListener("pointerdown", (e) => { press = e.button === 0 && PICK_TOOLS.includes(S.tool) && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey ? { x: e.clientX, y: e.clientY } : null; }, true);
+      E.stage.addEventListener("pointerup", (e) => { const p = press; press = null; if (!p || Math.hypot(e.clientX - p.x, e.clientY - p.y) >= 4) return; root.setTimeout(toBlendTool, 0); });
+    }
+    if (E.doc) E.doc.addEventListener("pointerdown", (e) => {
+      const row = e.target && e.target.closest && e.target.closest(".kxlayer");
+      if (!row || !E.host || !E.host.contains(row) || (e.target.closest && e.target.closest("button, input, select, .eye, .tw, .fx")) || !PICK_TOOLS.includes(S.tool)) return;
+      root.setTimeout(toBlendTool, 30);
+    }, true);
+    if (E.propbar && E.propbar.extras) E.propbar.extras.push((L, ob) => {
+      if (!L || !L.vblend) return;
+      const v = L.vblend, sp = v.mode === "space", el = E.doc.createElement("span");
+      el.style.cssText = "display:flex;gap:4px;align-items:center";
+      el.innerHTML = `<span class="sep"></span>` + (sp ? `<label title="The distance between the blend's steps (px) - ⇶ Steps in the Blend bar counts them instead">⇶ Spacing <input type="number" id="pbBlSp" min="1" max="4000" value="${+v.space || 40}" style="width:56px"> px</label>`
+        : `<label title="How many shapes in between">⇶ Steps <input type="number" id="pbBlN" min="1" max="500" value="${v.steps}" style="width:52px"></label>`)
+        + `<button type="button" class="ghost" id="pbBlTool" title="The Blend tool on it (G) - direction, colours, acceleration, path …">⚙ Blend</button>`;
+      ob.appendChild(el);
+      const set = (label, patch) => { E.setLayer(L, label, (x) => { x.vblend = Object.assign({}, x.vblend, patch); D.rasterize(x); }); E.renderOptions(); E.drawOverlay(); if (E.propbar.render) E.propbar.render(); };
+      const n = el.querySelector("#pbBlN"), s = el.querySelector("#pbBlSp");
+      for (const x of [n, s]) if (x) x.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") x.dispatchEvent(new Event("change")); });
+      if (n) n.onchange = () => set("blend steps", { steps: clamp(Math.round(+n.value || 1), 1, 500) });
+      if (s) s.onchange = () => set("blend spacing", { space: clamp(+s.value || 40, 1, 4000) });
+      el.querySelector("#pbBlTool").onclick = () => { E.setTool("blend"); };
+    });
+    E.blend = { toBlendTool, create, separate, refresh, steps, boxOf, centreOf, split, fuse, copied, ctlsOf, blendOf, byId, centroid, ctrlLine, polyOf, ends, styleEnds, state: () => ({ drag: bd ? { over: bd.B ? bd.B.id : null, prev: bd.prev ? bd.prev.length : 0, free: bd.free ? bd.free.length : 0 } : null, ctl: ctl ? { end: ctl.end, acc: ctl.acc, moved: ctl.moved } : null, mode, mapA }), mode: (m) => { if (m !== undefined) { mode = m || ""; mapA = null; } return mode; } };
     if (root.PCBlendPath && root.PCBlendPath.install) root.PCBlendPath.install(E);   // 3.233.0: the path's nodes on the canvas (pcblendpath.js)
   }
 

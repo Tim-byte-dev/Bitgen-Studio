@@ -240,8 +240,9 @@
     }
 
     // ---- the dialog (a live preview over the picture while it is open)
-    let preview = null;
-    E.overlayHooks.push((g) => { if (preview) { g.save(); g.globalAlpha = 0.85; g.drawImage(preview, 0, 0); g.restore(); } });
+    let preview = null, pvDlg = null, pvDoc = null;
+    // 3.241.0: only while ITS dialog is open, on the document it was opened on (it stayed over new documents before)
+    E.overlayHooks.push((g) => { if (preview && (!pvDlg || !pvDlg.isConnected || pvDoc !== S.undo)) preview = null; if (preview) { g.save(); g.globalAlpha = 0.85; g.drawImage(preview, 0, 0); g.restore(); } });
     function dialog() {
       if (!S.w) return say("open a picture first");
       const gs = guess(), src0 = gs.src, pat = gs.pat;
@@ -294,7 +295,7 @@
         preview = null; E.drawOverlay();
         const o2 = read(d); store.set("repeat.o", JSON.stringify(o2));
         return make(srcOf(d), refOf(d), o2, pat) ? true : false;
-      }, { okLabel: pat ? "🔁 Change it" : "🔁 Make the pattern", width: "780px", cancel: () => { preview = null; E.drawOverlay(); }, init: (d) => {
+      }, { okLabel: pat ? "🔁 Change it" : "🔁 Make the pattern", width: "780px", cancel: () => { preview = null; E.drawOverlay(); }, init: (d) => { pvDlg = d; pvDoc = S.undo;
         const show = () => { const t = d.querySelector("#paType").value;
           d.querySelectorAll(".paPath").forEach((e) => { e.style.display = ALONG.includes(t) ? "" : "none"; });
           d.querySelector(".paRect").style.display = t === "rect" ? "" : "none"; d.querySelector(".paNum").style.display = t === "rect" || t === "scatter" || t === "brush" ? "none" : "";
@@ -315,7 +316,7 @@
     E.ui.layerCtxItems = (E.ui.layerCtxItems || []).concat(["layer.repeatpat"]);
     E.ui.stageCtxItems = (E.ui.stageCtxItems || []).concat(["layer.repeatpat"]);
     E.ui.pathCtxItems = (E.ui.pathCtxItems || []).concat(["path.repeatpat"]);
-    E.repeat = { dialog, make, render, pathList, guess, polysOf, pathOf };
+    E.repeat = { dialog, make, render, pathList, guess, polysOf, pathOf, previewing: () => !!(preview && pvDlg && pvDlg.isConnected && pvDoc === S.undo) };
   }
 
   const PCRepeat = Object.assign({ install }, pure);

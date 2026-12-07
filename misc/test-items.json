@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.241.0": [
+      {
+        "id": "star-outline-off",
+        "text": "Image editor: a star with a fill colour - untick Stroke in ⚙ Properties (or ✒ 0 on the top bar), pick the Move tool: no line round it any more",
+        "where": "🖼 Image editor ▸ a star"
+      },
+      {
+        "id": "star-points-bar",
+        "text": "Image editor: pick a star with any tool - ✦ Points and ◇ Sharpness on the top bar and in ⚙ Properties; change Points - the star (and its edited nodes) follow; a polygon shows ⬠ Sides",
+        "where": "🖼 Image editor ▸ top bar / ⚙ Properties"
+      },
+      {
+        "id": "blend-click-tool",
+        "text": "Image editor: click a blend's steps with the Move tool (or its row in Layers) - the Blend tool comes on with its full bar; ⇶ Steps on the top bar changes it; a drag still moves it",
+        "where": "🖼 Image editor ▸ a blend"
+      },
+      {
+        "id": "pattern-new-doc",
+        "text": "Image editor: right-click a shape ▸ 🔁 Pattern ▸ Rectangular, then File ▸ New without pressing OK - the new document is clean (no pattern over it)",
+        "where": "🖼 Image editor ▸ right-click ▸ Pattern"
+      }
+    ],
     "3.240.0": [
       {
         "id": "web-prompt-both",

@@ -252,7 +252,11 @@
     }
     function resetNodes() { const L = cur(); if (!L || !L.shape.gen.unit) return say("nothing to reset - the nodes are the plain " + (L ? word(L) : "star") + "'s"); once(L, word(L) + ": reset nodes", reset(genNow(L))); sel = null; E.renderOptions(); }
     /** the field's change from the Shape tool's bar: points / sides / sharpness, the wedge follows */
-    function setField(k, v) { const L = cur(); if (!L) return; const g0 = genNow(L), g1 = clone(g0); g1[k] = v; once(L, word(L) + ": " + k, adapt(g0, g1)); E.renderOptions(); }
+    function setField(k, v, L0) {
+      const L = liveOf(L0) || cur(); if (!L) return;
+      const g0 = genNow(L), g1 = clone(g0); g1[k] = v; if (JSON.stringify(g0[k]) === JSON.stringify(v)) return;
+      once(L, word(L) + ": " + k, adapt(g0, g1)); E.renderOptions(); if (E.propbar && E.propbar.render) E.propbar.render();
+    }
     const btn = (id, label, t, on) => `<button class="ghost vlb${on ? " on" : ""}" id="${id}" title="${esc(t)}">${label}</button>`;
     function nodeBar() {
       const p = picked(), a = p ? unitOf(p.L.shape.gen)[p.s.j] : null, t = a ? B.nodeTypeOf(a) : null;
@@ -350,7 +354,20 @@
       const items = h.part === "node" ? ["star.smooth", "star.cusp", "star.sym", sep, "star.del", sep, "star.reset"] : ["star.add", "star.curve", "star.line", sep, "star.reset"];
       E.ui.menuAt(items, e.clientX - kr.left, e.clientY - kr.top, 0);
     }, true);
-    E.starNodes = { owns: () => !!cur() && TOOLS.includes(S.tool), took: () => took, state: () => ({ sel: sel && Object.assign({}, sel), drag: !!dr, mctx }), pick(j, k) { const L = cur(); sel = L ? { id: L.id, k: k || 0, j } : null; E.drawOverlay(); E.renderOptions(); }, hit: (x, y) => { const L = cur(); return L ? hit(L, x, y) : null; }, run(id) { const c = CMDS[id]; if (c && (!c.enabled || c.enabled())) c.run(); } };
+    /* 3.241.0 (Tim: "add an input to its properties panel and top properties bar for number of points"): the top bar's part */
+    if (E.propbar && E.propbar.extras) E.propbar.extras.push((L, ob) => {
+      const Lv = liveOf(L); if (!Lv) return;
+      const g = Lv.shape.gen, pol = g.type === "polygon", sp = doc.createElement("span");
+      sp.className = "pbstar"; sp.style.cssText = "display:flex;gap:4px;align-items:center";
+      sp.innerHTML = `<span class="sep"></span><label title="${pol ? "Sides" : "Points"} - the edited nodes follow on every one">${pol ? "⬠" : "✦"} <input type="number" id="pbStN" min="3" max="500" step="1" value="${nOf(g)}" style="width:52px"></label>`
+        + (pol ? "" : `<label title="Sharpness - how far in the inner points sit (1 - 99)">◇ <input type="number" id="pbStSh" min="1" max="99" step="1" value="${Math.round(+g.sharp || 53)}" style="width:48px"></label>`);
+      ob.appendChild(sp);
+      const n = sp.querySelector("#pbStN"), sh = sp.querySelector("#pbStSh");
+      for (const x of [n, sh]) if (x) x.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") x.dispatchEvent(new Event("change")); });
+      n.onchange = () => setField(pol ? "sides" : "points", clamp(Math.round(+n.value || 5), 3, 500), Lv);
+      if (sh) sh.onchange = () => setField("sharp", clamp(Math.round(+sh.value || 53), 1, 99), Lv);
+    });
+    E.starNodes = { setField, owns: () => !!cur() && TOOLS.includes(S.tool), took: () => took, state: () => ({ sel: sel && Object.assign({}, sel), drag: !!dr, mctx }), pick(j, k) { const L = cur(); sel = L ? { id: L.id, k: k || 0, j } : null; E.drawOverlay(); E.renderOptions(); }, hit: (x, y) => { const L = cur(); return L ? hit(L, x, y) : null; }, run(id) { const c = CMDS[id]; if (c && (!c.enabled || c.enabled())) c.run(); } };
     if (doc && !doc.getElementById("pcstarCss")) { const st = doc.createElement("style"); st.id = "pcstarCss"; st.textContent = ".kx .vlb.on{border-color:var(--pc-accent);color:var(--pc-accent)}"; doc.head.appendChild(st); }
   }
 
