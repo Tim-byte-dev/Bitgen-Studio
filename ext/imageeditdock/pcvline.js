@@ -775,7 +775,7 @@
         }
       }
       // the Shape tool: every node; the picked ones' handles (and their neighbours'); a B-spline's control polygon
-      if (tool === "shapetool") {
+      if (tool === "shapetool" && !(E.starNodes && E.starNodes.owns())) {      // 3.239.0: a live star / polygon draws its own nodes (pcstar.js)
         const spl = stSpline();
         if (spl) {
           const sp = splineNow(spl); g.strokeStyle = "rgba(38,128,235,.6)"; Q.traceAll(g, spl.shape.path); g.lineWidth = px; g.stroke();

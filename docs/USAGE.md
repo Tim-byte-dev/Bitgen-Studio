@@ -4020,6 +4020,14 @@ the Shape tool (F10) and Convert to Curves (Ctrl+Q) work on all of it.
   (basic shapes, arrows, flowchart, banners, callouts). Ctrl = square / circle,
   Shift = from the centre. They stay **live**: pick one and the property bar
   changes it, until F10 edits a node or Ctrl+Q converts it to curves.
+  **A star or a polygon keeps its points in step (3.239.0)** - F10 (the Shape tool) on it, or the Star / Polygon tool on the
+  picked one, edits it the usual vector-suite way and it stays a live star: **drag any node** and every point moves the same
+  way (Ctrl = only in / out); **double-click a side** (or right-click ▸ + Add node, or ＋) and a node lands on EVERY side -
+  drag it and they all move; the **picked node shows two handles** (dashed on a straight side, a third of the way along it) -
+  drag one and that side curves on every point (Alt = only that side; C / S / Y = cusp / smooth / symmetrical; drag a side
+  = bend it). Double-click a node / Delete takes it off every side. **Points / Sides and Sharpness** on the bar keep the
+  edits (spread over the new count; Sharpness moves the inner points). ↺ Reset = the plain star again; Ctrl+Q = plain
+  curves whose nodes then move one by one. Every edit is one undo step.
 - **Artistic Media** (in F5): draw a stroke and it becomes a filled shape -
   **Preset** (Taper, Teardrop, Flare, Uniform) and its width, **Calligraphic**
   (nib width and angle), **Pressure** (a pen's pressure; with a mouse, slower =

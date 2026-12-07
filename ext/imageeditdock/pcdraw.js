@@ -185,14 +185,16 @@
     }
     return turned(p, f);
   }
+  /** 3.239.0: pcstar.js - a star / polygon whose nodes were edited (gen.unit: one wedge, turned round) */
+  const SU = () => ((typeof module !== "undefined" && module.exports) ? require("./pcstar.js") : root.PCStar);
   /** a live shape's path: gen = {type, frame, ...its settings} */
   function genPath(gen) {
     const f = gen.frame;
     switch (gen.type) {
       case "rect": return rectPath(f, gen.corners, gen.style);
       case "ellipse": return ellipsePath(f, gen.kind, gen.start, gen.end);
-      case "polygon": return polygonPath(f, gen.sides);
-      case "star": return starPath(f, gen.points, gen.sharp);
+      case "polygon": return gen.unit && SU() ? SU().path(gen) : polygonPath(f, gen.sides);       // 3.239.0: + its edited nodes (pcstar.js)
+      case "star": return gen.unit && SU() ? SU().path(gen) : starPath(f, gen.points, gen.sharp);
       case "cstar": return cstarPath(f, gen.points, gen.sharp);
       case "spiral": return spiralPath(f, gen.revs, gen.spiral, gen.expansion);
       case "graph": return graphPath(f, gen.cols, gen.rows);
@@ -414,6 +416,7 @@
       V.once(label, () => {
         const g = JSON.parse(JSON.stringify(L.shape.gen)); g.frame = frameNow(L.shape.gen, L.shape.path);
         f(null, g);
+        if (g.unit && SU()) SU().adapt(L.shape.gen, g);                              // 3.239.0: edited nodes follow a new count / sharpness
         if (JSON.stringify(g) === JSON.stringify(L.shape.gen)) return false;            // nothing changed (a field's change + blur): no undo step
         L.shape.gen = g; L.shape.path = genPath(g);
         if (g.type === "cstar") L.shape.line = Object.assign({}, L.shape.line, { evenodd: true });

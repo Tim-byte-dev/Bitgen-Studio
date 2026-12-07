@@ -122,6 +122,7 @@
       if (!d) return;
       const click = !!(e && Math.hypot(e.clientX - d.at[0], e.clientY - d.at[1]) < 4);
       root.setTimeout(() => {
+        if (E.starNodes && E.starNodes.took && E.starNodes.took()) return;           // 3.239.0: a press on a star / polygon's nodes (pcstar.js) - the tool stays
         const A = E.layer();
         if (A && !d.ids.has(A.id) && S.tool === d.tool) {                             // a new shape was drawn
           if (store.get("draw.automove", true) === false || held) return;
