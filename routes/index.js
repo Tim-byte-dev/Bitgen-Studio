@@ -160,6 +160,7 @@ function mount(app) {
   require("./cardStocks").mount(app);    // 2.896.0: 📇 your label / card stocks for the Business Card Sheet (lib/cardStocks.js)
   require("./accounting").mount(app);   // 2.877.0: 📒 Accounts - journals, ledger, balance sheet, BAS (lib/accounting.js)
   require("./songTags").mount(app);    // 2.922.0: 🎶 a song file's title, lyrics and details from its tags (lib/songTags.js)
+  require("./settingsKeep").mount(app); // 3.247.0: your settings, theme and layout kept in settings\kept (lib/settingsKeep.js)
   require("./layoutRescue").mount(app); // 2.891.0: the dockers reset with a backup - the page's whole storage comes along (lib/layoutRescue.js)
   require("./perfInfo").mount(app);     // 3.38.1: the running server's version (scripts/perf-harness.js checks it before a run)
   require("./bigBodies").mount(app);    // 3.38.0: a whole timeline (save, ⚙ Compile, captions) past 100 KB - an hour's edit was refused (413)

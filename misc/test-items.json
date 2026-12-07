@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.247.0": [
+      {
+        "id": "kept-settings",
+        "text": "Change the theme and move a docker, wait a minute, then look in the install folder: settings\\kept\\browser-storage.json and settings\\kept\\files are there; Settings ▸ Dockers says when they were kept",
+        "where": "Settings ▸ Dockers"
+      },
+      {
+        "id": "kept-after-reset",
+        "text": "Settings ▸ Dockers ▸ 🧯 Reset the dockers and the cache: when the window is back it asks to load your last settings - OK brings your theme and layout back",
+        "where": "Settings ▸ Dockers ▸ 🧯 Reset"
+      }
+    ],
     "3.246.0": [
       {
         "id": "dblclick-orbit",

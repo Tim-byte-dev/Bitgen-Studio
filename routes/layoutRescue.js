@@ -6,7 +6,11 @@ function mount(app) {
   const express = require("express");
   const core = require("../lib/core");
   app.post("/api/layout/rescue", express.json({ limit: "12mb" }), (req, res) => {
-    try { res.json(require("../lib/layoutRescue").rescue(core.BASE, req.body || {})); }
+    try {
+      const out = require("../lib/layoutRescue").rescue(core.BASE, req.body || {});
+      try { out.kept = require("../lib/settingsKeep").freeze(core.BASE); } catch (e) { /* nothing kept yet */ }   // 3.247.0: the kept settings wait for ↺ Load my last settings
+      res.json(out);
+    }
     catch (e) { res.status(500).json({ error: e.message || String(e) }); }
   });
 }

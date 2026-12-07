@@ -14174,6 +14174,13 @@ Design how your invoices and quotes look in the image editor and Accounts fills 
   files and the window's storage go to **backups\layout-auto-…** (copy them back with bitGen Studio closed to undo), and
   what happened is written to **logs\electron-crash.log**. **Settings ▸ Dockers ▸ 🧯 Reset the dockers and the cache…** does
   the same reset by hand, without misc\reset-layout.bat. In a browser, open the app's address with **?safe-layout=1**.
+- (3.247.0) **💾 Your settings, theme and layout are kept in the settings folder** (**settings\kept** in the install folder):
+  the window's storage (the theme, the dockers' memory, every editor's settings) about every 30 seconds when something changed and
+  when the app closes, with copies of the layout files. If the cache or the storage is ever cleared, the next start loads them back
+  by itself before anything else reads them. After **🧯 Reset the dockers and the cache** the kept copy is not overwritten: once the
+  window is up, bitGen asks **Load your last settings, theme and layout back?** - OK brings the storage and the layout files back
+  (one reload), Cancel keeps the fresh layout. **Settings ▸ Dockers** shows when they were last kept, with **↺ Load my last
+  settings**, **💾 Keep now** and, after a reset, **✓ Keep the fresh layout**.
 
 ## 🏦 Bank extras: split a line, transfers on both statements, the rules (2.892.0)
 

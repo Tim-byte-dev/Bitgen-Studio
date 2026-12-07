@@ -55,7 +55,7 @@
     if (ok) { after(function () { try { if (root.h3shell && root.h3shell.booted) root.h3shell.booted(); } catch (e) { /* browser */ } }, 4000); return; }
     if (tries < 180) after(poll, 1000);
   })();
-  root.H3SafeLayout = { keepKeys: keepKeys, resetting: false, reset: function () {
+  root.H3SafeLayout = { keepKeys: keepKeys, resetting: false, wasReset: was || "", reset: function () {
     if (root.h3shell && root.h3shell.resetLayout) return root.h3shell.resetLayout();
     loc.href = loc.pathname + "?safe-layout=1";
     return null;
