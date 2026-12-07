@@ -176,7 +176,6 @@
         D.rasterize(L);
       });
       sel = []; if (!TOOLS.some(([t]) => t === S.tool)) E.setTool("sk_line");
-      if (E.ui.showTab) E.ui.showTab("ksk");
       say(`${L.name}: draw with the sketch tools (N) - L line, R rectangle, C circle, A arc, D dimension; the 📐 Sketch tab has the constraints`);
       return L;
     }
@@ -879,6 +878,7 @@
     if (ctl) {
       const tabs = ctl.parentElement, holder = tabs.parentElement;
       const b = doc.createElement("button"); b.type = "button"; b.dataset.tab = "ksk"; b.dataset.grp = "props"; b.textContent = "📐 Sketch";
+      b.hidden = true; b.style.display = "none";                         // 3.244.0 (Tim): the 📐 Sketch tab is gone from Properties (its panel stays for code / old sketch layers)
       b.onclick = () => E.ui.showTab("ksk");
       const after = tabs.querySelector('[data-tab="k3d"]') || ctl; after.after(b);
       const body = doc.createElement("div"); body.className = "pcbody kxsec"; body.dataset.body = "ksk"; body.id = "kskBody"; holder.appendChild(body);
@@ -932,14 +932,15 @@
     E.ui.history = function () { const r = prevHist ? prevHist.apply(this, arguments) : undefined; try { const L = cur(); if (!L) sel = []; paint(); } catch (er) { /* fine */ } return r; };
     // a sketch tool picked: the tab shows (once per session)
     const prevSet = E.setTool;
-    let shown = false;
-    E.setTool = function (t) { const r = prevSet.apply(this, arguments); if (SKTOOLS.has(t) && !shown && E.ui.showTab) { shown = true; E.ui.showTab("ksk"); } reset(); paint(); return r; };
+    E.setTool = function (t) { const r = prevSet.apply(this, arguments); reset(); paint(); return r; };   // 3.244.0: no 📐 Sketch tab to show
 
     /* ---- commands */
     const C = E.ui.addCmd;
-    C("layer.newsketch", "New Sketch", "", () => newSketch(), {}, ["Layer", null, true]);
-    C("sketch.finish", "Finish Sketch", "", finish, { enabled: () => !!cur() }, ["Layer", "layer.newsketch"]);
-    C("sketch.profiles", "Sketch Profiles → Shapes", "", profilesToShapes, { enabled: () => !!cur() }, ["Layer", "sketch.finish"]);
+    // 3.244.0 (Tim: "remove sketch select tools from image editor"): New Sketch / Finish Sketch are not in the Layer menu any more (commands kept);
+    // Sketch Profiles → Shapes stays (an old sketch layer / an imported DXF can still become shapes)
+    C("layer.newsketch", "New Sketch", "", () => newSketch(), { hidden: true });
+    C("sketch.finish", "Finish Sketch", "", finish, { enabled: () => !!cur(), hidden: true });
+    C("sketch.profiles", "Sketch Profiles → Shapes", "", profilesToShapes, { enabled: () => !!cur() }, ["Layer", null, true]);
     for (const [id, nm] of TOOLS) C("tool." + id, nm, "", () => E.setTool(id), {});
     E.sketch = { newSketch, edit, constrain, delSel, toggleCons, profilesToShapes, finish, offsetDialog, offsetTool, offsetApply, chainAt, offPicked: () => (st.off ? st.off.ids.slice() : null), plusHandles: () => { const L = cur(); return L ? plusHandles(L.sketch) : []; }, mirrorSel, patternDialog, endSpline, sel: () => sel.slice(), setSel: (x) => { sel = x.slice(); paint(); E.drawOverlay(); }, dof: () => { const L = cur(); return L ? dofOf(L.sketch) : null; }, openInput, paint, keyFor, reset, tabHooks, tol, cur, openHud, commitTyped, hideHud, typed: () => (st.typed ? Object.assign({}, st.typed) : null), state: () => ({ pts: st.pts.length, last: st.lastSn && st.lastSn.pt, chain: st.chainStart, dimPick: (st.dimPick || []).slice() }) };
   }

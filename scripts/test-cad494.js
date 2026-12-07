@@ -72,7 +72,7 @@ const PC = read("ext", "imageeditdock", "pccadbar.js");
 check("pccadbar: SELECT (Sketch Select) leads the SKETCH tab; Create Sketch hidden while a sketch is edited; Offset = the Offset tool (O)", /label: "Select", show: 1, items: \[tool\("sk_select"/.test(PC) && /hidden: editing/.test(PC) && /sk\(\)\.offsetTool/.test(PC)
   && CAD.SPEC_IDS.tools.includes("sk_select") && CAD.SPEC_IDS.tools.includes("sk_offset") && /^<svg/.test(CAD.ICONS.select) && /^<svg/.test(CAD.ICONS.cad));
 check("pccadbar: the ⌬ CAD button (#pcCadBtn) in the tool column pins it (cadbar.ie.on, off by default); otherwise shown only with a sketch / sketch tool / 3D body picked", /btn\.id = "pcCadBtn"/.test(PC) && /store\.get\("cadbar\.ie\.on", false\) === true/.test(PC)
-  && /const shown = \(\) => pinned\(\) \|\| context\(\)/.test(PC) && /L\.type === "sketch"/.test(PC) && /isBodyL\(L\)/.test(PC) && /col\.insertBefore\(btn, sw \|\| null\)/.test(PC));
+  && /const shown = \(\) => pinned\(\) \|\| context\(\)/.test(PC) && (/L\.type === "sketch"/.test(PC) && /isBodyL\(L\)/.test(PC) || /return isBodyL\(E\.layer\(\)\); \};   \/\/ 3\.244\.0/.test(PC)) && /col\.insertBefore\(btn, sw \|\| null\)/.test(PC));
 const TC = read("ext", "timelinedock", "tlcadbar.js");
 check("tlcadbar: the ⌬ CAD button in the timeline's tool column (#tlCadBtn) shows / hides the toolbar (off by default)", /btn\.id = "tlCadBtn"/.test(TC) && /mem\.get\("tlcadbar\.on", false\) === true/.test(TC) && /tools\.insertBefore\(btn, seps\[0\] \|\| null\)/.test(TC));
 

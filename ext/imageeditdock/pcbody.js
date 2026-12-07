@@ -384,9 +384,8 @@
         for (const b of membersOf(X)) meshes.set(mk(L, b), Object.assign({}, built.get(b), { key: keyOf(b) }));
         E.refresh(); E.renderLayersPanel();
         lastErr = msgsOf(built);
-        say(`${name}: ${o.scene ? "a 3D layer" : "a 3D body"} (${engineOf(built)}, ${Math.round(msOf(built))} ms)${lastErr ? " · " + lastErr : ""} - the 🧊 3D Bodies tab has its ${o.scene ? "bodies and " : ""}features`);
+        say(`${name}: ${o.scene ? "a 3D layer" : "a 3D body"} (${engineOf(built)}, ${Math.round(msOf(built))} ms)${lastErr ? " · " + lastErr : ""} - the 🧊 3D bar has its tools`);   // 3.244.0: no 🧊 3D Bodies tab
         if (S.tool !== "move" && E.setTool) E.setTool("move");             // the work moves on from the sketch (the body picked)
-        if (E.ui.showTab) E.ui.showTab("kbody");
         return L;
       } catch (e) { lastErr = e.message; say("3D body: " + e.message); return null; }
       finally { pending--; }
@@ -401,7 +400,7 @@
       delete b.view; delete b.k; delete b.anchor;
       X.bodies.push(b); X.active = b.id;
       const ok = await commitScene(L, X, label || "add a body to the 3D layer");
-      if (ok) { const i = S.layers.indexOf(L); if (i >= 0 && i !== S.active) E.setActive(i); if (S.tool !== "move" && E.setTool) E.setTool("move"); if (E.ui.showTab) E.ui.showTab("kbody"); }   // the 3D layer picked, its new body too
+      if (ok) { const i = S.layers.indexOf(L); if (i >= 0 && i !== S.active) E.setActive(i); if (S.tool !== "move" && E.setTool) E.setTool("move"); }   /* 3.244.0: no 🧊 3D Bodies tab to show */   // the 3D layer picked, its new body too
       return ok ? b.id : null;
     }
     const uniqueBodyName = (X) => { let n = 1; while (X.bodies.some((b) => b.name === "Body" + n)) n++; return "Body" + n; };
@@ -657,7 +656,7 @@
     function pickBody(L, id, quiet) {
       if (!isScene(L)) return false; const X = L.smart.scene3d, b = X.bodies.find((x) => x.id === id); if (!b) return false;
       X.active = id; const host = $("kbodyBody"); if (host) host.dataset.k = ""; paintTab(); E.drawOverlay();
-      if (!quiet) say(`🧊 ${b.name || "body"} picked - the 🧊 3D Bodies tab shows its features (a click on another body picks that one)`);
+      if (!quiet) say(`🧊 ${b.name || "body"} picked (a click on another body picks that one)`);
       return true;
     }
     /** the body under a canvas point of a 3D layer (from the built meshes) -> its id | null */
@@ -961,7 +960,7 @@
       try {
         const b = act(L), all = whole && isScene(L);
         let blob, name = (all || !isScene(L) ? L.name : L.name + "_" + (b.name || "body")).replace(/[^\w.-]+/g, "_");
-        if (kind === "step") { if (!root.Body3DOCC) throw new Error("STEP needs the OpenCascade engine"); if (all) throw new Error("STEP saves one body at a time - pick it in the 🧊 3D Bodies tab"); blob = await root.Body3DOCC.step(BD().plan(b, sketchFor(b), K()).job); name += ".step"; }
+        if (kind === "step") { if (!root.Body3DOCC) throw new Error("STEP needs the OpenCascade engine"); if (all) throw new Error("STEP saves one body at a time - click the body first"); blob = await root.Body3DOCC.step(BD().plan(b, sketchFor(b), K()).job); name += ".step"; }
         else if (all) { const parts = await partsOf(L); blob = new root.Blob([kind === "stl" ? BD().toSTL(BD().mergeMeshes(parts), L.name) : BD().toGLBParts(parts, { name: L.name })], { type: kind === "stl" ? "model/stl" : "model/gltf-binary" }); name += kind === "stl" ? ".stl" : ".glb"; }
         else { const m = await ensureMesh(L); blob = new root.Blob([kind === "stl" ? BD().toSTL(m, L.name) : BD().toGLB(m, { color: b.look.color, metal: b.look.metal, rough: b.look.rough, name: b.name || L.name })], { type: kind === "stl" ? "model/stl" : "model/gltf-binary" }); name += kind === "stl" ? ".stl" : ".glb"; }
         const a = doc.createElement("a"); a.href = root.URL.createObjectURL(blob); a.download = name; doc.body.appendChild(a); a.click(); a.remove();
@@ -998,6 +997,7 @@
     if (ctl) {
       const tabs = ctl.parentElement, holder = tabs.parentElement;
       const b = doc.createElement("button"); b.type = "button"; b.dataset.tab = "kbody"; b.dataset.grp = "props"; b.textContent = "🧊 3D Bodies"; b.title = "The picked 3D layer of bodies (or body layer): its bodies, features, view and look";
+      b.hidden = true; b.style.display = "none";                         // 3.244.0 (Tim: "remove ... the 3d bodies tab"): not shown (the panel stays for code)
       b.onclick = () => E.ui.showTab("kbody");
       (tabs.querySelector('[data-tab="ksk"]') || ctl).after(b);
       const body = doc.createElement("div"); body.className = "pcbody kxsec"; body.dataset.body = "kbody"; body.id = "kbodyBody"; holder.appendChild(body);

@@ -55,6 +55,7 @@ const check = (n, cond, got) => {
     await ev(() => { const E = window.imageEditorInstance.E, K = window.PCSketch; E.sketch.newSketch(); const L = E.layer(), o = K.pt(L.sketch, L.sketch.origin.pt);
       E.sketch.edit(L, "test shapes", (s) => { K.rect2(s, [o.x, o.y], [o.x + 80, o.y - 40]); K.circle(s, [o.x + 40, o.y - 20], 8); }); });
     await p.waitForTimeout(200);
+    await ev(() => window.imageEditorInstance.E.cadBar.show(true)); await p.waitForTimeout(150);   /* 3.244.0: no SKETCH context any more - the CAD toolbar pinned on for its SOLID tab */
     const n0 = (await st()).n;
     // SOLID ▸ Extrude
     await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbtab[data-tab="solid"]'); await p.waitForTimeout(150);

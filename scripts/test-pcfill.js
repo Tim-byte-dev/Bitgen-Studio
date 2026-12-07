@@ -49,7 +49,7 @@ check("swatches: 22 px, ringed (a dark colour shows on the dark theme), â‡„ / â—
   && /fg: store\.get\("fg", "#000000"\)/.test(IE));
 check("the tool column: the Paint Bucket in the Gradient group (3.135.0 - it was its own G button; Tim: \"group anything you can\"); Shift+G cycles across every button of a key",
   /\["meshfill", "Mesh Fill Tool[^"]*"\], \["fill", "Paint Bucket Tool"\]\] \},/.test(UI) && !/\{ k: "g", tools: \[\["fill"/.test(UI)
-  && /const gs = GROUPS\.filter\(\(x\) => x && x\.k === k\);/.test(UI) && /const g = \{ tools: \[\]\.concat\(\.\.\.gs\.map\(\(x\) => x\.tools\)\) \};/.test(UI));
+  && /const gs = GROUPS\.filter\(\(x\) => x && x\.k === k( && !x\.hidden)?\);/.test(UI) && /const g = \{ tools: \[\]\.concat\(\.\.\.gs\.map\(\(x\) => x\.tools\)\) \};/.test(UI));
 check("the Paint Bucket: Fill Foreground / Background / Gradient, Tolerance, Contiguous, All layers, Opacity; a drag sets the gradient's direction; Alt-click picks",
   /T\.fill = \{/.test(PF) && /id="pfSrc"/.test(PF) && /\["fg", "Foreground"\], \["bg", "Background"\], \["gradient", "Gradient"\]/.test(PF) && /id="pfContig"/.test(PF) && /id="pfAll"/.test(PF) && /id="pfOp"/.test(PF)
   && /gradLine\(b\.box, b\.fx, b\.fy, x1, y1\)/.test(PF) && /if \(e\.altKey\) \{ E\.pickColor\(x, y\); return false; \}/.test(PF) && /root\.PCTools/.test(PF));

@@ -160,7 +160,8 @@
     { k: "f6", tools: [["crect", "Rectangle Tool"], ["crect3", "3-Point Rectangle Tool"], ["cellipse", "Ellipse Tool"], ["cellipse3", "3-Point Ellipse Tool"], ["cpolygon", "Polygon Tool"], ["cstar", "Star Tool"], ["ccstar", "Complex Star Tool"], ["cspiral", "Spiral Tool"], ["cgraph", "Graph Paper Tool"], ["ccommon", "Common Shapes Tool"]] },
     { k: "f8", tools: [["cdimpar", "Parallel Dimension Tool"], ["cdimhv", "Horizontal / Vertical Dimension Tool"], ["cdimchain", "Chain Dimension Tool"], ["cdimang", "Angular Dimension Tool"], ["ccallout", "3-Point Callout Tool"], ["cconnect", "Connector Tool"]] },
     // 2.462.0 (pcsketchtools.js): N = the sketch tools of a sketch layer (N again = the next one; K stays the selection brush)
-    { k: "n", tools: [["sk_select", "Sketch Select Tool"], ["sk_line", "Line Tool (sketch)"], ["sk_rect", "2-Point Rectangle Tool (sketch)"], ["sk_rectc", "Center Rectangle Tool (sketch)"], ["sk_circle", "Circle Tool (sketch)"], ["sk_arc", "3-Point Arc Tool (sketch)"], ["sk_point", "Point Tool (sketch)"], ["sk_dim", "Sketch Dimension Tool"], ["sk_trim", "Trim Tool (sketch)"], ["sk_extend", "Extend Tool (sketch)"], ["sk_fillet", "Fillet Tool (sketch)"], ["sk_chamfer", "Chamfer Tool (sketch)"], ["sk_poly", "Polygon Tool (sketch)"], ["sk_slot", "Slot Tool (sketch)"], ["sk_circle2", "2-Point Circle Tool (sketch)"], ["sk_circle3", "3-Point Circle Tool (sketch)"], ["sk_spline", "Spline Tool (sketch)"], ["sk_measure", "Measure Tool (sketch)"]] },   // 2.463.0: + modify / more shapes; 2.464.0: + measure
+    // 3.244.0 (Tim: "remove sketch select tools from image editor(the cad tools)"): hidden - no button, no N key; the tools stay for old sketch layers / code
+    { k: "n", hidden: true, tools: [["sk_select", "Sketch Select Tool"], ["sk_line", "Line Tool (sketch)"], ["sk_rect", "2-Point Rectangle Tool (sketch)"], ["sk_rectc", "Center Rectangle Tool (sketch)"], ["sk_circle", "Circle Tool (sketch)"], ["sk_arc", "3-Point Arc Tool (sketch)"], ["sk_point", "Point Tool (sketch)"], ["sk_dim", "Sketch Dimension Tool"], ["sk_trim", "Trim Tool (sketch)"], ["sk_extend", "Extend Tool (sketch)"], ["sk_fillet", "Fillet Tool (sketch)"], ["sk_chamfer", "Chamfer Tool (sketch)"], ["sk_poly", "Polygon Tool (sketch)"], ["sk_slot", "Slot Tool (sketch)"], ["sk_circle2", "2-Point Circle Tool (sketch)"], ["sk_circle3", "3-Point Circle Tool (sketch)"], ["sk_spline", "Spline Tool (sketch)"], ["sk_measure", "Measure Tool (sketch)"]] },   // 2.463.0: + modify / more shapes; 2.464.0: + measure
     null,
     { k: "h", tools: [["hand", "Hand Tool"]] },
     // 3.135.0 (Tim: "put the zoom extent tool … inside the zoom tool as a flyout"): the Zoom button's flyout also holds ⊡ Zoom to
@@ -460,6 +461,7 @@
     function closeFly() { if (fly) { fly.remove(); fly = null; } }
     GROUPS.forEach((g, gi) => {
       if (!g) { const gap = doc.createElement("div"); gap.className = "gap"; toolsBox.insertBefore(gap, swatch); return; }
+      if (g.hidden) return;                                              // 3.244.0: the sketch tools (N) are not in the column
       const t = cur[g.k] && g.tools.some(([x]) => x === cur[g.k]) ? cur[g.k] : g.tools[0][0];
       const b = doc.createElement("button");
       const more = g.tools.length > 1 || (g.acts && g.acts.length);
@@ -501,7 +503,7 @@
     };
     function toolKey(k, shift) {
       // 2.396.0: a key may name several buttons (G = Gradient + Paint Bucket) - Shift cycles through all of them
-      const gs = GROUPS.filter((x) => x && x.k === k); if (!gs.length) return false;
+      const gs = GROUPS.filter((x) => x && x.k === k && !x.hidden); if (!gs.length) return false;   // 3.244.0: not the hidden sketch tools
       const g = { tools: [].concat(...gs.map((x) => x.tools)) };
       const ids = g.tools.map(([x]) => x), now = ids.indexOf(S.tool);
       const t = shift && now >= 0 ? ids[(now + 1) % ids.length] : now >= 0 ? S.tool : (cur[k] && ids.includes(cur[k]) ? cur[k] : ids[0]);
@@ -1160,7 +1162,7 @@
         const walk = (list, path) => { for (const it of list) { if (it === sep) continue; if (typeof it === "object") walk(it.items, path + " ▸ " + it.label); else { const c = CMD.get(it); if (c && c.key && !c.hidden) rows.push([path + " ▸ " + c.label.replace("…", ""), c.key]); } } };
         walk(items, name);
       }
-      const tools = GROUPS.filter(Boolean).map((g) => [g.tools.map(([, n]) => n.replace(/ Tool$/, "")).join(" / "), g.k.toUpperCase() + (g.tools.length > 1 ? (/^f\d+$/.test(g.k) ? " (again cycles)" : " (Shift cycles)") : "")]);
+      const tools = GROUPS.filter((g) => g && !g.hidden).map((g) => [g.tools.map(([, n]) => n.replace(/ Tool$/, "")).join(" / "), g.k.toUpperCase() + (g.tools.length > 1 ? (/^f\d+$/.test(g.k) ? " (again cycles)" : " (Shift cycles)") : "")]);
       const extra = [["Prompt docker (anywhere, not while typing)", "P"], ["Quick mask", "Q"], ["Default colours / swap", "D / X"], ["Brush size", "[ / ]"], ["Tool opacity 10…100 %", "1 … 0"], ["Panels / all panels", "Tab / Shift+Tab"], ["Pan", "Space-drag"], ["Free transform: proportional / free / 15°", "corner / Shift-corner / Shift-rotate"]];
       dialog("Keyboard Shortcuts", `<div style="max-height:60vh;overflow:auto"><table style="width:100%;border-collapse:collapse">${rows.concat([["— Tools —", ""]], tools, [["— More —", ""]], extra).map(([a, b]) => `<tr><td style="padding:2px 4px;border-bottom:1px solid var(--pc-sep)">${esc(a)}</td><td style="padding:2px 4px;border-bottom:1px solid var(--pc-sep);color:var(--pc-dim);white-space:nowrap">${esc(b)}</td></tr>`).join("")}</table></div>`, () => true, { wide: true, okLabel: "Close" });
     }
@@ -1170,7 +1172,7 @@
         const walk = (list, path) => { for (const it of list) { if (it === sep) continue; if (typeof it === "object") walk(it.items, path + " ▸ " + it.label); else { const c = CMD.get(it); if (c && !c.hidden) all.push({ id: c.id, label: path + " ▸ " + c.label.replace("…", ""), key: c.key }); } } };
         walk(items, name);
       }
-      for (const g of GROUPS) if (g) for (const [id, n] of g.tools) all.push({ tool: id, label: "Tool ▸ " + n, key: g.k.toUpperCase() });
+      for (const g of GROUPS) if (g && !g.hidden) for (const [id, n] of g.tools) all.push({ tool: id, label: "Tool ▸ " + n, key: g.k.toUpperCase() });
       const d = dialog("Command Palette", `<input type="text" id="pdQ" placeholder="Type a command or a tool…" style="width:100%"><div id="pdList" class="kxlayers" style="max-height:340px;margin-top:6px"></div>`, () => { const on = d.querySelector("#pdList .on"); if (on) go(on.dataset.ix); return false; }, { wide: true, okLabel: "Run" });
       let shown = [];
       const go = (ix) => { const it = shown[+ix]; if (!it) return; d.remove(); if (it.tool) E.setTool(it.tool); else run(it.id); };

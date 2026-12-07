@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.244.0": [
+      {
+        "id": "ie-no-sketch-tools",
+        "text": "Image editor: the tool column has no sketch tools (N does nothing), Window ▸ CAD Toolbar shows SHAPES first (no SKETCH tab), the Layer menu has no New Sketch, ⚙ Properties has no 📐 Sketch or 🧊 3D Bodies tab",
+        "where": "🖼 Image editor"
+      },
+      {
+        "id": "ie-3d-on-shapes",
+        "text": "Image editor: draw a rectangle, use the 🧊 3D bar's Extrude on it - 3D still works on shapes",
+        "where": "🖼 Image editor ▸ a shape ▸ 🧊 3D bar"
+      }
+    ],
     "3.243.0": [
       {
         "id": "shape-tool-stays",

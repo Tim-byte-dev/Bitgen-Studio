@@ -6217,8 +6217,7 @@ text and null layers:
 **The ⌬ CAD button.** The image editor's tool column has a ⌬ CAD button at its foot, and the timeline's tool column
 has one too.
 
-- **Image editor:** the CAD toolbar (Sketch · Shapes · Solid · Unreal) shows by itself while a sketch layer, a sketch
-  tool or a 3D body is picked. The rest of the time it stays out of the way. Press ⌬ CAD (or Window ▸ CAD Toolbar)
+- **Image editor:** the CAD toolbar (Shapes · Solid · Unreal) shows by itself while a 3D body is picked. The rest of the time it stays out of the way. Press ⌬ CAD (or Window ▸ CAD Toolbar)
   to keep it on.
 - **Timeline:** ⌬ CAD shows or hides the toolbar over the preview.
 
@@ -6811,17 +6810,13 @@ repeated with Ctrl+F, used as a smart filter or recorded in an action:
   the Move tool. To get the Move tool after every shape instead, switch on **⚙** on the CAD toolbar (or SHAPES ▸ AFTER
   DRAWING ▸ Then Move).
 - **The CAD toolbar** runs along the top of the image editor, over the tool options:
-  - **SKETCH**: CREATE (Create Sketch, Line, 2-Point / Center Rectangle, Center / 2-Point / 3-Point Circle, 3-Point
-    Arc, Polygon, Slot, Spline, Point), MODIFY (Fillet, Trim, Offset, Chamfer, Extend, Mirror, Rectangular / Circular
-    Pattern, Construction), CONSTRAINTS (12 small buttons for what is picked), INSPECT (Sketch Dimension, Measure),
-    INSERT (DXF in, DXF / SVG out), FINISH SKETCH (+ Profiles → Shapes).
+  - (The **SKETCH** tab is gone since 3.244.0 - the image editor's CAD sketch tools were removed.)
   - **SHAPES**: SELECT (Move, Pick Nothing), DRAW (the shape tools), AFTER DRAWING.
-  - Big buttons show the most used tools; **GROUP ▾** lists all of them. The tab follows your work (a sketch tool or a
-    sketch layer -> SKETCH). **⌃** folds it to its tabs; **Window ▸ CAD Toolbar** hides / shows it.
+  - Big buttons show the most used tools; **GROUP ▾** lists all of them. It shows by itself while a 3D body is picked
+    (SOLID). **⌃** folds it to its tabs; **Window ▸ CAD Toolbar** hides / shows it.
 - **The timeline** has the same toolbar over the preview row: **CREATE** (Text, 3D Text, 3D Model…, Camera, Path,
-  Move / Hand / Zoom / Fit / Select / Mask), **3D** (with a 3D layer picked: the widget, the views, ◇ Key, Bake) and
-  **SKETCH** (**Sketch on This Frame** - the frame at the playhead opens in the image editor with a new sketch layer;
-  **Sketch on a Blank Picture** at the timeline's size). With the Move tool the clip under the pointer is outlined
+  Move / Hand / Zoom / Fit / Select / Mask) and **3D** (with a 3D layer picked: the widget, the views, ◇ Key, Bake) - its
+  SKETCH tab went with the image editor's sketch tools in 3.244.0. With the Move tool the clip under the pointer is outlined
   blue on the preview; the picked one stays orange.
 
 ## Linked smart objects, PSD smart objects kept, .atn actions (2.469.0)
@@ -6961,6 +6956,11 @@ sketch keeps solving.
 - Each one is one undo step; profiles (⬚ Profiles → Shapes, Fill profiles) see the new regions at once.
 
 ## Sketch layers: a CAD sketch with constraints and dimensions (2.462.0)
+
+> **3.244.0:** the image editor's CAD sketch tools are **removed** from the tool column (**N**), the CAD toolbar (its SKETCH tab), the
+> Layer menu (New / Finish Sketch) and ⚙ Properties (the 📐 Sketch tab) - and the 🧊 3D Bodies tab with them. 3D stays on **shapes**
+> (the 🧊 3D bar); serious CAD lives in the 📏 Sketcher. A sketch layer in an older picture still shows, and **Layer ▸ Sketch
+> Profiles → Shapes** turns it (or an imported DXF) into ordinary shapes. The rest of this section describes the old tools.
 
 A **sketch layer** is a CAD-style 2D sketch: lines, rectangles, circles and arcs held in shape by **constraints** and
 **dimensions**. Change a dimension and the sketch follows; drag a point and everything stays as constrained.

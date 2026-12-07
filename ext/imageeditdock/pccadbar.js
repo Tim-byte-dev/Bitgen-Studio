@@ -110,12 +110,15 @@
           { label: "After Drawing", show: 1, items: [{ id: "c_automove", label: "Then Move", icon: ICONS.move, run: () => E.selHl && E.selHl.autoMove(!E.selHl.autoMove()), active: () => !!(E.selHl && E.selHl.autoMove()) }] },
         ] },
       ] };
+      // 3.244.0 (Tim: "remove sketch select tools from image editor(the cad tools)"): no SKETCH tab - the sketch layer tools
+      // stay in pcsketchtools for old documents / code, the bar keeps SHAPES (+ SOLID, UNREAL from addTab)
+      spec.tabs = spec.tabs.filter((t) => t.id !== "sketch");
       const extra = [];
       const ui = CB.create(bar.parentNode, spec, { store, key: "cadbar.ie", right: [{ label: "After a shape is drawn: the Move tool (on / off)", icon: "⚙", run: () => { if (!E.selHl) return; const v = E.selHl.autoMove(!E.selHl.autoMove()); E.say && E.say(v ? "after drawing a shape: the Move tool, the shape picked" : "after drawing a shape: the tool stays"); ui.refresh(); } }] });
       bar.parentNode.insertBefore(ui.el, bar);                                     // over the tool options
       const pinned = () => store.get("cadbar.ie.on", false) === true;        // the ⌬ CAD button
       const isBodyL = (L) => !!(L && L.type === "smart" && L.smart && L.smart.body);
-      const context = () => { if (!S.w) return isSkTool(S.tool); const L = E.layer(); return isSkTool(S.tool) || !!(L && L.type === "sketch" && L.sketch) || isBodyL(L); };
+      const context = () => { if (!S.w) return false; return isBodyL(E.layer()); };   // 3.244.0: a body picked (no sketch tab any more)
       const shown = () => pinned() || context();
       const btn = doc.createElement("button"); btn.type = "button"; btn.className = "ghost pccad"; btn.id = "pcCadBtn"; btn.innerHTML = ICONS.cad;
       btn.title = "CAD tools - the sketch / shapes / solid toolbar along the top (it also shows by itself while a sketch or a 3D body is picked)";
@@ -132,10 +135,9 @@
       E.overlayHooks.push(() => {                                                  // drawOverlay runs on every tool / layer change
         const isSk = skOn();
         if (S.tool === seenTool && S.active === seenActive && isSk === seenSk) return;
-        const toSketch = (isSkTool(S.tool) && !isSkTool(seenTool)) || (isSk && !seenSk);
         seenTool = S.tool; seenActive = S.active; seenSk = isSk;
         show();
-        if (toSketch && ui.tab() !== "sketch") ui.setTab("sketch"); else ui.refresh();
+        ui.refresh();                                                              // 3.244.0: no SKETCH tab to follow a sketch tool to
       });
       E.cadBar = { ui, spec, addTab: (tab) => { extra.push(tab); ui.setSpec({ tabs: spec.tabs.concat(extra) }); }, show: (v) => { store.set("cadbar.ie.on", !!v); show(); }, shown, pinned, button: btn, update: show };
       if (E.ui.addCmd) E.ui.addCmd("win.cadbar", "CAD Toolbar", "", () => E.cadBar.show(!pinned()), { checked: pinned }, ["Window", "win.pcActions"]);

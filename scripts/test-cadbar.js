@@ -36,7 +36,7 @@ check("pccadbar: every sketch tool it names exists (pcsketchtools TOOLS), every 
 const PC = read("ext", "imageeditdock", "pccadbar.js");
 check("pccadbar: SKETCH (Create / Modify / Constraints inline / Inspect / Insert / Finish Sketch) + SHAPES (Select / Draw / After Drawing); over #kxBar; follows a sketch tool; E.cadBar.addTab; Window ▸ CAD Toolbar (store cadbar.ie.on)",
   /label: "Create", show: 5/.test(PC) && /label: "Modify"/.test(PC) && /label: "Constraints", inline: true/.test(PC) && /label: "Inspect"/.test(PC) && /label: "Insert"/.test(PC) && /label: "Finish Sketch"/.test(PC)
-  && /id: "shapes"/.test(PC) && /bar\.parentNode\.insertBefore\(ui\.el, bar\)/.test(PC) && /ui\.setTab\("sketch"\)/.test(PC) && /addTab: \(tab\)/.test(PC) && /"win\.cadbar", "CAD Toolbar"/.test(PC) && /cadbar\.ie\.on/.test(PC)
+  && /id: "shapes"/.test(PC) && /bar\.parentNode\.insertBefore\(ui\.el, bar\)/.test(PC) && (/ui\.setTab\("sketch"\)/.test(PC) || /spec\.tabs = spec\.tabs\.filter\(\(t\) => t\.id !== "sketch"\)/.test(PC)) && /addTab: \(tab\)/.test(PC) && /"win\.cadbar", "CAD Toolbar"/.test(PC) && /cadbar\.ie\.on/.test(PC)
   && /s\.src = "\/static\/cadbar\.js"/.test(PC));
 
 // picking

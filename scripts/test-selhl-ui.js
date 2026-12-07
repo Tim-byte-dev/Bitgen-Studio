@@ -56,7 +56,7 @@ const check = (n, cond, got) => {
     await ev(() => document.getElementById("pcCadBtn").click()); await p.waitForTimeout(150);
     check("the ⌬ CAD button (the tool column): the CAD toolbar hidden until it is pressed (or a sketch is picked), then shown + the button lit", hid0 === "none" && (await ev(() => document.querySelector('.cadbar[data-cadbar="cadbar.ie"]').style.display)) === "" && (await ev(() => document.getElementById("pcCadBtn").classList.contains("on"))), hid0);
     const bar = await ev(() => { const el = document.querySelector('.cadbar[data-cadbar="cadbar.ie"]'), k = document.getElementById("kxBar"); return el ? { tabs: [...el.querySelectorAll(".cbtab")].map((x) => x.textContent), before: el.nextElementSibling === k, groups: [...el.querySelectorAll(".cbgl")].map((x) => x.textContent) } : null; });
-    check("the CAD toolbar over the tool options: SKETCH · SHAPES tabs; SELECT / CREATE / MODIFY / CONSTRAINTS / INSPECT / INSERT / FINISH SKETCH groups", !!bar && bar.before && bar.tabs.slice(0, 2).join() === "SKETCH,SHAPES" && /SELECT/.test(bar.groups[0]) && /CREATE/.test(bar.groups[1]) && bar.groups.length === 7 && /FINISH SKETCH/.test(bar.groups[6]), bar);
+    check("the CAD toolbar over the tool options: SHAPES first (3.244.0: no SKETCH tab); SELECT / DRAW / AFTER DRAWING groups", !!bar && bar.before && bar.tabs[0] === "SHAPES" && !bar.tabs.includes("SKETCH") && /SELECT/.test(bar.groups[0]) && /DRAW/.test(bar.groups[1]) && /AFTER DRAWING/.test(bar.groups[2]), bar);
     await tab('.cadbar[data-cadbar="cadbar.ie"]', "shapes");
     await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbb[data-id="crect"]'); await p.waitForTimeout(150);
     let s = await st();
@@ -114,19 +114,10 @@ const check = (n, cond, got) => {
     await click(200, 180); await p.waitForTimeout(120);
     const s2 = await st();
     check("Ellipse drawn (the Move tool again), then a click on the rectangle picks the rectangle", s.tool === "move" && s2.type === "shape" && s2.name !== ell && s2.n === s.n, { s: [s.tool, ell], s2: [s2.name, s2.n] });
-    // the sketch tab: a sketch tool -> the tab follows
-    await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbtab[data-tab="sketch"]'); await p.waitForTimeout(100);
-    await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbb[data-id="c_newsketch"]'); await p.waitForTimeout(250);
-    await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbb[data-id="sk_line"]'); await p.waitForTimeout(150);
-    const sk = await ev(() => { const E = window.imageEditorInstance.E, el = document.querySelector('.cadbar[data-cadbar="cadbar.ie"]'); return { tool: E.S.tool, type: E.layer().type, tab: E.cadBar.ui.tab(), consOn: !el.querySelector('.cbb[data-id="k_parallel"]').disabled, n: el.querySelectorAll(".cbin .cbb").length }; });
-    check("SKETCH ▸ Create Sketch makes a sketch layer, Line picks the sketch line tool; the 12 constraint buttons on", sk.tool === "sk_line" && sk.type === "sketch" && sk.tab === "sketch" && sk.consOn && sk.n === 12, sk);
-    await click(100, 300); await click(250, 300); await key("Escape"); await p.waitForTimeout(100);
-    await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbgl[data-menu="1"]'); await p.waitForTimeout(120);
-    const menu = await ev(() => { const m = document.querySelector(".cbmenu"); return m ? [...m.querySelectorAll(".mi")].map((x) => x.textContent) : null; });
-    check("CREATE ▾ lists every create tool (Slot, Spline, 3-Point Circle …) - Create Sketch hidden while the sketch is being edited", !!menu && menu.length >= 11 && !menu.some((x) => /Create Sketch/.test(x)) && menu.some((x) => /Slot/.test(x)) && menu.some((x) => /Spline/.test(x)), menu);
-    await p.keyboard.press("Escape"); await ev(() => { const m = document.querySelector(".cbmenu"); if (m) m.remove(); });
-    await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbb[data-id="c_finish"]'); await p.waitForTimeout(150);
-    check("FINISH SKETCH: the Move tool", (await st()).tool === "move");
+    // 3.244.0 (Tim: "remove sketch select tools from image editor(the cad tools)"): no SKETCH tab, no sketch tools (N) in the tool column
+    const t244 = await ev(() => ({ tabs: [...document.querySelectorAll('.cadbar[data-cadbar="cadbar.ie"] .cbtab')].map((x) => x.dataset.tab), col: !!document.querySelector('#kxTools .ietool[data-group="n"]'),
+      skTab: (() => { const b = document.querySelector('.pctabs [data-tab="ksk"]'); return !!b && b.offsetParent !== null; })(), bdTab: (() => { const b = document.querySelector('.pctabs [data-tab="kbody"]'); return !!b && b.offsetParent !== null; })() }));
+    check("3.244.0: the CAD toolbar has no SKETCH tab, the tool column no sketch tools (N), Properties no 📐 Sketch / 🧊 3D Bodies tab", !t244.tabs.includes("sketch") && t244.tabs[0] === "shapes" && !t244.col && !t244.skTab && !t244.bdTab, t244);
     // the shape tools with the auto-move switched off
     await ev(() => window.imageEditorInstance.E.selHl.autoMove(false));
     await tab('.cadbar[data-cadbar="cadbar.ie"]', "shapes"); await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbb[data-id="crect"]'); await drag(60, 260, 120, 330); await p.waitForTimeout(200);
@@ -142,16 +133,12 @@ const check = (n, cond, got) => {
     await ev(() => document.getElementById("tlCadBtn").click()); await p.waitForTimeout(150);
     check("the timeline's ⌬ CAD button (the canvas's tool column) shows the CAD toolbar (hidden until then)", tlHid === "none" && (await ev(() => document.getElementById("tlCadBar").style.display)) === "" && (await ev(() => document.getElementById("tlCadBtn").classList.contains("on"))), tlHid);
     const tl = await ev(() => { const el = document.getElementById("tlCadBar"); return el ? { tabs: [...el.querySelectorAll(".cbtab")].map((x) => x.textContent), next: el.nextElementSibling && el.nextElementSibling.id } : null; });
-    check("the timeline: the CAD toolbar over the preview row (CREATE · 3D · SKETCH)", !!tl && tl.tabs.slice(0, 3).join() === "CREATE,3D,SKETCH" && tl.next === "tlStage", tl);
+    check("the timeline: the CAD toolbar over the preview row (CREATE · 3D …; 3.244.0: no SKETCH tab - the image editor's sketch tools are gone)", !!tl && tl.tabs.slice(0, 2).join() === "CREATE,3D" && !tl.tabs.includes("SKETCH") && tl.next === "tlStage", tl);
     await ev(() => window.TlCadBar.ui.setTab("create"));
     await p.click('#tlCadBar .cbb[data-id="t_hand"]'); await p.waitForTimeout(100);
     const tlTool = await ev(() => window.TlCanvas.state.tool);
     await p.click('#tlCadBar .cbb[data-id="t_move"]');
     check("timeline CREATE ▸ Hand picks the Hand tool", tlTool === "hand", tlTool);
-    await ev(() => window.TlCadBar.ui.setTab("sketch"));
-    await p.click('#tlCadBar .cbb[data-id="s_blank"]'); await p.waitForTimeout(500);
-    const ts = await ev(() => { const E = window.imageEditorInstance.E, C = window.TlCanvas.state; return { name: E.S.name || (E.doc && E.doc.name), w: E.S.w, h: E.S.h, W: C.W, H: C.H, type: E.layer().type }; });
-    check("timeline SKETCH ▸ Sketch on a Blank Picture: the image editor at the timeline's size with a sketch layer", ts.w === ts.W && ts.h === ts.H && ts.type === "sketch", ts);
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: the test crashed - " + e.stack); }
   finally { await b.close(); }

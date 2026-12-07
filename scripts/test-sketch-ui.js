@@ -53,6 +53,7 @@ const check = (n, cond, got) => {
 
     /* 1 Layer ▸ New Sketch */
     await ev(() => window.imageEditorInstance.E.ui.run("layer.newsketch")); await p.waitForTimeout(400);
+    await ev(() => window.imageEditorInstance.E.ui.showTab("ksk")); await p.waitForTimeout(150);   /* 3.244.0: the 📐 Sketch tab is hidden - its panel opened by code */
     const a0 = await sk();
     const tab = await ev(() => ({ on: document.getElementById("kskBody").classList.contains("on"), txt: document.getElementById("kskBody").textContent, icon: [...document.querySelectorAll("#pcLayers .ic")].map((x) => x.textContent).join("") }));
     check("Layer ▸ New Sketch: a sketch layer (📐 in Layers) with its origin at the middle, the Line tool picked, the 📐 Sketch tab: fully constrained", a0 && a0.type === "sketch" && JSON.stringify(a0.pts) === "[[400,250]]" && a0.tool === "sk_line" && tab.on && /fully constrained/.test(tab.txt) && /📐/.test(tab.icon), { a0, tab });
@@ -130,7 +131,7 @@ const check = (n, cond, got) => {
     await ev(() => { window.imageEditorInstance.E.setTool("move"); });
     await p.locator("#ieStage").focus(); await p.keyboard.press("n"); await p.waitForTimeout(150);
     const kt = await ev(() => window.imageEditorInstance.E.S.tool);
-    check("N picks the sketch tools (the tool column's N group)", /^sk_/.test(kt), kt);
+    check("3.244.0: N no longer picks the sketch tools (Tim: the image editor's CAD sketch tools removed)", !/^sk_/.test(kt), kt);
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed - " + e.stack); }
   finally {

@@ -81,6 +81,8 @@
           { id: "s_blank", label: "Sketch on a Blank Picture", icon: "▭", run: function () { sketchOn(true); }, enabled: function () { return !!(ie() && ie().sketch); } }] },
       ] },
     ] };
+    // 3.244.0: the image editor's sketch tools are gone (Tim) - so is this SKETCH tab that opened a sketch layer there (sketchOn kept)
+    spec.tabs = spec.tabs.filter(function (t) { return t.id !== "sketch"; });
     var extra = [];
     var ui = window.CadBar.create(stage.parentNode, spec, { store: mem, key: "tlcadbar" });
     ui.el.id = "tlCadBar";

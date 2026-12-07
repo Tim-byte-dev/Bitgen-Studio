@@ -56,12 +56,16 @@ const check = (n, cond, got) => {
 
     // 2. a sketch: the toolbar shows by itself, Create Sketch hidden while sketching
     await ev(() => window.imageEditorInstance.E.ui.run("layer.newsketch")); await p.waitForTimeout(250);
-    check("New Sketch: the CAD toolbar shows by itself (SKETCH tab, SELECT first); Create Sketch hidden while the sketch is edited", (await barShown()) && !(await has("c_newsketch")) && (await has("sk_select"))
-      && (await ev(() => window.imageEditorInstance.E.cadBar.ui.tab())) === "sketch" && /SELECT/.test(await ev(() => document.querySelector('.cadbar[data-cadbar="cadbar.ie"] .cbgl').textContent)));
+    // 3.244.0 (Tim: "remove sketch select tools from image editor(the cad tools)"): no SKETCH tab, the bar does not come up for a
+    // sketch layer (a new sketch only by code now); the sketch layer's own machinery below is driven by code, the SOLID tab pinned on
+    const t244 = await ev(() => ({ tabs: window.imageEditorInstance.E.cadBar.ui.spec().tabs.map((t) => t.id), shown: document.querySelector('.cadbar[data-cadbar="cadbar.ie"]').style.display !== "none",
+      menu: (window.imageEditorInstance.E.ui.CMD.get("layer.newsketch") || {}).hidden === true, col: !document.querySelector('#kxTools .ietool[data-group="n"]') }));
+    check("3.244.0: a sketch layer made by code - NO CAD toolbar by itself, no SKETCH tab (SHAPES / SOLID / UNREAL), New Sketch not in a menu, no sketch tools (N) in the tool column", !t244.shown && !t244.tabs.includes("sketch") && t244.tabs.includes("shapes") && t244.menu && t244.col, t244);
+    await ev(() => window.imageEditorInstance.E.cadBar.show(true)); await p.waitForTimeout(120);
     // a rectangle drawn every which way (2 of its 4 lines backwards)
     await ev(() => { const E = window.imageEditorInstance.E, K = window.PCSketch; const L = E.layer(); E.sketch.edit(L, "test rect", (s) => { const a = K.addPoint(s, 100, 100), b = K.addPoint(s, 300, 100), c = K.addPoint(s, 300, 200), d = K.addPoint(s, 100, 200); K.line(s, a, b); K.line(s, c, b); K.line(s, c, d); K.line(s, a, d); }); });
     // 3. Offset: the tool, pick one line = its chain, the pointer's side
-    await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbb[data-id="c_offset"]'); await p.waitForTimeout(150);
+    await ev(() => window.imageEditorInstance.E.sketch.offsetTool()); await p.waitForTimeout(150);
     const tool1 = await ev(() => window.imageEditorInstance.state.tool);
     await click(200, 100); const pk = await ev(() => window.imageEditorInstance.E.sketch.offPicked());
     await hover(200, 85); await hover(200, 80);
@@ -93,11 +97,9 @@ const check = (n, cond, got) => {
     check("Sketch Select a line: ＋ at both its ends; click one = the Line tool going on from that end (a new line joined to it)", ph.sel.join() === "ent" && ph.h.length === 2 && tool2 === "sk_line" && nl >= 4, { ph, tool2, nl });
 
     // 5. Finish Sketch -> SOLID
-    await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbtab[data-tab="sketch"]').catch(() => {}); await p.waitForTimeout(100);
-    await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbb[data-id="c_finish"]'); await p.waitForTimeout(200);
+    await ev(() => window.imageEditorInstance.E.ui.run("sketch.finish")); await p.waitForTimeout(200);
     const fin = await ev(() => ({ tab: window.imageEditorInstance.E.cadBar.ui.tab(), tool: window.imageEditorInstance.state.tool }));
-    await ev(() => window.imageEditorInstance.E.cadBar.ui.setTab("sketch")); await p.waitForTimeout(100);
-    check("Finish Sketch: the Move tool + the CAD toolbar on its SOLID tab; Create Sketch back (not sketching now)", fin.tab === "solid" && fin.tool === "move" && (await has("c_newsketch")), fin);
+    check("Finish Sketch (by code - 3.244.0): the Move tool + the CAD toolbar on its SOLID tab", fin.tab === "solid" && fin.tool === "move", fin);
 
     // 6. picking the profile
     const pre = await ev(() => { const E = window.imageEditorInstance.E, s = E.layer().sketch, K = window.PCSketch; const pr = K.profiles(s, { withPaths: false }), inner = K.profileAt(s, 200, 150, pr), ids = pr[inner].loop.map((q) => q.e); E.sketch.setSel(ids.map((id) => ({ k: "ent", id }))); E.body.pickProfiles("extrude"); const d = document.querySelector(".kxdlg.pcd"); const out = { inner, dlg: !!d, some: d && d.querySelector('input[name="bdPr"][value="some"]').checked, on: d ? [...d.querySelectorAll("[data-pi]")].filter((x) => x.checked).map((x) => +x.dataset.pi) : null, picking: E.body.picking() }; if (d) d.querySelector(".cn").click(); E.sketch.setSel([]); return out; });
@@ -129,6 +131,7 @@ const check = (n, cond, got) => {
     await p.click('#bdCube [data-nav="home"]'); await waitIdle();
     const v3 = await ev(() => window.imageEditorInstance.E.layer().smart.body.view);
     check("…the cube's ⌂ Home = the corner view again", v3.yaw === -35 && v3.pitch === 25, v3);
+    await ev(() => window.imageEditorInstance.E.cadBar.show(false)); await p.waitForTimeout(120);   /* 3.244.0: unpinned again (pinned above for the SOLID tab) */
     check("the CAD toolbar stays while the body is picked; a plain layer picked = hidden again", (await barShown()) && (await ev(() => { const E = window.imageEditorInstance.E; E.setActive(0); E.drawOverlay(); return document.querySelector('.cadbar[data-cadbar="cadbar.ie"]').style.display === "none" && document.getElementById("bdCube").style.display === "none"; })));
 
     // 8. the timeline's ⌬ CAD button
