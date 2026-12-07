@@ -11,7 +11,10 @@
  *                   TEXCOORD_0 + the picture inside the .glb as its base colour texture (clamped; one image per key)
  *   obj(meshes, name) -> {obj, mtl}   text, a material per colour
  *   stl(meshes, name) -> Uint8Array   binary STL (millimetres - what printers expect)
- * Pure (Node: scripts/test-pushpull619.js). */
+ *   3.236.0 (Forma idea 6 - "Unreal export extras: UCX_ collision hulls and LODs"): glb(…, o.hulls) adds a CONVEX HULL per solid
+ *                   as a mesh + node "UCX_<model>_NN" (the name Unreal and other game engines read as collision, not drawn).
+ *                   hull(points) is our own incremental 3D convex hull; hullSets(M) = the points of each solid (and of the loose faces).
+ * Pure (Node: scripts/test-pushpull619.js, test-pp323600.js). */
 (function (root) {
   "use strict";
   const DEF = "#d8d2c4";
@@ -34,10 +37,54 @@
     }
     return [...by.values()].filter((g) => g.idx.length);
   }
+  /** 3.236.0: the 3D convex hull of points [[x, y, z] …] -> {v: [[x, y, z]], f: [[a, b, c]] (outward, counter-clockwise)} | null (flat / too few) */
+  function hull(pts0) {
+    const seen = new Set(), pts = [];
+    for (const p of pts0 || []) { if (!p || !p.every(Number.isFinite)) continue; const k = p.map((x) => Math.round(x * 1e7)).join(","); if (!seen.has(k)) { seen.add(k); pts.push(p); } }
+    if (pts.length < 4) return null;
+    if (pts.length > 4000) {                                            // a big mesh: its extreme points in 1500 directions (the hull of those is the hull, to collision's needs)
+      const keep = new Set(), n = 1500, ga = Math.PI * (3 - Math.sqrt(5));
+      for (let k = 0; k < n; k++) { const z = 1 - (2 * k + 1) / n, r = Math.sqrt(1 - z * z), d = [r * Math.cos(ga * k), r * Math.sin(ga * k), z]; let bi = 0, bv = -Infinity; pts.forEach((p, i) => { const v = p[0] * d[0] + p[1] * d[1] + p[2] * d[2]; if (v > bv) { bv = v; bi = i; } }); keep.add(bi); }
+      const kept = [...keep].map((i) => pts[i]); pts.length = 0; pts.push(...kept);
+      if (pts.length < 4) return null;
+    }
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let lo = pts[0], hi = pts[0]; for (const p of pts) { if (p[0] < lo[0]) lo = p; if (p[0] > hi[0]) hi = p; }
+    let span = 0; for (const p of pts) span = Math.max(span, Math.abs(p[0] - lo[0]), Math.abs(p[1] - lo[1]), Math.abs(p[2] - lo[2]));
+    const eps = Math.max(1e-12, span * 1e-9);
+    let i0 = pts.indexOf(lo), i1 = pts.indexOf(hi); if (i0 === i1) { let bd = -1; pts.forEach((p, i) => { const d = Math.hypot(...sub(p, lo)); if (d > bd) { bd = d; i1 = i; } }); }
+    const A = pts[i0], B = pts[i1], AB = sub(B, A); let i2 = -1, bd = eps;
+    pts.forEach((p, i) => { const d = Math.hypot(...cr(AB, sub(p, A))); if (d > bd) { bd = d; i2 = i; } }); if (i2 < 0) return null;
+    const N0 = cr(AB, sub(pts[i2], A)); let i3 = -1; bd = eps * Math.hypot(...N0);
+    pts.forEach((p, i) => { const d = Math.abs(dt(N0, sub(p, A))); if (d > bd) { bd = d; i3 = i; } }); if (i3 < 0) return null;
+    const C = [0, 1, 2].map((k) => (pts[i0][k] + pts[i1][k] + pts[i2][k] + pts[i3][k]) / 4);   // inside
+    let F = [];
+    const mk = (a, b, c) => { let f = [a, b, c], n = cr(sub(pts[b], pts[a]), sub(pts[c], pts[a])); if (dt(n, sub(pts[a], C)) < 0) { f = [a, c, b]; n = [-n[0], -n[1], -n[2]]; } const l = Math.hypot(...n) || 1; return { v: f, n: [n[0] / l, n[1] / l, n[2] / l], d: 0 }; };
+    const fin = (f) => { f.d = dt(f.n, pts[f.v[0]]); return f; };
+    F = [mk(i0, i1, i2), mk(i0, i1, i3), mk(i0, i2, i3), mk(i1, i2, i3)].map(fin);
+    const used = new Set([i0, i1, i2, i3]);
+    for (let i = 0; i < pts.length; i++) {
+      if (used.has(i)) continue;
+      const p = pts[i], vis = F.filter((f) => dt(f.n, p) - f.d > eps); if (!vis.length) continue;
+      const cnt = new Map(); for (const f of vis) for (let k = 0; k < 3; k++) { const a = f.v[k], b = f.v[(k + 1) % 3], key = a < b ? a + "_" + b : b + "_" + a; const e = cnt.get(key); if (e) e.n++; else cnt.set(key, { a, b, n: 1 }); }
+      const vs = new Set(vis); F = F.filter((f) => !vs.has(f));
+      for (const e of cnt.values()) if (e.n === 1) F.push(fin(mk(e.a, e.b, i)));
+      used.add(i);
+    }
+    const map = new Map(), v = [], f = F.map((x) => x.v.map((k) => { if (!map.has(k)) { map.set(k, v.length); v.push(pts[k].slice()); } return map.get(k); }));
+    return { v, f };
+  }
+  /** 3.236.0: the points of each solid's faces (M.f grouped by their group - a 🧊 solid / a drawn group) + the loose faces' -> [{name, pts}] (Z up m) */
+  function hullSets(M) {
+    const hg = new Set((M.g || []).filter((g) => g.hidden).map((g) => g.id)), by = new Map();
+    for (const F of M.f || []) { if (F.hid || (F.grp != null && hg.has(F.grp))) continue; const k = F.grp == null ? "loose" : "g" + F.grp; if (!by.has(k)) by.set(k, []); const L = by.get(k); for (const loop of F.loops || []) for (const i of loop) if (M.v[i]) L.push(M.v[i]); }
+    const nameOf = (k) => { const so = (M.solids || []).find((x) => "g" + x.gid === k); return so ? so.name : k === "loose" ? "loose" : k; };
+    return [...by.entries()].map(([k, pts]) => ({ name: nameOf(k), pts })).filter((x) => x.pts.length >= 4);
+  }
   const lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
   const rgb = (hex0) => { const hex = root.PPFurn && root.PPFurn.hex ? root.PPFurn.hex(hex0) : hex0; const h = /^#[0-9a-f]{6}$/i.test(hex || "") ? hex : DEF; return [1, 3, 5].map((i) => parseInt(h.substr(i, 2), 16) / 255); };
   const yUp = (a) => { const o = new Float32Array(a.length); for (let i = 0; i < a.length; i += 3) { o[i] = a[i]; o[i + 1] = a[i + 2]; o[i + 2] = -a[i + 1]; } return o; };
-  function glb(list, name, lights) {
+  function glb(list, name, lights, opt) {
     const views = [], accessors = [], materials = [], primitives = [], chunks = [], images = [], textures = [], imgIx = new Map();
     let off = 0;
     const view = (bytes, target) => { const pad = (4 - (bytes.length % 4)) % 4; const b = new Uint8Array(bytes.length + pad); b.set(bytes); views.push({ buffer: 0, byteOffset: off, byteLength: bytes.length, target }); chunks.push(b); off += b.length; return views.length - 1; };
@@ -60,10 +107,23 @@
       }
       primitives.push({ attributes: att, indices: a + 2, material: materials.length - 1, mode: 4 });
     });
-    const bin = new Uint8Array(off); let p = 0; chunks.forEach((b) => { bin.set(b, p); p += b.length; });
+    let bin = new Uint8Array(off), binOut = null; let p = 0; chunks.forEach((b) => { bin.set(b, p); p += b.length; });
     const nm = String(name || "model");
     const json = { asset: { version: "2.0", generator: "bitGen Studio Sketcher" }, scene: 0, scenes: [{ name: nm, nodes: [0] }], nodes: [{ name: nm, mesh: 0 }],
       meshes: [{ name: nm, primitives }], materials, accessors, bufferViews: views, buffers: [{ byteLength: bin.length }] };
+    // 3.236.0: UCX_ collision hulls (one per solid) - meshes the game engines read as collision (Y up, as the model)
+    const HS = (opt && opt.hulls) || []; let nh = 0;
+    HS.forEach((h) => {
+      const H = hull(h.pts); if (!H) return;
+      const P = yUp(new Float32Array([].concat(...H.v))), I = new Uint32Array([].concat(...H.f));
+      const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], P[i + k]); mx[k] = Math.max(mx[k], P[i + k]); }
+      const vp = view(new Uint8Array(P.buffer), 34962), vi = view(new Uint8Array(I.buffer), 34963);
+      accessors.push({ bufferView: vp, componentType: 5126, count: P.length / 3, type: "VEC3", min: mn, max: mx }, { bufferView: vi, componentType: 5125, count: I.length, type: "SCALAR" });
+      const hn = "UCX_" + nm + "_" + String(nh++).padStart(2, "0");
+      json.meshes.push({ name: hn, primitives: [{ attributes: { POSITION: accessors.length - 2 }, indices: accessors.length - 1, mode: 4 }] });
+      json.nodes.push({ name: hn, mesh: json.meshes.length - 1, extras: { collision: true, from: String(h.name || "") } }); json.scenes[0].nodes.push(json.nodes.length - 1);
+    });
+    if (nh) { const bin2 = new Uint8Array(off); let q = 0; chunks.forEach((b) => { bin2.set(b, q); q += b.length; }); json.buffers[0].byteLength = bin2.length; binOut = bin2; }
     if (images.length) Object.assign(json, { images, textures, samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }] });   // 3.6.0: linear, clamped
     const LL = (lights || []).filter((L) => L && Array.isArray(L.p));
     if (LL.length) {
@@ -72,6 +132,7 @@
         L.type === "spot" ? { spot: { innerConeAngle: Math.max(0, (L.ang || 40) * Math.PI / 360 * 0.45), outerConeAngle: Math.min(Math.PI / 2, (L.ang || 40) * Math.PI / 360) } } : {})) } };
       LL.forEach((L, i) => { json.nodes.push(Object.assign({ name: String(L.name || "light") + " " + (i + 1), translation: [L.p[0], L.p[2], -L.p[1]], extensions: { KHR_lights_punctual: { light: i } } }, L.type === "spot" ? { rotation: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2] } : {})); json.scenes[0].nodes.push(json.nodes.length - 1); });
     }
+    if (binOut) bin = binOut;
     let jb = new TextEncoder().encode(JSON.stringify(json)); const jp = (4 - (jb.length % 4)) % 4;
     if (jp) { const t = new Uint8Array(jb.length + jp); t.set(jb); t.fill(0x20, jb.length); jb = t; }
     const out = new Uint8Array(12 + 8 + jb.length + 8 + bin.length), dv = new DataView(out.buffer);
@@ -155,7 +216,7 @@
       "3D/3dmodel.model": model,
     });
   }
-  const api = { meshes, glb, obj, stl, threemf, zipStore, crc32, DEF };
+  const api = { meshes, glb, obj, stl, threemf, zipStore, crc32, DEF, hull, hullSets };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && typeof root === "object") root.PPOut = api;
 })(typeof window !== "undefined" ? window : globalThis);

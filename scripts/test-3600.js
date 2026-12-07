@@ -151,7 +151,7 @@ check("ext.json loads ppproject.js (after ppglb.js, before pparch.js)", ext.scri
 check("dock.html: the 📽 button beside 🖼 Background", /id="ppBgBtn"[\s\S]{0,400}id="ppProj"/.test(dock));
 check("ppview.js paints the projections after the building and lends its face meshes", /V\.after\(\)[^\n]*\n[^\n]*PPProject\.paint\(V\)/.test(view) && /faceMeshes: \(\) => faceMeshes/.test(view));
 check("pparchview.js lends itself to the view (V.archView)", /V\.archView = A;/.test(read("ext/pushpulldock/pparchview.js")));
-check("ppdock.js: every .glb goes through forGlb (project's models, Blender, Unreal, timeline, this computer)", /glbOut\(list, o && o\.lights\)/.test(dk) && /glbOut\(meshes\(\), true\)/.test(dk) && !/O\(\)\.glb\(meshes\(\)/.test(dk) && /PPProject\.pop\(e\.currentTarget, root\.H3PushPull\)/.test(dk));
+check("ppdock.js: every .glb goes through forGlb (project's models, Blender, Unreal, timeline, this computer)", /glbOut\(list, o && o\.lights(, o && o\.ucx)?\)/.test(dk) && /glbOut\(meshes\(\), true\)/.test(dk) && !/O\(\)\.glb\(meshes\(\)/.test(dk) && /PPProject\.pop\(e\.currentTarget, root\.H3PushPull\)/.test(dk));
 check("server.js untouched by the feature", !/ppproject|PPProject/.test(read("misc/server.js")));
 
 console.log("\n" + pass + " passed, " + fail + " failed");

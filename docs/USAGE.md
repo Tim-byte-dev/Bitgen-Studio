@@ -11617,6 +11617,14 @@ The 🔍 Inspect box (a solid's panel) now ends with a **🖨 Print** check for 
 prefer: in millimetres, as ONE closed body (the corners joined, so the slicer needs no repair) and with each face's colour
 (for multi-colour printers). Hidden things are left out, as with .stl.
 
+### 🎮 Game-engine extras - UCX_ collision hulls, Unreal's collision and LODs (3.236.0)
+
+- ⤓ Export ▾ ▸ **.glb for game engines** puts a **convex collision hull** for each solid into the file, named
+  `UCX_<model>_00`, `_01` … - the names Unreal (and other engines that read them) take as collision, not as drawn geometry.
+- **🎮 → Unreal** (Send to…) now brings the model in as a .glb (it arrived broken before - it was rewritten as if it were an
+  OBJ) and asks Unreal to give the new Static Mesh its own **convex collision** and **3 LODs** (each half the triangles of the
+  one before). This needs the bitGen Bridge plugin **1.8.0** - 🎮 Load UE project updates it.
+
 ### ⤓ .obj with quads - welded, for subdividing (3.224.0)
 
 ⤓ Export ▾ ▸ **.obj with quads** (into the project's 3D models, or to this computer: `<model>_quads.obj` + `.mtl`) - for Blender,

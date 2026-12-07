@@ -59,7 +59,7 @@ import re
 
 import unreal
 
-VERSION = "1.7.0"
+VERSION = "1.8.0"
 PORT = int(os.environ.get("BITGEN_UE_PORT", "30020"))
 _jobs = {}
 _queue = []
@@ -699,11 +699,64 @@ def cmd_actors_in_view(a):
     return {"camera": {"loc": _vec(loc), "rot": _rot(rot), "fov": fov}, "actors": out[:300]}
 
 
+def _mesh_extras(mesh, a):
+    """3.236.0 (plugin 1.8.0 - bitGen's Forma idea 6, Unreal export extras): the imported Static Mesh gets Unreal's OWN collision
+    (collision "convex" = its convex decomposition, "box" = a simple box) and LODs (lods = n: LOD 1..n each half the triangles of
+    the one before, by Unreal's reduction). UE5's StaticMeshEditorSubsystem, else UE4's EditorStaticMeshLibrary."""
+    out = {}
+    lib = None
+    try:
+        lib = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    except Exception:
+        lib = None
+    if lib is None:
+        lib = getattr(unreal, "EditorStaticMeshLibrary", None)
+    if lib is None:
+        return {"note": "this Unreal has no static mesh editing API - collision / LODs left to the import"}
+    n = int(a.get("lods") or 0)
+    if n > 0:
+        try:
+            Opts = getattr(unreal, "StaticMeshReductionOptions", None) or getattr(unreal, "EditorScriptingMeshReductionOptions")
+            Sett = getattr(unreal, "StaticMeshReductionSettings", None) or getattr(unreal, "EditorScriptingMeshReductionSettings")
+            opts, sets = Opts(), []
+            for i in range(min(5, n) + 1):
+                st = Sett()
+                st.set_editor_property("percent_triangles", 0.5 ** i)
+                st.set_editor_property("screen_size", 1.0 if i == 0 else 0.6 ** i)
+                sets.append(st)
+            opts.set_editor_property("reduction_settings", sets)
+            try:
+                opts.set_editor_property("auto_compute_lod_screen_size", False)
+            except Exception:
+                pass
+            out["lods"] = int(lib.set_lods(mesh, opts))
+        except Exception as e:
+            out["lod_error"] = str(e)
+    kind = a.get("collision") or ""
+    if kind in ("convex", "box"):
+        try:
+            if hasattr(lib, "remove_collisions"):
+                lib.remove_collisions(mesh)
+            if kind == "convex":
+                lib.set_convex_decomposition_collisions(mesh, 8, 16, 100000)
+            else:
+                lib.add_simple_collisions(mesh, unreal.ScriptingCollisionShapeType.BOX)
+            out["collision"] = kind
+        except Exception as e:
+            out["collision_error"] = str(e)
+    try:
+        unreal.EditorAssetLibrary.save_loaded_asset(mesh)
+    except Exception:
+        pass
+    return out
+
+
 def cmd_import_mesh(a):
     """2.579.0 (plugin 1.4.0): a mesh file bitGen made (the 📐 SolidCraft docker's "Send to Unreal" - an OBJ in
     centimetres, Y up, as Unreal's OBJ import expects) -> a Static Mesh in /Game/bitGen/<folder>/, placed in the open
     level (an actor with the same label is replaced where it stood) and selected.
-    a = {file (absolute), name?, folder? (default SolidCraft), place? (default true)}"""
+    a = {file (absolute), name?, folder? (default SolidCraft), place? (default true), collision? (convex | box | none), lods? (0-5)}
+    3.236.0 (plugin 1.8.0): a .glb / .gltf too (the Sketcher's → Unreal - glTF's own Y up / metres turned by Unreal)."""
     path = a.get("file") or ""
     if not path or not os.path.isfile(path):
         raise ValueError("no such file: %s" % path)
@@ -721,6 +774,11 @@ def cmd_import_mesh(a):
     if not paths:
         raise RuntimeError("Unreal imported nothing from %s - see the Output Log" % os.path.basename(path))
     out = {"assets": paths}
+    if a.get("collision") or a.get("lods"):                     # 3.236.0: Unreal's own collision + LODs on the imported mesh(es)
+        for p in paths:
+            asset = unreal.load_asset(p)
+            if isinstance(asset, unreal.StaticMesh):
+                out.update(_mesh_extras(asset, a))
     if a.get("place", True):
         mesh = None
         for p in paths:

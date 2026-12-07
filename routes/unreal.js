@@ -36,7 +36,7 @@ function mount(app) {
   app.post("/api/unreal/render", express.json({ limit: "4mb" }), (req, res) => { let p; try { p = ue.render(req.body); } catch (e) { return fail(res, e); } p.then((j) => res.json(j), (e) => fail(res, e)); });
   app.post("/api/unreal/actors", express.json(), (req, res) => { let p; try { p = ue.actorsInView(req.body); } catch (e) { return fail(res, e); } p.then((j) => res.json(j), (e) => fail(res, e)); });   // 2.540.0
   // 2.579.0: a model from the project's 3D models -> a Static Mesh in the open level (lib/ueImport.js, plugin 1.4.0)
-  app.post("/api/unreal/import", express.json(), (req, res) => { require("../lib/ueImport").send((req.body || {}).model).then((j) => res.json(j), (e) => fail(res, /unknown command/.test(e.message) ? Object.assign(e, { message: "the bitGen Bridge plugin in your Unreal project is older than 1.4.0 - update it (🎮 Load UE project updates it) to import meshes" }) : e)); });
+  app.post("/api/unreal/import", express.json(), (req, res) => { require("../lib/ueImport").send((req.body || {}).model, null, req.body || {}).then((j) => res.json(j), (e) => fail(res, /unknown command/.test(e.message) ? Object.assign(e, { message: "the bitGen Bridge plugin in your Unreal project is older than 1.4.0 - update it (🎮 Load UE project updates it) to import meshes" }) : e)); });
   // 2.590.0: 📺 the Unreal View - one live frame (the PNG itself), and keep the editor fast behind bitGen (lib/ueLive.js)
   app.post("/api/unreal/frame", express.json(), (req, res) => {
     let p; try { p = require("../lib/ueLive").frame(req.body || {}); } catch (e) { return fail(res, e); }

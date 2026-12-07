@@ -72,7 +72,7 @@ const done = () => { console.log("\nRESULT: " + pass + " passed, " + fail + " fa
   /* ---- the plugin, the stand-in, the routes, the page */
   const PY = rd("ue", "bitGenBridge", "Content", "Python", "bitgen_bridge.py"), UP = JSON.parse(rd("ue", "bitGenBridge", "bitGenBridge.uplugin")), SB = rd("scripts", "ue-stub.js");
   check("bridge 1.7.0: simulate (editor_play_simulate / editor_request_end_play, waits for the play world), bounds (get_actor_bounds), export_mesh (GLTFExporter.export_to_gltf, else an AssetExportTask with StaticMeshExporterOBJ) - in the plugin AND the stand-in",
-    /VERSION = "1\.7\.0"/.test(PY) && UP.VersionName === "1.7.0" && UP.Version === 8 && ["simulate", "bounds", "export_mesh"].every((c) => new RegExp('"' + c + '": cmd_' + c).test(PY) && new RegExp("\\b" + c + ": \\(").test(SB))
+    /VERSION = "1\.(7|8)\.0"/.test(PY) && /^1\.(7|8)\.0$/.test(UP.VersionName) && UP.Version >= 8 && ["simulate", "bounds", "export_mesh"].every((c) => new RegExp('"' + c + '": cmd_' + c).test(PY) && new RegExp("\\b" + c + ": \\(").test(SB))
     && /les\.editor_play_simulate\(\)/.test(PY) && /les\.editor_request_end_play\(\)/.test(PY) && /get_actor_bounds\(False\)/.test(PY) && /GLTFExporter\.export_to_gltf/.test(PY) && /StaticMeshExporterOBJ/.test(PY));
   check("still / frame with play: the capture spawned in the PLAY world (GameplayStatics deferred spawn) and destroyed there; no level switch / MetaHuman / rig then",
     /play = _game_world\(\) if a\.get\("play"\) else None/.test(PY) && /_spawn_in_play\(play, unreal\.SceneCapture2D, loc, rot\) if play else/.test(PY) && /begin_deferred_actor_spawn_from_class/.test(PY) && /if play:\n\s+s\.destroy_actor\(\)/.test(PY) && /rig = None if play else a\.get\("rig"\)/.test(PY));

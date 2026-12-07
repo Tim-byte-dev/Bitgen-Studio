@@ -148,14 +148,14 @@
     need();
     const stem = "pp_" + nameNow().replace(/[^\w-]+/g, "_"), list = meshes();
     let body = null, name = stem + "." + (ext || "glb");
-    if (!ext || ext === "glb") return glbOut(list, o && o.lights).then((bytes) => post(name, new Blob([bytes], { type: "model/gltf-binary" })));   // 3.6.0: 📽 the projected pictures inside
+    if (!ext || ext === "glb") return glbOut(list, o && o.lights, o && o.ucx).then((bytes) => post(name, new Blob([bytes], { type: "model/gltf-binary" })));   // 3.6.0: 📽 the projected pictures inside
     else if (ext === "obj") { const o = O().obj(list, stem); return post(stem + ".mtl", new Blob([o.mtl])).then(() => post(name, new Blob([o.obj]))); }
     else if (ext === "objq") { const q = quadsOut(stem + "_quads"); return post(stem + "_quads.mtl", new Blob([q.mtl])).then(() => post(stem + "_quads.obj", new Blob([q.obj]))).then((n) => (q.r.quads + " quads, " + q.r.tris + " triangles: " + n)); }   // 3.224.0
     return post(name, body);
     function post(n, b) { return fetch("/api/tlcanvas/model?name=" + encodeURIComponent(n), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: b }).then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || r.status); return j.name || n; })); }
   }
   /** 3.6.0: the .glb with the 📽 projected pictures as real textures (ppproject.js splits the covered triangles) */
-  function glbOut(list, lights) { return (root.PPProject && root.PPProject.forGlb ? root.PPProject.forGlb(list) : Promise.resolve(list)).then((L) => O().glb(L, nameNow(), lights ? lightsOut() : null)); }
+  function glbOut(list, lights, ucx) { const M = root.H3PushPull && root.H3PushPull.state ? root.H3PushPull.state.M : null; return (root.PPProject && root.PPProject.forGlb ? root.PPProject.forGlb(list) : Promise.resolve(list)).then((L) => O().glb(L, nameNow(), lights ? lightsOut() : null, ucx && M && O().hullSets ? { hulls: O().hullSets(M) } : null)); }   // 3.236.0: + UCX_ hulls
   function download(name, data, type) { const u = URL.createObjectURL(new Blob([data], { type: type || "application/octet-stream" })); const a = doc.createElement("a"); a.href = u; a.download = name; doc.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 30000); }
   function showDock(id, btn) {
     const d = $(id); if (!d) return false;
@@ -171,7 +171,7 @@
       { label: "🖼 A picture with its background (sky / backdrop) → the image editor", run: () => guard("→ Image editor", () => toEditor(false)) },
       { label: "🎞 A 3D layer → the timeline", run: () => guard("→ Timeline", toTimeline) },
       { label: "🟠 → Blender (its own window) - with the lights", run: () => guard("→ Blender", () => toProject("glb", { lights: true }).then((saved) => api("/api/blender/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: saved }) }).then(() => msg("Blender is opening with " + saved)))) },
-      { label: "🎮 → Unreal (the open project) - with the lights", run: () => guard("→ Unreal", () => toProject("glb", { lights: true }).then((saved) => { msg("importing " + saved + " into Unreal…"); return api("/api/unreal/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: saved }) }).then((j) => msg(saved + " → Unreal: " + ((j.assets || [])[0] || "imported"))); })) },
+      { label: "🎮 → Unreal (the open project) - with the lights, convex collision and 3 LODs", run: () => guard("→ Unreal", () => toProject("glb", { lights: true }).then((saved) => { msg("importing " + saved + " into Unreal (collision + LODs made there)…"); return api("/api/unreal/import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: saved, collision: "convex", lods: 3 }) }).then((j) => msg(saved + " → Unreal: " + ((j.assets || [])[0] || "imported") + (j.collision ? " · collision: " + j.collision : "") + (j.lods ? " · " + j.lods + " LODs" : ""))); })) },   // 3.236.0: + Unreal's own convex collision and LODs
     ]);
   }
   function toEditor(clear) {
@@ -220,6 +220,7 @@
     menu(anc(at, "ppExport"), [
       { head: "Into the project's 3D models" },
       { label: ".glb (the timeline, Blender, Unreal)", run: () => guard("Export", () => toProject("glb").then((n) => msg("⤓ " + n + " in the project's 3D models"))) },
+      { label: ".glb for game engines - UCX_ convex collision hulls, one per solid (Unreal, Unity, Godot)", run: () => guard("Export", () => toProject("glb", { ucx: true }).then((n) => msg("⤓ " + n + " with UCX_ collision hulls (one per solid) in the project's 3D models"))) },   // 3.236.0
       { label: ".glb with the lights (glTF lights - Blender, Unreal, other 3D apps)", run: () => guard("Export", () => toProject("glb", { lights: true }).then((n) => msg("⤓ " + n + " (with " + lightsOut().length + " lights) in the project's 3D models"))) },
       { label: ".obj + .mtl", run: () => guard("Export", () => toProject("obj").then((n) => msg("⤓ " + n + " in the project's 3D models"))) },
       { label: ".obj with quads (welded - for subdividing in Blender / Unreal)", run: () => guard("Export", () => toProject("objq").then((n) => msg("⤓ " + n + " in the project's 3D models"))) },   // 3.224.0
