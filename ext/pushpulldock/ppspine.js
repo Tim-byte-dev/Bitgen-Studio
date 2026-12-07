@@ -12,8 +12,11 @@
  *  - ⇧ push / pull of a SIDE face, or a 🔗 welded boss joined on a face (3.222.0): a BRANCH - its root on the parent's axis (a
  *    SHARED node, ringed), then the face, then its top;
  *  - a 🧵 spine step (a node dragged) moves the nodes as the engine moved the solid;
- *  - anything else (fillets, holes, shells …) leaves it alone; a solid that does not start with an extrude (↻ revolve, ➰ sweep,
- *    the round ⬚ shapes) has none ("not a straight extrude chain").
+ *  - anything else (fillets, holes, shells …) leaves it alone.
+ *  3.227.0: round / irregular sections bend (re-lofted), a double-click on the line adds a node, branches on a bent piece bend along.
+ *  3.228.0 (Tim: "yes everything should get a spine"): a solid that starts with a ⧖ loft (its sections' middles), a ➰ sweep (its 3D
+ *    path's nodes) or a ↻ revolve / a round ⬚ shape (its profile's middle turned round the axis) has one too - dragging one of its
+ *    nodes EDITS that step (the loft's section moved - offs; the path's node moved; the turn's far end = its angle).
  * 👁 SPINE in the 🧊 solid panel shows it on top (the main path orange, branches lighter, dots at the nodes, shared ones ringed).
  * DRAG A NODE (➤ a press on a dot): live - the section's corners move in the model; letting go = ONE 🧵 spine step:
  *   {node (its key = the feature id + which: stable across rebuilds), d (mm, the solid's space), carry (Shift), follow, planes, acts}
@@ -87,7 +90,8 @@
     for (let fi = 0; fi < end; fi++) {
       const f = B3().normFeature(feats[fi]); if (!f || f.off) continue;
       if (first) {
-        if (f.type !== "extrude") { out.why = "not a straight extrude chain (it starts with " + (f.type === "revolve" ? "a ↻ revolve" : f.type === "sweep" ? "a ➰ sweep" : f.type === "loft" ? "a ⧖ loft" : "a " + f.type) + ")"; return out; }
+        if (f.type === "loft" || f.type === "sweep" || f.type === "revolve") { const r = other(out, f, sk, vals); if (r) { out.ok = true; return out; } return out; }   // 3.228.0: everything has a spine
+        if (f.type !== "extrude") { out.why = "no spine for a solid that starts with a " + f.type; return out; }
         const prs = profilesFor(sk, f), c = centroidOf(prs), zr = zRun(f, vals);
         if (!c || !zr || Math.abs(zr[1] - zr[0]) < 1e-9) { out.why = "its first extrude has no profile to follow"; return out; }
         const n = [0, 0, Math.sign(zr[1] - zr[0])], cs = cornersOf(prs);
@@ -101,6 +105,54 @@
     }
     if (first) { out.why = "no extrude yet"; return out; }
     out.ok = true; return out;
+  }
+  /** 3.228.0 (Tim: "yes everything should get a spine"): the first step a ⧖ loft (its sections' middles), a ➰ sweep (its path's
+      nodes) or a ↻ revolve (its profile's middle turned round the axis - the arc; its far end = the angle). Its nodes are EDITED, not
+      cut: node.edit = {fid, how: "loft" (offs[i]) | "path" (the path's node i) | "angle" | "fixed", i}. The steps after it leave it. */
+  function other(sp, f, sk, vals) {
+    const N = sp.nodes, keys = [];
+    const mk = (i, p, how, extra) => { const key = f.id + ":" + i; N[key] = Object.assign({ key, p: p.map(r6), n: [0, 0, 1], sec: null, shared: false, fid: f.id, path: 0, kind: "end", edit: { fid: f.id, how, i } }, extra || {}); keys.push(key); };
+    if (f.type === "loft") {
+      const S0 = sk[f.sketches[0]];
+      f.sketches.forEach((id, i) => {
+        const s = sk[id]; const prs = s && s.shapeProfiles ? s.shapeProfiles : []; const c = centroidOf(prs.slice(0, 1).length ? [prs.reduce((b, p) => (!b || Math.abs(p.area || 0) > Math.abs(b.area || 0) ? p : b), null)] : []); if (!c) return;
+        const dx = s.box && S0 && S0.box ? s.box.x - S0.box.x : 0, dy = s.box && S0 && S0.box ? (S0.box.y + S0.box.h) - (s.box.y + s.box.h) : 0, of = (f.offs && f.offs[i]) || [0, 0, 0];
+        mk(i, [c[0] + dx + of[0], c[1] + dy + of[1], num(f.zs[i] == null ? String(i * 50) : f.zs[i], vals) + of[2]], "loft");
+      });
+    } else if (f.type === "sweep") {
+      const P = sk[f.path], nodes = P && P.shapePath3 && P.shapePath3.nodes; if (!nodes || nodes.length < 2) { sp.why = "its path is not a 3D path"; return false; }
+      nodes.forEach((nd, i) => mk(i, nd.p.map(Number), "path"));
+      if (P.shapePath3.closed) keys.push(keys[0]);
+    } else {
+      const s = sk[f.sketch], prs = s && s.shapeProfiles ? s.shapeProfiles : [], c = centroidOf(prs), ax = s && s.shapeAxes && s.shapeAxes[f.axis];
+      if (!c || !ax) { sp.why = "its profile or axis is not there"; return false; }
+      const z = num(f.z == null ? "0" : f.z, vals) || 0, A = num(f.angle, vals), o = [ax.o[0], ax.o[1], z], dl = unit([ax.d[0], ax.d[1], 0]);
+      const turn = (deg) => { const a = (deg * Math.PI) / 180, v = sub([c[0], c[1], z], o), cs = Math.cos(a), sn = Math.sin(a), k = dl, dd = dot(v, k), x = cross(k, v); return [0, 1, 2].map((m) => o[m] + v[m] * cs + x[m] * sn + k[m] * dd * (1 - cs)); };
+      const full = Math.abs(A) >= 360 - 1e-6, n = full ? 8 : Math.max(2, Math.ceil(Math.abs(A) / 45) + 1);
+      for (let i = 0; i < n; i++) mk(i, turn((A * i) / (full ? n : n - 1)), !full && i === n - 1 ? "angle" : "fixed", { axis: { o, d: dl }, c0: [c[0], c[1], z], A });
+      if (full) keys.push(keys[0]);
+    }
+    if (keys.length < 2) { sp.why = sp.why || "nothing to follow"; return false; }
+    sp.paths.push(keys); sp.kind = f.type; return true;
+  }
+  /** 3.228.0: what a drag of an EDITED node changes -> {fid, patch | sk: {kp, nodes}, words} | {why} */
+  function editFor(so, sp, key, d) {
+    const nd = sp.nodes[key], e = nd && nd.edit; if (!e) return { why: "that node is gone" };
+    const f = so.body.features.find((x) => x.id === e.fid); if (!f) return { why: "its step is gone" };
+    if (e.how === "loft") { const offs = (f.sketches || []).map((_, i) => ((f.offs && f.offs[i]) || [0, 0, 0]).slice()); offs[e.i] = offs[e.i].map((x, k) => r6(x + d[k])); return { fid: f.id, patch: { offs }, words: "section " + (e.i + 1) + " of " + f.name + " moved" }; }
+    if (e.how === "path") {
+      const P = so.sk[f.path]; if (!P || !P.shapePath3) return { why: "its path is gone" };
+      const nodes = JSON.parse(JSON.stringify(P.shapePath3.nodes)), m = nodes[e.i]; ["p", "i", "o"].forEach((k) => { if (m[k]) m[k] = add(m[k], d).map(r6); });
+      return { fid: f.id, sk: { kp: f.path, nodes }, words: "node " + (e.i + 1) + " of " + f.name + "'s path moved" };
+    }
+    if (e.how === "angle") {
+      const ax = nd.axis, q = add(nd.p, d), v0 = sub(nd.c0, ax.o), v1 = sub(q, ax.o), k = ax.d;
+      const p0 = sub(v0, mul(k, dot(v0, k))), p1 = sub(v1, mul(k, dot(v1, k)));
+      let a = (Math.atan2(dot(cross(p0, p1), k), dot(p0, p1)) * 180) / Math.PI; if (nd.A < 0) a = a > 0 ? a - 360 : a; else if (a < 0) a += 360;
+      if (Math.abs(a) < 0.5) return { why: "that would turn it to nothing" };
+      return { fid: f.id, patch: { angle: String(r6(a)) }, words: f.name + " turned to " + Math.round(a) + "°" };
+    }
+    return { why: "drag the far end of the turn (the other nodes follow it)" };
   }
   /** the path a node is on (a shared node: its parent's) -> {k (path index), i (index in it)} | null */
   function pathOf(sp, key) {
@@ -195,6 +247,7 @@
   /** a 🧵 step: the nodes moved as the engine moved the solid (a branch as a whole, as its root - unless the branch alone moves) */
   function apply(sp, f) {
     if (f.add) { addNode(sp, f); return; }
+    if (sp.nodes[f.node] && sp.nodes[f.node].edit) { const nd = sp.nodes[f.node]; nd.p = add(nd.p, (f.d || [0, 0, 0]).map(Number)); return; }   // 3.228.0: the drag's preview
     const pl = planFor(sp, f.node, { carry: f.carry, follow: f.follow, d: f.d }); if (!pl || !pl.planes) return;
     const rootOf = {}; sp.branches.forEach((b) => sp.paths[b.path].slice(1).forEach((k) => { rootOf[k] = b.root; }));
     const D = {}; for (const k of Object.keys(sp.nodes)) D[k] = dispAt(pl, sp.nodes[k].p);
@@ -219,6 +272,7 @@
    *  | {why}. o = {carry, follow, d}; the pieces are: before planes[0], between each two, after the last */
   function planFor(sp, key, o) {
     const nd = sp.nodes[key]; if (!nd) return { why: "that node is gone" };
+    if (nd.edit) return { edit: true };                                   // 3.228.0: a loft / sweep / revolve's node changes its step (editFor)
     const W = pathOf(sp, key); if (!W) return { why: "that node is not on the spine" };
     const P = sp.paths[W.k], d = (o.d || [0, 0, 0]).map(Number), carry = !!o.carry;
     const sec = (k) => sp.nodes[k] && !sp.nodes[k].shared;
@@ -268,7 +322,7 @@
   }
   /** the words for the timeline / panel */
   const spineText = (f) => (f.add ? "added" : (f.carry ? "carried" : "bent") + " " + r6(Math.hypot(...(f.d || [0, 0, 0]))) + " mm");
-  const pure = { JUNC, centroidOf, cornersOf, spineOf, pathOf, nearestSeg, dispAt, addNode, planFor, planStep, sectionNodes, spineText, dirAt };
+  const pure = { JUNC, centroidOf, cornersOf, spineOf, other, editFor, pathOf, nearestSeg, dispAt, addNode, planFor, planStep, sectionNodes, spineText, dirAt };
   if (!root.document || !root.document.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
   /* ================================ the browser ================================ */
@@ -376,6 +430,7 @@
     st.M.f.forEach((F) => { if (F.grp === hit.so.gid) F.loops.forEach((l) => l.forEach((i) => { if (!orig.has(i)) orig.set(i, st.M.v[i].slice()); })); });
     U.drag = { so: hit.so, sp: hit.sp, key: hit.key, w: hit.w, n, q0, d: [0, 0, 0], carry: !!ev.shiftKey, follow: !offKeys(hit.so).includes(hit.key), orig, M: st.M, view: hit.sp };
     const nd = hit.sp.nodes[hit.key];
+    if (nd.edit) { say("🧵 " + ({ loft: "this section of the loft moves", path: "this node of the sweep's path moves", angle: "the turn's far end - its angle follows", fixed: "drag the far end of the turn instead" }[nd.edit.how] || "drag") + " (Esc = cancel)"); return; }
     say("🧵 " + (nd.shared ? "a shared node - " + (U.drag.follow ? "the junction moves with its branch" : "only the branch moves") : nd.kind === "base" ? "the branch's base - it slides on its face" : "drag: the solid bends here") + " (Shift = carry everything after it, Esc = cancel)");
   }
   function moveTo(ev) {
@@ -398,6 +453,11 @@
     const S = SO(), st = ST(), so = S.solidOf(st.M, sid); if (!so) return Promise.resolve(false);
     const sp = spineFor(so), pl = planFor(sp, key, { carry, follow, d });
     if (pl.why) { say("🧵 not moved - " + pl.why); overlay(); return Promise.resolve(false); }
+    if (pl.edit) {                                                        // 3.228.0: a loft section / a sweep's path node / a turn's angle
+      const e = editFor(so, sp, key, d); if (e.why) { say("🧵 not moved - " + e.why); overlay(); return Promise.resolve(false); }
+      const run = e.patch ? S.featSet(sid, e.fid, e.patch, "spine edit") : S.now(sid, (x) => { const ps = x.sk[e.sk.kp]; if (!ps || !ps.shapePath3) return false; ps.shapePath3 = Object.assign({}, ps.shapePath3, { nodes: e.sk.nodes }); }, "spine edit", true, { own: [e.fid] });
+      return run.then((ok) => { say(ok ? "🧵 " + e.words + " (Ctrl+Z: back)" : "🧵 not moved - " + ((S.state && S.state.err) || "it did not build")); overlay(); return ok; });
+    }
     if (pl.weld) {                                                        // 🔗 a welded boss alone: its slide in its face
       const W = root.PPWeld, f = so.body.features.find((x) => x.id === pl.weld), ctx = W && f && W.ctxOf(f, S.meshCached(so)); if (!ctx) return Promise.resolve(false);
       return W.setSlide(sid, pl.weld, W.moved(ctx, pl.d));
@@ -413,7 +473,7 @@
     const st = ST(), V = st && st.V, S = SO(); if (!V || !V.screen || !V.canvas) return null;
     const r = V.canvas.getBoundingClientRect(), m = [ev.clientX - r.left, ev.clientY - r.top]; let best = null;
     for (const so of shownSolids()) {
-      const sp = spineFor(so); if (!sp.ok) continue;
+      const sp = spineFor(so); if (!sp.ok || sp.kind) continue;           // 3.228.0: a loft / sweep / revolve's spine is edited, not cut - no added nodes
       sp.paths.forEach((Pk, k) => { for (let i = 0; i + 1 < Pk.length; i++) {
         if (k > 0 && i === 0) continue;
         const a = sp.nodes[Pk[i]].p, b = sp.nodes[Pk[i + 1]].p, sa = V.screen(S.toWorld(so.fr, a)), sb = V.screen(S.toWorld(so.fr, b));

@@ -55,7 +55,7 @@ const body = (feats) => ({ params: [], features: feats });
   const bx = s4.nodes["f0:0"], br0 = s4.nodes["w1:0"], br1 = s4.nodes["w1:1"];
   check("a 🔗 welded boss on the box's top = a branch: from its middle on the face to its top (15 up), its root on the box's axis", s4.ok && s4.branches.length === 1 && s4.branches[0].kind === "weld"
     && near(br1.p[2] - br0.p[2], 15) && near(br0.p[2], 20) && s4.nodes["w1:r"].shared, { bx, br0, br1, paths: s4.paths });
-  check("a revolve first = no spine, in words", /not a straight extrude chain/.test(SP.spineOf(body([B3.normFeature({ id: "r", type: "revolve", sketch: "k", axis: "left", angle: "360", name: "R" })]), sk).why));
+  check("a revolve first with no axis to turn round = no spine, in words (3.228.0: revolves have spines)", /axis is not there/.test(SP.spineOf(body([B3.normFeature({ id: "r", type: "revolve", sketch: "k", axis: "left", angle: "360", name: "R" })]), sk).why));
 
   // ---- planFor
   const pb = SP.planFor(s2, "e:1", { d: [0, 10, 0] }), pc = SP.planFor(s2, "e:1", { d: [0, 0, 5], carry: true }), pe = SP.planFor(s2, "p2:1", { d: [5, 0, 0] }), ps = SP.planFor(s2, "e:0", { d: [5, 0, 0] });

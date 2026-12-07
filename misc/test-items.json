@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.228.0": [
+      {
+        "id": "spine-loft",
+        "text": "Sketcher: a ⧖ loft between two shapes; pick it, 👁 Spine - a dot at each section's middle; drag the top dot sideways: that section moves and the loft follows (one step, ↶)",
+        "where": "📏 Sketcher ▸ 👁 Spine"
+      },
+      {
+        "id": "spine-sweep",
+        "text": "A ➰ sweep (or ⊚ pipe) along a path: 👁 Spine shows the path's nodes; drag one - the path bends there and the sweep follows",
+        "where": "📏 Sketcher ▸ 👁 Spine"
+      },
+      {
+        "id": "spine-revolve",
+        "text": "A ↻ revolve of less than a full turn: 👁 Spine is an arc; drag its far end round - the angle follows (a full turn / a ⬚ sphere shows a ring you cannot drag)",
+        "where": "📏 Sketcher ▸ 👁 Spine"
+      }
+    ],
     "3.227.0": [
       {
         "id": "spine-round",

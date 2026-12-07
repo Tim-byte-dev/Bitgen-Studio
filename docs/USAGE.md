@@ -11643,6 +11643,16 @@ let go.
 
 A node still cannot pass its neighbour along the spine, and a cut cannot go through a branch's junction (drag its ringed node).
 
+3.228.0 (Tim: "yes everything should get a spine") - solids that do not start with an extrude have one too, and dragging its node
+CHANGES that step:
+
+- a ⧖ **loft**: a node at each section's middle - drag one and that section moves (the loft follows);
+- a ➰ **sweep** / ⊚ pipe: the spine is its path - drag a node and the path's node moves;
+- a ↻ **revolve** (and the round ⬚ shapes - sphere, cone, torus): the profile's middle turned round the axis, an arc - drag its far end
+  round and the angle follows (a full turn is a closed ring: nothing to drag).
+
+Each drag is one step (↶ takes it back). Adding nodes by double-click is for extrude spines only.
+
 ### ✂ Right-click a shape you drew - Loft to / Sweep to / Remove outside / Remove inside (3.206.0)
 
 In the 📏 Sketcher, **right-click a shape you drew on a solid's face** (a ▭ rectangle, ◯ circle or any outline drawn on it):

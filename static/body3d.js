@@ -200,6 +200,8 @@
     // intersected; steps = the move from its place into this body's own space ([["t", [x, y, z]] | ["r", "x"|"y"|"z", deg]])
     // 3.132.0: LOFT between profiles (sketches: 2+ ids, zs: their heights) and SWEEP a profile (sketch) along a path (path = a layer id)
     if (t === "loft") Object.assign(o, { sketches: Array.isArray(o.sketches) ? o.sketches : [], zs: (Array.isArray(o.zs) ? o.zs : []).map(String), ruled: !!o.ruled, mode: MODES.includes(o.mode) ? o.mode : "join" });
+    // 3.228.0: 🧵 a loft's sections moved by their spine nodes (ppspine.js): offs[i] = [dx, dy, dz] (mm) for section i
+    if (t === "loft") { if (Array.isArray(o.offs) && o.offs.some((x) => Array.isArray(x))) o.offs = o.sketches.map((_, i) => (Array.isArray(o.offs[i]) ? o.offs[i].map((x) => +x || 0).slice(0, 3) : [0, 0, 0])); else delete o.offs; }
     if (t === "sweep") Object.assign(o, { path: o.path == null ? null : o.path, mode: MODES.includes(o.mode) ? o.mode : "join",
       // 3.166.0: a 3D path's sweep - twist (degrees over the path), the end's size (% of the start, the profile's X / Y),
       // round (the corners of a path of straight lines rounded by this radius - a profile cannot turn a sharp corner)
@@ -789,7 +791,8 @@
             const pr = biggest(s.shapeProfiles ? s.shapeProfiles : profilesOf(K, s)); if (!pr) throw bad("profile " + (i + 1) + " has no closed outline");
             // shapes: each where it is on the canvas, against the first one's box (bottom-left = 0, 0; Y up)
             const dx = s.box && S0 && S0.box ? s.box.x - S0.box.x : 0, dy = s.box && S0 && S0.box ? (S0.box.y + S0.box.h) - (s.box.y + s.box.h) : 0;
-            return { outer: shiftSegs(pr.outer, dx, dy), z: val(f.zs[i] == null ? String(i * 50) : f.zs[i], values, "height " + (i + 1)) };
+            const of = (f.offs && f.offs[i]) || [0, 0, 0];                // 3.228.0: 🧵 moved by its spine node
+            return { outer: shiftSegs(pr.outer, dx + of[0], dy + of[1]), z: val(f.zs[i] == null ? String(i * 50) : f.zs[i], values, "height " + (i + 1)) + of[2] };
           });
           ops.push({ op: "loft", id: f.id, sections, ruled: f.ruled, mode: first ? "new" : f.mode }); first = false;
         } else if (f.type === "sweep") {
