@@ -58,6 +58,7 @@
     "pcvarline.js",
     "pctexthand.js",
     "pcblend.js",
+    "pcblendpath.js",
     "pcenvelope.js",
     "pcmeshfill.js",
     "pcpdfx.js",

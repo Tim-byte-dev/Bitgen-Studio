@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.233.0": [
+      {
+        "id": "blendpath-dir",
+        "text": "Image editor: blend two shapes, then pick a path on the Blend bar that was drawn from the END shape towards the start - the steps still begin at the shape you started on",
+        "where": "🖼 Image editor ▸ Blend tool ▸ Path"
+      },
+      {
+        "id": "blendpath-nodes",
+        "text": "Image editor: on a straight blend (Blend tool), double-click the dashed line = a node; drag it; right-click the line ▸ ⌒ To curve and drag the round handles; double-click the node to delete it",
+        "where": "🖼 Image editor ▸ Blend tool on a blend"
+      }
+    ],
     "3.232.0": [
       {
         "id": "smartdup",

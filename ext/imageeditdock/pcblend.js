@@ -41,6 +41,12 @@
  *   - Ctrl+D of a blend copies its ends with it (the copy was a dead layer: its vblend was not copied).
  *   vblend += {caccel (null = locked to accel), sizes, dir (degrees), loop, cdir ("direct" | "cw" | "ccw"), mode ("steps" |
  *   "space"), space (px), map {fa, fb} (fractions round the two outlines), ownPath (the path layer is the blend's own)}.
+ * 3.233.0 (Tim: "in image-editor can we make the contour path always start from the first shape selected to the last shape, can we
+ *   add nodes to the path and convert to curves?"): a blend along a path ALWAYS runs from its start shape to its end shape - an
+ *   open path drawn or picked the other way round is read backwards (orient); the path's nodes are edited on the canvas with the
+ *   Blend tool (pcblendpath.js: drag a node / a handle, double-click the line = a node, right-click = add / to curve / to line /
+ *   smooth / cusp / delete) - a straight blend's control line becomes a path of its own the first time (glued: its two ends
+ *   stay on the start and end shapes' middles, vblend.glue).
  * Pure (Node: scripts/test-ie39700.js): resample, align, lerpPoly, lerpHex, accelT, polyOf, edt, contourPixels;
  *   (scripts/test-ie310900.js) pointAt, along; (scripts/test-ie322500.js) stepsBox, linkedIds, contourPixels' dx / dy;
  *   (scripts/test-ie323100.js) lerpColor, arcAt, accelFor, countOf, ctrlLine, nearestT, stepAt, inPoly, steps' options, align's map.
@@ -163,8 +169,15 @@
     return clamp(Math.round(len / +v.space) - 1, 1, 500);
   }
   const optsOf = (v) => ({ caccel: v.caccel, sizes: v.sizes, rot: v.dir, loop: v.loop && !v.path, cdir: v.cdir, map: v.map });
-  /** the blend's steps as drawn (along its path when it has one) */
-  const laid = (v) => { const l = steps(v.A, v.B, countOf(v), v.accel, optsOf(v)); return v.path && v.P ? along(l, v.P, v.rot) : l; };
+  /** 3.233.0: an open path read from the start shape's end to the end shape's (reversed when it was drawn / picked the other way) */
+  function orient(P, a, b) {
+    if (!P || P.closed || !P.pts || P.pts.length < 2 || !a || !b) return P;
+    const p0 = P.pts[0], p1 = P.pts[P.pts.length - 1], d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    return d(p0, a) + d(p1, b) > d(p0, b) + d(p1, a) + 1e-9 ? Object.assign({}, P, { pts: P.pts.slice().reverse() }) : P;
+  }
+  const pathOf = (v) => (v.path && v.P ? orient(v.P, centroid(v.A.pts), centroid(v.B.pts)) : null);
+  /** the blend's steps as drawn (along its path when it has one - from the start shape to the end shape) */
+  const laid = (v) => { const l = steps(v.A, v.B, countOf(v), v.accel, optsOf(v)), P = pathOf(v); return P ? along(l, P, v.rot) : l; };
   /** 3.231.0: the acceleration that puts the middle step at fraction m of the way (the on-canvas markers) */
   function accelFor(m) {
     let lo = -100, hi = 100; m = clamp(+m, accelT(0.5, 100), accelT(0.5, -100));
@@ -174,8 +187,8 @@
   /** 3.231.0: the control line - start middle to end middle (round the arc with a Loop, the path when it has one) */
   function ctrlLine(v) {
     if (!v || !v.A || !v.B) return null;
-    if (v.path && v.P && v.P.pts && v.P.pts.length > 1) return v.P.closed ? v.P.pts.concat([v.P.pts[0]]) : v.P.pts;
     const a = centroid(v.A.pts), b = centroid(v.B.pts);
+    if (v.path && v.P && v.P.pts && v.P.pts.length > 1) { const P = orient(v.P, a, b); return P.closed ? P.pts.concat([P.pts[0]]) : P.pts; }
     if (v.loop && +v.dir) { const out = []; for (let k = 0; k <= 48; k++) out.push(arcAt(a, b, k / 48, v.dir)); return out; }
     return [a, b];
   }
@@ -293,9 +306,11 @@
       const v = L.vblend, A = byId(v.a), B = byId(v.b); if (!A || !B) return false;
       if (force) v.key = "";                                           // 3.225.0: its ends were moved / turned in place
       const Pa = v.path ? byId(v.path) : null;   // 3.109.0: the path it runs along (gone = straight again)
-      const key = (A.ver || 0) + ":" + (B.ver || 0) + ":" + (Pa ? Pa.ver || 0 : "-") + ":" + JSON.stringify([A.shape && [A.shape.x, A.shape.y, A.shape.w, A.shape.h], B.shape && [B.shape.x, B.shape.y, B.shape.w, B.shape.h], Pa && Pa.shape && [Pa.shape.x, Pa.shape.y, Pa.shape.w, Pa.shape.h], A.opacity, B.opacity]);
+      const keyOf = () => (A.ver || 0) + ":" + (B.ver || 0) + ":" + (Pa ? Pa.ver || 0 : "-") + ":" + JSON.stringify([A.shape && [A.shape.x, A.shape.y, A.shape.w, A.shape.h], B.shape && [B.shape.x, B.shape.y, B.shape.w, B.shape.h], Pa && Pa.shape && [Pa.shape.x, Pa.shape.y, Pa.shape.w, Pa.shape.h], A.opacity, B.opacity]), key = keyOf();
       if (v.key === key && v.A && v.B) return false;
-      v.A = polyOf(A.shape); v.B = polyOf(B.shape); v.P = Pa && Pa.shape ? polyOf(Pa.shape, 400) : null; v.key = key;
+      v.A = polyOf(A.shape); v.B = polyOf(B.shape);
+      if (v.glue && Pa && v.A && v.B && E.blendPath && E.blendPath.glue) E.blendPath.glue(Pa, centroid(v.A.pts), centroid(v.B.pts));   // 3.233.0: its ends on the shapes' middles
+      v.P = Pa && Pa.shape ? polyOf(Pa.shape, 400) : null; v.key = keyOf();
       if (v.A && A.opacity != null && A.opacity !== 1) v.A.op = A.opacity; if (v.B && B.opacity != null && B.opacity !== 1) v.B.op = B.opacity;   // 3.231.0: opacity blends
       D.rasterize(L);
       L.ver = (L.ver || 0) + 1;                                        // 3.225.0: the frames / handles' caches see it moved
@@ -345,7 +360,7 @@
           + (v.path ? `<button type="button" class="ghost${on(v.rot)}" id="blRot" title="Rotate all - each step turns with the path">⟳ Rotate</button><button type="button" class="ghost" id="blEnds" title="Full path - the two ends moved onto the path's start and end">⤒ Ends</button>` : "")
           + `<span class="sep"></span><button type="button" class="ghost${on(mode === "map")}" id="blMap" title="Map nodes - click a point on the start shape's outline, then the point on the end shape that should meet it">⤧ Map nodes</button>`
           + (v.map ? `<button type="button" class="ghost" id="blMapX" title="Forget the mapped points">✕ Map</button>` : "")
-          + `<button type="button" class="ghost${on(mode === "split")}" id="blSplit" title="Split - click a step: it becomes a shape of its own and the blend runs through it (double-click a step does the same)"${v.path ? " disabled" : ""}>✂ Split</button>`
+          + `<button type="button" class="ghost${on(mode === "split")}" id="blSplit" title="Split - click a step: it becomes a shape of its own and the blend runs through it (double-click a step away from the dashed line does the same - on the line it adds a path node)"${v.path ? " disabled" : ""}>✂ Split</button>`
           + (fuseOf(L) ? `<button type="button" class="ghost" id="blFuse" title="Fuse - join the split blend again (the split shape goes)">⨝ Fuse</button>` : "")
           + `<span class="sep"></span>` + (others.length ? `<select id="blCopy" title="Copy the steps, direction, colours and acceleration from another blend" style="max-width:120px"><option value="">⧉ Copy from…</option>${others.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select>` : "")
           + `<button type="button" class="ghost" id="blSep" title="Each step a vector shape layer of its own (the blend goes)">⤓ Separate</button><button type="button" class="ghost" id="blOff" title="Clear the blend (the two ends stay)">✕ Clear</button>`;
@@ -384,6 +399,8 @@
         if (L && v && v.A && v.B && mode === "map") { mapClick(L, fx, fy); return false; }
         if (L && v && v.A && v.B && mode === "split") { const k = stepAt(v, fx, fy, tolPx(6)); if (k) split(L, k); else say("✂ Split: click on one of the steps (Esc stops)"); return false; }
         if (L && v && v.A && v.B) {                                     // the on-canvas controls
+          const pn = E.blendPath && E.blendPath.down ? E.blendPath.down(e, fx, fy, L) : null;   // 3.233.0: a path node / handle first
+          if (pn) { ctl = { L, pathEdit: pn, moved: false }; return; }
           const h = hitCtl(L, fx, fy);
           if (h) { ctl = Object.assign(h, { L, x0: fx, y0: fy, moved: false }); if (h.end) { const X = byId(v[h.end]); if (!X || (X.locks && (X.locks.pos || X.locks.all))) { ctl = null; say("that end is locked"); return false; } ctl.X = X; ctl.s0 = D.clone(X.shape); } return; }
         }
@@ -393,6 +410,7 @@
         bd = { A, pa: polyOf(A.shape), x0: fx, y0: fy, x1: fx, y1: fy, free: e.altKey ? [[fx, fy]] : null, B: null, prev: null };
       },
       move(e, fx, fy) {
+        if (ctl && ctl.pathEdit) { ctl.pathEdit.move(e, fx, fy); ctl.moved = true; return; }
         if (ctl) { dragCtl(e, fx, fy); return; }
         if (!bd) return;
         bd.x1 = fx; bd.y1 = fy;
@@ -406,6 +424,7 @@
         E.drawOverlay();
       },
       up(e, fx, fy) {
+        if (ctl && ctl.pathEdit) { const c = ctl; ctl = null; c.pathEdit.up(e, fx, fy); E.renderOptions(); E.drawOverlay(); return; }
         if (ctl) { endCtl(); return; }
         const d = bd; bd = null; E.drawOverlay(); if (!d) return;
         const j = E.layerAt(Math.round(d.x1), Math.round(d.y1)), B = j >= 0 ? S.layers[j] : null;
@@ -414,17 +433,18 @@
       },
       dblclick(e, fx, fy) {                                            // a double-click on a step = ✂ Split there
         const L = blendOf(); if (!L || !L.vblend.A || mode) return;
+        if (E.blendPath && E.blendPath.dblclick && E.blendPath.dblclick(e, fx, fy, L)) return;   // 3.233.0: on the line = a node, on a node = delete it
         if (L.vblend.path) return say("✂ Split works on a straight blend - set the Path to (straight) first");
         const k = stepAt(L.vblend, fx, fy, tolPx(6)); if (k) split(L, k);
       },
       key(ev) {
         if (ev.key !== "Escape") return false;
-        if (ctl) { if (ctl.moved) E.cancelLive(); ctl = null; E.drawOverlay(); return true; }
+        if (ctl) { if (ctl.pathEdit) { if (ctl.pathEdit.cancel) ctl.pathEdit.cancel(); } else if (ctl.moved) E.cancelLive(); ctl = null; E.drawOverlay(); return true; }
         if (bd) { bd = null; E.drawOverlay(); return true; }
         if (mode) { mode = ""; mapA = null; E.renderOptions(); E.drawOverlay(); return true; }
         return false;
       },
-      leave() { bd = null; if (ctl) { if (ctl.moved) E.cancelLive(); ctl = null; } },
+      leave() { bd = null; if (ctl) { if (ctl.pathEdit) { if (ctl.pathEdit.cancel) ctl.pathEdit.cancel(); } else if (ctl.moved) E.cancelLive(); ctl = null; } },
     };
     /** where the controls are: {a: [x, y] start, b: end, line, obj: {x, y, a}, col: {x, y, a}} */
     function ctlsOf(L) {
@@ -560,7 +580,7 @@
     /** the two ends' middles moved onto the path's start and end (one undo step) */
     function endsOnPath(L) {
       const v = L.vblend, A = byId(v.a), B = byId(v.b), X = E.dockers; if (!v.P || !A || !B || !X || !X.xformLayer) return;
-      const s = pointAt(v.P, 0), e = pointAt(v.P, 1);
+      const Po = orient(v.P, centroid(v.A.pts), centroid(v.B.pts)), s = pointAt(Po, 0), e = pointAt(Po, 1);   // 3.233.0: the start shape to the path's nearer end
       E.structOp("blend ends onto the path", () => {
         for (const [Ly, q] of [[A, s], [B, e]]) { const p = polyOf(Ly.shape); if (!p) continue; const [cx, cy] = centroid(p.pts); X.xformLayer(Ly, [1, 0, 0, 1, q.x - cx, q.y - cy], []); D.rasterize(Ly); }
         L.vblend = Object.assign({}, L.vblend, { key: "" }); refresh(L);
@@ -674,6 +694,7 @@
       // the control line, □ start / ■ end, ▲ objects / ▼ colours
       g.strokeStyle = "#ffffff"; g.lineWidth = 3 * px; path(c.line, false); g.stroke(); g.strokeStyle = "#2680eb"; g.lineWidth = 1.2 * px; g.setLineDash([5 * px, 3 * px]); path(c.line, false); g.stroke(); g.setLineDash([]);
       const sq = (p, fill) => { const r = 5 * px; g.fillStyle = fill; g.fillRect(p[0] - r, p[1] - r, 2 * r, 2 * r); g.strokeStyle = fill === "#ffffff" ? "#2680eb" : "#ffffff"; g.lineWidth = 1.5 * px; g.strokeRect(p[0] - r, p[1] - r, 2 * r, 2 * r); };
+      if (E.blendPath && E.blendPath.draw) E.blendPath.draw(g, px, L);   // 3.233.0: the path's nodes and handles
       sq(c.a, "#ffffff"); sq(c.b, "#2680eb");
       const tri = (m, side, fill) => { const [x, y] = offAt(m, side * 9 * px), r = 6 * px, a = m.a + (side < 0 ? Math.PI / 2 : -Math.PI / 2); g.beginPath(); g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.lineTo(x + Math.cos(a + 2.2) * r, y + Math.sin(a + 2.2) * r); g.lineTo(x + Math.cos(a - 2.2) * r, y + Math.sin(a - 2.2) * r); g.closePath(); g.fillStyle = fill; g.fill(); g.strokeStyle = "#ffffff"; g.lineWidth = px; g.stroke(); };
       tri(c.obj, -1, "#2680eb"); tri(c.col, 1, v.caccel == null ? "#2680eb" : "#e0457b");
@@ -690,10 +711,11 @@
       if (S.tool === "blend") blendOverlay(g, px, cursor);
       if (S.tool === "contour" && cd && cd.moved && !cd.centre) { g.save(); g.strokeStyle = "#2680eb"; g.lineWidth = px; g.setLineDash([4 * px, 3 * px]); g.beginPath(); g.moveTo(cd.x0, cd.y0); g.lineTo(cd.x1, cd.y1); g.stroke(); g.restore(); }
     });
-    E.blend = { create, separate, refresh, steps, boxOf, centreOf, split, fuse, copied, ctlsOf, state: () => ({ drag: bd ? { over: bd.B ? bd.B.id : null, prev: bd.prev ? bd.prev.length : 0, free: bd.free ? bd.free.length : 0 } : null, ctl: ctl ? { end: ctl.end, acc: ctl.acc, moved: ctl.moved } : null, mode, mapA }), mode: (m) => { if (m !== undefined) { mode = m || ""; mapA = null; } return mode; } };
+    E.blend = { create, separate, refresh, steps, boxOf, centreOf, split, fuse, copied, ctlsOf, blendOf, byId, centroid, ctrlLine, polyOf, state: () => ({ drag: bd ? { over: bd.B ? bd.B.id : null, prev: bd.prev ? bd.prev.length : 0, free: bd.free ? bd.free.length : 0 } : null, ctl: ctl ? { end: ctl.end, acc: ctl.acc, moved: ctl.moved } : null, mode, mapA }), mode: (m) => { if (m !== undefined) { mode = m || ""; mapA = null; } return mode; } };
+    if (root.PCBlendPath && root.PCBlendPath.install) root.PCBlendPath.install(E);   // 3.233.0: the path's nodes on the canvas (pcblendpath.js)
   }
 
-  const api = { resample, align, lerpPoly, lerpHex, lerpColor, arcAt, accelT, accelFor, polyOf, steps, countOf, laid, ctrlLine, nearestT, inPoly, stepAt, pointAt, along, stepsBox, linkedIds, draw, edt, contourPixels, contourCanvas, install };
+  const api = { resample, align, lerpPoly, lerpHex, lerpColor, arcAt, accelT, accelFor, polyOf, steps, countOf, laid, ctrlLine, orient, nearestT, inPoly, stepAt, pointAt, along, stepsBox, linkedIds, draw, edt, contourPixels, contourCanvas, install };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && root.document) root.PCBlend = api;
 })(typeof window !== "undefined" ? window : globalThis);

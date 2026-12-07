@@ -111,7 +111,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 
     // 5. ✂ Split by a double-click on a step, ⨝ Fuse
     const before = (await st()).names.length;
-    await click(350, 200, 2);
+    await click(350, 240, 2);                              // 3.233.0: on a step AWAY from the control line (on the line = a path node)
     const s7 = await st();
     check("a double-click on the middle step = ✂ Split: a shape of its own + two blends through it", s7.blends === 2 && s7.names.length === before + 2 && /split 3/.test(s7.act || ""), s7.names);
     await ev(() => { const E = window.imageEditorInstance.E, S = E.S; E.setActive(S.layers.findIndex((l) => l.vblend)); E.renderOptions(); });

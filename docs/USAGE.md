@@ -13315,9 +13315,20 @@ Both are in the Gradient group of the tool column (**G**, Shift+G steps through 
       acceleration (**🔗** locks them together), **⤡ Sizes** (the acceleration changes the sizes too - off: only the
       spacing), the **Path**, **⤧ Map nodes** (click a point on the start shape's outline, then the point on the end
       shape that should meet it - the steps stop twisting; ✕ Map forgets it), **✂ Split** (click a step - or
-      double-click it - and it becomes a shape of its own with a blend on each side; move it and both follow),
+      double-click it away from the dashed line - and it becomes a shape of its own with a blend on each side; move it and both follow),
       **⨝ Fuse** (a split joined again), **⧉ Copy from…** (another blend's settings), **⤓ Separate**, **✕ Clear**.
     - The ends' opacity blends too. **Duplicate (Ctrl+D)** of a blend copies its two ends with it (one undo step).
+  - (3.233.0) **The path, from the first shape to the last, with nodes and curves:**
+    - A blend along a path always runs from its **start shape** (the one you pressed on) to its **end shape**, whichever
+      way the path was drawn or which path you picked.
+    - With the Blend tool on a blend, the path's **nodes** show on the canvas as ◇. **Drag** a node to move it, and drag a
+      curve's **○ handles** to bend it (Alt = only that side). The steps follow live; each change is one undo step.
+    - **Double-click the dashed line** to add a node there (on a straight blend this turns its line into a path of the
+      blend's own; its two ends stay stuck to the start and end shapes when you move them). **Double-click a node** to
+      delete it.
+    - **Right-click the line**: **+ Add node**, **⌒ To curve** (that part gets handles - drag them), **╱ To line**,
+      **⌒ All to curves**. **Right-click a node**: **◠ Smooth node**, **◣ Cusp node**, **✕ Delete node**.
+    - A path you picked on the bar (a visible line or curve layer) is edited the same way - it is that layer's outline.
 - **Contour tool**: press in a shape, a text or a picture layer and drag.
   - Let go **outside** it = rings round the outside; let go **inside** it = rings inside the edge. How far you drag
     sets the space between the rings.
