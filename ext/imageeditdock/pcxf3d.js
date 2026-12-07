@@ -10,6 +10,10 @@
  *   Each drag is live and ONE undo step. The Move tool's 2D handles step aside for a 3D layer (pchandles target()).
  *   The top bar (the Move tool's options) gets 🧊 X Y Z (place), ⟳ X Y Z (turn, degrees) and Scale % - each change one undo step.
  *   The scale is the body's new `scl` (pcbody itemXf: uniform, round the pivot) - combine / export / pick follow it.
+ * 3.246.0 (part 3 - Tim: "double click on empty space on a 3d layer will orbit like sketcher" + his answer: a double-click ON the
+ *   model picks the whole body): with the Move tool, a double-click inside a 3D layer's box but off its bodies = 🖐 orbit on
+ *   (pcbody's orbit: a drag turns the view, one undo step each); Esc or a click without a drag = orbit off. A double-click on a
+ *   body = that body picked (the gizmo goes to it).
  * Pure (Node: scripts/test-ie324500.js): axisTurn(rot, axis, deg), scaleFromDrag(s0, dx, dy), along(d, dir), ringSign(view, axis), AXES.
  */
 (function (root) {
@@ -37,7 +41,8 @@
     if (!stage || !E.body || !E.overlayHooks || !PB()) return;
     const B = PB();
     const isSc = (L) => !!(L && E.body.isScene && E.body.isScene(L));
-    const cur = () => { if (!S.w || S.tool !== "move" || S.objSel === false) return null; const L = E.layer(); return isSc(L) && !(L.locks && (L.locks.pos || L.locks.all)) ? L : null; };
+    const orbiting = () => !!(E.body.orbit && E.body.orbit());
+    const cur = () => { if (!S.w || S.tool !== "move" || S.objSel === false || orbiting()) return null; const L = E.layer(); return isSc(L) && !(L.locks && (L.locks.pos || L.locks.all)) ? L : null; };
     const bodyOf = (L) => { const X = L.smart.scene3d; return X.bodies.find((b) => b.id === X.active) || X.bodies[0] || null; };
     let dr = null;                                                               // a drag in progress
     /** the gizmo's geometry on the canvas: O (the pivot), the three axis directions per world unit, its sizes */
@@ -155,6 +160,35 @@
     const opts = doc.getElementById("kxOpts");
     if (opts && root.MutationObserver) new root.MutationObserver(() => { if (!opts.querySelector(".pcxf3d")) { barSig = ""; paintBar(); } }).observe(opts, { childList: true });
     E.overlayHooks.push(() => paintBar());
+    /* ---- 3.246.0: double-click = orbit (empty space of the 3D layer) / the whole body (on a body) */
+    const layerHere = (p) => { const L = S.w && S.tool === "move" ? E.layer() : null; if (!isSc(L)) return null; const bx = E.dockers && E.dockers.boxOf ? E.dockers.boxOf(L) : null; return bx && p[0] >= bx.x && p[1] >= bx.y && p[0] <= bx.x + bx.w && p[1] <= bx.y + bx.h ? L : null; };
+    stage.addEventListener("dblclick", (e) => {
+      const p = E.pos(e), L = layerHere(p); if (!L || orbiting()) return;
+      if (wantsAt(e)) return;                                                    // on the gizmo: nothing more
+      e.stopImmediatePropagation(); e.preventDefault();
+      const id = E.body.bodyAt(L, p);
+      if (id) { E.body.pickBody(L, id, true); S.objSel = true; E.drawOverlay(); const b = L.smart.scene3d.bodies.find((x) => x.id === id); say(`🧊 ${(b && b.name) || "body"} picked (the whole body) - its gizmo moves / turns / scales it`); paintBar(); return; }
+      E.body.orbit(true); E.drawOverlay(); paintBar();
+      say("🖐 Orbit: drag to turn the 3D layer's view (Shift = roll) - Esc or a click ends it");
+    }, true);
+    let oc = null;                                                               // a press while orbiting: a click (no drag) ends it
+    doc.addEventListener("pointerdown", (e) => { const L = E.layer(); oc = orbiting() && e.button === 0 && stage.contains(e.target) ? { x: e.clientX, y: e.clientY, id: L && L.id } : null; }, true);
+    const orbitOff = (keepId) => {
+      E.body.orbit(false);
+      const i = keepId != null ? S.layers.findIndex((x) => x.id === keepId) : -1;   // the click that ends it keeps the 3D layer picked
+      if (i >= 0) { if (i !== S.active) E.setActive(i); S.objSel = true; }
+      E.drawOverlay(); paintBar(); say("Orbit off - the gizmo is back");
+    };
+    doc.addEventListener("pointerup", (e) => {
+      const c = oc; oc = null; if (!c || !orbiting() || Math.hypot(e.clientX - c.x, e.clientY - c.y) > 4) return;
+      root.setTimeout(() => orbitOff(c.id), 0);                                  // after the editor's own handlers of this click
+    }, true);
+    // Esc ends the orbit - on the document's capture phase, before the tool's / the editor's own Esc (= no tool)
+    doc.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !orbiting() || e.ctrlKey || e.metaKey || e.altKey) return;
+      const t = e.target, tag = (t && t.tagName) || ""; if (/INPUT|TEXTAREA|SELECT/.test(tag) || (t && t.isContentEditable)) return;
+      e.stopImmediatePropagation(); e.preventDefault(); const L = E.layer(); orbitOff(L && L.id);
+    }, true);
     E.xf3d = { owns: (L) => !!L && cur() === L, geo: (L) => geo(L || E.layer()), hit: (p) => { const L = cur(); const G = L && geo(L); return G ? hit(G, p) : null; }, dragging: () => !!dr, setXf, paintBar };
   }
   const PCXf3D = Object.assign({ install }, pure);

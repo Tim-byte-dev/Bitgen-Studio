@@ -80,6 +80,32 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => window.imageEditorInstance.E.undo()); await idle();
     const s5 = await st();
     check("Ctrl+Z: the scale back to 200 %, the place kept", Math.abs(s5.scl - 2) < 0.05 && s5.pos[1] === 25, s5);
+    // 3.246.0 (part 3): double-click on empty space of the 3D layer = orbit; a click ends it; on the body = the whole body picked
+    const spot = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(), bx = E.dockers.boxOf(L); const cands = [[bx.x + 4, bx.y + 4], [bx.x + bx.w - 4, bx.y + 4], [bx.x + 4, bx.y + bx.h - 4], [bx.x + bx.w - 4, bx.y + bx.h - 4]]; return { bx, empty: cands.find((q) => !E.body.bodyAt(L, q) && !E.xf3d.hit(q)) || null }; });
+    const v0 = await ev(() => JSON.stringify(window.imageEditorInstance.E.layer().smart.scene3d.view));
+    let o1 = null, v1 = null, o2 = null, u7 = 0, u6 = 0;
+    if (spot.empty) {
+      const [ex, ey] = await scr(spot.empty);
+      await p.mouse.dblclick(ex, ey); await p.waitForTimeout(200);
+      o1 = await ev(() => ({ orbit: window.imageEditorInstance.E.body.orbit(), gizmo: !!window.imageEditorInstance.E.xf3d.geo() && window.imageEditorInstance.E.xf3d.owns(window.imageEditorInstance.E.layer()), sel: window.imageEditorInstance.E.S.objSel }));
+      u6 = (await st()).undo;
+      await p.mouse.move(ex, ey); await p.mouse.down(); await p.mouse.move(ex + 60, ey + 20, { steps: 8 }); await p.mouse.up(); await idle();
+      v1 = await ev(() => JSON.stringify(window.imageEditorInstance.E.layer().smart.scene3d.view)); u7 = (await st()).undo;
+      await p.mouse.click(ex, ey); await p.waitForTimeout(200);
+      o2 = await ev(() => ({ orbit: window.imageEditorInstance.E.body.orbit(), owns: window.imageEditorInstance.E.xf3d.owns(window.imageEditorInstance.E.layer()) }));
+    }
+    check("3.246.0: a double-click on empty space of the 3D layer = 🖐 orbit (the layer stays picked, no gizmo while orbiting); a drag turns the view (one undo step); a click ends it (the gizmo back)",
+      !!spot.empty && o1.orbit === true && !o1.gizmo && o1.sel !== false && v1 !== v0 && u7 === u6 + 1 && o2.orbit === false && o2.owns, { spot, o1, v0, v1, u6, u7, o2 });
+    const spot2 = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(), bx = E.dockers.boxOf(L); const cands = [[bx.x + 4, bx.y + 4], [bx.x + bx.w - 4, bx.y + 4], [bx.x + 4, bx.y + bx.h - 4], [bx.x + bx.w - 4, bx.y + bx.h - 4]]; return cands.find((q) => !E.body.bodyAt(L, q) && !E.xf3d.hit(q)) || null; });   /* the view turned: the layer's box moved */
+    if (spot2) { const [ex, ey] = await scr(spot2); await p.mouse.dblclick(ex, ey); await p.waitForTimeout(150); }
+    const o3a = await ev(() => window.imageEditorInstance.E.body.orbit());
+    await ev(() => document.getElementById("ieStage").focus()); await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+    const o3 = Object.assign({ on: o3a }, await ev(() => ({ orbit: window.imageEditorInstance.E.body.orbit(), tool: window.imageEditorInstance.E.S.tool })));
+    check("…Esc ends the orbit too (the Move tool kept)", o3.on === true && o3.orbit === false && o3.tool === "move", o3);
+    const mid = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(), g = E.xf3d.geo(); const q = [g.O[0] - 14 * g.px, g.O[1] + 14 * g.px]; return { q, on: E.body.bodyAt(L, q), hit: E.xf3d.hit(q) }; });
+    if (mid.on && !mid.hit) { const [mx, my] = await scr(mid.q); await p.mouse.dblclick(mx, my); await p.waitForTimeout(200); }
+    const o4 = await ev(() => ({ orbit: window.imageEditorInstance.E.body.orbit(), owns: window.imageEditorInstance.E.xf3d.owns(window.imageEditorInstance.E.layer()) }));
+    check("…a double-click ON the body: no orbit - the body picked (its gizmo stays)", !!mid.on && !mid.hit && o4.orbit === false && o4.owns, { mid, o4 });
     // a plain shape layer: no gizmo, no 3D fields, the 2D handles
     await ev(() => { const E = window.imageEditorInstance.E; E.setActive(0); E.drawOverlay(); }); await p.waitForTimeout(200);
     const off = await ev(() => ({ bar: !!document.querySelector("#kxOpts .pcxf3d"), g: window.imageEditorInstance.E.xf3d.owns(window.imageEditorInstance.E.layer()) }));

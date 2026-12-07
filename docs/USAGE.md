@@ -10976,6 +10976,9 @@ each other properly where they overlap. Its background is see-through, so the la
   steps), the **white middle square** moves it flat to the screen and the **orange corner square** scales it (drag right / up =
   bigger). The **top bar** shows the same as numbers: **🧊 X Y Z** (place), **⟳ X Y Z** (turn, degrees) and **Scale %** - type
   and press Enter. Every drag or typed value is one undo step; the scale goes into exports and ⊕ Combine too.
+- (3.246.0) **🖐 Orbit by double-click**: with the Move tool, **double-click empty space** of a 3D layer (inside its box, off the
+  bodies) - now a drag turns the 3D layer's view (Shift = roll), each drag one undo step. **Esc** or a **click** ends it and the
+  gizmo comes back. A **double-click on a body** picks that whole body (its gizmo then moves / turns / scales it).
 
 - **Make one**: 🧊 Extrude Shape… / 🧊 Revolve Shape… with **Into: A new body - in a new 3D layer**. The next shape you
   extrude goes **into that 3D layer** by itself (pick another 3D layer, or a new one, in the same list). The new body lands
