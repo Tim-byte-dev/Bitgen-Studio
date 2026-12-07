@@ -57,7 +57,7 @@ const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
   /* the launch, the settings, the lists (source) */
   const C = read("lib/core.js"), H = read("static/index.html"), RT = read("routes/index.js"), CH = read("lib/llmChat.js");
   check("ensureLlama: the n-gram table on the CPU; its MTP head (Settings' draft tokens, default 2) tried first, then without on an early exit; MTP in the signature; the head counted in the VRAM fit",
-    /\]\.concat\(LF\.cpuTensorArgs\(\)\)/.test(C) && /const tries = mtp \? \[args\.concat\(LF\.mtpArgs\(mtp, mtpN\)\), args\] : \[args\]/.test(C) && /\|mtp\$\{mtpN\}`/.test(C) && /files: mtp \? \[model, mtp\] : \[model\]/.test(C) && /mtp_draft: 2,/.test(C));
+    /\]\.concat\(LF\.cpuTensorArgs\(\)\)/.test(C) && (/const tries = mtp \? \[args\.concat\(LF\.mtpArgs\(mtp, mtpN\)\), args\] : \[args\]/.test(C) || /const tries = \(mtp \? \[\{ a: args\.concat\(mmA, LF\.mtpArgs\(mtp, mtpN\)\), mtp: true/.test(C)) && /\|mtp\$\{mtpN\}(`|\|mm:)/.test(C) && (/files: mtp \? \[model, mtp\] : \[model\]/.test(C) || /files: \[model\]\.concat\(mtp \? \[mtp\] : \[\]/.test(C)) && /mtp_draft: 2,/.test(C));
   check("Settings ▸ LLM ▸ MTP (Off / 1-4 tokens ahead) loaded and saved as llm.mtp_draft", /id="s_llmmtp"/.test(H) && /\$\("s_llmmtp"\)\.value = String/.test(H) && /mtp_draft: Math\.max\(0, Math\.min\(4, parseInt\(\$\("s_llmmtp"\)\.value/.test(H));
   check("the LLM dropdown (/api/llms), Start with no model and the chat's cold start list loadable models only; /api/llms says MTP", (RT.match(/llmFiles"\)\.modelFiles\(dir\)/g) || []).length === 2 && /mtp: llama\.mtp \|\| ""/.test(RT) && /require\("\.\/llmFiles"\)\.modelFiles\(dir\)/.test(CH));
   check("nothing in misc/server.js", !/llmFiles|mtp_draft/.test(read("misc/server.js")));

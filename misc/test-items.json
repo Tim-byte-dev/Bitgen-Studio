@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.249.0": [
+      {
+        "id": "mm-chat-sees",
+        "text": "Put a multimodal model with its mmproj .gguf in the LLM folder (e.g. Nemotron 3 Nano Omni + mmproj-F16.gguf), pick it in the chat, attach a picture: the server log says '<model>: sees pictures (mmproj…)' and 'described by the chat model itself' - no second vision model loads",
+        "where": "the chat / LLM folder"
+      },
+      {
+        "id": "community-releases-btn",
+        "text": "💬 Community: a 🧪 button beside ⋯ (🧪 Releases for an admin) opens Testing and, for an admin, Testers and releases (Release now / Hold back)",
+        "where": "💬 Community docker"
+      }
+    ],
     "3.248.0": [
       {
         "id": "h3mtvae-install",

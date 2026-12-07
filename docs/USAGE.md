@@ -11817,6 +11817,16 @@ answers fast). Each puts three files straight into the LLM folder you set in Set
 
 The LLM dropdown shows it once (part 1) - the second part, the MTP head and any `mmproj` are not listed.
 
+**A chat model that can see (3.249.0)** - Nemotron 3 Nano Omni, Qwen3-VL, Gemma and other multimodal models ship a vision
+projector (`mmproj-….gguf`). Put it in the LLM folder beside the model: bitGen loads the model with it, and from then on the
+**chat model itself** describes pictures - the ones attached to the chat, the reference dock's, every "what is in this
+picture" - so no second vision model has to load. The projector is matched to its model by the names inside the files (or its
+name; a plain `mmproj-F16.gguf` only when it is the only projector and the only model family in the folder) - never guessed
+between models. `llm.mmproj` in config.json names one by hand (`none` = no eyes); `llm.vision_from_chat: false` keeps the separate
+vision model. If llama-server will not start with the projector (an old llama.cpp), the model loads without it and the separate
+vision model describes as before. These models read pictures (Nemotron Omni also audio and video, which llama.cpp cannot feed
+it yet) but write only text - pictures and video are still made by the image and video models, which the chat can start.
+
 **Settings ▸ LLM ▸ MTP (faster replies)**: Off / 1-4 tokens ahead (2 by default). A model with its MTP head beside it
 (`mtp-<its name>.gguf` - Qwen4, Gemma 4) guesses that many tokens ahead and checks them in one step: about 1.4-2.2x faster
 replies for ~2 GB more VRAM. It takes effect when the model next loads. Qwen4 needs a **recent llama.cpp** (Settings ▸ LLM, or
@@ -11860,7 +11870,8 @@ when it sits beside it).
 
 ### 🧪 Testers and verified versions (3.185.0)
 
-New versions reach **testers** first; everyone else gets a version only once a tester says it works.
+New versions reach **testers** first; everyone else gets a version only once a tester says it works. (3.249.0: the Community
+docker's **🧪** button - **🧪 Releases** for an admin - opens all of this; it is still at the foot of ⋯ too.)
 
 - **Two branches on GitHub.** `main` gets every new version (the testers' updates). `stable` holds only verified versions - a
   clone, GitHub's zip and everyone else's ⟳ Update get that one. A small GitHub job moves `stable` every 30 minutes.

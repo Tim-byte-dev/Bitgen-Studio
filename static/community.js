@@ -72,6 +72,8 @@
     let p = $("cmPanel"); if (p) return p;
     p = el("div", { id: "cmPanel", class: "cmpanel", role: "group", "aria-label": "bitGen Community" });
     p.appendChild(el("div", { class: "cmhead" }, [el("span", { id: "cmWho", class: "cmwho", "data-noi18n": true }),
+      // 3.249.0 (Tim: "the community docker doesn't have testers and releases"): it was only at the foot of ⋯ - now its own 🧪 button
+      el("button", { type: "button", class: "ghost", id: "cmTestBtn", title: "🧪 Testing - and, for an admin, Testers and releases (release a version to everyone, hold one back)", text: "🧪", hidden: true, onclick: () => testingView() }),
       el("button", { type: "button", class: "ghost", id: "cmMore", title: "Sign out, leave the community, the server's address", text: "⋯", onclick: more })]));
     p.appendChild(el("div", { id: "cmTabs", class: "cmtabs", role: "tablist" }));
     p.appendChild(el("div", { id: "cmBody", class: "cmbody" }));
@@ -116,6 +118,7 @@
   function render() {
     panel(); tabs(); badge();
     $("cmWho").textContent = S.joined && S.me ? S.me.display + " (@" + S.me.handle + ")" : "";
+    const tbn = $("cmTestBtn"); if (tbn) { tbn.hidden = !(S.joined && confirmed()); tbn.textContent = S.admin ? "🧪 Releases" : "🧪"; tbn.classList.remove("on"); }
     const b = $("cmBody"); b.textContent = "";
     if (!S.joined) return joinView(b);
     if (!confirmed() || S.editProfile) return (S.editProfile || (S.profile && S.profile.needs_profile)) ? profileView(b) : verifyView(b);
@@ -325,25 +328,14 @@
     S.friends = j.friends || []; S.incoming = j.incoming || []; S.outgoing = j.outgoing || [];
   }
 
-  /* ---------------- ⋯ ---------------- */
-  function more() {
-    const b = $("cmBody"); b.textContent = "";
-    const pad = el("div", { class: "cmpad" });
-    pad.append(el("div", { class: "cmsec", text: "Discussions" }), el("div", {}, [el("a", { id: "cmForum", href: siteUrl() + "/discussions.php", target: "_blank", rel: "noopener", text: "Open the Discussions on the website" })]),
-      el("div", { class: "hint", text: "Longer questions, your work, ideas - sign in there with the same user ID. Guests can read and post too." }));
-    if (S.joined && S.profile && !S.profile.needs_profile) {
-      pad.append(el("div", { class: "cmsec", text: "Your details" }), el("div", { "data-noi18n": true, text: (S.profile.first_name + " " + S.profile.last_name).trim() + " - " + S.profile.email }),
-        el("div", { class: "hint", text: "Only the admins see these." }), el("div", { class: "rowbtns", style: "margin-top:6px" }, [btn("Change", "Your name or email address", () => { S.editProfile = true; render(); })]));
-    }
-    if (S.joined) {
-      pad.append(el("div", { class: "cmsec", text: "Account" }), el("div", {}, [el("span", { text: "Signed in as" }), " ", el("b", { "data-noi18n": true, text: S.me ? S.me.display + " (@" + S.me.handle + ")" : "" })]),
-        el("div", { class: "rowbtns", style: "margin-top:8px;gap:6px" }, [btn("Sign out", "Sign out on this computer (your ID stays)", async () => { await api("/api/community/signout", {}); S.joined = false; S.msgs.clear(); render(); })]));
-      pad.append(el("div", { class: "cmsec", text: "Leave the community" }), el("div", { class: "hint", text: "Deletes your user ID and friendships. Type your password:" }),
-        el("input", { id: "cmLeavePass", type: "password", autocomplete: "current-password" }),
-        el("div", { class: "rowbtns", style: "margin-top:6px" }, [btn("Leave and delete my ID", "Cannot be undone", async () => {
-          const j = await api("/api/community/leave", { password: $("cmLeavePass").value }); if (!j.ok) return say(j.error, true);
-          S.joined = false; S.me = null; S.msgs.clear(); S.friends = []; say("you left the community"); render(); }, "")]));
-    }
+  /* 3.249.0: 🧪 Testing + (admins) Testers and releases - the header's 🧪 button opens them on their own, ⋯ still ends with them */
+  function testingView() {
+    const b = $("cmBody"); b.textContent = ""; const pad = el("div", { class: "cmpad" });
+    testingSections(pad);
+    if (!S.admin) pad.append(el("div", { class: "hint", id: "cmNotAdmin", style: "margin-top:10px", text: "Testers and releases (release a version to everyone, hold one back, make testers) is for the Community's admins - the user IDs in the website's bitgen-community/config.php 'admins' list. You are signed in as @" + ((S.me && S.me.handle) || "?") + "." }));
+    b.appendChild(pad); const tbn = $("cmTestBtn"); if (tbn) tbn.classList.add("on");
+  }
+  function testingSections(pad) {
     // 3.185.0 (Tim: "can we add tester as a category of user in the db … other testers can be assigned when requested by them"):
     // testers get every new version first and say whether it works (🧪 in the status bar); everyone else gets a version once
     // a tester said ✓ (the "stable" branch)
@@ -376,6 +368,27 @@
       });
       paintTesters();
     }
+  }
+  /* ---------------- ⋯ ---------------- */
+  function more() {
+    const b = $("cmBody"); b.textContent = "";
+    const pad = el("div", { class: "cmpad" });
+    pad.append(el("div", { class: "cmsec", text: "Discussions" }), el("div", {}, [el("a", { id: "cmForum", href: siteUrl() + "/discussions.php", target: "_blank", rel: "noopener", text: "Open the Discussions on the website" })]),
+      el("div", { class: "hint", text: "Longer questions, your work, ideas - sign in there with the same user ID. Guests can read and post too." }));
+    if (S.joined && S.profile && !S.profile.needs_profile) {
+      pad.append(el("div", { class: "cmsec", text: "Your details" }), el("div", { "data-noi18n": true, text: (S.profile.first_name + " " + S.profile.last_name).trim() + " - " + S.profile.email }),
+        el("div", { class: "hint", text: "Only the admins see these." }), el("div", { class: "rowbtns", style: "margin-top:6px" }, [btn("Change", "Your name or email address", () => { S.editProfile = true; render(); })]));
+    }
+    if (S.joined) {
+      pad.append(el("div", { class: "cmsec", text: "Account" }), el("div", {}, [el("span", { text: "Signed in as" }), " ", el("b", { "data-noi18n": true, text: S.me ? S.me.display + " (@" + S.me.handle + ")" : "" })]),
+        el("div", { class: "rowbtns", style: "margin-top:8px;gap:6px" }, [btn("Sign out", "Sign out on this computer (your ID stays)", async () => { await api("/api/community/signout", {}); S.joined = false; S.msgs.clear(); render(); })]));
+      pad.append(el("div", { class: "cmsec", text: "Leave the community" }), el("div", { class: "hint", text: "Deletes your user ID and friendships. Type your password:" }),
+        el("input", { id: "cmLeavePass", type: "password", autocomplete: "current-password" }),
+        el("div", { class: "rowbtns", style: "margin-top:6px" }, [btn("Leave and delete my ID", "Cannot be undone", async () => {
+          const j = await api("/api/community/leave", { password: $("cmLeavePass").value }); if (!j.ok) return say(j.error, true);
+          S.joined = false; S.me = null; S.msgs.clear(); S.friends = []; say("you left the community"); render(); }, "")]));
+    }
+    testingSections(pad);                 // 3.249.0: the same as the header's 🧪 button
     if (S.joined && S.admin) {           // the admins: what people reported - delete the message, ban the writer
       const box = el("div", { id: "cmReports" }, [el("div", { class: "hint", text: "loading…" })]);
       pad.append(el("div", { class: "cmsec", text: "Reports (admin)" }), box);
