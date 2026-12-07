@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.243.0": [
+      {
+        "id": "shape-tool-stays",
+        "text": "Image editor: pick the Rectangle (or Ellipse / Polygon / Star) tool and drag three times - three shapes, the tool stays on; Esc puts the tool away",
+        "where": "🖼 Image editor ▸ the shape tools"
+      },
+      {
+        "id": "shape-tool-click-picks",
+        "text": "Image editor: with a shape tool on, a plain click (no drag) on a shape you drew picks it and switches to the Move tool; a drag over it still draws a new shape",
+        "where": "🖼 Image editor ▸ a shape tool over a shape"
+      }
+    ],
     "3.242.0": [
       {
         "id": "depthmap-picture",

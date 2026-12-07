@@ -71,7 +71,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     // a DRAG over it with the Rectangle tool still draws a new rectangle
     await ev(() => window.imageEditorInstance.E.setTool("shape")); await drag(120, 110, 260, 200);
     const s3 = await st();
-    check("…a DRAG over the rectangle with the Rectangle tool still draws a new one (picked, the Move tool) - it used to be lost with a shape picked", s3.n === n0 + 1 && s3.type === "shape" && s3.name === "Rectangle 2" && s3.tool === "move", s3);
+    check("…a DRAG over the rectangle with the Rectangle tool still draws a new one (picked; 3.243.0: the Rectangle tool STAYS - Esc puts it away) - it used to be lost with a shape picked", s3.n === n0 + 1 && s3.type === "shape" && s3.name === "Rectangle 2" && s3.tool === "shape", s3);
     // the Type tool over the text: the same frame (a click still edits it there - 2.602.0)
     await ev(() => window.imageEditorInstance.E.setTool("type"));
     await p.mouse.move(...(await T(330, 260))); await p.waitForTimeout(200);

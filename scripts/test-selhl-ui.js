@@ -61,6 +61,21 @@ const check = (n, cond, got) => {
     await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbb[data-id="crect"]'); await p.waitForTimeout(150);
     let s = await st();
     check("SHAPES ▸ Rectangle picks the rectangle tool (its button lit)", s.tool === "crect" && await ev(() => document.querySelector('.cadbar[data-cadbar="cadbar.ie"] .cbb[data-id="crect"]').classList.contains("on")), s.tool);
+    // 3.243.0 (Tim: "when a user draws a shape and completes the shape don't deselect the tool until user presses esc so user
+    // can draw multiple of the same shape"): the default now - the tool STAYS after each shape; Esc = no tool
+    const am0 = await ev(() => window.imageEditorInstance.E.selHl.autoMove());
+    const nA = (await st()).n;
+    await drag(300, 40, 340, 70); await p.waitForTimeout(200); const sA = await st();
+    await drag(360, 40, 400, 70); await p.waitForTimeout(200); const sB = await st();
+    await drag(420, 40, 460, 70); await p.waitForTimeout(200); const sC = await st();
+    check("3.243.0: by default the Rectangle tool STAYS after a rectangle is drawn - three drags = three new rectangles, the tool still Rectangle, the last one picked", am0 === false && sA.tool === "crect" && sB.tool === "crect" && sC.tool === "crect" && sC.n === nA + 3 && sC.type === "shape" && sA.name !== sB.name && sB.name !== sC.name, { am0, nA, t: [sA.tool, sB.tool, sC.tool], n: sC.n, names: [sA.name, sB.name, sC.name] });
+    await key("Escape"); const sE = await st();
+    check("3.243.0: Esc then = no tool (the drawing tool put away)", sE.tool === "none", sE.tool);
+    await ev(() => { const E = window.imageEditorInstance.E; for (let k = 0; k < 3; k++) E.ui.run("edit.undo"); });
+    await p.waitForTimeout(200);
+    // the checks below are the "Then Move" way (the CAD bar's ⚙ / After Drawing ▸ Then Move) - switched on for them
+    await ev(() => window.imageEditorInstance.E.selHl.autoMove(true));
+    await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbb[data-id="crect"]'); await p.waitForTimeout(150);
     await drag(100, 100, 260, 220);
     await p.waitForTimeout(250);
     s = await st();
@@ -116,7 +131,6 @@ const check = (n, cond, got) => {
     await ev(() => window.imageEditorInstance.E.selHl.autoMove(false));
     await tab('.cadbar[data-cadbar="cadbar.ie"]', "shapes"); await p.click('.cadbar[data-cadbar="cadbar.ie"] .cbb[data-id="crect"]'); await drag(60, 260, 120, 330); await p.waitForTimeout(200);
     check("after drawing with \"Then Move Tool\" off: the tool stays", (await st()).tool === "crect");
-    await ev(() => window.imageEditorInstance.E.selHl.autoMove(true));
     // Window ▸ CAD Toolbar
     await ev(() => window.imageEditorInstance.E.ui.run("win.cadbar"));
     const hid = await ev(() => document.querySelector('.cadbar[data-cadbar="cadbar.ie"]').style.display);

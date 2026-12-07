@@ -36,6 +36,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 
     /* 1 a star, its outline off: no line drawn over it with the Move tool */
     await drag([60, 60], [360, 360]);
+    await ev(() => window.imageEditorInstance.E.setTool("move"));   /* 3.243.0: the Star tool stays after drawing - pick the Move tool */
     await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(); E.setLayer(L, "red", (x) => { x.shape.fill = "#ff0000"; }); });
     await ev(() => { const c = document.getElementById("ppSSOn"); c.checked = false; c.dispatchEvent(new Event("change")); }); await p.waitForTimeout(300);
     const ov = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(), a = L.shape.path.subs[0].pts[3], ovc = document.querySelector("#ieStage canvas:nth-of-type(2)") || [...document.querySelectorAll("#ieStage canvas")].pop();

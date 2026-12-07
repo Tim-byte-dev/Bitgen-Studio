@@ -121,7 +121,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await drag([600, 300], [760, 470], 10);
     const g1 = await st();
     check("Polygon tool: a live hexagon", g1.live && g1.type === "polygon" && g1.N === 6, g1);
-    check("… after drawing, the Move tool is on (as before - draw.automove)", g1.tool === "move", g1.tool);
+    check("… after drawing, the Polygon tool STAYS (3.243.0 - Tim: draw several, Esc puts it away; draw.automove off by default)", g1.tool === "cpolygon", g1.tool);
     await ev(() => window.imageEditorInstance.E.setTool("cpolygon")); await p.waitForTimeout(200);
     const c0 = g1.pts[0];
     { const [x, y] = await XY(c0[0], c0[1]); await p.mouse.click(x, y); await p.waitForTimeout(300); }

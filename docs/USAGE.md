@@ -6806,8 +6806,10 @@ repeated with Ctrl+F, used as a smart filter or recorded in an action:
   picked (the handles go; a drag that starts there moves nothing). **Esc** = nothing picked. A click in the Layers
   panel picks the layer again. With a selection active (or Auto-select on) the Move tool works as before.
 - **After drawing a shape** (Shape, Custom Shape, Rectangle, Ellipse, Polygon, Star, Spiral, Graph Paper, the common
-  shapes, 2-Point Line) the **Move tool** comes up by itself with the new shape picked. Switch it off with **⚙** on the
-  CAD toolbar (or SHAPES ▸ AFTER DRAWING ▸ Then Move).
+  shapes, 2-Point Line) the **tool stays on** (3.243.0) with the new shape picked - drag again for another one, as many
+  as you like; **Esc** puts the tool away. A plain **click** (no drag) on a shape with a drawing tool picks it and brings
+  the Move tool. To get the Move tool after every shape instead, switch on **⚙** on the CAD toolbar (or SHAPES ▸ AFTER
+  DRAWING ▸ Then Move).
 - **The CAD toolbar** runs along the top of the image editor, over the tool options:
   - **SKETCH**: CREATE (Create Sketch, Line, 2-Point / Center Rectangle, Center / 2-Point / 3-Point Circle, 3-Point
     Arc, Polygon, Slot, Spline, Point), MODIFY (Fillet, Trim, Offset, Chamfer, Extend, Mirror, Rectangular / Circular

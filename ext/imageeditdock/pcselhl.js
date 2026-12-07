@@ -12,6 +12,10 @@
  *   AFTER DRAWING   a shape drawn with a drag tool (Shape, Custom Shape, the CorelDRAW rectangle / ellipse / polygon /
  *              star / spiral / graph paper / common shapes, 2-Point Line) -> the Move tool, the new shape picked
  *              (Preferences: store "draw.automove", on by default; the CAD toolbar's ⚙ switches it)
+ * 3.243.0 (Tim: "when a user draws a shape and completes the shape don't deselect the tool until user presses esc so user
+ *   can draw multiple of the same shape"): draw.automove is OFF by default now - the drawing tool STAYS after a shape is
+ *   drawn (the new shape picked, the next drag draws another); Esc = no tool (pcmultisel.js). "Then Move" (the CAD bar's
+ *   ⚙ / After Drawing) still turns the old way on. A plain CLICK (no drag) on a shape still picks it + the Move tool.
  * 2.474.0: also with NO TOOL (Esc - pcmultisel.js); Shift / Ctrl-click adds / takes away; several picked move together.
  * 2.605.0 (Tim: "when user hovers over text don't show the thick bounding box,do this with all drawing objects show the
  *   same one as the move tool, if user clicks on the element select it and automatically go to the move tool"): hover
@@ -35,7 +39,9 @@
     return !!box && box.x <= 1 && box.y <= 1 && box.w >= w - 2 && box.h >= h - 2;
   }
   const pickable = (L) => !!L && L.type !== "group" && L.type !== "adjust" && !L.control && !(L.type === "fill" && !L.mask) && !(L.locks && (L.locks.all || L.locks.pos));
-  const pure = { COLORS, AUTO_MOVE, HOVER_TOOLS, TYPE_TOOLS, isBackground, pickable };
+  // 3.243.0: after a shape is drawn the drawing tool STAYS (Tim) - the Move tool only when "Then Move" is switched on
+  const AUTO_MOVE_DEFAULT = false;
+  const pure = { COLORS, AUTO_MOVE, AUTO_MOVE_DEFAULT, HOVER_TOOLS, TYPE_TOOLS, isBackground, pickable };
 
   function install(E) {
     const { S, store } = E, stage = E.stage, D = E.D || root.PCDoc, say = E.say || (() => {});
@@ -112,6 +118,8 @@
     E.doc.addEventListener("pointerdown", (e) => { const row = e.target && e.target.closest && e.target.closest(".kxlayer"); if (row && E.host && E.host.contains(row)) { const sw = (AUTO_MOVE.includes(S.tool) || TYPE_TOOLS.includes(S.tool)) && !(e.target.closest && e.target.closest("button, input, .eye, .tw, .fx")); S.objSel = true; root.setTimeout(() => { if (sw && E.endText) E.endText(); if (sw) E.setTool("move"); lastActive = S.active; E.drawOverlay(); }, 0); } }, true);
     // after a shape is drawn: the Move tool, the new shape picked
     let drawing = null, held = false;                 // held: switched off for now (not saved) - E.selHl.hold(true)
+    const autoMoveOn = () => store.get("draw.automove", AUTO_MOVE_DEFAULT) === true;   // 3.243.0: off unless switched on
+    if (store.get("draw.automoveV", 0) < 3243) { store.set("draw.automove", AUTO_MOVE_DEFAULT); store.set("draw.automoveV", 3243); }   // 3.243.0: the new default once, for everyone
     stage.addEventListener("pointerdown", (e) => {
       if (!(AUTO_MOVE.includes(S.tool) && e.button === 0)) { drawing = null; return; }
       const [x, y] = E.pos(e);
@@ -125,7 +133,7 @@
         if (E.starNodes && E.starNodes.took && E.starNodes.took()) return;           // 3.239.0: a press on a star / polygon's nodes (pcstar.js) - the tool stays
         const A = E.layer();
         if (A && !d.ids.has(A.id) && S.tool === d.tool) {                             // a new shape was drawn
-          if (store.get("draw.automove", true) === false || held) return;
+          if (!autoMoveOn() || held) { S.objSel = true; lastActive = S.active; E.drawOverlay(); return; }   // 3.243.0: the tool stays (off by default)
           E.setTool("move"); S.objSel = true; lastActive = S.active; E.drawOverlay(); return;
         }
         // 2.605.0 (Tim: "if user clicks on the element select it and automatically go to the move tool"): a click that drew
@@ -140,7 +148,7 @@
     });
     E.selHl = { hover: () => hover, objectAt, pick: (L) => { const i = S.layers.indexOf(L); if (i >= 0) E.setActive(i); S.objSel = true; lastActive = S.active; E.drawOverlay(); }, deselect: () => { S.objSel = false; E.drawOverlay(); },
       hold: (v) => { held = !!v; return held; },
-      autoMove: (v) => { if (v != null) store.set("draw.automove", !!v); return store.get("draw.automove", true) !== false; } };
+      autoMove: (v) => { if (v != null) store.set("draw.automove", !!v); return autoMoveOn(); } };
   }
   const PCSelHl = Object.assign({ install }, pure);
   if (typeof module !== "undefined" && module.exports) module.exports = PCSelHl;
