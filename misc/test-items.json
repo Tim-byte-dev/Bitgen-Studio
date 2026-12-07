@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.237.0": [
+      {
+        "id": "props-sync",
+        "text": "Image editor: a shape with an outline - tick / untick Stroke in ⚙ Properties, then set ✒ 0 on the top bar (or right-click ⊠ in the palette): Properties and the bar always show the same",
+        "where": "🖼 Image editor ▸ top bar + ⚙ Properties"
+      },
+      {
+        "id": "blend-props",
+        "text": "Image editor: pick a blend with the Move tool / no tool - its dashed path and \"N steps\" show; change Steps in ⚙ Properties' Blend row",
+        "where": "🖼 Image editor ▸ a blend picked"
+      }
+    ],
     "3.236.0": [
       {
         "id": "ue-sketcher-send",

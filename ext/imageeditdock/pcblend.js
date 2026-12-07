@@ -51,6 +51,9 @@
  *   With a blend picked: the bar's ⊘ Outline (off / on for both ends and so every step), the palette (right-click ⊠ = no
  *   outline, right-click a colour = the outline colour, a click = the fill) and ⚙ Properties' Fill / Stroke rows act on both
  *   ends, one undo step (E.blend.ends / styleEnds - pcpalette.js, pcui.js).
+ * 3.237.0 (Tim: "could you add steps for blend and when the blend layer is selected show it's path"): a picked blend shows its
+ *   path (the dashed control line / the path it runs along, its □ start and ■ end) with ANY tool, and "N steps" on the line;
+ *   ⚙ Properties has a Blend row (Steps, Acceleration - pcui.js).
  * Pure (Node: scripts/test-ie39700.js): resample, align, lerpPoly, lerpHex, accelT, polyOf, edt, contourPixels;
  *   (scripts/test-ie310900.js) pointAt, along; (scripts/test-ie322500.js) stepsBox, linkedIds, contourPixels' dx / dy;
  *   (scripts/test-ie323100.js) lerpColor, arcAt, accelFor, countOf, ctrlLine, nearestT, stepAt, inPoly, steps' options, align's map.
@@ -685,6 +688,22 @@
       const dx = +c.dx || 0, dy = +c.dy || 0;
       return { x: b.x + b.w / 2 + dx, y: b.y + b.h / 2 + dy, dx, dy };
     }
+    /** 3.237.0: "N steps" in a little box at the middle of the control line */
+    function stepsTag(g, px, L, c) {
+      const m = pointAt({ pts: c.line, closed: false }, 0.5), n = countOf(L.vblend), t = n + " step" + (n === 1 ? "" : "s");
+      g.save(); g.font = `${11 * px}px sans-serif`; const w = g.measureText(t).width + 8 * px, h = 15 * px, x = m.x - w / 2, y = m.y - 22 * px - h / 2;
+      g.fillStyle = "rgba(20,24,32,.85)"; g.fillRect(x, y, w, h); g.strokeStyle = "#2680eb"; g.lineWidth = px; g.strokeRect(x, y, w, h);
+      g.fillStyle = "#ffffff"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, m.x, y + h / 2); g.restore();
+    }
+    /** 3.237.0: a picked blend (any tool): its path dashed, □ / ■ at its ends, its steps */
+    function pathOnly(g, px) {
+      const L = blendOf(); if (!L || !L.vblend.A || !L.vblend.B) return;
+      const c = ctlsOf(L); if (!c) return;
+      g.save(); g.beginPath(); c.line.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+      g.strokeStyle = "#ffffff"; g.lineWidth = 3 * px; g.stroke(); g.strokeStyle = "#2680eb"; g.lineWidth = 1.2 * px; g.setLineDash([5 * px, 3 * px]); g.stroke(); g.setLineDash([]);
+      for (const [p, f] of [[c.a, "#ffffff"], [c.b, "#2680eb"]]) { const r = 4 * px; g.fillStyle = f; g.fillRect(p[0] - r, p[1] - r, 2 * r, 2 * r); g.strokeStyle = f === "#ffffff" ? "#2680eb" : "#ffffff"; g.lineWidth = px; g.strokeRect(p[0] - r, p[1] - r, 2 * r, 2 * r); }
+      g.restore(); stepsTag(g, px, L, c);
+    }
     /** 3.231.0: the Blend tool's canvas - the steps while dragging, the controls on a picked blend, Map / Split hints */
     function blendOverlay(g, px, cursor) {
       const path = (pts, closed) => { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); if (closed) g.closePath(); };
@@ -714,7 +733,7 @@
       sq(c.a, "#ffffff"); sq(c.b, "#2680eb");
       const tri = (m, side, fill) => { const [x, y] = offAt(m, side * 9 * px), r = 6 * px, a = m.a + (side < 0 ? Math.PI / 2 : -Math.PI / 2); g.beginPath(); g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.lineTo(x + Math.cos(a + 2.2) * r, y + Math.sin(a + 2.2) * r); g.lineTo(x + Math.cos(a - 2.2) * r, y + Math.sin(a - 2.2) * r); g.closePath(); g.fillStyle = fill; g.fill(); g.strokeStyle = "#ffffff"; g.lineWidth = px; g.stroke(); };
       tri(c.obj, -1, "#2680eb"); tri(c.col, 1, v.caccel == null ? "#2680eb" : "#e0457b");
-      g.restore();
+      g.restore(); stepsTag(g, px, L, c);                                 // 3.237.0
     }
     (E.overlayHooks = E.overlayHooks || []).push((g, px, cursor) => {
       if (S.tool === "contour" && !(cd && !cd.centre)) {
@@ -725,6 +744,7 @@
         }
       }
       if (S.tool === "blend") blendOverlay(g, px, cursor);
+      else if (S.objSel !== false) pathOnly(g, px);                     // 3.237.0: a picked blend shows its path with any tool
       if (S.tool === "contour" && cd && cd.moved && !cd.centre) { g.save(); g.strokeStyle = "#2680eb"; g.lineWidth = px; g.setLineDash([4 * px, 3 * px]); g.beginPath(); g.moveTo(cd.x0, cd.y0); g.lineTo(cd.x1, cd.y1); g.stroke(); g.restore(); }
     });
     E.blend = { create, separate, refresh, steps, boxOf, centreOf, split, fuse, copied, ctlsOf, blendOf, byId, centroid, ctrlLine, polyOf, ends, styleEnds, state: () => ({ drag: bd ? { over: bd.B ? bd.B.id : null, prev: bd.prev ? bd.prev.length : 0, free: bd.free ? bd.free.length : 0 } : null, ctl: ctl ? { end: ctl.end, acc: ctl.acc, moved: ctl.moved } : null, mode, mapA }), mode: (m) => { if (m !== undefined) { mode = m || ""; mapA = null; } return mode; } };

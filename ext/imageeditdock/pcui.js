@@ -811,7 +811,11 @@
       const box = $("pcProps"); if (!box || !box.classList.contains("on")) return;
       const A = L();
       if (!A) { box.innerHTML = `<div style="color:var(--pc-dim)">No properties - open a picture.</div>`; propsFor = null; placeExtras(); return; }
-      if (propsFor === A && box.contains(doc.activeElement) && doc.activeElement.tagName !== "BUTTON") return;   // typing / dragging in it
+      // typing / dragging in it. 3.237.0 (Tim: "if you choose no outline on the menubar, it still leaves the stroke on in properties and
+      // vice-versa"): only typing holds it - a checkbox / colour / select clicked here kept the focus and every later change made on
+      // the bar, the palette or the canvas was never shown
+      { const ae = doc.activeElement, typing = ae && box.contains(ae) && (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && /^(text|number|search|)$/.test(ae.type || "")));
+        if (propsFor === A && typing) return; }
       propsFor = A;
       let h = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><b>${esc(A.type === "adjust" ? (FX.byId(A.adj.kind) || {}).name || "Adjustment" : A.type === "pixel" ? "Pixel layer" : A.type === "smart" ? "Smart object" : A.type[0].toUpperCase() + A.type.slice(1) + " layer")}</b><span style="color:var(--pc-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(A.name)}</span></div>`;
       if (A.type === "adjust") {
@@ -837,6 +841,8 @@
           <div class="kxrow"><button class="ghost" id="ppTShape" title="Warp, round a circle, along a path, 3D">⌒ Shape / 3D…</button><button class="ghost" id="ppTStyle" title="Bevel, overlays, Gold / Chrome / Neon…">fx Layer Style…</button></div>
           ${root.H3TextFx ? `<div class="kxrow" id="ppTFxRow"><span title="Text effect presets - from PSD text effects (＋ imports your own), live as you type">Preset</span></div>` : ""}`;
       } else if (A.type === "shape") {
+        // 3.237.0 (Tim: "could you add steps for blend"): a blend's own row - Steps, Acceleration, its path
+        if (A.vblend) { const v = A.vblend, pth = v.path != null ? (S.layers.find((x) => x.id === v.path) || {}).name : ""; h += `<div class="kxrow" id="ppBlRow" title="This blend (the Blend tool G edits it on the canvas)"><b>Blend</b><span>Steps</span><input type="number" id="ppBlN" min="1" max="500" value="${v.mode === "space" && root.PCBlend ? root.PCBlend.countOf(v) : v.steps}" style="width:56px"${v.mode === "space" ? " disabled title=\"Spacing sets the steps - the Blend bar\"" : ""}><span>Accel.</span><input type="number" id="ppBlA" min="-100" max="100" value="${v.accel || 0}" style="width:52px"><button class="ghost" id="ppBlTool" title="Edit it with the Blend tool">⚙</button></div><div class="kxrow" style="color:var(--pc-dim)">Path: ${pth ? esc(pth) : "straight"}${v.dir ? " · ∠ " + v.dir + "°" : ""}</div>`; }
         const bE = A.vblend && E.blend && E.blend.ends ? E.blend.ends(A)[0] : null, s = bE ? Object.assign({}, A.shape, { fill: bE.shape.fill, fillOn: bE.shape.fillOn, stroke: bE.shape.stroke, strokeOn: bE.shape.strokeOn, strokeW: bE.shape.strokeW }) : A.shape;   // 3.234.0: a blend shows its start shape's fill / stroke
         h += `<div class="kxrow"><span>X</span><input type="number" id="ppSX" value="${Math.round(s.x)}"><span>Y</span><input type="number" id="ppSY" value="${Math.round(s.y)}"><span>W</span><input type="number" id="ppSW" value="${Math.round(s.w)}"><span>H</span><input type="number" id="ppSH" value="${Math.round(s.h)}"></div>
           <div class="kxrow"><label><input type="checkbox" id="ppSFOn" ${s.fillOn !== false ? "checked" : ""}> Fill</label><input type="color" id="ppSF" value="${s.fill}"><label><input type="checkbox" id="ppSSOn" ${s.strokeOn ? "checked" : ""}> Stroke</label><input type="color" id="ppSS" value="${s.stroke}"><input type="number" id="ppSSW" min="0" max="200" value="${s.strokeW}" title="Stroke width"></div>
@@ -892,6 +898,10 @@
         if (q("ppTFxRow") && root.H3TextFx) q("ppTFxRow").appendChild(root.H3TextFx.picker({ current: t.fx || "", say: (m) => say(m),
           onPick: (id) => set("text effect preset", (x) => { if (id) x.fx = id; else delete x.fx; }) }));
       } else if (A.type === "shape") {
+        if (q("ppBlN")) { const blSet = (label, patch) => E.setLayer(A, label, (x) => { x.vblend = Object.assign({}, x.vblend, patch); D.rasterize(x); });
+          q("ppBlN").onchange = (e) => blSet("blend steps", { steps: Math.max(1, Math.min(500, Math.round(+e.target.value || 1))), mode: "steps" });
+          q("ppBlA").onchange = (e) => blSet("blend acceleration", { accel: Math.max(-100, Math.min(100, Math.round(+e.target.value || 0))) });
+          q("ppBlTool").onclick = () => E.setTool("blend"); }
         const set = (label, f) => (A.vblend && E.blend && E.blend.styleEnds && /^shape (fill|stroke)/.test(label) ? E.blend.styleEnds(A, label, f) : E.setLayer(A, label, (x) => f(x.shape)));   // 3.234.0: a blend's fill / stroke = its ends'
         for (const [id, k] of [["ppSX", "x"], ["ppSY", "y"], ["ppSW", "w"], ["ppSH", "h"], ["ppSSW", "strokeW"], ["ppSR", "radius"], ["ppSN", "sides"]]) if (q(id)) q(id).onchange = (e) => set("shape " + k, (s) => { s[k] = +e.target.value || 0; if (k === "strokeW") s.strokeOn = s[k] > 0; });
         q("ppSF").onchange = (e) => set("shape fill", (s) => { s.fill = e.target.value; });

@@ -13354,6 +13354,10 @@ Both are in the Gradient group of the tool column (**G**, Shift+G steps through 
     picked, the Blend bar's **▭ Outline / ⊘ No outline** switches the outline off (or on) for both ends and every step;
     the palette works on both ends too (right-click **⊠** = no outline, right-click a colour = the outline colour, a click
     = the fill), and so do ⚙ Properties' **Fill** / **Stroke** rows (they show the start shape's). Each is one undo step.
+  - (3.237.0) **A picked blend shows its path** with any tool (the dashed line, □ start / ■ end) and **"N steps"** on it;
+    ⚙ Properties has a **Blend** row: **Steps**, **Accel.**, the path's name, ⚙ = the Blend tool.
+- (3.237.0) The top bar and ⚙ Properties always agree: an outline switched off on the bar (✒ 0), with the palette (right-click
+  ⊠) or in Properties (Stroke) shows at once in the other places - Properties used to stop redrawing after a click in it.
 - **Contour tool**: press in a shape, a text or a picture layer and drag.
   - Let go **outside** it = rings round the outside; let go **inside** it = rings inside the edge. How far you drag
     sets the space between the rings.
