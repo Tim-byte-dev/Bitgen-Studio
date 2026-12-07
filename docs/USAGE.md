@@ -10971,6 +10971,12 @@ Shell / Split. It **follows its shape**: edit the shape's nodes and the body is 
 A **3D layer** holds several 3D bodies and draws them as **one scene**: one view for all of them, and the bodies hide
 each other properly where they overlap. Its background is see-through, so the layers under it show as the background.
 
+- (3.245.0) **🧊 Move / turn / scale with the gizmo**: pick a 3D layer with the **Move** tool - its picked body gets a gizmo:
+  the **X / Y / Z arrows** (red / green / blue) move it along that axis, the **rings** turn it round that axis (Shift = 15°
+  steps), the **white middle square** moves it flat to the screen and the **orange corner square** scales it (drag right / up =
+  bigger). The **top bar** shows the same as numbers: **🧊 X Y Z** (place), **⟳ X Y Z** (turn, degrees) and **Scale %** - type
+  and press Enter. Every drag or typed value is one undo step; the scale goes into exports and ⊕ Combine too.
+
 - **Make one**: 🧊 Extrude Shape… / 🧊 Revolve Shape… with **Into: A new body - in a new 3D layer**. The next shape you
   extrude goes **into that 3D layer** by itself (pick another 3D layer, or a new one, in the same list). The new body lands
   where its shape was on the canvas.

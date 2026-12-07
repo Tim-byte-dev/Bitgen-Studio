@@ -1021,9 +1021,10 @@
   }
   function xfOf(it) {
     const P = (it && it.pos) || [0, 0, 0], C = (it && it.piv) || [0, 0, 0], r = it && it.rot, turned = !!(r && (+r[0] || +r[1] || +r[2])), M = turned ? eulerM(r) : null;
-    const px = +P[0] || 0, py = +P[1] || 0, pz = +P[2] || 0, cx = +C[0] || 0, cy = +C[1] || 0, cz = +C[2] || 0;
-    if (!M) return (x, y, z) => [x + px, y + py, z + pz];
-    return (x, y, z) => { const a = x - cx, b = y - cy, c = z - cz; return [M[0][0] * a + M[0][1] * b + M[0][2] * c + cx + px, M[1][0] * a + M[1][1] * b + M[1][2] * c + cy + py, M[2][0] * a + M[2][1] * b + M[2][2] * c + cz + pz]; };
+    const px = +P[0] || 0, py = +P[1] || 0, pz = +P[2] || 0, cx = +C[0] || 0, cy = +C[1] || 0, cz = +C[2] || 0, k0 = +(it && it.scl), k = k0 > 0 && isFinite(k0) ? k0 : 1;   // 3.245.0: + scl round the pivot
+    if (!M && k === 1) return (x, y, z) => [x + px, y + py, z + pz];
+    if (!M) return (x, y, z) => [(x - cx) * k + cx + px, (y - cy) * k + cy + py, (z - cz) * k + cz + pz];
+    return (x, y, z) => { const a = (x - cx) * k, b = (y - cy) * k, c = (z - cz) * k; return [M[0][0] * a + M[0][1] * b + M[0][2] * c + cx + px, M[1][0] * a + M[1][1] * b + M[1][2] * c + cy + py, M[2][0] * a + M[2][1] * b + M[2][2] * c + cz + pz]; };
   }
   function render(T, m, o) {
     const w = Math.max(1, Math.round(o.w)), h = Math.max(1, Math.round(o.h));
@@ -1051,6 +1052,7 @@
       sub.position.set(-(+c[0] || 0), -(+c[1] || 0), -(+c[2] || 0));
       outer.position.set((+p[0] || 0) + (+c[0] || 0), (+p[1] || 0) + (+c[1] || 0), (+p[2] || 0) + (+c[2] || 0));
       outer.rotation.order = "XYZ"; outer.rotation.set((+r[0] || 0) * d2r, (+r[1] || 0) * d2r, (+r[2] || 0) * d2r);
+      const k0 = +it.scl; if (k0 > 0 && isFinite(k0) && k0 !== 1) outer.scale.set(k0, k0, k0);   // 3.245.0: a uniform scale round the pivot
       outer.add(sub); grp.add(outer);
     }
     const v = o.view || {}, rad = (d) => (d || 0) * Math.PI / 180;

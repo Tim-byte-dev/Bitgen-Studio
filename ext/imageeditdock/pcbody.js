@@ -48,12 +48,15 @@
     const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cc = Math.cos(c), sc = Math.sin(c);
     return [[cb * cc, -cb * sc, sb], [ca * sc + sa * sb * cc, ca * cc - sa * sb * sc, -sa * cb], [sa * sc - ca * sb * cc, sa * cc + ca * sb * sc, ca * cb]];
   }
-  /** 3.131.0: a body's place in its 3D layer: turned by rot ([x, y, z] degrees, the view's XYZ order) round piv, moved by pos */
+  /** 3.131.0: a body's place in its 3D layer: turned by rot ([x, y, z] degrees, the view's XYZ order) round piv, moved by pos
+   *  3.245.0: + scl (a uniform scale round piv, before the turn) - the image editor's 3D gizmo / top bar */
+  const sclOf = (it) => { const s = +(it && it.scl); return s > 0 && isFinite(s) ? s : 1; };
   function itemXf(it) {
-    const P = (it && it.pos) || [0, 0, 0], C = (it && it.piv) || [0, 0, 0], r = it && it.rot, px = +P[0] || 0, py = +P[1] || 0, pz = +P[2] || 0;
-    if (!(r && (+r[0] || +r[1] || +r[2]))) return (a, b, c) => [a + px, b + py, c + pz];
-    const M = rotM({ pitch: r[0], yaw: r[1], roll: r[2] }), cx = +C[0] || 0, cy = +C[1] || 0, cz = +C[2] || 0;
-    return (a, b, c) => { const x = a - cx, y = b - cy, z = c - cz; return [M[0][0] * x + M[0][1] * y + M[0][2] * z + cx + px, M[1][0] * x + M[1][1] * y + M[1][2] * z + cy + py, M[2][0] * x + M[2][1] * y + M[2][2] * z + cz + pz]; };
+    const P = (it && it.pos) || [0, 0, 0], C = (it && it.piv) || [0, 0, 0], r = it && it.rot, px = +P[0] || 0, py = +P[1] || 0, pz = +P[2] || 0, k = sclOf(it);
+    const cx = +C[0] || 0, cy = +C[1] || 0, cz = +C[2] || 0;
+    if (!(r && (+r[0] || +r[1] || +r[2]))) return k === 1 ? (a, b, c) => [a + px, b + py, c + pz] : (a, b, c) => [(a - cx) * k + cx + px, (b - cy) * k + cy + py, (c - cz) * k + cz + pz];
+    const M = rotM({ pitch: r[0], yaw: r[1], roll: r[2] });
+    return (a, b, c) => { const x = (a - cx) * k, y = (b - cy) * k, z = (c - cz) * k; return [M[0][0] * x + M[0][1] * y + M[0][2] * z + cx + px, M[1][0] * x + M[1][1] * y + M[1][2] * z + cy + py, M[2][0] * x + M[2][1] * y + M[2][2] * z + cz + pz]; };
   }
   const mmul = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
   const mT = (A) => [0, 1, 2].map((i) => [A[0][i], A[1][i], A[2][i]]);
@@ -74,9 +77,12 @@
   function combineSteps(T, S) {
     const z = [0, 0, 0], v = (a) => (a || z).map((x) => +x || 0), pT = v(T.pos), rT = v(T.rot), cT = v(T.piv), pS = v(S.pos), rS = v(S.rot), cS = v(S.piv), out = [];
     out.push(["t", cS.map((x) => -x)]);
+    const kS = sclOf(S), kT = sclOf(T);                                          // 3.245.0: the scales (round each pivot)
+    if (kS !== 1) out.push(["s", kS]);
     if (rS[2]) out.push(["r", "z", rS[2]]); if (rS[1]) out.push(["r", "y", rS[1]]); if (rS[0]) out.push(["r", "x", rS[0]]);
     out.push(["t", [0, 1, 2].map((i) => pS[i] + cS[i] - pT[i] - cT[i])]);
     if (rT[0]) out.push(["r", "x", -rT[0]]); if (rT[1]) out.push(["r", "y", -rT[1]]); if (rT[2]) out.push(["r", "z", -rT[2]]);
+    if (kT !== 1) out.push(["s", 1 / kT]);
     out.push(["t", cT]);
     return out.filter((st) => st[0] !== "t" || st[1].some((x) => Math.abs(x) > 1e-12));
   }
@@ -194,7 +200,7 @@
   const sceneOf = (sm) => (sm && (sm.scene3d || sm.body)) || null;
   const membersOf = (X) => (X ? (X.bodies ? X.bodies : [X]) : []);
   const activeOf = (X) => (X && X.bodies ? X.bodies.find((b) => b.id === X.active) || X.bodies[0] || null : X || null);
-  const pure = { VIEWS, rotM, projBox, projBoxItems, reanchor, featureLabel, ICON, CUBE_FACES, cubeFaces, cornerView, toScreen, toModel, quadInv, quadFwd, pickAt, sceneOf, membersOf, activeOf, itemXf, eulerOf, turnOnScreen, combineSteps, applySteps };
+  const pure = { VIEWS, rotM, projBox, projBoxItems, reanchor, featureLabel, ICON, CUBE_FACES, cubeFaces, cornerView, toScreen, toModel, quadInv, quadFwd, pickAt, sceneOf, membersOf, activeOf, itemXf, sclOf, eulerOf, turnOnScreen, combineSteps, applySteps };
 
   function install(E) {
     const { S, doc, say, store, kx } = E, SM = root.PCSmart, XM = root.PCMesh, BD = () => root.Body3D, K = () => root.PCSketch;
@@ -256,7 +262,7 @@
       }
       return out;
     }
-    const itemsOf = (X, built) => membersOf(X).map((b) => { const r = built.get(b), lk = b.look || {}; return { body: b, mesh: r ? r.mesh : null, pos: b.pos || [0, 0, 0], rot: b.rot, piv: b.piv, hidden: !!b.hidden,
+    const itemsOf = (X, built) => membersOf(X).map((b) => { const r = built.get(b), lk = b.look || {}; return { body: b, mesh: r ? r.mesh : null, pos: b.pos || [0, 0, 0], rot: b.rot, piv: b.piv, scl: b.scl, hidden: !!b.hidden,
       color: lk.color, metal: lk.metal, rough: lk.rough, edges: lk.edges !== false, edgeColor: lk.edgeColor, edgeLines: r && r.mesh ? r.mesh.edgeLines : null }; });
     /** the scene's picture (all its shown bodies in one three.js scene) -> {canvas, w, h, anchor} */
     async function pictureOf(X, built) {
@@ -605,7 +611,7 @@
               const g = b2.features.splice(i, 1)[0], tb = Object.assign({ id: bid(), look: clone(b2.look) }, clone(g.tool));
               // back exactly where it sat: world(u) = target's place (steps(u)) = A u + c -> rot = A, pos = c, pivot at its origin
               const wf = (u) => itemXf(b2)(...applySteps(g.steps || [], u)), c = wf([0, 0, 0]), cols = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((e) => wf(e).map((v, j) => v - c[j]));
-              tb.rot = eulerOf([0, 1, 2].map((r) => [cols[0][r], cols[1][r], cols[2][r]])); tb.pos = c.map((v) => Math.round(v * 1000) / 1000); tb.piv = [0, 0, 0];
+              const ks = Math.hypot(...cols[0]) || 1; tb.rot = eulerOf([0, 1, 2].map((r) => [cols[0][r] / ks, cols[1][r] / ks, cols[2][r] / ks])); tb.pos = c.map((v) => Math.round(v * 1000) / 1000); tb.piv = [0, 0, 0]; if (Math.abs(ks - 1) > 1e-9) tb.scl = ks; else delete tb.scl;   // 3.245.0: a scaled target
               const k = X2.bodies.findIndex((x) => x.id === b2.id); X2.bodies[k] = b2; X2.bodies.push(tb);
               return commitScene(L, X2, "take the tool out");
             }
@@ -662,7 +668,7 @@
     /** the body under a canvas point of a 3D layer (from the built meshes) -> its id | null */
     function bodyAt(L, pt) {
       if (!isScene(L)) return null; const sm = L.smart, X = sm.scene3d, p = quadInv(sm.t.quad, sm.w, sm.h, pt);
-      const items = X.bodies.map((b) => ({ mesh: meshOf(L, b), pos: b.pos, rot: b.rot, piv: b.piv, hidden: b.hidden }));
+      const items = X.bodies.map((b) => ({ mesh: meshOf(L, b), pos: b.pos, rot: b.rot, piv: b.piv, scl: b.scl, hidden: b.hidden }));
       const i = pickAt(items, X.view, X.k || 2, X.anchor || [sm.w / 2, sm.h / 2], p[0], p[1]);
       return i >= 0 ? X.bodies[i].id : null;
     }
@@ -946,7 +952,7 @@
     /** 3.130.0: every shown body of the layer with its mesh: [{body, mesh, pos, color, metal, rough, name}] */
     async function partsOf(L) {
       const out = [];
-      for (const b of membersOf(scOf(L))) { if (b.hidden) continue; const m = await ensureMesh(L, b), lk = b.look || {}; out.push({ body: b, mesh: m, pos: b.pos || [0, 0, 0], rot: b.rot, piv: b.piv, color: lk.color, metal: lk.metal, rough: lk.rough, name: b.name || L.name }); }
+      for (const b of membersOf(scOf(L))) { if (b.hidden) continue; const m = await ensureMesh(L, b), lk = b.look || {}; out.push({ body: b, mesh: m, pos: b.pos || [0, 0, 0], rot: b.rot, piv: b.piv, scl: b.scl, color: lk.color, metal: lk.metal, rough: lk.rough, name: b.name || L.name }); }
       return out;
     }
     /** a .glb of the layer: an older one-body layer = its body; a 3D layer = all its shown bodies, each at its place */

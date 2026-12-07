@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.245.0": [
+      {
+        "id": "gizmo-move-turn",
+        "text": "Image editor: extrude a shape into a 3D layer (🧊 3D bar), pick the Move tool and click the 3D layer - drag the red / green / blue arrows (move along X / Y / Z) and the rings (turn); Ctrl+Z undoes each drag",
+        "where": "🖼 Image editor ▸ Move tool on a 3D layer"
+      },
+      {
+        "id": "gizmo-scale-bar",
+        "text": "Image editor: on a 3D layer drag the orange corner square (bigger / smaller), then type X / Y / Z, the turn and Scale % on the top bar - the body follows",
+        "where": "🖼 Image editor ▸ top bar with a 3D layer"
+      }
+    ],
     "3.244.0": [
       {
         "id": "ie-no-sketch-tools",

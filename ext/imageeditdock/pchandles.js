@@ -112,6 +112,7 @@
       if (L && E.frames && E.frames.owner) { const o = E.frames.owner(L); if (o) L = o; }   // 2.453.0: contents locked to their frame
       if (!L || !S.w || L.control || L.type === "adjust" || (L.type === "fill" && !L.mask)) return null;
       if (L.locks && (L.locks.pos || L.locks.all)) return null;
+      if (E.xf3d && E.xf3d.owns(L)) return null;                                   // 3.245.0: a 3D layer - its 3D gizmo instead (pcxf3d.js)
       return L;
     }
     /** 3.232.0: what the handles act on - every picked layer (a picked group's own layers come with it), else the active one */

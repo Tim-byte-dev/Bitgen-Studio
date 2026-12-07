@@ -1238,7 +1238,7 @@
       const projCache = new WeakMap();
       function projOf(L, b) {
         const m = E.body.meshOf && E.body.meshOf(L, b); if (!m || !PB().itemXf) return null;
-        const X = L.smart.scene3d || L.smart.body, sm = L.smart, key = JSON.stringify([X.view, X.k, X.anchor, sm.t && sm.t.quad, b.pos, b.rot, b.piv]);
+        const X = L.smart.scene3d || L.smart.body, sm = L.smart, key = JSON.stringify([X.view, X.k, X.anchor, sm.t && sm.t.quad, b.pos, b.rot, b.piv, b.scl]);
         const c = projCache.get(m); if (c && c.key === key) return c;
         const xf = PB().itemXf(b), pr = (x, y, z) => { const w = xf(x, y, z), q = E.body.pointOnCanvas(L, w); return [q[0], q[1], PB().toScreen(X.view, w)[2]]; };
         const V = m.vertices, P = []; for (let i = 0; i + 2 < V.length; i += 3) P.push(pr(V[i], V[i + 1], V[i + 2]));
@@ -1477,7 +1477,7 @@
         const Mb = bodyRot(b), xf = PB().itemXf(b), O = xf(o[0], o[1], o[2]), Ns = mv(Mb, n), den = v3.dot(D, Ns);
         if (Math.abs(den) < 1e-6) return null;
         const P = v3.add(P0, v3.mul(D, v3.dot(v3.sub(O, P0), Ns) / den)), piv = (b.piv || [0, 0, 0]).map((x) => +x || 0), pos = (b.pos || [0, 0, 0]).map((x) => +x || 0);
-        return v3.add(mtv(Mb, v3.sub(v3.sub(P, pos), piv)), piv);
+        return v3.add(v3.mul(mtv(Mb, v3.sub(v3.sub(P, pos), piv)), 1 / PB().sclOf(b)), piv);   // 3.245.0: / the body's scale
       }
       /** the steps (scale, turns X / Y / Z, move) from a shape's sketch space onto the face plane */
       function faceSteps(L, b, shapeL) {
