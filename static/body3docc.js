@@ -900,6 +900,35 @@
     if (s > 1e-12) h = h.rotate(a, [0, 0, 0], ax); else if (n[2] < 0) h = h.rotate(180, [0, 0, 0], [1, 0, 0]);
     return h.translate(n.map((x) => -c * x));
   }
+  /** 3.226.0: 🧵 SPINEMOVE (ppspine.js) - the solid cut at section planes (op.planes in order along the spine, n toward its far end)
+      into pieces (before the first, between each two, after the last; empty ones left out); each piece: keep | move (op.d) | lo / hi
+      (its corners on the plane before / after it moved by op.d - the faces round them follow: a bend); fused again */
+  function spineMove(R, body, op) {
+    const P = op.planes || [], d = (op.d || [0, 0, 0]).map(Number), dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], out = [];
+    if (!P.length) throw new Error("that node is not on the spine any more");
+    for (let i = 0; i <= P.length; i++) {
+      let q = body.clone();
+      if (i > 0) q = q.intersect(halfSpace(R, P[i - 1].n, -dt(P[i - 1].n, P[i - 1].p)));
+      if (i < P.length) q = q.intersect(halfSpace(R, P[i].n.map((x) => -x), dt(P[i].n, P[i].p)));
+      let v = 0; try { v = R.measureVolume(q); } catch (e) { v = 0; }
+      if (!(v > 1e-6)) continue;
+      const act = (op.acts || [])[i] || "keep";
+      if (act === "move") q = q.translate(d);
+      else if (act === "hi" || act === "lo") {
+        const pl = act === "hi" ? P[i] : P[i - 1], seen = new Set(), moves = [];
+        if (pl) for (const f of q.faces) for (const e of f.edges) for (const pt of [e.startPoint.toTuple(), e.endPoint.toTuple()]) {
+          const k = pkey(pt); if (seen.has(k) || Math.abs(dt(pl.n, pt) - dt(pl.n, pl.p)) > 1e-4) continue; seen.add(k); moves.push({ p: pt, d });
+        }
+        if (moves.length) {
+          try { q = moveCorners(R, q, moves); }
+          catch (e) { throw new Error(/straight edges/.test(e.message) ? "the section at that node has no corners - a round profile is not supported yet" : e.message); }
+        }
+      }
+      out.push(q);
+    }
+    if (!out.length) throw new Error("nothing of the solid at that node");
+    return out.reduce((a, x) => (a ? a.fuse(x) : x), null);
+  }
   function buildWith(R, job) {
     let body = null; const warnings = [], extras = [], tools = {}, sketches = {};   // 3.176.0: sketches[feature id] = a ✏ surface sketch (its curves / fences - shown, and used by the steps after it)   // 3.148.0: tools[feature id] = {t (its material, the body's space), mode} - what a Pattern / Mirror repeats   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
     for (const op of job.ops || []) {
@@ -941,6 +970,7 @@
           if (Math.abs(R.measureVolume(out) - v0) <= Math.abs(v0) * 1e-9) throw new Error(fs.mode === "join" ? "the swept face added nothing" : "the swept face cut nothing");
           tools[op.id] = { t: fs.solid, mode: fs.mode }; body = out;
         }
+        else if (op.op === "spinemove") body = spineMove(R, body, op);                   // 3.226.0: 🧵 a spine node moved (ppspine.js)
         else if (op.op === "vmove") body = moveCorners(R, body, op.moves);              // 3.145.0
         else if (op.op === "edgecurve") body = edgeCurve(R, body, op);
         else if (op.op === "faceoffset") body = faceOffset(R, body, op);               // 3.215.0: ⬍ faces offset (the faces round them follow)                 // 3.214.0: ⌒ a solid's edge curved
@@ -1029,7 +1059,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, halfSpace, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves };
+  const Body3DOCC = { load, build, step, buildWith, halfSpace, spineMove, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

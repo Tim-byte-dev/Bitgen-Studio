@@ -270,7 +270,7 @@
     return null;
   }
   const fmt = (mm) => (G() ? G().fmtLen((+mm || 0) / MM) : (+mm / MM) + " m");
-  const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "◇", dimface: "↔", split: "⌿", facesweep: "⤳", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍", surfsketch: "✏", edgecurve: "⌒", faceoffset: "⬍" };   // 3.215.0: + ⬍   // 3.214.0: + ⌒   // 3.176.0: + ✏
+  const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "◇", dimface: "↔", split: "⌿", facesweep: "⤳", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍", surfsketch: "✏", edgecurve: "⌒", faceoffset: "⬍", spine: "🧵" };   // 3.215.0: + ⬍   // 3.214.0: + ⌒   // 3.176.0: + ✏
   const MODEW = { join: "Join", cut: "Cut", intersect: "Intersect", new: "New" };
   function labelOf(f0) {
     if (!f0) return "";
@@ -289,6 +289,7 @@
     if (f.type === "faceoffset") return ICON.faceoffset + " " + f.name + " - " + fmt(f.dist) + ((f.refs || []).length > 1 ? " (" + f.refs.length + " faces)" : "");   // 3.215.0
     if (f.type === "edgecurve") return ICON.edgecurve + " " + f.name + " - " + (f.how === "plane" ? "flat in " + (f.fname || "its face") : "free 3D");   // 3.214.0 (ppcurves.js)
     if (f.type === "vmove") return ICON.vmove + " " + f.name + " - " + (f.moves || []).length + " corner" + ((f.moves || []).length === 1 ? "" : "s");
+    if (f.type === "spine") return ICON.spine + " " + f.name + " - a node " + (root.PPSpine ? root.PPSpine.spineText(f) : (f.carry ? "carried" : "bent"));   // 3.226.0 (ppspine.js)
     if (f.type === "shell") return ICON.shell + " " + f.name + " - " + fmt(f.thick) + " (open " + f.face + ")";
     if (f.type === "pattern") return "⊞ " + f.name + " - " + (f.kind === "circ" ? f.count + " round" : f.count + (+f.count2 > 1 ? " × " + f.count2 : "") + " in a row");
     if (f.type === "mirror") return "⇋ " + f.name;
@@ -382,7 +383,7 @@
   const fresh = (json) => G().fromJson(JSON.parse(json));
   const pickedSolids = (st) => { const ids = []; (st.sel.f || []).forEach((id) => { const F = G().face(st.M, id); const so = F && F.grp ? solidByGroup(st.M, F.grp) : null; if (so && !ids.includes(so.id) && F.grp !== st.group) ids.push(so.id); }); return ids; };
   const nameFor = (M, base) => { let n = 1; while (solids(M).some((s) => s.name === base + " " + n)) n++; return base + " " + n; };
-  const NAMES = { faceoffset: "Offset face", edgecurve: "Curve edge", pushface: "Push/Pull", offsetface: "Offset", vmove: "Move corners", facesweep: "Sweep face", surfsketch: "Surface sketch" };   // 3.176.0: + ✏   // 3.170.0: + ⤳   // 3.165.0
+  const NAMES = { faceoffset: "Offset face", edgecurve: "Curve edge", pushface: "Push/Pull", offsetface: "Offset", vmove: "Move corners", facesweep: "Sweep face", surfsketch: "Surface sketch", spine: "Spine" };   // 3.226.0: + 🧵   // 3.176.0: + ✏   // 3.170.0: + ⤳   // 3.165.0
   const featName = (so, type) => { const n = (so ? so.body.features.filter((f) => f.type === type).length : 0) + 1; return (NAMES[type] || type[0].toUpperCase() + type.slice(1)) + " " + n; };
   const lenVal = (text) => { const v = G().parseVcb(String(text).replace(/\s+/g, "")); return v && v.vals.length ? String(r6(v.vals[0] * MM)) : null; };
 
@@ -726,7 +727,8 @@
       const eb = el("button", "ghost", "⏭ To the end"); eb.type = "button"; eb.onclick = () => now(so.id, (x) => { delete x.body.roll; }, "timeline roll", true); rb.appendChild(eb); b.appendChild(rb);
     }
     try { if (root.PPBrep) root.PPBrep.panel(b, so); } catch (e) { console.warn("Sketcher picks:", e); }   // 3.165.0: ◇ pick faces / edges / corners
-    try { if (root.PPWeld) root.PPWeld.panel(b, so); } catch (e) { console.warn("Sketcher weld:", e); }   // 3.222.0: 🔗 a welded boss picked - X / Y / ⟳, Unweld
+    try { if (root.PPWeld) root.PPWeld.panel(b, so); } catch (e) { console.warn("Sketcher weld:", e); }
+    try { if (root.PPSpine && root.PPSpine.panel) root.PPSpine.panel(b, so); } catch (e) { console.warn("Sketcher spine:", e); }   // 3.226.0: 🧵 👁 Spine - drag its nodes   // 3.222.0: 🔗 a welded boss picked - X / Y / ⟳, Unweld
     try { if (root.PPPath) root.PPPath.panel(b, so); } catch (e) { console.warn("Sketcher path:", e); }   // 3.167.0: ✎ Path / 👁 Isolate
     try { if (root.PPFlex) root.PPFlex.panel(b, so); } catch (e) { console.warn("Sketcher flex:", e); }   // 3.169.0: ⇔ Make flexible
     try { if (root.PPPrim) root.PPPrim.panel(b, so); } catch (e) { console.warn("Sketcher shapes:", e); }   // 3.180.0: ⬚ a shape's sizes

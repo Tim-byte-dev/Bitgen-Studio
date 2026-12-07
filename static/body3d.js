@@ -42,7 +42,7 @@
   const UNITS = { mm: 1, cm: 10, m: 1000, in: 25.4, px: 1, deg: Math.PI / 180, rad: 1 };
   const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs,
     min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
-  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "plane", "wrap", "hole", "dimface", "facesweep", "surfsketch", "edgecurve", "faceoffset"];   // 3.215.0: + ⬍ faces offset   // 3.214.0: + ⌒ a solid's edge curved   // 3.176.0: + ✏ a sketch laid on a curved surface   // 3.170.0: + ⤳ a picked face swept (straight or bent, scaled)   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
+  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "plane", "wrap", "hole", "dimface", "facesweep", "surfsketch", "edgecurve", "faceoffset", "spine"];   // 3.226.0: + 🧵 a spine node moved (ppspine.js)   // 3.215.0: + ⬍ faces offset   // 3.214.0: + ⌒ a solid's edge curved   // 3.176.0: + ✏ a sketch laid on a curved surface   // 3.170.0: + ⤳ a picked face swept (straight or bent, scaled)   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
   const MODES = ["new", "join", "cut", "intersect"];
   const EDGE_SETS = ["all", "top", "bottom", "vertical", "horizontal"];
   const bad = (m) => { const e = new Error(m); e.bad = true; return e; };
@@ -292,6 +292,14 @@
       if (o.how === "three") o.pts = [0, 1, 2].map((k) => v3n(Array.isArray(o.pts) ? o.pts[k] : null, [k === 1 ? 1 : 0, k === 2 ? 1 : 0, 0])); else delete o.pts;
     }
     if ((t === "edgeface" || t === "vertline") && Array.isArray(o.vec) && o.vec.length === 3) o.vec = o.vec.map((x) => +x || 0); else if (t === "edgeface" || t === "vertline") delete o.vec;
+    // 3.226.0: 🧵 SPINE - a node of the solid's spine (ext/pushpulldock/ppspine.js) moved: node = its key (a feature id + which), d = by how
+    //        much (mm, the body's space), carry = everything past it moves too (else it bends there), follow = a shared node's branch
+    //        moves with it; planes / acts = the cuts as worked out when it was made (plan() works them out again when PPSpine is there)
+    if (t === "spine") {
+      const pl = (x) => ({ p: v3n(x && x.p, [0, 0, 0]), n: v3n(x && x.n, [0, 0, 1]) });
+      Object.assign(o, { node: String(o.node || ""), d: v3n(o.d, [0, 0, 0]), carry: !!o.carry, follow: o.follow !== false, planes: (Array.isArray(o.planes) ? o.planes : []).map(pl),
+        acts: (Array.isArray(o.acts) ? o.acts : []).map((x) => (["keep", "hi", "lo", "move"].includes(x) ? x : "keep")) });
+    }
     if (t === "combine") Object.assign(o, { mode: ["join", "cut", "intersect"].includes(o.mode) ? o.mode : "join", tool: o.tool || { params: [], features: [] }, steps: Array.isArray(o.steps) ? o.steps : [] });
     return o;
   }
@@ -858,6 +866,11 @@
           if (f.type === "faceoffset") { const d = val(f.dist, values, "offset"); if (Math.abs(d) < 1e-6) throw bad("the offset is 0"); if (!f.refs.length) throw bad("no faces picked"); ops.push({ op: "faceoffset", id: f.id, refs: f.refs, dist: d }); }   // 3.215.0
           if (f.type === "edgecurve") ops.push({ op: "edgecurve", id: f.id, ref: f.ref, h: f.h, how: f.how, fn: f.fn });   // 3.214.0
           if (f.type === "vmove") { if (!f.moves.length) throw bad("no corners to move"); ops.push({ op: "vmove", id: f.id, moves: f.moves }); }
+          if (f.type === "spine") {                                     // 3.226.0: 🧵 the cuts from the spine of the steps before it (ppspine.js)
+            const SP = root.PPSpine, g = SP && SP.planStep ? SP.planStep(body, sketchOf, fi, f) : null, pl = g || { planes: f.planes, acts: f.acts, d: f.d };
+            if (!pl.planes || !pl.planes.length) throw bad("that node is not on the spine any more");
+            ops.push({ op: "spinemove", id: f.id, planes: pl.planes, acts: pl.acts, d: pl.d || f.d });
+          }
           if (f.type === "offsetface") { const ins = val(f.inset, values, "inset"); if (Math.abs(ins) < 1e-6) throw bad("the inset is 0"); ops.push({ op: "offsetface", id: f.id, ref: f.ref, inset: ins, depth: val(f.depth, values, "depth") }); }
           if (f.type === "facesweep") {                                   // 3.170.0: ⤳ a picked face swept (ppbrep's ◇ Pick)
             const d = val(f.dist, values, "distance"), a = val(f.angle, values, "angle"), sx = val(f.scaleX, values, "end width") / 100, sy = val(f.scaleY, values, "end height") / 100;
@@ -1054,6 +1067,7 @@
       if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "sweep3", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "wrap", "hole", "dimface"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
       if (e === "blender" && (job.ops || []).some((o) => (o.op === "split" && o.plane === "any") || o.op === "facesweep")) e = "occ";
       if (e === "blender" && (job.ops || []).some((o) => o.op === "surfsketch" || o.op === "edgecurve" || o.op === "faceoffset")) e = "occ";   // 3.176.0: ✏ a sketch on a surface - OpenCascade   // 3.169.0: a ⌿ cut of any slant - OpenCascade   // 3.170.0: + ⤳ face sweep
+      if (e === "blender" && (job.ops || []).some((o) => o.op === "spinemove")) e = "occ";   // 3.226.0: 🧵 a spine node moved - OpenCascade
       if (e === "blender") {
         return fetch("/api/body3d/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job) })
           .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "Blender: " + r.status); return j; }))

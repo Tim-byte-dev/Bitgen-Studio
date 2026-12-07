@@ -11606,6 +11606,33 @@ and neighbouring triangles are joined into **quads** wherever they make a good o
 The status says how many quads / triangles / vertices. The model in bitGen is not changed (its faces, ⧉ Plain, the solids' steps),
 and the usual .obj (+ .mtl) is still there (triangles, as before). .glb / .stl / .3mf can only hold triangles.
 
+### 🧵 The spine - drag a solid's nodes to bend it (3.226.0)
+
+Every 🧊 solid that starts with a ⬆ extrude has a **spine** - a path through its middle. Nothing new is stored: it is read from the
+solid's steps (its ⏱ timeline):
+
+- the first extrude = the first two **nodes** (the middle of its profile at the bottom and at the top);
+- each ⇧ push / pull of an **end** face adds a node past it (a minus push = that end goes back);
+- a ⇧ push / pull of a **side** face, or a 🔗 boss welded to a face, starts a **branch** - its root sits on the parent's middle line
+  (a **shared** node, ringed), then the face, then its top;
+- fillets, holes, shells … leave the spine alone. A solid that starts with a ↻ revolve, ➰ sweep or a round ⬚ shape has none.
+
+Pick the solid, then **👁 Spine** in its 🧊 panel: the main path in orange, branches lighter, a dot on each node (on top of the solid).
+
+**Drag a dot** (➤ press and drag it):
+
+- a **middle** node: the solid **bends** there - the pieces on both sides lean to meet it, the two ends stay put (a pipe bent at an
+  elbow). Hold **Shift** to **carry** instead: everything after the node moves with it;
+- an **end** node: its face moves (a slanted end);
+- a **shared** (ringed) node: the junction - the part of the parent the branch sits on - moves with its branch. **Right-click** it ▸
+  **Only this branch moves**: then the drag moves the branch alone (a 🔗 welded boss slides on its face; a pushed-out side leans), the
+  parent stays. ▸ **Both follow** puts it back.
+
+Letting go is **one** 🧵 Spine step in the timeline (↶ takes it back, 👁 suppresses it, ✕ removes it); Esc while dragging = nothing.
+The section's corners move while you drag (where the model has them) and the spine follows the pointer; the solid is rebuilt when you
+let go. Today the sections must have straight sides (a cylinder's round one: "not supported yet"); a node cannot pass its neighbour
+along the spine, and a piece that carries a branch does not bend (drag the branch's ringed node instead).
+
 ### ✂ Right-click a shape you drew - Loft to / Sweep to / Remove outside / Remove inside (3.206.0)
 
 In the 📏 Sketcher, **right-click a shape you drew on a solid's face** (a ▭ rectangle, ◯ circle or any outline drawn on it):

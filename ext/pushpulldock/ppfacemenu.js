@@ -338,6 +338,7 @@
     if (!onCanvas(ev)) return;
     if (t === "pointerup" && ev.button === 2) {
       const d = U.down; U.down = null;
+      if (root.PPSpine && root.PPSpine.wantsRight && root.PPSpine.wantsRight(ev)) return;   // 3.226.0: a 🧵 shared node - its own menu (ppspine.js)
       const S = SO(), st = ST();
       if (!isRightClick(d, { x: ev.clientX, y: ev.clientY, t: Date.now(), button: 2 }) || (S && S.sess && S.sess()) || (S && S.busy && S.busy()) || !st.V) return;
       const p = st.V.pick(ev, { group: st.group }); if (p) openMenu(p, [ev.clientX, ev.clientY]);

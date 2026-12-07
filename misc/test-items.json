@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.226.0": [
+      {
+        "id": "spine-show",
+        "text": "Sketcher: a ⬚ box, its top pushed up twice with ⇧ Push/Pull (a tall bar); pick it, 🧊 panel ▸ 👁 Spine - an orange line through its middle with a dot at each section (4 dots); the row says how many nodes",
+        "where": "📏 Sketcher ▸ 🧊 solid panel"
+      },
+      {
+        "id": "spine-bend",
+        "text": "Drag a middle dot sideways: the bar BENDS there like a pipe at an elbow (the two ends stay put) - ONE '🧵 Spine' step in the timeline, ↶ takes it back; Esc while dragging = nothing",
+        "where": "📏 Sketcher ▸ 👁 Spine"
+      },
+      {
+        "id": "spine-carry",
+        "text": "Hold Shift and drag a middle dot: everything after it moves with it (CARRY) - the far end goes too",
+        "where": "📏 Sketcher ▸ 👁 Spine"
+      },
+      {
+        "id": "spine-branch",
+        "text": "Draw a rectangle on the bar's side and ⬆ Extrude it (a 🔗 welded boss): 👁 Spine shows a branch with a ringed dot on the axis; drag the ringed dot - the boss and its part of the bar move together; right-click it ▸ Only this branch moves - now the drag slides only the boss on its face",
+        "where": "📏 Sketcher ▸ 👁 Spine"
+      }
+    ],
     "3.225.0": [
       {
         "id": "blend-pick-move",

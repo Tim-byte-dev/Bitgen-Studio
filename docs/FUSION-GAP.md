@@ -132,7 +132,11 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
 - L2. ✅ (3.217.0) Space after a ✥ move / ⟳ turn = its dimensions in a box beside it (X / Y / Z / Distance, or the Angle) - a value +
   Enter = done again with it (the step taken back first: one ↶ step); the Measurements box types into it; drawn geometry and a
   solid's picked part (its vmove step made again).
-- L3. ❌ every solid on a spine path (it changes how every solid is stored - ask Tim how branches / moving a node behave).
+- L3. 🟡 (3.226.0) 🧵 the spine (Tim's answers 7 Dec - claude/PROPOSAL-SPINE-L3.md): read from the timeline (the first ⬆ extrude, ⇧ pushes
+  of an end face = nodes; a side push / a 🔗 welded boss = a branch with a shared node); 👁 Spine in the 🧊 panel; drag a node = ONE 🧵 step
+  (bend there - the ends stay; Shift = carry everything after); a shared node: both follow (the junction moves with its branch) or
+  right-click ▸ Only this branch moves; body3docc spinemove (cut at the section planes, corners moved, fused). Straight (polygonal)
+  sections only; not yet: round sections (re-loft), revolve / sweep spines, click to add a node, typed x,y,z / Space after a drag.
 
 **Round I-A+++++ - Tim's 🖼 canvases** (asked on 5 Dec 2026; claude/PROPOSAL-CANVASES.md)
 - C1. ✅ (3.218.0) 🖼 Canvas: a picture on Top / Front / Right / the sketch plane (100 px = 1 m), 📏 Calibrate (two points + their
