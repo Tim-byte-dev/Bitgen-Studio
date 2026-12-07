@@ -11,7 +11,7 @@
  *   GROUPS    ▣ Group (G) what is picked; with a group picked ▣ explodes it; double-click a group to edit inside (Esc leaves)
  *   ➜ SEND    🖼 a picture to the image editor · 🎞 a 3D layer on the timeline (sent again: its layers update) · 🏠 the House
  *             builder · 🟠 Blender · 🎮 Unreal - all through the project's 3D models (pp_<name>.glb, POST /api/tlcanvas/model)
- *   ⤓ EXPORT  .glb into the project's 3D models; .glb / .obj / .stl to this computer
+ *   ⤓ EXPORT  .glb into the project's 3D models; .glb / .obj / .stl to this computer; 3.224.0: .obj with QUADS (welded - ppquads.js)
  *   ⤒ IMPORT  a project 3D model (.glb / .gltf / .obj / .fbx) as a group (its triangles; flat neighbours drawn without the
  *             line between them)
  *   THE KEYS  over the docker: the tools' letters (pptools.js), Delete, Ctrl+A, G, Shift+Z, Esc; a number typed goes into
@@ -137,6 +137,12 @@
   /* ---------------- the model out: .glb / .obj / .stl, the project's 3D models, the other dockers */
   function meshes() { return O().meshes(S.M, (F) => S.V.tri(F)).concat(S.A ? S.A.exportMeshes() : []); }
   const lightsOut = () => (S.A ? S.A.exportLights() : []);
+  /** 3.224.0 (Tim: "quads on export - yes"): the model welded + its triangles joined into quads (ppquads.js) -> {obj, mtl, r} */
+  function quadsOut(stem) {
+    const Q = root.PPQuads; if (!Q) throw new Error("the quads export (ppquads.js) did not load");
+    const r = Q.quadify(Q.collect(S.M, (F) => S.V.tri(F), S.A ? S.A.exportMeshes() : []));
+    return Object.assign(Q.objQuads(r, stem), { r });
+  }
   function need() { if (!S.M || (!S.M.f.length && !(S.M.arch && root.PPArch && root.PPArch.has(S.M.arch)))) throw new Error("the model is empty - draw a rectangle (R) and Push/Pull (P) it, or a room (U)"); }
   function toProject(ext, o) {
     need();
@@ -144,6 +150,7 @@
     let body = null, name = stem + "." + (ext || "glb");
     if (!ext || ext === "glb") return glbOut(list, o && o.lights).then((bytes) => post(name, new Blob([bytes], { type: "model/gltf-binary" })));   // 3.6.0: 📽 the projected pictures inside
     else if (ext === "obj") { const o = O().obj(list, stem); return post(stem + ".mtl", new Blob([o.mtl])).then(() => post(name, new Blob([o.obj]))); }
+    else if (ext === "objq") { const q = quadsOut(stem + "_quads"); return post(stem + "_quads.mtl", new Blob([q.mtl])).then(() => post(stem + "_quads.obj", new Blob([q.obj]))).then((n) => (q.r.quads + " quads, " + q.r.tris + " triangles: " + n)); }   // 3.224.0
     return post(name, body);
     function post(n, b) { return fetch("/api/tlcanvas/model?name=" + encodeURIComponent(n), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: b }).then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || r.status); return j.name || n; })); }
   }
@@ -215,9 +222,11 @@
       { label: ".glb (the timeline, Blender, Unreal)", run: () => guard("Export", () => toProject("glb").then((n) => msg("⤓ " + n + " in the project's 3D models"))) },
       { label: ".glb with the lights (glTF lights - Blender, Unreal, other 3D apps)", run: () => guard("Export", () => toProject("glb", { lights: true }).then((n) => msg("⤓ " + n + " (with " + lightsOut().length + " lights) in the project's 3D models"))) },
       { label: ".obj + .mtl", run: () => guard("Export", () => toProject("obj").then((n) => msg("⤓ " + n + " in the project's 3D models"))) },
+      { label: ".obj with quads (welded - for subdividing in Blender / Unreal)", run: () => guard("Export", () => toProject("objq").then((n) => msg("⤓ " + n + " in the project's 3D models"))) },   // 3.224.0
       { head: "To this computer" },
       { label: ".glb (with the lights)", run: () => guard("Export", () => { need(); return glbOut(meshes(), true).then((b) => download("pp_" + nameNow() + ".glb", b, "model/gltf-binary")); }) },
       { label: ".obj (+ .mtl)", run: () => guard("Export", () => { need(); const o = O().obj(meshes(), "pp_" + nameNow()); download("pp_" + nameNow() + ".obj", o.obj, "text/plain"); download("pp_" + nameNow().replace(/[^\w-]+/g, "_") + ".mtl", o.mtl, "text/plain"); }) },
+      { label: ".obj with quads (+ .mtl - welded, for subdividing)", run: () => guard("Export", () => { need(); const stem = "pp_" + nameNow().replace(/[^\w-]+/g, "_") + "_quads", q = quadsOut(stem); download(stem + ".obj", q.obj, "text/plain"); download(stem + ".mtl", q.mtl, "text/plain"); msg("⤓ " + stem + ".obj - " + q.r.quads + " quads, " + q.r.tris + " triangles, " + q.r.V.length + " vertices (welded)"); test("pp_quads", q.r.quads + "/" + q.r.tris); }) },   // 3.224.0
       { label: ".stl (millimetres - 3D printing)", run: () => guard("Export", () => { need(); download("pp_" + nameNow() + ".stl", O().stl(meshes(), nameNow()), "model/stl"); }) },
       { label: ".3mf (millimetres, colours - 3D printing)", run: () => guard("Export", () => { need(); download("pp_" + nameNow() + ".3mf", O().threemf(meshes(), nameNow()), "model/3mf"); }) },   // 3.204.0
       { label: ".svg drawing (4 views, dimensioned - A3)", run: () => guard("Export", () => { need(); if (!root.PPDrawing) throw new Error("the drawing (ppdrawing.js) did not load"); root.PPDrawing.saveWorld(meshes(), nameNow()); }) },   // 3.207.0

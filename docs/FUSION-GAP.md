@@ -160,6 +160,8 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
   typed X / Y / ⟳ in the panel's 🔗 row; 🔗 in the panel / timeline, 🔗 Unweld = the old free move. Stability / UX: the drag
   follows the face's plane (no snap to a far endpoint), a stop at the edge leaves no sliver. Next (ask): snaps / dimensions to the
   face's edges while sliding; weld for a ↻ revolve / ⊙ hole; "quads on export" (agreed) next.
+- ✅ (3.224.0) "quads on export" (Tim's "minimal amount of rectangles" + "quads on export - yes"): ⤓ .obj with quads - welded,
+  triangles paired into convex quads (the same drawn face; a solid's < 12°); ppquads.js; the B-rep / ⧉ Plain untouched.
 
 **Round I-B - the Design core**
 4. ❌ **Threads** (cosmetic - a texture and a note - or modelled, metric / inch tables) and **draft** (faces tilted from a

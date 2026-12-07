@@ -54,6 +54,7 @@
     "ppdims.js",
     "ppcanvas.js",
     "ppweld.js",
+    "ppquads.js",
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",

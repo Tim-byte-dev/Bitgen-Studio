@@ -11592,6 +11592,20 @@ The 🔍 Inspect box (a solid's panel) now ends with a **🖨 Print** check for 
 prefer: in millimetres, as ONE closed body (the corners joined, so the slicer needs no repair) and with each face's colour
 (for multi-colour printers). Hidden things are left out, as with .stl.
 
+### ⤓ .obj with quads - welded, for subdividing (3.224.0)
+
+⤓ Export ▾ ▸ **.obj with quads** (into the project's 3D models, or to this computer: `<model>_quads.obj` + `.mtl`) - for Blender,
+Unreal or any app that subdivides / remeshes / unwraps: the model's corners are **welded** (each one once - one connected surface)
+and neighbouring triangles are joined into **quads** wherever they make a good one (corners nearest square, convex):
+
+- a drawn rectangle = 1 quad; a 🧊 box = 6; a face with a hole (a boss / pocket on a top) = a ring of quads round it; a cylinder's
+  side = a ring of quads (its round caps stay triangle fans);
+- two triangles join only when they come from the same drawn face, or from a 🧊 solid's surface bent less than 12° - a real edge
+  of the solid is never folded; two colours never join; what cannot pair stays a triangle.
+
+The status says how many quads / triangles / vertices. The model in bitGen is not changed (its faces, ⧉ Plain, the solids' steps),
+and the usual .obj (+ .mtl) is still there (triangles, as before). .glb / .stl / .3mf can only hold triangles.
+
 ### ✂ Right-click a shape you drew - Loft to / Sweep to / Remove outside / Remove inside (3.206.0)
 
 In the 📏 Sketcher, **right-click a shape you drew on a solid's face** (a ▭ rectangle, ◯ circle or any outline drawn on it):

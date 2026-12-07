@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.224.0": [
+      {
+        "id": "obj-quads",
+        "text": "Sketcher: a ⬚ box with a smaller box joined on its top (or a shape drawn on its top and extruded), ⤓ Export ▾ ▸ To this computer ▸ .obj with quads - two files download; open the .obj in Blender: all quads (the top round the boss = 4), one connected mesh (Subdivision Surface works without splitting)",
+        "where": "📏 Sketcher ▸ ⤓ Export"
+      },
+      {
+        "id": "obj-quads-curved",
+        "text": "A ⌭ cylinder exported the same way: its side is a ring of quads in Blender (the round caps are triangles); the usual .obj (+ .mtl) still gives triangles as before",
+        "where": "📏 Sketcher ▸ ⤓ Export"
+      }
+    ],
     "3.223.0": [
       {
         "id": "bool-subtract",
