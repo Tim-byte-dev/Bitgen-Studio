@@ -139,6 +139,7 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
   sections only; not yet: round sections (re-loft), revolve / sweep spines, click to add a node, typed x,y,z / Space after a drag.
   (3.227.0) round / irregular sections bend (re-lofted), double-click the line = a node, branches on a bent piece bend along.
   (3.228.0) every solid has a spine: a loft's sections (drag = offs), a sweep's path nodes, a revolve's arc (its far end = the angle).
+  (3.229.0) a full turn's ring drag = the whole solid moved; end pushes extend loft / sweep / revolve spines; typed x,y,z after a drag.
 
 **Round I-A+++++ - Tim's 🖼 canvases** (asked on 5 Dec 2026; claude/PROPOSAL-CANVASES.md)
 - C1. ✅ (3.218.0) 🖼 Canvas: a picture on Top / Front / Right / the sketch plane (100 px = 1 m), 📏 Calibrate (two points + their

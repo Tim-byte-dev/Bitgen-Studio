@@ -11653,6 +11653,15 @@ CHANGES that step:
 
 Each drag is one step (↶ takes it back). Adding nodes by double-click is for extrude spines only.
 
+3.229.0 (Tim: "move the whole solid, add a node, yes add in the typing x y z"):
+
+- a **full turn** (a ⬚ sphere, a torus, a 360° revolve): drag any dot of its ring and the **whole solid moves**;
+- a loft / sweep / revolve's spine **goes on** after it: ⇧ push its end face and a new node is added there (dragged, it bends like an
+  extrude's);
+- **typed x, y, z**: right after a node drag, type `x, y, z` in the Measurements box + Enter (e.g. `0, 10mm, 0` - the model's axes)
+  and the node moves exactly that instead; a single number (`5mm`) = that far the way you dragged. The drag's step is replaced -
+  still one ↶ step.
+
 ### ✂ Right-click a shape you drew - Loft to / Sweep to / Remove outside / Remove inside (3.206.0)
 
 In the 📏 Sketcher, **right-click a shape you drew on a solid's face** (a ▭ rectangle, ◯ circle or any outline drawn on it):

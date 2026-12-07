@@ -90,7 +90,7 @@
     for (let fi = 0; fi < end; fi++) {
       const f = B3().normFeature(feats[fi]); if (!f || f.off) continue;
       if (first) {
-        if (f.type === "loft" || f.type === "sweep" || f.type === "revolve") { const r = other(out, f, sk, vals); if (r) { out.ok = true; return out; } return out; }   // 3.228.0: everything has a spine
+        if (f.type === "loft" || f.type === "sweep" || f.type === "revolve") { if (!other(out, f, sk, vals)) return out; first = false; continue; }   // 3.228.0: everything has a spine; 3.229.0: the steps after it go on (an end push adds a node)
         if (f.type !== "extrude") { out.why = "no spine for a solid that starts with a " + f.type; return out; }
         const prs = profilesFor(sk, f), c = centroidOf(prs), zr = zRun(f, vals);
         if (!c || !zr || Math.abs(zr[1] - zr[0]) < 1e-9) { out.why = "its first extrude has no profile to follow"; return out; }
@@ -130,9 +130,14 @@
       const turn = (deg) => { const a = (deg * Math.PI) / 180, v = sub([c[0], c[1], z], o), cs = Math.cos(a), sn = Math.sin(a), k = dl, dd = dot(v, k), x = cross(k, v); return [0, 1, 2].map((m) => o[m] + v[m] * cs + x[m] * sn + k[m] * dd * (1 - cs)); };
       const full = Math.abs(A) >= 360 - 1e-6, n = full ? 8 : Math.max(2, Math.ceil(Math.abs(A) / 45) + 1);
       for (let i = 0; i < n; i++) mk(i, turn((A * i) / (full ? n : n - 1)), !full && i === n - 1 ? "angle" : "fixed", { axis: { o, d: dl }, c0: [c[0], c[1], z], A });
+      if (full) { sp.paths.push(keys.concat([keys[0]])); keys.slice().forEach((k) => { N[k].edit.how = "ring"; }); sp.kind = f.type; return true; }
       if (full) keys.push(keys[0]);
     }
     if (keys.length < 2) { sp.why = sp.why || "nothing to follow"; return false; }
+    if (keys[0] !== keys[keys.length - 1]) {                              // 3.229.0: the ends' normals = the way the spine runs there
+      const tan = (a, b) => unit(sub(N[b].p, N[a].p)); N[keys[0]].n = tan(keys[0], keys[1]); N[keys[keys.length - 1]].n = tan(keys[keys.length - 2], keys[keys.length - 1]);
+      if (f.type === "sweep") { const P = sk[f.path].shapePath3.nodes, L = P.length - 1; if (P[0].o) N[keys[0]].n = unit(sub(P[0].o, P[0].p)); if (P[L].i) N[keys[keys.length - 1]].n = unit(sub(P[L].p, P[L].i)); }
+    }   // 3.229.0: a closed ring (a full turn) - a drag moves the whole solid
     sp.paths.push(keys); sp.kind = f.type; return true;
   }
   /** 3.228.0: what a drag of an EDITED node changes -> {fid, patch | sk: {kp, nodes}, words} | {why} */
@@ -152,6 +157,7 @@
       if (Math.abs(a) < 0.5) return { why: "that would turn it to nothing" };
       return { fid: f.id, patch: { angle: String(r6(a)) }, words: f.name + " turned to " + Math.round(a) + "°" };
     }
+    if (e.how === "ring") return { fid: f.id, move: d.map(r6), words: "the whole solid moved" };   // 3.229.0 (Tim: "move the whole solid")
     return { why: "drag the far end of the turn (the other nodes follow it)" };
   }
   /** the path a node is on (a shared node: its parent's) -> {k (path index), i (index in it)} | null */
@@ -430,7 +436,7 @@
     st.M.f.forEach((F) => { if (F.grp === hit.so.gid) F.loops.forEach((l) => l.forEach((i) => { if (!orig.has(i)) orig.set(i, st.M.v[i].slice()); })); });
     U.drag = { so: hit.so, sp: hit.sp, key: hit.key, w: hit.w, n, q0, d: [0, 0, 0], carry: !!ev.shiftKey, follow: !offKeys(hit.so).includes(hit.key), orig, M: st.M, view: hit.sp };
     const nd = hit.sp.nodes[hit.key];
-    if (nd.edit) { say("🧵 " + ({ loft: "this section of the loft moves", path: "this node of the sweep's path moves", angle: "the turn's far end - its angle follows", fixed: "drag the far end of the turn instead" }[nd.edit.how] || "drag") + " (Esc = cancel)"); return; }
+    if (nd.edit) { say("🧵 " + ({ ring: "the whole solid moves (a full turn)", loft: "this section of the loft moves", path: "this node of the sweep's path moves", angle: "the turn's far end - its angle follows", fixed: "drag the far end of the turn instead" }[nd.edit.how] || "drag") + " (Esc = cancel)"); return; }
     say("🧵 " + (nd.shared ? "a shared node - " + (U.drag.follow ? "the junction moves with its branch" : "only the branch moves") : nd.kind === "base" ? "the branch's base - it slides on its face" : "drag: the solid bends here") + " (Shift = carry everything after it, Esc = cancel)");
   }
   function moveTo(ev) {
@@ -450,12 +456,28 @@
   }
   /** ONE 🧵 step (or a 🔗 boss's slide) for node key moved by d (mm) -> Promise<boolean> */
   function commit(sid, key, d, carry, follow) {
+    return commit0(sid, key, d, carry, follow).then((ok) => { const st = ST(); U.last = ok ? { sid, key, d: d.slice(), carry, follow, n: st.undo.length, t: Date.now() } : null; return ok; });
+  }
+  /** 3.229.0 (Tim: "yes add in the typing x y z"): the Measurements box right after a node drag - "x, y, z" = that move exactly (the
+      model's axes; a plain number = that far the way it was dragged); the drag's step is taken back first (ONE step stays) */
+  function retype(text) {
+    const L = U.last, st = ST(), G = root.PPGeo; if (!L || !st || st.undo.length !== L.n || !G) return null;
+    const v = G.parseVcb(text); if (!v || !v.vals.length) return null;
+    const so = SO().solidOf(st.M, L.sid); if (!so) return null;
+    let d;
+    if (v.vals.length >= 3) d = locVec(so, v.vals.slice(0, 3));
+    else { const l = Math.hypot(...L.d) || 1, w = locVec(so, [v.vals[0], 0, 0]), k = Math.hypot(...w); d = L.d.map((x) => (x / l) * k); }
+    P().undo();
+    return commit(L.sid, L.key, d.map(r6), L.carry, L.follow);
+  }
+  function commit0(sid, key, d, carry, follow) {
     const S = SO(), st = ST(), so = S.solidOf(st.M, sid); if (!so) return Promise.resolve(false);
     const sp = spineFor(so), pl = planFor(sp, key, { carry, follow, d });
     if (pl.why) { say("🧵 not moved - " + pl.why); overlay(); return Promise.resolve(false); }
     if (pl.edit) {                                                        // 3.228.0: a loft section / a sweep's path node / a turn's angle
       const e = editFor(so, sp, key, d); if (e.why) { say("🧵 not moved - " + e.why); overlay(); return Promise.resolve(false); }
-      const run = e.patch ? S.featSet(sid, e.fid, e.patch, "spine edit") : S.now(sid, (x) => { const ps = x.sk[e.sk.kp]; if (!ps || !ps.shapePath3) return false; ps.shapePath3 = Object.assign({}, ps.shapePath3, { nodes: e.sk.nodes }); }, "spine edit", true, { own: [e.fid] });
+      const run = e.move ? S.now(sid, (x, M) => { const t = sub(S.toWorld(x.fr, e.move), S.toWorld(x.fr, [0, 0, 0])), ids = new Set(); M.f.forEach((F) => { if (F.grp === x.gid) F.loops.forEach((l) => l.forEach((i) => ids.add(i))); }); ids.forEach((i) => { M.v[i] = add(M.v[i], t); }); x.fr = Object.assign({}, x.fr, { o: add(x.fr.o, t) }); }, "spine move solid", false)
+        : e.patch ? S.featSet(sid, e.fid, e.patch, "spine edit") : S.now(sid, (x) => { const ps = x.sk[e.sk.kp]; if (!ps || !ps.shapePath3) return false; ps.shapePath3 = Object.assign({}, ps.shapePath3, { nodes: e.sk.nodes }); }, "spine edit", true, { own: [e.fid] });
       return run.then((ok) => { say(ok ? "🧵 " + e.words + " (Ctrl+Z: back)" : "🧵 not moved - " + ((S.state && S.state.err) || "it did not build")); overlay(); return ok; });
     }
     if (pl.weld) {                                                        // 🔗 a welded boss alone: its slide in its face
@@ -541,8 +563,13 @@
     }, true);
     ["click", "dblclick"].forEach((t) => root.addEventListener(t, (ev) => { if (U.swallow && Date.now() < U.swallow && onCanvas(ev)) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true));
     root.addEventListener("contextmenu", (ev) => { if (U.menu && onCanvas(ev)) ev.preventDefault(); }, true);
+    root.addEventListener("keydown", (ev) => {                          // 3.229.0: typed x, y, z after a node drag
+      if (ev.key !== "Enter" || !ev.target || ev.target.id !== "ppVcb" || !U.last) return;
+      const r = retype(ev.target.value); if (!r) return;
+      ev.preventDefault(); ev.stopImmediatePropagation(); ev.target.value = "";
+    }, true);
     root.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && (U.drag || U.menu)) { ev.preventDefault(); ev.stopImmediatePropagation(); closeMenu(); cancel(); } }, true);
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", install); else root.setTimeout(install, 0);
-  root.PPSpine = Object.assign({}, pure, { state: U, overlay, panel, toggle, nodeAt, segAt, addAt, commit, setFollow, wantsRight, cancel });
+  root.PPSpine = Object.assign({}, pure, { state: U, overlay, panel, toggle, nodeAt, segAt, addAt, commit, retype, setFollow, wantsRight, cancel });
 })(typeof window !== "undefined" ? window : globalThis);

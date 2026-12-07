@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.229.0": [
+      {
+        "id": "spine-type",
+        "text": "Sketcher: drag a spine node, then type 0, 10mm, 0 in the Measurements box + Enter - the node moves exactly 10 mm in y instead (still one ↶ step); a plain number (e.g. 5mm) = that far the way you dragged",
+        "where": "📏 Sketcher ▸ 👁 Spine"
+      },
+      {
+        "id": "spine-ring",
+        "text": "A ⬚ sphere or torus: 👁 Spine shows a ring - drag any of its dots and the whole solid moves",
+        "where": "📏 Sketcher ▸ 👁 Spine"
+      },
+      {
+        "id": "spine-loftpush",
+        "text": "A ⧖ loft, then ⇧ push its top face up: 👁 Spine gets a new dot at the top - drag it and that pushed part leans",
+        "where": "📏 Sketcher ▸ 👁 Spine"
+      }
+    ],
     "3.228.0": [
       {
         "id": "spine-loft",
