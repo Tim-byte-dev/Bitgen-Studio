@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.234.0": [
+      {
+        "id": "blend-outline",
+        "text": "Image editor: blend two shapes that have outlines, pick the blend and press ⊘ on the Blend bar (or right-click the ⊠ swatch in the palette) - the outlines go from the ends and every step",
+        "where": "🖼 Image editor ▸ Blend tool's bar / palette"
+      }
+    ],
     "3.233.0": [
       {
         "id": "blendpath-dir",

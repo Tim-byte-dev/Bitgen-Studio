@@ -98,8 +98,11 @@
     /** the picked vector layers (Ctrl-click in Layers) or the active one */
     function targets() {
       const picks = E.picked ? E.picked().filter(isVector) : [];
-      if (picks.length) return picks;
-      const L = E.layer(); return isVector(L) ? [L] : [];
+      const L = E.layer(), Ls = picks.length ? picks : isVector(L) ? [L] : [];
+      // 3.234.0 (Tim: "can i remove the outlines after a blend?"): a blend's colour / outline are its two ends' (pcblend.js)
+      if (!E.blend || !E.blend.ends) return Ls;
+      const out = []; for (const x of Ls) for (const y of x.vblend ? E.blend.ends(x) : [x]) if (!out.includes(y)) out.push(y);
+      return out;
     }
     function colourVector(Ls, c, outline) {
       const before = E.snapStruct();

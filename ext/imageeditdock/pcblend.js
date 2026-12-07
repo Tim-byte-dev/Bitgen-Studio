@@ -47,6 +47,10 @@
  *   Blend tool (pcblendpath.js: drag a node / a handle, double-click the line = a node, right-click = add / to curve / to line /
  *   smooth / cusp / delete) - a straight blend's control line becomes a path of its own the first time (glued: its two ends
  *   stay on the start and end shapes' middles, vblend.glue).
+ * 3.234.0 (Tim: "can i remove the outlines after a blend?"): a blend's outline / fill are its two ENDS' - the steps follow them.
+ *   With a blend picked: the bar's ⊘ Outline (off / on for both ends and so every step), the palette (right-click ⊠ = no
+ *   outline, right-click a colour = the outline colour, a click = the fill) and ⚙ Properties' Fill / Stroke rows act on both
+ *   ends, one undo step (E.blend.ends / styleEnds - pcpalette.js, pcui.js).
  * Pure (Node: scripts/test-ie39700.js): resample, align, lerpPoly, lerpHex, accelT, polyOf, edt, contourPixels;
  *   (scripts/test-ie310900.js) pointAt, along; (scripts/test-ie322500.js) stepsBox, linkedIds, contourPixels' dx / dy;
  *   (scripts/test-ie323100.js) lerpColor, arcAt, accelFor, countOf, ctrlLine, nearestT, stepAt, inPoly, steps' options, align's map.
@@ -306,7 +310,7 @@
       const v = L.vblend, A = byId(v.a), B = byId(v.b); if (!A || !B) return false;
       if (force) v.key = "";                                           // 3.225.0: its ends were moved / turned in place
       const Pa = v.path ? byId(v.path) : null;   // 3.109.0: the path it runs along (gone = straight again)
-      const keyOf = () => (A.ver || 0) + ":" + (B.ver || 0) + ":" + (Pa ? Pa.ver || 0 : "-") + ":" + JSON.stringify([A.shape && [A.shape.x, A.shape.y, A.shape.w, A.shape.h], B.shape && [B.shape.x, B.shape.y, B.shape.w, B.shape.h], Pa && Pa.shape && [Pa.shape.x, Pa.shape.y, Pa.shape.w, Pa.shape.h], A.opacity, B.opacity]), key = keyOf();
+      const keyOf = () => (A.ver || 0) + ":" + (B.ver || 0) + ":" + (Pa ? Pa.ver || 0 : "-") + ":" + JSON.stringify([A.shape && [A.shape.x, A.shape.y, A.shape.w, A.shape.h], B.shape && [B.shape.x, B.shape.y, B.shape.w, B.shape.h], Pa && Pa.shape && [Pa.shape.x, Pa.shape.y, Pa.shape.w, Pa.shape.h], A.opacity, B.opacity, [A, B].map((X) => X.shape && [X.shape.fill, X.shape.fillOn, X.shape.stroke, X.shape.strokeOn, X.shape.strokeW])]), key = keyOf();   // 3.234.0: + the ends' colours / outline
       if (v.key === key && v.A && v.B) return false;
       v.A = polyOf(A.shape); v.B = polyOf(B.shape);
       if (v.glue && Pa && v.A && v.B && E.blendPath && E.blendPath.glue) E.blendPath.glue(Pa, centroid(v.A.pts), centroid(v.B.pts));   // 3.233.0: its ends on the shapes' middles
@@ -340,6 +344,16 @@
       return nx ? { first: L, second: nx, mid: X } : pv ? { first: pv, second: L, mid: Y } : null;
     };
     const esc = (t) => String(t).replace(/[<>&"]/g, "");
+    /** 3.234.0: a blend's two ends (its look is theirs - the steps follow them) */
+    const ends = (L) => (L && L.vblend ? [byId(L.vblend.a), byId(L.vblend.b)].filter((x) => x && x.type === "shape" && x.shape) : []);
+    const endsOutlined = (L) => ends(L).some((x) => x.shape.strokeOn && +x.shape.strokeW > 0);
+    /** f(shape) on both ends' shapes - ONE undo step; the steps are drawn again from them */
+    function styleEnds(L, label, f) {
+      const E2 = ends(L); if (!E2.length) return false;
+      E.structOp(label, () => { for (const X of E2) { f(X.shape); D.rasterize(X); X.ver = (X.ver || 0) + 1; } refresh(L, true); });
+      E.renderOptions(); E.renderLayersPanel(); E.drawOverlay();
+      return true;
+    }
     T.blend = {
       id: "blend", name: "Blend", cursor: "crosshair",
       options() {
@@ -362,6 +376,7 @@
           + (v.map ? `<button type="button" class="ghost" id="blMapX" title="Forget the mapped points">✕ Map</button>` : "")
           + `<button type="button" class="ghost${on(mode === "split")}" id="blSplit" title="Split - click a step: it becomes a shape of its own and the blend runs through it (double-click a step away from the dashed line does the same - on the line it adds a path node)"${v.path ? " disabled" : ""}>✂ Split</button>`
           + (fuseOf(L) ? `<button type="button" class="ghost" id="blFuse" title="Fuse - join the split blend again (the split shape goes)">⨝ Fuse</button>` : "")
+          + (() => { const on = endsOutlined(L); return `<span class="sep"></span><button type="button" class="ghost${on ? " on" : ""}" id="blStroke" title="${on ? "Outline on - click: no outline on both ends and every step" : "No outline - click: an outline on both ends and every step"}">${on ? "▭ Outline" : "⊘ No outline"}</button>`; })()
           + `<span class="sep"></span>` + (others.length ? `<select id="blCopy" title="Copy the steps, direction, colours and acceleration from another blend" style="max-width:120px"><option value="">⧉ Copy from…</option>${others.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select>` : "")
           + `<button type="button" class="ghost" id="blSep" title="Each step a vector shape layer of its own (the blend goes)">⤓ Separate</button><button type="button" class="ghost" id="blOff" title="Clear the blend (the two ends stay)">✕ Clear</button>`;
       },
@@ -385,6 +400,7 @@
         q("blSz").onclick = () => set("blend sizes", { sizes: L.vblend.sizes === false ? undefined : false });
         q("blOff").onclick = () => { const own = L.vblend.ownPath ? byId(L.vblend.path) : null; E.structOp("clear blend", () => { S.layers.splice(S.layers.indexOf(L), 1); if (own) S.layers.splice(S.layers.indexOf(own), 1); }); mode = ""; E.renderOptions(); E.renderLayersPanel(); };
         q("blSep").onclick = () => separate(L);
+        q("blStroke").onclick = () => { const on = endsOutlined(L); styleEnds(L, on ? "blend: no outline" : "blend: outline", (sh) => { sh.strokeOn = !on; if (!on && !(+sh.strokeW > 0)) sh.strokeW = 2; }); say(on ? "blend: no outline - on both ends and every step (▭ Outline puts it back)" : "blend: an outline on both ends and every step"); };
         q("blPath").onchange = () => setPath(L, q("blPath").value);
         if (q("blRot")) q("blRot").onclick = () => { E.setLayer(L, "blend rotate", (x) => { x.vblend = Object.assign({}, x.vblend, { rot: !x.vblend.rot }); D.rasterize(x); }); E.renderOptions(); };
         if (q("blEnds")) q("blEnds").onclick = () => endsOnPath(L);
@@ -711,7 +727,7 @@
       if (S.tool === "blend") blendOverlay(g, px, cursor);
       if (S.tool === "contour" && cd && cd.moved && !cd.centre) { g.save(); g.strokeStyle = "#2680eb"; g.lineWidth = px; g.setLineDash([4 * px, 3 * px]); g.beginPath(); g.moveTo(cd.x0, cd.y0); g.lineTo(cd.x1, cd.y1); g.stroke(); g.restore(); }
     });
-    E.blend = { create, separate, refresh, steps, boxOf, centreOf, split, fuse, copied, ctlsOf, blendOf, byId, centroid, ctrlLine, polyOf, state: () => ({ drag: bd ? { over: bd.B ? bd.B.id : null, prev: bd.prev ? bd.prev.length : 0, free: bd.free ? bd.free.length : 0 } : null, ctl: ctl ? { end: ctl.end, acc: ctl.acc, moved: ctl.moved } : null, mode, mapA }), mode: (m) => { if (m !== undefined) { mode = m || ""; mapA = null; } return mode; } };
+    E.blend = { create, separate, refresh, steps, boxOf, centreOf, split, fuse, copied, ctlsOf, blendOf, byId, centroid, ctrlLine, polyOf, ends, styleEnds, state: () => ({ drag: bd ? { over: bd.B ? bd.B.id : null, prev: bd.prev ? bd.prev.length : 0, free: bd.free ? bd.free.length : 0 } : null, ctl: ctl ? { end: ctl.end, acc: ctl.acc, moved: ctl.moved } : null, mode, mapA }), mode: (m) => { if (m !== undefined) { mode = m || ""; mapA = null; } return mode; } };
     if (root.PCBlendPath && root.PCBlendPath.install) root.PCBlendPath.install(E);   // 3.233.0: the path's nodes on the canvas (pcblendpath.js)
   }
 

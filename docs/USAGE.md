@@ -13329,6 +13329,10 @@ Both are in the Gradient group of the tool column (**G**, Shift+G steps through 
     - **Right-click the line**: **+ Add node**, **⌒ To curve** (that part gets handles - drag them), **╱ To line**,
       **⌒ All to curves**. **Right-click a node**: **◠ Smooth node**, **◣ Cusp node**, **✕ Delete node**.
     - A path you picked on the bar (a visible line or curve layer) is edited the same way - it is that layer's outline.
+  - (3.234.0) **Outlines and colours:** a blend's look comes from its two end shapes, so the steps follow them. With a blend
+    picked, the Blend bar's **▭ Outline / ⊘ No outline** switches the outline off (or on) for both ends and every step;
+    the palette works on both ends too (right-click **⊠** = no outline, right-click a colour = the outline colour, a click
+    = the fill), and so do ⚙ Properties' **Fill** / **Stroke** rows (they show the start shape's). Each is one undo step.
 - **Contour tool**: press in a shape, a text or a picture layer and drag.
   - Let go **outside** it = rings round the outside; let go **inside** it = rings inside the edge. How far you drag
     sets the space between the rings.

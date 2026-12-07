@@ -837,7 +837,7 @@
           <div class="kxrow"><button class="ghost" id="ppTShape" title="Warp, round a circle, along a path, 3D">⌒ Shape / 3D…</button><button class="ghost" id="ppTStyle" title="Bevel, overlays, Gold / Chrome / Neon…">fx Layer Style…</button></div>
           ${root.H3TextFx ? `<div class="kxrow" id="ppTFxRow"><span title="Text effect presets - from PSD text effects (＋ imports your own), live as you type">Preset</span></div>` : ""}`;
       } else if (A.type === "shape") {
-        const s = A.shape;
+        const bE = A.vblend && E.blend && E.blend.ends ? E.blend.ends(A)[0] : null, s = bE ? Object.assign({}, A.shape, { fill: bE.shape.fill, fillOn: bE.shape.fillOn, stroke: bE.shape.stroke, strokeOn: bE.shape.strokeOn, strokeW: bE.shape.strokeW }) : A.shape;   // 3.234.0: a blend shows its start shape's fill / stroke
         h += `<div class="kxrow"><span>X</span><input type="number" id="ppSX" value="${Math.round(s.x)}"><span>Y</span><input type="number" id="ppSY" value="${Math.round(s.y)}"><span>W</span><input type="number" id="ppSW" value="${Math.round(s.w)}"><span>H</span><input type="number" id="ppSH" value="${Math.round(s.h)}"></div>
           <div class="kxrow"><label><input type="checkbox" id="ppSFOn" ${s.fillOn !== false ? "checked" : ""}> Fill</label><input type="color" id="ppSF" value="${s.fill}"><label><input type="checkbox" id="ppSSOn" ${s.strokeOn ? "checked" : ""}> Stroke</label><input type="color" id="ppSS" value="${s.stroke}"><input type="number" id="ppSSW" min="0" max="200" value="${s.strokeW}" title="Stroke width"></div>
           ${s.kind === "path" ? `<div style="color:var(--pc-dim)">A path shape (${root.PCPath ? root.PCPath.count(s.path) : "?"} anchors) - edit it with the Pen (P) / Direct Selection (A)</div>`
@@ -892,7 +892,7 @@
         if (q("ppTFxRow") && root.H3TextFx) q("ppTFxRow").appendChild(root.H3TextFx.picker({ current: t.fx || "", say: (m) => say(m),
           onPick: (id) => set("text effect preset", (x) => { if (id) x.fx = id; else delete x.fx; }) }));
       } else if (A.type === "shape") {
-        const set = (label, f) => E.setLayer(A, label, (x) => f(x.shape));
+        const set = (label, f) => (A.vblend && E.blend && E.blend.styleEnds && /^shape (fill|stroke)/.test(label) ? E.blend.styleEnds(A, label, f) : E.setLayer(A, label, (x) => f(x.shape)));   // 3.234.0: a blend's fill / stroke = its ends'
         for (const [id, k] of [["ppSX", "x"], ["ppSY", "y"], ["ppSW", "w"], ["ppSH", "h"], ["ppSSW", "strokeW"], ["ppSR", "radius"], ["ppSN", "sides"]]) if (q(id)) q(id).onchange = (e) => set("shape " + k, (s) => { s[k] = +e.target.value || 0; if (k === "strokeW") s.strokeOn = s[k] > 0; });
         q("ppSF").onchange = (e) => set("shape fill", (s) => { s.fill = e.target.value; });
         q("ppSS").onchange = (e) => set("shape stroke", (s) => { s.stroke = e.target.value; });
