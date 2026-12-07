@@ -83,11 +83,14 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("＋ Web Page asks its name - the page after Home is Menu", pg.join() === "Home,Menu", pg);
     await ev(() => { const E = window.imageEditorInstance.E, S = E.S; E.pages.go(0); const T = E.makeLayer("Title", S.w, S.h, "text"); T.text = { str: "Tiger Cafe", x: 60, y: 60, size: 64, color: "#222222", font: "Arial", weight: 700, align: "left" }; E.D.rasterize(T); S.layers.push(T); E.refresh(); });
     await p.click('#pcViewRibbon .cbb[data-id="v_act_quick"]');
-    await p.waitForFunction(() => { const f = document.querySelector("#pcWebPreview iframe"); try { return f && /Tiger Cafe/.test(f.contentDocument.body.textContent); } catch (e) { return false; } }, null, { timeout: 30000 });
+    // 3.240.0: the preview runs the page's scripts and is never same-origin - its words are read through Playwright's frame
+    const pvText = async () => { const h = await p.$("#pcWebPreview iframe"), f = h && await h.contentFrame(); return f ? await f.evaluate(() => document.body.textContent).catch(() => "") : ""; };
+    for (let i = 0; i < 60 && !/Tiger Cafe/.test(await pvText()); i++) await p.waitForTimeout(500);
     await p.click('#pcWebPreview [data-dev="phone"]'); await p.waitForTimeout(500);
-    const ph = await ev(() => { const b = document.querySelector("#pcWebPreview .wpdev"), f = b.querySelector("iframe"); return { w: b.style.width, nav: /Menu/.test(f.contentDocument.body.textContent), lit: document.querySelector('#pcWebPreview [data-dev="phone"]').classList.contains("on"), size: document.querySelector("#pcWebPreview .wpsize").textContent, sandbox: f.getAttribute("sandbox"), over: (() => { const a = document.getElementById("pcWebPreview").getBoundingClientRect(), s = document.getElementById("ieStage").getBoundingClientRect(); return a.left >= s.left - 1 && a.right <= s.right + 1; })() }; });
-    check("⚡ Quick Preview builds the site (no AI) and shows it over the canvas; 📱 Phone = 390 px wide; the menu holds Menu; no scripts run in it",
-      ph.w === "390px" && ph.nav && ph.lit && /Phone · 390 × 844/.test(ph.size) && ph.sandbox === "allow-same-origin" && ph.over, ph);
+    const navTxt = await pvText();
+    const ph = await ev((navTxt) => { const b = document.querySelector("#pcWebPreview .wpdev"), f = b.querySelector("iframe"); return { w: b.style.width, nav: /Menu/.test(navTxt), lit: document.querySelector('#pcWebPreview [data-dev="phone"]').classList.contains("on"), size: document.querySelector("#pcWebPreview .wpsize").textContent, sandbox: f.getAttribute("sandbox"), over: (() => { const a = document.getElementById("pcWebPreview").getBoundingClientRect(), s = document.getElementById("ieStage").getBoundingClientRect(); return a.left >= s.left - 1 && a.right <= s.right + 1; })() }; }, navTxt);
+    check("⚡ Quick Preview builds the site (no AI) and shows it over the canvas; 📱 Phone = 390 px wide; the menu holds Menu; its scripts run, never same-origin (3.240.0 - the live www page)",
+      ph.w === "390px" && ph.nav && ph.lit && /Phone · 390 × 844/.test(ph.size) && /allow-scripts/.test(ph.sandbox) && !/allow-same-origin/.test(ph.sandbox) && ph.over, ph);
     await p.click('#pcWebPreview [data-a="close"]'); await p.waitForTimeout(200);
     check("✕ closes the preview", !(await shown("#pcWebPreview")));
     const menu = await ev(() => { const W = window.imageEditorInstance.E.ui.MENUS.find(([n]) => n === "Window"); const s = W[1].find((x) => x && x.label === "Workspace") || {}; const at = W[1].indexOf(s); return { label: s.label, items: s.items, after: W[1][at - 1] && W[1][at - 1].label, kept: window.imageEditorInstance.E.store.get("ws.view", null) }; });

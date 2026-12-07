@@ -79,8 +79,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("💳 Business card: 90 × 55 mm at 300 dpi, Front + Back pages, the name and contact on the front", cd.n === 2 && cd.names.join() === "Front,Back" && cd.w === 1063 && cd.h === 650 && cd.front.includes("Dr Jane Lee"), cd);
     // 2.852.0: ✨ Create ▸ 🌐 Website opens 🌐 Build Me a Website (the whole site - test-ui852-ui.js) with the words
     const msg = await ev(() => window.imageEditorInstance.E.create.make({ kind: "website", ask: "a dentist's website" }));
-    const ws = await ev(() => { const d = document.querySelector(".kxdlg.pcd"); const r = d ? { t: d.querySelector("h4").textContent, ask: (d.querySelector("#pwaAsk") || {}).value } : null; if (d) d.querySelector(".cn").click(); return r; });
-    check("🌐 Website: ✨ Create hands it to 🌐 Build Me a Website - its box opens with the words", ws && /Build Me a Website/.test(ws.t) && ws.ask === "a dentist's website" && /Build Me a Website/.test(msg), { ws, msg });
+    await p.waitForTimeout(900);
+    const ws = await ev(() => ({ view: window.imageEditorInstance.E.views.current(), mode: (document.getElementById("wvAiMode") || {}).value, words: (document.getElementById("wvAiAsk") || {}).value, out: (document.getElementById("wvAiOut") || {}).textContent }));
+    check("🌐 Website: ✨ Create hands it to the Web View's ✨ prompt as 🌐 New site with the words (3.240.0 - the project's www folder)", ws.view === "web" && ws.mode === "site" && /New site/.test(msg) && (ws.words === "a dentist's website" || /dentist|LLM|www/.test(ws.out || "")), { ws, msg });
     check("no page errors", !errs.length, errs);
   } catch (e) { fail++; console.log("FAIL: " + (e.stack || e) + "\n      page errors: " + JSON.stringify(errs).slice(0, 600)); }
   finally { await b.close(); }

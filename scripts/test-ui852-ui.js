@@ -47,9 +47,10 @@ const PLAN = { title: "Rosie's Bakery", tagline: "Baked at dawn", palette: { bg:
     // an image style for the pictures (the e2e install may have none)
     await ev(() => { const s = document.getElementById("styleSel"); if (s && !s.value) { const o = document.createElement("option"); o.value = "t852style"; o.textContent = "T852"; s.appendChild(o); s.value = "t852style"; } });
     /* ---- the prompt docker's ask */
-    const said = await ev(async () => { for (const f of window.H3ChatRoutes || []) { const r = await f("build me a website for my bakery - order cakes online and book a cake tasting"); if (r) return r; } return null; });
+    // 3.240.0: the prompt docker hands a website ask to the 🌐 Web editor (static/webprompt.js) - the picture-layer builder is File ▸ 🎨 Design a Website as Pages
+    const said = await ev(async () => { const ask = "build me a website for my bakery - order cakes online and book a cake tasting"; const r = window.H3WebPrompt.isSiteAsk(ask) ? "🌐 Build Me a Website (the Web editor's prompt)" : null; window.imageEditorInstance.E.webAi.dialog(ask); return r; });
     const box = await ev(() => { const d = document.querySelector(".kxdlg.pcd"); return d ? { t: d.querySelector("h4").textContent, ask: d.querySelector("#pwaAsk").value, shop: d.querySelector("#pwaShop").checked, book: d.querySelector("#pwaBook").checked, contact: d.querySelector("#pwaContact").checked } : null; });
-    check("\"build me a website for my bakery …\" in the prompt docker opens 🌐 Build Me a Website with the words; 🛒 Shop and 📅 Booking ticked from them", /Build Me a Website/.test(said || "") && box && /Build Me a Website/.test(box.t) && /bakery/.test(box.ask) && box.shop && box.book && box.contact, { said, box });
+    check("a website ask is the Web editor's (3.240.0); 🎨 Design a Website as Pages opens the picture builder's box with the words; 🛒 Shop and 📅 Booking ticked from them", /Build Me a Website/.test(said || "") && box && /Build Me a Website/.test(box.t) && /bakery/.test(box.ask) && box.shop && box.book && box.contact, { said, box });
     await p.uncheck(".kxdlg.pcd #pwaAi");
     await p.click(".kxdlg.pcd .ok");
     await p.waitForFunction(() => /is built|was not|failed|✗/.test(document.body.innerText) && !window.imageEditorInstance.E.webAi.busy(), null, { timeout: 120000 }).catch(() => {});

@@ -281,6 +281,7 @@
         return `✨ 🧩 ${plan.rows.length} layers planned (${plan.rows.map((r) => r.name).join(", ")}) - check them in the 🧩 Ming box, then 🧩 Go`;
       }
       // 2.852.0: a website = 🌐 Build Me a Website (the whole site: pages, pictures, shop, booking, the build)
+      if (kind === "website" && E.www && E.www.siteAsk) { E.www.siteAsk(ask); return "🌐 the ✨ prompt (🌐 New site) is building the website in the project's www folder"; }   // 3.240.0: the same www as the Web editor
       if (kind === "website" && E.webAi) { E.webAi.dialog(ask); return "🌐 the Build Me a Website box is open with your words"; }
       say(`✨ the LLM is writing the ${kind === "card" ? "business card" : kind}…`);
       // 2.875.0: the business details (the Business details dialog / your last saved ones) ride with the ask; their logo is laid in

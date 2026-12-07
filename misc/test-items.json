@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.240.0": [
+      {
+        "id": "web-prompt-both",
+        "text": "Web editor docker: open index.html, type a change in the ✨ prompt at the bottom and press Enter - it is saved at once (no 💾), ↶ Undo puts it back. Then image editor ▸ 🌐 Web View: the same prompt along the bottom, a change there shows in the Web editor too",
+        "where": "🌐 Web editor ▸ ✨ AI · 🖼 Image editor ▸ 🌐 Web View"
+      },
+      {
+        "id": "web-live",
+        "text": "Image editor ▸ 🌐 Web View ▸ 👁 Show: the site's own page (from www) - its menu / buttons / scripts work, the same page as the Web editor's 👁 Preview",
+        "where": "🖼 Image editor ▸ 🌐 Web View"
+      },
+      {
+        "id": "web-picture",
+        "text": "Web editor: click a picture in images/ ▸ 🖼 Edit in the image editor, paint on it, Ctrl+S - the same file in www changes (the Web editor and the preview show it)",
+        "where": "🌐 Web editor ▸ Files ▸ a picture"
+      },
+      {
+        "id": "web-messenger",
+        "text": "Prompt docker: type \"build me a website for a bakery in Fremantle\" - the Web editor opens, the prompt docker closes, your words are in its ✨ prompt as 🌐 New site and it starts building",
+        "where": "the prompt docker"
+      }
+    ],
     "3.239.0": [
       {
         "id": "star-nodes",

@@ -168,14 +168,15 @@
         if (n && E.pages && E.pages.rename && E.pages.cur) E.pages.rename(E.pages.cur(), n);
       }, { okLabel: "＋ Add", init: (d) => { const i = d.querySelector("#wvPage"); if (i) setTimeout(() => i.focus(), 0); } });
     }
-    const previewUrl = () => "/sites-preview/" + encodeURIComponent(siteName()) + "/index.html";
+    const previewUrl = () => (E.www && E.www.previewUrl && E.www.previewUrl()) || "/sites-preview/" + encodeURIComponent(siteName()) + "/index.html";   // 3.240.0: the project's www page (pcwww.js) when it has a website
 
     /* ---- the preview inside the editor: the last build at a device's width */
     let pv = null, dev = store.get("ws.dev", "desktop"), src = "";
     function placePv() {
       if (!pv) return;
       const st = E.stage.getBoundingClientRect(), k = kx.getBoundingClientRect();
-      Object.assign(pv.style, { left: st.left - k.left + 6 + "px", top: st.top - k.top + 6 + "px", width: Math.max(200, st.width - 12) + "px", height: Math.max(160, st.height - 12) + "px" });
+      const bh = E.www && E.www.barH ? E.www.barH() : 0;                  // 3.240.0: the ✨ prompt bar along the foot (pcwww.js)
+      Object.assign(pv.style, { left: st.left - k.left + 6 + "px", top: st.top - k.top + 6 + "px", width: Math.max(200, st.width - 12) + "px", height: Math.max(160, st.height - 12 - bh) + "px" });
       const d = DEVICES.find((x) => x[0] === dev) || DEVICES[0], room = pv.querySelector(".wproom"), box = pv.querySelector(".wpdev");
       const s = fitScale(d[3], d[4], room.clientWidth - 20, room.clientHeight - 20);
       Object.assign(box.style, { width: d[3] + "px", height: d[4] + "px", transform: `translateX(-50%) scale(${s})` });
@@ -191,7 +192,7 @@
         pv.innerHTML = `<div class="wpbar">${DEVICES.map(([id, ic, n]) => `<button class="ghost" data-dev="${id}" title="${n}">${ic} ${n}</button>`).join("")}<span class="wpsize"></span><span class="sp"></span>`
           + `<button class="ghost" data-a="quick" title="Build again without the AI (quick) and show it">⚡ Rebuild</button><button class="ghost" data-a="ai" title="Build with the AI making each page responsive, then show it">✨ Build With the AI</button>`
           + `<button class="ghost" data-a="open" title="Open the preview in the browser">↗</button><button class="ghost" data-a="close" title="Close the preview">✕</button></div>`
-          + `<div class="wproom"><div class="wpdev"><iframe sandbox="allow-same-origin" title="Website preview"></iframe></div><div class="wpmsg" style="display:none"></div></div>`;
+          + `<div class="wproom"><div class="wpdev"><iframe sandbox="allow-scripts allow-forms allow-popups allow-modals" title="Website preview"></iframe></div><div class="wpmsg" style="display:none"></div></div>`;
         kx.appendChild(pv);
         pv.querySelectorAll("[data-dev]").forEach((b) => { b.onclick = () => preview(b.dataset.dev); });
         pv.querySelector('[data-a="close"]').onclick = closePv;
@@ -213,7 +214,7 @@
       const l = lastSite(), n = siteName();
       try {
         const r = await E.site.build({ name: n, title: l.title || n, stack: l.stack || "static", lang: l.lang || "en", ai: !!ai, open: false });
-        preview(null, r.preview || previewUrl());
+        preview(null, (E.www && E.www.previewUrl && (await E.www.load(), E.www.previewUrl())) || r.preview || previewUrl());   // 3.240.0: built into www - the live page
       } catch (e) { say("🌐 " + e.message); }
     }
     function database() { const b = $("tX_dbdock"); if (b) b.click(); else say("the 🗄 Database docker is not installed"); }
@@ -303,7 +304,7 @@
     fitStrip();
     // the view kept: its ribbon back (the panels, palette and rulers keep themselves)
     if (planOf(current)) { paint(); showRibbon(planOf(current).ribbon); } else current = null;
-    E.views = { apply, current: () => current, preview, closePreview: closePv, quick, ribbon: () => ribbon, VIEWS };
+    E.views = { apply, current: () => current, preview, closePreview: closePv, placePreview: placePv, quick, ribbon: () => ribbon, VIEWS };
   }
   const PCViews = Object.assign({ install }, pure);
   if (root && root.document) root.PCViews = PCViews;

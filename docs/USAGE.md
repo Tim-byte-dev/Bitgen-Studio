@@ -13686,7 +13686,7 @@ The **Mesh Fill tool** is the last tool in the Gradient group of the tool column
 
 - **🌐 Web editor ▸ ✨ AI** opens a prompt panel at the foot of the editor. Say what to change - "make the hero blue with a bigger heading", "add a price list under the gallery" - and press Enter (Shift+Enter for a new line) or **✨ Change it**. The prompt docker's LLM changes the open page (or .css / .js file); with a part selected in </> Code only that part is sent and changed.
 - **🎙** speaks instead of typing: press it, say what you want, press ⏹ - this computer's speech to text writes it into the box (asked to be downloaded the first time).
-- The change comes in as **one** change: "+3 −1 line(s)", the page marked changed; **↶ Undo** puts it back. Nothing is saved until 💾 Save. ⌚ lists your last asks to use again.
+- The change comes in as **one** change: "+3 −1 line(s)"; **↶ Undo** puts it back. Since 3.240.0 it is saved into www at once (see below). ⌚ lists your last asks to use again.
 
 ## ✨ Make a whole website or a new page with the AI (3.192.0)
 
@@ -13708,6 +13708,26 @@ smaller model may do better asked for fewer pages at a time.
 
 **The file list follows the www folder by itself** (every few seconds while the Web editor is on screen): files from
 🌐 Build Website into www, from the AI, or copied in by hand show up without pressing ⟳.
+
+## ✨ One website prompt for both web editors - the same www folder, live pages (3.240.0)
+
+The 🌐 Web editor docker and the image editor's 🌐 Web View now work on **the same files** - the project's `www` folder -
+with **the same ✨ prompt** at the bottom of each (✎ Change this page · ＋ New page · 🌐 New site, 🎙, ⌚ earlier asks, ↶ Undo):
+
+- **Every AI change is saved into www at once** and the page shows it - no 💾 needed. **↶ Undo** puts the file back (saved
+  too); the two editors share one ↶ list and one list of earlier asks. A change made in one editor shows in the other: the
+  Web editor opens the changed file again, Web View's preview reloads.
+- **The image editor's 🌐 Web View** has a bar along the foot of the canvas: **🌐 www** (the page to change and show),
+  **👁 Show** (the live page - its scripts run, the same page the Web editor's 👁 Preview shows), **🖼 Edit a picture…** and
+  **</> Code** (the same page in the Web editor). Its 🖥 / ▭ / 📱 preview shows the www page, not a separate built copy.
+- **Pictures**: 🖼 Edit a picture… (or the Web editor's **🖼 Edit in the image editor** on a png / jpg / webp) opens it in the
+  image editor; **💾 / Ctrl+S saves it back to the same file** in its own format, and both editors show it.
+- **🌐 Build Website** (the picture-layer pages) always builds into `www` now.
+- **The prompt docker**: "build me a website for …", "new site: …" or "website: …" opens the 🌐 Web editor, closes the prompt
+  docker and puts your words in the Web editor's prompt as a 🌐 New site - and starts building, like a chat window opening
+  with your message in it. Carry on there ("make the hero blue", "＋ an FAQ page").
+- **File ▸ 🌐 Build Me a Website** (and ✨ Create With the AI ▸ Website) is the Web View prompt's 🌐 New site; the older
+  picture-layer builder is **File ▸ 🎨 Design a Website as Pages…**.
 
 ## 🎞 The Preview docker is retired (3.192.0)
 

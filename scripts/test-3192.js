@@ -72,8 +72,8 @@ const rd = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
 
   // the wiring
   t(/app\.post\("\/api\/web\/ai\/create"/.test(rd("routes", "webEditor.js")) && !/webCreate/.test(rd("misc", "server.js")), "the route (routes/webEditor.js)");
-  const AI = rd("ext", "webdock", "wbai.js");
-  t(/<option value="page">＋ New page<\/option><option value="site">🌐 New site<\/option>/.test(AI) && /\/api\/web\/ai\/create/.test(AI) && /H3Web\.refresh\(\)/.test(AI) && /H3Web\.open\(r\.open\)/.test(AI), "the AI panel: the modes, the call, refresh + open");
+  const AI = rd("ext", "webdock", "wbai.js") + rd("static", "webprompt.js");   // 3.240.0: the panel is the shared prompt
+  t(/\["page", "＋ New page"\], \["site", "🌐 New site"\]/.test(AI) && /\/api\/web\/ai\/create/.test(AI) && /H3Web\.refresh\(\)/.test(AI) && /H3Web\.open\(p\)/.test(AI), "the AI panel: the modes, the call, refresh + open");
   t(/setInterval\(watchWww, 5000\)/.test(rd("ext", "webdock", "webdock.js")), "the file list follows www");
 
   console.log(`test-3192: ${ok} ok, ${bad} failed`);

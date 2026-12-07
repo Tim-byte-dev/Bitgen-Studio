@@ -342,13 +342,17 @@
       + ".pwp-im,.pwp-new{width:110px;min-height:20px}.pwp-new:empty{display:none}.pwp-im img,.pwp-new img{width:110px;height:110px;object-fit:cover;border-radius:6px;display:block}.pwp-im span{color:var(--pc-dim);font-size:11px}"
       + ".pwp-c{display:flex;flex-direction:column;gap:4px;min-width:0}.pwp-t{width:100%}.pwp-m{color:var(--pc-dim);font-size:11px}";
     doc.head.appendChild(pcss);
-    E.ui.addCmd("file.webai", "🌐 Build Me a Website…", "", () => dialog(), {}, ["File", "file.createai"]);
-    E.ui.addCmd("web.stopai", "■ Stop the Website Builder", "", () => { stop = true; bar("🌐 stopping after this picture…"); }, { enabled: () => busy }, ["File", "file.webai"]);
+    // 3.240.0 (Tim: "both should work the same, with the same files/folders"): Build Me a Website = the ✨ prompt's 🌐 New site (pcwww.js -
+    // the project's www folder, the same as the 🌐 Web editor docker); this picture-layer builder stays as 🎨 Design a Website as Pages
+    E.ui.addCmd("file.webai", "🌐 Build Me a Website…", "", () => (E.www && E.www.siteAsk ? E.www.siteAsk("") : dialog()), {}, ["File", "file.createai"]);
+    E.ui.addCmd("file.webdesign", "🎨 Design a Website as Pages…", "", () => dialog(), {}, ["File", "file.webai"]);
+    E.ui.addCmd("web.stopai", "■ Stop the Website Builder", "", () => { stop = true; bar("🌐 stopping after this picture…"); }, { enabled: () => busy }, ["File", "file.webdesign"]);
     E.ui.addCmd("file.prodpics", "🛒 Product Pictures…", "", () => productPictures(), {}, ["File", "web.stopai"]);
     E.ui.addCmd("file.prodsave", "🛒 Save to the Product", "", () => saveToProduct(), { enabled: () => !!openFor && !!S.w }, ["File", "file.prodpics"]);
     // the prompt docker: "build me a website for my bakery …" opens the box with the words (nothing runs unasked)
     async function route(text) {
       if (!isAsk(text)) return null;
+      if (root.H3WebPrompt && doc.getElementById("webdock")) return null;          // 3.240.0: the 🌐 Web editor takes it (static/webprompt.js messenger)
       const dock = doc.getElementById("imageeditdock"); if (dock && (dock.classList.contains("dockgone") || dock.classList.contains("collapsed"))) return null;
       dialog(String(text)); return "🌐 the Build Me a Website box is open with your words - tick what the site needs and press 🌐 Build it";
     }

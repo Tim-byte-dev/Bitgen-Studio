@@ -98,7 +98,7 @@
       const c = await collect();
       await api("/api/sites/save", Object.assign({ name: a.name, title: a.title, stack: a.stack, lang: a.lang, admin: !!a.admin, shop: !!a.shop, pages: c.pages, assets: c.assets.concat(Array.isArray(a.assets) ? a.assets : []) }, a.seed ? { seed: a.seed } : {}));   // 2.852.0: + the shop's first products and their pictures (🌐 Build Me a Website)
       say(`🌐 building ${c.pages.length} page(s)` + (a.ai !== false ? " - ✨ the LLM writes each one" : "") + "…");
-      const toWww = a.toWww !== undefined ? !!a.toWww : store.get("site.toWww", "1") === "1";   // 2.858.0: ☑ into this project's www folder
+      const toWww = true;   // 2.858.0: ☑ into this project's www folder; 3.240.0: ALWAYS - both web editors work on the same www files (pcwww.js)
       const r = await api("/api/sites/build", { name: a.name, ai: a.ai !== false, toWww });
       store.set("site.last", JSON.stringify({ name: a.name, title: a.title, stack: a.stack, lang: a.lang, ai: a.ai !== false, admin: !!a.admin, shop: !!a.shop }));
       const by = r.pages.filter((p) => p.by === "ai").length;
@@ -119,7 +119,7 @@
         <div class="rw"><label><input type="checkbox" id="siteAi" ${last.ai === false ? "" : "checked"}> ✨ The AI makes each page responsive (else bitGen lays it out)</label></div>
         <div class="rw"><label title="A login page at /admin/ and its own database (myadmin): logins + their history, clients, pets, records, staff, bookings, products, orders, invoices - always there when a page has a 📅 booking calendar"><input type="checkbox" id="siteAdmin" ${last.admin ? "checked" : ""}> 🔐 Admin area (/admin/) + its database myadmin - PHP + MySQL; always with a 📅 booking calendar</label></div>
         <div class="rw"><label title="A catalogue (shop.php: categories, search), product pages, a cart (a code, shipping, the tax), checkout (bank transfer / pay on pick-up) and each order's own page - the products and orders in the admin area"><input type="checkbox" id="siteShop" ${last.shop ? "checked" : ""}> 🛒 Shop - catalogue, cart and checkout (PHP + MySQL; brings the admin area)</label></div>
-        <div class="rw"><label title="The built site's files are also put into this project's www folder - edit them in the 🌐 Web editor and ⤴ publish them from there (your own files in www stay)"><input type="checkbox" id="siteWww"${store.get("site.toWww", "1") === "1" ? " checked" : ""}> 🌐 Into this project's www folder (the Web editor)</label></div>
+        <div class="rw"><label title="The built site's files are also put into this project's www folder - edit them in the 🌐 Web editor and ⤴ publish them from there (your own files in www stay)"><input type="checkbox" id="siteWww" checked disabled> 🌐 Into this project's www folder (the Web editor)</label></div>
         <div style="color:var(--pc-dim);margin-top:6px">${n} page(s) → ${n} web page(s); each page's name is its title in the menu. Text layers stay text, WP layers keep their formatting and figures, everything else goes in as a picture.</div>
         <div class="rw" style="margin-top:6px"><button class="ghost" id="siteZip" type="button">⤓ .zip of the last build</button><button class="ghost" id="sitePrev" type="button">👁 Preview the last build</button><button class="ghost" id="sitePub" type="button">⤴ Publish to GitHub…</button></div>`, (dlg) => {
         const v = (id) => dlg.querySelector("#" + id).value.trim();

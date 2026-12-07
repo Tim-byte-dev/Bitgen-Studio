@@ -192,7 +192,12 @@
   function paintCode() {
     const c = $("wbCode"), pic = $("wbPic"), isP = isPic(St.path) && !/\.svg$/i.test(St.path);
     c.style.display = isP ? "none" : ""; pic.style.display = isP ? "block" : "none";
-    if (isP) { pic.innerHTML = `<img src="/web-preview/${St.path.split("/").map(encodeURIComponent).join("/")}?v=${Date.now()}" alt="">`; return; }
+    if (isP) {
+      pic.innerHTML = (/\.(png|jpe?g|webp)$/i.test(St.path) ? `<div style="padding:6px"><button class="go" type="button" id="wbPicEdit" title="Open it in the image editor - 💾 / Ctrl+S there saves it back here (the same file)">🖼 Edit in the image editor</button></div>` : "")
+        + `<img src="/web-preview/${St.path.split("/").map(encodeURIComponent).join("/")}?v=${Date.now()}" alt="">`;   // 3.240.0: + 🖼 Edit (static/webprompt.js editPicture)
+      const b = $("wbPicEdit"), p0 = St.path; if (b) b.onclick = () => { if (root.H3WebPrompt) root.H3WebPrompt.editPicture(p0).catch((e) => msg("✗ " + e.message, true)); };
+      return;
+    }
     if (c.value !== St.text) c.value = St.text;
     if (root.WbCode) root.WbCode.refresh();   // 2.864.0 the colours + line numbers (wbcode.js)
   }
@@ -471,5 +476,6 @@
   function currentText() { syncWys(); if (St.tab === "code") St.text = $("wbCode").value; return St.text; }
   /** 2.867.0: the WYSIWYG page was changed by a script (the properties docker) - taken in at the next save / tab change */
   function markWys() { St.wysDirty = true; changed(); }
+  if (root.addEventListener) root.addEventListener("h3www", (e) => { const ps = (e.detail && e.detail.paths) || []; if (St.path && isPic(St.path) && ps.includes(St.path)) paintCode(); refreshTreeQuiet(); });   // 3.240.0: the image editor saved a picture back / the ✨ prompt wrote files
   root.H3Web = Object.assign({ show, refresh, open, save, tab, loadKind, dbStatus, setText, currentText, markWys, state: () => St }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

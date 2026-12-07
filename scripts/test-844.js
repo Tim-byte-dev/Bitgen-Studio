@@ -57,7 +57,7 @@ const EX = JSON.parse(read("ext/imageeditdock/ext.json")), IE = read("ext/imagee
 check("the wiring: pcviews.js after pcsite.js + pccalendar.js, installed after the panel column docker (every panel / tab exists); its strip at the start of the top strip's right part; Window ▸ Workspace",
   EX.scripts.indexOf("pcviews.js") === EX.scripts.indexOf("pccalendar.js") + 1 && EX.scripts.indexOf("pccalendar.js") === EX.scripts.indexOf("pcsite.js") + 2 && IE.indexOf("PCViews.install(E)") > IE.indexOf("PCColDock.install(E)")
   && /mr\.insertBefore\(strip, mr\.firstChild\)/.test(VS) && /label: "Workspace"/.test(VS) && /ws\.view/.test(VS));
-check("the preview iframe runs no scripts (sandbox without allow-scripts)", /sandbox="allow-same-origin"/.test(VS) && !/allow-scripts/.test(VS));
+check("the preview iframe runs the page's scripts but is never same-origin (3.240.0 - a live www page; TM-002)", /sandbox="allow-scripts allow-forms allow-popups allow-modals" title="Website preview"/.test(VS) && !/allow-same-origin/.test(VS));
 check("nothing added to misc/server.js", !/pcviews|ws\.view/.test(read("misc/server.js")));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

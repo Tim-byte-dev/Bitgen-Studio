@@ -2101,6 +2101,7 @@
     }
     async function saveToImages(blob, name) {
       if (!S.w) { say("nothing to save"); return null; }
+      if (!blob && S.wwwPath && E.wwwSave) { const back = await E.wwwSave(); if (back) return back; }   // 3.240.0: a picture of the site's www folder goes back there (pcwww.js)
       const stem = (S.name || "edited").replace(/\.[a-z0-9]+$/i, "");
       if (blob) {                                   // an already encoded picture (Export As, an action): Assets + Gallery
         const ext = (String(name || "").match(/\.([a-z0-9]+)$/i) || [0, "png"])[1];
@@ -3178,7 +3179,7 @@
     if (win.PCMultiSel && win.PCMultiSel.install) win.PCMultiSel.install(E);
     if (win.PCBoolPick && win.PCBoolPick.install) win.PCBoolPick.install(E);   // 3.223.0: right-click ▸ Boolean ▸ Add / Subtract / Union / Intersection, then click the layer to do it on
     if (win.PCEnvTop && win.PCEnvTop.install) win.PCEnvTop.install(E);
-    if (win.PCStar && win.PCStar.install) win.PCStar.install(E);       // 3.239.0: the star / polygon edited with symmetric nodes (Shape tool, Star / Polygon tools)   // 3.238.0: Ctrl+Alt+C envelope from the top object, Ctrl+Alt+M mesh, Ctrl+Alt+B blend the picked
+    if (win.PCStar && win.PCStar.install) win.PCStar.install(E);
     if (win.PCPending && win.PCPending.install) win.PCPending.install(E);   // 2.556.0: ⏳ Pending - the queued AI results, ✔ Apply into a changes group   // 2.474.0: Esc = no tool, the selection box, several layers picked, Del
     if (win.PCLive && win.PCLive.install) win.PCLive.install(E);         // 2.588.0: ⚡ live generation (pclive.js - Krita's live mode)
     if (win.PCFocus && win.PCFocus.install) win.PCFocus.install(E);       // 2.588.0: ⬚ focus mode - the canvas alone; Alt+P colours (2.646.0), Ctrl+B brushes, Ctrl+Esc back
@@ -3244,6 +3245,7 @@
     if (win.PCPropsAuto && win.PCPropsAuto.install) win.PCPropsAuto.install(E);   // 2.875.0: a drawing or text picked = the Properties docker shown (pcpropsauto.js) - after PCTabDock (reveal)
     if (win.PCPano && win.PCPano.install) win.PCPano.install(E);   // 2.971.0: Image ▸ 🌐 360 Panorama… - pictures on a 2:1 green sphere, Qwen 2.1 + the 360 LoRA fills it (pcpano.js, /api/pano360)
     if (win.PCWebAi && win.PCWebAi.install) win.PCWebAi.install(E);       // 2.852.0: 🌐 Build Me a Website - the whole site from one ask     // 2.849.0: ✨ Create With the AI - documents, stories, flyers, brochures, business cards, websites, invoices (pccreate.js)
+    if (win.PCWww && win.PCWww.install) win.PCWww.install(E);         // 3.240.0: 🌐 Web View on the project's www folder - the shared ✨ prompt, live pages, pictures saved back       // 3.239.0: the star / polygon edited with symmetric nodes (Shape tool, Star / Polygon tools)   // 3.238.0: Ctrl+Alt+C envelope from the top object, Ctrl+Alt+M mesh, Ctrl+Alt+B blend the picked (after PCViews / PCWebAi - it uses E.views)
     if (win.PCQuickBar && win.PCQuickBar.install) win.PCQuickBar.install(E);   // 2.849.0: the icon toolbar under the menus + 🔍 Print Preview (pcquickbar.js)
     if (win.PCAssist && win.PCAssist.install) win.PCAssist.install(E);         // 3.55.0: ✨ the editor assistant + ✏ visual markup (after the quick bar - its ✨ ask box goes on it)
     if (win.PCIcc && win.PCIcc.install) win.PCIcc.install(E);             // 3.56.0: colour management - profiles, Assign / Convert, embedded ICC (after pcmode / pcfileplus: it wraps their hooks)
