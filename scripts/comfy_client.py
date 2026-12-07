@@ -273,6 +273,32 @@ def free_memory(base, unload_models=True, free_memory=True, settle=15.0,
     return before, cur
 
 
+# 3.248.0 (Tim: "https://huggingface.co/lovartai/H3-VAE-MT ... maybe just put it in the addons list"): the add-on "H3 multi-pass
+# VAE" (lib/h3MtVaeAddon.js, scripts/h3_mt_vae.py) writes minimax_h3_video_vae_mt_fp16.safetensors next to the H3 video VAE and sets
+# engine.comfy.h3_mt_vae; every H3 graph then decodes with it (the audio VAE stays the original - the fine-tune's audio is worse
+# after one pass). Done here because every worker calls clear_before_gen with the graph it queues, right before /prompt.
+H3_VAE, H3_MT_VAE = "minimax_h3_video_vae_fp16.safetensors", "minimax_h3_video_vae_mt_fp16.safetensors"
+
+
+def h3_mt_vae(graph, cfg, say=None) -> int:
+    """the H3 video VAE -> the multi-pass one in every loader of `graph` (in place) when the add-on is on; -> how many"""
+    c = (((cfg or {}).get("engine") or {}).get("comfy") or {})
+    if not c.get("h3_mt_vae") or not isinstance(graph, dict):
+        return 0
+    n = 0
+    for node in graph.values():
+        ins = (node or {}).get("inputs") if isinstance(node, dict) else None
+        if not isinstance(ins, dict):
+            continue
+        for k, v in list(ins.items()):
+            if isinstance(v, str) and v.replace("\\", "/").split("/")[-1] == H3_VAE:
+                ins[k] = v[: len(v) - len(H3_VAE)] + H3_MT_VAE
+                n += 1
+    if n and say:
+        say(f"[comfy] H3 multi-pass VAE (add-on): {n} video VAE loader(s) use {H3_MT_VAE}")
+    return n
+
+
 def clear_before_gen(base, cfg, say, graph=None) -> bool:
     """The workers' shared 'start from an empty card' step; True if it ran.
 
@@ -289,6 +315,10 @@ def clear_before_gen(base, cfg, say, graph=None) -> bool:
     if "/rpsl" in str(base or ""):
         say("[comfy] RunPod Serverless: the endpoint's worker loads the models itself - no VRAM to keep or free on this computer")
         return False
+    try:
+        h3_mt_vae(graph, cfg, say)                         # 3.248.0: before models_of - the VRAM check sees the file it loads
+    except Exception:                                      # noqa: BLE001 - never stops a render
+        pass
     mode = free_mode(cfg)
     if mode == "off":
         say("[comfy] VRAM clear before generation is OFF (Settings -> ComfyUI)")

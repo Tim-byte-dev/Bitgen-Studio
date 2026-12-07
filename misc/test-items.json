@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.248.0": [
+      {
+        "id": "h3mtvae-install",
+        "text": "Settings ▸ Add-ons ▸ 🎞 H3 multi-pass VAE ▸ ⤓ Install (needs MiniMax H3 installed) - the log ends with 'wrote … minimax_h3_video_vae_mt_fp16.safetensors' and the matched counts; if it says it could not be sure, send the log",
+        "where": "Settings ▸ Add-ons"
+      },
+      {
+        "id": "h3mtvae-render",
+        "text": "With the add-on installed, render an H3 clip and swap it 3-4 times in a row - the job log says 'H3 multi-pass VAE (add-on)'; compare the detail with the same chain after Remove",
+        "where": "any MiniMax H3 render"
+      }
+    ],
     "3.247.0": [
       {
         "id": "kept-settings",

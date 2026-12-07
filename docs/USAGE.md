@@ -10480,6 +10480,15 @@ Tick **Local**, **RunPod**, **OpenRouter** or **All** at the start of the search
 - an entry of `remote_models.json` - ✕ takes it off that list (as before);
 - an **OpenRouter** model - it is taken off your OpenRouter models.
 
+### 🎞 H3 multi-pass VAE (an add-on, 3.248.0)
+
+For clips that go through MiniMax H3 again and again - a swap, then a swap of the result, an extend from its last frames. Each
+round through H3's VAE loses a little detail; lovartai's **H3-VAE-MT** retrains only the decoder so 5-10 rounds stay much
+closer to the start. **Settings ▸ Add-ons ▸ 🎞 H3 multi-pass VAE ▸ ⤓ Install** downloads its video VAE (several GB) and fits it
+onto ComfyUI's H3 video VAE file (matching every tensor by its values - if it cannot be sure it stops and changes nothing). While
+it is installed **every** MiniMax H3 render decodes its video with it; the audio VAE stays the original (the new one's audio is
+worse after one pass). **Remove** it to go back. MiniMax H3 Community License.
+
 ### ☁ OpenRouter tab
 
 The **☁ OpenRouter** tab lists OpenRouter's models: **Image**, **Video**, **LLM** and **Vision LLM** along the top, then the family (maker), a search, **Free** / **Paid**, the sort (free first, cheapest, newest) and ⟳ to ask OpenRouter again. Each card shows the name, the model id, the price and a short description. **＋** adds the model to your models and keeps its endpoint with it - the OpenRouter address it renders at (`…/images` for pictures, `…/videos` for video, `…/chat/completions` for the LLMs); the line at the top says it. It is then in Basic Settings' and the prompt docker's dropdowns as `openrouter/<model>` and on the Models tab under OpenRouter. A model already yours shows ✓ yours and 🗑. Listing needs no key; rendering needs one (⚙ Settings ▸ Remote generation ▸ OpenRouter).
