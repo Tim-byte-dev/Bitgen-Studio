@@ -42,7 +42,7 @@ the last step to the print shop. Below is what is missing, then the plan.
 
 | What | bitGen now | Effort |
 |---|---|---|
-| **Blend** - shape A into shape B in N steps (colour and shape), along a path | ✅ 3.97.0 (live, steps, acceleration, separate; 3.109.0 along a path) | M |
+| **Blend** - shape A into shape B in N steps (colour and shape), along a path | ✅ 3.97.0 (live, steps, acceleration, separate; 3.109.0 along a path; 3.231.0 the full tool: steps shown while dragging, Alt-drawn path, start / end handles, object + colour acceleration markers, spacing, direction + loop, colour wheel, map nodes, split / fuse, copy from, a copy brings its ends) | M |
 | **Contour** - steps inside / outside / to the centre, colours graded | ✅ 3.97.0 (outside / inside / to centre, steps, offset, end colour) | S |
 | **Envelope** - drag a box of nodes round an object (text too) and it bends to it; presets | ✅ 3.98.0 (corners, side middles, handles; 7 presets; free / straight; text stays text; Apply bakes a shape) | M |
 | **Distort** - push-pull, zipper, twister, live | ✅ 3.98.0 (live until the next edit, Amount / Frequency / Smooth / Random, Centre, Clear) | S |

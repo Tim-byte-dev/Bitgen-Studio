@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.231.0": [
+      {
+        "id": "blend-live",
+        "text": "Image editor: Blend tool (G) - press on one shape and drag onto another: the steps show while you drag; let go and drag the □ / ■ squares (the ends move, the steps follow) and the ▲ / ▼ triangles on the dashed line (acceleration)",
+        "where": "🖼 Image editor ▸ Gradient group ▸ Blend"
+      },
+      {
+        "id": "blend-bar",
+        "text": "Image editor: on a blend try the bar - Spacing, ∠ Direction 180 + ➰ Loop, ↻ colours round the wheel, ⤧ Map nodes, double-click a step (Split) then ⨝ Fuse; Alt + drag draws the path the steps follow",
+        "where": "🖼 Image editor ▸ Blend tool's bar"
+      },
+      {
+        "id": "blend-dup",
+        "text": "Image editor: pick a blend and press Ctrl+D - the copy keeps working (with its own ends); move it and the original stays",
+        "where": "🖼 Image editor ▸ Ctrl+D on a blend"
+      }
+    ],
     "3.230.0": [
       {
         "id": "photo-nogreen",

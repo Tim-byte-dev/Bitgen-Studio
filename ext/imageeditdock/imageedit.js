@@ -1394,6 +1394,7 @@
         return;
       }
       addLayer(d, "duplicate layer", false);
+      if (L.vblend && E.blend && E.blend.copied) E.blend.copied(L, d);   // 3.231.0: a blend's copy gets copies of its ends - one step (pcblend.js)
     }
     function deleteLayer() {
       structOp("delete layer", () => {

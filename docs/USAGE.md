@@ -13285,11 +13285,27 @@ Both are in the Gradient group of the tool column (**G**, Shift+G steps through 
     end and the steps are drawn again.
   - The bar (with the blend layer picked): **Steps** (1 - 500 shapes in between), **Acceleration** (+ bunches the
     steps toward the first shape, − toward the second), **⤓ Separate** (each step becomes a vector shape layer of its
-    own, the blend goes), **✕ Remove** (the blend goes, the two ends stay).
+    own, the blend goes), **✕ Clear** (the blend goes, the two ends stay).
   - (3.109.0) **Path** on the bar: pick a line, curve or shape - the steps are spread along it (by its length;
     Acceleration still bunches them). **⟳ Rotate** turns each step with the path, **⤒ Ends** moves the two ends onto
     the path's start and end. Change or move the path and the blend follows it; (straight) puts it back.
   - A closed shape blends with a closed shape, an open line with an open line; each change is one undo step.
+  - (3.231.0) **It works the usual vector-suite way now:**
+    - The steps appear **while you drag**, as soon as the pointer is over the second shape. **Alt + drag** draws the path
+      the steps follow as you go (the path is the blend's own, hidden; ✕ Clear takes it too, ⤓ Separate shows it).
+    - A click on a blend's steps with the Blend tool picks it. On the canvas: a **□ start** and a **■ end** handle -
+      drag one to move that end (the steps follow live; Shift = straight across / up; Esc cancels), the dashed
+      **control line** between them, and two **acceleration markers** on it: **▲ objects** and **▼ colours** - drag
+      them along the line.
+    - The bar: **⇶ Steps** or **⟷ Spacing** (a fixed distance between the steps), **∠ Direction** (each step turned by
+      its share of the angle) and **➰ Loop** (with a direction, the steps also travel round an arc), the colours
+      **➝ Direct / ↻ Clockwise / ↺ Counter-clockwise** round the colour wheel, **Objects** and **Colours**
+      acceleration (**🔗** locks them together), **⤡ Sizes** (the acceleration changes the sizes too - off: only the
+      spacing), the **Path**, **⤧ Map nodes** (click a point on the start shape's outline, then the point on the end
+      shape that should meet it - the steps stop twisting; ✕ Map forgets it), **✂ Split** (click a step - or
+      double-click it - and it becomes a shape of its own with a blend on each side; move it and both follow),
+      **⨝ Fuse** (a split joined again), **⧉ Copy from…** (another blend's settings), **⤓ Separate**, **✕ Clear**.
+    - The ends' opacity blends too. **Duplicate (Ctrl+D)** of a blend copies its two ends with it (one undo step).
 - **Contour tool**: press in a shape, a text or a picture layer and drag.
   - Let go **outside** it = rings round the outside; let go **inside** it = rings inside the edge. How far you drag
     sets the space between the rings.
