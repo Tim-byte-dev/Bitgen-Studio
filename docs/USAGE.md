@@ -11630,8 +11630,18 @@ Pick the solid, then **👁 Spine** in its 🧊 panel: the main path in orange, 
 
 Letting go is **one** 🧵 Spine step in the timeline (↶ takes it back, 👁 suppresses it, ✕ removes it); Esc while dragging = nothing.
 The section's corners move while you drag (where the model has them) and the spine follows the pointer; the solid is rebuilt when you
-let go. Today the sections must have straight sides (a cylinder's round one: "not supported yet"); a node cannot pass its neighbour
-along the spine, and a piece that carries a branch does not bend (drag the branch's ringed node instead).
+let go.
+
+3.227.0 (Tim: "round sections and irregular shapes should bend too … double click to add a node, yes the branch should bend along"):
+
+- **Any section bends** - round (a ⌭ cylinder, a tube - its hole too) or irregular (arcs, curves): the piece is rebuilt between its two
+  end sections (straight-sided pieces still just move their corners, so holes / pockets on them are kept).
+- **Double-click the spine's line** (between two dots) = a new node there - one '🧵 … a node added' step, nothing rebuilt; drag it to
+  bend the solid at that spot. (A press on the line belongs to the spine while 👁 Spine is on - it does not pick a face.)
+- **Branches bend along** - a branch (a 🔗 boss, a pushed-out side) on a piece that bends is carried with it, as far as the bend
+  moves the solid there, and stays joined.
+
+A node still cannot pass its neighbour along the spine, and a cut cannot go through a branch's junction (drag its ringed node).
 
 ### ✂ Right-click a shape you drew - Loft to / Sweep to / Remove outside / Remove inside (3.206.0)
 

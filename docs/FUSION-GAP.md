@@ -137,6 +137,7 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
   (bend there - the ends stay; Shift = carry everything after); a shared node: both follow (the junction moves with its branch) or
   right-click ▸ Only this branch moves; body3docc spinemove (cut at the section planes, corners moved, fused). Straight (polygonal)
   sections only; not yet: round sections (re-loft), revolve / sweep spines, click to add a node, typed x,y,z / Space after a drag.
+  (3.227.0) round / irregular sections bend (re-lofted), double-click the line = a node, branches on a bent piece bend along.
 
 **Round I-A+++++ - Tim's 🖼 canvases** (asked on 5 Dec 2026; claude/PROPOSAL-CANVASES.md)
 - C1. ✅ (3.218.0) 🖼 Canvas: a picture on Top / Front / Right / the sketch plane (100 px = 1 m), 📏 Calibrate (two points + their

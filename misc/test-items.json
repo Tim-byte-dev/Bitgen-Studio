@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.227.0": [
+      {
+        "id": "spine-round",
+        "text": "Sketcher: a ⌭ cylinder (⬚ Shapes), its top pushed up twice; 👁 Spine, drag a middle dot sideways - the round bar bends there (before 3.227 it was refused); try a shape with curved sides (an arc + a line) the same way",
+        "where": "📏 Sketcher ▸ 👁 Spine"
+      },
+      {
+        "id": "spine-addnode",
+        "text": "Double-click the orange spine line between two dots: a new dot appears there (one '🧵 … a node added' step); drag it - the solid bends at that spot",
+        "where": "📏 Sketcher ▸ 👁 Spine"
+      },
+      {
+        "id": "spine-branch-along",
+        "text": "A bar with a 🔗 boss on its side: drag the dot BELOW the boss (not the ringed one) - the bar bends and the boss bends along with it, still joined",
+        "where": "📏 Sketcher ▸ 👁 Spine"
+      }
+    ],
     "3.226.0": [
       {
         "id": "spine-show",

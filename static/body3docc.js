@@ -902,28 +902,70 @@
   }
   /** 3.226.0: 🧵 SPINEMOVE (ppspine.js) - the solid cut at section planes (op.planes in order along the spine, n toward its far end)
       into pieces (before the first, between each two, after the last; empty ones left out); each piece: keep | move (op.d) | lo / hi
-      (its corners on the plane before / after it moved by op.d - the faces round them follow: a bend); fused again */
+      (its section on the plane before / after it moved by op.d - the piece re-shaped between: a bend); fused again.
+      3.227.0 (Tim: "round sections and irregular shapes should bend too … yes the branch should bend along"): a bent piece's
+      BRANCHES (op.branches [{p (the base on the parent's face), n (out of it)}]) are taken off first and put back moved as far as the
+      bend moves the parent there (sunk into it a little so they stay joined); the piece itself: its corners moved (straight sides -
+      every feature on it kept) or, when its section is round / curved, re-lofted (ruled) between its two end sections. */
+  const dt3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const volOf = (R, q) => { try { return R.measureVolume(q); } catch (e) { return 0; } };
+  /** the piece's flat faces lying on the plane pl (every edge's ends on it) */
+  function capFaces(R, q, pl) {
+    const c = dt3(pl.n, pl.p), on = (pt) => Math.abs(dt3(pl.n, pt) - c) < 1e-4;
+    return q.faces.filter((f) => { if (f.geomType !== "PLANE") return false; const E = f.edges; return E.length && E.every((e) => on(e.startPoint.toTuple()) && on(e.endPoint.toTuple())); });
+  }
+  /** a ruled solid between two wires */
+  function ruled(R, wa, wb) {
+    const oc = R.getOC(), ts = new oc.BRepOffsetAPI_ThruSections(true, true, 1e-6);
+    try { ts.AddWire(wa.wrapped); ts.AddWire(wb.wrapped); ts.Build(); return R.cast(ts.Shape()); } finally { ts.delete(); }
+  }
+  /** a piece re-lofted between its section on A (moved by da) and on B (moved by db) - round / curved sections */
+  function reloft(R, q, A, B, da, db) {
+    const fa = capFaces(R, q, A), fb = capFaces(R, q, B);
+    if (fa.length !== 1 || fb.length !== 1) throw new Error("the solid's section is not one face there - it cannot be bent at that node");
+    const wa = fa[0].clone().outerWire().translate(da), wb = fb[0].clone().outerWire().translate(db);
+    let out = ruled(R, wa, wb);
+    const ha = fa[0].clone().innerWires(), hb = fb[0].clone().innerWires();
+    if (ha.length !== hb.length) throw new Error("the section's holes do not match at both ends - it cannot be bent there");
+    ha.forEach((h, k) => { const c = (w) => { const b = w.boundingBox.center; return b; }, ca = c(h), j = hb.map((x, m) => [m, Math.hypot(...c(x).map((v, z) => v - ca[z]))]).sort((u, w) => u[1] - w[1])[0][0]; out = out.cut(ruled(R, h.translate(da), hb[j].translate(db))); });
+    return out;
+  }
+  function bendPiece(R, q, A, B, act, d, branches) {
+    const L = dt3(A.n, B.p) - dt3(A.n, A.p), tOf = (p) => { const u = (dt3(A.n, p) - dt3(A.n, A.p)) / L; return act === "hi" ? u : 1 - u; };
+    let trunk = q; const parts = [];
+    for (const b of branches || []) {
+      const u = (dt3(A.n, b.p) - dt3(A.n, A.p)) / L; if (!(u > 1e-6 && u < 1 - 1e-6)) continue;
+      const part = trunk.clone().intersect(halfSpace(R, b.n, -dt3(b.n, b.p))); if (!(volOf(R, part) > 1e-6)) continue;
+      trunk = trunk.intersect(halfSpace(R, b.n.map((x) => -x), dt3(b.n, b.p)));
+      parts.push({ part, b, t: tOf(b.p) });
+    }
+    const pl = act === "hi" ? B : A, seen = new Set(), moves = [];
+    for (const f of trunk.faces) for (const e of f.edges) for (const pt of [e.startPoint.toTuple(), e.endPoint.toTuple()]) {
+      const k = pkey(pt); if (seen.has(k) || Math.abs(dt3(pl.n, pt) - dt3(pl.n, pl.p)) > 1e-4) continue; seen.add(k); moves.push({ p: pt, d });
+    }
+    try { if (moves.length) trunk = moveCorners(R, trunk, moves); }
+    catch (e) { if (!/straight edges|edges do not join/.test(e.message)) throw e; trunk = reloft(R, trunk, A, B, act === "lo" ? d : [0, 0, 0], act === "hi" ? d : [0, 0, 0]); }
+    for (const x of parts) {                                       // a branch carried along: as far as the parent moves there
+      let part = x.part;
+      const bb = part.boundingBox, size = Math.max(...[0, 1, 2].map((k) => bb.bounds[1][k] - bb.bounds[0][k])), dn = Math.hypot(...d) * size / Math.abs(L) + 0.5;
+      const base = capFaces(R, part, { p: x.b.p, n: x.b.n });
+      for (const f of base) { try { part = part.fuse(prism(R, f, x.b.n.map((v) => -v * dn))); } catch (e) { /* not sunk */ } }
+      trunk = trunk.fuse(part.translate(d.map((v) => v * x.t)));
+    }
+    return trunk;
+  }
   function spineMove(R, body, op) {
-    const P = op.planes || [], d = (op.d || [0, 0, 0]).map(Number), dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], out = [];
+    const P = op.planes || [], d = (op.d || [0, 0, 0]).map(Number), out = [];
     if (!P.length) throw new Error("that node is not on the spine any more");
     for (let i = 0; i <= P.length; i++) {
       let q = body.clone();
-      if (i > 0) q = q.intersect(halfSpace(R, P[i - 1].n, -dt(P[i - 1].n, P[i - 1].p)));
-      if (i < P.length) q = q.intersect(halfSpace(R, P[i].n.map((x) => -x), dt(P[i].n, P[i].p)));
-      let v = 0; try { v = R.measureVolume(q); } catch (e) { v = 0; }
-      if (!(v > 1e-6)) continue;
+      if (i > 0) q = q.intersect(halfSpace(R, P[i - 1].n, -dt3(P[i - 1].n, P[i - 1].p)));
+      if (i < P.length) q = q.intersect(halfSpace(R, P[i].n.map((x) => -x), dt3(P[i].n, P[i].p)));
+      if (!(volOf(R, q) > 1e-6)) continue;
       const act = (op.acts || [])[i] || "keep";
       if (act === "move") q = q.translate(d);
-      else if (act === "hi" || act === "lo") {
-        const pl = act === "hi" ? P[i] : P[i - 1], seen = new Set(), moves = [];
-        if (pl) for (const f of q.faces) for (const e of f.edges) for (const pt of [e.startPoint.toTuple(), e.endPoint.toTuple()]) {
-          const k = pkey(pt); if (seen.has(k) || Math.abs(dt(pl.n, pt) - dt(pl.n, pl.p)) > 1e-4) continue; seen.add(k); moves.push({ p: pt, d });
-        }
-        if (moves.length) {
-          try { q = moveCorners(R, q, moves); }
-          catch (e) { throw new Error(/straight edges/.test(e.message) ? "the section at that node has no corners - a round profile is not supported yet" : e.message); }
-        }
-      }
+      else if ((act === "hi" || act === "lo") && P[i - 1] && P[i]) q = bendPiece(R, q, P[i - 1], P[i], act, d, op.branches);
+      else if (act === "hi" || act === "lo") throw new Error("the piece to bend has no section at its other end");
       out.push(q);
     }
     if (!out.length) throw new Error("nothing of the solid at that node");
@@ -1059,7 +1101,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, halfSpace, spineMove, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves };
+  const Body3DOCC = { load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

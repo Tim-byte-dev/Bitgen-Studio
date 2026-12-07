@@ -178,24 +178,37 @@
   }
   const biggest = (prs) => prs.reduce((b, p) => (!b || Math.abs(p.area || 0) > Math.abs(b.area || 0) ? p : b), null);
   /** the nodes a 🧵 step moves, as the engine moved the solid */
-  function moved(sp, f) {
-    const key = f.node, nd = sp.nodes[key]; if (!nd) return [];
-    const W = pathOf(sp, key); if (!W) return [];
-    const P = sp.paths[W.k], out = new Set();
-    const withBranches = (k0) => { out.add(k0); sp.branches.filter((b) => b.root === k0).forEach((b) => sp.paths[b.path].slice(1).forEach((x) => withBranches(x))); };
-    if (nd.kind === "base" || (nd.shared && f.follow === false)) {        // the branch alone: its base slides
-      const b = nd.shared ? sp.branches.find((x) => x.root === key) : sp.branches.find((x) => x.path === W.k);
-      if (b) out.add(sp.paths[b.path][1]);
-      return [...out];
+  /** how far a point moves under a plan (the engine's rule for a piece: keep / move / hi / lo - a bent piece moves its points by
+      the share of the way from its fixed end) -> [x, y, z] */
+  function dispAt(pl, q) {
+    const P = pl.planes, A = pl.acts, d = pl.d, Z = [0, 0, 0];
+    let i = 0;
+    for (let j = 0; j < P.length; j++) {
+      const sj = dot(P[j].n, sub(q, P[j].p));
+      if (Math.abs(sj) < 1e-4) return A[j] === "hi" || A[j] === "move" || A[j + 1] === "lo" || A[j + 1] === "move" ? d.slice() : Z;
+      if (sj > 0) i = j + 1;
     }
-    if (f.carry && W.i > 0) { for (let i = W.i; i < P.length; i++) withBranches(P[i]); return [...out]; }
-    withBranches(key); return [...out];
+    const act = A[i] || "keep"; if (act === "move") return d.slice(); if (act === "keep" || !P[i - 1] || !P[i]) return Z;
+    const n = P[i - 1].n, u = (dot(n, q) - dot(n, P[i - 1].p)) / ((dot(n, P[i].p) - dot(n, P[i - 1].p)) || 1);
+    return mul(d, act === "hi" ? u : 1 - u);
   }
+  /** a 🧵 step: the nodes moved as the engine moved the solid (a branch as a whole, as its root - unless the branch alone moves) */
   function apply(sp, f) {
-    const d = (f.d || [0, 0, 0]).map(Number), base = sp.nodes[f.node] && (sp.nodes[f.node].kind === "base" || (sp.nodes[f.node].shared && f.follow === false));
-    const b = base ? sp.branches.find((x) => x.root === f.node || sp.paths[x.path][1] === f.node) : null;
-    const dd = b ? sub(d, mul(b.n, dot(d, b.n))) : d;                     // a branch's base slides in its face
-    for (const k of moved(sp, f)) { const nd = sp.nodes[k]; nd.p = add(nd.p, dd); if (nd.sec) nd.sec = nd.sec.map((q) => add(q, dd)); }
+    if (f.add) { addNode(sp, f); return; }
+    const pl = planFor(sp, f.node, { carry: f.carry, follow: f.follow, d: f.d }); if (!pl || !pl.planes) return;
+    const rootOf = {}; sp.branches.forEach((b) => sp.paths[b.path].slice(1).forEach((k) => { rootOf[k] = b.root; }));
+    const D = {}; for (const k of Object.keys(sp.nodes)) D[k] = dispAt(pl, sp.nodes[k].p);
+    if (!pl.branch) for (const k of Object.keys(rootOf)) { let r = rootOf[k]; while (rootOf[r]) r = rootOf[r]; D[k] = D[r]; }
+    for (const k of Object.keys(sp.nodes)) { const nd = sp.nodes[k], dd = D[k]; if (!dd[0] && !dd[1] && !dd[2]) continue; nd.p = add(nd.p, dd); if (nd.sec) nd.sec = nd.sec.map((q) => add(q, dd)); }
+  }
+  /** 3.227.0 (Tim: "double click to add a node"): a node added where it was double-clicked (f.at, projected on the nearest segment) */
+  function addNode(sp, f) {
+    const s = nearestSeg(sp, (f.at || [0, 0, 0]).map(Number)); if (!s) return;
+    const P = sp.paths[s.k], A = sp.nodes[P[s.i]], B = sp.nodes[P[s.i + 1]], base = !A.shared ? A : B;
+    const n = base.n.slice(), key = f.id + ":n";
+    const sec = base.sec ? base.sec.map((q) => add(q, mul(n, dot(n, sub(s.at, base.p))))) : null;
+    sp.nodes[key] = { key, p: s.at.map(r6), n, sec, shared: false, fid: f.id, path: s.k, kind: "mid" };
+    P.splice(s.i + 1, 0, key);
   }
 
   /* ================================ the engine's cuts for a node ================================ */
@@ -209,13 +222,11 @@
     const W = pathOf(sp, key); if (!W) return { why: "that node is not on the spine" };
     const P = sp.paths[W.k], d = (o.d || [0, 0, 0]).map(Number), carry = !!o.carry;
     const sec = (k) => sp.nodes[k] && !sp.nodes[k].shared;
-    const roundAt = (k) => !sp.nodes[k].sec;
     // a branch alone (its base, or a shared node with follow off): the cut at its face, the piece past it leans
     const b = nd.kind === "base" ? sp.branches.find((x) => x.path === W.k) : nd.shared && o.follow === false ? sp.branches.find((x) => x.root === key) : null;
     if (b) {
       const BP = sp.paths[b.path], bn = sp.nodes[BP[1]], nx = BP[2] ? sp.nodes[BP[2]] : null;
       if (b.kind === "weld") return { weld: b.fid, d: sub(d, mul(b.n, dot(d, b.n))) };
-      if (roundAt(BP[1])) return { why: "the section at that node has no corners - a round profile is not supported yet" };
       return { planes: [plane(bn)].concat(nx ? [plane(nx)] : []), acts: ["keep", "lo"].concat(nx ? ["keep"] : []), d: sub(d, mul(b.n, dot(d, b.n))).map(r6), branch: true };
     }
     const S = P.map((k, i) => ({ k, i })).filter((x) => sec(x.k)), j = S.findIndex((x) => x.k === key);
@@ -224,45 +235,40 @@
     // a section may not pass its neighbours along the path (the pieces would turn inside out)
     const ax = nd.n, ad = dot(ax, d), at0 = (k) => dot(ax, sp.nodes[k].p), lo0 = nd.shared ? nd.ext[0] : dot(ax, nd.p), hi0 = nd.shared ? nd.ext[1] : dot(ax, nd.p);
     const PASS = "it would pass the next node along the spine - drag it less far (or drag that node too)";
-    if (!nd.shared && roundAt(key)) return { why: "the section at that node has no corners - a round profile is not supported yet" };
+    const done = (r) => {                                                  // 3.227.0: the branches on this path bend along (the engine takes them off the bent pieces and puts them back moved)
+      if (!r.planes) return r;
+      const roots = P.filter((k) => sp.nodes[k].shared && k !== key), cut = r.planes.map((q) => dot(ax, q.p));
+      for (const k of roots) { const e = sp.nodes[k].ext; if (e && cut.some((c) => c > e[0] + 1e-6 && c < e[1] - 1e-6)) return { why: "a branch sits across the node next to this one - drag that branch's ringed node instead" }; }
+      r.branches = roots.map((k) => { const b = sp.branches.find((x) => x.root === k); return b ? { p: sp.nodes[sp.paths[b.path][1]].p.map(r6), n: b.n.map(r6) } : null; }).filter(Boolean);
+      return r;
+    };
     if (nd.shared) {
       const dir = nd.n, at = (s) => add(nd.p, mul(dir, s - dot(dir, nd.p))), a = plane(nd, at(nd.ext[0])), bq = plane(nd, at(nd.ext[1]));
-      if (prev && between(prev.i, W.i).length) return { why: "another branch is joined between this one and the node before it - move that one first" };
       const along = (k) => dot(dir, sp.nodes[k].p);
       if ((prev && nd.ext[0] <= along(prev.k) + 1e-6) || (next && nd.ext[1] >= along(next.k) - 1e-6)) return { why: "the branch sits across a node of its parent - drag that node, or the branch's own nodes" };
       if (prev && lo0 + ad <= at0(prev.k) + 0.1) return { why: PASS };
       if (!carry && next && hi0 + ad >= at0(next.k) - 0.1) return { why: PASS };
-      if (carry || !next) return { planes: [prev ? plane(sp.nodes[prev.k]) : null, a].filter(Boolean), acts: (prev ? ["keep", "hi"] : ["keep"]).concat(["move"]), d: d.map(r6) };
-      if (between(W.i, next.i).length) return { why: "another branch is joined between this one and the node after it - move that one first" };
-      return { planes: [prev ? plane(sp.nodes[prev.k]) : null, a, bq, plane(sp.nodes[next.k])].filter(Boolean), acts: (prev ? ["keep", "hi"] : ["keep"]).concat(["move", "lo", "keep"]), d: d.map(r6) };
+      if (carry || !next) return done({ planes: [prev ? plane(sp.nodes[prev.k]) : null, a].filter(Boolean), acts: (prev ? ["keep", "hi"] : ["keep"]).concat(["move"]), d: d.map(r6) });
+      return done({ planes: [prev ? plane(sp.nodes[prev.k]) : null, a, bq, plane(sp.nodes[next.k])].filter(Boolean), acts: (prev ? ["keep", "hi"] : ["keep"]).concat(["move", "lo", "keep"]), d: d.map(r6) });
     }
     if (!prev && !next) return { why: "a single node cannot move" };
     if (prev && lo0 + ad <= at0(prev.k) + 0.1) return { why: PASS };
     if (next && !carry && hi0 + ad >= at0(next.k) - 0.1) return { why: PASS };
-    if (!next) {                                                          // the far end: its face's corners
-      if (between(prev.i, W.i).length) return { why: "a branch is joined on the piece that would lean - drag its ringed node instead" };
-      return { planes: [plane(sp.nodes[prev.k]), plane(nd)], acts: ["keep", "hi", "keep"], d: d.map(r6) };
-    }
-    if (!prev) {                                                          // the start
-      if (between(W.i, next.i).length) return { why: "a branch is joined on the piece that would lean - drag its ringed node instead" };
-      return { planes: [plane(nd), plane(sp.nodes[next.k])], acts: ["keep", "lo", "keep"], d: d.map(r6) };
-    }
-    if (carry) {
-      if (between(prev.i, W.i).length) return { why: "a branch is joined on the piece that would bend - drag its ringed node instead" };
-      return { planes: [plane(sp.nodes[prev.k]), plane(nd)], acts: ["keep", "hi", "move"], d: d.map(r6) };
-    }
-    if (between(prev.i, next.i).length) return { why: "a branch is joined on a piece that would bend - drag its ringed node instead (or Shift = carry)" };
-    return { planes: [plane(sp.nodes[prev.k]), plane(nd), plane(sp.nodes[next.k])], acts: ["keep", "hi", "lo", "keep"], d: d.map(r6) };
+    if (!next) return done({ planes: [plane(sp.nodes[prev.k]), plane(nd)], acts: ["keep", "hi", "keep"], d: d.map(r6) });   // the far end
+    if (!prev) return done({ planes: [plane(nd), plane(sp.nodes[next.k])], acts: ["keep", "lo", "keep"], d: d.map(r6) });   // the start
+    if (carry) return done({ planes: [plane(sp.nodes[prev.k]), plane(nd)], acts: ["keep", "hi", "move"], d: d.map(r6) });
+    return done({ planes: [plane(sp.nodes[prev.k]), plane(nd), plane(sp.nodes[next.k])], acts: ["keep", "hi", "lo", "keep"], d: d.map(r6) });
   }
   /** body3d's plan for a 🧵 step: the spine of the features before it (index fi) -> the cuts | null (then the stored ones) */
   function planStep(body, sketchOf, fi, f) {
     const sk = new Proxy({}, { get: (t, id) => sketchOf(id) || undefined });
     const sp = spineOf(body, sk, fi); if (!sp.ok) return null;
+    if (f.add) return { add: true };
     const r = planFor(sp, f.node, { carry: f.carry, follow: f.follow, d: f.d }); return r && r.planes ? r : null;
   }
   /** the words for the timeline / panel */
-  const spineText = (f) => (f.carry ? "carried" : "bent") + " " + r6(Math.hypot(...(f.d || [0, 0, 0]))) + " mm";
-  const pure = { JUNC, centroidOf, cornersOf, spineOf, pathOf, nearestSeg, moved, planFor, planStep, sectionNodes, spineText, dirAt };
+  const spineText = (f) => (f.add ? "added" : (f.carry ? "carried" : "bent") + " " + r6(Math.hypot(...(f.d || [0, 0, 0]))) + " mm");
+  const pure = { JUNC, centroidOf, cornersOf, spineOf, pathOf, nearestSeg, dispAt, addNode, planFor, planStep, sectionNodes, spineText, dirAt };
   if (!root.document || !root.document.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
   /* ================================ the browser ================================ */
@@ -314,7 +320,7 @@
     bt.onclick = () => toggle(so.id);
     box.appendChild(bt);
     if (on) box.appendChild(el("div", "sw", sp.ok ? "🧵 " + Object.keys(sp.nodes).filter((k) => !sp.nodes[k].shared).length + " nodes" + (sp.branches.length ? ", " + sp.branches.length + " branch" + (sp.branches.length > 1 ? "es" : "") : "")
-      + " - drag a dot: the solid BENDS there (Shift = CARRY everything after it); right-click a ringed node: who follows" : "🧵 " + sp.why));
+      + " - drag a dot: the solid BENDS there (Shift = CARRY everything after it); double-click the line: a new node; right-click a ringed node: who follows" : "🧵 " + sp.why));
     b.appendChild(box);
   }
   function toggle(sid, want) {
@@ -396,10 +402,30 @@
       const W = root.PPWeld, f = so.body.features.find((x) => x.id === pl.weld), ctx = W && f && W.ctxOf(f, S.meshCached(so)); if (!ctx) return Promise.resolve(false);
       return W.setSlide(sid, pl.weld, W.moved(ctx, pl.d));
     }
-    return S.addFeat(so.id, { type: "spine", node: key, d: d.map(r6), carry: !!carry, follow: follow !== false, planes: pl.planes, acts: pl.acts }).then((ok) => {
+    return S.addFeat(so.id, { type: "spine", node: key, d: d.map(r6), carry: !!carry, follow: follow !== false, planes: pl.planes, acts: pl.acts, branches: pl.branches || [] }).then((ok) => {
       say(ok ? "🧵 " + so.name + ": the node " + (carry ? "carried" : "bent") + " " + r6(Math.hypot(...d)) + " mm - a 🧵 Spine step in its timeline (Ctrl+Z: back)" : "🧵 not moved - " + ((S.state && S.state.err) || "it did not build"));
       overlay(); return ok;
     });
+  }
+
+  /* ---- 3.227.0: a double-click on the spine's line (not on a dot) = a node added there - ONE step */
+  function segAt(ev) {
+    const st = ST(), V = st && st.V, S = SO(); if (!V || !V.screen || !V.canvas) return null;
+    const r = V.canvas.getBoundingClientRect(), m = [ev.clientX - r.left, ev.clientY - r.top]; let best = null;
+    for (const so of shownSolids()) {
+      const sp = spineFor(so); if (!sp.ok) continue;
+      sp.paths.forEach((Pk, k) => { for (let i = 0; i + 1 < Pk.length; i++) {
+        if (k > 0 && i === 0) continue;
+        const a = sp.nodes[Pk[i]].p, b = sp.nodes[Pk[i + 1]].p, sa = V.screen(S.toWorld(so.fr, a)), sb = V.screen(S.toWorld(so.fr, b));
+        const ab = [sb[0] - sa[0], sb[1] - sa[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1, t = Math.max(0, Math.min(1, ((m[0] - sa[0]) * ab[0] + (m[1] - sa[1]) * ab[1]) / L2));
+        const dd = Math.hypot(sa[0] + ab[0] * t - m[0], sa[1] + ab[1] * t - m[1]);
+        if (dd <= 7 && t > 0.02 && t < 0.98 && (!best || dd < best.d)) best = { so, d: dd, at: add(a, mul(sub(b, a), t)).map(r6) };
+      } });
+    }
+    return best;
+  }
+  function addAt(sid, at) {
+    return SO().addFeat(sid, { type: "spine", add: true, at, node: "" }).then((ok) => { say(ok ? "🧵 a node added on the spine - drag it to bend the solid there (Ctrl+Z: back)" : "🧵 no node added - " + ((SO().state && SO().state.err) || "")); overlay(); return ok; });
   }
 
   /* ---- right-click a shared node: who follows */
@@ -429,7 +455,15 @@
     if (!onCanvas(ev) || !U.on.size) return;
     if (ev.button === 2) { const h = nodeAt(ev); U.rdown = h && h.sp.nodes[h.key].shared ? { h, x: ev.clientX, y: ev.clientY } : null; if (U.rdown) { ev.preventDefault(); ev.stopImmediatePropagation(); } return; }
     if (ev.button !== 0 || (SO() && SO().sess && SO().sess())) return;
-    const h = nodeAt(ev); if (!h) return;
+    const h = nodeAt(ev);
+    if (!h) {                                                             // 3.227.0: the second press of a double-click on the line
+      const g = segAt(ev), L = U.lastSeg; U.lastSeg = g ? { t: Date.now(), x: ev.clientX, y: ev.clientY, g } : null;
+      if (!g) return;
+      ev.preventDefault(); ev.stopImmediatePropagation(); U.swallow = Date.now() + 600;   // a press on the line is the spine's (not a face pick)
+      if (L && Date.now() - L.t < 450 && Math.hypot(ev.clientX - L.x, ev.clientY - L.y) < 7 && L.g.so.id === g.so.id) { U.lastSeg = null; addAt(g.so.id, g.at); }
+      else say("🧵 double-click the spine's line to add a node there");
+      return;
+    }
     ev.preventDefault(); ev.stopImmediatePropagation();
     try { ST().V.canvas.setPointerCapture(ev.pointerId); } catch (e) { /* fine */ }
     begin(ev, h);
@@ -442,12 +476,13 @@
     root.addEventListener("pointermove", (ev) => { if (U.drag) { ev.preventDefault(); ev.stopImmediatePropagation(); moveTo(ev); } }, true);
     root.addEventListener("pointerup", (ev) => {
       if (ev.button === 2 && U.rdown) { const r = U.rdown; U.rdown = null; ev.preventDefault(); ev.stopImmediatePropagation(); menu(r.h, ev.clientX, ev.clientY); return; }
-      if (!U.drag) return; ev.preventDefault(); ev.stopImmediatePropagation(); U.swallow = Date.now() + 400; finish();
+      if (!U.drag) { if (U.swallow && Date.now() < U.swallow && onCanvas(ev)) { ev.preventDefault(); ev.stopImmediatePropagation(); } return; }
+      ev.preventDefault(); ev.stopImmediatePropagation(); U.swallow = Date.now() + 400; finish();
     }, true);
     ["click", "dblclick"].forEach((t) => root.addEventListener(t, (ev) => { if (U.swallow && Date.now() < U.swallow && onCanvas(ev)) { ev.stopImmediatePropagation(); ev.preventDefault(); } }, true));
     root.addEventListener("contextmenu", (ev) => { if (U.menu && onCanvas(ev)) ev.preventDefault(); }, true);
     root.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && (U.drag || U.menu)) { ev.preventDefault(); ev.stopImmediatePropagation(); closeMenu(); cancel(); } }, true);
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", install); else root.setTimeout(install, 0);
-  root.PPSpine = Object.assign({}, pure, { state: U, overlay, panel, toggle, nodeAt, commit, setFollow, wantsRight, cancel });
+  root.PPSpine = Object.assign({}, pure, { state: U, overlay, panel, toggle, nodeAt, segAt, addAt, commit, setFollow, wantsRight, cancel });
 })(typeof window !== "undefined" ? window : globalThis);

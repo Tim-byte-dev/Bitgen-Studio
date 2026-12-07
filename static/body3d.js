@@ -298,7 +298,9 @@
     if (t === "spine") {
       const pl = (x) => ({ p: v3n(x && x.p, [0, 0, 0]), n: v3n(x && x.n, [0, 0, 1]) });
       Object.assign(o, { node: String(o.node || ""), d: v3n(o.d, [0, 0, 0]), carry: !!o.carry, follow: o.follow !== false, planes: (Array.isArray(o.planes) ? o.planes : []).map(pl),
-        acts: (Array.isArray(o.acts) ? o.acts : []).map((x) => (["keep", "hi", "lo", "move"].includes(x) ? x : "keep")) });
+        acts: (Array.isArray(o.acts) ? o.acts : []).map((x) => (["keep", "hi", "lo", "move"].includes(x) ? x : "keep")),
+        branches: (Array.isArray(o.branches) ? o.branches : []).map(pl) });   // 3.227.0: + the branches that bend along
+      if (o.add) { o.add = true; o.at = v3n(o.at, [0, 0, 0]); } else { delete o.add; delete o.at; }   // 3.227.0: a node added (double-click) - no material
     }
     if (t === "combine") Object.assign(o, { mode: ["join", "cut", "intersect"].includes(o.mode) ? o.mode : "join", tool: o.tool || { params: [], features: [] }, steps: Array.isArray(o.steps) ? o.steps : [] });
     return o;
@@ -867,9 +869,11 @@
           if (f.type === "edgecurve") ops.push({ op: "edgecurve", id: f.id, ref: f.ref, h: f.h, how: f.how, fn: f.fn });   // 3.214.0
           if (f.type === "vmove") { if (!f.moves.length) throw bad("no corners to move"); ops.push({ op: "vmove", id: f.id, moves: f.moves }); }
           if (f.type === "spine") {                                     // 3.226.0: 🧵 the cuts from the spine of the steps before it (ppspine.js)
-            const SP = root.PPSpine, g = SP && SP.planStep ? SP.planStep(body, sketchOf, fi, f) : null, pl = g || { planes: f.planes, acts: f.acts, d: f.d };
-            if (!pl.planes || !pl.planes.length) throw bad("that node is not on the spine any more");
-            ops.push({ op: "spinemove", id: f.id, planes: pl.planes, acts: pl.acts, d: pl.d || f.d });
+            if (!f.add) {                                               // 3.227.0: an added node builds nothing
+              const SP = root.PPSpine, g = SP && SP.planStep ? SP.planStep(body, sketchOf, fi, f) : null, pl = g || { planes: f.planes, acts: f.acts, d: f.d, branches: f.branches };
+              if (!pl.planes || !pl.planes.length) throw bad("that node is not on the spine any more");
+              ops.push({ op: "spinemove", id: f.id, planes: pl.planes, acts: pl.acts, d: pl.d || f.d, branches: pl.branches || [] });
+            }
           }
           if (f.type === "offsetface") { const ins = val(f.inset, values, "inset"); if (Math.abs(ins) < 1e-6) throw bad("the inset is 0"); ops.push({ op: "offsetface", id: f.id, ref: f.ref, inset: ins, depth: val(f.depth, values, "depth") }); }
           if (f.type === "facesweep") {                                   // 3.170.0: ⤳ a picked face swept (ppbrep's ◇ Pick)

@@ -67,8 +67,13 @@ const body = (feats) => ({ params: [], features: feats });
   check("a shared node, OFF (only the branch): the cut at the branch's face, its base slides (d in the face)", pj2.planes && pj2.branch && near(pj2.planes[0].p[0], 20) && pj2.acts.join() === "keep,lo,keep" && nearA(pj2.d, [0, 0, 5]), pj2);
   check("a node dragged past its neighbour along the spine (z 40 -> 75, past 70) = refused in words; carried that far = fine",
     /would pass the next node/.test(SP.planFor(s2, "e:1", { d: [0, 0, 35] }).why || "") && !!SP.planFor(s2, "e:1", { d: [0, 0, 35], carry: true }).planes && /would pass/.test(SP.planFor(s2, "p1:1", { d: [0, 0, -31] }).why || ""));
-  check("bending a node whose piece carries a branch = refused in words", /branch is joined/.test(pr.why || ""), pr);
-  check("a round section = refused in words", /round profile is not supported/.test(SP.planFor(SP.spineOf(body([ext()]), { k: { shapeProfiles: [{ outer: [{ k: "C", c: [0, 0], r: 5 }], holes: [], area: 78 }] } }), "e:1", { d: [1, 0, 0] }).why || ""));
+  check("bending next to a branch whose junction spans the whole side = refused in words (the cut would go through it)", /sits across/.test(pr.why || ""), pr);
+  const rs = SP.planFor(SP.spineOf(body([ext()]), { k: { shapeProfiles: [{ outer: [{ k: "C", c: [0, 0], r: 5 }], holes: [], area: 78 }] } }), "e:1", { d: [1, 0, 0] });
+  check("3.227.0: a round section can move too (the cuts planned)", rs.planes && rs.acts.join() === "keep,hi,keep", rs);
+  // 3.227.0: a node added by a double-click (no material) - on the segment, a square section there
+  const sa = SP.spineOf(body([ext(), B3.normFeature({ id: "n1", type: "spine", name: "Spine 1", add: true, at: [12, 9, 15] })]), sk);
+  check("a node added at (12, 9, 15) = on the axis at z 15, between the two, its section the square there", JSON.stringify(sa.paths[0]) === JSON.stringify(["e:0", "n1:n", "e:1"]) && nearA(sa.nodes["n1:n"].p, [10, 10, 15]) && near(sa.nodes["n1:n"].sec[0][2], 15), sa.paths);
+  check("dispAt: a bent piece moves its points by their share of the way", (() => { const pl = { planes: [{ p: [0, 0, 0], n: [0, 0, 1] }, { p: [0, 0, 40], n: [0, 0, 1] }], acts: ["keep", "hi", "keep"], d: [4, 0, 0] }; return nearA(SP.dispAt(pl, [0, 0, 10]), [1, 0, 0]) && nearA(SP.dispAt(pl, [0, 0, 40]), [4, 0, 0]) && nearA(SP.dispAt(pl, [0, 0, -1]), [0, 0, 0]); })());
 
   // ---- a 🧵 step moves the nodes as the engine does
   const sf = (o) => B3.normFeature(Object.assign({ id: "s1", type: "spine", name: "Spine 1" }, o));
@@ -113,12 +118,25 @@ const body = (feats) => ({ params: [], features: feats });
     check("both follow: cuts 40 / 49.5 / 60.5 / 70 - its corners / moved / its corners", pw.planes && pw.planes.map((q) => q.p[2]).join() === "40,49.5,60.5,70" && pw.acts.join() === "keep,hi,move,lo,keep", pw);
     check("OFF on a 🔗 boss = its slide in the face (d in the face: x dropped)", pw0.weld === "w2" && nearA(pw0.d, [0, 0, 5]), pw0);
     const wt = build(bar.concat([wb])), w1 = build(bar.concat([wb, sf({ node: "w2:r", d: [0, 0, 5] })]));
+    const one = (b) => (b.solids ? b.solids.length : 1) === 1;
     const bossBox = (b) => bb(b.intersect(R.makeBaseBox(100, 100, 300).translate([70.5, 0, -100])));
     check("the T: 40 000 + 1 500 mm³, the boss at z 50 .. 60", near(R.measureVolume(wt.body), 41500, 1e-2) && nearA(bossBox(wt.body).map((a) => a[2]), [50, 60], 1e-3), [R.measureVolume(wt.body), bossBox(wt.body)]);
     check("its shared node moved 5 mm along, both following: the junction + boss moved rigidly (z 55 .. 65), the volume kept, the bar's ends kept",
       w1.body && !w1.warnings.length && near(R.measureVolume(w1.body), 41500, 1e-2) && nearA(bossBox(w1.body).map((a) => a[2]), [55, 65], 1e-3) && near(bb(w1.body)[1][2], 100, 1e-3), [w1.warnings, w1.body && R.measureVolume(w1.body), w1.body && bossBox(w1.body)]);
-    const rnd = build([ext(), sf({ node: "e:1", d: [1, 0, 0], planes: [{ p: [0, 0, 0], n: [0, 0, 1] }, { p: [0, 0, 40], n: [0, 0, 1] }], acts: ["keep", "hi", "keep"] })], { k: { shapeProfiles: [{ outer: [{ k: "C", c: [10, 10], r: 5 }], holes: [], area: 78.5 }] } });
-    check("a round section (a cylinder): the step fails in words", rnd.warnings.some((w) => /round profile is not supported/.test(w.msg)) || rnd.errors.some((w) => /round profile/.test(w.msg)), [rnd.warnings, rnd.errors]);
+    // 3.227.0: round + irregular sections bend (re-lofted), a branch on a bent piece bends along, an added node
+    const C = (r) => ({ k: { shapeProfiles: [{ outer: [{ k: "C", c: [10, 10], r }], holes: [], area: Math.PI * r * r }] } });
+    const rb = build(bar.concat([sf({ node: "e:1", d: [0, 10, 0] })]), C(10)), r0 = build(bar, C(10));
+    check("a ROUND bar (⌀ 20, 100 long) bent 10 mm at its middle: re-lofted - the same volume (π·100·100), y up to 30", r0.body && rb.body && !rb.warnings.length && near(R.measureVolume(rb.body), Math.PI * 10000, 2) && near(bb(rb.body)[1][1], 30, 0.01), [rb.warnings, rb.body && R.measureVolume(rb.body), rb.body && bb(rb.body)]);
+    const Dk = { k: { shapeProfiles: [{ outer: [{ k: "L", a: [0, 0], b: [20, 0] }, { k: "A", a: [20, 0], m: [10, 10], b: [0, 0] }], holes: [], area: 157 }] } };
+    const d0 = build(bar, Dk), d1 = build(bar.concat([sf({ node: "e:1", d: [3, 0, 0] })]), Dk);
+    check("an IRREGULAR (D-shaped: a line + an arc) bar bent: the same volume, x up to 23", d0.body && d1.body && !d1.warnings.length && near(R.measureVolume(d1.body), R.measureVolume(d0.body), 1) && near(bb(d1.body)[1][0], 23, 0.01), [d1.warnings, d0.body && R.measureVolume(d0.body), d1.body && R.measureVolume(d1.body), d1.body && bb(d1.body)]);
+    const wb2 = build(bar.concat([wb, sf({ node: "e:1", d: [0, 10, 0] })]));
+    check("the bar's node at z 40 bent 10 mm in y with the 🔗 boss on the piece after it (z 50..60): the boss bends along - moved half way (y 10..20), the volume kept, one solid",
+      wb2.body && !wb2.warnings.length && near(R.measureVolume(wb2.body), 41500, 1) && nearA(bossBox(wb2.body).map((a) => a[1]), [10, 20], 0.01) && one(wb2.body), [wb2.warnings, wb2.body && R.measureVolume(wb2.body), wb2.body && bossBox(wb2.body)]);
+    const wb3 = build(bar.concat([wb, sf({ node: "e:1", d: [5, 0, 0] })]));
+    check("bent toward the boss (x 5): the boss moved 2.5 out (to x 37.5) and still joined (one solid)", wb3.body && !wb3.warnings.length && near(bb(wb3.body)[1][0], 37.5, 0.01) && one(wb3.body), [wb3.warnings, wb3.body && bb(wb3.body), wb3.body && one(wb3.body)]);
+    const an = build([ext(), B3.normFeature({ id: "n1", type: "spine", name: "Spine 1", add: true, at: [10, 10, 20] }), sf({ node: "n1:n", d: [0, 5, 0] })]);
+    check("a node added at z 20 then bent 5 mm: 16 000 mm³ kept, y up to 25, the ends kept", an.body && !an.warnings.length && near(R.measureVolume(an.body), 16000, 0.5) && nearA(bb(an.body), [[0, 0, 0], [20, 25, 40]], 0.01), [an.warnings, an.errors, an.body && bb(an.body)]);
   } else console.log("SKIP: OpenCascade (replicad) is not here");
 
   // ---- wiring
