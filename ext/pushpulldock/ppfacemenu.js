@@ -204,6 +204,7 @@
     const n = use.length, what = n > 1 ? "the " + n + " picked faces" : "the face";
     return { head: "▢ A face of " + so.name, keepSel: true, items: [
       ["⬍ Offset face" + (n > 1 ? "s (" + n + ")" : "") + "…", "Move " + what + " out (or in - a minus) along the normal - the faces round it stretch to follow; a round face (a hole, a post) changes its radius", () => S.startPick(so.id, "faceoffset", { dist: String(nice(span * 0.05)), refs: use.map((x) => x.ref) })],
+      ["🗺 Depth map" + (n > 1 ? " (" + n + " faces)" : "") + "…", "Mold " + what + " to a depth map, like Blender's Displace - a picture, ✨ one made from a photo, or a 🖼 canvas; white up, black down", () => (root.PPDepth ? root.PPDepth.start(so, use.map((x) => x.ref), span) : null)],   // 3.242.0
       ["⇧ Push/Pull…", "Push the face out as a block (a boss) or in (a minus - a pocket)", () => S.startPick(so.id, "pushface", { dist: String(nice(span * 0.1)), ref: h.ref })],
       ["⧈ Inset outline…", "A new outline inside the face, pushed in or out", () => S.startPick(so.id, "offsetface", { inset: L.inset || String(nice(span * 0.05)), depth: "0", ref: h.ref })]] };
   }

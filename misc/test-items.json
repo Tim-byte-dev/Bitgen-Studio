@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.242.0": [
+      {
+        "id": "depthmap-picture",
+        "text": "Sketcher: make a box, click its top face, right-click it ▸ 🗺 Depth map… ▸ 📁 Picture… (any grey picture - white up), Strength e.g. 2 cm ▸ ✓ - the top follows the picture, the box is still a solid (drill a ⊙ hole in it)",
+        "where": "📏 Sketcher ▸ right-click a solid's face"
+      },
+      {
+        "id": "depthmap-photo",
+        "text": "Sketcher: 🗺 Depth map… ▸ ✨ From a photo… (a face or an object photo) - the depth model makes the map (asks to download it the first time), the face takes the shape",
+        "where": "📏 Sketcher ▸ 🗺 Depth map ▸ ✨ From a photo"
+      },
+      {
+        "id": "depthmap-faces",
+        "text": "Sketcher: Shift-click two faces of a solid, right-click ▸ 🗺 Depth map (2 faces) - try Several faces: One map across / Each face its own; the next depth map remembers your choices",
+        "where": "📏 Sketcher ▸ two faces picked"
+      }
+    ],
     "3.241.0": [
       {
         "id": "star-outline-off",

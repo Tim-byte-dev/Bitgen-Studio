@@ -11579,6 +11579,14 @@ area of a keyboard case, say), pick that solid (the **cutter**) and press **▣ 
 
 - **Pick a face** of a 🧊 solid (➤ Select click it; Shift adds more) and **right-click it**: **⬍ Offset face…**, **⇧ Push/Pull…**,
   **⧈ Inset outline…**. The solid panel's ◇ face row has **⬍ Offset face** too.
+- (3.242.0) **🗺 Depth map…** (right-click a solid's face; the picked faces when it is one of them) molds the face(s) to a depth map,
+  like Blender's Displace: **📁 Picture…** (a grey heightmap - white up, black down), **✨ From a photo…** (any photo; Depth Anything
+  V2 on this computer finds its shape - nearer = higher) or **🖼 a canvas** of the model. **Strength** (a minus sinks), **Midlevel**
+  (the grey that stays - 0.5 middle grey, 0 black), **Invert**, **Smooth** (blurs the map), **Points across** (4 … 48 - finer,
+  slower), **Edge fade %** (the band where the map eases out so the edges stay). Several faces: **One map across them** (it flows
+  over them like a decal) or **Each face its own**. It stays a real solid - holes, booleans, fillets, 3D print and STEP still work -
+  and it is one step in the ⏱ timeline (✎ changes the map or the strength later). Your choices are remembered for the next one.
+  Coming: edges that move with the map, every-pixel detail (a mesh), and painting the map in the image editor.
 - **⬍ Offset face** moves the picked face(s) out along their normal (a minus = in) by the Offset you type (or the Measurements box
   + Enter); ✓ OK = one step in the timeline. The faces round it **stretch to follow** - a slanted side stays on its slope (⇧
   Push/Pull adds a straight-sided block instead). Several picked faces move together.

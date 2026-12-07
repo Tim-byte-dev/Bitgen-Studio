@@ -42,7 +42,7 @@
   const UNITS = { mm: 1, cm: 10, m: 1000, in: 25.4, px: 1, deg: Math.PI / 180, rad: 1 };
   const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs,
     min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
-  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "plane", "wrap", "hole", "dimface", "facesweep", "surfsketch", "edgecurve", "faceoffset", "spine"];   // 3.226.0: + 🧵 a spine node moved (ppspine.js)   // 3.215.0: + ⬍ faces offset   // 3.214.0: + ⌒ a solid's edge curved   // 3.176.0: + ✏ a sketch laid on a curved surface   // 3.170.0: + ⤳ a picked face swept (straight or bent, scaled)   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
+  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "plane", "wrap", "hole", "dimface", "facesweep", "surfsketch", "edgecurve", "faceoffset", "spine", "displace"];   // 3.226.0: + 🧵 a spine node moved (ppspine.js)   // 3.215.0: + ⬍ faces offset   // 3.214.0: + ⌒ a solid's edge curved   // 3.176.0: + ✏ a sketch laid on a curved surface   // 3.170.0: + ⤳ a picked face swept (straight or bent, scaled)   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
   const MODES = ["new", "join", "cut", "intersect"];
   const EDGE_SETS = ["all", "top", "bottom", "vertical", "horizontal"];
   const bad = (m) => { const e = new Error(m); e.bad = true; return e; };
@@ -240,6 +240,12 @@
     //        kept in the plane of the face fn - it stays flat) | "free" (🌐); fname = that face's name; fns = the flat faces on the
     //        edge when it was curved [{n, name}] (the menu's 📐 choices)
     // 3.215.0: ⬍ FACEOFFSET - picked faces (refs [{p, n}]) moved out (dist > 0) / in along their normals, the faces round them following
+    // 3.242.0: 🗺 a depth map on faces (Blender's Displace) - map {w, h, g: base64 grey bytes}, strength / mid / smooth / grid / fade
+    if (t === "displace") { const mp = o.map && typeof o.map === "object" ? o.map : {}, num = (v, lo, hi, d) => { const x = parseFloat(v); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; };
+      Object.assign(o, { refs: (Array.isArray(o.refs) ? o.refs : []).filter((r) => r && Array.isArray(r.p)).map((r) => ({ p: r.p.map((x) => +x || 0), n: Array.isArray(r.n) ? r.n.map((x) => +x || 0) : [0, 0, 1] })),
+        map: { w: Math.max(1, Math.min(1024, Math.round(+mp.w || 1))), h: Math.max(1, Math.min(1024, Math.round(+mp.h || 1))), g: typeof mp.g === "string" ? mp.g : "", name: typeof mp.name === "string" ? mp.name.slice(0, 120) : "", src: ["file", "ai", "canvas", "paint"].includes(mp.src) ? mp.src : "file" },
+        strength: o.strength == null ? "5" : String(o.strength), mid: num(o.mid, 0, 1, 0.5), invert: !!o.invert, smooth: num(o.smooth, 0, 40, 1), grid: Math.round(num(o.grid, 4, 48, 20)), fade: num(o.fade, 0, 0.5, 0.08),
+        spread: o.spread === "each" ? "each" : "one", rim: o.rim === "move" ? "move" : "fixed", detail: o.detail === "pixel" ? "pixel" : "smooth" }); }
     if (t === "faceoffset") Object.assign(o, { refs: (Array.isArray(o.refs) ? o.refs : []).filter((r) => r && Array.isArray(r.p)).map((r) => ({ p: r.p.map((x) => +x || 0), n: Array.isArray(r.n) ? r.n.map((x) => +x || 0) : [0, 0, 1] })), dist: o.dist == null ? "5" : String(o.dist) });
     if (t === "edgecurve") {
       const v3 = (a, d) => (Array.isArray(a) && a.length === 3 && a.every((x) => Number.isFinite(+x)) ? a.map((x) => +x) : d);
@@ -868,6 +874,8 @@
             const P = f.axis === "plane" ? planes[f.planeId] : null; if (f.axis === "plane" && !P) throw bad("its plane is gone, off or after it");
             ops.push({ op: "mirror", id: f.id, of: f.of, n: P ? P.n : f.axis === "face" ? f.n : AXV[f.axis], o: P ? P.o : f.o });
           }
+          if (f.type === "displace") { const d = val(f.strength, values, "strength"); if (Math.abs(d) < 1e-9) throw bad("the strength is 0"); if (!f.refs.length) throw bad("no faces picked"); if (!f.map || !f.map.g) throw bad("no depth map - load a picture, ✨ make one from a photo or pick a canvas");
+            ops.push({ op: "displace", id: f.id, refs: f.refs, map: f.map, strength: d, mid: f.mid, invert: f.invert, smooth: f.smooth, grid: f.grid, fade: f.fade, spread: f.spread, rim: f.rim, detail: f.detail }); }   // 3.242.0
           if (f.type === "faceoffset") { const d = val(f.dist, values, "offset"); if (Math.abs(d) < 1e-6) throw bad("the offset is 0"); if (!f.refs.length) throw bad("no faces picked"); ops.push({ op: "faceoffset", id: f.id, refs: f.refs, dist: d }); }   // 3.215.0
           if (f.type === "edgecurve") ops.push({ op: "edgecurve", id: f.id, ref: f.ref, h: f.h, how: f.how, fn: f.fn });   // 3.214.0
           if (f.type === "vmove") { if (!f.moves.length) throw bad("no corners to move"); ops.push({ op: "vmove", id: f.id, moves: f.moves }); }
@@ -1073,7 +1081,8 @@
     return (eng ? Promise.resolve(eng) : engine()).then((e0) => { let e = e0;
       if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "sweep3", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "wrap", "hole", "dimface"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
       if (e === "blender" && (job.ops || []).some((o) => (o.op === "split" && o.plane === "any") || o.op === "facesweep")) e = "occ";
-      if (e === "blender" && (job.ops || []).some((o) => o.op === "surfsketch" || o.op === "edgecurve" || o.op === "faceoffset")) e = "occ";   // 3.176.0: ✏ a sketch on a surface - OpenCascade   // 3.169.0: a ⌿ cut of any slant - OpenCascade   // 3.170.0: + ⤳ face sweep
+      if (e === "blender" && (job.ops || []).some((o) => o.op === "surfsketch" || o.op === "edgecurve" || o.op === "faceoffset")) e = "occ";
+      if (e === "blender" && (job.ops || []).some((o) => o.op === "displace")) e = "occ";   // 3.242.0: 🗺 a depth map on faces - OpenCascade   // 3.176.0: ✏ a sketch on a surface - OpenCascade   // 3.169.0: a ⌿ cut of any slant - OpenCascade   // 3.170.0: + ⤳ face sweep
       if (e === "blender" && (job.ops || []).some((o) => o.op === "spinemove")) e = "occ";   // 3.226.0: 🧵 a spine node moved - OpenCascade
       if (e === "blender") {
         return fetch("/api/body3d/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job) })

@@ -413,7 +413,7 @@
     pattern: "the copies could not be made - do they leave the body?", mirror: "the mirror could not be made",
     combine: "the two bodies could not be combined - do they touch or overlap?", split: "the body could not be split there",
     splitnone: "nothing of the solid is on the side kept - the cut is past it", splitall: "the cut does not cross the solid - nothing was taken off",
-    faceoffset: "the face could not be offset that far - try less", edgecurve: "the edge could not be curved that way - pull its handles in, or keep it flat in a face (📐)", pushface: "the face could not be pushed that far", offsetface: "the face could not be offset that much", vmove: "the corners could not be moved there",
+    faceoffset: "the face could not be offset that far - try less", displace: "the face could not follow the depth map - less Strength, more Smooth or fewer Points", edgecurve: "the edge could not be curved that way - pull its handles in, or keep it flat in a face (📐)", pushface: "the face could not be pushed that far", offsetface: "the face could not be offset that much", vmove: "the corners could not be moved there",
     dimface: "the faces could not be moved to that distance", facesweep: "the face could not be swept that way - a tighter bend than the face is wide, or it runs into itself?", wrap: "the pattern could not be wrapped round the body",
     surfsketch: "the sketch could not be laid on the surface there (or raised / sunk) - try it smaller, a smaller height, or Project instead of Wrap",
   };
@@ -678,6 +678,113 @@
     for (const f of body.faces) { let d = Infinity; try { d = R.measureDistanceBetween(f, v); } catch (e) { continue; } if (d < 1e-4) on.push(f); }
     if (on.length === 1 || (on.length > 1 && on.every((f) => f.geomType !== "PLANE"))) return on[0];   // a round face split in halves: either (the offset takes its siblings)
     return pickedFace(R, body, ref);
+  }
+  /* ---- 3.242.0: 🗺 A DEPTH MAP ON FACES (Blender's Displace on a solid - claude/PROPOSAL-DEPTHMAP.md D1). op = {refs [{p, n}],
+     map {w, h, g: base64 grey bytes (row 0 = the top)}, strength (mm, grey 1 = +strength), mid (0..1, no change), invert, smooth (px blur),
+     grid (points across, 4..48), fade (the border band where the map eases to 0, a share of the face's size), spread one | each}.
+     Each face is SAMPLED through its own triangle mesh (no face classifier in this build): a grid over the map's frame (the faces'
+     average normal for one map across, the face's own for each), a point kept where it falls in a triangle (barycentric = on the
+     face, its normal interpolated), moved along that normal by strength x (grey - mid) x the border fade; then the face is REFILLED
+     (BRepOffsetAPI_MakeFilling - its own edges pinned C0, its surface as the start, the points) and the solid SEWN back. Edges stay. */
+  function depthMap(m) {
+    const w = Math.max(1, Math.round(+m.w || 0)), h = Math.max(1, Math.round(+m.h || 0));
+    const bin = typeof atob === "function" ? atob(String(m.g || "")) : Buffer.from(String(m.g || ""), "base64").toString("binary");
+    if (bin.length < w * h) throw new Error("the depth map is not readable - load it again");
+    const g = new Float32Array(w * h); for (let i = 0; i < w * h; i++) g[i] = bin.charCodeAt(i) / 255;
+    return { w, h, g };
+  }
+  function blurMap(M, r) {
+    r = Math.round(+r || 0); if (r < 1) return M;
+    const { w, h } = M; let a = M.g, b = new Float32Array(w * h);
+    for (let pass = 0; pass < 2; pass++) {                      // a box blur twice each way ≈ a gaussian
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0, n = 0; for (let k = -r; k <= r; k++) { const xx = x + k; if (xx >= 0 && xx < w) { s += a[y * w + xx]; n++; } } b[y * w + x] = s / n; }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0, n = 0; for (let k = -r; k <= r; k++) { const yy = y + k; if (yy >= 0 && yy < h) { s += b[yy * w + x]; n++; } } a = a === M.g ? new Float32Array(w * h) : a; a[y * w + x] = s / n; }
+    }
+    return { w, h, g: a };
+  }
+  /** the map's grey at (s, t) in 0..1 (t = 0 the bottom of the picture) - bilinear */
+  function mapAt(M, s, t) {
+    const x = Math.max(0, Math.min(M.w - 1, s * (M.w - 1))), y = Math.max(0, Math.min(M.h - 1, (1 - t) * (M.h - 1))), x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(M.w - 1, x0 + 1), y1 = Math.min(M.h - 1, y0 + 1), fx = x - x0, fy = y - y0, G = M.g;
+    return (G[y0 * M.w + x0] * (1 - fx) + G[y0 * M.w + x1] * fx) * (1 - fy) + (G[y1 * M.w + x0] * (1 - fx) + G[y1 * M.w + x1] * fx) * fy;
+  }
+  /** a face as triangles {P: [[x,y,z]], N: [[nx,ny,nz]], T: [[i,j,k]]} with its normals turned out (as the picked normal) */
+  function faceTris(F, ref, tol) {
+    const m = F.mesh({ tolerance: tol, angularTolerance: 0.12 }), P = [], N = [], T = [];
+    for (let i = 0; i < m.vertices.length; i += 3) P.push([m.vertices[i], m.vertices[i + 1], m.vertices[i + 2]]);
+    for (let i = 0; i < (m.normals || []).length; i += 3) N.push([m.normals[i], m.normals[i + 1], m.normals[i + 2]]);
+    for (let i = 0; i < m.triangles.length; i += 3) T.push([m.triangles[i], m.triangles[i + 1], m.triangles[i + 2]]);
+    if (N.length !== P.length) { for (let i = 0; i < P.length; i++) N[i] = [0, 0, 0]; for (const [a, b, c] of T) { const n = v3x(v3s(P[b], P[a]), v3s(P[c], P[a])); for (const k of [a, b, c]) N[k] = v3a(N[k], n); } }
+    let avg = [0, 0, 0]; for (const [a, b, c] of T) avg = v3a(avg, v3x(v3s(P[b], P[a]), v3s(P[c], P[a])));
+    if (ref && ref.n && v3d(avg, ref.n) < 0) { for (let i = 0; i < N.length; i++) N[i] = v3m(N[i], -1); avg = v3m(avg, -1); }
+    return { P, N: N.map((n) => (Math.hypot(...n) > 1e-12 ? v3u(n) : n)), T, avg };
+  }
+  function frameOf(n) { const z = v3u(n), a = Math.abs(z[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], x = v3u(v3x(a, z)), y = v3x(z, x); return { x, y, z }; }
+  function displaceFaces(R, body, op) {
+    const oc = R.getOC();
+    if (!(Math.abs(+op.strength) > 1e-9)) throw new Error("the strength is 0");
+    if (!op.refs || !op.refs.length) throw new Error("no faces picked");
+    let M = depthMap(op.map || {}); M = blurMap(M, op.smooth);
+    const n = Math.max(4, Math.min(48, Math.round(+op.grid || 20))), mid = Number.isFinite(+op.mid) ? +op.mid : 0.5, fadeK = Math.max(0, Math.min(0.5, op.fade == null ? 0.08 : +op.fade));
+    const bb = body.boundingBox.bounds, span = Math.hypot(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1], bb[1][2] - bb[0][2]) || 1;
+    const faces = op.refs.map((ref) => { const F = faceAt(R, body, ref); if (!F) throw new Error("a picked face is gone (an earlier feature changed it)"); return { F, ref }; });
+    for (const x of faces) {
+      const outer = x.F.clone().outerWire().edges.length, all = x.F.edges.length;   // outerWire() deletes its face (3.170 lesson) - a clone's
+      if (outer !== all) throw new Error("a face with holes in it is not molded yet - pick a face without holes");
+      x.m = faceTris(x.F, x.ref, Math.min(0.05 * span, Math.max(0.002 * span, 0.01)));
+    }
+    // the map's frame(s)
+    const groups = op.spread === "each" ? faces.map((x) => [x]) : [faces];
+    for (const gp of groups) {
+      let nz = [0, 0, 0]; for (const x of gp) nz = v3a(nz, x.m.avg); const fr = frameOf(Math.hypot(...nz) > 1e-12 ? nz : (gp[0].ref.n || [0, 0, 1]));
+      let s0 = Infinity, s1 = -Infinity, t0 = Infinity, t1 = -Infinity;
+      for (const x of gp) { x.st = x.m.P.map((p) => [v3d(p, fr.x), v3d(p, fr.y)]); for (const [s, t] of x.st) { s0 = Math.min(s0, s); s1 = Math.max(s1, s); t0 = Math.min(t0, t); t1 = Math.max(t1, t); } }
+      for (const x of gp) Object.assign(x, { box: [s0, s1, t0, t1] });
+    }
+    const made = new Map();
+    for (const x of faces) {
+      const { P, N, T } = x.m, st = x.st, [s0, s1, t0, t1] = x.box, ws = Math.max(1e-9, s1 - s0), wt = Math.max(1e-9, t1 - t0);
+      // the face's own size in the frame + its border (edges used by one triangle), for the fade
+      let fs0 = Infinity, fs1 = -Infinity, ft0 = Infinity, ft1 = -Infinity; for (const [s, t] of st) { fs0 = Math.min(fs0, s); fs1 = Math.max(fs1, s); ft0 = Math.min(ft0, t); ft1 = Math.max(ft1, t); }
+      const cnt = new Map(); for (const [a, b, c] of T) for (const [i, j] of [[a, b], [b, c], [c, a]]) { const k = i < j ? i + "," + j : j + "," + i; cnt.set(k, (cnt.get(k) || 0) + 1); }
+      const rim = [...cnt].filter(([, c]) => c === 1).map(([k]) => k.split(",").map(Number));
+      const band = fadeK * Math.min(fs1 - fs0, ft1 - ft0);
+      const segD = (q, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1e-18, u = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l)); return Math.hypot(q[0] - a[0] - u * dx, q[1] - a[1] - u * dy); };
+      const fill = new oc.BRepOffsetAPI_MakeFilling(3, 15, 2, false, 1e-5, 1e-4, 1e-2, 1e-1, 8, 9);
+      try { if (x.F.geomType !== "PLANE") fill.LoadInitSurface(x.F.wrapped); } catch (e) { /* a plane needs none */ }
+      for (const e of x.F.edges) fill.Add(e.wrapped, oc.GeomAbs_Shape.GeomAbs_C0, true);
+      let pts = 0, moved = 0;
+      const gs = Math.max(2, Math.round(n * (fs1 - fs0) / Math.max(fs1 - fs0, ft1 - ft0))), gt = Math.max(2, Math.round(n * (ft1 - ft0) / Math.max(fs1 - fs0, ft1 - ft0)));
+      for (let i = 0; i < gs; i++) for (let j = 0; j < gt; j++) {
+        const q = [fs0 + (fs1 - fs0) * (i + 0.5) / gs, ft0 + (ft1 - ft0) * (j + 0.5) / gt];
+        let hit = null;
+        for (const [a, b, c] of T) {
+          const A = st[a], B = st[b], C = st[c], d = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]); if (Math.abs(d) < 1e-18) continue;
+          const l1 = ((B[1] - C[1]) * (q[0] - C[0]) + (C[0] - B[0]) * (q[1] - C[1])) / d, l2 = ((C[1] - A[1]) * (q[0] - C[0]) + (A[0] - C[0]) * (q[1] - C[1])) / d, l3 = 1 - l1 - l2;
+          if (l1 >= -1e-9 && l2 >= -1e-9 && l3 >= -1e-9) { hit = { p: v3a(v3a(v3m(P[a], l1), v3m(P[b], l2)), v3m(P[c], l3)), nn: v3u(v3a(v3a(v3m(N[a], l1), v3m(N[b], l2)), v3m(N[c], l3))) }; break; }
+        }
+        if (!hit) continue;
+        let dmin = Infinity; for (const [a, b] of rim) dmin = Math.min(dmin, segD(q, st[a], st[b]));
+        if (dmin < 1e-6 * span) continue;                                  // on the border: the edges hold it
+        const f = band > 1e-12 ? Math.min(1, dmin / band) : 1, ease = f * f * (3 - 2 * f);
+        let gv = mapAt(M, (q[0] - s0) / ws, (q[1] - t0) / wt); if (op.invert) gv = 1 - gv;
+        const hgt = (+op.strength) * (gv - mid) * ease;
+        const p = v3a(hit.p, v3m(hit.nn, hgt));
+        fill.Add(new oc.gp_Pnt(p[0], p[1], p[2])); pts++; if (Math.abs(hgt) > 1e-6) moved++;
+      }
+      if (!pts) { fill.delete(); throw new Error("the face is too small for the depth map's points - more Points, or a bigger face"); }
+      fill.Build(new oc.Message_ProgressRange());
+      if (!fill.IsDone()) { fill.delete(); throw new Error("the face could not follow the depth map - less Strength, more Smooth, or fewer Points"); }
+      made.set(x.F, R.cast(fill.Shape())); fill.delete();
+    }
+    const sw = new oc.BRepBuilderAPI_Sewing(Math.max(1e-4, span * 1e-5), true, true, true, false);
+    for (const f of body.faces) { let rep = null; for (const [F, nf] of made) if (f.wrapped.IsSame(F.wrapped)) rep = nf; sw.Add((rep || f).wrapped); }
+    sw.Perform(new oc.Message_ProgressRange());
+    const fx = new oc.ShapeFix_Solid(); let out;
+    try { out = R.cast(fx.SolidFromShell(oc.TopoDS.Shell(sw.SewedShape()))); } catch (e) { sw.delete(); fx.delete(); throw new Error("the molded face did not close up with the rest - more Smooth or less Strength"); }
+    sw.delete(); fx.delete();
+    const chk = new oc.BRepCheck_Analyzer(out.wrapped, true, false), ok = chk.IsValid(); chk.delete();
+    if (!ok || !(R.measureVolume(out) > 0)) throw new Error("the molded solid is not closed - more Smooth or less Strength");
+    return out;
   }
   function faceOffset(R, body, op) {
     if (!(Math.abs(op.dist) > 1e-9)) throw new Error("the offset is 0");
@@ -1015,6 +1122,7 @@
         else if (op.op === "spinemove") body = spineMove(R, body, op);                   // 3.226.0: 🧵 a spine node moved (ppspine.js)
         else if (op.op === "vmove") body = moveCorners(R, body, op.moves);              // 3.145.0
         else if (op.op === "edgecurve") body = edgeCurve(R, body, op);
+        else if (op.op === "displace") body = displaceFaces(R, body, op);            // 3.242.0: 🗺 a depth map on faces (Blender's Displace)
         else if (op.op === "faceoffset") body = faceOffset(R, body, op);               // 3.215.0: ⬍ faces offset (the faces round them follow)                 // 3.214.0: ⌒ a solid's edge curved
         else if (op.op === "offsetface") body = offsetFace(R, body, op, tools);        // 3.145.0
         else if (op.op === "pattern" || op.op === "mirror") {             // 3.148.0

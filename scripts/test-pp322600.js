@@ -141,7 +141,7 @@ const body = (feats) => ({ params: [], features: feats });
 
   // ---- wiring
   const BD = src("static/body3d.js"), OCC = src("static/body3docc.js"), EXT = src("ext/pushpulldock/ext.json"), SO = src("ext/pushpulldock/ppsolid.js"), SPJ = src("ext/pushpulldock/ppspine.js");
-  check("body3d: the spine feature + its plan through PPSpine.planStep; spinemove is OpenCascade's", /"faceoffset", "spine"\]/.test(BD) && /SP\.planStep\(body, sketchOf, fi, f\)/.test(BD) && /some\(\(o\) => o\.op === "spinemove"\)\) e = "occ"/.test(BD));
+  check("body3d: the spine feature + its plan through PPSpine.planStep; spinemove is OpenCascade's", /"faceoffset", "spine"(, "displace")?\]/.test(BD) && /SP\.planStep\(body, sketchOf, fi, f\)/.test(BD) && /some\(\(o\) => o\.op === "spinemove"\)\) e = "occ"/.test(BD));
   check("body3docc: spineMove (halfSpace cuts, moveCorners, fuse) wired in buildWith", /function spineMove\(R, body, op\)/.test(OCC) && /op\.op === "spinemove"\) body = spineMove\(R, body, op\)/.test(OCC));
   check("ext.json: ppspine.js right after ppquads.js", EXT.indexOf('"ppspine.js"') > EXT.indexOf('"ppquads.js"') && EXT.indexOf('"ppspine.js"') < EXT.indexOf('"ppimport.js"'));
   check("ppsolid: 🧵 in the panel (PPSpine.panel), the icon and the label of a spine step", /root\.PPSpine\.panel\(b, so\)/.test(SO) && /spine: "🧵"/.test(SO) && /f\.type === "spine"/.test(SO));

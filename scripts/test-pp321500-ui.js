@@ -67,7 +67,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await rclick(topW);
     let m1 = await menu();
     if (m1 && /⏳/.test(m1.items[0] || "")) { await ev(() => window.PPFaceMenu.closeMenu()); await idle(); await rclick(topW); m1 = await menu(); }
-    check("the top picked, right-click it: '▢ A face of <the box>' - ⬍ Offset face… / ⇧ Push/Pull… / ⧈ Inset outline…", k1 === "face" && m1 && /^▢ A face of /.test(m1.head) && m1.items.join("|") === "⬍ Offset face…|⇧ Push/Pull…|⧈ Inset outline…", { k1, m1 });
+    check("the top picked, right-click it: '▢ A face of <the box>' - ⬍ Offset face… / 🗺 Depth map… (3.242.0) / ⇧ Push/Pull… / ⧈ Inset outline…", k1 === "face" && m1 && /^▢ A face of /.test(m1.head) && m1.items.join("|") === "⬍ Offset face…|🗺 Depth map…|⇧ Push/Pull…|⧈ Inset outline…", { k1, m1 });
     await item("Offset face"); await idle();
     const s1 = await ev(() => { const s = window.PPSolid.sess(); return s ? { type: s.type, refs: (s.d.refs || []).length, panel: (document.getElementById("ppSolid") || {}).textContent || "" } : null; });
     check("⬍ Offset face = its panel: Offset (one face), a live preview", s1 && s1.type === "faceoffset" && s1.refs === 1 && /Offset/.test(s1.panel), s1);
