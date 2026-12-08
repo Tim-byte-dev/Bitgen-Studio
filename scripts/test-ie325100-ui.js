@@ -50,6 +50,18 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => [...document.querySelectorAll(".pcltmenu .mi")].find((x) => /Invisible/.test(x.textContent)).click()); await p.waitForTimeout(200);
     const shown = await ev(() => { const s = window.imageEditorInstance.E.lights.state(); return s.lights[0].show; });
     check("right-click the light: Glow / Draw the fixture / Invisible / Delete - Invisible picked", menu.length === 4 && /Glow/.test(menu[0]) && /fixture/.test(menu[1]) && shown === "invisible", { menu, shown });
+    // 3.252.0: move it in 3D with its gizmo (Z = height toward you, X = across only), then Draw the fixture
+    const g0 = await ev(() => { const E = window.imageEditorInstance.E, s = E.lights.state(), L = s.lights[s.sel], z = 40 / E.S.zoom, G = window.PCLights.gizmo(L.x * E.S.w, L.y * E.S.h, z); return { G, x: L.x, y: L.y, h: L.height }; });
+    const [zx, zy] = await scr(g0.G.z); await p.mouse.move(zx, zy); await p.mouse.down(); await p.mouse.move(zx - 30, zy + 30, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(300);
+    const g1 = await ev(() => { const s = window.imageEditorInstance.E.lights.state(), L = s.lights[s.sel]; return { x: L.x, y: L.y, h: L.height }; });
+    const g0b = await ev(() => { const E = window.imageEditorInstance.E, s = E.lights.state(), L = s.lights[s.sel]; return window.PCLights.gizmo(L.x * E.S.w, L.y * E.S.h, 40 / E.S.zoom); });
+    const [gx, gy] = await scr(g0b.x); await p.mouse.move(gx, gy); await p.mouse.down(); await p.mouse.move(gx + 50, gy + 40, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(300);
+    const g2 = await ev(() => { const s = window.imageEditorInstance.E.lights.state(), L = s.lights[s.sel]; return { x: L.x, y: L.y, h: L.height, zbar: (document.querySelector('#kxOpts [data-lt="height"]') || {}).value }; });
+    check("the 3D gizmo: its blue Z arrow dragged toward you = higher (nearer), X / Y kept; its red X arrow = across only", g1.h > g0.h + 5 && Math.abs(g1.x - g0.x) < 1e-9 && Math.abs(g1.y - g0.y) < 1e-9 && g2.x > g1.x + 0.03 && Math.abs(g2.y - g1.y) < 1e-9 && g2.h === g1.h, { g0, g1, g2 });
+    await p.mouse.click(...(await scr([g2.x * 640, g2.y * 400])), { button: "right" }); await p.waitForTimeout(200);
+    await ev(() => [...document.querySelectorAll(".pcltmenu .mi")].find((x) => /fixture/.test(x.textContent)).click()); await p.waitForTimeout(700);
+    const fx = await ev(() => { const s = window.imageEditorInstance.E.lights.state(), pv = s.preview, g = pv.getContext("2d"), L = s.lights[s.sel]; const d = g.getImageData(Math.round(L.x * pv.width) - 20, Math.round(L.y * pv.height) - 20, 40, 40).data; let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 120 && Math.abs(d[i] - d[i + 1]) < 20 && d[i + 2] >= d[i]) dark++; return { show: L.show, dark }; });
+    check("right-click ▸ Draw the fixture: the downlight's housing is drawn (dark pixels round it in the preview)", fx.show === "fixture" && fx.dark > 15, fx);
     await p.screenshot({ path: "/tmp/ie3251.png" });
     // Apply (Enter) = a 💡 Lighting layer that keeps its lights; picking it with a light tool brings them back
     const before = await ev(() => window.imageEditorInstance.E.S.layers.length);

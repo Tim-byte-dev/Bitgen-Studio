@@ -12980,6 +12980,12 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   low sun throws long shadows. **Right-click a light**: Glow / Draw the fixture (coming next) / Invisible / Delete.
   **✓ Apply** (Enter, or leaving the tool) puts it on a **💡 Lighting** layer that keeps its lights - pick that layer with a
   light tool to change them later. Esc throws them away. Coming next: soft shadows and fixtures, HDRI environments, an AI finish.
+- (3.252.0) **Move a light in 3D**: the picked light shows a gizmo - drag its **red** arrow to move it across only, the **green**
+  one up / down only, the **blue** one (pointing down-left, toward you) to bring it nearer (higher **Z**) or push it back. The top
+  bar has **X%**, **Y%** and **Z (height)** to type. **Soft** = how big the light is: a big light gives soft-edged shadows, a
+  tiny one sharp ones. **Right-click ▸ Draw the fixture** draws the lamp itself (a street head on its pole, a lantern, a stadium
+  bank, a pendant shade on its cord, a downlight can, a wall sconce, a tube, a bulb) over its glow; glows now have a hot core and
+  a wide halo. Coming next: HDRI environments, then an AI finish.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

@@ -38,6 +38,17 @@ check("a hidden light / the sun off: only the dimmed picture", Math.abs(lum(off,
 const gl = P.glow([{ type: "point", x: 0.2, y: 0.3, kelvin: 2700, lumens: 800 }, { type: "point", x: 0.6, y: 0.3, kelvin: 2700, lumens: 800, show: "invisible" }, { type: "line", x: 0.1, y: 0.8, x2: 0.5, y2: 0.8, kelvin: 4000, lumens: 2000 }]);
 check("glows: one per visible light (an invisible one none), a tube's glow runs along it", gl.length === 2 && gl[0].x === 0.2 && gl[1].x2 === 0.5);
 check("the group: ☀ Sun first, then streetlight, lamp post, stadium, hanging, down, wall, tube, bulb", P.TOOLS.map((t) => t[0]).join() === "light_sun,light_street,light_lamppost,light_stadium,light_hanging,light_down,light_wall,light_tube,light_bulb");
+// 3.252.0 (L2): soft shadows by size, fixtures, the 3D gizmo
+const wall = new Float32Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) wall[y * W + x] = x >= 28 && x <= 31 && y >= 16 && y <= 48 ? 1 : 0;
+const NW = R.normals(wall, W, H, 80), lt = (soft) => P.lightMap2(wall, NW, W, H, [{ type: "point", x: 0.1, y: 0.5, kelvin: 5000, lumens: 3000, height: 8, reach: 120, soft }], null, Object.assign({}, o, { shadows: true, shape: 80 }));
+const edge = (m) => { let mx = 0; for (let x = 33; x < 60; x++) mx = Math.max(mx, Math.abs(lum(m, x + 1, 30) - lum(m, x, 30))); return mx; };
+const hard = lt(0), softL = lt(100);
+check("Soft: a big light's shadow edge is softer than a small one's (behind a wall)", edge(softL) < edge(hard) * 0.8, [edge(hard), edge(softL)]);
+const kinds = ["street", "lamppost", "stadium", "hanging", "down", "wall", "tube", "bulb"], fx = kinds.map((k) => P.fixtureShapes({ kind: k, x: 0.5, y: 0.4, x2: 0.7, y2: 0.4 }, 640, 400));
+check("fixtures: a shape set for every kind, each with a lit part; the stadium a bank of 8 lamps; a hanging light's cord from the top", fx.every((f) => f.length >= 2 && f.some((q) => q.emit)) && fx[2].filter((q) => q.emit).length === 8 && fx[3][0].pts[0][1] === 0, fx.map((f) => f.length));
+check("…size scales them", (() => { const a = P.fixtureShapes({ kind: "down", x: 0.5, y: 0.5 }, 640, 400)[0], b = P.fixtureShapes({ kind: "down", x: 0.5, y: 0.5, size: 2 }, 640, 400)[0]; return Math.abs(b.w / a.w - 2) < 1e-9; })());
+const gz = P.gizmo(100, 100, 40);
+check("the 3D gizmo: X to the right, Y up, Z down-left (toward you)", gz.x[0] === 140 && gz.y[1] === 60 && gz.z[0] < 100 && gz.z[1] > 100);
 const UI = read("ext", "imageeditdock", "pcui.js"), EX = JSON.parse(read("ext", "imageeditdock", "ext.json")).scripts, IE = read("ext", "imageeditdock", "imageedit.js"), RL = read("ext", "imageeditdock", "pcrelight.js");
 const U = require("../ext/imageeditdock/pcui.js"), g = U.GROUPS.find((x) => x && x.k === "f9");
 check("wiring: 💡 F9 in the tool column with every type (an icon each), pclights.js after pcxf3d.js, installed after PCDepth, Image ▸ ✨ Relight opens the tool",

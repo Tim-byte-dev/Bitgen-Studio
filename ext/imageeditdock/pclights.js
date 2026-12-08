@@ -86,6 +86,7 @@
     const add = (soft, r, g, b) => { for (let j = 0, i3 = 0; j < n; j++, i3 += 3) { const k = K[j] * soft[j], sp = Sh[j] * soft[j]; if (!k && !sp) continue; f[i3] += r * k; f[i3 + 1] += g * k; f[i3 + 2] += b * k; s[i3] += r * sp; s[i3 + 1] += g * sp; s[i3 + 2] += b * sp; } };
     for (const L of lights || []) {
       if (L.hidden) continue;
+      const softR = Math.max(1, M * (0.006 + 0.045 * clamp(L.soft == null ? 20 : +L.soft, 0, 100) / 100));   // 3.252.0: a bigger light = softer shadows
       for (const E of emitters(L, w, h, D, zs, M)) {
         K.fill(0); Sh.fill(0); lit.fill(1);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -104,7 +105,7 @@
             lit[j] = 1 - clamp(occ, 0, 1);
           }
         }
-        add(o.shadows ? blur(lit, w, h, Math.max(1, M * 0.012)) : lit, E.r, E.g, E.b);
+        add(o.shadows ? blur(lit, w, h, softR) : lit, E.r, E.g, E.b);
       }
     }
     if (sun && sun.on !== false) {
@@ -122,7 +123,7 @@
           lit[j] = 1 - clamp(occ, 0, 1);
         }
       }
-      add(o.shadows ? blur(lit, w, h, Math.max(1, M * 0.01)) : lit, S0.rgb[0], S0.rgb[1], S0.rgb[2]);
+      add(o.shadows ? blur(lit, w, h, Math.max(1, M * (0.004 + 0.04 * clamp(sun.soft == null ? 15 : +sun.soft, 0, 100) / 100))) : lit, S0.rgb[0], S0.rgb[1], S0.rgb[2]);
     }
     return { f, s };
   }
@@ -130,7 +131,28 @@
   function glow(lights) {
     return (lights || []).filter((L) => !L.hidden && L.type !== "sun" && (L.show || "glow") !== "invisible").map((L) => ({ x: L.x, y: L.y, x2: L.type === "line" ? (L.x2 == null ? L.x + (L.len || 0.18) : L.x2) : null, y2: L.type === "line" ? (L.y2 == null ? L.y : L.y2) : null, r: 0.012 + 0.018 * Math.min(1.5, lumensI(L.lumens)), rgb: kelvinRGB(L.kelvin), a: clamp(0.35 + 0.25 * lumensI(L.lumens), 0, 0.95) }));
   }
-  const pure = { kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow };
+  /** 3.252.0 (L2 - right-click ▸ Draw the fixture): simple shapes for a light's fixture, in picture pixels -> [{t: line | rect |
+   *  ellipse | poly, pts | x y w h, fill, stroke, lw, emit (the lit part, in the light's colour)}]; s = the fixture's size */
+  function fixtureShapes(L, W, H) {
+    const M = Math.max(W, H), s = M * 0.028 * clamp(L.size == null ? 1 : +L.size, 0.2, 5), x = L.x * W, y = L.y * H, out = [], dark = "#2b2f36", mid = "#5a606b";
+    const pole = (x0, y0) => out.push({ t: "line", pts: [[x0, y0], [x0, Math.min(H, y0 + (H - y0))]], stroke: dark, lw: s * 0.18 });
+    switch (L.kind) {
+      case "street": pole(x - s * 1.6, y); out.push({ t: "line", pts: [[x - s * 1.6, y], [x - s * 1.6, y - s * 0.4], [x - s * 0.4, y - s * 0.4]], stroke: dark, lw: s * 0.16 }, { t: "poly", pts: [[x - s * 0.7, y - s * 0.55], [x + s * 0.7, y - s * 0.55], [x + s * 0.45, y], [x - s * 0.45, y]], fill: mid }, { t: "rect", x: x - s * 0.4, y: y - s * 0.08, w: s * 0.8, h: s * 0.16, emit: true }); break;
+      case "lamppost": pole(x, y + s * 0.6); out.push({ t: "poly", pts: [[x - s * 0.45, y - s * 0.7], [x + s * 0.45, y - s * 0.7], [x + s * 0.3, y + s * 0.6], [x - s * 0.3, y + s * 0.6]], fill: dark }, { t: "rect", x: x - s * 0.28, y: y - s * 0.45, w: s * 0.56, h: s * 0.9, emit: true }); break;
+      case "stadium": pole(x, y + s); out.push({ t: "rect", x: x - s * 1.4, y: y - s * 0.9, w: s * 2.8, h: s * 1.8, fill: dark });
+        for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) out.push({ t: "ellipse", x: x - s * 1.05 + c * s * 0.7, y: y - s * 0.45 + r * s * 0.9, w: s * 0.5, h: s * 0.5, emit: true }); break;
+      case "hanging": out.push({ t: "line", pts: [[x, 0], [x, y - s * 0.5]], stroke: dark, lw: s * 0.06 }, { t: "poly", pts: [[x - s * 0.25, y - s * 0.5], [x + s * 0.25, y - s * 0.5], [x + s * 0.8, y + s * 0.2], [x - s * 0.8, y + s * 0.2]], fill: mid }, { t: "ellipse", x, y: y + s * 0.22, w: s * 1.1, h: s * 0.28, emit: true }); break;
+      case "down": out.push({ t: "rect", x: x - s * 0.6, y: y - s * 0.2, w: s * 1.2, h: s * 0.3, fill: mid }, { t: "ellipse", x, y: y + s * 0.1, w: s * 0.9, h: s * 0.22, emit: true }); break;
+      case "wall": out.push({ t: "rect", x: x - s * 0.3, y: y - s * 0.6, w: s * 0.6, h: s * 1.2, fill: dark }, { t: "poly", pts: [[x - s * 0.55, y - s * 0.2], [x + s * 0.55, y - s * 0.2], [x + s * 0.35, y + s * 0.35], [x - s * 0.35, y + s * 0.35]], fill: mid, emit: true }); break;
+      case "tube": { const x2 = (L.x2 == null ? L.x + (L.len || 0.18) : L.x2) * W, y2 = (L.y2 == null ? L.y : L.y2) * H; out.push({ t: "line", pts: [[x, y], [x2, y2]], stroke: mid, lw: s * 0.55 }, { t: "line", pts: [[x, y], [x2, y2]], stroke: "emit", lw: s * 0.3, emit: true }); break; }
+      default: out.push({ t: "rect", x: x - s * 0.18, y: y + s * 0.3, w: s * 0.36, h: s * 0.35, fill: mid }, { t: "ellipse", x, y, w: s * 0.8, h: s * 0.9, emit: true });
+    }
+    return out;
+  }
+  /** 3.252.0 (Tim: "allow light to ... edit it's position in 3d"): the move gizmo of a light at (cx, cy) - X right, Y down, Z (height:
+   *  out of the picture, toward you) drawn down-left as 3D programs do; r = its arm length (screen px x px) -> {x: [..], y: [..], z: [..]} */
+  function gizmo(cx, cy, r) { return { x: [cx + r, cy], y: [cx, cy - r], z: [cx - r * 0.72, cy + r * 0.72] }; }
+  const pure = { kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo };
 
   /* ---------------- the page ---------------- */
   function install(E) {
@@ -153,15 +175,33 @@
       g.save(); g.globalCompositeOperation = "lighter";
       for (const q of glow(st.lights)) {
         const M = Math.max(W, H), rr = q.r * M, pts = q.x2 == null ? [[q.x, q.y]] : [0, 0.25, 0.5, 0.75, 1].map((t) => [q.x + (q.x2 - q.x) * t, q.y + (q.y2 - q.y) * t]);
-        for (const [x, y] of pts) { const gr = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, rr); gr.addColorStop(0, `rgba(${q.rgb.join(",")},${q.a / (q.x2 == null ? 1 : 2)})`); gr.addColorStop(1, `rgba(${q.rgb.join(",")},0)`); g.fillStyle = gr; g.fillRect(x * W - rr, y * H - rr, 2 * rr, 2 * rr); }
+        for (const [x, y] of pts) {   // 3.252.0: a wide halo in the light's colour + a tight white-hot core
+          const k = q.x2 == null ? 1 : 2, halo = rr * 2.4, gr = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, halo);
+          gr.addColorStop(0, `rgba(${q.rgb.join(",")},${q.a * 0.55 / k})`); gr.addColorStop(0.35, `rgba(${q.rgb.join(",")},${q.a * 0.18 / k})`); gr.addColorStop(1, `rgba(${q.rgb.join(",")},0)`);
+          g.fillStyle = gr; g.fillRect(x * W - halo, y * H - halo, 2 * halo, 2 * halo);
+          const c2 = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, rr * 0.45); c2.addColorStop(0, `rgba(255,255,250,${Math.min(1, q.a * 1.2) / k})`); c2.addColorStop(1, `rgba(${q.rgb.join(",")},0)`);
+          g.fillStyle = c2; g.fillRect(x * W - rr, y * H - rr, 2 * rr, 2 * rr);
+        }
       }
       g.restore();
+    }
+    function drawFixtures(g, W, H) {          // 3.252.0: right-click ▸ Draw the fixture
+      for (const L of st.lights) {
+        if (L.show !== "fixture" || L.hidden) continue;
+        const lit = `rgb(${kelvinRGB(L.kelvin).map((v) => Math.round(v * 0.25 + 191)).join(",")})`;
+        for (const q of fixtureShapes(L, W, H)) {
+          g.save(); g.beginPath();
+          if (q.t === "line") { q.pts.forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.lineCap = "round"; g.lineWidth = q.lw; g.strokeStyle = q.emit ? lit : q.stroke; g.stroke(); }
+          else { if (q.t === "rect") g.rect(q.x, q.y, q.w, q.h); else if (q.t === "ellipse") g.ellipse(q.x, q.y, q.w / 2, q.h / 2, 0, 0, Math.PI * 2); else q.pts.forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.closePath(); g.fillStyle = q.emit ? lit : q.fill; g.fill(); }
+          g.restore();
+        }
+      }
     }
     function render(max, full) {
       const { gw, gh } = grid(max), Dg = depthOn(gw, gh), N = RL.normals(Dg, gw, gh, st.opts.shape), map = lightMap2(Dg, N, gw, gh, st.lights, st.sun, st.opts);
       const W = full ? S.w : gw, H = full ? S.h : gh, src = full ? ctx(st.flat).getImageData(0, 0, S.w, S.h).data : small(st.flat, gw, gh);
       const px = RL.relightPixels(src, W, H, map, gw, gh), c = doc.createElement("canvas"); c.width = W; c.height = H;
-      const g = ctx(c), id = g.createImageData(W, H); id.data.set(px); g.putImageData(id, 0, 0); drawGlow(g, W, H);
+      const g = ctx(c), id = g.createImageData(W, H); id.data.set(px); g.putImageData(id, 0, 0); drawGlow(g, W, H); drawFixtures(g, W, H);   /* the housing over its glow */
       return c;
     }
     const compute = () => { if (!st) return; st.preview = render(512, false); E.drawOverlay(); };
@@ -208,13 +248,14 @@
     /* the canvas: hits */
     const tol = () => 12 / (S.zoom || 1);
     const sunXY = (s) => { const q = sunState(s); return [clamp(0.5 + q.az / 200, 0.03, 0.97) * S.w, clamp(1 - q.el / 90, 0.03, 0.97) * S.h * 0.5]; };
-    const aimXY = (L) => { const a = L.aim || [0, 1], l = Math.hypot(a[0], a[1]) || 1, d = 46 / (S.zoom || 1); return [L.x * S.w + a[0] / l * d, L.y * S.h + a[1] / l * d]; };
+    const aimXY = (L) => { const a = L.aim || [0, 1], l = Math.hypot(a[0], a[1]) || 1, d = 72 / (S.zoom || 1);   /* 3.252.0: past the 3D gizmo's arms */ return [L.x * S.w + a[0] / l * d, L.y * S.h + a[1] / l * d]; };
     const endXY = (L) => [(L.x2 == null ? L.x + (L.len || 0.18) : L.x2) * S.w, (L.y2 == null ? L.y : L.y2) * S.h];
     function hitAt(x, y) {
       if (!st) return null; const t = tol();
       if (st.sun && Math.hypot(...sunXY(st.sun).map((v, i) => v - [x, y][i])) <= t * 1.4) return { k: "sun" };
       for (let i = st.lights.length - 1; i >= 0; i--) {
         const L = st.lights[i];
+        if (i === st.sel && L.type !== "line") { const G = gizmo(L.x * S.w, L.y * S.h, 40 / (S.zoom || 1)); for (const a of ["x", "y", "z"]) if (Math.hypot(G[a][0] - x, G[a][1] - y) <= t * 0.8) return { k: "g" + a, i }; }   // 3.252.0   /* the picked light's gizmo first */
         if ((L.type === "spot" || L.type === "wall") && Math.hypot(aimXY(L)[0] - x, aimXY(L)[1] - y) <= t * 0.8) return { k: "aim", i };
         if (L.type === "line" && Math.hypot(endXY(L)[0] - x, endXY(L)[1] - y) <= t) return { k: "end", i };
         if (Math.hypot(L.x * S.w - x, L.y * S.h - y) <= t) return { k: "light", i };
@@ -227,7 +268,7 @@
       down(e, fx, fy) {
         begin(); if (!st) return false;
         const h = hitAt(fx, fy);
-        if (h) { if (h.i != null) st.sel = h.i; drag = Object.assign({ x0: fx, y0: fy }, h); E.renderOptions(); compute(); return true; }
+        if (h) { if (h.i != null) st.sel = h.i; const L0 = st.lights[h.i] || {}; drag = Object.assign({ x0: fx, y0: fy, lx: L0.x, ly: L0.y, h0: +L0.height || 0 }, h); E.renderOptions(); compute(); return true; }
         const P = preset(S.tool);
         if (P.type === "sun") { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); sunFrom(fx, fy); drag = { k: "sun" }; }
         else { const L = Object.assign({}, P, { x: fx / S.w, y: fy / S.h, show: "glow" }); delete L.label; L.kind = S.tool.replace(/^light_/, ""); if (L.type === "line") { L.x2 = clamp(L.x + L.len, 0, 1); L.y2 = L.y; } st.lights.push(L); st.sel = st.lights.length - 1; drag = { k: L.type === "line" ? "end" : "light", i: st.sel }; }
@@ -237,6 +278,8 @@
         if (!st || !drag) return; const L = st.lights[drag.i];
         if (drag.k === "sun") sunFrom(fx, fy);
         else if (drag.k === "light" && L) { const dx = fx / S.w - L.x, dy = fy / S.h - L.y; L.x = clamp(fx / S.w, 0, 1); L.y = clamp(fy / S.h, 0, 1); if (L.type === "line" && L.x2 != null) { L.x2 = clamp(L.x2 + dx, 0, 1); L.y2 = clamp(L.y2 + dy, 0, 1); } }
+        else if ((drag.k === "gx" || drag.k === "gy") && L) { if (drag.k === "gx") L.x = clamp(fx / S.w - (drag.x0 - drag.lx * S.w) / S.w, 0, 1); else L.y = clamp(fy / S.h - (drag.y0 - drag.ly * S.h) / S.h, 0, 1); }
+        else if (drag.k === "gz" && L) { const d = ((fy - drag.y0) - (fx - drag.x0)) / Math.SQRT2 / (S.zoom || 1); L.height = Math.round(clamp(drag.h0 + d * 0.25, 0, 100)); }   // toward the viewer (down-left) = higher / nearer
         else if (drag.k === "aim" && L) { const a = [fx - L.x * S.w, fy - L.y * S.h]; if (Math.hypot(...a) > 2) L.aim = a.map((v) => Math.round(v / Math.hypot(...a) * 1000) / 1000); }
         else if (drag.k === "end" && L) { L.x2 = clamp(fx / S.w, 0, 1); L.y2 = clamp(fy / S.h, 0, 1); }
         st.dirty = true; later();
@@ -251,8 +294,8 @@
     function optionsHtml() {
       if (!st) begin();
       if (!st) return `<span style="color:var(--pc-dim)">💡 open a picture first</span>`;
-      const L = st.lights[st.sel], n = (id, label, v, min, max, step, tip) => `<label title="${tip || label}">${label} <input type="number" data-lt="${id}" min="${min}" max="${max}" step="${step || 1}" value="${v}" style="width:62px"></label>`;
-      let h = `<b>${preset(S.tool).label}</b><span class="sep"></span>`;
+      const L = st.lights[st.sel], n = (id, label, v, min, max, step, tip) => `<label title="${tip || label}">${label} <input type="number" data-lt="${id}" min="${min}" max="${max}" step="${step || 1}" value="${v}" style="width:${max >= 1000 ? 60 : 46}px"></label>`;
+      let h = "";   /* the tool's name is on the left of the bar already */
       if (preset(S.tool).type === "sun" || (!L && st.sun)) {
         const s = Object.assign({}, PRESETS.sun, st.sun || {});
         h += n("height", "Height°", s.height, 0, 90, 1, "How high the sun is (0 = on the horizon, 90 = overhead) - or drag its ☀ marker up / down")
@@ -263,8 +306,10 @@
           + `<button class="ghost" data-lt="sunOff" title="No sun">${st.sun && st.sun.on !== false ? "☀ off" : "☀ on"}</button>`;
       } else if (L) {
         h += (L.kind && "light_" + L.kind === S.tool ? "" : `<span>${(PRESETS[L.kind] || {}).label || L.type}</span>`) + n("kelvin", "K", L.kelvin, 1500, 12000, 100, "Colour temperature: 2700 warm bulb, 4000 neutral, 5600 daylight, 6500+ cool")
-          + n("lumens", "lm", L.lumens, 0, 200000, 50, "Lumens - how bright (relative: twice as bright = 4 x the lumens)") + n("height", "Height", L.height, 0, 100, 1, "How far in front of the picture it hangs")
+          + n("lumens", "lm", L.lumens, 0, 200000, 50, "Lumens - how bright (relative: twice as bright = 4 x the lumens)") + n("height", "Z (height)", L.height, 0, 100, 1, "How far in front of the picture it is - or drag its blue arrow (down-left = nearer you)")
           + n("reach", "Reach", L.reach, 5, 200, 1, "How far its light goes")
+          + n("px", "X%", Math.round(L.x * 1000) / 10, 0, 100, 0.5, "Across the picture (or drag its red arrow)") + n("py", "Y%", Math.round(L.y * 1000) / 10, 0, 100, 0.5, "Down the picture (or drag its green arrow)")
+          + n("soft", "Soft", L.soft == null ? 20 : L.soft, 0, 100, 5, "How big the light is: bigger = softer shadows")
           + (L.type === "spot" || L.type === "wall" ? n("cone", "Cone°", L.cone, 5, 179, 1, "How wide its beam is - aim it with its round handle") + n("tilt", "Tilt", L.tilt || 0, 0, 3, 0.05, "How much it points into the scene") : "")
           + `<button class="ghost" data-lt="del" title="Delete this light (Del)">🗑</button>`;
       } else h += `<span style="color:var(--pc-dim)">click the picture to put a ${preset(S.tool).label.toLowerCase()} there</span>`;
@@ -288,6 +333,7 @@
           const v = el.type === "checkbox" ? el.checked : +el.value; if (el.type !== "checkbox" && !Number.isFinite(v)) return;
           if (["dim", "shine", "shadows"].includes(k)) st.opts[k] = v;
           else if (preset(S.tool).type === "sun" || (!st.lights[st.sel] && st.sun)) { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); st.sun[k] = v; }
+          else if (st.lights[st.sel] && (k === "px" || k === "py")) st.lights[st.sel][k === "px" ? "x" : "y"] = clamp(v / 100, 0, 1);
           else if (st.lights[st.sel]) st.lights[st.sel][k] = v;
           st.dirty = true; later();
         };
@@ -318,6 +364,11 @@
         if (L.type === "line") { const [ex, ey] = endXY(L); g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.lineWidth = 4 * px; g.strokeStyle = c; g.stroke(); g.lineWidth = 1.5 * px; g.beginPath(); g.arc(ex, ey, 5 * px, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#000"; g.stroke(); }
         g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = c; g.globalAlpha = L.show === "invisible" ? 0.45 : 0.95; g.fill(); g.globalAlpha = 1;
         g.lineWidth = (i === st.sel ? 3 : 1.5) * px; g.strokeStyle = i === st.sel ? "#fff" : "#000"; g.stroke();
+        if (i === st.sel && L.type !== "line") {    // 3.252.0: move it in 3D - X red, Y green, Z (height, toward you) blue
+          const G = gizmo(x, y, 40 * px);
+          [["x", "#e5534b"], ["y", "#3fb950"], ["z", "#4c8dff"]].forEach(([a, colr]) => { const [tx, ty] = G[a]; g.strokeStyle = colr; g.fillStyle = colr; g.lineWidth = 2.2 * px; g.beginPath(); g.moveTo(x, y); g.lineTo(tx, ty); g.stroke(); g.beginPath(); g.arc(tx, ty, 5 * px, 0, Math.PI * 2); g.fill(); });
+          g.font = `${11 * px}px sans-serif`; g.fillStyle = "#4c8dff"; g.fillText("Z " + Math.round(+L.height || 0), G.z[0] - 34 * px, G.z[1] + 14 * px);
+        }
       });
       if (st.sun && st.sun.on !== false) {
         const [sx, sy] = sunXY(st.sun); g.strokeStyle = "#ffcf40"; g.lineWidth = 2 * px;

@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.252.0": [
+      {
+        "id": "lights-3d",
+        "text": "Image editor: F9 ▸ Bulb, click a light, drag its blue arrow down-left (nearer - the light spreads wider and brighter) and its red / green arrows; type X% / Y% / Z; try Soft 0 vs 100 with Shadows on",
+        "where": "🖼 Image editor ▸ F9"
+      },
+      {
+        "id": "lights-fixture",
+        "text": "Image editor: place a Streetlight, a Hanging light and a Stadium light, right-click each ▸ Draw the fixture - the lamp is drawn, lit in its colour",
+        "where": "🖼 Image editor ▸ F9 ▸ right-click a light"
+      }
+    ],
     "3.251.0": [
       {
         "id": "lights-sun",
