@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.270.0": [
+      {
+        "id": "sign-halo",
+        "text": "Make a text layer (or a shape / a cut-out) over a wall picture, pick 💡 F9 ▸ 🪧 Sign backlight and click the text: the wall round and between the letters glows, the letters' faces go dark (backlit). Stand-off up = a wider, softer halo; Spread = how far it reaches",
+        "where": "🖼 Image editor ▸ tool column ▸ 💡 F9 ▸ 🪧"
+      },
+      {
+        "id": "sign-modes",
+        "text": "Right-click the sign's marker (in the middle of it): Lightbox = the faces glow with a bloom round them; Edge-lit / neon = the outline glows (Tube = its width); 🎨 picks a colour (a red neon), K goes back to the Kelvin",
+        "where": "🖼 Image editor ▸ 🪧 ▸ right-click / the top bar"
+      },
+      {
+        "id": "sign-follow",
+        "text": "Move the sign layer with the Move tool: its light goes with it (the halo, the dashed box and the marker); Ctrl+Z puts both back. A click on the background says it fills the picture (no light)",
+        "where": "🖼 Image editor ▸ Move tool"
+      }
+    ],
     "3.269.0": [
       {
         "id": "ota-open",

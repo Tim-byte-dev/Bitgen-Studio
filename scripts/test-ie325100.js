@@ -37,7 +37,7 @@ const off = P.lightMap2(flat, N, W, H, [{ type: "point", x: 0.5, y: 0.5, kelvin:
 check("a hidden light / the sun off: only the dimmed picture", Math.abs(lum(off, 32, 32) - lum(off, 2, 2)) < 1e-6);
 const gl = P.glow([{ type: "point", x: 0.2, y: 0.3, kelvin: 2700, lumens: 800 }, { type: "point", x: 0.6, y: 0.3, kelvin: 2700, lumens: 800, show: "invisible" }, { type: "line", x: 0.1, y: 0.8, x2: 0.5, y2: 0.8, kelvin: 4000, lumens: 2000 }]);
 check("glows: one per visible light (an invisible one none), a tube's glow runs along it", gl.length === 2 && gl[0].x === 0.2 && gl[1].x2 === 0.5);
-check("the group: ☀ Sun first, then streetlight, lamp post, stadium, hanging, down, wall, tube, bulb", P.TOOLS.map((t) => t[0]).join() === "light_sun,light_street,light_lamppost,light_stadium,light_hanging,light_down,light_wall,light_tube,light_bulb");
+check("the group: ☀ Sun first, then streetlight, lamp post, stadium, hanging, down, wall, tube, bulb (+ 3.270.0: the 🪧 sign backlight)", P.TOOLS.map((t) => t[0]).join() === "light_sun,light_street,light_lamppost,light_stadium,light_hanging,light_down,light_wall,light_tube,light_bulb,light_sign");
 // 3.252.0 (L2): soft shadows by size, fixtures, the 3D gizmo
 const wall = new Float32Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) wall[y * W + x] = x >= 28 && x <= 31 && y >= 16 && y <= 48 ? 1 : 0;
 const NW = R.normals(wall, W, H, 80), lt = (soft) => P.lightMap2(wall, NW, W, H, [{ type: "point", x: 0.1, y: 0.5, kelvin: 5000, lumens: 3000, height: 8, reach: 120, soft }], null, Object.assign({}, o, { shadows: true, shape: 80 }));

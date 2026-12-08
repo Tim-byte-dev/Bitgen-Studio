@@ -45,8 +45,12 @@
     wall: { type: "wall", label: "Wall light", kelvin: 2700, lumens: 450, height: 12, reach: 45, cone: 170, aim: [0, -1], tilt: 0 },
     tube: { type: "line", label: "Tube light", kelvin: 4000, lumens: 2200, height: 20, reach: 60, len: 0.18 },
     bulb: { type: "point", label: "Bulb", kelvin: 2700, lumens: 800, height: 35, reach: 70 },
+    // 3.270.0 (L5): a sign's backlight - it lights FROM a layer (text, a shape, a cut-out): Halo (reverse-channel letters - the wall
+    // behind them glows), Lightbox (the face glows from inside) or Edge-lit / neon (the outline glows); spread = how far the light
+    // reaches past the shape, standoff = how far off the wall the letters stand (Halo), tube = the neon's width
+    sign: { type: "sign", label: "🪧 Sign backlight", kelvin: 6500, lumens: 3000, mode: "halo", spread: 40, standoff: 30, tube: 30 },
   };
-  const TOOLS = Object.keys(PRESETS).map((k) => ["light_" + k, PRESETS[k].label.replace(/^☀ /, "") + " Tool" + (k === "sun" ? " (☀ height, horizon, time of day)" : "")]);
+  const TOOLS = Object.keys(PRESETS).map((k) => ["light_" + k, PRESETS[k].label.replace(/^(☀|🪧) /, "") + " Tool" + (k === "sun" ? " (☀ height, horizon, time of day)" : k === "sign" ? " (🪧 halo, lightbox, neon)" : "")]);
   /** the sun -> {dir (toward the sun: x right, y down, z at the viewer), rgb 0..1, I, sky rgb, skyI, el, az} */
   function sunState(s0) {
     const s = Object.assign({}, PRESETS.sun, s0 || {});
@@ -60,6 +64,7 @@
   }
   /** one light -> the emitters the maths walks (a tube = 7 points along it) */
   function emitters(L, w, h, D, zs, M) {
+    if (L.type === "sign") return [];   // 3.270.0: a sign lights from its layer's shape (signMaps / signApply), not from a point
     const c = kelvinRGB(L.kelvin), I = lumensI(L.lumens), Rr = Math.max(1, clamp(L.reach == null ? 70 : +L.reach, 5, 200) / 100 * M);
     const at = (fx, fy) => { const x = clamp(fx, 0, 1) * (w - 1), y = clamp(fy, 0, 1) * (h - 1); return [x, y, D[Math.round(y) * w + Math.round(x)] * zs + clamp(L.height == null ? 35 : +L.height, 0, 100) / 100 * 0.8 * M + 1]; };
     const base = { r: c[0] / 255, g: c[1] / 255, b: c[2] / 255, R: Rr };
@@ -155,7 +160,7 @@
   }
   /** the soft glow round each light that shows it (show "glow" - the default; "invisible" = none) -> [{x, y, r, rgb, a}] in 0..1 */
   function glow(lights) {
-    return (lights || []).filter((L) => !L.hidden && L.type !== "sun" && (L.show || "glow") !== "invisible").map((L) => ({ x: L.x, y: L.y, x2: L.type === "line" ? (L.x2 == null ? L.x + (L.len || 0.18) : L.x2) : null, y2: L.type === "line" ? (L.y2 == null ? L.y : L.y2) : null, r: 0.012 + 0.018 * Math.min(1.5, lumensI(L.lumens)), rgb: kelvinRGB(L.kelvin), a: clamp(0.35 + 0.25 * lumensI(L.lumens), 0, 0.95) }));
+    return (lights || []).filter((L) => !L.hidden && L.type !== "sun" && L.type !== "sign" && (L.show || "glow") !== "invisible").map((L) => ({ x: L.x, y: L.y, x2: L.type === "line" ? (L.x2 == null ? L.x + (L.len || 0.18) : L.x2) : null, y2: L.type === "line" ? (L.y2 == null ? L.y : L.y2) : null, r: 0.012 + 0.018 * Math.min(1.5, lumensI(L.lumens)), rgb: kelvinRGB(L.kelvin), a: clamp(0.35 + 0.25 * lumensI(L.lumens), 0, 0.95) }));
   }
   /** 3.252.0 (L2 - right-click ▸ Draw the fixture): simple shapes for a light's fixture, in picture pixels -> [{t: line | rect |
    *  ellipse | poly, pts | x y w h, fill, stroke, lw, emit (the lit part, in the light's colour)}]; s = the fixture's size */
@@ -304,6 +309,74 @@
     const env = normEnv(shrinkEnv(src, 64, 32), 0.5);
     return Object.assign({ rot: 0, exposure: 0, strength: 60, gloss: 30, from: "all", mask: null }, keep || {}, { name, env, irr: irradiance(env) });
   }
+  /* ---------------- 3.270.0 (L5 of claude/PROPOSAL-LIGHTS-TOOL.md): 🪧 a sign's backlight ----------------
+   * Tim: "backlight for a sign". A sign light belongs to a LAYER (L.layer = its id) - it follows the layer wherever it moves. */
+  const SIGN_MODES = { halo: "Halo (lit wall behind it)", lightbox: "Lightbox (the face glows)", neon: "Edge-lit / neon (the outline glows)" };
+  /** a sign light's colour 0..255: its own colour (L.color, "#rrggbb") when it has one, else its Kelvin */
+  const signRGB = (L) => { const m = /^#?([0-9a-f]{6})$/i.exec(String((L && L.color) || "")); if (!m) return kelvinRGB(L && L.kelvin); const n = parseInt(m[1], 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  /** the sign's light on the light grid. A = its layer's alpha (0..1, w x h), N = the scene's normals (or null = a flat wall),
+   *  L = the sign light -> {wall (light falling on the wall round it), edge (the outline band, inside the shape), bloom (the glow past
+   *  its edge)}, each Float32 w x h. Halo: the letters' backs light the wall - more where more of the sign is near, and the light
+   *  comes FROM the letters (across the wall) and from the stand-off (out of the wall), so a rough wall (its normals) catches it the
+   *  way a real one does; a bigger stand-off = a wider, softer halo. */
+  function signMaps(A, w, h, N, L) {
+    const n = w * h, mode = SIGN_MODES[L && L.mode] ? L.mode : "halo", bx = signBox(A, w, h);
+    const M = bx ? Math.max(2, Math.min((bx.x1 - bx.x0) * w, (bx.y1 - bx.y0) * h)) : 2;   // sizes follow the sign (a line of text: its height), not the picture
+    const sp = clamp(L.spread == null ? 40 : +L.spread, 0, 100) / 100, so = clamp(L.standoff == null ? 30 : +L.standoff, 0, 100) / 100, tb = clamp(L.tube == null ? 30 : +L.tube, 0, 100) / 100;
+    const wall = new Float32Array(n), edge = new Float32Array(n), bloom = new Float32Array(n);
+    const peak1 = (F) => { let m = 0; for (let j = 0; j < n; j++) if (F[j] > m) m = F[j]; if (m > 1e-6) for (let j = 0; j < n; j++) F[j] /= m; return F; };
+    if (mode === "halo") {
+      const Hb = blur(A, w, h, Math.max(1, M * (0.08 + 0.5 * so + 0.4 * sp))), zc = 0.25 + 1.2 * so;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const j = y * w + x, v = Hb[j]; if (v <= 1e-4) continue;
+        const gx = Hb[y * w + Math.min(w - 1, x + 1)] - Hb[y * w + Math.max(0, x - 1)], gy = Hb[Math.min(h - 1, y + 1) * w + x] - Hb[Math.max(0, y - 1) * w + x], gl = Math.hypot(gx, gy);
+        const dx = gl > 1e-6 ? gx / gl : 0, dy = gl > 1e-6 ? gy / gl : 0, ll = Math.hypot(dx, dy, zc), flat = zc / ll;
+        let rel = 1;
+        if (N) { const i3 = j * 3, sh = (N[i3] * dx + N[i3 + 1] * dy + N[i3 + 2] * zc) / ll; rel = clamp(sh / flat, 0, 2.5); }
+        wall[j] = Math.min(1.6, v * 2.2) * (0.25 + 0.75 * rel);
+      }
+    } else if (mode === "lightbox") {
+      const B = blur(A, w, h, Math.max(1, M * (0.04 + 0.4 * sp)));
+      for (let j = 0; j < n; j++) { bloom[j] = clamp(B[j] * 2, 0, 1) * (1 - A[j]); wall[j] = bloom[j] * 0.6; }
+    } else {
+      const Bf = blur(A, w, h, Math.max(1, M * (0.02 + 0.1 * tb)));
+      for (let j = 0; j < n; j++) edge[j] = A[j] > 0.05 ? clamp(A[j] * (1 - Bf[j]) * 3, 0, 1) : 0;
+      const G = peak1(blur(edge, w, h, Math.max(1, M * (0.06 + 0.6 * sp))));
+      for (let j = 0; j < n; j++) { bloom[j] = G[j] * 0.9 * (1 - A[j]); wall[j] = bloom[j] * 0.7; }
+    }
+    return { mode, wall, edge, bloom };
+  }
+  /** the sign's light on the full-size picture: px (rgba, W x H, changed in place), a (the sign's alpha 0..255, one a pixel - or
+   *  its rgba: step 4), maps from signMaps on a gw x gh grid, rgb 0..255, k = strength (lumensI x 0.6). The maps are soft, the
+   *  sign's own edge is sharp: everything on the wall is x (1 - a), everything on the face x a, at full size. */
+  function signApply(px, W, H, a, step, maps, gw, gh, rgb, k) {
+    const { mode, wall, edge, bloom } = maps, cr = rgb[0], cg = rgb[1], cb = rgb[2], st = step || 1;
+    for (let y = 0; y < H; y++) {
+      const fy = clamp((y + 0.5) * gh / H - 0.5, 0, gh - 1), y0 = Math.floor(fy), y1 = Math.min(gh - 1, y0 + 1), ty = fy - y0;
+      for (let x = 0; x < W; x++) {
+        const fx = clamp((x + 0.5) * gw / W - 0.5, 0, gw - 1), x0 = Math.floor(fx), x1 = Math.min(gw - 1, x0 + 1), tx = fx - x0;
+        const i00 = y0 * gw + x0, i01 = y0 * gw + x1, i10 = y1 * gw + x0, i11 = y1 * gw + x1;
+        const up = (F) => (F[i00] * (1 - tx) + F[i01] * tx) * (1 - ty) + (F[i10] * (1 - tx) + F[i11] * tx) * ty;
+        const j = y * W + x, o = j * 4, al = a[j * st + (st === 4 ? 3 : 0)] / 255, out = 1 - al;
+        let r = px[o], g = px[o + 1], b = px[o + 2];
+        const wl = up(wall) * k * out;
+        if (mode === "halo") { const f = 1 - 0.6 * al; r = r * f; g = g * f; b = b * f; }   // the letters' faces: backlit = in their own shadow
+        else if (mode === "lightbox" && al > 0) { const f = 1 + 0.5 * k; r = r * (1 - al) + al * (r * f + cr * 0.25 * k); g = g * (1 - al) + al * (g * f + cg * 0.25 * k); b = b * (1 - al) + al * (b * f + cb * 0.25 * k); }
+        else if (mode === "neon" && al > 0) { const e = up(edge) * al * k; r += cr * e * 1.1 + 255 * e * 0.35; g += cg * e * 1.1 + 255 * e * 0.35; b += cb * e * 1.1 + 255 * e * 0.35; }
+        if (wl > 0) { r += r * wl * cr / 255 * 0.8 + cr * wl * 0.15; g += g * wl * cg / 255 * 0.8 + cg * wl * 0.15; b += b * wl * cb / 255 * 0.8 + cb * wl * 0.15; }   // the wall's own colour x the light's, + a little glow in the air
+        if (mode !== "halo") { const bl = up(bloom) * k * out; if (bl > 0) { r += cr * bl * 0.55; g += cg * bl * 0.55; b += cb * bl * 0.55; } }
+        px[o] = r > 255 ? 255 : r; px[o + 1] = g > 255 ? 255 : g; px[o + 2] = b > 255 ? 255 : b;
+      }
+    }
+    return px;
+  }
+  /** the sign's box on the grid (alpha > 0.1) in 0..1 of the picture -> {cx, cy, x0, y0, x1, y1} or null (an empty layer) */
+  function signBox(A, w, h) {
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (A[y * w + x] > 0.1) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) return null;
+    return { x0: x0 / w, y0: y0 / h, x1: (x1 + 1) / w, y1: (y1 + 1) / h, cx: (x0 + x1 + 1) / 2 / w, cy: (y0 + y1 + 1) / 2 / h };
+  }
   /** 3.254.0 / 3.255.0: the scene with layers in FRONT -> {D (the combined height field), Dbase (the scene alone, where lights
    *  stand), front {low, edge, alpha}}. Dbg = the scene's depth 0..1; layers = [{fa (alpha 0..1), Df (its own shape 0..1), z (its
    *  distance 0..100, 50 = 0.3 x the picture's size in front)}] bottom to top - each a card standing off the scene, 0.05 thick (a
@@ -328,7 +401,7 @@
     }
     return { D: Dc, Dbase: Db, front: { low, edge, alpha: all } };
   }
-  const pure = { frontScene, kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo, parseHDR, envFromPixels, shrinkEnv, envDir, normEnv, irradiance, sampleEq, ENVS, envPreset, maskGrid, maskFromSel, packEnv, unpackEnv, makeEnv };
+  const pure = { SIGN_MODES, signRGB, signMaps, signApply, signBox, frontScene, kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo, parseHDR, envFromPixels, shrinkEnv, envDir, normEnv, irradiance, sampleEq, ENVS, envPreset, maskGrid, maskFromSel, packEnv, unpackEnv, makeEnv };
 
   /* ---------------- the page ---------------- */
   function install(E) {
@@ -387,6 +460,31 @@
         }
       }
     }
+    /** 3.270.0 (L5): the sign lights' layers, each drawn ALONE (its look - text, a shape, a picture with see-through round it):
+     *  from the layers in front when it is one of them, else rendered on its own. -> {list: [{L, id, A (grid alpha), full (its
+     *  rgba W x H), gkey}], key}. signAt keeps where each sign is (its box) for the markers - not part of the document. */
+    const signAt = new Map();
+    let signBusy = 0;
+    function signsOf(P, fronts, W, H, gw, gh) {
+      const out = { list: [], key: "" }, qs = (P.lights || []).filter((q) => q.type === "sign" && !q.hidden && q.layer != null);
+      if (!qs.length || signBusy) return out;
+      signBusy++;
+      try {
+        for (const q of qs) {
+          const SL = S.layers.find((x) => String(x.id) === String(q.layer));
+          if (!SL || !D.shown(S.layers, SL)) { signAt.delete(String(q.layer)); out.key += "|-"; continue; }
+          const fr = (Array.isArray(fronts) ? fronts : []).find((f) => String(f.id) === String(q.layer));
+          let cv = fr ? fr.canvas : D.renderLayer({ w: S.w, h: S.h, layers: S.layers }, E.docEnv ? E.docEnv() : { newCanvas: (w, h) => { const c = doc.createElement("canvas"); c.width = w; c.height = h; return c; }, srcFor: (x) => x.canvas, compositeOf: () => "source-over" }, SL);
+          if (!cv) continue;
+          if (cv.width !== W || cv.height !== H) { const t = doc.createElement("canvas"); t.width = W; t.height = H; t.getContext("2d").drawImage(cv, 0, 0, W, H); cv = t; }
+          const sm = small(cv, gw, gh), A = new Float32Array(gw * gh); for (let j = 0; j < A.length; j++) A[j] = sm[j * 4 + 3] / 255;
+          const full = ctx(cv).getImageData(0, 0, W, H).data, gkey = String(hash(sm)), box = signBox(A, gw, gh);
+          if (box) signAt.set(String(q.layer), box); else signAt.delete(String(q.layer));
+          out.list.push({ L: q, id: String(q.layer), A, full, gkey }); out.key += "|" + gkey + JSON.stringify([q.mode, q.kelvin, q.color, q.lumens, q.spread, q.standoff, q.tube]);   // its look + its settings
+        }
+      } finally { signBusy--; }
+      return out;
+    }
     /** env.lights: the picture under (or, set to All layers, the whole stack with what is in front) lit by the layer's lights */
     function run(L, rgba, below, fronts, W, H) {
       const P = L.adj.params || {}, fast = !!(st && st.L === L && st.fast), { gw, gh } = gridOf(W, H, fast ? 256 : 512);
@@ -395,7 +493,7 @@
       if (fronts && !Array.isArray(fronts)) fronts = [{ id: null, canvas: fronts }];
       const sSrc = below ? small(below, gw, gh) : shrink(rgba, W, H, gw, gh), sFr = (fronts || []).map((f) => ({ id: f.id, px: small(f.canvas, gw, gh), canvas: f.canvas })), V = envOf(P);
       const fz = P.front || {}, fai = P.frontAi || {};
-      const pkey = JSON.stringify([P.lights, P.sun, opts, V ? [V.id, V.rot, V.exposure, V.strength, V.gloss, V.from] : 0, P.ai ? P.ai.b64.length + ":" + P.ai.w : 0, sFr.map((f) => [f.id, fz[f.id], fai[f.id] ? fai[f.id].b64.length : 0]), gw, gh]);
+      const pkey = JSON.stringify([(P.lights || []).filter((q) => q.type !== "sign"), P.sun, opts, V ? [V.id, V.rot, V.exposure, V.strength, V.gloss, V.from] : 0, P.ai ? P.ai.b64.length + ":" + P.ai.w : 0, sFr.map((f) => [f.id, fz[f.id], fai[f.id] ? fai[f.id].b64.length : 0]), gw, gh]);
       const dkey = hash(sSrc) + ":" + sFr.map((f) => hash(f.px)).join(",");
       if (C.pkey !== pkey || C.dkey !== dkey) {
         const Dbg = (opts.depth === "ai" && aiOf(P, gw, gh)) || RL.quickDepth(sSrc, gw, gh);
@@ -410,11 +508,19 @@
           C.Dbase = F.Dbase;
         } else C.Dbase = null;
         const N = RL.normals(Dg, gw, gh, opts.shape);
-        C.map = lightMap2(Dg, N, gw, gh, P.lights || [], P.sun || null, Object.assign({}, opts, { env: envOn(V, gw, gh) }, extra)); C.Dg = Dg; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
+        C.map = lightMap2(Dg, N, gw, gh, P.lights || [], P.sun || null, Object.assign({}, opts, { env: envOn(V, gw, gh) }, extra)); C.Dg = Dg; C.N = N; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
       }
-      const inH = hash(rgba);
-      if (C.out && C.inH === inH && C.okey === pkey + dkey) return new Uint8ClampedArray(C.out);
-      const px = RL.relightPixels(rgba, W, H, C.map, gw, gh), lights = (P.lights || []).filter((q) => !q.hidden);
+      const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + SG.key;
+      if (C.out && C.inH === inH && C.okey === okey) return new Uint8ClampedArray(C.out);
+      const px = RL.relightPixels(rgba, W, H, C.map, gw, gh), lights = (P.lights || []).filter((q) => !q.hidden && q.type !== "sign");
+      if (SG.list.length) {   // 3.270.0 (L5): each sign's backlight, sharp at its own edge
+        C.signs = C.signs || {};
+        for (const q of SG.list) {
+          const mk = q.gkey + JSON.stringify([q.L.mode, q.L.spread, q.L.standoff, q.L.tube, C.pkey]);
+          let SC = C.signs[q.id]; if (!SC || SC.mk !== mk) SC = C.signs[q.id] = { mk, maps: signMaps(q.A, gw, gh, C.N || null, q.L) };
+          signApply(px, W, H, q.full, 4, SC.maps, gw, gh, signRGB(q.L), lumensI(q.L.lumens) * 0.6);
+        }
+      }
       if (lights.some((q) => (q.show || "glow") !== "invisible")) {
         const c = doc.createElement("canvas"); c.width = W; c.height = H; const g = ctx(c), id = g.createImageData(W, H); id.data.set(px); g.putImageData(id, 0, 0);
         const behind = [], inFront = [];   // a light behind a front layer (lower than it where it is): its glow / fixture hidden by the layers in front
@@ -428,7 +534,7 @@
         if (behind.length) { const t = doc.createElement("canvas"); t.width = W; t.height = H; const tg = t.getContext("2d"); drawGlow(tg, W, H, behind); drawFixtures(tg, W, H, behind); tg.globalCompositeOperation = "destination-out"; for (const f of sFr) tg.drawImage(f.canvas, 0, 0); g.drawImage(t, 0, 0); }
         px.set(g.getImageData(0, 0, W, H).data);
       }
-      C.out = px; C.inH = inH; C.okey = pkey + dkey;
+      C.out = px; C.inH = inH; C.okey = okey;
       return new Uint8ClampedArray(px);
     }
     E.lightsRun = run;
@@ -532,11 +638,14 @@
     const sunXY = (s) => { const q = sunState(s); return [clamp(0.5 + q.az / 200, 0.03, 0.97) * S.w, clamp(1 - q.el / 90, 0.03, 0.97) * S.h * 0.5]; };
     const aimXY = (L) => { const a = L.aim || [0, 1], l = Math.hypot(a[0], a[1]) || 1, d = 72 / (S.zoom || 1);   /* 3.252.0: past the 3D gizmo's arms */ return [L.x * S.w + a[0] / l * d, L.y * S.h + a[1] / l * d]; };
     const endXY = (L) => [(L.x2 == null ? L.x + (L.len || 0.18) : L.x2) * S.w, (L.y2 == null ? L.y : L.y2) * S.h];
+    /** 3.270.0: where a sign light's marker is - the middle of its layer (as last drawn), else where it was put */
+    const signXY = (L) => { const b = signAt.get(String(L.layer)); return b ? [b.cx * S.w, b.cy * S.h] : [L.x * S.w, L.y * S.h]; };
     function hitAt(x, y) {
       if (!st) return null; const t = tol();
       if (st.sun && st.sun.on !== false && Math.hypot(...sunXY(st.sun).map((v, i) => v - [x, y][i])) <= t * 1.4) return { k: "sun" };
       for (let i = st.lights.length - 1; i >= 0; i--) {
         const L = st.lights[i];
+        if (L.type === "sign") { const [sx, sy] = signXY(L); if (Math.hypot(sx - x, sy - y) <= t * 1.2) return { k: "light", i }; continue; }
         if (i === st.sel && L.type !== "line") { const G = gizmo(L.x * S.w, L.y * S.h, 40 / (S.zoom || 1)); for (const a of ["x", "y", "z"]) if (Math.hypot(G[a][0] - x, G[a][1] - y) <= t * 0.8) return { k: "g" + a, i }; }   // the picked light's gizmo first
         if ((L.type === "spot" || L.type === "wall") && Math.hypot(aimXY(L)[0] - x, aimXY(L)[1] - y) <= t * 0.8) return { k: "aim", i };
         if (L.type === "line" && Math.hypot(endXY(L)[0] - x, endXY(L)[1] - y) <= t) return { k: "end", i };
@@ -545,6 +654,25 @@
       return null;
     }
     const sunFrom = (x, y) => { st.sun.horizon = Math.round(clamp((x / S.w - 0.5) * 200, -180, 180)); st.sun.height = Math.round(clamp((1 - y / (S.h * 0.5)) * 90, 0, 90)); st.sun.byTime = false; };
+    /** 3.270.0 (L5): the 🪧 tool's click - the layer under it is the sign (a light on it, or the one it has picked) */
+    function signDown(fx, fy, P) {
+      const i = E.layerAt ? E.layerAt(Math.round(fx), Math.round(fy)) : -1, SL = i >= 0 ? S.layers[i] : null;
+      if (!SL || isLL(SL)) { say("🪧 click a sign - a text, shape or picture layer with see-through round it - to backlight it"); return true; }
+      const k = st.lights.findIndex((q) => q.type === "sign" && String(q.layer) === String(SL.id));
+      if (k >= 0) { st.sel = k; E.renderOptions(); E.drawOverlay(); return true; }
+      if (SL.canvas) {   // a layer that fills the picture is a background, not a sign
+        const t = doc.createElement("canvas"); t.width = 48; t.height = 48; const g = ctx(t); g.drawImage(SL.canvas, 0, 0, 48, 48); const d = g.getImageData(0, 0, 48, 48).data;
+        let full = 0; for (let j = 3; j < d.length; j += 4) if (d[j] > 250) full++;
+        if (full > 0.97 * 48 * 48) { say(`🪧 "${SL.name}" fills the picture - a sign needs see-through round it (text, a shape, a cut-out)`); return true; }
+      }
+      const L = Object.assign({}, P, { x: fx / S.w, y: fy / S.h, layer: SL.id, name: SL.name, kind: "sign" }); delete L.label;
+      st.lights.push(L); st.sel = st.lights.length - 1; drag = null;
+      sync("🪧 a sign backlight", true); E.renderOptions();
+      const li = st.L ? S.layers.indexOf(st.L) : -1;
+      say(`🪧 "${SL.name}" is backlit (${SIGN_MODES.halo.replace(/ \(.*/, "")}) - Mode on the top bar or right-click it: Halo / Lightbox / Edge-lit; it follows the layer when it moves`
+        + (st.scope === "below" && li >= 0 && i > li ? ` · the light layer lights only the layers below - for a Lightbox / neon face put "${SL.name}" below it or set Light ▸ all layers` : ""));
+      return true;
+    }
     const tool = (id) => ({
       id, name: "💡 " + preset(id).label, cursor: "crosshair",
       down(e, fx, fy) {
@@ -552,6 +680,7 @@
         const h = hitAt(fx, fy);
         if (h) { if (h.i != null) st.sel = h.i; const L0 = st.lights[h.i] || {}; drag = Object.assign({ x0: fx, y0: fy, lx: L0.x, ly: L0.y, h0: +L0.height || 0 }, h); st.fast = true; E.renderOptions(); E.drawOverlay(); return true; }
         const P = preset(S.tool);
+        if (P.type === "sign") return signDown(fx, fy, P);
         if (P.type === "sun") { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); sunFrom(fx, fy); drag = { k: "sun" }; }
         else { const L = Object.assign({}, P, { x: fx / S.w, y: fy / S.h, show: "glow" }); delete L.label; L.kind = S.tool.replace(/^light_/, ""); if (L.type === "line") { L.x2 = clamp(L.x + L.len, 0, 1); L.y2 = L.y; } st.lights.push(L); st.sel = st.lights.length - 1; drag = { k: L.type === "line" ? "end" : "light", i: st.sel }; }
         st.fast = true; sync("💡 a light", false); E.renderOptions(); return true;
@@ -559,6 +688,7 @@
       move(e, fx, fy) {
         if (!st || !drag) return; const L = st.lights[drag.i];
         if (drag.k === "sun") sunFrom(fx, fy);
+        else if (drag.k === "light" && L && L.type === "sign") { if (!drag.told) { drag.told = 1; say("🪧 a sign light stays on its layer - move the layer (the Move tool) and its light follows"); } return; }
         else if (drag.k === "light" && L) { const dx = fx / S.w - L.x, dy = fy / S.h - L.y; L.x = clamp(fx / S.w, 0, 1); L.y = clamp(fy / S.h, 0, 1); if (L.type === "line" && L.x2 != null) { L.x2 = clamp(L.x2 + dx, 0, 1); L.y2 = clamp(L.y2 + dy, 0, 1); } }
         else if ((drag.k === "gx" || drag.k === "gy") && L) { if (drag.k === "gx") L.x = clamp(fx / S.w - (drag.x0 - drag.lx * S.w) / S.w, 0, 1); else L.y = clamp(fy / S.h - (drag.y0 - drag.ly * S.h) / S.h, 0, 1); }
         else if (drag.k === "gz" && L) { const d = ((fy - drag.y0) - (fx - drag.x0)) / Math.SQRT2 / (S.zoom || 1); L.height = Math.round(clamp(drag.h0 + d * 0.25, 0, 100)); }   // toward the viewer (down-left) = higher / nearer
@@ -581,7 +711,21 @@
       if (!begin()) return `<span style="color:var(--pc-dim)">💡 open a picture first</span>`;
       const L = st.lights[st.sel], n = (id, label, v, min, max, step, tip) => `<label title="${tip || label}">${label} <input type="number" data-lt="${id}" min="${min}" max="${max}" step="${step || 1}" value="${v}" style="width:${max >= 1000 ? 60 : 46}px"></label>`;
       let h = "";   /* the tool's name is on the left of the bar already */
-      if (preset(S.tool).type === "sun" || (!L && st.sun)) {
+      const T = preset(S.tool).type;
+      if (L && L.type === "sign") {   // 3.270.0 (L5)
+        const nm = (S.layers.find((x) => String(x.id) === String(L.layer)) || {}).name || L.name || "(gone)";
+        h += `<span title="The layer this light is on - it follows it">🪧 ${String(nm).replace(/[<>&"]/g, "")}</span>`
+          + `<label title="How the sign is lit">Mode <select data-lt="mode">${Object.entries(SIGN_MODES).map(([k, v]) => `<option value="${k}"${(L.mode || "halo") === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>`
+          + n("kelvin", "K", L.kelvin, 1500, 12000, 100, "Colour temperature: 2700 warm, 4000 neutral, 6500 cool white - or pick a colour")
+          + `<label title="Its own colour (neon red, blue…) instead of the Kelvin">🎨 <input type="color" data-lt="color" value="${/^#[0-9a-f]{6}$/i.test(L.color || "") ? L.color : "#" + kelvinRGB(L.kelvin).map((v) => v.toString(16).padStart(2, "0")).join("")}"></label>`
+          + (L.color ? `<button class="ghost" data-lt="colorK" title="Back to the Kelvin colour">K</button>` : "")
+          + n("lumens", "lm", L.lumens, 0, 40000, 50, "How bright")
+          + n("spread", "Spread", L.spread == null ? 40 : L.spread, 0, 100, 1, "How far the light reaches past the sign (its feather)")
+          + ((L.mode || "halo") === "halo" ? n("standoff", "Stand-off", L.standoff == null ? 30 : L.standoff, 0, 100, 1, "How far off the wall the letters stand: further = a wider, softer halo") : "")
+          + (L.mode === "neon" ? n("tube", "Tube", L.tube == null ? 30 : L.tube, 0, 100, 1, "How wide the glowing outline is") : "")
+          + `<button class="ghost" data-lt="del" title="Delete this light (Del)">🗑</button>`;
+      } else if (T === "sign") h += `<span style="color:var(--pc-dim)">🪧 click a sign - a text, shape or picture layer with see-through round it - to backlight it</span>`;
+      else if (T === "sun" || (!L && st.sun)) {
         const s = Object.assign({}, PRESETS.sun, st.sun || {});
         h += n("height", "Height°", s.height, 0, 90, 1, "How high the sun is (0 = on the horizon, 90 = overhead) - or drag its ☀ marker up / down")
           + n("horizon", "Horizon°", s.horizon, -180, 180, 5, "Where it comes from: -90 left, 0 behind you (front light), 90 right, 180 behind the subject - or drag its marker left / right")
@@ -623,6 +767,9 @@
         if (k === "scope") { el.onchange = () => setScope(el.value); return; }
         if (k === "env") { el.onchange = () => { const v = el.value; if (v === "cur") return; if (v === "file") { const f = doc.createElement("input"); f.type = "file"; f.accept = ".hdr,image/*"; f.style.display = "none"; doc.body.appendChild(f); f.onchange = () => { if (f.files && f.files[0]) loadEnvFile(f.files[0]); else E.renderOptions(); f.remove(); }; f.click(); return; } setEnv(v || null); }; return; }
         if (k === "glossFrom") { el.onchange = () => glossFrom(el.value); return; }
+        if (k === "mode") { el.onchange = () => { const L = st.lights[st.sel]; if (!L) return; L.mode = SIGN_MODES[el.value] ? el.value : "halo"; sync("🪧 " + L.mode, true); E.renderOptions(); }; return; }
+        if (k === "color") { const put = (final) => { const L = st.lights[st.sel]; if (!L) return; L.color = el.value; sync("🪧 colour", final); if (final) E.renderOptions(); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }
+        if (k === "colorK") { el.onclick = () => { const L = st.lights[st.sel]; if (!L) return; delete L.color; sync("🪧 Kelvin colour", true); E.renderOptions(); }; return; }
         el.onkeydown = (ev) => ev.stopPropagation();
         const set = (final) => {
           const v = el.type === "checkbox" ? el.checked : +el.value; if (el.type !== "checkbox" && !Number.isFinite(v)) return;
@@ -643,6 +790,12 @@
       const L = st.lights[h.i], m = doc.createElement("div"); m.className = "kxmenu pcltmenu"; m.style.cssText = `position:fixed;left:${e.clientX}px;top:${e.clientY}px;z-index:9999`;
       const item = (t, fn, on) => { const d = doc.createElement("div"); d.className = "mi" + (on ? " on" : ""); d.textContent = (on ? "✓ " : "") + t; d.onclick = () => { m.remove(); fn(); }; m.appendChild(d); };
       const show = (v) => () => { L.show = v; sync("💡 " + v, true); };
+      if (L.type === "sign") {   // 3.270.0: a sign has no bulb to show - how it is lit instead
+        Object.entries(SIGN_MODES).forEach(([k, v]) => item(v, () => { L.mode = k; st.sel = h.i; sync("🪧 " + k, true); E.renderOptions(); }, (L.mode || "halo") === k));
+        item("🗑 Delete", () => { st.lights.splice(h.i, 1); st.sel = st.lights.length - 1; sync("💡 delete a light", true); E.renderOptions(); });
+        doc.body.appendChild(m); const off2 = (ev) => { if (!m.contains(ev.target)) { m.remove(); doc.removeEventListener("pointerdown", off2, true); } }; doc.addEventListener("pointerdown", off2, true);
+        return;
+      }
       item("Glow (a soft bloom where it is)", show("glow"), (L.show || "glow") === "glow"); item("Draw the fixture", show("fixture"), L.show === "fixture"); item("Invisible (only its light)", show("invisible"), L.show === "invisible");
       item("🗑 Delete", () => { st.lights.splice(h.i, 1); st.sel = st.lights.length - 1; sync("💡 delete a light", true); E.renderOptions(); });
       doc.body.appendChild(m); const off = (ev) => { if (!m.contains(ev.target)) { m.remove(); doc.removeEventListener("pointerdown", off, true); } }; doc.addEventListener("pointerdown", off, true);
@@ -656,6 +809,14 @@
       g.save();
       const r = 8 * px;
       st.lights.forEach((L, i) => {
+        if (L.type === "sign") {   // 3.270.0: its layer's box, dashed, and a marker in its middle
+          const b = signAt.get(String(L.layer)), [x, y] = signXY(L), c = `rgb(${signRGB(L).join(",")})`;
+          if (b) { g.setLineDash([5 * px, 4 * px]); g.lineWidth = (i === st.sel ? 2 : 1.2) * px; g.strokeStyle = c; g.strokeRect(b.x0 * S.w, b.y0 * S.h, (b.x1 - b.x0) * S.w, (b.y1 - b.y0) * S.h); g.setLineDash([]); }
+          g.beginPath(); g.roundRect ? g.roundRect(x - 11 * px, y - 7 * px, 22 * px, 14 * px, 3 * px) : g.rect(x - 11 * px, y - 7 * px, 22 * px, 14 * px); g.fillStyle = c; g.globalAlpha = 0.95; g.fill(); g.globalAlpha = 1;
+          g.lineWidth = (i === st.sel ? 3 : 1.5) * px; g.strokeStyle = i === st.sel ? "#fff" : "#000"; g.stroke();
+          g.font = `${9 * px}px sans-serif`; g.fillStyle = "#000"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText({ halo: "H", lightbox: "L", neon: "N" }[L.mode || "halo"] || "H", x, y + 0.5 * px); g.textAlign = "start"; g.textBaseline = "alphabetic";
+          return;
+        }
         const x = L.x * S.w, y = L.y * S.h, c = `rgb(${kelvinRGB(L.kelvin).join(",")})`;
         g.lineWidth = 1.5 * px; g.strokeStyle = "#000";
         if (L.type === "spot" || L.type === "wall") { const [ax, ay] = aimXY(L); g.setLineDash([4 * px, 3 * px]); g.beginPath(); g.moveTo(x, y); g.lineTo(ax, ay); g.strokeStyle = "#fff"; g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(ax, ay, 5 * px, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#000"; g.stroke(); }

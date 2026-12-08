@@ -13134,6 +13134,16 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   **distance** off the scene (50 = as before; a light lower than a layer's distance and over it is behind it) and a **✨** button
   that finds that layer's own shape with AI depth, so the light wraps round it (click again for the quick shape). Saving a
   **PSD** keeps the look: the light layer goes as a **"💡 Lighting (baked)"** pixel layer (on top for All layers).
+- (3.270.0) **🪧 Sign backlight** (the last tool of the 💡 F9 group): **click a sign** - a text, shape or picture layer with
+  see-through round it - and it is backlit; the light belongs to that layer and **follows it** when you move it (the Move tool,
+  undo and all). Its marker sits in the middle of the sign, inside a dashed box. Three ways to light it (**Mode** on the top bar,
+  or **right-click** the marker): **Halo** - letters standing off the wall with their light behind them: the wall round and
+  between them glows, their faces go dark; **Stand-off** = how far off the wall they stand (further = a wider, softer halo), and
+  a rough wall catches the light the way a real one does (the picture's shape decides it). **Lightbox** - the face glows from
+  inside, with a bloom past its edge. **Edge-lit / neon** - the outline glows; **Tube** = how wide. All three: **K** or your own
+  **🎨** colour (a red neon; **K** goes back), **lm** and **Spread** (how far the light reaches past the sign). A layer that fills
+  the picture (the background) is not a sign. With the light layer set to **Light ▸ layers below**, a sign above it still throws
+  its halo, but a Lightbox / neon face needs the sign below the light layer (or **Light ▸ all layers**).
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

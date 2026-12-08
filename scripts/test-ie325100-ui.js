@@ -31,7 +31,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const n0 = await ev(() => window.imageEditorInstance.E.S.layers.length);
     const scr = (q) => ev((q) => { const s = window.imageEditorInstance.state, r = document.getElementById("ieStage").getBoundingClientRect(); return [r.left + s.panX + q[0] * s.zoom, r.top + s.panY + q[1] * s.zoom]; }, q);
     const col = await ev(() => { const btn = document.querySelector('#kxTools .ietool[data-group="f9"]'); return btn ? { tools: btn.dataset.tools.split(","), title: btn.title } : null; });
-    check("the tool column: 💡 F9 with Sun, Streetlight, Lamp post, Stadium, Hanging, Downlight, Wall, Tube, Bulb", !!col && col.tools.length === 9 && col.tools[0] === "light_sun" && /F9/.test(col.title), col);
+    check("the tool column: 💡 F9 with Sun, Streetlight, Lamp post, Stadium, Hanging, Downlight, Wall, Tube, Bulb", !!col && col.tools.length === 10 && col.tools[0] === "light_sun" && col.tools[9] === "light_sign" && /F9/.test(col.title), col);
     // the sun: a click puts its marker - left of the middle = from the left, near the top = high
     await ev(() => window.imageEditorInstance.E.setTool("light_sun")); await p.waitForTimeout(300);
     const [sx, sy] = await scr([140, 40]); await p.mouse.click(sx, sy); await p.waitForTimeout(600);
