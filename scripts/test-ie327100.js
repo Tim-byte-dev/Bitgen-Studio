@@ -17,8 +17,10 @@ check("no WB = the raw Kelvin colour (as before); a lamp AT the WB = white", sam
 // the plane
 const pl = P.planeOf({ pts: P.PLANE0 });
 check("planeOf: a homography of the default ceiling quad; its corners are (0,0) (1,0) (1,1) (0,1)", !!pl && P.planeJ(pl, 1, 1).x > 0.67 && Math.abs(P.planeJ(pl, 0, 0).x - 0.02) < 1e-6 && Math.abs(P.planeJ(pl, 1, 1).y - 0.3) < 1e-6);
-const near = P.planeJ(pl, 0.5, 0), mid = P.planeJ(pl, 0.5, 0.5), far = P.planeJ(pl, 0.5, 1.5);
-check("k = 1 at the near edge's middle, smaller further away (past the far edge too)", Math.abs(near.k - 1) < 1e-6 && mid.k < 0.6 && far.k < mid.k && far.k > 0, [near.k, mid.k, far.k]);
+const near = P.planeJ(pl, pl.ref[0], pl.ref[1]), mid = P.planeJ(pl, 0.5, 0.5), far = P.planeJ(pl, 0.5, 1.5);
+check("k = 1 where the plane meets the picture's top middle (3.272.0: not its near edge - that can be off the picture), smaller further away (past the far edge too)", Math.abs(near.k - 1) < 1e-6 && Math.abs(near.y - 0.02) < 1e-6 && mid.k < 0.8 && far.k < mid.k && far.k > 0, [near.k, mid.k, far.k]);
+const wide = P.planeOf({ pts: [[-0.6, 0], [1.6, 0], [0.87, 0.27], [0.12, 0.27]] }), wy = P.toPlane(wide, 0.5, 0.25);
+check("…the same with the near corners dragged far off the picture: a light just under the far edge keeps a sensible size (k across, ~1 / distance)", P.planeJ(wide, wy[0], wy[1]).k > 0.2 && P.planeJ(wide, wy[0], wy[1]).k < 0.6, P.planeJ(wide, wy[0], wy[1]).k);
 const uv = P.toPlane(pl, mid.x, mid.y);
 check("toPlane is planeJ backwards (a round trip)", Math.abs(uv[0] - 0.5) < 1e-6 && Math.abs(uv[1] - 0.5) < 1e-6, uv);
 check("toPlane past the horizon = null (the plane does not go there)", P.toPlane(pl, 0.5, 0.95) === null, P.toPlane(pl, 0.5, 0.95));
@@ -65,7 +67,7 @@ check("the white dot (aimXY) IS the target when set; dragging it sets tx / ty (+
 check("new spots / downlights get a target (straight down from a downlight, shorter further away on the plane)", /L\.tx = clamp\(L\.x \+ a\[0\] \/ l \* dd/.test(L));
 check("the plane: corners dragged (k: pc), lights placed on it (pu / pv) when shown, moved along it (placeAt / toPlane), right-click ▸ On the light plane", /k: "pc", c/.test(L) && /function placeAt/.test(L) && /📐 On the light plane/.test(L) && /data-lt="plane"/.test(L));
 check("glows / fixtures on the plane drawn IN it (inPlane: the plane's local axes)", /function inPlane/.test(L) && /drawGlow\(g, W, H, inFront, opts\.wb, PL\)/.test(L));
-check("a NEW light layer starts with WB 4000 + Bounce 40; an old one keeps its look", /L \? \{\} : \{ wb: 4000, bounce: 40 \}/.test(L) && /if \(L\) \{ delete kept\.wb; delete kept\.bounce; \}/.test(L));
+check("a NEW light layer starts with WB 4000 + Bounce 40 (+ 3.272.0: Diffuse 70, Reflect 35, Eye 55); an old one keeps its look", /L \? \{\} : \{ wb: 4000, bounce: 40, diffuse: 70, reflect: 35, eye: 55 \}/.test(L) && /if \(L\) \{ delete kept\.wb; delete kept\.bounce; delete kept\.diffuse; delete kept\.reflect; delete kept\.eye; \}/.test(L));
 check("Layers: a click on a light layer row opens the light tools (E.onLayerRowClick) - the last one used", /if \(E\.onLayerRowClick\) E\.onLayerRowClick\(Ly\)/.test(UI) && /E\.onLayerRowClick = \(Ly\) =>/.test(L) && /store\.get\("tool", "light_down"\)/.test(L));
 
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

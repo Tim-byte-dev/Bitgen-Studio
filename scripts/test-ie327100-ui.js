@@ -34,6 +34,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => document.querySelector('#kxOpts [data-lt="plane"]').click()); await p.waitForTimeout(300);
     const p0 = await ev(() => { const s = window.imageEditorInstance.E.lights.state(); return { plane: s.plane, wb: (document.querySelector('#kxOpts [data-lt="wb"]') || {}).value, bo: (document.querySelector('#kxOpts [data-lt="bounce"]') || {}).value, btn: document.querySelector('#kxOpts [data-lt="plane"]').textContent }; });
     check("📐 Plane: a light plane (four corners, shown); the button now hides it; a new light layer's 📷 WB 4000 + Bounce 40", !!p0.plane && p0.plane.pts.length === 4 && p0.plane.show && /Hide plane/.test(p0.btn) && p0.wb === "4000" && p0.bo === "40", p0);
+    await ev(() => { for (const k of ["diffuse", "reflect"]) { const el = document.querySelector('#kxOpts [data-lt="' + k + '"]'); el.value = 0; el.dispatchEvent(new Event("change")); } });   // 3.272.0: these legs measure aim / flat fixtures without the room's fill
     await p.mouse.click(...(await scr([400, 30]))); await p.waitForTimeout(500);
     await p.mouse.click(...(await scr([400, 130]))); await p.waitForTimeout(500);
     const l2 = await ev(() => { const s = window.imageEditorInstance.E.lights.state(); return s.lights.map((q) => ({ pu: q.pu, pv: q.pv, x: q.x, y: q.y, tx: q.tx, ty: q.ty, drop: q.ty - q.y })); });
@@ -59,7 +60,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const menu = await ev(() => [...document.querySelectorAll(".pcltmenu .mi")].map((x) => x.textContent));
     check("right-click a light: ✓ 📐 On the light plane first", /✓ 📐 On the light plane/.test(menu[0] || ""), menu);
     await ev(() => [...document.querySelectorAll(".pcltmenu .mi")].find((x) => /fixture/.test(x.textContent)).click()); await p.waitForTimeout(600);
-    const fx = await ev(() => { const E = window.imageEditorInstance.E, q = E.lights.state().lights[0], f = E.flatten().getContext("2d"), X = Math.round(q.x * 800), Y = Math.round(q.y * 500), px = (x, y) => Array.from(f.getImageData(x, y, 1, 1).data.slice(0, 3)); return { show: q.show, side: px(X + 12, Y), below: px(X, Y + 12), X, Y }; });
+    const fx = await ev(() => { const E = window.imageEditorInstance.E, q = E.lights.state().lights[0], f = E.flatten().getContext("2d"), X = Math.round(q.x * 800), Y = Math.round(q.y * 500), px = (x, y) => Array.from(f.getImageData(x, y, 1, 1).data.slice(0, 3)); return { show: q.show, side: px(X + 11, Y), below: px(X, Y + 12), X, Y }; });
     check("Draw the fixture on the plane: a FLAT trim ring - wide across (its pale rim beside it), thin up / down (none 12 px below)", fx.show === "fixture" && fx.side[0] > 185 && fx.side[2] > 185 && Math.abs(fx.below[0] - 0xc9) > 12, fx);
     // a click on the light layer in Layers opens the light tools (the last used) with its grid
     await ev(() => { const E = window.imageEditorInstance.E; E.lights.done(); E.setTool("move"); });

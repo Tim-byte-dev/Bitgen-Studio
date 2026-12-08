@@ -13155,6 +13155,13 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   **Bounce** lets light that lands bounce off what it lands on, in its colour (a lit wooden floor warms what is round it); a
   new light layer starts at WB 4000, Bounce 40 (an older one keeps its look until you set them). **Clicking a 💡 Lighting layer
   in Layers** opens the light tools on it, its grid shown and every light editable.
+- (3.272.0) **Diffusion and reflection**: **Diffuse** lights the whole room the way a real one is lit - the light that lands
+  bounces off the walls, floor and ceiling (in their colours) and fills the room, so the more lights the brighter the room
+  (it rolls off, never whites it out); spots and downlights also spill a little past their cone, as a diffuser lens does.
+  **Reflect** mirrors the lights in a glossy floor below eye level, streaked as polished wood or tiles do; **Eye** is the
+  camera's height as % of the room's height (55 = eye level in a normal room) - with the 📐 plane on the ceiling it decides
+  exactly where each reflection lands (near lights' reflections fall below the picture, as in a photo). A new downlight's
+  white dot now lands on the floor right under it. A new light layer starts at Diffuse 70, Reflect 35, Eye 55.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

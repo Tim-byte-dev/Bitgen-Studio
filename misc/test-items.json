@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.272.0": [
+      {
+        "id": "diffuse",
+        "text": "Light a room photo with several downlights on the 📐 plane (Dim ~75 for night): with Diffuse 70 (a new light layer's default) the whole room is lit by the light bouncing round it - walls, ceiling, sofas - more lights = a brighter room; Diffuse 0 = only where the cones land. Each downlight also spills a little past its cone",
+        "where": "🖼 Image editor ▸ 💡 ▸ Diffuse"
+      },
+      {
+        "id": "targets-floor",
+        "text": "With the plane fitted to the ceiling, a new downlight's white dot lands on the floor straight under it (further lights = shorter); lights near the top keep a sensible reach even with the plane's near corners dragged far off the picture",
+        "where": "🖼 Image editor ▸ 💡 Downlight + 📐 Plane"
+      },
+      {
+        "id": "reflect",
+        "text": "Reflect (35 by default, Eye = the camera height as % of the room): the downlights mirrored in a glossy floor below eye level, streaked down - the far ones show, near ones fall below the picture (as in a real photo). Tell us if the place looks wrong on your picture",
+        "where": "🖼 Image editor ▸ 💡 ▸ Reflect / Eye"
+      }
+    ],
     "3.271.0": [
       {
         "id": "plane-grid",

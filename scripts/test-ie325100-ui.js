@@ -22,6 +22,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   const ev = (fn, a) => p.evaluate(fn, a);
   try {
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
+    await ev(() => { try { localStorage.setItem("h3.ie.lights.opts", JSON.stringify({ diffuse: 0, reflect: 0 })); } catch (e) { /* fine */ } });   // 3.272.0: these legs measure rims / hiding - without the room's diffusion fill
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E && window.imageEditorInstance.E.lights, null, { timeout: 60000 });
     await p.waitForTimeout(600);
     await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
