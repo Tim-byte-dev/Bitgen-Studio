@@ -293,7 +293,7 @@
     }
     E.relight = { open, apply, close, setDepth, set: (o) => { if (st) { Object.assign(st.opts, o || {}); compute(); syncDlg(); } }, lights: () => (st ? st.lights : null),
                   setLights: (ls) => { if (st) { st.lights = ls.map((L) => Object.assign({}, LIGHT, L)); st.sel = 0; syncDlg(); compute(); } }, state: () => st, compute };
-    if (E.ui && E.ui.addCmd) E.ui.addCmd("image.relight", "✨ Relight…", "", () => open(), { enabled: () => !!S.w }, ["Image", "image.upscale"]);
+    if (E.ui && E.ui.addCmd) E.ui.addCmd("image.relight", "✨ Relight…", "", () => (E.lights && E.tools.light_bulb ? E.setTool("light_bulb") : open()),   /* 3.251.0 (Tim: Relight becomes the 💡 tool) */ { enabled: () => !!S.w }, ["Image", "image.upscale"]);
   }
 
   const api = { DEFAULTS, LIGHT, hex3, blurF, normalise, quickDepth, decodeDepth, resample, normals, lightMap, relightPixels, install };

@@ -34,7 +34,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     /* ---- ✨ Relight: the command, the dialog, a light, the real mouse */
     const c0 = await ev(() => { const c = window.imageEditorInstance.E.ui.CMD.get("image.relight"); return !!(c && c.enabled()); });
     check("Image ▸ ✨ Relight… is there", c0);
-    await ev(() => window.imageEditorInstance.E.ui.run ? window.imageEditorInstance.E.ui.run("image.relight") : window.imageEditorInstance.E.relight.open());
+    await ev(() => window.imageEditorInstance.E.relight.open());   /* 3.251.0: Image ▸ ✨ Relight opens the 💡 tool now - the engine's own dialog by code */
     await p.waitForTimeout(500);
     const o1 = await ev(() => { const E = window.imageEditorInstance.E, s = E.relight.state(); return s ? { dlg: !!document.getElementById("pcRelDlg"), depth: document.getElementById("prDepth").value, n: s.lights.length, pv: !!s.preview, tabs: document.querySelectorAll("#prTabs [data-li]").length } : null; });
     check("the dialog: ⚡ Quick shape to start (nothing downloaded unasked), one light, a live preview", o1 && o1.dlg && o1.depth === "quick" && o1.n === 1 && o1.pv && o1.tabs === 1, o1);

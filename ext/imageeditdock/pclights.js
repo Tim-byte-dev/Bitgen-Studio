@@ -1,0 +1,337 @@
+/* pclights.js — 💡 THE LIGHTS TOOL (3.251.0 - L1 of claude/PROPOSAL-LIGHTS-TOOL.md), window.PCLights.
+ *
+ * Tim (verbatim): "add a lights tool in the left toolbox, in the lights group add sun - sun properties will have height, horizon,
+ * time of day etc. exterior lights like streetlight, lamp posts, stadium lighting, interior lighting like hanging lights, down
+ * lights, wall lights, tube lights, all will have color temperature, lumens direction(that can be controlled interactively) to
+ * light a 2d picture" + his answers: L1 -> L4 in order, Image ▸ ✨ Relight becomes this tool, fixtures by right-click on a light.
+ *
+ *   The 💡 group in the tool column (F9; right-click = the list): ☀ Sun, Streetlight, Lamp post, Stadium light, Hanging light,
+ *   Downlight, Wall light, Tube light, Bulb. A click on the picture puts one there (the Sun: its marker - left / right = the
+ *   horizon, up / down = its height); drag a light to move it, its round handle to aim it (spots, walls, the stadium) or to
+ *   stretch it (a tube's other end); right-click a light: Glow / Draw the fixture (L2) / Invisible, Delete. The top bar: Kelvin,
+ *   lumens, height, reach, cone of the picked light (the Sun: height, horizon, time of day, by time, sky); the picture's shape
+ *   (⚡ Quick / ✨ AI depth - pcdepth.js), dim, shine, shadows; ✓ Apply / ✕ Discard. Leaving the tool applies.
+ *   The result is a "💡 Lighting" layer that keeps its lights (L.lighting): pick it with a light tool to change them later.
+ *   The maths is pcrelight.js's (depth -> normals -> light, shadows marched over the depth) with typed emitters: a point, a cone
+ *   (spot / wall = a half-space), a line (a tube - samples along it) and the sun (one direction + a sky fill).
+ * Pure (Node: scripts/test-ie325100.js): kelvinRGB(k), lumensI(lm), PRESETS, TOOLS, sunState(sun), emitters(L, w, h, D, zs, M),
+ *   lightMap2(D, N, w, h, lights, sun, o), glow(lights, w, h).
+ */
+(function (root) {
+  "use strict";
+  const isNode = typeof module !== "undefined" && module.exports;
+  const R = () => root.PCRelight || (isNode ? require("./pcrelight.js") : null);
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+  /** a colour temperature (K, 1000-40000) -> [r, g, b] 0..255 (Tanner Helland's fit) */
+  function kelvinRGB(k) {
+    const t = clamp(+k || 6500, 1000, 40000) / 100;
+    const r = t <= 66 ? 255 : 329.698727446 * Math.pow(t - 60, -0.1332047592);
+    const g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * Math.pow(t - 60, -0.0755148492);
+    const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+    return [r, g, b].map((v) => Math.round(clamp(v, 0, 255)));
+  }
+  /** lumens -> the light's strength (relative - a picture has no real scale): 1000 lm = 1, x 4 lumens = x 2 */
+  const lumensI = (lm) => clamp(Math.sqrt(Math.max(0, +lm || 0) / 1000), 0, 6);
+  // type: point | spot (cone + aim) | wall (a half-space spot) | line (a tube: x2, y2) | sun. aim = [dx, dy] on the picture (+ tilt
+  // into the scene), cone = degrees, height / reach = % of the picture (as Relight's)
+  const PRESETS = {
+    sun: { type: "sun", label: "☀ Sun", kelvin: 5600, lumens: 2500, height: 40, horizon: -35, time: 15, byTime: false, sky: 40 },
+    street: { type: "spot", label: "Streetlight", kelvin: 4000, lumens: 12000, height: 70, reach: 90, cone: 120, aim: [0, 1], tilt: 0.25 },
+    lamppost: { type: "point", label: "Lamp post", kelvin: 3000, lumens: 3500, height: 55, reach: 65 },
+    stadium: { type: "spot", label: "Stadium light", kelvin: 5700, lumens: 60000, height: 95, reach: 150, cone: 50, aim: [0.4, 1], tilt: 0.5 },
+    hanging: { type: "point", label: "Hanging light", kelvin: 2700, lumens: 900, height: 25, reach: 45 },
+    down: { type: "spot", label: "Downlight", kelvin: 3000, lumens: 700, height: 30, reach: 55, cone: 70, aim: [0, 1], tilt: 0.15 },
+    wall: { type: "wall", label: "Wall light", kelvin: 2700, lumens: 450, height: 12, reach: 45, cone: 170, aim: [0, -1], tilt: 0 },
+    tube: { type: "line", label: "Tube light", kelvin: 4000, lumens: 2200, height: 20, reach: 60, len: 0.18 },
+    bulb: { type: "point", label: "Bulb", kelvin: 2700, lumens: 800, height: 35, reach: 70 },
+  };
+  const TOOLS = Object.keys(PRESETS).map((k) => ["light_" + k, PRESETS[k].label.replace(/^☀ /, "") + " Tool" + (k === "sun" ? " (☀ height, horizon, time of day)" : "")]);
+  /** the sun -> {dir (toward the sun: x right, y down, z at the viewer), rgb 0..1, I, sky rgb, skyI, el, az} */
+  function sunState(s0) {
+    const s = Object.assign({}, PRESETS.sun, s0 || {});
+    let el = clamp(+s.height, 0, 90), az = clamp(+s.horizon, -180, 180);
+    if (s.byTime) { const t = clamp(+s.time, 0, 24); el = Math.max(0, Math.sin(Math.PI * (t - 6) / 12)) * 70; az = clamp((t - 12) * 15, -100, 100); }
+    const e = el * Math.PI / 180, a = az * Math.PI / 180, day = smooth(0, 8, el);
+    const dir = [Math.sin(a) * Math.cos(e), -Math.sin(e), Math.cos(a) * Math.cos(e) * 0.6 + 0.15]; const l = Math.hypot(...dir) || 1;
+    const k = s.byTime ? 1900 + 3700 * smooth(0, 40, el) : clamp(+s.kelvin || 5600, 1000, 40000), c = kelvinRGB(k);
+    const sky = [0.62 + 0.38 * (1 - smooth(5, 35, el)), 0.72, 1.0].map((v, i) => i === 0 ? v : v * (0.55 + 0.45 * smooth(0, 25, el)));
+    return { dir: dir.map((v) => v / l), rgb: c.map((v) => v / 255), I: lumensI(s.lumens) * day, sky, skyI: clamp(+s.sky, 0, 100) / 100 * 0.4 * (0.25 + 0.75 * day), el, az, kelvin: k };
+  }
+  /** one light -> the emitters the maths walks (a tube = 7 points along it) */
+  function emitters(L, w, h, D, zs, M) {
+    const c = kelvinRGB(L.kelvin), I = lumensI(L.lumens), Rr = Math.max(1, clamp(L.reach == null ? 70 : +L.reach, 5, 200) / 100 * M);
+    const at = (fx, fy) => { const x = clamp(fx, 0, 1) * (w - 1), y = clamp(fy, 0, 1) * (h - 1); return [x, y, D[Math.round(y) * w + Math.round(x)] * zs + clamp(L.height == null ? 35 : +L.height, 0, 100) / 100 * 0.8 * M + 1]; };
+    const base = { r: c[0] / 255, g: c[1] / 255, b: c[2] / 255, R: Rr };
+    if (L.type === "line") {
+      const a = at(L.x, L.y), b = at(L.x2 == null ? L.x + (L.len || 0.18) : L.x2, L.y2 == null ? L.y : L.y2), out = [];
+      for (let i = 0; i < 7; i++) { const t = i / 6; out.push(Object.assign({ x: a[0] + (b[0] - a[0]) * t, y: a[1] + (b[1] - a[1]) * t, z: a[2] + (b[2] - a[2]) * t, I: I / 7 * 2.2 }, base)); }
+      return out;
+    }
+    const p = at(L.x, L.y), e = Object.assign({ x: p[0], y: p[1], z: p[2], I }, base);
+    if (L.type === "spot" || L.type === "wall") {
+      const ax = (L.aim || [0, 1])[0], ay = (L.aim || [0, 1])[1], d = [ax, ay, -clamp(+L.tilt || 0, 0, 3)], dl = Math.hypot(...d) || 1;
+      const half = clamp(+L.cone || 60, 5, 179) / 2 * Math.PI / 180;
+      e.dir = d.map((v) => v / dl); e.cosOut = Math.cos(half); e.cosIn = Math.cos(half * 0.7);
+    }
+    return [e];
+  }
+  function blur(a, w, h, r) { return R().blurF(a, w, h, r); }
+  /** the light on a w x h grid: {f (multiplier rgb), s (shine rgb)} - pcrelight's lightMap with typed emitters and the sun */
+  function lightMap2(D, N, w, h, lights, sun, o) {
+    const n = w * h, f = new Float32Array(n * 3), s = new Float32Array(n * 3), M = Math.max(w, h), zs = (clamp(+o.shape, 0, 100) / 100) * 0.35 * M;
+    const base = 1 - clamp(+o.dim || 0, 0, 100) / 100 * 0.85, shine = clamp(+o.shine || 0, 0, 100) / 100;
+    f.fill(base);
+    const eps = 0.012 * M, STEPS = 16, K = new Float32Array(n), Sh = new Float32Array(n), lit = new Float32Array(n);
+    const add = (soft, r, g, b) => { for (let j = 0, i3 = 0; j < n; j++, i3 += 3) { const k = K[j] * soft[j], sp = Sh[j] * soft[j]; if (!k && !sp) continue; f[i3] += r * k; f[i3 + 1] += g * k; f[i3 + 2] += b * k; s[i3] += r * sp; s[i3 + 1] += g * sp; s[i3 + 2] += b * sp; } };
+    for (const L of lights || []) {
+      if (L.hidden) continue;
+      for (const E of emitters(L, w, h, D, zs, M)) {
+        K.fill(0); Sh.fill(0); lit.fill(1);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const j = y * w + x, pz = D[j] * zs, i3 = j * 3, nx = N[i3], ny = N[i3 + 1], nz = N[i3 + 2];
+          let vx = E.x - x, vy = E.y - y, vz = E.z - pz; const dist = Math.hypot(vx, vy, vz) || 1;
+          vx /= dist; vy /= dist; vz /= dist;
+          const ndl = nx * vx + ny * vy + nz * vz; if (ndl <= 0) continue;
+          let cone = 1;
+          if (E.dir) { const ca = -(vx * E.dir[0] + vy * E.dir[1] + vz * E.dir[2]); cone = ca >= E.cosIn ? 1 : ca <= E.cosOut ? 0 : (ca - E.cosOut) / (E.cosIn - E.cosOut); if (!cone) continue; }
+          const att = 1 / (1 + (dist / E.R) * (dist / E.R)), I = E.I * att * cone;
+          K[j] = I * ndl * 1.6;
+          if (shine) { const hz = vz + 1, hl = Math.hypot(vx, vy, hz) || 1, ndh = Math.max(0, (nx * vx + ny * vy + nz * hz) / hl); Sh[j] = Math.pow(ndh, 32) * I * shine * 0.6; }
+          if (o.shadows) {
+            let occ = 0; const ex = E.x - x, ey = E.y - y, ez = E.z - pz;
+            for (let k = 1; k <= STEPS && occ < 1; k++) { const t = k / (STEPS + 1) * 0.9, qx = Math.round(x + ex * t), qy = Math.round(y + ey * t); if (qx < 0 || qy < 0 || qx >= w || qy >= h) break; const over = D[qy * w + qx] * zs - (pz + ez * t); if (over > 0) occ += clamp(over / eps, 0, 1) * 0.5; }
+            lit[j] = 1 - clamp(occ, 0, 1);
+          }
+        }
+        add(o.shadows ? blur(lit, w, h, Math.max(1, M * 0.012)) : lit, E.r, E.g, E.b);
+      }
+    }
+    if (sun && sun.on !== false) {
+      const S0 = sunState(sun), d = S0.dir, run = Math.hypot(d[0], d[1]) || 1e-6, reach = 0.6 * M;
+      K.fill(0); Sh.fill(0); lit.fill(1);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const j = y * w + x, i3 = j * 3, nx = N[i3], ny = N[i3 + 1], nz = N[i3 + 2], pz = D[j] * zs;
+        f[i3] += S0.sky[0] * S0.skyI * (0.5 + 0.5 * nz); f[i3 + 1] += S0.sky[1] * S0.skyI * (0.5 + 0.5 * nz); f[i3 + 2] += S0.sky[2] * S0.skyI * (0.5 + 0.5 * nz);
+        const ndl = nx * d[0] + ny * d[1] + nz * d[2]; if (ndl <= 0 || !S0.I) continue;
+        K[j] = S0.I * ndl * 1.25;
+        if (shine) { const hz = d[2] + 1, hl = Math.hypot(d[0], d[1], hz) || 1; Sh[j] = Math.pow(Math.max(0, (nx * d[0] + ny * d[1] + nz * hz) / hl), 32) * S0.I * shine * 0.6; }
+        if (o.shadows) {   // toward the sun across the picture: a low sun = long shadows
+          let occ = 0;
+          for (let k = 1; k <= STEPS && occ < 1; k++) { const t = k / STEPS * reach, qx = Math.round(x + d[0] / run * t), qy = Math.round(y + d[1] / run * t); if (qx < 0 || qy < 0 || qx >= w || qy >= h) break; const over = D[qy * w + qx] * zs - (pz + d[2] / run * t); if (over > 0) occ += clamp(over / eps, 0, 1) * 0.5; }
+          lit[j] = 1 - clamp(occ, 0, 1);
+        }
+      }
+      add(o.shadows ? blur(lit, w, h, Math.max(1, M * 0.01)) : lit, S0.rgb[0], S0.rgb[1], S0.rgb[2]);
+    }
+    return { f, s };
+  }
+  /** the soft glow round each light that shows it (show "glow" - the default; "invisible" = none) -> [{x, y, r, rgb, a}] in 0..1 */
+  function glow(lights) {
+    return (lights || []).filter((L) => !L.hidden && L.type !== "sun" && (L.show || "glow") !== "invisible").map((L) => ({ x: L.x, y: L.y, x2: L.type === "line" ? (L.x2 == null ? L.x + (L.len || 0.18) : L.x2) : null, y2: L.type === "line" ? (L.y2 == null ? L.y : L.y2) : null, r: 0.012 + 0.018 * Math.min(1.5, lumensI(L.lumens)), rgb: kelvinRGB(L.kelvin), a: clamp(0.35 + 0.25 * lumensI(L.lumens), 0, 0.95) }));
+  }
+  const pure = { kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow };
+
+  /* ---------------- the page ---------------- */
+  function install(E) {
+    const S = E.S, doc = E.doc || root.document, win = doc.defaultView || root, D = root.PCDoc, RL = R();
+    if (!RL || !E.tools || !E.overlayHooks) return;
+    const say = (t) => (E.say ? E.say(t) : null);
+    const store = { get: (k, d) => { try { const v = root.localStorage.getItem("h3.ie.lights." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { root.localStorage.setItem("h3.ie.lights." + k, JSON.stringify(v)); } catch (e) { /* fine */ } } };
+    const ctx = (c) => c.getContext("2d", { willReadFrequently: true });
+    const isLT = (t) => /^light_/.test(t || "");
+    const preset = (t) => PRESETS[String(t || "").replace(/^light_/, "")] || PRESETS.bulb;
+    let st = null, tm = null, drag = null;
+    const grid = (max) => { const k = Math.min(1, max / Math.max(S.w, S.h)); return { gw: Math.max(2, Math.round(S.w * k)), gh: Math.max(2, Math.round(S.h * k)) }; };
+    const small = (c, gw, gh) => { const t = doc.createElement("canvas"); t.width = gw; t.height = gh; const g = ctx(t); g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, gw, gh); return g.getImageData(0, 0, gw, gh).data; };
+    function depthOn(gw, gh) {
+      if (st.opts.depth === "ai" && st.ai) return RL.resample(st.ai.D, st.ai.w, st.ai.h, gw, gh);
+      const key = gw + "x" + gh; if (!st.quick[key]) st.quick[key] = RL.quickDepth(small(st.flat, gw, gh), gw, gh);
+      return st.quick[key];
+    }
+    function drawGlow(g, W, H) {
+      g.save(); g.globalCompositeOperation = "lighter";
+      for (const q of glow(st.lights)) {
+        const M = Math.max(W, H), rr = q.r * M, pts = q.x2 == null ? [[q.x, q.y]] : [0, 0.25, 0.5, 0.75, 1].map((t) => [q.x + (q.x2 - q.x) * t, q.y + (q.y2 - q.y) * t]);
+        for (const [x, y] of pts) { const gr = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, rr); gr.addColorStop(0, `rgba(${q.rgb.join(",")},${q.a / (q.x2 == null ? 1 : 2)})`); gr.addColorStop(1, `rgba(${q.rgb.join(",")},0)`); g.fillStyle = gr; g.fillRect(x * W - rr, y * H - rr, 2 * rr, 2 * rr); }
+      }
+      g.restore();
+    }
+    function render(max, full) {
+      const { gw, gh } = grid(max), Dg = depthOn(gw, gh), N = RL.normals(Dg, gw, gh, st.opts.shape), map = lightMap2(Dg, N, gw, gh, st.lights, st.sun, st.opts);
+      const W = full ? S.w : gw, H = full ? S.h : gh, src = full ? ctx(st.flat).getImageData(0, 0, S.w, S.h).data : small(st.flat, gw, gh);
+      const px = RL.relightPixels(src, W, H, map, gw, gh), c = doc.createElement("canvas"); c.width = W; c.height = H;
+      const g = ctx(c), id = g.createImageData(W, H); id.data.set(px); g.putImageData(id, 0, 0); drawGlow(g, W, H);
+      return c;
+    }
+    const compute = () => { if (!st) return; st.preview = render(512, false); E.drawOverlay(); };
+    const later = () => { clearTimeout(tm); tm = setTimeout(compute, 40); };
+    /** a session: the lights of the picked 💡 Lighting layer, or a new set over the whole picture */
+    function begin() {
+      if (st || !S.w) return st;
+      const A = E.layer(), own = A && A.lighting ? A : null;
+      let flat;
+      if (own) { const v = own.visible; own.visible = false; flat = E.flatten(); own.visible = v; } else flat = E.flatten();
+      const keep = own ? JSON.parse(JSON.stringify(own.lighting)) : null;
+      st = { flat, own, lights: keep ? keep.lights : [], sun: keep ? keep.sun : null, opts: Object.assign({ depth: "quick", dim: 25, shine: 20, shape: 60, shadows: true }, store.get("opts", {}), keep ? keep.opts : {}), sel: keep && keep.lights.length ? 0 : -1, quick: {}, ai: null, preview: null, dirty: false };
+      if (st.opts.depth === "ai") { st.opts.depth = "quick"; setDepth("ai"); }
+      compute(); return st;
+    }
+    function discard() { st = null; drag = null; E.drawOverlay(); }
+    function apply() {
+      if (!st) return null;
+      if (!st.lights.length && !st.sun) { discard(); return null; }
+      const c = render(1024, true), keep = { lights: st.lights, sun: st.sun, opts: st.opts };
+      store.set("opts", st.opts);
+      let L = st.own && S.layers.includes(st.own) ? st.own : null;
+      if (L) { const copy = E.beginPx(L); ctx(L.canvas).clearRect(0, 0, S.w, S.h); ctx(L.canvas).drawImage(c, 0, 0); L.lighting = JSON.parse(JSON.stringify(keep)); L.ver = (L.ver || 0) + 1; const u = E.endPx(L, copy, null, "💡 lighting"); if (u) E.push(u); }
+      else {
+        L = E.makeLayer("💡 Lighting", S.w, S.h); ctx(L.canvas).drawImage(c, 0, 0); L.lighting = JSON.parse(JSON.stringify(keep));
+        E.structOp("💡 lighting", () => { S.layers = D.insert(S.layers, L, null, false); S.active = S.layers.indexOf(L); });
+      }
+      const n = st.lights.length; discard();
+      if (E.refresh) E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel();
+      say(`💡 ${n} light${n === 1 ? "" : "s"}${keep.sun ? " + the sun" : ""} on a "💡 Lighting" layer - pick it with a light tool to change them`);
+      return L;
+    }
+    async function setDepth(mode) {
+      if (!st) return false;
+      if (mode !== "ai") { st.opts.depth = "quick"; compute(); E.renderOptions(); return true; }
+      if (!st.ai) {
+        say("💡 finding the shape of the picture…");
+        try { st.ai = E.depth ? await E.depth.ai(st.flat, "💡 Lights - the shape of the picture, so the light falls on it as it would") : null; } catch (e) { say("💡 " + e.message + " - ⚡ Quick instead"); }
+        if (!st) return false;
+        if (!st.ai) { st.opts.depth = "quick"; compute(); E.renderOptions(); return false; }
+      }
+      st.opts.depth = "ai"; compute(); E.renderOptions(); return true;
+    }
+    /* the canvas: hits */
+    const tol = () => 12 / (S.zoom || 1);
+    const sunXY = (s) => { const q = sunState(s); return [clamp(0.5 + q.az / 200, 0.03, 0.97) * S.w, clamp(1 - q.el / 90, 0.03, 0.97) * S.h * 0.5]; };
+    const aimXY = (L) => { const a = L.aim || [0, 1], l = Math.hypot(a[0], a[1]) || 1, d = 46 / (S.zoom || 1); return [L.x * S.w + a[0] / l * d, L.y * S.h + a[1] / l * d]; };
+    const endXY = (L) => [(L.x2 == null ? L.x + (L.len || 0.18) : L.x2) * S.w, (L.y2 == null ? L.y : L.y2) * S.h];
+    function hitAt(x, y) {
+      if (!st) return null; const t = tol();
+      if (st.sun && Math.hypot(...sunXY(st.sun).map((v, i) => v - [x, y][i])) <= t * 1.4) return { k: "sun" };
+      for (let i = st.lights.length - 1; i >= 0; i--) {
+        const L = st.lights[i];
+        if ((L.type === "spot" || L.type === "wall") && Math.hypot(aimXY(L)[0] - x, aimXY(L)[1] - y) <= t * 0.8) return { k: "aim", i };
+        if (L.type === "line" && Math.hypot(endXY(L)[0] - x, endXY(L)[1] - y) <= t) return { k: "end", i };
+        if (Math.hypot(L.x * S.w - x, L.y * S.h - y) <= t) return { k: "light", i };
+      }
+      return null;
+    }
+    const sunFrom = (x, y) => { st.sun.horizon = Math.round(clamp((x / S.w - 0.5) * 200, -180, 180)); st.sun.height = Math.round(clamp((1 - y / (S.h * 0.5)) * 90, 0, 90)); st.sun.byTime = false; };
+    const tool = (id) => ({
+      id, name: "💡 " + preset(id).label, cursor: "crosshair",
+      down(e, fx, fy) {
+        begin(); if (!st) return false;
+        const h = hitAt(fx, fy);
+        if (h) { if (h.i != null) st.sel = h.i; drag = Object.assign({ x0: fx, y0: fy }, h); E.renderOptions(); compute(); return true; }
+        const P = preset(S.tool);
+        if (P.type === "sun") { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); sunFrom(fx, fy); drag = { k: "sun" }; }
+        else { const L = Object.assign({}, P, { x: fx / S.w, y: fy / S.h, show: "glow" }); delete L.label; L.kind = S.tool.replace(/^light_/, ""); if (L.type === "line") { L.x2 = clamp(L.x + L.len, 0, 1); L.y2 = L.y; } st.lights.push(L); st.sel = st.lights.length - 1; drag = { k: L.type === "line" ? "end" : "light", i: st.sel }; }
+        st.dirty = true; E.renderOptions(); later(); return true;
+      },
+      move(e, fx, fy) {
+        if (!st || !drag) return; const L = st.lights[drag.i];
+        if (drag.k === "sun") sunFrom(fx, fy);
+        else if (drag.k === "light" && L) { const dx = fx / S.w - L.x, dy = fy / S.h - L.y; L.x = clamp(fx / S.w, 0, 1); L.y = clamp(fy / S.h, 0, 1); if (L.type === "line" && L.x2 != null) { L.x2 = clamp(L.x2 + dx, 0, 1); L.y2 = clamp(L.y2 + dy, 0, 1); } }
+        else if (drag.k === "aim" && L) { const a = [fx - L.x * S.w, fy - L.y * S.h]; if (Math.hypot(...a) > 2) L.aim = a.map((v) => Math.round(v / Math.hypot(...a) * 1000) / 1000); }
+        else if (drag.k === "end" && L) { L.x2 = clamp(fx / S.w, 0, 1); L.y2 = clamp(fy / S.h, 0, 1); }
+        st.dirty = true; later();
+      },
+      up() { drag = null; if (st) { E.renderOptions(); later(); } },
+      key(e) { if (e.key === "Escape" && st) { discard(); say("💡 lights discarded"); return true; } if (e.key === "Enter" && st) { apply(); return true; } if ((e.key === "Delete" || e.key === "Backspace") && st && st.sel >= 0) { st.lights.splice(st.sel, 1); st.sel = st.lights.length - 1; st.dirty = true; E.renderOptions(); later(); return true; } return false; },
+      options: () => optionsHtml(),
+      bindOptions: (o) => bind(o),
+    });
+    for (const [id] of TOOLS) E.tools[id] = tool(id);
+    /* the top bar */
+    function optionsHtml() {
+      if (!st) begin();
+      if (!st) return `<span style="color:var(--pc-dim)">💡 open a picture first</span>`;
+      const L = st.lights[st.sel], n = (id, label, v, min, max, step, tip) => `<label title="${tip || label}">${label} <input type="number" data-lt="${id}" min="${min}" max="${max}" step="${step || 1}" value="${v}" style="width:62px"></label>`;
+      let h = `<b>${preset(S.tool).label}</b><span class="sep"></span>`;
+      if (preset(S.tool).type === "sun" || (!L && st.sun)) {
+        const s = Object.assign({}, PRESETS.sun, st.sun || {});
+        h += n("height", "Height°", s.height, 0, 90, 1, "How high the sun is (0 = on the horizon, 90 = overhead) - or drag its ☀ marker up / down")
+          + n("horizon", "Horizon°", s.horizon, -180, 180, 5, "Where it comes from: -90 left, 0 behind you (front light), 90 right, 180 behind the subject - or drag its marker left / right")
+          + n("time", "Time", s.time, 0, 24, 0.25, "Time of day (hours) - with ☀ by time it sets the height, the direction and the colour")
+          + `<label title="The time of day moves the sun and warms it at dawn / dusk"><input type="checkbox" data-lt="byTime"${s.byTime ? " checked" : ""}> by time</label>`
+          + n("kelvin", "K", s.kelvin, 1500, 12000, 100, "Colour temperature (K) when not by time") + n("lumens", "Strength", s.lumens, 0, 40000, 100, "How strong the sun is") + n("sky", "Sky", s.sky, 0, 100, 5, "The blue (or golden) fill from the sky")
+          + `<button class="ghost" data-lt="sunOff" title="No sun">${st.sun && st.sun.on !== false ? "☀ off" : "☀ on"}</button>`;
+      } else if (L) {
+        h += (L.kind && "light_" + L.kind === S.tool ? "" : `<span>${(PRESETS[L.kind] || {}).label || L.type}</span>`) + n("kelvin", "K", L.kelvin, 1500, 12000, 100, "Colour temperature: 2700 warm bulb, 4000 neutral, 5600 daylight, 6500+ cool")
+          + n("lumens", "lm", L.lumens, 0, 200000, 50, "Lumens - how bright (relative: twice as bright = 4 x the lumens)") + n("height", "Height", L.height, 0, 100, 1, "How far in front of the picture it hangs")
+          + n("reach", "Reach", L.reach, 5, 200, 1, "How far its light goes")
+          + (L.type === "spot" || L.type === "wall" ? n("cone", "Cone°", L.cone, 5, 179, 1, "How wide its beam is - aim it with its round handle") + n("tilt", "Tilt", L.tilt || 0, 0, 3, 0.05, "How much it points into the scene") : "")
+          + `<button class="ghost" data-lt="del" title="Delete this light (Del)">🗑</button>`;
+      } else h += `<span style="color:var(--pc-dim)">click the picture to put a ${preset(S.tool).label.toLowerCase()} there</span>`;
+      h += `<span class="sep"></span><label title="The picture's shape the light follows">Shape <select data-lt="depth"><option value="quick"${st.opts.depth !== "ai" ? " selected" : ""}>⚡ Quick</option><option value="ai"${st.opts.depth === "ai" ? " selected" : ""}>✨ AI depth</option></select></label>`
+        + n("dim", "Dim", st.opts.dim, 0, 100, 5, "Darken the picture's own light (a night scene)") + n("shine", "Shine", st.opts.shine, 0, 100, 5, "Highlights on what faces a light")
+        + `<label><input type="checkbox" data-lt="shadows"${st.opts.shadows ? " checked" : ""}> Shadows</label>`
+        + `<span class="sep"></span><button data-lt="apply" title="Put the light on a 💡 Lighting layer (Enter) - leaving the tool does it too">✓ Apply</button><button class="ghost" data-lt="discard" title="Throw the lights away (Esc)">✕</button>`;
+      return h;
+    }
+    function bind(o) {
+      if (!st) return;
+      o.querySelectorAll("[data-lt]").forEach((el) => {
+        const k = el.dataset.lt;
+        if (k === "apply") { el.onclick = () => apply(); return; }
+        if (k === "discard") { el.onclick = () => { discard(); E.renderOptions(); }; return; }
+        if (k === "del") { el.onclick = () => { st.lights.splice(st.sel, 1); st.sel = st.lights.length - 1; st.dirty = true; E.renderOptions(); later(); }; return; }
+        if (k === "sunOff") { el.onclick = () => { if (st.sun && st.sun.on !== false) st.sun.on = false; else st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); st.dirty = true; E.renderOptions(); later(); }; return; }
+        if (k === "depth") { el.onchange = () => setDepth(el.value); return; }
+        el.onkeydown = (ev) => ev.stopPropagation();
+        el.onchange = el.oninput = () => {
+          const v = el.type === "checkbox" ? el.checked : +el.value; if (el.type !== "checkbox" && !Number.isFinite(v)) return;
+          if (["dim", "shine", "shadows"].includes(k)) st.opts[k] = v;
+          else if (preset(S.tool).type === "sun" || (!st.lights[st.sel] && st.sun)) { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); st.sun[k] = v; }
+          else if (st.lights[st.sel]) st.lights[st.sel][k] = v;
+          st.dirty = true; later();
+        };
+      });
+    }
+    /* right-click a light: how it shows (Tim: "give the option, right click on light source") */
+    stage().addEventListener("contextmenu", (e) => {
+      if (!isLT(S.tool) || !st) return; const p = E.pos(e), h = hitAt(p[0], p[1]); if (!h || h.i == null) return;
+      e.preventDefault(); e.stopPropagation();
+      const L = st.lights[h.i], m = doc.createElement("div"); m.className = "kxmenu pcltmenu"; m.style.cssText = `position:fixed;left:${e.clientX}px;top:${e.clientY}px;z-index:9999`;
+      const item = (t, fn, on) => { const d = doc.createElement("div"); d.className = "mi" + (on ? " on" : ""); d.textContent = (on ? "✓ " : "") + t; d.onclick = () => { m.remove(); fn(); }; m.appendChild(d); };
+      const show = (v) => () => { L.show = v; st.dirty = true; later(); if (v === "fixture") say("💡 drawing the fixture itself comes with the next lights release (L2) - a glow for now"); };
+      item("Glow (a soft bloom where it is)", show("glow"), (L.show || "glow") === "glow"); item("Draw the fixture", show("fixture"), L.show === "fixture"); item("Invisible (only its light)", show("invisible"), L.show === "invisible");
+      item("🗑 Delete", () => { st.lights.splice(h.i, 1); st.sel = st.lights.length - 1; st.dirty = true; E.renderOptions(); later(); });
+      doc.body.appendChild(m); const off = (ev) => { if (!m.contains(ev.target)) { m.remove(); doc.removeEventListener("pointerdown", off, true); } }; doc.addEventListener("pointerdown", off, true);
+    }, true);
+    function stage() { return E.stage || doc.getElementById("ieStage"); }
+    /* the overlay: the preview + the markers */
+    E.overlayHooks.push((g, px) => {
+      if (!st || !isLT(S.tool)) return;
+      g.save();
+      if (st.preview) { g.imageSmoothingQuality = "high"; g.drawImage(st.preview, 0, 0, S.w, S.h); }
+      const r = 8 * px;
+      st.lights.forEach((L, i) => {
+        const x = L.x * S.w, y = L.y * S.h, c = `rgb(${kelvinRGB(L.kelvin).join(",")})`;
+        g.lineWidth = 1.5 * px; g.strokeStyle = "#000";
+        if (L.type === "spot" || L.type === "wall") { const [ax, ay] = aimXY(L); g.setLineDash([4 * px, 3 * px]); g.beginPath(); g.moveTo(x, y); g.lineTo(ax, ay); g.strokeStyle = "#fff"; g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(ax, ay, 5 * px, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#000"; g.stroke(); }
+        if (L.type === "line") { const [ex, ey] = endXY(L); g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.lineWidth = 4 * px; g.strokeStyle = c; g.stroke(); g.lineWidth = 1.5 * px; g.beginPath(); g.arc(ex, ey, 5 * px, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#000"; g.stroke(); }
+        g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = c; g.globalAlpha = L.show === "invisible" ? 0.45 : 0.95; g.fill(); g.globalAlpha = 1;
+        g.lineWidth = (i === st.sel ? 3 : 1.5) * px; g.strokeStyle = i === st.sel ? "#fff" : "#000"; g.stroke();
+      });
+      if (st.sun && st.sun.on !== false) {
+        const [sx, sy] = sunXY(st.sun); g.strokeStyle = "#ffcf40"; g.lineWidth = 2 * px;
+        for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; g.beginPath(); g.moveTo(sx + Math.cos(a) * 12 * px, sy + Math.sin(a) * 12 * px); g.lineTo(sx + Math.cos(a) * 17 * px, sy + Math.sin(a) * 17 * px); g.stroke(); }
+        g.beginPath(); g.arc(sx, sy, 9 * px, 0, Math.PI * 2); g.fillStyle = "#ffd75a"; g.fill(); g.strokeStyle = "#000"; g.lineWidth = 1.5 * px; g.stroke();
+      }
+      g.restore();
+    });
+    /* leaving the tool applies; Image ▸ ✨ Relight opens it */
+    const setBase = E.setTool;
+    E.setTool = function (t) { const was = S.tool; if (isLT(was) && !isLT(t) && st) { if (st.dirty) apply(); else discard(); } const r = setBase.apply(this, arguments); if (isLT(t) && S.w) { begin(); E.renderOptions(); } return r; };
+    E.lights = { begin, apply, discard, state: () => st, setDepth, hitAt, sunXY, aimXY, endXY, recompute: compute };
+  }
+  const PCLights = Object.assign({ install }, pure);
+  if (isNode) module.exports = PCLights;
+  else root.PCLights = PCLights;
+})(typeof window !== "undefined" ? window : globalThis);

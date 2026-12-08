@@ -12969,6 +12969,17 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
 
 ## 🖼 Image editor - Relight, and the Light layer's ✨ Auto / Subject / Background (3.52.0)
 
+- (3.251.0) **💡 The Lights tools** (F9 in the tool column - F9 again or right-click for the list; **Image ▸ ✨ Relight** opens them
+  now): **☀ Sun**, **Streetlight**, **Lamp post**, **Stadium light**, **Hanging light**, **Downlight**, **Wall light**, **Tube light**
+  and **Bulb**. Click the picture to put one there; drag it to move it, drag its round handle to **aim** it (streetlights,
+  downlights, stadium and wall lights) or to stretch a **tube**. The top bar has the picked light's **K** (colour temperature:
+  2700 warm … 6500 cool), **lm** (lumens - relative, a picture has no real scale: four times the lumens = twice as bright),
+  **Height**, **Reach**, **Cone** and **Tilt**. The **☀ Sun**: click where it should come from - left / right = its **Horizon**,
+  higher up = higher in the sky; or tick **by time** and set the **Time** of day (low and warm at dawn and dusk, white at noon),
+  with a **Sky** fill. **Shape** (⚡ Quick or ✨ AI depth), **Dim** (a night look), **Shine** and **Shadows** work as in Relight - a
+  low sun throws long shadows. **Right-click a light**: Glow / Draw the fixture (coming next) / Invisible / Delete.
+  **✓ Apply** (Enter, or leaving the tool) puts it on a **💡 Lighting** layer that keeps its lights - pick that layer with a
+  light tool to change them later. Esc throws them away. Coming next: soft shadows and fixtures, HDRI environments, an AI finish.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

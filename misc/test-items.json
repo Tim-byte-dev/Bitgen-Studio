@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.251.0": [
+      {
+        "id": "lights-sun",
+        "text": "Image editor: open a photo, F9 ▸ ☀ Sun, click top-left of the picture (a low / high sun from the left), tick 'by time' and try 7, 12, 18 h - Shape ✨ AI depth for real shadows; Enter = a 💡 Lighting layer",
+        "where": "🖼 Image editor ▸ F9"
+      },
+      {
+        "id": "lights-fixtures",
+        "text": "Image editor: F9 ▸ Downlight / Streetlight / Wall light / Tube light: click to place, drag the round handle to aim (or stretch the tube), change K and lm on the top bar, right-click a light ▸ Invisible; pick the 💡 Lighting layer later with a light tool - the lights come back",
+        "where": "🖼 Image editor ▸ F9"
+      }
+    ],
     "3.250.0": [
       {
         "id": "releases-panel",

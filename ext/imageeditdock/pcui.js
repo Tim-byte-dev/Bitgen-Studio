@@ -90,6 +90,16 @@
     varline: '<path d="M3 16c4-8 8 2 12-6 2-4 4-4 6-4" stroke-width="1"/><path d="M5 15.5c3-3 5 1 8-2" stroke-width="4"/>',
     cdimpar: '<path d="M4 17L17 4M7 20L20 7M5 19l14-14" /><path d="M4 17l3 3M17 4l3 3"/>',
     cdimhv: '<path d="M3 8v10M21 8v10M3 13h18"/><path d="M6 10l-3 3 3 3M18 10l3 3-3 3"/>',
+    // 3.251.0: 💡 the lights (pclights.js)
+    light_sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+    light_street: '<path d="M7 22V6a3 3 0 0 1 3-3h6"/><path d="M14 3h5l-1.5 3h-2z"/><path d="M16.5 7v2M15 9.5l-1 1.5M18 9.5l1 1.5" stroke-dasharray="1.5 1.5"/>',
+    light_lamppost: '<path d="M12 22V9M9 22h6"/><path d="M8.5 9h7l-1-5h-5z"/>',
+    light_stadium: '<path d="M6 22L9 9M18 22L15 9"/><rect x="7" y="3" width="10" height="6" rx="1"/><path d="M9 6h0M12 6h0M15 6h0" stroke-width="2.5"/>',
+    light_hanging: '<path d="M12 2v6"/><path d="M6 14a6 6 0 0 1 12 0z"/><path d="M10 17h4"/>',
+    light_down: '<rect x="7" y="3" width="10" height="3" rx="1"/><path d="M9 6l-4 14M15 6l4 14" stroke-dasharray="2 2"/>',
+    light_wall: '<path d="M4 3v18"/><path d="M4 9h4l4-4v14l-4-4H4"/>',
+    light_tube: '<rect x="3" y="10" width="18" height="4" rx="2"/><path d="M6 17v2M12 17v2M18 17v2" stroke-dasharray="1 1.5"/>',
+    light_bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c1 1 1 2 1 3.5h6c0-1.5 0-2.5 1-3.5A6 6 0 0 0 12 3z"/>',
     sk_select: '<path d="M5 3l12 8-5 1.5L9.5 18z"/><rect x="15" y="15" width="5" height="5" rx="0.5"/>',   // 2.462.0: the sketch tools
     sk_line: '<path d="M4 19L19 5"/><rect x="2.5" y="17.5" width="3" height="3"/><rect x="17.5" y="3.5" width="3" height="3"/>',
     sk_rect: '<rect x="4" y="6" width="16" height="12"/><circle cx="4" cy="6" r="1.5"/><circle cx="20" cy="18" r="1.5"/>',
@@ -148,6 +158,9 @@
     // group (both are G - Shift+G cycles them, as before)
     { k: "r", tools: [["blurtool", "Blur Tool"], ["sharpen", "Sharpen Tool"], ["smudge", "Smudge Tool"]] },
     { k: "o", tools: [["dodge", "Dodge Tool"], ["burn", "Burn Tool"], ["sponge", "Sponge Tool"]] },
+    // 3.251.0 (pclights.js - Tim: "add a lights tool in the left toolbox, in the lights group add sun … streetlight, lamp posts, stadium
+    // lighting … hanging lights, down lights, wall lights, tube lights"): 💡 F9 (F9 again cycles)
+    { k: "f9", tools: [["light_sun", "Sun Tool (☀ height, horizon, time of day)"], ["light_street", "Streetlight Tool"], ["light_lamppost", "Lamp post Tool"], ["light_stadium", "Stadium light Tool"], ["light_hanging", "Hanging light Tool"], ["light_down", "Downlight Tool"], ["light_wall", "Wall light Tool"], ["light_tube", "Tube light Tool"], ["light_bulb", "Bulb Tool"]] },
     null,
     { k: "p", tools: [["pen", "Pen Tool"], ["freepen", "Freeform Pen Tool"], ["curvpen", "Curvature Pen Tool"], ["addanchor", "Add Anchor Point Tool"], ["delanchor", "Delete Anchor Point Tool"], ["convanchor", "Convert Point Tool"]] },   // 2.421.0: pcpen.js; 2.425.0: + Curvature Pen (pcvline.js)
     { k: "t", tools: [["type", "Horizontal Type Tool"], ["vtype", "Vertical Type Tool"], ["typepath", "Type on a Path Tool"], ["doctext", "Document Text Tool (word processor)"]] },   // 2.811.0: + pcdoctext.js   // 2.397.0: pctext.js
