@@ -15,7 +15,10 @@
  * pinsHtml / targetOf / usedPins are pure.
  * 3.263.0 (B3): ⬆ Upload - compiles, then uploads to the board picked in 🔌 (its port; the "for" port must be the same port of the
  * board) with the progress in %, a failed upload says why in words (BOOT / port in use / unplugged / cable); 🖥 shows the Serial
- * Monitor at the foot of the panel (cdmonitor.js - H3Monitor.mount(#cdMon)); the monitor lets go of the port during the upload. */
+ * Monitor at the foot of the panel (cdmonitor.js - H3Monitor.mount(#cdMon)); the monitor lets go of the port during the upload.
+ * 3.264.0 (B4): every job shows the busy pill while it runs (H3Busy - "every wait shows it"); 📚 opens the libraries (cdlibs.js -
+ * #cdLibs) and a compile's missing header offers its library; ✨ opens the AI (cdsketchai.js - #cdAi: ✨ Write / ✨ Fix, a preview, ✓
+ * Apply). jobWords is pure. */
 (function (root) {
   "use strict";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -55,7 +58,19 @@
     for (const m of t.matchAll(/^\s*(?:#define\s+(\w+)\s+(\d{1,2})\b|(?:const\s+)?(?:int|uint8_t|byte)\s+(\w+)\s*=\s*(\d{1,2})\s*;)/gm)) { const n = m[1] || m[3]; if (/pin|led|button|btn|rgb|relay|buzzer|sda|scl/i.test(n)) out.add(+(m[2] || m[4])); }
     return [...out];
   }
-  const api = { lineStart, problemsHtml, sizeText, pinsHtml, targetOf, usedPins };
+  /** what the busy pill says for a job's call (pure) */
+  function jobWords(url, body) {
+    const u = String(url || "");
+    if (/install-cli/.test(u)) return "Installing arduino-cli";
+    if (/install-core/.test(u)) return "Installing the " + ((body && body.id) || "board") + " core";
+    if (/libs\/install/.test(u)) return "Installing " + ((body && body.name) || "a library");
+    if (/libs\/uninstall/.test(u)) return "Removing " + ((body && body.name) || "a library");
+    if (/\/compile/.test(u)) return "Compiling " + ((body && body.name) || "the sketch");
+    if (/\/upload/.test(u)) return "Uploading " + ((body && body.name) || "the sketch");
+    if (/\/ai/.test(u)) return body && body.mode === "write" ? "The AI is writing the sketch" : "The AI is fixing the sketch";
+    return "Working";
+  }
+  const api = { lineStart, problemsHtml, sizeText, pinsHtml, targetOf, usedPins, jobWords };
   const doc = root.document;
   if (!doc) { if (typeof module !== "undefined" && module.exports) module.exports = api; return; }
 
@@ -75,8 +90,9 @@
         <span id="cdaTabs" style="display:flex;gap:3px;flex-wrap:wrap"></span><span style="flex:1"></span>
         <label title="The board it is compiled for - the Freenove ESP32-S3 Lite's ports with its own settings, or another board (its id)">for <select id="cdaTarget"></select></label>
         <input id="cdaFqbn" style="width:170px" placeholder="esp32:esp32:esp32s3" title="Another board: its id (FQBN), or from 🔌 ✓ Use">
-        <button type="button" class="ghost" id="cdaSave" title="Save the sketch's files (Ctrl+S)">💾</button><button type="button" id="cdaVerify" title="Compile it for the board (✓ Verify) - errors go to their line">✓ Verify</button><button type="button" id="cdaUpload" title="Compile and upload it to the board picked in 🔌 (⬆ Upload)">⬆ Upload</button><button type="button" class="ghost" id="cdaMonBtn" title="🖥 The Serial Monitor + 📈 plotter (what the board prints)">🖥</button></div>
+        <button type="button" class="ghost" id="cdaSave" title="Save the sketch's files (Ctrl+S)">💾</button><button type="button" id="cdaVerify" title="Compile it for the board (✓ Verify) - errors go to their line">✓ Verify</button><button type="button" id="cdaUpload" title="Compile and upload it to the board picked in 🔌 (⬆ Upload)">⬆ Upload</button><button type="button" class="ghost" id="cdaMonBtn" title="🖥 The Serial Monitor + 📈 plotter (what the board prints)">🖥</button><button type="button" class="ghost" id="cdaLibsBtn" title="📚 Libraries - search, install, examples">📚</button><button type="button" class="ghost" id="cdaAiBtn" title="✨ The AI writes the sketch from what you describe, or fixes it from the compile errors">✨</button></div>
       <div class="cdainfo" id="cdaInfo"></div><div class="cdapins" id="cdaPins" style="display:none"></div>
+      <div class="cdlibs" id="cdLibs" style="display:none"></div><div class="cdai" id="cdAi" style="display:none"></div>
       <div class="cdaedit"><pre class="cdagutter" id="cdaGutter"></pre><textarea id="cdaText" spellcheck="false" wrap="off"></textarea></div>
       <div class="cdaprobs" id="cdaProbs"></div><div class="cdaout" id="cdaOut"></div><div class="cdmon" id="cdMon" style="display:none"></div>`;
     $("cdaPick").onchange = () => openSketch($("cdaPick").value);
@@ -85,6 +101,8 @@
     $("cdaVerify").onclick = () => verify();
     $("cdaUpload").onclick = () => upload();
     $("cdaMonBtn").onclick = () => monitor();
+    $("cdaLibsBtn").onclick = () => panel("cdLibs", "cdaLibsBtn");
+    $("cdaAiBtn").onclick = () => panel("cdAi", "cdaAiBtn");
     $("cdaFqbn").value = fqbn();
     $("cdaFqbn").onchange = () => { fqbnTyped = $("cdaFqbn").value.trim(); try { root.localStorage.setItem("h3.codedock.fqbn", fqbnTyped); } catch (e) { /* fine */ } if ($("cdaTarget").value !== "other") { $("cdaTarget").value = "other"; pickTarget("other"); } };
     $("cdaTarget").onchange = () => pickTarget($("cdaTarget").value);
@@ -163,7 +181,7 @@
   async function openSketch(name) {
     if (!name) return null;
     if (dirty && sk && !(await confirmLose())) { $("cdaPick").value = sk.name; return sk; }
-    try { sk = await getJ("/api/arduino/sketch?name=" + encodeURIComponent(name)); cur = 0; dirty = false; try { root.localStorage.setItem(KEY, name); } catch (e) { /* fine */ } show(); say(""); $("cdaProbs").innerHTML = ""; }
+    try { sk = await getJ("/api/arduino/sketch?name=" + encodeURIComponent(name)); cur = 0; dirty = false; if ($("cdaPick") && [...$("cdaPick").options].some((o) => o.value === name)) $("cdaPick").value = name; try { root.localStorage.setItem(KEY, name); } catch (e) { /* fine */ } show(); say(""); $("cdaProbs").innerHTML = ""; }
     catch (e) { say(e.message, true); }
     return sk;
   }
@@ -188,14 +206,35 @@
   async function startJob(url, body) {
     try { await getJ(url, body); } catch (e) { say(e.message, true); return null; }
     clearInterval(poll);
+    const B = root.H3Busy, words = jobWords(url, body), tok = B && B.begin ? B.begin(words) : 0;   // 3.264.0: the busy pill until it ends
     return new Promise((done) => {
       poll = setInterval(async () => {
         let j; try { j = await getJ("/api/arduino/job"); } catch (e) { return; }
         lastJob = j; say((j.lines || []).slice(-6).join("\n"), j.state === "error");
+        if (tok && B.update) { const last = (j.lines || []).filter((l) => String(l).trim()).slice(-1)[0]; if (last) B.update(tok, words + " - " + String(last).replace(/^\[[a-z.!]+\]\s*/i, "").slice(0, 60)); }
         if (st) { st.job = j; setup(); }
-        if (j.state !== "running") { clearInterval(poll); await refresh(); done(j); }
+        if (j.state !== "running") { clearInterval(poll); if (tok && B.end) B.end(tok, j.state === "done"); await refresh(); done(j); }
       }, 1000);
     });
+  }
+  /* ---- 3.264.0: for 📚 (cdlibs.js) and ✨ (cdsketchai.js) ---- */
+  function afterBuild(r, j) {   // a compile's leftovers: missing headers -> 📚 offers; errors -> ✨ Fix offered
+    if (root.H3ArduinoLibs && r && r.missingHeaders && r.missingHeaders.length) root.H3ArduinoLibs.offer(r.missingHeaders);
+    if (root.H3SketchAi) root.H3SketchAi.lastBuild(r, j);
+  }
+  /** the AI's files into the open sketch (replaced by name, new ones added), saved */
+  async function apply(files) {
+    if (!sk || !files || !files.length) return null;
+    for (const f of files) { const i = sk.files.findIndex((x) => x.name === f.name); if (i >= 0) sk.files[i].text = f.text; else sk.files.push({ name: f.name, text: f.text }); }
+    dirty = true; show(); return save();
+  }
+  function panel(id, btnId, v) {   // 📚 / ✨ sections above the editor - one open at a time
+    const box = $(id); if (!box) return false;
+    const want = v == null ? box.style.display === "none" : !!v;
+    for (const [i, b] of [["cdLibs", "cdaLibsBtn"], ["cdAi", "cdaAiBtn"]]) { const x = $(i); if (x) x.style.display = i === id && want ? "" : "none"; const bb = $(b); if (bb) bb.classList.toggle("on", i === id && want); }
+    if (want && id === "cdLibs" && root.H3ArduinoLibs) root.H3ArduinoLibs.mount(box);
+    if (want && id === "cdAi" && root.H3SketchAi) root.H3SketchAi.mount(box);
+    return want;
   }
   async function verify() {
     if (!sk) { say("open or make a sketch first (＋ New)", true); return null; }
@@ -204,6 +243,7 @@
     $("cdaProbs").innerHTML = ""; say("✓ Verify " + sk.name + " for " + (T.P ? T.P.short + " (" + T.P.ports[T.port].label + ")" : fb || "?") + "…");
     const j = await startJob("/api/arduino/compile", T.profile ? { name: sk.name, fqbn: fb, profile: T.profile } : { name: sk.name, fqbn: fb }); if (!j) return null;
     const r = j.result || {};
+    afterBuild(r, j);
     $("cdaProbs").innerHTML = problemsHtml(r.problems);
     if (r.ok) say(`✓ ${sk.name} compiled in ${r.secs} s` + (r.size ? " - " + sizeText(r.size) : "") + (r.problems && r.problems.length ? ` · ${r.problems.length} warning(s)` : "") + (r.pinCheck ? ` · pins checked for the ${r.pinCheck}` : ""));
     else if (r.missingCore) say(`✗ the ${r.missingCore} core is not installed - ⬇ it above, then ✓ Verify again`, true);
@@ -231,6 +271,7 @@
     const body = { name: sk.name, fqbn: fb, port: b.port }; if (T.profile) body.profile = T.profile;
     const j = await startJob("/api/arduino/upload", body); if (!j) return null;
     const r = j.result || {};
+    afterBuild(r, j);
     $("cdaProbs").innerHTML = problemsHtml(r.problems);
     if (r.uploaded) say(`✓ ${sk.name} uploaded to ${r.port} in ${r.uploadSecs} s` + (r.size ? " - " + sizeText(r.size) : "") + (r.problems && r.problems.length ? ` · ${r.problems.length} warning(s)` : "") + " - 🖥 shows what it prints");
     else if (r.stage === "upload") say(`✗ the upload to ${r.port} failed - ${r.hint || "the log above says why"}`, true);
@@ -268,5 +309,5 @@
     return true;
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();
-  root.H3Arduino = Object.assign({ show: showPanel, refresh, openSketch, newSketch, save, verify, upload, monitor, go, target, pickTarget, state: () => ({ on, st, sk, cur, dirty, lastJob, profiles, pinsOn }) }, api);
+  root.H3Arduino = Object.assign({ show: showPanel, refresh, openSketch, newSketch, save, verify, upload, monitor, go, target, pickTarget, runJob: startJob, say, apply, panel, sketch: () => sk, refreshSketches: refresh, state: () => ({ on, st, sk, cur, dirty, lastJob, profiles, pinsOn }) }, api);
 })(typeof window !== "undefined" ? window : globalThis);

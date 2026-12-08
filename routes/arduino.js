@@ -7,6 +7,9 @@
 //   GET  /api/arduino/sketch?name=     {name, dir, files [{name, text}]}     POST /api/arduino/sketch {name, files} -> {saved}
 //   POST /api/arduino/compile          {name, fqbn, profile?} -> the job (its result {ok, problems, size, error, secs, missingCore})
 //   POST /api/arduino/upload           3.263.0 {name, fqbn, port, profile?} -> the job (result + {stage, uploaded, hint, port})
+//   3.264.0 GET /api/arduino/libs (installed) · GET libs/search?q= · GET libs/provides?h=Foo.h · POST libs/install {name, version?} (job)
+//           POST libs/uninstall {name} (job) · POST libs/example {lib, example, name?} -> the new sketch
+//           POST /api/arduino/ai {mode fix | write, name, fqbn, profile, problems, log, ask} -> the job (result {files, why, libraries})
 //   GET  /api/arduino/job              the job {id, kind, state, lines, result, error}
 "use strict";
 const express = require("express");
@@ -24,6 +27,18 @@ function mount(app) {
   app.post("/api/arduino/sketch", json, wrap((b) => A.write(String(b.name || ""), b.files)));
   app.post("/api/arduino/compile", json, wrap((b) => A.compile(String(b.name || ""), String(b.fqbn || ""), b.profile ? String(b.profile) : null)));
   app.post("/api/arduino/upload", json, wrap((b) => A.upload(String(b.name || ""), String(b.fqbn || ""), String(b.port || ""), b.profile ? String(b.profile) : null)));
+  // 3.264.0 (B4): 📚 libraries (lib/arduinoLibs.js) + ✨ the LLM writes / fixes the sketch (lib/arduinoAi.js)
+  const L = () => require("../lib/arduinoLibs"), AI = () => require("../lib/arduinoAi");
+  app.get("/api/arduino/libs", wrap(() => L().installed()));
+  app.get("/api/arduino/libs/search", wrap((_b, req) => L().search(String(req.query.q || ""))));
+  app.get("/api/arduino/libs/provides", wrap((_b, req) => L().provides(String(req.query.h || ""))));
+  app.post("/api/arduino/libs/install", json, wrap((b) => L().install(String(b.name || ""), b.version ? String(b.version) : "")));
+  app.post("/api/arduino/libs/uninstall", json, wrap((b) => L().uninstall(String(b.name || ""))));
+  app.post("/api/arduino/libs/example", json, wrap((b) => L().exampleToSketch(String(b.lib || ""), String(b.example || ""), b.name ? String(b.name) : "")));
+  app.post("/api/arduino/ai", json, wrap((b) => {
+    const o = { fqbn: b.fqbn ? String(b.fqbn) : "", profile: b.profile ? String(b.profile) : null, problems: Array.isArray(b.problems) ? b.problems.slice(0, 40) : [], log: String(b.log || "").slice(-4000), ask: String(b.ask || "") };
+    return b.mode === "write" ? AI().write(String(b.name || ""), o) : AI().fix(String(b.name || ""), o);
+  }));
   app.get("/api/arduino/job", wrap(() => A.job() || {}));
 }
 

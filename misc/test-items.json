@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.264.0": [
+      {
+        "id": "arduino-libs",
+        "text": "📝 ▸ 📚: search 'ArduinoJson' - ⬇ Install (the busy pill shows while it installs), then it is in Installed; an installed library's example ▸ ⧉ opens as a new sketch",
+        "where": "💻 Code docker ▸ 📝 ▸ 📚"
+      },
+      {
+        "id": "arduino-missing-lib",
+        "text": "Put #include <ArduinoJson.h> in a sketch with the library NOT installed, ✓ Verify - 📚 opens by itself and offers ArduinoJson with ⬇ Install",
+        "where": "💻 Code docker ▸ 📝"
+      },
+      {
+        "id": "arduino-ai",
+        "text": "With an LLM loaded: 📝 ▸ ✨ ▸ type what the sketch should do ▸ ✨ Write - a preview (why, the changes) ▸ ✓ Apply & Verify; make a mistake, ✓ Verify, ✨ Fix - it fixes it from the error; pins it uses are the board's free ones",
+        "where": "💻 Code docker ▸ 📝 ▸ ✨"
+      },
+      {
+        "id": "arduino-chat-verify",
+        "text": "Prompt docker with 🧰 on: ask the chat to write a sketch into sketches/Test/Test.ino and check it compiles - it uses arduino_verify and fixes its own errors",
+        "where": "prompt docker (🧰)"
+      }
+    ],
     "3.263.0": [
       {
         "id": "arduino-upload",

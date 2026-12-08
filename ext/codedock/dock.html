@@ -34,6 +34,23 @@
           #codedock .cdbnew { font-size: 10px; padding: 0 5px; border-radius: 6px; background: #3fb950; color: #000; white-space: nowrap; }
           #codedock .cdboards code { font: 11px ui-monospace, Consolas, monospace; background: #222; padding: 0 4px; border-radius: 3px; }
           /* 3.261.0: 📝 sketches (cdarduino.js) */
+          /* 3.264.0: 📚 libraries (cdlibs.js) + ✨ the AI (cdsketchai.js) */
+          #codedock #cdaLibsBtn.on, #codedock #cdaAiBtn.on { border-color: var(--tiger, #f5a623); color: var(--tiger, #f5a623); }
+          #codedock #cdaAiBtn.cdhint { box-shadow: 0 0 0 2px var(--tiger, #f5a623); }
+          #codedock .cdlibs, #codedock .cdai { max-height: 45%; overflow: auto; border-top: 1px solid rgba(128,128,128,.3); border-bottom: 1px solid rgba(128,128,128,.3); padding: 4px 6px; font-size: 12px; }
+          #codedock .cdlbar, #codedock .cdlhead, #codedock .cdaibar, #codedock .cdiacts { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+          #codedock .cdlbar input { flex: 1; min-width: 140px; }
+          #codedock .cdlrow { padding: 3px 0; border-bottom: 1px solid rgba(128,128,128,.15); }
+          #codedock .cdloffer { margin: 4px 0; padding: 4px 6px; border-left: 3px solid #ff8a80; }
+          #codedock .cdaibar textarea { flex: 1; min-width: 160px; font: 12px/1.4 inherit; resize: vertical; }
+          #codedock .cdai.cdhas { max-height: 75%; }
+          #codedock .cdaibtns { display: flex; flex-direction: column; gap: 3px; }
+          #codedock .cdiwhy { margin: 4px 0; } #codedock .cdilibs { margin: 3px 0; }
+          #codedock .cdifile summary { cursor: pointer; } #codedock .cdiadd { color: #7bd88f; } #codedock .cdidel { color: #ff8a80; }
+          #codedock .cdidiff { font: 11px/1.4 ui-monospace, Consolas, monospace; white-space: pre; overflow-x: auto; background: rgba(0,0,0,.25); padding: 3px 0; border-radius: 4px; }
+          #codedock .cdil { padding: 0 6px; } #codedock .cdil.add { background: rgba(63,185,80,.18); } #codedock .cdil.del { background: rgba(255,82,82,.16); }
+          #codedock .cdiskip { padding: 0 6px; opacity: .55; font-style: italic; }
+          #codedock .cdiraw { white-space: pre-wrap; font: 11px/1.4 ui-monospace, monospace; max-height: 160px; overflow: auto; }
           /* 3.263.0: ⬆ Upload + 🖥 the Serial Monitor (cdmonitor.js) */
           #codedock #cdaMonBtn.on, #codedock #cdmPlot.on { border-color: var(--tiger, #f5a623); color: var(--tiger, #f5a623); }
           #codedock .cdmon { display: flex; flex-direction: column; gap: 3px; border-top: 1px solid rgba(128,128,128,.3); padding-top: 3px; min-height: 120px; }

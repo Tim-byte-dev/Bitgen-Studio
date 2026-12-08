@@ -12126,6 +12126,16 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
   Serial.begin), **▶ / ■** open / close, **↺** resets the board, **⏱** timestamps, **⇣** keep scrolled down, **🧹** clear, **📈** plots
   the numbers in each line (1 2 3 / 1,2,3 / temp:21 hum:40 - a line each, named), and a send box with its line ending (Enter sends,
   ↑ / ↓ go through what was sent). While uploading, the monitor lets go of the port and opens it again by itself.
+- (3.264.0) **📚 Libraries + ✨ the AI writes and fixes sketches** - step 4. **📚** in the sketch panel is the Arduino Library
+  Manager (the same libraries as the Arduino IDE): **🔍** search, **⬇ Install** (with the libraries it needs), **⬆** a newer version,
+  **🗑** remove, and each installed library's **examples** - **⧉** opens one as a new sketch. A ✓ Verify that cannot find a header
+  ("ArduinoJson.h: No such file") opens 📚 by itself with the library that gives it. **✨** asks bitGen's own LLM (the one the
+  prompt docker has loaded): **✨ Write** - say what the sketch should do; **✨ Fix** - after a ✓ Verify / ⬆ Upload with errors (the ✨
+  button lights up), the errors go with it. It is told the board's facts (for the Freenove S3 Lite: the LEDs, BOOT, the free pins and
+  the ones that are not) and the installed libraries. The answer is a **preview** - why, the libraries it needs (⬇ each), each changed
+  file as a diff - then **✓ Apply & Verify**, **✓ Apply** or **✗ Discard**; nothing changes until you apply. In the **chat** (prompt
+  docker, 🧰 on), the LLM can now compile a sketch in the 🧰 folder's sketches (**arduino_verify**) and read the board's pins
+  (**arduino_board**) - so it can fix its own code. Every install / compile / upload / AI job shows the busy pill while it runs.
 
 ### 📐 2D constraints on a vector shape - no sketch mode (3.155.0)
 
