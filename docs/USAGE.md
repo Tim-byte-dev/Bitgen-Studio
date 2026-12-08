@@ -13001,6 +13001,11 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   Properties shows the layer's lights and the same switch; its mask and opacity limit where it lights. **Enter** / **✓ Done**
   ends editing (nothing to bake), **＋ layer** starts another light layer. An old baked 💡 Lighting layer becomes a live one
   when you pick it with a light tool (the baked copy is hidden).
+- (3.255.0) **The light layer's ⚙ Properties**: **Rim** - **Strength** (0 = none, 100 = as before, up to 300), **Width** (how far
+  in from the edge) and **Feather** (how soft its inner side is). **In front** lists the layers above it, each with its own
+  **distance** off the scene (50 = as before; a light lower than a layer's distance and over it is behind it) and a **✨** button
+  that finds that layer's own shape with AI depth, so the light wraps round it (click again for the quick shape). Saving a
+  **PSD** keeps the look: the light layer goes as a **"💡 Lighting (baked)"** pixel layer (on top for All layers).
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

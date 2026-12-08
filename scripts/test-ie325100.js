@@ -94,10 +94,10 @@ check("a 💡 Lighting layer keeps its HDRI: name, Turn°, Gloss, the mask and t
 // 3.254.0: layers in front of the light layer (frontScene + lightMap2's front card)
 const fW = 64, fH = 64, bgD = new Float32Array(fW * fH).fill(0.3), fa = new Float32Array(fW * fH), fD = new Float32Array(fW * fH);
 for (let y = 16; y < 48; y++) for (let x = 24; x < 40; x++) fa[y * fW + x] = 1;   // a "house" 16 x 32 in the middle
-const F = P.frontScene(bgD, fa, fD, fW, fH, 60), zsF = 0.6 * 0.35 * 64;
+const F = P.frontScene(bgD, [{ fa, Df: fD }], fW, fH, 60), zsF = 0.6 * 0.35 * 64, card50 = 0.3 * 64;
 check("frontScene: the scene kept low (0..0.7), the house a card standing in front (0.3 x the size), its edge marked, not its middle",
-  Math.abs(F.Dbase[0] - 0.21) < 1e-6 && Math.abs(F.D[32 * fW + 32] * zsF - F.front.card) < 1e-3 && F.front.card === 0.3 * 64 && F.front.edge[32 * fW + 24] > 0.2 && F.front.edge[32 * fW + 31] === 0 && F.front.edge[0] === 0,
-  { base: F.Dbase[0], card: F.front.card, e: [F.front.edge[32 * fW + 24], F.front.edge[32 * fW + 31]] });
+  Math.abs(F.Dbase[0] - 0.21) < 1e-6 && Math.abs(F.D[32 * fW + 32] * zsF - card50) < 1e-3 && F.front.edge[32 * fW + 24] > 0.2 && F.front.edge[32 * fW + 31] === 0 && F.front.edge[0] === 0,
+  { base: F.Dbase[0], e: [F.front.edge[32 * fW + 24], F.front.edge[32 * fW + 31]] });
 const NF = R.normals(F.D, fW, fH, 60), oF = Object.assign({}, o, { shadows: true, shape: 60, Dbase: F.Dbase, front: F.front });
 const lumF = (m, x, y) => { const i = (y * fW + x) * 3; return m.f[i] + m.f[i + 1] + m.f[i + 2]; }, shF = (m, x, y) => { const i = (y * fW + x) * 3; return m.s[i] + m.s[i + 1] + m.s[i + 2]; };
 const inFront = P.lightMap2(F.D, NF, fW, fH, [{ type: "point", x: 0.2, y: 0.5, kelvin: 5000, lumens: 4000, height: 60, reach: 150 }], null, oF);
@@ -112,9 +112,22 @@ const U = require("../ext/imageeditdock/pcui.js"), g = U.GROUPS.find((x) => x &&
 check("wiring: 💡 F9 in the tool column with every type (an icon each), pclights.js after pcxf3d.js, installed after PCDepth, Image ▸ ✨ Relight opens the tool",
   !!g && g.tools.map((t) => t[0]).join() === P.TOOLS.map((t) => t[0]).join() && g.tools.every(([t]) => U.ICON[t]) && EX.indexOf("pclights.js") === EX.indexOf("pcxf3d.js") + 1
   && IE.indexOf("PCLights.install(E)") > IE.indexOf("PCDepth.install(E)") && /E\.setTool\("light_bulb"\) : open\(\)/.test(RL) && /F9/.test(UI));
+// 3.255.0: Rim strength / width / feather; each layer in front its own distance
+const rimAt = (ro, rim) => { const G = P.frontScene(bgD, [{ fa, Df: fD }], fW, fH, 60, ro), N2 = R.normals(G.D, fW, fH, 60); return { G, m: P.lightMap2(G.D, N2, fW, fH, [{ type: "point", x: 0.5, y: 0.5, kelvin: 5000, lumens: 4000, height: 20, reach: 150 }], null, Object.assign({}, o, { shadows: true, shape: 60, Dbase: G.Dbase, front: G.front, rim })) }; };
+const r0 = rimAt({}, 0), r100 = rimAt({}, 100), r200 = rimAt({}, 200), band = (G) => { let c = 0; for (let x = 24; x < 40; x++) c += G.front.edge[32 * fW + x]; return Math.round(c * 100) / 100; };
+check("Rim strength: 0 = no rim, 200 = twice the rim of 100", shF(r0.m, 24, 32) === 0 && Math.abs(shF(r200.m, 24, 32) - 2 * shF(r100.m, 24, 32)) < 1e-6 * 10 + 0.02 * shF(r100.m, 24, 32), [shF(r0.m, 24, 32), shF(r100.m, 24, 32), shF(r200.m, 24, 32)]);
+const wN = rimAt({ width: 5 }), wW = rimAt({ width: 100 }), fN = rimAt({ width: 30, feather: 0 }), fS = rimAt({ width: 30, feather: 100 });
+check("Rim width: wider reaches further in from the edge; Feather: a softer, wider inner side, the same peak, still inside the layer", band(wW.G) > band(wN.G) && band(fS.G) > band(fN.G) && Math.abs(Math.max(...fS.G.front.edge) - Math.max(...fN.G.front.edge)) < 0.02 && fS.G.front.edge[32 * fW + 20] === 0,
+  { w: [band(wN.G), band(wW.G)], f: [band(fN.G), band(fS.G)] });
+const fa2 = new Float32Array(fW * fH); for (let y = 24; y < 40; y++) for (let x = 36; x < 52; x++) fa2[y * fW + x] = 1;   // a second layer, overlapping on the right
+const two = P.frontScene(bgD, [{ fa, Df: fD, z: 20 }, { fa: fa2, Df: fD, z: 80 }], fW, fH, 60), atZ = (x, y) => two.D[y * fW + x] * zsF;
+check("each layer in front its own distance: Z 20 nearer the scene than Z 80, the nearer (upper) one wins where they overlap",
+  Math.abs(atZ(28, 32) - 64 * (0.05 + 0.5 * 0.2)) < 1e-3 && Math.abs(atZ(45, 32) - 64 * (0.05 + 0.5 * 0.8)) < 1e-3 && Math.abs(atZ(38, 32) - atZ(45, 32)) < 1e-3, [atZ(28, 32), atZ(45, 32), atZ(38, 32)]);
+const N3 = R.normals(two.D, fW, fH, 60), between = P.lightMap2(two.D, N3, fW, fH, [{ type: "point", x: 0.42, y: 0.3, kelvin: 5000, lumens: 4000, height: 35, reach: 150 }], null, Object.assign({}, o, { shadows: true, shape: 60, Dbase: two.Dbase, front: two.front }));
+check("a light between the two: it lights the far layer's face (Z 20, behind it) and rims the near one (Z 80) from behind", lumF(between, 28, 20) > lumF(between, 46, 32) && shF(between, 36, 30) > 0.02, [lumF(between, 28, 20), lumF(between, 46, 32), shF(between, 36, 30)]);
 const DOCJ = read("ext", "imageeditdock", "pcdoc.js"), SEL = read("ext", "imageeditdock", "pcselhl.js");
 check("wiring (3.254.0): pcdoc lights a 'lights' layer through env.lights - All layers renders the layers above as the front; imageedit hands env.lights, the Move tool moves a light layer (adjMoves / adjShift); Properties + pcselhl know it",
-  /allLight\(env, nodes\[i\]\.L\)/.test(DOCJ) && /env\.lights\(L, d\.data, below \|\| null, front \|\| null, W, H\)/.test(DOCJ) && /lights: \(L, data, below, front, w, h\) => \(E\.lightsRun/.test(IE) && /E\.adjMoves\(A\)/.test(IE) && /E\.adjShift\(L, dx, dy\)/.test(IE)
+  /allLight\(env, nodes\[i\]\.L\)/.test(DOCJ) && /env\.lights\(L, d\.data, below \|\| null, front \|\| null, W, H\)/.test(DOCJ) && /fronts\.push\(\{ id: rest\[k\]\.L\.id, canvas: c \}\)/.test(DOCJ) && /lights: \(L, data, below, front, w, h\) => \(E\.lightsRun/.test(IE) && /E\.adjMoves\(A\)/.test(IE) && /E\.adjShift\(L, dx, dy\)/.test(IE)
   && /E\.lights\.propsHtml\(A\)/.test(UI) && /E\.adjMoves\(E\.layer\(\)\)/.test(SEL));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -85,7 +85,7 @@
     const eps = 0.012 * M, STEPS = 16, K = new Float32Array(n), Sh = new Float32Array(n), lit = new Float32Array(n);
     // 3.254.0: layers in FRONT (o.front = {low, edge, card}): a card standing off the scene - a ray passing BEHIND it (under its low
     // side) is not blocked; lights stand on the scene (o.Dbase), not on the card; a light behind the card rims its edge
-    const FR = o.front || null, LO = FR ? FR.low : null, DB = o.Dbase || D;
+    const FR = o.front || null, LO = FR ? FR.low : null, DB = o.Dbase || D, RIM = clamp(o.rim == null ? 100 : +o.rim, 0, 300) / 100;   // 3.255.0: Rim strength
     const add = (soft, r, g, b) => { for (let j = 0, i3 = 0; j < n; j++, i3 += 3) { const k = K[j] * soft[j], sp = Sh[j] * soft[j]; if (!k && !sp) continue; f[i3] += r * k; f[i3 + 1] += g * k; f[i3 + 2] += b * k; s[i3] += r * sp; s[i3 + 1] += g * sp; s[i3 + 2] += b * sp; } };
     for (const L of lights || []) {
       if (L.hidden) continue;
@@ -109,8 +109,8 @@
           }
         }
         add(o.shadows ? blur(lit, w, h, softR) : lit, E.r, E.g, E.b);
-        if (FR && E.z < FR.card) for (let j = 0, i3 = 0; j < n; j++, i3 += 3) {   // behind the card: a rim of light round its edge
-          const ed = FR.edge[j]; if (!ed) continue; const x = j % w, y = (j - x) / w, dd = Math.hypot(E.x - x, E.y - y), k = ed * E.I / (1 + (dd / E.R) * (dd / E.R)) * 0.7;
+        if (FR) for (let j = 0, i3 = 0; j < n; j++, i3 += 3) {   // behind a front layer (lower than its card there): a rim of light round its edge
+          const ed = FR.edge[j]; if (!ed || E.z >= D[j] * zs) continue; const x = j % w, y = (j - x) / w, dd = Math.hypot(E.x - x, E.y - y), k = ed * E.I / (1 + (dd / E.R) * (dd / E.R)) * 0.7 * RIM;
           s[i3] += E.r * k; s[i3 + 1] += E.g * k; s[i3 + 2] += E.b * k;
         }
       }
@@ -131,7 +131,7 @@
         }
       }
       add(o.shadows ? blur(lit, w, h, Math.max(1, M * (0.004 + 0.04 * clamp(sun.soft == null ? 15 : +sun.soft, 0, 100) / 100))) : lit, S0.rgb[0], S0.rgb[1], S0.rgb[2]);
-      if (FR && S0.I && d[2] < 0.35) { const k0 = S0.I * clamp(0.35 - d[2], 0, 1) * 0.45; for (let j = 0, i3 = 0; j < n; j++, i3 += 3) { const ed = FR.edge[j]; if (!ed) continue; s[i3] += S0.rgb[0] * k0 * ed; s[i3 + 1] += S0.rgb[1] * k0 * ed; s[i3 + 2] += S0.rgb[2] * k0 * ed; } }   // 3.254.0: the sun behind a front layer = a rim
+      if (FR && S0.I && d[2] < 0.35) { const k0 = S0.I * clamp(0.35 - d[2], 0, 1) * 0.45 * RIM; for (let j = 0, i3 = 0; j < n; j++, i3 += 3) { const ed = FR.edge[j]; if (!ed) continue; s[i3] += S0.rgb[0] * k0 * ed; s[i3 + 1] += S0.rgb[1] * k0 * ed; s[i3 + 2] += S0.rgb[2] * k0 * ed; } }   // 3.254.0: the sun behind a front layer = a rim
     }
     const V = o.env;   // 3.253.0 (L3): an HDRI - light from all round (into f) + its reflection on what is glossy (into s)
     if (V && V.env && V.irr) {
@@ -304,19 +304,29 @@
     const env = normEnv(shrinkEnv(src, 64, 32), 0.5);
     return Object.assign({ rot: 0, exposure: 0, strength: 60, gloss: 30, from: "all", mask: null }, keep || {}, { name, env, irr: irradiance(env) });
   }
-  /** 3.254.0: the scene with layers in FRONT -> {D (the combined height field), Dbase (the scene alone, where lights stand), front
-   *  {low, edge, card}}; Dbg = the scene's depth 0..1, fa = the front layers' alpha 0..1, Df = their own depth 0..1 (their shape);
-   *  shape = the Shape slider. The front layers are a card standing 0.3 x the picture's size in front of the scene (light Z ~ 40),
-   *  its own shape on top, 0.05 thick - a light lower than that and under it is BEHIND it */
-  function frontScene(Dbg, fa, Df, w, h, shape) {
-    const n = w * h, Dc = new Float32Array(n), Db = new Float32Array(n), low = new Float32Array(n), M = Math.max(w, h), zs = Math.max(0.01 * M, (clamp(+shape, 0, 100) / 100) * 0.35 * M);
-    const card = 0.3 * M, fb = R().blurF(Float32Array.from(fa), w, h, Math.max(1, M * 0.006)), edge = new Float32Array(n);
-    for (let j = 0; j < n; j++) {
-      const a = fa[j], bg = Dbg[j] * 0.7; Db[j] = bg;
-      Dc[j] = bg * (1 - a) + ((card + 0.06 * M * Df[j]) / zs) * a; low[j] = a > 0.5 ? (card - 0.05 * M) / zs : Dc[j];
-      edge[j] = a > 0.05 ? clamp(a * (1 - fb[j]) * 3, 0, 1) : 0;
+  /** 3.254.0 / 3.255.0: the scene with layers in FRONT -> {D (the combined height field), Dbase (the scene alone, where lights
+   *  stand), front {low, edge, alpha}}. Dbg = the scene's depth 0..1; layers = [{fa (alpha 0..1), Df (its own shape 0..1), z (its
+   *  distance 0..100, 50 = 0.3 x the picture's size in front)}] bottom to top - each a card standing off the scene, 0.05 thick (a
+   *  light lower than a card and under it is BEHIND it); ro = {width, feather} of the rim band (0..100: 30 / 0 = the 3.254 look) */
+  function frontScene(Dbg, layers, w, h, shape, ro) {
+    const n = w * h, M = Math.max(w, h), zs = Math.max(0.01 * M, (clamp(+shape, 0, 100) / 100) * 0.35 * M), o = ro || {};
+    const width = clamp(o.width == null ? 30 : +o.width, 0, 100), feather = clamp(+o.feather || 0, 0, 100), rr = Math.max(0.5, M * 0.006 * Math.pow(width / 30, 1.5));   // 30 = the 3.254 look, 100 = 6 x as wide
+    const Dc = new Float32Array(n), Db = new Float32Array(n), low = new Float32Array(n), edge = new Float32Array(n), all = new Float32Array(n);
+    for (let j = 0; j < n; j++) { Db[j] = Dbg[j] * 0.7; Dc[j] = Db[j]; low[j] = Db[j]; }
+    for (const Lf of layers || []) {
+      const fa = Lf.fa, Df = Lf.Df, card = M * (0.05 + 0.5 * clamp(Lf.z == null ? 50 : +Lf.z, 0, 100) / 100), fb = R().blurF(Float32Array.from(fa), w, h, rr);
+      for (let j = 0; j < n; j++) {
+        const a = fa[j]; if (!a) continue;
+        Dc[j] = Dc[j] * (1 - a) + ((card + 0.06 * M * (Df ? Df[j] : 0)) / zs) * a; if (a > 0.5) low[j] = (card - 0.05 * M) / zs;
+        edge[j] = edge[j] * (1 - a) + (a > 0.05 ? clamp(a * (1 - fb[j]) * 3, 0, 1) : 0); all[j] = all[j] + a - all[j] * a;
+      }
     }
-    return { D: Dc, Dbase: Db, front: { low, edge, card } };
+    if (feather > 0) {   // Feather: the band blurred (kept inside the layers), its peak kept
+      let m0 = 0; for (let j = 0; j < n; j++) m0 = Math.max(m0, edge[j]);
+      const sm = R().blurF(edge, w, h, Math.max(0.5, M * 0.025 * feather / 100)); let m1 = 0; for (let j = 0; j < n; j++) { sm[j] *= all[j]; m1 = Math.max(m1, sm[j]); }
+      const k = m1 > 1e-6 ? m0 / m1 : 1; for (let j = 0; j < n; j++) edge[j] = Math.min(1, sm[j] * k);
+    }
+    return { D: Dc, Dbase: Db, front: { low, edge, alpha: all } };
   }
   const pure = { frontScene, kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo, parseHDR, envFromPixels, shrinkEnv, envDir, normEnv, irradiance, sampleEq, ENVS, envPreset, maskGrid, maskFromSel, packEnv, unpackEnv, makeEnv };
 
@@ -378,33 +388,44 @@
       }
     }
     /** env.lights: the picture under (or, set to All layers, the whole stack with what is in front) lit by the layer's lights */
-    function run(L, rgba, below, front, W, H) {
+    function run(L, rgba, below, fronts, W, H) {
       const P = L.adj.params || {}, fast = !!(st && st.L === L && st.fast), { gw, gh } = gridOf(W, H, fast ? 256 : 512);
       let C = CACHE.get(L); if (!C) CACHE.set(L, (C = {}));
-      const opts = Object.assign({ depth: "quick", dim: 25, shine: 20, shape: 60, shadows: true }, P.opts || {});
-      const sSrc = below ? small(below, gw, gh) : shrink(rgba, W, H, gw, gh), sFr = front ? small(front, gw, gh) : null, V = envOf(P);
-      const pkey = JSON.stringify([P.lights, P.sun, opts, V ? [V.id, V.rot, V.exposure, V.strength, V.gloss, V.from] : 0, P.ai ? P.ai.b64.length + ":" + P.ai.w : 0, gw, gh]);
-      const dkey = hash(sSrc) + ":" + (sFr ? hash(sFr) : 0);
+      const opts = Object.assign({ depth: "quick", dim: 25, shine: 20, shape: 60, shadows: true, rim: 100, rimWidth: 30, rimFeather: 0 }, P.opts || {});
+      if (fronts && !Array.isArray(fronts)) fronts = [{ id: null, canvas: fronts }];
+      const sSrc = below ? small(below, gw, gh) : shrink(rgba, W, H, gw, gh), sFr = (fronts || []).map((f) => ({ id: f.id, px: small(f.canvas, gw, gh), canvas: f.canvas })), V = envOf(P);
+      const fz = P.front || {}, fai = P.frontAi || {};
+      const pkey = JSON.stringify([P.lights, P.sun, opts, V ? [V.id, V.rot, V.exposure, V.strength, V.gloss, V.from] : 0, P.ai ? P.ai.b64.length + ":" + P.ai.w : 0, sFr.map((f) => [f.id, fz[f.id], fai[f.id] ? fai[f.id].b64.length : 0]), gw, gh]);
+      const dkey = hash(sSrc) + ":" + sFr.map((f) => hash(f.px)).join(",");
       if (C.pkey !== pkey || C.dkey !== dkey) {
         const Dbg = (opts.depth === "ai" && aiOf(P, gw, gh)) || RL.quickDepth(sSrc, gw, gh);
-        let Dg = Dbg, extra = {};
-        if (sFr) {
-          const n = gw * gh, fa = new Float32Array(n), Df = RL.quickDepth(sFr, gw, gh); for (let j = 0; j < n; j++) fa[j] = sFr[j * 4 + 3] / 255;
-          const F = frontScene(Dbg, fa, Df, gw, gh, opts.shape); Dg = F.D; extra = { Dbase: F.Dbase, front: F.front }; C.fa = fa; C.card = F.front.card; C.Dbase = F.Dbase;
-        } else { C.fa = null; C.Dbase = null; }
+        let Dg = Dbg, extra = {}; C.alpha = null;
+        if (sFr.length) {
+          const n = gw * gh, layers = sFr.map((f) => {
+            const fa = new Float32Array(n); for (let j = 0; j < n; j++) fa[j] = f.px[j * 4 + 3] / 255;
+            const own = fai[f.id] ? aiOf({ ai: fai[f.id] }, gw, gh) : null;   // ✨ its own AI shape, or one from its brightness
+            return { fa, Df: own || RL.quickDepth(f.px, gw, gh), z: fz[f.id] };
+          });
+          const F = frontScene(Dbg, layers, gw, gh, opts.shape, { width: opts.rimWidth, feather: opts.rimFeather }); Dg = F.D; extra = { Dbase: F.Dbase, front: F.front, rim: opts.rim }; C.alpha = F.front.alpha;
+          C.Dbase = F.Dbase;
+        } else C.Dbase = null;
         const N = RL.normals(Dg, gw, gh, opts.shape);
-        C.map = lightMap2(Dg, N, gw, gh, P.lights || [], P.sun || null, Object.assign({}, opts, { env: envOn(V, gw, gh) }, extra)); C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
+        C.map = lightMap2(Dg, N, gw, gh, P.lights || [], P.sun || null, Object.assign({}, opts, { env: envOn(V, gw, gh) }, extra)); C.Dg = Dg; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
       }
       const inH = hash(rgba);
       if (C.out && C.inH === inH && C.okey === pkey + dkey) return new Uint8ClampedArray(C.out);
       const px = RL.relightPixels(rgba, W, H, C.map, gw, gh), lights = (P.lights || []).filter((q) => !q.hidden);
       if (lights.some((q) => (q.show || "glow") !== "invisible")) {
         const c = doc.createElement("canvas"); c.width = W; c.height = H; const g = ctx(c), id = g.createImageData(W, H); id.data.set(px); g.putImageData(id, 0, 0);
-        const behind = [], inFront = [];   // a light behind a front layer: its glow / fixture hidden by that layer's pixels
-        const M = Math.max(gw, gh), zs = (clamp(+opts.shape, 0, 100) / 100) * 0.35 * M;
-        for (const q of lights) (front && C.Dbase && emitters(q, gw, gh, C.Dbase, zs, M)[0].z < C.card ? behind : inFront).push(q);
+        const behind = [], inFront = [];   // a light behind a front layer (lower than it where it is): its glow / fixture hidden by the layers in front
+        const M = Math.max(gw, gh), zs = Math.max(0.01 * M, (clamp(+opts.shape, 0, 100) / 100) * 0.35 * M);
+        for (const q of lights) {
+          let back = false;
+          if (C.alpha && C.Dbase) { const e = emitters(q, gw, gh, C.Dbase, zs, M)[0], j = Math.round(clamp(e.y, 0, gh - 1)) * gw + Math.round(clamp(e.x, 0, gw - 1)); back = C.alpha[j] > 0.5 && e.z < C.Dg[j] * zs; }
+          (back ? behind : inFront).push(q);
+        }
         drawGlow(g, W, H, inFront); drawFixtures(g, W, H, inFront);
-        if (behind.length) { const t = doc.createElement("canvas"); t.width = W; t.height = H; const tg = t.getContext("2d"); drawGlow(tg, W, H, behind); drawFixtures(tg, W, H, behind); tg.globalCompositeOperation = "destination-out"; tg.drawImage(front, 0, 0); g.drawImage(t, 0, 0); }
+        if (behind.length) { const t = doc.createElement("canvas"); t.width = W; t.height = H; const tg = t.getContext("2d"); drawGlow(tg, W, H, behind); drawFixtures(tg, W, H, behind); tg.globalCompositeOperation = "destination-out"; for (const f of sFr) tg.drawImage(f.canvas, 0, 0); g.drawImage(t, 0, 0); }
         px.set(g.getImageData(0, 0, W, H).data);
       }
       C.out = px; C.inH = inH; C.okey = pkey + dkey;
@@ -654,22 +675,78 @@
       }
       g.restore();
     });
-    /* Properties for a light layer (pcui.js asks) */
-    function propsHtml(A) {
-      const P = A.adj.params || {}, n = (P.lights || []).length;
-      return `<div class="pcltprops"><div style="margin-bottom:6px">💡 ${n} light${n === 1 ? "" : "s"}${P.sun && P.sun.on !== false ? " · ☀ sun" : ""}${P.env ? " · 🌐 " + String(P.env.name || "HDRI").replace(/[<>&"]/g, "") : ""}</div>`
-        + `<label title="All layers: the layers above this one stand in front - lit with their own shape, casting shadows, hiding lights behind them">Light <select data-ltp="scope"><option value="all"${P.scope !== "below" ? " selected" : ""}>all layers (those above stand in front)</option><option value="below"${P.scope === "below" ? " selected" : ""}>only the layers below</option></select></label>`
-        + `<div style="margin-top:6px"><button data-ltp="edit" title="The 💡 light tools (F9): move, aim, add lights">✏ Edit the lights (F9)</button></div><div style="color:var(--pc-dim);margin-top:4px">The Move tool moves all its lights; the layer's mask and opacity limit where it lights.</div></div>`;
+    /* Properties for a light layer (pcui.js asks): what it lights, the rim's strength / width / feather (3.255.0), each layer in
+       front: its distance + ✨ its own AI shape */
+    const esc = (t) => String(t == null ? "" : t).replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]);
+    function frontsOf(A) {
+      const node = D.findNode(D.toTree(S.layers), A.id); if (!node) return [];
+      return node.list.slice(node.i + 1).filter((n) => !n.L.clip).map((n) => n.L);
     }
+    function propsHtml(A) {
+      const P = A.adj.params || {}, o = Object.assign({ rim: 100, rimWidth: 30, rimFeather: 0 }, P.opts || {}), n = (P.lights || []).length, all = P.scope !== "below", fr = all ? frontsOf(A) : [];
+      const sl = (attr, key, label, v, min, max, tip) => `<label class="pcltsl" title="${tip}" style="display:flex;align-items:center;gap:6px;margin:3px 0"><span style="min-width:74px">${label}</span><input type="range" ${attr}="${key}" min="${min}" max="${max}" step="1" value="${v}" style="flex:1"><b style="min-width:28px;text-align:right">${v}</b></label>`;
+      let h = `<div class="pcltprops"><div style="margin-bottom:6px">💡 ${n} light${n === 1 ? "" : "s"}${P.sun && P.sun.on !== false ? " · ☀ sun" : ""}${P.env ? " · 🌐 " + esc(P.env.name || "HDRI") : ""}</div>`
+        + `<label title="All layers: the layers above this one stand in front - lit with their own shape, casting shadows, hiding lights behind them">Light <select data-ltp="scope"><option value="all"${all ? " selected" : ""}>all layers (those above stand in front)</option><option value="below"${!all ? " selected" : ""}>only the layers below</option></select></label>`;
+      if (all) {
+        h += `<div style="margin-top:8px"><b>Rim</b> <span style="color:var(--pc-dim)">- the light round the edge of a layer in front, from a light or the sun behind it</span></div>`
+          + sl("data-ltp-o", "rim", "Strength", o.rim, 0, 300, "How bright the rim is (100 = as before, 0 = none)")
+          + sl("data-ltp-o", "rimWidth", "Width", o.rimWidth, 0, 100, "How far in from the edge the rim reaches")
+          + sl("data-ltp-o", "rimFeather", "Feather", o.rimFeather, 0, 100, "How soft the rim's inner side is");
+        h += `<div style="margin-top:8px"><b>In front</b> <span style="color:var(--pc-dim)">- how far each layer above stands off the scene (50 = as before; a light lower than that is behind it)</span></div>`;
+        h += fr.length ? fr.map((L) => `<div style="display:flex;align-items:center;gap:6px;margin:3px 0"><span style="min-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(L.name)}">${esc(L.name)}</span><input type="range" data-ltp-z="${esc(L.id)}" min="0" max="100" step="1" value="${(P.front || {})[L.id] == null ? 50 : P.front[L.id]}" style="flex:1"><b style="min-width:28px;text-align:right">${(P.front || {})[L.id] == null ? 50 : P.front[L.id]}</b><button class="ghost" data-ltp-ai="${esc(L.id)}" title="${(P.frontAi || {})[L.id] ? "Its ✨ AI shape is on - click to go back to the quick shape (from its brightness)" : "✨ Find its real shape with AI depth (the light then wraps round it)"}">${(P.frontAi || {})[L.id] ? "✨✓" : "✨"}</button></div>`).join("")
+          : `<div style="color:var(--pc-dim)">nothing above this layer - move layers above it to stand them in front</div>`;
+      }
+      return h + `<div style="margin-top:8px"><button data-ltp="edit" title="The 💡 light tools (F9): move, aim, add lights">✏ Edit the lights (F9)</button></div><div style="color:var(--pc-dim);margin-top:4px">The Move tool moves all its lights; the layer's mask and opacity limit where it lights.</div></div>`;
+    }
+    const setP = (A, f, label, live) => { if (live) E.liveSet(A, (x) => { x.adj.params = f(Object.assign({}, x.adj.params)); }); else E.setLayer(A, label, (x) => { x.adj.params = f(Object.assign({}, x.adj.params)); }); };
     function propsBind(box, A) {
       const sc = box.querySelector('[data-ltp="scope"]'), ed = box.querySelector('[data-ltp="edit"]');
-      if (sc) sc.onchange = () => { E.setLayer(A, "💡 light " + sc.value, (x) => { x.adj.params = Object.assign({}, x.adj.params, { scope: sc.value === "below" ? "below" : "all" }); }); if (st && st.L === A) st.scope = sc.value; };
+      if (sc) sc.onchange = () => { setP(A, (P) => Object.assign(P, { scope: sc.value === "below" ? "below" : "all" }), "💡 light " + sc.value); if (st && st.L === A) st.scope = sc.value; };
       if (ed) ed.onclick = () => { st = null; const i = S.layers.indexOf(A); if (i >= 0) S.active = i; E.setTool("light_bulb"); };
+      box.querySelectorAll("[data-ltp-o]").forEach((el) => {
+        const k = el.dataset.ltpO, out = el.parentNode.querySelector("b");
+        el.onkeydown = (ev) => ev.stopPropagation();
+        el.oninput = () => { out.textContent = el.value; setP(A, (P) => Object.assign(P, { opts: Object.assign({}, P.opts, { [k]: +el.value }) }), null, true); };
+        el.onchange = () => E.commitLive("💡 rim " + k.replace(/^rim/, "").toLowerCase());
+      });
+      box.querySelectorAll("[data-ltp-z]").forEach((el) => {
+        const id = el.dataset.ltpZ, out = el.parentNode.querySelector("b");
+        el.onkeydown = (ev) => ev.stopPropagation();
+        el.oninput = () => { out.textContent = el.value; setP(A, (P) => Object.assign(P, { front: Object.assign({}, P.front, { [id]: +el.value }) }), null, true); };
+        el.onchange = () => E.commitLive("💡 distance in front");
+      });
+      box.querySelectorAll("[data-ltp-ai]").forEach((el) => { el.onclick = () => frontAi(A, el.dataset.ltpAi); });
+    }
+    /** ✨ a layer in front gets its own AI depth (rendered alone), kept small in the light layer; a second click takes it off */
+    async function frontAi(A, id) {
+      const P = A.adj.params || {};
+      if ((P.frontAi || {})[id]) { setP(A, (Q) => { const f = Object.assign({}, Q.frontAi); delete f[id]; return Object.assign(Q, { frontAi: f }); }, "💡 quick shape in front"); return true; }
+      const L = S.layers.find((x) => String(x.id) === String(id)); if (!L || !E.depth) { say("✨ AI depth is not available here"); return false; }
+      id = L.id; const keep = new Set([id].concat(D.descendants(S.layers, id).map((x) => x.id))); for (let p = L.parent; p; p = (S.layers.find((x) => x.id === p) || {}).parent) keep.add(p);
+      const hid = S.layers.filter((x) => !keep.has(x.id) && x.visible !== false); hid.forEach((x) => { x.visible = false; });
+      let pic; try { pic = E.flatten(); } finally { hid.forEach((x) => { x.visible = true; }); }
+      say(`✨ finding the shape of "${L.name}"…`);
+      let r = null; try { r = await E.depth.ai(pic, `💡 Lights - the shape of "${L.name}", so the light wraps round it`); } catch (e) { say("✨ " + e.message); }
+      if (!r) return false;
+      const { gw, gh } = gridOf(r.w, r.h, 256), D2 = RL.resample(r.D, r.w, r.h, gw, gh), b = new Uint8Array(gw * gh); for (let i = 0; i < b.length; i++) b[i] = Math.round(clamp(D2[i], 0, 1) * 255);
+      setP(A, (Q) => Object.assign(Q, { frontAi: Object.assign({}, Q.frontAi, { [id]: { w: gw, h: gh, b64: packMaskB64(b) } }) }), `✨ the shape of ${L.name}`);
+      say(`✨ "${L.name}" has its own shape now - the light wraps round it`); return true;
+    }
+    /** 3.255.0: a PSD has no light layer: its look baked into pixels - Layers below: the picture under it lit (in its place); All
+     *  layers: the whole picture lit (pcpsd puts it on top of its list) */
+    function bake(L) {
+      if (!isLL(L)) return null;
+      if ((L.adj.params || {}).scope === "below") {
+        const i = S.layers.indexOf(L), anc = new Set(); for (let p = L.parent; p; p = (S.layers.find((x) => x.id === p) || {}).parent) anc.add(p);
+        const hid = S.layers.filter((x, k) => k > i && !anc.has(x.id) && x.visible !== false); hid.forEach((x) => { x.visible = false; });
+        try { return E.flatten(); } finally { hid.forEach((x) => { x.visible = true; }); }
+      }
+      return E.flatten();
     }
     /* leaving the tool ends the session (everything is on the layer already); Image ▸ ✨ Relight opens it */
     const setBase = E.setTool;
     E.setTool = function (t) { const was = S.tool; if (isLT(was) && !isLT(t) && st) { E.commitLive(); st = null; } const r = setBase.apply(this, arguments); if (isLT(t) && S.w) { begin(); E.renderOptions(); } return r; };
-    E.lights = { begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
+    E.lights = { begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
   }
   const PCLights = Object.assign({ install }, pure);
   if (isNode) module.exports = PCLights;

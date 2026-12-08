@@ -344,13 +344,16 @@
       const notes = { adjust: 0, control: 0 };
       const vls = []; let vk = 0;          // 2.425.0: vector lines, in vector-shape order
       const lfs = new Map();               // 2.469.0: smart objects' contents (embedded linked files), by source
+      const isLight = (L) => L.type === "adjust" && L.adj && L.adj.kind === "lights" && E.lights && E.lights.bake;   // 3.255.0: a 💡 light layer = its look baked
+      const topLast = (list) => list.filter((x) => !x._top).concat(list.filter((x) => x._top).map((x) => { delete x._top; return x; }));
       const node = (n) => {
         const L = n.L;
         if (L.control) { notes.control++; return null; }
+        if (isLight(L)) { notes.lights = (notes.lights || 0) + 1; return { name: "💡 " + String(L.name || "Lighting").replace(/^💡\s*/, "").slice(0, 50) + " (baked)", hidden: !L.visible, opacity: 1, blendMode: "normal", clipping: false, canvas: E.lights.bake(L), _top: (L.adj.params || {}).scope !== "below" }; }
         if (L.type === "adjust") { notes.adjust++; return null; }
         const o = { name: String(L.name || "Layer").slice(0, 60), hidden: !L.visible, opacity: L.opacity == null ? 1 : L.opacity, blendMode: blendOut(L.blend, L.type === "group"), clipping: !!L.clip };
         if (L.type === "group") {
-          o.opened = L.open !== false; o.children = n.kids.map(node).filter(Boolean);
+          o.opened = L.open !== false; o.children = topLast(n.kids.map(node).filter(Boolean));
           if (L.artboard) { const a = L.artboard; o.artboard = { rect: { top: a.y, left: a.x, bottom: a.y + a.h, right: a.x + a.w }, presetName: String(L.name || "Artboard").slice(0, 60) }; }   // 2.447.0
           return o;
         }
@@ -390,7 +393,7 @@
         const fx = stylesToEffects(L.styles); if (fx) o.effects = fx;
         return o;
       };
-      const psd = { width: S.w, height: S.h, children: D.toTree(S.layers).map(node).filter(Boolean), canvas: E.flatten() };
+      const psd = { width: S.w, height: S.h, children: topLast(D.toTree(S.layers).map(node).filter(Boolean)), canvas: E.flatten() };
       // 2.425.0: the vector lines' outline pens (Photoshop has no arrowheads) - in the XMP, read back by bitGen
       if (vls.some(Boolean)) psd.imageResources = { xmpMetadata: `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:bitgen="https://bitgen.studio/ns/1.0/" bitgen:vlines="${encodeURIComponent(JSON.stringify(vls))}"/></rdf:RDF></x:xmpmeta>` };
       // 2.469.0: the smart objects' contents as embedded linked files (PNG)
@@ -413,11 +416,16 @@
      *  shapes, smart objects, fills) as their pixels, groups, masks, opacity, blend modes, the 16-bit composite. Layer
      *  styles and vector masks / shapes need the 8-bit writer (the dialog's choice) - said. */
     function toBuffer16() {
-      const W = S.w, H = S.h, notes = { adjust: 0, control: 0, styles: 0, vector: 0, bits16: 0 }, out = [];
+      const W = S.w, H = S.h, notes = { adjust: 0, control: 0, styles: 0, vector: 0, bits16: 0 }, out = [], tops = [];
       const ctx2 = (c) => c.getContext("2d", { willReadFrequently: true });
       const node = (n) => {
         const L = n.L;
         if (L.control) { notes.control++; return; }
+        if (L.type === "adjust" && L.adj && L.adj.kind === "lights" && E.lights && E.lights.bake) {   // 3.255.0: a 💡 light layer = its look baked (All layers: on top)
+          notes.lights = (notes.lights || 0) + 1; const d8 = ctx2(E.lights.bake(L)).getImageData(0, 0, W, H).data, rgba16 = new Uint16Array(d8.length); for (let i = 0; i < d8.length; i++) rgba16[i] = d8[i] * 257;
+          const item = { name: "💡 " + String(L.name || "Lighting").replace(/^💡\s*/, "").slice(0, 50) + " (baked)", hidden: L.visible === false, opacity: 1, blend: "normal", clipping: false, rgba16, mask: null };
+          if ((L.adj.params || {}).scope !== "below" && !L.parent) tops.push(item); else out.push(item); return;
+        }
         if (L.type === "adjust") { notes.adjust++; return; }
         const base = { name: String(L.name || "Layer").slice(0, 60), hidden: L.visible === false, opacity: L.opacity == null ? 1 : L.opacity, blend: L.blend || "normal", clipping: !!L.clip };
         if (L.type === "group" || (L.frame && n.kids.length)) {
@@ -436,7 +444,7 @@
         if (L.vmask || (L.type === "shape" && L.shape && L.shape.kind === "path")) notes.vector++;
         out.push(Object.assign(base, { rgba16, mask }));
       };
-      D.toTree(S.layers).forEach(node);
+      D.toTree(S.layers).forEach(node); out.push(...tops);
       const c = E.b16.composite();
       return { buf: writePsd16({ w: W, h: H, layers: out, composite: c.rgba16 }), notes: Object.assign(notes, { exact: c.exact, why: c.why }) };
     }
@@ -454,7 +462,7 @@
           const a = doc.createElement("a"); a.href = win.URL.createObjectURL(new win.Blob([buf], { type: "image/vnd.adobe.photoshop" })); a.download = j.name;
           doc.body.appendChild(a); a.click(); setTimeout(() => { win.URL.revokeObjectURL(a.href); a.remove(); }, 4000);
         }
-        const said = [notes.adjust && `${notes.adjust} adjustment layer(s) left out (their look is in the composite)`, notes.control && `${notes.control} control layer(s) left out`, notes.smartKept && `${notes.smartKept} smart object content(s) embedded`, notes.smartPixels && `${notes.smartPixels} smart object(s) as pixels`].filter(Boolean);
+        const said = [notes.adjust && `${notes.adjust} adjustment layer(s) left out (their look is in the composite)`, notes.lights && `${notes.lights} 💡 light layer(s) baked into pixels`, notes.control && `${notes.control} control layer(s) left out`, notes.smartKept && `${notes.smartKept} smart object content(s) embedded`, notes.smartPixels && `${notes.smartPixels} smart object(s) as pixels`].filter(Boolean);
         if (use16) said.unshift(`16 bits per channel (${notes.bits16} layer(s))`, notes.styles && `${notes.styles} layer style(s) left out - save in 8 bits to keep them`, notes.vector && `${notes.vector} vector mask(s) / shape(s) as pixels`, notes.exact === false && `the composite from the 8-bit picture (“${notes.why}”)`);
         for (let k = said.length - 1; k >= 0; k--) if (!said[k]) said.splice(k, 1);
         say(`saved ${j.name} (${Math.round(j.size / 1024)} KB) in the project's psd folder${download ? " and downloaded" : ""}` + (said.length ? " · " + said.join(" · ") : ""));

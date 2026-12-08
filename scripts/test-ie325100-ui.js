@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* bitGen Studio 3.251.0 in a REAL browser: 💡 the lights tool (pclights.js) - the F9 group, the sun by its marker, a downlight placed and
  * aimed, the top bar, right-click Glow / Fixture / Invisible, Apply = a "💡 Lighting" layer that keeps its lights, Image ▸ ✨ Relight opens it.
+ * 3.255.0: Rim Strength / Width / Feather, a distance + ✨ shape per layer in front, the PSD bake.
  * 3.254.0: lights LIVE on a light layer (all layers / layers below, a house in front lit + hiding a light behind it, the Move tool).
  * 3.253.0: + the 🌐 HDRI (a built-in, a .hdr file, Gloss on the selection, kept on Apply). Screenshots /tmp/ie3251.png, /tmp/ie3253.png */
 "use strict";
@@ -133,6 +134,36 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const pr = await ev(() => { const box = document.getElementById("ppLights"); return box ? { scope: !!box.querySelector('[data-ltp="scope"]'), edit: !!box.querySelector('[data-ltp="edit"]'), text: box.textContent.slice(0, 60) } : null; });
     check("⚙ Properties for the light layer: how many lights, Light all / below, ✏ Edit the lights", !!pr && pr.scope && pr.edit && /light/.test(pr.text), pr);
     await p.screenshot({ path: "/tmp/ie3254.png" });
+    // 3.255.0 (Tim: "can we have sliders in the lights properties for the rim strength or width and feather, fix the limits if possible")
+    await ev(() => { const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.adj && x.adj.kind === "lights"); E.setActive(E.S.layers.indexOf(L)); E.setTool("light_bulb"); const s = E.lights.state(); s.lights.splice(0); E.tools.light_bulb.down({}, 400, 270); E.tools.light_bulb.up(); const q = E.lights.state().lights[0]; q.height = 25; q.lumens = 3000; q.reach = 120; const el = document.querySelector('#kxOpts [data-lt="height"]'); el.value = 25; el.dispatchEvent(new Event("change")); E.lights.done(); E.setTool("move"); E.ui.showTab && E.ui.showTab("pcProps"); E.refresh(); });
+    await p.waitForTimeout(500);
+    const sl0 = await ev(() => { const b = document.getElementById("ppLights"); return b ? { rim: !!b.querySelector('[data-ltp-o="rim"]'), w: !!b.querySelector('[data-ltp-o="rimWidth"]'), f: !!b.querySelector('[data-ltp-o="rimFeather"]'), fronts: [...b.querySelectorAll("[data-ltp-z]")].length, ai: [...b.querySelectorAll("[data-ltp-ai]")].length } : null; });
+    const rimRead = (lum) => ev((lum) => { const E = window.imageEditorInstance.E, lu = eval(lum), f = E.flatten(); return lu(f, 302, 270); }, lum);
+    const setRange = (sel, v) => ev(([sel, v]) => { const el = document.querySelector(sel); el.value = v; el.dispatchEvent(new Event("input")); el.dispatchEvent(new Event("change")); }, [sel, v]);
+    const rimA = await rimRead(lum); await setRange('#ppLights [data-ltp-o="rim"]', 0); await p.waitForTimeout(300); const rimB = await rimRead(lum);
+    await setRange('#ppLights [data-ltp-o="rim"]', 250); await p.waitForTimeout(300); const rimC = await rimRead(lum);
+    await setRange('#ppLights [data-ltp-o="rimWidth"]', 90); await setRange('#ppLights [data-ltp-o="rimFeather"]', 60); await p.waitForTimeout(300);
+    const opts = await ev(() => { const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.adj && x.adj.kind === "lights"); return L.adj.params.opts; });
+    check("⚙ Properties ▸ Rim: Strength / Width / Feather sliders (+ a Distance and ✨ per layer in front); Strength 0 = no rim, 250 = brighter; kept on the layer",
+      !!sl0 && sl0.rim && sl0.w && sl0.f && sl0.fronts === 1 && sl0.ai === 1 && rimB < rimA - 20 && rimC >= rimA && opts.rim === 250 && opts.rimWidth === 90 && opts.rimFeather === 60, { sl0, rimA, rimB, rimC, opts });
+    await ev(() => window.imageEditorInstance.E.undo()); await p.waitForTimeout(200);
+    const undone = await ev(() => window.imageEditorInstance.E.S.layers.find((x) => x.adj && x.adj.kind === "lights").adj.params.opts.rimFeather);
+    check("…each slider let go = one undo step (Ctrl+Z: the Feather back)", undone == null || undone === 0, undone);
+    // the house's distance: pushed back to 10, the bulb (Z 25) is now IN FRONT of it - its face lit, its glow seen
+    const zA = await ev((lum) => { const E = window.imageEditorInstance.E, lu = eval(lum), f = E.flatten(); return { face: lu(f, 400, 300), glow: lu(f, 400, 270) }; }, lum);
+    await setRange("#ppLights [data-ltp-z]", 10); await p.waitForTimeout(300);
+    const zB = await ev((lum) => { const E = window.imageEditorInstance.E, lu = eval(lum), f = E.flatten(), L = E.S.layers.find((x) => x.adj && x.adj.kind === "lights"), H = E.S.layers.find((x) => x.name === "house"); return { face: lu(f, 400, 300), glow: lu(f, 400, 270), z: (L.adj.params.front || {})[H.id] }; }, lum);
+    check("In front ▸ the house's distance 50 -> 10: the bulb at Z 25 is now in front of it - its face lit and the glow seen", zB.z === 10 && zB.face > zA.face + 40 && zB.glow > zA.glow + 40, { zA, zB });
+    // ✨ its own shape (the AI faked here - no model in the test)
+    await ev(() => { const E = window.imageEditorInstance.E; E.__depth = E.depth; E.depth = Object.assign({}, E.depth || {}, { ai: async (c) => { const w = 64, h = 40, D = new Float32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) D[y * w + x] = 1 - Math.abs(x / (w - 1) - 0.5) * 2; return { D, w, h }; } }); });
+    await ev(() => document.querySelector("#ppLights [data-ltp-ai]").click()); await p.waitForTimeout(800);
+    const ai1 = await ev(() => { const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.adj && x.adj.kind === "lights"), H = E.S.layers.find((x) => x.name === "house"), b = document.querySelector("#ppLights [data-ltp-ai]"); E.depth = E.__depth; return { kept: !!(L.adj.params.frontAi || {})[H.id], btn: b && b.textContent }; });
+    check("In front ▸ ✨ the house's own AI shape is found (rendered alone) and kept on the light layer; the button shows ✨✓", ai1.kept && ai1.btn === "✨✓", ai1);
+    await ev(() => { const c = document.getElementById("communitydock") || document.querySelector("[id*=ommunity]"); if (c && c.style) c.style.display = "none"; }); await p.screenshot({ path: "/tmp/ie3255.png" });
+    // a PSD: the light layer baked into pixels, on top (All layers)
+    const psd = await ev(async () => { const E = window.imageEditorInstance.E, r = await E.psdToBuffer(), A = await E.agPsd(), P = A.readPsd(new Uint8Array(r.buf), { skipCompositeImageData: true, skipThumbnail: true }); return { names: P.children.map((c) => c.name), lights: r.notes.lights }; });
+    check("a PSD has no light layer: it goes as \"💡 Lighting (baked)\" pixels - on top for All layers; the save says so", psd.lights === 1 && psd.names[psd.names.length - 1] === "💡 Lighting (baked)" && psd.names.includes("house"), psd);
+
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed - " + e.stack); }
   finally { await b.close(); }

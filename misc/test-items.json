@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.255.0": [
+      {
+        "id": "lights-rim-sliders",
+        "text": "Image editor: pick the 💡 Lighting layer, ⚙ Properties ▸ Rim - drag Strength (0 = none), Width and Feather with a light or the sun behind a cut-out layer above it",
+        "where": "🖼 Image editor ▸ ⚙ Properties"
+      },
+      {
+        "id": "lights-front-distance",
+        "text": "Image editor: two cut-out layers above the light layer - Properties ▸ In front: set one to 20 and one to 80, put a bulb at Z ~35 between them; try ✨ on a layer (its own AI shape, the light wraps round it); File ▸ Save as PSD - the light is a '(baked)' layer",
+        "where": "🖼 Image editor ▸ ⚙ Properties ▸ In front"
+      }
+    ],
     "3.254.0": [
       {
         "id": "lights-live-layer",

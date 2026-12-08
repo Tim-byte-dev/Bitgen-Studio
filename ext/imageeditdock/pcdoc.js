@@ -609,9 +609,14 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
   function renderList(env, nodes, acc, W, H) {
     for (let i = 0; i < nodes.length;) {
       if (allLight(env, nodes[i].L)) {
-        const rest = nodes.slice(i + 1), below = copyOf(env, acc, W, H), front = env.newCanvas(W, H);
-        if (rest.length) { renderList(env, rest, front, W, H); renderList(env, rest, acc, W, H); }
-        applyAdjust(env, nodes[i].L, acc, W, H, below, rest.length ? front : null);
+        const rest = nodes.slice(i + 1), below = copyOf(env, acc, W, H), fronts = [];
+        for (let k = 0; k < rest.length;) {   // 3.255.0: each layer in front alone (a base + its clipped layers) - each its own distance
+          let j = k + 1; while (j < rest.length && rest[j].L.clip) j++;
+          if (isShown(env, rest[k].L)) { const c = env.newCanvas(W, H); renderList(env, rest.slice(k, j), c, W, H); fronts.push({ id: rest[k].L.id, canvas: c }); }
+          k = j;
+        }
+        if (rest.length) renderList(env, rest, acc, W, H);
+        applyAdjust(env, nodes[i].L, acc, W, H, below, fronts.length ? fronts : null);
         return;
       }
       const base = nodes[i], clips = [];
