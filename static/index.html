@@ -15616,7 +15616,9 @@ async function startGraphJob() {
   });
   paintDockButtons();
   layoutApplying = false;
-  if (window.mountImageEditor) window.mountImageEditor();                     // 2.108.0
+  // 3.259.0 (Tim: "system stats and prompt dropdowns for image and video fail usually after each reset"): the image editor starting
+  // used to throw here and end this whole start-up - the layout, the stats, the style lists below never ran. Never again.
+  try { if (window.mountImageEditor) window.mountImageEditor(); } catch (e) { logErr("image editor", "did not start: " + ((e && e.message) || e), ((e && e.stack) || "").split("\n")[1] || ""); window.H3StartErrors = (window.H3StartErrors || []).concat(["image editor: " + ((e && e.message) || e)]); }   // 2.108.0
   fetch("/api/temploras").then((r) => r.json()).then(paintTempLoras).catch(() => {});   // 2.111.0
   cnBasicLoad();                                                  // 2.316.0
   ffLoad();                                                       // 2.322.0

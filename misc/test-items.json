@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.259.0": [
+      {
+        "id": "sick-start",
+        "text": "Start bitGen: the System stats fill, the image / video style dropdowns are filled and the image editor shows its strips. If a note says 'bitGen started with errors', send the 🖥 Console's [error] lines - your settings\\kept copy was not overwritten by that start",
+        "where": "start-up / 🖥 Console"
+      }
+    ],
     "3.258.0": [
       {
         "id": "ie-start-parts",

@@ -14256,6 +14256,11 @@ Design how your invoices and quotes look in the image editor and Accounts fills 
 - (3.258.0) **The image editor starts each of its parts on its own**: one part that fails to start no longer stops the rest (it
   used to leave the editor without its top strips, tool options and Layers). The status line says which part did not start, and the
   **🖥 Console** has the error (`[error] image editor: <part> did not start: …`) - send that line to get it fixed.
+- (3.259.0) **A start with errors is not kept**: the image editor failing to start no longer stops the rest of the start-up (the
+  System stats, the image / video style dropdowns and the docker layout came up empty with it). A start with errors - one before the
+  page stands, a part of the image editor that did not start, or the dockers not coming up - does not overwrite your kept settings
+  in settings\kept, so a setting that breaks a start is never saved as your "last settings"; a note says so and the 🖥 Console has
+  the errors. **💾 Keep now** (Settings ▸ Dockers) still keeps on purpose.
 
 ## 🏦 Bank extras: split a line, transfers on both statements, the rules (2.892.0)
 

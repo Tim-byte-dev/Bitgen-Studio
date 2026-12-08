@@ -54,10 +54,24 @@
   try { ls.setItem(MARK, String(Date.now())); } catch (e) { /* full */ }
   try { var n2 = root.sessionStorage.getItem("h3.keptNote"); if (n2) { note = n2; root.sessionStorage.removeItem("h3.keptNote"); } } catch (e) { /* fine */ }
 
+  /* ---- 3.259.0: only a page that STARTED WELL is kept (Tim: "since we started saving and loading the layout in folder instead it
+     hasn't been working at all" - a start broken by a stored setting kept saving itself as "your last settings", and a cleared
+     cache brought the same setting straight back). An uncaught error before the page stands, a part of the image editor that did
+     not start, or the dockers never coming up = a sick start: nothing is written over the kept copy (💾 Keep now still can). */
+  var startErrs = [], sick = false;
+  root.addEventListener("error", function (e) { if (!ready && startErrs.length < 12) startErrs.push(String((e && e.error && e.error.message) || (e && e.message) || "error").slice(0, 160)); });
+  function startProblems(dsOk) {
+    var out = startErrs.slice();
+    try { (root.H3StartErrors || []).forEach(function (x) { out.push(String(x)); }); } catch (e) { /* fine */ }
+    try { var ie = root.imageEditorInstance && root.imageEditorInstance.E; if (ie && ie.startFails && ie.startFails.length) out.push("image editor: " + ie.startFails.map(function (f) { return f.name; }).join(", ") + " did not start"); } catch (e) { /* fine */ }
+    if (!dsOk) out.push("the dockers did not come up");
+    return out;
+  }
   /* ---- keeping: every 30 s when something changed, and when the page closes */
   var last = "", status = st0, busy = false;
   function keepNow(force) {
     if (status.frozen && !force) return Promise.resolve(status);
+    if (sick && !force) return Promise.resolve(status);      // 3.259.0: a sick start never overwrites the kept copy
     var s = all(), g = sig(s); if (!force && g === last) return Promise.resolve(status);
     if (busy) return Promise.resolve(status); busy = true;
     return req("POST", "/api/settings-kept/save", { storage: s }).then(function (r) { busy = false; if (r && r.frozen) status.frozen = true; else if (r && r.saved) { last = g; status.saved = r.saved; status.keys = r.keys; status.frozen = false; } paint(); return r; });
@@ -65,7 +79,7 @@
   var ready = false;
   root.setInterval(function () { if (ready) keepNow(false); }, 30000);
   root.addEventListener("pagehide", function () {
-    if (!ready || status.frozen) return; var s = all(); if (sig(s) === last) return;
+    if (!ready || status.frozen || sick) return; var s = all(); if (sig(s) === last) return;
     try { if (root.navigator.sendBeacon) root.navigator.sendBeacon("/api/settings-kept/save", new Blob([JSON.stringify({ storage: s })], { type: "text/plain" })); } catch (e) { /* closing */ }
   });
   function loadLast() { return req("POST", "/api/settings-kept/arm", {}).then(function (r) { if (r && !r.error) loc.reload(); return r; }); }
@@ -86,7 +100,7 @@
       root.document.getElementById("kpNow").onclick = function () { keepNow(true).then(function (r) { if (r && r.saved) say("💾 kept in settings\\kept (" + r.keys + " settings)"); }); };
       root.document.getElementById("kpFresh").onclick = function () { keepFresh().then(function () { say("✓ the fresh layout is kept from now on"); }); };
     }
-    root.document.getElementById("kpTxt").textContent = "💾 settings\\kept: " + (status.saved ? "kept " + when(status.saved) + " (" + (status.keys || 0) + " settings + the layout files)" : "nothing kept yet") + (status.frozen ? " - waiting: the dockers were reset" : "");
+    root.document.getElementById("kpTxt").textContent = "💾 settings\\kept: " + (status.saved ? "kept " + when(status.saved) + " (" + (status.keys || 0) + " settings + the layout files)" : "nothing kept yet") + (status.frozen ? " - waiting: the dockers were reset" : "") + (sick ? " · ⚠ this start had errors - not kept until 💾 Keep now" : "");
     root.document.getElementById("kpFresh").style.display = status.frozen ? "" : "none";
     root.document.getElementById("kpLoad").disabled = !status.saved;
   }
@@ -105,7 +119,13 @@
     tries++; var ok = false; try { ok = typeof dsReady !== "undefined" && !!dsReady; } catch (e) { ok = false; }   // eslint-disable-line no-undef
     if (!ok && tries < 180) { root.setTimeout(poll, 1000); return; }
     root.setTimeout(function () {
-      ready = true; last = status.frozen ? "" : sig(all()); if (!status.saved && !status.frozen) keepNow(true); else if (!status.frozen && !have) keepNow(true);
+      var probs = startProblems(ok); sick = probs.length > 0; root.H3Kept.sick = sick; root.H3Kept.problems = probs;
+      ready = true; last = status.frozen ? "" : sig(all());
+      if (sick) {
+        say("⚠ bitGen started with errors (" + probs.slice(0, 3).join("; ") + ") - your kept settings" + (status.saved ? " (" + when(status.saved) + ")" : "") + " were NOT overwritten by this start. The 🖥 Console has the details."
+          + (note ? " This start loaded them back from settings\\kept - if it keeps happening: Settings ▸ Dockers ▸ 🧯 Reset, then Cancel to keep the fresh layout." : ""));
+        note = "";
+      } else if (!status.saved && !status.frozen) keepNow(true); else if (!status.frozen && !have) keepNow(true);
       if (note) say(note);
       if (status.frozen && status.saved) {
         var q = "The dockers and the cache were reset. Load your last settings, theme and layout back (kept " + when(status.saved) + " in settings\\kept)?\n\nOK = load them back. Cancel = keep the fresh layout (Settings ▸ Dockers ▸ ↺ Load my last settings still can, until you press ✓ Keep the fresh layout).";
@@ -116,5 +136,5 @@
       paint();
     }, 3000);
   })();
-  root.H3Kept = { sig: sig, keepNow: keepNow, loadLast: loadLast, keepFresh: keepFresh, status: function () { return status; }, restored: note, paint: paint };
+  root.H3Kept = { sig: sig, keepNow: keepNow, loadLast: loadLast, keepFresh: keepFresh, status: function () { return status; }, restored: note, paint: paint, sick: false, problems: [] };
 })(typeof window !== "undefined" ? window : globalThis);
