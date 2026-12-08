@@ -37,9 +37,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("closed at the start; ✨ Quick on the status bar", !(await shown()) && !!(await ev(() => document.getElementById("tQp"))));
     // the image editor is the docker clicked into last
     await ev(() => document.getElementById("imageeditdock").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
-    await p.keyboard.press("Control+Space"); await p.waitForTimeout(700);
+    await p.keyboard.press("Control+Shift+Space"); await p.waitForTimeout(700);
     const o1 = await ev(() => ({ open: H3QuickPrompt.isOpen(), focus: document.activeElement && document.activeElement.id, ctx: H3QuickPrompt.state().ctx, ctxText: document.getElementById("qpCtx").selectedOptions[0].textContent, types: [...document.getElementById("qpType").options].map((o) => o.value), x: !!document.querySelector("#sf-quickprompt .sfx"), log: document.getElementById("qpLog").textContent }));
-    check("Ctrl+Space: it opens for the image editor (Auto - 🖼 Image editor), the box focused, Image / LLM, the image editor's own history; a ✕ on its title bar",
+    check("Ctrl+Shift+Space: it opens for the image editor (Auto - 🖼 Image editor), the box focused, Image / LLM, the image editor's own history; a ✕ on its title bar",
       o1.open && o1.focus === "qpText" && o1.ctx === "imageedit" && /Auto - 🖼 Image editor/.test(o1.ctxText) && o1.types.join() === "image,llm" && o1.x && /earlier answer/.test(o1.log), o1);
     const st = await ev(() => { const src = document.getElementById("styleSel"), dst = document.getElementById("qpStyle2"); return { src: [...src.options].map((o) => o.value), dst: [...dst.options].map((o) => o.value), v: dst.value === src.value }; });
     check("the right ▾ = the prompt docker's image styles (the same list, the same pick)", st.dst.join("|") === st.src.join("|") && st.v, st);
@@ -87,9 +87,20 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => document.getElementById("imageeditdock").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))); await p.waitForTimeout(300);
     check("the docker picked by hand (🎶 Audio): Music / LLM, and clicking elsewhere does not move it", (await ev(() => H3QuickPrompt.state().ctx)) === "audio" && (await ev(() => [...document.getElementById("qpType").options].map((o) => o.value).join())) === "music,llm");
     await p.screenshot({ path: "/tmp/quickprompt3265.png" });
-    await p.keyboard.press("Control+Space"); await p.waitForTimeout(400);
-    check("Ctrl+Space again closes it", !(await shown()));
-    await p.keyboard.press("Control+Space"); await p.waitForTimeout(400);
+    // 3.265.1: plain Ctrl+Space does nothing now; in the image editor's 🎨 focus (Artist) mode it opens ON TOP of the editor
+    await p.keyboard.press("Control+Shift+Space"); await p.waitForTimeout(400);
+    await p.keyboard.press("Control+Space"); await p.waitForTimeout(300);
+    const plain = await shown();
+    await ev(() => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock"); if (d.classList.contains("collapsed")) toggleCollapse("imageeditdock"); });
+    await p.waitForFunction(() => window.imageEditorInstance && imageEditorInstance.E && imageEditorInstance.E.focus, null, { timeout: 30000 });
+    await ev(() => imageEditorInstance.E.focus.set(true)); await p.waitForTimeout(700);
+    await p.keyboard.press("Control+Shift+Space"); await p.waitForTimeout(700);
+    const fo = await ev(() => { const w = document.getElementById("sf-quickprompt"), r = w.getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + 40); return { focus: document.body.classList.contains("ie-focus"), open: H3QuickPrompt.isOpen(), top: !!(at && w.contains(at)), at: at ? String(at.id || at.className).slice(0, 30) : null }; });
+    check("plain Ctrl+Space does nothing; in the image editor's focus mode Ctrl+Shift+Space opens it ON TOP of the editor", !plain && fo.focus && fo.open && fo.top, { plain, fo });
+    await p.keyboard.press("Control+Shift+Space"); await p.waitForTimeout(300);
+    await ev(() => imageEditorInstance.E.focus.set(false)); await p.waitForTimeout(300);
+    check("Ctrl+Shift+Space again closes it", !(await shown()));
+    await p.keyboard.press("Control+Shift+Space"); await p.waitForTimeout(400);
     const before = await shown();
     await ev(() => document.querySelector("#sf-quickprompt .sfx").click()); await p.waitForTimeout(400);
     check("✕ on its title bar closes it", before && !(await shown()));

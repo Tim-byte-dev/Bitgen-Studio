@@ -76,9 +76,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   check("gmOf: the prompt docker's Generate mode - 3D and Image = image, Music = audio, LLM = chat", QP.gmOf("3d") === "image" && QP.gmOf("music") === "audio" && QP.gmOf("video") === "video" && QP.gmOf("llm") === "chat");
   // ---- wiring ----
   const IX = read("static", "index.html"), QS = read("static", "quickchat.js"), MS = read("static", "multisel.js"), PS = read("ext", "pushpulldock", "ppscene.js"), DS = read("lib", "dockerStatus.js"), RI = read("routes", "index.js"), SV = read("misc", "server.js");
-  check("wiring: quickchat.js after community.js; generateOne tells the page (h3:generated); Ctrl+Space; SecFloat window (its ✕); floats.quickprompt; dropAt(sec, list); open(pick); routes/quickChat.js from routes/index.js, not server.js",
+  check("wiring: quickchat.js after community.js; generateOne tells the page (h3:generated); Ctrl+Shift+Space; SecFloat window (its ✕); floats.quickprompt; dropAt(sec, list); open(pick); routes/quickChat.js from routes/index.js, not server.js",
     IX.indexOf('/static/quickchat.js') > IX.indexOf('/static/community.js') && /new CustomEvent\("h3:generated", \{ detail: \{ mode: gm, text, job: id, status: st \} \}\)/.test(IX)
-    && /e\.ctrlKey && !e\.altKey && !e\.metaKey && !e\.shiftKey && \(e\.code === "Space"/.test(QS) && /SecFloat\.add\(\{ id: SFID, title: "✨ Quick prompt"/.test(QS) && /"community", "quickprompt"\]/.test(DS)
+    && /e\.ctrlKey && e\.shiftKey && !e\.altKey && !e\.metaKey && \(e\.code === "Space"/.test(QS) && /SecFloat\.add\(\{ id: SFID, title: "✨ Quick prompt"/.test(QS) && /"community", "quickprompt"\]/.test(DS)
     && /async function dropAt\(sec, list\)/.test(MS) && /function open\(pick\)/.test(PS) && /require\("\.\/quickChat"\)\.mount\(app\)/.test(RI) && !/quickChat/.test(SV));
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

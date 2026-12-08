@@ -5,11 +5,12 @@
  * docker will be used with image editor, timeline, audio, sketcher as a quick prompt chat so user can see responses of the llm live. when
  * in each docker it will perform tasks suited to that docker ... user will have the option to switch. llm will use the model selected in
  * the current prompt docker and same procedure, enter will chat, shift enter for new line, generate button to generate type and style"
- * + "lets make ctrl+spacebar the shortcut to open the docker and put an x in the titlebar to close". Asked: its OWN conversation per
+ * + "lets make ctrl+spacebar the shortcut to open the docker and put an x in the titlebar to close" (3.265.1: Ctrl+SHIFT+Space - "so
+ * we can call it in fullscreen mode"). Asked: its OWN conversation per
  * docker; results land in the docker (image editor = a new layer, timeline = a clip at the playhead, Sketcher = a 3D scene or a canvas);
  * it floats like Community.
  *
- *   Ctrl+Space     opens it for the docker the pointer was last in (again = closes); ✕ on its title bar closes it. A docker of its own
+ *   Ctrl+Shift+Space opens it for the docker the pointer was last in (again = closes); ✕ on its title bar closes it. A docker of its own
  *                  (static/secfloat.js SecFloat.add): floats, docks, tabs into a docker, remembered (docker_status.json floats.quickprompt)
  *   the docker     🖼 Image editor | 🎞 Timeline | 🎶 Audio | 📏 Sketcher | 💬 General - followed as you click into a docker (Auto), or
  *                  picked by hand; each has its OWN conversation (<project>/chat/quick/<docker>.json - lib/quickChat.js)
@@ -78,7 +79,10 @@
       + ".qpm{max-width:92%;border-radius:9px;padding:5px 8px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel-2,#26221b)}.qpm.user{align-self:flex-end;background:rgba(245,166,35,.16)}"
       + ".qpm .qpacts{display:flex;gap:4px;margin-top:4px}.qpm .qpacts button{padding:0 6px;font-size:11px}.qpm.thinking{opacity:.7;font-style:italic}"
       + ".qpin textarea{flex:1;min-height:38px;max-height:140px;resize:vertical;font:inherit}.qpin #qpGo{align-self:stretch;white-space:nowrap}"
-      + ".qpmsg{font-size:11px;color:var(--dim,#9a917f);min-height:14px}.qpempty{color:var(--dim,#9a917f);font-size:12px;padding:6px}" }));
+      + ".qpmsg{font-size:11px;color:var(--dim,#9a917f);min-height:14px}.qpempty{color:var(--dim,#9a917f);font-size:12px;padding:6px}"
+      // 3.265.1: over the image editor's 🎨 focus / Artist mode (its canvas is at 2147483000, its pop-ups at …600) - as Ctrl+P lifts the
+      // prompt docker (static/promptfront.js ARTIST_Z); it opened BEHIND the editor there before
+      + "body.ie-focus #sf-quickprompt,body.ie-focus #qpPanel.qpfixed{z-index:2147483300!important}" }));
   }
   function panel() {
     let p = $("qpPanel"); if (p) return p;
@@ -96,7 +100,7 @@
       if (w && w.body) { w.body.style.padding = "0"; w.body.style.overflow = "hidden"; }
     } else {   // no docker system (a test page): a fixed panel with its own ✕
       p.classList.add("qpfixed"); p.hidden = true;
-      p.prepend(el("div", { class: "qphead" }, [el("b", { text: "✨ Quick prompt", style: "flex:1" }), el("button", { type: "button", class: "ghost", title: "Close (Ctrl+Space)", "aria-label": "Close", text: "✕", onclick: () => toggle(false) })]));
+      p.prepend(el("div", { class: "qphead" }, [el("b", { text: "✨ Quick prompt", style: "flex:1" }), el("button", { type: "button", class: "ghost", title: "Close (Ctrl+Shift+Space)", "aria-label": "Close", text: "✕", onclick: () => toggle(false) })]));
       doc.body.appendChild(p);
     }
     wire(); S.built = true; return p;
@@ -246,8 +250,8 @@
     if (isOpen()) { if (S.auto) setCtx(S.last); focusBox(); }
     return isOpen();
   }
-  function key(e) {   // Ctrl+Space anywhere (typing too - it types nothing)
-    if (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.code === "Space" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); toggle(); }
+  function key(e) {   // Ctrl+Shift+Space anywhere (typing too - it types nothing); 3.265.1: was Ctrl+Space (Tim: "so we can call it in fullscreen mode")
+    if (e.ctrlKey && e.shiftKey && !e.altKey && !e.metaKey && (e.code === "Space" || e.key === " ")) { e.preventDefault(); e.stopPropagation(); toggle(); }
   }
   function boot() {
     style();
@@ -256,7 +260,7 @@
     doc.addEventListener("h3:generated", (e) => { routed(e.detail).catch((x) => say("✗ " + (x.message || x), true)); });
     const sb = $("statusbar");
     if (sb && !$("tQp")) {
-      const b = el("button", { id: "tQp", type: "button", title: "✨ Quick prompt (Ctrl+Space) - chat and generate for the docker you are in", text: "✨ Quick" });
+      const b = el("button", { id: "tQp", type: "button", title: "✨ Quick prompt (Ctrl+Shift+Space) - chat and generate for the docker you are in", text: "✨ Quick" });
       const after = $("tCm"); if (after && after.parentNode === sb) after.after(b); else sb.appendChild(b);
     }
     const go = () => { panel(); if (!docked() && $("tQp")) $("tQp").onclick = () => toggle(); };
