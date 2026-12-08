@@ -20,6 +20,10 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1500, height: 1000 } });
   const errs = []; p.on("pageerror", (e) => errs.push(String(e.stack || e.message).slice(0, 300)));
   const ev = (fn, a) => p.evaluate(fn, a);
+  // 3.266.1: the daily CSV's calls recorded (the server side is tested in test-keno326600.js against a temp folder)
+  const plays = [], hellos = [];
+  await p.route("**/api/keno/hello", (r) => { hellos.push(1); r.fulfill({ json: { dir: "E:/Bitgen-Studio/keno", file: "E:/Bitgen-Studio/keno/keno-today.csv", started: Date.now() } }); });
+  await p.route("**/api/keno/play", (r) => { plays.push(JSON.parse(r.request().postData())); r.fulfill({ json: { file: "x" } }); });
   try {
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.H3Keno && document.getElementById("kenodock"), null, { timeout: 60000 });
@@ -31,7 +35,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => document.getElementById("tX_kenodock").click()); await p.waitForTimeout(400);
     await ev(() => { const d = document.getElementById("kenodock"); if (d.classList.contains("collapsed")) toggleCollapse("kenodock"); d.style.height = "720px"; d.scrollIntoView(); });
     const b0 = await ev(() => ({ shown: !document.getElementById("kenodock").classList.contains("dockgone"), cells: document.querySelectorAll("#knBoard .kn").length, cred: document.getElementById("knCred").textContent, next: document.getElementById("knNext").textContent }));
-    check("shown: 80 numbers, 💰 1,000 free credits, ⏰ the next draw on a 10-minute mark with its countdown", b0.shown && b0.cells === 80 && /💰 1,?000/.test(b0.cred) && /next draw \d\d:\d0:00 in \d+:\d\d/.test(b0.next), b0);
+    check("shown: 80 numbers, 💰 1,000 free credits, ⏰ the next draw (2:00 - 2:30 apart) with its countdown", b0.shown && b0.cells === 80 && /💰 1,?000/.test(b0.cred) && /next draw \d\d:\d\d:\d\d in [0-2]:\d\d/.test(b0.next), b0);
     // pick 6, an 11th refused
     const picks = [61, 28, 13, 50, 3, 9];
     for (const n of picks) await p.click(`#knBoard .kn[data-n="${n}"]`);
@@ -54,16 +58,29 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev((s) => { document.getElementById("knCheckSeed").value = s; document.getElementById("knCheckGo").click(); }, seed);
     const ck = await ev(() => [...document.querySelectorAll("#knCheckOut span")].map((s) => +s.textContent));
     check("🔍 Check the seed: the same 20 numbers", ck.join() === want.join(), ck);
+    await p.waitForTimeout(1300);
+    const csv = await ev(() => document.getElementById("knCsv").textContent);
+    check("📄 the docker shown = the server logs the draws (hello); the quick draw posted to the daily CSV (kind, seed, picks, bet, credits); today's file named under the board",
+      hellos.length >= 1 && plays[0] && plays[0].kind === "⚡" && plays[0].seed === seed && plays[0].picks.join() === picks.slice().sort((x, y) => x - y).join() && plays[0].bet === 10 && plays[0].credits === q.cred && /keno-\d{4}-\d\d-\d\d\.csv/.test(csv) && /E:\/Bitgen-Studio\/keno/.test(csv), { hellos, plays, csv });
     // 🎟 the next scheduled draw
     const c1 = await ev(() => H3Keno.state().credits);
     await ev(() => document.getElementById("knTicket").click()); await p.waitForTimeout(300);
     const tk = await ev(() => ({ t: H3Keno.state().tickets, cred: H3Keno.state().credits, next: document.getElementById("knNext").textContent }));
-    check("🎟 Play it: a ticket on the next 10-minute draw (its slot), the bet taken, '1 ticket on it'", tk.t.length === 1 && tk.t[0].slot === K.nextSlot(Date.now()) && tk.cred === c1 - 10 && /1 ticket on it/.test(tk.next), tk);
+    check("🎟 Play it: a ticket on the next scheduled draw (its slot), the bet taken, '1 ticket on it'", tk.t.length === 1 && tk.t[0].slot === K.nextSlot(Date.now()) && tk.cred === c1 - 10 && /1 ticket on it/.test(tk.next), tk);
     // a ticket on a draw that passed while away: settled from its seed
-    const past = K.slotOf(Date.now()) - 3 * K.SLOT_MS;
+    const past = await ev(() => H3KenoCore.prevSlot(H3KenoCore.prevSlot(Date.now())));
     await ev((ps) => { const S = H3Keno.state(); S.tickets = [{ slot: ps, picks: [1, 2, 3], bet: 5 }]; H3Keno.due(true); }, past);
     const aw = await ev(() => ({ h: H3Keno.state().hist[0], t: H3Keno.state().tickets.length, res: document.getElementById("knResult").textContent }));
-    check("a ticket whose draw passed while away: settled from that draw's seed (its 10-minute mark), '(while away)'", aw.t === 0 && aw.h.kind === "⏰" && aw.h.seed === K.seedOf(past) && aw.h.drawn.join() === K.draw(K.seedOf(past)).join() && aw.h.away && /settled/.test(aw.res), aw);
+    const pastSeed = await ev((ps) => H3KenoCore.seedOf(ps), past);
+    check("a ticket whose draw passed while away: settled from that draw's seed (its date + time), '(while away)', posted to the CSV as settled while away",
+      aw.t === 0 && aw.h.kind === "⏰" && aw.h.seed === pastSeed && aw.h.drawn.join() === K.draw(pastSeed).join() && aw.h.away && /settled/.test(aw.res) && plays.some((x) => x.seed === pastSeed && /while away/.test(x.note)), aw);
+    // 3.266.1: a scheduled draw with no ticket on it is drawn on screen too (nothing paid, nothing in the history)
+    const before = await ev(() => ({ h: H3Keno.state().hist.length, c: H3Keno.state().credits }));
+    const lz = await ev(() => { const s = H3KenoCore.slotOf(Date.now()); H3Keno.state().lastShown = 0; H3Keno.state().tickets = []; return { ran: H3Keno.lounge(s + 1000), seed: H3KenoCore.seedOf(s) }; });
+    await p.waitForFunction(() => !H3Keno.state().busy, null, { timeout: 20000 });
+    const la = await ev(() => ({ res: document.getElementById("knResult").textContent, seed: document.getElementById("knSeed").textContent, n: document.querySelectorAll("#knDrawn span").length, h: H3Keno.state().hist.length, c: H3Keno.state().credits }));
+    check("a scheduled draw with no ticket: drawn on screen (its seed, 20 balls, 'your picks would have caught …'), nothing paid or added to the history",
+      lz.ran && la.n === 20 && la.seed.includes(lz.seed) && /would have caught/.test(la.res) && la.h === before.h && la.c === before.c, { lz, la });
     for (const n of [1, 2, 4, 5]) await p.click(`#knBoard .kn[data-n="${n}"]`);
     await p.click('#knBoard .kn[data-n="6"]');
     const mx = await ev(() => ({ n: H3Keno.state().picks.length, res: document.getElementById("knResult").textContent }));
@@ -72,7 +89,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const fu = await ev(() => { const r = document.getElementById("kenodock").getBoundingClientRect(); return { full: document.body.classList.contains("kn-full"), w: Math.round(r.width), h: Math.round(r.height), vw: innerWidth, vh: innerHeight }; });
     await p.screenshot({ path: "/tmp/keno3266.png" });
     await p.keyboard.press("Escape"); await p.waitForTimeout(300);
-    check("⛶ = the whole window; Esc brings it back into its docker", fu.full && fu.w === fu.vw && fu.h === fu.vh && !(await ev(() => document.body.classList.contains("kn-full"))), fu);
+    check("⛶ = full screen (the whole window, the page's own full screen asked for); Esc brings it back into its docker", fu.full && fu.w === fu.vw && fu.h === fu.vh && !(await ev(() => document.body.classList.contains("kn-full"))), fu);
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed - " + e.stack); }
   finally { await ev(() => { for (const k of Object.keys(localStorage)) if (k.startsWith("h3.keno.")) localStorage.removeItem(k); }).catch(() => {}); await b.close(); }

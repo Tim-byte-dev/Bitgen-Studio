@@ -205,3 +205,5 @@ mail/
 
 # 3.261.0: the ESP32 / Arduino sketches made in the Code docker (when no 🧰 folder is picked)
 /sketches/
+# 3.266.1: 🎱 Keno's daily CSV files (ext/kenodock/kenoserver.js) - this machine's games
+/keno/

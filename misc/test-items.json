@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.266.1": [
+      {
+        "id": "keno-2min",
+        "text": "🎱 Keno open: a scheduled draw comes every 2:00 - 2:30 and is drawn on screen by itself (a ticket on it or not)",
+        "where": "🎱 Keno docker"
+      },
+      {
+        "id": "keno-csv",
+        "text": "Play a few games, then open the 📄 keno-<today>.csv link under the board (or the keno folder in bitGen's install) - every draw and every game you played is a line in it",
+        "where": "🎱 Keno docker / <install>/keno"
+      },
+      {
+        "id": "keno-fullscreen",
+        "text": "⛶ on Keno's title bar = full screen; Esc leaves it",
+        "where": "🎱 Keno docker"
+      }
+    ],
     "3.266.0": [
       {
         "id": "keno-quick",

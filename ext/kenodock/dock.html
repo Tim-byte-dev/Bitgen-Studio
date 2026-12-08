@@ -1,12 +1,12 @@
     <div class="bdock" id="kenodock" data-own-space="1">
-      <div class="bhead" data-collapse="kenodock">▾ 🎱 Keno<button id="knMaxBtn" class="maxbtn" type="button" title="The whole window (⛶ again or Esc brings it back)" aria-label="Maximize" style="margin-left:auto">⛶</button><button id="knCloseBtn" class="ghost" type="button" title="Close the docker (the 🎱 button on the top bar shows it again)" aria-label="Close" style="padding:0 6px">✕</button></div>
+      <div class="bhead" data-collapse="kenodock">▾ 🎱 Keno<button id="knMaxBtn" class="maxbtn" type="button" title="Full screen (Esc leaves)" aria-label="Full screen" style="margin-left:auto">⛶</button><button id="knCloseBtn" class="ghost" type="button" title="Close the docker (the 🎱 button on the top bar shows it again)" aria-label="Close" style="padding:0 6px">✕</button></div>
       <div class="bbody" id="knBody">
         <!-- 3.266.0 (Tim: "can we add a game, animated keno game with my computer time + date + 10 minutes as the seed"): the rules +
              the seeds are kenocore.js (window.H3KenoCore), the board / draws / tickets kenodock.js (window.H3Keno). Free play credits. -->
         <style>
           #kenodock .bbody { padding: 4px; display: flex; flex-direction: column; gap: 5px; min-height: 0; font-size: 12px; overflow: auto; }
           #kenodock .bbody > * { flex-shrink: 0; }   /* a short docker scrolls - nothing is squeezed over the next part */
-          /* ⛶ = the whole window (like 🎓 Life Choices): the board and the draw side by side, big */
+          /* ⛶ = full screen (3.266.1; the whole window before): the board and the draw side by side, big */
           body.kn-full #kenodock { position: fixed !important; left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important; width: auto !important; height: auto !important;
                                    min-height: 0 !important; max-height: none !important; margin: 0 !important; border-radius: 0 !important; z-index: 2147482000 !important;
                                    display: flex !important; flex-direction: column; background: var(--bg, #0d0f16); transform: none !important; }
@@ -80,5 +80,6 @@
         </div>
         <div class="kncheck"><span>🔍 Check a seed</span><input id="knCheckSeed" placeholder="2026-12-08 15:50:00" spellcheck="false"><button type="button" class="ghost" id="knCheckGo" title="Draw the numbers this seed gives - the same every time, on any computer">Draw it</button><span id="knCheckOut" class="knrow" style="justify-content:flex-start"></span></div>
         <div class="knhist" id="knHist"></div>
+        <div class="kncsv" id="knCsv" style="font-size:11px;overflow-wrap:anywhere"></div>
       </div>
     </div>

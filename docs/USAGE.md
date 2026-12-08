@@ -48,11 +48,15 @@ seconds; several stack, each ends with ✓ (or ✗ if it failed). Work that is d
 - **Pick** 1 to 10 of the 80 numbers (or **✨ Quick pick**); the pay table beside the board shows what that many spots pays.
 - **⚡ Quick Draw** draws now: its **seed is your computer's date + time + 10 minutes** (to the second, shown above the balls). The 20
   balls come out one by one - the numbers you picked light up gold - and the win is paid into your credits. 🐇 / ⚡ / 🐢 = how fast, 🔊 = sound.
-- **⏰ The scheduled draw** - one every 10 minutes, its seed is its own date + time (e.g. 2026-12-08 15:50:00). **🎟 Play it** puts
+- **⏰ The scheduled draw** - one every 2:00 - 2:30 (3.266.1), its seed is its own date + time (e.g. 2026-12-08 15:51:47); while the
+  docker shows, every one is drawn on screen (your picks show what they would have caught). **🎟 Play it** puts
   your picks on the next one; when the countdown ends it is drawn. A ticket on a draw that passed while bitGen was closed is settled
   when you open it again - the numbers come from the seed, so they are the same whenever they are worked out.
 - **🔍 Check a seed** - type any seed (they are all in the history) and see its 20 numbers: the same on any computer.
-- **⛶** fills the whole window (Esc brings it back).
+- **⛶** = full screen (Esc leaves it).
+- **📄 A daily CSV file** - every game goes into <install>\keno\keno-<date>.csv (the link under the board opens today's): each
+  scheduled draw (once the Keno docker has been opened, while bitGen runs) and each game you played - date, time, quick / scheduled, the
+  seed, the 20 numbers, your picks, hits, bet, win and credits. Excel or any spreadsheet opens it.
 
 ## ✨ The quick prompt (Ctrl+Shift+Space) (3.265.0)
 

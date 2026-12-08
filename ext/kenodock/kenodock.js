@@ -8,7 +8,11 @@
  *                  (the numbers come from the seed, so they are the same whenever they are worked out)
  *   🔍 Check       any seed -> its 20 numbers (the same on any computer); the history keeps each draw's seed
  *   free play      1000 credits to start, ↺ Refill when they run out - no real money anywhere
- * The rules + seeds: kenocore.js (H3KenoCore). Saved in this browser (localStorage h3.keno.*). */
+ * The rules + seeds: kenocore.js (H3KenoCore). Saved in this browser (localStorage h3.keno.*).
+ * 3.266.1 (Tim: "make the games about 2min to 2min30sec apart and save append each game to a daily csv file, allow a fullscreen mode"):
+ *   the scheduled draws come every 2:00 - 2:30 (kenocore drawsOfDay) and, while the docker shows, EVERY one is drawn on screen (a ticket on
+ *   it or not - your picks show what they would have caught); every game is appended to <install>/keno/keno-<day>.csv (kenoserver.js:
+ *   the draws by the server's clock, each play posted from here) - 📄 today's file under the board; ⛶ = real full screen (Esc leaves). */
 (function (root) {
   "use strict";
   const doc = root.document; if (!doc) return;
@@ -16,7 +20,7 @@
   const LS = { get: (k, d) => { try { const v = root.localStorage.getItem("h3.keno." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { root.localStorage.setItem("h3.keno." + k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
   try { if (root.localStorage.getItem("h3.g.kenodock") == null) root.localStorage.setItem("h3.g.kenodock", "1"); } catch (e) { /* fine */ }
   const SPEEDS = [["🐇 normal", 330], ["⚡ fast", 110], ["🐢 slow", 700]];
-  const G = { credits: LS.get("credits", 1000), picks: LS.get("picks", []), tickets: LS.get("tickets", []), hist: LS.get("hist", []), speed: LS.get("speed", 0), sound: LS.get("sound", true), busy: false, timer: 0, audio: null };
+  const G = { credits: LS.get("credits", 1000), picks: LS.get("picks", []), tickets: LS.get("tickets", []), hist: LS.get("hist", []), speed: LS.get("speed", 0), sound: LS.get("sound", true), busy: false, timer: 0, audio: null, lastShown: 0, hello: null };
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const save = () => { LS.set("credits", G.credits); LS.set("picks", G.picks); LS.set("tickets", G.tickets); LS.set("hist", G.hist.slice(0, 40)); };
   const bet = () => Number(($("knBet") || {}).value) || 5;
@@ -67,6 +71,21 @@
   }
   const say = (t, win) => { const r = $("knResult"); r.textContent = t || ""; r.classList.toggle("win", !!win); };
 
+  const post = (u, b) => root.fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) }).then((r) => r.json()).catch(() => null);
+  /** 3.266.1: the docker shown -> the server logs every scheduled draw from now on; 📄 today's CSV */
+  async function hello() {
+    if (G.hello) return G.hello;
+    G.hello = { pending: true };
+    const j = await post("/api/keno/hello", {});
+    G.hello = j && j.file ? j : null;
+    csvLine(); return G.hello;
+  }
+  function csvLine() {
+    const c = $("knCsv"); if (!c) return;
+    const day = K.seedOf(Date.now()).slice(0, 10);
+    c.innerHTML = G.hello && G.hello.dir ? `📄 every game goes into <a href="/api/keno/csv?day=${day}" download title="${esc(G.hello.file || "")}">keno-${day}.csv</a> <span style="opacity:.7">(${esc(G.hello.dir)})</span>` : "";
+  }
+
   /* ---------------- playing ---------------- */
   function toggle(n) {
     if (G.busy) return;
@@ -97,7 +116,9 @@
     const r = K.payout(t.picks, drawn, t.bet);
     G.credits += r.win;
     const e = { kind, seed, picks: t.picks, drawn, hits: r.hits, win: r.win, bet: t.bet, t: Date.now(), away: !!away };
-    G.hist.unshift(e); save(); return e;
+    G.hist.unshift(e); save();
+    post("/api/keno/play", { kind, seed, picks: t.picks, bet: t.bet, win: r.win, credits: G.credits, note: away ? "settled while away" : "" });   // 3.266.1: the daily CSV
+    return e;
   }
   /** the animated draw: the balls one by one, then the pay */
   function run(t, extra) {
@@ -111,6 +132,11 @@
       let i = 0, hits = 0;
       const step = () => {
         if (i >= drawn.length) {
+          if (t.lounge) {   // 3.266.1: a scheduled draw with no ticket on it - shown, nothing paid (the server's CSV has it)
+            G.busy = false; $("knQuick").disabled = false; board(); next();
+            say(t.picks.length ? `⏰ ${t.seed.slice(11)} - your ${t.picks.length} picks would have caught ${hits} (🎟 Play it for the next one)` : `⏰ the ${t.seed.slice(11)} draw`);
+            done({ lounge: true, seed: t.seed, drawn }); return;
+          }
           const e = settle(t, t.kind, t.seed, drawn, false);
           for (const o of extra || []) settle(o, t.kind, t.seed, drawn, false);   // other tickets on the same scheduled draw
           G.busy = false; $("knQuick").disabled = false; cred(); hist(); board(); next();
@@ -137,7 +163,7 @@
     for (const slot of slots) {
       const mine = G.tickets.filter((t) => t.slot === slot), seed = K.seedOf(slot);
       if (!quietAll && !G.busy && visible() && slot === slots[slots.length - 1] && now - slot < 5 * 60000) {
-        G.tickets = G.tickets.filter((t) => t.slot !== slot); save();
+        G.tickets = G.tickets.filter((t) => t.slot !== slot); save(); G.lastShown = Math.max(G.lastShown, slot);
         run(Object.assign({ kind: "⏰", seed }, mine[0]), mine.slice(1)); continue;
       }
       if (G.busy) continue;
@@ -148,6 +174,15 @@
     if (settled) { cred(); hist(); say(`⏰ ${settled} ticket${settled > 1 ? "s" : ""} settled from draws that passed (their seeds are in the history)`); }
     return settled;
   }
+  /** 3.266.1: the docker showing and a scheduled draw just came (no ticket on it): draw it on screen too */
+  function lounge(now) {
+    const t = now || Date.now(), slot = K.slotOf(t);
+    if (G.busy || !visible() || slot <= G.lastShown || t - slot > 20000) return false;
+    G.lastShown = slot;
+    if (G.tickets.some((x) => x.slot === slot)) return false;   // due() draws it with the tickets
+    run({ kind: "⏰", seed: K.seedOf(slot), picks: G.picks.slice(), bet: 0, lounge: true });
+    return true;
+  }
   function check() {
     const s = ($("knCheckSeed").value || "").trim(), out = $("knCheckOut"); if (!s) { out.textContent = "type a seed (a date + time)"; return null; }
     const d = K.draw(s), p = new Set(G.picks); out.innerHTML = d.map((n) => `<span class="${p.has(n) ? "hit" : ""}">${n}</span>`).join(""); return d;
@@ -156,7 +191,10 @@
   /** ⛶ the whole window / back into its docker */
   function full(on) {
     doc.body.classList.toggle("kn-full", !!on);
-    const m = $("knMaxBtn"); if (m) { m.textContent = on ? "🗗" : "⛶"; m.title = on ? "Back into its docker (Esc)" : "The whole window (⛶ again or Esc brings it back)"; }
+    const de = doc.documentElement;   // 3.266.1: real full screen too (Esc leaves it - fullscreenchange brings the docker back)
+    if (on && !doc.fullscreenElement && de.requestFullscreen) { try { de.requestFullscreen().then(() => { G.fsOurs = true; }, () => { G.fsOurs = false; }); } catch (e) { /* not allowed here */ } }
+    if (!on && doc.fullscreenElement && G.fsOurs && doc.exitFullscreen) { G.fsOurs = false; try { doc.exitFullscreen().catch(() => {}); } catch (e) { /* fine */ } }
+    const m = $("knMaxBtn"); if (m) { m.textContent = on ? "🗗" : "⛶"; m.title = on ? "Leave full screen (Esc)" : "Full screen (Esc leaves)"; }
     return !!on;
   }
   /* ---------------- wiring ---------------- */
@@ -181,9 +219,12 @@
     doc.addEventListener("keydown", (e) => { if (e.key === "Escape" && !e.ctrlKey && !e.altKey && !e.metaKey && doc.body.classList.contains("kn-full")) { e.stopPropagation(); full(false); } }, true);
     board(); cred(); hist(); next();
     due(true);   // tickets on draws that passed while bitGen was closed
-    G.timer = setInterval(() => { next(); due(false); }, 1000);
+    G.lastShown = K.slotOf(Date.now());   // the draw before opening is not replayed
+    if (visible()) hello();
+    G.timer = setInterval(() => { next(); due(false); lounge(); if (!G.hello && visible()) hello(); }, 1000);
+    doc.addEventListener("fullscreenchange", () => { if (!doc.fullscreenElement && G.fsOurs && doc.body.classList.contains("kn-full")) full(false); });
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot); else boot();
   setTimeout(boot, 0);
-  root.H3Keno = { quick, ticket, due, check, toggle, run, full, state: () => G };
+  root.H3Keno = { quick, ticket, due, lounge, hello, check, toggle, run, full, state: () => G };
 })(typeof window !== "undefined" ? window : globalThis);
