@@ -46,7 +46,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const aim = await ev(() => { const E = window.imageEditorInstance.E, s = E.lights.state(), L = s.lights[s.sel]; return { xy: E.lights.aimXY(L), type: L.type, kind: L.kind, k: L.kelvin }; });
     const [ax, ay] = await scr(aim.xy); await p.mouse.move(ax, ay); await p.mouse.down(); await p.mouse.move(ax + 60, ay - 50, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(500);
     const d1 = await ev(() => { const s = window.imageEditorInstance.E.lights.state(), L = s.lights[s.sel]; return { aim: L.aim, n: s.lights.length, cone: !!document.querySelector('#kxOpts [data-lt="cone"]'), lm: (document.querySelector('#kxOpts [data-lt="lumens"]') || {}).value }; });
-    check("Downlight: placed (a spot, 3000 K), its aim handle dragged up-right = aimed that way; the top bar: K, lm, Cone", aim.type === "spot" && aim.kind === "down" && aim.k === 3000 && d1.aim[0] > 0.3 && d1.aim[1] < 0.5 && d1.n === 1 && d1.cone && d1.lm === "700", { aim, d1 });
+    check("Downlight: placed (a spot, 3000 K), its aim handle (3.271.0: its target) dragged up-right = aimed that way; the top bar: K, lm, Cone", aim.type === "spot" && aim.kind === "down" && aim.k === 3000 && d1.aim[0] > 0.3 && d1.aim[1] < 0.8 && d1.n === 1 && d1.cone && d1.lm === "700", { aim, d1 });
     // right-click it: how it shows
     await p.mouse.click(dx, dy, { button: "right" }); await p.waitForTimeout(200);
     const menu = await ev(() => [...document.querySelectorAll(".pcltmenu .mi")].map((x) => x.textContent));

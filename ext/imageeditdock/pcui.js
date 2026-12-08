@@ -729,6 +729,7 @@
           }
           S.pickAnchor = Ly.id; if (S.picks && S.picks.length) S.picks = [];
           S.objSel = true; E.setActive(i, false);
+          if (E.onLayerRowClick) E.onLayerRowClick(Ly);   // 3.271.0: a light layer opens the 💡 tools (pclights.js)
         };
         th.ondblclick = (e) => { e.stopPropagation(); E.setActive(i); if (Ly.type === "doc" && E.docText) return E.docText.begin(Ly); if (Ly.type === "smart" && E.smartEdit) return E.smartEdit(Ly); if (Ly.type === "adjust" || Ly.type === "fill") showTab("pcProps"); else dlgStyle(); };
         nm.ondblclick = (e) => {

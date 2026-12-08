@@ -21,6 +21,7 @@
   "use strict";
   const isNode = typeof module !== "undefined" && module.exports;
   const R = () => root.PCRelight || (isNode ? require("./pcrelight.js") : null);
+  const MS = () => root.PCMesh || (isNode ? require("./pcmesh.js") : null);   // 3.271.0: the light plane's homography
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
   /** a colour temperature (K, 1000-40000) -> [r, g, b] 0..255 (Tanner Helland's fit) */
@@ -30,6 +31,12 @@
     const g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * Math.pow(t - 60, -0.0755148492);
     const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
     return [r, g, b].map((v) => Math.round(clamp(v, 0, 255)));
+  }
+  /** 3.271.0: a light's colour as a camera white-balanced for `wb` K sees it (0..255, the brightest channel 255); no wb = as before */
+  function wbRGB(k, wb) {
+    const c = kelvinRGB(k); if (!wb) return c;
+    const w = kelvinRGB(wb), r = c.map((v, i) => v / Math.max(1, w[i])), m = Math.max(...r) || 1;
+    return r.map((v) => Math.round(clamp(v / m, 0, 1) * 255));
   }
   /** lumens -> the light's strength (relative - a picture has no real scale): 1000 lm = 1, x 4 lumens = x 2 */
   const lumensI = (lm) => clamp(Math.sqrt(Math.max(0, +lm || 0) / 1000), 0, 6);
@@ -63,9 +70,9 @@
     return { dir: dir.map((v) => v / l), rgb: c.map((v) => v / 255), I: lumensI(s.lumens) * day, sky, skyI: clamp(+s.sky, 0, 100) / 100 * 0.4 * (0.25 + 0.75 * day), el, az, kelvin: k };
   }
   /** one light -> the emitters the maths walks (a tube = 7 points along it) */
-  function emitters(L, w, h, D, zs, M) {
+  function emitters(L, w, h, D, zs, M, wb) {
     if (L.type === "sign") return [];   // 3.270.0: a sign lights from its layer's shape (signMaps / signApply), not from a point
-    const c = kelvinRGB(L.kelvin), I = lumensI(L.lumens), Rr = Math.max(1, clamp(L.reach == null ? 70 : +L.reach, 5, 200) / 100 * M);
+    const c = wbRGB(L.kelvin, wb), I = lumensI(L.lumens), Rr = Math.max(1, clamp(L.reach == null ? 70 : +L.reach, 5, 200) / 100 * M);
     const at = (fx, fy) => { const x = clamp(fx, 0, 1) * (w - 1), y = clamp(fy, 0, 1) * (h - 1); return [x, y, D[Math.round(y) * w + Math.round(x)] * zs + clamp(L.height == null ? 35 : +L.height, 0, 100) / 100 * 0.8 * M + 1]; };
     const base = { r: c[0] / 255, g: c[1] / 255, b: c[2] / 255, R: Rr };
     if (L.type === "line") {
@@ -75,7 +82,14 @@
     }
     const p = at(L.x, L.y), e = Object.assign({ x: p[0], y: p[1], z: p[2], I }, base);
     if (L.type === "spot" || L.type === "wall") {
-      const ax = (L.aim || [0, 1])[0], ay = (L.aim || [0, 1])[1], d = [ax, ay, -clamp(+L.tilt || 0, 0, 3)], dl = Math.hypot(...d) || 1;
+      const ax = (L.aim || [0, 1])[0], ay = (L.aim || [0, 1])[1];
+      let d = [ax, ay, -clamp(+L.tilt || 0, 0, 3)];
+      if (L.tx != null && L.ty != null) {   // 3.271.0: a TARGET (the white dot): it points from where it is at that spot of the scene
+        const tx = clamp(+L.tx, 0, 1) * (w - 1), ty = clamp(+L.ty, 0, 1) * (h - 1), tz = D[Math.round(ty) * w + Math.round(tx)] * zs;
+        const dxy = Math.hypot(tx - p[0], ty - p[1]);   // the depth is a guess (from brightness, or AI): the cone stays within ~27° of the picture, never points back at the light's own surface
+        if (dxy > 0.5) d = [tx - p[0], ty - p[1], clamp(tz - p[2], -0.5 * dxy, 0.5 * dxy)];
+      }
+      const dl = Math.hypot(...d) || 1;
       const half = clamp(+L.cone || 60, 5, 179) / 2 * Math.PI / 180;
       e.dir = d.map((v) => v / dl); e.cosOut = Math.cos(half); e.cosIn = Math.cos(half * 0.7);
     }
@@ -95,7 +109,7 @@
     for (const L of lights || []) {
       if (L.hidden) continue;
       const softR = Math.max(1, M * (0.006 + 0.045 * clamp(L.soft == null ? 20 : +L.soft, 0, 100) / 100));   // 3.252.0: a bigger light = softer shadows
-      for (const E of emitters(L, w, h, DB, zs, M)) {
+      for (const E of emitters(L, w, h, DB, zs, M, o.wb)) {
         K.fill(0); Sh.fill(0); lit.fill(1);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           const j = y * w + x, pz = D[j] * zs, i3 = j * 3, nx = N[i3], ny = N[i3 + 1], nz = N[i3 + 2];
@@ -113,6 +127,7 @@
             lit[j] = 1 - clamp(occ, 0, 1);
           }
         }
+        if (L.pk != null && o.planeMask) { const PM = o.planeMask; for (let j = 0; j < n; j++) if (PM[j]) { K[j] *= 1 - PM[j]; Sh[j] *= 1 - PM[j]; } }   // 3.271.0: a light IN the plane does not light the plane
         add(o.shadows ? blur(lit, w, h, softR) : lit, E.r, E.g, E.b);
         if (FR) for (let j = 0, i3 = 0; j < n; j++, i3 += 3) {   // behind a front layer (lower than its card there): a rim of light round its edge
           const ed = FR.edge[j]; if (!ed || E.z >= D[j] * zs) continue; const x = j % w, y = (j - x) / w, dd = Math.hypot(E.x - x, E.y - y), k = ed * E.I / (1 + (dd / E.R) * (dd / E.R)) * 0.7 * RIM;
@@ -122,6 +137,7 @@
     }
     if (sun && sun.on !== false) {
       const S0 = sunState(sun), d = S0.dir, run = Math.hypot(d[0], d[1]) || 1e-6, reach = 0.6 * M;
+      if (o.wb) S0.rgb = wbRGB(S0.kelvin, o.wb).map((v) => v / 255);   // 3.271.0
       K.fill(0); Sh.fill(0); lit.fill(1);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const j = y * w + x, i3 = j * 3, nx = N[i3], ny = N[i3 + 1], nz = N[i3 + 2], pz = D[j] * zs;
@@ -137,6 +153,15 @@
       }
       add(o.shadows ? blur(lit, w, h, Math.max(1, M * (0.004 + 0.04 * clamp(sun.soft == null ? 15 : +sun.soft, 0, 100) / 100))) : lit, S0.rgb[0], S0.rgb[1], S0.rgb[2]);
       if (FR && S0.I && d[2] < 0.35) { const k0 = S0.I * clamp(0.35 - d[2], 0, 1) * 0.45 * RIM; for (let j = 0, i3 = 0; j < n; j++, i3 += 3) { const ed = FR.edge[j]; if (!ed) continue; s[i3] += S0.rgb[0] * k0 * ed; s[i3 + 1] += S0.rgb[1] * k0 * ed; s[i3 + 2] += S0.rgb[2] * k0 * ed; } }   // 3.254.0: the sun behind a front layer = a rim
+    }
+    const BO = clamp(+o.bounce || 0, 0, 100) / 100;   // 3.271.0: BOUNCE - the light that lands bounces off what it lands on (in its colour) as a soft fill round it
+    if (BO > 0 && o.albedo) {
+      const rb = Math.max(1, M * 0.05), T = new Float32Array(n);
+      for (let c = 0; c < 3; c++) {
+        for (let j = 0; j < n; j++) T[j] = Math.max(0, f[j * 3 + c] - base) * o.albedo[j * 4 + c] / 255;
+        const B = blur(T, w, h, rb), FA = o.front && o.front.alpha;   // a layer IN FRONT does not catch the bounce of the wall lit behind it
+        for (let j = 0; j < n; j++) f[j * 3 + c] += B[j] * BO * 1.5 * (FA ? 1 - 0.85 * FA[j] : 1);
+      }
     }
     const V = o.env;   // 3.253.0 (L3): an HDRI - light from all round (into f) + its reflection on what is glossy (into s)
     if (V && V.env && V.irr) {
@@ -159,8 +184,8 @@
     return { f, s };
   }
   /** the soft glow round each light that shows it (show "glow" - the default; "invisible" = none) -> [{x, y, r, rgb, a}] in 0..1 */
-  function glow(lights) {
-    return (lights || []).filter((L) => !L.hidden && L.type !== "sun" && L.type !== "sign" && (L.show || "glow") !== "invisible").map((L) => ({ x: L.x, y: L.y, x2: L.type === "line" ? (L.x2 == null ? L.x + (L.len || 0.18) : L.x2) : null, y2: L.type === "line" ? (L.y2 == null ? L.y : L.y2) : null, r: 0.012 + 0.018 * Math.min(1.5, lumensI(L.lumens)), rgb: kelvinRGB(L.kelvin), a: clamp(0.35 + 0.25 * lumensI(L.lumens), 0, 0.95) }));
+  function glow(lights, wb) {
+    return (lights || []).filter((L) => !L.hidden && L.type !== "sun" && L.type !== "sign" && (L.show || "glow") !== "invisible").map((L) => ({ x: L.x, y: L.y, pu: L.pu == null ? null : L.pu, pv: L.pv == null ? null : L.pv, kind: L.kind, x2: L.type === "line" ? (L.x2 == null ? L.x + (L.len || 0.18) : L.x2) : null, y2: L.type === "line" ? (L.y2 == null ? L.y : L.y2) : null, r: 0.012 + 0.018 * Math.min(1.5, lumensI(L.lumens)), rgb: wbRGB(L.kelvin, wb), a: clamp(0.35 + 0.25 * lumensI(L.lumens), 0, 0.95) }));
   }
   /** 3.252.0 (L2 - right-click ▸ Draw the fixture): simple shapes for a light's fixture, in picture pixels -> [{t: line | rect |
    *  ellipse | poly, pts | x y w h, fill, stroke, lw, emit (the lit part, in the light's colour)}]; s = the fixture's size */
@@ -309,6 +334,63 @@
     const env = normEnv(shrinkEnv(src, 64, 32), 0.5);
     return Object.assign({ rot: 0, exposure: 0, strength: 60, gloss: 30, from: "all", mask: null }, keep || {}, { name, env, irr: irradiance(env) });
   }
+  /* ---------------- 3.271.0: the 📐 LIGHT PLANE (Tim: "something like a viewpoint grid for lights so they can be moved further
+   * away but stay on the plane (like a ceiling) . downlights should appear flat") ----------------
+   * plane = {pts: [[x, y] x 4] in 0..1 of the picture - near-left, near-right, far-right, far-left (u across, v away), show}.
+   * A light on it keeps (pu, pv); its place on the picture, its size (k = how big things are there / at the middle of the near edge),
+   * its reach / height (x k) and its flat glow (the plane's local axes) all come from them. u / v may go past 0..1 (further away). */
+  const PLANE0 = [[0.02, 0.03], [0.98, 0.03], [0.68, 0.3], [0.32, 0.3]];
+  const UNITQ = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  function planeOf(plane) {
+    if (!plane || !Array.isArray(plane.pts) || plane.pts.length !== 4) return null;
+    const m = MS(), Hm = m && m.homography(UNITQ, plane.pts); if (!Hm) return null;
+    const Hi = m.invertH(Hm); if (!Hi) return null;
+    const pl = { Hm, Hi, pts: plane.pts, sg: Math.sign(Hm[6] * 0.5 + Hm[7] * 0.5 + Hm[8]) || 1 };
+    pl.s0 = planeJ(pl, 0.5, 0).s; return pl;
+  }
+  /** the plane at (u, v): {x, y} on the picture (0..1), ju / jv = how far x, y move per unit of u / v (in W / H units when given),
+   *  s = the local size (sqrt |det|), k = s / s0 (1 at the near edge's middle, smaller further away) */
+  function planeJ(pl, u, v, W, H) {
+    const A = MS().applyH, e = 1e-3, p = A(pl.Hm, u, v), a = A(pl.Hm, u + e, v), b = A(pl.Hm, u, v + e), sx = W || 1, sy = H || 1;
+    const ju = [(a[0] - p[0]) / e * sx, (a[1] - p[1]) / e * sy], jv = [(b[0] - p[0]) / e * sx, (b[1] - p[1]) / e * sy], s = Math.sqrt(Math.abs(ju[0] * jv[1] - ju[1] * jv[0]));
+    return { x: p[0], y: p[1], ju, jv, s, k: pl.s0 ? s / (pl.s0 * Math.sqrt(sx * sy)) : 1 };
+  }
+  /** a point on the picture (0..1) -> [u, v] on the plane, or null past its horizon (the far side of where it vanishes) */
+  function toPlane(pl, x, y) {
+    const m = MS(), uv = m.applyH(pl.Hi, x, y), w = pl.Hm[6] * uv[0] + pl.Hm[7] * uv[1] + pl.Hm[8];
+    if (!Number.isFinite(uv[0]) || !Number.isFinite(uv[1]) || Math.sign(w) !== pl.sg || uv[1] < -3 || uv[1] > 12 || Math.abs(uv[0]) > 12) return null;
+    return uv;
+  }
+  /** the lights as the maths uses them: one on the plane gets its place from (pu, pv) and its reach / height scaled by k */
+  function planeLights(lights, plane) {
+    const pl = planeOf(plane);
+    return (lights || []).map((q) => {
+      if (!pl || q.pu == null || q.pv == null) return q;
+      const J = planeJ(pl, q.pu, q.pv), k = clamp(J.k, 0.05, 4);
+      return Object.assign({}, q, { x: J.x, y: J.y, reach: (q.reach == null ? 70 : +q.reach) * k, height: (q.height == null ? 35 : +q.height) * k, soft: (q.soft == null ? 20 : +q.soft) * k, pk: k });
+    });
+  }
+  /** where the plane's own surface is on a w x h grid (1 = the ceiling itself, fading out just past its far edge): a light set INTO
+   *  it does not light it (a downlight throws its light down - its glow on the ceiling is drawn flat instead) */
+  function planeMask(plane, w, h) {
+    const pl = planeOf(plane), out = new Float32Array(w * h); if (!pl) return out;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const uv = toPlane(pl, (x + 0.5) / w, (y + 0.5) / h); if (uv) out[y * w + x] = 1 - smooth(1, 1.06, uv[1]); }
+    return out;
+  }
+  /** grid lines of the plane (n x n cells, plus `ext` cells past the far edge) -> [[[x, y], [x, y]]] in 0..1 */
+  function planeGrid(pl, n, ext) {
+    const A = MS().applyH, out = [], N = n || 8, X = ext == null ? 2 : ext, vMax = 1 + X / N;
+    for (let i = 0; i <= N; i++) { const u = i / N; out.push([A(pl.Hm, u, 0), A(pl.Hm, u, vMax)]); }
+    for (let j = 0; j <= N + X; j++) { const v = j / N; out.push([A(pl.Hm, 0, v), A(pl.Hm, 1, v)]); }
+    return out;
+  }
+  /** 3.271.0: a spot's cone drawn at its target: {cx, cy (the target), r (outer radius), ri (where it is at full strength), a, b (the
+   *  two sides from the light)} in picture px - the ellipse is flattened (a floor seen at an angle) */
+  function coneShape(L, W, H) {
+    const x = L.x * W, y = L.y * H, tx = (L.tx == null ? L.x : L.tx) * W, ty = (L.ty == null ? L.y + 0.2 : L.ty) * H, d = Math.hypot(tx - x, ty - y) || 1;
+    const half = clamp(+L.cone || 60, 5, 179) / 2 * Math.PI / 180, r = Math.min(d * Math.tan(Math.min(half, 1.45)), Math.max(W, H)), ri = Math.min(d * Math.tan(Math.min(half * 0.7, 1.45)), Math.max(W, H));
+    return { x, y, cx: tx, cy: ty, r, ri, flat: 0.42, a: [tx - r, ty], b: [tx + r, ty] };
+  }
   /* ---------------- 3.270.0 (L5 of claude/PROPOSAL-LIGHTS-TOOL.md): 🪧 a sign's backlight ----------------
    * Tim: "backlight for a sign". A sign light belongs to a LAYER (L.layer = its id) - it follows the layer wherever it moves. */
   const SIGN_MODES = { halo: "Halo (lit wall behind it)", lightbox: "Lightbox (the face glows)", neon: "Edge-lit / neon (the outline glows)" };
@@ -401,7 +483,7 @@
     }
     return { D: Dc, Dbase: Db, front: { low, edge, alpha: all } };
   }
-  const pure = { SIGN_MODES, signRGB, signMaps, signApply, signBox, frontScene, kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo, parseHDR, envFromPixels, shrinkEnv, envDir, normEnv, irradiance, sampleEq, ENVS, envPreset, maskGrid, maskFromSel, packEnv, unpackEnv, makeEnv };
+  const pure = { wbRGB, PLANE0, planeOf, planeJ, toPlane, planeLights, planeMask, planeGrid, coneShape, SIGN_MODES, signRGB, signMaps, signApply, signBox, frontScene, kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo, parseHDR, envFromPixels, shrinkEnv, envDir, normEnv, irradiance, sampleEq, ENVS, envPreset, maskGrid, maskFromSel, packEnv, unpackEnv, makeEnv };
 
   /* ---------------- the page ---------------- */
   function install(E) {
@@ -434,9 +516,25 @@
       if (!P.ai || !P.ai.b64) return null; let A = AIC.get(P.ai); if (!A) { const b = unpackMaskB64(P.ai.b64), F = new Float32Array(b.length); for (let i = 0; i < b.length; i++) F[i] = b[i] / 255; A = { D: F, w: P.ai.w, h: P.ai.h }; AIC.set(P.ai, A); }
       return RL.resample(A.D, A.w, A.h, gw, gh);
     }
-    function drawGlow(g, W, H, lights) {
+    /** 3.271.0: a light on the 📐 plane is drawn IN the plane (a downlight's glow flat on the ceiling, smaller further away): the
+     *  canvas set to the plane's local axes there, scaled so the near edge's middle keeps the old WIDTH */
+    function inPlane(g, pl, u, v, X, Y, W, H) { const J = planeJ(pl, u, v, W, H), s0 = acrossOf(pl, W, H); g.setTransform(J.ju[0] / s0, J.ju[1] / s0, J.jv[0] / s0, J.jv[1] / s0, X, Y); }
+    /** the plane's "across" scale at the near edge's middle (px a unit): a disc there keeps its width and loses its height (seen at an angle) */
+    const acrossOf = (pl, W, H) => Math.hypot(...planeJ(pl, 0.5, 0, W, H).ju) || 1;
+    function drawGlow(g, W, H, lights, wb, pl) {
       g.save(); g.globalCompositeOperation = "lighter";
-      for (const q of glow(lights)) {
+      const T0 = g.getTransform ? g.getTransform() : null;
+      for (const q of glow(lights, wb)) {
+        if (pl && q.pu != null && q.x2 == null) {   // flat: drawn at the origin in the plane's frame
+          const M = Math.max(W, H), rr = q.r * M, halo = rr * 2.4;
+          inPlane(g, pl, q.pu, q.pv, q.x * W, q.y * H, W, H);
+          const gr = g.createRadialGradient(0, 0, 0, 0, 0, halo); gr.addColorStop(0, `rgba(${q.rgb.join(",")},${q.a * 0.55})`); gr.addColorStop(0.35, `rgba(${q.rgb.join(",")},${q.a * 0.18})`); gr.addColorStop(1, `rgba(${q.rgb.join(",")},0)`);
+          g.fillStyle = gr; g.fillRect(-halo, -halo, 2 * halo, 2 * halo);
+          const c2 = g.createRadialGradient(0, 0, 0, 0, 0, rr * 0.45); c2.addColorStop(0, `rgba(255,255,250,${Math.min(1, q.a * 1.2)})`); c2.addColorStop(1, `rgba(${q.rgb.join(",")},0)`);
+          g.fillStyle = c2; g.fillRect(-rr, -rr, 2 * rr, 2 * rr);
+          if (T0) g.setTransform(T0); else g.setTransform(1, 0, 0, 1, 0, 0);
+          continue;
+        }
         const M = Math.max(W, H), rr = q.r * M, pts = q.x2 == null ? [[q.x, q.y]] : [0, 0.25, 0.5, 0.75, 1].map((t) => [q.x + (q.x2 - q.x) * t, q.y + (q.y2 - q.y) * t]);
         for (const [x, y] of pts) {   // 3.252.0: a wide halo in the light's colour + a tight white-hot core
           const k = q.x2 == null ? 1 : 2, halo = rr * 2.4, gr = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, halo);
@@ -448,10 +546,18 @@
       }
       g.restore();
     }
-    function drawFixtures(g, W, H, lights) {   // 3.252.0: right-click ▸ Draw the fixture
+    function drawFixtures(g, W, H, lights, wb, pl) {   // 3.252.0: right-click ▸ Draw the fixture
       for (const L of lights) {
         if (L.show !== "fixture" || L.hidden) continue;
-        const lit = `rgb(${kelvinRGB(L.kelvin).map((v) => Math.round(v * 0.25 + 191)).join(",")})`;
+        const lit = `rgb(${wbRGB(L.kelvin, wb).map((v) => Math.round(v * 0.25 + 191)).join(",")})`;
+        if (pl && L.pu != null && L.type !== "line") {   // 3.271.0: on the 📐 plane - flush with it, as a downlight in a ceiling is: a trim ring + its lit lens
+          const s = Math.max(W, H) * 0.028 * clamp(L.size == null ? 1 : +L.size, 0.2, 5);
+          g.save(); inPlane(g, pl, L.pu, L.pv, L.x * W, L.y * H, W, H);
+          g.beginPath(); g.arc(0, 0, s * 0.62, 0, Math.PI * 2); g.fillStyle = "#c9ccd1"; g.fill();
+          g.beginPath(); g.arc(0, 0, s * 0.45, 0, Math.PI * 2); g.fillStyle = "#3a3d43"; g.fill();
+          g.beginPath(); g.arc(0, 0, s * 0.36, 0, Math.PI * 2); g.fillStyle = lit; g.fill();
+          g.restore(); continue;
+        }
         for (const q of fixtureShapes(L, W, H)) {
           g.save(); g.beginPath();
           if (q.t === "line") { q.pts.forEach(([a, b], i) => (i ? g.lineTo(a, b) : g.moveTo(a, b))); g.lineCap = "round"; g.lineWidth = q.lw; g.strokeStyle = q.emit ? lit : q.stroke; g.stroke(); }
@@ -493,7 +599,8 @@
       if (fronts && !Array.isArray(fronts)) fronts = [{ id: null, canvas: fronts }];
       const sSrc = below ? small(below, gw, gh) : shrink(rgba, W, H, gw, gh), sFr = (fronts || []).map((f) => ({ id: f.id, px: small(f.canvas, gw, gh), canvas: f.canvas })), V = envOf(P);
       const fz = P.front || {}, fai = P.frontAi || {};
-      const pkey = JSON.stringify([(P.lights || []).filter((q) => q.type !== "sign"), P.sun, opts, V ? [V.id, V.rot, V.exposure, V.strength, V.gloss, V.from] : 0, P.ai ? P.ai.b64.length + ":" + P.ai.w : 0, sFr.map((f) => [f.id, fz[f.id], fai[f.id] ? fai[f.id].b64.length : 0]), gw, gh]);
+      const LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), PL = planeOf(P.plane);   // 3.271.0: lights on the 📐 plane placed + sized by it
+      const pkey = JSON.stringify([LT, P.sun, opts, V ? [V.id, V.rot, V.exposure, V.strength, V.gloss, V.from] : 0, P.ai ? P.ai.b64.length + ":" + P.ai.w : 0, sFr.map((f) => [f.id, fz[f.id], fai[f.id] ? fai[f.id].b64.length : 0]), gw, gh]);
       const dkey = hash(sSrc) + ":" + sFr.map((f) => hash(f.px)).join(",");
       if (C.pkey !== pkey || C.dkey !== dkey) {
         const Dbg = (opts.depth === "ai" && aiOf(P, gw, gh)) || RL.quickDepth(sSrc, gw, gh);
@@ -508,11 +615,11 @@
           C.Dbase = F.Dbase;
         } else C.Dbase = null;
         const N = RL.normals(Dg, gw, gh, opts.shape);
-        C.map = lightMap2(Dg, N, gw, gh, P.lights || [], P.sun || null, Object.assign({}, opts, { env: envOn(V, gw, gh) }, extra)); C.Dg = Dg; C.N = N; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
+        C.map = lightMap2(Dg, N, gw, gh, LT, P.sun || null, Object.assign({}, opts, { env: envOn(V, gw, gh), albedo: opts.bounce ? sSrc : null, planeMask: PL && LT.some((q) => q.pk != null) ? planeMask(P.plane, gw, gh) : null }, extra)); C.Dg = Dg; C.N = N; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
       }
       const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + SG.key;
       if (C.out && C.inH === inH && C.okey === okey) return new Uint8ClampedArray(C.out);
-      const px = RL.relightPixels(rgba, W, H, C.map, gw, gh), lights = (P.lights || []).filter((q) => !q.hidden && q.type !== "sign");
+      const px = RL.relightPixels(rgba, W, H, C.map, gw, gh), lights = LT.filter((q) => !q.hidden);
       if (SG.list.length) {   // 3.270.0 (L5): each sign's backlight, sharp at its own edge
         C.signs = C.signs || {};
         for (const q of SG.list) {
@@ -527,11 +634,11 @@
         const M = Math.max(gw, gh), zs = Math.max(0.01 * M, (clamp(+opts.shape, 0, 100) / 100) * 0.35 * M);
         for (const q of lights) {
           let back = false;
-          if (C.alpha && C.Dbase) { const e = emitters(q, gw, gh, C.Dbase, zs, M)[0], j = Math.round(clamp(e.y, 0, gh - 1)) * gw + Math.round(clamp(e.x, 0, gw - 1)); back = C.alpha[j] > 0.5 && e.z < C.Dg[j] * zs; }
+          if (C.alpha && C.Dbase) { const e = emitters(q, gw, gh, C.Dbase, zs, M, opts.wb)[0], j = Math.round(clamp(e.y, 0, gh - 1)) * gw + Math.round(clamp(e.x, 0, gw - 1)); back = C.alpha[j] > 0.5 && e.z < C.Dg[j] * zs; }
           (back ? behind : inFront).push(q);
         }
-        drawGlow(g, W, H, inFront); drawFixtures(g, W, H, inFront);
-        if (behind.length) { const t = doc.createElement("canvas"); t.width = W; t.height = H; const tg = t.getContext("2d"); drawGlow(tg, W, H, behind); drawFixtures(tg, W, H, behind); tg.globalCompositeOperation = "destination-out"; for (const f of sFr) tg.drawImage(f.canvas, 0, 0); g.drawImage(t, 0, 0); }
+        drawGlow(g, W, H, inFront, opts.wb, PL); drawFixtures(g, W, H, inFront, opts.wb, PL);
+        if (behind.length) { const t = doc.createElement("canvas"); t.width = W; t.height = H; const tg = t.getContext("2d"); drawGlow(tg, W, H, behind, opts.wb, PL); drawFixtures(tg, W, H, behind, opts.wb, PL); tg.globalCompositeOperation = "destination-out"; for (const f of sFr) tg.drawImage(f.canvas, 0, 0); g.drawImage(t, 0, 0); }
         px.set(g.getImageData(0, 0, W, H).data);
       }
       C.out = px; C.inH = inH; C.okey = okey;
@@ -545,11 +652,14 @@
       (P.lights || []).forEach(mv); if (st && st.L === L) st.lights.forEach(mv);
     };
     const layersLL = () => S.layers.filter(isLL);
-    function params() { return { lights: clone(st.lights), sun: clone(st.sun), opts: Object.assign({}, st.opts), env: st.envP, scope: st.scope, ai: st.ai }; }
+    function params() { const P = { lights: clone(st.lights), sun: clone(st.sun), opts: Object.assign({}, st.opts), env: st.envP, scope: st.scope, ai: st.ai }; if (st.plane) P.plane = clone(st.plane); return P; }
     function load(L, keepSel) {
       const P = (L && L.adj.params) || {}, V = P.env ? unpackEnv(P.env) : null;
       const sel = keepSel && st ? st.sel : -1;
-      st = { L, lights: clone(P.lights || []), sun: clone(P.sun || null), opts: Object.assign({ depth: "quick", dim: 25, shine: 20, shape: 60, shadows: true }, store.get("opts", {}), P.opts || {}), env: V, envP: P.env || null, scope: P.scope || "all", ai: P.ai || null, sel: 0, fast: false, lastP: L ? L.adj.params : null };
+      // 3.271.0: a NEW light layer starts with a camera white balance (📷 WB 4000 K - warm lamps stay warm, not orange) and Bounce 40;
+      // an older layer keeps its look (no WB, no bounce) until they are set on it
+      const kept = Object.assign({}, store.get("opts", {})); if (L) { delete kept.wb; delete kept.bounce; }
+      st = { L, lights: clone(P.lights || []), sun: clone(P.sun || null), opts: Object.assign({ depth: "quick", dim: 25, shine: 20, shape: 60, shadows: true }, L ? {} : { wb: 4000, bounce: 40 }, kept, P.opts || {}), env: V, envP: P.env || null, scope: P.scope || "all", ai: P.ai || null, plane: clone(P.plane || null), sel: 0, fast: false, lastP: L ? L.adj.params : null };
       st.sel = sel >= 0 && sel < st.lights.length ? sel : st.lights.length ? 0 : -1;
       return st;
     }
@@ -636,13 +746,46 @@
     /* the canvas: hits */
     const tol = () => 12 / (S.zoom || 1);
     const sunXY = (s) => { const q = sunState(s); return [clamp(0.5 + q.az / 200, 0.03, 0.97) * S.w, clamp(1 - q.el / 90, 0.03, 0.97) * S.h * 0.5]; };
-    const aimXY = (L) => { const a = L.aim || [0, 1], l = Math.hypot(a[0], a[1]) || 1, d = 72 / (S.zoom || 1);   /* 3.252.0: past the 3D gizmo's arms */ return [L.x * S.w + a[0] / l * d, L.y * S.h + a[1] / l * d]; };
+    const aimXY = (L) => {
+      if (L.tx != null && L.ty != null) return [L.tx * S.w, L.ty * S.h];   // 3.271.0: the white dot = its TARGET
+      const a = L.aim || [0, 1], l = Math.hypot(a[0], a[1]) || 1, d = 72 / (S.zoom || 1);   /* 3.252.0: past the 3D gizmo's arms */ return [L.x * S.w + a[0] / l * d, L.y * S.h + a[1] / l * d];
+    };
+    /* 3.271.0: the 📐 light plane of the session */
+    const PLn = () => (st && st.plane ? planeOf(st.plane) : null);
+    const planeShown = () => !!(st && st.plane && st.plane.show !== false);
+    /** put a light where (fx, fy) is - on the plane (pu, pv) when it is on it; its target moves with it, its drop scaled by the
+     *  plane's size there (a light pushed further away keeps aiming the same way, its cone smaller) */
+    function placeAt(L, fx, fy) {
+      const x0 = L.x, y0 = L.y, pl = L.pu != null ? PLn() : null; let nx = clamp(fx / S.w, -0.5, 1.5), ny = clamp(fy / S.h, -0.5, 1.5), k = 1;
+      if (pl) {
+        const uv = toPlane(pl, nx, ny); if (!uv) return false;
+        const k0 = planeJ(pl, L.pu, L.pv).k, J = planeJ(pl, uv[0], uv[1]); L.pu = uv[0]; L.pv = uv[1]; nx = J.x; ny = J.y; k = k0 > 1e-6 ? J.k / k0 : 1;
+      } else { nx = clamp(nx, 0, 1); ny = clamp(ny, 0, 1); }
+      if (L.tx != null) { L.tx = nx + (L.tx - x0) * k; L.ty = ny + (L.ty - y0) * k; }
+      if (L.x2 != null) { L.x2 = clamp(L.x2 + nx - x0, 0, 1); L.y2 = clamp(L.y2 + ny - y0, 0, 1); }
+      L.x = nx; L.y = ny; return true;
+    }
+    /** the plane changed (a corner dragged): its lights follow it */
+    function replane() { const pl = PLn(); if (!pl) return; for (const L of st.lights) if (L.pu != null) { const J = planeJ(pl, L.pu, L.pv), dx = J.x - L.x, dy = J.y - L.y; if (L.tx != null) { L.tx += dx; L.ty += dy; } L.x = J.x; L.y = J.y; } }
+    function setPlane(on) {
+      if (!begin()) return;
+      if (on === "remove") { for (const L of st.lights) { delete L.pu; delete L.pv; } st.plane = null; sync("📐 no light plane", true); E.renderOptions(); return; }
+      if (!st.plane) { st.plane = { pts: clone(PLANE0), show: true }; say("📐 a light plane (a ceiling): drag its four corners onto the ceiling's corners / lines - lights put on it stay on it, smaller and flatter further away"); }
+      else st.plane.show = on == null ? st.plane.show === false : !!on;
+      sync("📐 light plane", true); E.renderOptions();
+    }
+    function onPlane(L, on) {   // right-click ▸ 📐 On the plane
+      const pl = PLn(); if (!pl) return;
+      if (on) { const uv = toPlane(pl, L.x, L.y); if (!uv) { say("📐 that light is past the plane's horizon"); return; } L.pu = uv[0]; L.pv = uv[1]; } else { delete L.pu; delete L.pv; }
+      sync(on ? "📐 on the plane" : "📐 off the plane", true);
+    }
     const endXY = (L) => [(L.x2 == null ? L.x + (L.len || 0.18) : L.x2) * S.w, (L.y2 == null ? L.y : L.y2) * S.h];
     /** 3.270.0: where a sign light's marker is - the middle of its layer (as last drawn), else where it was put */
     const signXY = (L) => { const b = signAt.get(String(L.layer)); return b ? [b.cx * S.w, b.cy * S.h] : [L.x * S.w, L.y * S.h]; };
     function hitAt(x, y) {
       if (!st) return null; const t = tol();
       if (st.sun && st.sun.on !== false && Math.hypot(...sunXY(st.sun).map((v, i) => v - [x, y][i])) <= t * 1.4) return { k: "sun" };
+      if (planeShown()) for (let c = 0; c < 4; c++) { const q = st.plane.pts[c]; if (Math.hypot(q[0] * S.w - x, q[1] * S.h - y) <= t) return { k: "pc", c }; }   // 3.271.0: the plane's corners
       for (let i = st.lights.length - 1; i >= 0; i--) {
         const L = st.lights[i];
         if (L.type === "sign") { const [sx, sy] = signXY(L); if (Math.hypot(sx - x, sy - y) <= t * 1.2) return { k: "light", i }; continue; }
@@ -682,21 +825,28 @@
         const P = preset(S.tool);
         if (P.type === "sign") return signDown(fx, fy, P);
         if (P.type === "sun") { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); sunFrom(fx, fy); drag = { k: "sun" }; }
-        else { const L = Object.assign({}, P, { x: fx / S.w, y: fy / S.h, show: "glow" }); delete L.label; L.kind = S.tool.replace(/^light_/, ""); if (L.type === "line") { L.x2 = clamp(L.x + L.len, 0, 1); L.y2 = L.y; } st.lights.push(L); st.sel = st.lights.length - 1; drag = { k: L.type === "line" ? "end" : "light", i: st.sel }; }
+        else {
+          const L = Object.assign({}, P, { x: fx / S.w, y: fy / S.h, show: "glow" }); delete L.label; L.kind = S.tool.replace(/^light_/, ""); if (L.type === "line") { L.x2 = clamp(L.x + L.len, 0, 1); L.y2 = L.y; }
+          let k = 1; const pl = planeShown() ? PLn() : null, uv = pl ? toPlane(pl, L.x, L.y) : null;   // 3.271.0: on the 📐 plane when it is shown
+          if (uv) { L.pu = uv[0]; L.pv = uv[1]; k = clamp(planeJ(pl, uv[0], uv[1]).k, 0.1, 2); L.height = Math.min(+L.height || 0, 4); }   // flush with the plane (a ceiling light sits IN it - it throws its light down, not onto the ceiling round it)
+          if (L.type === "spot" || L.type === "wall") { const a = L.aim || [0, 1], l = Math.hypot(a[0], a[1]) || 1, dd = (L.type === "wall" ? 0.12 : 0.28) * k; L.tx = clamp(L.x + a[0] / l * dd * S.h / S.w, -0.5, 1.5); L.ty = clamp(L.y + a[1] / l * dd, -0.5, 1.5); }   // 3.271.0: a target (the white dot) - straight down from a downlight
+          st.lights.push(L); st.sel = st.lights.length - 1; drag = { k: L.type === "line" ? "end" : "light", i: st.sel };
+        }
         st.fast = true; sync("💡 a light", false); E.renderOptions(); return true;
       },
       move(e, fx, fy) {
         if (!st || !drag) return; const L = st.lights[drag.i];
         if (drag.k === "sun") sunFrom(fx, fy);
         else if (drag.k === "light" && L && L.type === "sign") { if (!drag.told) { drag.told = 1; say("🪧 a sign light stays on its layer - move the layer (the Move tool) and its light follows"); } return; }
-        else if (drag.k === "light" && L) { const dx = fx / S.w - L.x, dy = fy / S.h - L.y; L.x = clamp(fx / S.w, 0, 1); L.y = clamp(fy / S.h, 0, 1); if (L.type === "line" && L.x2 != null) { L.x2 = clamp(L.x2 + dx, 0, 1); L.y2 = clamp(L.y2 + dy, 0, 1); } }
-        else if ((drag.k === "gx" || drag.k === "gy") && L) { if (drag.k === "gx") L.x = clamp(fx / S.w - (drag.x0 - drag.lx * S.w) / S.w, 0, 1); else L.y = clamp(fy / S.h - (drag.y0 - drag.ly * S.h) / S.h, 0, 1); }
+        else if (drag.k === "light" && L) placeAt(L, fx, fy);   // 3.271.0: on the plane = along it (further away = smaller); its target comes along
+        else if ((drag.k === "gx" || drag.k === "gy") && L) { if (drag.k === "gx") placeAt(L, (fx / S.w - (drag.x0 - drag.lx * S.w) / S.w) * S.w, L.y * S.h); else placeAt(L, L.x * S.w, (fy / S.h - (drag.y0 - drag.ly * S.h) / S.h) * S.h); }
+        else if (drag.k === "pc" && st.plane) { st.plane.pts[drag.c] = [Math.round(fx / S.w * 10000) / 10000, Math.round(fy / S.h * 10000) / 10000]; replane(); }
         else if (drag.k === "gz" && L) { const d = ((fy - drag.y0) - (fx - drag.x0)) / Math.SQRT2 / (S.zoom || 1); L.height = Math.round(clamp(drag.h0 + d * 0.25, 0, 100)); }   // toward the viewer (down-left) = higher / nearer
-        else if (drag.k === "aim" && L) { const a = [fx - L.x * S.w, fy - L.y * S.h]; if (Math.hypot(...a) > 2) L.aim = a.map((v) => Math.round(v / Math.hypot(...a) * 1000) / 1000); }
+        else if (drag.k === "aim" && L) { const a = [fx - L.x * S.w, fy - L.y * S.h]; if (Math.hypot(...a) > 2) { L.aim = a.map((v) => Math.round(v / Math.hypot(...a) * 1000) / 1000); L.tx = Math.round(fx / S.w * 10000) / 10000; L.ty = Math.round(fy / S.h * 10000) / 10000; } }   // 3.271.0: the white dot = where it points
         else if (drag.k === "end" && L) { L.x2 = clamp(fx / S.w, 0, 1); L.y2 = clamp(fy / S.h, 0, 1); }
         sync(null, false);
       },
-      up() { const was = drag; drag = null; if (st) { st.fast = false; sync(was && was.k === "sun" ? "☀ the sun" : "💡 move a light", true); E.renderOptions(); } },
+      up() { const was = drag; drag = null; if (st) { st.fast = false; sync(was && was.k === "sun" ? "☀ the sun" : was && was.k === "pc" ? "📐 the light plane" : was && was.k === "aim" ? "💡 aim a light" : "💡 move a light", true); E.renderOptions(); } },
       key(e) {
         if ((e.key === "Escape" || e.key === "Enter") && st) { done(); E.renderOptions(); return true; }
         if ((e.key === "Delete" || e.key === "Backspace") && st && st.sel >= 0) { st.lights.splice(st.sel, 1); st.sel = st.lights.length - 1; sync("💡 delete a light", true); E.renderOptions(); return true; }
@@ -746,6 +896,9 @@
         + `<label title="The picture's shape the light follows">Shape <select data-lt="depth"><option value="quick"${st.opts.depth !== "ai" ? " selected" : ""}>⚡ Quick</option><option value="ai"${st.opts.depth === "ai" ? " selected" : ""}>✨ AI depth</option></select></label>`
         + n("dim", "Dim", st.opts.dim, 0, 100, 5, "Darken the picture's own light (a night scene)") + n("shine", "Shine", st.opts.shine, 0, 100, 5, "Highlights on what faces a light")
         + `<label><input type="checkbox" data-lt="shadows"${st.opts.shadows ? " checked" : ""}> Shadows</label>`
+        + n("wb", "📷 WB", st.opts.wb == null ? 6500 : st.opts.wb, 2000, 10000, 100, "The camera's white balance (K): lamps warmer than it look warm, cooler look blue - 4000 keeps 2700-3000 K lamps warm but not orange (6500 = as before)")
+        + n("bounce", "Bounce", st.opts.bounce == null ? 0 : st.opts.bounce, 0, 100, 5, "Light bouncing off what it lands on (in its colour) - a soft fill round the lit areas, as a real room has")
+        + `<span class="sep"></span><button class="${st.plane ? "" : "ghost"}" data-lt="plane" title="📐 A light plane (a ceiling): a perspective grid - lights put on it stay on it, smaller and flatter further away; drag its four corners onto the ceiling. Click again to hide / show it">📐 ${st.plane ? (st.plane.show === false ? "Show plane" : "Hide plane") : "Plane"}</button>${st.plane ? `<button class="ghost" data-lt="planeX" title="Remove the light plane (its lights stay where they are)">✕</button>` : ""}`
         + `<span class="sep"></span><label title="An HDRI: light from all round, as a 3D program lights with one - and its reflection on what is glossy">🌐 <select data-lt="env"><option value="">no HDRI</option>${Object.entries(ENVS).map(([k, v]) => `<option value="${k}"${st.env && st.env.name === v ? " selected" : ""}>${v}</option>`).join("")}${st.env && !Object.values(ENVS).includes(st.env.name) ? `<option value="cur" selected>${String(st.env.name).replace(/[<>&"]/g, "")}</option>` : ""}<option value="file">📂 a file (.hdr, .jpg, .png)…</option></select></label>`
         + (st.env ? n("envRot", "Turn°", st.env.rot, -180, 180, 5, "Spin the HDRI round you: where its bright parts come from")
           + n("envExp", "Exp", st.env.exposure, -6, 6, 0.25, "Exposure in stops: +1 = twice as bright")
@@ -767,13 +920,15 @@
         if (k === "scope") { el.onchange = () => setScope(el.value); return; }
         if (k === "env") { el.onchange = () => { const v = el.value; if (v === "cur") return; if (v === "file") { const f = doc.createElement("input"); f.type = "file"; f.accept = ".hdr,image/*"; f.style.display = "none"; doc.body.appendChild(f); f.onchange = () => { if (f.files && f.files[0]) loadEnvFile(f.files[0]); else E.renderOptions(); f.remove(); }; f.click(); return; } setEnv(v || null); }; return; }
         if (k === "glossFrom") { el.onchange = () => glossFrom(el.value); return; }
+        if (k === "plane") { el.onclick = () => setPlane(); return; }
+        if (k === "planeX") { el.onclick = () => setPlane("remove"); return; }
         if (k === "mode") { el.onchange = () => { const L = st.lights[st.sel]; if (!L) return; L.mode = SIGN_MODES[el.value] ? el.value : "halo"; sync("🪧 " + L.mode, true); E.renderOptions(); }; return; }
         if (k === "color") { const put = (final) => { const L = st.lights[st.sel]; if (!L) return; L.color = el.value; sync("🪧 colour", final); if (final) E.renderOptions(); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }
         if (k === "colorK") { el.onclick = () => { const L = st.lights[st.sel]; if (!L) return; delete L.color; sync("🪧 Kelvin colour", true); E.renderOptions(); }; return; }
         el.onkeydown = (ev) => ev.stopPropagation();
         const set = (final) => {
           const v = el.type === "checkbox" ? el.checked : +el.value; if (el.type !== "checkbox" && !Number.isFinite(v)) return;
-          if (["dim", "shine", "shadows"].includes(k)) { st.opts[k] = v; store.set("opts", Object.assign({}, st.opts, { depth: "quick" })); }
+          if (["dim", "shine", "shadows", "wb", "bounce"].includes(k)) { st.opts[k] = v; store.set("opts", Object.assign({}, st.opts, { depth: "quick" })); }
           else if (st.env && ["envRot", "envExp", "envStr", "gloss"].includes(k)) { st.env[{ envRot: "rot", envExp: "exposure", envStr: "strength", gloss: "gloss" }[k]] = v; envChanged(final); return; }
           else if (preset(S.tool).type === "sun" || (!st.lights[st.sel] && st.sun)) { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); st.sun[k] = v; }
           else if (st.lights[st.sel] && (k === "px" || k === "py")) st.lights[st.sel][k === "px" ? "x" : "y"] = clamp(v / 100, 0, 1);
@@ -796,6 +951,7 @@
         doc.body.appendChild(m); const off2 = (ev) => { if (!m.contains(ev.target)) { m.remove(); doc.removeEventListener("pointerdown", off2, true); } }; doc.addEventListener("pointerdown", off2, true);
         return;
       }
+      if (st.plane && L.type !== "sun") item("📐 On the light plane", () => onPlane(L, L.pu == null), L.pu != null);   // 3.271.0
       item("Glow (a soft bloom where it is)", show("glow"), (L.show || "glow") === "glow"); item("Draw the fixture", show("fixture"), L.show === "fixture"); item("Invisible (only its light)", show("invisible"), L.show === "invisible");
       item("🗑 Delete", () => { st.lights.splice(h.i, 1); st.sel = st.lights.length - 1; sync("💡 delete a light", true); E.renderOptions(); });
       doc.body.appendChild(m); const off = (ev) => { if (!m.contains(ev.target)) { m.remove(); doc.removeEventListener("pointerdown", off, true); } }; doc.addEventListener("pointerdown", off, true);
@@ -808,6 +964,15 @@
       if (st.L && st.L.adj.params !== st.lastP && !drag) load(st.L, true);   // undo / redo changed it
       g.save();
       const r = 8 * px;
+      if (planeShown()) {   // 3.271.0: the 📐 light plane - a perspective grid, its four corners to drag
+        const pl = PLn();
+        if (pl) {
+          g.lineWidth = 1 * px; g.strokeStyle = "rgba(120,200,255,0.55)"; g.setLineDash([]);
+          for (const [a, b] of planeGrid(pl, 8, 3)) { g.beginPath(); g.moveTo(a[0] * S.w, a[1] * S.h); g.lineTo(b[0] * S.w, b[1] * S.h); g.stroke(); }
+          g.lineWidth = 2 * px; g.strokeStyle = "rgba(120,200,255,0.95)"; g.beginPath(); st.plane.pts.forEach((q, c) => (c ? g.lineTo(q[0] * S.w, q[1] * S.h) : g.moveTo(q[0] * S.w, q[1] * S.h))); g.closePath(); g.stroke();
+          st.plane.pts.forEach((q) => { g.fillStyle = "#78c8ff"; g.fillRect(q[0] * S.w - 5 * px, q[1] * S.h - 5 * px, 10 * px, 10 * px); g.strokeStyle = "#000"; g.lineWidth = 1 * px; g.strokeRect(q[0] * S.w - 5 * px, q[1] * S.h - 5 * px, 10 * px, 10 * px); });
+        }
+      }
       st.lights.forEach((L, i) => {
         if (L.type === "sign") {   // 3.270.0: its layer's box, dashed, and a marker in its middle
           const b = signAt.get(String(L.layer)), [x, y] = signXY(L), c = `rgb(${signRGB(L).join(",")})`;
@@ -819,8 +984,19 @@
         }
         const x = L.x * S.w, y = L.y * S.h, c = `rgb(${kelvinRGB(L.kelvin).join(",")})`;
         g.lineWidth = 1.5 * px; g.strokeStyle = "#000";
-        if (L.type === "spot" || L.type === "wall") { const [ax, ay] = aimXY(L); g.setLineDash([4 * px, 3 * px]); g.beginPath(); g.moveTo(x, y); g.lineTo(ax, ay); g.strokeStyle = "#fff"; g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(ax, ay, 5 * px, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#000"; g.stroke(); }
+        if (L.type === "spot" || L.type === "wall") {
+          const [ax, ay] = aimXY(L);
+          if (L.tx != null) {   // 3.271.0: the cone to its target - the outer edge (where it fades out) and, dashed, where it is at full strength
+            const K = coneShape(L, S.w, S.h); g.save();
+            g.beginPath(); g.moveTo(x, y); g.lineTo(K.a[0], K.a[1]); g.ellipse(K.cx, K.cy, K.r, K.r * K.flat, 0, Math.PI, 0, true); g.lineTo(x, y); g.closePath();
+            g.fillStyle = c; g.globalAlpha = i === st.sel ? 0.16 : 0.08; g.fill(); g.globalAlpha = i === st.sel ? 0.9 : 0.5; g.strokeStyle = c; g.lineWidth = 1.2 * px; g.stroke();
+            g.beginPath(); g.ellipse(K.cx, K.cy, K.r, K.r * K.flat, 0, 0, Math.PI * 2); g.stroke();
+            g.setLineDash([4 * px, 3 * px]); g.beginPath(); g.ellipse(K.cx, K.cy, K.ri, K.ri * K.flat, 0, 0, Math.PI * 2); g.stroke(); g.restore();
+          }
+          g.setLineDash([4 * px, 3 * px]); g.beginPath(); g.moveTo(x, y); g.lineTo(ax, ay); g.strokeStyle = "#fff"; g.lineWidth = 1.5 * px; g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(ax, ay, 5 * px, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#000"; g.stroke();
+        }
         if (L.type === "line") { const [ex, ey] = endXY(L); g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.lineWidth = 4 * px; g.strokeStyle = c; g.stroke(); g.lineWidth = 1.5 * px; g.beginPath(); g.arc(ex, ey, 5 * px, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#000"; g.stroke(); }
+        if (L.pu != null && planeShown()) { const pl = PLn(); if (pl) { const J = planeJ(pl, L.pu, L.pv, S.w, S.h), s0 = acrossOf(pl, S.w, S.h); g.save(); g.transform(J.ju[0] / s0, J.ju[1] / s0, J.jv[0] / s0, J.jv[1] / s0, x, y); g.beginPath(); g.arc(0, 0, 0.03 * Math.max(S.w, S.h), 0, Math.PI * 2); g.strokeStyle = "#78c8ff"; g.lineWidth = 1.5 * px; g.stroke(); g.restore(); } }   // 3.271.0: on the plane - its flat footprint
         g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = c; g.globalAlpha = L.show === "invisible" ? 0.45 : 0.95; g.fill(); g.globalAlpha = 1;
         g.lineWidth = (i === st.sel ? 3 : 1.5) * px; g.strokeStyle = i === st.sel ? "#fff" : "#000"; g.stroke();
         if (i === st.sel && L.type !== "line") {    // 3.252.0: move it in 3D - X red, Y green, Z (height, toward you) blue
@@ -907,7 +1083,18 @@
     /* leaving the tool ends the session (everything is on the layer already); Image ▸ ✨ Relight opens it */
     const setBase = E.setTool;
     E.setTool = function (t) { const was = S.tool; if (isLT(was) && !isLT(t) && st) { E.commitLive(); st = null; } const r = setBase.apply(this, arguments); if (isLT(t) && S.w) { begin(); E.renderOptions(); } return r; };
-    E.lights = { begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
+    /* 3.271.0 (Tim: "a lighting layer will automatically show the grid when clicked and all the lights in the layer will remain
+       editable individually"): a click on a light layer in Layers opens the light tools on it (the last one used), its grid shown */
+    const rowBase = E.onLayerRowClick;
+    E.onLayerRowClick = (Ly) => {
+      if (rowBase) { try { rowBase(Ly); } catch (e) { /* the other listener */ } }
+      if (!isLL(Ly)) return;
+      if (!isLT(S.tool)) { st = null; E.setTool(store.get("tool", "light_down")); }
+      else { st = null; begin(); E.renderOptions(); E.drawOverlay(); }
+    };
+    const toolBase = E.setTool;
+    E.setTool = function (t) { if (isLT(t)) store.set("tool", t); return toolBase.apply(this, arguments); };
+    E.lights = { begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
   }
   const PCLights = Object.assign({ install }, pure);
   if (isNode) module.exports = PCLights;

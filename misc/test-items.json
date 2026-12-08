@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.271.0": [
+      {
+        "id": "plane-grid",
+        "text": "On a room photo pick 💡 Downlight, press 📐 Plane on the top bar and drag its four blue corners onto the ceiling's corners / lines. Click the ceiling to put downlights: they sit flat in it (Draw the fixture = a flat trim ring), smaller further away; drag one further back - it stays on the ceiling",
+        "where": "🖼 Image editor ▸ 💡 F9 ▸ 📐 Plane"
+      },
+      {
+        "id": "plane-target",
+        "text": "Each downlight has a white dot below it = where it points, with its cone drawn (solid = where it fades out, dashed = full strength); drag the dot onto the floor / a wall and the light lands there. The ceiling round a downlight is not lit any more (only its flat glow) - compare with an AI-lit version",
+        "where": "🖼 Image editor ▸ 💡 Downlight"
+      },
+      {
+        "id": "plane-layer",
+        "text": "Switch to the Move tool, then click the 💡 Lighting layer in Layers: the light tools open on it with its grid and every light editable. A new light layer has 📷 WB 4000 (warm lamps warm, not orange) and Bounce 40 (the floor's light fills round it) on the top bar",
+        "where": "🖼 Image editor ▸ Layers ▸ 💡 Lighting"
+      }
+    ],
     "3.270.0": [
       {
         "id": "sign-halo",

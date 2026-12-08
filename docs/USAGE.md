@@ -13144,6 +13144,17 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   **🎨** colour (a red neon; **K** goes back), **lm** and **Spread** (how far the light reaches past the sign). A layer that fills
   the picture (the background) is not a sign. With the light layer set to **Light ▸ layers below**, a sign above it still throws
   its halo, but a Lightbox / neon face needs the sign below the light layer (or **Light ▸ all layers**).
+- (3.271.0) **📐 The light plane, targets and a better look** (your notes on a real room): **📐 Plane** on the light tools' top bar
+  puts a perspective **grid** on the picture - drag its four blue corners onto the ceiling's corners (or along its lines). Lights
+  you click while it shows go **on the plane**: drag one further back and it stays on the ceiling, smaller; its glow and
+  **Draw the fixture** lie **flat** in the ceiling (a trim ring and lens, not a ball), and it no longer lights the ceiling round
+  itself - only below. Right-click a light ▸ **📐 On the light plane** puts it on / takes it off; **Hide plane** / **✕** on the
+  top bar. A spot, downlight or wall light's **white dot is its target** - where it points (a new downlight's is straight below
+  it): drag it onto the floor or a wall and the light lands there; its **cone** is drawn (solid = where it fades out, dashed =
+  full strength). **📷 WB** is the camera's white balance - at 4000 K, 2700-3000 K lamps look warm, not orange - and
+  **Bounce** lets light that lands bounce off what it lands on, in its colour (a lit wooden floor warms what is round it); a
+  new light layer starts at WB 4000, Bounce 40 (an older one keeps its look until you set them). **Clicking a 💡 Lighting layer
+  in Layers** opens the light tools on it, its grid shown and every light editable.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:
