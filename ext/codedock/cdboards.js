@@ -4,7 +4,9 @@
  * on it - an ESP32's own USB, a USB-serial chip (CP210x / CH340 / CH9102 / FTDI: an ESP32 board or an Arduino clone behind it),
  * an Arduino's own id, what arduino-cli matched - looked at again every 3 s while the panel is open (a board plugged in shows
  * NEW); ⚡ Identify asks the chip itself (esptool: ESP32 / -S3 / -C3…, features, flash, PSRAM, MAC, its board id); ✓ Use = the
- * board the next steps (compile, upload, the serial monitor) work with, shown on the bar. cardHtml / kindIcon are pure. */
+ * board the next steps (compile, upload, the serial monitor) work with, shown on the bar. cardHtml / kindIcon are pure.
+ * 3.262.0: a port of the board picked for now (the Freenove ESP32-S3 WROOM Lite: its CH343 UART port / its native USB port) says
+ * so (🎯), ⚡ Identify says whether the chip fits it, and ✓ Use takes the board's own settings (its full FQBN). */
 (function (root) {
   "use strict";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -21,12 +23,15 @@
     h += `<div class="cdbline">${esc(g.name || "")}${vp ? ` <span class="cdbdim">(${esc(vp)}${p.maker ? " · " + esc(p.maker) : ""})</span>` : ""}</div>`;
     if (g.note) h += `<div class="cdbdim">${esc(g.note)}${g.driver ? ` - Windows needs the ${esc(g.driver)} driver if no port shows` : ""}</div>`;
     if (g.chips) h += `<div class="cdbdim">one of: ${g.chips.map(esc).join(", ")} - ⚡ Identify says which</div>`;
+    const pr = p.profile;   // 3.262.0: a port of the board picked for now (lib/boardProfiles.js)
+    if (pr) h += `<div class="cdbprof">🎯 <b>${esc(pr.name)}</b> - ${esc(pr.label)}<div class="cdbdim">${esc(pr.serial)} · ${esc(pr.note)}</div></div>`;
     if (p.boards && p.boards.length) h += `<div class="cdbline">arduino-cli: ${p.boards.map((b) => `<b>${esc(b.name)}</b> <code>${esc(b.fqbn)}</code>`).join(", ")}</div>`;
     else if (g.fqbn) h += `<div class="cdbline">board id: <code>${esc(g.fqbn)}</code></div>`;
     if (id) {
       if (id.busy) h += `<div class="cdbdim">⚡ asking the chip…</div>`;
       else if (id.ok) h += `<div class="cdbid"><b>${esc(id.chipFull || id.chip)}</b>${id.flash ? ` · flash ${esc(id.flash)}` : ""}${id.psram ? ` · ${esc(id.psram.replace(/^Embedded\s*/i, ""))}` : ""}${id.crystal ? ` · ${esc(id.crystal)}` : ""}${id.usbMode ? ` · USB: ${esc(id.usbMode)}` : ""}`
-        + `<div class="cdbdim">${esc((id.features || []).join(", "))}${id.mac ? ` · MAC ${esc(id.mac)}` : ""}</div>${id.fqbn ? `<div>board id: <code>${esc(id.fqbn)}</code></div>` : ""}</div>`;
+        + `<div class="cdbdim">${esc((id.features || []).join(", "))}${id.mac ? ` · MAC ${esc(id.mac)}` : ""}</div>${id.fqbn ? `<div>board id: <code>${esc(id.fqbn)}</code></div>` : ""}`
+        + (id.profile ? (id.profile.fits ? `<div class="cdbok">✓ it is the ${esc(id.profile.short)} (ESP32-S3, 8 MB flash, 8 MB PSRAM) - its own settings are used</div>` : id.profile.fits === false ? `<div class="cdbbad">not the ${esc(id.profile.short)}: ${esc(id.profile.why)} - the plain ${esc(id.family || id.chip)} settings are used</div>` : "") : "") + `</div>`;
       else h += `<div class="cdbbad">⚡ ${esc(id.why || id.error || "no answer")}${id.tail ? `<div class="cdbdim">${esc(id.tail)}</div>` : ""}</div>`;
     }
     return h + `</div>`;
@@ -76,13 +81,20 @@
   async function identify(port) {
     ids[port] = { busy: true }; render();
     try { ids[port] = await getJ("/api/boards/identify", { port }); } catch (e) { ids[port] = { ok: false, why: e.message }; }
-    const id = ids[port]; if (id.ok && use && use.port === port) { use.name = id.chip; use.fqbn = id.fqbn || use.fqbn; keepUse(); chip(); }
+    const id = ids[port];
+    if (id.ok && use && use.port === port) {   // the board in use: a profile kept when the chip fits it, dropped when it does not
+      if (!use.profile || (id.profile && id.profile.fits === false)) { use.name = id.chip; use.fqbn = id.fqbn || use.fqbn; use.profile = null; use.portKind = null; }
+      keepUse(); chip();
+    }
     render(); return id;
   }
   function choose(port) {
     const p = ((last && last.ports) || []).find((x) => x.path === port); if (!p) return null;
     const id = ids[port], b = (p.boards || [])[0];
-    use = { port, name: (id && id.ok && id.chip) || (b && b.name) || p.guess.name, fqbn: (id && id.ok && id.fqbn) || (b && b.fqbn) || p.guess.fqbn || null, vid: p.vid, pid: p.pid };
+    const pr = p.profile && !(id && id.ok && id.profile && id.profile.fits === false) ? p.profile : null;   // 3.262.0: the board's own settings
+    use = pr ? { port, name: `${pr.short} · ${pr.port === "uart" ? "UART" : "USB"}`, fqbn: pr.fqbn, profile: pr.profile, portKind: pr.port, vid: p.vid, pid: p.pid }
+      : { port, name: (id && id.ok && id.chip) || (b && b.name) || p.guess.name, fqbn: (id && id.ok && id.fqbn) || (b && b.fqbn) || p.guess.fqbn || null, vid: p.vid, pid: p.pid };
+    try { root.localStorage.removeItem("h3.codedock.target"); } catch (e) { /* fine */ }   // 📝 follows the board picked here
     keepUse(); chip(); render(); return use;
   }
   async function install() {

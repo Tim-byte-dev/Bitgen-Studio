@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.262.0": [
+      {
+        "id": "fns3-port",
+        "text": "Plug the Freenove ESP32-S3 Lite in by its CH343 port (and/or its native USB port): 💻 Code ▸ 🔌 marks it 🎯 Freenove ESP32-S3 WROOM Lite - UART port (CH343) / native USB port; ⚡ Identify says ✓ it is the Freenove S3 Lite; ✓ Use puts 🔌 COMx · Freenove S3 Lite · UART on the bar",
+        "where": "💻 Code docker ▸ 🔌"
+      },
+      {
+        "id": "fns3-check",
+        "text": "📝 ▸ for = Freenove S3 Lite · UART port (CH343); ⚙ shows 8 MB flash / OPI PSRAM; ＋ New ▸ Board check (flash + PSRAM); ✓ Verify - it compiles (no pin warnings)",
+        "where": "💻 Code docker ▸ 📝"
+      },
+      {
+        "id": "fns3-pins",
+        "text": "📝 ▸ 📌 Pins shows the blue LED 2, RGB 48, BOOT 0 and the pins that are not free; put pinMode(36, OUTPUT); in a sketch and ✓ Verify - a warning says GPIO 36 is wired to the OPI PSRAM and a click goes to the line",
+        "where": "💻 Code docker ▸ 📝"
+      }
+    ],
     "3.261.0": [
       {
         "id": "arduino-setup",

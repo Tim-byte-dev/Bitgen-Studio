@@ -5,7 +5,7 @@
 //   GET  /api/arduino/sketches         {dir, sketches [{name, changed}], templates}
 //   POST /api/arduino/sketches         {name, template} -> the new sketch {name, dir, files}
 //   GET  /api/arduino/sketch?name=     {name, dir, files [{name, text}]}     POST /api/arduino/sketch {name, files} -> {saved}
-//   POST /api/arduino/compile          {name, fqbn} -> the job (its result {ok, problems, size, error, secs, missingCore})
+//   POST /api/arduino/compile          {name, fqbn, profile?} -> the job (its result {ok, problems, size, error, secs, missingCore})
 //   GET  /api/arduino/job              the job {id, kind, state, lines, result, error}
 "use strict";
 const express = require("express");
@@ -21,7 +21,7 @@ function mount(app) {
   app.post("/api/arduino/sketches", json, wrap((b) => A.create(String(b.name || ""), String(b.template || "blank"))));
   app.get("/api/arduino/sketch", wrap((_b, req) => A.read(String(req.query.name || ""))));
   app.post("/api/arduino/sketch", json, wrap((b) => A.write(String(b.name || ""), b.files)));
-  app.post("/api/arduino/compile", json, wrap((b) => A.compile(String(b.name || ""), String(b.fqbn || ""))));
+  app.post("/api/arduino/compile", json, wrap((b) => A.compile(String(b.name || ""), String(b.fqbn || ""), b.profile ? String(b.profile) : null)));
   app.get("/api/arduino/job", wrap(() => A.job() || {}));
 }
 

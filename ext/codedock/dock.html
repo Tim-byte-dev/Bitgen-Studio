@@ -34,6 +34,14 @@
           #codedock .cdbnew { font-size: 10px; padding: 0 5px; border-radius: 6px; background: #3fb950; color: #000; white-space: nowrap; }
           #codedock .cdboards code { font: 11px ui-monospace, Consolas, monospace; background: #222; padding: 0 4px; border-radius: 3px; }
           /* 3.261.0: 📝 sketches (cdarduino.js) */
+          /* 3.262.0: the board picked for now (🎯 profile line, ⚙ settings, 📌 pins) */
+          #codedock .cdbprof { margin: 3px 0; padding: 3px 6px; border-left: 3px solid var(--tiger, #f5a623); }
+          #codedock .cdbok { color: #7bd88f; }
+          #codedock .cdainfo { font-size: 11px; opacity: .8; padding: 0 6px 3px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+          #codedock .cdapins { font-size: 11px; padding: 4px 8px; max-height: 40%; overflow: auto; border-top: 1px solid rgba(128,128,128,.3); }
+          #codedock .cdapins table { border-collapse: collapse; } #codedock .cdapins td { padding: 1px 8px 1px 0; vertical-align: top; }
+          #codedock .cdapins .pn { display: inline-block; min-width: 22px; padding: 0 3px; margin: 1px; border-radius: 3px; background: rgba(128,128,128,.18); text-align: center; }
+          #codedock .cdapins .pn.bad { background: rgba(255,82,82,.3); } #codedock .cdapins .pn.strap { background: rgba(245,166,35,.3); } #codedock .cdapins .pn.mine { background: rgba(123,216,143,.3); }
           #codedock #cdSketchBtn.on { border-color: var(--tiger, #f5a623); color: var(--tiger, #f5a623); }
           #codedock .cdsketch { display: flex; flex-direction: column; gap: 4px; padding: 4px 6px; font-size: 12px; color: #ddd; }
           #codedock .cdsketch[style*="display: none"] { display: none !important; }

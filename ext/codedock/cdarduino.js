@@ -6,7 +6,13 @@
  *   EDITOR     a tab per file, line numbers, Tab = 2 spaces; 💾 Save (Ctrl+S)
  *   ✓ VERIFY   compiles for the board picked in 🔌 (✓ Use) or the board id typed; errors / warnings listed - a click goes to the line;
  *              the flash / RAM it takes; a missing core = its ⬇ offered
- * problemsHtml / lineStart are pure. */
+ * problemsHtml / lineStart are pure.
+ * 3.262.0 - TAILORED TO THE BOARD ON THE DESK (Tim: "this is the board i am using now, lets taylor it for this board for now" - the
+ * Freenove ESP32-S3 WROOM Lite): "for" is a board pick - the S3 Lite's UART port (CH343) / its native USB port (each with the maker's
+ * own settings: 8 MB flash, OPI PSRAM, 8 MB partitions… - GET /api/boards/profiles works the FQBN out) or "another board" (the typed
+ * id); ⚙ the settings in words; 📌 Pins (on-board LEDs / BOOT, the pins taken by PSRAM / USB / Serial, the strapping pins, the free
+ * ones - the sketch's own pins marked); ＋ New offers the board's own sketches first; ✓ Verify checks the pins the sketch uses.
+ * pinsHtml / targetOf / usedPins are pure. */
 (function (root) {
   "use strict";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -18,12 +24,40 @@
   }
   const kb = (n) => (n >= 1024 * 1024 ? (n / 1048576).toFixed(1) + " MB" : Math.round(n / 1024) + " KB");
   function sizeText(s) { if (!s) return ""; const f = s.flashMax ? ` (${Math.round(s.flash / s.flashMax * 100)}%)` : ""; const r = s.ramMax ? `, globals ${kb(s.ram)} of ${kb(s.ramMax)} (${Math.round(s.ram / s.ramMax * 100)}%)` : ""; return `flash ${kb(s.flash)}${s.flashMax ? " of " + kb(s.flashMax) : ""}${f}${r}`; }
-  const api = { lineStart, problemsHtml, sizeText };
+  /** 📌 the board's pins (pure): P = a /api/boards/profiles profile, used = the GPIO numbers the open sketch uses */
+  function pinsHtml(P, used) {
+    if (!P || !P.pins) return "";
+    const u = new Set(used || []), x = P.pins, taken = Object.keys(x.taken).map(Number), usb = Object.keys(x.usb).map(Number), ser = Object.keys(x.serial).map(Number), strap = Object.keys(x.strapping).map(Number);
+    const cls = (g) => (taken.includes(g) || usb.includes(g) ? "bad" : strap.includes(g) ? "strap" : "") + (u.has(g) ? " mine" : "");
+    const pn = (g, t) => `<span class="pn ${cls(g)}" data-g="${g}" title="${esc(t || "GPIO " + g)}">${g}</span>`;
+    const free = x.headers.filter((g) => !taken.includes(g) && !usb.includes(g) && !ser.includes(g) && !x.onBoard.some((o) => o.gpio === g)).sort((a, b) => a - b);
+    const tag = (g) => [x.touch.includes(g) ? "touch T" + g : "", x.adc1.includes(g) ? "ADC1" : x.adc2.includes(g) ? "ADC2 (not with Wi-Fi on)" : "", x.jtag.includes(g) ? "JTAG" : "", x.strapping[g] ? "strapping: " + x.strapping[g] : ""].filter(Boolean).join(", ");
+    return `<b>📌 ${esc(P.name)}</b> <span class="cdbdim">(${esc(P.model || "")}, ${esc(P.chip)})</span> - <span class="pn mine">n</span> = used by this sketch<table>`
+      + `<tr><td>on the board</td><td>${x.onBoard.map((o) => `${pn(o.gpio, o.what)} ${esc(o.what)}`).join(" · ")}</td></tr>`
+      + `<tr><td>not free</td><td>${taken.map((g) => pn(g, x.taken[g])).join("")} ${esc(x.taken[taken[0]] || "")} · ${usb.map((g) => pn(g, "USB " + x.usb[g])).join("")} native USB · ${ser.map((g) => pn(g, "Serial " + x.serial[g])).join("")} Serial (UART port)</td></tr>`
+      + `<tr><td>careful</td><td>${strap.map((g) => `${pn(g, x.strapping[g])} ${esc(x.strapping[g])}`).join(" · ")}</td></tr>`
+      + `<tr><td>free</td><td>${free.map((g) => pn(g, tag(g))).join("")} <span class="cdbdim">(hover for touch / ADC; ADC2 cannot read while Wi-Fi is on)</span></td></tr></table>`;
+  }
+  /** the board "for" means (pure): v = the pick ("prof:<id>:<port>" | "other"), profiles, typed id -> {fqbn, profile, port, P} */
+  function targetOf(v, profiles, typed) {
+    const m = /^prof:([^:]+):(\w+)$/.exec(String(v || ""));
+    const P = m && (profiles || []).find((x) => x.id === m[1]);
+    if (P && P.ports[m[2]]) return { fqbn: P.ports[m[2]].fqbn, profile: P.id, port: m[2], P };
+    return { fqbn: String(typed || "").trim(), profile: null, port: null, P: null };
+  }
+  /** the GPIO numbers a sketch's text uses in pinMode / digitalWrite… or a *pin* / *led* constant (for 📌's marks) */
+  function usedPins(text) {
+    const out = new Set(), t = String(text || "").replace(/\/\/.*$/gm, "");
+    for (const m of t.matchAll(/\b(?:pinMode|digitalWrite|digitalRead|analogRead|analogWrite|ledcAttach(?:Pin)?|touchRead)\s*\(\s*(\d{1,2})\b/g)) out.add(+m[1]);
+    for (const m of t.matchAll(/^\s*(?:#define\s+(\w+)\s+(\d{1,2})\b|(?:const\s+)?(?:int|uint8_t|byte)\s+(\w+)\s*=\s*(\d{1,2})\s*;)/gm)) { const n = m[1] || m[3]; if (/pin|led|button|btn|rgb|relay|buzzer|sda|scl/i.test(n)) out.add(+(m[2] || m[4])); }
+    return [...out];
+  }
+  const api = { lineStart, problemsHtml, sizeText, pinsHtml, targetOf, usedPins };
   const doc = root.document;
   if (!doc) { if (typeof module !== "undefined" && module.exports) module.exports = api; return; }
 
   const $ = (id) => doc.getElementById(id), KEY = "h3.codedock.sketch";
-  let on = false, st = null, sk = null, cur = 0, dirty = false, poll = null, lastJob = null, fqbnTyped = "";
+  let on = false, st = null, sk = null, cur = 0, dirty = false, poll = null, lastJob = null, fqbnTyped = "", profiles = null, profCur = null, pinsOn = false;
   try { fqbnTyped = root.localStorage.getItem("h3.codedock.fqbn") || ""; } catch (e) { /* fine */ }
   const getJ = async (u, body) => { const r = await root.fetch(u, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j; };
   const board = () => (root.H3CodeBoards && root.H3CodeBoards.board && root.H3CodeBoards.board()) || null;
@@ -36,8 +70,10 @@
     box.innerHTML = `<div class="cdatop" id="cdaSetup"></div>
       <div class="cdabar"><select id="cdaPick" title="Your sketches (a folder each)"></select><button type="button" class="ghost" id="cdaNew" title="A new sketch from a template">＋ New</button>
         <span id="cdaTabs" style="display:flex;gap:3px;flex-wrap:wrap"></span><span style="flex:1"></span>
-        <label title="The board it is compiled for - from 🔌 ✓ Use, or type a board id (FQBN) like esp32:esp32:esp32s3">for <input id="cdaFqbn" style="width:170px" placeholder="esp32:esp32:esp32s3"></label>
+        <label title="The board it is compiled for - the Freenove ESP32-S3 Lite's ports with its own settings, or another board (its id)">for <select id="cdaTarget"></select></label>
+        <input id="cdaFqbn" style="width:170px" placeholder="esp32:esp32:esp32s3" title="Another board: its id (FQBN), or from 🔌 ✓ Use">
         <button type="button" class="ghost" id="cdaSave" title="Save the sketch's files (Ctrl+S)">💾</button><button type="button" id="cdaVerify" title="Compile it for the board (✓ Verify) - errors go to their line">✓ Verify</button></div>
+      <div class="cdainfo" id="cdaInfo"></div><div class="cdapins" id="cdaPins" style="display:none"></div>
       <div class="cdaedit"><pre class="cdagutter" id="cdaGutter"></pre><textarea id="cdaText" spellcheck="false" wrap="off"></textarea></div>
       <div class="cdaprobs" id="cdaProbs"></div><div class="cdaout" id="cdaOut"></div>`;
     $("cdaPick").onchange = () => openSketch($("cdaPick").value);
@@ -45,7 +81,9 @@
     $("cdaSave").onclick = () => save();
     $("cdaVerify").onclick = () => verify();
     $("cdaFqbn").value = fqbn();
-    $("cdaFqbn").onchange = () => { fqbnTyped = $("cdaFqbn").value.trim(); try { root.localStorage.setItem("h3.codedock.fqbn", fqbnTyped); } catch (e) { /* fine */ } };
+    $("cdaFqbn").onchange = () => { fqbnTyped = $("cdaFqbn").value.trim(); try { root.localStorage.setItem("h3.codedock.fqbn", fqbnTyped); } catch (e) { /* fine */ } if ($("cdaTarget").value !== "other") { $("cdaTarget").value = "other"; pickTarget("other"); } };
+    $("cdaTarget").onchange = () => pickTarget($("cdaTarget").value);
+    $("cdaInfo").onclick = (e) => { if (e.target.closest("[data-act=pins]")) { pinsOn = !pinsOn; pins(); } };
     const ta = $("cdaText");
     ta.oninput = () => { if (sk && sk.files[cur]) { sk.files[cur].text = ta.value; dirty = true; gutter(); } };
     ta.onscroll = () => { $("cdaGutter").scrollTop = ta.scrollTop; };
@@ -57,12 +95,46 @@
     $("cdaProbs").onclick = (e) => { const d = e.target.closest(".cdaprob"); if (d && lastJob && lastJob.result) go(lastJob.result.problems[+d.dataset.i]); };
     $("cdaSetup").onclick = (e) => { const b = e.target.closest("[data-act]"); if (!b) return; if (b.dataset.act === "cli") startJob("/api/arduino/install-cli", {}); else if (b.dataset.act === "core") startJob("/api/arduino/install-core", { id: b.dataset.id }); };
   }
+  /* ---- 3.262.0: the board pick ---- */
+  const TKEY = "h3.codedock.target";
+  function wantTarget() {   // the user's own pick, else the board 🔌 ✓ Use picked, else the board picked for now
+    let t = ""; try { t = root.localStorage.getItem(TKEY) || ""; } catch (e) { /* fine */ }
+    if (t) return t;
+    const b = board();
+    if (b && b.profile) return `prof:${b.profile}:${b.portKind || "uart"}`;
+    if (b || fqbnTyped) return "other";
+    const P = profCur && (profiles || []).find((x) => x.id === profCur);
+    return P ? `prof:${P.id}:${P.defaultPort}` : "other";
+  }
+  function targets() {
+    const sel = $("cdaTarget"); if (!sel) return;
+    const want = wantTarget();
+    sel.innerHTML = (profiles || []).map((P) => Object.entries(P.ports).map(([k, v]) => `<option value="prof:${esc(P.id)}:${esc(k)}">${esc(P.short)} · ${esc(v.label)}</option>`).join("")).join("") + `<option value="other">another board (its id) …</option>`;
+    sel.value = [...sel.options].some((o) => o.value === want) ? want : "other";
+    pickTarget(sel.value, true);
+  }
+  function target() { return targetOf($("cdaTarget") ? $("cdaTarget").value : "other", profiles, ($("cdaFqbn") && $("cdaFqbn").value) || fqbn()); }
+  function pickTarget(v, quiet) {
+    if (!quiet) { try { root.localStorage.setItem(TKEY, v); } catch (e) { /* fine */ } }
+    const T = target(), f = $("cdaFqbn");
+    if (f) { f.style.display = T.P ? "none" : ""; if (!T.P && !f.value) f.value = fqbn(); }
+    const info = $("cdaInfo");
+    if (info) info.innerHTML = T.P ? `<span title="${esc(T.fqbn)}">⚙ ${esc(T.P.settings)} · ${esc(T.P.ports[T.port].serial)}</span><button type="button" class="ghost" data-act="pins" title="The board's pins - which are free, which are taken (PSRAM / USB / Serial), the LEDs and BOOT">📌 Pins</button>` : "";
+    if (!T.P) pinsOn = false;
+    pins();
+    return T;
+  }
+  function pins() {
+    const box = $("cdaPins"), T = target(); if (!box) return;
+    box.style.display = pinsOn && T.P ? "" : "none";
+    if (pinsOn && T.P) box.innerHTML = pinsHtml(T.P, sk ? usedPins(sk.files.map((f) => f.text).join("\n")) : []);
+  }
   function gutter() { const n = (($("cdaText").value.match(/\n/g) || []).length) + 1; let s = ""; for (let i = 1; i <= n; i++) s += i + "\n"; $("cdaGutter").textContent = s; }
   function tabs() {
     $("cdaTabs").innerHTML = sk ? sk.files.map((f, i) => `<button type="button" class="ghost cdtab${i === cur ? " on" : ""}" data-i="${i}">${esc(f.name)}</button>`).join("") : "";
     $("cdaTabs").querySelectorAll("[data-i]").forEach((b) => { b.onclick = () => { cur = +b.dataset.i; show(); }; });
   }
-  function show() { const ta = $("cdaText"); ta.value = sk && sk.files[cur] ? sk.files[cur].text : ""; ta.disabled = !sk; tabs(); gutter(); }
+  function show() { const ta = $("cdaText"); ta.value = sk && sk.files[cur] ? sk.files[cur].text : ""; ta.disabled = !sk; tabs(); gutter(); pins(); }
   function setup() {
     const box = $("cdaSetup"); if (!box || !st) return;
     const has = (id) => (st.cores || []).find((c) => c.id === id);
@@ -73,6 +145,7 @@
     box.innerHTML = h;
   }
   async function refresh() {
+    if (!profiles) { try { const j = await getJ("/api/boards/profiles"); profiles = j.profiles || []; profCur = j.current || null; } catch (e) { profiles = []; } targets(); }
     try { st = await getJ("/api/arduino/status"); } catch (e) { st = { cli: null, cores: [], known: [], dir: "", error: e.message }; }
     setup();
     let L = { sketches: [] }; try { L = await getJ("/api/arduino/sketches"); } catch (e) { /* none */ }
@@ -95,7 +168,9 @@
     // the page's own text box (askText - window.prompt does not work in the desktop app); a click on a template = picked
     const ask = typeof root.askText === "function" ? root.askText : (t, q, d) => Promise.resolve(root.prompt ? root.prompt(q, d) : null);
     const name = String((await ask("📝 New sketch", "Its name - letters, digits, _ and - (a folder of that name):", "MySketch")) || "").trim(); if (!name) return null;
-    const pickT = String((await ask("📝 New sketch", "Start from:", (L.templates[1] || L.templates[0] || {}).name || "Blank", L.templates.map((t) => t.name))) || "").trim();
+    const T = target(), mine = L.templates.filter((t) => t.board && T.P && t.board === T.P.short), rest = L.templates.filter((t) => !mine.includes(t));
+    const order = mine.concat(rest), def = (mine[0] || L.templates[1] || L.templates[0] || {}).name || "Blank";
+    const pickT = String((await ask("📝 New sketch", mine.length ? `Start from (the first ${mine.length} are written for the ${T.P.short}):` : "Start from:", def, order.map((t) => t.name))) || "").trim();
     if (!pickT) return null;
     const t = L.templates.find((x) => x.name === pickT) || L.templates[0] || { id: "blank" };
     try { sk = await getJ("/api/arduino/sketches", { name, template: t.id }); cur = 0; dirty = false; try { root.localStorage.setItem(KEY, name); } catch (e) { /* fine */ } await refresh(); show(); say(`＋ ${name} (${t.name || "Blank"})`); return sk; }
@@ -120,15 +195,16 @@
   async function verify() {
     if (!sk) { say("open or make a sketch first (＋ New)", true); return null; }
     if (dirty) await save();
-    const fb = ($("cdaFqbn").value || "").trim() || fqbn();
-    $("cdaProbs").innerHTML = ""; say("✓ Verify " + sk.name + " for " + (fb || "?") + "…");
-    const j = await startJob("/api/arduino/compile", { name: sk.name, fqbn: fb }); if (!j) return null;
+    const T = target(), fb = T.fqbn || fqbn();
+    $("cdaProbs").innerHTML = ""; say("✓ Verify " + sk.name + " for " + (T.P ? T.P.short + " (" + T.P.ports[T.port].label + ")" : fb || "?") + "…");
+    const j = await startJob("/api/arduino/compile", T.profile ? { name: sk.name, fqbn: fb, profile: T.profile } : { name: sk.name, fqbn: fb }); if (!j) return null;
     const r = j.result || {};
     $("cdaProbs").innerHTML = problemsHtml(r.problems);
-    if (r.ok) say(`✓ ${sk.name} compiled in ${r.secs} s` + (r.size ? " - " + sizeText(r.size) : "") + (r.problems && r.problems.length ? ` · ${r.problems.length} warning(s)` : ""));
+    if (r.ok) say(`✓ ${sk.name} compiled in ${r.secs} s` + (r.size ? " - " + sizeText(r.size) : "") + (r.problems && r.problems.length ? ` · ${r.problems.length} warning(s)` : "") + (r.pinCheck ? ` · pins checked for the ${r.pinCheck}` : ""));
     else if (r.missingCore) say(`✗ the ${r.missingCore} core is not installed - ⬇ it above, then ✓ Verify again`, true);
     else if (r.problems && r.problems.length) { say(`✗ ${r.problems.filter((p) => p.kind === "error").length} error(s) - click one to go to its line`, true); const first = r.problems.find((p) => p.own && p.kind === "error"); if (first) go(first); }
     else say("✗ " + (r.error || j.error || "it did not compile"), true);
+    pins();
     return r;
   }
   /** a problem -> its file's tab, the line selected and scrolled to */
@@ -149,7 +225,7 @@
     if (box) box.style.display = on ? "" : "none";
     if (view) view.style.display = on ? "none" : "";
     if (btn) btn.classList.toggle("on", on);
-    if (on) { if ($("cdaFqbn") && !fqbnTyped) $("cdaFqbn").value = fqbn(); refresh(); }
+    if (on) { if ($("cdaFqbn") && !fqbnTyped) $("cdaFqbn").value = fqbn(); if (profiles) targets(); refresh(); }
     return on;
   }
   function wire() {
@@ -159,5 +235,5 @@
     return true;
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();
-  root.H3Arduino = Object.assign({ show: showPanel, refresh, openSketch, newSketch, save, verify, go, state: () => ({ on, st, sk, cur, dirty, lastJob }) }, api);
+  root.H3Arduino = Object.assign({ show: showPanel, refresh, openSketch, newSketch, save, verify, go, target, pickTarget, state: () => ({ on, st, sk, cur, dirty, lastJob, profiles, pinsOn }) }, api);
 })(typeof window !== "undefined" ? window : globalThis);

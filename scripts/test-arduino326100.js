@@ -47,7 +47,7 @@ process.exit(2);
   cfg.boards = { sketch_dir: path.join(T, "sketches"), arduino_cli: fake };
   try {
     const n = A.create("Blinky", "blink");
-    check("＋ New from the Blink template: <dir>/Blinky/Blinky.ino with the blink code; listed; the templates offered", n.files[0].name === "Blinky.ino" && /digitalWrite\(LED_BUILTIN/.test(n.files[0].text) && A.list().sketches[0].name === "Blinky" && A.list().templates.map((t) => t.id).join() === "blank,blink,serial,wifiscan");
+    check("＋ New from the Blink template: <dir>/Blinky/Blinky.ino with the blink code; listed; the templates offered", n.files[0].name === "Blinky.ino" && /digitalWrite\(LED_BUILTIN/.test(n.files[0].text) && A.list().sketches[0].name === "Blinky" && A.list().templates.map((t) => t.id).slice(0, 4).join() === "blank,blink,serial,wifiscan");
     let e1 = null; try { A.create("../evil"); } catch (e) { e1 = e; } let e2 = null; try { A.create("Blinky"); } catch (e) { e2 = e; }
     check("…a name that climbs out (../) refused (400), the same name twice refused (409)", e1 && e1.status === 400 && e2 && e2.status === 409);
     A.write("Blinky", [{ name: "Blinky.ino", text: "void setup(){}\nvoid loop(){\n  oops();\n}\n" }, { name: "pins.h", text: "#define P 2\n" }, { name: "../x.ino", text: "no" }, { name: "evil.exe", text: "no" }]);

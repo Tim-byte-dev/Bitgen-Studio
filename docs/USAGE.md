@@ -12107,6 +12107,17 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
   per file, line numbers, Tab = 2 spaces, **💾** / Ctrl+S. **✓ Verify** compiles it for the board picked in 🔌 (or a board id typed
   in **for**): errors and warnings are listed - a click goes to the line (in its file) - and a good build says the flash and RAM it
   takes. A board whose core is missing says which **⬇** to press. Uploading and the Serial Monitor come next.
+- (3.262.0) **🎯 Tailored to the Freenove ESP32-S3 WROOM Lite** (FNK0099 - the board on the desk for now). In **🔌** its two USB-C
+  ports are named: the **UART port (CH343)** - Serial on GPIO43 / 44, Windows may need the CH343 driver from Freenove's kit - and the
+  **native USB port** (the chip's own USB). **⚡ Identify** says whether the chip really is the S3 Lite (ESP32-S3, 8 MB flash, 8 MB
+  PSRAM); **✓ Use** takes its own settings. In **📝**, **for** picks its UART or native port (or *another board* - type its id) and
+  the **⚙** line says the settings used, as in Freenove's guide: ESP32S3 Dev Module, 240 MHz, flash 8 MB QIO, PSRAM OPI, 8M with
+  spiffs (3 MB app / 1.5 MB SPIFFS), upload 921600, USB CDC On Boot on only for the native port. **📌 Pins** shows the blue LED (GPIO2),
+  the RGB LED (GPIO48), BOOT (GPIO0), the pins that are not free (35-37 PSRAM, 19 / 20 USB, 43 / 44 Serial), the strapping pins and the
+  free ones (touch / ADC on hover) - the open sketch's pins marked. **＋ New** offers its own sketches first: Blink (the blue LED -
+  on this board LED_BUILTIN is the RGB LED), RGB LED colours, the BOOT button, and **Board check** (prints the chip, flash and PSRAM,
+  RGB green when all is right). **✓ Verify** also checks the pins a sketch uses and warns about the ones that are not free.
+  Another board can be added the same way later (lib\boardProfiles.js); config **boards.profile** = "" turns this off.
 
 ### 📐 2D constraints on a vector shape - no sketch mode (3.155.0)
 
