@@ -162,8 +162,8 @@
     return null;
   }
   /** lay the dragged items down from `sec`: oldest first, each on a new layer, one after the other */
-  async function dropAt(sec) {
-    const items = orderByDate(drag || []); drag = null;
+  async function dropAt(sec, list) {   // 3.265.0: list = items to lay down from code (the ✨ quick prompt's renders), else the drag
+    const items = orderByDate(list || drag || []); if (!list) drag = null;
     if (!items.length) return 0;
     let at = Math.max(0, +sec || 0), n = 0, adopted = false, v1 = false;
     const fails = [];

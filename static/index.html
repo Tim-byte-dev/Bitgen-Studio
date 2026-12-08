@@ -3555,6 +3555,7 @@
 <script src="/static/addons.js"></script>
 <script src="/static/vram16.js"></script>   <!-- 2.708.0: Settings ▸ ComfyUI ▸ 16 GB mode -->
 <script src="/static/community.js"></script>   <!-- 2.710.0: 💬 the bitGen Community (status bar) -->
+<script src="/static/quickchat.js"></script>   <!-- 3.265.0: ✨ the quick prompt (Ctrl+Space) - chat + generate per docker -->
 <script src="/static/testerbar.js"></script>   <!-- 3.185.0: 🧪 a tester says whether this version works (status bar) -->
 <script src="/static/mmapisrc.js"></script>  <!-- 2.795.0: 🧩 Model manager ▸ ＋ Add source - a tab per model API (H3ApiSrc - lib/apiSources.js) -->
 <script src="/static/cardoffload.js"></script>  <!-- 2.794.0: Settings ▸ General ☐ Offload to CPU / RAM (H3CardOffload) -->
@@ -6293,6 +6294,8 @@ async function generateOne(gm, text, item) {
      to the open canvas as a layer"): a finished render is offered to the image editor (ext/imageeditdock/mount.js -
      it takes the pictures while it is open); without that extension the seam is undefined */
   if (st === "done" && typeof window.H3OnGenerated === "function") { try { window.H3OnGenerated({ mode: gm, text, job: id }); } catch (e) { console.warn("[generated]", e); } }
+  // 3.265.0: every render's ending told to the page (the ✨ quick prompt takes the ones it started to its docker - static/quickchat.js)
+  try { document.dispatchEvent(new CustomEvent("h3:generated", { detail: { mode: gm, text, job: id, status: st } })); } catch (e) { /* old browser */ }
   return st;
 }
 

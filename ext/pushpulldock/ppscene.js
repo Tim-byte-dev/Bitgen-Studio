@@ -108,8 +108,9 @@
     const s = $("pscOld"); if (!s) return;
     try { const j = await jget("/api/picscene"); s.innerHTML = '<option value="">' + ((j.scenes || []).length ? "…" : "(none yet)") + "</option>" + (j.scenes || []).map((x) => '<option value="' + esc(x.id) + '">' + esc(x.name + " - " + x.status + " (" + x.objects + ")") + "</option>").join(""); } catch (e) { /* fine */ }
   }
-  function open() {
+  function open(pick) {   // 3.265.0: pick = a picture handed in ({name, where: "output"} - the ✨ quick prompt's render)
     const d = ensure(); if (!d.open) d.showModal();
+    if (pick && pick.name) { st.pick = pick; say("🖼 " + pick.name + " - 🧱 Make the scene turns it into 3D"); }
     if (st.picker) st.picker.refresh(); oldScenes();
     if (st.id) follow(st.id);
   }

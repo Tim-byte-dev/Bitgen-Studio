@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.265.0": [
+      {
+        "id": "qp-open",
+        "text": "Click into the image editor, press Ctrl+Space - ✨ Quick prompt opens for the image editor (Image / LLM); Ctrl+Space again or its ✕ closes it; it floats / docks like Community and comes back where it was",
+        "where": "anywhere (Ctrl+Space) / status bar ✨ Quick"
+      },
+      {
+        "id": "qp-chat",
+        "text": "With an LLM loaded: type a question + Enter - the reply appears word by word (live); Shift+Enter makes a new line; the timeline / Sketcher have their own conversations",
+        "where": "✨ Quick prompt"
+      },
+      {
+        "id": "qp-generate",
+        "text": "Image editor: ✨ Generate (or ✨ Generate this on a reply) - the picture lands as a new layer; Timeline: Video - the clip lands on a new layer at the playhead; Sketcher: 🧊 3D - the picture opens picked in 🧱 Picture → 3D scene, 🖼 Image - a canvas",
+        "where": "✨ Quick prompt"
+      },
+      {
+        "id": "qp-styles",
+        "text": "The right ▾ lists the prompt docker's own styles / LLMs - picking one there or here changes both",
+        "where": "✨ Quick prompt"
+      }
+    ],
     "3.264.0": [
       {
         "id": "arduino-libs",

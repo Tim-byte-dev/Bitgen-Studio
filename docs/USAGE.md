@@ -41,6 +41,24 @@ collapsed (▾) or maximized (⛶ — Esc restores). The layout is remembered.
 Daz character, a 3D model, an add-on - a spinning pill at the bottom of the window says what is being done and counts the
 seconds; several stack, each ends with ✓ (or ✗ if it failed). Work that is done in a moment never flashes it.
 
+## ✨ The quick prompt (Ctrl+Space) (3.265.0)
+
+**Ctrl+Space** (or **✨ Quick** on the status bar) opens a little chat + generate window for the docker you are working in -
+the image editor, the timeline, the audio dockers or the 📏 Sketcher; Ctrl+Space again or the **✕** on its title bar closes it. Like 💬
+Community it floats, docks beside / inside a docker and comes back where you left it.
+
+- **The docker** (the top ▾): **Auto** follows the docker you click into; or pick one. Each docker has its **own conversation** (kept in
+  the project's chat\quick folder; **🆕** starts a fresh one, the old one is kept).
+- **Left ▾** - what ✨ Generate makes: 💬 LLM, 🖼 Image, 🎬 Video, 🎶 Music or 🧊 3D (the ones that fit the docker). **Right ▾** - its styles
+  or models: the **prompt docker's own lists** (picking one here picks it there, and the other way round).
+- **Enter** chats with the LLM the prompt docker has picked - the reply comes in **live**, word by word; **Shift+Enter** = a new line.
+- **✨ Generate** makes the left ▾'s kind in the right ▾'s style from the box (an empty box = the last reply's prompt); each reply has its
+  own **✨ Generate this** (its ```image / ```video part) and **✎** (into the box first). It runs through the prompt docker's queue, and the
+  result goes where the docker wants it: the **image editor** - a new layer; the **timeline** - a new layer at the playhead; the
+  **Sketcher** - 🧊 3D = the picture picked in 🧱 Picture → 3D scene (press 🧱 Make the scene), 🖼 Image = a reference canvas; audio - the
+  Music docker / Gallery.
+- On Windows, a Chinese / Japanese input method may use Ctrl+Space itself to switch languages - then ✨ Quick on the status bar opens it.
+
 ## One clip from a prompt
 
 1. In **Basic Settings** (press **S** to show it) pick a mode:
