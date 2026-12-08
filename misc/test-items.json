@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.273.0": [
+      {
+        "id": "surf-find",
+        "text": "On a room photo with a 💡 light layer: ⚙ Properties ▸ 🧱 Surfaces ▸ ✨ Find surfaces (needs Segment Anything installed - Select ▸ Segment Anything Settings…): the busy pill shows, then a row each for the floor / walls / ceiling / windows / furniture found; 👁 show tints them on the picture",
+        "where": "🖼 Image editor ▸ ⚙ Properties (light layer) ▸ 🧱 Surfaces"
+      },
+      {
+        "id": "surf-reflect",
+        "text": "With Reflect up: the lights' reflections land only on the floor - not on the rug or the sofas; dark windows show the lights faintly in the glass. Each surface's gloss slider changes how strongly it reflects (floor 0 = none)",
+        "where": "🖼 Image editor ▸ 💡 ▸ Reflect + 🧱 Surfaces"
+      },
+      {
+        "id": "surf-sel",
+        "text": "Select an area (the floor SAM missed, a tiled hearth…) and ＋ selection as ▸ Floor (or Window…): it becomes that surface. Adding / moving lights afterwards keeps the surfaces (and the In front distances / ✨ shapes, which a light edit used to drop)",
+        "where": "🖼 Image editor ▸ ⚙ Properties ▸ 🧱 ＋ selection as"
+      }
+    ],
     "3.272.0": [
       {
         "id": "diffuse",

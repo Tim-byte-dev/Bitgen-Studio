@@ -13162,6 +13162,12 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   camera's height as % of the room's height (55 = eye level in a normal room) - with the 📐 plane on the ceiling it decides
   exactly where each reflection lands (near lights' reflections fall below the picture, as in a photo). A new downlight's
   white dot now lands on the floor right under it. A new light layer starts at Diffuse 70, Reflect 35, Eye 55.
+- (3.273.0) **🧱 Surfaces**: the light layer's ⚙ Properties has a **🧱 Surfaces** list - **✨ Find surfaces** asks Segment
+  Anything (SAM 3, Select ▸ Segment Anything Settings… installs it) for the **floor**, **walls**, **ceiling**, **windows** and
+  **furniture** (sofas, chairs, tables, cabinets, rugs) in the picture under the light layer; **👁 show** tints them. Each has a
+  **gloss**: the lights' **reflections** now land only on what is glossy - a polished floor, not the rug lying on it or the sofa -
+  and **dark windows** mirror the lights faintly in the glass. Change a surface's kind, its gloss or ✕ it; **＋ selection as**
+  makes the current selection a surface (to fix what SAM missed, or without SAM). Surfaces stay when you add or move lights.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

@@ -400,6 +400,32 @@
     if (!(y < yh)) return null;
     return { y: yh + (yh - y) * r, r, yh };
   }
+  /* ---------------- 3.273.0: 🧱 SURFACES (S1 of claude/PROPOSAL-LIGHT-SURFACES.md - Tim: "grids so user can select floors, walls,
+   * windows and furniture, maybe using sam3 we can do it automatically") ----------------
+   * params.surfaces = [{kind, mask: {w, h, b64} (0..255, <= 512 a side), gloss 0..100}]; ✨ Find surfaces asks SAM 3 for each kind's
+   * words. S1 uses them for the REFLECTIONS: a glossy floor mirrors the lights only where it IS floor (not on a rug or a sofa),
+   * dark windows mirror the room faintly (Tim: "yes, reflect the room"). */
+  const SURF_KINDS = {
+    floor: { label: "🟫 Floor", words: "floor", gloss: 70 },
+    wall: { label: "⬜ Wall", words: "wall", gloss: 10 },
+    ceiling: { label: "⬛ Ceiling", words: "ceiling", gloss: 5 },
+    window: { label: "🪟 Window", words: "window, glass door", gloss: 85 },
+    furniture: { label: "🛋 Furniture", words: "sofa, chair, table, cabinet, rug", gloss: 0 },
+  };
+  /** the gloss of the surfaces of the given kinds on a w x h grid (0..1: where they are x their gloss) - or null when there are none */
+  function glossMap(surfaces, w, h, kinds) {
+    const order = Object.keys(SURF_KINDS), list = (surfaces || []).filter((q) => q && q.mask && q.mask.b64 && (!kinds || kinds.includes(q.kind))).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)); if (!list.length) return null;
+    const out = new Float32Array(w * h);   // in the kinds' order, each OVER the ones before: a rug (furniture) lies on the floor - its gloss wins there
+    for (const q of list) { const m = maskGrid({ w: q.mask.w, h: q.mask.h, data: b64.from(q.mask.b64) }, w, h), g = clamp(q.gloss == null ? (SURF_KINDS[q.kind] || {}).gloss || 0 : +q.gloss, 0, 100) / 100; for (let j = 0; j < out.length; j++) out[j] = out[j] * (1 - m[j]) + m[j] * g; }
+    return out;
+  }
+  /** where a light shows in the dark glass of a window on the far wall: mirrored behind the glass = further away, so toward the far
+   *  vanishing point (the plane's away direction; none = the middle at eye level) and smaller -> {x, y, s} (0..1) */
+  function windowGhost(pl, x, y) {
+    let vx = 0.5, vy = horizonY(pl, 0.5);
+    if (pl) { const H = pl.Hm, w = H[7]; if (Math.abs(w) > 1e-9) { vx = H[1] / w; vy = H[4] / w; } }
+    const s = 0.45; return { x: vx + (x - vx) * s, y: vy + (y - vy) * s, s };
+  }
   /** grid lines of the plane (n x n cells, plus `ext` cells past the far edge) -> [[[x, y], [x, y]]] in 0..1 */
   function planeGrid(pl, n, ext) {
     const A = MS().applyH, out = [], N = n || 8, X = ext == null ? 2 : ext, vMax = 1 + X / N;
@@ -506,7 +532,7 @@
     }
     return { D: Dc, Dbase: Db, front: { low, edge, alpha: all } };
   }
-  const pure = { horizonY, mirrorY, wbRGB, PLANE0, planeOf, planeJ, toPlane, planeLights, planeMask, planeGrid, coneShape, SIGN_MODES, signRGB, signMaps, signApply, signBox, frontScene, kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo, parseHDR, envFromPixels, shrinkEnv, envDir, normEnv, irradiance, sampleEq, ENVS, envPreset, maskGrid, maskFromSel, packEnv, unpackEnv, makeEnv };
+  const pure = { SURF_KINDS, glossMap, windowGhost, horizonY, mirrorY, wbRGB, PLANE0, planeOf, planeJ, toPlane, planeLights, planeMask, planeGrid, coneShape, SIGN_MODES, signRGB, signMaps, signApply, signBox, frontScene, kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo, parseHDR, envFromPixels, shrinkEnv, envDir, normEnv, irradiance, sampleEq, ENVS, envPreset, maskGrid, maskFromSel, packEnv, unpackEnv, makeEnv };
 
   /* ---------------- the page ---------------- */
   function install(E) {
@@ -546,8 +572,26 @@
     const acrossOf = (pl, W, H) => Math.hypot(...planeJ(pl, pl.ref[0], pl.ref[1], W, H).ju) || 1;
     /** 3.272.0: the lights' REFLECTION in a glossy floor - each glow mirrored below eye level (mirrorY), streaked down (a polished
      *  floor is not a mirror), only below eye level (faded in over 4 % of the height); a light on the plane mirrors its flat glow */
-    function drawReflect(g, W, H, lights, o, pl) {
+    /** 3.273.0: a gloss map (0..1, w x h) as a canvas of the picture's size, to cut a reflection to it (destination-in) */
+    function glossCanvas(G, gw, gh, W, H) {
+      const t = doc.createElement("canvas"); t.width = gw; t.height = gh; const tg = t.getContext("2d"), id = tg.createImageData(gw, gh);
+      for (let j = 0; j < G.length; j++) { id.data[j * 4 + 3] = Math.round(clamp(G[j], 0, 1) * 255); }
+      tg.putImageData(id, 0, 0); const c = doc.createElement("canvas"); c.width = W; c.height = H; const cg = c.getContext("2d"); cg.imageSmoothingQuality = "high"; cg.drawImage(t, 0, 0, W, H); return c;
+    }
+    function drawReflect(g, W, H, lights, o, pl, surfaces) {
       const k = clamp(+o.reflect || 0, 0, 100) / 100, eye = (o.eye == null ? 55 : +o.eye) / 100, R = doc.createElement("canvas"); R.width = W; R.height = H; const rg = R.getContext("2d"); rg.globalCompositeOperation = "lighter";
+      const gw = Math.min(W, 384), gh = Math.max(2, Math.round(H * gw / W));
+      const GF = surfaces && surfaces.length ? glossMap(surfaces, gw, gh, ["floor", "furniture", "wall", "ceiling"]) : null, GW = surfaces && surfaces.length ? glossMap(surfaces, gw, gh, ["window"]) : null;
+      if (GW) {   // 3.273.0: dark windows mirror the room - each light faintly in the glass, further away (windowGhost)
+        const Wc = doc.createElement("canvas"); Wc.width = W; Wc.height = H; const wg = Wc.getContext("2d"); wg.globalCompositeOperation = "lighter";
+        for (const q of glow(lights, o.wb)) {
+          if (q.x2 != null) continue; const p = windowGhost(pl, q.x, q.y), rr = q.r * Math.max(W, H) * 1.2 * p.s, X = p.x * W, Y = p.y * H;
+          const gr = wg.createRadialGradient(X, Y, 0, X, Y, rr); gr.addColorStop(0, `rgba(255,255,250,${Math.min(1, q.a * k * 1.6)})`); gr.addColorStop(0.35, `rgba(${q.rgb.join(",")},${Math.min(1, q.a * k * 0.8)})`); gr.addColorStop(1, `rgba(${q.rgb.join(",")},0)`);
+          wg.fillStyle = gr; wg.fillRect(X - rr, Y - rr, 2 * rr, 2 * rr);
+        }
+        wg.globalCompositeOperation = "destination-in"; wg.drawImage(glossCanvas(GW, gw, gh, W, H), 0, 0);
+        g.save(); g.globalCompositeOperation = "lighter"; g.drawImage(Wc, 0, 0); g.restore();
+      }
       let any = false;
       for (const q of glow(lights, o.wb)) {
         if (q.x2 != null) continue;
@@ -561,6 +605,7 @@
       if (!any) return;
       rg.setTransform(1, 0, 0, 1, 0, 0); rg.globalCompositeOperation = "destination-in";
       const yh = horizonY(pl, 0.5) * H, lg = rg.createLinearGradient(0, yh, 0, yh + 0.04 * H); lg.addColorStop(0, "rgba(0,0,0,0)"); lg.addColorStop(1, "rgba(0,0,0,1)"); rg.fillStyle = lg; rg.fillRect(0, 0, W, H);
+      if (surfaces && surfaces.length) { if (GF) rg.drawImage(glossCanvas(GF, gw, gh, W, H), 0, 0); else rg.clearRect(0, 0, W, H); }   // 3.273.0: only on what IS glossy (the floor, not its rug) - with surfaces and none glossy here: none
       g.save(); g.globalCompositeOperation = "lighter"; g.drawImage(R, 0, 0); g.restore();
     }
     function drawGlow(g, W, H, lights, wb, pl) {
@@ -611,7 +656,7 @@
     /** 3.270.0 (L5): the sign lights' layers, each drawn ALONE (its look - text, a shape, a picture with see-through round it):
      *  from the layers in front when it is one of them, else rendered on its own. -> {list: [{L, id, A (grid alpha), full (its
      *  rgba W x H), gkey}], key}. signAt keeps where each sign is (its box) for the markers - not part of the document. */
-    const signAt = new Map();
+    const signAt = new Map(), surfTint = new Map();
     let signBusy = 0;
     function signsOf(P, fronts, W, H, gw, gh) {
       const out = { list: [], key: "" }, qs = (P.lights || []).filter((q) => q.type === "sign" && !q.hidden && q.layer != null);
@@ -659,7 +704,7 @@
         const N = RL.normals(Dg, gw, gh, opts.shape);
         C.map = lightMap2(Dg, N, gw, gh, LT, P.sun || null, Object.assign({}, opts, { env: envOn(V, gw, gh), albedo: opts.bounce || opts.diffuse ? sSrc : null, planeMask: PL && LT.some((q) => q.pk != null) ? planeMask(P.plane, gw, gh) : null }, extra)); C.Dg = Dg; C.N = N; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
       }
-      const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + SG.key;
+      const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + SG.key + JSON.stringify((P.surfaces || []).map((q) => [q.kind, q.gloss, q.mask && q.mask.b64.length]));   // 3.273.0: + the surfaces
       if (C.out && C.inH === inH && C.okey === okey) return new Uint8ClampedArray(C.out);
       const px = RL.relightPixels(rgba, W, H, C.map, gw, gh), lights = LT.filter((q) => !q.hidden);
       if (SG.list.length) {   // 3.270.0 (L5): each sign's backlight, sharp at its own edge
@@ -679,7 +724,7 @@
           if (C.alpha && C.Dbase) { const e = emitters(q, gw, gh, C.Dbase, zs, M, opts.wb)[0], j = Math.round(clamp(e.y, 0, gh - 1)) * gw + Math.round(clamp(e.x, 0, gw - 1)); back = C.alpha[j] > 0.5 && e.z < C.Dg[j] * zs; }
           (back ? behind : inFront).push(q);
         }
-        if (opts.reflect > 0) drawReflect(g, W, H, inFront, opts, PL);   // 3.272.0: the lights mirrored in a glossy floor
+        if (opts.reflect > 0) drawReflect(g, W, H, inFront, opts, PL, P.surfaces);   // 3.272.0: the lights mirrored in a glossy floor
         drawGlow(g, W, H, inFront, opts.wb, PL); drawFixtures(g, W, H, inFront, opts.wb, PL);
         if (behind.length) { const t = doc.createElement("canvas"); t.width = W; t.height = H; const tg = t.getContext("2d"); drawGlow(tg, W, H, behind, opts.wb, PL); drawFixtures(tg, W, H, behind, opts.wb, PL); tg.globalCompositeOperation = "destination-out"; for (const f of sFr) tg.drawImage(f.canvas, 0, 0); g.drawImage(t, 0, 0); }
         px.set(g.getImageData(0, 0, W, H).data);
@@ -695,7 +740,8 @@
       (P.lights || []).forEach(mv); if (st && st.L === L) st.lights.forEach(mv);
     };
     const layersLL = () => S.layers.filter(isLL);
-    function params() { const P = { lights: clone(st.lights), sun: clone(st.sun), opts: Object.assign({}, st.opts), env: st.envP, scope: st.scope, ai: st.ai }; if (st.plane) P.plane = clone(st.plane); return P; }
+    // 3.273.0: merged ONTO the layer's params - a light edit used to drop what Properties set (front distances, ✨ AI shapes, surfaces)
+    function params() { const P = Object.assign({}, st.L && st.L.adj && st.L.adj.params ? st.L.adj.params : {}, { lights: clone(st.lights), sun: clone(st.sun), opts: Object.assign({}, st.opts), env: st.envP, scope: st.scope, ai: st.ai }); if (st.plane) P.plane = clone(st.plane); else delete P.plane; return P; }
     function load(L, keepSel) {
       const P = (L && L.adj.params) || {}, V = P.env ? unpackEnv(P.env) : null;
       const sel = keepSel && st ? st.sel : -1;
@@ -1014,6 +1060,14 @@
       if (st.L && st.L.adj.params !== st.lastP && !drag) load(st.L, true);   // undo / redo changed it
       g.save();
       const r = 8 * px;
+      if (S.lightSurfShow && st.L && (st.L.adj.params || {}).surfaces) {   // 3.273.0: the 🧱 surfaces tinted
+        const TINT = { floor: [200, 120, 40], wall: [80, 160, 255], ceiling: [160, 160, 160], window: [40, 220, 220], furniture: [220, 80, 200] };
+        for (const q of st.L.adj.params.surfaces) {
+          if (!q.mask) continue; let c = surfTint.get(q.mask.b64 + q.kind);
+          if (!c) { const d = b64.from(q.mask.b64), t = doc.createElement("canvas"); t.width = q.mask.w; t.height = q.mask.h; const tg = t.getContext("2d"), id = tg.createImageData(q.mask.w, q.mask.h), col = TINT[q.kind] || [255, 255, 0]; for (let j = 0; j < d.length; j++) { id.data[j * 4] = col[0]; id.data[j * 4 + 1] = col[1]; id.data[j * 4 + 2] = col[2]; id.data[j * 4 + 3] = Math.round(d[j] * 0.38); } tg.putImageData(id, 0, 0); c = t; surfTint.set(q.mask.b64 + q.kind, c); if (surfTint.size > 40) surfTint.delete(surfTint.keys().next().value); }
+          g.imageSmoothingEnabled = true; g.drawImage(c, 0, 0, S.w, S.h);
+        }
+      }
       if (planeShown()) {   // 3.271.0: the 📐 light plane - a perspective grid, its four corners to drag
         const pl = PLn();
         if (pl) {
@@ -1083,6 +1137,10 @@
         h += fr.length ? fr.map((L) => `<div style="display:flex;align-items:center;gap:6px;margin:3px 0"><span style="min-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(L.name)}">${esc(L.name)}</span><input type="range" data-ltp-z="${esc(L.id)}" min="0" max="100" step="1" value="${(P.front || {})[L.id] == null ? 50 : P.front[L.id]}" style="flex:1"><b style="min-width:28px;text-align:right">${(P.front || {})[L.id] == null ? 50 : P.front[L.id]}</b><button class="ghost" data-ltp-ai="${esc(L.id)}" title="${(P.frontAi || {})[L.id] ? "Its ✨ AI shape is on - click to go back to the quick shape (from its brightness)" : "✨ Find its real shape with AI depth (the light then wraps round it)"}">${(P.frontAi || {})[L.id] ? "✨✓" : "✨"}</button></div>`).join("")
           : `<div style="color:var(--pc-dim)">nothing above this layer - move layers above it to stand them in front</div>`;
       }
+      const sf = P.surfaces || [];   // 3.273.0: 🧱 surfaces
+      h += `<div style="margin-top:8px"><b>🧱 Surfaces</b> <span style="color:var(--pc-dim)">- what is floor, wall, ceiling, window or furniture: reflections land only on what is glossy (a floor, not its rug); dark windows mirror the room</span></div>`
+        + (sf.length ? sf.map((q, i) => `<div style="display:flex;align-items:center;gap:6px;margin:3px 0"><select data-ltp-sk="${i}" style="min-width:96px">${Object.entries(SURF_KINDS).map(([k, v]) => `<option value="${k}"${q.kind === k ? " selected" : ""}>${v.label}</option>`).join("")}</select><span style="min-width:34px">gloss</span><input type="range" data-ltp-sg="${i}" min="0" max="100" step="1" value="${q.gloss == null ? 0 : q.gloss}" style="flex:1"><b style="min-width:24px;text-align:right">${q.gloss == null ? 0 : q.gloss}</b><button class="ghost" data-ltp-sx="${i}" title="Remove this surface">✕</button></div>`).join("") : `<div style="color:var(--pc-dim)">none yet</div>`)
+        + `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button data-ltp="findSurf" title="✨ Segment Anything (SAM 3) finds the floor, walls, ceiling, windows and furniture in the picture under this layer">✨ Find surfaces</button><label title="Tint the surfaces on the picture (while a light tool is on)"><input type="checkbox" data-ltp="showSurf"${S.lightSurfShow ? " checked" : ""}> 👁 show</label><button class="ghost" data-ltp="selSurf" title="The current selection as a surface (fix or add what ✨ missed)">＋ selection as</button><select data-ltp="selKind">${Object.entries(SURF_KINDS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("")}</select></div>`;
       return h + `<div style="margin-top:8px"><button data-ltp="edit" title="The 💡 light tools (F9): move, aim, add lights">✏ Edit the lights (F9)</button></div><div style="color:var(--pc-dim);margin-top:4px">The Move tool moves all its lights; the layer's mask and opacity limit where it lights.</div></div>`;
     }
     const setP = (A, f, label, live) => { if (live) E.liveSet(A, (x) => { x.adj.params = f(Object.assign({}, x.adj.params)); }); else E.setLayer(A, label, (x) => { x.adj.params = f(Object.assign({}, x.adj.params)); }); };
@@ -1103,6 +1161,56 @@
         el.onchange = () => E.commitLive("💡 distance in front");
       });
       box.querySelectorAll("[data-ltp-ai]").forEach((el) => { el.onclick = () => frontAi(A, el.dataset.ltpAi); });
+      const fs = box.querySelector('[data-ltp="findSurf"]'), ss = box.querySelector('[data-ltp="selSurf"]'), sk = box.querySelector('[data-ltp="selKind"]');   // 3.273.0
+      if (fs) fs.onclick = () => findSurfaces(A);
+      const sh = box.querySelector('[data-ltp="showSurf"]'); if (sh) sh.onchange = () => { S.lightSurfShow = sh.checked; if (sh.checked && !isLT(S.tool)) { st = null; const i = S.layers.indexOf(A); if (i >= 0) S.active = i; E.setTool(store.get("tool", "light_down")); } E.drawOverlay(); };
+      if (ss) ss.onclick = () => surfaceFromSel(A, sk ? sk.value : "floor");
+      const surfSet = (i, f, label, live) => setP(A, (Q) => { const L2 = (Q.surfaces || []).map((x) => Object.assign({}, x)); if (L2[i]) f(L2, i); return Object.assign(Q, { surfaces: L2.filter(Boolean) }); }, label, live);
+      box.querySelectorAll("[data-ltp-sk]").forEach((el) => { el.onchange = () => surfSet(+el.dataset.ltpSk, (L2, i) => { L2[i].kind = el.value; }, "🧱 surface kind"); });
+      box.querySelectorAll("[data-ltp-sx]").forEach((el) => { el.onclick = () => surfSet(+el.dataset.ltpSx, (L2, i) => { L2[i] = null; }, "🧱 remove a surface"); });
+      box.querySelectorAll("[data-ltp-sg]").forEach((el) => {
+        const out = el.parentNode.querySelector("b"); el.onkeydown = (ev) => ev.stopPropagation();
+        el.oninput = () => { out.textContent = el.value; surfSet(+el.dataset.ltpSg, (L2, i) => { L2[i].gloss = +el.value; }, null, true); };
+        el.onchange = () => E.commitLive("🧱 gloss");
+      });
+    }
+    /** 3.273.0: the picture under a light layer (it and the layers above hidden) */
+    function pictureUnder(A) {
+      const i = S.layers.indexOf(A), hid = S.layers.filter((x, k) => k >= i && x.visible !== false);
+      hid.forEach((x) => { x.visible = false; }); try { return E.flatten(); } finally { hid.forEach((x) => { x.visible = true; }); }
+    }
+    /** SAM's mask PNGs (255 = the thing) -> one packed mask (<= 512 a side) */
+    async function packMasks(masks) {
+      const k = Math.min(1, 512 / Math.max(S.w, S.h)), gw = Math.max(1, Math.round(S.w * k)), gh = Math.max(1, Math.round(S.h * k)), u = new Uint8Array(gw * gh);
+      const c = doc.createElement("canvas"); c.width = gw; c.height = gh; const g = ctx(c);
+      for (const m of masks) { const im = await E.imgOf(m.url); g.clearRect(0, 0, gw, gh); g.drawImage(im, 0, 0, gw, gh); const d = g.getImageData(0, 0, gw, gh).data; for (let j = 0; j < u.length; j++) { const v = d[j * 4]; if (v > u[j]) u[j] = v; } }
+      return { w: gw, h: gh, b64: packMaskB64(u) };
+    }
+    /** ✨ Find surfaces: SAM 3 reads each kind's words in the picture under the light layer (one at a time; the busy pill shows) */
+    async function findSurfaces(A) {
+      if (!E.segRequest) { say("🧱 Segment Anything is not available here - Select ▸ Segment Anything Settings… installs it"); return false; }
+      const src = pictureUnder(A);
+      const go = async () => {
+        const out = [];
+        for (const [kind, K] of Object.entries(SURF_KINDS)) {
+          say(`🧱 finding the ${K.label.replace(/^\S+ /, "").toLowerCase()}…`);
+          const j = await E.segRequest("text", { prompt: K.words, instances: false, refine: true }, src); if (!j) return null;
+          if (j.masks && j.masks.length) out.push({ kind, gloss: K.gloss, mask: await packMasks(j.masks) });
+        }
+        return out;
+      };
+      let got = null; try { got = await (win.H3Busy && win.H3Busy.task ? win.H3Busy.task("🧱 Finding the room's surfaces (SAM 3)", go) : go()); } catch (e) { say("🧱 " + e.message); return false; }
+      if (!got) return false;
+      setP(A, (Q) => Object.assign(Q, { surfaces: got }), "🧱 surfaces");
+      say(got.length ? `🧱 found ${got.map((q) => SURF_KINDS[q.kind].label).join(", ")} - reflections now land only on what is glossy; fix one with ＋ selection as, or its gloss` : "🧱 nothing found - try ＋ selection as");
+      return got.length > 0;
+    }
+    /** ＋ the selection as a surface of a kind (replaces that kind's) */
+    function surfaceFromSel(A, kind) {
+      if (!(S.sel && S.selCount)) { say("🧱 select the floor (or the wall, the window…) first, then ＋ selection as"); return false; }
+      const m = maskFromSel(S.sel, S.w, S.h, 512), K = SURF_KINDS[kind] || SURF_KINDS.floor;
+      setP(A, (Q) => Object.assign(Q, { surfaces: (Q.surfaces || []).filter((x) => x.kind !== kind).concat([{ kind, gloss: K.gloss, mask: { w: m.w, h: m.h, b64: packMaskB64(m.data) } }]) }), "🧱 " + K.label);
+      say(`🧱 the selection is the ${K.label.replace(/^\S+ /, "").toLowerCase()} now`); return true;
     }
     /** ✨ a layer in front gets its own AI depth (rendered alone), kept small in the light layer; a second click takes it off */
     async function frontAi(A, id) {
@@ -1144,7 +1252,7 @@
     };
     const toolBase = E.setTool;
     E.setTool = function (t) { if (isLT(t)) store.set("tool", t); return toolBase.apply(this, arguments); };
-    E.lights = { begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
+    E.lights = { begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
   }
   const PCLights = Object.assign({ install }, pure);
   if (isNode) module.exports = PCLights;
