@@ -51,7 +51,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => document.getElementById("cdSketchBtn").click()); await p.waitForTimeout(1500);
     const a = await ev(() => ({ t: document.getElementById("cdaTarget").value, opts: [...document.getElementById("cdaTarget").options].map((o) => o.textContent), fq: document.getElementById("cdaFqbn").style.display, info: document.getElementById("cdaInfo").textContent, tip: (document.querySelector("#cdaInfo span") || {}).title }));
     check("📝 with no board picked: 'for' = the Freenove S3 Lite's UART port (CH343), the native USB port and 'another board' offered; the id box hidden; ⚙ the maker's settings in words, the full FQBN on hover",
-      a.t === "prof:" + ID + ":uart" && a.opts.join("|") === "Freenove S3 Lite · UART port (CH343)|Freenove S3 Lite · native USB port (USB OTG)|another board (its id) …" && a.fq === "none"
+      a.t === "prof:" + ID + ":uart" && a.opts.join("|").startsWith("Freenove S3 Lite · UART port (CH343)|Freenove S3 Lite · native USB port (USB OTG)|") && a.opts[a.opts.length - 1] === "another board (its id) …" && a.fq === "none"
       && /⚙ 240 MHz · flash 8 MB \(QIO 80 MHz\) · PSRAM: OPI · 3 MB app \+ 1\.5 MB SPIFFS/.test(a.info) && /Serial = GPIO43 \/ 44 through the CH343/.test(a.info) && a.tip === U, a);
     await ev(() => document.querySelector('#cdaInfo [data-act="pins"]').click()); await p.waitForTimeout(300);
     const pn = await ev(() => ({ shown: document.getElementById("cdaPins").style.display, text: document.getElementById("cdaPins").textContent, mine: [...document.querySelectorAll("#cdaPins .pn.mine[data-g]")].map((x) => +x.dataset.g), bad: [...document.querySelectorAll("#cdaPins .pn.bad[data-g]")].map((x) => +x.dataset.g) }));
@@ -80,7 +80,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const nw = await ev(() => { const r = { asks: window.__asks, text: document.getElementById("cdaText").value }; window.askText = window.__realAsk; return r; });
     const ch = (nw.asks[1] || {}).ch || [];
     check("＋ New: the S3 Lite's 4 sketches offered first (Blink - the blue LED (GPIO2) the default), then the general ones; RGB picked -> created from fns3-rgb",
-      ch.slice(0, 4).join("|") === "Blink - the blue LED (GPIO2)|RGB LED (GPIO48) - colours|BOOT button -> blue LED|Board check (flash + PSRAM)" && ch[4] === "Blank" && nw.asks[1].d === "Blink - the blue LED (GPIO2)" && /the first 4 are written for the Freenove S3 Lite/.test(nw.asks[1].q) && /fns3-rgb/.test(nw.text), nw);
+      ch.slice(0, 4).join("|") === "Blink - the blue LED (GPIO2)|RGB LED (GPIO48) - colours|BOOT button -> blue LED|Board check (flash + PSRAM)" && ch[PR.forPage()[0].templates.length] === "Blank" && nw.asks[1].d === "Blink - the blue LED (GPIO2)" && /the first \d+ are written for the Freenove S3 Lite/.test(nw.asks[1].q) && /fns3-rgb/.test(nw.text), nw);
     // 🔌: the board's ports marked; identify fits / does not fit; ✓ Use takes the board's settings
     await ev(() => document.getElementById("cdBoardsBtn").click()); await p.waitForTimeout(1500);
     const c1 = await ev(() => [...document.querySelectorAll(".cdbcard")].map((c) => ({ port: c.dataset.port, prof: (c.querySelector(".cdbprof") || {}).textContent || "" })));

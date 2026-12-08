@@ -12172,6 +12172,15 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
   file as a diff - then **✓ Apply & Verify**, **✓ Apply** or **✗ Discard**; nothing changes until you apply. In the **chat** (prompt
   docker, 🧰 on), the LLM can now compile a sketch in the 🧰 folder's sketches (**arduino_verify**) and read the board's pins
   (**arduino_board**) - so it can fix its own code. Every install / compile / upload / AI job shows the busy pill while it runs.
+- (3.267.0) **🎹 The synth adapter** - step 5. The Freenove S3 Lite has a third use in **for**: **native USB as USB host (a
+  keyboard in it)** - a USB-MIDI keyboard (the Akai Synthstation 49, or any class-compliant one) plugs into the board's native USB-C
+  port and the board drives it (USB Mode = USB-OTG); uploading and the 🖥 Serial Monitor go through the UART (CH343) port meanwhile, and
+  ⬆ Upload allows that. **＋ New ▸ 🎹 Synth -> Wi-Fi MIDI (USB host)** makes the sketch (and switches **for** to it): it finds the
+  keyboard's MIDI interface, sends every note / control change / pitch bend over Wi-Fi as **AppleMIDI (RTP-MIDI)** - on Windows add the
+  **bitGen-Synth** session in rtpMIDI and Connect, on a Mac Audio MIDI Setup ▸ Network - and takes wireless updates (ArduinoOTA). Put your
+  Wi-Fi in its **secrets.h**. The RGB LED: red = no Wi-Fi, blue = no keyboard, green = on, a white blink = notes going out. It needs the
+  libraries **AppleMIDI** and **MIDI Library** (📚 offers them). The keyboard needs **5 V** on the native port - a small powered USB hub,
+  or a USB-A socket wired to the board's 5V pin (D- GPIO19, D+ GPIO20); a power bank on the UART port powers the board itself.
 
 ### 📐 2D constraints on a vector shape - no sketch mode (3.155.0)
 

@@ -33,10 +33,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const ts = Object.keys(PR.byId(ID).templates);
   const tp = ts.map((id) => PR.pinCheck([{ name: "x.ino", text: PR.template(id).text }], ID).filter((x) => x.kind === "warning"));
   check("the board's own sketches (Blink GPIO2, RGB GPIO48, BOOT button, Board check) - no pin warnings in any; Blink uses GPIO2 not LED_BUILTIN (= the RGB LED here)",
-    ts.join() === "fns3-blink,fns3-rgb,fns3-boot,fns3-check" && tp.every((x) => !x.length) && /LED_PIN = 2/.test(PR.template("fns3-blink").text) && !/digitalWrite\(LED_BUILTIN/.test(PR.template("fns3-blink").text)
+    ts.slice(0, 4).join() === "fns3-blink,fns3-rgb,fns3-boot,fns3-check" && tp.every((x) => !x.length) && /LED_PIN = 2/.test(PR.template("fns3-blink").text) && !/digitalWrite\(LED_BUILTIN/.test(PR.template("fns3-blink").text)
     && /rgbLedWrite\(RGB_PIN/.test(PR.template("fns3-rgb").text) && /neopixelWrite/.test(PR.template("fns3-rgb").text) && /getPsramSize/.test(PR.template("fns3-check").text), tp);
   const fp = PR.forPage();
-  check("forPage: the profile with both ports' FQBNs worked out on the server, its pins, its sketches", fp[0].id === ID && fp[0].ports.uart.fqbn === U && fp[0].ports.native.fqbn === N && fp[0].pins.taken[35] && fp[0].templates.length === 4 && fp[0].defaultPort === "uart");
+  check("forPage: the profile with both ports' FQBNs worked out on the server, its pins, its sketches", fp[0].id === ID && fp[0].ports.uart.fqbn === U && fp[0].ports.native.fqbn === N && fp[0].pins.taken[35] && fp[0].templates.length >= 4 && fp[0].defaultPort === "uart");
   check("the board picked for now: the Freenove S3 Lite unless config boards.profile is \"\" (none) or another known id", PR.current({}) === ID && PR.current({ boards: { profile: "" } }) === null && PR.current({ boards: { profile: "nope" } }) === ID);
   // the page's pure helpers
   const pH = C.pinsHtml(fp[0], [2, 36]);
@@ -69,7 +69,7 @@ process.exit(2);
   try {
     cfg.boards = { sketch_dir: path.join(T, "sketches"), arduino_cli: fake };
     const tl = A.list().templates;
-    check("＋ New's templates: the 4 general ones, then the S3 Lite's 4 (each says its board)", tl.slice(0, 4).map((t) => t.id).join() === "blank,blink,serial,wifiscan" && tl.slice(4).map((t) => t.id).join() === "fns3-blink,fns3-rgb,fns3-boot,fns3-check" && tl.slice(4).every((t) => t.board === "Freenove S3 Lite"), tl);
+    check("＋ New's templates: the 4 general ones, then the S3 Lite's 4 (each says its board)", tl.slice(0, 4).map((t) => t.id).join() === "blank,blink,serial,wifiscan" && tl.slice(4, 8).map((t) => t.id).join() === "fns3-blink,fns3-rgb,fns3-boot,fns3-check" && tl.slice(4).every((t) => t.board === "Freenove S3 Lite"), tl);
     const s = A.create("BoardCheck", "fns3-check");
     check("…＋ New from Board check: its text written", /Board check - Freenove ESP32-S3 WROOM Lite/.test(s.files[0].text));
     A.write("BoardCheck", [{ name: "BoardCheck.ino", text: "const int LED_PIN = 2;\nvoid setup(){ pinMode(LED_PIN, OUTPUT); pinMode(36, OUTPUT); }\nvoid loop(){}\n" }, { name: "pins.h", text: "#define RELAY_PIN 19\n" }]);

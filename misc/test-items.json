@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.267.0": [
+      {
+        "id": "synth-template",
+        "text": "📝 ▸ ＋ New ▸ 🎹 Synth -> Wi-Fi MIDI (USB host): 'for' switches to 'native USB as USB host'; put your Wi-Fi in secrets.h; ✓ Verify - 📚 offers AppleMIDI + MIDI Library if missing; then it compiles (if not: ✨ Fix and tell Claude the error)",
+        "where": "💻 Code docker ▸ 📝"
+      },
+      {
+        "id": "synth-run",
+        "text": "⬆ Upload through the CH343 port; 🖥 at 115200 shows Wi-Fi joining + its IP; the RGB LED: red no Wi-Fi, blue no keyboard, green keyboard on (needs 5 V on the native port - powered hub or the socket wiring), white blinks on notes",
+        "where": "the board"
+      },
+      {
+        "id": "synth-rtpmidi",
+        "text": "On the PC: rtpMIDI (Windows) - the bitGen-Synth session ▸ Connect; play the Synthstation - notes arrive in the DAW / synth app",
+        "where": "the PC"
+      }
+    ],
     "3.266.1": [
       {
         "id": "keno-2min",

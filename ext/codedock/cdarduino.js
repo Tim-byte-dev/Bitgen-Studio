@@ -70,7 +70,14 @@
     if (/\/ai/.test(u)) return body && body.mode === "write" ? "The AI is writing the sketch" : "The AI is fixing the sketch";
     return "Working";
   }
-  const api = { lineStart, problemsHtml, sizeText, pinsHtml, targetOf, usedPins, jobWords };
+  /** 3.267.0: may this "for" upload through the port the 🔌 board is on? (pure) - the same port, or the port a use uploads through
+   *  (the native port as a USB host = through the UART port) */
+  function portOk(T, b) {
+    if (!T || !T.profile || !b || b.profile !== T.profile || !b.portKind) return true;
+    const via = (T.P && T.P.ports[T.port] && T.P.ports[T.port].uploadVia) || T.port;
+    return via === b.portKind;
+  }
+  const api = { lineStart, problemsHtml, sizeText, pinsHtml, targetOf, usedPins, jobWords, portOk };
   const doc = root.document;
   if (!doc) { if (typeof module !== "undefined" && module.exports) module.exports = api; return; }
 
@@ -196,7 +203,13 @@
     const pickT = String((await ask("📝 New sketch", mine.length ? `Start from (the first ${mine.length} are written for the ${T.P.short}):` : "Start from:", def, order.map((t) => t.name))) || "").trim();
     if (!pickT) return null;
     const t = L.templates.find((x) => x.name === pickT) || L.templates[0] || { id: "blank" };
-    try { sk = await getJ("/api/arduino/sketches", { name, template: t.id }); cur = 0; dirty = false; try { root.localStorage.setItem(KEY, name); } catch (e) { /* fine */ } await refresh(); show(); say(`＋ ${name} (${t.name || "Blank"})`); return sk; }
+    try {
+      sk = await getJ("/api/arduino/sketches", { name, template: t.id }); cur = 0; dirty = false; try { root.localStorage.setItem(KEY, name); } catch (e) { /* fine */ } await refresh(); show();
+      // 3.267.0: a sketch made for one use of the board (🎹 the synth: the native port as a USB host) switches "for" to it
+      if (t.port && T.P && T.P.ports[t.port] && $("cdaTarget")) { const v = `prof:${T.P.id}:${t.port}`; $("cdaTarget").value = v; pickTarget(v); }
+      say(`＋ ${name} (${t.name || "Blank"})` + (t.port && T.P && T.P.ports[t.port] ? ` - "for" = ${T.P.ports[t.port].label}` : "") + (t.libraries ? ` · it needs ${t.libraries.join(" + ")} (📚)` : ""));
+      return sk;
+    }
     catch (e) { say(e.message, true); return null; }
   }
   async function save() {
@@ -265,7 +278,7 @@
     if (!sk) { say("open or make a sketch first (＋ New)", true); return null; }
     const b = board(), T = target(), fb = T.fqbn || fqbn();
     if (!b || !b.port) { say("✗ pick the board in 🔌 first (✓ Use) - the upload goes to its port", true); return null; }
-    if (T.profile && b.profile === T.profile && b.portKind && b.portKind !== T.port) { say(`✗ the board in 🔌 is on its ${T.P.ports[b.portKind].label} - set "for" to that port too (each port has its own settings)`, true); return null; }
+    if (!portOk(T, b)) { say(`✗ the board in 🔌 is on its ${T.P.ports[b.portKind].label} - set "for" to that port too (each port has its own settings)`, true); return null; }
     if (dirty) await save();
     $("cdaProbs").innerHTML = ""; say("⬆ Upload " + sk.name + " to " + b.port + "…");
     const body = { name: sk.name, fqbn: fb, port: b.port }; if (T.profile) body.profile = T.profile;
