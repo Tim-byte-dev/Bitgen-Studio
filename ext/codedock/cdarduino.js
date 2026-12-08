@@ -25,7 +25,11 @@
  * tab of a changed sketch asks), Ctrl+Tab / Ctrl+PageDown = the next tab, ＋ = a new file in the sketch, 📄 = a file you closed, 🗑 = a
  * file out of the sketch (never its .ino); the tabs come back next time. A file that still needs your values (lib/arduino.js askOf -
  * secrets.h's "your-network") is marked ✎ with a note over the editor; a new sketch opens on it; ⬆ Upload asks while it is unfilled.
- * afterClose / fileNameOk / starter are pure. */
+ * afterClose / fileNameOk / starter are pure.
+ * 3.269.0 (B5b) 📡 OVER WI-FI: 📡 beside ⬆ Upload opens a line - the board's address (the sketch's own name.local first - the 🎹 synth
+ * = bitgen-synth.local - or the last one used; 🔎 Find = the boards arduino-cli finds on the network), its password (empty = the
+ * sketch's OTA_PASS), 📡 Upload over Wi-Fi: compiled, then sent by the ESP32 core's espota (lib/arduinoOta.js); a failure says why
+ * (the password, not on the network, the firewall). otaHostOf is pure. */
 (function (root) {
   "use strict";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -73,6 +77,7 @@
     if (/libs\/install/.test(u)) return "Installing " + ((body && body.name) || "a library");
     if (/libs\/uninstall/.test(u)) return "Removing " + ((body && body.name) || "a library");
     if (/\/compile/.test(u)) return "Compiling " + ((body && body.name) || "the sketch");
+    if (/\/upload-ota/.test(u)) return "Uploading " + ((body && body.name) || "the sketch") + " over Wi-Fi";   // 3.269.0
     if (/\/upload/.test(u)) return "Uploading " + ((body && body.name) || "the sketch");
     if (/\/ai/.test(u)) return body && body.mode === "write" ? "The AI is writing the sketch" : "The AI is fixing the sketch";
     return "Working";
@@ -84,13 +89,20 @@
     const via = (T.P && T.P.ports[T.port] && T.P.ports[T.port].uploadVia) || T.port;
     return via === b.portKind;
   }
+  /** 3.269.0: the address a sketch gives its board on the network (pure): ArduinoOTA.setHostname / MDNS.begin / WiFi.setHostname
+   *  ("bitgen-synth") -> "bitgen-synth.local" | "" */
+  function otaHostOf(files) {
+    const t = (files || []).map((f) => String(f.text || "")).join("\n");
+    const m = /ArduinoOTA\.setHostname\(\s*"([A-Za-z0-9-]{1,63})"\s*\)/.exec(t) || /MDNS\.begin\(\s*"([A-Za-z0-9-]{1,63})"\s*\)/.exec(t) || /WiFi\.setHostname\(\s*"([A-Za-z0-9-]{1,63})"\s*\)/.exec(t);
+    return m ? m[1] + ".local" : "";
+  }
   /** 3.268.0: the tab to show after tab i of n closes, act = the one shown (pure) */
   function afterClose(n, act, i) { if (n <= 1) return -1; if (i < act) return act - 1; if (i === act) return Math.min(i, n - 2); return act; }
   /** 3.268.0: a new file's name in a sketch (pure) */
   function fileNameOk(n) { return /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}\.(ino|h|hpp|cpp|c)$/.test(String(n || "")); }
   /** 3.268.0: a new file's first text (pure) */
   function starter(n) { return /\.(h|hpp)$/i.test(n) ? "#pragma once\n\n" : /\.(cpp|c)$/i.test(n) ? "#include <Arduino.h>\n\n" : ""; }
-  const api = { lineStart, problemsHtml, sizeText, pinsHtml, targetOf, usedPins, jobWords, portOk, afterClose, fileNameOk, starter };
+  const api = { lineStart, problemsHtml, sizeText, pinsHtml, targetOf, usedPins, jobWords, portOk, afterClose, fileNameOk, starter, otaHostOf };
   const doc = root.document;
   if (!doc) { if (typeof module !== "undefined" && module.exports) module.exports = api; return; }
 
@@ -117,9 +129,14 @@
         <span style="flex:1"></span>
         <label title="The board it is compiled for - the Freenove ESP32-S3 Lite's ports with its own settings, or another board (its id)">for <select id="cdaTarget"></select></label>
         <input id="cdaFqbn" style="width:170px" placeholder="esp32:esp32:esp32s3" title="Another board: its id (FQBN), or from 🔌 ✓ Use">
-        <button type="button" class="ghost" id="cdaSave" title="Save the sketch's files (Ctrl+S)">💾</button><button type="button" id="cdaVerify" title="Compile it for the board (✓ Verify) - errors go to their line">✓ Verify</button><button type="button" id="cdaUpload" title="Compile and upload it to the board picked in 🔌 (⬆ Upload)">⬆ Upload</button><button type="button" class="ghost" id="cdaMonBtn" title="🖥 The Serial Monitor + 📈 plotter (what the board prints)">🖥</button><button type="button" class="ghost" id="cdaLibsBtn" title="📚 Libraries - search, install, examples">📚</button><button type="button" class="ghost" id="cdaAiBtn" title="✨ The AI writes the sketch from what you describe, or fixes it from the compile errors">✨</button></div>
+        <button type="button" class="ghost" id="cdaSave" title="Save the sketch's files (Ctrl+S)">💾</button><button type="button" id="cdaVerify" title="Compile it for the board (✓ Verify) - errors go to their line">✓ Verify</button><button type="button" id="cdaUpload" title="Compile and upload it to the board picked in 🔌 (⬆ Upload)">⬆ Upload</button><button type="button" class="ghost" id="cdaOtaBtn" title="📡 Upload over Wi-Fi - to a board on the network running ArduinoOTA (no cable)">📡</button><button type="button" class="ghost" id="cdaMonBtn" title="🖥 The Serial Monitor + 📈 plotter (what the board prints)">🖥</button><button type="button" class="ghost" id="cdaLibsBtn" title="📚 Libraries - search, install, examples">📚</button><button type="button" class="ghost" id="cdaAiBtn" title="✨ The AI writes the sketch from what you describe, or fixes it from the compile errors">✨</button></div>
       <div class="cdainfo" id="cdaInfo"></div><div class="cdapins" id="cdaPins" style="display:none"></div>
       <div class="cdlibs" id="cdLibs" style="display:none"></div><div class="cdai" id="cdAi" style="display:none"></div>
+      <div class="cdaota" id="cdaOta" style="display:none">📡 <b>Over Wi-Fi</b> to <input id="cdaOtaHost" list="cdaOtaList" placeholder="bitgen-synth.local or 192.168.1.50" title="The board's name on the network (….local) or its IP (🖥 prints it when it joins the Wi-Fi)"><datalist id="cdaOtaList"></datalist>
+        <button type="button" class="ghost" id="cdaOtaFind" title="🔎 The boards arduino-cli finds on the network (ArduinoOTA announces itself)">🔎 Find</button>
+        <label title="Empty = the sketch's own OTA_PASS (secrets.h)">password <input id="cdaOtaPass" type="password" placeholder="the sketch's OTA_PASS" style="width:130px"></label>
+        <button type="button" id="cdaOtaGo" title="Compile, then send it to the board over Wi-Fi - the board restarts with it">📡 Upload over Wi-Fi</button>
+        <div class="cdbdim">The board must already run a sketch with ArduinoOTA (the first upload is over the cable) and be on this PC's Wi-Fi; this PC's firewall must let espota take the board's connection.</div></div>
       <div class="cdatabs"><span id="cdaTabs" title="Ctrl+Tab / Ctrl+PageDown = the next tab · middle-click or ✕ = close"></span><button type="button" class="ghost" id="cdaAddFile" title="＋ A new file in this sketch (config.h, helpers.cpp …)">＋</button><select id="cdaMore" title="Open a file of this sketch you closed" style="display:none"></select><span style="flex:1"></span><button type="button" class="ghost" id="cdaDelFile" title="🗑 Remove this file from the sketch (deletes it - never the .ino)">🗑</button></div>
       <div class="cdaask" id="cdaAsk" style="display:none"></div>
       <div class="cdaedit"><pre class="cdagutter" id="cdaGutter"></pre><textarea id="cdaText" spellcheck="false" wrap="off"></textarea></div>
@@ -129,6 +146,11 @@
     $("cdaSave").onclick = () => save();
     $("cdaVerify").onclick = () => verify();
     $("cdaUpload").onclick = () => upload();
+    $("cdaOtaBtn").onclick = () => ota();
+    $("cdaOtaGo").onclick = () => uploadOta();
+    $("cdaOtaFind").onclick = () => findOta();
+    $("cdaOtaHost").onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") uploadOta(); };
+    $("cdaOtaPass").onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") uploadOta(); };
     $("cdaMonBtn").onclick = () => monitor();
     $("cdaLibsBtn").onclick = () => panel("cdLibs", "cdaLibsBtn");
     $("cdaAiBtn").onclick = () => panel("cdAi", "cdaAiBtn");
@@ -431,6 +453,46 @@
     pins();
     return r;
   }
+  /* ---- 3.269.0 (B5b): 📡 over Wi-Fi ---- */
+  const OKEY = "h3.codedock.otahost";
+  function ota(v) {
+    const box = $("cdaOta"); if (!box) return false;
+    const want = v == null ? box.style.display === "none" : !!v;
+    box.style.display = want ? "" : "none"; $("cdaOtaBtn").classList.toggle("on", want);
+    if (want) { const h = $("cdaOtaHost"); let last = ""; try { last = root.localStorage.getItem(OKEY) || ""; } catch (e) { /* fine */ } if (!h.value) h.value = (sk && otaHostOf(sk.files)) || last; }
+    return want;
+  }
+  async function findOta() {
+    say("🔎 looking for boards on the network (3 s)…");
+    try {
+      const j = await getJ("/api/arduino/netports"), ps = j.ports || [], dl = $("cdaOtaList"), own = sk ? otaHostOf(sk.files) : "";
+      dl.innerHTML = (own ? [`<option value="${esc(own)}">this sketch's name</option>`] : []).concat(ps.map((x) => `<option value="${esc(x.address)}">${esc(x.label + (x.name ? " · " + x.name : ""))}</option>`)).join("");
+      if (ps.length && !$("cdaOtaHost").value) $("cdaOtaHost").value = ps[0].address;
+      say(ps.length ? `🔎 ${ps.length} on the network: ${ps.map((x) => x.label).join(", ")}` : `🔎 none found by name - type its address${own ? " (" + own + ")" : ""} or its IP (🖥 prints it)`);
+      return ps;
+    } catch (e) { say(e.message, true); return null; }
+  }
+  async function uploadOta() {
+    if (!sk) { say("open or make a sketch first (＋ New)", true); return null; }
+    const host = String($("cdaOtaHost").value || "").trim(), T = target(), fb = T.fqbn || fqbn();
+    if (!host) { say("✗ 📡 type the board's address - its name (bitgen-synth.local) or its IP", true); $("cdaOtaHost").focus(); return null; }
+    if (isDirty(sk)) await save();
+    const ask = sk.files.find((f) => f.ask);
+    if (ask && !(await sure(`${ask.name} still needs your own values (${ask.ask}) - upload anyway?`))) { openTab(sk.name, ask.name); say(`✎ ${ask.name}: ${ask.ask}, then 💾 and 📡`, true); return null; }
+    try { root.localStorage.setItem(OKEY, host); } catch (e) { /* fine */ }
+    jobSketch = sk.name; $("cdaProbs").innerHTML = ""; say("📡 Upload " + sk.name + " to " + host + " over Wi-Fi…");
+    const body = { name: sk.name, fqbn: fb, host, password: $("cdaOtaPass").value || "" }; if (T.profile) body.profile = T.profile;
+    const j = await startJob("/api/arduino/upload-ota", body); if (!j) return null;
+    const r = j.result || {};
+    afterBuild(r, j);
+    $("cdaProbs").innerHTML = problemsHtml(r.problems);
+    if (r.uploaded) say(`✓ ${sk.name} uploaded to ${r.port} over Wi-Fi in ${r.uploadSecs} s` + (r.size ? " - " + sizeText(r.size) : "") + " - the board restarts with it");
+    else if (r.stage === "upload") say(`✗ the Wi-Fi upload to ${r.port} failed - ${r.hint || "the log above says why"}`, true);
+    else if (r.missingCore) say(`✗ the ${r.missingCore} core is not installed - ⬇ it above, then 📡 again`, true);
+    else if (r.problems && r.problems.some((p) => p.kind === "error")) { say(`✗ it did not compile - ${r.problems.filter((p) => p.kind === "error").length} error(s), nothing sent`, true); const first = r.problems.find((p) => p.own && p.kind === "error"); if (first) go(first); }
+    else say("✗ " + (r.error || j.error || "it did not upload"), true);
+    return r;
+  }
   /** a problem -> its file's tab, the line selected and scrolled to */
   function go(p) {
     const s = (jobSketch && sks.get(jobSketch)) || sk;
@@ -462,5 +524,6 @@
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();
   root.H3Arduino = Object.assign({ show: showPanel, refresh, openSketch, newSketch, save, verify, upload, monitor, go, target, pickTarget, runJob: startJob, say, apply, panel, sketch: () => sk, refreshSketches: refresh,
     openTab, closeTab, activate, addFile, delFile,   // 3.268.0
+    ota, uploadOta, findOta,   // 3.269.0
     state: () => ({ on, st, sk, cur, dirty: isDirty(sk), lastJob, profiles, pinsOn, tabs: open.map((t) => t.s + "/" + t.f), act, sketches: [...sks.keys()] }) }, api);
 })(typeof window !== "undefined" ? window : globalThis);

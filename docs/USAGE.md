@@ -12211,6 +12211,15 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
 - (3.268.0) The 🎹 synth sketch now passes **everything** the keyboard sends - SysEx too (its buttons may send it), song position and
   song select - so the Edit Booth's **🎛 Map** can use any key, pad or button. Call the rtpMIDI session **bitGen-Synth** and the Edit
   Booth picks the keyboard's key map by itself.
+- (3.269.0) **📡 Upload over Wi-Fi** - step 5b. A board that runs a sketch with **ArduinoOTA** (the 🎹 synth adapter does) is updated
+  where it sits, no cable: **📡** beside ⬆ Upload opens a line - the board's **address** (the sketch's own name first: the synth sketch =
+  **bitgen-synth.local**; or its IP, which 🖥 prints when it joins the Wi-Fi; **🔎 Find** lists the boards found on the network), its
+  **password** (empty = the sketch's **OTA_PASS** in secrets.h) and **📡 Upload over Wi-Fi**: it compiles (the errors go to their line as
+  usual), then sends the sketch with the ESP32 core's own espota, the % climbing; the board restarts with it. The **first** upload is
+  over the cable (the board needs the ArduinoOTA sketch on it first), and the board and this PC must be on the same Wi-Fi. A failure
+  says why: **the password is wrong** (it must be the OTA_PASS the board was last uploaded with), **the board did not answer** (off, on
+  another network, no ArduinoOTA on it - try its IP), or **it did not connect back** - espota has the board fetch the file from this
+  PC, so **this PC's firewall must let espota in** (Windows asks the first time: allow it on private networks).
 
 ### 📐 2D constraints on a vector shape - no sketch mode (3.155.0)
 

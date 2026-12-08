@@ -5,6 +5,8 @@
 //   GET  /api/arduino/sketches         {dir, sketches [{name, changed}], templates}
 //   POST /api/arduino/sketches         {name, template} -> the new sketch {name, dir, files}
 //   GET  /api/arduino/sketch?name=     {name, dir, files [{name, text, ask?}]}     POST /api/arduino/sketch {name, files} -> {saved, asks}
+//   GET  /api/arduino/netports         3.269.0 {ports [{address, label, name}]} (arduino-cli's network discovery)
+//   POST /api/arduino/upload-ota       3.269.0 {name, fqbn, host, password?, profile?} -> the job (📡 espota; password "" = the sketch's OTA_PASS)
 //   POST /api/arduino/sketch/remove    3.268.0 {name, file} -> {removed} (never the .ino); ask = "fill in WIFI_SSID, …" (lib/arduino.js askOf)
 //   POST /api/arduino/compile          {name, fqbn, profile?} -> the job (its result {ok, problems, size, error, secs, missingCore})
 //   POST /api/arduino/upload           3.263.0 {name, fqbn, port, profile?} -> the job (result + {stage, uploaded, hint, port})
@@ -26,6 +28,10 @@ function mount(app) {
   app.post("/api/arduino/sketches", json, wrap((b) => A.create(String(b.name || ""), String(b.template || "blank"))));
   app.get("/api/arduino/sketch", wrap((_b, req) => A.read(String(req.query.name || ""))));
   app.post("/api/arduino/sketch", json, wrap((b) => A.write(String(b.name || ""), b.files)));
+  // 3.269.0 (B5b): 📡 upload over Wi-Fi (lib/arduinoOta.js - the ESP32 core's espota; the boards found on the network)
+  const OTA = () => require("../lib/arduinoOta");
+  app.get("/api/arduino/netports", wrap(() => OTA().netPorts()));
+  app.post("/api/arduino/upload-ota", json, wrap((b) => OTA().upload(String(b.name || ""), String(b.fqbn || ""), String(b.host || "").trim(), b.password != null ? String(b.password) : "", b.profile ? String(b.profile) : null)));
   app.post("/api/arduino/sketch/remove", json, wrap((b) => A.removeFile(String(b.name || ""), String(b.file || ""))));   // 3.268.0: 🗑 a file of the sketch
   app.post("/api/arduino/compile", json, wrap((b) => A.compile(String(b.name || ""), String(b.fqbn || ""), b.profile ? String(b.profile) : null)));
   app.post("/api/arduino/upload", json, wrap((b) => A.upload(String(b.name || ""), String(b.fqbn || ""), String(b.port || ""), b.profile ? String(b.profile) : null)));

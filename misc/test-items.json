@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.269.0": [
+      {
+        "id": "ota-open",
+        "text": "Open the 🎹 synth sketch, click 📡 beside ⬆ Upload: the address is bitgen-synth.local by itself; 🔎 Find lists the board when it is on the Wi-Fi (its LED not red)",
+        "where": "💻 Code docker ▸ 📝 ▸ 📡"
+      },
+      {
+        "id": "ota-upload",
+        "text": "With the board running the synth sketch (uploaded once over the cable) and on the same Wi-Fi: 📡 Upload over Wi-Fi (password empty = secrets.h's OTA_PASS) - it compiles, the % climbs, ✓ uploaded over Wi-Fi; 🖥 on the cable shows the board restart",
+        "where": "💻 Code docker ▸ 📝 ▸ 📡"
+      },
+      {
+        "id": "ota-fail",
+        "text": "Type a wrong password - it says the password is wrong; if it says the board did not connect back, allow espota through the Windows firewall (private networks) and try again (note in ✗ what Windows asked)",
+        "where": "💻 Code docker ▸ 📝 ▸ 📡"
+      }
+    ],
     "3.268.0": [
       {
         "id": "tabs-two",
