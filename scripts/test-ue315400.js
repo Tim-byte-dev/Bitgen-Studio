@@ -111,6 +111,6 @@ const done = () => { console.log("\nRESULT: " + pass + " passed, " + fail + " fa
     && /app\.post\("\/api\/codedock\/save"/.test(RC) && /A\(\)\.planWrite\(s\.folder/.test(RC) && /A\(\)\.applyWrite\(plan, backups\)/.test(RC) && /app\.post\("\/api\/codedock\/ue-python"/.test(RC));
   check("the page: the codedock marker after the chat, chatPost's code / ue flags, chatApplyReply hands the reply to the docker; the prompt docker's 💻 / 🎮 (ptue.js); the docker's scripts",
     /<!-- ext:dock chatdock -->\n\s*<!-- ext:dock codedock -->/.test(IDX) && /chatCtx\.code = true/.test(IDX) && /chatCtx\.ue = true/.test(IDX) && /H3CodeDock\.take\(j\.reply\)/.test(IDX)
-    && /id="ptCode"/.test(PD) && /id="ptUe"/.test(PD) && PJ.scripts.includes("ptue.js") && JSON.stringify(CJ.scripts) === '["cdblueprint.js","codedock.js"]');
+    && /id="ptCode"/.test(PD) && /id="ptUe"/.test(PD) && PJ.scripts.includes("ptue.js") && JSON.stringify(CJ.scripts.slice(0, 2)) === '["cdblueprint.js","codedock.js"]');
   done();
 })().catch((e) => { fail++; console.log("FAIL: threw " + (e.stack || e.message)); done(); });

@@ -18,8 +18,26 @@
           #codedock .cdout { font: 11px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; max-height: 90px; overflow: auto; padding: 3px 6px; border-radius: 4px; background: rgba(255,255,255,.05); }
           #codedock .cdout:empty { display: none; }
           #codedock .cdempty { padding: 14px; opacity: .7; font-size: 12px; line-height: 1.5; }
+          /* 3.256.0: 🔌 the boards on the USB ports (cdboards.js) */
+          #codedock #cdBoardsBtn.on { border-color: var(--tiger, #f5a623); color: var(--tiger, #f5a623); }
+          #codedock .cdboards { padding: 6px 8px; font-size: 12px; color: #ddd; }
+          #codedock .cdbtop { display: flex; align-items: center; gap: 6px; }
+          #codedock .cdbcard { border: 1px solid var(--line, #333); border-radius: 6px; padding: 6px 8px; margin: 6px 0; background: rgba(255,255,255,.02); }
+          #codedock .cdbcard.on { border-color: var(--tiger, #f5a623); }
+          #codedock .cdbhead { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+          #codedock .cdbhead button { padding: 1px 8px; white-space: nowrap; }
+          #codedock .cdbicon { width: 1.4em; text-align: center; }
+          #codedock .cdbline { margin-top: 3px; }
+          #codedock .cdbdim { opacity: .7; margin-top: 2px; }
+          #codedock .cdbid { margin-top: 4px; padding: 4px 6px; border-radius: 4px; background: rgba(76,141,255,.12); }
+          #codedock .cdbbad { color: #ff8a80; margin-top: 4px; }
+          #codedock .cdbnew { font-size: 10px; padding: 0 5px; border-radius: 6px; background: #3fb950; color: #000; white-space: nowrap; }
+          #codedock .cdboards code { font: 11px ui-monospace, Consolas, monospace; background: #222; padding: 0 4px; border-radius: 3px; }
+          #codedock .cdchip { font-size: 11px; padding: 1px 6px; border-radius: 8px; border: 1px solid var(--line, #333); cursor: pointer; white-space: nowrap; }
         </style>
         <div class="cdbar">
+          <button class="ghost" id="cdBoardsBtn" type="button" title="🔌 The ESP32 / Arduino boards on the USB ports - find, identify and pick the board to work with">🔌</button>
+          <span class="cdchip" id="cdBoardChip" title="The board compile / upload work with - click for the boards" style="display:none"></span>
           <select id="cdAnswers" title="Answers with code, newest first" style="max-width:240px"></select>
           <span id="cdTabs" style="display:flex;flex-wrap:wrap;gap:3px"></span>
           <span style="flex:1"></span>
@@ -32,6 +50,7 @@
           <button class="ghost" id="cdClear" type="button" title="Forget the code shown here (the chat keeps it)">🗑</button>
         </div>
         <div class="cdview" id="cdView"><div class="cdempty">Code the chat writes shows here - each fenced block is a file. Turn on 💻 in the Prompt docker so the LLM writes apps as files (they run here with ▶ Preview); 🎮 lets it work in Unreal Engine 5.8 and draw Blueprint graphs.</div></div>
+        <div class="cdview cdboards" id="cdBoards" style="display:none"></div>
         <div class="cdout" id="cdOut"></div>
       </div>
     </div>

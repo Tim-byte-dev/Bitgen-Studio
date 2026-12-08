@@ -12092,6 +12092,14 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
   docker **draws** (nodes, pins, wires like the Blueprint editor). **🧩 Copy for Unreal** copies Unreal's own node text - open
   the Blueprint's graph in Unreal, click in it and press Ctrl+V.
 - A block of Unreal Python in a reply gets **▶ Run in Unreal** in the Code docker - it runs when you click it.
+- (3.256.0) **🔌 Boards** - the first piece of an ESP32 / Arduino IDE in the Code docker: **🔌** on its bar swaps the code for
+  the boards on your USB ports. Each port says what is on it: an ESP32's own USB (ESP32-S3 / -C3 / -C6), a USB-serial chip
+  (CP210x, CH340, CH9102, FTDI - an ESP32 board or an Arduino clone behind it, with the Windows driver it needs), an Arduino
+  by name and board id, and what arduino-cli matched once it is installed. The panel looks again every 3 s while open - a
+  board you plug in shows **NEW**. **⬇ esptool** (once, a few MB into venvs/esptool) lets **⚡ Identify** ask the chip itself:
+  its exact chip and revision, features, flash size, PSRAM, MAC and board id (an Arduino says no ESP chip answered). **✓ Use**
+  picks the board compile and upload will work with - it shows on the bar (🔌 COM5 · ESP32-S3) and is kept for next time.
+  Use a **data** USB cable - a charge-only cable shows nothing.
 
 ### 📐 2D constraints on a vector shape - no sketch mode (3.155.0)
 

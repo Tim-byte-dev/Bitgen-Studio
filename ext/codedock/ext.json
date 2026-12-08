@@ -3,5 +3,5 @@
   "name": "Code",
   "order": 75,
   "html": "dock.html",
-  "scripts": ["cdblueprint.js", "codedock.js"]
+  "scripts": ["cdblueprint.js", "codedock.js", "cdboards.js"]
 }

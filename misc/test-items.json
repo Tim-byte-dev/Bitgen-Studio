@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.256.0": [
+      {
+        "id": "boards-find",
+        "text": "Plug in the ESP32 (and an Arduino if you have one) with a data USB cable, open the 💻 Code docker, press 🔌 - each board shows on its port (an ESP32-S3's own USB, a CP210x / CH340 board, an Arduino by name); unplug / plug one in: it goes / shows NEW within 3 s",
+        "where": "💻 Code docker ▸ 🔌"
+      },
+      {
+        "id": "boards-identify",
+        "text": "💻 Code ▸ 🔌 ▸ ⬇ esptool (once), then ⚡ Identify on the ESP32: its chip (ESP32-S3 …), flash size, PSRAM, MAC and board id; ✓ Use - the bar shows 🔌 COMx · the chip; an Arduino Uno says no ESP chip answered",
+        "where": "💻 Code docker ▸ 🔌"
+      }
+    ],
     "3.255.0": [
       {
         "id": "lights-rim-sliders",
