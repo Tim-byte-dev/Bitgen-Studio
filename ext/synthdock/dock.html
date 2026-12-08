@@ -337,6 +337,33 @@
           .systrip .sykl { font-size: 8.5px; }
           .systrip canvas.symeter { width: 18px; height: 110px; background: #05070a; border: 1px solid #000; border-radius: 3px; }
           .systrip .vm { display: flex; gap: 6px; align-items: flex-end; }
+          /* 3.268.0: 🎛 the key map */
+          #syMapBtn.on { border-color: #38e1ff; color: #38e1ff; }
+          .symap { display: none; background: #0d1015; border: 1px solid #2d323d; border-radius: 8px; padding: 6px; margin: 4px 0; font-size: 12px; }
+          .symap.on { display: block; }
+          .symaphead { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+          .symaphead .ghost.on { border-color: #38e1ff; color: #38e1ff; }
+          .symaplast { color: #8b95a7; font: 11px ui-monospace, Consolas, monospace; }
+          .symaprows { display: flex; flex-direction: column; gap: 3px; margin-top: 5px; max-height: 260px; overflow: auto; }
+          .symrow { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; padding: 3px 5px; border-radius: 5px; background: #141821; border-left: 3px solid transparent; }
+          .symrow.playing { border-left-color: #7bd88f; }
+          .symrow.learning { border-left-color: #ffd54f; background: #1d1a10; }
+          .symrow.hit { animation: symhit .25s; }
+          @keyframes symhit { from { background: #1e3a46; } to { background: #141821; } }
+          .symrow .symsrc { min-width: 170px; text-align: left; white-space: nowrap; }
+          .symrow .symto { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+          .symap select, .symap input[type=number] { width: auto; font-size: 12px; background: #11141a; color: #e6ebf5; border: 1px solid #2a2f3a; border-radius: 5px; padding: 2px 4px; }
+          .symaphead select { max-width: 320px; }
+          .symrow select { max-width: 220px; }
+          .symrow [data-f="ch"] { width: 72px; }
+          .symrow input[type=range] { width: 70px; vertical-align: middle; }
+          .symacro { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+          .symstep { display: inline-flex; gap: 2px; align-items: center; }
+          .symstep input { width: 52px; }
+          .syx { cursor: pointer; opacity: .55; padding: 0 3px; } .syx:hover { opacity: 1; color: #ff8a80; }
+          .symempty, .symaphint { color: #8b95a7; padding: 4px 2px; }
+          .symapspread { display: flex; gap: 8px; align-items: flex-start; margin-top: 5px; }
+          .symapspread select { min-width: 260px; }
           .sylib { display: none; background: #0d1015; border: 1px solid #2d323d; border-radius: 8px; padding: 6px; }
           .sylib.on { display: block; }
           .sylib .sylist { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow: auto; margin-top: 4px; }
@@ -367,6 +394,30 @@
           <span class="sep"></span>
           <span class="symidi" id="syMidi" title="MIDI keyboards plugged into this PC"><i></i><span id="syMidiTxt">MIDI</span></span>
           <select id="syMidiIn" title="Which MIDI input plays the synth"></select>
+          <button class="ghost" id="syMapBtn" type="button" title="🎛 Key map: put your samples, the booth's buttons and macros on the keys, pads and buttons of your MIDI keyboard (each keyboard's own map is picked by its name)">🎛 Map</button>
+        </div>
+        <!-- 3.268.0: 🎛 the key map (synthmap.js) - Tim: "allow user to assign keys on the synth station 49 to samples select by the user
+             for those keys, macro buttons, etc" -->
+        <div id="syMap" class="symap">
+          <div class="symaphead">
+            <b>🎛 <span id="syMapTitle">Key map</span></b>
+            <select id="syMapProf" title="Which keyboard's map - ⚙ = picked by the MIDI input's name (bitGen-Synth = the 🎹 Wi-Fi adapter's keyboard)"></select>
+            <button class="ghost" id="syMapDel" type="button" title="🗑 Delete this key map (yours only)">🗑</button>
+            <button class="ghost" id="syMapLearn" type="button" title="🎓 Learn: click, then press a key, a pad or a button on the keyboard - a new line for it">🎓 Learn a new one</button>
+            <button class="ghost" id="syMapSpread" type="button" title="⇶ Several samples onto the keys - one a key, up from the first key">⇶ Samples onto keys</button>
+            <button class="ghost on" id="syMapOn" type="button" title="Turn the map off (kept) - every key plays the synth again">⏸ Map on</button>
+            <span class="symaplast" id="syMapLast" title="Every message from the keyboard as it comes - how to tell what a button sends">last in: —</span>
+            <span style="flex:1"></span>
+            <button class="ghost" id="syMapClose" type="button" title="Close (the map keeps working)">✕</button>
+          </div>
+          <div id="syMapSpreadBox" class="symapspread" style="display:none">
+            <select id="syMapSnds" multiple size="7" title="The sounds - Ctrl / Shift + click for several, in the order they go on the keys"></select>
+            <div>the first key <input id="syMapFirst" type="number" min="0" max="127" value="48" style="width:56px" title="A MIDI note number (48 = C3, 60 = C4)">
+              <button class="ghost" id="syMapFirstLearn" type="button" title="🎓 Press the first key on the keyboard">🎓</button>
+              <button id="syMapSpreadGo" type="button" title="One sound a key, up from the first key (a key mapped already takes the new sound)">⇶ Put them on</button></div>
+          </div>
+          <div id="syMapRows" class="symaprows"></div>
+          <div class="symaphint">A mapped key / pad / button plays its sample or presses its buttons instead of the synth (tick + synth for both). A keyboard's own octave buttons change the notes its keys send - learn a key in the octave you will play it in. With the 🎹 Wi-Fi adapter: call the rtpMIDI session bitGen-Synth.</div>
         </div>
         <div class="syrack" id="syRack">
           <div class="sypanel syscreen"><canvas id="syScope" aria-label="The sound's wave"></canvas><div id="syScreenTxt"></div></div>

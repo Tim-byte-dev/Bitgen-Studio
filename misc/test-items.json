@@ -1,6 +1,53 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.268.0": [
+      {
+        "id": "tabs-two",
+        "text": "📝: pick a second sketch in the list - it opens in tabs BESIDE the first (each sketch's name before its tabs); type in one tab - its ● shows; ✓ Verify compiles the sketch of the tab you are on",
+        "where": "💻 Code docker ▸ 📝"
+      },
+      {
+        "id": "tabs-close",
+        "text": "✕ (or middle-click) closes a tab; the last tab of a sketch with changes asks first; 📄 brings back a closed file; Ctrl+Tab / Ctrl+PageDown goes to the next tab; close bitGen and open it again - the same tabs come back",
+        "where": "💻 Code docker ▸ 📝"
+      },
+      {
+        "id": "tabs-files",
+        "text": "＋ adds a file to the sketch (config.h - starts with #pragma once); 🗑 removes the file shown (asked; never the .ino)",
+        "where": "💻 Code docker ▸ 📝"
+      },
+      {
+        "id": "tabs-secrets",
+        "text": "＋ New ▸ 🎹 Synth -> Wi-Fi MIDI: it opens on secrets.h (✎ on its tab + a yellow note: fill in WIFI_SSID, WIFI_PASS, OTA_PASS); ⬆ Upload before filling it asks 'upload anyway?'; fill in + 💾 = the ✎ goes",
+        "where": "💻 Code docker ▸ 📝"
+      },
+      {
+        "id": "map-auto",
+        "text": "With the Wi-Fi adapter connected (rtpMIDI session named bitGen-Synth) or the SynthStation plugged in: 🎛 Map in the Edit Booth's top bar shows 'Akai SynthStation 49' by itself; 'last in' shows every key / pad / button as you press it",
+        "where": "Audio ▸ 🎹 Edit Booth ▸ 🎛 Map"
+      },
+      {
+        "id": "map-sample",
+        "text": "🎓 Learn a new one, press a key: a line for it - pick a sound (your samples are in the list), ▸ one shot / ✋ while held / 🔁 loop; the key plays the sound and not the synth (+ synth = both)",
+        "where": "Audio ▸ 🎹 Edit Booth ▸ 🎛 Map"
+      },
+      {
+        "id": "map-buttons",
+        "text": "🎓 the SynthStation's Play / Stop / Record / Program buttons and its pads one by one: each becomes a line (write down in the ✗ note what 'last in' showed for each - a CC, a note, SysEx …); give them ⚡ actions (▶ timeline, ⏺ looper, octave …) and try them",
+        "where": "Audio ▸ 🎹 Edit Booth ▸ 🎛 Map"
+      },
+      {
+        "id": "map-macro",
+        "text": "🧩 Macro on a button: two steps with a wait between (e.g. ⏮ back to the start, 200 ms, ▶ play) - one press runs both in order",
+        "where": "Audio ▸ 🎹 Edit Booth ▸ 🎛 Map"
+      },
+      {
+        "id": "map-spread",
+        "text": "⇶ Samples onto keys: pick several sounds (Ctrl+click), 🎓 then press the first key, ⇶ Put them on - one sound a key from there; ⏸ Map off = every key plays the synth again; close and reopen bitGen - the map is still there",
+        "where": "Audio ▸ 🎹 Edit Booth ▸ 🎛 Map"
+      }
+    ],
     "3.267.0": [
       {
         "id": "synth-template",

@@ -23,6 +23,7 @@
     "synthgroove.js",
     "synthundo.js",
     "synthfile.js",
+    "synthmap.js",
     "synthdock.js"
   ]
 }

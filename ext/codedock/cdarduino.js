@@ -18,7 +18,14 @@
  * Monitor at the foot of the panel (cdmonitor.js - H3Monitor.mount(#cdMon)); the monitor lets go of the port during the upload.
  * 3.264.0 (B4): every job shows the busy pill while it runs (H3Busy - "every wait shows it"); 📚 opens the libraries (cdlibs.js -
  * #cdLibs) and a compile's missing header offers its library; ✨ opens the AI (cdsketchai.js - #cdAi: ✨ Write / ✨ Fix, a preview, ✓
- * Apply). jobWords is pure. */
+ * Apply). jobWords is pure.
+ * 3.268.0 TABS (Tim: "add tabs to the code docker so user can have multiple files at once, if a file like secrets.h is necessary for
+ * user input, open it in a new tab automatically"): a tab row over the editor - several sketches open at once (a pick in the list opens
+ * one beside the others; each sketch's tabs together, its name before them), ● = changed, not saved, ✕ / middle-click = close (the last
+ * tab of a changed sketch asks), Ctrl+Tab / Ctrl+PageDown = the next tab, ＋ = a new file in the sketch, 📄 = a file you closed, 🗑 = a
+ * file out of the sketch (never its .ino); the tabs come back next time. A file that still needs your values (lib/arduino.js askOf -
+ * secrets.h's "your-network") is marked ✎ with a note over the editor; a new sketch opens on it; ⬆ Upload asks while it is unfilled.
+ * afterClose / fileNameOk / starter are pure. */
 (function (root) {
   "use strict";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -77,29 +84,44 @@
     const via = (T.P && T.P.ports[T.port] && T.P.ports[T.port].uploadVia) || T.port;
     return via === b.portKind;
   }
-  const api = { lineStart, problemsHtml, sizeText, pinsHtml, targetOf, usedPins, jobWords, portOk };
+  /** 3.268.0: the tab to show after tab i of n closes, act = the one shown (pure) */
+  function afterClose(n, act, i) { if (n <= 1) return -1; if (i < act) return act - 1; if (i === act) return Math.min(i, n - 2); return act; }
+  /** 3.268.0: a new file's name in a sketch (pure) */
+  function fileNameOk(n) { return /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,60}\.(ino|h|hpp|cpp|c)$/.test(String(n || "")); }
+  /** 3.268.0: a new file's first text (pure) */
+  function starter(n) { return /\.(h|hpp)$/i.test(n) ? "#pragma once\n\n" : /\.(cpp|c)$/i.test(n) ? "#include <Arduino.h>\n\n" : ""; }
+  const api = { lineStart, problemsHtml, sizeText, pinsHtml, targetOf, usedPins, jobWords, portOk, afterClose, fileNameOk, starter };
   const doc = root.document;
   if (!doc) { if (typeof module !== "undefined" && module.exports) module.exports = api; return; }
 
-  const $ = (id) => doc.getElementById(id), KEY = "h3.codedock.sketch";
-  let on = false, st = null, sk = null, cur = 0, dirty = false, poll = null, lastJob = null, fqbnTyped = "", profiles = null, profCur = null, pinsOn = false;
+  const $ = (id) => doc.getElementById(id), KEY = "h3.codedock.sketch", TABS = "h3.codedock.tabs";
+  /* 3.268.0 (Tim: "add tabs to the code docker so user can have multiple files at once, if a file like secrets.h is necessary for user
+   * input, open it in a new tab automatically"): sks = every sketch open (name -> {name, dir, files [{name, text, ask?, dirty?}]}),
+   * open = the tabs [{s: sketch, f: file}], act = the tab shown; sk / cur = its sketch / its file's index (what the rest works on) */
+  let on = false, st = null, sk = null, cur = 0, poll = null, lastJob = null, jobSketch = null, fqbnTyped = "", profiles = null, profCur = null, pinsOn = false;
+  const sks = new Map(); let open = [], act = -1;
   try { fqbnTyped = root.localStorage.getItem("h3.codedock.fqbn") || ""; } catch (e) { /* fine */ }
-  const getJ = async (u, body) => { const r = await root.fetch(u, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j; };
+  const getJ = async (u, body) => { const r = await root.fetch(u, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined); const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status }); return j; };
   const board = () => (root.H3CodeBoards && root.H3CodeBoards.board && root.H3CodeBoards.board()) || null;
   const fqbn = () => fqbnTyped || ((board() || {}).fqbn) || "";
   const say = (t, bad) => { const o = $("cdaOut"); if (o) { o.textContent = t || ""; o.style.color = bad ? "#ff8a80" : ""; } };
+  const isDirty = (s) => !!(s && s.files.some((f) => f.dirty));
+  const askTxt = (t, q, d, list) => (typeof root.askText === "function" ? root.askText(t, q, d, list) : Promise.resolve(root.prompt ? root.prompt(q, d) : null));   // the page's own box (window.prompt does not work in the desktop app)
+  const sure = async (q) => (typeof root.appConfirm === "function" ? !!(await root.appConfirm(q)) : root.confirm(q));
   function shell() {
     const box = $("cdSketch"); if (!box) return;
     if (box.dataset.built) return;
     box.dataset.built = "1";
     box.innerHTML = `<div class="cdatop" id="cdaSetup"></div>
-      <div class="cdabar"><select id="cdaPick" title="Your sketches (a folder each)"></select><button type="button" class="ghost" id="cdaNew" title="A new sketch from a template">＋ New</button>
-        <span id="cdaTabs" style="display:flex;gap:3px;flex-wrap:wrap"></span><span style="flex:1"></span>
+      <div class="cdabar"><select id="cdaPick" title="Your sketches (a folder each) - a pick opens it in tabs beside the others"></select><button type="button" class="ghost" id="cdaNew" title="A new sketch from a template">＋ New</button>
+        <span style="flex:1"></span>
         <label title="The board it is compiled for - the Freenove ESP32-S3 Lite's ports with its own settings, or another board (its id)">for <select id="cdaTarget"></select></label>
         <input id="cdaFqbn" style="width:170px" placeholder="esp32:esp32:esp32s3" title="Another board: its id (FQBN), or from 🔌 ✓ Use">
         <button type="button" class="ghost" id="cdaSave" title="Save the sketch's files (Ctrl+S)">💾</button><button type="button" id="cdaVerify" title="Compile it for the board (✓ Verify) - errors go to their line">✓ Verify</button><button type="button" id="cdaUpload" title="Compile and upload it to the board picked in 🔌 (⬆ Upload)">⬆ Upload</button><button type="button" class="ghost" id="cdaMonBtn" title="🖥 The Serial Monitor + 📈 plotter (what the board prints)">🖥</button><button type="button" class="ghost" id="cdaLibsBtn" title="📚 Libraries - search, install, examples">📚</button><button type="button" class="ghost" id="cdaAiBtn" title="✨ The AI writes the sketch from what you describe, or fixes it from the compile errors">✨</button></div>
       <div class="cdainfo" id="cdaInfo"></div><div class="cdapins" id="cdaPins" style="display:none"></div>
       <div class="cdlibs" id="cdLibs" style="display:none"></div><div class="cdai" id="cdAi" style="display:none"></div>
+      <div class="cdatabs"><span id="cdaTabs" title="Ctrl+Tab / Ctrl+PageDown = the next tab · middle-click or ✕ = close"></span><button type="button" class="ghost" id="cdaAddFile" title="＋ A new file in this sketch (config.h, helpers.cpp …)">＋</button><select id="cdaMore" title="Open a file of this sketch you closed" style="display:none"></select><span style="flex:1"></span><button type="button" class="ghost" id="cdaDelFile" title="🗑 Remove this file from the sketch (deletes it - never the .ino)">🗑</button></div>
+      <div class="cdaask" id="cdaAsk" style="display:none"></div>
       <div class="cdaedit"><pre class="cdagutter" id="cdaGutter"></pre><textarea id="cdaText" spellcheck="false" wrap="off"></textarea></div>
       <div class="cdaprobs" id="cdaProbs"></div><div class="cdaout" id="cdaOut"></div><div class="cdmon" id="cdMon" style="display:none"></div>`;
     $("cdaPick").onchange = () => openSketch($("cdaPick").value);
@@ -110,15 +132,24 @@
     $("cdaMonBtn").onclick = () => monitor();
     $("cdaLibsBtn").onclick = () => panel("cdLibs", "cdaLibsBtn");
     $("cdaAiBtn").onclick = () => panel("cdAi", "cdaAiBtn");
+    $("cdaAddFile").onclick = () => addFile();
+    $("cdaDelFile").onclick = () => delFile();
+    $("cdaMore").onchange = () => { const v = $("cdaMore").value; if (v && sk) openTab(sk.name, v); };
+    const tb = $("cdaTabs");
+    tb.onclick = (e) => { const x = e.target.closest("[data-x]"); if (x) { closeTab(+x.dataset.x); return; } const b = e.target.closest("[data-i]"); if (b) activate(+b.dataset.i); };
+    tb.onauxclick = (e) => { if (e.button !== 1) return; const b = e.target.closest("[data-i],[data-x]"); if (b) { e.preventDefault(); closeTab(+(b.dataset.i || b.dataset.x)); } };
+    tb.onmousedown = (e) => { if (e.button === 1) e.preventDefault(); };   // no auto-scroll on a middle-click
     $("cdaFqbn").value = fqbn();
     $("cdaFqbn").onchange = () => { fqbnTyped = $("cdaFqbn").value.trim(); try { root.localStorage.setItem("h3.codedock.fqbn", fqbnTyped); } catch (e) { /* fine */ } if ($("cdaTarget").value !== "other") { $("cdaTarget").value = "other"; pickTarget("other"); } };
     $("cdaTarget").onchange = () => pickTarget($("cdaTarget").value);
     $("cdaInfo").onclick = (e) => { if (e.target.closest("[data-act=pins]")) { pinsOn = !pinsOn; pins(); } };
     const ta = $("cdaText");
-    ta.oninput = () => { if (sk && sk.files[cur]) { sk.files[cur].text = ta.value; dirty = true; gutter(); } };
+    ta.oninput = () => { const f = sk && sk.files[cur]; if (f) { f.text = ta.value; if (!f.dirty) { f.dirty = true; tabs(); } gutter(); } };
     ta.onscroll = () => { $("cdaGutter").scrollTop = ta.scrollTop; };
     ta.onkeydown = (e) => {
       e.stopPropagation();
+      if (e.key === "Tab" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); step(e.shiftKey ? -1 : 1); return; }
+      if ((e.ctrlKey || e.metaKey) && (e.key === "PageDown" || e.key === "PageUp")) { e.preventDefault(); step(e.key === "PageUp" ? -1 : 1); return; }
       if (e.key === "Tab") { e.preventDefault(); const a = ta.selectionStart, b = ta.selectionEnd; ta.value = ta.value.slice(0, a) + "  " + ta.value.slice(b); ta.selectionStart = ta.selectionEnd = a + 2; ta.oninput(); }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); save(); }
     };
@@ -160,11 +191,60 @@
     if (pinsOn && T.P) box.innerHTML = pinsHtml(T.P, sk ? usedPins(sk.files.map((f) => f.text).join("\n")) : []);
   }
   function gutter() { const n = (($("cdaText").value.match(/\n/g) || []).length) + 1; let s = ""; for (let i = 1; i <= n; i++) s += i + "\n"; $("cdaGutter").textContent = s; }
+  /* ---- 3.268.0: the tabs ---- */
+  function keepTabs() { try { root.localStorage.setItem(TABS, JSON.stringify({ open, act })); } catch (e) { /* fine */ } }
   function tabs() {
-    $("cdaTabs").innerHTML = sk ? sk.files.map((f, i) => `<button type="button" class="ghost cdtab${i === cur ? " on" : ""}" data-i="${i}">${esc(f.name)}</button>`).join("") : "";
-    $("cdaTabs").querySelectorAll("[data-i]").forEach((b) => { b.onclick = () => { cur = +b.dataset.i; show(); }; });
+    const box = $("cdaTabs"); if (!box) return;
+    const many = new Set(open.map((t) => t.s)).size > 1;
+    let h = "", last = null;
+    open.forEach((t, i) => {
+      const s = sks.get(t.s), f = s && s.files.find((x) => x.name === t.f); if (!f) return;
+      if (many && t.s !== last) h += `<span class="cdtsk" title="the sketch ${esc(t.s)}">${esc(t.s)}</span>`;
+      last = t.s;
+      h += `<span class="cdtabw${i === act ? " on" : ""}${f.dirty ? " dirty" : ""}${f.ask ? " ask" : ""}"><button type="button" class="ghost cdtab${i === act ? " on" : ""}" data-i="${i}" title="${esc(t.s + "/" + t.f)}${f.dirty ? " - changed, not saved" : ""}${f.ask ? " - " + esc(f.ask) : ""}">${esc(t.f)}</button><span class="cdtx" data-x="${i}" title="Close (middle-click too)">✕</span></span>`;
+    });
+    box.innerHTML = h;
+    const more = $("cdaMore");
+    if (more) { const rest = sk ? sk.files.filter((f) => !open.some((t) => t.s === sk.name && t.f === f.name)) : []; more.style.display = rest.length ? "" : "none"; more.innerHTML = `<option value="">📄 ${rest.length} closed …</option>` + rest.map((f) => `<option value="${esc(f.name)}">${esc(f.name)}</option>`).join(""); }
+    const del = $("cdaDelFile"); if (del) del.disabled = !sk || !sk.files[cur] || sk.files[cur].name === sk.name + ".ino";
+    const add = $("cdaAddFile"); if (add) add.disabled = !sk;
   }
-  function show() { const ta = $("cdaText"); ta.value = sk && sk.files[cur] ? sk.files[cur].text : ""; ta.disabled = !sk; tabs(); gutter(); pins(); }
+  function remember() { const f = act >= 0 && sk && sk.files[cur], ta = $("cdaText"); if (f && ta) f.pos = [ta.selectionStart, ta.selectionEnd, ta.scrollTop]; }
+  /** show tab i (its sketch becomes the one ✓ Verify / ⬆ Upload / 💾 work on) */
+  function activate(i) {
+    remember();
+    act = open.length && i >= 0 ? Math.min(open.length - 1, i) : -1;
+    const t = open[act]; sk = t ? sks.get(t.s) || null : null; cur = sk ? Math.max(0, sk.files.findIndex((f) => f.name === t.f)) : 0;
+    if (sk) { const p = $("cdaPick"); if (p && [...p.options].some((o) => o.value === sk.name)) p.value = sk.name; try { root.localStorage.setItem(KEY, sk.name); } catch (e) { /* fine */ } }
+    keepTabs(); show(); return act;
+  }
+  function step(d) { if (open.length > 1) activate((act + d + open.length) % open.length); }
+  /** a tab for file f of sketch s (after that sketch's other tabs); focus = show it */
+  function openTab(s, f, focus) {
+    let i = open.findIndex((t) => t.s === s && t.f === f);
+    if (i < 0) { let at = -1; open.forEach((t, k) => { if (t.s === s) at = k; }); i = at < 0 ? open.length : at + 1; open.splice(i, 0, { s, f }); if (act >= i) act++; }
+    if (focus === false) { keepTabs(); tabs(); return i; }
+    return activate(i);
+  }
+  async function closeTab(i) {
+    const t = open[i]; if (!t) return false;
+    const s = sks.get(t.s), last = open.filter((x) => x.s === t.s).length === 1;
+    if (last && isDirty(s) && !(await sure(`${t.s} has changes that are not saved - close it anyway? (the changes are lost)`))) return false;
+    remember();
+    const nx = afterClose(open.length, act, i);
+    open.splice(i, 1); if (last) sks.delete(t.s);
+    act = -1; activate(nx);   // -1 first: nothing to remember (the tab is gone)
+    return true;
+  }
+  function show() {
+    const ta = $("cdaText"), f = sk && sk.files[cur];
+    ta.value = f ? f.text : ""; ta.disabled = !f; tabs(); gutter(); pins();
+    if (f && f.pos) { ta.setSelectionRange(f.pos[0], f.pos[1]); ta.scrollTop = f.pos[2]; $("cdaGutter").scrollTop = ta.scrollTop; }
+    const a = $("cdaAsk");
+    if (a) { a.style.display = f && f.ask ? "" : "none"; a.innerHTML = f && f.ask ? `✎ <b>${esc(f.name)}</b> needs your own values - ${esc(f.ask)} (type them in the quotes), then 💾` : ""; }
+  }
+  /** the sketch's files with their marks reset (a fresh read) */
+  const prep = (s) => { s.files.forEach((f) => { f.dirty = false; }); return s; };
   function setup() {
     const box = $("cdaSetup"); if (!box || !st) return;
     const has = (id) => (st.cores || []).find((c) => c.id === id);
@@ -181,40 +261,93 @@
     let L = { sketches: [] }; try { L = await getJ("/api/arduino/sketches"); } catch (e) { /* none */ }
     const pick = $("cdaPick"), want = (sk && sk.name) || (() => { try { return root.localStorage.getItem(KEY) || ""; } catch (e) { return ""; } })();
     pick.innerHTML = L.sketches.length ? L.sketches.map((s) => `<option value="${esc(s.name)}"${s.name === want ? " selected" : ""}>${esc(s.name)}</option>`).join("") : `<option value="">(no sketches - ＋ New)</option>`;
-    if (!sk && L.sketches.length) await openSketch(L.sketches.some((s) => s.name === want) ? want : L.sketches[0].name);
-    else if (!sk) show();
+    if (!sks.size && L.sketches.length) await restore(L, want);
+    else if (!sks.size) show();
     return st;
   }
-  async function openSketch(name) {
-    if (!name) return null;
-    if (dirty && sk && !(await confirmLose())) { $("cdaPick").value = sk.name; return sk; }
-    try { sk = await getJ("/api/arduino/sketch?name=" + encodeURIComponent(name)); cur = 0; dirty = false; if ($("cdaPick") && [...$("cdaPick").options].some((o) => o.value === name)) $("cdaPick").value = name; try { root.localStorage.setItem(KEY, name); } catch (e) { /* fine */ } show(); say(""); $("cdaProbs").innerHTML = ""; }
-    catch (e) { say(e.message, true); }
+  /** 3.268.0: the tabs open last time (the sketches still there), else the sketch picked last */
+  async function restore(L, want) {
+    let saved = null; try { saved = JSON.parse(root.localStorage.getItem(TABS) || "null"); } catch (e) { saved = null; }
+    const have = new Set(L.sketches.map((s) => s.name));
+    if (saved && Array.isArray(saved.open) && saved.open.length) {
+      for (const n of [...new Set(saved.open.map((t) => String(t.s)))].filter((n) => have.has(n))) { try { sks.set(n, prep(await getJ("/api/arduino/sketch?name=" + encodeURIComponent(n)))); } catch (e) { /* gone */ } }
+      open = saved.open.filter((t) => sks.has(t.s) && sks.get(t.s).files.some((f) => f.name === t.f)).map((t) => ({ s: t.s, f: t.f }));
+      for (const n of [...sks.keys()]) if (!open.some((t) => t.s === n)) sks.delete(n);
+      if (open.length) { act = -1; activate(Math.min(Math.max(0, +saved.act || 0), open.length - 1)); return; }
+    }
+    await openSketch(have.has(want) ? want : L.sketches[0].name);
+  }
+  /** open a sketch: its files as tabs beside the ones open (a sketch open already: its first tab shown). o.file = that tab,
+   *  o.askFirst = the file that needs the user's values first (a new sketch), o.reload = read it again */
+  async function openSketch(name, o) {
+    if (!name) return null; o = o || {};
+    try {
+      let s = sks.get(name);
+      if (!s || o.reload) {
+        const fresh = prep(await getJ("/api/arduino/sketch?name=" + encodeURIComponent(name)));
+        if (s) { s.files = fresh.files; s.dir = fresh.dir; open = open.filter((t) => t.s !== name || s.files.some((f) => f.name === t.f)); } else { s = fresh; sks.set(name, s); }
+      }
+      if (!open.some((t) => t.s === name) || o.reload) s.files.forEach((f) => openTab(name, f.name, false));
+      const ask = s.files.find((f) => f.ask), want = o.file || (o.askFirst && ask ? ask.name : null);
+      let i = want ? open.findIndex((t) => t.s === name && t.f === want) : -1; if (i < 0) i = open.findIndex((t) => t.s === name);
+      activate(i);
+      if (!o.quiet) say(ask ? `✎ ${ask.name}: ${ask.ask} - then 💾` : "");
+      const pr = $("cdaProbs"); if (pr) pr.innerHTML = "";
+    } catch (e) { say(e.message, true); }
     return sk;
   }
-  async function confirmLose() { const q = `${sk.name} has changes that are not saved - open the other sketch anyway?`; return typeof root.appConfirm === "function" ? !!(await root.appConfirm(q)) : root.confirm(q); }
   async function newSketch() {
     let L = { templates: [] }; try { L = await getJ("/api/arduino/sketches"); } catch (e) { /* none */ }
-    // the page's own text box (askText - window.prompt does not work in the desktop app); a click on a template = picked
-    const ask = typeof root.askText === "function" ? root.askText : (t, q, d) => Promise.resolve(root.prompt ? root.prompt(q, d) : null);
-    const name = String((await ask("📝 New sketch", "Its name - letters, digits, _ and - (a folder of that name):", "MySketch")) || "").trim(); if (!name) return null;
+    // the page's own text box (askText); a click on a template = picked
+    const name = String((await askTxt("📝 New sketch", "Its name - letters, digits, _ and - (a folder of that name):", "MySketch")) || "").trim(); if (!name) return null;
     const T = target(), mine = L.templates.filter((t) => t.board && T.P && t.board === T.P.short), rest = L.templates.filter((t) => !mine.includes(t));
     const order = mine.concat(rest), def = (mine[0] || L.templates[1] || L.templates[0] || {}).name || "Blank";
-    const pickT = String((await ask("📝 New sketch", mine.length ? `Start from (the first ${mine.length} are written for the ${T.P.short}):` : "Start from:", def, order.map((t) => t.name))) || "").trim();
+    const pickT = String((await askTxt("📝 New sketch", mine.length ? `Start from (the first ${mine.length} are written for the ${T.P.short}):` : "Start from:", def, order.map((t) => t.name))) || "").trim();
     if (!pickT) return null;
     const t = L.templates.find((x) => x.name === pickT) || L.templates[0] || { id: "blank" };
     try {
-      sk = await getJ("/api/arduino/sketches", { name, template: t.id }); cur = 0; dirty = false; try { root.localStorage.setItem(KEY, name); } catch (e) { /* fine */ } await refresh(); show();
+      const made = prep(await getJ("/api/arduino/sketches", { name, template: t.id })); sks.set(name, made); try { root.localStorage.setItem(KEY, name); } catch (e) { /* fine */ }
+      await refresh(); await openSketch(name, { askFirst: true, quiet: true });   // 3.268.0: beside the tabs open; secrets.h (your Wi-Fi) shown first
       // 3.267.0: a sketch made for one use of the board (🎹 the synth: the native port as a USB host) switches "for" to it
       if (t.port && T.P && T.P.ports[t.port] && $("cdaTarget")) { const v = `prof:${T.P.id}:${t.port}`; $("cdaTarget").value = v; pickTarget(v); }
-      say(`＋ ${name} (${t.name || "Blank"})` + (t.port && T.P && T.P.ports[t.port] ? ` - "for" = ${T.P.ports[t.port].label}` : "") + (t.libraries ? ` · it needs ${t.libraries.join(" + ")} (📚)` : ""));
+      const ask = sk && sk.files.find((f) => f.ask);
+      say(`＋ ${name} (${t.name || "Blank"})` + (t.port && T.P && T.P.ports[t.port] ? ` - "for" = ${T.P.ports[t.port].label}` : "") + (t.libraries ? ` · it needs ${t.libraries.join(" + ")} (📚)` : "") + (ask ? ` · ✎ ${ask.name}: ${ask.ask}, then 💾` : ""));
       return sk;
     }
     catch (e) { say(e.message, true); return null; }
   }
+  /** 💾 the shown sketch (every file of it) */
   async function save() {
     if (!sk) return null;
-    try { const r = await getJ("/api/arduino/sketch", { name: sk.name, files: sk.files }); dirty = false; say(`💾 saved ${r.saved.join(", ")}`); return r; } catch (e) { say(e.message, true); return null; }
+    const s = sk;
+    try {
+      const r = await getJ("/api/arduino/sketch", { name: s.name, files: s.files.map((f) => ({ name: f.name, text: f.text })) });
+      s.files.forEach((f) => { f.dirty = false; if (r.asks && f.name in r.asks) { if (r.asks[f.name]) f.ask = r.asks[f.name]; else delete f.ask; } });
+      if (s === sk) { remember(); show(); }
+      const left = s.files.filter((f) => f.ask);
+      say(`💾 saved ${r.saved.join(", ")}` + (left.length ? ` · ✎ still to fill in: ${left.map((f) => f.name + " (" + f.ask.replace(/^fill in /, "") + ")").join(", ")}` : ""));
+      return r;
+    } catch (e) { say(e.message, true); return null; }
+  }
+  /** ＋ a new file in the shown sketch */
+  async function addFile(nameIn) {
+    if (!sk) { say("open or make a sketch first (＋ New)", true); return null; }
+    const n = String(nameIn || (await askTxt("＋ New file", `A new file in ${sk.name} - its name, ending .h, .cpp, .c or .ino:`, "config.h")) || "").trim(); if (!n) return null;
+    if (!fileNameOk(n)) { say("✗ a file name like config.h, helpers.cpp or more.ino (letters, digits, _ - .)", true); return null; }
+    const same = sk.files.find((f) => f.name.toLowerCase() === n.toLowerCase());
+    if (same) { openTab(sk.name, same.name); say(`${same.name} is in ${sk.name} already - it is open`); return null; }
+    sk.files.push({ name: n, text: starter(n), dirty: true }); openTab(sk.name, n);
+    return save();
+  }
+  /** 🗑 the shown file out of its sketch (asked first; never the .ino) */
+  async function delFile() {
+    const f = act >= 0 && sk && sk.files[cur]; if (!f) return null;
+    if (f.name === sk.name + ".ino") { say(`✗ ${f.name} is the sketch itself - it cannot be removed`, true); return null; }
+    if (!(await sure(`🗑 Remove ${f.name} from ${sk.name}? (the file is deleted)`))) return null;
+    try { await getJ("/api/arduino/sketch/remove", { name: sk.name, file: f.name }); } catch (e) { if (e.status !== 404) { say(e.message, true); return null; } }
+    const s = sk; s.files = s.files.filter((x) => x !== f);
+    const nx = afterClose(open.length, act, act); open.splice(act, 1); act = -1; activate(nx);
+    say(`🗑 ${f.name} removed from ${s.name}`); return true;
   }
   async function startJob(url, body) {
     try { await getJ(url, body); } catch (e) { say(e.message, true); return null; }
@@ -238,8 +371,9 @@
   /** the AI's files into the open sketch (replaced by name, new ones added), saved */
   async function apply(files) {
     if (!sk || !files || !files.length) return null;
-    for (const f of files) { const i = sk.files.findIndex((x) => x.name === f.name); if (i >= 0) sk.files[i].text = f.text; else sk.files.push({ name: f.name, text: f.text }); }
-    dirty = true; show(); return save();
+    remember();
+    for (const f of files) { const i = sk.files.findIndex((x) => x.name === f.name); if (i >= 0) { sk.files[i].text = f.text; sk.files[i].dirty = true; } else { sk.files.push({ name: f.name, text: f.text, dirty: true }); openTab(sk.name, f.name, false); } }
+    show(); return save();
   }
   function panel(id, btnId, v) {   // 📚 / ✨ sections above the editor - one open at a time
     const box = $(id); if (!box) return false;
@@ -251,8 +385,8 @@
   }
   async function verify() {
     if (!sk) { say("open or make a sketch first (＋ New)", true); return null; }
-    if (dirty) await save();
-    const T = target(), fb = T.fqbn || fqbn();
+    if (isDirty(sk)) await save();
+    const T = target(), fb = T.fqbn || fqbn(); jobSketch = sk.name;
     $("cdaProbs").innerHTML = ""; say("✓ Verify " + sk.name + " for " + (T.P ? T.P.short + " (" + T.P.ports[T.port].label + ")" : fb || "?") + "…");
     const j = await startJob("/api/arduino/compile", T.profile ? { name: sk.name, fqbn: fb, profile: T.profile } : { name: sk.name, fqbn: fb }); if (!j) return null;
     const r = j.result || {};
@@ -279,7 +413,10 @@
     const b = board(), T = target(), fb = T.fqbn || fqbn();
     if (!b || !b.port) { say("✗ pick the board in 🔌 first (✓ Use) - the upload goes to its port", true); return null; }
     if (!portOk(T, b)) { say(`✗ the board in 🔌 is on its ${T.P.ports[b.portKind].label} - set "for" to that port too (each port has its own settings)`, true); return null; }
-    if (dirty) await save();
+    if (isDirty(sk)) await save();
+    const ask = sk.files.find((f) => f.ask);   // 3.268.0: secrets.h still "your-network"? - shown, asked first
+    if (ask && !(await sure(`${ask.name} still needs your own values (${ask.ask}) - upload anyway?`))) { openTab(sk.name, ask.name); say(`✎ ${ask.name}: ${ask.ask}, then 💾 and ⬆ Upload`, true); return null; }
+    jobSketch = sk.name;
     $("cdaProbs").innerHTML = ""; say("⬆ Upload " + sk.name + " to " + b.port + "…");
     const body = { name: sk.name, fqbn: fb, port: b.port }; if (T.profile) body.profile = T.profile;
     const j = await startJob("/api/arduino/upload", body); if (!j) return null;
@@ -296,9 +433,10 @@
   }
   /** a problem -> its file's tab, the line selected and scrolled to */
   function go(p) {
-    if (!p || !p.own || !sk) return false;
-    const i = sk.files.findIndex((f) => f.name === p.file); if (i < 0) return false;
-    if (i !== cur) { cur = i; show(); }
+    const s = (jobSketch && sks.get(jobSketch)) || sk;
+    if (!p || !p.own || !s) return false;
+    if (!s.files.some((f) => f.name === p.file)) return false;
+    if (!(sk === s && s.files[cur] && s.files[cur].name === p.file)) openTab(s.name, p.file);
     const ta = $("cdaText"), a = lineStart(ta.value, p.line), b = ta.value.indexOf("\n", a);
     ta.focus(); ta.setSelectionRange(a, b < 0 ? ta.value.length : b);
     const lh = parseFloat(root.getComputedStyle(ta).lineHeight) || 16; ta.scrollTop = Math.max(0, (p.line - 4) * lh); $("cdaGutter").scrollTop = ta.scrollTop;
@@ -322,5 +460,7 @@
     return true;
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();
-  root.H3Arduino = Object.assign({ show: showPanel, refresh, openSketch, newSketch, save, verify, upload, monitor, go, target, pickTarget, runJob: startJob, say, apply, panel, sketch: () => sk, refreshSketches: refresh, state: () => ({ on, st, sk, cur, dirty, lastJob, profiles, pinsOn }) }, api);
+  root.H3Arduino = Object.assign({ show: showPanel, refresh, openSketch, newSketch, save, verify, upload, monitor, go, target, pickTarget, runJob: startJob, say, apply, panel, sketch: () => sk, refreshSketches: refresh,
+    openTab, closeTab, activate, addFile, delFile,   // 3.268.0
+    state: () => ({ on, st, sk, cur, dirty: isDirty(sk), lastJob, profiles, pinsOn, tabs: open.map((t) => t.s + "/" + t.f), act, sketches: [...sks.keys()] }) }, api);
 })(typeof window !== "undefined" ? window : globalThis);

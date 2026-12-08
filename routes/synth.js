@@ -15,6 +15,8 @@
 //   GET  /api/synth/files/:name            one (JSON)
 //   POST /api/synth/files {name, data, overwrite}   save (409 when it is there and overwrite is not set)
 //   POST /api/synth/files/delete {name}
+//   GET  /api/synth/maps                   3.268.0: the Edit Booth's 🎛 key maps (lib/synthMaps.js - synth_samples/.midimaps.json)
+//   POST /api/synth/maps {v, profiles, cur, on}   saved whole
 "use strict";
 const fs = require("fs");
 const os = require("os");
@@ -76,6 +78,12 @@ function mount(app) {
     const r = SF.remove((req.body || {}).name);
     if (r.error) return res.status(r.status || 400).json(r);
     res.json({ ok: true, ...r });
+  });
+  // 3.268.0 🎛 the key maps (lib/synthMaps.js): keys / pads / buttons -> samples, actions, macros - per keyboard
+  const SM = require("../lib/synthMaps");
+  app.get("/api/synth/maps", (_req, res) => { res.set("Cache-Control", "no-store"); res.json(SM.read()); });
+  app.post("/api/synth/maps", express.json({ limit: "600kb" }), (req, res) => {
+    try { res.json({ ok: true, ...SM.write(req.body) }); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
   });
   // 3.1.0 💾 Save song: the timeline's mix (a WAV from the browser) -> an MP3 / a WAV in the Sound assets + the gallery (lib/synthSong.js)
   app.post("/api/synth/song", upload.single("file"), (req, res) => {

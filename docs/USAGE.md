@@ -2682,6 +2682,25 @@ vocal and its instrumental. Both buttons work on the **picked layer** (click its
 - **🎧** (2.967.0) - press it before 🎙 Record to hear yourself while you record a clip (it stays on until you press it
   again). Wear headphones: from the speakers your voice goes back into the microphone and howls.
 
+**🎛 Key map (3.268.0).** **🎛 Map** at the end of the Edit Booth tab's bar puts **your samples, the booth's buttons and macros on
+the keys, pads and buttons of your MIDI keyboard**. A map belongs to a keyboard: the **Akai SynthStation 49**'s is picked by itself
+when the MIDI input's name has **bitGen-Synth** (the 🎹 Wi-Fi adapter's rtpMIDI session - 💻 Code docker) or SynthStation in it,
+**Any keyboard** otherwise; **⚙** in the list = picked by the input, or pick one by hand; **＋ a key map of your own** for another
+keyboard (🗑 deletes yours). **last in** shows every message as it comes - the way to see what a button sends.
+- **🎓 Learn a new one**, then press a key, a pad or a button: a new line for it (its note, CC, program change, SysEx or Start /
+  Stop - the makers do not say what the SynthStation's buttons send, and 🎓 does not need to know). 🎓 on a line learns it again;
+  **any ch** / **ch n** = from any channel or only that one (a CC button counts once each time it goes up past half).
+- What it does: **🔊 Sample** - any sound the booth has (the kit, 📂 My samples, the project's SFX, the Sound assets, songs):
+  **▸ one shot**, **✋ while held**, **🔁 loop on / off**; its volume, its pitch (semitones), **vel** = harder is louder.
+  **⚡ Action** - a button of the booth: the timeline (▶ / ⏸, ⏮, ●, ⟳ loop, ⚑ marker, 💾), the looper (▶, ⏺, pads into the loop),
+  octave ⬇ ⬆, the patch ◀ ▶, 🎙 Sample it, ⏺ Rec, ⏹ all off, 🕒 the metronome, ↶ ↷, one of the 16 drum pads, ⏹ the mapped samples.
+  **🧩 Macro** - several actions one after the other, **＋** a step, each with a wait (ms) before it.
+- A mapped key does not play the synth - tick **+ synth** to have both. **▶** tries a line; **🗑** takes it out.
+- **⇶ Samples onto keys** - pick several sounds (Ctrl / Shift + click), type the first key or **🎓** press it, **⇶ Put them on**: one
+  sound a key, up from there (a key mapped already takes the new sound).
+- **⏸ Map on** turns the map off without losing it. The maps are kept on this computer (beside 📂 My samples).
+- The SynthStation's octave buttons change the notes its keys send - learn a key in the octave you will play it in.
+
 ## 🌐 Panorama 3D in the image preview (2.987.0)
 
 Open a picture in the preview and press **🌐 Panorama 3D** (after 💾 Save): the picture is wrapped round you as a 360°
@@ -12181,6 +12200,17 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
   Wi-Fi in its **secrets.h**. The RGB LED: red = no Wi-Fi, blue = no keyboard, green = on, a white blink = notes going out. It needs the
   libraries **AppleMIDI** and **MIDI Library** (📚 offers them). The keyboard needs **5 V** on the native port - a small powered USB hub,
   or a USB-A socket wired to the board's 5V pin (D- GPIO19, D+ GPIO20); a power bank on the UART port powers the board itself.
+- (3.268.0) **Tabs.** The sketch's files sit in a **tab row** over the editor, and several sketches can be open at once: a pick in
+  the sketch list opens it **beside** the ones open (each sketch's name before its tabs) - ✓ Verify, ⬆ Upload and 💾 work on the sketch of
+  the tab you are on. **●** on a tab = changed, not saved. **✕** or a middle-click closes a tab (the last tab of a sketch with changes
+  asks first); **📄** brings back a file you closed; **Ctrl+Tab** / **Ctrl+PageDown** = the next tab (**Ctrl+Shift+Tab** / **Ctrl+PageUp**
+  = the one before). **＋** adds a file to the sketch (config.h, helpers.cpp …); **🗑** removes the file shown (never the .ino). The tabs
+  open when bitGen closed come back next time. A file that still needs **your own values** - secrets.h's "your-network", Arduino's
+  arduino_secrets.h left empty, a value like YOUR_SSID or change-me - is marked **✎** with a yellow note over the editor saying which
+  ones; a new sketch that has one opens **on it**, and ⬆ Upload asks before uploading while it is not filled in.
+- (3.268.0) The 🎹 synth sketch now passes **everything** the keyboard sends - SysEx too (its buttons may send it), song position and
+  song select - so the Edit Booth's **🎛 Map** can use any key, pad or button. Call the rtpMIDI session **bitGen-Synth** and the Edit
+  Booth picks the keyboard's key map by itself.
 
 ### 📐 2D constraints on a vector shape - no sketch mode (3.155.0)
 

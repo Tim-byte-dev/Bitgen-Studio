@@ -14,6 +14,8 @@
  *                voice of that bank), the patch list grouped by bank, MIDI program change picks the n-th patch.
  *                The tab is called "Edit Booth" (Tim, 2026-11-26: "change synth tab name in audio docker to Edit Booth").
  *   The looper   synthloop.js (H3SynthLoop); ⬇ WAV / → 💥 SFX / → 🔊 Sound
+ *   3.268.0 🎛 MAP synthmap.js (H3SynthMap) - the keyboard's keys / pads / buttons -> samples, the booth's buttons, macros; every MIDI
+ *                message goes to it first (midiMsg(d, the input's name)); Web MIDI asked with SysEx (without when the browser will not)
  *   ⛶            maximized = the whole window; 🗗, Esc or leaving the browser's full screen = back to the docker
  *   Kind to work the sound engine starts on the first click (the browser's rule); hiding / folding the tab stops the loop and
  *                every note; nothing is drawn while it is hidden
@@ -412,26 +414,36 @@
   function allKeysOff() { Object.keys(G.keys).forEach(function (c) { noteOff(G.keys[c]); }); G.keys = {}; }
 
   /* ---------------- MIDI ---------------- */
+  G.midiName = function () {   // 3.268.0: the input picked (or the only one) - its name, for 🎛
+    var sel = $("syMidiIn"); if (!G.midi) return "";
+    var ins = []; G.midi.inputs.forEach(function (i) { ins.push(i); });
+    var one = sel && sel.value !== "*" ? ins.filter(function (i) { return i.id === sel.value; })[0] : ins.length === 1 ? ins[0] : null;
+    return one ? one.name || one.id : "";
+  };
   function midiTxt(t, on) { var s = $("syMidiTxt"), b = $("syMidi"); if (s) s.textContent = t; if (b) b.classList.toggle("on", !!on); }
   function midiStart() {
     if (G.midi || G.midiAsked) return;
     G.midiAsked = true;
     if (!root.navigator || !root.navigator.requestMIDIAccess) { midiTxt("MIDI: this browser has none"); return; }
-    root.navigator.requestMIDIAccess({ sysex: false }).then(function (acc) {
-      G.midi = acc; acc.onstatechange = midiList; midiList();
-    }, function () { midiTxt("MIDI: blocked by the browser"); });
+    // 3.268.0: SysEx too (a keyboard's buttons may send it - 🎛 Map learns it); a browser that will not = without
+    var got = function (acc) { G.midi = acc; acc.onstatechange = midiList; midiList(); };
+    root.navigator.requestMIDIAccess({ sysex: true }).then(got, function () {
+      root.navigator.requestMIDIAccess({ sysex: false }).then(got, function () { midiTxt("MIDI: blocked by the browser"); });
+    });
   }
   function midiList() {
     var sel = $("syMidiIn"); if (!sel || !G.midi) return;
     var ins = []; G.midi.inputs.forEach(function (i) { ins.push(i); });
     sel.innerHTML = '<option value="*">All inputs</option>' + ins.map(function (i) { return '<option value="' + esc(i.id) + '">' + esc(i.name || i.id) + "</option>"; }).join("");
     sel.value = ins.some(function (i) { return i.id === G.midiIn; }) ? G.midiIn : "*";
-    ins.forEach(function (i) { i.onmidimessage = function (ev) { if (sel.value === "*" || sel.value === i.id) midiMsg(ev.data); }; });
+    ins.forEach(function (i) { i.onmidimessage = function (ev) { if (sel.value === "*" || sel.value === i.id) midiMsg(ev.data, i.name || i.id); }; });   // 3.268.0: + its name (🎛 picks the keyboard's map)
     midiTxt(ins.length ? "MIDI: " + ins.length + " in" : "MIDI: plug in a keyboard", ins.length > 0);
   }
   /** one MIDI message (also the tests' way in) */
-  function midiMsg(d) {
-    if (!d || d.length < 2 || !shown()) return;
+  function midiMsg(d, from) {
+    if (!d || !d.length || !shown()) return;
+    if (root.H3SynthMap && root.H3SynthMap.take(d, from != null ? from : G.midiName())) return;   // 3.268.0: 🎛 the key map first (a mapped key = its sample / action / macro)
+    if (d.length < 2) return;
     var st = d[0] & 0xf0, a = d[1], b = d.length > 2 ? d[2] : 0;
     // 2.954.0: the drum channel (10) plays the pads - notes 36-51 = pads 1-16
     if ((d[0] & 0x0f) === 9 && (st === 0x90 || st === 0x80)) { if (st === 0x90 && b > 0 && a >= 36 && a <= 51 && PD) { ctx(); PD.hit(a - 36, b / 127); if (root.H3SynthSteps && root.H3SynthSteps.tapping()) root.H3SynthSteps.tap(b / 127); } return; }
@@ -765,6 +777,8 @@
     wirePiano();
     // 2.954.0: the deck - the drum pads, the score screen, the patch buttons, the volume knob, the timeline
     // 2.955.0: the pads play through the looper's bus - its ⏺ Rec hears them
+    // 3.268.0: 🎛 the key map (synthmap.js) - plays through the looper's bus like the pads (⏺ Rec hears it)
+    if (root.H3SynthMap) root.H3SynthMap.init({ ctx: ctx, dest: function () { return LP.bus(); }, loop: LP, msg: msg, sources: function () { return G.sources || []; }, octave: function (d) { setOct(G.oct + d); } });
     if (PD) PD.init({ ctx: ctx, dest: function () { return LP.bus(); }, msg: msg, loop: LP, saved: jget("pads", null), save: function (p) { touch(); LS.set("pads", JSON.stringify(p)); } });
     if (SC) SC.init({ engine: engine, send: sendTake, onTake: function (t, abc) { autoSave("key", t, { abc: abc, notes: t.notes || undefined, patch: G.p, preset: G.preset }); },
                       sendNotes: function (notes) { return TL ? TL.addNotes(notes, "Keys notes", JSON.parse(JSON.stringify(G.p)), null).then(function (c) { msg("→ 🎞 ♪ " + c.notes.length + " notes on a new timeline layer - double-click the clip for the piano roll"); return c; }) : null; }, base: base, setOct: setOct, bpm: function () { return LP.loop().bpm; }, msg: msg, saved: LS.get("sheet", ""), save: function (a) { LS.set("sheet", a); },

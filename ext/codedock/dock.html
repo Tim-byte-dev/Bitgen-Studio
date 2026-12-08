@@ -75,6 +75,20 @@
           #codedock .cdatop button { padding: 1px 8px; }
           #codedock .cdabar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
           #codedock .cdabar button { padding: 2px 8px; }
+          /* 3.268.0: the sketch tabs - several sketches open, ● changed, ✎ needs your values, ✕ close */
+          #codedock .cdatabs { display: flex; align-items: flex-end; gap: 3px; flex-wrap: wrap; border-bottom: 1px solid var(--line, #333); padding: 2px 2px 0; }
+          #codedock #cdaTabs { display: flex; gap: 2px; flex-wrap: wrap; align-items: flex-end; }
+          #codedock .cdtabw { display: inline-flex; align-items: center; border: 1px solid rgba(128,128,128,.35); border-bottom: 0; border-radius: 6px 6px 0 0; background: rgba(255,255,255,.03); }
+          #codedock .cdtabw.on { background: #151515; border-color: var(--tiger, #f5a623); }
+          #codedock .cdtabw .cdtab { border: 0; border-radius: 6px 0 0 0; padding: 2px 4px 2px 9px; font-size: 12px; }
+          #codedock .cdtabw.dirty .cdtab::after { content: " ●"; color: var(--tiger, #f5a623); }
+          #codedock .cdtabw.ask .cdtab::before { content: "✎ "; color: #ffd54f; }
+          #codedock .cdtabw.ask { box-shadow: inset 0 2px 0 #ffd54f; }
+          #codedock .cdtx { cursor: pointer; padding: 0 6px 0 2px; opacity: .45; font-size: 11px; }
+          #codedock .cdtx:hover { opacity: 1; color: #ff8a80; }
+          #codedock .cdtsk { font-size: 10px; opacity: .6; padding: 0 3px 3px 8px; align-self: flex-end; }
+          #codedock .cdatabs > button, #codedock .cdatabs > select { padding: 1px 7px; margin-bottom: 2px; font-size: 12px; }
+          #codedock .cdaask { font-size: 12px; padding: 3px 8px; background: rgba(255,213,79,.12); border-left: 3px solid #ffd54f; }
           #codedock .cdaedit { flex: 1; min-height: 120px; display: flex; border: 1px solid var(--line, #333); border-radius: 4px; background: #151515; overflow: hidden; }
           #codedock .cdagutter { margin: 0; padding: 6px 4px; width: 3.4em; text-align: right; color: #666; font: 12px/1.45 ui-monospace, Consolas, monospace; overflow: hidden; user-select: none; }
           #codedock #cdaText { flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: #ddd; padding: 6px 8px; font: 12px/1.45 ui-monospace, Consolas, monospace; tab-size: 2; white-space: pre; }
