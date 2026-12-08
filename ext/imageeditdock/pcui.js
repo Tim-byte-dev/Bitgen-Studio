@@ -586,7 +586,10 @@
     }
     E.ui.showTab = showTab;
     kx.querySelectorAll(".pctabs button").forEach((b) => { b.onclick = () => showTab(b.dataset.tab); });
-    for (const g of ["color", "props", "layers"]) { const t = store.get("tab." + g, null); if (t && kx.querySelector(`.pctabs [data-tab="${t}"]`)) showTab(t); }
+    // 3.260.0 (Tim's Console: "PCUI did not start: Cannot access 'propsFor' before initialization"): the remembered tabs are opened once
+    // the editor has started - the Properties tab remembered as open opened it HERE, before the Properties panel existed further down,
+    // and that error stopped the editor's start-up (a cleared cache used to forget the tab; since 3.247 settings\kept brings it back)
+    win.setTimeout(() => { for (const g of ["color", "props", "layers"]) { const t = store.get("tab." + g, null); if (t && kx.querySelector(`.pctabs [data-tab="${t}"]`)) { try { showTab(t); } catch (e) { /* a tab that cannot open stays shut */ } } } }, 0);
 
     /* ---------------- Color + Swatches ---------------- */
     let colTarget = "fg";

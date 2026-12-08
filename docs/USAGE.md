@@ -14261,6 +14261,11 @@ Design how your invoices and quotes look in the image editor and Accounts fills 
   page stands, a part of the image editor that did not start, or the dockers not coming up - does not overwrite your kept settings
   in settings\kept, so a setting that breaks a start is never saved as your "last settings"; a note says so and the 🖥 Console has
   the errors. **💾 Keep now** (Settings ▸ Dockers) still keeps on purpose.
+- (3.260.0) **Fixed: the image editor broke when the Properties tab was the one left open** - on the next start it reopened that tab
+  before the Properties panel was ready, and the error stopped the editor's start-up (no new document, missing strips and tool
+  options; with it, before 3.259.0, the System stats and the style dropdowns). Clearing the cache used to forget the tab, so it
+  seemed to come and go with updates; since 3.247.0 the kept settings brought it straight back. The remembered tabs now open once
+  the editor has started.
 
 ## 🏦 Bank extras: split a line, transfers on both statements, the rules (2.892.0)
 
