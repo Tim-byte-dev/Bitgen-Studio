@@ -33,10 +33,27 @@
           #codedock .cdbbad { color: #ff8a80; margin-top: 4px; }
           #codedock .cdbnew { font-size: 10px; padding: 0 5px; border-radius: 6px; background: #3fb950; color: #000; white-space: nowrap; }
           #codedock .cdboards code { font: 11px ui-monospace, Consolas, monospace; background: #222; padding: 0 4px; border-radius: 3px; }
+          /* 3.261.0: 📝 sketches (cdarduino.js) */
+          #codedock #cdSketchBtn.on { border-color: var(--tiger, #f5a623); color: var(--tiger, #f5a623); }
+          #codedock .cdsketch { display: flex; flex-direction: column; gap: 4px; padding: 4px 6px; font-size: 12px; color: #ddd; }
+          #codedock .cdsketch[style*="display: none"] { display: none !important; }
+          #codedock .cdatop { font-size: 11px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+          #codedock .cdatop button { padding: 1px 8px; }
+          #codedock .cdabar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+          #codedock .cdabar button { padding: 2px 8px; }
+          #codedock .cdaedit { flex: 1; min-height: 120px; display: flex; border: 1px solid var(--line, #333); border-radius: 4px; background: #151515; overflow: hidden; }
+          #codedock .cdagutter { margin: 0; padding: 6px 4px; width: 3.4em; text-align: right; color: #666; font: 12px/1.45 ui-monospace, Consolas, monospace; overflow: hidden; user-select: none; }
+          #codedock #cdaText { flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: #ddd; padding: 6px 8px; font: 12px/1.45 ui-monospace, Consolas, monospace; tab-size: 2; white-space: pre; }
+          #codedock .cdaprobs { max-height: 90px; overflow: auto; font: 11px/1.4 ui-monospace, Consolas, monospace; }
+          #codedock .cdaprob { cursor: pointer; padding: 1px 4px; border-radius: 3px; }
+          #codedock .cdaprob:hover { background: rgba(255,255,255,.06); }
+          #codedock .cdaprob.error { color: #ff8a80; } #codedock .cdaprob.warning { color: #f5c26b; } #codedock .cdaprob.note { opacity: .7; }
+          #codedock .cdaout { font: 11px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; max-height: 80px; overflow: auto; opacity: .85; }
           #codedock .cdchip { font-size: 11px; padding: 1px 6px; border-radius: 8px; border: 1px solid var(--line, #333); cursor: pointer; white-space: nowrap; }
         </style>
         <div class="cdbar">
           <button class="ghost" id="cdBoardsBtn" type="button" title="🔌 The ESP32 / Arduino boards on the USB ports - find, identify and pick the board to work with">🔌</button>
+          <button class="ghost" id="cdSketchBtn" type="button" title="📝 ESP32 / Arduino sketches - edit, ✓ Verify (compile) for the board picked in 🔌">📝</button>
           <span class="cdchip" id="cdBoardChip" title="The board compile / upload work with - click for the boards" style="display:none"></span>
           <select id="cdAnswers" title="Answers with code, newest first" style="max-width:240px"></select>
           <span id="cdTabs" style="display:flex;flex-wrap:wrap;gap:3px"></span>
@@ -51,6 +68,7 @@
         </div>
         <div class="cdview" id="cdView"><div class="cdempty">Code the chat writes shows here - each fenced block is a file. Turn on 💻 in the Prompt docker so the LLM writes apps as files (they run here with ▶ Preview); 🎮 lets it work in Unreal Engine 5.8 and draw Blueprint graphs.</div></div>
         <div class="cdview cdboards" id="cdBoards" style="display:none"></div>
+        <div class="cdview cdsketch" id="cdSketch" style="display:none"></div>
         <div class="cdout" id="cdOut"></div>
       </div>
     </div>

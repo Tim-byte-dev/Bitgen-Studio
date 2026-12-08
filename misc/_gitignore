@@ -202,3 +202,6 @@ mail/
 # 3.43.0: the app's own layout files (written at run time on each PC)
 /docker.cfg
 /panel_layout.cfg
+
+# 3.261.0: the ESP32 / Arduino sketches made in the Code docker (when no 🧰 folder is picked)
+/sketches/

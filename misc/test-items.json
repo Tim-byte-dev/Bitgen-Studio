@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.261.0": [
+      {
+        "id": "arduino-setup",
+        "text": "💻 Code ▸ 📝: ⬇ arduino-cli, then ⬇ ESP32 (Espressif) - both finish and show ✓ with their versions (the ESP32 core is a few hundred MB)",
+        "where": "💻 Code docker ▸ 📝"
+      },
+      {
+        "id": "arduino-verify",
+        "text": "📝 ▸ ＋ New ▸ Blink; 🔌 ✓ Use your ESP32, ✓ Verify - it compiles and says the flash / RAM it takes; type a mistake, ✓ Verify - the error is listed and the editor jumps to its line",
+        "where": "💻 Code docker ▸ 📝"
+      }
+    ],
     "3.260.0": [
       {
         "id": "ie-props-tab",

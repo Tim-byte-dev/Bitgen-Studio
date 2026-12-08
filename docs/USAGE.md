@@ -12100,6 +12100,13 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
   its exact chip and revision, features, flash size, PSRAM, MAC and board id (an Arduino says no ESP chip answered). **✓ Use**
   picks the board compile and upload will work with - it shows on the bar (🔌 COM5 · ESP32-S3) and is kept for next time.
   Use a **data** USB cable - a charge-only cable shows nothing.
+- (3.261.0) **📝 Sketches** - step 2: **📝** on the Code docker's bar opens the sketch panel. **⬇ arduino-cli** (the official
+  command-line Arduino, once, into tools\arduino-cli) and the board cores - **⬇ ESP32 (Espressif)** (its compilers, a few hundred MB,
+  once) and **⬇ Arduino AVR** - are set up from its top line. **＋ New** makes a sketch from a template (Blank, Blink, Serial hello,
+  Wi-Fi scan) - a folder <name>\<name>.ino in your 🧰 folder's **sketches** (or bitGen's own sketches folder). The editor has a tab
+  per file, line numbers, Tab = 2 spaces, **💾** / Ctrl+S. **✓ Verify** compiles it for the board picked in 🔌 (or a board id typed
+  in **for**): errors and warnings are listed - a click goes to the line (in its file) - and a good build says the flash and RAM it
+  takes. A board whose core is missing says which **⬇** to press. Uploading and the Serial Monitor come next.
 
 ### 📐 2D constraints on a vector shape - no sketch mode (3.155.0)
 
