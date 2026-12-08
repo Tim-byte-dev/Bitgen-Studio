@@ -6,6 +6,7 @@
 //   POST /api/arduino/sketches         {name, template} -> the new sketch {name, dir, files}
 //   GET  /api/arduino/sketch?name=     {name, dir, files [{name, text}]}     POST /api/arduino/sketch {name, files} -> {saved}
 //   POST /api/arduino/compile          {name, fqbn, profile?} -> the job (its result {ok, problems, size, error, secs, missingCore})
+//   POST /api/arduino/upload           3.263.0 {name, fqbn, port, profile?} -> the job (result + {stage, uploaded, hint, port})
 //   GET  /api/arduino/job              the job {id, kind, state, lines, result, error}
 "use strict";
 const express = require("express");
@@ -22,6 +23,7 @@ function mount(app) {
   app.get("/api/arduino/sketch", wrap((_b, req) => A.read(String(req.query.name || ""))));
   app.post("/api/arduino/sketch", json, wrap((b) => A.write(String(b.name || ""), b.files)));
   app.post("/api/arduino/compile", json, wrap((b) => A.compile(String(b.name || ""), String(b.fqbn || ""), b.profile ? String(b.profile) : null)));
+  app.post("/api/arduino/upload", json, wrap((b) => A.upload(String(b.name || ""), String(b.fqbn || ""), String(b.port || ""), b.profile ? String(b.profile) : null)));
   app.get("/api/arduino/job", wrap(() => A.job() || {}));
 }
 

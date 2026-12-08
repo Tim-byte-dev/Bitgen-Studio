@@ -12,7 +12,10 @@
  * own settings: 8 MB flash, OPI PSRAM, 8 MB partitions… - GET /api/boards/profiles works the FQBN out) or "another board" (the typed
  * id); ⚙ the settings in words; 📌 Pins (on-board LEDs / BOOT, the pins taken by PSRAM / USB / Serial, the strapping pins, the free
  * ones - the sketch's own pins marked); ＋ New offers the board's own sketches first; ✓ Verify checks the pins the sketch uses.
- * pinsHtml / targetOf / usedPins are pure. */
+ * pinsHtml / targetOf / usedPins are pure.
+ * 3.263.0 (B3): ⬆ Upload - compiles, then uploads to the board picked in 🔌 (its port; the "for" port must be the same port of the
+ * board) with the progress in %, a failed upload says why in words (BOOT / port in use / unplugged / cable); 🖥 shows the Serial
+ * Monitor at the foot of the panel (cdmonitor.js - H3Monitor.mount(#cdMon)); the monitor lets go of the port during the upload. */
 (function (root) {
   "use strict";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -72,14 +75,16 @@
         <span id="cdaTabs" style="display:flex;gap:3px;flex-wrap:wrap"></span><span style="flex:1"></span>
         <label title="The board it is compiled for - the Freenove ESP32-S3 Lite's ports with its own settings, or another board (its id)">for <select id="cdaTarget"></select></label>
         <input id="cdaFqbn" style="width:170px" placeholder="esp32:esp32:esp32s3" title="Another board: its id (FQBN), or from 🔌 ✓ Use">
-        <button type="button" class="ghost" id="cdaSave" title="Save the sketch's files (Ctrl+S)">💾</button><button type="button" id="cdaVerify" title="Compile it for the board (✓ Verify) - errors go to their line">✓ Verify</button></div>
+        <button type="button" class="ghost" id="cdaSave" title="Save the sketch's files (Ctrl+S)">💾</button><button type="button" id="cdaVerify" title="Compile it for the board (✓ Verify) - errors go to their line">✓ Verify</button><button type="button" id="cdaUpload" title="Compile and upload it to the board picked in 🔌 (⬆ Upload)">⬆ Upload</button><button type="button" class="ghost" id="cdaMonBtn" title="🖥 The Serial Monitor + 📈 plotter (what the board prints)">🖥</button></div>
       <div class="cdainfo" id="cdaInfo"></div><div class="cdapins" id="cdaPins" style="display:none"></div>
       <div class="cdaedit"><pre class="cdagutter" id="cdaGutter"></pre><textarea id="cdaText" spellcheck="false" wrap="off"></textarea></div>
-      <div class="cdaprobs" id="cdaProbs"></div><div class="cdaout" id="cdaOut"></div>`;
+      <div class="cdaprobs" id="cdaProbs"></div><div class="cdaout" id="cdaOut"></div><div class="cdmon" id="cdMon" style="display:none"></div>`;
     $("cdaPick").onchange = () => openSketch($("cdaPick").value);
     $("cdaNew").onclick = newSketch;
     $("cdaSave").onclick = () => save();
     $("cdaVerify").onclick = () => verify();
+    $("cdaUpload").onclick = () => upload();
+    $("cdaMonBtn").onclick = () => monitor();
     $("cdaFqbn").value = fqbn();
     $("cdaFqbn").onchange = () => { fqbnTyped = $("cdaFqbn").value.trim(); try { root.localStorage.setItem("h3.codedock.fqbn", fqbnTyped); } catch (e) { /* fine */ } if ($("cdaTarget").value !== "other") { $("cdaTarget").value = "other"; pickTarget("other"); } };
     $("cdaTarget").onchange = () => pickTarget($("cdaTarget").value);
@@ -207,6 +212,34 @@
     pins();
     return r;
   }
+  /* ---- 3.263.0: ⬆ Upload + 🖥 ---- */
+  function monitor(v) {
+    const m = $("cdMon"); if (!m) return false;
+    const want = v == null ? m.style.display === "none" : !!v;
+    m.style.display = want ? "" : "none"; $("cdaMonBtn").classList.toggle("on", want);
+    try { root.localStorage.setItem("h3.codedock.mon", want ? "1" : "0"); } catch (e) { /* fine */ }
+    if (want && root.H3Monitor) { root.H3Monitor.mount(m); root.H3Monitor.ports(); }
+    return want;
+  }
+  async function upload() {
+    if (!sk) { say("open or make a sketch first (＋ New)", true); return null; }
+    const b = board(), T = target(), fb = T.fqbn || fqbn();
+    if (!b || !b.port) { say("✗ pick the board in 🔌 first (✓ Use) - the upload goes to its port", true); return null; }
+    if (T.profile && b.profile === T.profile && b.portKind && b.portKind !== T.port) { say(`✗ the board in 🔌 is on its ${T.P.ports[b.portKind].label} - set "for" to that port too (each port has its own settings)`, true); return null; }
+    if (dirty) await save();
+    $("cdaProbs").innerHTML = ""; say("⬆ Upload " + sk.name + " to " + b.port + "…");
+    const body = { name: sk.name, fqbn: fb, port: b.port }; if (T.profile) body.profile = T.profile;
+    const j = await startJob("/api/arduino/upload", body); if (!j) return null;
+    const r = j.result || {};
+    $("cdaProbs").innerHTML = problemsHtml(r.problems);
+    if (r.uploaded) say(`✓ ${sk.name} uploaded to ${r.port} in ${r.uploadSecs} s` + (r.size ? " - " + sizeText(r.size) : "") + (r.problems && r.problems.length ? ` · ${r.problems.length} warning(s)` : "") + " - 🖥 shows what it prints");
+    else if (r.stage === "upload") say(`✗ the upload to ${r.port} failed - ${r.hint || "the log above says why"}`, true);
+    else if (r.missingCore) say(`✗ the ${r.missingCore} core is not installed - ⬇ it above, then ⬆ Upload again`, true);
+    else if (r.problems && r.problems.some((p) => p.kind === "error")) { say(`✗ it did not compile - ${r.problems.filter((p) => p.kind === "error").length} error(s), nothing uploaded`, true); const first = r.problems.find((p) => p.own && p.kind === "error"); if (first) go(first); }
+    else say("✗ " + (r.error || j.error || "it did not upload"), true);
+    pins();
+    return r;
+  }
   /** a problem -> its file's tab, the line selected and scrolled to */
   function go(p) {
     if (!p || !p.own || !sk) return false;
@@ -225,7 +258,7 @@
     if (box) box.style.display = on ? "" : "none";
     if (view) view.style.display = on ? "none" : "";
     if (btn) btn.classList.toggle("on", on);
-    if (on) { if ($("cdaFqbn") && !fqbnTyped) $("cdaFqbn").value = fqbn(); if (profiles) targets(); refresh(); }
+    if (on) { if ($("cdaFqbn") && !fqbnTyped) $("cdaFqbn").value = fqbn(); if (profiles) targets(); refresh(); let m = "0"; try { m = root.localStorage.getItem("h3.codedock.mon") || "0"; } catch (e) { /* fine */ } if (m === "1") monitor(true); }
     return on;
   }
   function wire() {
@@ -235,5 +268,5 @@
     return true;
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();
-  root.H3Arduino = Object.assign({ show: showPanel, refresh, openSketch, newSketch, save, verify, go, target, pickTarget, state: () => ({ on, st, sk, cur, dirty, lastJob, profiles, pinsOn }) }, api);
+  root.H3Arduino = Object.assign({ show: showPanel, refresh, openSketch, newSketch, save, verify, upload, monitor, go, target, pickTarget, state: () => ({ on, st, sk, cur, dirty, lastJob, profiles, pinsOn }) }, api);
 })(typeof window !== "undefined" ? window : globalThis);

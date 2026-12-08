@@ -26,8 +26,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     f1.fits === true && f3.fits === true && f2.fits === false && /ESP32, not ESP32-S3/.test(f2.why) && /4MB, not 8 MB/.test(f2.why) && /PSRAM/.test(f2.why), [f1, f2, f3]);
   const P = PR.pinCheck([{ name: "a.ino", text: "#define LED_PIN 36\nconst int relayPin = 19; // relay\nvoid setup(){ pinMode(2, OUTPUT); digitalWrite(43, HIGH); analogRead(30); pinMode(0, INPUT); pinMode(60, OUTPUT); }\n// pinMode(35, OUTPUT);\nint count = 37;\n" }], ID);
   const at = (g) => P.find((x) => x.pin === g);
-  check("the pin check: 36 = the OPI PSRAM, 19 = USB D+, 43 = Serial TX (warnings, with their line / column); 30 not on the board; 60 no such GPIO; 0 = a strapping note",
-    at(36) && at(36).kind === "warning" && /PSRAM/.test(at(36).msg) && at(36).line === 1 && at(19) && /USB D\+/.test(at(19).msg) && at(19).line === 2 && at(43) && /Serial TX/.test(at(43).msg)
+  check("the pin check: 36 = the OPI PSRAM, 19 = USB D- (Espressif's datasheet), 43 = Serial TX (warnings, with their line / column); 30 not on the board; 60 no such GPIO; 0 = a strapping note",
+    at(36) && at(36).kind === "warning" && /PSRAM/.test(at(36).msg) && at(36).line === 1 && at(19) && /USB D-/.test(at(19).msg) && at(19).line === 2 && at(43) && /Serial TX/.test(at(43).msg)
     && at(30) && /not on the/.test(at(30).msg) && at(60) && /no GPIO 60/.test(at(60).msg) && at(0) && at(0).kind === "note" && P.every((x) => x.own && x.file === "a.ino"), P);
   check("…the blue LED pin 2 is fine; a commented-out pinMode(35) and a plain number (count = 37) are not pins", !at(2) && !P.some((x) => x.pin === 35 || x.pin === 37), P.map((x) => x.pin));
   const ts = Object.keys(PR.byId(ID).templates);

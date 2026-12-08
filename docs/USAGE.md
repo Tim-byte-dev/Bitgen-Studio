@@ -12118,6 +12118,14 @@ In the image editor's 🧊 3D bar (a 3D layer picked, the Move tool):
   on this board LED_BUILTIN is the RGB LED), RGB LED colours, the BOOT button, and **Board check** (prints the chip, flash and PSRAM,
   RGB green when all is right). **✓ Verify** also checks the pins a sketch uses and warns about the ones that are not free.
   Another board can be added the same way later (lib\boardProfiles.js); config **boards.profile** = "" turns this off.
+- (3.263.0) **⬆ Upload + 🖥 Serial Monitor** - step 3. **⬆ Upload** (next to ✓ Verify) compiles the sketch and puts it on the
+  board picked in 🔌 through its port - the progress goes up in %, and a failed upload says why in words (the board did not answer =
+  hold **BOOT**, tap **RESET**, let go of BOOT and try again; the port is in use by another program; the board is unplugged; a bad
+  cable). For the Freenove S3 Lite, **for** must be the same port the board is plugged in by (each port has its own settings).
+  **🖥** opens the Serial Monitor at the foot of the sketch panel: the port (the 🔌 board's), the baud (115200 - the same number as
+  Serial.begin), **▶ / ■** open / close, **↺** resets the board, **⏱** timestamps, **⇣** keep scrolled down, **🧹** clear, **📈** plots
+  the numbers in each line (1 2 3 / 1,2,3 / temp:21 hum:40 - a line each, named), and a send box with its line ending (Enter sends,
+  ↑ / ↓ go through what was sent). While uploading, the monitor lets go of the port and opens it again by itself.
 
 ### 📐 2D constraints on a vector shape - no sketch mode (3.155.0)
 

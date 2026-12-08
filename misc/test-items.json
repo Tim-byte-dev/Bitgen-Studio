@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.263.0": [
+      {
+        "id": "arduino-upload",
+        "text": "📝 ▸ Board check ▸ ⬆ Upload (board picked in 🔌) - the % goes up to 100 and it says uploaded; the RGB LED goes green",
+        "where": "💻 Code docker ▸ 📝"
+      },
+      {
+        "id": "arduino-monitor",
+        "text": "📝 ▸ 🖥 ▸ ▶ at 115200 - Board check's lines show (chip, flash, PSRAM); ↺ resets the board and they show again; ⏱ adds times; ⬆ Upload while it is open - it closes for the upload and opens again by itself",
+        "where": "💻 Code docker ▸ 📝 ▸ 🖥"
+      },
+      {
+        "id": "arduino-plot",
+        "text": "A sketch printing Serial.printf(\"a:%d b:%d\\n\", x, y) every 100 ms - 🖥 ▸ 📈 draws two lines with their names; type in the send box + Enter - the board gets it (with the line ending picked)",
+        "where": "💻 Code docker ▸ 📝 ▸ 🖥"
+      }
+    ],
     "3.262.0": [
       {
         "id": "fns3-port",

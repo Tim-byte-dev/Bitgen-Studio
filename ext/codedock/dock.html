@@ -34,6 +34,15 @@
           #codedock .cdbnew { font-size: 10px; padding: 0 5px; border-radius: 6px; background: #3fb950; color: #000; white-space: nowrap; }
           #codedock .cdboards code { font: 11px ui-monospace, Consolas, monospace; background: #222; padding: 0 4px; border-radius: 3px; }
           /* 3.261.0: 📝 sketches (cdarduino.js) */
+          /* 3.263.0: ⬆ Upload + 🖥 the Serial Monitor (cdmonitor.js) */
+          #codedock #cdaMonBtn.on, #codedock #cdmPlot.on { border-color: var(--tiger, #f5a623); color: var(--tiger, #f5a623); }
+          #codedock .cdmon { display: flex; flex-direction: column; gap: 3px; border-top: 1px solid rgba(128,128,128,.3); padding-top: 3px; min-height: 120px; }
+          #codedock .cdmbar, #codedock .cdmsend { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+          #codedock .cdmbar label { display: flex; gap: 2px; align-items: center; }
+          #codedock .cdmsend input { flex: 1; min-width: 120px; }
+          #codedock .cdmtext { margin: 0; flex: 1; min-height: 70px; max-height: 220px; overflow: auto; font: 11px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; background: rgba(0,0,0,.25); padding: 3px 6px; border-radius: 4px; }
+          #codedock .cdmplot canvas { width: 100%; height: 140px; background: rgba(0,0,0,.25); border-radius: 4px; display: block; }
+          #codedock .cdmlegend { font-size: 11px; }
           /* 3.262.0: the board picked for now (🎯 profile line, ⚙ settings, 📌 pins) */
           #codedock .cdbprof { margin: 3px 0; padding: 3px 6px; border-left: 3px solid var(--tiger, #f5a623); }
           #codedock .cdbok { color: #7bd88f; }
