@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.253.0": [
+      {
+        "id": "lights-hdri",
+        "text": "Image editor: open a photo, F9 ▸ Bulb, top bar 🌐 ▸ Studio, then Sunset / Overcast / Night street - the picture takes the room's light; spin it with Turn°, Exp / Amount for brightness; Enter keeps it on a 💡 Lighting layer",
+        "where": "🖼 Image editor ▸ F9 ▸ 🌐"
+      },
+      {
+        "id": "lights-hdri-file",
+        "text": "Image editor: 🌐 ▸ 📂 a file… - load a real .hdr (Poly Haven 1k is fine) or a panorama .jpg; then select only the shiny parts (car paint, glass, a wet road), set Gloss on ▸ the selection and raise Gloss - only those reflect it",
+        "where": "🖼 Image editor ▸ F9 ▸ 🌐 ▸ Gloss on"
+      }
+    ],
     "3.252.0": [
       {
         "id": "lights-3d",

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* bitGen Studio 3.251.0 in a REAL browser: 💡 the lights tool (pclights.js) - the F9 group, the sun by its marker, a downlight placed and
  * aimed, the top bar, right-click Glow / Fixture / Invisible, Apply = a "💡 Lighting" layer that keeps its lights, Image ▸ ✨ Relight opens it.
- * Screenshot /tmp/ie3251.png */
+ * 3.253.0: + the 🌐 HDRI (a built-in, a .hdr file, Gloss on the selection, kept on Apply). Screenshots /tmp/ie3251.png, /tmp/ie3253.png */
 "use strict";
 const path = require("path");
 const { execSync } = require("child_process");
@@ -74,6 +74,27 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => window.imageEditorInstance.E.lights.discard());
     await ev(() => { const E = window.imageEditorInstance.E; E.setTool("move"); E.ui.run("image.relight"); }); await p.waitForTimeout(300);
     check("Image ▸ ✨ Relight opens the 💡 tool (the Bulb)", (await ev(() => window.imageEditorInstance.E.S.tool)) === "light_bulb");
+    // 3.253.0 (L3): an HDRI - a built-in, then a .hdr file; Gloss on ▸ the selection; Apply keeps it
+    await ev(() => { const E = window.imageEditorInstance.E; E.lights.discard(); E.setTool("move"); E.S.active = 0; const m = new Uint8Array(640 * 400); for (let y = 0; y < 400; y++) for (let x = 0; x < 320; x++) m[y * 640 + x] = 255; E.setSel(m); E.setTool("light_bulb"); }); await p.waitForTimeout(500);
+    const envOpts = await ev(() => [...document.querySelectorAll('#kxOpts [data-lt="env"] option')].map((o) => o.value));
+    await ev(() => { const s = document.querySelector('#kxOpts [data-lt="env"]'); s.value = "studio"; s.dispatchEvent(new Event("change")); }); await p.waitForTimeout(600);
+    const e1 = await ev(() => { const s = window.imageEditorInstance.E.lights.state(); return { env: s.env && s.env.name, turn: !!document.querySelector('#kxOpts [data-lt="envRot"]'), gloss: !!document.querySelector('#kxOpts [data-lt="glossFrom"]') }; });
+    check("🌐 on the top bar: no HDRI / Studio / Sunset / Overcast / Night / a file; Studio picked = Turn°, Exp, Amount, Gloss, Gloss on", envOpts.join() === ",studio,sunset,overcast,night,file" && /Studio/.test(e1.env) && e1.turn && e1.gloss, { envOpts, e1 });
+    const head = Buffer.from("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y 4 +X 8\n", "latin1"), px = []; for (let y = 0; y < 4; y++) for (let x = 0; x < 8; x++) px.push(...(x < 4 ? [200, 120, 60, 131] : [20, 20, 40, 128]));
+    await ev(() => { const C = HTMLInputElement.prototype.click; window.__picked = null; HTMLInputElement.prototype.click = function () { if (this.type === "file") { window.__picked = this.accept; HTMLInputElement.prototype.click = C; return; } return C.call(this); }; });
+    await p.selectOption('#kxOpts [data-lt="env"]', "file"); await p.waitForTimeout(300);   /* a real pick: it opens the file picker (caught here) */
+    const picked = await ev(() => window.__picked);
+    await ev((bytes) => window.imageEditorInstance.E.lights.loadEnvFile(new File([new Uint8Array(bytes)], "warmleft.hdr")), [...Buffer.concat([head, Buffer.from(px)])]); await p.waitForTimeout(900);
+    await ev(() => { const s = document.querySelector('#kxOpts [data-lt="glossFrom"]'); s.value = "sel"; s.dispatchEvent(new Event("change")); }); await p.waitForTimeout(600);
+    const e2 = await ev(() => { const s = window.imageEditorInstance.E.lights.state(); return { name: s.env && s.env.name, from: s.env && s.env.from, mask: s.env && s.env.mask && [s.env.mask.w, s.env.mask.h, s.env.mask.data[0], s.env.mask.data[s.env.mask.w - 1]], cur: (document.querySelector('#kxOpts [data-lt="env"]') || {}).value, prev: !!s.preview }; });
+    check("…📂 a file… opens the picker (.hdr + pictures); a .hdr file loaded, Gloss on ▸ the selection = the left half kept as the mask", picked === ".hdr,image/*" && e2.name === "📂 warmleft.hdr" && e2.cur === "cur" && e2.from === "sel" && e2.mask[2] === 255 && e2.mask[3] === 0 && e2.prev, e2);
+    await p.screenshot({ path: "/tmp/ie3253.png" });
+    await ev(() => document.getElementById("ieStage").focus()); await p.keyboard.press("Enter"); await p.waitForTimeout(900);
+    const e3 = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(); return { name: L.name, env: L.lighting && L.lighting.env && L.lighting.env.name, from: L.lighting && L.lighting.env && L.lighting.env.from }; });
+    await ev(() => { const E = window.imageEditorInstance.E; E.setTool("move"); E.setTool("light_bulb"); }); await p.waitForTimeout(500);
+    const e4 = await ev(() => { const s = window.imageEditorInstance.E.lights.state(); return s && s.env ? { name: s.env.name, from: s.env.from, irr: !!s.env.irr, mask: !!s.env.mask } : null; });
+    check("Apply with only an HDRI = a 💡 Lighting layer that keeps it; picked again, the HDRI, its gloss mask and light come back", e3.name === "💡 Lighting" && e3.env === "📂 warmleft.hdr" && e3.from === "sel" && !!e4 && e4.name === e3.env && e4.from === "sel" && e4.irr && e4.mask, { e3, e4 });
+    await ev(() => { const E = window.imageEditorInstance.E; E.lights.discard(); E.setTool("move"); });
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed - " + e.stack); }
   finally { await b.close(); }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* bitGen Studio 3.251.0 - 💡 the lights tool's maths (ext/imageeditdock/pclights.js): Kelvin colours, lumens, the sun by height /
+/* bitGen Studio 3.251.0 (+3.252.0 L2, +3.253.0 L3 HDRI) - 💡 the lights tool's maths (ext/imageeditdock/pclights.js): Kelvin colours, lumens, the sun by height /
  * horizon / time of day, typed emitters (point, spot cone + aim, wall, tube), lightMap2 on made-up depth fields, the glows; wiring. */
 "use strict";
 const fs = require("fs"), path = require("path");
@@ -49,6 +49,48 @@ check("fixtures: a shape set for every kind, each with a lit part; the stadium a
 check("…size scales them", (() => { const a = P.fixtureShapes({ kind: "down", x: 0.5, y: 0.5 }, 640, 400)[0], b = P.fixtureShapes({ kind: "down", x: 0.5, y: 0.5, size: 2 }, 640, 400)[0]; return Math.abs(b.w / a.w - 2) < 1e-9; })());
 const gz = P.gizmo(100, 100, 40);
 check("the 3D gizmo: X to the right, Y up, Z down-left (toward you)", gz.x[0] === 140 && gz.y[1] === 60 && gz.z[0] < 100 && gz.z[1] > 100);
+// 3.253.0 (L3): HDRI environments + the gloss mask
+const hdr = (w, h, rows, rle) => {   // a hand-made Radiance file: rows = [[r,g,b,e] per pixel] per row
+  const head = Buffer.from(`#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y ${h} +X ${w}\n`, "latin1"), parts = [head];
+  for (const row of rows) {
+    if (!rle) { parts.push(Buffer.from(row.flat())); continue; }
+    parts.push(Buffer.from([2, 2, w >> 8, w & 255]));
+    for (let c = 0; c < 4; c++) { const ch = row.map((p) => p[c]); parts.push(Buffer.from([128 + 3, ch[0]]), Buffer.from([w - 3, ...ch.slice(3)])); }   // a run of 3, then the rest as they are
+  }
+  return new Uint8Array(Buffer.concat(parts));
+};
+const flatH = P.parseHDR(hdr(2, 2, [[[128, 64, 32, 129], [0, 0, 0, 0]], [[255, 255, 255, 136], [128, 128, 128, 128]]], false));
+check(".hdr (flat): size, RGBE decoded (128,64,32 @ 129 = 1, .5, .25; e 0 = black)", flatH.w === 2 && flatH.h === 2 && flatH.rgb[0] === 1 && flatH.rgb[1] === 0.5 && flatH.rgb[2] === 0.25 && flatH.rgb[3] === 0 && flatH.rgb[6] === 255, Array.from(flatH.rgb));
+const rleRow = Array.from({ length: 10 }, (_, i) => (i < 3 ? [128, 128, 128, 129] : [128, 0, 0, 130]));
+const rleH = P.parseHDR(hdr(10, 1, [rleRow], true));
+check(".hdr (run-length): a run of 3 then literal pixels", rleH.w === 10 && rleH.rgb[0] === 1 && rleH.rgb[6] === 1 && rleH.rgb[9] === 2 && rleH.rgb[10] === 0 && rleH.rgb[27] === 2, Array.from(rleH.rgb.slice(0, 12)));
+let bad = ""; try { P.parseHDR(new Uint8Array(Buffer.from("PNG nope"))); } catch (e) { bad = e.message; }
+check(".hdr: something else is refused plainly", /not a Radiance/.test(bad), bad);
+const uni = { w: 32, h: 16, rgb: new Float32Array(32 * 16 * 3).fill(1) }, ui = P.irradiance(uni, 16, 8);
+check("irradiance: a uniform environment of 1 gives about 1 whichever way a surface faces", Array.from(ui.rgb).every((v) => Math.abs(v - 1) < 0.04), [Math.min(...ui.rgb), Math.max(...ui.rgb)]);
+const right = { w: 32, h: 16, rgb: new Float32Array(32 * 16 * 3) };
+for (let y = 0; y < 16; y++) for (let x = 0; x < 32; x++) { const d = P.envDir((x + 0.5) / 32, (y + 0.5) / 16); if (d[0] > 0.3) right.rgb.fill(3, (y * 32 + x) * 3, (y * 32 + x) * 3 + 3); }
+const rv = P.makeEnv(right, "right"), at3 = (d) => P.sampleEq(rv.irr, d, 0)[0];
+check("an environment bright on the right: a surface facing right gets far more than one facing left", at3([1, 0, 0]) > at3([-1, 0, 0]) * 5, [at3([1, 0, 0]), at3([-1, 0, 0])]);
+check("…and Turn° 180 swaps the sides", P.sampleEq(rv.irr, [-1, 0, 0], 180)[0] > P.sampleEq(rv.irr, [1, 0, 0], 180)[0] * 5);
+check("makeEnv: any brightness evened out (a sphere average of 0.5), shrunk to 64 x 32", rv.env.w === 64 && rv.env.h === 32 && (() => { const n = P.normEnv(rv.env, 0.5), m = P.normEnv(n, 0.5); return Math.abs(m.rgb.reduce((a, v) => Math.max(a, v), 0) - n.rgb.reduce((a, v) => Math.max(a, v), 0)) < 1e-4; })());
+const eo = (V, mask, gloss) => Object.assign({}, o, { dim: 100, env: { env: V.env, irr: V.irr, rot: 0, exposure: 0, strength: 100, gloss: gloss == null ? 0 : gloss, mask } });
+const ed = P.lightMap2(dome, ND, W, H, [], null, Object.assign(eo(rv), { shape: 80 }));
+check("an HDRI bright on the right lights a dome's right flank, not its left", lum(ed, 50, 32) > lum(ed, 14, 32) * 1.5, [lum(ed, 50, 32), lum(ed, 14, 32)]);
+const st5 = P.makeEnv(P.envPreset("studio"), "studio");
+check("built-ins: Studio, Sunset, Overcast sky, Night street; the studio's softboxes light what faces you more than what faces away", Object.keys(P.ENVS).join() === "studio,sunset,overcast,night" && P.sampleEq(st5.irr, [0, 0, 1], 0)[0] > P.sampleEq(st5.irr, [0, 0, -1], 0)[0] * 2
+  && ["sunset", "overcast", "night"].every((k) => { const e = P.envPreset(k); return e.w === 64 && e.h === 32 && e.rgb.some((v) => v > 0); }));
+const half = new Float32Array(W * H); for (let j = 0; j < W * H; j++) half[j] = (j % W) < W / 2 ? 1 : 0;
+const sv = P.makeEnv(P.envPreset("studio"), "s"), noG = P.lightMap2(dome, ND, W, H, [], null, Object.assign(eo(sv, null, 0), { shape: 80 })), gm = P.lightMap2(dome, ND, W, H, [], null, Object.assign(eo(sv, half, 100), { shape: 80 }));
+const shn = (m, x, y) => { const i = (y * W + x) * 3; return m.s[i] + m.s[i + 1] + m.s[i + 2]; };
+check("Gloss 0: no reflection at all", noG.s.every((v) => v === 0));
+check("Gloss on the selection: only the selected half reflects the HDRI (left: shine, right: none)", shn(gm, 16, 30) > 0.01 && shn(gm, 48, 30) === 0, [shn(gm, 16, 30), shn(gm, 48, 30)]);
+const sel = new Uint8Array(100 * 50); for (let y = 0; y < 50; y++) for (let x = 0; x < 50; x++) sel[y * 100 + x] = 255;
+const mk = P.maskFromSel(sel, 100, 50, 20), mg = P.maskGrid(mk, 10, 5);
+check("the selection kept as a small mask (at most 20 a side here) and laid on the light grid", mk.w === 20 && mk.h === 10 && mg[0] === 1 && mg[9] === 0, [mk.w, mk.h, mg[0], mg[9]]);
+const pk = P.packEnv(Object.assign({}, sv, { rot: 45, gloss: 70, from: "sel", mask: mk })), back = P.unpackEnv(JSON.parse(JSON.stringify(pk)));
+check("a 💡 Lighting layer keeps its HDRI: name, Turn°, Gloss, the mask and the light all come back", back.rot === 45 && back.gloss === 70 && back.from === "sel" && back.mask.w === 20 && back.mask.data[0] === 255 && back.mask.data[19] === 0
+  && Math.abs(P.sampleEq(back.irr, [0, 0, 1], 0)[0] - P.sampleEq(sv.irr, [0, 0, 1], 0)[0]) < 0.01, { rot: back.rot, from: back.from });
 const UI = read("ext", "imageeditdock", "pcui.js"), EX = JSON.parse(read("ext", "imageeditdock", "ext.json")).scripts, IE = read("ext", "imageeditdock", "imageedit.js"), RL = read("ext", "imageeditdock", "pcrelight.js");
 const U = require("../ext/imageeditdock/pcui.js"), g = U.GROUPS.find((x) => x && x.k === "f9");
 check("wiring: 💡 F9 in the tool column with every type (an icon each), pclights.js after pcxf3d.js, installed after PCDepth, Image ▸ ✨ Relight opens the tool",

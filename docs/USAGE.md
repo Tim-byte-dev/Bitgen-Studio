@@ -12986,6 +12986,12 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   tiny one sharp ones. **Right-click ▸ Draw the fixture** draws the lamp itself (a street head on its pole, a lantern, a stadium
   bank, a pendant shade on its cord, a downlight can, a wall sconce, a tube, a bulb) over its glow; glows now have a hot core and
   a wide halo. Coming next: HDRI environments, then an AI finish.
+- (3.253.0) **🌐 HDRI environments**: the top bar's **🌐** list lights the whole picture from all round, the way a 3D program
+  lights a scene with an HDRI - pick **Studio**, **Sunset**, **Overcast sky** or **Night street**, or **📂 a file** (a Radiance
+  **.hdr**, or any panorama **.jpg** / **.png**). **Turn°** spins it round you, **Exp** is exposure in stops, **Amount** how much of
+  its light the picture gets. **Gloss** is how strongly shiny surfaces reflect it, and **on** says what is shiny: nothing,
+  everything, or **the selection** (select the car paint, the glass or the wet road first). It works with or without lamps and the
+  sun, and **Enter** keeps it on the 💡 Lighting layer, mask and all. Coming next: the ✨ AI finish.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

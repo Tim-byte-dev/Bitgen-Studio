@@ -125,6 +125,24 @@
       }
       add(o.shadows ? blur(lit, w, h, Math.max(1, M * (0.004 + 0.04 * clamp(sun.soft == null ? 15 : +sun.soft, 0, 100) / 100))) : lit, S0.rgb[0], S0.rgb[1], S0.rgb[2]);
     }
+    const V = o.env;   // 3.253.0 (L3): an HDRI - light from all round (into f) + its reflection on what is glossy (into s)
+    if (V && V.env && V.irr) {
+      const k = clamp(+V.strength || 0, 0, 400) / 100 * Math.pow(2, clamp(+V.exposure || 0, -8, 8)), gl = clamp(+V.gloss || 0, 0, 100) / 100, rot = +V.rot || 0, mk = V.mask, c = [0, 0, 0], d = [0, 0, 0];
+      const Rr = gl > 0 ? [new Float32Array(n), new Float32Array(n), new Float32Array(n)] : null;   // the reflection, softened before it is added
+      if (k) for (let j = 0, i3 = 0; j < n; j++, i3 += 3) {
+        const nx = N[i3], ny = N[i3 + 1], nz = N[i3 + 2]; d[0] = nx; d[1] = ny; d[2] = nz;
+        sampleEq(V.irr, d, rot, c); f[i3] += c[0] * k; f[i3 + 1] += c[1] * k; f[i3 + 2] += c[2] * k;
+        const m = gl * (mk ? mk[j] : 1); if (m <= 0) continue;
+        d[0] = 2 * nz * nx; d[1] = 2 * nz * ny; d[2] = 2 * nz * nz - 1;   // the view (0,0,1) mirrored about the normal
+        sampleEq(V.env, d, rot, c);
+        const fr = (0.25 + 0.35 * Math.pow(1 - clamp(nz, 0, 1), 2)) * m * k * 0.45;   // a little more at grazing angles, as glass and paint do
+        Rr[0][j] = Math.min(c[0], 3) * fr; Rr[1][j] = Math.min(c[1], 3) * fr; Rr[2][j] = Math.min(c[2], 3) * fr;
+      }
+      if (k && Rr) {   // a quick depth's normals are rough at edges: soften so glossy parts show the HDRI, not specks
+        const rb = Math.max(1, M * 0.008), sm = Rr.map((a) => blur(a, w, h, rb));
+        for (let j = 0, i3 = 0; j < n; j++, i3 += 3) { const m = mk ? mk[j] : 1; if (m <= 0) continue; s[i3] += sm[0][j]; s[i3 + 1] += sm[1][j]; s[i3 + 2] += sm[2][j]; }
+      }
+    }
     return { f, s };
   }
   /** the soft glow round each light that shows it (show "glow" - the default; "invisible" = none) -> [{x, y, r, rgb, a}] in 0..1 */
@@ -152,7 +170,132 @@
   /** 3.252.0 (Tim: "allow light to ... edit it's position in 3d"): the move gizmo of a light at (cx, cy) - X right, Y down, Z (height:
    *  out of the picture, toward you) drawn down-left as 3D programs do; r = its arm length (screen px x px) -> {x: [..], y: [..], z: [..]} */
   function gizmo(cx, cy, r) { return { x: [cx + r, cy], y: [cx, cy - r], z: [cx - r * 0.72, cy + r * 0.72] }; }
-  const pure = { kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo };
+  /* ---------------- 3.253.0 (L3): HDRI environments - light from all round, and a reflection on what is shiny ----------------
+   * An environment is an equirectangular picture {w, h, rgb (linear floats)}: u across = all the way round, v down = up..down.
+   * Directions use the picture's axes: x right, y down, z toward the viewer - so the middle of the HDRI is what the camera
+   * looks into (-z) and its left / right edges are behind the camera (+z), which is what lights the faces we see. */
+  /** Radiance .hdr (RGBE) -> {w, h, rgb}; flat and new-style run-length scanlines; only the usual "-Y h +X w" layout */
+  function parseHDR(bytes) {
+    const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    let p = 0, line = "";
+    const readLine = () => { let s = ""; while (p < b.length && b[p] !== 10) s += String.fromCharCode(b[p++]); p++; return s; };
+    line = readLine(); if (!/^#\?(RADIANCE|RGBE)/.test(line)) throw new Error("not a Radiance .hdr file");
+    for (;;) { if (p >= b.length) throw new Error("the .hdr header has no end"); line = readLine(); if (line === "") break; if (/^FORMAT=/.test(line) && !/32-bit_rle_rgbe/.test(line)) throw new Error("only RGBE .hdr files"); }
+    const m = /^-Y (\d+) \+X (\d+)/.exec(readLine()); if (!m) throw new Error("only top-down .hdr files (-Y h +X w)");
+    const h = +m[1], w = +m[2], rgb = new Float32Array(w * h * 3), row = new Uint8Array(w * 4);
+    for (let y = 0; y < h; y++) {
+      if (w >= 8 && w < 32768 && b[p] === 2 && b[p + 1] === 2 && ((b[p + 2] << 8) | b[p + 3]) === w) {
+        p += 4;
+        for (let c = 0; c < 4; c++) for (let x = 0; x < w;) {
+          let n = b[p++];
+          if (n > 128) { n -= 128; const v = b[p++]; while (n-- > 0 && x < w) row[(x++) * 4 + c] = v; }
+          else while (n-- > 0 && x < w) row[(x++) * 4 + c] = b[p++];
+        }
+      } else { for (let x = 0; x < w * 4; x++) row[x] = b[p++]; }
+      if (p > b.length) throw new Error("the .hdr file is cut short");
+      for (let x = 0; x < w; x++) {
+        const e = row[x * 4 + 3], o = (y * w + x) * 3; if (!e) continue;
+        const k = Math.pow(2, e - 136); rgb[o] = row[x * 4] * k; rgb[o + 1] = row[x * 4 + 1] * k; rgb[o + 2] = row[x * 4 + 2] * k;
+      }
+    }
+    return { w, h, rgb };
+  }
+  /** an ordinary picture (rgba, sRGB) used as an environment -> {w, h, rgb} linear */
+  function envFromPixels(px, w, h) {
+    const rgb = new Float32Array(w * h * 3);
+    for (let j = 0; j < w * h; j++) for (let k = 0; k < 3; k++) rgb[j * 3 + k] = Math.pow(px[j * 4 + k] / 255, 2.2);
+    return { w, h, rgb };
+  }
+  /** box-average down to W x H (the lighting needs only the broad shape of the room / sky) */
+  function shrinkEnv(E, W, H) {
+    const rgb = new Float32Array(W * H * 3), cnt = new Float32Array(W * H);
+    for (let y = 0; y < E.h; y++) { const Y = Math.min(H - 1, Math.floor(y * H / E.h)); for (let x = 0; x < E.w; x++) { const X = Math.min(W - 1, Math.floor(x * W / E.w)), j = Y * W + X, i = (y * E.w + x) * 3; rgb[j * 3] += E.rgb[i]; rgb[j * 3 + 1] += E.rgb[i + 1]; rgb[j * 3 + 2] += E.rgb[i + 2]; cnt[j]++; } }
+    for (let j = 0; j < W * H; j++) if (cnt[j]) for (let k = 0; k < 3; k++) rgb[j * 3 + k] /= cnt[j];
+    return { w: W, h: H, rgb };
+  }
+  /** the direction of texel centre (u, v) in 0..1 */
+  function envDir(u, v) { const th = v * Math.PI, ph = (u - 0.5) * 2 * Math.PI, s = Math.sin(th); return [s * Math.sin(ph), -Math.cos(th), -s * Math.cos(ph)]; }
+  /** HDR files come at any brightness: scale so the average (over the sphere) is `target` - Exposure then goes from there */
+  function normEnv(E, target) {
+    let sum = 0, wsum = 0;
+    for (let y = 0; y < E.h; y++) { const s = Math.sin((y + 0.5) / E.h * Math.PI); for (let x = 0; x < E.w; x++) { const i = (y * E.w + x) * 3; sum += (0.2126 * E.rgb[i] + 0.7152 * E.rgb[i + 1] + 0.0722 * E.rgb[i + 2]) * s; wsum += s; } }
+    const avg = wsum ? sum / wsum : 0, k = avg > 1e-9 ? (target == null ? 0.5 : target) / avg : 1, rgb = new Float32Array(E.rgb.length);
+    for (let i = 0; i < rgb.length; i++) rgb[i] = E.rgb[i] * k;
+    return { w: E.w, h: E.h, rgb };
+  }
+  /** what a matte surface facing each way receives: the cosine-weighted sum over the sphere / pi (a uniform env of 1 gives 1) */
+  function irradiance(E, W, H) {
+    W = W || 32; H = H || 16;
+    const n = E.w * E.h, dir = new Float32Array(n * 3), L = new Float32Array(n * 3), out = new Float32Array(W * H * 3);
+    for (let y = 0; y < E.h; y++) for (let x = 0; x < E.w; x++) {
+      const j = y * E.w + x, d = envDir((x + 0.5) / E.w, (y + 0.5) / E.h), dw = (2 * Math.PI / E.w) * (Math.PI / E.h) * Math.sin((y + 0.5) / E.h * Math.PI) / Math.PI;
+      dir[j * 3] = d[0]; dir[j * 3 + 1] = d[1]; dir[j * 3 + 2] = d[2]; for (let k = 0; k < 3; k++) L[j * 3 + k] = E.rgb[j * 3 + k] * dw;
+    }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const nn = envDir((x + 0.5) / W, (y + 0.5) / H), o = (y * W + x) * 3;
+      let r = 0, g = 0, bb = 0;
+      for (let j = 0; j < n; j++) { const c = nn[0] * dir[j * 3] + nn[1] * dir[j * 3 + 1] + nn[2] * dir[j * 3 + 2]; if (c <= 0) continue; r += L[j * 3] * c; g += L[j * 3 + 1] * c; bb += L[j * 3 + 2] * c; }
+      out[o] = r; out[o + 1] = g; out[o + 2] = bb;
+    }
+    return { w: W, h: H, rgb: out };
+  }
+  /** look a direction up in an env (bilinear, wrapping round); rot = turn the HDRI (degrees) */
+  function sampleEq(E, d, rot, out) {
+    out = out || [0, 0, 0];
+    let u = 0.5 + Math.atan2(d[0], -d[2]) / (2 * Math.PI) + (rot || 0) / 360; u -= Math.floor(u);
+    const v = Math.acos(clamp(-d[1], -1, 1)) / Math.PI, fx = u * E.w - 0.5, fy = clamp(v * E.h - 0.5, 0, E.h - 1);
+    const x0 = Math.floor(fx), tx = fx - x0, xa = ((x0 % E.w) + E.w) % E.w, xb = (xa + 1) % E.w, y0 = Math.floor(fy), y1 = Math.min(E.h - 1, y0 + 1), ty = fy - y0;
+    for (let k = 0; k < 3; k++) out[k] = (E.rgb[(y0 * E.w + xa) * 3 + k] * (1 - tx) + E.rgb[(y0 * E.w + xb) * 3 + k] * tx) * (1 - ty) + (E.rgb[(y1 * E.w + xa) * 3 + k] * (1 - tx) + E.rgb[(y1 * E.w + xb) * 3 + k] * tx) * ty;
+    return out;
+  }
+  /** built-in environments, so there is something to try without a file */
+  const ENVS = { studio: "💡 Studio (two softboxes)", sunset: "🌇 Sunset", overcast: "☁ Overcast sky", night: "🌃 Night street" };
+  function envPreset(name, W, H) {
+    W = W || 64; H = H || 32; const rgb = new Float32Array(W * H * 3);
+    const put = (x, y, r, g, b) => { const o = (y * W + x) * 3; rgb[o] = r; rgb[o + 1] = g; rgb[o + 2] = b; };
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const u = (x + 0.5) / W, v = (y + 0.5) / H, up = 1 - 2 * v;   // up: 1 overhead .. -1 under
+      const near = (cu, cv, ru, rv) => { let du = Math.abs(u - cu); du = Math.min(du, 1 - du); return du < ru && Math.abs(v - cv) < rv; };
+      if (name === "studio") { const box = near(0.13, 0.33, 0.07, 0.12) || near(0.87, 0.33, 0.07, 0.12), top = v < 0.12; put(x, y, ...(box ? [9, 9, 8.6] : top ? [2.2, 2.2, 2.2] : up < 0 ? [0.06, 0.06, 0.06] : [0.12, 0.12, 0.13])); }
+      else if (name === "sunset") { if (near(0.32, 0.47, 0.025, 0.03)) put(x, y, 60, 30, 9); else if (up >= 0) { const t = Math.pow(1 - up, 3); put(x, y, 0.25 + 1.6 * t, 0.35 + 0.7 * t, 0.8 - 0.5 * t); } else put(x, y, 0.12, 0.08, 0.06); }
+      else if (name === "overcast") { if (up >= 0) put(x, y, 0.75 + 0.35 * up, 0.78 + 0.35 * up, 0.85 + 0.35 * up); else put(x, y, 0.22, 0.22, 0.2); }
+      else { const lamp = [0.1, 0.35, 0.6, 0.85].some((cu) => near(cu, 0.4, 0.015, 0.03)); if (lamp) put(x, y, 30, 18, 6); else if (up >= 0) put(x, y, 0.02, 0.03, 0.07); else put(x, y, 0.05, 0.04, 0.035); }
+    }
+    return { w: W, h: H, rgb };
+  }
+  /** the gloss mask (0..255, any size) on the light grid -> Float32 0..1 */
+  function maskGrid(M, gw, gh) {
+    const out = new Float32Array(gw * gh);
+    for (let y = 0; y < gh; y++) { const Y = Math.min(M.h - 1, Math.floor((y + 0.5) * M.h / gh)); for (let x = 0; x < gw; x++) out[y * gw + x] = M.data[Y * M.w + Math.min(M.w - 1, Math.floor((x + 0.5) * M.w / gw))] / 255; }
+    return out;
+  }
+  /** a selection (Uint8 0..255, w x h) shrunk to at most `max` a side, to keep with the layer */
+  function maskFromSel(sel, w, h, max) {
+    const k = Math.min(1, (max || 256) / Math.max(w, h)), W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k)), data = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {   // the average over the cell, so a soft edge stays soft
+      const x0 = Math.floor(x * w / W), x1 = Math.max(x0 + 1, Math.floor((x + 1) * w / W)), y0 = Math.floor(y * h / H), y1 = Math.max(y0 + 1, Math.floor((y + 1) * h / H));
+      let s = 0, c = 0; for (let yy = y0; yy < y1; yy += Math.max(1, (y1 - y0) >> 2)) for (let xx = x0; xx < x1; xx += Math.max(1, (x1 - x0) >> 2)) { s += sel[yy * w + xx]; c++; }
+      data[y * W + x] = c ? Math.round(s / c) : 0;
+    }
+    return { w: W, h: H, data };
+  }
+  const b64 = { to: (u8) => (typeof Buffer !== "undefined" ? Buffer.from(u8).toString("base64") : root.btoa(Array.from(u8, (c) => String.fromCharCode(c)).join(""))), from: (s) => (typeof Buffer !== "undefined" ? new Uint8Array(Buffer.from(s, "base64")) : Uint8Array.from(root.atob(s), (c) => c.charCodeAt(0))) };
+  /** what a 💡 Lighting layer keeps of its HDRI (small: 64 x 32 floats + the mask), and back */
+  function packEnv(V) {
+    if (!V || !V.env) return null;
+    return { name: V.name, rot: V.rot, exposure: V.exposure, strength: V.strength, gloss: V.gloss, from: V.from, w: V.env.w, h: V.env.h, rgb: Array.from(V.env.rgb, (v) => Math.round(v * 1000) / 1000), mask: V.mask ? { w: V.mask.w, h: V.mask.h, b64: b64.to(V.mask.data) } : null };
+  }
+  function unpackEnv(P) {
+    if (!P || !P.rgb) return null;
+    const env = { w: P.w, h: P.h, rgb: Float32Array.from(P.rgb) };
+    return { name: P.name, rot: +P.rot || 0, exposure: +P.exposure || 0, strength: P.strength == null ? 60 : +P.strength, gloss: P.gloss == null ? 30 : +P.gloss, from: P.from || "all", env, irr: irradiance(env), mask: P.mask ? { w: P.mask.w, h: P.mask.h, data: b64.from(P.mask.b64) } : null };
+  }
+  /** a ready-to-light env from any source picture: shrink, even out the brightness, work out the irradiance */
+  function makeEnv(src, name, keep) {
+    const env = normEnv(shrinkEnv(src, 64, 32), 0.5);
+    return Object.assign({ rot: 0, exposure: 0, strength: 60, gloss: 30, from: "all", mask: null }, keep || {}, { name, env, irr: irradiance(env) });
+  }
+  const pure = { kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo, parseHDR, envFromPixels, shrinkEnv, envDir, normEnv, irradiance, sampleEq, ENVS, envPreset, maskGrid, maskFromSel, packEnv, unpackEnv, makeEnv };
 
   /* ---------------- the page ---------------- */
   function install(E) {
@@ -197,8 +340,42 @@
         }
       }
     }
+    /** 3.253.0: the HDRI with its gloss mask on this grid (the mask grid is kept per size) */
+    function envOn(gw, gh) {
+      const V = st.env; if (!V) return null;
+      let mask = null;
+      if (V.from === "sel" && V.mask) { const key = gw + "x" + gh; if (!V.mgrid || V.mgrid.key !== key || V.mgrid.src !== V.mask) V.mgrid = { key, src: V.mask, m: maskGrid(V.mask, gw, gh) }; mask = V.mgrid.m; }
+      return { env: V.env, irr: V.irr, rot: V.rot, exposure: V.exposure, strength: V.strength, gloss: V.from === "none" ? 0 : V.gloss, mask };
+    }
+    function setEnv(src, name) {
+      if (!st) begin(); if (!st) return null;
+      if (!src) { st.env = null; st.dirty = true; E.renderOptions(); later(); return null; }
+      const keep = st.env ? { rot: st.env.rot, exposure: st.env.exposure, strength: st.env.strength, gloss: st.env.gloss, from: st.env.from, mask: st.env.mask } : null;
+      if (typeof src === "string") { name = name || ENVS[src] || src; src = envPreset(src); }
+      st.env = makeEnv(src, name || "HDRI", keep); st.dirty = true; E.renderOptions(); later();
+      return st.env;
+    }
+    function glossFrom(v) {
+      if (!st || !st.env) return false;
+      if (v === "sel") {
+        if (!(S.sel && S.selCount)) { say("🌐 select the shiny parts first (any selection tool), then choose Gloss on ▸ the selection"); st.env.from = "all"; E.renderOptions(); return false; }
+        st.env.mask = maskFromSel(S.sel, S.w, S.h, 256);
+      }
+      st.env.from = v; st.dirty = true; E.renderOptions(); later(); return true;
+    }
+    async function loadEnvFile(file) {
+      try {
+        let src;
+        if (/\.hdr$/i.test(file.name)) src = parseHDR(new Uint8Array(await file.arrayBuffer()));
+        else {
+          const bm = await win.createImageBitmap(file), k = Math.min(1, 512 / Math.max(bm.width, bm.height)), c = doc.createElement("canvas"); c.width = Math.max(2, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k));
+          const g = ctx(c); g.drawImage(bm, 0, 0, c.width, c.height); src = envFromPixels(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+        }
+        setEnv(src, "📂 " + file.name); say(`🌐 ${file.name} lights the picture - Turn° spins it, Gloss sets what reflects it`);
+      } catch (e) { say("🌐 " + e.message); E.renderOptions(); }
+    }
     function render(max, full) {
-      const { gw, gh } = grid(max), Dg = depthOn(gw, gh), N = RL.normals(Dg, gw, gh, st.opts.shape), map = lightMap2(Dg, N, gw, gh, st.lights, st.sun, st.opts);
+      const { gw, gh } = grid(max), Dg = depthOn(gw, gh), N = RL.normals(Dg, gw, gh, st.opts.shape), map = lightMap2(Dg, N, gw, gh, st.lights, st.sun, Object.assign({}, st.opts, { env: envOn(gw, gh) }));
       const W = full ? S.w : gw, H = full ? S.h : gh, src = full ? ctx(st.flat).getImageData(0, 0, S.w, S.h).data : small(st.flat, gw, gh);
       const px = RL.relightPixels(src, W, H, map, gw, gh), c = doc.createElement("canvas"); c.width = W; c.height = H;
       const g = ctx(c), id = g.createImageData(W, H); id.data.set(px); g.putImageData(id, 0, 0); drawGlow(g, W, H); drawFixtures(g, W, H);   /* the housing over its glow */
@@ -213,15 +390,15 @@
       let flat;
       if (own) { const v = own.visible; own.visible = false; flat = E.flatten(); own.visible = v; } else flat = E.flatten();
       const keep = own ? JSON.parse(JSON.stringify(own.lighting)) : null;
-      st = { flat, own, lights: keep ? keep.lights : [], sun: keep ? keep.sun : null, opts: Object.assign({ depth: "quick", dim: 25, shine: 20, shape: 60, shadows: true }, store.get("opts", {}), keep ? keep.opts : {}), sel: keep && keep.lights.length ? 0 : -1, quick: {}, ai: null, preview: null, dirty: false };
+      st = { flat, own, lights: keep ? keep.lights : [], sun: keep ? keep.sun : null, env: keep && keep.env ? unpackEnv(keep.env) : null, opts: Object.assign({ depth: "quick", dim: 25, shine: 20, shape: 60, shadows: true }, store.get("opts", {}), keep ? keep.opts : {}), sel: keep && keep.lights.length ? 0 : -1, quick: {}, ai: null, preview: null, dirty: false };
       if (st.opts.depth === "ai") { st.opts.depth = "quick"; setDepth("ai"); }
       compute(); return st;
     }
     function discard() { st = null; drag = null; E.drawOverlay(); }
     function apply() {
       if (!st) return null;
-      if (!st.lights.length && !st.sun) { discard(); return null; }
-      const c = render(1024, true), keep = { lights: st.lights, sun: st.sun, opts: st.opts };
+      if (!st.lights.length && !st.sun && !st.env) { discard(); return null; }
+      const c = render(1024, true), keep = { lights: st.lights, sun: st.sun, opts: st.opts, env: packEnv(st.env) };
       store.set("opts", st.opts);
       let L = st.own && S.layers.includes(st.own) ? st.own : null;
       if (L) { const copy = E.beginPx(L); ctx(L.canvas).clearRect(0, 0, S.w, S.h); ctx(L.canvas).drawImage(c, 0, 0); L.lighting = JSON.parse(JSON.stringify(keep)); L.ver = (L.ver || 0) + 1; const u = E.endPx(L, copy, null, "💡 lighting"); if (u) E.push(u); }
@@ -231,7 +408,7 @@
       }
       const n = st.lights.length; discard();
       if (E.refresh) E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel();
-      say(`💡 ${n} light${n === 1 ? "" : "s"}${keep.sun ? " + the sun" : ""} on a "💡 Lighting" layer - pick it with a light tool to change them`);
+      say(`💡 ${n} light${n === 1 ? "" : "s"}${keep.sun ? " + the sun" : ""}${keep.env ? " + 🌐 " + keep.env.name : ""} on a "💡 Lighting" layer - pick it with a light tool to change them`);
       return L;
     }
     async function setDepth(mode) {
@@ -316,6 +493,12 @@
       h += `<span class="sep"></span><label title="The picture's shape the light follows">Shape <select data-lt="depth"><option value="quick"${st.opts.depth !== "ai" ? " selected" : ""}>⚡ Quick</option><option value="ai"${st.opts.depth === "ai" ? " selected" : ""}>✨ AI depth</option></select></label>`
         + n("dim", "Dim", st.opts.dim, 0, 100, 5, "Darken the picture's own light (a night scene)") + n("shine", "Shine", st.opts.shine, 0, 100, 5, "Highlights on what faces a light")
         + `<label><input type="checkbox" data-lt="shadows"${st.opts.shadows ? " checked" : ""}> Shadows</label>`
+        + `<span class="sep"></span><label title="An HDRI: light from all round, as a 3D program lights with one - and its reflection on what is glossy">🌐 <select data-lt="env"><option value="">no HDRI</option>${Object.entries(ENVS).map(([k, v]) => `<option value="${k}"${st.env && st.env.name === v ? " selected" : ""}>${v}</option>`).join("")}${st.env && !Object.values(ENVS).includes(st.env.name) ? `<option value="cur" selected>${String(st.env.name).replace(/[<>&"]/g, "")}</option>` : ""}<option value="file">📂 a file (.hdr, .jpg, .png)…</option></select></label>`
+        + (st.env ? n("envRot", "Turn°", st.env.rot, -180, 180, 5, "Spin the HDRI round you: where its bright parts come from")
+          + n("envExp", "Exp", st.env.exposure, -6, 6, 0.25, "Exposure in stops: +1 = twice as bright")
+          + n("envStr", "Amount", st.env.strength, 0, 400, 5, "How much of the HDRI's light the picture gets")
+          + n("gloss", "Gloss", st.env.gloss, 0, 100, 5, "How strongly shiny surfaces reflect the HDRI")
+          + `<label title="What is shiny: nothing, everything, or only what is selected now (paint, glass, metal, wet road…)">on <select data-lt="glossFrom"><option value="none"${st.env.from === "none" ? " selected" : ""}>nothing</option><option value="all"${st.env.from === "all" ? " selected" : ""}>everything</option><option value="sel"${st.env.from === "sel" ? " selected" : ""}>the selection</option></select></label>` : "")
         + `<span class="sep"></span><button data-lt="apply" title="Put the light on a 💡 Lighting layer (Enter) - leaving the tool does it too">✓ Apply</button><button class="ghost" data-lt="discard" title="Throw the lights away (Esc)">✕</button>`;
       return h;
     }
@@ -328,10 +511,13 @@
         if (k === "del") { el.onclick = () => { st.lights.splice(st.sel, 1); st.sel = st.lights.length - 1; st.dirty = true; E.renderOptions(); later(); }; return; }
         if (k === "sunOff") { el.onclick = () => { if (st.sun && st.sun.on !== false) st.sun.on = false; else st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); st.dirty = true; E.renderOptions(); later(); }; return; }
         if (k === "depth") { el.onchange = () => setDepth(el.value); return; }
+        if (k === "env") { el.onchange = () => { const v = el.value; if (v === "cur") return; if (v === "file") { const f = doc.createElement("input"); f.type = "file"; f.accept = ".hdr,image/*"; f.style.display = "none"; doc.body.appendChild(f); f.onchange = () => { if (f.files && f.files[0]) loadEnvFile(f.files[0]); else E.renderOptions(); f.remove(); }; f.click(); return; } setEnv(v || null); }; return; }
+        if (k === "glossFrom") { el.onchange = () => glossFrom(el.value); return; }
         el.onkeydown = (ev) => ev.stopPropagation();
         el.onchange = el.oninput = () => {
           const v = el.type === "checkbox" ? el.checked : +el.value; if (el.type !== "checkbox" && !Number.isFinite(v)) return;
           if (["dim", "shine", "shadows"].includes(k)) st.opts[k] = v;
+          else if (st.env && ["envRot", "envExp", "envStr", "gloss"].includes(k)) st.env[{ envRot: "rot", envExp: "exposure", envStr: "strength", gloss: "gloss" }[k]] = v;
           else if (preset(S.tool).type === "sun" || (!st.lights[st.sel] && st.sun)) { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); st.sun[k] = v; }
           else if (st.lights[st.sel] && (k === "px" || k === "py")) st.lights[st.sel][k === "px" ? "x" : "y"] = clamp(v / 100, 0, 1);
           else if (st.lights[st.sel]) st.lights[st.sel][k] = v;
@@ -345,7 +531,7 @@
       e.preventDefault(); e.stopPropagation();
       const L = st.lights[h.i], m = doc.createElement("div"); m.className = "kxmenu pcltmenu"; m.style.cssText = `position:fixed;left:${e.clientX}px;top:${e.clientY}px;z-index:9999`;
       const item = (t, fn, on) => { const d = doc.createElement("div"); d.className = "mi" + (on ? " on" : ""); d.textContent = (on ? "✓ " : "") + t; d.onclick = () => { m.remove(); fn(); }; m.appendChild(d); };
-      const show = (v) => () => { L.show = v; st.dirty = true; later(); if (v === "fixture") say("💡 drawing the fixture itself comes with the next lights release (L2) - a glow for now"); };
+      const show = (v) => () => { L.show = v; st.dirty = true; later(); };
       item("Glow (a soft bloom where it is)", show("glow"), (L.show || "glow") === "glow"); item("Draw the fixture", show("fixture"), L.show === "fixture"); item("Invisible (only its light)", show("invisible"), L.show === "invisible");
       item("🗑 Delete", () => { st.lights.splice(h.i, 1); st.sel = st.lights.length - 1; st.dirty = true; E.renderOptions(); later(); });
       doc.body.appendChild(m); const off = (ev) => { if (!m.contains(ev.target)) { m.remove(); doc.removeEventListener("pointerdown", off, true); } }; doc.addEventListener("pointerdown", off, true);
@@ -380,7 +566,7 @@
     /* leaving the tool applies; Image ▸ ✨ Relight opens it */
     const setBase = E.setTool;
     E.setTool = function (t) { const was = S.tool; if (isLT(was) && !isLT(t) && st) { if (st.dirty) apply(); else discard(); } const r = setBase.apply(this, arguments); if (isLT(t) && S.w) { begin(); E.renderOptions(); } return r; };
-    E.lights = { begin, apply, discard, state: () => st, setDepth, hitAt, sunXY, aimXY, endXY, recompute: compute };
+    E.lights = { begin, apply, discard, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, hitAt, sunXY, aimXY, endXY, recompute: compute };
   }
   const PCLights = Object.assign({ install }, pure);
   if (isNode) module.exports = PCLights;
