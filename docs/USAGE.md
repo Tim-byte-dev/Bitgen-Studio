@@ -41,6 +41,19 @@ collapsed (▾) or maximized (⛶ — Esc restores). The layout is remembered.
 Daz character, a 3D model, an add-on - a spinning pill at the bottom of the window says what is being done and counts the
 seconds; several stack, each ends with ✓ (or ✗ if it failed). Work that is done in a moment never flashes it.
 
+## 🎱 Keno - a game (3.266.0)
+
+**🎱** on the status bar shows the Keno docker (free play credits - no real money anywhere; ↺ Refill when they run out).
+
+- **Pick** 1 to 10 of the 80 numbers (or **✨ Quick pick**); the pay table beside the board shows what that many spots pays.
+- **⚡ Quick Draw** draws now: its **seed is your computer's date + time + 10 minutes** (to the second, shown above the balls). The 20
+  balls come out one by one - the numbers you picked light up gold - and the win is paid into your credits. 🐇 / ⚡ / 🐢 = how fast, 🔊 = sound.
+- **⏰ The scheduled draw** - one every 10 minutes, its seed is its own date + time (e.g. 2026-12-08 15:50:00). **🎟 Play it** puts
+  your picks on the next one; when the countdown ends it is drawn. A ticket on a draw that passed while bitGen was closed is settled
+  when you open it again - the numbers come from the seed, so they are the same whenever they are worked out.
+- **🔍 Check a seed** - type any seed (they are all in the history) and see its 20 numbers: the same on any computer.
+- **⛶** fills the whole window (Esc brings it back).
+
 ## ✨ The quick prompt (Ctrl+Shift+Space) (3.265.0)
 
 **Ctrl+Shift+Space** (or **✨ Quick** on the status bar) opens a little chat + generate window for the docker you are working in -

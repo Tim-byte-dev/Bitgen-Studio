@@ -1,0 +1,10 @@
+{
+  "id": "kenodock",
+  "name": "Keno",
+  "order": 102,
+  "html": "dock.html",
+  "scripts": [
+    "kenocore.js",
+    "kenodock.js"
+  ]
+}

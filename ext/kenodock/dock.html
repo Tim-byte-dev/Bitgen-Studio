@@ -1,0 +1,84 @@
+    <div class="bdock" id="kenodock" data-own-space="1">
+      <div class="bhead" data-collapse="kenodock">▾ 🎱 Keno<button id="knMaxBtn" class="maxbtn" type="button" title="The whole window (⛶ again or Esc brings it back)" aria-label="Maximize" style="margin-left:auto">⛶</button><button id="knCloseBtn" class="ghost" type="button" title="Close the docker (the 🎱 button on the top bar shows it again)" aria-label="Close" style="padding:0 6px">✕</button></div>
+      <div class="bbody" id="knBody">
+        <!-- 3.266.0 (Tim: "can we add a game, animated keno game with my computer time + date + 10 minutes as the seed"): the rules +
+             the seeds are kenocore.js (window.H3KenoCore), the board / draws / tickets kenodock.js (window.H3Keno). Free play credits. -->
+        <style>
+          #kenodock .bbody { padding: 4px; display: flex; flex-direction: column; gap: 5px; min-height: 0; font-size: 12px; overflow: auto; }
+          #kenodock .bbody > * { flex-shrink: 0; }   /* a short docker scrolls - nothing is squeezed over the next part */
+          /* ⛶ = the whole window (like 🎓 Life Choices): the board and the draw side by side, big */
+          body.kn-full #kenodock { position: fixed !important; left: 0 !important; top: 0 !important; right: 0 !important; bottom: 0 !important; width: auto !important; height: auto !important;
+                                   min-height: 0 !important; max-height: none !important; margin: 0 !important; border-radius: 0 !important; z-index: 2147482000 !important;
+                                   display: flex !important; flex-direction: column; background: var(--bg, #0d0f16); transform: none !important; }
+          body.kn-full #kenodock .bbody { flex: 1 1 auto !important; min-height: 0 !important; max-height: none !important; height: auto !important; display: flex !important; font-size: 14px; }
+          body.kn-full #kenodock .knboard { max-width: 640px; gap: 5px; }
+          body.kn-full #kenodock .kn { font-size: 16px; }
+          body.kn-full #kenodock .knball { width: 130px; height: 130px; font-size: 52px; }
+          #kenodock .knbar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+          #kenodock .knbar button { padding: 2px 8px; }
+          #kenodock .knbar select { width: auto !important; min-width: 0; font-size: 12px; }
+          #kenodock .knbar label { display: inline-flex; gap: 3px; align-items: center; margin: 0; }
+          #kenodock .knbar .sep { width: 1px; align-self: stretch; background: var(--line, #333); margin: 0 2px; }
+          #kenodock .kncred { font-weight: 700; color: var(--tiger, #f5a623); min-width: 92px; }
+          #kenodock .knmain { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+          #kenodock .knboard { display: grid; grid-template-columns: repeat(10, minmax(15px, 1fr)); gap: 2px; flex: 1 1 300px; min-width: 0; max-width: 520px; align-content: start; }
+          #kenodock .kn { position: relative; aspect-ratio: 1; border-radius: 50%; border: 1px solid var(--line, #444); background: rgba(255,255,255,.04);
+                          display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 11px; cursor: pointer; min-width: 0; user-select: none; transition: background .15s, transform .15s; }
+          #kenodock .kn:hover { background: rgba(245,166,35,.15); }
+          #kenodock .kn.pick { background: #2f6fd6; color: #fff; border-color: #6aa0ff; }
+          #kenodock .kn.drawn { background: #3a3a3a; color: #bbb; animation: knflip .35s ease; }
+          #kenodock .kn.hit { background: radial-gradient(circle at 35% 30%, #ffe8a6, #f5a623 60%, #b36b00); color: #2a1600; border-color: #ffd36a; box-shadow: 0 0 10px rgba(245,166,35,.8); animation: knhit .5s ease; }
+          #kenodock .kn.busy { cursor: default; }
+          @keyframes knflip { 0% { transform: rotateY(90deg) scale(.7); } 100% { transform: none; } }
+          @keyframes knhit { 0% { transform: scale(.5); } 60% { transform: scale(1.25); } 100% { transform: none; } }
+          #kenodock .knside { flex: 1 1 220px; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+          #kenodock .knball { width: 86px; height: 86px; border-radius: 50%; margin: 2px auto; display: flex; align-items: center; justify-content: center; font: 700 34px/1 system-ui, sans-serif;
+                              background: radial-gradient(circle at 35% 30%, #fff, #e9e3d6 45%, #9c9381); color: #222; box-shadow: inset -6px -8px 14px rgba(0,0,0,.25), 0 6px 16px rgba(0,0,0,.45); }
+          #kenodock .knball.pop { animation: knpop .3s ease; }
+          #kenodock .knball.hit { background: radial-gradient(circle at 35% 30%, #fff6d8, #f5a623 55%, #a35f00); }
+          @keyframes knpop { 0% { transform: translateY(-30px) scale(.4); opacity: .2; } 70% { transform: translateY(4px) scale(1.08); } 100% { transform: none; opacity: 1; } }
+          #kenodock .knseed { text-align: center; font-family: ui-monospace, Consolas, monospace; opacity: .85; overflow-wrap: anywhere; }
+          #kenodock .knrow { display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; min-height: 22px; }
+          #kenodock .knrow span { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; background: #3a3a3a; color: #ddd; }
+          #kenodock .knrow span.hit { background: #f5a623; color: #2a1600; font-weight: 700; }
+          #kenodock .knresult { text-align: center; font-weight: 600; min-height: 18px; }
+          #kenodock .knresult.win { color: #7bd88f; font-size: 14px; }
+          #kenodock table.knpay { border-collapse: collapse; margin: 0 auto; font-size: 11px; }
+          #kenodock table.knpay td { padding: 1px 8px; border-bottom: 1px solid rgba(128,128,128,.15); text-align: right; }
+          #kenodock table.knpay tr.on td { color: #2a1600; background: #f5a623; }
+          #kenodock .knnext { padding: 4px 6px; border-radius: 6px; background: rgba(76,141,255,.12); }
+          #kenodock .knhist { max-height: 150px; overflow: auto; font-size: 11px; border-top: 1px solid var(--line, #333); padding-top: 3px; }
+          #kenodock .knhist div { padding: 1px 0; overflow-wrap: anywhere; }
+          #kenodock .knhist .w { color: #7bd88f; }
+          #kenodock .kncheck { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+          #kenodock .kncheck input { font-family: ui-monospace, Consolas, monospace; width: 170px; max-width: 100%; }
+        </style>
+        <div class="knbar">
+          <span class="kncred" id="knCred" title="Free play credits - no real money">💰 1000</span>
+          <label title="Credits on each ticket">Bet <select id="knBet"><option>1</option><option>2</option><option selected>5</option><option>10</option><option>25</option><option>100</option></select></label>
+          <span id="knPicked" title="Pick 1 to 10 numbers on the board">0 / 10 picked</span>
+          <span class="sep"></span>
+          <button type="button" class="ghost" id="knQuickPick" title="✨ Quick pick - the computer picks the numbers (how many: the box next to it)">✨ Quick pick</button>
+          <select id="knQpN" title="How many numbers ✨ Quick pick picks"><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option><option>10</option></select>
+          <button type="button" class="ghost" id="knClear" title="Clear the picks">🧹</button>
+          <span class="sep"></span>
+          <button type="button" id="knQuick" title="⚡ Quick Draw now - its seed is this computer's date + time + 10 minutes">⚡ Quick Draw</button>
+          <button type="button" class="ghost" id="knSpeed" title="How fast the balls come out">🐇 normal</button>
+          <button type="button" class="ghost" id="knSound" title="Sound on / off">🔊</button>
+          <button type="button" class="ghost" id="knRefill" title="Free credits back to 1000" style="display:none">↺ Refill</button>
+        </div>
+        <div class="knmain">
+          <div class="knboard" id="knBoard" role="grid" aria-label="Keno numbers 1 to 80"></div>
+          <div class="knside">
+            <div class="knball" id="knBall">🎱</div>
+            <div class="knseed" id="knSeed" title="This draw's seed - 🔍 Check below draws the same numbers from it">pick numbers, then ⚡ or 🎟</div>
+            <div class="knrow" id="knDrawn"></div>
+            <div class="knresult" id="knResult"></div>
+            <div class="knnext" id="knNext"></div>
+            <table class="knpay" id="knPay"></table>
+          </div>
+        </div>
+        <div class="kncheck"><span>🔍 Check a seed</span><input id="knCheckSeed" placeholder="2026-12-08 15:50:00" spellcheck="false"><button type="button" class="ghost" id="knCheckGo" title="Draw the numbers this seed gives - the same every time, on any computer">Draw it</button><span id="knCheckOut" class="knrow" style="justify-content:flex-start"></span></div>
+        <div class="knhist" id="knHist"></div>
+      </div>
+    </div>
