@@ -83,11 +83,14 @@
     const base = 1 - clamp(+o.dim || 0, 0, 100) / 100 * 0.85, shine = clamp(+o.shine || 0, 0, 100) / 100;
     f.fill(base);
     const eps = 0.012 * M, STEPS = 16, K = new Float32Array(n), Sh = new Float32Array(n), lit = new Float32Array(n);
+    // 3.254.0: layers in FRONT (o.front = {low, edge, card}): a card standing off the scene - a ray passing BEHIND it (under its low
+    // side) is not blocked; lights stand on the scene (o.Dbase), not on the card; a light behind the card rims its edge
+    const FR = o.front || null, LO = FR ? FR.low : null, DB = o.Dbase || D;
     const add = (soft, r, g, b) => { for (let j = 0, i3 = 0; j < n; j++, i3 += 3) { const k = K[j] * soft[j], sp = Sh[j] * soft[j]; if (!k && !sp) continue; f[i3] += r * k; f[i3 + 1] += g * k; f[i3 + 2] += b * k; s[i3] += r * sp; s[i3 + 1] += g * sp; s[i3 + 2] += b * sp; } };
     for (const L of lights || []) {
       if (L.hidden) continue;
       const softR = Math.max(1, M * (0.006 + 0.045 * clamp(L.soft == null ? 20 : +L.soft, 0, 100) / 100));   // 3.252.0: a bigger light = softer shadows
-      for (const E of emitters(L, w, h, D, zs, M)) {
+      for (const E of emitters(L, w, h, DB, zs, M)) {
         K.fill(0); Sh.fill(0); lit.fill(1);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
           const j = y * w + x, pz = D[j] * zs, i3 = j * 3, nx = N[i3], ny = N[i3 + 1], nz = N[i3 + 2];
@@ -101,11 +104,15 @@
           if (shine) { const hz = vz + 1, hl = Math.hypot(vx, vy, hz) || 1, ndh = Math.max(0, (nx * vx + ny * vy + nz * hz) / hl); Sh[j] = Math.pow(ndh, 32) * I * shine * 0.6; }
           if (o.shadows) {
             let occ = 0; const ex = E.x - x, ey = E.y - y, ez = E.z - pz;
-            for (let k = 1; k <= STEPS && occ < 1; k++) { const t = k / (STEPS + 1) * 0.9, qx = Math.round(x + ex * t), qy = Math.round(y + ey * t); if (qx < 0 || qy < 0 || qx >= w || qy >= h) break; const over = D[qy * w + qx] * zs - (pz + ez * t); if (over > 0) occ += clamp(over / eps, 0, 1) * 0.5; }
+            for (let k = 1; k <= STEPS && occ < 1; k++) { const t = k / (STEPS + 1) * 0.9, qx = Math.round(x + ex * t), qy = Math.round(y + ey * t); if (qx < 0 || qy < 0 || qx >= w || qy >= h) break; const q = qy * w + qx, rz = pz + ez * t, over = D[q] * zs - rz; if (over > 0 && !(LO && rz < LO[q] * zs)) occ += clamp(over / eps, 0, 1) * 0.5; }
             lit[j] = 1 - clamp(occ, 0, 1);
           }
         }
         add(o.shadows ? blur(lit, w, h, softR) : lit, E.r, E.g, E.b);
+        if (FR && E.z < FR.card) for (let j = 0, i3 = 0; j < n; j++, i3 += 3) {   // behind the card: a rim of light round its edge
+          const ed = FR.edge[j]; if (!ed) continue; const x = j % w, y = (j - x) / w, dd = Math.hypot(E.x - x, E.y - y), k = ed * E.I / (1 + (dd / E.R) * (dd / E.R)) * 0.7;
+          s[i3] += E.r * k; s[i3 + 1] += E.g * k; s[i3 + 2] += E.b * k;
+        }
       }
     }
     if (sun && sun.on !== false) {
@@ -119,11 +126,12 @@
         if (shine) { const hz = d[2] + 1, hl = Math.hypot(d[0], d[1], hz) || 1; Sh[j] = Math.pow(Math.max(0, (nx * d[0] + ny * d[1] + nz * hz) / hl), 32) * S0.I * shine * 0.6; }
         if (o.shadows) {   // toward the sun across the picture: a low sun = long shadows
           let occ = 0;
-          for (let k = 1; k <= STEPS && occ < 1; k++) { const t = k / STEPS * reach, qx = Math.round(x + d[0] / run * t), qy = Math.round(y + d[1] / run * t); if (qx < 0 || qy < 0 || qx >= w || qy >= h) break; const over = D[qy * w + qx] * zs - (pz + d[2] / run * t); if (over > 0) occ += clamp(over / eps, 0, 1) * 0.5; }
+          for (let k = 1; k <= STEPS && occ < 1; k++) { const t = k / STEPS * reach, qx = Math.round(x + d[0] / run * t), qy = Math.round(y + d[1] / run * t); if (qx < 0 || qy < 0 || qx >= w || qy >= h) break; const q = qy * w + qx, rz = pz + d[2] / run * t, over = D[q] * zs - rz; if (over > 0 && !(LO && rz < LO[q] * zs)) occ += clamp(over / eps, 0, 1) * 0.5; }
           lit[j] = 1 - clamp(occ, 0, 1);
         }
       }
       add(o.shadows ? blur(lit, w, h, Math.max(1, M * (0.004 + 0.04 * clamp(sun.soft == null ? 15 : +sun.soft, 0, 100) / 100))) : lit, S0.rgb[0], S0.rgb[1], S0.rgb[2]);
+      if (FR && S0.I && d[2] < 0.35) { const k0 = S0.I * clamp(0.35 - d[2], 0, 1) * 0.45; for (let j = 0, i3 = 0; j < n; j++, i3 += 3) { const ed = FR.edge[j]; if (!ed) continue; s[i3] += S0.rgb[0] * k0 * ed; s[i3 + 1] += S0.rgb[1] * k0 * ed; s[i3 + 2] += S0.rgb[2] * k0 * ed; } }   // 3.254.0: the sun behind a front layer = a rim
     }
     const V = o.env;   // 3.253.0 (L3): an HDRI - light from all round (into f) + its reflection on what is glossy (into s)
     if (V && V.env && V.irr) {
@@ -280,6 +288,7 @@
     return { w: W, h: H, data };
   }
   const b64 = { to: (u8) => (typeof Buffer !== "undefined" ? Buffer.from(u8).toString("base64") : root.btoa(Array.from(u8, (c) => String.fromCharCode(c)).join(""))), from: (s) => (typeof Buffer !== "undefined" ? new Uint8Array(Buffer.from(s, "base64")) : Uint8Array.from(root.atob(s), (c) => c.charCodeAt(0))) };
+  const packMaskB64 = (u8) => b64.to(u8), unpackMaskB64 = (s) => b64.from(s);
   /** what a 💡 Lighting layer keeps of its HDRI (small: 64 x 32 floats + the mask), and back */
   function packEnv(V) {
     if (!V || !V.env) return null;
@@ -295,7 +304,21 @@
     const env = normEnv(shrinkEnv(src, 64, 32), 0.5);
     return Object.assign({ rot: 0, exposure: 0, strength: 60, gloss: 30, from: "all", mask: null }, keep || {}, { name, env, irr: irradiance(env) });
   }
-  const pure = { kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo, parseHDR, envFromPixels, shrinkEnv, envDir, normEnv, irradiance, sampleEq, ENVS, envPreset, maskGrid, maskFromSel, packEnv, unpackEnv, makeEnv };
+  /** 3.254.0: the scene with layers in FRONT -> {D (the combined height field), Dbase (the scene alone, where lights stand), front
+   *  {low, edge, card}}; Dbg = the scene's depth 0..1, fa = the front layers' alpha 0..1, Df = their own depth 0..1 (their shape);
+   *  shape = the Shape slider. The front layers are a card standing 0.3 x the picture's size in front of the scene (light Z ~ 40),
+   *  its own shape on top, 0.05 thick - a light lower than that and under it is BEHIND it */
+  function frontScene(Dbg, fa, Df, w, h, shape) {
+    const n = w * h, Dc = new Float32Array(n), Db = new Float32Array(n), low = new Float32Array(n), M = Math.max(w, h), zs = Math.max(0.01 * M, (clamp(+shape, 0, 100) / 100) * 0.35 * M);
+    const card = 0.3 * M, fb = R().blurF(Float32Array.from(fa), w, h, Math.max(1, M * 0.006)), edge = new Float32Array(n);
+    for (let j = 0; j < n; j++) {
+      const a = fa[j], bg = Dbg[j] * 0.7; Db[j] = bg;
+      Dc[j] = bg * (1 - a) + ((card + 0.06 * M * Df[j]) / zs) * a; low[j] = a > 0.5 ? (card - 0.05 * M) / zs : Dc[j];
+      edge[j] = a > 0.05 ? clamp(a * (1 - fb[j]) * 3, 0, 1) : 0;
+    }
+    return { D: Dc, Dbase: Db, front: { low, edge, card } };
+  }
+  const pure = { frontScene, kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo, parseHDR, envFromPixels, shrinkEnv, envDir, normEnv, irradiance, sampleEq, ENVS, envPreset, maskGrid, maskFromSel, packEnv, unpackEnv, makeEnv };
 
   /* ---------------- the page ---------------- */
   function install(E) {
@@ -305,18 +328,32 @@
     const store = { get: (k, d) => { try { const v = root.localStorage.getItem("h3.ie.lights." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { root.localStorage.setItem("h3.ie.lights." + k, JSON.stringify(v)); } catch (e) { /* fine */ } } };
     const ctx = (c) => c.getContext("2d", { willReadFrequently: true });
     const isLT = (t) => /^light_/.test(t || "");
+    const isLL = (L) => !!(L && L.type === "adjust" && L.adj && L.adj.kind === "lights");   // 3.254.0: a live 💡 light layer
     const preset = (t) => PRESETS[String(t || "").replace(/^light_/, "")] || PRESETS.bulb;
-    let st = null, tm = null, drag = null;
-    const grid = (max) => { const k = Math.min(1, max / Math.max(S.w, S.h)); return { gw: Math.max(2, Math.round(S.w * k)), gh: Math.max(2, Math.round(S.h * k)) }; };
+    const clone = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
+    let st = null, drag = null;
+    const gridOf = (W, H, max) => { const k = Math.min(1, max / Math.max(W, H)); return { gw: Math.max(2, Math.round(W * k)), gh: Math.max(2, Math.round(H * k)) }; };
     const small = (c, gw, gh) => { const t = doc.createElement("canvas"); t.width = gw; t.height = gh; const g = ctx(t); g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, gw, gh); return g.getImageData(0, 0, gw, gh).data; };
-    function depthOn(gw, gh) {
-      if (st.opts.depth === "ai" && st.ai) return RL.resample(st.ai.D, st.ai.w, st.ai.h, gw, gh);
-      const key = gw + "x" + gh; if (!st.quick[key]) st.quick[key] = RL.quickDepth(small(st.flat, gw, gh), gw, gh);
-      return st.quick[key];
+    const shrink = (px, W, H, gw, gh) => { const o = new Uint8ClampedArray(gw * gh * 4); for (let y = 0; y < gh; y++) { const sy = Math.min(H - 1, Math.floor((y + 0.5) * H / gh)); for (let x = 0; x < gw; x++) { const sx = Math.min(W - 1, Math.floor((x + 0.5) * W / gw)), a = (sy * W + sx) * 4, b = (y * gw + x) * 4; o[b] = px[a]; o[b + 1] = px[a + 1]; o[b + 2] = px[a + 2]; o[b + 3] = px[a + 3]; } } return o; };
+    const hash = (u8) => { const v = new Uint32Array(u8.buffer, u8.byteOffset, u8.byteLength >> 2); let h = 2166136261 ^ v.length; for (let i = 0; i < v.length; i++) h = Math.imul(h ^ v[i], 16777619); return h >>> 0; };
+    /* ---- the light layer renders itself (pcdoc calls env.lights) ---- */
+    const CACHE = new WeakMap(), ENVC = new WeakMap(), AIC = new WeakMap();
+    let envIds = 0;
+    function envOf(P) {                         // the layer's HDRI, unpacked once per stored copy
+      if (!P.env) return null; let V = ENVC.get(P.env); if (!V) { V = unpackEnv(P.env); V.id = ++envIds; ENVC.set(P.env, V); } return V;
     }
-    function drawGlow(g, W, H) {
+    function envOn(V, gw, gh) {
+      if (!V) return null; let mask = null;
+      if (V.from === "sel" && V.mask) { const key = gw + "x" + gh; if (!V.mgrid || V.mgrid.key !== key || V.mgrid.src !== V.mask) V.mgrid = { key, src: V.mask, m: maskGrid(V.mask, gw, gh) }; mask = V.mgrid.m; }
+      return { env: V.env, irr: V.irr, rot: V.rot, exposure: V.exposure, strength: V.strength, gloss: V.from === "none" ? 0 : V.gloss, mask };
+    }
+    function aiOf(P, gw, gh) {
+      if (!P.ai || !P.ai.b64) return null; let A = AIC.get(P.ai); if (!A) { const b = unpackMaskB64(P.ai.b64), F = new Float32Array(b.length); for (let i = 0; i < b.length; i++) F[i] = b[i] / 255; A = { D: F, w: P.ai.w, h: P.ai.h }; AIC.set(P.ai, A); }
+      return RL.resample(A.D, A.w, A.h, gw, gh);
+    }
+    function drawGlow(g, W, H, lights) {
       g.save(); g.globalCompositeOperation = "lighter";
-      for (const q of glow(st.lights)) {
+      for (const q of glow(lights)) {
         const M = Math.max(W, H), rr = q.r * M, pts = q.x2 == null ? [[q.x, q.y]] : [0, 0.25, 0.5, 0.75, 1].map((t) => [q.x + (q.x2 - q.x) * t, q.y + (q.y2 - q.y) * t]);
         for (const [x, y] of pts) {   // 3.252.0: a wide halo in the light's colour + a tight white-hot core
           const k = q.x2 == null ? 1 : 2, halo = rr * 2.4, gr = g.createRadialGradient(x * W, y * H, 0, x * W, y * H, halo);
@@ -328,8 +365,8 @@
       }
       g.restore();
     }
-    function drawFixtures(g, W, H) {          // 3.252.0: right-click ▸ Draw the fixture
-      for (const L of st.lights) {
+    function drawFixtures(g, W, H, lights) {   // 3.252.0: right-click ▸ Draw the fixture
+      for (const L of lights) {
         if (L.show !== "fixture" || L.hidden) continue;
         const lit = `rgb(${kelvinRGB(L.kelvin).map((v) => Math.round(v * 0.25 + 191)).join(",")})`;
         for (const q of fixtureShapes(L, W, H)) {
@@ -340,28 +377,103 @@
         }
       }
     }
-    /** 3.253.0: the HDRI with its gloss mask on this grid (the mask grid is kept per size) */
-    function envOn(gw, gh) {
-      const V = st.env; if (!V) return null;
-      let mask = null;
-      if (V.from === "sel" && V.mask) { const key = gw + "x" + gh; if (!V.mgrid || V.mgrid.key !== key || V.mgrid.src !== V.mask) V.mgrid = { key, src: V.mask, m: maskGrid(V.mask, gw, gh) }; mask = V.mgrid.m; }
-      return { env: V.env, irr: V.irr, rot: V.rot, exposure: V.exposure, strength: V.strength, gloss: V.from === "none" ? 0 : V.gloss, mask };
+    /** env.lights: the picture under (or, set to All layers, the whole stack with what is in front) lit by the layer's lights */
+    function run(L, rgba, below, front, W, H) {
+      const P = L.adj.params || {}, fast = !!(st && st.L === L && st.fast), { gw, gh } = gridOf(W, H, fast ? 256 : 512);
+      let C = CACHE.get(L); if (!C) CACHE.set(L, (C = {}));
+      const opts = Object.assign({ depth: "quick", dim: 25, shine: 20, shape: 60, shadows: true }, P.opts || {});
+      const sSrc = below ? small(below, gw, gh) : shrink(rgba, W, H, gw, gh), sFr = front ? small(front, gw, gh) : null, V = envOf(P);
+      const pkey = JSON.stringify([P.lights, P.sun, opts, V ? [V.id, V.rot, V.exposure, V.strength, V.gloss, V.from] : 0, P.ai ? P.ai.b64.length + ":" + P.ai.w : 0, gw, gh]);
+      const dkey = hash(sSrc) + ":" + (sFr ? hash(sFr) : 0);
+      if (C.pkey !== pkey || C.dkey !== dkey) {
+        const Dbg = (opts.depth === "ai" && aiOf(P, gw, gh)) || RL.quickDepth(sSrc, gw, gh);
+        let Dg = Dbg, extra = {};
+        if (sFr) {
+          const n = gw * gh, fa = new Float32Array(n), Df = RL.quickDepth(sFr, gw, gh); for (let j = 0; j < n; j++) fa[j] = sFr[j * 4 + 3] / 255;
+          const F = frontScene(Dbg, fa, Df, gw, gh, opts.shape); Dg = F.D; extra = { Dbase: F.Dbase, front: F.front }; C.fa = fa; C.card = F.front.card; C.Dbase = F.Dbase;
+        } else { C.fa = null; C.Dbase = null; }
+        const N = RL.normals(Dg, gw, gh, opts.shape);
+        C.map = lightMap2(Dg, N, gw, gh, P.lights || [], P.sun || null, Object.assign({}, opts, { env: envOn(V, gw, gh) }, extra)); C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
+      }
+      const inH = hash(rgba);
+      if (C.out && C.inH === inH && C.okey === pkey + dkey) return new Uint8ClampedArray(C.out);
+      const px = RL.relightPixels(rgba, W, H, C.map, gw, gh), lights = (P.lights || []).filter((q) => !q.hidden);
+      if (lights.some((q) => (q.show || "glow") !== "invisible")) {
+        const c = doc.createElement("canvas"); c.width = W; c.height = H; const g = ctx(c), id = g.createImageData(W, H); id.data.set(px); g.putImageData(id, 0, 0);
+        const behind = [], inFront = [];   // a light behind a front layer: its glow / fixture hidden by that layer's pixels
+        const M = Math.max(gw, gh), zs = (clamp(+opts.shape, 0, 100) / 100) * 0.35 * M;
+        for (const q of lights) (front && C.Dbase && emitters(q, gw, gh, C.Dbase, zs, M)[0].z < C.card ? behind : inFront).push(q);
+        drawGlow(g, W, H, inFront); drawFixtures(g, W, H, inFront);
+        if (behind.length) { const t = doc.createElement("canvas"); t.width = W; t.height = H; const tg = t.getContext("2d"); drawGlow(tg, W, H, behind); drawFixtures(tg, W, H, behind); tg.globalCompositeOperation = "destination-out"; tg.drawImage(front, 0, 0); g.drawImage(t, 0, 0); }
+        px.set(g.getImageData(0, 0, W, H).data);
+      }
+      C.out = px; C.inH = inH; C.okey = pkey + dkey;
+      return new Uint8ClampedArray(px);
     }
+    E.lightsRun = run;
+    /* ---- the Move tool moves a light layer's lights; the session ---- */
+    E.adjMoves = (A) => isLL(A);
+    E.adjShift = (L, dx, dy) => {
+      if (!isLL(L)) return; const P = L.adj.params || {}, mv = (q) => { q.x += dx / S.w; q.y += dy / S.h; if (q.x2 != null) { q.x2 += dx / S.w; q.y2 += dy / S.h; } };
+      (P.lights || []).forEach(mv); if (st && st.L === L) st.lights.forEach(mv);
+    };
+    const layersLL = () => S.layers.filter(isLL);
+    function params() { return { lights: clone(st.lights), sun: clone(st.sun), opts: Object.assign({}, st.opts), env: st.envP, scope: st.scope, ai: st.ai }; }
+    function load(L, keepSel) {
+      const P = (L && L.adj.params) || {}, V = P.env ? unpackEnv(P.env) : null;
+      const sel = keepSel && st ? st.sel : -1;
+      st = { L, lights: clone(P.lights || []), sun: clone(P.sun || null), opts: Object.assign({ depth: "quick", dim: 25, shine: 20, shape: 60, shadows: true }, store.get("opts", {}), P.opts || {}), env: V, envP: P.env || null, scope: P.scope || "all", ai: P.ai || null, sel: 0, fast: false, lastP: L ? L.adj.params : null };
+      st.sel = sel >= 0 && sel < st.lights.length ? sel : st.lights.length ? 0 : -1;
+      return st;
+    }
+    /** the old (3.251 - 3.253) baked 💡 Lighting layer becomes a live one; the baked copy is hidden */
+    function convert(A) {
+      const k = A.lighting || {}, L = E.makeLayer("💡 Lighting", S.w, S.h, "adjust");
+      L.adj = { kind: "lights", params: { lights: k.lights || [], sun: k.sun || null, opts: k.opts || {}, env: k.env || null, scope: "below" } };
+      E.structOp("💡 a live light layer", () => { A.visible = false; S.layers = D.insert(S.layers, L, A.id, false); S.active = S.layers.indexOf(L); });
+      say("💡 the lights are on a live 💡 Lighting layer now - the old baked copy is hidden below it");
+      return L;
+    }
+    function begin() {
+      if (st && st.L && !S.layers.includes(st.L)) st = null;
+      if (st) { if (st.L && st.L.adj.params !== st.lastP) load(st.L, true); return st; }
+      if (!S.w) return null;
+      const A = E.layer(); let L = isLL(A) ? A : null;
+      if (!L && A && A.type === "pixel" && A.lighting) L = convert(A);
+      if (!L) { const all = layersLL(); L = all.length ? all[all.length - 1] : null; }
+      return load(L);
+    }
+    /** a change: written into the layer (made on the first change), one undo step when final */
+    function sync(label, final) {
+      if (!st) return;
+      if (!st.L) {
+        const L = E.makeLayer("💡 Lighting", S.w, S.h, "adjust"); L.adj = { kind: "lights", params: params() };
+        E.addLayer(L, "💡 new light layer"); st.L = L; st.lastP = L.adj.params; if (E.renderLayersPanel) E.renderLayersPanel(); return;
+      }
+      const P = params(); E.liveSet(st.L, (x) => { x.adj.params = P; }); st.lastP = P;
+      if (final) { E.commitLive(label || "💡 lights"); st.lastP = st.L.adj.params; }
+      E.drawOverlay();
+    }
+    function newLayer() {   // ＋ another light layer (empty until a light goes in)
+      st = load(null); say("💡 click the picture to put a light on a NEW light layer"); E.renderOptions(); E.drawOverlay();
+    }
+    function done() { if (!st) return; E.commitLive(); const n = st.lights.length; st.sel = -1; drag = null; E.drawOverlay(); if (n) say(`💡 ${n} light${n === 1 ? "" : "s"} on the live 💡 Lighting layer - pick it with a light tool to change them, the Move tool moves them`); }
     function setEnv(src, name) {
-      if (!st) begin(); if (!st) return null;
-      if (!src) { st.env = null; st.dirty = true; E.renderOptions(); later(); return null; }
+      if (!begin()) return null;
+      if (!src) { st.env = null; st.envP = null; sync("🌐 no HDRI", true); E.renderOptions(); return null; }
       const keep = st.env ? { rot: st.env.rot, exposure: st.env.exposure, strength: st.env.strength, gloss: st.env.gloss, from: st.env.from, mask: st.env.mask } : null;
       if (typeof src === "string") { name = name || ENVS[src] || src; src = envPreset(src); }
-      st.env = makeEnv(src, name || "HDRI", keep); st.dirty = true; E.renderOptions(); later();
+      st.env = makeEnv(src, name || "HDRI", keep); st.envP = packEnv(st.env); sync("🌐 " + st.env.name, true); E.renderOptions();
       return st.env;
     }
+    const envChanged = (final) => { st.envP = packEnv(st.env); sync("🌐 HDRI", final); };
     function glossFrom(v) {
       if (!st || !st.env) return false;
       if (v === "sel") {
         if (!(S.sel && S.selCount)) { say("🌐 select the shiny parts first (any selection tool), then choose Gloss on ▸ the selection"); st.env.from = "all"; E.renderOptions(); return false; }
         st.env.mask = maskFromSel(S.sel, S.w, S.h, 256);
       }
-      st.env.from = v; st.dirty = true; E.renderOptions(); later(); return true;
+      st.env.from = v; envChanged(true); E.renderOptions(); return true;
     }
     async function loadEnvFile(file) {
       try {
@@ -374,53 +486,25 @@
         setEnv(src, "📂 " + file.name); say(`🌐 ${file.name} lights the picture - Turn° spins it, Gloss sets what reflects it`);
       } catch (e) { say("🌐 " + e.message); E.renderOptions(); }
     }
-    function render(max, full) {
-      const { gw, gh } = grid(max), Dg = depthOn(gw, gh), N = RL.normals(Dg, gw, gh, st.opts.shape), map = lightMap2(Dg, N, gw, gh, st.lights, st.sun, Object.assign({}, st.opts, { env: envOn(gw, gh) }));
-      const W = full ? S.w : gw, H = full ? S.h : gh, src = full ? ctx(st.flat).getImageData(0, 0, S.w, S.h).data : small(st.flat, gw, gh);
-      const px = RL.relightPixels(src, W, H, map, gw, gh), c = doc.createElement("canvas"); c.width = W; c.height = H;
-      const g = ctx(c), id = g.createImageData(W, H); id.data.set(px); g.putImageData(id, 0, 0); drawGlow(g, W, H); drawFixtures(g, W, H);   /* the housing over its glow */
-      return c;
-    }
-    const compute = () => { if (!st) return; st.preview = render(512, false); E.drawOverlay(); };
-    const later = () => { clearTimeout(tm); tm = setTimeout(compute, 40); };
-    /** a session: the lights of the picked 💡 Lighting layer, or a new set over the whole picture */
-    function begin() {
-      if (st || !S.w) return st;
-      const A = E.layer(), own = A && A.lighting ? A : null;
-      let flat;
-      if (own) { const v = own.visible; own.visible = false; flat = E.flatten(); own.visible = v; } else flat = E.flatten();
-      const keep = own ? JSON.parse(JSON.stringify(own.lighting)) : null;
-      st = { flat, own, lights: keep ? keep.lights : [], sun: keep ? keep.sun : null, env: keep && keep.env ? unpackEnv(keep.env) : null, opts: Object.assign({ depth: "quick", dim: 25, shine: 20, shape: 60, shadows: true }, store.get("opts", {}), keep ? keep.opts : {}), sel: keep && keep.lights.length ? 0 : -1, quick: {}, ai: null, preview: null, dirty: false };
-      if (st.opts.depth === "ai") { st.opts.depth = "quick"; setDepth("ai"); }
-      compute(); return st;
-    }
-    function discard() { st = null; drag = null; E.drawOverlay(); }
-    function apply() {
-      if (!st) return null;
-      if (!st.lights.length && !st.sun && !st.env) { discard(); return null; }
-      const c = render(1024, true), keep = { lights: st.lights, sun: st.sun, opts: st.opts, env: packEnv(st.env) };
-      store.set("opts", st.opts);
-      let L = st.own && S.layers.includes(st.own) ? st.own : null;
-      if (L) { const copy = E.beginPx(L); ctx(L.canvas).clearRect(0, 0, S.w, S.h); ctx(L.canvas).drawImage(c, 0, 0); L.lighting = JSON.parse(JSON.stringify(keep)); L.ver = (L.ver || 0) + 1; const u = E.endPx(L, copy, null, "💡 lighting"); if (u) E.push(u); }
-      else {
-        L = E.makeLayer("💡 Lighting", S.w, S.h); ctx(L.canvas).drawImage(c, 0, 0); L.lighting = JSON.parse(JSON.stringify(keep));
-        E.structOp("💡 lighting", () => { S.layers = D.insert(S.layers, L, null, false); S.active = S.layers.indexOf(L); });
-      }
-      const n = st.lights.length; discard();
-      if (E.refresh) E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel();
-      say(`💡 ${n} light${n === 1 ? "" : "s"}${keep.sun ? " + the sun" : ""}${keep.env ? " + 🌐 " + keep.env.name : ""} on a "💡 Lighting" layer - pick it with a light tool to change them`);
-      return L;
+    function setScope(v) { if (!begin()) return; st.scope = v === "below" ? "below" : "all"; sync("💡 light " + (st.scope === "all" ? "all layers" : "layers below"), true); E.renderOptions(); if (E.renderLayersPanel) E.renderLayersPanel(); }
+    /** what the light stands on: the picture under the light layer (layers above it hidden for All layers) */
+    function sceneUnder() {
+      const L = st && st.L; if (!L) return E.flatten();
+      const i = S.layers.indexOf(L), hid = S.layers.filter((x, k) => k >= i && x.visible !== false);
+      hid.forEach((x) => { x.visible = false; }); try { return E.flatten(); } finally { hid.forEach((x) => { x.visible = true; }); }
     }
     async function setDepth(mode) {
-      if (!st) return false;
-      if (mode !== "ai") { st.opts.depth = "quick"; compute(); E.renderOptions(); return true; }
+      if (!begin()) return false;
+      if (mode !== "ai") { st.opts.depth = "quick"; sync("💡 quick shape", true); E.renderOptions(); return true; }
       if (!st.ai) {
         say("💡 finding the shape of the picture…");
-        try { st.ai = E.depth ? await E.depth.ai(st.flat, "💡 Lights - the shape of the picture, so the light falls on it as it would") : null; } catch (e) { say("💡 " + e.message + " - ⚡ Quick instead"); }
+        let r = null; try { r = E.depth ? await E.depth.ai(sceneUnder(), "💡 Lights - the shape of the picture, so the light falls on it as it would") : null; } catch (e) { say("💡 " + e.message + " - ⚡ Quick instead"); }
         if (!st) return false;
-        if (!st.ai) { st.opts.depth = "quick"; compute(); E.renderOptions(); return false; }
+        if (!r) { st.opts.depth = "quick"; E.renderOptions(); return false; }
+        const { gw, gh } = gridOf(r.w, r.h, 256), D2 = RL.resample(r.D, r.w, r.h, gw, gh), b = new Uint8Array(gw * gh); for (let i = 0; i < b.length; i++) b[i] = Math.round(clamp(D2[i], 0, 1) * 255);
+        st.ai = { w: gw, h: gh, b64: packMaskB64(b) };
       }
-      st.opts.depth = "ai"; compute(); E.renderOptions(); return true;
+      st.opts.depth = "ai"; sync("💡 AI shape", true); E.renderOptions(); return true;
     }
     /* the canvas: hits */
     const tol = () => 12 / (S.zoom || 1);
@@ -429,10 +513,10 @@
     const endXY = (L) => [(L.x2 == null ? L.x + (L.len || 0.18) : L.x2) * S.w, (L.y2 == null ? L.y : L.y2) * S.h];
     function hitAt(x, y) {
       if (!st) return null; const t = tol();
-      if (st.sun && Math.hypot(...sunXY(st.sun).map((v, i) => v - [x, y][i])) <= t * 1.4) return { k: "sun" };
+      if (st.sun && st.sun.on !== false && Math.hypot(...sunXY(st.sun).map((v, i) => v - [x, y][i])) <= t * 1.4) return { k: "sun" };
       for (let i = st.lights.length - 1; i >= 0; i--) {
         const L = st.lights[i];
-        if (i === st.sel && L.type !== "line") { const G = gizmo(L.x * S.w, L.y * S.h, 40 / (S.zoom || 1)); for (const a of ["x", "y", "z"]) if (Math.hypot(G[a][0] - x, G[a][1] - y) <= t * 0.8) return { k: "g" + a, i }; }   // 3.252.0   /* the picked light's gizmo first */
+        if (i === st.sel && L.type !== "line") { const G = gizmo(L.x * S.w, L.y * S.h, 40 / (S.zoom || 1)); for (const a of ["x", "y", "z"]) if (Math.hypot(G[a][0] - x, G[a][1] - y) <= t * 0.8) return { k: "g" + a, i }; }   // the picked light's gizmo first
         if ((L.type === "spot" || L.type === "wall") && Math.hypot(aimXY(L)[0] - x, aimXY(L)[1] - y) <= t * 0.8) return { k: "aim", i };
         if (L.type === "line" && Math.hypot(endXY(L)[0] - x, endXY(L)[1] - y) <= t) return { k: "end", i };
         if (Math.hypot(L.x * S.w - x, L.y * S.h - y) <= t) return { k: "light", i };
@@ -443,13 +527,13 @@
     const tool = (id) => ({
       id, name: "💡 " + preset(id).label, cursor: "crosshair",
       down(e, fx, fy) {
-        begin(); if (!st) return false;
+        if (!begin()) return false;
         const h = hitAt(fx, fy);
-        if (h) { if (h.i != null) st.sel = h.i; const L0 = st.lights[h.i] || {}; drag = Object.assign({ x0: fx, y0: fy, lx: L0.x, ly: L0.y, h0: +L0.height || 0 }, h); E.renderOptions(); compute(); return true; }
+        if (h) { if (h.i != null) st.sel = h.i; const L0 = st.lights[h.i] || {}; drag = Object.assign({ x0: fx, y0: fy, lx: L0.x, ly: L0.y, h0: +L0.height || 0 }, h); st.fast = true; E.renderOptions(); E.drawOverlay(); return true; }
         const P = preset(S.tool);
         if (P.type === "sun") { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); sunFrom(fx, fy); drag = { k: "sun" }; }
         else { const L = Object.assign({}, P, { x: fx / S.w, y: fy / S.h, show: "glow" }); delete L.label; L.kind = S.tool.replace(/^light_/, ""); if (L.type === "line") { L.x2 = clamp(L.x + L.len, 0, 1); L.y2 = L.y; } st.lights.push(L); st.sel = st.lights.length - 1; drag = { k: L.type === "line" ? "end" : "light", i: st.sel }; }
-        st.dirty = true; E.renderOptions(); later(); return true;
+        st.fast = true; sync("💡 a light", false); E.renderOptions(); return true;
       },
       move(e, fx, fy) {
         if (!st || !drag) return; const L = st.lights[drag.i];
@@ -459,18 +543,21 @@
         else if (drag.k === "gz" && L) { const d = ((fy - drag.y0) - (fx - drag.x0)) / Math.SQRT2 / (S.zoom || 1); L.height = Math.round(clamp(drag.h0 + d * 0.25, 0, 100)); }   // toward the viewer (down-left) = higher / nearer
         else if (drag.k === "aim" && L) { const a = [fx - L.x * S.w, fy - L.y * S.h]; if (Math.hypot(...a) > 2) L.aim = a.map((v) => Math.round(v / Math.hypot(...a) * 1000) / 1000); }
         else if (drag.k === "end" && L) { L.x2 = clamp(fx / S.w, 0, 1); L.y2 = clamp(fy / S.h, 0, 1); }
-        st.dirty = true; later();
+        sync(null, false);
       },
-      up() { drag = null; if (st) { E.renderOptions(); later(); } },
-      key(e) { if (e.key === "Escape" && st) { discard(); say("💡 lights discarded"); return true; } if (e.key === "Enter" && st) { apply(); return true; } if ((e.key === "Delete" || e.key === "Backspace") && st && st.sel >= 0) { st.lights.splice(st.sel, 1); st.sel = st.lights.length - 1; st.dirty = true; E.renderOptions(); later(); return true; } return false; },
+      up() { const was = drag; drag = null; if (st) { st.fast = false; sync(was && was.k === "sun" ? "☀ the sun" : "💡 move a light", true); E.renderOptions(); } },
+      key(e) {
+        if ((e.key === "Escape" || e.key === "Enter") && st) { done(); E.renderOptions(); return true; }
+        if ((e.key === "Delete" || e.key === "Backspace") && st && st.sel >= 0) { st.lights.splice(st.sel, 1); st.sel = st.lights.length - 1; sync("💡 delete a light", true); E.renderOptions(); return true; }
+        return false;
+      },
       options: () => optionsHtml(),
       bindOptions: (o) => bind(o),
     });
     for (const [id] of TOOLS) E.tools[id] = tool(id);
     /* the top bar */
     function optionsHtml() {
-      if (!st) begin();
-      if (!st) return `<span style="color:var(--pc-dim)">💡 open a picture first</span>`;
+      if (!begin()) return `<span style="color:var(--pc-dim)">💡 open a picture first</span>`;
       const L = st.lights[st.sel], n = (id, label, v, min, max, step, tip) => `<label title="${tip || label}">${label} <input type="number" data-lt="${id}" min="${min}" max="${max}" step="${step || 1}" value="${v}" style="width:${max >= 1000 ? 60 : 46}px"></label>`;
       let h = "";   /* the tool's name is on the left of the bar already */
       if (preset(S.tool).type === "sun" || (!L && st.sun)) {
@@ -483,14 +570,15 @@
           + `<button class="ghost" data-lt="sunOff" title="No sun">${st.sun && st.sun.on !== false ? "☀ off" : "☀ on"}</button>`;
       } else if (L) {
         h += (L.kind && "light_" + L.kind === S.tool ? "" : `<span>${(PRESETS[L.kind] || {}).label || L.type}</span>`) + n("kelvin", "K", L.kelvin, 1500, 12000, 100, "Colour temperature: 2700 warm bulb, 4000 neutral, 5600 daylight, 6500+ cool")
-          + n("lumens", "lm", L.lumens, 0, 200000, 50, "Lumens - how bright (relative: twice as bright = 4 x the lumens)") + n("height", "Z (height)", L.height, 0, 100, 1, "How far in front of the picture it is - or drag its blue arrow (down-left = nearer you)")
+          + n("lumens", "lm", L.lumens, 0, 200000, 50, "Lumens - how bright (relative: twice as bright = 4 x the lumens)") + n("height", "Z (height)", L.height, 0, 100, 1, "How far in front of the picture it is - or drag its blue arrow (down-left = nearer you). Lower than a layer in front = behind it")
           + n("reach", "Reach", L.reach, 5, 200, 1, "How far its light goes")
           + n("px", "X%", Math.round(L.x * 1000) / 10, 0, 100, 0.5, "Across the picture (or drag its red arrow)") + n("py", "Y%", Math.round(L.y * 1000) / 10, 0, 100, 0.5, "Down the picture (or drag its green arrow)")
           + n("soft", "Soft", L.soft == null ? 20 : L.soft, 0, 100, 5, "How big the light is: bigger = softer shadows")
           + (L.type === "spot" || L.type === "wall" ? n("cone", "Cone°", L.cone, 5, 179, 1, "How wide its beam is - aim it with its round handle") + n("tilt", "Tilt", L.tilt || 0, 0, 3, 0.05, "How much it points into the scene") : "")
           + `<button class="ghost" data-lt="del" title="Delete this light (Del)">🗑</button>`;
       } else h += `<span style="color:var(--pc-dim)">click the picture to put a ${preset(S.tool).label.toLowerCase()} there</span>`;
-      h += `<span class="sep"></span><label title="The picture's shape the light follows">Shape <select data-lt="depth"><option value="quick"${st.opts.depth !== "ai" ? " selected" : ""}>⚡ Quick</option><option value="ai"${st.opts.depth === "ai" ? " selected" : ""}>✨ AI depth</option></select></label>`
+      h += `<span class="sep"></span><label title="What the light layer lights: every layer (the ones above it stand in front - lit with their own shape, casting shadows, hiding lights behind them) or only the layers below it">Light <select data-lt="scope"><option value="all"${st.scope !== "below" ? " selected" : ""}>all layers</option><option value="below"${st.scope === "below" ? " selected" : ""}>layers below</option></select></label>`
+        + `<label title="The picture's shape the light follows">Shape <select data-lt="depth"><option value="quick"${st.opts.depth !== "ai" ? " selected" : ""}>⚡ Quick</option><option value="ai"${st.opts.depth === "ai" ? " selected" : ""}>✨ AI depth</option></select></label>`
         + n("dim", "Dim", st.opts.dim, 0, 100, 5, "Darken the picture's own light (a night scene)") + n("shine", "Shine", st.opts.shine, 0, 100, 5, "Highlights on what faces a light")
         + `<label><input type="checkbox" data-lt="shadows"${st.opts.shadows ? " checked" : ""}> Shadows</label>`
         + `<span class="sep"></span><label title="An HDRI: light from all round, as a 3D program lights with one - and its reflection on what is glossy">🌐 <select data-lt="env"><option value="">no HDRI</option>${Object.entries(ENVS).map(([k, v]) => `<option value="${k}"${st.env && st.env.name === v ? " selected" : ""}>${v}</option>`).join("")}${st.env && !Object.values(ENVS).includes(st.env.name) ? `<option value="cur" selected>${String(st.env.name).replace(/[<>&"]/g, "")}</option>` : ""}<option value="file">📂 a file (.hdr, .jpg, .png)…</option></select></label>`
@@ -499,30 +587,32 @@
           + n("envStr", "Amount", st.env.strength, 0, 400, 5, "How much of the HDRI's light the picture gets")
           + n("gloss", "Gloss", st.env.gloss, 0, 100, 5, "How strongly shiny surfaces reflect the HDRI")
           + `<label title="What is shiny: nothing, everything, or only what is selected now (paint, glass, metal, wet road…)">on <select data-lt="glossFrom"><option value="none"${st.env.from === "none" ? " selected" : ""}>nothing</option><option value="all"${st.env.from === "all" ? " selected" : ""}>everything</option><option value="sel"${st.env.from === "sel" ? " selected" : ""}>the selection</option></select></label>` : "")
-        + `<span class="sep"></span><button data-lt="apply" title="Put the light on a 💡 Lighting layer (Enter) - leaving the tool does it too">✓ Apply</button><button class="ghost" data-lt="discard" title="Throw the lights away (Esc)">✕</button>`;
+        + `<span class="sep"></span><button class="ghost" data-lt="newLayer" title="Put the next lights on a NEW light layer">＋ layer</button><button data-lt="done" title="Done (Enter / Esc) - the lights stay live on their 💡 Lighting layer">✓ Done</button>`;
       return h;
     }
     function bind(o) {
       if (!st) return;
       o.querySelectorAll("[data-lt]").forEach((el) => {
         const k = el.dataset.lt;
-        if (k === "apply") { el.onclick = () => apply(); return; }
-        if (k === "discard") { el.onclick = () => { discard(); E.renderOptions(); }; return; }
-        if (k === "del") { el.onclick = () => { st.lights.splice(st.sel, 1); st.sel = st.lights.length - 1; st.dirty = true; E.renderOptions(); later(); }; return; }
-        if (k === "sunOff") { el.onclick = () => { if (st.sun && st.sun.on !== false) st.sun.on = false; else st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); st.dirty = true; E.renderOptions(); later(); }; return; }
+        if (k === "done") { el.onclick = () => { done(); E.renderOptions(); }; return; }
+        if (k === "newLayer") { el.onclick = () => newLayer(); return; }
+        if (k === "del") { el.onclick = () => { st.lights.splice(st.sel, 1); st.sel = st.lights.length - 1; sync("💡 delete a light", true); E.renderOptions(); }; return; }
+        if (k === "sunOff") { el.onclick = () => { if (st.sun && st.sun.on !== false) st.sun.on = false; else st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); sync("☀ the sun", true); E.renderOptions(); }; return; }
         if (k === "depth") { el.onchange = () => setDepth(el.value); return; }
+        if (k === "scope") { el.onchange = () => setScope(el.value); return; }
         if (k === "env") { el.onchange = () => { const v = el.value; if (v === "cur") return; if (v === "file") { const f = doc.createElement("input"); f.type = "file"; f.accept = ".hdr,image/*"; f.style.display = "none"; doc.body.appendChild(f); f.onchange = () => { if (f.files && f.files[0]) loadEnvFile(f.files[0]); else E.renderOptions(); f.remove(); }; f.click(); return; } setEnv(v || null); }; return; }
         if (k === "glossFrom") { el.onchange = () => glossFrom(el.value); return; }
         el.onkeydown = (ev) => ev.stopPropagation();
-        el.onchange = el.oninput = () => {
+        const set = (final) => {
           const v = el.type === "checkbox" ? el.checked : +el.value; if (el.type !== "checkbox" && !Number.isFinite(v)) return;
-          if (["dim", "shine", "shadows"].includes(k)) st.opts[k] = v;
-          else if (st.env && ["envRot", "envExp", "envStr", "gloss"].includes(k)) st.env[{ envRot: "rot", envExp: "exposure", envStr: "strength", gloss: "gloss" }[k]] = v;
+          if (["dim", "shine", "shadows"].includes(k)) { st.opts[k] = v; store.set("opts", Object.assign({}, st.opts, { depth: "quick" })); }
+          else if (st.env && ["envRot", "envExp", "envStr", "gloss"].includes(k)) { st.env[{ envRot: "rot", envExp: "exposure", envStr: "strength", gloss: "gloss" }[k]] = v; envChanged(final); return; }
           else if (preset(S.tool).type === "sun" || (!st.lights[st.sel] && st.sun)) { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); st.sun[k] = v; }
           else if (st.lights[st.sel] && (k === "px" || k === "py")) st.lights[st.sel][k === "px" ? "x" : "y"] = clamp(v / 100, 0, 1);
           else if (st.lights[st.sel]) st.lights[st.sel][k] = v;
-          st.dirty = true; later();
+          sync("💡 " + k, final);
         };
+        el.oninput = () => set(false); el.onchange = () => set(true);
       });
     }
     /* right-click a light: how it shows (Tim: "give the option, right click on light source") */
@@ -531,17 +621,18 @@
       e.preventDefault(); e.stopPropagation();
       const L = st.lights[h.i], m = doc.createElement("div"); m.className = "kxmenu pcltmenu"; m.style.cssText = `position:fixed;left:${e.clientX}px;top:${e.clientY}px;z-index:9999`;
       const item = (t, fn, on) => { const d = doc.createElement("div"); d.className = "mi" + (on ? " on" : ""); d.textContent = (on ? "✓ " : "") + t; d.onclick = () => { m.remove(); fn(); }; m.appendChild(d); };
-      const show = (v) => () => { L.show = v; st.dirty = true; later(); };
+      const show = (v) => () => { L.show = v; sync("💡 " + v, true); };
       item("Glow (a soft bloom where it is)", show("glow"), (L.show || "glow") === "glow"); item("Draw the fixture", show("fixture"), L.show === "fixture"); item("Invisible (only its light)", show("invisible"), L.show === "invisible");
-      item("🗑 Delete", () => { st.lights.splice(h.i, 1); st.sel = st.lights.length - 1; st.dirty = true; E.renderOptions(); later(); });
+      item("🗑 Delete", () => { st.lights.splice(h.i, 1); st.sel = st.lights.length - 1; sync("💡 delete a light", true); E.renderOptions(); });
       doc.body.appendChild(m); const off = (ev) => { if (!m.contains(ev.target)) { m.remove(); doc.removeEventListener("pointerdown", off, true); } }; doc.addEventListener("pointerdown", off, true);
     }, true);
     function stage() { return E.stage || doc.getElementById("ieStage"); }
-    /* the overlay: the preview + the markers */
+    /* the overlay: the markers (the picture itself is the live layer) */
     E.overlayHooks.push((g, px) => {
       if (!st || !isLT(S.tool)) return;
+      if (st.L && (!S.layers.includes(st.L))) { st = null; return; }
+      if (st.L && st.L.adj.params !== st.lastP && !drag) load(st.L, true);   // undo / redo changed it
       g.save();
-      if (st.preview) { g.imageSmoothingQuality = "high"; g.drawImage(st.preview, 0, 0, S.w, S.h); }
       const r = 8 * px;
       st.lights.forEach((L, i) => {
         const x = L.x * S.w, y = L.y * S.h, c = `rgb(${kelvinRGB(L.kelvin).join(",")})`;
@@ -563,10 +654,22 @@
       }
       g.restore();
     });
-    /* leaving the tool applies; Image ▸ ✨ Relight opens it */
+    /* Properties for a light layer (pcui.js asks) */
+    function propsHtml(A) {
+      const P = A.adj.params || {}, n = (P.lights || []).length;
+      return `<div class="pcltprops"><div style="margin-bottom:6px">💡 ${n} light${n === 1 ? "" : "s"}${P.sun && P.sun.on !== false ? " · ☀ sun" : ""}${P.env ? " · 🌐 " + String(P.env.name || "HDRI").replace(/[<>&"]/g, "") : ""}</div>`
+        + `<label title="All layers: the layers above this one stand in front - lit with their own shape, casting shadows, hiding lights behind them">Light <select data-ltp="scope"><option value="all"${P.scope !== "below" ? " selected" : ""}>all layers (those above stand in front)</option><option value="below"${P.scope === "below" ? " selected" : ""}>only the layers below</option></select></label>`
+        + `<div style="margin-top:6px"><button data-ltp="edit" title="The 💡 light tools (F9): move, aim, add lights">✏ Edit the lights (F9)</button></div><div style="color:var(--pc-dim);margin-top:4px">The Move tool moves all its lights; the layer's mask and opacity limit where it lights.</div></div>`;
+    }
+    function propsBind(box, A) {
+      const sc = box.querySelector('[data-ltp="scope"]'), ed = box.querySelector('[data-ltp="edit"]');
+      if (sc) sc.onchange = () => { E.setLayer(A, "💡 light " + sc.value, (x) => { x.adj.params = Object.assign({}, x.adj.params, { scope: sc.value === "below" ? "below" : "all" }); }); if (st && st.L === A) st.scope = sc.value; };
+      if (ed) ed.onclick = () => { st = null; const i = S.layers.indexOf(A); if (i >= 0) S.active = i; E.setTool("light_bulb"); };
+    }
+    /* leaving the tool ends the session (everything is on the layer already); Image ▸ ✨ Relight opens it */
     const setBase = E.setTool;
-    E.setTool = function (t) { const was = S.tool; if (isLT(was) && !isLT(t) && st) { if (st.dirty) apply(); else discard(); } const r = setBase.apply(this, arguments); if (isLT(t) && S.w) { begin(); E.renderOptions(); } return r; };
-    E.lights = { begin, apply, discard, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, hitAt, sunXY, aimXY, endXY, recompute: compute };
+    E.setTool = function (t) { const was = S.tool; if (isLT(was) && !isLT(t) && st) { E.commitLive(); st = null; } const r = setBase.apply(this, arguments); if (isLT(t) && S.w) { begin(); E.renderOptions(); } return r; };
+    E.lights = { begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
   }
   const PCLights = Object.assign({ install }, pure);
   if (isNode) module.exports = PCLights;

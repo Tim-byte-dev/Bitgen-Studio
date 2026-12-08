@@ -548,10 +548,12 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
     return out;
   }
   /** an adjustment layer re-colours `target` in place: through its mask, at its opacity */
-  function applyAdjust(env, L, target, W, H) {
-    if (!L.adj || !env.adjust) return;
+  function applyAdjust(env, L, target, W, H, below, front) {
+    if (!L.adj) return;
+    const lights = L.adj.kind === "lights";   // 3.254.0: a live 💡 light layer (pclights.js through env.lights)
+    if (lights ? !env.lights : !env.adjust) return;
     const g = target.getContext("2d"), d = g.getImageData(0, 0, W, H);
-    const out = env.adjust(L.adj.kind, d.data, W, H, L.adj.params || {});
+    const out = lights ? env.lights(L, d.data, below || null, front || null, W, H) : env.adjust(L.adj.kind, d.data, W, H, L.adj.params || {});
     if (!out) return;
     const m = maskAlpha(L, env, W, H), op = L.opacity == null ? 1 : L.opacity;
     if (!m && op >= 1) { for (let i = 0; i < out.length; i += 4) { d.data[i] = out[i]; d.data[i + 1] = out[i + 1]; d.data[i + 2] = out[i + 2]; } g.putImageData(d, 0, 0); return; }
@@ -600,8 +602,18 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
     g.globalCompositeOperation = env.compositeOf(blend === "pass-through" ? "normal" : blend);
     g.drawImage(fin, 0, 0); g.restore();
   }
+  /** 3.254.0: a 💡 light layer set to light ALL layers: the layers above it stand in FRONT of the scene - they are drawn, then the
+   *  whole lot is lit together, the light knowing which pixels are in front (lit with their own shape, casting shadows, hiding
+   *  lights behind them) */
+  const allLight = (env, L) => L.type === "adjust" && L.adj && L.adj.kind === "lights" && env.lights && isShown(env, L) && (L.adj.params || {}).scope !== "below";
   function renderList(env, nodes, acc, W, H) {
     for (let i = 0; i < nodes.length;) {
+      if (allLight(env, nodes[i].L)) {
+        const rest = nodes.slice(i + 1), below = copyOf(env, acc, W, H), front = env.newCanvas(W, H);
+        if (rest.length) { renderList(env, rest, front, W, H); renderList(env, rest, acc, W, H); }
+        applyAdjust(env, nodes[i].L, acc, W, H, below, rest.length ? front : null);
+        return;
+      }
       const base = nodes[i], clips = [];
       let j = i + 1;
       while (j < nodes.length && nodes[j].L.clip) { clips.push(nodes[j]); j++; }

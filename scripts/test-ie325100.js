@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* bitGen Studio 3.251.0 (+3.252.0 L2, +3.253.0 L3 HDRI) - 💡 the lights tool's maths (ext/imageeditdock/pclights.js): Kelvin colours, lumens, the sun by height /
+/* bitGen Studio 3.251.0 (+3.252.0 L2, +3.253.0 L3 HDRI, +3.254.0 layers in front) - 💡 the lights tool's maths (ext/imageeditdock/pclights.js): Kelvin colours, lumens, the sun by height /
  * horizon / time of day, typed emitters (point, spot cone + aim, wall, tube), lightMap2 on made-up depth fields, the glows; wiring. */
 "use strict";
 const fs = require("fs"), path = require("path");
@@ -91,10 +91,30 @@ check("the selection kept as a small mask (at most 20 a side here) and laid on t
 const pk = P.packEnv(Object.assign({}, sv, { rot: 45, gloss: 70, from: "sel", mask: mk })), back = P.unpackEnv(JSON.parse(JSON.stringify(pk)));
 check("a 💡 Lighting layer keeps its HDRI: name, Turn°, Gloss, the mask and the light all come back", back.rot === 45 && back.gloss === 70 && back.from === "sel" && back.mask.w === 20 && back.mask.data[0] === 255 && back.mask.data[19] === 0
   && Math.abs(P.sampleEq(back.irr, [0, 0, 1], 0)[0] - P.sampleEq(sv.irr, [0, 0, 1], 0)[0]) < 0.01, { rot: back.rot, from: back.from });
+// 3.254.0: layers in front of the light layer (frontScene + lightMap2's front card)
+const fW = 64, fH = 64, bgD = new Float32Array(fW * fH).fill(0.3), fa = new Float32Array(fW * fH), fD = new Float32Array(fW * fH);
+for (let y = 16; y < 48; y++) for (let x = 24; x < 40; x++) fa[y * fW + x] = 1;   // a "house" 16 x 32 in the middle
+const F = P.frontScene(bgD, fa, fD, fW, fH, 60), zsF = 0.6 * 0.35 * 64;
+check("frontScene: the scene kept low (0..0.7), the house a card standing in front (0.3 x the size), its edge marked, not its middle",
+  Math.abs(F.Dbase[0] - 0.21) < 1e-6 && Math.abs(F.D[32 * fW + 32] * zsF - F.front.card) < 1e-3 && F.front.card === 0.3 * 64 && F.front.edge[32 * fW + 24] > 0.2 && F.front.edge[32 * fW + 31] === 0 && F.front.edge[0] === 0,
+  { base: F.Dbase[0], card: F.front.card, e: [F.front.edge[32 * fW + 24], F.front.edge[32 * fW + 31]] });
+const NF = R.normals(F.D, fW, fH, 60), oF = Object.assign({}, o, { shadows: true, shape: 60, Dbase: F.Dbase, front: F.front });
+const lumF = (m, x, y) => { const i = (y * fW + x) * 3; return m.f[i] + m.f[i + 1] + m.f[i + 2]; }, shF = (m, x, y) => { const i = (y * fW + x) * 3; return m.s[i] + m.s[i + 1] + m.s[i + 2]; };
+const inFront = P.lightMap2(F.D, NF, fW, fH, [{ type: "point", x: 0.2, y: 0.5, kelvin: 5000, lumens: 4000, height: 60, reach: 150 }], null, oF);
+check("a light in front, left of the house: the house's face lit, the wall just right of it in its shadow", lumF(inFront, 30, 32) > lumF(inFront, 46, 32) * 1.3, [lumF(inFront, 30, 32), lumF(inFront, 46, 32)]);
+const behindL = P.lightMap2(F.D, NF, fW, fH, [{ type: "point", x: 0.5, y: 0.5, kelvin: 5000, lumens: 4000, height: 20, reach: 150 }], null, oF);
+check("a light BEHIND the house (under the card): the wall round it lit, the house's face not, a rim on its edge only", lumF(behindL, 18, 32) > lumF(behindL, 32, 32) * 1.3 && shF(behindL, 24, 32) > 0.05 && shF(behindL, 31, 32) === 0,
+  [lumF(behindL, 18, 32), lumF(behindL, 32, 32), shF(behindL, 24, 32), shF(behindL, 31, 32)]);
+const sunB = P.lightMap2(F.D, NF, fW, fH, [], { on: true, height: 20, horizon: 180, lumens: 4000, sky: 0 }, oF);
+check("the sun from behind the subject: the house's edge rimmed, its middle not", shF(sunB, 24, 32) > 0.05 && shF(sunB, 31, 32) === 0, [shF(sunB, 24, 32), shF(sunB, 31, 32)]);
 const UI = read("ext", "imageeditdock", "pcui.js"), EX = JSON.parse(read("ext", "imageeditdock", "ext.json")).scripts, IE = read("ext", "imageeditdock", "imageedit.js"), RL = read("ext", "imageeditdock", "pcrelight.js");
 const U = require("../ext/imageeditdock/pcui.js"), g = U.GROUPS.find((x) => x && x.k === "f9");
 check("wiring: 💡 F9 in the tool column with every type (an icon each), pclights.js after pcxf3d.js, installed after PCDepth, Image ▸ ✨ Relight opens the tool",
   !!g && g.tools.map((t) => t[0]).join() === P.TOOLS.map((t) => t[0]).join() && g.tools.every(([t]) => U.ICON[t]) && EX.indexOf("pclights.js") === EX.indexOf("pcxf3d.js") + 1
   && IE.indexOf("PCLights.install(E)") > IE.indexOf("PCDepth.install(E)") && /E\.setTool\("light_bulb"\) : open\(\)/.test(RL) && /F9/.test(UI));
+const DOCJ = read("ext", "imageeditdock", "pcdoc.js"), SEL = read("ext", "imageeditdock", "pcselhl.js");
+check("wiring (3.254.0): pcdoc lights a 'lights' layer through env.lights - All layers renders the layers above as the front; imageedit hands env.lights, the Move tool moves a light layer (adjMoves / adjShift); Properties + pcselhl know it",
+  /allLight\(env, nodes\[i\]\.L\)/.test(DOCJ) && /env\.lights\(L, d\.data, below \|\| null, front \|\| null, W, H\)/.test(DOCJ) && /lights: \(L, data, below, front, w, h\) => \(E\.lightsRun/.test(IE) && /E\.adjMoves\(A\)/.test(IE) && /E\.adjShift\(L, dx, dy\)/.test(IE)
+  && /E\.lights\.propsHtml\(A\)/.test(UI) && /E\.adjMoves\(E\.layer\(\)\)/.test(SEL));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

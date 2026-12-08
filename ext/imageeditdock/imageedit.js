@@ -1127,6 +1127,7 @@
     const docEnv = (extra) => Object.assign({
       newCanvas, srcFor: liveSrc, maskSrc: liveMask, compositeOf: (b) => (B ? B.compositeOf(b) : "source-over"),
       adjust: (kind, data, w, h, params) => (FX ? FX.run(kind, data, w, h, params) : null),
+      lights: (L, data, below, front, w, h) => (E.lightsRun ? E.lightsRun(L, data, below, front, w, h) : null),   // 3.254.0: a live 💡 light layer (pclights.js)
     }, extra || {});
     function renderLayers() {
       const g = ctx(cv); if (!g || !S.w) return;
@@ -1695,7 +1696,8 @@
       else if (L.type === "shape" && L.shape) { L.shape.x += dx; L.shape.y += dy; D.rasterize(L); }
       else if (L.type === "smart" && E.smartShift) E.smartShift(L, dx, dy);   // 2.422.0: a smart object moves its transform
       else if (L.type === "sketch" && L.sketch && win.PCSketch) { win.PCSketch.translate(L.sketch, dx, dy); D.rasterize(L); }
-      else if (L.type === "doc" && L.doc) { L.doc.x += dx; L.doc.y += dy; D.rasterize(L); }   // 2.811.0: a document frame (pcdoctext.js)   // 2.462.0: a sketch moves its points
+      else if (L.type === "doc" && L.doc) { L.doc.x += dx; L.doc.y += dy; D.rasterize(L); }
+      else if (L.type === "adjust" && E.adjShift) E.adjShift(L, dx, dy);   // 3.254.0: a 💡 light layer moves its lights (pclights.js)   // 2.811.0: a document frame (pcdoctext.js)   // 2.462.0: a sketch moves its points
       else if (L.type === "pixel") {
         const copy = beginPx(L), g = ctx(L.canvas), t = newCanvas(S.w, S.h); ctx(t).drawImage(L.canvas, 0, 0);
         g.clearRect(0, 0, S.w, S.h); g.drawImage(t, dx, dy);
@@ -1850,7 +1852,7 @@
           // 3.25.0: an object on a path (a text on it, a pattern along it) pressed and dragged slides ALONG the path (pconpath.js)
           const oh = E.onPathPress ? E.onPathPress(e, fx, fy, A) : null;
           if (oh) { S.drag = { ext: oh }; stage.setPointerCapture(e.pointerId); return; }
-          if (A.type === "adjust" || (A.type === "fill" && !A.mask)) return say(`a ${A.type} layer covers the whole picture - nothing to move`);
+          if ((A.type === "adjust" && !(E.adjMoves && E.adjMoves(A))) || (A.type === "fill" && !A.mask)) return say(`a ${A.type} layer covers the whole picture - nothing to move`);
           if (A.type !== "pixel") {                      // text / shape / group / fill (its mask): live settings, one step
             S.drag = { moveSet: true, x0: fx, y0: fy, before: snapStruct(), list: [], last: [0, 0] };
             stage.setPointerCapture(e.pointerId); return;

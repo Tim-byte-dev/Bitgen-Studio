@@ -12992,6 +12992,15 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   its light the picture gets. **Gloss** is how strongly shiny surfaces reflect it, and **on** says what is shiny: nothing,
   everything, or **the selection** (select the car paint, the glass or the wet road first). It works with or without lamps and the
   sun, and **Enter** keeps it on the 💡 Lighting layer, mask and all. Coming next: the ✨ AI finish.
+- (3.254.0) **💡 A live light layer**: the first light you place makes a **💡 Lighting** layer, and the lights stay **live** on it
+  - paint on or move the layers under it and the light follows; pick it later with any light tool to change its lights, or use the
+  **Move** tool to move all its lights at once (one undo step). **Light: all layers** (the default) lights everything: the layers
+  **above** the light layer stand **in front** of the scene - a cut-out house is lit with its own shape, casts a shadow on what
+  is behind it, and a light set lower (**Z**) than it and behind it is hidden by it - it lights the wall round the house and
+  rims the house's edge; the sun from behind the subject rims it too. **Light: layers below** leaves the layers above alone.
+  Properties shows the layer's lights and the same switch; its mask and opacity limit where it lights. **Enter** / **✓ Done**
+  ends editing (nothing to bake), **＋ layer** starts another light layer. An old baked 💡 Lighting layer becomes a live one
+  when you pick it with a light tool (the baked copy is hidden).
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

@@ -99,6 +99,7 @@
       const M = E.multi, add = e.shiftKey || e.ctrlKey || e.metaKey;
       if (!add && M && M.count() > 1 && M.hit(x, y)) return;                             // 2.474.0: one of several picked: the core moves them all
       if (!add && S.objSel !== false && insideActive(x, y)) return;                       // the picked one: drag it
+      if (!add && E.adjMoves && E.adjMoves(E.layer())) return;                           // 3.254.0: a 💡 light layer covers the picture - a drag moves its lights
       const inside = x >= 0 && y >= 0 && x < S.w && y < S.h, i0 = inside ? E.layerAt(Math.floor(x), Math.floor(y)) : -1;
       const L = i0 >= 0 ? objectAt(x, y) : null;
       if (L && add && M) { e.stopImmediatePropagation(); e.preventDefault(); M.toggle(L); lastActive = S.active; S.objSel = true; E.drawOverlay(); return; }   // 2.474.0: Shift / Ctrl adds or takes away

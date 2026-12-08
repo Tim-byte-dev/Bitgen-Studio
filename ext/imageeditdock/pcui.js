@@ -832,8 +832,9 @@
       { const ae = doc.activeElement, typing = ae && box.contains(ae) && (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && /^(text|number|search|)$/.test(ae.type || "")));
         if (propsFor === A && typing) return; }
       propsFor = A;
-      let h = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><b>${esc(A.type === "adjust" ? (FX.byId(A.adj.kind) || {}).name || "Adjustment" : A.type === "pixel" ? "Pixel layer" : A.type === "smart" ? "Smart object" : A.type[0].toUpperCase() + A.type.slice(1) + " layer")}</b><span style="color:var(--pc-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(A.name)}</span></div>`;
-      if (A.type === "adjust") {
+      let h = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><b>${esc(A.type === "adjust" ? (A.adj.kind === "lights" ? "💡 Light layer" : (FX.byId(A.adj.kind) || {}).name || "Adjustment") : A.type === "pixel" ? "Pixel layer" : A.type === "smart" ? "Smart object" : A.type[0].toUpperCase() + A.type.slice(1) + " layer")}</b><span style="color:var(--pc-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(A.name)}</span></div>`;
+      if (A.type === "adjust" && A.adj.kind === "lights") h += E.lights ? `<div id="ppLights">${E.lights.propsHtml(A)}</div>` : "";   // 3.254.0: a live 💡 light layer (pclights.js)
+      else if (A.type === "adjust") {
         const f = FX.byId(A.adj.kind);
         if (/^(levels|curves)$/.test(A.adj.kind)) h += `<canvas id="ppHist" width="256" height="60" style="width:100%;height:60px;background:var(--pc-input);border:1px solid var(--pc-line)"></canvas>`;
         h += `<div id="ppParams">${f.params.map((q) => E.paramHtml(q, A.adj.params[q.id])).join("")}</div>`;
@@ -877,7 +878,8 @@
       box.innerHTML = h;
       // wiring
       const q = (id) => $(id);
-      if (A.type === "adjust") {
+      if (A.type === "adjust" && A.adj.kind === "lights") { if (E.lights && q("ppLights")) E.lights.propsBind(q("ppLights"), A); }
+      else if (A.type === "adjust") {
         const f = FX.byId(A.adj.kind), work = D.clone(A.adj.params);
         E.bindParams(q("ppParams"), f, work, (done) => { E.liveSet(A, (x) => { x.adj.params = D.clone(work); }); if (done) E.commitLive(f.name + " settings"); });
         if (q("ppHist")) histogram(q("ppHist"));

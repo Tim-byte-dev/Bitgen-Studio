@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* bitGen Studio 3.251.0 in a REAL browser: 💡 the lights tool (pclights.js) - the F9 group, the sun by its marker, a downlight placed and
  * aimed, the top bar, right-click Glow / Fixture / Invisible, Apply = a "💡 Lighting" layer that keeps its lights, Image ▸ ✨ Relight opens it.
+ * 3.254.0: lights LIVE on a light layer (all layers / layers below, a house in front lit + hiding a light behind it, the Move tool).
  * 3.253.0: + the 🌐 HDRI (a built-in, a .hdr file, Gloss on the selection, kept on Apply). Screenshots /tmp/ie3251.png, /tmp/ie3253.png */
 "use strict";
 const path = require("path");
@@ -26,6 +27,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => window.imageEditorInstance.E.setFull(true)); await p.waitForTimeout(800);
     await ev(() => { const E = window.imageEditorInstance.E; E.openDoc(640, 400, "ie3251.png", (g) => { g.fillStyle = "#8a8a8a"; g.fillRect(0, 0, 640, 400); g.fillStyle = "#b0b0b0"; g.beginPath(); g.arc(320, 230, 110, 0, Math.PI * 2); g.fill(); }); if (E.fitView) E.fitView(); });
     await p.waitForTimeout(400);
+    const n0 = await ev(() => window.imageEditorInstance.E.S.layers.length);
     const scr = (q) => ev((q) => { const s = window.imageEditorInstance.state, r = document.getElementById("ieStage").getBoundingClientRect(); return [r.left + s.panX + q[0] * s.zoom, r.top + s.panY + q[1] * s.zoom]; }, q);
     const col = await ev(() => { const btn = document.querySelector('#kxTools .ietool[data-group="f9"]'); return btn ? { tools: btn.dataset.tools.split(","), title: btn.title } : null; });
     check("the tool column: 💡 F9 with Sun, Streetlight, Lamp post, Stadium, Hanging, Downlight, Wall, Tube, Bulb", !!col && col.tools.length === 9 && col.tools[0] === "light_sun" && /F9/.test(col.title), col);
@@ -60,16 +62,15 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("the 3D gizmo: its blue Z arrow dragged toward you = higher (nearer), X / Y kept; its red X arrow = across only", g1.h > g0.h + 5 && Math.abs(g1.x - g0.x) < 1e-9 && Math.abs(g1.y - g0.y) < 1e-9 && g2.x > g1.x + 0.03 && Math.abs(g2.y - g1.y) < 1e-9 && g2.h === g1.h, { g0, g1, g2 });
     await p.mouse.click(...(await scr([g2.x * 640, g2.y * 400])), { button: "right" }); await p.waitForTimeout(200);
     await ev(() => [...document.querySelectorAll(".pcltmenu .mi")].find((x) => /fixture/.test(x.textContent)).click()); await p.waitForTimeout(700);
-    const fx = await ev(() => { const s = window.imageEditorInstance.E.lights.state(), pv = s.preview, g = pv.getContext("2d"), L = s.lights[s.sel]; const d = g.getImageData(Math.round(L.x * pv.width) - 20, Math.round(L.y * pv.height) - 20, 40, 40).data; let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 120 && Math.abs(d[i] - d[i + 1]) < 20 && d[i + 2] >= d[i]) dark++; return { show: L.show, dark }; });
-    check("right-click ▸ Draw the fixture: the downlight's housing is drawn (dark pixels round it in the preview)", fx.show === "fixture" && fx.dark > 15, fx);
+    const fx = await ev(() => { const E = window.imageEditorInstance.E, s = E.lights.state(), pv = E.flatten(), g = pv.getContext("2d"), L = s.lights[s.sel]; const d = g.getImageData(Math.round(L.x * pv.width) - 20, Math.round(L.y * pv.height) - 20, 40, 40).data; let dark = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 120 && Math.abs(d[i] - d[i + 1]) < 20 && d[i + 2] >= d[i]) dark++; return { show: L.show, dark }; });
+    check("right-click ▸ Draw the fixture: the downlight's housing is drawn (dark pixels round it in the picture - the live light layer)", fx.show === "fixture" && fx.dark > 15, fx);
     await p.screenshot({ path: "/tmp/ie3251.png" });
-    // Apply (Enter) = a 💡 Lighting layer that keeps its lights; picking it with a light tool brings them back
-    const before = await ev(() => window.imageEditorInstance.E.S.layers.length);
+    // 3.254.0: the first light made a LIVE 💡 light layer; Enter = Done; picking it with a light tool brings them back
     await ev(() => document.getElementById("ieStage").focus()); await p.keyboard.press("Enter"); await p.waitForTimeout(800);
-    const a1 = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(); return { n: E.S.layers.length, name: L.name, lights: L.lighting && L.lighting.lights.length, sun: !!(L.lighting && L.lighting.sun), st: !!E.lights.state() }; });
-    check("Enter = Apply: a \"💡 Lighting\" layer on top that keeps its light and the sun", a1.n === before + 1 && a1.name === "💡 Lighting" && a1.lights === 1 && a1.sun && !a1.st, a1);
+    const a1 = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(); const P = L.adj && L.adj.params; return { n: E.S.layers.length, name: L.name, type: L.type, kind: L.adj && L.adj.kind, lights: P && P.lights.length, sun: !!(P && P.sun), st: E.lights.state() && E.lights.state().sel }; });
+    check("the lights live on ONE \"💡 Lighting\" light layer (made by the first light, kept up to date), Enter = Done", a1.n === n0 + 1 && a1.name === "💡 Lighting" && a1.type === "adjust" && a1.kind === "lights" && a1.lights === 1 && a1.sun && a1.st === -1, a1);
     await ev(() => { const E = window.imageEditorInstance.E; E.setTool("move"); E.setTool("light_bulb"); }); await p.waitForTimeout(500);
-    const back = await ev(() => { const s = window.imageEditorInstance.E.lights.state(); return s ? { n: s.lights.length, own: !!s.own, sun: !!s.sun } : null; });
+    const back = await ev(() => { const s = window.imageEditorInstance.E.lights.state(); return s ? { n: s.lights.length, own: !!s.L, sun: !!s.sun } : null; });
     check("…the 💡 Lighting layer picked + a light tool: its lights and sun come back to change", !!back && back.n === 1 && back.own && back.sun, back);
     await ev(() => window.imageEditorInstance.E.lights.discard());
     await ev(() => { const E = window.imageEditorInstance.E; E.setTool("move"); E.ui.run("image.relight"); }); await p.waitForTimeout(300);
@@ -86,15 +87,52 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const picked = await ev(() => window.__picked);
     await ev((bytes) => window.imageEditorInstance.E.lights.loadEnvFile(new File([new Uint8Array(bytes)], "warmleft.hdr")), [...Buffer.concat([head, Buffer.from(px)])]); await p.waitForTimeout(900);
     await ev(() => { const s = document.querySelector('#kxOpts [data-lt="glossFrom"]'); s.value = "sel"; s.dispatchEvent(new Event("change")); }); await p.waitForTimeout(600);
-    const e2 = await ev(() => { const s = window.imageEditorInstance.E.lights.state(); return { name: s.env && s.env.name, from: s.env && s.env.from, mask: s.env && s.env.mask && [s.env.mask.w, s.env.mask.h, s.env.mask.data[0], s.env.mask.data[s.env.mask.w - 1]], cur: (document.querySelector('#kxOpts [data-lt="env"]') || {}).value, prev: !!s.preview }; });
+    const e2 = await ev(() => { const s = window.imageEditorInstance.E.lights.state(); return { name: s.env && s.env.name, from: s.env && s.env.from, mask: s.env && s.env.mask && [s.env.mask.w, s.env.mask.h, s.env.mask.data[0], s.env.mask.data[s.env.mask.w - 1]], cur: (document.querySelector('#kxOpts [data-lt="env"]') || {}).value, prev: !!s.L }; });
     check("…📂 a file… opens the picker (.hdr + pictures); a .hdr file loaded, Gloss on ▸ the selection = the left half kept as the mask", picked === ".hdr,image/*" && e2.name === "📂 warmleft.hdr" && e2.cur === "cur" && e2.from === "sel" && e2.mask[2] === 255 && e2.mask[3] === 0 && e2.prev, e2);
     await p.screenshot({ path: "/tmp/ie3253.png" });
     await ev(() => document.getElementById("ieStage").focus()); await p.keyboard.press("Enter"); await p.waitForTimeout(900);
-    const e3 = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(); return { name: L.name, env: L.lighting && L.lighting.env && L.lighting.env.name, from: L.lighting && L.lighting.env && L.lighting.env.from }; });
+    const e3 = await ev(() => { const E = window.imageEditorInstance.E, L = E.S.layers.filter((x) => x.adj && x.adj.kind === "lights").pop(), V = L && L.adj.params.env; return { name: L && L.name, env: V && V.name, from: V && V.from }; });
     await ev(() => { const E = window.imageEditorInstance.E; E.setTool("move"); E.setTool("light_bulb"); }); await p.waitForTimeout(500);
     const e4 = await ev(() => { const s = window.imageEditorInstance.E.lights.state(); return s && s.env ? { name: s.env.name, from: s.env.from, irr: !!s.env.irr, mask: !!s.env.mask } : null; });
-    check("Apply with only an HDRI = a 💡 Lighting layer that keeps it; picked again, the HDRI, its gloss mask and light come back", e3.name === "💡 Lighting" && e3.env === "📂 warmleft.hdr" && e3.from === "sel" && !!e4 && e4.name === e3.env && e4.from === "sel" && e4.irr && e4.mask, { e3, e4 });
+    check("the HDRI goes on the light layer (with its lights); picked again, picked again, the HDRI, its gloss mask and light come back", e3.name === "💡 Lighting" && e3.env === "📂 warmleft.hdr" && e3.from === "sel" && !!e4 && e4.name === e3.env && e4.from === "sel" && e4.irr && e4.mask, { e3, e4 });
     await ev(() => { const E = window.imageEditorInstance.E; E.lights.discard(); E.setTool("move"); });
+    // 3.254.0 (Tim: "relight all layers or just layers below the light, keep lights on a light layer so they can be edited and moved. if a
+    // layer in front say a house obstructs the view of the sun still light the house to match")
+    await ev(() => { const E = window.imageEditorInstance.E; E.openDoc(800, 500, "front.png", (g) => { g.fillStyle = "#707070"; g.fillRect(0, 0, 800, 500); });
+      const H = E.makeLayer("house", 800, 500), hg = H.canvas.getContext("2d"); hg.fillStyle = "#808080"; hg.fillRect(300, 150, 200, 250); E.addLayer(H, "house"); E.setActive(0); E.setTool("light_bulb"); });
+    await p.waitForTimeout(500);
+    const [bx, by] = await ev(() => { const s = window.imageEditorInstance.state, r = document.getElementById("ieStage").getBoundingClientRect(); return [r.left + s.panX + 400 * s.zoom, r.top + s.panY + 270 * s.zoom]; });
+    await p.mouse.click(bx, by); await p.waitForTimeout(600);
+    const lum = `(c, x, y) => { const d = c.getContext("2d").getImageData(x - 2, y - 2, 5, 5).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return Math.round(s / 75); }`;
+    const f1 = await ev((lum) => { const E = window.imageEditorInstance.E, lu = eval(lum), order = E.S.layers.map((x) => x.name), set = (h) => { const s = E.lights.state(); s.lights[0].height = h; s.lights[0].lumens = 3000; s.lights[0].reach = 120; const el = document.querySelector('#kxOpts [data-lt="height"]'); el.value = h; el.dispatchEvent(new Event("change")); };
+      set(60); let f = E.flatten(); const front = { glow: lu(f, 400, 270), wall: lu(f, 330, 380) };
+      set(25); f = E.flatten(); const behind = { glow: lu(f, 400, 270), wall: lu(f, 330, 380), rim: lu(f, 302, 270), around: lu(f, 250, 270) };
+      return { order, front, behind }; }, lum);
+    check("a bulb on the scene under a house layer: the light layer goes between them; in FRONT (Z 60) it lights the house and its glow shows",
+      f1.order.join() === "Background,💡 Lighting,house" && f1.front.glow > 200 && f1.front.wall > 150, f1);
+    check("…BEHIND the house (Z 25): the house hides it (no glow on it, its face not lit), a rim on the house's edge, the wall round the house lit",
+      f1.behind.glow < 120 && f1.behind.wall < 120 && f1.behind.rim > 180 && f1.behind.around > 150, f1.behind);
+    await ev(() => { const s = document.querySelector('#kxOpts [data-lt="scope"]'); s.value = "below"; s.dispatchEvent(new Event("change")); }); await p.waitForTimeout(400);
+    const f2 = await ev((lum) => { const E = window.imageEditorInstance.E, lu = eval(lum), f = E.flatten(), L = E.S.layers.find((x) => x.adj && x.adj.kind === "lights"); return { house: lu(f, 330, 380), scope: L.adj.params.scope }; }, lum);
+    check("Light ▸ layers below: the house above is left as it is", f2.scope === "below" && Math.abs(f2.house - 128) <= 2, f2);
+    await ev(() => { const s = document.querySelector('#kxOpts [data-lt="scope"]'); s.value = "all"; s.dispatchEvent(new Event("change")); });
+    // the sun behind the house (from behind the subject): the house's face is not sunlit, its edge is - it matches the scene
+    const f3 = await ev((lum) => { const E = window.imageEditorInstance.E, lu = eval(lum); E.lights.state().lights.splice(0, 1); E.setTool("light_sun"); const T = E.tools.light_sun; T.down({}, 400, 40); T.up();
+      const s = E.lights.state(); s.sun.horizon = 180; s.sun.height = 25; const el = document.querySelector('#kxOpts [data-lt="height"]'); el.value = 25; el.dispatchEvent(new Event("change"));
+      const f = E.flatten(); return { face: lu(f, 400, 300), edge: lu(f, 302, 300), ground: lu(f, 150, 450) }; }, lum);
+    check("the sun behind a house in front: its edge lit (a rim), its face darker than its edge - backlit to match", f3.edge > f3.face + 30, f3);
+    // the Move tool moves the light layer's lights; one undo step puts them back
+    await ev(() => { const E = window.imageEditorInstance.E; E.lights.done(); const s = E.S, L = s.layers.find((x) => x.adj && x.adj.kind === "lights"); E.setActive(s.layers.indexOf(L)); E.setTool("light_bulb"); const T = E.tools.light_bulb; T.down({}, 200, 250); T.up(); E.lights.done(); E.setTool("move"); E.S.autoSelect = false; });
+    const m0 = await ev(() => { const E = window.imageEditorInstance.E; return E.S.layers.find((x) => x.adj && x.adj.kind === "lights").adj.params.lights[0].x; });
+    const [mx, my] = await ev(() => { const s = window.imageEditorInstance.state, r = document.getElementById("ieStage").getBoundingClientRect(); return [r.left + s.panX + 600 * s.zoom, r.top + s.panY + 100 * s.zoom]; });
+    await p.mouse.move(mx, my); await p.mouse.down(); await p.mouse.move(mx + 80, my, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(400);
+    const m1 = await ev(() => { const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.adj && x.adj.kind === "lights"); return { x: L.adj.params.lights[0].x, kind: L.adj.kind, active: E.layer().name }; });
+    await ev(() => window.imageEditorInstance.E.undo()); await p.waitForTimeout(300);
+    const m2 = await ev(() => { const E = window.imageEditorInstance.E, l = E.S.layers.find((x) => x.adj && x.adj.kind === "lights").adj.params.lights; return l[0] ? l[0].x : null; });
+    check("the Move tool on the light layer moves its lights (a drag right = further right); Ctrl+Z puts them back", m1.kind === "lights" && m1.x > m0 + 0.05 && Math.abs(m2 - m0) < 1e-6, { m0, m1, m2 });
+    const pr = await ev(() => { const box = document.getElementById("ppLights"); return box ? { scope: !!box.querySelector('[data-ltp="scope"]'), edit: !!box.querySelector('[data-ltp="edit"]'), text: box.textContent.slice(0, 60) } : null; });
+    check("⚙ Properties for the light layer: how many lights, Light all / below, ✏ Edit the lights", !!pr && pr.scope && pr.edit && /light/.test(pr.text), pr);
+    await p.screenshot({ path: "/tmp/ie3254.png" });
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed - " + e.stack); }
   finally { await b.close(); }

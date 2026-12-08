@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.254.0": [
+      {
+        "id": "lights-live-layer",
+        "text": "Image editor: F9 ▸ Bulb, click the picture - a '💡 Lighting' layer appears in Layers. Paint on the layer below or move it: the light follows. Pick the light layer, Move tool, drag - all its lights move; Ctrl+Z puts them back",
+        "where": "🖼 Image editor ▸ F9 / Layers"
+      },
+      {
+        "id": "lights-front",
+        "text": "Image editor: a photo with a cut-out house (or person) on its own layer ABOVE the light layer. Light: all layers - the house is lit with its own shape and casts a shadow; drop a bulb's Z to ~20 behind the house - it lights the wall round the house and rims the house's edge; Light: layers below - the house is left as it is",
+        "where": "🖼 Image editor ▸ F9 ▸ Light"
+      }
+    ],
     "3.253.0": [
       {
         "id": "lights-hdri",
