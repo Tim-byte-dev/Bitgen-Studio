@@ -14253,6 +14253,9 @@ Design how your invoices and quotes look in the image editor and Accounts fills 
   theme and layout are not touched. A new version that came another way (git pull, a new zip, the installer) does the same.
   Something still odd after an update? Set the file to 0 and restart. Before 3.257.0: clear the cache once after updating (🧯
   Reset the dockers and the cache, then ↺ Load my last settings; or Ctrl+Shift+R in a browser).
+- (3.258.0) **The image editor starts each of its parts on its own**: one part that fails to start no longer stops the rest (it
+  used to leave the editor without its top strips, tool options and Layers). The status line says which part did not start, and the
+  **🖥 Console** has the error (`[error] image editor: <part> did not start: …`) - send that line to get it fixed.
 
 ## 🏦 Bank extras: split a line, transfers on both statements, the rules (2.892.0)
 

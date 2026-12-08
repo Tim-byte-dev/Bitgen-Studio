@@ -3093,6 +3093,26 @@
       snapHistorySource, saveToImages, toggleFull, setFull, setAiMode, runAI, applyResult, discardResults, controlFromImage, closePoly, alphaBox,
       blobOf, imgOf, api, heavy,   // 3.51.0: heavy - the activity pill first, then the work
     });
+    /* 3.258.0 (Tim's screenshot: the image editor came up without its top strips, tool options and Layers - "it looks like its breaking
+       in image editor"): each part starts on its own - one that throws is noted (the 🖥 Console, the browser console, E.startFails)
+       and the editor goes on, so a single part can never stop the rest (before, the first error ended the whole start-up). */
+    const startFails = []; E.startFails = startFails;
+    const guard = (name, fn) => {
+      try { fn(); } catch (e) {
+        const msg = String((e && e.message) || e), at = String((e && e.stack) || "").split("\n").slice(1, 3).map((x) => x.trim()).join(" | ");
+        startFails.push({ name, error: msg, at });
+        try { console.error("[image editor] " + name + " did not start: " + msg, e); } catch (er) { /* fine */ }
+        try { if (typeof win.logErr === "function") win.logErr("image editor", name + " did not start: " + msg, at); } catch (er) { /* fine */ }
+      }
+    };
+    // every part's install() wrapped once in guard (the lines below stay as they are): the current editor's guard is win.__ieGuard
+    win.__ieGuard = guard;
+    for (const k of Object.keys(win)) {
+      if (!/^(PC|IE)[A-Z0-9]/.test(k)) continue;
+      const m = win[k]; if (!m || typeof m.install !== "function" || m.install.h3Guarded) continue;
+      const inner = m.install, wrapped = function () { let r; const self = this, args = arguments; (win.__ieGuard || ((n, f) => f()))(k, () => { r = inner.apply(self, args); }); return r; };
+      wrapped.h3Guarded = true; try { m.install = wrapped; } catch (e) { /* a frozen part: unguarded */ }
+    }
     if (win.PCTools && win.PCTools.install) win.PCTools.install(E);
     if (win.PCUI && win.PCUI.install) win.PCUI.install(E);
     if (win.PCDocs && win.PCDocs.install) win.PCDocs.install(E);   // 2.430.0: documents - floating windows / tabs
@@ -3266,8 +3286,12 @@
     if (win.PCCardSheet && win.PCCardSheet.install) win.PCCardSheet.install(E);   // 2.884.0: 📇 File ▸ Business Card Sheet… - cards many-up with cut marks as a PDF (pccardsheet.js)
     if (win.PCUELive && win.PCUELive.placeFirst) win.PCUELive.placeFirst(E);
 
-    paintCtlTypes();
-    setTool("rect"); info(); renderLayersPanel();
+    guard("controls", () => paintCtlTypes());
+    guard("start", () => { setTool("rect"); info(); renderLayersPanel(); });
+    if (startFails.length) {   // 3.258.0: said where it is seen - the editor itself works without the part(s) named
+      const names = startFails.map((f) => f.name).join(", ");
+      try { say(`⚠ ${startFails.length === 1 ? "a part" : startFails.length + " parts"} of the image editor did not start (${names}) - the rest works. The 🖥 Console has the error to send.`); } catch (e) { /* fine */ }
+    }
     return { load, state: S, P, undo, redo, setTool, setAiMode, applyResult, discardResults, flatten, choosePreset, runAI, paintEngines,
              openImage, layerFromSelection, clearSelectionArea, fillAt, changeSel,
              openFilter, repeatFilter, controlFromImage, controlImage, renderControls, paintControlNets, E };
