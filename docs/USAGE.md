@@ -14247,6 +14247,12 @@ Design how your invoices and quotes look in the image editor and Accounts fills 
   window is up, bitGen asks **Load your last settings, theme and layout back?** - OK brings the storage and the layout files back
   (one reload), Cancel keeps the fresh layout. **Settings ▸ Dockers** shows when they were last kept, with **↺ Load my last
   settings**, **💾 Keep now** and, after a reset, **✓ Keep the fresh layout**.
+- (3.257.0) **🧹 The cache is cleared after an update**: an update writes **settings\last_update.json** = **0** (updated, the cache
+  not cleared yet). The next start clears it - the desktop app before its window opens (the cached files, compiled code, shader
+  cache), a browser on its first page load (it loads once more, fresh) - and writes **1** (updated and cleared). Your settings,
+  theme and layout are not touched. A new version that came another way (git pull, a new zip, the installer) does the same.
+  Something still odd after an update? Set the file to 0 and restart. Before 3.257.0: clear the cache once after updating (🧯
+  Reset the dockers and the cache, then ↺ Load my last settings; or Ctrl+Shift+R in a browser).
 
 ## 🏦 Bank extras: split a line, transfers on both statements, the rules (2.892.0)
 

@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.257.0": [
+      {
+        "id": "update-cache",
+        "text": "Update bitGen (Settings ▸ General ▸ ⟳ Update now), restart: settings\\last_update.json says 1 and the new version shows clean with your layout and theme kept; set the file to 0 and restart - the cache is cleared again (one quick reload in a browser)",
+        "where": "⟳ Update / settings\\last_update.json"
+      },
+      {
+        "id": "update-cache-note",
+        "text": "After /b_admin/ ▸ Update puts the community folder on the site: the 'Updating issues' discussion has a reply by bitGen Studio explaining that clearing the cache fixes update problems (and how)",
+        "where": "tigerart.com.au/discussions.php"
+      }
+    ],
     "3.256.0": [
       {
         "id": "boards-find",

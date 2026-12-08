@@ -10,4 +10,6 @@ forum_notes_sync). Plain text, like any post.
 - rev: raise it to change the title / text of a discussion already posted (its replies and pin stay).
 - category: help, showcase, ideas or general. title: up to 120 characters; the text up to 8000.
 - pinned: shown at the top of the list (admins can pin / unpin any discussion on its page).
+- reply_to (3.257.0): the title of a discussion to REPLY in (case does not matter) instead of starting one - posted as a
+  reply by bitGen Studio; no discussion of that title = one is started with it. A higher rev updates the reply's text.
 A server whose database comes from BGC_DSN (tests) posts none unless BGC_NOTES_DIR names a folder.

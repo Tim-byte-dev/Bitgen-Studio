@@ -256,6 +256,11 @@ app.whenReady().then(async () => {
     createSplash();                                         // 2.701.0: the splash while the studio starts
     try { await startServer(); }
     catch (e) { console.error("[electron] " + e.message); }
+    // 3.257.0 (Tim: "after bitgen updates clear the cache on restart"): settings/last_update.json 0 = updated, the cache not
+    // cleared yet -> the HTTP / code / shader cache, CacheStorage and service workers cleared now, before the window, then 1
+    // (lib/updateCache.js - your settings, theme and layout are not touched)
+    try { const UC = require(path.join(ROOT, "lib", "updateCache")); UC.atStart(ROOT); const r = await UC.clearSession(ROOT, session); if (r.cleared) console.log("[electron] after an update: the cache cleared (" + r.done.join(", ") + ")"); }
+    catch (e) { console.error("[electron] update cache: " + e.message); }
     createWindow();
   }
   app.on("activate", () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });

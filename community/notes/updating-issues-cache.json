@@ -1,0 +1,19 @@
+{
+ "key": "updating-issues-cache",
+ "rev": 1,
+ "category": "help",
+ "reply_to": "Updating issues",
+ "title": "Updating issues",
+ "lines": [
+  "If bitGen Studio misbehaves after an update - a docker that stays blank, old buttons, panels in the wrong place, a black or frozen window, errors that were not there before - the cause is almost always the cache: the app (or your browser) still holds files from the version before.",
+  "",
+  "== The fix (versions up to 3.256.0) ==",
+  "Clear the cache once after updating. Your settings, theme and layout are kept in settings\\kept (since 3.247.0), so nothing is lost.",
+  "- The desktop app: Settings ▸ Dockers ▸ 🧯 Reset the dockers and the cache. When it asks, press ↺ Load my last settings to get your layout back.",
+  "- In a browser (Chrome / Edge): press Ctrl+Shift+R on the bitGen page (Cmd+Shift+R on a Mac) to load it fresh. If that is not enough: Ctrl+Shift+Delete ▸ tick only 'Cached images and files' ▸ Clear data.",
+  "",
+  "== From 3.257.0 bitGen does it for you ==",
+  "After an update bitGen writes settings\\last_update.json = 0 (updated, cache not cleared yet). The next time it starts it clears the cache itself - the desktop app before its window opens, a browser on its first page load (it loads once more, fresh) - and writes 1 (updated and cleared). Your settings, theme and layout are not touched.",
+  "If something still looks wrong after an update, set that file's value to 0 and restart bitGen - it clears the cache again."
+ ]
+}

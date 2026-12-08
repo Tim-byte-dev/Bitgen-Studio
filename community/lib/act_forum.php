@@ -249,11 +249,13 @@ function forum_note_read(string $file): ?array
     if (!is_array($n)) return null;
     $key = is_string($n['key'] ?? null) ? $n['key'] : '';
     $body = is_array($n['lines'] ?? null) ? implode("\n", array_map('strval', $n['lines'])) : (string) ($n['body'] ?? '');
-    $title = trim((string) ($n['title'] ?? ''));
+    $reply = trim((string) ($n['reply_to'] ?? ''));                       // 3.257.0: a reply to the discussion of that title
+    $title = trim((string) ($n['title'] ?? '')); if ($title === '' && $reply !== '') $title = $reply;
     $cat = (string) ($n['category'] ?? 'general');
     if (!preg_match('/^[a-z0-9-]{3,30}$/', $key) || $title === '' || mb_strlen($title) > 120 || trim($body) === '' || mb_strlen($body) > 8000
         || !array_key_exists($cat, BGC_FORUM_CATS) || $cat === 'bugs') return null;
-    return ['key' => $key, 'rev' => max(1, (int) ($n['rev'] ?? 1)), 'category' => $cat, 'title' => $title, 'body' => $body, 'pinned' => !empty($n['pinned'])];
+    if (mb_strlen($reply) > 120) return null;
+    return ['key' => $key, 'rev' => max(1, (int) ($n['rev'] ?? 1)), 'category' => $cat, 'title' => $title, 'body' => $body, 'pinned' => !empty($n['pinned']), 'reply_to' => $reply];
 }
 
 /** bitGen Studio's own discussions, shipped with the server (community/notes/*.json, put on the site by /b_admin/'s
@@ -273,8 +275,26 @@ function forum_notes_sync(): array
         $n = forum_note_read($f);
         if ($n === null) { error_log('bgc notes: ' . basename($f) . ' is not a note (key, title, text, category)'); continue; }
         $mk = 'note:' . $n['key'];
-        $have = q_val('SELECT v FROM bgc_meta WHERE k = ?', [$mk]);           // "<topic id>:<rev>"
+        $have = q_val('SELECT v FROM bgc_meta WHERE k = ?', [$mk]);           // "<topic id>:<rev>" ("<topic id>:<rev>:<post id>" for a reply)
         $now = now_ms();
+        if ($have === null && $n['reply_to'] !== '') {   // 3.257.0: a REPLY by bitGen Studio in the discussion of that title (made if there is none)
+            db_tx(static function () use ($n, $mk, $now): void {
+                $t = q_row('SELECT id FROM bgc_topics WHERE deleted = 0 AND LOWER(title) = LOWER(?) ORDER BY id LIMIT 1', [$n['reply_to']]);
+                if ($t === null) {
+                    q('INSERT INTO bgc_topics (category, title, user_id, guest_name, created_at, last_at, replies, pending, deleted, pinned, official) VALUES (?, ?, NULL, NULL, ?, ?, 0, 0, 0, ?, 1)',
+                        [$n['category'], $n['reply_to'], $now, $now, $n['pinned'] ? 1 : 0]);
+                    $tid = (int) db()->lastInsertId();
+                } else {
+                    $tid = (int) $t['id'];
+                    q('UPDATE bgc_topics SET replies = replies + 1, last_at = ? WHERE id = ?', [$now, $tid]);
+                }
+                q('INSERT INTO bgc_posts (topic_id, user_id, guest_name, body, at, pending, deleted, official) VALUES (?, NULL, NULL, ?, ?, 0, 0, 1)', [$tid, $n['body'], $now]);
+                $pid = (int) db()->lastInsertId();
+                q('INSERT INTO bgc_meta (k, v) VALUES (?, ?)', [$mk, $tid . ':' . $n['rev'] . ':' . $pid]);
+            });
+            $out['added']++;
+            continue;
+        }
         if ($have === null) {
             db_tx(static function () use ($n, $mk, $now): void {
                 q('INSERT INTO bgc_topics (category, title, user_id, guest_name, created_at, last_at, replies, pending, deleted, pinned, official) VALUES (?, ?, NULL, NULL, ?, ?, 0, 0, 0, ?, 1)',
@@ -286,8 +306,16 @@ function forum_notes_sync(): array
             $out['added']++;
             continue;
         }
-        [$tid, $rev] = array_map('intval', explode(':', (string) $have) + [0, 0]);
+        [$tid, $rev, $pid] = array_map('intval', explode(':', (string) $have) + [0, 0, 0]);
         if ($n['rev'] <= $rev) continue;
+        if ($pid > 0) {   // 3.257.0: a reply - its text only
+            db_tx(static function () use ($n, $mk, $tid, $pid): void {
+                q('UPDATE bgc_posts SET body = ? WHERE id = ? AND deleted = 0', [$n['body'], $pid]);
+                q('UPDATE bgc_meta SET v = ? WHERE k = ?', [$tid . ':' . $n['rev'] . ':' . $pid, $mk]);
+            });
+            $out['updated']++;
+            continue;
+        }
         db_tx(static function () use ($n, $mk, $tid): void {
             if (q_row('SELECT id FROM bgc_topics WHERE id = ? AND deleted = 0', [$tid]) !== null) {
                 q('UPDATE bgc_topics SET title = ?, category = ? WHERE id = ?', [$n['title'], $n['category'], $tid]);
