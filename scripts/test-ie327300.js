@@ -9,7 +9,7 @@ const read = (...f) => fs.readFileSync(path.join(__dirname, "..", ...f), "utf8")
 let pass = 0, fail = 0;
 const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 500))); } };
 const K = P.SURF_KINDS;
-check("the kinds with SAM 3 words + a gloss: floor 70, (3.277.0: rug 0, its own kind), wall, ceiling, window 85 (dark glass), furniture 0", Object.keys(K).join() === "floor,rug,wall,ceiling,window,furniture" && K.floor.words === "floor" && K.floor.gloss === 70 && K.window.gloss === 85 && /rug/.test(K.rug.words) && K.rug.gloss === 0 && K.furniture.gloss === 0);
+check("the kinds with SAM 3 words + a gloss: floor 70, (3.277.0: rug 0, its own kind), wall, ceiling, window 85 (dark glass), furniture 0", Object.keys(K).join() === "floor,rug,wall,ceiling,window,furniture,object" && K.floor.words === "floor" && K.floor.gloss === 70 && K.window.gloss === 85 && /rug/.test(K.rug.words) && K.rug.gloss === 0 && K.furniture.gloss === 0);
 const pack = (w, h, f) => { const u = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) u[y * w + x] = f(x, y) ? 255 : 0; return { w, h, b64: Buffer.from(u).toString("base64") }; };
 const floor = { kind: "floor", gloss: 60, mask: pack(10, 10, (x, y) => y >= 5) }, rug = { kind: "furniture", gloss: 0, mask: pack(10, 10, (x, y) => y >= 7 && x >= 3 && x < 7) }, win = { kind: "window", gloss: 90, mask: pack(10, 10, (x, y) => y < 3) };
 const G = P.glossMap([floor, rug, win], 20, 20, ["floor", "furniture"]);

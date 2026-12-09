@@ -393,6 +393,57 @@
     }
     return n;
   }
+  /* ---------------- 3.278.0 (L6 of claude/PROPOSAL-LIGHTS-TOOL.md): ☀ THE SUN IN 3D ----------------
+   * The sun as a direction in the fitted room: elevation (0..90) + az (the light layer's "horizon": 0 = behind you, 90 = from the
+   * right, 180 = behind the subject) - or worked out from a place and a time (latitude, the day of the year, the hour, the way the
+   * camera faces). Its shadows on the ground come from the blockers (the furniture / objects standing on the floor), exact in
+   * direction; the walls facing it catch it. */
+  const wrap180 = (a) => { let x = ((a + 180) % 360 + 360) % 360 - 180; return x === -180 ? 180 : x; };
+  /** toward the sun in the world (x right, h up, z away from the camera) */
+  function sunDir(el, az) { const e = clamp(+el, -10, 90) * DEG, a = (+az || 0) * DEG; return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)]; }
+  /** the sun at latitude lat (°, south < 0) on day (1..366) at hours (local solar time) -> {el (°), bearing (° from north, clockwise)} */
+  function solar(lat, day, hours) {
+    const p = clamp(+lat || 0, -89.9, 89.9) * DEG, d = -23.44 * Math.cos(2 * Math.PI * ((+day || 172) + 10) / 365) * DEG, H = 15 * ((+hours || 12) - 12) * DEG;
+    const el = Math.asin(Math.sin(p) * Math.sin(d) + Math.cos(p) * Math.cos(d) * Math.cos(H));
+    const A = Math.atan2(-Math.sin(H), Math.tan(d) * Math.cos(p) - Math.sin(p) * Math.cos(H)) / DEG;
+    return { el: el / DEG, bearing: ((A % 360) + 360) % 360 };
+  }
+  /** a compass bearing of the sun -> the light layer's az, the camera facing `facing` (° from north) */
+  const azOf = (bearing, facing) => wrap180(180 - ((+bearing || 0) - (+facing || 0)));
+  /** el / az back from a world direction toward the sun */
+  const elAz = (S) => ({ el: Math.asin(clamp(S[1], -1, 1)) / DEG, az: Math.atan2(S[0], -S[2]) / DEG });
+  /** the sun's light on the floor / ground blocked: per ground cell (mask, else below the horizon) its part I x S.h x k taken off where a
+   *  blocker stands between it and the sun (seen along S, a small penumbra) - the shadows of what stands there, in the sun's direction */
+  function sunShade(F, gw, gh, cf, W, H, S, I, rgb, B, k, mask) {
+    if (!B || !cf || !(S[1] > 0.02) || !k || !I) return 0;
+    const K = camOf(cf, W, H), yh = horizonOf(K), len = (B.maxH + 0.05) / S[1]; let n = 0;
+    for (let j = 0; j < gh; j++) {
+      if ((j + 0.5) / gh <= yh + 0.005) continue;
+      for (let i = 0; i < gw; i++) {
+        const q = j * gw + i, m = mask ? (mask[q] > 1.001 ? mask[q] / 255 : mask[q]) : 1; if (!(m > 0.02)) continue;
+        const Q = onLevel(K, cf.hc, (i + 0.5) / gw, (j + 0.5) / gh, 0); if (!Q) continue;
+        const vis = seen(B, [Q[0] + S[0] * len, Q[1] + S[1] * len, Q[2] + S[2] * len], Q, 0.03); if (vis >= 1) continue;
+        const a = I * S[1] * k * m * (1 - vis);
+        F[q * 3] = Math.max(0.03, F[q * 3] - rgb[0] * a); F[q * 3 + 1] = Math.max(0.03, F[q * 3 + 1] - rgb[1] * a); F[q * 3 + 2] = Math.max(0.03, F[q * 3 + 2] - rgb[2] * a); n++;
+      }
+    }
+    return n;
+  }
+  /** the walls facing the sun catch it: per wall cell + I x (the wall's room-side normal . S) x k (x seen past the blockers) */
+  function sunWalls(F, gw, gh, cf, W, H, walls, S, I, rgb, k, mask, B) {
+    if (!cf || !walls || !walls.length || !k || !I || !(S[1] > -0.05)) return 0;
+    const K = camOf(cf, W, H); let n = 0;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      const q = j * gw + i, m = mask ? (mask[q] > 1.001 ? mask[q] / 255 : mask[q]) : 1; if (!(m > 0.02)) continue;
+      let best = null;
+      for (const w of walls) { const o = onWall(K, cf.hc, cf.hceil, w, (i + 0.5) / gw, (j + 0.5) / gh); if (o && o.u >= -0.02 && o.u <= 1.02 && o.v >= -0.02 && o.v <= 1.02) { const dd = Math.hypot(o.P[0], o.P[1] - cf.hc, o.P[2]); if (!best || dd < best.dd) best = { o, w, dd }; } }
+      if (!best) continue;
+      const ndl = -(best.w.n[0] * S[0] + best.w.n[1] * S[2]); if (ndl <= 0) continue;
+      let a = I * ndl * k * m; if (B) { const Q = best.o.P, l2 = 30; a *= seen(B, [Q[0] + S[0] * l2, Q[1] + S[1] * l2, Q[2] + S[2] * l2], Q, 0.03); }
+      if (a > 0) { F[q * 3] += rgb[0] * a; F[q * 3 + 1] += rgb[1] * a; F[q * 3 + 2] += rgb[2] * a; n++; }
+    }
+    return n;
+  }
   /** the grid lines of a quad (pts as a light plane's), n x n -> [[[x, y], [x, y]]] - the overlay draws them */
   function gridOf(pts, n, H) {
     const m = H || (root.PCMesh || (typeof module !== "undefined" && module.exports ? require("./pcmesh.js") : null));
@@ -401,7 +452,7 @@
     for (let i = 0; i <= N; i++) { out.push([m.applyH(Hm, i / N, 0), m.applyH(Hm, i / N, 1)]); out.push([m.applyH(Hm, 0, i / N), m.applyH(Hm, 1, i / N)]); }
     return out;
   }
-  const PCLightCam = { DEFAULTS, focalToFov, fovToFocal, camera, ray, project, toCam, toWorld, horizonOf, tiltAt, maskPts, fitLine, lowEdge, wallsFrom, wallsFromCeiling, fitWalls, solve, gridOf, camOf, onLevel, onWall, wallAt, coneLight, wallWash, blockers, seen, floorShade };
+  const PCLightCam = { DEFAULTS, focalToFov, fovToFocal, camera, ray, project, toCam, toWorld, horizonOf, tiltAt, maskPts, fitLine, lowEdge, wallsFrom, wallsFromCeiling, fitWalls, solve, gridOf, camOf, onLevel, onWall, wallAt, coneLight, wallWash, blockers, seen, floorShade, sunDir, solar, azOf, elAz, sunShade, sunWalls, wrap180 };
   if (typeof module !== "undefined" && module.exports) module.exports = PCLightCam;
   else root.PCLightCam = PCLightCam;
 })(typeof window !== "undefined" ? window : globalThis);

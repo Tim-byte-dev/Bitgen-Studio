@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.278.0": [
+      {
+        "id": "l6-buttons",
+        "text": "With any light tool on (F9), the top bar has 🧱 ✨ Surfaces (SAM 3) and 📐 ✨ Fit grids - no need to find the 💡 Lighting layer's Properties",
+        "where": "🖼 Image editor ▸ 💡 light tools ▸ top bar"
+      },
+      {
+        "id": "l6-hide",
+        "text": "Click another layer (the picture) with a light tool on: every cone, marker, grid, the horizon and the dome disappear; click on the picture once - the 💡 Lighting layer is picked again and they come back (that click adds no light)",
+        "where": "🖼 Image editor ▸ 💡 light tools"
+      },
+      {
+        "id": "l6-dome",
+        "text": "After 📐 ✨ Fit grids, the ☀ Sun tool shows a sky dome standing on the floor: drag the sun over it (height + direction), a dark stroke shows where shadows fall; furniture / 🌳 objects throw their shadows on the ground away from the sun (🛋 Shadow), walls facing it get brighter",
+        "where": "🖼 Image editor ▸ ☀ Sun"
+      },
+      {
+        "id": "l6-date",
+        "text": "☀ by date: Lat° (Brisbane -27.5), Day (355 = 21 Dec), Time, Facing° (the way the camera looks): the sun's height and direction as they really are - e.g. noon in summer facing north = high, straight ahead",
+        "where": "🖼 Image editor ▸ ☀ Sun ▸ top bar"
+      }
+    ],
     "3.277.0": [
       {
         "id": "qp-lock",

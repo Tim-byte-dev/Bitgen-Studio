@@ -13194,6 +13194,13 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   or wall light throws the furniture's shadow on the floor away from it (its own outline, softer for a bigger light) and on the wall
   behind it. **🛋 Shadow** on the top bar sets how dark (0 = off; off too with Shadows unticked); with the grids shown, faint pink
   lines show what stands in the light's way.
+- (3.278.0) **☀ The sun in 3D**: after ✨ Fit grids the ☀ Sun tool shows a **sky dome** standing on the floor in the picture's
+  perspective - drag the sun over it (its height and direction), a dark stroke shows where the shadows fall. **by date**: your
+  **Lat°**, the **Day** of the year, the **Time** and **Facing°** (the way the camera looks) put the sun where it really is. What
+  stands on the ground (🛋 Furniture, and the new **🌳 Objects** surface - cars, trees, people, benches, fences) throws its shadow
+  exactly away from the sun (**🛋 Shadow**), and the walls facing the sun catch it. **🧱 ✨ Surfaces** and **📐 ✨ Fit grids** are
+  on the light tools' top bar too. With **another layer active** the cones, markers, grids and the dome are hidden; a click on the
+  picture picks the 💡 Lighting layer again.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

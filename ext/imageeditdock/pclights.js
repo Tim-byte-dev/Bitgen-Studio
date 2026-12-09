@@ -67,7 +67,8 @@
   function sunState(s0) {
     const s = Object.assign({}, PRESETS.sun, s0 || {});
     let el = clamp(+s.height, 0, 90), az = clamp(+s.horizon, -180, 180);
-    if (s.byTime) { const t = clamp(+s.time, 0, 24); el = Math.max(0, Math.sin(Math.PI * (t - 6) / 12)) * 70; az = clamp((t - 12) * 15, -100, 100); }
+    if (s.byDate && CAM()) { const so = CAM().solar(s.lat == null ? -27.5 : +s.lat, s.day == null ? 172 : +s.day, clamp(+s.time, 0, 24)); el = clamp(so.el, 0, 90); az = CAM().azOf(so.bearing, s.facing == null ? 0 : +s.facing); s.byTime = true; }   // 3.278.0 (L6): a place + a date (the colour follows the height as by time)
+    else if (s.byTime) { const t = clamp(+s.time, 0, 24); el = Math.max(0, Math.sin(Math.PI * (t - 6) / 12)) * 70; az = clamp((t - 12) * 15, -100, 100); }
     const e = el * Math.PI / 180, a = az * Math.PI / 180, day = smooth(0, 8, el);
     const dir = [Math.sin(a) * Math.cos(e), -Math.sin(e), Math.cos(a) * Math.cos(e) * 0.6 + 0.15]; const l = Math.hypot(...dir) || 1;
     const k = s.byTime ? 1900 + 3700 * smooth(0, 40, el) : clamp(+s.kelvin || 5600, 1000, 40000), c = kelvinRGB(k);
@@ -417,6 +418,7 @@
     ceiling: { label: "⬛ Ceiling", words: "ceiling", gloss: 5 },
     window: { label: "🪟 Window", words: "window, glass door", gloss: 85 },
     furniture: { label: "🛋 Furniture", words: "sofa, chair, table, cabinet", gloss: 0 },
+    object: { label: "🌳 Objects", words: "car, tree, person, bench, fence", gloss: 0 },   // 3.278.0 (L6): outdoors - what stands in the sun's way
   };
   /** the gloss of the surfaces of the given kinds on a w x h grid (0..1: where they are x their gloss) - or null when there are none */
   function glossMap(surfaces, w, h, kinds) {
@@ -716,6 +718,7 @@
         const blk = furnBlockers(P, W, H, gw, gh);   // 3.277.0 (S3): the furniture stands in the light's way
         washWalls(C.map.f, P, LT, opts, W, H, gw, gh, blk);   // 3.276.0: downlights' scallops + sconces on the wall grids, in metres
         shadeFloor(C.map.f, P, LT, opts, W, H, gw, gh, blk);
+        sun3d(C.map.f, P, opts, W, H, gw, gh, blk);   // 3.278.0 (L6): the sun's shadows on the ground + on the walls facing it
         C.Dg = Dg; C.N = N; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
       }
       const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + SG.key + JSON.stringify((P.surfaces || []).map((q) => [q.kind, q.gloss, q.mask && q.mask.b64.length]));   // 3.273.0: + the surfaces
@@ -860,6 +863,9 @@
     /* ---- 3.275.0: 📷 the camera + ✨ fit grids (S2 of claude/PROPOSAL-LIGHT-SURFACES.md; the maths: pclightcam.js) ---- */
     const LP = () => (st && st.L && st.L.adj && st.L.adj.params) || {};
     const gridsOn = () => S.lightGridShow !== false;
+    /** 3.278.0: the construction (markers, cones, grids, horizon, dome) shows only while the light layer is the active layer (or no
+     *  light layer exists yet - the first light makes one) */
+    const lightShown = () => !!st && (!st.L || E.layer() === st.L);
     let camPick = null;   // 📏 armed: the next click on the picture (a light tool on this layer) is the point
     /** the layer's AI depth + its SAM surfaces + what was typed -> {camfit, grids, plane?, lights?, opts?} to merge into its params */
     function fitCore(Q) {
@@ -979,11 +985,40 @@
     const BLK = new Map();
     function furnBlockers(P, W, H, gw, gh) {
       if (!P.camfit || !CAM()) return null;
-      const fs2 = (P.surfaces || []).filter((q) => q && q.kind === "furniture" && q.mask && q.mask.b64); if (!fs2.length) return null;
+      const fs2 = (P.surfaces || []).filter((q) => q && (q.kind === "furniture" || q.kind === "object") && q.mask && q.mask.b64); if (!fs2.length) return null;
       const key = JSON.stringify([P.camfit.fov, P.camfit.tilt, P.camfit.hc, P.camfit.hceil, fs2.map((q) => q.mask.b64.length + ":" + q.mask.b64.slice(0, 40)), W, H, gw, gh]);
       if (BLK.has(key)) return BLK.get(key);
-      const B = CAM().blockers(P.camfit, W, H, surfMask(P, ["furniture"], gw, gh), gw, gh, { thick: 0.6 });
+      const B = CAM().blockers(P.camfit, W, H, surfMask(P, ["furniture", "object"], gw, gh), gw, gh, { thick: 0.6 });
       BLK.set(key, B); if (BLK.size > 8) BLK.delete(BLK.keys().next().value); return B;
+    }
+    /** 3.278.0 (L6): with the fitted room the sun is a direction in it - what stands on the ground throws its shadow exactly away from it,
+     *  the walls facing it catch it */
+    function sun3d(F, P, opts, W, H, gw, gh, blk) {
+      const sun = P.sun, C = CAM(); if (!sun || sun.on === false || !P.camfit || !C) return 0;
+      const S0 = sunState(sun); if (!S0.I) return 0;
+      const S = C.sunDir(S0.el, S0.az), rgb = (opts.wb ? wbRGB(S0.kelvin, opts.wb) : kelvinRGB(S0.kelvin)).map((v) => v / 255);
+      const k = clamp(opts.fshadow == null ? 85 : +opts.fshadow, 0, 150) / 100;
+      let n = 0;
+      if (blk && opts.shadows !== false) n += C.sunShade(F, gw, gh, P.camfit, W, H, S, S0.I * 1.25, rgb, blk, k, surfMask(P, ["floor", "rug"], gw, gh));
+      const walls = wallsOf(P); if (walls.length) n += C.sunWalls(F, gw, gh, P.camfit, W, H, walls, S, S0.I * 0.6, rgb, clamp(opts.wash == null ? 70 : +opts.wash, 0, 200) / 100, washMask(P, gw, gh), opts.shadows !== false ? blk : null);
+      return n;
+    }
+    /** the sky dome on the canvas: a half sphere standing on the fitted floor in the picture's perspective -> {K, C (its centre), r} */
+    function dome() {
+      const P = LP(), cf = P.camfit, C3 = CAM(); if (!cf || !C3) return null;
+      const K = C3.camOf(cf, S.w, S.h), yh = C3.horizonOf(K), c = C3.onLevel(K, cf.hc, 0.5, clamp(yh + (1 - yh) * 0.55, 0, 0.98), 0); if (!c) return null;
+      return { K, cf, C: c, r: Math.max(0.3, 0.32 * Math.hypot(c[0], c[2])) };
+    }
+    const dpt = (d, w) => CAM().project(d.K, CAM().toCam(d.K, w, d.cf.hc));
+    function domeSun(d) { const s0 = sunState(st.sun), Sd = CAM().sunDir(s0.el, s0.az); return [d.C[0] + Sd[0] * d.r, d.C[1] + Sd[1] * d.r, d.C[2] + Sd[2] * d.r]; }
+    /** a point on the canvas -> the sun's el / az on the dome (the ray met by the sphere; outside it = on the horizon toward the point) */
+    function domeAt(d, fx, fy) {
+      const C3 = CAM(), R = C3.ray(d.K, fx / S.w, fy / S.h), D = [R[0], R[1] * d.K.up[1] + R[2] * d.K.up[2], R[1] * d.K.fw[1] + R[2] * d.K.fw[2]], O = [0, d.cf.hc, 0];
+      const oc = [O[0] - d.C[0], O[1] - d.C[1], O[2] - d.C[2]], a = D[0] * D[0] + D[1] * D[1] + D[2] * D[2], b = 2 * (oc[0] * D[0] + oc[1] * D[1] + oc[2] * D[2]), c = oc[0] * oc[0] + oc[1] * oc[1] + oc[2] * oc[2] - d.r * d.r, disc = b * b - 4 * a * c;
+      let Pp = null;
+      if (disc >= 0) { for (const t of [(-b - Math.sqrt(disc)) / (2 * a), (-b + Math.sqrt(disc)) / (2 * a)]) { const q = [O[0] + D[0] * t, O[1] + D[1] * t, O[2] + D[2] * t]; if (t > 0 && q[1] >= d.C[1] - 1e-6) { Pp = q; break; } } }
+      if (!Pp) { const g = C3.onLevel(d.K, d.cf.hc, fx / S.w, fy / S.h, d.C[1]); const v = g ? [g[0] - d.C[0], 0, g[2] - d.C[2]] : [D[0], 0, D[2]], l = Math.hypot(v[0], v[2]) || 1; Pp = [d.C[0] + v[0] / l * d.r, d.C[1], d.C[2] + v[2] / l * d.r]; }
+      return C3.elAz([(Pp[0] - d.C[0]) / d.r, (Pp[1] - d.C[1]) / d.r, (Pp[2] - d.C[2]) / d.r]);
     }
     function shadeFloor(F, P, LT, opts, W, H, gw, gh, blk) {
       const k = clamp(opts.fshadow == null ? 85 : +opts.fshadow, 0, 150) / 100;
@@ -1041,7 +1076,9 @@
     const signXY = (L) => { const b = signAt.get(String(L.layer)); return b ? [b.cx * S.w, b.cy * S.h] : [L.x * S.w, L.y * S.h]; };
     function hitAt(x, y) {
       if (!st) return null; const t = tol();
-      if (st.sun && st.sun.on !== false && Math.hypot(...sunXY(st.sun).map((v, i) => v - [x, y][i])) <= t * 1.4) return { k: "sun" };
+      const dm = st.sun && st.sun.on !== false && lightShown() ? dome() : null;   // 3.278.0 (L6): the sun on its sky dome
+      if (dm) { const p0 = dpt(dm, domeSun(dm)); if (p0 && Math.hypot(p0[0] * S.w - x, p0[1] * S.h - y) <= t * 1.4) return { k: "dome" }; }
+      else if (st.sun && st.sun.on !== false && Math.hypot(...sunXY(st.sun).map((v, i) => v - [x, y][i])) <= t * 1.4) return { k: "sun" };
       if (planeShown()) for (let c = 0; c < 4; c++) { const q = st.plane.pts[c]; if (Math.hypot(q[0] * S.w - x, q[1] * S.h - y) <= t) return { k: "pc", c }; }   // 3.271.0: the plane's corners
       if (gridsOn()) { const G = LP().grids || []; for (let g = 0; g < G.length; g++) { if (G[g].kind === "ceiling" && st.plane) continue; for (let c = 0; c < 4; c++) { const q = G[g].pts[c]; if (Math.hypot(q[0] * S.w - x, q[1] * S.h - y) <= t) return { k: "gc", g, c }; } } }   // 3.275.0: a fitted grid's corner
       for (let i = st.lights.length - 1; i >= 0; i--) {
@@ -1079,12 +1116,13 @@
       id, name: "💡 " + preset(id).label, cursor: "crosshair",
       down(e, fx, fy) {
         if (!begin()) return false;
+        if (!lightShown()) { const i = S.layers.indexOf(st.L); if (i >= 0) { S.active = i; if (E.renderLayersPanel) E.renderLayersPanel(); E.refresh && E.refresh(); } say("💡 the light layer is picked again - its lights, grids and cones show (click another layer to hide them)"); E.renderOptions(); E.drawOverlay(); return true; }   // 3.278.0: hidden while another layer is active
         if (camPick != null && st.L && String(st.L.id) === String(camPick)) { const A = st.L; camPick = null; setCamera(A, "dist", { x: Math.round(fx / S.w * 1e4) / 1e4, y: Math.round(fy / S.h * 1e4) / 1e4 }); E.renderOptions(); return true; }   // 3.275.0: 📏 the point
         const h = hitAt(fx, fy);
         if (h) { if (h.i != null) st.sel = h.i; const L0 = st.lights[h.i] || {}; drag = Object.assign({ x0: fx, y0: fy, lx: L0.x, ly: L0.y, h0: +L0.height || 0 }, h); st.fast = true; E.renderOptions(); E.drawOverlay(); return true; }
         const P = preset(S.tool);
         if (P.type === "sign") return signDown(fx, fy, P);
-        if (P.type === "sun") { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); sunFrom(fx, fy); drag = { k: "sun" }; }
+        if (P.type === "sun") { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); const dm = dome(); if (dm) { const ea = domeAt(dm, fx, fy); st.sun.height = Math.round(clamp(ea.el, 0, 90)); st.sun.horizon = Math.round(ea.az); st.sun.byTime = false; st.sun.byDate = false; drag = { k: "dome" }; } else { sunFrom(fx, fy); drag = { k: "sun" }; } }
         else {
           const L = Object.assign({}, P, { x: fx / S.w, y: fy / S.h, show: "glow" }); delete L.label; L.kind = S.tool.replace(/^light_/, ""); if (L.type === "line") { L.x2 = clamp(L.x + L.len, 0, 1); L.y2 = L.y; }
           const wg = L.type === "wall" && gridsOn() ? wallHit(L.x, L.y) : null;   // 3.276.0: a wall light clicked onto a wall grid sits ON that wall
@@ -1103,7 +1141,8 @@
       move(e, fx, fy) {
         if (!st || !drag) return; const L = st.lights[drag.i];
         if (drag.k === "hz" || drag.k === "gc") { camDrag(fx, fy); return; }   // 3.275.0
-        if (drag.k === "sun") sunFrom(fx, fy);
+        if (drag.k === "dome") { const dm = dome(); if (dm) { const ea = domeAt(dm, fx, fy); st.sun.height = Math.round(clamp(ea.el, 0, 90)); st.sun.horizon = Math.round(ea.az); st.sun.byTime = false; st.sun.byDate = false; } }   // 3.278.0 (L6)
+        else if (drag.k === "sun") sunFrom(fx, fy);
         else if (drag.k === "light" && L && L.type === "sign") { if (!drag.told) { drag.told = 1; say("🪧 a sign light stays on its layer - move the layer (the Move tool) and its light follows"); } return; }
         else if (drag.k === "light" && L) placeAt(L, fx, fy);   // 3.271.0: on the plane = along it (further away = smaller); its target comes along
         else if ((drag.k === "gx" || drag.k === "gy") && L) { if (drag.k === "gx") placeAt(L, (fx / S.w - (drag.x0 - drag.lx * S.w) / S.w) * S.w, L.y * S.h); else placeAt(L, L.x * S.w, (fy / S.h - (drag.y0 - drag.ly * S.h) / S.h) * S.h); }
@@ -1113,7 +1152,7 @@
         else if (drag.k === "end" && L) { L.x2 = clamp(fx / S.w, 0, 1); L.y2 = clamp(fy / S.h, 0, 1); }
         sync(null, false);
       },
-      up() { const was = drag; drag = null; if (st && was && (was.k === "hz" || was.k === "gc")) { st.fast = false; camDragEnd(was); return; } if (st) { st.fast = false; sync(was && was.k === "sun" ? "☀ the sun" : was && was.k === "pc" ? "📐 the light plane" : was && was.k === "aim" ? "💡 aim a light" : "💡 move a light", true); E.renderOptions(); } },
+      up() { const was = drag; drag = null; if (st && was && (was.k === "hz" || was.k === "gc")) { st.fast = false; camDragEnd(was); return; } if (st) { st.fast = false; sync(was && (was.k === "sun" || was.k === "dome") ? "☀ the sun" : was && was.k === "pc" ? "📐 the light plane" : was && was.k === "aim" ? "💡 aim a light" : "💡 move a light", true); E.renderOptions(); } },
       key(e) {
         if ((e.key === "Escape" || e.key === "Enter") && st) { done(); E.renderOptions(); return true; }
         if ((e.key === "Delete" || e.key === "Backspace") && st && st.sel >= 0) { st.lights.splice(st.sel, 1); st.sel = st.lights.length - 1; sync("💡 delete a light", true); E.renderOptions(); return true; }
@@ -1149,6 +1188,8 @@
           + n("time", "Time", s.time, 0, 24, 0.25, "Time of day (hours) - with ☀ by time it sets the height, the direction and the colour")
           + `<label title="The time of day moves the sun and warms it at dawn / dusk"><input type="checkbox" data-lt="byTime"${s.byTime ? " checked" : ""}> by time</label>`
           + n("kelvin", "K", s.kelvin, 1500, 12000, 100, "Colour temperature (K) when not by time") + n("lumens", "Strength", s.lumens, 0, 40000, 100, "How strong the sun is") + n("sky", "Sky", s.sky, 0, 100, 5, "The blue (or golden) fill from the sky")
+          + (LP().camfit ? `<label title="☀ by a place and a date: your latitude, the day, the time above and the way the camera faces - the sun's height and direction as they really are"><input type="checkbox" data-lt="byDate"${s.byDate ? " checked" : ""}> by date</label>`
+            + (s.byDate ? n("lat", "Lat°", s.lat == null ? -27.5 : s.lat, -90, 90, 0.5, "Latitude (south below 0 - Brisbane -27.5, Sydney -33.9, London 51.5)") + n("day", "Day", s.day == null ? 172 : s.day, 1, 366, 1, "The day of the year (1 = 1 January, 172 = 21 June, 355 = 21 December)") + n("facing", "Facing°", s.facing == null ? 0 : s.facing, 0, 359, 5, "Which way the camera looks (a compass bearing: 0 north, 90 east, 180 south, 270 west)") : "") : "")
           + `<button class="ghost" data-lt="sunOff" title="No sun">${st.sun && st.sun.on !== false ? "☀ off" : "☀ on"}</button>`;
       } else if (L) {
         h += (L.kind && "light_" + L.kind === S.tool ? "" : `<span>${(PRESETS[L.kind] || {}).label || L.type}</span>`) + n("kelvin", "K", L.kelvin, 1500, 12000, 100, "Colour temperature: 2700 warm bulb, 4000 neutral, 5600 daylight, 6500+ cool")
@@ -1170,6 +1211,7 @@
         + (wallsOf(LP()).length && LP().camfit ? n("wash", "Wash", st.opts.wash == null ? 70 : st.opts.wash, 0, 200, 5, "Light on the walls: a ceiling light near a wall washes it in a scallop (its cone meeting the wall - from the ✨ fitted grids, in metres); a wall light on a wall grid throws a wash up and down it") : "")
         + ((LP().surfaces || []).some((q) => q.kind === "furniture") && LP().camfit ? n("fshadow", "🛋 Shadow", st.opts.fshadow == null ? 85 : st.opts.fshadow, 0, 150, 5, "The furniture's shadows on the floor (and the wall wash behind it): each piece stands where it meets the floor (✨ fitted grids, 🧱 Surfaces ▸ Furniture) and blocks the ceiling and wall lights - with Shadows on") : "")
         + (st.opts.reflect > 0 ? n("eye", "Eye", st.opts.eye == null ? 55 : st.opts.eye, 5, 95, 1, "The camera's height as % of the room's height (55 = eye level in a 2.7 m room): it decides how far below eye level a light's reflection is") : "")
+        + `<span class="sep"></span><button class="ghost" data-lt="findSurf" title="🧱 ✨ Find the room's surfaces with Segment Anything (SAM 3): floor, rug, walls, ceiling, windows, furniture, objects - for reflections, wall washes and shadows (also in ⚙ Properties of the 💡 Lighting layer)">🧱 ✨ Surfaces</button><button class="ghost" data-lt="fitGrids" title="📐 ✨ Fit grids: the floor, ceiling and walls as perspective grids from the surfaces + the ✨ AI depth (+ 📷 Camera in ⚙ Properties)">📐 ✨ Fit grids</button>`
         + `<span class="sep"></span><button class="${st.plane ? "" : "ghost"}" data-lt="plane" title="📐 A light plane (a ceiling): a perspective grid - lights put on it stay on it, smaller and flatter further away; drag its four corners onto the ceiling. Click again to hide / show it">📐 ${st.plane ? (st.plane.show === false ? "Show plane" : "Hide plane") : "Plane"}</button>${st.plane ? `<button class="ghost" data-lt="planeX" title="Remove the light plane (its lights stay where they are)">✕</button>` : ""}`
         + `<span class="sep"></span><label title="An HDRI: light from all round, as a 3D program lights with one - and its reflection on what is glossy">🌐 <select data-lt="env"><option value="">no HDRI</option>${Object.entries(ENVS).map(([k, v]) => `<option value="${k}"${st.env && st.env.name === v ? " selected" : ""}>${v}</option>`).join("")}${st.env && !Object.values(ENVS).includes(st.env.name) ? `<option value="cur" selected>${String(st.env.name).replace(/[<>&"]/g, "")}</option>` : ""}<option value="file">📂 a file (.hdr, .jpg, .png)…</option></select></label>`
         + (st.env ? n("envRot", "Turn°", st.env.rot, -180, 180, 5, "Spin the HDRI round you: where its bright parts come from")
@@ -1193,6 +1235,7 @@
         if (k === "env") { el.onchange = () => { const v = el.value; if (v === "cur") return; if (v === "file") { const f = doc.createElement("input"); f.type = "file"; f.accept = ".hdr,image/*"; f.style.display = "none"; doc.body.appendChild(f); f.onchange = () => { if (f.files && f.files[0]) loadEnvFile(f.files[0]); else E.renderOptions(); f.remove(); }; f.click(); return; } setEnv(v || null); }; return; }
         if (k === "glossFrom") { el.onchange = () => glossFrom(el.value); return; }
         if (k === "plane") { el.onclick = () => setPlane(); return; }
+        if (k === "findSurf" || k === "fitGrids") { el.onclick = () => { if (!st.L) { say("💡 put a light first - that makes the 💡 Lighting layer the surfaces / grids belong to"); return; } (k === "findSurf" ? findSurfaces(st.L) : fitGrids(st.L)).then(() => { E.renderOptions(); E.drawOverlay(); }); }; return; }
         if (k === "planeX") { el.onclick = () => setPlane("remove"); return; }
         if (k === "mode") { el.onchange = () => { const L = st.lights[st.sel]; if (!L) return; L.mode = SIGN_MODES[el.value] ? el.value : "halo"; sync("🪧 " + L.mode, true); E.renderOptions(); }; return; }
         if (k === "color") { const put = (final) => { const L = st.lights[st.sel]; if (!L) return; L.color = el.value; sync("🪧 colour", final); if (final) E.renderOptions(); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }
@@ -1205,7 +1248,7 @@
           else if (preset(S.tool).type === "sun" || (!st.lights[st.sel] && st.sun)) { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); st.sun[k] = v; }
           else if (st.lights[st.sel] && (k === "px" || k === "py")) st.lights[st.sel][k === "px" ? "x" : "y"] = clamp(v / 100, 0, 1);
           else if (st.lights[st.sel]) st.lights[st.sel][k] = v;
-          sync("💡 " + k, final); if (final && k === "reflect") E.renderOptions();   // the Eye field shows with a reflection
+          sync("💡 " + k, final); if (final && (k === "reflect" || k === "byDate")) E.renderOptions();   // the Eye field shows with a reflection
         };
         el.oninput = () => set(false); el.onchange = () => set(true);
       });
@@ -1233,11 +1276,12 @@
     E.overlayHooks.push((g, px) => {
       if (!st || !isLT(S.tool)) return;
       if (st.L && (!S.layers.includes(st.L))) { st = null; return; }
+      if (!lightShown()) return;   // 3.278.0 (Tim: "when user clicks away from a lighting layer hide all the construction geometry until user clicks light layer again")
       if (st.L && st.L.adj.params !== st.lastP && !drag) load(st.L, true);   // undo / redo changed it
       g.save();
       const r = 8 * px;
       if (S.lightSurfShow && st.L && (st.L.adj.params || {}).surfaces) {   // 3.273.0: the 🧱 surfaces tinted
-        const TINT = { floor: [200, 120, 40], rug: [230, 200, 60], wall: [80, 160, 255], ceiling: [160, 160, 160], window: [40, 220, 220], furniture: [220, 80, 200] };
+        const TINT = { floor: [200, 120, 40], rug: [230, 200, 60], object: [80, 200, 90], wall: [80, 160, 255], ceiling: [160, 160, 160], window: [40, 220, 220], furniture: [220, 80, 200] };
         for (const q of st.L.adj.params.surfaces) {
           if (!q.mask) continue; let c = surfTint.get(q.mask.b64 + q.kind);
           if (!c) { const d = b64.from(q.mask.b64), t = doc.createElement("canvas"); t.width = q.mask.w; t.height = q.mask.h; const tg = t.getContext("2d"), id = tg.createImageData(q.mask.w, q.mask.h), col = TINT[q.kind] || [255, 255, 0]; for (let j = 0; j < d.length; j++) { id.data[j * 4] = col[0]; id.data[j * 4 + 1] = col[1]; id.data[j * 4 + 2] = col[2]; id.data[j * 4 + 3] = Math.round(d[j] * 0.38); } tg.putImageData(id, 0, 0); c = t; surfTint.set(q.mask.b64 + q.kind, c); if (surfTint.size > 40) surfTint.delete(surfTint.keys().next().value); }
@@ -1312,7 +1356,17 @@
           g.font = `${11 * px}px sans-serif`; g.fillStyle = "#4c8dff"; g.fillText("Z " + Math.round(+L.height || 0), G.z[0] - 34 * px, G.z[1] + 14 * px);
         }
       });
-      if (st.sun && st.sun.on !== false) {
+      const dm = st.sun && st.sun.on !== false ? dome() : null;
+      if (dm) {   // 3.278.0 (L6): the sky dome - the horizon ring, 30° / 60° rings, four meridians, the sun on it, its shadow's way on the ground
+        const C3 = CAM(), ring = (el, n) => { const pts = []; for (let k = 0; k <= n; k++) { const a = k / n * 2 * Math.PI, ce = Math.cos(el * Math.PI / 180); pts.push(dpt(dm, [dm.C[0] + Math.sin(a) * ce * dm.r, dm.C[1] + Math.sin(el * Math.PI / 180) * dm.r, dm.C[2] - Math.cos(a) * ce * dm.r])); } return pts; };
+        const line = (pts) => { g.beginPath(); let on = false; for (const q of pts) { if (!q) { on = false; continue; } if (on) g.lineTo(q[0] * S.w, q[1] * S.h); else { g.moveTo(q[0] * S.w, q[1] * S.h); on = true; } } g.stroke(); };
+        g.setLineDash([]); g.lineWidth = 1.2 * px; g.strokeStyle = "rgba(255,210,80,0.55)"; line(ring(0, 64)); g.strokeStyle = "rgba(255,210,80,0.3)"; line(ring(30, 48)); line(ring(60, 32));
+        for (const az of [0, 90, 180, 270]) { const pts = []; for (let k = 0; k <= 16; k++) { const e = k / 16 * Math.PI / 2, a = az * Math.PI / 180; pts.push(dpt(dm, [dm.C[0] + Math.sin(a) * Math.cos(e) * dm.r, dm.C[1] + Math.sin(e) * dm.r, dm.C[2] - Math.cos(a) * Math.cos(e) * dm.r])); } line(pts); }
+        const sp = domeSun(dm), p0 = dpt(dm, sp), pc = dpt(dm, dm.C), s0 = sunState(st.sun), Sd = C3.sunDir(s0.el, s0.az), ls = Math.hypot(Sd[0], Sd[2]) || 1, pe = dpt(dm, [dm.C[0] - Sd[0] / ls * dm.r * 1.3, dm.C[1], dm.C[2] - Sd[2] / ls * dm.r * 1.3]);
+        if (p0 && pc) { g.setLineDash([5 * px, 4 * px]); g.strokeStyle = "rgba(255,215,90,0.9)"; g.beginPath(); g.moveTo(p0[0] * S.w, p0[1] * S.h); g.lineTo(pc[0] * S.w, pc[1] * S.h); g.stroke(); g.setLineDash([]); }
+        if (pc && pe) { g.strokeStyle = "rgba(40,40,60,0.85)"; g.lineWidth = 3 * px; g.beginPath(); g.moveTo(pc[0] * S.w, pc[1] * S.h); g.lineTo(pe[0] * S.w, pe[1] * S.h); g.stroke(); g.lineWidth = 1.2 * px; }   // where the shadows fall
+        if (p0) { const sx = p0[0] * S.w, sy = p0[1] * S.h; g.strokeStyle = "#ffcf40"; g.lineWidth = 2 * px; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; g.beginPath(); g.moveTo(sx + Math.cos(a) * 12 * px, sy + Math.sin(a) * 12 * px); g.lineTo(sx + Math.cos(a) * 17 * px, sy + Math.sin(a) * 17 * px); g.stroke(); } g.beginPath(); g.arc(sx, sy, 9 * px, 0, Math.PI * 2); g.fillStyle = "#ffd75a"; g.fill(); g.strokeStyle = "#000"; g.lineWidth = 1.5 * px; g.stroke(); g.font = `${11 * px}px sans-serif`; g.fillStyle = "#ffd75a"; g.fillText(`☀ ${Math.round(s0.el)}° · ${Math.round(s0.az)}°`, sx + 14 * px, sy - 10 * px); }
+      } else if (st.sun && st.sun.on !== false) {
         const [sx, sy] = sunXY(st.sun); g.strokeStyle = "#ffcf40"; g.lineWidth = 2 * px;
         for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; g.beginPath(); g.moveTo(sx + Math.cos(a) * 12 * px, sy + Math.sin(a) * 12 * px); g.lineTo(sx + Math.cos(a) * 17 * px, sy + Math.sin(a) * 17 * px); g.stroke(); }
         g.beginPath(); g.arc(sx, sy, 9 * px, 0, Math.PI * 2); g.fillStyle = "#ffd75a"; g.fill(); g.strokeStyle = "#000"; g.lineWidth = 1.5 * px; g.stroke();
