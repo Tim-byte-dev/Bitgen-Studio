@@ -66,7 +66,7 @@ const L = read("ext", "imageeditdock", "pclights.js"), UI = read("ext", "imageed
 check("the white dot (aimXY) IS the target when set; dragging it sets tx / ty (+ aim)", /if \(L\.tx != null && L\.ty != null\) return \[L\.tx \* S\.w, L\.ty \* S\.h\]/.test(L) && /L\.tx = Math\.round\(fx \/ S\.w \* 10000\) \/ 10000/.test(L));
 check("new spots / downlights get a target (straight down from a downlight, shorter further away on the plane)", /L\.tx = clamp\(L\.x \+ a\[0\] \/ l \* dd/.test(L));
 check("the plane: corners dragged (k: pc), lights placed on it (pu / pv) when shown, moved along it (placeAt / toPlane), right-click ▸ On the light plane", /k: "pc", c/.test(L) && /function placeAt/.test(L) && /📐 On the light plane/.test(L) && /data-lt="plane"/.test(L));
-check("glows / fixtures on the plane drawn IN it (inPlane: the plane's local axes)", /function inPlane/.test(L) && /drawGlow\(g, W, H, inFront, opts\.wb, PL\)/.test(L));
+check("glows / fixtures on the plane drawn IN it (inPlane: the plane's local axes)", /function inPlane/.test(L) && /drawGlow\(g, W, H, inFront, opts\.wb, PL(, WP)?\)/.test(L));   // 3.276.0: + WP (wall lights on a wall grid)
 check("a NEW light layer starts with WB 4000 + Bounce 40 (+ 3.272.0: Diffuse 70, Reflect 35, Eye 55); an old one keeps its look", /L \? \{\} : \{ wb: 4000, bounce: 40, diffuse: 70, reflect: 35, eye: 55 \}/.test(L) && /if \(L\) \{ delete kept\.wb; delete kept\.bounce; delete kept\.diffuse; delete kept\.reflect; delete kept\.eye; \}/.test(L));
 check("Layers: a click on a light layer row opens the light tools (E.onLayerRowClick) - the last one used", /if \(E\.onLayerRowClick\) E\.onLayerRowClick\(Ly\)/.test(UI) && /E\.onLayerRowClick = \(Ly\) =>/.test(L) && /store\.get\("tool", "light_down"\)/.test(L));
 

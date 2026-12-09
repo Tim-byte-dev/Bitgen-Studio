@@ -195,7 +195,7 @@
   }
   /** the soft glow round each light that shows it (show "glow" - the default; "invisible" = none) -> [{x, y, r, rgb, a}] in 0..1 */
   function glow(lights, wb) {
-    return (lights || []).filter((L) => !L.hidden && L.type !== "sun" && L.type !== "sign" && (L.show || "glow") !== "invisible").map((L) => ({ x: L.x, y: L.y, pu: L.pu == null ? null : L.pu, pv: L.pv == null ? null : L.pv, kind: L.kind, x2: L.type === "line" ? (L.x2 == null ? L.x + (L.len || 0.18) : L.x2) : null, y2: L.type === "line" ? (L.y2 == null ? L.y : L.y2) : null, r: 0.012 + 0.018 * Math.min(1.5, lumensI(L.lumens)), rgb: wbRGB(L.kelvin, wb), a: clamp(0.35 + 0.25 * lumensI(L.lumens), 0, 0.95) }));
+    return (lights || []).filter((L) => !L.hidden && L.type !== "sun" && L.type !== "sign" && (L.show || "glow") !== "invisible").map((L) => ({ x: L.x, y: L.y, pu: L.pu == null ? null : L.pu, pv: L.pv == null ? null : L.pv, wg: L.wg || null, kind: L.kind, x2: L.type === "line" ? (L.x2 == null ? L.x + (L.len || 0.18) : L.x2) : null, y2: L.type === "line" ? (L.y2 == null ? L.y : L.y2) : null, r: 0.012 + 0.018 * Math.min(1.5, lumensI(L.lumens)), rgb: wbRGB(L.kelvin, wb), a: clamp(0.35 + 0.25 * lumensI(L.lumens), 0, 0.95) }));
   }
   /** 3.252.0 (L2 - right-click ▸ Draw the fixture): simple shapes for a light's fixture, in picture pixels -> [{t: line | rect |
    *  ellipse | poly, pts | x y w h, fill, stroke, lw, emit (the lit part, in the light's colour)}]; s = the fixture's size */
@@ -572,6 +572,9 @@
     }
     /** 3.271.0: a light on the 📐 plane is drawn IN the plane (a downlight's glow flat on the ceiling, smaller further away): the
      *  canvas set to the plane's local axes there, scaled so the near edge's middle keeps the old WIDTH */
+    /** 3.276.0: on a WALL grid the canvas is set in METRES (the grid is a wall's length x the room's height, not a square): x 1 = 1 m
+     *  along the wall, y 1 = 1 m up - a disc drawn there is round on the wall, foreshortened as the wall is */
+    function inWall(g, w, u, v, X, Y, W, H) { const J = planeJ(w.pl, u, v, W, H); g.setTransform(J.ju[0] / w.mu, J.ju[1] / w.mu, J.jv[0] / w.mv, J.jv[1] / w.mv, X, Y); }
     function inPlane(g, pl, u, v, X, Y, W, H) { const J = planeJ(pl, u, v, W, H), s0 = acrossOf(pl, W, H); g.setTransform(J.ju[0] / s0, J.ju[1] / s0, J.jv[0] / s0, J.jv[1] / s0, X, Y); }
     /** the plane's "across" scale at the near edge's middle (px a unit): a disc there keeps its width and loses its height (seen at an angle) */
     const acrossOf = (pl, W, H) => Math.hypot(...planeJ(pl, pl.ref[0], pl.ref[1], W, H).ju) || 1;
@@ -613,13 +616,14 @@
       if (surfaces && surfaces.length) { if (GF) rg.drawImage(glossCanvas(GF, gw, gh, W, H), 0, 0); else rg.clearRect(0, 0, W, H); }   // 3.273.0: only on what IS glossy (the floor, not its rug) - with surfaces and none glossy here: none
       g.save(); g.globalCompositeOperation = "lighter"; g.drawImage(R, 0, 0); g.restore();
     }
-    function drawGlow(g, W, H, lights, wb, pl) {
+    function drawGlow(g, W, H, lights, wb, pl, wp) {
       g.save(); g.globalCompositeOperation = "lighter";
       const T0 = g.getTransform ? g.getTransform() : null;
       for (const q of glow(lights, wb)) {
-        if (pl && q.pu != null && q.x2 == null) {   // flat: drawn at the origin in the plane's frame
-          const M = Math.max(W, H), rr = q.r * M, halo = rr * 2.4;
-          inPlane(g, pl, q.pu, q.pv, q.x * W, q.y * H, W, H);
+        const wpl = q.wg && wp ? wp(q.wg) : null;   // 3.276.0: a wall light on a wall grid - flat on its wall
+        if (((pl && q.pu != null) || wpl) && q.x2 == null) {   // flat: drawn at the origin in the plane's frame
+          const M = Math.max(W, H), rr = wpl ? q.r * 8 : q.r * M, halo = rr * 2.4;   // on a wall: metres (q.r 0.03 = a 0.24 m glow)
+          if (wpl) inWall(g, wpl, q.wg.u, q.wg.v, q.x * W, q.y * H, W, H); else inPlane(g, pl, q.pu, q.pv, q.x * W, q.y * H, W, H);
           const gr = g.createRadialGradient(0, 0, 0, 0, 0, halo); gr.addColorStop(0, `rgba(${q.rgb.join(",")},${q.a * 0.55})`); gr.addColorStop(0.35, `rgba(${q.rgb.join(",")},${q.a * 0.18})`); gr.addColorStop(1, `rgba(${q.rgb.join(",")},0)`);
           g.fillStyle = gr; g.fillRect(-halo, -halo, 2 * halo, 2 * halo);
           const c2 = g.createRadialGradient(0, 0, 0, 0, 0, rr * 0.45); c2.addColorStop(0, `rgba(255,255,250,${Math.min(1, q.a * 1.2)})`); c2.addColorStop(1, `rgba(${q.rgb.join(",")},0)`);
@@ -638,13 +642,13 @@
       }
       g.restore();
     }
-    function drawFixtures(g, W, H, lights, wb, pl) {   // 3.252.0: right-click ▸ Draw the fixture
+    function drawFixtures(g, W, H, lights, wb, pl, wp) {   // 3.252.0: right-click ▸ Draw the fixture
       for (const L of lights) {
         if (L.show !== "fixture" || L.hidden) continue;
-        const lit = `rgb(${wbRGB(L.kelvin, wb).map((v) => Math.round(v * 0.25 + 191)).join(",")})`;
-        if (pl && L.pu != null && L.type !== "line") {   // 3.271.0: on the 📐 plane - flush with it, as a downlight in a ceiling is: a trim ring + its lit lens
-          const s = Math.max(W, H) * 0.028 * clamp(L.size == null ? 1 : +L.size, 0.2, 5);
-          g.save(); inPlane(g, pl, L.pu, L.pv, L.x * W, L.y * H, W, H);
+        const lit = `rgb(${wbRGB(L.kelvin, wb).map((v) => Math.round(v * 0.25 + 191)).join(",")})`, wpl = L.wg && wp ? wp(L.wg) : null;
+        if (((pl && L.pu != null) || wpl) && L.type !== "line") {   // 3.271.0: on the 📐 plane - flush with it, as a downlight in a ceiling is: a trim ring + its lit lens (3.276.0: a wall light on its wall)
+          const s = (wpl ? 0.22 : Math.max(W, H) * 0.028) * clamp(L.size == null ? 1 : +L.size, 0.2, 5);   // on a wall: a 0.14 m trim ring
+          g.save(); if (wpl) inWall(g, wpl, L.wg.u, L.wg.v, L.x * W, L.y * H, W, H); else inPlane(g, pl, L.pu, L.pv, L.x * W, L.y * H, W, H);
           g.beginPath(); g.arc(0, 0, s * 0.62, 0, Math.PI * 2); g.fillStyle = "#c9ccd1"; g.fill();
           g.beginPath(); g.arc(0, 0, s * 0.45, 0, Math.PI * 2); g.fillStyle = "#3a3d43"; g.fill();
           g.beginPath(); g.arc(0, 0, s * 0.36, 0, Math.PI * 2); g.fillStyle = lit; g.fill();
@@ -692,7 +696,7 @@
       const sSrc = below ? small(below, gw, gh) : shrink(rgba, W, H, gw, gh), sFr = (fronts || []).map((f) => ({ id: f.id, px: small(f.canvas, gw, gh), canvas: f.canvas })), V = envOf(P);
       const fz = P.front || {}, fai = P.frontAi || {};
       const LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), PL = planeOf(P.plane);   // 3.271.0: lights on the 📐 plane placed + sized by it
-      const pkey = JSON.stringify([LT, P.sun, opts, V ? [V.id, V.rot, V.exposure, V.strength, V.gloss, V.from] : 0, P.ai ? P.ai.b64.length + ":" + P.ai.w : 0, sFr.map((f) => [f.id, fz[f.id], fai[f.id] ? fai[f.id].b64.length : 0]), gw, gh]);
+      const pkey = JSON.stringify([LT, P.sun, opts, V ? [V.id, V.rot, V.exposure, V.strength, V.gloss, V.from] : 0, P.ai ? P.ai.b64.length + ":" + P.ai.w : 0, sFr.map((f) => [f.id, fz[f.id], fai[f.id] ? fai[f.id].b64.length : 0]), gw, gh, P.camfit ? [P.camfit.fov, P.camfit.tilt, P.camfit.hc, P.camfit.hceil] : 0, (P.grids || []).filter((g) => g.kind === "wall").map((g) => [g.n, g.d, g.s]), (P.surfaces || []).map((q) => [q.kind, q.mask && q.mask.b64.length])]);
       const dkey = hash(sSrc) + ":" + sFr.map((f) => hash(f.px)).join(",");
       if (C.pkey !== pkey || C.dkey !== dkey) {
         const Dbg = (opts.depth === "ai" && aiOf(P, gw, gh)) || RL.quickDepth(sSrc, gw, gh);
@@ -707,7 +711,9 @@
           C.Dbase = F.Dbase;
         } else C.Dbase = null;
         const N = RL.normals(Dg, gw, gh, opts.shape);
-        C.map = lightMap2(Dg, N, gw, gh, LT, P.sun || null, Object.assign({}, opts, { env: envOn(V, gw, gh), albedo: opts.bounce || opts.diffuse ? sSrc : null, planeMask: PL && LT.some((q) => q.pk != null) ? planeMask(P.plane, gw, gh) : null }, extra)); C.Dg = Dg; C.N = N; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
+        C.map = lightMap2(Dg, N, gw, gh, LT, P.sun || null, Object.assign({}, opts, { env: envOn(V, gw, gh), albedo: opts.bounce || opts.diffuse ? sSrc : null, planeMask: PL && LT.some((q) => q.pk != null) ? planeMask(P.plane, gw, gh) : null }, extra));
+        washWalls(C.map.f, P, LT, opts, W, H, gw, gh);   // 3.276.0: downlights' scallops + sconces on the wall grids, in metres
+        C.Dg = Dg; C.N = N; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
       }
       const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + SG.key + JSON.stringify((P.surfaces || []).map((q) => [q.kind, q.gloss, q.mask && q.mask.b64.length]));   // 3.273.0: + the surfaces
       if (C.out && C.inH === inH && C.okey === okey) return new Uint8ClampedArray(C.out);
@@ -730,8 +736,9 @@
           (back ? behind : inFront).push(q);
         }
         if (opts.reflect > 0) drawReflect(g, W, H, inFront, opts, PL, P.surfaces);   // 3.272.0: the lights mirrored in a glossy floor
-        drawGlow(g, W, H, inFront, opts.wb, PL); drawFixtures(g, W, H, inFront, opts.wb, PL);
-        if (behind.length) { const t = doc.createElement("canvas"); t.width = W; t.height = H; const tg = t.getContext("2d"); drawGlow(tg, W, H, behind, opts.wb, PL); drawFixtures(tg, W, H, behind, opts.wb, PL); tg.globalCompositeOperation = "destination-out"; for (const f of sFr) tg.drawImage(f.canvas, 0, 0); g.drawImage(t, 0, 0); }
+        const WP = (wg) => { const gr = (P.grids || [])[wg.i], pl = wallPl(gr); return pl ? { pl, mu: Math.abs(gr.s[1] - gr.s[0]) || 1, mv: (P.camfit && P.camfit.hceil) || 2.7 } : null; };   // 3.276.0: wall lights on a wall grid (its size in metres)
+        drawGlow(g, W, H, inFront, opts.wb, PL, WP); drawFixtures(g, W, H, inFront, opts.wb, PL, WP);
+        if (behind.length) { const t = doc.createElement("canvas"); t.width = W; t.height = H; const tg = t.getContext("2d"); drawGlow(tg, W, H, behind, opts.wb, PL, WP); drawFixtures(tg, W, H, behind, opts.wb, PL, WP); tg.globalCompositeOperation = "destination-out"; for (const f of sFr) tg.drawImage(f.canvas, 0, 0); g.drawImage(t, 0, 0); }
         px.set(g.getImageData(0, 0, W, H).data);
       }
       C.out = px; C.inH = inH; C.okey = okey;
@@ -871,6 +878,13 @@
         out.plane = plane;
         if (pl) out.lights = (Q.lights || []).map((L) => { if (L.pu == null) return L; const q = Object.assign({}, L), uv = toPlane(pl, L.x, L.y); if (uv) { q.pu = uv[0]; q.pv = uv[1]; } else { delete q.pu; delete q.pv; } return q; });
       }
+      const nw = grids.map((g, i) => Object.assign({ i }, g)).filter((g) => g.kind === "wall");   // 3.276.0: wall lights stay on their wall (the nearest like it), where they are on the picture
+      if ((out.lights || Q.lights || []).some((L) => L.wg)) out.lights = (out.lights || Q.lights || []).map((L) => {
+        if (!L.wg) return L; const old = (Q.grids || [])[L.wg.i], q = Object.assign({}, L);
+        const w = old && old.n ? nw.filter((g) => g.n[0] * old.n[0] + g.n[1] * old.n[1] > 0.9).sort((a, b) => Math.abs(a.d - old.d) - Math.abs(b.d - old.d))[0] : null;
+        const pl = w ? planeOf({ pts: w.pts }) : null, uv = pl ? toPlane(pl, L.x, L.y) : null;
+        if (uv) q.wg = { i: w.i, u: uv[0], v: uv[1] }; else delete q.wg; return q;
+      });
       if (r.from.hc || !r.est.hc || !r.est.hceil) out.opts = Object.assign({}, Q.opts, { eye: Math.round(clamp(r.eye * 100, 5, 95)) });   // the reflections' Eye = camera / ceiling (not from the two defaults alone)
       return out;
     }
@@ -917,6 +931,52 @@
       G[drag.g].pts[drag.c] = [Math.round(fx / S.w * 1e4) / 1e4, Math.round(fy / S.h * 1e4) / 1e4];
       E.liveSet(st.L, (x) => { x.adj.params = Object.assign({}, x.adj.params, { grids: G }); }); st.lastP = st.L.adj.params; E.drawOverlay();
     }
+    /* ---- 3.276.0 (S2 part 2): light ON the walls - scallops from the ceiling lights, wall lights flat on a wall grid ---- */
+    const wallsOf = (P) => (P.grids || []).map((g, i) => Object.assign({ i }, g)).filter((g) => g.kind === "wall" && g.n && g.s);
+    /** how much of each grid cell IS wall: the wall surfaces (SAM / ＋ selection as) less windows and furniture; none = null (all) */
+    function washMask(P, gw, gh) {
+      const S2 = (P.surfaces || []).filter((q) => q && q.mask && q.mask.b64); if (!S2.some((q) => q.kind === "wall")) return null;
+      const on = (kinds) => { const o = new Float32Array(gw * gh); for (const q of S2) if (kinds.includes(q.kind)) { const m = maskGrid({ w: q.mask.w, h: q.mask.h, data: b64.from(q.mask.b64) }, gw, gh); for (let j = 0; j < o.length; j++) if (m[j] > o[j]) o[j] = m[j]; } return o; };
+      const wl = on(["wall"]), off = on(["window", "furniture"]); for (let j = 0; j < wl.length; j++) wl[j] *= 1 - off[j];
+      return wl;
+    }
+    /** the cone lights that wash the walls: each light on the 📐 ceiling plane (its cone toward its target, or down; a bulb / pendant
+     *  = a wide one) and each wall light on a wall grid (a cone up and one down, along its wall) */
+    function wgLights(P, LT, wb) {
+      const C = CAM(), cf = P.camfit; if (!C || !cf) return [];
+      const K = C.camOf(cf, S.w, S.h), walls = wallsOf(P), out = [];
+      for (const q of LT) {
+        if (q.hidden || q.type === "sun" || q.type === "line" || q.type === "sign") continue;
+        const I = lumensI(q.lumens), rgb = wbRGB(q.kelvin, wb).map((v) => v / 255), R = Math.max(0.6, (q.reach == null ? 70 : +q.reach) / (q.pk || 1) / 55 * cf.hceil);
+        if (q.wg) {
+          const w = walls.find((g) => g.i === q.wg.i); if (!w) continue;
+          const A = C.wallAt(w, q.wg.u, q.wg.v, cf.hceil), P0 = [A[0] - w.n[0] * 0.08, A[1], A[2] - w.n[1] * 0.08], h30 = 30 * Math.PI / 180;
+          out.push(C.coneLight(P0, [0, 1, 0], h30, I * 0.5, R, rgb), C.coneLight(P0, [0, -1, 0], h30, I * 0.5, R, rgb));
+          continue;
+        }
+        if (q.pk == null) continue;   // only lights placed on the ceiling plane have a place in the room
+        const P0 = C.onLevel(K, cf.hc, q.x, q.y, cf.hceil - 0.02); if (!P0) continue;
+        let dir = [0, -1, 0];
+        if (q.tx != null && q.ty != null) { const T = C.onLevel(K, cf.hc, q.tx, q.ty, 0); if (T) { const v = [T[0] - P0[0], T[1] - P0[1], T[2] - P0[2]], l = Math.hypot(...v) || 1; dir = v.map((x) => x / l); } }
+        const half = q.type === "spot" || q.type === "wall" ? clamp(+q.cone || 60, 5, 170) / 2 * Math.PI / 180 : 80 * Math.PI / 180;
+        out.push(C.coneLight(P0, dir, half, I, R, rgb));
+      }
+      return out;
+    }
+    function washWalls(F, P, LT, opts, W, H, gw, gh) {
+      const k = clamp(opts.wash == null ? 70 : +opts.wash, 0, 200) / 100 * 1.4, walls = wallsOf(P);
+      if (!k || !P.camfit || !walls.length || !CAM()) return 0;
+      const cl = wgLights(P, LT, opts.wb); if (!cl.length) return 0;
+      return CAM().wallWash(F, gw, gh, P.camfit, W, H, walls, cl, k, washMask(P, gw, gh));
+    }
+    /** a wall grid as a plane (for placing / drawing on it) */
+    const WPC = new Map();
+    function wallPl(g) { if (!g || !g.pts) return null; const key = JSON.stringify(g.pts); let pl = WPC.get(key); if (pl === undefined) { pl = planeOf({ pts: g.pts }); WPC.set(key, pl); if (WPC.size > 30) WPC.delete(WPC.keys().next().value); } return pl; }
+    /** the wall grid under (x, y) (0..1) -> {i, u, v} or null */
+    function wallHit(x, y) {
+      for (const g of wallsOf(LP())) { const pl = wallPl(g), uv = pl ? toPlane(pl, x, y) : null; if (uv && uv[0] >= 0 && uv[0] <= 1 && uv[1] >= 0 && uv[1] <= 1) return { i: g.i, u: Math.round(uv[0] * 1e4) / 1e4, v: Math.round(uv[1] * 1e4) / 1e4 }; }
+      return null;
+    }
     function camDragEnd(was) {
       if (!st.L) return;
       if (was.k === "gc") { E.commitLive("📷 a grid's corner"); st.lastP = st.L.adj.params; E.drawOverlay(); return; }
@@ -928,8 +988,11 @@
     /** put a light where (fx, fy) is - on the plane (pu, pv) when it is on it; its target moves with it, its drop scaled by the
      *  plane's size there (a light pushed further away keeps aiming the same way, its cone smaller) */
     function placeAt(L, fx, fy) {
-      const x0 = L.x, y0 = L.y, pl = L.pu != null ? PLn() : null; let nx = clamp(fx / S.w, -0.5, 1.5), ny = clamp(fy / S.h, -0.5, 1.5), k = 1;
-      if (pl) {
+      const x0 = L.x, y0 = L.y, wgp = L.wg ? wallPl((LP().grids || [])[L.wg.i]) : null, pl = !wgp && L.pu != null ? PLn() : null; let nx = clamp(fx / S.w, -0.5, 1.5), ny = clamp(fy / S.h, -0.5, 1.5), k = 1;
+      if (wgp) {   // 3.276.0: a wall light slides along its wall (kept on its grid)
+        const uv = toPlane(wgp, nx, ny); if (!uv) return false;
+        const u = clamp(uv[0], 0, 1), v = clamp(uv[1], 0, 1), J = planeJ(wgp, u, v); L.wg = Object.assign({}, L.wg, { u: Math.round(u * 1e4) / 1e4, v: Math.round(v * 1e4) / 1e4 }); nx = J.x; ny = J.y;
+      } else if (pl) {
         const uv = toPlane(pl, nx, ny); if (!uv) return false;
         const k0 = planeJ(pl, L.pu, L.pv).k, J = planeJ(pl, uv[0], uv[1]); L.pu = uv[0]; L.pv = uv[1]; nx = J.x; ny = J.y; k = k0 > 1e-6 ? J.k / k0 : 1;
       } else { nx = clamp(nx, 0, 1); ny = clamp(ny, 0, 1); }
@@ -1002,7 +1065,9 @@
         if (P.type === "sun") { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); sunFrom(fx, fy); drag = { k: "sun" }; }
         else {
           const L = Object.assign({}, P, { x: fx / S.w, y: fy / S.h, show: "glow" }); delete L.label; L.kind = S.tool.replace(/^light_/, ""); if (L.type === "line") { L.x2 = clamp(L.x + L.len, 0, 1); L.y2 = L.y; }
-          let k = 1; const pl = planeShown() ? PLn() : null, uv = pl ? toPlane(pl, L.x, L.y) : null;   // 3.271.0: on the 📐 plane when it is shown
+          const wg = L.type === "wall" && gridsOn() ? wallHit(L.x, L.y) : null;   // 3.276.0: a wall light clicked onto a wall grid sits ON that wall
+          if (wg) { L.wg = wg; L.height = Math.min(+L.height || 0, 6); }
+          let k = 1; const pl = !wg && planeShown() ? PLn() : null, uv = pl ? toPlane(pl, L.x, L.y) : null;   // 3.271.0: on the 📐 plane when it is shown
           if (uv) { L.pu = uv[0]; L.pv = uv[1]; k = clamp(planeJ(pl, uv[0], uv[1]).k, 0.1, 2); L.height = Math.min(+L.height || 0, 4); }   // flush with the plane (a ceiling light sits IN it - it throws its light down, not onto the ceiling round it)
           if (L.type === "spot" || L.type === "wall") {
             const a = L.aim || [0, 1], l = Math.hypot(a[0], a[1]) || 1; let dd = (L.type === "wall" ? 0.12 : 0.28) * k;
@@ -1080,6 +1145,7 @@
         + n("bounce", "Bounce", st.opts.bounce == null ? 0 : st.opts.bounce, 0, 100, 5, "Light bouncing off what it lands on (in its colour) - a soft fill round the lit areas, as a real room has")
         + n("diffuse", "Diffuse", st.opts.diffuse == null ? 0 : st.opts.diffuse, 0, 100, 5, "Diffusion: the whole room lit by its walls, floor and ceiling reflecting the light (more lights = a brighter room), and a little light past each cone (a diffuser lens)")
         + n("reflect", "Reflect", st.opts.reflect == null ? 0 : st.opts.reflect, 0, 100, 5, "The lights mirrored in a glossy floor (polished wood, tiles): below eye level, where the room's perspective puts them - set the 📐 plane on the ceiling for the right place")
+        + (wallsOf(LP()).length && LP().camfit ? n("wash", "Wash", st.opts.wash == null ? 70 : st.opts.wash, 0, 200, 5, "Light on the walls: a ceiling light near a wall washes it in a scallop (its cone meeting the wall - from the ✨ fitted grids, in metres); a wall light on a wall grid throws a wash up and down it") : "")
         + (st.opts.reflect > 0 ? n("eye", "Eye", st.opts.eye == null ? 55 : st.opts.eye, 5, 95, 1, "The camera's height as % of the room's height (55 = eye level in a 2.7 m room): it decides how far below eye level a light's reflection is") : "")
         + `<span class="sep"></span><button class="${st.plane ? "" : "ghost"}" data-lt="plane" title="📐 A light plane (a ceiling): a perspective grid - lights put on it stay on it, smaller and flatter further away; drag its four corners onto the ceiling. Click again to hide / show it">📐 ${st.plane ? (st.plane.show === false ? "Show plane" : "Hide plane") : "Plane"}</button>${st.plane ? `<button class="ghost" data-lt="planeX" title="Remove the light plane (its lights stay where they are)">✕</button>` : ""}`
         + `<span class="sep"></span><label title="An HDRI: light from all round, as a 3D program lights with one - and its reflection on what is glossy">🌐 <select data-lt="env"><option value="">no HDRI</option>${Object.entries(ENVS).map(([k, v]) => `<option value="${k}"${st.env && st.env.name === v ? " selected" : ""}>${v}</option>`).join("")}${st.env && !Object.values(ENVS).includes(st.env.name) ? `<option value="cur" selected>${String(st.env.name).replace(/[<>&"]/g, "")}</option>` : ""}<option value="file">📂 a file (.hdr, .jpg, .png)…</option></select></label>`
@@ -1111,7 +1177,7 @@
         el.onkeydown = (ev) => ev.stopPropagation();
         const set = (final) => {
           const v = el.type === "checkbox" ? el.checked : +el.value; if (el.type !== "checkbox" && !Number.isFinite(v)) return;
-          if (["dim", "shine", "shadows", "wb", "bounce", "diffuse", "reflect", "eye"].includes(k)) { st.opts[k] = v; store.set("opts", Object.assign({}, st.opts, { depth: "quick" })); }
+          if (["dim", "shine", "shadows", "wb", "bounce", "diffuse", "reflect", "eye", "wash"].includes(k)) { st.opts[k] = v; store.set("opts", Object.assign({}, st.opts, { depth: "quick" })); }
           else if (st.env && ["envRot", "envExp", "envStr", "gloss"].includes(k)) { st.env[{ envRot: "rot", envExp: "exposure", envStr: "strength", gloss: "gloss" }[k]] = v; envChanged(final); return; }
           else if (preset(S.tool).type === "sun" || (!st.lights[st.sel] && st.sun)) { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); st.sun[k] = v; }
           else if (st.lights[st.sel] && (k === "px" || k === "py")) st.lights[st.sel][k === "px" ? "x" : "y"] = clamp(v / 100, 0, 1);
@@ -1392,7 +1458,7 @@
     };
     const toolBase = E.setTool;
     E.setTool = function (t) { if (isLT(t)) store.set("tool", t); return toolBase.apply(this, arguments); };
-    E.lights = { begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, fitGrids, setCamera, camPick: () => camPick, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
+    E.lights = { begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, fitGrids, setCamera, camPick: () => camPick, washInfo: (A) => { const P = (A && A.adj && A.adj.params) || {}, LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), g = gridOf(S.w, S.h, 256), F = new Float32Array(g.gw * g.gh * 3); return { walls: wallsOf(P).length, lights: wgLights(P, LT, (P.opts || {}).wb).length, cells: washWalls(F, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh), masked: !!washMask(P, g.gw, g.gh) }; }, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
   }
   const PCLights = Object.assign({ install }, pure);
   if (isNode) module.exports = PCLights;

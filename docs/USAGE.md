@@ -13183,6 +13183,12 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   (3.275.1) With the ceiling found, the **walls** come from its edge (no depth model needed), an empty **Lens** is estimated as
   the one that makes the walls square, and the floor / ceiling grids run **along the room** (a room photographed at an angle: the
   grid follows the walls and floorboards); the grids stop at the walls.
+- (3.276.0) **Light on the walls**: with the grids fitted, a ceiling light near a wall **washes it in a scallop** - its cone
+  meeting the wall, worked out in metres: dark just under the light, a bright arc widening downward, lower and softer the further
+  the light is from the wall. **Wash** on the top bar sets how strong (0 = off); windows and furniture (🧱 Surfaces) are left out.
+  The **Wall light** tool clicked on a wall grid puts the light **on that wall** - a small round glow flat on it (right-click ▸
+  Draw the fixture = a ring on the wall), dragged it slides along the wall, and it washes the wall above and below it. A refit
+  (a camera value typed) keeps it on its wall.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

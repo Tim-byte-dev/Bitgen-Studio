@@ -23,6 +23,8 @@
  *       seen from above - no depth needed), and the floor / ceiling grids are turned to run along the far wall (a room seen at an
  *       angle: its grid follows the floorboards, not the lens).
  *
+ * 3.276.0: wallWash - a downlight's cone met by a wall (a scallop), a sconce's up / down cones on its own wall (Node:
+ *   scripts/test-ie327600.js); onLevel / onWall / wallAt - picture <-> the floor, ceiling and walls in metres.
  * Pure (Node: scripts/test-ie327500.js): DEFAULTS, focalToFov, fovToFocal, camera, ray, project, toCam, toWorld, horizonOf,
  *   tiltAt, maskPts, fitLine, solve, wallsFrom, gridOf.
  */
@@ -265,6 +267,53 @@
     const r3 = (v) => (v == null ? null : Math.round(v * 1000) / 1000);
     return { fov: r3(K.fov), focal: r3(fovToFocal(K.fov)), tilt: r3(tilt), hc: r3(hc), hceil: r3(hceil), eye: r3(hc / hceil), alpha, beta, horizon: r3(horizonOf(K)), est, from, check: r3(check), fits: { floor: fl, ceiling: ce }, grids, walls, notes };
   }
+  /* ---------------- 3.276.0 (S2 part 2): light ON the walls, in metres ----------------
+   * Tim (9 Dec): "downlights should appear flat", the AI picture's arcs on the walls - a downlight near a wall washes it in a
+   * SCALLOP: its cone met by the wall's plane (a sharp arc on top, fading down); a wall light (sconce) sits flat on its wall and
+   * throws a cone up and one down along it. Everything from the fitted camera (camfit: fov, tilt, hc, hceil) and the wall grids
+   * ({n, d, s}: n.x + n.z = d on the ground, s = its extent along it). */
+  const camOf = (cf, W, H) => camera({ fov: cf.fov, tilt: cf.tilt, W, H });
+  /** a point of the picture (0..1) on the level plane h (world) -> world [x, h, z], or null (it does not meet it in front) */
+  function onLevel(K, hc, x, y, h) {
+    const R = ray(K, x, y), u = dot(R, K.up); if (Math.abs(u) < 1e-6) return null;
+    const t = (h - hc) / u; if (!(t > 0) || t > 500) return null;
+    return toWorld(K, [R[0] * t, R[1] * t, t], hc);
+  }
+  /** a point of the picture (0..1) on a wall's plane -> {P world, u (0..1 along its grid), v (0..1 up to the ceiling)} or null */
+  function onWall(K, hc, hceil, w, x, y) {
+    const R = ray(K, x, y), D = [dot(R, K.rt), dot(R, K.up), dot(R, K.fw)], dn = w.n[0] * D[0] + w.n[1] * D[2]; if (dn <= 1e-6) return null;
+    const t = w.d / dn, P = [D[0] * t, hc + D[1] * t, D[2] * t], ax = [w.n[1], -w.n[0]], sv = ax[0] * P[0] + ax[1] * P[2];
+    return { P, u: (sv - w.s[0]) / ((w.s[1] - w.s[0]) || 1), v: P[1] / (hceil || 1) };
+  }
+  /** a wall at (u along its grid, v up) -> world [x, h, z] */
+  function wallAt(w, u, v, hceil) { const ax = [w.n[1], -w.n[0]], sv = w.s[0] + u * (w.s[1] - w.s[0]); return [w.n[0] * w.d + ax[0] * sv, v * hceil, w.n[1] * w.d + ax[1] * sv]; }
+  /** a cone light: P (world), dir (unit), half (cone half-angle, radians), I, R (m: where it is at half strength), rgb 0..1 */
+  const coneLight = (P, dir, half, I, R, rgb) => ({ P, dir, cosOut: Math.cos(half), cosIn: Math.cos(half * 0.7), I, R, rgb });
+  /** WALL WASH: the cone lights landing on the walls -> added into F (Float32 gw x gh x 3, multipliers as lightMap2's). Each grid cell
+   *  whose ray meets a wall inside its grid gets, from each light in front of that wall: cone (smooth between its full and outer
+   *  angle) x Lambert on the wall (n . the light's direction) x 1 / (1 + (dist / R)^2) x I x k. mask(j) = how much of the cell IS
+   *  wall (0..1; windows / furniture out) - none = all. -> how many cells were lit */
+  function wallWash(F, gw, gh, cf, W, H, walls, lights, k, mask) {
+    if (!cf || !walls || !walls.length || !lights || !lights.length) return 0;
+    const K = camOf(cf, W, H), hc = cf.hc, hceil = cf.hceil; let n = 0;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      const q = j * gw + i, m = mask ? mask[q] : 1; if (!(m > 0.02)) continue;
+      let best = null;   // the nearest wall this cell's ray meets inside its grid
+      for (const w of walls) { const o = onWall(K, hc, hceil, w, (i + 0.5) / gw, (j + 0.5) / gh); if (o && o.u >= -0.02 && o.u <= 1.02 && o.v >= -0.02 && o.v <= 1.02) { const dd = Math.hypot(o.P[0], o.P[1] - hc, o.P[2]); if (!best || dd < best.dd) best = { o, w, dd }; } }
+      if (!best) continue;
+      const Q = best.o.P, w = best.w; let r = 0, g = 0, b = 0;
+      for (const L of lights) {
+        const vx = Q[0] - L.P[0], vy = Q[1] - L.P[1], vz = Q[2] - L.P[2], dist = Math.hypot(vx, vy, vz) || 1e-6;
+        const ndl = (w.n[0] * vx + w.n[1] * vz) / dist; if (ndl <= 0) continue;   // the light is behind this wall
+        const ca = (vx * L.dir[0] + vy * L.dir[1] + vz * L.dir[2]) / dist, cone = ca >= L.cosIn ? 1 : ca <= L.cosOut ? 0 : (ca - L.cosOut) / (L.cosIn - L.cosOut);
+        if (!cone) continue;
+        const a = L.I * cone * cone * (3 - 2 * cone) * ndl / (1 + (dist / L.R) * (dist / L.R)) * k * m;
+        r += L.rgb[0] * a; g += L.rgb[1] * a; b += L.rgb[2] * a;
+      }
+      if (r || g || b) { F[q * 3] += r; F[q * 3 + 1] += g; F[q * 3 + 2] += b; n++; }
+    }
+    return n;
+  }
   /** the grid lines of a quad (pts as a light plane's), n x n -> [[[x, y], [x, y]]] - the overlay draws them */
   function gridOf(pts, n, H) {
     const m = H || (root.PCMesh || (typeof module !== "undefined" && module.exports ? require("./pcmesh.js") : null));
@@ -273,7 +322,7 @@
     for (let i = 0; i <= N; i++) { out.push([m.applyH(Hm, i / N, 0), m.applyH(Hm, i / N, 1)]); out.push([m.applyH(Hm, 0, i / N), m.applyH(Hm, 1, i / N)]); }
     return out;
   }
-  const PCLightCam = { DEFAULTS, focalToFov, fovToFocal, camera, ray, project, toCam, toWorld, horizonOf, tiltAt, maskPts, fitLine, lowEdge, wallsFrom, wallsFromCeiling, fitWalls, solve, gridOf };
+  const PCLightCam = { DEFAULTS, focalToFov, fovToFocal, camera, ray, project, toCam, toWorld, horizonOf, tiltAt, maskPts, fitLine, lowEdge, wallsFrom, wallsFromCeiling, fitWalls, solve, gridOf, camOf, onLevel, onWall, wallAt, coneLight, wallWash };
   if (typeof module !== "undefined" && module.exports) module.exports = PCLightCam;
   else root.PCLightCam = PCLightCam;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.276.0": [
+      {
+        "id": "wash-scallop",
+        "text": "After ✨ Fit grids on a room photo: put a downlight on the ceiling close to a wall - the wall gets a scallop (dark just under the light, a bright arc widening downward); further from the wall the arc starts lower. The top bar's Wash sets how strong (0 = off); windows and furniture are left out",
+        "where": "🖼 Image editor ▸ 💡 Downlight + the top bar's Wash"
+      },
+      {
+        "id": "wash-sconce",
+        "text": "With the grids shown, the Wall light tool clicked on a wall grid: the light sits flat on that wall (a small round glow, Draw the fixture = a ring on the wall), drag it - it slides along the wall; it washes the wall above and below it. Typing a camera value (a refit) keeps it on its wall",
+        "where": "🖼 Image editor ▸ 💡 Wall light"
+      }
+    ],
     "3.275.1": [
       {
         "id": "cam-walls",
