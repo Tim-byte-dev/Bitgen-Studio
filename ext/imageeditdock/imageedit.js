@@ -2104,6 +2104,7 @@
     async function saveToImages(blob, name) {
       if (!S.w) { say("nothing to save"); return null; }
       if (!blob && S.wwwPath && E.wwwSave) { const back = await E.wwwSave(); if (back) return back; }   // 3.240.0: a picture of the site's www folder goes back there (pcwww.js)
+      if (!blob && S.depthBack && E.depthSave) { const back = await E.depthSave(); if (back) return back; }   // 3.291.0: a 🗺 Sketcher depth map goes back onto its solid (ppdepthmap.js)
       const stem = (S.name || "edited").replace(/\.[a-z0-9]+$/i, "");
       if (blob) {                                   // an already encoded picture (Export As, an action): Assets + Gallery
         const ext = (String(name || "").match(/\.([a-z0-9]+)$/i) || [0, "png"])[1];

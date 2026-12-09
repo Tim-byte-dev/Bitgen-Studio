@@ -286,7 +286,7 @@
     if (f.type === "pushface") return ICON.pushface + " " + f.name + " - " + fmt(f.dist);
     if (f.type === "facesweep") return ICON.facesweep + " " + f.name + " - " + fmt(f.dist) + (+f.angle ? ", bent " + f.angle + "°" : "") + (+f.scaleX !== 100 || +f.scaleY !== 100 ? ", end " + f.scaleX + " × " + f.scaleY + " %" : "");   // 3.170.0
     if (f.type === "offsetface") return ICON.offsetface + " " + f.name + " - inset " + fmt(f.inset) + (+f.depth ? ", " + fmt(f.depth) + " deep" : "");
-    if (f.type === "displace") return ICON.displace + " " + f.name + " - " + fmt(f.strength) + ((f.refs || []).length > 1 ? " (" + f.refs.length + " faces" + (f.spread === "each" ? ", each" : "") + ")" : "") + (f.rim === "move" ? " ↕ edges move" : "") + (f.map && f.map.name ? " · " + f.map.name : "");   // 3.242.0   // 3.290.0: + ↕ (D2)
+    if (f.type === "displace") return ICON.displace + " " + f.name + " - " + fmt(f.strength) + ((f.refs || []).length > 1 ? " (" + f.refs.length + " faces" + (f.spread === "each" ? ", each" : "") + ")" : "") + (f.rim === "move" ? " ↕ edges move" : "") + (f.detail === "pixel" ? " ▦ every pixel" : "") + (f.map && f.map.name ? " · " + f.map.name : "");   // 3.242.0   // 3.290.0: + ↕ (D2)   // 3.291.0: + ▦ (D3)
     if (f.type === "faceoffset") return ICON.faceoffset + " " + f.name + " - " + fmt(f.dist) + ((f.refs || []).length > 1 ? " (" + f.refs.length + " faces)" : "");   // 3.215.0
     if (f.type === "edgecurve") return ICON.edgecurve + " " + f.name + " - " + (f.how === "plane" ? "flat in " + (f.fname || "its face") : "free 3D");   // 3.214.0 (ppcurves.js)
     if (f.type === "vmove") return ICON.vmove + " " + f.name + " - " + (f.moves || []).length + " corner" + ((f.moves || []).length === 1 ? "" : "s");

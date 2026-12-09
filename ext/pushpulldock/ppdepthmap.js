@@ -9,8 +9,10 @@
  *     /api/imageedit/depth, the install box when it is missing) · 🖼 a canvas of the model (its picture as the map) - the map kept
  *     with the step (grey, ≤ 256 px), its thumbnail shown; Strength (a minus sinks), Midlevel (0.5 = grey is no change), Invert,
  *     Smooth (px), Points (4 … 48 across), Edge fade %; Several faces: One map across / Each face its own; Edges: Stay put / Move
- *     too (3.290.0 D2 - the edges and corners follow the map, the faces beside it rebuilt); Detail: Smooth solid (Every pixel -
- *     D3). The choices are REMEMBERED (localStorage pp.depth) for the next one.
+ *     too (3.290.0 D2 - the edges and corners follow the map, the faces beside it rebuilt); Detail: Smooth solid / Every pixel
+ *     (3.291.0 D3 - a height per pixel, flat faces, holes too). The choices are REMEMBERED (localStorage pp.depth) for the next one.
+ *   🎨 Paint… (3.291.0 D3): the map opens in the image editor as its own picture; 💾 / Ctrl+S there puts it back (paintMap /
+ *   saveBack - the open panel, else the step whose map has the same key).
  *   The engine: static/body3docc.js displaceFaces (MakeFilling through the face's edges + the moved points, sewn back - a real
  *   solid: booleans, fillets, holes, print, STEP).
  * Pure (Node: scripts/test-pp324200.js): greyOf, encode, lastOf, defaultsOf. */
@@ -69,6 +71,61 @@
     for (let i = 0; i < m.w * m.h; i++) { const v = bin.charCodeAt(i); id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
     g.putImageData(id, 0, 0); return c;
   }
+  /* ---- 3.291.0 D3: 🎨 PAINT THE MAP IN THE IMAGE EDITOR. The map (or a midlevel-grey one) opens there as its own picture; the
+     document remembers where it came from (S.depthBack {sid, key} - a per-document key in pcdocs.js) and 💾 / Ctrl+S puts it back
+     (E.depthSave, first in imageedit.js saveToImages): into the open 🗺 panel, else into the step whose map has that key (featSet -
+     rebuilt, one undo step). The key goes with the map (body3d keeps map.key). */
+  const newKey = () => "dm" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  function showDock(id, btn) {
+    const el = doc.getElementById(id); if (!el) return false;
+    try { if (el.classList.contains("dockgone") && typeof root.toggleDockGone === "function") root.toggleDockGone(id, btn); if (el.classList.contains("collapsed") && typeof root.toggleCollapse === "function") root.toggleCollapse(id); } catch (e) { /* fine */ }
+    return true;
+  }
+  function editor() {
+    if (!showDock("imageeditdock", "tIE")) throw new Error("the image editor is not installed (its extension)");
+    if (typeof root.mountImageEditor === "function") try { root.mountImageEditor(); } catch (e) { /* fine */ }
+    const E = root.imageEditorInstance && root.imageEditorInstance.E; if (!E) throw new Error("the image editor did not start");
+    return E;
+  }
+  /** a map's picture (grey) as a canvas */
+  function canvasOf(m) {
+    const c = doc.createElement("canvas"); c.width = m.w; c.height = m.h; const g = c.getContext("2d"), id = g.createImageData(m.w, m.h), bin = atob(m.g);
+    for (let i = 0; i < m.w * m.h; i++) { const v = bin.charCodeAt(i); id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
+    g.putImageData(id, 0, 0); return c;
+  }
+  /** a flat grey map (nothing painted yet: the midlevel grey = no change) */
+  function greyMap(w, h, v) { const g = new Uint8Array(w * h).fill(Math.max(0, Math.min(255, Math.round(v)))); return { w, h, g: encode(g), name: "🎨 painted", src: "paint" }; }
+  /** 🎨 Paint…: the step's map in the image editor (set = the panel's set, so the map keeps its key in the step) */
+  function paintMap(d, so, set) {
+    const s = root.PPSolid && root.PPSolid.sess(); if (!s) throw new Error("open the 🗺 Depth map panel first");
+    const key = (d.map && d.map.key) || newKey();
+    const m = d.map && d.map.g ? Object.assign({}, d.map, { key }) : Object.assign(greyMap(MAXPX, MAXPX, 255 * (Number.isFinite(+d.mid) ? +d.mid : 0.5)), { key });
+    if (!d.map || d.map.key !== key) set("map", m);
+    const E = editor(), name = "🗺 depth map · " + ((so && so.name) || "solid");
+    E.openImage(canvasOf(m), name);
+    E.S.depthBack = { sid: s.sid, key, name };
+    if (!E.depthSave) E.depthSave = () => saveBack(E);
+    say("🎨 the depth map is open in the image editor - paint it (white up, black down; the Midlevel grey stays); 💾 / Ctrl+S puts it back on the solid");
+    return key;
+  }
+  /** the image editor's 💾 on a depth-map picture: back into the open panel, else into its step */
+  async function saveBack(E) {
+    const t = E.S.depthBack; if (!t || !E.S.w) return null;
+    if (E.endText) E.endText();
+    const m = Object.assign(mapFrom(E.flatten(), "🎨 " + (E.S.name || "painted").replace(/^🗺 depth map · /, ""), "paint"), { key: t.key });
+    const P = root.PPSolid, s = P && P.sess();
+    if (s && s.type === "displace" && s.sid === t.sid && s.d.map && s.d.map.key === t.key) { P.setField("map", m); say("🎨 the painted map is in the 🗺 panel - ✓ to keep it"); return t.name; }
+    const M = root.H3PushPull && root.H3PushPull.state && root.H3PushPull.state.M;
+    for (const so of (M && M.solids) || []) {
+      const f = ((so.body && so.body.features) || []).find((x) => x.type === "displace" && x.map && x.map.key === t.key);
+      if (!f) continue;
+      const ok = await P.featSet(so.id, f.id, { map: m }, "🗺 depth map painted");
+      say(ok ? "🎨 the painted map is on " + so.name + " (one step - ↶ takes it back)" : "🎨 the painted map did not fit - see the 🗺 step's warning");
+      return ok ? t.name : null;
+    }
+    say("🎨 the 🗺 step this map belongs to is gone (undone or deleted) - load the picture again from 📁 Picture…");
+    return null;
+  }
   /** the step's panel (ppsolid's paintSess asks every helper file) */
   function fields(T, f) {
     if (T !== "displace") return false;
@@ -86,7 +143,8 @@
       s.onchange = async () => { const c = cvs.find((x) => String(x.id) === s.value); s.value = ""; if (!c) return; try { set("map", mapFrom(await loadImg(c.src), "🖼 " + c.name, "canvas"), true); } catch (e) { say("🗺 " + e.message); } };
       src.appendChild(s);
     }
-    const paintB = el("button", "ghost", "🎨 Paint…"); paintB.type = "button"; paintB.disabled = true; paintB.title = "Paint the map in the image editor - the next release (D3)"; src.appendChild(paintB);
+    const paintB = el("button", "ghost", "🎨 Paint…"); paintB.type = "button"; paintB.title = "Paint the map in the image editor (white up, black down) - 💾 / Ctrl+S there puts it back on the solid"; src.appendChild(paintB);
+    paintB.onclick = () => { try { paintMap(d, f.so, (k, v) => set(k, v, true)); } catch (e) { say("🎨 " + e.message); } };
     b.appendChild(src);
     if (d.map && d.map.g) { const r = el("div", "sr"); r.style.cssText = "display:flex;gap:6px;align-items:center"; r.appendChild(thumb(d.map)); r.appendChild(el("span", "", (d.map.name || "map") + " · " + d.map.w + " × " + d.map.h)); b.appendChild(r); }
     else b.appendChild(el("div", "sw", "⬆ load a depth map first"));
@@ -95,7 +153,8 @@
     num("Midlevel", "mid", 0, 1, 0.05, "the grey that stays where it is (0.5 = middle grey; 0 = black stays)");
     const inv = el("input"); inv.type = "checkbox"; inv.checked = !!d.invert; inv.onchange = () => set("invert", inv.checked); row("Invert", inv, "black up, white down");
     num("Smooth (px)", "smooth", 0, 40, 1, "blurs the map first - softer shapes, a calmer surface");
-    num("Points across", "grid", 4, 48, 1, "how many depth points across the face - more = finer, slower (it stays a solid)");
+    const gridIn = num("Points across", "grid", 4, 48, 1, d.detail === "pixel" ? "not used with Every pixel (one height per pixel of the map)" : "how many depth points across the face - more = finer, slower (it stays a solid)");
+    if (d.detail === "pixel" && gridIn) gridIn.disabled = true;
     const fadeRow = num("Edge fade %", "fade", 0, 50, 1, d.rim === "move" ? "not used while the edges move with the map" : "the band along the face's edges where the map eases to nothing, so the edges stay", 100);
     if (d.rim === "move" && fadeRow) fadeRow.disabled = true;   // row() hands back the input
     // the choices below are REMEMBERED for the next depth map (Tim: "remember context menu choices") - set() keeps them
@@ -103,8 +162,9 @@
     if (n > 1) pick("Several faces", "spread", [["one", "One map across them"], ["each", "Each face its own"]], "one picture flowing over all the faces, or the whole picture on each");
     pick("Edges", "rim", [["fixed", "Stay put"], ["move", "Move too"]], "Stay put: the face's edges hold and the map eases out along them (the faces beside it untouched). Move too: the edges and corners follow the map as well and the faces beside it are rebuilt to meet them (flat faces)");
     if (d.rim === "move") b.appendChild(el("div", "sw", "↕ the edges follow the map - the faces beside it stretch to meet them"));
-    pick("Detail", "detail", [["smooth", "Smooth solid"], ["pixel", "Every pixel (next release)"]], "a smooth surface through the points - it stays a solid for booleans, fillets and printing");
+    pick("Detail", "detail", [["smooth", "Smooth solid"], ["pixel", "Every pixel"]], "Smooth solid: a smooth surface through the Points across. Every pixel: one height for each pixel of the map (up to 128 across a face) - all its detail, faces with holes too (flat faces). Both stay a solid for booleans, fillets and printing; every pixel is heavier");
+    if (d.detail === "pixel") b.appendChild(el("div", "sw", "▦ every pixel of the map" + (d.map && d.map.w ? " (" + d.map.w + " × " + d.map.h + ")" : "") + ", up to 128 across a face - flat faces; heavier, still a solid"));
     return true;
   }
-  root.PPDepth = Object.assign({ start, fields, mapFrom, aiDepth, remember, last: () => lastOf(store.get()) }, pure);
+  root.PPDepth = Object.assign({ start, fields, mapFrom, aiDepth, remember, last: () => lastOf(store.get()), paintMap, saveBack, canvasOf }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

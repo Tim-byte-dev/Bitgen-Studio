@@ -11689,7 +11689,16 @@ area of a keyboard case, say), pick that solid (the **cutter**) and press **▣ 
   it like a push / pull. The faces beside it are rebuilt to meet the moved edges: a flat wall stays flat (stretched, its holes
   kept), a rounded or curved one is re-filled. An edge two molded faces share moves with both. **Edge fade %** is not used then
   (greyed). It works on flat faces; a curved face (a cylinder's side) keeps its edges - pick Stay put there. The ⏱ timeline
-  says **↕ edges move**. Coming: every-pixel detail (a mesh) and painting the map in the image editor.
+  says **↕ edges move**.
+- (3.291.0) **Detail: Every pixel** (the 🗺 panel): one height for each pixel of the map - up to 128 across a face; a bigger
+  map is read at that size - so text, patterns and a photo's ✨ depth keep their fine detail (Smooth solid draws a calm surface
+  through its Points across). It is still a real solid (holes, booleans, fillets, 3D print, STEP), only heavier, and it works
+  on flat faces - **faces with holes too** (Smooth solid refuses those). **Points across** is greyed while it is on; the ⏱ timeline
+  says **▦ every pixel**. With Edges: Move too the moved edges follow the same pixels.
+- (3.291.0) **🎨 Paint…** (the 🗺 panel): the map - or a plain midlevel-grey one - opens in the 🖼 image editor as its own
+  picture. Paint it with any tool (white up, black down, the Midlevel grey stays) and press **💾 / Ctrl+S**: the map goes back -
+  into the open 🗺 panel, or, once the step is made, into the step itself (one step; Ctrl+Z takes it back). Paint and 💾 again
+  as often as you like.
 - **⬍ Offset face** moves the picked face(s) out along their normal (a minus = in) by the Offset you type (or the Measurements box
   + Enter); ✓ OK = one step in the timeline. The faces round it **stretch to follow** - a slanted side stays on its slope (⇧
   Push/Pull adds a straight-sided block instead). Several picked faces move together.

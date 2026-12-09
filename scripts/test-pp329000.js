@@ -68,7 +68,7 @@ const near = (v, want, k) => Math.abs(v - want) <= Math.abs(want) * k;
   } catch (e) { check("the engine run finished", false, String(e && e.stack || e).slice(0, 900)); }
   // ---- the wiring
   const BS = read("static/body3docc.js"), DM = read("ext/pushpulldock/ppdepthmap.js"), SO = read("ext/pushpulldock/ppsolid.js");
-  check("body3docc: rimMoves (the corners / edges moved, the faces beside rebuilt) used by displaceFaces for rim \"move\"; exported", /function rimMoves\(R, body, faces, heightAt, n, span\)/.test(BS) && /const rimMap = move \? rimMoves\(R, body, faces, heightAt, n, span\) : null;/.test(BS) && /displaceFaces, rimMoves, fixFace \}/.test(BS));
+  check("body3docc: rimMoves (the corners / edges moved, the faces beside rebuilt) used by displaceFaces for rim \"move\"; exported", /function rimMoves\(R, body, faces, heightAt, n, span(, fine)?\)/.test(BS) && /const rimMap = move \? rimMoves\(R, body, faces, (heightAt|hAt), n, span/.test(BS) && /displaceFaces, rimMoves, fixFace[,}]/.test(BS));
   check("the panel: Edges ▸ Stay put / Move too (no more \"next release\" for it), Edge fade greyed while edges move, the choices remembered", /\["move", "Move too"\]/.test(DM) && !/Move too \(next release\)/.test(DM) && /if \(d\.rim === "move" && fadeRow\) fadeRow\.disabled = true;/.test(DM) && /x\.onchange = \(\) => set\(k, x\.value, true\)/.test(DM));
   const PS = (() => { const src = SO; return /f\.rim === "move" \? " ↕ edges move" : ""/.test(src); })();
   check("the timeline's label says ↕ edges move", PS);

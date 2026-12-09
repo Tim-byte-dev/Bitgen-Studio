@@ -731,7 +731,7 @@
     if (ok(f)) return f;
     const fx = new oc.ShapeFix_Face(f.wrapped); try { fx.Perform(new oc.Message_ProgressRange()); const g = R.cast(fx.Face()); return ok(g) ? g : f; } catch (e) { return f; } finally { fx.delete(); }
   }
-  function rimMoves(R, body, faces, heightAt, n, span) {
+  function rimMoves(R, body, faces, heightAt, n, span, fine) {
     const oc = R.getOC(), tolA = Math.max(1e-5, span * 2e-6);
     const normalOn = (x, p) => {                                   // the face's outward normal at p (as its picked one)
       let q = null; try { const v = x.F.normalAt(p); q = [v.x, v.y, v.z]; } catch (e) { q = null; }
@@ -756,7 +756,9 @@
         const k = 24, pts = []; for (let i = 0; i <= k; i++) { const u = i / k; pts.push(v3a(tup3(e.pointAt(u)), v3a(v3m(dA, 1 - u), v3m(dB, u)))); }
         edges.push([e, fit(pts)]); continue;
       }
-      const k = Math.max(12, Math.min(64, 2 * n)), pts = [], d0 = mean(on.map((x) => dispOf(x, a))), d1 = mean(on.map((x) => dispOf(x, b)));
+      let k = Math.max(12, Math.min(64, 2 * n));
+      if (fine > 0) { let L = 0, q = a; for (let i = 1; i <= 16; i++) { const r = tup3(e.pointAt(i / 16)); L += Math.hypot(...v3s(r, q)); q = r; } k = Math.max(12, Math.min(400, Math.ceil(L / fine))); }   // every pixel: a sample a pixel
+      const pts = [], d0 = mean(on.map((x) => dispOf(x, a))), d1 = mean(on.map((x) => dispOf(x, b)));
       let any = false;
       for (let i = 0; i <= k; i++) {
         const u = i / k, p = tup3(e.pointAt(u));
@@ -795,6 +797,67 @@
     };
     return { edge, face, moved: edges.length };
   }
+  /* ---- 3.291.0 D3: EVERY PIXEL (claude/PROPOSAL-DEPTHMAP.md). A flat face's new surface is a HEIGHT FIELD over its plane: one
+     height per pixel of the map (the map's pixel size on the face; at most 400 x 400), interpolated exactly by a B-spline
+     (GeomAPI_PointsToBSplineSurface.Interpolate(Z, X0, dX, Y0, dY) - u = X, v = Y in the face's own frame), the face then CUT OUT of
+     it by its own outline and holes (BRepBuilderAPI_MakeFace(surface, wire) + ShapeFix_Face for the pcurves) and sewn back - so it
+     STAYS A SOLID (booleans, fillets, STEP), only heavier. Edges stay put: the heights ease out over the Edge fade band and are 0
+     within 1.5 pixels of the edges (the old edges lie on it exactly). Edges move: no fade - the moved edges are sampled ON this
+     surface (rimMoves' heightAt = h). -> {S (the world surface), h(p) (the height at a point of the plane), d (the pixel size)} */
+  function pixelSurface(R, x, M, heightAt, o) {
+    const oc = R.getOC();
+    let n0 = x.m.avg; try { const q = x.F.normalAt(); const m = [q.x, q.y, q.z]; n0 = v3d(m, n0) < 0 ? v3m(m, -1) : m; } catch (e) { /* the mesh's */ }
+    n0 = v3u(n0);
+    let Lx = v3s(x.fr.x, v3m(n0, v3d(x.fr.x, n0))); Lx = Math.hypot(...Lx) > 1e-6 ? v3u(Lx) : frameOf(n0).x; const Ly = v3x(n0, Lx), O = x.m.P[0];
+    const loc = (p) => { const q = v3s(p, O); return [v3d(q, Lx), v3d(q, Ly)]; };
+    const L2 = x.m.P.map(loc); let X0 = Infinity, X1 = -Infinity, Y0 = Infinity, Y1 = -Infinity; for (const [u, v] of L2) { X0 = Math.min(X0, u); X1 = Math.max(X1, u); Y0 = Math.min(Y0, v); Y1 = Math.max(Y1, v); }
+    const [s0, s1, t0, t1] = x.box, ws = (s1 - s0) / Math.max(1, M.w - 1), wt = (t1 - t0) / Math.max(1, M.h - 1);
+    let d = Math.min(ws, wt); d = Math.max(d, (X1 - X0) / 127, (Y1 - Y0) / 127, 1e-6); d = Math.min(d, Math.max(X1 - X0, Y1 - Y0) / 8);   // ≤ 128 pixels across a face: a 256² surface took 30 s+ to DRAW (BRepMesh) on a smooth map
+    const mg = 2 * d; X0 -= mg; Y0 -= mg; X1 += mg; Y1 += mg;
+    const NX = Math.max(4, Math.ceil((X1 - X0) / d) + 1), NY = Math.max(4, Math.ceil((Y1 - Y0) / d) + 1);
+    // the border (mesh edges used by one triangle) in the plane's frame, for the fade / the still edges
+    const cnt = new Map(); for (const [a, b, c] of x.m.T) for (const [i, j] of [[a, b], [b, c], [c, a]]) { const k = i < j ? i + "," + j : j + "," + i; cnt.set(k, (cnt.get(k) || 0) + 1); }
+    const rim = [...cnt].filter(([, c]) => c === 1).map(([k]) => k.split(",").map((i) => L2[+i]));
+    const band = o.fadeK * Math.min(X1 - X0 - 2 * mg, Y1 - Y0 - 2 * mg);   // the face's smaller size (the margins off)
+    const segD = (q, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1e-18, u = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l)); return Math.hypot(q[0] - a[0] - u * dx, q[1] - a[1] - u * dy); };
+    const Z = new oc.NCollection_Array2_double(1, NX, 1, NY);
+    for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) {
+      const X = X0 + i * d, Y = Y0 + j * d, p = v3a(O, v3a(v3m(Lx, X), v3m(Ly, Y)));
+      let h = heightAt(x, p);
+      if (!o.move) { let dm = Infinity; for (const [a, b] of rim) { const v = segD([X, Y], a, b); if (v < dm) dm = v; } if (dm < 1.5 * d) h = 0; else if (band > 1e-12) { const f = Math.min(1, dm / band); h *= f * f * (3 - 2 * f); } }
+      Z.SetValue(i + 1, j + 1, h);
+    }
+    const bs = new oc.GeomAPI_PointsToBSplineSurface();
+    try { bs.Interpolate(Z, X0, d, Y0, d); } catch (e) { Z.delete(); bs.delete(); throw new Error("the depth map's surface did not build - a smaller map or Detail ▸ Smooth solid"); }
+    if (!bs.IsDone()) { Z.delete(); bs.delete(); throw new Error("the depth map's surface did not build - a smaller map or Detail ▸ Smooth solid"); }
+    const SL = bs.Surface(); Z.delete();
+    // the surface laid on the face: its own frame (O, n0, Lx) -> the world
+    const ax = new oc.gp_Ax3(new oc.gp_Pnt(O[0], O[1], O[2]), new oc.gp_Dir(n0[0], n0[1], n0[2]), new oc.gp_Dir(Lx[0], Lx[1], Lx[2])), tr = new oc.gp_Trsf(); tr.SetTransformation(ax); tr.Invert();
+    const mf = new oc.BRepBuilderAPI_MakeFace(SL, 1e-6), xf = new oc.BRepBuilderAPI_Transform(mf.Face(), tr, true), FW = R.cast(xf.Shape());
+    const S = oc.BRep_Tool.Surface(FW.wrapped); mf.delete(); xf.delete(); ax.delete(); tr.delete();
+    const SLv = SL.get ? SL.get() : SL;
+    const h = (p) => { const [u, v] = loc(p), q = SLv.Value(u, v), z = q.Z(); q.delete(); return z; };
+    return { S, h, d, bs, n0 };
+  }
+  /** an every-pixel face: the height field cut out by the face's outline and holes (moved ones when its edges move) */
+  function pixelFace(R, x, rimMap) {
+    const oc = R.getOC();
+    const outerE = x.F.clone().outerWire().edges, holesE = x.F.clone().innerWires().map((w) => w.edges);
+    const W = (L) => { const w = chainWire(R, rimMap ? L.map((e) => rimMap.edge(e)) : L); if (w.edges.length !== L.length) throw new Error("the face's outline did not join up"); return w; };
+    const make = (wo, hs) => {
+      const mf = new oc.BRepBuilderAPI_MakeFace(x.det.S, wo.wrapped, true); for (const h of hs) mf.Add(h.wrapped);
+      if (!mf.IsDone()) { mf.delete(); throw new Error("the depth map's surface could not be cut to the face"); }
+      const f = mf.Face(); mf.delete(); const fx = new oc.ShapeFix_Face(f); try { fx.Perform(new oc.Message_ProgressRange()); return R.cast(fx.Face()); } finally { fx.delete(); }
+    };
+    const rev = (w) => R.cast(w.wrapped.Reversed());
+    let wo = W(outerE), f = make(wo, []), a0 = R.measureArea(f);
+    if (a0 < 0) { wo = rev(wo); f = make(wo, []); a0 = R.measureArea(f); }   // the outline the surface's way round
+    const hs = holesE.map((L) => { const w = W(L), a = R.measureArea(make(wo, [w])); return a > a0 + 1e-9 ? rev(w) : w; });   // holes the other way
+    if (hs.length) f = make(wo, hs);
+    const c = new oc.BRepCheck_Analyzer(f.wrapped, true, false), ok = c.IsValid(); c.delete();
+    if (!ok) throw new Error("the depth map's surface could not be cut to the face - more Smooth, or Detail ▸ Smooth solid");
+    return f;
+  }
   function displaceFaces(R, body, op) {
     const oc = R.getOC();
     if (!(Math.abs(+op.strength) > 1e-9)) throw new Error("the strength is 0");
@@ -803,9 +866,11 @@
     const n = Math.max(4, Math.min(48, Math.round(+op.grid || 20))), mid = Number.isFinite(+op.mid) ? +op.mid : 0.5, fadeK = Math.max(0, Math.min(0.5, op.fade == null ? 0.08 : +op.fade));
     const bb = body.boundingBox.bounds, span = Math.hypot(bb[1][0] - bb[0][0], bb[1][1] - bb[0][1], bb[1][2] - bb[0][2]) || 1;
     const faces = op.refs.map((ref) => { const F = faceAt(R, body, ref); if (!F) throw new Error("a picked face is gone (an earlier feature changed it)"); return { F, ref }; });
+    const pixel = op.detail === "pixel";                                // 3.291.0 D3: every pixel - a height-field surface (pixelSurface)
     for (const x of faces) {
       const outer = x.F.clone().outerWire().edges.length, all = x.F.edges.length;   // outerWire() deletes its face (3.170 lesson) - a clone's
-      if (outer !== all) throw new Error("a face with holes in it is not molded yet - pick a face without holes");
+      if (pixel && x.F.geomType !== "PLANE") throw new Error("Detail: Every pixel works on flat faces - a curved face: Detail ▸ Smooth solid");
+      if (outer !== all && !pixel) throw new Error("a face with holes in it is molded with Detail ▸ Every pixel (Smooth solid fills one outline)");
       if (op.rim === "move" && x.F.geomType !== "PLANE") throw new Error("Edges: Move too works on flat faces - a curved face keeps its edges (Edges: Stay put)");   // 3.290.0
       x.m = faceTris(x.F, x.ref, Math.min(0.05 * span, Math.max(0.002 * span, 0.01)));
     }
@@ -820,8 +885,11 @@
     const made = new Map(), move = op.rim === "move";
     /** the map's height at a point of face x (its grey under the point in the face's frame) */
     const heightAt = (x, p) => { const [s0, s1, t0, t1] = x.box; let gv = mapAt(M, (v3d(p, x.fr.x) - s0) / Math.max(1e-9, s1 - s0), (v3d(p, x.fr.y) - t0) / Math.max(1e-9, t1 - t0)); if (op.invert) gv = 1 - gv; return (+op.strength) * (gv - mid); };
-    const rimMap = move ? rimMoves(R, body, faces, heightAt, n, span) : null;   // 3.290.0 D2: the edges move with the map
+    if (pixel) for (const x of faces) x.det = pixelSurface(R, x, M, heightAt, { move, fadeK });
+    const hAt = pixel ? (x, p) => x.det.h(p) : heightAt;                 // every pixel: the moved edges sampled ON its surface
+    const rimMap = move ? rimMoves(R, body, faces, hAt, n, span, pixel ? Math.min(...faces.map((x) => x.det.d)) : 0) : null;   // 3.290.0 D2: the edges move with the map
     for (const x of faces) {
+      if (pixel) { made.set(x.F, pixelFace(R, x, rimMap)); continue; }
       const { P, N, T } = x.m, st = x.st, [s0, s1, t0, t1] = x.box, ws = Math.max(1e-9, s1 - s0), wt = Math.max(1e-9, t1 - t0);
       // the face's own size in the frame + its border (edges used by one triangle), for the fade
       let fs0 = Infinity, fs1 = -Infinity, ft0 = Infinity, ft1 = -Infinity; for (const [s, t] of st) { fs0 = Math.min(fs0, s); fs1 = Math.max(fs1, s); ft0 = Math.min(ft0, t); ft1 = Math.max(ft1, t); }
@@ -859,7 +927,7 @@
       made.set(x.F, nf);
     }
     if (rimMap) for (const f of body.faces) { if ([...made.keys()].some((F) => f.wrapped.IsSame(F.wrapped))) continue; const nf = rimMap.face(f); if (nf) made.set(f, nf); }   // the faces beside it, re-filled
-    const sw = new oc.BRepBuilderAPI_Sewing(Math.max(rimMap ? 2e-3 : 1e-4, span * 1e-5), true, true, true, false);
+    const sw = new oc.BRepBuilderAPI_Sewing(Math.max(rimMap ? 2e-3 : pixel ? 5e-4 : 1e-4, span * 1e-5), true, true, true, false);
     for (const f of body.faces) { let rep = null; for (const [F, nf] of made) if (f.wrapped.IsSame(F.wrapped)) rep = nf; sw.Add((rep || f).wrapped); }
     sw.Perform(new oc.Message_ProgressRange());
     const fx = new oc.ShapeFix_Solid(); let out;
@@ -1282,7 +1350,11 @@
       // 3.171.0: job.maxTris - a mesh past it is made again coarser (the tolerance × 2, the angle × 1.5, up to 4 times) instead
       // of being refused: a pipe along a smooth path made 40 000 - 80 000 triangles (the swept surface's many knots); the solid
       // itself (its volume, STEP) is exact either way - only the drawing is coarser (coarse = how many times)
-      let tol = job.tol || 0.05, at = job.atol || 0, m = meshOf(body, tol, at, solidVol), k = 0;
+      let tol = job.tol || 0.05, at = job.atol || 0, k = 0;
+      // 3.291.0: an every-pixel face (a 128² B-spline) is drawn at about half a pixel and a looser angle - BRepMesh made 280 000+
+      // triangles of a smooth map at the usual 1 / 1000 (the solid itself stays exact)
+      if ((job.ops || []).some((o) => o.op === "displace" && o.detail === "pixel")) { const b = body.boundingBox.bounds, sp = Math.hypot(b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]); tol = Math.max(tol, sp / 256); at = Math.max(at, 0.35); }
+      let m = meshOf(body, tol, at, solidVol);
       while (job.maxTris && m.triangles.length / 3 > job.maxTris && k < 4) { tol *= 2; at = Math.min(0.5, (at > 0 ? at : 0.1) * 1.5); m = meshOf(body, tol, at, solidVol); k++; }
       // 3.176.0: each ✏ surface sketch's curves as lines (the body's space) - {id, lines, kind (what it was laid on), note}
       const sk = Object.keys(sketches || {}).map((id) => { const x = sketches[id]; let lines = new Float32Array(0); try { lines = Float32Array.from(x.edges.meshEdges({ tolerance: tol, angularTolerance: at > 0 ? at : 0.1 }).lines); } catch (e) { /* none */ } return { id, lines, kind: x.kind, note: x.note }; });
@@ -1292,7 +1364,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace };
+  const Body3DOCC = { load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

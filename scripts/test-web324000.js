@@ -33,7 +33,7 @@ try {
   check("pcwww.js: in ext.json after pcstar.js; installed after PCWebAi (it uses E.views); the bar's prompt prefix wvAi",
     EX.scripts[EX.scripts.indexOf("pcstar.js") + 1] === "pcwww.js" && IE.indexOf("win.PCWww.install(E)") > IE.indexOf("win.PCWebAi.install(E)") && IE.indexOf("win.PCWebAi.install(E)") > IE.indexOf("win.PCViews.install(E)") && /prefix: "wvAi"/.test(WV));
   check("Save: a picture from www goes back there first (E.wwwSave in saveToImages); wwwPath is a per-document key",
-    /if \(!blob && S\.wwwPath && E\.wwwSave\) \{ const back = await E\.wwwSave\(\); if \(back\) return back; \}/.test(IE) && /"bits", "wwwPath"\]/.test(DC) && /wwwPath: null \}/.test(DC) && /api\("\/api\/web\/upload", \{ path: p, b64 \}\)/.test(WV));
+    /if \(!blob && S\.wwwPath && E\.wwwSave\) \{ const back = await E\.wwwSave\(\); if \(back\) return back; \}/.test(IE) && /"bits", "wwwPath"[,\]]/.test(DC) && /wwwPath: null[,}]/.test(DC) && /api\("\/api\/web\/upload", \{ path: p, b64 \}\)/.test(WV));
   check("Web View's preview = the www page, scripts run (never same-origin), room for the bar; Build Website always into www",
     /E\.www\.previewUrl && E\.www\.previewUrl\(\)\) \|\| "\/sites-preview\/"/.test(VS) && /sandbox="allow-scripts allow-forms allow-popups allow-modals" title="Website preview"/.test(VS) && /E\.www\.barH \? E\.www\.barH\(\)/.test(VS)
     && /const toWww = true;/.test(ST) && /id="siteWww" checked disabled/.test(ST));
