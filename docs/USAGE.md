@@ -13210,6 +13210,14 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   box away and leaves its faces as free grids (each corner on its own - a room that is not a box). No box yet: **📦 Box** on the
   top bar - click the floor where the back wall meets it, its left end then its right end. With a drawn or edited box a typed lens or
   tilt keeps its corners where they are, a typed camera or ceiling height scales the whole room.
+- (3.280.0) **💡 Lights on the box + an offset**: with a 📦 box, a ceiling light you click in is **fixed to the ceiling** - a
+  **Hanging light** hangs 0.6 m below it (click where the pendant should be; a dashed line with ↕ shows the drop, and with Draw the
+  fixture its cord is drawn), a **Bulb** 0.4 m, a **Downlight** sits in it and aims at the floor straight below; a **Wall light**
+  clicked on a wall sits 8 cm off that wall. Pick one: the top bar shows **On** (⬆ ceiling, ⬇ floor, ▮ back, ◧ left, ◨ right wall,
+  or — for a free light on the picture) and **Off m** - how far it stands off its face (or drag its blue arrow); on the floor it is
+  a lamp of that height. Dragged, a light slides over its face at its offset. The light really comes from there: the washes on the
+  walls and the furniture's shadows follow it. When the box changes (a corner dragged, L / W / H typed) the lights keep their place in
+  the room - a pendant stays the same distance below the ceiling. Lights from before are put on the box by themselves.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

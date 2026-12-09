@@ -191,7 +191,61 @@
   }
   /** the camera scaled with the room (a typed camera / ceiling height with the picture kept: every length x k) */
   function scale(bx, k) { const b = norm(bx); return Object.assign({}, bx, { x0: r3(b.x0 * k), z0: r3(b.z0 * k), L: r3(b.L * k), W: r3(b.W * k), H: r3(b.H * k) }); }
-  const PCRoomBox = { CORNERS, MIN, axes, norm, world, local, corners, cornersPx, nearB, faces, faceToBox, boxToFace, rel, unrel, carry, fromFit, fromFloor, solve, dragTargets, dragSolve, held, scale };
+  /* ---- 3.280.0 (B2): a thing ON a face + an OFFSET into the room - on = {face, u, v, off}: u / v the share of the WHOLE face (0..1 - the
+     floor / ceiling: across, away; the back wall: across, up; a side wall: away, up), off metres into the room along the face's inward
+     normal (a pendant 0.6 m below the ceiling, a sconce 0.08 m off its wall, a floor lamp's height). The box changing keeps it in its
+     place in the room by itself (shares, not metres). ---- */
+  const FACES = ["floor", "ceiling", "back", "left", "right"];
+  /** a face's inward normal (into the room) in the world */
+  function inward(bx, face) {
+    const A = axes(norm(bx).turn);
+    return face === "floor" ? [0, 1, 0] : face === "ceiling" ? [0, -1, 0] : face === "back" ? [-A.n[0], 0, -A.n[1]] : face === "left" ? [A.u[0], 0, A.u[1]] : [-A.u[0], 0, -A.u[1]];
+  }
+  /** (u, v) of a face -> the box's frame [a, b, h] */
+  function faceLocal(b, face, u, v) {
+    if (face === "floor" || face === "ceiling") return [b.x0 + u * b.L, b.z0 + v * b.W, face === "floor" ? 0 : b.H];
+    if (face === "back") return [b.x0 + u * b.L, b.z0 + b.W, v * b.H];
+    return [face === "left" ? b.x0 : b.x0 + b.L, b.z0 + u * b.W, v * b.H];
+  }
+  /** the box's frame -> (u, v) of a face (the coordinate across it ignored) */
+  function localFace(b, face, l) {
+    if (face === "floor" || face === "ceiling") return [(l[0] - b.x0) / b.L, (l[1] - b.z0) / b.W];
+    if (face === "back") return [(l[0] - b.x0) / b.L, l[2] / b.H];
+    return [(l[1] - b.z0) / b.W, l[2] / b.H];
+  }
+  /** on -> the world point (off: override the offset - 0 = where it is fixed to the face) */
+  function onPoint(bx, on, off) {
+    const b = norm(bx), l = faceLocal(b, on.face, +on.u || 0, +on.v || 0), w = world(b, l[0], l[1], l[2]), n = inward(b, on.face), o = off == null ? +on.off || 0 : +off;
+    return [w[0] + n[0] * o, w[1] + n[1] * o, w[2] + n[2] * o];
+  }
+  /** a world point -> on for that face (its distance into the room = off) */
+  function onFrom(bx, face, P) {
+    const b = norm(bx), l = local(b, P), uv = localFace(b, face, l), w0 = onPoint(b, { face, u: uv[0], v: uv[1] }, 0), n = inward(b, face);
+    return { face, u: r4(uv[0]), v: r4(uv[1]), off: r3((P[0] - w0[0]) * n[0] + (P[1] - w0[1]) * n[1] + (P[2] - w0[2]) * n[2]) };
+  }
+  /** the picture's ray through (x, y) (0..1) met by the face's plane moved `off` into the room -> {face, u, v, off, P, t} (u / v may run
+   *  past 0..1) or null (it does not meet it in front of the lens) */
+  function hitOn(bx, cam, W, H, face, off, x, y) {
+    const C = CAM(), K = camOf(cam, W, H), R = C.ray(K, x, y), D = [R[0] * K.rt[0] + R[1] * K.rt[1] + R[2] * K.rt[2], R[0] * K.up[0] + R[1] * K.up[1] + R[2] * K.up[2], R[0] * K.fw[0] + R[1] * K.fw[1] + R[2] * K.fw[2]];
+    const b = norm(bx), n = inward(b, face), Q = onPoint(b, { face, u: 0, v: 0 }, off || 0), O = [0, +cam.hc, 0], dn = n[0] * D[0] + n[1] * D[1] + n[2] * D[2]; if (Math.abs(dn) < 1e-9) return null;
+    const t = (n[0] * (Q[0] - O[0]) + n[1] * (Q[1] - O[1]) + n[2] * (Q[2] - O[2])) / dn; if (!(t > 1e-4) || t > 1e4) return null;
+    const P = [O[0] + D[0] * t, O[1] + D[1] * t, O[2] + D[2] * t], uv = localFace(b, face, local(b, P));
+    return { face, u: r4(uv[0]), v: r4(uv[1]), off: off || 0, P, t };
+  }
+  /** the first face (of `list`, default all but the hidden front) the ray through (x, y) meets inside it -> hitOn's answer or null */
+  function faceAt(bx, cam, W, H, x, y, list) {
+    let best = null;
+    for (const f of list || FACES) { const h = hitOn(bx, cam, W, H, f, 0, x, y); if (h && h.u >= -0.001 && h.u <= 1.001 && h.v >= -0.001 && h.v <= 1.001 && (!best || h.t < best.t)) best = h; }
+    return best;
+  }
+  /** where a thing on a face shows on the picture: its point (with the offset) and where it is fixed (no offset) -> {x, y, ax, ay, z, az}
+   *  (z / az = how far in front of the lens) or null (behind it) */
+  function onPx(bx, cam, W, H, on) {
+    const C = CAM(), K = camOf(cam, W, H), P = C.toCam(K, onPoint(bx, on), +cam.hc), A = C.toCam(K, onPoint(bx, on, 0), +cam.hc);
+    if (!(P[2] > 1e-3) || !(A[2] > 1e-3)) return null;
+    const p = C.project(K, P), a = C.project(K, A); return { x: p[0], y: p[1], ax: a[0], ay: a[1], z: P[2], az: A[2] };
+  }
+  const PCRoomBox = { CORNERS, MIN, axes, norm, world, local, corners, cornersPx, nearB, faces, faceToBox, boxToFace, rel, unrel, carry, fromFit, fromFloor, solve, dragTargets, dragSolve, held, scale, FACES, inward, onPoint, onFrom, hitOn, faceAt, onPx };
   if (isNode) module.exports = PCRoomBox;
   else root.PCRoomBox = PCRoomBox;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -197,7 +197,7 @@
   }
   /** the soft glow round each light that shows it (show "glow" - the default; "invisible" = none) -> [{x, y, r, rgb, a}] in 0..1 */
   function glow(lights, wb) {
-    return (lights || []).filter((L) => !L.hidden && L.type !== "sun" && L.type !== "sign" && (L.show || "glow") !== "invisible").map((L) => ({ x: L.x, y: L.y, pu: L.pu == null ? null : L.pu, pv: L.pv == null ? null : L.pv, wg: L.wg || null, kind: L.kind, x2: L.type === "line" ? (L.x2 == null ? L.x + (L.len || 0.18) : L.x2) : null, y2: L.type === "line" ? (L.y2 == null ? L.y : L.y2) : null, r: 0.012 + 0.018 * Math.min(1.5, lumensI(L.lumens)), rgb: wbRGB(L.kelvin, wb), a: clamp(0.35 + 0.25 * lumensI(L.lumens), 0, 0.95) }));
+    return (lights || []).filter((L) => !L.hidden && L.type !== "sun" && L.type !== "sign" && (L.show || "glow") !== "invisible").map((L) => ({ x: L.x, y: L.y, pu: L.pu == null ? null : L.pu, pv: L.pv == null ? null : L.pv, wg: L.wg || null, hang: hangs(L), kind: L.kind, x2: L.type === "line" ? (L.x2 == null ? L.x + (L.len || 0.18) : L.x2) : null, y2: L.type === "line" ? (L.y2 == null ? L.y : L.y2) : null, r: 0.012 + 0.018 * Math.min(1.5, lumensI(L.lumens)), rgb: wbRGB(L.kelvin, wb), a: clamp(0.35 + 0.25 * lumensI(L.lumens), 0, 0.95) }));
   }
   /** 3.252.0 (L2 - right-click ▸ Draw the fixture): simple shapes for a light's fixture, in picture pixels -> [{t: line | rect |
    *  ellipse | poly, pts | x y w h, fill, stroke, lw, emit (the lit part, in the light's colour)}]; s = the fixture's size */
@@ -378,12 +378,14 @@
     return uv;
   }
   /** the lights as the maths uses them: one on the plane gets its place from (pu, pv) and its reach / height scaled by k */
+  /** 3.280.0 (B2): a light hanging OFF its face (a pendant below the ceiling, a lamp above the floor) - drawn round, not flat on it */
+  const hangs = (L) => !!(L && L.on && +L.on.off > (L.on.face === "ceiling" || L.on.face === "floor" ? 0.05 : 0.2));
   function planeLights(lights, plane) {
     const pl = planeOf(plane);
     return (lights || []).map((q) => {
       if (!pl || q.pu == null || q.pv == null) return q;
-      const J = planeJ(pl, q.pu, q.pv), k = clamp(J.k, 0.05, 4);
-      return Object.assign({}, q, { x: J.x, y: J.y, reach: (q.reach == null ? 70 : +q.reach) * k, height: (q.height == null ? 35 : +q.height) * k, soft: (q.soft == null ? 20 : +q.soft) * k, pk: k });
+      const J = planeJ(pl, q.pu, q.pv), k = clamp(J.k * (q.on && q.zk ? +q.zk : 1), 0.05, 4);   // 3.280.0: a light on the 📦 box keeps its own place (its offset), nearer = bigger
+      return Object.assign({}, q, { x: q.on ? q.x : J.x, y: q.on ? q.y : J.y, reach: (q.reach == null ? 70 : +q.reach) * k, height: (q.height == null ? 35 : +q.height) * k, soft: (q.soft == null ? 20 : +q.soft) * k, pk: k });
     });
   }
   /** where the plane's own surface is on a w x h grid (1 = the ceiling itself, fading out just past its far edge): a light set INTO
@@ -541,7 +543,7 @@
     }
     return { D: Dc, Dbase: Db, front: { low, edge, alpha: all } };
   }
-  const pure = { SURF_KINDS, glossMap, windowGhost, horizonY, mirrorY, wbRGB, PLANE0, planeOf, planeJ, toPlane, planeLights, planeMask, planeGrid, coneShape, SIGN_MODES, signRGB, signMaps, signApply, signBox, frontScene, kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo, parseHDR, envFromPixels, shrinkEnv, envDir, normEnv, irradiance, sampleEq, ENVS, envPreset, maskGrid, maskFromSel, packEnv, unpackEnv, makeEnv };
+  const pure = { hangs, SURF_KINDS, glossMap, windowGhost, horizonY, mirrorY, wbRGB, PLANE0, planeOf, planeJ, toPlane, planeLights, planeMask, planeGrid, coneShape, SIGN_MODES, signRGB, signMaps, signApply, signBox, frontScene, kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo, parseHDR, envFromPixels, shrinkEnv, envDir, normEnv, irradiance, sampleEq, ENVS, envPreset, maskGrid, maskFromSel, packEnv, unpackEnv, makeEnv };
 
   /* ---------------- the page ---------------- */
   function install(E) {
@@ -625,7 +627,7 @@
       const T0 = g.getTransform ? g.getTransform() : null;
       for (const q of glow(lights, wb)) {
         const wpl = q.wg && wp ? wp(q.wg) : null;   // 3.276.0: a wall light on a wall grid - flat on its wall
-        if (((pl && q.pu != null) || wpl) && q.x2 == null) {   // flat: drawn at the origin in the plane's frame
+        if (((pl && q.pu != null) || wpl) && q.x2 == null && !q.hang) {   // flat: drawn at the origin in the plane's frame (3.280.0: not a pendant hanging off it)
           const M = Math.max(W, H), rr = wpl ? q.r * 8 : q.r * M, halo = rr * 2.4;   // on a wall: metres (q.r 0.03 = a 0.24 m glow)
           if (wpl) inWall(g, wpl, q.wg.u, q.wg.v, q.x * W, q.y * H, W, H); else inPlane(g, pl, q.pu, q.pv, q.x * W, q.y * H, W, H);
           const gr = g.createRadialGradient(0, 0, 0, 0, 0, halo); gr.addColorStop(0, `rgba(${q.rgb.join(",")},${q.a * 0.55})`); gr.addColorStop(0.35, `rgba(${q.rgb.join(",")},${q.a * 0.18})`); gr.addColorStop(1, `rgba(${q.rgb.join(",")},0)`);
@@ -650,7 +652,8 @@
       for (const L of lights) {
         if (L.show !== "fixture" || L.hidden) continue;
         const lit = `rgb(${wbRGB(L.kelvin, wb).map((v) => Math.round(v * 0.25 + 191)).join(",")})`, wpl = L.wg && wp ? wp(L.wg) : null;
-        if (((pl && L.pu != null) || wpl) && L.type !== "line") {   // 3.271.0: on the 📐 plane - flush with it, as a downlight in a ceiling is: a trim ring + its lit lens (3.276.0: a wall light on its wall)
+        if (hangs(L) && L.ax != null && L.on.face === "ceiling") { g.save(); g.beginPath(); g.moveTo(L.ax * W, L.ay * H); g.lineTo(L.x * W, L.y * H); g.lineWidth = Math.max(1, Math.max(W, H) * 0.0015); g.strokeStyle = "#2b2b2e"; g.stroke(); g.restore(); }   // 3.280.0: a pendant's cord from the ceiling
+        if (((pl && L.pu != null) || wpl) && L.type !== "line" && !hangs(L)) {   // 3.271.0: on the 📐 plane - flush with it, as a downlight in a ceiling is: a trim ring + its lit lens (3.276.0: a wall light on its wall)
           const s = (wpl ? 0.22 : Math.max(W, H) * 0.028) * clamp(L.size == null ? 1 : +L.size, 0.2, 5);   // on a wall: a 0.14 m trim ring
           g.save(); if (wpl) inWall(g, wpl, L.wg.u, L.wg.v, L.x * W, L.y * H, W, H); else inPlane(g, pl, L.pu, L.pv, L.x * W, L.y * H, W, H);
           g.beginPath(); g.arc(0, 0, s * 0.62, 0, Math.PI * 2); g.fillStyle = "#c9ccd1"; g.fill();
@@ -769,6 +772,7 @@
       const kept = Object.assign({}, store.get("opts", {})); if (L) { delete kept.wb; delete kept.bounce; delete kept.diffuse; delete kept.reflect; delete kept.eye; }
       st = { L, lights: clone(P.lights || []), sun: clone(P.sun || null), opts: Object.assign({ depth: "quick", dim: 25, shine: 20, shape: 60, shadows: true }, L ? {} : { wb: 4000, bounce: 40, diffuse: 70, reflect: 35, eye: 55 }, kept, P.opts || {}), env: V, envP: P.env || null, scope: P.scope || "all", ai: P.ai || null, plane: clone(P.plane || null), sel: 0, fast: false, lastP: L ? L.adj.params : null };
       st.sel = sel >= 0 && sel < st.lights.length ? sel : st.lights.length ? 0 : -1;
+      if (boxOf(P) && P.camfit && st.lights.some((q) => !q.on && (q.pu != null || q.wg))) { st.lights.forEach((q) => toOn(q, P)); placeOn(st.lights, P); }   // 3.280.0: a 3.279 box's lights onto it (kept at the next change)
       return st;
     }
     /** the old (3.251 - 3.253) baked 💡 Lighting layer becomes a live one; the baked copy is hidden */
@@ -898,6 +902,7 @@
         const pl = w ? planeOf({ pts: w.pts }) : null, uv = pl ? toPlane(pl, L.x, L.y) : null;
         if (uv) { q.wg = { i: w.i, u: uv[0], v: uv[1] }; if (w.face) q.wg.face = w.face; } else delete q.wg; return q;
       });
+      if (box) { const Pn = { box, camfit: out.camfit, grids, plane: out.plane || (ce ? { pts: ce.pts } : null) }, LS = clone(out.lights || Q.lights || []); LS.forEach((L) => toOn(L, Pn)); placeOn(LS, Pn); out.lights = LS; }   // 3.280.0 (B2): lights on the box, by their place in the room
       if (r.from.hc || !r.est.hc || !r.est.hceil) out.opts = Object.assign({}, Q.opts, { eye: Math.round(clamp(r.eye * 100, 5, 95)) });   // the reflections' Eye = camera / ceiling (not from the two defaults alone)
       return out;
     }
@@ -946,6 +951,48 @@
     const boxOf = (P) => (P && P.box && RB() ? P.box : null);
     const camNow = (P) => { const cf = P.camfit || {}, cam = P.camera || {}, D = CAM().DEFAULTS; return { fov: cf.fov != null ? +cf.fov : cam.fov != null ? +cam.fov : D.fov, tilt: cf.tilt != null ? +cf.tilt : cam.tilt != null ? +cam.tilt : 0, hc: cf.hc != null ? +cf.hc : cam.hc != null ? +cam.hc : D.hc }; };
     const boxSay = (b) => `📦 ${r2(b.L)} × ${r2(b.W)} × ${r2(b.H)} m`;
+    /* ---- 3.280.0 (B2 of claude/PROPOSAL-ROOM-BOX.md): LIGHTS ON THE BOX + AN OFFSET - L.on = {face: floor | ceiling | back | left | right,
+       u, v (shares of the whole face), off (m into the room)} is the truth; x / y (the light, its offset in), ax / ay (where it is fixed),
+       pu / pv (a ceiling light on the 📐 plane), wg (a wall light on its wall grid) and zk are worked out from it, so everything that
+       read them (glows, fixtures, washes, reflections, the 2D light) keeps working. A pendant hangs `off` below the ceiling, a sconce
+       sits `off` from its wall, a floor lamp `off` above the floor. ---- */
+    const ON_DEF = { down: ["ceiling", 0], hanging: ["ceiling", 0.6], bulb: ["ceiling", 0.4], wall: ["wall", 0.08] };
+    function placeOn(LS, P) {
+      const B = RB(), bx = boxOf(P); if (!bx || !P.camfit) return;
+      const cam = camNow(P), pl = P.plane ? planeOf(P.plane) : null, R4 = (v) => Math.round(v * 1e4) / 1e4;
+      for (const L of LS) {
+        if (!L.on) continue;
+        const q = B.onPx(bx, cam, S.w, S.h, L.on); if (!q) continue;
+        const dx = q.x - L.x, dy = q.y - L.y; if (L.tx != null) { L.tx = R4(L.tx + dx); L.ty = R4(L.ty + dy); } if (L.x2 != null) { L.x2 += dx; L.y2 += dy; }
+        L.x = R4(q.x); L.y = R4(q.y); L.ax = R4(q.ax); L.ay = R4(q.ay); L.zk = Math.round(q.az / q.z * 1000) / 1000;
+        delete L.pu; delete L.pv; delete L.wg;
+        if (L.on.face === "ceiling") { const uv = pl ? toPlane(pl, q.ax, q.ay) : null; if (uv) { L.pu = uv[0]; L.pv = uv[1]; } }
+        else if (L.on.face !== "floor") { const i = (P.grids || []).findIndex((g) => g.face === L.on.face), wp = i >= 0 ? wallPl(P.grids[i]) : null, uv = wp ? toPlane(wp, q.ax, q.ay) : null; if (uv) L.wg = { i, face: L.on.face, u: R4(uv[0]), v: R4(uv[1]) }; }
+      }
+    }
+    /** a light without `on` (3.271 - 3.279: on the 📐 plane by pu / pv, on a wall grid by wg) -> on, from where it is on the picture with
+     *  the box + camera it was placed with (a wall light then sits 8 cm off its wall, as it lit before) */
+    function toOn(L, P) {
+      const B = RB(), bx = boxOf(P); if (!bx || L.on || !P.camfit) return false;
+      const cam = camNow(P); let face = null, off = 0;
+      if (L.pu != null) face = "ceiling";
+      else if (L.wg) { const g = (P.grids || [])[L.wg.i]; face = L.wg.face || (g && g.face) || null; off = 0.08; }
+      if (!face) return false;
+      const h = B.hitOn(bx, cam, S.w, S.h, face, 0, L.x, L.y); if (!h) return false;
+      L.on = { face, u: clamp(h.u, -0.5, 1.5), v: clamp(h.v, -0.5, 1.5), off }; return true;
+    }
+    /** a picked light put on a face of the box ("" = off it - a free 2D light), or its offset changed */
+    function setOn(L, face, off) {
+      const P = LP(), bx = boxOf(P); if (!L || !bx || !P.camfit) return false;
+      if (face === "") { delete L.on; delete L.pu; delete L.pv; delete L.wg; delete L.ax; delete L.ay; delete L.zk; return true; }
+      const f = face || (L.on && L.on.face), o0 = off != null ? Math.max(0, +off) : L.on ? +L.on.off || 0 : (ON_DEF[L.kind] || [0, 0])[1];
+      const o = off == null && L.on && f !== L.on.face && (f === "ceiling" || f === "floor") !== (L.on.face === "ceiling" || L.on.face === "floor") ? (f === "ceiling" ? 0 : f === "floor" ? 0.8 : 0.08) : o0;
+      if (!f) return false;
+      if (L.on && L.on.face === f) { L.on = Object.assign({}, L.on, { off: Math.round(o * 1000) / 1000 }); placeOn([L], P); return true; }   // the offset alone: fixed where it is, it hangs further / nearer
+      const h = RB().hitOn(bx, camNow(P), S.w, S.h, f, o, L.x, L.y), inside = h && h.u >= 0 && h.u <= 1 && h.v >= 0 && h.v <= 1;
+      L.on = { face: f, u: inside ? h.u : L.on && L.on.face === f ? L.on.u : 0.5, v: inside ? h.v : L.on && L.on.face === f ? L.on.v : 0.5, off: Math.round(o * 1000) / 1000 };
+      placeOn([L], P); return true;
+    }
     /** the box + the camera -> onto params Q: camfit (the camera, hceil = H), grids (its faces), plane (its ceiling), the Eye; `lights` (a
      *  working copy - st.lights, or Q's cloned) keep their place in the room: on the ceiling by (pu, pv), on a wall by wg. null = the
      *  box is out of view (its back wall behind the lens) */
@@ -954,7 +1001,9 @@
       const oldG = Q.grids || [], oldB = Q.box || null, cf0 = Q.camfit || {}, typed = Q.camera || {}, K = C.camera({ fov: cam.fov, tilt: cam.tilt, W: S.w, H: S.h });
       const LS = lights || (Q.lights = clone(Q.lights || [])), ceO = oldG.find((g) => g.kind === "ceiling"), ceN = F.grids.find((g) => g.kind === "ceiling"), plN = F.plane ? planeOf(F.plane) : null;
       const put = (L, pl, u, v) => { const J = planeJ(pl, u, v), dx = J.x - L.x, dy = J.y - L.y; if (L.tx != null) { L.tx += dx; L.ty += dy; } if (L.x2 != null) { L.x2 += dx; L.y2 += dy; } L.x = J.x; L.y = J.y; };
+      if (oldB) for (const L of LS) toOn(L, Q);   // 3.280.0: the old lights onto the (old) box first - then they follow it by their share
       for (const L of LS) {
+        if (L.on) continue;   // 3.280.0: placed below, from the new box
         if (L.pu != null && L.pv != null) {
           if (!plN) { delete L.pu; delete L.pv; continue; }
           const uv = oldB && ceO && ceO.map && ceN ? B.carry(ceO, oldB, ceN, box, L.pu, L.pv) : toPlane(plN, L.x, L.y); if (!uv) { delete L.pu; delete L.pv; continue; }
@@ -974,6 +1023,8 @@
         est: { fov: typed.fov == null, tilt: typed.tilt == null, hc: typed.hc == null && (cf0.est ? cf0.est.hc !== false : true), hceil: typed.hceil == null && lk.H == null && (cf0.est ? cf0.est.hceil !== false : true) },
         from: Object.assign({}, cf0.from, { box: { fit: "✨ fit", drawn: "drawn", edited: "edited" }[box.src] || "📦" }, typed.fov == null ? { fov: "📦 the box" } : {}, typed.tilt == null ? { tilt: "📦 the box" } : {}) });
       Q.opts = Object.assign({}, Q.opts, { eye: Math.round(clamp(cam.hc / box.H * 100, 5, 95)) });   // the reflections' Eye = camera / room
+      if (!oldB) for (const L of LS) toOn(L, Q);   // 3.280.0: a first box (drawn / fitted): the lights onto it where they are
+      placeOn(LS, Q);
       return Q;
     }
     /** a box change from Properties / a typed camera value / the draw (one undo step) */
@@ -1080,6 +1131,17 @@
       for (const q of LT) {
         if (q.hidden || q.type === "sun" || q.type === "line" || q.type === "sign") continue;
         const I = lumensI(q.lumens), rgb = wbRGB(q.kelvin, wb).map((v) => v / 255), R = Math.max(0.6, (q.reach == null ? 70 : +q.reach) / (q.pk || 1) / 55 * cf.hceil);
+        if (q.on && boxOf(P) && RB()) {   // 3.280.0 (B2): where it really is in the room - its offset included
+          const P0 = RB().onPoint(P.box, q.on), f = q.on.face, D80 = 80 * Math.PI / 180;
+          if (f === "floor") { out.push(C.coneLight(P0, [0, 1, 0], D80, I * 0.6, R, rgb), C.coneLight(P0, [0, -1, 0], D80, I * 0.4, R, rgb)); continue; }   // a floor lamp's shade: up and down
+          if (f === "ceiling") {
+            let dir = [0, -1, 0]; if (q.tx != null && q.ty != null) { const T = C.onLevel(K, cf.hc, q.tx, q.ty, 0); if (T) { const v = [T[0] - P0[0], T[1] - P0[1], T[2] - P0[2]], l = Math.hypot(...v) || 1; dir = v.map((x) => x / l); } }
+            out.push(C.coneLight(P0, dir, q.type === "spot" || q.type === "wall" ? clamp(+q.cone || 60, 5, 170) / 2 * Math.PI / 180 : D80, I, R, rgb));
+            if (hangs(q)) out.push(C.coneLight(P0, [0, 1, 0], 70 * Math.PI / 180, I * 0.35, R, rgb));   // a pendant lights the walls above it too
+            continue;
+          }
+          const h30 = 30 * Math.PI / 180; out.push(C.coneLight(P0, [0, 1, 0], h30, I * 0.5, R, rgb), C.coneLight(P0, [0, -1, 0], h30, I * 0.5, R, rgb)); continue;   // a wall light: up and down its wall
+        }
         if (q.wg) {
           const w = walls.find((g) => g.i === q.wg.i); if (!w) continue;
           const A = C.wallAt(w, q.wg.u, q.wg.v, cf.hceil), P0 = [A[0] - w.n[0] * 0.08, A[1], A[2] - w.n[1] * 0.08], h30 = 30 * Math.PI / 180;
@@ -1168,6 +1230,10 @@
     /** put a light where (fx, fy) is - on the plane (pu, pv) when it is on it; its target moves with it, its drop scaled by the
      *  plane's size there (a light pushed further away keeps aiming the same way, its cone smaller) */
     function placeAt(L, fx, fy) {
+      if (L.on && boxOf(LP()) && LP().camfit) {   // 3.280.0 (B2): on the box - it slides over its face, its offset kept
+        const h = RB().hitOn(LP().box, camNow(LP()), S.w, S.h, L.on.face, +L.on.off || 0, clamp(fx / S.w, -0.5, 1.5), clamp(fy / S.h, -0.5, 1.5)); if (!h) return false;
+        L.on = Object.assign({}, L.on, { u: clamp(h.u, 0, 1), v: clamp(h.v, 0, 1) }); placeOn([L], LP()); return true;
+      }
       const x0 = L.x, y0 = L.y, wgp = L.wg ? wallPl((LP().grids || [])[L.wg.i]) : null, pl = !wgp && L.pu != null ? PLn() : null; let nx = clamp(fx / S.w, -0.5, 1.5), ny = clamp(fy / S.h, -0.5, 1.5), k = 1;
       if (wgp) {   // 3.276.0: a wall light slides along its wall (kept on its grid)
         const uv = toPlane(wgp, nx, ny); if (!uv) return false;
@@ -1245,18 +1311,24 @@
         if (boxPick && st.L && String(st.L.id) === String(boxPick.id)) { boxClick(fx, fy); return true; }   // 3.279.0: 📦 drawn
         if (camPick != null && st.L && String(st.L.id) === String(camPick)) { const A = st.L; camPick = null; setCamera(A, "dist", { x: Math.round(fx / S.w * 1e4) / 1e4, y: Math.round(fy / S.h * 1e4) / 1e4 }); E.renderOptions(); return true; }   // 3.275.0: 📏 the point
         const h = hitAt(fx, fy);
-        if (h) { if (h.i != null) st.sel = h.i; const L0 = st.lights[h.i] || {}; drag = Object.assign({ x0: fx, y0: fy, lx: L0.x, ly: L0.y, h0: +L0.height || 0 }, h);
+        if (h) { if (h.i != null) st.sel = h.i; const L0 = st.lights[h.i] || {}; drag = Object.assign({ x0: fx, y0: fy, lx: L0.x, ly: L0.y, h0: +L0.height || 0, off0: L0.on ? +L0.on.off || 0 : 0 }, h);
           if (h.k === "bc") { const P0 = LP(); Object.assign(drag, { P0, box0: clone(P0.box), cam0: camNow(P0), shift: !!(e && e.shiftKey) }); }   /* 3.279.0 */ st.fast = true; E.renderOptions(); E.drawOverlay(); return true; }
         const P = preset(S.tool);
         if (P.type === "sign") return signDown(fx, fy, P);
         if (P.type === "sun") { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); const dm = dome(); if (dm) { const ea = domeAt(dm, fx, fy); st.sun.height = Math.round(clamp(ea.el, 0, 90)); st.sun.horizon = Math.round(ea.az); st.sun.byTime = false; st.sun.byDate = false; drag = { k: "dome" }; } else { sunFrom(fx, fy); drag = { k: "sun" }; } }
         else {
           const L = Object.assign({}, P, { x: fx / S.w, y: fy / S.h, show: "glow" }); delete L.label; L.kind = S.tool.replace(/^light_/, ""); if (L.type === "line") { L.x2 = clamp(L.x + L.len, 0, 1); L.y2 = L.y; }
-          const wg = L.type === "wall" && gridsOn() ? wallHit(L.x, L.y) : null;   // 3.276.0: a wall light clicked onto a wall grid sits ON that wall
+          const BXn = boxOf(LP()), OD = ON_DEF[L.kind];   // 3.280.0 (B2): with a 📦 box a ceiling / wall light goes ON it (a pendant 0.6 m below the ceiling, a sconce 8 cm off its wall)
+          if (BXn && OD && LP().camfit && gridsOn()) {
+            const cam = camNow(LP()), h = OD[0] === "wall" ? RB().faceAt(BXn, cam, S.w, S.h, L.x, L.y, ["back", "left", "right"]) : RB().hitOn(BXn, cam, S.w, S.h, "ceiling", OD[1], L.x, L.y);
+            if (h && h.u >= 0 && h.u <= 1 && h.v >= 0 && h.v <= 1) { L.on = { face: h.face, u: h.u, v: h.v, off: OD[1] }; placeOn([L], LP()); }
+          }
+          const wg = !L.on && L.type === "wall" && gridsOn() ? wallHit(L.x, L.y) : null;   // 3.276.0: a wall light clicked onto a wall grid sits ON that wall
           if (wg) { L.wg = wg; L.height = Math.min(+L.height || 0, 6); }
-          let k = 1; const pl = !wg && planeShown() ? PLn() : null, uv = pl ? toPlane(pl, L.x, L.y) : null;   // 3.271.0: on the 📐 plane when it is shown
+          let k = 1; const pl = !wg && !L.on && planeShown() ? PLn() : null, uv = pl ? toPlane(pl, L.x, L.y) : null;   // 3.271.0: on the 📐 plane when it is shown
           if (uv) { L.pu = uv[0]; L.pv = uv[1]; k = clamp(planeJ(pl, uv[0], uv[1]).k, 0.1, 2); L.height = Math.min(+L.height || 0, 4); }   // flush with the plane (a ceiling light sits IN it - it throws its light down, not onto the ceiling round it)
-          if (L.type === "spot" || L.type === "wall") {
+          if (L.on && L.on.face === "ceiling" && L.type === "spot") { const f = RB().onPx(BXn, camNow(LP()), S.w, S.h, { face: "floor", u: L.on.u, v: L.on.v, off: 0 }); if (f) { L.tx = Math.round(f.x * 1e4) / 1e4; L.ty = Math.round(f.y * 1e4) / 1e4; } }   // 3.280.0: straight down onto the floor below it
+          else if (L.type === "spot" || L.type === "wall") {
             const a = L.aim || [0, 1], l = Math.hypot(a[0], a[1]) || 1; let dd = (L.type === "wall" ? 0.12 : 0.28) * k;
             if (uv && L.kind === "down") { const yh = horizonY(pl, L.x), e = clamp((st.opts.eye == null ? 55 : +st.opts.eye) / 100, 0.05, 0.95); if (L.y < yh) dd = (yh - L.y) / (1 - e); }   // 3.272.0: exactly the floor under it (the plane's eye level + the eye height)
             L.tx = clamp(L.x + a[0] / l * dd * S.h / S.w, -0.5, 1.5); L.ty = clamp(L.y + a[1] / l * dd, -0.5, 1.5);
@@ -1275,6 +1347,7 @@
         else if (drag.k === "light" && L) placeAt(L, fx, fy);   // 3.271.0: on the plane = along it (further away = smaller); its target comes along
         else if ((drag.k === "gx" || drag.k === "gy") && L) { if (drag.k === "gx") placeAt(L, (fx / S.w - (drag.x0 - drag.lx * S.w) / S.w) * S.w, L.y * S.h); else placeAt(L, L.x * S.w, (fy / S.h - (drag.y0 - drag.ly * S.h) / S.h) * S.h); }
         else if (drag.k === "pc" && st.plane) { st.plane.pts[drag.c] = [Math.round(fx / S.w * 10000) / 10000, Math.round(fy / S.h * 10000) / 10000]; replane(); }
+        else if (drag.k === "gz" && L && L.on && boxOf(LP())) { const d = ((fy - drag.y0) - (fx - drag.x0)) / Math.SQRT2 / (S.zoom || 1); L.on = Object.assign({}, L.on, { off: Math.round(clamp(drag.off0 + d * 0.01, 0, 4) * 100) / 100 }); placeOn([L], LP()); if (!drag.told) { drag.told = 1; say("📦 the blue arrow sets how far the light stands off its " + L.on.face + " (Off on the top bar)"); } }   // 3.280.0
         else if (drag.k === "gz" && L) { const d = ((fy - drag.y0) - (fx - drag.x0)) / Math.SQRT2 / (S.zoom || 1); L.height = Math.round(clamp(drag.h0 + d * 0.25, 0, 100)); }   // toward the viewer (down-left) = higher / nearer
         else if (drag.k === "aim" && L) { const a = [fx - L.x * S.w, fy - L.y * S.h]; if (Math.hypot(...a) > 2) { L.aim = a.map((v) => Math.round(v / Math.hypot(...a) * 1000) / 1000); L.tx = Math.round(fx / S.w * 10000) / 10000; L.ty = Math.round(fy / S.h * 10000) / 10000; } }   // 3.271.0: the white dot = where it points
         else if (drag.k === "end" && L) { L.x2 = clamp(fx / S.w, 0, 1); L.y2 = clamp(fy / S.h, 0, 1); }
@@ -1324,6 +1397,11 @@
       } else if (L) {
         h += (L.kind && "light_" + L.kind === S.tool ? "" : `<span>${(PRESETS[L.kind] || {}).label || L.type}</span>`) + n("kelvin", "K", L.kelvin, 1500, 12000, 100, "Colour temperature: 2700 warm bulb, 4000 neutral, 5600 daylight, 6500+ cool")
           + n("lumens", "lm", L.lumens, 0, 200000, 50, "Lumens - how bright (relative: twice as bright = 4 x the lumens)") + n("height", "Z (height)", L.height, 0, 100, 1, "How far in front of the picture it is - or drag its blue arrow (down-left = nearer you). Lower than a layer in front = behind it")
+          + (boxOf(LP()) && LP().camfit && L.type !== "line" ? (() => {   // 3.280.0 (B2): on a face of the 📦 box + how far off it
+            const fs = (LP().grids || []).map((g) => g.face).filter(Boolean), nm = { ceiling: "⬆ ceiling", floor: "⬇ floor", back: "▮ back wall", left: "◧ left wall", right: "◨ right wall" };
+            return `<label title="📦 What the light is fixed to in the room box - it slides over that face and keeps its place in the room when the box changes; — = a free light on the picture">On <select data-lt="onFace"><option value=""${L.on ? "" : " selected"}>—</option>${fs.map((f) => `<option value="${f}"${L.on && L.on.face === f ? " selected" : ""}>${nm[f] || f}</option>`).join("")}</select></label>`
+              + (L.on ? n("onOff", "Off m", L.on.off, 0, 4, 0.05, "How far it stands off its face into the room (m): a pendant 0.6 below the ceiling, a sconce 0.08 off its wall, a floor lamp's height - or drag its blue arrow") : "");
+          })() : "")
           + n("reach", "Reach", L.reach, 5, 200, 1, "How far its light goes")
           + n("px", "X%", Math.round(L.x * 1000) / 10, 0, 100, 0.5, "Across the picture (or drag its red arrow)") + n("py", "Y%", Math.round(L.y * 1000) / 10, 0, 100, 0.5, "Down the picture (or drag its green arrow)")
           + n("soft", "Soft", L.soft == null ? 20 : L.soft, 0, 100, 5, "How big the light is: bigger = softer shadows")
@@ -1373,6 +1451,8 @@
         if (k === "planeX") { el.onclick = () => setPlane("remove"); return; }
         if (k === "mode") { el.onchange = () => { const L = st.lights[st.sel]; if (!L) return; L.mode = SIGN_MODES[el.value] ? el.value : "halo"; sync("🪧 " + L.mode, true); E.renderOptions(); }; return; }
         if (k === "color") { const put = (final) => { const L = st.lights[st.sel]; if (!L) return; L.color = el.value; sync("🪧 colour", final); if (final) E.renderOptions(); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }
+        if (k === "onFace") { el.onchange = () => { const L = st.lights[st.sel]; if (L && setOn(L, el.value)) { sync(el.value ? "📦 on the " + el.value : "📦 off the box", true); E.renderOptions(); } }; return; }   // 3.280.0
+        if (k === "onOff") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const L = st.lights[st.sel], v = +el.value; if (!L || !L.on || !Number.isFinite(v)) return; setOn(L, L.on.face, v); sync("📦 offset", final); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }
         if (k === "colorK") { el.onclick = () => { const L = st.lights[st.sel]; if (!L) return; delete L.color; sync("🪧 Kelvin colour", true); E.renderOptions(); }; return; }
         el.onkeydown = (ev) => ev.stopPropagation();
         const set = (final) => {
@@ -1400,7 +1480,7 @@
         doc.body.appendChild(m); const off2 = (ev) => { if (!m.contains(ev.target)) { m.remove(); doc.removeEventListener("pointerdown", off2, true); } }; doc.addEventListener("pointerdown", off2, true);
         return;
       }
-      if (st.plane && L.type !== "sun") item("📐 On the light plane", () => onPlane(L, L.pu == null), L.pu != null);   // 3.271.0
+      if (st.plane && !boxOf(LP()) && L.type !== "sun") item("📐 On the light plane", () => onPlane(L, L.pu == null), L.pu != null);   // 3.271.0
       item("Glow (a soft bloom where it is)", show("glow"), (L.show || "glow") === "glow"); item("Draw the fixture", show("fixture"), L.show === "fixture"); item("Invisible (only its light)", show("invisible"), L.show === "invisible");
       item("🗑 Delete", () => { st.lights.splice(h.i, 1); st.sel = st.lights.length - 1; sync("💡 delete a light", true); E.renderOptions(); });
       doc.body.appendChild(m); const off = (ev) => { if (!m.contains(ev.target)) { m.remove(); doc.removeEventListener("pointerdown", off, true); } }; doc.addEventListener("pointerdown", off, true);
@@ -1489,7 +1569,8 @@
           g.setLineDash([4 * px, 3 * px]); g.beginPath(); g.moveTo(x, y); g.lineTo(ax, ay); g.strokeStyle = "#fff"; g.lineWidth = 1.5 * px; g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(ax, ay, 5 * px, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#000"; g.stroke();
         }
         if (L.type === "line") { const [ex, ey] = endXY(L); g.beginPath(); g.moveTo(x, y); g.lineTo(ex, ey); g.lineWidth = 4 * px; g.strokeStyle = c; g.stroke(); g.lineWidth = 1.5 * px; g.beginPath(); g.arc(ex, ey, 5 * px, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.strokeStyle = "#000"; g.stroke(); }
-        if (L.pu != null && planeShown()) { const pl = PLn(); if (pl) { const J = planeJ(pl, L.pu, L.pv, S.w, S.h), s0 = acrossOf(pl, S.w, S.h); g.save(); g.transform(J.ju[0] / s0, J.ju[1] / s0, J.jv[0] / s0, J.jv[1] / s0, x, y); g.beginPath(); g.arc(0, 0, 0.03 * Math.max(S.w, S.h), 0, Math.PI * 2); g.strokeStyle = "#78c8ff"; g.lineWidth = 1.5 * px; g.stroke(); g.restore(); } }   // 3.271.0: on the plane - its flat footprint
+        if (hangs(L) && L.ax != null) { g.save(); g.beginPath(); g.moveTo(L.ax * S.w, L.ay * S.h); g.lineTo(x, y); g.lineWidth = 3 * px; g.strokeStyle = "rgba(0,0,0,0.6)"; g.stroke(); g.setLineDash([4 * px, 3 * px]); g.lineWidth = 1.4 * px; g.strokeStyle = "#fff"; g.stroke(); g.setLineDash([]); g.beginPath(); g.arc(L.ax * S.w, L.ay * S.h, 3 * px, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill(); g.lineWidth = 1 * px; g.strokeStyle = "#000"; g.stroke(); g.font = `${10 * px}px sans-serif`; g.lineWidth = 3 * px; g.strokeStyle = "rgba(0,0,0,0.7)"; const tx = L.ax * S.w + 6 * px, ty = (L.ay * S.h + y) / 2; g.strokeText(`↕ ${r2(L.on.off)} m`, tx, ty); g.fillStyle = "#fff"; g.fillText(`↕ ${r2(L.on.off)} m`, tx, ty); g.restore(); }   // 3.280.0: how far it hangs off its face
+        if (L.pu != null && planeShown() && !hangs(L)) { const pl = PLn(); if (pl) { const J = planeJ(pl, L.pu, L.pv, S.w, S.h), s0 = acrossOf(pl, S.w, S.h); g.save(); g.transform(J.ju[0] / s0, J.ju[1] / s0, J.jv[0] / s0, J.jv[1] / s0, x, y); g.beginPath(); g.arc(0, 0, 0.03 * Math.max(S.w, S.h), 0, Math.PI * 2); g.strokeStyle = "#78c8ff"; g.lineWidth = 1.5 * px; g.stroke(); g.restore(); } }   // 3.271.0: on the plane - its flat footprint
         g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = c; g.globalAlpha = L.show === "invisible" ? 0.45 : 0.95; g.fill(); g.globalAlpha = 1;
         g.lineWidth = (i === st.sel ? 3 : 1.5) * px; g.strokeStyle = i === st.sel ? "#fff" : "#000"; g.stroke();
         if (i === st.sel && L.type !== "line") {    // 3.252.0: move it in 3D - X red, Y green, Z (height, toward you) blue
@@ -1702,7 +1783,7 @@
     };
     const toolBase = E.setTool;
     E.setTool = function (t) { if (isLT(t)) store.set("tool", t); return toolBase.apply(this, arguments); };
-    E.lights = { boxDraw, setBoxDim, boxState: () => boxPick, begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, fitGrids, setCamera, camPick: () => camPick, washInfo: (A) => { const P = (A && A.adj && A.adj.params) || {}, LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), g = gridOf(S.w, S.h, 256), F = new Float32Array(g.gw * g.gh * 3); return { walls: wallsOf(P).length, lights: wgLights(P, LT, (P.opts || {}).wb).length, cells: washWalls(F, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh), masked: !!washMask(P, g.gw, g.gh), blockers: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh); return B ? B.n : 0; })(), shaded: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh), F2 = new Float32Array(g.gw * g.gh * 3).fill(1); return shadeFloor(F2, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh, B); })() }; }, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
+    E.lights = { boxDraw, setBoxDim, boxState: () => boxPick, setOn: (L, f, o) => { const r = setOn(L, f, o); if (r) sync("📦 on the box", true); return r; }, washFrom: (A) => { const P = (A && A.adj && A.adj.params) || {}; return wgLights(P, planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), (P.opts || {}).wb).map((c) => c.P); }, begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, fitGrids, setCamera, camPick: () => camPick, washInfo: (A) => { const P = (A && A.adj && A.adj.params) || {}, LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), g = gridOf(S.w, S.h, 256), F = new Float32Array(g.gw * g.gh * 3); return { walls: wallsOf(P).length, lights: wgLights(P, LT, (P.opts || {}).wb).length, cells: washWalls(F, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh), masked: !!washMask(P, g.gw, g.gh), blockers: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh); return B ? B.n : 0; })(), shaded: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh), F2 = new Float32Array(g.gw * g.gh * 3).fill(1); return shadeFloor(F2, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh, B); })() }; }, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
   }
   const PCLights = Object.assign({ install }, pure);
   if (isNode) module.exports = PCLights;

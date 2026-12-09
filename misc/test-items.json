@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.280.0": [
+      {
+        "id": "b2-pendant",
+        "text": "With a 📦 box (✨ Fit grids), the Hanging light tool: click where the pendant should hang - it is fixed to the ceiling and hangs 0.6 m below it (a dashed line + \"↕ 0.6 m\" shows the drop); drag it: it slides over the ceiling at that height",
+        "where": "🖼 Image editor ▸ 💡 Hanging light"
+      },
+      {
+        "id": "b2-offset",
+        "text": "Pick a light on the box: the top bar shows On ▾ (ceiling / floor / back / left / right / —) and Off m - change Off m (or drag its blue arrow): a pendant hangs lower / higher, a floor lamp stands taller; — makes it a free light again",
+        "where": "🖼 Image editor ▸ 💡 light tools ▸ top bar"
+      },
+      {
+        "id": "b2-wall",
+        "text": "The Wall light tool clicked on a wall of the box: it sits 8 cm off that wall and washes it up and down",
+        "where": "🖼 Image editor ▸ 💡 Wall light"
+      },
+      {
+        "id": "b2-follow",
+        "text": "Drag a box corner (or type L / W / H): the lights on the box keep their place in the room - a pendant stays the same distance below the ceiling",
+        "where": "🖼 Image editor ▸ 💡 light tools"
+      }
+    ],
     "3.279.0": [
       {
         "id": "b1-fit",
