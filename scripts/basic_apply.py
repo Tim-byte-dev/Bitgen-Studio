@@ -72,6 +72,18 @@ def apply(graph, basic):
                 notes.append(f"seed {n['inputs']['noise_seed']} -> {int(sd) + k} (a second pass's noise, Basic Settings override)")
                 n["inputs"]["noise_seed"] = (int(sd) + k) & 0xFFFFFFFFFFFF
             k += 1
+    # 3.283.0 (Tim: "in basic settings docker show the list of comfy text encoders ..."): Basic Settings' text encoder replaces the
+    # graph's CLIPLoader clip_name / DualCLIPLoader clip_name1 (lib/comfyModels.js names those loaders for text_encoders)
+    te = basic.get("text_encoder")
+    if isinstance(te, str) and te.strip():
+        for nid, node in graph.items():
+            if not isinstance(node, dict):
+                continue
+            key = {"CLIPLoader": "clip_name", "DualCLIPLoader": "clip_name1"}.get(node.get("class_type") or "")
+            ins = node.get("inputs") or {}
+            if key and isinstance(ins.get(key), str) and ins[key] != te.strip():
+                notes.append(f"text encoder {ins[key]} -> {te.strip()} ({nid} {node['class_type']}, Basic Settings override)")
+                ins[key] = te.strip()
     steps = basic.get("steps")
     steps = int(steps) if _num(steps) and steps >= 1 else 0
     cfg = basic.get("cfg")

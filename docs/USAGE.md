@@ -1031,6 +1031,7 @@ H3, Wan 2.1 / 2.2 and LTX 2.3 / 2.5 - whatever the style says:
 | **Seed** | -1 = random, any number = that seed |
 | **Model** | the new *Model (override)* box: any model ComfyUI lists; blank = the style's own. Wan 2.2: the high-noise model (the low-noise one stays). A `.gguf` file is loaded with ComfyUI-GGUF's loader |
 | **LoRAs** | the *Temporary LoRAs (video)* are added on top of the style's |
+| **Text encoder** | (3.283.0) the *Text encoder* box lists ComfyUI's text encoders (its text_encoders / clip folder) and then the LLMs in your LLM folder (Settings ▸ LLM); a ComfyUI one replaces the graph's text encoder loader (CLIPLoader / DualCLIPLoader) in LTX 2.3 / 2.5 renders; an LLM-folder model is used once it is also in ComfyUI's text_encoders; blank = the style's |
 
 The line under the switch says what it is deciding right now. Unticked, each style's own settings rule, as before.
 Generate takes the prompt docker's text; the chat's ⬇ To prompt / ▶ buttons and Enhance's **Generate** send theirs the

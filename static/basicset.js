@@ -30,6 +30,7 @@
       seed: sd && sd.value !== "" ? parseInt(sd.value, 10) : -1,
       model: md && !(window.H3OvrUse && !H3OvrUse.model("video")) ? md.value.trim() : "",   // 2.777.0: Use model off = the style's own
       loras: on() ? loras() : [],
+      text_encoder: $("vidTE") ? $("vidTE").value.trim() : "",   // 3.283.0
     };
   }
   function json() { return JSON.stringify(collect()); }
@@ -41,7 +42,7 @@
     el.textContent = "Every video model (MiniMax H3, Wan, LTX 2.3 / 2.5): "
       + (b.steps ? b.steps + " steps" : "its own steps") + " · cfg " + (b.cfg != null ? b.cfg : "its own")
       + " · " + (b.seed >= 0 ? "seed " + b.seed : "random seed") + " · " + (b.model ? b.model.split("/").pop() : "the style's model")
-      + (b.loras.length ? " · +" + b.loras.length + " LoRA(s)" : "");
+      + (b.loras.length ? " · +" + b.loras.length + " LoRA(s)" : "") + (b.text_encoder ? " · text encoder " + b.text_encoder : "");
   }
 
   function fill(again) {
@@ -76,6 +77,8 @@
   function boot() {
     var md = $("vidModel");
     if (!md || !$("ovrStyle")) { setTimeout(boot, 200); return; }
+    var te = $("vidTE");
+    if (te) { try { var s0 = store(); if (s0 && s0.getItem("vidTE")) te.value = s0.getItem("vidTE"); } catch (e) { /* fine */ } te.addEventListener("focus", function () { fillTE(); }); te.addEventListener("keydown", function (e) { e.stopPropagation(); }); te.addEventListener("change", function () { try { var s1 = store(); if (s1) s1.setItem("vidTE", te.value.trim()); } catch (e) { /* fine */ } summary(); }); }
     var s = store();
     try { if (s && s.getItem("vidModel")) md.value = s.getItem("vidModel"); } catch (e) { /* fine */ }
     md.addEventListener("focus", fill);
@@ -88,7 +91,27 @@
     setInterval(summary, 1500);              // the seed's 🎲 / ♻ and the LoRA rows change it from elsewhere
     summary();
   }
+  /* 3.283.0 (Tim: "in basic settings docker show the list of comfy text encoders and llm's from the llm folder set in settings>llm"):
+     the Text encoder box - ComfyUI's text_encoders / clip files, then the LLM folder's models (GET /api/llms) */
+  var teListed = false;
+  function fillTE(again) {
+    if (teListed && !again) return; teListed = true;
+    var dl = $("vidTEList"); if (!dl) return;
+    var esc = function (t) { return String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;"); };
+    Promise.all([
+      fetch("/api/comfymodels").then(function (r) { return r.json(); }).catch(function () { return {}; }),
+      fetch("/api/llms").then(function (r) { return r.json(); }).catch(function () { return {}; })
+    ]).then(function (a) {
+      var cats = (a[0] && a[0].categories) || {}, te = [];
+      ["text_encoders", "clip"].forEach(function (k) { var c = cats[k], L = Array.isArray(c) ? c.map(function (n) { return { name: n }; }) : ((c && c.files) || []); L.forEach(function (f) { if (f && f.name && te.indexOf(f.name) < 0) te.push(f.name); }); });
+      var llm = ((a[1] && a[1].files) || []).map(function (f) { return typeof f === "string" ? f : (f && (f.name || f.file)) || ""; }).filter(Boolean);
+      dl.innerHTML = te.map(function (n) { return '<option value="' + esc(n) + '" label="ComfyUI text encoder"></option>'; }).join("")
+        + llm.filter(function (n) { return te.indexOf(n) < 0; }).map(function (n) { return '<option value="' + esc(n) + '" label="LLM folder (Settings ▸ LLM)"></option>'; }).join("");
+      dl.dataset.te = String(te.length); dl.dataset.llm = String(llm.length);
+      teListed = te.length + llm.length > 0;
+    });
+  }
   function refill() { listed = false; fill(); }   // 2.788.0: the video style changed (static/famfilter.js)
-  window.H3Basic = { collect: collect, json: json, summary: summary, on: on, refill: refill };
+  window.H3Basic = { collect: collect, json: json, summary: summary, on: on, refill: refill, fillTE: fillTE };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();

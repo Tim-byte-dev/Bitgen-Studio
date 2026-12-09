@@ -1432,6 +1432,8 @@
       <div class="cmcombo" style="display:flex;gap:6px"><select id="vidModelPlace" class="cmplace" aria-label="Where the models are" title="Where the models are - this computer, your pods (RunPod) or OpenRouter"><option value="all">All places (0)</option><option value="local">This computer (0)</option><option value="runpod">RunPod (0)</option><option value="openrouter">OpenRouter (0)</option></select>
       <input type="text" id="vidModel" list="vidModelList" placeholder="the style's own model" autocomplete="off" style="flex:1;min-width:0"></div>
       <datalist id="vidModelList"></datalist>
+      <label class="f" for="vidTE" title="3.283.0: with Override style on, this text encoder replaces the graph's (CLIPLoader / DualCLIPLoader) - LTX 2.3 / 2.5 renders. The list: ComfyUI's text_encoders (and clip) folder, then the LLMs in your LLM folder (Settings ▸ LLM) - one of those works in a render once it is also in ComfyUI's text_encoders. Blank = the style's own.">Text encoder <span style="color:var(--dim)">(Override style — blank = the style's)</span></label>
+      <input type="text" id="vidTE" list="vidTEList" placeholder="the style's own text encoder" autocomplete="off" style="width:100%"><datalist id="vidTEList"></datalist>
       <label class="f">Max seconds per segment <span style="color:var(--dim)">(chunked renders only — Auto keeps ≤15s in ONE generation)</span></label>
       <input type="number" id="segSec" min="2" max="15" step="0.5" value="15">
       <label class="f" style="margin-top:8px" title="Not part of any style: added on top of the selected video style's LoRAs for every render from this project, saved as projects/<name>/video-loras-temp.json">Temporary LoRAs (video)

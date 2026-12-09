@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.283.0": [
+      {
+        "id": "te-list",
+        "text": "Basic Settings ▸ Text encoder: click it - the list shows ComfyUI's text encoders first, then the LLMs in your LLM folder (Settings ▸ LLM), each labelled",
+        "where": "the Basic Settings docker"
+      },
+      {
+        "id": "te-ltx",
+        "text": "With Override style on and a ComfyUI text encoder picked, an LTX 2.3 / 2.5 render uses it (the job log says \"text encoder … -> …\")",
+        "where": "Basic Settings + an LTX render"
+      }
+    ],
     "3.282.0": [
       {
         "id": "b3-text",
