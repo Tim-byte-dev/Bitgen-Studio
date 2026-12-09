@@ -13226,6 +13226,12 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   of them adds a light; the first click makes the 💡 Lighting layer if there is none. **The quick prompt** (Ctrl+Shift+Space) with
   the image editor in Full Screen or 🎨 focus is the image editor's and stays inside it - even when it was docked elsewhere or set
   to another docker.
+- (3.282.0) **🖼 Text and shapes on the box**: a text or shape layer's ⚙ Properties has **📦 On the room box** when a 💡 Lighting
+  layer has a box: **On** ▾ a face (⬆ ceiling, ⬇ floor, ▮ back, ◧ left, ◨ right wall) lays it on that face in the room's
+  perspective - a sign on the wall, a rug pattern or a word on the floor. It stays text you can type into (a longer word stays the
+  same width on the wall) or a shape you can restyle. **Across % / Up %** (Away % on the floor / ceiling) move it on the face,
+  **Width m** sizes it (its height follows its proportions), **Off m** lifts it off the face. On the floor its top is away from you,
+  on the ceiling it reads from below. When the box changes it moves with its face. **On ▾ —** puts it back flat.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

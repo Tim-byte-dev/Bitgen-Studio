@@ -77,6 +77,7 @@
   function draw(L, paint) {
     const h = holder(L), X = root.PCMesh, SM = root.PCSmart; if (!h || !on(L) || !X || !SM) return false;
     const o = plain(L, paint), c = L.canvas, g = c.getContext("2d");
+    if (api.fit && h.boxOn && o.box) api.fit(L, h, o.box);   // 3.282.0 (pcboxlayers.js): on the 📦 room box - the lattice from the box, for the box it has now
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
     if (!o.box || !o.src) return true;
     const P = toAbs(h.mesh.P, o.box), G = h.mesh.G && h.mesh.G.c ? h.mesh.G : null;

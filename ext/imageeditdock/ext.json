@@ -43,6 +43,7 @@
     "pclights.js",
     "pclightcam.js",
     "pcroombox.js",
+    "pcboxlayers.js",
     "pccompare.js",
     "pcsmart.js",
     "pcwarp.js",

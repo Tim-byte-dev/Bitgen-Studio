@@ -922,7 +922,7 @@
       let fit = null;
       setP(A, (Q) => { if (ai) Q.ai = ai; fit = fitCore(Q); return Object.assign(Q, fit || {}); }, "📷 ✨ fit grids");
       if (st && st.L === A) load(A, true);
-      S.lightGridShow = true;
+      S.lightGridShow = true; if (E.boxLayers) E.boxLayers.refresh();
       if (fit) say(camSay(fit.camfit) + (fit.box ? " - " + boxSay(fit.box) + ": drag its corners onto the room's corners (the camera re-solves)" : fit.plane ? " - the ceiling's grid is the 📐 light plane" : ""));
       E.drawOverlay(); return !!fit;
     }
@@ -1039,6 +1039,7 @@
       setP(A, (Q) => { const r = f(Q); if (!r) { ok = false; return Q; } const nq = boxOnto(Q, r.box, r.cam); if (!nq) { ok = false; return Q; } return nq; }, label);
       if (st && st.L === A) load(A, true);
       const P = A.adj.params || {};
+      if (E.boxLayers) E.boxLayers.refresh();   // 3.282.0: text / shapes on the box follow it
       if (!ok) say("📦 that puts the box out of view (its back wall behind the camera) - unchanged");
       else if (P.box && P.camfit) say(boxSay(P.box) + " · " + camSay(P.camfit));
       E.drawOverlay(); E.renderOptions(); return ok;
@@ -1111,7 +1112,7 @@
     function boxDragTo(fx, fy) {
       const B = RB(), d = drag, typed = (d.P0.camera || {}), r = B.dragSolve(d.box0, d.cam0, S.w, S.h, d.c, fx / S.w, fy / S.h, d.shift, ["fov", "tilt"].filter((k) => typed[k] != null));
       const Q = boxOnto(Object.assign({}, st.L.adj.params), Object.assign(r.box, { src: "edited" }), r.cam, st.lights); if (!Q) return;
-      E.liveSet(st.L, (x) => { x.adj.params = Q; }); st.lastP = st.L.adj.params; st.plane = Q.plane ? clone(Q.plane) : null; st.opts.eye = Q.opts.eye; d.moved = true; sync(null, false);
+      E.liveSet(st.L, (x) => { x.adj.params = Q; }); st.lastP = st.L.adj.params; st.plane = Q.plane ? clone(Q.plane) : null; st.opts.eye = Q.opts.eye; d.moved = true; sync(null, false); if (E.boxLayers) E.boxLayers.refresh();
     }
     /** dragging the horizon (the tilt) or a grid's corner */
     function camDrag(fx, fy) {
