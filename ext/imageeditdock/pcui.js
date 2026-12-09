@@ -99,6 +99,9 @@
     light_down: '<rect x="7" y="3" width="10" height="3" rx="1"/><path d="M9 6l-4 14M15 6l4 14" stroke-dasharray="2 2"/>',
     light_wall: '<path d="M4 3v18"/><path d="M4 9h4l4-4v14l-4-4H4"/>',
     light_tube: '<rect x="3" y="10" width="18" height="4" rx="2"/><path d="M6 17v2M12 17v2M18 17v2" stroke-dasharray="1 1.5"/>',
+    light_box: '<path d="M4 8l8-4 8 4v9l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v9"/>',   // 3.281.0: 📦 the room box, 👁 the viewpoint, 📐 a perspective plane
+    light_view: '<path d="M2 12c3-5 7-7 10-7s7 2 10 7c-3 5-7 7-10 7s-7-2-10-7z"/><circle cx="12" cy="12" r="3"/><path d="M2 12h20" stroke-dasharray="2 2"/>',
+    light_plane: '<path d="M2 19l5-12h10l5 12z"/><path d="M9.5 7L8 19M14.5 7L16 19M4 14h16"/>',
     light_bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c1 1 1 2 1 3.5h6c0-1.5 0-2.5 1-3.5A6 6 0 0 0 12 3z"/>',
     light_sign: '<rect x="3" y="6" width="18" height="10" rx="1.5"/><path d="M7 11h10M12 16v5M8 21h8"/><path d="M1.5 4l2 2M22.5 4l-2 2M1.5 18l2-2M22.5 18l-2-2" stroke-dasharray="1 1.2"/>',
     sk_select: '<path d="M5 3l12 8-5 1.5L9.5 18z"/><rect x="15" y="15" width="5" height="5" rx="0.5"/>',   // 2.462.0: the sketch tools
@@ -162,6 +165,9 @@
     // 3.251.0 (pclights.js - Tim: "add a lights tool in the left toolbox, in the lights group add sun … streetlight, lamp posts, stadium
     // lighting … hanging lights, down lights, wall lights, tube lights"): 💡 F9 (F9 again cycles)
     { k: "f9", tools: [["light_sun", "Sun Tool (☀ height, horizon, time of day)"], ["light_street", "Streetlight Tool"], ["light_lamppost", "Lamp post Tool"], ["light_stadium", "Stadium light Tool"], ["light_hanging", "Hanging light Tool"], ["light_down", "Downlight Tool"], ["light_wall", "Wall light Tool"], ["light_tube", "Tube light Tool"], ["light_bulb", "Bulb Tool"], ["light_sign", "Sign backlight Tool (🪧 halo, lightbox, neon)"]] },
+    // 3.281.0 (Tim: "put the perspective grid box, viewpoint, perspective plane tools in 1 group on the left toolbar"): the room's construction
+    // for the lights - 📦 the room box, 👁 the viewpoint (the camera: horizon, lens, heights), 📐 a free perspective plane (F9 cycles these too)
+    { k: "f9", tools: [["light_box", "Room Box Tool (📦 the perspective grid box)"], ["light_view", "Viewpoint Tool (👁 the camera: horizon, lens, heights)"], ["light_plane", "Perspective Plane Tool (📐 a free plane)"]] },
     null,
     { k: "p", tools: [["pen", "Pen Tool"], ["freepen", "Freeform Pen Tool"], ["curvpen", "Curvature Pen Tool"], ["addanchor", "Add Anchor Point Tool"], ["delanchor", "Delete Anchor Point Tool"], ["convanchor", "Convert Point Tool"]] },   // 2.421.0: pcpen.js; 2.425.0: + Curvature Pen (pcvline.js)
     { k: "t", tools: [["type", "Horizontal Type Tool"], ["vtype", "Vertical Type Tool"], ["typepath", "Type on a Path Tool"], ["doctext", "Document Text Tool (word processor)"]] },   // 2.811.0: + pcdoctext.js   // 2.397.0: pctext.js

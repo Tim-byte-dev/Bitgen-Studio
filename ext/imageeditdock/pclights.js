@@ -927,16 +927,22 @@
       E.drawOverlay(); return !!fit;
     }
     /** a camera value typed (null = estimate it again); fitted already = fitted again with it (one undo step) */
-    function setCamera(A, key, v) {
+    function setCamera(A, key, v, o) {
       if (!isLL(A)) return;
       const P0 = A.adj.params || {};
-      if (P0.box && P0.box.src !== "fit" && P0.camfit && RB()) return boxCamera(A, key, v);   // 3.279.0: 📦 an edited / drawn box keeps itself - the camera fits round it
+      if (P0.box && P0.box.src !== "fit" && P0.camfit && RB()) return boxCamera(A, key, v, o);   // 3.279.0: 📦 an edited / drawn box keeps itself - the camera fits round it
       setP(A, (Q) => {
         const cam = Object.assign({}, Q.camera);
         if (v == null || v === "") delete cam[key];
         else if (key === "dist") { cam.dist = Object.assign({}, cam.dist, v); if (cam.dist.m == null) delete cam.dist.m; }
         else cam[key] = v;
-        Q.camera = cam; return Q.camfit ? Object.assign(Q, fitCore(Q) || {}) : Q;
+        Q.camera = cam;
+        if (Q.camfit && !Q.ai && !(Q.surfaces || []).length) {   // 3.281.0: a 👁 camera with nothing to fit to (no depth, no surfaces): what is typed IS the camera
+          const C = CAM(), cf = Q.camfit, v2 = (k) => (cam[k] != null ? +cam[k] : +cf[k]), fov = v2("fov"), tilt = v2("tilt"), hc = v2("hc"), hceil = Math.max(hc + 0.05, v2("hceil")), K = C.camera({ fov, tilt, W: S.w, H: S.h });
+          Q.camfit = Object.assign({}, cf, { fov, focal: Math.round(C.fovToFocal(fov) * 1000) / 1000, tilt, hc, hceil, eye: Math.round(hc / hceil * 1000) / 1000, horizon: Math.round(C.horizonOf(K) * 1000) / 1000, est: { fov: cam.fov == null, tilt: cam.tilt == null, hc: cam.hc == null, hceil: cam.hceil == null } });
+          return Q;
+        }
+        return Q.camfit ? Object.assign(Q, fitCore(Q) || {}) : Q;
       }, "📷 " + ({ fov: "lens", tilt: "tilt", hc: "camera height", hceil: "ceiling height", dist: "distance" }[key] || key));
       if (st && st.L === A) load(A, true);
       const P = A.adj.params || {};
@@ -1039,14 +1045,14 @@
     }
     /** the corners in view where they are now (a typed lens / tilt keeps them there - the box re-solves round the new camera) */
     const holdCorners = (b, cam) => RB().held(b, cam, S.w, S.h, -1);
-    function boxCamera(A, key, v) {
+    function boxCamera(A, key, v, o) {
       const P0 = A.adj.params || {}, cam0 = camNow(P0), b0 = P0.box;
       const typed = Object.assign({}, P0.camera); if (v == null || v === "") delete typed[key]; else if (key === "dist") { typed.dist = Object.assign({}, typed.dist, v); if (typed.dist.m == null) delete typed.dist.m; } else typed[key] = v;
       return setBox(A, (Q) => {
         Q.camera = typed; let box = Object.assign({}, b0), cam = Object.assign({}, cam0);
         if (v == null || v === "") return { box, cam };   // forgotten: estimated from here on (nothing moves)
         if (key === "fov" || key === "tilt") {   // the lens / tilt typed: the corners stay where they are on the picture, the box fits round it
-          cam[key] = +v; const fr = ["fov", "tilt"].filter((k) => typed[k] != null), r = RB().solve(b0, cam, S.w, S.h, holdCorners(b0, cam0), { freeze: fr });
+          cam[key] = +v; const fr = ["fov", "tilt"].filter((k) => typed[k] != null || (o && o.keepLens)), r = RB().solve(b0, cam, S.w, S.h, holdCorners(b0, cam0), { freeze: fr });   // 3.281.0: the horizon dragged keeps the lens (it lands where it is dropped)
           return { box: Object.assign(r.box, { src: "edited" }), cam: r.cam };
         }
         if (key === "hc") { const k = +v / cam0.hc; if (!(k > 0)) return null; box = RB().scale(b0, k); cam.hc = +v; return { box, cam }; }   // the picture kept: the whole room scales
@@ -1224,7 +1230,7 @@
       if (was.k === "gc") { E.commitLive("📷 a grid's corner"); st.lastP = st.L.adj.params; E.drawOverlay(); return; }
       if (was.hy == null) { E.drawOverlay(); return; }
       const cf = LP().camfit || {}, C = CAM();
-      setCamera(st.L, "tilt", Math.round(C.tiltAt(C.camera({ fov: cf.fov, W: S.w, H: S.h }), was.hy) * 10) / 10);
+      setCamera(st.L, "tilt", Math.round(C.tiltAt(C.camera({ fov: cf.fov, W: S.w, H: S.h }), was.hy) * 10) / 10, { keepLens: true });
       E.renderOptions();
     }
     /** put a light where (fx, fy) is - on the plane (pu, pv) when it is on it; its target moves with it, its drop scaled by the
@@ -1303,8 +1309,36 @@
         + (st.scope === "below" && li >= 0 && i > li ? ` · the light layer lights only the layers below - for a Lightbox / neon face put "${SL.name}" below it or set Light ▸ all layers` : ""));
       return true;
     }
+    /* ---- 3.281.0 (Tim: "put the perspective grid box, viewpoint, perspective plane tools in 1 group on the left toolbar"): the room's
+       construction as TOOLS of their own (the light layer's; they add no light): 📦 the room box (no box: two clicks on the back wall's
+       foot; a box: drag its corners, L / W / H / Turn on the top bar), 👁 the viewpoint (a click / drag puts the horizon there = the tilt;
+       lens, tilt, camera and ceiling height on the top bar), 📐 a free perspective plane (made by the first click, its corners dragged). */
+    const CT = { light_box: "📦 Room box", light_view: "👁 Viewpoint", light_plane: "📐 Perspective plane" };
+    function boxFree(A) {
+      setP(A, (Q) => { delete Q.box; Q.camfit = Object.assign({}, Q.camfit, { from: Object.assign({}, (Q.camfit || {}).from, { box: null }) }); return Q; }, "⬚ free grids");
+      if (st && st.L === A) load(A, true); say("⬚ the box is gone - its floor, ceiling and walls stay as free grids: drag any corner on its own"); E.drawOverlay(); E.renderOptions();
+    }
+    /** a camera of its own (the 👁 tool before any fit): what was typed, else lens 60°, level, 1.6 m, a 2.7 m room */
+    function ensureCam(A) {
+      if ((A.adj.params || {}).camfit) return;
+      setP(A, (Q) => { const c = camNow(Q), C = CAM(), cam = Q.camera || {}, hceil = cam.hceil != null ? +cam.hceil : C.DEFAULTS.hceil, K = C.camera({ fov: c.fov, tilt: c.tilt, W: S.w, H: S.h }); Q.camfit = { fov: c.fov, focal: Math.round(C.fovToFocal(c.fov) * 1000) / 1000, tilt: c.tilt, hc: c.hc, hceil, eye: Math.round(c.hc / hceil * 1000) / 1000, horizon: Math.round(C.horizonOf(K) * 1000) / 1000, est: { fov: cam.fov == null, tilt: cam.tilt == null, hc: cam.hc == null, hceil: cam.hceil == null }, from: { view: "👁" }, walls: 0, notes: [] }; return Q; }, "👁 a viewpoint");
+      if (st && st.L === A) load(A, true);
+    }
+    function ctDown(fx, fy) {
+      if (!st.L) { sync("💡 new light layer"); if (!st.L) return; }   // the construction belongs to a 💡 Lighting layer - made now (no light in it yet)
+      const A = st.L, P = LP();
+      if (S.tool === "light_box") {
+        if (boxOf(P)) { say("📦 drag a corner of the box onto the room's corner (Shift keeps the camera) - L / W / H / Turn on the top bar"); return; }
+        boxDraw(A); boxClick(fx, fy); return;
+      }
+      if (S.tool === "light_view") { ensureCam(A); S.lightGridShow = true; drag = { k: "hz", hy: clamp(fy / S.h, 0.01, 0.99) }; E.drawOverlay(); return; }
+      if (S.tool === "light_plane") {
+        if (boxOf(P)) { say("📐 the box's ceiling is its light plane - ⬚ Free grids (top bar of the 📦 tool) to move each plane on its own"); return; }
+        if (!st.plane) setPlane(); else if (st.plane.show === false) setPlane(true); else say("📐 drag the plane's four corners onto the ceiling's corners / lines");
+      }
+    }
     const tool = (id) => ({
-      id, name: "💡 " + preset(id).label, cursor: "crosshair",
+      id, name: CT[id] || "💡 " + preset(id).label, cursor: "crosshair",
       down(e, fx, fy) {
         if (!begin()) return false;
         if (!lightShown()) { const i = S.layers.indexOf(st.L); if (i >= 0) { S.active = i; if (E.renderLayersPanel) E.renderLayersPanel(); E.refresh && E.refresh(); } say("💡 the light layer is picked again - its lights, grids and cones show (click another layer to hide them)"); E.renderOptions(); E.drawOverlay(); return true; }   // 3.278.0: hidden while another layer is active
@@ -1313,6 +1347,7 @@
         const h = hitAt(fx, fy);
         if (h) { if (h.i != null) st.sel = h.i; const L0 = st.lights[h.i] || {}; drag = Object.assign({ x0: fx, y0: fy, lx: L0.x, ly: L0.y, h0: +L0.height || 0, off0: L0.on ? +L0.on.off || 0 : 0 }, h);
           if (h.k === "bc") { const P0 = LP(); Object.assign(drag, { P0, box0: clone(P0.box), cam0: camNow(P0), shift: !!(e && e.shiftKey) }); }   /* 3.279.0 */ st.fast = true; E.renderOptions(); E.drawOverlay(); return true; }
+        if (CT[S.tool]) { ctDown(fx, fy); E.renderOptions(); return true; }   // 3.281.0: 📦 / 👁 / 📐 add no light
         const P = preset(S.tool);
         if (P.type === "sign") return signDown(fx, fy, P);
         if (P.type === "sun") { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); const dm = dome(); if (dm) { const ea = domeAt(dm, fx, fy); st.sun.height = Math.round(clamp(ea.el, 0, 90)); st.sun.horizon = Math.round(ea.az); st.sun.byTime = false; st.sun.byDate = false; drag = { k: "dome" }; } else { sunFrom(fx, fy); drag = { k: "sun" }; } }
@@ -1365,11 +1400,13 @@
       bindOptions: (o) => bind(o),
     });
     for (const [id] of TOOLS) E.tools[id] = tool(id);
+    for (const id of Object.keys(CT)) E.tools[id] = tool(id);   // 3.281.0
     /* the top bar */
     function optionsHtml() {
       if (!begin()) return `<span style="color:var(--pc-dim)">💡 open a picture first</span>`;
       const L = st.lights[st.sel], n = (id, label, v, min, max, step, tip) => `<label title="${tip || label}">${label} <input type="number" data-lt="${id}" min="${min}" max="${max}" step="${step || 1}" value="${v}" style="width:${max >= 1000 ? 60 : 46}px"></label>`;
       let h = "";   /* the tool's name is on the left of the bar already */
+      if (CT[S.tool]) return ctOptions(n);   // 3.281.0
       const T = preset(S.tool).type;
       if (L && L.type === "sign") {   // 3.270.0 (L5)
         const nm = (S.layers.find((x) => String(x.id) === String(L.layer)) || {}).name || L.name || "(gone)";
@@ -1432,6 +1469,29 @@
         + `<span class="sep"></span><button class="ghost" data-lt="newLayer" title="Put the next lights on a NEW light layer">＋ layer</button><button data-lt="done" title="Done (Enter / Esc) - the lights stay live on their 💡 Lighting layer">✓ Done</button>`;
       return h;
     }
+    /** 3.281.0: the 📦 / 👁 / 📐 tools' top bar - the room's settings, no light settings */
+    function ctOptions(n) {
+      const P = LP(), b = boxOf(P), cf = P.camfit, cam = P.camera || {}, sep = `<span class="sep"></span>`, dim = (t) => `<span style="color:var(--pc-dim)">${t}</span>`;
+      const fit = sep + `<button class="ghost" data-lt="findSurf" title="🧱 ✨ Find the room's surfaces with Segment Anything (SAM 3)">🧱 ✨ Surfaces</button><button class="ghost" data-lt="fitGrids" title="📐 ✨ Fit grids: the floor, ceiling and walls from the surfaces + the ✨ AI depth - indoors one 📦 box">📐 ✨ Fit grids</button>`;
+      let h = "";
+      if (S.tool === "light_box") {
+        if (b) h += n("boxL", "L m", r2(b.L), 0.3, 200, 0.05, "Length: across, along the back wall (m) - kept when typed") + n("boxW", "W m", r2(b.W), 0.3, 200, 0.05, "Width: front (behind you) to the back wall (m) - the back wall stays") + n("boxH", "H m", r2(b.H), 0.5, 50, 0.05, "Height: floor to ceiling (m)") + n("boxTurn", "Turn°", r1(b.turn), -180, 180, 0.5, "How the room is turned to the camera")
+          + sep + `<button class="${gridsOn() ? "" : "ghost"}" data-lt="boxShow" title="Hide / show the box">📦 ${gridsOn() ? "Hide box" : "Show box"}</button><button class="ghost" data-lt="boxDraw" title="Draw it again: two clicks on the floor where the back wall meets it">📦 Draw again</button><button class="ghost" data-lt="boxFree" title="Take the box away: its faces stay as free grids (each corner on its own)">⬚ Free grids</button>` + dim(" drag a corner onto the room's (Shift keeps the camera)");
+        else h += dim(boxPick ? "📦 now the RIGHT end of the back wall's foot" : "📦 click the FLOOR where the back wall meets it: its left end, then its right end - or ✨ Fit grids builds the box");
+        return h + fit + sep + `<button data-lt="done" title="Done (Enter / Esc)">✓ Done</button>`;
+      }
+      if (S.tool === "light_view") {
+        const ph = (k, d) => (cf && cf[k] != null ? (k === "tilt" ? r1(cf[k]) : r2(cf[k])) : d), val = (k) => (cam[k] == null ? "" : cam[k]);
+        const f = (k, label, min, max, step, tip, d) => `<label title="${tip}">${label} <input type="number" data-lt="cam_${k}" min="${min}" max="${max}" step="${step}" value="${val(k)}" placeholder="≈ ${ph(k, d)}" style="width:52px"></label>`;
+        h += f("fov", "Lens°", 5, 170, 1, "The lens: its field of view across the picture (°) - empty = estimated", 60) + f("tilt", "Tilt°", -80, 80, 0.5, "How far the camera looks up (+) / down (-) - or click / drag on the picture: the horizon goes there", 0)
+          + f("hc", "Camera m", 0.05, 500, 0.05, "The camera's height above the floor / ground (m)", 1.6) + f("hceil", "Ceiling m", 0.5, 50, 0.05, "Indoors: the ceiling's height (m)", 2.7)
+          + sep + dim(cf ? esc(camSay(cf)) : "👁 click or drag on the picture: the horizon (eye level) goes there");
+        return h + fit + sep + `<button data-lt="done" title="Done (Enter / Esc)">✓ Done</button>`;
+      }
+      if (b) h += dim("📐 the 📦 box's ceiling is the light plane - ⬚ Free grids on the 📦 tool frees each plane");
+      else h += `<button class="${st.plane ? "" : "ghost"}" data-lt="plane" title="📐 A free perspective plane (a ceiling): lights put on it stay on it, smaller and flatter further away">📐 ${st.plane ? (st.plane.show === false ? "Show plane" : "Hide plane") : "Plane"}</button>${st.plane ? `<button class="ghost" data-lt="planeX" title="Remove the plane (its lights stay where they are)">✕</button>` + dim(" drag its four corners onto the ceiling's") : dim(" click the picture: a plane to drag onto the ceiling")}`;
+      return h + sep + `<button data-lt="done" title="Done (Enter / Esc)">✓ Done</button>`;
+    }
     function bind(o) {
       if (!st) return;
       o.querySelectorAll("[data-lt]").forEach((el) => {
@@ -1445,6 +1505,9 @@
         if (k === "env") { el.onchange = () => { const v = el.value; if (v === "cur") return; if (v === "file") { const f = doc.createElement("input"); f.type = "file"; f.accept = ".hdr,image/*"; f.style.display = "none"; doc.body.appendChild(f); f.onchange = () => { if (f.files && f.files[0]) loadEnvFile(f.files[0]); else E.renderOptions(); f.remove(); }; f.click(); return; } setEnv(v || null); }; return; }
         if (k === "glossFrom") { el.onchange = () => glossFrom(el.value); return; }
         if (k === "plane") { el.onclick = () => setPlane(); return; }
+        if (k === "boxFree") { el.onclick = () => { if (st.L) boxFree(st.L); }; return; }   // 3.281.0
+        if (/^box(L|W|H|Turn)$/.test(k)) { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { if (st.L) setBoxDim(st.L, k === "boxTurn" ? "turn" : k.slice(3), el.value === "" ? null : +el.value); }; return; }
+        if (/^cam_/.test(k)) { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { if (!st.L) return; const v = el.value === "" ? null : +el.value; if (v != null && !Number.isFinite(v)) return; ensureCam(st.L); setCamera(st.L, k.slice(4), v); E.renderOptions(); }; return; }
         if (k === "boxShow") { el.onclick = () => { S.lightGridShow = !gridsOn(); E.renderOptions(); E.drawOverlay(); }; return; }   // 3.279.0
         if (k === "boxDraw") { el.onclick = () => { if (!st.L) { say("💡 put a light first - that makes the 💡 Lighting layer the box belongs to"); return; } boxDraw(st.L); }; return; }
         if (k === "findSurf" || k === "fitGrids") { el.onclick = () => { if (!st.L) { say("💡 put a light first - that makes the 💡 Lighting layer the surfaces / grids belong to"); return; } (k === "findSurf" ? findSurfaces(st.L) : fitGrids(st.L)).then(() => { E.renderOptions(); E.drawOverlay(); }); }; return; }
@@ -1686,7 +1749,7 @@
       box.querySelectorAll("[data-ltb]").forEach((el) => {   // 3.279.0: 📦 Room box
         const k = el.dataset.ltb;
         if (k === "draw") { el.onclick = () => { toLights(); boxDraw(A); }; return; }
-        if (k === "free") { el.onclick = () => { setP(A, (Q) => { delete Q.box; Q.camfit = Object.assign({}, Q.camfit, { from: Object.assign({}, (Q.camfit || {}).from, { box: null }) }); return Q; }, "⬚ free grids"); if (st && st.L === A) load(A, true); say("⬚ the box is gone - its floor, ceiling and walls stay as free grids: drag any corner on its own"); E.drawOverlay(); E.renderOptions(); }; return; }
+        if (k === "free") { el.onclick = () => boxFree(A); return; }
         el.onkeydown = (ev) => ev.stopPropagation();
         el.onchange = () => setBoxDim(A, k, el.value === "" ? null : +el.value);
       });

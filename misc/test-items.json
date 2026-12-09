@@ -1,6 +1,33 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.281.0": [
+      {
+        "id": "t-group",
+        "text": "The left toolbar has one group with 📦 Room box, 👁 Viewpoint and 📐 Perspective plane (right-click it for the list; F9 cycles through it with the lights)",
+        "where": "🖼 Image editor ▸ left toolbar"
+      },
+      {
+        "id": "t-box",
+        "text": "📦 Room box tool on a room photo: two clicks on the floor where the back wall meets it (left end, right end) = the box; its top bar has L / W / H / Turn, Hide box, Draw again, ⬚ Free grids, ✨ Surfaces, ✨ Fit grids - no light is added",
+        "where": "🖼 Image editor ▸ 📦 Room box"
+      },
+      {
+        "id": "t-view",
+        "text": "👁 Viewpoint tool: click / drag on the picture - the horizon (eye level) goes there; Lens / Tilt / Camera / Ceiling on its top bar",
+        "where": "🖼 Image editor ▸ 👁 Viewpoint"
+      },
+      {
+        "id": "t-plane",
+        "text": "📐 Perspective plane tool: with no box, a click makes a free plane to drag onto the ceiling; with a box it tells you its ceiling is the plane",
+        "where": "🖼 Image editor ▸ 📐 Perspective plane"
+      },
+      {
+        "id": "qp-ie",
+        "text": "Image editor in Full Screen (or 🎨 focus): Ctrl+Shift+Space opens the quick prompt as the image editor's and it stays inside the image editor - even if it was docked elsewhere or set to another docker",
+        "where": "🖼 Image editor ▸ ✨ quick prompt"
+      }
+    ],
     "3.280.0": [
       {
         "id": "b2-pendant",

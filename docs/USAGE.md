@@ -13218,6 +13218,14 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   a lamp of that height. Dragged, a light slides over its face at its offset. The light really comes from there: the washes on the
   walls and the furniture's shadows follow it. When the box changes (a corner dragged, L / W / H typed) the lights keep their place in
   the room - a pendant stays the same distance below the ceiling. Lights from before are put on the box by themselves.
+- (3.281.0) **📦 👁 📐 The room tools**: one group on the left toolbar, next to the 💡 lights (F9 cycles through them too): **📦 Room
+  box** - click the floor where the back wall meets it (its left end, then its right end) and the box stands there; with a box, drag
+  its corners, and type **L / W / H / Turn** on its top bar (Hide box, Draw again, ⬚ Free grids, ✨ Surfaces, ✨ Fit grids are there
+  too). **👁 Viewpoint** - click or drag on the picture: the horizon (eye level) goes there; **Lens / Tilt / Camera / Ceiling** on
+  its top bar. **📐 Perspective plane** - a free plane (a ceiling that is not part of a box): a click makes it, drag its corners. None
+  of them adds a light; the first click makes the 💡 Lighting layer if there is none. **The quick prompt** (Ctrl+Shift+Space) with
+  the image editor in Full Screen or 🎨 focus is the image editor's and stays inside it - even when it was docked elsewhere or set
+  to another docker.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

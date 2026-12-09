@@ -175,10 +175,20 @@
     return null;
   }
   let dragging = false;
+  /** 3.281.0 (Tim: "when image-editor is in focus, confine quick prompt docker to the image-editor docker"): the image editor in its full
+   *  screen / 🎨 focus mode, or the keyboard in it */
+  const ieFull = () => !!(doc.body && (doc.body.classList.contains("ie-full") || doc.body.classList.contains("ie-focus")));
+  const ieFocus = () => { if (ieFull()) return true; const a = doc.activeElement; return !!(a && a.closest && a.closest("#imageeditdock")); };
   /** keep the floating window inside its docker; first = it was just opened / its docker changed (put it in the docker's lower right) */
   function lockIn(first) {
     const w = winEl(); if (!w || !isOpen() || dragging) return false;
-    if (docked() && !w.classList.contains("df-float")) return false;   // docked into a docker / tabbed: it is inside one already
+    if (ieFull() && S.ctx !== "imageedit") { setCtx("imageedit"); first = true; }   // 3.281.0: the image editor fills the window - the quick prompt is its own
+    if (docked() && !w.classList.contains("df-float")) {   // docked into a docker / tabbed: it is inside one already - unless the image editor covers it
+      const fw = root.SecFloat.windows[SFID], hi = S.ctx === "imageedit" && ieFull() ? hostEl("imageedit") : null;
+      if (!hi || !fw || !fw.panel || !fw.panel.float) return false;
+      const R0 = hi.getBoundingClientRect(); fw.panel.float(Math.round(R0.right - 394), Math.round(R0.bottom - 474), 380, 460); first = true;
+      if (!w.classList.contains("df-float")) return false;
+    }
     const h = hostEl(S.ctx); if (!h) return false;
     const R = h.getBoundingClientRect(), r = w.getBoundingClientRect(), H = { x: R.left, y: R.top, w: R.width, h: R.height };
     const inside = r.left >= H.x && r.top >= H.y && r.right <= H.x + H.w && r.bottom <= H.y + H.h;
@@ -343,7 +353,7 @@
     panel();
     if (docked()) root.SecFloat.show(SFID, on);
     else { const p = $("qpPanel"); p.hidden = on === undefined ? !p.hidden : !on; const b = $("tQp"); if (b) b.classList.toggle("on", !p.hidden); }
-    if (isOpen()) { if (S.auto) setCtx(S.last); lockIn(true); focusBox(); }
+    if (isOpen()) { if (ieFocus()) setCtx("imageedit"); else if (S.auto) setCtx(S.last); lockIn(true); focusBox(); }   // 3.281.0: opened from the image editor = its own
     return isOpen();
   }
   function key(e) {   // Ctrl+Shift+Space anywhere (typing too - it types nothing); 3.265.1: was Ctrl+Space (Tim: "so we can call it in fullscreen mode")
