@@ -11684,7 +11684,12 @@ area of a keyboard case, say), pick that solid (the **cutter**) and press **▣ 
   slower), **Edge fade %** (the band where the map eases out so the edges stay). Several faces: **One map across them** (it flows
   over them like a decal) or **Each face its own**. It stays a real solid - holes, booleans, fillets, 3D print and STEP still work -
   and it is one step in the ⏱ timeline (✎ changes the map or the strength later). Your choices are remembered for the next one.
-  Coming: edges that move with the map, every-pixel detail (a mesh), and painting the map in the image editor.
+- (3.290.0) **Edges: Move too** (in the 🗺 Depth map panel - remembered like the other choices): the face's edges and corners
+  follow the map as well, instead of holding while the map eases out along them - a ramp tilts the whole face, a white map lifts
+  it like a push / pull. The faces beside it are rebuilt to meet the moved edges: a flat wall stays flat (stretched, its holes
+  kept), a rounded or curved one is re-filled. An edge two molded faces share moves with both. **Edge fade %** is not used then
+  (greyed). It works on flat faces; a curved face (a cylinder's side) keeps its edges - pick Stay put there. The ⏱ timeline
+  says **↕ edges move**. Coming: every-pixel detail (a mesh) and painting the map in the image editor.
 - **⬍ Offset face** moves the picked face(s) out along their normal (a minus = in) by the Offset you type (or the Measurements box
   + Enter); ✓ OK = one step in the timeline. The faces round it **stretch to follow** - a slanted side stays on its slope (⇧
   Push/Pull adds a straight-sided block instead). Several picked faces move together.

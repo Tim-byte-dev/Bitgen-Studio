@@ -8,8 +8,9 @@
  *     📁 Picture… (a grey heightmap: white up, black down) · ✨ From a photo… (Depth Anything V2 on this computer -
  *     /api/imageedit/depth, the install box when it is missing) · 🖼 a canvas of the model (its picture as the map) - the map kept
  *     with the step (grey, ≤ 256 px), its thumbnail shown; Strength (a minus sinks), Midlevel (0.5 = grey is no change), Invert,
- *     Smooth (px), Points (4 … 48 across), Edge fade %; Several faces: One map across / Each face its own; Edges: Stay put (Move
- *     too - D2); Detail: Smooth solid (Every pixel - D3). The choices are REMEMBERED (localStorage pp.depth) for the next one.
+ *     Smooth (px), Points (4 … 48 across), Edge fade %; Several faces: One map across / Each face its own; Edges: Stay put / Move
+ *     too (3.290.0 D2 - the edges and corners follow the map, the faces beside it rebuilt); Detail: Smooth solid (Every pixel -
+ *     D3). The choices are REMEMBERED (localStorage pp.depth) for the next one.
  *   The engine: static/body3docc.js displaceFaces (MakeFilling through the face's edges + the moved points, sewn back - a real
  *   solid: booleans, fillets, holes, print, STEP).
  * Pure (Node: scripts/test-pp324200.js): greyOf, encode, lastOf, defaultsOf. */
@@ -95,10 +96,14 @@
     const inv = el("input"); inv.type = "checkbox"; inv.checked = !!d.invert; inv.onchange = () => set("invert", inv.checked); row("Invert", inv, "black up, white down");
     num("Smooth (px)", "smooth", 0, 40, 1, "blurs the map first - softer shapes, a calmer surface");
     num("Points across", "grid", 4, 48, 1, "how many depth points across the face - more = finer, slower (it stays a solid)");
-    num("Edge fade %", "fade", 0, 50, 1, "the band along the face's edges where the map eases to nothing, so the edges stay", 100);
-    if (n > 1) selIn("Several faces", "spread", [["one", "One map across them"], ["each", "Each face its own"]], "one picture flowing over all the faces, or the whole picture on each");
-    selIn("Edges", "rim", [["fixed", "Stay put"], ["move", "Move too (next release)"]], "the face's edges stay where they are (the neighbours untouched)");
-    selIn("Detail", "detail", [["smooth", "Smooth solid"], ["pixel", "Every pixel (next release)"]], "a smooth surface through the points - it stays a solid for booleans, fillets and printing");
+    const fadeRow = num("Edge fade %", "fade", 0, 50, 1, d.rim === "move" ? "not used while the edges move with the map" : "the band along the face's edges where the map eases to nothing, so the edges stay", 100);
+    if (d.rim === "move" && fadeRow) fadeRow.disabled = true;   // row() hands back the input
+    // the choices below are REMEMBERED for the next depth map (Tim: "remember context menu choices") - set() keeps them
+    const pick = (label, k, opts, title) => { const x = el("select"); x.dataset.k = k; opts.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; x.appendChild(o); }); x.value = d[k]; x.onchange = () => set(k, x.value, true); return row(label, x, title); };
+    if (n > 1) pick("Several faces", "spread", [["one", "One map across them"], ["each", "Each face its own"]], "one picture flowing over all the faces, or the whole picture on each");
+    pick("Edges", "rim", [["fixed", "Stay put"], ["move", "Move too"]], "Stay put: the face's edges hold and the map eases out along them (the faces beside it untouched). Move too: the edges and corners follow the map as well and the faces beside it are rebuilt to meet them (flat faces)");
+    if (d.rim === "move") b.appendChild(el("div", "sw", "↕ the edges follow the map - the faces beside it stretch to meet them"));
+    pick("Detail", "detail", [["smooth", "Smooth solid"], ["pixel", "Every pixel (next release)"]], "a smooth surface through the points - it stays a solid for booleans, fillets and printing");
     return true;
   }
   root.PPDepth = Object.assign({ start, fields, mapFrom, aiDepth, remember, last: () => lastOf(store.get()) }, pure);

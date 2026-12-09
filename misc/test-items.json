@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.290.0": [
+      {
+        "id": "depthmap-edges-move",
+        "text": "Right-click a solid's flat face ▸ 🗺 Depth map… ▸ Edges: Move too - load a picture with a ramp or bumps reaching the border: the face's edges and corners follow the map too and the side walls stretch to meet them (Edge fade greys out); the timeline says ↕ edges move",
+        "where": "📏 Sketcher ▸ right-click a solid's face"
+      },
+      {
+        "id": "depthmap-edges-sides",
+        "text": "Try it on a box with rounded (filleted) corners, a cylinder's flat top and a wall with a hole beside the face - the faces beside it follow and the hole stays; then cut a hole through the result (it is still a solid)",
+        "where": "📏 Sketcher"
+      },
+      {
+        "id": "depthmap-edges-curved",
+        "text": "Edges: Move too on a curved face (a cylinder's side) is refused in words - Stay put still molds it",
+        "where": "📏 Sketcher ▸ a cylinder's side"
+      }
+    ],
     "3.289.0": [
       {
         "id": "fs-raise",

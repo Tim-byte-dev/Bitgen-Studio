@@ -719,6 +719,82 @@
     return { P, N: N.map((n) => (Math.hypot(...n) > 1e-12 ? v3u(n) : n)), T, avg };
   }
   function frameOf(n) { const z = v3u(n), a = Math.abs(z[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], x = v3u(v3x(a, z)), y = v3x(z, x); return { x, y, z }; }
+  /* ---- 3.290.0 D2: EDGES THAT MOVE (claude/PROPOSAL-DEPTHMAP.md). Every corner of a molded face moves by the map there (along the
+     face's normal; a corner / an edge of two molded faces: the mean of both), every edge of a molded face is rebuilt through its
+     displaced points (a B-spline), an edge of another face that ends at a moved corner follows it (a straight one stays straight,
+     the move eased along it), and every face that lost an edge is REBUILT through its new edges: on its own surface when they still
+     lie on it (a plane's side beside a raised top stays a plane), else re-filled (MakeFilling through all its edges - its old
+     surface as the start). -> {edge(e) (the new edge or e), face(f) (the new face or null)} */
+  /** a filled face that BRepCheck finds fault with, mended (ShapeFix_Face) - else as it is */
+  function fixFace(R, f) {
+    const oc = R.getOC(), ok = (g) => { const c = new oc.BRepCheck_Analyzer(g.wrapped, true, false), v = c.IsValid(); c.delete(); return v; };
+    if (ok(f)) return f;
+    const fx = new oc.ShapeFix_Face(f.wrapped); try { fx.Perform(new oc.Message_ProgressRange()); const g = R.cast(fx.Face()); return ok(g) ? g : f; } catch (e) { return f; } finally { fx.delete(); }
+  }
+  function rimMoves(R, body, faces, heightAt, n, span) {
+    const oc = R.getOC(), tolA = Math.max(1e-5, span * 2e-6);
+    const normalOn = (x, p) => {                                   // the face's outward normal at p (as its picked one)
+      let q = null; try { const v = x.F.normalAt(p); q = [v.x, v.y, v.z]; } catch (e) { q = null; }
+      let best = 0, bd = Infinity; x.m.P.forEach((m, i) => { const d = Math.hypot(...v3s(m, p)); if (d < bd) { bd = d; best = i; } });
+      const near = x.m.N[best]; if (!q || !(Math.hypot(...q) > 1e-9)) return near; q = v3u(q); return v3d(q, near) < 0 ? v3m(q, -1) : q;
+    };
+    const dispOf = (x, p) => v3m(normalOn(x, p), heightAt(x, p));
+    const has = (F, e) => F.edges.some((g) => g.isSame(e));
+    const mean = (L) => (L.length ? v3m(L.reduce((a, b) => v3a(a, b), [0, 0, 0]), 1 / L.length) : [0, 0, 0]);
+    // the corners: each moved by the mean of its molded faces' moves
+    const corner = new Map();
+    for (const x of faces) for (const e of x.F.edges) for (const p of [tup3(e.startPoint), tup3(e.endPoint)]) { const k = pkey(p); if (!corner.has(k)) corner.set(k, { p, by: new Set() }); corner.get(k).by.add(x); }
+    for (const c of corner.values()) c.d = mean([...c.by].map((x) => dispOf(x, c.p)));
+    const dAt = (p) => { const c = corner.get(pkey(p)); return c ? c.d : [0, 0, 0]; };
+    const fit = (pts) => { try { return R.makeBSplineApproximation(pts, { tolerance: tolA, degMax: 5, degMin: 2 }); } catch (e) { return R.makeBSplineApproximation(pts, { tolerance: tolA * 20, degMax: 8, degMin: 1 }); } };
+    const edges = [];                                              // [old, new]
+    for (const e of body.edges) {
+      const on = faces.filter((x) => has(x.F, e)), a = tup3(e.pointAt(0)), b = tup3(e.pointAt(1)), dA = dAt(a), dB = dAt(b);   // the curve's own ends (startPoint follows a reversed edge)
+      if (!on.length) {
+        if (Math.hypot(...dA) < 1e-9 && Math.hypot(...dB) < 1e-9) continue;
+        if (straightEdge(e)) { edges.push([e, R.makeLine(v3a(a, dA), v3a(b, dB))]); continue; }
+        const k = 24, pts = []; for (let i = 0; i <= k; i++) { const u = i / k; pts.push(v3a(tup3(e.pointAt(u)), v3a(v3m(dA, 1 - u), v3m(dB, u)))); }
+        edges.push([e, fit(pts)]); continue;
+      }
+      const k = Math.max(12, Math.min(64, 2 * n)), pts = [], d0 = mean(on.map((x) => dispOf(x, a))), d1 = mean(on.map((x) => dispOf(x, b)));
+      let any = false;
+      for (let i = 0; i <= k; i++) {
+        const u = i / k, p = tup3(e.pointAt(u));
+        const d = v3a(mean(on.map((x) => dispOf(x, p))), v3a(v3m(v3s(dA, d0), 1 - u), v3m(v3s(dB, d1), u)));   // the corners' own moves at the ends
+        if (Math.hypot(...d) > 1e-9) any = true; pts.push(v3a(p, d));
+      }
+      if (any) edges.push([e, fit(pts)]);
+    }
+    const edge = (e) => { for (const [o, nw] of edges) if (o.isSame(e)) return nw; return e; };
+    const face = (f) => {
+      const ow = f.clone().outerWire(), outer = ow.edges, holes = f.clone().innerWires().map((w) => w.edges);
+      if (!outer.concat(...holes).some((e) => edge(e) !== e)) return null;
+      const nOut = outer.map(edge), nHoles = holes.map((h) => h.map(edge));
+      if (f.geomType === "PLANE") {                                // still flat in its plane? - the same plane, a real flat face
+        let q = null; try { const v = f.normalAt(); q = v3u([v.x, v.y, v.z]); } catch (e) { q = null; }
+        const o = tup3(outer[0].startPoint), flat = q && nOut.concat(...nHoles).every((e) => [0, 0.25, 0.5, 0.75, 1].every((u) => Math.abs(v3d(v3s(tup3(e.pointAt(u)), o), q)) < Math.max(1e-4, tolA * 5)));
+        if (flat) {
+          try {
+            const W = (L) => { const w = chainWire(R, L); if (w.edges.length !== L.length) throw new Error("open"); return w; }, wo = W(nOut), hw = nHoles.map(W);
+            if (!hw.length) return fixFace(R, R.makeFace(wo));
+            const a0 = R.measureArea(R.makeFace(wo.clone()));   // each hole the other way round from the outline (its area comes off, not on)
+            const ws = hw.map((w) => { const a = R.measureArea(R.makeFace(wo.clone(), [w.clone()])); return a > a0 + 1e-9 ? R.cast(w.wrapped.Reversed()) : w; });
+            return fixFace(R, R.makeFace(wo, ws));
+          } catch (e) { /* re-filled below */ }
+        }
+      }
+      if (holes.length) throw new Error("a face beside it has a hole - its edges cannot follow the map there (Edges: Stay put)");
+      const fill = new oc.BRepOffsetAPI_MakeFilling(3, 15, 2, false, 1e-5, 1e-4, 1e-2, 1e-1, 8, 9);
+      try {
+        if (f.geomType !== "PLANE") { try { fill.LoadInitSurface(f.wrapped); } catch (e) { /* from its edges */ } }
+        for (const e of nOut) fill.Add(e.wrapped, oc.GeomAbs_Shape.GeomAbs_C0, true);
+        fill.Build(new oc.Message_ProgressRange());
+        if (!fill.IsDone()) throw new Error("a face beside it could not follow its moved edge - less Strength, or Edges: Stay put");
+        return fixFace(R, R.cast(fill.Shape()));
+      } finally { fill.delete(); }
+    };
+    return { edge, face, moved: edges.length };
+  }
   function displaceFaces(R, body, op) {
     const oc = R.getOC();
     if (!(Math.abs(+op.strength) > 1e-9)) throw new Error("the strength is 0");
@@ -730,6 +806,7 @@
     for (const x of faces) {
       const outer = x.F.clone().outerWire().edges.length, all = x.F.edges.length;   // outerWire() deletes its face (3.170 lesson) - a clone's
       if (outer !== all) throw new Error("a face with holes in it is not molded yet - pick a face without holes");
+      if (op.rim === "move" && x.F.geomType !== "PLANE") throw new Error("Edges: Move too works on flat faces - a curved face keeps its edges (Edges: Stay put)");   // 3.290.0
       x.m = faceTris(x.F, x.ref, Math.min(0.05 * span, Math.max(0.002 * span, 0.01)));
     }
     // the map's frame(s)
@@ -738,9 +815,12 @@
       let nz = [0, 0, 0]; for (const x of gp) nz = v3a(nz, x.m.avg); const fr = frameOf(Math.hypot(...nz) > 1e-12 ? nz : (gp[0].ref.n || [0, 0, 1]));
       let s0 = Infinity, s1 = -Infinity, t0 = Infinity, t1 = -Infinity;
       for (const x of gp) { x.st = x.m.P.map((p) => [v3d(p, fr.x), v3d(p, fr.y)]); for (const [s, t] of x.st) { s0 = Math.min(s0, s); s1 = Math.max(s1, s); t0 = Math.min(t0, t); t1 = Math.max(t1, t); } }
-      for (const x of gp) Object.assign(x, { box: [s0, s1, t0, t1] });
+      for (const x of gp) Object.assign(x, { box: [s0, s1, t0, t1], fr });
     }
-    const made = new Map();
+    const made = new Map(), move = op.rim === "move";
+    /** the map's height at a point of face x (its grey under the point in the face's frame) */
+    const heightAt = (x, p) => { const [s0, s1, t0, t1] = x.box; let gv = mapAt(M, (v3d(p, x.fr.x) - s0) / Math.max(1e-9, s1 - s0), (v3d(p, x.fr.y) - t0) / Math.max(1e-9, t1 - t0)); if (op.invert) gv = 1 - gv; return (+op.strength) * (gv - mid); };
+    const rimMap = move ? rimMoves(R, body, faces, heightAt, n, span) : null;   // 3.290.0 D2: the edges move with the map
     for (const x of faces) {
       const { P, N, T } = x.m, st = x.st, [s0, s1, t0, t1] = x.box, ws = Math.max(1e-9, s1 - s0), wt = Math.max(1e-9, t1 - t0);
       // the face's own size in the frame + its border (edges used by one triangle), for the fade
@@ -751,7 +831,7 @@
       const segD = (q, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy || 1e-18, u = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l)); return Math.hypot(q[0] - a[0] - u * dx, q[1] - a[1] - u * dy); };
       const fill = new oc.BRepOffsetAPI_MakeFilling(3, 15, 2, false, 1e-5, 1e-4, 1e-2, 1e-1, 8, 9);
       try { if (x.F.geomType !== "PLANE") fill.LoadInitSurface(x.F.wrapped); } catch (e) { /* a plane needs none */ }
-      for (const e of x.F.edges) fill.Add(e.wrapped, oc.GeomAbs_Shape.GeomAbs_C0, true);
+      for (const e of x.F.edges) fill.Add((rimMap ? rimMap.edge(e) : e).wrapped, oc.GeomAbs_Shape.GeomAbs_C0, true);
       let pts = 0, moved = 0;
       const gs = Math.max(2, Math.round(n * (fs1 - fs0) / Math.max(fs1 - fs0, ft1 - ft0))), gt = Math.max(2, Math.round(n * (ft1 - ft0) / Math.max(fs1 - fs0, ft1 - ft0)));
       for (let i = 0; i < gs; i++) for (let j = 0; j < gt; j++) {
@@ -765,7 +845,7 @@
         if (!hit) continue;
         let dmin = Infinity; for (const [a, b] of rim) dmin = Math.min(dmin, segD(q, st[a], st[b]));
         if (dmin < 1e-6 * span) continue;                                  // on the border: the edges hold it
-        const f = band > 1e-12 ? Math.min(1, dmin / band) : 1, ease = f * f * (3 - 2 * f);
+        const f = band > 1e-12 && !move ? Math.min(1, dmin / band) : 1, ease = f * f * (3 - 2 * f);   // edges that move: no fade
         let gv = mapAt(M, (q[0] - s0) / ws, (q[1] - t0) / wt); if (op.invert) gv = 1 - gv;
         const hgt = (+op.strength) * (gv - mid) * ease;
         const p = v3a(hit.p, v3m(hit.nn, hgt));
@@ -774,9 +854,12 @@
       if (!pts) { fill.delete(); throw new Error("the face is too small for the depth map's points - more Points, or a bigger face"); }
       fill.Build(new oc.Message_ProgressRange());
       if (!fill.IsDone()) { fill.delete(); throw new Error("the face could not follow the depth map - less Strength, more Smooth, or fewer Points"); }
-      made.set(x.F, R.cast(fill.Shape())); fill.delete();
+      let nf = R.cast(fill.Shape()); fill.delete();
+      if (rimMap) nf = fixFace(R, nf);
+      made.set(x.F, nf);
     }
-    const sw = new oc.BRepBuilderAPI_Sewing(Math.max(1e-4, span * 1e-5), true, true, true, false);
+    if (rimMap) for (const f of body.faces) { if ([...made.keys()].some((F) => f.wrapped.IsSame(F.wrapped))) continue; const nf = rimMap.face(f); if (nf) made.set(f, nf); }   // the faces beside it, re-filled
+    const sw = new oc.BRepBuilderAPI_Sewing(Math.max(rimMap ? 2e-3 : 1e-4, span * 1e-5), true, true, true, false);
     for (const f of body.faces) { let rep = null; for (const [F, nf] of made) if (f.wrapped.IsSame(F.wrapped)) rep = nf; sw.Add((rep || f).wrapped); }
     sw.Perform(new oc.Message_ProgressRange());
     const fx = new oc.ShapeFix_Solid(); let out;
@@ -1209,7 +1292,7 @@
     });
   }
   function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves };
+  const Body3DOCC = { load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);
