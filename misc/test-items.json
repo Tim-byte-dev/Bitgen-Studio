@@ -1,6 +1,33 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.275.0": [
+      {
+        "id": "cam-fit",
+        "text": "On a room photo with a 💡 light layer: ⚙ Properties ▸ 📷 Camera ▸ ✨ Fit grids (Segment Anything + the depth model needed - the busy pill shows): grids appear on the floor (orange), each wall (green) and the ceiling (blue - it becomes the 📐 light plane), a dashed horizon line, and a summary line (tilt, camera ≈ m, ceiling ≈ m, eye %, walls). Do the grids sit on your room's floor / walls / ceiling?",
+        "where": "🖼 Image editor ▸ ⚙ Properties (light layer) ▸ 📷 Camera"
+      },
+      {
+        "id": "cam-type",
+        "text": "Type what you know - the ceiling height (e.g. 2.7) or the camera height, the lens (° or mm), the tilt: the grids are fitted again at once and the ≈ estimates change; Ctrl+Z undoes one change",
+        "where": "🖼 Image editor ▸ ⚙ Properties ▸ 📷 Camera"
+      },
+      {
+        "id": "cam-dist",
+        "text": "📏 pick a point, click the far wall on the picture, then type its distance from the camera (m): with no heights typed everything scales to it; with a height typed the summary shows the fit's own distance as a check",
+        "where": "🖼 Image editor ▸ ⚙ Properties ▸ 📷 Camera ▸ 📏"
+      },
+      {
+        "id": "cam-drag",
+        "text": "With a light tool on: drag the dashed horizon line up / down (the tilt follows, the grids move with it), drag a grid's corner; a downlight put on the ceiling after the fit sits flat on it; Reflect's Eye follows the fitted eye height",
+        "where": "🖼 Image editor ▸ 💡 light tools (F9)"
+      },
+      {
+        "id": "cam-outdoor",
+        "text": "Outdoors (no ceiling): type the camera height (1.6) and the tilt, ✨ Fit grids: the ground below the horizon gets a grid",
+        "where": "🖼 Image editor ▸ ⚙ Properties ▸ 📷 Camera"
+      }
+    ],
     "3.274.0": [
       {
         "id": "qp-layers",

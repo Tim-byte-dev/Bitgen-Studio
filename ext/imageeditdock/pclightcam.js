@@ -1,0 +1,217 @@
+/* pclightcam.js — 3.275.0: 📷 THE LIGHT LAYER'S CAMERA + ✨ FIT GRIDS (S2 of claude/PROPOSAL-LIGHT-SURFACES.md), window.PCLightCam.
+ *
+ * Tim (9 Dec): "a depth map to draw the grids might be a good option as well?", "can we pick a point, like the furthest wall to
+ * calculate the depth using the distance to the wall from the camera?", "lets give the option for ceiling height, camera height,
+ * camera angle so we can triangulate to position so it can be used indoors or outdoors".
+ *
+ *   The camera: a pinhole with a horizontal field of view (fov °, or a 35 mm-equivalent focal length), tilted up (+) / down (-) by
+ *   `tilt` °, no roll (the horizon is level), `hc` m above the floor; indoors the ceiling is `hceil` m above the floor.
+ *   World: x right, h up from the floor, z away along the ground. Camera space: x right, y down (as the picture), z out of the lens.
+ *
+ *   The depth (✨ AI depth - Depth Anything, 0..1, nearer = bigger) is right only up to a SCALE and an OFFSET of inverse depth:
+ *   1 / z = alpha D + beta. On a flat floor 1 / z is a straight line in the picture's y (no roll), on a flat ceiling too, with the
+ *   other sign; both reach 0 on the horizon. So:
+ *     - floor + ceiling (SAM 3's masks): the two lines (D against y) CROSS on the horizon -> the tilt; their slopes' ratio = the
+ *       eye height / the room height (the reflections' Eye %);
+ *     - a known height (camera or ceiling) or a 📏 distance to a clicked point -> metres; any value left blank is estimated and
+ *       said; outdoors (no ceiling) works from the camera height + tilt alone;
+ *     - then the floor and ceiling are exact planes, each wall's pixels back-projected to 3D (RANSAC: a vertical plane per wall),
+ *       and every surface gets a GRID: a rectangle on its plane round what is seen of it, projected back onto the picture -
+ *       pts = [near-left, near-right, far-right, far-left] as 3.271's light plane (a wall: bottom-left, bottom-right, top-right,
+ *       top-left).
+ *
+ * Pure (Node: scripts/test-ie327500.js): DEFAULTS, focalToFov, fovToFocal, camera, ray, project, toCam, toWorld, horizonOf,
+ *   tiltAt, maskPts, fitLine, solve, wallsFrom, gridOf.
+ */
+(function (root) {
+  "use strict";
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), DEG = Math.PI / 180;
+  const DEFAULTS = { fov: 60, hc: 1.6, hceil: 2.7 };
+  /** a 35 mm-equivalent focal length (mm) <-> the horizontal field of view (°) - a full frame is 36 mm wide */
+  const focalToFov = (mm) => 2 * Math.atan(18 / Math.max(1, +mm)) / DEG;
+  const fovToFocal = (fov) => 18 / Math.tan(clamp(+fov, 5, 170) / 2 * DEG);
+  /** the camera for a W x H picture: {t (tan of half the fov), A (H / W), th (tilt, radians), up, fw, rt (world axes in camera space)} */
+  function camera(o) {
+    const fov = clamp(o && o.fov != null ? +o.fov : DEFAULTS.fov, 5, 170), th = clamp(o && o.tilt != null ? +o.tilt : 0, -80, 80) * DEG;
+    return { fov, t: Math.tan(fov / 2 * DEG), A: (o && o.H && o.W) ? o.H / o.W : 0.75, th, up: [0, -Math.cos(th), Math.sin(th)], fw: [0, Math.sin(th), Math.cos(th)], rt: [1, 0, 0] };
+  }
+  /** the ray through (x, y) of the picture (0..1) in camera space, z = 1 */
+  const ray = (K, x, y) => [(2 * x - 1) * K.t, (2 * y - 1) * K.t * K.A, 1];
+  /** camera space -> the picture (0..1), null behind the lens */
+  const project = (K, P) => (P[2] > 1e-6 ? [0.5 + P[0] / P[2] / (2 * K.t), 0.5 + P[1] / P[2] / (2 * K.t * K.A)] : null);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  /** world [x, h, z] -> camera space (the camera hc above the floor) */
+  const toCam = (K, w, hc) => [0, 1, 2].map((i) => K.rt[i] * w[0] + K.up[i] * (w[1] - hc) + K.fw[i] * w[2]);
+  /** camera space -> world [x, h, z] */
+  const toWorld = (K, P, hc) => [dot(P, K.rt), dot(P, K.up) + hc, dot(P, K.fw)];
+  /** where the horizon is on the picture (y, 0..1) - level, so one y */
+  const horizonOf = (K) => 0.5 + Math.tan(K.th) / (2 * K.t * K.A);
+  /** the tilt (°) that puts the horizon at y (0..1) - dragging the horizon line */
+  const tiltAt = (K, y) => Math.atan((2 * y - 1) * K.t * K.A) / DEG;
+  /** a seeded random (the fits come out the same every time) */
+  function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const pct = (a, p) => { if (!a.length) return 0; const s = Float64Array.from(a).sort(); return s[clamp(Math.round(p * (s.length - 1)), 0, s.length - 1)]; };
+  /** the pixels of a mask (0..1 or 0..255, gw x gh) well inside it (2 cells from its edge - SAM's edges and the depth's blur at
+   *  corners lie), with their depth -> {x, y (0..1), D}; at most `max` of them, spread evenly */
+  function maskPts(M, D, gw, gh, max) {
+    const out = { x: [], y: [], D: [] }; if (!M) return out;
+    let top = 0; for (let j = 0; j < M.length; j++) if (M[j] > top) top = M[j];
+    const cut = top > 1.5 ? 128 : 0.5, on = (i, j) => i >= 0 && j >= 0 && i < gw && j < gh && M[j * gw + i] >= cut, idx = [];
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) if (on(i, j) && on(i - 2, j) && on(i + 2, j) && on(i, j - 2) && on(i, j + 2)) { const d = D[j * gw + i]; if (d > 0.002 && d < 0.998) idx.push(j * gw + i); }
+    const step = Math.max(1, idx.length / (max || 4000));
+    for (let k = 0; k < idx.length; k += step) { const q = idx[Math.floor(k)], i = q % gw, j = (q - i) / gw; out.x.push((i + 0.5) / gw); out.y.push((j + 0.5) / gh); out.D.push(D[q]); }
+    return out;
+  }
+  /** D = q Y + r through the samples, robust (RANSAC then least squares on what agrees) -> {q, r, n, of} or null (too few / no spread) */
+  function fitLine(Y, Dv, tol) {
+    const n = Y.length; if (n < 20) return null;
+    if (pct(Y, 0.95) - pct(Y, 0.05) < 0.03) return null;
+    const rnd = rng(n * 7919 + 17), T = tol || 0.015;
+    let best = null, bc = -1;
+    for (let it = 0; it < 160; it++) {
+      const a = Math.floor(rnd() * n), b = Math.floor(rnd() * n); if (Math.abs(Y[a] - Y[b]) < 0.01) continue;
+      const q = (Dv[b] - Dv[a]) / (Y[b] - Y[a]), r = Dv[a] - q * Y[a]; let c = 0;
+      for (let k = 0; k < n; k++) if (Math.abs(Dv[k] - q * Y[k] - r) < T) c++;
+      if (c > bc) { bc = c; best = [q, r]; }
+    }
+    if (!best || bc < Math.max(12, n * 0.25)) return null;
+    let q = best[0], r = best[1], m = 0;
+    for (let pass = 0; pass < 3; pass++) {   // least squares on the inliers, twice re-picked
+      let sy = 0, sd = 0, syy = 0, syd = 0; m = 0;
+      for (let k = 0; k < n; k++) if (Math.abs(Dv[k] - q * Y[k] - r) < T * (pass ? 1.5 : 1)) { sy += Y[k]; sd += Dv[k]; syy += Y[k] * Y[k]; syd += Y[k] * Dv[k]; m++; }
+      const den = m * syy - sy * sy; if (m < 12 || Math.abs(den) < 1e-12) break;
+      q = (m * syd - sy * sd) / den; r = (sd - q * sy) / m;
+    }
+    return { q, r, n: m, of: n };
+  }
+  /** a grid on a plane: world points of what is seen of it -> the rectangle round them (1 - 99 %), as picture corners */
+  function rectPts(K, hc, xs, zs, h) {
+    const x0 = pct(xs, 0.01), x1 = pct(xs, 0.99), z0 = Math.max(0.3, pct(zs, 0.01)), z1 = Math.max(z0 + 0.3, pct(zs, 0.99));
+    const P = [[x0, h, z0], [x1, h, z0], [x1, h, z1], [x0, h, z1]].map((w) => project(K, toCam(K, w, hc)));
+    return P.some((p) => !p) ? null : { pts: P.map((p) => [Math.round(p[0] * 1e4) / 1e4, Math.round(p[1] * 1e4) / 1e4]), box: [x0, z0, x1, z1] };
+  }
+  /** the walls: their pixels in 3D (the calibrated depth) -> up to `max` vertical planes, each n.x + n.z = d in the world's ground
+   *  plane, its extent along it and its grid (bottom on the floor, top at the ceiling) */
+  function wallsFrom(K, wp, hc, hceil, alpha, beta, max) {
+    const X = [], Z = [], px = [];
+    for (let k = 0; k < wp.x.length; k++) {
+      const inv = alpha * wp.D[k] + beta; if (!(inv > 1e-4)) continue;
+      const R = ray(K, wp.x[k], wp.y[k]), z = 1 / inv, W = toWorld(K, [R[0] * z, R[1] * z, z], hc); if (W[2] < 0.2) continue;
+      X.push(W[0]); Z.push(W[2]); px.push(wp.x[k]);
+    }
+    const out = [], left = X.map((v, i) => i), rnd = rng(X.length * 31 + 5); let pool = left;
+    const spread = Math.max(0.05, 0.035 * pct(Z, 0.5));
+    for (let w = 0; w < (max || 3) && pool.length >= 30; w++) {
+      let best = null, bc = 0;
+      for (let it = 0; it < 200; it++) {
+        const a = pool[Math.floor(rnd() * pool.length)], b = pool[Math.floor(rnd() * pool.length)], dx = X[b] - X[a], dz = Z[b] - Z[a], l = Math.hypot(dx, dz); if (l < 0.2) continue;
+        const nx = -dz / l, nz = dx / l, d = nx * X[a] + nz * Z[a]; let c = 0;
+        for (const i of pool) if (Math.abs(nx * X[i] + nz * Z[i] - d) < spread) c++;
+        if (c > bc) { bc = c; best = [nx, nz, d]; }
+      }
+      if (!best || bc < Math.max(30, X.length * 0.1)) break;
+      let [nx, nz, d] = best, ins = pool.filter((i) => Math.abs(nx * X[i] + nz * Z[i] - d) < spread);
+      for (let pass = 0; pass < 2; pass++) {   // the line through them (the main axis of the inliers)
+        let mx = 0, mz = 0; for (const i of ins) { mx += X[i]; mz += Z[i]; } mx /= ins.length; mz /= ins.length;
+        let sxx = 0, sxz = 0, szz = 0; for (const i of ins) { const a = X[i] - mx, b = Z[i] - mz; sxx += a * a; sxz += a * b; szz += b * b; }
+        const ang = 0.5 * Math.atan2(2 * sxz, sxx - szz); nx = -Math.sin(ang); nz = Math.cos(ang); d = nx * mx + nz * mz;
+        ins = pool.filter((i) => Math.abs(nx * X[i] + nz * Z[i] - d) < spread * 1.2);
+      }
+      if (d < 0) { nx = -nx; nz = -nz; d = -d; }   // its normal points away from the camera (the camera on the d < 0 side)
+      const ux = nz, uz = -nx, S = ins.map((i) => ux * X[i] + uz * Z[i]); let s0 = pct(S, 0.02), s1 = pct(S, 0.98);
+      const at = (s, h) => project(K, toCam(K, [nx * d + ux * s, h, nz * d + uz * s], hc));
+      let a0 = at(s0, 0), a1 = at(s1, 0);
+      if (a0 && a1 && a0[0] > a1[0]) { const t = s0; s0 = s1; s1 = t; a0 = at(s0, 0); a1 = at(s1, 0); }   // u runs left -> right on the picture
+      const P = [a0, a1, at(s1, hceil), at(s0, hceil)];
+      if (!P.some((p) => !p) && Math.abs(s1 - s0) > 0.2) out.push({ n: [nx, nz], d, s: [s0, s1], px: ins.length, pts: P.map((p) => [Math.round(p[0] * 1e4) / 1e4, Math.round(p[1] * 1e4) / 1e4]) });
+      const used = new Set(ins); pool = pool.filter((i) => !used.has(i));
+    }
+    return out.sort((a, b) => b.px - a.px);
+  }
+  /** everything at once. inp = {W, H, D (0..1, nearer bigger, gw x gh) | null, gw, gh, masks: {floor, ceiling, wall} (gw x gh, 0..1 or
+   *  0..255) | {}, set: {fov, tilt, hc, hceil, dist: {x, y, m}} (what was typed; null / missing = estimate it), ground (no floor mask = the picture
+   *  below the horizon is the ground)} ->
+   *  {fov, tilt, hc, hceil, eye (hc / hceil), alpha, beta, horizon (y), est: {fov, tilt, hc, hceil} (true = estimated), from: {...}
+   *  (how), check (the 📏 point's distance by the fit, m), fits {floor, ceiling}, grids [{kind, pts}], walls [...], notes [] } */
+  function solve(inp) {
+    const set = (inp && inp.set) || {}, W = inp.W || 1, H = inp.H || 1, gw = inp.gw, gh = inp.gh, D = inp.D, M = inp.masks || {}, notes = [];
+    const has = (k) => set[k] != null && set[k] !== "" && Number.isFinite(+set[k]);
+    const est = { fov: !has("fov"), tilt: !has("tilt"), hc: !has("hc"), hceil: !has("hceil") }, from = {};
+    const K0 = camera({ fov: has("fov") ? +set.fov : DEFAULTS.fov, tilt: 0, W, H });
+    const lineOf = (mask) => { if (!D || !mask) return null; const p = maskPts(mask, D, gw, gh); return fitLine(p.y.map((y) => (2 * y - 1) * K0.t * K0.A), p.D); };
+    const fl = lineOf(M.floor), ce = lineOf(M.ceiling), both = !!(fl && ce && fl.q > 1e-4 && ce.q < -1e-4);
+    if (fl && !(fl.q > 1e-4)) notes.push("the floor's depth does not come nearer toward the bottom - its grid is from the camera alone");
+    if (ce && !(ce.q < -1e-4)) notes.push("the ceiling's depth does not come nearer toward the top - its grid is from the camera alone");
+    let tilt = has("tilt") ? +set.tilt : 0;
+    if (!has("tilt")) {
+      if (both) { const Yh = (ce.r - fl.r) / (fl.q - ce.q), t = Math.atan(Yh) / DEG; if (Math.abs(t) <= 40) { tilt = t; from.tilt = "floor + ceiling"; } else notes.push("floor and ceiling put the horizon too far off - level assumed: type the tilt or drag the horizon"); }
+      else { from.tilt = "level"; notes.push("the tilt is a guess (level) - type it or drag the horizon line" + (D ? "; with the floor AND the ceiling found it comes from the depth" : "")); }
+    }
+    const K = camera({ fov: K0.fov, tilt, W, H }), c = Math.cos(K.th), s = Math.sin(K.th);
+    const e = both ? clamp(-ce.q / (fl.q - ce.q), 0.05, 0.95) : null;
+    let hc = has("hc") ? +set.hc : null, hceil = has("hceil") ? +set.hceil : null;
+    if (hc == null && hceil == null) { if (e) { hceil = DEFAULTS.hceil; hc = e * hceil; from.hc = "eye / room from the depth, the room 2.7 m"; } else { hc = DEFAULTS.hc; hceil = DEFAULTS.hceil; } }
+    else if (hceil == null) hceil = e ? hc / e : Math.max(hc + 0.3, DEFAULTS.hceil);
+    else if (hc == null) { hc = e ? e * hceil : Math.min(DEFAULTS.hc, hceil * 0.6); if (e) from.hc = "eye / room from the depth"; }
+    hc = clamp(hc, 0.05, 500); hceil = Math.max(hc + 0.05, hceil);
+    // the depth's scale + offset: 1 / z = alpha D + beta, least squares over what the floor / ceiling lines say
+    let alpha = null, beta = null;
+    const rows = []; const add = (a, b, y, w) => rows.push([a, b, y, w]);
+    if (fl && fl.q > 1e-4) { const w = fl.n; add(fl.q, 0, c / hc, w); add(fl.r, 1, -s / hc, w); }
+    if (ce && ce.q < -1e-4) { const w = ce.n, hh = hceil - hc; add(ce.q, 0, -c / hh, w); add(ce.r, 1, s / hh, w); }
+    if (rows.length) {
+      let a11 = 0, a12 = 0, a22 = 0, b1 = 0, b2 = 0; for (const [p, q, y, w] of rows) { a11 += w * p * p; a12 += w * p * q; a22 += w * q * q; b1 += w * p * y; b2 += w * q * y; }
+      const det = a11 * a22 - a12 * a12; if (Math.abs(det) > 1e-12) { alpha = (b1 * a22 - b2 * a12) / det; beta = (a11 * b2 - a12 * b1) / det; }
+    }
+    let check = null; const dist = set.dist && Number.isFinite(+set.dist.m) && +set.dist.m > 0 && set.dist.x != null ? set.dist : null;
+    if (dist && D) {
+      const i = clamp(Math.floor(+dist.x * gw), 0, gw - 1), j = clamp(Math.floor(+dist.y * gh), 0, gh - 1), Dp = D[j * gw + i], R = ray(K, +dist.x, +dist.y), Rl = Math.hypot(...R);
+      if (alpha != null && alpha * Dp + beta > 1e-6) {
+        const r = Rl / (alpha * Dp + beta);
+        if (!has("hc") && !has("hceil")) { const k = +dist.m / r; hc *= k; hceil *= k; alpha /= k; beta /= k; est.hc = est.hceil = false; from.hc = from.hceil = "📏 the distance"; check = +dist.m; }
+        else check = r;
+      } else if (alpha == null && Dp > 1e-4) { beta = 0; alpha = Rl / (+dist.m * Dp); from.depth = "📏 the distance (no floor / ceiling: the offset taken as 0)"; check = +dist.m; }
+    }
+    if (alpha == null && D) notes.push("the depth is not in metres (no floor, ceiling or 📏 distance) - the walls cannot be placed");
+    const grids = [];
+    const planeGrid = (kind, mask, h, sideUp) => {   // the floor (h 0) / ceiling (h hceil): exact planes - the mask's pixels laid on it
+      const xs = [], zs = [];
+      if (mask) {
+        let top = 0; for (let j = 0; j < mask.length; j++) if (mask[j] > top) top = mask[j];
+        const cut = top > 1.5 ? 128 : 0.5, step = Math.max(1, Math.round(Math.sqrt(gw * gh / 6000)));
+        for (let j = 0; j < gh; j += step) for (let i = 0; i < gw; i += step) {
+          if (mask[j * gw + i] < cut) continue; const R = ray(K, (i + 0.5) / gw, (j + 0.5) / gh), u = dot(R, K.up);
+          if (sideUp ? u <= 1e-4 : u >= -1e-4) continue;
+          const t = (h - hc) / u, P = [R[0] * t, R[1] * t, t], w = toWorld(K, P, hc); if (w[2] > 0.1 && w[2] < 200) { xs.push(w[0]); zs.push(w[2]); }
+        }
+      }
+      if (xs.length < 8) return null; const r = rectPts(K, hc, xs, zs, h); if (r) grids.push({ kind, pts: r.pts, box: r.box }); return r;
+    };
+    let floorM = M.floor;
+    if (!floorM && inp.ground) {   // no floor found (outdoors: SAM's "floor" misses a road or a lawn): the picture below the horizon
+      const yh = horizonOf(K) + 0.03; floorM = new Uint8Array(gw * gh);
+      for (let j = 0; j < gh; j++) if ((j + 0.5) / gh > yh) floorM.fill(255, j * gw, (j + 1) * gw);
+      from.floor = "below the horizon";
+    }
+    const fg = planeGrid("floor", floorM, 0, false), cg = planeGrid("ceiling", M.ceiling, hceil, true);
+    if (!cg && fg && M.ceiling == null) {   // no ceiling seen: the floor's area at the ceiling's height (the 📐 light plane needs one indoors)
+      const b = fg.box, P = [[b[0], hceil, b[1]], [b[2], hceil, b[1]], [b[2], hceil, b[3]], [b[0], hceil, b[3]]].map((w) => project(K, toCam(K, w, hc)));
+      if (!P.some((p) => !p)) grids.push({ kind: "ceiling", from: "floor", pts: P.map((p) => [Math.round(p[0] * 1e4) / 1e4, Math.round(p[1] * 1e4) / 1e4]), box: b });
+    }
+    const walls = alpha != null && D && M.wall ? wallsFrom(K, maskPts(M.wall, D, gw, gh, 6000), hc, hceil, alpha, beta, 3) : [];
+    walls.forEach((w) => grids.push({ kind: "wall", pts: w.pts, n: w.n, d: Math.round(w.d * 1000) / 1000, s: w.s.map((v) => Math.round(v * 1000) / 1000) }));
+    const r3 = (v) => (v == null ? null : Math.round(v * 1000) / 1000);
+    return { fov: r3(K.fov), focal: r3(fovToFocal(K.fov)), tilt: r3(tilt), hc: r3(hc), hceil: r3(hceil), eye: r3(hc / hceil), alpha, beta, horizon: r3(horizonOf(K)), est, from, check: r3(check), fits: { floor: fl, ceiling: ce }, grids, walls, notes };
+  }
+  /** the grid lines of a quad (pts as a light plane's), n x n -> [[[x, y], [x, y]]] - the overlay draws them */
+  function gridOf(pts, n, H) {
+    const m = H || (root.PCMesh || (typeof module !== "undefined" && module.exports ? require("./pcmesh.js") : null));
+    const Hm = m && m.homography([[0, 0], [1, 0], [1, 1], [0, 1]], pts); if (!Hm) return [];
+    const N = n || 8, out = [];
+    for (let i = 0; i <= N; i++) { out.push([m.applyH(Hm, i / N, 0), m.applyH(Hm, i / N, 1)]); out.push([m.applyH(Hm, 0, i / N), m.applyH(Hm, 1, i / N)]); }
+    return out;
+  }
+  const PCLightCam = { DEFAULTS, focalToFov, fovToFocal, camera, ray, project, toCam, toWorld, horizonOf, tiltAt, maskPts, fitLine, wallsFrom, solve, gridOf };
+  if (typeof module !== "undefined" && module.exports) module.exports = PCLightCam;
+  else root.PCLightCam = PCLightCam;
+})(typeof window !== "undefined" ? window : globalThis);

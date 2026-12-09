@@ -13171,6 +13171,15 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   **gloss**: the lights' **reflections** now land only on what is glossy - a polished floor, not the rug lying on it or the sofa -
   and **dark windows** mirror the lights faintly in the glass. Change a surface's kind, its gloss or ✕ it; **＋ selection as**
   makes the current selection a surface (to fix what SAM missed, or without SAM). Surfaces stay when you add or move lights.
+- (3.275.0) **📷 Camera + ✨ Fit grids**: the light layer's ⚙ Properties has a **📷 Camera** section - the **lens** (field of
+  view in ° or the focal length in mm, 35 mm equivalent), the **tilt** (° up / down), the **camera height** and, indoors, the
+  **ceiling height** (m), and **📏 pick a point** + its **distance** from the camera (the far wall…). Leave a box empty and it is
+  estimated (shown as ≈). **✨ Fit grids** finds the room's surfaces (✨ SAM 3, when there are none yet) and the picture's depth
+  (✨ AI depth, kept on the layer), then lays a **perspective grid** on the floor, the ceiling and each wall: the tilt comes from
+  where the floor and ceiling meet the horizon, the eye height from them (the reflections' **Eye**), metres from what you typed
+  (or the 📏 distance), and the ceiling's grid becomes the **📐 light plane**. On the picture (with a light tool) the grids show
+  (👁 grids), their corners can be dragged, and the dashed **horizon** line can be dragged to set the tilt. Outdoors, type the
+  camera height and tilt: the ground below the horizon gets its grid from them alone.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:
