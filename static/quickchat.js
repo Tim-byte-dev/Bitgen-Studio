@@ -34,14 +34,31 @@
  *   YOUR WORDS  a ✨ Generate is kept in the chat as your turn (tagged with what it made: 🖼 Image · its style - POST /api/quick/note)
  *   ↻ ⧉         under each of your turns: ↻ Retry (a chat: asked again; a generate: made again, the same kind) and ⧉ Copy; ⧉ under
  *               replies too.
- * Pure (Node: scripts/test-quickchat326500.js, test-quickchat327700.js): promptOf, ctxFromIds, typesFor, gmOf, readLines, HOSTS,
- *   clampIn. */
+ * 3.285.0 (Tim: "quick prompt docker doesn't work properly, it doesn't allow me to edit layers as reference images like the prompt
+ *   docker does"): in the image editor its kinds are ✏ Edit (first), 🔁 Refine, 🖼 New background, 🖼 Image, 💬 LLM. ✏ Edit / 🔁 / 🖼 New
+ *   background run the prompt docker's own ▾ Edit / Refine / Replace background (window.H3ImgOp + its Generate - pcpromptlink.js): the
+ *   selected layer is the picture edited (several picked with Ctrl-click = composed together, as the prompt docker does), the result
+ *   comes into the image editor's ✏ results (✓ Apply keeps it as a layer). 🖼 Image stays a NEW picture (the picked layers as its
+ *   first references - 3.274.0) - a text-to-image style ignores references, which is why it could not edit. The right ▾ for ✏ Edit /
+ *   🖼 New background lists only the styles that can edit (Qwen Image 2.1 edit …). The prompt docker's ▾ follows the pick.
+ * Pure (Node: scripts/test-quickchat326500.js, test-quickchat327700.js, test-quickchat328500.js): promptOf, ctxFromIds, typesFor, gmOf,
+ *   readLines, HOSTS, clampIn, IE_OPS, editOptions. */
 (function (root) {
   "use strict";
   const CTX = { imageedit: "🖼 Image editor", timeline: "🎞 Timeline", audio: "🎶 Audio", sketcher: "📏 Sketcher", general: "💬 General" };
-  const TYPES = { llm: "💬 LLM", image: "🖼 Image", video: "🎬 Video", music: "🎶 Music", "3d": "🧊 3D" };
-  const FOR = { imageedit: ["image", "llm"], timeline: ["video", "image", "llm"], audio: ["music", "llm"], sketcher: ["3d", "image", "llm"], general: ["image", "video", "llm"] };
-  const SRC = { llm: "llmSel", image: "styleSel", "3d": "styleSel", video: "videoStyleSel", music: "musicSel" };
+  const TYPES = { llm: "💬 LLM", image: "🖼 Image", video: "🎬 Video", music: "🎶 Music", "3d": "🧊 3D", edit: "✏ Edit", refine: "🔁 Refine", background: "🖼 New background" };
+  const FOR = { imageedit: ["edit", "refine", "background", "image", "llm"], timeline: ["video", "image", "llm"], audio: ["music", "llm"], sketcher: ["3d", "image", "llm"], general: ["image", "video", "llm"] };
+  const SRC = { llm: "llmSel", image: "styleSel", "3d": "styleSel", video: "videoStyleSel", music: "musicSel", edit: "styleSel", refine: "styleSel", background: "styleSel" };
+  /** 3.285.0: the image editor's kinds that run the prompt docker's ▾ op on the selected / picked layers (edit = only edit styles listed) */
+  const IE_OPS = { edit: { op: "edit", editOnly: true }, refine: { op: "refine", editOnly: false }, background: { op: "background", editOnly: true } };
+  /** the styles a ✏ Edit can use: [{value, text}] + the edit engines' ids -> {list, pick} (the current one when it can edit, else the
+   *  Qwen Image 2.1 edit one by name); no engines known = the list as it is (pure) */
+  function editOptions(opts, engineIds, cur) {
+    const ids = new Set(engineIds || []), list = ids.size ? (opts || []).filter((o) => ids.has(o.value)) : (opts || []).slice();
+    const by = (re) => (list.find((o) => re.test(String(o.text || ""))) || {}).value;
+    const pick = list.some((o) => o.value === cur) ? cur : by(/qwen[\s-]*image[\s-]*2\.1[\s-]*edit/i) || by(/qwen.*edit/i) || by(/\bedit\b/i) || (list[0] || {}).value || "";
+    return { list, pick };
+  }
   /** the part of a reply to generate from: a ```image / video / prompt / music fence, else the whole reply (pure) */
   function promptOf(reply) {
     const t = String(reply || "");
@@ -76,7 +93,7 @@
     const x = Math.min(Math.max(r.x, H.x + g), H.x + H.w - g - w), y = Math.min(Math.max(r.y, H.y + g), H.y + H.h - g - h);
     return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
   }
-  const api = { CTX, TYPES, HOSTS, promptOf, ctxFromIds, typesFor, gmOf, readLines, clampIn };
+  const api = { CTX, TYPES, HOSTS, promptOf, ctxFromIds, typesFor, gmOf, readLines, clampIn, IE_OPS, editOptions };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = api; return; }
 
@@ -154,14 +171,23 @@
       src.__qpObs.observe(src, { childList: true });
       src.addEventListener("change", () => { const d = $("qpStyle2"); if (d && $("qpType") && SRC[$("qpType").value] === src.id && d.value !== src.value) d.value = src.value; });
     }
-    dst.innerHTML = [...src.options].map((o) => `<option value="${esc(o.value)}"${o.disabled ? " disabled" : ""}>${esc(o.textContent)}</option>`).join("");
-    dst.value = keep && [...dst.options].some((o) => o.value === was) ? (src.value === was ? was : src.value) : src.value;
-    $("qpGo").textContent = t === "llm" ? "💬 Send" : t === "3d" ? "🧊 Generate" : "✨ Generate";
+    const IO = S.ctx === "imageedit" ? IE_OPS[t] : null;
+    if (IO && IO.editOnly) {   // 3.285.0: only the styles that can edit; picked: the prompt docker's when it can, else Qwen Image 2.1 edit
+      const IE = root.imageEditorInstance && root.imageEditorInstance.E, ids = IE && IE.S && IE.S.engines && IE.S.engines.edit ? IE.S.engines.edit.map((x) => x.id) : [];
+      const eo = editOptions([...src.options].filter((o) => !o.disabled).map((o) => ({ value: o.value, text: o.textContent })), ids, keep && was ? was : src.value);
+      dst.innerHTML = eo.list.map((o) => `<option value="${esc(o.value)}">${esc(o.text)}</option>`).join("") || `<option value="">(no edit style - install Qwen Image 2.1 edit)</option>`;
+      dst.value = eo.pick;
+    } else {
+      dst.innerHTML = [...src.options].map((o) => `<option value="${esc(o.value)}"${o.disabled ? " disabled" : ""}>${esc(o.textContent)}</option>`).join("");
+      dst.value = keep && [...dst.options].some((o) => o.value === was) ? (src.value === was ? was : src.value) : src.value;
+    }
+    $("qpGo").textContent = t === "llm" ? "💬 Send" : t === "3d" ? "🧊 Generate" : IO ? TYPES[t] : "✨ Generate";
   }
   function setCtx(ctx, force) {
     const c = CTX[ctx] ? ctx : "general"; if (!force && c === S.ctx) return;
     S.ctx = c; if (!S.auto) LS.set("ctx", c);
     if (!$("qpType")) return;
+    if (c === "imageedit" && !LS.get("edit3285", "")) { LS.set("edit3285", "1"); if (LS.get("type.imageedit", "") === "image") LS.set("type.imageedit", "edit"); }   // 3.285.0: ✏ Edit is the image editor's kind now (Tim's had Image - which cannot edit)
     const ts = typesFor(c), want = LS.get("type." + c, ts[0]);
     $("qpType").innerHTML = ts.map((t) => `<option value="${t}">${esc(TYPES[t])}</option>`).join("");
     $("qpType").value = ts.includes(want) ? want : ts[0];
@@ -209,7 +235,7 @@
     const cp = `<button type="button" class="ghost" data-qp="copy" data-i="${i}" title="Copy this message">⧉ Copy</button>`;
     const acts = m.role === "assistant" ? (m.text && !m.thinking ? `<div class="qpacts"><button type="button" class="ghost" data-qp="gen" data-i="${i}" title="Generate from this reply (its prompt fence, else all of it) - the kind and style below">✨ Generate this</button><button type="button" class="ghost" data-qp="edit" data-i="${i}" title="Put its prompt in the box to change it first">✎</button>${cp}</div>` : "")
       : `<div class="qpacts mine"><button type="button" class="ghost" data-qp="retry" data-i="${i}" title="${m.gen ? "Make it again - the same kind (" + esc(TYPES[m.gen.type] || m.gen.type) + "), the style picked now" : "Ask this again"}">↻ Retry</button>${cp}</div>`;
-    const tag = m.gen ? `<span class="qptag">${esc(TYPES[m.gen.type] || m.gen.type)}${m.gen.style ? " · " + esc(m.gen.style) : ""}${m.gen.to ? " → " + esc(m.gen.to) : ""}</span>` : "";
+    const tag = m.gen ? `<span class="qptag">${esc(TYPES[m.gen.type] || m.gen.type)}${m.gen.layers && m.gen.layers.length ? " · ▦ " + esc(m.gen.layers.join(", ")) : ""}${m.gen.style ? " · " + esc(m.gen.style) : ""}${m.gen.to ? " → " + esc(m.gen.to) : ""}</span>` : "";
     return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.gen ? " gen" : ""}${m.thinking ? " thinking" : ""}" data-i="${i}">${tag}<span class="qptx">${esc(m.text || (m.thinking ? "…thinking" : ""))}</span>${acts}</div>`;
   }
   /** ↻ Retry: a chat turn asked again; a generate made again (its kind picked back if this docker has it) */
@@ -273,8 +299,24 @@
     if (!t) { say("write what to make (or chat first and ✨ the reply)", true); return null; }
     if (type === "llm") { if (textIn == null) ta.value = ""; return send(t); }
     if (typeof root.generateFrom !== "function") { say("the prompt docker is not here - its Generate does the work", true); return null; }
+    const IO = S.ctx === "imageedit" ? IE_OPS[type] : null;   // 3.285.0: ✏ Edit / 🔁 Refine / 🖼 New background on the selected / picked layers
+    if (IO && !(root.H3ImgOp && typeof root.H3TakeGenerate === "function")) { say("the image editor's ✏ Edit is not loaded - open the image editor", true); return null; }
+    const IEe = root.imageEditorInstance && root.imageEditorInstance.E;
+    if (IO && !(IEe && IEe.S && IEe.S.w)) { say("open a picture in the image editor first - ✏ Edit works on its layers", true); return null; }
     $("qpStyle2").onchange();   // the style picked here is the prompt docker's pick
     const gm = gmOf(type), job = { ctx: S.ctx, type, gm, text: t, at: Date.now() };
+    if (IO) {
+      const pk = IEe.picked ? IEe.picked().filter((L) => L && !L.control) : [], names = (pk.length ? pk : [IEe.layer()]).filter(Boolean).map((L) => L.name);
+      const so2 = $("qpStyle2").selectedOptions && $("qpStyle2").selectedOptions[0], gen2 = { type, style: so2 ? so2.textContent.trim().slice(0, 120) : "", layers: names.slice(0, 3) };
+      S.msgs.push({ role: "user", text: t, gen: Object.assign({ to: "the image editor's results (✓ Apply keeps one as a layer)" }, gen2) }); paint();
+      try { root.fetch("/api/quick/note", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ctx: S.ctx, text: t, gen: gen2 }) }).catch(() => {}); } catch (e) { /* kept in the window anyway */ }
+      if (textIn == null) ta.value = "";
+      root.H3ImgOp.set(IO.op);   // the prompt docker's ▾ follows - its Generate does exactly what the prompt docker's ✏ Edit does
+      const what = names.length > 1 && IO.op !== "refine" ? `${names.slice(0, 3).join(" + ")} composed` : `"${names[0] || "the picture"}"`;
+      say(`${TYPES[type]}: ${what} - the result comes into the image editor (✓ Apply keeps it as a layer)`);
+      try { await root.generateFrom("image", t); } catch (e) { say("✗ " + (e.message || e), true); }
+      return job;
+    }
     const so = $("qpStyle2").selectedOptions && $("qpStyle2").selectedOptions[0], gen = { type, style: so ? so.textContent.trim().slice(0, 120) : "" };   // 3.277.0: your instruction in the chat
     S.msgs.push({ role: "user", text: t, gen: Object.assign({ to: where(job) }, gen) }); paint();
     try { root.fetch("/api/quick/note", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ctx: S.ctx, text: t, gen }) }).catch(() => {}); } catch (e) { /* kept in the window anyway */ }

@@ -77,6 +77,14 @@ Community it floats, docks beside / inside a docker and comes back where you lef
 - (3.274.0) **In the image editor, the picked layers are the first reference pictures**: ✨ Generate (Image or Video) uses
   the layers you picked (Ctrl-click in Layers; nothing picked = the active layer) as <Picture 1>, 2 …, then the pictures in
   the reference dock - layers take preference. They are used for that generation only; the reference dock stays as it was.
+- (3.285.0) **✏ Edit the layers from the quick prompt**: in the image editor the left ▾ is **✏ Edit** first (then 🔁 Refine, 🖼 New
+  background, 🖼 Image, 💬 LLM). ✏ Edit works exactly like the prompt docker's ▾ ✏ Edit: the **selected layer** is the picture the
+  edit model changes ("turn it into a backlit sign, gold text on black marble"); **two or three layers picked** (Ctrl-click in
+  Layers) are **composed** into one ("put the sign from picture 1 on the marble in picture 2"); a selection limits the edit to it.
+  The result comes into the image editor like the prompt docker's (**✓ Apply** keeps it as a layer). The right ▾ lists only the
+  styles that can edit (Qwen Image 2.1 edit …). 🔁 Refine and 🖼 New background do the same with those ▾ choices; the prompt
+  docker's ▾ follows your pick. **🖼 Image** still makes a NEW picture (the layers only as its references - a text-to-image style
+  does not edit them).
 - It works in the image editor's full screen and 🎨 focus (Artist) mode too - it opens on top of the editor (3.265.1: the shortcut was
   Ctrl+Space, which the full-screen editor and some input methods use themselves).
 

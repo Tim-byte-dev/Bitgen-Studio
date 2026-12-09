@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.285.0": [
+      {
+        "id": "qp-edit",
+        "text": "In the image editor open the quick prompt (Ctrl+Shift+Space): its left ▾ starts on ✏ Edit; select a layer, type an instruction (\"turn it into a backlit sign, gold text on black marble\") and press ✏ Edit - that LAYER is edited (as the prompt docker's ✏ Edit does), the result comes in with ✓ Apply",
+        "where": "🖼 Image editor ▸ ✨ Quick prompt"
+      },
+      {
+        "id": "qp-compose",
+        "text": "Ctrl-click two layers in Layers, then ✏ Edit in the quick prompt (\"put the sign from picture 1 on the marble in picture 2\"): the two are composed into one picture",
+        "where": "🖼 Image editor ▸ ✨ Quick prompt"
+      },
+      {
+        "id": "qp-refine",
+        "text": "🔁 Refine and 🖼 New background in the quick prompt work on the selected layer like the prompt docker's ▾; the prompt docker's ▾ follows what you picked; 🖼 Image still makes a NEW picture",
+        "where": "🖼 Image editor ▸ ✨ Quick prompt"
+      }
+    ],
     "3.284.0": [
       {
         "id": "b4-draw",

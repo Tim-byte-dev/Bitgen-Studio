@@ -39,8 +39,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => document.getElementById("imageeditdock").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
     await p.keyboard.press("Control+Shift+Space"); await p.waitForTimeout(700);
     const o1 = await ev(() => ({ open: H3QuickPrompt.isOpen(), focus: document.activeElement && document.activeElement.id, ctx: H3QuickPrompt.state().ctx, ctxText: document.getElementById("qpCtx").selectedOptions[0].textContent, types: [...document.getElementById("qpType").options].map((o) => o.value), x: !!document.querySelector("#sf-quickprompt .sfx"), log: document.getElementById("qpLog").textContent }));
-    check("Ctrl+Shift+Space: it opens for the image editor (Auto - 🖼 Image editor), the box focused, Image / LLM, the image editor's own history; a ✕ on its title bar",
-      o1.open && o1.focus === "qpText" && o1.ctx === "imageedit" && /Auto - 🖼 Image editor/.test(o1.ctxText) && o1.types.join() === "image,llm" && o1.x && /earlier answer/.test(o1.log), o1);
+    check("Ctrl+Shift+Space: it opens for the image editor (Auto - 🖼 Image editor), the box focused, ✏ Edit … Image / LLM (3.285.0), the image editor's own history; a ✕ on its title bar",
+      o1.open && o1.focus === "qpText" && o1.ctx === "imageedit" && /Auto - 🖼 Image editor/.test(o1.ctxText) && o1.types.join() === "edit,refine,background,image,llm" && o1.x && /earlier answer/.test(o1.log), o1);
+    await ev(() => { const t = document.getElementById("qpType"); t.value = "image"; t.dispatchEvent(new Event("change")); });   // 3.285.0: ✏ Edit is the image editor's first kind now - these legs are about 🖼 Image
     const st = await ev(() => { const src = document.getElementById("styleSel"), dst = document.getElementById("qpStyle2"); return { src: [...src.options].map((o) => o.value), dst: [...dst.options].map((o) => o.value), v: dst.value === src.value }; });
     check("the right ▾ = the prompt docker's image styles (the same list, the same pick)", st.dst.join("|") === st.src.join("|") && st.v, st);
     if (st.src.length > 1) {
