@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.292.0": [
+      {
+        "id": "beam-through-window",
+        "text": "A 💡 Lighting layer with a 📦 room box, a 🪟 window and the ☀ sun behind it: ✨ Beam shows the sun's beam in the air from the glass to its patch on the floor; Particles adds dust specks in it; Feather softens it",
+        "where": "🖼 Image editor ▸ a light tool's bar"
+      },
+      {
+        "id": "patch-bounce",
+        "text": "↺ Patch: the sun's patch on the floor bounces back - the walls and ceiling near it get a soft fill in the floor's colour (a wooden floor = warm); 0 = none",
+        "where": "🖼 Image editor ▸ a light tool's bar"
+      }
+    ],
     "3.291.0": [
       {
         "id": "depthmap-pixel",

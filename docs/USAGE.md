@@ -13288,6 +13288,11 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   **🪟 Daylight** on a light tool's bar sets how much (0 = night). With **Reflect** the room's lights show in the glass where a
   mirror puts them. **✨ Fit grids** turns the 🪟 window surfaces (🧱 ✨ Surfaces) into openings by itself (a tall one from the
   floor = a glass door); **🪟 ✨ from windows** on the 📦 tool's bar does it again. ⚙ Properties ▸ 📦 Room box says how many there are.
+- (3.292.0) **✨ The sun's beam and ↺ its bounce**: with the ☀ sun on (behind a 🪟 window of the box) a light tool's bar has
+  **✨ Beam** - the sun's beam in the air between the glass and its patch on the floor, a soft haze that is brighter where you look
+  along it (0 = none) - **Particles** (dust specks lit in the beam, per window; the same ones each time), **Feather** (how soft the
+  beam's edges are) and **↺ Patch** - the patch bouncing back into the room: the walls and ceiling near it get a soft fill in the
+  colour of what it lands on (a wooden floor bounces warm). Each change is one undo step; 🪟 Daylight still sets how strong it all is.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

@@ -12,6 +12,8 @@
  *   - daylight comes IN through the glass ones (L7): the sky's light from each window (its area seen from each floor / wall / ceiling
  *     cell, a soft fall-off) and, with the ☀ sun on, the sun's patch - the window's shape thrown onto the floor / the far wall along the
  *     sun's direction (daylight);
+ *   - 3.292.0 (L7 rest): the sun's patch BOUNCES back into the room (patchBounce - a warm fill from a wooden floor) and its BEAM shows
+ *     in the air between the glass and the patch (beams / slices = a soft haze, dust = the specks in it; pclights beamIn draws them);
  *   - the window glass mirrors the room's lights where a mirror would put them (mirror: across the wall's plane) - pclights drawReflect;
  *   - ✨ Fit grids seeds them from SAM 3's 🪟 window surfaces (fromMask: each patch of the mask laid on the wall it is on).
  * Pure (Node: scripts/test-ie328400.js). install(E): the 📦 tool draws (🚪 Door / 🪟 Window, then drag a rectangle on a wall - a click =
@@ -186,6 +188,7 @@
     const out = { cells: 0, sun: 0 }, glass = (ops || []).filter((q) => q.glass !== false); if (!glass.length || !o) return out;
     const b = RB().norm(bx), FC = RB().FACES, NRM = FC.map((f) => RB().inward(b, f)), Sf = surfaces(b, cam, W, H, gw, gh), k = o.k == null ? 1 : +o.k, A = RB().axes(b.turn);
     const sky = o.sky && o.sky.I > 0 ? o.sky : null, sun = o.sun && o.sun.I > 0 && o.sun.S && o.sun.S[1] > 0.01 ? o.sun : null, C = CAMm();
+    const kb = clamp(o.bounce == null ? 0 : +o.bounce, 0, 3), SE = sun && kb > 0 ? new Float32Array(gw * gh * 3) : null;   // 3.292.0: the sun's patch kept for its bounce
     const wins = glass.map((op) => {
       const nw = RB().inward(b, op.face), [fu, fv] = faceM(b, op.face), pts = [], N = 4, dA = (op.u1 - op.u0) * fu * (op.v1 - op.v0) * fv / (N * N);
       for (let a = 0; a < N; a++) for (let c = 0; c < N; c++) pts.push(RB().onPoint(b, { face: op.face, u: op.u0 + (a + 0.5) / N * (op.u1 - op.u0), v: op.v0 + (c + 0.5) / N * (op.v1 - op.v0) }, 0));
@@ -210,13 +213,91 @@
           let a = smooth(-0.03, 0.03, e); if (!(a > 0)) continue;
           if (o.B && C && C.seen) a *= C.seen(o.B, [X + S[0] * 30, Y + S[1] * 30, Z + S[2] * 30], [X, Y, Z], 0.03);
           const v = sun.I * ndl * a * k; r += sun.rgb[0] * v; g += sun.rgb[1] * v; bl += sun.rgb[2] * v; if (a > 0.5) lit = true;
+          if (SE) { SE[q * 3] += sun.rgb[0] * v; SE[q * 3 + 1] += sun.rgb[1] * v; SE[q * 3 + 2] += sun.rgb[2] * v; }
         }
       }
       if (r || g || bl) { F[q * 3] += r; F[q * 3 + 1] += g; F[q * 3 + 2] += bl; out.cells++; if (lit) out.sun++; }
     }
+    if (SE && out.sun) out.bounce = patchBounce(F, SE, Sf, NRM, gw, gh, kb, o.alb || null);
     return out;
   }
-  const api = { WALLS, KINDS, MINM, faceM, tidy, list, make, fromDrag, sizeM, setM, moveBy, cornerTo, snapBox, snapPoint, at, cornersPx, hit, fromMask, mirror, uvOf, surfaces, daylight };
+  /** 3.292.0 (L7 rest): THE SUN'S PATCH BOUNCED BACK INTO THE ROOM - the lit cells gathered into up to 16 x 12 tiles per face (each a
+   *  soft area light at its lit cells' middle, its power = the light landing x the picture's colour there (the floor's albedo - a
+   *  wooden floor bounces warm) x the cells' area in m²), lighting every other face's cells cos x cos / (pi (d² + 0.3²)), x kb. No
+   *  shadowing (a soft fill). -> how many tiles bounced */
+  function patchBounce(F, SE, Sf, NRM, gw, gh, kb, alb) {
+    const TX = 16, TY = 12, T = new Map(), at = (i, j) => j * gw + i;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      const q = at(i, j), e = SE[q * 3] + SE[q * 3 + 1] + SE[q * 3 + 2], fi = Sf.f[q]; if (!(e > 1e-6) || fi < 0) continue;
+      const nb = (a, c) => (a >= 0 && a < gw && c >= 0 && c < gh && Sf.f[at(a, c)] === fi ? at(a, c) : -1);
+      const qx = nb(i + 1, j) >= 0 ? nb(i + 1, j) : nb(i - 1, j), qy = nb(i, j + 1) >= 0 ? nb(i, j + 1) : nb(i, j - 1); if (qx < 0 || qy < 0) continue;
+      const d = (a, c) => Math.hypot(Sf.P[a * 3] - Sf.P[c * 3], Sf.P[a * 3 + 1] - Sf.P[c * 3 + 1], Sf.P[a * 3 + 2] - Sf.P[c * 3 + 2]), A = d(q, qx) * d(q, qy);
+      const al = alb ? [0, 1, 2].map((c) => 0.15 + 0.75 * alb[q * 4 + c] / 255) : [0.5, 0.5, 0.5];
+      const key = fi * 1e4 + Math.floor(j * TY / gh) * TX + Math.floor(i * TX / gw);
+      let t = T.get(key); if (!t) T.set(key, (t = { fi, w: 0, p: [0, 0, 0], phi: [0, 0, 0] }));
+      for (let c = 0; c < 3; c++) { t.phi[c] += SE[q * 3 + c] * al[c] * A; t.p[c] += Sf.P[q * 3 + c] * e; }
+      t.w += e;
+    }
+    const tiles = [...T.values()].filter((t) => t.w > 0).map((t) => Object.assign(t, { p: t.p.map((v) => v / t.w), n: NRM[t.fi] }));
+    if (!tiles.length) return 0;
+    for (let q = 0; q < gw * gh; q++) {
+      const fi = Sf.f[q]; if (fi < 0) continue;
+      const n = NRM[fi], X = Sf.P[q * 3], Y = Sf.P[q * 3 + 1], Z = Sf.P[q * 3 + 2]; let r = 0, g = 0, b = 0;
+      for (const t of tiles) {
+        if (t.fi === fi) continue;
+        const vx = t.p[0] - X, vy = t.p[1] - Y, vz = t.p[2] - Z, d2 = vx * vx + vy * vy + vz * vz, d = Math.sqrt(d2) || 1e-6;
+        const cr = (n[0] * vx + n[1] * vy + n[2] * vz) / d, cs = -(t.n[0] * vx + t.n[1] * vy + t.n[2] * vz) / d; if (!(cr > 0 && cs > 0)) continue;
+        const f = kb * cr * cs / (Math.PI * (d2 + 0.09)); r += t.phi[0] * f; g += t.phi[1] * f; b += t.phi[2] * f;
+      }
+      F[q * 3] += r; F[q * 3 + 1] += g; F[q * 3 + 2] += b;
+    }
+    return tiles.length;
+  }
+  /** 3.292.0 (L7 rest): THE SUN'S BEAM through each glass opening - the opening's corners and the distance each runs along the sun's
+   *  light (-S) before it meets the room (the floor / a wall / the ceiling; 8 m at most - out of the open front). -> [{op, P (4
+   *  corners: u0 v0, u1 v0, u1 v1, u0 v1), D, T (4 lengths)}] - only openings the sun shines in through (S toward the sun, S[1] > 0) */
+  function beams(bx, ops, S) {
+    if (!S || !(S[1] > 0.01)) return [];
+    const b = RB().norm(bx), D = [-S[0], -S[1], -S[2]], FC = RB().FACES, PL = FC.map((f) => ({ f, n: RB().inward(b, f), Q: RB().onPoint(b, { face: f, u: 0, v: 0 }, 0) }));
+    const out = [];
+    for (const op of (ops || []).filter((q) => q.glass !== false)) {
+      const nw = RB().inward(b, op.face); if (!(nw[0] * S[0] + nw[1] * S[1] + nw[2] * S[2] < -0.02)) continue;   // the sun is outside this wall
+      const P = [[op.u0, op.v0], [op.u1, op.v0], [op.u1, op.v1], [op.u0, op.v1]].map(([u, v]) => RB().onPoint(b, { face: op.face, u, v }, 0));
+      const T = P.map((p) => {
+        let best = 8;
+        for (const pl of PL) {
+          if (pl.f === op.face) continue; const dn = pl.n[0] * D[0] + pl.n[1] * D[1] + pl.n[2] * D[2]; if (!(dn < -1e-6)) continue;
+          const t = (pl.n[0] * (pl.Q[0] - p[0]) + pl.n[1] * (pl.Q[1] - p[1]) + pl.n[2] * (pl.Q[2] - p[2])) / dn; if (t > 1e-4 && t < best) best = t;
+        }
+        return best;
+      });
+      out.push({ op, P, D, T });
+    }
+    return out;
+  }
+  /** a point of a beam: (u, v) across the opening (0..1), s along it (0 = the glass, 1 = where it lands) */
+  function beamPt(bm, u, v, s) {
+    const w = [(1 - u) * (1 - v), u * (1 - v), u * v, (1 - u) * v], o = [0, 0, 0]; let t = 0;
+    for (let c = 0; c < 4; c++) { for (let k = 0; k < 3; k++) o[k] += bm.P[c][k] * w[c]; t += bm.T[c] * w[c]; }
+    return [o[0] + bm.D[0] * t * s, o[1] + bm.D[1] * t * s, o[2] + bm.D[2] * t * s];
+  }
+  /** a world point -> the picture [x, y (0..1), z (its distance in front of the camera)] or null behind it */
+  function pxOf(cam, W, H, Pw) { const C = CAMm(), K = C.camera({ fov: cam.fov, tilt: cam.tilt, W, H }), c = C.toCam(K, Pw, +cam.hc); if (!(c[2] > 1e-3)) return null; const p = C.project(K, c); return [p[0], p[1], c[2]]; }
+  /** the beam's dust: n specks spread through it (the same ones every time - seeded by the opening's id), each [x, y, z, a] in the
+   *  picture (a = its own brightness 0.35..1); `slices` (ns) = the opening's outline at ns steps along the beam (the haze) */
+  function dust(cam, W, H, bm, n, seed) {
+    let h = 2166136261 >>> 0; for (const ch of String(seed || bm.op.id || "b")) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+    const rnd = () => { h = (h + 0x6d2b79f5) >>> 0; let t = h; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const out = [];
+    for (let i = 0; i < n; i++) { const p = pxOf(cam, W, H, beamPt(bm, rnd(), rnd(), 0.03 + 0.94 * rnd())); const a = 0.35 + 0.65 * rnd(); if (p) out.push([p[0], p[1], p[2], a]); }
+    return out;
+  }
+  function slices(cam, W, H, bm, ns) {
+    const out = [];
+    for (let i = 0; i < ns; i++) { const s = (i + 0.5) / ns, q = [[0, 0], [1, 0], [1, 1], [0, 1]].map(([u, v]) => pxOf(cam, W, H, beamPt(bm, u, v, s))); if (q.every(Boolean)) out.push({ s, pts: q }); }
+    return out;
+  }
+  const api = { WALLS, KINDS, MINM, faceM, tidy, list, make, fromDrag, sizeM, setM, moveBy, cornerTo, snapBox, snapPoint, at, cornersPx, hit, fromMask, mirror, uvOf, surfaces, daylight, patchBounce, beams, beamPt, pxOf, dust, slices };
   if (isNode) { module.exports = api; return; }
 
   /* ---------------- the page: the 📦 tool draws / edits them ---------------- */

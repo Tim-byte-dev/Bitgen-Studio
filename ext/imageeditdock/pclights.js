@@ -753,12 +753,13 @@
         washWalls(C.map.f, P, LT, opts, W, H, gw, gh, blk);   // 3.276.0: downlights' scallops + sconces on the wall grids, in metres
         shadeFloor(C.map.f, P, LT, opts, W, H, gw, gh, blk);
         sun3d(C.map.f, P, opts, W, H, gw, gh, blk);   // 3.278.0 (L6): the sun's shadows on the ground + on the walls facing it
-        daylightIn(C.map.f, P, opts, W, H, gw, gh, blk);   // 3.284.0 (B4 / L7): daylight in through the 🪟 windows - the sky's + the sun's patch
+        daylightIn(C.map.f, P, opts, W, H, gw, gh, blk, sSrc);   // 3.284.0 (B4 / L7): daylight in through the 🪟 windows - the sky's + the sun's patch (3.292.0: + its bounce)
         C.Dg = Dg; C.N = N; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
       }
       const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + SG.key + JSON.stringify((P.surfaces || []).map((q) => [q.kind, q.gloss, q.mask && q.mask.b64.length]));   // 3.273.0: + the surfaces
       if (C.out && C.inH === inH && C.okey === okey) return new Uint8ClampedArray(C.out);
       const px = RL.relightPixels(rgba, W, H, C.map, gw, gh), lights = LT.filter((q) => !q.hidden);
+      C.beams = beamIn(px, P, opts, W, H);   // 3.292.0 (L7 rest): the sun's beam + its dust through the 🪟 windows
       if (SG.list.length) {   // 3.270.0 (L5): each sign's backlight, sharp at its own edge
         C.signs = C.signs || {};
         for (const q of SG.list) {
@@ -1245,12 +1246,47 @@
     /** 3.284.0 (B4 / L7 of claude/PROPOSAL-LIGHTS-TOOL.md): DAYLIGHT IN THROUGH THE WINDOWS of the 📦 box - each glass opening a soft
      *  area light from the sky (all day), and with the ☀ sun on its patch thrown into the room along the sun's direction (pcopenings
      *  daylight). 🪟 Daylight (opts.daylight, 100) sets how much; the sun's walls then come only through the windows (sun3d) */
-    function daylightIn(F, P, opts, W, H, gw, gh, blk) {
+    function daylightIn(F, P, opts, W, H, gw, gh, blk, alb) {
       const room = roomOf(P); if (!room) return 0;
       const k = clamp(opts.daylight == null ? 100 : +opts.daylight, 0, 300) / 100; if (!k) return 0;
       const s0 = P.sun && P.sun.on !== false ? sunState(P.sun) : null, C3 = CAM(), rgbOf = (K) => (opts.wb ? wbRGB(K, opts.wb) : kelvinRGB(K)).map((v) => v / 255);
       const sky = { I: 6 * (s0 ? 0.6 + clamp(+P.sun.sky || 0, 0, 100) / 100 : 1), rgb: rgbOf(7500) }, sun = s0 && s0.I > 0 ? { S: C3.sunDir(s0.el, s0.az), I: s0.I * 1.2, rgb: rgbOf(s0.kelvin) } : null;
-      return OP().daylight(F, gw, gh, room.cam, W, H, room.box, room.ops, { sky, sun, k, B: blk && opts.shadows !== false ? blk : null }).cells;
+      return OP().daylight(F, gw, gh, room.cam, W, H, room.box, room.ops, { sky, sun, k, B: blk && opts.shadows !== false ? blk : null, bounce: clamp(opts.dayBounce == null ? 60 : +opts.dayBounce, 0, 200) / 100, alb: alb || null }).cells;
+    }
+    /** 3.292.0 (L7 rest of claude/PROPOSAL-LIGHTS-TOOL.md): THE SUN'S BEAM in the air between each sunlit 🪟 window and its patch - a
+     *  soft haze (the opening's outline at 28 steps along the light, each faint, added: brighter where you look along it) blurred by
+     *  Feather, + its dust: specks lit in the beam (✨ Particles, the same ones each time). Screen-blended over the lit picture.
+     *  opts.beam % (0 = none), opts.dust (specks per window), opts.beamSoft (px) -> how many beams */
+    function beamIn(px, P, opts, W, H) {
+      const room = roomOf(P), kb = clamp(opts.beam == null ? 50 : +opts.beam, 0, 200) / 100, nd = Math.round(clamp(opts.dust == null ? 300 : +opts.dust, 0, 3000));
+      if (!room || (!kb && !nd) || !P.sun || P.sun.on === false) return 0;
+      const s0 = sunState(P.sun); if (!(s0.I > 0) || !(s0.el > 0)) return 0;
+      const B = OP().beams(room.box, room.ops, CAM().sunDir(s0.el, s0.az)); if (!B.length) return 0;
+      const kd = clamp(opts.daylight == null ? 100 : +opts.daylight, 0, 300) / 100; if (!kd) return 0;
+      const rgb = (opts.wb ? wbRGB(s0.kelvin, opts.wb) : kelvinRGB(s0.kelvin)).map((v) => Math.round(v)), soft = clamp(opts.beamSoft == null ? 8 : +opts.beamSoft, 0, 80) * Math.max(W, H) / 1000;
+      const c = doc.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "lighter";
+      const I = Math.min(1.5, s0.I) * kd, NS = 28;
+      for (const bm of B) {
+        if (kb > 0) {
+          if (soft > 0.5) g.filter = "blur(" + soft.toFixed(1) + "px)";
+          for (const sl of OP().slices(room.cam, W, H, bm, NS)) {
+            const a = clamp(kb * I * 1.1 / NS * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, sl.s * 1.15))), 0, 1);   // eases in from the glass, out at the patch
+            g.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a.toFixed(4)})`; g.beginPath(); sl.pts.forEach((q, i) => (i ? g.lineTo(q[0] * W, q[1] * H) : g.moveTo(q[0] * W, q[1] * H))); g.closePath(); g.fill();
+          }
+          g.filter = "none";
+        }
+        if (nd) {
+          const n = Math.round(nd * clamp(0.5 + 0.5 * kb, 0.3, 1.5));
+          for (const d of OP().dust(room.cam, W, H, bm, n, bm.op.id)) {
+            const r = clamp(0.012 * Math.max(W, H) / 100 / Math.max(0.3, d[2]) * 4, 0.6, 3.5), x = d[0] * W, y = d[1] * H, a = clamp(d[3] * I * 0.9, 0, 1);
+            const gr = g.createRadialGradient(x, y, 0, x, y, r * 2); gr.addColorStop(0, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a.toFixed(3)})`); gr.addColorStop(1, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
+            g.fillStyle = gr; g.fillRect(x - r * 2, y - r * 2, r * 4, r * 4);
+          }
+        }
+      }
+      const b = g.getImageData(0, 0, W, H).data;
+      for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) { const v = b[i + k]; if (v) px[i + k] = 255 - ((255 - px[i + k]) * (255 - v)) / 255; }
+      return B.length;
     }
     /** the sky dome on the canvas: a half sphere standing on the fitted floor in the picture's perspective -> {K, C (its centre), r} */
     function dome() {
@@ -1538,6 +1574,10 @@
         + n("diffuse", "Diffuse", st.opts.diffuse == null ? 0 : st.opts.diffuse, 0, 100, 5, "Diffusion: the whole room lit by its walls, floor and ceiling reflecting the light (more lights = a brighter room), and a little light past each cone (a diffuser lens)")
         + n("reflect", "Reflect", st.opts.reflect == null ? 0 : st.opts.reflect, 0, 100, 5, "The lights mirrored in a glossy floor (polished wood, tiles): below eye level, where the room's perspective puts them - set the 📐 plane on the ceiling for the right place")
         + (wallsOf(LP()).length && LP().camfit ? n("wash", "Wash", st.opts.wash == null ? 70 : st.opts.wash, 0, 200, 5, "Light on the walls: a ceiling light near a wall washes it in a scallop (its cone meeting the wall - from the ✨ fitted grids, in metres); a wall light on a wall grid throws a wash up and down it") : "")
+        + (roomOf(LP()) && st.sun && st.sun.on !== false ? n("beam", "✨ Beam", st.opts.beam == null ? 50 : st.opts.beam, 0, 200, 5, "The sun's beam in the air between each 🪟 window and its patch on the floor - a soft haze, brighter where you look along it (0 = none)")
+          + n("dust", "Particles", st.opts.dust == null ? 300 : st.opts.dust, 0, 3000, 50, "Dust specks lit in the beam (per window)")
+          + n("beamSoft", "Feather", st.opts.beamSoft == null ? 8 : st.opts.beamSoft, 0, 80, 1, "How soft the beam's edges are")
+          + n("dayBounce", "↺ Patch", st.opts.dayBounce == null ? 60 : st.opts.dayBounce, 0, 200, 5, "The sun's patch bouncing back into the room: a soft fill on the walls and ceiling near it, in the floor's colour (0 = none)") : "")   // 3.292.0 (L7 rest)
         + (roomOf(LP()) ? n("daylight", "🪟 Daylight", st.opts.daylight == null ? 100 : st.opts.daylight, 0, 300, 5, "Daylight in through the 📦 box's 🪟 windows: the sky's soft light near each window, and with the ☀ sun on its patch on the floor / walls (0 = night)") : "")   // 3.284.0 (B4 / L7)
         + ((LP().surfaces || []).some((q) => q.kind === "furniture") && LP().camfit ? n("fshadow", "🛋 Shadow", st.opts.fshadow == null ? 85 : st.opts.fshadow, 0, 150, 5, "The furniture's shadows on the floor (and the wall wash behind it): each piece stands where it meets the floor (✨ fitted grids, 🧱 Surfaces ▸ Furniture) and blocks the ceiling and wall lights - with Shadows on") : "")
         + (st.opts.reflect > 0 ? n("eye", "Eye", st.opts.eye == null ? 55 : st.opts.eye, 5, 95, 1, "The camera's height as % of the room's height (55 = eye level in a 2.7 m room): it decides how far below eye level a light's reflection is") : "")
@@ -1592,6 +1632,7 @@
         if (k === "plane") { el.onclick = () => setPlane(); return; }
         if (k === "boxFree") { el.onclick = () => { if (st.L) boxFree(st.L); }; return; }   // 3.281.0
         if (k === "signRefl" || k === "signReflLen") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const L = st.lights[st.sel], v = +el.value; if (!L || !Number.isFinite(v)) return; L[k === "signRefl" ? "reflect" : "reflectLen"] = v; sync("🪧 reflection", final); if (final && k === "signRefl") E.renderOptions(); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }   // 3.286.0 (not "reflect": that is the floor's Reflect)
+        if (k === "beam" || k === "dust" || k === "beamSoft" || k === "dayBounce") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const v = +el.value; if (!Number.isFinite(v)) return; st.opts[k] = v; sync(k === "dayBounce" ? "↺ patch bounce" : "✨ beam", final); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }   // 3.292.0 (L7 rest)
         if (k === "daylight") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const v = +el.value; if (!Number.isFinite(v)) return; st.opts.daylight = v; sync("🪟 daylight", final); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }   // 3.284.0 (B4)
         if (/^box(L|W|H|Turn)$/.test(k)) { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { if (st.L) setBoxDim(st.L, k === "boxTurn" ? "turn" : k.slice(3), el.value === "" ? null : +el.value); }; return; }
         if (/^cam_/.test(k)) { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { if (!st.L) return; const v = el.value === "" ? null : +el.value; if (v != null && !Number.isFinite(v)) return; ensureCam(st.L); setCamera(st.L, k.slice(4), v); E.renderOptions(); }; return; }
