@@ -27,6 +27,7 @@
   const R = () => root.PCRelight || (isNode ? require("./pcrelight.js") : null);
   const MS = () => root.PCMesh || (isNode ? require("./pcmesh.js") : null);   // 3.271.0: the light plane's homography
   const CAM = () => root.PCLightCam || (isNode ? require("./pclightcam.js") : null);   // 3.275.0: 📷 the camera + ✨ fit grids (S2)
+  const RB = () => root.PCRoomBox || (isNode ? require("./pcroombox.js") : null);   // 3.279.0: 📦 the room box (B1 of claude/PROPOSAL-ROOM-BOX.md)
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
   /** a colour temperature (K, 1000-40000) -> [r, g, b] 0..255 (Tanner Helland's fit) */
@@ -879,8 +880,11 @@
         return out;
       };
       const r = C.solve({ W: S.w, H: S.h, gw, gh, D, masks: { floor: mk(["floor", "rug"]), ceiling: mk("ceiling"), wall: mk("wall") }, set: Q.camera || {}, ground: true });
-      const grids = r.grids.map((g) => { const o = { kind: g.kind, pts: g.pts }; for (const k of ["n", "d", "s", "from"]) if (g[k] != null) o[k] = g[k]; return o; });
-      const out = { camfit: { fov: r.fov, focal: r.focal, tilt: r.tilt, hc: r.hc, hceil: r.hceil, eye: r.eye, horizon: r.horizon, est: r.est, from: r.from, check: r.check, walls: r.walls.length, notes: r.notes, depth: !!D }, grids };
+      let grids = r.grids.map((g) => { const o = { kind: g.kind, pts: g.pts }; for (const k of ["n", "d", "s", "from"]) if (g[k] != null) o[k] = g[k]; return o; });
+      // 3.279.0: 📦 indoors the fit BUILDS the room box - its faces are the grids (one source of truth); outdoors the grids stay as they are
+      let box = RB() ? RB().fromFit(r) : null; const BF = box ? RB().faces(box, { fov: r.fov, tilt: r.tilt, hc: r.hc }, S.w, S.h) : null;
+      if (BF) grids = BF.grids; else box = null;
+      const out = { camfit: { fov: r.fov, focal: r.focal, tilt: r.tilt, hc: r.hc, hceil: r.hceil, eye: r.eye, horizon: r.horizon, est: r.est, from: Object.assign({}, r.from, box ? { box: "✨ fit" } : {}), check: r.check, walls: grids.filter((g) => g.kind === "wall").length, notes: r.notes, depth: !!D }, grids, box };
       const ce = grids.find((g) => g.kind === "ceiling");
       if (ce) {   // the ceiling's grid IS the 📐 light plane - its lights stay where they are on the picture
         const plane = { pts: clone(ce.pts), show: Q.plane ? Q.plane.show !== false : true }, pl = planeOf(plane);
@@ -892,13 +896,13 @@
         if (!L.wg) return L; const old = (Q.grids || [])[L.wg.i], q = Object.assign({}, L);
         const w = old && old.n ? nw.filter((g) => g.n[0] * old.n[0] + g.n[1] * old.n[1] > 0.9).sort((a, b) => Math.abs(a.d - old.d) - Math.abs(b.d - old.d))[0] : null;
         const pl = w ? planeOf({ pts: w.pts }) : null, uv = pl ? toPlane(pl, L.x, L.y) : null;
-        if (uv) q.wg = { i: w.i, u: uv[0], v: uv[1] }; else delete q.wg; return q;
+        if (uv) { q.wg = { i: w.i, u: uv[0], v: uv[1] }; if (w.face) q.wg.face = w.face; } else delete q.wg; return q;
       });
       if (r.from.hc || !r.est.hc || !r.est.hceil) out.opts = Object.assign({}, Q.opts, { eye: Math.round(clamp(r.eye * 100, 5, 95)) });   // the reflections' Eye = camera / ceiling (not from the two defaults alone)
       return out;
     }
     const r1 = (v) => Math.round(+v * 10) / 10, r2 = (v) => Math.round(+v * 100) / 100;   // what is shown: 0.1°, cm
-    const camSay = (cf) => `📷 tilt ${r1(cf.tilt)}°${cf.est && cf.est.tilt ? " (≈ " + ((cf.from || {}).tilt || "estimated") + ")" : ""} · camera ${cf.est && cf.est.hc ? "≈ " : ""}${r2(cf.hc)} m · ceiling ${cf.est && cf.est.hceil ? "≈ " : ""}${r2(cf.hceil)} m · eye ${Math.round(cf.eye * 100)} %${cf.est && cf.est.fov && (cf.from || {}).fov ? " · lens ≈ " + Math.round(cf.fov) + "° (" + cf.from.fov + ")" : ""} · ${cf.walls} wall${cf.walls === 1 ? "" : "s"}${(cf.from || {}).walls ? " (from " + cf.from.walls + ")" : ""}${(cf.from || {}).turn != null ? " · the room turned " + Math.round(cf.from.turn) + "°" : ""}${cf.check != null ? " · 📏 " + r2(cf.check) + " m" : ""}${cf.notes && cf.notes.length ? " - " + cf.notes[0] : ""}`;
+    const camSay = (cf) => `${cf.from && cf.from.box ? "📦 " : ""}📷 tilt ${r1(cf.tilt)}°${cf.est && cf.est.tilt ? " (≈ " + ((cf.from || {}).tilt || "estimated") + ")" : ""} · camera ${cf.est && cf.est.hc ? "≈ " : ""}${r2(cf.hc)} m · ceiling ${cf.est && cf.est.hceil ? "≈ " : ""}${r2(cf.hceil)} m · eye ${Math.round(cf.eye * 100)} %${cf.est && cf.est.fov && (cf.from || {}).fov ? " · lens ≈ " + Math.round(cf.fov) + "° (" + cf.from.fov + ")" : ""} · ${cf.walls} wall${cf.walls === 1 ? "" : "s"}${(cf.from || {}).walls ? " (from " + cf.from.walls + ")" : ""}${(cf.from || {}).turn != null ? " · the room turned " + Math.round(cf.from.turn) + "°" : ""}${cf.check != null ? " · 📏 " + r2(cf.check) + " m" : ""}${cf.notes && cf.notes.length ? " - " + cf.notes[0] : ""}`;
     /** ✨ Fit grids: SAM 3's surfaces (asked for when there are none) + the ✨ AI depth (asked for once, kept on the layer) -> the grids */
     async function fitGrids(A) {
       if (!CAM() || !isLL(A)) return false;
@@ -914,12 +918,14 @@
       setP(A, (Q) => { if (ai) Q.ai = ai; fit = fitCore(Q); return Object.assign(Q, fit || {}); }, "📷 ✨ fit grids");
       if (st && st.L === A) load(A, true);
       S.lightGridShow = true;
-      if (fit) say(camSay(fit.camfit) + (fit.plane ? " - the ceiling's grid is the 📐 light plane" : ""));
+      if (fit) say(camSay(fit.camfit) + (fit.box ? " - " + boxSay(fit.box) + ": drag its corners onto the room's corners (the camera re-solves)" : fit.plane ? " - the ceiling's grid is the 📐 light plane" : ""));
       E.drawOverlay(); return !!fit;
     }
     /** a camera value typed (null = estimate it again); fitted already = fitted again with it (one undo step) */
     function setCamera(A, key, v) {
       if (!isLL(A)) return;
+      const P0 = A.adj.params || {};
+      if (P0.box && P0.box.src !== "fit" && P0.camfit && RB()) return boxCamera(A, key, v);   // 3.279.0: 📦 an edited / drawn box keeps itself - the camera fits round it
       setP(A, (Q) => {
         const cam = Object.assign({}, Q.camera);
         if (v == null || v === "") delete cam[key];
@@ -932,6 +938,123 @@
       if (key === "dist" && v && v.x != null && !(P.camera.dist || {}).m) say("📏 the point is set - type its distance from the camera (m) in ⚙ Properties ▸ 📷 Camera");
       else if (P.camfit) say(camSay(P.camfit));
       E.drawOverlay();
+    }
+    /* ---- 3.279.0: 📦 THE ROOM BOX (B1 of claude/PROPOSAL-ROOM-BOX.md; the maths: pcroombox.js) - one box = the floor, ceiling and walls
+       (its faces ARE params.grids, its ceiling IS the 📐 light plane, its height IS camfit.hceil); its corners dragged re-solve the box +
+       the camera, it stays square; L / W / H / turn typed in ⚙ Properties ▸ 📦 Room box. A light keeps its place in the room. ---- */
+    let boxPick = null;   // 📦 armed: {id, pts} - the next two clicks on the floor (a light tool on this layer) = the back wall's foot
+    const boxOf = (P) => (P && P.box && RB() ? P.box : null);
+    const camNow = (P) => { const cf = P.camfit || {}, cam = P.camera || {}, D = CAM().DEFAULTS; return { fov: cf.fov != null ? +cf.fov : cam.fov != null ? +cam.fov : D.fov, tilt: cf.tilt != null ? +cf.tilt : cam.tilt != null ? +cam.tilt : 0, hc: cf.hc != null ? +cf.hc : cam.hc != null ? +cam.hc : D.hc }; };
+    const boxSay = (b) => `📦 ${r2(b.L)} × ${r2(b.W)} × ${r2(b.H)} m`;
+    /** the box + the camera -> onto params Q: camfit (the camera, hceil = H), grids (its faces), plane (its ceiling), the Eye; `lights` (a
+     *  working copy - st.lights, or Q's cloned) keep their place in the room: on the ceiling by (pu, pv), on a wall by wg. null = the
+     *  box is out of view (its back wall behind the lens) */
+    function boxOnto(Q, box, cam, lights) {
+      const B = RB(), C = CAM(), F = B.faces(box, cam, S.w, S.h); if (!F) return null;
+      const oldG = Q.grids || [], oldB = Q.box || null, cf0 = Q.camfit || {}, typed = Q.camera || {}, K = C.camera({ fov: cam.fov, tilt: cam.tilt, W: S.w, H: S.h });
+      const LS = lights || (Q.lights = clone(Q.lights || [])), ceO = oldG.find((g) => g.kind === "ceiling"), ceN = F.grids.find((g) => g.kind === "ceiling"), plN = F.plane ? planeOf(F.plane) : null;
+      const put = (L, pl, u, v) => { const J = planeJ(pl, u, v), dx = J.x - L.x, dy = J.y - L.y; if (L.tx != null) { L.tx += dx; L.ty += dy; } if (L.x2 != null) { L.x2 += dx; L.y2 += dy; } L.x = J.x; L.y = J.y; };
+      for (const L of LS) {
+        if (L.pu != null && L.pv != null) {
+          if (!plN) { delete L.pu; delete L.pv; continue; }
+          const uv = oldB && ceO && ceO.map && ceN ? B.carry(ceO, oldB, ceN, box, L.pu, L.pv) : toPlane(plN, L.x, L.y); if (!uv) { delete L.pu; delete L.pv; continue; }
+          L.pu = uv[0]; L.pv = uv[1]; put(L, plN, L.pu, L.pv);
+        } else if (L.wg) {
+          const g0 = oldG[L.wg.i], face = L.wg.face || (g0 && g0.face), ni = face ? F.grids.findIndex((g) => g.face === face) : g0 && g0.n ? F.grids.findIndex((g) => g.kind === "wall" && g.n[0] * g0.n[0] + g.n[1] * g0.n[1] > 0.9) : -1;
+          if (ni < 0) { delete L.wg; continue; }
+          const gN = F.grids[ni], pl = planeOf({ pts: gN.pts }), uv = oldB && g0 && g0.map ? B.carry(g0, oldB, gN, box, L.wg.u, L.wg.v) : pl ? toPlane(pl, L.x, L.y) : null;
+          if (!uv || !pl) { delete L.wg; continue; }
+          L.wg = { i: ni, face: gN.face, u: Math.round(uv[0] * 1e4) / 1e4, v: Math.round(uv[1] * 1e4) / 1e4 }; put(L, pl, L.wg.u, L.wg.v);
+        }
+      }
+      const lk = box.lock || {};
+      Q.box = box; Q.grids = F.grids;
+      if (F.plane) Q.plane = { pts: F.plane.pts, show: Q.plane ? Q.plane.show !== false : true }; else delete Q.plane;
+      Q.camfit = Object.assign({}, cf0, { fov: Math.round(cam.fov * 1000) / 1000, focal: Math.round(C.fovToFocal(cam.fov) * 1000) / 1000, tilt: Math.round(cam.tilt * 1000) / 1000, hc: Math.round(cam.hc * 1000) / 1000, hceil: box.H, eye: Math.round(cam.hc / box.H * 1000) / 1000, horizon: Math.round(C.horizonOf(K) * 1000) / 1000, walls: F.grids.filter((g) => g.kind === "wall").length,
+        est: { fov: typed.fov == null, tilt: typed.tilt == null, hc: typed.hc == null && (cf0.est ? cf0.est.hc !== false : true), hceil: typed.hceil == null && lk.H == null && (cf0.est ? cf0.est.hceil !== false : true) },
+        from: Object.assign({}, cf0.from, { box: { fit: "✨ fit", drawn: "drawn", edited: "edited" }[box.src] || "📦" }, typed.fov == null ? { fov: "📦 the box" } : {}, typed.tilt == null ? { tilt: "📦 the box" } : {}) });
+      Q.opts = Object.assign({}, Q.opts, { eye: Math.round(clamp(cam.hc / box.H * 100, 5, 95)) });   // the reflections' Eye = camera / room
+      return Q;
+    }
+    /** a box change from Properties / a typed camera value / the draw (one undo step) */
+    function setBox(A, f, label) {
+      let ok = true;
+      setP(A, (Q) => { const r = f(Q); if (!r) { ok = false; return Q; } const nq = boxOnto(Q, r.box, r.cam); if (!nq) { ok = false; return Q; } return nq; }, label);
+      if (st && st.L === A) load(A, true);
+      const P = A.adj.params || {};
+      if (!ok) say("📦 that puts the box out of view (its back wall behind the camera) - unchanged");
+      else if (P.box && P.camfit) say(boxSay(P.box) + " · " + camSay(P.camfit));
+      E.drawOverlay(); E.renderOptions(); return ok;
+    }
+    /** the corners in view where they are now (a typed lens / tilt keeps them there - the box re-solves round the new camera) */
+    const holdCorners = (b, cam) => RB().held(b, cam, S.w, S.h, -1);
+    function boxCamera(A, key, v) {
+      const P0 = A.adj.params || {}, cam0 = camNow(P0), b0 = P0.box;
+      const typed = Object.assign({}, P0.camera); if (v == null || v === "") delete typed[key]; else if (key === "dist") { typed.dist = Object.assign({}, typed.dist, v); if (typed.dist.m == null) delete typed.dist.m; } else typed[key] = v;
+      return setBox(A, (Q) => {
+        Q.camera = typed; let box = Object.assign({}, b0), cam = Object.assign({}, cam0);
+        if (v == null || v === "") return { box, cam };   // forgotten: estimated from here on (nothing moves)
+        if (key === "fov" || key === "tilt") {   // the lens / tilt typed: the corners stay where they are on the picture, the box fits round it
+          cam[key] = +v; const fr = ["fov", "tilt"].filter((k) => typed[k] != null), r = RB().solve(b0, cam, S.w, S.h, holdCorners(b0, cam0), { freeze: fr });
+          return { box: Object.assign(r.box, { src: "edited" }), cam: r.cam };
+        }
+        if (key === "hc") { const k = +v / cam0.hc; if (!(k > 0)) return null; box = RB().scale(b0, k); cam.hc = +v; return { box, cam }; }   // the picture kept: the whole room scales
+        if (key === "hceil") { if (typed.hc != null) { box.H = Math.max(cam.hc + 0.1, +v); box.lock = Object.assign({}, box.lock, { H: box.H }); return { box, cam }; } const k = +v / b0.H; if (!(k > 0)) return null; box = RB().scale(b0, k); cam.hc = Math.round(cam0.hc * k * 1000) / 1000; return { box, cam }; }
+        if (key === "dist" && typed.dist && typed.dist.m != null && typed.dist.x != null) {   // 📏 the point's distance: where its ray meets the box -> the room scaled to it
+          const r = boxRay(Q, typed.dist.x, typed.dist.y); if (!r) return { box, cam };
+          if (typed.hc != null || typed.hceil != null) { Q.camfit = Object.assign({}, Q.camfit, { check: Math.round(r * 1000) / 1000 }); return { box, cam }; }
+          const k = typed.dist.m / r; box = RB().scale(b0, k); cam.hc = Math.round(cam0.hc * k * 1000) / 1000; Q.camfit = Object.assign({}, Q.camfit, { check: typed.dist.m }); return { box, cam };
+        }
+        return { box, cam };
+      }, "📷 " + ({ fov: "lens", tilt: "tilt", hc: "camera height", hceil: "ceiling height", dist: "distance" }[key] || key));
+    }
+    /** how far the camera is from where (x, y) (0..1) meets the box's faces (m), or null */
+    function boxRay(Q, x, y) {
+      const C = CAM(), cam = camNow(Q), K = C.camera({ fov: cam.fov, tilt: cam.tilt, W: S.w, H: S.h }), b = Q.box; let best = null;
+      const keep = (P) => { if (!P) return; const d = Math.hypot(P[0], P[1] - cam.hc, P[2]); if (best == null || d < best) best = d; };
+      for (const g of Q.grids || []) {
+        if (g.kind === "floor" || g.kind === "ceiling") { const P = C.onLevel(K, cam.hc, x, y, g.kind === "floor" ? 0 : b.H); if (P) { const l = RB().local(b, P); if (l[0] >= b.x0 - 0.01 && l[0] <= b.x0 + b.L + 0.01 && l[1] >= b.z0 - 0.01 && l[1] <= b.z0 + b.W + 0.01) keep(P); } }
+        else if (g.kind === "wall" && g.n) { const o = C.onWall(K, cam.hc, b.H, g, x, y); if (o && o.u >= -0.01 && o.u <= 1.01 && o.v >= -0.01 && o.v <= 1.01) keep(o.P); }
+      }
+      return best;
+    }
+    /** ⚙ Properties ▸ 📦: L / W / H / turn typed (kept by the re-solve - empty = free again) */
+    function setBoxDim(A, key, v) {
+      const P0 = A.adj.params || {}; if (!boxOf(P0)) return false;
+      return setBox(A, () => {
+        const b = Object.assign({}, P0.box, { src: "edited" }), lock = Object.assign({}, b.lock), cam = camNow(P0);
+        if (v == null || v === "") { delete lock[key]; b.lock = lock; if (!Object.keys(lock).length) delete b.lock; return { box: b, cam }; }
+        const x = +v; if (!Number.isFinite(x)) return null;
+        if (key === "turn") {   // turned round the middle of its back wall (where you see it)
+          const B = RB(), z1 = b.z0 + b.W, c = B.world(b, b.x0 + b.L / 2, z1, 0), nb = Object.assign({}, b, { turn: x }), l = B.local(nb, c);
+          return { box: Object.assign(nb, { x0: Math.round((l[0] - b.L / 2) * 1000) / 1000, z0: Math.round((l[1] - b.W) * 1000) / 1000 }), cam };
+        }
+        const m = Math.max(RB().MIN[key] || 0.3, x);
+        if (key === "L") b.L = m;   // its left side stays
+        if (key === "W") { const z1 = b.z0 + b.W; b.W = m; b.z0 = Math.round((z1 - m) * 1000) / 1000; }   // its back wall stays (the side you see)
+        if (key === "H") b.H = Math.max(m, cam.hc + 0.1);
+        lock[key] = b[key]; b.lock = lock; return { box: b, cam };
+      }, "📦 " + ({ L: "length", W: "width", H: "height", turn: "turn" }[key] || key));
+    }
+    /** 📦 Draw: arms the two clicks */
+    function boxDraw(A) {
+      if (!isLL(A) || !RB()) return; boxPick = { id: A.id, pts: [] }; S.lightGridShow = true;
+      say("📦 click the FLOOR where the back wall meets it: its left end, then its right end - the box stands on that line (then drag its corners onto the room's)"); E.drawOverlay();
+    }
+    function boxClick(fx, fy) {
+      const A = st.L; boxPick.pts.push([fx / S.w, fy / S.h]);
+      if (boxPick.pts.length < 2) { say("📦 now the right end of the back wall's foot"); E.drawOverlay(); return; }
+      const [p1, p2] = boxPick.pts; boxPick = null;
+      const P0 = A.adj.params || {}, cam = camNow(P0), Hr = (P0.camera || {}).hceil != null ? +P0.camera.hceil : (P0.camfit || {}).hceil || CAM().DEFAULTS.hceil;
+      const box = RB().fromFloor(cam, S.w, S.h, p1, p2, Hr);
+      if (!box) { say("📦 both clicks must be on the FLOOR, below the horizon and apart (the back wall's foot) - 📦 Draw again"); E.drawOverlay(); return; }
+      setBox(A, () => ({ box, cam }), "📦 draw the room box");
+    }
+    /** a corner dragged: the box + the camera re-solved from where the corners are at the start of the drag (Shift = the camera stays) */
+    function boxDragTo(fx, fy) {
+      const B = RB(), d = drag, typed = (d.P0.camera || {}), r = B.dragSolve(d.box0, d.cam0, S.w, S.h, d.c, fx / S.w, fy / S.h, d.shift, ["fov", "tilt"].filter((k) => typed[k] != null));
+      const Q = boxOnto(Object.assign({}, st.L.adj.params), Object.assign(r.box, { src: "edited" }), r.cam, st.lights); if (!Q) return;
+      E.liveSet(st.L, (x) => { x.adj.params = Q; }); st.lastP = st.L.adj.params; st.plane = Q.plane ? clone(Q.plane) : null; st.opts.eye = Q.opts.eye; d.moved = true; sync(null, false);
     }
     /** dragging the horizon (the tilt) or a grid's corner */
     function camDrag(fx, fy) {
@@ -1031,7 +1154,7 @@
     function wallPl(g) { if (!g || !g.pts) return null; const key = JSON.stringify(g.pts); let pl = WPC.get(key); if (pl === undefined) { pl = planeOf({ pts: g.pts }); WPC.set(key, pl); if (WPC.size > 30) WPC.delete(WPC.keys().next().value); } return pl; }
     /** the wall grid under (x, y) (0..1) -> {i, u, v} or null */
     function wallHit(x, y) {
-      for (const g of wallsOf(LP())) { const pl = wallPl(g), uv = pl ? toPlane(pl, x, y) : null; if (uv && uv[0] >= 0 && uv[0] <= 1 && uv[1] >= 0 && uv[1] <= 1) return { i: g.i, u: Math.round(uv[0] * 1e4) / 1e4, v: Math.round(uv[1] * 1e4) / 1e4 }; }
+      for (const g of wallsOf(LP())) { const pl = wallPl(g), uv = pl ? toPlane(pl, x, y) : null; if (uv && uv[0] >= 0 && uv[0] <= 1 && uv[1] >= 0 && uv[1] <= 1) return { i: g.i, face: g.face, u: Math.round(uv[0] * 1e4) / 1e4, v: Math.round(uv[1] * 1e4) / 1e4 }; }
       return null;
     }
     function camDragEnd(was) {
@@ -1079,8 +1202,10 @@
       const dm = st.sun && st.sun.on !== false && lightShown() ? dome() : null;   // 3.278.0 (L6): the sun on its sky dome
       if (dm) { const p0 = dpt(dm, domeSun(dm)); if (p0 && Math.hypot(p0[0] * S.w - x, p0[1] * S.h - y) <= t * 1.4) return { k: "dome" }; }
       else if (st.sun && st.sun.on !== false && Math.hypot(...sunXY(st.sun).map((v, i) => v - [x, y][i])) <= t * 1.4) return { k: "sun" };
-      if (planeShown()) for (let c = 0; c < 4; c++) { const q = st.plane.pts[c]; if (Math.hypot(q[0] * S.w - x, q[1] * S.h - y) <= t) return { k: "pc", c }; }   // 3.271.0: the plane's corners
-      if (gridsOn()) { const G = LP().grids || []; for (let g = 0; g < G.length; g++) { if (G[g].kind === "ceiling" && st.plane) continue; for (let c = 0; c < 4; c++) { const q = G[g].pts[c]; if (Math.hypot(q[0] * S.w - x, q[1] * S.h - y) <= t) return { k: "gc", g, c }; } } }   // 3.275.0: a fitted grid's corner
+      const BX = boxOf(LP());
+      if (BX && gridsOn() && LP().camfit) { const P = RB().cornersPx(BX, camNow(LP()), S.w, S.h); for (let c = 7; c >= 0; c--) { const q = P[c]; if (q && Math.hypot(q[0] * S.w - x, q[1] * S.h - y) <= t * 1.1) return { k: "bc", c }; } }   // 3.279.0: 📦 the box's corners
+      if (planeShown() && !BX) for (let c = 0; c < 4; c++) { const q = st.plane.pts[c]; if (Math.hypot(q[0] * S.w - x, q[1] * S.h - y) <= t) return { k: "pc", c }; }   // 3.271.0: the plane's corners
+      if (gridsOn() && !BX) { const G = LP().grids || []; for (let g = 0; g < G.length; g++) { if (G[g].kind === "ceiling" && st.plane) continue; for (let c = 0; c < 4; c++) { const q = G[g].pts[c]; if (Math.hypot(q[0] * S.w - x, q[1] * S.h - y) <= t) return { k: "gc", g, c }; } } }   // 3.275.0: a fitted grid's corner
       for (let i = st.lights.length - 1; i >= 0; i--) {
         const L = st.lights[i];
         if (L.type === "sign") { const [sx, sy] = signXY(L); if (Math.hypot(sx - x, sy - y) <= t * 1.2) return { k: "light", i }; continue; }
@@ -1117,9 +1242,11 @@
       down(e, fx, fy) {
         if (!begin()) return false;
         if (!lightShown()) { const i = S.layers.indexOf(st.L); if (i >= 0) { S.active = i; if (E.renderLayersPanel) E.renderLayersPanel(); E.refresh && E.refresh(); } say("💡 the light layer is picked again - its lights, grids and cones show (click another layer to hide them)"); E.renderOptions(); E.drawOverlay(); return true; }   // 3.278.0: hidden while another layer is active
+        if (boxPick && st.L && String(st.L.id) === String(boxPick.id)) { boxClick(fx, fy); return true; }   // 3.279.0: 📦 drawn
         if (camPick != null && st.L && String(st.L.id) === String(camPick)) { const A = st.L; camPick = null; setCamera(A, "dist", { x: Math.round(fx / S.w * 1e4) / 1e4, y: Math.round(fy / S.h * 1e4) / 1e4 }); E.renderOptions(); return true; }   // 3.275.0: 📏 the point
         const h = hitAt(fx, fy);
-        if (h) { if (h.i != null) st.sel = h.i; const L0 = st.lights[h.i] || {}; drag = Object.assign({ x0: fx, y0: fy, lx: L0.x, ly: L0.y, h0: +L0.height || 0 }, h); st.fast = true; E.renderOptions(); E.drawOverlay(); return true; }
+        if (h) { if (h.i != null) st.sel = h.i; const L0 = st.lights[h.i] || {}; drag = Object.assign({ x0: fx, y0: fy, lx: L0.x, ly: L0.y, h0: +L0.height || 0 }, h);
+          if (h.k === "bc") { const P0 = LP(); Object.assign(drag, { P0, box0: clone(P0.box), cam0: camNow(P0), shift: !!(e && e.shiftKey) }); }   /* 3.279.0 */ st.fast = true; E.renderOptions(); E.drawOverlay(); return true; }
         const P = preset(S.tool);
         if (P.type === "sign") return signDown(fx, fy, P);
         if (P.type === "sun") { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); const dm = dome(); if (dm) { const ea = domeAt(dm, fx, fy); st.sun.height = Math.round(clamp(ea.el, 0, 90)); st.sun.horizon = Math.round(ea.az); st.sun.byTime = false; st.sun.byDate = false; drag = { k: "dome" }; } else { sunFrom(fx, fy); drag = { k: "sun" }; } }
@@ -1141,6 +1268,7 @@
       move(e, fx, fy) {
         if (!st || !drag) return; const L = st.lights[drag.i];
         if (drag.k === "hz" || drag.k === "gc") { camDrag(fx, fy); return; }   // 3.275.0
+        if (drag.k === "bc") { if (Math.hypot(fx - drag.x0, fy - drag.y0) > 1 || drag.moved) boxDragTo(fx, fy); return; }   // 3.279.0: 📦 a corner re-solves the box + the camera
         if (drag.k === "dome") { const dm = dome(); if (dm) { const ea = domeAt(dm, fx, fy); st.sun.height = Math.round(clamp(ea.el, 0, 90)); st.sun.horizon = Math.round(ea.az); st.sun.byTime = false; st.sun.byDate = false; } }   // 3.278.0 (L6)
         else if (drag.k === "sun") sunFrom(fx, fy);
         else if (drag.k === "light" && L && L.type === "sign") { if (!drag.told) { drag.told = 1; say("🪧 a sign light stays on its layer - move the layer (the Move tool) and its light follows"); } return; }
@@ -1152,8 +1280,10 @@
         else if (drag.k === "end" && L) { L.x2 = clamp(fx / S.w, 0, 1); L.y2 = clamp(fy / S.h, 0, 1); }
         sync(null, false);
       },
-      up() { const was = drag; drag = null; if (st && was && (was.k === "hz" || was.k === "gc")) { st.fast = false; camDragEnd(was); return; } if (st) { st.fast = false; sync(was && (was.k === "sun" || was.k === "dome") ? "☀ the sun" : was && was.k === "pc" ? "📐 the light plane" : was && was.k === "aim" ? "💡 aim a light" : "💡 move a light", true); E.renderOptions(); } },
+      up() { const was = drag; drag = null; if (st && was && (was.k === "hz" || was.k === "gc")) { st.fast = false; camDragEnd(was); return; }
+        if (st && was && was.k === "bc") { st.fast = false; if (was.moved) { sync("📦 a box corner", true); const P = LP(); if (P.box && P.camfit) say(boxSay(P.box) + " · " + camSay(P.camfit) + (was.shift ? "" : " - Shift-drag keeps the camera")); } E.renderOptions(); E.drawOverlay(); return; }   /* 3.279.0 */ if (st) { st.fast = false; sync(was && (was.k === "sun" || was.k === "dome") ? "☀ the sun" : was && was.k === "pc" ? "📐 the light plane" : was && was.k === "aim" ? "💡 aim a light" : "💡 move a light", true); E.renderOptions(); } },
       key(e) {
+        if (e.key === "Escape" && boxPick) { boxPick = null; say("📦 no box drawn"); E.drawOverlay(); return true; }   // 3.279.0
         if ((e.key === "Escape" || e.key === "Enter") && st) { done(); E.renderOptions(); return true; }
         if ((e.key === "Delete" || e.key === "Backspace") && st && st.sel >= 0) { st.lights.splice(st.sel, 1); st.sel = st.lights.length - 1; sync("💡 delete a light", true); E.renderOptions(); return true; }
         return false;
@@ -1212,7 +1342,9 @@
         + ((LP().surfaces || []).some((q) => q.kind === "furniture") && LP().camfit ? n("fshadow", "🛋 Shadow", st.opts.fshadow == null ? 85 : st.opts.fshadow, 0, 150, 5, "The furniture's shadows on the floor (and the wall wash behind it): each piece stands where it meets the floor (✨ fitted grids, 🧱 Surfaces ▸ Furniture) and blocks the ceiling and wall lights - with Shadows on") : "")
         + (st.opts.reflect > 0 ? n("eye", "Eye", st.opts.eye == null ? 55 : st.opts.eye, 5, 95, 1, "The camera's height as % of the room's height (55 = eye level in a 2.7 m room): it decides how far below eye level a light's reflection is") : "")
         + `<span class="sep"></span><button class="ghost" data-lt="findSurf" title="🧱 ✨ Find the room's surfaces with Segment Anything (SAM 3): floor, rug, walls, ceiling, windows, furniture, objects - for reflections, wall washes and shadows (also in ⚙ Properties of the 💡 Lighting layer)">🧱 ✨ Surfaces</button><button class="ghost" data-lt="fitGrids" title="📐 ✨ Fit grids: the floor, ceiling and walls as perspective grids from the surfaces + the ✨ AI depth (+ 📷 Camera in ⚙ Properties)">📐 ✨ Fit grids</button>`
-        + `<span class="sep"></span><button class="${st.plane ? "" : "ghost"}" data-lt="plane" title="📐 A light plane (a ceiling): a perspective grid - lights put on it stay on it, smaller and flatter further away; drag its four corners onto the ceiling. Click again to hide / show it">📐 ${st.plane ? (st.plane.show === false ? "Show plane" : "Hide plane") : "Plane"}</button>${st.plane ? `<button class="ghost" data-lt="planeX" title="Remove the light plane (its lights stay where they are)">✕</button>` : ""}`
+        + (boxOf(LP()) ? `<span class="sep"></span><button class="${gridsOn() ? "" : "ghost"}" data-lt="boxShow" title="📦 The room box: its floor, ceiling and walls (the front hidden) - drag a corner onto the room's corner: the box and the camera re-solve (Shift-drag keeps the camera); L / W / H in ⚙ Properties ▸ 📦 Room box. Click to hide / show it">📦 ${gridsOn() ? "Hide box" : "Show box"}</button>`   // 3.279.0: the box replaces the 📐 plane (its ceiling IS the plane)
+          : `<span class="sep"></span><button class="ghost" data-lt="boxDraw" title="📦 A room box: click the floor where the back wall meets it (its left end, then its right end) - its floor, ceiling and walls become the grids the lights stand on (✨ Fit grids builds one by itself indoors)">📦 Box</button>`
+            + `<button class="${st.plane ? "" : "ghost"}" data-lt="plane" title="📐 A free light plane (a ceiling that is not part of a box): a perspective grid - lights put on it stay on it, smaller and flatter further away; drag its four corners onto the ceiling. Click again to hide / show it">📐 ${st.plane ? (st.plane.show === false ? "Show plane" : "Hide plane") : "Plane"}</button>${st.plane ? `<button class="ghost" data-lt="planeX" title="Remove the light plane (its lights stay where they are)">✕</button>` : ""}`)
         + `<span class="sep"></span><label title="An HDRI: light from all round, as a 3D program lights with one - and its reflection on what is glossy">🌐 <select data-lt="env"><option value="">no HDRI</option>${Object.entries(ENVS).map(([k, v]) => `<option value="${k}"${st.env && st.env.name === v ? " selected" : ""}>${v}</option>`).join("")}${st.env && !Object.values(ENVS).includes(st.env.name) ? `<option value="cur" selected>${String(st.env.name).replace(/[<>&"]/g, "")}</option>` : ""}<option value="file">📂 a file (.hdr, .jpg, .png)…</option></select></label>`
         + (st.env ? n("envRot", "Turn°", st.env.rot, -180, 180, 5, "Spin the HDRI round you: where its bright parts come from")
           + n("envExp", "Exp", st.env.exposure, -6, 6, 0.25, "Exposure in stops: +1 = twice as bright")
@@ -1235,6 +1367,8 @@
         if (k === "env") { el.onchange = () => { const v = el.value; if (v === "cur") return; if (v === "file") { const f = doc.createElement("input"); f.type = "file"; f.accept = ".hdr,image/*"; f.style.display = "none"; doc.body.appendChild(f); f.onchange = () => { if (f.files && f.files[0]) loadEnvFile(f.files[0]); else E.renderOptions(); f.remove(); }; f.click(); return; } setEnv(v || null); }; return; }
         if (k === "glossFrom") { el.onchange = () => glossFrom(el.value); return; }
         if (k === "plane") { el.onclick = () => setPlane(); return; }
+        if (k === "boxShow") { el.onclick = () => { S.lightGridShow = !gridsOn(); E.renderOptions(); E.drawOverlay(); }; return; }   // 3.279.0
+        if (k === "boxDraw") { el.onclick = () => { if (!st.L) { say("💡 put a light first - that makes the 💡 Lighting layer the box belongs to"); return; } boxDraw(st.L); }; return; }
         if (k === "findSurf" || k === "fitGrids") { el.onclick = () => { if (!st.L) { say("💡 put a light first - that makes the 💡 Lighting layer the surfaces / grids belong to"); return; } (k === "findSurf" ? findSurfaces(st.L) : fitGrids(st.L)).then(() => { E.renderOptions(); E.drawOverlay(); }); }; return; }
         if (k === "planeX") { el.onclick = () => setPlane("remove"); return; }
         if (k === "mode") { el.onchange = () => { const L = st.lights[st.sel]; if (!L) return; L.mode = SIGN_MODES[el.value] ? el.value : "halo"; sync("🪧 " + L.mode, true); E.renderOptions(); }; return; }
@@ -1294,7 +1428,7 @@
           g.lineWidth = 1 * px; g.strokeStyle = "rgba(120,200,255,0.55)"; g.setLineDash([]);
           for (const [a, b] of planeGrid(pl, 8, 3)) { g.beginPath(); g.moveTo(a[0] * S.w, a[1] * S.h); g.lineTo(b[0] * S.w, b[1] * S.h); g.stroke(); }
           g.lineWidth = 2 * px; g.strokeStyle = "rgba(120,200,255,0.95)"; g.beginPath(); st.plane.pts.forEach((q, c) => (c ? g.lineTo(q[0] * S.w, q[1] * S.h) : g.moveTo(q[0] * S.w, q[1] * S.h))); g.closePath(); g.stroke();
-          st.plane.pts.forEach((q) => { g.fillStyle = "#78c8ff"; g.fillRect(q[0] * S.w - 5 * px, q[1] * S.h - 5 * px, 10 * px, 10 * px); g.strokeStyle = "#000"; g.lineWidth = 1 * px; g.strokeRect(q[0] * S.w - 5 * px, q[1] * S.h - 5 * px, 10 * px, 10 * px); });
+          if (!boxOf(LP())) st.plane.pts.forEach((q) => { g.fillStyle = "#78c8ff"; g.fillRect(q[0] * S.w - 5 * px, q[1] * S.h - 5 * px, 10 * px, 10 * px); g.strokeStyle = "#000"; g.lineWidth = 1 * px; g.strokeRect(q[0] * S.w - 5 * px, q[1] * S.h - 5 * px, 10 * px, 10 * px); });
         }
       }
       const LPp = LP(), C3 = CAM();
@@ -1306,9 +1440,17 @@
           g.lineWidth = 1 * px; g.strokeStyle = `rgba(${c},0.5)`; g.setLineDash([]);
           for (const [a, b] of C3.gridOf(G.pts, G.kind === "wall" ? 6 : 8)) { g.beginPath(); g.moveTo(a[0] * S.w, a[1] * S.h); g.lineTo(b[0] * S.w, b[1] * S.h); g.stroke(); }
           g.lineWidth = 2 * px; g.strokeStyle = `rgba(${c},0.95)`; g.beginPath(); G.pts.forEach((q, k) => (k ? g.lineTo(q[0] * S.w, q[1] * S.h) : g.moveTo(q[0] * S.w, q[1] * S.h))); g.closePath(); g.stroke();
-          G.pts.forEach((q) => { g.fillStyle = `rgb(${c})`; g.fillRect(q[0] * S.w - 4 * px, q[1] * S.h - 4 * px, 8 * px, 8 * px); });
+          if (!LPp.box) G.pts.forEach((q) => { g.fillStyle = `rgb(${c})`; g.fillRect(q[0] * S.w - 4 * px, q[1] * S.h - 4 * px, 8 * px, 8 * px); });
         }
       }
+      const BXo = boxOf(LPp);
+      if (C3 && gridsOn() && BXo && LPp.camfit) {   // 3.279.0: 📦 the room box - its corners are the handles (dragged = the box + the camera re-solved)
+        const P = RB().cornersPx(BXo, camNow(LPp), S.w, S.h), dc = drag && drag.k === "bc" ? drag.c : -1;
+        P.forEach((q, c) => { if (!q) return; const x = q[0] * S.w, y = q[1] * S.h, r = (c === dc ? 7 : 6) * px; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = c < 4 ? "#f0a050" : "#78c8ff"; g.fill(); g.lineWidth = (c === dc ? 2.5 : 1.5) * px; g.strokeStyle = c === dc ? "#fff" : "#000"; g.stroke(); });
+        const tl = P[7] || P[6] || P[3] || P[2];
+        if (tl) { g.font = `${11 * px}px sans-serif`; g.fillStyle = "rgba(255,255,255,0.95)"; g.strokeStyle = "rgba(0,0,0,0.7)"; g.lineWidth = 3 * px; const tx = clamp(tl[0] * S.w + 8 * px, 4 * px, S.w - 150 * px), ty = clamp(tl[1] * S.h - 8 * px, 14 * px, S.h - 4 * px), lab = boxSay(BXo) + " - drag a corner"; g.strokeText(lab, tx, ty); g.fillText(lab, tx, ty); }
+      }
+      if (boxPick && st.L && String(st.L.id) === String(boxPick.id)) for (const q of boxPick.pts) { const x = q[0] * S.w, y = q[1] * S.h; g.strokeStyle = "#f0a050"; g.lineWidth = 2 * px; g.beginPath(); g.moveTo(x - 9 * px, y); g.lineTo(x + 9 * px, y); g.moveTo(x, y - 9 * px); g.lineTo(x, y + 9 * px); g.stroke(); }   // 📦 the first click
       if (C3 && gridsOn() && LPp.camfit) {   // 3.277.0 (S3): the furniture as it stands in the light's way - each column's card, faint
         const g0 = gridOf(S.w, S.h, 256), B = furnBlockers(LPp, S.w, S.h, g0.gw, g0.gh);
         if (B) {
@@ -1415,6 +1557,17 @@
           + (cam.dist ? `<button class="ghost" data-ltc="distX" title="Forget the point">✕</button>` : "")
           + `</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px"><button data-ltc="fit" title="✨ Fit grids: the floor, ceiling and walls (the ✨ SAM 3 surfaces + the ✨ AI depth) become perspective grids - the ceiling's is the 📐 light plane; the tilt, heights and the reflections' Eye come from them where not typed">✨ Fit grids</button><label title="Show the grids and the horizon on the picture (while a light tool is on)"><input type="checkbox" data-ltc="showGrids"${S.lightGridShow !== false ? " checked" : ""}> 👁 grids</label></div>`
           + (cf ? `<div data-ltc-say style="color:var(--pc-dim);margin-top:3px">${esc(camSay(cf))}</div>` : "");
+        if (RB()) {   // 3.279.0: 📦 Room box (B1) - the room settings live here, not on the long top bar
+          const b = boxOf(P), lk = (b && b.lock) || {}, bf = (k, label, val, tip, step, w) => `<label title="${tip}" style="display:inline-flex;align-items:center;gap:4px;margin:2px 2px 2px 0">${label} <input type="number" data-ltb="${k}" step="${step}" value="${val}" style="width:${w || 56}px${lk[k] != null ? ";font-weight:bold" : ""}"></label>`;
+          h += `<div style="margin-top:8px"><b>📦 Room box</b> <span style="color:var(--pc-dim)">- one box is the floor, the ceiling and the walls (the front hidden): drag its corners onto the room's corners - the box and the camera re-solve and it stays square (Shift-drag keeps the camera); a typed size is kept (bold)</span></div>`;
+          if (b) h += `<div style="display:flex;flex-wrap:wrap;align-items:center;column-gap:6px">`
+            + bf("L", "L", r2(b.L), "Length: across, along the back wall (m) - its left side stays", 0.05) + "m"
+            + bf("W", "W", r2(b.W), "Width: from the front (behind you) to the back wall (m) - the back wall stays", 0.05) + "m"
+            + bf("H", "H", r2(b.H), "Height: floor to ceiling (m) = the 📷 ceiling height", 0.05) + "m"
+            + bf("turn", "Turn", r1(b.turn), "How the room is turned to the camera (°): 0 = its back wall square on", 0.5, 50) + "°"
+            + `</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px"><button class="ghost" data-ltb="draw" title="Draw the box again: click the floor where the back wall meets it, its left end then its right end">📦 Draw again</button><button class="ghost" data-ltb="free" title="Take the box away: its floor, ceiling and walls stay as free grids (each corner moves on its own - for a room that is not a box)">⬚ Free grids</button><span style="color:var(--pc-dim)">${esc(boxSay(b))} · ${{ fit: "from ✨ Fit grids", drawn: "drawn", edited: "edited" }[b.src] || ""}</span></div>`;
+          else h += `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:2px"><button data-ltb="draw" title="Click the floor where the back wall meets it (its left end, then its right end) - the box stands on that line; ✨ Fit grids builds one by itself indoors">📦 Draw a box</button>${(P.grids || []).length ? `<span style="color:var(--pc-dim)">the grids now are free (each corner on its own) - ✨ Fit grids or 📦 Draw makes them one box</span>` : ""}</div>`;
+        }
       }
       return h + `<div style="margin-top:8px"><button data-ltp="edit" title="The 💡 light tools (F9): move, aim, add lights">✏ Edit the lights (F9)</button></div><div style="color:var(--pc-dim);margin-top:4px">The Move tool moves all its lights; the layer's mask and opacity limit where it lights.</div></div>`;
     }
@@ -1449,6 +1602,13 @@
         el.onchange = () => E.commitLive("🧱 gloss");
       });
       const toLights = () => { st = null; const i = S.layers.indexOf(A); if (i >= 0) S.active = i; if (!isLT(S.tool)) E.setTool(store.get("tool", "light_down")); else { begin(); E.renderOptions(); } };
+      box.querySelectorAll("[data-ltb]").forEach((el) => {   // 3.279.0: 📦 Room box
+        const k = el.dataset.ltb;
+        if (k === "draw") { el.onclick = () => { toLights(); boxDraw(A); }; return; }
+        if (k === "free") { el.onclick = () => { setP(A, (Q) => { delete Q.box; Q.camfit = Object.assign({}, Q.camfit, { from: Object.assign({}, (Q.camfit || {}).from, { box: null }) }); return Q; }, "⬚ free grids"); if (st && st.L === A) load(A, true); say("⬚ the box is gone - its floor, ceiling and walls stay as free grids: drag any corner on its own"); E.drawOverlay(); E.renderOptions(); }; return; }
+        el.onkeydown = (ev) => ev.stopPropagation();
+        el.onchange = () => setBoxDim(A, k, el.value === "" ? null : +el.value);
+      });
       box.querySelectorAll("[data-ltc]").forEach((el) => {   // 3.275.0: 📷 Camera
         const k = el.dataset.ltc;
         if (k === "fit") { el.onclick = () => fitGrids(A); return; }
@@ -1542,7 +1702,7 @@
     };
     const toolBase = E.setTool;
     E.setTool = function (t) { if (isLT(t)) store.set("tool", t); return toolBase.apply(this, arguments); };
-    E.lights = { begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, fitGrids, setCamera, camPick: () => camPick, washInfo: (A) => { const P = (A && A.adj && A.adj.params) || {}, LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), g = gridOf(S.w, S.h, 256), F = new Float32Array(g.gw * g.gh * 3); return { walls: wallsOf(P).length, lights: wgLights(P, LT, (P.opts || {}).wb).length, cells: washWalls(F, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh), masked: !!washMask(P, g.gw, g.gh), blockers: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh); return B ? B.n : 0; })(), shaded: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh), F2 = new Float32Array(g.gw * g.gh * 3).fill(1); return shadeFloor(F2, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh, B); })() }; }, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
+    E.lights = { boxDraw, setBoxDim, boxState: () => boxPick, begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, fitGrids, setCamera, camPick: () => camPick, washInfo: (A) => { const P = (A && A.adj && A.adj.params) || {}, LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), g = gridOf(S.w, S.h, 256), F = new Float32Array(g.gw * g.gh * 3); return { walls: wallsOf(P).length, lights: wgLights(P, LT, (P.opts || {}).wb).length, cells: washWalls(F, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh), masked: !!washMask(P, g.gw, g.gh), blockers: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh); return B ? B.n : 0; })(), shaded: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh), F2 = new Float32Array(g.gw * g.gh * 3).fill(1); return shadeFloor(F2, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh, B); })() }; }, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
   }
   const PCLights = Object.assign({ install }, pure);
   if (isNode) module.exports = PCLights;

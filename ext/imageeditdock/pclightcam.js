@@ -246,7 +246,7 @@
           const t = (h - hc) / u, P = [R[0] * t, R[1] * t, t], w = toWorld(K, P, hc); if (w[2] > 0.1 && w[2] < 200) { xs.push(w[0]); zs.push(w[2]); }
         }
       }
-      if (xs.length < 8) return null; const r = rectPts(K, hc, xs, zs, h, planeGridAxis, planeGridWalls); if (r) grids.push({ kind, pts: r.pts, box: r.box }); return r;
+      if (xs.length < 8) return null; const r = rectPts(K, hc, xs, zs, h, planeGridAxis, planeGridWalls); if (r) grids.push({ kind, pts: r.pts, box: r.box, axis: r.axis }); return r;   // 3.279.0: + the room's axis (📦 the box is built from it)
     };
     let floorM = M.floor;
     if (!floorM && inp.ground) {   // no floor found (outdoors: SAM's "floor" misses a road or a lawn): the picture below the horizon

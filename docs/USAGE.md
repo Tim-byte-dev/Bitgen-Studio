@@ -13201,6 +13201,15 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   exactly away from the sun (**🛋 Shadow**), and the walls facing the sun catch it. **🧱 ✨ Surfaces** and **📐 ✨ Fit grids** are
   on the light tools' top bar too. With **another layer active** the cones, markers, grids and the dome are hidden; a click on the
   picture picks the 💡 Lighting layer again.
+- (3.279.0) **📦 The room box**: indoors, ✨ Fit grids now builds ONE **box** - its floor, ceiling and walls are the grids (the
+  front, on your side, hidden; its ceiling is the 📐 light plane, its height the ceiling height). Its corners are round handles
+  (orange on the floor, blue on the ceiling): **drag one onto the room's real corner** and the whole box AND the camera (lens, tilt,
+  the room's turn and size) re-solve - it stays square. **Shift-drag** keeps the camera: a floor corner moves its two walls, a
+  ceiling corner the height. Lights on the ceiling or on a wall keep their place in the room when the box changes. **⚙ Properties ▸
+  📦 Room box**: type **L / W / H** (a typed size is kept - shown bold) and **Turn**; **📦 Draw again**; **⬚ Free grids** takes the
+  box away and leaves its faces as free grids (each corner on its own - a room that is not a box). No box yet: **📦 Box** on the
+  top bar - click the floor where the back wall meets it, its left end then its right end. With a drawn or edited box a typed lens or
+  tilt keeps its corners where they are, a typed camera or ceiling height scales the whole room.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

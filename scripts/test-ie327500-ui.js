@@ -92,14 +92,14 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     });
     check("the horizon line is a handle; dragged down 60 px = the tilt typed (looking further up), the horizon where it was dropped, no light added", f4.hit && f4.hit.k === "hz" && f4.typed != null && f4.t1 > f4.t0 + 3 && !f4.est && Math.abs(f4.hz - f4.want) < 0.01 && f4.lights === 1, f4);
     await ev(() => window.imageEditorInstance.E.undo());
-    // a floor grid's corner dragged, one undo step
+    // 3.279.0: the fit BUILDS the 📦 room box - its corners are the handles now (a free grid's corner was; ⬚ Free grids gives them back)
     const f5 = await ev(() => {
-      const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.adj && x.adj.kind === "lights"), gi = L.adj.params.grids.findIndex((g) => g.kind === "floor"), q = L.adj.params.grids[gi].pts[3], T = E.tools[E.S.tool];
-      const x = q[0] * 800, y = q[1] * 600, hit = E.lights.hitAt(x, y); T.down({}, x, y); T.move({}, x + 30, y + 10); T.up();
-      const q2 = L.adj.params.grids[gi].pts[3]; E.undo(); const q3 = L.adj.params.grids[gi].pts[3];
-      return { hit, q, q2, q3 };
+      const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.adj && x.adj.kind === "lights"), P = L.adj.params, q = window.PCRoomBox.cornersPx(P.box, P.camfit, 800, 600)[3], T = E.tools[E.S.tool];
+      const x = q[0] * 800, y = q[1] * 600, hit = E.lights.hitAt(x, y), b0 = JSON.stringify(P.box); T.down({}, x, y); T.move({}, x + 30, y + 10); T.up();
+      const P2 = L.adj.params, q2 = window.PCRoomBox.cornersPx(P2.box, P2.camfit, 800, 600)[3]; E.undo();
+      return { hit, q, q2, back: JSON.stringify(L.adj.params.box) === b0 };
     });
-    check("a grid's corner is a handle: dragged = moved (one undo step back)", f5.hit && f5.hit.k === "gc" && Math.abs(f5.q2[0] - f5.q[0] - 30 / 800) < 0.002 && JSON.stringify(f5.q3) === JSON.stringify(f5.q), f5);
+    check("the fit built a 📦 box: its corner is the handle - dragged = the box + camera re-solved, the corner on the pointer (one undo step back)", f5.hit && f5.hit.k === "bc" && Math.hypot(f5.q2[0] - f5.q[0] - 30 / 800, f5.q2[1] - f5.q[1] - 10 / 600) < 0.006 && f5.back, f5);
     // a downlight put on the fitted ceiling lies on the 📐 plane
     const f6 = await ev(() => { const E = window.imageEditorInstance.E; E.setTool("light_down"); const T = E.tools.light_down; T.down({}, 420, 90); T.up(); const L = E.S.layers.find((x) => x.adj && x.adj.kind === "lights"), q = L.adj.params.lights[L.adj.params.lights.length - 1]; return { pu: q.pu, pv: q.pv, n: L.adj.params.lights.length, grids: L.adj.params.grids.length }; });
     check("a downlight put on the fitted ceiling sits on the 📐 plane (pu / pv); the grids stay", f6.pu != null && f6.pv != null && f6.n === 2 && f6.grids === 5, f6);

@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.279.0": [
+      {
+        "id": "b1-fit",
+        "text": "📐 ✨ Fit grids on a room photo: the floor, ceiling and walls come out as ONE 📦 box (orange corners on the floor, blue on the ceiling, \"📦 L × W × H m - drag a corner\")",
+        "where": "🖼 Image editor ▸ 💡 light tools ▸ top bar"
+      },
+      {
+        "id": "b1-drag",
+        "text": "Drag a box corner onto the room's real corner: the whole box and the camera (lens, tilt) follow and it stays square; Shift-drag keeps the camera (a floor corner moves its walls, a ceiling corner the height); lights on the ceiling / walls go with it",
+        "where": "🖼 Image editor ▸ 💡 light tools"
+      },
+      {
+        "id": "b1-props",
+        "text": "⚙ Properties ▸ 📦 Room box: type L / W / H (kept - bold) and Turn; ⬚ Free grids takes the box away and leaves free grids",
+        "where": "the 💡 Lighting layer's ⚙ Properties"
+      },
+      {
+        "id": "b1-draw",
+        "text": "📦 Box on the top bar (no box yet): click the floor where the back wall meets it, its left end then its right end - a box stands on that line",
+        "where": "🖼 Image editor ▸ 💡 light tools ▸ top bar"
+      }
+    ],
     "3.278.0": [
       {
         "id": "l6-buttons",
