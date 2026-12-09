@@ -11060,6 +11060,12 @@ each other properly where they overlap. Its background is see-through, so the la
   outline and where it is going show in orange with the distance ("⇧ +12.5"); **Shift** = whole units, **Esc** cancels. Letting go
   adds one **Push/Pull** step to the body's features (🧊 Properties - edit its distance there later), one undo step. A **click**
   without a drag still just picks the body; **Alt-drag** moves the layer as before.
+- (3.289.0) **🧊 A shape on a face**: draw a shape - an ellipse, a rectangle, a star, a pen shape or a text - with the image editor's
+  own tools **over a face** of a 3D layer's body (the shape layer above the 3D layer). It stays a shape you can still move and
+  reshape. **Right-click it ▸ 🧊 On the face below**: **⬆ Raise it…** (type the height - a boss), **⬇ Sink it…** (the depth - a
+  pocket) or **⌧ Cut through** (a hole of that shape right through). Its outline is laid onto the face under its middle exactly
+  where it shows - on a slanted face too - and the body gets one step (its outline kept in the body); the shape layer is hidden.
+  Then drag the new face with the Move tool to change it, or its height in 🧊 Properties. Ctrl+Z twice puts it all back.
 
 - **Make one**: 🧊 Extrude Shape… / 🧊 Revolve Shape… with **Into: A new body - in a new 3D layer**. The next shape you
   extrude goes **into that 3D layer** by itself (pick another 3D layer, or a new one, in the same list). The new body lands

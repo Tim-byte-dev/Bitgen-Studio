@@ -46,6 +46,7 @@
     "pcboxlayers.js",
     "pcopenings.js",
     "pcfacepush.js",
+    "pcfacesketch.js",
     "pccompare.js",
     "pcsmart.js",
     "pcwarp.js",

@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.289.0": [
+      {
+        "id": "fs-raise",
+        "text": "On a 3D layer: draw a shape (ellipse / rectangle / star / text) over a face of the body with the image editor's tools, right-click it ▸ 🧊 On the face below ▸ ⬆ Raise it… - type a height: it stands out of the face exactly where you drew it; the shape layer is hidden",
+        "where": "🖼 Image editor ▸ a shape over a 3D layer"
+      },
+      {
+        "id": "fs-sink",
+        "text": "⬇ Sink it… = a pocket of that shape; ⌧ Cut through = a hole of that shape right through the body; works on a slanted face too (draw it where it shows)",
+        "where": "right-click a shape ▸ 🧊 On the face below"
+      },
+      {
+        "id": "fs-drag",
+        "text": "Then drag the raised / sunk face with the Move tool (push / pull) or change its step's height in 🧊 Properties; Ctrl+Z twice = back (the step + the hidden shape)",
+        "where": "a 3D layer"
+      }
+    ],
     "3.288.0": [
       {
         "id": "fb-convert",
