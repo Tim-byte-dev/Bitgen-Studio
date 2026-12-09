@@ -45,6 +45,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const before = await ev((a) => { const E = window.imageEditorInstance.E, lu = eval(a[0]), f = E.flatten(); return { below: lu(f, 275, 290), face: lu(f, 275, 240), far: lu(f, 100, 450) }; }, [lum]);
     // a click on a letter: the SIGN layer is backlit (Halo)
     await p.mouse.click(...(await scr([275, 240]))); await p.waitForTimeout(800);
+    await ev(() => { const el = document.querySelector('#kxOpts [data-lt="signRefl"]'); if (el) { el.value = "0"; el.dispatchEvent(new Event("change")); } }); await p.waitForTimeout(300);   // 3.286.0: a new sign mirrors itself under it (Reflect 30) - these legs are about its halo
     const h1 = await ev((a) => { const E = window.imageEditorInstance.E, lu = eval(a[0]), s = E.lights.state(), q = s.lights[s.sel], f = E.flatten(), sign = E.S.layers.find((x) => x.name === "SIGN");
       return { n: s.lights.length, type: q && q.type, mode: q && q.mode, layer: q && String(q.layer) === String(sign.id), order: E.S.layers.map((x) => x.name), below: lu(f, 275, 290), between: lu(f, 310, 240), face: lu(f, 275, 240), far: lu(f, 100, 450),
         bar: { mode: !!document.querySelector('#kxOpts [data-lt="mode"]'), so: !!document.querySelector('#kxOpts [data-lt="standoff"]'), color: !!document.querySelector('#kxOpts [data-lt="color"]') } }; }, [lum]);

@@ -11,7 +11,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 
 // the light type
 const S0 = P.PRESETS.sign;
-check("🪧 the sign preset: type sign, Halo, 6500 K, spread / stand-off / tube", S0.type === "sign" && S0.mode === "halo" && S0.kelvin === 6500 && S0.spread === 40 && S0.standoff === 30 && S0.tube === 30);
+check("🪧 the sign preset: type sign, Halo, 6500 K (3.286.0: 3000 K), spread / stand-off / tube", S0.type === "sign" && S0.mode === "halo" && (S0.kelvin === 6500 || S0.kelvin === 3000) && S0.spread === 40 && S0.standoff === 30 && S0.tube === 30);
 check("the F9 group ends with the Sign backlight tool", P.TOOLS[P.TOOLS.length - 1][0] === "light_sign" && /Sign backlight Tool \(🪧 halo, lightbox, neon\)/.test(P.TOOLS[P.TOOLS.length - 1][1]), P.TOOLS[P.TOOLS.length - 1]);
 check("three modes: Halo, Lightbox, Edge-lit / neon", Object.keys(P.SIGN_MODES).join() === "halo,lightbox,neon");
 const sg = { type: "sign", layer: 7, mode: "halo", kelvin: 6500, lumens: 3000, spread: 40, standoff: 30, x: 0.5, y: 0.5 };

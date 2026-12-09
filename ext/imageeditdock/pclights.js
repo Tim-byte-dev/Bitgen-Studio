@@ -62,7 +62,9 @@
     // 3.270.0 (L5): a sign's backlight - it lights FROM a layer (text, a shape, a cut-out): Halo (reverse-channel letters - the wall
     // behind them glows), Lightbox (the face glows from inside) or Edge-lit / neon (the outline glows); spread = how far the light
     // reaches past the shape, standoff = how far off the wall the letters stand (Halo), tube = the neon's width
-    sign: { type: "sign", label: "🪧 Sign backlight", kelvin: 6500, lumens: 3000, mode: "halo", spread: 40, standoff: 30, tube: 30 },
+    // 3.286.0 (Tim: "it should backlight the text, 3d layer, layer, shape above it and reflect below it"): a warm 3000 K halo (a
+    // reverse-channel sign's LEDs) and its REFLECTION under it (reflect % / reflectLen % of the sign's height - a glossy wall / floor)
+    sign: { type: "sign", label: "🪧 Sign backlight", kelvin: 3000, lumens: 3000, mode: "halo", spread: 40, standoff: 30, tube: 30, reflect: 30, reflectLen: 60 },
   };
   const TOOLS = Object.keys(PRESETS).map((k) => ["light_" + k, PRESETS[k].label.replace(/^(☀|🪧) /, "") + " Tool" + (k === "sun" ? " (☀ height, horizon, time of day)" : k === "sign" ? " (🪧 halo, lightbox, neon)" : "")]);
   /** the sun -> {dir (toward the sun: x right, y down, z at the viewer), rgb 0..1, I, sky rgb, skyI, el, az} */
@@ -469,7 +471,10 @@
     const wall = new Float32Array(n), edge = new Float32Array(n), bloom = new Float32Array(n);
     const peak1 = (F) => { let m = 0; for (let j = 0; j < n; j++) if (F[j] > m) m = F[j]; if (m > 1e-6) for (let j = 0; j < n; j++) F[j] /= m; return F; };
     if (mode === "halo") {
-      const Hb = blur(A, w, h, Math.max(1, M * (0.08 + 0.5 * so + 0.4 * sp))), zc = 0.25 + 1.2 * so;
+      // 3.286.0: two scales - a bright rim hugging the outline (the LEDs a few cm off the wall) + a soft spill past it (the spread); one
+      // wide blur alone filled the gaps between letters with a blotchy wash
+      const B1 = blur(A, w, h, Math.max(1, M * (0.025 + 0.12 * so))), B2 = blur(A, w, h, Math.max(1, M * (0.1 + 0.3 * so + 0.35 * sp))), Hb = new Float32Array(n), zc = 0.25 + 1.2 * so;
+      for (let j = 0; j < n; j++) Hb[j] = Math.min(1, B1[j] * 1.1 + B2[j] * 0.75);
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
         const j = y * w + x, v = Hb[j]; if (v <= 1e-4) continue;
         const gx = Hb[y * w + Math.min(w - 1, x + 1)] - Hb[y * w + Math.max(0, x - 1)], gy = Hb[Math.min(h - 1, y + 1) * w + x] - Hb[Math.max(0, y - 1) * w + x], gl = Math.hypot(gx, gy);
@@ -714,7 +719,7 @@
           const sm = small(cv, gw, gh), A = new Float32Array(gw * gh); for (let j = 0; j < A.length; j++) A[j] = sm[j * 4 + 3] / 255;
           const full = ctx(cv).getImageData(0, 0, W, H).data, gkey = String(hash(sm)), box = signBox(A, gw, gh);
           if (box) signAt.set(String(q.layer), box); else signAt.delete(String(q.layer));
-          out.list.push({ L: q, id: String(q.layer), A, full, gkey }); out.key += "|" + gkey + JSON.stringify([q.mode, q.kelvin, q.color, q.lumens, q.spread, q.standoff, q.tube]);   // its look + its settings
+          out.list.push({ L: q, id: String(q.layer), A, full, gkey }); out.key += "|" + gkey + JSON.stringify([q.mode, q.kelvin, q.color, q.lumens, q.spread, q.standoff, q.tube, q.reflect, q.reflectLen]);   // its look + its settings
         }
       } finally { signBusy--; }
       return out;
@@ -761,6 +766,7 @@
           let SC = C.signs[q.id]; if (!SC || SC.mk !== mk) SC = C.signs[q.id] = { mk, maps: signMaps(q.A, gw, gh, C.N || null, q.L) };
           signApply(px, W, H, q.full, 4, SC.maps, gw, gh, signRGB(q.L), lumensI(q.L.lumens) * 0.6);
         }
+        for (const q of SG.list) signReflect(px, W, H, q, C.signs[q.id].maps, gw, gh);   // 3.286.0: each lit sign mirrored under it (after all of them are lit)
       }
       if (lights.some((q) => (q.show || "glow") !== "invisible")) {
         const c = doc.createElement("canvas"); c.width = W; c.height = H; const g = ctx(c), id = g.createImageData(W, H); id.data.set(px); g.putImageData(id, 0, 0);
@@ -779,6 +785,16 @@
       }
       C.out = px; C.inH = inH; C.okey = okey;
       return new Uint8ClampedArray(px);
+    }
+    /** 3.286.0 (Tim: "... and reflect below it"): the lit sign - its letters and their glow - mirrored under its bottom edge, fading
+     *  away (pcreflect.js mirrorPixels): a glossy wall / floor under a backlit sign. L.reflect % (0 = none), L.reflectLen % of its height */
+    function signReflect(px, W, H, q, maps, gw, gh) {
+      const k = clamp(q.L.reflect == null ? 0 : +q.L.reflect, 0, 100) / 100, RF = root.PCReflect; if (!k || !RF || !RF.mirrorPixels) return 0;
+      const b = signAt.get(q.id); if (!b) return 0;
+      const glow = maps.mode === "halo" ? maps.wall : maps.bloom, at = (x, y) => { const gx = clamp(Math.floor(x * gw / W), 0, gw - 1), gy = clamp(Math.floor(y * gh / H), 0, gh - 1); return glow[gy * gw + gx]; };
+      const hh = (b.y1 - b.y0) * H, mx = 0.15 * (b.x1 - b.x0) * W;
+      return RF.mirrorPixels(px, W, H, { x0: b.x0 * W - mx, x1: b.x1 * W + mx, y0: b.y0 * H, y1: b.y1 * H }, { opacity: k, length: clamp(q.L.reflectLen == null ? 60 : +q.L.reflectLen, 5, 300), gap: Math.round(hh * 0.04) },
+        (x, y) => Math.min(1, q.full[(y * W + x) * 4 + 3] / 255 + at(x, y) * 0.9));
     }
     E.lightsRun = run;
     /* ---- the Move tool moves a light layer's lights; the session ---- */
@@ -1333,8 +1349,29 @@
     }
     const sunFrom = (x, y) => { st.sun.horizon = Math.round(clamp((x / S.w - 0.5) * 200, -180, 180)); st.sun.height = Math.round(clamp((1 - y / (S.h * 0.5)) * 90, 0, 90)); st.sun.byTime = false; };
     /** 3.270.0 (L5): the 🪧 tool's click - the layer under it is the sign (a light on it, or the one it has picked) */
+    /** 3.286.0 (Tim: "the backlight tool doesn't work"): the click had to land ON a letter's pixels - inside a C, between the strokes
+     *  of an A or on the wall next to them it found the background ("fills the picture") and nothing happened. Now: the layer under the
+     *  pointer when it has see-through round it (text, a shape, a 3D layer, a cut-out); else the topmost such layer whose drawn box holds
+     *  the point; else the active (selected) layer when it is one */
+    function inkBox(L) {   // what a layer draws: its box (a 96 px look) + whether it fills the picture
+      const c = L && L.canvas; if (!c || !c.width) return null;
+      const k = Math.min(1, 96 / Math.max(c.width, c.height)), w = Math.max(1, Math.round(c.width * k)), h = Math.max(1, Math.round(c.height * k)), t = doc.createElement("canvas"); t.width = w; t.height = h;
+      const g = ctx(t); g.drawImage(c, 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1, full = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const a = d[(y * w + x) * 4 + 3]; if (a > 250) full++; if (a > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+      const b = x1 < 0 ? null : { x0: x0 / k, y0: y0 / k, x1: (x1 + 1) / k, y1: (y1 + 1) / k, full: full > 0.97 * w * h };
+      return b;
+    }
+    const signable = (L) => !!(L && !isLL(L) && L.type !== "group" && L.type !== "adjust" && !L.control && D.shown(S.layers, L) && inkBox(L) && !inkBox(L).full);
+    function signLayerAt(fx, fy) {
+      const i = E.layerAt ? E.layerAt(Math.round(fx), Math.round(fy)) : -1, under = i >= 0 ? S.layers[i] : null;
+      if (signable(under)) return under;
+      const pad = 6 / (S.zoom || 1), A = E.layer();
+      if (signable(A)) { const b = inkBox(A); if (fx >= b.x0 - pad && fx <= b.x1 + pad && fy >= b.y0 - pad && fy <= b.y1 + pad) return A; }
+      for (let k = S.layers.length - 1; k >= 0; k--) { const L = S.layers[k]; if (!signable(L)) continue; const b = inkBox(L); if (fx >= b.x0 - pad && fx <= b.x1 + pad && fy >= b.y0 - pad && fy <= b.y1 + pad) return L; }
+      return signable(A) ? A : under;
+    }
     function signDown(fx, fy, P) {
-      const i = E.layerAt ? E.layerAt(Math.round(fx), Math.round(fy)) : -1, SL = i >= 0 ? S.layers[i] : null;
+      const SL = signLayerAt(fx, fy), i = SL ? S.layers.indexOf(SL) : -1;
       if (!SL || isLL(SL)) { say("🪧 click a sign - a text, shape or picture layer with see-through round it - to backlight it"); return true; }
       const k = st.lights.findIndex((q) => q.type === "sign" && String(q.layer) === String(SL.id));
       if (k >= 0) { st.sel = k; E.renderOptions(); E.drawOverlay(); return true; }
@@ -1464,6 +1501,8 @@
           + n("spread", "Spread", L.spread == null ? 40 : L.spread, 0, 100, 1, "How far the light reaches past the sign (its feather)")
           + ((L.mode || "halo") === "halo" ? n("standoff", "Stand-off", L.standoff == null ? 30 : L.standoff, 0, 100, 1, "How far off the wall the letters stand: further = a wider, softer halo") : "")
           + (L.mode === "neon" ? n("tube", "Tube", L.tube == null ? 30 : L.tube, 0, 100, 1, "How wide the glowing outline is") : "")
+          + n("signRefl", "Reflect %", L.reflect == null ? 0 : L.reflect, 0, 100, 5, "The lit sign mirrored under it - a glossy wall or floor (0 = none)")   // 3.286.0
+          + ((L.reflect || 0) > 0 ? n("signReflLen", "Length %", L.reflectLen == null ? 60 : L.reflectLen, 5, 300, 5, "How far its reflection reaches, as % of the sign's height") : "")
           + `<button class="ghost" data-lt="del" title="Delete this light (Del)">🗑</button>`;
       } else if (T === "sign") h += `<span style="color:var(--pc-dim)">🪧 click a sign - a text, shape or picture layer with see-through round it - to backlight it</span>`;
       else if (T === "sun" || (!L && st.sun)) {
@@ -1552,6 +1591,7 @@
         if (k === "glossFrom") { el.onchange = () => glossFrom(el.value); return; }
         if (k === "plane") { el.onclick = () => setPlane(); return; }
         if (k === "boxFree") { el.onclick = () => { if (st.L) boxFree(st.L); }; return; }   // 3.281.0
+        if (k === "signRefl" || k === "signReflLen") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const L = st.lights[st.sel], v = +el.value; if (!L || !Number.isFinite(v)) return; L[k === "signRefl" ? "reflect" : "reflectLen"] = v; sync("🪧 reflection", final); if (final && k === "signRefl") E.renderOptions(); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }   // 3.286.0 (not "reflect": that is the floor's Reflect)
         if (k === "daylight") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const v = +el.value; if (!Number.isFinite(v)) return; st.opts.daylight = v; sync("🪟 daylight", final); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }   // 3.284.0 (B4)
         if (/^box(L|W|H|Turn)$/.test(k)) { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { if (st.L) setBoxDim(st.L, k === "boxTurn" ? "turn" : k.slice(3), el.value === "" ? null : +el.value); }; return; }
         if (/^cam_/.test(k)) { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { if (!st.L) return; const v = el.value === "" ? null : +el.value; if (v != null && !Number.isFinite(v)) return; ensureCam(st.L); setCamera(st.L, k.slice(4), v); E.renderOptions(); }; return; }

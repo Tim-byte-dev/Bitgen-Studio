@@ -13156,6 +13156,18 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   **🎨** colour (a red neon; **K** goes back), **lm** and **Spread** (how far the light reaches past the sign). A layer that fills
   the picture (the background) is not a sign. With the light layer set to **Light ▸ layers below**, a sign above it still throws
   its halo, but a Lightbox / neon face needs the sign below the light layer (or **Light ▸ all layers**).
+  (3.286.0) **Click anywhere on the sign** - inside a C, between the strokes of an A or just beside a letter finds it too (the
+  layer whose drawn box holds the click; else the selected layer) - a text, a shape, a 3D layer or any layer with see-through
+  round it, above or below the light layer. A new sign light is a warm **3000 K** with a tighter halo (a bright rim hugging the
+  letters + a soft spill), and its **reflection**: the lit sign mirrored under itself, fading (**Reflect %** 30 on its bar, 0 =
+  none; **Length %** = how far, as % of the sign's height) - a glossy wall or floor.
+- (3.286.0) **🪞 The Reflection tool** (the G group, right after the Paint Bucket - **Shift+G** cycles): pick **✨ Gloss**,
+  **🪞 Mirror** or **🌊 Water** on its bar and **click a layer** (a shape, a text, a picture). **Gloss** lays a glossy sheen on it
+  (lacquer, glass, a wet look - Size = how far down it reaches, Light° = where the light comes from); **Mirror** mirrors it under
+  itself, fading away (a polished floor or table - Length, Gap, Blur); **Water** does the same rippled and tinted (Waves, Water
+  colour). **Press in the layer and drag down** - or drag the square handle at the end of the dashed line - to set how far it
+  reaches; Opacity and the rest on the bar change the selected layer's reflection at once; **✕ Remove** takes it off. It is a live
+  layer style: a text stays text you can type into, and the reflection follows the layer when it moves or changes.
 - (3.271.0) **📐 The light plane, targets and a better look** (your notes on a real room): **📐 Plane** on the light tools' top bar
   puts a perspective **grid** on the picture - drag its four blue corners onto the ceiling's corners (or along its lines). Lights
   you click while it shows go **on the plane**: drag one further back and it stays on the ceiling, smaller; its glow and

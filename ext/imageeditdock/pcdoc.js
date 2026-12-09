@@ -473,6 +473,8 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
       const a = (s1.angle || 0) * Math.PI / 180, dx = -Math.cos(a) * (s1.distance || 0), dy = Math.sin(a) * (s1.distance || 0);
       g.save(); g.globalAlpha = s1.opacity == null ? 0.75 : s1.opacity; g.filter = blurOf(s1.size); g.drawImage(silhouette(env, content, s1.color || "#000", W, H), dx, dy); g.restore();
     }
+    const RF = root.PCReflect, rf = st.reflection;                            // 3.286.0: 🪞 Mirror / 🌊 Water - the layer mirrored under itself (pcreflect.js)
+    if (RF && rf && rf.on && rf.kind !== "gloss") { const mc = RF.mirrorCanvas(env, content, rf, W, H); if (mc) g.drawImage(mc, 0, 0); }
     const bk = st.blockShadow;                                                // 3.93.0: the block shadow (solid, swept)
     if (bk && bk.on && bk.depth > 0 && ST && ST.blockShadow) g.drawImage(ST.blockShadow(env, silhouette(env, content, bk.color || "#333333", W, H), bk, W, H), 0, 0);
     const og = st.outerGlow;
@@ -512,6 +514,7 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
       tg.globalCompositeOperation = "destination-in"; tg.drawImage(content, 0, 0);
       g.save(); g.globalAlpha = s.opacity == null ? 0.75 : s.opacity; if (!off) g.globalCompositeOperation = "screen"; g.drawImage(t, 0, 0); g.restore();
     }
+    if (RF && rf && rf.on && rf.kind === "gloss") { const gc = RF.glossCanvas(env, content, rf, W, H); if (gc) g.drawImage(gc, 0, 0); }   // 3.286.0: ✨ Gloss - a sheen on the layer
     const bv = st.bevel;                                                     // 2.397.0: Bevel & Emboss
     if (PS && bv && bv.on && bv.style !== "stroke emboss") PS.drawBevel(env, L, content, bv, W, H, g);
     const sk = st.stroke;

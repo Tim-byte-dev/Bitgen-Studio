@@ -3219,6 +3219,7 @@
     if (win.PCDocTpl && win.PCDocTpl.install) win.PCDocTpl.install(E);   // 2.841.0: 🧾 document templates - invoices / quotes / receipts filled by a form or the LLM
     if (win.PCSite && win.PCSite.install) win.PCSite.install(E);   // 2.843.0: 🌐 a website (static or PHP + MySQL) from the document's pages
     if (win.PCShadowTool && win.PCShadowTool.install) win.PCShadowTool.install(E);
+    if (win.PCReflect && win.PCReflect.install) win.PCReflect.install(E);   // 3.286.0: 🪞 the Reflection tool (gloss / mirror / water, a live layer style)
     if (win.PCTransp && win.PCTransp.install) win.PCTransp.install(E);   // 2.830.0: the transparency gradient + the fade sliders on the gradient lines   // 2.829.0: the interactive Drop Shadow tool (press in a layer, drag)
     if (win.PCFillNodes && win.PCFillNodes.install) win.PCFillNodes.install(E);   // 3.91.0: the Interactive Fill's nodes on the gradient line
     if (win.PCCadBar && win.PCCadBar.install) win.PCCadBar.install(E);     // 2.470.0: the CAD toolbar along the top (static/cadbar.js)

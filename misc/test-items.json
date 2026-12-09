@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.286.0": [
+      {
+        "id": "sign-pick",
+        "text": "🪧 Sign backlight (F9): click anywhere on a text / shape / 3D layer - inside a C or between the strokes of an A counts too - it is backlit (a warm halo round the letters on the wall behind them)",
+        "where": "🖼 Image editor ▸ 💡 F9 ▸ 🪧 Sign backlight"
+      },
+      {
+        "id": "sign-reflect",
+        "text": "The backlit sign is mirrored under itself (Reflect % 30 / Length % on its top bar; 0 = no reflection)",
+        "where": "the 🪧 tool's top bar"
+      },
+      {
+        "id": "reflect-tool",
+        "text": "🪞 Reflection tool (G group, after the Paint Bucket - Shift+G): ✨ Gloss + click a shape = a glossy sheen on it; 🪞 Mirror = it mirrored under it, fading; 🌊 Water = rippled and tinted",
+        "where": "🖼 Image editor ▸ the G tool group"
+      },
+      {
+        "id": "reflect-edit",
+        "text": "Drag down in the layer or drag the square handle = how far the reflection reaches (Gloss: how far down the sheen goes); Opacity / Length / Gap / Blur / Waves / Water colour on the bar; ✕ Remove; text stays editable",
+        "where": "the 🪞 tool's top bar"
+      }
+    ],
     "3.285.0": [
       {
         "id": "qp-edit",
