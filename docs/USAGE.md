@@ -13293,6 +13293,13 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   along it (0 = none) - **Particles** (dust specks lit in the beam, per window; the same ones each time), **Feather** (how soft the
   beam's edges are) and **↺ Patch** - the patch bouncing back into the room: the walls and ceiling near it get a soft fill in the
   colour of what it lands on (a wooden floor bounces warm). Each change is one undo step; 🪟 Daylight still sets how strong it all is.
+- (3.293.0) **🌳 Dappled light through trees**: select where the light comes through the leaves - the lasso, the brush select, any
+  selection - then press **🌳 ＋ selection** on a light tool's bar. The ground there is shaded under the leaves and lit by soft
+  spots of sunlight: **Particles** (how many spots), **Size %** (each spot, % of the picture's width), **Feather** (how soft their
+  edges are), **Shade** (how dark it is between them), **Strength**, and **Shafts** - streaks of light through the canopy toward
+  the sun, kept inside the region. With the ☀ sun on the spots take its colour and stretch along its shadow (a low sun = long
+  spots, the way real sun-flecks do); without it they are round, in 5200 K light. Several regions: **🌳 n** picks one, 🗑 removes it.
+  Each change is one undo step; the spots are the same each time.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

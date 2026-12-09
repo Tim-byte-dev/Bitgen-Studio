@@ -756,10 +756,11 @@
         daylightIn(C.map.f, P, opts, W, H, gw, gh, blk, sSrc);   // 3.284.0 (B4 / L7): daylight in through the 🪟 windows - the sky's + the sun's patch (3.292.0: + its bounce)
         C.Dg = Dg; C.N = N; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
       }
-      const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + SG.key + JSON.stringify((P.surfaces || []).map((q) => [q.kind, q.gloss, q.mask && q.mask.b64.length]));   // 3.273.0: + the surfaces
+      const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + SG.key + JSON.stringify((P.surfaces || []).map((q) => [q.kind, q.gloss, q.mask && q.mask.b64.length])) + JSON.stringify((P.dapples || []).map((q) => [q.id, q.strength, q.count, q.size, q.feather, q.shade, q.shafts, q.mask && q.mask.b64.length]));   // 3.273.0: + the surfaces   // 3.293.0: + the 🌳 regions
       if (C.out && C.inH === inH && C.okey === okey) return new Uint8ClampedArray(C.out);
       const px = RL.relightPixels(rgba, W, H, C.map, gw, gh), lights = LT.filter((q) => !q.hidden);
       C.beams = beamIn(px, P, opts, W, H);   // 3.292.0 (L7 rest): the sun's beam + its dust through the 🪟 windows
+      C.dapples = dappleIn(px, P, opts, W, H);   // 3.293.0 (L8): 🌳 dappled light through trees in the regions drawn
       if (SG.list.length) {   // 3.270.0 (L5): each sign's backlight, sharp at its own edge
         C.signs = C.signs || {};
         for (const q of SG.list) {
@@ -1253,6 +1254,45 @@
       const sky = { I: 6 * (s0 ? 0.6 + clamp(+P.sun.sky || 0, 0, 100) / 100 : 1), rgb: rgbOf(7500) }, sun = s0 && s0.I > 0 ? { S: C3.sunDir(s0.el, s0.az), I: s0.I * 1.2, rgb: rgbOf(s0.kelvin) } : null;
       return OP().daylight(F, gw, gh, room.cam, W, H, room.box, room.ops, { sky, sun, k, B: blk && opts.shadows !== false ? blk : null, bounce: clamp(opts.dayBounce == null ? 60 : +opts.dayBounce, 0, 200) / 100, alb: alb || null }).cells;
     }
+    /** 3.293.0 (L8 of claude/PROPOSAL-LIGHTS-TOOL.md): 🌳 DAPPLED LIGHT THROUGH TREES - each region of params.dapples (drawn as a
+     *  selection) shaded and lit by soft spots stretched along the ☀ sun's shadow direction, + shafts (pcdapple.js apply). The sun's
+     *  colour (📷 WB) and strength when it is on; 5200 K overhead light without it. -> spots drawn */
+    const DMASK = new Map();
+    /** the bar's 🌳 part: ＋ selection always; the picked region's settings when there are any */
+    function dapBar() {
+      const L2 = LP().dapples || [], DP = root.PCDapple; let h = `<span class="sep"></span><button class="ghost" data-lt="dapAdd" title="🌳 Dappled light through trees: select where the light comes through the leaves (lasso, brush select …), then this">🌳 ＋ selection</button>`;
+      if (!L2.length || !DP) return h;
+      if (!(st.dap >= 0 && st.dap < L2.length)) st.dap = L2.length - 1;
+      const D = DP.tidy(L2[st.dap]), f = (k, lab, step, tip) => `<label title="${tip}">${lab} <input type="number" data-lt="dap_${k}" value="${D[k]}" min="${DP.RANGE[k][0]}" max="${DP.RANGE[k][1]}" step="${step}" style="width:58px"></label>`;
+      if (L2.length > 1) h += `<select data-lt="dapPick" title="Which 🌳 region">${L2.map((_, i) => `<option value="${i}"${i === st.dap ? " selected" : ""}>🌳 ${i + 1}</option>`).join("")}</select>`;
+      return h + f("strength", "Strength", 5, "How bright the spots of sunlight are") + f("count", "Particles", 10, "How many spots of light come through the leaves") + f("size", "Size %", 0.1, "Each spot's size (% of the picture's width)")
+        + f("feather", "Feather", 5, "How soft each spot's edge is") + f("shade", "Shade", 5, "How dark it is under the leaves (between the spots)") + f("shafts", "Shafts", 5, "Shafts of light through the canopy toward the sun (0 = none)")
+        + `<button class="ghost" data-lt="dapDel" title="Remove this 🌳 region">🗑</button>`;
+    }
+    function dappleIn(px, P, opts, W, H) {
+      const DP = root.PCDapple, list = P.dapples || []; if (!DP || !list.length) return 0;
+      const s0 = P.sun && P.sun.on !== false ? sunState(P.sun) : null;
+      const sun = s0 ? { el: Math.max(5, s0.el), az: s0.az, rgb: opts.wb ? wbRGB(s0.kelvin, opts.wb) : kelvinRGB(s0.kelvin), I: clamp(s0.I, 0.15, 1.5) } : { el: 70, az: 20, rgb: opts.wb ? wbRGB(5200, opts.wb) : kelvinRGB(5200), I: 1 };
+      let n = 0;
+      for (const q of list) {
+        if (!q || !q.mask || !q.mask.b64) continue;
+        let M = DMASK.get(q.mask.b64); if (!M) { M = { w: q.mask.w, h: q.mask.h, data: unpackMaskB64(q.mask.b64) }; DMASK.set(q.mask.b64, M); if (DMASK.size > 12) DMASK.delete(DMASK.keys().next().value); }
+        n += DP.apply(px, W, H, Object.assign(DP.tidy(q), { M, id: q.id }), sun, doc);
+      }
+      return n;
+    }
+    /** 3.293.0: ＋ a 🌳 region from the selection (any selection tool - lasso, brush select …) on the light layer; dapSet changes the
+     *  picked one's setting (one undo step); dapDel removes it */
+    function dapAdd() {
+      if (!begin() || !st.L) { say("🌳 open the light tools on a 💡 Lighting layer first"); return false; }
+      if (!(S.sel && S.selCount)) { say("🌳 select where the light comes through the trees first (the lasso or the brush select), then 🌳 ＋ selection"); return false; }
+      const m = maskFromSel(S.sel, S.w, S.h, 256), id = "dp" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      setP(st.L, (Q) => Object.assign(Q, { dapples: (Q.dapples || []).concat([Object.assign({ id }, root.PCDapple ? root.PCDapple.DEFAULTS : {}, { mask: { w: m.w, h: m.h, b64: packMaskB64(m.data) } })]) }), "🌳 dappled light");
+      st.dap = (LP().dapples || []).length - 1; E.renderOptions();
+      say("🌳 dappled light in the selection - Particles (how many spots), Size, Feather, Shade under the leaves, Shafts toward the sun; the ☀ sun's angle stretches the spots"); return true;
+    }
+    function dapSet(k, v) { if (!st || !st.L) return; const i = st.dap; setP(st.L, (Q) => { const L2 = (Q.dapples || []).slice(); if (!L2[i]) return Q; L2[i] = Object.assign({}, L2[i], { [k]: v }); return Object.assign(Q, { dapples: L2 }); }, "🌳 " + k); }
+    function dapDel() { if (!st || !st.L) return; const i = st.dap; setP(st.L, (Q) => Object.assign(Q, { dapples: (Q.dapples || []).filter((_, j) => j !== i) }), "🌳 no dappled light"); st.dap = Math.max(0, i - 1); E.renderOptions(); }
     /** 3.292.0 (L7 rest of claude/PROPOSAL-LIGHTS-TOOL.md): THE SUN'S BEAM in the air between each sunlit 🪟 window and its patch - a
      *  soft haze (the opening's outline at 28 steps along the light, each faint, added: brighter where you look along it) blurred by
      *  Feather, + its dust: specks lit in the beam (✨ Particles, the same ones each time). Screen-blended over the lit picture.
@@ -1581,6 +1621,7 @@
         + (roomOf(LP()) ? n("daylight", "🪟 Daylight", st.opts.daylight == null ? 100 : st.opts.daylight, 0, 300, 5, "Daylight in through the 📦 box's 🪟 windows: the sky's soft light near each window, and with the ☀ sun on its patch on the floor / walls (0 = night)") : "")   // 3.284.0 (B4 / L7)
         + ((LP().surfaces || []).some((q) => q.kind === "furniture") && LP().camfit ? n("fshadow", "🛋 Shadow", st.opts.fshadow == null ? 85 : st.opts.fshadow, 0, 150, 5, "The furniture's shadows on the floor (and the wall wash behind it): each piece stands where it meets the floor (✨ fitted grids, 🧱 Surfaces ▸ Furniture) and blocks the ceiling and wall lights - with Shadows on") : "")
         + (st.opts.reflect > 0 ? n("eye", "Eye", st.opts.eye == null ? 55 : st.opts.eye, 5, 95, 1, "The camera's height as % of the room's height (55 = eye level in a 2.7 m room): it decides how far below eye level a light's reflection is") : "")
+        + dapBar()   // 3.293.0 (L8)
         + `<span class="sep"></span><button class="ghost" data-lt="findSurf" title="🧱 ✨ Find the room's surfaces with Segment Anything (SAM 3): floor, rug, walls, ceiling, windows, furniture, objects - for reflections, wall washes and shadows (also in ⚙ Properties of the 💡 Lighting layer)">🧱 ✨ Surfaces</button><button class="ghost" data-lt="fitGrids" title="📐 ✨ Fit grids: the floor, ceiling and walls as perspective grids from the surfaces + the ✨ AI depth (+ 📷 Camera in ⚙ Properties)">📐 ✨ Fit grids</button>`
         + (boxOf(LP()) ? `<span class="sep"></span><button class="${gridsOn() ? "" : "ghost"}" data-lt="boxShow" title="📦 The room box: its floor, ceiling and walls (the front hidden) - drag a corner onto the room's corner: the box and the camera re-solve (Shift-drag keeps the camera); L / W / H in ⚙ Properties ▸ 📦 Room box. Click to hide / show it">📦 ${gridsOn() ? "Hide box" : "Show box"}</button>`   // 3.279.0: the box replaces the 📐 plane (its ceiling IS the plane)
           : `<span class="sep"></span><button class="ghost" data-lt="boxDraw" title="📦 A room box: click the floor where the back wall meets it (its left end, then its right end) - its floor, ceiling and walls become the grids the lights stand on (✨ Fit grids builds one by itself indoors)">📦 Box</button>`
@@ -1632,6 +1673,10 @@
         if (k === "plane") { el.onclick = () => setPlane(); return; }
         if (k === "boxFree") { el.onclick = () => { if (st.L) boxFree(st.L); }; return; }   // 3.281.0
         if (k === "signRefl" || k === "signReflLen") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const L = st.lights[st.sel], v = +el.value; if (!L || !Number.isFinite(v)) return; L[k === "signRefl" ? "reflect" : "reflectLen"] = v; sync("🪧 reflection", final); if (final && k === "signRefl") E.renderOptions(); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }   // 3.286.0 (not "reflect": that is the floor's Reflect)
+        if (k === "dapAdd") { el.onclick = () => dapAdd(); return; }   // 3.293.0 (L8)
+        if (k === "dapDel") { el.onclick = () => dapDel(); return; }
+        if (k === "dapPick") { el.onchange = () => { st.dap = +el.value; E.renderOptions(); }; return; }
+        if (/^dap_/.test(k)) { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { const v = +el.value; if (Number.isFinite(v)) dapSet(k.slice(4), v); }; return; }
         if (k === "beam" || k === "dust" || k === "beamSoft" || k === "dayBounce") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const v = +el.value; if (!Number.isFinite(v)) return; st.opts[k] = v; sync(k === "dayBounce" ? "↺ patch bounce" : "✨ beam", final); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }   // 3.292.0 (L7 rest)
         if (k === "daylight") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const v = +el.value; if (!Number.isFinite(v)) return; st.opts.daylight = v; sync("🪟 daylight", final); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }   // 3.284.0 (B4)
         if (/^box(L|W|H|Turn)$/.test(k)) { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { if (st.L) setBoxDim(st.L, k === "boxTurn" ? "turn" : k.slice(3), el.value === "" ? null : +el.value); }; return; }
@@ -1991,7 +2036,7 @@
       for (const q of list || []) { if (!q || !q.mask || !q.mask.b64) continue; const g = maskGrid({ w: q.mask.w, h: q.mask.h, data: b64.from(q.mask.b64) }, gw, gh); for (let j = 0; j < m.length; j++) if (g[j] > m[j]) m[j] = g[j]; }
       return { m, w: gw, h: gh };
     }
-    E.lights = { openingsSet, maskOf, boxDraw, setBoxDim, boxState: () => boxPick, setOn: (L, f, o) => { const r = setOn(L, f, o); if (r) sync("📦 on the box", true); return r; }, washFrom: (A) => { const P = (A && A.adj && A.adj.params) || {}; return wgLights(P, planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), (P.opts || {}).wb).map((c) => c.P); }, begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, fitGrids, setCamera, camPick: () => camPick, washInfo: (A) => { const P = (A && A.adj && A.adj.params) || {}, LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), g = gridOf(S.w, S.h, 256), F = new Float32Array(g.gw * g.gh * 3); return { walls: wallsOf(P).length, lights: wgLights(P, LT, (P.opts || {}).wb).length, cells: washWalls(F, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh), masked: !!washMask(P, g.gw, g.gh), blockers: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh); return B ? B.n : 0; })(), shaded: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh), F2 = new Float32Array(g.gw * g.gh * 3).fill(1); return shadeFloor(F2, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh, B); })() }; }, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
+    E.lights = { dapAdd, dapSet, dapDel, openingsSet, maskOf, boxDraw, setBoxDim, boxState: () => boxPick, setOn: (L, f, o) => { const r = setOn(L, f, o); if (r) sync("📦 on the box", true); return r; }, washFrom: (A) => { const P = (A && A.adj && A.adj.params) || {}; return wgLights(P, planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), (P.opts || {}).wb).map((c) => c.P); }, begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, fitGrids, setCamera, camPick: () => camPick, washInfo: (A) => { const P = (A && A.adj && A.adj.params) || {}, LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), g = gridOf(S.w, S.h, 256), F = new Float32Array(g.gw * g.gh * 3); return { walls: wallsOf(P).length, lights: wgLights(P, LT, (P.opts || {}).wb).length, cells: washWalls(F, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh), masked: !!washMask(P, g.gw, g.gh), blockers: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh); return B ? B.n : 0; })(), shaded: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh), F2 = new Float32Array(g.gw * g.gh * 3).fill(1); return shadeFloor(F2, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh, B); })() }; }, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
   }
   const PCLights = Object.assign({ install }, pure);
   if (isNode) module.exports = PCLights;

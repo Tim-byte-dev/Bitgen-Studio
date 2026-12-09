@@ -30,6 +30,6 @@ check("distOf: along the normal's canvas direction (2 px a unit: 60 px = 30); en
 const FP = read("ext", "imageeditdock", "pcfacepush.js"), IE = read("ext", "imageeditdock", "imageedit.js"), EX = JSON.parse(read("ext", "imageeditdock", "ext.json")).scripts;
 check("wiring: the Move tool's press on a 3D layer's face (not the gizmo, not Alt) is ours; a drag = ONE pushface feature (Body3D.normFeature, ref {p, n}) through E.body.redraw; a click = the body picked; installed after PCXf3D, loaded after pcopenings.js",
   /if \(!L \|\| e\.button !== 0 \|\| e\.altKey\) return null; if \(E\.xf3d && E\.xf3d\.hit && E\.xf3d\.hit\(E\.pos\(e\)\)\) return null;/.test(FP) && /BD\.normFeature\(\{ type: "pushface", name: "Push\/Pull", ref: \{ p: hit\.p, n: hit\.n \}, dist: String\(dist\) \}\)/.test(FP) && /E\.body\.redraw\(L, X2,/.test(FP) && /E\.body\.pickBody\(o\.L, o\.id\)/.test(FP)
-  && IE.indexOf("PCFacePush.install(E)") > IE.indexOf("PCXf3D.install(E)") && EX.indexOf("pcfacepush.js") === EX.indexOf("pcopenings.js") + 1);
+  && IE.indexOf("PCFacePush.install(E)") > IE.indexOf("PCXf3D.install(E)") && EX.indexOf("pcfacepush.js") > EX.indexOf("pcopenings.js"));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
