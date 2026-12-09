@@ -62,8 +62,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("✨ Generate this: the reply's ```image fence -> the prompt docker's generateFrom('image', …); it says where it goes", g1.gen[0] && g1.gen[0].gm === "image" && g1.gen[0].text === "a red fox in deep snow, soft morning light" && /image editor as a new layer/.test(g1.msg), g1);
     // the timeline: Video, the render lands at the playhead
     await ev(() => document.getElementById("tlCanvasWrap").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))); await p.waitForTimeout(400);
+    await ev(() => { H3QuickPrompt.toggle(false); H3QuickPrompt.toggle(true); }); await p.waitForTimeout(400);   // 3.277.0: locked to its docker while open - Auto follows when it is (re)opened
     const t1 = await ev(() => ({ ctx: H3QuickPrompt.state().ctx, types: [...document.getElementById("qpType").options].map((o) => o.value), style: [...document.getElementById("qpStyle2").options].map((o) => o.value).join("|") === [...document.getElementById("videoStyleSel").options].map((o) => o.value).join("|"), btn: document.getElementById("qpGo").textContent }));
-    check("clicking into the timeline: it follows (Video, Image, LLM), the right ▾ = the video styles", t1.ctx === "timeline" && t1.types.join() === "video,image,llm" && t1.style && t1.btn === "✨ Generate", t1);
+    check("opened again after clicking into the timeline: it follows (Video, Image, LLM), the right ▾ = the video styles", t1.ctx === "timeline" && t1.types.join() === "video,image,llm" && t1.style && t1.btn === "✨ Generate", t1);
     await ev(() => { window.__drops = []; window.__realDrop = H3Multi.dropAt; H3Multi.dropAt = async (sec, list) => { window.__drops.push({ sec, list }); return list.length; }; try { playhead = 4.5; } catch (e) { /* none */ } });
     await ev(() => { document.getElementById("qpText").value = "a drone shot over cliffs"; document.getElementById("qpGo").click(); }); await p.waitForTimeout(300);
     await ev(() => document.dispatchEvent(new CustomEvent("h3:generated", { detail: { mode: "video", text: "a drone shot over cliffs", job: "qp-vid", status: "done" } }))); await p.waitForTimeout(9500);
@@ -72,6 +73,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       t2.gen.gm === "video" && t2.gen.text === "a drone shot over cliffs" && t2.drops[0] && Math.abs(t2.drops[0].sec - 4.5) < 1e-6 && t2.drops[0].list[0].name === "shot_0001.mp4" && t2.drops[0].list[0].kind === "video" && /🎞 1 clip on the timeline at 4\.50 s/.test(t2.msg), t2);
     // the Sketcher: 3D -> 🧱 Picture → 3D scene picked; Image -> a canvas
     await ev(() => document.getElementById("pushpulldock").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))); await p.waitForTimeout(400);
+    await ev(() => { H3QuickPrompt.toggle(false); H3QuickPrompt.toggle(true); }); await p.waitForTimeout(400);   // 3.277.0: locked to its docker while open - Auto follows when it is (re)opened
     await ev(() => { window.__scene = []; window.__canv = []; window.H3PicScene = window.H3PicScene || {}; window.__realScene = H3PicScene.open; H3PicScene.open = (pk) => window.__scene.push(pk); window.PPCanvas = window.PPCanvas || {}; window.__realCanv = PPCanvas.add; PPCanvas.add = async (src, kind, o) => { window.__canv.push({ src, kind, o }); return 7; }; });
     const s0 = await ev(() => ({ types: [...document.getElementById("qpType").options].map((o) => o.value), btn: document.getElementById("qpGo").textContent }));
     await ev(() => { document.getElementById("qpText").value = "a wooden chair"; document.getElementById("qpGo").click(); }); await p.waitForTimeout(300);

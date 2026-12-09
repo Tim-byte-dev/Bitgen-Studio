@@ -412,10 +412,11 @@
    * dark windows mirror the room faintly (Tim: "yes, reflect the room"). */
   const SURF_KINDS = {
     floor: { label: "🟫 Floor", words: "floor", gloss: 70 },
+    rug: { label: "🧶 Rug", words: "rug, carpet", gloss: 0 },   // 3.277.0 (S3): its own kind - flat on the floor (never a light blocker)
     wall: { label: "⬜ Wall", words: "wall", gloss: 10 },
     ceiling: { label: "⬛ Ceiling", words: "ceiling", gloss: 5 },
     window: { label: "🪟 Window", words: "window, glass door", gloss: 85 },
-    furniture: { label: "🛋 Furniture", words: "sofa, chair, table, cabinet, rug", gloss: 0 },
+    furniture: { label: "🛋 Furniture", words: "sofa, chair, table, cabinet", gloss: 0 },
   };
   /** the gloss of the surfaces of the given kinds on a w x h grid (0..1: where they are x their gloss) - or null when there are none */
   function glossMap(surfaces, w, h, kinds) {
@@ -712,7 +713,9 @@
         } else C.Dbase = null;
         const N = RL.normals(Dg, gw, gh, opts.shape);
         C.map = lightMap2(Dg, N, gw, gh, LT, P.sun || null, Object.assign({}, opts, { env: envOn(V, gw, gh), albedo: opts.bounce || opts.diffuse ? sSrc : null, planeMask: PL && LT.some((q) => q.pk != null) ? planeMask(P.plane, gw, gh) : null }, extra));
-        washWalls(C.map.f, P, LT, opts, W, H, gw, gh);   // 3.276.0: downlights' scallops + sconces on the wall grids, in metres
+        const blk = furnBlockers(P, W, H, gw, gh);   // 3.277.0 (S3): the furniture stands in the light's way
+        washWalls(C.map.f, P, LT, opts, W, H, gw, gh, blk);   // 3.276.0: downlights' scallops + sconces on the wall grids, in metres
+        shadeFloor(C.map.f, P, LT, opts, W, H, gw, gh, blk);
         C.Dg = Dg; C.N = N; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
       }
       const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + SG.key + JSON.stringify((P.surfaces || []).map((q) => [q.kind, q.gloss, q.mask && q.mask.b64.length]));   // 3.273.0: + the surfaces
@@ -864,12 +867,12 @@
       let D = null, gw, gh;
       if (Q.ai && Q.ai.b64) { const b = unpackMaskB64(Q.ai.b64); D = new Float32Array(b.length); for (let i = 0; i < b.length; i++) D[i] = b[i] / 255; gw = Q.ai.w; gh = Q.ai.h; }
       else ({ gw, gh } = gridOf(S.w, S.h, 256));
-      const mk = (kind) => {
-        const list = (Q.surfaces || []).filter((q) => q && q.kind === kind && q.mask && q.mask.b64); if (!list.length) return null;
+      const mk = (kinds) => {
+        const ks = [].concat(kinds), list = (Q.surfaces || []).filter((q) => q && ks.includes(q.kind) && q.mask && q.mask.b64); if (!list.length) return null;
         const out = new Float32Array(gw * gh); for (const q of list) { const m = maskGrid({ w: q.mask.w, h: q.mask.h, data: b64.from(q.mask.b64) }, gw, gh); for (let j = 0; j < out.length; j++) if (m[j] > out[j]) out[j] = m[j]; }
         return out;
       };
-      const r = C.solve({ W: S.w, H: S.h, gw, gh, D, masks: { floor: mk("floor"), ceiling: mk("ceiling"), wall: mk("wall") }, set: Q.camera || {}, ground: true });
+      const r = C.solve({ W: S.w, H: S.h, gw, gh, D, masks: { floor: mk(["floor", "rug"]), ceiling: mk("ceiling"), wall: mk("wall") }, set: Q.camera || {}, ground: true });
       const grids = r.grids.map((g) => { const o = { kind: g.kind, pts: g.pts }; for (const k of ["n", "d", "s", "from"]) if (g[k] != null) o[k] = g[k]; return o; });
       const out = { camfit: { fov: r.fov, focal: r.focal, tilt: r.tilt, hc: r.hc, hceil: r.hceil, eye: r.eye, horizon: r.horizon, est: r.est, from: r.from, check: r.check, walls: r.walls.length, notes: r.notes, depth: !!D }, grids };
       const ce = grids.find((g) => g.kind === "ceiling");
@@ -963,11 +966,30 @@
       }
       return out;
     }
-    function washWalls(F, P, LT, opts, W, H, gw, gh) {
+    function washWalls(F, P, LT, opts, W, H, gw, gh, blk) {
       const k = clamp(opts.wash == null ? 70 : +opts.wash, 0, 200) / 100 * 1.4, walls = wallsOf(P);
       if (!k || !P.camfit || !walls.length || !CAM()) return 0;
       const cl = wgLights(P, LT, opts.wb); if (!cl.length) return 0;
-      return CAM().wallWash(F, gw, gh, P.camfit, W, H, walls, cl, k, washMask(P, gw, gh));
+      return CAM().wallWash(F, gw, gh, P.camfit, W, H, walls, cl, k, washMask(P, gw, gh), blk);
+    }
+    /* 3.277.0 (S3 of claude/PROPOSAL-LIGHT-SURFACES.md): FURNITURE BLOCKS THE LIGHT - the 🛋 furniture surfaces stand on the floor where
+       they meet it (the fitted floor plane, metres): a top-down height map; the floor behind them from a light is darkened (their own
+       outline, soft by the light's size), and the wall wash behind them too */
+    const surfMask = (P, kinds, gw, gh) => { const L2 = (P.surfaces || []).filter((q) => q && kinds.includes(q.kind) && q.mask && q.mask.b64); if (!L2.length) return null; const o = new Float32Array(gw * gh); for (const q of L2) { const m = maskGrid({ w: q.mask.w, h: q.mask.h, data: b64.from(q.mask.b64) }, gw, gh); for (let j = 0; j < o.length; j++) if (m[j] > o[j]) o[j] = m[j]; } return o; };
+    const BLK = new Map();
+    function furnBlockers(P, W, H, gw, gh) {
+      if (!P.camfit || !CAM()) return null;
+      const fs2 = (P.surfaces || []).filter((q) => q && q.kind === "furniture" && q.mask && q.mask.b64); if (!fs2.length) return null;
+      const key = JSON.stringify([P.camfit.fov, P.camfit.tilt, P.camfit.hc, P.camfit.hceil, fs2.map((q) => q.mask.b64.length + ":" + q.mask.b64.slice(0, 40)), W, H, gw, gh]);
+      if (BLK.has(key)) return BLK.get(key);
+      const B = CAM().blockers(P.camfit, W, H, surfMask(P, ["furniture"], gw, gh), gw, gh, { thick: 0.6 });
+      BLK.set(key, B); if (BLK.size > 8) BLK.delete(BLK.keys().next().value); return B;
+    }
+    function shadeFloor(F, P, LT, opts, W, H, gw, gh, blk) {
+      const k = clamp(opts.fshadow == null ? 85 : +opts.fshadow, 0, 150) / 100;
+      if (!blk || !k || opts.shadows === false) return 0;
+      const cl = wgLights(P, LT, opts.wb); if (!cl.length) return 0;
+      return CAM().floorShade(F, gw, gh, P.camfit, W, H, cl, blk, k, surfMask(P, ["floor", "rug"], gw, gh), 0.12);
     }
     /** a wall grid as a plane (for placing / drawing on it) */
     const WPC = new Map();
@@ -1146,6 +1168,7 @@
         + n("diffuse", "Diffuse", st.opts.diffuse == null ? 0 : st.opts.diffuse, 0, 100, 5, "Diffusion: the whole room lit by its walls, floor and ceiling reflecting the light (more lights = a brighter room), and a little light past each cone (a diffuser lens)")
         + n("reflect", "Reflect", st.opts.reflect == null ? 0 : st.opts.reflect, 0, 100, 5, "The lights mirrored in a glossy floor (polished wood, tiles): below eye level, where the room's perspective puts them - set the 📐 plane on the ceiling for the right place")
         + (wallsOf(LP()).length && LP().camfit ? n("wash", "Wash", st.opts.wash == null ? 70 : st.opts.wash, 0, 200, 5, "Light on the walls: a ceiling light near a wall washes it in a scallop (its cone meeting the wall - from the ✨ fitted grids, in metres); a wall light on a wall grid throws a wash up and down it") : "")
+        + ((LP().surfaces || []).some((q) => q.kind === "furniture") && LP().camfit ? n("fshadow", "🛋 Shadow", st.opts.fshadow == null ? 85 : st.opts.fshadow, 0, 150, 5, "The furniture's shadows on the floor (and the wall wash behind it): each piece stands where it meets the floor (✨ fitted grids, 🧱 Surfaces ▸ Furniture) and blocks the ceiling and wall lights - with Shadows on") : "")
         + (st.opts.reflect > 0 ? n("eye", "Eye", st.opts.eye == null ? 55 : st.opts.eye, 5, 95, 1, "The camera's height as % of the room's height (55 = eye level in a 2.7 m room): it decides how far below eye level a light's reflection is") : "")
         + `<span class="sep"></span><button class="${st.plane ? "" : "ghost"}" data-lt="plane" title="📐 A light plane (a ceiling): a perspective grid - lights put on it stay on it, smaller and flatter further away; drag its four corners onto the ceiling. Click again to hide / show it">📐 ${st.plane ? (st.plane.show === false ? "Show plane" : "Hide plane") : "Plane"}</button>${st.plane ? `<button class="ghost" data-lt="planeX" title="Remove the light plane (its lights stay where they are)">✕</button>` : ""}`
         + `<span class="sep"></span><label title="An HDRI: light from all round, as a 3D program lights with one - and its reflection on what is glossy">🌐 <select data-lt="env"><option value="">no HDRI</option>${Object.entries(ENVS).map(([k, v]) => `<option value="${k}"${st.env && st.env.name === v ? " selected" : ""}>${v}</option>`).join("")}${st.env && !Object.values(ENVS).includes(st.env.name) ? `<option value="cur" selected>${String(st.env.name).replace(/[<>&"]/g, "")}</option>` : ""}<option value="file">📂 a file (.hdr, .jpg, .png)…</option></select></label>`
@@ -1177,7 +1200,7 @@
         el.onkeydown = (ev) => ev.stopPropagation();
         const set = (final) => {
           const v = el.type === "checkbox" ? el.checked : +el.value; if (el.type !== "checkbox" && !Number.isFinite(v)) return;
-          if (["dim", "shine", "shadows", "wb", "bounce", "diffuse", "reflect", "eye", "wash"].includes(k)) { st.opts[k] = v; store.set("opts", Object.assign({}, st.opts, { depth: "quick" })); }
+          if (["dim", "shine", "shadows", "wb", "bounce", "diffuse", "reflect", "eye", "wash", "fshadow"].includes(k)) { st.opts[k] = v; store.set("opts", Object.assign({}, st.opts, { depth: "quick" })); }
           else if (st.env && ["envRot", "envExp", "envStr", "gloss"].includes(k)) { st.env[{ envRot: "rot", envExp: "exposure", envStr: "strength", gloss: "gloss" }[k]] = v; envChanged(final); return; }
           else if (preset(S.tool).type === "sun" || (!st.lights[st.sel] && st.sun)) { st.sun = Object.assign({}, PRESETS.sun, st.sun || {}, { on: true }); st.sun[k] = v; }
           else if (st.lights[st.sel] && (k === "px" || k === "py")) st.lights[st.sel][k === "px" ? "x" : "y"] = clamp(v / 100, 0, 1);
@@ -1214,7 +1237,7 @@
       g.save();
       const r = 8 * px;
       if (S.lightSurfShow && st.L && (st.L.adj.params || {}).surfaces) {   // 3.273.0: the 🧱 surfaces tinted
-        const TINT = { floor: [200, 120, 40], wall: [80, 160, 255], ceiling: [160, 160, 160], window: [40, 220, 220], furniture: [220, 80, 200] };
+        const TINT = { floor: [200, 120, 40], rug: [230, 200, 60], wall: [80, 160, 255], ceiling: [160, 160, 160], window: [40, 220, 220], furniture: [220, 80, 200] };
         for (const q of st.L.adj.params.surfaces) {
           if (!q.mask) continue; let c = surfTint.get(q.mask.b64 + q.kind);
           if (!c) { const d = b64.from(q.mask.b64), t = doc.createElement("canvas"); t.width = q.mask.w; t.height = q.mask.h; const tg = t.getContext("2d"), id = tg.createImageData(q.mask.w, q.mask.h), col = TINT[q.kind] || [255, 255, 0]; for (let j = 0; j < d.length; j++) { id.data[j * 4] = col[0]; id.data[j * 4 + 1] = col[1]; id.data[j * 4 + 2] = col[2]; id.data[j * 4 + 3] = Math.round(d[j] * 0.38); } tg.putImageData(id, 0, 0); c = t; surfTint.set(q.mask.b64 + q.kind, c); if (surfTint.size > 40) surfTint.delete(surfTint.keys().next().value); }
@@ -1240,6 +1263,13 @@
           for (const [a, b] of C3.gridOf(G.pts, G.kind === "wall" ? 6 : 8)) { g.beginPath(); g.moveTo(a[0] * S.w, a[1] * S.h); g.lineTo(b[0] * S.w, b[1] * S.h); g.stroke(); }
           g.lineWidth = 2 * px; g.strokeStyle = `rgba(${c},0.95)`; g.beginPath(); G.pts.forEach((q, k) => (k ? g.lineTo(q[0] * S.w, q[1] * S.h) : g.moveTo(q[0] * S.w, q[1] * S.h))); g.closePath(); g.stroke();
           G.pts.forEach((q) => { g.fillStyle = `rgb(${c})`; g.fillRect(q[0] * S.w - 4 * px, q[1] * S.h - 4 * px, 8 * px, 8 * px); });
+        }
+      }
+      if (C3 && gridsOn() && LPp.camfit) {   // 3.277.0 (S3): the furniture as it stands in the light's way - each column's card, faint
+        const g0 = gridOf(S.w, S.h, 256), B = furnBlockers(LPp, S.w, S.h, g0.gw, g0.gh);
+        if (B) {
+          const K = C3.camOf(LPp.camfit, S.w, S.h); g.lineWidth = 1 * px; g.strokeStyle = "rgba(220,80,200,0.35)";
+          for (let k2 = 0; k2 < B.slabs.length; k2 += 2) { const q = B.slabs[k2], a = C3.project(K, C3.toCam(K, [q.x, 0, q.z], LPp.camfit.hc)), b2 = C3.project(K, C3.toCam(K, [q.x, q.h, q.z], LPp.camfit.hc)); if (a && b2) { g.beginPath(); g.moveTo(a[0] * S.w, a[1] * S.h); g.lineTo(b2[0] * S.w, b2[1] * S.h); g.stroke(); } }
         }
       }
       const CF = LPp.camfit;
@@ -1311,7 +1341,7 @@
           : `<div style="color:var(--pc-dim)">nothing above this layer - move layers above it to stand them in front</div>`;
       }
       const sf = P.surfaces || [];   // 3.273.0: 🧱 surfaces
-      h += `<div style="margin-top:8px"><b>🧱 Surfaces</b> <span style="color:var(--pc-dim)">- what is floor, wall, ceiling, window or furniture: reflections land only on what is glossy (a floor, not its rug); dark windows mirror the room</span></div>`
+      h += `<div style="margin-top:8px"><b>🧱 Surfaces</b> <span style="color:var(--pc-dim)">- what is floor, rug, wall, ceiling, window or furniture: reflections land only on what is glossy (a floor, not its rug); dark windows mirror the room; furniture blocks the light (its shadows, with the ✨ fitted grids)</span></div>`
         + (sf.length ? sf.map((q, i) => `<div style="display:flex;align-items:center;gap:6px;margin:3px 0"><select data-ltp-sk="${i}" style="min-width:96px">${Object.entries(SURF_KINDS).map(([k, v]) => `<option value="${k}"${q.kind === k ? " selected" : ""}>${v.label}</option>`).join("")}</select><span style="min-width:34px">gloss</span><input type="range" data-ltp-sg="${i}" min="0" max="100" step="1" value="${q.gloss == null ? 0 : q.gloss}" style="flex:1"><b style="min-width:24px;text-align:right">${q.gloss == null ? 0 : q.gloss}</b><button class="ghost" data-ltp-sx="${i}" title="Remove this surface">✕</button></div>`).join("") : `<div style="color:var(--pc-dim)">none yet</div>`)
         + `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px"><button data-ltp="findSurf" title="✨ Segment Anything (SAM 3) finds the floor, walls, ceiling, windows and furniture in the picture under this layer">✨ Find surfaces</button><label title="Tint the surfaces on the picture (while a light tool is on)"><input type="checkbox" data-ltp="showSurf"${S.lightSurfShow ? " checked" : ""}> 👁 show</label><button class="ghost" data-ltp="selSurf" title="The current selection as a surface (fix or add what ✨ missed)">＋ selection as</button><select data-ltp="selKind">${Object.entries(SURF_KINDS).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("")}</select></div>`;
       const CM = CAM();
@@ -1458,7 +1488,7 @@
     };
     const toolBase = E.setTool;
     E.setTool = function (t) { if (isLT(t)) store.set("tool", t); return toolBase.apply(this, arguments); };
-    E.lights = { begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, fitGrids, setCamera, camPick: () => camPick, washInfo: (A) => { const P = (A && A.adj && A.adj.params) || {}, LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), g = gridOf(S.w, S.h, 256), F = new Float32Array(g.gw * g.gh * 3); return { walls: wallsOf(P).length, lights: wgLights(P, LT, (P.opts || {}).wb).length, cells: washWalls(F, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh), masked: !!washMask(P, g.gw, g.gh) }; }, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
+    E.lights = { begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, fitGrids, setCamera, camPick: () => camPick, washInfo: (A) => { const P = (A && A.adj && A.adj.params) || {}, LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), g = gridOf(S.w, S.h, 256), F = new Float32Array(g.gw * g.gh * 3); return { walls: wallsOf(P).length, lights: wgLights(P, LT, (P.opts || {}).wb).length, cells: washWalls(F, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh), masked: !!washMask(P, g.gw, g.gh), blockers: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh); return B ? B.n : 0; })(), shaded: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh), F2 = new Float32Array(g.gw * g.gh * 3).fill(1); return shadeFloor(F2, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh, B); })() }; }, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
   }
   const PCLights = Object.assign({ install }, pure);
   if (isNode) module.exports = PCLights;

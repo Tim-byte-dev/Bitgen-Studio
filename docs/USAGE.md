@@ -13189,6 +13189,11 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   The **Wall light** tool clicked on a wall grid puts the light **on that wall** - a small round glow flat on it (right-click ▸
   Draw the fixture = a ring on the wall), dragged it slides along the wall, and it washes the wall above and below it. A refit
   (a camera value typed) keeps it on its wall.
+- (3.277.0) **🛋 Furniture shadows**: the furniture (🧱 Surfaces ▸ Furniture - sofas, chairs, tables, cabinets; the **🧶 Rug** is a
+  surface of its own now, flat on the floor) stands where it meets the floor in the fitted room and **blocks the light**: each ceiling
+  or wall light throws the furniture's shadow on the floor away from it (its own outline, softer for a bigger light) and on the wall
+  behind it. **🛋 Shadow** on the top bar sets how dark (0 = off; off too with Shadows unticked); with the grids shown, faint pink
+  lines show what stands in the light's way.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

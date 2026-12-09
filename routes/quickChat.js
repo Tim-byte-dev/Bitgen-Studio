@@ -4,6 +4,7 @@
 //   POST /api/quick/chat            {ctx, text, llm_file} -> a STREAM of JSON lines (application/x-ndjson): {t: "tok", c} as the reply is
 //                                   written, then {t: "done", text, note} or {t: "error", error}
 //   POST /api/quick/clear           {ctx}
+//   POST /api/quick/note            {ctx, text, gen: {type, style}} - 3.277.0: a ✨ Generate instruction kept in the conversation
 "use strict";
 const express = require("express");
 const Q = require("../lib/quickChat");
@@ -12,6 +13,7 @@ function mount(app) {
   const json = express.json({ limit: "256kb" });
   app.get("/api/quick/contexts", (req, res) => res.json({ contexts: Object.fromEntries(Object.entries(Q.CONTEXTS).map(([k, v]) => [k, { name: v.name }])) }));
   app.get("/api/quick/history", (req, res) => { const ctx = String(req.query.ctx || "general"); res.json({ ctx, messages: Q.history(ctx) }); });
+  app.post("/api/quick/note", json, (req, res) => { const b = req.body || {}; try { res.json(Q.note(String(b.ctx || "general"), { text: b.text, gen: b.gen })); } catch (e) { res.status(e.status || 500).json({ error: e.message }); } });
   app.post("/api/quick/clear", json, (req, res) => res.json(Q.clear(String((req.body || {}).ctx || "general"))));
   app.post("/api/quick/chat", json, async (req, res) => {
     const b = req.body || {};

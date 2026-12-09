@@ -25,6 +25,9 @@
  *
  * 3.276.0: wallWash - a downlight's cone met by a wall (a scallop), a sconce's up / down cones on its own wall (Node:
  *   scripts/test-ie327600.js); onLevel / onWall / wallAt - picture <-> the floor, ceiling and walls in metres.
+ * 3.277.0 (S3): blockers (the furniture mask -> a top-down height map in metres, standing where it meets the floor), seen (how much of a
+ *   light gets past it), floorShade (the floor's light blocked - shadows with the furniture's outline); wallWash takes the blockers too
+ *   (Node: scripts/test-ie327700.js).
  * Pure (Node: scripts/test-ie327500.js): DEFAULTS, focalToFov, fovToFocal, camera, ray, project, toCam, toWorld, horizonOf,
  *   tiltAt, maskPts, fitLine, solve, wallsFrom, gridOf.
  */
@@ -293,11 +296,11 @@
    *  whose ray meets a wall inside its grid gets, from each light in front of that wall: cone (smooth between its full and outer
    *  angle) x Lambert on the wall (n . the light's direction) x 1 / (1 + (dist / R)^2) x I x k. mask(j) = how much of the cell IS
    *  wall (0..1; windows / furniture out) - none = all. -> how many cells were lit */
-  function wallWash(F, gw, gh, cf, W, H, walls, lights, k, mask) {
+  function wallWash(F, gw, gh, cf, W, H, walls, lights, k, mask, B) {
     if (!cf || !walls || !walls.length || !lights || !lights.length) return 0;
     const K = camOf(cf, W, H), hc = cf.hc, hceil = cf.hceil; let n = 0;
     for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-      const q = j * gw + i, m = mask ? mask[q] : 1; if (!(m > 0.02)) continue;
+      const q = j * gw + i, m = mask ? (mask[q] > 1.001 ? mask[q] / 255 : mask[q]) : 1; if (!(m > 0.02)) continue;
       let best = null;   // the nearest wall this cell's ray meets inside its grid
       for (const w of walls) { const o = onWall(K, hc, hceil, w, (i + 0.5) / gw, (j + 0.5) / gh); if (o && o.u >= -0.02 && o.u <= 1.02 && o.v >= -0.02 && o.v <= 1.02) { const dd = Math.hypot(o.P[0], o.P[1] - hc, o.P[2]); if (!best || dd < best.dd) best = { o, w, dd }; } }
       if (!best) continue;
@@ -307,10 +310,86 @@
         const ndl = (w.n[0] * vx + w.n[1] * vz) / dist; if (ndl <= 0) continue;   // the light is behind this wall
         const ca = (vx * L.dir[0] + vy * L.dir[1] + vz * L.dir[2]) / dist, cone = ca >= L.cosIn ? 1 : ca <= L.cosOut ? 0 : (ca - L.cosOut) / (L.cosIn - L.cosOut);
         if (!cone) continue;
-        const a = L.I * cone * cone * (3 - 2 * cone) * ndl / (1 + (dist / L.R) * (dist / L.R)) * k * m;
+        let a = L.I * cone * cone * (3 - 2 * cone) * ndl / (1 + (dist / L.R) * (dist / L.R)) * k * m;
+        if (B && a > 1e-4) a *= seen(B, L.P, Q, 0.08);   // 3.277.0: furniture in front of the wall shades it
         r += L.rgb[0] * a; g += L.rgb[1] * a; b += L.rgb[2] * a;
       }
       if (r || g || b) { F[q * 3] += r; F[q * 3 + 1] += g; F[q * 3 + 2] += b; n++; }
+    }
+    return n;
+  }
+  /* ---------------- 3.277.0 (S3): FURNITURE BLOCKS THE LIGHT ----------------
+   * Each column of the furniture mask stands on the floor where its lowest pixel is (laid on the exact floor plane - no depth needed)
+   * and rises to where its highest pixel's ray meets that spot's vertical (a card facing the camera; the top of a box seen from above
+   * reads a little high), `thick` m deep behind it along the line of sight. Together: a top-down height map (cell m) of what stands
+   * in the room. A floor / wall point is lit by a light only where the line to it passes over that map. */
+  function blockers(cf, W, H, M, gw, gh, o) {
+    if (!cf || !M) return null;
+    const opt = o || {}, K = camOf(cf, W, H), hc = cf.hc, cell = opt.cell || 0.05, thick = opt.thick == null ? 0.6 : +opt.thick, minH = opt.minH == null ? 0.12 : +opt.minH;
+    let top = 0; for (let j = 0; j < M.length; j++) if (M[j] > top) top = M[j];
+    const cut = top > 1.5 ? 128 : 0.5, on = (i, j) => M[j * gw + i] >= cut, slabs = [];
+    for (let i = 0; i < gw; i++) {
+      for (let j = gh - 1; j >= 0; j--) {
+        if (!on(i, j)) continue;
+        let j0 = j; while (j0 > 0 && on(i, j0 - 1)) j0--;   // one run of the column: j0 (top) .. j (bottom)
+        const x = (i + 0.5) / gw, C = onLevel(K, hc, x, Math.min(1, (j + 1) / gh), 0);
+        if (C) {
+          const R = ray(K, x, j0 / gh), D = [dot(R, K.rt), dot(R, K.up), dot(R, K.fw)], hd = Math.hypot(C[0], C[2]), dh = Math.hypot(D[0], D[2]);
+          const t = dh > 1e-9 ? hd / dh : 0, h = hc + D[1] * t;
+          if (t > 0 && h > minH) slabs.push({ x: C[0], z: C[2], h: Math.min(h, (cf.hceil || 3) - 0.05), w: Math.max(cell, hd * 2 * K.t / gw) });
+        }
+        j = j0;
+      }
+    }
+    if (!slabs.length) return null;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, maxH = 0;
+    for (const q of slabs) { x0 = Math.min(x0, q.x - thick - q.w); x1 = Math.max(x1, q.x + thick + q.w); z0 = Math.min(z0, q.z - q.w); z1 = Math.max(z1, q.z + thick + q.w); maxH = Math.max(maxH, q.h); }
+    const nx = Math.min(1200, Math.ceil((x1 - x0) / cell) + 1), nz = Math.min(1200, Math.ceil((z1 - z0) / cell) + 1), grid = new Float32Array(nx * nz);
+    const put = (x, z, h) => { const a = Math.floor((x - x0) / cell), b = Math.floor((z - z0) / cell); if (a >= 0 && b >= 0 && a < nx && b < nz && h > grid[b * nx + a]) grid[b * nx + a] = h; };
+    for (const q of slabs) {   // the card, `thick` deep away from the camera, its column's width across
+      const l = Math.hypot(q.x, q.z) || 1, ax = q.x / l, az = q.z / l, px = -az, pz = ax;
+      for (let d = 0; d <= thick; d += cell * 0.5) for (let s2 = -q.w / 2; s2 <= q.w / 2; s2 += cell * 0.5) put(q.x + ax * d + px * s2, q.z + az * d + pz * s2, q.h);
+    }
+    return { grid, x0, z0, nx, nz, cell, maxH, n: slabs.length, slabs };
+  }
+  /** how much of a light at P reaches Q past the blockers B: 1 = all, 0 = none (r = the light's size: 5 points across it) */
+  function seen(B, P, Q, r) {
+    if (!B) return 1;
+    const pts = r > 0 ? [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]] : [[0, 0]]; let v = 0;
+    for (const [ox, oz] of pts) {
+      const Px = P[0] + ox, Pz = P[2] + oz, dx = Px - Q[0], dy = P[1] - Q[1], dz = Pz - Q[2], len = Math.hypot(dx, dz), N = Math.max(4, Math.min(160, Math.ceil(len / (B.cell * 1.5))));
+      let hit = false;
+      for (let k = 1; k < N; k++) {
+        const t = k / N, h = Q[1] + dy * t; if (dy > 0 && h > B.maxH) break;   // above everything that stands (heading up to the light)
+        const a = Math.floor((Q[0] + dx * t - B.x0) / B.cell), b = Math.floor((Q[2] + dz * t - B.z0) / B.cell);
+        if (a < 0 || b < 0 || a >= B.nx || b >= B.nz) continue;
+        if (h < B.grid[b * B.nx + a] - 0.01) { hit = true; break; }
+      }
+      if (!hit) v++;
+    }
+    return v / pts.length;
+  }
+  /** the FLOOR's light blocked: for each floor cell (mask, else below the horizon) and each cone light, the part the blockers stop is
+   *  taken off F (its own estimate: cone x the floor's Lambert x 1 / (1 + (d / R)^2) x I x k x (1 - seen)) - a shadow with the
+   *  furniture's own outline, soft by the light's size. -> how many cells darkened */
+  function floorShade(F, gw, gh, cf, W, H, lights, B, k, mask, soft) {
+    if (!B || !cf || !lights || !lights.length || !k) return 0;
+    const K = camOf(cf, W, H), yh = horizonOf(K); let n = 0;
+    for (let j = 0; j < gh; j++) {
+      if ((j + 0.5) / gh <= yh + 0.005) continue;
+      for (let i = 0; i < gw; i++) {
+        const q = j * gw + i, m = mask ? (mask[q] > 1.001 ? mask[q] / 255 : mask[q]) : 1; if (!(m > 0.02)) continue;
+        const Q = onLevel(K, cf.hc, (i + 0.5) / gw, (j + 0.5) / gh, 0); if (!Q) continue;
+        let r = 0, g = 0, b = 0;
+        for (const L of lights) {
+          const vx = L.P[0] - Q[0], vy = L.P[1] - Q[1], vz = L.P[2] - Q[2], dist = Math.hypot(vx, vy, vz) || 1e-6; if (vy <= 0) continue;
+          const ca = -(vx * L.dir[0] + vy * L.dir[1] + vz * L.dir[2]) / dist, cone = ca >= L.cosIn ? 1 : ca <= L.cosOut ? 0 : (ca - L.cosOut) / (L.cosIn - L.cosOut); if (!cone) continue;
+          const a = L.I * cone * (vy / dist) / (1 + (dist / L.R) * (dist / L.R)) * k * m; if (a < 1e-4) continue;
+          const vis = seen(B, L.P, Q, soft == null ? 0.12 : soft); if (vis >= 1) continue;
+          const o = a * (1 - vis); r += L.rgb[0] * o; g += L.rgb[1] * o; b += L.rgb[2] * o;
+        }
+        if (r || g || b) { F[q * 3] = Math.max(0.03, F[q * 3] - r); F[q * 3 + 1] = Math.max(0.03, F[q * 3 + 1] - g); F[q * 3 + 2] = Math.max(0.03, F[q * 3 + 2] - b); n++; }
+      }
     }
     return n;
   }
@@ -322,7 +401,7 @@
     for (let i = 0; i <= N; i++) { out.push([m.applyH(Hm, i / N, 0), m.applyH(Hm, i / N, 1)]); out.push([m.applyH(Hm, 0, i / N), m.applyH(Hm, 1, i / N)]); }
     return out;
   }
-  const PCLightCam = { DEFAULTS, focalToFov, fovToFocal, camera, ray, project, toCam, toWorld, horizonOf, tiltAt, maskPts, fitLine, lowEdge, wallsFrom, wallsFromCeiling, fitWalls, solve, gridOf, camOf, onLevel, onWall, wallAt, coneLight, wallWash };
+  const PCLightCam = { DEFAULTS, focalToFov, fovToFocal, camera, ray, project, toCam, toWorld, horizonOf, tiltAt, maskPts, fitLine, lowEdge, wallsFrom, wallsFromCeiling, fitWalls, solve, gridOf, camOf, onLevel, onWall, wallAt, coneLight, wallWash, blockers, seen, floorShade };
   if (typeof module !== "undefined" && module.exports) module.exports = PCLightCam;
   else root.PCLightCam = PCLightCam;
 })(typeof window !== "undefined" ? window : globalThis);

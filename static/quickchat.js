@@ -24,7 +24,18 @@
  *                    image editor  a new layer (the editor's own H3OnGenerated)        timeline  a new layer at the playhead (H3Multi)
  *                    Sketcher      🖼 = a reference canvas (PPCanvas) · 🧊 = 🧱 Picture → 3D scene with it picked (H3PicScene)
  *                    audio         the Music docker / Gallery as always
- * Pure (Node: scripts/test-quickchat326500.js): promptOf, ctxFromIds, typesFor, gmOf, readLines. */
+ * 3.277.0 (Tim: "lock the quickprompt docker to the docker it is assigned to, like image-editor quickprompt will stay inside the
+ *   image-editor docker etc. add my chats/instructions after i press generate or enter to the chat in quick, show retry and copy under
+ *   like in prompt chat"):
+ *   LOCKED      floating, it stays INSIDE the docker it is for (HOST: the image editor, the timeline, the audio docker showing, the
+ *               Sketcher; 💬 General = anywhere) - put there when it opens, kept inside when dragged, follows the docker when that
+ *               moves / resizes (lockIn, every 300 ms while open). Its docker is set when it opens (Auto = the docker the pointer was
+ *               last in) or by its ▾ - clicks in other dockers no longer move it while it is open.
+ *   YOUR WORDS  a ✨ Generate is kept in the chat as your turn (tagged with what it made: 🖼 Image · its style - POST /api/quick/note)
+ *   ↻ ⧉         under each of your turns: ↻ Retry (a chat: asked again; a generate: made again, the same kind) and ⧉ Copy; ⧉ under
+ *               replies too.
+ * Pure (Node: scripts/test-quickchat326500.js, test-quickchat327700.js): promptOf, ctxFromIds, typesFor, gmOf, readLines, HOSTS,
+ *   clampIn. */
 (function (root) {
   "use strict";
   const CTX = { imageedit: "🖼 Image editor", timeline: "🎞 Timeline", audio: "🎶 Audio", sketcher: "📏 Sketcher", general: "💬 General" };
@@ -57,7 +68,15 @@
     for (const l of parts) { if (!l.trim()) continue; try { out.push(JSON.parse(l)); } catch (e) { /* half a line - never here */ } }
     return { items: out, rest: tail };
   }
-  const api = { CTX, TYPES, promptOf, ctxFromIds, typesFor, gmOf, readLines };
+  /** 3.277.0: the docker each context lives in (the first one showing) */
+  const HOSTS = { imageedit: ["imageeditdock"], timeline: ["timelinedock", "videodock"], audio: ["musicdock", "synthdock", "sfxdock", "audiodock"], sketcher: ["pushpulldock"], general: [] };
+  /** a window's rect {x, y, w, h} kept inside a host's {x, y, w, h} (m = margin): smaller when it must be, moved in (pure) */
+  function clampIn(r, H, m) {
+    const g = m == null ? 4 : m, w = Math.max(40, Math.min(r.w, H.w - 2 * g)), h = Math.max(40, Math.min(r.h, H.h - 2 * g));
+    const x = Math.min(Math.max(r.x, H.x + g), H.x + H.w - g - w), y = Math.min(Math.max(r.y, H.y + g), H.y + H.h - g - h);
+    return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+  }
+  const api = { CTX, TYPES, HOSTS, promptOf, ctxFromIds, typesFor, gmOf, readLines, clampIn };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = api; return; }
 
@@ -77,6 +96,7 @@
       + ".qppanel[hidden]{display:none}.qphead,.qpbar,.qpin{display:flex;gap:4px;align-items:center}.qphead select{flex:1}.qpbar select{flex:1;min-width:0}"
       + ".qplog{flex:1;min-height:60px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px}"
       + ".qpm{max-width:92%;border-radius:9px;padding:5px 8px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel-2,#26221b)}.qpm.user{align-self:flex-end;background:rgba(245,166,35,.16)}"
+      + ".qpm .qptag{display:block;font-size:10.5px;opacity:.75;margin-bottom:2px}.qpm .qpacts.mine{justify-content:flex-end}"
       + ".qpm .qpacts{display:flex;gap:4px;margin-top:4px}.qpm .qpacts button{padding:0 6px;font-size:11px}.qpm.thinking{opacity:.7;font-style:italic}"
       + ".qpin textarea{flex:1;min-height:38px;max-height:140px;resize:vertical;font:inherit}.qpin #qpGo{align-self:stretch;white-space:nowrap}"
       + ".qpmsg{font-size:11px;color:var(--dim,#9a917f);min-height:14px}.qpempty{color:var(--dim,#9a917f);font-size:12px;padding:6px}"
@@ -115,7 +135,13 @@
     $("qpStyle2").onchange = () => { const src = $(SRC[$("qpType").value]); if (src && src.value !== $("qpStyle2").value) { src.value = $("qpStyle2").value; src.dispatchEvent(new Event("change", { bubbles: true })); } };
     const ta = $("qpText");
     ta.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.isComposing) { e.preventDefault(); send(); } };
-    $("qpLog").onclick = (e) => { const b = e.target.closest && e.target.closest("[data-qp]"); if (!b) return; const m = S.msgs[+b.dataset.i]; if (!m) return; if (b.dataset.qp === "gen") generate(promptOf(m.text).text); else if (b.dataset.qp === "edit") { ta.value = promptOf(m.text).text; focusBox(); } };
+    $("qpLog").onclick = (e) => {
+      const b = e.target.closest && e.target.closest("[data-qp]"); if (!b) return; const m = S.msgs[+b.dataset.i]; if (!m) return;
+      if (b.dataset.qp === "gen") generate(promptOf(m.text).text);
+      else if (b.dataset.qp === "edit") { ta.value = promptOf(m.text).text; focusBox(); }
+      else if (b.dataset.qp === "retry") retry(m);
+      else if (b.dataset.qp === "copy") copy(m.text, b);
+    };
     setCtx(S.auto ? S.last : LS.get("ctx", "general"), true);
   }
   /** the right ▾ = a copy of the prompt docker's own list for the left ▾'s kind */
@@ -140,7 +166,29 @@
     $("qpType").innerHTML = ts.map((t) => `<option value="${t}">${esc(TYPES[t])}</option>`).join("");
     $("qpType").value = ts.includes(want) ? want : ts[0];
     const o = $("qpCtx").querySelector('option[value="auto"]'); if (o) o.textContent = "Auto - " + CTX[S.last];
-    styles(); load();
+    styles(); load(); lockIn(true);
+  }
+  /* 3.277.0: LOCKED inside its docker */
+  const winEl = () => (docked() ? $("sf-" + SFID) : $("qpPanel"));
+  function hostEl(ctx) {
+    for (const id of HOSTS[ctx] || []) { const h = $(id); if (!h) continue; const r = h.getBoundingClientRect(); if (r.width > 120 && r.height > 120 && !h.classList.contains("dockgone") && !h.classList.contains("collapsed")) return h; }
+    return null;
+  }
+  let dragging = false;
+  /** keep the floating window inside its docker; first = it was just opened / its docker changed (put it in the docker's lower right) */
+  function lockIn(first) {
+    const w = winEl(); if (!w || !isOpen() || dragging) return false;
+    if (docked() && !w.classList.contains("df-float")) return false;   // docked into a docker / tabbed: it is inside one already
+    const h = hostEl(S.ctx); if (!h) return false;
+    const R = h.getBoundingClientRect(), r = w.getBoundingClientRect(), H = { x: R.left, y: R.top, w: R.width, h: R.height };
+    const inside = r.left >= H.x && r.top >= H.y && r.right <= H.x + H.w && r.bottom <= H.y + H.h;
+    if (inside && !first) return false;
+    const c = clampIn(first && !inside ? { x: H.x + H.w - r.width - 14, y: H.y + H.h - r.height - 14, w: r.width, h: r.height } : { x: r.left, y: r.top, w: r.width, h: r.height }, H, 6);
+    if (c.x === Math.round(r.left) && c.y === Math.round(r.top) && c.w === Math.round(r.width) && c.h === Math.round(r.height)) return false;
+    w.style.left = c.x + "px"; w.style.top = c.y + "px"; w.style.right = "auto"; w.style.bottom = "auto";
+    if (c.w !== Math.round(r.width)) w.style.width = c.w + "px"; if (c.h !== Math.round(r.height)) w.style.height = c.h + "px";
+    if (docked()) { const f = root.SecFloat.state(SFID); if (f) { f.x = c.x; f.y = c.y; if (c.w !== Math.round(r.width)) f.w = c.w; if (c.h !== Math.round(r.height)) f.h = c.h; } }
+    S.lockedTo = h.id; return true;
   }
   async function load() {
     const ctx = S.ctx;
@@ -148,8 +196,26 @@
     catch (e) { S.msgs = []; paint(); }
   }
   function bubble(m, i) {
-    const acts = m.role === "assistant" && m.text && !m.thinking ? `<div class="qpacts"><button type="button" class="ghost" data-qp="gen" data-i="${i}" title="Generate from this reply (its prompt fence, else all of it) - the kind and style below">✨ Generate this</button><button type="button" class="ghost" data-qp="edit" data-i="${i}" title="Put its prompt in the box to change it first">✎</button></div>` : "";
-    return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.thinking ? " thinking" : ""}" data-i="${i}"><span class="qptx">${esc(m.text || (m.thinking ? "…thinking" : ""))}</span>${acts}</div>`;
+    const cp = `<button type="button" class="ghost" data-qp="copy" data-i="${i}" title="Copy this message">⧉ Copy</button>`;
+    const acts = m.role === "assistant" ? (m.text && !m.thinking ? `<div class="qpacts"><button type="button" class="ghost" data-qp="gen" data-i="${i}" title="Generate from this reply (its prompt fence, else all of it) - the kind and style below">✨ Generate this</button><button type="button" class="ghost" data-qp="edit" data-i="${i}" title="Put its prompt in the box to change it first">✎</button>${cp}</div>` : "")
+      : `<div class="qpacts mine"><button type="button" class="ghost" data-qp="retry" data-i="${i}" title="${m.gen ? "Make it again - the same kind (" + esc(TYPES[m.gen.type] || m.gen.type) + "), the style picked now" : "Ask this again"}">↻ Retry</button>${cp}</div>`;
+    const tag = m.gen ? `<span class="qptag">${esc(TYPES[m.gen.type] || m.gen.type)}${m.gen.style ? " · " + esc(m.gen.style) : ""}${m.gen.to ? " → " + esc(m.gen.to) : ""}</span>` : "";
+    return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.gen ? " gen" : ""}${m.thinking ? " thinking" : ""}" data-i="${i}">${tag}<span class="qptx">${esc(m.text || (m.thinking ? "…thinking" : ""))}</span>${acts}</div>`;
+  }
+  /** ↻ Retry: a chat turn asked again; a generate made again (its kind picked back if this docker has it) */
+  function retry(m) {
+    if (S.busy) { say("wait for the reply first", true); return null; }
+    if (!m.gen) return send(m.text);
+    const ty = $("qpType"); if (ty && [...ty.options].some((o) => o.value === m.gen.type) && ty.value !== m.gen.type) { ty.value = m.gen.type; LS.set("type." + S.ctx, ty.value); styles(); }
+    return generate(m.text);
+  }
+  /** ⧉ Copy (the clipboard, else a hidden box + copy) */
+  async function copy(text, btn) {
+    let ok = false;
+    try { if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) { await root.navigator.clipboard.writeText(String(text || "")); ok = true; } } catch (e) { /* the fallback */ }
+    if (!ok) { try { const t = el("textarea", { style: "position:fixed;left:-9999px;top:0" }); t.value = String(text || ""); doc.body.appendChild(t); t.select(); ok = doc.execCommand("copy"); t.remove(); } catch (e) { ok = false; } }
+    if (btn) { const was = btn.textContent; btn.textContent = ok ? "✓ Copied" : "✗"; setTimeout(() => { btn.textContent = was; }, 1200); }
+    S.copied = ok ? String(text || "") : null; return ok;
   }
   function paint() {
     const L = $("qpLog"); if (!L) return;
@@ -199,6 +265,9 @@
     if (typeof root.generateFrom !== "function") { say("the prompt docker is not here - its Generate does the work", true); return null; }
     $("qpStyle2").onchange();   // the style picked here is the prompt docker's pick
     const gm = gmOf(type), job = { ctx: S.ctx, type, gm, text: t, at: Date.now() };
+    const so = $("qpStyle2").selectedOptions && $("qpStyle2").selectedOptions[0], gen = { type, style: so ? so.textContent.trim().slice(0, 120) : "" };   // 3.277.0: your instruction in the chat
+    S.msgs.push({ role: "user", text: t, gen: Object.assign({ to: where(job) }, gen) }); paint();
+    try { root.fetch("/api/quick/note", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ctx: S.ctx, text: t, gen }) }).catch(() => {}); } catch (e) { /* kept in the window anyway */ }
     S.pending.push(job); if (S.pending.length > 20) S.pending.shift();
     if (textIn == null) ta.value = "";
     let added = [];
@@ -267,14 +336,14 @@
     const t = e.target; if (!t || !t.closest || t.closest("#qpPanel")) return;
     const ids = []; for (let n = t; n && n !== doc.body; n = n.parentElement) if (n.id) ids.push(n.id);
     const c = ctxFromIds(ids); if (!c) return;
-    S.last = c; if (S.auto && S.built) setCtx(c);
+    S.last = c; if (S.auto && S.built && !isOpen()) setCtx(c);   // 3.277.0: while open it stays with its docker (locked)
     const o = $("qpCtx") && $("qpCtx").querySelector('option[value="auto"]'); if (o) o.textContent = "Auto - " + CTX[c];
   }
   function toggle(on) {
     panel();
     if (docked()) root.SecFloat.show(SFID, on);
     else { const p = $("qpPanel"); p.hidden = on === undefined ? !p.hidden : !on; const b = $("tQp"); if (b) b.classList.toggle("on", !p.hidden); }
-    if (isOpen()) { if (S.auto) setCtx(S.last); focusBox(); }
+    if (isOpen()) { if (S.auto) setCtx(S.last); lockIn(true); focusBox(); }
     return isOpen();
   }
   function key(e) {   // Ctrl+Shift+Space anywhere (typing too - it types nothing); 3.265.1: was Ctrl+Space (Tim: "so we can call it in fullscreen mode")
@@ -284,6 +353,10 @@
     style();
     doc.addEventListener("keydown", key, true);
     doc.addEventListener("pointerdown", track, true);
+    doc.addEventListener("pointerdown", (e) => { const w = winEl(); if (w && e.target && w.contains(e.target) && e.target.closest && e.target.closest(".sfhead, .qphead, .dfg")) dragging = true; }, true);
+    doc.addEventListener("pointerup", () => { if (dragging) { dragging = false; setTimeout(() => lockIn(), 0); } }, true);
+    setInterval(() => { if (S.built && isOpen()) lockIn(); }, 300);
+    if (root.addEventListener) root.addEventListener("resize", () => lockIn());
     doc.addEventListener("h3:generated", (e) => { routed(e.detail).catch((x) => say("✗ " + (x.message || x), true)); });
     const sb = $("statusbar");
     if (sb && !$("tQp")) {
@@ -293,6 +366,6 @@
     const go = () => { panel(); if (!docked() && $("tQp")) $("tQp").onclick = () => toggle(); };
     if (root.SecFloat && root.DockFloat) go(); else { let n = 0; const wait = () => (root.SecFloat && root.DockFloat) || n++ > 60 ? go() : setTimeout(wait, 100); wait(); }
   }
-  root.H3QuickPrompt = Object.assign({ toggle, isOpen, send, generate, setCtx, routed, layerRefs, dropRefs, state: () => S }, api);
+  root.H3QuickPrompt = Object.assign({ toggle, isOpen, send, generate, setCtx, routed, layerRefs, dropRefs, retry, copy, lockIn, hostEl, state: () => S }, api);
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot); else boot();
 })(typeof window !== "undefined" ? window : globalThis);

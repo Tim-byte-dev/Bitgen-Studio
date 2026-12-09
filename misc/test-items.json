@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.277.0": [
+      {
+        "id": "qp-lock",
+        "text": "Open ✨ Quick (Ctrl+Shift+Space) from the image editor (not full screen): it opens INSIDE the image editor docker; drag it out - it goes back in; resize / move the docker - it stays inside; click another docker while it is open - it stays with the image editor. Close it, click the timeline, open it again: now it is inside the timeline",
+        "where": "✨ Quick prompt"
+      },
+      {
+        "id": "qp-words",
+        "text": "Type a prompt and ✨ Generate: your words appear in the chat as your turn, tagged with the kind / style / where it goes; under each of your turns ↻ Retry (makes it again / asks again) and ⧉ Copy; replies have ⧉ Copy too. Close and reopen - the generate turns are still there",
+        "where": "✨ Quick prompt"
+      },
+      {
+        "id": "s3-shadow",
+        "text": "On a room photo: 🧱 ✨ Find surfaces (sofas, chairs, tables, cabinets = Furniture; the rug is its own 🧶 Rug now) and 📷 ✨ Fit grids, downlights on the ceiling: the furniture casts shadows on the floor away from each light (soft, with its own outline); 🛋 Shadow on the top bar sets how dark (0 = off, also off with Shadows unticked); the faint pink lines with the grids show what blocks",
+        "where": "🖼 Image editor ▸ 💡 lights + 🛋 Shadow"
+      }
+    ],
     "3.276.0": [
       {
         "id": "wash-scallop",
