@@ -875,7 +875,7 @@
       return out;
     }
     const r1 = (v) => Math.round(+v * 10) / 10, r2 = (v) => Math.round(+v * 100) / 100;   // what is shown: 0.1°, cm
-    const camSay = (cf) => `📷 tilt ${r1(cf.tilt)}°${cf.est && cf.est.tilt ? " (≈ " + ((cf.from || {}).tilt || "estimated") + ")" : ""} · camera ${cf.est && cf.est.hc ? "≈ " : ""}${r2(cf.hc)} m · ceiling ${cf.est && cf.est.hceil ? "≈ " : ""}${r2(cf.hceil)} m · eye ${Math.round(cf.eye * 100)} % · ${cf.walls} wall${cf.walls === 1 ? "" : "s"}${cf.check != null ? " · 📏 " + r2(cf.check) + " m" : ""}${cf.notes && cf.notes.length ? " - " + cf.notes[0] : ""}`;
+    const camSay = (cf) => `📷 tilt ${r1(cf.tilt)}°${cf.est && cf.est.tilt ? " (≈ " + ((cf.from || {}).tilt || "estimated") + ")" : ""} · camera ${cf.est && cf.est.hc ? "≈ " : ""}${r2(cf.hc)} m · ceiling ${cf.est && cf.est.hceil ? "≈ " : ""}${r2(cf.hceil)} m · eye ${Math.round(cf.eye * 100)} %${cf.est && cf.est.fov && (cf.from || {}).fov ? " · lens ≈ " + Math.round(cf.fov) + "° (" + cf.from.fov + ")" : ""} · ${cf.walls} wall${cf.walls === 1 ? "" : "s"}${(cf.from || {}).walls ? " (from " + cf.from.walls + ")" : ""}${(cf.from || {}).turn != null ? " · the room turned " + Math.round(cf.from.turn) + "°" : ""}${cf.check != null ? " · 📏 " + r2(cf.check) + " m" : ""}${cf.notes && cf.notes.length ? " - " + cf.notes[0] : ""}`;
     /** ✨ Fit grids: SAM 3's surfaces (asked for when there are none) + the ✨ AI depth (asked for once, kept on the layer) -> the grids */
     async function fitGrids(A) {
       if (!CAM() || !isLL(A)) return false;

@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.275.1": [
+      {
+        "id": "cam-walls",
+        "text": "On a room photo with the ceiling found (✨ Find surfaces or ＋ selection as ▸ Ceiling), leave Lens empty and ✨ Fit grids: the walls get grids from the ceiling's edge even without the depth model, the lens is estimated (≈, 'the walls square'), and the floor / ceiling grids run along the room (with the floorboards), not straight out from the camera",
+        "where": "🖼 Image editor ▸ ⚙ Properties (light layer) ▸ 📷 Camera"
+      }
+    ],
     "3.275.0": [
       {
         "id": "cam-fit",

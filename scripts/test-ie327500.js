@@ -18,7 +18,8 @@ function room(o) {
   const inv = new Float32Array(n), kind = new Uint8Array(n);   // 1 floor 2 ceiling 3 wall
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
     const R = C.ray(K, (i + 0.5) / gw, (j + 0.5) / gh); let best = Infinity, k = 0;
-    const u = R[0] * K.up[0] + R[1] * K.up[1] + R[2] * K.up[2], f = R[0] * K.fw[0] + R[1] * K.fw[1] + R[2] * K.fw[2], x = R[0];
+    const u = R[0] * K.up[0] + R[1] * K.up[1] + R[2] * K.up[2], f0 = R[0] * K.fw[0] + R[1] * K.fw[1] + R[2] * K.fw[2], ya = (o.yaw || 0) * Math.PI / 180;
+    const x = Math.cos(ya) * R[0] - Math.sin(ya) * f0, f = Math.sin(ya) * R[0] + Math.cos(ya) * f0;   // the room turned by yaw: its own across / away
     const hit = (t, kk) => { if (t > 1e-6 && t < best) { best = t; k = kk; } };
     if (u < 0) hit(-o.hc / u, 1);
     if (o.ceil && u > 0) hit((o.ceil - o.hc) / u, 2);
@@ -89,6 +90,20 @@ check("outdoors (no ceiling, no depth): camera height + tilt alone put the groun
 check("…a ground farther away is nearer the horizon on the picture", gr.pts[3][1] < gr.pts[0][1] && gr.pts[3][1] > C.horizonOf(R3.K));
 const s8 = C.solve({ W: 320, H: 240, gw: 320, gh: 240, D: R1.D, masks: { wall: R1.masks.wall }, set: {} });
 check("no floor / ceiling / distance: said (the walls need metres), the tilt a guess", s8.walls.length === 0 && s8.notes.some((t) => /not in metres/.test(t)) && s8.notes.some((t) => /tilt is a guess/.test(t)), s8.notes);
+// --- 3.275.1 (Tim's room is seen at an angle): a room turned 25° to the camera, NO depth - the walls from the ceiling's outline
+const R4 = room({ fov: 80, tilt: -3, hc: 1.0, ceil: 2.7, xl: -2.5, xr: 1.2, zb: 5.5, yaw: 25 });
+const s9 = C.solve({ W: R4.W, H: R4.H, gw: R4.gw, gh: R4.gh, D: null, masks: { floor: R4.masks.floor, ceiling: R4.masks.ceiling }, set: { fov: 80, tilt: -3, hc: 1.0, hceil: 2.7 } });
+const ya = 25 * Math.PI / 180, rw = (xr, h, zr) => [Math.cos(ya) * xr + Math.sin(ya) * zr, h, -Math.sin(ya) * xr + Math.cos(ya) * zr];   // the room's point -> world
+const nF = [Math.sin(ya), Math.cos(ya)], fw4 = s9.walls.find((w) => Math.abs(w.n[0] - nF[0]) < 0.05 && Math.abs(w.n[1] - nF[1]) < 0.05);
+check("no depth: the walls from the ceiling's outline - the far wall turned 25° (its normal), 5.5 m away; the side walls at 2.5 / 1.2 m", !!fw4 && Math.abs(fw4.d - 5.5) < 0.12 && s9.walls.some((w) => Math.abs(w.d - 2.5) < 0.12) && s9.walls.some((w) => Math.abs(w.d - 1.2) < 0.1) && s9.from.walls === "the ceiling's outline", s9.walls.map((w) => [w.n, w.d, w.px]));
+check("…the room's turn said (25°)", Math.abs(Math.abs(s9.from.turn) - 25) < 1.5, s9.from);
+const f4 = g(s9, "floor")[0], c4 = g(s9, "ceiling")[0], P4 = (w) => C.project(R4.K, C.toCam(R4.K, w, 1.0));
+const fl4 = P4(rw(-2.5, 0, 5.5)), fr4 = P4(rw(1.2, 0, 5.5)), cl4 = P4(rw(-2.5, 2.7, 5.5)), cr4 = P4(rw(1.2, 2.7, 5.5));
+check("…the floor and ceiling grids turned with the room: their far corners on the room's far corners", d2(f4.pts[3], fl4) < 0.03 && d2(f4.pts[2], fr4) < 0.03 && d2(c4.pts[3], cl4) < 0.03 && d2(c4.pts[2], cr4) < 0.03, { floor: [f4.pts[3], f4.pts[2]], room: [fl4, fr4], ceil: [c4.pts[3], c4.pts[2]], croom: [cl4, cr4] });
+check("…every grid corner in front of the lens (the near edge pulled in where a turned box would reach behind it)", s9.grids.every((q) => q.pts.every((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]))));
+const s10 = C.solve({ W: R4.W, H: R4.H, gw: R4.gw, gh: R4.gh, D: null, masks: { floor: R4.masks.floor, ceiling: R4.masks.ceiling }, set: { tilt: -3, hc: 1.0, hceil: 2.7 } });
+check("the lens NOT typed: found as the one that makes the walls square (80° ± 2), said as estimated", Math.abs(s10.fov - 80) < 2 && s10.est.fov && s10.from.fov === "the walls square", { fov: s10.fov, from: s10.from });
+check("…each wall once (a step in the ceiling's edge does not make a second one)", s10.walls.every((w, i) => !s10.walls.slice(0, i).some((v) => v.n[0] * w.n[0] + v.n[1] * w.n[1] > 0.98)), s10.walls.map((w) => [w.n, w.d]));
 check("gridOf: a quad's grid lines (n + 1 each way, x 2)", C.gridOf(fG.pts, 4).length === 10);
 // wiring
 const L = read("ext", "imageeditdock", "pclights.js"), EX = JSON.parse(read("ext", "imageeditdock", "ext.json")).scripts;

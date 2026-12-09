@@ -13180,6 +13180,9 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   (or the 📏 distance), and the ceiling's grid becomes the **📐 light plane**. On the picture (with a light tool) the grids show
   (👁 grids), their corners can be dragged, and the dashed **horizon** line can be dragged to set the tilt. Outdoors, type the
   camera height and tilt: the ground below the horizon gets its grid from them alone.
+  (3.275.1) With the ceiling found, the **walls** come from its edge (no depth model needed), an empty **Lens** is estimated as
+  the one that makes the walls square, and the floor / ceiling grids run **along the room** (a room photographed at an angle: the
+  grid follows the walls and floorboards); the grids stop at the walls.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

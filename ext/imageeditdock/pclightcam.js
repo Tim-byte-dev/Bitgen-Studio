@@ -19,6 +19,9 @@
  *       and every surface gets a GRID: a rectangle on its plane round what is seen of it, projected back onto the picture -
  *       pts = [near-left, near-right, far-right, far-left] as 3.271's light plane (a wall: bottom-left, bottom-right, top-right,
  *       top-left).
+ *     - 3.275.1 (Tim's own room): the walls come first from the CEILING's lower edge laid on the ceiling plane (the room's outline
+ *       seen from above - no depth needed), and the floor / ceiling grids are turned to run along the far wall (a room seen at an
+ *       angle: its grid follows the floorboards, not the lens).
  *
  * Pure (Node: scripts/test-ie327500.js): DEFAULTS, focalToFov, fovToFocal, camera, ray, project, toCam, toWorld, horizonOf,
  *   tiltAt, maskPts, fitLine, solve, wallsFrom, gridOf.
@@ -84,24 +87,63 @@
     }
     return { q, r, n: m, of: n };
   }
-  /** a grid on a plane: world points of what is seen of it -> the rectangle round them (1 - 99 %), as picture corners */
-  function rectPts(K, hc, xs, zs, h) {
-    const x0 = pct(xs, 0.01), x1 = pct(xs, 0.99), z0 = Math.max(0.3, pct(zs, 0.01)), z1 = Math.max(z0 + 0.3, pct(zs, 0.99));
-    const P = [[x0, h, z0], [x1, h, z0], [x1, h, z1], [x0, h, z1]].map((w) => project(K, toCam(K, w, hc)));
-    return P.some((p) => !p) ? null : { pts: P.map((p) => [Math.round(p[0] * 1e4) / 1e4, Math.round(p[1] * 1e4) / 1e4]), box: [x0, z0, x1, z1] };
+  /** a grid on a plane: world points of what is seen of it -> the rectangle round them (1 - 99 %), as picture corners. axis = the
+   *  room's "across" direction [ux, uz] on the ground (from its far wall - the grid's lines then run along the room, not along the
+   *  lens); none = across the picture. The near edge moves away until every corner is in front of the lens. */
+  function rectPts(K, hc, xs, zs, h, axis, walls) {
+    const u = axis || [1, 0], n = [-u[1], u[0]], A = xs.map((x, i) => x * u[0] + zs[i] * u[1]), B = xs.map((x, i) => x * n[0] + zs[i] * n[1]);
+    let a0 = pct(A, 0.01), a1 = pct(A, 0.99), b0 = pct(B, 0.01), b1 = Math.max(b0 + 0.3, pct(B, 0.99));
+    for (const w of walls || []) {   // the walls found bound the room: the far edge ON the far wall, the sides on the side walls
+      const cu = w.n[0] * u[0] + w.n[1] * u[1], cn = w.n[0] * n[0] + w.n[1] * n[1];
+      if (cn > 0.9 && w.d / cn > b0 + 0.3) b1 = w.d / cn;
+      else if (cu < -0.9 && -w.d / -cu < a1 - 0.3) a0 = w.d / cu;
+      else if (cu > 0.9 && w.d / cu > a0 + 0.3) a1 = w.d / cu;
+    }
+    const corner = (a, b) => [a * u[0] + b * n[0], h, a * u[1] + b * n[1]];
+    let C = null;
+    for (let k = 0; k < 60; k++) {
+      C = [[a0, b0], [a1, b0], [a1, b1], [a0, b1]].map(([a, b]) => toCam(K, corner(a, b), hc));
+      if (C.every((P) => P[2] > 0.25)) break; b0 += (b1 - b0) / 60; C = null;
+    }
+    if (!C) return null;
+    const P = C.map((q) => project(K, q));
+    return { pts: P.map((p) => [Math.round(p[0] * 1e4) / 1e4, Math.round(p[1] * 1e4) / 1e4]), box: [a0, b0, a1, b1], axis: u, corner };
+  }
+  /** the lowest pixel of a mask in each column (with no mask under it, not at the picture's bottom) -> {x, y} (0..1): a ceiling's
+   *  lower edge = where it meets the walls (holes in it - a ceiling fan - do not count) */
+  function lowEdge(M, gw, gh) {
+    const out = { x: [], y: [] }; if (!M) return out;
+    let top = 0; for (let j = 0; j < M.length; j++) if (M[j] > top) top = M[j];
+    const cut = top > 1.5 ? 128 : 0.5;
+    for (let i = 2; i < gw - 2; i++) for (let j = gh - 1; j >= 0; j--) if (M[j * gw + i] >= cut) { if (j < gh - 3 && j > 1) { out.x.push((i + 0.5) / gw); out.y.push((j + 1) / gh); } break; }
+    return out;
   }
   /** the walls: their pixels in 3D (the calibrated depth) -> up to `max` vertical planes, each n.x + n.z = d in the world's ground
    *  plane, its extent along it and its grid (bottom on the floor, top at the ceiling) */
   function wallsFrom(K, wp, hc, hceil, alpha, beta, max) {
-    const X = [], Z = [], px = [];
+    const X = [], Z = [];
     for (let k = 0; k < wp.x.length; k++) {
       const inv = alpha * wp.D[k] + beta; if (!(inv > 1e-4)) continue;
       const R = ray(K, wp.x[k], wp.y[k]), z = 1 / inv, W = toWorld(K, [R[0] * z, R[1] * z, z], hc); if (W[2] < 0.2) continue;
-      X.push(W[0]); Z.push(W[2]); px.push(wp.x[k]);
+      X.push(W[0]); Z.push(W[2]);
     }
-    const out = [], left = X.map((v, i) => i), rnd = rng(X.length * 31 + 5); let pool = left;
-    const spread = Math.max(0.05, 0.035 * pct(Z, 0.5));
-    for (let w = 0; w < (max || 3) && pool.length >= 30; w++) {
+    return fitWalls(K, X, Z, hc, hceil, Math.max(0.05, 0.035 * pct(Z, 0.5)), max || 3, 30, 0.1);
+  }
+  /** 3.275.1: the walls WITHOUT a depth: the ceiling's lower edge laid on the ceiling plane = the room's outline seen from above -
+   *  each straight run of it is a wall's top (exact, given the camera) */
+  function wallsFromCeiling(K, M, gw, gh, hc, hceil, max) {
+    const e = lowEdge(M, gw, gh), X = [], Z = [];
+    for (let k = 0; k < e.x.length; k++) {
+      const R = ray(K, e.x[k], e.y[k]), u = dot(R, K.up); if (u <= 1e-4) continue;
+      const t = (hceil - hc) / u, W = toWorld(K, [R[0] * t, R[1] * t, t], hc); if (W[2] > 0.2 && W[2] < 100) { X.push(W[0]); Z.push(W[2]); }
+    }
+    return fitWalls(K, X, Z, hc, hceil, Math.max(0.04, 0.025 * pct(Z, 0.5)), max || 4, 6, 0.03);
+  }
+  /** vertical planes through world ground points (x, z): sequential RANSAC lines (spread = how far off a line a point may be), each
+   *  refitted on its main axis -> [{n, d, s, px, pts}] (the grid from the floor up to the ceiling) */
+  function fitWalls(K, X, Z, hc, hceil, spread, max, minN, minFrac) {
+    const out = [], rnd = rng(X.length * 31 + 5); let pool = X.map((v, i) => i);
+    for (let w = 0; w < max && pool.length >= minN; w++) {
       let best = null, bc = 0;
       for (let it = 0; it < 200; it++) {
         const a = pool[Math.floor(rnd() * pool.length)], b = pool[Math.floor(rnd() * pool.length)], dx = X[b] - X[a], dz = Z[b] - Z[a], l = Math.hypot(dx, dz); if (l < 0.2) continue;
@@ -109,7 +151,7 @@
         for (const i of pool) if (Math.abs(nx * X[i] + nz * Z[i] - d) < spread) c++;
         if (c > bc) { bc = c; best = [nx, nz, d]; }
       }
-      if (!best || bc < Math.max(30, X.length * 0.1)) break;
+      if (!best || bc < Math.max(minN, X.length * minFrac)) break;
       let [nx, nz, d] = best, ins = pool.filter((i) => Math.abs(nx * X[i] + nz * Z[i] - d) < spread);
       for (let pass = 0; pass < 2; pass++) {   // the line through them (the main axis of the inliers)
         let mx = 0, mz = 0; for (const i of ins) { mx += X[i]; mz += Z[i]; } mx /= ins.length; mz /= ins.length;
@@ -126,7 +168,8 @@
       if (!P.some((p) => !p) && Math.abs(s1 - s0) > 0.2) out.push({ n: [nx, nz], d, s: [s0, s1], px: ins.length, pts: P.map((p) => [Math.round(p[0] * 1e4) / 1e4, Math.round(p[1] * 1e4) / 1e4]) });
       const used = new Set(ins); pool = pool.filter((i) => !used.has(i));
     }
-    return out.sort((a, b) => b.px - a.px);
+    out.sort((a, b) => b.px - a.px);
+    return out.filter((w, i) => !out.slice(0, i).some((v) => v.n[0] * w.n[0] + v.n[1] * w.n[1] > 0.98 && Math.abs(v.d - w.d) < 0.12 * v.d));   // the same wall twice (a step in its edge): the stronger kept
   }
   /** everything at once. inp = {W, H, D (0..1, nearer bigger, gw x gh) | null, gw, gh, masks: {floor, ceiling, wall} (gw x gh, 0..1 or
    *  0..255) | {}, set: {fov, tilt, hc, hceil, dist: {x, y, m}} (what was typed; null / missing = estimate it), ground (no floor mask = the picture
@@ -138,16 +181,29 @@
     const has = (k) => set[k] != null && set[k] !== "" && Number.isFinite(+set[k]);
     const est = { fov: !has("fov"), tilt: !has("tilt"), hc: !has("hc"), hceil: !has("hceil") }, from = {};
     const K0 = camera({ fov: has("fov") ? +set.fov : DEFAULTS.fov, tilt: 0, W, H });
-    const lineOf = (mask) => { if (!D || !mask) return null; const p = maskPts(mask, D, gw, gh); return fitLine(p.y.map((y) => (2 * y - 1) * K0.t * K0.A), p.D); };
-    const fl = lineOf(M.floor), ce = lineOf(M.ceiling), both = !!(fl && ce && fl.q > 1e-4 && ce.q < -1e-4);
+    const lineOf = (Kl, mask) => { if (!D || !mask) return null; const p = maskPts(mask, D, gw, gh); return fitLine(p.y.map((y) => (2 * y - 1) * Kl.t * Kl.A), p.D); };
+    let fl = lineOf(K0, M.floor), ce = lineOf(K0, M.ceiling); const both = !!(fl && ce && fl.q > 1e-4 && ce.q < -1e-4);
     if (fl && !(fl.q > 1e-4)) notes.push("the floor's depth does not come nearer toward the bottom - its grid is from the camera alone");
     if (ce && !(ce.q < -1e-4)) notes.push("the ceiling's depth does not come nearer toward the top - its grid is from the camera alone");
-    let tilt = has("tilt") ? +set.tilt : 0;
+    let yh = null;   // where the horizon is on the picture (0..1) - the lens does not move it; the tilt follows from it and the lens
     if (!has("tilt")) {
-      if (both) { const Yh = (ce.r - fl.r) / (fl.q - ce.q), t = Math.atan(Yh) / DEG; if (Math.abs(t) <= 40) { tilt = t; from.tilt = "floor + ceiling"; } else notes.push("floor and ceiling put the horizon too far off - level assumed: type the tilt or drag the horizon"); }
+      if (both) { const Yh = (ce.r - fl.r) / (fl.q - ce.q), t = Math.atan(Yh) / DEG; if (Math.abs(t) <= 40) { yh = 0.5 + Yh / (2 * K0.t * K0.A); from.tilt = "floor + ceiling"; } else notes.push("floor and ceiling put the horizon too far off - level assumed: type the tilt or drag the horizon"); }
       else { from.tilt = "level"; notes.push("the tilt is a guess (level) - type it or drag the horizon line" + (D ? "; with the floor AND the ceiling found it comes from the depth" : "")); }
     }
-    const K = camera({ fov: K0.fov, tilt, W, H }), c = Math.cos(K.th), s = Math.sin(K.th);
+    const tiltFor = (fov) => (has("tilt") ? +set.tilt : yh != null ? tiltAt(camera({ fov, W, H }), yh) : 0);
+    // 3.275.1: the lens, when not typed - the one that makes the walls found from the ceiling's outline SQUARE (rooms are)
+    let fov = K0.fov;
+    if (!has("fov") && M.ceiling) {
+      const score = (f) => { const Kf = camera({ fov: f, tilt: tiltFor(f), W, H }), ws = wallsFromCeiling(Kf, M.ceiling, gw, gh, 1, 2, 4); let best = null; for (let i = 0; i < ws.length; i++) for (let j = i + 1; j < ws.length; j++) { const c0 = Math.abs(ws[i].n[0] * ws[j].n[0] + ws[i].n[1] * ws[j].n[1]); if (c0 < 0.6) { const sc = c0 / Math.min(1, Math.min(ws[i].px, ws[j].px) / 20); if (best == null || sc < best) best = sc; } } return best; };
+      let bf = null, bs = Infinity;
+      for (let f = 40; f <= 110; f += 2) { const sc = score(f); if (sc != null && sc < bs) { bs = sc; bf = f; } }
+      if (bf != null) for (let f = bf - 1.5; f <= bf + 1.5; f += 0.25) { const sc = score(f); if (sc != null && sc < bs) { bs = sc; bf = f; } }
+      if (bf != null && bs < 0.1) { fov = Math.round(bf * 10) / 10; from.fov = "the walls square"; }
+      else notes.push("the lens is a guess (60°) - type it (° or mm)");
+    }
+    const tilt = tiltFor(fov);
+    const K = camera({ fov, tilt, W, H }), c = Math.cos(K.th), s = Math.sin(K.th);
+    if (fov !== K0.fov) { fl = lineOf(K, M.floor); ce = lineOf(K, M.ceiling); }   // the depth lines in this lens' units
     const e = both ? clamp(-ce.q / (fl.q - ce.q), 0.05, 0.95) : null;
     let hc = has("hc") ? +set.hc : null, hceil = has("hceil") ? +set.hceil : null;
     if (hc == null && hceil == null) { if (e) { hceil = DEFAULTS.hceil; hc = e * hceil; from.hc = "eye / room from the depth, the room 2.7 m"; } else { hc = DEFAULTS.hc; hceil = DEFAULTS.hceil; } }
@@ -173,7 +229,7 @@
       } else if (alpha == null && Dp > 1e-4) { beta = 0; alpha = Rl / (+dist.m * Dp); from.depth = "📏 the distance (no floor / ceiling: the offset taken as 0)"; check = +dist.m; }
     }
     if (alpha == null && D) notes.push("the depth is not in metres (no floor, ceiling or 📏 distance) - the walls cannot be placed");
-    const grids = [];
+    const grids = []; let planeGridAxis = null, planeGridWalls = null;
     const planeGrid = (kind, mask, h, sideUp) => {   // the floor (h 0) / ceiling (h hceil): exact planes - the mask's pixels laid on it
       const xs = [], zs = [];
       if (mask) {
@@ -185,7 +241,7 @@
           const t = (h - hc) / u, P = [R[0] * t, R[1] * t, t], w = toWorld(K, P, hc); if (w[2] > 0.1 && w[2] < 200) { xs.push(w[0]); zs.push(w[2]); }
         }
       }
-      if (xs.length < 8) return null; const r = rectPts(K, hc, xs, zs, h); if (r) grids.push({ kind, pts: r.pts, box: r.box }); return r;
+      if (xs.length < 8) return null; const r = rectPts(K, hc, xs, zs, h, planeGridAxis, planeGridWalls); if (r) grids.push({ kind, pts: r.pts, box: r.box }); return r;
     };
     let floorM = M.floor;
     if (!floorM && inp.ground) {   // no floor found (outdoors: SAM's "floor" misses a road or a lawn): the picture below the horizon
@@ -193,12 +249,18 @@
       for (let j = 0; j < gh; j++) if ((j + 0.5) / gh > yh) floorM.fill(255, j * gw, (j + 1) * gw);
       from.floor = "below the horizon";
     }
+    // the walls: from the ceiling's outline (exact, no depth needed), else from the depth
+    let walls = M.ceiling ? wallsFromCeiling(K, M.ceiling, gw, gh, hc, hceil, 4) : [];
+    if (walls.length) from.walls = "the ceiling's outline";
+    else if (alpha != null && D && M.wall) { walls = wallsFrom(K, maskPts(M.wall, D, gw, gh, 6000), hc, hceil, alpha, beta, 3); if (walls.length) from.walls = "the depth"; }
+    const far = walls.slice().sort((a, b) => b.n[1] - a.n[1])[0], axis = far ? [far.n[1], -far.n[0]] : null;   // the room's turn: along its far wall
+    if (axis) from.turn = Math.round(Math.atan2(-axis[1], axis[0]) / DEG * 10) / 10;
+    planeGridAxis = axis; planeGridWalls = walls;
     const fg = planeGrid("floor", floorM, 0, false), cg = planeGrid("ceiling", M.ceiling, hceil, true);
-    if (!cg && fg && M.ceiling == null) {   // no ceiling seen: the floor's area at the ceiling's height (the 📐 light plane needs one indoors)
-      const b = fg.box, P = [[b[0], hceil, b[1]], [b[2], hceil, b[1]], [b[2], hceil, b[3]], [b[0], hceil, b[3]]].map((w) => project(K, toCam(K, w, hc)));
+    if (!cg && fg && M.ceiling == null) {   // no ceiling seen: the floor's area at the ceiling height (the 📐 light plane needs one indoors)
+      const b = fg.box, P = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(([a, c]) => { const w = fg.corner(a, c); w[1] = hceil; return project(K, toCam(K, w, hc)); });
       if (!P.some((p) => !p)) grids.push({ kind: "ceiling", from: "floor", pts: P.map((p) => [Math.round(p[0] * 1e4) / 1e4, Math.round(p[1] * 1e4) / 1e4]), box: b });
     }
-    const walls = alpha != null && D && M.wall ? wallsFrom(K, maskPts(M.wall, D, gw, gh, 6000), hc, hceil, alpha, beta, 3) : [];
     walls.forEach((w) => grids.push({ kind: "wall", pts: w.pts, n: w.n, d: Math.round(w.d * 1000) / 1000, s: w.s.map((v) => Math.round(v * 1000) / 1000) }));
     const r3 = (v) => (v == null ? null : Math.round(v * 1000) / 1000);
     return { fov: r3(K.fov), focal: r3(fovToFocal(K.fov)), tilt: r3(tilt), hc: r3(hc), hceil: r3(hceil), eye: r3(hc / hceil), alpha, beta, horizon: r3(horizonOf(K)), est, from, check: r3(check), fits: { floor: fl, ceiling: ce }, grids, walls, notes };
@@ -211,7 +273,7 @@
     for (let i = 0; i <= N; i++) { out.push([m.applyH(Hm, i / N, 0), m.applyH(Hm, i / N, 1)]); out.push([m.applyH(Hm, 0, i / N), m.applyH(Hm, 1, i / N)]); }
     return out;
   }
-  const PCLightCam = { DEFAULTS, focalToFov, fovToFocal, camera, ray, project, toCam, toWorld, horizonOf, tiltAt, maskPts, fitLine, wallsFrom, solve, gridOf };
+  const PCLightCam = { DEFAULTS, focalToFov, fovToFocal, camera, ray, project, toCam, toWorld, horizonOf, tiltAt, maskPts, fitLine, lowEdge, wallsFrom, wallsFromCeiling, fitWalls, solve, gridOf };
   if (typeof module !== "undefined" && module.exports) module.exports = PCLightCam;
   else root.PCLightCam = PCLightCam;
 })(typeof window !== "undefined" ? window : globalThis);
