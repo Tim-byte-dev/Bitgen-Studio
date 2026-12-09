@@ -11055,6 +11055,11 @@ each other properly where they overlap. Its background is see-through, so the la
 - (3.246.0) **🖐 Orbit by double-click**: with the Move tool, **double-click empty space** of a 3D layer (inside its box, off the
   bodies) - now a drag turns the 3D layer's view (Shift = roll), each drag one undo step. **Esc** or a **click** ends it and the
   gizmo comes back. A **double-click on a body** picks that whole body (its gizmo then moves / turns / scales it).
+- (3.287.0) **⇧ Push / pull a face**: with the Move tool, **press on a face** of a 3D layer's body (anywhere but the gizmo) and
+  **drag** - outward pulls the face out (a boss, the body thicker there), inward pushes it in (a pocket). While you drag the face's
+  outline and where it is going show in orange with the distance ("⇧ +12.5"); **Shift** = whole units, **Esc** cancels. Letting go
+  adds one **Push/Pull** step to the body's features (🧊 Properties - edit its distance there later), one undo step. A **click**
+  without a drag still just picks the body; **Alt-drag** moves the layer as before.
 
 - **Make one**: 🧊 Extrude Shape… / 🧊 Revolve Shape… with **Into: A new body - in a new 3D layer**. The next shape you
   extrude goes **into that 3D layer** by itself (pick another 3D layer, or a new one, in the same list). The new body lands

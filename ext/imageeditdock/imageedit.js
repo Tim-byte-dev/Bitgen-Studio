@@ -3227,6 +3227,7 @@
     if (win.PCBodyShape && win.PCBodyShape.install) win.PCBodyShape.install(E);   // 3.129.0: 🧊 Extrude / Revolve a vector shape (after PCBody - it uses E.body)
     if (win.PCShapeCons && win.PCShapeCons.install) win.PCShapeCons.install(E);
     if (win.PCXf3D && win.PCXf3D.install) win.PCXf3D.install(E);       // 3.245.0: 🧊 the 3D layer's gizmo + top-bar fields (after PCBodyShape - it joins E.bar3d.wants)   // 3.155.0: 📐 2D constraints on a vector shape (after PCBodyShape - its bar)
+    if (win.PCFacePush && win.PCFacePush.install) win.PCFacePush.install(E);   // 3.287.0: ⇧ a drag on a 3D layer's face = push / pull it (part 4a of PROPOSAL-IE-3D-TRIM)
     if (win.PCUnreal && win.PCUnreal.install) win.PCUnreal.install(E);     // 2.472.0: Unreal Engine 5.8 + MetaHuman layers (static/unreal.js) - the UNREAL tab
     if (win.PCUECam && win.PCUECam.install) win.PCUECam.install(E);       // 2.475.0: the Unreal camera tool + the 🎥 Camera tab (lens, f-stop, exposure, presets)
     if (win.PCUELights && win.PCUELights.install) win.PCUELights.install(E); // 2.476.0: Unreal lights, volumetric lights + fog (static/uerig.js) - the 💡 Lights tab + the light tool
