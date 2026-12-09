@@ -14083,6 +14083,14 @@ on top of the dialog (closing the dialog closes it). The timeline plays on its o
 shows the prompt (no preview). **"Show the preview"** (the voice assistant, 3.193.0) opens the preview dialog on the
 newest picture or video of the Gallery (with nothing made yet it says so).
 
+(3.288.0) **📘 Facebook MP4** is one of those video tools: it converts the video for Facebook - an **.mp4** with **H.264** video
+(High profile, the colour format every phone and browser plays, an even size) and **AAC** stereo audio, its index at the front so it
+starts playing while it uploads. Pick the **Frame rate** (30 fps - Facebook's, 60 fps - the most it takes, or the video's own rate,
+never above 60), the **Audio** (128 / 160 / 192 kbps) and the **Quality** (High = a bigger file, Standard, Smaller file), then
+**⇩ Convert**: the busy pill shows how far it is and the new file is saved next to the video as *name*_facebook.mp4 (renders: in the
+Gallery; project videos: in Assets) - **▶ show** plays it. It runs bitGen's own ffmpeg (the same x264 / AAC encoders HandBrake uses),
+so there is nothing to download.
+
 ## ◧ WYSIWYG blocks, 📱 phone + tablet layout, ⇡ auto-hide (2.866.0)
 
 - The **✎ WYSIWYG** tab has an icon toolbar on the left: **🖼 Gallery** ▸ picture / video / audio / 3D, **📅 Calendar** (visitors book a free time), **📋 Booking sheet** (a request form - day, time, how many people - that lands in ✉ Messages), **🛍 Product pictures**, **🗂 Category** ▸ your shop's categories, **🦸 Hero banner**, **⎺ Header** (always at the top) and **⎽ Footer** (always at the end). Each goes in at the cursor, copies its files into www and adds its style sheet and script once. Blocks the site fills itself show as dashed boxes with their name while you edit.

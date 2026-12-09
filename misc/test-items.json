@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.288.0": [
+      {
+        "id": "fb-convert",
+        "text": "Open a video in the preview dialog: 📘 Facebook MP4 on its bar - pick Frame rate (30 / 60 / its own), Audio (128 / 160 / 192 kbps), Quality, then ⇩ Convert; the busy pill shows how far it is; <name>_facebook.mp4 appears next to the video (Gallery)",
+        "where": "the preview dialog, a video"
+      },
+      {
+        "id": "fb-upload",
+        "text": "▶ show plays the converted file; upload it to Facebook - it should take it without re-encoding complaints (H.264 + AAC .mp4)",
+        "where": "the preview dialog"
+      }
+    ],
     "3.287.0": [
       {
         "id": "pp-pull",
