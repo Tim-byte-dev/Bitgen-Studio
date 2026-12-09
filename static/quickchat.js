@@ -201,9 +201,36 @@
     const gm = gmOf(type), job = { ctx: S.ctx, type, gm, text: t, at: Date.now() };
     S.pending.push(job); if (S.pending.length > 20) S.pending.shift();
     if (textIn == null) ta.value = "";
-    say(`${TYPES[type]} queued - it goes to ${where(job)} when it is done`);
-    try { await root.generateFrom(gm, t); } catch (e) { say("✗ " + (e.message || e), true); }
+    let added = [];
+    if (S.ctx === "imageedit" && (type === "image" || type === "video")) { try { added = await layerRefs(); } catch (e) { added = []; } }   // 3.274.0
+    say(`${TYPES[type]} queued${added.length ? ` with ${added.length} layer${added.length === 1 ? "" : "s"} as the first reference${added.length === 1 ? "" : "s"}` : ""} - it goes to ${where(job)} when it is done`);
+    try { await root.generateFrom(gm, t); } catch (e) { say("✗ " + (e.message || e), true); } finally { dropRefs(added); }
     return job;
+  }
+  /* 3.274.0 (Tim: "when using quickprompt in image-editor use the selected layers as reference images as well as images in the
+     reference image docker. layers take preference"): the picked layers (Ctrl-click in Layers; none = the active layer if it is a
+     picture / text / shape) go FIRST in the reference dock's list (<Picture 1>, 2 …) for this one generation - the dock's own
+     pictures follow - and are taken out again after it is queued: the dock is left as it was */
+  const refList = () => { try { return typeof refs !== "undefined" && Array.isArray(refs) ? refs : null; } catch (e) { return null; } };   // index.html's reference dock list
+  function retray() { try { if (typeof normalizeSubjects === "function") normalizeSubjects(); if (typeof renderTray === "function") renderTray(); } catch (e) { /* fine */ } }
+  async function layerRefs() {
+    const IE = root.imageEditorInstance && root.imageEditorInstance.E, R = refList();
+    if (!IE || !IE.S || !IE.S.w || !R || !IE.layerPicture || !IE.blobOf) return [];
+    let ls = (IE.picked ? IE.picked() : []).filter(Boolean);
+    if (!ls.length) { const A = IE.layer(); if (A && !["adjust", "group", "fill"].includes(A.type)) ls = [A]; }
+    const out = [];
+    for (const L of ls) {
+      const c = IE.onWhite ? IE.onWhite(IE.layerPicture(L), 2, L !== ls[0] || ls.length > 1) : IE.layerPicture(L), blob = await IE.blobOf(c);
+      const file = new File([blob], `${String(L.name).replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 40) || "layer"}.png`, { type: "image/png" });
+      out.push({ file, url: URL.createObjectURL(file), subject: out.length + 1, role: "person", roleOther: "", fromLayer: true });
+    }
+    if (out.length) { R.unshift(...out); retray(); }
+    return out;
+  }
+  function dropRefs(added) {
+    const R = refList(); if (!R || !added || !added.length) return;
+    for (const r of added) { const i = R.indexOf(r); if (i >= 0) R.splice(i, 1); try { URL.revokeObjectURL(r.url); } catch (e) { /* fine */ } }
+    retray();
   }
   function where(j) {
     if (j.ctx === "imageedit") return "the image editor as a new layer";
@@ -266,6 +293,6 @@
     const go = () => { panel(); if (!docked() && $("tQp")) $("tQp").onclick = () => toggle(); };
     if (root.SecFloat && root.DockFloat) go(); else { let n = 0; const wait = () => (root.SecFloat && root.DockFloat) || n++ > 60 ? go() : setTimeout(wait, 100); wait(); }
   }
-  root.H3QuickPrompt = Object.assign({ toggle, isOpen, send, generate, setCtx, routed, state: () => S }, api);
+  root.H3QuickPrompt = Object.assign({ toggle, isOpen, send, generate, setCtx, routed, layerRefs, dropRefs, state: () => S }, api);
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot); else boot();
 })(typeof window !== "undefined" ? window : globalThis);

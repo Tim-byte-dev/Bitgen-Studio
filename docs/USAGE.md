@@ -74,6 +74,9 @@ Community it floats, docks beside / inside a docker and comes back where you lef
   result goes where the docker wants it: the **image editor** - a new layer; the **timeline** - a new layer at the playhead; the
   **Sketcher** - 🧊 3D = the picture picked in 🧱 Picture → 3D scene (press 🧱 Make the scene), 🖼 Image = a reference canvas; audio - the
   Music docker / Gallery.
+- (3.274.0) **In the image editor, the picked layers are the first reference pictures**: ✨ Generate (Image or Video) uses
+  the layers you picked (Ctrl-click in Layers; nothing picked = the active layer) as <Picture 1>, 2 …, then the pictures in
+  the reference dock - layers take preference. They are used for that generation only; the reference dock stays as it was.
 - It works in the image editor's full screen and 🎨 focus (Artist) mode too - it opens on top of the editor (3.265.1: the shortcut was
   Ctrl+Space, which the full-screen editor and some input methods use themselves).
 
