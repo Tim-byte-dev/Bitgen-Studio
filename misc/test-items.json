@@ -1,6 +1,33 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.284.0": [
+      {
+        "id": "b4-draw",
+        "text": "With a 📦 box, pick the 📦 Room box tool: 🚪 Door / 🪟 Window on its bar - press on a wall and drag a rectangle (a click = a standard door on the floor / a 1.2 m window); it shows on the wall in perspective with its size",
+        "where": "🖼 Image editor ▸ a 💡 Lighting layer ▸ the 📦 tool"
+      },
+      {
+        "id": "b4-edit",
+        "text": "Click an opening: drag it along its wall, drag its corners to size it, W / H / Sill m on the bar, door ↔ window, glass on / off, Del or 🗑 removes it",
+        "where": "the 📦 tool's bar"
+      },
+      {
+        "id": "b4-off",
+        "text": "A wall light clicked onto a window lands just beside it; a text laid on the wall (📦 On the room box) over a door / window is pushed off it",
+        "where": "a light tool / a text layer's ⚙ Properties"
+      },
+      {
+        "id": "b4-daylight",
+        "text": "With a glass window: 🪟 Daylight on a light tool's bar lights the floor near the window (0 = night); with the ☀ sun on and behind the window its patch lands on the floor; Reflect shows the room's lights in the glass",
+        "where": "a light tool's bar"
+      },
+      {
+        "id": "b4-sam",
+        "text": "On a photo with windows: 🧱 ✨ Surfaces then ✨ Fit grids - the windows become openings on the box's walls (or 🪟 ✨ from windows on the 📦 tool's bar)",
+        "where": "⚙ Properties of the 💡 Lighting layer"
+      }
+    ],
     "3.283.0": [
       {
         "id": "te-list",

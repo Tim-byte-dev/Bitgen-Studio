@@ -13233,6 +13233,16 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   same width on the wall) or a shape you can restyle. **Across % / Up %** (Away % on the floor / ceiling) move it on the face,
   **Width m** sizes it (its height follows its proportions), **Off m** lifts it off the face. On the floor its top is away from you,
   on the ceiling it reads from below. When the box changes it moves with its face. **On ▾ —** puts it back flat.
+- (3.284.0) **🚪 Doors and 🪟 windows in the box**: with the **📦 Room box** tool, **🚪 Door** or **🪟 Window** on its bar, then
+  press on a wall of the box (the back or a side wall) and drag a rectangle - a click puts a standard one there (a 0.9 × 2.05 m door
+  standing on the floor, a 1.2 × 1.2 m window). Click one to pick it: drag it along its wall, drag its corners to size it, or type
+  **W / H / Sill m** on the bar; switch door ↔ window, **glass** on / off, **Del** (🗑) removes it. They belong to the box: they keep
+  their place on the wall when the box changes. **Nothing goes on them** - a wall light put on a window lands just beside it, a text
+  or shape laid on the wall (📦 On the room box) is pushed off it. **Daylight comes in through the glass**: the sky's soft light near
+  each window on the floor, walls and ceiling, and with the ☀ sun on (behind the window) the window's bright patch on the floor -
+  **🪟 Daylight** on a light tool's bar sets how much (0 = night). With **Reflect** the room's lights show in the glass where a
+  mirror puts them. **✨ Fit grids** turns the 🪟 window surfaces (🧱 ✨ Surfaces) into openings by itself (a tall one from the
+  floor = a glass door); **🪟 ✨ from windows** on the 📦 tool's bar does it again. ⚙ Properties ▸ 📦 Room box says how many there are.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

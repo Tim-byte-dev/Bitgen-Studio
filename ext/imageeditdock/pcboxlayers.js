@@ -40,9 +40,13 @@
     const roomOf = (id) => { const ok = (x) => x && x.type === "adjust" && x.adj && x.adj.kind === "lights" && x.adj.params && x.adj.params.box && x.adj.params.camfit; return S.layers.find((x) => ok(x) && (id == null || String(x.id) === String(id))) || S.layers.find(ok) || null; };
     const camOf = (P) => ({ fov: +P.camfit.fov, tilt: +P.camfit.tilt, hc: +P.camfit.hc });
     /** pclivewarp's draw: the lattice from the box, for the layer's picture box as it is now */
+    const AR = new WeakMap();   // 3.284.0: each holder's picture proportions (h / w) as last drawn - place() keeps it off the openings with them
+    /** 3.284.0 (B4): pushed off the 🚪 / 🪟 openings on its wall (pcopenings snapBox: its own size + 5 cm round them) */
+    const offOpenings = (P, on, ar) => { const O = root.PCOpenings, ops = O ? O.list(P) : []; if (!ops.length) return on; const wm = Math.max(0.01, +on.w || 1); return O.snapBox(P.box, ops, on, wm / 2, wm * ar / 2); };
     LW.fit = (L, h, box) => {
-      const on = h && h.boxOn, R = on && roomOf(on.src); if (!R || !box) return;
-      const P = R.adj.params, pts = lattice(P.box, camOf(P), S.w, S.h, on, box); if (!pts) return;
+      const on0 = h && h.boxOn, R = on0 && roomOf(on0.src); if (!R || !box) return;
+      const P = R.adj.params, ar = box.h / Math.max(1, box.w), on = offOpenings(P, on0, ar); AR.set(h, ar);
+      const pts = lattice(P.box, camOf(P), S.w, S.h, on, box); if (!pts) return;
       h.mesh = { P: LW.toRel(pts, box), G: JSON.parse(JSON.stringify(G4)) };
     };
     /** the box changed: every layer on it drawn again */
@@ -56,6 +60,7 @@
         const h = holder(x); if (!h) return;
         if (!on) { delete h.boxOn; delete h.mesh; return; }
         h.boxOn = Object.assign({ u: 0.5, v: 0.5, off: 0.01, w: 1 }, h.boxOn, on);
+        const R = roomOf(h.boxOn.src); if (R) { const s2 = offOpenings(R.adj.params, h.boxOn, AR.get(h) || 0.3); if (s2 !== h.boxOn) h.boxOn = Object.assign({}, h.boxOn, { u: s2.u, v: s2.v }); }   // 3.284.0 (B4): not on a door / window
         if (!h.mesh) h.mesh = { P: LW.rest(G4), G: JSON.parse(JSON.stringify(G4)) };   // a lattice now (pclivewarp draws it) - fitted to the box at the redraw
       });
       if (LW.dirty) LW.dirty(A); D.rasterize(A); if (E.renderSoon) E.renderSoon(); if (E.refresh) E.refresh();

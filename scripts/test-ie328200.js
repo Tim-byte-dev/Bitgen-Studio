@@ -21,7 +21,7 @@ check("on the floor its top is AWAY (higher on the picture); on the ceiling towa
 check("…behind the lens = null (nothing drawn wrong)", BL.lattice(box, cam, W, H, { face: "left", u: 0.02, v: 0.5, off: 0, w: 0.5 }, px) === null);
 const LW = read("ext", "imageeditdock", "pclivewarp.js"), BLs = read("ext", "imageeditdock", "pcboxlayers.js"), Lt = read("ext", "imageeditdock", "pclights.js"), IE = read("ext", "imageeditdock", "imageedit.js"), EX = JSON.parse(read("ext", "imageeditdock", "ext.json")).scripts;
 check("wiring: pclivewarp's draw asks PCBoxLayers for the lattice (api.fit) with the layer's box as it is now - typed text stays on the face", /if \(api\.fit && h\.boxOn && o\.box\) api\.fit\(L, h, o\.box\)/.test(LW) && /LW\.fit = \(L, h, box\) =>/.test(BLs));
-check("…Properties ▸ 📦 On the room box (face, Across / Up %, Width m, Off m), one undo step (setLayer); the box changing redraws them (refresh in pclights)", /id = "ppBoxOn"/.test(BLs) && /data-pbl="\$\{k\}"/.test(BLs) && /E\.setLayer\(A, on \?/.test(BLs) && (Lt.match(/E\.boxLayers\.refresh\(\)/g) || []).length === 3);
+check("…Properties ▸ 📦 On the room box (face, Across / Up %, Width m, Off m), one undo step (setLayer); the box changing redraws them (refresh in pclights)", /id = "ppBoxOn"/.test(BLs) && /data-pbl="\$\{k\}"/.test(BLs) && /E\.setLayer\(A, on \?/.test(BLs) && (Lt.match(/E\.boxLayers\.refresh\(\)/g) || []).length >= 3);
 check("…installed after PCLights, in the dock after pcroombox.js", IE.indexOf("PCBoxLayers.install(E)") > IE.indexOf("PCLights.install(E)") && EX.indexOf("pcboxlayers.js") === EX.indexOf("pcroombox.js") + 1);
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

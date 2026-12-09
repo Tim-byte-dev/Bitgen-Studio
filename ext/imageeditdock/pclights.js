@@ -28,6 +28,7 @@
   const MS = () => root.PCMesh || (isNode ? require("./pcmesh.js") : null);   // 3.271.0: the light plane's homography
   const CAM = () => root.PCLightCam || (isNode ? require("./pclightcam.js") : null);   // 3.275.0: 📷 the camera + ✨ fit grids (S2)
   const RB = () => root.PCRoomBox || (isNode ? require("./pcroombox.js") : null);   // 3.279.0: 📦 the room box (B1 of claude/PROPOSAL-ROOM-BOX.md)
+  const OP = () => root.PCOpenings || (isNode ? require("./pcopenings.js") : null);   // 3.284.0: 🚪 doors / windows in the box (B4)
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
   /** a colour temperature (K, 1000-40000) -> [r, g, b] 0..255 (Tanner Helland's fit) */
@@ -592,10 +593,34 @@
       for (let j = 0; j < G.length; j++) { id.data[j * 4 + 3] = Math.round(clamp(G[j], 0, 1) * 255); }
       tg.putImageData(id, 0, 0); const c = doc.createElement("canvas"); c.width = W; c.height = H; const cg = c.getContext("2d"); cg.imageSmoothingQuality = "high"; cg.drawImage(t, 0, 0, W, H); return c;
     }
-    function drawReflect(g, W, H, lights, o, pl, surfaces) {
+    /** 3.284.0 (B4): the box, its camera and its glass openings (null without) */
+    function roomOf(P) { const O = OP(), bx = boxOf(P); if (!O || !bx || !P.camfit) return null; const ops = O.list(P).filter((q) => q.glass); return ops.length ? { box: bx, cam: camNow(P), ops } : null; }
+    /** 3.284.0 (B4): each light mirrored in each glass opening's wall (where a mirror puts it), seen only through the opening */
+    function drawGlassGhosts(g, W, H, lights, o, room) {
+      const k = clamp(+o.reflect || 0, 0, 100) / 100, C3 = CAM(), K = C3.camera({ fov: room.cam.fov, tilt: room.cam.tilt, W, H }), hc = room.cam.hc;
+      const Wc = doc.createElement("canvas"); Wc.width = W; Wc.height = H; const wg = Wc.getContext("2d"); let any = false;
+      for (const op of room.ops) {
+        const Cp = OP().cornersPx(room.box, room.cam, W, H, op); if (!Cp) continue;
+        wg.save(); wg.beginPath(); Cp.forEach((q, i) => (i ? wg.lineTo(q[0] * W, q[1] * H) : wg.moveTo(q[0] * W, q[1] * H))); wg.closePath(); wg.clip(); wg.globalCompositeOperation = "lighter";
+        for (const L of lights) {
+          const q = glow([L], o.wb)[0]; if (!q || q.x2 != null) continue;
+          let Pw = L.on ? RB().onPoint(room.box, L.on) : null;
+          if (!Pw) { const h = RB().faceAt(room.box, room.cam, W, H, L.x, L.y); if (!h) continue; const v = [h.P[0], h.P[1] - hc, h.P[2]], l = Math.hypot(...v) || 1, back = Math.min(0.3, l * 0.5); Pw = [h.P[0] - v[0] / l * back, h.P[1] - v[1] / l * back, h.P[2] - v[2] / l * back]; }   // a free light: just in front of what it is on
+          const M = OP().mirror(room.box, op, Pw), a = C3.toCam(K, Pw, hc), b = C3.toCam(K, M, hc); if (!(a[2] > 0.05) || !(b[2] > 0.05)) continue;
+          const p = C3.project(K, b), s = clamp(a[2] / b[2], 0.05, 1), rr = q.r * Math.max(W, H) * 1.2 * s, X = p[0] * W, Y = p[1] * H;
+          const gr = wg.createRadialGradient(X, Y, 0, X, Y, rr); gr.addColorStop(0, `rgba(255,255,250,${Math.min(1, q.a * k * 1.6)})`); gr.addColorStop(0.35, `rgba(${q.rgb.join(",")},${Math.min(1, q.a * k * 0.8)})`); gr.addColorStop(1, `rgba(${q.rgb.join(",")},0)`);
+          wg.fillStyle = gr; wg.fillRect(X - rr, Y - rr, 2 * rr, 2 * rr); any = true;
+        }
+        wg.restore();
+      }
+      if (any) { g.save(); g.globalCompositeOperation = "lighter"; g.drawImage(Wc, 0, 0); g.restore(); }
+      return any;
+    }
+    function drawReflect(g, W, H, lights, o, pl, surfaces, room) {
       const k = clamp(+o.reflect || 0, 0, 100) / 100, eye = (o.eye == null ? 55 : +o.eye) / 100, R = doc.createElement("canvas"); R.width = W; R.height = H; const rg = R.getContext("2d"); rg.globalCompositeOperation = "lighter";
       const gw = Math.min(W, 384), gh = Math.max(2, Math.round(H * gw / W));
-      const GF = surfaces && surfaces.length ? glossMap(surfaces, gw, gh, ["floor", "furniture", "wall", "ceiling"]) : null, GW = surfaces && surfaces.length ? glossMap(surfaces, gw, gh, ["window"]) : null;
+      if (room) drawGlassGhosts(g, W, H, lights, o, room);   // 3.284.0 (B4): the openings' glass mirrors the room exactly - SAM's window mask's guess not needed
+      const GF = surfaces && surfaces.length ? glossMap(surfaces, gw, gh, ["floor", "furniture", "wall", "ceiling"]) : null, GW = !room && surfaces && surfaces.length ? glossMap(surfaces, gw, gh, ["window"]) : null;
       if (GW) {   // 3.273.0: dark windows mirror the room - each light faintly in the glass, further away (windowGhost)
         const Wc = doc.createElement("canvas"); Wc.width = W; Wc.height = H; const wg = Wc.getContext("2d"); wg.globalCompositeOperation = "lighter";
         for (const q of glow(lights, o.wb)) {
@@ -703,7 +728,7 @@
       const sSrc = below ? small(below, gw, gh) : shrink(rgba, W, H, gw, gh), sFr = (fronts || []).map((f) => ({ id: f.id, px: small(f.canvas, gw, gh), canvas: f.canvas })), V = envOf(P);
       const fz = P.front || {}, fai = P.frontAi || {};
       const LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), PL = planeOf(P.plane);   // 3.271.0: lights on the 📐 plane placed + sized by it
-      const pkey = JSON.stringify([LT, P.sun, opts, V ? [V.id, V.rot, V.exposure, V.strength, V.gloss, V.from] : 0, P.ai ? P.ai.b64.length + ":" + P.ai.w : 0, sFr.map((f) => [f.id, fz[f.id], fai[f.id] ? fai[f.id].b64.length : 0]), gw, gh, P.camfit ? [P.camfit.fov, P.camfit.tilt, P.camfit.hc, P.camfit.hceil] : 0, (P.grids || []).filter((g) => g.kind === "wall").map((g) => [g.n, g.d, g.s]), (P.surfaces || []).map((q) => [q.kind, q.mask && q.mask.b64.length])]);
+      const pkey = JSON.stringify([LT, P.sun, opts, V ? [V.id, V.rot, V.exposure, V.strength, V.gloss, V.from] : 0, P.ai ? P.ai.b64.length + ":" + P.ai.w : 0, sFr.map((f) => [f.id, fz[f.id], fai[f.id] ? fai[f.id].b64.length : 0]), gw, gh, P.camfit ? [P.camfit.fov, P.camfit.tilt, P.camfit.hc, P.camfit.hceil] : 0, (P.grids || []).filter((g) => g.kind === "wall").map((g) => [g.n, g.d, g.s]), (P.surfaces || []).map((q) => [q.kind, q.mask && q.mask.b64.length]), P.box ? [P.box.turn, P.box.x0, P.box.z0, P.box.L, P.box.W, P.box.H] : 0, P.openings || 0]);
       const dkey = hash(sSrc) + ":" + sFr.map((f) => hash(f.px)).join(",");
       if (C.pkey !== pkey || C.dkey !== dkey) {
         const Dbg = (opts.depth === "ai" && aiOf(P, gw, gh)) || RL.quickDepth(sSrc, gw, gh);
@@ -723,6 +748,7 @@
         washWalls(C.map.f, P, LT, opts, W, H, gw, gh, blk);   // 3.276.0: downlights' scallops + sconces on the wall grids, in metres
         shadeFloor(C.map.f, P, LT, opts, W, H, gw, gh, blk);
         sun3d(C.map.f, P, opts, W, H, gw, gh, blk);   // 3.278.0 (L6): the sun's shadows on the ground + on the walls facing it
+        daylightIn(C.map.f, P, opts, W, H, gw, gh, blk);   // 3.284.0 (B4 / L7): daylight in through the 🪟 windows - the sky's + the sun's patch
         C.Dg = Dg; C.N = N; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
       }
       const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + SG.key + JSON.stringify((P.surfaces || []).map((q) => [q.kind, q.gloss, q.mask && q.mask.b64.length]));   // 3.273.0: + the surfaces
@@ -745,7 +771,7 @@
           if (C.alpha && C.Dbase) { const e = emitters(q, gw, gh, C.Dbase, zs, M, opts.wb)[0], j = Math.round(clamp(e.y, 0, gh - 1)) * gw + Math.round(clamp(e.x, 0, gw - 1)); back = C.alpha[j] > 0.5 && e.z < C.Dg[j] * zs; }
           (back ? behind : inFront).push(q);
         }
-        if (opts.reflect > 0) drawReflect(g, W, H, inFront, opts, PL, P.surfaces);   // 3.272.0: the lights mirrored in a glossy floor
+        if (opts.reflect > 0) drawReflect(g, W, H, inFront, opts, PL, P.surfaces, roomOf(P));   // 3.272.0: the lights mirrored in a glossy floor
         const WP = (wg) => { const gr = (P.grids || [])[wg.i], pl = wallPl(gr); return pl ? { pl, mu: Math.abs(gr.s[1] - gr.s[0]) || 1, mv: (P.camfit && P.camfit.hceil) || 2.7 } : null; };   // 3.276.0: wall lights on a wall grid (its size in metres)
         drawGlow(g, W, H, inFront, opts.wb, PL, WP); drawFixtures(g, W, H, inFront, opts.wb, PL, WP);
         if (behind.length) { const t = doc.createElement("canvas"); t.width = W; t.height = H; const tg = t.getContext("2d"); drawGlow(tg, W, H, behind, opts.wb, PL, WP); drawFixtures(tg, W, H, behind, opts.wb, PL, WP); tg.globalCompositeOperation = "destination-out"; for (const f of sFr) tg.drawImage(f.canvas, 0, 0); g.drawImage(t, 0, 0); }
@@ -902,7 +928,11 @@
         const pl = w ? planeOf({ pts: w.pts }) : null, uv = pl ? toPlane(pl, L.x, L.y) : null;
         if (uv) { q.wg = { i: w.i, u: uv[0], v: uv[1] }; if (w.face) q.wg.face = w.face; } else delete q.wg; return q;
       });
-      if (box) { const Pn = { box, camfit: out.camfit, grids, plane: out.plane || (ce ? { pts: ce.pts } : null) }, LS = clone(out.lights || Q.lights || []); LS.forEach((L) => toOn(L, Pn)); placeOn(LS, Pn); out.lights = LS; }   // 3.280.0 (B2): lights on the box, by their place in the room
+      if (box && OP()) {   // 3.284.0 (B4): SAM 3's 🪟 windows -> openings on the box's walls (the drawn ones kept)
+        const wm = mk("window"), got = wm ? OP().fromMask(box, { fov: r.fov, tilt: r.tilt, hc: r.hc }, S.w, S.h, wm, gw, gh) : [];
+        if (got.length || (Q.openings || []).length) out.openings = OP().list({ box, openings: Q.openings || [] }).filter((o) => o.src !== "sam").concat(got);
+      }
+      if (box) { const Pn = { box, camfit: out.camfit, grids, plane: out.plane || (ce ? { pts: ce.pts } : null), openings: out.openings || Q.openings }, LS = clone(out.lights || Q.lights || []); LS.forEach((L) => toOn(L, Pn)); placeOn(LS, Pn); out.lights = LS; }   // 3.280.0 (B2): lights on the box, by their place in the room
       if (r.from.hc || !r.est.hc || !r.est.hceil) out.opts = Object.assign({}, Q.opts, { eye: Math.round(clamp(r.eye * 100, 5, 95)) });   // the reflections' Eye = camera / ceiling (not from the two defaults alone)
       return out;
     }
@@ -965,9 +995,10 @@
     const ON_DEF = { down: ["ceiling", 0], hanging: ["ceiling", 0.6], bulb: ["ceiling", 0.4], wall: ["wall", 0.08] };
     function placeOn(LS, P) {
       const B = RB(), bx = boxOf(P); if (!bx || !P.camfit) return;
-      const cam = camNow(P), pl = P.plane ? planeOf(P.plane) : null, R4 = (v) => Math.round(v * 1e4) / 1e4;
+      const cam = camNow(P), pl = P.plane ? planeOf(P.plane) : null, R4 = (v) => Math.round(v * 1e4) / 1e4, OPS = OP() ? OP().list(P) : [];
       for (const L of LS) {
         if (!L.on) continue;
+        if (OPS.length) { const s2 = OP().snapPoint(bx, OPS, L.on); if (s2 !== L.on) L.on = s2; }   // 3.284.0 (B4): nothing goes on a door / window - pushed just off it
         const q = B.onPx(bx, cam, S.w, S.h, L.on); if (!q) continue;
         const dx = q.x - L.x, dy = q.y - L.y; if (L.tx != null) { L.tx = R4(L.tx + dx); L.ty = R4(L.ty + dy); } if (L.x2 != null) { L.x2 += dx; L.y2 += dy; }
         L.x = R4(q.x); L.y = R4(q.y); L.ax = R4(q.ax); L.ay = R4(q.ay); L.zk = Math.round(q.az / q.z * 1000) / 1000;
@@ -1192,8 +1223,18 @@
       const k = clamp(opts.fshadow == null ? 85 : +opts.fshadow, 0, 150) / 100;
       let n = 0;
       if (blk && opts.shadows !== false) n += C.sunShade(F, gw, gh, P.camfit, W, H, S, S0.I * 1.25, rgb, blk, k, surfMask(P, ["floor", "rug"], gw, gh));
-      const walls = wallsOf(P); if (walls.length) n += C.sunWalls(F, gw, gh, P.camfit, W, H, walls, S, S0.I * 0.6, rgb, clamp(opts.wash == null ? 70 : +opts.wash, 0, 200) / 100, washMask(P, gw, gh), opts.shadows !== false ? blk : null);
+      const walls = wallsOf(P); if (walls.length && !roomOf(P)) n += C.sunWalls(F, gw, gh, P.camfit, W, H, walls, S, S0.I * 0.6, rgb, clamp(opts.wash == null ? 70 : +opts.wash, 0, 200) / 100, washMask(P, gw, gh), opts.shadows !== false ? blk : null);
       return n;
+    }
+    /** 3.284.0 (B4 / L7 of claude/PROPOSAL-LIGHTS-TOOL.md): DAYLIGHT IN THROUGH THE WINDOWS of the 📦 box - each glass opening a soft
+     *  area light from the sky (all day), and with the ☀ sun on its patch thrown into the room along the sun's direction (pcopenings
+     *  daylight). 🪟 Daylight (opts.daylight, 100) sets how much; the sun's walls then come only through the windows (sun3d) */
+    function daylightIn(F, P, opts, W, H, gw, gh, blk) {
+      const room = roomOf(P); if (!room) return 0;
+      const k = clamp(opts.daylight == null ? 100 : +opts.daylight, 0, 300) / 100; if (!k) return 0;
+      const s0 = P.sun && P.sun.on !== false ? sunState(P.sun) : null, C3 = CAM(), rgbOf = (K) => (opts.wb ? wbRGB(K, opts.wb) : kelvinRGB(K)).map((v) => v / 255);
+      const sky = { I: 6 * (s0 ? 0.6 + clamp(+P.sun.sky || 0, 0, 100) / 100 : 1), rgb: rgbOf(7500) }, sun = s0 && s0.I > 0 ? { S: C3.sunDir(s0.el, s0.az), I: s0.I * 1.2, rgb: rgbOf(s0.kelvin) } : null;
+      return OP().daylight(F, gw, gh, room.cam, W, H, room.box, room.ops, { sky, sun, k, B: blk && opts.shadows !== false ? blk : null }).cells;
     }
     /** the sky dome on the canvas: a half sphere standing on the fitted floor in the picture's perspective -> {K, C (its centre), r} */
     function dome() {
@@ -1329,7 +1370,7 @@
       if (!st.L) { sync("💡 new light layer"); if (!st.L) return; }   // the construction belongs to a 💡 Lighting layer - made now (no light in it yet)
       const A = st.L, P = LP();
       if (S.tool === "light_box") {
-        if (boxOf(P)) { say("📦 drag a corner of the box onto the room's corner (Shift keeps the camera) - L / W / H / Turn on the top bar"); return; }
+        if (boxOf(P)) { if (E.openings && E.openings.down(fx, fy)) { drag = { k: "op" }; return; } say("📦 drag a corner of the box onto the room's corner (Shift keeps the camera) - L / W / H / Turn on the top bar; 🚪 Door / 🪟 Window draw an opening on a wall"); return; }   // 3.284.0 (B4): an opening picked / moved / drawn
         boxDraw(A); boxClick(fx, fy); return;
       }
       if (S.tool === "light_view") { ensureCam(A); S.lightGridShow = true; drag = { k: "hz", hy: clamp(fy / S.h, 0.01, 0.99) }; E.drawOverlay(); return; }
@@ -1375,6 +1416,7 @@
       },
       move(e, fx, fy) {
         if (!st || !drag) return; const L = st.lights[drag.i];
+        if (drag.k === "op") { if (E.openings) E.openings.move(fx, fy); return; }   // 3.284.0 (B4)
         if (drag.k === "hz" || drag.k === "gc") { camDrag(fx, fy); return; }   // 3.275.0
         if (drag.k === "bc") { if (Math.hypot(fx - drag.x0, fy - drag.y0) > 1 || drag.moved) boxDragTo(fx, fy); return; }   // 3.279.0: 📦 a corner re-solves the box + the camera
         if (drag.k === "dome") { const dm = dome(); if (dm) { const ea = domeAt(dm, fx, fy); st.sun.height = Math.round(clamp(ea.el, 0, 90)); st.sun.horizon = Math.round(ea.az); st.sun.byTime = false; st.sun.byDate = false; } }   // 3.278.0 (L6)
@@ -1390,8 +1432,10 @@
         sync(null, false);
       },
       up() { const was = drag; drag = null; if (st && was && (was.k === "hz" || was.k === "gc")) { st.fast = false; camDragEnd(was); return; }
+        if (st && was && was.k === "op") { st.fast = false; if (E.openings) E.openings.up(); E.drawOverlay(); return; }   // 3.284.0 (B4)
         if (st && was && was.k === "bc") { st.fast = false; if (was.moved) { sync("📦 a box corner", true); const P = LP(); if (P.box && P.camfit) say(boxSay(P.box) + " · " + camSay(P.camfit) + (was.shift ? "" : " - Shift-drag keeps the camera")); } E.renderOptions(); E.drawOverlay(); return; }   /* 3.279.0 */ if (st) { st.fast = false; sync(was && (was.k === "sun" || was.k === "dome") ? "☀ the sun" : was && was.k === "pc" ? "📐 the light plane" : was && was.k === "aim" ? "💡 aim a light" : "💡 move a light", true); E.renderOptions(); } },
       key(e) {
+        if (S.tool === "light_box" && E.openings && E.openings.key(e)) return true;   // 3.284.0 (B4): Del / Esc on an opening
         if (e.key === "Escape" && boxPick) { boxPick = null; say("📦 no box drawn"); E.drawOverlay(); return true; }   // 3.279.0
         if ((e.key === "Escape" || e.key === "Enter") && st) { done(); E.renderOptions(); return true; }
         if ((e.key === "Delete" || e.key === "Backspace") && st && st.sel >= 0) { st.lights.splice(st.sel, 1); st.sel = st.lights.length - 1; sync("💡 delete a light", true); E.renderOptions(); return true; }
@@ -1455,6 +1499,7 @@
         + n("diffuse", "Diffuse", st.opts.diffuse == null ? 0 : st.opts.diffuse, 0, 100, 5, "Diffusion: the whole room lit by its walls, floor and ceiling reflecting the light (more lights = a brighter room), and a little light past each cone (a diffuser lens)")
         + n("reflect", "Reflect", st.opts.reflect == null ? 0 : st.opts.reflect, 0, 100, 5, "The lights mirrored in a glossy floor (polished wood, tiles): below eye level, where the room's perspective puts them - set the 📐 plane on the ceiling for the right place")
         + (wallsOf(LP()).length && LP().camfit ? n("wash", "Wash", st.opts.wash == null ? 70 : st.opts.wash, 0, 200, 5, "Light on the walls: a ceiling light near a wall washes it in a scallop (its cone meeting the wall - from the ✨ fitted grids, in metres); a wall light on a wall grid throws a wash up and down it") : "")
+        + (roomOf(LP()) ? n("daylight", "🪟 Daylight", st.opts.daylight == null ? 100 : st.opts.daylight, 0, 300, 5, "Daylight in through the 📦 box's 🪟 windows: the sky's soft light near each window, and with the ☀ sun on its patch on the floor / walls (0 = night)") : "")   // 3.284.0 (B4 / L7)
         + ((LP().surfaces || []).some((q) => q.kind === "furniture") && LP().camfit ? n("fshadow", "🛋 Shadow", st.opts.fshadow == null ? 85 : st.opts.fshadow, 0, 150, 5, "The furniture's shadows on the floor (and the wall wash behind it): each piece stands where it meets the floor (✨ fitted grids, 🧱 Surfaces ▸ Furniture) and blocks the ceiling and wall lights - with Shadows on") : "")
         + (st.opts.reflect > 0 ? n("eye", "Eye", st.opts.eye == null ? 55 : st.opts.eye, 5, 95, 1, "The camera's height as % of the room's height (55 = eye level in a 2.7 m room): it decides how far below eye level a light's reflection is") : "")
         + `<span class="sep"></span><button class="ghost" data-lt="findSurf" title="🧱 ✨ Find the room's surfaces with Segment Anything (SAM 3): floor, rug, walls, ceiling, windows, furniture, objects - for reflections, wall washes and shadows (also in ⚙ Properties of the 💡 Lighting layer)">🧱 ✨ Surfaces</button><button class="ghost" data-lt="fitGrids" title="📐 ✨ Fit grids: the floor, ceiling and walls as perspective grids from the surfaces + the ✨ AI depth (+ 📷 Camera in ⚙ Properties)">📐 ✨ Fit grids</button>`
@@ -1477,7 +1522,7 @@
       let h = "";
       if (S.tool === "light_box") {
         if (b) h += n("boxL", "L m", r2(b.L), 0.3, 200, 0.05, "Length: across, along the back wall (m) - kept when typed") + n("boxW", "W m", r2(b.W), 0.3, 200, 0.05, "Width: front (behind you) to the back wall (m) - the back wall stays") + n("boxH", "H m", r2(b.H), 0.5, 50, 0.05, "Height: floor to ceiling (m)") + n("boxTurn", "Turn°", r1(b.turn), -180, 180, 0.5, "How the room is turned to the camera")
-          + sep + `<button class="${gridsOn() ? "" : "ghost"}" data-lt="boxShow" title="Hide / show the box">📦 ${gridsOn() ? "Hide box" : "Show box"}</button><button class="ghost" data-lt="boxDraw" title="Draw it again: two clicks on the floor where the back wall meets it">📦 Draw again</button><button class="ghost" data-lt="boxFree" title="Take the box away: its faces stay as free grids (each corner on its own)">⬚ Free grids</button>` + dim(" drag a corner onto the room's (Shift keeps the camera)");
+          + sep + `<button class="${gridsOn() ? "" : "ghost"}" data-lt="boxShow" title="Hide / show the box">📦 ${gridsOn() ? "Hide box" : "Show box"}</button><button class="ghost" data-lt="boxDraw" title="Draw it again: two clicks on the floor where the back wall meets it">📦 Draw again</button><button class="ghost" data-lt="boxFree" title="Take the box away: its faces stay as free grids (each corner on its own)">⬚ Free grids</button>` + (E.openings && E.openings.state().pick >= 0 ? "" : dim(" drag a corner onto the room's (Shift keeps the camera)")) + (E.openings ? E.openings.optionsHtml() : "");   // 3.284.0 (B4): 🚪 / 🪟
         else h += dim(boxPick ? "📦 now the RIGHT end of the back wall's foot" : "📦 click the FLOOR where the back wall meets it: its left end, then its right end - or ✨ Fit grids builds the box");
         return h + fit + sep + `<button data-lt="done" title="Done (Enter / Esc)">✓ Done</button>`;
       }
@@ -1507,6 +1552,7 @@
         if (k === "glossFrom") { el.onchange = () => glossFrom(el.value); return; }
         if (k === "plane") { el.onclick = () => setPlane(); return; }
         if (k === "boxFree") { el.onclick = () => { if (st.L) boxFree(st.L); }; return; }   // 3.281.0
+        if (k === "daylight") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const v = +el.value; if (!Number.isFinite(v)) return; st.opts.daylight = v; sync("🪟 daylight", final); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }   // 3.284.0 (B4)
         if (/^box(L|W|H|Turn)$/.test(k)) { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { if (st.L) setBoxDim(st.L, k === "boxTurn" ? "turn" : k.slice(3), el.value === "" ? null : +el.value); }; return; }
         if (/^cam_/.test(k)) { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { if (!st.L) return; const v = el.value === "" ? null : +el.value; if (v != null && !Number.isFinite(v)) return; ensureCam(st.L); setCamera(st.L, k.slice(4), v); E.renderOptions(); }; return; }
         if (k === "boxShow") { el.onclick = () => { S.lightGridShow = !gridsOn(); E.renderOptions(); E.drawOverlay(); }; return; }   // 3.279.0
@@ -1530,6 +1576,7 @@
         };
         el.oninput = () => set(false); el.onchange = () => set(true);
       });
+      if (E.openings && S.tool === "light_box") E.openings.bind(o);   // 3.284.0 (B4): 🚪 / 🪟 on the 📦 tool's bar
     }
     /* right-click a light: how it shows (Tim: "give the option, right click on light source") */
     stage().addEventListener("contextmenu", (e) => {
@@ -1594,6 +1641,7 @@
         const tl = P[7] || P[6] || P[3] || P[2];
         if (tl) { g.font = `${11 * px}px sans-serif`; g.fillStyle = "rgba(255,255,255,0.95)"; g.strokeStyle = "rgba(0,0,0,0.7)"; g.lineWidth = 3 * px; const tx = clamp(tl[0] * S.w + 8 * px, 4 * px, S.w - 150 * px), ty = clamp(tl[1] * S.h - 8 * px, 14 * px, S.h - 4 * px), lab = boxSay(BXo) + " - drag a corner"; g.strokeText(lab, tx, ty); g.fillText(lab, tx, ty); }
       }
+      if (C3 && gridsOn() && BXo && LPp.camfit && E.openings) E.openings.draw(g, px);   // 3.284.0 (B4): 🚪 / 🪟 on the walls
       if (boxPick && st.L && String(st.L.id) === String(boxPick.id)) for (const q of boxPick.pts) { const x = q[0] * S.w, y = q[1] * S.h; g.strokeStyle = "#f0a050"; g.lineWidth = 2 * px; g.beginPath(); g.moveTo(x - 9 * px, y); g.lineTo(x + 9 * px, y); g.moveTo(x, y - 9 * px); g.lineTo(x, y + 9 * px); g.stroke(); }   // 📦 the first click
       if (C3 && gridsOn() && LPp.camfit) {   // 3.277.0 (S3): the furniture as it stands in the light's way - each column's card, faint
         const g0 = gridOf(S.w, S.h, 256), B = furnBlockers(LPp, S.w, S.h, g0.gw, g0.gh);
@@ -1710,7 +1758,8 @@
             + bf("W", "W", r2(b.W), "Width: from the front (behind you) to the back wall (m) - the back wall stays", 0.05) + "m"
             + bf("H", "H", r2(b.H), "Height: floor to ceiling (m) = the 📷 ceiling height", 0.05) + "m"
             + bf("turn", "Turn", r1(b.turn), "How the room is turned to the camera (°): 0 = its back wall square on", 0.5, 50) + "°"
-            + `</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px"><button class="ghost" data-ltb="draw" title="Draw the box again: click the floor where the back wall meets it, its left end then its right end">📦 Draw again</button><button class="ghost" data-ltb="free" title="Take the box away: its floor, ceiling and walls stay as free grids (each corner moves on its own - for a room that is not a box)">⬚ Free grids</button><span style="color:var(--pc-dim)">${esc(boxSay(b))} · ${{ fit: "from ✨ Fit grids", drawn: "drawn", edited: "edited" }[b.src] || ""}</span></div>`;
+            + `</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px"><button class="ghost" data-ltb="draw" title="Draw the box again: click the floor where the back wall meets it, its left end then its right end">📦 Draw again</button><button class="ghost" data-ltb="free" title="Take the box away: its floor, ceiling and walls stay as free grids (each corner moves on its own - for a room that is not a box)">⬚ Free grids</button><span style="color:var(--pc-dim)">${esc(boxSay(b))} · ${{ fit: "from ✨ Fit grids", drawn: "drawn", edited: "edited" }[b.src] || ""}</span></div>`
+            + (() => { const O = OP() ? OP().list(P) : [], nd = O.filter((o) => o.kind === "door").length, nw = O.length - nd; return `<div data-ltb-ops style="color:var(--pc-dim);margin-top:3px">🚪 ${O.length ? [nd ? nd + " door" + (nd === 1 ? "" : "s") : "", nw ? nw + " window" + (nw === 1 ? "" : "s") : ""].filter(Boolean).join(", ") + " - nothing goes on them, daylight comes in through the glass" : "no doors or windows"} · the 📦 tool's 🚪 Door / 🪟 Window draw them on a wall${(P.surfaces || []).some((q) => q.kind === "window") ? " (✨ Fit grids takes them from the 🪟 window surfaces)" : ""}</div>`; })();   // 3.284.0 (B4)
           else h += `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:2px"><button data-ltb="draw" title="Click the floor where the back wall meets it (its left end, then its right end) - the box stands on that line; ✨ Fit grids builds one by itself indoors">📦 Draw a box</button>${(P.grids || []).length ? `<span style="color:var(--pc-dim)">the grids now are free (each corner on its own) - ✨ Fit grids or 📦 Draw makes them one box</span>` : ""}</div>`;
         }
       }
@@ -1847,7 +1896,21 @@
     };
     const toolBase = E.setTool;
     E.setTool = function (t) { if (isLT(t)) store.set("tool", t); return toolBase.apply(this, arguments); };
-    E.lights = { boxDraw, setBoxDim, boxState: () => boxPick, setOn: (L, f, o) => { const r = setOn(L, f, o); if (r) sync("📦 on the box", true); return r; }, washFrom: (A) => { const P = (A && A.adj && A.adj.params) || {}; return wgLights(P, planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), (P.opts || {}).wb).map((c) => c.P); }, begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, fitGrids, setCamera, camPick: () => camPick, washInfo: (A) => { const P = (A && A.adj && A.adj.params) || {}, LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), g = gridOf(S.w, S.h, 256), F = new Float32Array(g.gw * g.gh * 3); return { walls: wallsOf(P).length, lights: wgLights(P, LT, (P.opts || {}).wb).length, cells: washWalls(F, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh), masked: !!washMask(P, g.gw, g.gh), blockers: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh); return B ? B.n : 0; })(), shaded: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh), F2 = new Float32Array(g.gw * g.gh * 3).fill(1); return shadeFloor(F2, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh, B); })() }; }, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
+    /** 3.284.0 (B4): pcopenings' changes - the openings written into the layer (live while dragging, one undo step when final); the lights
+     *  on a wall pushed off them, the text / shapes on the box redrawn */
+    function openingsSet(L2, label, final) {
+      if (!st || !st.L) return false;
+      E.liveSet(st.L, (x) => { x.adj.params = Object.assign({}, x.adj.params, { openings: L2 }); });
+      if (boxOf(LP()) && LP().camfit) placeOn(st.lights, LP());
+      sync(label, !!final); if (E.boxLayers) E.boxLayers.refresh(); return true;
+    }
+    /** surfaces' masks (the most of each cell) on a grid <= 256 a side -> {m, w, h} */
+    function maskOf(list) {
+      const { gw, gh } = gridOf(S.w, S.h, 256), m = new Float32Array(gw * gh);
+      for (const q of list || []) { if (!q || !q.mask || !q.mask.b64) continue; const g = maskGrid({ w: q.mask.w, h: q.mask.h, data: b64.from(q.mask.b64) }, gw, gh); for (let j = 0; j < m.length; j++) if (g[j] > m[j]) m[j] = g[j]; }
+      return { m, w: gw, h: gh };
+    }
+    E.lights = { openingsSet, maskOf, boxDraw, setBoxDim, boxState: () => boxPick, setOn: (L, f, o) => { const r = setOn(L, f, o); if (r) sync("📦 on the box", true); return r; }, washFrom: (A) => { const P = (A && A.adj && A.adj.params) || {}; return wgLights(P, planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), (P.opts || {}).wb).map((c) => c.P); }, begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, fitGrids, setCamera, camPick: () => camPick, washInfo: (A) => { const P = (A && A.adj && A.adj.params) || {}, LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), g = gridOf(S.w, S.h, 256), F = new Float32Array(g.gw * g.gh * 3); return { walls: wallsOf(P).length, lights: wgLights(P, LT, (P.opts || {}).wb).length, cells: washWalls(F, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh), masked: !!washMask(P, g.gw, g.gh), blockers: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh); return B ? B.n : 0; })(), shaded: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh), F2 = new Float32Array(g.gw * g.gh * 3).fill(1); return shadeFloor(F2, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh, B); })() }; }, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
   }
   const PCLights = Object.assign({ install }, pure);
   if (isNode) module.exports = PCLights;

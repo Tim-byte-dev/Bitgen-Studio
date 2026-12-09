@@ -3247,7 +3247,8 @@
     if (win.PCPeople && win.PCPeople.install) win.PCPeople.install(E);         // 3.53.0: ✨ Select People & Details (parts by words, + channels)
     if (win.PCDepth && win.PCDepth.install) win.PCDepth.install(E);
     if (win.PCLights && win.PCLights.install) win.PCLights.install(E);
-    if (win.PCBoxLayers && win.PCBoxLayers.install) win.PCBoxLayers.install(E);   // 3.282.0: 🖼 text / shapes on the 📦 room box (B3)       // 3.251.0: 💡 the lights tools (pcrelight's maths, typed lights, the sun) - Image ▸ ✨ Relight opens them           // 3.54.0: the picture's depth, one place (E.depth - ✨ Relight, ✨ Depth Blur)
+    if (win.PCBoxLayers && win.PCBoxLayers.install) win.PCBoxLayers.install(E);   // 3.282.0: 🖼 text / shapes on the 📦 room box (B3)
+    if (win.PCOpenings && win.PCOpenings.install) win.PCOpenings.install(E);   // 3.284.0: 🚪 doors / 🪟 windows in the 📦 room box (B4)       // 3.251.0: 💡 the lights tools (pcrelight's maths, typed lights, the sun) - Image ▸ ✨ Relight opens them           // 3.54.0: the picture's depth, one place (E.depth - ✨ Relight, ✨ Depth Blur)
     if (win.PCDepthBlur && win.PCDepthBlur.install) win.PCDepthBlur.install(E);   // 3.54.0: ✨ Depth Blur
     if (win.PCNeural && win.PCNeural.install) win.PCNeural.install(E);         // 3.54.0: Filter ▸ Neural - ✨ Colorize, ✨ Smart Portrait (+ filters7's three)
     if (win.PCZones && win.PCZones.install) win.PCZones.install(E);       // 2.569.0: 🔲 zones - boxes that say what the AI puts where (pczones.js)
