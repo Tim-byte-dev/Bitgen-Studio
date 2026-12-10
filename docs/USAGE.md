@@ -11477,6 +11477,16 @@ whole shape is smoothed.
 - A 🧊 solid with a timeline is not subdivided (its faces belong to its steps) - **⧉ Plain** it first. A flat shape stays flat, so it
   is not offered there.
 
+### ▽ Decimate a big mesh (3.302.0)
+
+Cut down a heavy imported model or scan to fewer triangles while keeping its shape.
+
+- **Right-click a face** of an imported model, a ⧉ Plain solid or a group of 20 faces or more ▸ **▽ Decimate to 50 %**, **25 %** or
+  **10 %** of its triangles. Each step joins the two ends of the edge whose join changes the surface least, so flat parts are
+  simplified first and sharp edges and corners last; an open mesh's outline is held; a join that would fold a face over or pinch
+  the mesh is skipped. Four-sided faces are split into triangles first.
+- One step - **↶** undoes it. The group keeps its name and colours.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.

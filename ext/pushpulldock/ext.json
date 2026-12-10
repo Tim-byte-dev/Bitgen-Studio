@@ -76,6 +76,7 @@
     "ppscene.js",
     "ppdetail.js",
     "ppsubdiv.js",
+    "ppdecimate.js",
     "ppviewlook.js",
     "ppreal.js",
     "ppsheetsdlg.js"

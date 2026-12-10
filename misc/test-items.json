@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.302.0": [
+      {
+        "id": "decimate-import",
+        "text": "Import a heavy .obj / .glb (or ◐ Subdivide × 2 a box, then ⧉ / group it), right-click ▸ ▽ Decimate to 25 %: far fewer triangles, the shape kept; ↶ undoes",
+        "where": "📏 Sketcher ▸ right-click a face"
+      },
+      {
+        "id": "decimate-sharp",
+        "text": "▽ Decimate to 10 % on a model with sharp edges: the edges and corners stay, the flat areas get the big triangles",
+        "where": "📏 Sketcher ▸ right-click a face"
+      }
+    ],
     "3.301.0": [
       {
         "id": "subdiv-box",
