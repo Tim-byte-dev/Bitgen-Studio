@@ -18,13 +18,13 @@
   "use strict";
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const KINDS = { gloss: "✨ Gloss", mirror: "🪞 Mirror", water: "🌊 Water" };
-  const DEF = { on: true, kind: "mirror", opacity: 0.45, length: 70, gap: 2, blur: 1, size: 45, angle: 90, waves: 40, tint: "#2c5a78" };
+  const DEF = { on: true, kind: "mirror", opacity: 0.45, length: 70, gap: 2, blur: 1, size: 45, angle: 90, waves: 40, tint: "#2c5a78", lean: 0 };   // 3.304.0: + lean
   /** a reflection with sane values */
   function norm(r) {
     const o = Object.assign({}, DEF, r || {});
     if (!KINDS[o.kind]) o.kind = "mirror";
     o.opacity = clamp(+o.opacity, 0, 1); if (!Number.isFinite(o.opacity)) o.opacity = DEF.opacity;
-    for (const [k, a, b] of [["length", 5, 300], ["gap", 0, 500], ["blur", 0, 50], ["size", 5, 100], ["angle", -360, 360], ["waves", 0, 100]]) { const v = +o[k]; o[k] = Number.isFinite(v) ? clamp(v, a, b) : DEF[k]; }
+    for (const [k, a, b] of [["length", 5, 300], ["gap", 0, 500], ["blur", 0, 50], ["size", 5, 100], ["angle", -360, 360], ["waves", 0, 100], ["lean", -300, 300]]) { const v = +o[k]; o[k] = Number.isFinite(v) ? clamp(v, a, b) : DEF[k]; }
     if (!/^#[0-9a-f]{6}$/i.test(String(o.tint))) o.tint = DEF.tint;
     return o;
   }
@@ -75,7 +75,9 @@
     const r = norm(r0), b = boxOfCanvas(content, W, H); if (!b) return null;
     const hh = Math.max(1, b.y1 - b.y0), len = Math.max(1, Math.round(hh * r.length / 100)), top = b.y1 + r.gap;
     const t = env.newCanvas(W, H), g = t.getContext("2d");
-    g.save(); g.translate(0, 2 * b.y1 + r.gap); g.scale(1, -1); g.drawImage(content, 0, 0); g.restore();
+    // 3.304.0: LEAN - the far end shifted sideways by lean % of the layer's height (a floor seen from the side): a shear below its top
+    const shx = r.lean ? (r.lean / 100) * hh / len : 0;
+    g.save(); if (shx) g.setTransform(1, 0, shx, 1, -shx * top, 0); g.translate(0, 2 * b.y1 + r.gap); g.scale(1, -1); g.drawImage(content, 0, 0); g.restore();
     if (r.kind === "water" && top < H) {   // ripples (each row shifted) + the water's colour
       const y0 = Math.max(0, top), hgt = Math.min(H, top + len) - y0;
       if (hgt > 0) {
@@ -120,17 +122,30 @@
     const refOf = (L) => { const r = L && L.styles && L.styles.reflection; return r && r.on ? r : null; };
     const okLayer = (L) => !!(L && L.type !== "group" && L.type !== "adjust" && !L.control && !L.locked && L.canvas);
     function boxOf(L) { return L && L.canvas ? boxOfCanvas(L.canvas, L.canvas.width, L.canvas.height) : null; }
-    /** the handle at the end of the reflection's dashed line (Mirror / Water: its far end; Gloss: the sheen's lower edge) */
+    /** the handle at the end of the reflection's dashed line (Mirror / Water: its far end, leaned sideways by lean; Gloss: the sheen's
+        lower edge, turned by the light's angle) + 3.304.0 the OPACITY diamond on the line (as the drop shadow tool's: at the far end =
+        solid, at the start = none) */
     function handleOf(L) {
       const r = refOf(L), b = r ? boxOf(L) : null; if (!b) return null; const q = norm(r), cx = (b.x0 + b.x1) / 2, hh = b.y1 - b.y0;
-      return q.kind === "gloss" ? { ax: cx, ay: b.y0, x: cx, y: b.y0 + hh * q.size / 100, b, kind: q.kind } : { ax: cx, ay: b.y1 + q.gap, x: cx, y: b.y1 + q.gap + hh * q.length / 100, b, kind: q.kind };
+      let h;
+      if (q.kind === "gloss") { const d = hh * q.size / 100, rot = (q.angle - 90) * Math.PI / 180; h = { ax: cx, ay: b.y0, x: cx - d * Math.sin(rot), y: b.y0 + d * Math.cos(rot), b, kind: q.kind }; }
+      else h = { ax: cx, ay: b.y1 + q.gap, x: cx + hh * q.lean / 100, y: b.y1 + q.gap + hh * q.length / 100, b, kind: q.kind };
+      h.op = q.opacity; h.sx = h.ax + (h.x - h.ax) * q.opacity; h.sy = h.ay + (h.y - h.ay) * q.opacity;
+      return h;
+    }
+    /** how far along the line a point lies (0..1) = the opacity the diamond gives */
+    function along(h, x, y) { const dx = h.x - h.ax, dy = h.y - h.ay, L2 = dx * dx + dy * dy || 1; return clamp(((x - h.ax) * dx + (y - h.ay) * dy) / L2, 0, 1); }
+    /** a pointer at (fx, fy) -> the reflection's numbers: Mirror / Water {length, lean} (% of the layer's height, from the line's
+        start); Gloss {size, angle} (the sheen's reach and the light's side) - the handle goes where the pointer is */
+    function fromPoint(b, kind, fx, fy) {
+      const hh = Math.max(1, b.y1 - b.y0), cx = (b.x0 + b.x1) / 2;
+      if (kind === "gloss") { const dx = fx - cx, dy = Math.max(1, fy - b.y0), d = Math.hypot(dx, dy); return { size: Math.round(clamp(d / hh * 100, 5, 100)), angle: Math.round(clamp(90 + Math.atan2(-dx, dy) * 180 / Math.PI, 10, 170)) }; }
+      return { length: Math.round(clamp((fy - b.y1 - opt.gap) / hh * 100, 5, 300)), lean: Math.round(clamp((fx - cx) / hh * 100, -300, 300)) };
     }
     function put(L, patch, live, label) {
       const f = (x) => { x.styles = Object.assign({}, x.styles); x.styles.reflection = norm(Object.assign({}, opt, refOf(x) || {}, { kind: opt.kind }, patch || {}, { on: true })); };
       if (live) E.liveSet(L, f); else E.setLayer(L, label || "🪞 reflection", f);
     }
-    /** a drag (from the layer's own edge) -> the length / size in % of its height */
-    const pctFrom = (b, kind, fy) => { const hh = Math.max(1, b.y1 - b.y0); return Math.round(clamp(kind === "gloss" ? (fy - b.y0) / hh * 100 : (fy - b.y1 - opt.gap) / hh * 100, kind === "gloss" ? 5 : 5, kind === "gloss" ? 100 : 300)); };
     const near = (fx, fy, h) => h && Math.hypot(fx - h.x, fy - h.y) <= 9 / (S.zoom || 1);
     const rng = (k, label, v, min, max, title, unit) => `<label title="${title}">${label} <input type="range" data-rf="${k}" min="${min}" max="${max}" value="${v}" style="width:76px"> <span data-rfv="${k}">${v}${unit || ""}</span></label>`;
     E.tools.reflect = {
@@ -141,7 +156,7 @@
         let h = Object.entries(KINDS).map(([id, lab]) => `<button class="ghost kxsm${k === id ? " on" : ""}" type="button" data-rfk="${id}" title="${{ gloss: "A glossy sheen on the shape (lacquer, glass, a wet look)", mirror: "The layer mirrored under it, fading - a glossy floor or table", water: "Mirrored in water: rippled, tinted" }[id]}">${lab}</button>`).join("") + `<span class="sep"></span>`;
         h += rng("opacity", "Opacity", Math.round(opt.opacity * 100), 0, 100, "How strong the reflection is", "%");
         if (k === "gloss") h += rng("size", "Size", opt.size, 5, 100, "How far down the shape the sheen reaches (% of its height) - or drag down in the layer", "%") + rng("angle", "Light°", opt.angle, 0, 360, "Where the light comes from (90 = above)", "°");
-        else h += rng("length", "Length", opt.length, 5, 300, "How far the reflection reaches (% of the layer's height) - or drag down from the layer", "%") + rng("gap", "Gap", opt.gap, 0, 200, "The space between the layer and its reflection (px)", "px") + rng("blur", "Blur", opt.blur, 0, 30, "How soft the reflection is (px)", "px");
+        else h += rng("length", "Length", opt.length, 5, 300, "How far the reflection reaches (% of the layer's height) - or drag down from the layer", "%") + rng("gap", "Gap", opt.gap, 0, 200, "The space between the layer and its reflection (px)", "px") + rng("blur", "Blur", opt.blur, 0, 30, "How soft the reflection is (px)", "px") + rng("lean", "Lean", opt.lean, -150, 150, "Leans the reflection sideways - a floor seen from the side (% of the layer's height at its far end); or drag the handle left / right", "%");
         if (k === "water") h += rng("waves", "Waves", opt.waves, 0, 100, "How rippled the water is") + `<label title="The water's colour">Water <input type="color" data-rf="tint" value="${opt.tint}"></label>`;
         h += r ? `<button class="ghost" type="button" data-rf="off" title="Take the reflection off this layer">✕ Remove</button>` : `<span style="color:var(--pc-dim)"> click a layer (a shape, text, a picture) - or press in it and drag down</span>`;
         return h;
@@ -153,12 +168,14 @@
           if (k === "off") { el.onclick = () => { const L = Lnow(); if (!refOf(L)) return; E.setLayer(L, "🪞 remove the reflection", (x) => { x.styles = Object.assign({}, x.styles); x.styles.reflection = Object.assign({}, x.styles.reflection, { on: false }); }); E.renderOptions(); E.drawOverlay(); }; return; }
           el.onkeydown = (ev) => ev.stopPropagation();
           const val = () => (k === "tint" ? el.value : k === "opacity" ? +el.value / 100 : +el.value);
-          el.oninput = () => { opt[k] = val(); const s = o.querySelector(`[data-rfv="${k}"]`); if (s) s.textContent = el.value + ({ opacity: "%", size: "%", length: "%", gap: "px", blur: "px", angle: "°" }[k] || ""); const L = Lnow(); if (refOf(L)) { put(L, { [k]: opt[k] }, true); E.drawOverlay(); } };
+          el.oninput = () => { opt[k] = val(); const s = o.querySelector(`[data-rfv="${k}"]`); if (s) s.textContent = el.value + ({ opacity: "%", size: "%", length: "%", gap: "px", blur: "px", angle: "°", lean: "%" }[k] || ""); const L = Lnow(); if (refOf(L)) { put(L, { [k]: opt[k] }, true); E.drawOverlay(); } };
           el.onchange = () => { opt[k] = val(); store.set("opt", opt); const L = Lnow(); if (refOf(L)) { E.commitLive && E.commitLive("🪞 reflection " + k); E.drawOverlay(); } };
         });
       },
       down(e, fx, fy) {
         const cur = Lnow(), h = handleOf(cur);
+        // 3.304.0: the opacity diamond (when it is nearer than the end handle), else the end handle - both move freely
+        if (h && Math.hypot(fx - h.sx, fy - h.sy) <= 9 / (S.zoom || 1) && Math.hypot(fx - h.sx, fy - h.sy) < Math.hypot(fx - h.x, fy - h.y)) { drag = { L: cur, b: h.b, kind: h.kind, slider: true, h }; return true; }
         if (near(fx, fy, h)) { drag = { L: cur, b: h.b, kind: h.kind, handle: true }; return true; }
         const i = E.layerAt(Math.round(fx), Math.round(fy)), L = i >= 0 ? S.layers[i] : null;
         if (!okLayer(L)) { say("🪞 click a layer - a shape, a text, a picture - to give it a reflection (Gloss on it, Mirror / Water under it)"); return false; }
@@ -170,13 +187,15 @@
         if (!drag || !drag.b) return;
         if (!drag.moved && !drag.handle && Math.hypot(fx - drag.x0, fy - drag.y0) < 4) return;
         drag.moved = true;
-        const p = pctFrom(drag.b, drag.kind, fy); opt[drag.kind === "gloss" ? "size" : "length"] = p;
-        put(drag.L, { [drag.kind === "gloss" ? "size" : "length"]: p }, true); E.drawOverlay();
+        if (drag.slider) { const op = Math.round(along(drag.h, fx, fy) * 100) / 100; opt.opacity = op; put(drag.L, { opacity: op }, true); E.drawOverlay(); return; }
+        const p = fromPoint(drag.b, drag.kind, fx, fy); Object.assign(opt, p);
+        put(drag.L, p, true); E.drawOverlay();
       },
       up() {
         const d = drag; drag = null; if (!d) return;
         store.set("opt", opt);
-        if (d.moved) E.commitLive && E.commitLive(d.kind === "gloss" ? "🪞 gloss size" : "🪞 reflection length");
+        if (d.moved && d.slider) { E.commitLive && E.commitLive("🪞 reflection opacity"); E.renderOptions(); E.drawOverlay(); say("🪞 reflection opacity " + Math.round(opt.opacity * 100) + " % - the diamond on the line, Ctrl+Z takes it back"); return; }
+        if (d.moved) E.commitLive && E.commitLive(d.kind === "gloss" ? "🪞 gloss size / light" : "🪞 reflection length / lean");
         else put(d.L, {}, false, "🪞 " + KINDS[opt.kind].replace(/^\S+ /, "").toLowerCase() + " reflection");
         const r = norm(refOf(d.L));
         say(r.kind === "gloss" ? `✨ gloss on "${d.L.name}" - the sheen reaches ${r.size} % down; drag the handle, or Size / Light° on the bar` : `${KINDS[r.kind]} reflection under "${d.L.name}" - ${r.length} % of its height; drag the handle down / up, Gap / Blur${r.kind === "water" ? " / Waves" : ""} on the bar`);
@@ -190,6 +209,9 @@
       g.save(); g.setLineDash([5 * px, 4 * px]); g.lineWidth = 1.5 * px; g.strokeStyle = "rgba(120,200,255,0.95)";
       g.beginPath(); g.moveTo(h.ax, h.ay); g.lineTo(h.x, h.y); g.stroke(); g.setLineDash([]);
       g.fillStyle = "#78c8ff"; g.fillRect(h.x - 5 * px, h.y - 5 * px, 10 * px, 10 * px); g.strokeStyle = "#000"; g.lineWidth = 1 * px; g.strokeRect(h.x - 5 * px, h.y - 5 * px, 10 * px, 10 * px);
+      // 3.304.0: the opacity diamond (as the drop shadow tool's) + its % while dragged
+      const r = 5 * px; g.beginPath(); g.moveTo(h.sx, h.sy - r); g.lineTo(h.sx + r, h.sy); g.lineTo(h.sx, h.sy + r); g.lineTo(h.sx - r, h.sy); g.closePath(); g.fillStyle = "#ffd166"; g.fill(); g.strokeStyle = "#1a1a1a"; g.lineWidth = 1 * px; g.stroke();
+      if (drag && drag.slider) { g.font = `${11 * px}px sans-serif`; g.lineWidth = 3 * px; g.strokeStyle = "#fff"; g.fillStyle = "#000"; const t = Math.round(h.op * 100) + "%"; g.strokeText(t, h.sx + 8 * px, h.sy - 6 * px); g.fillText(t, h.sx + 8 * px, h.sy - 6 * px); }
       g.restore();
     });
     E.reflect = { put: (L, r) => put(L, r || {}, false), of: refOf, handleOf };

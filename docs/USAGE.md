@@ -13264,6 +13264,11 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   colour). **Press in the layer and drag down** - or drag the square handle at the end of the dashed line - to set how far it
   reaches; Opacity and the rest on the bar change the selected layer's reflection at once; **✕ Remove** takes it off. It is a live
   layer style: a text stays text you can type into, and the reflection follows the layer when it moves or changes.
+- (3.304.0) **The Reflection tool's handle moves like the Drop Shadow tool's**: drag the square handle anywhere - for **Mirror** /
+  **Water**, down / up is how far it reaches and **left / right leans** the reflection that way (a floor seen from the side - also
+  **Lean** on the bar); for **Gloss**, how far is the sheen's size and left / right turns the light. The **◆ diamond on the dashed
+  line** is the **Opacity**: drag it along the line - at the far end the reflection is solid, at the start it is gone (its % shows
+  while you drag). Each drag is one undo step.
 - (3.271.0) **📐 The light plane, targets and a better look** (your notes on a real room): **📐 Plane** on the light tools' top bar
   puts a perspective **grid** on the picture - drag its four blue corners onto the ceiling's corners (or along its lines). Lights
   you click while it shows go **on the plane**: drag one further back and it stays on the ceiling, smaller; its glow and

@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.304.0": [
+      {
+        "id": "reflect-lean",
+        "text": "🪞 Reflection tool ▸ Mirror on a shape ▸ drag the square handle down and to the side: the reflection gets longer and leans that way (Lean on the bar too)",
+        "where": "🖼 Image editor ▸ the Reflection tool"
+      },
+      {
+        "id": "reflect-opacity",
+        "text": "Drag the ◆ diamond on the reflection's dashed line: its % shows - at the far end solid, at the start gone; Ctrl+Z takes it back",
+        "where": "🖼 Image editor ▸ the Reflection tool"
+      },
+      {
+        "id": "reflect-gloss-angle",
+        "text": "✨ Gloss: drag the handle sideways - the sheen turns (the light comes from the other side)",
+        "where": "🖼 Image editor ▸ the Reflection tool"
+      }
+    ],
     "3.303.0": [
       {
         "id": "params-table",
