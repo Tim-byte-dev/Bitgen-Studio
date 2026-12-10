@@ -80,6 +80,7 @@
     "ppparams.js",
     "ppstep.js",
     "ppcomps.js",
+    "ppjoints.js",
     "ppviewlook.js",
     "ppreal.js",
     "ppsheetsdlg.js"

@@ -11543,6 +11543,25 @@ Group the solids of one part of a design into a component, then move, turn or ho
   the copy simply stays as it is.
 - **Moving one in the view**: a click on its row picks all of it; then **✥ Move** (M) - click a point, click where it goes.
 
+### ⚙ Joints and motion (3.312.0)
+
+Join one component to another (or to the ground) so it moves the way the real part does - a lid on a hinge, a drawer on a slide.
+
+- **🗂 Outline ▸ ⚙ Joints** (the heading shows once there are components). Click a solid of the component that MOVES (to place the
+  joint on a face: **◇ Pick ▸ Faces** and click that face first - a hinge pin's round face, a slide's flat face), press **＋** on the
+  heading, pick the kind, then what it is joined to - another component or **⏚ the ground**. The joint sits at the picked face's
+  middle and turns / slides along its normal (no face picked: the component's middle, round blue).
+  - **🔒 Rigid** - it moves only with what it is joined to.
+  - **⟳ Revolute** - it turns round the axis (degrees).
+  - **⇿ Slider** - it slides along the axis (mm).
+  - **⊚ Cylindrical** - both: turns and slides (✎ takes degrees, mm).
+  - **◉ Ball** - it turns round the axis and tilts across it (✎ takes turn°, tilt°).
+- On a joint's row: **−** / **＋** move it 15° (10 mm for a slider), **✎** types its value, **↔** sets its limits (min, max - a value
+  past them is held at the limit), **▶** animates it (from min to max and back, or a full turn; ▶ again stops) and puts it back where it
+  was, **🗑** deletes the joint (the parts stay). Each change is one undo step **↶**.
+- What is joined to a component moves with it: ✥ / ⟳ on the Box's row carries its Lid. A grounded (📌) moving side cannot be driven.
+- **⚠** on the heading checks for **interference** - whether the bodies of two components overlap - and names them.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.

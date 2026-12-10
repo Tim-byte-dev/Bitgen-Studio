@@ -200,7 +200,13 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
    others after every change, the same undo step), moving one in the view (its row picks all of it + ✥ Move). Found on the way: the
    model's own read-back (every change / undo) dropped a component's parent - kept now. Zoom to Selection in the image editor frames
    what a layer really draws (3.310's alignment, the last place).
-8. ❌ **Joints and motion**: rigid, revolute, slider, cylindrical, ball - limits, drive a joint, animate it; interference check.
+8. ✅ (3.312.0) **Joints and motion**: rigid, revolute, slider, cylindrical, ball - limits, drive a joint, animate it; interference check.
+   🗂 Outline ▸ ⚙ Joints (ppjoints.js - M.joints, saved): ＋ = the picked solid's component moves, joined to another or the ground, at
+   the ◇ picked face (its middle / normal) else its middle round blue; − / ＋ / ✎ drive (Rodrigues turns, slides; cylindrical carries
+   its origin; ball = turn + tilt, independent), ↔ limits clamp, ▶ animates and comes back (not kept), 🗑; what is joined follows a
+   component's ✥ / ⟳ (their joints too); ⚠ interference = bodies of different components overlapping (PPInspect.relation on their
+   faces). Not yet: joints between two picked faces of two parts (snapping one onto the other), motion links (one joint driving
+   another), contact sets.
 9. 🟡 **2D drawings**: projected views (front / top / side / iso) with hidden lines, a section view, dimensions, a title block -
    PDF / DXF (on the 📄 Plans sheets). **3.207.0 (first step): 📐 Drawing - an A3 .svg, third-angle front / top / right + iso,
    hidden lines dashed, overall sizes + ⌀ dimensioned, a title strip (ppdrawing.js).** Still open: a section view, more

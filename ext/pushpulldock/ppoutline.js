@@ -74,6 +74,7 @@
     if (CS && M) sec("sec:shapes", "Shapes", "⬛", CS.shapes(M).map((sh) => ({ key: sh.key, label: CS.shapeName(M, sh), icon: { group: "▣", solid: "⬛", shape: "▭", lines: "╱" }[sh.kind], shape: sh, hidden: shapeHidden(M, sh) })));
     // 3.309.0: 🧩 components (ppcomps.js) - each with its bodies; the heading shows once there is a solid (its ＋ makes one)
     if (CS && M && root.PPComps && Array.isArray(M.solids) && M.solids.length) out.push({ key: "sec:comps", label: "Components", icon: "🧩", section: "sec:comps", children: root.PPComps.rows(M, CS.shapes(M).map((sh) => ({ key: "cb:" + sh.key, label: CS.shapeName(M, sh), icon: "⬛", shape: sh, hidden: shapeHidden(M, sh), kind: sh.kind, grp: sh.grp })), root.PPPlanes ? root.PPPlanes.rows(M, null) : []) });   // 3.311.0: + its ▱ planes, ✏ surface sketches, components inside it
+    if (M && root.PPJoints && Array.isArray(M.comps) && M.comps.length) out.push({ key: "sec:joints", label: "Joints", icon: "⚙", section: "sec:joints", children: root.PPJoints.rows(M) });   // 3.312.0: ⚙ joints (ppjoints.js)
     // 3.235.0: the reference pictures (ppcanvas.js M.canvases)
     if (M && Array.isArray(M.canvases)) sec("sec:canvas", "Canvases", "🖼", M.canvases.map((c) => ({ key: "canvas:" + c.id, label: c.name + (c.face ? " · on a face" : ""), icon: "🖼", canvas: c.id, hidden: !!c.hidden, lock: !!c.lock })));
     // 3.8.0: the DAZ characters in the scene (ppdazscene.js) - each with what it is made of (figure, hair, clothes …)
@@ -245,6 +246,7 @@
         : n.group != null ? '<button data-act="rename" title="Rename the group">✎</button><button data-act="delgroup" title="Delete the group (its rooms stay)">✕</button>'
         : n.room != null ? '<button data-act="group" title="Put this room in a group (or out of one)">⊞</button>'
         : (n.comp != null || n.section === "sec:comps") && root.PPComps ? root.PPComps.tools(n)   // 3.309.0: 🧩 (ppcomps.js)
+        : (n.joint != null || n.section === "sec:joints") && root.PPJoints ? root.PPJoints.tools(n)   // 3.312.0: ⚙ (ppjoints.js)
         : n.canvas != null ? `<button data-act="cvlock" title="${n.lock ? "Unlock it" : "Lock it (no change)"}">${n.lock ? "🔒" : "🔓"}</button><button data-act="cvdel" title="Delete the canvas">🗑</button>` : "";
       const eye = box ? (L.length ? `<button class="oeye${allHid || parentHidden ? " off" : ""}" data-act="eyeall" title="${allHid ? "Show all of them" : "Hide all of them"}">${allHid || parentHidden ? "🚫" : "👁"}</button>` : "")
         : canEye(n) ? `<button class="oeye${hiddenNow ? " off" : ""}" data-act="eye" title="${own ? "Show it" : hiddenNow ? "Hidden with what it is in - click to hide it on its own too" : "Hide it"}">${hiddenNow ? "🚫" : "👁"}</button>` : "";
@@ -281,6 +283,7 @@
     if (e.detail === 2 && !act && !n.section && !n.folder && !n.active) { startRename(row); return; }
     if (act === "fold" || (!act && (n.section || n.folder))) { const kids = (n.children || []).length; if (kids || n.section) { const cur = open[n.key] != null ? open[n.key] : true; open[n.key] = !cur; paint(); } return; }
     if ((n.comp != null || n.csk || (n.section === "sec:comps" && act === "newcomp")) && root.PPComps && root.PPComps.row(n, act, e.target)) { paint(); return; }   // 3.311.0: + ✏ rows, the ⊂ menu's anchor   // 3.309.0: 🧩 components (ppcomps.js)
+    if ((n.joint != null || (n.section === "sec:joints" && act)) && root.PPJoints && root.PPJoints.row(n, act, e.target)) { paint(); return; }   // 3.312.0: ⚙ joints
     if (act === "eyeall") { eyeAll(n); return; }
     if (n.daz || n.dazPiece) { dazRow(n, act); return; }
     if (n.splane) { if (root.PPPlanes) root.PPPlanes.use(n.splane, act === "look"); paint(); return; }   // 3.299.0: a solid's ▱ plane = the sketch plane

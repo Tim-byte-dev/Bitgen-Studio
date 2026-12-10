@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.312.0": [
+      {
+        "id": "joint-revolute",
+        "text": "Two components (a box and a lid): ◇ Pick ▸ Faces a face of the lid, then 🗂 Outline ▸ ⚙ Joints ▸ ＋ ▸ ⟳ Revolute ▸ the box; ＋ / − on the joint's row turn the lid round that face",
+        "where": "📏 Sketcher ▸ 🗂 Outline ▸ ⚙ Joints"
+      },
+      {
+        "id": "joint-limits-anim",
+        "text": "On the joint's row: ↔ type 0, 90 (limits), ✎ 120 stops at 90; ▶ plays the motion and puts it back",
+        "where": "📏 Sketcher ▸ ⚙ Joints"
+      },
+      {
+        "id": "joint-slider-check",
+        "text": "A ⇿ Slider joint drives a part along a face's normal in mm; ⚠ on the Joints heading says whether two components' bodies overlap",
+        "where": "📏 Sketcher ▸ ⚙ Joints"
+      }
+    ],
     "3.311.0": [
       {
         "id": "comp-nest",

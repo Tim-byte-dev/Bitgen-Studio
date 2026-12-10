@@ -90,10 +90,16 @@
     for (const s of solidsAll(M)) { if (!grps.has(s.gid)) continue; const c = compOf(M, s.id), g = c ? chain(M, c.id).find((x) => x.ground) : null; if (g) return g; }
     return null;
   }
-  /** ✥ the whole component (and those inside it) moved by t (metres) -> false when held in place / empty */
-  function moveBy(M, id, t) { const c = byId(M, id); if (!c || fixedBy(M, id)) return false; const vs = vertsOf(M, id); if (!vs.length) return false; G().move(M, vs, t.map((x) => +x || 0)); return true; }
+  /** 3.312.0: its vertices + those of the components ⚙ joined to it (ppjoints.js - they move with it) */
+  function carried(M, id) { const J = root.PPJoints, vs = new Set(vertsOf(M, id)); if (J && J.followers) J.followers(M, +id).forEach((f) => vertsOf(M, f).forEach((v) => vs.add(v))); return [...vs]; }
+  /** ✥ the whole component (and those inside it, and those joined to it) moved by t (metres) -> false when held in place / empty */
+  function moveBy(M, id, t) { const c = byId(M, id); if (!c || fixedBy(M, id)) return false; const vs = carried(M, id); if (!vs.length) return false; G().move(M, vs, t.map((x) => +x || 0)); (root.PPJoints && M.joints ? M.joints : []).forEach((j) => { if (j.a === +id || (root.PPJoints.followers(M, +id) || []).includes(j.a)) j.o = j.o.map((x, q) => x + (+t[q] || 0)); }); return true; }
   /** ⟳ turned deg round the blue (up) axis through its middle */
-  function turnBy(M, id, deg) { const c = byId(M, id); if (!c || fixedBy(M, id)) return false; const vs = vertsOf(M, id); if (!vs.length) return false; const b = G().bbox(M, vs); G().rotateZ(M, vs, b.center, +deg || 0); return true; }
+  function turnBy(M, id, deg) { const c = byId(M, id); if (!c || fixedBy(M, id)) return false; const vs = vertsOf(M, id); if (!vs.length) return false; const b = G().bbox(M, vs), all = carried(M, id); G().rotateZ(M, all, b.center, +deg || 0);
+    // 3.312.0: the joints on what turned turn with it (their origin round the same middle, their axis)
+    const J = root.PPJoints, moved = J ? [+id].concat(J.followers(M, +id)) : [], r = (+deg || 0) * Math.PI / 180, cs = Math.cos(r), sn = Math.sin(r), c0 = b.center;
+    (J && M.joints ? M.joints : []).forEach((j) => { if (!moved.includes(j.a)) return; const x = j.o[0] - c0[0], y = j.o[1] - c0[1]; j.o = [c0[0] + x * cs - y * sn, c0[1] + x * sn + y * cs, j.o[2]]; j.axis = [j.axis[0] * cs - j.axis[1] * sn, j.axis[0] * sn + j.axis[1] * cs, j.axis[2]]; });
+    return true; }
   /* ---- 3.311.0: LINKED COPIES - a copy's solids keep `link` (the solid they copy); the copies and the original change together: the
      one whose steps differ from the last shared ones (linkSig) is copied to the others (its steps, profiles and parameters - not its
      place or colour) */
