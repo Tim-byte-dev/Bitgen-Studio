@@ -14225,6 +14225,9 @@ never above 60), the **Audio** (128 / 160 / 192 kbps) and the **Quality** (High 
 **⇩ Convert**: the busy pill shows how far it is and the new file is saved next to the video as *name*_facebook.mp4 (renders: in the
 Gallery; project videos: in Assets) - **▶ show** plays it. It runs bitGen's own ffmpeg (the same x264 / AAC encoders HandBrake uses),
 so there is nothing to download.
+(3.305.0) The converted file also goes where **💾 Save** puts things - the folder you last picked with **Save as…** (Shift-click
+💾 Save to pick another); the panel shows that folder. With no folder picked yet it asks once (cancel = it stays next to the video
+only). Save as… is what changes that folder; converting never does.
 
 ## ◧ WYSIWYG blocks, 📱 phone + tablet layout, ⇡ auto-hide (2.866.0)
 

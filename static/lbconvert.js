@@ -6,6 +6,8 @@
  * Frame rate (30 / 60 / its own, at most 60), Audio (AAC stereo 128 / 160 / 192 kbps), Quality (high / standard / smaller file) and
  * ⇩ Convert: ffmpeg on this computer (lib/videoConvert.js - H.264 High, AAC, .mp4 with its index at the front), next to the video as
  * <name>_facebook.mp4; the busy pill shows how far it is; when done ▶ shows the new file and the Gallery is refreshed.
+ * 3.305.0 (Tim): the result is also copied where 💾 Save puts things - the last Save-as folder (static/saveas.js SaveAs.save; none
+ * yet = Save as… once); the panel says which folder.
  * Pure (Node: scripts/test-3288.js): OPTS. */
 (function (root) {
   "use strict";
@@ -17,6 +19,13 @@
   function cur() { try { return lb && lb.items && lb.items[lb.i]; } catch (e) { return null; } }   // eslint-disable-line no-undef
   function showing() { var it = cur(), d = $("lb"); return !!(d && d.open && it && it.kind === "video"); }
   var running = null;
+  var esc = function (t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  /** 3.305.0: the panel says where the result goes - 💾 Save's folder (the last Save-as folder) */
+  function whereLine() {
+    var w = $("lbConvWhere"), SA = root.SaveAs; if (!w) return;
+    if (!SA || !SA.last) { w.textContent = ""; return; }
+    SA.last().then(function (l) { w.textContent = l && l.exists && l.dir ? "saves to " + l.dir + " (💾 Save's folder - Shift-click 💾 Save to pick another)" : "saves to the folder you pick (asked once - then 💾 Save uses it too)"; });
+  }
   function sel(id, list, v) { return '<select id="' + id + '">' + list.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select>"; }
   function panel() {
     var p = $("lbConvPanel"); if (p) return p;
@@ -26,7 +35,7 @@
       + '<div style="color:var(--dim,#999);margin-bottom:8px">.mp4 · H.264 video · AAC stereo audio - saved next to the video as <i>name</i>_facebook.mp4</div>'
       + '<div style="display:grid;grid-template-columns:auto 1fr;gap:6px 8px;align-items:center"><span>Frame rate</span>' + sel("lbConvFps", OPTS.fps, get("fps", "30"))
       + "<span>Audio</span>" + sel("lbConvAudio", OPTS.audio, get("audio", "128")) + "<span>Quality</span>" + sel("lbConvQ", OPTS.quality, get("quality", "standard")) + "</div>"
-      + '<div style="display:flex;gap:6px;align-items:center;margin-top:10px"><button type="button" id="lbConvGo">⇩ Convert</button><span id="lbConvSay" style="color:var(--dim,#999);flex:1"></span></div>';
+      + '<div style="display:flex;gap:6px;align-items:center;margin-top:10px"><button type="button" id="lbConvGo">⇩ Convert</button><span id="lbConvSay" style="color:var(--dim,#999);flex:1"></span></div><div id="lbConvWhere" style="color:var(--dim,#999);font-size:.72rem;margin-top:4px;word-break:break-all"></div>';
     var d = $("lb"); (d || doc.body).appendChild(p);
     $("lbConvX").onclick = function () { p.hidden = true; };
     ["lbConvFps", "lbConvAudio", "lbConvQ"].forEach(function (id) { $(id).onchange = function () { put({ lbConvFps: "fps", lbConvAudio: "audio", lbConvQ: "quality" }[id], $(id).value); }; });
@@ -48,10 +57,21 @@
           fetch("/api/videoconvert/status?id=" + encodeURIComponent(j.id)).then(function (r) { return r.json(); }).then(function (s) {
             if (s.state === "running") { var pc = Math.round((s.pct || 0) * 100) + " %"; sayP("converting… " + pc); if (B && id && B.update) B.update(id, "📘 Converting for Facebook… " + pc); setTimeout(poll, 500); return; }
             if (s.state === "done") {
-              fin(true, '✓ saved as <b>' + s.name + '</b> <button class="ghost" type="button" id="lbConvShow" title="Show it in this dialog">▶ show</button>');
-              var sh = $("lbConvShow"); if (sh) sh.onclick = function () { try { if (typeof lbOpen === "function") lbOpen([{ kind: "video", url: s.url, name: s.name }], 0); else root.open(s.url, "_blank"); } catch (e) { root.open(s.url, "_blank"); } };   // eslint-disable-line no-undef
-              try { if (typeof refreshGallery === "function") refreshGallery(); if (typeof refreshAssets === "function") refreshAssets(); } catch (e) { /* fine */ }   // eslint-disable-line no-undef
-              ok(s); return;
+              // 3.305.0 (Tim: "when saving a converted video file, save it to the same folder that the save button will save it to"):
+              // the result goes where 💾 Save puts things - the last Save-as folder (static/saveas.js; none yet = Save as… once)
+              var shown = function (where) {
+                fin(true, '✓ <b>' + esc(s.name) + '</b> ' + where + ' <button class="ghost" type="button" id="lbConvShow" title="Show it in this dialog">▶ show</button>');
+                var sh = $("lbConvShow"); if (sh) sh.onclick = function () { try { if (typeof lbOpen === "function") lbOpen([{ kind: "video", url: s.url, name: s.name }], 0); else root.open(s.url, "_blank"); } catch (e) { root.open(s.url, "_blank"); } };   // eslint-disable-line no-undef
+                try { if (typeof refreshGallery === "function") refreshGallery(); if (typeof refreshAssets === "function") refreshAssets(); } catch (e) { /* fine */ }   // eslint-disable-line no-undef
+                ok(s);
+              };
+              var SA = root.SaveAs;
+              if (!SA || !SA.save) { shown("saved next to the video"); return; }
+              sayP("saving to 💾 Save's folder…");
+              SA.save({ url: s.url, name: s.name, kind: "video" }).then(function (r) {
+                shown(r && r.ok ? "saved to " + esc(r.path || r.dir || "the Save folder") : "converted (kept next to the video - not copied to a folder)");
+              }, function () { shown("converted (kept next to the video)"); });
+              return;
             }
             fin(false, "✗ " + (s.error || "it stopped")); ok(s);
           }).catch(function (e) { fin(false, "✗ " + e.message); ok(null); });
@@ -65,7 +85,7 @@
     var g = $("lb_tgrp"); if (!g) return;
     var b = doc.createElement("button"); b.className = "ghost"; b.type = "button"; b.id = "lb_tConv"; b.textContent = "📘 Facebook MP4";
     b.title = "Convert this video for Facebook: .mp4, H.264, AAC stereo, 30 / 60 fps (ffmpeg on this computer)";
-    b.onclick = function (e) { e.stopPropagation(); var p = panel(); p.hidden = !p.hidden; if (!p.hidden) sayP(running ? "converting " + running.src + " …" : ""); };
+    b.onclick = function (e) { e.stopPropagation(); var p = panel(); p.hidden = !p.hidden; if (!p.hidden) { sayP(running ? "converting " + running.src + " …" : ""); whereLine(); } };
     g.appendChild(b);
   }
   function paint() { build(); var p = $("lbConvPanel"); if (p && !showing()) p.hidden = true; }

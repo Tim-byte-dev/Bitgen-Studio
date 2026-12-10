@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.305.0": [
+      {
+        "id": "convert-save-folder",
+        "text": "Shift-click 💾 Save in the preview to pick a folder (Save as…); then 📘 Facebook MP4 ▸ ⇩ Convert on a video: the panel says that folder and the converted .mp4 is in it",
+        "where": "the preview dialog ▸ a video"
+      },
+      {
+        "id": "convert-save-same",
+        "text": "After converting, 💾 Save on another picture still goes to the same folder (converting does not change it)",
+        "where": "the preview dialog"
+      }
+    ],
     "3.304.0": [
       {
         "id": "reflect-lean",
