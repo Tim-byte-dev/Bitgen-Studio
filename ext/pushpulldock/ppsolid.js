@@ -296,7 +296,7 @@
     if (f.type === "mirror") return "⇋ " + f.name;
     if (f.type === "hole") return "⊙ " + f.name + " - ⌀ " + fmt(f.dia) + " × " + ((f.pts || []).length || 1);
     if (f.type === "plane") return root.PPPlanes ? root.PPPlanes.label(f, fmt) : "▱ " + f.name;   // 3.299.0 (ppplanes.js)
-    if (f.type === "dimface") return "↔ " + f.name + " - " + fmt(f.value);
+    if (f.type === "dimface") return root.PPDrive ? root.PPDrive.label(f, fmt) : "↔ " + f.name + " - " + fmt(f.value);   // 3.300.0 (ppdrive.js)
     if (f.type === "split") return "⌿ " + f.name;
     if (f.type === "surfsketch") return ({ emboss: "⧈ ", deboss: "▣ ", boss: "⬆ ", pocket: "⬇ ", cut: "⌧ ", path: "〰 " }[f.use] || "✏ ") + f.name + " - " + (f.how === "wrap" ? "wrapped" : "projected") + (+f.turn ? ", turned " + f.turn + "°" : "") + (f.size && +f.size !== 100 ? ", " + f.size + " %" : "")
       + (f.use === "emboss" || f.use === "deboss" ? ", " + (f.use === "emboss" ? "embossed " : "debossed ") + fmt(f.height) + (f.flat ? (f.use === "emboss" ? " flat top" : " flat floor") : "") : "")
@@ -384,7 +384,7 @@
   const fresh = (json) => G().fromJson(JSON.parse(json));
   const pickedSolids = (st) => { const ids = []; (st.sel.f || []).forEach((id) => { const F = G().face(st.M, id); const so = F && F.grp ? solidByGroup(st.M, F.grp) : null; if (so && !ids.includes(so.id) && F.grp !== st.group) ids.push(so.id); }); return ids; };
   const nameFor = (M, base) => { let n = 1; while (solids(M).some((s) => s.name === base + " " + n)) n++; return base + " " + n; };
-  const NAMES = { displace: "Depth map", faceoffset: "Offset face", edgecurve: "Curve edge", pushface: "Push/Pull", offsetface: "Offset", vmove: "Move corners", facesweep: "Sweep face", surfsketch: "Surface sketch", spine: "Spine" };   // 3.226.0: + 🧵   // 3.176.0: + ✏   // 3.170.0: + ⤳   // 3.165.0
+  const NAMES = { displace: "Depth map", faceoffset: "Offset face", edgecurve: "Curve edge", pushface: "Push/Pull", offsetface: "Offset", vmove: "Move corners", facesweep: "Sweep face", surfsketch: "Surface sketch", spine: "Spine", dimface: "Distance" };   // 3.300.0: + ↔   // 3.226.0: + 🧵   // 3.176.0: + ✏   // 3.170.0: + ⤳   // 3.165.0
   const featName = (so, type) => { const n = (so ? so.body.features.filter((f) => f.type === type).length : 0) + 1; return (NAMES[type] || type[0].toUpperCase() + type.slice(1)) + " " + n; };
   const lenVal = (text) => { const v = G().parseVcb(String(text).replace(/\s+/g, "")); return v && v.vals.length ? String(r6(v.vals[0] * MM)) : null; };
 
@@ -465,7 +465,7 @@
     }
     return { M, so };
   }
-  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv", "pshape", "dia", "pw", "ph", "wall", "fpts", "pts", "kind", "thru", "cbDia", "cbDepth", "csDia", "csAngle", "tip", "of", "count", "spacing", "dir2", "count2", "spacing2", "center", "n", "o", "how", "turn", "size", "ox", "oy", "use", "height", "flat", "place", "map", "strength", "mid", "invert", "smooth", "grid", "fade", "spread", "rim", "detail", "planeId", "ref2", "hinge"];   // 3.299.0: + ▱ a plane's (ppplanes.js) and ⇋ across it   // 3.242.0: + 🗺 a depth map's   // 3.179.0: + 〰 a pipe's place (dia is the pipe's)   // 3.177.0: + ⧈ emboss / ▣ deboss   // 3.176.0: + ✏ a surface sketch's   // 3.175.0: + ⊙ ⊞ ⇋   // 3.173.0: + ⤳ the face's points (its handles)   // 3.171.0: + a ◯ pipe's   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
+  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv", "pshape", "dia", "pw", "ph", "wall", "fpts", "pts", "kind", "thru", "cbDia", "cbDepth", "csDia", "csAngle", "tip", "of", "count", "spacing", "dir2", "count2", "spacing2", "center", "n", "o", "how", "turn", "size", "ox", "oy", "use", "height", "flat", "place", "map", "strength", "mid", "invert", "smooth", "grid", "fade", "spread", "rim", "detail", "planeId", "ref2", "hinge", "value", "move", "a", "b"];   // 3.300.0: + ↔ a driving distance's (ppdrive.js)   // 3.299.0: + ▱ a plane's (ppplanes.js) and ⇋ across it   // 3.242.0: + 🗺 a depth map's   // 3.179.0: + 〰 a pipe's place (dia is the pipe's)   // 3.177.0: + ⧈ emboss / ▣ deboss   // 3.176.0: + ✏ a surface sketch's   // 3.175.0: + ⊙ ⊞ ⇋   // 3.173.0: + ⤳ the face's points (its handles)   // 3.171.0: + a ◯ pipe's   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
   const pickKeys = (d) => { const o = {}; KEYS.forEach((k) => { if (d[k] != null) o[k] = d[k]; }); return o; };
   const assign = (f, d) => Object.assign(f, pickKeys(d));
   /** build the draft (debounced) and show it */
@@ -873,7 +873,7 @@
     if (k === "dist" && s.auto && s.d.into && s.d.into !== "new" && !s.intoHand) s.d.into = (+v < 0 ? "cut:" : "join:") + s.d.into.split(":")[1];
   }
   /** the Measurements box (type a number + Enter, as for Push/Pull) -> the open tool's main value */
-  const MAIN = { displace: ["strength", "Strength"], surfsketch: ["height", "Height"], extrude: ["dist", "Distance"], revolve: ["angle", "Angle"], fillet: ["radius", "Radius"], chamfer: ["dist", "Distance"], shell: ["thick", "Thickness"], pushface: ["dist", "Distance"], offsetface: ["inset", "Inset"], facesweep: ["dist", "Distance"], faceoffset: ["dist", "Offset"] };   // 3.177.0: + ⧈ a typed height
+  const MAIN = { displace: ["strength", "Strength"], surfsketch: ["height", "Height"], extrude: ["dist", "Distance"], revolve: ["angle", "Angle"], fillet: ["radius", "Radius"], chamfer: ["dist", "Distance"], shell: ["thick", "Thickness"], pushface: ["dist", "Distance"], offsetface: ["inset", "Inset"], facesweep: ["dist", "Distance"], faceoffset: ["dist", "Offset"], dimface: ["value", "Distance"] };   // 3.300.0: + ↔   // 3.177.0: + ⧈ a typed height
   function vcb(text) {
     const s = U.sess, m = s && (s.d && s.d.pshape ? (s.d.pshape === "round" ? ["dia", "Diameter"] : ["pw", "Width"]) : MAIN[s.type]); if (!m) return false;   // 3.171.0: ⊚ a typed size
     const v = m[0] === "angle" ? (Number.isFinite(parseFloat(text)) && parseFloat(text) !== 0 ? String(parseFloat(text)) : null) : lenVal(text);
@@ -945,6 +945,7 @@
       return out;
     }
     if (f.type === "plane" && root.PPPlanes) return root.PPPlanes.handles(f, toW) || out;   // 3.299.0: ▱ an offset plane's arrow
+    if (f.type === "dimface" && root.PPDrive) return root.PPDrive.handles(f, toW) || out;   // 3.300.0: ↔ the distance's arrow on the 2nd face
     if (f.type === "facesweep" && g.so && root.PPFlex && root.PPFlex.sweepHandles) return root.PPFlex.sweepHandles(f, g.so, setField);   // 3.173.0: ⤳ on the model
     if (f.type === "surfsketch" && ["emboss", "deboss", "boss", "pocket"].includes(f.use) && f.at && Array.isArray(f.at.o)) {   // 3.177.0: ⧈ / ▣ an arrow out of (into) the touch point = Height; 3.178.0: + ⬆ / ⬇
       const hv = numOf(f.height), sg = f.use === "emboss" || f.use === "boss" ? 1 : -1, n = f.at.n, L = Math.hypot(n[0], n[1], n[2]) || 1; if (hv == null) return out;

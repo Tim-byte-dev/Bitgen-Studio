@@ -37,11 +37,15 @@ the whole product (CAM, simulation, drawings, assemblies, data management …).
    following their own planes (a slanted side extended on its slope), a round face's radius changed (a hole / a post, both half
    faces); right-click a solid's face = ⬍ / ⇧ / ⧈ Inset. Found on the way: an edge picked through a perspective view was tested at the screen's point, not the
    3D one (a far edge looked hidden) - the 3D point nearest the ray now.
-3. 🟡 **Construction planes, patterns, mirror, holes and driving dimensions** in the Sketcher (the engine has them).
+3. ✅ **Construction planes, patterns, mirror, holes and driving dimensions** in the Sketcher (the engine has them).
    ✅ (3.175.0) ⊙ Hole (◇ Pick faces: simple / counterbore / countersink, a depth or right through), ⊞ Pattern (a row / grid or round
    an axis, of the whole solid or one step) and ⇋ Mirror (across a picked face or a plane facing X / Y / Z) - the world's axes mapped
    to the solid's own (ppfeat.js). Found on the way: the mesh cache can hold an undone preview's mesh - a solid's box is now read off
-   its faces in the model. ❌ (next, 3b) construction planes + driving dimensions.
+   its faces in the model. ✅ (3.299.0) ▱ Plane from a solid (◇ Faces: offset / at an angle / midway; ◇ Corners: through 3) - a step in
+   its timeline, in Construction ▸ Planes (click = the sketch plane), ⇋ Mirror across it (ppplanes.js); a plane keeps its place when
+   its face moves later. Found on the way: a pick panel's keys not in ppsolid's KEYS were lost on ✓ OK (⇋ across a plane saved with no
+   plane). ✅ (3.300.0) ↔ Distance between two picked parallel faces - a driving step: the 2nd / 1st / both faces move to it, ≡ Flush,
+   ✎ later and they follow (ppdrive.js).
 
 **Round I-A+ - Tim's flexible parts (asked on 4 Dec 2026: "rotate face … acts like a loft or sweep", "draw a 3d path and assign
 a solid to that path", "move nodes on the path with bezier curves and the solid changes in realtime", "isolate the curve and

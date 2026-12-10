@@ -66,6 +66,7 @@
   /** the open panel's fields (ppsolid paintSess) - f: {row, lenIn, numIn, selIn, chkIn, set, d, so} */
   function fields(T, f) {
     if (T === "plane") return !!(root.PPPlanes && root.PPPlanes.fields(f));   // 3.299.0: ▱ (ppplanes.js)
+    if (T === "dimface") return !!(root.PPDrive && root.PPDrive.fields(f));   // 3.300.0: ↔ (ppdrive.js)
     const { d, so, lenIn, selIn, row } = f, set = (k, v, again) => { f.set(k, v); if (again) f.paint(); };
     const ofOpts = [["", "The whole solid"]].concat(((so && so.body.features) || []).filter((x) => MATERIAL.includes(x.type) && x.id !== (f.fid || "")).map((x) => [x.id, x.name]));
     const cnt = (label, k, title, min) => { const i = el("input"); i.type = "number"; i.step = "1"; i.min = String(min); i.value = d[k]; i.dataset.k = k; i.onchange = () => { const v = Math.round(parseFloat(i.value)); if (!(v >= min) || v > 400) { i.value = d[k]; return; } set(k, String(v), k === "count2"); }; row(label, i, title); };

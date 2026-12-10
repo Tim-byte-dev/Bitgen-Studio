@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.300.0": [
+      {
+        "id": "drive-distance",
+        "text": "A box ▸ ◇ Pick ▸ ▢ Faces ▸ its top, Ctrl+click its bottom ▸ ↔ Distance: type a new height ▸ ✓ OK - the box is that tall; a '↔ Distance 1 = …' step in the timeline",
+        "where": "📏 Sketcher ▸ a solid"
+      },
+      {
+        "id": "drive-edit",
+        "text": "✎ the ↔ step in the timeline ▸ type another distance (or in the Measurements box + Enter) ▸ ✓ OK - the faces follow",
+        "where": "📏 Sketcher ▸ the timeline"
+      },
+      {
+        "id": "drive-moves",
+        "text": "↔ Distance ▸ Moves: the 1st face / both, half each - which side grows; drag the arrow on the 2nd face",
+        "where": "📏 Sketcher ▸ ↔ Distance panel"
+      },
+      {
+        "id": "drive-flush",
+        "text": "An L-shaped solid: pick its two tops ▸ ↔ Distance ▸ ≡ Flush - the lower top comes level with the other",
+        "where": "📏 Sketcher ▸ ↔ Distance panel"
+      }
+    ],
     "3.299.0": [
       {
         "id": "plane-offset",

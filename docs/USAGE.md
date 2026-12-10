@@ -11451,6 +11451,18 @@ A plane that belongs to a solid - to draw in, or to mirror across - made from it
   **⊥** looks straight at it.
 - **⇋ Mirror** on that solid offers **Across: ▱ Plane n**.
 
+### ↔ Driving distances between faces (3.300.0)
+
+A distance that holds two faces of a solid apart - change the number and the faces move.
+
+- Pick a solid, **◇ Pick ▸ ▢ Faces**, click a face and **Ctrl+click** a second one **parallel** to it, then **↔ Distance**. The panel
+  starts at the gap they have now. **Distance**: type it, drag its arrow on the second face, or type it in the Measurements box +
+  Enter. **Moves**: **the 2nd face** (the one clicked last), **the 1st face**, or **both, half each**. Two faces that face the same
+  way (two tops, two sides) get **≡ Flush** - 0, brought level.
+- **✓ OK** makes a **↔ Distance n** step in the timeline. **✎** on it later changes the distance and the faces follow - e.g. a
+  block's height set by the number, not by pushing its top. The faces are found again by their points each time the solid is
+  built; if an earlier step moves one far away, the step turns red and says so.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.
