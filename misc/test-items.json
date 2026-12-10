@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.314.0": [
+      {
+        "id": "draw-holepos",
+        "text": "A solid with two or three holes not in a line: 📐 Drawing - the top view has a row of values under it (0 at its left edge, then each hole's centre across) and a column left of it (0 at its bottom edge, then each hole's centre up)",
+        "where": "📏 Sketcher ▸ the solid's panel ▸ 📐 Drawing"
+      },
+      {
+        "id": "draw-centremarks",
+        "text": "In that drawing every hole seen as a circle has a centre mark (two thin dash-dot lines across it), and the ⌀ callouts are still there",
+        "where": "📏 Sketcher ▸ 📐 Drawing"
+      },
+      {
+        "id": "draw-holeclose",
+        "text": "Two holes close together (a few mm apart): their values under the view are pushed apart so they don't overlap, each with a short jog back to its hole's line; a round bar (⬚ cylinder) gets no position values, only its ⌀",
+        "where": "📏 Sketcher ▸ 📐 Drawing"
+      }
+    ],
     "3.313.0": [
       {
         "id": "draw-section",

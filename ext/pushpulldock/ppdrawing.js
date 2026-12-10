@@ -13,8 +13,13 @@
  * 3.313.0 (FUSION-GAP 9 - Tim: "do next please, don't we already have a section slider?"): SECTION A-A - with the ✂ section slider
  * cutting, the drawing gets a hatched section view of the cut (taken from the slider's plane, seen from the cut-away side) in place
  * of the iso view, and the cutting-plane line A-A (dash-dot, the letters at its ends) on the flat view that sees the plane edge-on.
- * Pure (Node: scripts/test-pp320700.js, test-pp331300.js): weld, edgeList, VIEWS, basisOf, viewLines, circlesOf, scaleFor, sectionOf,
- * sheet (o.section = {n, k}: the plane n · q = k, mm).
+ *
+ * 3.314.0 (FUSION-GAP 9): HOLE POSITIONS - every ⌀ seen as a circle in a flat view gets a centre mark and is located from that view's
+ * datum edges (its left = 0 across, its bottom = 0 up) by ordinate dimensions: one row below the view (the values standing up, the
+ * lines jogged apart where holes sit close) and one column left of it; one value per distinct position, a round bar's own outline
+ * (a circle spanning the view) left out.
+ * Pure (Node: scripts/test-pp320700.js, test-pp331300.js, test-pp331400.js): weld, edgeList, VIEWS, basisOf, viewLines, circlesOf,
+ * scaleFor, sectionOf, ordsOf, spread, sheet (o.section = {n, k}: the plane n · q = k, mm).
  */
 (function (root) {
   "use strict";
@@ -144,6 +149,32 @@
     });
     return out;
   }
+  /** 3.314.0: hole positions - a flat view's ⌀ groups located from its datum edges (box.x0 = 0 across, box.y0 = 0 up) ->
+   *  {x: [{v, p, r}], y: [{v, p, r}]} sorted by v, one per distinct position (mm); the circle nearest the row / column carries the line
+   *  (x: the lowest, y: the leftmost); a circle spanning the whole view across that axis (a round bar's outline) and a centre ON the
+   *  datum (v = 0) are left out */
+  function ordsOf(groups, box) {
+    const tol = Math.max(1e-3, Math.hypot(box.x1 - box.x0, box.y1 - box.y0) * 1e-5), res = { x: [], y: [] };
+    (groups || []).forEach((g) => g.ps.forEach((p) => [["x", 0, box.x0, box.x1], ["y", 1, box.y0, box.y1]].forEach(([ax, i, a0, a1]) => {
+      if (Math.abs(p[i] - g.r - a0) < tol * 10 && Math.abs(p[i] + g.r - a1) < tol * 10) return;
+      const v = p[i] - a0; if (v < tol) return;
+      const L = res[ax], o = L.find((e) => Math.abs(e.v - v) < tol), key = p[1 - i] - g.r;
+      if (!o) L.push({ v, p, r: g.r }); else if (key < o.p[1 - i] - o.r) { o.p = p; o.r = g.r; }
+    })));
+    res.x.sort((a, b) => a.v - b.v); res.y.sort((a, b) => a.v - b.v);
+    return res;
+  }
+  /** 3.314.0: label slots for positions xs (ascending), gap apart at least: labels that would crowd form a run centred on their
+   *  positions' mean (runs that then touch merge), lone labels stay on their own line */
+  function spread(xs, gap) {
+    const R = [];
+    xs.forEach((x) => {
+      R.push({ n: 1, sum: x, a: x });
+      while (R.length > 1) { const q = R[R.length - 2], r = R[R.length - 1]; if (q.a + q.n * gap <= r.a + 1e-9) break; R.pop(); q.n += r.n; q.sum += r.sum; q.a = q.sum / q.n - ((q.n - 1) * gap) / 2; }
+    });
+    const out = []; R.forEach((r) => { for (let j = 0; j < r.n; j++) out.push(r.a + j * gap); });
+    return out;
+  }
   const SCALES = [10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001];
   const scaleName = (s) => (s >= 1 ? s + ":1" : "1:" + Math.round(1 / s));
   /** the biggest usual scale that fits W (x) × D (y) × H (z) mm in third-angle views on an area aw × ah mm (gap between) */
@@ -177,8 +208,24 @@
     const dimV = (ya, yb2, x, xRef, val) => '<g class="dim"><line x1="' + (xRef + 1.5).toFixed(3) + '" y1="' + ya.toFixed(3) + '" x2="' + (x + 1.5).toFixed(3) + '" y2="' + ya.toFixed(3) + '"/><line x1="' + (xRef + 1.5).toFixed(3) + '" y1="' + yb2.toFixed(3) + '" x2="' + (x + 1.5).toFixed(3) + '" y2="' + yb2.toFixed(3) + '"/><line x1="' + x.toFixed(3) + '" y1="' + ya.toFixed(3) + '" x2="' + x.toFixed(3) + '" y2="' + yb2.toFixed(3) + '"/>' + arrow([x, ya], [x, yb2]) + '<text x="' + (x - 1.2).toFixed(3) + '" y="' + ((ya + yb2) / 2).toFixed(3) + '" text-anchor="middle" transform="rotate(-90 ' + (x - 1.2).toFixed(3) + " " + ((ya + yb2) / 2).toFixed(3) + ')">' + val + "</text></g>";
     ["front", "top", "right"].forEach((k) => {
       const V = views[k], bx = V.box, org = place[k], w = (bx.x1 - bx.x0) * s, h = (bx.y1 - bx.y0) * s;
+      const O = (V.ords = ordsOf(V.circles, bx)), row = org[1] + 4, tw = (t) => String(t).length * 2.05;   // 3.314.0: hole positions
+      const nameY = O.x.length ? row + 3 + Math.max(tw("0"), ...O.x.map((e) => tw(num(e.v)))) + 4.5 : org[1] + 9;
+      V.nameY = nameY;
       out.push('<g id="v-' + k + '">' + poly(k, V.hid, s, org, bx, "hid") + poly(k, V.vis, s, org, bx, "vis"));
-      out.push('<text class="vn" x="' + (org[0] + w / 2).toFixed(3) + '" y="' + (org[1] + 9).toFixed(3) + '" text-anchor="middle">' + VIEWS[k].name + "</text>");
+      out.push('<text class="vn" x="' + (org[0] + w / 2).toFixed(3) + '" y="' + nameY.toFixed(3) + '" text-anchor="middle">' + VIEWS[k].name + "</text>");
+      const ln = (a, b, c, d) => '<line x1="' + a.toFixed(3) + '" y1="' + b.toFixed(3) + '" x2="' + c.toFixed(3) + '" y2="' + d.toFixed(3) + '"/>';
+      // 3.314.0: a centre mark on every ⌀ (its two centre lines a little past the rim)
+      V.circles.forEach((g) => g.ps.forEach((q) => { const c = pt(k, q, s, org, bx), e = g.r * s + 1.5; out.push('<g class="cl">' + ln(c[0] - e, c[1], c[0] + e, c[1]) + ln(c[0], c[1] - e, c[0], c[1] + e) + "</g>"); }));
+      // 3.314.0: the ordinate row below the view (0 = its left edge) - lines from each hole's centre mark down, jogged to their slots
+      if (O.x.length) {
+        const it = [{ v: 0, X: org[0], y0: org[1] + 1.5 }].concat(O.x.map((e) => { const c = pt(k, e.p, s, org, bx); return { v: e.v, X: c[0], y0: c[1] + e.r * s + 1.5 }; })), sl = spread(it.map((e) => e.X), 3.8);
+        out.push('<g class="dim ord ordx">' + it.map((e, i) => ln(e.X, e.y0, e.X, row) + ln(e.X, row, sl[i], row + 2) + '<text x="' + (sl[i] + 1.2).toFixed(3) + '" y="' + (row + 3).toFixed(3) + '" text-anchor="end" transform="rotate(-90 ' + (sl[i] + 1.2).toFixed(3) + " " + (row + 3).toFixed(3) + ')">' + num(e.v) + "</text>").join("") + "</g>");
+      }
+      // …and the column left of it (0 = its bottom edge) - lines from each hole's centre mark left
+      if (O.y.length) {
+        const col = org[0] - 4, it = [{ v: 0, Y: org[1], x0: org[0] - 1.5 }].concat(O.y.map((e) => { const c = pt(k, e.p, s, org, bx); return { v: e.v, Y: c[1], x0: c[0] - e.r * s - 1.5 }; })), sl = spread(it.map((e) => -e.Y), 3.8).map((y) => -y);
+        out.push('<g class="dim ord ordy">' + it.map((e, i) => ln(e.x0, e.Y, col, e.Y) + ln(col, e.Y, col - 2, sl[i]) + '<text x="' + (col - 3).toFixed(3) + '" y="' + (sl[i] + 1.2).toFixed(3) + '" text-anchor="end">' + num(e.v) + "</text>").join("") + "</g>");
+      }
       out.push(dimH(org[0], org[0] + w, org[1] - h - 7, org[1] - h, num(bx.x1 - bx.x0)));
       out.push(dimV(org[1], org[1] - h, org[0] + w + 7, org[0] + w, num(bx.y1 - bx.y0)));
       V.circles.forEach((g) => {
@@ -218,12 +265,13 @@
     const css = "svg{background:#fff}.vis{fill:none;stroke:#000;stroke-width:.5;stroke-linejoin:round;stroke-linecap:round}.hid{fill:none;stroke:#000;stroke-width:.25;stroke-dasharray:2 1.2}"
       + ".dim line{stroke:#1a5fb4;stroke-width:.18}.dim text{fill:#1a5fb4;font:3.5px sans-serif}.ah{fill:#1a5fb4;stroke:none}.vn{font:bold 3.5px sans-serif;fill:#000}"
       + ".cut{fill:url(#hatch);fill-rule:evenodd;stroke:#000;stroke-width:.5;stroke-linejoin:round}.cutline line{stroke:#000;stroke-width:.35;stroke-dasharray:6 1.2 1 1.2}.cutline text{font:bold 4px sans-serif;fill:#000}"   // 3.313.0: SECTION A-A
+      + ".cl line{stroke:#000;stroke-width:.18;stroke-dasharray:3 .8 .6 .8}"   // 3.314.0: centre marks
       + ".tb rect{fill:none;stroke:#000;stroke-width:.5}.tb text{font:3.5px sans-serif;fill:#000}.tb .big{font:bold 5px sans-serif}.tb .sm{font:2.5px sans-serif;fill:#555}";
     const svg = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + SW + 'mm" height="' + SH + 'mm" viewBox="0 0 ' + SW + " " + SH + '"><title>' + name + "</title><style>" + css + '</style><rect x="0" y="0" width="' + SW + '" height="' + SH + '" fill="#fff"/><rect x="' + (M - 3) + '" y="' + (M - 3) + '" width="' + (SW - 2 * M + 6) + '" height="' + (SH - 2 * M + 6) + '" fill="none" stroke="#000" stroke-width=".7"/>' + out.join("") + "</svg>\n";
     return { svg: SEC ? svg.replace("<style>", '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="2" height="2" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="2" stroke="#000" stroke-width=".2"/></pattern></defs><style>') : svg, scale: s, scaleName: scaleName(s), views, circles: circ, section: SEC };
   }
 
-  const pure = { weld, edgeList, VIEWS, basisOf, viewLines, under, chain, circlesOf, scaleFor, scaleName, sectionOf, sheet };
+  const pure = { weld, edgeList, VIEWS, basisOf, viewLines, under, chain, circlesOf, scaleFor, scaleName, sectionOf, ordsOf, spread, sheet };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 

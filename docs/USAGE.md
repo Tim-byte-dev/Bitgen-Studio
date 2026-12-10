@@ -11572,6 +11572,17 @@ The ✂ section slider (on the right of the view) is the live cut in 3D; the dra
 - With the slider off (or its cut missing the solid) the drawing has the iso view as before. Only the first cut is drawn when the
   slider cuts from both ends or as a box.
 
+### 📐 Hole positions on the drawing (3.314.0)
+
+**📐 Drawing** now says where each hole is, not just how big it is.
+
+- Every hole (any round edge seen as a circle) gets a **centre mark** - two thin dash-dot lines crossing at its middle.
+- In each flat view that sees holes as circles, they are located from that view's **datum edges**: a row of values **under** the
+  view measured across from its left edge (0 there), and a column **left** of it measured up from its bottom edge (0 there). Each
+  value has a line back to its hole's centre mark. Holes in a line share one value.
+- Values that would overlap (holes a few mm apart) are pushed apart, each with a short jog back to its own line.
+- A round bar's own outline is not located (its ⌀ says enough). Views that see the holes side-on (as hidden lines) get no values.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.
