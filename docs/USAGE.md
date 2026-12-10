@@ -14228,6 +14228,9 @@ so there is nothing to download.
 (3.305.0) The converted file also goes where **💾 Save** puts things - the folder you last picked with **Save as…** (Shift-click
 💾 Save to pick another); the panel shows that folder. With no folder picked yet it asks once (cancel = it stays next to the video
 only). Save as… is what changes that folder; converting never does.
+(3.306.0) The file now follows Meta's upload rules to the letter: no edit lists in the .mp4 (Facebook refuses those), its index at
+the front, closed groups of frames, at most 1920 pixels across, and BT.709 colour tags - a video made by an AI model often carries
+an sRGB tag that video players do not expect; it is re-tagged. Convert again any file made before 3.306.0 that Facebook would not play.
 
 ## ◧ WYSIWYG blocks, 📱 phone + tablet layout, ⇡ auto-hide (2.866.0)
 

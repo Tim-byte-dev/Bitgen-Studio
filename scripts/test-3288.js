@@ -11,7 +11,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 check("outName: <base>_facebook.mp4 next to the source; -2, -3 … never over a file; a converted file again = not _facebook_facebook", V.outName("/x/clip.mov", () => false) === "clip_facebook.mp4" && V.outName("/x/clip.mov", (n) => n === "clip_facebook.mp4") === "clip_facebook-2.mp4" && V.outName("/x/clip_facebook.mp4", () => false) === "clip_facebook.mp4");
 check("fpsFor: 30 / 60 as asked; its own rate kept but at most 60 (Facebook's most)", V.fpsFor(24, 30) === 30 && V.fpsFor(24, "60") === 60 && V.fpsFor(25, "keep") === 25 && V.fpsFor(120, "keep") === 60 && V.fpsFor(0, "keep") === 30 && V.fpsFor(24, undefined) === 30);
 const A = V.argsFor("in.mov", "out.mp4", { fps: 30, audio: 192, quality: "high" }, { fps: 24, audio: true }).join(" "), A2 = V.argsFor("in.mov", "out.mp4", {}, { fps: 24, audio: false }).join(" ");
-check("argsFor: H.264 High yuv420p, even size, AAC stereo 48 kHz at the kbps asked, +faststart, progress on stdout; no audio stream = no audio args; defaults 30 fps / 128 kbps / standard", /-c:v libx264 -profile:v high/.test(A) && /fps=30,scale=trunc\(iw\/2\)\*2:trunc\(ih\/2\)\*2,format=yuv420p/.test(A) && /-c:a aac -b:a 192k -ac 2 -ar 48000/.test(A) && /-crf 18/.test(A) && /-movflags \+faststart/.test(A) && /-progress pipe:1/.test(A) && !/aac/.test(A2) && !/0:a:0/.test(A2) && /fps=30/.test(A2) && /-crf 21/.test(A2));
+check("argsFor (pin widened 3.306.0: the long side at most 1920): H.264 High yuv420p, even size, AAC stereo 48 kHz at the kbps asked, +faststart, progress on stdout; no audio stream = no audio args; defaults 30 fps / 128 kbps / standard", /-c:v libx264 -profile:v high/.test(A) && /fps=30,(?:scale=trunc\(iw\/2\)\*2:trunc\(ih\/2\)\*2|scale=w='if\(gte\(iw,ih\),trunc\(min\(1920,iw\)\/2\)\*2,-2\)':h='if\(gte\(iw,ih\),-2,trunc\(min\(1920,ih\)\/2\)\*2\)'),format=yuv420p/.test(A) && /-c:a aac -b:a 192k -ac 2 -ar 48000/.test(A) && /-crf 18/.test(A) && /-movflags \+faststart/.test(A) && /-progress pipe:1/.test(A) && !/aac/.test(A2) && !/0:a:0/.test(A2) && /fps=30/.test(A2) && /-crf 21/.test(A2));
 check("progressOf: ffmpeg's out_time over the duration, the last one, 0..1", V.progressOf("out_time_us=1000000\nout_time_us=2500000\n", 10) === 0.25 && V.progressOf("x", 10) === 0 && V.progressOf("out_time_ms=20000000", 10) === 1);
 const probe = (f) => { const r = spawnSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,codec_type,profile,pix_fmt,width,height,avg_frame_rate,channels,sample_rate,bit_rate:format=format_name", "-of", "json", f], { encoding: "utf8" }); return JSON.parse(r.stdout || "{}"); };
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vc3288-")), src = path.join(tmp, "src.mov");
@@ -22,6 +22,18 @@ else {
   check("a real conversion (321 x 241, 25 fps, mono PCM -> 30 fps): mp4, H.264 High yuv420p 320 x 240, AAC stereo 48 kHz ~160 kbps", r.status === 0 && /mp4/.test((j.format || {}).format_name) && v.codec_name === "h264" && /High/.test(v.profile) && v.pix_fmt === "yuv420p" && v.width === 320 && v.height === 240 && v.avg_frame_rate === "30/1" && a.codec_name === "aac" && a.channels === 2 && a.sample_rate === "48000", { v, a, err: (r.stderr || "").slice(-300) });
   const buf = fs.readFileSync(out), moov = buf.indexOf("moov"), mdat = buf.indexOf("mdat");
   check("…its index (moov) before the media (mdat): it starts playing while it uploads", moov > 0 && mdat > moov, { moov, mdat });
+  // 3.306.0 (Tim: "facebook won't play this file, even after it was converted"): Meta's spec - no edit lists, the index first, BT.709
+  // colour tags (a source tagged sRGB / iec61966-2-1 - as his was - comes out BT.709), both streams starting at 0, at most 1920 across
+  {
+    const s2 = path.join(tmp, "srgb.mp4"), o2 = path.join(tmp, "fixed.mp4");
+    const mk2 = spawnSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=2560x1440:rate=30:duration=1", "-f", "lavfi", "-i", "sine=frequency=330:duration=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-color_primaries", "bt709", "-color_trc", "iec61966-2-1", "-colorspace", "bt709", "-c:a", "aac", "-shortest", s2]);
+    if (mk2.status === 0) {
+      spawnSync("ffmpeg", V.argsFor(s2, o2, { fps: 30, audio: 128 }, { fps: 30, audio: true }).filter((x) => x !== "-progress" && x !== "pipe:1"));
+      const buf = fs.readFileSync(o2), q = spawnSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,width,color_transfer,color_primaries,color_space,start_time", "-of", "json", o2], { encoding: "utf8" });
+      const ss = (JSON.parse(q.stdout || "{}").streams || []), vv = ss.find((x) => x.codec_type === "video") || {}, aa = ss.find((x) => x.codec_type === "audio") || {};
+      check("Meta's spec (3.306.0): no edit list, the index before the data, an sRGB-tagged source tagged BT.709 (transfer / primaries / matrix), video and audio both start at 0, 2560 wide -> 1920", buf.indexOf("elst") < 0 && buf.indexOf("moov") < buf.indexOf("mdat") && vv.color_transfer === "bt709" && vv.color_primaries === "bt709" && vv.color_space === "bt709" && +vv.start_time === 0 && +aa.start_time === 0 && vv.width === 1920, { elst: buf.indexOf("elst"), vv, aa });
+    }
+  }
   // start() / status() on a clip in the project's outputs
   const core = require("../lib/core"), name = "vc3288_test_" + Date.now() + ".mov", ODIR = core.pDir("output"), inOut = path.join(ODIR, name); fs.copyFileSync(src, inOut);
   const run = async () => {
