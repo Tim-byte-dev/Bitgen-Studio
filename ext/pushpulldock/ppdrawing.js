@@ -10,7 +10,11 @@
  * the iso view fitted on its own. A title strip: name, scale, millimetres, date, "third-angle projection".
  * Where: a solid's panel ▸ 📐 Drawing (that solid), ⤓ Export ▸ To this computer ▸ .svg drawing (the whole model as drawn).
  *
- * Pure (Node: scripts/test-pp320700.js): weld, edgeList, VIEWS, basisOf, viewLines, circlesOf, scaleFor, sheet.
+ * 3.313.0 (FUSION-GAP 9 - Tim: "do next please, don't we already have a section slider?"): SECTION A-A - with the ✂ section slider
+ * cutting, the drawing gets a hatched section view of the cut (taken from the slider's plane, seen from the cut-away side) in place
+ * of the iso view, and the cutting-plane line A-A (dash-dot, the letters at its ends) on the flat view that sees the plane edge-on.
+ * Pure (Node: scripts/test-pp320700.js, test-pp331300.js): weld, edgeList, VIEWS, basisOf, viewLines, circlesOf, scaleFor, sectionOf,
+ * sheet (o.section = {n, k}: the plane n · q = k, mm).
  */
 (function (root) {
   "use strict";
@@ -108,6 +112,21 @@
     });
     return out;
   }
+  /** 3.313.0: the cut of a mesh by the plane n · q = k (mm) -> {loops: [[[x, y] …]] in the plane's own view (seen along n, up = blue /
+      green), basis, box} | null - each triangle crossed by the plane gives one piece, the pieces chained into closed outlines */
+  function sectionOf(mesh, pl) {
+    const W = weld(mesh), n = unit(pl.n), k = +pl.k || 0, B = basisOf({ d: n, up: Math.abs(n[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1] }), segs = [];
+    const to2 = (q) => [dot(q, B.x), dot(q, B.y)];
+    W.T.forEach((t) => {
+      const d = t.map((i) => dot(W.P[i], n) - k), pts = [];
+      for (let e = 0; e < 3; e++) { const a = e, b = (e + 1) % 3, da = d[a], db = d[b]; if ((da < 0 && db >= 0) || (da >= 0 && db < 0)) { const f = da / (da - db), A = W.P[t[a]], Bq = W.P[t[b]]; pts.push(to2(add(A, mul(sub(Bq, A), f)))); } }
+      if (pts.length === 2 && Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]) > W.span * 1e-9) segs.push(pts);
+    });
+    if (!segs.length) return null;
+    const loops = chain(segs, W.span).filter((l) => l.length > 2), box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    loops.forEach((l) => l.forEach((q) => { box.x0 = Math.min(box.x0, q[0]); box.y0 = Math.min(box.y0, q[1]); box.x1 = Math.max(box.x1, q[0]); box.y1 = Math.max(box.y1, q[1]); }));
+    return loops.length ? { loops, basis: B, box, n, k } : null;
+  }
   /** round edges: loops of sharp edges whose corners lie on one circle (12+ of them) -> [{c, r, n}] (each once) */
   function circlesOf(W, E) {
     const adj = new Map(); E.filter(crease).forEach((e) => { (adj.get(e.a) || adj.set(e.a, []).get(e.a)).push(e.b); (adj.get(e.b) || adj.set(e.b, []).get(e.b)).push(e.a); });
@@ -173,7 +192,22 @@
     // the iso view: the space right of the side view (or above it), fitted on its own
     const rx0 = place.right[0] + Dy * s + gap + 14, isoA = { x: rx0, y: M + 6, w: SW - M - rx0 - 4, h: yb - M - 6 }, isoB = { x: place.right[0], y: M + 6, w: SW - M - place.right[0] - 4, h: place.top[1] - (Dy * s) - M - 6 };
     const ib = views.iso.box, iw = ib.x1 - ib.x0, ih = ib.y1 - ib.y0, fit = (A) => Math.min(A.w / iw, A.h / ih), A = fit(isoA) >= fit(isoB) ? isoA : isoB, is = Math.max(0, fit(A) * 0.85);
-    if (is > 0) {
+    // 3.313.0: SECTION A-A in the iso view's place (the iso left out), at the views' scale when it fits; the cutting-plane line on the
+    // flat view that sees the plane edge-on
+    const SEC = opt.section ? sectionOf(mesh, opt.section) : null;
+    if (SEC) {
+      const sb = SEC.box, sw = sb.x1 - sb.x0, sh = sb.y1 - sb.y0, ss = Math.min(s, Math.min(A.w / sw, A.h / sh) * 0.85), org = [A.x + (A.w - sw * ss) / 2, A.y + A.h - (A.h - sh * ss) / 2];
+      const d = SEC.loops.map((l) => "M" + l.map((q) => pt("sec", q, ss, org, sb).map((x) => x.toFixed(3)).join(",")).join("L") + "Z").join("");
+      out.push('<g id="v-section"><path class="cut" d="' + d + '"/><text class="vn" x="' + (org[0] + sw * ss / 2).toFixed(3) + '" y="' + Math.min(SH - M - TB - 3, org[1] + 10).toFixed(3) + '" text-anchor="middle">SECTION A-A' + (ss !== s ? " (" + scaleName(ss) + ")" : "") + "</text></g>");
+      const k0 = ["front", "top", "right"].find((k) => Math.abs(dot(SEC.n, basisOf(VIEWS[k]).d)) < 1e-3);
+      if (k0) {
+        const V = views[k0], bx = V.box, B = basisOf(VIEWS[k0]), n2 = [dot(SEC.n, B.x), dot(SEC.n, B.y)], L2 = Math.hypot(n2[0], n2[1]) || 1, u = [-n2[1] / L2, n2[0] / L2], c0 = [n2[0] * SEC.k / (L2 * L2), n2[1] * SEC.k / (L2 * L2)];
+        const span = Math.hypot(bx.x1 - bx.x0, bx.y1 - bx.y0) / 2 + 6 / s, mid = [(bx.x0 + bx.x1) / 2, (bx.y0 + bx.y1) / 2], t0 = (mid[0] - c0[0]) * u[0] + (mid[1] - c0[1]) * u[1];
+        const a = pt(k0, [c0[0] + u[0] * (t0 - span), c0[1] + u[1] * (t0 - span)], s, place[k0], bx), b = pt(k0, [c0[0] + u[0] * (t0 + span), c0[1] + u[1] * (t0 + span)], s, place[k0], bx);
+        out.push('<g class="cutline"><line x1="' + a[0].toFixed(3) + '" y1="' + a[1].toFixed(3) + '" x2="' + b[0].toFixed(3) + '" y2="' + b[1].toFixed(3) + '"/><text x="' + a[0].toFixed(3) + '" y="' + (a[1] - 1.5).toFixed(3) + '">A</text><text x="' + b[0].toFixed(3) + '" y="' + (b[1] - 1.5).toFixed(3) + '">A</text></g>');
+      }
+    }
+    if (is > 0 && !SEC) {
       const org = [A.x + (A.w - iw * is) / 2, A.y + A.h - (A.h - ih * is) / 2];
       out.push('<g id="v-iso">' + poly("iso", views.iso.vis, is, org, ib, "vis") + '<text class="vn" x="' + (org[0] + iw * is / 2).toFixed(3) + '" y="' + Math.min(SH - M - TB - 3, org[1] + 10).toFixed(3) + '" text-anchor="middle">ISOMETRIC (not to scale)</text></g>');
     }
@@ -183,12 +217,13 @@
       + '<text x="' + (SW - M - 3) + '" y="' + (ty + 14.5) + '" text-anchor="end" class="sm">bitGen Studio · Sketcher</text></g>');
     const css = "svg{background:#fff}.vis{fill:none;stroke:#000;stroke-width:.5;stroke-linejoin:round;stroke-linecap:round}.hid{fill:none;stroke:#000;stroke-width:.25;stroke-dasharray:2 1.2}"
       + ".dim line{stroke:#1a5fb4;stroke-width:.18}.dim text{fill:#1a5fb4;font:3.5px sans-serif}.ah{fill:#1a5fb4;stroke:none}.vn{font:bold 3.5px sans-serif;fill:#000}"
+      + ".cut{fill:url(#hatch);fill-rule:evenodd;stroke:#000;stroke-width:.5;stroke-linejoin:round}.cutline line{stroke:#000;stroke-width:.35;stroke-dasharray:6 1.2 1 1.2}.cutline text{font:bold 4px sans-serif;fill:#000}"   // 3.313.0: SECTION A-A
       + ".tb rect{fill:none;stroke:#000;stroke-width:.5}.tb text{font:3.5px sans-serif;fill:#000}.tb .big{font:bold 5px sans-serif}.tb .sm{font:2.5px sans-serif;fill:#555}";
     const svg = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + SW + 'mm" height="' + SH + 'mm" viewBox="0 0 ' + SW + " " + SH + '"><title>' + name + "</title><style>" + css + '</style><rect x="0" y="0" width="' + SW + '" height="' + SH + '" fill="#fff"/><rect x="' + (M - 3) + '" y="' + (M - 3) + '" width="' + (SW - 2 * M + 6) + '" height="' + (SH - 2 * M + 6) + '" fill="none" stroke="#000" stroke-width=".7"/>' + out.join("") + "</svg>\n";
-    return { svg, scale: s, scaleName: scaleName(s), views, circles: circ };
+    return { svg: SEC ? svg.replace("<style>", '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="2" height="2" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="2" stroke="#000" stroke-width=".2"/></pattern></defs><style>') : svg, scale: s, scaleName: scaleName(s), views, circles: circ, section: SEC };
   }
 
-  const pure = { weld, edgeList, VIEWS, basisOf, viewLines, under, chain, circlesOf, scaleFor, scaleName, sheet };
+  const pure = { weld, edgeList, VIEWS, basisOf, viewLines, under, chain, circlesOf, scaleFor, scaleName, sectionOf, sheet };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
@@ -224,10 +259,12 @@
     return out(m, name || "model");
   }
   function out(m, nm) {
-    let r; try { r = sheet(m, { name: nm }); } catch (e) { say("📐 Drawing: " + (e.message || e)); return null; }
+    // 3.313.0: the ✂ section slider cutting = a SECTION A-A of its (first) plane: kept side n · q + c ≥ 0 (metres) -> n · q = −1000 c (mm)
+    const SP = root.PPSection && root.PPSection.planes ? root.PPSection.planes() : [], sec = SP.length ? { n: SP[0].n.slice(), k: -SP[0].c * 1000 } : null;
+    let r; try { r = sheet(m, { name: nm, section: sec }); } catch (e) { say("📐 Drawing: " + (e.message || e)); return null; }
     const a = doc.createElement("a"); a.href = URL.createObjectURL(new Blob([r.svg], { type: "image/svg+xml" })); a.download = String(nm).replace(/[^\w .-]+/g, "_") + " drawing.svg";
     doc.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    say("📐 " + a.download + " - front / top / right + iso, scale " + r.scaleName + ", millimetres");
+    say("📐 " + a.download + " - front / top / right + " + (r.section ? "SECTION A-A (the ✂ slider's cut)" : sec ? "iso (the ✂ slider's cut misses it)" : "iso (✂ the section slider cutting = a section view instead)") + ", scale " + r.scaleName + ", millimetres");
     try { if (root.H3TestEvent) root.H3TestEvent("pp_drawing", r.scaleName); } catch (e) { /* fine */ }
     return r.svg;
   }

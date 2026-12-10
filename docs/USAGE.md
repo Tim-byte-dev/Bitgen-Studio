@@ -11562,6 +11562,16 @@ Join one component to another (or to the ground) so it moves the way the real pa
 - What is joined to a component moves with it: ✥ / ⟳ on the Box's row carries its Lid. A grounded (📌) moving side cannot be driven.
 - **⚠** on the heading checks for **interference** - whether the bodies of two components overlap - and names them.
 
+### 📐 A section view on the drawing (3.313.0)
+
+The ✂ section slider (on the right of the view) is the live cut in 3D; the drawing now shows the same cut flat on the sheet.
+
+- Set the ✂ slider so it cuts the solid where you want the section (along X, Y, Z or square to a face), then **📐 Drawing** in the
+  solid's panel. The .svg gets a **SECTION A-A** - the cut face hatched, seen from the side that was cut away - in place of the
+  iso view, and the **cutting-plane line A-A** (dash-dot, A at both ends) on the front, top or right view that sees the cut edge-on.
+- With the slider off (or its cut missing the solid) the drawing has the iso view as before. Only the first cut is drawn when the
+  slider cuts from both ends or as a box.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.
