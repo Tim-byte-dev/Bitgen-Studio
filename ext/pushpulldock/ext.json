@@ -78,6 +78,7 @@
     "ppsubdiv.js",
     "ppdecimate.js",
     "ppparams.js",
+    "ppstep.js",
     "ppviewlook.js",
     "ppreal.js",
     "ppsheetsdlg.js"

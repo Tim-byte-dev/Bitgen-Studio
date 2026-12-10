@@ -251,6 +251,7 @@ function mount(app) {
   require("./dockerCfg").mount(app);    // 2.392.0: docker.cfg - ⊞ Docker configs: the layout per set of dockers open together
   require("./dockerStatus").mount(app); // 2.381.0: docker_status.json - every dock's open / closed / hidden / size / 📌 max / maximized
   require("./tlCanvas").mount(app);     // 2.377.0: the timeline's preview canvas - its text layers' pictures
+  require("./stepFiles").mount(app);    // 3.307.0: ⤒ the Sketcher's STEP files (project models3d/) - FUSION-GAP 6
   require("./camPath").mount(app);      // 2.399.0: the timeline's 🎥 camera path - guide videos, what each model is told
   require("./seedvr2").mount(app);      // 2.400.0: ⏫ SeedVR2 video upscaling (preview dock + the ⚙ Upscaler's SeedVR2)
   require("./dlss5").mount(app);        // 2.504.0: ⚡ DLSS 5 enhance / upscale / frame generation (preview dock + the ⚙ Upscaler's DLSS 5)

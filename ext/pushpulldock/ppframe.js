@@ -48,10 +48,11 @@
     await h.newModel();
   }
   function fromComputer() {
-    const i = doc.createElement("input"); i.type = "file"; i.accept = ".pp3d,.json,.glb,.gltf,.obj";
+    const i = doc.createElement("input"); i.type = "file"; i.accept = ".pp3d,.json,.glb,.gltf,.obj,.step,.stp";
     i.onchange = async () => {
       const f = i.files && i.files[0], h = H(); if (!f) return;
       try {
+        if (/\.(step|stp)$/i.test(f.name) && root.PPStep) { await root.PPStep.bringFile(f); return; }   // 3.307.0: ⤒ a STEP file = a solid (ppstep.js)
         if (/\.(pp3d|json)$/i.test(f.name)) {
           const j = JSON.parse(await f.text()), model = j && (j.model || (Array.isArray(j.v) ? j : null)); if (!model) throw new Error("that is not a Sketcher model");
           const name = safe(f.name.replace(/\.(pp3d|json)$/i, "")) || "imported";
@@ -110,7 +111,8 @@
       { label: "✎ Rename…", run: g("Rename", rename) },
       { head: "Bring in" },
       { label: "⤒ A 3D model of the project…", run: () => h.state.V && h.importMenu(at) },
-      { label: "⤒ From this computer… (.pp3d · .glb · .gltf · .obj)", run: fromComputer },
+      { label: "⤒ From this computer… (.pp3d · .glb · .gltf · .obj · .step)", run: fromComputer },
+      { label: "🧊 A STEP solid… (.step · .stp - faces to push / fillet)", run: () => root.PPStep && root.PPStep.menu(at) },   // 3.307.0 (ppstep.js)
       { label: "🏠 A house from the House builder…", run: () => houseMenu(at) },
       { head: "Out" },
       { label: "⤓ Export… (.glb · .obj · .stl · .3mf · .svg drawing)", run: () => h.exportMenu(at) },

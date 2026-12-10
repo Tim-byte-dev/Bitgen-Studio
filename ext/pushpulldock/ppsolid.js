@@ -271,7 +271,7 @@
   }
   const fmt = (mm) => (mm != null && mm !== "" && !Number.isFinite(Number(mm)) && root.PPParams ? root.PPParams.show(mm) : G() ? G().fmtLen((+mm || 0) / MM) : (+mm / MM) + " m");   // 3.303.0: a ƒx formula shows as "width (40 mm)"
   const fmtIn = (x) => (x != null && x !== "" && !Number.isFinite(Number(x)) ? String(x) : fmt(x));   // 3.303.0: a length box shows a formula as typed
-  const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "▱", dimface: "↔", split: "⌿", facesweep: "⤳", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍", surfsketch: "✏", edgecurve: "⌒", faceoffset: "⬍", spine: "🧵", displace: "🗺" };   // 3.215.0: + ⬍   // 3.214.0: + ⌒   // 3.176.0: + ✏
+  const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "▱", dimface: "↔", split: "⌿", facesweep: "⤳", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍", surfsketch: "✏", edgecurve: "⌒", faceoffset: "⬍", spine: "🧵", displace: "🗺", stepbase: "⤒" };   // 3.307.0: + ⤒ a STEP file's solid   // 3.215.0: + ⬍   // 3.214.0: + ⌒   // 3.176.0: + ✏
   const MODEW = { join: "Join", cut: "Cut", intersect: "Intersect", new: "New" };
   function labelOf(f0) {
     if (!f0) return "";
@@ -299,6 +299,7 @@
     if (f.type === "plane") return root.PPPlanes ? root.PPPlanes.label(f, fmt) : "▱ " + f.name;   // 3.299.0 (ppplanes.js)
     if (f.type === "dimface") return root.PPDrive ? root.PPDrive.label(f, fmt) : "↔ " + f.name + " - " + fmt(f.value);   // 3.300.0 (ppdrive.js)
     if (f.type === "split") return "⌿ " + f.name;
+    if (f.type === "stepbase") return ICON.stepbase + " " + f.name + " - " + f.file + (+f.part >= 0 ? " · part " + (+f.part + 1) : "");   // 3.307.0 (ppstep.js)
     if (f.type === "surfsketch") return ({ emboss: "⧈ ", deboss: "▣ ", boss: "⬆ ", pocket: "⬇ ", cut: "⌧ ", path: "〰 " }[f.use] || "✏ ") + f.name + " - " + (f.how === "wrap" ? "wrapped" : "projected") + (+f.turn ? ", turned " + f.turn + "°" : "") + (f.size && +f.size !== 100 ? ", " + f.size + " %" : "")
       + (f.use === "emboss" || f.use === "deboss" ? ", " + (f.use === "emboss" ? "embossed " : "debossed ") + fmt(f.height) + (f.flat ? (f.use === "emboss" ? " flat top" : " flat floor") : "") : "")
       + (f.use === "boss" ? ", a boss " + fmt(f.height) : f.use === "pocket" ? ", a pocket " + fmt(f.height) : f.use === "cut" ? ", cut through" : "")
@@ -313,7 +314,7 @@
   function spanOf(so) {
     let x0 = Infinity, x1 = -Infinity; const see = (p) => { if (Array.isArray(p)) { x0 = Math.min(x0, p[0], p[1]); x1 = Math.max(x1, p[0], p[1]); } };
     const walk = (sk) => Object.values(sk || {}).forEach((s) => { (s.shapeProfiles || []).forEach((pr) => [pr.outer].concat(pr.holes || []).forEach((l) => (l || []).forEach((g) => { see(g.a); see(g.b); if (g.c) { see([g.c[0] - g.r, g.c[1] - g.r]); see([g.c[0] + g.r, g.c[1] + g.r]); } }))); (s.shapePath || []).forEach((g) => { see(g.a); see(g.b); }); });
-    walk(so.sk); (so.body.features || []).forEach((f) => { if (f.tool) walk(f.tool.snap); if (f.dist) { x1 = Math.max(x1, Math.abs(+f.dist) || 0); } });
+    walk(so.sk); (so.body.features || []).forEach((f) => { if (f.tool) walk(f.tool.snap); if (f.dist) { x1 = Math.max(x1, Math.abs(+f.dist) || 0); } if (f.type === "stepbase" && +f.span > 0) { x0 = Math.min(x0, 0); x1 = Math.max(x1, +f.span); } });   // 3.307.0: + a STEP solid's size
     return Number.isFinite(x1 - x0) ? Math.max(1, x1 - x0) : 100;
   }
   const tolOf = (so) => Math.max(0.02, Math.min(10, spanOf(so) / 1000));
@@ -385,7 +386,7 @@
   const fresh = (json) => G().fromJson(JSON.parse(json));
   const pickedSolids = (st) => { const ids = []; (st.sel.f || []).forEach((id) => { const F = G().face(st.M, id); const so = F && F.grp ? solidByGroup(st.M, F.grp) : null; if (so && !ids.includes(so.id) && F.grp !== st.group) ids.push(so.id); }); return ids; };
   const nameFor = (M, base) => { let n = 1; while (solids(M).some((s) => s.name === base + " " + n)) n++; return base + " " + n; };
-  const NAMES = { displace: "Depth map", faceoffset: "Offset face", edgecurve: "Curve edge", pushface: "Push/Pull", offsetface: "Offset", vmove: "Move corners", facesweep: "Sweep face", surfsketch: "Surface sketch", spine: "Spine", dimface: "Distance" };   // 3.300.0: + ↔   // 3.226.0: + 🧵   // 3.176.0: + ✏   // 3.170.0: + ⤳   // 3.165.0
+  const NAMES = { stepbase: "STEP", displace: "Depth map", faceoffset: "Offset face", edgecurve: "Curve edge", pushface: "Push/Pull", offsetface: "Offset", vmove: "Move corners", facesweep: "Sweep face", surfsketch: "Surface sketch", spine: "Spine", dimface: "Distance" };   // 3.300.0: + ↔   // 3.226.0: + 🧵   // 3.176.0: + ✏   // 3.170.0: + ⤳   // 3.165.0
   const featName = (so, type) => { const n = (so ? so.body.features.filter((f) => f.type === type).length : 0) + 1; return (NAMES[type] || type[0].toUpperCase() + type.slice(1)) + " " + n; };
   const lenVal = (text) => { const v = G().parseVcb(String(text).replace(/\s+/g, "")); return v && v.vals.length ? String(r6(v.vals[0] * MM)) : null; };
 
@@ -570,7 +571,8 @@
   function edit(sid, fid) {
     const st = ST(), so = solidOf(st.M, sid), f = so && so.body.features.find((x) => x.id === fid); if (!f) return;
     if (U.sess) cancel(true);
-    if (f.type === "edgecurve" && root.PPCurves && root.PPCurves.showSolid) { root.PPCurves.showSolid(sid, fid); return; }   // 3.214.0: ✎ = its round handles on the solid
+    if (f.type === "edgecurve" && root.PPCurves && root.PPCurves.showSolid) { root.PPCurves.showSolid(sid, fid); return; }
+    if (f.type === "stepbase") { if (root.PPStep) root.PPStep.edit(sid, fid); return; }   // 3.307.0: ⤒ a STEP base has no settings (ppstep.js says so)   // 3.214.0: ✎ = its round handles on the solid
     const one = f.type === "combine" && f.tool.features.length === 1 ? f.tool.features[0] : null, base = one || f, d = pickKeys(base);
     if (f.type === "combine") d.cmode = f.mode;
     if (base.type === "sweep") { const ps = (one ? f.tool.snap : so.sk)[base.path] || so.sk[base.path]; if (ps && ps.shapePath3) d.p3 = true; }   // 3.166.0
@@ -688,6 +690,26 @@
       say("🧊 " + so.name + " - its sizes: ⬚ in the solid panel · ↶ Ctrl+Z takes it back");
       return so.id;
     }).catch((e) => { U.err = errText(e, spec.feat.type); say("🧊 not made - " + U.err); return null; }).finally(() => { U.busy = false; paint(); });
+  }
+  /** 3.307.0: several new solids in ONE step (⤒ a STEP file's parts - ppstep.js): specs as create's -> Promise<[solid ids] | null> */
+  function createMany(specs, label) {
+    const st = ST(); if (!st || !st.M || !B3() || !Array.isArray(specs) || !specs.length) return Promise.resolve(null);
+    if (U.sess) cancel(true);
+    const before = snap(), M = fresh(before), made = [];
+    specs.forEach((spec) => {
+      const sid = M.n++, gid = M.n++;
+      const f = B3().normFeature(Object.assign({ id: "f" + Date.now().toString(36) + (++kseq).toString(36) }, spec.feat, { name: featName(null, spec.feat.type) }));
+      const so = { id: sid, gid, name: nameFor(M, spec.name || "Solid"), col: spec.col || null, body: { params: [], features: [f] }, sk: JSON.parse(JSON.stringify(spec.sk || {})), fr: JSON.parse(JSON.stringify(spec.fr)) };
+      (M.solids = M.solids || []).push(so); groupRec(M, so); made.push(so);
+    });
+    U.busy = true; paint();
+    return made.reduce((pr, so) => pr.then(() => buildMesh(so).then((r) => {
+      const own = r.warnings.find((w) => w.id === so.body.features[0].id); if (own) throw new Error(own.msg);
+      placeMesh(M, so, r.mesh);
+    })), Promise.resolve()).then(() => {
+      st.M = M; U.err = ""; P().commit(label || "solids", before); selectSolid(made[0]);
+      return made.map((so) => so.id);
+    }).catch((e) => { U.err = errText(e, specs[0].feat.type); say("🧊 not made - " + U.err); return null; }).finally(() => { U.busy = false; paint(); });
   }
   function stepOut(so) {
     const B = B3(); if (!root.Body3DOCC || !root.Body3DOCC.step) { say("⤓ STEP needs OpenCascade (static/body3docc.js)"); return; }
@@ -1084,5 +1106,5 @@
 
   root.PPSolid = Object.assign({}, pure, { TOOLS, HINT, run, startPick, startSess, paint, ok, cancel, edit, now, create, pushFace, featSet, moveCorners, curveEdge, curveEdges, addFeat, combineNow, cover, coverTargets, setField, vcb, buildMesh, state: U, sess: () => U.sess, busy: () => U.busy || !!(U.sess && !U.err && U.sess.key !== JSON.stringify(U.sess.d)),
     MESH,                                                               // 3.175.0: the built meshes (ppfeat: a solid's box)
-    handles: () => (U.sess ? handles(U.sess) : []), onScreen, dragging: () => !!drag, faceLabel, stepOf });
+    handles: () => (U.sess ? handles(U.sess) : []), onScreen, dragging: () => !!drag, faceLabel, stepOf, createMany });   // 3.307.0: + createMany (ppstep.js)
 })(typeof window !== "undefined" ? window : globalThis);

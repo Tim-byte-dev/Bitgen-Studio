@@ -9,6 +9,8 @@
  *   build(job)       -> Promise mesh {vertices, normals, triangles, edgeLines (the solid's real edges), smooth, volume}
  *   step(job)        -> Promise Blob (a STEP file of the body)
  *   buildWith(R, job) the work itself (Node: scripts/test-body3d-occ.js runs it on the same files)
+ *   3.307.0 ⤒ STEP files as solids (op "stepbase" - FUSION-GAP 6): putStep(name, text) / stepInfo(name) -> Promise {parts, size,
+ *   faces} / need(job) (the files a job reads, fetched from /api/step/file/<name> once); readStep(R, text) -> the file's shape
  * The job is Body3D.plan()'s: ops extrude / revolve (profiles of segments L / A / C / B, mode new / join / cut /
  * intersect), fillet / chamfer (edges all / top / bottom / vertical / horizontal), split (a plane, keep a side), shell.
  */
@@ -129,7 +131,66 @@
     (op.profile.holes || []).forEach((h, i) => { body = body.cut(pipe((st) => (op.morph && st.hpoly && st.hpoly[i] ? polySegs(st.hpoly[i]) : h))); });
     return body;
   }
+  /* ---------------- 3.307.0: ⤒ STEP FILES AS SOLIDS (FUSION-GAP 6 - a base feature with no history; the steps after it push /
+     fillet / cut its faces as any solid's). The file's text is fetched once (need) and read once (stepFile - kept for the 8 last
+     files), every build takes a copy. The file's solids are its PARTS; all of them are moved together so the whole file sits with
+     its foot's middle on (0, 0, 0) - a part keeps its place beside the others. A file of surfaces only is sewn into a solid when
+     they close; open surfaces are refused in words. OpenCascade reads STEP in millimetres (its own units converted). */
+  const STEPTXT = new Map(), STEPS = new Map(), STEPKEEP = 8;
+  function putStep(name, text) { STEPTXT.set(String(name), text); STEPS.delete(String(name)); }
+  function readStep(R, text) {
+    const oc = R.getOC(), fn = "/bg_step_" + Date.now().toString(36) + Math.random().toString(36).slice(2) + ".step";
+    oc.FS.writeFile(fn, typeof text === "string" ? new TextEncoder().encode(text) : text);
+    const rd = new oc.STEPControl_Reader();
+    try {
+      if (rd.ReadFile(fn) !== oc.IFSelect_ReturnStatus.IFSelect_RetDone) throw new Error("that is not a STEP file OpenCascade can read (ISO-10303-21, AP203 / AP214 / AP242)");
+      rd.TransferRoots(new oc.Message_ProgressRange());
+      if (!(rd.NbShapes() > 0)) throw new Error("the STEP file has no shapes in it");
+      return R.cast(rd.OneShape());
+    } finally { rd.delete(); try { oc.FS.unlink(fn); } catch (e) { /* gone */ } }
+  }
+  /** free (unshared) edges of a shape's faces - 0 = closed */
+  function freeEdges(R, shape) {
+    const oc = R.getOC(), sw = new oc.BRepBuilderAPI_Sewing(1e-6, true, true, true, false);
+    try { sw.Add(shape.wrapped); sw.Perform(new oc.Message_ProgressRange()); return sw.NbFreeEdges(); } finally { sw.delete(); }
+  }
+  function stepFile(R, name) {
+    if (STEPS.has(name)) { const x = STEPS.get(name); STEPS.delete(name); STEPS.set(name, x); return x; }   // the last used at the end
+    const text = STEPTXT.get(name); if (text == null) throw new Error("the STEP file " + name + " is not loaded - is it still in the project's 3D models?");
+    const shape = readStep(R, text);
+    let parts = shape instanceof R.Solid ? [shape] : (shape.solids || []).slice();
+    if (!parts.length) {
+      const faces = shape.faces || []; if (!faces.length) throw new Error("the STEP file " + name + " has no faces - nothing to build");
+      let sol = null; try { sol = R.makeSolid(faces.map((f) => R.cast(f.wrapped))); } catch (e) { sol = null; }
+      const open = sol ? freeEdges(R, sol) : 1;
+      if (!sol || open > 0 || !(R.measureVolume(sol) > 0)) throw new Error("the STEP file " + name + " holds open surfaces (" + faces.length + " faces" + (sol ? ", " + open + " edges not joined" : "") + "), not a closed solid - save it as a solid in the program it came from");
+      parts = [sol];
+    }
+    const b = shape.boundingBox.bounds, shift = [-(b[0][0] + b[1][0]) / 2, -(b[0][1] + b[1][1]) / 2, -b[0][2]];
+    const x = { parts: parts.map((p) => p.clone().translate(shift)), size: [b[1][0] - b[0][0], b[1][1] - b[0][1], b[1][2] - b[0][2]], faces: (shape.faces || []).length };
+    STEPTXT.delete(name); STEPS.set(name, x);
+    while (STEPS.size > STEPKEEP) { const k = STEPS.keys().next().value; STEPS.delete(k); }   // read again (fetched again) when it comes back
+    return x;
+  }
+  function stepPart(R, op) {
+    const S = stepFile(R, op.file);
+    if (op.part >= 0 && !S.parts[op.part]) throw new Error("the STEP file " + op.file + " has no part " + (op.part + 1) + " (it has " + S.parts.length + ")");
+    return op.part >= 0 ? S.parts[op.part].clone() : fuseAll(S.parts.map((p) => p.clone()));
+  }
+  /** the STEP files a job reads (a ⊕ combine's job too) that are not loaded -> fetched (the page) */
+  function stepNames(job, out) { (job && job.ops || []).forEach((o) => { if (o.op === "stepbase" && o.file) out.add(o.file); if (o.op === "combine" && o.job) stepNames(o.job, out); }); return out; }
+  function need(job) {
+    const miss = [...stepNames(job, new Set())].filter((n) => !STEPS.has(n) && !STEPTXT.has(n));
+    if (!miss.length || typeof root.fetch !== "function") return Promise.resolve();
+    return Promise.all(miss.map((n) => root.fetch("/api/step/file/" + encodeURIComponent(n)).then((r) => {
+      if (!r.ok) throw new Error("the STEP file " + n + " is not in the project's 3D models (" + r.status + ")");
+      return r.text();
+    }).then((t) => { if (!STEPTXT.has(n) && !STEPS.has(n)) STEPTXT.set(n, t); }))).then(() => undefined);
+  }
+  /** -> Promise {parts, size [x, y, z] mm, faces} - the file read (the import dialog's question: one solid or one each) */
+  function stepInfo(name) { return load().then((R) => need({ ops: [{ op: "stepbase", file: name }] }).then(() => { const S = stepFile(R, name); return { parts: S.parts.length, size: S.size.slice(), faces: S.faces }; })); }
   function solidOf(R, op) {
+    if (op.op === "stepbase") return stepPart(R, op);
     if (op.op === "loft") return loftOf(R, op);
     if (op.op === "sweep3") return sweep3Of(R, op);
     if (op.op === "sweep") return sweepOf(R, op);
@@ -1233,7 +1294,7 @@
     let body = null; const warnings = [], extras = [], tools = {}, sketches = {};   // 3.176.0: sketches[feature id] = a ✏ surface sketch (its curves / fences - shown, and used by the steps after it)   // 3.148.0: tools[feature id] = {t (its material, the body's space), mode} - what a Pattern / Mirror repeats   // 3.139.0: extras = the new faces / edges (sheets and lines beside the solid)
     for (const op of job.ops || []) {
       try {
-        if (op.op === "extrude" || op.op === "revolve" || op.op === "loft" || op.op === "sweep" || op.op === "sweep3") {
+        if (op.op === "extrude" || op.op === "revolve" || op.op === "loft" || op.op === "sweep" || op.op === "sweep3" || op.op === "stepbase") {   // 3.307.0: + ⤒ a STEP file's solid
           const s = solidOf(R, op);
           tools[op.id] = { t: s.clone(), mode: !body || op.mode === "new" || op.mode === "join" ? "join" : op.mode };
           if (!body || op.mode === "new") body = body && op.mode === "new" ? body.fuse(s) : s;
@@ -1344,7 +1405,7 @@
       faceGroups: (m.faceGroups || []).map((g) => [g.start, g.count, g.faceId]), edgeGroups: (e.edgeGroups || []).map((g) => [g.start, g.count, g.edgeId]) };
   }
   function build(job) {
-    return load().then((R) => {
+    return load().then((R) => need(job).then(() => R)).then((R) => {   // 3.307.0: the STEP files it reads, fetched first
       const { body, warnings, solidVol, sketches } = buildWith(R, job);
       if (!body) throw new Error(warnings.length ? warnings.map((w) => w.msg).join("; ") : "nothing to build");
       // 3.171.0: job.maxTris - a mesh past it is made again coarser (the tolerance × 2, the angle × 1.5, up to 4 times) instead
@@ -1363,8 +1424,8 @@
       return Object.assign(m, { warnings, coarse: k, sketches: sk, faceKinds: fk });
     });
   }
-  function step(job) { return load().then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace };
+  function step(job) { return load().then((R) => need(job).then(() => R)).then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
+  const Body3DOCC = { load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

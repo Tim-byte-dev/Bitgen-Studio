@@ -185,7 +185,12 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
    faces filled, a section outline, handles snap to the model's levels, ↑ ↓ step level to level, the cut follows the orbit and
    the model's changes, cut-away geometry cannot be picked. Fixed on the way: the Sketcher's own keys took the arrow keys from
    any control in the view (now a control can keep its keys - [data-ownkeys]).
-6. ❌ **STEP import** as solids (a base feature with no history, faces still pushed / filleted after it).
+6. ✅ (3.307.0) **STEP import** as solids (a base feature with no history, faces still pushed / filleted after it) - ☰ File ▸ 🧊 A STEP
+   solid… (ppstep.js): the file kept in the project's models3d (lib/stepFiles.js, routes/stepFiles.js - the same bytes twice = one copy),
+   read by OpenCascade in the page (body3docc readStep - mm), a solid whose first step is ⤒ STEP (body3d `stepbase` {file, part}); its
+   parts = ▦ a solid each (in their places) or ⊕ one, ONE undo step (PPSolid.createMany); surfaces that close are sewn into a solid,
+   open ones refused in words. Found on the way: ⤒ From this computer took only meshes - a .step there now becomes a solid; an
+   OpenCascade read holds the page - the busy pill is drawn before it starts.
 7. ❌ **Components and assemblies**: a browser tree (components, bodies, sketches, planes), solids as components, ground one,
    move / rotate them.
 8. ❌ **Joints and motion**: rigid, revolute, slider, cylindrical, ball - limits, drive a joint, animate it; interference check.

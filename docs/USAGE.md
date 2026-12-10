@@ -11502,6 +11502,23 @@ Give a size a name once and use it in any step: change the name's value and ever
 - **Rename** a parameter in the table and every step and formula using it is renamed. A parameter still used by a step cannot be
   deleted (it says which solid uses it).
 
+### ⤒ STEP files as solids (3.307.0)
+
+Bring in a part made in another CAD program as a real solid you can keep working on.
+
+- **☰ File ▸ 🧊 A STEP solid…** - **📂 From this computer…** (a .step or .stp file), or one already in the project. **⤒ From this
+  computer…** takes a .step too. The file is kept in the project's 3D models (the same file twice = one copy) and read at its real
+  size - millimetres, whatever units it was saved in. The solid sits on the ground beside what is there. A big file takes a moment;
+  the busy pill shows it.
+- The solid's first step is **⤒ STEP** - a base with no history: its sizes are not editable, but every tool after it works on its
+  faces as on any solid. **◇ Pick ▸ Faces** ▸ **⇧ Push/Pull**, **⬍ Offset face**, **⊙ Hole**; **◇ Pick ▸ Edges** ▸ **◜ Fillet** /
+  **◺ Chamfer**; **▢ Shell**, **⊕ Combine**, **✏ Draw on it** … Each is a step in its timeline after ⤒ STEP and can be changed
+  later. **✎** on the ⤒ STEP step says there is nothing to change there.
+- A file with **several parts** (an assembly) asks: **▦ A solid each** (the parts keep their places beside each other) or **⊕ One
+  solid** (all of them joined). One **↶** takes all of them away.
+- A file of surfaces that close is made into a solid; open surfaces are refused - save the part as a solid in the program it came
+  from.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.

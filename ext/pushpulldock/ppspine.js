@@ -91,6 +91,7 @@
       const f = B3().normFeature(feats[fi]); if (!f || f.off) continue;
       if (first) {
         if (f.type === "loft" || f.type === "sweep" || f.type === "revolve") { if (!other(out, f, sk, vals)) return out; first = false; continue; }   // 3.228.0: everything has a spine; 3.229.0: the steps after it go on (an end push adds a node)
+        if (f.type === "stepbase") { out.why = "a ⤒ STEP solid has no spine (no history to follow) - push / offset its faces instead"; return out; }   // 3.307.0
         if (f.type !== "extrude") { out.why = "no spine for a solid that starts with a " + f.type; return out; }
         const prs = profilesFor(sk, f), c = centroidOf(prs), zr = zRun(f, vals);
         if (!c || !zr || Math.abs(zr[1] - zr[0]) < 1e-9) { out.why = "its first extrude has no profile to follow"; return out; }

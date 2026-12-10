@@ -15,6 +15,7 @@
  *   split    {plane: XY | XZ | YZ, offset, keep: pos | neg}       (Split Body: the other half becomes a new body layer)
  *            {plane: "any", n [x, y, z], c, keep}                  (3.169.0: any slant - n · q + c ≥ 0 = pos; the Sketcher's ⌿ cut)
  *   shell    {thick, face: top | bottom | none}                    (hollow it - the open face)
+ *   stepbase {file, part, span}                                    (3.307.0: a STEP file's solid - a base with no history; OpenCascade)
  *   each with {id, name, off (suppressed)}.
  * Model space: the sketch's origin = (0, 0, 0), X right, Y up (the picture's y turned over), Z toward you; units = the
  * sketch's pixels (as its dimensions).
@@ -42,7 +43,7 @@
   const UNITS = { mm: 1, cm: 10, m: 1000, in: 25.4, px: 1, deg: Math.PI / 180, rad: 1 };
   const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs,
     min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
-  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "plane", "wrap", "hole", "dimface", "facesweep", "surfsketch", "edgecurve", "faceoffset", "spine", "displace"];   // 3.226.0: + 🧵 a spine node moved (ppspine.js)   // 3.215.0: + ⬍ faces offset   // 3.214.0: + ⌒ a solid's edge curved   // 3.176.0: + ✏ a sketch laid on a curved surface   // 3.170.0: + ⤳ a picked face swept (straight or bent, scaled)   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
+  const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "plane", "wrap", "hole", "dimface", "facesweep", "surfsketch", "edgecurve", "faceoffset", "spine", "displace", "stepbase"];   // 3.307.0: + ⤒ a STEP file's solid - a base with no history (FUSION-GAP 6)   // 3.226.0: + 🧵 a spine node moved (ppspine.js)   // 3.215.0: + ⬍ faces offset   // 3.214.0: + ⌒ a solid's edge curved   // 3.176.0: + ✏ a sketch laid on a curved surface   // 3.170.0: + ⤳ a picked face swept (straight or bent, scaled)   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
   const MODES = ["new", "join", "cut", "intersect"];
   const EDGE_SETS = ["all", "top", "bottom", "vertical", "horizontal"];
   const bad = (m) => { const e = new Error(m); e.bad = true; return e; };
@@ -311,6 +312,10 @@
       if (o.add) { o.add = true; o.at = v3n(o.at, [0, 0, 0]); } else { delete o.add; delete o.at; }   // 3.227.0: a node added (double-click) - no material
     }
     if (t === "combine") Object.assign(o, { mode: ["join", "cut", "intersect"].includes(o.mode) ? o.mode : "join", tool: o.tool || { params: [], features: [] }, steps: Array.isArray(o.steps) ? o.steps : [] });
+    // 3.307.0: ⤒ STEPBASE - a STEP file's solid as the start of a body (no history: its faces are pushed / filleted by the steps after
+    //        it): file = a .step / .stp in the project's models3d (routes/stepFiles.js), part = which solid of the file (-1 = all of
+    //        them as one), span = its size (mm - the drawing's tolerance), mode as an extrude's
+    if (t === "stepbase") { const pt = Math.round(+o.part); Object.assign(o, { file: String(o.file || "").replace(/[\\/]+/g, "").slice(0, 160), part: Number.isFinite(pt) && pt >= 0 ? pt : -1, span: +o.span > 0 ? +o.span : 100, mode: MODES.includes(o.mode) ? o.mode : "join" }); }
     return o;
   }
   /** 3.222.0 (🔗 W1 - ppweld.js): a welded boss / pocket's slide in the plane it was drawn on -> combine steps done BEFORE its own:
@@ -825,6 +830,9 @@
           const cx = s.box ? s.box.w / 2 : 0, cy = s.box ? s.box.h / 2 : 0;           // the profile round the path: centred on it
           ops.push({ op: "sweep", id: f.id, profile: { outer: shiftSegs(pr.outer, -cx, -cy), holes: (pr.holes || []).map((h) => shiftSegs(h, -cx, -cy)) }, path: P.shapePath, mode: first ? "new" : f.mode });
           first = false;
+        } else if (f.type === "stepbase") {                                  // 3.307.0: ⤒ a STEP file's solid (the engine reads the file)
+          if (!f.file) throw bad("no STEP file");
+          ops.push({ op: "stepbase", id: f.id, file: f.file, part: f.part, mode: first ? "new" : f.mode }); first = false;
         } else {
           if (first) throw bad("make a body first (Extrude or Revolve)");
           if (f.type === "fillet") { const r = val(f.radius, values, "radius"); if (r <= 0) throw bad("the radius must be more than 0"); ops.push({ op: "fillet", id: f.id, radius: r, edges: f.edges, refs: f.refs }); }
@@ -1085,7 +1093,8 @@
       if (e === "blender" && (job.ops || []).some((o) => (o.op === "split" && o.plane === "any") || o.op === "facesweep")) e = "occ";
       if (e === "blender" && (job.ops || []).some((o) => o.op === "surfsketch" || o.op === "edgecurve" || o.op === "faceoffset")) e = "occ";
       if (e === "blender" && (job.ops || []).some((o) => o.op === "displace")) e = "occ";   // 3.242.0: 🗺 a depth map on faces - OpenCascade   // 3.176.0: ✏ a sketch on a surface - OpenCascade   // 3.169.0: a ⌿ cut of any slant - OpenCascade   // 3.170.0: + ⤳ face sweep
-      if (e === "blender" && (job.ops || []).some((o) => o.op === "spinemove")) e = "occ";   // 3.226.0: 🧵 a spine node moved - OpenCascade
+      if (e === "blender" && (job.ops || []).some((o) => o.op === "spinemove")) e = "occ";
+      if (e === "blender" && JSON.stringify(job.ops || []).includes('"op":"stepbase"')) e = "occ";   // 3.307.0: ⤒ a STEP file's solid - OpenCascade reads it (also inside a ⊕ combine's job)   // 3.226.0: 🧵 a spine node moved - OpenCascade
       if (e === "blender") {
         return fetch("/api/body3d/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job) })
           .then((r) => r.json().then((j) => { if (!r.ok) throw new Error(j.error || "Blender: " + r.status); return j; }))

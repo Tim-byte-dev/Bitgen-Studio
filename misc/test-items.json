@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.307.0": [
+      {
+        "id": "step-import",
+        "text": "☰ File ▸ 🧊 A STEP solid… ▸ 📂 From this computer: a .step / .stp part from any CAD program comes in as a 🧊 solid at its real size (millimetres), sat on the ground; the first step in its panel is ⤒ STEP",
+        "where": "📏 Sketcher"
+      },
+      {
+        "id": "step-push-fillet",
+        "text": "On that solid: ◇ Pick ▸ Faces, click a flat face ▸ ⇧ Push/Pull (or ⬍ Offset face); then ◇ Pick ▸ Edges ▸ ◜ Fillet - each is a step after ⤒ STEP and can be changed later",
+        "where": "📏 Sketcher ▸ the solid's panel"
+      },
+      {
+        "id": "step-parts",
+        "text": "Bring in a STEP file with several parts (an assembly): it asks ▦ A solid each / ⊕ One solid; each = the parts in their places, Ctrl+Z takes them all away at once",
+        "where": "📏 Sketcher ▸ ☰ File"
+      }
+    ],
     "3.306.0": [
       {
         "id": "fb-spec",
