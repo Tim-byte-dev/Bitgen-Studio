@@ -4,11 +4,12 @@ Tim: "remove all coreldraw and adobe references in help or tooltips or informati
 pages, tooltips, menus, status messages, the Guide PDF, USAGE; code comments and HANDOVER stay).
 Checks the help pages, docs/USAGE.md (the Guide), docs/shortcuts.json, the PDF makers' own text, and every JS string
 literal (found with TypeScript's parser - the global `typescript` module; without it that part is SKIPPED) in ext,
-static (not static/vendor), lib and routes. File-format data (authoringApp="PremierePro" in the FCP7 XML) is allowed."""
+static (not static/vendor), lib and routes. File-format data (authoringApp="PremierePro" in the FCP7 XML; 3.316.0: a PDF CID font's /Registry (Adobe) and its
+/Adobe-Identity-UCS CMap name, which the PDF format requires) is allowed."""
 import os, re, sys, json, subprocess, glob
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RX = re.compile(r"CorelDRAW|Corel|Adobe|Photoshop|Illustrator|Premiere|After Effects|InDesign|Lightroom|Acrobat|Audition|PowerClip")
-ALLOW = re.compile(r'authoringApp="PremierePro"')
+ALLOW = re.compile(r'authoringApp="PremierePro"|/Registry \(Adobe\)|/Adobe-Identity-UCS')   # 3.316.0: + the PDF CID font's required /Registry (Adobe) (ppdrawout.js)
 npass = nfail = 0
 def check(name, ok, got=None):
     global npass, nfail
@@ -51,7 +52,7 @@ else:
     files = [f for f in files if RX.search(open(f, encoding="utf-8", errors="ignore").read())]
     js = r'''
 const ts = require(process.argv[1]); const fs = require("fs");
-const RX = /CorelDRAW|Corel|Adobe|Photoshop|Illustrator|Premiere|After Effects|InDesign|Lightroom|Acrobat|Audition|PowerClip/, AL = /authoringApp="PremierePro"/g;
+const RX = /CorelDRAW|Corel|Adobe|Photoshop|Illustrator|Premiere|After Effects|InDesign|Lightroom|Acrobat|Audition|PowerClip/, AL = /authoringApp="PremierePro"|\/Registry \(Adobe\)|\/Adobe-Identity-UCS/g;
 const K = ts.SyntaxKind, S = new Set([K.StringLiteral, K.NoSubstitutionTemplateLiteral, K.TemplateHead, K.TemplateMiddle, K.TemplateTail]);
 for (const f of JSON.parse(fs.readFileSync(0, "utf8"))) {
   const src = fs.readFileSync(f, "utf8"), sf = ts.createSourceFile(f, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);

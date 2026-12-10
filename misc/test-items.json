@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.316.0": [
+      {
+        "id": "draw-cutline-clear",
+        "text": "A solid with holes, ✂ slider cutting through one, 📐 Drawing: the A-A line is a thin chain across the view only; its thick ends, arrows (pointing the way the section is seen) and the A letters sit outside the hole positions and the overall sizes, crossing none of them",
+        "where": "📏 Sketcher ▸ ✂ Section + 📐 Drawing"
+      },
+      {
+        "id": "draw-labels-clear",
+        "text": "Holes close together (a small one up and right of a bigger one): no ⌀ label sits on a hole, another label or a dimension",
+        "where": "📏 Sketcher ▸ 📐 Drawing"
+      },
+      {
+        "id": "draw-pdf-cjk",
+        "text": "Name a solid in Chinese or Japanese (e.g. 盒子 一号), then 📐 Drawing ▸ .pdf: the file is named with those characters and the title strip shows them (not ?) - the busy pill shows while the font is embedded, the message names the font",
+        "where": "📏 Sketcher ▸ 📐 Drawing ▸ .pdf"
+      }
+    ],
     "3.315.0": [
       {
         "id": "draw-pdf",

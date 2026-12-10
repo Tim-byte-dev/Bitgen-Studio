@@ -25,7 +25,7 @@ const area = (l) => { let a = 0; for (let i = 0; i < l.length; i++) { const p = 
   check("a plane that misses the solid = nothing", D.sectionOf(mesh, { n: [0, 0, 1], k: 80 }) === null);
   const r1 = D.sheet(mesh, { name: "Plate", section: { n: [0, 1, 0], k: 0 } }), r0 = D.sheet(mesh, { name: "Plate" });
   check("the sheet with a section: SECTION A-A hatched (the hatch pattern, the cut path) in the iso view's place", /SECTION A-A/.test(r1.svg) && /<pattern id="hatch"/.test(r1.svg) && /<path class="cut" d="M/.test(r1.svg) && !/id="v-iso"/.test(r1.svg) && r1.section.loops.length === 2);
-  check("…and the cutting-plane line A-A on the view that sees the plane edge-on (the top view for a plane facing green)", /<g class="cutline"><line [^>]+\/><text[^>]*>A<\/text><text[^>]*>A<\/text><\/g>/.test(r1.svg));
+  check("…and the cutting-plane line A-A on the view that sees the plane edge-on (the top view for a plane facing green)", /<g class="cutline"><line class="cpc"[^>]+\/>[\s\S]*?<text[^>]*>A<\/text>[\s\S]*?<text[^>]*>A<\/text><\/g>/.test(r1.svg));
   check("without a section: the iso view as before, no hatch", /id="v-iso"/.test(r0.svg) && !/<pattern id="hatch"/.test(r0.svg) && !/class="cut"/.test(r0.svg) && !/SECTION/.test(r0.svg));
   const DR = fs.readFileSync(path.join(ROOT, "ext", "pushpulldock", "ppdrawing.js"), "utf8");
   check("the page: the ✂ slider's first plane (kept side n · q + c ≥ 0, metres) = the section (n · q = −1000 c, mm)", /const SP = root\.PPSection && root\.PPSection\.planes \? root\.PPSection\.planes\(\) : \[\], sec = SP\.length \? \{ n: SP\[0\]\.n\.slice\(\), k: -SP\[0\]\.c \* 1000 \} : null;/.test(DR) && /sheet\(m, \{ name: nm, section: sec \}\)/.test(DR));

@@ -30,7 +30,7 @@ const segLen = (S) => S.reduce((a, [p, q]) => a + Math.hypot(q[0] - p[0], q[1] -
   const r = D.sheet(mesh, { name: "Plate (A)", section: { n: [0, 1, 0], k: 0 } }), P = X.prims(r.svg), by = {};
   P.items.forEach((i) => { const k = i.t + ":" + i.st.layer; by[k] = (by[k] || 0) + 1; });
   check("prims: the sheet read back - visible + hidden lines, centre marks, dimensions with arrowheads, the cut, the A-A line, texts; the paper left out",
-    P.w === 420 && P.h === 297 && by["poly:VISIBLE"] > 0 && by["poly:HIDDEN"] > 0 && by["line:CENTER"] === 6 && by["fill:DIM"] > 0 && by["line:DIM"] > 0 && by["cut:CUT"] === 1 && by["line:CUTLINE"] === 1 && by["text:CUTLINE"] === 2 && by["poly:BORDER"] === 2, by);
+    P.w === 420 && P.h === 297 && by["poly:VISIBLE"] > 0 && by["poly:HIDDEN"] > 0 && by["line:CENTER"] === 6 && by["fill:DIM"] > 0 && by["line:DIM"] > 0 && by["cut:CUT"] === 1 && by["line:CUTLINE"] === 5 && by["fill:CUTLINE"] === 2 && by["text:CUTLINE"] === 2 && by["poly:BORDER"] === 2, by);
   const T = P.items.filter((i) => i.t === "text"), top = T.find((i) => i.s === "TOP"), ord = T.find((i) => i.s === "80" && i.ang === 90), dia = T.find((i) => /⌀ 20/.test(i.s));
   check("prims: texts keep their anchor (TOP centred), their turn (an ordinate value standing up = 90°), size / bold, ⌀ and & decoded",
     top && top.anchor === "middle" && top.st.bold && ord && ord.anchor === "end" && dia && dia.st.layer === "DIM" && T.some((i) => i.s === "Plate (A)" && i.st.size === 5), { top, ord, dia });

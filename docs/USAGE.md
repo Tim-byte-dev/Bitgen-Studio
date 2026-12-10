@@ -11596,6 +11596,18 @@ The ✂ section slider (on the right of the view) is the live cut in 3D; the dra
 - The .pdf uses the standard Helvetica font: characters outside Western European ones (e.g. Chinese or Japanese in a solid's name)
   show as **?** there - the .svg keeps them.
 
+### 📐 Drawing fixes: the A-A line, ⌀ labels, Chinese / Japanese in the .pdf (3.316.0)
+
+- **The A-A cutting line** is drawn the standard way: a thin chain across the view only, then thick short ends with arrows
+  (pointing the way the section is seen) and the letters **outside** the view's dimensions - it no longer runs over the hole
+  positions or the overall sizes.
+- **⌀ labels** look for a free place: when the usual spot (out from the hole, away from the view's middle) would sit on another
+  hole, another label or a dimension, the label goes another way round or a little further out.
+- **Chinese / Japanese in the .pdf**: a solid named in Chinese or Japanese (or any text outside Western European letters) gets a
+  Chinese / Japanese font from your computer embedded - only the characters used, so the file stays small - instead of **?**.
+  The busy pill shows while the font loads; the message names the font. Windows and macOS come with such fonts. With none on the computer the characters still show as ? - put a .ttf / .ttc font in the studio's
+  **fonts** folder. The saved file keeps the name's own letters too.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.

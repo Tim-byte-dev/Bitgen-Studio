@@ -9,7 +9,12 @@
  *   .pdf - one A3 landscape page, vectors (stroke widths, dashes, colours as drawn), Helvetica / Helvetica-Bold (WinAnsi: ⌀ is set
  *          as Ø, a character outside it as ?), the section hatched by real 45° lines.
  * Both get the section's hatch as line pieces (hatch(): 45°, 2 mm apart, even-odd - a hole in the cut stays open).
- * Pure (Node: scripts/test-pp331500.js): prims, hatch, dxf, pdf, textWidth.
+ * 3.316.0 (Tim: "can you fix these"): a text outside WinAnsi (a solid named in Chinese / Japanese) no longer turns into ? in the
+ * .pdf - cjkFor(svg, font) takes a fontkit font (static/vendor/fontkit, MIT - the page loads it and a CJK font of this computer:
+ * GET /api/fonts/cjk, lib/cjkFont.js), keeps only the glyphs those texts use (its subset: TrueType -> FontFile2 / CIDFontType2,
+ * CFF -> FontFile3 CIDFontType0C) and pdf(svg, {cjk}) sets them as /F3 (Type0, Identity-H, the glyph widths, a ToUnicode map so
+ * the text copies and searches); the document title is written as UTF-16.
+ * Pure (Node: scripts/test-pp331500.js, test-pp331600.js): prims, hatch, dxf, pdf, textWidth, cjkNeeded, cjkFor.
  */
 (function (root) {
   "use strict";
@@ -43,6 +48,8 @@
     if (cls.includes("hid")) return { layer: "HIDDEN", col: [0, 0, 0], lw: 0.25, dash: [2, 1.2] };
     if (cls.includes("vis")) return { layer: "VISIBLE", col: [0, 0, 0], lw: 0.5 };
     if (cls.includes("cut")) return { layer: "CUT", col: [0, 0, 0], lw: 0.5 };
+    if (cls.includes("cpe")) return { layer: "CUTLINE", col: [0, 0, 0], lw: 0.7, lt: "CONTINUOUS" };   // 3.316.0: the A-A line's thick ends,
+    if (cls.includes("cpa") || cls.includes("cah")) return { layer: "CUTLINE", col: [0, 0, 0], lw: 0.35, lt: "CONTINUOUS" };   // its arrows
     if (cls.includes("ah") || has("dim")) return { layer: "DIM", col: [26, 95, 180], lw: 0.18 };
     if (has("cutline")) return { layer: "CUTLINE", col: [0, 0, 0], lw: 0.35, dash: [6, 1.2, 1, 1.2] };
     if (has("cl")) return { layer: "CENTER", col: [0, 0, 0], lw: 0.18, dash: [3, 0.8, 0.6, 0.8] };
@@ -72,7 +79,7 @@
       else if (tag === "path") {
         const L = pathLoops(a.d);
         if (cls.includes("cut")) { if (L.length) items.push({ t: "cut", loops: L.map((l) => l.pts), st }); }
-        else if (cls.includes("ah")) L.forEach((l) => items.push({ t: "fill", pts: l.pts, st }));
+        else if (cls.includes("ah") || cls.includes("cah")) L.forEach((l) => items.push({ t: "fill", pts: l.pts, st }));
         else L.forEach((l) => items.push({ t: "poly", pts: l.pts, closed: l.closed, st }));
       } else if (tag === "circle") items.push(cls.includes("ah") ? { t: "dot", c: [+a.cx, +a.cy], r: +a.r, st } : { t: "circle", c: [+a.cx, +a.cy], r: +a.r, st });
       else if (tag === "rect") {
@@ -106,6 +113,34 @@
   const WIN = { "⌀": 0xd8, "Ø": 0xd8, "×": 0xd7, "·": 0xb7, "°": 0xb0, "±": 0xb1, "–": 0x96, "—": 0x97, "−": 0x2d };
   /** a text -> its WinAnsi codes (what the .pdf shows) */
   const codes = (s) => [...String(s)].map((ch) => { const c = ch.codePointAt(0); return WIN[ch] != null ? WIN[ch] : c < 127 && c >= 32 ? c : c >= 0xa0 && c <= 0xff ? c : 63; });
+  /** 3.316.0: a text the WinAnsi fonts cannot show (a character that would become ?) */
+  const needsCJK = (s) => { const ch = [...String(s)]; return codes(s).some((c, i) => c === 63 && ch[i] !== "?"); };
+  const cjkNeeded = (svg) => prims(svg).items.some((i) => i.t === "text" && needsCJK(i.s));
+  /** 3.316.0: async - the glyphs of font (fontkit) the sheet's non-WinAnsi texts use -> {cff, bytes (the subset), runs {text: {gids,
+   *  adv (em)}}, widths {gid: 1/1000 em}, uni {gid: [code points]}, name, bbox / ascent / descent / capHeight (1/1000 em)} */
+  function cjkFor(svg, font) {
+    const T = prims(svg).items.filter((i) => i.t === "text" && needsCJK(i.s)), sub = font.createSubset(), runs = {}, widths = { 0: 1000 }, uni = {}, upm = font.unitsPerEm || 1000, k = 1000 / upm;
+    T.forEach((it) => {
+      if (runs[it.s]) return;
+      const r = font.layout(String(it.s).replace(/⌀/g, "Ø")), gids = [];
+      r.glyphs.forEach((g) => { const id = sub.includeGlyph(g); gids.push(id); widths[id] = Math.round(g.advanceWidth * k); if (g.codePoints && g.codePoints.length) uni[id] = g.codePoints; });
+      runs[it.s] = { gids, adv: r.positions.reduce((a, q) => a + q.xAdvance, 0) / upm };
+    });
+    const bb = font.bbox || { minX: 0, minY: -200, maxX: 1000, maxY: 900 };
+    return new Promise((res, rej) => {
+      const st = sub.encodeStream(), parts = [];
+      st.on("data", (d) => parts.push(d)); st.on("error", rej);
+      st.on("end", () => {
+        let n = 0; parts.forEach((q) => { n += q.length; });
+        const b = new Uint8Array(n); let o = 0; parts.forEach((q) => { b.set(q, o); o += q.length; });
+        const cff = !!(font.directory && font.directory.tables && font.directory.tables["CFF "]);
+        // fontkit writes the CFF header's offSize as 27 (only 1 - 4 are allowed): PDF readers then refuse the font - 4 it is
+        if (cff && b.length > 4 && b[0] === 1 && (b[3] < 1 || b[3] > 4)) b[3] = 4;
+        res({ cff, bytes: b, runs, widths, uni, name: String(font.postscriptName || "CJK").replace(/[^A-Za-z0-9-]/g, "") || "CJK",
+          bbox: [bb.minX, bb.minY, bb.maxX, bb.maxY].map((v) => Math.round(v * k)), ascent: Math.round((font.ascent || 880) * k), descent: Math.round((font.descent || -120) * k), capHeight: Math.round((font.capHeight || 700) * k) });
+      });
+    });
+  }
   function textWidth(s, size, bold) { return codes(s).reduce((a, c) => a + (c >= 32 && c <= 126 ? HW[c - 32] : c === 0xd7 ? 584 : c === 0xb7 ? 278 : 667), 0) / 1000 * size * (bold ? 1.06 : 1); }
 
   /* ---------------- .dxf (R12) */
@@ -130,13 +165,15 @@
     g(0, "TABLE"); g(2, "STYLE"); g(70, 1); g(0, "STYLE"); g(2, "STANDARD"); g(70, 0); g(40, 0); g(41, 1); g(50, 0); g(71, 0); g(42, 2.5); g(3, "txt"); g(4, ""); g(0, "ENDTAB");
     g(0, "ENDSEC");
     g(0, "SECTION"); g(2, "ENTITIES");
-    const line = (a, b, L) => { g(0, "LINE"); g(8, L); g(10, f(a[0])); g(20, f(y(a[1]))); g(30, 0); g(11, f(b[0])); g(21, f(y(b[1]))); g(31, 0); };
-    const poly = (pts, closed, L) => { if (pts.length === 2 && !closed) return line(pts[0], pts[1], L); g(0, "POLYLINE"); g(8, L); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, closed ? 1 : 0); pts.forEach((p) => { g(0, "VERTEX"); g(8, L); g(10, f(p[0])); g(20, f(y(p[1]))); g(30, 0); }); g(0, "SEQEND"); g(8, L); };
+    let LT = null;   // 3.316.0: a piece whose line type differs from its layer's (the A-A line's solid ends on the dash-dot layer)
+    const lay = (L) => { g(8, L); if (LT) g(6, LT); };
+    const line = (a, b, L) => { g(0, "LINE"); lay(L); g(10, f(a[0])); g(20, f(y(a[1]))); g(30, 0); g(11, f(b[0])); g(21, f(y(b[1]))); g(31, 0); };
+    const poly = (pts, closed, L) => { if (pts.length === 2 && !closed) return line(pts[0], pts[1], L); g(0, "POLYLINE"); lay(L); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, closed ? 1 : 0); pts.forEach((p) => { g(0, "VERTEX"); g(8, L); g(10, f(p[0])); g(20, f(y(p[1]))); g(30, 0); }); g(0, "SEQEND"); g(8, L); };
     P.items.forEach((it) => {
-      const L = it.st.layer;
+      const L = it.st.layer; LT = it.st.lt || null;
       if (it.t === "line") line(it.a, it.b, L);
       else if (it.t === "poly") poly(it.pts, it.closed, L);
-      else if (it.t === "fill") { const q = it.pts.slice(0, 4); while (q.length < 4) q.push(q[q.length - 1]); g(0, "SOLID"); g(8, L); [[10, 20, 30], [11, 21, 31], [12, 22, 32], [13, 23, 33]].forEach(([a, b, c], i) => { const p = q[i === 2 ? 3 : i === 3 ? 2 : i]; g(a, f(p[0])); g(b, f(y(p[1]))); g(c, 0); }); }
+      else if (it.t === "fill") { const q = it.pts.slice(0, 4); while (q.length < 4) q.push(q[q.length - 1]); g(0, "SOLID"); lay(L); [[10, 20, 30], [11, 21, 31], [12, 22, 32], [13, 23, 33]].forEach(([a, b, c], i) => { const p = q[i === 2 ? 3 : i === 3 ? 2 : i]; g(a, f(p[0])); g(b, f(y(p[1]))); g(c, 0); }); }
       else if (it.t === "dot" || it.t === "circle") { g(0, "CIRCLE"); g(8, L); g(10, f(it.c[0])); g(20, f(y(it.c[1]))); g(30, 0); g(40, f(it.r)); }
       else if (it.t === "cut") { it.loops.forEach((l) => poly(l, true, "CUT")); hatch(it.loops).forEach(([a, b]) => line(a, b, "HATCH")); }
       else if (it.t === "text") {
@@ -170,34 +207,53 @@
       else if (it.t === "cut") { pen({ lw: 0.2, col: [0, 0, 0] }); hatch(it.loops).forEach(([a, b]) => c.push(path([a, b]) + " S")); pen(it.st); c.push(it.loops.map((l) => path(l, true)).join(" ") + " S"); }
       else if (it.t === "text") texts.push(it);
     });
+    const CJ = opt.cjk && opt.cjk.runs ? opt.cjk : null;   // 3.316.0
     texts.forEach((it) => {
-      const s = it.st.size, wv = textWidth(it.s, s, it.st.bold), sh = it.anchor === "middle" ? -wv / 2 : it.anchor === "end" ? -wv : 0;
+      const run = CJ && needsCJK(it.s) ? CJ.runs[it.s] : null;
+      const s = it.st.size, wv = run ? run.adv * s : textWidth(it.s, s, it.st.bold), sh = it.anchor === "middle" ? -wv / 2 : it.anchor === "end" ? -wv : 0;
       // the text's own x axis on the sheet (y down): along x, or straight up when the svg turned it -90
       const r = (it.ang || 0) * Math.PI / 180, ux = [Math.cos(r), -Math.sin(r)], uy = [-Math.sin(r), -Math.cos(r)], at = [it.p[0] + ux[0] * sh, it.p[1] + ux[1] * sh];
       fill(it.st);
-      c.push("BT /" + (it.st.bold ? "F2" : "F1") + " " + k(s) + " Tf " + [ux[0], ux[1], uy[0], uy[1], at[0], at[1]].map(k).join(" ") + " Tm " + pdfStr(it.s) + " Tj ET");
+      c.push("BT /" + (run ? "F3" : it.st.bold ? "F2" : "F1") + " " + k(s) + " Tf " + [ux[0], ux[1], uy[0], uy[1], at[0], at[1]].map(k).join(" ") + " Tm " + (run ? "<" + run.gids.map((g) => g.toString(16).padStart(4, "0")).join("") + ">" : pdfStr(it.s)) + " Tj ET");
     });
     c.push("Q");
     const stream = c.join("\n"), W = k(P.w * MM), Hh = k(P.h * MM);
     const objs = [
       "<< /Type /Catalog /Pages 2 0 R >>",
       "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + W + " " + Hh + "] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + W + " " + Hh + "] /Resources << /Font << /F1 4 0 R /F2 5 0 R" + (CJ ? " /F3 7 0 R" : "") + " >> >> /Contents 6 0 R >>",
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
       "<< /Length " + stream.length + " >>\nstream\n" + stream + "\nendstream",
-      "<< /Title " + pdfStr(opt.title || "Drawing") + " /Producer (bitGen Studio Sketcher) >>",
     ];
+    if (CJ) {
+      // 3.316.0: /F3 = the embedded subset (objects 7 - 11): Type0 -> its CID font -> descriptor -> the font file; a ToUnicode map
+      const nm = "/BGDRAW+" + CJ.name, ids = Object.keys(CJ.widths).map(Number), top = Math.max(0, ...ids), W3 = [];
+      for (let i = 0; i <= top; i++) W3.push(CJ.widths[i] != null ? CJ.widths[i] : 1000);
+      let bin = ""; for (let i = 0; i < CJ.bytes.length; i += 8192) bin += String.fromCharCode.apply(null, CJ.bytes.subarray(i, i + 8192));
+      const hex4 = (n) => n.toString(16).padStart(4, "0").toUpperCase(), u16 = (cps) => cps.map((cp) => (cp > 0xffff ? hex4(0xd800 + ((cp - 0x10000) >> 10)) + hex4(0xdc00 + ((cp - 0x10000) & 1023)) : hex4(cp))).join("");
+      const U = Object.keys(CJ.uni).map(Number).sort((a, b) => a - b), bf = [];
+      for (let i = 0; i < U.length; i += 100) { const ch = U.slice(i, i + 100); bf.push(ch.length + " beginbfchar\n" + ch.map((g) => "<" + hex4(g) + "> <" + u16(CJ.uni[g]) + ">").join("\n") + "\nendbfchar"); }
+      const cmap = "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n" + bf.join("\n") + "\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend";
+      objs.push("<< /Type /Font /Subtype /Type0 /BaseFont " + nm + " /Encoding /Identity-H /DescendantFonts [8 0 R] /ToUnicode 11 0 R >>");
+      objs.push("<< /Type /Font /Subtype /" + (CJ.cff ? "CIDFontType0" : "CIDFontType2") + " /BaseFont " + nm + " /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor 9 0 R /DW 1000 /W [0 [" + W3.join(" ") + "]]" + (CJ.cff ? "" : " /CIDToGIDMap /Identity") + " >>");
+      objs.push("<< /Type /FontDescriptor /FontName " + nm + " /Flags 4 /FontBBox [" + CJ.bbox.join(" ") + "] /ItalicAngle 0 /Ascent " + CJ.ascent + " /Descent " + CJ.descent + " /CapHeight " + CJ.capHeight + " /StemV 80 /" + (CJ.cff ? "FontFile3" : "FontFile2") + " 10 0 R >>");
+      objs.push("<< " + (CJ.cff ? "/Subtype /CIDFontType0C " : "/Length1 " + CJ.bytes.length + " ") + "/Length " + CJ.bytes.length + " >>\nstream\n" + bin + "\nendstream");
+      objs.push("<< /Length " + cmap.length + " >>\nstream\n" + cmap + "\nendstream");
+    }
+    // the title: plain when WinAnsi shows it, else UTF-16 (a solid named in Chinese)
+    const tt = String(opt.title || "Drawing"), tcp = [...tt].map((ch) => ch.codePointAt(0));
+    objs.push("<< /Title " + (needsCJK(tt) ? "<FEFF" + tcp.map((cp) => (cp > 0xffff ? [0xd800 + ((cp - 0x10000) >> 10), 0xdc00 + ((cp - 0x10000) & 1023)] : [cp]).map((v) => v.toString(16).padStart(4, "0").toUpperCase()).join("")).join("") + ">" : pdfStr(tt)) + " /Producer (bitGen Studio Sketcher) >>");
     let s = "%PDF-1.4\n%âãÏÓ\n"; const off = [];
     objs.forEach((b, i) => { off.push(s.length); s += (i + 1) + " 0 obj\n" + b + "\nendobj\n"; });
     const xr = s.length;
     s += "xref\n0 " + (objs.length + 1) + "\n0000000000 65535 f \n" + off.map((x) => String(x).padStart(10, "0") + " 00000 n \n").join("");
     s += "trailer\n<< /Size " + (objs.length + 1) + " /Root 1 0 R /Info " + objs.length + " 0 R >>\nstartxref\n" + xr + "\n%%EOF\n";
-    const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255;   // all ASCII but the 4 marker bytes
+    const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255;   // all ASCII but the 4 marker bytes (+ the font file's)
     return u;
   }
 
-  const api = { prims, hatch, dxf, pdf, textWidth };
+  const api = { prims, hatch, dxf, pdf, textWidth, cjkNeeded, cjkFor };
   if (typeof module !== "undefined" && module.exports && !(root.document && root.document.getElementById)) module.exports = api;
   else root.PPDrawOut = api;
 })(typeof window !== "undefined" ? window : globalThis);

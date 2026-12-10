@@ -19,10 +19,15 @@
  * lines jogged apart where holes sit close) and one column left of it; one value per distinct position, a round bar's own outline
  * (a circle spanning the view) left out.
  *
+ * 3.316.0 (Tim: "can you fix these"): a ⌀ label is placed where it hits no hole, no other label and none of the dimensions round
+ * the view (placeLabel tries 4 directions × 3 lengths, the one away from the view's middle first); the A-A cutting-plane line is
+ * drawn the standard way - a thin chain across the view only, thick ends with arrows (the way the section is seen) and the letters
+ * OUTSIDE everything the view's dimensions take (V.band), so it no longer runs over the hole positions or the overall sizes.
+ *
  * 3.315.0 (FUSION-GAP 9): the sheet as .pdf / .dxf too - the solid panel's 📐 Drawing opens a menu (.svg / .pdf / .dxf), ⤓ Export
  * ▸ To this computer has a .pdf and a .dxf drawing; the .svg is turned into them by ppdrawout.js (window.PPDrawOut).
  * Pure (Node: scripts/test-pp320700.js, test-pp331300.js, test-pp331400.js): weld, edgeList, VIEWS, basisOf, viewLines, circlesOf,
- * scaleFor, sectionOf, ordsOf, spread, sheet (o.section = {n, k}: the plane n · q = k, mm).
+ * scaleFor, sectionOf, ordsOf, spread, placeLabel, clipLine, sheet (o.section = {n, k}: the plane n · q = k, mm).
  */
 (function (root) {
   "use strict";
@@ -178,6 +183,36 @@
     const out = []; R.forEach((r) => { for (let j = 0; j < r.n; j++) out.push(r.a + j * gap); });
     return out;
   }
+  /** 3.316.0: where a ⌀ label goes - a leader from the circle (centre c, radius rr, sheet mm) out diagonally, a 4 mm shelf, the text
+   *  (tw mm wide) after it; 4 directions (pref first) × 3 lengths, each scored: a hole under the text 100, its leader across another
+   *  hole 40, a taken box under it (labels, dimensions) 60, + its length -> {a, b, e, sx, sy, box, cost} */
+  function placeLabel(c, rr, tw, obs, pref) {
+    const C = (obs && obs.circles) || [], X = (obs && obs.boxes) || [], p = pref || [1, -1];
+    const hitC = (bx, q) => Math.hypot(Math.max(bx[0] - q.c[0], 0, q.c[0] - bx[2]), Math.max(bx[1] - q.c[1], 0, q.c[1] - bx[3])) < q.r + 0.4;
+    const hitB = (u, v) => u[0] < v[2] && v[0] < u[2] && u[1] < v[3] && v[1] < u[3];
+    const segC = (a, b, q) => { const d = [b[0] - a[0], b[1] - a[1]], L = d[0] * d[0] + d[1] * d[1], t = L ? Math.max(0, Math.min(1, ((q.c[0] - a[0]) * d[0] + (q.c[1] - a[1]) * d[1]) / L)) : 0; return Math.hypot(a[0] + d[0] * t - q.c[0], a[1] + d[1] * t - q.c[1]) < q.r - 0.05; };
+    const own = (q) => Math.hypot(q.c[0] - c[0], q.c[1] - c[1]) < 1e-6 && Math.abs(q.r - rr) < 1e-6;
+    let best = null;
+    [[p[0], p[1]], [p[0], -p[1]], [-p[0], p[1]], [-p[0], -p[1]]].forEach(([sx, sy], di) => [8, 13, 18].forEach((L) => {
+      const a = [c[0] + sx * rr * 0.7071, c[1] + sy * rr * 0.7071], b = [a[0] + sx * L, a[1] + sy * L], e = b[0] + sx * 4, x0 = sx > 0 ? e + 1 : e - 1 - tw;
+      const box = [x0, b[1] - 1.6, x0 + tw, b[1] + 2];
+      let cost = L + di * 4;
+      C.forEach((q) => { if (hitC(box, q)) cost += 100; if (!own(q) && (segC(a, b, q) || segC(b, [e, b[1]], q))) cost += 40; });
+      X.forEach((z) => { if (hitB(box, z)) cost += 60; });
+      if (!best || cost < best.cost) best = { a, b, e, sx, sy, box, cost };
+    }));
+    return best;
+  }
+  /** 3.316.0: the part of the line P0 + d t inside the box R = [x0, y0, x1, y1] -> [t0, t1] | null */
+  function clipLine(P0, d, R) {
+    let t0 = -1e9, t1 = 1e9;
+    for (const i of [0, 1]) {
+      if (Math.abs(d[i]) < 1e-12) { if (P0[i] < R[i] || P0[i] > R[i + 2]) return null; continue; }
+      let a = (R[i] - P0[i]) / d[i], b = (R[i + 2] - P0[i]) / d[i]; if (a > b) [a, b] = [b, a];
+      t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+    }
+    return t0 <= t1 ? [t0, t1] : null;
+  }
   const SCALES = [10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01, 0.005, 0.002, 0.001];
   const scaleName = (s) => (s >= 1 ? s + ":1" : "1:" + Math.round(1 / s));
   /** the biggest usual scale that fits W (x) × D (y) × H (z) mm in third-angle views on an area aw × ah mm (gap between) */
@@ -214,6 +249,13 @@
       const O = (V.ords = ordsOf(V.circles, bx)), row = org[1] + 4, tw = (t) => String(t).length * 2.05;   // 3.314.0: hole positions
       const nameY = O.x.length ? row + 3 + Math.max(tw("0"), ...O.x.map((e) => tw(num(e.v)))) + 4.5 : org[1] + 9;
       V.nameY = nameY;
+      // 3.316.0: what the dimensions take round the view (the overall sizes, the name, the hole positions) - ⌀ labels keep out of it,
+      // the A-A line's ends go past it (V.band)
+      const yl = O.y.length ? Math.max(tw("0"), ...O.y.map((e) => tw(num(e.v)))) : 0, nw = tw(VIEWS[k].name);
+      const zones = [[org[0] - 1, org[1] - h - 11, org[0] + w + 1, org[1] - h - 6.2], [org[0] + w + 3, org[1] - h - 0.5, org[0] + w + 7.8, org[1] + 0.5], [org[0] + w / 2 - nw / 2 - 1, nameY - 3.2, org[0] + w / 2 + nw / 2 + 1, nameY + 0.8]];
+      if (O.x.length) zones.push([org[0] - 6, org[1] + 1, org[0] + w + 6, nameY - 4]);
+      if (O.y.length) zones.push([org[0] - 7 - yl - 1, org[1] - h - 2, org[0] - 1, org[1] + 2]);
+      V.rect = [org[0], org[1] - h, org[0] + w, org[1]]; V.zones = zones; V.band = [O.y.length ? org[0] - 8 - yl : org[0] - 1, org[1] - h - 11, org[0] + w + 8.5, nameY + 1];
       out.push('<g id="v-' + k + '">' + poly(k, V.hid, s, org, bx, "hid") + poly(k, V.vis, s, org, bx, "vis"));
       out.push('<text class="vn" x="' + (org[0] + w / 2).toFixed(3) + '" y="' + nameY.toFixed(3) + '" text-anchor="middle">' + VIEWS[k].name + "</text>");
       const ln = (a, b, c, d) => '<line x1="' + a.toFixed(3) + '" y1="' + b.toFixed(3) + '" x2="' + c.toFixed(3) + '" y2="' + d.toFixed(3) + '"/>';
@@ -231,10 +273,14 @@
       }
       out.push(dimH(org[0], org[0] + w, org[1] - h - 7, org[1] - h, num(bx.x1 - bx.x0)));
       out.push(dimV(org[1], org[1] - h, org[0] + w + 7, org[0] + w, num(bx.y1 - bx.y0)));
+      // the leader goes out AWAY from the view's middle (up-right when it sits in the middle) - 3.316.0: unless that lands its text on
+      // another hole, a label or a dimension (placeLabel)
+      const circs = []; V.circles.forEach((g) => g.ps.forEach((q) => circs.push({ c: pt(k, q, s, org, bx), r: g.r * s })));
+      const taken = zones.slice(); V.labels = [];
       V.circles.forEach((g) => {
-        // the leader goes out AWAY from the view's middle (up-right when it sits in the middle)
-        const c = pt(k, g.ps[0], s, org, bx), rr = g.r * s, mx = org[0] + w / 2, my = org[1] - h / 2, sx = c[0] < mx - 1e-6 ? -1 : 1, sy = c[1] > my + 1e-6 ? 1 : -1;
-        const a = [c[0] + sx * rr * 0.7071, c[1] + sy * rr * 0.7071], b = [a[0] + sx * 8, a[1] + sy * 8], e = b[0] + sx * 4;
+        const c = pt(k, g.ps[0], s, org, bx), rr = g.r * s, mx = org[0] + w / 2, my = org[1] - h / 2, txt = (g.ps.length > 1 ? g.ps.length + "× " : "") + "⌀ " + num(2 * g.r);
+        const Lb = placeLabel(c, rr, txt.length * 2, { circles: circs, boxes: taken }, [c[0] < mx - 1e-6 ? -1 : 1, c[1] > my + 1e-6 ? 1 : -1]), a = Lb.a, b = Lb.b, e = Lb.e, sx = Lb.sx;
+        taken.push(Lb.box); V.labels.push({ text: txt, box: Lb.box, cost: Lb.cost });
         out.push('<g class="dim lead"><line x1="' + a[0].toFixed(3) + '" y1="' + a[1].toFixed(3) + '" x2="' + b[0].toFixed(3) + '" y2="' + b[1].toFixed(3) + '"/><line x1="' + b[0].toFixed(3) + '" y1="' + b[1].toFixed(3) + '" x2="' + e.toFixed(3) + '" y2="' + b[1].toFixed(3) + '"/><circle class="ah" cx="' + a[0].toFixed(3) + '" cy="' + a[1].toFixed(3) + '" r="0.6"/><text x="' + (e + sx).toFixed(3) + '" y="' + (b[1] + 1.2).toFixed(3) + '"' + (sx < 0 ? ' text-anchor="end"' : "") + ">" + (g.ps.length > 1 ? g.ps.length + "× " : "") + "⌀ " + num(2 * g.r) + "</text></g>");
       });
       out.push("</g>");
@@ -244,17 +290,29 @@
     const ib = views.iso.box, iw = ib.x1 - ib.x0, ih = ib.y1 - ib.y0, fit = (A) => Math.min(A.w / iw, A.h / ih), A = fit(isoA) >= fit(isoB) ? isoA : isoB, is = Math.max(0, fit(A) * 0.85);
     // 3.313.0: SECTION A-A in the iso view's place (the iso left out), at the views' scale when it fits; the cutting-plane line on the
     // flat view that sees the plane edge-on
-    const SEC = opt.section ? sectionOf(mesh, opt.section) : null;
+    const SEC = opt.section ? sectionOf(mesh, opt.section) : null; let CUT = null;
     if (SEC) {
       const sb = SEC.box, sw = sb.x1 - sb.x0, sh = sb.y1 - sb.y0, ss = Math.min(s, Math.min(A.w / sw, A.h / sh) * 0.85), org = [A.x + (A.w - sw * ss) / 2, A.y + A.h - (A.h - sh * ss) / 2];
       const d = SEC.loops.map((l) => "M" + l.map((q) => pt("sec", q, ss, org, sb).map((x) => x.toFixed(3)).join(",")).join("L") + "Z").join("");
       out.push('<g id="v-section"><path class="cut" d="' + d + '"/><text class="vn" x="' + (org[0] + sw * ss / 2).toFixed(3) + '" y="' + Math.min(SH - M - TB - 3, org[1] + 10).toFixed(3) + '" text-anchor="middle">SECTION A-A' + (ss !== s ? " (" + scaleName(ss) + ")" : "") + "</text></g>");
       const k0 = ["front", "top", "right"].find((k) => Math.abs(dot(SEC.n, basisOf(VIEWS[k]).d)) < 1e-3);
       if (k0) {
-        const V = views[k0], bx = V.box, B = basisOf(VIEWS[k0]), n2 = [dot(SEC.n, B.x), dot(SEC.n, B.y)], L2 = Math.hypot(n2[0], n2[1]) || 1, u = [-n2[1] / L2, n2[0] / L2], c0 = [n2[0] * SEC.k / (L2 * L2), n2[1] * SEC.k / (L2 * L2)];
-        const span = Math.hypot(bx.x1 - bx.x0, bx.y1 - bx.y0) / 2 + 6 / s, mid = [(bx.x0 + bx.x1) / 2, (bx.y0 + bx.y1) / 2], t0 = (mid[0] - c0[0]) * u[0] + (mid[1] - c0[1]) * u[1];
-        const a = pt(k0, [c0[0] + u[0] * (t0 - span), c0[1] + u[1] * (t0 - span)], s, place[k0], bx), b = pt(k0, [c0[0] + u[0] * (t0 + span), c0[1] + u[1] * (t0 + span)], s, place[k0], bx);
-        out.push('<g class="cutline"><line x1="' + a[0].toFixed(3) + '" y1="' + a[1].toFixed(3) + '" x2="' + b[0].toFixed(3) + '" y2="' + b[1].toFixed(3) + '"/><text x="' + a[0].toFixed(3) + '" y="' + (a[1] - 1.5).toFixed(3) + '">A</text><text x="' + b[0].toFixed(3) + '" y="' + (b[1] - 1.5).toFixed(3) + '">A</text></g>');
+        // 3.316.0: the standard cutting-plane line - a thin chain across the view, thick ends past the view's dimensions (V.band), arrows
+        // the way the section is seen (along n), A beyond each arrow
+        const V = views[k0], bx = V.box, org = place[k0], B = basisOf(VIEWS[k0]), n2 = [dot(SEC.n, B.x), dot(SEC.n, B.y)], L2 = Math.hypot(n2[0], n2[1]) || 1, u = [-n2[1] / L2, n2[0] / L2], c0 = [n2[0] * SEC.k / (L2 * L2), n2[1] * SEC.k / (L2 * L2)];
+        const w = (bx.x1 - bx.x0) * s, h = (bx.y1 - bx.y0) * s, P0 = pt(k0, c0, s, org, bx), P1 = pt(k0, [c0[0] + u[0], c0[1] + u[1]], s, org, bx), ul = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]) || 1;
+        const us = [(P1[0] - P0[0]) / ul, (P1[1] - P0[1]) / ul], nd = [n2[0] / L2, -n2[1] / L2], at = (t) => [P0[0] + us[0] * t, P0[1] + us[1] * t];
+        const tv = clipLine(P0, us, [org[0], org[1] - h, org[0] + w, org[1]]), tb = clipLine(P0, us, V.band);
+        if (tv && tb) {
+          const L = (cl, p, q) => '<line class="' + cl + '" x1="' + p[0].toFixed(3) + '" y1="' + p[1].toFixed(3) + '" x2="' + q[0].toFixed(3) + '" y2="' + q[1].toFixed(3) + '"/>', parts = [L("cpc", at(tv[0]), at(tv[1]))], ends = [];
+          [[tb[0] - 1, -1], [tb[1] + 1, 1]].forEach(([t, sg]) => {
+            const p = at(t), q = at(t + sg * 6), T = [q[0] + nd[0] * 7, q[1] + nd[1] * 7], bs = [T[0] - nd[0] * 2.6, T[1] - nd[1] * 2.6], pw = [-nd[1] * 0.9, nd[0] * 0.9], A = [T[0] + nd[0] * 3.4, T[1] + nd[1] * 3.4 + 1.4];
+            parts.push(L("cpe", p, q) + L("cpa", q, bs) + '<path class="cah" d="M' + T[0].toFixed(3) + "," + T[1].toFixed(3) + "L" + (bs[0] + pw[0]).toFixed(3) + "," + (bs[1] + pw[1]).toFixed(3) + "L" + (bs[0] - pw[0]).toFixed(3) + "," + (bs[1] - pw[1]).toFixed(3) + 'Z"/><text x="' + A[0].toFixed(3) + '" y="' + A[1].toFixed(3) + '" text-anchor="middle">A</text>');
+            ends.push([p, q, T]);
+          });
+          out.push('<g class="cutline">' + parts.join("") + "</g>");
+          CUT = { view: k0, chain: [at(tv[0]), at(tv[1])], ends, band: V.band, look: nd };
+        }
       }
     }
     if (is > 0 && !SEC) {
@@ -267,14 +325,14 @@
       + '<text x="' + (SW - M - 3) + '" y="' + (ty + 14.5) + '" text-anchor="end" class="sm">bitGen Studio · Sketcher</text></g>');
     const css = "svg{background:#fff}.vis{fill:none;stroke:#000;stroke-width:.5;stroke-linejoin:round;stroke-linecap:round}.hid{fill:none;stroke:#000;stroke-width:.25;stroke-dasharray:2 1.2}"
       + ".dim line{stroke:#1a5fb4;stroke-width:.18}.dim text{fill:#1a5fb4;font:3.5px sans-serif}.ah{fill:#1a5fb4;stroke:none}.vn{font:bold 3.5px sans-serif;fill:#000}"
-      + ".cut{fill:url(#hatch);fill-rule:evenodd;stroke:#000;stroke-width:.5;stroke-linejoin:round}.cutline line{stroke:#000;stroke-width:.35;stroke-dasharray:6 1.2 1 1.2}.cutline text{font:bold 4px sans-serif;fill:#000}"   // 3.313.0: SECTION A-A
+      + ".cut{fill:url(#hatch);fill-rule:evenodd;stroke:#000;stroke-width:.5;stroke-linejoin:round}.cutline line{stroke:#000;stroke-width:.35;stroke-dasharray:6 1.2 1 1.2}.cutline text{font:bold 4px sans-serif;fill:#000}.cutline .cpe{stroke-width:.7;stroke-dasharray:none}.cutline .cpa{stroke-dasharray:none}.cah{fill:#000;stroke:none}"   // 3.313.0: SECTION A-A
       + ".cl line{stroke:#000;stroke-width:.18;stroke-dasharray:3 .8 .6 .8}"   // 3.314.0: centre marks
       + ".tb rect{fill:none;stroke:#000;stroke-width:.5}.tb text{font:3.5px sans-serif;fill:#000}.tb .big{font:bold 5px sans-serif}.tb .sm{font:2.5px sans-serif;fill:#555}";
     const svg = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + SW + 'mm" height="' + SH + 'mm" viewBox="0 0 ' + SW + " " + SH + '"><title>' + name + "</title><style>" + css + '</style><rect x="0" y="0" width="' + SW + '" height="' + SH + '" fill="#fff"/><rect x="' + (M - 3) + '" y="' + (M - 3) + '" width="' + (SW - 2 * M + 6) + '" height="' + (SH - 2 * M + 6) + '" fill="none" stroke="#000" stroke-width=".7"/>' + out.join("") + "</svg>\n";
-    return { svg: SEC ? svg.replace("<style>", '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="2" height="2" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="2" stroke="#000" stroke-width=".2"/></pattern></defs><style>') : svg, scale: s, scaleName: scaleName(s), views, circles: circ, section: SEC };
+    return { svg: SEC ? svg.replace("<style>", '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="2" height="2" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="2" stroke="#000" stroke-width=".2"/></pattern></defs><style>') : svg, scale: s, scaleName: scaleName(s), views, circles: circ, section: SEC, cutline: CUT };
   }
 
-  const pure = { weld, edgeList, VIEWS, basisOf, viewLines, under, chain, circlesOf, scaleFor, scaleName, sectionOf, ordsOf, spread, sheet };
+  const pure = { weld, edgeList, VIEWS, basisOf, viewLines, under, chain, circlesOf, scaleFor, scaleName, sectionOf, ordsOf, spread, placeLabel, clipLine, sheet };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 
@@ -324,12 +382,47 @@
     let r; try { r = sheet(m, { name: nm, section: sec }); } catch (e) { say("📐 Drawing: " + (e.message || e)); return null; }
     const f = FMT[fmt] ? fmt : "svg", X = root.PPDrawOut;
     if (f !== "svg" && !(X && X[f])) { say("📐 Drawing: the ." + f + " writer (ppdrawout.js) did not load"); return null; }
+    // 3.316.0: the file keeps the name's letters in any language (a solid named in Chinese was "_ _ drawing.pdf")
+    const fname = String(nm).replace(/[^\p{L}\p{N} ._-]+/gu, "_") + " drawing." + f;
+    const finish = (data, note) => {
+      const a = doc.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: FMT[f] })); a.download = fname;
+      doc.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+    say("📐 " + a.download + " - front / top / right + " + (r.section ? "SECTION A-A (the ✂ slider's cut)" : sec ? "iso (the ✂ slider's cut misses it)" : "iso (✂ the section slider cutting = a section view instead)") + ", scale " + r.scaleName + ", millimetres" + (f === "dxf" ? " (R12, a layer per kind of line)" : "") + (note || ""));
+      try { if (root.H3TestEvent) root.H3TestEvent("pp_drawing", r.scaleName); } catch (e) { /* fine */ }
+      return data;
+    };
+    // 3.316.0: a text the PDF's own fonts cannot show (a solid named in Chinese / Japanese) = a CJK font of this computer, the glyphs
+    // it needs embedded (fontkit + GET /api/fonts/cjk - lib/cjkFont.js); the busy pill while it loads
+    if (f === "pdf" && X.cjkNeeded && X.cjkNeeded(r.svg)) {
+      const work = cjkFontFor(r.svg).then((font) => (font ? X.cjkFor(r.svg, font).then((cj) => finish(X.pdf(r.svg, { title: nm, cjk: cj }), " - " + (font.familyName || cj.name) + " embedded for the Chinese / Japanese text"))
+        : finish(X.pdf(r.svg, { title: nm }), " - no Chinese / Japanese font with those characters on this computer: they show as ? (a .ttf / .ttc one in the studio's fonts folder fixes it)")));
+      const B = root.H3Busy;
+      return (B && B.task ? B.task("📐 Embedding a Chinese / Japanese font in the .pdf", work) : work).catch((e) => { say("📐 Drawing .pdf: " + (e.message || e)); return null; });
+    }
     let data; try { data = f === "svg" ? r.svg : f === "pdf" ? X.pdf(r.svg, { title: nm }) : X.dxf(r.svg); } catch (e) { say("📐 Drawing ." + f + ": " + (e.message || e)); return null; }
-    const a = doc.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: FMT[f] })); a.download = String(nm).replace(/[^\w .-]+/g, "_") + " drawing." + f;
-    doc.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    say("📐 " + a.download + " - front / top / right + " + (r.section ? "SECTION A-A (the ✂ slider's cut)" : sec ? "iso (the ✂ slider's cut misses it)" : "iso (✂ the section slider cutting = a section view instead)") + ", scale " + r.scaleName + ", millimetres" + (f === "dxf" ? " (R12, a layer per kind of line)" : ""));
-    try { if (root.H3TestEvent) root.H3TestEvent("pp_drawing", r.scaleName); } catch (e) { /* fine */ }
-    return data;
+    return finish(data);
+  }
+  /* 3.316.0: the CJK font for a .pdf - fontkit (static/vendor, loaded once) + this computer's Chinese / Japanese fonts, best first for
+     the text's language; the first face (a .ttc holds several) with EVERY character the sheet needs. Files kept for the session. */
+  let FK = null; const CJKF = {};
+  function fontkitLib() {
+    if (root.fontkit && root.fontkit.create) return Promise.resolve(root.fontkit);
+    return FK || (FK = new Promise((res, rej) => { const sc = doc.createElement("script"); sc.src = "/static/vendor/fontkit.umd.min.js"; sc.onload = () => (root.fontkit ? res(root.fontkit) : rej(new Error("fontkit did not load"))); sc.onerror = () => { FK = null; rej(new Error("fontkit did not load")); }; doc.head.appendChild(sc); }));
+  }
+  function cjkFontFor(svg) {
+    const X = root.PPDrawOut, txt = X.prims(svg).items.filter((i) => i.t === "text").map((i) => i.s).join(""), lang = /[\u3040-\u30ff]/.test(txt) ? "ja" : "zh";
+    const cps = [...new Set([...txt].map((ch) => ch.codePointAt(0)).filter((cp) => cp > 0xff && ![0x2300, 0xd7, 0xb7, 0x2212, 0x2013, 0x2014].includes(cp)))];
+    const pref = (ft) => { const n = String(ft.postscriptName || "") + " " + String(ft.familyName || ""); return (/mono/i.test(n) ? -2 : 0) + (lang === "ja" ? (/jp|japan|gothic|meiryo|ipa/i.test(n) ? 2 : 0) : (/cjksc|sc-|gb|yahei|hei|deng|song|sun/i.test(n) ? 2 : 0)); };
+    return fontkitLib().then((fk) => fetch("/api/fonts/cjk/list?lang=" + lang).then((r) => r.json()).then(async (j) => {
+      for (const fi of (j.files || []).slice(0, 4)) {
+        const buf = CJKF[fi.name] || (CJKF[fi.name] = await fetch("/api/fonts/cjk?lang=" + lang + "&i=" + fi.i).then((r) => (r.ok ? r.arrayBuffer() : null)));
+        if (!buf) continue;
+        let c; try { c = fk.create(new Uint8Array(buf)); } catch (e) { continue; }
+        const faces = c.fonts ? c.fonts.slice().sort((a, b) => pref(b) - pref(a)) : [c], hit = faces.find((ft) => cps.every((cp) => ft.hasGlyphForCodePoint(cp)));
+        if (hit) return hit;
+      }
+      return null;
+    }));
   }
   root.PPDrawing = Object.assign({}, pure, { save, saveWorld, menu, meshOfSolids, meshOfWorld });
 })(typeof window !== "undefined" ? window : globalThis);
