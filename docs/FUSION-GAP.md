@@ -213,7 +213,9 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
    slider's plane (sectionOf: the crossed triangles' pieces chained into outlines, hatched, in the iso's place) + the cutting-plane line
    A-A on the view that sees it edge-on. ✅ (3.314.0) hole positions: a centre mark on every ⌀, each located from the view's left /
    bottom edges by ordinate dimensions (ordsOf + spread: one value per distinct position, crowded labels spread round their mean, a
-   round bar's own outline left out). Still open: PDF / DXF, on the 📄 Plans sheets, the parts beyond the cut drawn in the section.
+   round bar's own outline left out). ✅ (3.315.0) PDF / DXF: the sheet's .svg read back into pieces and written as a one-page A3
+   vector .pdf and an R12 .dxf with a layer per kind of line (ppdrawout.js; 📐 Drawing's menu, ⤓ Export). Still open: on the 📄 Plans
+   sheets, the parts beyond the cut drawn in the section.
 10. ✅ (3.303.0) **The parameters table**: named parameters with formulas (the engine reads them), a feature's value typed as one -
    ƒx Parameters in the solid's panel, one table per model (saved with it), a name / formula in any length box, rename follows (ppparams.js).
 

@@ -43,13 +43,13 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => window.PPAiBuild.run("b = box w=120 d=80 h=40 at=0,0,0\nhole b d=30 at=0,0 through", { fresh: true })); await idle();
     await ev(() => { const st = H3PushPull.state; window.PPSolid.paint(); H3PushPull.setSel({ f: st.M.f.filter((F) => F.grp === st.M.solids[0].gid).map((F) => F.id) }); }); await p.waitForTimeout(600);
     const has = await ev(() => !![...document.querySelectorAll("#ppSolid button")].find((x) => x.textContent === "📐 Drawing"));
-    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 30000 }), ev(() => [...document.querySelectorAll("#ppSolid button")].find((x) => x.textContent === "📐 Drawing").click())]);
+    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 30000 }), ev(() => { [...document.querySelectorAll("#ppSolid button")].find((x) => x.textContent === "📐 Drawing").click(); const it = [...document.querySelectorAll(".ppmenu div")].find((x) => /^\.svg/.test(x.textContent)); if (it) it.click(); })]);   // 3.315.0: the button opens .svg / .pdf / .dxf
     const file = "/tmp/pp3207-ui.svg"; await dl.saveAs(file);
     const svg = require("fs").readFileSync(file, "utf8");
     check("the solid's panel ▸ 📐 Drawing = a download \"" + dl.suggestedFilename() + "\": A3, FRONT / TOP / RIGHT / ISOMETRIC, 120 / 80 / 40, ⌀ 30, dashed hidden lines, scale 1:1",
       has && /^b 1 drawing\.svg$/.test(dl.suggestedFilename()) && /width="420mm"/.test(svg) && ["FRONT", "TOP", "RIGHT", "ISOMETRIC"].every((t) => svg.includes(">" + t)) && ["120", "80", "40"].every((t) => svg.includes(">" + t + "</text>")) && />⌀ 30</.test(svg) && /class="hid"/.test(svg) && /SCALE 1:1/.test(svg), { has, name: dl.suggestedFilename(), len: svg.length });
     const msg = await ev(() => document.getElementById("ppMsg").textContent);
-    check("the status line says what was saved", /📐 b 1 drawing\.svg - front \/ top \/ right \+ iso, scale 1:1/.test(msg), msg);
+    check("the status line says what was saved", /📐 b 1 drawing\.svg - front \/ top \/ right \+ iso( \([^)]*\))?, scale 1:1/.test(msg), msg);
     const pg = await b.newPage({ viewport: { width: 1588, height: 1123 } }); await pg.goto("file://" + file); await pg.waitForTimeout(300); await pg.screenshot({ path: "/tmp/pp3207-ui.png" }); await pg.close();
     const btn = await ev(() => { const x = [...document.querySelectorAll("#pushpulldock button")].find((y) => /^⤓ Export/.test(y.textContent.trim())); if (x) { x.click(); return true; } return false; });
     await p.waitForTimeout(800);

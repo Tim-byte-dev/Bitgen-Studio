@@ -18,6 +18,9 @@
  * datum edges (its left = 0 across, its bottom = 0 up) by ordinate dimensions: one row below the view (the values standing up, the
  * lines jogged apart where holes sit close) and one column left of it; one value per distinct position, a round bar's own outline
  * (a circle spanning the view) left out.
+ *
+ * 3.315.0 (FUSION-GAP 9): the sheet as .pdf / .dxf too - the solid panel's 📐 Drawing opens a menu (.svg / .pdf / .dxf), ⤓ Export
+ * ▸ To this computer has a .pdf and a .dxf drawing; the .svg is turned into them by ppdrawout.js (window.PPDrawOut).
  * Pure (Node: scripts/test-pp320700.js, test-pp331300.js, test-pp331400.js): weld, edgeList, VIEWS, basisOf, viewLines, circlesOf,
  * scaleFor, sectionOf, ordsOf, spread, sheet (o.section = {n, k}: the plane n · q = k, mm).
  */
@@ -295,26 +298,38 @@
     (list || []).forEach((g) => { const base = V.length / 3; for (let i = 0; i < g.pos.length; i++) V.push(g.pos[i] * 1000); for (let i = 0; i < g.idx.length; i++) T.push(base + g.idx[i]); });
     return { vertices: V, triangles: T };
   }
-  /** 📐 the drawing of these solids saved as an .svg (one = its name) -> the svg text | null */
-  function save(list, name) {
+  /** 📐 the drawing of these solids saved as an .svg / .pdf / .dxf (fmt, default svg; one solid = its name) -> the file's data | null */
+  function save(list, name, fmt) {
     const L = (list || []).filter(Boolean); if (!L.length) { say("📐 Drawing: the model has no solid yet (⬆ Extrude a shape first)"); return null; }
     const m = meshOfSolids(L); if (!m.triangles.length) { say("📐 Drawing: the solid is not built yet - try again in a moment"); return null; }
-    return out(m, name || (L.length === 1 ? L[0].name : (P() && P().state && P().state.name) || "model"));
+    return out(m, name || (L.length === 1 ? L[0].name : (P() && P().state && P().state.name) || "model"), fmt);
   }
   /** ⤓ Export ▸ .svg drawing: the whole model as drawn (solids, push / pull faces, rooms …) */
-  function saveWorld(list, name) {
+  function saveWorld(list, name, fmt) {
     const m = meshOfWorld(list); if (!m.triangles.length) { say("📐 Drawing: the model is empty"); return null; }
-    return out(m, name || "model");
+    return out(m, name || "model", fmt);
   }
-  function out(m, nm) {
+  /** 3.315.0: the solid panel's 📐 Drawing - which file (the same A3 sheet each time) */
+  function menu(anchor, list) {
+    const go = (f) => () => save(list, null, f);
+    if (!P() || !P().menu || !anchor) return save(list);
+    P().menu(anchor, [{ head: "📐 Drawing - A3, millimetres" }, { label: ".svg - to view / edit as a picture", run: go("svg") }, { label: ".pdf - to print or send", run: go("pdf") },
+      { label: ".dxf - for CAD (layers: visible, hidden, centre lines, dimensions, section)", run: go("dxf") }]);
+    return null;
+  }
+  const FMT = { svg: "image/svg+xml", pdf: "application/pdf", dxf: "application/dxf" };   // 3.315.0
+  function out(m, nm, fmt) {
     // 3.313.0: the ✂ section slider cutting = a SECTION A-A of its (first) plane: kept side n · q + c ≥ 0 (metres) -> n · q = −1000 c (mm)
     const SP = root.PPSection && root.PPSection.planes ? root.PPSection.planes() : [], sec = SP.length ? { n: SP[0].n.slice(), k: -SP[0].c * 1000 } : null;
     let r; try { r = sheet(m, { name: nm, section: sec }); } catch (e) { say("📐 Drawing: " + (e.message || e)); return null; }
-    const a = doc.createElement("a"); a.href = URL.createObjectURL(new Blob([r.svg], { type: "image/svg+xml" })); a.download = String(nm).replace(/[^\w .-]+/g, "_") + " drawing.svg";
+    const f = FMT[fmt] ? fmt : "svg", X = root.PPDrawOut;
+    if (f !== "svg" && !(X && X[f])) { say("📐 Drawing: the ." + f + " writer (ppdrawout.js) did not load"); return null; }
+    let data; try { data = f === "svg" ? r.svg : f === "pdf" ? X.pdf(r.svg, { title: nm }) : X.dxf(r.svg); } catch (e) { say("📐 Drawing ." + f + ": " + (e.message || e)); return null; }
+    const a = doc.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: FMT[f] })); a.download = String(nm).replace(/[^\w .-]+/g, "_") + " drawing." + f;
     doc.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    say("📐 " + a.download + " - front / top / right + " + (r.section ? "SECTION A-A (the ✂ slider's cut)" : sec ? "iso (the ✂ slider's cut misses it)" : "iso (✂ the section slider cutting = a section view instead)") + ", scale " + r.scaleName + ", millimetres");
+    say("📐 " + a.download + " - front / top / right + " + (r.section ? "SECTION A-A (the ✂ slider's cut)" : sec ? "iso (the ✂ slider's cut misses it)" : "iso (✂ the section slider cutting = a section view instead)") + ", scale " + r.scaleName + ", millimetres" + (f === "dxf" ? " (R12, a layer per kind of line)" : ""));
     try { if (root.H3TestEvent) root.H3TestEvent("pp_drawing", r.scaleName); } catch (e) { /* fine */ }
-    return r.svg;
+    return data;
   }
-  root.PPDrawing = Object.assign({}, pure, { save, saveWorld, meshOfSolids, meshOfWorld });
+  root.PPDrawing = Object.assign({}, pure, { save, saveWorld, menu, meshOfSolids, meshOfWorld });
 })(typeof window !== "undefined" ? window : globalThis);

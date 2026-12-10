@@ -231,6 +231,8 @@
       { label: ".stl (millimetres - 3D printing)", run: () => guard("Export", () => { need(); download("pp_" + nameNow() + ".stl", O().stl(meshes(), nameNow()), "model/stl"); }) },
       { label: ".3mf (millimetres, colours - 3D printing)", run: () => guard("Export", () => { need(); download("pp_" + nameNow() + ".3mf", O().threemf(meshes(), nameNow()), "model/3mf"); }) },   // 3.204.0
       { label: ".svg drawing (4 views, dimensioned - A3)", run: () => guard("Export", () => { need(); if (!root.PPDrawing) throw new Error("the drawing (ppdrawing.js) did not load"); root.PPDrawing.saveWorld(meshes(), nameNow()); }) },   // 3.207.0
+      { label: ".pdf drawing (the same sheet - to print)", run: () => guard("Export", () => { need(); if (!root.PPDrawing) throw new Error("the drawing (ppdrawing.js) did not load"); root.PPDrawing.saveWorld(meshes(), nameNow(), "pdf"); }) },   // 3.315.0
+      { label: ".dxf drawing (the same sheet - for CAD, layers)", run: () => guard("Export", () => { need(); if (!root.PPDrawing) throw new Error("the drawing (ppdrawing.js) did not load"); root.PPDrawing.saveWorld(meshes(), nameNow(), "dxf"); }) },   // 3.315.0
     ]);
   }
   function importMenu(at) {

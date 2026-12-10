@@ -115,7 +115,7 @@
       { label: "🧊 A STEP solid… (.step · .stp - faces to push / fillet)", run: () => root.PPStep && root.PPStep.menu(at) },   // 3.307.0 (ppstep.js)
       { label: "🏠 A house from the House builder…", run: () => houseMenu(at) },
       { head: "Out" },
-      { label: "⤓ Export… (.glb · .obj · .stl · .3mf · .svg drawing)", run: () => h.exportMenu(at) },
+      { label: "⤓ Export… (.glb · .obj · .stl · .3mf · .svg / .pdf / .dxf drawing)", run: () => h.exportMenu(at) },
       { label: "🖼 → the image editor (a picture of the view)", run: g("→ Image editor", () => h.toEditor(true)) },   // 2.989.0: transparent
       { label: "🎞 → the timeline (a 3D layer)", run: g("→ Timeline", h.toTimeline) },
       { label: "➜ Send to… (image editor · timeline · Blender · Unreal)", run: () => h.sendMenu(at) },

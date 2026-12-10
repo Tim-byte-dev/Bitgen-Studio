@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.315.0": [
+      {
+        "id": "draw-pdf",
+        "text": "A solid's panel ▸ 📐 Drawing now opens .svg / .pdf / .dxf - pick .pdf: it opens in a PDF viewer as one A3 landscape page, the same sheet as the .svg (views, dashed hidden lines, dimensions in blue, a section hatched when the ✂ slider cuts), and prints at scale",
+        "where": "📏 Sketcher ▸ the solid's panel ▸ 📐 Drawing ▸ .pdf"
+      },
+      {
+        "id": "draw-dxf",
+        "text": "Pick .dxf and open it in a CAD program: millimetres at the right size, layers VISIBLE / HIDDEN (dashed) / CENTER / DIM / CUT / HATCH / CUTLINE / TEXT / BORDER, ⌀ shown as the diameter sign",
+        "where": "📏 Sketcher ▸ 📐 Drawing ▸ .dxf"
+      },
+      {
+        "id": "draw-export-formats",
+        "text": "☰ ⤓ Export ▸ To this computer has .pdf drawing and .dxf drawing under .svg drawing (the whole model as drawn)",
+        "where": "📏 Sketcher ▸ ☰ ▸ ⤓ Export"
+      }
+    ],
     "3.314.0": [
       {
         "id": "draw-holepos",

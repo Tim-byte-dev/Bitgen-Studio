@@ -11583,6 +11583,19 @@ The ✂ section slider (on the right of the view) is the live cut in 3D; the dra
 - Values that would overlap (holes a few mm apart) are pushed apart, each with a short jog back to its own line.
 - A round bar's own outline is not located (its ⌀ says enough). Views that see the holes side-on (as hidden lines) get no values.
 
+### 📐 The drawing as .pdf or .dxf (3.315.0)
+
+**📐 Drawing** in a solid's panel now asks which file to save - the same A3 sheet each time:
+
+- **.svg** - as before (a picture - view it in the browser or edit it in a vector editor).
+- **.pdf** - one A3 landscape page, all vectors, to print (at 100 % it is at the scale in the title strip) or to send.
+- **.dxf** - for CAD programs: millimetres, and each kind of line on its own layer - VISIBLE, HIDDEN (dashed), CENTER (centre
+  lines), DIM (dimensions, blue), CUT and HATCH (the section), CUTLINE (A-A), TEXT and BORDER - so you can hide or recolour them.
+  The ⌀ sign is the CAD diameter sign.
+- **☰ ▸ ⤓ Export ▸ To this computer** has **.pdf drawing** and **.dxf drawing** too (the whole model as drawn).
+- The .pdf uses the standard Helvetica font: characters outside Western European ones (e.g. Chinese or Japanese in a solid's name)
+  show as **?** there - the .svg keeps them.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.
