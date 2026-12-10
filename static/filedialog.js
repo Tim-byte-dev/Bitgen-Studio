@@ -20,6 +20,11 @@
  *   Alt+→ back / forward; F5 refreshes; typing jumps to a name; Esc cancels.
  *   Right-click: Open, Rename, New folder, Copy path, Refresh.
  *
+ *   3.318.0 (Tim: "add extra large icons, sort order asc, desc, date, name, type"): a third view, ⬛ Extra large
+ *   icons (256 px tiles, 384 px thumbnails), and ⇅ Sort on the command bar - Name / Date modified / Type / Size,
+ *   Ascending / Descending - for EVERY view (the icon views have no column headers); also "Sort by…" on a
+ *   right-click. The button says the order now ("⇅ Date ▼"); the view and the order are remembered.
+ *
  * window.FileDialog = {
  *   open({mode: "file"|"dir"|"save", multi, title, okLabel, filters: [{label, exts}],
  *         start, key, name}) -> Promise<null | {path, paths[], dir, base, sep, overwrite}>
@@ -168,6 +173,8 @@
     ? new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }) : null;
   function cmpName(a, b) { return collator ? collator.compare(a, b) : (a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0); }
 
+  /** 3.318.0: the orders ⇅ Sort offers (key -> its word) */
+  var SORTS = { name: "Name", mtime: "Date", type: "Type", size: "Size" };
   /** Explorer's order: folders first, then the column (natural name order). */
   function sortEntries(list, key, desc) {
     var k = key || "name", s = desc ? -1 : 1;
@@ -289,6 +296,12 @@
     + ".fdlg .fd-th{width:96px;height:96px;display:flex;align-items:center;justify-content:center}"
     + ".fdlg .fd-th svg{width:72px;height:72px}"
     + ".fdlg .fd-th img{max-width:96px;max-height:96px;object-fit:contain;border-radius:2px;box-shadow:0 1px 4px rgba(0,0,0,.5)}"
+    + ".fdlg .fd-grid.xl{grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:6px}"   // 3.318.0: extra large icons
+    + ".fdlg .fd-grid.xl .fd-th{width:256px;height:256px}.fdlg .fd-grid.xl .fd-th svg{width:184px;height:184px}"
+    + ".fdlg .fd-grid.xl .fd-th img{max-width:256px;max-height:256px}.fdlg .fd-grid.xl .fd-tn{font-size:13px}"
+    + ".fdlg .fd-menu button.chk::before{content:'✓';display:inline-block;width:18px}.fdlg .fd-menu button.unchk::before{content:'';display:inline-block;width:18px}"
+    + ".fdlg .fd-menu.fd-sortm{width:210px;min-width:0}"
+    + ".fdlg .fd-menu .fd-mh{font-size:11px;opacity:.6;padding:4px 8px 2px 26px}"
     + ".fdlg .fd-tn{font-size:12px;text-align:center;line-height:1.25;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}"
     + ".fdlg .fd-ren{height:24px!important;width:100%!important;padding:0 5px!important}"
     + ".fdlg .fd-empty{color:var(--fd-dim2);text-align:center;padding:40px 10px}"
@@ -333,7 +346,7 @@
     var S = {
       mode: mode, multi: !!o.multi && mode === "file", filters: filters, fi: 0,
       key: o.key || mode, dir: "", sep: "/", parent: null, entries: [], error: "",
-      view: sget("view", "details"), sortKey: sget("sort", "name"), sortDesc: sget("desc", "0") === "1",
+      view: /^(details|icons|xl)$/.test(sget("view", "details")) ? sget("view", "details") : "details", sortKey: SORTS[sget("sort", "name")] ? sget("sort", "name") : "name", sortDesc: sget("desc", "0") === "1",
       sel: [], anchor: -1, back: [], fwd: [], q: "", results: null, places: null, base: "",
       typed: "", typedAt: 0, loadSeq: 0,
     };
@@ -358,6 +371,8 @@
         + '<span class="fd-sepv"></span>'
         + '<button type="button" class="fd-vdet" title="Details">☰ Details</button>'
         + '<button type="button" class="fd-vico" title="Large icons">▦ Large icons</button>'
+        + '<button type="button" class="fd-vxl" title="Extra large icons">⬛ Extra large</button>'
+        + '<span class="fd-sepv"></span><button type="button" class="fd-sort" title="Sort by - name, date modified, type or size; ascending or descending">⇅ Sort</button>'
         + '<span class="fd-count"></span></div>'
         + '<div class="fd-body"><nav class="fd-side" aria-label="Navigation pane"></nav>'
         + '<div class="fd-main" tabindex="0" role="listbox"></div></div>'
@@ -411,10 +426,11 @@
         var h = "";
         if (S.error) h = '<div class="fd-empty fd-err">' + esc(S.error) + "</div>";
         else if (!view.length) h = '<div class="fd-empty">' + (S.results ? "No items match your search." : "This folder is empty.") + "</div>";
-        else if (S.view === "icons") {
-          h = '<div class="fd-grid">' + view.map(function (e, i) {
+        else if (S.view === "icons" || S.view === "xl") {
+          var XL = S.view === "xl";
+          h = '<div class="fd-grid' + (XL ? " xl" : "") + '">' + view.map(function (e, i) {
             var th = (!e.dir && (e.kind === "image" || e.kind === "video"))
-              ? '<img loading="lazy" alt="" src="/api/fdlg/thumb?size=192&path=' + encodeURIComponent(fullOf(e)) + '" data-ti="' + i + '">'
+              ? '<img loading="lazy" alt="" src="/api/fdlg/thumb?size=' + (XL ? 384 : 192) + '&path=' + encodeURIComponent(fullOf(e)) + '" data-ti="' + i + '">'
               : iconFor(e);
             return '<div class="fd-tile' + (S.sel.indexOf(fullOf(e)) >= 0 ? " sel" : "") + '" role="option" data-i="' + i
               + '" title="' + esc(e.name + (e.size != null ? "\n" + fmtBytes(e.size) : "") + (e.mtime ? "\n" + fmtDate(e.mtime) : "")) + '">'
@@ -441,8 +457,10 @@
         var n = view.length, ns = S.sel.length;
         q("fd-count").textContent = (S.results ? n + " result" + (n === 1 ? "" : "s") : n + " item" + (n === 1 ? "" : "s"))
           + (ns ? " · " + ns + " selected" : "");
-        q("fd-vdet").classList.toggle("on", S.view !== "icons");
+        q("fd-vdet").classList.toggle("on", S.view !== "icons" && S.view !== "xl");
         q("fd-vico").classList.toggle("on", S.view === "icons");
+        q("fd-vxl").classList.toggle("on", S.view === "xl");
+        q("fd-sort").textContent = "⇅ " + SORTS[S.sortKey] + " " + (S.sortDesc ? "▼" : "▲");
         q("fd-back").disabled = !S.back.length; q("fd-fwd").disabled = !S.fwd.length;
         q("fd-up").disabled = !S.parent;
         q("fd-rename").disabled = S.sel.length !== 1;
@@ -680,10 +698,33 @@
       // ---- context menu
       var menu = null;
       function closeMenu(ev) { if (menu && (!ev || !menu.contains(ev.target))) { menu.remove(); menu = null; } }
+      /* items: [label, fn, checked (true / false = a check column; undefined = none)] | ["-"] | ["#", heading] */
+      function showItems(x, y, items, cls) {
+        closeMenu();
+        menu = document.createElement("div"); menu.className = "fd-menu" + (cls ? " " + cls : "");
+        items.forEach(function (it) {
+          if (it[0] === "-") { menu.appendChild(document.createElement("hr")); return; }
+          if (it[0] === "#") { var hd = document.createElement("div"); hd.className = "fd-mh"; hd.textContent = it[1]; menu.appendChild(hd); return; }
+          var b = document.createElement("button"); b.type = "button"; b.textContent = it[0];
+          if (it[2] != null) b.className = it[2] ? "chk" : "unchk";
+          b.addEventListener("click", function () { closeMenu(); it[1](); });
+          menu.appendChild(b);
+        });
+        dlg.appendChild(menu);
+        menu.style.left = Math.min(x, window.innerWidth - 200) + "px";
+        menu.style.top = Math.max(4, Math.min(y, window.innerHeight - 34 * items.length)) + "px";
+      }
+      /* 3.318.0: ⇅ Sort - the column and the direction, for every view */
+      function setSort(k, desc) { if (k) S.sortKey = k; if (desc != null) S.sortDesc = desc; sset("sort", S.sortKey); sset("desc", S.sortDesc ? "1" : "0"); paint(); }
+      function sortMenu(x, y) {
+        var it = [["#", "Sort by"]];
+        Object.keys(SORTS).forEach(function (k) { it.push([SORTS[k] === "Date" ? "Date modified" : SORTS[k], function () { setSort(k, null); }, S.sortKey === k]); });
+        it.push(["-"], ["Ascending", function () { setSort(null, false); }, !S.sortDesc], ["Descending", function () { setSort(null, true); }, S.sortDesc]);
+        showItems(x, y, it, "fd-sortm");
+      }
       function openMenu(x, y, i) {
         closeMenu();
         var e = i >= 0 ? view[i] : null;
-        menu = document.createElement("div"); menu.className = "fd-menu";
         var items = [];
         if (e) {
           items.push(["Open", function () { activate(i); }]);
@@ -692,16 +733,9 @@
           items.push(["-"]);
         }
         if (!S.results) items.push(["New folder", newFolder]);
+        items.push(["Sort by…", function () { setTimeout(function () { sortMenu(x, y); }, 0); }]);   // 3.318.0
         items.push(["Refresh", function () { load(S.dir, true); }]);
-        items.forEach(function (it) {
-          if (it[0] === "-") { menu.appendChild(document.createElement("hr")); return; }
-          var b = document.createElement("button"); b.type = "button"; b.textContent = it[0];
-          b.addEventListener("click", function () { closeMenu(); it[1](); });
-          menu.appendChild(b);
-        });
-        dlg.appendChild(menu);
-        menu.style.left = Math.min(x, window.innerWidth - 200) + "px";
-        menu.style.top = Math.min(y, window.innerHeight - 40 * items.length) + "px";
+        showItems(x, y, items);
       }
       document.addEventListener("mousedown", closeMenu, true);
 
@@ -732,7 +766,7 @@
       main.addEventListener("keydown", function (ev) {
         var i = selIndex(), n = view.length;
         var cols = 1;
-        if (S.view === "icons") { var g = main.querySelector(".fd-grid"); if (g) cols = Math.max(1, Math.round(g.clientWidth / 116)); }
+        if (S.view === "icons" || S.view === "xl") { var g = main.querySelector(".fd-grid"); if (g) cols = Math.max(1, Math.round(g.clientWidth / (S.view === "xl" ? 278 : 116))); }
         var move = function (to) { ev.preventDefault(); if (n) selectIdx(Math.max(0, Math.min(n - 1, to)), ev.shiftKey ? "range" : "one"); };
         if (ev.key === "ArrowDown") return move(i < 0 ? 0 : i + cols);
         if (ev.key === "ArrowUp") return move(i < 0 ? 0 : i - cols);
@@ -780,8 +814,10 @@
       q("fd-ref").addEventListener("click", function () { load(S.dir, true); });
       q("fd-new").addEventListener("click", newFolder);
       q("fd-rename").addEventListener("click", function () { var i = selIndex(); if (i >= 0) startRename(i); });
-      q("fd-vdet").addEventListener("click", function () { S.view = "details"; paint(); });
-      q("fd-vico").addEventListener("click", function () { S.view = "icons"; paint(); });
+      q("fd-vdet").addEventListener("click", function () { S.view = "details"; sset("view", S.view); paint(); });
+      q("fd-vico").addEventListener("click", function () { S.view = "icons"; sset("view", S.view); paint(); });
+      q("fd-vxl").addEventListener("click", function () { S.view = "xl"; sset("view", S.view); paint(); });   // 3.318.0
+      q("fd-sort").addEventListener("click", function (ev) { ev.stopPropagation(); var r = q("fd-sort").getBoundingClientRect(); sortMenu(r.left, r.bottom + 2); });
       fsel.addEventListener("change", function () { S.fi = +fsel.value || 0; if (S.results) runSearch(); else load(S.dir, true); });
       // the address bar: breadcrumbs, click the empty part to type
       var addr = q("fd-addr"), addrIn = q("fd-addrin");
@@ -893,7 +929,7 @@
 
   var FD = {
     enabled: true, local: false, open: open, pickInto: pickInto, ICON: ICON,
-    parseAccept: parseAccept, crumbs: crumbs, joinPath: joinPath, sortEntries: sortEntries,
+    parseAccept: parseAccept, crumbs: crumbs, joinPath: joinPath, sortEntries: sortEntries, SORTS: SORTS,
     fmtSize: fmtSize, fmtBytes: fmtBytes, parseNames: parseNames, quoteNames: quoteNames,
     isLocalPage: isLocalPage, filterLabel: filterLabel, current: function () { return cur; },
     _api: api,

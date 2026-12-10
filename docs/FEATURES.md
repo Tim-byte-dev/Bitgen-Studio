@@ -151,6 +151,7 @@ The window, its dockers, the look of the app, projects and the files they hold.
 ### The file dialog and Save as
 
 - **bitGen's own file dialog** — Quick access, the app and project folders, every drive with its free space, an address bar, search with wildcards, details or large icons, new folder and rename; the same on Windows, macOS and Linux. *Where:* every folder button and Choose file
+- **⬛ Extra large icons and ⇅ Sort in the file / folder dialog** — a third view with 256-pixel thumbnails, and Sort by Name / Date modified / Type / Size, Ascending / Descending in every view (right-click ▸ Sort by… too); both remembered. *Where:* any Open / Save / Select Folder dialog. *Since:* 3.318.0
 - **Save as from the gallery** — every gallery tile has a save-as icon that opens the file dialog in Save As mode. *Where:* the Gallery tiles
 - **Quick save** — Save in the preview dialog copies the file to the last save-as folder without a dialog, never overwriting. *Where:* the preview dialog
 

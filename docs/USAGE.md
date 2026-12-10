@@ -8990,8 +8990,12 @@ own Open / Select Folder dialog — the same on Windows, macOS and Linux:
   and type a path. **← → ↑ ↻** go back, forward, up and refresh.
 - **Search** (top right) — finds names in the folder and all its subfolders;
   `*` and `?` work as wildcards.
-- **☰ Details / ▦ Large icons** — sortable Name / Date modified / Type / Size
-  columns, or thumbnails of pictures and videos.
+- **☰ Details / ▦ Large icons / ⬛ Extra large** — sortable Name / Date modified / Type / Size
+  columns, or thumbnails of pictures and videos (Extra large: 256-pixel tiles).
+- **⇅ Sort** (3.318.0) — sort by Name, Date modified, Type or Size, Ascending or Descending, in every
+  view (the icon views have no column headers); the button shows the order now, e.g. **⇅ Date ▼**.
+  Folders stay first. Right-click ▸ **Sort by…** opens the same menu. The view and the order are
+  remembered for the next dialog.
 - **＋ New folder** and **✎ Rename** (F2); right-click for Open, Rename, Copy
   path, New folder and Refresh.
 - **File name** — type a name, a full path, a folder name (to go into it) or

@@ -194,6 +194,36 @@ try {
     $('[data-sort="name"]').dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
     check("a column header sorts (Name ▼ keeps folders first)", rowNames().join() === "Trips,img10.png,img2.png,dog.JPG,cat.png", rowNames());
     $('[data-sort="name"]').dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
+    // 3.318.0 (Tim: "add extra large icons, sort order asc, desc, date, name, type"): ⇅ Sort for every view + ⬛ Extra large icons
+    const menuBtns = () => [...d.querySelectorAll(".fd-menu button")], pick = (label) => { const b0 = menuBtns().find((b) => b.textContent === label); if (b0) b0.click(); return !!b0; };
+    const sortTo = (label) => { $(".fd-sort").click(); return pick(label); };
+    check("⇅ Sort on the command bar says the order (⇅ Name ▲); its menu: Sort by - Name ✓ / Date modified / Type / Size, Ascending ✓ / Descending",
+      $(".fd-sort").textContent === "⇅ Name ▲" && ($(".fd-sort").click(), true) && /Sort by/.test(d.querySelector(".fd-menu").textContent)
+      && menuBtns().map((b) => b.textContent + (b.className === "chk" ? "✓" : "")).join() === "Name✓,Date modified,Type,Size,Ascending✓,Descending", menuBtns().map((b) => b.textContent + b.className));
+    pick("Descending");
+    check("⇅ ▸ Descending: Z-A (folders still first), the button ⇅ Name ▼", rowNames().join() === "Trips,img10.png,img2.png,dog.JPG,cat.png" && $(".fd-sort").textContent === "⇅ Name ▼", rowNames());
+    sortTo("Type");
+    check("⇅ ▸ Type (descending): PNG files before JPG, names Z-A within", rowNames().join() === "Trips,img10.png,img2.png,cat.png,dog.JPG" && $(".fd-sort").textContent === "⇅ Type ▼", rowNames());
+    sortTo("Ascending");
+    check("⇅ ▸ Ascending: JPG before PNG, names A-Z within", rowNames().join() === "Trips,dog.JPG,cat.png,img2.png,img10.png", rowNames());
+    sortTo("Size");
+    check("⇅ ▸ Size ascending: the 1-byte files, then the 3-byte ones", rowNames().join() === "Trips,img2.png,img10.png,cat.png,dog.JPG" && w.localStorage.getItem("fdlg.sort") === "size", rowNames());
+    sortTo("Date modified");
+    check("⇅ ▸ Date modified: ordered by mtime (folders first)", $(".fd-sort").textContent === "⇅ Date ▲" && (() => { const L = c.state.entries.filter((e) => !e.dir), byT = L.slice().sort((a, b) => a.mtime - b.mtime || (a.name < b.name ? -1 : 1)); return rowNames().slice(1).every((n, i) => L.find((e) => e.name === n).mtime === byT[i].mtime); })(), rowNames());
+    sortTo("Size");
+    const tileNames = () => [...d.querySelectorAll(".fd-tile .fd-tn")].map((s) => s.textContent), catImg = () => { const t = [...d.querySelectorAll(".fd-tile")].find((x) => x.querySelector(".fd-tn").textContent === "cat.png"); return t && t.querySelector("img"); };
+    $(".fd-vxl").click();
+    check("⬛ Extra large: 256 px tiles (grid .xl), 384 px thumbnails, in the sort picked (Size ▲), the button lit, remembered",
+      d.querySelector(".fd-grid.xl") && /size=384/.test(catImg().getAttribute("src")) && tileNames().join() === "Trips,img2.png,img10.png,cat.png,dog.JPG" && $(".fd-vxl").classList.contains("on") && !$(".fd-vico").classList.contains("on") && w.localStorage.getItem("fdlg.view") === "xl", tileNames());
+    sortTo("Descending");
+    check("…⇅ sorts the icon views too (no column headers there): Size ▼", tileNames().join() === "Trips,dog.JPG,cat.png,img10.png,img2.png", tileNames());
+    $(".fd-vico").click();
+    check("▦ Large icons: the 192 px thumbnails again, the same order", !d.querySelector(".fd-grid.xl") && d.querySelector(".fd-grid") && /size=192/.test(catImg().getAttribute("src")) && tileNames().join() === "Trips,dog.JPG,cat.png,img10.png,img2.png");
+    $(".fd-main").dispatchEvent(new w.MouseEvent("contextmenu", { bubbles: true, clientX: 50, clientY: 50 }));
+    const ctx = menuBtns().map((b) => b.textContent); pick("Sort by…"); await tick(20);
+    check("right-click: \"Sort by…\" opens the same ⇅ menu", ctx.includes("Sort by…") && menuBtns().map((b) => b.textContent).join() === "Name,Date modified,Type,Size,Ascending,Descending", ctx);
+    pick("Name"); sortTo("Ascending"); $(".fd-vdet").click();
+    check("back to Details, Name ▲", rowNames().join() === "Trips,cat.png,dog.JPG,img2.png,img10.png" && $(".fd-sort").textContent === "⇅ Name ▲", rowNames());
     const rowOf = (n) => [...d.querySelectorAll(".fd-row")].find((r) => r.querySelector(".n span").textContent === n);
     rowOf("Trips").dispatchEvent(new w.MouseEvent("dblclick", { bubbles: true }));
     await tick(40);
