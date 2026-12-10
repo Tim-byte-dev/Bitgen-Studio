@@ -183,6 +183,8 @@
       }
       if (tool === "move" || tool === "rotate" || tool === "scale") {
         const PM = root.PPMoveParts && tool !== "scale" && root.PPMoveParts.active() ? root.PPMoveParts : null;   // 3.198.0: a solid's picked face / edge / corner
+        const GC = !PM && root.PPComps && hasSel() ? root.PPComps.blocked(M(), ctx.sel()) : null;   // 3.309.0: 📌 a grounded component stays put
+        if (GC && (!autoSel || onSel(ev))) { ctx.status("📌 " + GC.name + " is grounded - it stays put (🗂 Outline ▸ 🧩 ▸ 📌 frees it)"); return; }
         // 3.199.0 (Tim: "click and drag moves a selected face, edge or vertex. second click changes from move to rotate"): with
         // something picked, a press ON it = drag it (✥ moves / ⟳ turns it round blue through its middle), a click on it = the
         // other one of ✥ / ⟳; a press on anything else = ➤ Select's (it picks that - then ✥ again; on empty space: a box)

@@ -72,6 +72,8 @@
     // 2.667.0: the shapes the drawing tools made, and the construction
     const CS = root.PPCons;
     if (CS && M) sec("sec:shapes", "Shapes", "⬛", CS.shapes(M).map((sh) => ({ key: sh.key, label: CS.shapeName(M, sh), icon: { group: "▣", solid: "⬛", shape: "▭", lines: "╱" }[sh.kind], shape: sh, hidden: shapeHidden(M, sh) })));
+    // 3.309.0: 🧩 components (ppcomps.js) - each with its bodies; the heading shows once there is a solid (its ＋ makes one)
+    if (CS && M && root.PPComps && Array.isArray(M.solids) && M.solids.length) out.push({ key: "sec:comps", label: "Components", icon: "🧩", section: "sec:comps", children: root.PPComps.rows(M, CS.shapes(M).map((sh) => ({ key: "cb:" + sh.key, label: CS.shapeName(M, sh), icon: "⬛", shape: sh, hidden: shapeHidden(M, sh), kind: sh.kind, grp: sh.grp }))) });
     // 3.235.0: the reference pictures (ppcanvas.js M.canvases)
     if (M && Array.isArray(M.canvases)) sec("sec:canvas", "Canvases", "🖼", M.canvases.map((c) => ({ key: "canvas:" + c.id, label: c.name + (c.face ? " · on a face" : ""), icon: "🖼", canvas: c.id, hidden: !!c.hidden, lock: !!c.lock })));
     // 3.8.0: the DAZ characters in the scene (ppdazscene.js) - each with what it is made of (figure, hair, clothes …)
@@ -94,7 +96,7 @@
     return xs.length > 0 && xs.every((x) => x.hid);
   }
   /** 3.8.0: rows that have an 👁 of their own */
-  const canEye = (n) => !!(n && (n.hide || n.group != null || n.cons || n.shape || n.daz || n.dazPiece || n.canvas != null));
+  const canEye = (n) => !!(n && (n.hide || n.group != null || n.cons || n.shape || n.daz || n.dazPiece || n.canvas != null || n.comp != null));   // 3.309.0: + 🧩
   /** 3.8.0: what a heading's / folder's 👁 hides and shows - every row under it with an eye (through folders) */
   const leaves = (n) => (n.children || []).flatMap((k) => (canEye(k) ? [k] : k.children ? leaves(k) : []));
   /** 3.8.0: a row hidden on its own (not with what it is in) */
@@ -102,6 +104,7 @@
     if (n.hide) return (A.hide || []).includes(n.hide);
     if (n.group != null) { const g = (A.groups || []).find((x) => x.id === n.group); return !!(g && g.hidden); }
     if (n.shape) return shapeHidden(M, n.shape);
+    if (n.comp != null && root.PPComps) return root.PPComps.hidden(M, n.comp);   // 3.309.0
     return !!n.hidden;
   }
   /** 3.8.0: a row hidden (on true) or shown - the model's part of it (rooms, walls … shapes, groups, construction); the DAZ
@@ -111,6 +114,7 @@
     if (n.hide || n.group != null) { toggleKey(A, n.group != null ? "group:" + n.group : n.hide); return true; }
     if (n.cons) { const C = A.cons || { planes: [], lines: [] }, x = (n.cons.kind === "plane" ? C.planes : C.lines).find((q) => q.id === n.cons.id); if (!x) return false; x.hidden = on; return true; }
     if (n.canvas != null && M) { const c = (M.canvases || []).find((q) => q.id === n.canvas); if (!c) return false; c.hidden = on; return true; }   // 3.235.0
+    if (n.comp != null && M && root.PPComps) return root.PPComps.setHidden(M, n.comp, on);   // 3.309.0: 🧩 its bodies
     if (n.shape && M) {
       if (n.shape.kind === "group") { const g = (M.g || []).find((x) => x.id === n.shape.grp); if (!g) return false; if (on) g.hidden = true; else delete g.hidden; return true; }
       const flag = (x) => { if (on) x.hid = true; else delete x.hid; }, fs = new Set(n.shape.f), es = new Set(n.shape.e);
@@ -152,6 +156,7 @@
     const t = String(name == null ? "" : name).replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, 60); if (!t || !n || n.section || n.folder || n.active) return false;
     if (n.daz || n.dazPiece) return false;                                   // 3.8.0: the DAZ Explorer names its characters
     if (n.group != null) return !!renameGroup(A, n.group, t);
+    if (n.comp != null) return !!(root.PPComps && root.PPComps.rename(M, n.comp, t));   // 3.309.0
     if (n.canvas != null) { const c = M && (M.canvases || []).find((q) => q.id === n.canvas); if (!c) return false; c.name = t; return true; }   // 3.235.0
     if (n.shape) return root.PPCons ? root.PPCons.renameShape(M, n.shape, t) : false;
     if (n.cons) { const C = A.cons || { planes: [], lines: [] }, x = (n.cons.kind === "plane" ? C.planes : C.lines).find((q) => q.id === n.cons.id); if (!x) return false; x.name = t; return true; }
@@ -228,9 +233,9 @@
     nodesByKey = {};
     const walk = (n, depth, parentHidden) => {
       nodesByKey[n.key] = n;
-      const kids = n.children || [], isOpen = open[n.key] != null ? open[n.key] : (n.section || n.folder || n.group != null || (n.room != null && kids.length < 40) || (n.daz != null && kids.length < 40));
+      const kids = n.children || [], isOpen = open[n.key] != null ? open[n.key] : (n.section || n.folder || n.group != null || n.comp != null || (n.room != null && kids.length < 40) || (n.daz != null && kids.length < 40));
       const box = n.section || n.folder, L = box ? leaves(n) : [], allHid = L.length > 0 && L.every((k) => leafHidden(A, M0, k));
-      const me = box ? false : n.group != null || n.cons || n.shape || n.daz || n.dazPiece ? leafHidden(A, M0, n) : n.hide ? hid(n.hide) : false, own = box ? allHid : leafHidden(A, M0, n);
+      const me = box ? false : n.group != null || n.cons || n.shape || n.daz || n.dazPiece || n.comp != null ? leafHidden(A, M0, n) : n.hide ? hid(n.hide) : false, own = box ? allHid : leafHidden(A, M0, n);
       const hiddenNow = parentHidden || me;
       const tools = n.section === "cons" ? '<button data-act="newcons" title="A construction plane: ground / front / side, or keep the sketch plane · a construction line: 📏 Tape measure with Ctrl">＋</button>'
         : n.active ? '<button data-act="keep" title="Keep this plane in Construction">📌</button>'
@@ -239,6 +244,7 @@
         : n.section === "groups" ? '<button data-act="newgroup" title="A new room group">＋</button>'
         : n.group != null ? '<button data-act="rename" title="Rename the group">✎</button><button data-act="delgroup" title="Delete the group (its rooms stay)">✕</button>'
         : n.room != null ? '<button data-act="group" title="Put this room in a group (or out of one)">⊞</button>'
+        : (n.comp != null || n.section === "sec:comps") && root.PPComps ? root.PPComps.tools(n)   // 3.309.0: 🧩 (ppcomps.js)
         : n.canvas != null ? `<button data-act="cvlock" title="${n.lock ? "Unlock it" : "Lock it (no change)"}">${n.lock ? "🔒" : "🔓"}</button><button data-act="cvdel" title="Delete the canvas">🗑</button>` : "";
       const eye = box ? (L.length ? `<button class="oeye${allHid || parentHidden ? " off" : ""}" data-act="eyeall" title="${allHid ? "Show all of them" : "Hide all of them"}">${allHid || parentHidden ? "🚫" : "👁"}</button>` : "")
         : canEye(n) ? `<button class="oeye${hiddenNow ? " off" : ""}" data-act="eye" title="${own ? "Show it" : hiddenNow ? "Hidden with what it is in - click to hide it on its own too" : "Hide it"}">${hiddenNow ? "🚫" : "👁"}</button>` : "";
@@ -274,6 +280,7 @@
     // 2.667.0: the second click of a double-click lands on the row painted again by the first - rename from here
     if (e.detail === 2 && !act && !n.section && !n.folder && !n.active) { startRename(row); return; }
     if (act === "fold" || (!act && (n.section || n.folder))) { const kids = (n.children || []).length; if (kids || n.section) { const cur = open[n.key] != null ? open[n.key] : true; open[n.key] = !cur; paint(); } return; }
+    if ((n.comp != null || (n.section === "sec:comps" && act === "newcomp")) && root.PPComps && root.PPComps.row(n, act)) { paint(); return; }   // 3.309.0: 🧩 components (ppcomps.js)
     if (act === "eyeall") { eyeAll(n); return; }
     if (n.daz || n.dazPiece) { dazRow(n, act); return; }
     if (n.splane) { if (root.PPPlanes) root.PPPlanes.use(n.splane, act === "look"); paint(); return; }   // 3.299.0: a solid's ▱ plane = the sketch plane

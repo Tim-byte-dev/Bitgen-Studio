@@ -11519,6 +11519,20 @@ Bring in a part made in another CAD program as a real solid you can keep working
 - A file of surfaces that close is made into a solid; open surfaces are refused - save the part as a solid in the program it came
   from.
 
+### 🧩 Components - solids that move as one (3.309.0)
+
+Group the solids of one part of a design into a component, then move, turn or hold it in place as one.
+
+- **🗂 Outline ▸ 🧩 Components** (the heading shows once the model has a solid). Pick the solids (click one, **Ctrl+click** more)
+  and press **＋** on the heading; give it a name. Its bodies are listed under it. A solid is in one component at most - putting it
+  in another takes it out of the first.
+- On a component's row: a **click** picks all its bodies; **👁** hides / shows them; **✥** moves it by x, y, z (type 100mm, 0, 50mm);
+  **⟳** turns it round its middle (round blue - up) by the degrees you type; **📌** grounds it - it stays put: ✥ / ⟳ on its row and
+  the ✥ Move, ⟳ Rotate and ⤡ Scale tools refuse its bodies and say so (📌 again frees it); **🗑** - no longer a component (its
+  solids stay). Double-click its name to rename it. Each is one undo step **↶**.
+- A moved solid keeps working as before: a fillet, push or any step added later is built where it now is.
+- A ⤒ STEP file with several parts brought in **▦ a solid each** gives you the parts picked together - **＋** makes them a component.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.

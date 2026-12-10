@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.309.0": [
+      {
+        "id": "comp-make",
+        "text": "Pick two solids (Ctrl+click) ▸ 🗂 Outline ▸ 🧩 Components ▸ ＋, name it: both bodies are listed under it; a click on its row picks both",
+        "where": "📏 Sketcher ▸ 🗂 Outline"
+      },
+      {
+        "id": "comp-move",
+        "text": "On the component's row: ✥ (type 100mm, 0, 0) moves both as one; ⟳ (type 90) turns them round their middle; a fillet added afterwards stays where they now are",
+        "where": "📏 Sketcher ▸ 🗂 Outline ▸ 🧩"
+      },
+      {
+        "id": "comp-ground",
+        "text": "📌 on the component's row: then the ✥ Move tool on its bodies says it is grounded and nothing moves; 📌 again frees it",
+        "where": "📏 Sketcher ▸ 🗂 Outline ▸ 🧩"
+      }
+    ],
     "3.308.0": [
       {
         "id": "reflect-pick",

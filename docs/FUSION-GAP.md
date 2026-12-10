@@ -191,8 +191,12 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
    parts = ▦ a solid each (in their places) or ⊕ one, ONE undo step (PPSolid.createMany); surfaces that close are sewn into a solid,
    open ones refused in words. Found on the way: ⤒ From this computer took only meshes - a .step there now becomes a solid; an
    OpenCascade read holds the page - the busy pill is drawn before it starts.
-7. ❌ **Components and assemblies**: a browser tree (components, bodies, sketches, planes), solids as components, ground one,
-   move / rotate them.
+7. 🟡 **Components and assemblies**: a browser tree (components, bodies, sketches, planes), solids as components, ground one,
+   move / rotate them. ✅ (3.309.0) 🗂 Outline ▸ 🧩 Components (ppcomps.js - M.comps, saved): ＋ from the picked solids, their bodies
+   under each, a click picks all, 👁, ✥ x, y, z, ⟳ round its middle, 📌 ground (the ✥ / ⟳ / ⤡ tools refuse its bodies in words),
+   🗑 dissolve, rename - one undo step each. Found on the way: an Outline row of a new kind stayed folded (its bodies hidden) - open
+   by default now. Still open: components inside components, a component's own sketches / planes listed, copies (instances) that
+   change together, drag-moving a component in the view.
 8. ❌ **Joints and motion**: rigid, revolute, slider, cylindrical, ball - limits, drive a joint, animate it; interference check.
 9. 🟡 **2D drawings**: projected views (front / top / side / iso) with hidden lines, a section view, dimensions, a title block -
    PDF / DXF (on the 📄 Plans sheets). **3.207.0 (first step): 📐 Drawing - an A3 .svg, third-angle front / top / right + iso,
