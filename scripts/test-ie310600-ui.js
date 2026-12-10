@@ -40,7 +40,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const menu = await ev(() => window.imageEditorInstance.E.ui.MENUS.find(([x]) => x === "Layer")[1].includes("layer.trace"));
     await ev(() => window.imageEditorInstance.E.trace.dialog());
     const dlg = await ev(() => ({ modes: [...document.getElementById("trMode").options].map((o) => o.value).join(), title: document.querySelector("#pcTraceDlg div").textContent }));
-    check("Layer ▸ Trace Picture…: Colour / Outline / Centreline, for the picked layer", menu && dlg.modes === "colour,outline,centre" && /Logo/.test(dlg.title), dlg);
+    check("Layer ▸ Trace Picture…: Colour / Outline / Detailed (3.319.0) / Centreline, for the picked layer", menu && dlg.modes === "colour,outline,detailed,centre" && /Logo/.test(dlg.title), dlg);
     const u0 = await ev(() => window.imageEditorInstance.E.S.undo.length);
     await ev(() => { const $ = (i) => document.getElementById(i); $("trMode").value = "colour"; $("trColors").value = "4"; $("trWhite").checked = true; $("trHide").checked = true; $("trLineart").checked = false; $("trGo").click(); });
     await p.waitForFunction(() => window.imageEditorInstance.E.S.layers.some((l) => /^Traced/.test(l.name)), null, { timeout: 60000 });

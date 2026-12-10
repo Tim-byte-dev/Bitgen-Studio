@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.319.0": [
+      {
+        "id": "svg-trace-detailed",
+        "text": "Open a picture with gradients or shading (a logo, a photo) in the image editor: File ▸ Save as SVG (traced)… (or Layer ▸ Trace Picture… ▸ Detailed) ▸ Trace + save .svg - the busy pill, then \"<name> traced.svg\" in your downloads and a layer \"SVG: <name>\" showing it over the hidden picture",
+        "where": "Image editor ▸ File ▸ Save as SVG (traced)…"
+      },
+      {
+        "id": "svg-trace-open",
+        "text": "Open that .svg in a browser or a vector program: it scales up sharp, the gradients look smooth (fine colour steps only when zoomed far in), its shapes grouped by colour (warm, green, blue, violet, grey)",
+        "where": "the saved .svg"
+      },
+      {
+        "id": "svg-trace-levels",
+        "text": "Try Levels 96 (a small file) and 256 (the smoothest) on the same picture, and \"Leave out the white background\" off (a white back in the .svg)",
+        "where": "Image editor ▸ Trace Picture ▸ Detailed"
+      }
+    ],
     "3.318.0": [
       {
         "id": "fdlg-xl",

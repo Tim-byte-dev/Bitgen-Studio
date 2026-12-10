@@ -20,6 +20,16 @@
  *   open = a white page of the picture's size). Several = pick one to trace (or trace them all, side by side).
  *   ☐ Keep the picture (hidden, under the group). The busy pill while the image model works and while it traces.
  * Pure (Node: scripts/test-ie310700.js): wordsPrompt, KINDS, SHAPES, placeOn.
+ *
+ * 3.319.0 (Tim: "can we convert from an image to svg in bitgen - it would be a good feature to add"): Trace as ▸ DETAILED -
+ *   GRADIENTS, PHOTOS (an .svg file). Colour mode merges a picture into at most 32 flat colours (logos, flat art); a shaded logo,
+ *   a gradient or a photo needs far more. Detailed paints the picture as ONE stack of smooth filled shapes: the pixels split into
+ *   colour families by hue (warm, green, blue, violet, grey - so one gradient never interleaves with another hue's colours), each
+ *   family its own palette (k-means in Lab, its share of the Levels), light to dark; every shape covers its own colour's pixels AND
+ *   every later shape's, so neighbours always have paint under their shared edge (no seams) and nothing is widened (no halo on the
+ *   paper). The white paper (and the washed-out soft edge next to it) is left out, or kept as a white back. The result is a
+ *   standalone .svg (downloaded, File ▸ Save as SVG (traced)… too) and shown as a layer - hundreds of shapes are too many to be
+ *   editable layers. Pure: familiesOf, rgb2lab, traceDetailed, ringPath.
  */
 (function (root) {
   "use strict";
@@ -123,6 +133,139 @@
     });
     return out.sort((a, b) => b.area - a.area);
   }
+  /* ---------------- 3.319.0 DETAILED: gradients and photos as an .svg */
+  /** sRGB 0..255 -> CIE Lab (D65) */
+  function rgb2lab(r, g, b) {
+    const f = (c) => { c /= 255; return c > 0.04045 ? Math.pow((c + 0.055) / 1.055, 2.4) : c / 12.92; };
+    const R = f(r), G = f(g), B = f(b);
+    const x = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047, y = R * 0.2126 + G * 0.7152 + B * 0.0722, z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
+    const t = (v) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
+    return [116 * t(y) - 16, 500 * (t(x) - t(y)), 200 * (t(y) - t(z))];
+  }
+  const FAMILIES = ["warm", "green", "blue", "violet", "grey"];
+  /** each pixel's colour family (-1 = transparent / the white paper / its washed-out soft edge): warm = red - orange - yellow
+   *  (330° - 70°), green 70° - 160°, blue 160° - 260°, violet 260° - 330°, grey = hardly any colour -> {fam: Int8Array, count[5]} */
+  function familiesOf(rgba, w, h, o) {
+    const opt = o || {}, n = w * h, fam = new Int8Array(n).fill(-1), count = [0, 0, 0, 0, 0], paper = new Uint8Array(n), sat = new Uint8Array(n), val = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const r = rgba[i * 4], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      sat[i] = mx ? Math.round(255 * (mx - mn) / mx) : 0; val[i] = mx;
+      if (rgba[i * 4 + 3] < 128 || (opt.paper !== false && mx > 228 && sat[i] < 16)) { paper[i] = 1; continue; }
+      let f;
+      if (sat[i] < 30) f = 4;
+      else {
+        let hh = mx === mn ? 0 : mx === r ? 60 * (((g - b) / (mx - mn)) % 6) : mx === g ? 60 * ((b - r) / (mx - mn) + 2) : 60 * ((r - g) / (mx - mn) + 4);
+        if (hh < 0) hh += 360;
+        f = hh >= 330 || hh < 70 ? 0 : hh < 160 ? 1 : hh < 260 ? 2 : 3;
+      }
+      fam[i] = f;
+    }
+    // the soft edge next to the paper (a colour washed out into white) is paper too - else it paints a pale halo round the shapes
+    if (opt.paper !== false) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x; if (fam[i] < 0 || sat[i] >= 70 || val[i] <= 200) continue;
+      if ((x > 0 && paper[i - 1]) || (x < w - 1 && paper[i + 1]) || (y > 0 && paper[i - w]) || (y < h - 1 && paper[i + w])) fam[i] = -1;
+    }
+    for (let i = 0; i < n; i++) if (fam[i] >= 0) count[fam[i]]++;
+    return { fam, count };
+  }
+  /** a closed ring -> an SVG path's smooth Béziers (Catmull-Rom; a turn sharper than `corner`° stays a corner); k = scale */
+  function ringPath(pts, k, corner, dx, dy) {
+    const n = pts.length, cr = Math.cos(((corner == null ? 60 : corner) * Math.PI) / 180), q = (v) => Math.round(v * 10) / 10;   // 0.1 of an svg unit
+    const X = (p) => q(p[0] * k + (dx || 0)), Y = (p) => q(p[1] * k + (dy || 0)), T = [];
+    for (let i = 0; i < n; i++) {
+      const a = pts[(i - 1 + n) % n], b = pts[i], c = pts[(i + 1) % n], u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]];
+      const lu = Math.hypot(u[0], u[1]) || 1, lv = Math.hypot(v[0], v[1]) || 1, cos = (u[0] * v[0] + u[1] * v[1]) / (lu * lv);
+      T.push(cos < cr ? [0, 0] : [(c[0] - a[0]) / 6, (c[1] - a[1]) / 6]);
+    }
+    let d = "M" + X(pts[0]) + " " + Y(pts[0]);
+    // a handle no longer than a third of its own segment (a short segment next to a long one overshot - spikes, loops)
+    const cap = (t, L) => { const l = Math.hypot(t[0], t[1]); return l > L / 3 && l > 0 ? [t[0] * L / 3 / l, t[1] * L / 3 / l] : t; };
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, p = pts[i], r = pts[j], L = Math.hypot(r[0] - p[0], r[1] - p[1]), a = cap(T[i], L), b = cap(T[j], L);
+      d += "C" + X([p[0] + a[0], p[1] + a[1]]) + " " + Y([p[0] + a[0], p[1] + a[1]]) + " " + X([r[0] - b[0], r[1] - b[1]]) + " " + Y([r[0] - b[0], r[1] - b[1]]) + " " + X(r) + " " + Y(r);
+    }
+    return d + "Z";
+  }
+  /** an edge-keeping smoothing (the JPEG's 8 × 8 blocks and noise out, edges kept): each pixel the mean of the pixels round it
+   *  (r px) whose colour is within `tol` of its own -> a new rgba */
+  function smoothKeep(rgba, w, h, r, tol) {
+    const out = new Uint8ClampedArray(rgba.length), R = r == null ? 2 : r, T = tol == null ? 40 : tol;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, r0 = rgba[i], g0 = rgba[i + 1], b0 = rgba[i + 2]; let sr = 0, sg = 0, sb = 0, c = 0;
+      for (let dy = -R; dy <= R; dy++) { const yy = y + dy; if (yy < 0 || yy >= h) continue; for (let dx = -R; dx <= R; dx++) { const xx = x + dx; if (xx < 0 || xx >= w) continue; const j = (yy * w + xx) * 4, a = rgba[j], b = rgba[j + 1], cc = rgba[j + 2]; if (Math.abs(a - r0) + Math.abs(b - g0) + Math.abs(cc - b0) <= T) { sr += a; sg += b; sb += cc; c++; } } }
+      out[i] = sr / c; out[i + 1] = sg / c; out[i + 2] = sb / c; out[i + 3] = rgba[i + 3];
+    }
+    return out;
+  }
+  /** DETAILED trace: rgba (w × h) -> {svg, layers, shapes, families: {name: levels}}; o = {levels (total, 32 - 256), dropWhite (no
+   *  white back), eps (ring simplifying), corner (°), minArea (px²), scale (svg units a pixel), width / height (the svg's), title} */
+  function traceDetailed(rgba, w, h, o) {
+    const opt = o || {}, k = opt.scale || 1, N = Math.max(16, Math.min(320, opt.levels || 160));
+    // simplifying and the smallest speck kept follow the working size (a picture traced at 2× = 2× the pixels for the same detail)
+    const eps = opt.eps == null ? 0.6 / k : opt.eps, minA = opt.minArea == null ? 2 / (k * k) : opt.minArea;
+    const n = w * h, F = familiesOf(rgba, w, h), tot = F.count.reduce((a, b) => a + b, 0);
+    const col = opt.denoise === false ? rgba : smoothKeep(rgba, w, h, Math.max(2, Math.round(2 / k)), 40);   // the JPEG blocks are 8 px: a window that reaches across one; the bands' colours; the families from the raw pixels
+    const seq = new Int32Array(n).fill(-1), layers = [], fams = {};
+    let base = 0;
+    const lab = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) if (F.fam[i] >= 0) { const L = rgb2lab(col[i * 4], col[i * 4 + 1], col[i * 4 + 2]); lab[i * 3] = L[0]; lab[i * 3 + 1] = L[1]; lab[i * 3 + 2] = L[2]; }
+    const order = [0, 1, 2, 3, 4].filter((f) => F.count[f] > 0).sort((a, b) => F.count[b] - F.count[a]);
+    for (const f of order) {
+      const idx = []; for (let i = 0; i < n; i++) if (F.fam[i] === f) idx.push(i);
+      const K = Math.max(4, Math.min(idx.length, Math.round(N * idx.length / tot)));
+      // k-means in Lab on a sample, seeded along the lightness (k-means++ would chase the rare colours)
+      const R = rng(11 + f), step = Math.max(1, Math.floor(idx.length / 24000)), smp = [];
+      for (let j = 0; j < idx.length; j += step) smp.push(idx[j]);
+      const byL = smp.slice().sort((a, b) => lab[a * 3] - lab[b * 3]), C = [];
+      for (let c = 0; c < K; c++) { const s0 = byL[Math.min(byL.length - 1, Math.floor((c + 0.5) * byL.length / K))]; C.push([lab[s0 * 3], lab[s0 * 3 + 1], lab[s0 * 3 + 2]]); }
+      const near = (i) => { let bi = 0, bd = Infinity; for (let c = 0; c < C.length; c++) { const d = (lab[i * 3] - C[c][0]) ** 2 + (lab[i * 3 + 1] - C[c][1]) ** 2 + (lab[i * 3 + 2] - C[c][2]) ** 2; if (d < bd) { bd = d; bi = c; } } return bi; };
+      for (let it = 0; it < 8; it++) {
+        const acc = C.map(() => [0, 0, 0, 0]);
+        for (const i of smp) { const a = acc[near(i)]; a[0] += lab[i * 3]; a[1] += lab[i * 3 + 1]; a[2] += lab[i * 3 + 2]; a[3]++; }
+        acc.forEach((a, c) => { if (a[3]) C[c] = [a[0] / a[3], a[1] / a[3], a[2] / a[3]]; else { const s1 = smp[Math.floor(R() * smp.length)]; C[c] = [lab[s1 * 3], lab[s1 * 3 + 1], lab[s1 * 3 + 2]]; } });
+      }
+      const rk = C.map((_, c) => c).sort((a, b) => C[b][0] - C[a][0]), rankOf = new Int32Array(K); rk.forEach((c, r) => { rankOf[c] = r; });
+      const sum = C.map(() => [0, 0, 0, 0]);
+      for (const i of idx) { const c = near(i); seq[i] = base + rankOf[c]; const a = sum[c]; a[0] += col[i * 4]; a[1] += col[i * 4 + 1]; a[2] += col[i * 4 + 2]; a[3]++; }
+      rk.forEach((c) => { const a = sum[c]; layers.push({ fam: f, end: base + K, color: a[3] ? hex([a[0] / a[3], a[1] / a[3], a[2] / a[3]]) : null }); });
+      fams[FAMILIES[f]] = K; base += K;
+    }
+    // a family's shapes go under the LATER families only where those touch it (a couple of px): their shared edge has paint
+    // under it (no seams), and a thin later shape elsewhere (a line) gets no fringe of this family's darkest colour
+    const near = {}, RN = Math.max(2, Math.round(1.5 / k));
+    order.forEach((f, p) => {
+      const m = new Uint8Array(n); for (let i = 0; i < n; i++) if (F.fam[i] === f) m[i] = 1;
+      const t = new Uint8Array(n), u = new Uint8Array(n);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let d = -RN; d <= RN && !v; d++) { const xx = x + d; if (xx >= 0 && xx < w && m[y * w + xx]) v = 1; } t[y * w + x] = v; }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let v = 0; for (let d = -RN; d <= RN && !v; d++) { const yy = y + d; if (yy >= 0 && yy < h && t[yy * w + x]) v = 1; } u[y * w + x] = v; }
+      const later = new Set(order.slice(p + 1));
+      for (let i = 0; i < n; i++) if (!(u[i] && later.has(F.fam[i]))) u[i] = 0;
+      near[f] = u;
+    });
+    const W = opt.width || Math.round(w * k), H = opt.height || Math.round(h * k), out = [];
+    out.push('<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + " " + H + '">\n');
+    if (opt.title) out.push("<title>" + String(opt.title).replace(/[<>&]/g, "") + "</title>\n");
+    if (!opt.dropWhite) out.push('<rect id="paper" width="' + W + '" height="' + H + '" fill="#ffffff"/>\n');
+    let shapes = 0, cur = -1;
+    const f0 = new Float32Array(n), f1 = new Float32Array(n), fb = new Float32Array(n);
+    for (let g = 0; g < layers.length; g++) {
+      if (layers[g].fam !== cur) { if (cur >= 0) out.push("</g>\n"); cur = layers[g].fam; out.push('<g id="' + FAMILIES[cur] + '">\n'); }
+      if (!layers[g].color) continue;
+      const end = layers[g].end, nr = near[layers[g].fam];
+      let any = 0; for (let i = 0; i < n; i++) { const v = (seq[i] >= g && seq[i] < end) || nr[i] ? 1 : 0; f0[i] = v; any += v; }
+      if (any < minA) continue;
+      // a light blur so the edges are curves, not pixel steps
+      for (let y = 0; y < h; y++) { const r = y * w; for (let x = 0; x < w; x++) { const l = x > 0 ? f0[r + x - 1] : f0[r + x], q = x < w - 1 ? f0[r + x + 1] : f0[r + x]; fb[r + x] = (l + f0[r + x] + q) / 3; } }   // 3 × 3 box, in two passes
+      for (let y = 0; y < h; y++) { const r = y * w, u = y > 0 ? r - w : r, d = y < h - 1 ? r + w : r; for (let x = 0; x < w; x++) f1[r + x] = (fb[u + x] + fb[r + x] + fb[d + x]) / 3; }
+      const rings = LZf().isolines(f1, w, h, 0.5).filter((r) => r.closed).map((r) => LZf().rdp(r.pts.slice(0, -1), eps)).filter((r) => r.length >= 3 && Math.abs(ringArea(r)) >= minA);
+      if (!rings.length) continue;
+      out.push('<path fill="' + layers[g].color + '" fill-rule="evenodd" d="' + rings.map((r) => ringPath(r, k, opt.corner)).join("") + '"/>\n');
+      shapes++;
+    }
+    if (cur >= 0) out.push("</g>\n");
+    out.push("</svg>\n");
+    return { svg: out.join(""), layers: layers.length, shapes, families: fams };
+  }
   /** centreline trace: dark (or line-art) pixels -> single strokes {paths: [{pts, closed}], width (px)} */
   function traceCentre(rgba, w, h, o) {
     const opt = o || {}, t = opt.threshold == null ? 128 : opt.threshold, mask = new Uint8Array(w * h);
@@ -185,6 +328,7 @@
       const L0 = o.source ? null : E.layer(), fromLayer = L0 && (L0.type === "pixel" || L0.type === "smart") && L0.canvas;
       let src = o.source || (fromLayer ? L0.canvas : E.flatten());
       const pl = o.place || { x: 0, y: 0, s: 1 };
+      if (o.mode === "detailed") return traceSvg(o, src, fromLayer ? L0 : null);   // 3.319.0
       const run = async () => {
         if (o.lineart) { try { src = await lineArtOf(src); E.trace.lastError = ""; } catch (e) { E.trace.lastError = e.message; say("✎ line art: " + e.message + " - tracing the picture as it is"); } }
         const k = Math.min(1, 700 / Math.max(src.width, src.height)), w = Math.max(1, Math.round(src.width * k)), h = Math.max(1, Math.round(src.height * k));
@@ -229,30 +373,65 @@
       say(`traced: ${layers.length} shape layer(s), ${nodes} nodes - edit them like any vector (the Shape tool, fills, outlines)`);
       return G;
     }
-    function dialog() {
+    /** 3.319.0: DETAILED - the picture as a standalone .svg (downloaded) + a layer showing it; o = {levels, dropWhite, hide, file} */
+    async function traceSvg(o, src, L0) {
+      const name = String(o.file || (L0 ? L0.name : E.docName ? E.docName() : "") || "picture").replace(/\.[a-z0-9]+$/i, "").replace(/[^\p{L}\p{N} ._-]+/gu, "_").trim() || "picture";
+      const run = async () => {
+        // the working size: ~1600 px on the long side (a small picture traced at 2× - its thin lines survive the edge smoothing)
+        const up = Math.min(3, 1600 / Math.max(src.width, src.height)), w = Math.max(1, Math.round(src.width * up)), h = Math.max(1, Math.round(src.height * up));
+        const c = doc.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(src, 0, 0, w, h);
+        await new Promise((ok) => win.setTimeout(ok, 30));                      // the busy pill shows before the work starts
+        return traceDetailed(g.getImageData(0, 0, w, h).data, w, h, { levels: o.levels || 200, dropWhite: !!o.dropWhite, scale: src.width / w, width: src.width, height: src.height, title: name });
+      };
+      const B = win.H3Busy, r = await (B && B.heavy ? B.heavy("Tracing the picture as an SVG", run) : run());
+      if (!r || !r.shapes) return say("nothing to trace there (an empty picture, or everything left out)"), null;
+      E.trace.lastSvg = r.svg; E.trace.lastFile = name + " traced.svg";
+      const blob = new Blob([r.svg], { type: "image/svg+xml" }), a = doc.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = E.trace.lastFile; doc.body.appendChild(a); a.click(); win.setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      // the result as a layer over the picture (hundreds of shapes are too many to be editable layers - the .svg is the vector file)
+      const im = new root.Image(), url = URL.createObjectURL(blob);
+      await new Promise((ok) => { im.onload = ok; im.onerror = ok; im.src = url; });
+      let L;
+      E.structOp("trace picture as svg", () => {
+        L = E.makeLayer("SVG: " + name, S.w, S.h, "pixel");
+        try { L.canvas.getContext("2d").drawImage(im, 0, 0, src.width, src.height); } catch (e) { /* drawn empty - the file is still saved */ }
+        const at = L0 ? S.layers.indexOf(L0) + 1 : S.layers.length; S.layers.splice(at, 0, L);
+        if (o.hide && L0) L0.visible = false;
+        S.active = S.layers.indexOf(L);
+      });
+      URL.revokeObjectURL(url);
+      E.renderLayersPanel && E.renderLayersPanel();
+      say(`traced as SVG: ${r.shapes} shapes in ${Object.keys(r.families).length} colour families - saved "${E.trace.lastFile}" (your downloads); the layer "${L.name}" shows it`);
+      return L;
+    }
+    function dialog(pre) {
       if (!S.w) return say("open a picture first");
       const old = doc.getElementById("pcTraceDlg"); if (old) old.remove();
-      const v = Object.assign({ mode: "colour", colors: 8, smooth: 50, detail: 2, dropWhite: true, lineart: false, hide: true }, store.get("trace", {}));
+      const v = Object.assign({ mode: "colour", colors: 8, smooth: 50, detail: 2, dropWhite: true, lineart: false, hide: true, levels: 200 }, store.get("trace", {}), pre && pre.mode ? { mode: pre.mode } : {});
       const d = doc.createElement("div"); d.id = "pcTraceDlg"; d.className = "pcdlg";
       d.style.cssText = "position:fixed;left:50%;top:20%;transform:translateX(-50%);z-index:9000;background:var(--pc-panel,#222);color:var(--pc-text,#eee);border:1px solid var(--pc-line,#444);border-radius:6px;padding:12px 14px;min-width:340px;font-size:12px;box-shadow:0 8px 30px rgba(0,0,0,.5)";
       const L0 = E.layer(), src = L0 && (L0.type === "pixel" || L0.type === "smart") ? `the layer “${L0.name}”` : "the visible picture";
       d.innerHTML = `<div style="font-weight:600;margin-bottom:8px">Trace picture - ${src.replace(/[<>&"]/g, "")}</div>
-        <div class="kxrow"><span style="width:76px">Trace as</span><select id="trMode"><option value="colour">Colour - filled shapes</option><option value="outline">Outline - black &amp; white</option><option value="centre">Centreline - line art strokes</option></select></div>
+        <div class="kxrow"><span style="width:76px">Trace as</span><select id="trMode"><option value="colour">Colour - filled shapes</option><option value="outline">Outline - black &amp; white</option><option value="detailed">Detailed - gradients, photos (an .svg file)</option><option value="centre">Centreline - line art strokes</option></select></div>
         <div class="kxrow" id="trColRow"><span style="width:76px">Colours</span><input type="number" id="trColors" min="2" max="32" value="${v.colors}" style="width:56px"></div>
-        <div class="kxrow"><span style="width:76px">Smoothing</span><input type="range" id="trSmooth" min="0" max="100" value="${v.smooth}" style="flex:1"></div>
-        <div class="kxrow"><span style="width:76px" title="The smallest speck kept (px)">Detail</span><input type="range" id="trDetail" min="1" max="10" value="${v.detail}" style="flex:1" title="Left = every speck, right = only the bigger parts"></div>
+        <div class="kxrow" id="trLevRow" title="How many colour steps paint the gradients - more = smoother, a bigger file"><span style="width:76px">Levels</span><select id="trLevels"><option value="96">96 - small file</option><option value="160">160</option><option value="200">200 - recommended</option><option value="256">256 - smoothest</option></select></div>
+        <div class="kxrow" id="trSmRow"><span style="width:76px">Smoothing</span><input type="range" id="trSmooth" min="0" max="100" value="${v.smooth}" style="flex:1"></div>
+        <div class="kxrow" id="trDetRow"><span style="width:76px" title="The smallest speck kept (px)">Detail</span><input type="range" id="trDetail" min="1" max="10" value="${v.detail}" style="flex:1" title="Left = every speck, right = only the bigger parts"></div>
         <label class="kxrow" id="trWhiteRow"><input type="checkbox" id="trWhite"${v.dropWhite ? " checked" : ""}> Leave out the white background</label>
-        <label class="kxrow" title="ComfyUI's ControlNet line-art preprocessor turns a photo into clean line art first (when ComfyUI is running)"><input type="checkbox" id="trLineart"${v.lineart ? " checked" : ""}> ✎ ControlNet line art first</label>
+        <label class="kxrow" id="trLaRow" title="ComfyUI's ControlNet line-art preprocessor turns a photo into clean line art first (when ComfyUI is running)"><input type="checkbox" id="trLineart"${v.lineart ? " checked" : ""}> ✎ ControlNet line art first</label>
         <label class="kxrow"><input type="checkbox" id="trHide"${v.hide ? " checked" : ""}> Hide the picture layer after</label>
         <div class="kxrow" style="justify-content:flex-end;gap:6px"><button class="ghost" id="trCancel">Cancel</button><button id="trGo">Trace</button></div>`;
       doc.body.appendChild(d);
       const $ = (id) => doc.getElementById(id);
       $("trMode").value = v.mode; $("trColors").addEventListener("keydown", (e) => e.stopPropagation());
-      const show = () => { const m = $("trMode").value; $("trColRow").style.display = m === "colour" ? "" : "none"; $("trWhiteRow").style.display = m === "colour" ? "" : "none"; };
+      $("trLevels").value = String([96, 160, 200, 256].includes(+v.levels) ? v.levels : 200);
+      const show = () => { const m = $("trMode").value, D_ = m === "detailed"; $("trColRow").style.display = m === "colour" ? "" : "none"; $("trWhiteRow").style.display = m === "colour" || D_ ? "" : "none";
+        $("trLevRow").style.display = D_ ? "" : "none"; $("trSmRow").style.display = $("trDetRow").style.display = $("trLaRow").style.display = D_ ? "none" : ""; $("trGo").textContent = D_ ? "Trace + save .svg" : "Trace"; };
       $("trMode").onchange = show; show();
       $("trCancel").onclick = () => d.remove();
       $("trGo").onclick = async () => {
         const o = { mode: $("trMode").value, colors: Math.max(2, Math.min(32, +$("trColors").value || 8)), smooth: +$("trSmooth").value, detail: +$("trDetail").value, dropWhite: $("trWhite").checked, lineart: $("trLineart").checked, hide: $("trHide").checked };
+        o.levels = +$("trLevels").value || 200;
         store.set("trace", o); d.remove(); await trace(o);
       };
       return d;
@@ -356,13 +535,15 @@
       $("t2vText").focus();
       return d;
     }
-    E.ui.addCmd("layer.trace", "Trace Picture…", "", dialog, { enabled: () => !!S.w });
+    E.ui.addCmd("layer.trace", "Trace Picture…", "", () => dialog(), { enabled: () => !!S.w });
+    E.ui.addCmd("file.tracesvg", "Save as SVG (traced)…", "", () => dialog({ mode: "detailed" }), { enabled: () => !!S.w });   // 3.319.0
     E.ui.addCmd("layer.tracewords", "✨ Vector From Words…", "", wordsDialog);
     const M = E.ui.MENUS.find(([x]) => x === "Layer"); if (M) M[1].push("layer.trace", "layer.tracewords");
-    E.trace = { trace, dialog, fromWords, wordsDialog, draw, traceDrawn, lastError: "", lastUrls: [] };
+    const MF = E.ui.MENUS.find(([x]) => x === "File"); if (MF) { const i = MF[1].indexOf("file.download"); MF[1].splice(i >= 0 ? i + 1 : MF[1].length, 0, "file.tracesvg"); }   // 3.319.0
+    E.trace = { trace, traceSvg, dialog, fromWords, wordsDialog, draw, traceDrawn, lastError: "", lastUrls: [] };
   }
 
-  const api = { kmeans, prune, labelsOf, fieldOf, ringArea, orient, traceColour, traceCentre, wordsPrompt, KINDS, SHAPES, placeOn, install };
+  const api = { kmeans, prune, labelsOf, fieldOf, ringArea, orient, traceColour, traceCentre, rgb2lab, familiesOf, ringPath, traceDetailed, smoothKeep, FAMILIES, wordsPrompt, KINDS, SHAPES, placeOn, install };
   if (isNode) module.exports = api;
   if (root && root.document) root.PCTrace = api;
 })(typeof window !== "undefined" ? window : globalThis);

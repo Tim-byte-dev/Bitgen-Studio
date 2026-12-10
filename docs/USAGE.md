@@ -10834,6 +10834,23 @@ about the same width share a layer, named after the width ("Centreline 4 px", "C
 (the anti-aliasing round a shape) is not given a shape of its own, so asking for more colours than a picture has no
 longer leaves pale rings round the shapes.
 
+### A picture as an SVG file - Detailed trace (3.319.0)
+
+The Colour trace merges a picture into at most 32 flat colours - right for flat logos and posters. A shaded logo, a gradient or a
+photo needs far more, so there is a **Detailed** trace that makes an .svg file of it.
+
+- **File ▸ Save as SVG (traced)…** (or **Layer ▸ Trace Picture… ▸ Trace as: Detailed - gradients, photos**). It traces the picked
+  picture layer, or the whole visible picture.
+- **Levels** - how many colour steps paint the gradients: 96 (a small file), 160, **200 (recommended)**, 256 (the smoothest).
+- **Leave out the white background** - the paper stays empty (transparent) in the .svg; off = a white back.
+- **Trace + save .svg** - the busy pill while it works (a logo takes a few seconds, a big photo longer), then **<name> traced.svg**
+  in your downloads and a layer **SVG: <name>** showing the result over the (hidden) picture. One undo step.
+- How it works: the picture is split into colour families (warm, green, blue, violet, grey), each painted light to dark as smooth
+  filled shapes stacked on one another, so gradients stay smooth and neighbouring shapes never leave gaps. Thin lines are kept
+  (small pictures are traced at up to 3× their size). The .svg groups its shapes by family.
+- It is a trace, not a redraw: zoomed far in you may see the fine colour steps of a gradient. For a few flat colours you can edit
+  shape by shape, use **Colour** instead.
+
 ### ✨ Vector From Words - an editable vector drawing from a description (3.107.0)
 
 **Layer ▸ ✨ Vector From Words…** makes vector shapes from words, all on this computer: the image style picked in the
