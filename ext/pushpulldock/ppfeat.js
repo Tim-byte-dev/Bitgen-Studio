@@ -65,6 +65,7 @@
   }
   /** the open panel's fields (ppsolid paintSess) - f: {row, lenIn, numIn, selIn, chkIn, set, d, so} */
   function fields(T, f) {
+    if (T === "plane") return !!(root.PPPlanes && root.PPPlanes.fields(f));   // 3.299.0: ▱ (ppplanes.js)
     const { d, so, lenIn, selIn, row } = f, set = (k, v, again) => { f.set(k, v); if (again) f.paint(); };
     const ofOpts = [["", "The whole solid"]].concat(((so && so.body.features) || []).filter((x) => MATERIAL.includes(x.type) && x.id !== (f.fid || "")).map((x) => [x.id, x.name]));
     const cnt = (label, k, title, min) => { const i = el("input"); i.type = "number"; i.step = "1"; i.min = String(min); i.value = d[k]; i.dataset.k = k; i.onchange = () => { const v = Math.round(parseFloat(i.value)); if (!(v >= min) || v > 400) { i.value = d[k]; return; } set(k, String(v), k === "count2"); }; row(label, i, title); };
@@ -92,8 +93,14 @@
     if (T === "mirror") {
       selIn("Of", "of", ofOpts, "what is mirrored: the whole solid, or one of its steps");
       const opts = [["x", "A plane facing X"], ["y", "A plane facing Y"], ["z", "A plane facing Z"]].concat(d.axis === "face" ? [["face", "The picked face"]] : []);
-      selIn("Across", "axis", opts);
-      if (d.axis !== "face") { const i = "xyz".indexOf(d.axis), c = el("input"); c.type = "number"; c.step = "10"; c.value = (d.o || [0, 0, 0])[i]; c.dataset.k = "at"; c.onchange = () => { const v = parseFloat(c.value); if (!Number.isFinite(v)) { c.value = d.o[i]; return; } const o = [0, 0, 0]; o[i] = v; set("o", o); }; row("At (mm)", c, "where the plane is along its axis (the solid's own millimetres)"); }
+      const pls = root.PPPlanes ? root.PPPlanes.mirrorOpts(so, f.fid || null) : [];   // 3.299.0: across a ▱ plane of the solid
+      if (pls.length) {
+        const s = el("select"); s.dataset.k = "axis";
+        opts.concat(pls.map(([, id, lab]) => ["plane:" + id, lab])).forEach(([v, lab]) => { const o = el("option", "", lab); o.value = v; o.selected = (d.axis === "plane" ? "plane:" + d.planeId : d.axis) === v; s.appendChild(o); });
+        s.onchange = () => { if (s.value.indexOf("plane:") === 0) { f.set("planeId", s.value.slice(6)); set("axis", "plane", true); } else set("axis", s.value, true); };
+        row("Across", s);
+      } else selIn("Across", "axis", opts);
+      if (d.axis !== "face" && d.axis !== "plane") { const i = "xyz".indexOf(d.axis), c = el("input"); c.type = "number"; c.step = "10"; c.value = (d.o || [0, 0, 0])[i]; c.dataset.k = "at"; c.onchange = () => { const v = parseFloat(c.value); if (!Number.isFinite(v)) { c.value = d.o[i]; return; } const o = [0, 0, 0]; o[i] = v; set("o", o); }; row("At (mm)", c, "where the plane is along its axis (the solid's own millimetres)"); }
       return true;
     }
     return false;

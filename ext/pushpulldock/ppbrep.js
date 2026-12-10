@@ -237,9 +237,11 @@
       go("⧈ Offset", "A new outline inside the picked face, pushed in or out" + (n > 1 ? " - the last one picked" : ""), (p) => S().startPick(so.id, "offsetface", { inset: String(nice(span * 0.05)), depth: "0", ref: p[p.length - 1].ref }), !n);
       go("⊙ Hole", "Holes at the picked points - simple / counterbore / countersink, a depth or right through (3.175.0)", (p) => root.PPFeat && root.PPFeat.start(so, "hole", p), !n);
       go("⇋ Mirror", "The solid mirrored across the picked face (the last one picked)", (p) => root.PPFeat && root.PPFeat.start(so, "mirror", p.slice(-1)), !n);
+      go("▱ Plane", "A construction plane: offset from the picked face or at an angle to it - two parallel faces: midway between them; a step of the solid, in Construction ▸ Planes (3.299.0)", (p) => root.PPPlanes && root.PPPlanes.start(so, "face", p), !n);
       go("✏ Draw on it", "Draw on the surface at the point picked (the last one) - a plane touching it there takes ▭ ◯ ⬠ ╱ and T Text, laid onto the curve (3.176.0)", (p) => root.PPSurf && root.PPSurf.start(so, p[p.length - 1].hit), !n);
       go("⤳ Sweep", "Sweep the picked face out (or in - a minus): a distance, bent toward a side, its end bigger / smaller (3.170.0)" + (n > 1 ? " - the last one picked" : ""), (p) => S().startPick(so.id, "facesweep", { dist: String(nice(span * 0.3)), angle: "0", bend: "none", bv: null, scaleX: "100", scaleY: "100", ref: p[p.length - 1].ref }), !n);
     }
+    if (PB.kind === "vertex") go("▱ Plane", "A construction plane through the 3 picked corners - a step of the solid, in Construction ▸ Planes (3.299.0)", (p) => root.PPPlanes && root.PPPlanes.start(so, "vertex", p), n !== 3);
     if (PB.kind === "vertex") go("✥ Move", "Move the picked corners by X / Y / Z - the faces round them follow", (p) => S().startPick(so.id, "vmove", { dx: "0", dy: "0", dz: String(nice(span * 0.1)), pts: p.map((x) => x.ref.p) }), !n);
     const x = el("button", "ghost", "✕"); x.type = "button"; x.title = "Stop picking (Esc)"; x.onclick = stop; act.appendChild(x);
     b.appendChild(act);

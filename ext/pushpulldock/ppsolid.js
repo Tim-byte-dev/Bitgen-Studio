@@ -270,7 +270,7 @@
     return null;
   }
   const fmt = (mm) => (G() ? G().fmtLen((+mm || 0) / MM) : (+mm / MM) + " m");
-  const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "◇", dimface: "↔", split: "⌿", facesweep: "⤳", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍", surfsketch: "✏", edgecurve: "⌒", faceoffset: "⬍", spine: "🧵", displace: "🗺" };   // 3.215.0: + ⬍   // 3.214.0: + ⌒   // 3.176.0: + ✏
+  const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "▱", dimface: "↔", split: "⌿", facesweep: "⤳", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍", surfsketch: "✏", edgecurve: "⌒", faceoffset: "⬍", spine: "🧵", displace: "🗺" };   // 3.215.0: + ⬍   // 3.214.0: + ⌒   // 3.176.0: + ✏
   const MODEW = { join: "Join", cut: "Cut", intersect: "Intersect", new: "New" };
   function labelOf(f0) {
     if (!f0) return "";
@@ -295,7 +295,7 @@
     if (f.type === "pattern") return "⊞ " + f.name + " - " + (f.kind === "circ" ? f.count + " round" : f.count + (+f.count2 > 1 ? " × " + f.count2 : "") + " in a row");
     if (f.type === "mirror") return "⇋ " + f.name;
     if (f.type === "hole") return "⊙ " + f.name + " - ⌀ " + fmt(f.dia) + " × " + ((f.pts || []).length || 1);
-    if (f.type === "plane") return "◇ " + f.name;
+    if (f.type === "plane") return root.PPPlanes ? root.PPPlanes.label(f, fmt) : "▱ " + f.name;   // 3.299.0 (ppplanes.js)
     if (f.type === "dimface") return "↔ " + f.name + " - " + fmt(f.value);
     if (f.type === "split") return "⌿ " + f.name;
     if (f.type === "surfsketch") return ({ emboss: "⧈ ", deboss: "▣ ", boss: "⬆ ", pocket: "⬇ ", cut: "⌧ ", path: "〰 " }[f.use] || "✏ ") + f.name + " - " + (f.how === "wrap" ? "wrapped" : "projected") + (+f.turn ? ", turned " + f.turn + "°" : "") + (f.size && +f.size !== 100 ? ", " + f.size + " %" : "")
@@ -465,7 +465,7 @@
     }
     return { M, so };
   }
-  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv", "pshape", "dia", "pw", "ph", "wall", "fpts", "pts", "kind", "thru", "cbDia", "cbDepth", "csDia", "csAngle", "tip", "of", "count", "spacing", "dir2", "count2", "spacing2", "center", "n", "o", "how", "turn", "size", "ox", "oy", "use", "height", "flat", "place", "map", "strength", "mid", "invert", "smooth", "grid", "fade", "spread", "rim", "detail"];   // 3.242.0: + 🗺 a depth map's   // 3.179.0: + 〰 a pipe's place (dia is the pipe's)   // 3.177.0: + ⧈ emboss / ▣ deboss   // 3.176.0: + ✏ a surface sketch's   // 3.175.0: + ⊙ ⊞ ⇋   // 3.173.0: + ⤳ the face's points (its handles)   // 3.171.0: + a ◯ pipe's   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
+  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv", "pshape", "dia", "pw", "ph", "wall", "fpts", "pts", "kind", "thru", "cbDia", "cbDepth", "csDia", "csAngle", "tip", "of", "count", "spacing", "dir2", "count2", "spacing2", "center", "n", "o", "how", "turn", "size", "ox", "oy", "use", "height", "flat", "place", "map", "strength", "mid", "invert", "smooth", "grid", "fade", "spread", "rim", "detail", "planeId", "ref2", "hinge"];   // 3.299.0: + ▱ a plane's (ppplanes.js) and ⇋ across it   // 3.242.0: + 🗺 a depth map's   // 3.179.0: + 〰 a pipe's place (dia is the pipe's)   // 3.177.0: + ⧈ emboss / ▣ deboss   // 3.176.0: + ✏ a surface sketch's   // 3.175.0: + ⊙ ⊞ ⇋   // 3.173.0: + ⤳ the face's points (its handles)   // 3.171.0: + a ◯ pipe's   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
   const pickKeys = (d) => { const o = {}; KEYS.forEach((k) => { if (d[k] != null) o[k] = d[k]; }); return o; };
   const assign = (f, d) => Object.assign(f, pickKeys(d));
   /** build the draft (debounced) and show it */
@@ -944,6 +944,7 @@
       out.push({ kind: "arc", k: "angle", v: ang, word: "Angle", at: (deg) => { const t = (deg * Math.PI) / 180; return toW([foot[0] + rh[0] * r * Math.cos(t), foot[1] + rh[1] * r * Math.cos(t), z + sz * r * Math.sin(t)]); } });
       return out;
     }
+    if (f.type === "plane" && root.PPPlanes) return root.PPPlanes.handles(f, toW) || out;   // 3.299.0: ▱ an offset plane's arrow
     if (f.type === "facesweep" && g.so && root.PPFlex && root.PPFlex.sweepHandles) return root.PPFlex.sweepHandles(f, g.so, setField);   // 3.173.0: ⤳ on the model
     if (f.type === "surfsketch" && ["emboss", "deboss", "boss", "pocket"].includes(f.use) && f.at && Array.isArray(f.at.o)) {   // 3.177.0: ⧈ / ▣ an arrow out of (into) the touch point = Height; 3.178.0: + ⬆ / ⬇
       const hv = numOf(f.height), sg = f.use === "emboss" || f.use === "boss" ? 1 : -1, n = f.at.n, L = Math.hypot(n[0], n[1], n[2]) || 1; if (hv == null) return out;

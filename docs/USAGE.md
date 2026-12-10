@@ -11435,6 +11435,22 @@ Also fixed: a ⊚ pipe's (or any round profile's) station rings and live preview
   picked face - e.g. a half of a symmetric part mirrored into the whole).
 Directions are the world's (→ +X, ↑ up) even when the solid was drawn on a wall. Each is one step in the timeline - ✎ changes it later.
 
+### ▱ Construction planes from a solid (3.299.0)
+
+A plane that belongs to a solid - to draw in, or to mirror across - made from its faces or corners.
+
+- Pick a solid, **◇ Pick ▸ ▢ Faces**, click a face, then **▱ Plane**: **Offset** from the face (a distance - drag its arrow, a minus goes
+  into the solid) or **At an angle** to it (degrees, turned **Round** an axis lying in the face, through the point you clicked). Two
+  **parallel** faces picked (Ctrl+click the second): **Midway** between them.
+- **◇ Pick ▸ • Corners**, three corners, then **▱ Plane**: **Through 3 points** (**⇅ Flip** turns it over).
+- **✓ OK** makes a **▱ Plane** step in the solid's timeline (✎ changes it, suppress or delete it like any step). It is made from
+  where the face is now: if an earlier step later moves that face, the plane keeps its place - change its offset from the
+  timeline. It moves and turns with the solid.
+- The view draws it (a violet square; orange while it is the sketch plane). The objects panel's **Construction ▸ Planes** lists it as
+  "Plane n · Solid": **click it** and it becomes the **sketch plane** - ✏ Line / ▭ Rectangle / ◯ Circle / ⬠ Polygon draw in it;
+  **⊥** looks straight at it.
+- **⇋ Mirror** on that solid offers **Across: ▱ Plane n**.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.

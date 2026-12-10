@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.299.0": [
+      {
+        "id": "plane-offset",
+        "text": "A solid ▸ ◇ Pick ▸ ▢ Faces ▸ click a face ▸ ▱ Plane: drag the arrow (Offset) ▸ ✓ OK - a violet plane in the view, a '▱ Plane 1 - … off' step in the timeline",
+        "where": "📏 Sketcher ▸ a solid"
+      },
+      {
+        "id": "plane-angle-mid-three",
+        "text": "▱ Plane ▸ How: At an angle (Angle + Round), two parallel faces picked (Midway), three corners (◇ Pick ▸ Corners ▸ ▱ Plane, ⇅ Flip)",
+        "where": "📏 Sketcher ▸ a solid ▸ ◇ Pick"
+      },
+      {
+        "id": "plane-sketch",
+        "text": "Objects panel ▸ Construction ▸ Planes ▸ click 'Plane 1 · Solid': it turns orange and is the sketch plane - draw a rectangle in it; ⊥ looks straight at it",
+        "where": "📏 Sketcher ▸ objects panel"
+      },
+      {
+        "id": "plane-mirror",
+        "text": "The solid's ⇋ Mirror ▸ Across: ▱ Plane 1 ▸ ✓ OK - the copy on the plane's other side",
+        "where": "📏 Sketcher ▸ a solid's panel"
+      }
+    ],
     "3.298.0": [
       {
         "id": "ai-finish-lit",

@@ -80,7 +80,7 @@
     const C = A.cons || { planes: [], lines: [] }, SP = root.PPSketchPlane && root.PPSketchPlane.get ? root.PPSketchPlane.get() : null;
     const kids = [];
     if (SP && !C.planes.some((P) => CS && CS.samePlane(P, SP.n, SP.p))) kids.push({ key: "cons:active", label: "Sketch plane - " + SP.label, icon: "✎", active: true });
-    kids.push({ key: "sec:cplanes", label: "Planes", icon: "▱", folder: "planes", children: C.planes.map((P) => ({ key: "cplane:" + P.id, label: P.name, icon: "▱", cons: { kind: "plane", id: P.id }, hidden: P.hidden, on: !!(SP && CS && CS.samePlane(P, SP.n, SP.p)) })) });
+    kids.push({ key: "sec:cplanes", label: "Planes", icon: "▱", folder: "planes", children: (root.PPPlanes && M ? root.PPPlanes.rows(M, SP) : []).concat(C.planes.map((P) => ({ key: "cplane:" + P.id, label: P.name, icon: "▱", cons: { kind: "plane", id: P.id }, hidden: P.hidden, on: !!(SP && CS && CS.samePlane(P, SP.n, SP.p)) }))) });
     kids.push({ key: "sec:clines", label: "Construction lines", icon: "┄", folder: "lines", children: C.lines.map((x) => ({ key: "cline:" + x.id, label: x.name, icon: "┄", cons: { kind: "line", id: x.id }, hidden: x.hidden })) });
     out.push({ key: "sec:cons", label: "Construction", icon: "📐", section: "cons", children: kids });
     return out;
@@ -234,6 +234,7 @@
       const hiddenNow = parentHidden || me;
       const tools = n.section === "cons" ? '<button data-act="newcons" title="A construction plane: ground / front / side, or keep the sketch plane · a construction line: 📏 Tape measure with Ctrl">＋</button>'
         : n.active ? '<button data-act="keep" title="Keep this plane in Construction">📌</button>'
+        : n.splane ? '<button data-act="look" title="Look straight at it">⊥</button>'   // 3.299.0: a solid's ▱ plane (ppplanes.js)
         : n.cons ? (n.cons.kind === "plane" ? '<button data-act="look" title="Look straight at it">⊥</button>' : "") + '<button data-act="delcons" title="Delete it">🗑</button>'
         : n.section === "groups" ? '<button data-act="newgroup" title="A new room group">＋</button>'
         : n.group != null ? '<button data-act="rename" title="Rename the group">✎</button><button data-act="delgroup" title="Delete the group (its rooms stay)">✕</button>'
@@ -275,6 +276,7 @@
     if (act === "fold" || (!act && (n.section || n.folder))) { const kids = (n.children || []).length; if (kids || n.section) { const cur = open[n.key] != null ? open[n.key] : true; open[n.key] = !cur; paint(); } return; }
     if (act === "eyeall") { eyeAll(n); return; }
     if (n.daz || n.dazPiece) { dazRow(n, act); return; }
+    if (n.splane) { if (root.PPPlanes) root.PPPlanes.use(n.splane, act === "look"); paint(); return; }   // 3.299.0: a solid's ▱ plane = the sketch plane
     if (n.canvas != null) {                                              // 3.235.0: the reference pictures (ppcanvas.js)
       const CV = root.PPCanvas; if (!CV) return;
       if (act === "eye") CV.set(n.canvas, { hidden: !n.hidden }, "canvas shown", true);

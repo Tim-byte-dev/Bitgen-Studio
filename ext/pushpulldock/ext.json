@@ -40,6 +40,7 @@
     "pppath.js",
     "ppflex.js",
     "ppfeat.js",
+    "ppplanes.js",
     "ppsurf.js",
     "ppprim.js",
     "ppsolface.js",
