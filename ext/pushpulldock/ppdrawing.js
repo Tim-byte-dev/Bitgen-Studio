@@ -19,6 +19,11 @@
  * lines jogged apart where holes sit close) and one column left of it; one value per distinct position, a round bar's own outline
  * (a circle spanning the view) left out.
  *
+ * 3.320.0 (FUSION-GAP 9, its last part): SECTION A-A draws what lies BEYOND the cut too - beyondOf(mesh, plane, sec): the mesh clipped
+ * to the kept side (n · q ≥ k: triangles split at the plane), seen along n like the cut, its sharp edges and outlines drawn where they
+ * are seen - hidden by the kept part itself (rays, Body3D.rayIndex of the clipped mesh) or by the cut face (inside the section's
+ * outlines, evenodd); hidden lines are not drawn in a section (the usual practice). The section view is fitted to the cut + what is beyond.
+ *
  * 3.317.0 (FUSION-GAP 9): the drawing on the 📄 Plans sheets - sheet(mesh, {paper: [W, H]}) lays the sheet out on any paper (A4 …
  * A1, either way round; the title strip by fractions, "3RD ANGLE" when narrow, o.sheetNo = "SHEET n OF m" top right of the strip);
  * plansPages(o, [W, H]) = a page per solid for the Plans dialog's "📐 Solids" (ppsheets.js compose - deps.solidPages), cached per
@@ -32,7 +37,7 @@
  * 3.315.0 (FUSION-GAP 9): the sheet as .pdf / .dxf too - the solid panel's 📐 Drawing opens a menu (.svg / .pdf / .dxf), ⤓ Export
  * ▸ To this computer has a .pdf and a .dxf drawing; the .svg is turned into them by ppdrawout.js (window.PPDrawOut).
  * Pure (Node: scripts/test-pp320700.js, test-pp331300.js, test-pp331400.js): weld, edgeList, VIEWS, basisOf, viewLines, circlesOf,
- * scaleFor, sectionOf, ordsOf, spread, placeLabel, clipLine, sheet (o.section = {n, k}: the plane n · q = k, mm).
+ * scaleFor, sectionOf, beyondOf, clipMesh, inLoops, ordsOf, spread, placeLabel, clipLine, sheet (o.section = {n, k}: the plane n · q = k, mm).
  */
 (function (root) {
   "use strict";
@@ -144,6 +149,49 @@
     const loops = chain(segs, W.span).filter((l) => l.length > 2), box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
     loops.forEach((l) => l.forEach((q) => { box.x0 = Math.min(box.x0, q[0]); box.y0 = Math.min(box.y0, q[1]); box.x1 = Math.max(box.x1, q[0]); box.y1 = Math.max(box.y1, q[1]); }));
     return loops.length ? { loops, basis: B, box, n, k } : null;
+  }
+  /** 3.320.0: the mesh's part on the kept side of the plane n · q = k (n · q ≥ k), each crossed triangle cut there (Sutherland - Hodgman,
+   *  fanned) -> {vertices, triangles} (unwelded) */
+  function clipMesh(mesh, pl) {
+    const W = weld(mesh), n = unit(pl.n), k = +pl.k || 0, eps = W.span * 1e-7, V = [], T = [];
+    const vtx = (p) => { V.push(p[0], p[1], p[2]); return V.length / 3 - 1; };
+    W.T.forEach((t) => {
+      const P = t.map((i) => W.P[i]), d = P.map((p) => { const v = dot(p, n) - k; return Math.abs(v) < eps ? 0 : v; });
+      if (d.every((v) => v >= 0)) { T.push(vtx(P[0]), vtx(P[1]), vtx(P[2])); return; }
+      if (d.every((v) => v <= 0)) return;
+      const poly = [];
+      for (let e = 0; e < 3; e++) {
+        const i = e, j = (e + 1) % 3;
+        if (d[i] >= 0) poly.push(P[i]);
+        if ((d[i] > 0 && d[j] < 0) || (d[i] < 0 && d[j] > 0)) { const f = d[i] / (d[i] - d[j]); poly.push(add(P[i], mul(sub(P[j], P[i]), f))); }   // the vector add
+      }
+      if (poly.length < 3) return;
+      const ids = poly.map(vtx);
+      for (let q = 1; q + 1 < ids.length; q++) T.push(ids[0], ids[q], ids[q + 1]);
+    });
+    return { vertices: V, triangles: T };
+  }
+  /** 3.320.0: a point inside the loops (evenodd - a hole's inside is out) */
+  function inLoops(q, loops) {
+    let c = false;
+    loops.forEach((l) => { for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < ((b[0] - a[0]) * (q[1] - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } });
+    return c;
+  }
+  /** 3.320.0: what is seen BEYOND the cut, looking along n -> {vis: [[[x, y] …]], box} in the section's own 2D (sectionOf's basis) | null */
+  function beyondOf(mesh, pl, sec) {
+    const C = clipMesh(mesh, pl); if (!C.triangles.length) return null;
+    const W = weld(C), E = edgeList(W), view = { d: sec.n, up: Math.abs(sec.n[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1] }, B = basisOf(view);
+    const rx0 = B3() && B3().rayIndex ? B3().rayIndex({ vertices: Float32Array.from(W.P.flat()), triangles: Uint32Array.from(W.T.flat()) }) : null;
+    // hidden = behind the kept part itself OR behind the cut face (the solid material at the plane, in front of all of it)
+    const tol = W.span * 2e-3;
+    const rx = { hits: (o, d) => {
+      const h = rx0 ? rx0.hits(o, d) : [], far = W.span * 3, p = add(o, mul(d, far)), q = [dot(p, B.x), dot(p, B.y)], behind = dot(p, sec.n) - sec.k > tol;
+      return behind && inLoops(q, sec.loops) ? [{ t: 0 }] : h;
+    } };
+    const L = viewLines(W, E, view, rx);
+    const vis = L.vis.filter((l) => l.length > 1), box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    vis.forEach((l) => l.forEach((q) => { box.x0 = Math.min(box.x0, q[0]); box.y0 = Math.min(box.y0, q[1]); box.x1 = Math.max(box.x1, q[0]); box.y1 = Math.max(box.y1, q[1]); }));
+    return vis.length ? { vis, box } : null;
   }
   /** round edges: loops of sharp edges whose corners lie on one circle (12+ of them) -> [{c, r, n}] (each once) */
   function circlesOf(W, E) {
@@ -297,9 +345,11 @@
     // flat view that sees the plane edge-on
     const SEC = opt.section ? sectionOf(mesh, opt.section) : null; let CUT = null;
     if (SEC) {
-      const sb = SEC.box, sw = sb.x1 - sb.x0, sh = sb.y1 - sb.y0, ss = Math.min(s, Math.min(A.w / sw, A.h / sh) * 0.85), org = [A.x + (A.w - sw * ss) / 2, A.y + A.h - (A.h - sh * ss) / 2];
+      // 3.320.0: what is beyond the cut, and the view fitted to both
+      const BEY = opt.beyond === false ? null : beyondOf(mesh, opt.section, SEC); SEC.beyond = BEY;
+      const sb = BEY ? { x0: Math.min(SEC.box.x0, BEY.box.x0), y0: Math.min(SEC.box.y0, BEY.box.y0), x1: Math.max(SEC.box.x1, BEY.box.x1), y1: Math.max(SEC.box.y1, BEY.box.y1) } : SEC.box, sw = sb.x1 - sb.x0, sh = sb.y1 - sb.y0, ss = Math.min(s, Math.min(A.w / sw, A.h / sh) * 0.85), org = [A.x + (A.w - sw * ss) / 2, A.y + A.h - (A.h - sh * ss) / 2];
       const d = SEC.loops.map((l) => "M" + l.map((q) => pt("sec", q, ss, org, sb).map((x) => x.toFixed(3)).join(",")).join("L") + "Z").join("");
-      out.push('<g id="v-section"><path class="cut" d="' + d + '"/><text class="vn" x="' + (org[0] + sw * ss / 2).toFixed(3) + '" y="' + Math.min(SH - M - TB - 3, org[1] + 10).toFixed(3) + '" text-anchor="middle">SECTION A-A' + (ss !== s ? " (" + scaleName(ss) + ")" : "") + "</text></g>");
+      out.push('<g id="v-section">' + (BEY ? poly("sec", BEY.vis, ss, org, sb, "vis bey") : "") + '<path class="cut" d="' + d + '"/><text class="vn" x="' + (org[0] + sw * ss / 2).toFixed(3) + '" y="' + Math.min(SH - M - TB - 3, org[1] + 10).toFixed(3) + '" text-anchor="middle">SECTION A-A' + (ss !== s ? " (" + scaleName(ss) + ")" : "") + "</text></g>");
       const k0 = ["front", "top", "right"].find((k) => Math.abs(dot(SEC.n, basisOf(VIEWS[k]).d)) < 1e-3);
       if (k0) {
         // 3.316.0: the standard cutting-plane line - a thin chain across the view, thick ends past the view's dimensions (V.band), arrows
@@ -339,7 +389,7 @@
     return { svg: SEC ? svg.replace("<style>", '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="2" height="2" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="2" stroke="#000" stroke-width=".2"/></pattern></defs><style>') : svg, scale: s, scaleName: scaleName(s), views, circles: circ, section: SEC, cutline: CUT };
   }
 
-  const pure = { weld, edgeList, VIEWS, basisOf, viewLines, under, chain, circlesOf, scaleFor, scaleName, sectionOf, ordsOf, spread, placeLabel, clipLine, sheet };
+  const pure = { weld, edgeList, VIEWS, basisOf, viewLines, under, chain, circlesOf, scaleFor, scaleName, sectionOf, clipMesh, inLoops, beyondOf, ordsOf, spread, placeLabel, clipLine, sheet };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = pure; return; }
 

@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.320.0": [
+      {
+        "id": "section-beyond",
+        "text": "A solid with a raised part or a hole behind where you cut: ✂ Section slider cutting it, then 📐 Drawing - SECTION A-A shows the hatched cut AND the edges seen beyond it (the raised part's outline, a hole's far rims), with no dashed hidden lines",
+        "where": "📏 Sketcher ▸ ✂ Section + 📐 Drawing"
+      },
+      {
+        "id": "section-beyond-hidden",
+        "text": "Nothing behind the hatched cut face is drawn (it hides what is behind it), only what you would see past it",
+        "where": "📏 Sketcher ▸ 📐 Drawing ▸ SECTION A-A"
+      },
+      {
+        "id": "section-beyond-plans",
+        "text": "The same SECTION A-A (with the edges beyond) on a 📐 Solids page of 📄 Plans and in the .pdf / .dxf",
+        "where": "📏 Sketcher ▸ 📄 Plans / 📐 Drawing ▸ .pdf, .dxf"
+      }
+    ],
     "3.319.0": [
       {
         "id": "svg-trace-detailed",

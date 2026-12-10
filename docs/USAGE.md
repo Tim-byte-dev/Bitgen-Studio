@@ -11639,6 +11639,15 @@ The building-plans set can carry a drawing of each Sketcher solid too.
 - Every page is numbered of the whole set: the plans' title block says n OF m, each drawing's strip SHEET n OF m.
 - With no rooms drawn, the set is just the solids' drawings. **💾 Save PDF** saves them with the rest (⌀ is printed as Ø there).
 
+### 📐 SECTION A-A shows what lies beyond the cut (3.320.0)
+
+A section view is now drawn the usual way: the cut face hatched, and behind it every edge you would see looking past the cut -
+a raised part further back, the far rims of a hole you cut through, steps, slots.
+
+- Nothing to switch on: set the ✂ slider and use **📐 Drawing** (or the 📄 Plans' 📐 Solids pages, the .pdf / .dxf) as before.
+- Only what is seen is drawn: what the cut face or the part itself hides is left out, and a section has no dashed hidden lines.
+- The section view is sized to fit the cut and what is beyond it together.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.

@@ -207,7 +207,7 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
    component's ✥ / ⟳ (their joints too); ⚠ interference = bodies of different components overlapping (PPInspect.relation on their
    faces). Not yet: joints between two picked faces of two parts (snapping one onto the other), motion links (one joint driving
    another), contact sets.
-9. 🟡 **2D drawings**: projected views (front / top / side / iso) with hidden lines, a section view, dimensions, a title block -
+9. ✅ **2D drawings**: projected views (front / top / side / iso) with hidden lines, a section view, dimensions, a title block -
    PDF / DXF (on the 📄 Plans sheets). **3.207.0 (first step): 📐 Drawing - an A3 .svg, third-angle front / top / right + iso,
    hidden lines dashed, overall sizes + ⌀ dimensioned, a title strip (ppdrawing.js).** ✅ (3.313.0) SECTION A-A from the ✂ section
    slider's plane (sectionOf: the crossed triangles' pieces chained into outlines, hatched, in the iso's place) + the cutting-plane line
@@ -216,7 +216,8 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
    round bar's own outline left out). ✅ (3.315.0) PDF / DXF: the sheet's .svg read back into pieces and written as a one-page A3
    vector .pdf and an R12 .dxf with a layer per kind of line (ppdrawout.js; 📐 Drawing's menu, ⤓ Export). ✅ (3.317.0) on the 📄 Plans sheets: "📐 Solids - a drawing
    of each" adds a page per solid after the plans (ppdrawing sheet {paper} + plansPages, ppdrawout toPlans, ppsheets compose +
-   renumber). Still open: the parts beyond the cut drawn in the section.
+   renumber). ✅ (3.320.0) the parts beyond the cut drawn in the section (beyondOf: the mesh clipped to the kept side,
+   seen along n, hidden by itself or by the cut face). Item 9 DONE.
 10. ✅ (3.303.0) **The parameters table**: named parameters with formulas (the engine reads them), a feature's value typed as one -
    ƒx Parameters in the solid's panel, one table per model (saved with it), a name / formula in any length box, rename follows (ppparams.js).
 
