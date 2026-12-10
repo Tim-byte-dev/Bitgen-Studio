@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.295.0": [
+      {
+        "id": "blocker-box",
+        "text": "An outdoor picture with a 💡 Lighting layer and the ☀ sun on: ＋ 🧱 Box on a light tool's bar, then click (or drag the corners) on the ground - a see-through box there throws the sun's shadow on the ground; H m makes it taller (a longer shadow); 🗑 removes it",
+        "where": "🖼 Image editor ▸ a light tool's bar"
+      },
+      {
+        "id": "blocker-wall-house",
+        "text": "＋ 🧱 Wall (drag its line) and ＋ 🏠 House (drag its corners; Ridge m = the roof's height): a house's gable roof throws a longer shadow; they also stop the sun through a room box's 🪟 windows",
+        "where": "🖼 Image editor ▸ a light tool's bar"
+      }
+    ],
     "3.294.0": [
       {
         "id": "dapple-leaves",

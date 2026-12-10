@@ -13304,6 +13304,13 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   holes, or the bright sky seen between dark leaves - laid over the region like a stencil (— = scattered as before). Paint the tree
   and the spots follow. **Layers in front** (above the 💡 Lighting layer - a person, a bench) get no spots, shade or shafts on them,
   and no ✨ window beam either.
+- (3.295.0) **🧱 Walls, boxes and houses in the sun's way**: on a light tool's bar **＋ 🧱 Box**, **＋ 🧱 Wall** or **＋ 🏠 House**,
+  then press on the GROUND of the picture and drag - a box or a house corner to corner, a wall along its line; a click puts a
+  standard one there (a 2 × 2 m box, a 4 m wall, an 8 × 6 m house). The layer gets a camera first if it has none (set it with the
+  👁 View tool or ✨ Fit grids so the ground matches the picture). They show as see-through wireframes while the light tools are on
+  and never in the picture, but they stand in the sun's way: the ☀ sun throws their shadows on the ground (a taller one = a longer
+  shadow; a house's gable roof rises to its ridge) and they stop the sun through a 📦 room box's 🪟 windows. **H m** sets the picked
+  one's height, **Ridge m** a house's roof, **🧱 n** picks another, 🗑 removes it - each one undo step.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:
