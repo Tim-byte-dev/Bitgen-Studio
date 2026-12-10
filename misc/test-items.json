@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.311.0": [
+      {
+        "id": "comp-nest",
+        "text": "Pick a solid, then ＋ on a component's row: the new component is inside it (one level in); ✥ on the outer one moves both",
+        "where": "📏 Sketcher ▸ 🗂 Outline ▸ 🧩"
+      },
+      {
+        "id": "comp-link",
+        "text": "⧉ on a component's row = a 🔗 linked copy beside it; fillet or resize the original - the copy changes too (Ctrl+Z takes both back)",
+        "where": "📏 Sketcher ▸ 🗂 Outline ▸ 🧩"
+      },
+      {
+        "id": "comp-viewmove",
+        "text": "Click a component's row, then ✥ Move (M): click a point and click where it goes - the whole component (and those inside it) moves",
+        "where": "📏 Sketcher"
+      }
+    ],
     "3.310.0": [
       {
         "id": "align-drawn",

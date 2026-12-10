@@ -1234,7 +1234,7 @@
     function zoomToSel() {
       if (!S.w) return null;
       let b = hasSel() ? P.bbox(S.sel, S.w, S.h) : null, what = "the selection";
-      if (!b) { const L = layer(); if (L && L.canvas && L.type !== "adjust" && L.type !== "group") { try { b = L.type === "text" && D.textBox ? D.textBox(L.text, ctx(L.canvas)) : alphaBox(L.canvas); } catch (e) { b = null; } what = "the layer " + (L.name || ""); } }
+      if (!b) { const L = layer(); if (L && L.canvas && L.type !== "adjust" && L.type !== "group") { try { b = E.dockers && E.dockers.inkBox ? E.dockers.inkBox(L) : alphaBox(L.canvas); } catch (e) { b = null; } what = "the layer " + (L.name || ""); } }   // 3.311.0: inkBox - what it really draws
       if (!b || !(b.w > 0) || !(b.h > 0)) { b = { x: 0, y: 0, w: S.w, h: S.h }; what = "the picture"; }
       const aw = Math.max(50, stage.clientWidth - 48), ah = Math.max(50, stage.clientHeight - 48);
       S.zoom = Math.max(0.02, Math.min(32, aw / b.w, ah / b.h));

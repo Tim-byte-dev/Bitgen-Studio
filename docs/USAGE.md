@@ -11532,6 +11532,16 @@ Group the solids of one part of a design into a component, then move, turn or ho
   solids stay). Double-click its name to rename it. Each is one undo step **↶**.
 - A moved solid keeps working as before: a fillet, push or any step added later is built where it now is.
 - A ⤒ STEP file with several parts brought in **▦ a solid each** gives you the parts picked together - **＋** makes them a component.
+- (3.311.0) **Components inside components**: pick solids and press **＋** on a component's row - the new one is inside it (shown
+  one level in); **⊂** on a row puts a component inside another (or back at the top). One inside another moves, turns and hides
+  with it; a grounded one holds the one it is in, and everything inside a grounded one stays put. 🗑 on one moves the components in
+  it up a level.
+- **Each component's row also lists its bodies' ▱ planes** (a click = the sketch plane) and **✏ surface sketches** (a click opens the
+  step).
+- **⧉ Linked copy**: on a component's row - a copy is built beside it (its row shows 🔗). Change a step on the original or the copy - a
+  fillet, a size, a push - and the other follows in the same undo step. Each keeps its own place and colour. Delete the original and
+  the copy simply stays as it is.
+- **Moving one in the view**: a click on its row picks all of it; then **✥ Move** (M) - click a point, click where it goes.
 
 ### ✏ Draw on a curved surface (3.176.0)
 

@@ -195,8 +195,11 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
    move / rotate them. ✅ (3.309.0) 🗂 Outline ▸ 🧩 Components (ppcomps.js - M.comps, saved): ＋ from the picked solids, their bodies
    under each, a click picks all, 👁, ✥ x, y, z, ⟳ round its middle, 📌 ground (the ✥ / ⟳ / ⤡ tools refuse its bodies in words),
    🗑 dissolve, rename - one undo step each. Found on the way: an Outline row of a new kind stayed folded (its bodies hidden) - open
-   by default now. Still open: components inside components, a component's own sketches / planes listed, copies (instances) that
-   change together, drag-moving a component in the view.
+   by default now. ✅ (3.311.0) the open items: components inside components (＋ on a row / ⊂; moved, turned, hidden, held with what
+   they are in), each row's ▱ planes + ✏ surface sketches, ⧉ linked copies that change together (the changed one copied to the
+   others after every change, the same undo step), moving one in the view (its row picks all of it + ✥ Move). Found on the way: the
+   model's own read-back (every change / undo) dropped a component's parent - kept now. Zoom to Selection in the image editor frames
+   what a layer really draws (3.310's alignment, the last place).
 8. ❌ **Joints and motion**: rigid, revolute, slider, cylindrical, ball - limits, drive a joint, animate it; interference check.
 9. 🟡 **2D drawings**: projected views (front / top / side / iso) with hidden lines, a section view, dimensions, a title block -
    PDF / DXF (on the 📄 Plans sheets). **3.207.0 (first step): 📐 Drawing - an A3 .svg, third-angle front / top / right + iso,

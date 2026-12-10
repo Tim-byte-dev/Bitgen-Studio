@@ -73,7 +73,7 @@
     const CS = root.PPCons;
     if (CS && M) sec("sec:shapes", "Shapes", "⬛", CS.shapes(M).map((sh) => ({ key: sh.key, label: CS.shapeName(M, sh), icon: { group: "▣", solid: "⬛", shape: "▭", lines: "╱" }[sh.kind], shape: sh, hidden: shapeHidden(M, sh) })));
     // 3.309.0: 🧩 components (ppcomps.js) - each with its bodies; the heading shows once there is a solid (its ＋ makes one)
-    if (CS && M && root.PPComps && Array.isArray(M.solids) && M.solids.length) out.push({ key: "sec:comps", label: "Components", icon: "🧩", section: "sec:comps", children: root.PPComps.rows(M, CS.shapes(M).map((sh) => ({ key: "cb:" + sh.key, label: CS.shapeName(M, sh), icon: "⬛", shape: sh, hidden: shapeHidden(M, sh), kind: sh.kind, grp: sh.grp }))) });
+    if (CS && M && root.PPComps && Array.isArray(M.solids) && M.solids.length) out.push({ key: "sec:comps", label: "Components", icon: "🧩", section: "sec:comps", children: root.PPComps.rows(M, CS.shapes(M).map((sh) => ({ key: "cb:" + sh.key, label: CS.shapeName(M, sh), icon: "⬛", shape: sh, hidden: shapeHidden(M, sh), kind: sh.kind, grp: sh.grp })), root.PPPlanes ? root.PPPlanes.rows(M, null) : []) });   // 3.311.0: + its ▱ planes, ✏ surface sketches, components inside it
     // 3.235.0: the reference pictures (ppcanvas.js M.canvases)
     if (M && Array.isArray(M.canvases)) sec("sec:canvas", "Canvases", "🖼", M.canvases.map((c) => ({ key: "canvas:" + c.id, label: c.name + (c.face ? " · on a face" : ""), icon: "🖼", canvas: c.id, hidden: !!c.hidden, lock: !!c.lock })));
     // 3.8.0: the DAZ characters in the scene (ppdazscene.js) - each with what it is made of (figure, hair, clothes …)
@@ -280,7 +280,7 @@
     // 2.667.0: the second click of a double-click lands on the row painted again by the first - rename from here
     if (e.detail === 2 && !act && !n.section && !n.folder && !n.active) { startRename(row); return; }
     if (act === "fold" || (!act && (n.section || n.folder))) { const kids = (n.children || []).length; if (kids || n.section) { const cur = open[n.key] != null ? open[n.key] : true; open[n.key] = !cur; paint(); } return; }
-    if ((n.comp != null || (n.section === "sec:comps" && act === "newcomp")) && root.PPComps && root.PPComps.row(n, act)) { paint(); return; }   // 3.309.0: 🧩 components (ppcomps.js)
+    if ((n.comp != null || n.csk || (n.section === "sec:comps" && act === "newcomp")) && root.PPComps && root.PPComps.row(n, act, e.target)) { paint(); return; }   // 3.311.0: + ✏ rows, the ⊂ menu's anchor   // 3.309.0: 🧩 components (ppcomps.js)
     if (act === "eyeall") { eyeAll(n); return; }
     if (n.daz || n.dazPiece) { dazRow(n, act); return; }
     if (n.splane) { if (root.PPPlanes) root.PPPlanes.use(n.splane, act === "look"); paint(); return; }   // 3.299.0: a solid's ▱ plane = the sketch plane

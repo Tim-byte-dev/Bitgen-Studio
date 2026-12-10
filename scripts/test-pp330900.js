@@ -43,7 +43,7 @@ check("lib/pushPull keeps them on disk", JSON.stringify(LP.read("Comps").model.c
 fs.rmSync(dir, { recursive: true, force: true });
 const OL = read("ext/pushpulldock/ppoutline.js"), TL = read("ext/pushpulldock/pptools.js"), EX = JSON.parse(read("ext/pushpulldock/ext.json"));
 check("🗂 Outline: a 🧩 Components heading (once there is a solid) - rows from PPComps, 👁 / rename / buttons / clicks handed to it",
-  /out\.push\(\{ key: "sec:comps", label: "Components", icon: "🧩", section: "sec:comps", children: root\.PPComps\.rows\(M,/.test(OL) && /n\.canvas != null \|\| n\.comp != null\)\)/.test(OL) && /root\.PPComps\.setHidden\(M, n\.comp, on\)/.test(OL) && /root\.PPComps\.rename\(M, n\.comp, t\)/.test(OL) && /root\.PPComps\.tools\(n\)/.test(OL) && /root\.PPComps\.row\(n, act\)\) \{ paint\(\); return; \}/.test(OL));
+  /out\.push\(\{ key: "sec:comps", label: "Components", icon: "🧩", section: "sec:comps", children: root\.PPComps\.rows\(M,/.test(OL) && /n\.canvas != null \|\| n\.comp != null\)\)/.test(OL) && /root\.PPComps\.setHidden\(M, n\.comp, on\)/.test(OL) && /root\.PPComps\.rename\(M, n\.comp, t\)/.test(OL) && /root\.PPComps\.tools\(n\)/.test(OL) && /root\.PPComps\.row\(n, act(, e\.target)?\)\) \{ paint\(\); return; \}/.test(OL));
 check("pptools: ✥ / ⟳ / ⤡ refuse a grounded component's bodies (in words)", /const GC = !PM && root\.PPComps && hasSel\(\) \? root\.PPComps\.blocked\(M\(\), ctx\.sel\(\)\) : null;/.test(TL) && /if \(GC && \(!autoSel \|\| onSel\(ev\)\)\) \{ ctx\.status\("📌 " \+ GC\.name \+ " is grounded/.test(TL));
 check("ppcomps.js loaded right after ppstep.js", EX.scripts.indexOf("ppcomps.js") === EX.scripts.indexOf("ppstep.js") + 1);
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
