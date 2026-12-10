@@ -72,7 +72,10 @@ const check = (n, cond, got) => {
     [x, y] = await sc(40, 220); const [mx, my] = await sc(40 + 137, 220);
     await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(mx, my, { steps: 10 }); await p.mouse.up(); await p.waitForTimeout(300);
     const sq = await ev(() => { const E = window.imageEditorInstance.E; return E.dockers.boxOf(E.layer()); });
-    check("Move: a layer dragged so its right edge comes 3 px short of the guideline lands with it on the guideline (x 160..200)", Math.abs(sq.x + sq.w - 200) < 1, sq);
+    // 3.310.0: objects snap by what they really DRAW - the rectangle's outline reaches a little left of the guideline, and that edge is
+    // the nearer target now; either is a snap
+    const rk = await ev(() => { const E = window.imageEditorInstance.E, R = E.S.layers.find((L) => L.type === "shape"); return R && E.dockers.inkBox ? E.dockers.inkBox(R).x : 200; });
+    check("Move: a layer dragged so its right edge comes 3 px short of the guideline lands on it - or on the rectangle's drawn left edge beside it, when that is nearer (3.310.0)", Math.abs(sq.x + sq.w - 200) < 1 || Math.abs(sq.x + sq.w - rk) < 1, { sq, rk });
 
     /* 4 a guideline moved with the Move tool, then dragged back onto the ruler = gone */
     [x, y] = await sc(330, 100); const [x3, y3] = await sc(330, 262);

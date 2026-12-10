@@ -13306,6 +13306,12 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   handle follows the pointer (Length / Lean, or the sheen's size / light, measured from that point). The reflection lines up with
   the object's own pixels, not its handles' box - and a **text is mirrored at its baseline**, where its letters stand, so the
   reflection starts right under them (the tails of g, p, y stay out of it).
+- (3.310.0) **Alignment uses what each layer really draws** - for every text, shape and layer, not only the reflection:
+  **Align and Distribute** (left / centres / right / top / middle / bottom, to the active object, the first picked, the selection,
+  the page edge or centre; distribute edges, centres and spacing), **Layer ▸ Align** and the **Move tool's snapping to objects**
+  all measure the layer's actual pixels: a text by its letters (not the taller, wider box its handles show), a shape with its
+  outline's full width (not the line through the middle of the outline), a curve by the curve (not its handles), a group by
+  everything in it. Aligned to the page edge, the letters touch the edge.
 - (3.271.0) **📐 The light plane, targets and a better look** (your notes on a real room): **📐 Plane** on the light tools' top bar
   puts a perspective **grid** on the picture - drag its four blue corners onto the ceiling's corners (or along its lines). Lights
   you click while it shows go **on the plane**: drag one further back and it stays on the ceiling, smaller; its glow and

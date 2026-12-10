@@ -169,6 +169,26 @@
       if (L.type === "pixel" || L.type === "smart" || L.type === "sketch") { const b = E.alphaBox(L.canvas); return b && b.w > 0 && b.h > 0 ? b : null; }
       return null;
     }
+    /** 3.310.0 (Tim: "it wasn't only reflection aligment, all the text and shapes and layers did it. please fix the alignment for all of
+        them" - "for alignment calculations don't use the handles or bounding box measurements, use the actual shapes, text, object or
+        layer measurements"): what a layer really DRAWS - its pixels' exact extent (a text's letters, not its line box; a shape with its
+        outline's width, not its geometry box; a curve, not its handles) - for Align / Distribute and the Move tool's snapping. A group =
+        its layers' together, a blend = its steps + ends; nothing drawn (an empty layer, a frame, an adjustment) = boxOf. Kept until the
+        next undo step (the history's length / last entry / redo count) or a change of the text / shape itself - the snapping asks on
+        every pointer move. */
+    const inkCache = new WeakMap();
+    const stampNow = () => [S.undo.length, S.undo[S.undo.length - 1] || null, S.redo.length];
+    function inkBox(L) {
+      if (!L) return null;
+      if (L.vblend && E.blend && E.blend.boxOf) return E.blend.boxOf(L, inkBox);
+      if (L.type === "group") { const bs = leaves(L).map(inkBox).filter(Boolean); return bs.length ? union(bs) : null; }
+      if (L.type === "adjust" || L.type === "doc" || L.frame || !L.canvas) return boxOf(L);
+      const st = stampNow(), c = inkCache.get(L), sig = (L.text ? JSON.stringify(L.text) : "") + (L.shape ? JSON.stringify(L.shape) : "");
+      if (c && c.canvas === L.canvas && c.w === L.canvas.width && c.sig === sig && c.s[0] === st[0] && c.s[1] === st[1] && c.s[2] === st[2]) return c.box;
+      let b = null; try { b = E.alphaBox(L.canvas); } catch (e) { b = null; }
+      const box = b && b.w > 0 && b.h > 0 ? { x: b.x, y: b.y, w: b.w, h: b.h } : boxOf(L);
+      inkCache.set(L, { canvas: L.canvas, w: L.canvas.width, s: st, sig, box }); return box;
+    }
 
     /* ---------------- applying a matrix to a layer (one undo step for all) ---------------- */
     // 3.225.0 (Tim: "allow the blend layers to be picked, moved or rotated"): a blend turns / scales its two ends and its path
@@ -361,7 +381,7 @@
       if (moves.every((m) => Math.abs(m.dx) < 0.01 && Math.abs(m.dy) < 0.01)) return say("already aligned");
       runOn(label, Ls, (list) => { for (const m of moves) { const L = byId.get(m.id); if (L && (Math.abs(m.dx) > 0.001 || Math.abs(m.dy) > 0.001)) xformLayer(L, mTranslate(Math.round(m.dx * 100) / 100, Math.round(m.dy * 100) / 100), list); } });
     }
-    const items = () => picked().map((L) => ({ id: L.id, box: boxOf(L) })).filter((i) => i.box);
+    const items = () => picked().map((L) => ({ id: L.id, box: inkBox(L) })).filter((i) => i.box);   // 3.310.0: what each really draws
     function doAlign(how) {
       const it = items(); if (it.length < (DS.alignTo === "page-edge" || DS.alignTo === "page-center" ? 1 : 2)) return say("Align: pick 2+ layers (or align to the page)");
       moveAll("align " + how, alignMoves(it, how, DS.alignTo, { w: S.w, h: S.h }, E.layer() && E.layer().id));
@@ -455,7 +475,7 @@
       return true;
     }
     E.bakeShape = bakeShape;
-    E.dockers = { picked, boxOf, xformLayer, doTransform, doShaping, doAlign, doDistribute, settings: DS, paint, bakeShape };
+    E.dockers = { picked, boxOf, inkBox, xformLayer, doTransform, doShaping, doAlign, doDistribute, settings: DS, paint, bakeShape };
   }
   root.PCDockers = Object.assign({ install }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

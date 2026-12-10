@@ -117,7 +117,7 @@
       const boxes = [], paths = [];
       if (SN.snap && (SN.objects || SN.nodes || SN.midpoints)) for (const L of S.layers) {
         if (L === skip || !D.shown(S.layers, L) || L.type === "group" || L.type === "adjust" || L.type === "fill") continue;
-        if (SN.objects && E.dockers) { const b = E.dockers.boxOf(L); if (b && b.w > 0 && !(L.type === "pixel" && b.w >= S.w - 1 && b.h >= S.h - 1)) boxes.push(b); }
+        if (SN.objects && E.dockers) { const b = (E.dockers.inkBox || E.dockers.boxOf)(L); if (b && b.w > 0 && !(L.type === "pixel" && b.w >= S.w - 1 && b.h >= S.h - 1)) boxes.push(b); }
         if ((SN.nodes || SN.midpoints) && L.shape && L.shape.kind === "path" && L.shape.path) paths.push(L.shape.path);
       }
       return targetsOf({ on, guides: guides(), w: S.w, h: S.h, boxes, paths, frames });
@@ -130,7 +130,7 @@
       if (!SN.snap || !S.w || !SNAP_TOOLS.has(S.tool) || (e && e.altKey && e.type !== "pointerdown" && false)) return p;
       const grid = SN.grid ? gridStep(SN.gridPx, S.zoom) : 0;
       if (S.tool === "move") {
-        if (e.type === "pointerdown") { const L = E.layer(); moveStart = L && E.dockers ? { x: p[0], y: p[1], box: E.dockers.boxOf(L), L } : null; return p; }
+        if (e.type === "pointerdown") { const L = E.layer(); moveStart = L && E.dockers ? { x: p[0], y: p[1], box: (E.dockers.inkBox || E.dockers.boxOf)(L), L } : null; return p; }   // 3.310.0: snapped by the box it really draws
         if (!moveStart || !moveStart.box || !S.drag) return p;
         const r = snapBox(moveStart.box, p[0] - moveStart.x, p[1] - moveStart.y, targets(moveStart.L), tolDoc(), grid);
         last = r.hit ? Object.assign({ box: true }, r.hit) : null;

@@ -1741,7 +1741,7 @@
     function alignLayer(how) {
       const L = layer(); if (!L || L.type === "adjust" || L.type === "group") return say("align moves a pixel, text or shape layer");
       if (L.locks && (L.locks.pos || L.locks.all)) return say("the layer's position is locked");
-      const box = L.type === "text" ? D.textBox(L.text, ctx(L.canvas)) : alphaBox(L.canvas);
+      const box = E.dockers && E.dockers.inkBox ? E.dockers.inkBox(L) : alphaBox(L.canvas);   // 3.310.0: what it really draws (a text's letters, not its line box)
       if (!box) return say("the layer is empty");
       const ref = hasSel() ? P.bbox(S.sel, S.w, S.h) : { x: 0, y: 0, w: S.w, h: S.h };
       const dx = { left: ref.x - box.x, right: ref.x + ref.w - (box.x + box.w), hcenter: ref.x + ref.w / 2 - (box.x + box.w / 2) }[how] || 0;

@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.310.0": [
+      {
+        "id": "align-drawn",
+        "text": "A text and a shape with a thick outline: pick both ▸ Align and Distribute ▸ left (to the page edge): the letters and the outline both touch the edge (no gap from the handles' box)",
+        "where": "🖼 Image editor ▸ Window ▸ Dockers ▸ Align and Distribute"
+      },
+      {
+        "id": "align-centre",
+        "text": "Align centres (to the page centre / to each other): what you see is centred - not the text's taller line box",
+        "where": "🖼 Image editor ▸ Align and Distribute / Layer ▸ Align"
+      },
+      {
+        "id": "snap-drawn",
+        "text": "Move a layer next to a text or shape with snapping on: it snaps to the letters' / outline's real edge",
+        "where": "🖼 Image editor ▸ Move tool"
+      }
+    ],
     "3.309.0": [
       {
         "id": "comp-make",
