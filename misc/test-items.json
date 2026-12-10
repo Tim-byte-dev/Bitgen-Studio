@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.297.0": [
+      {
+        "id": "blend-keys-list",
+        "text": "Pick a mode from the Layers panel's Blend list, then straight away press Alt+Shift+S (Screen - black drops out) or Alt+Shift+M (Multiply - white drops out): the layer changes, no 📷 screenshot is taken",
+        "where": "🖼 Image editor ▸ Layers panel ▸ Blend"
+      },
+      {
+        "id": "blend-keys-page",
+        "text": "Click the picture, then a menu or panel button, then Alt+Shift+M / Alt+Shift+S / Alt+Shift+N: the active layer's blend mode changes each time (Ctrl+Z undoes it)",
+        "where": "🖼 Image editor (full screen or docked)"
+      },
+      {
+        "id": "blend-keys-screenshot",
+        "text": "Outside the image editor (another dock clicked last) Alt+Shift+S still takes the studio's 📷 screenshot",
+        "where": "Anywhere in the studio"
+      }
+    ],
     "3.296.0": [
       {
         "id": "sign-light-move",

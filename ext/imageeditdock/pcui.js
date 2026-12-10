@@ -286,7 +286,7 @@
      ["T", "saturation"], ["C", "color"], ["Y", "luminosity"]].forEach(([k, mode]) => {
       cmd("layer.blend." + mode, "Blend: " + mode.replace(/-/g, " "), "Alt+Shift+" + k, () => {
         const sel = $("kxBlend"); if (!sel || !sel.querySelector('option[value="' + mode + '"]')) return;
-        if (sel.value === mode) return;
+        if ((L().blend || "normal") === mode) { sel.value = mode; return; }   // 3.297.0: the layer's own mode, not a stale select
         sel.value = mode; sel.dispatchEvent(new Event("change", { bubbles: true }));
         try { E.say && E.say("Blend: " + mode.replace(/-/g, " ")); } catch (e) { /* fine */ }
       }, { enabled: hasL, hidden: true });
@@ -530,6 +530,42 @@
       const t = shift && now >= 0 ? ids[(now + 1) % ids.length] : now >= 0 ? S.tool : (cur[k] && ids.includes(cur[k]) ? cur[k] : ids[0]);
       E.setTool(t); return true;
     }
+
+    /* ---------------- 3.297.0: keys that missed the editor ----------------
+       Tim: "like the blend on black or blend on white feature in photoshop (Alt + Shift + S) and (alt+ shift + m)" - the
+       keys were there (3.195.0) but the editor listens only while it has the focus, and Alt+Shift+S is also the studio's
+       📷 screenshot key (static/screencap.js, on the page) - so a key the editor missed became a screenshot. Two cases:
+         1. a pick from the Blend list (or a checkbox, a button-like input) keeps the focus there - the editor skips
+            every key from a list, so Alt+Shift+M right after choosing Screen did nothing. A chord (Alt / Ctrl) from a
+            list or a non-typing input inside the editor now goes to the shortcuts (Ctrl+Z after a pick undoes it).
+         2. the focus fell to the page (a menu closed, a row redrawn) - with the editor full screen, or the editor the
+            last thing pressed, the stage takes the focus back and the editor's own key handler (E.onKey) gets the key.
+       Caught on the way DOWN (capture), so a key the editor takes never reaches the page's screenshot key; one it does not
+       take goes on as before. */
+    const ieHost = () => (kx && kx.closest && kx.closest("#imageeditdock")) || kx;
+    let ieTouched = false;
+    doc.addEventListener("pointerdown", (e) => { const b = ieHost(); ieTouched = !!(b && e.target && b.contains(e.target)); }, true);
+    const NOTYPE = /^(checkbox|radio|button|submit|reset|color|file|image)$/i;
+    E.ui.strayKey = (e) => {
+      if (!e || e.defaultPrevented || !E.ui.key) return false;
+      const b = ieHost(), t = e.target; if (!b || !b.isConnected) return false;
+      const chord = e.ctrlKey || e.metaKey || e.altKey;
+      if (t && t !== doc.body && b.contains(t)) {                     // 1. from a list / a non-typing input in the editor
+        const tag = t.tagName || "";
+        if (!chord || /^Arrow/.test(e.key || "")) return false;
+        if (!(tag === "SELECT" || (tag === "INPUT" && NOTYPE.test(t.type || "")))) return false;
+        return E.ui.key(e) === true;
+      }
+      if (t && t !== doc.body && t !== doc.documentElement) return false;   // 2. only a key nobody has
+      if (/^(Alt|Shift|Control|Meta|Tab|CapsLock|AltGraph|OS)$/.test(e.key || "")) return false;
+      const full = doc.body.classList.contains("ie-full");
+      if (!full && !(ieTouched && b.offsetParent !== null && !b.classList.contains("dockgone") && !b.classList.contains("collapsed"))) return false;
+      const stg = $("ieStage"); if (!stg || !E.onKey) return false;
+      try { stg.focus({ preventScroll: true }); } catch (er) { stg.focus(); }
+      E.onKey(e);
+      return e.defaultPrevented;
+    };
+    doc.addEventListener("keydown", (e) => { if (E.ui.strayKey(e) === true) { e.preventDefault(); e.stopPropagation(); } }, true);
 
     /* ---------------- keys (the editor has focus) ---------------- */
     E.ui.key = (e) => {

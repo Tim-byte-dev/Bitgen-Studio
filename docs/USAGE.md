@@ -3507,6 +3507,10 @@ overlays in a PSD are still left out.
 - **Blend-mode keys** (3.195.0, the usual ones): with a layer picked, **Alt+Shift+S** Screen, **Alt+Shift+M** Multiply,
   N Normal, O Overlay, K Darken, G Lighten, D Color Dodge, B Color Burn, H Hard Light, F Soft Light, E Difference,
   X Exclusion, U Hue, T Saturation, C Color, Y Luminosity. Each is one step Ctrl+Z undoes.
+- (3.297.0) **The blend keys work right after a pick from the Blend list** (the focus stays in the list) and when the focus
+  has fallen off the editor (a menu closed): with the editor full screen, or the last thing you pressed, it takes the key
+  back. In the editor **Alt+Shift+S is Screen**, not the studio's 📷 screenshot (that key still works everywhere else).
+  (Shift+= / Shift+- do not step through the modes here: + / - zoom.)
 - **Layer styles** (fx, or double-click a thumbnail): Drop Shadow, Inner
   Shadow, Outer Glow, Inner Glow, Stroke (outside, inside or centre), Colour
   Overlay and Gradient Overlay. They can be copied and pasted.

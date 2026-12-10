@@ -2171,7 +2171,7 @@
       if (!t || !t.closest || t.closest("input, textarea, select, button, [contenteditable], a, .h3fp-t, #ieBlendWrap")) return;   // 2.550.0: not the Blender view (its own keys)
       root.setTimeout(() => { const a = doc.activeElement; if (!a || a === doc.body || !host.contains(a)) { try { stage.focus({ preventScroll: true }); } catch (er) { stage.focus(); } } }, 0);
     }, true);
-    host.addEventListener("keydown", (e) => {
+    const onKey = (e) => {   // 3.297.0: a named handler - E.onKey, so pcui can hand it a key the page got (E.ui.strayKey)
       const t = e.target, tag = (t && t.tagName) || "";
       if (/INPUT|TEXTAREA|SELECT/.test(tag) && t.type !== "range") return;
       if (t && t.isContentEditable) return;
@@ -2195,7 +2195,9 @@
       else if (S.tool === "move" && /^arrow/.test(k)) { const n = e.shiftKey ? 10 : 1; nudge(k === "arrowleft" ? -n : k === "arrowright" ? n : 0, k === "arrowup" ? -n : k === "arrowdown" ? n : 0); }
       else done = false;
       if (done) { e.preventDefault(); e.stopPropagation(); }
-    });
+    };
+    host.addEventListener("keydown", onKey);
+    E.onKey = onKey;
     host.addEventListener("keyup", (e) => { if (e.key === " ") { S.space = false; setTool(S.tool); } });
 
     /* ---------------- ◈ CONTROL LAYERS (2.333.0) ----------------
