@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.317.0": [
+      {
+        "id": "plans-solids",
+        "text": "In the Sketcher with a solid or two (no rooms needed): 📄 Plans ▸ tick \"📐 Solids - a drawing of each\" - each solid gets its own page in the preview (front / top / right + iso, sizes, holes), SHEET n OF m in its strip",
+        "where": "📏 Sketcher ▸ 📄 Plans"
+      },
+      {
+        "id": "plans-solids-house",
+        "text": "With rooms drawn too: the plans / elevations pages come first, then a page per solid - every page numbered of the whole set (the title block's n OF m and the drawings' SHEET n OF m)",
+        "where": "📏 Sketcher ▸ 📄 Plans"
+      },
+      {
+        "id": "plans-solids-paper",
+        "text": "Change Size to A4 (portrait) or A1: the solid pages follow - laid out on that paper; 💾 Save PDF keeps them in the set's .pdf",
+        "where": "📏 Sketcher ▸ 📄 Plans ▸ Size / 💾 Save PDF"
+      }
+    ],
     "3.316.0": [
       {
         "id": "draw-cutline-clear",

@@ -19,6 +19,11 @@
  * lines jogged apart where holes sit close) and one column left of it; one value per distinct position, a round bar's own outline
  * (a circle spanning the view) left out.
  *
+ * 3.317.0 (FUSION-GAP 9): the drawing on the 📄 Plans sheets - sheet(mesh, {paper: [W, H]}) lays the sheet out on any paper (A4 …
+ * A1, either way round; the title strip by fractions, "3RD ANGLE" when narrow, o.sheetNo = "SHEET n OF m" top right of the strip);
+ * plansPages(o, [W, H]) = a page per solid for the Plans dialog's "📐 Solids" (ppsheets.js compose - deps.solidPages), cached per
+ * solid's mesh, the ✂ slider's section included; the pages are ppdrawout.js toPlans(svg).
+ *
  * 3.316.0 (Tim: "can you fix these"): a ⌀ label is placed where it hits no hole, no other label and none of the dimensions round
  * the view (placeLabel tries 4 directions × 3 lengths, the one away from the view's middle first); the A-A cutting-plane line is
  * drawn the standard way - a thin chain across the view only, thick ends with arrows (the way the section is seen) and the letters
@@ -234,7 +239,7 @@
       views[k] = Object.assign(L, { circles: groups });
     });
     const Wx = views.front.box.x1 - views.front.box.x0, Hz = views.front.box.y1 - views.front.box.y0, Dy = views.top.box.y1 - views.top.box.y0;
-    const SW = 420, SH = 297, M = 10, TB = 16, gap = 32, aw = SW - 2 * M - 2 * gap - 40, ah = SH - 2 * M - TB - 2 * gap - 10;
+    const SW = (opt.paper && opt.paper[0]) || 420, SH = (opt.paper && opt.paper[1]) || 297, M = 10, TB = 16, gap = SW >= 420 && SH >= 297 ? 32 : Math.round(32 * Math.min(SW / 420, SH / 297)), aw = SW - 2 * M - 2 * gap - 40, ah = SH - 2 * M - TB - 2 * gap - 10;
     const s = opt.scale || scaleFor(Wx, Dy, Hz, aw * 0.85, ah, gap);   // the iso view takes what is left (right of the side view, or above it)
     const x0 = M + gap, yb = SH - M - TB - gap;                         // the front view's left / bottom (sheet mm, y down)
     const place = { front: [x0, yb], top: [x0, yb - Hz * s - gap], right: [x0 + Wx * s + gap, yb] };
@@ -319,9 +324,11 @@
       const org = [A.x + (A.w - iw * is) / 2, A.y + A.h - (A.h - ih * is) / 2];
       out.push('<g id="v-iso">' + poly("iso", views.iso.vis, is, org, ib, "vis") + '<text class="vn" x="' + (org[0] + iw * is / 2).toFixed(3) + '" y="' + Math.min(SH - M - TB - 3, org[1] + 10).toFixed(3) + '" text-anchor="middle">ISOMETRIC (not to scale)</text></g>');
     }
-    const name = esc(opt.name || "Solid"), date = esc(opt.date || new Date().toISOString().slice(0, 10)), ty = SH - M - TB;
-    out.push('<g class="tb"><rect x="' + M + '" y="' + ty + '" width="' + (SW - 2 * M) + '" height="' + TB + '"/>'
-      + [[M + 4, name, "big"], [M + 170, "SCALE " + scaleName(s), ""], [M + 215, "UNITS mm", ""], [M + 255, "THIRD-ANGLE PROJECTION", ""], [M + 340, date, ""]].map(([x, t, c]) => '<text x="' + x + '" y="' + (ty + 10.5) + '"' + (c ? ' class="' + c + '"' : "") + ">" + t + "</text>").join("")
+    const name = esc(opt.name || "Solid"), date = esc(opt.date || new Date().toISOString().slice(0, 10)), ty = SH - M - TB, IW = SW - 2 * M;
+    // 3.317.0: the strip's places by fractions of its width (they were A3's mm); a narrow sheet says "3RD ANGLE"; a Plans page its sheet number
+    out.push('<g class="tb"><rect x="' + M + '" y="' + ty + '" width="' + IW + '" height="' + TB + '"/>'
+      + [[M + 4, name, "big"], [M + IW * 0.425, "SCALE " + scaleName(s), ""], [M + IW * 0.5375, "UNITS mm", ""], [M + IW * 0.6375, IW * 0.2125 < 46 ? "3RD ANGLE" : "THIRD-ANGLE PROJECTION", ""], [M + IW * 0.85, date, ""]].map(([x, t, c]) => '<text x="' + (+x).toFixed(2) + '" y="' + (ty + 10.5) + '"' + (c ? ' class="' + c + '"' : "") + ">" + t + "</text>").join("")
+      + (opt.sheetNo ? '<text x="' + (SW - M - 3) + '" y="' + (ty + 5.5) + '" text-anchor="end">' + esc(opt.sheetNo) + "</text>" : "")
       + '<text x="' + (SW - M - 3) + '" y="' + (ty + 14.5) + '" text-anchor="end" class="sm">bitGen Studio · Sketcher</text></g>');
     const css = "svg{background:#fff}.vis{fill:none;stroke:#000;stroke-width:.5;stroke-linejoin:round;stroke-linecap:round}.hid{fill:none;stroke:#000;stroke-width:.25;stroke-dasharray:2 1.2}"
       + ".dim line{stroke:#1a5fb4;stroke-width:.18}.dim text{fill:#1a5fb4;font:3.5px sans-serif}.ah{fill:#1a5fb4;stroke:none}.vn{font:bold 3.5px sans-serif;fill:#000}"
@@ -402,6 +409,25 @@
     let data; try { data = f === "svg" ? r.svg : f === "pdf" ? X.pdf(r.svg, { title: nm }) : X.dxf(r.svg); } catch (e) { say("📐 Drawing ." + f + ": " + (e.message || e)); return null; }
     return finish(data);
   }
+  /** 3.317.0: the 📄 Plans dialog's "📐 Solids" - a page per solid of the model at that paper size (o.date in the strip, the ✂ slider's
+   *  section as in 📐 Drawing) -> [{page (ppdrawout toPlans), scale (Plans' way: 2 = 1:2, 0.5 = 2:1), name}]; each solid's sheet is
+   *  kept until its mesh is rebuilt (the dialog composes again on every change) */
+  const PLC = new WeakMap();
+  function plansPages(o, size) {
+    const X = root.PPDrawOut, M = ST() && ST().M; if (!X || !X.toPlans || !M) return [];
+    const SP = root.PPSection && root.PPSection.planes ? root.PPSection.planes() : [], sec = SP.length ? { n: SP[0].n.slice(), k: -SP[0].c * 1000 } : null, out = [];
+    (M.solids || []).forEach((so) => {
+      const mc = SO() && SO().MESH && SO().MESH.get(so.id); if (!mc || !mc.mesh) return;
+      const key = [so.name, size[0], size[1], (o && o.date) || "", sec ? sec.n.join() + "/" + sec.k : "-", JSON.stringify(so.fr)].join("|");
+      let C = PLC.get(mc); if (!C || C.key !== key) {
+        const m = meshOfSolids([so]); if (!m.triangles.length) return;
+        let r; try { r = sheet(m, { name: so.name, paper: size, date: o && o.date, section: sec, sheetNo: "SHEET 1 OF 1" }); } catch (e) { return; }
+        C = { key, page: X.toPlans(r.svg), scale: r.scale >= 1 ? 1 / r.scale : Math.round(1 / r.scale) }; PLC.set(mc, C);
+      }
+      out.push({ page: { w: C.page.w, h: C.page.h, prims: C.page.prims.map((p) => Object.assign({}, p)) }, scale: C.scale, name: so.name });
+    });
+    return out;
+  }
   /* 3.316.0: the CJK font for a .pdf - fontkit (static/vendor, loaded once) + this computer's Chinese / Japanese fonts, best first for
      the text's language; the first face (a .ttc holds several) with EVERY character the sheet needs. Files kept for the session. */
   let FK = null; const CJKF = {};
@@ -424,5 +450,5 @@
       return null;
     }));
   }
-  root.PPDrawing = Object.assign({}, pure, { save, saveWorld, menu, meshOfSolids, meshOfWorld });
+  root.PPDrawing = Object.assign({}, pure, { save, saveWorld, menu, plansPages, meshOfSolids, meshOfWorld });
 })(typeof window !== "undefined" ? window : globalThis);

@@ -24,7 +24,8 @@
     return new Promise((ok, bad) => { const s = doc.createElement("script"); s.src = src; s.onload = () => (test() ? ok(test()) : bad(new Error(src + " did not load"))); s.onerror = () => bad(new Error(src + " did not load")); doc.head.appendChild(s); });
   }
   const pdflib = () => loadScript("/static/vendor/pdf-lib.min.js", () => root.PDFLib);
-  const deps = () => ({ PPArch: root.PPArch, PPPlan: root.PPPlan, PPTerrain: root.PPTerrain, hex: root.PPFurn ? (c) => root.PPFurn.hex(c) : null, footprint: root.PPFurn ? (it) => root.PPFurn.footprint(it) : null, label: root.PPFurn ? (it) => root.PPFurn.label(it) : null });
+  const deps = () => ({ PPArch: root.PPArch, PPPlan: root.PPPlan, PPTerrain: root.PPTerrain, hex: root.PPFurn ? (c) => root.PPFurn.hex(c) : null, footprint: root.PPFurn ? (it) => root.PPFurn.footprint(it) : null, label: root.PPFurn ? (it) => root.PPFurn.label(it) : null,
+    solidPages: root.PPDrawing && root.PPDrawing.plansPages ? (o, size) => root.PPDrawing.plansPages(o, size) : null });   // 3.317.0: 📐 Solids
   const model = () => { const h = H(); return h && h.state && h.state.M ? h.state.M.arch : null; };
   const modelName = () => { try { return H().nameNow(); } catch (e) { return "model"; } };
   function msg(t) { try { H().msg(t); } catch (e) { /* not booted */ } }
@@ -69,6 +70,7 @@
           '<label class="ck"><input type="checkbox" id="ppSdPlans"> Floor plans (every storey)</label>' +
           '<label class="ck"><input type="checkbox" id="ppSdElev"> Elevations - north, east, south, west</label>' +
           '<label class="ck"><input type="checkbox" id="ppSdRoof"> Roof / site plan</label>' +
+          '<label class="ck" title="A page per Sketcher solid: front / top / right + iso (or SECTION A-A while the ✂ slider cuts), sizes, ⌀ and hole positions - the same sheet as 📐 Drawing (3.317.0)"><input type="checkbox" id="ppSdSolids"> 📐 Solids - a drawing of each</label>' +
         "</fieldset>" +
         '<fieldset><legend>Show</legend>' +
           '<label class="ck"><input type="checkbox" id="ppSdDims"> Dimensions + levels</label>' +
@@ -97,7 +99,7 @@
     return d;
   }
   const FIELDS = { sheet: "ppSdSheet", orient: "ppSdOrient", scale: "ppSdScale", project: "ppSdProject", title: "ppSdTitle", drawnBy: "ppSdBy", date: "ppSdDate", revision: "ppSdRev", notes: "ppSdNotes", file: "ppSdFile" };
-  const CHECKS = { plans: "ppSdPlans", elevations: "ppSdElev", roof: "ppSdRoof", dims: "ppSdDims", rooms: "ppSdRooms", furniture: "ppSdFurn", shade: "ppSdShade" };
+  const CHECKS = { plans: "ppSdPlans", elevations: "ppSdElev", roof: "ppSdRoof", dims: "ppSdDims", rooms: "ppSdRooms", furniture: "ppSdFurn", shade: "ppSdShade", solids: "ppSdSolids" };
   /** the options as the dialog shows them */
   function read() {
     const o = {};

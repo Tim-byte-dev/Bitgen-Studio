@@ -11608,6 +11608,16 @@ The ✂ section slider (on the right of the view) is the live cut in 3D; the dra
   The busy pill shows while the font loads; the message names the font. Windows and macOS come with such fonts. With none on the computer the characters still show as ? - put a .ttf / .ttc font in the studio's
   **fonts** folder. The saved file keeps the name's own letters too.
 
+### 📐 Solids on the 📄 Plans sheets (3.317.0)
+
+The building-plans set can carry a drawing of each Sketcher solid too.
+
+- **📄 Plans** (the Sketcher's top bar) ▸ Views ▸ tick **📐 Solids - a drawing of each**. Each solid gets its own page after the
+  floor plans and elevations: front / top / right + iso (or SECTION A-A while the ✂ slider cuts), its sizes, ⌀ and hole positions
+  - the same sheet as **📐 Drawing**, laid out on the paper picked in the dialog (A4 … A1, landscape or portrait).
+- Every page is numbered of the whole set: the plans' title block says n OF m, each drawing's strip SHEET n OF m.
+- With no rooms drawn, the set is just the solids' drawings. **💾 Save PDF** saves them with the rest (⌀ is printed as Ø there).
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.

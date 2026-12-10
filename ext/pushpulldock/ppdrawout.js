@@ -14,7 +14,9 @@
  * GET /api/fonts/cjk, lib/cjkFont.js), keeps only the glyphs those texts use (its subset: TrueType -> FontFile2 / CIDFontType2,
  * CFF -> FontFile3 CIDFontType0C) and pdf(svg, {cjk}) sets them as /F3 (Type0, Identity-H, the glyph widths, a ToUnicode map so
  * the text copies and searches); the document title is written as UTF-16.
- * Pure (Node: scripts/test-pp331500.js, test-pp331600.js): prims, hatch, dxf, pdf, textWidth, cjkNeeded, cjkFor.
+ * 3.317.0: toPlans(svg) - the sheet as a 📄 Plans page (ppsheets.js's own prims, mm, y UP: poly / line / text) so a solid's drawing
+ * is a page of the building-plans set (its preview, its .pdf); ⌀ is written Ø there (its PDF's fonts are WinAnsi).
+ * Pure (Node: scripts/test-pp331500.js, test-pp331600.js, test-pp331700.js): prims, hatch, dxf, pdf, textWidth, cjkNeeded, cjkFor, toPlans.
  */
 (function (root) {
   "use strict";
@@ -253,7 +255,23 @@
     return u;
   }
 
-  const api = { prims, hatch, dxf, pdf, textWidth, cjkNeeded, cjkFor };
+  /* ---------------- 📄 Plans (3.317.0) */
+  const hex = (c) => "#" + c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+  /** the sheet's svg -> a Plans page {w, h, prims} (y up) */
+  function toPlans(svg) {
+    const P = prims(svg), H = P.h, f = (q) => [q[0], H - q[1]], out = [];
+    P.items.forEach((it) => {
+      const st = it.st, col = hex(st.col), lw = st.lw || 0.25, dash = st.dash ? st.dash.slice() : null;
+      if (it.t === "line") out.push({ t: "line", pts: [f(it.a), f(it.b)], col, lw, dash });
+      else if (it.t === "poly") out.push(it.closed ? { t: "poly", rings: [it.pts.map(f)], fill: null, stroke: col, lw } : { t: "line", pts: it.pts.map(f), col, lw, dash });
+      else if (it.t === "fill") out.push({ t: "poly", rings: [it.pts.map(f)], fill: col, stroke: null, lw: 0 });
+      else if (it.t === "dot" || it.t === "circle") { const ring = []; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ring.push(f([it.c[0] + Math.cos(a) * it.r, it.c[1] + Math.sin(a) * it.r])); } out.push(it.t === "dot" ? { t: "poly", rings: [ring], fill: col, stroke: null, lw: 0 } : { t: "poly", rings: [ring], fill: null, stroke: col, lw }); }
+      else if (it.t === "cut") { hatch(it.loops).forEach(([a, b]) => out.push({ t: "line", pts: [f(a), f(b)], col: "#000000", lw: 0.2, dash: null })); out.push({ t: "poly", rings: it.loops.map((l) => l.map(f)), fill: null, stroke: col, lw }); }
+      else if (it.t === "text") out.push({ t: "text", x: it.p[0], y: H - it.p[1], s: st.size, str: String(it.s).replace(/⌀/g, "Ø"), col, bold: !!st.bold, align: it.anchor === "middle" ? "c" : it.anchor === "end" ? "r" : "l", vmid: false, rot: it.ang || 0 });
+    });
+    return { w: P.w, h: H, prims: out };
+  }
+  const api = { prims, hatch, dxf, pdf, textWidth, cjkNeeded, cjkFor, toPlans };
   if (typeof module !== "undefined" && module.exports && !(root.document && root.document.getElementById)) module.exports = api;
   else root.PPDrawOut = api;
 })(typeof window !== "undefined" ? window : globalThis);

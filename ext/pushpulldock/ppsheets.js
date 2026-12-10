@@ -23,6 +23,9 @@
  *   x, y, s, str, col, bold, align, vmid, rot}]}, origin bottom-left, y up (the PDF's own way)
  *   drawCanvas(ctx, page, px) the preview;  toPdf(pages, PDFLib, meta) -> Promise<Uint8Array>  (pdf-lib, MIT, static/vendor)
  * deps = {PPArch, PPPlan, PPTerrain, hex(col), footprint(item), label(item)} - the page passes window's, a test passes require's.
+ * 3.317.0 (docs/FUSION-GAP.md item 9 - "the drawing on the 📄 Plans sheets"): o.solids = a 📐 drawing of each Sketcher solid after the
+ * plans (or on its own when there are no rooms): deps.solidPages(o, [W, H]) -> [{page, scale}] (ppdrawing.js plansPages - the same
+ * sheet as 📐 Drawing, laid out on this paper); renumber(pages) writes every page's "n OF m" (sheetFrame) / "SHEET n OF m" (a drawing).
  */
 (function (root) {
   "use strict";
@@ -53,7 +56,7 @@
 
   /* ============================================================ options */
   function defaults() {
-    return { sheet: "A3", orient: "landscape", scale: "auto", pages: "one", plans: true, elevations: true, roof: true, dims: true, rooms: true, furniture: true, shade: false,
+    return { sheet: "A3", orient: "landscape", scale: "auto", pages: "one", plans: true, elevations: true, roof: true, dims: true, rooms: true, furniture: true, shade: false, solids: false,
       project: "", title: "Building plans", drawnBy: "", date: today(), revision: "A", notes: "All dimensions in millimetres. Do not scale from this drawing. Check all dimensions on site before work starts.", file: "" };
   }
   function clean(o0) {
@@ -62,7 +65,7 @@
     o.orient = o.orient === "portrait" ? "portrait" : "landscape";
     const sc = parseInt(o.scale, 10); o.scale = o.scale === "auto" || !(sc >= 1 && sc <= 100000) ? "auto" : sc;
     o.pages = o.pages === "many" ? "many" : "one";
-    ["plans", "elevations", "roof", "dims", "rooms", "furniture", "shade"].forEach((k) => { o[k] = !!o[k]; });
+    ["plans", "elevations", "roof", "dims", "rooms", "furniture", "shade", "solids"].forEach((k) => { o[k] = !!o[k]; });
     o.project = str(o.project, 80); o.title = str(o.title, 80); o.drawnBy = str(o.drawnBy, 60); o.date = str(o.date, 30); o.revision = str(o.revision, 12); o.notes = str(o.notes, 400); o.file = str(o.file, 80);
     return o;
   }
@@ -413,12 +416,29 @@
   }
 
   /** the whole set -> {pages, scales, fits, warn, n (views)} */
+  /** 3.317.0: the plans set + a 📐 drawing page per solid (o.solids, deps.solidPages), every page numbered of the whole set */
   function compose(A, opts, deps) {
+    const o = clean(opts), res = composeArch(A, o, deps);
+    const SP = o.solids && deps && typeof deps.solidPages === "function" ? deps.solidPages(o, sheetSize(o)) || [] : [];
+    if (!SP.length) { if (o.solids && res.empty && !res.warn.includes("solid")) res.warn = res.warn + " (and no Sketcher solid to draw)"; return res; }
+    if (res.empty) { res.pages = []; res.scales = []; res.warn = ""; res.fits = true; res.n = 0; }
+    SP.forEach((x) => { res.pages.push(x.page); res.scales.push(x.scale); res.n += 1; });
+    res.solids = SP.length;
+    renumber(res.pages);
+    return res;
+  }
+  /** 3.317.0: each page's sheet number of the whole set - the title block's "n OF m" cell, a drawing strip's "SHEET n OF m" */
+  function renumber(pages) {
+    const m = pages.length;
+    pages.forEach((pg, i) => pg.prims.forEach((p) => { if (p.t === "text" && /^(SHEET )?\d+ OF \d+$/.test(p.str)) p.str = (/^SHEET /.test(p.str) ? "SHEET " : "") + (i + 1) + " OF " + m; }));
+    return pages;
+  }
+  function composeArch(A, opts, deps) {
     const o = clean(opts), F = frameOf(o), tb = TB[o.sheet].slice();
     if (F.x1 - F.x0 < tb[0] * 1.4) tb[0] = Math.round((F.x1 - F.x0) * 0.62);              // portrait A4: a narrower block
     const specs = A && A.rooms ? views(A, o, deps) : [];
     const res = { pages: [], scales: [], fits: true, warn: "", n: 0 };
-    const sheetNote = (warn) => { const p = { w: F.W, h: F.H, prims: [] }; sheetFrame(F, tb, o, { what: "-", n: 1, of: 1, model: o.project }, p.prims); p.prims.push({ t: "text", x: (F.x0 + F.x1) / 2, y: (F.y0 + F.y1) / 2, s: TXT[o.sheet].title, str: warn, col: MID, align: "c", vmid: true, rot: 0 }); res.pages.push(p); res.warn = warn; res.fits = false; return res; };
+    const sheetNote = (warn) => { res.empty = true; const p = { w: F.W, h: F.H, prims: [] }; sheetFrame(F, tb, o, { what: "-", n: 1, of: 1, model: o.project }, p.prims); p.prims.push({ t: "text", x: (F.x0 + F.x1) / 2, y: (F.y0 + F.y1) / 2, s: TXT[o.sheet].title, str: warn, col: MID, align: "c", vmid: true, rot: 0 }); res.pages.push(p); res.warn = warn; res.fits = false; return res; };
     if (!specs.length) return sheetNote(A && A.rooms && A.rooms.length ? "Pick at least one view" : "Nothing to draw yet - draw rooms first");
     const build = (s) => specs.map((sp) => makeView(A, sp, o, deps, s)).filter((v) => v.box);
     if (o.pages === "one") {
@@ -527,7 +547,7 @@
     return doc.save();
   }
 
-  const api = { SHEETS, SCALES, AUTO, TXT, TB, ELEV, defaults, clean, sheetSize, views, planView, projView, projGroups, outline, compose, drawCanvas, toPdf, winAnsi, simplify, frameOf, pack };
+  const api = { SHEETS, SCALES, AUTO, TXT, TB, ELEV, defaults, clean, sheetSize, views, planView, projView, projGroups, outline, compose, composeArch, renumber, drawCanvas, toPdf, winAnsi, simplify, frameOf, pack };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root && typeof root === "object") root.PPSheets = api;
 })(typeof window !== "undefined" ? window : globalThis);
