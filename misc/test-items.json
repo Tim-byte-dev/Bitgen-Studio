@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.298.0": [
+      {
+        "id": "ai-finish-lit",
+        "text": "Put a 💡 light (or a few) on a picture, then ✨ AI finish ▸ the lit picture ▸ ▶ Go (an edit style picked in ✏ Edit): a new '✨ AI finish' layer on top with the light looking photographed, the lights where you put them; lower its opacity to mix it with the live light",
+        "where": "🖼 Image editor ▸ a 💡 light tool's bar"
+      },
+      {
+        "id": "ai-finish-guide",
+        "text": "✨ AI finish ▸ relight with a guide (Qwen Image Edit 2509 / 2511) ▸ ▶ Go: the picture without the light is relit like the lit one; try Extra words ('warm evening'); ■ Stop cancels",
+        "where": "🖼 Image editor ▸ a 💡 light tool's bar"
+      },
+      {
+        "id": "light-bar-2nd-line",
+        "text": "With a light tool on, the bar's second line shows (✨ AI finish, ＋ layer, ✓ Done) - before, it hid under the Object row",
+        "where": "🖼 Image editor ▸ a 💡 light tool"
+      },
+      {
+        "id": "ai-finish-menu",
+        "text": "Image ▸ ✨ AI finish the light… (greyed without a light layer) opens the ✨ AI finish row on the light tool",
+        "where": "🖼 Image editor ▸ Image menu"
+      }
+    ],
     "3.297.0": [
       {
         "id": "blend-keys-list",

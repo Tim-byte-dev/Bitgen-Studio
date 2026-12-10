@@ -587,7 +587,8 @@
   .pcmenu .mr{margin-left:auto;display:flex;gap:3px;align-items:center}
   .pcmenu .mr button{height:20px;min-width:22px;padding:0 5px;font-size:11px;background:transparent;border-color:transparent}
   .pcmenu .mr button:hover{border-color:var(--pc-sep)}
-  .kxbar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:30px;padding:2px 8px;border-bottom:1px solid var(--pc-line);background:var(--pc-panel)}
+  /* 3.298.0: flex-shrink 0 - the column squeezed a long bar (the 💡 light tools) to one line and the next row covered its 2nd line (✨ AI finish, ＋ layer, ✓ Done) */
+  .kxbar{display:flex;flex-wrap:wrap;flex-shrink:0;gap:5px;align-items:center;min-height:30px;padding:2px 8px;border-bottom:1px solid var(--pc-line);background:var(--pc-panel)}
   .kxbar .sep{width:1px;height:18px;background:var(--pc-sep);margin:0 3px}
   .kxbar label{display:flex;gap:4px;align-items:center;color:var(--pc-dim)}
   .kxbar input[type=range]{width:78px}
@@ -3253,6 +3254,7 @@
     if (win.PCPeople && win.PCPeople.install) win.PCPeople.install(E);         // 3.53.0: ✨ Select People & Details (parts by words, + channels)
     if (win.PCDepth && win.PCDepth.install) win.PCDepth.install(E);
     if (win.PCLights && win.PCLights.install) win.PCLights.install(E);
+    if (win.PCAIFinish && win.PCAIFinish.install) win.PCAIFinish.install(E);   // 3.298.0: 💡 L4 ✨ AI finish (pcaifinish.js)
     if (win.PCBoxLayers && win.PCBoxLayers.install) win.PCBoxLayers.install(E);   // 3.282.0: 🖼 text / shapes on the 📦 room box (B3)
     if (win.PCOpenings && win.PCOpenings.install) win.PCOpenings.install(E);   // 3.284.0: 🚪 doors / 🪟 windows in the 📦 room box (B4)       // 3.251.0: 💡 the lights tools (pcrelight's maths, typed lights, the sun) - Image ▸ ✨ Relight opens them           // 3.54.0: the picture's depth, one place (E.depth - ✨ Relight, ✨ Depth Blur)
     if (win.PCDepthBlur && win.PCDepthBlur.install) win.PCDepthBlur.install(E);   // 3.54.0: ✨ Depth Blur

@@ -13148,19 +13148,19 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   with a **Sky** fill. **Shape** (⚡ Quick or ✨ AI depth), **Dim** (a night look), **Shine** and **Shadows** work as in Relight - a
   low sun throws long shadows. **Right-click a light**: Glow / Draw the fixture (coming next) / Invisible / Delete.
   **✓ Apply** (Enter, or leaving the tool) puts it on a **💡 Lighting** layer that keeps its lights - pick that layer with a
-  light tool to change them later. Esc throws them away. Coming next: soft shadows and fixtures, HDRI environments, an AI finish.
+  light tool to change them later. Esc throws them away.
 - (3.252.0) **Move a light in 3D**: the picked light shows a gizmo - drag its **red** arrow to move it across only, the **green**
   one up / down only, the **blue** one (pointing down-left, toward you) to bring it nearer (higher **Z**) or push it back. The top
   bar has **X%**, **Y%** and **Z (height)** to type. **Soft** = how big the light is: a big light gives soft-edged shadows, a
   tiny one sharp ones. **Right-click ▸ Draw the fixture** draws the lamp itself (a street head on its pole, a lantern, a stadium
   bank, a pendant shade on its cord, a downlight can, a wall sconce, a tube, a bulb) over its glow; glows now have a hot core and
-  a wide halo. Coming next: HDRI environments, then an AI finish.
+  a wide halo.
 - (3.253.0) **🌐 HDRI environments**: the top bar's **🌐** list lights the whole picture from all round, the way a 3D program
   lights a scene with an HDRI - pick **Studio**, **Sunset**, **Overcast sky** or **Night street**, or **📂 a file** (a Radiance
   **.hdr**, or any panorama **.jpg** / **.png**). **Turn°** spins it round you, **Exp** is exposure in stops, **Amount** how much of
   its light the picture gets. **Gloss** is how strongly shiny surfaces reflect it, and **on** says what is shiny: nothing,
   everything, or **the selection** (select the car paint, the glass or the wet road first). It works with or without lamps and the
-  sun, and **Enter** keeps it on the 💡 Lighting layer, mask and all. Coming next: the ✨ AI finish.
+  sun, and **Enter** keeps it on the 💡 Lighting layer, mask and all. The ✨ AI finish came in 3.298.0.
 - (3.254.0) **💡 A live light layer**: the first light you place makes a **💡 Lighting** layer, and the lights stay **live** on it
   - paint on or move the layers under it and the light follows; pick it later with any light tool to change its lights, or use the
   **Move** tool to move all its lights at once (one undo step). **Light: all layers** (the default) lights everything: the layers
@@ -13323,6 +13323,14 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
 - (3.296.0) **🪧 The sign's light moves**: drag its dot off the sign - the glow spills further toward it (still from the letters; a
   neon's tube stays on them). **↺ centre** on its bar puts it back behind the sign's middle. The Move tool still moves the sign and
   its light together.
+- (3.298.0) **✨ AI finish**: on the light tools' bar (or **Image ▸ ✨ AI finish the light…**) - an edit model makes the 💡 light look
+  photographed: real falloff, soft shadow edges, light bouncing onto what is near, while the lights stay where you put them. **How**:
+  **the lit picture** (the picture as lit goes to the edit model - any edit style) or **relight with a guide** (the picture WITHOUT
+  the light layers + the lit one as a guide - a model that takes two pictures, e.g. Qwen Image Edit 2509 / 2511). **Extra** adds your
+  own words ("warm evening", "wet road"). **▶ Go** queues one render with the prompt docker's ✏ Edit style; the answer comes back as
+  a new **✨ AI finish** layer on top (one undo step) - the light layer stays live under it: lower the finish's opacity or mask it to
+  mix the two, hide it to go back. **■ Stop** cancels the render. The light tools' bar now grows to a second line when it is long
+  (its end - ＋ layer, ✓ Done - was hidden under the next row before).
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

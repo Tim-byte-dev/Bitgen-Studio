@@ -1765,6 +1765,7 @@
           + n("envStr", "Amount", st.env.strength, 0, 400, 5, "How much of the HDRI's light the picture gets")
           + n("gloss", "Gloss", st.env.gloss, 0, 100, 5, "How strongly shiny surfaces reflect the HDRI")
           + `<label title="What is shiny: nothing, everything, or only what is selected now (paint, glass, metal, wet road…)">on <select data-lt="glossFrom"><option value="none"${st.env.from === "none" ? " selected" : ""}>nothing</option><option value="all"${st.env.from === "all" ? " selected" : ""}>everything</option><option value="sel"${st.env.from === "sel" ? " selected" : ""}>the selection</option></select></label>` : "")
+        + (E.aiFinish ? E.aiFinish.barHtml() : "")   // 3.298.0 (L4): ✨ AI finish (pcaifinish.js)
         + `<span class="sep"></span><button class="ghost" data-lt="newLayer" title="Put the next lights on a NEW light layer">＋ layer</button><button data-lt="done" title="Done (Enter / Esc) - the lights stay live on their 💡 Lighting layer">✓ Done</button>`;
       return h;
     }
@@ -1793,6 +1794,7 @@
     }
     function bind(o) {
       if (!st) return;
+      if (E.aiFinish) E.aiFinish.bind(o);   // 3.298.0 (L4)
       o.querySelectorAll("[data-lt]").forEach((el) => {
         const k = el.dataset.lt;
         if (k === "done") { el.onclick = () => { done(); E.renderOptions(); }; return; }
