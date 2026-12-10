@@ -11463,6 +11463,20 @@ A distance that holds two faces of a solid apart - change the number and the fac
   block's height set by the number, not by pushing its top. The faces are found again by their points each time the solid is
   built; if an earlier step moves one far away, the step turns red and says so.
 
+### ◐ Subdivide a plain mesh (3.301.0)
+
+Round a mesh the way 3D programs do (Catmull-Clark subdivision): every face splits into one four-sided face per corner and the
+whole shape is smoothed.
+
+- **Right-click a face** of a plain mesh - an imported model, a ⧉ Plain solid, a group, or a closed shape you drew and pushed /
+  pulled - and pick **◐ Subdivide (smooth)** (once), **◐ Subdivide × 2**, **◐ Subdivide, keep sharp edges** (edges whose faces turn
+  more than 60° stay creases - a box keeps its edges, only bevels round) or **◐ Subdivide, keep the outline** (an open mesh's free
+  edges stay where they are). The usual right-click items are still there.
+- The faces are replaced by the smooth four-sided faces in a smooth group (its lines hidden across the curve), as one step **↶**
+  undoes. Do it again to go smoother - each time about four times the faces (60 000 at most). **⤓ .obj with quads** exports them.
+- A 🧊 solid with a timeline is not subdivided (its faces belong to its steps) - **⧉ Plain** it first. A flat shape stays flat, so it
+  is not offered there.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.

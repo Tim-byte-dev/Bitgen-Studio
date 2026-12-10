@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.301.0": [
+      {
+        "id": "subdiv-box",
+        "text": "Draw a rectangle, push / pull it into a box, right-click a face ▸ ◐ Subdivide (smooth): a rounded shape of 24 quads; ◐ again: smoother; ↶ undoes each",
+        "where": "📏 Sketcher ▸ right-click a face"
+      },
+      {
+        "id": "subdiv-sharp",
+        "text": "◐ Subdivide, keep sharp edges on a box: it stays a box (more faces); on a bevelled box only the bevels round",
+        "where": "📏 Sketcher ▸ right-click a face"
+      },
+      {
+        "id": "subdiv-import",
+        "text": "An imported .obj / .glb (or a ⧉ Plain solid): right-click ▸ ◐ Subdivide × 2, then ⤓ Export ▸ .obj with quads - opens in Blender as quads",
+        "where": "📏 Sketcher"
+      },
+      {
+        "id": "ie-bar-docked",
+        "text": "Image editor docked (not Full Screen) with the 🪧 Sign backlight tool: all three lines of its top bar show, nothing under the Object row",
+        "where": "🖼 Image editor ▸ a 💡 light tool"
+      }
+    ],
     "3.300.0": [
       {
         "id": "drive-distance",
