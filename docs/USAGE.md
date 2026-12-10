@@ -13311,6 +13311,14 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   and never in the picture, but they stand in the sun's way: the ☀ sun throws their shadows on the ground (a taller one = a longer
   shadow; a house's gable roof rises to its ridge) and they stop the sun through a 📦 room box's 🪟 windows. **H m** sets the picked
   one's height, **Ridge m** a house's roof, **🧱 n** picks another, 🗑 removes it - each one undo step.
+- (3.296.0) **The picked blocker's handles** on the canvas: drag a **corner** to resize it (the opposite corner stays; a wall's ends),
+  the **● centre** to move it, the **▲ top** to set its height - each drag one undo step. **Lamps too**: once a layer has blockers,
+  a lamp that is not on the 📦 box or a wall grid gets **H m** on its bar (how high it hangs, 2.5 m) and stands there in 3D - a
+  blocker between it and the ground throws the lamp's shadow. **Furniture hides the window beam**: a 🛋 furniture / object surface
+  (🧱 ✨ Surfaces) standing nearer than the ✨ beam hides the beam and its specks behind it.
+- (3.296.0) **🪧 The sign's light moves**: drag its dot off the sign - the glow spills further toward it (still from the letters; a
+  neon's tube stays on them). **↺ centre** on its bar puts it back behind the sign's middle. The Move tool still moves the sign and
+  its light together.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:

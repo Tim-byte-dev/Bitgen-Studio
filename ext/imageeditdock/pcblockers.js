@@ -7,7 +7,8 @@
  *   see-through wireframe while the light tools are on, never in the picture. They stand in the sun's way exactly like the furniture:
  *   stamped into the same ground height grid (pclightcam blockers / seen), so the ☀ sun throws their shadows on the ground and the
  *   walls, and they stop the light through the 🪟 windows - a house's gable roof too (its height rises to the ridge).
- * Pure (Node: scripts/test-ie329500.js): KINDS, make, heightAt, stamp, edges. */
+ * Pure (Node: scripts/test-ie329500.js, test-ie329600.js): KINDS, make, heightAt, stamp, edges, handles, edit (3.296.0: the picked one's
+ * corners / centre / top dragged on the canvas). */
 (function (root) {
   "use strict";
   const isNode = typeof module !== "undefined" && module.exports;
@@ -81,6 +82,24 @@
     }
     return out;
   }
-  const api = { KINDS, make, heightAt, stamp, edges };
+  /** 3.296.0: its handles in the world - corners (a box / house: its footprint's 4, in the order x0z0, x1z0, x1z1, x0z1; a wall: its 2
+   *  ends), centre (on the ground - drag = move it), top (over the centre at its full height - drag = its height) */
+  function handles(q) {
+    const h = (+q.h || 0) + (q.kind === "house" ? +q.ridge || 0 : 0);
+    if (q.kind === "wall") { const c = [(q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2]; return { corners: [[q.a[0], 0, q.a[1]], [q.b[0], 0, q.b[1]]], centre: [c[0], 0, c[1]], top: [c[0], h, c[1]] }; }
+    const x0 = Math.min(q.a[0], q.b[0]), x1 = Math.max(q.a[0], q.b[0]), z0 = Math.min(q.a[1], q.b[1]), z1 = Math.max(q.a[1], q.b[1]), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    return { corners: [[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1]], centre: [cx, 0, cz], top: [cx, h, cz] };
+  }
+  /** a handle dragged to ground point g ([x, z]) / a height -> the blocker changed (q0 = as it was when the drag began; d = the ground
+   *  shift for "centre"; h for "top") */
+  function edit(q0, part, g, h) {
+    const q = Object.assign({}, q0, { a: q0.a.slice(), b: q0.b.slice() }), r2v = (v) => Math.round(v * 100) / 100;
+    if (part === "top") { q.h = r2v(clamp(h, 0.1, 200) - (q.kind === "house" ? +q.ridge || 0 : 0)); if (q.h < 0.1) q.h = 0.1; return q; }
+    if (part === "centre") { q.a = [r2v(q0.a[0] + g[0]), r2v(q0.a[1] + g[1])]; q.b = [r2v(q0.b[0] + g[0]), r2v(q0.b[1] + g[1])]; return q; }
+    const c = +String(part).slice(1);
+    if (q.kind === "wall") { if (c === 0) q.a = g.map(r2v); else q.b = g.map(r2v); return q; }
+    const C = handles(q0).corners, o = C[(c + 2) % 4]; q.a = [o[0], o[2]]; q.b = g.map(r2v); return q;
+  }
+  const api = { KINDS, make, heightAt, stamp, edges, handles, edit };
   if (isNode) module.exports = api; else root.PCBlockers = api;
 })(typeof window !== "undefined" ? window : globalThis);

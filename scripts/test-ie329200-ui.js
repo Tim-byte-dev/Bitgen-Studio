@@ -3,7 +3,8 @@
  * between the glass and its patch) and the patch's ↺ BOUNCE (pcopenings beams / dust / patchBounce, pclights beamIn). The room of
  * test-ie328400-ui (✨ Fit grids makes the box + the window); the ☀ sun put behind the back wall: the bar has ✨ Beam / Particles /
  * Feather / ↺ Patch; Beam 150 brightens the air in the beam's middle (none at 0), Particles adds specks there, ↺ Patch lights the
- * left wall beside the patch; each change one undo step. Screenshot /tmp/ie3292.png. (Built from test-ie328400-ui.js.) */
+ * left wall beside the patch; each change one undo step; 3.296.0: furniture standing in front of the beam hides it. Screenshot /tmp/ie3292.png.
+ * (Built from test-ie328400-ui.js.) */
 "use strict";
 const path = require("path");
 const { execSync } = require("child_process");
@@ -91,6 +92,17 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("↺ Patch 200: the left wall beside the sun's patch is lit by its bounce (brighter than at 0)", r3 && r0.wall != null && r3.wall > r0.wall + 3, { w0: r0.wall, w3: r3.wall, at: r3.wallAt });
     const u = await ev(() => { const E = window.imageEditorInstance.E; E.undo(); return window.__LL().adj.params.opts.dayBounce; });
     check("each change is one undo step (↶ = ↺ Patch back to 0)", u === 0, u);
+    // 3.296.0: a piece of furniture standing in front of the beam's middle (from the floor near the camera up past it) hides the beam there
+    await set("dayBounce", 0); await set("dust", 0); await set("beam", 150);
+    const fz = await ev((mid) => {
+      const E = window.imageEditorInstance.E, L = window.__LL(), w = 200, h = 150, m = new Uint8Array(w * h), x0 = Math.floor(mid[0] / 800 * w) - 6, x1 = x0 + 12, y0 = Math.floor(mid[1] / 600 * h) - 8;
+      for (let y = y0; y < h - 2; y++) for (let x = x0; x < x1; x++) m[y * w + x] = 255;
+      L.adj.params = Object.assign({}, L.adj.params, { surfaces: (L.adj.params.surfaces || []).filter((q) => q.kind !== "furniture").concat([{ kind: "furniture", gloss: 0, mask: { w, h, b64: btoa(String.fromCharCode(...m)) } }]) });
+      E.lights.discard(); E.refresh(); const FD = E.lights.furnDepth(L.adj.params, 800, 600); return FD ? FD.D[Math.floor(mid[1] / 600 * FD.gh) * FD.gw + Math.floor(mid[0] / 800 * FD.gw)] : null;
+    }, r1.mid);
+    const f150 = await probe(); await set("beam", 0); const f0 = await probe();
+    check("a piece of furniture standing in front of the beam (its foot near the camera - " + (fz && fz.toFixed(2)) + " m off): the beam is hidden behind it (Beam 150 = Beam 0 there; without it +6 and more)", fz != null && fz < 4 && Math.abs(f150.air - f0.air) < 1.5, { fz, f150: f150.air, f0: f0.air, before: [r0.air, r1.air] });
+    await ev(() => { const E = window.imageEditorInstance.E, L = window.__LL(); L.adj.params = Object.assign({}, L.adj.params, { surfaces: (L.adj.params.surfaces || []).filter((q) => q.kind !== "furniture") }); E.lights.discard(); E.refresh(); });
     await set("dayBounce", 80); await set("beam", 110); await set("dust", 600);
     await ev(() => { const E = window.imageEditorInstance.E; E.setTool("move"); E.drawOverlay(); }); await p.waitForTimeout(500);
     await p.screenshot({ path: "/tmp/ie3292.png" });

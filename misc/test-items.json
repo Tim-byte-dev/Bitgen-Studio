@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.296.0": [
+      {
+        "id": "sign-light-move",
+        "text": "A 🪧 sign backlight: drag its dot off the sign - the glow spills toward where you put it (still from the letters); ↺ centre on the bar puts it back",
+        "where": "🖼 Image editor ▸ the Sign backlight tool"
+      },
+      {
+        "id": "blocker-handles",
+        "text": "A picked 🧱 blocker shows handles: drag a corner (resize), the ● centre (move it), the ▲ top (its height) - each one undo step",
+        "where": "🖼 Image editor ▸ a light tool"
+      },
+      {
+        "id": "blocker-lamps",
+        "text": "With 🧱 blockers drawn, a lamp (a bulb, a spot) gets H m on its bar - a blocker between it and the ground throws the lamp's shadow",
+        "where": "🖼 Image editor ▸ a light tool"
+      },
+      {
+        "id": "beam-furniture",
+        "text": "A 🪟 window's ✨ beam with furniture (🧱 Surfaces ▸ furniture) standing in front of it: the beam and its specks are hidden behind the furniture",
+        "where": "🖼 Image editor ▸ a light tool"
+      }
+    ],
     "3.295.0": [
       {
         "id": "blocker-box",

@@ -497,6 +497,22 @@
   /** the sign's light on the full-size picture: px (rgba, W x H, changed in place), a (the sign's alpha 0..255, one a pixel - or
    *  its rgba: step 4), maps from signMaps on a gw x gh grid, rgb 0..255, k = strength (lumensI x 0.6). The maps are soft, the
    *  sign's own edge is sharp: everything on the wall is x (1 - a), everything on the face x a, at full size. */
+  /** 3.296.0 (Tim: "allow backlight sign light to be moved"): the sign's light moved off its centre by (ox, oy) (shares of the picture)
+   *  - its glow on the wall (the halo, the spill, the bloom) spills further toward it, still from the letters; a neon's tube stays */
+  function signShift(maps, gw, gh, ox, oy) {
+    const dx = Math.round((+ox || 0) * gw), dy = Math.round((+oy || 0) * gh); if (!dx && !dy) return maps;
+    // smeared from the letters toward the light (a step a grid cell, fading the further they reach) - a straight shift left a detached ghost of the letters
+    const sh = (F) => {
+      const O = Float32Array.from(F);
+      const NK = Math.max(8, Math.min(96, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)))));   // a step a cell - fewer left stripes
+      for (let k = 1; k <= NK; k++) {
+        const t = k / NK, ox2 = Math.round(dx * t), oy2 = Math.round(dy * t), w = 1 - 0.55 * t;
+        for (let y = 0; y < gh; y++) { const sy = y - oy2; if (sy < 0 || sy >= gh) continue; for (let x = 0; x < gw; x++) { const sx = x - ox2; if (sx < 0 || sx >= gw) continue; const v = F[sy * gw + sx] * w, j = y * gw + x; if (v > O[j]) O[j] = v; } }
+      }
+      return O;
+    };
+    return Object.assign({}, maps, { wall: sh(maps.wall), bloom: sh(maps.bloom) });
+  }
   function signApply(px, W, H, a, step, maps, gw, gh, rgb, k) {
     const { mode, wall, edge, bloom } = maps, cr = rgb[0], cg = rgb[1], cb = rgb[2], st = step || 1;
     for (let y = 0; y < H; y++) {
@@ -549,7 +565,7 @@
     }
     return { D: Dc, Dbase: Db, front: { low, edge, alpha: all } };
   }
-  const pure = { hangs, SURF_KINDS, glossMap, windowGhost, horizonY, mirrorY, wbRGB, PLANE0, planeOf, planeJ, toPlane, planeLights, planeMask, planeGrid, coneShape, SIGN_MODES, signRGB, signMaps, signApply, signBox, frontScene, kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo, parseHDR, envFromPixels, shrinkEnv, envDir, normEnv, irradiance, sampleEq, ENVS, envPreset, maskGrid, maskFromSel, packEnv, unpackEnv, makeEnv };
+  const pure = { hangs, SURF_KINDS, glossMap, windowGhost, horizonY, mirrorY, wbRGB, PLANE0, planeOf, planeJ, toPlane, planeLights, planeMask, planeGrid, coneShape, SIGN_MODES, signRGB, signMaps, signApply, signShift, signBox, frontScene, kelvinRGB, lumensI, PRESETS, TOOLS, sunState, emitters, lightMap2, glow, fixtureShapes, gizmo, parseHDR, envFromPixels, shrinkEnv, envDir, normEnv, irradiance, sampleEq, ENVS, envPreset, maskGrid, maskFromSel, packEnv, unpackEnv, makeEnv };
 
   /* ---------------- the page ---------------- */
   function install(E) {
@@ -719,7 +735,7 @@
           const sm = small(cv, gw, gh), A = new Float32Array(gw * gh); for (let j = 0; j < A.length; j++) A[j] = sm[j * 4 + 3] / 255;
           const full = ctx(cv).getImageData(0, 0, W, H).data, gkey = String(hash(sm)), box = signBox(A, gw, gh);
           if (box) signAt.set(String(q.layer), box); else signAt.delete(String(q.layer));
-          out.list.push({ L: q, id: String(q.layer), A, full, gkey }); out.key += "|" + gkey + JSON.stringify([q.mode, q.kelvin, q.color, q.lumens, q.spread, q.standoff, q.tube, q.reflect, q.reflectLen]);   // its look + its settings
+          out.list.push({ L: q, id: String(q.layer), A, full, gkey }); out.key += "|" + gkey + JSON.stringify([q.mode, q.kelvin, q.color, q.lumens, q.spread, q.standoff, q.tube, q.reflect, q.reflectLen, q.ox || 0, q.oy || 0]);   // its look + its settings
         }
       } finally { signBusy--; }
       return out;
@@ -767,7 +783,7 @@
         for (const q of SG.list) {
           const mk = q.gkey + JSON.stringify([q.L.mode, q.L.spread, q.L.standoff, q.L.tube, C.pkey]);
           let SC = C.signs[q.id]; if (!SC || SC.mk !== mk) SC = C.signs[q.id] = { mk, maps: signMaps(q.A, gw, gh, C.N || null, q.L) };
-          signApply(px, W, H, q.full, 4, SC.maps, gw, gh, signRGB(q.L), lumensI(q.L.lumens) * 0.6);
+          signApply(px, W, H, q.full, 4, signShift(SC.maps, gw, gh, q.L.ox, q.L.oy), gw, gh, signRGB(q.L), lumensI(q.L.lumens) * 0.6);   // 3.296.0: the light moved off the sign (its glow with it)
         }
         for (const q of SG.list) signReflect(px, W, H, q, C.signs[q.id].maps, gw, gh);   // 3.286.0: each lit sign mirrored under it (after all of them are lit)
       }
@@ -1205,6 +1221,11 @@
           out.push(C.coneLight(P0, [0, 1, 0], h30, I * 0.5, R, rgb), C.coneLight(P0, [0, -1, 0], h30, I * 0.5, R, rgb));
           continue;
         }
+        if (q.pk == null && (P.blockers || []).length && !q.on && !q.wg) {   // 3.296.0: with 🧱 drawn blockers a free lamp stands in 3D - on its line of sight at H m (q.mh, 2.5)
+          const P1 = C.onLevel(K, cf.hc, q.x, q.y, clamp(q.mh == null ? 2.5 : +q.mh, 0.1, 60)); if (!P1) continue;
+          let dir = [0, -1, 0]; if (q.tx != null && q.ty != null) { const T = C.onLevel(K, cf.hc, q.tx, q.ty, 0); if (T) { const v = [T[0] - P1[0], T[1] - P1[1], T[2] - P1[2]], l = Math.hypot(...v) || 1; dir = v.map((x) => x / l); } }
+          out.push(C.coneLight(P1, dir, q.type === "spot" || q.type === "wall" ? clamp(+q.cone || 60, 5, 170) / 2 * Math.PI / 180 : 80 * Math.PI / 180, I, R, rgb)); continue;
+        }
         if (q.pk == null) continue;   // only lights placed on the ceiling plane have a place in the room
         const P0 = C.onLevel(K, cf.hc, q.x, q.y, cf.hceil - 0.02); if (!P0) continue;
         let dir = [0, -1, 0];
@@ -1286,6 +1307,30 @@
     }
     function blkSet(k, v) { if (!st || !st.L) return; const i = st.blk; setP(st.L, (Q) => { const L2 = (Q.blockers || []).slice(); if (!L2[i]) return Q; L2[i] = Object.assign({}, L2[i], { [k]: v }); return Object.assign(Q, { blockers: L2 }); }, "🧱 " + k); E.drawOverlay(); }
     function blkDel() { if (!st || !st.L) return; const i = st.blk; setP(st.L, (Q) => Object.assign(Q, { blockers: (Q.blockers || []).filter((_, j) => j !== i) }), "🧱 a blocker removed"); st.blk = Math.max(0, i - 1); E.renderOptions(); E.drawOverlay(); }
+    /** 3.296.0: the picked blocker's handles on the canvas -> [{part, x, y}] (px) */
+    function blkPx() {
+      const P = LP(), cf = P.camfit, C = CAM(), q = (P.blockers || [])[st.blk]; if (!q || !cf || !C || !BKm()) return [];
+      const K = C.camOf(cf, S.w, S.h), pj = (w) => { const c = C.toCam(K, w, cf.hc); if (!(c[2] > 1e-3)) return null; const p = C.project(K, c); return [p[0] * S.w, p[1] * S.h]; }, H2 = BKm().handles(q), out = [];
+      H2.corners.forEach((w, c) => { const p = pj(w); if (p) out.push({ part: "c" + c, x: p[0], y: p[1] }); });
+      for (const part of ["centre", "top"]) { const p = pj(H2[part]); if (p) out.push({ part, x: p[0], y: p[1] }); }
+      return out;
+    }
+    function blkHit(fx, fy) {
+      const P = LP(); if (!((P.blockers || []).length) || !P.camfit) return false;
+      const t = 10 / (S.zoom || 1), hp = blkPx().find((q) => Math.hypot(q.x - fx, q.y - fy) <= t); if (!hp) return false;
+      const q0 = clone(P.blockers[st.blk]), H2 = blkPx(), c = H2.find((q) => q.part === "centre"), tp = H2.find((q) => q.part === "top");
+      const full = (+q0.h || 0) + (q0.kind === "house" ? +q0.ridge || 0 : 0), ppm = c && tp ? Math.max(1e-3, (c.y - tp.y) / Math.max(0.1, full)) : 20;
+      drag = { k: "blkE", part: hp.part, q0, g0: groundAt(fx, fy), y0: fy, ppm, full }; st.fast = true; E.drawOverlay(); return true;
+    }
+    function blkDrag(fx, fy) {
+      const P = LP(), i = st.blk; if (!(P.blockers || [])[i]) return;
+      let q;
+      if (drag.part === "top") q = BKm().edit(drag.q0, "top", null, drag.full + (drag.y0 - fy) / drag.ppm);
+      else { const g = groundAt(fx, fy); if (!g) return; q = drag.part === "centre" ? (drag.g0 ? BKm().edit(drag.q0, "centre", [g[0] - drag.g0[0], g[1] - drag.g0[1]]) : null) : BKm().edit(drag.q0, drag.part, g); }
+      if (!q) return; drag.moved = true;
+      E.liveSet(st.L, (x) => { const L2 = (x.adj.params.blockers || []).slice(); L2[i] = q; x.adj.params = Object.assign({}, x.adj.params, { blockers: L2 }); });
+      sync(null, false); E.drawOverlay();
+    }
     /** the bar's 🧱 part */
     function blkBar() {
       const K = BKm(); if (!K) return "";
@@ -1347,6 +1392,22 @@
      *  soft haze (the opening's outline at 28 steps along the light, each faint, added: brighter where you look along it) blurred by
      *  Feather, + its dust: specks lit in the beam (✨ Particles, the same ones each time). Screen-blended over the lit picture.
      *  opts.beam % (0 = none), opts.dust (specks per window), opts.beamSoft (px) -> how many beams */
+    /** 3.296.0: how far off the camera the 🛋 furniture / objects stand, per cell (gw x gh; Infinity where there is none): each column
+     *  of their mask at the distance of its foot on the floor (cached per mask + camera) */
+    const FDC = new Map();
+    function furnDepth(P, W, H) {
+      if (!P.camfit || !CAM()) return null;
+      const fs2 = (P.surfaces || []).filter((q) => q && (q.kind === "furniture" || q.kind === "object") && q.mask && q.mask.b64); if (!fs2.length) return null;
+      const { gw, gh } = gridOf(W, H, 256), cf = P.camfit, key = JSON.stringify([cf.fov, cf.tilt, cf.hc, fs2.map((q) => q.mask.b64.length + ":" + q.mask.b64.slice(0, 40)), gw, gh]);
+      if (FDC.has(key)) return FDC.get(key);
+      const M = surfMask(P, ["furniture", "object"], gw, gh), C = CAM(), K = C.camOf(cf, W, H), D2 = new Float32Array(gw * gh).fill(Infinity);
+      if (M) for (let i = 0; i < gw; i++) for (let j = gh - 1; j >= 0; j--) {
+        if (!(M[j * gw + i] > 0.5)) continue; let j0 = j; while (j0 > 0 && M[(j0 - 1) * gw + i] > 0.5) j0--;
+        const G = C.onLevel(K, cf.hc, (i + 0.5) / gw, Math.min(1, (j + 1) / gh), 0), z = G ? C.toCam(K, G, cf.hc)[2] : Infinity;
+        for (let jj = j0; jj <= j; jj++) D2[jj * gw + i] = z; j = j0;
+      }
+      const out = { gw, gh, D: D2 }; FDC.set(key, out); if (FDC.size > 6) FDC.delete(FDC.keys().next().value); return out;
+    }
     function beamIn(px, P, opts, W, H, hide) {
       const room = roomOf(P), kb = clamp(opts.beam == null ? 50 : +opts.beam, 0, 200) / 100, nd = Math.round(clamp(opts.dust == null ? 300 : +opts.dust, 0, 3000));
       if (!room || (!kb && !nd) || !P.sun || P.sun.on === false) return 0;
@@ -1354,12 +1415,15 @@
       const B = OP().beams(room.box, room.ops, CAM().sunDir(s0.el, s0.az)); if (!B.length) return 0;
       const kd = clamp(opts.daylight == null ? 100 : +opts.daylight, 0, 300) / 100; if (!kd) return 0;
       const rgb = (opts.wb ? wbRGB(s0.kelvin, opts.wb) : kelvinRGB(s0.kelvin)).map((v) => Math.round(v)), soft = clamp(opts.beamSoft == null ? 8 : +opts.beamSoft, 0, 80) * Math.max(W, H) / 1000;
-      const c = doc.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "lighter";
-      const I = Math.min(1.5, s0.I) * kd, NS = 28;
+      const c = doc.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d");
+      const I = Math.min(1.5, s0.I) * kd, NS = 28, FD = furnDepth(P, W, H), fdAt = (x, y) => FD.D[Math.min(FD.gh - 1, Math.floor(y * FD.gh / H)) * FD.gw + Math.min(FD.gw - 1, Math.floor(x * FD.gw / W))];
       for (const bm of B) {
+        g.globalCompositeOperation = "source-over"; g.filter = "none"; g.fillStyle = "#000"; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "lighter";   // 3.296.0: each beam on its own (its own depth behind the furniture)
+        const zs = [];
         if (kb > 0) {
           if (soft > 0.5) g.filter = "blur(" + soft.toFixed(1) + "px)";
           for (const sl of OP().slices(room.cam, W, H, bm, NS)) {
+            zs.push(sl.pts.reduce((a, q) => a + q[2], 0) / 4);
             const a = clamp(kb * I * 1.1 / NS * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, sl.s * 1.15))), 0, 1);   // eases in from the glass, out at the patch
             g.fillStyle = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a.toFixed(4)})`; g.beginPath(); sl.pts.forEach((q, i) => (i ? g.lineTo(q[0] * W, q[1] * H) : g.moveTo(q[0] * W, q[1] * H))); g.closePath(); g.fill();
           }
@@ -1367,15 +1431,22 @@
         }
         if (nd) {
           const n = Math.round(nd * clamp(0.5 + 0.5 * kb, 0.3, 1.5));
-          for (const d of OP().dust(room.cam, W, H, bm, n, bm.op.id)) {
+ for (const d of OP().dust(room.cam, W, H, bm, n, bm.op.id)) {
+            if (FD && fdAt(d[0] * W, d[1] * H) < d[2]) continue;   // 3.296.0: a speck behind the furniture is hidden by it
             const r = clamp(0.012 * Math.max(W, H) / 100 / Math.max(0.3, d[2]) * 4, 0.6, 3.5), x = d[0] * W, y = d[1] * H, a = clamp(d[3] * I * 0.9, 0, 1);
             const gr = g.createRadialGradient(x, y, 0, x, y, r * 2); gr.addColorStop(0, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${a.toFixed(3)})`); gr.addColorStop(1, `rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
             g.fillStyle = gr; g.fillRect(x - r * 2, y - r * 2, r * 4, r * 4);
           }
         }
+        if (!zs.length) { const m = OP().slices(room.cam, W, H, bm, 3); for (const sl of m) zs.push(sl.pts.reduce((a, q) => a + q[2], 0) / 4); }
+        const zb = zs.length ? zs.slice().sort((a, b2) => a - b2)[zs.length >> 1] : Infinity;   // the beam's middle distance
+        const b = g.getImageData(0, 0, W, H).data;
+        for (let i = 0; i < px.length; i += 4) {
+          const h = hide ? 1 - hide[i >> 2] / 255 : 1; if (!h) continue;   // 3.294.0: not over the layers in front
+          if (FD) { const j = i >> 2; if (fdAt(j % W, (j / W) | 0) < zb) continue; }   // 3.296.0: nor over the furniture standing nearer than the beam
+          for (let k = 0; k < 3; k++) { const v = b[i + k] * h; if (v) px[i + k] = 255 - ((255 - px[i + k]) * (255 - v)) / 255; }
+        }
       }
-      const b = g.getImageData(0, 0, W, H).data;
-      for (let i = 0; i < px.length; i += 4) { const h = hide ? 1 - hide[i >> 2] / 255 : 1; if (!h) continue; for (let k = 0; k < 3; k++) { const v = b[i + k] * h; if (v) px[i + k] = 255 - ((255 - px[i + k]) * (255 - v)) / 255; } }   // 3.294.0: not over the layers in front
       return B.length;
     }
     /** the sky dome on the canvas: a half sphere standing on the fitted floor in the picture's perspective -> {K, C (its centre), r} */
@@ -1452,7 +1523,7 @@
     }
     const endXY = (L) => [(L.x2 == null ? L.x + (L.len || 0.18) : L.x2) * S.w, (L.y2 == null ? L.y : L.y2) * S.h];
     /** 3.270.0: where a sign light's marker is - the middle of its layer (as last drawn), else where it was put */
-    const signXY = (L) => { const b = signAt.get(String(L.layer)); return b ? [b.cx * S.w, b.cy * S.h] : [L.x * S.w, L.y * S.h]; };
+    const signXY = (L) => { const b = signAt.get(String(L.layer)); return b ? [(b.cx + (+L.ox || 0)) * S.w, (b.cy + (+L.oy || 0)) * S.h] : [L.x * S.w, L.y * S.h]; };   // 3.296.0: + its offset (the light moved off the sign)
     function hitAt(x, y) {
       if (!st) return null; const t = tol();
       const dm = st.sun && st.sun.on !== false && lightShown() ? dome() : null;   // 3.278.0 (L6): the sun on its sky dome
@@ -1549,9 +1620,10 @@
         if (!lightShown()) { const i = S.layers.indexOf(st.L); if (i >= 0) { S.active = i; if (E.renderLayersPanel) E.renderLayersPanel(); E.refresh && E.refresh(); } say("💡 the light layer is picked again - its lights, grids and cones show (click another layer to hide them)"); E.renderOptions(); E.drawOverlay(); return true; }   // 3.278.0: hidden while another layer is active
         if (boxPick && st.L && String(st.L.id) === String(boxPick.id)) { boxClick(fx, fy); return true; }   // 3.279.0: 📦 drawn
         if (camPick != null && st.L && String(st.L.id) === String(camPick)) { const A = st.L; camPick = null; setCamera(A, "dist", { x: Math.round(fx / S.w * 1e4) / 1e4, y: Math.round(fy / S.h * 1e4) / 1e4 }); E.renderOptions(); return true; }   // 3.275.0: 📏 the point
+        if (!blkArm && st.L && blkHit(fx, fy)) return true;   // 3.296.0: the picked 🧱 blocker's corners / centre / top dragged
         if (blkArm && st.L) { const g0 = groundAt(fx, fy); if (!g0) { say("🧱 press on the ground (below the horizon)"); return true; } drag = { k: "blk", kind: blkArm, a: g0, b: g0 }; E.drawOverlay(); return true; }   // 3.295.0
         const h = hitAt(fx, fy);
-        if (h) { if (h.i != null) st.sel = h.i; const L0 = st.lights[h.i] || {}; drag = Object.assign({ x0: fx, y0: fy, lx: L0.x, ly: L0.y, h0: +L0.height || 0, off0: L0.on ? +L0.on.off || 0 : 0 }, h);
+        if (h) { if (h.i != null) st.sel = h.i; const L0 = st.lights[h.i] || {}; drag = Object.assign({ x0: fx, y0: fy, lx: L0.x, ly: L0.y, ox0: +L0.ox || 0, oy0: +L0.oy || 0, h0: +L0.height || 0, off0: L0.on ? +L0.on.off || 0 : 0 }, h);
           if (h.k === "bc") { const P0 = LP(); Object.assign(drag, { P0, box0: clone(P0.box), cam0: camNow(P0), shift: !!(e && e.shiftKey) }); }   /* 3.279.0 */ st.fast = true; E.renderOptions(); E.drawOverlay(); return true; }
         if (CT[S.tool]) { ctDown(fx, fy); E.renderOptions(); return true; }   // 3.281.0: 📦 / 👁 / 📐 add no light
         const P = preset(S.tool);
@@ -1582,11 +1654,15 @@
         if (!st || !drag) return; const L = st.lights[drag.i];
         if (drag.k === "op") { if (E.openings) E.openings.move(fx, fy); return; }   // 3.284.0 (B4)
         if (drag.k === "blk") { const g1 = groundAt(fx, fy); if (g1) drag.b = g1; E.drawOverlay(); return; }   // 3.295.0
+        if (drag.k === "blkE") { blkDrag(fx, fy); return; }   // 3.296.0
         if (drag.k === "hz" || drag.k === "gc") { camDrag(fx, fy); return; }   // 3.275.0
         if (drag.k === "bc") { if (Math.hypot(fx - drag.x0, fy - drag.y0) > 1 || drag.moved) boxDragTo(fx, fy); return; }   // 3.279.0: 📦 a corner re-solves the box + the camera
         if (drag.k === "dome") { const dm = dome(); if (dm) { const ea = domeAt(dm, fx, fy); st.sun.height = Math.round(clamp(ea.el, 0, 90)); st.sun.horizon = Math.round(ea.az); st.sun.byTime = false; st.sun.byDate = false; } }   // 3.278.0 (L6)
         else if (drag.k === "sun") sunFrom(fx, fy);
-        else if (drag.k === "light" && L && L.type === "sign") { if (!drag.told) { drag.told = 1; say("🪧 a sign light stays on its layer - move the layer (the Move tool) and its light follows"); } return; }
+        else if (drag.k === "light" && L && L.type === "sign") {   // 3.296.0: the sign's light moves off it - its glow follows (the sign stays; the Move tool moves both)
+          const dx = (fx - drag.x0) / S.w, dy = (fy - drag.y0) / S.h; L.ox = Math.round(clamp(drag.ox0 + dx, -0.5, 0.5) * 1e4) / 1e4; L.oy = Math.round(clamp(drag.oy0 + dy, -0.5, 0.5) * 1e4) / 1e4; L.x = drag.lx + dx; L.y = drag.ly + dy;
+          if (!drag.told) { drag.told = 1; say("🪧 the sign's light moves - its glow on the wall follows it (↺ on the bar puts it back behind the sign)"); }
+        }
         else if (drag.k === "light" && L) placeAt(L, fx, fy);   // 3.271.0: on the plane = along it (further away = smaller); its target comes along
         else if ((drag.k === "gx" || drag.k === "gy") && L) { if (drag.k === "gx") placeAt(L, (fx / S.w - (drag.x0 - drag.lx * S.w) / S.w) * S.w, L.y * S.h); else placeAt(L, L.x * S.w, (fy / S.h - (drag.y0 - drag.ly * S.h) / S.h) * S.h); }
         else if (drag.k === "pc" && st.plane) { st.plane.pts[drag.c] = [Math.round(fx / S.w * 10000) / 10000, Math.round(fy / S.h * 10000) / 10000]; replane(); }
@@ -1597,6 +1673,7 @@
         sync(null, false);
       },
       up() { const was = drag; drag = null; if (st && was && (was.k === "hz" || was.k === "gc")) { st.fast = false; camDragEnd(was); return; }
+        if (st && was && was.k === "blkE") { st.fast = false; if (was.moved) sync(was.part === "top" ? "🧱 its height" : was.part === "centre" ? "🧱 moved" : "🧱 resized", true); E.renderOptions(); E.drawOverlay(); return; }   // 3.296.0
         if (st && was && was.k === "blk") { blkArm = null; const q = BKm().make(was.kind, was.a, was.b); setP(st.L, (Q) => Object.assign(Q, { blockers: (Q.blockers || []).concat([q]) }), "🧱 " + BKm().KINDS[q.kind].label.split(" ").slice(1).join(" ").toLowerCase()); st.blk = (LP().blockers || []).length - 1; E.renderOptions(); E.drawOverlay(); say(`${BKm().KINDS[q.kind].label} on the ground - H m${q.kind === "house" ? " / Ridge m" : ""} on the bar; with the ☀ sun on it throws its shadow`); return; }   // 3.295.0
         if (st && was && was.k === "op") { st.fast = false; if (E.openings) E.openings.up(); E.drawOverlay(); return; }   // 3.284.0 (B4)
         if (st && was && was.k === "bc") { st.fast = false; if (was.moved) { sync("📦 a box corner", true); const P = LP(); if (P.box && P.camfit) say(boxSay(P.box) + " · " + camSay(P.camfit) + (was.shift ? "" : " - Shift-drag keeps the camera")); } E.renderOptions(); E.drawOverlay(); return; }   /* 3.279.0 */ if (st) { st.fast = false; sync(was && (was.k === "sun" || was.k === "dome") ? "☀ the sun" : was && was.k === "pc" ? "📐 the light plane" : was && was.k === "aim" ? "💡 aim a light" : "💡 move a light", true); E.renderOptions(); } },
@@ -1630,6 +1707,7 @@
           + n("spread", "Spread", L.spread == null ? 40 : L.spread, 0, 100, 1, "How far the light reaches past the sign (its feather)")
           + ((L.mode || "halo") === "halo" ? n("standoff", "Stand-off", L.standoff == null ? 30 : L.standoff, 0, 100, 1, "How far off the wall the letters stand: further = a wider, softer halo") : "")
           + (L.mode === "neon" ? n("tube", "Tube", L.tube == null ? 30 : L.tube, 0, 100, 1, "How wide the glowing outline is") : "")
+          + ((L.ox || L.oy) ? `<button class="ghost" data-lt="signCentre" title="Put the light back behind the sign's middle">↺ centre</button>` : "")   // 3.296.0
           + n("signRefl", "Reflect %", L.reflect == null ? 0 : L.reflect, 0, 100, 5, "The lit sign mirrored under it - a glossy wall or floor (0 = none)")   // 3.286.0
           + ((L.reflect || 0) > 0 ? n("signReflLen", "Length %", L.reflectLen == null ? 60 : L.reflectLen, 5, 300, 5, "How far its reflection reaches, as % of the sign's height") : "")
           + `<button class="ghost" data-lt="del" title="Delete this light (Del)">🗑</button>`;
@@ -1647,6 +1725,7 @@
       } else if (L) {
         h += (L.kind && "light_" + L.kind === S.tool ? "" : `<span>${(PRESETS[L.kind] || {}).label || L.type}</span>`) + n("kelvin", "K", L.kelvin, 1500, 12000, 100, "Colour temperature: 2700 warm bulb, 4000 neutral, 5600 daylight, 6500+ cool")
           + n("lumens", "lm", L.lumens, 0, 200000, 50, "Lumens - how bright (relative: twice as bright = 4 x the lumens)") + n("height", "Z (height)", L.height, 0, 100, 1, "How far in front of the picture it is - or drag its blue arrow (down-left = nearer you). Lower than a layer in front = behind it")
+          + ((LP().blockers || []).length && LP().camfit && !L.on && !L.wg && L.pk == null && L.type !== "line" ? n("mh", "H m", L.mh == null ? 2.5 : L.mh, 0.1, 60, 0.1, "How high the lamp is above the ground (m) - with 🧱 blockers drawn it stands there in 3D, and a blocker between it and the ground throws its shadow") : "")   // 3.296.0
           + (boxOf(LP()) && LP().camfit && L.type !== "line" ? (() => {   // 3.280.0 (B2): on a face of the 📦 box + how far off it
             const fs = (LP().grids || []).map((g) => g.face).filter(Boolean), nm = { ceiling: "⬆ ceiling", floor: "⬇ floor", back: "▮ back wall", left: "◧ left wall", right: "◨ right wall" };
             return `<label title="📦 What the light is fixed to in the room box - it slides over that face and keeps its place in the room when the box changes; — = a free light on the picture">On <select data-lt="onFace"><option value=""${L.on ? "" : " selected"}>—</option>${fs.map((f) => `<option value="${f}"${L.on && L.on.face === f ? " selected" : ""}>${nm[f] || f}</option>`).join("")}</select></label>`
@@ -1726,6 +1805,7 @@
         if (k === "glossFrom") { el.onchange = () => glossFrom(el.value); return; }
         if (k === "plane") { el.onclick = () => setPlane(); return; }
         if (k === "boxFree") { el.onclick = () => { if (st.L) boxFree(st.L); }; return; }   // 3.281.0
+        if (k === "signCentre") { el.onclick = () => { const L = st.lights[st.sel]; if (!L) return; L.x -= +L.ox || 0; L.y -= +L.oy || 0; L.ox = 0; L.oy = 0; sync("🪧 the light behind the sign", true); E.renderOptions(); E.drawOverlay(); }; return; }   // 3.296.0
         if (k === "signRefl" || k === "signReflLen") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const L = st.lights[st.sel], v = +el.value; if (!L || !Number.isFinite(v)) return; L[k === "signRefl" ? "reflect" : "reflectLen"] = v; sync("🪧 reflection", final); if (final && k === "signRefl") E.renderOptions(); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }   // 3.286.0 (not "reflect": that is the floor's Reflect)
         if (k === "dapAdd") { el.onclick = () => dapAdd(); return; }   // 3.293.0 (L8)
         if (k === "dapDel") { el.onclick = () => dapDel(); return; }
@@ -1737,6 +1817,7 @@
         if (k === "dapPick") { el.onchange = () => { st.dap = +el.value; E.renderOptions(); }; return; }
         if (/^dap_/.test(k)) { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { const v = +el.value; if (Number.isFinite(v)) dapSet(k.slice(4), v); }; return; }
         if (k === "beam" || k === "dust" || k === "beamSoft" || k === "dayBounce") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const v = +el.value; if (!Number.isFinite(v)) return; st.opts[k] = v; sync(k === "dayBounce" ? "↺ patch bounce" : "✨ beam", final); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }   // 3.292.0 (L7 rest)
+        if (k === "mh") { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { const L = st.lights[st.sel], v = +el.value; if (!L || !Number.isFinite(v)) return; L.mh = clamp(v, 0.1, 60); sync("💡 the lamp's height", true); }; return; }   // 3.296.0
         if (k === "daylight") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const v = +el.value; if (!Number.isFinite(v)) return; st.opts.daylight = v; sync("🪟 daylight", final); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }   // 3.284.0 (B4)
         if (/^box(L|W|H|Turn)$/.test(k)) { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { if (st.L) setBoxDim(st.L, k === "boxTurn" ? "turn" : k.slice(3), el.value === "" ? null : +el.value); }; return; }
         if (/^cam_/.test(k)) { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { if (!st.L) return; const v = el.value === "" ? null : +el.value; if (v != null && !Number.isFinite(v)) return; ensureCam(st.L); setCamera(st.L, k.slice(4), v); E.renderOptions(); }; return; }
@@ -1834,6 +1915,11 @@
           const on = q.id === "draft" || i === st.blk; g.save(); g.strokeStyle = on ? "rgba(255,170,80,0.95)" : "rgba(255,170,80,0.55)"; g.lineWidth = (on ? 2 : 1.2) * px; if (!on) g.setLineDash([5 * px, 4 * px]);
           g.beginPath(); for (const [A, B] of BKm().edges(q)) { const a = pj(A), b = pj(B); if (!a || !b) continue; g.moveTo(a[0] * S.w, a[1] * S.h); g.lineTo(b[0] * S.w, b[1] * S.h); } g.stroke(); g.restore();
         });
+        if (!(drag && drag.k === "blk")) for (const hp of blkPx()) {   // 3.296.0: the picked one's handles - corners (resize), ● centre (move), ▲ top (height)
+          g.save(); g.fillStyle = hp.part === "top" ? "#78c8ff" : hp.part === "centre" ? "#ffd27a" : "#f0a050"; g.strokeStyle = "rgba(0,0,0,0.7)"; g.lineWidth = 1.5 * px; const r = 5.5 * px; g.beginPath();
+          if (hp.part === "top") { g.moveTo(hp.x, hp.y - r * 1.2); g.lineTo(hp.x + r, hp.y + r * 0.8); g.lineTo(hp.x - r, hp.y + r * 0.8); g.closePath(); } else if (hp.part === "centre") g.arc(hp.x, hp.y, r, 0, Math.PI * 2); else g.rect(hp.x - r, hp.y - r, 2 * r, 2 * r);
+          g.fill(); g.stroke(); g.restore();
+        }
       }
       if (boxPick && st.L && String(st.L.id) === String(boxPick.id)) for (const q of boxPick.pts) { const x = q[0] * S.w, y = q[1] * S.h; g.strokeStyle = "#f0a050"; g.lineWidth = 2 * px; g.beginPath(); g.moveTo(x - 9 * px, y); g.lineTo(x + 9 * px, y); g.moveTo(x, y - 9 * px); g.lineTo(x, y + 9 * px); g.stroke(); }   // 📦 the first click
       if (C3 && gridsOn() && LPp.camfit) {   // 3.277.0 (S3): the furniture as it stands in the light's way - each column's card, faint
@@ -2103,7 +2189,7 @@
       for (const q of list || []) { if (!q || !q.mask || !q.mask.b64) continue; const g = maskGrid({ w: q.mask.w, h: q.mask.h, data: b64.from(q.mask.b64) }, gw, gh); for (let j = 0; j < m.length; j++) if (g[j] > m[j]) m[j] = g[j]; }
       return { m, w: gw, h: gh };
     }
-    E.lights = { blkStart, blkSet, blkDel, groundAt, dapAdd, dapSet, dapDel, openingsSet, maskOf, boxDraw, setBoxDim, boxState: () => boxPick, setOn: (L, f, o) => { const r = setOn(L, f, o); if (r) sync("📦 on the box", true); return r; }, washFrom: (A) => { const P = (A && A.adj && A.adj.params) || {}; return wgLights(P, planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), (P.opts || {}).wb).map((c) => c.P); }, begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, fitGrids, setCamera, camPick: () => camPick, washInfo: (A) => { const P = (A && A.adj && A.adj.params) || {}, LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), g = gridOf(S.w, S.h, 256), F = new Float32Array(g.gw * g.gh * 3); return { walls: wallsOf(P).length, lights: wgLights(P, LT, (P.opts || {}).wb).length, cells: washWalls(F, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh), masked: !!washMask(P, g.gw, g.gh), blockers: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh); return B ? B.n : 0; })(), shaded: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh), F2 = new Float32Array(g.gw * g.gh * 3).fill(1); return shadeFloor(F2, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh, B); })() }; }, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
+    E.lights = { signXY, blkStart, blkSet, blkDel, groundAt, blkPx, furnDepth, dapAdd, dapSet, dapDel, openingsSet, maskOf, boxDraw, setBoxDim, boxState: () => boxPick, setOn: (L, f, o) => { const r = setOn(L, f, o); if (r) sync("📦 on the box", true); return r; }, washFrom: (A) => { const P = (A && A.adj && A.adj.params) || {}; return wgLights(P, planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), (P.opts || {}).wb).map((c) => c.P); }, begin, done, apply: done, discard: () => { st = null; drag = null; E.drawOverlay(); }, state: () => st, setDepth, setEnv, glossFrom, loadEnvFile, setScope, newLayer, hitAt, sunXY, aimXY, endXY, propsHtml, propsBind, frontAi, bake, frontsOf, findSurfaces, surfaceFromSel, fitGrids, setCamera, camPick: () => camPick, washInfo: (A) => { const P = (A && A.adj && A.adj.params) || {}, LT = planeLights((P.lights || []).filter((q) => q.type !== "sign"), P.plane), g = gridOf(S.w, S.h, 256), F = new Float32Array(g.gw * g.gh * 3); return { walls: wallsOf(P).length, lights: wgLights(P, LT, (P.opts || {}).wb).length, cells: washWalls(F, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh), masked: !!washMask(P, g.gw, g.gh), blockers: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh); return B ? B.n : 0; })(), shaded: (() => { const B = furnBlockers(P, S.w, S.h, g.gw, g.gh), F2 = new Float32Array(g.gw * g.gh * 3).fill(1); return shadeFloor(F2, P, LT, Object.assign({}, P.opts), S.w, S.h, g.gw, g.gh, B); })() }; }, setPlane, onPlane, planeOf: () => PLn(), isLayer: isLL, recompute: () => E.renderSoon && E.renderSoon() };
   }
   const PCLights = Object.assign({ install }, pure);
   if (isNode) module.exports = PCLights;
