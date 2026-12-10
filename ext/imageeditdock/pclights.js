@@ -756,11 +756,12 @@
         daylightIn(C.map.f, P, opts, W, H, gw, gh, blk, sSrc);   // 3.284.0 (B4 / L7): daylight in through the 🪟 windows - the sky's + the sun's patch (3.292.0: + its bounce)
         C.Dg = Dg; C.N = N; C.pkey = pkey; C.dkey = dkey; C.out = null; C.gw = gw; C.gh = gh;
       }
-      const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + SG.key + JSON.stringify((P.surfaces || []).map((q) => [q.kind, q.gloss, q.mask && q.mask.b64.length])) + JSON.stringify((P.dapples || []).map((q) => [q.id, q.strength, q.count, q.size, q.feather, q.shade, q.shafts, q.mask && q.mask.b64.length]));   // 3.273.0: + the surfaces   // 3.293.0: + the 🌳 regions
+      const SG = signsOf(P, fronts, W, H, gw, gh), inH = hash(rgba), okey = pkey + dkey + SG.key + JSON.stringify((P.surfaces || []).map((q) => [q.kind, q.gloss, q.mask && q.mask.b64.length])) + JSON.stringify((P.dapples || []).map((q) => [q.id, q.tree || 0, q.strength, q.count, q.size, q.feather, q.shade, q.shafts, q.mask && q.mask.b64.length]));   // 3.273.0: + the surfaces   // 3.293.0: + the 🌳 regions
       if (C.out && C.inH === inH && C.okey === okey) return new Uint8ClampedArray(C.out);
       const px = RL.relightPixels(rgba, W, H, C.map, gw, gh), lights = LT.filter((q) => !q.hidden);
-      C.beams = beamIn(px, P, opts, W, H);   // 3.292.0 (L7 rest): the sun's beam + its dust through the 🪟 windows
-      C.dapples = dappleIn(px, P, opts, W, H);   // 3.293.0 (L8): 🌳 dappled light through trees in the regions drawn
+      const HID = (P.dapples && P.dapples.length) || roomOf(P) ? frontHide(fronts, W, H) : null;   // 3.294.0: the layers in front hide the beam / the dappled light
+      C.beams = beamIn(px, P, opts, W, H, HID);   // 3.292.0 (L7 rest): the sun's beam + its dust through the 🪟 windows
+      C.dapples = dappleIn(px, P, opts, W, H, HID, fronts);   // 3.293.0 (L8): 🌳 dappled light through trees in the regions drawn
       if (SG.list.length) {   // 3.270.0 (L5): each sign's backlight, sharp at its own edge
         C.signs = C.signs || {};
         for (const q of SG.list) {
@@ -1267,9 +1268,29 @@
       if (L2.length > 1) h += `<select data-lt="dapPick" title="Which 🌳 region">${L2.map((_, i) => `<option value="${i}"${i === st.dap ? " selected" : ""}>🌳 ${i + 1}</option>`).join("")}</select>`;
       return h + f("strength", "Strength", 5, "How bright the spots of sunlight are") + f("count", "Particles", 10, "How many spots of light come through the leaves") + f("size", "Size %", 0.1, "Each spot's size (% of the picture's width)")
         + f("feather", "Feather", 5, "How soft each spot's edge is") + f("shade", "Shade", 5, "How dark it is under the leaves (between the spots)") + f("shafts", "Shafts", 5, "Shafts of light through the canopy toward the sun (0 = none)")
+        + `<label title="🍃 Leaves: a tree layer - the spots fall where its leaves let light through (its holes, or the bright sky seen between them), laid over the region like a stencil (— = scattered)">🍃 <select data-lt="dapTree"><option value="">—</option>${S.layers.filter((x) => x.type !== "adjust" && !isLL(x)).map((x) => `<option value="${esc(String(x.id))}"${String(L2[st.dap].tree || "") === String(x.id) ? " selected" : ""}>${esc(x.name || "layer")}</option>`).join("")}</select></label>`
         + `<button class="ghost" data-lt="dapDel" title="Remove this 🌳 region">🗑</button>`;
     }
-    function dappleIn(px, P, opts, W, H) {
+    /** 3.294.0: the layers standing in front of the light layer (all their alpha, W x H 0..255) - null without any */
+    function frontHide(fronts, W, H) {
+      const L2 = (fronts || []).filter((f) => f && f.canvas); if (!L2.length) return null;
+      const out = new Uint8Array(W * H);
+      for (const f of L2) { let d; try { d = f.canvas.getContext("2d").getImageData(0, 0, W, H).data; } catch (e) { continue; } for (let j = 0, i = 3; j < out.length; j++, i += 4) if (d[i] > out[j]) out[j] = d[i]; }
+      return out;
+    }
+    /** 3.294.0: a 🍃 Leaves layer's gaps (pcdapple gapsOf) - from its picture in front (fronts) or its own canvas below; kept by a hash of
+     *  a small copy, so painting the tree changes them */
+    const GAPS = new Map();
+    function treeGaps(id, fronts, W, H) {
+      const f = (fronts || []).find((x) => String(x.id) === String(id)), L = S.layers.find((x) => String(x.id) === String(id));
+      let src = f ? f.canvas : L && L.canvas ? L.canvas : null; if (!src || !root.PCDapple) return null;
+      const k = Math.min(1, 240 / Math.max(W, H)), w = Math.max(2, Math.round(W * k)), h = Math.max(2, Math.round(H * k)), c = doc.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d"); try { g.drawImage(src, f ? 0 : +(L.x || 0) * k, f ? 0 : +(L.y || 0) * k, (src.width || W) * k, (src.height || H) * k); } catch (e) { return null; }
+      const d = g.getImageData(0, 0, w, h).data, key = id + ":" + hash(d);
+      if (GAPS.has(key)) return GAPS.get(key);
+      const G = root.PCDapple.gapsOf(d, w, h); GAPS.set(key, G); if (GAPS.size > 8) GAPS.delete(GAPS.keys().next().value); return G;
+    }
+    function dappleIn(px, P, opts, W, H, hide, fronts) {
       const DP = root.PCDapple, list = P.dapples || []; if (!DP || !list.length) return 0;
       const s0 = P.sun && P.sun.on !== false ? sunState(P.sun) : null;
       const sun = s0 ? { el: Math.max(5, s0.el), az: s0.az, rgb: opts.wb ? wbRGB(s0.kelvin, opts.wb) : kelvinRGB(s0.kelvin), I: clamp(s0.I, 0.15, 1.5) } : { el: 70, az: 20, rgb: opts.wb ? wbRGB(5200, opts.wb) : kelvinRGB(5200), I: 1 };
@@ -1277,7 +1298,8 @@
       for (const q of list) {
         if (!q || !q.mask || !q.mask.b64) continue;
         let M = DMASK.get(q.mask.b64); if (!M) { M = { w: q.mask.w, h: q.mask.h, data: unpackMaskB64(q.mask.b64) }; DMASK.set(q.mask.b64, M); if (DMASK.size > 12) DMASK.delete(DMASK.keys().next().value); }
-        n += DP.apply(px, W, H, Object.assign(DP.tidy(q), { M, id: q.id }), sun, doc);
+        const G = q.tree ? treeGaps(q.tree, fronts, W, H) : null;   // 3.294.0: 🍃 the spots where the tree's leaves let light through
+        n += DP.apply(px, W, H, Object.assign(DP.tidy(q), { M, id: q.id, G }), sun, doc, hide);
       }
       return n;
     }
@@ -1297,7 +1319,7 @@
      *  soft haze (the opening's outline at 28 steps along the light, each faint, added: brighter where you look along it) blurred by
      *  Feather, + its dust: specks lit in the beam (✨ Particles, the same ones each time). Screen-blended over the lit picture.
      *  opts.beam % (0 = none), opts.dust (specks per window), opts.beamSoft (px) -> how many beams */
-    function beamIn(px, P, opts, W, H) {
+    function beamIn(px, P, opts, W, H, hide) {
       const room = roomOf(P), kb = clamp(opts.beam == null ? 50 : +opts.beam, 0, 200) / 100, nd = Math.round(clamp(opts.dust == null ? 300 : +opts.dust, 0, 3000));
       if (!room || (!kb && !nd) || !P.sun || P.sun.on === false) return 0;
       const s0 = sunState(P.sun); if (!(s0.I > 0) || !(s0.el > 0)) return 0;
@@ -1325,7 +1347,7 @@
         }
       }
       const b = g.getImageData(0, 0, W, H).data;
-      for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) { const v = b[i + k]; if (v) px[i + k] = 255 - ((255 - px[i + k]) * (255 - v)) / 255; }
+      for (let i = 0; i < px.length; i += 4) { const h = hide ? 1 - hide[i >> 2] / 255 : 1; if (!h) continue; for (let k = 0; k < 3; k++) { const v = b[i + k] * h; if (v) px[i + k] = 255 - ((255 - px[i + k]) * (255 - v)) / 255; } }   // 3.294.0: not over the layers in front
       return B.length;
     }
     /** the sky dome on the canvas: a half sphere standing on the fitted floor in the picture's perspective -> {K, C (its centre), r} */
@@ -1675,6 +1697,7 @@
         if (k === "signRefl" || k === "signReflLen") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const L = st.lights[st.sel], v = +el.value; if (!L || !Number.isFinite(v)) return; L[k === "signRefl" ? "reflect" : "reflectLen"] = v; sync("🪧 reflection", final); if (final && k === "signRefl") E.renderOptions(); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }   // 3.286.0 (not "reflect": that is the floor's Reflect)
         if (k === "dapAdd") { el.onclick = () => dapAdd(); return; }   // 3.293.0 (L8)
         if (k === "dapDel") { el.onclick = () => dapDel(); return; }
+        if (k === "dapTree") { el.onchange = () => dapSet("tree", el.value || null); return; }   // 3.294.0
         if (k === "dapPick") { el.onchange = () => { st.dap = +el.value; E.renderOptions(); }; return; }
         if (/^dap_/.test(k)) { el.onkeydown = (ev) => ev.stopPropagation(); el.onchange = () => { const v = +el.value; if (Number.isFinite(v)) dapSet(k.slice(4), v); }; return; }
         if (k === "beam" || k === "dust" || k === "beamSoft" || k === "dayBounce") { el.onkeydown = (ev) => ev.stopPropagation(); const put = (final) => { const v = +el.value; if (!Number.isFinite(v)) return; st.opts[k] = v; sync(k === "dayBounce" ? "↺ patch bounce" : "✨ beam", final); }; el.oninput = () => put(false); el.onchange = () => put(true); return; }   // 3.292.0 (L7 rest)

@@ -13300,6 +13300,10 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   the sun, kept inside the region. With the ☀ sun on the spots take its colour and stretch along its shadow (a low sun = long
   spots, the way real sun-flecks do); without it they are round, in 5200 K light. Several regions: **🌳 n** picks one, 🗑 removes it.
   Each change is one undo step; the spots are the same each time.
+- (3.294.0) **🍃 Leaves** (the 🌳 region's bar): pick a tree layer and the spots fall where its leaves let light through - its
+  holes, or the bright sky seen between dark leaves - laid over the region like a stencil (— = scattered as before). Paint the tree
+  and the spots follow. **Layers in front** (above the 💡 Lighting layer - a person, a bench) get no spots, shade or shafts on them,
+  and no ✨ window beam either.
 - **✨ Relight** (Image ▸ ✨ Relight…): light a finished picture again. A light ring appears on the canvas - **click the
   picture** to put another light there (up to four), **drag a ring** to move it, ✕ removes the picked one. The picture's
   own shape decides where the light falls, so a face lit from the side gets a bright cheek and a shaded one:
