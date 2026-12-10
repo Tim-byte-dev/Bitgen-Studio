@@ -13286,6 +13286,12 @@ Colorize and Smart Portrait need an edit model picked; without one they say so a
   **Lean** on the bar); for **Gloss**, how far is the sheen's size and left / right turns the light. The **◆ diamond on the dashed
   line** is the **Opacity**: drag it along the line - at the far end the reflection is solid, at the start it is gone (its % shows
   while you drag). Each drag is one undo step.
+- (3.308.0) **The Reflection tool picks the object you click and measures the object itself**: a click on a text (between its
+  letters too), a shape (inside an outline-only shape too), an object or a layer makes that one the layer it works on - a gap no
+  longer finds the picture underneath. **Where you first click is where the reflection's line starts**; drag from there and the
+  handle follows the pointer (Length / Lean, or the sheen's size / light, measured from that point). The reflection lines up with
+  the object's own pixels, not its handles' box - and a **text is mirrored at its baseline**, where its letters stand, so the
+  reflection starts right under them (the tails of g, p, y stay out of it).
 - (3.271.0) **📐 The light plane, targets and a better look** (your notes on a real room): **📐 Plane** on the light tools' top bar
   puts a perspective **grid** on the picture - drag its four blue corners onto the ceiling's corners (or along its lines). Lights
   you click while it shows go **on the plane**: drag one further back and it stays on the ceiling, smaller; its glow and

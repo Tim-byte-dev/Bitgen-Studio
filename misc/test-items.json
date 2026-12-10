@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.308.0": [
+      {
+        "id": "reflect-pick",
+        "text": "🪞 Reflection tool: click BETWEEN the letters of a text, or inside an outline-only shape - that text / shape gets the reflection (not the picture under it)",
+        "where": "🖼 Image editor ▸ the Reflection tool"
+      },
+      {
+        "id": "reflect-start",
+        "text": "Press anywhere on a shape and drag down: the dashed line starts where you pressed and the square handle follows the pointer",
+        "where": "🖼 Image editor ▸ the Reflection tool"
+      },
+      {
+        "id": "reflect-baseline",
+        "text": "🪞 Mirror on a text with g / p / y in it: the reflection starts right under the letters (at the baseline), not below the tails",
+        "where": "🖼 Image editor ▸ the Reflection tool"
+      }
+    ],
     "3.307.0": [
       {
         "id": "step-import",

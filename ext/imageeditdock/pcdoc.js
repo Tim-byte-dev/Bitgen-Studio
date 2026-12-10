@@ -474,7 +474,7 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
       g.save(); g.globalAlpha = s1.opacity == null ? 0.75 : s1.opacity; g.filter = blurOf(s1.size); g.drawImage(silhouette(env, content, s1.color || "#000", W, H), dx, dy); g.restore();
     }
     const RF = root.PCReflect, rf = st.reflection;                            // 3.286.0: 🪞 Mirror / 🌊 Water - the layer mirrored under itself (pcreflect.js)
-    if (RF && rf && rf.on && rf.kind !== "gloss") { const mc = RF.mirrorCanvas(env, content, rf, W, H); if (mc) g.drawImage(mc, 0, 0); }
+    if (RF && rf && rf.on && rf.kind !== "gloss") { const mc = RF.mirrorCanvas(env, content, rf, W, H, L); if (mc) g.drawImage(mc, 0, 0); }
     const bk = st.blockShadow;                                                // 3.93.0: the block shadow (solid, swept)
     if (bk && bk.on && bk.depth > 0 && ST && ST.blockShadow) g.drawImage(ST.blockShadow(env, silhouette(env, content, bk.color || "#333333", W, H), bk, W, H), 0, 0);
     const og = st.outerGlow;
