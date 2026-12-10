@@ -466,6 +466,8 @@
     if (o.arch && typeof o.arch === "object") M.arch = root.PPArch ? root.PPArch.clean(o.arch) : JSON.parse(JSON.stringify(o.arch));
     // 3.136.0: the 🧊 SOLIDS (ppsolid.js) - parametric bodies (features + their profiles), each drawn by a group of triangles
     if (Array.isArray(o.solids)) { const S = o.solids.filter((x) => x && +x.id && +x.gid && x.body && typeof x.body === "object"); if (S.length) M.solids = JSON.parse(JSON.stringify(S)); }
+    // 3.303.0: ƒx the parameters table (ppparams.js) - [{name, expr, note}]
+    if (Array.isArray(o.params)) { const P = o.params.filter((p) => p && typeof p.name === "string").map((p) => ({ name: p.name.slice(0, 32), expr: String(p.expr == null ? "" : p.expr).slice(0, 400), note: String(p.note || "").slice(0, 120) })); if (P.length) M.params = P; }
     // 3.211.0: ⌒ curved edges (ppcurves.js) - {id, a, b, mid, h, pa, pb, how, n, sm, grp}
     if (Array.isArray(o.cv)) {
       const P3 = (p) => Array.isArray(p) && p.length === 3 && p.every((x) => isFinite(+x)) ? p.map(Number) : null;
@@ -489,7 +491,7 @@
     all.forEach((x) => { if (h) x.hid = true; else delete x.hid; });
     return h;
   }
-  const toJson = (M) => Object.assign({ v: M.v, f: M.f, e: M.e, g: M.g, n: M.n }, M.arch ? { arch: M.arch } : {}, M.solids && M.solids.length ? { solids: M.solids } : {}, M.cv && M.cv.length ? { cv: M.cv } : {}, M.canvases && M.canvases.length ? { canvases: M.canvases } : {});   // 3.211.0: + cv (⌒ curved edges)   // 3.218.0: + 🖼 canvases
+  const toJson = (M) => Object.assign({ v: M.v, f: M.f, e: M.e, g: M.g, n: M.n }, M.arch ? { arch: M.arch } : {}, M.solids && M.solids.length ? { solids: M.solids } : {}, M.cv && M.cv.length ? { cv: M.cv } : {}, M.canvases && M.canvases.length ? { canvases: M.canvases } : {}, Array.isArray(M.params) && M.params.length ? { params: M.params } : {});   // 3.303.0: + ƒx the parameters table   // 3.211.0: + cv (⌒ curved edges)   // 3.218.0: + 🖼 canvases
 
   const api = { partsOf, separate, EPS, newModel, vAt, face, newell, faceNormal, facePlane, faceArea, loopPts, basis, to2, inPoly2, neighbours, innerFaces, hostOf,
     addFace, addEdge, insertOnEdge, pushPull, offset, offsetLoop2, selVerts, move, rotateZ, scale, copyOf, remove, group, explode, gc, bbox,

@@ -193,7 +193,8 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
    PDF / DXF (on the 📄 Plans sheets). **3.207.0 (first step): 📐 Drawing - an A3 .svg, third-angle front / top / right + iso,
    hidden lines dashed, overall sizes + ⌀ dimensioned, a title strip (ppdrawing.js).** Still open: a section view, more
    dimensions (hole positions), PDF / DXF, on the 📄 Plans sheets.
-10. ❌ **The parameters table**: named parameters with formulas (the engine reads them), a feature's value typed as one.
+10. ✅ (3.303.0) **The parameters table**: named parameters with formulas (the engine reads them), a feature's value typed as one -
+   ƒx Parameters in the solid's panel, one table per model (saved with it), a name / formula in any length box, rename follows (ppparams.js).
 
 **Round I-C - materials, sheet metal, surfaces**
 11. ❌ **Appearance and physical materials** (a library: metals, plastics, woods - colour, roughness, density) and a render

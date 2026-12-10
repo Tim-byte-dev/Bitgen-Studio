@@ -269,7 +269,8 @@
     }
     return null;
   }
-  const fmt = (mm) => (G() ? G().fmtLen((+mm || 0) / MM) : (+mm / MM) + " m");
+  const fmt = (mm) => (mm != null && mm !== "" && !Number.isFinite(Number(mm)) && root.PPParams ? root.PPParams.show(mm) : G() ? G().fmtLen((+mm || 0) / MM) : (+mm / MM) + " m");   // 3.303.0: a ƒx formula shows as "width (40 mm)"
+  const fmtIn = (x) => (x != null && x !== "" && !Number.isFinite(Number(x)) ? String(x) : fmt(x));   // 3.303.0: a length box shows a formula as typed
   const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "▱", dimface: "↔", split: "⌿", facesweep: "⤳", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍", surfsketch: "✏", edgecurve: "⌒", faceoffset: "⬍", spine: "🧵", displace: "🗺" };   // 3.215.0: + ⬍   // 3.214.0: + ⌒   // 3.176.0: + ✏
   const MODEW = { join: "Join", cut: "Cut", intersect: "Intersect", new: "New" };
   function labelOf(f0) {
@@ -318,7 +319,7 @@
   const tolOf = (so) => Math.max(0.02, Math.min(10, spanOf(so) / 1000));
   const MAXTRI = 60000;                                               // 3.171.0: a solid's triangles at most (body3docc draws it coarser first)
   const ATOL = 0.1;                                                   // radians: ~63 sides a full circle (smooth enough flat-shaded)
-  function planOf(so) { const sk = so.sk || {}; return B3().plan(so.body, (id) => sk[id] || null); }
+  function planOf(so) { const sk = so.sk || {}; return B3().plan(root.PPParams ? root.PPParams.bodyNow(so) : so.body, (id) => sk[id] || null); }   // 3.303.0: + the model's ƒx table (ppparams.js)
   /** -> Promise {mesh, errors, warnings} */
   function buildMesh(so) {
     const pl = planOf(so);
@@ -738,7 +739,8 @@
     const bb = el("div", "sb");
     const ab = (txt, title, fn) => { const x = el("button", "ghost", txt); x.type = "button"; x.title = title; x.onclick = fn; bb.appendChild(x); };
     ab("◜ Fillet", HINT.sx_fillet, () => run("sx_fillet")); ab("◺ Chamfer", HINT.sx_chamfer, () => run("sx_chamfer")); ab("▢ Shell", HINT.sx_shell, () => run("sx_shell"));
-    if (root.PPFeat) root.PPFeat.panel(bb, so);                         // 3.175.0: ⊞ Pattern / ⇋ Mirror (ppfeat.js)
+    if (root.PPFeat) root.PPFeat.panel(bb, so);
+    if (root.PPParams) root.PPParams.button(bb);                        // 3.303.0: ƒx Parameters (ppparams.js)                         // 3.175.0: ⊞ Pattern / ⇋ Mirror (ppfeat.js)
     if (root.PPSurf) root.PPSurf.panel(bb, so);                         // 3.176.0: ✏ Draw on it (ppsurf.js)
     if (root.PPDrawing) ab("📐 Drawing", "A drawing of the solid as an .svg - front / top / right + iso on an A3 sheet, its sizes and ⌀ dimensioned, hidden lines dashed (3.207.0)", () => root.PPDrawing.save([so]));
     if ((ST().M.solids || []).length > 1) { ab("▣ Cover + slot", "Use THIS solid (drawn over another) as a cutter: the part of the other solid inside it becomes a separate cover, the other solid gets the slot - a little bigger by the Gap so the printed cover fits (a battery cover, a lid, a hatch)", () => { U.cover = U.cover && U.cover.b === so.id ? null : { b: so.id }; paint(); }); bb.lastChild.dataset.act = "cover"; }   // 3.221.0
@@ -775,7 +777,8 @@
     b.appendChild(el("div", "sh", (isPipe ? "⊚" : ICON[T] || "🧊") + " " + (s.mode === "edit" ? "Change " : "") + (isPipe ? "Pipe" : NAMES[T] || T[0].toUpperCase() + T.slice(1)) + (s.mode === "add" || s.mode === "combine" || s.mode === "edit" ? " · " + ((solidOf(st.M, s.sid) || {}).name || "") : "")));
     const row = (label, input, title) => { const r = el("label", "sr"); r.appendChild(el("span", "", label)); r.appendChild(input); if (title) r.title = title; b.appendChild(r); return input; };
     const set = (k, v) => { setD(s, k, v); preview(); };
-    const lenIn = (label, k, title) => { const i = el("input"); i.type = "text"; i.value = fmt(d[k]); i.dataset.k = k; i.onchange = () => { const v = lenVal(i.value); if (v == null || (!/^(dist|dist2|depth|dx|dy|dz|c|spacing|spacing2|ox|oy|strength)$/.test(k) && +v <= 0 && !(k === "wall" && +v === 0))) { i.value = fmt(d[k]); return; } if (v !== d[k]) set(k, v); i.value = fmt(v); }; return row(label, i, title || "metres - or 250mm, 30cm, 2ft …"); };
+    const lenIn = (label, k, title) => { const i = el("input"); i.type = "text"; i.value = fmtIn(d[k]); i.dataset.k = k; i.onchange = () => { let v = lenVal(i.value); if (v == null && root.PPParams) v = root.PPParams.exprNow(i.value);   // 3.303.0: or a ƒx name / formula, kept as typed
+      if (v == null || (!/^(dist|dist2|depth|dx|dy|dz|c|spacing|spacing2|ox|oy|strength)$/.test(k) && +v <= 0 && !(k === "wall" && +v === 0))) { i.value = fmtIn(d[k]); return; } if (v !== d[k]) set(k, v); i.value = fmtIn(v); }; return row(label, i, title || "metres - or 250mm, 30cm, 2ft … - or a ƒx name / formula (width / 2)"); };
     const numIn = (label, k, title) => { const i = el("input"); i.type = "number"; i.step = "1"; i.value = d[k]; i.dataset.k = k; i.onchange = () => { const v = parseFloat(i.value); if (!Number.isFinite(v) || v === 0) { i.value = d[k]; return; } if (String(v) !== d[k]) set(k, String(v)); }; return row(label, i, title); };
     const selIn = (label, k, opts, title) => { const x = el("select"); x.dataset.k = k; opts.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; x.appendChild(o); }); x.value = d[k]; x.onchange = () => { set(k, x.value); paint(); }; return row(label, x, title); };
     const chkIn = (label, k, title) => { const x = el("input"); x.type = "checkbox"; x.checked = !!d[k]; x.dataset.k = k; x.onchange = () => set(k, x.checked); return row(label, x, title); };
@@ -876,7 +879,7 @@
   const MAIN = { displace: ["strength", "Strength"], surfsketch: ["height", "Height"], extrude: ["dist", "Distance"], revolve: ["angle", "Angle"], fillet: ["radius", "Radius"], chamfer: ["dist", "Distance"], shell: ["thick", "Thickness"], pushface: ["dist", "Distance"], offsetface: ["inset", "Inset"], facesweep: ["dist", "Distance"], faceoffset: ["dist", "Offset"], dimface: ["value", "Distance"] };   // 3.300.0: + ↔   // 3.177.0: + ⧈ a typed height
   function vcb(text) {
     const s = U.sess, m = s && (s.d && s.d.pshape ? (s.d.pshape === "round" ? ["dia", "Diameter"] : ["pw", "Width"]) : MAIN[s.type]); if (!m) return false;   // 3.171.0: ⊚ a typed size
-    const v = m[0] === "angle" ? (Number.isFinite(parseFloat(text)) && parseFloat(text) !== 0 ? String(parseFloat(text)) : null) : lenVal(text);
+    const v = m[0] === "angle" ? (Number.isFinite(parseFloat(text)) && parseFloat(text) !== 0 ? String(parseFloat(text)) : null) : lenVal(text) || (root.PPParams ? root.PPParams.exprNow(text) : null);   // 3.303.0: + a ƒx formula
     if (v == null || (m[0] !== "dist" && +v <= 0)) { say("🧊 " + m[1] + ": type a " + (m[0] === "angle" ? "number of degrees" : "length - 0.3, 300mm, 30cm …")); return true; }
     setField(m[0], v); return true;
   }

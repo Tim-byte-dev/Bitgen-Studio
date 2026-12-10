@@ -11487,6 +11487,21 @@ Cut down a heavy imported model or scan to fewer triangles while keeping its sha
   the mesh is skipped. Four-sided faces are split into triangles first.
 - One step - **↶** undoes it. The group keeps its name and colours.
 
+### ƒx Parameters - named values that drive the solids (3.303.0)
+
+Give a size a name once and use it in any step: change the name's value and every solid that uses it follows.
+
+- Pick a solid; its panel's **ƒx Parameters** opens the model's table (one table for the whole model, saved with it). **＋ Parameter**
+  adds a row: a **Name** (letters, digits and _ - width, wall_2) and an **Expression** - a number (millimetres: 40), a length with a
+  unit (4cm, 1.5in) or a formula of other names (width * 2 + 1cm, height / 2 - wall). Its value shows beside it; a mistake (a name used
+  twice, a formula that loops, an unknown name) shows in red. **✓ Apply** rebuilds every solid that uses a name - one step **↶**
+  undoes. If a solid cannot be built with the new values, nothing changes and it says which.
+- In any length box of a 🧊 panel - an Extrude's Distance, a Fillet's Radius, a plane's Offset, a ↔ Distance … - type a **name** or a
+  **formula** instead of a number. The step keeps the formula; the timeline shows it with its value ("width (6 cm)"). The
+  Measurements box takes one too.
+- **Rename** a parameter in the table and every step and formula using it is renamed. A parameter still used by a step cannot be
+  deleted (it says which solid uses it).
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.

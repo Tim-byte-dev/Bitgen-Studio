@@ -34,7 +34,7 @@
     const out = [];
     ((M && M.solids) || []).forEach((so) => {
       const fs = (so.body && so.body.features) || [], roll = B3.rollOf ? B3.rollOf(so.body) : fs.length;
-      let values = {}; try { values = (B3.resolveParams(so.body.params || []) || {}).values || {}; } catch (e) { values = {}; }
+      let values = {}; try { const own = so.body.params || [], names = new Set(own.map((p) => p.name)); values = (B3.resolveParams(((M && M.params) || []).filter((p) => !names.has(p.name)).concat(own)) || {}).values || {}; } catch (e) { values = {}; }   // 3.303.0: + the model's ƒx table
       const half = Math.max(1e-3, (spanOf ? spanOf(so) : 100) * 0.6 * (so.fr && so.fr.s ? so.fr.s : 0.001));
       fs.slice(0, roll).forEach((f) => {
         if (f.type !== "plane" || f.off) return;
