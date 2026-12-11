@@ -320,6 +320,37 @@
     const moved = moving.translate(m.map((x) => -x * ba)).rotate(op.fold.angle, axP, N);   // round m × up: the moving side turns toward up
     return fixed.fuse(bend).fuse(moved);
   }
+  /* 3.327.0: ▭ THE FLAT PATTERN (FUSION-GAP 13, ppflat.js): a flange laid flat = its side pushed out by BA + length (BA = angle × (r + K t),
+     the material the bend takes), its bend line BA / 2 out from the side; flatOf builds the flat job and reads the sheet's TOP face (z =
+     top, facing +Z) as 2D loops (x, y) + the bend lines met on the way */
+  let FLAT = null;
+  function flatFlange(R, body, op) {
+    let out = body;
+    (op.refs || []).forEach((ref, i) => {
+      const F = pickedFace(R, out, ref); if (!F || F.geomType !== "PLANE") throw new Error("flange " + (i + 1) + ": its side is not there in the flat sheet");
+      let n = ref.n || [1, 0, 0]; try { const q = F.normalAt(); const m = [q.x, q.y, q.z]; n = m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < 0 ? m.map((x) => -x) : m; } catch (e) { /* as picked */ }
+      const g = flangeGeom(loopPts(F.clone().outerWire()), n, op.thick), mid = (g.t0 + g.t1) / 2, half = op.ba / 2;
+      if (FLAT) FLAT.bends.push({ a: g.at(g.u0, mid).map((x, k) => x + n[k] * half), b: g.at(g.u1, mid).map((x, k) => x + n[k] * half), up: op.up, angle: op.angle, radius: op.radius, kind: "flange" });
+      out = out.fuse(prism(R, F, n.map((x) => x * (op.ba + op.length))));
+    });
+    return out;
+  }
+  function flatOf(R, job, top) {
+    FLAT = { bends: [] };
+    try {
+      const r = buildWith(R, job); if (!r.body) throw new Error((r.warnings && r.warnings[0] && (r.warnings[0].msg || r.warnings[0])) || "the flat sheet could not be built");
+      let body = r.body; try { body = body.simplify(); } catch (e) { /* as it is */ }
+      const loops = [];
+      for (const f of body.faces) {
+        if (f.geomType !== "PLANE") continue;
+        let q = null; try { const v = f.normalAt(); q = [v.x, v.y, v.z]; } catch (e) { continue; }
+        if (q[2] < 0.999) continue;
+        const bb = f.boundingBox.bounds; if (Math.abs(bb[0][2] - top) > 1e-3 || Math.abs(bb[1][2] - top) > 1e-3) continue;
+        const L = faceLoops2D(R, f, [0, 0, top], [1, 0, 0], [0, 1, 0]); loops.push(L);
+      }
+      return { loops, bends: FLAT.bends.slice(), warnings: r.warnings || [] };
+    } finally { FLAT = null; }
+  }
   /* 3.145.0: the body's own CORNERS moved (vmove) and a face OFFSET (offsetface) */
   const pkey = (p) => p.map((x) => Math.round(x * 1e3) / 1e3).join(",");
   /** a wire's corners in order (straight edges only - a curved one cannot have its corners moved) */
@@ -1422,7 +1453,8 @@
         }
         else if (op.op === "spinemove") body = spineMove(R, body, op);                   // 3.226.0: 🧵 a spine node moved (ppspine.js)
         else if (op.op === "vmove") body = moveCorners(R, body, op.moves);
-        else if (op.op === "flange") body = flangeOn(R, body, op);                     // 3.325.0: ⌐ sheet metal              // 3.145.0
+        else if (op.op === "flange") body = flangeOn(R, body, op);                     // 3.325.0: ⌐ sheet metal
+        else if (op.op === "flatflange") body = flatFlange(R, body, op);               // 3.327.0: ▭ a flange laid flat (ppflat.js)              // 3.145.0
         else if (op.op === "edgecurve") body = edgeCurve(R, body, op);
         else if (op.op === "displace") body = displaceFaces(R, body, op);            // 3.242.0: 🗺 a depth map on faces (Blender's Displace)
         else if (op.op === "faceoffset") body = faceOffset(R, body, op);               // 3.215.0: ⬍ faces offset (the faces round them follow)                 // 3.214.0: ⌒ a solid's edge curved
@@ -1516,7 +1548,7 @@
     });
   }
   function step(job) { return load().then((R) => need(job).then(() => R)).then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { foldFrame, foldOn, flangeGeom, flangeSection, flangeOn, load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
+  const Body3DOCC = { flatOf, flatFlange, foldFrame, foldOn, flangeGeom, flangeSection, flangeOn, load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

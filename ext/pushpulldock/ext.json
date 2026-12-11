@@ -86,6 +86,7 @@
     "pprender.js",
     "pptitles.js",
     "ppsheet.js",
+    "ppflat.js",
     "ppviewlook.js",
     "ppreal.js",
     "ppsheetsdlg.js"

@@ -232,7 +232,10 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
    down; OpenCascade flangeOn). ✅ (3.326.0) a fold along a drawn line (✏ Draw on it ▸ ⌐, foldOn: the strip BA centred on
    the line, only the sheet's layer and the line's length bend, all layers past it move - a box from a net, origami), cuts through
    from drawn shapes by default on sheet metal, material presets. Still open: partial flanges / corner reliefs, hems.
-13. ❌ **Sheet metal II**: unfold / flat pattern, DXF of the flat pattern.
+13. 🟡 **Sheet metal II**: unfold / flat pattern, DXF of the flat pattern. ✅ (3.327.0) ▭ Flat pattern (ppflat.js + body3docc
+   flatOf / flatFlange): from the steps - folds left out (their lines kept), flanges laid flat with BA, the top face's outline at 1:1 +
+   bend lines (up / down, angle, R) -> .dxf / .pdf / .svg. Still open: steps on parts already bent (a flange on a flange, origami past
+   the first layer) - listed as not unfolded; a 3D unfold animation.
 14. ❌ **Surfaces I**: extrude / revolve / loft / sweep as surfaces, patch.
 15. ❌ **Surfaces II**: trim, extend, stitch (into a solid), thicken.
 

@@ -71,6 +71,8 @@
       inp("t", "Thickness", "The sheet's thickness (mm) - its base follows; every flange's bend is this thick", 0.01);
       inp("r", "Bend r", "The inside bend radius for flanges that do not set their own (mm)", 0.01);
       inp("k", "K-factor", "Where the neutral line lies in a bend (0 = inside … 0.5 = the middle) - for the flat pattern", 0, 1);
+      const fp = el("button", "ghost", "▭ Flat pattern"); fp.type = "button"; fp.id = "ppSheetFlat"; fp.title = "The sheet laid flat at 1:1 - cut lines, bend lines (up / down, angle, radius) - as .dxf / .pdf / .svg (3.327.0)";   // 3.327.0
+      fp.onclick = () => { if (root.PPFlat) root.PPFlat.menu(fp, so); }; wrap.appendChild(fp);
       const off = el("button", "ghost", "✕"); off.type = "button"; off.title = "Not sheet metal any more (its flanges stop building until it is again)"; off.onclick = () => o.now(so.id, (x) => { delete x.body.sheet; }, "not sheet metal", true); wrap.appendChild(off);
       wrap.appendChild(el("span", "sw", "Fold an edge: ◇ Pick ▸ Faces, its thin side, ⌐ Flange · a seam: ✏ Draw on it, a ╱ line, ✓ Finish = ⌐ Fold along it · cut / perforate: ✏ Draw on it, shapes, ⌧ Cut through (⊞ Pattern repeats a hole)"));
     }

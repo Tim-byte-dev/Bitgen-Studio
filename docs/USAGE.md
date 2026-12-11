@@ -11743,6 +11743,22 @@ The ▤ Sheet metal row has a **Material…** list to start from: sheet steel 1.
   (holes, slots, windows). ⊞ Pattern repeats a cut for a perforated sheet.
 - **Fold an edge:** ⌐ Flange (3.325.0) now has the same angle slider.
 
+### ▭ The flat pattern (3.327.0)
+
+The ▤ Sheet metal row has **▭ Flat pattern**: the part laid flat at **1:1**, to cut it out - sheet metal on a cutter, or a card box net
+printed and cut by hand.
+
+- **.dxf** - for a cutter or CAD: the outline on the VISIBLE layer, bend lines on CENTER (up) and HIDDEN (down), their words on TEXT.
+- **.pdf** - print it at 100 % (no "fit to page") and cut along the solid lines.
+- **.svg** - to look at or edit.
+
+Cut lines are solid; a bend **UP** (a valley) is dash-dot and a bend **DOWN** (a mountain) is dashed, each marked with its angle and
+radius ("UP 90° R2"). A ⌐ flange is laid flat with the material its bend takes (angle × (r + K × thickness)), its bend line half way
+through that; a ⌐ fold's line is where you drew it. Holes and cuts made on the flat sheet come along.
+
+A step that sits on a part already bent - a flange on the end of another flange, or a fold drawn on a folded flap - is not unfolded
+yet: the sheet says how many steps were left out.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

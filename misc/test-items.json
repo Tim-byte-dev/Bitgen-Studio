@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.327.0": [
+      {
+        "id": "flat-box",
+        "text": "Fold a + shaped card net into a box (4 creases), then ▤ ▭ Flat pattern ▸ .pdf: the net at 1:1 - print at 100 %, a ruler on it matches; the 4 creases dash-dot, marked UP 90°",
+        "where": "📏 Sketcher ▸ ▤ Sheet metal ▸ ▭ Flat pattern"
+      },
+      {
+        "id": "flat-flange",
+        "text": "A sheet with a ⌐ flange: ▭ Flat pattern ▸ .dxf opens in a CAD / cutter program - the outline (VISIBLE layer) longer by the bend + flange, the bend line on CENTER",
+        "where": "▭ Flat pattern ▸ .dxf"
+      },
+      {
+        "id": "flat-skipped",
+        "text": "A flange on a flange (or a fold on a folded flap): the flat pattern says \"not unfolded\" for that step instead of drawing it wrong",
+        "where": "▭ Flat pattern"
+      }
+    ],
     "3.326.0": [
       {
         "id": "fold-seam",
