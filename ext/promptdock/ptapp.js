@@ -20,6 +20,11 @@
   /** one ask from the server: do it here, say what happened */
   async function run(a) {
     const act = a.action || {};
+    if (/^editor_/.test(String(act.do || ""))) {                       // 3.335.0: 🖼 the image editor does it (ext/imageeditdock/pcagent.js)
+      if (!root.PCAgent || typeof root.PCAgent.act !== "function") return post("/api/agent/answer", { id: a.id, ok: false, why: "the 🖼 image editor is not loaded on this page" });
+      let r; try { r = await root.PCAgent.act(act); } catch (e) { r = { ok: false, why: String(e && e.message || e) }; }
+      return post("/api/agent/answer", Object.assign({ id: a.id }, r));
+    }
     if (/^sketch_/.test(String(act.do || ""))) {                       // 3.201.0: 📏 the Sketcher builds it (ext/pushpulldock/ppaibuild.js)
       if (!root.PPAiBuild) return post("/api/agent/answer", { id: a.id, ok: false, why: "the 📏 Sketcher is not loaded on this page" });
       let r; try { r = await root.PPAiBuild.act(act); } catch (e) { r = { ok: false, why: String(e && e.message || e) }; }
@@ -39,7 +44,8 @@
   let polling = false;
   async function tick() {
     const busy = typeof root.chatBusyNow === "function" && root.chatBusyNow();
-    if (!on() || !busy || polling) return;
+    const goal = !!(root.H3Goal && root.H3Goal.running && root.H3Goal.running());   // 3.335.0: a 🎯 goal always uses the app's actions
+    if ((!on() && !goal) || (!busy && !goal) || polling) return;
     polling = true;
     try {
       const j = await (await root.fetch("/api/agent/asks")).json();

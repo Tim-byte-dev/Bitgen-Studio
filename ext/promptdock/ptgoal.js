@@ -1,0 +1,103 @@
+/* ext/promptdock/ptgoal.js — 3.335.0: 🎯 GOAL MODE IN THE CHAT (window.H3Goal) - the page half of lib/goalAgent.js.
+ * Tim (verbatim): "so i ask for something, the llm builds the plan and executes it with all the tools we have like i would" +
+ * "can you add the agent like the thesis describes?" - his choices: Goal mode in the chat; "do the planning and design only send to
+ * hardware when i approve"; the first release = the tool registry + plan / act / check.
+ * The prompt docker's 🎯 (kept in localStorage h3.chat.goal): with it on, a chat message is a GOAL - it is taken before the ordinary
+ * chat (static/index.html chatSend asks H3Goal.route first), POSTed to /api/agent/goal (with the 🧰 / 🎮 / 🌐 switches as they are and the app's state), and a live
+ * PLAN card goes into the chat: each step with ⏳ / ✓ / ✗ / –, what it saw, the tools it used; ⏹ Stop; ✎ a note for the next step.
+ * The busy pill shows while it works. While a goal runs the 🎛 app asks (ptapp.js) and the yes / no asks (ptagent.js - files,
+ * commands, and 🔌 hardware, always asked) are answered here even with 🎛 / 🧰 off. The reply under it says how it went and where
+ * the run is saved (<project>/agent/runs/<time>/plan.md).
+ * Pure (Node: scripts/test-goal335.js): MARK, stepHtml(step, i, current), summaryOf(view).
+ */
+(function (root) {
+  "use strict";
+  const MARK = { todo: "○", doing: "⏳", done: "✓", failed: "✗", skipped: "–" };
+  const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  /** one step's line in the card */
+  function stepHtml(s, i, current) {
+    const st = s.status || "todo", col = st === "done" ? "#7bd88f" : st === "failed" ? "#ff8a80" : st === "doing" ? "var(--tiger,#f59e2c)" : "#8a94a6";
+    const tools = (s.tools || []).map((t) => (t.ok ? "" : "✗ ") + String(t.tool || "").replace(/^(app|editor|sketch|file|ue|web)_/, "$1 ")).join(" · ");
+    return `<div class="gstep" data-st="${esc(st)}" style="display:flex;gap:6px;align-items:flex-start;margin:3px 0${i === current ? ";font-weight:600" : ""}">`
+      + `<span style="color:${col};width:1.2em;flex:none;text-align:center">${MARK[st] || "○"}</span><span style="flex:1;min-width:0">${i + 1}. ${esc(s.do)}`
+      + (s.said ? `<br><span style="opacity:.75">→ ${esc(s.said)}</span>` : "") + (tools ? `<br><span style="opacity:.55;font-size:.85em">${esc(tools)}</span>` : "") + "</span></div>";
+  }
+  /** the reply under the card when the goal ends */
+  function summaryOf(v) {
+    if (!v) return "🎯 the goal did not start";
+    const n = (v.plan || []).length, ok = (v.plan || []).filter((s) => s.status === "done").length;
+    const where = v.dir ? `\n\nThe plan and its log are saved in ${v.dir}` : "";
+    if (v.status === "done") return `🎯 Done - ${ok} of ${n} step${n === 1 ? "" : "s"} done and checked.` + where;
+    if (v.status === "stopped") return `🎯 Stopped - ${ok} of ${n} step${n === 1 ? "" : "s"} done before ⏹.` + where;
+    return `🎯 Not finished - ${v.summary || "it stopped"}` + (n ? ` (${ok} of ${n} steps done)` : "") + where;
+  }
+  const pure = { MARK, stepHtml, summaryOf, esc };
+  if (typeof module !== "undefined" && module.exports && !root.document) { module.exports = pure; return; }
+
+  const doc = root.document, $ = (id) => doc.getElementById(id);
+  if (!doc) return;
+  const KEY = "h3.chat.goal";
+  let current = null;           // the running goal's id
+  const on = () => { try { return root.localStorage.getItem(KEY) === "1"; } catch (e) { return false; } };
+  const running = () => !!current;
+  const api = async (u, body) => { const r = await root.fetch(u, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); const j = await r.json().catch(() => ({})); if (!r.ok || j.ok === false) throw new Error(j.error || "HTTP " + r.status); return j; };
+  const sleep = (ms) => new Promise((ok) => root.setTimeout(ok, ms));
+  function paint() {
+    const b = $("ptGoal"); if (!b) return;
+    const v = on(); b.classList.toggle("on", v); b.setAttribute("aria-pressed", v ? "true" : "false");
+    b.style.outline = v ? "2px solid var(--tiger, #f5a623)" : "";
+  }
+  function set(v) { try { root.localStorage.setItem(KEY, v ? "1" : "0"); } catch (e) { /* fine */ } paint(); }
+  function card() {
+    const log = $("chatlog"); const d = doc.createElement("div");
+    d.className = "goalcard"; d.style.cssText = "border:1px solid var(--line,#3a342a);border-left:3px solid var(--tiger,#f59e2c);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.95em";
+    d.innerHTML = `<div style="display:flex;gap:6px;align-items:center"><b style="flex:1">🎯 <span class="gtitle"></span></b><span class="gstat" style="opacity:.7"></span>`
+      + `<button type="button" class="ghost gstop" title="Stop after the step that is running">⏹ Stop</button></div><div class="gsteps" style="margin-top:6px"></div>`
+      + `<div class="gnote" style="display:flex;gap:4px;margin-top:6px"><input type="text" class="gnotein" placeholder="A note for the next step…" style="flex:1;min-width:0"><button type="button" class="ghost gnotebtn" title="Give this note to the next step">✎ Note</button></div>`;
+    if (log) { log.appendChild(d); log.scrollTop = log.scrollHeight; }
+    return d;
+  }
+  function draw(d, v) {
+    d.querySelector(".gtitle").textContent = v.goal || "";
+    d.querySelector(".gstat").textContent = v.status === "planning" ? "planning…" : v.status === "running" ? `step ${v.current + 1} of ${v.plan.length}` : v.status;
+    d.querySelector(".gsteps").innerHTML = v.plan.length ? v.plan.map((s, i) => stepHtml(s, i, v.current)).join("") : '<span style="opacity:.7">⏳ planning…</span>';
+    const live = !v.ended; d.querySelector(".gstop").style.display = live ? "" : "none"; d.querySelector(".gnote").style.display = live ? "flex" : "none";
+  }
+  /** a chat message as a goal -> the reply text (H3ChatRoutes entry: null = not a goal) */
+  async function route(t) {
+    if (!on()) return null;
+    if (current) return "🎯 a goal is already running - ⏹ stop it first, or send a note from its card";
+    const body = { goal: t, llm_file: $("llmSel") ? $("llmSel").value : "",
+      files: !!(root.H3AgentTools && root.H3AgentTools.on && root.H3AgentTools.on()), ue: !!(root.H3UeTools && root.H3UeTools.on && root.H3UeTools.on()),
+      web: !!(root.H3WebTools && root.H3WebTools.on && root.H3WebTools.on()) };
+    try { body.app_state = root.H3Voice && root.H3Voice.state ? root.H3Voice.state() : null; } catch (e) { body.app_state = null; }
+    const j = await api("/api/agent/goal", body);
+    current = j.id;
+    const d = card();
+    d.querySelector(".gstop").onclick = () => { api("/api/agent/goal/" + encodeURIComponent(j.id) + "/stop", {}).catch(() => {}); d.querySelector(".gstat").textContent = "stopping…"; };
+    const sendNote = () => { const i = d.querySelector(".gnotein"), t2 = i.value.trim(); if (!t2) return; i.value = ""; api("/api/agent/goal/" + encodeURIComponent(j.id) + "/note", { text: t2 }).then(() => { if (root.appNote) root.appNote("🎯 note given to the next step"); }).catch((e) => { if (root.appNote) root.appNote("🎯 " + e.message); }); };
+    d.querySelector(".gnotebtn").onclick = sendNote;
+    d.querySelector(".gnotein").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); sendNote(); } });
+    const watch = async () => {
+      let v = null, misses = 0;
+      for (;;) {
+        try { v = await api("/api/agent/goal/" + encodeURIComponent(j.id)); misses = 0; draw(d, v); } catch (e) { if (++misses > 20) break; }
+        if (v && v.ended) break;
+        await sleep(700);
+      }
+      return v;
+    };
+    let v = null;
+    try { v = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("🎯 Working on the goal", watch) : await watch(); }
+    finally { current = null; }
+    return summaryOf(v);
+  }
+  function wire() {
+    const b = $("ptGoal"); if (!b || b.dataset.wired) return; b.dataset.wired = "1";
+    b.addEventListener("click", () => { set(!on()); if (root.appNote) root.appNote(on() ? "🎯 Goal mode on - what you send is planned and done step by step with the app's tools, each step checked (printing / machines only after your yes)" : "🎯 Goal mode off - ordinary chat"); });
+    paint();
+  }
+  if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();
+  setTimeout(wire, 1500);
+  root.H3Goal = Object.assign({ on, set, running, route, id: () => current }, pure);
+})(typeof window !== "undefined" ? window : globalThis);

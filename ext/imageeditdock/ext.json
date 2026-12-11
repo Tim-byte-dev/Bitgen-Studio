@@ -180,6 +180,7 @@
     "pcpano.js",
     "pcexplode.js",
     "pcpuzzle.js",
+    "pcagent.js",
     "pczones.js",
     "pcpending.js",
     "imageedit.js",

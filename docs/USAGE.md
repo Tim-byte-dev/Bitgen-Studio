@@ -12156,6 +12156,26 @@ Shapes: box, cylinder, tube, sphere, cone, torus. A step that fails says its lin
 
 Fixed: ⊕ Combine of two ⬚ Shapes built the merged one with the other's outline (both kept their sketch under the same name).
 
+### 🎯 Goal mode - ask, it plans, it works the app step by step (3.335.0)
+
+Press **🎯** in the prompt docker and what you send is a **goal**, not a question. The chat's AI first writes a short **plan**
+(each step with how it will check it), then does it **one step at a time** with the app's own tools, **checks** each step against
+what is on screen, and goes on. A plan card in the chat shows every step: ○ to do, ⏳ working, ✓ done (with what it saw and the
+tools it used), ✗ failed, – skipped. A failed step is tried once more another way; if it fails again the goal stops there and
+says why.
+
+- **The tools it has:** the app's actions (the prompt, styles, Basic Settings, Generate, the StoryBoard), the **🖼 image editor**
+  (a new picture, any menu command, every filter and adjustment with its settings, layers, text, the selection, and the editor's
+  own ✨ Assistant), the 📏 Sketcher's solids - plus your 🧰 folder, 🎮 Unreal and 🌐 the web when those are on.
+- **⏹ Stop** stops after the step that is running. **✎ Note** gives the next step an extra instruction ("make the title bigger").
+- **Hardware only with your yes:** printing, or sending anything to a machine, always opens a 🔌 box first - every time.
+- Each goal is saved in the project's **agent/runs** folder: plan.md (the goal and every step with ✓ / ✗ and what it saw) and a
+  log of every step and tool.
+
+**🖼 The image editor for the chat:** with 🎛 on, the ordinary chat can use the image editor the same way ("flip the picture and
+add a soft blur"). Commands that open a dialog are done with values instead (a filter with its settings, a text layer, a
+selection by size), so nothing waits on a dialog.
+
 ### 🔍 Inspect a solid (3.202.0)
 
 A solid's panel ▸ **🔍 Inspect** opens a box with its **size**, **volume** and surface area, its **mass** in a material you pick

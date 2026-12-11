@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.335.0": [
+      {
+        "id": "goal-plan",
+        "text": "Turn 🎯 on and ask for a small design (\"make a 1080 x 1080 poster with a dark blue background and the word SALE in white\"): a plan card appears in the chat, each step goes ⏳ then ✓ with what it saw, and the picture is made in the image editor",
+        "where": "Prompt docker ▸ 🎯, then send a message"
+      },
+      {
+        "id": "goal-stop-note",
+        "text": "While a goal runs: type a note in its card and press ✎ Note (the next step follows it), then ⏹ Stop - it stops after the step that is running, the rest marked –; the run is saved in the project's agent/runs folder (plan.md)",
+        "where": "The 🎯 card in the chat"
+      },
+      {
+        "id": "goal-hardware",
+        "text": "Ask a goal or the 🎛 chat to print the picture: a 🔌 \"send to hardware\" box asks first, and No means nothing is printed",
+        "where": "Prompt docker ▸ 🎯 or 🎛 with the image editor open"
+      }
+    ],
     "3.334.0": [
       {
         "id": "tex-new",

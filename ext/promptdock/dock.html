@@ -71,6 +71,12 @@
                  StoryBoard scene, show a docker - the 🎙 voice chat's actions, done on this page) and load skills (ptapp.js) -->
             <button class="ghost gbtn" id="ptApp" type="button" aria-label="App actions and skills for the chat" aria-pressed="false"
               title="App actions and skills for the chat - on: the LLM can work the app for you (write the prompt, pick a style or a Basic Settings value, press Generate, add or render a StoryBoard scene, show a docker) and follow the skills in Settings ▸ General ▸ 🎛 Skills. Never while web pages are in its answer">🎛</button>
+            <!-- 3.335.0 (Tim: "i ask for something, the llm builds the plan and executes it with all the tools we have like i would"):
+                 🎯 Goal mode - a message becomes a GOAL: the LLM plans it, does one step at a time with the app's tools (🎛 actions, the
+                 🖼 image editor, the 📏 Sketcher; 🧰 / 🎮 / 🌐 when they are on), checks each step, shows the step list here; ⏹ stops it.
+                 Printing / a machine only after your yes (ptgoal.js -> lib/goalAgent.js) -->
+            <button class="ghost gbtn" id="ptGoal" type="button" aria-label="Goal mode for the chat" aria-pressed="false"
+              title="Goal mode - on: what you send is a GOAL. The LLM plans it, then does it one step at a time with the app's tools (the app's actions, the image editor, the Sketcher; your folder / Unreal / the web when those are on), checks each step and shows the plan with ✓ / ✗ as it goes. ⏹ stops it; a note you send while it runs goes to the next step. Printing or sending to a machine always waits for your yes. Each run is saved in the project's agent/runs folder">🎯</button>
             <!-- 3.154.0 (Tim: "add a collapsible docker to prompt chat for code. i would like the llm to be able to write apps, and show
                  blueprints for unreal engine … add models, blueprints, physics, soft body physics using the llm to ue5.8"): 💻 = the LLM
                  writes code as files for the 💻 Code docker (apps run there); 🎮 = it works in the open Unreal Editor through the

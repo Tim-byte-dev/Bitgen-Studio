@@ -9,6 +9,9 @@
 //   2.888.0: POST /api/agent/answer also takes {result, state, why} (an 🎛 app action done by the page);
 //            GET /api/skills, GET /api/skills/:name, POST /api/skills {name, description, body, was?}, POST /api/skills/import
 //            {text}, DELETE /api/skills/:name (yours only)
+//   3.335.0 🎯 GOAL MODE (lib/goalAgent.js): POST /api/agent/goal {goal, llm_file?, files?, ue?, web?, app_state?} -> {id} (runs in the
+//            background); GET /api/agent/goal/:id -> the plan + each step's status, what it saw and its tools; GET /api/agent/goals;
+//            POST /api/agent/goal/:id/stop; POST /api/agent/goal/:id/note {text} (given to the next step)
 "use strict";
 function mount(app) {
   const A = () => require("../lib/agentTools");
@@ -26,5 +29,19 @@ function mount(app) {
   app.delete("/api/skills/:name", wrap((req) => SK().remove(req.params.name)));
   app.get("/api/agent/log", wrap(() => ({ entries: A().readLog() })));
   app.post("/api/agent/restore", wrap((req) => A().restore("", (req.body || {}).backup)));
+  // 3.335.0: 🎯 goals - planned, done step by step, checked, recorded (lib/goalAgent.js)
+  const G = () => require("../lib/goalAgent");
+  const core = () => require("../lib/core");
+  app.post("/api/agent/goal", wrap((req) => {
+    const b = req.body || {};
+    let files = b.files === true;
+    if (files) { const s = A().settings(); if (!s.folder || !s.exists || A().folderProblem(s.folder)) files = false; }   // 🧰 only with a good folder
+    return G().start(core(), { goal: String(b.goal || ""), llm_file: String(b.llm_file || ""), files, ue: b.ue === true, web: b.web === true,
+      app_state: b.app_state && typeof b.app_state === "object" ? b.app_state : null });
+  }));
+  app.get("/api/agent/goals", wrap(() => ({ goals: G().list() })));
+  app.get("/api/agent/goal/:id", wrap((req) => G().view(req.params.id)));
+  app.post("/api/agent/goal/:id/stop", wrap((req) => ({ ok: G().stop(req.params.id) })));
+  app.post("/api/agent/goal/:id/note", wrap((req) => ({ ok: G().note(req.params.id, (req.body || {}).text) })));
 }
 module.exports = { mount };

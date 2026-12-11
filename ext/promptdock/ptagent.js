@@ -61,6 +61,19 @@
   function show(a) {
     const d = dialog(); shown = a.id; seen.add(a.id);
     const isCmd = a.kind === "exec";
+    if (a.kind === "hardware") {   // 3.335.0: printing / a machine - never without this yes (Tim: "only send to hardware when i approve")
+      $("agAskTitle").textContent = "🔌 The LLM wants to send to hardware";
+      $("agAskInfo").textContent = a.what || "";
+      $("agAskBody").textContent = a.detail || "";
+      $("agAskAll").style.display = "none";
+      $("agAskYes").textContent = "🔌 Yes, send it";
+      const fin = async (ok) => { d.onclose = null; if (d.open) d.close(); shown = null; try { await api("/api/agent/answer", { id: a.id, ok }); } catch (e) { /* timed out */ } };
+      $("agAskYes").onclick = () => fin(true); $("agAskNo").onclick = () => fin(false);
+      d.onclose = () => { if (shown === a.id) fin(false); };
+      if (!d.open) d.showModal();
+      $("agAskNo").focus();
+      return;
+    }
     $("agAskTitle").textContent = isCmd ? "🧰 The LLM wants to run a command" : a.isNew ? "🧰 The LLM wants to make a new file" : "🧰 The LLM wants to change a file";
     $("agAskInfo").textContent = isCmd ? `in ${a.folder} - stopped after ${a.timeout} s if it is still running` : `${a.path} in ${a.folder} - +${a.added} / −${a.removed} lines${a.isNew ? "" : " · the old file is backed up first"}`;
     $("agAskBody").innerHTML = isCmd ? esc(a.command) : diffHtml(a.rows, a.more);
@@ -77,11 +90,12 @@
   let polling = false;
   async function tick() {
     const busy = typeof root.chatBusyNow === "function" && root.chatBusyNow();
-    if (!on() || !busy || polling) { if (!busy && shown) { const d = $("agentAskDlg"); if (d && d.open) { d.onclose = null; d.close(); } shown = null; } return; }
+    const app = !!(root.H3AppTools && root.H3AppTools.on && root.H3AppTools.on()) || !!(root.H3Goal && root.H3Goal.running && root.H3Goal.running());   // 3.335.0: hardware asks come with 🎛 / a 🎯 goal
+    if ((!on() && !app) || !busy || polling) { if (!busy && shown) { const d = $("agentAskDlg"); if (d && d.open) { d.onclose = null; d.close(); } shown = null; } return; }
     polling = true;
     try {
       const j = await api("/api/agent/asks");
-      const L = (j.asks || []).filter((a) => a.kind === "write" || a.kind === "exec");   // 2.888.0: 🎛 app asks are ptapp.js's
+      const L = (j.asks || []).filter((a) => a.kind === "write" || a.kind === "exec" || a.kind === "hardware");   // 2.888.0: 🎛 app asks are ptapp.js's
       if (shown && !L.some((a) => a.id === shown)) { const d = $("agentAskDlg"); if (d && d.open) { d.onclose = null; d.close(); } shown = null; }
       const next = L.find((a) => !seen.has(a.id));
       if (!shown && next) show(next);

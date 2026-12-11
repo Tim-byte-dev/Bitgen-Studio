@@ -31,7 +31,7 @@ function mount(app) {
  * change / command waits for the user's answer (agentTools.ask - the page shows it) */
 async function chatTurn(core, opts) {
   LIVE.busy = true; LIVE.steps = []; LIVE.at = Date.now();
-  const o = Object.assign({}, opts, { onStep: (s) => LIVE.steps.push(s) });
+  const o = Object.assign({}, opts, { onStep: (s) => { LIVE.steps.push(s); if (typeof opts.onStep === "function") { try { opts.onStep(s); } catch (e) { /* 3.335.0: 🎯 the goal's step list */ } } } });
   if (o.files) {
     const A = require("../lib/agentTools"), s = A.settings();
     if (!s.folder || !s.exists || A.folderProblem(s.folder)) o.files = false;
@@ -41,6 +41,8 @@ async function chatTurn(core, opts) {
   if (o.app) o.appRun = (d) => require("../lib/agentTools").ask(d, 60000);
   // 3.154.0: 🎮 Unreal - its ue_python waits for the page's yes like a folder command (agentTools.ask kind "ue_python")
   if (o.ue && !o.ask) o.ask = (d) => require("../lib/agentTools").ask(d);
+  // 3.335.0: the 🖼 editor's hardware commands (printing, a machine) wait for the page's yes too (agentTools.ask kind "hardware")
+  if (o.app && !o.ask) o.ask = (d) => require("../lib/agentTools").ask(d);
   try { return await require("../lib/llmAgent").run(core, o); }
   finally { LIVE.busy = false; if (o.files || o.app || o.ue) { try { require("../lib/agentTools").cancelAll("the answer ended"); } catch (e) { /* none waiting */ } } }
 }

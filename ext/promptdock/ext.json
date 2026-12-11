@@ -12,6 +12,7 @@
     "ptweb.js",
     "ptagent.js",
     "ptapp.js",
+    "ptgoal.js",
     "ptue.js",
     "promptsize.js",
     "ptdocs.js",
