@@ -232,6 +232,8 @@
       go("◺ Chamfer picked", "Bevel just the picked edges", (p) => S().startPick(so.id, "chamfer", { dist: L.chamfer || String(nice(span * 0.05)), edges: "picked", refs: p.map((x) => ({ p: x.ref.p })) }), !n);
     }
     if (PB.kind === "face") {
+      const shm = root.PPSheet && root.PPSheet.rulesOf(so);   // 3.325.0: ⌐ a sheet metal flange on the picked thin side(s)
+      go("⌐ Flange", shm ? "A sheet metal flange on the picked thin side(s) of the sheet: bent up / down by an angle, then a straight wall (3.325.0)" : "Sheet metal only - ▤ Sheet metal ▸ Make it sheet metal in the solid's panel first", (p) => root.PPSheet.start(so, p), !n || !shm);
       go("⇧ Push/Pull", "Push the picked face out (a boss) or in (a minus - a pocket)" + (n > 1 ? " - the last one picked" : ""), (p) => S().startPick(so.id, "pushface", { dist: String(nice(span * 0.1)), ref: p[p.length - 1].ref }), !n);
       go("⬍ Offset face", "Move the picked face(s) out (or in - a minus) along their normals - the faces round them stretch to follow; a round face (a hole, a post) changes its radius (3.215.0)", (p) => S().startPick(so.id, "faceoffset", { dist: String(nice(span * 0.05)), refs: p.map((x) => x.ref) }), !n);
       go("⧈ Offset", "A new outline inside the picked face, pushed in or out" + (n > 1 ? " - the last one picked" : ""), (p) => S().startPick(so.id, "offsetface", { inset: String(nice(span * 0.05)), depth: "0", ref: p[p.length - 1].ref }), !n);

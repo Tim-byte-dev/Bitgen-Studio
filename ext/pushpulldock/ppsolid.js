@@ -273,6 +273,7 @@
   const fmt = (mm) => (mm != null && mm !== "" && !Number.isFinite(Number(mm)) && root.PPParams ? root.PPParams.show(mm) : G() ? G().fmtLen((+mm || 0) / MM) : (+mm / MM) + " m");   // 3.303.0: a ƒx formula shows as "width (40 mm)"
   const fmtIn = (x) => (x != null && x !== "" && !Number.isFinite(Number(x)) ? String(x) : fmt(x));   // 3.303.0: a length box shows a formula as typed
   const ICON = { extrude: "⬆", revolve: "↻", loft: "⧖", sweep: "➰", fillet: "◜", chamfer: "◺", shell: "▢", combine: "⊕", pattern: "⊞", mirror: "⇋", hole: "⊙", plane: "▱", dimface: "↔", split: "⌿", facesweep: "⤳", pushface: "⇧", edgeface: "▱", vertline: "╱", vmove: "✥", offsetface: "⧈", wrap: "◍", surfsketch: "✏", edgecurve: "⌒", faceoffset: "⬍", spine: "🧵", displace: "🗺", stepbase: "⤒" };   // 3.307.0: + ⤒ a STEP file's solid   // 3.215.0: + ⬍   // 3.214.0: + ⌒   // 3.176.0: + ✏
+  ICON.flange = "⌐";                                                  // 3.325.0: ⌐ sheet metal (ppsheet.js)
   const MODEW = { join: "Join", cut: "Cut", intersect: "Intersect", new: "New" };
   function labelOf(f0) {
     if (!f0) return "";
@@ -300,6 +301,7 @@
     if (f.type === "plane") return root.PPPlanes ? root.PPPlanes.label(f, fmt) : "▱ " + f.name;   // 3.299.0 (ppplanes.js)
     if (f.type === "dimface") return root.PPDrive ? root.PPDrive.label(f, fmt) : "↔ " + f.name + " - " + fmt(f.value);   // 3.300.0 (ppdrive.js)
     if (f.type === "split") return "⌿ " + f.name;
+    if (f.type === "flange") return root.PPSheet ? root.PPSheet.label(f, fmt) : "⌐ " + f.name;   // 3.325.0 (ppsheet.js)
     if (f.type === "stepbase") return ICON.stepbase + " " + f.name + " - " + f.file + (+f.part >= 0 ? " · part " + (+f.part + 1) : "");   // 3.307.0 (ppstep.js)
     if (f.type === "surfsketch") return ({ emboss: "⧈ ", deboss: "▣ ", boss: "⬆ ", pocket: "⬇ ", cut: "⌧ ", path: "〰 " }[f.use] || "✏ ") + f.name + " - " + (f.how === "wrap" ? "wrapped" : "projected") + (+f.turn ? ", turned " + f.turn + "°" : "") + (f.size && +f.size !== 100 ? ", " + f.size + " %" : "")
       + (f.use === "emboss" || f.use === "deboss" ? ", " + (f.use === "emboss" ? "embossed " : "debossed ") + fmt(f.height) + (f.flat ? (f.use === "emboss" ? " flat top" : " flat floor") : "") : "")
@@ -388,6 +390,7 @@
   const pickedSolids = (st) => { const ids = []; (st.sel.f || []).forEach((id) => { const F = G().face(st.M, id); const so = F && F.grp ? solidByGroup(st.M, F.grp) : null; if (so && !ids.includes(so.id) && F.grp !== st.group) ids.push(so.id); }); return ids; };
   const nameFor = (M, base) => { let n = 1; while (solids(M).some((s) => s.name === base + " " + n)) n++; return base + " " + n; };
   const NAMES = { stepbase: "STEP", displace: "Depth map", faceoffset: "Offset face", edgecurve: "Curve edge", pushface: "Push/Pull", offsetface: "Offset", vmove: "Move corners", facesweep: "Sweep face", surfsketch: "Surface sketch", spine: "Spine", dimface: "Distance" };   // 3.300.0: + ↔   // 3.226.0: + 🧵   // 3.176.0: + ✏   // 3.170.0: + ⤳   // 3.165.0
+  NAMES.flange = "Flange";                                            // 3.325.0
   const featName = (so, type) => { const n = (so ? so.body.features.filter((f) => f.type === type).length : 0) + 1; return (NAMES[type] || type[0].toUpperCase() + type.slice(1)) + " " + n; };
   const lenVal = (text) => { const v = G().parseVcb(String(text).replace(/\s+/g, "")); return v && v.vals.length ? String(r6(v.vals[0] * MM)) : null; };
 
@@ -469,6 +472,7 @@
     return { M, so };
   }
   const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv", "pshape", "dia", "pw", "ph", "wall", "fpts", "pts", "kind", "thru", "cbDia", "cbDepth", "csDia", "csAngle", "tip", "of", "count", "spacing", "dir2", "count2", "spacing2", "center", "n", "o", "how", "turn", "size", "ox", "oy", "use", "height", "flat", "place", "map", "strength", "mid", "invert", "smooth", "grid", "fade", "spread", "rim", "detail", "planeId", "ref2", "hinge", "value", "move", "a", "b"];   // 3.300.0: + ↔ a driving distance's (ppdrive.js)   // 3.299.0: + ▱ a plane's (ppplanes.js) and ⇋ across it   // 3.242.0: + 🗺 a depth map's   // 3.179.0: + 〰 a pipe's place (dia is the pipe's)   // 3.177.0: + ⧈ emboss / ▣ deboss   // 3.176.0: + ✏ a surface sketch's   // 3.175.0: + ⊙ ⊞ ⇋   // 3.173.0: + ⤳ the face's points (its handles)   // 3.171.0: + a ◯ pipe's   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
+  KEYS.push("length", "side");                                         // 3.325.0: + ⌐ a flange's (ppsheet.js)
   const pickKeys = (d) => { const o = {}; KEYS.forEach((k) => { if (d[k] != null) o[k] = d[k]; }); return o; };
   const assign = (f, d) => Object.assign(f, pickKeys(d));
   /** build the draft (debounced) and show it */
@@ -738,6 +742,7 @@
     const col = el("input"); col.type = "color"; col.value = /^#[0-9a-f]{6}$/i.test(so.col || "") ? so.col : pmat ? pmat.color : "#c8a882"; col.title = pmat ? "A tint over its material (" + pmat.name + ") - pick the material again for its own colour" : "Its colour"; col.style.cssText = "width:28px;height:20px;padding:0;border:0";
     col.onchange = () => now(so.id, (x) => { x.col = col.value; }, "solid colour");
     h.appendChild(nm); h.appendChild(col); b.appendChild(h);
+    if (root.PPSheet) root.PPSheet.panelRow(b, so, { now });   // 3.325.0: ▤ Sheet metal - its rules
     if (root.PPMaterials) root.PPMaterials.panelRow(b, so, { now, picked: root.PPBrep && root.PPBrep.picked ? root.PPBrep.picked() : [] });   // 3.321.0: ◈ Material - the solid, or its ◇ picked faces
     const roll = B3().rollOf ? B3().rollOf(so.body) : so.body.features.length;
     so.body.features.forEach((f, i) => {
@@ -853,6 +858,7 @@
       pc("End height %", "scaleY", "the face's size at the end, the other way - 100 = the same");
     }
     if (root.PPDepth && root.PPDepth.fields(T, { d, so: solidOf(st.M, s.sid), M: st.M, lenIn, selIn, row, b, fid: s.fid, set: (k, v) => set(k, v), paint })) { /* 3.242.0: 🗺 a depth map (ppdepthmap.js) */ }
+    if (root.PPSheet && root.PPSheet.fields(T, { d, so: solidOf(st.M, s.sid), lenIn, selIn, row, b, fid: s.fid, set: (k, v) => set(k, v), paint })) { /* 3.325.0: ⌐ a flange (ppsheet.js) */ }
     if (root.PPFeat && root.PPFeat.fields(T, { d, so: solidOf(st.M, s.sid), lenIn, selIn, row, b, fid: s.fid, set: (k, v) => set(k, v), paint })) { /* 3.175.0: ⊙ ⊞ ⇋ (ppfeat.js) */ }
     if (root.PPSurf && root.PPSurf.fields(T, { d, so: solidOf(st.M, s.sid), lenIn, selIn, row, b, fid: s.fid, set: (k, v) => set(k, v), paint })) { /* 3.176.0: ✏ a surface sketch (ppsurf.js) */ }
     if (T === "split" && d.c != null) {                                 // 3.169.0: a ⌿ cut (ppflex.js) - its plane moved along its slant / the other side kept

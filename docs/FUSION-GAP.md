@@ -227,7 +227,9 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
    (so.pm, so.fmat found again by place after rebuilds), metal / rough / see-through + a studio reflection in the view, the colour box
    a tint, Inspect's mass from it, saved, .glb PBR. ✅ (3.322.0) M3: ✨ photo names the materials (PPMaterials.wordsOf -> ppreal
    sceneWords), 🎥 Render without AI (pprender.js). Item 11 DONE (a material browser with sphere swatches can follow if wanted).
-12. ❌ **Sheet metal I**: rules (thickness, bend radius, K-factor), base face, flange, bends.
+12. 🟡 **Sheet metal I**: rules (thickness, bend radius, K-factor), base face, flange, bends. ✅ (3.325.0) the rules on the body
+   (▤ Sheet metal, ppsheet.js), the base face = the first ⬆ Extrude, ⌐ Flange on picked thin sides (length, angle ≤ 180°, radius, up /
+   down; OpenCascade flangeOn). Still open: partial flanges / corner reliefs, a bend along a drawn line, hems - claude/PROPOSAL-SHEETMETAL.md.
 13. ❌ **Sheet metal II**: unfold / flat pattern, DXF of the flat pattern.
 14. ❌ **Surfaces I**: extrude / revolve / loft / sweep as surfaces, patch.
 15. ❌ **Surfaces II**: trim, extend, stitch (into a solid), thicken.

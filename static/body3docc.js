@@ -231,6 +231,42 @@
     if (best) return best;
     return any && ad < 1e-3 ? any : null;
   }
+  /* 3.325.0: ⌐ a SHEET METAL FLANGE (FUSION-GAP 12, ppsheet.js): on each picked thin side face of the sheet (a flat rectangle as thick as
+     the sheet), the cross-section - the bend (inner radius r, outer r + t, turned angle° toward "up") then a straight wall of length -
+     drawn on the plane at the side's corner (x = out of the side, y = up) and run along the side's length; fused on.
+     "Up" = the side's thickness direction that points most along the solid's +Z (+Y, +X when it lies flat). -> the body */
+  function flangeGeom(corners, n, t) {
+    const d3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = (v) => Math.hypot(v[0], v[1], v[2]);
+    const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (v) => { const l = len(v); return v.map((x) => x / l); };
+    let best = null; corners.forEach((c, i) => { const e = sub(corners[(i + 1) % corners.length], c); if (!best || len(e) > len(best)) best = e; });
+    const u = unit(best), tv0 = unit(cr(n, u)), dots = [[0, 0, 1], [0, 1, 0], [1, 0, 0]].map((z) => d3(tv0, z)), k = dots.findIndex((x) => Math.abs(x) > 1e-6), up = k >= 0 && dots[k] < 0 ? tv0.map((x) => -x) : tv0;
+    const us = corners.map((c) => d3(c, u)), ts = corners.map((c) => d3(c, up)), u0 = Math.min(...us), u1 = Math.max(...us), t0 = Math.min(...ts), t1 = Math.max(...ts);
+    const p0 = corners[0], at = (uu, tt) => { const b = sub(p0, [u[0] * d3(p0, u) + up[0] * d3(p0, up), u[1] * d3(p0, u) + up[1] * d3(p0, up), u[2] * d3(p0, u) + up[2] * d3(p0, up)]); return [0, 1, 2].map((i) => b[i] + u[i] * uu + up[i] * tt); };
+    return { u, up, n, u0, u1, t0, t1, thick: t1 - t0, width: u1 - u0, at, cr, ok: Math.abs((t1 - t0) - t) <= Math.max(0.02, t * 0.02) };
+  }
+  /** the flange's cross-section (x out of the side, y up; the side's corner at 0, 0): -> [[x, y] …] the key points (for tests) + a Drawing */
+  function flangeSection(t, r, angleDeg, L) {
+    const a = angleDeg * Math.PI / 180, ro = r + t, cy = t + r, P = (rr, f) => [rr * Math.sin(f), cy - rr * Math.cos(f)], d = [Math.cos(a), Math.sin(a)];
+    const A1 = P(ro, a), B1 = P(r, a), A2 = [A1[0] + d[0] * L, A1[1] + d[1] * L], B2 = [B1[0] + d[0] * L, B1[1] + d[1] * L];
+    return { A0: [0, 0], Am: P(ro, a / 2), A1, A2, B2, B1, Bm: P(r, a / 2), B0: [0, t] };
+  }
+  function flangeOn(R, body, op) {
+    let out = body;
+    (op.refs || []).forEach((ref, i) => {
+      const F = pickedFace(R, out, ref); if (!F) throw new Error("flange " + (i + 1) + ": the picked side is gone");
+      if (F.geomType !== "PLANE") throw new Error("a flange goes on a flat side of the sheet - this face is curved");
+      let n = ref.n || [1, 0, 0]; try { const q = F.normalAt(); const m = [q.x, q.y, q.z]; n = m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < 0 ? m.map((x) => -x) : m; } catch (e) { /* as picked */ }
+      let corners; try { corners = loopPts(F.clone().outerWire()); } catch (e) { throw new Error("a flange goes on a straight side of the sheet"); }
+      const g = flangeGeom(corners, n, op.thick);
+      if (!g.ok) throw new Error("that side is " + (Math.round(g.thick * 100) / 100) + " mm across - the sheet is " + op.thick + " mm thick: pick the sheet's thin side (its edge face)");
+      const up = op.up ? g.up : g.up.map((x) => -x), O0 = op.up ? g.at(g.u0, g.t0) : g.at(g.u0, g.t1), N = g.cr(n, up), back = N[0] * g.u[0] + N[1] * g.u[1] + N[2] * g.u[2] < 0;
+      const O = back ? O0.map((x, j) => x + g.u[j] * g.width) : O0, S = flangeSection(op.thick, op.radius, op.angle, op.length);
+      const draw = R.draw(S.A0).threePointsArcTo(S.A1, S.Am).lineTo(S.A2).lineTo(S.B2).lineTo(S.B1).threePointsArcTo(S.B0, S.Bm).close();
+      const fl = draw.sketchOnPlane(new R.Plane(O, n, N)).extrude(g.width);
+      out = out.fuse(fl);
+    });
+    return out;
+  }
   /* 3.145.0: the body's own CORNERS moved (vmove) and a face OFFSET (offsetface) */
   const pkey = (p) => p.map((x) => Math.round(x * 1e3) / 1e3).join(",");
   /** a wire's corners in order (straight edges only - a curved one cannot have its corners moved) */
@@ -1332,7 +1368,8 @@
           tools[op.id] = { t: fs.solid, mode: fs.mode }; body = out;
         }
         else if (op.op === "spinemove") body = spineMove(R, body, op);                   // 3.226.0: 🧵 a spine node moved (ppspine.js)
-        else if (op.op === "vmove") body = moveCorners(R, body, op.moves);              // 3.145.0
+        else if (op.op === "vmove") body = moveCorners(R, body, op.moves);
+        else if (op.op === "flange") body = flangeOn(R, body, op);                     // 3.325.0: ⌐ sheet metal              // 3.145.0
         else if (op.op === "edgecurve") body = edgeCurve(R, body, op);
         else if (op.op === "displace") body = displaceFaces(R, body, op);            // 3.242.0: 🗺 a depth map on faces (Blender's Displace)
         else if (op.op === "faceoffset") body = faceOffset(R, body, op);               // 3.215.0: ⬍ faces offset (the faces round them follow)                 // 3.214.0: ⌒ a solid's edge curved
@@ -1425,7 +1462,7 @@
     });
   }
   function step(job) { return load().then((R) => need(job).then(() => R)).then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
+  const Body3DOCC = { flangeGeom, flangeSection, flangeOn, load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

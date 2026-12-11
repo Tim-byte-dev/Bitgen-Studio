@@ -11707,6 +11707,24 @@ and by the 📐 Solids pages of 📄 Plans.
 - Where it goes: the column's key plan, left of the engineering frame's block, or inside the strip. Each model keeps its own north.
 - The .pdf, .svg and .dxf all show it turned; the letter N stays upright.
 
+### ▤ Sheet metal - flanges (3.325.0)
+
+A solid can be **sheet metal**: a flat sheet of one thickness that you bend up with flanges.
+
+1. Draw a face and push it up with ⬆ Extrude (or start from a thin ◼ Box). In the solid's panel, **▤ Sheet metal ▸ Make it sheet
+   metal**. A thin solid (6 mm or less) keeps its thickness, a thicker one becomes 1.5 mm.
+2. The row then shows the sheet's **rules**: *Thickness*, *Bend r* (the inside bend radius) and *K-factor* (where the neutral line sits
+   in a bend, kept for the flat pattern). Change the thickness and the sheet and every bend follow.
+3. **◇ Pick ▸ Faces**, click the sheet's **thin side** (its edge face - Shift-click for more sides), then **⌐ Flange**:
+   - *Length* - the straight wall after the bend;
+   - *Angle* - 90 bends it square, up to 180 (folded back);
+   - *Bend radius* - blank uses the sheet's rule;
+   - *Bend* - up or down.
+   The preview is live; ✓ OK adds it to the timeline (✎ changes it later).
+
+A flange can go on the end of another flange. Picking a wide face (not as thick as the sheet) says to pick the thin side.
+The flat pattern (unfolding it) comes next.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

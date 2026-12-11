@@ -44,6 +44,7 @@
   const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs,
     min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil };
   const FEATURES = ["extrude", "revolve", "fillet", "chamfer", "split", "shell", "combine", "loft", "sweep", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "plane", "wrap", "hole", "dimface", "facesweep", "surfsketch", "edgecurve", "faceoffset", "spine", "displace", "stepbase"];   // 3.307.0: + ⤒ a STEP file's solid - a base with no history (FUSION-GAP 6)   // 3.226.0: + 🧵 a spine node moved (ppspine.js)   // 3.215.0: + ⬍ faces offset   // 3.214.0: + ⌒ a solid's edge curved   // 3.176.0: + ✏ a sketch laid on a curved surface   // 3.170.0: + ⤳ a picked face swept (straight or bent, scaled)   // 3.148.0: + Pattern (rectangular / circular) + Mirror   // 3.145.0: + the body's own vertices moved, a face offset (inset)   // 3.139.0: + a picked face / edge / vertex extruded   // 3.132.0: + loft, sweep   // 3.131.0: + combine (bodies of a 3D layer)
+  FEATURES.push("flange");                                            // 3.325.0: ⌐ sheet metal (FUSION-GAP 12)
   const MODES = ["new", "join", "cut", "intersect"];
   const EDGE_SETS = ["all", "top", "bottom", "vertical", "horizontal"];
   const bad = (m) => { const e = new Error(m); e.bad = true; return e; };
@@ -197,6 +198,10 @@
       if (o.plane === "any") { o.n = n.map((x) => Math.round((x / nl) * 1e9) / 1e9); o.c = o.c == null ? "0" : String(o.c); } else { delete o.n; delete o.c; }
     }
     if (t === "shell") Object.assign(o, { thick: o.thick == null ? "2" : String(o.thick), face: ["top", "bottom", "none"].includes(o.face) ? o.face : "top" });
+    // 3.325.0: ⌐ a sheet metal FLANGE (FUSION-GAP 12, ppsheet.js) on picked thin side faces of a sheet (refs [{p, n}]): a bend of the sheet's
+    // thickness (body.sheet.t) round radius (blank = the sheet's rule, body.sheet.r) by angle°, then a straight wall of length; side up / down
+    if (t === "flange") Object.assign(o, { refs: (Array.isArray(o.refs) ? o.refs : []).filter((r) => r && Array.isArray(r.p)).map((r) => ({ p: r.p.map((x) => +x || 0), n: Array.isArray(r.n) ? r.n.map((x) => +x || 0) : [1, 0, 0] })),
+      length: o.length == null ? "20" : String(o.length), angle: o.angle == null ? "90" : String(o.angle), radius: o.radius == null ? "" : String(o.radius), side: o.side === "down" ? "down" : "up" });
     // 3.131.0: COMBINE (Fusion's Combine) - another body of the 3D layer (a copy: its params / features / snap) joined / cut /
     // intersected; steps = the move from its place into this body's own space ([["t", [x, y, z]] | ["r", "x"|"y"|"z", deg]])
     // 3.132.0: LOFT between profiles (sketches: 2+ ids, zs: their heights) and SWEEP a profile (sketch) along a path (path = a layer id)
@@ -771,6 +776,12 @@
     if (!(k > 0)) throw bad("the size must be more than 0 %");
     return (s.shapeProfiles || []).map((pr) => ({ outer: xformSegs(pr.outer, k, deg, dx, dy), holes: (pr.holes || []).map((h) => xformSegs(h, k, deg, dx, dy)), area: (pr.area || 0) * k * k }));
   }
+  /** 3.325.0: a body's SHEET METAL rules {t (thickness), r (bend radius), k (K-factor)} in mm | null (not sheet metal) */
+  function sheetOf(body) {
+    const s = body && body.sheet; if (!s || typeof s !== "object") return null;
+    const t = +s.t, r = s.r == null || s.r === "" ? t : +s.r, k = s.k == null || s.k === "" ? 0.44 : +s.k;
+    return t > 0 && r > 0 && k >= 0 && k <= 1 ? { t, r, k } : null;
+  }
   function plan(body, sketchOf, K) {
     const { values, errors: perr } = resolveParams(body.params);
     const errors = Object.keys(perr).map((n) => ({ id: "param:" + n, msg: n + ": " + perr[n] }));
@@ -839,6 +850,13 @@
           if (f.type === "chamfer") { const d = val(f.dist, values, "distance"); if (d <= 0) throw bad("the distance must be more than 0"); ops.push({ op: "chamfer", id: f.id, dist: d, edges: f.edges, refs: f.refs }); }
           if (f.type === "split") ops.push(f.plane === "any" ? { op: "split", id: f.id, plane: "any", n: f.n, c: val(f.c, values, "plane offset"), keep: f.keep } : { op: "split", id: f.id, plane: f.plane, offset: val(f.offset, values, "offset"), keep: f.keep });
           if (f.type === "shell") { const t = val(f.thick, values, "thickness"); if (t <= 0) throw bad("the thickness must be more than 0"); ops.push({ op: "shell", id: f.id, thick: t, face: f.face }); }
+          if (f.type === "flange") {                                        // 3.325.0: ⌐ sheet metal (its rules: body.sheet)
+            const sh = sheetOf(body); if (!sh) throw bad("a flange needs a sheet metal solid (▤ Sheet metal in its panel)");
+            if (!f.refs.length) throw bad("no side picked - ◇ Pick ▸ Faces, click the sheet's thin side");
+            const L = val(f.length, values, "length"), a = val(f.angle, values, "angle"), r = String(f.radius).trim() === "" ? sh.r : val(f.radius, values, "bend radius");
+            if (!(L > 0)) throw bad("the length must be more than 0"); if (!(a > 0 && a <= 180)) throw bad("the angle must be more than 0° and 180° at most"); if (!(r > 0)) throw bad("the bend radius must be more than 0");
+            ops.push({ op: "flange", id: f.id, refs: f.refs, length: L, angle: a, radius: r, thick: sh.t, k: sh.k, up: f.side !== "down" });
+          }
           if (f.type === "pattern") {                                       // 3.148.0: the copies as moves / turns (the first stays)
             const n = Math.round(val(f.count, values, "count")), n2 = f.kind === "rect" ? Math.round(val(f.count2, values, "second count")) : 1;
             if (n < 1 || n2 < 1 || n * n2 < 2) throw bad("a pattern needs 2 or more"); if (n * n2 > 400) throw bad("400 copies at most");
@@ -1092,6 +1110,7 @@
       if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "sweep3", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "wrap", "hole", "dimface"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
       if (e === "blender" && (job.ops || []).some((o) => (o.op === "split" && o.plane === "any") || o.op === "facesweep")) e = "occ";
       if (e === "blender" && (job.ops || []).some((o) => o.op === "surfsketch" || o.op === "edgecurve" || o.op === "faceoffset")) e = "occ";
+      if (e === "blender" && (job.ops || []).some((o) => o.op === "flange")) e = "occ";   // 3.325.0: ⌐ sheet metal is OpenCascade's
       if (e === "blender" && (job.ops || []).some((o) => o.op === "displace")) e = "occ";   // 3.242.0: 🗺 a depth map on faces - OpenCascade   // 3.176.0: ✏ a sketch on a surface - OpenCascade   // 3.169.0: a ⌿ cut of any slant - OpenCascade   // 3.170.0: + ⤳ face sweep
       if (e === "blender" && (job.ops || []).some((o) => o.op === "spinemove")) e = "occ";
       if (e === "blender" && JSON.stringify(job.ops || []).includes('"op":"stepbase"')) e = "occ";   // 3.307.0: ⤒ a STEP file's solid - OpenCascade reads it (also inside a ⊕ combine's job)   // 3.226.0: 🧵 a spine node moved - OpenCascade
@@ -1147,7 +1166,7 @@
     const kf = SIZE_K[type], lim = 0.12 * v + 0.06 + tol;                // a sharp edge's point lies 0.29 r (0.5 d) inside: refused
     return cands.filter(({ C, s, t }) => meshDist(m, [0, 1, 2].map((i) => C[i] - (s[i] + t[i]) * v * kf), lim) < lim);
   }
-  const Body3D = { slideSteps, SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, xformSegs, densePoly, layFrame, layMap, layInv, inProfiles, rayHits, rayIndex, segPts, layBounds, surfProfiles, surfPaths, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
+  const Body3D = { sheetOf, slideSteps, SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, xformSegs, densePoly, layFrame, layMap, layInv, inProfiles, rayHits, rayIndex, segPts, layBounds, surfProfiles, surfPaths, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
     meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, shiftSegs, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;
