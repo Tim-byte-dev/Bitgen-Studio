@@ -377,11 +377,19 @@ def use_lang(lang):
         t = tsc["groups"][i] if i < len(tsc.get("groups", [])) else None
         ok = t and len(t.get("rows", [])) == len(g["rows"]) and all(a[0] == b[0] for a, b in zip(t["rows"], g["rows"]))
         groups.append({"title": t["title"], "rows": [[r[0], r[1]] for r in t["rows"]]} if ok else g)
+    use_cjk(lang, md + json.dumps(groups, ensure_ascii=False) + json.dumps(WORDS[lang], ensure_ascii=False))
+    return md, {"groups": groups}
+
+
+def use_cjk(lang, text):
+    """switch the fonts to Noto Sans CJK (SC / TC / JP) for the characters in `text`, with DejaVu behind it
+    (3.334.x: also used by scripts/make_goal_pdf.py)"""
+    global LANG, FONT, BOLD, ITAL, _GLYPHS, FALLBACK, WRAP, ST
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from cjkfont import cjk_ttf
     import tempfile
-    text = md + json.dumps(groups, ensure_ascii=False) + json.dumps(WORDS[lang], ensure_ascii=False)
     fdir = os.path.join(tempfile.gettempdir(), "bitgen-cjk-fonts")
+    text += "\u2022\u2013\u00b70123456789."       # the list bullets / numbers are drawn in this font too, not from the text
     reg, bold = cjk_ttf(lang, "Regular", text, fdir), cjk_ttf(lang, "Bold", text, fdir)
     pdfmetrics.registerFont(TTFont("CJ", reg)); pdfmetrics.registerFont(TTFont("CJ-B", bold))
     pdfmetrics.registerFontFamily("CJ", normal="CJ", bold="CJ-B", italic="CJ", boldItalic="CJ-B")
@@ -392,7 +400,6 @@ def use_lang(lang):
     FONT, BOLD, ITAL = "CJ", "CJ-B", "CJ"
     WRAP, LANG = "CJK", lang
     ST = styles()
-    return md, {"groups": groups}
 
 
 # ------------------------------------------------------------------ the document

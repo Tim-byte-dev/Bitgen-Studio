@@ -10,6 +10,7 @@ Tim (verbatim): "can you add a traditional chinese version as well?"
     python3 scripts/i18n-zhtw.py --ui        static/i18n/ui/zh-CN.json -> zh-TW.json (2.705.0: the app's own words; only the
                                         words zh-TW lacks - the reviewed ones are kept; --force converts all)
     python3 scripts/i18n-zhtw.py --features  docs/i18n/zh-CN/FEATURES.md -> zh-TW/FEATURES.md (2.714.1: the feature list)
+    python3 scripts/i18n-zhtw.py --goal      docs/i18n/zh-CN/THE-GOAL.md -> zh-TW/THE-GOAL.md (The Goal essay + its PDF)
     python3 scripts/i18n-zhtw.py --json <src> <dst>   a {"strings": {...}} dictionary (2.714.1: the website's zh-CN -> zh-TW)
 
 OpenCC's "s2twp" turns the characters AND the mainland words into Taiwan's (视频 -> 影片, 文件 -> 檔案, 默认 -> 預設, 项目 ->
@@ -100,16 +101,16 @@ def ui():
     print(json.dumps({"ui": "zh-TW", "strings": len(out)}))
 
 
-def features():
+def features(name="FEATURES.md"):
     """2.714.1: the feature list - docs/i18n/zh-CN/FEATURES.md -> zh-TW/FEATURES.md (converted whole each time; the
-    *Where:* / *Since:* markers, code and links kept)"""
+    *Where:* / *Since:* markers, code and links kept). --goal: the same for docs/i18n/zh-CN/THE-GOAL.md (The Goal)"""
     cc = converter()
-    src = os.path.join(ROOT, "docs", "i18n", "zh-CN", "FEATURES.md")
-    dst = os.path.join(ROOT, "docs", "i18n", "zh-TW", "FEATURES.md")
+    src = os.path.join(ROOT, "docs", "i18n", "zh-CN", name)
+    dst = os.path.join(ROOT, "docs", "i18n", "zh-TW", name)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     md = open(src, encoding="utf-8").read()
     open(dst, "w", encoding="utf-8").write(convert_text(md, cc))
-    print(json.dumps({"features": "zh-TW", "lines": md.count("\n")}))
+    print(json.dumps({name: "zh-TW", "lines": md.count("\n")}))
 
 
 def json_strings(src, dst):
@@ -126,6 +127,8 @@ def main():
         return ui()
     if "--features" in sys.argv:
         return features()
+    if "--goal" in sys.argv:
+        return features("THE-GOAL.md")
     if "--json" in sys.argv:
         i = sys.argv.index("--json")
         return json_strings(sys.argv[i + 1], sys.argv[i + 2])

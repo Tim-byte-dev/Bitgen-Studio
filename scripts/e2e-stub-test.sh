@@ -10326,6 +10326,11 @@ python3 scripts/test-guidepdf.py > /tmp/guide3911.log 2>&1 \
   && ok "PDF guide (2.391.1 scripts/make_guide_pdf.py: every shortcut group and key, every USAGE section, the outline + linked contents, the editor's keys still its own, the shipped PDF this version's - or SKIP without reportlab)" \
   || { bad "PDF guide"; grep -a "FAIL" /tmp/guide3911.log | head -12; }
 
+# ---- 3.334.x The Goal (Tim: "can you make it a pdf with the bitgen theme and logo and upload it to the website : The Goal?")
+python3 scripts/test-goalpdf.py > /tmp/goalpdf.log 2>&1 \
+  && ok "The Goal PDF (scripts/make_goal_pdf.py: the essay in en / zh-CN / zh-TW / ja with the English's shape, a cover with the logo, each Part in the outline, the sources linked, the CJK bullets drawn, the four shipped PDFs - or SKIP the PDF part without reportlab)" \
+  || { bad "The Goal PDF"; grep -a "FAIL" /tmp/goalpdf.log | head -12; }
+
 # ---- 2.392.0 (Tim: "add a button to the right hand side of the main menubar - docker configs / create a file,
 # docker.cfg / this file will house docker sizes when open with other dockers ...")
 node scripts/test-dockcfg.js > /tmp/dockcfg392.log 2>&1 \
