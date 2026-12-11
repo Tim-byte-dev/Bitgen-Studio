@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.333.0": [
+      {
+        "id": "noknobs",
+        "text": "Stained glass and Stone wall never use the knobbed puzzle pieces: switching a classic puzzle to 🪟 or 🧱 gives broken-tile shapes, and the bar hides the knob styles",
+        "where": "Image editor ▸ 🧩 Puzzle tool ▸ Look"
+      },
+      {
+        "id": "church-glass",
+        "text": "Stained glass ▸ Picture = a picture layer behind (e.g. a saint, a landscape): the panes show it tinted like a church window, its detail kept, lead on top",
+        "where": "Image editor ▸ 🧩 Puzzle tool's bar (🪟 look) ▸ Picture"
+      },
+      {
+        "id": "stone-photo",
+        "text": "Stone wall ▸ Texture = a real stone photo layer behind: the stones show it where it lies (Stones: the picture as it is), or each stone its own patch",
+        "where": "Image editor ▸ 🧩 Puzzle tool's bar (🧱 look) ▸ Texture / Stones"
+      }
+    ],
     "3.332.0": [
       {
         "id": "stone-make",

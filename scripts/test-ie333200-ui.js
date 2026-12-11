@@ -55,6 +55,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("the bar: Texture (granite, sandstone, slate + the document's other layers), 📂 Picture…, Mortar, Colour", bar && bar.opts.slice(0, 3).join() === "granite,sandstone,slate" && bar.opts.some((v) => /^L:\d+$/.test(v)) && bar.mortar && bar.colour && bar.file, bar);
     await ev(() => { const s = document.querySelector("#kxOpts [data-pzt]"), E = window.imageEditorInstance.E, C = E.S.layers.find((x) => x.name === "Checker"); s.value = "L:" + C.id; s.dispatchEvent(new Event("change")); });
     await p.waitForTimeout(600);
+    // 3.333.0: a layer as the texture starts "as it is" (a stone photo behind) - this checks "each its own patch"
+    await ev(() => { const m = document.querySelector("#kxOpts [data-pzm]"); m.value = "shuffle"; m.dispatchEvent(new Event("change")); });
+    await p.waitForTimeout(600);
     const s2 = await ev((s1) => { const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.name === "Wall"), gn = E.puzzle.genOf(L), F = E.flatten().getContext("2d"); let yel = 0, grn = 0, n = 0;
       for (const pc of gn.pieces) { if (pc.id === s1.id) continue; const d = F.getImageData(Math.round(pc.cx), Math.round(pc.cy), 1, 1).data; n++; if (d[0] > 150 && d[1] > 150 && d[2] < 110) yel++; else if (d[1] > d[0] + 40 && d[2] < 110) grn++; }
       return { texture: L.styles.puzzle.texture, name: L.styles.puzzle.texName, yel, grn, n }; }, s1);

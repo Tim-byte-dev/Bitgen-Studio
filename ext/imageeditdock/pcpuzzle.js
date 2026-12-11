@@ -32,7 +32,8 @@
   const STYLES = { classic: "🧩 Classic", square: "▣ Square knobs", wonky: "〰 Wonky", broken: "💔 Broken tiles" };
   const DEF = { on: true, style: "classic", rows: 4, cols: 6, seed: 1, knob: 22, removed: [], seam: 1, seamColor: "#000000", depth: 45, fillet: 5, light: 135, box: null,
     look: "pieces", lead: 6, leadColor: "#3b3b3b", glass: 75, tint: 70,   // 3.331.0: 🪟 stained glass (look, lead px, lead colour, glass %, tint %)
-    texture: "granite", texLayer: 0, texName: "", mortar: 6, mortarColor: "#8c857a", stoneTint: 0 };   // 3.332.0: 🧱 stone wall (texture, its layer, mortar px + colour)
+    texture: "granite", texLayer: 0, texName: "", mortar: 6, mortarColor: "#8c857a", stoneTint: 0,
+    texMap: "shuffle", picLayer: 0, picName: "" };   // 3.333.0: 🧱 stones from a picture in place | shuffled; 🪟 the glass's picture (a layer)   // 3.332.0: 🧱 stone wall (texture, its layer, mortar px + colour)
   const LOOKS = { pieces: "🧩 Pieces", glass: "🪟 Stained glass", stone: "🧱 Stone wall" };
   const TEXTURES = { granite: "Granite", sandstone: "Sandstone", slate: "Slate", layer: "A picture (a layer)" };   // 3.332.0
   /** 3.331.0: the jewel colours a stained-glass pane is tinted with (one per pane, from the seed) */
@@ -49,6 +50,8 @@
     o.rows = Math.round(o.rows); o.cols = Math.round(o.cols); o.seed = Math.round(o.seed);
     if (!/^#[0-9a-f]{6}$/i.test(String(o.seamColor))) o.seamColor = DEF.seamColor;
     if (!LOOKS[o.look]) o.look = "pieces";                                   // 3.331.0: 🪟
+    if (o.look !== "pieces") o.style = "broken";   // 3.333.0 (Tim: "don't use the standard puzzle pieces with the round nubs for stained glass or stone wall")
+    o.texMap = o.texMap === "place" ? "place" : "shuffle"; o.picLayer = Math.max(0, Math.round(+o.picLayer) || 0); o.picName = String(o.picName || "").slice(0, 120);
     for (const [k, a, b] of [["lead", 1, 40], ["glass", 5, 100], ["tint", 0, 100]]) { const v = +o[k]; o[k] = Number.isFinite(v) ? clamp(v, a, b) : DEF[k]; }
     if (!/^#[0-9a-f]{6}$/i.test(String(o.leadColor))) o.leadColor = DEF.leadColor;
     if (!TEXTURES[o.texture]) o.texture = "granite";                         // 3.332.0: 🧱
@@ -388,10 +391,16 @@
     const c = env.newCanvas(W, H), g = c.getContext("2d"), tex = texOf(env, o), pic = !!tex._pic;
     g.drawImage(content, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = o.mortarColor; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "source-over";
     const avg = Math.sqrt(gen.pieces.reduce((a, p) => a + p.area, 0) / Math.max(1, gen.pieces.length)), M = root.DOMMatrix;
+    // 3.333.0 (Tim: "for stone wall i could put a real picture of a stone texture behind"): a picture layer AS IT IS - the stones show it
+    // where it lies (each a little lighter or darker), cut by the mortar and rounded by Depth / Fillet
+    const inPlace = o.texture === "layer" && o.texMap === "place" && api.layerCanvas ? api.layerCanvas(o.texLayer, o.texName) : null;
+    if (inPlace) g.drawImage(inPlace, 0, 0);
     const sc = pic ? Math.max(0.2, avg / Math.max(40, Math.min(tex.width, tex.height)) * 1.6) : clamp(avg / 150, 0.5, 4);
     for (const pc of gen.pieces) {
       if (o.removed.includes(pc.id)) continue;
-      const r = rngOf(o.seed, 11, pc.id), pat = g.createPattern(tex, "repeat"), P2 = path2d(pc.segs);
+      const r = rngOf(o.seed, 11, pc.id), P2 = path2d(pc.segs);
+      if (inPlace) { const a = r() * 0.12; g.fillStyle = r() < 0.5 ? `rgba(0,0,0,${a.toFixed(3)})` : `rgba(255,255,255,${a.toFixed(3)})`; g.fill(P2); continue; }
+      const pat = g.createPattern(tex, "repeat");
       if (pat && pat.setTransform && M) pat.setTransform(new M().translate(pc.cx + r() * tex.width, pc.cy + r() * tex.height).rotate(pic ? (r() - 0.5) * 16 : r() * 360).scale(sc * (0.85 + r() * 0.3)));
       g.fillStyle = pat || "#888"; g.fill(P2);
       const a = r() * 0.16; g.fillStyle = r() < 0.5 ? `rgba(0,0,0,${a.toFixed(3)})` : `rgba(255,255,255,${a.toFixed(3)})`; g.fill(P2);
@@ -409,12 +418,18 @@
     const gen = genFor(pz, content, W, H), glass = o.look === "glass"; if (!gen) return content;
     if (o.look === "stone") return stoneContent(env, gen, o, content, W, H);   // 3.332.0: 🧱
     if (!o.removed.length && !glass) return content;
-    const c = env.newCanvas(W, H), g = c.getContext("2d"); g.drawImage(content, 0, 0);
-    if (glass && o.tint > 0) {                                               // 3.331.0: 🪟 each pane its jewel colour over the layer's own
-      g.globalCompositeOperation = "source-atop"; g.globalAlpha = o.tint / 100;
+    const c = env.newCanvas(W, H), g = c.getContext("2d");
+    // 3.333.0 (Tim: "for the stained glass we could also add a real picture behind and tint it like they do in churches"): the panes
+    // show a PICTURE layer where it is (else the layer itself) - each tinted its jewel colour by MULTIPLY (light through coloured glass:
+    // white turns the colour, the picture's detail stays), then cut to the layer's own shape
+    const pic = glass && o.picLayer && api.layerCanvas ? api.layerCanvas(o.picLayer, o.picName) : null;
+    g.drawImage(pic || content, 0, 0);
+    if (glass && o.tint > 0) {
+      g.globalCompositeOperation = "multiply"; g.globalAlpha = o.tint / 100;
       for (const pc of gen.pieces) { g.fillStyle = glassColor(o.seed, pc.id); g.fill(path2d(pc.segs)); }
       g.globalAlpha = 1;
     }
+    if (glass) { g.globalCompositeOperation = "destination-in"; g.drawImage(content, 0, 0); }
     g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000";
     for (const id of o.removed) { const pc = gen.pieces[id]; if (pc) g.fill(path2d(pc.segs)); }
     g.globalCompositeOperation = "source-over";
@@ -482,6 +497,8 @@
     const okLayer = (L) => !!(L && L.type !== "group" && L.type !== "adjust" && !L.control && !L.locked && L.canvas);
     /** 3.332.0: 🧱 a picture layer as the wall's texture - by its id, else its name (ids are new each session) - cropped to its pixels */
     const texMemo = new WeakMap();
+    /** 3.333.0: a layer's own canvas (the page's size, where it lies) - the 🪟 glass's picture, the 🧱 stones' picture in place */
+    api.layerCanvas = (id, name) => { const T = S.layers.find((x) => x.id === id && x.canvas) || (name ? S.layers.find((x) => x.name === name && x.canvas) : null); return T ? T.canvas : null; };
     api.texSource = (id, name) => {
       const T = S.layers.find((x) => x.id === id && x.canvas) || (name ? S.layers.find((x) => x.name === name && x.canvas) : null); if (!T) return null;
       const m = texMemo.get(T); if (m && m.src === T.canvas && m.ver === T.ver) return m.c;
@@ -520,8 +537,8 @@
       T.canvas.getContext("2d").drawImage(img, 0, 0, w, h);
       const ok = E.structOp("🧱 stone texture picture", () => { S.layers.unshift(T); if (L) S.active = S.layers.indexOf(L); });
       if (!ok) return false;
-      Object.assign(opt, { texture: "layer", texLayer: T.id, texName: T.name }); store.set("opt", opt);
-      if (pzOf(L)) put(L, { texture: "layer", texLayer: T.id, texName: T.name }, false, "🧱 stone texture");
+      Object.assign(opt, { texture: "layer", texLayer: T.id, texName: T.name, texMap: "shuffle" }); store.set("opt", opt);   // a file: each stone its own patch of it
+      if (pzOf(L)) put(L, { texture: "layer", texLayer: T.id, texName: T.name, texMap: "shuffle" }, false, "🧱 stone texture");
       say(`🧱 "${name}" is the stone texture (a hidden layer "${T.name}" at the bottom - show it to edit it)`); return true;
     }
     function pickTexture() {
@@ -624,9 +641,9 @@
         const p = pzOf(E.layer()); if (p) opt = strip(norm(Object.assign({}, opt, p)));
         const gl = opt.look === "glass";
         let h = Object.entries(LOOKS).map(([id, lab]) => `<button class="ghost kxsm${opt.look === id ? " on" : ""}" type="button" data-pzl="${id}" title="${{ glass: "Stained glass: raised lead lines on every cut, see-through panes tinted jewel colours", stone: "A stone wall: each piece a stone cut from a texture (granite, sandstone, slate or a picture), mortar between them" }[id] || "Jigsaw pieces: rounded edges and seams"}">${lab}</button>`).join("") + `<span class="sep"></span>`;   // 3.331.0
-        h += Object.entries(STYLES).map(([id, lab]) => `<button class="ghost kxsm${opt.style === id ? " on" : ""}" type="button" data-pzs="${id}" title="${{ classic: "Classic jigsaw pieces with round knobs", square: "Pieces with square knobs", wonky: "Hand-cut: the knobs and corners wander", broken: "Broken tiles: irregular cracked pieces, no knobs - a broken-tile mosaic" }[id]}">${lab}</button>`).join("") + `<span class="sep"></span>`;
+        if (opt.look === "pieces") h += Object.entries(STYLES).map(([id, lab]) => `<button class="ghost kxsm${opt.style === id ? " on" : ""}" type="button" data-pzs="${id}" title="${{ classic: "Classic jigsaw pieces with round knobs", square: "Pieces with square knobs", wonky: "Hand-cut: the knobs and corners wander", broken: "Broken tiles: irregular cracked pieces, no knobs - a broken-tile mosaic" }[id]}">${lab}</button>`).join("") + `<span class="sep"></span>`;
         h += num("rows", "Rows", opt.rows, 1, 60, "How many rows of pieces") + num("cols", "Cols", opt.cols, 1, 60, "How many columns of pieces")
-          + rng("knob", opt.style === "broken" ? "Jagged" : "Knob", opt.knob, 5, 40, opt.style === "broken" ? "How jagged the cracks are" : "How big the knobs are (% of a piece's side)", "%")
+          + rng("knob", opt.style === "broken" || opt.look !== "pieces" ? "Jagged" : "Knob", opt.knob, 5, 40, opt.style === "broken" || opt.look !== "pieces" ? "How jagged the cracks are" : "How big the knobs are (% of a piece's side)", "%")
           + btn("seed", "🎲", "A new cut (another seed) - the pieces change, all are put back") + `<span class="sep"></span>`
           + rng("depth", "Depth", opt.depth, 0, 100, "How strong the light and shade on each piece's rounded edges are - so it looks like a real piece", "%")
           + rng("fillet", "Fillet", opt.fillet, 0, 40, "How wide the rounding of each piece's edges is (px)", "px")
@@ -635,7 +652,9 @@
             + btn("texfile", "📂 Picture…", "Use a picture file as the stone texture (it comes in as a hidden layer)")
             + rng("mortar", "Mortar", opt.mortar, 0, 40, "How wide the mortar joints between the stones are (px) - sunk below them", "px") + `<input type="color" data-pz="mortarColor" value="${opt.mortarColor}" title="The mortar's colour">`
             + rng("stoneTint", "Colour", opt.stoneTint, 0, 100, "How much of the layer's own colours tint the stones (0 = the texture's own)", "%")
-            : gl ? rng("lead", "Lead", opt.lead, 1, 40, "How wide the raised lead lines are (px)", "px") + `<input type="color" data-pz="leadColor" value="${opt.leadColor}" title="The lead's colour">`
+            + (opt.texture === "layer" ? `<label title="Picture as it is: the stones show the picture where it lies (a real stone photo behind); each its own patch: every stone cut from a different part of it">Stones <select data-pzm="1"><option value="place"${opt.texMap === "place" ? " selected" : ""}>▦ the picture as it is</option><option value="shuffle"${opt.texMap !== "place" ? " selected" : ""}>⤮ each its own patch</option></select></label>` : "")
+            : gl ? `<label title="What the glass shows: the layer itself, or a picture layer where it lies - each pane tints it its colour, like a church window">Picture <select data-pzp="1"><option value="0">the layer itself</option>${S.layers.filter((x) => x.canvas && x !== E.layer() && x.type !== "group" && x.type !== "adjust").map((x) => `<option value="${x.id}"${opt.picLayer === x.id ? " selected" : ""}>🖼 ${String(x.name).replace(/[<&>"]/g, "_").slice(0, 40)}</option>`).join("")}</select></label>`
+            + rng("lead", "Lead", opt.lead, 1, 40, "How wide the raised lead lines are (px)", "px") + `<input type="color" data-pz="leadColor" value="${opt.leadColor}" title="The lead's colour">`
             + rng("glass", "Glass", opt.glass, 5, 100, "How solid the glass is - less = more see-through", "%") + rng("tint", "Tint", opt.tint, 0, 100, "How strongly each pane is tinted its jewel colour (0 = the layer's own colours)", "%")
             : rng("seam", "Seam", opt.seam, 0, 10, "The cut line between pieces (px, 0 = none)", "px") + `<input type="color" data-pz="seamColor" value="${opt.seamColor}" title="The seam's colour">`);
         if (p) {
@@ -667,13 +686,22 @@
         });
         o.querySelectorAll("[data-pzl]").forEach((b) => { b.onclick = () => {                     // 3.331.0: 🧩 Pieces | 🪟 Stained glass
           opt.look = b.dataset.pzl; store.set("opt", opt);
-          if (pzOf(L())) busy({ glass: "Leading the glass", stone: "Cutting the stones" }[opt.look] || "Shading the pieces", () => put(L(), { look: opt.look }, false, { glass: "🪟 stained glass", stone: "🧱 stone wall" }[opt.look] || "🧩 puzzle pieces")); else { E.renderOptions(); E.drawOverlay(); }
+          const cur = pzOf(L()), patch = { look: opt.look };
+          if (cur && opt.look !== "pieces" && cur.style !== "broken") Object.assign(patch, { style: "broken", removed: [] });   // 3.333.0: glass / stone = broken tiles only (new shapes: all back in)
+          if (cur) busy({ glass: "Leading the glass", stone: "Cutting the stones" }[opt.look] || "Shading the pieces", () => put(L(), patch, false, { glass: "🪟 stained glass", stone: "🧱 stone wall" }[opt.look] || "🧩 puzzle pieces")); else { E.renderOptions(); E.drawOverlay(); }
         }; });
         const ts = o.querySelector("[data-pzt]");                            // 3.332.0: 🧱 the texture (procedural, or a layer)
         if (ts) ts.onchange = () => {
           const v = ts.value, T = /^L:/.test(v) ? S.layers.find((x) => x.id === +v.slice(2)) : null;
-          Object.assign(opt, T ? { texture: "layer", texLayer: T.id, texName: T.name } : { texture: v, texLayer: 0, texName: "" }); store.set("opt", opt);
-          if (pzOf(L())) busy("Cutting the stones", () => put(L(), { texture: opt.texture, texLayer: opt.texLayer, texName: opt.texName }, false, "🧱 stone texture"));
+          Object.assign(opt, T ? { texture: "layer", texLayer: T.id, texName: T.name, texMap: "place" } : { texture: v, texLayer: 0, texName: "" }); store.set("opt", opt);   // 3.333.0: a layer = as it is
+          if (pzOf(L())) busy("Cutting the stones", () => put(L(), { texture: opt.texture, texLayer: opt.texLayer, texName: opt.texName, texMap: opt.texMap }, false, "🧱 stone texture"));
+        };
+        const tm = o.querySelector("[data-pzm]");                            // 3.333.0: 🧱 the picture as it is | each its own patch
+        if (tm) tm.onchange = () => { opt.texMap = tm.value; store.set("opt", opt); if (pzOf(L())) busy("Cutting the stones", () => put(L(), { texMap: opt.texMap }, false, "🧱 stones from the picture")); };
+        const pp = o.querySelector("[data-pzp]");                            // 3.333.0: 🪟 the glass's picture
+        if (pp) pp.onchange = () => {
+          const T = S.layers.find((x) => x.id === +pp.value); Object.assign(opt, { picLayer: T ? T.id : 0, picName: T ? T.name : "" }); store.set("opt", opt);
+          if (pzOf(L())) busy("Leading the glass", () => put(L(), { picLayer: opt.picLayer, picName: opt.picName }, false, "🪟 the glass's picture"));
         };
         const n = o.querySelector("[data-pzn]"); if (n) { n.onkeydown = (e) => e.stopPropagation(); n.onchange = () => { nRandom = clamp(Math.round(+n.value) || 1, 1, 999); store.set("nrandom", nRandom); }; }
         o.querySelectorAll("[data-pzb]").forEach((b) => {

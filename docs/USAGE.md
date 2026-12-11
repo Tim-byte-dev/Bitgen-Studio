@@ -11829,6 +11829,19 @@ different spot, turn and size, a little lighter or darker), with sunk mortar bet
   how many stones, **Jagged** how rough their edges are.
 - Click a stone to take it out (a clean hole). It works in a shape or a selection, like stained glass.
 
+### 🪟 Church glass from a picture, 🧱 stones from a stone photo - never with knobs (3.333.0)
+
+Stained glass and the stone wall always use the **broken-tile** shapes, never the knobbed puzzle pieces: switching a puzzle to 🪟 or
+🧱 changes its shapes to broken tiles (every piece back in), and the bar shows **Jagged** instead of the knob styles.
+
+- **🪟 Picture** (on the bar in the stained-glass look): **the layer itself** or any picture layer (🖼). With a picture, the panes show
+  it where it lies - a saint, a landscape, a pattern you painted - each pane tinted its jewel colour the way light comes through
+  coloured glass (the picture's detail stays), with the raised lead on top. Keep the picture layer hidden; the glass layer's own shape
+  is the window's shape (paint or draw it, or use a selection).
+- **🧱 Stones from a picture**: put a real photo of stone behind and pick it as the **Texture**. **Stones: ▦ the picture as it is** -
+  the stones show the photo where it lies, cut by the mortar and rounded by Depth / Fillet; or **⤮ each its own patch** - every stone cut
+  from a different part of it. A picture file (📂 Picture…) is used patch by patch.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
