@@ -11814,6 +11814,21 @@ rounded **lead** line, lit from Light°, and each pane becomes see-through glass
 the 🧩 tool makes a new layer of what is inside the selection (named "… (stained glass)" or "… (puzzle)") and gives it the effect, so
 only that part becomes glass or pieces - one undo step.
 
+### 🧱 Stone wall (3.332.0)
+
+The puzzle's third **Look** (the 🧩 bar: **🧩 Pieces | 🪟 Stained glass | 🧱 Stone wall**), also at **Filter ▸ 🧱 Stone Wall…**
+(it uses the Broken tiles style - irregular stones, no knobs). Every piece becomes a stone, each cut from its own part of a texture (a
+different spot, turn and size, a little lighter or darker), with sunk mortar between them:
+
+- **Texture** - Granite, Sandstone or Slate (made by bitGen Studio, nothing downloaded), or any other layer of the picture (🖼 in the
+  list), or **📂 Picture…** - a picture file, which comes in as a hidden layer at the bottom of the Layers panel (show it to edit it).
+- **Mortar** - how wide the joints are (px) and their colour; the mortar sits in shade below the stones.
+- **Colour** - how much of the layer's own colours tint the stones (0 = the texture's own colours; more turns a photo into a stone
+  mosaic of it).
+- **Depth**, **Fillet** and **Light°** round each stone's face; give the layer a drop shadow for real relief. **Rows** / **Cols** set
+  how many stones, **Jagged** how rough their edges are.
+- Click a stone to take it out (a clean hole). It works in a shape or a selection, like stained glass.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

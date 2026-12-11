@@ -31,8 +31,10 @@
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const STYLES = { classic: "🧩 Classic", square: "▣ Square knobs", wonky: "〰 Wonky", broken: "💔 Broken tiles" };
   const DEF = { on: true, style: "classic", rows: 4, cols: 6, seed: 1, knob: 22, removed: [], seam: 1, seamColor: "#000000", depth: 45, fillet: 5, light: 135, box: null,
-    look: "pieces", lead: 6, leadColor: "#3b3b3b", glass: 75, tint: 70 };   // 3.331.0: 🪟 stained glass (look, lead px, lead colour, glass %, tint %)
-  const LOOKS = { pieces: "🧩 Pieces", glass: "🪟 Stained glass" };
+    look: "pieces", lead: 6, leadColor: "#3b3b3b", glass: 75, tint: 70,   // 3.331.0: 🪟 stained glass (look, lead px, lead colour, glass %, tint %)
+    texture: "granite", texLayer: 0, texName: "", mortar: 6, mortarColor: "#8c857a", stoneTint: 0 };   // 3.332.0: 🧱 stone wall (texture, its layer, mortar px + colour)
+  const LOOKS = { pieces: "🧩 Pieces", glass: "🪟 Stained glass", stone: "🧱 Stone wall" };
+  const TEXTURES = { granite: "Granite", sandstone: "Sandstone", slate: "Slate", layer: "A picture (a layer)" };   // 3.332.0
   /** 3.331.0: the jewel colours a stained-glass pane is tinted with (one per pane, from the seed) */
   const GLASS = ["#b3122e", "#1d3fa8", "#138a3a", "#e09a12", "#6b2a9a", "#0e8c8c", "#2a62d8", "#f2c418", "#d9487a", "#c9dde0", "#7a1f12", "#4c9e2f"];
   const glassColor = (seed, id) => GLASS[Math.floor(rngOf(seed, 9, id)() * GLASS.length)];
@@ -49,6 +51,9 @@
     if (!LOOKS[o.look]) o.look = "pieces";                                   // 3.331.0: 🪟
     for (const [k, a, b] of [["lead", 1, 40], ["glass", 5, 100], ["tint", 0, 100]]) { const v = +o[k]; o[k] = Number.isFinite(v) ? clamp(v, a, b) : DEF[k]; }
     if (!/^#[0-9a-f]{6}$/i.test(String(o.leadColor))) o.leadColor = DEF.leadColor;
+    if (!TEXTURES[o.texture]) o.texture = "granite";                         // 3.332.0: 🧱
+    o.mortar = Number.isFinite(+o.mortar) ? clamp(+o.mortar, 0, 40) : DEF.mortar; o.stoneTint = Number.isFinite(+o.stoneTint) ? clamp(+o.stoneTint, 0, 100) : 0; o.texLayer = Math.max(0, Math.round(+o.texLayer) || 0); o.texName = String(o.texName || "").slice(0, 120);
+    if (!/^#[0-9a-f]{6}$/i.test(String(o.mortarColor))) o.mortarColor = DEF.mortarColor;
     o.removed = Array.from(new Set((Array.isArray(o.removed) ? o.removed : []).map((v) => Math.round(+v)).filter((v) => Number.isFinite(v) && v >= 0))).sort((a, b) => a - b);
     o.box = Array.isArray(o.box) && o.box.length === 4 && o.box.every((v) => Number.isFinite(+v)) && +o.box[2] >= 1 && +o.box[3] >= 1 ? o.box.map((v) => Math.round(+v * 100) / 100) : null;
     return o;
@@ -280,10 +285,13 @@
     const k = clamp(+o.depth || 0, 0, 100) / 100, f = Math.max(0.5, +o.fillet || 0), a = (+o.light || 135) * Math.PI / 180, lx = Math.cos(a), ly = -Math.sin(a);
     const h = new Float32Array(W * H), out = new Uint8ClampedArray(W * H * 4);
     if (!k) return out;
-    for (let i = 0; i < W * H; i++) h[i] = dist[i] >= f ? 1 : heightAt(dist[i], f);
-    const gain = 1.4 * k * Math.max(1, f), far = f + 1.5;
+    // 3.332.0: inset px = the mortar's half-width - the piece's face starts there (below it: the sunk mortar, groove = its shade)
+    const ins = Math.max(0, +o.inset || 0), gr = clamp(+o.groove || 0, 0, 1);
+    for (let i = 0; i < W * H; i++) { const dd = dist[i] - ins; h[i] = dd >= f ? 1 : dd <= 0 ? 0 : heightAt(dd, f); }
+    const gain = 1.4 * k * Math.max(1, f), far = f + ins + 1.5;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x; if (dist[i] > far) continue;   // 3.331.0: the flat middle of a piece (its neighbours are flat too) - nothing to shade
+      if (gr && dist[i] < ins - 0.5) { out[i * 4 + 3] = Math.round(gr * 255); continue; }   // 3.332.0: the mortar, sunk in shade
       const gx = (h[x < W - 1 ? i + 1 : i] - h[x > 0 ? i - 1 : i]) / 2, gy = (h[y < H - 1 ? i + W : i] - h[y > 0 ? i - W : i]) / 2;
       const s = -(gx * lx + gy * ly) * gain; if (Math.abs(s) < 0.01) continue;
       const o4 = i * 4, al = Math.min(0.85, Math.abs(s));
@@ -306,7 +314,38 @@
     }
     return out;
   }
-  const api = { STYLES, LOOKS, GLASS, glassColor, leadRGBA, DEF, norm, rngOf, generate, pieceAt, edgesOf, subOf, flattenSegs, revSegs, svgOf, dxfOf, distField, heightAt, reliefRGBA, polyArea };
+  /** 3.332.0: 🧱 a TILEABLE stone texture (w x h, rgba, opaque) - value noise on a wrapping lattice, several octaves:
+   *  granite (grey, dark mica and white quartz flecks, a little pink feldspar), sandstone (warm, wavy layers), slate (blue-grey strata) */
+  function stoneTexture(kind, w, h, seed) {
+    const hash = (ix, iy, oc) => { let t = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(oc + 1, 2147483587) ^ Math.imul(seed | 0, 1274126177); t = Math.imul(t ^ (t >>> 13), 1103515245); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
+    const sm = (t) => t * t * (3 - 2 * t);
+    const noise = (x, y, f, oc) => {   // f lattice cells across the tile (wraps)
+      const fx = (x / w) * f, fy = (y / h) * f, ix = Math.floor(fx), iy = Math.floor(fy), tx = sm(fx - ix), ty = sm(fy - iy), m = (v) => ((v % f) + f) % f;
+      const a = hash(m(ix), m(iy), oc), b = hash(m(ix + 1), m(iy), oc), c = hash(m(ix), m(iy + 1), oc), d = hash(m(ix + 1), m(iy + 1), oc);
+      return a + (b - a) * tx + (c - a) * ty + (a - b - c + d) * tx * ty;
+    };
+    const fbm = (x, y, f0, n) => { let s = 0, a = 0.5, t = 0; for (let o = 0; o < n; o++) { s += a * noise(x, y, f0 << o, o); t += a; a *= 0.5; } return s / t; };
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, sp = hash(x, y, 99), fine = (hash(x, y, 98) - 0.5) * 0.08;
+      let r, g, b;
+      if (kind === "sandstone") {
+        const n = fbm(x, y, 4, 4), band = Math.sin((y / h) * Math.PI * 2 * 6 + n * 6), v = 0.62 + 0.14 * band + (n - 0.5) * 0.55 + fine;
+        r = 214 * v + 30; g = 170 * v + 22; b = 118 * v + 12;
+      } else if (kind === "slate") {
+        const n = fbm(x, y, 6, 4), st = Math.sin((y / h) * Math.PI * 2 * 10 + n * 3) * 0.5 + 0.5, v = 0.62 + 0.4 * (n - 0.5) + 0.14 * st + fine;
+        r = 92 * v + 6; g = 100 * v + 6; b = 112 * v + 10;
+      } else {
+        const n = fbm(x, y, 8, 4); let v = 0.56 + (n - 0.5) * 0.55 + fine * 1.5;
+        if (sp < 0.07) v *= 0.42; else if (sp > 0.955) v = Math.min(1, v * 1.45);
+        r = 232 * v; g = 230 * v; b = 226 * v;
+        if (sp > 0.5 && sp < 0.535) { r *= 1.16; g *= 0.94; b *= 0.9; }
+      }
+      out[i] = r; out[i + 1] = g; out[i + 2] = b; out[i + 3] = 255;
+    }
+    return out;
+  }
+  const api = { TEXTURES, stoneTexture, STYLES, LOOKS, GLASS, glassColor, leadRGBA, DEF, norm, rngOf, generate, pieceAt, edgesOf, subOf, flattenSegs, revSegs, svgOf, dxfOf, distField, heightAt, reliefRGBA, polyArea };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
   /* ================================ the canvases pcdoc.styled draws ================================ */
@@ -333,17 +372,50 @@
     p.moveTo(segs[0][0], segs[0][1]); for (const s of segs) p.bezierCurveTo(s[2], s[3], s[4], s[5], s[6], s[7]); p.closePath(); return p;
   }
   const strokeEdges = (g, edges) => { g.beginPath(); for (const e of edges) { g.moveTo(e.segs[0][0], e.segs[0][1]); for (const s of e.segs) g.bezierCurveTo(s[2], s[3], s[4], s[5], s[6], s[7]); } g.stroke(); };
+  /* ---------------- 3.332.0: 🧱 the stone wall ---------------- */
+  const texCache = new Map();
+  /** the texture a wall's stones are cut from: a picture layer (api.texSource - set by install, by id then name) or a procedural tile */
+  function texOf(env, o) {
+    if (o.texture === "layer" && api.texSource) { const c = api.texSource(o.texLayer, o.texName); if (c) return c; }
+    const kind = o.texture === "layer" ? "granite" : o.texture;
+    if (!texCache.has(kind)) { const c = env.newCanvas(256, 256), g = c.getContext("2d"), id = g.createImageData(256, 256); id.data.set(stoneTexture(kind, 256, 256, 7)); g.putImageData(id, 0, 0); texCache.set(kind, c); }
+    return texCache.get(kind);
+  }
+  /** the wall: mortar where the layer is, each stone (not taken out) its own patch of the texture - a random spot, turn and size,
+   *  a little lighter or darker -, the layer's own colours over it at tint % ("color": the stone's light and shade, the layer's hue),
+   *  the mortar joints mortar px wide, then cut to the layer's shape */
+  function stoneContent(env, gen, o, content, W, H) {
+    const c = env.newCanvas(W, H), g = c.getContext("2d"), tex = texOf(env, o), pic = !!tex._pic;
+    g.drawImage(content, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = o.mortarColor; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "source-over";
+    const avg = Math.sqrt(gen.pieces.reduce((a, p) => a + p.area, 0) / Math.max(1, gen.pieces.length)), M = root.DOMMatrix;
+    const sc = pic ? Math.max(0.2, avg / Math.max(40, Math.min(tex.width, tex.height)) * 1.6) : clamp(avg / 150, 0.5, 4);
+    for (const pc of gen.pieces) {
+      if (o.removed.includes(pc.id)) continue;
+      const r = rngOf(o.seed, 11, pc.id), pat = g.createPattern(tex, "repeat"), P2 = path2d(pc.segs);
+      if (pat && pat.setTransform && M) pat.setTransform(new M().translate(pc.cx + r() * tex.width, pc.cy + r() * tex.height).rotate(pic ? (r() - 0.5) * 16 : r() * 360).scale(sc * (0.85 + r() * 0.3)));
+      g.fillStyle = pat || "#888"; g.fill(P2);
+      const a = r() * 0.16; g.fillStyle = r() < 0.5 ? `rgba(0,0,0,${a.toFixed(3)})` : `rgba(255,255,255,${a.toFixed(3)})`; g.fill(P2);
+    }
+    if (o.stoneTint > 0) { g.save(); g.globalCompositeOperation = "color"; g.globalAlpha = o.stoneTint / 100; g.drawImage(content, 0, 0); g.restore(); }
+    if (o.mortar > 0) { g.lineWidth = o.mortar; g.lineJoin = "round"; g.lineCap = "round"; g.strokeStyle = o.mortarColor; strokeEdges(g, gen.edges.filter((e) => !e.border)); }
+    g.globalCompositeOperation = "destination-in"; g.drawImage(content, 0, 0);
+    if (o.removed.length) { g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000"; for (const id of o.removed) { const pc = gen.pieces[id]; if (pc) g.fill(path2d(pc.segs)); } }
+    g.globalCompositeOperation = "source-over";
+    return c;
+  }
   /** the layer with its removed pieces cut out - a CLEAN HOLE (drawn before the shadows, so the drop shadow falls into it) */
   function cutContent(env, L, content, pz, W, H) {
     const o = norm(pz); if (!o.on) return content;
-    const gen = genFor(pz, content, W, H), glass = o.look === "glass"; if (!gen || (!o.removed.length && !glass)) return content;
+    const gen = genFor(pz, content, W, H), glass = o.look === "glass"; if (!gen) return content;
+    if (o.look === "stone") return stoneContent(env, gen, o, content, W, H);   // 3.332.0: 🧱
+    if (!o.removed.length && !glass) return content;
     const c = env.newCanvas(W, H), g = c.getContext("2d"); g.drawImage(content, 0, 0);
     if (glass && o.tint > 0) {                                               // 3.331.0: 🪟 each pane its jewel colour over the layer's own
       g.globalCompositeOperation = "source-atop"; g.globalAlpha = o.tint / 100;
       for (const pc of gen.pieces) { g.fillStyle = glassColor(o.seed, pc.id); g.fill(path2d(pc.segs)); }
       g.globalAlpha = 1;
     }
-    g.globalCompositeOperation = "destination-out";
+    g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000";
     for (const id of o.removed) { const pc = gen.pieces[id]; if (pc) g.fill(path2d(pc.segs)); }
     g.globalCompositeOperation = "source-over";
     if (!glass || o.glass >= 100) return c;
@@ -355,7 +427,7 @@
   function reliefOf(env, gen, o, W, H) {
     const [bx, by, bw, bh] = gen.o.box, x0 = clamp(Math.floor(bx) - 2, 0, W), y0 = clamp(Math.floor(by) - 2, 0, H), x1 = clamp(Math.ceil(bx + bw) + 2, 0, W), y1 = clamp(Math.ceil(by + bh) + 2, 0, H);
     const w = x1 - x0, h = y1 - y0; if (w < 2 || h < 2) return null;
-    const glass = o.look === "glass", key = [gen.key, o.look, o.depth, o.fillet, o.light, glass ? o.lead + o.leadColor : o.seam + o.seamColor, W, H].join("|");
+    const glass = o.look === "glass", stone = o.look === "stone", key = [gen.key, o.look, o.depth, o.fillet, o.light, glass ? o.lead + o.leadColor : stone ? o.mortar : o.seam + o.seamColor, W, H].join("|");
     if (reliefCache.has(key)) return reliefCache.get(key);
     // 3.331.0: the distance field is kept per cut (capped at the biggest fillet), so Depth / Fillet / Light° only redo the shading
     const dkey = [gen.key, x0, y0, w, h].join("|");
@@ -366,18 +438,18 @@
       const md = mg.getImageData(0, 0, w, h).data, on = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) on[i] = md[i * 4 + 3] > 40 ? 1 : 0;
       dist = distField(on, w, h, 43); distCache.set(dkey, dist); if (distCache.size > 3) distCache.delete(distCache.keys().next().value);
     }
-    const rgba = reliefRGBA(dist, w, h, o);
+    const rgba = reliefRGBA(dist, w, h, stone ? Object.assign({}, o, { inset: o.mortar / 2, groove: 0.28 }) : o);   // 3.332.0: 🧱 the stone faces above the sunk mortar
     const c = env.newCanvas(w, h), cg = c.getContext("2d"), id = cg.createImageData(w, h); id.data.set(rgba); cg.putImageData(id, 0, 0);
     if (glass) {                                                             // 3.331.0: 🪟 the raised lead cames over the panes
       const l = env.newCanvas(w, h), lg = l.getContext("2d"), li = lg.createImageData(w, h); li.data.set(leadRGBA(dist, w, h, o)); lg.putImageData(li, 0, 0); cg.drawImage(l, 0, 0);
-    } else if (o.seam > 0) { cg.translate(-x0, -y0); cg.globalAlpha = 0.75; cg.lineWidth = o.seam; cg.strokeStyle = o.seamColor; strokeEdges(cg, gen.edges.filter((e) => !e.border)); }
+    } else if (o.seam > 0 && !stone) { cg.translate(-x0, -y0); cg.globalAlpha = 0.75; cg.lineWidth = o.seam; cg.strokeStyle = o.seamColor; strokeEdges(cg, gen.edges.filter((e) => !e.border)); }
     const out = { c, x0, y0 };
     reliefCache.set(key, out); if (reliefCache.size > 6) reliefCache.delete(reliefCache.keys().next().value);
     return out;
   }
   /** over the layer (content = its pixels with the holes cut): each piece shaded as a real piece, the seams between them */
   function drawRelief(env, L, content, pz, W, H, g, src) {
-    const o = norm(pz); if (!o.on || (!(o.depth > 0) && !(o.seam > 0) && o.look !== "glass")) return;
+    const o = norm(pz); if (!o.on || (!(o.depth > 0) && !(o.seam > 0) && o.look === "pieces")) return;
     const gen = genFor(pz, null, W, H); if (!gen) return;
     const r = reliefOf(env, gen, o, W, H); if (!r) return;
     // 3.331.0: over the puzzle's box only (not a whole-page canvas each redraw)
@@ -408,6 +480,15 @@
     let opt = strip(norm(store.get("opt", {}))), nRandom = clamp(+store.get("nrandom", 3) || 3, 1, 999);
     const pzOf = (L) => { const p = L && L.styles && L.styles.puzzle; return p && p.on ? p : null; };
     const okLayer = (L) => !!(L && L.type !== "group" && L.type !== "adjust" && !L.control && !L.locked && L.canvas);
+    /** 3.332.0: 🧱 a picture layer as the wall's texture - by its id, else its name (ids are new each session) - cropped to its pixels */
+    const texMemo = new WeakMap();
+    api.texSource = (id, name) => {
+      const T = S.layers.find((x) => x.id === id && x.canvas) || (name ? S.layers.find((x) => x.name === name && x.canvas) : null); if (!T) return null;
+      const m = texMemo.get(T); if (m && m.src === T.canvas && m.ver === T.ver) return m.c;
+      const b = boxOfCanvas(T.canvas, T.canvas.width, T.canvas.height); if (!b) return null;
+      const c = env.newCanvas(b[2], b[3]); c.getContext("2d").drawImage(T.canvas, -b[0], -b[1]); c._pic = true;
+      texMemo.set(T, { src: T.canvas, ver: T.ver, c }); return c;
+    };
     const genOf = (L) => { const p = pzOf(L); return p && L.canvas ? genFor(p, L.canvas, L.canvas.width, L.canvas.height) : null; };
     const ev = (n, v) => { try { if (root.H3TestEvent) root.H3TestEvent(n, String(v)); } catch (e) { /* fine */ } };
     /** the layer becomes a puzzle over its own pixels (the bar's style / rows / cols …) - one undo step */
@@ -417,19 +498,37 @@
       const p = norm(Object.assign({}, opt, patch || {}, { on: true, removed: [], box }));
       E.setLayer(L, "🧩 puzzle pieces", (x) => { x.styles = Object.assign({}, x.styles); x.styles.puzzle = p; });
       const n = generate(p).pieces.length; ev("ie_puzzle", n);
-      say(p.look === "glass" ? `🪟 "${L.name}" is stained glass - ${n} panes, raised lead lines; Lead / Glass / Tint on the bar, click a pane to take it out` : `🧩 "${L.name}" is a ${STYLES[p.style].replace(/^\S+ /, "").toLowerCase()} puzzle of ${n} pieces - click a piece to take it out (a clean hole; give the layer a drop shadow for depth), Depth / Fillet on the bar`);
+      if (p.look === "stone") say(`🧱 "${L.name}" is a stone wall - ${n} stones; Texture / Mortar / Colour on the bar, Depth / Fillet round each stone (a drop shadow gives relief)`); else say(p.look === "glass" ? `🪟 "${L.name}" is stained glass - ${n} panes, raised lead lines; Lead / Glass / Tint on the bar, click a pane to take it out` : `🧩 "${L.name}" is a ${STYLES[p.style].replace(/^\S+ /, "").toLowerCase()} puzzle of ${n} pieces - click a piece to take it out (a clean hole; give the layer a drop shadow for depth), Depth / Fillet on the bar`);
       return true;
     }
     /** 3.331.0 (Tim: "we could put it in a shape or selection"): the layer's pixels inside the selection become a new layer above it,
         and that one gets the puzzle / stained glass (a shape layer is already only its shape) - one undo step for the pair */
     function inSelection(L, sc) {
-      const W = L.canvas.width, H = L.canvas.height, N = E.makeLayer(L.name + (opt.look === "glass" ? " (stained glass)" : " (puzzle)"), W, H, "pixel"), g = N.canvas.getContext("2d");
+      const W = L.canvas.width, H = L.canvas.height, N = E.makeLayer(L.name + ({ glass: " (stained glass)", stone: " (stone wall)" }[opt.look] || " (puzzle)"), W, H, "pixel"), g = N.canvas.getContext("2d");
       g.drawImage(L.canvas, 0, 0); g.globalCompositeOperation = "destination-in"; g.drawImage(sc, 0, 0); g.globalCompositeOperation = "source-over";
       const box = boxOfCanvas(N.canvas, W, H); if (!box) { say("🧩 nothing of \"" + L.name + "\" is inside the selection"); return false; }
       const p = norm(Object.assign({}, opt, { on: true, removed: [], box })); N.styles = { puzzle: p };
-      const idx = S.layers.indexOf(L), ok = E.structOp(opt.look === "glass" ? "🪟 stained glass in the selection" : "🧩 puzzle in the selection", () => { S.layers.splice(idx + 1, 0, N); S.active = idx + 1; });
-      if (ok) { ev("ie_puzzle_sel", generate(p).pieces.length); say(`${opt.look === "glass" ? "🪟 stained glass" : "🧩 a puzzle"} inside the selection - a new layer "${N.name}" over "${L.name}" (${generate(p).pieces.length} ${opt.look === "glass" ? "panes" : "pieces"})`); }
+      const idx = S.layers.indexOf(L), ok = E.structOp({ glass: "🪟 stained glass in the selection", stone: "🧱 stone wall in the selection" }[opt.look] || "🧩 puzzle in the selection", () => { S.layers.splice(idx + 1, 0, N); S.active = idx + 1; });
+      if (ok) { ev("ie_puzzle_sel", generate(p).pieces.length); say(`${{ glass: "🪟 stained glass", stone: "🧱 a stone wall" }[opt.look] || "🧩 a puzzle"} inside the selection - a new layer "${N.name}" over "${L.name}" (${generate(p).pieces.length} ${{ glass: "panes", stone: "stones" }[opt.look] || "pieces"})`); }
       return ok;
+    }
+    /** 3.332.0: 📂 a picture file as the stone texture: it comes in as a HIDDEN layer at the bottom (kept with the document), named
+        "Stone texture - <file>", and the wall uses it */
+    function textureFromImage(img, name) {
+      const L = E.layer(), w = Math.min(S.w, img.naturalWidth || img.width), h = Math.min(S.h, img.naturalHeight || img.height);
+      const T = E.makeLayer("Stone texture - " + String(name || "picture").slice(0, 60), S.w, S.h, "pixel"); T.visible = false;
+      T.canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+      const ok = E.structOp("🧱 stone texture picture", () => { S.layers.unshift(T); if (L) S.active = S.layers.indexOf(L); });
+      if (!ok) return false;
+      Object.assign(opt, { texture: "layer", texLayer: T.id, texName: T.name }); store.set("opt", opt);
+      if (pzOf(L)) put(L, { texture: "layer", texLayer: T.id, texName: T.name }, false, "🧱 stone texture");
+      say(`🧱 "${name}" is the stone texture (a hidden layer "${T.name}" at the bottom - show it to edit it)`); return true;
+    }
+    function pickTexture() {
+      const inp = doc.createElement("input"); inp.type = "file"; inp.accept = "image/png,image/jpeg,image/webp,image/gif,image/bmp";
+      inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const url = root.URL.createObjectURL(f), img = new root.Image();
+        img.onload = () => { busy("Cutting the stones", () => textureFromImage(img, f.name)); root.URL.revokeObjectURL(url); }; img.onerror = () => say("🧱 that file is not a picture this browser reads"); img.src = url; };
+      inp.click();
     }
     /** change the layer's puzzle (live = while a slider moves; one undo step when it is let go) */
     function put(L, patch, live, label) {
@@ -524,7 +623,7 @@
       options() {
         const p = pzOf(E.layer()); if (p) opt = strip(norm(Object.assign({}, opt, p)));
         const gl = opt.look === "glass";
-        let h = Object.entries(LOOKS).map(([id, lab]) => `<button class="ghost kxsm${opt.look === id ? " on" : ""}" type="button" data-pzl="${id}" title="${id === "glass" ? "Stained glass: raised lead lines on every cut, see-through panes tinted jewel colours" : "Jigsaw pieces: rounded edges and seams"}">${lab}</button>`).join("") + `<span class="sep"></span>`;   // 3.331.0
+        let h = Object.entries(LOOKS).map(([id, lab]) => `<button class="ghost kxsm${opt.look === id ? " on" : ""}" type="button" data-pzl="${id}" title="${{ glass: "Stained glass: raised lead lines on every cut, see-through panes tinted jewel colours", stone: "A stone wall: each piece a stone cut from a texture (granite, sandstone, slate or a picture), mortar between them" }[id] || "Jigsaw pieces: rounded edges and seams"}">${lab}</button>`).join("") + `<span class="sep"></span>`;   // 3.331.0
         h += Object.entries(STYLES).map(([id, lab]) => `<button class="ghost kxsm${opt.style === id ? " on" : ""}" type="button" data-pzs="${id}" title="${{ classic: "Classic jigsaw pieces with round knobs", square: "Pieces with square knobs", wonky: "Hand-cut: the knobs and corners wander", broken: "Broken tiles: irregular cracked pieces, no knobs - a broken-tile mosaic" }[id]}">${lab}</button>`).join("") + `<span class="sep"></span>`;
         h += num("rows", "Rows", opt.rows, 1, 60, "How many rows of pieces") + num("cols", "Cols", opt.cols, 1, 60, "How many columns of pieces")
           + rng("knob", opt.style === "broken" ? "Jagged" : "Knob", opt.knob, 5, 40, opt.style === "broken" ? "How jagged the cracks are" : "How big the knobs are (% of a piece's side)", "%")
@@ -532,7 +631,11 @@
           + rng("depth", "Depth", opt.depth, 0, 100, "How strong the light and shade on each piece's rounded edges are - so it looks like a real piece", "%")
           + rng("fillet", "Fillet", opt.fillet, 0, 40, "How wide the rounding of each piece's edges is (px)", "px")
           + rng("light", "Light°", opt.light, 0, 360, "Where the light comes from (135 = the top left)", "°")
-          + (gl ? rng("lead", "Lead", opt.lead, 1, 40, "How wide the raised lead lines are (px)", "px") + `<input type="color" data-pz="leadColor" value="${opt.leadColor}" title="The lead's colour">`
+          + (opt.look === "stone" ? `<label title="What the stones are cut from - each stone its own patch of it (a random spot, turn and size)">Texture <select data-pzt="1">${["granite", "sandstone", "slate"].map((k) => `<option value="${k}"${opt.texture === k ? " selected" : ""}>${TEXTURES[k]}</option>`).join("")}${S.layers.filter((x) => x.canvas && x !== E.layer() && x.type !== "group" && x.type !== "adjust").map((x) => `<option value="L:${x.id}"${opt.texture === "layer" && opt.texLayer === x.id ? " selected" : ""}>🖼 ${String(x.name).replace(/[<&>"]/g, "_").slice(0, 40)}</option>`).join("")}</select></label>`
+            + btn("texfile", "📂 Picture…", "Use a picture file as the stone texture (it comes in as a hidden layer)")
+            + rng("mortar", "Mortar", opt.mortar, 0, 40, "How wide the mortar joints between the stones are (px) - sunk below them", "px") + `<input type="color" data-pz="mortarColor" value="${opt.mortarColor}" title="The mortar's colour">`
+            + rng("stoneTint", "Colour", opt.stoneTint, 0, 100, "How much of the layer's own colours tint the stones (0 = the texture's own)", "%")
+            : gl ? rng("lead", "Lead", opt.lead, 1, 40, "How wide the raised lead lines are (px)", "px") + `<input type="color" data-pz="leadColor" value="${opt.leadColor}" title="The lead's colour">`
             + rng("glass", "Glass", opt.glass, 5, 100, "How solid the glass is - less = more see-through", "%") + rng("tint", "Tint", opt.tint, 0, 100, "How strongly each pane is tinted its jewel colour (0 = the layer's own colours)", "%")
             : rng("seam", "Seam", opt.seam, 0, 10, "The cut line between pieces (px, 0 = none)", "px") + `<input type="color" data-pz="seamColor" value="${opt.seamColor}" title="The seam's colour">`);
         if (p) {
@@ -541,7 +644,7 @@
             + btn("cut", "✂ Cut-line layer", "A stroke-only layer of the cut lines over this one (each edge once, the border too) - the Laser panel's Line job cuts it")
             + btn("export", "⤓ .svg + .dxf", "The cut lines in mm (the page's dpi) for vinyl cutters, lasers and CNC - saved in the project's dtp folder and downloaded")
             + btn("off", "✕ Remove", "Take the puzzle off this layer");
-        } else h += `<span style="color:var(--pc-dim)"> click a layer (a picture, a shape, a text) to cut it into ${gl ? "stained glass" : "pieces"} - with a selection: only inside it; then click a ${gl ? "pane" : "piece"} to take it out</span>`;
+        } else h += `<span style="color:var(--pc-dim)"> click a layer (a picture, a shape, a text) to cut it into ${gl ? "stained glass" : opt.look === "stone" ? "a stone wall" : "pieces"} - with a selection: only inside it; then click a ${gl ? "pane" : "piece"} to take it out</span>`;
         return h;
       },
       bindOptions(o) {
@@ -550,9 +653,9 @@
         o.querySelectorAll("[data-pz]").forEach((el) => {
           const k = el.dataset.pz, cut = ["rows", "cols", "knob"].includes(k);
           el.onkeydown = (e) => e.stopPropagation();
-          const val = () => (k === "seamColor" || k === "leadColor" ? el.value : +el.value);
+          const val = () => (k === "seamColor" || k === "leadColor" || k === "mortarColor" ? el.value : +el.value);
           el.oninput = () => {
-            opt[k] = val(); const s = o.querySelector(`[data-pzv="${k}"]`); if (s) s.textContent = el.value + ({ knob: "%", depth: "%", fillet: "px", light: "°", seam: "px", lead: "px", glass: "%", tint: "%" }[k] || "");
+            opt[k] = val(); const s = o.querySelector(`[data-pzv="${k}"]`); if (s) s.textContent = el.value + ({ knob: "%", depth: "%", fillet: "px", light: "°", seam: "px", lead: "px", glass: "%", tint: "%", mortar: "px", stoneTint: "%" }[k] || "");
             if (pzOf(L()) && !cut && el.type !== "number") { put(L(), { [k]: opt[k] }, true); }   // live: fast now (the distance field is kept per cut)
           };
           el.onchange = () => {
@@ -564,13 +667,20 @@
         });
         o.querySelectorAll("[data-pzl]").forEach((b) => { b.onclick = () => {                     // 3.331.0: 🧩 Pieces | 🪟 Stained glass
           opt.look = b.dataset.pzl; store.set("opt", opt);
-          if (pzOf(L())) busy(opt.look === "glass" ? "Leading the glass" : "Shading the pieces", () => put(L(), { look: opt.look }, false, opt.look === "glass" ? "🪟 stained glass" : "🧩 puzzle pieces")); else { E.renderOptions(); E.drawOverlay(); }
+          if (pzOf(L())) busy({ glass: "Leading the glass", stone: "Cutting the stones" }[opt.look] || "Shading the pieces", () => put(L(), { look: opt.look }, false, { glass: "🪟 stained glass", stone: "🧱 stone wall" }[opt.look] || "🧩 puzzle pieces")); else { E.renderOptions(); E.drawOverlay(); }
         }; });
+        const ts = o.querySelector("[data-pzt]");                            // 3.332.0: 🧱 the texture (procedural, or a layer)
+        if (ts) ts.onchange = () => {
+          const v = ts.value, T = /^L:/.test(v) ? S.layers.find((x) => x.id === +v.slice(2)) : null;
+          Object.assign(opt, T ? { texture: "layer", texLayer: T.id, texName: T.name } : { texture: v, texLayer: 0, texName: "" }); store.set("opt", opt);
+          if (pzOf(L())) busy("Cutting the stones", () => put(L(), { texture: opt.texture, texLayer: opt.texLayer, texName: opt.texName }, false, "🧱 stone texture"));
+        };
         const n = o.querySelector("[data-pzn]"); if (n) { n.onkeydown = (e) => e.stopPropagation(); n.onchange = () => { nRandom = clamp(Math.round(+n.value) || 1, 1, 999); store.set("nrandom", nRandom); }; }
         o.querySelectorAll("[data-pzb]").forEach((b) => {
           b.onclick = () => {
             const k = b.dataset.pzb;
             if (k === "export") { exportCut(L()); return; }                 // its own busy pill (H3Busy.task)
+            if (k === "texfile") { pickTexture(); return; }
             if (k === "seed") { opt.seed = 1 + Math.floor(Math.random() * 999998); store.set("opt", opt); if (!pzOf(L())) return; }
             busy({ seed: "Cutting the pieces", random: "Taking pieces out", back: "Putting the pieces back", layers: "Making a layer per piece", cut: "Drawing the cut lines", off: "Taking the puzzle off" }[k] || "Working",
               () => { if (k === "seed") recut(L(), { seed: opt.seed }, "🧩 a new cut"); else if (k === "random") removeRandom(L(), nRandom); else if (k === "back") putBack(L()); else if (k === "layers") toLayers(L()); else if (k === "cut") cutLayer(L()); else if (k === "off") off(L()); });
@@ -586,7 +696,7 @@
         if (!okLayer(L)) { say("🧩 click a layer - a picture, a shape, a text - to cut it into puzzle pieces"); return false; }
         if (S.active !== i) E.setActive(i);
         const sc = S.sel && E.selCanvas ? E.selCanvas() : null;                 // 3.331.0: a selection = only inside it (a new layer cut to it)
-        if (sc) { busy("Cutting the selection into " + (opt.look === "glass" ? "stained glass" : "pieces"), () => inSelection(L, sc)); return false; }
+        if (sc) { busy("Cutting the selection into " + ({ glass: "stained glass", stone: "stones" }[opt.look] || "pieces"), () => inSelection(L, sc)); return false; }
         busy("Cutting \"" + L.name + "\" into pieces", () => apply(L)); return false;
       },
       move() { /* clicks only */ },
@@ -609,9 +719,16 @@
         else if (okLayer(L) && !pzOf(L)) busy("Leading the glass", () => apply(L));
         else if (pzOf(L)) busy("Leading the glass", () => put(L, { look: "glass" }, false, "🪟 stained glass"));
       }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
+      E.ui.addCmd("flt.stone", "🧱 Stone Wall…", "", () => {          // 3.332.0: the puzzle tool set to a stone wall (broken tiles = stones)
+        opt.look = "stone"; opt.style = "broken"; store.set("opt", opt); E.setTool("puzzle");
+        const L = E.layer(), sc = S.sel && E.selCanvas ? E.selCanvas() : null;
+        if (okLayer(L) && sc) busy("Cutting the selection into stones", () => inSelection(L, sc));
+        else if (okLayer(L) && !pzOf(L)) busy("Cutting the stones", () => apply(L));
+        else if (pzOf(L)) busy("Cutting the stones", () => put(L, { look: "stone", style: opt.style }, false, "🧱 stone wall"));
+      }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
       E.ui.addCmd("flt.puzzle", "🧩 Puzzle Pieces…", "", () => { E.setTool("puzzle"); if (!pzOf(E.layer())) busy("Cutting the layer into pieces", () => apply(E.layer())); }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
     }
-    E.puzzle = { busy, inSelection, apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt) };
+    E.puzzle = { busy, inSelection, textureFromImage, apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt) };
   }
   api.install = install;
   root.PCPuzzle = api;

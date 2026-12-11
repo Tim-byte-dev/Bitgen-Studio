@@ -14,7 +14,7 @@ let pass = 0, fail = 0;
 const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 600))); } };
 const d0 = P.norm({}), n = P.norm({ look: "glass", lead: 99, glass: 0, tint: -3, leadColor: "grey" }), x = P.norm({ look: "mirror" });
 check("looks: 🧩 pieces (the default) and 🪟 stained glass; lead 1..40 px (6), glass 5..100 % (75), tint 0..100 % (70), a bad lead colour = #3b3b3b",
-  JSON.stringify(Object.keys(P.LOOKS)) === '["pieces","glass"]' && d0.look === "pieces" && d0.lead === 6 && d0.glass === 75 && d0.tint === 70 && n.look === "glass" && n.lead === 40 && n.glass === 5 && n.tint === 0 && n.leadColor === "#3b3b3b" && x.look === "pieces", [d0.look, n]);
+  /^\["pieces","glass"/.test(JSON.stringify(Object.keys(P.LOOKS))) &&   /* 3.332.0: + 🧱 stone */ d0.look === "pieces" && d0.lead === 6 && d0.glass === 75 && d0.tint === 70 && n.look === "glass" && n.lead === 40 && n.glass === 5 && n.tint === 0 && n.leadColor === "#3b3b3b" && x.look === "pieces", [d0.look, n]);
 const cols = Array.from({ length: 30 }, (_, i) => P.glassColor(5, i));
 check("each pane's jewel colour: from the palette, the same seed = the same colours, several different ones", cols.every((c) => P.GLASS.includes(c)) && JSON.stringify(cols) === JSON.stringify(Array.from({ length: 30 }, (_, i) => P.glassColor(5, i))) && new Set(cols).size >= 6, cols.slice(0, 8));
 const W = 31, H = 5, on = new Uint8Array(W * H); for (let y = 0; y < H; y++) on[y * W + 15] = 1;
@@ -31,7 +31,7 @@ check("the flat middle of a piece is skipped (nothing drawn past the fillet), th
 const SRC = fs.readFileSync(path.join(IE, "pcpuzzle.js"), "utf8"), DOC = fs.readFileSync(path.join(IE, "pcdoc.js"), "utf8");
 check("the busy pill (H3Busy.heavy, painted first) on every tool action: a click on a layer / a piece, a recut, 🎲, Remove N, Put back, pieces to layers, cut lines, the Look, Filter",
   /function busy\(words, fn\)/.test(SRC) && /H\.heavy\("🧩 " \+ words/.test(SRC) && /busy\("Cutting \\"" \+ L\.name/.test(SRC) && /Taking the piece out", \(\) => toggle/.test(SRC) && /busy\("Cutting the pieces", \(\) => recut/.test(SRC)
-  && /random: "Taking pieces out", back: "Putting the pieces back", layers: "Making a layer per piece", cut: "Drawing the cut lines"/.test(SRC) && /busy\(opt\.look === "glass" \? "Leading the glass"/.test(SRC));
+  && /random: "Taking pieces out", back: "Putting the pieces back", layers: "Making a layer per piece", cut: "Drawing the cut lines"/.test(SRC) && /busy\(\{ glass: "Leading the glass"/.test(SRC));
 check("the distance field kept per cut (Depth / Fillet / Light° / Lead only redo the shading); the overlay drawn over the puzzle's box only",
   /distCache\.get\(dkey\)/.test(SRC) && /distField\(on, w, h, 43\)/.test(SRC) && /const t = env\.newCanvas\(r\.c\.width, r\.c\.height\)/.test(SRC));
 check("🪟 in pcdoc.styled: the uncut layer kept (pzSrc) so the lead stays round a pane taken out; panes tinted (source-atop) and see-through (glass %)",

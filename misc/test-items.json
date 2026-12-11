@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.332.0": [
+      {
+        "id": "stone-make",
+        "text": "Filter ▸ 🧱 Stone Wall… on a layer: broken-tile stones of granite with sunk mortar; try Texture = Sandstone and Slate, Mortar width / colour, Depth / Fillet; add a drop shadow for relief",
+        "where": "Image editor ▸ Filter ▸ 🧱 Stone Wall… (or the 🧩 bar's Look)"
+      },
+      {
+        "id": "stone-texture",
+        "text": "Texture = one of your layers (🖼 in the list) or 📂 Picture… (a file - it comes in as a hidden layer at the bottom): each stone is cut from a different part of it",
+        "where": "Image editor ▸ 🧩 Puzzle tool's bar ▸ Texture"
+      },
+      {
+        "id": "stone-hole",
+        "text": "Click a stone to take it out: a clean hole showing the layer below; Colour % tints the stones with the layer's own colours (a photo becomes a stone mosaic)",
+        "where": "Image editor ▸ 🧩 Puzzle tool"
+      }
+    ],
     "3.331.0": [
       {
         "id": "puzzle-busy",
