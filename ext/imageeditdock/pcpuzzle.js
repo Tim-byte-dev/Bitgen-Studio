@@ -30,7 +30,12 @@
   "use strict";
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const STYLES = { classic: "🧩 Classic", square: "▣ Square knobs", wonky: "〰 Wonky", broken: "💔 Broken tiles" };
-  const DEF = { on: true, style: "classic", rows: 4, cols: 6, seed: 1, knob: 22, removed: [], seam: 1, seamColor: "#000000", depth: 45, fillet: 5, light: 135, box: null };
+  const DEF = { on: true, style: "classic", rows: 4, cols: 6, seed: 1, knob: 22, removed: [], seam: 1, seamColor: "#000000", depth: 45, fillet: 5, light: 135, box: null,
+    look: "pieces", lead: 6, leadColor: "#3b3b3b", glass: 75, tint: 70 };   // 3.331.0: 🪟 stained glass (look, lead px, lead colour, glass %, tint %)
+  const LOOKS = { pieces: "🧩 Pieces", glass: "🪟 Stained glass" };
+  /** 3.331.0: the jewel colours a stained-glass pane is tinted with (one per pane, from the seed) */
+  const GLASS = ["#b3122e", "#1d3fa8", "#138a3a", "#e09a12", "#6b2a9a", "#0e8c8c", "#2a62d8", "#f2c418", "#d9487a", "#c9dde0", "#7a1f12", "#4c9e2f"];
+  const glassColor = (seed, id) => GLASS[Math.floor(rngOf(seed, 9, id)() * GLASS.length)];
   /** a puzzle with sane values */
   function norm(p) {
     const o = Object.assign({}, DEF, p || {});
@@ -41,6 +46,9 @@
     }
     o.rows = Math.round(o.rows); o.cols = Math.round(o.cols); o.seed = Math.round(o.seed);
     if (!/^#[0-9a-f]{6}$/i.test(String(o.seamColor))) o.seamColor = DEF.seamColor;
+    if (!LOOKS[o.look]) o.look = "pieces";                                   // 3.331.0: 🪟
+    for (const [k, a, b] of [["lead", 1, 40], ["glass", 5, 100], ["tint", 0, 100]]) { const v = +o[k]; o[k] = Number.isFinite(v) ? clamp(v, a, b) : DEF[k]; }
+    if (!/^#[0-9a-f]{6}$/i.test(String(o.leadColor))) o.leadColor = DEF.leadColor;
     o.removed = Array.from(new Set((Array.isArray(o.removed) ? o.removed : []).map((v) => Math.round(+v)).filter((v) => Number.isFinite(v) && v >= 0))).sort((a, b) => a - b);
     o.box = Array.isArray(o.box) && o.box.length === 4 && o.box.every((v) => Number.isFinite(+v)) && +o.box[2] >= 1 && +o.box[3] >= 1 ? o.box.map((v) => Math.round(+v * 100) / 100) : null;
     return o;
@@ -239,22 +247,29 @@
   }
   /** how far (px) each pixel is from the nearest cut line (on = 1 where a line is), capped at cap - a two-pass chamfer (3-4) */
   function distField(on, W, H, cap) {
+    // 3.331.0: plain comparisons in the inner loops (no Math.min) - about 3x faster on a 12-Mpx layer
     const BIG = 1e9, d = new Float32Array(W * H);
     for (let i = 0; i < W * H; i++) d[i] = on[i] ? 0 : BIG;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x; let v = d[i]; if (!v) continue;
-      if (x > 0) v = Math.min(v, d[i - 1] + 3);
-      if (y > 0) { v = Math.min(v, d[i - W] + 3); if (x > 0) v = Math.min(v, d[i - W - 1] + 4); if (x < W - 1) v = Math.min(v, d[i - W + 1] + 4); }
-      d[i] = v;
+    for (let y = 0; y < H; y++) {
+      const r = y * W, up = y > 0;
+      for (let x = 0; x < W; x++) {
+        const i = r + x; let v = d[i]; if (v === 0) continue; let t;
+        if (x > 0) { t = d[i - 1] + 3; if (t < v) v = t; }
+        if (up) { const u = i - W; t = d[u] + 3; if (t < v) v = t; if (x > 0) { t = d[u - 1] + 4; if (t < v) v = t; } if (x < W - 1) { t = d[u + 1] + 4; if (t < v) v = t; } }
+        d[i] = v;
+      }
     }
-    for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) {
-      const i = y * W + x; let v = d[i]; if (!v) continue;
-      if (x < W - 1) v = Math.min(v, d[i + 1] + 3);
-      if (y < H - 1) { v = Math.min(v, d[i + W] + 3); if (x < W - 1) v = Math.min(v, d[i + W + 1] + 4); if (x > 0) v = Math.min(v, d[i + W - 1] + 4); }
-      d[i] = v;
+    for (let y = H - 1; y >= 0; y--) {
+      const r = y * W, dn = y < H - 1;
+      for (let x = W - 1; x >= 0; x--) {
+        const i = r + x; let v = d[i]; if (v === 0) continue; let t;
+        if (x < W - 1) { t = d[i + 1] + 3; if (t < v) v = t; }
+        if (dn) { const u = i + W; t = d[u] + 3; if (t < v) v = t; if (x < W - 1) { t = d[u + 1] + 4; if (t < v) v = t; } if (x > 0) { t = d[u - 1] + 4; if (t < v) v = t; } }
+        d[i] = v;
+      }
     }
     const c = cap == null ? 1e6 : cap;
-    for (let i = 0; i < W * H; i++) d[i] = Math.min(c, d[i] / 3);
+    for (let i = 0; i < W * H; i++) { const v = d[i] / 3; d[i] = v < c ? v : c; }
     return d;
   }
   /** a piece's height at a distance from its cut edge: a rounded (quarter-circle) edge fillet px wide, flat beyond */
@@ -264,18 +279,34 @@
   function reliefRGBA(dist, W, H, o) {
     const k = clamp(+o.depth || 0, 0, 100) / 100, f = Math.max(0.5, +o.fillet || 0), a = (+o.light || 135) * Math.PI / 180, lx = Math.cos(a), ly = -Math.sin(a);
     const h = new Float32Array(W * H), out = new Uint8ClampedArray(W * H * 4);
-    for (let i = 0; i < W * H; i++) h[i] = heightAt(dist[i], f);
     if (!k) return out;
-    const gain = 1.4 * k * Math.max(1, f);
+    for (let i = 0; i < W * H; i++) h[i] = dist[i] >= f ? 1 : heightAt(dist[i], f);
+    const gain = 1.4 * k * Math.max(1, f), far = f + 1.5;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x, gx = (h[x < W - 1 ? i + 1 : i] - h[x > 0 ? i - 1 : i]) / 2, gy = (h[y < H - 1 ? i + W : i] - h[y > 0 ? i - W : i]) / 2;
+      const i = y * W + x; if (dist[i] > far) continue;   // 3.331.0: the flat middle of a piece (its neighbours are flat too) - nothing to shade
+      const gx = (h[x < W - 1 ? i + 1 : i] - h[x > 0 ? i - 1 : i]) / 2, gy = (h[y < H - 1 ? i + W : i] - h[y > 0 ? i - W : i]) / 2;
       const s = -(gx * lx + gy * ly) * gain; if (Math.abs(s) < 0.01) continue;
       const o4 = i * 4, al = Math.min(0.85, Math.abs(s));
       if (s > 0) { out[o4] = out[o4 + 1] = out[o4 + 2] = 255; } out[o4 + 3] = Math.round(al * 255);
     }
     return out;
   }
-  const api = { STYLES, DEF, norm, rngOf, generate, pieceAt, edgesOf, subOf, flattenSegs, revSegs, svgOf, dxfOf, distField, heightAt, reliefRGBA, polyArea };
+  /** 3.331.0: 🪟 the LEAD CAMES of stained glass from a distance field: a raised, rounded ridge lead px wide on every cut line, lit from
+   *  light° (a highlight on the side facing it, dark on the other) -> rgba (its edge anti-aliased) */
+  function leadRGBA(dist, W, H, o) {
+    const r = Math.max(0.5, (+o.lead || DEF.lead) / 2), a = (+o.light || 135) * Math.PI / 180, lx = Math.cos(a), ly = -Math.sin(a), lz = 0.75;
+    const n0 = parseInt(String(o.leadColor || DEF.leadColor).slice(1), 16), cr = (n0 >> 16) & 255, cg = (n0 >> 8) & 255, cb = n0 & 255;
+    const h = new Float32Array(W * H), out = new Uint8ClampedArray(W * H * 4), lim = r + 0.75;
+    for (let i = 0; i < W * H; i++) { const d = dist[i]; if (d < r) { const t = d / r; h[i] = Math.sqrt(1 - t * t) * r; } }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, d = dist[i]; if (d >= lim) continue;
+      const gx = (h[x < W - 1 ? i + 1 : i] - h[x > 0 ? i - 1 : i]) / 2, gy = (h[y < H - 1 ? i + W : i] - h[y > 0 ? i - W : i]) / 2;
+      const nl = Math.hypot(gx, gy, 1), lam = Math.max(0, (-gx * lx - gy * ly + lz) / (nl * Math.hypot(lx, ly, lz))), k = 0.35 + 0.95 * lam, sp = Math.pow(lam, 18) * 120;
+      const o4 = i * 4; out[o4] = cr * k + sp; out[o4 + 1] = cg * k + sp; out[o4 + 2] = cb * k + sp; out[o4 + 3] = Math.round(clamp(r + 0.5 - d, 0, 1) * 255);
+    }
+    return out;
+  }
+  const api = { STYLES, LOOKS, GLASS, glassColor, leadRGBA, DEF, norm, rngOf, generate, pieceAt, edgesOf, subOf, flattenSegs, revSegs, svgOf, dxfOf, distField, heightAt, reliefRGBA, polyArea };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
   /* ================================ the canvases pcdoc.styled draws ================================ */
@@ -305,38 +336,55 @@
   /** the layer with its removed pieces cut out - a CLEAN HOLE (drawn before the shadows, so the drop shadow falls into it) */
   function cutContent(env, L, content, pz, W, H) {
     const o = norm(pz); if (!o.on) return content;
-    const gen = genFor(pz, content, W, H); if (!gen || !o.removed.length) return content;
+    const gen = genFor(pz, content, W, H), glass = o.look === "glass"; if (!gen || (!o.removed.length && !glass)) return content;
     const c = env.newCanvas(W, H), g = c.getContext("2d"); g.drawImage(content, 0, 0);
+    if (glass && o.tint > 0) {                                               // 3.331.0: 🪟 each pane its jewel colour over the layer's own
+      g.globalCompositeOperation = "source-atop"; g.globalAlpha = o.tint / 100;
+      for (const pc of gen.pieces) { g.fillStyle = glassColor(o.seed, pc.id); g.fill(path2d(pc.segs)); }
+      g.globalAlpha = 1;
+    }
     g.globalCompositeOperation = "destination-out";
     for (const id of o.removed) { const pc = gen.pieces[id]; if (pc) g.fill(path2d(pc.segs)); }
     g.globalCompositeOperation = "source-over";
-    return c;
+    if (!glass || o.glass >= 100) return c;
+    const t = env.newCanvas(W, H), tg = t.getContext("2d"); tg.globalAlpha = o.glass / 100; tg.drawImage(c, 0, 0);   // see-through panes
+    return t;
   }
-  const reliefCache = new Map();
+  const reliefCache = new Map(), distCache = new Map();
   /** the pieces' light and shade (DEPTH, FILLET, LIGHT°) + the seams, over the box - remembered by its numbers */
   function reliefOf(env, gen, o, W, H) {
     const [bx, by, bw, bh] = gen.o.box, x0 = clamp(Math.floor(bx) - 2, 0, W), y0 = clamp(Math.floor(by) - 2, 0, H), x1 = clamp(Math.ceil(bx + bw) + 2, 0, W), y1 = clamp(Math.ceil(by + bh) + 2, 0, H);
     const w = x1 - x0, h = y1 - y0; if (w < 2 || h < 2) return null;
-    const key = [gen.key, o.depth, o.fillet, o.light, o.seam, o.seamColor, W, H].join("|");
+    const glass = o.look === "glass", key = [gen.key, o.look, o.depth, o.fillet, o.light, glass ? o.lead + o.leadColor : o.seam + o.seamColor, W, H].join("|");
     if (reliefCache.has(key)) return reliefCache.get(key);
-    const m = env.newCanvas(w, h), mg = m.getContext("2d");
-    mg.translate(-x0, -y0); mg.lineWidth = 1.2; mg.strokeStyle = "#000"; strokeEdges(mg, gen.edges);
-    const md = mg.getImageData(0, 0, w, h).data, on = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) on[i] = md[i * 4 + 3] > 40 ? 1 : 0;
-    const rgba = reliefRGBA(distField(on, w, h, o.fillet + 3), w, h, o);
+    // 3.331.0: the distance field is kept per cut (capped at the biggest fillet), so Depth / Fillet / Light° only redo the shading
+    const dkey = [gen.key, x0, y0, w, h].join("|");
+    let dist = distCache.get(dkey);
+    if (!dist) {
+      const m = env.newCanvas(w, h), mg = m.getContext("2d");
+      mg.translate(-x0, -y0); mg.lineWidth = 1.2; mg.strokeStyle = "#000"; strokeEdges(mg, gen.edges);
+      const md = mg.getImageData(0, 0, w, h).data, on = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) on[i] = md[i * 4 + 3] > 40 ? 1 : 0;
+      dist = distField(on, w, h, 43); distCache.set(dkey, dist); if (distCache.size > 3) distCache.delete(distCache.keys().next().value);
+    }
+    const rgba = reliefRGBA(dist, w, h, o);
     const c = env.newCanvas(w, h), cg = c.getContext("2d"), id = cg.createImageData(w, h); id.data.set(rgba); cg.putImageData(id, 0, 0);
-    if (o.seam > 0) { cg.translate(-x0, -y0); cg.globalAlpha = 0.75; cg.lineWidth = o.seam; cg.strokeStyle = o.seamColor; strokeEdges(cg, gen.edges.filter((e) => !e.border)); }
+    if (glass) {                                                             // 3.331.0: 🪟 the raised lead cames over the panes
+      const l = env.newCanvas(w, h), lg = l.getContext("2d"), li = lg.createImageData(w, h); li.data.set(leadRGBA(dist, w, h, o)); lg.putImageData(li, 0, 0); cg.drawImage(l, 0, 0);
+    } else if (o.seam > 0) { cg.translate(-x0, -y0); cg.globalAlpha = 0.75; cg.lineWidth = o.seam; cg.strokeStyle = o.seamColor; strokeEdges(cg, gen.edges.filter((e) => !e.border)); }
     const out = { c, x0, y0 };
     reliefCache.set(key, out); if (reliefCache.size > 6) reliefCache.delete(reliefCache.keys().next().value);
     return out;
   }
   /** over the layer (content = its pixels with the holes cut): each piece shaded as a real piece, the seams between them */
-  function drawRelief(env, L, content, pz, W, H, g) {
-    const o = norm(pz); if (!o.on || (!(o.depth > 0) && !(o.seam > 0))) return;
+  function drawRelief(env, L, content, pz, W, H, g, src) {
+    const o = norm(pz); if (!o.on || (!(o.depth > 0) && !(o.seam > 0) && o.look !== "glass")) return;
     const gen = genFor(pz, null, W, H); if (!gen) return;
     const r = reliefOf(env, gen, o, W, H); if (!r) return;
-    const t = env.newCanvas(W, H), tg = t.getContext("2d"); tg.drawImage(r.c, r.x0, r.y0);
-    tg.globalCompositeOperation = "destination-in"; tg.drawImage(content, 0, 0); tg.globalCompositeOperation = "source-over";
-    g.drawImage(t, 0, 0);
+    // 3.331.0: over the puzzle's box only (not a whole-page canvas each redraw)
+    const t = env.newCanvas(r.c.width, r.c.height), tg = t.getContext("2d"); tg.drawImage(r.c, 0, 0);
+    // 🪟 the lead keeps to the layer's own shape (src = before the cut: a pane taken out leaves its lead frame), the pieces' shading to the cut
+    tg.globalCompositeOperation = "destination-in"; tg.drawImage(o.look === "glass" && src ? src : content, -r.x0, -r.y0); tg.globalCompositeOperation = "source-over";
+    g.drawImage(t, r.x0, r.y0);
   }
   /** 3.330.0: ONE piece's light and shade on a canvas of its own box (x0, y0, w x h) - from its own outline, so a huge picture (a
    *  photo mosaic up to 12000 px) never needs one distance field for the whole of it. newCanvas(w, h); o = {depth, fillet, light} */
@@ -369,8 +417,19 @@
       const p = norm(Object.assign({}, opt, patch || {}, { on: true, removed: [], box }));
       E.setLayer(L, "🧩 puzzle pieces", (x) => { x.styles = Object.assign({}, x.styles); x.styles.puzzle = p; });
       const n = generate(p).pieces.length; ev("ie_puzzle", n);
-      say(`🧩 "${L.name}" is a ${STYLES[p.style].replace(/^\S+ /, "").toLowerCase()} puzzle of ${n} pieces - click a piece to take it out (a clean hole; give the layer a drop shadow for depth), Depth / Fillet on the bar`);
+      say(p.look === "glass" ? `🪟 "${L.name}" is stained glass - ${n} panes, raised lead lines; Lead / Glass / Tint on the bar, click a pane to take it out` : `🧩 "${L.name}" is a ${STYLES[p.style].replace(/^\S+ /, "").toLowerCase()} puzzle of ${n} pieces - click a piece to take it out (a clean hole; give the layer a drop shadow for depth), Depth / Fillet on the bar`);
       return true;
+    }
+    /** 3.331.0 (Tim: "we could put it in a shape or selection"): the layer's pixels inside the selection become a new layer above it,
+        and that one gets the puzzle / stained glass (a shape layer is already only its shape) - one undo step for the pair */
+    function inSelection(L, sc) {
+      const W = L.canvas.width, H = L.canvas.height, N = E.makeLayer(L.name + (opt.look === "glass" ? " (stained glass)" : " (puzzle)"), W, H, "pixel"), g = N.canvas.getContext("2d");
+      g.drawImage(L.canvas, 0, 0); g.globalCompositeOperation = "destination-in"; g.drawImage(sc, 0, 0); g.globalCompositeOperation = "source-over";
+      const box = boxOfCanvas(N.canvas, W, H); if (!box) { say("🧩 nothing of \"" + L.name + "\" is inside the selection"); return false; }
+      const p = norm(Object.assign({}, opt, { on: true, removed: [], box })); N.styles = { puzzle: p };
+      const idx = S.layers.indexOf(L), ok = E.structOp(opt.look === "glass" ? "🪟 stained glass in the selection" : "🧩 puzzle in the selection", () => { S.layers.splice(idx + 1, 0, N); S.active = idx + 1; });
+      if (ok) { ev("ie_puzzle_sel", generate(p).pieces.length); say(`${opt.look === "glass" ? "🪟 stained glass" : "🧩 a puzzle"} inside the selection - a new layer "${N.name}" over "${L.name}" (${generate(p).pieces.length} ${opt.look === "glass" ? "panes" : "pieces"})`); }
+      return ok;
     }
     /** change the layer's puzzle (live = while a slider moves; one undo step when it is let go) */
     function put(L, patch, live, label) {
@@ -448,6 +507,14 @@
         return r;
       } catch (e) { say("⤓ the cut lines were not saved: " + e.message); return null; }
     }
+    /** 3.331.0 (Tim: "it needs to show working while it is doing its work - at first it looked like it didn't work but it was just
+        slow"): every puzzle action from the tool runs under the busy pill - painted FIRST, then the work and the redraw */
+    function busy(words, fn) {
+      const done = () => { E.renderOptions(); E.drawOverlay(); };
+      const H = root.H3Busy;
+      if (!H || !H.heavy) { try { fn(); } finally { done(); } return Promise.resolve(); }
+      return H.heavy("🧩 " + words, () => { fn(); done(); }).catch((e) => say("🧩 " + (e && e.message ? e.message : e)));
+    }
     /* ---------------- the tool ---------------- */
     const rng = (k, label, v, min, max, title, unit) => `<label title="${title}">${label} <input type="range" data-pz="${k}" min="${min}" max="${max}" value="${v}" style="width:70px"> <span data-pzv="${k}">${v}${unit || ""}</span></label>`;
     const num = (k, label, v, min, max, title) => `<label title="${title}">${label} <input type="number" data-pz="${k}" min="${min}" max="${max}" value="${v}" style="width:46px"></label>`;
@@ -456,60 +523,71 @@
       id: "puzzle", name: "Puzzle", cursor: "pointer",
       options() {
         const p = pzOf(E.layer()); if (p) opt = strip(norm(Object.assign({}, opt, p)));
-        let h = Object.entries(STYLES).map(([id, lab]) => `<button class="ghost kxsm${opt.style === id ? " on" : ""}" type="button" data-pzs="${id}" title="${{ classic: "Classic jigsaw pieces with round knobs", square: "Pieces with square knobs", wonky: "Hand-cut: the knobs and corners wander", broken: "Broken tiles: irregular cracked pieces, no knobs - a broken-tile mosaic" }[id]}">${lab}</button>`).join("") + `<span class="sep"></span>`;
+        const gl = opt.look === "glass";
+        let h = Object.entries(LOOKS).map(([id, lab]) => `<button class="ghost kxsm${opt.look === id ? " on" : ""}" type="button" data-pzl="${id}" title="${id === "glass" ? "Stained glass: raised lead lines on every cut, see-through panes tinted jewel colours" : "Jigsaw pieces: rounded edges and seams"}">${lab}</button>`).join("") + `<span class="sep"></span>`;   // 3.331.0
+        h += Object.entries(STYLES).map(([id, lab]) => `<button class="ghost kxsm${opt.style === id ? " on" : ""}" type="button" data-pzs="${id}" title="${{ classic: "Classic jigsaw pieces with round knobs", square: "Pieces with square knobs", wonky: "Hand-cut: the knobs and corners wander", broken: "Broken tiles: irregular cracked pieces, no knobs - a broken-tile mosaic" }[id]}">${lab}</button>`).join("") + `<span class="sep"></span>`;
         h += num("rows", "Rows", opt.rows, 1, 60, "How many rows of pieces") + num("cols", "Cols", opt.cols, 1, 60, "How many columns of pieces")
           + rng("knob", opt.style === "broken" ? "Jagged" : "Knob", opt.knob, 5, 40, opt.style === "broken" ? "How jagged the cracks are" : "How big the knobs are (% of a piece's side)", "%")
           + btn("seed", "🎲", "A new cut (another seed) - the pieces change, all are put back") + `<span class="sep"></span>`
           + rng("depth", "Depth", opt.depth, 0, 100, "How strong the light and shade on each piece's rounded edges are - so it looks like a real piece", "%")
           + rng("fillet", "Fillet", opt.fillet, 0, 40, "How wide the rounding of each piece's edges is (px)", "px")
           + rng("light", "Light°", opt.light, 0, 360, "Where the light comes from (135 = the top left)", "°")
-          + rng("seam", "Seam", opt.seam, 0, 10, "The cut line between pieces (px, 0 = none)", "px") + `<input type="color" data-pz="seamColor" value="${opt.seamColor}" title="The seam's colour">`;
+          + (gl ? rng("lead", "Lead", opt.lead, 1, 40, "How wide the raised lead lines are (px)", "px") + `<input type="color" data-pz="leadColor" value="${opt.leadColor}" title="The lead's colour">`
+            + rng("glass", "Glass", opt.glass, 5, 100, "How solid the glass is - less = more see-through", "%") + rng("tint", "Tint", opt.tint, 0, 100, "How strongly each pane is tinted its jewel colour (0 = the layer's own colours)", "%")
+            : rng("seam", "Seam", opt.seam, 0, 10, "The cut line between pieces (px, 0 = none)", "px") + `<input type="color" data-pz="seamColor" value="${opt.seamColor}" title="The seam's colour">`);
         if (p) {
           h += `<span class="sep"></span>` + `<input type="number" data-pzn="1" min="1" max="999" value="${nRandom}" style="width:42px" title="How many pieces to take out at random">` + btn("random", "✕ Remove N", "Take that many pieces out at random")
             + btn("back", "↺ Put all back", "Every piece back in") + btn("layers", "⧉ Pieces to layers", "Each piece its own layer (shading kept, the layer's drop shadow on each) - move them about")
             + btn("cut", "✂ Cut-line layer", "A stroke-only layer of the cut lines over this one (each edge once, the border too) - the Laser panel's Line job cuts it")
             + btn("export", "⤓ .svg + .dxf", "The cut lines in mm (the page's dpi) for vinyl cutters, lasers and CNC - saved in the project's dtp folder and downloaded")
             + btn("off", "✕ Remove", "Take the puzzle off this layer");
-        } else h += `<span style="color:var(--pc-dim)"> click a layer (a picture, a shape, a text) to cut it into pieces - then click a piece to take it out</span>`;
+        } else h += `<span style="color:var(--pc-dim)"> click a layer (a picture, a shape, a text) to cut it into ${gl ? "stained glass" : "pieces"} - with a selection: only inside it; then click a ${gl ? "pane" : "piece"} to take it out</span>`;
         return h;
       },
       bindOptions(o) {
         const L = () => E.layer();
-        o.querySelectorAll("[data-pzs]").forEach((b) => { b.onclick = () => { opt.style = b.dataset.pzs; store.set("opt", opt); if (pzOf(L())) recut(L(), { style: opt.style }, "🧩 " + opt.style + " pieces"); E.renderOptions(); E.drawOverlay(); }; });
+        o.querySelectorAll("[data-pzs]").forEach((b) => { b.onclick = () => { opt.style = b.dataset.pzs; store.set("opt", opt); if (pzOf(L())) busy("Cutting the pieces", () => recut(L(), { style: opt.style }, "🧩 " + opt.style + " pieces")); else { E.renderOptions(); E.drawOverlay(); } }; });
         o.querySelectorAll("[data-pz]").forEach((el) => {
           const k = el.dataset.pz, cut = ["rows", "cols", "knob"].includes(k);
           el.onkeydown = (e) => e.stopPropagation();
-          const val = () => (k === "seamColor" ? el.value : +el.value);
+          const val = () => (k === "seamColor" || k === "leadColor" ? el.value : +el.value);
           el.oninput = () => {
-            opt[k] = val(); const s = o.querySelector(`[data-pzv="${k}"]`); if (s) s.textContent = el.value + ({ knob: "%", depth: "%", fillet: "px", light: "°", seam: "px" }[k] || "");
-            if (pzOf(L()) && !cut && el.type !== "number") { put(L(), { [k]: opt[k] }, true); }
+            opt[k] = val(); const s = o.querySelector(`[data-pzv="${k}"]`); if (s) s.textContent = el.value + ({ knob: "%", depth: "%", fillet: "px", light: "°", seam: "px", lead: "px", glass: "%", tint: "%" }[k] || "");
+            if (pzOf(L()) && !cut && el.type !== "number") { put(L(), { [k]: opt[k] }, true); }   // live: fast now (the distance field is kept per cut)
           };
           el.onchange = () => {
             opt[k] = val(); opt = strip(norm(opt)); store.set("opt", opt); if (!pzOf(L())) return;
-            if (cut) recut(L(), { [k]: opt[k] }, "🧩 puzzle " + k); else if (E.commitLive) E.commitLive("🧩 puzzle " + k);
+            if (cut) { busy("Cutting the pieces", () => recut(L(), { [k]: opt[k] }, "🧩 puzzle " + k)); return; }
+            if (E.commitLive) E.commitLive("🧩 puzzle " + k);
             if (el.type === "number") E.renderOptions(); E.drawOverlay();
           };
         });
+        o.querySelectorAll("[data-pzl]").forEach((b) => { b.onclick = () => {                     // 3.331.0: 🧩 Pieces | 🪟 Stained glass
+          opt.look = b.dataset.pzl; store.set("opt", opt);
+          if (pzOf(L())) busy(opt.look === "glass" ? "Leading the glass" : "Shading the pieces", () => put(L(), { look: opt.look }, false, opt.look === "glass" ? "🪟 stained glass" : "🧩 puzzle pieces")); else { E.renderOptions(); E.drawOverlay(); }
+        }; });
         const n = o.querySelector("[data-pzn]"); if (n) { n.onkeydown = (e) => e.stopPropagation(); n.onchange = () => { nRandom = clamp(Math.round(+n.value) || 1, 1, 999); store.set("nrandom", nRandom); }; }
         o.querySelectorAll("[data-pzb]").forEach((b) => {
           b.onclick = () => {
             const k = b.dataset.pzb;
-            if (k === "seed") { opt.seed = 1 + Math.floor(Math.random() * 999998); store.set("opt", opt); if (pzOf(L())) recut(L(), { seed: opt.seed }, "🧩 a new cut"); }
-            else if (k === "random") removeRandom(L(), nRandom); else if (k === "back") putBack(L()); else if (k === "layers") { toLayers(L()); }
-            else if (k === "cut") cutLayer(L()); else if (k === "export") exportCut(L()); else if (k === "off") off(L());
-            E.renderOptions(); E.drawOverlay();
+            if (k === "export") { exportCut(L()); return; }                 // its own busy pill (H3Busy.task)
+            if (k === "seed") { opt.seed = 1 + Math.floor(Math.random() * 999998); store.set("opt", opt); if (!pzOf(L())) return; }
+            busy({ seed: "Cutting the pieces", random: "Taking pieces out", back: "Putting the pieces back", layers: "Making a layer per piece", cut: "Drawing the cut lines", off: "Taking the puzzle off" }[k] || "Working",
+              () => { if (k === "seed") recut(L(), { seed: opt.seed }, "🧩 a new cut"); else if (k === "random") removeRandom(L(), nRandom); else if (k === "back") putBack(L()); else if (k === "layers") toLayers(L()); else if (k === "cut") cutLayer(L()); else if (k === "off") off(L()); });
           };
         });
       },
       down(e, fx, fy) {
         const cur = E.layer(), gc = genOf(cur);
-        if (gc) { const id = pieceAt(gc, fx, fy); if (id >= 0) { toggle(cur, id); E.drawOverlay(); return false; } }
+        if (gc) { const id = pieceAt(gc, fx, fy); if (id >= 0) { busy(norm(pzOf(cur)).removed.includes(id) ? "Putting the piece back" : "Taking the piece out", () => toggle(cur, id)); return false; } }
         const i = E.reflect && E.reflect.pickAt ? E.reflect.pickAt(fx, fy) : S.active, L = i >= 0 ? S.layers[i] : null;
         const g = genOf(L);
-        if (g) { if (S.active !== i) E.setActive(i); const id = pieceAt(g, fx, fy); if (id >= 0) toggle(L, id); E.renderOptions(); E.drawOverlay(); return false; }
+        if (g) { if (S.active !== i) E.setActive(i); const id = pieceAt(g, fx, fy); if (id >= 0) busy("Taking the piece out", () => toggle(L, id)); else { E.renderOptions(); E.drawOverlay(); } return false; }
         if (!okLayer(L)) { say("🧩 click a layer - a picture, a shape, a text - to cut it into puzzle pieces"); return false; }
         if (S.active !== i) E.setActive(i);
-        apply(L); E.renderOptions(); E.drawOverlay(); return false;
+        const sc = S.sel && E.selCanvas ? E.selCanvas() : null;                 // 3.331.0: a selection = only inside it (a new layer cut to it)
+        if (sc) { busy("Cutting the selection into " + (opt.look === "glass" ? "stained glass" : "pieces"), () => inSelection(L, sc)); return false; }
+        busy("Cutting \"" + L.name + "\" into pieces", () => apply(L)); return false;
       },
       move() { /* clicks only */ },
       up() { /* clicks only */ },
@@ -524,9 +602,16 @@
       g.restore();
     });
     if (E.ui && E.ui.addCmd) {
-      E.ui.addCmd("flt.puzzle", "🧩 Puzzle Pieces…", "", () => { E.setTool("puzzle"); if (!pzOf(E.layer())) apply(E.layer()); E.renderOptions(); E.drawOverlay(); }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
+      E.ui.addCmd("flt.glass", "🪟 Stained Glass…", "", () => {          // 3.331.0: the puzzle tool set to stained glass (broken tiles = glass shapes)
+        opt.look = "glass"; if (opt.style === "classic" || opt.style === "square") opt.style = "broken"; store.set("opt", opt); E.setTool("puzzle");
+        const L = E.layer(), sc = S.sel && E.selCanvas ? E.selCanvas() : null;
+        if (okLayer(L) && sc) busy("Cutting the selection into stained glass", () => inSelection(L, sc));
+        else if (okLayer(L) && !pzOf(L)) busy("Leading the glass", () => apply(L));
+        else if (pzOf(L)) busy("Leading the glass", () => put(L, { look: "glass" }, false, "🪟 stained glass"));
+      }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
+      E.ui.addCmd("flt.puzzle", "🧩 Puzzle Pieces…", "", () => { E.setTool("puzzle"); if (!pzOf(E.layer())) busy("Cutting the layer into pieces", () => apply(E.layer())); }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
     }
-    E.puzzle = { apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt) };
+    E.puzzle = { busy, inSelection, apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt) };
   }
   api.install = install;
   root.PCPuzzle = api;

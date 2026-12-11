@@ -11795,6 +11795,25 @@ pixels (the layer itself is unchanged, so you can still edit it). The tool's bar
   in the project's dtp folder, also downloaded.
 - **✕ Remove** takes the puzzle off the layer. Every change is one undo step.
 
+### 🪟 Stained glass, and the puzzle's busy pill (3.331.0)
+
+The 🧩 Puzzle tool now shows the **busy pill** for everything it does (cutting a layer into pieces, taking a piece out or putting it
+back, a new style / Rows / Cols / 🎲, Remove N, Put all back, Pieces to layers, the cut lines), so a big photo never looks as if nothing
+happened. Moving the Depth, Fillet and Light° sliders is quicker too.
+
+**🪟 Stained glass** is the puzzle's second **Look** (the first buttons on the 🧩 bar: **🧩 Pieces | 🪟 Stained glass**), also at
+**Filter ▸ 🪟 Stained Glass…** (it starts with Broken tiles - the best glass shapes; any style works). Every crack becomes a raised,
+rounded **lead** line, lit from Light°, and each pane becomes see-through glass tinted a jewel colour:
+
+- **Lead** - how wide the lead lines are (px), and their colour.
+- **Glass** - how solid the glass is: less shows more of the layers below through it.
+- **Tint** - how strongly each pane takes its jewel colour (0 = the layer's own colours, see-through).
+- **Click a pane** to take it out: a clean hole, and its lead frame stays, like a broken window.
+
+**In a shape or a selection:** a shape layer becomes glass only inside its shape. With a **selection** active, clicking a layer with
+the 🧩 tool makes a new layer of what is inside the selection (named "… (stained glass)" or "… (puzzle)") and gives it the effect, so
+only that part becomes glass or pieces - one undo step.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.331.0": [
+      {
+        "id": "puzzle-busy",
+        "text": "🧩 Puzzle tool on a big photo: clicking a layer, a piece, a new style / Rows / 🎲, Remove N, Put back, Pieces to layers and the cut lines all show the busy pill while they work; Depth / Fillet / Light° sliders respond faster",
+        "where": "Image editor ▸ 🧩 Puzzle tool"
+      },
+      {
+        "id": "glass-make",
+        "text": "Filter ▸ 🪟 Stained Glass… on a picture: see-through tinted panes with raised lead lines on the cracks; Lead / Glass / Tint on the bar; click a pane to take it out - its lead frame stays",
+        "where": "Image editor ▸ Filter ▸ 🪟 Stained Glass… (or the 🧩 bar's Look)"
+      },
+      {
+        "id": "glass-selection",
+        "text": "Make a selection (e.g. an ellipse), then click the layer with the 🧩 tool: a new layer cut to the selection becomes the stained glass (or puzzle) - only inside it; a shape layer is glass only inside its shape",
+        "where": "Image editor ▸ 🧩 Puzzle tool with a selection"
+      }
+    ],
     "3.330.0": [
       {
         "id": "mosaic-pieces",

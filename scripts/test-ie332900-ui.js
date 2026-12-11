@@ -5,7 +5,8 @@
  * shows through) with the drop shadow falling into it; Depth 80 shades the edges (a piece's middle stays its colour); ✕ Remove N takes
  * 3 more at random, ↺ Put all back; ✂ Cut-line layer = a red stroke-only shape over it (each edge once, 31 with the border); ⧉ Pieces to
  * layers = one layer per piece left, each only its piece; Ctrl+Z puts the puzzle back; ⤓ .svg + .dxf saves a zip; Filter ▸ 🧩 Puzzle
- * Pieces…. Screenshot /tmp/ie3329.png */
+ * Pieces…. 3.331.0 (Tim: "it needs to show working while it is doing its work"): every action from the tool raises the busy pill
+ * (H3Busy.heavy, painted first). Screenshot /tmp/ie3329.png */
 "use strict";
 const path = require("path"), fs = require("fs");
 const { execSync } = require("child_process");
@@ -36,6 +37,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       L.styles = { shadow: { on: true, color: "#000000", opacity: 1, distance: 8, angle: 135, size: 0 } };
       E.addLayer(L, "photo"); E.setActive(E.S.layers.indexOf(L)); E.zoomFit && E.zoomFit();
       E.setTool("puzzle");
+      window.__pzBusy = []; const H = window.H3Busy, h0 = H.heavy; H.heavy = (w, fn) => { window.__pzBusy.push(w); return h0(w, fn); };   // 3.331.0: which actions raise the pill
     });
     await p.waitForTimeout(400);
     const bar = await ev(() => ({ styles: [...document.querySelectorAll("#kxOpts [data-pzs]")].map((x) => x.textContent), depth: !!document.querySelector('#kxOpts input[type=range][data-pz="depth"]'), fillet: !!document.querySelector('#kxOpts input[type=range][data-pz="fillet"]'), rows: !!document.querySelector('#kxOpts [data-pz="rows"]') }));
@@ -63,10 +65,15 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("DEPTH 80 (the bar's slider, one undo step): each piece's edge facing the light is lit, the one facing away shaded; a piece's middle keeps its blue",
       dep.d === 80 && dep.undo === 1 && Math.abs(dep.mid[0] - 32) < 3 && Math.abs(dep.mid[2] - 192) < 3 && dep.lit[0] > dep.mid[0] + 25 && dep.dark[2] < dep.mid[2] - 25, dep);
     await ev(() => { const n = document.querySelector("#kxOpts [data-pzn]"); n.value = 3; n.dispatchEvent(new Event("change")); [...document.querySelectorAll("#kxOpts [data-pzb]")].find((x) => x.dataset.pzb === "random").click(); });
+    await p.waitForTimeout(400);
     const nr = await ev(() => window.imageEditorInstance.E.S.layers.find((x) => x.name === "Photo").styles.puzzle.removed.length);
-    await ev(() => [...document.querySelectorAll("#kxOpts [data-pzb]")].find((x) => x.dataset.pzb === "back").click());
+    await ev(() => [...document.querySelectorAll("#kxOpts [data-pzb]")].find((x) => x.dataset.pzb === "back").click()); await p.waitForTimeout(400);
     const nb = await ev(() => window.imageEditorInstance.E.S.layers.find((x) => x.name === "Photo").styles.puzzle.removed.length);
     check("✕ Remove N (3) takes 3 more out at random; ↺ Put all back = none out", nr === 4 && nb === 0, [nr, nb]);
+    const seed0 = await ev(() => window.imageEditorInstance.E.S.layers.find((x) => x.name === "Photo").styles.puzzle.seed);
+    await ev(() => [...document.querySelectorAll("#kxOpts [data-pzb]")].find((x) => x.dataset.pzb === "seed").click()); await p.waitForTimeout(400);
+    const seed1 = await ev(() => window.imageEditorInstance.E.S.layers.find((x) => x.name === "Photo").styles.puzzle.seed);
+    check("🎲 a new cut (another seed) - 3.331.0 under the busy pill", seed1 !== seed0, [seed0, seed1]);
     await ev(() => [...document.querySelectorAll("#kxOpts [data-pzb]")].find((x) => x.dataset.pzb === "cut").click()); await p.waitForTimeout(300);
     const cut = await ev(() => { const S = window.imageEditorInstance.E.S, i = S.layers.findIndex((x) => x.name === "Photo cut lines"), C = S.layers[i]; return C ? { above: S.layers[i - 1].name, kind: C.shape.kind, subs: C.shape.path.subs.length, open: C.shape.path.subs.every((s) => !s.closed), stroke: C.shape.strokeOn && C.shape.stroke, fill: C.shape.fillOn, ink: C.canvas.getContext("2d").getImageData(200, 120, 1, 1).data[3] } : null; });
     check("✂ Cut-line layer: a red stroke-only shape right above the puzzle - every edge once (31 with the border), drawn on the seams", cut && cut.above === "Photo" && cut.kind === "path" && cut.subs === 31 && cut.open && cut.stroke === "#ff0000" && cut.fill === false && cut.ink > 0, cut);
@@ -83,6 +90,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.screenshot({ path: "/tmp/ie3329.png" });
     const back = await ev(() => { const E = window.imageEditorInstance.E; E.undo(); const L = E.S.layers.find((x) => x.name === "Photo"); return { photo: !!L, pz: !!(L && L.styles.puzzle && L.styles.puzzle.on), pieces: E.S.layers.filter((x) => /^Photo piece /.test(x.name)).length }; });
     check("Ctrl+Z: the puzzle layer back (still a puzzle), the piece layers gone", back.photo && back.pz && back.pieces === 0, back);
+    const pills = await ev(() => window.__pzBusy);
+    check("3.331.0: the busy pill shows for each piece of work - cutting into pieces, a piece out, a recut, Remove N, Put all back, the cut lines, pieces to layers",
+      ["Cutting \"Photo\" into pieces", "Taking the piece out", "Cutting the pieces", "Taking pieces out", "Putting the pieces back", "Drawing the cut lines", "Making a layer per piece"].every((w) => pills.includes("🧩 " + w)), pills);
     const menu = await ev(() => { const c = window.imageEditorInstance.E.ui.CMD.get("flt.puzzle"); return c ? c.label || c.name || c.title || "x" : null; });
     check("Filter ▸ 🧩 Puzzle Pieces… is a command", !!menu, menu);
     check("no page errors", errs.length === 0, errs);

@@ -59,7 +59,7 @@ check("DEPTH 0 = no shading; a bigger FILLET = a wider rounding", r0.every((v) =
 
 const SRC = fs.readFileSync(path.join(IE, "pcpuzzle.js"), "utf8"), DOC = fs.readFileSync(path.join(IE, "pcdoc.js"), "utf8"), IEJ = fs.readFileSync(path.join(IE, "imageedit.js"), "utf8"), UI = fs.readFileSync(path.join(IE, "pcui.js"), "utf8"), EX = JSON.parse(fs.readFileSync(path.join(IE, "ext.json"), "utf8"));
 check("pcdoc.styled: the removed pieces cut out BEFORE the shadows (a clean hole the drop shadow falls into), the shading after the gloss",
-  DOC.indexOf("PZ.cutContent(env, L, content, pz, W, H)") > 0 && DOC.indexOf("PZ.cutContent(env, L, content, pz, W, H)") < DOC.indexOf("for (const s1 of shs)") && DOC.indexOf("PZ.drawRelief(env, L, content, pz, W, H, g)") > DOC.indexOf("RF.glossCanvas(env, content, rf, W, H)"));
+  DOC.indexOf("PZ.cutContent(env, L, content, pz, W, H)") > 0 && DOC.indexOf("PZ.cutContent(env, L, content, pz, W, H)") < DOC.indexOf("for (const s1 of shs)") && DOC.indexOf("PZ.drawRelief(env, L, content, pz, W, H, g") > DOC.indexOf("RF.glossCanvas(env, content, rf, W, H)"));
 check("the page: the 🧩 Puzzle tool in the G group after Reflection (its icon), Filter ▸ 🧩 Puzzle Pieces…, depth + fillet on the bar, installed, loads after pcexplode.js",
   /\["reflect", "[^"]+"\], \["puzzle", "Puzzle Tool/.test(UI) && /\n {4}puzzle: '<path/.test(UI) && /addCmd\("flt\.puzzle", "🧩 Puzzle Pieces…"/.test(SRC) && /rng\("depth", "Depth"/.test(SRC) && /rng\("fillet", "Fillet"/.test(SRC)
   && /win\.PCPuzzle\.install\(E\)/.test(IEJ) && EX.scripts.indexOf("pcpuzzle.js") === EX.scripts.indexOf("pcexplode.js") + 1);
