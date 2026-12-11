@@ -13,7 +13,12 @@
  *     Colour-match the tiles % (each picture's colours shifted toward its tile's, its detail kept), Blend the original over it %, Gap (px + colour), Make it: a new layer here, or a new picture 2× / 3× / 4× / 6× bigger
  *     (a mosaic shows its pictures best big; the longest side is kept to 12000 px).
  * One undo for a layer; a new picture opens as its own document.
- * Pure (Node: scripts/test-31800.js): isPicture, lab, feature, grid, cropOf, match, clean, outSize.
+ * 3.330.0 🧩 PIECES (release 3 of claude/PROPOSAL-PUZZLE.md - Tim: "when user chooses a photo mosaic add an option to make the photos
+ *   into puzzle pieces" ... "so we could even have a broken tile mosaic"): Pieces = None (plain tiles) | 🧩 Classic | ▣ Square knobs |
+ *   〰 Wonky | 💔 Broken tiles - the jigsaw engine (pcpuzzle.js) cut over the mosaic's own grid; each matched picture covers its WHOLE
+ *   piece (the knobs reach past its cell - "cropped a knob larger") and is clipped to it; Knob %, Depth % + Fillet px shade each piece
+ *   (worked out piece by piece - pieceRelief - so a 12000-px mosaic stays light), Gap = the cut line between the pieces.
+ * Pure (Node: scripts/test-31800.js, test-ie333000.js): isPicture, lab, feature, grid, cropOf, coverCrop, match, clean, outSize.
  */
 (function (root) {
   "use strict";
@@ -22,14 +27,16 @@
   const isPicture = (name) => PIC.test(String(name || ""));
   const N = 3;                                              // the 3 x 3 colour layout of a cell / a tile
   const SHAPES = { square: 1, landscape: 4 / 3, portrait: 3 / 4 };
-  const DEF = { across: 60, shape: "square", noRepeat: 3, maxUse: 0, tint: 30, blend: 10, gap: 0, gapColor: "#000000", out: "layer", scale: 3, source: "doc", keep: false };
+  const DEF = { across: 60, shape: "square", noRepeat: 3, maxUse: 0, tint: 30, blend: 10, gap: 0, gapColor: "#000000", out: "layer", scale: 3, source: "doc", keep: false, cut: "none", knob: 22, depth: 40, fillet: 4 };
+  const CUTS = { none: "None - plain tiles", classic: "🧩 Classic", square: "▣ Square knobs", wonky: "〰 Wonky", broken: "💔 Broken tiles" };   // 3.330.0
   const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
   function clean(o) {
     o = o || {};
     return { across: Math.round(num(o.across, 4, 400, DEF.across)), shape: SHAPES[o.shape] ? o.shape : "square", noRepeat: Math.round(num(o.noRepeat, 0, 12, DEF.noRepeat)),
       maxUse: Math.round(num(o.maxUse, 0, 10000, 0)), tint: num(o.tint, 0, 100, DEF.tint), blend: num(o.blend, 0, 80, DEF.blend), gap: num(o.gap, 0, 20, 0),
       gapColor: /^#[0-9a-f]{6}$/i.test(String(o.gapColor || "")) ? String(o.gapColor).toLowerCase() : DEF.gapColor,
-      out: o.out === "doc" ? "doc" : "layer", scale: [2, 3, 4, 6].includes(+o.scale) ? +o.scale : DEF.scale, source: o.source === "layer" ? "layer" : "doc", keep: !!o.keep };
+      out: o.out === "doc" ? "doc" : "layer", scale: [2, 3, 4, 6].includes(+o.scale) ? +o.scale : DEF.scale, source: o.source === "layer" ? "layer" : "doc", keep: !!o.keep,
+      cut: CUTS[o.cut] ? o.cut : "none", knob: num(o.knob, 5, 40, DEF.knob), depth: num(o.depth, 0, 100, DEF.depth), fillet: num(o.fillet, 0, 40, DEF.fillet) };   // 3.330.0: 🧩 pieces
   }
   /** sRGB 0-255 -> CIE Lab (D65) - distances in Lab are what the eye sees as "the same colour" */
   function lab(r, g, b) {
@@ -80,6 +87,11 @@
     const ar = SHAPES[shape] || 1;
     return ar >= 1 ? { x: 0, y: (s - s / ar) / 2, w: s, h: s / ar } : { x: (s - s * ar) / 2, y: 0, w: s * ar, h: s };
   }
+  /** 3.330.0: the middle part of a square tile (side s) with a w x h box's shape - the picture covering a whole puzzle piece */
+  function coverCrop(s, w, h) {
+    const ar = w / Math.max(1e-9, h);
+    return ar >= 1 ? { x: 0, y: (s - s / ar) / 2, w: s, h: s / ar } : { x: (s - s * ar) / 2, y: 0, w: s * ar, h: s };
+  }
   function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
   /** pick a tile for every cell: cells [Float32Array] (row by row, cols wide), tiles [Float32Array] -> {pick: Int32Array, used:
    *  counts, relaxed: cells where the rules had to give} - the cells are visited in a shuffled order so the best pictures do not
@@ -113,7 +125,7 @@
     const k0 = o.out === "doc" ? o.scale : 1, m = max || 12000, k = Math.min(k0, m / Math.max(W, H));
     return { w: Math.max(1, Math.round(W * k)), h: Math.max(1, Math.round(H * k)), k };
   }
-  const pure = { DEF, SHAPES, isPicture, lab, feature, meanRGB, shiftOf, grid, cropOf, match, clean, outSize, rng };
+  const pure = { DEF, SHAPES, CUTS, coverCrop, isPicture, lab, feature, meanRGB, shiftOf, grid, cropOf, match, clean, outSize, rng };
 
   /* ================================ the editor ================================ */
   function install(E) {
@@ -166,7 +178,28 @@
       g.imageSmoothingQuality = "high";
       if (o.gap) { g.fillStyle = o.gapColor; g.fillRect(0, 0, os.w, os.h); }
       const tc = cropOf(TS, o.shape), cw = G.cw * os.k, ch = G.ch * os.k, gp = o.gap / 2;
-      for (let k = 0; k < cells.length; k++) {
+      const PZ = root.PCPuzzle, gen = o.cut !== "none" && PZ && PZ.generate ? PZ.generate({ style: o.cut, rows: G.rows, cols: G.cols, seed: 1, knob: o.knob, box: [0, 0, os.w, os.h] }) : null;
+      if (gen) {                                                // 3.330.0: 🧩 each picture covers its whole piece (knobs and all), clipped to it
+        g.drawImage(src, 0, 0, os.w, os.h);                     // under the pieces: the picture itself (no see-through hairline where two meet)
+        let n = 0;
+        for (const pc of gen.pieces) {
+          const k = pc.r * G.cols + pc.c, t = lib.tiles[m.pick[k]]; if (!t) continue;
+          const x0 = Math.max(0, Math.floor(pc.bb[0])), y0 = Math.max(0, Math.floor(pc.bb[1])), w = Math.max(1, Math.min(os.w, Math.ceil(pc.bb[2])) - x0), h = Math.max(1, Math.min(os.h, Math.ceil(pc.bb[3])) - y0);
+          const pcv = E.newCanvas(w, h), pg = pcv.getContext("2d"), cc = coverCrop(TS, w, h);
+          pg.imageSmoothingQuality = "high"; pg.drawImage(t.c, cc.x, cc.y, cc.w, cc.h, 0, 0, w, h);
+          if (o.tint > 0) { const sh = shiftOf(tm[m.pick[k]], cm[k], o.tint), id = pg.getImageData(0, 0, w, h), d = id.data; for (let i = 0; i < d.length; i += 4) { d[i] += sh[0]; d[i + 1] += sh[1]; d[i + 2] += sh[2]; } pg.putImageData(id, 0, 0); }
+          if (o.depth > 0 && PZ.pieceRelief) pg.drawImage(PZ.pieceRelief(E.newCanvas, pc.segs, x0, y0, w, h, { depth: o.depth, fillet: o.fillet, light: 135 }), 0, 0);
+          pg.globalCompositeOperation = "destination-in"; pg.translate(-x0, -y0); pg.fill(PZ.path2d(pc.segs));
+          g.drawImage(pcv, x0, y0);
+          if (onStep && ++n % 200 === 0) { onStep(`cutting the pieces… ${n} / ${gen.pieces.length}`); await new Promise((r) => setTimeout(r, 0)); }
+        }
+        if (o.gap > 0) {                                        // Gap: the cut line between the pieces
+          g.lineWidth = o.gap; g.strokeStyle = o.gapColor; g.lineJoin = "round"; g.beginPath();
+          for (const e of gen.edges) { if (e.border) continue; g.moveTo(e.segs[0][0], e.segs[0][1]); for (const sg of e.segs) g.bezierCurveTo(sg[2], sg[3], sg[4], sg[5], sg[6], sg[7]); }
+          g.stroke();
+        }
+      }
+      for (let k = 0; k < (gen ? 0 : cells.length); k++) {
         const t = lib.tiles[m.pick[k]]; if (!t) continue;
         const x = (k % G.cols) * cw, y = Math.floor(k / G.cols) * ch;
         // whole pixels, each tile meeting the next (no hairline seams)
@@ -180,7 +213,7 @@
         }
       }
       if (o.blend > 0) { g.globalAlpha = o.blend / 100; g.drawImage(src, 0, 0, os.w, os.h); g.globalAlpha = 1; }
-      return { canvas: out, cols: G.cols, rows: G.rows, used: Array.from(m.used).filter((n) => n > 0).length, relaxed: m.relaxed, pick: m.pick };
+      return { canvas: out, cols: G.cols, rows: G.rows, used: Array.from(m.used).filter((n) => n > 0).length, relaxed: m.relaxed, pick: m.pick, cut: gen ? o.cut : "none", gen };
     }
     /** make it: a new layer above the active one, or a new picture */
     async function make(o) {
@@ -191,8 +224,9 @@
         let src;
         if (o.source === "layer") { const L = E.layer(); if (!L || !L.canvas) throw new Error("pick a picture layer first"); src = L.canvas; }
         else { if (E.flattenCache) E.flattenCache(); src = E.flatten(); }
-        const r = await build(src, o, (t) => say("🧩 " + t));
-        const label = `🧩 Mosaic - ${r.cols} × ${r.rows} tiles, ${r.used} of ${lib.tiles.length} pictures`;
+        const work = () => build(src, o, (t) => say("🧩 " + t));
+        const r = await (o.cut !== "none" && win.H3Busy && win.H3Busy.heavy ? win.H3Busy.heavy("Cutting the mosaic's pieces", work) : work());   // 3.330.0: the busy pill while the pieces are cut
+        const label = `🧩 Mosaic - ${r.cols} × ${r.rows} ${r.cut !== "none" ? r.cut + " pieces" : "tiles"}, ${r.used} of ${lib.tiles.length} pictures`;
         if (o.out === "doc") {
           const base = (S.name || "picture").replace(/\.[a-z0-9]+$/i, "");
           E.openDoc(r.canvas.width, r.canvas.height, base + " mosaic", (g) => g.drawImage(r.canvas, 0, 0));
@@ -228,14 +262,20 @@
         <div class="kxrow" style="gap:4px 14px;flex-wrap:wrap">
           <label title="Each picture's colours moved this far toward its tile's colour - its detail kept. More = a closer likeness, less = truer pictures">Colour-match the tiles <input type="number" id="moTint" min="0" max="100" value="${Math.round(o.tint)}" style="width:52px"> %</label>
           <label title="The original laid over the tiles, faintly - more = the big picture shows more, the small ones less">Blend the original over it <input type="number" id="moBlend" min="0" max="80" value="${Math.round(o.blend)}" style="width:52px"> %</label>
-          <label title="A line between the tiles (px at the output size)">Gap <input type="number" id="moGap" min="0" max="20" value="${o.gap}" style="width:44px"> px <input type="color" id="moGapC" value="${o.gapColor}"></label>
+          <label title="A line between the tiles (px at the output size) - with pieces: the cut line between them">Gap <input type="number" id="moGap" min="0" max="20" value="${o.gap}" style="width:44px"> px <input type="color" id="moGapC" value="${o.gapColor}"></label>
           <label>Make it <select id="moOut"><option value="layer"${o.out === "layer" ? " selected" : ""}>as a new layer here</option>${[2, 3, 4, 6].map((k) => `<option value="doc${k}"${o.out === "doc" && o.scale === k ? " selected" : ""}>as a new picture ${k}× bigger</option>`).join("")}</select></label></div>
+        <div class="kxrow" style="gap:4px 14px;flex-wrap:wrap">
+          <label title="Make each picture a puzzle piece - its knobs reach into the next tile, each picture covering its whole piece">Pieces <select id="moCut">${Object.entries(CUTS).map(([k, v]) => `<option value="${k}"${o.cut === k ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+          <label title="How big the knobs are (% of a tile's side) - for broken tiles: how jagged the cracks are">Knob <input type="number" id="moKnob" min="5" max="40" value="${Math.round(o.knob)}" style="width:48px"> %</label>
+          <label title="How strong the light and shade on each piece's rounded edges are - so the pieces look real (0 = flat)">Depth <input type="number" id="moDepth" min="0" max="100" value="${Math.round(o.depth)}" style="width:52px"> %</label>
+          <label title="How wide the rounding of each piece's edges is (px at the output size)">Fillet <input type="number" id="moFillet" min="0" max="40" value="${Math.round(o.fillet)}" style="width:48px"> px</label></div>
         <div style="color:var(--pc-dim);margin-top:4px">A mosaic shows its pictures best big - a new picture 3× or 4× bigger keeps each one recognisable. Pictures of many different colours give the best likeness.</div>
         <div id="moMsg" style="min-height:1em"></div>`;
       E.ui.dialog("🧩 Photo Mosaic", html, (d) => {
         const v = (id) => d.querySelector("#" + id), out = v("moOut").value;
         const o2 = clean({ source: (d.querySelector('input[name="moSrc"]:checked') || {}).value, across: v("moAcross").value, shape: v("moShape").value, noRepeat: v("moNoRep").value,
-          maxUse: v("moMax").value, tint: v("moTint").value, blend: v("moBlend").value, gap: v("moGap").value, gapColor: v("moGapC").value, out: out === "layer" ? "layer" : "doc", scale: out.slice(3), keep: v("moKeep").checked });
+          maxUse: v("moMax").value, tint: v("moTint").value, blend: v("moBlend").value, gap: v("moGap").value, gapColor: v("moGapC").value, out: out === "layer" ? "layer" : "doc", scale: out.slice(3), keep: v("moKeep").checked,
+          cut: v("moCut").value, knob: v("moKnob").value, depth: v("moDepth").value, fillet: v("moFillet").value });
         store.set("mosaic.o", JSON.stringify(o2));
         const msg = v("moMsg");
         if (loading) { msg.style.color = "#e88"; msg.textContent = "⚠ still reading the pictures"; return false; }

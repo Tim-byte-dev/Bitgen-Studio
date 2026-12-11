@@ -1525,6 +1525,12 @@ Pick a tunnel layer and the options change **that** tunnel, live as you type or 
    - **Colour-match the tiles %** - moves each photo's colours toward its tile's colour while keeping the photo's detail. More gives a closer likeness, less keeps the photos truer.
    - **Blend the original over it %** - lays the original faintly over the top.
    - **Gap** - lines between the tiles, in any colour.
+   - **Pieces** (3.330.0) - make every photo a puzzle piece: **🧩 Classic** (round knobs), **▣ Square knobs**, **〰 Wonky** (hand-cut)
+     or **💔 Broken tiles** (cracked pieces, no knobs - with a dark **Gap** of a few px it is a broken-tile mosaic). Each photo covers
+     its whole piece, so its knobs reach into the next tile, and is cut to the piece's shape. **Knob %** sets how big the knobs are (for
+     broken tiles, how jagged the cracks are); **Depth %** and **Fillet px** shade each piece's rounded edges so they look like real
+     pieces (Depth 0 = flat). With pieces, Gap draws the cut lines between them. **None** gives the plain tiles as before. A big mosaic
+     with pieces takes longer to make (the busy pill shows while the pieces are cut).
 4. **Make it** as a new layer in this picture (one undo), or as a **new picture 2×, 3×, 4× or 6× bigger**. A mosaic shows its photos best big; the longest side is limited to 12000 px.
 
 If there aren't enough photos for the repeat rules, the closest ones are used anyway and the message says how many tiles that happened to. Photos of many different colours and brightnesses give the best likeness, so include some dark and some light ones.

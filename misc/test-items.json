@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.330.0": [
+      {
+        "id": "mosaic-pieces",
+        "text": "Photo Mosaic with Pieces = 🧩 Classic (also Square knobs, Wonky): every picture is a jigsaw piece, its knobs reaching into the next tile, and the mosaic still looks like the picture",
+        "where": "Image editor ▸ Image ▸ 🧩 Photo Mosaic… ▸ Pieces"
+      },
+      {
+        "id": "mosaic-broken",
+        "text": "Pieces = 💔 Broken tiles with a Gap of 2-3 px in a dark colour: a broken-tile mosaic of cracked pieces with grout lines",
+        "where": "Image editor ▸ Image ▸ 🧩 Photo Mosaic…"
+      },
+      {
+        "id": "mosaic-depth",
+        "text": "Depth and Fillet in the mosaic dialog shade each piece's rounded edge (0 = flat); a new picture 3x bigger with pieces shows the busy pill while it cuts",
+        "where": "Image editor ▸ Image ▸ 🧩 Photo Mosaic…"
+      }
+    ],
     "3.329.0": [
       {
         "id": "puzzle-make",

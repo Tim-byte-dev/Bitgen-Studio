@@ -338,7 +338,17 @@
     tg.globalCompositeOperation = "destination-in"; tg.drawImage(content, 0, 0); tg.globalCompositeOperation = "source-over";
     g.drawImage(t, 0, 0);
   }
-  Object.assign(api, { cutContent, drawRelief, genFor, boxOfCanvas });
+  /** 3.330.0: ONE piece's light and shade on a canvas of its own box (x0, y0, w x h) - from its own outline, so a huge picture (a
+   *  photo mosaic up to 12000 px) never needs one distance field for the whole of it. newCanvas(w, h); o = {depth, fillet, light} */
+  function pieceRelief(newCanvas, segs, x0, y0, w, h, o) {
+    const m = newCanvas(w, h), mg = m.getContext("2d");
+    mg.translate(-x0, -y0); mg.lineWidth = 1.2; mg.strokeStyle = "#000"; mg.stroke(path2d(segs));
+    const md = mg.getImageData(0, 0, w, h).data, on = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) on[i] = md[i * 4 + 3] > 40 ? 1 : 0;
+    const oo = norm(o), rgba = reliefRGBA(distField(on, w, h, oo.fillet + 3), w, h, oo);
+    const c = newCanvas(w, h), cg = c.getContext("2d"), id = cg.createImageData(w, h); id.data.set(rgba); cg.putImageData(id, 0, 0);
+    return c;
+  }
+  Object.assign(api, { cutContent, drawRelief, genFor, boxOfCanvas, path2d, pieceRelief });
 
   /* ================================ the page: the 🧩 Puzzle tool ================================ */
   function install(E) {
