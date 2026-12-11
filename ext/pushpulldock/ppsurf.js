@@ -329,7 +329,9 @@
     SS.busy = true; bar();
     return S().now(so.id, (x, M) => {
       x.sk = x.sk || {}; x.sk[k] = paths.length ? { shapeProfiles: profiles, shapePaths: paths } : { shapeProfiles: profiles };   // 3.179.0: + the open lines
-      S().insertFeat(x, B3().normFeature({ type: "surfsketch", id: fid, name: "Surface sketch " + n, sketch: k, at, how }));
+      // 3.326.0: lines only on SHEET METAL = a seam - made a ⌐ fold at once (a seam may run past the sheet's edges; laying it on the surface is not needed)
+      const seam = !profiles.length && paths.length && root.PPSheet && root.PPSheet.rulesOf(x);
+      S().insertFeat(x, B3().normFeature(Object.assign({ type: "surfsketch", id: fid, name: (seam ? "Fold " : "Surface sketch ") + n, sketch: k, at, how }, seam ? { use: "fold" } : {})));
       const gone = ids.filter((id) => G().face(M, id)), goneE = eids.filter((id) => (M.e || []).some((E) => E.id === id)); if (gone.length || goneE.length) G().remove(M, { f: gone, e: goneE });
     }, "solid surface sketch", true, { own: [fid] }).then((ok) => {
       SS.busy = false;
@@ -338,7 +340,9 @@
         // 3.177.0: THE CHOOSER - the step's panel opens at once set to ⧈ Emboss (a live preview; ✓ OK keeps it, ✕ Cancel = the sketch only)
         // the view turned to a three-quarter look at the spot - straight on, a raised drawing and its Height arrow are end-on (unseen)
         const V = ST().V; if (V && V.lookAlong && SS.W) { const W = SS.W, d = [0, 1, 2].map((k) => W.n[k] + W.X[k] * 0.55 - W.Y[k] * 0.45); V.lookAlong(d, W.o, 0.3); if (V.zoomAt && SS.zf > 1) V.zoomAt(SS.zf); }
-        if (x && SS.choose !== false && !profiles.length) { S().edit(x.id, fid); S().setField("dia", String(embossHeight(paths.map((pl) => ({ outer: pl.slice(1).map((b, i) => ({ k: "L", a: pl[i], b })) }))))); S().setField("use", "path"); say("✏ Surface sketch " + n + " laid on " + x.name + " - 〰 a pipe along its line shown: Diameter / Sits, ✓ OK keeps it · ✕ Cancel keeps just the line"); }   // 3.179.0: only lines - a pipe
+        if (x && SS.choose !== false && !profiles.length && root.PPSheet && root.PPSheet.rulesOf(x)) { S().edit(x.id, fid); say("✏ a seam on " + x.name + " - ⌐ folded along it: Angle (drag the slider - live), Mountain / Valley, which side moves; ✓ OK keeps it · ✕ Cancel keeps just the line"); }   // 3.326.0
+        else if (x && SS.choose !== false && !profiles.length) { S().edit(x.id, fid); S().setField("dia", String(embossHeight(paths.map((pl) => ({ outer: pl.slice(1).map((b, i) => ({ k: "L", a: pl[i], b })) }))))); S().setField("use", "path"); say("✏ Surface sketch " + n + " laid on " + x.name + " - 〰 a pipe along its line shown: Diameter / Sits, ✓ OK keeps it · ✕ Cancel keeps just the line"); }   // 3.179.0: only lines - a pipe
+        else if (x && SS.choose !== false && root.PPSheet && root.PPSheet.rulesOf(x)) { S().edit(x.id, fid); S().setField("use", "cut"); say("✏ shapes on " + x.name + " - ⌧ cut through the sheet shown (a hole / a slot / a window); ⊞ Pattern repeats it to perforate · ✓ OK keeps it"); }   // 3.326.0: sheet metal / card - cut, not emboss
         else if (x && SS.choose !== false) { S().edit(x.id, fid); S().setField("height", String(embossHeight(profiles))); S().setField("use", "emboss"); say("✏ Surface sketch " + n + " laid on " + x.name + " - ⧈ Emboss shown: Use / Height (or drag the arrow), ✓ OK keeps it · ✕ Cancel keeps just the sketch"); }
         else say("✏ " + (x ? x.name : "") + " - Surface sketch " + n + " " + (how === "wrap" ? "wrapped" : "projected") + " onto it (blue) · ✎ it in the panel / timeline · ↶ Ctrl+Z takes it back");
       }
@@ -367,8 +371,9 @@
     selIn("Lay", "how", [["project", "⤓ Project (straight down)"], ["wrap", "◠ Wrap (like a decal)"]], "Wrap keeps its sizes along the surface - exact on spheres, cylinders and cones");
     const num = (label, k, title, ok) => { const i = el("input"); i.type = "number"; i.step = k === "turn" ? "15" : "5"; i.value = d[k]; i.dataset.k = k; i.onchange = () => { const v = parseFloat(i.value); if (!Number.isFinite(v) || !ok(v)) { i.value = d[k]; return; } set(k, String(v)); }; row(label, i, title); };
     // 3.177.0: what it does - the chooser after ✓ Finish opens here set to ⧈ Emboss
-    selIn("Use", "use", [["sketch", "✏ Sketch only"], ["emboss", "⧈ Emboss (raise it)"], ["deboss", "▣ Deboss (sink it)"], ["boss", "⬆ Boss (straight out)"], ["pocket", "⬇ Pocket (straight in)"], ["cut", "⌧ Cut through"], ["path", "〰 Pipe along its lines"]],
+    selIn("Use", "use", [["sketch", "✏ Sketch only"], ["emboss", "⧈ Emboss (raise it)"], ["deboss", "▣ Deboss (sink it)"], ["boss", "⬆ Boss (straight out)"], ["pocket", "⬇ Pocket (straight in)"], ["cut", "⌧ Cut through"], ["path", "〰 Pipe along its lines"]].concat(root.PPSheet && root.PPSheet.rulesOf(f.so) ? [["fold", "⌐ Fold along its line"]] : []),   // 3.326.0: + ⌐ on sheet metal / card / paper
       "Emboss / Deboss follow the surface: the top (floor) is the surface moved out (in) - over dimples it keeps the dimples. Boss / Pocket / Cut through go straight along the sketch plane's normal: a flat top the height above the highest point under it, a flat floor the depth below the lowest, or right through the solid");
+    if (d.use === "fold" && root.PPSheet) root.PPSheet.foldFields(f);   // 3.326.0: ⌐ the fold's angle / radius / way / side (ppsheet.js)
     if (d.use === "path") {                                             // 3.179.0: 〰 a pipe along the sketch's open lines
       lenIn("Diameter", "dia", "the pipe's diameter");
       selIn("Sits", "place", [["on", "on it (a bead)"], ["half", "half sunk"], ["groove", "a groove (cut in)"]], "on it: sitting on the surface (a fifth sunk, so it joins) · half sunk: its middle on the surface · a groove: cut half its diameter deep");

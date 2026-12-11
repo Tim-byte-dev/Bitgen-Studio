@@ -302,6 +302,7 @@
     if (f.type === "dimface") return root.PPDrive ? root.PPDrive.label(f, fmt) : "↔ " + f.name + " - " + fmt(f.value);   // 3.300.0 (ppdrive.js)
     if (f.type === "split") return "⌿ " + f.name;
     if (f.type === "flange") return root.PPSheet ? root.PPSheet.label(f, fmt) : "⌐ " + f.name;   // 3.325.0 (ppsheet.js)
+    if (f.type === "surfsketch" && f.use === "fold") return root.PPSheet ? root.PPSheet.foldLabel(f, fmt) : "⌐ " + f.name;   // 3.326.0
     if (f.type === "stepbase") return ICON.stepbase + " " + f.name + " - " + f.file + (+f.part >= 0 ? " · part " + (+f.part + 1) : "");   // 3.307.0 (ppstep.js)
     if (f.type === "surfsketch") return ({ emboss: "⧈ ", deboss: "▣ ", boss: "⬆ ", pocket: "⬇ ", cut: "⌧ ", path: "〰 " }[f.use] || "✏ ") + f.name + " - " + (f.how === "wrap" ? "wrapped" : "projected") + (+f.turn ? ", turned " + f.turn + "°" : "") + (f.size && +f.size !== 100 ? ", " + f.size + " %" : "")
       + (f.use === "emboss" || f.use === "deboss" ? ", " + (f.use === "emboss" ? "embossed " : "debossed ") + fmt(f.height) + (f.flat ? (f.use === "emboss" ? " flat top" : " flat floor") : "") : "")
@@ -472,7 +473,7 @@
     return { M, so };
   }
   const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv", "pshape", "dia", "pw", "ph", "wall", "fpts", "pts", "kind", "thru", "cbDia", "cbDepth", "csDia", "csAngle", "tip", "of", "count", "spacing", "dir2", "count2", "spacing2", "center", "n", "o", "how", "turn", "size", "ox", "oy", "use", "height", "flat", "place", "map", "strength", "mid", "invert", "smooth", "grid", "fade", "spread", "rim", "detail", "planeId", "ref2", "hinge", "value", "move", "a", "b"];   // 3.300.0: + ↔ a driving distance's (ppdrive.js)   // 3.299.0: + ▱ a plane's (ppplanes.js) and ⇋ across it   // 3.242.0: + 🗺 a depth map's   // 3.179.0: + 〰 a pipe's place (dia is the pipe's)   // 3.177.0: + ⧈ emboss / ▣ deboss   // 3.176.0: + ✏ a surface sketch's   // 3.175.0: + ⊙ ⊞ ⇋   // 3.173.0: + ⤳ the face's points (its handles)   // 3.171.0: + a ◯ pipe's   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
-  KEYS.push("length", "side");                                         // 3.325.0: + ⌐ a flange's (ppsheet.js)
+  KEYS.push("length", "side", "flip");                                 // 3.326.0: + a fold's flip                                         // 3.325.0: + ⌐ a flange's (ppsheet.js)
   const pickKeys = (d) => { const o = {}; KEYS.forEach((k) => { if (d[k] != null) o[k] = d[k]; }); return o; };
   const assign = (f, d) => Object.assign(f, pickKeys(d));
   /** build the draft (debounced) and show it */

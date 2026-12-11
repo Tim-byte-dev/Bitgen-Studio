@@ -13,6 +13,9 @@
 (function (root) {
   "use strict";
   const DEF = { t: 1.5, r: 1.5, k: 0.44 };
+  // 3.326.0 (Tim: "this can be used for cardboard too to make boxes" … "and maybe even origami?"): starting rules for a material
+  const PRESETS = [["steel", "Sheet steel 1.5 mm", { t: 1.5, r: 1.5, k: 0.44 }], ["alu", "Aluminium 2 mm", { t: 2, r: 2, k: 0.43 }], ["thin", "Thin steel 0.8 mm", { t: 0.8, r: 0.8, k: 0.44 }],
+    ["cardboard", "Corrugated cardboard 3 mm", { t: 3, r: 1, k: 0.5 }], ["card", "Card 0.5 mm", { t: 0.5, r: 0.25, k: 0.5 }], ["paper", "Paper (origami) 0.2 mm", { t: 0.2, r: 0.1, k: 0.5 }]];
   const num = (v, d) => { const x = +v; return Number.isFinite(x) ? x : d; };
   /** the solid's rules (mm) | null */
   function rulesOf(so) {
@@ -36,7 +39,9 @@
     const F = fmt || ((x) => x + " mm"), n = (f.refs || []).length;
     return "⌐ " + f.name + " - " + F(f.length) + " at " + f.angle + "° " + (f.side === "down" ? "down" : "up") + (String(f.radius || "").trim() ? ", r " + F(f.radius) : "") + (n > 1 ? " (" + n + " sides)" : "");
   }
-  const pure = { DEF, rulesOf, baseOf, canBe, firstRules, defaults, label };
+  /** 3.326.0: a fold's timeline words - "⌐ Fold 1 - 90° up (valley)" */
+  const foldLabel = (f, fmt) => "⌐ " + f.name + " - " + (f.angle || "90") + "° " + (f.side === "down" ? "down (mountain)" : "up (valley)") + (String(f.radius || "").trim() ? ", r " + (fmt ? fmt(f.radius) : f.radius + " mm") : "") + (f.flip ? ", the other side" : "");
+  const pure = { foldLabel, PRESETS, DEF, rulesOf, baseOf, canBe, firstRules, defaults, label };
 
   /* ---------------- the page */
   const doc = root.document;
@@ -59,23 +64,47 @@
           o.now(so.id, (x) => { x.body.sheet = Object.assign({}, rulesOf(x) || R, { [k]: v }); if (k === "t") { const f = baseOf(x); if (f) f.dist = String(v); } }, "sheet " + lab.toLowerCase(), true); };
         const l = el("label", "", lab + " "); l.appendChild(i); l.title = title; wrap.appendChild(l);
       };
+      const ps = el("select"); ps.dataset.ownkeys = "1"; ps.id = "ppSheetPreset"; ps.title = "Start from a material's usual thickness / bend radius / K-factor (cardboard and paper fold tight)";   // 3.326.0
+      const o0 = el("option", "", "Material…"); o0.value = ""; ps.appendChild(o0); PRESETS.forEach(([k, t]) => { const op = el("option", "", t); op.value = k; ps.appendChild(op); });
+      ps.onchange = () => { const P = PRESETS.find((x) => x[0] === ps.value); if (!P) return; o.now(so.id, (x) => { x.body.sheet = Object.assign({}, P[2]); const f = baseOf(x); if (f) f.dist = String(P[2].t); }, "sheet: " + P[1], true); };
+      wrap.appendChild(ps);
       inp("t", "Thickness", "The sheet's thickness (mm) - its base follows; every flange's bend is this thick", 0.01);
       inp("r", "Bend r", "The inside bend radius for flanges that do not set their own (mm)", 0.01);
       inp("k", "K-factor", "Where the neutral line lies in a bend (0 = inside … 0.5 = the middle) - for the flat pattern", 0, 1);
       const off = el("button", "ghost", "✕"); off.type = "button"; off.title = "Not sheet metal any more (its flanges stop building until it is again)"; off.onclick = () => o.now(so.id, (x) => { delete x.body.sheet; }, "not sheet metal", true); wrap.appendChild(off);
-      wrap.appendChild(el("span", "sw", "◇ Pick ▸ Faces, click a thin side, then ⌐ Flange"));
+      wrap.appendChild(el("span", "sw", "Fold an edge: ◇ Pick ▸ Faces, its thin side, ⌐ Flange · a seam: ✏ Draw on it, a ╱ line, ✓ Finish = ⌐ Fold along it · cut / perforate: ✏ Draw on it, shapes, ⌧ Cut through (⊞ Pattern repeats a hole)"));
     }
     box.appendChild(wrap);
     return wrap;
+  }
+  /** 3.326.0: an angle as a number + a slider - the slider folds it live (the preview rebuilds on each step it settles on) */
+  function angleRow(c, title) {
+    const a = el("input"); a.type = "number"; a.step = "5"; a.min = "1"; a.max = "180"; a.value = c.d.angle; a.dataset.k = "angle"; a.style.width = "58px";
+    const sl = el("input"); sl.type = "range"; sl.min = "1"; sl.max = "180"; sl.step = "1"; sl.value = c.d.angle; sl.dataset.ka = "angle"; sl.style.width = "110px";
+    let tm = 0; const put = (v) => { clearTimeout(tm); tm = setTimeout(() => c.set("angle", String(v)), 120); };
+    a.onchange = () => { const v = +a.value; if (!(v > 0 && v <= 180)) { a.value = c.d.angle; return; } sl.value = String(v); c.set("angle", String(v)); };
+    sl.oninput = () => { a.value = sl.value; put(+sl.value); };
+    const w = el("span", ""); w.style.cssText = "display:inline-flex;gap:6px;align-items:center"; w.appendChild(a); w.appendChild(sl);
+    c.row("Angle (°)", w, title);
+  }
+  /** ⌐ a fold along a drawn line: the surface sketch's fields when its Use is ⌐ (ppsurf fields) */
+  function foldFields(c) {
+    const R = rulesOf(c.so) || DEF;
+    angleRow(c, "how far it folds - drag the slider to fold it live; 90 = square, 180 = folded flat back");
+    const r = el("input"); r.type = "text"; r.value = c.d.radius || ""; r.placeholder = "rule (" + R.r + " mm)"; r.dataset.k = "radius";
+    r.onchange = () => { const v = r.value.trim(); if (v === "") { c.set("radius", ""); return; } const x = parseFloat(v); if (!(x > 0)) { r.value = c.d.radius || ""; return; } c.set("radius", String(x)); };
+    c.row("Bend radius", r, "the inside bend radius (mm) - blank = the sheet's rule");
+    c.selIn("Fold", "side", [["up", "Up (valley - toward you)"], ["down", "Down (mountain - away)"]], "which way the moving side folds: up out of the face the line is on, or down behind it");
+    const fl = el("input"); fl.type = "checkbox"; fl.checked = !!c.d.flip; fl.dataset.k = "flip"; fl.onchange = () => c.set("flip", fl.checked);
+    c.row("The other side moves", fl, "which side of the line folds - the other one stays put");
+    c.b.appendChild(el("div", "sw", "the flat strip it bends uses up angle × (r + K·t) - centred on the line · the sheet " + R.t + " mm"));
   }
   /** the ⌐ Flange session's fields (ppsolid paintSess) */
   function fields(T, c) {
     if (T !== "flange") return false;
     const R = rulesOf(c.so) || DEF;
     c.lenIn("Length", "length", "the straight wall after the bend");
-    const a = el("input"); a.type = "number"; a.step = "15"; a.min = "1"; a.max = "180"; a.value = c.d.angle; a.dataset.k = "angle";
-    a.onchange = () => { const v = +a.value; if (!(v > 0 && v <= 180)) { a.value = c.d.angle; return; } c.set("angle", String(v)); };
-    c.row("Angle (°)", a, "how far it bends - 90 = square up; up to 180 (folded back)");
+    angleRow(c, "how far it bends - drag the slider to bend it live; 90 = square up; up to 180 (folded back)");   // 3.326.0: + the slider
     const r = el("input"); r.type = "text"; r.value = c.d.radius || ""; r.placeholder = "rule (" + R.r + " mm)"; r.dataset.k = "radius";
     r.onchange = () => { const v = r.value.trim(); if (v === "") { c.set("radius", ""); return; } const x = parseFloat(v); if (!(x > 0)) { r.value = c.d.radius || ""; return; } c.set("radius", String(x)); };
     c.row("Bend radius", r, "the inside bend radius (mm) - blank = the sheet's rule");
@@ -89,5 +118,5 @@
     if (!(picks || []).length) { say("⌐ pick the sheet's thin side first (◇ Pick ▸ Faces)"); return null; }
     return S().startPick(so.id, "flange", defaults(so, picks));
   }
-  root.PPSheet = Object.assign({}, pure, { panelRow, fields, start });
+  root.PPSheet = Object.assign({}, pure, { panelRow, fields, foldFields, start });
 })(typeof window !== "undefined" ? window : globalThis);

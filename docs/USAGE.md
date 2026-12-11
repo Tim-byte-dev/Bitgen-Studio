@@ -11725,6 +11725,24 @@ A solid can be **sheet metal**: a flat sheet of one thickness that you bend up w
 A flange can go on the end of another flange. Picking a wide face (not as thick as the sheet) says to pick the thin side.
 The flat pattern (unfolding it) comes next.
 
+### ⌐ Folds, cuts and perforations - sheet metal, card, paper (3.326.0)
+
+The ▤ Sheet metal row has a **Material…** list to start from: sheet steel 1.5 mm, aluminium 2 mm, thin steel 0.8 mm, corrugated
+**cardboard** 3 mm, **card** 0.5 mm and **paper** (origami) 0.2 mm - cardboard and paper fold tight.
+
+- **Fold along a seam:** ✏ Draw on it, click the sheet, draw a ╱ line where it should fold (running past the edges is fine), ✓ Finish.
+  It folds at once (90°, up). Then:
+  - *Angle* - type it, or drag the slider and watch it fold;
+  - *Fold* - Up (a valley, toward you) or Down (a mountain, away);
+  - *The other side moves* - which side of the line folds;
+  - *Bend radius* - blank uses the sheet's rule.
+  The flat strip a bend uses up (angle × (r + K × thickness)) is centred on your line. A fold is only as long as the line you drew, so
+  a crease between a box's base and one flap leaves the next flap alone - fold a **+ shaped net** into a **box**, one crease at a
+  time. Everything past the line folds with it, all the layers, the way paper does (**origami**: fold a square along its diagonal).
+- **Cut and perforate:** ✏ Draw on it, draw ◯ / ▭ / ⬠ shapes on the sheet, ✓ Finish - on sheet metal it opens at **⌧ Cut through**
+  (holes, slots, windows). ⊞ Pattern repeats a cut for a perforated sheet.
+- **Fold an edge:** ⌐ Flange (3.325.0) now has the same angle slider.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

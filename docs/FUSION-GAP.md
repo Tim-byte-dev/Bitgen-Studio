@@ -229,7 +229,9 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
    sceneWords), 🎥 Render without AI (pprender.js). Item 11 DONE (a material browser with sphere swatches can follow if wanted).
 12. 🟡 **Sheet metal I**: rules (thickness, bend radius, K-factor), base face, flange, bends. ✅ (3.325.0) the rules on the body
    (▤ Sheet metal, ppsheet.js), the base face = the first ⬆ Extrude, ⌐ Flange on picked thin sides (length, angle ≤ 180°, radius, up /
-   down; OpenCascade flangeOn). Still open: partial flanges / corner reliefs, a bend along a drawn line, hems - claude/PROPOSAL-SHEETMETAL.md.
+   down; OpenCascade flangeOn). ✅ (3.326.0) a fold along a drawn line (✏ Draw on it ▸ ⌐, foldOn: the strip BA centred on
+   the line, only the sheet's layer and the line's length bend, all layers past it move - a box from a net, origami), cuts through
+   from drawn shapes by default on sheet metal, material presets. Still open: partial flanges / corner reliefs, hems.
 13. ❌ **Sheet metal II**: unfold / flat pattern, DXF of the flat pattern.
 14. ❌ **Surfaces I**: extrude / revolve / loft / sweep as surfaces, patch.
 15. ❌ **Surfaces II**: trim, extend, stitch (into a solid), thicken.

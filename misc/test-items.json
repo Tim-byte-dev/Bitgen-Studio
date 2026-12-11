@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.326.0": [
+      {
+        "id": "fold-seam",
+        "text": "On a sheet metal solid: ✏ Draw on it, click the sheet, draw a ╱ line across it (past its edges is fine), ✓ Finish - it folds along the line; drag the Angle slider to fold it live, Up (valley) / Down (mountain), The other side moves",
+        "where": "📏 Sketcher ▸ ✏ Draw on it (a sheet metal solid)"
+      },
+      {
+        "id": "fold-box",
+        "text": "Make a box: a + shaped card net (Material… ▸ Card 0.5 mm), a ╱ crease between the base and each flap (only as long as that edge) - fold each up 90°: four walls round the base",
+        "where": "📏 Sketcher ▸ ▤ Sheet metal + ✏ Draw on it"
+      },
+      {
+        "id": "sheet-cut",
+        "text": "✏ Draw on it, a ◯ circle / ▭ slot on the sheet, ✓ Finish: opens at ⌧ Cut through - a hole; ⊞ Pattern of it = a perforated sheet",
+        "where": "📏 Sketcher ▸ ✏ Draw on it ▸ ⌧ Cut through, ⊞ Pattern"
+      }
+    ],
     "3.325.0": [
       {
         "id": "sheet-make",

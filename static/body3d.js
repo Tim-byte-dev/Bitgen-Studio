@@ -298,6 +298,9 @@
         // (half sunk) | groove (cut in, half deep)
         dia: o.dia == null ? "5" : String(o.dia), place: ["on", "half", "groove"].includes(o.place) ? o.place : "on" });
     }
+    // 3.326.0: ⌐ FOLD the sheet along the sketch's ╱ line (sheet metal / card / paper - ppsheet.js): angle (1 - 180), radius (blank = the
+    // sheet's rule), side up | down (mountain / valley), flip = the other side of the line moves
+    if (t === "surfsketch" && f.use === "fold") Object.assign(o, { use: "fold", angle: o.angle == null ? "90" : String(o.angle), radius: o.radius == null ? "" : String(o.radius), side: o.side === "down" ? "down" : "up", flip: !!o.flip });
     if (t === "plane") {                                                 // 3.149.0: a construction plane - no material; planeOf(f) = {o, n}
       const r = (x) => ({ p: v3n(x && x.p, [0, 0, 0]), n: v3n(x && x.n, [0, 0, 1]) });
       Object.assign(o, { how: ["offset", "angle", "mid", "three"].includes(o.how) ? o.how : "offset", ref: r(o.ref), dist: o.dist == null ? "20" : String(o.dist), angle: o.angle == null ? "45" : String(o.angle) });
@@ -871,6 +874,13 @@
           if (f.type === "surfsketch") {                                    // 3.176.0: ✏ laid on the surface - nothing built (the engine gives its curves)
             const s = sketchOf(f.sketch); if (!s || !((s.shapeProfiles || []).length || (s.shapePaths || []).length)) throw bad("its drawing is gone");   // 3.179.0: lines only is fine
             const o2 = { op: "surfsketch", id: f.id, profiles: surfProfiles(f, s, values), paths: surfPaths(f, s, values), at: f.at, how: f.how, use: f.use };   // 3.179.0: + the open lines
+            if (f.use === "fold") {                                           // 3.326.0: ⌐ fold along its line (the sheet's rules)
+              const sh = sheetOf(body); if (!sh) throw bad("a fold needs a sheet metal solid (▤ Sheet metal in its panel - card and paper too)");
+              if (!o2.paths.length) throw bad("draw a ╱ line on the sheet - the fold goes along it");
+              const a = val(f.angle, values, "angle"), r = String(f.radius).trim() === "" ? sh.r : val(f.radius, values, "bend radius");
+              if (!(a > 0 && a <= 180)) throw bad("the angle must be more than 0° and 180° at most"); if (!(r > 0)) throw bad("the bend radius must be more than 0");
+              o2.fold = { angle: a, radius: r, thick: sh.t, k: sh.k, up: f.side !== "down", flip: !!f.flip };
+            }
             const sink = f.use === "deboss" || f.use === "pocket";
             if (f.use === "path") { if (!o2.paths.length) throw bad("draw an open line (╱) on it for the pipe's path"); o2.dia = val(f.dia, values, "diameter"); o2.place = f.place; if (!(o2.dia > 0)) throw bad("the diameter must be more than 0"); }   // 3.179.0
             else if (f.use !== "sketch" && f.use !== "cut") { o2.height = val(f.height, values, sink ? "depth" : "height"); o2.flat = f.flat; if (!(o2.height > 0)) throw bad("the " + (sink ? "depth" : "height") + " must be more than 0"); }   // 3.177.0; 3.178.0: cut through has none

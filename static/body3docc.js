@@ -267,6 +267,59 @@
     });
     return out;
   }
+  /* 3.326.0: ⌐ FOLD THE SHEET ALONG A DRAWN LINE (a ✏ surface sketch's ╱ line, use "fold" - Tim: "fold along a seam interactively or to a
+     specified angle" ... "this can be used for cardboard too to make boxes"). The flat strip the bend uses up (BA = angle × (r + K t)) is
+     centred on the line; the sheet is cut at the strip's two edges: the side it was not told to move stays, the strip becomes the bend
+     (a ring section r … r + t on each piece of the cut face, like a flange's), the other side is moved back by BA and turned round the
+     bend's axis by angle° - up = out of the face it was drawn on. -> the body */
+  function foldFrame(op) {
+    const at = op.at, d3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return l > 1e-12 ? v.map((x) => x / l) : null; }, n = unit(at.n), X = unit(at.x), Y = cr(n, X);
+    const pl = (op.paths || [])[0]; if (!pl || pl.length < 2) throw new Error("draw a ╱ line on the sheet - the fold goes along it");
+    const P = (q) => [0, 1, 2].map((i) => at.o[i] + X[i] * q[0] + Y[i] * q[1]), P0 = P(pl[0]), P1 = P(pl[pl.length - 1]);
+    let d = unit([0, 1, 2].map((i) => P1[i] - P0[i])); if (!d) throw new Error("the fold's line has no length");
+    let m = cr(n, d); if (op.fold.flip) m = m.map((x) => -x);           // the side that moves: +m
+    const a = op.fold.angle * Math.PI / 180, ba = a * (op.fold.radius + op.fold.k * op.fold.thick);
+    const dA = d3(P0, d), dB = d3(P1, d);                                 // the drawn line's own run along itself (the crease is that long)
+    return { n, d, m, P0, P1, ba, a, top: d3(at.o, n), dl: [Math.min(dA, dB), Math.max(dA, dB)], d3, cr };
+  }
+  function foldOn(R, body, op) {
+    const F0 = foldFrame(op), { n, d, m, P0, ba, d3, top, dl } = F0, t = op.fold.thick, r = op.fold.radius, up = op.fold.up !== false;
+    const s0 = d3(P0, m) - ba / 2, s1 = d3(P0, m) + ba / 2, e = Math.max(1e-3, t * 0.02);
+    const vol = (x) => { try { return x ? R.measureVolume(x) : 0; } catch (er) { return 0; } };
+    // the sheet's own LAYER where the line is drawn (its face down by t): only that part of the strip bends - a flap already standing
+    // up where the strip passes (a box's side) keeps its end; everything past the strip moves (all the layers - as paper folds)
+    const layer = halfSpace(R, n, -(top - t - e)).intersect(halfSpace(R, n.map((x) => -x), top + e));
+    // … and only as long as the line drawn: a box net's crease between the base and a flap leaves the next flap's edge alone
+    const strip = body.clone().intersect(halfSpace(R, m, -s0)).intersect(halfSpace(R, m.map((x) => -x), s1)).intersect(layer).intersect(halfSpace(R, d, -(dl[0] - e))).intersect(halfSpace(R, d.map((x) => -x), dl[1] + e));
+    const moving = body.clone().intersect(halfSpace(R, m, -s1)), fixed = body.clone().intersect(halfSpace(R, m.map((x) => -x), s1)).cut(strip.clone());
+    if (!(vol(moving) > 1e-9) || !(vol(fixed) > 1e-9) || !(vol(strip) > 1e-9)) throw new Error("the fold's line does not cross the sheet (both sides need some sheet)");
+    // the strip's piece(s) - each a straight run of the sheet across the line: their extent along the line (d) and through the sheet (n)
+    const pieces = [];
+    for (const f of strip.faces) {
+      if (f.geomType !== "PLANE") continue;
+      let q = null; try { const v = f.normalAt(); q = [v.x, v.y, v.z]; } catch (er) { continue; }
+      if (Math.abs(d3(q, m)) < 0.999) continue;
+      let pts = []; try { f.clone().outerWire().edges.forEach((ed) => { pts.push(ed.startPoint.toTuple(), ed.endPoint.toTuple()); }); } catch (er) { continue; }   // (its edges' ends - an arc where a standing flap's bend meets the strip at a box's corner is fine)
+      if (!pts.length || pts.some((p) => Math.abs(d3(p, m) - s0) > 1e-4)) continue;
+      const ds = pts.map((p) => d3(p, d)), ns = pts.map((p) => d3(p, n));
+      pieces.push({ d0: Math.max(Math.min(...ds), dl[0]), d1: Math.min(Math.max(...ds), dl[1]), n0: Math.max(Math.min(...ns), top - t), n1: Math.min(Math.max(...ns), top) });   // (held to the layer: its face and t below)
+    }
+    if (!pieces.length) throw new Error("the sheet could not be cut along the fold's line");
+    const thick = pieces[0].n1 - pieces[0].n0; if (Math.abs(thick - t) > Math.max(0.02, t * 0.02)) throw new Error("the sheet is " + (Math.round(thick * 100) / 100) + " mm thick there, its rule says " + t + " mm - draw the fold's line on the sheet's flat face");
+    const yv = up ? n : n.map((x) => -x), N = F0.cr(m, yv), back = d3(N, d) < 0;
+    const S = flangeSection(t, r, op.fold.angle, 0);
+    let bend = null;
+    pieces.forEach((pc) => {
+      const O = [0, 1, 2].map((i) => m[i] * s0 + n[i] * (up ? pc.n0 : pc.n1) + d[i] * (back ? pc.d1 : pc.d0));
+      const drawn = R.draw(S.A0).threePointsArcTo(S.A1, S.Am).lineTo(S.B1).threePointsArcTo(S.B0, S.Bm).close();
+      const b = drawn.sketchOnPlane(new R.Plane(O, m, N)).extrude(pc.d1 - pc.d0); bend = bend ? bend.fuse(b) : b;
+    });
+    // the moving side: back by the strip, then round the bend's axis (through s0, r beyond the face it bends toward, along m × up)
+    const axisN = up ? pieces[0].n1 + r : pieces[0].n0 - r, axP = [0, 1, 2].map((i) => m[i] * s0 + n[i] * axisN);
+    const moved = moving.translate(m.map((x) => -x * ba)).rotate(op.fold.angle, axP, N);   // round m × up: the moving side turns toward up
+    return fixed.fuse(bend).fuse(moved);
+  }
   /* 3.145.0: the body's own CORNERS moved (vmove) and a face OFFSET (offsetface) */
   const pkey = (p) => p.map((x) => Math.round(x * 1e3) / 1e3).join(",");
   /** a wire's corners in order (straight edges only - a curved one cannot have its corners moved) */
@@ -1383,6 +1436,7 @@
           tools[op.id] = { t: copies.reduce((a, c) => a.fuse(c.clone()), src.t.clone()), mode: src.mode };   // a pattern of a pattern / a mirrored pattern
         }
         else if (op.op === "dimface") body = dimFaces(R, body, op);      // 3.153.0
+        else if (op.op === "surfsketch" && op.use === "fold") body = foldOn(R, body, op);   // 3.326.0: ⌐ fold along the drawn line
         else if (op.op === "surfsketch") {                              // 3.176.0: its curves; 3.177.0: + ⧈ emboss / ▣ deboss
           const sk = surfSketch(R, body, op); sketches[op.id] = sk;
           if (op.use && op.use !== "sketch") { const m = surfMaterial(R, body, op, sk); tools[op.id] = { t: m.t, mode: m.mode }; body = m.body; }   // 3.178.0: + boss / pocket / cut
@@ -1462,7 +1516,7 @@
     });
   }
   function step(job) { return load().then((R) => need(job).then(() => R)).then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { flangeGeom, flangeSection, flangeOn, load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
+  const Body3DOCC = { foldFrame, foldOn, flangeGeom, flangeSection, flangeOn, load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);
