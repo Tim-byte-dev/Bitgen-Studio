@@ -35,6 +35,6 @@ const pts = (B) => [].concat(...B.vis);
   check("the plate cut through its hole: in the gap, the far half's rims (z 0 and z 40, |x| < 10); the plate's own far edges hidden by the cut",
     P2.some((q) => Math.abs(q[0]) < 8 && near(q[1], 40)) && P2.some((q) => Math.abs(q[0]) < 8 && near(q[1], 0)) && !P2.some((q) => Math.abs(q[0]) > 11 && Math.abs(q[0]) < 49 && q[1] > 0.5 && q[1] < 39.5), B2 && B2.box);
   const DR = fs.readFileSync(path.join(ROOT, "ext", "pushpulldock", "ppdrawing.js"), "utf8");
-  check("the page's 📐 Drawing (out) unchanged - sheet(m, {name, section}) draws the beyond by itself", /sheet\(m, \{ name: nm, section: sec \}\)/.test(DR) && /const BEY = opt\.beyond === false \? null : beyondOf\(mesh, opt\.section, SEC\)/.test(DR));
+  check("the page's 📐 Drawing (out) unchanged - sheet(m, {name, section}) draws the beyond by itself", /sheet\(m, (Object\.assign\()?\{ name: nm, section: sec \}/.test(DR) && /const BEY = opt\.beyond === false \? null : beyondOf\(mesh, opt\.section, SEC\)/.test(DR));
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log("FAIL: threw " + (e.stack || e)); console.log("\nRESULT: " + pass + " passed, " + (fail + 1) + " failed"); process.exit(1); });

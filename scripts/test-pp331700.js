@@ -64,6 +64,6 @@ const texts = (pg) => pg.prims.filter((p) => p.t === "text").map((p) => p.str);
   check("the dialog: a \"📐 Solids - a drawing of each\" box (o.solids), deps.solidPages = PPDrawing.plansPages; the defaults leave it off",
     /<input type="checkbox" id="ppSdSolids"> 📐 Solids - a drawing of each<\/label>/.test(DL) && /solids: "ppSdSolids"/.test(DL) && /solidPages: root\.PPDrawing && root\.PPDrawing\.plansPages \? \(o, size\) => root\.PPDrawing\.plansPages\(o, size\) : null/.test(DL) && SH.defaults().solids === false && SH.clean({ solids: 1 }).solids === true);
   check("ppdrawing plansPages: every solid's mesh -> sheet {paper, date, section (the ✂ slider), sheetNo} -> toPlans, kept per mesh (WeakMap)",
-    /sheet\(m, \{ name: so\.name, paper: size, date: o && o\.date, section: sec, sheetNo: "SHEET 1 OF 1" \}\)/.test(DR) && /C = \{ key, page: X\.toPlans\(r\.svg\)/.test(DR) && /const PLC = new WeakMap\(\);/.test(DR) && !/plansPages|toPlans/.test(read("misc/server.js")));
+    /sheet\(m, (Object\.assign\()?\{ name: so\.name, paper: size, date: o && o\.date, section: sec, sheetNo: "SHEET 1 OF 1" \}/.test(DR) && /C = \{ key, page: X\.toPlans\(r\.svg\)/.test(DR) && /const PLC = new WeakMap\(\);/.test(DR) && !/plansPages|toPlans/.test(read("misc/server.js")));
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log("FAIL: threw " + (e.stack || e)); console.log("\nRESULT: " + pass + " passed, " + (fail + 1) + " failed"); process.exit(1); });

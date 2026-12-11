@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.323.0": [
+      {
+        "id": "title-column",
+        "text": "📐 Drawing ▸ ⚙ Title sheet & background ▸ Architect's title column, fill in project / client / drawing no. / a revision, Save, then .pdf: the column down the right with notes, key plan (north arrow), revisions and your details",
+        "where": "📏 Sketcher ▸ a solid's 📐 Drawing ▸ ⚙ Title sheet & background"
+      },
+      {
+        "id": "title-frame",
+        "text": "The Engineering frame template on A1: a double border and the block bottom right (title, drawing name, drawing no., scale, drawn / checked by, date, sheet); 📄 Plans' 📐 Solids pages use it too",
+        "where": "⚙ Title sheet & background ▸ Engineering frame, Paper A1"
+      },
+      {
+        "id": "title-background",
+        "text": "Background: a colour, a gradient (two colours + angle) or a picture - tiled at the size you set, or one covering the sheet - shows in the .svg and .pdf; the title block stays white",
+        "where": "⚙ Title sheet & background ▸ Background of the sheet"
+      }
+    ],
     "3.322.0": [
       {
         "id": "render-studio",

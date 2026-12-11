@@ -65,7 +65,7 @@ const segLen = (S) => S.reduce((a, [p, q]) => a + Math.hypot(q[0] - p[0], q[1] -
   // the wiring
   const DR = read("ext/pushpulldock/ppdrawing.js"), SO = read("ext/pushpulldock/ppsolid.js"), DK = read("ext/pushpulldock/ppdock.js"), EJ = JSON.parse(read("ext/pushpulldock/ext.json")).scripts;
   check("the page: 📐 Drawing opens .svg / .pdf / .dxf (PPDrawing.menu), out() writes the chosen one through PPDrawOut; ⤓ Export ▸ .pdf / .dxf drawing",
-    /\(e\) => \(root\.PPDrawing\.menu \? root\.PPDrawing\.menu\(e && e\.currentTarget, \[so\]\)/.test(SO) && /data = f === "svg" \? r\.svg : f === "pdf" \? X\.pdf\(r\.svg, \{ title: nm \}\) : X\.dxf\(r\.svg\)/.test(DR) && /" drawing\." \+ f/.test(DR)
+    /\(e\) => \(root\.PPDrawing\.menu \? root\.PPDrawing\.menu\(e && e\.currentTarget, \[so\]\)/.test(SO) && /data = f === "svg" \? r\.svg : f === "pdf" \? X\.pdf\(r\.svg, \{ title: nm(, bg: pbg)? \}\) : X\.dxf\(r\.svg\)/.test(DR) && /" drawing\." \+ f/.test(DR)
     && /saveWorld\(meshes\(\), nameNow\(\), "pdf"\)/.test(DK) && /saveWorld\(meshes\(\), nameNow\(\), "dxf"\)/.test(DK));
   check("ext.json: ppdrawout.js right after ppjoints.js (ppviewlook stays 3rd from last); nothing in misc/server.js",
     EJ.indexOf("ppdrawout.js") === EJ.indexOf("ppjoints.js") + 1 && EJ.indexOf("ppviewlook.js") === EJ.length - 3 && !/ppdrawout|PPDrawOut/.test(read("misc/server.js")));

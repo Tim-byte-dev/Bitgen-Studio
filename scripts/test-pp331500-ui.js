@@ -44,7 +44,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const dlFrom = async (pick, label) => { const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 60000 }), ev(([pick, label]) => { if (pick === "panel") [...document.querySelectorAll("#ppSolid button")].find((x) => x.textContent === "📐 Drawing").click(); else H3PushPull.exportMenu(); const it = [...document.querySelectorAll(".ppmenu div")].find((x) => x.textContent.startsWith(label)); it.click(); }, [pick, label])]); const f = await dl.path(); return { name: dl.suggestedFilename(), buf: require("fs").readFileSync(f) }; };
     await ev(() => [...document.querySelectorAll("#ppSolid button")].find((x) => x.textContent === "📐 Drawing").click()); await p.waitForTimeout(300);
     const rows = await ev(() => [...document.querySelectorAll(".ppmenu div")].map((x) => x.textContent));
-    check("📐 Drawing opens a menu: .svg / .pdf / .dxf (one A3 sheet)", rows.length === 4 && /A3/.test(rows[0]) && /^\.svg/.test(rows[1]) && /^\.pdf/.test(rows[2]) && /^\.dxf/.test(rows[3]), rows);
+    check("📐 Drawing opens a menu: .svg / .pdf / .dxf (one A3 sheet) + 3.323.0's ⚙ Title sheet & background", rows.length === 5 && /A3/.test(rows[0]) && /^\.svg/.test(rows[1]) && /^\.pdf/.test(rows[2]) && /^\.dxf/.test(rows[3]) && /^⚙ Title sheet/.test(rows[4]), rows);
     await ev(() => document.querySelectorAll(".ppmenu").forEach((x) => x.remove()));
     const pdf = await dlFrom("panel", ".pdf"), ps = pdf.buf.toString("latin1"); require("fs").writeFileSync("/tmp/pp3315.pdf", pdf.buf);
     const msg = await ev(() => document.getElementById("ppMsg").textContent);

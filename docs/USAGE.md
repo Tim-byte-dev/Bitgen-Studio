@@ -11676,6 +11676,25 @@ looks (metal shines and reflects, glass is see-through, woods show their grain) 
 ✨ **Photo** (the AI one) now also names the solids' materials in its words - "blue brushed aluminium", "walnut wood" - so the
 photo keeps them.
 
+### 📐 Title sheets and the sheet's background (3.323.0)
+
+A solid's **📐 Drawing** menu has **⚙ Title sheet & background…**. What you set there is used by every 📐 Drawing (.svg, .pdf, .dxf)
+and by the 📐 Solids pages of 📄 Plans.
+
+- **Template** (each card shows a preview):
+  - *Strip along the bottom* - as before.
+  - *Architect's title column* - down the right: notes, consultants, a key plan with a north arrow, a revisions table (no / date /
+    description), project, client / owner, location, drawing name, drawing no., then drawn by, checked by, date, scale, units and sheet.
+  - *Engineering frame* - a double border with the title block at the bottom right (title, drawing name, drawing no., scale, drawn by,
+    date, checked by, sheet) and your company above it.
+- **Paper:** A4, A3, A2 or A1 (landscape). The views are placed and scaled in the space the template leaves.
+- **Details:** project, client, location, drawing no. and revisions are kept for each model; drawn by, checked by, company, notes and
+  consultants for every drawing. Revisions are one per line: `A | 2026-12-11 | First issue`. Text too long for its box is made smaller,
+  then cut with "…".
+- **Background of the sheet:** white paper, a colour, a gradient (two colours and an angle) or a picture. A picture can be *tiled* (each
+  tile as wide as you set, in mm) or cover the whole sheet. The title block stays white so it reads.
+- The .svg and .pdf carry the background; the .dxf (for CAD) and 📄 Plans leave it out.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.

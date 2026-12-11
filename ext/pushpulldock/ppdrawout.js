@@ -55,8 +55,20 @@
     if (cls.includes("ah") || has("dim")) return { layer: "DIM", col: [26, 95, 180], lw: 0.18 };
     if (has("cutline")) return { layer: "CUTLINE", col: [0, 0, 0], lw: 0.35, dash: [6, 1.2, 1, 1.2] };
     if (has("cl")) return { layer: "CENTER", col: [0, 0, 0], lw: 0.18, dash: [3, 0.8, 0.6, 0.8] };
+    if (cls.includes("tbk")) return { layer: "BORDER", col: [0, 0, 0], lw: 0.7 };   // 3.323.0: the title sheets' thick / thin lines
+    if (cls.includes("tbt")) return { layer: "BORDER", col: [0, 0, 0], lw: 0.25 };
     if (has("tb")) return { layer: "BORDER", col: [0, 0, 0], lw: 0.5 };
     return { layer: "BORDER", col: [0, 0, 0], lw: 0.7 };
+  }
+  /** 3.323.0: a piece's inline style over its class's: font-size, bold, a text's fill, stroke-width */
+  function inline(st, style) {
+    if (!style) return st;
+    const o = Object.assign({}, st), fs = /font-size:\s*([\d.]+)/.exec(style), sw = /stroke-width:\s*([\d.]+)/.exec(style), fl = /(?:^|;)\s*fill:\s*#([0-9a-f]{6}|[0-9a-f]{3})\b/i.exec(style);
+    if (fs) o.size = +fs[1];
+    if (/font-weight:\s*bold/.test(style)) o.bold = true;
+    if (sw) o.lw = +sw[1];
+    if (fl && o.size) { const h = fl[1].length === 3 ? fl[1].split("").map((c) => c + c).join("") : fl[1]; o.col = [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16)); }
+    return o;
   }
   /** the sheet's svg -> {w, h, items: [{t: "line" | "poly" | "fill" | "dot" | "text" | "cut", …, st}]} (sheet mm, y DOWN) */
   function prims(svg) {
@@ -69,13 +81,15 @@
       if (skip) continue;
       if (tag === "svg" && !close) { const vb = nums(a.viewBox || ""); if (vb.length === 4) { w = vb[2]; h = vb[3]; } continue; }
       if (tag === "g") { if (close) gs.pop(); else if (!self) gs.push(cls); continue; }
+      if (gs.some((g) => g.includes("bg"))) continue;                    // 3.323.0: the sheet's background (the .pdf draws it from opt.bg)
       if (tag === "text") {
-        if (!close) { const r = /rotate\(\s*(-?[\d.]+)/.exec(a.transform || ""); txt = { t: "text", p: [+a.x || 0, +a.y || 0], anchor: a["text-anchor"] || "start", ang: r ? -+r[1] : 0, s: "", st: styleOf(cls, gs, "text") }; if (self) { items.push(txt); txt = null; } }
+        if (!close) { const r = /rotate\(\s*(-?[\d.]+)/.exec(a.transform || ""); txt = { t: "text", p: [+a.x || 0, +a.y || 0], anchor: a["text-anchor"] || "start", ang: r ? -+r[1] : 0, s: "", st: inline(styleOf(cls, gs, "text"), a.style) }; if (self) { items.push(txt); txt = null; } }
         else if (txt) { txt.s = ent(txt.s); if (txt.s.trim()) items.push(txt); txt = null; }
         continue;
       }
       if (close) continue;
-      const st = styleOf(cls, gs, tag);
+      const st = inline(styleOf(cls, gs, tag), a.style);
+      if (tag === "rect" && cls.includes("tbp")) { const x = +a.x, y = +a.y, W = +a.width, H = +a.height; items.push({ t: "fill", pts: [[x, y], [x + W, y], [x + W, y + H], [x, y + H]], st: { layer: "BORDER", col: [255, 255, 255], panel: true } }); continue; }   // 3.323.0: a white panel under the title block
       if (tag === "line") items.push({ t: "line", a: [+a.x1, +a.y1], b: [+a.x2, +a.y2], st });
       else if (tag === "polyline" || tag === "polygon") { const v = nums(a.points), pts = []; for (let i = 0; i + 1 < v.length; i += 2) pts.push([v[i], v[i + 1]]); if (pts.length > 1) items.push({ t: "poly", pts, closed: tag === "polygon", st }); }
       else if (tag === "path") {
@@ -172,6 +186,7 @@
     const line = (a, b, L) => { g(0, "LINE"); lay(L); g(10, f(a[0])); g(20, f(y(a[1]))); g(30, 0); g(11, f(b[0])); g(21, f(y(b[1]))); g(31, 0); };
     const poly = (pts, closed, L) => { if (pts.length === 2 && !closed) return line(pts[0], pts[1], L); g(0, "POLYLINE"); lay(L); g(66, 1); g(10, 0); g(20, 0); g(30, 0); g(70, closed ? 1 : 0); pts.forEach((p) => { g(0, "VERTEX"); g(8, L); g(10, f(p[0])); g(20, f(y(p[1]))); g(30, 0); }); g(0, "SEQEND"); g(8, L); };
     P.items.forEach((it) => {
+      if (it.st.panel) return;                                            // 3.323.0: no white panels in CAD
       const L = it.st.layer; LT = it.st.lt || null;
       if (it.t === "line") line(it.a, it.b, L);
       else if (it.t === "poly") poly(it.pts, it.closed, L);
@@ -197,6 +212,17 @@
     const rgb = (col) => col.map((v) => k(v / 255)).join(" ");
     c.push("q " + k(MM) + " 0 0 " + k(-MM) + " 0 " + k(P.h * MM) + " cm 1 J 1 j");    // millimetres, y down (as the svg)
     let lw = null, dash = null, sc = null, fc = null;
+    // 3.323.0: the sheet's BACKGROUND (opt.bg, pptitles.js): a colour; a gradient = an axial shading along bg.line; a picture = a JPEG
+    // drawn at each of bg.tiles [[x, y, w, h]] (one covering the sheet when not tiled), clipped to the sheet
+    const BG = opt.bg && /^(color|gradient|texture)$/.test(opt.bg.kind) ? opt.bg : null, hx = (h) => [1, 3, 5].map((i) => k(parseInt(String(h).substr(i, 2), 16) / 255)).join(" ");
+    let bgObj = null, bgRes = "";
+    if (BG && BG.kind === "color") c.push(hx(BG.color) + " rg 0 0 " + k(P.w) + " " + k(P.h) + " re f");
+    else if (BG && BG.kind === "gradient" && BG.line) { bgObj = "<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [" + BG.line.map(k).join(" ") + "] /Function << /FunctionType 2 /Domain [0 1] /C0 [" + hx(BG.c1) + "] /C1 [" + hx(BG.c2) + "] /N 1 >> /Extend [true true] >>"; bgRes = "Sh"; c.push("q 0 0 " + k(P.w) + " " + k(P.h) + " re W n /Sh0 sh Q"); }
+    else if (BG && BG.kind === "texture" && BG.jpeg && BG.jpeg.length && BG.pw && BG.ph && BG.tiles && BG.tiles.length) {
+      let bin = ""; for (let i = 0; i < BG.jpeg.length; i += 8192) bin += String.fromCharCode.apply(null, BG.jpeg.subarray(i, i + 8192));
+      bgObj = "<< /Type /XObject /Subtype /Image /Width " + BG.pw + " /Height " + BG.ph + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + BG.jpeg.length + " >>\nstream\n" + bin + "\nendstream"; bgRes = "Im";
+      c.push("q 0 0 " + k(P.w) + " " + k(P.h) + " re W n " + BG.tiles.map(([x, y, w, h]) => "q " + k(w) + " 0 0 " + k(-h) + " " + k(x) + " " + k(y + h) + " cm /Im0 Do Q").join(" ") + " Q");
+    }
     const pen = (st) => { if (st.lw !== lw) { lw = st.lw; c.push(k(lw) + " w"); } const d = (st.dash || []).map(k).join(" "); if (d !== dash) { dash = d; c.push("[" + d + "] 0 d"); } const s = rgb(st.col); if (s !== sc) { sc = s; c.push(s + " RG"); } };
     const fill = (st) => { const s = rgb(st.col); if (s !== fc) { fc = s; c.push(s + " rg"); } };
     const path = (pts, closed) => pts.map((p, i) => k(p[0]) + " " + k(p[1]) + (i ? " l" : " m")).join(" ") + (closed ? " h" : "");
@@ -210,6 +236,7 @@
       else if (it.t === "text") texts.push(it);
     });
     const CJ = opt.cjk && opt.cjk.runs ? opt.cjk : null;   // 3.316.0
+    const bgN = 6 + (CJ ? 5 : 0) + 1, bgDict = bgRes === "Sh" ? " /Shading << /Sh0 " + bgN + " 0 R >>" : bgRes === "Im" ? " /XObject << /Im0 " + bgN + " 0 R >>" : "";   // 3.323.0
     texts.forEach((it) => {
       const run = CJ && needsCJK(it.s) ? CJ.runs[it.s] : null;
       const s = it.st.size, wv = run ? run.adv * s : textWidth(it.s, s, it.st.bold), sh = it.anchor === "middle" ? -wv / 2 : it.anchor === "end" ? -wv : 0;
@@ -223,7 +250,7 @@
     const objs = [
       "<< /Type /Catalog /Pages 2 0 R >>",
       "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + W + " " + Hh + "] /Resources << /Font << /F1 4 0 R /F2 5 0 R" + (CJ ? " /F3 7 0 R" : "") + " >> >> /Contents 6 0 R >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + W + " " + Hh + "] /Resources << /Font << /F1 4 0 R /F2 5 0 R" + (CJ ? " /F3 7 0 R" : "") + " >>" + bgDict + " >> /Contents 6 0 R >>",
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
       "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
       "<< /Length " + stream.length + " >>\nstream\n" + stream + "\nendstream",
@@ -243,6 +270,7 @@
       objs.push("<< " + (CJ.cff ? "/Subtype /CIDFontType0C " : "/Length1 " + CJ.bytes.length + " ") + "/Length " + CJ.bytes.length + " >>\nstream\n" + bin + "\nendstream");
       objs.push("<< /Length " + cmap.length + " >>\nstream\n" + cmap + "\nendstream");
     }
+    if (bgObj) objs.push(bgObj);                                            // 3.323.0: object bgN (after the CJK font's 7 - 11)
     // the title: plain when WinAnsi shows it, else UTF-16 (a solid named in Chinese)
     const tt = String(opt.title || "Drawing"), tcp = [...tt].map((ch) => ch.codePointAt(0));
     objs.push("<< /Title " + (needsCJK(tt) ? "<FEFF" + tcp.map((cp) => (cp > 0xffff ? [0xd800 + ((cp - 0x10000) >> 10), 0xdc00 + ((cp - 0x10000) & 1023)] : [cp]).map((v) => v.toString(16).padStart(4, "0").toUpperCase()).join("")).join("") + ">" : pdfStr(tt)) + " /Producer (bitGen Studio Sketcher) >>");
@@ -261,6 +289,7 @@
   function toPlans(svg) {
     const P = prims(svg), H = P.h, f = (q) => [q[0], H - q[1]], out = [];
     P.items.forEach((it) => {
+      if (it.st.panel) return;                                            // 3.323.0: Plans has its own paper
       const st = it.st, col = hex(st.col), lw = st.lw || 0.25, dash = st.dash ? st.dash.slice() : null;
       if (it.t === "line") out.push({ t: "line", pts: [f(it.a), f(it.b)], col, lw, dash });
       else if (it.t === "poly") out.push(it.closed ? { t: "poly", rings: [it.pts.map(f)], fill: null, stroke: col, lw } : { t: "line", pts: it.pts.map(f), col, lw, dash });

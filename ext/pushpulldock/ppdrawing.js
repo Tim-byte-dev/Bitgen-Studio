@@ -273,6 +273,12 @@
   const num = (x) => { const v = Math.round(x * 10) / 10; return (Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(1)); };
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   /** the sheet: mesh = {vertices (world mm), triangles} -> {svg, scale, views: {front, top, right, iso: {box, vis, hid, circles}}} */
+  /** 3.323.0: the title sheets (pptitles.js) - the page's, or Node's require */
+  function titlesLib() {
+    if (root.PPTitles) return root.PPTitles;
+    try { if (typeof module !== "undefined" && typeof require === "function" && typeof __dirname === "string") return require(require("path").join(__dirname, "pptitles.js")); } catch (e) { /* none */ }
+    return null;
+  }
   function sheet(mesh, o) {
     const opt = o || {}, W = weld(mesh), E = edgeList(W), rx = B3() && B3().rayIndex ? B3().rayIndex({ vertices: Float32Array.from(W.P.flat()), triangles: Uint32Array.from(W.T.flat()) }) : null;
     const circ = circlesOf(W, E), views = {};
@@ -287,9 +293,13 @@
       views[k] = Object.assign(L, { circles: groups });
     });
     const Wx = views.front.box.x1 - views.front.box.x0, Hz = views.front.box.y1 - views.front.box.y0, Dy = views.top.box.y1 - views.top.box.y0;
-    const SW = (opt.paper && opt.paper[0]) || 420, SH = (opt.paper && opt.paper[1]) || 297, M = 10, TB = 16, gap = SW >= 420 && SH >= 297 ? 32 : Math.round(32 * Math.min(SW / 420, SH / 297)), aw = SW - 2 * M - 2 * gap - 40, ah = SH - 2 * M - TB - 2 * gap - 10;
+    const SW = (opt.paper && opt.paper[0]) || 420, SH = (opt.paper && opt.paper[1]) || 297, M = 10, TB = 16, gap = SW >= 420 && SH >= 297 ? 32 : Math.round(32 * Math.min(SW / 420, SH / 297));
+    // 3.323.0: a TITLE SHEET template (pptitles.js: the strip, an architect's column, an engineering frame) says where the views may go
+    const PT = titlesLib(), TT = opt.titles || {}, tpl = PT && PT.TEMPLATES.some((t) => t.k === TT.tpl) ? TT.tpl : "strip";
+    const AR = PT ? PT.layout(tpl, SW, SH).area : { x0: M, y0: M, x1: SW - M, y1: SH - M - TB };
+    const aw = AR.x1 - AR.x0 - 2 * gap - 40, ah = AR.y1 - AR.y0 - 2 * gap - 10;
     const s = opt.scale || scaleFor(Wx, Dy, Hz, aw * 0.85, ah, gap);   // the iso view takes what is left (right of the side view, or above it)
-    const x0 = M + gap, yb = SH - M - TB - gap;                         // the front view's left / bottom (sheet mm, y down)
+    const x0 = AR.x0 + gap, yb = AR.y1 - gap;                           // the front view's left / bottom (sheet mm, y down)
     const place = { front: [x0, yb], top: [x0, yb - Hz * s - gap], right: [x0 + Wx * s + gap, yb] };
     const out = [];
     const pt = (k, q, sc, org, bx) => [org[0] + (q[0] - bx.x0) * sc, org[1] - (q[1] - bx.y0) * sc];
@@ -339,7 +349,7 @@
       out.push("</g>");
     });
     // the iso view: the space right of the side view (or above it), fitted on its own
-    const rx0 = place.right[0] + Dy * s + gap + 14, isoA = { x: rx0, y: M + 6, w: SW - M - rx0 - 4, h: yb - M - 6 }, isoB = { x: place.right[0], y: M + 6, w: SW - M - place.right[0] - 4, h: place.top[1] - (Dy * s) - M - 6 };
+    const rx0 = place.right[0] + Dy * s + gap + 14, isoA = { x: rx0, y: AR.y0 + 6, w: AR.x1 - rx0 - 4, h: yb - AR.y0 - 6 }, isoB = { x: place.right[0], y: AR.y0 + 6, w: AR.x1 - place.right[0] - 4, h: place.top[1] - (Dy * s) - AR.y0 - 6 };
     const ib = views.iso.box, iw = ib.x1 - ib.x0, ih = ib.y1 - ib.y0, fit = (A) => Math.min(A.w / iw, A.h / ih), A = fit(isoA) >= fit(isoB) ? isoA : isoB, is = Math.max(0, fit(A) * 0.85);
     // 3.313.0: SECTION A-A in the iso view's place (the iso left out), at the views' scale when it fits; the cutting-plane line on the
     // flat view that sees the plane edge-on
@@ -349,7 +359,7 @@
       const BEY = opt.beyond === false ? null : beyondOf(mesh, opt.section, SEC); SEC.beyond = BEY;
       const sb = BEY ? { x0: Math.min(SEC.box.x0, BEY.box.x0), y0: Math.min(SEC.box.y0, BEY.box.y0), x1: Math.max(SEC.box.x1, BEY.box.x1), y1: Math.max(SEC.box.y1, BEY.box.y1) } : SEC.box, sw = sb.x1 - sb.x0, sh = sb.y1 - sb.y0, ss = Math.min(s, Math.min(A.w / sw, A.h / sh) * 0.85), org = [A.x + (A.w - sw * ss) / 2, A.y + A.h - (A.h - sh * ss) / 2];
       const d = SEC.loops.map((l) => "M" + l.map((q) => pt("sec", q, ss, org, sb).map((x) => x.toFixed(3)).join(",")).join("L") + "Z").join("");
-      out.push('<g id="v-section">' + (BEY ? poly("sec", BEY.vis, ss, org, sb, "vis bey") : "") + '<path class="cut" d="' + d + '"/><text class="vn" x="' + (org[0] + sw * ss / 2).toFixed(3) + '" y="' + Math.min(SH - M - TB - 3, org[1] + 10).toFixed(3) + '" text-anchor="middle">SECTION A-A' + (ss !== s ? " (" + scaleName(ss) + ")" : "") + "</text></g>");
+      out.push('<g id="v-section">' + (BEY ? poly("sec", BEY.vis, ss, org, sb, "vis bey") : "") + '<path class="cut" d="' + d + '"/><text class="vn" x="' + (org[0] + sw * ss / 2).toFixed(3) + '" y="' + Math.min(AR.y1 - 3, org[1] + 10).toFixed(3) + '" text-anchor="middle">SECTION A-A' + (ss !== s ? " (" + scaleName(ss) + ")" : "") + "</text></g>");
       const k0 = ["front", "top", "right"].find((k) => Math.abs(dot(SEC.n, basisOf(VIEWS[k]).d)) < 1e-3);
       if (k0) {
         // 3.316.0: the standard cutting-plane line - a thin chain across the view, thick ends past the view's dimensions (V.band), arrows
@@ -372,21 +382,28 @@
     }
     if (is > 0 && !SEC) {
       const org = [A.x + (A.w - iw * is) / 2, A.y + A.h - (A.h - ih * is) / 2];
-      out.push('<g id="v-iso">' + poly("iso", views.iso.vis, is, org, ib, "vis") + '<text class="vn" x="' + (org[0] + iw * is / 2).toFixed(3) + '" y="' + Math.min(SH - M - TB - 3, org[1] + 10).toFixed(3) + '" text-anchor="middle">ISOMETRIC (not to scale)</text></g>');
+      out.push('<g id="v-iso">' + poly("iso", views.iso.vis, is, org, ib, "vis") + '<text class="vn" x="' + (org[0] + iw * is / 2).toFixed(3) + '" y="' + Math.min(AR.y1 - 3, org[1] + 10).toFixed(3) + '" text-anchor="middle">ISOMETRIC (not to scale)</text></g>');
     }
     const name = esc(opt.name || "Solid"), date = esc(opt.date || new Date().toISOString().slice(0, 10)), ty = SH - M - TB, IW = SW - 2 * M;
-    // 3.317.0: the strip's places by fractions of its width (they were A3's mm); a narrow sheet says "3RD ANGLE"; a Plans page its sheet number
-    out.push('<g class="tb"><rect x="' + M + '" y="' + ty + '" width="' + IW + '" height="' + TB + '"/>'
-      + [[M + 4, name, "big"], [M + IW * 0.425, "SCALE " + scaleName(s), ""], [M + IW * 0.5375, "UNITS mm", ""], [M + IW * 0.6375, IW * 0.2125 < 46 ? "3RD ANGLE" : "THIRD-ANGLE PROJECTION", ""], [M + IW * 0.85, date, ""]].map(([x, t, c]) => '<text x="' + (+x).toFixed(2) + '" y="' + (ty + 10.5) + '"' + (c ? ' class="' + c + '"' : "") + ">" + t + "</text>").join("")
-      + (opt.sheetNo ? '<text x="' + (SW - M - 3) + '" y="' + (ty + 5.5) + '" text-anchor="end">' + esc(opt.sheetNo) + "</text>" : "")
-      + '<text x="' + (SW - M - 3) + '" y="' + (ty + 14.5) + '" text-anchor="end" class="sm">bitGen Studio · Sketcher</text></g>');
+    const BG = PT && TT.bg ? PT.bgSvg(TT.bg, SW, SH) : { defs: "", body: "", bg: { kind: "none" } };
+    if (PT) out.push(PT.draw(tpl, SW, SH, Object.assign({}, TT.fields || {}, { name: opt.name || "Solid", scale: scaleName(s), units: "mm", date: opt.date || new Date().toISOString().slice(0, 10), sheetNo: opt.sheetNo || (TT.fields && TT.fields.sheetNo) || "", panels: BG.bg.kind !== "none" })));
+    else {
+      // 3.317.0: the strip's places by fractions of its width (they were A3's mm); a narrow sheet says "3RD ANGLE"; a Plans page its sheet number
+      out.push('<g class="tb"><rect x="' + M + '" y="' + ty + '" width="' + IW + '" height="' + TB + '"/>'
+        + [[M + 4, name, "big"], [M + IW * 0.425, "SCALE " + scaleName(s), ""], [M + IW * 0.5375, "UNITS mm", ""], [M + IW * 0.6375, IW * 0.2125 < 46 ? "3RD ANGLE" : "THIRD-ANGLE PROJECTION", ""], [M + IW * 0.85, date, ""]].map(([x, t, c]) => '<text x="' + (+x).toFixed(2) + '" y="' + (ty + 10.5) + '"' + (c ? ' class="' + c + '"' : "") + ">" + t + "</text>").join("")
+        + (opt.sheetNo ? '<text x="' + (SW - M - 3) + '" y="' + (ty + 5.5) + '" text-anchor="end">' + esc(opt.sheetNo) + "</text>" : "")
+        + '<text x="' + (SW - M - 3) + '" y="' + (ty + 14.5) + '" text-anchor="end" class="sm">bitGen Studio · Sketcher</text></g>');
+    }
     const css = "svg{background:#fff}.vis{fill:none;stroke:#000;stroke-width:.5;stroke-linejoin:round;stroke-linecap:round}.hid{fill:none;stroke:#000;stroke-width:.25;stroke-dasharray:2 1.2}"
       + ".dim line{stroke:#1a5fb4;stroke-width:.18}.dim text{fill:#1a5fb4;font:3.5px sans-serif}.ah{fill:#1a5fb4;stroke:none}.vn{font:bold 3.5px sans-serif;fill:#000}"
       + ".cut{fill:url(#hatch);fill-rule:evenodd;stroke:#000;stroke-width:.5;stroke-linejoin:round}.cutline line{stroke:#000;stroke-width:.35;stroke-dasharray:6 1.2 1 1.2}.cutline text{font:bold 4px sans-serif;fill:#000}.cutline .cpe{stroke-width:.7;stroke-dasharray:none}.cutline .cpa{stroke-dasharray:none}.cah{fill:#000;stroke:none}"   // 3.313.0: SECTION A-A
       + ".cl line{stroke:#000;stroke-width:.18;stroke-dasharray:3 .8 .6 .8}"   // 3.314.0: centre marks
+      + ".tb line,.tb circle,.tb path{fill:none;stroke:#000;stroke-width:.5}.tb .tbk{fill:none;stroke:#000;stroke-width:.7}.tb .tbt{fill:none;stroke:#000;stroke-width:.25}"   // 3.323.0: the templates' thick / thin lines
       + ".tb rect{fill:none;stroke:#000;stroke-width:.5}.tb text{font:3.5px sans-serif;fill:#000}.tb .big{font:bold 5px sans-serif}.tb .sm{font:2.5px sans-serif;fill:#555}";
-    const svg = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + SW + 'mm" height="' + SH + 'mm" viewBox="0 0 ' + SW + " " + SH + '"><title>' + name + "</title><style>" + css + '</style><rect x="0" y="0" width="' + SW + '" height="' + SH + '" fill="#fff"/><rect x="' + (M - 3) + '" y="' + (M - 3) + '" width="' + (SW - 2 * M + 6) + '" height="' + (SH - 2 * M + 6) + '" fill="none" stroke="#000" stroke-width=".7"/>' + out.join("") + "</svg>\n";
-    return { svg: SEC ? svg.replace("<style>", '<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="2" height="2" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="2" stroke="#000" stroke-width=".2"/></pattern></defs><style>') : svg, scale: s, scaleName: scaleName(s), views, circles: circ, section: SEC, cutline: CUT };
+    const svg = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + SW + 'mm" height="' + SH + 'mm" viewBox="0 0 ' + SW + " " + SH + '"><title>' + name + "</title><style>" + css + '</style><rect x="0" y="0" width="' + SW + '" height="' + SH + '" fill="#fff"/>' + BG.body   // 3.323.0: + the sheet's background
+      + (PT ? "" : '<rect x="' + (M - 3) + '" y="' + (M - 3) + '" width="' + (SW - 2 * M + 6) + '" height="' + (SH - 2 * M + 6) + '" fill="none" stroke="#000" stroke-width=".7"/>') + out.join("") + "</svg>\n";
+    const defs = (SEC ? '<pattern id="hatch" patternUnits="userSpaceOnUse" width="2" height="2" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="2" stroke="#000" stroke-width=".2"/></pattern>' : "") + BG.defs;
+    return { svg: defs ? svg.replace("<style>", "<defs>" + defs + "</defs><style>") : svg, scale: s, scaleName: scaleName(s), views, circles: circ, section: SEC, cutline: CUT, area: AR, tpl, bg: BG.bg };
   }
 
   const pure = { weld, edgeList, VIEWS, basisOf, viewLines, under, chain, circlesOf, scaleFor, scaleName, sectionOf, clipMesh, inLoops, beyondOf, ordsOf, spread, placeLabel, clipLine, sheet };
@@ -428,15 +445,20 @@
   function menu(anchor, list) {
     const go = (f) => () => save(list, null, f);
     if (!P() || !P().menu || !anchor) return save(list);
-    P().menu(anchor, [{ head: "📐 Drawing - A3, millimetres" }, { label: ".svg - to view / edit as a picture", run: go("svg") }, { label: ".pdf - to print or send", run: go("pdf") },
-      { label: ".dxf - for CAD (layers: visible, hidden, centre lines, dimensions, section)", run: go("dxf") }]);
+    const T = root.PPTitles && root.PPTitles.prefs ? root.PPTitles.prefs() : null, tn = T ? (root.PPTitles.TEMPLATES.find((t) => t.k === T.tpl) || {}).t : "";
+    P().menu(anchor, [{ head: "📐 Drawing - " + (T ? T.paperName : "A3") + ", millimetres" + (T && T.tpl !== "strip" ? " · " + tn : "") }, { label: ".svg - to view / edit as a picture", run: go("svg") }, { label: ".pdf - to print or send", run: go("pdf") },
+      { label: ".dxf - for CAD (layers: visible, hidden, centre lines, dimensions, section)", run: go("dxf") },
+      { label: "⚙ Title sheet & background… (template, paper, project details, colour / gradient / picture)", run: () => { if (root.PPTitles) root.PPTitles.dialog().then((ok) => { if (ok) say("📐 the drawings' title sheet and background are set - 📐 Drawing uses them"); }); } }]);   // 3.323.0
     return null;
   }
   const FMT = { svg: "image/svg+xml", pdf: "application/pdf", dxf: "application/dxf" };   // 3.315.0
   function out(m, nm, fmt) {
     // 3.313.0: the ✂ section slider cutting = a SECTION A-A of its (first) plane: kept side n · q + c ≥ 0 (metres) -> n · q = −1000 c (mm)
     const SP = root.PPSection && root.PPSection.planes ? root.PPSection.planes() : [], sec = SP.length ? { n: SP[0].n.slice(), k: -SP[0].c * 1000 } : null;
-    let r; try { r = sheet(m, { name: nm, section: sec }); } catch (e) { say("📐 Drawing: " + (e.message || e)); return null; }
+    // 3.323.0: the title sheet, paper and background of ⚙ Title sheet & background (pptitles.js)
+    const T = root.PPTitles && root.PPTitles.prefs ? root.PPTitles.prefs() : null;
+    let r; try { r = sheet(m, Object.assign({ name: nm, section: sec }, T ? { paper: T.paper, titles: { tpl: T.tpl, fields: T.fields, bg: T.bg } } : {})); } catch (e) { say("📐 Drawing: " + (e.message || e)); return null; }
+    const pbg = T && r.bg && r.bg.kind !== "none" ? pdfBg(r.bg, T.paper) : null;
     const f = FMT[fmt] ? fmt : "svg", X = root.PPDrawOut;
     if (f !== "svg" && !(X && X[f])) { say("📐 Drawing: the ." + f + " writer (ppdrawout.js) did not load"); return null; }
     // 3.316.0: the file keeps the name's letters in any language (a solid named in Chinese was "_ _ drawing.pdf")
@@ -451,13 +473,20 @@
     // 3.316.0: a text the PDF's own fonts cannot show (a solid named in Chinese / Japanese) = a CJK font of this computer, the glyphs
     // it needs embedded (fontkit + GET /api/fonts/cjk - lib/cjkFont.js); the busy pill while it loads
     if (f === "pdf" && X.cjkNeeded && X.cjkNeeded(r.svg)) {
-      const work = cjkFontFor(r.svg).then((font) => (font ? X.cjkFor(r.svg, font).then((cj) => finish(X.pdf(r.svg, { title: nm, cjk: cj }), " - " + (font.familyName || cj.name) + " embedded for the Chinese / Japanese text"))
-        : finish(X.pdf(r.svg, { title: nm }), " - no Chinese / Japanese font with those characters on this computer: they show as ? (a .ttf / .ttc one in the studio's fonts folder fixes it)")));
+      const work = cjkFontFor(r.svg).then((font) => (font ? X.cjkFor(r.svg, font).then((cj) => finish(X.pdf(r.svg, { title: nm, cjk: cj, bg: pbg }), " - " + (font.familyName || cj.name) + " embedded for the Chinese / Japanese text"))
+        : finish(X.pdf(r.svg, { title: nm, bg: pbg }), " - no Chinese / Japanese font with those characters on this computer: they show as ? (a .ttf / .ttc one in the studio's fonts folder fixes it)")));
       const B = root.H3Busy;
       return (B && B.task ? B.task("📐 Embedding a Chinese / Japanese font in the .pdf", work) : work).catch((e) => { say("📐 Drawing .pdf: " + (e.message || e)); return null; });
     }
-    let data; try { data = f === "svg" ? r.svg : f === "pdf" ? X.pdf(r.svg, { title: nm }) : X.dxf(r.svg); } catch (e) { say("📐 Drawing ." + f + ": " + (e.message || e)); return null; }
+    let data; try { data = f === "svg" ? r.svg : f === "pdf" ? X.pdf(r.svg, { title: nm, bg: pbg }) : X.dxf(r.svg); } catch (e) { say("📐 Drawing ." + f + ": " + (e.message || e)); return null; }
     return finish(data);
+  }
+  /** 3.323.0: the background for the .pdf writer - the gradient's line, the picture's JPEG bytes and its tiles */
+  function pdfBg(bg, paper) {
+    const PT = root.PPTitles, [SW, SH] = paper; if (!PT) return null;
+    if (bg.kind === "gradient") return Object.assign({}, bg, { line: PT.gradLine(bg.angle, SW, SH) });
+    if (bg.kind === "texture") { const jpeg = PT.jpegOf(bg); return jpeg ? Object.assign({}, bg, { jpeg, tiles: PT.tiles(bg, SW, SH) }) : null; }
+    return bg;
   }
   /** 3.317.0: the 📄 Plans dialog's "📐 Solids" - a page per solid of the model at that paper size (o.date in the strip, the ✂ slider's
    *  section as in 📐 Drawing) -> [{page (ppdrawout toPlans), scale (Plans' way: 2 = 1:2, 0.5 = 2:1), name}]; each solid's sheet is
@@ -468,10 +497,11 @@
     const SP = root.PPSection && root.PPSection.planes ? root.PPSection.planes() : [], sec = SP.length ? { n: SP[0].n.slice(), k: -SP[0].c * 1000 } : null, out = [];
     (M.solids || []).forEach((so) => {
       const mc = SO() && SO().MESH && SO().MESH.get(so.id); if (!mc || !mc.mesh) return;
-      const key = [so.name, size[0], size[1], (o && o.date) || "", sec ? sec.n.join() + "/" + sec.k : "-", JSON.stringify(so.fr)].join("|");
+      const T = root.PPTitles && root.PPTitles.prefs ? root.PPTitles.prefs() : null, tt = T ? { tpl: T.tpl, fields: T.fields } : null;   // 3.323.0: the title sheet (not the background)
+      const key = [so.name, size[0], size[1], (o && o.date) || "", sec ? sec.n.join() + "/" + sec.k : "-", JSON.stringify(so.fr), JSON.stringify(tt)].join("|");
       let C = PLC.get(mc); if (!C || C.key !== key) {
         const m = meshOfSolids([so]); if (!m.triangles.length) return;
-        let r; try { r = sheet(m, { name: so.name, paper: size, date: o && o.date, section: sec, sheetNo: "SHEET 1 OF 1" }); } catch (e) { return; }
+        let r; try { r = sheet(m, Object.assign({ name: so.name, paper: size, date: o && o.date, section: sec, sheetNo: "SHEET 1 OF 1" }, tt ? { titles: tt } : {})); } catch (e) { return; }
         C = { key, page: X.toPlans(r.svg), scale: r.scale >= 1 ? 1 / r.scale : Math.round(1 / r.scale) }; PLC.set(mc, C);
       }
       out.push({ page: { w: C.page.w, h: C.page.h, prims: C.page.prims.map((p) => Object.assign({}, p)) }, scale: C.scale, name: so.name });

@@ -84,6 +84,7 @@
     "ppdrawout.js",
     "ppmaterials.js",
     "pprender.js",
+    "pptitles.js",
     "ppviewlook.js",
     "ppreal.js",
     "ppsheetsdlg.js"
