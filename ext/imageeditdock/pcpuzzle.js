@@ -1,0 +1,523 @@
+/* pcpuzzle.js — 🧩 THE JIGSAW ENGINE, THE PUZZLE EFFECT, THE 🧩 PUZZLE TOOL AND CUT LINES (3.329.0), window.PCPuzzle.
+ *
+ * Tim (verbatim): "in any layer add an effect(filter) to create puzzle pieces, allow user to select some pieces and remove them to show
+ * the layer below. add another option to draw a puzzle layer over a layer so it can be cut out (laser/cnc/vinyl cutter)" - and: "a
+ * choice of a few styles would be good, so we could even have a broken tile mosaic, removed pieces should leave a clean hole - i think
+ * dropshadow could add the shadows, add a slider to the top properties for puzzle for depth and fillet so each puzzle piece can look
+ * realistic" (release 2 of claude/PROPOSAL-PUZZLE.md).
+ *
+ *   THE ENGINE (pure)  rows x cols over a box, a seed, a knob size; STYLES: 🧩 classic (round knobs), ▣ square knobs, 〰 wonky (hand-cut:
+ *                      the knobs and corners wander) and 💔 broken tiles (irregular cracked pieces - a broken-tile mosaic, no knobs).
+ *                      Every edge is made ONCE and both pieces beside it use it (one forwards, one backwards), so neighbours fit
+ *                      exactly; a piece = a closed run of cubic Béziers.
+ *   THE EFFECT         styles.puzzle = {on, style, rows, cols, seed, knob, removed: [piece ids], seam, seamColor, depth, fillet, light,
+ *                      box} - a live layer style drawn by pcdoc.styled: the removed pieces are cut out FIRST (a clean hole; the layer's
+ *                      own drop shadow then falls into it), and over the layer each piece is shaded as a real piece: DEPTH = how strong
+ *                      the light and shade on its rounded edges are, FILLET = how wide that rounding is (px), the light from LIGHT°
+ *                      (135 = the top left), SEAM = the cut line between pieces (px, colour).
+ *   THE 🧩 TOOL        (G group, after the Reflection tool): click a layer = it becomes a puzzle (the bar's style / rows / cols, over
+ *                      the layer's own pixels); click a piece = take it out (a clean hole) or put it back; the bar: the style,
+ *                      Rows, Cols, Knob (Jagged for broken tiles), 🎲 a new cut, DEPTH and FILLET, Light°, Seam, ✕ Remove N at random,
+ *                      ↺ Put all back, ⧉ Pieces to layers (each piece its own layer, shading kept), ✂ Cut-line layer, ⤓ .svg + .dxf,
+ *                      ✕ Remove the effect. Also Filter ▸ 🧩 Puzzle Pieces….
+ *   CUT LINES          ✂ a stroke-only shape layer over the layer: every edge once (the border optional), red hairline - the Laser
+ *                      panel's Line job cuts it; ⤓ .svg + .dxf (in mm from the page's dpi) for vinyl / CNC software, saved in the
+ *                      project's dtp folder (a zip) and downloaded.
+ * Pure (Node: scripts/test-ie332900.js): STYLES, DEF, norm, generate, pieceAt, edgesOf, subOf, flattenSegs, svgOf, dxfOf, distField,
+ * reliefRGBA, rngOf.
+ */
+(function (root) {
+  "use strict";
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const STYLES = { classic: "🧩 Classic", square: "▣ Square knobs", wonky: "〰 Wonky", broken: "💔 Broken tiles" };
+  const DEF = { on: true, style: "classic", rows: 4, cols: 6, seed: 1, knob: 22, removed: [], seam: 1, seamColor: "#000000", depth: 45, fillet: 5, light: 135, box: null };
+  /** a puzzle with sane values */
+  function norm(p) {
+    const o = Object.assign({}, DEF, p || {});
+    o.on = o.on !== false;
+    if (!STYLES[o.style]) o.style = "classic";
+    for (const [k, a, b] of [["rows", 1, 60], ["cols", 1, 60], ["seed", 1, 999999], ["knob", 5, 40], ["seam", 0, 10], ["depth", 0, 100], ["fillet", 0, 40], ["light", 0, 360]]) {
+      const v = +o[k]; o[k] = Number.isFinite(v) ? clamp(v, a, b) : DEF[k];
+    }
+    o.rows = Math.round(o.rows); o.cols = Math.round(o.cols); o.seed = Math.round(o.seed);
+    if (!/^#[0-9a-f]{6}$/i.test(String(o.seamColor))) o.seamColor = DEF.seamColor;
+    o.removed = Array.from(new Set((Array.isArray(o.removed) ? o.removed : []).map((v) => Math.round(+v)).filter((v) => Number.isFinite(v) && v >= 0))).sort((a, b) => a - b);
+    o.box = Array.isArray(o.box) && o.box.length === 4 && o.box.every((v) => Number.isFinite(+v)) && +o.box[2] >= 1 && +o.box[3] >= 1 ? o.box.map((v) => Math.round(+v * 100) / 100) : null;
+    return o;
+  }
+  /** a small seeded random generator (0 <= r() < 1) - the same seed, the same cut */
+  function rngOf(...keys) {
+    let h = 2166136261 >>> 0;
+    for (const k of keys) { h ^= (k | 0) >>> 0; h = Math.imul(h, 16777619) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; }
+    let s = h || 0x9e3779b9;
+    return () => { s = (s + 0x6d2b79f5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  /* ---------------- Béziers: a segment = [x0, y0, c1x, c1y, c2x, c2y, x1, y1] ---------------- */
+  const lineSeg = (x0, y0, x1, y1) => [x0, y0, x0 + (x1 - x0) / 3, y0 + (y1 - y0) / 3, x0 + (2 * (x1 - x0)) / 3, y0 + (2 * (y1 - y0)) / 3, x1, y1];
+  const revSegs = (segs) => segs.slice().reverse().map((s) => [s[6], s[7], s[4], s[5], s[2], s[3], s[0], s[1]]);
+  const cubicAt = (s, t) => { const u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t; return [a * s[0] + b * s[2] + c * s[4] + d * s[6], a * s[1] + b * s[3] + c * s[5] + d * s[7]]; };
+  /** segments as one polyline (about tol px a step) */
+  function flattenSegs(segs, tol) {
+    const out = []; const tl = tol || 1.5;
+    segs.forEach((s, i) => {
+      const len = Math.hypot(s[2] - s[0], s[3] - s[1]) + Math.hypot(s[4] - s[2], s[5] - s[3]) + Math.hypot(s[6] - s[4], s[7] - s[5]);
+      const straight = Math.abs((s[6] - s[0]) * (s[3] - s[1]) - (s[7] - s[1]) * (s[2] - s[0])) < 1e-6 && Math.abs((s[6] - s[0]) * (s[5] - s[1]) - (s[7] - s[1]) * (s[4] - s[0])) < 1e-6;
+      const n = straight ? 1 : clamp(Math.ceil(len / tl), 2, 64);
+      if (i === 0) out.push([s[0], s[1]]);
+      for (let k = 1; k <= n; k++) out.push(cubicAt(s, k / n));
+    });
+    return out;
+  }
+  /* ---------------- the knobs: an edge from (0, 0) to (1, 0) in its own units, v = sideways (a share of its length) ---------------- */
+  function knobLocal(style, knob, r) {
+    const out = [], P = (a) => out.push(a);
+    if (style === "broken") return out;
+    const wob = style === "wonky";
+    const m = 0.5 + (r() - 0.5) * (wob ? 0.26 : 0.08);
+    let kk = (knob / 100) * (wob ? 0.78 + r() * 0.44 : 0.93 + r() * 0.14);
+    const room = Math.min(m, 1 - m) - 0.06;
+    let hw = kk * (style === "square" ? 0.55 : wob ? 0.48 + r() * 0.18 : 0.56); if (hw > room) { kk *= room / hw; hw = room; }
+    const n = Math.min(hw * 0.78, kk * (style === "square" ? 0.3 : wob ? 0.3 + r() * 0.12 : 0.36)), h = kk * (wob ? 0.88 + r() * 0.26 : 1);
+    const t = wob ? (r() - 0.5) * 0.06 : 0, sh1 = wob ? (r() - 0.5) * 0.05 : 0, sh2 = wob ? (r() - 0.5) * 0.05 : 0;
+    const a = m - n, b = m + n, hl = m - hw + t, hr = m + hw + t, top = m + t;
+    if (style === "square") {
+      const q = [[0, 0], [a, 0], [a, 0.45 * h], [hl, 0.45 * h], [hl, h], [hr, h], [hr, 0.45 * h], [b, 0.45 * h], [b, 0], [1, 0]];
+      for (let i = 0; i + 1 < q.length; i++) P(lineSeg(q[i][0], q[i][1], q[i + 1][0], q[i + 1][1]));
+      return out;
+    }
+    const e = 0.13 * kk;                                                    // how far the head bulges past its sides
+    P([0, 0, a / 3, sh1, (2 * a) / 3, sh1, a, 0]);                           // the shoulder
+    P([a, 0, a + n * 0.55, 0.28 * h, hl - e, 0.3 * h, hl, 0.62 * h]);       // the neck pinches in, then flares out
+    P([hl, 0.62 * h, hl + e * 0.75, 0.86 * h, top - hw * 0.55, h, top, h]); // the round head
+    P([top, h, top + hw * 0.55, h, hr - e * 0.75, 0.86 * h, hr, 0.62 * h]);
+    P([hr, 0.62 * h, hr + e, 0.3 * h, b - n * 0.55, 0.28 * h, b, 0]);
+    P([b, 0, b + (1 - b) / 3, sh2, b + (2 * (1 - b)) / 3, sh2, 1, 0]);      // the other shoulder
+    return out;
+  }
+  /** the local edge laid from A to B (v to the left-hand normal of A->B, times sign) */
+  function mapLocal(loc, A, B, sign) {
+    const dx = B[0] - A[0], dy = B[1] - A[1], W = (u, v) => [A[0] + u * dx - v * sign * dy, A[1] + u * dy + v * sign * dx];
+    return loc.map((s) => { const p0 = W(s[0], s[1]), p1 = W(s[2], s[3]), p2 = W(s[4], s[5]), p3 = W(s[6], s[7]); return [p0[0], p0[1], p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]]; });
+  }
+  const polyArea = (P) => { let a = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
+  const inPoly = (x, y, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  function finishPiece(pc) {
+    pc.poly = flattenSegs(pc.segs, 2); pc.poly.pop();
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, sx = 0, sy = 0;
+    for (const [x, y] of pc.poly) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; sx += x; sy += y; }
+    pc.bb = [x0, y0, x1, y1]; pc.cx = sx / pc.poly.length; pc.cy = sy / pc.poly.length; pc.area = Math.abs(polyArea(pc.poly));
+    return pc;
+  }
+  /* ---------------- the grid styles: classic, square, wonky ---------------- */
+  function gridCut(o) {
+    const R = o.rows, C = o.cols, [bx, by, bw, bh] = o.box, cw = bw / C, ch = bh / R;
+    const jit = { classic: 0.035, square: 0, wonky: 0.11 }[o.style] || 0;
+    const corner = [];
+    for (let r = 0; r <= R; r++) {
+      corner.push([]);
+      for (let c = 0; c <= C; c++) {
+        let x = bx + c * cw, y = by + r * ch;
+        if (r > 0 && r < R && c > 0 && c < C && jit) { const q = rngOf(o.seed, 1, r, c); x += (q() - 0.5) * 2 * jit * cw; y += (q() - 0.5) * 2 * jit * ch; }
+        corner[r].push([x, y]);
+      }
+    }
+    const edges = [], Hd = [], Vd = [];
+    const mk = (A, B, border, key) => {
+      let segs;
+      if (border) segs = [lineSeg(A[0], A[1], B[0], B[1])];
+      else { const q = rngOf(o.seed, ...key); const sign = q() < 0.5 ? 1 : -1; segs = mapLocal(knobLocal(o.style, o.knob, q), A, B, sign); }
+      const e = { id: edges.length, a: A, b: B, segs, border, p: [] }; edges.push(e); return e;
+    };
+    for (let r = 0; r <= R; r++) { Hd.push([]); for (let c = 0; c < C; c++) Hd[r].push(mk(corner[r][c], corner[r][c + 1], r === 0 || r === R, [2, r, c])); }
+    for (let r = 0; r < R; r++) { Vd.push([]); for (let c = 0; c <= C; c++) Vd[r].push(mk(corner[r][c], corner[r + 1][c], c === 0 || c === C, [3, r, c])); }
+    const pieces = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const id = pieces.length, top = Hd[r][c], right = Vd[r][c + 1], bot = Hd[r + 1][c], left = Vd[r][c];
+      [top, right, bot, left].forEach((e) => e.p.push(id));
+      pieces.push(finishPiece({ id, r, c, segs: [].concat(top.segs, right.segs, revSegs(bot.segs), revSegs(left.segs)), edges: [top.id, right.id, bot.id, left.id] }));
+    }
+    return { pieces, edges };
+  }
+  /* ---------------- 💔 broken tiles: a cracked Voronoi of jittered sites, every crack made once ---------------- */
+  /** a convex polygon (each vertex with the label of the edge that leaves it) clipped to the side of site i against site j */
+  function clipHalf(poly, si, sj, j) {
+    const mx = (si[0] + sj[0]) / 2, my = (si[1] + sj[1]) / 2, nx = sj[0] - si[0], ny = sj[1] - si[1];
+    const f = (p) => (p[0] - mx) * nx + (p[1] - my) * ny, out = [];
+    for (let k = 0; k < poly.length; k++) {
+      const P = poly[k], Q = poly[(k + 1) % poly.length], fp = f(P), fq = f(Q), inP = fp <= 0, inQ = fq <= 0;
+      const cut = () => { const t = fp / (fp - fq); return [P[0] + (Q[0] - P[0]) * t, P[1] + (Q[1] - P[1]) * t]; };
+      if (inP && inQ) out.push([P[0], P[1], P[2]]);
+      else if (inP && !inQ) { out.push([P[0], P[1], P[2]]); const I = cut(); out.push([I[0], I[1], j]); }
+      else if (!inP && inQ) { const I = cut(); out.push([I[0], I[1], P[2]]); }
+    }
+    return out;
+  }
+  /** a crack between two points: a jagged polyline (midpoint displacement), the same for both tiles beside it */
+  function crack(A, B, amp, q, depth) {
+    let pts = [A, B];
+    for (let d = 0; d < depth; d++) {
+      const nx = [];
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const p = pts[i], r = pts[i + 1], dx = r[0] - p[0], dy = r[1] - p[1], L = Math.hypot(dx, dy) || 1, off = (q() - 0.5) * 2 * amp * Math.pow(0.55, d);
+        nx.push(p, [(p[0] + r[0]) / 2 - (dy / L) * off, (p[1] + r[1]) / 2 + (dx / L) * off]);
+      }
+      nx.push(pts[pts.length - 1]); pts = nx;
+    }
+    const segs = []; for (let i = 0; i + 1 < pts.length; i++) segs.push(lineSeg(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]));
+    return segs;
+  }
+  function brokenCut(o) {
+    const R = o.rows, C = o.cols, [bx, by, bw, bh] = o.box, cw = bw / C, ch = bh / R, sites = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const q = rngOf(o.seed, 5, r, c); sites.push([bx + (c + 0.5 + (q() - 0.5) * 0.8) * cw, by + (r + 0.5 + (q() - 0.5) * 0.8) * ch]); }
+    const BOX = [[bx, by, -1], [bx + bw, by, -1], [bx + bw, by + bh, -1], [bx, by + bh, -1]];
+    const cells = sites.map((si, i) => {
+      const r = Math.floor(i / C), c = i % C; let poly = BOX.map((p) => p.slice());
+      for (let rr = Math.max(0, r - 2); rr <= Math.min(R - 1, r + 2); rr++) for (let cc = Math.max(0, c - 2); cc <= Math.min(C - 1, c + 2); cc++) { const j = rr * C + cc; if (j !== i && poly.length) poly = clipHalf(poly, si, sites[j], j); }
+      return poly;
+    });
+    const edges = [], byPair = new Map(), pieces = [], amp = (o.knob / 100) * 0.6 * Math.min(cw, ch) * 0.5;
+    cells.forEach((poly, i) => {
+      const segs = [], eids = [];
+      for (let k = 0; k < poly.length; k++) {
+        const P = poly[k], Q = poly[(k + 1) % poly.length], j = P[2]; if (Math.hypot(Q[0] - P[0], Q[1] - P[1]) < 1e-6) continue;
+        if (j < 0) { const e = { id: edges.length, a: [P[0], P[1]], b: [Q[0], Q[1]], segs: [lineSeg(P[0], P[1], Q[0], Q[1])], border: true, p: [i] }; edges.push(e); segs.push(...e.segs); eids.push(e.id); continue; }
+        const key = Math.min(i, j) + ":" + Math.max(i, j);
+        let e = byPair.get(key);
+        if (!e) {
+          const len = Math.hypot(Q[0] - P[0], Q[1] - P[1]), dep = clamp(Math.round(Math.log2(Math.max(1, len / (Math.min(cw, ch) * 0.09)))), 1, 5);
+          e = { id: edges.length, a: [P[0], P[1]], b: [Q[0], Q[1]], segs: crack([P[0], P[1]], [Q[0], Q[1]], amp * Math.min(1, len / Math.min(cw, ch)), rngOf(o.seed, 6, Math.min(i, j), Math.max(i, j)), dep), border: false, p: [] };
+          edges.push(e); byPair.set(key, e); e.from = i;
+        }
+        e.p.push(i); segs.push(...(e.from === i ? e.segs : revSegs(e.segs))); eids.push(e.id);
+      }
+      pieces.push(finishPiece({ id: i, r: Math.floor(i / C), c: i % C, segs, edges: eids }));
+    });
+    return { pieces, edges };
+  }
+  const cache = new Map();
+  /** the cut: {o, pieces: [{id, r, c, segs (a closed loop), poly, bb, cx, cy, area, edges}], edges: [{id, a, b, segs, border, p: [piece ids]}]}
+   *  (null without a box) - remembered by its numbers */
+  function generate(p) {
+    const o = norm(p); if (!o.box) return null;
+    const key = [o.style, o.rows, o.cols, o.seed, o.knob, o.box.join(",")].join("|");
+    if (cache.has(key)) return cache.get(key);
+    const g = Object.assign({ o, key }, o.style === "broken" ? brokenCut(o) : gridCut(o));
+    cache.set(key, g); if (cache.size > 12) cache.delete(cache.keys().next().value);
+    return g;
+  }
+  /** the piece under a point -> its id | -1 */
+  function pieceAt(gen, x, y) {
+    if (!gen) return -1;
+    for (const pc of gen.pieces) { const b = pc.bb; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue; if (inPoly(x, y, pc.poly)) return pc.id; }
+    return -1;
+  }
+  /** the edges to cut, each once (border: the outline round the whole too) */
+  const edgesOf = (gen, border) => (gen ? gen.edges.filter((e) => border || !e.border) : []);
+  /** a closed loop of segments as a PCPath sub-path (anchors with absolute handles) */
+  function subOf(segs, closed) {
+    const pts = segs.map((s, i) => { const pv = segs[(i - 1 + segs.length) % segs.length]; const inH = closed || i > 0 ? [pv[4], pv[5]] : [s[0], s[1]]; return { x: s[0], y: s[1], ix: inH[0], iy: inH[1], ox: s[2], oy: s[3], smooth: false }; });
+    if (!closed && segs.length) { const l = segs[segs.length - 1]; pts.push({ x: l[6], y: l[7], ix: l[4], iy: l[5], ox: l[6], oy: l[7], smooth: false }); }
+    return { closed: !!closed, op: "add", pts };
+  }
+  const f3 = (v) => (Math.round(v * 1000) / 1000).toString();
+  /** the cut lines as an SVG in mm (mmpp = mm per picture px; W x H the page in px): red hairlines, each edge once */
+  function svgOf(edges, W, H, mmpp, title) {
+    const k = mmpp || 25.4 / 150, d = edges.map((e) => "M" + f3(e.segs[0][0] * k) + " " + f3(e.segs[0][1] * k) + e.segs.map((s) => "C" + [s[2], s[3], s[4], s[5], s[6], s[7]].map((v) => f3(v * k)).join(" ")).join("")).join("");
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${f3(W * k)}mm" height="${f3(H * k)}mm" viewBox="0 0 ${f3(W * k)} ${f3(H * k)}">\n<title>${String(title || "puzzle cut lines").replace(/[<&>]/g, "_")}</title>\n<path d="${d}" fill="none" stroke="#ff0000" stroke-width="0.1"/>\n</svg>\n`;
+  }
+  /** the cut lines as a DXF (R12: one POLYLINE per edge on layer CUT, mm, y up from the page's bottom) */
+  function dxfOf(edges, H, mmpp) {
+    const k = mmpp || 25.4 / 150, L = ["0", "SECTION", "2", "HEADER", "9", "$INSUNITS", "70", "4", "0", "ENDSEC", "0", "SECTION", "2", "ENTITIES"];
+    for (const e of edges) {
+      const pts = flattenSegs(e.segs, 0.75);
+      L.push("0", "POLYLINE", "8", "CUT", "66", "1", "70", "0");
+      for (const [x, y] of pts) L.push("0", "VERTEX", "8", "CUT", "10", f3(x * k), "20", f3((H - y) * k), "30", "0");
+      L.push("0", "SEQEND", "8", "CUT");
+    }
+    L.push("0", "ENDSEC", "0", "EOF");
+    return L.join("\n") + "\n";
+  }
+  /** how far (px) each pixel is from the nearest cut line (on = 1 where a line is), capped at cap - a two-pass chamfer (3-4) */
+  function distField(on, W, H, cap) {
+    const BIG = 1e9, d = new Float32Array(W * H);
+    for (let i = 0; i < W * H; i++) d[i] = on[i] ? 0 : BIG;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x; let v = d[i]; if (!v) continue;
+      if (x > 0) v = Math.min(v, d[i - 1] + 3);
+      if (y > 0) { v = Math.min(v, d[i - W] + 3); if (x > 0) v = Math.min(v, d[i - W - 1] + 4); if (x < W - 1) v = Math.min(v, d[i - W + 1] + 4); }
+      d[i] = v;
+    }
+    for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) {
+      const i = y * W + x; let v = d[i]; if (!v) continue;
+      if (x < W - 1) v = Math.min(v, d[i + 1] + 3);
+      if (y < H - 1) { v = Math.min(v, d[i + W] + 3); if (x < W - 1) v = Math.min(v, d[i + W + 1] + 4); if (x > 0) v = Math.min(v, d[i + W - 1] + 4); }
+      d[i] = v;
+    }
+    const c = cap == null ? 1e6 : cap;
+    for (let i = 0; i < W * H; i++) d[i] = Math.min(c, d[i] / 3);
+    return d;
+  }
+  /** a piece's height at a distance from its cut edge: a rounded (quarter-circle) edge fillet px wide, flat beyond */
+  const heightAt = (d, fillet) => { if (fillet <= 0.5) return d >= 1 ? 1 : 0; const t = Math.min(1, d / fillet); return Math.sqrt(1 - (1 - t) * (1 - t)); };
+  /** the pieces' light and shade (rgba: white where an edge faces the light, black where it faces away) from a distance field -
+   *  o = {depth 0..100, fillet px, light° (135 = the top left)} */
+  function reliefRGBA(dist, W, H, o) {
+    const k = clamp(+o.depth || 0, 0, 100) / 100, f = Math.max(0.5, +o.fillet || 0), a = (+o.light || 135) * Math.PI / 180, lx = Math.cos(a), ly = -Math.sin(a);
+    const h = new Float32Array(W * H), out = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) h[i] = heightAt(dist[i], f);
+    if (!k) return out;
+    const gain = 1.4 * k * Math.max(1, f);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, gx = (h[x < W - 1 ? i + 1 : i] - h[x > 0 ? i - 1 : i]) / 2, gy = (h[y < H - 1 ? i + W : i] - h[y > 0 ? i - W : i]) / 2;
+      const s = -(gx * lx + gy * ly) * gain; if (Math.abs(s) < 0.01) continue;
+      const o4 = i * 4, al = Math.min(0.85, Math.abs(s));
+      if (s > 0) { out[o4] = out[o4 + 1] = out[o4 + 2] = 255; } out[o4 + 3] = Math.round(al * 255);
+    }
+    return out;
+  }
+  const api = { STYLES, DEF, norm, rngOf, generate, pieceAt, edgesOf, subOf, flattenSegs, revSegs, svgOf, dxfOf, distField, heightAt, reliefRGBA, polyArea };
+  if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
+
+  /* ================================ the canvases pcdoc.styled draws ================================ */
+  /** the exact box of what a canvas draws (alpha > 8) -> [x, y, w, h] | null */
+  function boxOfCanvas(c, W, H) {
+    try {
+      const d = c.getContext("2d").getImageData(0, 0, W, H).data, on = (x, y) => d[(y * W + x) * 4 + 3] > 8;
+      const row = (y) => { for (let x = 0; x < W; x++) if (on(x, y)) return true; return false; };
+      let y0 = 0; while (y0 < H && !row(y0)) y0++; if (y0 >= H) return null;
+      let y1 = H - 1; while (y1 > y0 && !row(y1)) y1--;
+      let x0 = W, x1 = -1;
+      for (let y = y0; y <= y1; y++) { for (let x = 0; x < x0; x++) if (on(x, y)) { x0 = x; break; } for (let x = W - 1; x > x1; x--) if (on(x, y)) { x1 = x; break; } }
+      return [x0, y0, x1 + 1 - x0, y1 + 1 - y0];
+    } catch (e) { return null; }
+  }
+  const measured = new WeakMap();                                           // a puzzle without its box: the box of the layer's (uncut) pixels
+  function genFor(pz, content, W, H) {
+    const o = norm(pz);
+    if (!o.box) { let b = measured.get(pz); if (!b && content) { b = boxOfCanvas(content, W, H); if (b) measured.set(pz, b); } if (!b) return null; o.box = b; }
+    return generate(o);
+  }
+  function path2d(segs) {
+    const p = new root.Path2D(); if (!segs.length) return p;
+    p.moveTo(segs[0][0], segs[0][1]); for (const s of segs) p.bezierCurveTo(s[2], s[3], s[4], s[5], s[6], s[7]); p.closePath(); return p;
+  }
+  const strokeEdges = (g, edges) => { g.beginPath(); for (const e of edges) { g.moveTo(e.segs[0][0], e.segs[0][1]); for (const s of e.segs) g.bezierCurveTo(s[2], s[3], s[4], s[5], s[6], s[7]); } g.stroke(); };
+  /** the layer with its removed pieces cut out - a CLEAN HOLE (drawn before the shadows, so the drop shadow falls into it) */
+  function cutContent(env, L, content, pz, W, H) {
+    const o = norm(pz); if (!o.on) return content;
+    const gen = genFor(pz, content, W, H); if (!gen || !o.removed.length) return content;
+    const c = env.newCanvas(W, H), g = c.getContext("2d"); g.drawImage(content, 0, 0);
+    g.globalCompositeOperation = "destination-out";
+    for (const id of o.removed) { const pc = gen.pieces[id]; if (pc) g.fill(path2d(pc.segs)); }
+    g.globalCompositeOperation = "source-over";
+    return c;
+  }
+  const reliefCache = new Map();
+  /** the pieces' light and shade (DEPTH, FILLET, LIGHT°) + the seams, over the box - remembered by its numbers */
+  function reliefOf(env, gen, o, W, H) {
+    const [bx, by, bw, bh] = gen.o.box, x0 = clamp(Math.floor(bx) - 2, 0, W), y0 = clamp(Math.floor(by) - 2, 0, H), x1 = clamp(Math.ceil(bx + bw) + 2, 0, W), y1 = clamp(Math.ceil(by + bh) + 2, 0, H);
+    const w = x1 - x0, h = y1 - y0; if (w < 2 || h < 2) return null;
+    const key = [gen.key, o.depth, o.fillet, o.light, o.seam, o.seamColor, W, H].join("|");
+    if (reliefCache.has(key)) return reliefCache.get(key);
+    const m = env.newCanvas(w, h), mg = m.getContext("2d");
+    mg.translate(-x0, -y0); mg.lineWidth = 1.2; mg.strokeStyle = "#000"; strokeEdges(mg, gen.edges);
+    const md = mg.getImageData(0, 0, w, h).data, on = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) on[i] = md[i * 4 + 3] > 40 ? 1 : 0;
+    const rgba = reliefRGBA(distField(on, w, h, o.fillet + 3), w, h, o);
+    const c = env.newCanvas(w, h), cg = c.getContext("2d"), id = cg.createImageData(w, h); id.data.set(rgba); cg.putImageData(id, 0, 0);
+    if (o.seam > 0) { cg.translate(-x0, -y0); cg.globalAlpha = 0.75; cg.lineWidth = o.seam; cg.strokeStyle = o.seamColor; strokeEdges(cg, gen.edges.filter((e) => !e.border)); }
+    const out = { c, x0, y0 };
+    reliefCache.set(key, out); if (reliefCache.size > 6) reliefCache.delete(reliefCache.keys().next().value);
+    return out;
+  }
+  /** over the layer (content = its pixels with the holes cut): each piece shaded as a real piece, the seams between them */
+  function drawRelief(env, L, content, pz, W, H, g) {
+    const o = norm(pz); if (!o.on || (!(o.depth > 0) && !(o.seam > 0))) return;
+    const gen = genFor(pz, null, W, H); if (!gen) return;
+    const r = reliefOf(env, gen, o, W, H); if (!r) return;
+    const t = env.newCanvas(W, H), tg = t.getContext("2d"); tg.drawImage(r.c, r.x0, r.y0);
+    tg.globalCompositeOperation = "destination-in"; tg.drawImage(content, 0, 0); tg.globalCompositeOperation = "source-over";
+    g.drawImage(t, 0, 0);
+  }
+  Object.assign(api, { cutContent, drawRelief, genFor, boxOfCanvas });
+
+  /* ================================ the page: the 🧩 Puzzle tool ================================ */
+  function install(E) {
+    if (!E || !E.tools || E.puzzle) return;
+    const S = E.S, D = () => root.PCDoc, doc = root.document, say = (t) => (E.say ? E.say(t) : null);
+    const env = { newCanvas: (w, h) => { const c = doc.createElement("canvas"); c.width = w; c.height = h; return c; } };
+    const store = { get: (k, d) => { try { const v = root.localStorage.getItem("pc.pz." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { root.localStorage.setItem("pc.pz." + k, JSON.stringify(v)); } catch (e) { /* fine */ } } };
+    const strip = (o) => { const x = Object.assign({}, o); delete x.removed; delete x.box; delete x.on; return x; };
+    let opt = strip(norm(store.get("opt", {}))), nRandom = clamp(+store.get("nrandom", 3) || 3, 1, 999);
+    const pzOf = (L) => { const p = L && L.styles && L.styles.puzzle; return p && p.on ? p : null; };
+    const okLayer = (L) => !!(L && L.type !== "group" && L.type !== "adjust" && !L.control && !L.locked && L.canvas);
+    const genOf = (L) => { const p = pzOf(L); return p && L.canvas ? genFor(p, L.canvas, L.canvas.width, L.canvas.height) : null; };
+    const ev = (n, v) => { try { if (root.H3TestEvent) root.H3TestEvent(n, String(v)); } catch (e) { /* fine */ } };
+    /** the layer becomes a puzzle over its own pixels (the bar's style / rows / cols …) - one undo step */
+    function apply(L0, patch) {
+      const L = L0 || E.layer(); if (!okLayer(L)) { say("🧩 pick a layer with something on it (a picture, a shape, a text)"); return false; }
+      const box = boxOfCanvas(L.canvas, L.canvas.width, L.canvas.height); if (!box) { say("🧩 \"" + L.name + "\" is empty - nothing to cut into pieces"); return false; }
+      const p = norm(Object.assign({}, opt, patch || {}, { on: true, removed: [], box }));
+      E.setLayer(L, "🧩 puzzle pieces", (x) => { x.styles = Object.assign({}, x.styles); x.styles.puzzle = p; });
+      const n = generate(p).pieces.length; ev("ie_puzzle", n);
+      say(`🧩 "${L.name}" is a ${STYLES[p.style].replace(/^\S+ /, "").toLowerCase()} puzzle of ${n} pieces - click a piece to take it out (a clean hole; give the layer a drop shadow for depth), Depth / Fillet on the bar`);
+      return true;
+    }
+    /** change the layer's puzzle (live = while a slider moves; one undo step when it is let go) */
+    function put(L, patch, live, label) {
+      const f = (x) => { x.styles = Object.assign({}, x.styles); x.styles.puzzle = norm(Object.assign({}, pzOf(x), patch, { on: true })); };
+      if (live) E.liveSet(L, f); else E.setLayer(L, label || "🧩 puzzle", f);
+    }
+    /** a new cut (style / rows / cols / knob / seed): the pieces change, so all are put back */
+    const recut = (L, patch, label) => put(L, Object.assign({}, patch, { removed: [] }), false, label);
+    function toggle(L, id) {
+      const p = norm(pzOf(L)), out = p.removed.includes(id), removed = out ? p.removed.filter((v) => v !== id) : p.removed.concat([id]);
+      put(L, { removed }, false, out ? "🧩 put a piece back" : "🧩 take a piece out"); ev("ie_puzzle_piece", (out ? "+" : "-") + id);
+      say(out ? `🧩 piece ${id + 1} back in` : `🧩 piece ${id + 1} out - a clean hole (${removed.length} out); click it again to put it back`);
+    }
+    function removeRandom(L0, n) {
+      const L = L0 || E.layer(), g = genOf(L); if (!g) return 0;
+      const p = norm(pzOf(L)), left = g.pieces.map((pc) => pc.id).filter((id) => !p.removed.includes(id)), take = [];
+      for (let k = 0; k < Math.min(n, left.length); k++) take.push(left.splice(Math.floor(Math.random() * left.length), 1)[0]);
+      if (!take.length) { say("🧩 every piece is out already"); return 0; }
+      put(L, { removed: p.removed.concat(take) }, false, "🧩 take " + take.length + " pieces out"); ev("ie_puzzle_random", take.length);
+      say(`🧩 ${take.length} pieces out at random - ↺ Put all back, or click a hole to put that one back`); return take.length;
+    }
+    function putBack(L0) { const L = L0 || E.layer(); if (!pzOf(L) || !norm(pzOf(L)).removed.length) return false; put(L, { removed: [] }, false, "🧩 put all pieces back"); say("🧩 every piece back in"); return true; }
+    function off(L0) { const L = L0 || E.layer(); if (!pzOf(L)) return false; E.setLayer(L, "🧩 remove the puzzle", (x) => { x.styles = Object.assign({}, x.styles); x.styles.puzzle = Object.assign({}, x.styles.puzzle, { on: false }); }); say("🧩 the puzzle is off \"" + L.name + "\" (Ctrl+Z brings it back)"); return true; }
+    /** ⧉ each piece (not taken out) its own layer - its pixels with its shading baked in, the layer's other effects (its drop shadow) kept */
+    function toLayers(L0) {
+      const L = L0 || E.layer(), g = genOf(L); if (!g) { say("🧩 the layer is not a puzzle"); return false; }
+      if (L.locked) { say("🧩 the layer is locked"); return false; }
+      const p = norm(pzOf(L)), keep = g.pieces.filter((pc) => !p.removed.includes(pc.id)), idx = S.layers.indexOf(L), W = L.canvas.width, H = L.canvas.height;
+      const whole = env.newCanvas(W, H), wg = whole.getContext("2d"); wg.drawImage(L.canvas, 0, 0); drawRelief(env, L, L.canvas, Object.assign({}, p, { box: g.o.box }), W, H, wg);
+      const made = [];
+      const ok = E.structOp("🧩 pieces to layers", () => {
+        keep.forEach((pc, k) => {
+          const N = E.makeLayer(L.name + " piece " + (pc.id + 1), W, H, "pixel"), ng = N.canvas.getContext("2d");
+          ng.save(); ng.clip(path2d(pc.segs)); ng.drawImage(whole, 0, 0); ng.restore();
+          for (const key of ["opacity", "fillOpacity", "blend", "visible", "label"]) if (L[key] != null) N[key] = L[key];
+          if (L.styles) { N.styles = JSON.parse(JSON.stringify(L.styles)); delete N.styles.puzzle; }
+          made.push(N);
+        });
+        S.layers.splice(idx, 1, ...made.slice().reverse());
+        S.active = S.layers.indexOf(made[0]);
+      });
+      if (ok) { ev("ie_puzzle_layers", made.length); say(`🧩 "${L.name}" is now ${made.length} piece layers - move them about with the Move tool; Ctrl+Z puts the puzzle back`); }
+      return ok;
+    }
+    /** ✂ the cut lines as a stroke-only shape layer over the layer (each edge once; the border too unless border === false) */
+    function cutLayer(L0, border) {
+      const L = L0 || E.layer(), g = genOf(L); if (!g) { say("🧩 the layer is not a puzzle"); return false; }
+      const subs = edgesOf(g, border !== false).map((e) => subOf(e.segs, false)), idx = S.layers.indexOf(L);
+      const N = E.makeLayer(L.name + " cut lines", S.w, S.h, "shape");
+      N.shape = Object.assign({}, D().SHAPE_DEFAULT, { kind: "path", path: { subs }, fillOn: false, strokeOn: true, stroke: "#ff0000", strokeW: 1 });
+      if (D().rasterize) D().rasterize(N);
+      const ok = E.structOp("✂ puzzle cut lines", () => { S.layers.splice(idx + 1, 0, N); S.active = idx + 1; });
+      if (ok) { ev("ie_puzzle_cut", subs.length); say(`✂ "${N.name}": ${subs.length} cut lines (each edge once) - Window ▸ Laser ▸ Line cuts it, or ⤓ .svg + .dxf on the 🧩 bar for vinyl / CNC`); }
+      return ok;
+    }
+    const dpi = () => { const pg = E.pages && E.pages.current ? E.pages.current() : null; return (pg && pg.dpi) || 150; };
+    /** ⤓ the cut lines as .svg + .dxf in mm (the page's dpi) - a zip in the project's dtp folder, downloaded */
+    async function exportCut(L0, border) {
+      const L = L0 || E.layer(), g = genOf(L); if (!g) { say("🧩 the layer is not a puzzle"); return null; }
+      const edges = edgesOf(g, border !== false), mmpp = 25.4 / dpi(), W = L.canvas.width, H = L.canvas.height;
+      const stem = String(L.name || "puzzle").replace(/[^A-Za-z0-9 ._()-]+/g, "_").trim() || "puzzle";
+      const files = [{ name: stem + " - cut lines.svg", data: svgOf(edges, W, H, mmpp, L.name + " - cut lines"), deflate: true }, { name: stem + " - cut lines.dxf", data: dxfOf(edges, H, mmpp), deflate: true },
+        { name: "README.txt", data: `The puzzle's cut lines, each edge once, in mm at ${dpi()} dpi (the page is ${(W * mmpp).toFixed(1)} x ${(H * mmpp).toFixed(1)} mm): the .svg (red hairlines) for vinyl cutters and laser software, the .dxf (layer CUT, polylines) for CNC.\n`, deflate: true }];
+      const work = async () => {
+        const Z = await new Promise((ok, no) => { if (root.BgZip) return ok(root.BgZip); const sc = doc.createElement("script"); sc.src = "/static/bgzip.js"; sc.onload = () => ok(root.BgZip); sc.onerror = () => no(new Error("bgzip.js is missing")); doc.head.appendChild(sc); });
+        const bytes = await Z.zipAsync(files);
+        const res = await root.fetch("/api/dtp/save?name=" + encodeURIComponent(stem + " (cut lines).zip"), { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: bytes });
+        const j = await res.json(); if (!res.ok) throw new Error(j.error || "the save was refused");
+        const a = doc.createElement("a"); a.href = root.URL.createObjectURL(new root.Blob([bytes], { type: "application/zip" })); a.download = j.name; doc.body.appendChild(a); a.click(); setTimeout(() => { root.URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+        return Object.assign({ files: files.map((f) => f.name), edges: edges.length }, j);
+      };
+      try {
+        const r = await (root.H3Busy && root.H3Busy.task ? root.H3Busy.task("Saving the cut lines", work) : work());
+        say(`⤓ saved ${r.name} (.svg + .dxf, ${edges.length} cut lines in mm) in the project's dtp folder and downloaded`); ev("ie_puzzle_export", edges.length);
+        return r;
+      } catch (e) { say("⤓ the cut lines were not saved: " + e.message); return null; }
+    }
+    /* ---------------- the tool ---------------- */
+    const rng = (k, label, v, min, max, title, unit) => `<label title="${title}">${label} <input type="range" data-pz="${k}" min="${min}" max="${max}" value="${v}" style="width:70px"> <span data-pzv="${k}">${v}${unit || ""}</span></label>`;
+    const num = (k, label, v, min, max, title) => `<label title="${title}">${label} <input type="number" data-pz="${k}" min="${min}" max="${max}" value="${v}" style="width:46px"></label>`;
+    const btn = (k, label, title) => `<button class="ghost" type="button" data-pzb="${k}" title="${title}">${label}</button>`;
+    E.tools.puzzle = {
+      id: "puzzle", name: "Puzzle", cursor: "pointer",
+      options() {
+        const p = pzOf(E.layer()); if (p) opt = strip(norm(Object.assign({}, opt, p)));
+        let h = Object.entries(STYLES).map(([id, lab]) => `<button class="ghost kxsm${opt.style === id ? " on" : ""}" type="button" data-pzs="${id}" title="${{ classic: "Classic jigsaw pieces with round knobs", square: "Pieces with square knobs", wonky: "Hand-cut: the knobs and corners wander", broken: "Broken tiles: irregular cracked pieces, no knobs - a broken-tile mosaic" }[id]}">${lab}</button>`).join("") + `<span class="sep"></span>`;
+        h += num("rows", "Rows", opt.rows, 1, 60, "How many rows of pieces") + num("cols", "Cols", opt.cols, 1, 60, "How many columns of pieces")
+          + rng("knob", opt.style === "broken" ? "Jagged" : "Knob", opt.knob, 5, 40, opt.style === "broken" ? "How jagged the cracks are" : "How big the knobs are (% of a piece's side)", "%")
+          + btn("seed", "🎲", "A new cut (another seed) - the pieces change, all are put back") + `<span class="sep"></span>`
+          + rng("depth", "Depth", opt.depth, 0, 100, "How strong the light and shade on each piece's rounded edges are - so it looks like a real piece", "%")
+          + rng("fillet", "Fillet", opt.fillet, 0, 40, "How wide the rounding of each piece's edges is (px)", "px")
+          + rng("light", "Light°", opt.light, 0, 360, "Where the light comes from (135 = the top left)", "°")
+          + rng("seam", "Seam", opt.seam, 0, 10, "The cut line between pieces (px, 0 = none)", "px") + `<input type="color" data-pz="seamColor" value="${opt.seamColor}" title="The seam's colour">`;
+        if (p) {
+          h += `<span class="sep"></span>` + `<input type="number" data-pzn="1" min="1" max="999" value="${nRandom}" style="width:42px" title="How many pieces to take out at random">` + btn("random", "✕ Remove N", "Take that many pieces out at random")
+            + btn("back", "↺ Put all back", "Every piece back in") + btn("layers", "⧉ Pieces to layers", "Each piece its own layer (shading kept, the layer's drop shadow on each) - move them about")
+            + btn("cut", "✂ Cut-line layer", "A stroke-only layer of the cut lines over this one (each edge once, the border too) - the Laser panel's Line job cuts it")
+            + btn("export", "⤓ .svg + .dxf", "The cut lines in mm (the page's dpi) for vinyl cutters, lasers and CNC - saved in the project's dtp folder and downloaded")
+            + btn("off", "✕ Remove", "Take the puzzle off this layer");
+        } else h += `<span style="color:var(--pc-dim)"> click a layer (a picture, a shape, a text) to cut it into pieces - then click a piece to take it out</span>`;
+        return h;
+      },
+      bindOptions(o) {
+        const L = () => E.layer();
+        o.querySelectorAll("[data-pzs]").forEach((b) => { b.onclick = () => { opt.style = b.dataset.pzs; store.set("opt", opt); if (pzOf(L())) recut(L(), { style: opt.style }, "🧩 " + opt.style + " pieces"); E.renderOptions(); E.drawOverlay(); }; });
+        o.querySelectorAll("[data-pz]").forEach((el) => {
+          const k = el.dataset.pz, cut = ["rows", "cols", "knob"].includes(k);
+          el.onkeydown = (e) => e.stopPropagation();
+          const val = () => (k === "seamColor" ? el.value : +el.value);
+          el.oninput = () => {
+            opt[k] = val(); const s = o.querySelector(`[data-pzv="${k}"]`); if (s) s.textContent = el.value + ({ knob: "%", depth: "%", fillet: "px", light: "°", seam: "px" }[k] || "");
+            if (pzOf(L()) && !cut && el.type !== "number") { put(L(), { [k]: opt[k] }, true); }
+          };
+          el.onchange = () => {
+            opt[k] = val(); opt = strip(norm(opt)); store.set("opt", opt); if (!pzOf(L())) return;
+            if (cut) recut(L(), { [k]: opt[k] }, "🧩 puzzle " + k); else if (E.commitLive) E.commitLive("🧩 puzzle " + k);
+            if (el.type === "number") E.renderOptions(); E.drawOverlay();
+          };
+        });
+        const n = o.querySelector("[data-pzn]"); if (n) { n.onkeydown = (e) => e.stopPropagation(); n.onchange = () => { nRandom = clamp(Math.round(+n.value) || 1, 1, 999); store.set("nrandom", nRandom); }; }
+        o.querySelectorAll("[data-pzb]").forEach((b) => {
+          b.onclick = () => {
+            const k = b.dataset.pzb;
+            if (k === "seed") { opt.seed = 1 + Math.floor(Math.random() * 999998); store.set("opt", opt); if (pzOf(L())) recut(L(), { seed: opt.seed }, "🧩 a new cut"); }
+            else if (k === "random") removeRandom(L(), nRandom); else if (k === "back") putBack(L()); else if (k === "layers") { toLayers(L()); }
+            else if (k === "cut") cutLayer(L()); else if (k === "export") exportCut(L()); else if (k === "off") off(L());
+            E.renderOptions(); E.drawOverlay();
+          };
+        });
+      },
+      down(e, fx, fy) {
+        const cur = E.layer(), gc = genOf(cur);
+        if (gc) { const id = pieceAt(gc, fx, fy); if (id >= 0) { toggle(cur, id); E.drawOverlay(); return false; } }
+        const i = E.reflect && E.reflect.pickAt ? E.reflect.pickAt(fx, fy) : S.active, L = i >= 0 ? S.layers[i] : null;
+        const g = genOf(L);
+        if (g) { if (S.active !== i) E.setActive(i); const id = pieceAt(g, fx, fy); if (id >= 0) toggle(L, id); E.renderOptions(); E.drawOverlay(); return false; }
+        if (!okLayer(L)) { say("🧩 click a layer - a picture, a shape, a text - to cut it into puzzle pieces"); return false; }
+        if (S.active !== i) E.setActive(i);
+        apply(L); E.renderOptions(); E.drawOverlay(); return false;
+      },
+      move() { /* clicks only */ },
+      up() { /* clicks only */ },
+    };
+    // the overlay: the active puzzle's pieces outlined, the ones taken out dashed red (click one to put it back)
+    E.overlayHooks.push((g, px) => {
+      if (S.tool !== "puzzle") return;
+      const L = E.layer(), gn = genOf(L); if (!gn) return;
+      const p = norm(pzOf(L));
+      g.save(); g.lineWidth = 1 * px; g.strokeStyle = "rgba(120,200,255,0.55)"; strokeEdges(g, gn.edges);
+      if (p.removed.length) { g.setLineDash([4 * px, 3 * px]); g.lineWidth = 1.5 * px; g.strokeStyle = "rgba(255,80,80,0.95)"; for (const id of p.removed) { const pc = gn.pieces[id]; if (pc) g.stroke(path2d(pc.segs)); } }
+      g.restore();
+    });
+    if (E.ui && E.ui.addCmd) {
+      E.ui.addCmd("flt.puzzle", "🧩 Puzzle Pieces…", "", () => { E.setTool("puzzle"); if (!pzOf(E.layer())) apply(E.layer()); E.renderOptions(); E.drawOverlay(); }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
+    }
+    E.puzzle = { apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt) };
+  }
+  api.install = install;
+  root.PCPuzzle = api;
+})(typeof window !== "undefined" ? window : globalThis);

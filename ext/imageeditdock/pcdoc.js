@@ -459,6 +459,8 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
     const fo = L.fillOpacity == null ? 1 : L.fillOpacity;
     if (!hasStyles(L) && fo >= 1) return content;
     const st = L.styles || {}, out = env.newCanvas(W, H), g = out.getContext("2d");
+    const PZ = root.PCPuzzle, pz = st.puzzle;                                 // 3.329.0: 🧩 puzzle pieces (pcpuzzle.js) - the removed ones cut out FIRST: a clean hole the drop shadow falls into
+    if (PZ && pz && pz.on && PZ.cutContent) content = PZ.cutContent(env, L, content, pz, W, H);
     const blurOf = (px) => (px > 0 ? `blur(${(px / 2).toFixed(1)}px)` : "none");
     const shs = (Array.isArray(st.shadows) ? st.shadows.slice().reverse() : []).concat(st.shadow ? [st.shadow] : []);
     const ST = root.PCShadowTool;
@@ -515,6 +517,7 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
       g.save(); g.globalAlpha = s.opacity == null ? 0.75 : s.opacity; if (!off) g.globalCompositeOperation = "screen"; g.drawImage(t, 0, 0); g.restore();
     }
     if (RF && rf && rf.on && rf.kind === "gloss") { const gc = RF.glossCanvas(env, content, rf, W, H); if (gc) g.drawImage(gc, 0, 0); }   // 3.286.0: ✨ Gloss - a sheen on the layer
+    if (PZ && pz && pz.on && PZ.drawRelief) PZ.drawRelief(env, L, content, pz, W, H, g);   // 3.329.0: 🧩 each piece shaded as a real piece (Depth / Fillet / Light°) + the seams
     const bv = st.bevel;                                                     // 2.397.0: Bevel & Emboss
     if (PS && bv && bv.on && bv.style !== "stroke emboss") PS.drawBevel(env, L, content, bv, W, H, g);
     const sk = st.stroke;

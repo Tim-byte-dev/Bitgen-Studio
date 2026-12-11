@@ -3205,6 +3205,7 @@
     if (win.PCMultiSel && win.PCMultiSel.install) win.PCMultiSel.install(E);
     if (win.PCBoolPick && win.PCBoolPick.install) win.PCBoolPick.install(E);   // 3.223.0: right-click ▸ Boolean ▸ Add / Subtract / Union / Intersection, then click the layer to do it on
     if (win.PCExplode && win.PCExplode.install) win.PCExplode.install(E);   // 3.328.0: right-click ▸ ✂ Explode into separate shapes (claude/PROPOSAL-PUZZLE.md)
+    if (win.PCPuzzle && win.PCPuzzle.install) win.PCPuzzle.install(E);   // 3.329.0: 🧩 the Puzzle tool + the puzzle effect + cut lines (claude/PROPOSAL-PUZZLE.md release 2)
     if (win.PCEnvTop && win.PCEnvTop.install) win.PCEnvTop.install(E);
     if (win.PCStar && win.PCStar.install) win.PCStar.install(E);
     if (win.PCPending && win.PCPending.install) win.PCPending.install(E);   // 2.556.0: ⏳ Pending - the queued AI results, ✔ Apply into a changes group   // 2.474.0: Esc = no tool, the selection box, several layers picked, Del

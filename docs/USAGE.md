@@ -11767,6 +11767,28 @@ panel) ▸ **✂ Explode into separate shapes** (also in the Layer menu). Each p
 fill, outline, effects, opacity and blend, named after the shape with 1, 2, 3 … (top to bottom, left to right). The outlines are the
 exact curves, not traced pixels. One undo step puts it back together. A shape that is all one piece does not show the item.
 
+### 🧩 Jigsaw puzzles from any layer (3.329.0)
+
+In the image editor, the **🧩 Puzzle tool** (the G group, after the Reflection tool - Shift+G cycles; also **Filter ▸ 🧩 Puzzle
+Pieces…**) cuts any layer - a picture, a shape, a text - into puzzle pieces. Click the layer: it becomes a live puzzle over its own
+pixels (the layer itself is unchanged, so you can still edit it). The tool's bar:
+
+- **Style**: 🧩 Classic (round knobs), ▣ Square knobs, 〰 Wonky (hand-cut - the knobs and corners wander) and 💔 Broken tiles
+  (irregular cracked pieces, no knobs - a broken-tile mosaic). **Rows** and **Cols** set how many pieces, **Knob** how big the knobs
+  are (for broken tiles: **Jagged**, how rough the cracks are), **🎲** a new cut. Neighbouring pieces always fit exactly.
+- **Depth** and **Fillet** make each piece look real: Fillet is how wide the rounding of its edges is (px), Depth how strong the light
+  and shade on that rounding is. **Light°** is where the light comes from (135 = the top left), **Seam** the cut line between pieces
+  (width and colour).
+- **Click a piece** to take it out - it leaves a clean hole that shows the layer below. Give the layer a **drop shadow** (the Drop
+  Shadow tool or Layer Style) and the shadow falls into the holes. Click a hole to put that piece back. **✕ Remove N** takes that many
+  out at random, **↺ Put all back** puts every piece back.
+- **⧉ Pieces to layers** makes each piece (not taken out) its own layer, with its shading and the layer's other effects - move them
+  about like real pieces.
+- **✂ Cut-line layer** adds a red, outline-only layer of the cuts over the puzzle (every edge once, with the border) - Window ▸ Laser's
+  Line job cuts it. **⤓ .svg + .dxf** saves the cut lines in millimetres (from the page's dpi) for vinyl cutters, lasers and CNC: a zip
+  in the project's dtp folder, also downloaded.
+- **✕ Remove** takes the puzzle off the layer. Every change is one undo step.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

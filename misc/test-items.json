@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.329.0": [
+      {
+        "id": "puzzle-make",
+        "text": "🧩 Puzzle tool (G group, after Reflection): click a picture layer - it becomes jigsaw pieces over its own pixels; try each style (Classic, Square knobs, Wonky, Broken tiles) and Rows / Cols / Knob / 🎲",
+        "where": "Image editor ▸ 🧩 Puzzle tool (or Filter ▸ 🧩 Puzzle Pieces…)"
+      },
+      {
+        "id": "puzzle-hole",
+        "text": "Click a piece: it comes out as a clean hole (the layer below shows); give the layer a drop shadow and the shadow falls into the hole; Depth and Fillet on the bar make the pieces look real; click the hole to put it back",
+        "where": "Image editor ▸ 🧩 Puzzle tool's bar"
+      },
+      {
+        "id": "puzzle-cut",
+        "text": "✂ Cut-line layer draws a red outline layer of every cut (each edge once) for Window ▸ Laser; ⤓ .svg + .dxf saves a zip in mm; ⧉ Pieces to layers makes one layer per piece",
+        "where": "Image editor ▸ 🧩 Puzzle tool's bar"
+      }
+    ],
     "3.328.0": [
       {
         "id": "explode-cut",
