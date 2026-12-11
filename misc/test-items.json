@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.324.0": [
+      {
+        "id": "reflect-start",
+        "text": "🪞 Reflection tool (Mirror): give a shape a reflection, then drag the small WHITE square at the start of the dashed line below the shape - the reflection now starts there (a gap), its length stays the same",
+        "where": "Image editor ▸ Reflection tool (G group)"
+      },
+      {
+        "id": "shadow-start",
+        "text": "Drop Shadow tool: pull a shadow from a shape, then drag the WHITE square at the start of the line to another point of the shape - the end stays put and the shadow is re-aimed; save and reopen: the start is still there",
+        "where": "Image editor ▸ Drop Shadow tool (G group)"
+      },
+      {
+        "id": "north-symbol",
+        "text": "⚙ Title sheet & background: tick / untick \"Show the north symbol\", pick its style (4), turn it with True north ° or the slider - the .pdf shows it turned (or none for a part); each model keeps its own",
+        "where": "📏 Sketcher ▸ 📐 Drawing ▸ ⚙ Title sheet & background"
+      }
+    ],
     "3.323.0": [
       {
         "id": "title-column",

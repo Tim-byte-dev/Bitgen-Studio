@@ -36,6 +36,8 @@
     let a = Math.atan2(oy, -ox) * 180 / Math.PI; if (a < 0) a += 360;
     return { distance: Math.round(d), angle: Math.round(a) % 360 };
   }
+  /** 3.324.0: a start point as kept in the style - from the layer's box's top left (px, one decimal) */
+  const startAt = (box, x, y) => [Math.round((x - box.x0) * 10) / 10, Math.round((y - box.y0) * 10) / 10];
   /** a shadow's offset {dx, dy} from its {distance, angle} (as pcdoc draws it) */
   function offset(sh) { const a = (sh.angle || 0) * Math.PI / 180, d = sh.distance || 0; return { dx: -Math.cos(a) * d, dy: Math.sin(a) * d }; }
 
@@ -156,12 +158,13 @@
       return { x0: 0, y0: 0, x1: S.w, y1: S.h };
     }
     function centre(Ly) { const b = boxOf(Ly); return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; }
-    const anchorOf = (Ly) => anchors.get(Ly) || centre(Ly);
+    // 3.324.0: the start kept in the style (sh.at = [dx, dy] from the layer's box) - it moves with the layer and is saved with it
+    const anchorOf = (Ly, sh) => { if (sh && Array.isArray(sh.at) && sh.at.length === 2) { const b = boxOf(Ly); return { x: b.x0 + +sh.at[0], y: b.y0 + +sh.at[1] }; } return anchors.get(Ly) || centre(Ly); };
     /** the active kind's line: anchor -> handle (+ the opacity diamond for a drop / inner shadow) */
     function handleOf(Ly, kind) {
       const k = kind || opt.kind, sh = styleOf(Ly, k); if (!sh) return null;
       if (k === "drop" && sh.persp && sh.persp.on) { const h = perspHandle(boxOf(Ly), sh.persp), op = sh.opacity == null ? 0.75 : sh.opacity; return Object.assign(h, { op, persp: sh.persp.edge, sx: h.ax + (h.x - h.ax) * op, sy: h.ay + (h.y - h.ay) * op }); }
-      const a = anchorOf(Ly), o = k === "block" ? offset({ angle: sh.angle, distance: sh.depth }) : offset(sh), op = k === "block" ? 1 : sh.opacity == null ? 0.75 : sh.opacity;
+      const a = anchorOf(Ly, sh), o = k === "block" ? offset({ angle: sh.angle, distance: sh.depth }) : offset(sh), op = k === "block" ? 1 : sh.opacity == null ? 0.75 : sh.opacity;
       return { ax: a.x, ay: a.y, x: a.x + o.dx, y: a.y + o.dy, op, sx: a.x + o.dx * op, sy: a.y + o.dy * op, block: k === "block" };
     }
     /** 2.830.0: how far along the anchor -> handle line a point lies (0..1) = the opacity the slider gives */
@@ -171,7 +174,7 @@
       const kind = d.kind, k = KEY[kind];
       E.liveSet(Ly, (x) => {
         const st = x.styles = Object.assign({}, x.styles || {});
-        if (kind === "block") { const gm = geom(d.x0, d.y0, x1, y1); st.blockShadow = Object.assign({ color: opt.bcolor }, st.blockShadow || {}, { on: true, angle: gm.angle, depth: gm.distance }); return; }
+        if (kind === "block") { const gm = geom(d.x0, d.y0, x1, y1); st.blockShadow = Object.assign({ color: opt.bcolor }, st.blockShadow || {}, { on: true, angle: gm.angle, depth: gm.distance }, d.at ? { at: d.at } : {}); return; }
         const old = st[k] || D.STYLE_DEFAULTS[k];
         const base = Object.assign({}, D.STYLE_DEFAULTS[k], old, { on: true, size: opt.size, opacity: opt.opacity / 100, color: opt.color });
         if (kind === "drop" && d.edge) {
@@ -180,7 +183,7 @@
           st[k] = Object.assign(base, { fdir: opt.fdir, persp: { on: true, edge: d.edge, kx: +f.kx.toFixed(4), ky: +f.ky.toFixed(4), fade: pp.fade == null ? opt.fade : pp.fade, stretch: pp.stretch == null ? 100 : pp.stretch } });
         } else {
           const gm = geom(d.x0, d.y0, x1, y1);
-          st[k] = Object.assign(base, { angle: gm.angle, distance: gm.distance }, kind === "drop" ? { fdir: opt.fdir, persp: Object.assign({}, base.persp || {}, { on: false }) } : {});
+          st[k] = Object.assign(base, { angle: gm.angle, distance: gm.distance }, kind === "drop" ? { fdir: opt.fdir, persp: Object.assign({}, base.persp || {}, { on: false }) } : {}, d.at ? { at: d.at } : {});
         }
       });
     }
@@ -257,6 +260,9 @@
       down(e, fx, fy) {
         const cur = L(), h = handleOf(cur);
         if (h && !h.block && Math.hypot(fx - h.sx, fy - h.sy) <= 9 / (S.zoom || 1) && Math.hypot(fx - h.sx, fy - h.sy) < Math.hypot(fx - h.x, fy - h.y)) { drag = { Ly: cur, slider: true, h, kind: opt.kind }; return; }   // 2.830.0: the opacity slider
+        // 3.324.0 (Tim: "allow user to move the start point of ... the dropshadow tool"): the START square - drag it to another point of the
+        // layer; the shadow's end stays where it is, so the shadow is aimed again from there (distance + angle)
+        if (h && !h.persp && Math.hypot(fx - h.ax, fy - h.ay) <= 8 / (S.zoom || 1) && Math.hypot(fx - h.ax, fy - h.ay) < Math.hypot(fx - h.x, fy - h.y)) { drag = { Ly: cur, kind: opt.kind, start: true, end: { x: h.x, y: h.y }, box: boxOf(cur), x0: fx, y0: fy }; return; }
         if (near(fx, fy, h)) {
           if (h.persp) { drag = { Ly: cur, kind: "drop", edge: h.persp, box: boxOf(cur), handle: true }; return; }
           drag = { Ly: cur, x0: h.ax, y0: h.ay, handle: true, kind: opt.kind }; return;
@@ -268,12 +274,13 @@
         if (i < 0 && !edge) { say("press in a layer (a shape, text, a picture …) and drag where its shadow should fall"); return false; }
         if (Ly.locked || Ly.type === "adjust" || Ly.type === "group") { say("that layer cannot have a shadow"); return false; }
         const ix = S.layers.indexOf(Ly); if (S.active !== ix) E.setActive(ix);
-        drag = { Ly, x0: fx, y0: fy, kind: opt.kind, edge, box };
+        drag = { Ly, x0: fx, y0: fy, kind: opt.kind, edge, box, at: box ? startAt(box, fx, fy) : null };   // 3.324.0: + where it was pressed, kept
       },
       move(e, fx, fy) {
         if (!drag) return;
         if (drag.slider) { const op = Math.round(along(drag.h, fx, fy) * 100) / 100, k = KEY[drag.kind]; drag.moved = true; opt.opacity = Math.round(op * 100); E.liveSet(drag.Ly, (x) => { x.styles = Object.assign({}, x.styles); x.styles[k] = Object.assign({}, x.styles[k], { opacity: op }); }); E.drawOverlay(); return; }
         if (!drag.moved && !drag.handle && Math.hypot(fx - drag.x0, fy - drag.y0) < 2) return;
+        if (drag.start) { drag.moved = true; drag.last = [fx, fy]; put(drag.Ly, { kind: drag.kind, x0: fx, y0: fy, at: startAt(drag.box, fx, fy) }, drag.end.x, drag.end.y); anchors.set(drag.Ly, { x: fx, y: fy }); E.drawOverlay(); return; }   // 3.324.0
         drag.moved = true;
         put(drag.Ly, drag, fx, fy);
         if (!drag.handle && !drag.edge) anchors.set(drag.Ly, { x: drag.x0, y: drag.y0 });
@@ -282,6 +289,7 @@
       up(e, fx, fy) {
         const d = drag; drag = null; if (!d) return;
         if (!d.moved) { E.drawOverlay(); E.renderOptions(); return; }
+        if (d.start) { E.commitLive(d.kind === "block" ? "block shadow start" : "shadow start"); E.renderOptions(); E.drawOverlay(); const s0 = styleOf(d.Ly, d.kind); say("the shadow now starts there: " + Math.round(d.kind === "block" ? s0.depth : s0.distance) + " px at " + s0.angle + "° - drag the white square or the end again, Ctrl+Z takes it back"); return; }   // 3.324.0
         if (d.slider) { E.commitLive("shadow opacity"); store.set("opacity", opt.opacity); E.renderOptions(); E.drawOverlay(); say(`shadow opacity ${opt.opacity} % - the diamond on the line, Ctrl+Z takes it back`); return; }
         put(d.Ly, d, fx, fy);
         E.commitLive(d.kind === "block" ? "block shadow" : d.kind === "inner" ? "inner shadow" : d.edge ? "perspective shadow" : "drop shadow");
@@ -312,7 +320,7 @@
     });
     E.shadowTool = { geom, offset, handleOf, anchors, along, boxOf, kind: () => opt.kind, setKind: (k) => { opt.kind = k; E.renderOptions(); E.drawOverlay(); } };
   }
-  const PCShadowTool = { install, geom, offset, EDGES, perspMatrix, perspHandle, perspFrom, edgeAt, sweepSteps, castShadow, blockShadow, EDGE_TYPES, edgeCurve };
+  const PCShadowTool = { install, geom, offset, startAt, EDGES, perspMatrix, perspHandle, perspFrom, edgeAt, sweepSteps, castShadow, blockShadow, EDGE_TYPES, edgeCurve };
   if (typeof module !== "undefined" && module.exports) module.exports = PCShadowTool;
   if (root && root.document) root.PCShadowTool = PCShadowTool;
 })(typeof window !== "undefined" ? window : globalThis);

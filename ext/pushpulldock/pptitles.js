@@ -58,6 +58,34 @@
   const colW = (SW) => clamp(SW * 0.16, 58, 110);
   const frameBlock = (SW, SH) => { const IW = SW - 2 * M, bw = clamp(IW * 0.42, 118, 210), rh = clamp(SH * 0.03, 7.5, 12); return { bw, rh, h: rh * 5, x: SW - M - bw, y: SH - M - rh * 5 }; };
 
+  /* 3.324.0 (Tim: "a checkbox to show the north symbol, allow user to rotate and change the north symbol in the dialog so user can
+     customize a little and show accurate north when necessary, but sometimes north may not be needed like for parts"):
+     north = {show (undefined = shown on the architect's column only), angle (degrees clockwise from up = where true north is), style} */
+  const NORTHS = [["arrow", "Arrow in a circle"], ["half", "Half-filled arrow (architect's)"], ["compass", "Compass star"], ["simple", "Simple arrow"]];
+  function cleanNorth(n, tpl) {
+    const o = n && typeof n === "object" ? n : {}, a = +o.angle;
+    return { show: typeof o.show === "boolean" ? o.show : tpl === "column", angle: Number.isFinite(a) ? Math.round((((a + 180) % 360 + 360) % 360 - 180) * 10) / 10 : 0, style: NORTHS.some((x) => x[0] === o.style) ? o.style : "arrow" };
+  }
+  /** the north symbol at (cx, cy), radius r, turned by angle (degrees clockwise) - plain lines, circles, filled paths (class nfill) and
+   *  an upright "N" past the tip, all turned point by point (the .pdf / .dxf have no transforms) */
+  function northSvg(cx, cy, r, nn) {
+    const n = cleanNorth(nn), a = n.angle * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const P = (x, y) => [cx + x * ca - y * sa, cy + x * sa + y * ca], pt = (q) => f3(q[0]) + "," + f3(q[1]);
+    const path = (cl, pts) => '<path class="' + cl + '" d="M' + pts.map((q) => pt(P(q[0], q[1]))).join("L") + 'Z"/>';
+    const out = [], circ = (rr) => out.push('<circle class="tbt" cx="' + f3(cx) + '" cy="' + f3(cy) + '" r="' + f3(rr) + '"/>');
+    let tipR = r * 1.25;
+    if (n.style === "arrow") { circ(r); out.push(path("tbt", [[0, -r * 1.25], [-r * 0.38, r * 0.55], [0, r * 0.2], [r * 0.38, r * 0.55]])); }
+    else if (n.style === "half") { circ(r); out.push(path("tbt", [[0, -r * 1.2], [-r * 0.42, r * 0.7], [0, r * 0.35], [r * 0.42, r * 0.7]]), path("nfill", [[0, -r * 1.2], [0, r * 0.35], [r * 0.42, r * 0.7]])); tipR = r * 1.2; }
+    else if (n.style === "compass") {
+      circ(r * 0.6); const k = r * 0.26 / Math.SQRT2, star = [[0, -r], [k, -k], [r, 0], [k, k], [0, r], [-k, k], [-r, 0], [-k, -k]];   // a four-point star
+      out.push(path("tbt", star)); [[0, -r], [r, 0], [0, r], [-r, 0]].forEach((q) => { const a0 = P(0, 0), b0 = P(q[0], q[1]); out.push(line(a0[0], a0[1], b0[0], b0[1])); });
+      out.push(path("nfill", [[0, -r], [0, 0], [k, -k]]));
+      tipR = r;
+    } else { const w = r * 0.32; out.push(path("nfill", [[0, -r * 1.1], [-w, -r * 0.35], [-w * 0.3, -r * 0.42], [-w * 0.3, r * 0.9], [w * 0.3, r * 0.9], [w * 0.3, -r * 0.42], [w, -r * 0.35]])); tipR = r * 1.1; }
+    const t = P(0, -(tipR + r * 0.48)), sz = r * 0.62;
+    out.push('<text x="' + f3(t[0]) + '" y="' + f3(t[1] + sz * 0.36) + '" text-anchor="middle" style="font-size:' + f3(sz) + 'px;font-weight:bold">N</text>');
+    return '<g class="north">' + out.join("") + "</g>";
+  }
   /** where the views may go */
   function layout(k, SW, SH) {
     if (k === "column") return { area: { x0: M, y0: M, x1: SW - M - colW(SW) - 2, y1: SH - M } };
@@ -76,7 +104,8 @@
       + [[M + 4, name, "big"], [M + IW * 0.425, "SCALE " + scale, ""], [M + IW * 0.5375, "UNITS " + units, ""], [M + IW * 0.6375, IW * 0.2125 < 46 ? "3RD ANGLE" : proj, ""], [M + IW * 0.85, date, ""]]
         .map(([x, t, c]) => '<text x="' + (+x).toFixed(2) + '" y="' + (ty + 10.5) + '"' + (c ? ' class="' + c + '"' : "") + ">" + esc(t) + "</text>").join("")
       + (f.sheetNo ? '<text x="' + (SW - M - 3) + '" y="' + (ty + 5.5) + '" text-anchor="end">' + esc(f.sheetNo) + "</text>" : "")
-      + '<text x="' + (SW - M - 3) + '" y="' + (ty + 14.5) + '" text-anchor="end" class="sm">bitGen Studio · Sketcher</text></g>';
+      + '<text x="' + (SW - M - 3) + '" y="' + (ty + 14.5) + '" text-anchor="end" class="sm">bitGen Studio · Sketcher</text>'
+      + (cleanNorth(f.north, "strip").show ? northSvg(M + IW * 0.8, ty + TB / 2 + 1.4, 4.2, f.north) : "") + "</g>";   // 3.324.0: in the strip, before the date
   }
   function column(SW, SH, f, name, scale, date, units, proj) {
     const CW = colW(SW), X = SW - M - CW, Y = M, H = SH - 2 * M, pad = 1.6, L = 1.8, V = clamp(CW / 26, 2.2, 3.2), out = [];
@@ -88,10 +117,8 @@
     const para = (lab, s) => { const c = head(lab), sz = V * 0.8, ls = wrap(s, CW - 2 * pad, sz), room = Math.max(0, Math.floor((c.h - (pad + L + 2.5)) / (sz * 1.35))); ls.slice(0, room).forEach((l, i) => out.push(txt(X + pad, c.y + pad + L + 2.5 + sz + i * sz * 1.35, l, sz, { w: CW - 2 * pad }))); };
     para("NOTES", f.notes == null ? "ALL DIMENSIONS ARE IN MILLIMETRES. DO NOT SCALE FROM THIS DRAWING." : f.notes);
     para("CONSULTANTS", f.consultants || "");
-    { const c = head("KEY PLAN"), r = clamp(c.h * 0.17, 3, 7), cx = X + CW - pad - r - 1.5, cy = c.y + c.h - pad - r - 1.5;   // a north arrow
-      out.push('<circle class="tbt" cx="' + f3(cx) + '" cy="' + f3(cy) + '" r="' + f3(r) + '"/>',
-        '<path class="tbt" d="M' + f3(cx) + "," + f3(cy - r * 1.25) + "L" + f3(cx - r * 0.38) + "," + f3(cy + r * 0.55) + "L" + f3(cx) + "," + f3(cy + r * 0.2) + "L" + f3(cx + r * 0.38) + "," + f3(cy + r * 0.55) + 'Z"/>',
-        txt(cx + r * 0.7, cy - r * 0.85, "N", r * 0.55, { bold: true })); }
+    { const c = head("KEY PLAN"), nn = cleanNorth(f.north, "column"), r = clamp(c.h * 0.17, 3, 7), cx = X + CW - pad - r * 1.9 - 1.5, cy = c.y + c.h - pad - r * 1.3 - 1.5;   // 3.324.0: the north symbol - shown / turned / its style from the dialog
+      if (nn.show) out.push(northSvg(cx, cy, r, nn)); }
     { const c = head("REVISIONS"), top = c.y + pad + L + 1.8, rows = 6, rh = (c.y + c.h - top) / (rows + 1), x1 = X + CW * 0.14, x2 = X + CW * 0.36, sz = Math.min(V * 0.75, rh * 0.62);
       for (let i = 0; i <= rows + 1; i++) out.push(line(X, top + i * rh, X + CW, top + i * rh));
       out.push(line(x1, top, x1, top + (rows + 1) * rh), line(x2, top, x2, top + (rows + 1) * rh));
@@ -123,6 +150,7 @@
     cell(xm, B.y + 4 * B.rh, B.x + B.bw - xm, "SHEET", String(f.sheetNo || "1 OF 1").replace(/^SHEET /, ""));
     out.push(txt(B.x, B.y - 1.6, f.company || "", V * 0.85, { bold: true, w: B.bw * 0.55 }), txt(B.x + B.bw, B.y - 1.6, units + " · " + (proj.length > 24 ? "3RD ANGLE" : proj), L * 1.1, { anchor: "end", grey: true, w: B.bw * 0.44 }));
     out.push(txt(SW - M - 1, SH - M + 3, "bitGen Studio · Sketcher", 1.4, { anchor: "end", grey: true }));
+    const nn = cleanNorth(f.north, "frame"); if (nn.show) { const r = clamp(B.h * 0.2, 4, 9); out.push(northSvg(B.x - r * 2 - 4, B.y + B.h / 2 + r * 0.3, r, nn)); }   // 3.324.0: left of the block
     return '<g class="tb">' + out.join("") + "</g>";
   }
 
@@ -169,9 +197,9 @@
     return u;
   }
   const FIELDS = [["project", "Project / title"], ["client", "Client / owner"], ["location", "Location"], ["drawingNo", "Drawing no."], ["drawnBy", "Drawn by"], ["checkedBy", "Checked by"], ["company", "Company"]];
-  const MODEL_FIELDS = ["project", "client", "location", "drawingNo", "revisions"];   // kept per model (its name); the rest for every drawing
+  const MODEL_FIELDS = ["project", "client", "location", "drawingNo", "revisions", "north"];   // 3.324.0: + north (a site's own)   // kept per model (its name); the rest for every drawing
   const PAPERS = [["A4", [297, 210]], ["A3", [420, 297]], ["A2", [594, 420]], ["A1", [841, 594]]];
-  const api = { TEMPLATES, FIELDS, MODEL_FIELDS, PAPERS, layout, draw, wrap, revsOf, cleanBg, gradLine, tiles, bgSvg, jpegOf, colW, frameBlock };
+  const api = { TEMPLATES, FIELDS, MODEL_FIELDS, PAPERS, NORTHS, cleanNorth, northSvg, layout, draw, wrap, revsOf, cleanBg, gradLine, tiles, bgSvg, jpegOf, colW, frameBlock };
 
   /* ================================ the browser ================================ */
   const doc = root.document;
@@ -188,7 +216,7 @@
   }
   function save(o) {
     const fields = Object.assign({}, o.fields || {}), mf = {};
-    MODEL_FIELDS.forEach((k) => { mf[k] = fields[k] || ""; delete fields[k]; });
+    MODEL_FIELDS.forEach((k) => { mf[k] = k === "north" ? (fields.north ? cleanNorth(fields.north, o.tpl) : undefined) : fields[k] || ""; delete fields[k]; });
     const ok = write(KEY, { tpl: o.tpl, paper: o.paperName, fields, bg: o.bg }) && write(MKEY(modelName()), mf);
     return ok;
   }
@@ -207,7 +235,7 @@
   function previewSvg(tpl, paper, bg, fields) {
     const [SW, SH] = paper, B = bgSvg(bg, SW, SH), A = layout(tpl, SW, SH).area;
     const views = '<rect x="' + f3(A.x0 + 6) + '" y="' + f3(A.y0 + 6) + '" width="' + f3(Math.max(4, A.x1 - A.x0 - 12)) + '" height="' + f3(Math.max(4, A.y1 - A.y0 - 12)) + '" fill="none" stroke="#9ab" stroke-width="1" stroke-dasharray="4 3"/>';
-    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + SW + " " + SH + '"><defs>' + B.defs + '</defs><style>.tbk{fill:none;stroke:#000;stroke-width:.7}.tbt{fill:none;stroke:#000;stroke-width:.25}.tb rect{fill:none;stroke:#000;stroke-width:.5}.tb text{font:3.5px sans-serif}.tb .big{font:bold 5px sans-serif}.tb .sm{font:2.5px sans-serif;fill:#555}</style><rect width="' + SW + '" height="' + SH + '" fill="#fff"/>'
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + SW + " " + SH + '"><defs>' + B.defs + '</defs><style>.tbk{fill:none;stroke:#000;stroke-width:.7}.tbt{fill:none;stroke:#000;stroke-width:.25}.tb rect{fill:none;stroke:#000;stroke-width:.5}.tb text{font:3.5px sans-serif}.tb .big{font:bold 5px sans-serif}.tb .sm{font:2.5px sans-serif;fill:#555}.nfill{fill:#000;stroke:none}</style><rect width="' + SW + '" height="' + SH + '" fill="#fff"/>'
       + B.body + views + draw(tpl, SW, SH, Object.assign({ panels: B.bg.kind !== "none", name: "Drawing name", scale: "1:2", date: new Date().toISOString().slice(0, 10), sheetNo: "SHEET 1 OF 1" }, fields || {})) + "</svg>";
   }
   /** ⚙ the dialog -> Promise (true = saved) */
@@ -228,7 +256,7 @@
         const c = el("button", "display:flex;flex-direction:column;gap:4px;align-items:stretch;padding:6px;border-radius:6px;cursor:pointer;background:var(--bg2,#2a2a2a);color:inherit;border:2px solid " + (S.tpl === t.k ? "var(--accent,#4a8fe7)" : "var(--line,#444)"));
         c.type = "button"; c.dataset.tpl = t.k; c.className = "pptpl" + (S.tpl === t.k ? " on" : "");
         const img = el("img", "width:100%;background:#fff;border-radius:3px"); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(previewSvg(t.k, (PAPERS.find((p) => p[0] === S.paperName) || PAPERS[1])[1], S.bg, S.fields)); img.alt = t.t;
-        c.appendChild(img); c.appendChild(el("span", "", t.t)); c.onclick = () => { S.tpl = t.k; paint(); }; cards.appendChild(c);
+        c.appendChild(img); c.appendChild(el("span", "", t.t)); c.onclick = () => { S.tpl = t.k; paint(); if (typeof nPaint === "function") nPaint(); }; cards.appendChild(c);
       });
     };
     box.appendChild(cards);
@@ -246,7 +274,23 @@
       const x = row(right, t, ta(typeof S.fields[k] === "string" ? S.fields[k] : k === "revisions" ? revsOf(S.fields[k]).map((r) => r.no + " | " + r.date + " | " + r.desc).join("\n") : "", "ppTtl_" + k, n, ph));
       x.oninput = () => { S.fields[k] = x.value; }; x.onchange = paint;
     });
-    right.appendChild(el("span", "grid-column:1/3;opacity:.65;line-height:1.35", "Project, client, location, drawing no. and revisions are kept for this model (" + modelName() + "); the rest for every drawing. Notes / consultants / key plan / revisions show on the architect's column."));
+    right.appendChild(el("span", "grid-column:1/3;opacity:.65;line-height:1.35", "Project, client, location, drawing no., revisions and the north symbol are kept for this model (" + modelName() + "); the rest for every drawing. Notes / consultants / key plan / revisions show on the architect's column."));
+    // 3.324.0: the NORTH SYMBOL - shown or not (a part needs none), its style, where true north is (degrees clockwise from up)
+    const nBox = el("div", "grid-column:1/3;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;border:1px solid var(--line,#444);border-radius:6px;padding:6px 8px");
+    const nShow = el("input"); nShow.type = "checkbox"; nShow.id = "ppTtlNorth";
+    const nStyle = el("select", "width:auto"); nStyle.id = "ppTtlNStyle"; nStyle.dataset.ownkeys = "1"; NORTHS.forEach(([v, t]) => { const o = el("option", "", t); o.value = v; nStyle.appendChild(o); });
+    const nAng = el("input", "width:62px"); nAng.type = "number"; nAng.id = "ppTtlNAng"; nAng.min = "-180"; nAng.max = "180"; nAng.step = "1"; nAng.dataset.ownkeys = "1";
+    const nRange = el("input", "width:120px"); nRange.type = "range"; nRange.id = "ppTtlNRange"; nRange.min = "-180"; nRange.max = "180"; nRange.step = "1";
+    const nPrev = el("img", "width:46px;height:46px;background:#fff;border-radius:4px"); nPrev.alt = "north";
+    const N = () => cleanNorth(S.fields.north, S.tpl);
+    const nPaint = () => { const n = N(); nShow.checked = n.show; nStyle.value = n.style; nAng.value = String(n.angle); nRange.value = String(n.angle); [nStyle, nAng, nRange].forEach((x) => { x.disabled = !n.show; }); nPrev.style.opacity = n.show ? "1" : ".35";
+      nPrev.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 -12 24 24"><style>.tbt{fill:none;stroke:#000;stroke-width:.4}.nfill{fill:#000}text{font-family:sans-serif}</style>' + northSvg(0, 1, 6.2, n) + "</svg>"); };
+    const nSet = (patch) => { S.fields.north = Object.assign(N(), patch); nPaint(); paint(); };
+    nShow.onchange = () => nSet({ show: nShow.checked }); nStyle.onchange = () => nSet({ style: nStyle.value });
+    nAng.onchange = () => nSet({ angle: +nAng.value || 0 }); nRange.oninput = () => { S.fields.north = Object.assign(N(), { angle: +nRange.value }); nAng.value = nRange.value; nPaint(); }; nRange.onchange = () => paint();
+    const lab2 = el("label", "display:inline-flex;gap:5px;align-items:center"); lab2.appendChild(nShow); lab2.appendChild(el("span", "", "Show the north symbol"));
+    [lab2, el("span", "opacity:.85", "Style"), nStyle, el("span", "opacity:.85", "True north °"), nAng, nRange, nPrev, el("span", "flex-basis:100%;opacity:.6", "0 = straight up the sheet; turn it to where north really is (clockwise +). Untick it for parts.")].forEach((x) => nBox.appendChild(x));
+    grid.appendChild(nBox);
     // background
     const bgBox = el("fieldset", "grid-column:1/3;border:1px solid var(--line,#444);border-radius:6px;padding:6px 10px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center");
     bgBox.appendChild(el("legend", "padding:0 4px", "Background of the sheet"));
@@ -271,7 +315,7 @@
     // buttons
     const btns = el("div", "display:flex;gap:8px;justify-content:flex-end;margin-top:10px"), ok = el("button", "", "Save"), cancel = el("button", "", "Cancel"); ok.type = cancel.type = "button"; ok.id = "ppTtlSave"; cancel.className = "ghost";
     btns.appendChild(cancel); btns.appendChild(ok); box.appendChild(btns);
-    showBg(); paint(); doc.body.appendChild(wrapEl);
+    showBg(); paint(); nPaint(); doc.body.appendChild(wrapEl);
     return new Promise((res) => {
       const close = (v) => { wrapEl.remove(); doc.removeEventListener("keydown", esc, true); res(v); };
       const esc = (ev) => { if (ev.key === "Escape") { ev.stopPropagation(); close(false); } };

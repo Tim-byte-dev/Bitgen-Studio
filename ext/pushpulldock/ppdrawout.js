@@ -95,7 +95,7 @@
       else if (tag === "path") {
         const L = pathLoops(a.d);
         if (cls.includes("cut")) { if (L.length) items.push({ t: "cut", loops: L.map((l) => l.pts), st }); }
-        else if (cls.includes("ah") || cls.includes("cah")) L.forEach((l) => items.push({ t: "fill", pts: l.pts, st }));
+        else if (cls.includes("ah") || cls.includes("cah") || cls.includes("nfill")) L.forEach((l) => items.push({ t: "fill", pts: l.pts, st }));   // 3.324.0: + the north symbol's filled half
         else L.forEach((l) => items.push({ t: "poly", pts: l.pts, closed: l.closed, st }));
       } else if (tag === "circle") items.push(cls.includes("ah") ? { t: "dot", c: [+a.cx, +a.cy], r: +a.r, st } : { t: "circle", c: [+a.cx, +a.cy], r: +a.r, st });
       else if (tag === "rect") {

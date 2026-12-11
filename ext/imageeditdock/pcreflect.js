@@ -88,6 +88,13 @@
     const cx = (m.b.x0 + m.b.x1) / 2;
     return r.kind === "gloss" ? { x: cx, y: m.b.y0 } : { x: cx, y: m.floor + r.gap };
   }
+  /** 3.324.0 (Tim: "allow user to move the start point of the reflection tool"): the start dragged to (fx, fy) -> the patch: at (from the
+      object's left edge / floor, as the first click's) and, Mirror / Water, the gap = how far below the floor it is (the reflection
+      begins where the start is; inside the object = no gap). The end keeps its Length / Lean from the start, so it moves with it. */
+  function startPatch(kind, m, fx, fy) {
+    const at = [Math.round((fx - m.b.x0) * 10) / 10, Math.round((fy - m.floor) * 10) / 10];
+    return kind === "gloss" ? { at } : { at, gap: Math.round(clamp(at[1], 0, 500)) };
+  }
   /** px (rgba W x H, changed in place): the band [y0, y1) of box b mirrored under y1 (+ gap), fading over length % of its height;
    *  o = {opacity 0..1, length %, gap px, waves (water, 0 = a mirror)}; weight(x, ys) 0..1 = how much of the source pixel counts (null =
    *  all - a sign passes its letters + their glow). Target rows are all below y1, the source rows above - no copy needed. -> pixels
@@ -162,7 +169,7 @@
     g.globalCompositeOperation = "destination-in"; g.drawImage(content, 0, 0); g.globalCompositeOperation = "source-over";
     return t;
   }
-  const api = { KINDS, DEF, norm, fadeAt, waveDx, waveLum, alphaBox, mirrorPixels, sheen, mirrorCanvas, glossCanvas, exactBox, floorOf, measure, anchorOf };
+  const api = { KINDS, DEF, norm, fadeAt, waveDx, waveLum, alphaBox, mirrorPixels, sheen, mirrorCanvas, glossCanvas, exactBox, floorOf, measure, anchorOf, startPatch };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
   /* ---------------- the page: the 🪞 Reflection tool ---------------- */
@@ -264,6 +271,8 @@
         // 3.304.0: the opacity diamond (when it is nearer than the end handle), else the end handle - both move freely
         if (h && Math.hypot(fx - h.sx, fy - h.sy) <= 9 / (S.zoom || 1) && Math.hypot(fx - h.sx, fy - h.sy) < Math.hypot(fx - h.x, fy - h.y)) { drag = { L: cur, m: h.m, kind: h.kind, slider: true, h }; return true; }
         if (near(fx, fy, h)) { drag = { L: cur, m: h.m, a: { x: h.ax, y: h.ay }, kind: h.kind, handle: true }; return true; }
+        // 3.324.0: the START square - drag it to move where the reflection begins (the end follows; Mirror / Water: below the object = a gap)
+        if (h && Math.hypot(fx - h.ax, fy - h.ay) <= 8 / (S.zoom || 1)) { drag = { L: cur, m: h.m, kind: h.kind, start: true, x0: fx, y0: fy }; return true; }
         // 3.308.0: the object under the click (its letters / outline / pixels - not the picture under a gap) becomes the one it works on,
         // and the click is where its line starts
         const i = pickAt(fx, fy), L = i >= 0 ? S.layers[i] : null;
@@ -277,6 +286,7 @@
         if (!drag || !drag.m) return;
         if (!drag.moved && !drag.handle && Math.hypot(fx - drag.x0, fy - drag.y0) < 4) return;
         drag.moved = true;
+        if (drag.start) { put(drag.L, startPatch(drag.kind, drag.m, fx, fy), true); E.drawOverlay(); return; }   // 3.324.0
         if (drag.slider) { const op = Math.round(along(drag.h, fx, fy) * 100) / 100; opt.opacity = op; put(drag.L, { opacity: op }, true); E.drawOverlay(); return; }
         const p = fromPoint(drag.m, drag.a, drag.kind, fx, fy); Object.assign(opt, p);
         put(drag.L, drag.at ? Object.assign({ at: drag.at }, p) : p, true); E.drawOverlay();
@@ -284,6 +294,8 @@
       up() {
         const d = drag; drag = null; if (!d) return;
         store.set("opt", opt);
+        if (d.moved && d.start) { E.commitLive && E.commitLive("🪞 reflection start"); E.renderOptions(); E.drawOverlay(); const r0 = norm(refOf(d.L)); say("🪞 the reflection starts there now" + (r0.kind === "gloss" ? "" : " (gap " + r0.gap + " px)") + " - drag the white square again, Ctrl+Z takes it back"); return; }   // 3.324.0
+        if (!d.moved && d.start) { E.drawOverlay(); return; }
         if (d.moved && d.slider) { E.commitLive && E.commitLive("🪞 reflection opacity"); E.renderOptions(); E.drawOverlay(); say("🪞 reflection opacity " + Math.round(opt.opacity * 100) + " % - the diamond on the line, Ctrl+Z takes it back"); return; }
         if (d.moved) E.commitLive && E.commitLive(d.kind === "gloss" ? "🪞 gloss size / light" : "🪞 reflection length / lean");
         else put(d.L, d.at ? { at: d.at } : {}, false, "🪞 " + KINDS[opt.kind].replace(/^\S+ /, "").toLowerCase() + " reflection");   // 3.308.0: + where it was clicked
@@ -298,6 +310,7 @@
       const h = handleOf(Lnow()); if (!h) return;
       g.save(); g.setLineDash([5 * px, 4 * px]); g.lineWidth = 1.5 * px; g.strokeStyle = "rgba(120,200,255,0.95)";
       g.beginPath(); g.moveTo(h.ax, h.ay); g.lineTo(h.x, h.y); g.stroke(); g.setLineDash([]);
+      g.fillStyle = "#ffffff"; g.fillRect(h.ax - 4 * px, h.ay - 4 * px, 8 * px, 8 * px); g.strokeStyle = "#000"; g.lineWidth = 1 * px; g.strokeRect(h.ax - 4 * px, h.ay - 4 * px, 8 * px, 8 * px);   // 3.324.0: the start - drag it
       g.fillStyle = "#78c8ff"; g.fillRect(h.x - 5 * px, h.y - 5 * px, 10 * px, 10 * px); g.strokeStyle = "#000"; g.lineWidth = 1 * px; g.strokeRect(h.x - 5 * px, h.y - 5 * px, 10 * px, 10 * px);
       // 3.304.0: the opacity diamond (as the drop shadow tool's) + its % while dragged
       const r = 5 * px; g.beginPath(); g.moveTo(h.sx, h.sy - r); g.lineTo(h.sx + r, h.sy); g.lineTo(h.sx, h.sy + r); g.lineTo(h.sx - r, h.sy); g.closePath(); g.fillStyle = "#ffd166"; g.fill(); g.strokeStyle = "#1a1a1a"; g.lineWidth = 1 * px; g.stroke();

@@ -11695,6 +11695,30 @@ and by the 📐 Solids pages of 📄 Plans.
   tile as wide as you set, in mm) or cover the whole sheet. The title block stays white so it reads.
 - The .svg and .pdf carry the background; the .dxf (for CAD) and 📄 Plans leave it out.
 
+### 🧭 The north symbol on title sheets (3.324.0)
+
+**⚙ Title sheet & background** has a **north symbol** row:
+
+- **Show the north symbol** - ticked by default on the architect's column (a site or building), off on the strip and the
+  engineering frame. Untick it for parts.
+- **Style:** an arrow in a circle, a half-filled arrow (the architect's usual one), a compass star or a simple arrow.
+- **True north °:** turn it to where north really is - 0 is straight up the sheet, clockwise is +. Type the angle or use the slider;
+  the small preview turns with it.
+- Where it goes: the column's key plan, left of the engineering frame's block, or inside the strip. Each model keeps its own north.
+- The .pdf, .svg and .dxf all show it turned; the letter N stays upright.
+
+### Moving the start of the reflection and drop shadow (3.324.0)
+
+In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
+Drag it:
+
+- **Reflection** - the reflection begins where you leave it. For Mirror / Water, below the object makes a gap; its length stays
+  the same, so the end moves with it.
+- **Drop shadow** - put the start on another point of the object; the end stays where it is and the shadow is aimed again from there.
+  The start is saved with the layer.
+
+Each drag is one undo step.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.
