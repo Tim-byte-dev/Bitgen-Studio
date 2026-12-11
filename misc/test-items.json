@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.321.0": [
+      {
+        "id": "mat-solid",
+        "text": "Pick a solid, choose ◈ Material ▸ Steel (or Brass, Chrome): the whole solid looks like metal with a soft reflection; Glass / Acrylic are see-through; Oak / Walnut show wood grain",
+        "where": "📏 Sketcher ▸ a solid's panel ▸ ◈ Material"
+      },
+      {
+        "id": "mat-faces",
+        "text": "◇ Pick ▸ Faces, click the top face, then ◈ Material ▸ Walnut: only that face turns walnut; it stays walnut after you add a hole or change the size",
+        "where": "📏 Sketcher ▸ ◇ Pick ▸ Faces + ◈ Material"
+      },
+      {
+        "id": "mat-tint",
+        "text": "With a material chosen, the colour box tints it (steel turned blue); 🔍 Inspect's Mass first shows the weight in its own material; the model saved and opened again keeps the materials",
+        "where": "📏 Sketcher ▸ the colour box, 🔍 Inspect, File ▸ Save / Open"
+      }
+    ],
     "3.320.0": [
       {
         "id": "section-beyond",

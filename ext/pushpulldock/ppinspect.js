@@ -142,10 +142,12 @@
     if (!U.open.has(so.id)) return;
     const box = doc.createElement("div"); box.id = "ppInspect"; box.style.cssText = "font-size:12px;line-height:1.55;padding:4px 6px;border:1px solid var(--line,#444);border-radius:4px;margin:2px 0 4px";
     const f = factsOf(so); if (!f) { box.textContent = "⏳ reading the solid…"; b.appendChild(box); if (SO() && SO().buildMesh) Promise.resolve(SO().buildMesh(so)).then(() => SO().paint()).catch(() => {}); return; }
+    const own = root.PPMaterials && root.PPMaterials.get(so.pm);   // 3.321.0: the solid's ◈ material first; the list below = "what if it were …"
+    if (own) { const d0 = doc.createElement("div"); d0.textContent = "Mass: " + fmtM(f.volume / 1000 * own.density) + " - its material, " + own.name + " (" + own.density + " g/cm³)"; d0.className = "ppownmass"; box.appendChild(d0); }
     const mat = matNow(), mass = f.volume / 1000 * mat[2], line = (t) => { const d = doc.createElement("div"); d.textContent = t; box.appendChild(d); return d; };
     line("Size: " + f.size.map(fmtL).join(" × "));
     line("Volume: " + fmtV(f.volume) + " · surface " + (+(f.area / 100).toFixed(2)) + " cm²");
-    const ml = line("Mass: " + fmtM(mass) + " in ");
+    const ml = line((own ? "…if it were " : "Mass: ") + fmtM(mass) + " in ");
     const sel = doc.createElement("select"); sel.dataset.ownkeys = "1"; MATS.forEach(([k, t, d]) => { const o = doc.createElement("option"); o.value = k; o.textContent = t + " (" + d + " g/cm³)"; o.selected = k === mat[0]; sel.appendChild(o); });
     sel.onchange = () => { try { root.localStorage.setItem(KEY, sel.value); } catch (e) { /* fine */ } if (SO()) SO().paint(); }; ml.appendChild(sel);
     line("Centre of mass: " + f.centre.map((x) => (+x.toFixed(1))).join(", ") + " mm");

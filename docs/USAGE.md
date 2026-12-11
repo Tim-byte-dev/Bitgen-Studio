@@ -11648,6 +11648,20 @@ a raised part further back, the far rims of a hole you cut through, steps, slots
 - Only what is seen is drawn: what the cut face or the part itself hides is left out, and a section has no dashed hidden lines.
 - The section view is sized to fit the cut and what is beyond it together.
 
+### ◈ Materials for solids (3.321.0)
+
+A solid can now be made of something - steel, brass, oak, glass, PLA … - not only painted a colour. The material sets how it
+looks (metal shines and reflects, glass is see-through, woods show their grain) and what it weighs.
+
+- Pick the solid: its panel has **◈ Material** under the name - a list in four groups (Metals, Plastics, Woods, Other), each with
+  its density. Choose one and the whole solid takes it.
+- **Only some faces:** ◇ Pick ▸ Faces, click the faces (Shift / Ctrl+click adds more), then choose the material - the row says how many
+  faces are picked and only they change. They keep it when you change the solid (a hole, a new size). Choose "- the solid's own -"
+  to put them back.
+- **The colour box tints the material** (steel turned blue, oak darker). Choosing a material again gives its own colour back.
+- **🔍 Inspect** shows the mass in the solid's own material first; its list below still answers "what if it were …".
+- The materials are saved with the model and go out in the ⤓ .glb (metal, roughness, see-through).
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.

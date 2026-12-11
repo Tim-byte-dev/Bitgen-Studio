@@ -455,8 +455,8 @@
     M.v = (Array.isArray(o.v) ? o.v : []).map((p) => clean(Array.isArray(p) ? p : [0, 0, 0]));
     const ok = (i) => Number.isInteger(i) && i >= 0 && i < M.v.length;
     M.f = (Array.isArray(o.f) ? o.f : []).filter((F) => F && Array.isArray(F.loops) && F.loops.length && F.loops.every((l) => Array.isArray(l) && l.length >= 3 && l.every(ok)))
-      .map((F) => Object.assign({ id: +F.id || 0, loops: F.loops.map((l) => l.slice()), mat: typeof F.mat === "string" && (/^#[0-9a-f]{6}$/i.test(F.mat) || /^(mat:[a-z_]{2,24}|tex:[a-z0-9_]{1,24})$/.test(F.mat)) ? F.mat : null, grp: +F.grp || null },
-        typeof F.nm === "string" && F.nm.trim() ? { nm: F.nm.trim().slice(0, 60) } : {}, F.hid ? { hid: true } : {}, F.circ === "circle" || F.circ === "polygon" ? { circ: F.circ } : {}));   // 3.180.0: drawn by ◯ / ⬠ (its Segments in ⚙ Properties)   // 2.667.0: a shape's name (the objects panel) rides on its faces; 3.8.0: 👁 hidden
+      .map((F) => Object.assign({ id: +F.id || 0, loops: F.loops.map((l) => l.slice()), mat: typeof F.mat === "string" && (/^#[0-9a-f]{6}$/i.test(F.mat) || /^(mat:[a-z_]{2,24}|tex:[a-z0-9_]{1,24}|mat:pm-[a-z0-9-]{1,24}(\|#[0-9a-f]{6})?)$/i.test(F.mat)) ? F.mat : null, grp: +F.grp || null },
+        typeof F.nm === "string" && F.nm.trim() ? { nm: F.nm.trim().slice(0, 60) } : {}, F.hid ? { hid: true } : {}, Number.isInteger(F.t) && F.t >= 0 ? { t: F.t } : {}, F.circ === "circle" || F.circ === "polygon" ? { circ: F.circ } : {}));   // 3.180.0: drawn by ◯ / ⬠ (its Segments in ⚙ Properties)   // 2.667.0: a shape's name (the objects panel) rides on its faces; 3.8.0: 👁 hidden
     M.e = (Array.isArray(o.e) ? o.e : []).filter((E) => E && ok(E.a) && ok(E.b) && E.a !== E.b).map((E) => Object.assign({ id: +E.id || 0, a: E.a, b: E.b, grp: +E.grp || null }, E.hid ? { hid: true } : {}, +E.cv ? { cv: +E.cv } : {}));   // 3.211.0: cv = a ⌒ curve's piece
     M.g = (Array.isArray(o.g) ? o.g : []).filter((g) => g && +g.id).map((g) => Object.assign({ id: +g.id, name: String(g.name || "Group").slice(0, 60) }, g.soft ? { soft: true } : {}, g.hidden ? { hidden: true } : {},
       +g.crease > 0 ? { crease: Math.min(89, +g.crease) } : {}, +g.solid ? { solid: +g.solid } : {}));   // 3.136.0: a 🧊 solid's triangles (ppsolid.js) - lines hidden under crease degrees
@@ -464,6 +464,7 @@
     M.f.concat(M.e).forEach((x) => { if (!x.id) x.id = M.n++; });
     // 2.620.0: the architecture (rooms, walls, doors, windows, roofs, lights - pparch.js) rides along
     if (o.arch && typeof o.arch === "object") M.arch = root.PPArch ? root.PPArch.clean(o.arch) : JSON.parse(JSON.stringify(o.arch));
+    // 3.321.0: a face may be a ◈ solid material "mat:pm-<id>[|#tint]" (ppmaterials.js); F.t = its triangle in the solid's mesh (which picked face)
     // 3.136.0: the 🧊 SOLIDS (ppsolid.js) - parametric bodies (features + their profiles), each drawn by a group of triangles
     if (Array.isArray(o.solids)) { const S = o.solids.filter((x) => x && +x.id && +x.gid && x.body && typeof x.body === "object"); if (S.length) M.solids = JSON.parse(JSON.stringify(S)); }
     // 3.309.0: 🧩 components (ppcomps.js) - [{id, name, solids, ground, hidden}]

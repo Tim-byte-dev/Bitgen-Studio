@@ -68,7 +68,7 @@ check("the panels: a wall's Inside + Outside, a window's Glass, floors / ceiling
   /matIn\("Inside", P\(\)\.wallCol\(R, i\)/.test(AT) && /matIn\("Outside", P\(\)\.wallExt\(AR\(\), R, i\)/.test(AT) && /matIn\("Glass", op\.glass/.test(AT) && (AT.match(/matIn\(/g) || []).length >= 17 && /onPick: \(v, add\) => \{ if \(add\) AR\(\)\.tex = /.test(AT));
 check("the paint bucket: ONE wall's side (Shift: all of that side), the glass", /if \(ev\.shiftKey \|\| !w\) \{ get = \(\) => A\.ext;/.test(AT) && /w\.R\.wext\[w\.i\] = c;/.test(AT) && /R\.wcol\[bi\] = c;/.test(AT) && /tg\.part === "glass" \? "glass"/.test(AT));
 check("the views: the pictures registered before building (walls and faces), a loaded picture redraws, the background with the building; faces may wear one",
-  /root\.PPFurn\.setTex\(V\.M\.arch\.tex\)/.test(AV) && /root\.PPFurn\.setTex\(M\.arch\.tex\)/.test(PV) && /PPFurn\.onTexLoad\(\(\) => S\.V && S\.V\.draw\(\)\)/.test(PD) && /S\.A\.onBg = \(\) => root\.PPMatPick\.applyBg/.test(PD) && /tex:\[a-z0-9_\]\{1,24\}\)\$\/\.test\(F\.mat\)/.test(GE));
+  /root\.PPFurn\.setTex\(V\.M\.arch\.tex\)/.test(AV) && /root\.PPFurn\.setTex\(M\.arch\.tex\)/.test(PV) && /PPFurn\.onTexLoad\(\(\) => S\.V && S\.V\.draw\(\)\)/.test(PD) && /S\.A\.onBg = \(\) => root\.PPMatPick\.applyBg/.test(PD) && /tex:\[a-z0-9_\]\{1,24\}(\|mat:pm-[^$]*)?\)\$\/i?\.test\(F\.mat\)/.test(GE));
 check("the toolbar: 🖼 Background (a popup: none / backdrop / 360° sky, the picture, turn); the paint's Materials opens the picker", /id="ppBgBtn"/.test(DH) && /function bgPop\(anchor\)/.test(PD) && /root\.PPMatPick\.open\(mb, \{ A, value: S\.color/.test(PD));
 
 console.log(`\n${pass} passed, ${fail} failed`);

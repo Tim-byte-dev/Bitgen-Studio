@@ -229,8 +229,10 @@
         const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(b.pos, 3)); geo.computeVertexNormals();
         const lk = root.PPFurn ? root.PPFurn.look(T, b.col) : { color: b.col, map: null, rough: 0.9 };      // 2.629.0: "mat:<key>" = the House builder's material
         if (lk.map) geo.setAttribute("uv", new T.Float32BufferAttribute(root.PPFurn.uvs(b.pos), 2));
-        const mat = new T.MeshStandardMaterial({ color: lk.color, map: lk.map || null, roughness: lk.rough, metalness: 0, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
-          transparent: sty === "xray" || b.dim || b.ghost, opacity: b.ghost ? 0.22 : sty === "xray" ? 0.45 : b.dim ? 0.35 : 1, depthWrite: !(sty === "xray" || b.ghost) });
+        const see = lk.opacity != null && lk.opacity < 1;   // 3.321.0: ◈ materials - metal (+ a studio reflection), see-through
+        const mat = new T.MeshStandardMaterial({ color: lk.color, map: lk.map || null, roughness: lk.rough, metalness: lk.metal || 0, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+          transparent: sty === "xray" || b.dim || b.ghost || see, opacity: b.ghost ? 0.22 : sty === "xray" ? 0.45 : b.dim ? 0.35 : see ? lk.opacity : 1, depthWrite: !(sty === "xray" || b.ghost || see) });
+        if (lk.env && root.PPMaterials) { const env = root.PPMaterials.envMap(T, R); if (env) { mat.envMap = env; mat.envMapIntensity = 1; } }
         const mesh = new T.Mesh(geo, mat); mesh.userData.tri2f = b.tri2f; mesh.castShadow = true; mesh.receiveShadow = true;
         mesh.visible = sty !== "wire";
         model.add(mesh); faceMeshes.push(mesh);

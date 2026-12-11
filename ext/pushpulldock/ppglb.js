@@ -96,8 +96,10 @@
       accessors.push({ bufferView: vp, componentType: 5126, count: P.length / 3, type: "VEC3", min: mn, max: mx }, { bufferView: vn, componentType: 5126, count: N.length / 3, type: "VEC3" },
         { bufferView: vi, componentType: 5125, count: I.length, type: "SCALAR" });
       const a = accessors.length - 3, c = rgb(g.color).map(lin);
-      const al = g.alpha != null && g.alpha < 1 ? g.alpha : 1;
-      materials.push(Object.assign({ name: "pp_" + String(g.color).replace("#", "") + (al < 1 ? "_glass" : ""), doubleSided: true, pbrMetallicRoughness: { baseColorFactor: c.concat([al]), metallicFactor: 0, roughnessFactor: al < 1 ? 0.05 : 0.85 } }, al < 1 ? { alphaMode: "BLEND" } : {}));
+      const pm = root.PPMaterials && root.PPMaterials.parse(g.color);   // 3.321.0: a ◈ solid material - its metal / roughness / see-through in the glTF
+      const al = pm && pm.m.opacity < 1 ? pm.m.opacity : g.alpha != null && g.alpha < 1 ? g.alpha : 1;
+      materials.push(Object.assign({ name: pm ? "pp_" + pm.m.id + (pm.tint ? "_" + pm.tint.slice(1) : "") : "pp_" + String(g.color).replace("#", "") + (al < 1 ? "_glass" : ""), doubleSided: true,
+        pbrMetallicRoughness: { baseColorFactor: c.concat([al]), metallicFactor: pm ? pm.m.metal : 0, roughnessFactor: pm ? pm.m.rough : al < 1 ? 0.05 : 0.85 } }, al < 1 ? { alphaMode: "BLEND" } : {}));
       const att = { POSITION: a, NORMAL: a + 1 };
       if (g.img && g.img.bytes && g.uv && g.uv.length === P.length / 3 * 2) {   // 3.6.0: 📽 a projected picture
         const U = new Float32Array(g.uv); accessors.push({ bufferView: view(new Uint8Array(U.buffer), 34962), componentType: 5126, count: U.length / 2, type: "VEC2" }); att.TEXCOORD_0 = accessors.length - 1;

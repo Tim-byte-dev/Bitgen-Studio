@@ -246,10 +246,11 @@
       map.set(i, j); return j;
     };
     let best = null, ba = 0, n = 0;
+    const FM = root.PPMaterials ? root.PPMaterials.triMats(so, mesh) : null;   // 3.321.0: ◈ each triangle's material (the solid's or its picked face's)
     for (let t = 0; t + 2 < T.length; t += 3) {
       const L = [vid(T[t]), vid(T[t + 1]), vid(T[t + 2])]; if (L[0] === L[1] || L[1] === L[2] || L[0] === L[2]) continue;
       const P = L.map((i) => M.v[i]), ar = len(cross(sub(P[1], P[0]), sub(P[2], P[0]))); if (ar < 1e-14) continue;
-      const F = { id: M.n++, loops: [L], mat: so.col || null, grp: so.gid }; M.f.push(F); n++;
+      const F = { id: M.n++, loops: [L], mat: FM ? FM[t / 3] : so.col || null, grp: so.gid, t: t / 3 }; M.f.push(F); n++;
       if (ar > ba) { ba = ar; best = { f: F.id, p: [T[t], T[t + 1], T[t + 2]].map(loc).map((q) => q.map(r6)) }; }
     }
     so.an = best;
@@ -590,7 +591,7 @@
     const got = fn(so, M); if (got === false) return Promise.resolve(false);
     const more = Array.isArray(got) ? got.filter((x) => x && x !== so) : [];   // 3.169.0: solids the change made too (⌿ keep both sides) - built in the same step
     const done = () => { st.M = M; U.err = ""; P().commit(label, before); selectSolid(solidOf(M, sid) || so); paint(); return true; };
-    if (!rebuild) { M.f.forEach((F) => { if (F.grp === so.gid) F.mat = so.col || null; }); groupRec(M, so); return Promise.resolve(done()); }
+    if (!rebuild) { const mc = MESH.get(so.id), FM = mc && mc.mesh && root.PPMaterials ? root.PPMaterials.triMats(so, mc.mesh) : null; M.f.forEach((F) => { if (F.grp === so.gid) F.mat = FM && F.t != null && F.t < FM.length ? FM[F.t] : so.col || null; }); groupRec(M, so); return Promise.resolve(done()); }   // 3.321.0: + ◈ materials
     U.busy = true; paint();
     // 3.163.0: a change that cannot be built is not made (the model stays as it was) - and says why
     // 3.169.0: opts.own = [feature ids] - one of THOSE steps failing (a warning, the rest built) = not made either
@@ -733,9 +734,11 @@
     if (ps.length !== 1 || (st.sel.f || []).some((id) => { const F = G().face(st.M, id); return !F || !F.grp || !solidByGroup(st.M, F.grp); })) { b.style.display = "none"; return; }
     const so = solidOf(st.M, ps[0]); b.style.display = "block";
     const h = el("div", "sh", "🧊"); const nm = el("input"); nm.type = "text"; nm.value = so.name; nm.title = "The solid's name"; nm.onchange = () => { const v = nm.value.trim(); if (v && v !== so.name) now(so.id, (x) => { x.name = v.slice(0, 60); }, "solid name"); };
-    const col = el("input"); col.type = "color"; col.value = /^#[0-9a-f]{6}$/i.test(so.col || "") ? so.col : "#c8a882"; col.title = "Its colour"; col.style.cssText = "width:28px;height:20px;padding:0;border:0";
+    const pmat = root.PPMaterials && root.PPMaterials.get(so.pm);   // 3.321.0: with a ◈ material the colour box TINTS it
+    const col = el("input"); col.type = "color"; col.value = /^#[0-9a-f]{6}$/i.test(so.col || "") ? so.col : pmat ? pmat.color : "#c8a882"; col.title = pmat ? "A tint over its material (" + pmat.name + ") - pick the material again for its own colour" : "Its colour"; col.style.cssText = "width:28px;height:20px;padding:0;border:0";
     col.onchange = () => now(so.id, (x) => { x.col = col.value; }, "solid colour");
     h.appendChild(nm); h.appendChild(col); b.appendChild(h);
+    if (root.PPMaterials) root.PPMaterials.panelRow(b, so, { now, picked: root.PPBrep && root.PPBrep.picked ? root.PPBrep.picked() : [] });   // 3.321.0: ◈ Material - the solid, or its ◇ picked faces
     const roll = B3().rollOf ? B3().rollOf(so.body) : so.body.features.length;
     so.body.features.forEach((f, i) => {
       const r = el("div", "sf" + (i >= roll ? " past" : "")), t = el("span", f.off ? "off" : "", labelOf(B3().normFeature(f) || f)); t.title = t.textContent + (i >= roll ? " - after the timeline's marker (not built)" : ""); r.appendChild(t);

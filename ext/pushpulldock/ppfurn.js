@@ -134,9 +134,11 @@
   const isTex = (col) => typeof col === "string" && col.startsWith("tex:");
   const isMat = (col) => typeof col === "string" && (col.startsWith("mat:") || col.startsWith("tex:"));
   /** a colour -> a plain hex (a material's own colour; a picture: its average) - exports, the swatches */
-  function hex(col) { if (!isMat(col)) return col; if (isTex(col)) { const e = PTEX.get(col.slice(4)); return e ? e.t.avg || "#999999" : "#999999"; } const m = HG().MATERIALS[col.slice(4)]; return m ? m.color : "#cccccc"; }
+  /* 3.321.0: ◈ solid materials (ppmaterials.js) answer for their own values */
+  function hex(col) { if (root.PPMaterials && root.PPMaterials.owns(col)) return root.PPMaterials.hex(col); if (!isMat(col)) return col; if (isTex(col)) { const e = PTEX.get(col.slice(4)); return e ? e.t.avg || "#999999" : "#999999"; } const m = HG().MATERIALS[col.slice(4)]; return m ? m.color : "#cccccc"; }
   /** a colour -> {color, map, rough} for a three.js material (a material: its colour + procedural texture; a picture: it) */
   function look(T, col) {
+    if (root.PPMaterials && root.PPMaterials.owns(col)) return root.PPMaterials.look(T, col, look);   // 3.321.0: ◈ solid materials (metal, rough, see-through)
     if (!isMat(col)) return { color: col, map: null, rough: 0.9 };
     if (isTex(col)) { const map = texOf(T, col.slice(4)); return { color: map ? "#ffffff" : hex(col), map, rough: 0.85 }; }
     const m = HG().MATERIALS[col.slice(4)] || {};
