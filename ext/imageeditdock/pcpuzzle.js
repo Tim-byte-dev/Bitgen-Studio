@@ -35,7 +35,7 @@
     texture: "granite", texLayer: 0, texName: "", mortar: 6, mortarColor: "#8c857a", stoneTint: 0,
     texMap: "shuffle", picLayer: 0, picName: "" };   // 3.333.0: 🧱 stones from a picture in place | shuffled; 🪟 the glass's picture (a layer)   // 3.332.0: 🧱 stone wall (texture, its layer, mortar px + colour)
   const LOOKS = { pieces: "🧩 Pieces", glass: "🪟 Stained glass", stone: "🧱 Stone wall" };
-  const TEXTURES = { granite: "Granite", sandstone: "Sandstone", slate: "Slate", layer: "A picture (a layer)" };   // 3.332.0
+  const TEXTURES = { granite: "Granite", sandstone: "Sandstone", slate: "Slate", marble: "Marble", wood: "Wood", terracotta: "Terracotta", basalt: "Basalt", layer: "A picture (a layer)" };   // 3.332.0; 3.334.0: + marble, wood, terracotta, basalt
   /** 3.331.0: the jewel colours a stained-glass pane is tinted with (one per pane, from the seed) */
   const GLASS = ["#b3122e", "#1d3fa8", "#138a3a", "#e09a12", "#6b2a9a", "#0e8c8c", "#2a62d8", "#f2c418", "#d9487a", "#c9dde0", "#7a1f12", "#4c9e2f"];
   const glassColor = (seed, id) => GLASS[Math.floor(rngOf(seed, 9, id)() * GLASS.length)];
@@ -332,7 +332,19 @@
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4, sp = hash(x, y, 99), fine = (hash(x, y, 98) - 0.5) * 0.08;
       let r, g, b;
-      if (kind === "sandstone") {
+      if (kind === "marble") {               // 3.334.0: white with grey veins (a turbulent sine across - whole cycles, so it tiles)
+        const n = fbm(x, y, 4, 5), vein = Math.abs(Math.sin((x / w) * Math.PI * 2 * 3 + (y / h) * Math.PI * 2 * 2 + n * 9)), v = 0.9 - 0.42 * Math.pow(1 - vein, 7) + (n - 0.5) * 0.12 + fine * 0.5;
+        r = 238 * v + 8; g = 236 * v + 8; b = 232 * v + 10;
+      } else if (kind === "wood") {            // 3.334.0: warm grain lines along it, a little figure
+        const n = fbm(x, y, 4, 4), gr = Math.sin((y / h) * Math.PI * 2 * 14 + n * 5), v = 0.62 + 0.16 * Math.sign(gr) * Math.pow(Math.abs(gr), 0.35) + (n - 0.5) * 0.35 + fine * 0.6;
+        r = 196 * v + 22; g = 128 * v + 12; b = 72 * v + 6;
+      } else if (kind === "terracotta") {      // 3.334.0: fired clay - orange-red, mottled, fine grit
+        const n = fbm(x, y, 6, 4); let v = 0.7 + (n - 0.5) * 0.4 + fine * 1.2; if (sp < 0.03) v *= 0.7; else if (sp > 0.985) v = Math.min(1.1, v * 1.2);
+        r = 212 * v + 20; g = 108 * v + 10; b = 70 * v + 6;
+      } else if (kind === "basalt") {          // 3.334.0: near-black volcanic stone, small pale pits
+        const n = fbm(x, y, 8, 4); let v = 0.36 + (n - 0.5) * 0.3 + fine; if (sp > 0.965) v = Math.min(1, v * 1.9);
+        r = 150 * v + 8; g = 150 * v + 8; b = 156 * v + 10;
+      } else if (kind === "sandstone") {
         const n = fbm(x, y, 4, 4), band = Math.sin((y / h) * Math.PI * 2 * 6 + n * 6), v = 0.62 + 0.14 * band + (n - 0.5) * 0.55 + fine;
         r = 214 * v + 30; g = 170 * v + 22; b = 118 * v + 12;
       } else if (kind === "slate") {
@@ -567,6 +579,15 @@
       put(L, { removed: p.removed.concat(take) }, false, "🧩 take " + take.length + " pieces out"); ev("ie_puzzle_random", take.length);
       say(`🧩 ${take.length} pieces out at random - ↺ Put all back, or click a hole to put that one back`); return take.length;
     }
+    /** 3.334.0: ⟲ REFIT - the puzzle measured again from the layer's own pixels (after the layer was moved, scaled or painted on): the
+        same cut laid over where it is now, the pieces taken out stay out */
+    function refit(L0) {
+      const L = L0 || E.layer(); if (!pzOf(L)) { say("🧩 the layer is not a puzzle"); return false; }
+      const box = boxOfCanvas(L.canvas, L.canvas.width, L.canvas.height); if (!box) { say("🧩 \"" + L.name + "\" is empty"); return false; }
+      if (JSON.stringify(box) === JSON.stringify(norm(pzOf(L)).box)) { say("🧩 the pieces already fit \"" + L.name + "\""); return false; }
+      put(L, { box }, false, "🧩 refit the pieces"); ev("ie_puzzle_refit", box.join(","));
+      say(`🧩 the pieces fit "${L.name}" again (${box[2]} x ${box[3]} px at ${box[0]}, ${box[1]}) - Ctrl+Z takes it back`); return true;
+    }
     function putBack(L0) { const L = L0 || E.layer(); if (!pzOf(L) || !norm(pzOf(L)).removed.length) return false; put(L, { removed: [] }, false, "🧩 put all pieces back"); say("🧩 every piece back in"); return true; }
     function off(L0) { const L = L0 || E.layer(); if (!pzOf(L)) return false; E.setLayer(L, "🧩 remove the puzzle", (x) => { x.styles = Object.assign({}, x.styles); x.styles.puzzle = Object.assign({}, x.styles.puzzle, { on: false }); }); say("🧩 the puzzle is off \"" + L.name + "\" (Ctrl+Z brings it back)"); return true; }
     /** ⧉ each piece (not taken out) its own layer - its pixels with its shading baked in, the layer's other effects (its drop shadow) kept */
@@ -648,7 +669,7 @@
           + rng("depth", "Depth", opt.depth, 0, 100, "How strong the light and shade on each piece's rounded edges are - so it looks like a real piece", "%")
           + rng("fillet", "Fillet", opt.fillet, 0, 40, "How wide the rounding of each piece's edges is (px)", "px")
           + rng("light", "Light°", opt.light, 0, 360, "Where the light comes from (135 = the top left)", "°")
-          + (opt.look === "stone" ? `<label title="What the stones are cut from - each stone its own patch of it (a random spot, turn and size)">Texture <select data-pzt="1">${["granite", "sandstone", "slate"].map((k) => `<option value="${k}"${opt.texture === k ? " selected" : ""}>${TEXTURES[k]}</option>`).join("")}${S.layers.filter((x) => x.canvas && x !== E.layer() && x.type !== "group" && x.type !== "adjust").map((x) => `<option value="L:${x.id}"${opt.texture === "layer" && opt.texLayer === x.id ? " selected" : ""}>🖼 ${String(x.name).replace(/[<&>"]/g, "_").slice(0, 40)}</option>`).join("")}</select></label>`
+          + (opt.look === "stone" ? `<label title="What the stones are cut from - each stone its own patch of it (a random spot, turn and size)">Texture <select data-pzt="1">${Object.keys(TEXTURES).filter((k) => k !== "layer").map((k) => `<option value="${k}"${opt.texture === k ? " selected" : ""}>${TEXTURES[k]}</option>`).join("")}${S.layers.filter((x) => x.canvas && x !== E.layer() && x.type !== "group" && x.type !== "adjust").map((x) => `<option value="L:${x.id}"${opt.texture === "layer" && opt.texLayer === x.id ? " selected" : ""}>🖼 ${String(x.name).replace(/[<&>"]/g, "_").slice(0, 40)}</option>`).join("")}</select></label>`
             + btn("texfile", "📂 Picture…", "Use a picture file as the stone texture (it comes in as a hidden layer)")
             + rng("mortar", "Mortar", opt.mortar, 0, 40, "How wide the mortar joints between the stones are (px) - sunk below them", "px") + `<input type="color" data-pz="mortarColor" value="${opt.mortarColor}" title="The mortar's colour">`
             + rng("stoneTint", "Colour", opt.stoneTint, 0, 100, "How much of the layer's own colours tint the stones (0 = the texture's own)", "%")
@@ -659,7 +680,7 @@
             : rng("seam", "Seam", opt.seam, 0, 10, "The cut line between pieces (px, 0 = none)", "px") + `<input type="color" data-pz="seamColor" value="${opt.seamColor}" title="The seam's colour">`);
         if (p) {
           h += `<span class="sep"></span>` + `<input type="number" data-pzn="1" min="1" max="999" value="${nRandom}" style="width:42px" title="How many pieces to take out at random">` + btn("random", "✕ Remove N", "Take that many pieces out at random")
-            + btn("back", "↺ Put all back", "Every piece back in") + btn("layers", "⧉ Pieces to layers", "Each piece its own layer (shading kept, the layer's drop shadow on each) - move them about")
+            + btn("back", "↺ Put all back", "Every piece back in") + btn("refit", "⟲ Refit", "Lay the pieces over the layer again where it is now - after moving or scaling it") + btn("layers", "⧉ Pieces to layers", "Each piece its own layer (shading kept, the layer's drop shadow on each) - move them about")
             + btn("cut", "✂ Cut-line layer", "A stroke-only layer of the cut lines over this one (each edge once, the border too) - the Laser panel's Line job cuts it")
             + btn("export", "⤓ .svg + .dxf", "The cut lines in mm (the page's dpi) for vinyl cutters, lasers and CNC - saved in the project's dtp folder and downloaded")
             + btn("off", "✕ Remove", "Take the puzzle off this layer");
@@ -710,8 +731,8 @@
             if (k === "export") { exportCut(L()); return; }                 // its own busy pill (H3Busy.task)
             if (k === "texfile") { pickTexture(); return; }
             if (k === "seed") { opt.seed = 1 + Math.floor(Math.random() * 999998); store.set("opt", opt); if (!pzOf(L())) return; }
-            busy({ seed: "Cutting the pieces", random: "Taking pieces out", back: "Putting the pieces back", layers: "Making a layer per piece", cut: "Drawing the cut lines", off: "Taking the puzzle off" }[k] || "Working",
-              () => { if (k === "seed") recut(L(), { seed: opt.seed }, "🧩 a new cut"); else if (k === "random") removeRandom(L(), nRandom); else if (k === "back") putBack(L()); else if (k === "layers") toLayers(L()); else if (k === "cut") cutLayer(L()); else if (k === "off") off(L()); });
+            busy({ seed: "Cutting the pieces", random: "Taking pieces out", back: "Putting the pieces back", refit: "Fitting the pieces to the layer", layers: "Making a layer per piece", cut: "Drawing the cut lines", off: "Taking the puzzle off" }[k] || "Working",
+              () => { if (k === "seed") recut(L(), { seed: opt.seed }, "🧩 a new cut"); else if (k === "random") removeRandom(L(), nRandom); else if (k === "back") putBack(L()); else if (k === "refit") refit(L()); else if (k === "layers") toLayers(L()); else if (k === "cut") cutLayer(L()); else if (k === "off") off(L()); });
           };
         });
       },
@@ -756,7 +777,7 @@
       }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
       E.ui.addCmd("flt.puzzle", "🧩 Puzzle Pieces…", "", () => { E.setTool("puzzle"); if (!pzOf(E.layer())) busy("Cutting the layer into pieces", () => apply(E.layer())); }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
     }
-    E.puzzle = { busy, inSelection, textureFromImage, apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt) };
+    E.puzzle = { busy, refit, inSelection, textureFromImage, apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt) };
   }
   api.install = install;
   root.PCPuzzle = api;

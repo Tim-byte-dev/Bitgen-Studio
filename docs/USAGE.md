@@ -11842,6 +11842,13 @@ Stained glass and the stone wall always use the **broken-tile** shapes, never th
   the stones show the photo where it lies, cut by the mortar and rounded by Depth / Fillet; or **⤮ each its own patch** - every stone cut
   from a different part of it. A picture file (📂 Picture…) is used patch by patch.
 
+### 🧱 More stone textures, ⟲ Refit (3.334.0)
+
+- The stone wall's **Texture** list adds **Marble** (pale, grey veins), **Wood** (warm grain - decking, parquet), **Terracotta**
+  (orange-red fired clay) and **Basalt** (near-black volcanic stone), made by bitGen Studio like Granite, Sandstone and Slate.
+- **⟲ Refit** on the 🧩 bar: a puzzle, stained glass or stone wall keeps the place it was made over. After you move, scale or paint the
+  layer, Refit lays the pieces over the layer where it is now; the pieces taken out stay out. One undo step.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

@@ -31,7 +31,7 @@ check("the flat middle of a piece is skipped (nothing drawn past the fillet), th
 const SRC = fs.readFileSync(path.join(IE, "pcpuzzle.js"), "utf8"), DOC = fs.readFileSync(path.join(IE, "pcdoc.js"), "utf8");
 check("the busy pill (H3Busy.heavy, painted first) on every tool action: a click on a layer / a piece, a recut, 🎲, Remove N, Put back, pieces to layers, cut lines, the Look, Filter",
   /function busy\(words, fn\)/.test(SRC) && /H\.heavy\("🧩 " \+ words/.test(SRC) && /busy\("Cutting \\"" \+ L\.name/.test(SRC) && /Taking the piece out", \(\) => toggle/.test(SRC) && /busy\("Cutting the pieces", \(\) => recut/.test(SRC)
-  && /random: "Taking pieces out", back: "Putting the pieces back", layers: "Making a layer per piece", cut: "Drawing the cut lines"/.test(SRC) && /busy\(\{ glass: "Leading the glass"/.test(SRC));
+  && /random: "Taking pieces out", back: "Putting the pieces back", (refit: "Fitting the pieces to the layer", )?layers: "Making a layer per piece", cut: "Drawing the cut lines"/.test(SRC) && /busy\(\{ glass: "Leading the glass"/.test(SRC));
 check("the distance field kept per cut (Depth / Fillet / Light° / Lead only redo the shading); the overlay drawn over the puzzle's box only",
   /distCache\.get\(dkey\)/.test(SRC) && /distField\(on, w, h, 43\)/.test(SRC) && /const t = env\.newCanvas\(r\.c\.width, r\.c\.height\)/.test(SRC));
 check("🪟 in pcdoc.styled: the uncut layer kept (pzSrc) so the lead stays round a pane taken out; panes tinted (source-atop) and see-through (glass %)",

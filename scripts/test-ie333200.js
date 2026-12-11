@@ -11,9 +11,9 @@ const IE = path.join(__dirname, "..", "ext", "imageeditdock");
 const P = require(path.join(IE, "pcpuzzle.js"));
 let pass = 0, fail = 0;
 const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 600))); } };
-const d = P.norm({ look: "stone" }), b = P.norm({ look: "stone", texture: "marble", mortar: 99, mortarColor: "x", stoneTint: 300, texLayer: "7.6", texName: 5 });
+const d = P.norm({ look: "stone" }), b = P.norm({ look: "stone", texture: "lava-x", mortar: 99, mortarColor: "x", stoneTint: 300, texLayer: "7.6", texName: 5 });
 check("🧱 a third look; textures granite / sandstone / slate / a picture layer; mortar 0..40 px (6), its colour, Colour 0..100 % (0 = the texture's own)",
-  JSON.stringify(Object.keys(P.LOOKS)) === '["pieces","glass","stone"]' && JSON.stringify(Object.keys(P.TEXTURES)) === '["granite","sandstone","slate","layer"]' && d.look === "stone" && d.texture === "granite" && d.mortar === 6 && d.stoneTint === 0
+  JSON.stringify(Object.keys(P.LOOKS)) === '["pieces","glass","stone"]' && /^\["granite","sandstone","slate",.*"layer"\]$/.test(JSON.stringify(Object.keys(P.TEXTURES)))   /* 3.334.0: + marble, wood, terracotta, basalt */ && d.look === "stone" && d.texture === "granite" && d.mortar === 6 && d.stoneTint === 0
   && b.texture === "granite" && b.mortar === 40 && b.mortarColor === "#8c857a" && b.stoneTint === 100 && b.texLayer === 8 && b.texName === "5", [d.texture, b]);
 const S = 64, T = {}; for (const k of ["granite", "sandstone", "slate"]) T[k] = P.stoneTexture(k, S, S, 7);
 const mean = (t) => { let r = 0, g = 0, bb = 0; for (let i = 0; i < S * S; i++) { r += t[i * 4]; g += t[i * 4 + 1]; bb += t[i * 4 + 2]; } return [r, g, bb].map((v) => Math.round(v / (S * S))); };

@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.334.0": [
+      {
+        "id": "tex-new",
+        "text": "Stone wall ▸ Texture: Marble, Wood, Terracotta and Basalt each give their own stones (pale veined, warm grain, orange clay, near black)",
+        "where": "Image editor ▸ 🧩 Puzzle tool's bar (🧱 look) ▸ Texture"
+      },
+      {
+        "id": "refit",
+        "text": "Move a puzzle / glass / stone layer with the Move tool, then ⟲ Refit on the 🧩 bar: the pieces lie over it again, the ones taken out stay out",
+        "where": "Image editor ▸ 🧩 Puzzle tool's bar ▸ ⟲ Refit"
+      },
+      {
+        "id": "refit-undo",
+        "text": "Ctrl+Z after ⟲ Refit puts the pieces back where they were (one step)",
+        "where": "Image editor ▸ 🧩 Puzzle tool"
+      }
+    ],
     "3.333.0": [
       {
         "id": "noknobs",
