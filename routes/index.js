@@ -191,6 +191,7 @@ function mount(app) {
   require("./lanPair").mount(app);     // 2.913.0: 📶 the app connects over the Wi-Fi with no QR + ☁ the relay for 6 hours away (lib/lanPair.js, lib/relayLink.js)
   require("./apkBuild").mount(app);    // 2.911.0: 📱 build the bitGen app here + install it on the phone over Wi-Fi (lib/apkBuild.js)
   require("./characters").mount(app);  // the Video docker's character panel
+  require("./charImport").mount(app);  // 3.336.0: ⤓ import the original bitGen's character zips (lib/charImport.js)
   require("./h3LongVideo").mount(app);  // 2.872.0: H3 Long Video from the prompt docker (lib/h3LongVideo.js) - replaces the 30 s single run
   require("./pan2").mount(app);        // 2.890.0: PAN 2 (MBZUAI's world model) from the prompt docker (lib/pan2.js) - the LLM writes its caption
   require("./longcat").mount(app);     // 2.918.0: LongCat-Video-Avatar 1.6 (a person talking / singing to a sound) from the prompt docker (lib/longcat.js)

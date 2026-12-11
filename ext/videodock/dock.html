@@ -285,6 +285,13 @@
                 aria-label="Create a character from one picture">🖼 NEW</button>
         <input id="chNewPicFile" type="file" accept="image/png,image/jpeg,image/webp" multiple
                style="display:none" aria-label="Choose the character's pictures — several at once generate one sheet each">
+        <!-- 3.336.0 (Tim: "add import option for the existing character zips"): ⤓ IMPORT the original bitGen's character zips -
+             character.chr, bio.gen, the .info files, history/ and knowledge/ - every file kept in the character's bitgen/ folder
+             (charimport.js -> lib/charImport.js) -->
+        <button class="ghost gbtn" id="chImport" type="button"
+                title="Import characters from the original bitGen: pick their .zip files (character.chr, bio.gen, the .info files, history and knowledge). The persona, biography and appearance fill the character; every file is kept with it">⤓ IMPORT</button>
+        <input id="chImportFile" type="file" accept=".zip,application/zip" multiple
+               style="display:none" aria-label="Choose bitGen character zip files">
         <span class="hint" id="chCount" style="margin-left:6px"></span>
         <button class="ghost gbtn" id="chBuild" type="button" style="margin-left:auto"
                 title="Rebuild MM3_Characters_tmp.json from this cast">Build</button>

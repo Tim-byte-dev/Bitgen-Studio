@@ -126,6 +126,12 @@ In the **Video** docker's **Characters** section:
   and the **H3 Character Sheet Designer** makes its reference sheet (up to 13
   views - see *Character sheets with the H3 Character Sheet Designer*), then
   **Keep** it.
+- **⤓ IMPORT** — bring in characters from the original bitGen: pick one or more of their **.zip** files
+  (character.chr, bio.gen, the .info files, history and knowledge). Each becomes a character here: its persona,
+  biography (as the backstory) and appearance (as the notes) are filled in, so the screenplay writer knows them,
+  and every file it came with is kept, as it was, in the character's **bitgen** folder. A name that is already a
+  character asks first: **OK** updates its persona, biography and imported files (its pictures, voices and clothing
+  stay); **Cancel** keeps the one already there.
 - **🎭 Actors** — choose who is in the current scene; only they ride the
   references and the screenplay.
 - Each character keeps a dataset folder for **RefMod** (identity models),

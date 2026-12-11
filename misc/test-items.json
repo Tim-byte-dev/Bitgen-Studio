@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.336.0": [
+      {
+        "id": "charimport",
+        "text": "⤓ IMPORT a character zip from the original bitGen (e.g. kevin.zip): the character appears in the list with its persona, biography (Backstory) and appearance (Notes) filled",
+        "where": "Video docker ▸ Characters ▸ ⤓ IMPORT"
+      },
+      {
+        "id": "charimport-files",
+        "text": "After the import, the character's folder has a bitgen folder with every file from the zip (bio.gen, instructions.gen, the .info files, history, knowledge)",
+        "where": "projects/<project>/characters/<id>/bitgen"
+      },
+      {
+        "id": "charimport-again",
+        "text": "Import the same zip again: it asks first - Cancel keeps the character, OK updates it (its pictures and voice stay)",
+        "where": "Video docker ▸ Characters ▸ ⤓ IMPORT"
+      }
+    ],
     "3.335.0": [
       {
         "id": "goal-plan",

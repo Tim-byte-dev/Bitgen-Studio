@@ -354,6 +354,7 @@ From a single prompt to a whole film: the prompt docker, the video models, refer
 ### Characters, locations and environments
 
 - **Characters** — a name, details, a character sheet (front / side / back) and a voice clip; its @tag brings the sheet and voice into prompts. *Where:* the StoryBoard > Characters
+- **⤓ Import characters from the original bitGen** — pick their .zip files: the persona, biography and appearance fill the character (and reach the screenplay writer), every file it came with (instructions, the .info files, history, knowledge) is kept in its bitgen folder; a name already there asks before it is updated. *Where:* the StoryBoard > Characters > ⤓ IMPORT. *Since:* 3.336.0
 - **A character from one picture** — upload a photo or render and a reference sheet is generated. *Where:* the new-from-picture button
 - **Actors** — choose who is in the current scene. *Where:* the Actors button
 - **Clothing and identity models** — clothing entries follow the character; each keeps a dataset folder for identity models. *Where:* the character
