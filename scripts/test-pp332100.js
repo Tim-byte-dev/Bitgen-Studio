@@ -24,8 +24,8 @@ const src = (f) => fs.readFileSync(path.join(ROOT, "ext", "pushpulldock", f), "u
     PM.owns("mat:pm-steel") && !PM.owns("mat:oak") && !PM.owns("tex:abc") && !PM.owns("#ffffff") && !PM.owns("mat:pm-nothing") && !PM.owns(null));
   const fakeBase = (T, v) => ({ color: "#ffffff", map: v === "mat:oak" ? "OAKMAP" : null, rough: 0.8 });
   const lc = PM.look({}, "mat:pm-chrome"), lo = PM.look({}, "mat:pm-oak", fakeBase), lg = PM.look({}, "mat:pm-glass"), lt = PM.look({}, "mat:pm-oak|#00ff00", fakeBase);
-  check("look: chrome metal 1, near-mirror, reflects; oak = the building oak's grain (white under it); glass see-through; a tint colours the grain",
-    lc.metal === 1 && lc.rough < 0.1 && lc.env && lo.map === "OAKMAP" && lo.color === "#ffffff" && lo.metal === 0 && lg.opacity < 0.5 && lt.map === "OAKMAP" && lt.color === "#00ff00", [lc, lo, lg, lt]);
+  check("look: chrome metal 1, near-mirror, reflects; oak = the building oak's grain in oak's colour (3.322.0 - grey grain tinted); glass see-through; a tint colours the grain",
+    lc.metal === 1 && lc.rough < 0.1 && lc.env && lo.map === "OAKMAP" && lo.color === PM.get("oak").color && lo.metal === 0 && lg.opacity < 0.5 && lt.map === "OAKMAP" && lt.color === "#00ff00", [lc, lo, lg, lt]);
   check("density(so): the material's, none without", PM.density({ pm: "steel" }) === 7.85 && PM.density({ col: "#ff0000" }) === null && PM.density(null) === null);
 
   const VEND = path.join(ROOT, "static", "vendor", "replicad");

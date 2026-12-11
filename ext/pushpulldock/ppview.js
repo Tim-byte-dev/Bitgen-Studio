@@ -534,7 +534,7 @@
       // 2.652.0: the model's backdrop / 360° sky (ppmatpick.js) - in the photo (fitted to the shot's shape), never in a depth / normal map
       const bg0 = scene.background; if (o.depth || o.normal || o.mask) scene.background = null; else if (bg0 && V.bgFit) V.bgFit(w / h);
       if (o.photo && bg0 && bg0 === gradTex) scene.background = null;   // 3.194.0: a ✨ photo keeps its own sky, not the view's gradient
-      if (o.photo) { if (!hadSh) shadows(true); R.setClearColor(0xc9dcec, 1); }
+      if (o.photo) { if (!hadSh) shadows(true); if (o.clear != null) scene.background = null; R.setClearColor(o.clear != null ? o.clear : 0xc9dcec, 1); }   // 3.322.0: o.clear - a studio colour (🎥 Render) instead of the sky
       if (fill0) { scene.background = null; ground.visible = false; R.setClearColor(o.fill, 1); }      // (shadows() rebuilds - the lines are hidden after it)
       if (o.photo || o.depth || o.normal || o.mask) scene.traverse((x) => { if ((x.isLine || x.isLineSegments || x.isPoints || x.isSprite) && x.visible) { lines.push(x); x.visible = false; } });
       const { c: bc, r: br } = fitBox();

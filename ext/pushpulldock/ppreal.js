@@ -44,7 +44,8 @@
    *  deps = {furn(type) -> label, mat(key) -> label} (the page: PPFurn / H3HouseGeo; tests pass their own) */
   function sceneWords(A0, faces, deps) {
     const A = A0 || {}, d = deps || {}, parts = [], mats = new Set(), shown = (x) => x && x.hidden !== true;
-    const mat = (v) => { if (typeof v !== "string" || !v.startsWith("mat:")) return; const k = v.slice(4), L = (d.mat ? d.mat(k) : k) || k; mats.add(String(L).toLowerCase()); };
+    const PM = d.pm || root.PPMaterials;   // 3.322.0: a ◈ solid material in its own words ("brushed aluminium", "blue walnut wood")
+    const mat = (v) => { const w = PM && PM.wordsOf ? PM.wordsOf(v) : null; if (w) { mats.add(w.toLowerCase()); return; } if (typeof v !== "string" || !v.startsWith("mat:")) return; const k = v.slice(4), L = (d.mat ? d.mat(k) : k) || k; mats.add(String(L).toLowerCase()); };
     const rooms = (A.rooms || []).filter(shown), closed = rooms.filter((R) => R.closed !== false), free = rooms.filter((R) => R.closed === false);
     if (closed.length) parts.push(n(closed.length, "room") + " with walls" + (closed.some((R) => R.floorOn !== false) ? " and floors" : ""));
     if (free.length) parts.push(n(free.length, "free-standing wall"));

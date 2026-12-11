@@ -222,11 +222,11 @@ bezier curve and edited in 3d or snap to plane (options) the face"; claude/PROPO
    ƒx Parameters in the solid's panel, one table per model (saved with it), a name / formula in any length box, rename follows (ppparams.js).
 
 **Round I-C - materials, sheet metal, surfaces**
-11. 🟡 **Appearance and physical materials** (a library: metals, plastics, woods - colour, roughness, density) and a render
+11. ✅ **Appearance and physical materials** (a library: metals, plastics, woods - colour, roughness, density) and a render
    (the ✨ real photo / the 3D view's PBR). ✅ (3.321.0) M1: ppmaterials.js - 32 materials on a solid OR its ◇ picked faces
    (so.pm, so.fmat found again by place after rebuilds), metal / rough / see-through + a studio reflection in the view, the colour box
-   a tint, Inspect's mass from it, saved, .glb PBR. Still open: M3 - the ✨ AI photo with the materials' words and a non-AI 🎥 render;
-   a material browser.
+   a tint, Inspect's mass from it, saved, .glb PBR. ✅ (3.322.0) M3: ✨ photo names the materials (PPMaterials.wordsOf -> ppreal
+   sceneWords), 🎥 Render without AI (pprender.js). Item 11 DONE (a material browser with sphere swatches can follow if wanted).
 12. ❌ **Sheet metal I**: rules (thickness, bend radius, K-factor), base face, flange, bends.
 13. ❌ **Sheet metal II**: unfold / flat pattern, DXF of the flat pattern.
 14. ❌ **Surfaces I**: extrude / revolve / loft / sweep as surfaces, patch.

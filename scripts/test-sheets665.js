@@ -111,7 +111,7 @@ check("A2 portrait at 1:100: pages 420 x 594, every page 1:100", RP.pages[0].w =
   const ext = JSON.parse(read("ext/pushpulldock/ext.json")).scripts;
   check("ext.json: ppsheets.js after ppplan.js, ppsheetsdlg.js last", ext.indexOf("ppsheets.js") === ext.indexOf("ppplan.js") + 1 && ext[ext.length - 1] === "ppsheetsdlg.js", ext);
   const html = read("ext/pushpulldock/dock.html");
-  check("dock.html: 📄 Plans on the bar, right after ✨ Photo", /id="ppReal"[^\n]*\n\s*<button[^>]*id="ppPlans"[^>]*>📄 Plans<\/button>/.test(html));
+  check("dock.html: 📄 Plans on the bar, right after ✨ Photo", /id="ppReal"[^\n]*\n(\s*<button[^>]*id="ppRender"[^\n]*\n)?\s*<button[^>]*id="ppPlans"[^>]*>📄 Plans<\/button>/.test(html));
   const dlg = read("ext/pushpulldock/ppsheetsdlg.js");
   check("the dialog: a title bar to drag (data-dlg-drag), saved through /api/pdf/save (routes/pdf.js - no server.js change)", /data-dlg-drag/.test(dlg) && /\/api\/pdf\/save\?name=/.test(dlg) && !/server\.js/.test(read("routes/pdf.js").replace(/never server\.js/g, "")));
   console.log("\n" + pass + " passed, " + fail + " failed");

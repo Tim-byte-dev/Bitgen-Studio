@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.322.0": [
+      {
+        "id": "render-studio",
+        "text": "🎥 Render ▸ 1920 × 1080, White studio, The model: a sharp picture with the model filling it, soft shadows and reflections on metal - in the Image assets and the gallery",
+        "where": "📏 Sketcher ▸ 🎥 Render (next to ✨ Photo)"
+      },
+      {
+        "id": "render-clear",
+        "text": "🎥 Render with a Transparent background: the picture has no background (it shows the checkerboard in the image editor); the 3D view looks exactly as before afterwards",
+        "where": "📏 Sketcher ▸ 🎥 Render ▸ Background"
+      },
+      {
+        "id": "photo-material-words",
+        "text": "A solid in Walnut or blue-tinted Aluminium: ✨ Photo makes it look like that material (its words name it), not a random colour",
+        "where": "📏 Sketcher ▸ ◈ Material, then ✨ Photo"
+      }
+    ],
     "3.321.0": [
       {
         "id": "mat-solid",

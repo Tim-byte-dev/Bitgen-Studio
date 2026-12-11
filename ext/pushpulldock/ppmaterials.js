@@ -66,11 +66,25 @@
   const parse = (v) => { if (!owns(v)) return null; const [a, t] = v.split("|"); return { m: get(a), tint: HEX.test(t || "") ? t : null }; };
   /** the colour it shows (exports, swatches): the tint, else the material's own */
   const hex = (v) => { const p = parse(v); return p ? p.tint || p.m.color : v; };
+  /** 3.322.0: a colour in a word (pure) - for the ✨ photo's words: "#3366cc" -> "blue" */
+  function colourName(h) {
+    if (!HEX.test(h || "")) return "";
+    const r = parseInt(h.substr(1, 2), 16) / 255, g = parseInt(h.substr(3, 2), 16) / 255, b = parseInt(h.substr(5, 2), 16) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    if (d < 0.08) return l < 0.15 ? "black" : l > 0.88 ? "white" : l < 0.4 ? "dark grey" : l > 0.7 ? "light grey" : "grey";
+    let hu = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; hu = (hu * 60 + 360) % 360;
+    const s = d / (1 - Math.abs(2 * l - 1));
+    if (hu >= 15 && hu < 40 && (l < 0.45 || s < 0.45)) return l < 0.25 ? "dark brown" : "brown";
+    const name = hu < 15 || hu >= 345 ? "red" : hu < 40 ? "orange" : hu < 70 ? "yellow" : hu < 160 ? "green" : hu < 195 ? "teal" : hu < 255 ? "blue" : hu < 290 ? "purple" : "pink";
+    return (l < 0.3 ? "dark " : l > 0.75 ? "light " : "") + name;
+  }
+  /** 3.322.0: a face value in words (pure) - "mat:pm-alu|#3366cc" -> "blue brushed aluminium"; not one of ours -> null */
+  const wordsOf = (v) => { const p = parse(v); return p ? (p.tint ? colourName(p.tint) + " " : "") + p.m.words : null; };
   /** what three.js draws: base = the building material's look for its texture (PPFurn's) */
   function look(T, v, base) {
     const p = parse(v); if (!p) return null;
     const b = p.m.hg && base ? base(T, "mat:" + p.m.hg) : null;
-    return { color: p.tint || (b && b.map ? "#ffffff" : p.m.color), map: b ? b.map : null, rough: p.m.rough, metal: p.m.metal, opacity: p.m.opacity, env: p.m.metal > 0 || p.m.rough < 0.3 };
+    return { color: p.tint || p.m.color, map: b ? b.map : null,   // 3.322.0: the building textures are grey grain TINTED by the colour (white left them grey)
+      rough: p.m.rough, metal: p.m.metal, opacity: p.m.opacity, env: p.m.metal > 0 || p.m.rough < 0.3 };
   }
   // the face of a mesh's faceGroups [start, count, faceId] (OpenCascade's: in INDEX units - 3 per triangle, as ppbrep reads them) a reference {p, n} (the solid's mm) belongs to: the nearest triangle whose
   // normal points along n -> the faceGroups index | -1
@@ -149,7 +163,7 @@
   }
   const near = (f, r) => f && r && Math.hypot(f.p[0] - r.p[0], f.p[1] - r.p[1], f.p[2] - r.p[2]) < 1e-3 && f.n[0] * r.n[0] + f.n[1] * r.n[1] + f.n[2] * r.n[2] > 0.99;
 
-  const api = { LIB, GROUPS, get, valueOf, owns, parse, hex, look, faceOfRef, triMats, density, envMap, panelRow };
+  const api = { LIB, GROUPS, get, valueOf, owns, parse, hex, colourName, wordsOf, look, faceOfRef, triMats, density, envMap, panelRow };
   if (typeof module !== "undefined" && module.exports && !(root.document && root.document.getElementById)) module.exports = api;
   else root.PPMaterials = api;
 })(typeof window !== "undefined" ? window : globalThis);

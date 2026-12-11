@@ -11662,6 +11662,20 @@ looks (metal shines and reflects, glass is see-through, woods show their grain) 
 - **🔍 Inspect** shows the mass in the solid's own material first; its list below still answers "what if it were …".
 - The materials are saved with the model and go out in the ⤓ .glb (metal, roughness, see-through).
 
+### 🎥 Render - a finished picture without AI (3.322.0)
+
+**🎥 Render** (next to ✨ Photo) makes a finished picture of the view on this computer, with no AI and nothing to download.
+
+- **Size:** the view × 2, HD (1920 × 1080), 2560 × 1440, 4K (3840 × 2160) or a 2048 square. It is drawn twice as big and
+  scaled down, so edges are smooth.
+- **Background:** the sky (or the model's own backdrop), a white studio with the shadow on the floor, or transparent.
+- **Framing:** *the model, filling it* (seen from where the view looks now) or *the view as it is*.
+- Soft shadows fitted to the model and studio reflections - metals and glass from ◈ Material look their part.
+- The picture goes to the project's Image assets and the gallery; the 3D view stays as it was. The popup remembers your choices.
+
+✨ **Photo** (the AI one) now also names the solids' materials in its words - "blue brushed aluminium", "walnut wood" - so the
+photo keeps them.
+
 ### ✏ Draw on a curved surface (3.176.0)
 
 Start a shape right on a curved or uneven part of a solid - no plane to make first, no projecting afterwards.
