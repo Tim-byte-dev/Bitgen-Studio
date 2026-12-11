@@ -178,6 +178,7 @@
     "pcflow.js",
     "pclaser.js",
     "pcpano.js",
+    "pcexplode.js",
     "pczones.js",
     "pcpending.js",
     "imageedit.js",

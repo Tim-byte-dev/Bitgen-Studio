@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.328.0": [
+      {
+        "id": "explode-cut",
+        "text": "Draw a shape, subtract a bar right through it (a boolean), right-click it ▸ ✂ Explode into separate shapes: two shape layers, each its own half, the same colour and effects",
+        "where": "Image editor ▸ right-click a shape (canvas or Layers panel)"
+      },
+      {
+        "id": "explode-hole",
+        "text": "A ring (a circle minus a smaller circle) with a dot added in the middle: Explode gives 2 - the ring (still with its hole) and the dot",
+        "where": "Image editor ▸ right-click ▸ ✂ Explode"
+      },
+      {
+        "id": "explode-plain",
+        "text": "A plain shape (one piece) has no Explode in its right-click menu; Ctrl+Z after an Explode puts the one shape back",
+        "where": "Image editor ▸ right-click a shape"
+      }
+    ],
     "3.327.0": [
       {
         "id": "flat-box",

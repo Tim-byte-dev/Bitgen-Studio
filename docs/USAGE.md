@@ -11759,6 +11759,14 @@ through that; a ⌐ fold's line is where you drew it. Holes and cuts made on the
 A step that sits on a part already bent - a flange on the end of another flange, or a fold drawn on a folded flap - is not unfolded
 yet: the sheet says how many steps were left out.
 
+### ✂ Explode a shape into its pieces (3.328.0)
+
+In the image editor, a shape whose boolean operations left it in several separate pieces - a circle with a bar cut right through it,
+letters combined into one shape, the bits left after a subtract - can be split: right-click it (on the canvas or its row in the Layers
+panel) ▸ **✂ Explode into separate shapes** (also in the Layer menu). Each piece becomes its own shape layer, with its holes, the same
+fill, outline, effects, opacity and blend, named after the shape with 1, 2, 3 … (top to bottom, left to right). The outlines are the
+exact curves, not traced pixels. One undo step puts it back together. A shape that is all one piece does not show the item.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
