@@ -12223,6 +12223,22 @@ said before - the idea bitGen started from.
   moments that match what you said, plus what it knows for sure. Characters imported from the original bitGen keep their old
   history and carry on where they left off (the files are in the character's **bitgen** folder, in the same format).
 
+### 🌱 A character learns - with you as the gate (3.340.0)
+
+A character you talk with can now **learn** from it - but nothing is kept until you say so.
+
+- **🌱 on the chat docker's bar** (beside 🧠, while you talk with a character): the character's own LLM reads your talk and
+  proposes what it learned - a fact about you, someone or somewhere in your life, an interest, how you want it to behave, an
+  event, or a fact about the world. Each comes up in the chat as one line on a card, with where it would go (📝 about you,
+  👪 family, ⭐ interests, 📍 places, 🧭 how to behave, 📚 knowledge…).
+- **✓** keeps a line: it is written into the character's notes (or its knowledge) in the original bitGen's format, and from
+  then on it believes it. Correct the line first if it is not quite right. **✕** throws it away - and it will not be proposed
+  again. **✓ all** keeps every line as it stands.
+- **👂 heard from …** marks something it was only told about someone else or the world - your ✓ is what turns it into knowledge.
+- It also thinks it over **by itself every 8th exchange**; the number on 🌱 (and **🌱N** on its card in the Video docker) shows
+  how many lines wait for you. Click the card's 🌱 to open the chat with that character and the list.
+- Things it already has in its notes are not proposed again.
+
 ### 🔍 Inspect a solid (3.202.0)
 
 A solid's panel ▸ **🔍 Inspect** opens a box with its **size**, **volume** and surface area, its **mass** in a material you pick

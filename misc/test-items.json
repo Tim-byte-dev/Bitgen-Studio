@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.340.0": [
+      {
+        "id": "learn-button",
+        "text": "Talk with Kevin for a bit (tell him something new about you), then press 🌱 on the chat bar: a card lists what he learned, each line with where it would go",
+        "where": "Chat docker ▸ 🗣 Kevin ▸ 🌱"
+      },
+      {
+        "id": "learn-decide",
+        "text": "On that card, correct one line and press ✓, press ✕ on another: ask Kevin about the first - he knows it now; press 🌱 again - the ✕ one does not come back",
+        "where": "Chat docker ▸ 🌱 card"
+      },
+      {
+        "id": "learn-card-badge",
+        "text": "Keep talking: after 8 exchanges Kevin thinks it over by himself (busy pill); his card in the Video docker shows 🌱N while lines wait - click it",
+        "where": "Video docker ▸ Characters ▸ 🌱N"
+      }
+    ],
     "3.339.0": [
       {
         "id": "glass-hole-picture",

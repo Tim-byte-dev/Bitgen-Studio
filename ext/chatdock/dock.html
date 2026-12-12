@@ -29,6 +29,8 @@
                (ext/promptdock/pttalk.js -> lib/characterMind.js) -->
           <label class="dim" id="chatTalkBox" title="Who you are talking with: the assistant, or one of your characters - it answers as itself, with its own LLM, its notes and its memory of your past conversations" style="display:flex;align-items:center;gap:4px">🗣<select id="chatTalk" aria-label="Talk with" style="max-width:170px"><option value="">the assistant</option></select></label>
           <select id="chatTalkLlm" aria-label="The character's own LLM" style="display:none;max-width:210px"></select>
+          <!-- 3.340.0: 🌱 what the character learned - proposed by its own LLM, kept only with your ✓ (ext/promptdock/ptlearn.js -> lib/characterLearn.js) -->
+          <button type="button" class="ghost" id="chatLearn" aria-label="What the character learned" style="display:none">🌱</button>
           <span id="chatnote" class="dim" style="margin-left:auto;font-size:11px"></span>
         </div>
         <!-- NO INPUT OF ITS OWN (2.85.2, by instruction): the Prompt box below

@@ -4,6 +4,10 @@
 //                               | {ok:false, need:"llm", error} when the character has no LLM of its own yet
 //   POST /api/characters/llm    {name, llm_file} -> {ok, character} (its own model; "" = none)
 //   GET  /api/characters/mind?name=  -> {name, id, llm_file, files, days, last, knowledge, voice}
+// 3.340.0 🌱 learning (lib/characterLearn.js) - nothing is believed until Tim says ✓:
+//   POST /api/characters/learn            {name, turns?} -> {ok, items (new proposals), skipped, pending} | {ok:false, need:"llm"}
+//   GET  /api/characters/learning?name=   -> {ok, name, items (pending)}; no name -> {ok, counts: {name: n}} (the cards' 🌱 badges)
+//   POST /api/characters/learning/decide  {name, id, ok, text?} -> {ok, item, wrote}
 "use strict";
 function mount(app) {
   const M = () => require("../lib/characterMind");
@@ -17,6 +21,18 @@ function mount(app) {
   app.post("/api/characters/llm", (req, res) => {
     const b = req.body || {};
     try { res.json({ ok: true, character: M().setLlm(String(b.name || ""), String(b.llm_file || ""), b.project || undefined) }); } catch (e) { send(res, e); }
+  });
+  const L = () => require("../lib/characterLearn");
+  app.post("/api/characters/learn", async (req, res) => {
+    const b = req.body || {};
+    try { res.json(await L().learn(core(), { name: String(b.name || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined })); } catch (e) { send(res, e); }
+  });
+  app.get("/api/characters/learning", (req, res) => {
+    try { res.json(req.query.name ? Object.assign({ ok: true }, L().pending(String(req.query.name), req.query.project || undefined)) : { ok: true, counts: L().pendingAll(req.query.project || undefined) }); } catch (e) { send(res, e); }
+  });
+  app.post("/api/characters/learning/decide", (req, res) => {
+    const b = req.body || {};
+    try { res.json(L().decide(String(b.name || ""), String(b.id || ""), !!b.ok, b.text == null ? null : String(b.text), b.project || undefined)); } catch (e) { send(res, e); }
   });
   app.get("/api/characters/mind", (req, res) => {
     try { res.json(Object.assign({ ok: true }, M().mindOf(String(req.query.name || ""), req.query.project || undefined))); } catch (e) { send(res, e); }
