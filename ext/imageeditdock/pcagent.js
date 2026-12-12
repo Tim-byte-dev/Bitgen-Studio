@@ -137,6 +137,11 @@
         const steps = (en.steps || []).map((s, i) => ({ step: win.PCAssist && win.PCAssist.stepWords ? win.PCAssist.stepWords(s) : JSON.stringify(s), result: (en.done || [])[i] || "" }));
         return en.err ? { ok: false, why: en.err } : { ok: true, result: JSON.stringify({ did: "✨ " + (en.reply || steps.length + " step(s)"), steps, state: state() }) };
       }
+      if (x.do === "editor_design") {                                          // 3.349.0: 🎨 a whole designed piece from a spec (pcdesign.js)
+        const PD = root.PCDesign; if (!PD || !PD.build) return { ok: false, why: "the designer (pcdesign.js) is not loaded" };
+        try { const r = await PD.build(E, x.spec || {}); await tick(60); return { ok: true, result: JSON.stringify(Object.assign(r, { state: state() })) }; }
+        catch (e) { return { ok: false, why: String(e && e.message || e) }; }
+      }
       return { ok: false, why: "the image editor does not know " + x.do };
     }
     E.agent = { act, state, registry, filterList };

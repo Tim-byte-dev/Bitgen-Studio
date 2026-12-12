@@ -17,10 +17,19 @@
     b.style.outline = v ? "2px solid var(--tiger, #f5a623)" : "";
   }
   function set(v) { try { root.localStorage.setItem(KEY, v ? "1" : "0"); } catch (e) { /* fine */ } paint(); }
+  /** 3.349.0: the image editor docker shown (not gone, not collapsed) and mounted - then its agent half is there */
+  async function showEditor() {
+    const d = $("imageeditdock");
+    try { if (d && d.classList.contains("dockgone") && typeof root.toggleDockGone === "function") root.toggleDockGone("imageeditdock", "tIE"); } catch (e) { /* fine */ }
+    try { if (d && d.classList.contains("collapsed") && typeof root.toggleCollapse === "function") root.toggleCollapse("imageeditdock"); } catch (e) { /* fine */ }
+    try { if (typeof root.mountImageEditor === "function") root.mountImageEditor(); } catch (e) { /* fine */ }
+    for (let i = 0; i < 50 && !(root.PCAgent && typeof root.PCAgent.act === "function"); i++) await new Promise((r) => root.setTimeout(r, 100));
+  }
   /** one ask from the server: do it here, say what happened */
   async function run(a) {
     const act = a.action || {};
     if (/^editor_/.test(String(act.do || ""))) {                       // 3.335.0: 🖼 the image editor does it (ext/imageeditdock/pcagent.js)
+      if (/^editor_(design|new)$/.test(String(act.do))) await showEditor();   // 3.349.0 (Tim: "open image-editor if it is not open")
       if (!root.PCAgent || typeof root.PCAgent.act !== "function") return post("/api/agent/answer", { id: a.id, ok: false, why: "the 🖼 image editor is not loaded on this page" });
       let r; try { r = await root.PCAgent.act(act); } catch (e) { r = { ok: false, why: String(e && e.message || e) }; }
       return post("/api/agent/answer", Object.assign({ id: a.id }, r));

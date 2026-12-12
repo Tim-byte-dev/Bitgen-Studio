@@ -182,6 +182,7 @@
     "pcpuzzle.js",
     "pcpzpresets.js",
     "pcagent.js",
+    "pcdesign.js",
     "pczones.js",
     "pcpending.js",
     "imageedit.js",

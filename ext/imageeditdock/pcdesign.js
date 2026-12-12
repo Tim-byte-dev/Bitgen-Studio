@@ -1,0 +1,272 @@
+/* pcdesign.js — 🎨 DESIGN FROM A BRIEF (3.349.0), window.PCDesign: the image editor builds a whole designed piece - a poster, a flyer,
+ * business cards, a banner, a social post - from a DESIGN SPEC a designer LLM wrote (lib/designBrief.js), layer by layer, with the
+ * editor's own tools: text layers, vector shapes, gradient fills, drop shadows, strokes, glows - and an AI background.
+ *
+ * Tim (verbatim): "when the user is in goal mode and the user asks for a poster or business cards, can we get the llm to create the prompt
+ * for the background and describe what needs to be done then python does it (like a smart macro) for example the user asks for a poster,
+ * then python open image-editor if it is not open, generates a background layer, creates a new layer for the name, a new layer for the
+ * title, a new layer for the text etc, new layers for footer, features etc, and then draws the text tool where it needs to be, draw shapes
+ * as described by the llm on new layers, create shadows as described by the llm, use gradient fills as described by the llm etc. to make it
+ * completely autonomous, it does a graphic designers job using bitgen studio tools ?"
+ * (The editor lives in the page, so the macro runs here, in the page - the LLM writes WHAT, this file does it, the same every time.)
+ *
+ *   THE SPEC   {kind, size: "A3" | [w, h], title, background: {prompt, color, gradient}, layers: [bottom first]} - positions and sizes as
+ *              SHARES of the page (x, w of its width; y, h and a text's size of its height; 0..1) or px (> 1.5); each layer named for
+ *              its part (Title, Name, Date & place, Features, Footer …):
+ *                text   {text, x, y, w, h?, size, font, weight, italic, color, align, leading, tracking, shadow, stroke, glow, gradient}
+ *                       - wrapped to its box w, made smaller (to 55 %) until it fits h
+ *                shape  {shape: rect | ellipse | line | triangle | polygon, x, y, w, h, radius, sides, fill, gradient, stroke, opacity,
+ *                       shadow, glow, blend}
+ *                image  {prompt, x, y, w, h, shape?: ellipse} - an AI picture generated into its box (a soft placeholder until then)
+ *              effects: shadow {color, opacity, angle, distance, size}, stroke {color, size}, glow {color, opacity, size},
+ *              gradient {type: linear | radial, angle (as CSS: 180 = top to bottom, 90 = left to right), stops: ["#..", "#.."] | [[0, "#.."], [1, "#.."]]}
+ *   BUILD      a new picture of the piece's size (its Background painted with the spec's gradient / colour), then every layer in ONE
+ *              undo step; the AI pictures (the background's prompt, each image layer's) are queued through the prompt docker's own
+ *              Generate (its image style, the picture's aspect picked for the moment - put back after) and each lands IN ITS LAYER, cover-
+ *              fitted to its box, when it is done (takeGenerated - mount.js H3OnGenerated asks first).
+ * Pure (Node: scripts/test-design349.js): SIZES, FONTS, normSpec, wrapLines, fitText, gradOf, nearestAspect, sizeOf, slots.
+ */
+(function (root) {
+  "use strict";
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  /** the pieces and their pages (px at print resolution: 150 dpi for posters / flyers, 300 dpi for cards) */
+  const SIZES = {
+    poster: [1754, 2480, "A3 poster"], a3: [1754, 2480, "A3"], a4: [1240, 1754, "A4"], a2: [2480, 3508, "A2"], a5: [874, 1240, "A5"],
+    flyer: [1240, 1754, "A5 flyer"], "business card": [1063, 650, "Business card 90 × 55 mm"], card: [1063, 650, "Business card"],
+    banner: [1920, 600, "Banner"], social: [1080, 1080, "Social post"], story: [1080, 1920, "Story"], thumbnail: [1280, 720, "Thumbnail"],
+    invitation: [1240, 1748, "Invitation"], certificate: [2480, 1754, "Certificate"], menu: [1240, 1754, "Menu"], cover: [1500, 1500, "Cover"],
+  };
+  const FONTS = ["Arial", "Helvetica", "Georgia", "Times New Roman", "Verdana", "Impact", "Trebuchet MS", "Segoe UI", "Courier New", "Comic Sans MS"];
+  const SHAPES = ["rect", "ellipse", "line", "triangle", "polygon"];
+  const isHex = (c) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(c || "").trim());
+  const col = (c, d) => { const s = String(c || "").trim(); if (isHex(s)) return s.length === 4 ? "#" + s.slice(1).split("").map((x) => x + x).join("") : s.toLowerCase(); if (/^rgba?\([\d\s.,%]+\)$/i.test(s)) return s; return d; };
+  const num = (v, d) => (Number.isFinite(+v) ? +v : d);
+  /** a share of the side (0..1.5) or px */
+  const px = (v, side, d) => { if (typeof v === "string" && /%$/.test(v.trim())) return (parseFloat(v) / 100) * side; const n = num(v, d); return n == null ? n : Math.abs(n) <= 1.5 ? n * side : n; };
+  /** the page size of a spec: [w, h] */
+  function sizeOf(spec) {
+    const s = spec || {}, z = s.size;
+    if (Array.isArray(z) && z.length === 2 && z.every((v) => +v >= 16)) return [Math.round(clamp(+z[0], 16, 8000)), Math.round(clamp(+z[1], 16, 8000))];
+    if (z && typeof z === "object" && +z.w >= 16 && +z.h >= 16) return [Math.round(clamp(+z.w, 16, 8000)), Math.round(clamp(+z.h, 16, 8000))];
+    const k = String(z || s.kind || "poster").toLowerCase().trim(), hit = SIZES[k] || SIZES[Object.keys(SIZES).find((n) => k.includes(n)) || "poster"];
+    const land = /landscape/.test(String(s.orientation || "")) && hit[1] > hit[0], port = /portrait/.test(String(s.orientation || "")) && hit[0] > hit[1];
+    return land || port ? [hit[1], hit[0]] : [hit[0], hit[1]];
+  }
+  /** a gradient as the shape's fillGrad {type, angle, css [[t, colour]]} (null = none) */
+  function gradOf(g) {
+    if (!g || typeof g !== "object") return null;
+    let st = Array.isArray(g.stops) ? g.stops : Array.isArray(g.colors) ? g.colors : [g.from || g.c1, g.to || g.c2].filter(Boolean);
+    st = st.map((q, i, a) => (Array.isArray(q) ? [clamp(num(q[0], i / Math.max(1, a.length - 1)), 0, 1), col(q[1], null)] : q && typeof q === "object" ? [clamp(num(q.t != null ? q.t : q.at, i / Math.max(1, a.length - 1)), 0, 1), col(q.color || q.c, null)] : [i / Math.max(1, a.length - 1), col(q, null)])).filter((q) => q[1]);
+    if (st.length < 2) return null;
+    return { type: g.type === "radial" ? "radial" : "linear", angle: 90 - num(g.angle, 180), css: st.slice(0, 8) };   // the spec's angle is CSS's (180 = top to bottom, 90 = left to right); the editor's is maths' (0 = to the right, 90 = up)
+  }
+  const effect = (e, H, kind) => {
+    if (!e || typeof e !== "object") return null;
+    if (kind === "shadow") return { color: col(e.color, "#000000"), opacity: clamp(num(e.opacity, 0.55), 0, 1), angle: num(e.angle, 120), distance: Math.round(clamp(px(e.distance, H, H * 0.006), 0, H * 0.1)), size: Math.round(clamp(px(e.size != null ? e.size : e.blur, H, H * 0.012), 0, H * 0.1)) };
+    if (kind === "stroke") return { color: col(e.color, "#000000"), size: Math.round(clamp(px(e.size != null ? e.size : e.width, H, 2), 1, H * 0.03)), opacity: clamp(num(e.opacity, 1), 0, 1) };
+    if (kind === "glow") return { color: col(e.color, "#ffffff"), opacity: clamp(num(e.opacity, 0.7), 0, 1), size: Math.round(clamp(px(e.size, H, H * 0.015), 1, H * 0.08)) };
+    return null;
+  };
+  /** a spec with sane values, in px (pure) */
+  function normSpec(spec) {
+    const s = spec && typeof spec === "object" ? spec : {};
+    const [W, H] = sizeOf(s), bgi = s.background && typeof s.background === "object" ? s.background : { color: s.background };
+    const bg = { prompt: String(bgi.prompt || "").trim().slice(0, 1500), color: col(bgi.color, "#1e2230"), gradient: gradOf(bgi.gradient) };
+    const layers = [];
+    for (const l of (Array.isArray(s.layers) ? s.layers : []).slice(0, 40)) {
+      if (!l || typeof l !== "object") continue;
+      const type = l.type === "text" || l.text != null ? (l.type === "shape" ? "shape" : l.type === "image" ? "image" : "text") : l.type === "image" || (l.prompt && l.type !== "shape") ? "image" : "shape";
+      const base = { type, name: String(l.name || (type === "text" ? String(l.text || "Text").slice(0, 24) : type === "image" ? "Picture" : "Shape")).slice(0, 60), opacity: clamp(num(l.opacity, 1), 0, 1), blend: String(l.blend || "normal").slice(0, 20),
+        x: px(l.x, W, 0), y: px(l.y, H, 0), w: px(l.w != null ? l.w : l.width, W, type === "text" ? W * 0.84 : W * 0.3), h: px(l.h != null ? l.h : l.height, H, type === "text" ? 0 : H * 0.1),
+        shadow: effect(l.shadow, H, "shadow"), stroke: effect(l.outline || (type !== "shape" ? l.stroke : null), H, "stroke"), glow: effect(l.glow, H, "glow") };
+      if (type === "text") {
+        const str = String(l.text == null ? "" : l.text).replace(/\\n/g, "\n").slice(0, 800); if (!str.trim()) continue;
+        layers.push(Object.assign(base, { text: str, size: Math.round(clamp(px(l.size, H, H * 0.04), 6, H * 0.5)), font: String(l.font || "Arial").slice(0, 40), weight: Math.round(clamp(num(l.weight, l.bold ? 700 : 400), 100, 900) / 100) * 100,
+          italic: !!l.italic, color: col(l.color, "#ffffff"), align: ["left", "center", "right"].includes(l.align) ? l.align : "left", leading: clamp(num(l.leading, 1.2), 0.8, 2.5), tracking: Math.round(clamp(num(l.tracking, 0), -100, 600)),
+          upper: !!l.uppercase, gradient: gradOf(l.gradient) }));
+      } else if (type === "image") {
+        const prompt = String(l.prompt || "").trim().slice(0, 1500); if (!prompt) continue;
+        layers.push(Object.assign(base, { prompt, shape: l.shape === "ellipse" || l.shape === "circle" ? "ellipse" : "rect", radius: px(l.radius, Math.min(base.w, base.h), 0) }));
+      } else {
+        const shape = l.shape === "circle" ? "ellipse" : SHAPES.includes(l.shape) ? l.shape : l.shape === "rectangle" || l.shape === "box" ? "rect" : "rect";
+        const sk = l.stroke && typeof l.stroke === "object" ? l.stroke : l.stroke ? { color: l.stroke, width: l.strokeW || l.strokeWidth } : null;
+        layers.push(Object.assign(base, { shape, fill: col(l.fill || l.color, l.gradient ? "#ffffff" : "#3d7bd9"), fillOn: l.fill !== "none" && l.fill !== false, gradient: gradOf(l.gradient),
+          radius: px(l.radius, Math.min(Math.abs(base.w), Math.abs(base.h)), 0), sides: Math.round(clamp(num(l.sides, 6), 3, 12)),
+          line: sk ? { color: col(sk.color, "#000000"), width: Math.round(clamp(px(sk.width != null ? sk.width : sk.size, H, 2), 1, H * 0.05)) } : null, stroke: null }));
+      }
+    }
+    return { kind: String(s.kind || "poster").slice(0, 30), title: String(s.title || s.name || s.kind || "Design").slice(0, 80), w: W, h: H, background: bg, layers };
+  }
+  /** a text broken into lines that fit maxW (measure(text) -> width; a word too long for the line stays on its own) (pure) */
+  function wrapLines(str, maxW, measure) {
+    const out = [];
+    for (const para of String(str || "").split("\n")) {
+      const words = para.split(/\s+/).filter(Boolean); if (!words.length) { out.push(""); continue; }
+      let line = words[0];
+      for (const w of words.slice(1)) { const t = line + " " + w; if (measure(t) <= maxW) line = t; else { out.push(line); line = w; } }
+      out.push(line);
+    }
+    return out;
+  }
+  /** the size that fits: wrapped to w, at most h tall (0 = any), no word wider than w - shrinking to 55 % (pure) -> {size, lines} */
+  function fitText(t, measureAt) {
+    let size = t.size, lines = [];
+    // a short line (a title, a name - up to 4 words, no line breaks) stays ONE line: smaller first (to 70 %), wrapped only if that is not enough
+    if (!/\n/.test(t.text) && t.text.trim().split(/\s+/).length <= 4) {
+      for (let k = 0; k < 6 && measureAt(t.text, size) > t.w && size > t.size * 0.7; k++) size = Math.max(6, Math.round(size * 0.94));
+      if (measureAt(t.text, size) <= t.w) return { size, lines: [t.text] };
+      size = t.size;
+    }
+    for (let k = 0; k < 14; k++) {
+      const m = (s) => measureAt(s, size);
+      lines = wrapLines(t.text, Math.max(10, t.w), m);
+      const wide = lines.some((l) => m(l) > t.w * 1.02), tall = t.h > 0 && lines.length * size * t.leading > t.h * 1.02;
+      if ((!wide && !tall) || size <= t.size * 0.55) break;
+      size = Math.max(6, Math.round(size * 0.92));
+    }
+    return { size, lines };
+  }
+  /** a text with no h: its room is down to the next text below it that it overlaps sideways (else the bottom margin) - so a title that wraps
+   *  or a long paragraph is made smaller instead of running over the next part (pure, in place) */
+  function slots(layers, H) {
+    const T = layers.filter((l) => l.type === "text");
+    for (const t of T) {
+      if (t.h > 0) continue;
+      const below = T.filter((u) => u !== t && u.y > t.y + 1 && u.x < t.x + t.w && u.x + u.w > t.x).map((u) => u.y);
+      t.h = Math.max(t.size * t.leading, (below.length ? Math.min(...below) - H * 0.008 : H * 0.97) - t.y);
+    }
+    return layers;
+  }
+  /** the generate aspect nearest a box's shape */
+  function nearestAspect(w, h) {
+    const r = w / Math.max(1, h), L = [["1:1", 1], ["16:9", 16 / 9], ["9:16", 9 / 16], ["4:3", 4 / 3], ["3:4", 3 / 4], ["21:9", 21 / 9]];
+    return L.reduce((b, a) => (Math.abs(Math.log(a[1] / r)) < Math.abs(Math.log(b[1] / r)) ? a : b))[0];
+  }
+  const pure = { SIZES, FONTS, normSpec, wrapLines, fitText, gradOf, nearestAspect, sizeOf, slots };
+  if (typeof module !== "undefined" && module.exports && !(root.document && root.document.getElementById)) { module.exports = pure; return; }
+
+  /* ================================ the page ================================ */
+  const pending = [];                                                        // the AI pictures waiting for their layers
+  const say = (E, t) => { try { if (E && E.say) E.say(t); } catch (e) { /* fine */ } };
+  const cssFont = (D, t, size) => `${t.italic ? "italic " : ""}${t.weight} ${size}px ${(D && D.FONT_STACK && D.FONT_STACK[t.font]) || `"${t.font}", Arial, sans-serif`}`;
+  function styleOf(D, l, textGrad) {
+    const S0 = (D && D.STYLE_DEFAULTS) || {}, st = {};
+    if (l.shadow) st.shadow = Object.assign({}, S0.shadow, l.shadow, { on: true });
+    if (l.stroke) st.stroke = Object.assign({}, S0.stroke, l.stroke, { on: true, position: "outside" });
+    if (l.glow) st.outerGlow = Object.assign({}, S0.outerGlow, l.glow, { on: true });
+    if (textGrad) { const c = textGrad.css; st.gradientOverlay = Object.assign({}, S0.gradientOverlay, { on: true, c1: c[0][1], c2: c[c.length - 1][1], angle: textGrad.angle, style: textGrad.type }); }
+    return Object.keys(st).length ? st : null;
+  }
+  /** the page's Background: the gradient (else the colour) */
+  function paintBg(g, bg, W, H) {
+    const gr = bg.gradient;
+    if (gr) {
+      let grad;
+      if (gr.type === "radial") grad = g.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.hypot(W, H) / 2);
+      else { const a = (gr.angle * Math.PI) / 180, r = Math.abs(W * Math.cos(a)) / 2 + Math.abs(H * Math.sin(a)) / 2; grad = g.createLinearGradient(W / 2 - Math.cos(a) * r, H / 2 + Math.sin(a) * r, W / 2 + Math.cos(a) * r, H / 2 - Math.sin(a) * r); }
+      for (const [t, c] of gr.css) grad.addColorStop(t, c);
+      g.fillStyle = grad;
+    } else g.fillStyle = bg.color;
+    g.fillRect(0, 0, W, H);
+  }
+  /** BUILD: a new picture + every layer (one undo step) + the AI pictures queued -> {did, size, layers, generating} */
+  async function build(E, specIn, opts) {
+    if (!E || !E.openDoc) throw new Error("the image editor is not loaded");
+    const o = opts || {}, s = normSpec(specIn), D = E.D || root.PCDoc, S = E.S, W = s.w, H = s.h;
+    if (!s.layers.length && !s.background.prompt) throw new Error("the design has no layers");
+    E.openDoc(W, H, s.title, (g) => paintBg(g, s.background, W, H));
+    const bgL = S.layers[0]; bgL.name = "Background";
+    const meas = E.newCanvas ? E.newCanvas(8, 8) : root.document.createElement("canvas"), mg = meas.getContext("2d");
+    slots(s.layers, H);
+    const made = [], waits = [];
+    if (s.background.prompt) waits.push({ id: bgL.id, prompt: s.background.prompt, box: { x: 0, y: 0, w: W, h: H }, shape: "rect", name: "Background" });
+    for (const l of s.layers) {
+      let L;
+      if (l.type === "text") {
+        const t0 = Object.assign({}, l, { text: l.upper ? l.text.toUpperCase() : l.text });
+        const fit = fitText(t0, (str, size) => { mg.font = cssFont(D, t0, size); if ("letterSpacing" in mg) mg.letterSpacing = ((t0.tracking / 1000) * size).toFixed(2) + "px"; return mg.measureText(str).width; });
+        L = E.makeLayer(l.name, W, H, "text");
+        const ax = l.align === "center" ? l.x + l.w / 2 : l.align === "right" ? l.x + l.w : l.x;
+        L.text = Object.assign({}, D.TEXT_DEFAULT, { str: fit.lines.join("\n"), x: Math.round(ax), y: Math.round(l.y), size: fit.size, font: l.font, weight: l.weight, italic: l.italic, color: l.color, align: l.align, leading: l.leading, tracking: l.tracking });
+        const st = styleOf(D, l, l.gradient); if (st) L.styles = st;
+      } else if (l.type === "image") {
+        L = E.makeLayer(l.name, W, H, "pixel");
+        const g = L.canvas.getContext("2d"); g.save(); clipBox(g, l); g.fillStyle = "rgba(255,255,255,0.12)"; g.fillRect(l.x, l.y, l.w, l.h); g.restore();   // a soft place-holder until its picture comes
+        const st = styleOf(D, l); if (st) L.styles = st;
+        waits.push({ id: L.id, prompt: l.prompt, box: { x: l.x, y: l.y, w: l.w, h: l.h }, shape: l.shape, radius: l.radius, name: l.name });
+      } else {
+        L = E.makeLayer(l.name, W, H, "shape");
+        const sh = { kind: l.shape, x: Math.round(l.x), y: Math.round(l.y), w: Math.round(l.w), h: Math.round(l.h), radius: Math.round(Math.max(0, l.radius)), sides: l.sides, fill: l.fill, fillOn: l.fillOn,
+          stroke: l.line ? l.line.color : "#000000", strokeW: l.line ? l.line.width : 0, strokeOn: !!l.line || l.shape === "line", dash: false };
+        if (l.shape === "line") { sh.strokeW = l.line ? l.line.width : Math.max(2, Math.round(H * 0.003)); sh.stroke = l.line ? l.line.color : l.fill; }
+        if (l.gradient) sh.fillGrad = l.gradient;
+        L.shape = Object.assign({}, D.SHAPE_DEFAULT, sh);
+        const st = styleOf(D, l); if (st) L.styles = st;
+      }
+      L.opacity = l.opacity; if (l.blend && l.blend !== "normal") L.blend = l.blend;
+      if (D.rasterize && L.type !== "pixel") D.rasterize(L);
+      made.push(L);
+    }
+    const ok = E.structOp ? E.structOp(`🎨 ${s.title}: ${made.length} layers`, () => { S.layers.push(...made); S.active = S.layers.length - 1; }) : (S.layers.push(...made), true);
+    if (!ok) throw new Error("the layers could not be added");
+    pending.length = 0; for (const w of waits) pending.push(Object.assign({ doc: s.title, at: Date.now() }, w));
+    if (waits.length && o.generate !== false) queueAll(E, waits.slice());
+    say(E, `🎨 ${s.title} (${W} × ${H}): ${made.length} layers${waits.length ? ` - ${waits.length} AI picture${waits.length > 1 ? "s" : ""} on the way (${waits.map((w) => w.name).join(", ")})` : ""}`);
+    return { did: `designed ${s.title}`, size: [W, H], layers: made.map((L) => ({ name: L.name, type: L.type })), generating: waits.map((w) => ({ layer: w.name, prompt: w.prompt.slice(0, 160) })) };
+  }
+  function clipBox(g, b) {
+    g.beginPath();
+    if (b.shape === "ellipse") g.ellipse(b.x + b.w / 2, b.y + b.h / 2, Math.max(1, b.w / 2), Math.max(1, b.h / 2), 0, 0, Math.PI * 2);
+    else if (b.radius > 0 && g.roundRect) g.roundRect(b.x, b.y, b.w, b.h, b.radius); else g.rect(b.x, b.y, b.w, b.h);
+    g.clip();
+  }
+  /** the AI pictures through the prompt docker's own Generate, one after another (its image aspect set to the box's for each, then put back) */
+  async function queueAll(E, list) {
+    const doc = root.document, busy = () => { try { return typeof genBusy !== "undefined" && genBusy; } catch (e) { return false; } };   // eslint-disable-line no-undef
+    for (const p of list) {
+      if (typeof root.generateFrom !== "function") { say(E, "🎨 the prompt docker's Generate is not here - the layout is done, the AI pictures were not made"); return; }
+      for (let i = 0; i < 240 && busy(); i++) await new Promise((r) => setTimeout(r, 500));
+      const sel = doc.getElementById("imgAr"), was = sel ? sel.value : null, ar = nearestAspect(p.box.w, p.box.h);
+      const mode = doc.getElementById("genModeSel");
+      try {
+        if (sel && [...sel.options].some((x) => x.value === ar) && sel.value !== ar) { sel.value = ar; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+        p.asked = ar; await root.generateFrom("image", p.prompt);
+      } catch (e) { say(E, "🎨 the picture for " + p.name + " was not made: " + (e.message || e)); }
+      finally { if (sel && was != null && sel.value !== was) { sel.value = was; sel.dispatchEvent(new Event("change", { bubbles: true })); } void mode; }
+    }
+  }
+  const same = (a, b) => { const x = String(a || "").replace(/\s+/g, " ").trim().toLowerCase(), y = String(b || "").replace(/\s+/g, " ").trim().toLowerCase(); return !!x && !!y && (x === y || x.includes(y.slice(0, 80)) || y.includes(x.slice(0, 80))); };
+  /** a finished render: is it one of ours? then it goes INTO its layer, cover-fitted to its box (one undo step) -> true */
+  function takeGenerated(E, info, img) {
+    if (!E || !img || !pending.length) return false;
+    const i = pending.findIndex((p) => same(p.prompt, info && info.text)); if (i < 0) return false;
+    const p = pending[i], S = E.S, L = S.layers.find((x) => x.id === p.id); if (!L) { pending.splice(i, 1); return false; }
+    const was = S.active; S.active = S.layers.indexOf(L);
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = Math.max(p.box.w / iw, p.box.h / ih), dw = iw * k, dh = ih * k;
+    const ok = E.pxOp("🎨 " + p.name + " (AI picture)", (c, g) => { if (p.id !== S.layers[0].id) g.clearRect(0, 0, c.width, c.height); g.save(); clipBox(g, Object.assign({}, p.box, { shape: p.shape, radius: p.radius })); g.drawImage(img, p.box.x + (p.box.w - dw) / 2, p.box.y + (p.box.h - dh) / 2, dw, dh); g.restore(); });
+    S.active = Math.min(was, S.layers.length - 1); if (E.refresh) E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel();
+    pending.splice(i, 1);
+    if (ok) say(E, `🎨 the AI picture is in "${p.name}"${pending.length ? ` - ${pending.length} more on the way` : " - the design is complete"}`);
+    return !!ok;
+  }
+  /** File ▸ 🎨 Design from a Brief… - the same designer without a 🎯 goal: your brief -> POST /api/design/brief -> build */
+  async function fromBrief(E, brief) {
+    const b = String(brief || "").trim(); if (!b) return null;
+    const llm = root.document.getElementById("llmSel"), go = async () => {
+      const r = await root.fetch("/api/design/brief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ brief: b, llm_file: (llm && llm.value) || "" }) });
+      const j = await r.json().catch(() => ({ ok: false, error: "HTTP " + r.status })); if (!j.ok) throw new Error(j.error || "the designer did not answer");
+      return build(E, j.spec);
+    };
+    try { return root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("🎨 Designing - the LLM lays it out", go) : await go(); }
+    catch (e) { say(E, "🎨 " + (e.message || e)); return null; }
+  }
+  function install(E) {
+    if (!E || !E.ui || !E.ui.addCmd || E.design) return;
+    E.ui.addCmd("file.designbrief", "🎨 Design from a Brief…", "", () => {
+      const w = (E.doc && E.doc.defaultView) || root, b = w.prompt ? w.prompt("🎨 What should I design? (a poster, a flyer, business cards, a banner, a social post …) - say what it is for and every detail to put on it", "A poster for our jazz night on Friday 14 March, 8 pm, at The Blue Room - $20 at the door") : "";
+      if (b) fromBrief(E, b);
+    }, null, ["File", "file.new"]);
+    E.design = { build: (s, o) => build(E, s, o), fromBrief: (b) => fromBrief(E, b), takeGenerated: (i, img) => takeGenerated(E, i, img) };
+  }
+  root.PCDesign = Object.assign({ build, takeGenerated, fromBrief, install, pending: () => pending.slice(), queueAll }, pure);
+})(typeof window !== "undefined" ? window : globalThis);

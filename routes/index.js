@@ -292,6 +292,7 @@ function mount(app) {
   require("./boards").mount(app);      // 3.256.0: the boards on the USB ports - the ESP32 / Arduino IDE in the 💻 Code docker (lib/boards.js)
   require("./arduino").mount(app);     // 3.261.0: arduino-cli, the cores, sketches, ✓ Verify (lib/arduino.js)
   require("./serial").mount(app);      // 3.263.0: 🖥 the Serial Monitor (lib/serialMon.js) - ⬆ Upload pauses it
+  require("./design").mount(app);      // 3.349.0: 🎨 a design spec from a brief (lib/designBrief.js)
   require("./quickChat").mount(app);   // 3.265.0: ✨ the quick prompt - a chat + generate window per docker (lib/quickChat.js)
   require("./batch").mount(app);       // 2.427.0: the image editor's batch results kept in the project (projects/<p>/batch/<run>)
   require("./themes").mount(app);      // 2.435.0: saved themes - themes/<name>.json (Settings ▸ Themes)

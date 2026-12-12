@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.349.0": [
+      {
+        "id": "goal-poster",
+        "text": "🎯 Goal mode on, ask for a poster (\"a poster for our jazz night, Friday 14 March 8 pm at The Blue Room, $20 at the door\"): the image editor opens, a poster is built layer by layer (title, date & place, price, footer … each its own layer, shapes, gradients, shadows) and its AI background is generated into the Background layer",
+        "where": "Prompt docker ▸ 🎯 Goal mode"
+      },
+      {
+        "id": "goal-business-card",
+        "text": "🎯 ask for business cards with your name and details: a 90 × 55 mm card at 300 dpi, every part on its own layer; anything you did not give (a phone, an email) is a [placeholder], never made up",
+        "where": "Prompt docker ▸ 🎯 Goal mode"
+      },
+      {
+        "id": "design-brief-menu",
+        "text": "Image editor ▸ File ▸ 🎨 Design from a Brief…: type what to design - the same designer without a goal; then change any layer by hand (all text stays editable)",
+        "where": "Image editor ▸ File"
+      }
+    ],
     "3.348.0": [
       {
         "id": "llm-help",

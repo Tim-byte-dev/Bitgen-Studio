@@ -3285,6 +3285,7 @@
     if (win.PCQuickBar && win.PCQuickBar.install) win.PCQuickBar.install(E);   // 2.849.0: the icon toolbar under the menus + 🔍 Print Preview (pcquickbar.js)
     if (win.PCAssist && win.PCAssist.install) win.PCAssist.install(E);
     if (win.PCAgent && win.PCAgent.install) win.PCAgent.install(E);           // 3.335.0: 🖼 the editor for the chat's LLM / a 🎯 goal (pcagent.js) - after the assistant + scripts         // 3.55.0: ✨ the editor assistant + ✏ visual markup (after the quick bar - its ✨ ask box goes on it)
+    if (win.PCDesign && win.PCDesign.install) win.PCDesign.install(E);         // 3.349.0: 🎨 Design from a brief - File ▸ (pcdesign.js; the agent's editor_design builds with it)
     if (win.PCIcc && win.PCIcc.install) win.PCIcc.install(E);             // 3.56.0: colour management - profiles, Assign / Convert, embedded ICC (after pcmode / pcfileplus: it wraps their hooks)
     if (win.PCRaw && win.PCRaw.install) win.PCRaw.install(E);             // 3.57.0: 📷 camera RAW files - File ▸ Open takes them, 📷 Camera Raw develops them (after pcicc: the colour space)
     if (win.PC16 && win.PC16.install) win.PC16.install(E);               // 3.58.0: 16 bits per channel - Image ▸ Mode, 16-bit adjustments, 16-bit PNG in / out (after pcicc / pcmode / pcraw)

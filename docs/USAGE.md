@@ -11979,6 +11979,26 @@ the assistant answers from the guide itself: the docker, the menu or the button,
 points to 📖 Help) instead of inventing a button. It works in the **chat docker**, the **💬 LLM chat** and when you talk to a
 **character**. A chat that is not about the app (a story, a prompt, a poem) does not get the guide.
 
+### 🎨 A 🎯 goal designs posters, business cards, flyers … (3.349.0)
+
+With **🎯 Goal mode** on, ask for a designed piece - *"a poster for our jazz night, Friday 14 March 8 pm at The Blue Room, $20 at the
+door"*, *"business cards for Tim Paul, Tiger Art, tigerart.com.au"* - and bitGen does a graphic designer's job with its own tools:
+
+1. **The designer** (the chat's LLM, told how a designer works) writes the layout: the page (an A3 poster, a 90 × 55 mm card at
+   300 dpi, an A5 flyer, a banner, a social post, a story, an invitation, a certificate, a menu, a thumbnail, a cover), a prompt for the
+   **AI background** (with no text in it - text is set by the editor so it stays crisp and editable), and a **named layer for every
+   part** - title, name, job title, date & place, features, price, footer … - placed on a grid with margins, a type hierarchy, two fonts,
+   a palette, and the shapes, gradient fills, drop shadows, outlines and glows that make the text read well.
+2. **The image editor builds it**, the same every time: it opens if it is closed, makes a new picture of the right size, and adds every
+   layer - text layers where the designer put them (wrapped to their boxes, a title kept on one line, made smaller rather than running
+   into the next part), vector shapes, gradients, shadows - in one undo step.
+3. **The AI background** is made through the prompt docker's own Generate (its image style; the picture's aspect is picked for it and
+   put back after) and lands **in the Background layer**, cover-fitted, when it is done. A gradient shows meanwhile.
+
+Everything stays editable - change a word with the Text tool, move a layer, swap a colour, and Ctrl+Z takes the whole design back.
+Your own words, names, dates and prices are used as given; a detail you did not give (a phone number, an email) becomes a clear
+[placeholder] - never made up. The same designer without a goal: **Image editor ▸ File ▸ 🎨 Design from a Brief…**.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
