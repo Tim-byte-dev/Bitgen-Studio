@@ -24,7 +24,9 @@
  *              undo step; the AI pictures (the background's prompt, each image layer's) are queued through the prompt docker's own
  *              Generate (its image style, the picture's aspect picked for the moment - put back after) and each lands IN ITS LAYER, cover-
  *              fitted to its box, when it is done (takeGenerated - mount.js H3OnGenerated asks first).
- * Pure (Node: scripts/test-design349.js): SIZES, FONTS, normSpec, wrapLines, fitText, gradOf, nearestAspect, sizeOf, slots.
+ * 3.350.0 SIDES: "back": {background, layers} (or "pages": [...]) - a business card's back (always), an invitation's inside … each
+ *              its own PAGE of the document (Front / Back, pcpages.js - the Pages panel shows them, ⤓ Export writes both to one PDF).
+ * Pure (Node: scripts/test-design349.js, test-design350.js): SIZES, FONTS, normSpec, sideOf, wrapLines, fitText, gradOf, nearestAspect, sizeOf, slots.
  */
 (function (root) {
   "use strict";
@@ -70,10 +72,21 @@
   /** a spec with sane values, in px (pure) */
   function normSpec(spec) {
     const s = spec && typeof spec === "object" ? spec : {};
-    const [W, H] = sizeOf(s), bgi = s.background && typeof s.background === "object" ? s.background : { color: s.background };
+    const [W, H] = sizeOf(s);
+    // 3.350.0 (Tim: "business cards get a front but no back ... fix this"): a piece of several SIDES - "back": {background, layers} or
+    // "pages": [{name, background, layers}] - each its own page of the document (pcpages.js); the top-level background / layers = the front
+    const sides = Array.isArray(s.pages) && s.pages.length ? s.pages.slice(0, 8).map((pg, i) => Object.assign({ name: pg && pg.name ? pg.name : i ? "Page " + (i + 1) : "Front" }, pg))
+      : [{ name: "Front", background: s.background, layers: s.layers }].concat(s.back && typeof s.back === "object" ? [Object.assign({ name: "Back" }, s.back)] : []);
+    const pages = sides.map((pg) => Object.assign({ name: String(pg.name || "Page").slice(0, 40) }, sideOf(pg, W, H)));
+    if (pages.length > 1 && !pages.slice(1).some((pg) => pg.layers.length || pg.background.prompt)) pages.length = 1;
+    return { kind: String(s.kind || "poster").slice(0, 30), title: String(s.title || s.name || s.kind || "Design").slice(0, 80), w: W, h: H, background: pages[0].background, layers: pages[0].layers, pages };
+  }
+  /** one side: its background and layers in px */
+  function sideOf(pg, W, H) {
+    const bgi = pg.background && typeof pg.background === "object" ? pg.background : { color: pg.background };
     const bg = { prompt: String(bgi.prompt || "").trim().slice(0, 1500), color: col(bgi.color, "#1e2230"), gradient: gradOf(bgi.gradient) };
     const layers = [];
-    for (const l of (Array.isArray(s.layers) ? s.layers : []).slice(0, 40)) {
+    for (const l of (Array.isArray(pg.layers) ? pg.layers : []).slice(0, 40)) {
       if (!l || typeof l !== "object") continue;
       const type = l.type === "text" || l.text != null ? (l.type === "shape" ? "shape" : l.type === "image" ? "image" : "text") : l.type === "image" || (l.prompt && l.type !== "shape") ? "image" : "shape";
       const base = { type, name: String(l.name || (type === "text" ? String(l.text || "Text").slice(0, 24) : type === "image" ? "Picture" : "Shape")).slice(0, 60), opacity: clamp(num(l.opacity, 1), 0, 1), blend: String(l.blend || "normal").slice(0, 20),
@@ -95,7 +108,7 @@
           line: sk ? { color: col(sk.color, "#000000"), width: Math.round(clamp(px(sk.width != null ? sk.width : sk.size, H, 2), 1, H * 0.05)) } : null, stroke: null }));
       }
     }
-    return { kind: String(s.kind || "poster").slice(0, 30), title: String(s.title || s.name || s.kind || "Design").slice(0, 80), w: W, h: H, background: bg, layers };
+    return { background: bg, layers };
   }
   /** a text broken into lines that fit maxW (measure(text) -> width; a word too long for the line stays on its own) (pure) */
   function wrapLines(str, maxW, measure) {
@@ -142,7 +155,7 @@
     const r = w / Math.max(1, h), L = [["1:1", 1], ["16:9", 16 / 9], ["9:16", 9 / 16], ["4:3", 4 / 3], ["3:4", 3 / 4], ["21:9", 21 / 9]];
     return L.reduce((b, a) => (Math.abs(Math.log(a[1] / r)) < Math.abs(Math.log(b[1] / r)) ? a : b))[0];
   }
-  const pure = { SIZES, FONTS, normSpec, wrapLines, fitText, gradOf, nearestAspect, sizeOf, slots };
+  const pure = { SIZES, FONTS, normSpec, sideOf, wrapLines, fitText, gradOf, nearestAspect, sizeOf, slots };
   if (typeof module !== "undefined" && module.exports && !(root.document && root.document.getElementById)) { module.exports = pure; return; }
 
   /* ================================ the page ================================ */
@@ -169,18 +182,38 @@
     } else g.fillStyle = bg.color;
     g.fillRect(0, 0, W, H);
   }
-  /** BUILD: a new picture + every layer (one undo step) + the AI pictures queued -> {did, size, layers, generating} */
+  /** BUILD: a new picture + every layer (one undo step) + the AI pictures queued; 3.350.0: each further side (a business card's back) its own
+   *  page of the document (Front / Back - pcpages.js), built the same way, then the front shown -> {did, size, pages, layers, generating} */
   async function build(E, specIn, opts) {
     if (!E || !E.openDoc) throw new Error("the image editor is not loaded");
-    const o = opts || {}, s = normSpec(specIn), D = E.D || root.PCDoc, S = E.S, W = s.w, H = s.h;
+    const o = opts || {}, s = normSpec(specIn), S = E.S, W = s.w, H = s.h;
     if (!s.layers.length && !s.background.prompt) throw new Error("the design has no layers");
     E.openDoc(W, H, s.title, (g) => paintBg(g, s.background, W, H));
-    const bgL = S.layers[0]; bgL.name = "Background";
+    const sides = s.pages.length > 1 && E.pages && E.pages.ensure && E.pages.add ? s.pages : s.pages.slice(0, 1);
+    if (s.pages.length > 1 && sides.length === 1) say(E, "🎨 the pages part of the editor is not loaded - only the front was made");
+    const all = [], waits = [], out = [];
+    for (let i = 0; i < sides.length; i++) {
+      const pg = sides[i];
+      if (i > 0) { E.pages.add({ name: pg.name }); const g = S.layers[0].canvas.getContext("2d"); paintBg(g, pg.background, W, H); S.layers[0].ver = (S.layers[0].ver || 0) + 1; }
+      else if (sides.length > 1) { const pp = E.pages.ensure(); if (pp && pp.list[0]) pp.list[0].name = pg.name; }
+      const pageId = sides.length > 1 && E.pages.current ? (E.pages.current() || {}).id : null;
+      const r = buildSide(E, pg, W, H, `🎨 ${s.title}${sides.length > 1 ? " - " + pg.name : ""}`, pageId);
+      all.push(...r.made); waits.push(...r.waits); out.push({ page: pg.name, layers: r.made.map((L) => ({ name: L.name, type: L.type })) });
+    }
+    if (sides.length > 1) { E.pages.go(0); if (E.pages.showPanel) try { E.pages.showPanel(); } catch (e) { /* fine */ } }
+    pending.length = 0; for (const w of waits) pending.push(Object.assign({ doc: s.title, at: Date.now() }, w));
+    if (waits.length && o.generate !== false) queueAll(E, waits.slice());
+    say(E, `🎨 ${s.title} (${W} × ${H})${sides.length > 1 ? ` - ${sides.map((p) => p.name).join(" + ")} pages` : ""}: ${all.length} layers${waits.length ? ` - ${waits.length} AI picture${waits.length > 1 ? "s" : ""} on the way (${waits.map((w) => w.name).join(", ")})` : ""}`);
+    return { did: `designed ${s.title}`, size: [W, H], pages: out.map((p) => p.page), layers: out.length > 1 ? out : out[0].layers, generating: waits.map((w) => ({ layer: w.name, page: w.pageName, prompt: w.prompt.slice(0, 160) })) };
+  }
+  /** one side's layers on the page in front (one undo step) -> {made, waits} */
+  function buildSide(E, side, W, H, label, pageId) {
+    const D = E.D || root.PCDoc, S = E.S, bgL = S.layers[0]; bgL.name = "Background";
     const meas = E.newCanvas ? E.newCanvas(8, 8) : root.document.createElement("canvas"), mg = meas.getContext("2d");
-    slots(s.layers, H);
-    const made = [], waits = [];
-    if (s.background.prompt) waits.push({ id: bgL.id, prompt: s.background.prompt, box: { x: 0, y: 0, w: W, h: H }, shape: "rect", name: "Background" });
-    for (const l of s.layers) {
+    slots(side.layers, H);
+    const made = [], waits = [], tag = { page: pageId, pageName: side.name };
+    if (side.background.prompt) waits.push(Object.assign({ id: bgL.id, prompt: side.background.prompt, box: { x: 0, y: 0, w: W, h: H }, shape: "rect", name: "Background" }, tag));
+    for (const l of side.layers) {
       let L;
       if (l.type === "text") {
         const t0 = Object.assign({}, l, { text: l.upper ? l.text.toUpperCase() : l.text });
@@ -193,7 +226,7 @@
         L = E.makeLayer(l.name, W, H, "pixel");
         const g = L.canvas.getContext("2d"); g.save(); clipBox(g, l); g.fillStyle = "rgba(255,255,255,0.12)"; g.fillRect(l.x, l.y, l.w, l.h); g.restore();   // a soft place-holder until its picture comes
         const st = styleOf(D, l); if (st) L.styles = st;
-        waits.push({ id: L.id, prompt: l.prompt, box: { x: l.x, y: l.y, w: l.w, h: l.h }, shape: l.shape, radius: l.radius, name: l.name });
+        waits.push(Object.assign({ id: L.id, prompt: l.prompt, box: { x: l.x, y: l.y, w: l.w, h: l.h }, shape: l.shape, radius: l.radius, name: l.name }, tag));
       } else {
         L = E.makeLayer(l.name, W, H, "shape");
         const sh = { kind: l.shape, x: Math.round(l.x), y: Math.round(l.y), w: Math.round(l.w), h: Math.round(l.h), radius: Math.round(Math.max(0, l.radius)), sides: l.sides, fill: l.fill, fillOn: l.fillOn,
@@ -207,12 +240,9 @@
       if (D.rasterize && L.type !== "pixel") D.rasterize(L);
       made.push(L);
     }
-    const ok = E.structOp ? E.structOp(`🎨 ${s.title}: ${made.length} layers`, () => { S.layers.push(...made); S.active = S.layers.length - 1; }) : (S.layers.push(...made), true);
+    const ok = E.structOp ? E.structOp(`${label}: ${made.length} layers`, () => { S.layers.push(...made); S.active = S.layers.length - 1; }) : (S.layers.push(...made), true);
     if (!ok) throw new Error("the layers could not be added");
-    pending.length = 0; for (const w of waits) pending.push(Object.assign({ doc: s.title, at: Date.now() }, w));
-    if (waits.length && o.generate !== false) queueAll(E, waits.slice());
-    say(E, `🎨 ${s.title} (${W} × ${H}): ${made.length} layers${waits.length ? ` - ${waits.length} AI picture${waits.length > 1 ? "s" : ""} on the way (${waits.map((w) => w.name).join(", ")})` : ""}`);
-    return { did: `designed ${s.title}`, size: [W, H], layers: made.map((L) => ({ name: L.name, type: L.type })), generating: waits.map((w) => ({ layer: w.name, prompt: w.prompt.slice(0, 160) })) };
+    return { made, waits };
   }
   function clipBox(g, b) {
     g.beginPath();
@@ -240,7 +270,17 @@
   function takeGenerated(E, info, img) {
     if (!E || !img || !pending.length) return false;
     const i = pending.findIndex((p) => same(p.prompt, info && info.text)); if (i < 0) return false;
-    const p = pending[i], S = E.S, L = S.layers.find((x) => x.id === p.id); if (!L) { pending.splice(i, 1); return false; }
+    const p = pending[i], S = E.S, L = S.layers.find((x) => x.id === p.id);
+    if (!L) {                                                                // 3.350.0: its layer is on another page (a card's back) - drawn there, in place
+      const pg = E.pages && E.pages.list ? E.pages.list().find((x) => x && x.st && x.st.layers && x.st.layers.some((y) => y.id === p.id)) : null, PL = pg ? pg.st.layers.find((y) => y.id === p.id) : null;
+      if (!PL || !PL.canvas) { pending.splice(i, 1); return false; }
+      const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = Math.max(p.box.w / iw, p.box.h / ih), dw = iw * k, dh = ih * k, g = PL.canvas.getContext("2d");
+      if (p.id !== pg.st.layers[0].id) g.clearRect(0, 0, PL.canvas.width, PL.canvas.height);
+      g.save(); clipBox(g, Object.assign({}, p.box, { shape: p.shape, radius: p.radius })); g.drawImage(img, p.box.x + (p.box.w - dw) / 2, p.box.y + (p.box.h - dh) / 2, dw, dh); g.restore();
+      PL.ver = (PL.ver || 0) + 1; pg.thumb = null; pending.splice(i, 1);
+      say(E, `🎨 the AI picture is in "${p.name}" on ${pg.name}${pending.length ? ` - ${pending.length} more on the way` : " - the design is complete"}`);
+      return true;
+    }
     const was = S.active; S.active = S.layers.indexOf(L);
     const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = Math.max(p.box.w / iw, p.box.h / ih), dw = iw * k, dh = ih * k;
     const ok = E.pxOp("🎨 " + p.name + " (AI picture)", (c, g) => { if (p.id !== S.layers[0].id) g.clearRect(0, 0, c.width, c.height); g.save(); clipBox(g, Object.assign({}, p.box, { shape: p.shape, radius: p.radius })); g.drawImage(img, p.box.x + (p.box.w - dw) / 2, p.box.y + (p.box.h - dh) / 2, dw, dh); g.restore(); });

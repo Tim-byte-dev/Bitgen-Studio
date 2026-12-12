@@ -11999,6 +11999,17 @@ Everything stays editable - change a word with the Text tool, move a layer, swap
 Your own words, names, dates and prices are used as given; a detail you did not give (a phone number, an email) becomes a clear
 [placeholder] - never made up. The same designer without a goal: **Image editor ▸ File ▸ 🎨 Design from a Brief…**.
 
+### 🎨 Business cards with a back - two-sided designs (3.350.0)
+
+A designed **business card now always has a back**. The designer writes the front (name, job title, company, contact details, a logo
+mark) and the back (usually the logo or company mark large and centred, the company name, a tagline or the website - the same palette),
+and the image editor makes **one document of two pages, Front and Back** (the editor's pages - Window ▸ Pages shows them; it opens by
+itself). Each page has its own named layers and its own undo; the front is in view when it is done.
+
+- An AI background for the back (or a picture on it) lands on the **Back page** when it is ready - even while you are looking at the front.
+- **⤓ Export…** in the Pages panel writes both sides into one print-ready PDF (or SVG / .ai / the .cdr pack).
+- Other pieces get more sides when you ask for them - *"a two-sided flyer"*, *"an invitation with an inside page"* - each side a page.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

@@ -57,7 +57,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
   check("…the planner is told: a poster / flyer / business card … = ONE editor_design step with the whole request; the tool's ctx carries the LLM and core",
     /plan ONE step: editor_design with the user's whole request/.test(GA) && /const ctx = \{ core, llm_file: o\.llm_file \|\| "",/.test(read("lib/llmAgent.js")));
   check("the page: build = a new picture (its Background painted), every layer in ONE undo step, the AI pictures queued through the prompt docker's Generate with the box's aspect (put back after); each lands in its own layer, cover-fitted",
-    /E\.openDoc\(W, H, s\.title, \(g\) => paintBg\(g, s\.background, W, H\)\);/.test(SRC) && /E\.structOp\(`🎨 \$\{s\.title\}: \$\{made\.length\} layers`/.test(SRC) && /await root\.generateFrom\("image", p\.prompt\);/.test(SRC)
+    /E\.openDoc\(W, H, s\.title, \(g\) => paintBg\(g, s\.background, W, H\)\);/.test(SRC) && /E\.structOp\(`\$\{label\}: \$\{made\.length\} layers`/ /* 3.350.0: per side */.test(SRC) && /await root\.generateFrom\("image", p\.prompt\);/.test(SRC)
     && /getElementById\("imgAr"\)/.test(SRC) && /Math\.max\(p\.box\.w \/ iw, p\.box\.h \/ ih\)/.test(SRC) && /window\.PCDesign\.takeGenerated\(E, info, img\)/.test(read("ext/imageeditdock/mount.js")));
   check("…the editor is opened for a design (Tim: 'open image-editor if it is not open'); pcagent does editor_design; File ▸ 🎨 Design from a Brief… -> POST /api/design/brief; pcdesign.js after pcagent.js",
     /if \(\/\^editor_\(design\|new\)\$\/\.test\(String\(act\.do\)\)\) await showEditor\(\);/.test(read("ext/promptdock/ptapp.js")) && /x\.do === "editor_design"/.test(read("ext/imageeditdock/pcagent.js"))
