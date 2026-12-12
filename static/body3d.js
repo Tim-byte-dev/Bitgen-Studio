@@ -202,7 +202,8 @@
     // thickness (body.sheet.t) round radius (blank = the sheet's rule, body.sheet.r) by angle°, then a straight wall of length; side up / down
     if (t === "flange") Object.assign(o, { refs: (Array.isArray(o.refs) ? o.refs : []).filter((r) => r && Array.isArray(r.p)).map((r) => ({ p: r.p.map((x) => +x || 0), n: Array.isArray(r.n) ? r.n.map((x) => +x || 0) : [1, 0, 0] })),
       length: o.length == null ? "20" : String(o.length), angle: o.angle == null ? "90" : String(o.angle), radius: o.radius == null ? "" : String(o.radius), side: o.side === "down" ? "down" : "up",
-      lenRef: o.lenRef === "wall" || o.lenRef === "outside" ? o.lenRef : "" });   // 3.355.0: what Length measures ("" = the sheet's rule)
+      lenRef: o.lenRef === "wall" || o.lenRef === "outside" ? o.lenRef : "",
+      taper: o.taper == null || o.taper === "" ? "" : String(o.taper) });   // 3.356.0: 🧴 a GLUE TAB = a flange with its two ends cut in at taper° ("" = square ends)   // 3.355.0: what Length measures ("" = the sheet's rule)
     // 3.131.0: COMBINE (Fusion's Combine) - another body of the 3D layer (a copy: its params / features / snap) joined / cut /
     // intersected; steps = the move from its place into this body's own space ([["t", [x, y, z]] | ["r", "x"|"y"|"z", deg]])
     // 3.132.0: LOFT between profiles (sketches: 2+ ids, zs: their heights) and SWEEP a profile (sketch) along a path (path = a layer id)
@@ -892,7 +893,9 @@
             // sharp (the outside faces' meeting line), so the wall = Length - (r + t)·tan(angle / 2) (90° -> Length - r - t)
             const W = wallOf(L, a, r, sh.t, f.lenRef || sh.len);
             if (!(W > 0)) throw bad("the outside height must be more than the bend (" + (Math.round(setbackOf(a, r, sh.t) * 100) / 100) + " mm at " + a + "°)");
-            ops.push({ op: "flange", id: f.id, refs: f.refs, length: W, angle: a, radius: r, thick: sh.t, k: sh.k, up: f.side !== "down" });
+            const tp = f.taper === "" || f.taper == null ? 0 : val(f.taper, values, "taper");   // 3.356.0: 🧴 glue tab
+            if (!(tp >= 0 && tp < 85)) throw bad("a glue tab's taper must be 0° (square) to 84°");
+            ops.push({ op: "flange", id: f.id, refs: f.refs, length: W, angle: a, radius: r, thick: sh.t, k: sh.k, up: f.side !== "down", taper: tp });
           }
           if (f.type === "pattern") {                                       // 3.148.0: the copies as moves / turns (the first stays)
             const n = Math.round(val(f.count, values, "count")), n2 = f.kind === "rect" ? Math.round(val(f.count2, values, "second count")) : 1;

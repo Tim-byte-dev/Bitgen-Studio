@@ -262,7 +262,12 @@
       const up = op.up ? g.up : g.up.map((x) => -x), O0 = op.up ? g.at(g.u0, g.t0) : g.at(g.u0, g.t1), N = g.cr(n, up), back = N[0] * g.u[0] + N[1] * g.u[1] + N[2] * g.u[2] < 0;
       const O = back ? O0.map((x, j) => x + g.u[j] * g.width) : O0, S = flangeSection(op.thick, op.radius, op.angle, op.length);
       const draw = R.draw(S.A0).threePointsArcTo(S.A1, S.Am).lineTo(S.A2).lineTo(S.B2).lineTo(S.B1).threePointsArcTo(S.B0, S.Bm).close();
-      const fl = draw.sketchOnPlane(new R.Plane(O, n, N)).extrude(g.width);
+      let fl = draw.sketchOnPlane(new R.Plane(O, n, N)).extrude(g.width);
+      if (op.taper > 0) {                                                 // 3.356.0: 🧴 a glue tab - the wall's two ends cut in at taper°
+        const W2 = (q) => [0, 1, 2].map((j) => O[j] + n[j] * q[0] + up[j] * q[1]), dd = [Math.cos(op.angle * Math.PI / 180), Math.sin(op.angle * Math.PI / 180)];
+        const w = [0, 1, 2].map((j) => n[j] * dd[0] + up[j] * dd[1]), M1 = W2([(S.A1[0] + S.B1[0]) / 2, (S.A1[1] + S.B1[1]) / 2]);
+        fl = taperCut(R, fl, M1, w, N, op.length, g.width, op.taper, op.thick);
+      }
       out = out.fuse(fl);
     });
     return out;
@@ -339,10 +344,28 @@
       const F = pickedFace(R, out, ref); if (!F || F.geomType !== "PLANE") throw new Error("flange " + (i + 1) + ": its side is not there in the flat sheet");
       let n = ref.n || [1, 0, 0]; try { const q = F.normalAt(); const m = [q.x, q.y, q.z]; n = m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < 0 ? m.map((x) => -x) : m; } catch (e) { /* as picked */ }
       const g = flangeGeom(loopPts(F.clone().outerWire()), n, op.thick), mid = (g.t0 + g.t1) / 2, half = op.ba / 2;
-      if (FLAT) FLAT.bends.push({ a: g.at(g.u0, mid).map((x, k) => x + n[k] * half), b: g.at(g.u1, mid).map((x, k) => x + n[k] * half), up: op.up, angle: op.angle, radius: op.radius, kind: "flange" });
-      out = out.fuse(prism(R, F, n.map((x) => x * (op.ba + op.length))));
+      if (FLAT) FLAT.bends.push({ a: g.at(g.u0, mid).map((x, k) => x + n[k] * half), b: g.at(g.u1, mid).map((x, k) => x + n[k] * half), up: op.up, angle: op.angle, radius: op.radius, kind: "flange", id: op.id, tab: op.taper > 0 });   // 3.356.0: + id, tab
+      let ext = prism(R, F, n.map((x) => x * (op.ba + op.length)));
+      if (op.taper > 0) {                                                 // 3.356.0: 🧴 the glue tab laid flat - the same ends cut in, beyond the bend's strip
+        const M1 = g.at(g.u0, mid).map((x, k) => x + n[k] * op.ba);
+        ext = taperCut(R, ext, M1, n, g.u, op.length, g.width, op.taper, op.thick);
+      }
+      out = out.fuse(ext);
     });
     return out;
+  }
+  /** 3.356.0: 🧴 a GLUE TAB's tapered ends - from M1 (the wall's start, mid-thickness, at width 0) the wall runs along w for L, across
+      along v for W: each end loses a triangle running from the wall's start to taper° in at its tip (c = L·tan taper, kept under half the
+      width), cut right through the thickness. -> the solid */
+  function taperCut(R, solid, M1, w, v, L, W, taperDeg, t) {
+    const B3 = root.Body3D || (typeof require === "function" ? require("./body3d.js") : null);
+    const c = Math.min(L * Math.tan(taperDeg * Math.PI / 180), W / 2 - Math.min(0.5, W * 0.1)); if (!(c > 1e-6)) return solid;
+    const nn = [w[1] * v[2] - w[2] * v[1], w[2] * v[0] - w[0] * v[2], w[0] * v[1] - w[1] * v[0]], F = B3.layFrame({ o: M1, n: nn, x: w });
+    const sy = F.Y[0] * v[0] + F.Y[1] * v[1] + F.Y[2] * v[2] < 0 ? -1 : 1, e = 1, k = c * (L + e) / L, z = t + 1;   // F.Y is ±v
+    const seg = (pts) => pts.map((a, i) => ({ k: "L", a: [a[0], a[1] * sy], b: [pts[(i + 1) % pts.length][0], pts[(i + 1) % pts.length][1] * sy] }));
+    const cut = (pts) => prism(R, R.makeFace(planeWire(R, seg(pts), F, -z)), F.n.map((x) => x * 2 * z));
+    const A = cut([[0, 0], [0, -e], [L + e, -e], [L + e, k]]), Bc = cut([[0, W], [L + e, W - k], [L + e, W + e], [0, W + e]]);
+    return solid.cut(A).cut(Bc);
   }
   function flatOf(R, job, top) {
     FLAT = { bends: [] };

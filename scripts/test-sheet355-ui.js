@@ -65,7 +65,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev((sid) => { window.PPBrep.start(sid, "face"); window.PPBrep.state.picks = [{ kind: "face", sid, g: 0, ref: { p: [50, 0, 0.6], n: [1, 0, 0] } }]; window.PPSolid.paint(); }, sid); await p.waitForTimeout(400);
     await ev(() => [...document.querySelectorAll("#ppSolid button")].find((x) => /^⌐ Flange/.test(x.textContent)).click()); await idle();
     const f1 = await ev(() => ({ keys: [...document.querySelectorAll("#ppSolid [data-k]")].map((x) => x.dataset.k).join(), opts: [...document.querySelectorAll('#ppSolid select[data-k="lenRef"] option')].map((o) => o.textContent) }));
-    check("⌐ Flange's fields: Length, Length is (the sheet's rule (the wall only) / the wall only / the outside height), Angle, Bend radius, Bend", f1.keys === "length,lenRef,angle,radius,side" && f1.opts.join("|") === "the sheet's rule (the wall only)|the wall only|the outside height", f1);
+    check("⌐ Flange's fields: Length, Length is (the sheet's rule (the wall only) / the wall only / the outside height), Angle, Bend radius, Bend", f1.keys === "length,lenRef,angle,radius,side,taper" && f1.opts.join("|") === "the sheet's rule (the wall only)|the wall only|the outside height", f1);
     await rclick('#ppSolid select[data-k="lenRef"]'); await p.waitForTimeout(300);
     const m2 = await menuItems(); await ev(() => document.querySelectorAll(".ppmenu").forEach((x) => x.remove()));
     check("…right-click Length is: the same three choices (✓ the sheet's rule)", m2.includes("This flange's Length measures") && m2.some((t) => /^✓ The sheet's rule/.test(t)) && m2.some((t) => /^The outside height/.test(t)), m2);

@@ -32,7 +32,7 @@
       if (op.op === "surfsketch" && op.use === "fold") {
         const F = OCC().foldFrame(op), mid = [0, 1, 2].map((k) => (F.P0[k] + F.P1[k]) / 2);   // the line's own middle (not where the drawing began)
         if (!onBase(mid)) { skipped.push({ id: op.id, why: "a fold drawn on a part already folded" }); return; }
-        folds.push({ a: F.P0, b: F.P1, up: op.fold.up !== false, angle: op.fold.angle, radius: op.fold.radius, kind: "fold" });
+        folds.push({ a: F.P0, b: F.P1, up: op.fold.up !== false, angle: op.fold.angle, radius: op.fold.radius, kind: "fold", id: op.id });   // 3.356.0: + id (the 2D net edits it)
         cuts.push({ m: F.m, s0: d3(F.P0, F.m) - F.ba / 2 });
         return;                                                           // left out: the flat sheet is as it was
       }
@@ -121,10 +121,10 @@
     const sk = so.sk || {}, pl = B3().plan(root.PPParams ? root.PPParams.bodyNow(so) : so.body, (id) => sk[id] || null);
     if (pl.errors && pl.errors.length) throw new Error(pl.errors[0].msg);
     const fj = flatJob(pl.job, sheet), R = await OCC().load(), r = OCC().flatOf(R, fj.job, fj.top), polys = polysOf(r.loops);
-    const bends = fj.folds.concat(r.bends).map((b) => ({ a: [b.a[0], b.a[1]], b: [b.b[0], b.b[1]], up: b.up, angle: b.angle, radius: b.radius }));
+    const bends = fj.folds.concat(r.bends).map((b) => ({ a: [b.a[0], b.a[1]], b: [b.b[0], b.b[1]], up: b.up, angle: b.angle, radius: b.radius, id: b.id, kind: b.kind, tab: !!b.tab }));
     const seams = (fj.seams || []).map((sm) => ({ kind: sm.kind, pts: sm.pts.map((p) => [p[0], p[1]]) }));   // 3.355.0
     const s = svgOf(so.name, { polys, bends, skipped: fj.skipped, seams }, sheet);
-    return Object.assign(s, { skipped: fj.skipped, name: so.name, warnings: r.warnings });
+    return Object.assign(s, { skipped: fj.skipped, name: so.name, warnings: r.warnings, net: { polys, bends, seams, sheet } });   // 3.356.0: + the raw net (ppnet.js)
   }
   const FMT = { svg: "image/svg+xml", pdf: "application/pdf", dxf: "application/dxf" };
   /** ▭ to a file: fmt svg | pdf | dxf -> Promise the file's data */
@@ -144,7 +144,8 @@
   function menu(anchor, so) {
     if (!P() || !P().menu || !anchor) return save(so, "svg");
     P().menu(anchor, [{ head: "▭ Flat pattern - 1:1, millimetres" }, { label: ".dxf - for a cutter / CAD (cut, bend up, bend down on their own layers)", run: () => save(so, "dxf") },
-      { label: ".pdf - to print at 100 % and cut by hand", run: () => save(so, "pdf") }, { label: ".svg - to view / edit as a picture", run: () => save(so, "svg") }]);
+      { label: ".pdf - to print at 100 % and cut by hand", run: () => save(so, "pdf") }, { label: ".svg - to view / edit as a picture", run: () => save(so, "svg") }]
+      .concat(root.PPNet ? [{ head: "📦 With artwork" }, { label: "📦 Net & mockup - the artwork on the net, a 3D mockup, 🖨 print to cut…", run: () => root.PPNet.open(so) }] : []));   // 3.356.0
     return null;
   }
   const PF = Object.assign({}, pure, { run, save, menu, last: null });

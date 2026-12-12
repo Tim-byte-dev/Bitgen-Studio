@@ -56,6 +56,6 @@ check("the ▤ row: Thickness by mm / a gauge (system + number), Flange length =
 check("⌐ a flange: Length is (the sheet's rule / the wall only / the outside height) + a right-click; ✂ / 🧴 / ┄ a seam: its kind + colour chip + a right-click (or ⌐ Fold instead), a slit's width",
   /c\.selIn\("Length is", "lenRef"/.test(PS) && /head: "This flange's Length measures"/.test(PS) && /c\.selIn\("Seam", "seam"/.test(PS) && /dataset\.seamcol/.test(PS) && /Fold along it instead/.test(PS) && /c\.lenIn\("Slit width", "kerf"/.test(PS));
 check("the session keeps seam / kerf / lenRef (ppsolid KEYS); the timeline names a seam; Use offers ✂ / 🧴 / ┄ Seam on sheet metal; seams drawn in their colours on the model; a slit cut straight through (slitOn)",
-  /KEYS\.push\("seam", "kerf", "lenRef"\)/.test(SO) && /root\.PPSheet\.seamLabel\(f, fmt\)/.test(SO) && /\["seam", "✂ \/ 🧴 \/ ┄ Seam along its line"\]/.test(SU) && /const SEAMCOL = \{ slit: 0x9b30d9, glue: 0x2e9e44, score: 0xe07a10 \}/.test(SU) && /function slitOn\(R, body, op\)/.test(OC) && /op\.seam === "slit"\) body = slitOn\(R, body, op\)/.test(OC));
+  /KEYS\.push\("seam", "kerf", "lenRef"(, "taper")?\)/.test(SO) && /root\.PPSheet\.seamLabel\(f, fmt\)/.test(SO) && /\["seam", "✂ \/ 🧴 \/ ┄ Seam along its line"\]/.test(SU) && /const SEAMCOL = \{ slit: 0x9b30d9, glue: 0x2e9e44, score: 0xe07a10 \}/.test(SU) && /function slitOn\(R, body, op\)/.test(OC) && /op\.seam === "slit"\) body = slitOn\(R, body, op\)/.test(OC));
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
 process.exit(fail ? 1 : 0);

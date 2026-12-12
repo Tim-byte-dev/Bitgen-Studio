@@ -60,6 +60,7 @@
   function defaults(so, picks) { return { refs: (picks || []).map((x) => ({ p: x.ref.p.slice(), n: x.ref.n.slice() })), length: "20", angle: "90", radius: "", side: "up" }; }
   function label(f, fmt) {
     const F = fmt || ((x) => x + " mm"), n = (f.refs || []).length;
+    if (+f.taper > 0) return "🧴 " + f.name + " - a glue tab " + F(f.length) + ", ends " + f.taper + "°, at " + f.angle + "° " + (f.side === "down" ? "down" : "up") + (n > 1 ? " (" + n + " sides)" : "");   // 3.356.0
     return "⌐ " + f.name + " - " + F(f.length) + " at " + f.angle + "° " + (f.side === "down" ? "down" : "up") + (String(f.radius || "").trim() ? ", r " + F(f.radius) : "") + (n > 1 ? " (" + n + " sides)" : "");
   }
   /** 3.326.0: a fold's timeline words - "⌐ Fold 1 - 90° up (valley)" */
@@ -126,6 +127,8 @@
       inp("k", "K-factor", "Where the neutral line lies in a bend (0 = inside … 0.5 = the middle) - for the flat pattern", 0, 1);
       const fp = el("button", "ghost", "▭ Flat pattern"); fp.type = "button"; fp.id = "ppSheetFlat"; fp.title = "The sheet laid flat at 1:1 - cut lines, bend lines (up / down, angle, radius) - as .dxf / .pdf / .svg (3.327.0)";   // 3.327.0
       fp.onclick = () => { if (root.PPFlat) root.PPFlat.menu(fp, so); }; wrap.appendChild(fp);
+      const nb = el("button", "ghost", "📦 Net & mockup"); nb.type = "button"; nb.id = "ppSheetNet"; nb.title = "The flat net with your artwork on it, folded up as a 3D mockup - fold it on the flat net, 🖨 print it on the stock at 1:1 with bleed and crop marks, then cut (3.356.0)";
+      nb.onclick = () => { if (root.PPNet) root.PPNet.open(so); }; wrap.appendChild(nb);   // 3.356.0
       const off = el("button", "ghost", "✕"); off.type = "button"; off.title = "Not sheet metal any more (its flanges stop building until it is again)"; off.onclick = () => o.now(so.id, (x) => { delete x.body.sheet; }, "not sheet metal", true); wrap.appendChild(off);
       wrap.appendChild(el("span", "sw", "Fold an edge: ◇ Pick ▸ Faces, its thin side, ⌐ Flange · a seam: ✏ Draw on it, a ╱ line, ✓ Finish = ⌐ Fold along it · cut / perforate: ✏ Draw on it, shapes, ⌧ Cut through (⊞ Pattern repeats a hole)"));
     }
@@ -186,14 +189,19 @@
     r.onchange = () => { const v = r.value.trim(); if (v === "") { c.set("radius", ""); return; } const x = parseFloat(v); if (!(x > 0)) { r.value = c.d.radius || ""; return; } c.set("radius", String(x)); };
     c.row("Bend radius", r, "the inside bend radius (mm) - blank = the sheet's rule");
     c.selIn("Bend", "side", [["up", "Up"], ["down", "Down"]], "which way it bends from the sheet");
+    // 3.356.0 (Tim: "real glue tab (a flap with its own fold)"): 🧴 the ends cut in - a glue tab; square = a plain flange
+    const te = c.selIn("Ends", "taper", [["", "▭ square - a flange"], ["15", "🧴 glue tab, ends 15°"], ["30", "🧴 glue tab, ends 30°"], ["45", "🧴 glue tab, ends 45°"], ["60", "🧴 glue tab, ends 60°"]], "a GLUE TAB: the flap's two ends cut in at this angle (from the fold out to its tip) so it tucks inside when the box is closed - it folds on its own fold like any flange; the flat pattern has its shape");
+    if (te && c.d.taper && ![...te.options].some((o) => o.value === String(c.d.taper))) { const op = el("option", "", "🧴 glue tab, ends " + c.d.taper + "°"); op.value = String(c.d.taper); te.appendChild(op); te.value = String(c.d.taper); }
     c.b.appendChild(el("div", "sw", (c.d.refs || []).length + " side" + ((c.d.refs || []).length === 1 ? "" : "s") + " · the sheet " + R.t + " mm thick"));
     return true;
   }
   /** ⌐ from ◇ picked faces */
-  function start(so, picks) {
+  function start(so, picks, how) {
     if (!rulesOf(so)) { say("⌐ " + so.name + " is not sheet metal yet - ▤ Sheet metal ▸ Make it sheet metal in its panel first"); return null; }
     if (!(picks || []).length) { say("⌐ pick the sheet's thin side first (◇ Pick ▸ Faces)"); return null; }
-    return S().startPick(so.id, "flange", defaults(so, picks));
+    const d = defaults(so, picks);
+    if (how && how.tab) Object.assign(d, { length: "12", taper: "45" });  // 3.356.0: 🧴 a glue tab - 12 mm, ends cut in 45°
+    return S().startPick(so.id, "flange", d);
   }
   root.PPSheet = Object.assign({}, pure, { panelRow, fields, foldFields, seamFields, start });
 })(typeof window !== "undefined" ? window : globalThis);

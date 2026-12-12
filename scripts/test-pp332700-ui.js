@@ -51,7 +51,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("◇ a side picked: ⌐ Flange among the face actions, on", fbtn && fbtn.dis === false, fbtn);
     await ev(() => [...document.querySelectorAll("#ppSolid button")].find((x) => /^⌐ Flange/.test(x.textContent)).click()); await idle();
     const f1 = await ev(() => ({ head: (document.querySelector("#ppSolid .sh") || {}).textContent, keys: [...document.querySelectorAll("#ppSolid [data-k]")].map((x) => x.dataset.k).join(), ph: (document.querySelector('#ppSolid [data-k="radius"]') || {}).placeholder }));
-    check("…the flange's fields: Length, Angle, Bend radius (blank = the rule's 2 mm), Bend", /Flange/.test(f1.head || "") && f1.keys === "length,lenRef,angle,radius,side" /* 3.355.0: + Length is */ && /rule \(2 mm\)/.test(f1.ph || ""), f1);
+    check("…the flange's fields: Length, Angle, Bend radius (blank = the rule's 2 mm), Bend", /Flange/.test(f1.head || "") && f1.keys === "length,lenRef,angle,radius,side,taper" /* 3.355.0: + Length is */ && /rule \(2 mm\)/.test(f1.ph || ""), f1);
     await ev(() => { const i = document.querySelector('#ppSolid [data-k="length"]'); i.value = "30mm"; i.dispatchEvent(new Event("change")); }); await idle();
     await ev(() => document.getElementById("ppSolidOk").click()); await idle(); await pickSolid(); await p.waitForTimeout(500);
     const r2 = await ev(() => { const so = H3PushPull.state.M.solids[0], f = so.body.features.find((x) => x.type === "flange"); return { f: f && { length: f.length, angle: f.angle, side: f.side, refs: f.refs.length }, tl: [...document.querySelectorAll("#ppSolid .sr, #ppSolid div")].map((x) => x.textContent).find((t) => /^⌐ Flange/.test(t)) }; });
@@ -63,7 +63,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await pickSolid(); await p.waitForTimeout(300);
     await ev(() => document.getElementById("ppSheetFlat").click()); await p.waitForTimeout(300);
     const rows = await ev(() => [...document.querySelectorAll(".ppmenu div")].map((x) => x.textContent));
-    check("▭ Flat pattern in the ▤ row: its menu - 1:1 .dxf / .pdf / .svg", rows.length === 4 && /Flat pattern - 1:1/.test(rows[0]) && /^\.dxf/.test(rows[1]) && /^\.pdf/.test(rows[2]) && /^\.svg/.test(rows[3]), rows);
+    check("▭ Flat pattern in the ▤ row: its menu - 1:1 .dxf / .pdf / .svg (3.356.0: + 📦 Net & mockup)", rows.length === 6 && /Net & mockup/.test(rows[5]) && /Flat pattern - 1:1/.test(rows[0]) && /^\.dxf/.test(rows[1]) && /^\.pdf/.test(rows[2]) && /^\.svg/.test(rows[3]), rows);
     await ev(() => document.querySelectorAll(".ppmenu").forEach((x) => x.remove()));
     const get = (fmt) => ev(async (fmt) => { const so = H3PushPull.state.M.solids[0]; const a0 = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () {}; try { const d = await window.PPFlat.save(so, fmt); return d instanceof Uint8Array ? Array.from(d) : d; } finally { HTMLAnchorElement.prototype.click = a0; } }, fmt);
     const svg = await get("svg"), last = await ev(() => window.PPFlat.last), BA = Math.PI / 2 * (2 + 0.44 * 2), busy = await ev(() => window.__busy);

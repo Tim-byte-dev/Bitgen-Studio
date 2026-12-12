@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.356.0": [
+      {
+        "id": "glue-tab",
+        "text": "Pick a thin side of a card sheet ▸ 🧴 Glue tab: a 12 mm flap with its ends cut in 45° on its own fold; ▭ Flat pattern shows the tab's slanted ends",
+        "where": "Sketcher ▸ ◇ Pick ▸ Faces ▸ 🧴 Glue tab"
+      },
+      {
+        "id": "net-fold-2d",
+        "text": "▤ Sheet metal ▸ 📦 Net & mockup: click a bend line on the flat net, move its slider (or drag up / down on the line) - the 3D mockup and the model fold with it",
+        "where": "Sketcher ▸ ▤ Sheet metal ▸ 📦 Net & mockup"
+      },
+      {
+        "id": "net-artwork-print",
+        "text": "🖼 Artwork ▾ ▸ 🎨 From the image editor (or a file): it covers the net, drag / wheel / ⟳; the mockup shows it folded; 🖨 Print ▸ .pdf - print at 100 % on card, cut on the black lines, fold",
+        "where": "📦 Net & mockup ▸ 🖼 Artwork / 🖨 Print"
+      }
+    ],
     "3.355.0": [
       {
         "id": "sheet-gauge",

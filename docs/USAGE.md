@@ -12094,6 +12094,27 @@ then pick the kind (a dropdown with its colour, or a right-click - where *⌐ Fo
 Each shows on the model in its colour and comes out in the ▭ flat pattern the same way - in the .dxf on its own **SLIT**, **GLUE** and
 **SCORE** layers, so a cutter can cut, crease or mark each.
 
+### 📦 Box mockups: glue tabs, folding on the flat net, artwork printed on the stock (3.356.0)
+
+**🧴 Glue tab** - pick a thin side of the sheet (◇ Pick ▸ Faces) and press **🧴 Glue tab** beside ⌐ Flange: a flap on its own fold,
+12 mm long with its two ends cut in at 45° so it tucks inside when the box closes - glue it to the panel it meets. Any flange can be one:
+**Ends** in its panel (▭ square, or 🧴 glue tab with the ends cut in 15° / 30° / 45° / 60°). The flat pattern has the tab's real shape.
+
+**📦 Net & mockup** (the ▤ Sheet metal row, or ▭ Flat pattern's menu) opens the sheet's flat net in a window with two views:
+
+- **The net (left)** - the cut lines (black), bend lines (blue = fold up / valley, red = fold down / mountain) and seams over the
+  artwork. **Click a bend line** to pick its fold: its angle as a slider / number and **Up / Down** - or **drag up / down on the line**
+  itself to fold it right there on the flat sheet. The model follows (one undo step when you let go).
+- **The mockup (right)** - the net folded on its bend lines with the artwork on its printed face and the stock's colour behind. Drag
+  to turn it, wheel to zoom, **Folded** 0 - 100 % (▶ watches it fold up). Folds are drawn as sharp hinges (right for card and paper;
+  the model itself keeps the bend radius).
+- **🖼 Artwork ▾** - from a picture file, or **🎨 from the image editor** (design the box art there, then take it). It covers the net
+  to start: drag it on the net, the wheel sizes it, ⟳ 90° turns it, Fill / Fit. **Printed on** the top face or the underside (that
+  prints mirrored), **Bleed** (3 mm - the artwork runs past the cut lines so a slightly off cut shows no white edge), the **Stock**
+  colour. The artwork is kept with the solid.
+- **🖨 Print ▾** - a **.pdf** (the artwork at 300 dpi under the cut / fold / seam lines as real lines, crop marks, the page = the net
+  + bleed + a margin) or a **.png** at 300 dpi. Print it at 100 % (actual size) on the stock, then cut on the black lines and fold.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
