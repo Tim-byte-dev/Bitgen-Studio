@@ -37,10 +37,10 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       E.setActive(0); E.setTool("light_sign"); const Tl = E.tools.light_sign; Tl.down({}, 230, 170); Tl.up && Tl.up();
       await new Promise((r) => setTimeout(r, 300));
       const LL = S.layers.find((x) => x.adj && x.adj.kind === "lights"), q = LL && LL.adj.params.lights[0], after = E.flatten();
-      const above = window.__lum(after, 300, ink.y1 + 4, 200, 6), wallFar = window.__lum(after, 20, 20, 40, 40), below = window.__lum(after, 300, ink.y1 + 30, 200, 10), below0 = window.__lum(before, 300, ink.y1 + 30, 200, 10);
+      const above = window.__lum(after, 300, ink.y1 + 4, 200, 6), wallFar = window.__lum(after, 20, 20, 40, 40), below = window.__lum(after, 300, ink.y1 + 10, 200, 12) /* 3.354.0: the reflection sits 8-20 px under the letters since 3.296.0 (it had faded by +30) */, below0 = window.__lum(before, 300, ink.y1 + 10, 200, 12);
       // Reflect 0: the reflection gone
       E.setTool("light_sign"); E.renderOptions(); const el = document.querySelector('#kxOpts [data-lt="signRefl"]'); el.value = "0"; el.dispatchEvent(new Event("change")); await new Promise((r) => setTimeout(r, 200));
-      const noRef = window.__lum(E.flatten(), 300, ink.y1 + 30, 200, 10); window.__dbgR = { st: E.lights.state().lights.map((q) => q.reflect), par: S.layers.find((x) => x.adj && x.adj.kind === 'lights').adj.params.lights.map((q) => q.reflect), sel: E.lights.state().sel, y1: ink.y1 }; el.value = "40"; el.dispatchEvent(new Event("change"));
+      const noRef = window.__lum(E.flatten(), 300, ink.y1 + 10, 200, 12); window.__dbgR = { st: E.lights.state().lights.map((q) => q.reflect), par: S.layers.find((x) => x.adj && x.adj.kind === 'lights').adj.params.lights.map((q) => q.reflect), sel: E.lights.state().sel, y1: ink.y1 }; el.value = "40"; el.dispatchEvent(new Event("change"));
       window.__signPng = E.flatten().toDataURL();
       return { dbg: window.__dbgR, hole, light: q ? { type: q.type, layer: q.layer === T.id, reflect: q.reflect, kelvin: q.kelvin } : null, above, wallFar, below, below0, noRef, field: !!el };
     });

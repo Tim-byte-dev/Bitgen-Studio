@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.354.0": [
+      {
+        "id": "help-ja",
+        "text": "💬 LLM chat: ask in Japanese, e.g. \"マスクの使い方を教えて\" - the answer is in Japanese and talks about the editor's masks (from the Japanese guide)",
+        "where": "Statusbar ▸ 💬 LLM chat"
+      },
+      {
+        "id": "help-zh",
+        "text": "Ask in Chinese, e.g. \"怎么用钢笔工具画路径\" (or traditional \"圖層遮罩怎麼用\") - a Chinese answer about the pen / paths / masks",
+        "where": "💬 LLM chat or the chat docker"
+      },
+      {
+        "id": "help-smalltalk",
+        "text": "Chat about anything else in Japanese / Chinese (\"今日はいい天気ですね\") - the reply is a normal chat, no manual pasted in",
+        "where": "💬 LLM chat"
+      }
+    ],
     "3.353.0": [
       {
         "id": "fx-chips",

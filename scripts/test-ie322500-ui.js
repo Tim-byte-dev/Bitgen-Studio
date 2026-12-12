@@ -48,6 +48,11 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const s1 = await state();
     check("a click on the blend's steps picks the blend; its box = both ends + the steps (60,140 580 x 120), the Move tool's handles round it",
       s1.act === "Blend Red → Blue" && s1.box && s1.box.x === 60 && s1.box.y === 140 && s1.box.w === 580 && s1.box.h === 120 && s1.hbox && s1.hbox.w === 580 && s1.objSel !== false, s1);
+    // 3.354.0: since 3.241.0 a CLICK on a blend with the Move tool opens the Blend tool on it (its bar + handles) - a drag still moves it
+    // with the Move tool, so back to the Move tool (V) before dragging (this test clicked first and dragged with the Blend tool since then)
+    const t1 = await ev(() => window.imageEditorInstance.E.S.tool);
+    check("3.241.0: that click opened the Blend tool on it", t1 === "blend", t1);
+    await ev(() => { const E = window.imageEditorInstance.E; E.setTool("move"); E.drawOverlay(); }); await p.waitForTimeout(200);
     // 2. a drag moves it - the ends move, the steps are drawn again; one undo step
     await drag([[350, 200], [350, 240]], 8);
     const s2 = await state();

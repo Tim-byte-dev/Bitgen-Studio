@@ -12063,6 +12063,14 @@ While a character answers, the **🧠 dropdown beside the 🎭 box** shows its L
 - **➕ Make it an FX layer** - on the 🧩 bar when the layer you picked still has an effect ON it (made before 3.352): the effect moves onto
   its own FX layer with the same settings and the layer is back as it was. A **🎛 preset** picked for such a layer does the same first.
 
+### 📖 The LLM reads the help in your language (3.354.0)
+
+Ask the 💬 LLM chat, the chat docker or a character a how-to question **in Japanese or Chinese** and it now finds the right part of the
+guide: the language is told from your writing (kana = Japanese, simplified or traditional Chinese characters), that language's own guide
+(the 📖 Help window's translation) is searched first and the English guide after it - the English one is newer, some sections are not
+translated yet - and the answer comes back **in your language**, with the app's own button and menu names as the guide writes them.
+Small talk in any language still gets no manual pasted in.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
