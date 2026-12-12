@@ -12029,6 +12029,33 @@ The message says how much the join jumped before and after. It also works on **a
 drag to look, 🖥 / 👓 side by side / 👓 top - bottom for a headset, mono 360 or stereo videos the same as pictures. **⏯** and a time bar
 are on its bar; a click on the picture or Space plays / pauses. Use it to check an **LTX 2.3 360° / 3D** video straight after it is made.
 
+### 🧩 Every puzzle effect on its own FX layer · 🎭 right-click a character in the LLM chat (3.352.0)
+
+**The puzzle tool never changes the layer you click any more.** Every effect - 🧩 jigsaw pieces, 🪟 stained glass, 🧱 stone wall,
+💥 shattered glass, 🕸 cobweb, 🔫 bullet holes - goes on **its own FX layer** right over it (named *"Background - stained glass"* and so
+on). It works like an adjustment layer: pick it with the 🧩 tool and change anything on the bar, take pieces out and put them back, paint
+on the layer underneath and the effect follows; delete the FX layer and your picture is exactly as it was. The ☐ New layer box is gone -
+it is always on.
+
+- **🪟 Stained glass over a picture** - click your landscape: the glass goes over it, the panes are your **Picture** or **🪟 Mosaic picture**
+  (the cats), and the landscape **shows through the glass** (Glass %) and **completely where a pane is taken out**.
+- **Behind** on the bar decides what is under the glass (or in a stone wall's / shattered glass's holes): **🖼 "<the layer>" (shown
+  under it)** - the layer you clicked stays visible - or **🏞 the layers below it** - that layer is hidden and whatever is under it shows.
+- **🧩 A jigsaw** hides the layer it was cut from, so a piece taken out shows the layers below; the layer's drop shadow is drawn by the
+  FX layer (a copy - the layer's own is kept).
+- **An effect made before this version** (on the layer itself): click it with the 🧩 tool and it is moved onto its own FX layer with the
+  same settings - the layer is back as it was. Filter ▸ 🪟 Stained Glass / 🧱 Stone Wall do the same.
+- ⧉ Pieces to layers, ✂ Cut-line layer and ⤓ .svg + .dxf name what they make after the layer (*"Photo piece 3"*), not the FX layer.
+
+**💬 LLM chat - 🎭 who answers.** A click on the 🎭 box opens a list with a **⋯** beside each character's name. **Right-click a name**
+(or click its ⋯, or right-click the 🎭 box itself) for:
+
+- **✏ Edit <name>…** - the character's own dialog (the Video docker's) opens on it.
+- **🧠 the LLM it thinks with** - **🧭 Use Prompt Docker LLM** (whatever model the prompt docker has picked - it follows when you change
+  it there) or one of the models in the prompt docker's list; ✓ marks the one it uses now.
+
+While a character answers, the **🧠 dropdown beside the 🎭 box** shows its LLM and changes it. The choice is saved with the character.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

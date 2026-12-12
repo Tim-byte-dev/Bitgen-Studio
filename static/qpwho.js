@@ -1,0 +1,119 @@
+/* bitGen Studio — static/qpwho.js (3.352.0): the 💬 LLM chat's 🎭 WHO ANSWERS picker (window.H3QpWho), used by static/quickchat.js.
+ * Tim: "Add right click context next to a characters name in the dropdown (llmchat) to edit the character, add llm dropdown to use for
+ * that character, add \"use Prompt Docker LLM\" to the list".
+ *   the 🎭 ▾      a click opens OUR list (a native dropdown cannot be right-clicked): 💬 bitGen assistant, the characters (each with a ⋯
+ *                 beside its name), ＋ Add new… and ⤓ Import… last. The keyboard still uses the plain <select> (Tab, arrows).
+ *   right-click   a character's name (in the list, or the 🎭 box itself) or its ⋯ -> ✏ Edit <name>… (the Video docker's character dialog)
+ *                 and 🧠 its LLM: 🧭 Use Prompt Docker LLM, then this computer's models (the prompt docker's list) - ✓ = what it uses now
+ *   🧠 ▾          beside the 🎭 box while a character answers: the same LLM list for it (saved with the character: POST /api/characters/llm,
+ *                 "@prompt" = the prompt docker's LLM, sent with each question)
+ * Pure: llmChoices, llmValue, rowsOf. */
+(function (root) {
+  "use strict";
+  const PROMPT = "@prompt", PROMPT_LABEL = "🧭 Use Prompt Docker LLM";
+  const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const base = (f) => String(f || "").split(/[\\/]/).pop();
+  /** the LLM choices for a character: 🧭 the prompt docker's first, then the models (file names, the prompt docker's own labels) - pure */
+  function llmChoices(models) {
+    const seen = new Set(), out = [{ value: PROMPT, label: PROMPT_LABEL }];
+    for (const m of models || []) { const v = base(m && (m.value != null ? m.value : m)); if (!v || seen.has(v)) continue; seen.add(v); out.push({ value: v, label: String((m && m.label) || v) }); }
+    return out;
+  }
+  /** what the character uses now, as a choice value ("" = nothing yet) - pure */
+  const llmValue = (mind) => (mind && mind.llm_prompt ? PROMPT : base(mind && mind.llm_file));
+  /** the list's rows: the assistant, the characters A-Z, then ＋ new and ⤓ import - pure */
+  function rowsOf(chars, picked) {
+    const names = [...new Set((chars || []).map((c) => String((c && c.name) || c || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    return [{ value: "", label: "💬 bitGen assistant", on: !picked }].concat(names.map((n) => ({ value: n, label: "🎭 " + n, char: true, on: n === picked })),
+      [{ value: "__new", label: "＋ Add new character…" }, { value: "__import", label: "⤓ Import character…" }]);
+  }
+  const pure = { PROMPT, PROMPT_LABEL, llmChoices, llmValue, rowsOf };
+  if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
+  const doc = root.document, $ = (id) => doc.getElementById(id);
+  let cfg = null, minds = {};
+  function css() {
+    if ($("qpWhoCss")) return;
+    const s = doc.createElement("style"); s.id = "qpWhoCss";
+    s.textContent = ".qpwpop,.qpwctx{position:fixed;z-index:2147483400;background:var(--panel,#1d1a15);color:var(--text,#e8e2d6);border:1px solid var(--line,#3a342a);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.5);padding:4px;font-size:13px;max-height:60vh;overflow-y:auto;min-width:200px}"
+      + ".qpwrow{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px;cursor:pointer;white-space:nowrap}.qpwrow:hover,.qpwrow.on{background:rgba(245,166,35,.16)}.qpwrow span{flex:1;overflow:hidden;text-overflow:ellipsis}"
+      + ".qpwrow .qpwmore{padding:0 6px;font-size:12px;line-height:18px;border:0;background:transparent;color:inherit;cursor:pointer;opacity:.7}.qpwrow .qpwmore:hover{opacity:1}"
+      + ".qpwsep{border-top:1px solid var(--line,#3a342a);margin:3px 2px}.qpwhd{font-size:10.5px;color:var(--dim,#9a917f);padding:3px 6px 1px}"
+      + "#qpLlm{flex:0 1 auto;max-width:42%;min-width:70px}";
+    doc.head.appendChild(s);
+  }
+  function close() { for (const id of ["qpWhoPop", "qpWhoCtx"]) { const e = $(id); if (e) e.remove(); } }
+  function place(e, x, y) { doc.body.appendChild(e); const r = e.getBoundingClientRect(), W = root.innerWidth, H = root.innerHeight; e.style.left = Math.max(4, Math.min(x, W - r.width - 4)) + "px"; e.style.top = Math.max(4, Math.min(y, H - r.height - 4)) + "px"; }
+  /** the models: the prompt docker's own LLM list */
+  function models() { const s = $("llmSel"); return s ? [...s.options].filter((o) => o.value).map((o) => ({ value: o.value, label: o.textContent.trim() })) : []; }
+  async function mindOf(name, fresh) {
+    if (!fresh && minds[name]) return minds[name];
+    try { const j = await (await root.fetch("/api/characters/mind?name=" + encodeURIComponent(name))).json(); minds[name] = j || {}; } catch (e) { minds[name] = {}; }
+    return minds[name];
+  }
+  /** 🎭 ▾ our list under the box */
+  async function open() {
+    close(); css();
+    const sel = cfg.sel, r = sel.getBoundingClientRect(), pop = doc.createElement("div"); pop.id = "qpWhoPop"; pop.className = "qpwpop"; pop.setAttribute("role", "listbox");
+    const rows = rowsOf(cfg.chars(), cfg.who());
+    pop.innerHTML = rows.map((w, i) => (w.value === "__new" ? '<div class="qpwsep"></div>' : i === 1 && w.char ? '<div class="qpwhd">🎭 Your characters - specialists (right-click: edit, its LLM)</div>' : "")
+      + `<div class="qpwrow${w.on ? " on" : ""}" role="option" data-who="${esc(w.value)}"${w.char ? ` title="Click: ${esc(w.value)} answers · right-click or ⋯: edit ${esc(w.value)}, pick its LLM"` : ""}><span>${esc(w.label)}</span>${w.char ? `<button type="button" class="qpwmore" data-more="${esc(w.value)}" title="Edit ${esc(w.value)} / its LLM" aria-label="More for ${esc(w.value)}">⋯</button>` : ""}</div>`).join("");
+    pop.style.minWidth = Math.max(200, r.width) + "px";
+    pop.onclick = (e) => { const m = e.target.closest("[data-more]"); if (m) { e.stopPropagation(); const b = m.getBoundingClientRect(); menu(m.dataset.more, b.right, b.top); return; } const row = e.target.closest("[data-who]"); if (row) { close(); cfg.pick(row.dataset.who); } };
+    pop.oncontextmenu = (e) => { const row = e.target.closest("[data-who]"); e.preventDefault(); if (row && rows.some((w) => w.char && w.value === row.dataset.who)) menu(row.dataset.who, e.clientX, e.clientY); };
+    place(pop, r.left, r.bottom + 2);
+    return pop;
+  }
+  /** right-click: ✏ edit + 🧠 its LLM */
+  async function menu(name, x, y) {
+    const old = $("qpWhoCtx"); if (old) old.remove(); css();
+    const m = doc.createElement("div"); m.id = "qpWhoCtx"; m.className = "qpwctx"; m.setAttribute("role", "menu");
+    m.innerHTML = `<div class="qpwrow" data-act="edit" role="menuitem"><span>✏ Edit ${esc(name)}…</span></div><div class="qpwsep"></div><div class="qpwhd">🧠 ${esc(name)} thinks with</div><div class="qpwhd" data-wait>…</div>`;
+    place(m, x, y);
+    m.onclick = (e) => { const r = e.target.closest("[data-act],[data-llm]"); if (!r) return; close(); if (r.dataset.act === "edit") edit(name); else setLlm(name, r.dataset.llm); };
+    m.oncontextmenu = (e) => e.preventDefault();
+    const cur = llmValue(await mindOf(name, true)), list = llmChoices(models()), w = m.querySelector("[data-wait]");
+    if (!m.isConnected) return m;
+    if (w) w.outerHTML = list.map((c) => `<div class="qpwrow${c.value === cur ? " on" : ""}" data-llm="${esc(c.value)}" role="menuitemradio" aria-checked="${c.value === cur}"><span>${c.value === cur ? "✓ " : ""}${esc(c.label)}</span></div>`).join("")
+      + (list.length < 2 ? '<div class="qpwhd">(no models in the prompt docker\'s list)</div>' : "");
+    place(m, parseFloat(m.style.left), parseFloat(m.style.top));
+    return m;
+  }
+  /** ✏ the Video docker's character dialog for it */
+  function edit(name) {
+    const find = () => [...doc.querySelectorAll("#chList .chcard")].find((c) => c.dataset.name === name);
+    let c = find();
+    const go = () => { c = find(); if (c) { c.click(); cfg.say(`✏ editing ${name} - Save in its dialog`); return true; } cfg.say(`✏ ${name} is not in the Video docker's character list - open the Video docker`, true); return false; };
+    if (c) return go();
+    if (root.bgCharacters && root.bgCharacters.refresh) { Promise.resolve(root.bgCharacters.refresh()).then(go, go); return true; }
+    return go();
+  }
+  async function setLlm(name, value) {
+    try {
+      const r = await root.fetch("/api/characters/llm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, llm_file: value }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || j.ok === false) throw new Error(j.error || "HTTP " + r.status);
+    } catch (e) { cfg.say("✗ " + (e.message || e), true); return false; }
+    delete minds[name];
+    cfg.say(value === PROMPT ? `🧠 ${name} uses the prompt docker's LLM (${cfg.llmName() || "pick one there"})` : `🧠 ${name} thinks with ${value} now`);
+    if (cfg.who() === name) fillLlm(name);
+    return true;
+  }
+  /** 🧠 ▾ beside the box: shown while a character answers */
+  async function fillLlm(name) {
+    const s = cfg.llm; if (!s) return;
+    s.hidden = !name; if (!name) return;
+    const cur = llmValue(await mindOf(name, true)), list = llmChoices(models());
+    s.innerHTML = (cur ? "" : '<option value="" selected>🧠 its LLM…</option>') + list.map((c) => `<option value="${esc(c.value)}"${c.value === cur ? " selected" : ""}>${esc(c.label)}</option>`).join("");
+    s.title = `The LLM ${name} thinks with - ${PROMPT_LABEL} = whatever the prompt docker has picked`;
+  }
+  /** quickchat.js hands over its 🎭 select, its 🧠 select and what it knows */
+  function attach(o) {
+    cfg = o; const sel = o.sel;
+    sel.addEventListener("mousedown", (e) => { if (e.button !== 0) return; e.preventDefault(); if ($("qpWhoPop")) { close(); return; } sel.focus(); o.fill && o.fill(); open(); });
+    sel.addEventListener("contextmenu", (e) => { const n = o.who(); e.preventDefault(); if (n) menu(n, e.clientX, e.clientY); else open(); });
+    if (o.llm) o.llm.onchange = () => { const n = o.who(), v = o.llm.value; if (n && v) setLlm(n, v); };
+    doc.addEventListener("mousedown", (e) => { const t = e.target; if (t && t.closest && (t.closest("#qpWhoPop") || t.closest("#qpWhoCtx") || t === sel)) return; close(); }, true);
+    doc.addEventListener("keydown", (e) => { if (e.key === "Escape" && ($("qpWhoPop") || $("qpWhoCtx"))) { e.stopPropagation(); close(); } }, true);
+    return true;
+  }
+  root.H3QpWho = Object.assign({ attach, open, menu, close, edit, setLlm, fillLlm, mindOf }, pure);
+})(typeof window !== "undefined" ? window : globalThis);

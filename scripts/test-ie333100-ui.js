@@ -20,6 +20,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   if (!chromium) { console.log("SKIP: playwright is not installed here"); console.log("\nRESULT: 0 passed, 0 failed"); return; }
   const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   const p = await b.newPage({ viewport: { width: 1500, height: 950 } });
+  // 3.352.0: every puzzle effect is on its own FX layer "<name> - …" over the layer clicked - the tests read that one once it is there
+  await p.addInitScript(() => { window.__fxL = (n) => { const S = window.imageEditorInstance.E.S; return S.layers.find((x) => x.name.indexOf(n + " - ") === 0) || S.layers.find((x) => x.name === n); }; });
   const errs = []; p.on("pageerror", (e) => errs.push(String(e.stack || e.message).slice(0, 300)));
   const ev = (fn, a) => p.evaluate(fn, a);
   try {
@@ -37,9 +39,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       E.ui.run("flt.glass");
     });
     await p.waitForTimeout(600);
-    await ev(() => { const E = window.imageEditorInstance.E; E.puzzle.put(E.S.layers.find((x) => x.name === "Window"), { tintOn: true }); });   // 3.347.0: the tint is a choice now (🎨 Tint)
+    await ev(() => { const E = window.imageEditorInstance.E; E.puzzle.put(window.__fxL("Window"), { tintOn: true }); });   // 3.347.0: the tint is a choice now (🎨 Tint)
     const g1 = await ev(() => {
-      const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.name === "Window"), pz = L.styles.puzzle, gn = E.puzzle.genOf(L), F = E.flatten().getContext("2d"), px = (x, y) => [...F.getImageData(Math.round(x), Math.round(y), 1, 1).data];
+      const E = window.imageEditorInstance.E, L = window.__fxL("Window"), pz = L.styles.puzzle, gn = E.puzzle.genOf(L), F = E.flatten().getContext("2d"), px = (x, y) => [...F.getImageData(Math.round(x), Math.round(y), 1, 1).data];
       // a pane's middle; a point on an inside crack (the middle of a crack's middle segment)
       const pc = gn.pieces.find((q) => q.cx > 160 && q.cx < 440 && q.cy > 110 && q.cy < 290), e = gn.edges.find((q) => !q.border && q.p.includes(pc.id)), s = e.segs[Math.floor(e.segs.length / 2)];
       return { look: pz.look, style: pz.style, n: gn.pieces.length, id: pc.id, pane: px(pc.cx, pc.cy), lead: px(s[0], s[1]), cx: pc.cx, cy: pc.cy, lx: s[0], ly: s[1] };
@@ -49,17 +51,17 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("a crack is raised lead: grey (the lead colour, lit or shaded), solid", Math.abs(g1.lead[0] - g1.lead[1]) < 25 && Math.abs(g1.lead[1] - g1.lead[2]) < 25 && g1.lead[0] > 15 && g1.lead[0] < 200, g1.lead);
     const XY = (x, y) => ev(([x, y]) => { const E = window.imageEditorInstance.E, S = E.S, r = E.stage.getBoundingClientRect(); return [r.left + S.panX + x * S.zoom, r.top + S.panY + y * S.zoom]; }, [x, y]);
     const [ax, ay] = await XY(g1.cx, g1.cy); await p.mouse.click(ax, ay); await p.waitForTimeout(500);
-    const g2 = await ev((g1) => { const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.name === "Window"), F = E.flatten().getContext("2d"), px = (x, y) => [...F.getImageData(Math.round(x), Math.round(y), 1, 1).data]; return { removed: L.styles.puzzle.removed, pane: px(g1.cx, g1.cy), lead: px(g1.lx, g1.ly) }; }, g1);
+    const g2 = await ev((g1) => { const E = window.imageEditorInstance.E, L = window.__fxL("Window"), F = E.flatten().getContext("2d"), px = (x, y) => [...F.getImageData(Math.round(x), Math.round(y), 1, 1).data]; return { removed: L.styles.puzzle.removed, pane: px(g1.cx, g1.cy), lead: px(g1.lx, g1.ly) }; }, g1);
     check("a click on a pane takes it out: a clean hole (the black shows), its lead frame left in place", JSON.stringify(g2.removed) === JSON.stringify([g1.id]) && g2.pane.slice(0, 3).every((v) => v === 0) && Math.abs(g2.lead[0] - g1.lead[0]) < 30 && g2.lead[0] > 15, g2);
     const bar = await ev(() => ({ looks: [...document.querySelectorAll("#kxOpts [data-pzl]")].map((x) => x.dataset.pzl).join(), lead: !!document.querySelector('#kxOpts input[data-pz="lead"]'), glass: !!document.querySelector('#kxOpts input[data-pz="glass"]'), tint: !!document.querySelector('#kxOpts input[data-pz="tint"]'), seam: !!document.querySelector('#kxOpts input[data-pz="seam"]') }));
     check("the bar: Look (🧩 Pieces | 🪟 Stained glass), Lead, Glass, Tint (no Seam in glass)", /^pieces,glass/.test(bar.looks) &&   /* 3.332.0: + stone */ bar.lead && bar.glass && bar.tint && !bar.seam, bar);
     await ev(() => { const el = document.querySelector('#kxOpts input[data-pz="glass"]'); el.value = 100; el.dispatchEvent(new Event("input")); el.dispatchEvent(new Event("change")); });
-    const solid = await ev((g1) => { const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.name === "Window"), gn = E.puzzle.genOf(L), pc = gn.pieces.find((q) => q.id !== g1.id && q.cx > 160 && q.cx < 440), F = E.flatten().getContext("2d"); return { glass: L.styles.puzzle.glass, a: [...F.getImageData(Math.round(pc.cx), Math.round(pc.cy), 1, 1).data] }; }, g1);
+    const solid = await ev((g1) => { const E = window.imageEditorInstance.E, L = window.__fxL("Window"), gn = E.puzzle.genOf(L), pc = gn.pieces.find((q) => q.id !== g1.id && q.cx > 160 && q.cx < 440), F = E.flatten().getContext("2d"); return { glass: L.styles.puzzle.glass, a: [...F.getImageData(Math.round(pc.cx), Math.round(pc.cy), 1, 1).data] }; }, g1);
     check("Glass 100 %: the panes solid (brighter than see-through over black)", solid.glass === 100 && Math.max(...solid.a.slice(0, 3)) > Math.max(...g1.pane.slice(0, 3)), solid);
     await ev(() => [...document.querySelectorAll("#kxOpts [data-pzl]")].find((x) => x.dataset.pzl === "pieces").click()); await p.waitForTimeout(400);
-    const lk1 = await ev(() => window.imageEditorInstance.E.S.layers.find((x) => x.name === "Window").styles.puzzle.look);
+    const lk1 = await ev(() => window.__fxL("Window").styles.puzzle.look);
     await ev(() => [...document.querySelectorAll("#kxOpts [data-pzl]")].find((x) => x.dataset.pzl === "glass").click()); await p.waitForTimeout(400);
-    const lk2 = await ev(() => window.imageEditorInstance.E.S.layers.find((x) => x.name === "Window").styles.puzzle.look);
+    const lk2 = await ev(() => window.__fxL("Window").styles.puzzle.look);
     check("Look: back to 🧩 Pieces and to 🪟 Stained glass again (the panes taken out kept)", lk1 === "pieces" && lk2 === "glass", [lk1, lk2]);
     // inside an elliptical selection
     await ev(() => {

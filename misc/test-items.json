@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.352.0": [
+      {
+        "id": "fx-layer-glass",
+        "text": "🧩 tool ▸ 🪟 Stained glass, set a 🪟 Mosaic picture, click your landscape: a new layer \"… - stained glass\" appears over it; the landscape shows through the glass and completely where you take a pane out; delete that layer and the landscape is untouched",
+        "where": "Image editor ▸ 🧩 Puzzle tool"
+      },
+      {
+        "id": "fx-layer-old",
+        "text": "Open a picture you puzzled / glazed before 3.352 and click it with the 🧩 tool: the effect moves onto its own FX layer with the same settings (Behind on the bar: the layer or the layers below)",
+        "where": "Image editor ▸ 🧩 Puzzle tool ▸ Behind"
+      },
+      {
+        "id": "llmchat-char-menu",
+        "text": "💬 LLM chat: click 🎭, right-click a character (or its ⋯): ✏ Edit opens its dialog; pick 🧭 Use Prompt Docker LLM - the 🧠 dropdown beside the name shows it and the character answers with the prompt docker's model",
+        "where": "Statusbar ▸ 💬 LLM chat ▸ 🎭"
+      }
+    ],
     "3.351.0": [
       {
         "id": "pano-stitch",

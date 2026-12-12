@@ -143,7 +143,8 @@
     p = el("div", { id: "qpPanel", class: "qppanel", role: "group", "aria-label": "LLM chat" });
     const ctxSel = el("select", { id: "qpCtx", title: "Which docker this chat is for - Auto follows the docker you click into; each docker has its own conversation" });
     const whoSel = el("select", { id: "qpWho", title: "Who answers: 💬 the bitGen assistant (the prompt docker's LLM - it knows the Help) or one of your characters - a specialist with its own LLM, persona and memory. ＋ Add new / ⤓ Import at the end" });
-    p.appendChild(el("div", { class: "qphead" }, [whoSel, ctxSel,
+    const llmSel = el("select", { id: "qpLlm", title: "The LLM this character thinks with" }); llmSel.hidden = true;   // 3.352.0 🧠 (static/qpwho.js)
+    p.appendChild(el("div", { class: "qphead" }, [whoSel, llmSel, ctxSel,
       el("button", { type: "button", class: "ghost", id: "qpNew", title: "A new conversation for this docker (the old one is kept in the project's chat/quick folder)", text: "🆕", onclick: () => clearChat() })]));
     p.appendChild(el("div", { id: "qpLog", class: "qplog", "aria-live": "polite" }));
     p.appendChild(el("div", { class: "qpbar" }, [el("select", { id: "qpType", title: "What ✨ Generate makes" }), el("select", { id: "qpStyle2", title: "Its style / model - the prompt docker's own list (picking here picks it there)" })]));
@@ -187,7 +188,12 @@
       if (v === "__import") { w.value = S.who; importChars(); return; }
       setWho(v);
     };
+    // 3.352.0 (Tim: "Add right click context next to a characters name in the dropdown (llmchat) to edit the character, add llm dropdown
+    // to use for that character, add \"use Prompt Docker LLM\" to the list"): our own list (right-click a name: ✏ edit, 🧠 its LLM) - static/qpwho.js
+    if (root.H3QpWho) root.H3QpWho.attach({ sel: w, llm: $("qpLlm"), chars: () => S.chars || [], who: () => S.who, fill: () => fillWho(), say, llmName,
+      pick: (v) => { if (v === "__new") addNew(); else if (v === "__import") importChars(); else setWho(v); } });
     fillWho();
+    if (root.H3QpWho && S.who) root.H3QpWho.fillLlm(S.who);
     setCtx(S.auto ? S.last : LS.get("ctx", "general"), true);
   }
   /* 3.348.0 🎭 who answers */
@@ -204,7 +210,8 @@
     S.who = String(name || ""); LS.set("who", S.who);
     const w = $("qpWho"); if (w && w.value !== S.who) { if (![...w.options].some((o) => o.value === S.who)) w.innerHTML = whoOptions((S.chars || []).concat(S.who ? [S.who] : []), S.who); w.value = S.who; }
     const t = $("qpText"); if (t) t.placeholder = S.who ? `Enter = ask ${S.who} · Shift+Enter = new line · ✨ = generate` : "Enter = chat · Shift+Enter = new line · ✨ = generate";
-    say(S.who ? `🎭 ${S.who} answers now - its own LLM, persona and memory` : ""); load();
+    say(S.who ? `🎭 ${S.who} answers now - its own LLM, persona and memory (right-click the name: ✏ edit, 🧠 its LLM)` : ""); load();
+    if (root.H3QpWho) root.H3QpWho.fillLlm(S.who);                         // 3.352.0 🧠
   }
   /** ＋ Add new character: the Video docker's NEW (its dialog) */
   function addNew() {
@@ -336,7 +343,7 @@
   async function talk(t) {
     const name = S.who, key = convo();
     S.msgs.push({ role: "user", text: t }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();
-    const go = async () => { const r = await root.fetch("/api/quick/talk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, text: t }) }); return r.json().catch(() => ({ ok: false, error: "HTTP " + r.status })); };
+    const go = async () => { const r = await root.fetch("/api/quick/talk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, text: t, llm_file: llmName() }) }); return r.json()   /* 3.352.0: the prompt docker's pick, for 🧭 */.catch(() => ({ ok: false, error: "HTTP " + r.status })); };
     let j;
     try { j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("🎭 " + name + " is thinking", go) : await go(); } catch (e) { j = { ok: false, error: e.message || String(e) }; }
     me.thinking = false;

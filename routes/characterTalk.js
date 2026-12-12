@@ -2,7 +2,7 @@
 // routes/index.js. Tim: "assign an llm to them so they can become real and learn and interact with each other and me".
 //   POST /api/characters/talk   {name, text, turns?, project?} -> {ok, name, reply, llm, recalled, knowledge}
 //                               | {ok:false, need:"llm", error} when the character has no LLM of its own yet
-//   POST /api/characters/llm    {name, llm_file} -> {ok, character} (its own model; "" = none)
+//   POST /api/characters/llm    {name, llm_file} -> {ok, character} (its own model; "" = none; 3.352.0 "@prompt" = the prompt docker's LLM)
 //   GET  /api/characters/mind?name=  -> {name, id, llm_file, files, days, last, knowledge, voice}
 // 3.340.0 🌱 learning (lib/characterLearn.js) - nothing is believed until Tim says ✓:
 //   POST /api/characters/learn            {name, turns? | lines? + room? (3.341.0: a room's lines, the seated names)} -> {ok, items (new proposals), skipped, pending} | {ok:false, need:"llm"}
@@ -18,7 +18,7 @@ function mount(app) {
   const send = (res, e) => res.status(e.status || 500).json({ ok: false, error: String((e && e.message) || e) });
   app.post("/api/characters/talk", async (req, res) => {
     const b = req.body || {};
-    try { res.json(await M().talk(core(), { name: String(b.name || ""), text: String(b.text || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined })); }
+    try { res.json(await M().talk(core(), { name: String(b.name || ""), text: String(b.text || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "" })); }
     catch (e) { send(res, e); }
   });
   app.post("/api/characters/llm", (req, res) => {

@@ -899,7 +899,15 @@
     let impactArmed = false;                                                 // 3.339.0: 💥 the next click sets the impact
     let pendingCount = 0, lastPreset = "";                                    // 3.346.0: 🎛 a preset's piece count waits for the layer it goes on (its width : height)
     const PR = () => root.PCPuzzlePresets || null;
-    let newLayer = !!store.get("newlayer", false);                           // 3.347.0: ➕ the effect on a new FX layer over the one clicked
+    // 3.352.0 (Tim: "the puzzle tools are not making new layers ... all of the fx need to go on a separate layer (adjustment layer) that will
+    // keep them editable and non destructive"): EVERY effect goes on its own FX layer over the layer clicked - no more "on the layer itself"
+    // (E.puzzle.apply stays for scripts); a layer that still carries an effect from before is moved onto an FX layer when it is clicked
+    const newLayer = true;
+    /** 3.352.0: an FX layer's SOURCE stays visible under it when what is behind / in a hole is "the picture" (🪟 the glass over the landscape:
+        it shows through the panes and completely where a pane is out) - otherwise it is hidden and the layers below it show (a 🧩 jigsaw's holes) */
+    const keepSrc = (p) => { const o = norm(p); return !!o.src && o.look !== "pieces" && o.look !== "bullets" && o.hole === "picture"; };
+    const srcOf = (N) => { const o = pzOf(N) ? norm(pzOf(N)) : null; if (!o || !o.src) return null; return S.layers.find((x) => x.id === o.src && x !== N) || (o.srcName ? S.layers.find((x) => x.name === o.srcName && x !== N) : null) || null; };
+    function syncSrc(N) { const L = srcOf(N); if (L) L.visible = keepSrc(pzOf(N)); }
     const strip = (o) => { const x = Object.assign({}, o); delete x.removed; delete x.box; delete x.on; delete x.holes; delete x.impact; delete x.src; delete x.srcName; return x; };   // 3.339.0: + the bullet holes / impact (per layer)
     let opt = strip(norm(store.get("opt", {}))), nRandom = clamp(+store.get("nrandom", 3) || 3, 1, 999);
     const pzOf = (L) => { const p = L && L.styles && L.styles.puzzle; return p && p.on ? p : null; };
@@ -961,16 +969,31 @@
       const N = E.makeLayer(L.name + " - " + word.replace(/^\S+ /, ""), W, H, "pixel"); N.canvas.getContext("2d").drawImage(L.canvas, 0, 0);
       if (L.parent != null) N.parent = L.parent;
       const p = norm(Object.assign({}, opt, counted(box), patch || {}, { on: true, removed: [], holes: [], box, src: L.id, srcName: L.name }));
-      if (p.hole === "picture") p.hole = "clear";
-      N.styles = { puzzle: p };
-      const idx = S.layers.indexOf(L), ok = E.structOp(word + " on a new layer", () => { L.visible = false; S.layers.splice(idx + 1, 0, N); S.active = idx + 1; });
+      const keep = keepSrc(p), rest = Object.assign({}, L.styles); delete rest.puzzle;
+      N.styles = keep ? { puzzle: p } : Object.assign(JSON.parse(JSON.stringify(rest)), { puzzle: p });   // 3.352.0: hidden under it -> its drop shadow / styles drawn by the FX layer (a copy)
+      const idx = S.layers.indexOf(L), ok = E.structOp(word + " on a new layer", () => { L.visible = keep; S.layers.splice(idx + 1, 0, N); S.active = idx + 1; });
       if (!ok) return false;
       ev("ie_puzzle_newlayer", generate(p).pieces.length);
-      say(`➕ ${word} on a new layer "${N.name}" over "${L.name}" (hidden under it - the effect uses its pixels, live); what is visible below shows through${look === "glass" ? " the glass" : ""} and where pieces are taken out - change anything on the bar`);
+      say(keep ? `➕ ${word} on its own FX layer "${N.name}" over "${L.name}" - "${L.name}" shows ${look === "glass" ? "through the glass" : "behind it"} and completely where a ${look === "glass" ? "pane" : "piece"} is taken out; nothing of it is changed - change anything on the bar`
+        : `➕ ${word} on its own FX layer "${N.name}" over "${L.name}" (hidden under it - the effect uses its pixels, live; nothing of it is changed); the layers below show where pieces are taken out - change anything on the bar`);
       return N;
     }
-    /** a click / a Filter command: on the layer itself, or (➕ New layer) on an FX layer over it */
-    const make = (L, patch) => (newLayer ? !!asNewLayer(L, patch) : apply(L, patch));
+    /** 3.352.0: a layer with an effect ON IT (made before FX layers) -> the same effect on an FX layer over it, the layer left as it is (one undo step) */
+    function toFx(L) {
+      const p0 = pzOf(L); if (!p0 || norm(p0).src || !L.canvas) return false;
+      const W = L.canvas.width, H = L.canvas.height, o = norm(p0), word = LOOKWORD[o.look] || "🧩 puzzle";
+      const N = E.makeLayer(L.name + " - " + word.replace(/^\S+ /, ""), W, H, "pixel"); N.canvas.getContext("2d").drawImage(L.canvas, 0, 0);
+      if (L.parent != null) N.parent = L.parent;
+      const p = norm(Object.assign({}, p0, { src: L.id, srcName: L.name })), keep = keepSrc(p), rest = Object.assign({}, L.styles); delete rest.puzzle;
+      N.styles = keep ? { puzzle: p } : Object.assign({}, rest, { puzzle: p });     // its drop shadow goes with the effect when the layer is hidden under it
+      const idx = S.layers.indexOf(L), ok = E.structOp(word + " moved to an FX layer", () => { L.styles = keep ? rest : {}; L.visible = keep; S.layers.splice(idx + 1, 0, N); S.active = idx + 1; });
+      if (!ok) return false;
+      ev("ie_puzzle_tofx", 1);
+      say(`➕ the ${word.replace(/^\S+ /, "")} on "${L.name}" is on its own FX layer now ("${N.name}") - "${L.name}" is back as it was${keep ? " and shows through it" : " (hidden under it)"}; click a piece again to take it out, change anything on the bar`);
+      return N;
+    }
+    /** a click / a Filter command: always on an FX layer over the layer (3.352.0) */
+    const make = (L, patch) => !!asNewLayer(L, patch);
     /** the FX layer's picture: its source layer's pixels (3.347.0), else its own */
     function picOf(L) { const p = pzOf(L); if (!p || !L.canvas) return L && L.canvas; return fromSource(env, norm(p), L.canvas, L.canvas.width, L.canvas.height); }
     /** the layer becomes a puzzle over its own pixels (the bar's style / rows / cols …) - one undo step */
@@ -1051,7 +1074,7 @@
     }
     /** change the layer's puzzle (live = while a slider moves; one undo step when it is let go) */
     function put(L, patch, live, label) {
-      const f = (x) => { x.styles = Object.assign({}, x.styles); x.styles.puzzle = norm(Object.assign({}, pzOf(x), patch, { on: true })); };
+      const f = (x) => { x.styles = Object.assign({}, x.styles); x.styles.puzzle = norm(Object.assign({}, pzOf(x), patch, { on: true })); syncSrc(x); };   // 3.352.0: its source shown / hidden by Behind
       if (live) E.liveSet(L, f); else E.setLayer(L, label || "🧩 puzzle", f);
     }
     /** a new cut (style / rows / cols / knob / seed): the pieces change, so all are put back */
@@ -1080,6 +1103,8 @@
     }
     function putBack(L0) { const L = L0 || E.layer(); if (!pzOf(L) || !norm(pzOf(L)).removed.length) return false; put(L, { removed: [] }, false, "🧩 put all pieces back"); say("🧩 every piece back in"); return true; }
     function off(L0) { const L = L0 || E.layer(); if (!pzOf(L)) return false; E.setLayer(L, "🧩 remove the puzzle", (x) => { x.styles = Object.assign({}, x.styles); x.styles.puzzle = Object.assign({}, x.styles.puzzle, { on: false }); }); say("🧩 the puzzle is off \"" + L.name + "\" (Ctrl+Z brings it back)"); return true; }
+    /** 3.352.0: the name things made from an FX layer go by - its source's ("Photo piece 3", "Photo cut lines"), else the layer's own */
+    const nameOf = (L) => { const o = pzOf(L) ? norm(pzOf(L)) : null; return (o && o.src && o.srcName) || L.name; };
     /** ⧉ each piece (not taken out) its own layer - its pixels with its shading baked in, the layer's other effects (its drop shadow) kept */
     function toLayers(L0) {
       const L = L0 || E.layer(), g = genOf(L); if (!g) { say("🧩 the layer is not a puzzle"); return false; }
@@ -1089,7 +1114,7 @@
       const made = [];
       const ok = E.structOp("🧩 pieces to layers", () => {
         keep.forEach((pc, k) => {
-          const N = E.makeLayer(L.name + " piece " + (pc.id + 1), W, H, "pixel"), ng = N.canvas.getContext("2d");
+          const N = E.makeLayer(nameOf(L) + " piece " + (pc.id + 1), W, H, "pixel"), ng = N.canvas.getContext("2d");
           ng.save(); ng.clip(path2d(pc.segs)); ng.drawImage(whole, 0, 0); ng.restore();
           for (const key of ["opacity", "fillOpacity", "blend", "visible", "label"]) if (L[key] != null) N[key] = L[key];
           if (L.styles) { N.styles = JSON.parse(JSON.stringify(L.styles)); delete N.styles.puzzle; }
@@ -1098,14 +1123,14 @@
         S.layers.splice(idx, 1, ...made.slice().reverse());
         S.active = S.layers.indexOf(made[0]);
       });
-      if (ok) { ev("ie_puzzle_layers", made.length); say(`🧩 "${L.name}" is now ${made.length} piece layers - move them about with the Move tool; Ctrl+Z puts the puzzle back`); }
+      if (ok) { ev("ie_puzzle_layers", made.length); say(`🧩 "${nameOf(L)}" is now ${made.length} piece layers - move them about with the Move tool; Ctrl+Z puts the puzzle back${nameOf(L) !== L.name ? ` ("${nameOf(L)}" itself is kept, hidden)` : ""}`); }
       return ok;
     }
     /** ✂ the cut lines as a stroke-only shape layer over the layer (each edge once; the border too unless border === false) */
     function cutLayer(L0, border) {
       const L = L0 || E.layer(), g = genOf(L); if (!g) { say("🧩 the layer is not a puzzle"); return false; }
       const subs = edgesOf(g, border !== false).map((e) => subOf(e.segs, false)), idx = S.layers.indexOf(L);
-      const N = E.makeLayer(L.name + " cut lines", S.w, S.h, "shape");
+      const N = E.makeLayer(nameOf(L) + " cut lines", S.w, S.h, "shape");
       N.shape = Object.assign({}, D().SHAPE_DEFAULT, { kind: "path", path: { subs }, fillOn: false, strokeOn: true, stroke: "#ff0000", strokeW: 1 });
       if (D().rasterize) D().rasterize(N);
       const ok = E.structOp("✂ puzzle cut lines", () => { S.layers.splice(idx + 1, 0, N); S.active = idx + 1; });
@@ -1117,7 +1142,7 @@
     async function exportCut(L0, border) {
       const L = L0 || E.layer(), g = genOf(L); if (!g) { say("🧩 the layer is not a puzzle"); return null; }
       const edges = edgesOf(g, border !== false), mmpp = 25.4 / dpi(), W = L.canvas.width, H = L.canvas.height;
-      const stem = String(L.name || "puzzle").replace(/[^A-Za-z0-9 ._()-]+/g, "_").trim() || "puzzle";
+      const stem = String(nameOf(L) || "puzzle").replace(/[^A-Za-z0-9 ._()-]+/g, "_").trim() || "puzzle";
       const files = [{ name: stem + " - cut lines.svg", data: svgOf(edges, W, H, mmpp, L.name + " - cut lines"), deflate: true }, { name: stem + " - cut lines.dxf", data: dxfOf(edges, H, mmpp), deflate: true },
         { name: "README.txt", data: `The puzzle's cut lines, each edge once, in mm at ${dpi()} dpi (the page is ${(W * mmpp).toFixed(1)} x ${(H * mmpp).toFixed(1)} mm): the .svg (red hairlines) for vinyl cutters and laser software, the .dxf (layer CUT, polylines) for CNC.\n`, deflate: true }];
       const work = async () => {
@@ -1159,10 +1184,10 @@
           + btn("presetsave", "💾", "Save these settings as your own preset (★ Yours)") + (/^u:/.test(lastPreset) && mine.some((x) => x.id === lastPreset) ? btn("presetdel", "🗑", "Delete your preset \"" + esc(lastPreset.slice(2)) + "\"") : "") + `<span class="sep"></span>` : "";
         let h = Object.entries(LOOKS).map(([id, lab]) => `<button class="ghost kxsm${opt.look === id ? " on" : ""}" type="button" data-pzl="${id}" title="${{ glass: "Stained glass: raised lead lines on every cut, see-through panes tinted jewel colours", stone: "A stone wall: each piece a stone cut from a texture (granite, sandstone, slate or a picture), mortar between them" }[id] || "Jigsaw pieces: rounded edges and seams"}">${lab}</button>`).join("")
           // 3.339.0 (Tim: "we add them to a dropdown in puzzles"): 💥 / 🔫 movie FX
-          + `<label title="➕ New layer: the effect goes on a NEW layer over the one you click (that one is hidden under it, kept as it is - the effect uses its pixels, live); what is visible below shows through the glass and where pieces are taken out. Pick the FX layer later and change anything here"><input type="checkbox" data-pznew="1"${newLayer ? " checked" : ""}> ➕ New layer</label>`
-          + (fxL ? `<span style="color:var(--pc-dim)" title="This is an FX layer: the effect cuts &quot;${srcN}&quot; (hidden under it) - paint on that layer and the effect follows; the layers below show through"> ➕ FX layer of "${srcN}"</span>` : "")
+          + (fxL ? `<span style="color:var(--pc-dim)" title="This is an FX layer: the effect is drawn from &quot;${srcN}&quot;, which is never changed - paint on that layer and the effect follows; delete the FX layer and it is gone"> ➕ FX layer of "${srcN}"</span>`
+            : `<span style="color:var(--pc-dim)" title="Every effect goes on its own FX layer over the layer you click - that layer is never changed; pick the FX layer later and change anything here (3.352.0)"> ➕ on its own FX layer</span>`)
           + `<label title="Movie FX: 💥 shattered glass with a hole (click a shard to knock it out) or 🔫 bullet holes (click to place each)">FX <select data-pzfx="1"><option value="">—</option>${FXLOOKS.map((id) => `<option value="${id}"${opt.look === id ? " selected" : ""}>${FX[id]}</option>`).join("")}</select></label>`
-          + (opt.look !== "pieces" ? `<label title="${gl ? "What is behind the glass: this layer's own picture (the glass sits on it - see-through panes show it, a pane taken out shows it; it saves solid), or the layers under it (the panes and holes see-through to them)" : `What a hole shows: the layer's own picture (as if the ${opt.look === "stone" ? "stones sit" : "glass sits"} over it - it saves as that, not white), see-through to the layers under it${bu ? ", or a dark hole" : ""}`}">${gl ? "Behind" : "Hole"} <select data-pzh="1">${Object.keys(HOLES).filter((k) => (bu ? k !== "picture" : k !== "dark") && !(fxL && k === "picture")).map((k) => `<option value="${k}"${opt.hole === k || (fxL && k === "clear" && opt.hole === "picture") ? " selected" : ""}>${fxL && k === "clear" ? "🏞 the layers below" : HOLES[k]}</option>`).join("")}</select></label>` : "")
+          + (opt.look !== "pieces" ? `<label title="${gl ? "What is behind the glass: this layer's own picture (the glass sits on it - see-through panes show it, a pane taken out shows it; it saves solid), or the layers under it (the panes and holes see-through to them)" : `What a hole shows: the layer's own picture (as if the ${opt.look === "stone" ? "stones sit" : "glass sits"} over it - it saves as that, not white), see-through to the layers under it${bu ? ", or a dark hole" : ""}`}">${gl ? "Behind" : "Hole"} <select data-pzh="1">${Object.keys(HOLES).filter((k) => (bu ? k !== "picture" : k !== "dark")).map((k) => `<option value="${k}"${opt.hole === k ? " selected" : ""}>${fxL && k === "picture" ? `🖼 "${srcN}" (shown under it)` : fxL && k === "clear" ? "🏞 the layers below it" : HOLES[k]}</option>`).join("")}</select></label>` : "")
           + `<span class="sep"></span>`;   // 3.331.0
         h = pre + h;                                                           // 3.346.0: 🎛 the presets first
         if (opt.look === "pieces") h += Object.entries(STYLES).map(([id, lab]) => `<button class="ghost kxsm${opt.style === id ? " on" : ""}" type="button" data-pzs="${id}" title="${{ classic: "Classic jigsaw pieces with round knobs", square: "Pieces with square knobs", wonky: "Hand-cut: the knobs and corners wander", broken: "Broken tiles: irregular cracked pieces, no knobs - a broken-tile mosaic", unique: "Unique: curvy rows, every piece its own size and shape - a piece can meet two or three above or below it (like a 260-piece Unique puzzle)" }[id]}">${lab}</button>`).join("") + `<span class="sep"></span>`;
@@ -1233,8 +1258,11 @@
           };
         });
         const setLook = (look) => {                                          // 3.339.0: the buttons and the FX dropdown
-          opt.look = look; impactArmed = false; store.set("opt", opt);
+          const was = opt.look; opt.look = look; impactArmed = false;
+          if (was === "pieces" && look !== "pieces") opt.hole = "";               // 3.352.0: a jigsaw's holes are always see-through - the glass / stones get their own default (🖼 the picture behind)
+          store.set("opt", opt);
           const cur = pzOf(L()), patch = { look: opt.look };
+          if (cur && was === "pieces" && look !== "pieces") patch.hole = "";
           if (cur && opt.look !== "pieces" && cur.style !== "broken") Object.assign(patch, { style: "broken", removed: [] });   // 3.333.0: glass / stone = broken tiles only (new shapes: all back in)
           // 3.339.0: 💥 has its own shards and 🔫 no pieces - into / out of either, all back in and the hole its default for the look
           if (cur && cur.look !== opt.look && (FXLOOKS.includes(cur.look) || FXLOOKS.includes(opt.look))) Object.assign(patch, { removed: [], hole: "" });
@@ -1244,7 +1272,6 @@
         const fs = o.querySelector("[data-pzfx]"); if (fs) fs.onchange = () => setLook(fs.value || "pieces");   // 3.339.0: 💥 / 🔫
         const ti = o.querySelector("[data-pztint]"); if (ti) ti.onchange = () => { opt.tintOn = ti.checked; store.set("opt", opt); if (pzOf(L())) busy("Tinting the glass", () => put(L(), { tintOn: opt.tintOn }, false, ti.checked ? "🎨 tint the glass" : "🎨 the picture's colours")); else E.renderOptions(); };   // 3.347.0
         const tm2 = o.querySelector("[data-pztm]"); if (tm2) tm2.onchange = () => { opt.tintMode = tm2.value; store.set("opt", opt); if (pzOf(L())) busy("Tinting the glass", () => put(L(), { tintMode: opt.tintMode }, false, "🎨 tint")); else E.renderOptions(); };
-        const nl = o.querySelector("[data-pznew]"); if (nl) nl.onchange = () => { newLayer = nl.checked; store.set("newlayer", newLayer); say(newLayer ? "➕ the next click puts the effect on a new layer over the layer you click (the layers below show through)" : "the next click puts the effect on the layer itself"); };   // 3.347.0
         const ps = o.querySelector("[data-pzpre]"); if (ps) { ps.onkeydown = (e) => e.stopPropagation(); ps.onchange = () => { if (ps.value) preset(ps.value); }; }   // 3.346.0 🎛
         const ks = o.querySelector("[data-pzk]"); if (ks) ks.onchange = () => { opt.bulletKind = ks.value; store.set("opt", opt); say(`🔫 the next holes: ${BKINDS[opt.bulletKind]}`); if (pzOf(L())) put(L(), { bulletKind: opt.bulletKind }, false, "🔫 " + BKINDS[opt.bulletKind]); };
         const hs = o.querySelector("[data-pzh]");                            // 3.339.0: what a hole shows
@@ -1282,19 +1309,20 @@
       },
       down(e, fx, fy) {
         const cur = E.layer(), gc = genOf(cur), cp = pzOf(cur) ? norm(pzOf(cur)) : null;
+        if (cp && !cp.src) { busy("Moving the effect to its own FX layer", () => toFx(cur)); return false; }   // 3.352.0: an effect from before, on the layer itself
         if (cp && cp.look === "bullets") { busy("Making a bullet hole", () => bulletAt(cur, fx, fy)); return false; }   // 3.339.0: 🔫
         if (cp && SHAT(cp.look) && impactArmed) { busy("Shattering the glass", () => impactAt(cur, fx, fy)); return false; }   // 3.339.0: 💥
         if (gc && cp && SHAT(cp.look)) { const id = pieceAt(gc, fx, fy); if (id === 0 && cp.holeSize > 0) { say("💥 that is the hole - Hole on the bar sets its size"); return false; } }
         if (gc) { const id = pieceAt(gc, fx, fy); if (id >= 0) { busy(norm(pzOf(cur)).removed.includes(id) ? "Putting the piece back" : "Taking the piece out", () => toggle(cur, id)); return false; } }
         const i = E.reflect && E.reflect.pickAt ? E.reflect.pickAt(fx, fy) : S.active, L = i >= 0 ? S.layers[i] : null;
         const g = genOf(L);
+        if (g && !norm(pzOf(L)).src) { if (S.active !== i) E.setActive(i); busy("Moving the effect to its own FX layer", () => toFx(L)); return false; }   // 3.352.0
         if (g) { if (S.active !== i) E.setActive(i); const id = pieceAt(g, fx, fy); if (id >= 0) busy("Taking the piece out", () => toggle(L, id)); else { E.renderOptions(); E.drawOverlay(); } return false; }
         if (!okLayer(L)) { say("🧩 click a layer - a picture, a shape, a text - to cut it into puzzle pieces"); return false; }
         if (S.active !== i) E.setActive(i);
         const sc = S.sel && E.selCanvas ? E.selCanvas() : null;                 // 3.331.0: a selection = only inside it (a new layer cut to it)
         if (sc) { busy("Cutting the selection into " + ({ glass: "stained glass", stone: "stones", shatter: "shattered glass", bullets: "a layer to shoot" }[opt.look] || "pieces"), () => inSelection(L, sc)); return false; }
-        if (newLayer) { busy("Making a new FX layer over \"" + L.name + "\"", () => asNewLayer(L)); return false; }   // 3.347.0: ➕
-        busy("Cutting \"" + L.name + "\" into pieces", () => apply(L)); return false;
+        busy("Making a new FX layer over \"" + L.name + "\"", () => asNewLayer(L)); return false;   // 3.347.0 ➕ (3.352.0: always)
       },
       move() { /* clicks only */ },
       up() { /* clicks only */ },
@@ -1314,6 +1342,7 @@
         const L = E.layer(), sc = S.sel && E.selCanvas ? E.selCanvas() : null;
         if (okLayer(L) && sc) busy("Cutting the selection into stained glass", () => inSelection(L, sc));
         else if (okLayer(L) && !pzOf(L)) busy("Leading the glass", () => make(L));
+        else if (pzOf(L) && !norm(pzOf(L)).src) busy("Moving the effect to its own FX layer", () => { const N = toFx(L); if (N) put(N, { look: "glass" }, false, "🪟 stained glass"); });   // 3.352.0
         else if (pzOf(L)) busy("Leading the glass", () => put(L, { look: "glass" }, false, "🪟 stained glass"));
       }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
       E.ui.addCmd("flt.stone", "🧱 Stone Wall…", "", () => {          // 3.332.0: the puzzle tool set to a stone wall (broken tiles = stones)
@@ -1321,11 +1350,12 @@
         const L = E.layer(), sc = S.sel && E.selCanvas ? E.selCanvas() : null;
         if (okLayer(L) && sc) busy("Cutting the selection into stones", () => inSelection(L, sc));
         else if (okLayer(L) && !pzOf(L)) busy("Cutting the stones", () => make(L));
+        else if (pzOf(L) && !norm(pzOf(L)).src) busy("Moving the effect to its own FX layer", () => { const N = toFx(L); if (N) put(N, { look: "stone", style: opt.style }, false, "🧱 stone wall"); });   // 3.352.0
         else if (pzOf(L)) busy("Cutting the stones", () => put(L, { look: "stone", style: opt.style }, false, "🧱 stone wall"));
       }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
       E.ui.addCmd("flt.puzzle", "🧩 Puzzle Pieces…", "", () => { E.setTool("puzzle"); if (!pzOf(E.layer())) busy("Cutting the layer into pieces", () => make(E.layer())); }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
     }
-    E.puzzle = { busy, refit, inSelection, textureFromImage, mosaicFromImage, bulletAt, impactAt, apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt), preset, savePreset, deletePreset, asNewLayer, newLayer: (v) => { if (v != null) { newLayer = !!v; store.set("newlayer", newLayer); } return newLayer; } };   // 3.347.0: + ➕   // 3.346.0: + 🎛
+    E.puzzle = { busy, refit, inSelection, textureFromImage, mosaicFromImage, bulletAt, impactAt, apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt), preset, savePreset, deletePreset, asNewLayer, toFx, keepSrc, newLayer: () => newLayer };   // 3.352.0: always a new FX layer   // 3.347.0: + ➕   // 3.346.0: + 🎛
   }
   api.install = install;
   root.PCPuzzle = api;

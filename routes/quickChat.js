@@ -17,7 +17,7 @@ function mount(app) {
   app.post("/api/quick/note", json, (req, res) => { const b = req.body || {}; try { res.json(Q.note(String(b.ctx || "general"), { text: b.text, gen: b.gen })); } catch (e) { res.status(e.status || 500).json({ error: e.message }); } });
   app.post("/api/quick/clear", json, (req, res) => res.json(Q.clear(String((req.body || {}).ctx || "general"))));
   // 3.348.0 🎭 talk to a character (its own LLM / memory): {name, text} -> {ok, name, reply, llm} | {ok:false, need:"llm", error}
-  app.post("/api/quick/talk", json, async (req, res) => { const b = req.body || {}; try { res.json(await Q.talkWith(String(b.name || ""), String(b.text || ""), { project: b.project || undefined })); } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }); } });
+  app.post("/api/quick/talk", json, async (req, res) => { const b = req.body || {}; try { res.json(await Q.talkWith(String(b.name || ""), String(b.text || ""), { project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "" })); } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }); } });
   app.post("/api/quick/chat", json, async (req, res) => {
     const b = req.body || {};
     if (!String(b.text || "").trim()) return res.status(400).json({ error: "say something first" });

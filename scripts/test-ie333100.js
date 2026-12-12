@@ -30,7 +30,7 @@ const far = P.reliefRGBA(P.distField(on, W, H, 43), W, H, { depth: 80, fillet: 4
 check("the flat middle of a piece is skipped (nothing drawn past the fillet), the rounded edge still shaded", far[(2 * W + 2) * 4 + 3] === 0 && far[(2 * W + 17) * 4 + 3] > 0);
 const SRC = fs.readFileSync(path.join(IE, "pcpuzzle.js"), "utf8"), DOC = fs.readFileSync(path.join(IE, "pcdoc.js"), "utf8");
 check("the busy pill (H3Busy.heavy, painted first) on every tool action: a click on a layer / a piece, a recut, 🎲, Remove N, Put back, pieces to layers, cut lines, the Look, Filter",
-  /function busy\(words, fn\)/.test(SRC) && /H\.heavy\("🧩 " \+ words/.test(SRC) && /busy\("Cutting \\"" \+ L\.name/.test(SRC) && /Taking the piece out", \(\) => toggle/.test(SRC) && /busy\("Cutting the pieces", \(\) => recut/.test(SRC)
+  /function busy\(words, fn\)/.test(SRC) && /H\.heavy\("🧩 " \+ words/.test(SRC) && /busy\("(Cutting|Making a new FX layer over) \\"" \+ L\.name/.test(SRC) /* 3.352.0: always an FX layer */ && /Taking the piece out", \(\) => toggle/.test(SRC) && /busy\("Cutting the pieces", \(\) => recut/.test(SRC)
   && /random: "Taking pieces out", back: "Putting the pieces back", (refit: "Fitting the pieces to the layer", )?layers: "Making a layer per piece", cut: "Drawing the cut lines"/.test(SRC) && /busy\(\{ glass: "Leading the glass"/.test(SRC));
 check("the distance field kept per cut (Depth / Fillet / Light° / Lead only redo the shading); the overlay drawn over the puzzle's box only",
   /distCache\.get\(dkey\)/.test(SRC) && /distField\(on, w, h, 43\)/.test(SRC) && /const t = env\.newCanvas\(r\.c\.width, r\.c\.height\)/.test(SRC));

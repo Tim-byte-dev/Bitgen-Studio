@@ -35,15 +35,18 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       E.addLayer(C, "cats"); E.setActive(E.S.layers.indexOf(C)); E.setTool("puzzle"); E.renderOptions();
     }, name);
     await setup("fx347-glass.png");
-    const bar0 = await ev(() => { const c = document.querySelector("#kxOpts [data-pznew]"); return { box: !!c, on: c && c.checked }; });
-    check("the 🧩 bar has ☐ ➕ New layer (off by default)", bar0.box && bar0.on === false, bar0);
-    await ev(() => { const c = document.querySelector("#kxOpts [data-pznew]"); c.checked = true; c.dispatchEvent(new Event("change")); [...document.querySelectorAll("#kxOpts [data-pzl]")].find((x) => x.dataset.pzl === "glass").click(); }); await settle();
+    // 3.352.0: no ☐ ➕ New layer any more - every effect goes on its own FX layer (the bar says so)
+    const bar0 = await ev(() => ({ box: !!document.querySelector("#kxOpts [data-pznew]"), says: /on its own FX layer/.test(document.getElementById("kxOpts").textContent) }));
+    check("the 🧩 bar: no ☐ New layer - it says ➕ on its own FX layer (3.352.0: always)", !bar0.box && bar0.says, bar0);
+    await ev(() => { [...document.querySelectorAll("#kxOpts [data-pzl]")].find((x) => x.dataset.pzl === "glass").click(); }); await settle();
     const u0 = await ev(() => window.imageEditorInstance.E.S.undo.length);
     await ev(() => window.imageEditorInstance.E.tools.puzzle.down({}, 150, 200)); await settle();
+    const shown = await ev(() => window.imageEditorInstance.E.S.layers.find((x) => x.name === "Cats").visible);   // 3.352.0: Behind = the picture (the default) -> Cats shows under the glass
+    await ev(() => { const E = window.imageEditorInstance.E; E.puzzle.put(E.layer(), { hole: "clear" }, false, "the layers below"); }); await settle();   // 🏞 the layers below it -> Cats hidden
     const a = await ev((u0) => { const E = window.imageEditorInstance.E, N = E.layer(), C = E.S.layers.find((x) => x.name === "Cats"), pz = E.puzzle.of(N);
       return { names: E.S.layers.map((x) => x.name), active: N.name, catsHidden: C.visible === false, src: pz && pz.src === C.id, srcName: pz && pz.srcName, look: pz && pz.look, catsPz: !!E.puzzle.of(C), undo: E.S.undo.length - u0, chip: /FX layer of "Cats"/.test(document.getElementById("kxOpts").textContent), below: /the layers below/.test(document.getElementById("kxOpts").textContent) }; }, u0);
-    check("➕ then a click on \"Cats\": a new FX layer right over it with the 🪟 stained glass (src = Cats), Cats hidden under it and left as it was, ONE undo step; the bar names it and offers 🏞 the layers below",
-      a.names.join("|") === "Background|Cats|Cats - stained glass" && a.active === "Cats - stained glass" && a.catsHidden && a.src && a.srcName === "Cats" && a.look === "glass" && !a.catsPz && a.undo === 1 && a.chip && a.below, a);
+    check("a click on \"Cats\": a new FX layer right over it with the 🪟 stained glass (src = Cats), Cats SHOWN under it (Behind = the picture), 🏞 the layers below hides it - left as it was, one undo step each; the bar names it",
+      a.names.join("|") === "Background|Cats|Cats - stained glass" && a.active === "Cats - stained glass" && shown === true && a.catsHidden && a.src && a.srcName === "Cats" && a.look === "glass" && !a.catsPz && a.undo === 2 && a.chip && a.below, Object.assign({ shown }, a));
     // panes out: the landscape fully; through a pane: the landscape mixed in
     const r = await ev(() => { const E = window.imageEditorInstance.E, N = E.layer(), g = E.puzzle.genOf(N), pc = g.pieces.find((x) => x.cx < 250 && x.cy > 150 && x.cy < 250 && x.area > 2000) || g.pieces[0], other = g.pieces.find((x) => x.cx > 420 && x.cy > 150);
       E.puzzle.put(N, { removed: [pc.id], glass: 60 });
@@ -73,7 +76,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       pz.name === "Cats - puzzle" && pz.src === "Cats" && Math.abs(pz.hole[1] - 0xc0) < 14 && pz.hole[0] < 40 && pz.piece[0] > 150 && pz.piece[1] < 90 && pz.nb === true, pz);
     // 🪟 the picture's colours / 🎨 Tint / Reflection
     await setup("fx347-tint.png");
-    const tr = await ev(() => { const E = window.imageEditorInstance.E, C = E.S.layers.find((x) => x.name === "Cats"); E.puzzle.newLayer(false); E.puzzle.apply(C, { look: "glass", rows: 3, cols: 4, glass: 100, hole: "picture", tintOn: false, reflect: 0 });
+    const tr = await ev(() => { const E = window.imageEditorInstance.E, C = E.S.layers.find((x) => x.name === "Cats"); E.puzzle.apply(C, { look: "glass", rows: 3, cols: 4, glass: 100, hole: "picture", tintOn: false, reflect: 0 });
       const g = E.puzzle.genOf(C), pc = g.pieces.find((x) => x.cx < 250 && x.cy > 120 && x.cy < 280) || g.pieces[0], px = () => Array.from(E.flatten().getContext("2d").getImageData(Math.round(pc.cx), Math.round(pc.cy), 1, 1).data);
       E.renderOptions(); const plain = px(), bar = { tint: !!document.querySelector("#kxOpts [data-pztint]"), refl: !!document.querySelector('#kxOpts input[data-pz="reflect"]'), tm: !!document.querySelector("#kxOpts [data-pztm]") };
       E.puzzle.put(C, { tintOn: true, tintMode: "color", tintColor: "#00ff00", tint: 100 }); const tinted = px();
