@@ -159,7 +159,7 @@
     { k: "s", tools: [["clone", "Clone Stamp Tool"]] },
     { k: "y", tools: [["histbrush", "History Brush Tool"]] },
     { k: "e", tools: [["erase", "Eraser Tool"], ["bgerase", "Background Eraser Tool"], ["magicerase", "Magic Eraser Tool"]] },
-    { k: "g", tools: [["gradient", "Gradient Tool"], ["dropshadow", "Drop Shadow Tool (press in a layer, drag)"], ["transparency", "Transparency Tool (press in a layer, drag: from x % to y % opacity)"], ["blend", "Blend Tool (press on a vector shape, drag to another)"], ["contour", "Contour Tool (press in a layer, drag out or in)"], ["distort", "Distort Tool (push / pull, zipper, twister - press on a vector shape, drag)"], ["envelope", "Envelope Tool (a box of nodes round a shape or a text - drag them to bend it)"], ["meshfill", "Mesh Fill Tool (a grid of colour nodes over a shape)"], ["fill", "Paint Bucket Tool"], ["reflect", "Reflection Tool (🪞 gloss on a shape, a mirror or water under it)"], ["puzzle", "Puzzle Tool (🧩 cut a layer into jigsaw pieces - click a piece to take it out)"]] },   // 2.830.0: + the transparency gradient (pctransp.js)   // 2.829.0: + the interactive drop shadow (pcshadowtool.js)
+    { k: "g", name: "FX", tools: [["gradient", "Gradient Tool"], ["dropshadow", "Drop Shadow Tool (press in a layer, drag)"], ["transparency", "Transparency Tool (press in a layer, drag: from x % to y % opacity)"], ["blend", "Blend Tool (press on a vector shape, drag to another)"], ["contour", "Contour Tool (press in a layer, drag out or in)"], ["distort", "Distort Tool (push / pull, zipper, twister - press on a vector shape, drag)"], ["envelope", "Envelope Tool (a box of nodes round a shape or a text - drag them to bend it)"], ["meshfill", "Mesh Fill Tool (a grid of colour nodes over a shape)"], ["fill", "Paint Bucket Tool"], ["reflect", "Reflection Tool (🪞 gloss on a shape, a mirror or water under it)"], ["puzzle", "Puzzle Tool (🧩 cut a layer into jigsaw pieces - click a piece to take it out)"]] },   // 2.830.0: + the transparency gradient (pctransp.js)   // 2.829.0: + the interactive drop shadow (pcshadowtool.js)
     // 3.135.0 (Tim: "group anything you can on the toolbar to simplify the left toolbar"): the Paint Bucket back in the Gradient
     // group (both are G - Shift+G cycles them, as before)
     { k: "r", tools: [["blurtool", "Blur Tool"], ["sharpen", "Sharpen Tool"], ["smudge", "Smudge Tool"]] },
@@ -487,13 +487,14 @@
       const t = cur[g.k] && g.tools.some(([x]) => x === cur[g.k]) ? cur[g.k] : g.tools[0][0];
       const b = doc.createElement("button");
       const more = g.tools.length > 1 || (g.acts && g.acts.length);
-      b.className = "ghost ietool" + (more ? " grp" : ""); b.dataset.tool = t; b.dataset.tools = g.tools.map(([x]) => x).join(","); b.dataset.group = g.k;
+      b.className = "ghost ietool" + (more ? " grp" : ""); b.dataset.tool = t; b.dataset.tools = g.tools.map(([x]) => x).join(","); b.dataset.group = g.k; if (g.name) b.dataset.groupName = g.name;   // 3.339.0: the G group is named FX (Tim)
       const fk = /^f\d+$/.test(g.k);     // 2.425.0: an F key - pressing it again cycles (Shift+F5 stays Fill…)
-      const paint = (id) => { b.dataset.tool = id; b.innerHTML = svg(id); b.title = `${toolName(id)} (${g.k.toUpperCase()}${g.tools.length > 1 ? (fk ? ", " + g.k.toUpperCase() + " again cycles" : ", Shift+" + g.k.toUpperCase() + " cycles") + "; right-click for the others" : ""})`; };
+      const paint = (id) => { b.dataset.tool = id; b.innerHTML = svg(id); b.title = `${g.name ? g.name + " ▸ " : ""}${toolName(id)} (${g.k.toUpperCase()}${g.tools.length > 1 ? (fk ? ", " + g.k.toUpperCase() + " again cycles" : ", Shift+" + g.k.toUpperCase() + " cycles") + "; right-click for the others" : ""})`; };
       paint(t);
       b.onclick = () => { closeFly(); E.setTool(b.dataset.tool); };
       const openFly = () => {
         closeFly(); fly = doc.createElement("div"); fly.className = "pcfly";
+        if (g.name) { const hd = doc.createElement("div"); hd.className = "pcflyhd"; hd.style.cssText = "pointer-events:none;opacity:.6;font-size:11px;letter-spacing:.08em;padding:2px 8px"; hd.textContent = g.name; fly.appendChild(hd); }   // 3.339.0: FX
         for (const [id, n] of g.tools) {
           const d = doc.createElement("div"); d.className = id === S.tool ? "on" : ""; d.innerHTML = `${svg(id).replace("<svg", '<svg style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6"')}<span>${esc(n)}</span><span class="k">${g.k.toUpperCase()}</span>`;
           d.onclick = () => { cur[g.k] = id; store.set("groups", cur); paint(id); closeFly(); E.setTool(id); };
@@ -1226,7 +1227,7 @@
         const walk = (list, path) => { for (const it of list) { if (it === sep) continue; if (typeof it === "object") walk(it.items, path + " ▸ " + it.label); else { const c = CMD.get(it); if (c && c.key && !c.hidden) rows.push([path + " ▸ " + c.label.replace("…", ""), c.key]); } } };
         walk(items, name);
       }
-      const tools = GROUPS.filter((g) => g && !g.hidden).map((g) => [g.tools.map(([, n]) => n.replace(/ Tool$/, "")).join(" / "), g.k.toUpperCase() + (g.tools.length > 1 ? (/^f\d+$/.test(g.k) ? " (again cycles)" : " (Shift cycles)") : "")]);
+      const tools = GROUPS.filter((g) => g && !g.hidden).map((g) => [(g.name ? g.name + ": " : "") + g.tools.map(([, n]) => n.replace(/ Tool$/, "")).join(" / "), g.k.toUpperCase() + (g.tools.length > 1 ? (/^f\d+$/.test(g.k) ? " (again cycles)" : " (Shift cycles)") : "")]);
       const extra = [["Prompt docker (anywhere, not while typing)", "P"], ["Quick mask", "Q"], ["Default colours / swap", "D / X"], ["Brush size", "[ / ]"], ["Tool opacity 10…100 %", "1 … 0"], ["Panels / all panels", "Tab / Shift+Tab"], ["Pan", "Space-drag"], ["Free transform: proportional / free / 15°", "corner / Shift-corner / Shift-rotate"]];
       dialog("Keyboard Shortcuts", `<div style="max-height:60vh;overflow:auto"><table style="width:100%;border-collapse:collapse">${rows.concat([["— Tools —", ""]], tools, [["— More —", ""]], extra).map(([a, b]) => `<tr><td style="padding:2px 4px;border-bottom:1px solid var(--pc-sep)">${esc(a)}</td><td style="padding:2px 4px;border-bottom:1px solid var(--pc-sep);color:var(--pc-dim);white-space:nowrap">${esc(b)}</td></tr>`).join("")}</table></div>`, () => true, { wide: true, okLabel: "Close" });
     }

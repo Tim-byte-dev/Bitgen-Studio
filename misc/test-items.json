@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.339.0": [
+      {
+        "id": "glass-hole-picture",
+        "text": "Put 🪟 stained glass on a photo and click a pane to take it out: the hole shows the photo (not white or the checkerboard); save the PNG - still the photo there. Hole ◌ see-through shows the layer under it instead",
+        "where": "Image editor ▸ 🧩 Puzzle tool (FX group) ▸ 🪟 Stained glass, Hole"
+      },
+      {
+        "id": "glass-mosaic",
+        "text": "With stained glass on a layer, press 🎨 Mosaic picture… and pick a picture or an .svg: every pane takes that picture's colour there; lower Glass % and the layer under the glass shows through; ✕ turns it off",
+        "where": "Image editor ▸ 🧩 Puzzle tool ▸ 🪟 Stained glass ▸ 🎨 Mosaic picture…"
+      },
+      {
+        "id": "fx-shatter-bullets",
+        "text": "FX ▾ ▸ 💥 Shattered glass, click a layer: shards round a hole (Hole % sizes it, ◎ Impact point then a click moves it, click a shard to knock it out). FX ▾ ▸ 🔫 Bullet holes: click the layer, then each click is a bullet hole; click one to take it away",
+        "where": "Image editor ▸ 🧩 Puzzle tool ▸ FX ▾"
+      }
+    ],
     "3.338.0": [
       {
         "id": "talk-card",

@@ -15,7 +15,7 @@
  *                      own drop shadow then falls into it), and over the layer each piece is shaded as a real piece: DEPTH = how strong
  *                      the light and shade on its rounded edges are, FILLET = how wide that rounding is (px), the light from LIGHT°
  *                      (135 = the top left), SEAM = the cut line between pieces (px, colour).
- *   THE 🧩 TOOL        (G group, after the Reflection tool): click a layer = it becomes a puzzle (the bar's style / rows / cols, over
+ *   THE 🧩 TOOL        (FX group - key G -, after the Reflection tool): click a layer = it becomes a puzzle (the bar's style / rows / cols, over
  *                      the layer's own pixels); click a piece = take it out (a clean hole) or put it back; the bar: the style,
  *                      Rows, Cols, Knob (Jagged for broken tiles), 🎲 a new cut, DEPTH and FILLET, Light°, Seam, ✕ Remove N at random,
  *                      ↺ Put all back, ⧉ Pieces to layers (each piece its own layer, shading kept), ✂ Cut-line layer, ⤓ .svg + .dxf,
@@ -33,8 +33,15 @@
   const DEF = { on: true, style: "classic", rows: 4, cols: 6, seed: 1, knob: 22, removed: [], seam: 1, seamColor: "#000000", depth: 45, fillet: 5, light: 135, box: null,
     look: "pieces", lead: 6, leadColor: "#3b3b3b", glass: 75, tint: 70,   // 3.331.0: 🪟 stained glass (look, lead px, lead colour, glass %, tint %)
     texture: "granite", texLayer: 0, texName: "", mortar: 6, mortarColor: "#8c857a", stoneTint: 0,
-    texMap: "shuffle", picLayer: 0, picName: "" };   // 3.333.0: 🧱 stones from a picture in place | shuffled; 🪟 the glass's picture (a layer)   // 3.332.0: 🧱 stone wall (texture, its layer, mortar px + colour)
+    texMap: "shuffle", picLayer: 0, picName: "",
+    // 3.339.0 (Tim): what a hole shows ("picture" = the layer's own picture under the glass / stones; "clear" = see-through; "dark" = a
+    // bullet hole), 💥 shattered glass (the hole's size %, the impact point 0..1 in the box; rows = rings, cols = cracks), 🔫 bullet holes
+    // ([x, y, r, seed] in layer px; bullet = the next hole's size), 🪟 the mosaic picture (a hidden layer: each pane its average colour)
+    hole: "", holeSize: 12, impact: null, holes: [], bullet: 14, mosaicLayer: 0, mosaicName: "" };   // 3.333.0: 🧱 stones from a picture in place | shuffled; 🪟 the glass's picture (a layer)   // 3.332.0: 🧱 stone wall (texture, its layer, mortar px + colour)
   const LOOKS = { pieces: "🧩 Pieces", glass: "🪟 Stained glass", stone: "🧱 Stone wall" };
+  const FX = { shatter: "💥 Shattered glass", bullets: "🔫 Bullet holes" };   // 3.339.0: movie FX looks - in the bar's FX dropdown (LOOKS are buttons)
+  const FXLOOKS = Object.keys(FX);
+  const HOLES = { picture: "🖼 the picture", clear: "◌ see-through", dark: "● dark" };   // 3.339.0: what a hole shows
   const TEXTURES = { granite: "Granite", sandstone: "Sandstone", slate: "Slate", marble: "Marble", wood: "Wood", terracotta: "Terracotta", basalt: "Basalt", layer: "A picture (a layer)" };   // 3.332.0; 3.334.0: + marble, wood, terracotta, basalt
   /** 3.331.0: the jewel colours a stained-glass pane is tinted with (one per pane, from the seed) */
   const GLASS = ["#b3122e", "#1d3fa8", "#138a3a", "#e09a12", "#6b2a9a", "#0e8c8c", "#2a62d8", "#f2c418", "#d9487a", "#c9dde0", "#7a1f12", "#4c9e2f"];
@@ -49,7 +56,7 @@
     }
     o.rows = Math.round(o.rows); o.cols = Math.round(o.cols); o.seed = Math.round(o.seed);
     if (!/^#[0-9a-f]{6}$/i.test(String(o.seamColor))) o.seamColor = DEF.seamColor;
-    if (!LOOKS[o.look]) o.look = "pieces";                                   // 3.331.0: 🪟
+    if (!LOOKS[o.look] && !FX[o.look]) o.look = "pieces";                                   // 3.331.0: 🪟
     if (o.look !== "pieces") o.style = "broken";   // 3.333.0 (Tim: "don't use the standard puzzle pieces with the round nubs for stained glass or stone wall")
     o.texMap = o.texMap === "place" ? "place" : "shuffle"; o.picLayer = Math.max(0, Math.round(+o.picLayer) || 0); o.picName = String(o.picName || "").slice(0, 120);
     for (const [k, a, b] of [["lead", 1, 40], ["glass", 5, 100], ["tint", 0, 100]]) { const v = +o[k]; o[k] = Number.isFinite(v) ? clamp(v, a, b) : DEF[k]; }
@@ -58,6 +65,15 @@
     o.mortar = Number.isFinite(+o.mortar) ? clamp(+o.mortar, 0, 40) : DEF.mortar; o.stoneTint = Number.isFinite(+o.stoneTint) ? clamp(+o.stoneTint, 0, 100) : 0; o.texLayer = Math.max(0, Math.round(+o.texLayer) || 0); o.texName = String(o.texName || "").slice(0, 120);
     if (!/^#[0-9a-f]{6}$/i.test(String(o.mortarColor))) o.mortarColor = DEF.mortarColor;
     o.removed = Array.from(new Set((Array.isArray(o.removed) ? o.removed : []).map((v) => Math.round(+v)).filter((v) => Number.isFinite(v) && v >= 0))).sort((a, b) => a - b);
+    // 3.339.0: the hole (Tim: "when a piece is removed show the layer behind it" - the picture the glass / stones sit on), 💥 / 🔫 / mosaic
+    if (!HOLES[o.hole] || (o.hole === "dark" && o.look !== "bullets") || (o.hole === "picture" && o.look === "bullets")) o.hole = o.look === "bullets" ? "dark" : o.look === "pieces" ? "clear" : "picture";
+    if (o.look === "pieces") o.hole = "clear";
+    o.holeSize = Number.isFinite(+o.holeSize) ? clamp(+o.holeSize, 0, 80) : DEF.holeSize;
+    o.impact = Array.isArray(o.impact) && o.impact.length === 2 && o.impact.every((v) => Number.isFinite(+v)) ? o.impact.map((v) => clamp(Math.round(+v * 1000) / 1000, 0, 1)) : [0.5, 0.5];
+    o.bullet = Number.isFinite(+o.bullet) ? clamp(+o.bullet, 3, 120) : DEF.bullet;
+    o.holes = (Array.isArray(o.holes) ? o.holes : []).filter((h) => Array.isArray(h) && h.length >= 3 && h.slice(0, 3).every((v) => Number.isFinite(+v))).slice(0, 400)
+      .map((h) => [Math.round(+h[0] * 10) / 10, Math.round(+h[1] * 10) / 10, clamp(+h[2], 2, 150), Math.round(+h[3]) || 1]);
+    o.mosaicLayer = Math.max(0, Math.round(+o.mosaicLayer) || 0); o.mosaicName = String(o.mosaicName || "").slice(0, 120);
     o.box = Array.isArray(o.box) && o.box.length === 4 && o.box.every((v) => Number.isFinite(+v)) && +o.box[2] >= 1 && +o.box[3] >= 1 ? o.box.map((v) => Math.round(+v * 100) / 100) : null;
     return o;
   }
@@ -210,14 +226,40 @@
     });
     return { pieces, edges };
   }
+  /* ---------------- 3.339.0 💥 shattered glass: cracks out from the impact point, rings round it, the hole in the middle ---------------- */
+  /** rows = the rings, cols = the radial cracks; the HOLE (piece 0) is the jagged area inside the first ring (holeSize % of the box's
+   *  smaller side, 0 = no hole); every other piece a shard between two cracks and two rings; the far ring runs past the box */
+  function shatterCut(o) {
+    const [bx, by, bw, bh] = o.box, cx = bx + o.impact[0] * bw, cy = by + o.impact[1] * bh, N = clamp(o.cols, 5, 40), R = clamp(o.rows, 2, 30);
+    const far = Math.hypot(Math.max(cx - bx, bx + bw - cx), Math.max(cy - by, by + bh - cy)) * 1.2 / Math.cos(Math.PI / N), r0 = Math.max(2, (o.holeSize / 100) * Math.min(bw, bh) * 0.5);
+    const q = rngOf(o.seed, 21), ang = []; for (let i = 0; i < N; i++) ang.push(((i + (q() - 0.5) * 0.7) / N) * Math.PI * 2);
+    const jag = (o.knob / 40) * 0.35;
+    // ring k radius: geometric from r0 to far (denser near the impact, as real glass breaks); each point jittered
+    const rad = []; for (let k = 0; k <= R; k++) rad.push(r0 * Math.pow(far / r0, k / R));
+    const P = (k, i) => { const rr = rngOf(o.seed, 22, k, i); const a = ang[(i % N + N) % N] + (k ? (rr() - 0.5) * 0.12 : 0), r = rad[k] * (k === R ? 1 : 1 + (rr() - 0.5) * jag); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; };
+    const pts = []; for (let k = 0; k <= R; k++) { pts.push([]); for (let i = 0; i < N; i++) pts[k].push(P(k, i)); }
+    const edges = [], E2 = new Map(), pieces = [];
+    // each crack a little crooked: 3 kinks across it, the same for both shards either side of it (seeded by the crack's two ends)
+    const crook = (a, b) => { const r = rngOf(o.seed, 24, Math.round(a[0] + b[0]), Math.round(a[1] + b[1])), dx = b[0] - a[0], dy = b[1] - a[1], L2 = Math.hypot(dx, dy) || 1, nx = -dy / L2, ny = dx / L2, pts = [a];
+      for (let k = 1; k <= 3; k++) { const t = k / 4 + (r() - 0.5) * 0.08, d = (r() - 0.5) * L2 * (0.05 + jag * 0.5); pts.push([a[0] + dx * t + nx * d, a[1] + dy * t + ny * d]); }
+      pts.push(b); const segs = []; for (let k = 0; k + 1 < pts.length; k++) segs.push(lineSeg(pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1])); return segs; };
+    const edge = (a, b, border) => { const key = a.join() + "|" + b.join(), kr = b.join() + "|" + a.join(); let e = E2.get(key) || E2.get(kr);
+      if (!e) { e = { id: edges.length, a, b, segs: crook(a, b), border: !!border, p: [] }; edges.push(e); E2.set(key, e); } return e; };
+    const loop = (poly, id, extra) => { const segs = [], eids = []; for (let k = 0; k < poly.length; k++) { const A = poly[k], B = poly[(k + 1) % poly.length], e = edge(A, B, false); e.p.push(id); segs.push(...(e.a === A ? e.segs : revSegs(e.segs))); eids.push(e.id); }
+      pieces.push(finishPiece(Object.assign({ id, segs, edges: eids }, extra))); };
+    loop(pts[0].slice(), 0, { r: 0, c: 0, hole: true });                         // the hole
+    for (let k = 0; k < R; k++) for (let i = 0; i < N; i++) loop([pts[k][i], pts[k + 1][i], pts[k + 1][(i + 1) % N], pts[k][(i + 1) % N]], pieces.length, { r: k + 1, c: i });
+    return { pieces, edges, impact: [cx, cy], r0 };
+  }
   const cache = new Map();
   /** the cut: {o, pieces: [{id, r, c, segs (a closed loop), poly, bb, cx, cy, area, edges}], edges: [{id, a, b, segs, border, p: [piece ids]}]}
    *  (null without a box) - remembered by its numbers */
   function generate(p) {
     const o = norm(p); if (!o.box) return null;
-    const key = [o.style, o.rows, o.cols, o.seed, o.knob, o.box.join(",")].join("|");
+    const key = [o.look === "shatter" ? "shatter" : o.look === "bullets" ? "bullets" : o.style, o.rows, o.cols, o.seed, o.knob, o.box.join(","), o.look === "shatter" ? o.holeSize + ":" + o.impact.join(",") : ""].join("|");
     if (cache.has(key)) return cache.get(key);
-    const g = Object.assign({ o, key }, o.style === "broken" ? brokenCut(o) : gridCut(o));
+    // 3.339.0: 💥 its own cut; 🔫 no pieces (the holes are placed one by one)
+    const g = Object.assign({ o, key }, o.look === "shatter" ? shatterCut(o) : o.look === "bullets" ? { pieces: [], edges: [] } : o.style === "broken" ? brokenCut(o) : gridCut(o));
     cache.set(key, g); if (cache.size > 12) cache.delete(cache.keys().next().value);
     return g;
   }
@@ -360,7 +402,7 @@
     }
     return out;
   }
-  const api = { TEXTURES, stoneTexture, STYLES, LOOKS, GLASS, glassColor, leadRGBA, DEF, norm, rngOf, generate, pieceAt, edgesOf, subOf, flattenSegs, revSegs, svgOf, dxfOf, distField, heightAt, reliefRGBA, polyArea };
+  const api = { TEXTURES, stoneTexture, STYLES, LOOKS, FX, FXLOOKS, HOLES, shatterCut, GLASS, glassColor, leadRGBA, DEF, norm, rngOf, generate, pieceAt, edgesOf, subOf, flattenSegs, revSegs, svgOf, dxfOf, distField, heightAt, reliefRGBA, polyArea };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
   /* ================================ the canvases pcdoc.styled draws ================================ */
@@ -424,19 +466,112 @@
     g.globalCompositeOperation = "source-over";
     return c;
   }
+  /** 3.339.0: the pieces taken out (+ 💥's hole) show the layer's own picture (hole "picture" - Tim: "when a piece is removed show the
+   *  layer behind it ... when it is saved it just looks white"): src drawn into those pieces, inside the layer's shape */
+  function holesOf(gen, o) { return (gen.pieces || []).filter((pc) => o.removed.includes(pc.id) || (pc.hole && o.holeSize > 0)); }
+  function fillHoles(env, c, gen, o, src, W, H) {
+    const hs = holesOf(gen, o); if (!hs.length || o.hole !== "picture") return c;
+    const m = env.newCanvas(W, H), mg = m.getContext("2d"); mg.fillStyle = "#000"; for (const pc of hs) mg.fill(path2d(pc.segs));
+    mg.globalCompositeOperation = "source-in"; mg.drawImage(src, 0, 0);
+    const g = c.getContext("2d"); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;   // (the glass's context may still carry its Glass % alpha)
+    g.globalCompositeOperation = "destination-out"; g.drawImage(m, 0, 0); g.globalCompositeOperation = "source-over"; g.drawImage(m, 0, 0); g.restore();
+    return c;
+  }
+  /** 3.339.0 🪟 mosaic (Tim: "the stained glass will become a mosaic of that picture"): each pane's average colour of the picture laid over
+   *  the box (cover-fit) - remembered per cut + picture */
+  const mosaicCache = new Map();
+  function mosaicColors(env, gen, pic) {
+    const key = gen.key + "|" + (pic._mkey || (pic._mkey = Math.random().toString(36).slice(2))) + "|" + pic.width + "x" + pic.height;
+    if (mosaicCache.has(key)) return mosaicCache.get(key);
+    const [bx, by, bw, bh] = gen.o.box, k = Math.min(1, 512 / Math.max(bw, bh)), w = Math.max(1, Math.round(bw * k)), h = Math.max(1, Math.round(bh * k));
+    const pb = boxOfCanvas(pic, pic.width, pic.height) || [0, 0, pic.width, pic.height];   // the picture where it is on its (page-size) layer
+    const pc = env.newCanvas(w, h), pg = pc.getContext("2d"), s = Math.max(w / pb[2], h / pb[3]);
+    pg.drawImage(pic, pb[0], pb[1], pb[2], pb[3], (w - pb[2] * s) / 2, (h - pb[3] * s) / 2, pb[2] * s, pb[3] * s);
+    const px = pg.getImageData(0, 0, w, h).data, idc = env.newCanvas(w, h), ig = idc.getContext("2d");
+    ig.setTransform(k, 0, 0, k, -bx * k, -by * k);
+    gen.pieces.forEach((p, i) => { const n = i + 1; ig.fillStyle = `rgb(${n & 255},${(n >> 8) & 255},0)`; ig.fill(path2d(p.segs)); });
+    const ids = ig.getImageData(0, 0, w, h).data, sum = gen.pieces.map(() => [0, 0, 0, 0]);
+    for (let i = 0; i < w * h; i++) { if (ids[i * 4 + 3] < 250) continue; const n = ids[i * 4] + (ids[i * 4 + 1] << 8) - 1; const a = sum[n]; if (!a || px[i * 4 + 3] < 20) continue; a[0] += px[i * 4]; a[1] += px[i * 4 + 1]; a[2] += px[i * 4 + 2]; a[3]++; }
+    const out = sum.map((a) => (a[3] ? `rgb(${Math.round(a[0] / a[3])},${Math.round(a[1] / a[3])},${Math.round(a[2] / a[3])})` : "rgb(128,128,128)"));
+    mosaicCache.set(key, out); if (mosaicCache.size > 4) mosaicCache.delete(mosaicCache.keys().next().value);
+    return out;
+  }
+  /** 3.339.0 💥 shattered glass: the picture through the shards (each a little shifted and lighter / darker), white cracks with a dark
+   *  edge, the hole (picture = clean, clear = see-through) - the shards taken out by click as holes too */
+  function shatterContent(env, gen, o, content, W, H) {
+    const c = env.newCanvas(W, H), g = c.getContext("2d"), d = o.depth / 100;
+    g.drawImage(content, 0, 0);
+    for (const pc of gen.pieces) {
+      if (pc.hole || o.removed.includes(pc.id)) continue;
+      const r = rngOf(o.seed, 23, pc.id), P2 = path2d(pc.segs), dx = (r() - 0.5) * 3 * d, dy = (r() - 0.5) * 3 * d;
+      if (Math.abs(dx) + Math.abs(dy) > 0.3) { g.save(); g.clip(P2); g.drawImage(content, dx, dy); g.restore(); }
+      const a = r() * 0.14 * (0.4 + d); g.fillStyle = r() < 0.55 ? `rgba(255,255,255,${a.toFixed(3)})` : `rgba(0,0,0,${(a * 0.7).toFixed(3)})`; g.fill(P2);
+    }
+    const cracks = gen.edges.filter((e) => !(e.p.length && e.p.every((id) => gen.pieces[id] && (gen.pieces[id].hole ? o.holeSize <= 0 : false))));
+    g.lineJoin = "round"; g.lineCap = "round";
+    g.save(); g.translate(0.7, 0.7); g.lineWidth = 1.6; g.strokeStyle = "rgba(0,0,0,0.35)"; strokeEdges(g, cracks); g.restore();
+    g.lineWidth = 1.1; g.strokeStyle = "rgba(255,255,255,0.85)"; strokeEdges(g, cracks);
+    g.globalCompositeOperation = "destination-in"; g.drawImage(content, 0, 0);
+    g.fillStyle = "#000"; g.globalCompositeOperation = "destination-out"; for (const pc of holesOf(gen, o)) g.fill(path2d(pc.segs));
+    g.globalCompositeOperation = "source-over";
+    return fillHoles(env, c, gen, o, content, W, H);
+  }
+  /** 3.339.0 🔫 bullet holes (Tim: "bullet holes common items for movie making"): each hole a jagged dark hole (or see-through), a scorched
+   *  ring, short radial cracks and a broken ring of cracks round it - placed by clicking */
+  function bulletPath(h) {
+    const [x, y, r, sd] = h, q = rngOf(sd, 31), n = 14, pts = [];
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, rr = r * (0.75 + q() * 0.45); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
+    const P = new (root.Path2D || Object)(); if (!P.moveTo) return null; P.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) P.lineTo(p[0], p[1]); P.closePath(); return P;
+  }
+  function bulletsContent(env, o, content, W, H) {
+    const c = env.newCanvas(W, H), g = c.getContext("2d"); g.drawImage(content, 0, 0);
+    g.globalCompositeOperation = "source-atop";
+    for (const h of o.holes) {
+      const [x, y, r, sd] = h, q = rngOf(sd, 32);
+      const sc = g.createRadialGradient(x, y, r * 0.6, x, y, r * 2.4); sc.addColorStop(0, "rgba(20,16,12,0.55)"); sc.addColorStop(1, "rgba(20,16,12,0)");
+      g.fillStyle = sc; g.beginPath(); g.arc(x, y, r * 2.4, 0, Math.PI * 2); g.fill();
+      const n = 7 + Math.floor(q() * 7), rays = [];
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + (q() - 0.5) * 0.5, len = r * (2.2 + q() * 4); let px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; const pts = [[px, py]];
+        for (let k = 1; k <= 4; k++) { const t = len * k / 4, aa = a + (q() - 0.5) * 0.35; pts.push([x + Math.cos(aa) * (r + t), y + Math.sin(aa) * (r + t)]); }
+        rays.push(pts);
+      }
+      const rings = [r * (1.7 + q() * 0.4), r * (2.8 + q() * 0.8)];
+      const draw = (w, col, off) => {
+        g.lineWidth = w; g.strokeStyle = col; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
+        for (const pts of rays) { g.moveTo(pts[0][0] + off, pts[0][1] + off); for (const p of pts.slice(1)) g.lineTo(p[0] + off, p[1] + off); }
+        for (const rr of rings) { const a0 = q() * Math.PI * 2, span = Math.PI * (0.6 + q() * 1.0); g.moveTo(x + Math.cos(a0) * rr + off, y + Math.sin(a0) * rr + off); for (let t = 1; t <= 12; t++) { const a = a0 + span * t / 12, j = rr * (1 + (q() - 0.5) * 0.08); g.lineTo(x + Math.cos(a) * j + off, y + Math.sin(a) * j + off); } }
+        g.stroke();
+      };
+      draw(Math.max(1, r * 0.14), "rgba(0,0,0,0.4)", 0.8); draw(Math.max(0.8, r * 0.09), "rgba(255,255,255,0.85)", 0);
+    }
+    g.globalCompositeOperation = "source-over";
+    for (const h of o.holes) {
+      const P = bulletPath(h); if (!P) continue; const [x, y, r] = h;
+      if (o.hole === "clear") { g.fillStyle = "#000"; g.globalCompositeOperation = "destination-out"; g.fill(P); g.globalCompositeOperation = "source-over"; }
+      else { g.save(); g.clip(P); const hg = g.createRadialGradient(x - r * 0.2, y - r * 0.2, 0, x, y, r * 1.2); hg.addColorStop(0, "#050505"); hg.addColorStop(0.75, "#141210"); hg.addColorStop(1, "#3a332b"); g.fillStyle = hg; g.fillRect(x - r * 2, y - r * 2, r * 4, r * 4); g.restore(); }
+      g.lineWidth = Math.max(0.8, r * 0.12); g.strokeStyle = "rgba(230,230,230,0.6)"; g.stroke(P);
+    }
+    g.globalCompositeOperation = "destination-in"; g.drawImage(content, 0, 0); g.globalCompositeOperation = "source-over";
+    return c;
+  }
   /** the layer with its removed pieces cut out - a CLEAN HOLE (drawn before the shadows, so the drop shadow falls into it) */
   function cutContent(env, L, content, pz, W, H) {
     const o = norm(pz); if (!o.on) return content;
+    if (o.look === "bullets") return o.holes.length ? bulletsContent(env, o, content, W, H) : content;   // 3.339.0: 🔫 (no pieces)
     const gen = genFor(pz, content, W, H), glass = o.look === "glass"; if (!gen) return content;
-    if (o.look === "stone") return stoneContent(env, gen, o, content, W, H);   // 3.332.0: 🧱
+    if (o.look === "shatter") return shatterContent(env, gen, o, content, W, H);   // 3.339.0: 💥
+    if (o.look === "stone") return fillHoles(env, stoneContent(env, gen, o, content, W, H), gen, o, content, W, H);   // 3.332.0: 🧱 (3.339.0: the holes show the picture)
     if (!o.removed.length && !glass) return content;
     const c = env.newCanvas(W, H), g = c.getContext("2d");
     // 3.333.0 (Tim: "for the stained glass we could also add a real picture behind and tint it like they do in churches"): the panes
     // show a PICTURE layer where it is (else the layer itself) - each tinted its jewel colour by MULTIPLY (light through coloured glass:
     // white turns the colour, the picture's detail stays), then cut to the layer's own shape
     const pic = glass && o.picLayer && api.layerCanvas ? api.layerCanvas(o.picLayer, o.picName) : null;
-    g.drawImage(pic || content, 0, 0);
-    if (glass && o.tint > 0) {
+    const mos = glass && o.mosaicLayer && api.layerCanvas ? api.layerCanvas(o.mosaicLayer, o.mosaicName) : null;   // 3.339.0: 🪟 a mosaic of a picture
+    if (mos) { const cols = mosaicColors(env, gen, mos); gen.pieces.forEach((pc, i) => { g.fillStyle = cols[i]; g.fill(path2d(pc.segs)); }); }
+    else g.drawImage(pic || content, 0, 0);
+    if (glass && o.tint > 0 && !mos) {
       g.globalCompositeOperation = "multiply"; g.globalAlpha = o.tint / 100;
       for (const pc of gen.pieces) { g.fillStyle = glassColor(o.seed, pc.id); g.fill(path2d(pc.segs)); }
       g.globalAlpha = 1;
@@ -445,9 +580,10 @@
     g.globalCompositeOperation = "destination-out"; g.fillStyle = "#000";
     for (const id of o.removed) { const pc = gen.pieces[id]; if (pc) g.fill(path2d(pc.segs)); }
     g.globalCompositeOperation = "source-over";
-    if (!glass || o.glass >= 100) return c;
+    if (!glass) return c;
+    if (o.glass >= 100) return fillHoles(env, c, gen, o, pic || content, W, H);
     const t = env.newCanvas(W, H), tg = t.getContext("2d"); tg.globalAlpha = o.glass / 100; tg.drawImage(c, 0, 0);   // see-through panes
-    return t;
+    return fillHoles(env, t, gen, o, pic || content, W, H);   // 3.339.0: a pane taken out shows the picture behind the glass
   }
   const reliefCache = new Map(), distCache = new Map();
   /** the pieces' light and shade (DEPTH, FILLET, LIGHT°) + the seams, over the box - remembered by its numbers */
@@ -467,22 +603,28 @@
     }
     const rgba = reliefRGBA(dist, w, h, stone ? Object.assign({}, o, { inset: o.mortar / 2, groove: 0.28 }) : o);   // 3.332.0: 🧱 the stone faces above the sunk mortar
     const c = env.newCanvas(w, h), cg = c.getContext("2d"), id = cg.createImageData(w, h); id.data.set(rgba); cg.putImageData(id, 0, 0);
-    if (glass) {                                                             // 3.331.0: 🪟 the raised lead cames over the panes
-      const l = env.newCanvas(w, h), lg = l.getContext("2d"), li = lg.createImageData(w, h); li.data.set(leadRGBA(dist, w, h, o)); lg.putImageData(li, 0, 0); cg.drawImage(l, 0, 0);
+    let lead = null;
+    if (glass) {                                                             // 3.331.0: 🪟 the raised lead cames over the panes (3.339.0: kept apart - it stays round a pane taken out)
+      const l = env.newCanvas(w, h), lg = l.getContext("2d"), li = lg.createImageData(w, h); li.data.set(leadRGBA(dist, w, h, o)); lg.putImageData(li, 0, 0); lead = l;
     } else if (o.seam > 0 && !stone) { cg.translate(-x0, -y0); cg.globalAlpha = 0.75; cg.lineWidth = o.seam; cg.strokeStyle = o.seamColor; strokeEdges(cg, gen.edges.filter((e) => !e.border)); }
-    const out = { c, x0, y0 };
+    const out = { c, x0, y0, lead };
     reliefCache.set(key, out); if (reliefCache.size > 6) reliefCache.delete(reliefCache.keys().next().value);
     return out;
   }
   /** over the layer (content = its pixels with the holes cut): each piece shaded as a real piece, the seams between them */
   function drawRelief(env, L, content, pz, W, H, g, src) {
     const o = norm(pz); if (!o.on || (!(o.depth > 0) && !(o.seam > 0) && o.look === "pieces")) return;
+    if (o.look === "shatter" || o.look === "bullets") return;                 // 3.339.0: 💥 / 🔫 draw their own cracks
     const gen = genFor(pz, null, W, H); if (!gen) return;
     const r = reliefOf(env, gen, o, W, H); if (!r) return;
     // 3.331.0: over the puzzle's box only (not a whole-page canvas each redraw)
     const t = env.newCanvas(r.c.width, r.c.height), tg = t.getContext("2d"); tg.drawImage(r.c, 0, 0);
     // 🪟 the lead keeps to the layer's own shape (src = before the cut: a pane taken out leaves its lead frame), the pieces' shading to the cut
-    tg.globalCompositeOperation = "destination-in"; tg.drawImage(o.look === "glass" && src ? src : content, -r.x0, -r.y0); tg.globalCompositeOperation = "source-over";
+    tg.globalCompositeOperation = "destination-in"; tg.drawImage(o.look === "glass" && src ? src : content, -r.x0, -r.y0);
+    // 3.339.0: no light and shade over a hole that shows the picture (a clean hole); the lead stays round it
+    if (o.look !== "pieces" && o.removed.length) { tg.globalCompositeOperation = "destination-out"; tg.translate(-r.x0, -r.y0); tg.fillStyle = "#000"; for (const id of o.removed) { const pc = gen.pieces[id]; if (pc) tg.fill(path2d(pc.segs)); } tg.setTransform(1, 0, 0, 1, 0, 0); }
+    tg.globalCompositeOperation = "source-over";
+    if (r.lead) { const l = env.newCanvas(r.c.width, r.c.height), lg = l.getContext("2d"); lg.drawImage(r.lead, 0, 0); lg.globalCompositeOperation = "destination-in"; lg.drawImage(src || content, -r.x0, -r.y0); tg.drawImage(l, 0, 0); }
     g.drawImage(t, r.x0, r.y0);
   }
   /** 3.330.0: ONE piece's light and shade on a canvas of its own box (x0, y0, w x h) - from its own outline, so a huge picture (a
@@ -495,7 +637,7 @@
     const c = newCanvas(w, h), cg = c.getContext("2d"), id = cg.createImageData(w, h); id.data.set(rgba); cg.putImageData(id, 0, 0);
     return c;
   }
-  Object.assign(api, { cutContent, drawRelief, genFor, boxOfCanvas, path2d, pieceRelief });
+  Object.assign(api, { cutContent, drawRelief, genFor, boxOfCanvas, holesOf, path2d, pieceRelief });
 
   /* ================================ the page: the 🧩 Puzzle tool ================================ */
   function install(E) {
@@ -503,7 +645,8 @@
     const S = E.S, D = () => root.PCDoc, doc = root.document, say = (t) => (E.say ? E.say(t) : null);
     const env = { newCanvas: (w, h) => { const c = doc.createElement("canvas"); c.width = w; c.height = h; return c; } };
     const store = { get: (k, d) => { try { const v = root.localStorage.getItem("pc.pz." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { root.localStorage.setItem("pc.pz." + k, JSON.stringify(v)); } catch (e) { /* fine */ } } };
-    const strip = (o) => { const x = Object.assign({}, o); delete x.removed; delete x.box; delete x.on; return x; };
+    let impactArmed = false;                                                 // 3.339.0: 💥 the next click sets the impact
+    const strip = (o) => { const x = Object.assign({}, o); delete x.removed; delete x.box; delete x.on; delete x.holes; delete x.impact; return x; };   // 3.339.0: + the bullet holes / impact (per layer)
     let opt = strip(norm(store.get("opt", {}))), nRandom = clamp(+store.get("nrandom", 3) || 3, 1, 999);
     const pzOf = (L) => { const p = L && L.styles && L.styles.puzzle; return p && p.on ? p : null; };
     const okLayer = (L) => !!(L && L.type !== "group" && L.type !== "adjust" && !L.control && !L.locked && L.canvas);
@@ -527,7 +670,9 @@
       const p = norm(Object.assign({}, opt, patch || {}, { on: true, removed: [], box }));
       E.setLayer(L, "🧩 puzzle pieces", (x) => { x.styles = Object.assign({}, x.styles); x.styles.puzzle = p; });
       const n = generate(p).pieces.length; ev("ie_puzzle", n);
-      if (p.look === "stone") say(`🧱 "${L.name}" is a stone wall - ${n} stones; Texture / Mortar / Colour on the bar, Depth / Fillet round each stone (a drop shadow gives relief)`); else say(p.look === "glass" ? `🪟 "${L.name}" is stained glass - ${n} panes, raised lead lines; Lead / Glass / Tint on the bar, click a pane to take it out` : `🧩 "${L.name}" is a ${STYLES[p.style].replace(/^\S+ /, "").toLowerCase()} puzzle of ${n} pieces - click a piece to take it out (a clean hole; give the layer a drop shadow for depth), Depth / Fillet on the bar`);
+      if (p.look === "bullets") say(`🔫 "${L.name}" is ready - click it to put a bullet hole there (Size on the bar), click a hole to take it away`);
+      else if (p.look === "shatter") say(`💥 "${L.name}" is shattered - ${n - 1} shards round a hole; click a shard to knock it out, ◎ Impact point to move the hit, Hole for its size`);
+      else if (p.look === "stone") say(`🧱 "${L.name}" is a stone wall - ${n} stones; Texture / Mortar / Colour on the bar, Depth / Fillet round each stone (a drop shadow gives relief)`); else say(p.look === "glass" ? `🪟 "${L.name}" is stained glass - ${n} panes, raised lead lines; Lead / Glass / Tint on the bar, click a pane to take it out` : `🧩 "${L.name}" is a ${STYLES[p.style].replace(/^\S+ /, "").toLowerCase()} puzzle of ${n} pieces - click a piece to take it out (a clean hole; give the layer a drop shadow for depth), Depth / Fillet on the bar`);
       return true;
     }
     /** 3.331.0 (Tim: "we could put it in a shape or selection"): the layer's pixels inside the selection become a new layer above it,
@@ -558,6 +703,37 @@
       inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const url = root.URL.createObjectURL(f), img = new root.Image();
         img.onload = () => { busy("Cutting the stones", () => textureFromImage(img, f.name)); root.URL.revokeObjectURL(url); }; img.onerror = () => say("🧱 that file is not a picture this browser reads"); img.src = url; };
       inp.click();
+    }
+    /** 3.339.0 🪟 the mosaic picture (Tim: "a button to input image or vector to stained glass properties"): a hidden layer at the bottom
+        like the stone texture; every pane its average colour of it. An .svg is drawn at the page's size (vectors have no pixels of their own) */
+    function mosaicFromImage(img, name) {
+      const L = E.layer(), iw = img.naturalWidth || img.width || S.w, ih = img.naturalHeight || img.height || S.h, k = Math.min(S.w / iw, S.h / ih, /\.svg$/i.test(name || "") ? 99 : 1);
+      const T = E.makeLayer("Mosaic picture - " + String(name || "picture").slice(0, 60), S.w, S.h, "pixel"); T.visible = false;
+      T.canvas.getContext("2d").drawImage(img, 0, 0, Math.max(1, Math.round(iw * k)), Math.max(1, Math.round(ih * k)));
+      const ok = E.structOp("🪟 mosaic picture", () => { S.layers.unshift(T); if (L) S.active = S.layers.indexOf(L); });
+      if (!ok) return false;
+      Object.assign(opt, { mosaicLayer: T.id, mosaicName: T.name }); store.set("opt", opt);
+      if (pzOf(L)) put(L, { mosaicLayer: T.id, mosaicName: T.name }, false, "🪟 mosaic picture");
+      say(`🪟 the glass is a mosaic of "${name}" - each pane its colour (a hidden layer "${T.name}" at the bottom - show it to edit it); Glass % = how much of the layer under it shows through`); return true;
+    }
+    function pickMosaic() {
+      const inp = doc.createElement("input"); inp.type = "file"; inp.accept = "image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,.svg";
+      inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const url = root.URL.createObjectURL(f), img = new root.Image();
+        img.onload = () => { busy("Leading the glass", () => mosaicFromImage(img, f.name)); root.URL.revokeObjectURL(url); }; img.onerror = () => say("🪟 that file is not a picture or a vector this browser reads"); img.src = url; };
+      inp.click();
+    }
+    /** 3.339.0 🔫 a bullet hole where it is clicked (a click on a hole takes it away); 💥 the impact point */
+    function bulletAt(L, x, y) {
+      const p = norm(pzOf(L)), i = p.holes.findIndex((h) => Math.hypot(h[0] - x, h[1] - y) <= h[2] * 0.6 + 2);
+      if (i >= 0) { put(L, { holes: p.holes.filter((_, k) => k !== i) }, false, "🔫 take a hole away"); say(`🔫 hole taken away (${p.holes.length - 1} left)`); return -1; }
+      const r = Math.max(1.5, opt.bullet / 2), h = [Math.round(x * 10) / 10, Math.round(y * 10) / 10, r, 1 + Math.floor(Math.random() * 99998)];
+      put(L, { holes: p.holes.concat([h]) }, false, "🔫 a bullet hole"); ev("ie_puzzle_bullet", p.holes.length + 1);
+      say(`🔫 ${p.holes.length + 1} bullet hole(s) - click one to take it away`); return 1;
+    }
+    function impactAt(L, x, y) {
+      const p = norm(pzOf(L)), [bx, by, bw, bh] = p.box; impactArmed = false;
+      put(L, { impact: [clamp((x - bx) / bw, 0, 1), clamp((y - by) / bh, 0, 1)], removed: [] }, false, "💥 the impact point");
+      say("💥 the glass is hit there - the cracks run out from it");
     }
     /** change the layer's puzzle (live = while a slider moves; one undo step when it is let go) */
     function put(L, patch, live, label) {
@@ -661,15 +837,27 @@
       options() {
         const p = pzOf(E.layer()); if (p) opt = strip(norm(Object.assign({}, opt, p)));
         const gl = opt.look === "glass";
-        let h = Object.entries(LOOKS).map(([id, lab]) => `<button class="ghost kxsm${opt.look === id ? " on" : ""}" type="button" data-pzl="${id}" title="${{ glass: "Stained glass: raised lead lines on every cut, see-through panes tinted jewel colours", stone: "A stone wall: each piece a stone cut from a texture (granite, sandstone, slate or a picture), mortar between them" }[id] || "Jigsaw pieces: rounded edges and seams"}">${lab}</button>`).join("") + `<span class="sep"></span>`;   // 3.331.0
+        const fx = FXLOOKS.includes(opt.look), sh = opt.look === "shatter", bu = opt.look === "bullets";
+        let h = Object.entries(LOOKS).map(([id, lab]) => `<button class="ghost kxsm${opt.look === id ? " on" : ""}" type="button" data-pzl="${id}" title="${{ glass: "Stained glass: raised lead lines on every cut, see-through panes tinted jewel colours", stone: "A stone wall: each piece a stone cut from a texture (granite, sandstone, slate or a picture), mortar between them" }[id] || "Jigsaw pieces: rounded edges and seams"}">${lab}</button>`).join("")
+          // 3.339.0 (Tim: "we add them to a dropdown in puzzles"): 💥 / 🔫 movie FX
+          + `<label title="Movie FX: 💥 shattered glass with a hole (click a shard to knock it out) or 🔫 bullet holes (click to place each)">FX <select data-pzfx="1"><option value="">—</option>${FXLOOKS.map((id) => `<option value="${id}"${opt.look === id ? " selected" : ""}>${FX[id]}</option>`).join("")}</select></label>`
+          + (opt.look !== "pieces" ? `<label title="What a hole shows: the layer's own picture (as if the ${opt.look === "stone" ? "stones sit" : "glass sits"} over it - it saves as that, not white), see-through to the layers under it${bu ? ", or a dark hole" : ""}">Hole <select data-pzh="1">${Object.keys(HOLES).filter((k) => (bu ? k !== "picture" : k !== "dark")).map((k) => `<option value="${k}"${opt.hole === k ? " selected" : ""}>${HOLES[k]}</option>`).join("")}</select></label>` : "")
+          + `<span class="sep"></span>`;   // 3.331.0
         if (opt.look === "pieces") h += Object.entries(STYLES).map(([id, lab]) => `<button class="ghost kxsm${opt.style === id ? " on" : ""}" type="button" data-pzs="${id}" title="${{ classic: "Classic jigsaw pieces with round knobs", square: "Pieces with square knobs", wonky: "Hand-cut: the knobs and corners wander", broken: "Broken tiles: irregular cracked pieces, no knobs - a broken-tile mosaic" }[id]}">${lab}</button>`).join("") + `<span class="sep"></span>`;
-        h += num("rows", "Rows", opt.rows, 1, 60, "How many rows of pieces") + num("cols", "Cols", opt.cols, 1, 60, "How many columns of pieces")
+        if (bu) h += rng("bullet", "Size", opt.bullet, 3, 120, "The next bullet hole's size (px across the hole) - click the layer to place it, click a hole to take it away", "px")
+          + rng("depth", "Cracks", opt.depth, 0, 100, "How strong the cracks and the scorch round each hole are", "%");
+        else if (sh) h += num("rows", "Rings", opt.rows, 2, 30, "How many rings of cracks round the impact") + num("cols", "Cracks", opt.cols, 5, 40, "How many cracks run out from the impact")
+          + rng("holeSize", "Hole", opt.holeSize, 0, 80, "How big the hole at the impact is (% of the layer's smaller side, 0 = no hole - only cracks)", "%")
+          + rng("knob", "Jagged", opt.knob, 5, 40, "How jagged the rings of cracks are", "%") + btn("seed", "🎲", "Another break (a new seed)")
+          + btn("impact", impactArmed ? "◎ click the impact…" : "◎ Impact point", "Then click the layer where the glass was hit - the cracks run out from there")
+          + rng("depth", "Shards", opt.depth, 0, 100, "How much each shard is shifted and catches the light", "%");
+        else h += num("rows", "Rows", opt.rows, 1, 60, "How many rows of pieces") + num("cols", "Cols", opt.cols, 1, 60, "How many columns of pieces")
           + rng("knob", opt.style === "broken" || opt.look !== "pieces" ? "Jagged" : "Knob", opt.knob, 5, 40, opt.style === "broken" || opt.look !== "pieces" ? "How jagged the cracks are" : "How big the knobs are (% of a piece's side)", "%")
           + btn("seed", "🎲", "A new cut (another seed) - the pieces change, all are put back") + `<span class="sep"></span>`
           + rng("depth", "Depth", opt.depth, 0, 100, "How strong the light and shade on each piece's rounded edges are - so it looks like a real piece", "%")
           + rng("fillet", "Fillet", opt.fillet, 0, 40, "How wide the rounding of each piece's edges is (px)", "px")
-          + rng("light", "Light°", opt.light, 0, 360, "Where the light comes from (135 = the top left)", "°")
-          + (opt.look === "stone" ? `<label title="What the stones are cut from - each stone its own patch of it (a random spot, turn and size)">Texture <select data-pzt="1">${Object.keys(TEXTURES).filter((k) => k !== "layer").map((k) => `<option value="${k}"${opt.texture === k ? " selected" : ""}>${TEXTURES[k]}</option>`).join("")}${S.layers.filter((x) => x.canvas && x !== E.layer() && x.type !== "group" && x.type !== "adjust").map((x) => `<option value="L:${x.id}"${opt.texture === "layer" && opt.texLayer === x.id ? " selected" : ""}>🖼 ${String(x.name).replace(/[<&>"]/g, "_").slice(0, 40)}</option>`).join("")}</select></label>`
+          + rng("light", "Light°", opt.light, 0, 360, "Where the light comes from (135 = the top left)", "°");
+        if (!fx) h += (opt.look === "stone" ? `<label title="What the stones are cut from - each stone its own patch of it (a random spot, turn and size)">Texture <select data-pzt="1">${Object.keys(TEXTURES).filter((k) => k !== "layer").map((k) => `<option value="${k}"${opt.texture === k ? " selected" : ""}>${TEXTURES[k]}</option>`).join("")}${S.layers.filter((x) => x.canvas && x !== E.layer() && x.type !== "group" && x.type !== "adjust").map((x) => `<option value="L:${x.id}"${opt.texture === "layer" && opt.texLayer === x.id ? " selected" : ""}>🖼 ${String(x.name).replace(/[<&>"]/g, "_").slice(0, 40)}</option>`).join("")}</select></label>`
             + btn("texfile", "📂 Picture…", "Use a picture file as the stone texture (it comes in as a hidden layer)")
             + rng("mortar", "Mortar", opt.mortar, 0, 40, "How wide the mortar joints between the stones are (px) - sunk below them", "px") + `<input type="color" data-pz="mortarColor" value="${opt.mortarColor}" title="The mortar's colour">`
             + rng("stoneTint", "Colour", opt.stoneTint, 0, 100, "How much of the layer's own colours tint the stones (0 = the texture's own)", "%")
@@ -677,25 +865,31 @@
             : gl ? `<label title="What the glass shows: the layer itself, or a picture layer where it lies - each pane tints it its colour, like a church window">Picture <select data-pzp="1"><option value="0">the layer itself</option>${S.layers.filter((x) => x.canvas && x !== E.layer() && x.type !== "group" && x.type !== "adjust").map((x) => `<option value="${x.id}"${opt.picLayer === x.id ? " selected" : ""}>🖼 ${String(x.name).replace(/[<&>"]/g, "_").slice(0, 40)}</option>`).join("")}</select></label>`
             + rng("lead", "Lead", opt.lead, 1, 40, "How wide the raised lead lines are (px)", "px") + `<input type="color" data-pz="leadColor" value="${opt.leadColor}" title="The lead's colour">`
             + rng("glass", "Glass", opt.glass, 5, 100, "How solid the glass is - less = more see-through", "%") + rng("tint", "Tint", opt.tint, 0, 100, "How strongly each pane is tinted its jewel colour (0 = the layer's own colours)", "%")
+            // 3.339.0 (Tim: "a button to input image or vector ... the stained glass will become a mosaic of that picture")
+            + btn("mosaic", opt.mosaicLayer ? "🎨 " + String(opt.mosaicName || "Mosaic").replace(/^Mosaic picture - /, "").replace(/[<&>"]/g, "_").slice(0, 18) : "🎨 Mosaic picture…", "A picture or a vector (.png .jpg .webp .svg): every pane takes its colour - the glass is a mosaic of it, still see-through (Glass %) to the layer under it")
+            + (opt.mosaicLayer ? btn("mosaicoff", "✕", "No mosaic picture - the panes tinted again") : "")
             : rng("seam", "Seam", opt.seam, 0, 10, "The cut line between pieces (px, 0 = none)", "px") + `<input type="color" data-pz="seamColor" value="${opt.seamColor}" title="The seam's colour">`);
-        if (p) {
+        if (p && bu) h += `<span class="sep"></span>` + btn("clearholes", "↺ Clear holes", "Take every bullet hole away") + btn("off", "✕ Remove", "Take the FX off this layer")
+          + `<span style="color:var(--pc-dim)"> ${norm(p).holes.length} hole(s) - click to place one, click a hole to take it away</span>`;
+        else if (p) {
           h += `<span class="sep"></span>` + `<input type="number" data-pzn="1" min="1" max="999" value="${nRandom}" style="width:42px" title="How many pieces to take out at random">` + btn("random", "✕ Remove N", "Take that many pieces out at random")
             + btn("back", "↺ Put all back", "Every piece back in") + btn("refit", "⟲ Refit", "Lay the pieces over the layer again where it is now - after moving or scaling it") + btn("layers", "⧉ Pieces to layers", "Each piece its own layer (shading kept, the layer's drop shadow on each) - move them about")
             + btn("cut", "✂ Cut-line layer", "A stroke-only layer of the cut lines over this one (each edge once, the border too) - the Laser panel's Line job cuts it")
             + btn("export", "⤓ .svg + .dxf", "The cut lines in mm (the page's dpi) for vinyl cutters, lasers and CNC - saved in the project's dtp folder and downloaded")
             + btn("off", "✕ Remove", "Take the puzzle off this layer");
-        } else h += `<span style="color:var(--pc-dim)"> click a layer (a picture, a shape, a text) to cut it into ${gl ? "stained glass" : opt.look === "stone" ? "a stone wall" : "pieces"} - with a selection: only inside it; then click a ${gl ? "pane" : "piece"} to take it out</span>`;
+        } else if (fx) h += `<span style="color:var(--pc-dim)"> click a layer (a picture, a shape, a text) to ${sh ? "shatter it - then click a shard to knock it out" : "shoot it - each click a bullet hole"}</span>`;
+        else h += `<span style="color:var(--pc-dim)"> click a layer (a picture, a shape, a text) to cut it into ${gl ? "stained glass" : opt.look === "stone" ? "a stone wall" : "pieces"} - with a selection: only inside it; then click a ${gl ? "pane" : "piece"} to take it out</span>`;
         return h;
       },
       bindOptions(o) {
         const L = () => E.layer();
         o.querySelectorAll("[data-pzs]").forEach((b) => { b.onclick = () => { opt.style = b.dataset.pzs; store.set("opt", opt); if (pzOf(L())) busy("Cutting the pieces", () => recut(L(), { style: opt.style }, "🧩 " + opt.style + " pieces")); else { E.renderOptions(); E.drawOverlay(); } }; });
         o.querySelectorAll("[data-pz]").forEach((el) => {
-          const k = el.dataset.pz, cut = ["rows", "cols", "knob"].includes(k);
+          const k = el.dataset.pz, cut = ["rows", "cols", "knob"].includes(k) || (k === "holeSize" && opt.look === "shatter");   // 3.339.0: 💥 a new hole = new shards
           el.onkeydown = (e) => e.stopPropagation();
           const val = () => (k === "seamColor" || k === "leadColor" || k === "mortarColor" ? el.value : +el.value);
           el.oninput = () => {
-            opt[k] = val(); const s = o.querySelector(`[data-pzv="${k}"]`); if (s) s.textContent = el.value + ({ knob: "%", depth: "%", fillet: "px", light: "°", seam: "px", lead: "px", glass: "%", tint: "%", mortar: "px", stoneTint: "%" }[k] || "");
+            opt[k] = val(); const s = o.querySelector(`[data-pzv="${k}"]`); if (s) s.textContent = el.value + ({ knob: "%", depth: "%", fillet: "px", light: "°", seam: "px", lead: "px", glass: "%", tint: "%", mortar: "px", stoneTint: "%", holeSize: "%", bullet: "px" }[k] || "");
             if (pzOf(L()) && !cut && el.type !== "number") { put(L(), { [k]: opt[k] }, true); }   // live: fast now (the distance field is kept per cut)
           };
           el.onchange = () => {
@@ -705,12 +899,18 @@
             if (el.type === "number") E.renderOptions(); E.drawOverlay();
           };
         });
-        o.querySelectorAll("[data-pzl]").forEach((b) => { b.onclick = () => {                     // 3.331.0: 🧩 Pieces | 🪟 Stained glass
-          opt.look = b.dataset.pzl; store.set("opt", opt);
+        const setLook = (look) => {                                          // 3.339.0: the buttons and the FX dropdown
+          opt.look = look; impactArmed = false; store.set("opt", opt);
           const cur = pzOf(L()), patch = { look: opt.look };
           if (cur && opt.look !== "pieces" && cur.style !== "broken") Object.assign(patch, { style: "broken", removed: [] });   // 3.333.0: glass / stone = broken tiles only (new shapes: all back in)
-          if (cur) busy({ glass: "Leading the glass", stone: "Cutting the stones" }[opt.look] || "Shading the pieces", () => put(L(), patch, false, { glass: "🪟 stained glass", stone: "🧱 stone wall" }[opt.look] || "🧩 puzzle pieces")); else { E.renderOptions(); E.drawOverlay(); }
-        }; });
+          // 3.339.0: 💥 has its own shards and 🔫 no pieces - into / out of either, all back in and the hole its default for the look
+          if (cur && cur.look !== opt.look && (FXLOOKS.includes(cur.look) || FXLOOKS.includes(opt.look))) Object.assign(patch, { removed: [], hole: "" });
+          if (cur) busy({ glass: "Leading the glass", stone: "Cutting the stones", shatter: "Shattering the glass", bullets: "Making the bullet holes" }[opt.look] || "Shading the pieces", () => put(L(), patch, false, { glass: "🪟 stained glass", stone: "🧱 stone wall", shatter: "💥 shattered glass", bullets: "🔫 bullet holes" }[opt.look] || "🧩 puzzle pieces")); else { E.renderOptions(); E.drawOverlay(); }
+        };
+        o.querySelectorAll("[data-pzl]").forEach((b) => { b.onclick = () => setLook(b.dataset.pzl); });   // 3.331.0: 🧩 Pieces | 🪟 Stained glass | 🧱 Stone wall
+        const fs = o.querySelector("[data-pzfx]"); if (fs) fs.onchange = () => setLook(fs.value || "pieces");   // 3.339.0: 💥 / 🔫
+        const hs = o.querySelector("[data-pzh]");                            // 3.339.0: what a hole shows
+        if (hs) hs.onchange = () => { opt.hole = hs.value; store.set("opt", opt); if (pzOf(L())) busy("Redrawing the holes", () => put(L(), { hole: opt.hole }, false, "🧩 the holes show " + HOLES[opt.hole])); };
         const ts = o.querySelector("[data-pzt]");                            // 3.332.0: 🧱 the texture (procedural, or a layer)
         if (ts) ts.onchange = () => {
           const v = ts.value, T = /^L:/.test(v) ? S.layers.find((x) => x.id === +v.slice(2)) : null;
@@ -730,6 +930,10 @@
             const k = b.dataset.pzb;
             if (k === "export") { exportCut(L()); return; }                 // its own busy pill (H3Busy.task)
             if (k === "texfile") { pickTexture(); return; }
+            if (k === "mosaic") { pickMosaic(); return; }                     // 3.339.0
+            if (k === "mosaicoff") { opt.mosaicLayer = 0; opt.mosaicName = ""; store.set("opt", opt); if (pzOf(L())) busy("Leading the glass", () => put(L(), { mosaicLayer: 0, mosaicName: "" }, false, "🪟 no mosaic picture")); else E.renderOptions(); return; }
+            if (k === "impact") { impactArmed = !impactArmed; E.renderOptions(); if (impactArmed) say("💥 click the layer where the glass was hit"); return; }
+            if (k === "clearholes") { busy("Clearing the bullet holes", () => put(L(), { holes: [] }, false, "🔫 clear the holes")); return; }
             if (k === "seed") { opt.seed = 1 + Math.floor(Math.random() * 999998); store.set("opt", opt); if (!pzOf(L())) return; }
             busy({ seed: "Cutting the pieces", random: "Taking pieces out", back: "Putting the pieces back", refit: "Fitting the pieces to the layer", layers: "Making a layer per piece", cut: "Drawing the cut lines", off: "Taking the puzzle off" }[k] || "Working",
               () => { if (k === "seed") recut(L(), { seed: opt.seed }, "🧩 a new cut"); else if (k === "random") removeRandom(L(), nRandom); else if (k === "back") putBack(L()); else if (k === "refit") refit(L()); else if (k === "layers") toLayers(L()); else if (k === "cut") cutLayer(L()); else if (k === "off") off(L()); });
@@ -737,7 +941,10 @@
         });
       },
       down(e, fx, fy) {
-        const cur = E.layer(), gc = genOf(cur);
+        const cur = E.layer(), gc = genOf(cur), cp = pzOf(cur) ? norm(pzOf(cur)) : null;
+        if (cp && cp.look === "bullets") { busy("Making a bullet hole", () => bulletAt(cur, fx, fy)); return false; }   // 3.339.0: 🔫
+        if (cp && cp.look === "shatter" && impactArmed) { busy("Shattering the glass", () => impactAt(cur, fx, fy)); return false; }   // 3.339.0: 💥
+        if (gc && cp && cp.look === "shatter") { const id = pieceAt(gc, fx, fy); if (id === 0 && cp.holeSize > 0) { say("💥 that is the hole - Hole on the bar sets its size"); return false; } }
         if (gc) { const id = pieceAt(gc, fx, fy); if (id >= 0) { busy(norm(pzOf(cur)).removed.includes(id) ? "Putting the piece back" : "Taking the piece out", () => toggle(cur, id)); return false; } }
         const i = E.reflect && E.reflect.pickAt ? E.reflect.pickAt(fx, fy) : S.active, L = i >= 0 ? S.layers[i] : null;
         const g = genOf(L);
@@ -745,7 +952,7 @@
         if (!okLayer(L)) { say("🧩 click a layer - a picture, a shape, a text - to cut it into puzzle pieces"); return false; }
         if (S.active !== i) E.setActive(i);
         const sc = S.sel && E.selCanvas ? E.selCanvas() : null;                 // 3.331.0: a selection = only inside it (a new layer cut to it)
-        if (sc) { busy("Cutting the selection into " + ({ glass: "stained glass", stone: "stones" }[opt.look] || "pieces"), () => inSelection(L, sc)); return false; }
+        if (sc) { busy("Cutting the selection into " + ({ glass: "stained glass", stone: "stones", shatter: "shattered glass", bullets: "a layer to shoot" }[opt.look] || "pieces"), () => inSelection(L, sc)); return false; }
         busy("Cutting \"" + L.name + "\" into pieces", () => apply(L)); return false;
       },
       move() { /* clicks only */ },
@@ -777,7 +984,7 @@
       }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
       E.ui.addCmd("flt.puzzle", "🧩 Puzzle Pieces…", "", () => { E.setTool("puzzle"); if (!pzOf(E.layer())) busy("Cutting the layer into pieces", () => apply(E.layer())); }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
     }
-    E.puzzle = { busy, refit, inSelection, textureFromImage, apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt) };
+    E.puzzle = { busy, refit, inSelection, textureFromImage, mosaicFromImage, bulletAt, impactAt, apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt) };
   }
   api.install = install;
   root.PCPuzzle = api;

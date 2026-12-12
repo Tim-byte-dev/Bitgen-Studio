@@ -11786,7 +11786,7 @@ exact curves, not traced pixels. One undo step puts it back together. A shape th
 
 ### 🧩 Jigsaw puzzles from any layer (3.329.0)
 
-In the image editor, the **🧩 Puzzle tool** (the G group, after the Reflection tool - Shift+G cycles; also **Filter ▸ 🧩 Puzzle
+In the image editor, the **🧩 Puzzle tool** (the FX group - key G -, after the Reflection tool - Shift+G cycles; also **Filter ▸ 🧩 Puzzle
 Pieces…**) cuts any layer - a picture, a shape, a text - into puzzle pieces. Click the layer: it becomes a live puzzle over its own
 pixels (the layer itself is unchanged, so you can still edit it). The tool's bar:
 
@@ -11859,6 +11859,25 @@ Stained glass and the stone wall always use the **broken-tile** shapes, never th
   (orange-red fired clay) and **Basalt** (near-black volcanic stone), made by bitGen Studio like Granite, Sandstone and Slate.
 - **⟲ Refit** on the 🧩 bar: a puzzle, stained glass or stone wall keeps the place it was made over. After you move, scale or paint the
   layer, Refit lays the pieces over the layer where it is now; the pieces taken out stay out. One undo step.
+
+### 🎬 Holes that show the picture, 🎨 glass mosaics, 💥 shattered glass and 🔫 bullet holes (3.339.0)
+
+- **Holes show the picture.** Take a pane out of 🪟 stained glass (or a stone out of a 🧱 stone wall) and the hole now shows
+  the picture the glass or stones sit on - the layer's own picture, or the glass's Picture layer - instead of going
+  transparent and saving white. The lead stays round the hole and there is no light and shade over it. **Hole** on the 🧩 bar
+  switches to **◌ see-through** if you want the layers under it to show instead.
+- **🎨 Mosaic picture…** (stained glass): pick a picture or a vector (.png .jpg .webp .svg). It comes in as a hidden layer at
+  the bottom, and every pane takes the average colour of the part of the picture under it, so the window becomes a mosaic of
+  that picture. **Glass %** still sets how much of the layer under the glass shows through. **✕** turns the mosaic off.
+- **FX ▾ on the 🧩 bar** has two movie effects:
+  - **💥 Shattered glass**: click a layer and it breaks into shards round a hole. **Rings** and **Cracks** set how many,
+    **Hole %** its size (0 = cracks only), **Jagged** how crooked the rings are, 🎲 another break. **◎ Impact point**, then a
+    click, moves the hit. Click a shard to knock it out (its hole shows the picture, or see-through).
+  - **🔫 Bullet holes**: click the layer, then each click is a bullet hole - a dark hole (or see-through) with a scorched rim
+    and cracks running out. **Size** sets the next hole, **Cracks** how strong the cracks are; click a hole to take it away,
+    **↺ Clear holes** for all.
+- The tool group that holds the 🧩 Puzzle tool (with Gradient, Drop Shadow, Reflection…) is now named **FX** - its tooltip and
+  right-click list say so. Its key is still **G**.
 
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
