@@ -24,6 +24,11 @@
           <label class="dim" id="chatSizeBox" title="Text size of the chat (double-click the slider = 100 %)" style="display:flex;align-items:center;gap:4px;font-size:11px">
             <span style="font-size:10px">A</span><input type="range" id="chatTextSize" min="70" max="200" step="5" value="100" style="width:90px" aria-label="Chat text size"><span style="font-size:15px">A</span><span id="chatTextSizeV" style="min-width:34px">100%</span>
           </label>
+          <!-- 3.338.0 (Tim: "assign an llm to them so they can become real and learn and interact with each other and me"): 🗣 who
+               you are talking with - the assistant, or a character with its own LLM and memory; 🧠 that character's own LLM
+               (ext/promptdock/pttalk.js -> lib/characterMind.js) -->
+          <label class="dim" id="chatTalkBox" title="Who you are talking with: the assistant, or one of your characters - it answers as itself, with its own LLM, its notes and its memory of your past conversations" style="display:flex;align-items:center;gap:4px">🗣<select id="chatTalk" aria-label="Talk with" style="max-width:170px"><option value="">the assistant</option></select></label>
+          <select id="chatTalkLlm" aria-label="The character's own LLM" style="display:none;max-width:210px"></select>
           <span id="chatnote" class="dim" style="margin-left:auto;font-size:11px"></span>
         </div>
         <!-- NO INPUT OF ITS OWN (2.85.2, by instruction): the Prompt box below

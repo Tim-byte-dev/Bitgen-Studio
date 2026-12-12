@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.338.0": [
+      {
+        "id": "talk-card",
+        "text": "Press 💬 on Kevin's card: the chat docker shows 🗣 Kevin; pick his own model in 🧠, then say hello - he answers as Kevin, under his name",
+        "where": "Video docker ▸ Characters ▸ 💬; Chat docker ▸ 🗣 / 🧠"
+      },
+      {
+        "id": "talk-memory",
+        "text": "Ask Kevin about something from his old conversations (the stats lesson plan): he remembers it; ask something he was never told (your birthday): he says he doesn't know and asks",
+        "where": "Chat docker ▸ 🗣 Kevin"
+      },
+      {
+        "id": "talk-history",
+        "text": "After talking, Kevin's bitgen/history folder has today's .hist file with the conversation and today's line in its index",
+        "where": "characters/<Kevin's id>/bitgen/history"
+      }
+    ],
     "3.337.0": [
       {
         "id": "chars-shared",

@@ -10139,6 +10139,12 @@ async function chatSend(text) {
        (lib/screenplay.js via /api/screenplay/intent) so there is one copy of
        it; anything that is not a screenplay request returns null and falls
        through to the normal chat below. */
+    /* 3.338.0: 🗣 talking with a character - it answers as itself, with its own LLM and memory (ext/promptdock/pttalk.js, lib/characterMind.js) */
+    if (window.H3Talk && H3Talk.on && H3Talk.on()) {
+      let r = null;
+      try { r = await H3Talk.route(t); } catch (e) { r = { text: "⚠ 🗣 " + (e.message || e), who: H3Talk.who() }; }
+      if (r) { think.remove(); const el = chatAdd("assistant", r.text); const w = el && el.querySelector(".who"); if (w && r.who) w.textContent = r.who; return; }
+    }
     /* 3.335.0: 🎯 Goal mode takes the message first - planned and done step by step (ext/promptdock/ptgoal.js, lib/goalAgent.js) */
     if (window.H3Goal && H3Goal.on && H3Goal.on()) {
       let out = null;

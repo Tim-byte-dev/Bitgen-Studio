@@ -12187,6 +12187,23 @@ says why.
 add a soft blur"). Commands that open a dialog are done with values instead (a filter with its settings, a text layer, a
 selection by size), so nothing waits on a dialog.
 
+### 🗣 Talk to a character - its own LLM, its own memory (3.338.0)
+
+Characters are not only for video: each one can have **its own LLM** and talk with you as itself, remembering what you
+said before - the idea bitGen started from.
+
+- **Who you talk with:** the chat docker's bar has **🗣** - *the assistant*, or any of your characters. Or press **💬** on a
+  character's card in the Video docker: the chat comes forward with that character picked. Type in the Prompt box as usual;
+  the reply comes back under the character's name.
+- **🧠 Its own LLM:** beside 🗣, pick the model that character runs on. Each character can have a different one (switching
+  loads that model, which takes a moment the first time). A character with no LLM of its own says so and 🧠 lights up.
+- **What it knows:** its persona and life story, and its own notes (instructions, interests, family, places, the people it
+  knows...). What it was never told, it says it does not know and asks - it does not make things up. Things it only heard are
+  not treated as facts.
+- **It remembers:** every conversation is written to its own history, day by day, and before it answers it recalls the past
+  moments that match what you said, plus what it knows for sure. Characters imported from the original bitGen keep their old
+  history and carry on where they left off (the files are in the character's **bitgen** folder, in the same format).
+
 ### 🔍 Inspect a solid (3.202.0)
 
 A solid's panel ▸ **🔍 Inspect** opens a box with its **size**, **volume** and surface area, its **mass** in a material you pick
