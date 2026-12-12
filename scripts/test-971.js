@@ -96,7 +96,7 @@ check("the dialog: Image ▸ 🌐 360 Panorama…, models asked first (H3ModelsF
   /E\.ui\.addCmd\("image\.pano360", "🌐 360 Panorama…", "", open, \{\}, \["Image", null, true\]\)/.test(PJ) && /: \{ kind: "image", style_id: info\.style_id, extra_loras: \[\{ path: info\.lora, weight: info\.lora_weight \}\] \}\);/.test(PJ) && /H3ModelsFound\.ensure\(eng\.id === "klein4b"/.test(PJ)   // 3.187.0: per engine
   && /win\.fetch\("\/api\/pano360", \{ method: "POST", body: fd \}\)/.test(PJ) && /E\.openImage\(toImage\(p\), st\.resultName \+ "\.png"\)/.test(PJ));
 check("the dialog: ↔ seam (seamPrep -> seam=1 -> unroll), 🥽 VR World (slot=world), the licence note, its ids never clash (pn*, not the push-pull dock's pp*)",
-  /seamPrep\(st\.result/.test(PJ) && /openResult\(unroll\(same\), "seam"\)/.test(PJ) && /fd\.append\("slot", "world"\)/.test(PJ) && /\/api\/vrworld\/upload/.test(PJ) && /non-commercial use/.test(PJ)
+  /seamPrep\(base,/.test(PJ) && /openResult\(out, "seam"\)/.test(PJ) && /unroll\(seamMerge\(/.test(PJ) /* 3.351.0: only the strip over the join kept */ && /fd\.append\("slot", "world"\)/.test(PJ) && /\/api\/vrworld\/upload/.test(PJ) && /non-commercial use/.test(PJ)
   && !/id="pp[A-Z]/.test(PJ) && !/\$\("pp/.test(PJ));
 check("package.json is 2.971.0 or later", JSON.parse(src("package.json")).version >= "2.971.0");
 

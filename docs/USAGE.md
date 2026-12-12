@@ -12010,6 +12010,25 @@ itself). Each page has its own named layers and its own undo; the front is in vi
 - **⤓ Export…** in the Pages panel writes both sides into one print-ready PDF (or SVG / .ai / the .cdr pack).
 - Other pieces get more sides when you ask for them - *"a two-sided flyer"*, *"an invitation with an inside page"* - each side a page.
 
+### 🌐 Panoramas: stitch your photos, a seam fix that only touches the join, VR video (3.351.0)
+
+**📷 Stitch photos…** (Image ▸ 🌐 360 Panorama…) turns photos you took yourself into a real 360° scene. Stand in one spot and turn
+round, each photo overlapping the last by about a third; pick them all at once. They are taken **in file-name order** (IMG_1, IMG_2 …),
+lined up where they overlap, put round the sphere at the right angles and **cross-faded** where they meet. The model (Qwen Image 2.1 or
+**FLUX.2 Klein 4B**) then fills whatever they do not cover - the sky, the floor, the gap behind you - when you ▶ Make it.
+
+- **Photo width** - how wide one photo is, in degrees: a phone's main camera about 65 - 70, its ultra-wide 100 - 110, a 50 mm lens about 40.
+  A full circle of photos (the last overlapping the first) works it out by itself and says so.
+- Turned left instead of right? Found by itself. A photo that does not match the one before it is placed beside it and named - drag it into place.
+
+**↔ Fix the seam** now changes **only the strip over the join**: the model's answer is cross-faded in there and its colour matched to
+the panorama on both sides; the rest of your panorama stays exactly as it was (before, the model's whole re-imagined picture was taken).
+The message says how much the join jumped before and after. It also works on **any 2:1 panorama open in the editor** - not only one just made.
+
+**🥽 VR / 360 for videos** - the preview dialog's 🌐 button is on videos too (it reads **🥽 VR / 360** there): the video plays round you,
+drag to look, 🖥 / 👓 side by side / 👓 top - bottom for a headset, mono 360 or stereo videos the same as pictures. **⏯** and a time bar
+are on its bar; a click on the picture or Space plays / pauses. Use it to check an **LTX 2.3 360° / 3D** video straight after it is made.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

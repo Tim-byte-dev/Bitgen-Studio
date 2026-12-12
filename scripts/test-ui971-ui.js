@@ -125,9 +125,10 @@ const near = (a, b, t) => a && b && a.every((v, i) => Math.abs(v - b[i]) <= (t |
     await p.click("#pnSeam");
     await p.waitForFunction(() => window.__ui971.waits.length === 2 && !window.imageEditorInstance.E.pano.state.busy, null, { timeout: 30000 });
     await p.waitForTimeout(500);
-    const sm = await ev(() => { const E = window.imageEditorInstance.E, S = E.S, f = E.flatten().getContext("2d"), at = (x, y) => Array.from(f.getImageData(x, y, 1, 1).data).slice(0, 3); return { name: S.name, w: S.w, left: at(10, 300), right: at(1390, 300), docs: (E.docs && E.docs.list ? E.docs.list().length : null), msg: document.getElementById("pnMsg").textContent }; });
-    check("↔ Fix the seam: sent with seam=1 (the panorama turned half way round + a green strip), the answer turned back round (left / right swapped back) - another new picture",
-      posts.length === 2 && posts[1].seam === "1" && posts[1].png && sm.name === "ui971 beach 360 (seam).png" && sm.w === 1408 && near(sm.left, [128, 0, 255], 3) && near(sm.right, [255, 128, 0], 3) && /first one is still open/.test(sm.msg), { posts, sm });
+    const sm = await ev(() => { const E = window.imageEditorInstance.E, S = E.S, f = E.flatten().getContext("2d"), at = (x, y) => Array.from(f.getImageData(x, y, 1, 1).data).slice(0, 3); return { name: S.name, w: S.w, left: at(10, 300), right: at(1390, 300), mid1: at(400, 300), mid2: at(1000, 300), docs: (E.docs && E.docs.list ? E.docs.list().length : null), msg: document.getElementById("pnMsg").textContent }; });
+    // 3.351.0: only the strip over the join is taken from the answer - the rest of the panorama is its own (orange left, purple right)
+    check("↔ Fix the seam: sent with seam=1 (the panorama turned half way round + a green strip), only the strip over the join taken back (the rest unchanged) - another new picture",
+      posts.length === 2 && posts[1].seam === "1" && posts[1].png && sm.name === "ui971 beach 360 (seam).png" && sm.w === 1408 && near(sm.mid1, [255, 128, 0], 3) && near(sm.mid2, [128, 0, 255], 3) && /only the strip over it changed/.test(sm.msg) && /first one is still open/.test(sm.msg), { posts, sm });
 
     // 🥽 VR World
     await ev(() => { window.__ui971.vrOpened = 0; window.VrWorld = Object.assign(window.VrWorld || {}, { open: () => { window.__ui971.vrOpened++; } }); });

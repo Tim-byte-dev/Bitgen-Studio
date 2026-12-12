@@ -19,7 +19,11 @@
  *   are then bent to the depth (the job's <stem>_depth.f32 - 512 x 256 metres, depthAt), so the place has its real shape: the
  *   👓 VR views become real stereo and I / K step forward / back, J / L to the sides (Shift = 5x, Home = back to the middle).
  *   The job also leaves a stereo 360 (<stem>_360_TB.png) in the gallery and the walk-in mesh in models3d. PaGeR's weights are
- *   CC BY-NC 4.0: NON-COMMERCIAL use only - said in the button's title and the message. Pure: depthAt. */
+ *   CC BY-NC 4.0: NON-COMMERCIAL use only - said in the button's title and the message. Pure: depthAt.
+ * 3.351.0 (Tim: "add a vr mode in video preview dialog (i can't test if ltx2.3 3d from text works)"): 🥽 VR / 360 for VIDEOS too - the
+ *   same button on a video in the preview: its own <video> (playing, its sound on) as the sphere's moving picture (a video texture - nothing
+ *   copied), every view (🖥 / 👓 side by side / 👓 top / bottom) and picture kind (mono 360 / stereo) the same as a picture's; ⏯ and a time
+ *   bar on the panorama's bar, a click (not a drag) or Space plays / pauses, ← → still turn. ⛰ Depth stays for pictures. Pure: kindOk. */
 (function (root) {
   "use strict";
   const FOV = [30, 110];
@@ -50,7 +54,10 @@
     return (g(x0, y0) * (1 - fx) + g(x1, y0) * fx) * (1 - fy) + (g(x0, y1) * (1 - fx) + g(x1, y1) * fx) * fy;
   }
   const DEPTH_NOTE = "PaGeR's model weights are CC BY-NC 4.0 - for NON-COMMERCIAL use only";
-  const pure = { detect, eyeUV, viewports, clampLook, FOV, depthAt, DEPTH_NOTE };
+  /** 3.351.0: which preview items the 🌐 / 🥽 button is for */
+  const kindOk = (k) => k === "image" || k === "video";
+  const fmtT = (t) => { const s = Math.max(0, Math.floor(+t || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  const pure = { detect, eyeUV, viewports, clampLook, FOV, depthAt, DEPTH_NOTE, kindOk, fmtT };
   if (!root.document) { if (typeof module !== "undefined") module.exports = pure; return; }
 
   const doc = root.document, $ = (id) => doc.getElementById(id);
@@ -81,6 +88,7 @@
       + '<select id="lb_panomode" title="How it is shown - 👓 for a phone headset or a VR player" aria-label="View"><option value="normal">🖥 Normal</option><option value="sbs">👓 VR side by side</option><option value="tb">👓 VR top / bottom</option></select>'
       + '<select id="lb_panopic" title="The picture: a plain 360° (mono) or a STEREO one - each eye its own half" aria-label="Picture"><option value="auto">Auto</option><option value="mono">Mono 360°</option><option value="sbs">Stereo side by side</option><option value="tb">Stereo top / bottom</option></select>'
       + '<button type="button" class="ghost" id="lb_panodepth" aria-pressed="false" title="⛰ Depth: the place\'s real shape (PaGeR - downloaded the first time). The 👓 VR views become real stereo; I / K step forward / back, J / L to the sides. ' + DEPTH_NOTE + '.">⛰ Depth</button>'
+      + '<span id="lb_panovid" style="display:none;align-items:center;gap:4px"><button type="button" class="ghost" id="lb_panoplay" title="Play / pause (Space, or a click on the picture)">⏯</button><input type="range" id="lb_panotime" min="0" max="1000" value="0" style="width:120px" aria-label="Time"><span id="lb_panotimev">0:00</span></span>'
       + '<button type="button" class="ghost" id="lb_panofull" title="Full screen (F)">⛶</button><button type="button" class="ghost" id="lb_panoclose" title="Back to the picture (Esc)">✕</button></div>';
     st.appendChild(v);
     v.querySelectorAll("[data-turn]").forEach((b) => {
@@ -94,6 +102,8 @@
     $("lb_panopic").value = S.pic; $("lb_panopic").onchange = (e) => { S.pic = e.target.value; LS.set("pic", S.pic); applyLayout(); };
     $("lb_panofull").onclick = full; $("lb_panoclose").onclick = () => show(false);
     $("lb_panodepth").onclick = () => depth(!S.depth.on);
+    $("lb_panoplay").onclick = () => playPause();                            // 3.351.0: 🥽 a video's time
+    $("lb_panotime").oninput = (e) => { const vd = S.video; if (vd && vd.duration) vd.currentTime = (+e.target.value / 1000) * vd.duration; };
     const ui = $("lb_panoui"); ["pointerdown", "wheel", "click"].forEach((t) => ui.addEventListener(t, (e) => e.stopPropagation()));
     // the preview's own drag (pan the picture / swipe to the next) and wheel (zoom the picture) stay out of the panorama
     ["pointerdown", "pointermove", "pointerup", "wheel", "dblclick"].forEach((t) => v.addEventListener(t, (e) => e.stopPropagation()));
@@ -117,6 +127,7 @@
     }
     const c = R.domElement;
     c.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; c.setPointerCapture(e.pointerId); S.drag = { x: e.clientX, y: e.clientY, yaw: S.look.yaw, pitch: S.look.pitch }; spin(false); });
+    c.addEventListener("pointerup", (e) => { const d = S.drag; if (d && S.video && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) playPause(); });   // 3.351.0: a click plays / pauses a video
     c.addEventListener("pointermove", (e) => {
       if (!S.drag) return; const k = S.look.fov / Math.max(1, c.clientHeight) * (S.mode === "sbs" ? 2 : 1);
       S.look.yaw = S.drag.yaw - (e.clientX - S.drag.x) * k; S.look.pitch = S.drag.pitch - (e.clientY - S.drag.y) * k; S.look = clampLook(S.look); draw();   // the picture is grabbed
@@ -146,6 +157,24 @@
     S.tex = tex; S.url = url; S.size = [tex.image.width || 2, tex.image.height || 1];
     applyLayout();
   }
+  /** 3.351.0 🥽 a VIDEO on the sphere: the preview's own <video> as a video texture (both eyes share it), drawn every frame while shown */
+  async function loadVideo(vd) {
+    await ensure();
+    if (S.video === vd && S.tex) { vloop(); return; }
+    const T = S.T;
+    if (!vd.videoWidth) await new Promise((ok) => { const f = () => { vd.removeEventListener("loadedmetadata", f); ok(); }; vd.addEventListener("loadedmetadata", f); setTimeout(ok, 4000); });
+    const tex = new T.VideoTexture(vd);
+    if ("colorSpace" in tex && T.SRGBColorSpace) tex.colorSpace = T.SRGBColorSpace;
+    tex.wrapS = T.RepeatWrapping; tex.minFilter = T.LinearFilter; tex.generateMipmaps = false;
+    if (S.tex) S.tex.dispose(); if (S.tex2) { S.tex2.dispose(); S.tex2 = null; }
+    S.tex = tex; S.url = vd.currentSrc || vd.src; S.video = vd; S.size = [vd.videoWidth || 2, vd.videoHeight || 1];
+    vd.ontimeupdate = () => { const r = $("lb_panotime"), t = $("lb_panotimev"); if (r && vd.duration) r.value = String(Math.round((vd.currentTime / vd.duration) * 1000)); if (t) t.textContent = fmtT(vd.currentTime) + " / " + fmtT(vd.duration); };
+    applyLayout(); vloop();
+    if (vd.paused) vd.play().catch(() => { /* the user presses ⏯ */ });
+  }
+  function vloop() { if (S.vraf || !S.on || !S.video) return; const f = () => { S.vraf = 0; if (!S.on || !S.video) return; paint(); S.vraf = requestAnimationFrame(f); }; S.vraf = requestAnimationFrame(f); }
+  function playPause() { const vd = S.video; if (!vd) return false; if (vd.paused) vd.play().catch(() => {}); else vd.pause(); return !vd.paused; }
+  function videoUi() { const v = $("lb_panovid"), d = $("lb_panodepth"); if (v) v.style.display = S.video ? "inline-flex" : "none"; if (d) d.style.display = S.video ? "none" : ""; }
   function info() {
     const i = $("lb_panoinfo"); if (!i) return;
     const L = { mono: "mono 360°", sbs: "stereo side by side", tb: "stereo top / bottom" }[S.layout], a = S.size[1] ? (S.size[0] / S.size[1]).toFixed(2) : "?";
@@ -243,10 +272,14 @@
   async function show(on) {
     const v = build(); if (!v) return false;
     const it = cur();
-    if (on && (!it || it.kind !== "image")) return false;
+    if (on && (!it || !kindOk(it.kind))) return false;
     S.on = !!on; v.classList.toggle("on", S.on); const b = $("lb_pano"); if (b) { b.classList.toggle("on", S.on); b.setAttribute("aria-pressed", S.on ? "true" : "false"); }
-    if (!S.on) { spin(false); if (S.depth.on) depth(false); if (doc.fullscreenElement === v) doc.exitFullscreen().catch(() => {}); return true; }
-    try { await load(it.url); } catch (e) { S.on = false; v.classList.remove("on"); if (b) b.classList.remove("on"); const i = $("lb_panoinfo"); if (i) i.textContent = "🌐 " + (e.message || e); return false; }
+    if (!S.on) { spin(false); if (S.depth.on) depth(false); if (S.vraf) { cancelAnimationFrame(S.vraf); S.vraf = 0; } if (doc.fullscreenElement === v) doc.exitFullscreen().catch(() => {}); return true; }
+    try {
+      if (it.kind === "video") { const vd = $("lb_wrap") && $("lb_wrap").querySelector("video"); if (!vd) throw new Error("the video is not there yet"); await loadVideo(vd); }
+      else { S.video = null; await load(it.url); }
+      videoUi();
+    } catch (e) { S.on = false; v.classList.remove("on"); if (b) b.classList.remove("on"); const i = $("lb_panoinfo"); if (i) i.textContent = "🌐 " + (e.message || e); return false; }
     draw(); return true;
   }
   function onKey(e) {
@@ -260,7 +293,7 @@
     const wk = { i: "fwd", I: "fwd", k: "back", K: "back", j: "left", J: "left", l: "right", L: "right" }[k];
     if (wk && S.depth.on) { stop(); walk(wk, e.shiftKey ? 0.5 : 0.1); return; }
     if (k === "Home" || k === "0") { stop(); home(); S.depth.pos = [0, 0, 0]; draw(); return; }
-    if (k === " ") { stop(); spin(!S.spin); return; }
+    if (k === " ") { stop(); if (S.video) playPause(); else spin(!S.spin); return; }   // 3.351.0: a video plays / pauses
     if (k === "f" || k === "F") { stop(); full(); return; }
     if (k === "Escape") { stop(); show(false); }
   }
@@ -268,7 +301,7 @@
     const save = $("lb_save"), lbd = $("lb"); if (!save || !lbd) { setTimeout(boot, 400); return; }
     if ($("lb_pano")) return;
     css();
-    const b = doc.createElement("button"); b.className = "ghost"; b.id = "lb_pano"; b.type = "button"; b.textContent = "🌐 Panorama 3D";
+    const b = doc.createElement("button"); b.className = "ghost"; b.id = "lb_pano"; b.type = "button"; b.textContent = "🌐 Panorama 3D";   // 🥽 VR / 360 on a video (3.351.0)
     b.title = "See this picture as a 360° panorama round you - drag to look, 👓 VR side by side or top / bottom for a headset";
     b.onclick = (e) => { e.stopPropagation(); show(!S.on); };
     save.parentNode.insertBefore(b, save.nextSibling);                   // after 💾 Save (🎨's row before it stays as it was)
@@ -278,16 +311,17 @@
     // another item (‹ ›): the panorama follows it - a video / sound closes it; the button only for pictures
     let last = null;
     setInterval(() => {
-      const it = cur(); b.style.display = it && it.kind === "image" ? "" : "none";
+      const it = cur(); b.style.display = it && kindOk(it.kind) ? "" : "none";
+      if (it) { const lab = it.kind === "video" ? "🥽 VR / 360" : "🌐 Panorama 3D"; if (b.textContent !== lab) { b.textContent = lab; b.title = it.kind === "video" ? "Watch this video as a 360° (or 180° / stereo) video round you - drag to look, 👓 VR side by side or top / bottom for a headset; ⏯ / Space plays" : "See this picture as a 360° panorama round you - drag to look, 👓 VR side by side or top / bottom for a headset"; } }
       if (!lbd.open) { last = null; return; }
       const u = it && it.url; if (u === last) return; last = u;
-      if (S.on) { if (S.depth.on) depth(false); if (it && it.kind === "image") load(u).then(draw).catch(() => {}); else show(false); }
+      if (S.on) { if (S.depth.on) depth(false); if (it && kindOk(it.kind)) { if (S.vraf) { cancelAnimationFrame(S.vraf); S.vraf = 0; } S.video = null; show(true).catch(() => {}); } else show(false); }
     }, 300);
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot); else boot();
   root.H3LbPano = Object.assign({ depth, walk, depthState: () => ({ on: S.depth.on, busy: S.depth.busy, pos: S.depth.pos.slice(), msg: S.depth.msg, stem: S.depth.last && S.depth.last.stem, cached: S.depth.cache.size }),
     radiusAt: (eye, i) => { const x = S.mats.find((m) => m.eye === (eye || "left")); if (!x) return 0; const a = x.g.attributes.position.array; return Math.hypot(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]); },
-    show, state: () => ({ on: S.on, look: Object.assign({}, S.look), mode: S.mode, pic: S.pic, layout: S.layout, size: S.size.slice(), url: S.url, spin: S.spin }),
+    show, playPause, state: () => ({ on: S.on, look: Object.assign({}, S.look), mode: S.mode, pic: S.pic, layout: S.layout, size: S.size.slice(), url: S.url, spin: S.spin, video: !!S.video, playing: !!(S.video && !S.video.paused) }),
     turn, zoom, home, spin, setMode: (m) => { S.mode = m; LS.set("mode", m); if ($("lb_panomode")) $("lb_panomode").value = m; draw(); info(); },
     setPic: (p) => { S.pic = p; LS.set("pic", p); if ($("lb_panopic")) $("lb_panopic").value = p; applyLayout(); }, canvas: () => S.R && S.R.domElement, draw, paint }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

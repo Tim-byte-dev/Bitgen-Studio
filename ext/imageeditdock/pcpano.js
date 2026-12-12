@@ -75,11 +75,37 @@
     }
     return dst;
   }
-  /** the whole canvas: green, then each picture in order (the last on top) */
+  /** the whole canvas: green, then each picture in order (the last on top); 3.351.0: STITCHED photos (p.blend) first, cross-faded where
+   *  they overlap (each pixel weighted by how far it is from its photo's edge) - no hard line between two photos of the same place */
   function build(W, H, list) {
-    const T = tables(W, H), o = blank(W, H);
-    (list || []).forEach((p) => { if (p && p.src && p.src.w && p.src.h) paste(o, T, p.src, p); });
+    const T = tables(W, H), o = blank(W, H), L = (list || []).filter((p) => p && p.src && p.src.w && p.src.h);
+    const bl = L.filter((p) => p.blend); if (bl.length) blendAll(o, T, bl);
+    L.forEach((p) => { if (!p.blend) paste(o, T, p.src, p); });
     return o;
+  }
+  /** 3.351.0: the stitched photos painted together - a feathered weight (0 at a photo's edge, 1 a feather in) for each, the colours averaged
+   *  by those weights; where none reaches, the green stays */
+  function blendAll(dst, T, list, feather) {
+    const W = dst.w, H = dst.h, d = dst.data, fe = feather || 0.18, acc = new Float32Array(W * H * 4);
+    for (const p of list) {
+      const src = p.src, F = frame(p, src), sw = src.w, sh = src.h, s = src.data;
+      for (let y = 0; y < H; y++) {
+        const sp = T.sp[y], cp = T.cp[y];
+        for (let x = 0; x < W; x++) {
+          const uv = inFrame(F, cp * T.sl[x], sp, cp * T.cl[x]); if (!uv) continue;
+          const px = (uv[0] + 1) / 2 * sw - 0.5, py = (1 - uv[1]) / 2 * sh - 0.5;
+          const x0 = clamp(Math.floor(px), 0, sw - 1), y0 = clamp(Math.floor(py), 0, sh - 1), x1 = Math.min(sw - 1, x0 + 1), y1 = Math.min(sh - 1, y0 + 1), fx = clamp(px - x0, 0, 1), fy = clamp(py - y0, 0, 1);
+          const a = (y0 * sw + x0) * 4, b = (y0 * sw + x1) * 4, c = (y1 * sw + x0) * 4, e = (y1 * sw + x1) * 4;
+          const al = ((s[a + 3] * (1 - fx) + s[b + 3] * fx) * (1 - fy) + (s[c + 3] * (1 - fx) + s[e + 3] * fx) * fy) / 255; if (al <= 0) continue;
+          const edge = Math.min(1 - Math.abs(uv[0]), 1 - Math.abs(uv[1])), wgt = al * Math.max(0.001, Math.min(1, edge / fe));
+          const o = (y * W + x) * 4;
+          for (let k = 0; k < 3; k++) acc[o + k] += wgt * ((s[a + k] * (1 - fx) + s[b + k] * fx) * (1 - fy) + (s[c + k] * (1 - fx) + s[e + k] * fx) * fy);
+          acc[o + 3] += wgt;
+        }
+      }
+    }
+    for (let i = 0; i < W * H; i++) { const w = acc[i * 4 + 3]; if (w > 0) { const o = i * 4; d[o] = Math.round(acc[o] / w); d[o + 1] = Math.round(acc[o + 1] / w); d[o + 2] = Math.round(acc[o + 2] / w); d[o + 3] = 255; } }
+    return dst;
   }
   /** turned round by dx pixels (the picture wraps: x -> x + dx) */
   function roll(p, dx) {
@@ -99,6 +125,73 @@
   }
   /** the seam pass's answer turned back the other way */
   function unroll(p) { return roll(p, -p.w / 2); }
+  /** 3.351.0 (Tim: "fix seam work"): the seam pass's model answer re-imagines the WHOLE picture - only its STRIP over the join is wanted. The
+   *  turned panorama (rolled) keeps every other pixel; the answer's strip goes in, cross-faded over a feather on each side, its colour
+   *  matched to the panorama's in bands of rows (the answer can come back lighter / warmer) -> the turned panorama with the join filled */
+  function seamMerge(rolled, back, x0, sw, feather) {
+    const W = rolled.w, H = rolled.h, o = img(W, H, new Uint8ClampedArray(rolled.data)), f = Math.max(2, Math.round(feather != null ? feather : sw * 0.6));
+    const a = Math.max(0, x0 - f), b = Math.min(W, x0 + sw + f), band = Math.max(4, Math.round(H / 32));
+    for (let y0 = 0; y0 < H; y0 += band) {
+      const y1 = Math.min(H, y0 + band), diff = [0, 0, 0]; let n = 0;
+      for (let y = y0; y < y1; y++) for (const x of [Math.max(0, a - 1), Math.min(W - 1, b)]) {   // just outside the blend, both sides: what the panorama is there vs the answer
+        const i = (y * W + x) * 4; for (let k = 0; k < 3; k++) diff[k] += rolled.data[i + k] - back.data[i + k]; n++;
+      }
+      for (let k = 0; k < 3; k++) diff[k] /= Math.max(1, n);
+      for (let y = y0; y < y1; y++) for (let x = a; x < b; x++) {
+        const t = x < x0 ? (x - a + 1) / (x0 - a + 1) : x >= x0 + sw ? (b - x) / (b - x0 - sw + 1) : 1, w = t * t * (3 - 2 * t), i = (y * W + x) * 4;
+        for (let k = 0; k < 3; k++) o.data[i + k] = Math.round(rolled.data[i + k] * (1 - w) + clamp(back.data[i + k] + diff[k], 0, 255) * w);
+      }
+    }
+    return o;
+  }
+  /** 3.351.0: how far the join still jumps - the mean colour difference between the left and right edge columns (0 = none) */
+  function seamJump(p) { let s = 0; for (let y = 0; y < p.h; y++) { const l = (y * p.w) * 4, r = (y * p.w + p.w - 1) * 4; for (let k = 0; k < 3; k++) s += Math.abs(p.data[l + k] - p.data[r + k]); } return s / (p.h * 3); }
+  /* ---------------- 3.351.0 📷 STITCH PHOTOS (Tim: "can we add more pictures to panorama to stitch together a real scene") ---------------- */
+  /** a photo as small grey EDGES on a CYLINDER (h rows; with fov° its columns are equal steps of angle, so two photos of a turn differ by a
+   *  plain shift - a flat picture's perspective would stretch the overlap) - what two photos are matched on */
+  function edgesOf(p, h, fov) {
+    const f = (fov || 66) * D2R, t = Math.tan(f / 2), k = h / p.h, w = Math.max(8, Math.round(p.w * k)), g = new Float32Array(w * h), e = new Float32Array(w * h);
+    for (let x = 0; x < w; x++) {
+      const th = ((x + 0.5) / w - 0.5) * f, u = Math.tan(th) / t, c = Math.cos(th), sx0 = (u + 1) / 2 * p.w;   // the column's angle -> where it is in the flat photo
+      for (let y = 0; y < h; y++) {
+        const vy = ((y + 0.5) / h - 0.5) / c, sx = Math.floor(sx0), sy = Math.floor((vy + 0.5) * p.h);
+        if (sx < 0 || sx >= p.w || sy < 0 || sy >= p.h) { g[y * w + x] = NaN; continue; }
+        const i = (sy * p.w + sx) * 4; g[y * w + x] = 0.299 * p.data[i] + 0.587 * p.data[i + 1] + 0.114 * p.data[i + 2];
+      }
+    }
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, v = Math.abs(g[i + 1] - g[i - 1]) + Math.abs(g[i + w] - g[i - w]); e[i] = Number.isFinite(v) ? v : 0; }
+    return { w, h, g: e, fov: fov || 66 };
+  }
+  /** where photo b sits to the RIGHT of photo a: the shift (in a's small px) that lines up their edges best over the overlap
+   *  (overlaps of 15 - 85 % tried, a small tilt up / down) -> {dx, dy, score (a correlation, -1..1), overlap (0..1)} */
+  function matchPair(A, B, o) {
+    const x = o || {}, maxDy = Math.round(A.h * (x.tilt != null ? x.tilt : 0.12)), lo = Math.round(A.w * 0.15), hi = Math.round(A.w * 0.85);
+    let best = { dx: 0, dy: 0, score: -2, overlap: 0 };
+    for (let dy = -maxDy; dy <= maxDy; dy += 1) for (let dx = lo; dx <= hi; dx += 1) {
+      const ov = Math.min(A.w - dx, B.w); if (ov < 6) continue;
+      let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0, n = 0;
+      for (let y = 2; y < A.h - 2; y += 2) { const yb = y - dy; if (yb < 2 || yb >= B.h - 2) continue;
+        for (let k = 1; k < ov - 1; k += 2) { const va = A.g[y * A.w + dx + k], vb = B.g[yb * B.w + k]; sa += va; sb += vb; saa += va * va; sbb += vb * vb; sab += va * vb; n++; } }
+      if (n < 40) continue;
+      const cov = sab - sa * sb / n, d = Math.sqrt(Math.max(1e-9, (saa - sa * sa / n) * (sbb - sb * sb / n))), sc = cov / d;
+      if (sc > best.score) best = { dx, dy, score: sc, overlap: ov / A.w };
+    }
+    return best;
+  }
+  /** the photos' turns / tilts on the sphere from their matches: each next one turned by the angle its shift is on the cylinder,
+   *  a full circle closed (the last back to the first - the angles spread so they add up to 360°), the set centred ahead.
+   *  shapes [{w, h}] of the small pictures, pairs [{dx, dy, score}] (i -> i + 1), wrap {dx, dy, score} | null (last -> first), fov
+   *  -> {yaws, pitches, total (degrees covered), closed, fov (the lens - corrected by a closed circle)} */
+  function stitchPlan(shapes, pairs, wrap, fov) {
+    const F = fov || 66, ang = (pr, sh) => (pr.dx / sh.w) * (sh.fov || F), til = (pr, sh) => -(pr.dy / sh.w) * (sh.fov || F);   // on the cylinder a shift IS an angle
+    const steps = pairs.map((pr, i) => ang(pr, shapes[i])), tilts = pairs.map((pr, i) => til(pr, shapes[i]));
+    let sum = steps.reduce((a, b) => a + b, 0), closed = false, kf = 1;
+    const oneWay = steps.every((v) => v > 0) || steps.every((v) => v < 0);
+    if (wrap && wrap.score > 0.35 && shapes.length >= 3 && oneWay) { const last = ang(wrap, shapes[shapes.length - 1]) * Math.sign(sum || 1), all = Math.abs(sum + last); if (all > 270 && all < 450) { kf = 360 / all; for (let i = 0; i < steps.length; i++) steps[i] *= kf; sum *= kf; closed = true; } }   // a full circle: the lens was kf × wider than said
+    const yaws = [0], pitches = [0]; for (let i = 0; i < steps.length; i++) { yaws.push(yaws[i] + steps[i]); pitches.push(pitches[i] + tilts[i]); }
+    const mid = closed ? 0 : (yaws[0] + yaws[yaws.length - 1]) / 2, mp = pitches.reduce((a, b) => a + b, 0) / pitches.length;
+    return { yaws: yaws.map((y) => (((y - mid + 180) % 360) + 360) % 360 - 180), pitches: pitches.map((p) => clamp(p - mp, -60, 60)), total: closed ? 360 : Math.abs(sum) + F, closed, fov: Math.round(F * kf * 10) / 10 };
+  }
   /** what you see looking out from the middle of an equirectangular picture: yaw / pitch / fov (degrees) -> dst {w, h} */
   function view(dst, src, yaw, pitch, fov) {
     const W = src.w, H = src.h, s = src.data, d = dst.data, w = dst.w, h = dst.h;
@@ -130,7 +223,7 @@
   /** a new picture's first size: a landscape about a quarter of the way round, a portrait narrower */
   function fovFor(w, h) { const a = w / (h || 1); return a >= 1 ? 90 : Math.round(clamp(90 * a, 35, 90)); }
 
-  const pure = { GREEN, img, tables, blank, frame, inFrame, paste, build, roll, seamPrep, unroll, view, lonLat, hit, fovFor };
+  const pure = { GREEN, img, tables, blank, frame, inFrame, paste, build, blendAll, roll, seamPrep, unroll, seamMerge, seamJump, edgesOf, matchPair, stitchPlan, view, lonLat, hit, fovFor };
 
   /* ================================ the dialog ================================ */
   function install(E) {
@@ -277,7 +370,9 @@
 
     /* ---- making it ---- */
     function msg(t, bad) { const m = $("pnMsg"); if (m) { m.textContent = t; m.classList.toggle("bad", !!bad); } }
-    function lock(on) { st.busy = on; ["pnGo", "pnSeam", "pnVr"].forEach((id) => { const b = $(id); if (b) b.disabled = on || ((id === "pnSeam" || id === "pnVr") && !st.result); }); }
+    function lock(on) { st.busy = on; ["pnGo", "pnSeam", "pnVr", "pnStitch"].forEach((id) => { const b = $(id); if (b) b.disabled = on || (id === "pnSeam" && !st.result && !docPano()) || (id === "pnVr" && !st.result); }); }
+    /** 3.351.0: the picture open in the editor is a panorama (2:1) - ↔ Fix the seam works on it too, not only on one just made */
+    const docPano = () => !!(S.w && S.h && Math.abs(S.w / S.h - 2) < 0.04);
     function blobOf(p) { return new Promise((res) => toImage(p).toBlob(res, "image/png")); }
     async function run(canvas, seam) {
       const info = st.info || (st.info = await api());
@@ -311,12 +406,13 @@
     function esc(t) { return String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
     function nameNow() { return String((S && S.name) || "panorama").replace(/\.[a-z0-9]+$/i, "").replace(/\s*360(\s*\(seam\))?$/i, "") || "panorama"; }
     function openResult(p, label) {
-      st.result = p; st.resultName = nameNow() + " 360" + (label ? " (" + label + ")" : "");
+      st.result = p; st.resultName = nameNow() + (st.own ? "" : " 360") + (label ? " (" + label + ")" : "");   // 3.351.0 st.own: the seam of a picture that was already open keeps its name
       if (E.openImage) E.openImage(toImage(p), st.resultName + ".png");
       setMode("result"); lock(false);
     }
     async function make() {
       if (st.busy) return;
+      st.own = false;
       const sz = $("pnSize").value === "1408" ? [1408, 704] : [2048, 1024];
       lock(true); msg("🌐 building the canvas (" + sz[0] + " × " + sz[1] + ")…");
       try {
@@ -325,17 +421,58 @@
         msg("🌐 done - it opened as a new picture: \"" + st.resultName + "\". 🌐 Look round in it, ↔ fix the seam if the join shows, 🥽 use it in VR World.");
       } catch (e) { lock(false); msg("🌐 " + (e.message || e), true); }
     }
+    /** a picture stretched to exactly w x h */
+    function fitTo(p, w, h) { if (p.w === w && p.h === h) return p; const c = E.newCanvas(w, h), g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(toImage(p), 0, 0, w, h); return img(w, h, g.getImageData(0, 0, w, h).data); }
+    /** ↔ FIX THE SEAM (3.351.0 - Tim: "fix seam work"): the join turned to the middle under a green strip, the model fills it - and then ONLY
+        its strip is kept (cross-faded in, its colour matched): the model re-imagines the whole picture, so taking its answer whole changed
+        everything (and the join could still show). Works on a panorama just made or on any 2:1 picture open in the editor */
     async function seam() {
-      if (st.busy || !st.result) return;
+      if (st.busy) return;
+      const base = st.result || (docPano() ? grab(E.flatten(), 8192).src : null);
+      if (!base) { msg("↔ make a panorama first, or open a 2:1 panorama in the editor", true); return; }
+      st.own = !st.result;   // a picture already open: its own name
       lock(true);
       try {
-        const info = st.info || (st.info = await api()), prep = seamPrep(st.result, (info && info.seam_strip) || 1 / 12);
-        const back = await run(prep.img, true);
-        // the answer's size can differ from the panorama's (the size picked): matched back, then turned back round
-        const same = back.w === st.result.w ? back : grab(toImage(back), Math.max(st.result.w, st.result.h)).src;
-        openResult(unroll(same), "seam");
-        msg("↔ the join is filled - opened as \"" + st.resultName + "\" (the first one is still open)");
+        const info = st.info || (st.info = await api()), prep = seamPrep(base, (info && info.seam_strip) || 1 / 12), j0 = seamJump(base);
+        const back = fitTo(await run(prep.img, true), base.w, base.h);
+        const out = unroll(seamMerge(roll(base, base.w / 2), back, prep.x0, prep.width)), j1 = seamJump(out);
+        openResult(out, "seam");
+        msg(`↔ the join is filled - only the strip over it changed (the jump across the join ${j0.toFixed(1)} → ${j1.toFixed(1)}); opened as "${st.resultName}" (the first one is still open)`);
       } catch (e) { lock(false); msg("↔ " + (e.message || e), true); }
+    }
+    /** 📷 STITCH PHOTOS (3.351.0): the photos in file-name order, lined up where they overlap (on a cylinder - their small grey edges), each
+        next one turned by the angle of its shift (or the other way round when you turned left), a full circle closed; put round the sphere
+        as cross-faded photos (blend) - they replace the pictures there; the model fills the rest */
+    async function stitchFiles(files) {
+      const L = files.filter((f) => /^image\//.test(f.type) || /\.(png|jpe?g|webp)$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      if (L.length < 2) { msg("📷 pick two or more photos taken from one spot, turning round", true); return null; }
+      const work = async () => {
+        const pics = [];
+        for (const f of L) {
+          const u = win.URL.createObjectURL(f);
+          const im = await new Promise((ok, no) => { const i = new win.Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("could not read " + f.name)); i.src = u; });
+          const g = grab(im, 1600); win.URL.revokeObjectURL(u); pics.push({ src: g.src, thumb: g.thumb, name: f.name.replace(/\.[a-z0-9]+$/i, "") });
+        }
+        return stitchPics(pics, +($("pnLens") && $("pnLens").value) || 66);
+      };
+      lock(true);
+      try { const r = win.H3Busy && win.H3Busy.task ? await win.H3Busy.task("📷 Lining up " + L.length + " photos", work) : await work(); lock(false); return r; }
+      catch (e) { lock(false); msg("📷 " + (e.message || e), true); return null; }
+    }
+    function stitchPics(pics, lens) {
+      const E2 = pics.map((p) => edgesOf(p.src, 128, lens)), pairs = [], weak = [];
+      for (let i = 0; i + 1 < E2.length; i++) {
+        const r = matchPair(E2[i], E2[i + 1]), l = matchPair(E2[i + 1], E2[i]);
+        let pr = l.score > r.score + 0.05 ? { dx: -l.dx, dy: -l.dy, score: l.score } : r;
+        if (pr.score < 0.2) { weak.push(i + 2); pr = { dx: Math.round(E2[i].w * 0.6), dy: 0, score: pr.score }; }   // no match: put it beside the last one
+        pairs.push(pr);
+      }
+      const wrap = E2.length >= 3 ? matchPair(E2[E2.length - 1], E2[0]) : null, plan = stitchPlan(E2, pairs, wrap, lens);
+      st.pics = pics.map((p, i) => ({ src: p.src, thumb: p.thumb, name: p.name, yaw: Math.round(plan.yaws[i] * 10) / 10, pitch: Math.round(plan.pitches[i] * 10) / 10, fov: plan.fov, blend: true }));
+      st.sel = 0; paintList(); paint();
+      msg(`📷 ${pics.length} photos stitched - they cover ${plan.closed ? "the full 360°" : Math.round(Math.min(360, plan.total)) + "° (the model fills the rest)"}${plan.closed && Math.abs(plan.fov - lens) > 2 ? ` - a photo is ${plan.fov}° wide, not ${lens}°` : ""}`
+        + (weak.length ? `; photo ${weak.join(", ")} did not match the one before it - placed beside it, drag it into place` : "") + ". Describe the place and ▶ Make it.", !!weak.length);
+      return { plan, weak };
     }
     async function toVr() {
       if (!st.result) return;
@@ -374,7 +511,11 @@
         + '<div class="pp-row"><label for="pnFov">Size</label><input type="range" id="pnFov" min="15" max="170" step="1"><output id="pnFovV">-</output></div>'
         + '<div class="pp-adds"><button type="button" class="pp-btn" id="pnAddDoc" title="The picture as you see it (all its layers)">＋ This picture</button>'
         + '<button type="button" class="pp-btn" id="pnAddLayer" title="Only the active layer (its transparency stays green)">＋ Active layer</button>'
-        + '<button type="button" class="pp-btn" id="pnAddFile">＋ From a file…</button><input type="file" id="pnFile" accept="image/*" hidden></div></div>'
+        + '<button type="button" class="pp-btn" id="pnAddFile">＋ From a file…</button><input type="file" id="pnFile" accept="image/*" hidden></div>'
+        // 3.351.0 (Tim: "can we add more pictures to panorama to stitch together a real scene")
+        + '<div class="pp-adds"><button type="button" class="pp-btn" id="pnStitch" title="Photos you took standing in one spot and turning round (in order - by their file names): they are lined up by where they overlap, put round the sphere and cross-faded; the model fills what they do not cover">📷 Stitch photos…</button>'
+        + '<label title="How wide one photo is (degrees across): a phone\'s main camera 65 - 70, its ultra-wide 100 - 110, a 50 mm lens 40. A full circle of photos corrects it by itself" style="font-size:11px">Photo width <input type="number" id="pnLens" min="20" max="140" step="1" value="66" style="width:52px">°</label>'
+        + '<input type="file" id="pnStitchFile" accept="image/png,image/jpeg,image/webp" multiple hidden></div></div>'
         + '<div class="pp-sec"><h3>DESCRIBE THE PLACE</h3><textarea id="pnDesc" placeholder="What fills the green: where it is, what is round it, where the light comes from - e.g. a quiet beach at sunset, palm trees behind, the sun low on the left"></textarea>'
         + '<div class="pp-row" style="grid-template-columns:52px 1fr"><label for="pnEngine">Engine</label><select id="pnEngine" title="Qwen Image 2.1 = the first one (non-commercial). FLUX.2 Klein 4B = Apache-2.0, commercial use is fine - smaller and faster"></select></div>'
         + '<div class="pp-row" style="grid-template-columns:52px 1fr"><label for="pnSize">Size</label><select id="pnSize"></select></div>'
@@ -396,6 +537,10 @@
         const u = win.URL.createObjectURL(f), im = new win.Image();
         im.onload = () => { addPic(im, f.name.replace(/\.[a-z0-9]+$/i, "")); win.URL.revokeObjectURL(u); }; im.onerror = () => msg("could not read " + f.name, true); im.src = u;
       });
+      $("pnStitch").addEventListener("click", () => $("pnStitchFile").click());
+      $("pnStitchFile").addEventListener("change", () => { const fs = [...($("pnStitchFile").files || [])]; $("pnStitchFile").value = ""; if (fs.length) stitchFiles(fs); });
+      try { const lv = win.localStorage.getItem("h3.pano360.lens"); if (lv) $("pnLens").value = lv; } catch (x) { /* fine */ }
+      $("pnLens").addEventListener("change", () => { try { win.localStorage.setItem("h3.pano360.lens", $("pnLens").value); } catch (x) { /* fine */ } });
       $("pnGo").addEventListener("click", make); $("pnSeam").addEventListener("click", seam); $("pnVr").addEventListener("click", toVr);
       wireView(); wireSliders();
       if (win.ResizeObserver) new win.ResizeObserver(paint).observe($("pnView"));
@@ -419,7 +564,7 @@
       paint();
     }
     if (E.ui && E.ui.addCmd) E.ui.addCmd("image.pano360", "🌐 360 Panorama…", "", open, {}, ["Image", null, true]);
-    E.pano = { open, state: st, make, seam, toVr, setMode, addPic, build: (w, h) => build(w, h, st.pics), close: () => dlg && dlg.close() };
+    E.pano = { open, state: st, make, seam, toVr, setMode, addPic, stitchFiles, stitchPics, build: (w, h) => build(w, h, st.pics), close: () => dlg && dlg.close() };
   }
 
   const PCPano = Object.assign({ install }, pure);

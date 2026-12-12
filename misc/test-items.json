@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.351.0": [
+      {
+        "id": "pano-stitch",
+        "text": "📷 Stitch photos…: pick photos you took turning round in one spot (overlapping a third): they are lined up, put round the sphere and cross-faded; set Photo width (phone main camera ~66°); ▶ Make fills the rest with FLUX.2 Klein 4B",
+        "where": "Image editor ▸ Image ▸ 🌐 360 Panorama…"
+      },
+      {
+        "id": "pano-seam-strip",
+        "text": "↔ Fix the seam on a panorama (or any 2:1 picture open in the editor): only the strip over the join changes - the rest stays exactly as it was; the message says the jump before → after",
+        "where": "Image editor ▸ Image ▸ 🌐 360 Panorama… ▸ ↔ Fix the seam"
+      },
+      {
+        "id": "vr-video",
+        "text": "Open an LTX 2.3 360° / 3D video in the preview: 🥽 VR / 360 plays it round you - drag to look, 👓 side by side / top-bottom, ⏯ and the time bar, Space plays / pauses",
+        "where": "Gallery ▸ a video ▸ the preview dialog ▸ 🥽 VR / 360"
+      }
+    ],
     "3.350.0": [
       {
         "id": "card-back",
