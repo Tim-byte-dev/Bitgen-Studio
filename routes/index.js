@@ -193,6 +193,7 @@ function mount(app) {
   require("./characters").mount(app);  // the Video docker's character panel
   require("./charImport").mount(app);  // 3.336.0: ⤓ import the original bitGen's character zips (lib/charImport.js)
   require("./characterTalk").mount(app);  // 3.338.0: 🗣 talk to a character - its own LLM and memory (lib/characterMind.js)
+  require("./characterRoom").mount(app);  // 3.341.0: 👥 a room - characters talking with each other, each on its own LLM (lib/characterRoom.js)
   require("./h3LongVideo").mount(app);  // 2.872.0: H3 Long Video from the prompt docker (lib/h3LongVideo.js) - replaces the 30 s single run
   require("./pan2").mount(app);        // 2.890.0: PAN 2 (MBZUAI's world model) from the prompt docker (lib/pan2.js) - the LLM writes its caption
   require("./longcat").mount(app);     // 2.918.0: LongCat-Video-Avatar 1.6 (a person talking / singing to a sound) from the prompt docker (lib/longcat.js)

@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.341.0": [
+      {
+        "id": "room-seats",
+        "text": "Open the 👥 Room docker (its button on the status bar), seat Kevin and another character with ＋, give each seat its own 🧠 model and a topic, press ▶ Start: they take turns for 3 rounds (the busy pill names who is thinking)",
+        "where": "👥 Room docker"
+      },
+      {
+        "id": "room-join",
+        "text": "While it is stopped, type a question in the box at the bottom and press Enter: your line shows, then each character answers once; ■ Stop during a longer run stops after the current turn",
+        "where": "👥 Room docker ▸ 💬 Say / ■ Stop"
+      },
+      {
+        "id": "room-memory",
+        "text": "After a room, talk with Kevin alone in the chat docker and ask what the other character said: he remembers the room; with 🌱 learn after on, his card shows 🌱N - things the other told him are marked 👂 heard",
+        "where": "Chat docker ▸ 🗣 Kevin; Video docker ▸ Characters ▸ 🌱N"
+      }
+    ],
     "3.340.0": [
       {
         "id": "learn-button",

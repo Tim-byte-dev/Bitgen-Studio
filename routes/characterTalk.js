@@ -5,7 +5,7 @@
 //   POST /api/characters/llm    {name, llm_file} -> {ok, character} (its own model; "" = none)
 //   GET  /api/characters/mind?name=  -> {name, id, llm_file, files, days, last, knowledge, voice}
 // 3.340.0 🌱 learning (lib/characterLearn.js) - nothing is believed until Tim says ✓:
-//   POST /api/characters/learn            {name, turns?} -> {ok, items (new proposals), skipped, pending} | {ok:false, need:"llm"}
+//   POST /api/characters/learn            {name, turns? | lines? + room? (3.341.0: a room's lines, the seated names)} -> {ok, items (new proposals), skipped, pending} | {ok:false, need:"llm"}
 //   GET  /api/characters/learning?name=   -> {ok, name, items (pending)}; no name -> {ok, counts: {name: n}} (the cards' 🌱 badges)
 //   POST /api/characters/learning/decide  {name, id, ok, text?} -> {ok, item, wrote}
 "use strict";
@@ -25,7 +25,7 @@ function mount(app) {
   const L = () => require("../lib/characterLearn");
   app.post("/api/characters/learn", async (req, res) => {
     const b = req.body || {};
-    try { res.json(await L().learn(core(), { name: String(b.name || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined })); } catch (e) { send(res, e); }
+    try { res.json(await L().learn(core(), { name: String(b.name || ""), turns: Array.isArray(b.turns) ? b.turns : [], lines: Array.isArray(b.lines) ? b.lines : undefined, room: Array.isArray(b.room) ? b.room : undefined, project: b.project || undefined })); } catch (e) { send(res, e); }
   });
   app.get("/api/characters/learning", (req, res) => {
     try { res.json(req.query.name ? Object.assign({ ok: true }, L().pending(String(req.query.name), req.query.project || undefined)) : { ok: true, counts: L().pendingAll(req.query.project || undefined) }); } catch (e) { send(res, e); }

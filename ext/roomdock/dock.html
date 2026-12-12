@@ -1,0 +1,27 @@
+    <div class="bdock" id="roomdock">
+      <div class="bhead" data-collapse="roomdock">▾ 👥 Room
+        <button class="maxbtn" data-max="roomdock" title="Maximize">⛶</button>
+      </div>
+      <div class="bbody" style="display:flex;flex-direction:column;gap:6px;min-height:0">
+        <!-- 3.341.0: 👥 A ROOM - characters talking with each other (and you), each on ITS OWN LLM (roomdock.js -> routes/characterRoom.js ->
+             lib/characterRoom.js). Tim: "the characters aren't for videos only , they are there so we can assign an llm to them so they can
+             become real and learn and interact with each other and me according to the thesis"; his answers: its own docker, N rounds set
+             on the bar, what is said goes into each character's history. -->
+        <div class="grpbar" id="rmBar" style="gap:6px;align-items:center;flex-wrap:wrap">
+          <select id="rmAdd" aria-label="Seat a character" title="Seat a character in the room (two or more - each speaks in turn on its own LLM)"><option value="">＋ seat a character…</option></select>
+          <span id="rmSeats" style="display:flex;gap:4px;flex-wrap:wrap;align-items:center"></span>
+          <input id="rmTopic" type="text" placeholder="the topic - what they talk about" title="What the room talks about (each character sees it)" style="flex:1;min-width:160px">
+          <label class="dim" title="How many rounds before the room stops by itself - in a round every character speaks once">Rounds <input id="rmRounds" type="number" min="1" max="20" value="3" style="width:46px"></label>
+          <button class="ghost gbtn" id="rmGo" type="button" title="Start the room - each character speaks in turn, on its own LLM (the first turn of each loads its model)">▶ Start</button>
+          <button class="ghost gbtn" id="rmStop" type="button" title="Stop after the turn in progress" disabled>■ Stop</button>
+          <button class="ghost gbtn" id="rmNew" type="button" title="A new room - clears the talk here (each character keeps what was said in its own history)">🆕</button>
+          <label class="dim" title="When the rounds are done, each character thinks over what it heard - proposals wait for your ✓ (🌱 on its card); what another character told it is marked 👂 heard"><input id="rmLearn" type="checkbox" checked> 🌱 learn after</label>
+        </div>
+        <div id="rmLog" style="flex:1;min-height:120px;overflow:auto;border:1px solid var(--line,#3a342a);border-radius:6px;padding:6px 8px"></div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <input id="rmSay" type="text" placeholder="join in - what you say goes in before the next turn (Enter)" style="flex:1" aria-label="Say something to the room">
+          <button class="ghost gbtn" id="rmSayBtn" type="button" title="Say it - while the room is stopped, they answer you with one round">💬 Say</button>
+          <span id="rmNote" class="dim" style="font-size:11px"></span>
+        </div>
+      </div>
+    </div>

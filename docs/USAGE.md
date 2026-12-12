@@ -12239,6 +12239,23 @@ A character you talk with can now **learn** from it - but nothing is kept until 
   how many lines wait for you. Click the card's 🌱 to open the chat with that character and the list.
 - Things it already has in its notes are not proposed again.
 
+### 👥 A room - characters talking with each other (3.341.0)
+
+The **👥 Room** docker (its own button on the status bar) seats two or more characters together. They talk in turns, each on
+**its own LLM**, and you can join in.
+
+- **＋ seat a character…** adds one to the room. Each seat has its own **🧠** picker (the character's own model - lit while it
+  has none; a room will not start until every seat has one). **✕** takes a character out.
+- Give them a **topic**, set **Rounds** (default 3 - in a round every character speaks once, in seat order) and press
+  **▶ Start**. The busy pill shows who is thinking. On one machine they take turns, and each character's first turn loads its
+  model, so that turn takes longer. **■ Stop** stops after the turn in progress; **▶ More** carries on from where they are.
+- **💬 Say** (or Enter): your line goes in before the next turn. While the room is stopped, one round answers you.
+- Everything said goes into **each character's own history**, so they remember the room when you talk with them later.
+- **🌱 learn after** (on by default): when the rounds are done, each character thinks over what was said. What another
+  character told it comes up as **👂 heard from** that character and waits for your ✓ (🌱 on its card) - it is not knowledge
+  until you say so.
+- **🆕** clears the talk in the docker (the characters keep it in their histories).
+
 ### 🔍 Inspect a solid (3.202.0)
 
 A solid's panel ▸ **🔍 Inspect** opens a box with its **size**, **volume** and surface area, its **mass** in a material you pick

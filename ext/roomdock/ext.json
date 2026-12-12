@@ -1,0 +1,9 @@
+{
+  "id": "roomdock",
+  "name": "Room",
+  "order": 91,
+  "html": "dock.html",
+  "scripts": [
+    "roomdock.js"
+  ]
+}
