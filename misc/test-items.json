@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.345.0": [
+      {
+        "id": "fx-no-seams",
+        "text": "Stone wall or stained glass on your landscape: take out two stones / panes side by side and save - one clean hole showing the landscape, no grey or red line between them",
+        "where": "Image editor ▸ 🧩 Puzzle tool ▸ 🧱 / 🪟"
+      },
+      {
+        "id": "fx-cobweb",
+        "text": "FX ▾ ▸ 🕸 Cobweb, click a layer: the web you liked (fine white threads, rings all the way out); ◎ Impact point moves its centre",
+        "where": "Image editor ▸ 🧩 Puzzle tool ▸ FX ▾"
+      },
+      {
+        "id": "fx-real-glass",
+        "text": "FX ▾ ▸ 💥 Shattered glass now breaks like a real pane (long cracks running out, broken arcs near the hit); and look for the new 🎬 FX group in the features list (and on the website after an Update)",
+        "where": "Image editor ▸ 🧩 Puzzle tool ▸ FX ▾; docs/FEATURES.md"
+      }
+    ],
     "3.344.0": [
       {
         "id": "init-switch",

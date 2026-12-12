@@ -1437,6 +1437,12 @@ A layered picture editor with selections, retouching, smart objects, type, vecto
 - **Prompt text size + the LLM knows the date and time** — a slider in the Prompt docker's top bar sizes the prompt box's text from 70 % to 250 % (kept in this browser; double-click = 100 %, Ctrl + wheel steps it), and every chat turn tells the LLM the date, time and time zone of your computer (the voice assistant too). *Where:* the Prompt docker's top bar; the Prompt chat (3.160.0)
 - **📎 Files for the LLM to analyse** — attach an Excel workbook, a CSV / TSV, a Word document, a PDF or a text / Markdown / JSON file to the prompt and the chat's LLM reads it with every message until you take it off; tables come with facts worked out from all the rows (sums, means, ranges, totals by group) so the numbers are right even when a big sheet does not fit. *Where:* the Prompt docker's ＋ / drop, the 📎 strip over the prompt (3.162.0)
 
+### 🎬 FX - movie effects (Image editor ▸ 🧩 Puzzle tool ▸ FX)
+
+- **💥 Shattered glass** — click a layer and it breaks like a real pane: long cracks running out from the impact, broken arcs round it, an adjustable hole (Hole %), ◎ Impact point to move the hit, click a shard to knock it out; the hole shows the picture or is see-through. *Where:* Image editor ▸ 🧩 Puzzle tool's bar ▸ FX ▾. *Since:* 3.339.0 (the real-glass break 3.345.0)
+- **🕸 Cobweb** — the same tool's even web: rings all the way out round a centre (◎ moves it), Rings / Cracks on the bar - fine white threads over any picture. *Where:* Image editor ▸ 🧩 Puzzle tool's bar ▸ FX ▾. *Since:* 3.345.0
+- **🔫 Bullet holes** — after the first click on a layer, every click is a bullet hole: a dark (or see-through) hole with a scorched rim and cracks running out; Size for the next one, click a hole to take it away, ↺ Clear holes. *Where:* Image editor ▸ 🧩 Puzzle tool's bar ▸ FX ▾. *Since:* 3.339.0
+
 ### Actions and automation
 
 - **Actions** — record menu commands, dialogs, filters and Layers panel changes, then play them; sets of actions with a default set. *Where:* the Actions tab (Alt+F9). *Since:* 2.427.0

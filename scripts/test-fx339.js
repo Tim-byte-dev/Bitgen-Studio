@@ -12,7 +12,7 @@ const P = require(path.join(IE, "pcpuzzle.js"));
 let pass = 0, fail = 0;
 const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 600))); } };
 check("two new looks, 💥 Shattered glass and 🔫 Bullet holes - the FX ones (the bar's FX dropdown); what a hole shows: the picture / see-through / dark",
-  P.FX.shatter && P.FX.bullets && !P.LOOKS.shatter && P.FXLOOKS.join() === "shatter,bullets" && Object.keys(P.HOLES).join() === "picture,clear,dark");
+  P.FX.shatter && P.FX.bullets && !P.LOOKS.shatter && P.FXLOOKS.join() === "shatter,cobweb,bullets" /* 3.345.0: + 🕸 */ && Object.keys(P.HOLES).join() === "picture,clear,dark");
 const hl = (look, hole) => P.norm({ look, hole }).hole;
 check("a hole shows the PICTURE by default for glass, stone and 💥 (Tim: \"when it is saved it just looks white\"); 🔫 dark; 🧩 pieces see-through as before",
   hl("glass") === "picture" && hl("stone") === "picture" && hl("shatter") === "picture" && hl("bullets") === "dark" && hl("pieces") === "clear", [hl("glass"), hl("stone"), hl("shatter"), hl("bullets"), hl("pieces")]);

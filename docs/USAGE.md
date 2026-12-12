@@ -11887,6 +11887,23 @@ picture works the same way - its coloured panes over your picture, the picture s
 called Hole for glass) chooses what is behind the glass: **🖼 the picture** (the default - the layer's own picture, or the glass's
 Picture layer) or **◌ see-through** to the layers under it, for glass on its own layer over other layers.
 
+### 🎬 FX - movie effects: 💥 shattered glass, 🕸 cobweb, 🔫 bullet holes (3.345.0)
+
+The 🧩 Puzzle tool's **FX ▾** (Image editor, the FX tool group - key G) holds three effects for film and photo work. Pick one, then
+click the layer it goes on (a picture, a shape, a text; with a selection: only inside it).
+
+- **💥 Shattered glass** - the layer breaks like a real pane: long cracks run out from the impact, broken arcs round it, and a
+  hole in the middle. **Hole %** sets the hole (0 = cracks only), **Rings** and **Cracks** how much it breaks, **Jagged** how
+  crooked, 🎲 another break; **◎ Impact point** then a click moves the hit; click a shard to knock it out.
+- **🕸 Cobweb** - the same tool's even web: thin white threads in rings all the way out round a centre (◎ moves it). Use Rings and
+  Cracks for a denser or lighter web.
+- **🔫 Bullet holes** - after the first click, every click is a bullet hole (dark, or see-through) with a scorched rim and cracks;
+  **Size** sets the next one, click a hole to take it away, **↺ Clear holes** for all.
+
+**Hole** chooses what a hole shows: **🖼 the picture** under it (the default) or **◌ see-through** to the layers below. Holes
+next to each other join cleanly - no line is left between them (3.345.0). These effects also appear in the features list and on
+the website under **🎬 FX**.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

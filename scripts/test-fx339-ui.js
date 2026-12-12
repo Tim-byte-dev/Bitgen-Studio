@@ -74,7 +74,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("...✕ = no mosaic picture (the panes tinted again)", (await ev(() => window.imageEditorInstance.E.puzzle.of(window.imageEditorInstance.E.layer()).mosaicLayer)) === 0);
     await setup("fx339-shatter.png");
     const fx0 = await ev(() => { const s = document.querySelector("#kxOpts [data-pzfx]"); return s ? [...s.options].map((o) => o.value).join() : null; });
-    check("the bar's FX dropdown: 💥 Shattered glass, 🔫 Bullet holes", fx0 === ",shatter,bullets", fx0);
+    check("the bar's FX dropdown: 💥 Shattered glass, 🔫 Bullet holes", fx0 === ",shatter,cobweb,bullets" /* 3.345.0: + 🕸 */, fx0);
     await ev(() => { const s = document.querySelector("#kxOpts [data-pzfx]"); s.value = "shatter"; s.dispatchEvent(new Event("change")); }); await p.waitForTimeout(300);
     await ev(() => window.imageEditorInstance.E.tools.puzzle.down({}, 300, 200)); await p.waitForTimeout(600);
     const s1 = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(), o = E.puzzle.of(L); return { look: o && o.look, n: E.puzzle.genOf(L).pieces.length, hole: o.hole, size: !!document.querySelector('#kxOpts input[data-pz="holeSize"]'), imp: !!document.querySelector('#kxOpts [data-pzb="impact"]') }; });
