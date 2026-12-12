@@ -942,7 +942,7 @@
       const was = norm(cur), p2 = Object.assign({}, patch);
       if (!(was.look === "bullets" && opt.look === "bullets")) p2.removed = [];
       if (was.look !== opt.look && (FXLOOKS.includes(was.look) || FXLOOKS.includes(opt.look)) && !("hole" in p2)) p2.hole = "";
-      busy("Setting up " + pr.name.replace(/^\S+ /, ""), () => put(L, p2, false, "🎛 " + pr.name));
+      busy("Setting up " + pr.name.replace(/^\S+ /, ""), () => { const T = was.src ? L : toFx(L); if (T) put(T, p2, false, "🎛 " + pr.name); });   // 3.353.0: an effect ON a layer moves to its FX layer first
       say(`🎛 ${pr.name} on "${L.name}"${was.look === "bullets" && opt.look === "bullets" ? " - the next holes use it" : ""}`);
       return true;
     }
@@ -1185,6 +1185,7 @@
         let h = Object.entries(LOOKS).map(([id, lab]) => `<button class="ghost kxsm${opt.look === id ? " on" : ""}" type="button" data-pzl="${id}" title="${{ glass: "Stained glass: raised lead lines on every cut, see-through panes tinted jewel colours", stone: "A stone wall: each piece a stone cut from a texture (granite, sandstone, slate or a picture), mortar between them" }[id] || "Jigsaw pieces: rounded edges and seams"}">${lab}</button>`).join("")
           // 3.339.0 (Tim: "we add them to a dropdown in puzzles"): 💥 / 🔫 movie FX
           + (fxL ? `<span style="color:var(--pc-dim)" title="This is an FX layer: the effect is drawn from &quot;${srcN}&quot;, which is never changed - paint on that layer and the effect follows; delete the FX layer and it is gone"> ➕ FX layer of "${srcN}"</span>`
+            : p ? btn("tofx", "➕ Make it an FX layer", "This layer has the effect ON it (made before 3.352): move the effect onto its own FX layer over it - the same settings, this layer back as it was (3.353.0)")
             : `<span style="color:var(--pc-dim)" title="Every effect goes on its own FX layer over the layer you click - that layer is never changed; pick the FX layer later and change anything here (3.352.0)"> ➕ on its own FX layer</span>`)
           + `<label title="Movie FX: 💥 shattered glass with a hole (click a shard to knock it out) or 🔫 bullet holes (click to place each)">FX <select data-pzfx="1"><option value="">—</option>${FXLOOKS.map((id) => `<option value="${id}"${opt.look === id ? " selected" : ""}>${FX[id]}</option>`).join("")}</select></label>`
           + (opt.look !== "pieces" ? `<label title="${gl ? "What is behind the glass: this layer's own picture (the glass sits on it - see-through panes show it, a pane taken out shows it; it saves solid), or the layers under it (the panes and holes see-through to them)" : `What a hole shows: the layer's own picture (as if the ${opt.look === "stone" ? "stones sit" : "glass sits"} over it - it saves as that, not white), see-through to the layers under it${bu ? ", or a dark hole" : ""}`}">${gl ? "Behind" : "Hole"} <select data-pzh="1">${Object.keys(HOLES).filter((k) => (bu ? k !== "picture" : k !== "dark")).map((k) => `<option value="${k}"${opt.hole === k ? " selected" : ""}>${fxL && k === "picture" ? `🖼 "${srcN}" (shown under it)` : fxL && k === "clear" ? "🏞 the layers below it" : HOLES[k]}</option>`).join("")}</select></label>` : "")
@@ -1297,6 +1298,7 @@
             if (k === "texfile") { pickTexture(); return; }
             if (k === "presetsave") { savePreset(); return; }                 // 3.346.0 🎛
             if (k === "presetdel") { deletePreset(lastPreset); return; }
+            if (k === "tofx") { busy("Moving the effect to its own FX layer", () => toFx(L())); return; }   // 3.353.0
             if (k === "mosaic") { pickMosaic(); return; }                     // 3.339.0
             if (k === "mosaicoff") { opt.mosaicLayer = 0; opt.mosaicName = ""; store.set("opt", opt); if (pzOf(L())) busy("Leading the glass", () => put(L(), { mosaicLayer: 0, mosaicName: "" }, false, "🪟 no mosaic picture")); else E.renderOptions(); return; }
             if (k === "impact") { impactArmed = !impactArmed; E.renderOptions(); if (impactArmed) say("💥 click the layer where the glass was hit"); return; }
@@ -1335,6 +1337,22 @@
       g.save(); g.lineWidth = 1 * px; g.strokeStyle = "rgba(120,200,255,0.55)"; strokeEdges(g, gn.edges);
       if (p.removed.length) { g.setLineDash([4 * px, 3 * px]); g.lineWidth = 1.5 * px; g.strokeStyle = "rgba(255,80,80,0.95)"; for (const id of p.removed) { const pc = gn.pieces[id]; if (pc) g.stroke(path2d(pc.segs)); } }
       g.restore();
+    });
+    // 3.353.0: the Layers panel's chips - 🧩 FX on an FX layer (click: the 🧩 tool on it), ⤴ under FX on the layer it is drawn from
+    if (E.ui) (E.ui.rowBadges = E.ui.rowBadges || []).push((Ly) => {
+      const p = pzOf(Ly), o = p ? norm(p) : null, word = (look) => (LOOKWORD[look] || "🧩 puzzle");
+      if (o && o.src) {
+        const b = doc.createElement("span"); b.className = "pzfx"; b.dataset.pzfx = "fx"; b.textContent = word(o.look).split(" ")[0] + " FX";
+        b.title = `An FX layer: ${word(o.look).replace(/^\S+ /, "")} drawn from "${o.srcName || "its layer"}", which it never changes - click to change it with the 🧩 tool; delete it and the effect is gone`;
+        b.onclick = (e) => { e.stopPropagation(); const i = S.layers.indexOf(Ly); if (i >= 0) E.setActive(i); E.setTool("puzzle"); E.renderOptions(); };
+        return b;
+      }
+      const fx = S.layers.find((x) => x !== Ly && pzOf(x) && norm(pzOf(x)).src === Ly.id);
+      if (!fx) return null;
+      const b = doc.createElement("span"); b.className = "pzfx src"; b.dataset.pzfx = "src"; b.textContent = "⤴ FX";
+      b.title = `"${fx.name}" draws its effect from this layer (${Ly.visible ? "shown under it" : "hidden under it"}) - paint here and the effect follows; click to go to the FX layer`;
+      b.onclick = (e) => { e.stopPropagation(); const i = S.layers.indexOf(fx); if (i >= 0) E.setActive(i); E.setTool("puzzle"); E.renderOptions(); };
+      return b;
     });
     if (E.ui && E.ui.addCmd) {
       E.ui.addCmd("flt.glass", "🪟 Stained Glass…", "", () => {          // 3.331.0: the puzzle tool set to stained glass (broken tiles = glass shapes)

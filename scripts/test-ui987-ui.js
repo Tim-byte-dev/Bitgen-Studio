@@ -34,24 +34,28 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     let sent = null;
     await p.route("**/api/aiedit", (rt) => { sent = (rt.request().postDataBuffer() || Buffer.alloc(0)).toString("latin1"); rt.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "stub" }) }); });
     const field = (name) => { const m = new RegExp('name="' + name + '"\\r\\n\\r\\n([\\s\\S]*?)\\r\\n--').exec(sent || ""); return m ? m[1] : null; };
-    const shoot = async (prompt, withRef) => {
+    const shoot = async (prompt, withRef, role) => {
       sent = null;
       await ev(async (o) => {
         document.getElementById("prompt").value = o.prompt;
         refs.length = 0;   // the page's own top-level `refs`
-        if (o.withRef) { const c = document.createElement("canvas"); c.width = 64; c.height = 64; const g = c.getContext("2d"); g.fillStyle = "#c33"; g.fillRect(0, 0, 64, 64); const blob = await new Promise((ok) => c.toBlob(ok, "image/png")); const f = new File([blob], "brick.png", { type: "image/png" }); refs.push({ file: f, url: URL.createObjectURL(f), subject: 1, role: "location", roleOther: "" }); }
-      }, { prompt, withRef });
+        if (o.withRef) { const c = document.createElement("canvas"); c.width = 64; c.height = 64; const g = c.getContext("2d"); g.fillStyle = "#c33"; g.fillRect(0, 0, 64, 64); const blob = await new Promise((ok) => c.toBlob(ok, "image/png")); const f = new File([blob], "brick.png", { type: "image/png" }); refs.push({ file: f, url: URL.createObjectURL(f), subject: 1, role: o.role || "person", roleOther: "" }); }
+      }, { prompt, withRef, role });
       await ev(() => { document.getElementById("ppMsg").textContent = ""; });
       await p.click("#ppReal"); for (let i = 0; i < 100 && sent == null; i++) await p.waitForTimeout(100);
       await p.waitForFunction(() => /stub/.test(document.getElementById("ppMsg").textContent), null, { timeout: 20000 }).catch(() => {});
       return { ref1: /name="ref1"/.test(sent || ""), prompt: field("prompt") || "", msg: await ev(() => document.getElementById("ppMsg").textContent) };
     };
     const A = await shoot("a red brick cottage at dusk", true);
-    check("prompt + a reference: picture 3 = the reference itself (2.991.0 - one reference is sent whole), the prompt's words AND the reference line sent", A.ref1 && /a red brick cottage at dusk/.test(A.prompt) && /\{img3\} is the reference picture/.test(A.prompt), A);
+    check("prompt + a reference: picture 3 = the reference itself (2.991.0 - one reference is sent whole), the prompt's words AND the reference line sent", A.ref1 && /a red brick cottage at dusk/.test(A.prompt) && /\{img3\} is a reference for the model itself \(person\)/.test(A.prompt), A);
     const B = await shoot("", true);
-    check("no prompt + a reference: the reference used (board + its line), no words of the user", B.ref1 && /\{img3\} is the reference picture/.test(B.prompt) && !/cottage/.test(B.prompt), B);
+    check("no prompt + a reference: the reference used (board + its line), no words of the user", B.ref1 && /\{img3\} is a reference for the model itself \(person\)/.test(B.prompt) && !/cottage/.test(B.prompt), B);
     const C = await shoot("a red brick cottage at dusk", false);
     check("a prompt, no reference: the prompt used, no board", !C.ref1 && /cottage/.test(C.prompt) && !/Reference/.test(C.prompt), C);
+    // 3.353.0: since 2.996.0 a reference whose Type is a PLACE (location / environment / background …) is where the model goes - step 2,
+    // never sent with step 1 (this test still sent a "location" reference and expected it in step 1: stale since then)
+    const L = await shoot("a red brick cottage at dusk", true, "location");
+    check("a LOCATION reference: not sent with step 1 (the model made real first) - it is the place the model is put into afterwards", !L.ref1 && !/\{img3\}/.test(L.prompt) && /cottage/.test(L.prompt), L);
     const D = await shoot("", false);
     check("neither: the scene only (the render + its depth, the lead's words)", !D.ref1 && !/Reference|cottage/.test(D.prompt) && /depth map/.test(D.prompt), D);
     await ev(() => { refs.length = 0; document.getElementById("prompt").value = ""; H3PushPullFrame.toggleMaxed(false); });

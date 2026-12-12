@@ -12056,6 +12056,13 @@ it is always on.
 
 While a character answers, the **🧠 dropdown beside the 🎭 box** shows its LLM and changes it. The choice is saved with the character.
 
+### 🧩 FX layers in the Layers panel, ➕ Make it an FX layer (3.353.0)
+
+- **Layers panel:** an FX layer has a **🪟 FX** chip (🧩 FX for a jigsaw, 🧱 FX for a stone wall …) and the layer it is drawn from a
+  **⤴ FX** chip - hover for which is which; a click on either goes to the FX layer with the 🧩 tool, its settings on the bar.
+- **➕ Make it an FX layer** - on the 🧩 bar when the layer you picked still has an effect ON it (made before 3.352): the effect moves onto
+  its own FX layer with the same settings and the layer is back as it was. A **🎛 preset** picked for such a layer does the same first.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

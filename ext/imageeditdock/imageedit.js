@@ -670,6 +670,8 @@
   .kxlayer .clip{color:var(--pc-dim);font-size:11px}
   .kxlayer .fx{font-style:italic;color:var(--pc-dim);font-size:11px;cursor:pointer}
   .kxlayer .lk{font-size:10px;color:var(--pc-dim)}
+  .kxlayer .pzfx{font-size:10px;padding:0 4px;border-radius:4px;background:rgba(245,166,35,.18);color:var(--pc-text,#e8e2d6);cursor:pointer;white-space:nowrap}
+  .kxlayer .pzfx.src{background:transparent;border:1px dashed rgba(245,166,35,.45);color:var(--pc-dim)}
   .kxlayer .lb{width:4px;align-self:stretch;flex:none}
   .kxlbtns{display:flex;gap:1px;flex-wrap:wrap;margin-top:4px;justify-content:flex-end}
   .kxlbtns button{padding:0 3px;min-width:22px;height:22px}

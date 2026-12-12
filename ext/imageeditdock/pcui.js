@@ -753,6 +753,8 @@
         if (!Ly.visible || !D.shown(S.layers, Ly)) nm.style.opacity = ".55";
         row.appendChild(nm);
         if (D.hasStyles(Ly)) { const fx = doc.createElement("span"); fx.className = "fx"; fx.textContent = "fx"; fx.title = "Layer styles - double-click to edit"; fx.ondblclick = (e) => { e.stopPropagation(); E.setActive(i); dlgStyle(); }; row.appendChild(fx); }
+        // 3.353.0: other files' chips on a row (E.ui.rowBadges: (layer, index) -> an element | null) - pcpuzzle.js's 🧩 FX
+        for (const bf of E.ui.rowBadges || []) { try { const bd = bf(Ly, i); if (bd) row.appendChild(bd); } catch (e) { /* a chip never breaks the panel */ } }
         if (Ly.locks && Object.values(Ly.locks).some(Boolean)) { const lk = doc.createElement("span"); lk.className = "lk"; lk.textContent = "🔒"; row.appendChild(lk); }
         eye.onclick = (e) => {
           e.stopPropagation();

@@ -60,11 +60,15 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await clickIn("joint:1", "jlim"); await answer("0, 45");
     const lim = await ev(() => ({ v: H3PushPull.state.M.joints[0].value, min: H3PushPull.state.M.joints[0].min, max: H3PushPull.state.M.joints[0].max }));
     check("✎ 90 = 90°; ↔ limits 0, 45 = clamped to 45°", v90 === 90 && lim.v === 45 && lim.min === 0 && lim.max === 45, { v90, lim });
-    const before = await ang();
+    // 3.353.0: the Lid's corners themselves (rounded), not ang() - its two farthest corners are the same distance away, so after the round
+    // trip float noise could pick the other one (72° vs 18° for the same lid); and the end of the 2.4 s animation waited for, not a fixed 2.6 s
+    const pts = () => ev(() => { const M = H3PushPull.state.M, so = M.solids[1], vs = new Set(); M.f.forEach((F) => { if (F.grp === so.gid) F.loops[0].forEach((k) => vs.add(k)); }); return [...vs].map((i) => M.v[i].map((x) => Math.round(x * 1000) / 1000).join(",")).sort().join(" "); });
+    const before = await ang(), p0 = await pts();
     await clickIn("joint:1", "janim"); await p.waitForTimeout(800);
-    const mid = await ang(); await p.waitForTimeout(2600);
+    const mid = await ang(), pm = await pts();
+    let p1 = await pts(); for (let n = 0; n < 60 && p1 !== p0; n++) { await p.waitForTimeout(250); p1 = await pts(); }
     const after = await ang();
-    check("▶ animates (the Lid moves while it plays) and comes back to 45°", mid.a !== before.a && after.a === before.a, { before, mid, after });
+    check("▶ animates (the Lid moves while it plays) and comes back to 45°", pm !== p0 && p1 === p0 && Math.abs(after.c[0] - before.c[0]) < 1e-6, { before, mid, after, back: p1 === p0 });
     const l0 = await box(1);
     await clickIn("comp:1", "cmove"); await answer("0, 300mm, 0");
     const l1 = await box(1);

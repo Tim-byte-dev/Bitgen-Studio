@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.353.0": [
+      {
+        "id": "fx-chips",
+        "text": "Make stained glass on a picture: in the Layers panel the new layer has a 🪟 FX chip and the picture a ⤴ FX chip; click ⤴ FX - you are on the FX layer with the 🧩 tool",
+        "where": "Image editor ▸ Layers"
+      },
+      {
+        "id": "fx-tofx-button",
+        "text": "Open a picture you puzzled before 3.352, pick its layer with the 🧩 tool: the bar shows ➕ Make it an FX layer - click it, the effect moves to its own layer",
+        "where": "Image editor ▸ 🧩 Puzzle tool bar"
+      },
+      {
+        "id": "photo-ref-person",
+        "text": "Sketcher ✨ Photo with a reference whose Type is person / object: the photo looks like it; with Type location / environment the model is put INTO that place instead",
+        "where": "Sketcher ▸ ✨ Photo; References ▸ Type"
+      }
+    ],
     "3.352.0": [
       {
         "id": "fx-layer-glass",
