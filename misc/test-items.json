@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.342.0": [
+      {
+        "id": "glass-on-landscape",
+        "text": "Put 🪟 stained glass on your landscape picture and save it as a PNG: the landscape is solid under the glass and shows through every pane - no white wash, nothing transparent",
+        "where": "Image editor ▸ 🧩 Puzzle tool ▸ 🪟 Stained glass"
+      },
+      {
+        "id": "glass-mosaic-through",
+        "text": "With the glass on the landscape, press 🎨 Mosaic picture… and pick a colourful picture: the panes take its colours and the landscape shows through them; lower Glass % to see more of the landscape",
+        "where": "Image editor ▸ 🧩 Puzzle tool ▸ 🪟 ▸ 🎨 Mosaic picture…"
+      },
+      {
+        "id": "glass-behind",
+        "text": "Set Behind to ◌ see-through on a glass layer that sits over another layer (a white window shape over the landscape, say): the panes become see-through to the landscape under it instead",
+        "where": "Image editor ▸ 🧩 Puzzle tool ▸ 🪟 ▸ Behind"
+      }
+    ],
     "3.341.0": [
       {
         "id": "room-seats",

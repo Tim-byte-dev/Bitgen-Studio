@@ -41,7 +41,7 @@
   const LOOKS = { pieces: "🧩 Pieces", glass: "🪟 Stained glass", stone: "🧱 Stone wall" };
   const FX = { shatter: "💥 Shattered glass", bullets: "🔫 Bullet holes" };   // 3.339.0: movie FX looks - in the bar's FX dropdown (LOOKS are buttons)
   const FXLOOKS = Object.keys(FX);
-  const HOLES = { picture: "🖼 the picture", clear: "◌ see-through", dark: "● dark" };   // 3.339.0: what a hole shows
+  const HOLES = { picture: "🖼 the picture", clear: "◌ see-through", dark: "● dark" };   // 3.339.0: what a hole shows (3.342.0: 🪟 what is behind the glass)
   const TEXTURES = { granite: "Granite", sandstone: "Sandstone", slate: "Slate", marble: "Marble", wood: "Wood", terracotta: "Terracotta", basalt: "Basalt", layer: "A picture (a layer)" };   // 3.332.0; 3.334.0: + marble, wood, terracotta, basalt
   /** 3.331.0: the jewel colours a stained-glass pane is tinted with (one per pane, from the seed) */
   const GLASS = ["#b3122e", "#1d3fa8", "#138a3a", "#e09a12", "#6b2a9a", "#0e8c8c", "#2a62d8", "#f2c418", "#d9487a", "#c9dde0", "#7a1f12", "#4c9e2f"];
@@ -581,9 +581,20 @@
     for (const id of o.removed) { const pc = gen.pieces[id]; if (pc) g.fill(path2d(pc.segs)); }
     g.globalCompositeOperation = "source-over";
     if (!glass) return c;
-    if (o.glass >= 100) return fillHoles(env, c, gen, o, pic || content, W, H);
-    const t = env.newCanvas(W, H), tg = t.getContext("2d"); tg.globalAlpha = o.glass / 100; tg.drawImage(c, 0, 0);   // see-through panes
-    return fillHoles(env, t, gen, o, pic || content, W, H);   // 3.339.0: a pane taken out shows the picture behind the glass
+    // 3.342.0 (Tim: "the stained glass seems to be using the layer behind it and cutting it out as well to the transparent background, even
+    // when using a mosaic picture it doesn't show the layer under"): with Behind = 🖼 the picture (the default) the glass SITS ON the
+    // picture - the picture (its Picture layer, else the layer itself) at full strength, cut to the layer's shape, and the panes at Glass %
+    // over it; a pane taken out = the picture there. The layer stays solid, so nothing turns transparent (white when saved).
+    if (o.hole === "picture") {
+      const t = env.newCanvas(W, H), tg = t.getContext("2d");
+      tg.drawImage(pic || content, 0, 0);
+      if (pic) { tg.globalCompositeOperation = "destination-in"; tg.drawImage(content, 0, 0); tg.globalCompositeOperation = "source-over"; }
+      tg.globalAlpha = o.glass / 100; tg.drawImage(c, 0, 0); tg.globalAlpha = 1;
+      return t;
+    }
+    if (o.glass >= 100) return c;                                           // ◌ the layers under it: see-through panes, clean holes
+    const t = env.newCanvas(W, H), tg = t.getContext("2d"); tg.globalAlpha = o.glass / 100; tg.drawImage(c, 0, 0);
+    return t;
   }
   const reliefCache = new Map(), distCache = new Map();
   /** the pieces' light and shade (DEPTH, FILLET, LIGHT°) + the seams, over the box - remembered by its numbers */
@@ -841,7 +852,7 @@
         let h = Object.entries(LOOKS).map(([id, lab]) => `<button class="ghost kxsm${opt.look === id ? " on" : ""}" type="button" data-pzl="${id}" title="${{ glass: "Stained glass: raised lead lines on every cut, see-through panes tinted jewel colours", stone: "A stone wall: each piece a stone cut from a texture (granite, sandstone, slate or a picture), mortar between them" }[id] || "Jigsaw pieces: rounded edges and seams"}">${lab}</button>`).join("")
           // 3.339.0 (Tim: "we add them to a dropdown in puzzles"): 💥 / 🔫 movie FX
           + `<label title="Movie FX: 💥 shattered glass with a hole (click a shard to knock it out) or 🔫 bullet holes (click to place each)">FX <select data-pzfx="1"><option value="">—</option>${FXLOOKS.map((id) => `<option value="${id}"${opt.look === id ? " selected" : ""}>${FX[id]}</option>`).join("")}</select></label>`
-          + (opt.look !== "pieces" ? `<label title="What a hole shows: the layer's own picture (as if the ${opt.look === "stone" ? "stones sit" : "glass sits"} over it - it saves as that, not white), see-through to the layers under it${bu ? ", or a dark hole" : ""}">Hole <select data-pzh="1">${Object.keys(HOLES).filter((k) => (bu ? k !== "picture" : k !== "dark")).map((k) => `<option value="${k}"${opt.hole === k ? " selected" : ""}>${HOLES[k]}</option>`).join("")}</select></label>` : "")
+          + (opt.look !== "pieces" ? `<label title="${gl ? "What is behind the glass: this layer's own picture (the glass sits on it - see-through panes show it, a pane taken out shows it; it saves solid), or the layers under it (the panes and holes see-through to them)" : `What a hole shows: the layer's own picture (as if the ${opt.look === "stone" ? "stones sit" : "glass sits"} over it - it saves as that, not white), see-through to the layers under it${bu ? ", or a dark hole" : ""}`}">${gl ? "Behind" : "Hole"} <select data-pzh="1">${Object.keys(HOLES).filter((k) => (bu ? k !== "picture" : k !== "dark")).map((k) => `<option value="${k}"${opt.hole === k ? " selected" : ""}>${HOLES[k]}</option>`).join("")}</select></label>` : "")
           + `<span class="sep"></span>`;   // 3.331.0
         if (opt.look === "pieces") h += Object.entries(STYLES).map(([id, lab]) => `<button class="ghost kxsm${opt.style === id ? " on" : ""}" type="button" data-pzs="${id}" title="${{ classic: "Classic jigsaw pieces with round knobs", square: "Pieces with square knobs", wonky: "Hand-cut: the knobs and corners wander", broken: "Broken tiles: irregular cracked pieces, no knobs - a broken-tile mosaic" }[id]}">${lab}</button>`).join("") + `<span class="sep"></span>`;
         if (bu) h += rng("bullet", "Size", opt.bullet, 3, 120, "The next bullet hole's size (px across the hole) - click the layer to place it, click a hole to take it away", "px")

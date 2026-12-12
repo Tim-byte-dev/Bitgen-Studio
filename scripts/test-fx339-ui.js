@@ -51,7 +51,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     }
     await setup("fx339-mosaic.png");
     await ev(async () => {
-      const E = window.imageEditorInstance.E, L = E.layer(); E.puzzle.apply(L, { look: "glass", rows: 4, cols: 5, glass: 60, hole: "" });
+      const E = window.imageEditorInstance.E, L = E.layer(); E.puzzle.apply(L, { look: "glass", rows: 4, cols: 5, glass: 60, hole: "clear" });   // 3.342.0: Behind ◌ = the layers under it (the default sits on its own picture)
       const c = document.createElement("canvas"); c.width = 300; c.height = 200; const g = c.getContext("2d"); g.fillStyle = "#ffff00"; g.fillRect(0, 0, 150, 200); g.fillStyle = "#ff00ff"; g.fillRect(150, 0, 150, 200);
       const img = new Image(); await new Promise((r) => { img.onload = r; img.src = c.toDataURL(); }); E.puzzle.mosaicFromImage(img, "two.png"); E.renderOptions();
     });
@@ -60,8 +60,16 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       const left = gn.pieces.filter((q) => q.bb[2] < 270), right = gn.pieces.filter((q) => q.bb[0] > 330);
       return { layer: E.puzzle.of(L).mosaicLayer, hidden: !E.S.layers.find((x) => x.id === E.puzzle.of(L).mosaicLayer).visible, L: px(left[0].cx, left[0].cy), R: px(right[0].cx, right[0].cy), btn: (document.querySelector('#kxOpts [data-pzb="mosaic"]') || {}).textContent, off: !!document.querySelector('#kxOpts [data-pzb="mosaicoff"]') }; });
     // Glass 60 %: 0.6 x the pane's colour + 0.4 x the red under it
-    check("🪟 🎨 Mosaic picture (a yellow | magenta picture): it comes in as a hidden layer; panes on its left are yellow, on its right magenta - still see-through to the red under the glass",
+    check("🪟 🎨 Mosaic picture (a yellow | magenta picture): it comes in as a hidden layer; panes on its left are yellow, on its right magenta - with Behind ◌ see-through to the red layer under the glass",
       m.layer > 0 && m.hidden && near(m.L, [255, 0.6 * 255, 0], 12) && near(m.R, [255, 0, 0.6 * 255], 12) && /two/.test(m.btn) && m.off, m);
+    // 3.342.0: the default, Behind 🖼 = the glass sits ON its own picture (Tim: "it doesn't show the layer under"): the picture stays solid under the panes
+    await ev(() => { const s = document.querySelector("#kxOpts [data-pzh]"); s.value = "picture"; s.dispatchEvent(new Event("change")); }); await p.waitForTimeout(500);
+    const m2 = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(), gn = E.puzzle.genOf(L), px = (c, x, y) => [...c.getContext("2d").getImageData(Math.round(x), Math.round(y), 1, 1).data];
+      const q = gn.pieces.filter((x) => x.bb[2] < 270)[0], cut = window.PCPuzzle.cutContent({ newCanvas: (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; } }, L, L.canvas, E.puzzle.of(L), 600, 400);
+      return { label: document.querySelector("#kxOpts [data-pzh]").closest("label").textContent.trim().slice(0, 6), hole: E.puzzle.of(L).hole, a: px(cut, q.cx, q.cy)[3], f: px(E.flatten(), q.cx, q.cy), x: q.cx }; });
+    const pic = want(m2.x), exp = [0.6 * 255 + 0.4 * pic[0], 0.6 * 255 + 0.4 * pic[1], 0.4 * pic[2]];
+    check("…Behind 🖼 the picture (the default): the glass sits ON the layer's own picture - the layer stays solid (nothing turns transparent / white when saved), the picture shows through the panes at 100 - Glass %",
+      m2.label === "Behind" && m2.hole === "picture" && m2.a === 255 && near(m2.f, exp, 14), { m2, exp });
     await ev(() => document.querySelector('#kxOpts [data-pzb="mosaicoff"]').click()); await p.waitForTimeout(500);
     check("...✕ = no mosaic picture (the panes tinted again)", (await ev(() => window.imageEditorInstance.E.puzzle.of(window.imageEditorInstance.E.layer()).mosaicLayer)) === 0);
     await setup("fx339-shatter.png");

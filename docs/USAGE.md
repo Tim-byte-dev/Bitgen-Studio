@@ -11879,6 +11879,14 @@ Stained glass and the stone wall always use the **broken-tile** shapes, never th
 - The tool group that holds the 🧩 Puzzle tool (with Gradient, Drop Shadow, Reflection…) is now named **FX** - its tooltip and
   right-click list say so. Its key is still **G**.
 
+### 🪟 Stained glass sits on its picture (3.342.0)
+
+Put stained glass on a picture (a landscape, say) and the picture now stays **solid behind the glass**: the panes are laid over it at
+the **Glass %** strength, so the picture shows through them, and nothing turns transparent (it no longer saves white). A 🎨 mosaic
+picture works the same way - its coloured panes over your picture, the picture showing through. **Behind** on the 🧩 bar (it was
+called Hole for glass) chooses what is behind the glass: **🖼 the picture** (the default - the layer's own picture, or the glass's
+Picture layer) or **◌ see-through** to the layers under it, for glass on its own layer over other layers.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
