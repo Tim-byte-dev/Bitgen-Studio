@@ -31,6 +31,8 @@
           <select id="chatTalkLlm" aria-label="The character's own LLM" style="display:none;max-width:210px"></select>
           <!-- 3.340.0: 🌱 what the character learned - proposed by its own LLM, kept only with your ✓ (ext/promptdock/ptlearn.js -> lib/characterLearn.js) -->
           <button type="button" class="ghost" id="chatLearn" aria-label="What the character learned" style="display:none">🌱</button>
+          <!-- 3.344.0: 💌 may this character message you first (off until you turn it on) - ext/promptdock/ptinitiative.js -> lib/characterInitiative.js -->
+          <button type="button" class="ghost" id="chatInit" aria-label="Let the character message you first" style="display:none">💌</button>
           <span id="chatnote" class="dim" style="margin-left:auto;font-size:11px"></span>
         </div>
         <!-- NO INPUT OF ITS OWN (2.85.2, by instruction): the Prompt box below

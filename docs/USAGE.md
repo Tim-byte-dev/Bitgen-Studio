@@ -12280,6 +12280,16 @@ The **👥 Room** docker (its own button on the status bar) seats two or more ch
   until you say so.
 - **🆕** clears the talk in the docker (the characters keep it in their histories).
 
+### 💌 A character may message you first (3.344.0)
+
+A character with a life of its own can reach out to you now and then - but only if you let it. **💌** on the chat docker's bar
+(beside 🌱, while you talk with a character) is its switch: off until you turn it on, lit while it is on.
+
+When it is on, the character may write to you **at most once a day**, only **between 9am and 9pm**, and only while you have been
+**idle for a few minutes** with nothing busy in the app. Its own LLM writes the message from its notes, its interests and what you
+last talked about - a thought or a question, a sentence or two. It comes up in the chat under its name with 💌; **💬 Reply** picks
+that character in 🗣, so your answer goes to it. The message is kept in its history like any talk. Press 💌 again to turn it off.
+
 ### 🔍 Inspect a solid (3.202.0)
 
 A solid's panel ▸ **🔍 Inspect** opens a box with its **size**, **volume** and surface area, its **mass** in a material you pick

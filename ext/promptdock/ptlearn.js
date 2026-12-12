@@ -86,7 +86,8 @@
   /** every 8th exchange with a character: it thinks over what it learned (in the background, the busy pill on) */
   function hook() {
     const T = root.H3Talk; if (!T || T._learnHooked) return; T._learnHooked = true;
-    const os = T.set; T.set = (n) => { os(n); root.setTimeout(badge, 50); };   // 💬 on a card picks the character in code
+    const os = T.set; T.set = (n) => { os(n); root.setTimeout(badge, 50); };
+    const ot = T.talkWith; T.talkWith = (n) => { ot(n); root.setTimeout(badge, 50); };   // 3.344.0: 💬 on a card picks it inside pttalk.js (not through set)
     const orig = T.route;
     T.route = async (t) => {
       const r = await orig(t);

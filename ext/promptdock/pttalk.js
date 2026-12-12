@@ -79,7 +79,7 @@
       const b = doc.createElement("button");
       b.type = "button"; b.className = "ghost gbtn chtalk"; b.textContent = "💬"; b.title = `Talk to ${c.dataset.name} - in the chat docker, with ${c.dataset.name}'s own LLM and memory`;
       b.setAttribute("aria-label", "Talk to " + c.dataset.name); b.style.flex = "none";
-      b.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); talkWith(c.dataset.name); });
+      b.addEventListener("click", (e) => { e.stopPropagation(); e.preventDefault(); (root.H3Talk ? root.H3Talk.talkWith : talkWith)(c.dataset.name); });   // 3.344.0: through H3Talk, so 🌱 / 💌 hear it
       c.appendChild(b);
     }
   }

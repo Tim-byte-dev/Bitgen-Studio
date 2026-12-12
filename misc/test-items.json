@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.344.0": [
+      {
+        "id": "init-switch",
+        "text": "Pick Kevin in 🗣 (or 💬 on his card): 💌 shows on the chat bar, not lit; click it - it lights up (Kevin may now message you first); click again - off",
+        "where": "Chat docker ▸ 💌"
+      },
+      {
+        "id": "init-message",
+        "text": "With 💌 on for Kevin (and his own 🧠 model), leave the app alone for 5-10 minutes between 9am and 9pm: a message from 💌 Kevin appears in the chat about something he cares about - at most once a day",
+        "where": "Chat docker"
+      },
+      {
+        "id": "init-reply",
+        "text": "Press 💬 Reply under Kevin's message and answer: it goes to Kevin, who knows what he asked",
+        "where": "Chat docker ▸ 💬 Reply"
+      }
+    ],
     "3.343.0": [
       {
         "id": "council-setup",
