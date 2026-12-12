@@ -41,8 +41,16 @@
  *   comes into the image editor's ✏ results (✓ Apply keeps it as a layer). 🖼 Image stays a NEW picture (the picked layers as its
  *   first references - 3.274.0) - a text-to-image style ignores references, which is why it could not edit. The right ▾ for ✏ Edit /
  *   🖼 New background lists only the styles that can edit (Qwen Image 2.1 edit …). The prompt docker's ▾ follows the pick.
- * Pure (Node: scripts/test-quickchat326500.js, test-quickchat327700.js, test-quickchat328500.js): promptOf, ctxFromIds, typesFor, gmOf,
- *   readLines, HOSTS, clampIn, IE_OPS, editOptions. */
+ * 3.348.0 (Tim: "change quickpromt to llm chat, add a dropdown with our list of characters, with add new and import as the last 2 items in
+ *   the dropdown. So we can use our specialist for specialty jobs" + "give llm access to the help file"): it is the 💬 LLM CHAT now (the
+ *   status bar's 💬 LLM chat, its title). 🎭 ▾ first on its bar: 💬 the bitGen assistant (the prompt docker's LLM, as before) or one of
+ *   your characters - then Enter asks THAT character (POST /api/quick/talk -> lib/characterMind.js: its own LLM, persona, memory and
+ *   confirmed knowledge), its own conversation here (char-<name>.json), its name on its replies; a character with no LLM of its own
+ *   offers 🧠 Use <the prompt docker's LLM> for it. The last two items: ＋ Add new character… (the Video docker's NEW dialog) and
+ *   ⤓ Import character… (.zip files from the original bitGen, as the character bar's ⤓ IMPORT). Both the assistant and the characters
+ *   read the Help when you ask how to do something (lib/helpRecall.js).
+ * Pure (Node: scripts/test-quickchat326500.js, test-quickchat327700.js, test-quickchat328500.js, test-llmchat348.js): promptOf, ctxFromIds,
+ *   typesFor, gmOf, readLines, HOSTS, clampIn, IE_OPS, editOptions, whoOptions. */
 (function (root) {
   "use strict";
   const CTX = { imageedit: "🖼 Image editor", timeline: "🎞 Timeline", audio: "🎶 Audio", sketcher: "📏 Sketcher", general: "💬 General" };
@@ -93,7 +101,15 @@
     const x = Math.min(Math.max(r.x, H.x + g), H.x + H.w - g - w), y = Math.min(Math.max(r.y, H.y + g), H.y + H.h - g - h);
     return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
   }
-  const api = { CTX, TYPES, HOSTS, promptOf, ctxFromIds, typesFor, gmOf, readLines, clampIn, IE_OPS, editOptions };
+  /** 3.348.0 🎭 the who ▾: the assistant, the characters (by name), then ＋ Add new… and ⤓ Import… - the last two (pure) */
+  function whoOptions(chars, picked) {
+    const e = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const names = [...new Set((chars || []).map((c) => String((c && c.name) || c || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    return `<option value=""${picked ? "" : " selected"}>💬 bitGen assistant</option>`
+      + (names.length ? `<optgroup label="🎭 Your characters - specialists">${names.map((n) => `<option value="${e(n)}"${n === picked ? " selected" : ""}>🎭 ${e(n)}</option>`).join("")}</optgroup>` : "")
+      + `<option value="__new">＋ Add new character…</option><option value="__import">⤓ Import character…</option>`;
+  }
+  const api = { CTX, TYPES, HOSTS, promptOf, ctxFromIds, typesFor, gmOf, readLines, clampIn, IE_OPS, editOptions, whoOptions };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = api; return; }
 
@@ -101,7 +117,8 @@
   const $ = (id) => doc.getElementById(id), SFID = "quickprompt";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const LS = { get: (k, d) => { try { const v = root.localStorage.getItem("h3.qp." + k); return v == null ? d : v; } catch (e) { return d; } }, set: (k, v) => { try { root.localStorage.setItem("h3.qp." + k, v); } catch (e) { /* fine */ } } };
-  const S = { ctx: "general", auto: LS.get("auto", "1") === "1", last: "general", msgs: [], busy: false, pending: [], built: false };
+  const S = { ctx: "general", auto: LS.get("auto", "1") === "1", last: "general", msgs: [], busy: false, pending: [], built: false, who: LS.get("who", "") };
+  const convo = () => (S.who ? "char:" + S.who : S.ctx);                  // 3.348.0: the conversation shown - a character's, else this docker's
   const docked = () => !!(root.SecFloat && root.SecFloat.windows && root.SecFloat.windows[SFID]);
   function isOpen() { if (docked()) return !!root.SecFloat.state(SFID).shown; const p = $("qpPanel"); return !!p && !p.hidden; }
   function el(tag, attrs, kids) { const e = doc.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) { if (k === "text") e.textContent = v; else if (k === "html") e.innerHTML = v; else if (k.startsWith("on")) e[k] = v; else e.setAttribute(k, v); } (kids || []).forEach((c) => e.appendChild(c)); return e; }
@@ -123,9 +140,10 @@
   }
   function panel() {
     let p = $("qpPanel"); if (p) return p;
-    p = el("div", { id: "qpPanel", class: "qppanel", role: "group", "aria-label": "Quick prompt" });
+    p = el("div", { id: "qpPanel", class: "qppanel", role: "group", "aria-label": "LLM chat" });
     const ctxSel = el("select", { id: "qpCtx", title: "Which docker this chat is for - Auto follows the docker you click into; each docker has its own conversation" });
-    p.appendChild(el("div", { class: "qphead" }, [ctxSel,
+    const whoSel = el("select", { id: "qpWho", title: "Who answers: 💬 the bitGen assistant (the prompt docker's LLM - it knows the Help) or one of your characters - a specialist with its own LLM, persona and memory. ＋ Add new / ⤓ Import at the end" });
+    p.appendChild(el("div", { class: "qphead" }, [whoSel, ctxSel,
       el("button", { type: "button", class: "ghost", id: "qpNew", title: "A new conversation for this docker (the old one is kept in the project's chat/quick folder)", text: "🆕", onclick: () => clearChat() })]));
     p.appendChild(el("div", { id: "qpLog", class: "qplog", "aria-live": "polite" }));
     p.appendChild(el("div", { class: "qpbar" }, [el("select", { id: "qpType", title: "What ✨ Generate makes" }), el("select", { id: "qpStyle2", title: "Its style / model - the prompt docker's own list (picking here picks it there)" })]));
@@ -133,11 +151,11 @@
       el("button", { type: "button", id: "qpGo", title: "Make it - the kind on the left, the style on the right (an empty box = the last reply's prompt)", text: "✨ Generate", onclick: () => generate() })]));
     p.appendChild(el("div", { id: "qpMsg", class: "qpmsg" }));
     if (root.SecFloat && typeof root.SecFloat.add === "function" && root.DockFloat) {
-      const w = root.SecFloat.add({ id: SFID, title: "✨ Quick prompt", w: 380, h: 460, minW: 280, minH: 240, body: p, button: $("tQp"), firstX: (vw) => Math.max(8, vw - 800), onShow: () => { focusBox(); } });
+      const w = root.SecFloat.add({ id: SFID, title: "💬 LLM chat", w: 380, h: 460, minW: 280, minH: 240, body: p, button: $("tQp"), firstX: (vw) => Math.max(8, vw - 800), onShow: () => { focusBox(); } });
       if (w && w.body) { w.body.style.padding = "0"; w.body.style.overflow = "hidden"; }
     } else {   // no docker system (a test page): a fixed panel with its own ✕
       p.classList.add("qpfixed"); p.hidden = true;
-      p.prepend(el("div", { class: "qphead" }, [el("b", { text: "✨ Quick prompt", style: "flex:1" }), el("button", { type: "button", class: "ghost", title: "Close (Ctrl+Shift+Space)", "aria-label": "Close", text: "✕", onclick: () => toggle(false) })]));
+      p.prepend(el("div", { class: "qphead" }, [el("b", { text: "💬 LLM chat", style: "flex:1" }), el("button", { type: "button", class: "ghost", title: "Close (Ctrl+Shift+Space)", "aria-label": "Close", text: "✕", onclick: () => toggle(false) })]));
       doc.body.appendChild(p);
     }
     wire(); S.built = true; return p;
@@ -158,8 +176,58 @@
       else if (b.dataset.qp === "edit") { ta.value = promptOf(m.text).text; focusBox(); }
       else if (b.dataset.qp === "retry") retry(m);
       else if (b.dataset.qp === "copy") copy(m.text, b);
+      else if (b.dataset.qp === "usellm") useLlm(m);
     };
+    const w = $("qpWho");
+    w.innerHTML = whoOptions(S.who ? [S.who] : [], S.who);
+    w.onmousedown = w.onfocus = () => { fillWho(); };
+    w.onchange = () => {
+      const v = w.value;
+      if (v === "__new") { w.value = S.who; addNew(); return; }
+      if (v === "__import") { w.value = S.who; importChars(); return; }
+      setWho(v);
+    };
+    fillWho();
     setCtx(S.auto ? S.last : LS.get("ctx", "general"), true);
+  }
+  /* 3.348.0 🎭 who answers */
+  let fillAt = 0;
+  async function fillWho(force) {
+    const w = $("qpWho"); if (!w || (!force && Date.now() - fillAt < 3000)) return; fillAt = Date.now();
+    let L = []; try { L = (await (await root.fetch("/api/characters")).json()).characters || []; } catch (e) { return; }
+    S.chars = L.map((c) => c.name);
+    if (doc.activeElement === w && !force) { const keep = w.value; w.innerHTML = whoOptions(L, S.who); w.value = keep; return; }
+    w.innerHTML = whoOptions(L, S.who);
+    if (S.who && !S.chars.includes(S.who)) setWho("");
+  }
+  function setWho(name) {
+    S.who = String(name || ""); LS.set("who", S.who);
+    const w = $("qpWho"); if (w && w.value !== S.who) { if (![...w.options].some((o) => o.value === S.who)) w.innerHTML = whoOptions((S.chars || []).concat(S.who ? [S.who] : []), S.who); w.value = S.who; }
+    const t = $("qpText"); if (t) t.placeholder = S.who ? `Enter = ask ${S.who} · Shift+Enter = new line · ✨ = generate` : "Enter = chat · Shift+Enter = new line · ✨ = generate";
+    say(S.who ? `🎭 ${S.who} answers now - its own LLM, persona and memory` : ""); load();
+  }
+  /** ＋ Add new character: the Video docker's NEW (its dialog) */
+  function addNew() {
+    const b = $("chNew");
+    if (!b) { say("＋ the characters live in the Video docker - open it (its NEW button makes one)", true); return false; }
+    b.click(); say("＋ make the character in its dialog - it shows in 🎭 here when it is saved"); fillAt = 0; return true;
+  }
+  /** ⤓ Import character: .zip files from the original bitGen (the character bar's ⤓ IMPORT does the same) */
+  function importChars(files) {
+    const run = async (fs) => {
+      const L = [...(fs || [])].filter((f) => /\.zip$/i.test(f.name)); if (!L.length) { say("⤓ pick .zip character files", true); return []; }
+      let out = [];
+      if (root.H3CharImport && root.H3CharImport.importFiles) out = await root.H3CharImport.importFiles(L);
+      else for (const f of L) { const fd = new root.FormData(); fd.append("zip", f, f.name); const go = async () => { const r = await root.fetch("/api/characters/import", { method: "POST", body: fd }); return Object.assign({ file: f.name }, await r.json().catch(() => ({ ok: false, error: "HTTP " + r.status }))); }; out.push(root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("⤓ Importing " + f.name, go) : await go()); }
+      const ok = out.filter((r) => r && r.ok);
+      await fillWho(true);
+      if (ok.length) setWho(ok[0].name); else say("⤓ nothing imported" + (out[0] && out[0].error ? " - " + out[0].error : ""), true);
+      return out;
+    };
+    if (files) return run(files);
+    const inp = el("input", { type: "file", accept: ".zip,application/zip", multiple: "", style: "display:none" });
+    inp.onchange = () => { run(inp.files); inp.remove(); }; doc.body.appendChild(inp); inp.click();
+    return null;
   }
   /** the right ▾ = a copy of the prompt docker's own list for the left ▾'s kind */
   function styles(keep) {
@@ -227,15 +295,16 @@
     S.lockedTo = h.id; return true;
   }
   async function load() {
-    const ctx = S.ctx;
-    try { const j = await (await root.fetch("/api/quick/history?ctx=" + encodeURIComponent(ctx))).json(); if (ctx === S.ctx) { S.msgs = (j.messages || []).slice(-80); paint(); } }
+    const ctx = convo();
+    try { const j = await (await root.fetch("/api/quick/history?ctx=" + encodeURIComponent(ctx))).json(); if (ctx === convo()) { S.msgs = (j.messages || []).slice(-80); paint(); } }
     catch (e) { S.msgs = []; paint(); }
   }
   function bubble(m, i) {
     const cp = `<button type="button" class="ghost" data-qp="copy" data-i="${i}" title="Copy this message">⧉ Copy</button>`;
     const acts = m.role === "assistant" ? (m.text && !m.thinking ? `<div class="qpacts"><button type="button" class="ghost" data-qp="gen" data-i="${i}" title="Generate from this reply (its prompt fence, else all of it) - the kind and style below">✨ Generate this</button><button type="button" class="ghost" data-qp="edit" data-i="${i}" title="Put its prompt in the box to change it first">✎</button>${cp}</div>` : "")
       : `<div class="qpacts mine"><button type="button" class="ghost" data-qp="retry" data-i="${i}" title="${m.gen ? "Make it again - the same kind (" + esc(TYPES[m.gen.type] || m.gen.type) + "), the style picked now" : "Ask this again"}">↻ Retry</button>${cp}</div>`;
-    const tag = m.gen ? `<span class="qptag">${esc(TYPES[m.gen.type] || m.gen.type)}${m.gen.layers && m.gen.layers.length ? " · ▦ " + esc(m.gen.layers.join(", ")) : ""}${m.gen.style ? " · " + esc(m.gen.style) : ""}${m.gen.to ? " → " + esc(m.gen.to) : ""}</span>` : "";
+    if (m.need) return `<div class="qpm assistant" data-i="${i}"><span class="qptx">${esc(m.text)}</span><div class="qpacts"><button type="button" class="ghost" data-qp="usellm" data-i="${i}" title="Give ${esc(m.need)} the LLM picked in the prompt docker as its own (you can change it later - 🧠 beside its name in the chat docker), then ask again">🧠 Use ${esc(llmName() || "the prompt docker's LLM")} for ${esc(m.need)}</button></div></div>`;   // 3.348.0
+    const tag = m.who && m.role === "assistant" ? `<span class="qptag">🎭 ${esc(m.who)}</span>` : m.gen ? `<span class="qptag">${esc(TYPES[m.gen.type] || m.gen.type)}${m.gen.layers && m.gen.layers.length ? " · ▦ " + esc(m.gen.layers.join(", ")) : ""}${m.gen.style ? " · " + esc(m.gen.style) : ""}${m.gen.to ? " → " + esc(m.gen.to) : ""}</span>` : "";
     return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.gen ? " gen" : ""}${m.thinking ? " thinking" : ""}" data-i="${i}">${tag}<span class="qptx">${esc(m.text || (m.thinking ? "…thinking" : ""))}</span>${acts}</div>`;
   }
   /** ↻ Retry: a chat turn asked again; a generate made again (its kind picked back if this docker has it) */
@@ -255,15 +324,39 @@
   }
   function paint() {
     const L = $("qpLog"); if (!L) return;
-    L.innerHTML = S.msgs.length ? S.msgs.map(bubble).join("") : `<div class="qpempty">${esc(CTX[S.ctx])}: chat here (Enter) - the replies come in live - or ✨ Generate straight from the box.</div>`;
+    L.innerHTML = S.msgs.length ? S.msgs.map(bubble).join("") : S.who ? `<div class="qpempty">🎭 ${esc(S.who)}: ask your specialist (Enter) - it answers with its own LLM, persona and memory; ✨ Generate still makes things for ${esc(CTX[S.ctx])}.</div>`
+      : `<div class="qpempty">${esc(CTX[S.ctx])}: chat here (Enter) - the replies come in live - or ✨ Generate straight from the box. Ask how to do anything in bitGen: the assistant reads the Help.</div>`;
     L.scrollTop = L.scrollHeight;
   }
   const say = (t, bad) => { const m = $("qpMsg"); if (m) { m.textContent = t || ""; m.style.color = bad ? "#ff8a80" : ""; } };
   function focusBox() { const t = $("qpText"); if (t) setTimeout(() => t.focus(), 30); }
   /** Enter: chat with the prompt docker's LLM, the reply streamed in */
+  const llmName = () => { const s = $("llmSel"); return s && s.value ? String(s.value).split(/[\\/]/).pop() : ""; };
+  /** 3.348.0 🎭 a character answers (its own LLM / memory - not streamed) */
+  async function talk(t) {
+    const name = S.who, key = convo();
+    S.msgs.push({ role: "user", text: t }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();
+    const go = async () => { const r = await root.fetch("/api/quick/talk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, text: t }) }); return r.json().catch(() => ({ ok: false, error: "HTTP " + r.status })); };
+    let j;
+    try { j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("🎭 " + name + " is thinking", go) : await go(); } catch (e) { j = { ok: false, error: e.message || String(e) }; }
+    me.thinking = false;
+    if (j && j.ok) { me.text = j.reply; say(""); }
+    else if (j && j.need === "llm") { Object.assign(me, { text: "🧠 " + (j.error || name + " has no LLM of its own yet"), need: name, ask: t }); say(""); }
+    else { me.text = "⚠ " + ((j && j.error) || "no answer"); say(name + " did not answer", true); }
+    S.busy = false; if (key === convo()) paint();
+    return me.text;
+  }
+  async function useLlm(m) {
+    const f = llmName(); if (!f) { say("pick an LLM in the prompt docker first", true); return false; }
+    try { const r = await root.fetch("/api/characters/llm", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: m.need, llm_file: f }) }); const j = await r.json(); if (!r.ok || j.ok === false) throw new Error(j.error || r.statusText); }
+    catch (e) { say("✗ " + (e.message || e), true); return false; }
+    const ask = m.ask, i = S.msgs.indexOf(m); if (i > 0 && S.msgs[i - 1].role === "user") S.msgs.splice(i - 1, 2); else if (i >= 0) S.msgs.splice(i, 1); paint();
+    say(`🧠 ${m.need} thinks with ${f} now`); return send(ask);
+  }
   async function send(text) {
     const ta = $("qpText"), t = String(text != null ? text : ta.value).trim();
     if (!t || S.busy) return null;
+    if (S.who) { S.busy = true; if (text == null) ta.value = ""; return talk(t); }   // 3.348.0 🎭
     S.busy = true; if (text == null) ta.value = "";
     const ctx = S.ctx;
     S.msgs.push({ role: "user", text: t }); const me = { role: "assistant", text: "", thinking: true }; S.msgs.push(me); paint();
@@ -290,7 +383,7 @@
     b.classList.remove("thinking"); b.querySelector(".qptx").textContent = m.text;
     if (L.scrollHeight - L.scrollTop - L.clientHeight < 80) L.scrollTop = L.scrollHeight;
   }
-  async function clearChat() { try { await root.fetch("/api/quick/clear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ctx: S.ctx }) }); } catch (e) { /* shown below */ } S.msgs = []; paint(); say("🆕 a new conversation for " + CTX[S.ctx]); }
+  async function clearChat() { try { await root.fetch("/api/quick/clear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ctx: convo() }) }); } catch (e) { /* shown below */ } S.msgs = []; paint(); say("🆕 a new conversation " + (S.who ? "with " + S.who : "for " + CTX[S.ctx])); }
   /** ✨ Generate: the left ▾'s kind with the right ▾'s style, through the prompt docker's own queue */
   async function generate(textIn) {
     const type = $("qpType").value, ta = $("qpText");
@@ -412,12 +505,13 @@
     doc.addEventListener("h3:generated", (e) => { routed(e.detail).catch((x) => say("✗ " + (x.message || x), true)); });
     const sb = $("statusbar");
     if (sb && !$("tQp")) {
-      const b = el("button", { id: "tQp", type: "button", title: "✨ Quick prompt (Ctrl+Shift+Space) - chat and generate for the docker you are in", text: "✨ Quick" });
+      const b = el("button", { id: "tQp", type: "button", title: "💬 LLM chat (Ctrl+Shift+Space) - ask the assistant (it reads the Help) or one of your 🎭 characters, and generate for the docker you are in", text: "💬 LLM chat" }); b.style.whiteSpace = "nowrap";
       const after = $("tCm"); if (after && after.parentNode === sb) after.after(b); else sb.appendChild(b);
     }
     const go = () => { panel(); if (!docked() && $("tQp")) $("tQp").onclick = () => toggle(); };
     if (root.SecFloat && root.DockFloat) go(); else { let n = 0; const wait = () => (root.SecFloat && root.DockFloat) || n++ > 60 ? go() : setTimeout(wait, 100); wait(); }
   }
-  root.H3QuickPrompt = Object.assign({ toggle, isOpen, send, generate, setCtx, routed, layerRefs, dropRefs, retry, copy, lockIn, hostEl, state: () => S }, api);
+  root.H3QuickPrompt = Object.assign({ toggle, isOpen, send, generate, setCtx, routed, layerRefs, dropRefs, retry, copy, lockIn, hostEl, state: () => S, setWho, fillWho, addNew, importChars }, api);
+  root.H3LLMChat = root.H3QuickPrompt;                                       // 3.348.0: its new name
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot); else boot();
 })(typeof window !== "undefined" ? window : globalThis);

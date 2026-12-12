@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.348.0": [
+      {
+        "id": "llm-help",
+        "text": "Ask the assistant how to do something (\"how do I put stained glass on a new layer?\", \"where is the puzzle tool?\") in the chat docker or the 💬 LLM chat - it answers from bitGen's own Help: the docker, the menu, the button, the steps",
+        "where": "Chat docker; status bar ▸ 💬 LLM chat (Ctrl+Shift+Space)"
+      },
+      {
+        "id": "llm-chat-characters",
+        "text": "💬 LLM chat ▸ 🎭 ▾: pick one of your characters (a specialist) and ask it a job - it answers with its own LLM, persona and memory; with no LLM yet, press 🧠 Use <your LLM> for it",
+        "where": "Status bar ▸ 💬 LLM chat ▸ 🎭 ▾"
+      },
+      {
+        "id": "llm-chat-add-import",
+        "text": "🎭 ▾ ▸ ＋ Add new character… opens the New character dialog; ⤓ Import character… takes a character .zip (like kevin.zip) and picks it when it is in",
+        "where": "Status bar ▸ 💬 LLM chat ▸ 🎭 ▾ (the last two items)"
+      }
+    ],
     "3.347.0": [
       {
         "id": "fx-new-layer-glass",

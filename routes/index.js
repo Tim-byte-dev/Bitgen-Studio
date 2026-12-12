@@ -3567,6 +3567,7 @@ const trap = require("../lib/trap");
         + (songAsk ? songwriter.FORMAT_NOTE : "")
         + loraWords.systemNote(loraWords.forPaths(loraWords.pathsFor(b.context || {}, core.STYLES_DIR)))   // 2.581.0 / 2.585.0: the LoRAs in use - override -> temporary, else the style's
         + require("../lib/chatDocs").blockFor(dir, core.getConfig())   // 3.162.0: the 📎 files attached for the LLM to analyse
+        + require("../lib/helpRecall").noteFor(core.BASE, text)       // 3.348.0: 📖 the Help's sections that fit a help question
         + visionNote
         + require("../lib/security").nameNote() }];   // 2.940.0: the user's preferred name (Settings ▸ Security), used warmly
     for (const m of recalled) messages.push({ role: m.role, content: m.text });

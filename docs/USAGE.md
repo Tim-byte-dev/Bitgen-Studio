@@ -60,7 +60,7 @@ seconds; several stack, each ends with ✓ (or ✗ if it failed). Work that is d
 
 ## ✨ The quick prompt (Ctrl+Shift+Space) (3.265.0)
 
-**Ctrl+Shift+Space** (or **✨ Quick** on the status bar) opens a little chat + generate window for the docker you are working in -
+**Ctrl+Shift+Space** (or **💬 LLM chat** on the status bar - it was ✨ Quick before 3.348.0) opens a little chat + generate window for the docker you are working in -
 the image editor, the timeline, the audio dockers or the 📏 Sketcher; Ctrl+Shift+Space again or the **✕** on its title bar closes it. Like 💬
 Community it floats, docks beside / inside a docker and comes back where you left it.
 
@@ -11955,6 +11955,29 @@ live, so painting on it later changes the effect too (show it again in the Layer
 **💎 jewel colours** (each pane its own) or **one colour** of your own (the colour box), at **Tint %**, laid over the picture with its
 detail kept. **Reflection %** adds the light glancing off the glass: bright bands across the window from the Light° side and each pane
 its own sheen, brighter on its lit edge - only on the panes still in. The 🎛 Church window preset is tinted with a reflection.
+
+### 💬 The LLM chat, 🎭 your specialists, and the LLM reads the Help (3.348.0)
+
+The ✨ quick prompt is now the **💬 LLM chat** - the status bar's **💬 LLM chat** button or **Ctrl+Shift+Space**, as before.
+
+**🎭 ▾** is first on its bar - who answers:
+
+- **💬 bitGen assistant** - the prompt docker's LLM, with this docker's own conversation (as the quick prompt was).
+- **🎭 one of your characters** - a specialist for a job (a lighting expert, a songwriter, a screenwriter …): Enter asks THAT character,
+  and it answers with its own LLM, its persona, its memory and its confirmed knowledge (the same mind as 🗣 talking to it in the chat
+  docker). Each character has its own conversation in this window and its name is on its replies; ✨ Generate this still makes things
+  from a reply. A character with no LLM of its own yet says so - **🧠 Use <the prompt docker's LLM> for it** gives it that one and asks
+  again (change it later with 🧠 beside its name in the chat docker).
+- **＋ Add new character…** - opens the Video docker's **New character** dialog; the new one shows in 🎭 when it is saved.
+- **⤓ Import character…** - one or more character **.zip** files from the original bitGen (as the character bar's ⤓ IMPORT); the first
+  one imported is picked.
+
+**The LLM reads the Help.** bitGen Studio's help file is this guide (docs/USAGE.md - the **📖 Help** window shows it, **Ctrl+K**
+searches it; the features list and the PDFs are made from the same docs). When you ask how to do something - "how do I …", "where is …",
+"why is my render black", a docker, a menu, a setting or a shortcut - the sections of the guide that fit go along with your question, so
+the assistant answers from the guide itself: the docker, the menu or the button, the steps, the shortcut - and says it is not sure (and
+points to 📖 Help) instead of inventing a button. It works in the **chat docker**, the **💬 LLM chat** and when you talk to a
+**character**. A chat that is not about the app (a story, a prompt, a poem) does not get the guide.
 
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
