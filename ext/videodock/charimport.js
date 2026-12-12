@@ -5,7 +5,9 @@
  * every file kept in the character's bitgen/ folder). A name that is already a character asks first (Replace updates its
  * profile and bitgen/ files; its pictures, voices and clothing stay). The busy pill shows while each one imports; the cast
  * list refreshes and the panel says what came in.
- * Pure (Node: scripts/test-charimport336.js): summary(results).
+ * 3.337.0: the characters are shared by every project (the app's characters/ folder). When the move from the projects renamed a
+ * character because another had its name (Tim: "add a middle name or DOB reference"), the panel says so once (movedNote).
+ * Pure (Node: scripts/test-charimport336.js / test-chars337.js): summary(results), movedNote(report, seenAt).
  */
 (function (root) {
   "use strict";
@@ -19,7 +21,15 @@
     if (no.length) parts.push("not imported: " + no.map((r) => `${r.file}: ${r.error}`).join("; "));
     return parts.join(" · ") || "nothing imported";
   }
-  const pure = { summary };
+  /** the once-only note about characters renamed by the move to the shared folder ("" = nothing new since seenAt) */
+  function movedNote(report, seenAt) {
+    const runs = ((report && report.runs) || []).filter((r) => !seenAt || String(r.at) > String(seenAt));
+    const ren = runs.flatMap((r) => r.renamed || []), n = runs.reduce((k, r) => k + (r.moved || []).length, 0);
+    if (!ren.length) return "";
+    return `Characters are now shared by every project (${n} moved into the characters folder). These had the same name as another character, so they were renamed: `
+      + ren.map((r) => `${r.was} (from ${r.project}) → ${r.now}`).join("; ") + ". Give each one a middle name or date of birth in its ✎ edit dialog.";
+  }
+  const pure = { summary, movedNote };
   if (typeof module !== "undefined" && module.exports && !root.document) { module.exports = pure; return; }
 
   const doc = root.document, $ = (id) => doc.getElementById(id);
@@ -59,5 +69,15 @@
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();
   root.setTimeout(wire, 1500);
+  // 3.337.0: once, after the move to the shared characters folder renamed someone
+  root.setTimeout(async () => {
+    try {
+      const rep = await (await root.fetch("/api/characters/moved")).json();
+      const t = movedNote(rep, rep.seen || "");
+      if (!t) return;
+      await root.fetch("/api/characters/moved/seen", { method: "POST" });   // told once - on the server, so every browser knows
+      if (root.appNote) root.appNote(t, "Characters");
+    } catch (e) { /* no report */ }
+  }, 4000);
   root.H3CharImport = Object.assign({ importFiles, send }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

@@ -75,9 +75,12 @@ try {
   check("ext.json: charimport.js loaded first (it needs window.bgCharacters only when used; characters.js -> audioseg.js and storyboard.js -> sbgrid.js last stay as they are pinned)", vd[0] === "charimport.js" && vd[vd.length - 1] === "sbgrid.js" && vd.indexOf("audioseg.js") === vd.indexOf("characters.js") + 1);
   check("the character bar: ⤓ IMPORT (chImport) after 🖼 NEW, its .zip picker (multiple)", /id="chNewPic"[\s\S]*id="chImport"[\s\S]*id="chImportFile"[^>]*accept="\.zip[^"]*"[^>]*multiple/.test(read("ext/videodock/dock.html")));
   check("routes/index.js mounts routes/charImport.js; never in server.js", /require\("\.\/charImport"\)\.mount\(app\)/.test(read("routes/index.js")) && !/charImport/.test(read("misc/server.js")));
-  const routes = []; require("../routes/charImport").mount({ post: (p) => routes.push("POST " + p) });
+  const routes = []; require("../routes/charImport").mount({ get: (p) => routes.push("GET " + p), post: (p) => routes.push("POST " + p) });
   check("…POST /api/characters/import", routes.includes("POST /api/characters/import"), routes);
 } catch (e) { fail++; console.log("FAIL: " + (e && e.stack || e)); }
-finally { try { fs.rmSync(core.projDir(PROJECT), { recursive: true, force: true }); } catch (e) { /* fine */ } }
+finally {
+  try { C.remove("Maya Testwell", PROJECT); } catch (e) { /* fine */ }   // 3.337.0: characters live in the shared folder, not the project
+  try { fs.rmSync(core.projDir(PROJECT), { recursive: true, force: true }); } catch (e) { /* fine */ }
+}
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

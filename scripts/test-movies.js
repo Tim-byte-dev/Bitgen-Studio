@@ -156,6 +156,7 @@ check("allOutputs: EVERY rendered take in scene order, upscaled preferred",
         '[{"n":1,"name":"scene1_.mp4"},{"n":2,"name":"scene2_up.mp4"}]',
       scenes.allOutputs(lb));
 
+for (const n of ["Kev", "Jinx"]) { try { chars.remove(n, PROJ); } catch (e) { /* gone */ } }   // 3.337.0: characters are shared, not the project's
 fs.rmSync(core.projDir(PROJ), { recursive: true, force: true });
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log(`\n${pass} passed, ${fail} failed`);

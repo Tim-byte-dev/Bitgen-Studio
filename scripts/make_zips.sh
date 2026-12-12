@@ -60,7 +60,7 @@ FILES=$(find . -type f \
   ! -name "models_found.json" ! -name "models_found.json.part" \
   ! -path "./pager/*" ! -path "./runtime/*" ! -path "./unirig/*" ! -path "./hyworld/*" ! -path "./flowhmr/*" ! -path "./garmentcode/*" \
   ! -path "./voice-kit/*" ! -path "./keno/*" ! -path "./sketches/*" ! -path "./ming-tts/*" ! -path "./bark-stt/*" ! -path "./qwen3vl/*" ! -path "./look/*" ! -path "./perf/*" ! -path "./speakers/*" ! -path "./lipsync/*" \
-  ! -path "./settings/*" ! -path "./usage/*" ! -name "components.txt" ! -path "./comfy_workflows/MM3_Characters_tmp.json" \
+  ! -path "./settings/*" ! -path "./characters/*" ! -path "./usage/*" ! -name "components.txt" ! -path "./comfy_workflows/MM3_Characters_tmp.json" \
   ! -name "*.zip" | sed 's|^\./||' | sort)
 # 2.992.0: .gitignore is the list of what is this machine's own (the 2.992.0 build caught settings/keys.master - an
 # encryption key the app makes on first start - and usage/, components.txt riding in the zips). In a git checkout every

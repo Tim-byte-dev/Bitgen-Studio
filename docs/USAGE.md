@@ -137,6 +137,11 @@ In the **Video** docker's **Characters** section:
 - Each character keeps a dataset folder for **RefMod** (identity models),
   clothing entries that follow the character from scene to scene, and its
   own voice for native-audio dialogue.
+- **Characters belong to bitGen Studio, not to one project:** they live in the app's own **characters** folder
+  (one folder per character), and every project sees all of them. A project's **🎭 Actors** choice is kept with the
+  project. The first time 3.337.0 starts, the characters in your projects move there; if two projects had different
+  characters with the same name, the second gets its date of birth, age or project added to its name, and the panel
+  says so once - give it a middle name or date of birth in its edit dialog.
 
 ## A film on the scene board
 

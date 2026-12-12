@@ -148,6 +148,8 @@ model_settings.tmp
 # 2.875.0: your business details + logos (lib/businessProfiles.js - a JSON file until MariaDB)
 /business/
 /accounting/
+# 3.337.0: the user's characters, shared by every project (lib/characters.js SHARED) - their pictures, voices and memories
+/characters/
 community.json
 # 2.748.0: the user's API keys, encrypted (settings/keys.json) + the key that opens them (settings/keys.master) - never in
 # the repo, so an update never touches them
