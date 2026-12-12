@@ -33,7 +33,7 @@
     { id: "metal", group: "🎬 FX", name: "🔩 Bullet holes in metal", set: { look: "bullets", bulletKind: "metal", bullet: 24, bulletVary: 45, hole: "dark" } },
     { id: "glassshots", group: "🎬 FX", name: "🪟 Bullet holes in glass", set: { look: "bullets", bulletKind: "glass", bullet: 14, bulletVary: 35, hole: "dark" } },
     { id: "wallshots", group: "🎬 FX", name: "🧱 Bullet holes in a wall", set: { look: "bullets", bulletKind: "wall", bullet: 18, bulletVary: 50, hole: "dark" } },
-    { id: "church", group: "🪟 Glass & 🧱 stone", name: "🪟 Church window", count: 60, set: { look: "glass", lead: 7, leadColor: "#3b3b3b", glass: 80, tint: 75, knob: 18, depth: 45, fillet: 5 } },
+    { id: "church", group: "🪟 Glass & 🧱 stone", name: "🪟 Church window", count: 60, set: { look: "glass", lead: 7, leadColor: "#3b3b3b", glass: 80, tint: 75, tintOn: true, tintMode: "jewel", reflect: 30, knob: 18, depth: 45, fillet: 5 } },   // 3.347.0: tinted + a reflection
     { id: "granite", group: "🪟 Glass & 🧱 stone", name: "🧱 Granite wall", count: 40, set: { look: "stone", texture: "granite", texLayer: 0, texName: "", mortar: 7, depth: 55, fillet: 6, knob: 20 } },
   ];
   /** rows x cols for about count pieces over a box w x h - the pieces near square (4 : 3 when the box is not known) */

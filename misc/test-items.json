@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.347.0": [
+      {
+        "id": "fx-new-layer-glass",
+        "text": "Your cats over the landscape: tick ➕ New layer on the 🧩 bar, 🪟 Stained glass (your cats mosaic picture set), click the cats - a new layer \"… - stained glass\" over them, the cats hidden; the landscape shows through the glass and fully where you take panes out",
+        "where": "Image editor ▸ 🧩 Puzzle tool ▸ ➕ New layer"
+      },
+      {
+        "id": "fx-new-layer-live",
+        "text": "Pick the new FX layer later: the 🧩 bar still changes it (Glass, Tint, Lead, panes in / out); paint on the hidden cats layer and the glass follows; Ctrl+Z takes the FX layer away and shows the cats again",
+        "where": "Image editor ▸ Layers ▸ the FX layer, 🧩 Puzzle tool"
+      },
+      {
+        "id": "fx-new-layer-puzzle",
+        "text": "➕ New layer + 🧩 Pieces on a picture over another: a puzzle of that picture on its own layer - a piece taken out shows the picture below",
+        "where": "Image editor ▸ 🧩 Puzzle tool"
+      },
+      {
+        "id": "glass-colours-tint-reflection",
+        "text": "🪟 Stained glass now shows the picture's own colours (the Picture on the bar); tick 🎨 Tint for jewel colours or one colour of your own; slide Reflection for light glancing off the glass",
+        "where": "Image editor ▸ 🧩 Puzzle tool ▸ 🪟 Stained glass"
+      }
+    ],
     "3.346.0": [
       {
         "id": "pz-presets",

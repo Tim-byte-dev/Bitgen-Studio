@@ -11933,6 +11933,29 @@ corners is cut away, and the cut lines (✂ / ⤓ .svg + .dxf) round with it.
 raised rim, lit from the top left), **🪟 Glass** (the scorched hole with cracks of 3.339.0) or **🧱 Wall** (a crater of plaster, chips
 and dust, a few short cracks). Holes already made keep their kind, so one layer can hold several.
 
+### ➕ Effects on a new FX layer (3.347.0)
+
+The 🧩 Puzzle tool's bar has **☐ ➕ New layer** (remembered). Ticked, a click on a layer puts the effect - jigsaw pieces, 🪟 stained
+glass, 🧱 stone wall, 💥 / 🕸 glass, 🔫 bullet holes - on a **new layer right over it** ("<layer> - stained glass" …) instead of
+changing the layer itself. The layer you clicked is hidden under the new one and kept exactly as it was: the effect uses its pixels
+live, so painting on it later changes the effect too (show it again in the Layers panel to work on it).
+
+- What is **visible below** the FX layer is its background: it shows through the glass (Glass %) and completely where pieces or panes
+  are taken out - e.g. stained glass made from a picture of cats over a landscape: you look out of the window at the landscape.
+  On an FX layer, Behind / Hole reads **🏞 the layers below**.
+- **🪟 Stained glass** takes its panes from the source layer - or from the 🎨 Mosaic picture / Picture set on the bar (the mosaic).
+  **🧩 Puzzles** use the layer below only (the one clicked).
+- The FX layer **stays live**: pick it with the 🧩 tool and change anything on the bar (style, glass, tint, lead, pieces in or out,
+  presets); the bar shows "➕ FX layer of <source>".
+- One undo step: Ctrl+Z takes the FX layer away and shows the source layer again. Filter ▸ 🪟 Stained Glass… / 🧱 Stone Wall… /
+  🧩 Puzzle Pieces… follow the same tick.
+
+**🪟 Stained glass in the picture's own colours, 🎨 Tint, Reflection (3.347.0)** - the glass now takes its colours from its picture
+(the Picture set on the bar, else the layer - or the source of an FX layer); nothing is tinted unless **☐ 🎨 Tint** is ticked: then
+**💎 jewel colours** (each pane its own) or **one colour** of your own (the colour box), at **Tint %**, laid over the picture with its
+detail kept. **Reflection %** adds the light glancing off the glass: bright bands across the window from the Light° side and each pane
+its own sheen, brighter on its lit edge - only on the panes still in. The 🎛 Church window preset is tinted with a reflection.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

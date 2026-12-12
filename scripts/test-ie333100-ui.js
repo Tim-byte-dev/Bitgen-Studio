@@ -37,6 +37,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       E.ui.run("flt.glass");
     });
     await p.waitForTimeout(600);
+    await ev(() => { const E = window.imageEditorInstance.E; E.puzzle.put(E.S.layers.find((x) => x.name === "Window"), { tintOn: true }); });   // 3.347.0: the tint is a choice now (🎨 Tint)
     const g1 = await ev(() => {
       const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.name === "Window"), pz = L.styles.puzzle, gn = E.puzzle.genOf(L), F = E.flatten().getContext("2d"), px = (x, y) => [...F.getImageData(Math.round(x), Math.round(y), 1, 1).data];
       // a pane's middle; a point on an inside crack (the middle of a crack's middle segment)

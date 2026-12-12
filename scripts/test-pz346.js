@@ -77,7 +77,7 @@ check("🗑 …and taken away", PR.deleteUser(store, "u:Shots") && PR.userList(s
 const EXT = JSON.parse(fs.readFileSync(path.join(IE, "ext.json"), "utf8")).scripts;
 check("the bar: 🎛 Preset ▾ first (+ 💾, 🗑 for yours), 🧸 Corners for the knob styles, 🔫 Kind + Vary; pcpzpresets.js loads right after pcpuzzle.js; E.puzzle.preset / savePreset / deletePreset",
   /data-pzpre="1"/.test(SRC) && /btn\("presetsave", "💾"/.test(SRC) && /h = pre \+ h;/.test(SRC) && /rng\("corner", "Corners", opt\.corner, 0, 50/.test(SRC) && /data-pzk="1"/.test(SRC) && /rng\("bulletVary", "Vary"/.test(SRC)
-  && EXT.indexOf("pcpzpresets.js") === EXT.indexOf("pcpuzzle.js") + 1 && /opt: \(\) => Object\.assign\(\{\}, opt\), preset, savePreset, deletePreset \};/.test(SRC));
+  && EXT.indexOf("pcpzpresets.js") === EXT.indexOf("pcpuzzle.js") + 1 && /opt: \(\) => Object\.assign\(\{\}, opt\), preset, savePreset, deletePreset[,} ]/.test(SRC));
 check("…a preset's count waits for the layer it goes on (its shape), a preset on a puzzle layer redoes it at once (busy pill), bullet holes made stay",
   /function counted\(box\)/.test(SRC) && /norm\(Object\.assign\(\{\}, opt, counted\(box\), patch \|\| \{\}, \{ on: true, removed: \[\], box \}\)\)/.test(SRC) && /busy\("Setting up " \+ pr\.name/.test(SRC) && /if \(!\(was\.look === "bullets" && opt\.look === "bullets"\)\) p2\.removed = \[\];/.test(SRC));
 console.log("\nRESULT: " + pass + " passed, " + fail + " failed");

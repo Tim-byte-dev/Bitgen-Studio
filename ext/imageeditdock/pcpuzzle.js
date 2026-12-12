@@ -44,7 +44,14 @@
     hole: "", holeSize: 12, impact: null, holes: [], bullet: 14, mosaicLayer: 0, mosaicName: "",
     // 3.346.0: the frame's round corners (% - a kids' tray puzzle), the next bullet hole's kind and how much each one differs (Tim: "for
     // bulletholes every hole clicked to be random")
-    corner: 0, bulletKind: "metal", bulletVary: 40 };   // 3.333.0: 🧱 stones from a picture in place | shuffled; 🪟 the glass's picture (a layer)   // 3.332.0: 🧱 stone wall (texture, its layer, mortar px + colour)
+    corner: 0, bulletKind: "metal", bulletVary: 40,
+    // 3.347.0 (Tim: "make the fx group a new layer that can still change it's properties"): an FX LAYER of its own - src = the layer it
+    // was made from (its id, then its name: ids are new each session), hidden under it; the effect cuts that layer's pixels, live
+    src: 0, srcName: "",
+    // 3.347.0 (Tim: "for the stained glass use the picture set in stained glass properties bar and colors in the picture for the glass, add
+    // option in properties to tint the glass" - "add reflection to the stained glass properties"): the panes keep the picture's own colours
+    // unless 🎨 Tint is ticked (jewel colours, or one colour of your own, at Tint %); Reflection % = the light glancing off the glass
+    tintOn: false, tintMode: "jewel", tintColor: "#d08a2a", reflect: 0 };   // 3.333.0: 🧱 stones from a picture in place | shuffled; 🪟 the glass's picture (a layer)   // 3.332.0: 🧱 stone wall (texture, its layer, mortar px + colour)
   const LOOKS = { pieces: "🧩 Pieces", glass: "🪟 Stained glass", stone: "🧱 Stone wall" };
   const FX = { shatter: "💥 Shattered glass", cobweb: "🕸 Cobweb", bullets: "🔫 Bullet holes" };   // 3.345.0: + 🕸 (Tim: "the shattered glass looks like cobwebs (keep them as cobwebs)")
   const SHAT = (l) => l === "shatter" || l === "cobweb";   // 3.339.0: movie FX looks - in the bar's FX dropdown (LOOKS are buttons)
@@ -85,6 +92,10 @@
     if (!BKINDS[o.bulletKind]) o.bulletKind = DEF.bulletKind;
     o.bulletVary = Number.isFinite(+o.bulletVary) ? clamp(Math.round(+o.bulletVary), 0, 80) : DEF.bulletVary;
     o.mosaicLayer = Math.max(0, Math.round(+o.mosaicLayer) || 0); o.mosaicName = String(o.mosaicName || "").slice(0, 120);
+    o.src = Math.max(0, Math.round(+o.src) || 0); o.srcName = String(o.srcName || "").slice(0, 120);   // 3.347.0
+    o.tintOn = o.tintOn === true || o.tintOn === "true"; o.tintMode = o.tintMode === "color" ? "color" : "jewel";
+    if (!/^#[0-9a-f]{6}$/i.test(String(o.tintColor))) o.tintColor = DEF.tintColor;
+    o.reflect = Number.isFinite(+o.reflect) ? clamp(Math.round(+o.reflect), 0, 100) : 0;
     o.box = Array.isArray(o.box) && o.box.length === 4 && o.box.every((v) => Number.isFinite(+v)) && +o.box[2] >= 1 && +o.box[3] >= 1 ? o.box.map((v) => Math.round(+v * 100) / 100) : null;
     return o;
   }
@@ -734,9 +745,50 @@
     g.globalCompositeOperation = "destination-in"; g.drawImage(content, 0, 0); g.globalCompositeOperation = "source-over";
     return c;
   }
+  /** 3.347.0 (Tim: "the landscape should show through the window and completely where the pieces are missing. if user selects new layer
+   *  use the visible layers below as the background and the one set in properties as the mosaic, for puzzles use the layer below only"):
+   *  on an FX layer (src) the picture is its SOURCE layer's pixels now (inside the FX layer's own shape), and what a hole / the glass
+   *  shows behind it is whatever is visible below the FX layer (its source is hidden) - so 🖼 "the picture" means see-through there */
+  function fromSource(env, o, content, W, H) {
+    if (!o.src) return content;
+    if (o.hole === "picture") o.hole = "clear";
+    const s = api.layerCanvas ? api.layerCanvas(o.src, o.srcName) : null; if (!s || s === content) return content;
+    const k = env.newCanvas(W, H), kg = k.getContext("2d"); kg.drawImage(s, 0, 0); kg.globalCompositeOperation = "destination-in"; kg.drawImage(content, 0, 0); kg.globalCompositeOperation = "source-over";
+    return k;
+  }
+  /** 3.347.0 🪟 REFLECTION (Tim: "add reflection to the stained glass properties"): light glancing off the glass - two soft bright bands
+   *  across the window from the Light° side, each pane catching it a little differently (its own sheen, brighter towards its lit edge),
+   *  at Reflection % - over the panes still in only (not the holes), inside the layer's shape; light is ADDED (screen), so a dark picture
+   *  gets a glint and a bright one stays bright. Returns out (drawn on it) */
+  function glare(env, gen, o, content, out, W, H) {
+    const k = (o.reflect || 0) / 100; if (k <= 0) return out;
+    const [bx, by, bw, bh] = gen.o.box, a = ((o.light || 135) * Math.PI) / 180, dx = Math.cos(a), dy = -Math.sin(a), cx = bx + bw / 2, cy = by + bh / 2, R = Math.hypot(bw, bh) / 2;
+    const m = env.newCanvas(W, H), mg = m.getContext("2d");
+    const gr = mg.createLinearGradient(cx + dx * R, cy + dy * R, cx - dx * R, cy - dy * R);   // from the light's side across
+    gr.addColorStop(0, "rgba(255,255,255,0.7)"); gr.addColorStop(0.14, "rgba(255,255,255,0.04)"); gr.addColorStop(0.26, "rgba(255,255,255,0.8)"); gr.addColorStop(0.32, "rgba(255,255,255,0.04)");
+    gr.addColorStop(0.47, "rgba(255,255,255,0.4)"); gr.addColorStop(0.53, "rgba(255,255,255,0)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    mg.fillStyle = gr; mg.fillRect(bx, by, bw, bh);
+    for (const pc of gen.pieces) {                                           // each pane its own sheen, brighter on its lit side
+      if (o.removed.includes(pc.id) || pc.hole) continue;
+      const r = rngOf(o.seed, 51, pc.id), b = pc.bb, pr = Math.max(4, Math.hypot(b[2] - b[0], b[3] - b[1]) / 2), sg = mg.createLinearGradient(pc.cx + dx * pr, pc.cy + dy * pr, pc.cx - dx * pr, pc.cy - dy * pr);
+      sg.addColorStop(0, `rgba(255,255,255,${(0.2 + r() * 0.45).toFixed(3)})`); sg.addColorStop(0.38, "rgba(255,255,255,0)"); mg.fillStyle = sg; mg.fill(path2d(pc.segs));
+    }
+    mg.globalCompositeOperation = "destination-in"; mg.drawImage(content, 0, 0);
+    const rm = removedOf(gen, o); if (rm.length) { mg.globalCompositeOperation = "destination-out"; mg.fillStyle = "#000"; mg.fill(holePath(rm)); }
+    const og = out.getContext("2d"); og.save(); og.setTransform(1, 0, 0, 1, 0, 0); og.globalAlpha = Math.min(1, k * 1.25); og.globalCompositeOperation = "screen"; og.drawImage(m, 0, 0); og.restore();
+    return out;
+  }
   /** the layer with its removed pieces cut out - a CLEAN HOLE (drawn before the shadows, so the drop shadow falls into it) */
+  /** 3.347.0: the cut (below), then the 🪟 glass's Reflection over whatever way it came out (on the picture, see-through, Glass %) */
   function cutContent(env, L, content, pz, W, H) {
+    const out = cutPlain(env, L, content, pz, W, H), o = norm(pz);
+    if (!o.on || o.look !== "glass" || !(o.reflect > 0) || out === content) return out;
+    const shape = fromSource(env, o, content, W, H), gen = genFor(pz, shape, W, H);
+    return gen ? glare(env, gen, o, shape, out, W, H) : out;
+  }
+  function cutPlain(env, L, content, pz, W, H) {
     const o = norm(pz); if (!o.on) return content;
+    content = fromSource(env, o, content, W, H);                              // 3.347.0: an FX layer cuts its source layer, live
     if (o.look === "bullets") return o.holes.length ? bulletsContent(env, o, content, W, H) : content;   // 3.339.0: 🔫 (no pieces)
     const gen = genFor(pz, content, W, H), glass = o.look === "glass"; if (!gen) return content;
     if (SHAT(o.look)) return shatterContent(env, gen, o, content, W, H);   // 3.339.0: 💥 (3.345.0: + 🕸)
@@ -755,9 +807,9 @@
     const mos = glass && o.mosaicLayer && api.layerCanvas ? api.layerCanvas(o.mosaicLayer, o.mosaicName) : null;   // 3.339.0: 🪟 a mosaic of a picture
     if (mos) { const cols = mosaicColors(env, gen, mos); gen.pieces.forEach((pc, i) => { g.fillStyle = cols[i]; g.fill(path2d(pc.segs)); }); }
     else g.drawImage(pic || content, 0, 0);
-    if (glass && o.tint > 0 && !mos) {
+    if (glass && o.tintOn && o.tint > 0 && !mos) {                          // 3.347.0: only when 🎨 Tint is ticked - else the picture's own colours
       g.globalCompositeOperation = "multiply"; g.globalAlpha = o.tint / 100;
-      for (const pc of gen.pieces) { g.fillStyle = glassColor(o.seed, pc.id); g.fill(path2d(pc.segs)); }
+      for (const pc of gen.pieces) { if (o.tintMode === "color") g.fillStyle = o.tintColor; else g.fillStyle = glassColor(o.seed, pc.id); g.fill(path2d(pc.segs)); }
       g.globalAlpha = 1;
     }
     if (glass) { g.globalCompositeOperation = "destination-in"; g.drawImage(content, 0, 0); }
@@ -836,6 +888,7 @@
     return c;
   }
   Object.assign(api, { cutContent, drawRelief, genFor, boxOfCanvas, holesOf, path2d, pieceRelief });
+  api.fromSource = fromSource;                                               // 3.347.0
 
   /* ================================ the page: the 🧩 Puzzle tool ================================ */
   function install(E) {
@@ -846,7 +899,8 @@
     let impactArmed = false;                                                 // 3.339.0: 💥 the next click sets the impact
     let pendingCount = 0, lastPreset = "";                                    // 3.346.0: 🎛 a preset's piece count waits for the layer it goes on (its width : height)
     const PR = () => root.PCPuzzlePresets || null;
-    const strip = (o) => { const x = Object.assign({}, o); delete x.removed; delete x.box; delete x.on; delete x.holes; delete x.impact; return x; };   // 3.339.0: + the bullet holes / impact (per layer)
+    let newLayer = !!store.get("newlayer", false);                           // 3.347.0: ➕ the effect on a new FX layer over the one clicked
+    const strip = (o) => { const x = Object.assign({}, o); delete x.removed; delete x.box; delete x.on; delete x.holes; delete x.impact; delete x.src; delete x.srcName; return x; };   // 3.339.0: + the bullet holes / impact (per layer)
     let opt = strip(norm(store.get("opt", {}))), nRandom = clamp(+store.get("nrandom", 3) || 3, 1, 999);
     const pzOf = (L) => { const p = L && L.styles && L.styles.puzzle; return p && p.on ? p : null; };
     const okLayer = (L) => !!(L && L.type !== "group" && L.type !== "adjust" && !L.control && !L.locked && L.canvas);
@@ -896,6 +950,29 @@
       const P = PR(); if (!P || !P.deleteUser(store, id)) return false;
       if (lastPreset === id) lastPreset = ""; say(`🗑 preset "${String(id).replace(/^u:/, "")}" deleted`); E.renderOptions(); return true;
     }
+    const LOOKWORD = { pieces: "🧩 puzzle", glass: "🪟 stained glass", stone: "🧱 stone wall", shatter: "💥 shattered glass", cobweb: "🕸 cobweb", bullets: "🔫 bullet holes" };
+    /** 3.347.0 ➕ an FX LAYER: a new layer right over L with the effect (the bar's settings) on L's pixels - L is hidden under it and stays as
+        it is (paint on it, and the effect follows); what is visible below shows through the glass and the holes. The effect stays live: pick
+        the FX layer with the 🧩 tool and change anything on the bar. One undo step */
+    function asNewLayer(L0, patch) {
+      const L = L0 || E.layer(); if (!okLayer(L)) { say("🧩 pick a layer with something on it (a picture, a shape, a text)"); return false; }
+      const box = boxOfCanvas(L.canvas, L.canvas.width, L.canvas.height); if (!box) { say("🧩 \"" + L.name + "\" is empty - nothing to work on"); return false; }
+      const W = L.canvas.width, H = L.canvas.height, look = (patch && patch.look) || opt.look, word = LOOKWORD[look] || "🧩 puzzle";
+      const N = E.makeLayer(L.name + " - " + word.replace(/^\S+ /, ""), W, H, "pixel"); N.canvas.getContext("2d").drawImage(L.canvas, 0, 0);
+      if (L.parent != null) N.parent = L.parent;
+      const p = norm(Object.assign({}, opt, counted(box), patch || {}, { on: true, removed: [], holes: [], box, src: L.id, srcName: L.name }));
+      if (p.hole === "picture") p.hole = "clear";
+      N.styles = { puzzle: p };
+      const idx = S.layers.indexOf(L), ok = E.structOp(word + " on a new layer", () => { L.visible = false; S.layers.splice(idx + 1, 0, N); S.active = idx + 1; });
+      if (!ok) return false;
+      ev("ie_puzzle_newlayer", generate(p).pieces.length);
+      say(`➕ ${word} on a new layer "${N.name}" over "${L.name}" (hidden under it - the effect uses its pixels, live); what is visible below shows through${look === "glass" ? " the glass" : ""} and where pieces are taken out - change anything on the bar`);
+      return N;
+    }
+    /** a click / a Filter command: on the layer itself, or (➕ New layer) on an FX layer over it */
+    const make = (L, patch) => (newLayer ? !!asNewLayer(L, patch) : apply(L, patch));
+    /** the FX layer's picture: its source layer's pixels (3.347.0), else its own */
+    function picOf(L) { const p = pzOf(L); if (!p || !L.canvas) return L && L.canvas; return fromSource(env, norm(p), L.canvas, L.canvas.width, L.canvas.height); }
     /** the layer becomes a puzzle over its own pixels (the bar's style / rows / cols …) - one undo step */
     function apply(L0, patch) {
       const L = L0 || E.layer(); if (!okLayer(L)) { say("🧩 pick a layer with something on it (a picture, a shape, a text)"); return false; }
@@ -1008,7 +1085,7 @@
       const L = L0 || E.layer(), g = genOf(L); if (!g) { say("🧩 the layer is not a puzzle"); return false; }
       if (L.locked) { say("🧩 the layer is locked"); return false; }
       const p = norm(pzOf(L)), keep = g.pieces.filter((pc) => !p.removed.includes(pc.id)), idx = S.layers.indexOf(L), W = L.canvas.width, H = L.canvas.height;
-      const whole = env.newCanvas(W, H), wg = whole.getContext("2d"); wg.drawImage(L.canvas, 0, 0); drawRelief(env, L, L.canvas, Object.assign({}, p, { box: g.o.box }), W, H, wg);
+      const whole = env.newCanvas(W, H), wg = whole.getContext("2d"); const pic = picOf(L); wg.drawImage(pic, 0, 0); drawRelief(env, L, pic, Object.assign({}, p, { box: g.o.box }), W, H, wg);   // 3.347.0: an FX layer: its source's pixels
       const made = [];
       const ok = E.structOp("🧩 pieces to layers", () => {
         keep.forEach((pc, k) => {
@@ -1075,14 +1152,17 @@
         const p = pzOf(E.layer()); if (p) opt = strip(norm(Object.assign({}, opt, p)));
         const gl = opt.look === "glass";
         const fx = FXLOOKS.includes(opt.look), sh = SHAT(opt.look), bu = opt.look === "bullets";
+        const fxL = !!(p && norm(p).src), srcN = fxL ? String(norm(p).srcName || "its source").replace(/[<&>"]/g, "_").slice(0, 40) : "";   // 3.347.0: an FX layer
         const PRS = PR(), mine = PRS ? PRS.userList(store) : [], esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
         // 3.346.0 🎛 (Tim: "add these puzzle shapes, bulletholes and presets to our puzzle tool")
         const pre = PRS ? `<label title="Ready-made settings: jigsaws by piece count (fitted to the layer's shape), kids' tray puzzles, glass breaks, bullet holes, a church window, a stone wall - and your own (💾)">🎛 <select data-pzpre="1"><option value="">Preset…</option>${PRS.GROUPS.concat(mine.length ? ["★ Yours"] : []).map((gr) => `<optgroup label="${esc(gr)}">${PRS.BUILTIN.concat(mine).filter((x) => x.group === gr).map((x) => `<option value="${esc(x.id)}"${lastPreset === x.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>`).join("")}</select></label>`
           + btn("presetsave", "💾", "Save these settings as your own preset (★ Yours)") + (/^u:/.test(lastPreset) && mine.some((x) => x.id === lastPreset) ? btn("presetdel", "🗑", "Delete your preset \"" + esc(lastPreset.slice(2)) + "\"") : "") + `<span class="sep"></span>` : "";
         let h = Object.entries(LOOKS).map(([id, lab]) => `<button class="ghost kxsm${opt.look === id ? " on" : ""}" type="button" data-pzl="${id}" title="${{ glass: "Stained glass: raised lead lines on every cut, see-through panes tinted jewel colours", stone: "A stone wall: each piece a stone cut from a texture (granite, sandstone, slate or a picture), mortar between them" }[id] || "Jigsaw pieces: rounded edges and seams"}">${lab}</button>`).join("")
           // 3.339.0 (Tim: "we add them to a dropdown in puzzles"): 💥 / 🔫 movie FX
+          + `<label title="➕ New layer: the effect goes on a NEW layer over the one you click (that one is hidden under it, kept as it is - the effect uses its pixels, live); what is visible below shows through the glass and where pieces are taken out. Pick the FX layer later and change anything here"><input type="checkbox" data-pznew="1"${newLayer ? " checked" : ""}> ➕ New layer</label>`
+          + (fxL ? `<span style="color:var(--pc-dim)" title="This is an FX layer: the effect cuts &quot;${srcN}&quot; (hidden under it) - paint on that layer and the effect follows; the layers below show through"> ➕ FX layer of "${srcN}"</span>` : "")
           + `<label title="Movie FX: 💥 shattered glass with a hole (click a shard to knock it out) or 🔫 bullet holes (click to place each)">FX <select data-pzfx="1"><option value="">—</option>${FXLOOKS.map((id) => `<option value="${id}"${opt.look === id ? " selected" : ""}>${FX[id]}</option>`).join("")}</select></label>`
-          + (opt.look !== "pieces" ? `<label title="${gl ? "What is behind the glass: this layer's own picture (the glass sits on it - see-through panes show it, a pane taken out shows it; it saves solid), or the layers under it (the panes and holes see-through to them)" : `What a hole shows: the layer's own picture (as if the ${opt.look === "stone" ? "stones sit" : "glass sits"} over it - it saves as that, not white), see-through to the layers under it${bu ? ", or a dark hole" : ""}`}">${gl ? "Behind" : "Hole"} <select data-pzh="1">${Object.keys(HOLES).filter((k) => (bu ? k !== "picture" : k !== "dark")).map((k) => `<option value="${k}"${opt.hole === k ? " selected" : ""}>${HOLES[k]}</option>`).join("")}</select></label>` : "")
+          + (opt.look !== "pieces" ? `<label title="${gl ? "What is behind the glass: this layer's own picture (the glass sits on it - see-through panes show it, a pane taken out shows it; it saves solid), or the layers under it (the panes and holes see-through to them)" : `What a hole shows: the layer's own picture (as if the ${opt.look === "stone" ? "stones sit" : "glass sits"} over it - it saves as that, not white), see-through to the layers under it${bu ? ", or a dark hole" : ""}`}">${gl ? "Behind" : "Hole"} <select data-pzh="1">${Object.keys(HOLES).filter((k) => (bu ? k !== "picture" : k !== "dark") && !(fxL && k === "picture")).map((k) => `<option value="${k}"${opt.hole === k || (fxL && k === "clear" && opt.hole === "picture") ? " selected" : ""}>${fxL && k === "clear" ? "🏞 the layers below" : HOLES[k]}</option>`).join("")}</select></label>` : "")
           + `<span class="sep"></span>`;   // 3.331.0
         h = pre + h;                                                           // 3.346.0: 🎛 the presets first
         if (opt.look === "pieces") h += Object.entries(STYLES).map(([id, lab]) => `<button class="ghost kxsm${opt.style === id ? " on" : ""}" type="button" data-pzs="${id}" title="${{ classic: "Classic jigsaw pieces with round knobs", square: "Pieces with square knobs", wonky: "Hand-cut: the knobs and corners wander", broken: "Broken tiles: irregular cracked pieces, no knobs - a broken-tile mosaic", unique: "Unique: curvy rows, every piece its own size and shape - a piece can meet two or three above or below it (like a 260-piece Unique puzzle)" }[id]}">${lab}</button>`).join("") + `<span class="sep"></span>`;
@@ -1107,9 +1187,15 @@
             + rng("mortar", "Mortar", opt.mortar, 0, 40, "How wide the mortar joints between the stones are (px) - sunk below them", "px") + `<input type="color" data-pz="mortarColor" value="${opt.mortarColor}" title="The mortar's colour">`
             + rng("stoneTint", "Colour", opt.stoneTint, 0, 100, "How much of the layer's own colours tint the stones (0 = the texture's own)", "%")
             + (opt.texture === "layer" ? `<label title="Picture as it is: the stones show the picture where it lies (a real stone photo behind); each its own patch: every stone cut from a different part of it">Stones <select data-pzm="1"><option value="place"${opt.texMap === "place" ? " selected" : ""}>▦ the picture as it is</option><option value="shuffle"${opt.texMap !== "place" ? " selected" : ""}>⤮ each its own patch</option></select></label>` : "")
-            : gl ? `<label title="What the glass shows: the layer itself, or a picture layer where it lies - each pane tints it its colour, like a church window">Picture <select data-pzp="1"><option value="0">the layer itself</option>${S.layers.filter((x) => x.canvas && x !== E.layer() && x.type !== "group" && x.type !== "adjust").map((x) => `<option value="${x.id}"${opt.picLayer === x.id ? " selected" : ""}>🖼 ${String(x.name).replace(/[<&>"]/g, "_").slice(0, 40)}</option>`).join("")}</select></label>`
+            : gl ? `<label title="What the glass shows: the layer itself, or a picture layer where it lies - each pane tints it its colour, like a church window">Picture <select data-pzp="1"><option value="0">${fxL ? "🖼 " + srcN + " (the source)" : "the layer itself"}</option>${S.layers.filter((x) => x.canvas && x !== E.layer() && x.type !== "group" && x.type !== "adjust").map((x) => `<option value="${x.id}"${opt.picLayer === x.id ? " selected" : ""}>🖼 ${String(x.name).replace(/[<&>"]/g, "_").slice(0, 40)}</option>`).join("")}</select></label>`
             + rng("lead", "Lead", opt.lead, 1, 40, "How wide the raised lead lines are (px)", "px") + `<input type="color" data-pz="leadColor" value="${opt.leadColor}" title="The lead's colour">`
-            + rng("glass", "Glass", opt.glass, 5, 100, "How solid the glass is - less = more see-through", "%") + rng("tint", "Tint", opt.tint, 0, 100, "How strongly each pane is tinted its jewel colour (0 = the layer's own colours)", "%")
+            + rng("glass", "Glass", opt.glass, 5, 100, "How solid the glass is - less = more see-through", "%")
+            // 3.347.0: the glass in the picture's own colours unless 🎨 Tint is ticked; Reflection
+            + `<label title="Tint the glass: each pane a jewel colour, or all one colour of your own, laid over the picture (its detail kept) - off = the glass in the picture's own colours"><input type="checkbox" data-pztint="1"${opt.tintOn ? " checked" : ""}> 🎨 Tint</label>`
+            + (opt.tintOn ? `<select data-pztm="1" title="What the glass is tinted"><option value="jewel"${opt.tintMode !== "color" ? " selected" : ""}>💎 jewel colours</option><option value="color"${opt.tintMode === "color" ? " selected" : ""}>one colour</option></select>`
+              + (opt.tintMode === "color" ? `<input type="color" data-pz="tintColor" value="${opt.tintColor}" title="The tint's colour">` : "")
+              + rng("tint", "Tint", opt.tint, 0, 100, "How strongly the glass is tinted", "%") : "")
+            + rng("reflect", "Reflection", opt.reflect, 0, 100, "Light glancing off the glass - bright bands from the Light° side, each pane its own sheen (0 = none)", "%")
             // 3.339.0 (Tim: "a button to input image or vector ... the stained glass will become a mosaic of that picture")
             + btn("mosaic", opt.mosaicLayer ? "🎨 " + String(opt.mosaicName || "Mosaic").replace(/^Mosaic picture - /, "").replace(/[<&>"]/g, "_").slice(0, 18) : "🎨 Mosaic picture…", "A picture or a vector (.png .jpg .webp .svg): every pane takes its colour - the glass is a mosaic of it, still see-through (Glass %) to the layer under it")
             + (opt.mosaicLayer ? btn("mosaicoff", "✕", "No mosaic picture - the panes tinted again") : "")
@@ -1133,9 +1219,9 @@
         o.querySelectorAll("[data-pz]").forEach((el) => {
           const k = el.dataset.pz, cut = ["rows", "cols", "knob"].includes(k) || (k === "holeSize" && SHAT(opt.look));   // 3.339.0: 💥 a new hole = new shards
           el.onkeydown = (e) => e.stopPropagation();
-          const val = () => (k === "seamColor" || k === "leadColor" || k === "mortarColor" ? el.value : +el.value);
+          const val = () => (k === "seamColor" || k === "leadColor" || k === "mortarColor" || k === "tintColor" ? el.value : +el.value);
           el.oninput = () => {
-            opt[k] = val(); const s = o.querySelector(`[data-pzv="${k}"]`); if (s) s.textContent = el.value + ({ knob: "%", depth: "%", fillet: "px", light: "°", seam: "px", lead: "px", glass: "%", tint: "%", mortar: "px", stoneTint: "%", holeSize: "%", bullet: "px", bulletVary: "%", corner: "%" }[k] || "");
+            opt[k] = val(); const s = o.querySelector(`[data-pzv="${k}"]`); if (s) s.textContent = el.value + ({ knob: "%", depth: "%", fillet: "px", light: "°", seam: "px", lead: "px", glass: "%", tint: "%", mortar: "px", stoneTint: "%", holeSize: "%", bullet: "px", bulletVary: "%", corner: "%", reflect: "%" }[k] || "");
             if (pzOf(L()) && !cut && el.type !== "number" && !SLOW[k]) { put(L(), { [k]: opt[k] }, true); }   // live: fast now (the distance field is kept per cut)
           };
           el.onchange = () => {
@@ -1156,6 +1242,9 @@
         };
         o.querySelectorAll("[data-pzl]").forEach((b) => { b.onclick = () => setLook(b.dataset.pzl); });   // 3.331.0: 🧩 Pieces | 🪟 Stained glass | 🧱 Stone wall
         const fs = o.querySelector("[data-pzfx]"); if (fs) fs.onchange = () => setLook(fs.value || "pieces");   // 3.339.0: 💥 / 🔫
+        const ti = o.querySelector("[data-pztint]"); if (ti) ti.onchange = () => { opt.tintOn = ti.checked; store.set("opt", opt); if (pzOf(L())) busy("Tinting the glass", () => put(L(), { tintOn: opt.tintOn }, false, ti.checked ? "🎨 tint the glass" : "🎨 the picture's colours")); else E.renderOptions(); };   // 3.347.0
+        const tm2 = o.querySelector("[data-pztm]"); if (tm2) tm2.onchange = () => { opt.tintMode = tm2.value; store.set("opt", opt); if (pzOf(L())) busy("Tinting the glass", () => put(L(), { tintMode: opt.tintMode }, false, "🎨 tint")); else E.renderOptions(); };
+        const nl = o.querySelector("[data-pznew]"); if (nl) nl.onchange = () => { newLayer = nl.checked; store.set("newlayer", newLayer); say(newLayer ? "➕ the next click puts the effect on a new layer over the layer you click (the layers below show through)" : "the next click puts the effect on the layer itself"); };   // 3.347.0
         const ps = o.querySelector("[data-pzpre]"); if (ps) { ps.onkeydown = (e) => e.stopPropagation(); ps.onchange = () => { if (ps.value) preset(ps.value); }; }   // 3.346.0 🎛
         const ks = o.querySelector("[data-pzk]"); if (ks) ks.onchange = () => { opt.bulletKind = ks.value; store.set("opt", opt); say(`🔫 the next holes: ${BKINDS[opt.bulletKind]}`); if (pzOf(L())) put(L(), { bulletKind: opt.bulletKind }, false, "🔫 " + BKINDS[opt.bulletKind]); };
         const hs = o.querySelector("[data-pzh]");                            // 3.339.0: what a hole shows
@@ -1204,6 +1293,7 @@
         if (S.active !== i) E.setActive(i);
         const sc = S.sel && E.selCanvas ? E.selCanvas() : null;                 // 3.331.0: a selection = only inside it (a new layer cut to it)
         if (sc) { busy("Cutting the selection into " + ({ glass: "stained glass", stone: "stones", shatter: "shattered glass", bullets: "a layer to shoot" }[opt.look] || "pieces"), () => inSelection(L, sc)); return false; }
+        if (newLayer) { busy("Making a new FX layer over \"" + L.name + "\"", () => asNewLayer(L)); return false; }   // 3.347.0: ➕
         busy("Cutting \"" + L.name + "\" into pieces", () => apply(L)); return false;
       },
       move() { /* clicks only */ },
@@ -1223,19 +1313,19 @@
         opt.look = "glass"; if (opt.style === "classic" || opt.style === "square") opt.style = "broken"; store.set("opt", opt); E.setTool("puzzle");
         const L = E.layer(), sc = S.sel && E.selCanvas ? E.selCanvas() : null;
         if (okLayer(L) && sc) busy("Cutting the selection into stained glass", () => inSelection(L, sc));
-        else if (okLayer(L) && !pzOf(L)) busy("Leading the glass", () => apply(L));
+        else if (okLayer(L) && !pzOf(L)) busy("Leading the glass", () => make(L));
         else if (pzOf(L)) busy("Leading the glass", () => put(L, { look: "glass" }, false, "🪟 stained glass"));
       }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
       E.ui.addCmd("flt.stone", "🧱 Stone Wall…", "", () => {          // 3.332.0: the puzzle tool set to a stone wall (broken tiles = stones)
         opt.look = "stone"; opt.style = "broken"; store.set("opt", opt); E.setTool("puzzle");
         const L = E.layer(), sc = S.sel && E.selCanvas ? E.selCanvas() : null;
         if (okLayer(L) && sc) busy("Cutting the selection into stones", () => inSelection(L, sc));
-        else if (okLayer(L) && !pzOf(L)) busy("Cutting the stones", () => apply(L));
+        else if (okLayer(L) && !pzOf(L)) busy("Cutting the stones", () => make(L));
         else if (pzOf(L)) busy("Cutting the stones", () => put(L, { look: "stone", style: opt.style }, false, "🧱 stone wall"));
       }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
-      E.ui.addCmd("flt.puzzle", "🧩 Puzzle Pieces…", "", () => { E.setTool("puzzle"); if (!pzOf(E.layer())) busy("Cutting the layer into pieces", () => apply(E.layer())); }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
+      E.ui.addCmd("flt.puzzle", "🧩 Puzzle Pieces…", "", () => { E.setTool("puzzle"); if (!pzOf(E.layer())) busy("Cutting the layer into pieces", () => make(E.layer())); }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
     }
-    E.puzzle = { busy, refit, inSelection, textureFromImage, mosaicFromImage, bulletAt, impactAt, apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt), preset, savePreset, deletePreset };   // 3.346.0: + 🎛
+    E.puzzle = { busy, refit, inSelection, textureFromImage, mosaicFromImage, bulletAt, impactAt, apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt), preset, savePreset, deletePreset, asNewLayer, newLayer: (v) => { if (v != null) { newLayer = !!v; store.set("newlayer", newLayer); } return newLayer; } };   // 3.347.0: + ➕   // 3.346.0: + 🎛
   }
   api.install = install;
   root.PCPuzzle = api;
