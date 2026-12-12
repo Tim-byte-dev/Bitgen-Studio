@@ -40,8 +40,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const s0 = await ev(() => document.querySelectorAll("#kxOpts [data-pzs]").length);
     await ev(() => [...document.querySelectorAll("#kxOpts [data-pzl]")].find((x) => x.dataset.pzl === "glass").click()); await p.waitForTimeout(500);
     const s1 = await ev(() => { const E = window.imageEditorInstance.E, pz = E.S.layers.find((x) => x.name === "Window").styles.puzzle; return { look: pz.look, style: pz.style, removed: pz.removed, knobs: document.querySelectorAll("#kxOpts [data-pzs]").length, jag: /Jagged/.test(document.getElementById("kxOpts").textContent) }; });
-    check("a classic puzzle (a piece out) switched to 🪟 stained glass: broken tiles, every pane back in; the bar shows no knob styles (4 for pieces), Jagged instead of Knob",
-      s0 === 4 && s1.look === "glass" && s1.style === "broken" && s1.removed.length === 0 && s1.knobs === 0 && s1.jag, [s0, s1]);
+    check("a classic puzzle (a piece out) switched to 🪟 stained glass: broken tiles, every pane back in; the bar shows no knob styles (5 for pieces), Jagged instead of Knob",
+      s0 === 5 /* 3.346.0: + 🌀 Unique */ && s1.look === "glass" && s1.style === "broken" && s1.removed.length === 0 && s1.knobs === 0 && s1.jag, [s0, s1]);
     await ev(() => { const s = document.querySelector("#kxOpts [data-pzp]"), E = window.imageEditorInstance.E; s.value = String(E.S.layers.find((x) => x.name === "Saint").id); s.dispatchEvent(new Event("change")); }); await p.waitForTimeout(500);
     const c1 = await ev(() => {
       const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.name === "Window"), gn = E.puzzle.genOf(L), F = E.flatten().getContext("2d"), px = (x, y) => [...F.getImageData(Math.round(x), Math.round(y), 1, 1).data];

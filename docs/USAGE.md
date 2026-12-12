@@ -11904,6 +11904,35 @@ click the layer it goes on (a picture, a shape, a text; with a selection: only i
 next to each other join cleanly - no line is left between them (3.345.0). These effects also appear in the features list and on
 the website under **🎬 FX**.
 
+### 🎛 Puzzle presets, 🌀 the Unique cut, 🧸 round corners, 🔫 every bullet hole different (3.346.0)
+
+**🎛 Preset ▾** is now first on the 🧩 Puzzle tool's bar (Image editor, the FX tool group - key G). Pick one and the bar takes its
+settings; on a layer that is already a puzzle, glass or FX it is redone at once, otherwise the next click on a layer uses it.
+
+- **🧩 Jigsaw** - Classic 24, 100, 500 and 1000 pieces, **🌀 Unique XL - 70 big pieces**, **🌀 Unique - 260 pieces** and a raised
+  **📷 Photo puzzle**. A jigsaw preset names a piece count: the rows and columns are fitted to the layer it goes on (its width :
+  height), so the pieces come out near square on a landscape or a portrait. For a real puzzle size (480 x 340 mm, say) make the
+  page that size first - ⤓ .svg + .dxf then cut it in mm.
+- **🧸 Kids** - tray puzzles of 12 or 24 chunky pieces with round corners.
+- **🎬 FX** - 💥 Smashed through (a big see-through hole), 💥 Stone chip (cracks from one point), 🕸 Spider-web crack, and bullet
+  holes in 🔩 metal, 🪟 glass or 🧱 a wall.
+- **🪟 Glass & 🧱 stone** - a church window and a granite wall.
+- **💾** saves the bar's settings as your own preset (★ Yours at the end of the menu, kept on this computer); pick one of yours and
+  **🗑** beside it deletes it. Nothing that belongs to one layer is saved (the pieces taken out, the bullet holes, the impact point).
+
+**🌀 Unique** is a fifth piece style beside Classic, Square knobs, Wonky and Broken tiles: the rows wave, every piece has its own width
+and slanting sides, and the rows' joints are not lined up - so one piece can meet two or three pieces above or below it, like the
+Unique puzzles sold in shops. Where two joints come close the knobs are made smaller so no two cut lines ever cross (it still cuts
+on a laser or vinyl cutter).
+
+**Corners** (pieces, any knob style) rounds the frame's four corners - 0 is square, 50 is very round; the layer outside the round
+corners is cut away, and the cut lines (✂ / ⤓ .svg + .dxf) round with it.
+
+**🔫 Bullet holes** - every click is now its own hole: its size within **Vary %** of Size, its own turn, petals, cracks or chips.
+**Kind** sets what the next bullets go through: **🔩 Torn metal** (the default - bare metal petals pushed out round a dark hole, a
+raised rim, lit from the top left), **🪟 Glass** (the scorched hole with cracks of 3.339.0) or **🧱 Wall** (a crater of plaster, chips
+and dust, a few short cracks). Holes already made keep their kind, so one layer can hold several.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

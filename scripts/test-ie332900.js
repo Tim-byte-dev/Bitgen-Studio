@@ -15,7 +15,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 const BOX = [20, 30, 600, 400], same = (a, b) => a.length === b.length && a.every((s, i) => s.every((v, k) => Math.abs(v - b[i][k]) < 1e-9));
 
 const G = {}; for (const st of Object.keys(P.STYLES)) G[st] = P.generate({ style: st, rows: 4, cols: 6, seed: 7, knob: 22, box: BOX });
-check("four styles: classic, square knobs, wonky, broken tiles", JSON.stringify(Object.keys(P.STYLES)) === '["classic","square","wonky","broken"]');
+check("the styles: classic, square knobs, wonky, broken tiles (+ 🌀 unique, 3.346.0)", JSON.stringify(Object.keys(P.STYLES)) === '["classic","square","wonky","broken","unique"]');
 check("a 4 x 6 puzzle = 24 pieces in every style", Object.values(G).every((g) => g.pieces.length === 24), Object.values(G).map((g) => g.pieces.length));
 check("the pieces cover the box exactly - their areas add up to 600 x 400 (each style), none empty",
   Object.values(G).every((g) => Math.abs(g.pieces.reduce((a, p) => a + p.area, 0) - 240000) < 240 && g.pieces.every((p) => p.area > 1000)), Object.values(G).map((g) => Math.round(g.pieces.reduce((a, p) => a + p.area, 0))));

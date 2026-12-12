@@ -41,7 +41,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     });
     await p.waitForTimeout(400);
     const bar = await ev(() => ({ styles: [...document.querySelectorAll("#kxOpts [data-pzs]")].map((x) => x.textContent), depth: !!document.querySelector('#kxOpts input[type=range][data-pz="depth"]'), fillet: !!document.querySelector('#kxOpts input[type=range][data-pz="fillet"]'), rows: !!document.querySelector('#kxOpts [data-pz="rows"]') }));
-    check("the 🧩 tool's bar: 4 styles (incl. 💔 Broken tiles), Rows / Cols, a DEPTH and a FILLET slider", bar.styles.length === 4 && bar.styles.some((t) => /Broken tiles/.test(t)) && bar.depth && bar.fillet && bar.rows, bar);
+    check("the 🧩 tool's bar: 5 styles (incl. 💔 Broken tiles, 3.346.0 🌀 Unique), Rows / Cols, a DEPTH and a FILLET slider", bar.styles.length === 5 && bar.styles.some((t) => /Broken tiles/.test(t)) && bar.depth && bar.fillet && bar.rows, bar);
     await ev(() => {
       [...document.querySelectorAll("#kxOpts [data-pzs]")].find((x) => x.dataset.pzs === "square").click();
       for (const [k, v] of [["rows", 3], ["cols", 4]]) { const el = document.querySelector(`#kxOpts [data-pz="${k}"]`); el.value = v; el.dispatchEvent(new Event("change")); }

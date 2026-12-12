@@ -29,7 +29,11 @@
 (function (root) {
   "use strict";
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-  const STYLES = { classic: "🧩 Classic", square: "▣ Square knobs", wonky: "〰 Wonky", broken: "💔 Broken tiles" };
+  // 3.346.0 (Tim, with pictures of a 70-piece XL and a 260-piece "Unique" landscape puzzle): + 🌀 unique - curvy rows, every piece its own size
+  const STYLES = { classic: "🧩 Classic", square: "▣ Square knobs", wonky: "〰 Wonky", broken: "💔 Broken tiles", unique: "🌀 Unique" };
+  /** 3.346.0: what a bullet went through (the hole's 5th number: 0 glass - the 3.339.0 hole -, 1 torn metal, 2 a wall) */
+  const BKINDS = { metal: "🔩 Torn metal", glass: "🪟 Glass", wall: "🧱 Wall" };
+  const BKI = ["glass", "metal", "wall"];
   const DEF = { on: true, style: "classic", rows: 4, cols: 6, seed: 1, knob: 22, removed: [], seam: 1, seamColor: "#000000", depth: 45, fillet: 5, light: 135, box: null,
     look: "pieces", lead: 6, leadColor: "#3b3b3b", glass: 75, tint: 70,   // 3.331.0: 🪟 stained glass (look, lead px, lead colour, glass %, tint %)
     texture: "granite", texLayer: 0, texName: "", mortar: 6, mortarColor: "#8c857a", stoneTint: 0,
@@ -37,7 +41,10 @@
     // 3.339.0 (Tim): what a hole shows ("picture" = the layer's own picture under the glass / stones; "clear" = see-through; "dark" = a
     // bullet hole), 💥 shattered glass (the hole's size %, the impact point 0..1 in the box; rows = rings, cols = cracks), 🔫 bullet holes
     // ([x, y, r, seed] in layer px; bullet = the next hole's size), 🪟 the mosaic picture (a hidden layer: each pane its average colour)
-    hole: "", holeSize: 12, impact: null, holes: [], bullet: 14, mosaicLayer: 0, mosaicName: "" };   // 3.333.0: 🧱 stones from a picture in place | shuffled; 🪟 the glass's picture (a layer)   // 3.332.0: 🧱 stone wall (texture, its layer, mortar px + colour)
+    hole: "", holeSize: 12, impact: null, holes: [], bullet: 14, mosaicLayer: 0, mosaicName: "",
+    // 3.346.0: the frame's round corners (% - a kids' tray puzzle), the next bullet hole's kind and how much each one differs (Tim: "for
+    // bulletholes every hole clicked to be random")
+    corner: 0, bulletKind: "metal", bulletVary: 40 };   // 3.333.0: 🧱 stones from a picture in place | shuffled; 🪟 the glass's picture (a layer)   // 3.332.0: 🧱 stone wall (texture, its layer, mortar px + colour)
   const LOOKS = { pieces: "🧩 Pieces", glass: "🪟 Stained glass", stone: "🧱 Stone wall" };
   const FX = { shatter: "💥 Shattered glass", cobweb: "🕸 Cobweb", bullets: "🔫 Bullet holes" };   // 3.345.0: + 🕸 (Tim: "the shattered glass looks like cobwebs (keep them as cobwebs)")
   const SHAT = (l) => l === "shatter" || l === "cobweb";   // 3.339.0: movie FX looks - in the bar's FX dropdown (LOOKS are buttons)
@@ -73,7 +80,10 @@
     o.impact = Array.isArray(o.impact) && o.impact.length === 2 && o.impact.every((v) => Number.isFinite(+v)) ? o.impact.map((v) => clamp(Math.round(+v * 1000) / 1000, 0, 1)) : [0.5, 0.5];
     o.bullet = Number.isFinite(+o.bullet) ? clamp(+o.bullet, 3, 120) : DEF.bullet;
     o.holes = (Array.isArray(o.holes) ? o.holes : []).filter((h) => Array.isArray(h) && h.length >= 3 && h.slice(0, 3).every((v) => Number.isFinite(+v))).slice(0, 400)
-      .map((h) => [Math.round(+h[0] * 10) / 10, Math.round(+h[1] * 10) / 10, clamp(+h[2], 2, 150), Math.round(+h[3]) || 1]);
+      .map((h) => { const a = [Math.round(+h[0] * 10) / 10, Math.round(+h[1] * 10) / 10, clamp(+h[2], 2, 150), Math.round(+h[3]) || 1]; if (h.length >= 5) a.push(clamp(Math.round(+h[4]) || 0, 0, BKI.length - 1)); return a; });   // 3.346.0: [x, y, r, seed, kind?]
+    o.corner = Number.isFinite(+o.corner) ? clamp(Math.round(+o.corner), 0, 50) : 0;
+    if (!BKINDS[o.bulletKind]) o.bulletKind = DEF.bulletKind;
+    o.bulletVary = Number.isFinite(+o.bulletVary) ? clamp(Math.round(+o.bulletVary), 0, 80) : DEF.bulletVary;
     o.mosaicLayer = Math.max(0, Math.round(+o.mosaicLayer) || 0); o.mosaicName = String(o.mosaicName || "").slice(0, 120);
     o.box = Array.isArray(o.box) && o.box.length === 4 && o.box.every((v) => Number.isFinite(+v)) && +o.box[2] >= 1 && +o.box[3] >= 1 ? o.box.map((v) => Math.round(+v * 100) / 100) : null;
     return o;
@@ -141,6 +151,30 @@
     pc.bb = [x0, y0, x1, y1]; pc.cx = sx / pc.poly.length; pc.cy = sy / pc.poly.length; pc.area = Math.abs(polyArea(pc.poly));
     return pc;
   }
+  /** 3.346.0 🧸 a quarter circle from P round the corner C to Q, as one Bézier */
+  const arcSeg = (P, C, Q) => { const k = 0.5523; return [P[0], P[1], P[0] + (C[0] - P[0]) * k, P[1] + (C[1] - P[1]) * k, Q[0] + (C[0] - Q[0]) * k, Q[1] + (C[1] - Q[1]) * k, Q[0], Q[1]]; };
+  /** 3.346.0 (Tim's kids' tray puzzle): the frame's four corners rounded rad px - BEFORE the pieces are put together. A border edge that
+   *  ends in a corner: a top / bottom one carries the arc, a side one stops rad short of it, so the corner pieces stay closed loops */
+  function roundBorder(edges, box, rad) {
+    if (!(rad > 0.5)) return;
+    const [bx, by, bw, bh] = box, eq = (a, b) => Math.abs(a - b) < 1e-6, isC = (p) => (eq(p[0], bx) || eq(p[0], bx + bw)) && (eq(p[1], by) || eq(p[1], by + bh));
+    for (const e of edges) {
+      if (!e.border) continue;
+      const A = e.a, B = e.b, cA = isC(A), cB = isC(B); if (!cA && !cB) continue;
+      if (eq(A[1], B[1])) {                                                   // top or bottom: the arcs
+        const d = Math.sign(B[0] - A[0]) || 1, s = eq(A[1], by) ? 1 : -1, segs = []; let st = A, en = B;
+        if (cA) { st = [A[0] + d * rad, A[1]]; segs.push(arcSeg([A[0], A[1] + s * rad], A, st)); }
+        if (cB) en = [B[0] - d * rad, B[1]];
+        segs.push(lineSeg(st[0], st[1], en[0], en[1]));
+        if (cB) segs.push(arcSeg(en, B, [B[0], B[1] + s * rad]));
+        e.segs = segs;
+      } else {                                                                 // a side: stops short of the corner
+        const d = Math.sign(B[1] - A[1]) || 1, st = cA ? [A[0], A[1] + d * rad] : A, en = cB ? [B[0], B[1] - d * rad] : B;
+        e.segs = [lineSeg(st[0], st[1], en[0], en[1])];
+      }
+    }
+  }
+  const cornerPx = (o, cw, ch) => (o.corner > 0 ? (o.corner / 100) * 0.6 * Math.min(cw, ch) : 0);
   /* ---------------- the grid styles: classic, square, wonky ---------------- */
   function gridCut(o) {
     const R = o.rows, C = o.cols, [bx, by, bw, bh] = o.box, cw = bw / C, ch = bh / R;
@@ -163,6 +197,7 @@
     };
     for (let r = 0; r <= R; r++) { Hd.push([]); for (let c = 0; c < C; c++) Hd[r].push(mk(corner[r][c], corner[r][c + 1], r === 0 || r === R, [2, r, c])); }
     for (let r = 0; r < R; r++) { Vd.push([]); for (let c = 0; c <= C; c++) Vd[r].push(mk(corner[r][c], corner[r + 1][c], c === 0 || c === C, [3, r, c])); }
+    roundBorder(edges, o.box, cornerPx(o, cw, ch));                         // 3.346.0: 🧸 round corners
     const pieces = [];
     for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
       const id = pieces.length, top = Hd[r][c], right = Vd[r][c + 1], bot = Hd[r + 1][c], left = Vd[r][c];
@@ -170,6 +205,86 @@
       pieces.push(finishPiece({ id, r, c, segs: [].concat(top.segs, right.segs, revSegs(bot.segs), revSegs(left.segs)), edges: [top.id, right.id, bot.id, left.id] }));
     }
     return { pieces, edges };
+  }
+  /* ---------------- 3.346.0 🌀 unique: curvy rows, every piece its own width, the rows' joints not lined up ---------------- */
+  /** like the 70-piece XL / 260-piece "Unique" landscape puzzles Tim showed: the lines between the rows are gentle waves (two sines each),
+   *  each row splits into Cols pieces of their own widths with slanting sides, and a row's sides are NOT lined up with the next row's - so
+   *  a piece can touch two or three pieces above or below it. The line between two rows is cut where either row has a side: every bit of
+   *  it is an edge made once (a wonky knob when it is long enough, else a bowed cut), shared by the one piece above and the one below */
+  function uniqueCut(o) {
+    const R = o.rows, C = o.cols, [bx, by, bw, bh] = o.box, cw = bw / C, ch = bh / R, m = Math.min(cw, ch), TAU = Math.PI * 2;
+    const wave = []; for (let k = 0; k <= R; k++) { const q = rngOf(o.seed, 41, k); wave.push({ off: (q() - 0.5) * 0.16 * ch, a1: (0.06 + q() * 0.07) * ch, f1: 0.7 + q() * (0.4 + C * 0.18), p1: q() * TAU, a2: (0.02 + q() * 0.03) * ch, f2: C * (0.3 + q() * 0.3), p2: q() * TAU }); }
+    const Y = (k, x) => { if (k <= 0) return by; if (k >= R) return by + bh; const w = wave[k], t = (x - bx) / bw; return by + k * ch + w.off + w.a1 * Math.sin(TAU * w.f1 * t + w.p1) + w.a2 * Math.sin(TAU * w.f2 * t + w.p2) + (rngOf(o.seed, 46, k, Math.round(x * 64))() - 0.5) * 0.2 * ch; };   // + each joint a little up or down (the rows do not read as lines)
+    const rows = [];
+    for (let r = 0; r < R; r++) {
+      const q = rngOf(o.seed, 42, r), w = []; for (let i = 0; i < C; i++) w.push(0.55 + q() * 0.9);
+      const s = w.reduce((a, b) => a + b, 0); let acc = 0; const top = [bx], bot = [bx];
+      for (let i = 0; i < C - 1; i++) { acc += w[i]; const x = bx + (acc / s) * bw, t = (q() - 0.5) * 0.5 * cw; top.push(x - t / 2); bot.push(x + t / 2); }
+      top.push(bx + bw); bot.push(bx + bw);
+      if (r > 0) for (let i = 1; i < C; i++) { const up = rows[r - 1].bot; for (let j = 1; j < up.length - 1; j++) if (Math.abs(up[j] - top[i]) < 0.18 * cw) top[i] = up[j]; }   // no sliver: a near joint becomes a crossing
+      rows.push({ top, bot });
+    }
+    const edges = [], E = (a, b, segs, border) => { const e = { id: edges.length, a, b, segs, border, p: [] }; edges.push(e); return e; };
+    /** an inside edge from A to B: a wonky knob (its size from Knob and the piece size, not from this edge's length) or a bowed cut;
+     *  bow = how far the true curve's middle stands off the straight line (a share of its length, + = to the left) */
+    const inner = (A, B, bow, key, sc) => {
+      const L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, q = rngOf(o.seed, ...key), k = sc == null ? 1 : sc;
+      if (L < 0.3 * m || k < 0.3) { const h = k < 0 ? 0 : (4 / 3) * bow; return mapLocal([[0, 0, 1 / 3, h, 2 / 3, h, 1, 0]], A, B, 1); }
+      const sign = q() < 0.5 ? 1 : -1, loc = knobLocal("wonky", clamp((o.knob * 1.2 * k * m) / L, 5, 40), q);
+      return mapLocal(loc.map((s) => s.map((v, i) => (i % 2 ? v + bow * sign * 4 * s[i - 1] * (1 - s[i - 1]) : v))), A, B, sign);
+    };
+    const H = [];
+    for (let k = 0; k <= R; k++) {
+      const xs = [].concat(k > 0 ? rows[k - 1].bot : [], k < R ? rows[k].top : []).sort((a, b) => a - b).filter((x, i, a) => i === 0 || x - a[i - 1] > 1e-6);
+      H.push([]);
+      for (let j = 0; j + 1 < xs.length; j++) {
+        const x0 = xs[j], x1 = xs[j + 1], A = [x0, Y(k, x0)], B = [x1, Y(k, x1)], border = k === 0 || k === R;
+        if (border) { H[k].push(E(A, B, [lineSeg(A[0], A[1], B[0], B[1])], true)); continue; }
+        const L = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, xm = (x0 + x1) / 2, ym = Y(k, xm), bow = ((ym - (A[1] + B[1]) / 2) * (B[0] - A[0])) / (L * L);
+        const e = E(A, B, inner(A, B, bow, [43, k, j]), false); e.re = (sc) => inner(A, B, bow, [43, k, j], sc); H[k].push(e);
+      }
+    }
+    const V = rows.map((rw, r) => rw.top.map((xt, i) => { const A = [xt, Y(r, xt)], B = [rw.bot[i], Y(r + 1, rw.bot[i])], border = i === 0 || i === C;
+      const bow = (rngOf(o.seed, 44, r, i)() - 0.5) * 0.3, e = E(A, B, border ? [lineSeg(A[0], A[1], B[0], B[1])] : inner(A, B, bow, [45, r, i]), border);
+      if (!border) e.re = (sc) => inner(A, B, bow, [45, r, i], sc); return e; }));
+    untangle(edges, m);                                                      // knobs that would cross where joints are close: made smaller
+    roundBorder(edges, o.box, cornerPx(o, cw, ch));                         // 🧸 round corners too
+    const pieces = [], within = (e, x0, x1) => e.a[0] >= x0 - 1e-6 && e.b[0] <= x1 + 1e-6;
+    rows.forEach((rw, r) => {
+      for (let i = 0; i < C; i++) {
+        const id = pieces.length, tops = H[r].filter((e) => within(e, rw.top[i], rw.top[i + 1])), bots = H[r + 1].filter((e) => within(e, rw.bot[i], rw.bot[i + 1])).reverse();
+        const right = V[r][i + 1], left = V[r][i], segs = [], eids = [];
+        for (const e of tops) { segs.push(...e.segs); eids.push(e.id); e.p.push(id); }
+        segs.push(...right.segs); eids.push(right.id); right.p.push(id);
+        for (const e of bots) { segs.push(...revSegs(e.segs)); eids.push(e.id); e.p.push(id); }
+        segs.push(...revSegs(left.segs)); eids.push(left.id); left.p.push(id);
+        pieces.push(finishPiece({ id, r, c: i, segs, edges: eids }));
+      }
+    });
+    return { pieces, edges };
+  }
+  /** 3.346.0 🌀 where two joints are close, two knobs can run into each other: every pair of edges that crosses (not at a shared end)
+   *  has its knobs made smaller - 60 %, then 35 %, then a plain bowed cut - until nothing crosses (a few passes; nearby edges only) */
+  function untangle(edges, m) {
+    const X = (a, b, c, d) => { const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); const d1 = o(c, d, a), d2 = o(c, d, b), d3 = o(a, b, c), d4 = o(a, b, d); return d1 * d2 < 0 && d3 * d4 < 0; };
+    const cross = (A, B) => { for (let i = 0; i + 1 < A.length; i++) for (let j = 0; j + 1 < B.length; j++) if (X(A[i], A[i + 1], B[j], B[j + 1])) return true; return false; };
+    const steps = [0.6, 0.35, 0, -1], tol = Math.max(0.5, m / 60);       // -1: not even bowed
+    const flat = (e) => { const f = flattenSegs(e.segs, tol); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of f) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return { f, bb: [x0, y0, x1, y1] }; };
+    const F = edges.map(flat), cell = Math.max(4, m), grid = new Map(), cellsOf = (bb) => { const out = []; for (let gx = Math.floor(bb[0] / cell); gx <= Math.floor(bb[2] / cell); gx++) for (let gy = Math.floor(bb[1] / cell); gy <= Math.floor(bb[3] / cell); gy++) out.push(gx + ":" + gy); return out; };
+    F.forEach((it, i) => { for (const k of cellsOf(it.bb)) { if (!grid.has(k)) grid.set(k, []); grid.get(k).push(i); } });   // the cells from the first (biggest) knobs hold every later, smaller one
+    let check = edges.map((_, i) => i);                                      // pass 1: every edge; then only the ones just changed
+    for (let pass = 0; pass < 8 && check.length; pass++) {
+      const bad = new Set(), seen = new Set();
+      for (const i of check) for (const k of cellsOf(F[i].bb)) for (const j of grid.get(k) || []) {
+        if (i === j) continue; const key = i < j ? i + ":" + j : j + ":" + i; if (seen.has(key)) continue; seen.add(key);
+        const A = F[i], B = F[j]; if (A.bb[2] < B.bb[0] || B.bb[2] < A.bb[0] || A.bb[3] < B.bb[1] || B.bb[3] < A.bb[1]) continue;
+        if (cross(A.f, B.f)) { bad.add(i); bad.add(j); }
+      }
+      check = [];
+      for (const i of bad) { const e = edges[i]; if (!e.re || (e.lvl || 0) >= steps.length) continue; e.lvl = (e.lvl || 0) + 1; e.segs = e.re(steps[e.lvl - 1]); F[i] = flat(e); check.push(i); }
+      if (pass === 0 || check.length) for (const i of bad) if (!check.includes(i)) check.push(i);   // a straight edge still crossing: its partner must give way
+      if (!check.some((i) => edges[i].re && (edges[i].lvl || 0) < steps.length)) break;
+    }
   }
   /* ---------------- 💔 broken tiles: a cracked Voronoi of jittered sites, every crack made once ---------------- */
   /** a convex polygon (each vertex with the label of the edge that leaves it) clipped to the side of site i against site j */
@@ -259,10 +374,10 @@
    *  (null without a box) - remembered by its numbers */
   function generate(p) {
     const o = norm(p); if (!o.box) return null;
-    const key = [SHAT(o.look) || o.look === "bullets" ? o.look : o.style, o.rows, o.cols, o.seed, o.knob, o.box.join(","), SHAT(o.look) ? o.holeSize + ":" + o.impact.join(",") : ""].join("|");
+    const key = [SHAT(o.look) || o.look === "bullets" ? o.look : o.style, o.rows, o.cols, o.seed, o.knob, o.box.join(","), SHAT(o.look) ? o.holeSize + ":" + o.impact.join(",") : "", o.corner].join("|");   // 3.346.0: + the round corners
     if (cache.has(key)) return cache.get(key);
     // 3.339.0: 💥 its own cut; 🔫 no pieces (the holes are placed one by one)
-    const g = Object.assign({ o, key }, SHAT(o.look) ? shatterCut(o, o.look === "shatter") : o.look === "bullets" ? { pieces: [], edges: [] } : o.style === "broken" ? brokenCut(o) : gridCut(o));
+    const g = Object.assign({ o, key }, SHAT(o.look) ? shatterCut(o, o.look === "shatter") : o.look === "bullets" ? { pieces: [], edges: [] } : o.style === "broken" ? brokenCut(o) : o.style === "unique" ? uniqueCut(o) : gridCut(o));   // 3.346.0: 🌀
     cache.set(key, g); if (cache.size > 12) cache.delete(cache.keys().next().value);
     return g;
   }
@@ -405,7 +520,7 @@
     }
     return out;
   }
-  const api = { TEXTURES, stoneTexture, STYLES, LOOKS, FX, FXLOOKS, HOLES, shatterCut, GLASS, glassColor, leadRGBA, DEF, norm, rngOf, generate, pieceAt, edgesOf, subOf, flattenSegs, revSegs, svgOf, dxfOf, distField, heightAt, reliefRGBA, polyArea };
+  const api = { BKINDS, BKI, TEXTURES, stoneTexture, STYLES, LOOKS, FX, FXLOOKS, HOLES, shatterCut, GLASS, glassColor, leadRGBA, DEF, norm, rngOf, generate, pieceAt, edgesOf, subOf, flattenSegs, revSegs, svgOf, dxfOf, distField, heightAt, reliefRGBA, polyArea };
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 
   /* ================================ the canvases pcdoc.styled draws ================================ */
@@ -534,38 +649,87 @@
   /** 3.339.0 🔫 bullet holes (Tim: "bullet holes common items for movie making"): each hole a jagged dark hole (or see-through), a scorched
    *  ring, short radial cracks and a broken ring of cracks round it - placed by clicking */
   function bulletPath(h) {
-    const [x, y, r, sd] = h, q = rngOf(sd, 31), n = 14, pts = [];
-    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, rr = r * (0.75 + q() * 0.45); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
+    const [x, y, r, sd] = h, kind = BKI[h[4] || 0], q = rngOf(sd, 31), n = kind === "metal" ? 28 : 14, pts = [];
+    // 3.346.0: 🔩 a punched hole is nearly round, 🧱 a wall's is ragged; 🪟 glass keeps the 3.339.0 hole
+    const lo = kind === "metal" ? 0.9 : kind === "wall" ? 0.62 : 0.75, sp = kind === "metal" ? 0.18 : kind === "wall" ? 0.6 : 0.45;
+    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, rr = r * (lo + q() * sp); pts.push([x + Math.cos(a) * rr, y + Math.sin(a) * rr]); }
     const P = new (root.Path2D || Object)(); if (!P.moveTo) return null; P.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) P.lineTo(p[0], p[1]); P.closePath(); return P;
   }
+  const TAU = Math.PI * 2, polar = (x, y, a, r) => [x + Math.cos(a) * r, y + Math.sin(a) * r];
+  const fillPts = (g, pts) => { g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) g.lineTo(p[0], p[1]); g.closePath(); };
+  /** 3.346.0 🔩 TORN METAL (Tim's picture of bullet holes in sheet metal): the bare metal pushed out round the hole - jagged petals of
+   *  every length (a few long tears, most short), each lit or shaded by which way it faces the light (the top left), a raised funnel rim
+   *  shaded across, a soft shadow under it all. Every hole its own: its seed turns it and sets its petals */
+  function metalHole(g, h) {
+    const [x, y, r, sd] = h, q = rngOf(sd, 33), rot = q() * TAU, n = 7 + Math.floor(q() * 7), rb = r * 1.32, petals = [];
+    for (let i = 0; i < n; i++) petals.push({ a: rot + (i / n) * TAU + (q() - 0.5) * (2.4 / n), len: r * (0.35 + q() * q() * 2.4), wa: (0.4 + q() * 0.45) * (TAU / n) * 0.5, bend: (q() - 0.5) * 0.25 });
+    const pts = [];
+    petals.forEach((p, i) => {
+      const nx = petals[(i + 1) % n], gap = ((nx.a - nx.wa) - (p.a + p.wa) + TAU * 2) % TAU;
+      pts.push(polar(x, y, p.a - p.wa, rb), polar(x, y, p.a - p.wa * 0.45 + p.bend * 0.3, rb + p.len * 0.55), polar(x, y, p.a + p.bend * 0.5, rb + p.len), polar(x, y, p.a + p.wa * 0.4 + p.bend * 0.3, rb + p.len * 0.5), polar(x, y, p.a + p.wa, rb));
+      for (let k = 1; k <= 2; k++) pts.push(polar(x, y, p.a + p.wa + (gap * k) / 3, rb * (1 + (q() - 0.3) * 0.18)));   // the torn edge between petals
+    });
+    g.save(); g.translate(r * 0.12 + 0.6, r * 0.12 + 0.6); fillPts(g, pts); g.fillStyle = "rgba(0,0,0,0.38)"; g.fill(); g.restore();   // its shadow
+    fillPts(g, pts); const mg = g.createLinearGradient(x - rb * 2, y - rb * 2, x + rb * 2, y + rb * 2); mg.addColorStop(0, "rgba(238,239,243,0.94)"); mg.addColorStop(0.55, "rgba(176,179,186,0.94)"); mg.addColorStop(1, "rgba(112,115,123,0.94)"); g.fillStyle = mg; g.fill();
+    for (const p of petals) {                                                  // each petal lit by the way it faces (light from the top left)
+      const l = Math.cos(p.a - Math.PI * 1.25), tri = [polar(x, y, p.a - p.wa, rb), polar(x, y, p.a + p.bend * 0.5, rb + p.len), polar(x, y, p.a + p.wa, rb)];
+      fillPts(g, tri); g.fillStyle = l > 0 ? `rgba(255,255,255,${(0.32 * l).toFixed(3)})` : `rgba(0,0,0,${(-0.3 * l).toFixed(3)})`; g.fill();
+      g.beginPath(); g.moveTo(...polar(x, y, p.a, rb)); g.lineTo(...polar(x, y, p.a + p.bend * 0.5, rb + p.len * 0.92)); g.strokeStyle = l > 0 ? "rgba(90,92,98,0.35)" : "rgba(250,250,252,0.3)"; g.lineWidth = Math.max(0.6, r * 0.05); g.stroke();   // its crease
+    }
+    fillPts(g, pts); g.strokeStyle = "rgba(55,57,63,0.75)"; g.lineWidth = Math.max(0.7, r * 0.06); g.lineJoin = "round"; g.stroke();
+    const rim = g.createLinearGradient(x - rb, y - rb, x + rb, y + rb); rim.addColorStop(0, "#fbfbfd"); rim.addColorStop(0.5, "#a9acb3"); rim.addColorStop(1, "#3d4047");   // the raised funnel round the hole
+    g.beginPath(); g.arc(x, y, rb * 1.02, 0, TAU); g.fillStyle = rim; g.fill(); g.strokeStyle = "rgba(40,42,48,0.55)"; g.lineWidth = Math.max(0.6, r * 0.05); g.stroke();
+    g.beginPath(); g.arc(x, y, r * 1.12, Math.PI * 0.9, Math.PI * 1.65); g.strokeStyle = "rgba(255,255,255,0.7)"; g.lineWidth = Math.max(0.6, r * 0.08); g.stroke();
+  }
+  /** 3.346.0 🧱 a hit in a WALL: a ragged crater of bare plaster, a dark ring into the hole, chips and dust round it, a few short cracks */
+  function wallHole(g, h) {
+    const [x, y, r, sd] = h, q = rngOf(sd, 34), rot = q() * TAU, R = r * (1.7 + q() * 0.6);
+    const du = g.createRadialGradient(x, y, r, x, y, R * 2.2); du.addColorStop(0, "rgba(214,206,192,0.55)"); du.addColorStop(1, "rgba(214,206,192,0)");
+    g.fillStyle = du; g.beginPath(); g.arc(x, y, R * 2.2, 0, TAU); g.fill();
+    const cr = []; for (let i = 0; i < 16; i++) cr.push(polar(x, y, rot + (i / 16) * TAU + (q() - 0.5) * 0.3, R * (0.7 + q() * 0.5)));
+    fillPts(g, cr); const pg = g.createRadialGradient(x, y, r * 0.8, x, y, R * 1.1); pg.addColorStop(0, "rgba(120,110,98,0.85)"); pg.addColorStop(0.35, "rgba(205,197,183,0.9)"); pg.addColorStop(1, "rgba(232,226,214,0.85)"); g.fillStyle = pg; g.fill();
+    g.strokeStyle = "rgba(70,64,56,0.5)"; g.lineWidth = Math.max(0.6, r * 0.06); g.stroke();
+    const k = 4 + Math.floor(q() * 8);
+    for (let i = 0; i < k; i++) {                                               // chips knocked off round it
+      const a = q() * TAU, d = R * (1.05 + q() * 0.9), s = r * (0.15 + q() * 0.35), c = polar(x, y, a, d), ch = [];
+      for (let j = 0; j < 5; j++) ch.push(polar(c[0], c[1], (j / 5) * TAU + q(), s * (0.6 + q() * 0.6)));
+      fillPts(g, ch); g.fillStyle = "rgba(228,221,208,0.85)"; g.fill(); g.strokeStyle = "rgba(80,72,62,0.45)"; g.lineWidth = 0.6; g.stroke();
+    }
+    g.beginPath(); const nc = 2 + Math.floor(q() * 4);
+    for (let i = 0; i < nc; i++) { const a = q() * TAU; let p = polar(x, y, a, R * 0.9); g.moveTo(p[0], p[1]); for (let s = 1; s <= 3; s++) { p = polar(x, y, a + (q() - 0.5) * 0.4, R * (0.9 + s * (0.3 + q() * 0.35))); g.lineTo(p[0], p[1]); } }
+    g.strokeStyle = "rgba(40,36,30,0.6)"; g.lineWidth = Math.max(0.7, r * 0.07); g.lineCap = "round"; g.stroke();
+  }
+  /** 3.339.0 🪟 the glass hole's scorch, radial cracks and broken rings */
+  function glassHole(g, h) {
+    const [x, y, r, sd] = h, q = rngOf(sd, 32);
+    const sc = g.createRadialGradient(x, y, r * 0.6, x, y, r * 2.4); sc.addColorStop(0, "rgba(20,16,12,0.55)"); sc.addColorStop(1, "rgba(20,16,12,0)");
+    g.fillStyle = sc; g.beginPath(); g.arc(x, y, r * 2.4, 0, Math.PI * 2); g.fill();
+    const n = 7 + Math.floor(q() * 7), rays = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + (q() - 0.5) * 0.5, len = r * (2.2 + q() * 4); let px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; const pts = [[px, py]];
+      for (let k = 1; k <= 4; k++) { const t = len * k / 4, aa = a + (q() - 0.5) * 0.35; pts.push([x + Math.cos(aa) * (r + t), y + Math.sin(aa) * (r + t)]); }
+      rays.push(pts);
+    }
+    const rings = [r * (1.7 + q() * 0.4), r * (2.8 + q() * 0.8)];
+    const draw = (w, col, off) => {
+      g.lineWidth = w; g.strokeStyle = col; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
+      for (const pts of rays) { g.moveTo(pts[0][0] + off, pts[0][1] + off); for (const p of pts.slice(1)) g.lineTo(p[0] + off, p[1] + off); }
+      for (const rr of rings) { const a0 = q() * Math.PI * 2, span = Math.PI * (0.6 + q() * 1.0); g.moveTo(x + Math.cos(a0) * rr + off, y + Math.sin(a0) * rr + off); for (let t = 1; t <= 12; t++) { const a = a0 + span * t / 12, j = rr * (1 + (q() - 0.5) * 0.08); g.lineTo(x + Math.cos(a) * j + off, y + Math.sin(a) * j + off); } }
+      g.stroke();
+    };
+    draw(Math.max(1, r * 0.14), "rgba(0,0,0,0.4)", 0.8); draw(Math.max(0.8, r * 0.09), "rgba(255,255,255,0.85)", 0);
+  }
+  const HOLEART = { glass: glassHole, metal: metalHole, wall: wallHole };
   function bulletsContent(env, o, content, W, H) {
     const c = env.newCanvas(W, H), g = c.getContext("2d"); g.drawImage(content, 0, 0);
     g.globalCompositeOperation = "source-atop";
-    for (const h of o.holes) {
-      const [x, y, r, sd] = h, q = rngOf(sd, 32);
-      const sc = g.createRadialGradient(x, y, r * 0.6, x, y, r * 2.4); sc.addColorStop(0, "rgba(20,16,12,0.55)"); sc.addColorStop(1, "rgba(20,16,12,0)");
-      g.fillStyle = sc; g.beginPath(); g.arc(x, y, r * 2.4, 0, Math.PI * 2); g.fill();
-      const n = 7 + Math.floor(q() * 7), rays = [];
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + (q() - 0.5) * 0.5, len = r * (2.2 + q() * 4); let px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; const pts = [[px, py]];
-        for (let k = 1; k <= 4; k++) { const t = len * k / 4, aa = a + (q() - 0.5) * 0.35; pts.push([x + Math.cos(aa) * (r + t), y + Math.sin(aa) * (r + t)]); }
-        rays.push(pts);
-      }
-      const rings = [r * (1.7 + q() * 0.4), r * (2.8 + q() * 0.8)];
-      const draw = (w, col, off) => {
-        g.lineWidth = w; g.strokeStyle = col; g.lineJoin = "round"; g.lineCap = "round"; g.beginPath();
-        for (const pts of rays) { g.moveTo(pts[0][0] + off, pts[0][1] + off); for (const p of pts.slice(1)) g.lineTo(p[0] + off, p[1] + off); }
-        for (const rr of rings) { const a0 = q() * Math.PI * 2, span = Math.PI * (0.6 + q() * 1.0); g.moveTo(x + Math.cos(a0) * rr + off, y + Math.sin(a0) * rr + off); for (let t = 1; t <= 12; t++) { const a = a0 + span * t / 12, j = rr * (1 + (q() - 0.5) * 0.08); g.lineTo(x + Math.cos(a) * j + off, y + Math.sin(a) * j + off); } }
-        g.stroke();
-      };
-      draw(Math.max(1, r * 0.14), "rgba(0,0,0,0.4)", 0.8); draw(Math.max(0.8, r * 0.09), "rgba(255,255,255,0.85)", 0);
-    }
+    for (const h of o.holes) { g.save(); HOLEART[BKI[h[4] || 0]](g, h); g.restore(); }   // 3.346.0: by what the bullet went through
     g.globalCompositeOperation = "source-over";
     for (const h of o.holes) {
-      const P = bulletPath(h); if (!P) continue; const [x, y, r] = h;
+      const P = bulletPath(h); if (!P) continue; const [x, y, r] = h, kind = BKI[h[4] || 0];
       if (o.hole === "clear") { g.fillStyle = "#000"; g.globalCompositeOperation = "destination-out"; g.fill(P); g.globalCompositeOperation = "source-over"; }
       else { g.save(); g.clip(P); const hg = g.createRadialGradient(x - r * 0.2, y - r * 0.2, 0, x, y, r * 1.2); hg.addColorStop(0, "#050505"); hg.addColorStop(0.75, "#141210"); hg.addColorStop(1, "#3a332b"); g.fillStyle = hg; g.fillRect(x - r * 2, y - r * 2, r * 4, r * 4); g.restore(); }
-      g.lineWidth = Math.max(0.8, r * 0.12); g.strokeStyle = "rgba(230,230,230,0.6)"; g.stroke(P);
+      g.lineWidth = Math.max(0.8, r * 0.12); g.strokeStyle = kind === "metal" ? "rgba(28,29,33,0.85)" : kind === "wall" ? "rgba(70,62,52,0.7)" : "rgba(230,230,230,0.6)"; g.stroke(P);
     }
     g.globalCompositeOperation = "destination-in"; g.drawImage(content, 0, 0); g.globalCompositeOperation = "source-over";
     return c;
@@ -577,6 +741,11 @@
     const gen = genFor(pz, content, W, H), glass = o.look === "glass"; if (!gen) return content;
     if (SHAT(o.look)) return shatterContent(env, gen, o, content, W, H);   // 3.339.0: 💥 (3.345.0: + 🕸)
     if (o.look === "stone") return fillHoles(env, stoneContent(env, gen, o, content, W, H), gen, o, content, W, H);   // 3.332.0: 🧱 (3.339.0: the holes show the picture)
+    const frame = o.corner > 0 && o.look === "pieces" && o.style !== "broken";   // 3.346.0: 🧸 round corners - the layer outside them goes
+    if (frame) {                                                             // the layer kept inside the pieces' outline only
+      const f = env.newCanvas(W, H), fg = f.getContext("2d"); fg.fillStyle = "#000"; gapless(fg, holePath(gen.pieces));
+      fg.globalCompositeOperation = "source-in"; fg.drawImage(content, 0, 0); content = f;
+    }
     if (!o.removed.length && !glass) return content;
     const c = env.newCanvas(W, H), g = c.getContext("2d");
     // 3.333.0 (Tim: "for the stained glass we could also add a real picture behind and tint it like they do in churches"): the panes
@@ -675,6 +844,8 @@
     const env = { newCanvas: (w, h) => { const c = doc.createElement("canvas"); c.width = w; c.height = h; return c; } };
     const store = { get: (k, d) => { try { const v = root.localStorage.getItem("pc.pz." + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { root.localStorage.setItem("pc.pz." + k, JSON.stringify(v)); } catch (e) { /* fine */ } } };
     let impactArmed = false;                                                 // 3.339.0: 💥 the next click sets the impact
+    let pendingCount = 0, lastPreset = "";                                    // 3.346.0: 🎛 a preset's piece count waits for the layer it goes on (its width : height)
+    const PR = () => root.PCPuzzlePresets || null;
     const strip = (o) => { const x = Object.assign({}, o); delete x.removed; delete x.box; delete x.on; delete x.holes; delete x.impact; return x; };   // 3.339.0: + the bullet holes / impact (per layer)
     let opt = strip(norm(store.get("opt", {}))), nRandom = clamp(+store.get("nrandom", 3) || 3, 1, 999);
     const pzOf = (L) => { const p = L && L.styles && L.styles.puzzle; return p && p.on ? p : null; };
@@ -692,11 +863,44 @@
     };
     const genOf = (L) => { const p = pzOf(L); return p && L.canvas ? genFor(p, L.canvas, L.canvas.width, L.canvas.height) : null; };
     const ev = (n, v) => { try { if (root.H3TestEvent) root.H3TestEvent(n, String(v)); } catch (e) { /* fine */ } };
+    /** 3.346.0 🎛 a preset's piece count fitted to the box it goes on (then forgotten) -> {rows, cols} | {} */
+    function counted(box) {
+      if (!pendingCount || !PR()) return {};
+      const rc = PR().fitCount(pendingCount, box[2], box[3]); pendingCount = 0; Object.assign(opt, rc); store.set("opt", opt); return rc;
+    }
+    /** 3.346.0 🎛 a preset: the bar takes its settings; on a layer that is already a puzzle / glass / FX it is redone at once (a jigsaw's
+        piece count fitted to that layer), else the next click on a layer uses it. Bullet holes already made stay (only the next ones change) */
+    function preset(id) {
+      const P = PR(); if (!P) return false;
+      const pr = P.find(id, P.userList(store)); if (!pr) { say("🎛 no preset \"" + id + "\""); return false; }
+      const L = E.layer(), cur = pzOf(L), g = cur ? genOf(L) : null, box = g ? g.o.box : null, patch = P.patchOf(pr, box);
+      lastPreset = id; impactArmed = false; pendingCount = !cur && pr.count ? pr.count : 0;
+      opt = strip(norm(Object.assign({}, opt, patch))); store.set("opt", opt); ev("ie_puzzle_preset", id);
+      if (!cur) { say(`🎛 ${pr.name} - now click a layer${pr.count ? " (the pieces are fitted to its shape)" : ""}`); E.renderOptions(); E.drawOverlay(); return true; }
+      const was = norm(cur), p2 = Object.assign({}, patch);
+      if (!(was.look === "bullets" && opt.look === "bullets")) p2.removed = [];
+      if (was.look !== opt.look && (FXLOOKS.includes(was.look) || FXLOOKS.includes(opt.look)) && !("hole" in p2)) p2.hole = "";
+      busy("Setting up " + pr.name.replace(/^\S+ /, ""), () => put(L, p2, false, "🎛 " + pr.name));
+      say(`🎛 ${pr.name} on "${L.name}"${was.look === "bullets" && opt.look === "bullets" ? " - the next holes use it" : ""}`);
+      return true;
+    }
+    /** 💾 the bar's settings as your own preset (name asked when not given) */
+    function savePreset(name) {
+      const P = PR(); if (!P) return null;
+      const nm = name != null ? name : (root.prompt ? root.prompt("Name this puzzle preset", ({ shatter: "My glass break", cobweb: "My web", bullets: "My bullet holes", glass: "My window", stone: "My wall" }[opt.look]) || "My puzzle") : "");
+      if (!nm || !String(nm).trim()) return null;
+      const list = P.saveUser(store, nm, opt); lastPreset = "u:" + String(nm).trim().slice(0, 40); ev("ie_puzzle_preset_save", list.length);
+      say(`💾 preset "${String(nm).trim()}" saved (★ Yours in Preset ▾)`); E.renderOptions(); return list;
+    }
+    function deletePreset(id) {
+      const P = PR(); if (!P || !P.deleteUser(store, id)) return false;
+      if (lastPreset === id) lastPreset = ""; say(`🗑 preset "${String(id).replace(/^u:/, "")}" deleted`); E.renderOptions(); return true;
+    }
     /** the layer becomes a puzzle over its own pixels (the bar's style / rows / cols …) - one undo step */
     function apply(L0, patch) {
       const L = L0 || E.layer(); if (!okLayer(L)) { say("🧩 pick a layer with something on it (a picture, a shape, a text)"); return false; }
       const box = boxOfCanvas(L.canvas, L.canvas.width, L.canvas.height); if (!box) { say("🧩 \"" + L.name + "\" is empty - nothing to cut into pieces"); return false; }
-      const p = norm(Object.assign({}, opt, patch || {}, { on: true, removed: [], box }));
+      const p = norm(Object.assign({}, opt, counted(box), patch || {}, { on: true, removed: [], box }));
       E.setLayer(L, "🧩 puzzle pieces", (x) => { x.styles = Object.assign({}, x.styles); x.styles.puzzle = p; });
       const n = generate(p).pieces.length; ev("ie_puzzle", n);
       if (p.look === "bullets") say(`🔫 "${L.name}" is ready - click it to put a bullet hole there (Size on the bar), click a hole to take it away`);
@@ -711,7 +915,7 @@
       const W = L.canvas.width, H = L.canvas.height, N = E.makeLayer(L.name + ({ glass: " (stained glass)", stone: " (stone wall)" }[opt.look] || " (puzzle)"), W, H, "pixel"), g = N.canvas.getContext("2d");
       g.drawImage(L.canvas, 0, 0); g.globalCompositeOperation = "destination-in"; g.drawImage(sc, 0, 0); g.globalCompositeOperation = "source-over";
       const box = boxOfCanvas(N.canvas, W, H); if (!box) { say("🧩 nothing of \"" + L.name + "\" is inside the selection"); return false; }
-      const p = norm(Object.assign({}, opt, { on: true, removed: [], box })); N.styles = { puzzle: p };
+      const p = norm(Object.assign({}, opt, counted(box), { on: true, removed: [], box })); N.styles = { puzzle: p };
       const idx = S.layers.indexOf(L), ok = E.structOp({ glass: "🪟 stained glass in the selection", stone: "🧱 stone wall in the selection" }[opt.look] || "🧩 puzzle in the selection", () => { S.layers.splice(idx + 1, 0, N); S.active = idx + 1; });
       if (ok) { ev("ie_puzzle_sel", generate(p).pieces.length); say(`${{ glass: "🪟 stained glass", stone: "🧱 a stone wall" }[opt.look] || "🧩 a puzzle"} inside the selection - a new layer "${N.name}" over "${L.name}" (${generate(p).pieces.length} ${{ glass: "panes", stone: "stones" }[opt.look] || "pieces"})`); }
       return ok;
@@ -756,7 +960,10 @@
     function bulletAt(L, x, y) {
       const p = norm(pzOf(L)), i = p.holes.findIndex((h) => Math.hypot(h[0] - x, h[1] - y) <= h[2] * 0.6 + 2);
       if (i >= 0) { put(L, { holes: p.holes.filter((_, k) => k !== i) }, false, "🔫 take a hole away"); say(`🔫 hole taken away (${p.holes.length - 1} left)`); return -1; }
-      const r = Math.max(1.5, opt.bullet / 2), h = [Math.round(x * 10) / 10, Math.round(y * 10) / 10, r, 1 + Math.floor(Math.random() * 99998)];
+      // 3.346.0 (Tim: "for bulletholes every hole clicked to be random"): its size within Vary % of Size, its own seed (its turn, its petals /
+      // cracks / chips), and what it went through (🔩 / 🪟 / 🧱 - the bar's Kind)
+      const vary = (Math.random() * 2 - 1) * (opt.bulletVary / 100), r = Math.max(1.5, Math.round((opt.bullet / 2) * (1 + vary) * 10) / 10);
+      const h = [Math.round(x * 10) / 10, Math.round(y * 10) / 10, r, 1 + Math.floor(Math.random() * 99998), Math.max(0, BKI.indexOf(opt.bulletKind))];
       put(L, { holes: p.holes.concat([h]) }, false, "🔫 a bullet hole"); ev("ie_puzzle_bullet", p.holes.length + 1);
       say(`🔫 ${p.holes.length + 1} bullet hole(s) - click one to take it away`); return 1;
     }
@@ -868,13 +1075,20 @@
         const p = pzOf(E.layer()); if (p) opt = strip(norm(Object.assign({}, opt, p)));
         const gl = opt.look === "glass";
         const fx = FXLOOKS.includes(opt.look), sh = SHAT(opt.look), bu = opt.look === "bullets";
+        const PRS = PR(), mine = PRS ? PRS.userList(store) : [], esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        // 3.346.0 🎛 (Tim: "add these puzzle shapes, bulletholes and presets to our puzzle tool")
+        const pre = PRS ? `<label title="Ready-made settings: jigsaws by piece count (fitted to the layer's shape), kids' tray puzzles, glass breaks, bullet holes, a church window, a stone wall - and your own (💾)">🎛 <select data-pzpre="1"><option value="">Preset…</option>${PRS.GROUPS.concat(mine.length ? ["★ Yours"] : []).map((gr) => `<optgroup label="${esc(gr)}">${PRS.BUILTIN.concat(mine).filter((x) => x.group === gr).map((x) => `<option value="${esc(x.id)}"${lastPreset === x.id ? " selected" : ""}>${esc(x.name)}</option>`).join("")}</optgroup>`).join("")}</select></label>`
+          + btn("presetsave", "💾", "Save these settings as your own preset (★ Yours)") + (/^u:/.test(lastPreset) && mine.some((x) => x.id === lastPreset) ? btn("presetdel", "🗑", "Delete your preset \"" + esc(lastPreset.slice(2)) + "\"") : "") + `<span class="sep"></span>` : "";
         let h = Object.entries(LOOKS).map(([id, lab]) => `<button class="ghost kxsm${opt.look === id ? " on" : ""}" type="button" data-pzl="${id}" title="${{ glass: "Stained glass: raised lead lines on every cut, see-through panes tinted jewel colours", stone: "A stone wall: each piece a stone cut from a texture (granite, sandstone, slate or a picture), mortar between them" }[id] || "Jigsaw pieces: rounded edges and seams"}">${lab}</button>`).join("")
           // 3.339.0 (Tim: "we add them to a dropdown in puzzles"): 💥 / 🔫 movie FX
           + `<label title="Movie FX: 💥 shattered glass with a hole (click a shard to knock it out) or 🔫 bullet holes (click to place each)">FX <select data-pzfx="1"><option value="">—</option>${FXLOOKS.map((id) => `<option value="${id}"${opt.look === id ? " selected" : ""}>${FX[id]}</option>`).join("")}</select></label>`
           + (opt.look !== "pieces" ? `<label title="${gl ? "What is behind the glass: this layer's own picture (the glass sits on it - see-through panes show it, a pane taken out shows it; it saves solid), or the layers under it (the panes and holes see-through to them)" : `What a hole shows: the layer's own picture (as if the ${opt.look === "stone" ? "stones sit" : "glass sits"} over it - it saves as that, not white), see-through to the layers under it${bu ? ", or a dark hole" : ""}`}">${gl ? "Behind" : "Hole"} <select data-pzh="1">${Object.keys(HOLES).filter((k) => (bu ? k !== "picture" : k !== "dark")).map((k) => `<option value="${k}"${opt.hole === k ? " selected" : ""}>${HOLES[k]}</option>`).join("")}</select></label>` : "")
           + `<span class="sep"></span>`;   // 3.331.0
-        if (opt.look === "pieces") h += Object.entries(STYLES).map(([id, lab]) => `<button class="ghost kxsm${opt.style === id ? " on" : ""}" type="button" data-pzs="${id}" title="${{ classic: "Classic jigsaw pieces with round knobs", square: "Pieces with square knobs", wonky: "Hand-cut: the knobs and corners wander", broken: "Broken tiles: irregular cracked pieces, no knobs - a broken-tile mosaic" }[id]}">${lab}</button>`).join("") + `<span class="sep"></span>`;
-        if (bu) h += rng("bullet", "Size", opt.bullet, 3, 120, "The next bullet hole's size (px across the hole) - click the layer to place it, click a hole to take it away", "px")
+        h = pre + h;                                                           // 3.346.0: 🎛 the presets first
+        if (opt.look === "pieces") h += Object.entries(STYLES).map(([id, lab]) => `<button class="ghost kxsm${opt.style === id ? " on" : ""}" type="button" data-pzs="${id}" title="${{ classic: "Classic jigsaw pieces with round knobs", square: "Pieces with square knobs", wonky: "Hand-cut: the knobs and corners wander", broken: "Broken tiles: irregular cracked pieces, no knobs - a broken-tile mosaic", unique: "Unique: curvy rows, every piece its own size and shape - a piece can meet two or three above or below it (like a 260-piece Unique puzzle)" }[id]}">${lab}</button>`).join("") + `<span class="sep"></span>`;
+        if (bu) h += `<label title="What the next bullets go through: torn metal (bare metal petals pushed out round the hole), glass (cracks and broken rings) or a wall (a crater of plaster, chips and dust)">Kind <select data-pzk="1">${Object.keys(BKINDS).map((k) => `<option value="${k}"${opt.bulletKind === k ? " selected" : ""}>${BKINDS[k]}</option>`).join("")}</select></label>`
+          + rng("bullet", "Size", opt.bullet, 3, 120, "The next bullet hole's size (px across the hole) - click the layer to place it, click a hole to take it away", "px")
+          + rng("bulletVary", "Vary", opt.bulletVary, 0, 80, "How much each hole differs from Size (every click is its own hole: its size, its turn, its petals / cracks / chips)", "%")
           + rng("depth", "Cracks", opt.depth, 0, 100, "How strong the cracks and the scorch round each hole are", "%");
         else if (sh) h += num("rows", "Rings", opt.rows, 2, 30, "How many rings of cracks round the impact") + num("cols", "Cracks", opt.cols, 5, 40, "How many cracks run out from the impact")
           + rng("holeSize", "Hole", opt.holeSize, 0, 80, "How big the hole at the impact is (% of the layer's smaller side, 0 = no hole - only cracks)", "%")
@@ -886,7 +1100,8 @@
           + btn("seed", "🎲", "A new cut (another seed) - the pieces change, all are put back") + `<span class="sep"></span>`
           + rng("depth", "Depth", opt.depth, 0, 100, "How strong the light and shade on each piece's rounded edges are - so it looks like a real piece", "%")
           + rng("fillet", "Fillet", opt.fillet, 0, 40, "How wide the rounding of each piece's edges is (px)", "px")
-          + rng("light", "Light°", opt.light, 0, 360, "Where the light comes from (135 = the top left)", "°");
+          + rng("light", "Light°", opt.light, 0, 360, "Where the light comes from (135 = the top left)", "°")
+          + (opt.look === "pieces" && opt.style !== "broken" ? rng("corner", "Corners", opt.corner, 0, 50, "How round the frame's four corners are (0 = square) - a kids' tray puzzle", "%") : "");   // 3.346.0: 🧸
         if (!fx) h += (opt.look === "stone" ? `<label title="What the stones are cut from - each stone its own patch of it (a random spot, turn and size)">Texture <select data-pzt="1">${Object.keys(TEXTURES).filter((k) => k !== "layer").map((k) => `<option value="${k}"${opt.texture === k ? " selected" : ""}>${TEXTURES[k]}</option>`).join("")}${S.layers.filter((x) => x.canvas && x !== E.layer() && x.type !== "group" && x.type !== "adjust").map((x) => `<option value="L:${x.id}"${opt.texture === "layer" && opt.texLayer === x.id ? " selected" : ""}>🖼 ${String(x.name).replace(/[<&>"]/g, "_").slice(0, 40)}</option>`).join("")}</select></label>`
             + btn("texfile", "📂 Picture…", "Use a picture file as the stone texture (it comes in as a hidden layer)")
             + rng("mortar", "Mortar", opt.mortar, 0, 40, "How wide the mortar joints between the stones are (px) - sunk below them", "px") + `<input type="color" data-pz="mortarColor" value="${opt.mortarColor}" title="The mortar's colour">`
@@ -913,18 +1128,20 @@
       },
       bindOptions(o) {
         const L = () => E.layer();
+        const SLOW = { corner: ["Rounding the corners", "🧸 round corners"], bulletVary: ["Working", "🔫 vary"], bullet: ["Working", "🔫 size"] };   // 3.346.0: the next holes / a new outline - no live redraw
         o.querySelectorAll("[data-pzs]").forEach((b) => { b.onclick = () => { opt.style = b.dataset.pzs; store.set("opt", opt); if (pzOf(L())) busy("Cutting the pieces", () => recut(L(), { style: opt.style }, "🧩 " + opt.style + " pieces")); else { E.renderOptions(); E.drawOverlay(); } }; });
         o.querySelectorAll("[data-pz]").forEach((el) => {
           const k = el.dataset.pz, cut = ["rows", "cols", "knob"].includes(k) || (k === "holeSize" && SHAT(opt.look));   // 3.339.0: 💥 a new hole = new shards
           el.onkeydown = (e) => e.stopPropagation();
           const val = () => (k === "seamColor" || k === "leadColor" || k === "mortarColor" ? el.value : +el.value);
           el.oninput = () => {
-            opt[k] = val(); const s = o.querySelector(`[data-pzv="${k}"]`); if (s) s.textContent = el.value + ({ knob: "%", depth: "%", fillet: "px", light: "°", seam: "px", lead: "px", glass: "%", tint: "%", mortar: "px", stoneTint: "%", holeSize: "%", bullet: "px" }[k] || "");
-            if (pzOf(L()) && !cut && el.type !== "number") { put(L(), { [k]: opt[k] }, true); }   // live: fast now (the distance field is kept per cut)
+            opt[k] = val(); const s = o.querySelector(`[data-pzv="${k}"]`); if (s) s.textContent = el.value + ({ knob: "%", depth: "%", fillet: "px", light: "°", seam: "px", lead: "px", glass: "%", tint: "%", mortar: "px", stoneTint: "%", holeSize: "%", bullet: "px", bulletVary: "%", corner: "%" }[k] || "");
+            if (pzOf(L()) && !cut && el.type !== "number" && !SLOW[k]) { put(L(), { [k]: opt[k] }, true); }   // live: fast now (the distance field is kept per cut)
           };
           el.onchange = () => {
             opt[k] = val(); opt = strip(norm(opt)); store.set("opt", opt); if (!pzOf(L())) return;
             if (cut) { busy("Cutting the pieces", () => recut(L(), { [k]: opt[k] }, "🧩 puzzle " + k)); return; }
+            if (SLOW[k]) { busy(SLOW[k][0], () => put(L(), { [k]: opt[k] }, false, SLOW[k][1])); return; }   // 3.346.0
             if (E.commitLive) E.commitLive("🧩 puzzle " + k);
             if (el.type === "number") E.renderOptions(); E.drawOverlay();
           };
@@ -939,6 +1156,8 @@
         };
         o.querySelectorAll("[data-pzl]").forEach((b) => { b.onclick = () => setLook(b.dataset.pzl); });   // 3.331.0: 🧩 Pieces | 🪟 Stained glass | 🧱 Stone wall
         const fs = o.querySelector("[data-pzfx]"); if (fs) fs.onchange = () => setLook(fs.value || "pieces");   // 3.339.0: 💥 / 🔫
+        const ps = o.querySelector("[data-pzpre]"); if (ps) { ps.onkeydown = (e) => e.stopPropagation(); ps.onchange = () => { if (ps.value) preset(ps.value); }; }   // 3.346.0 🎛
+        const ks = o.querySelector("[data-pzk]"); if (ks) ks.onchange = () => { opt.bulletKind = ks.value; store.set("opt", opt); say(`🔫 the next holes: ${BKINDS[opt.bulletKind]}`); if (pzOf(L())) put(L(), { bulletKind: opt.bulletKind }, false, "🔫 " + BKINDS[opt.bulletKind]); };
         const hs = o.querySelector("[data-pzh]");                            // 3.339.0: what a hole shows
         if (hs) hs.onchange = () => { opt.hole = hs.value; store.set("opt", opt); if (pzOf(L())) busy("Redrawing the holes", () => put(L(), { hole: opt.hole }, false, "🧩 the holes show " + HOLES[opt.hole])); };
         const ts = o.querySelector("[data-pzt]");                            // 3.332.0: 🧱 the texture (procedural, or a layer)
@@ -960,6 +1179,8 @@
             const k = b.dataset.pzb;
             if (k === "export") { exportCut(L()); return; }                 // its own busy pill (H3Busy.task)
             if (k === "texfile") { pickTexture(); return; }
+            if (k === "presetsave") { savePreset(); return; }                 // 3.346.0 🎛
+            if (k === "presetdel") { deletePreset(lastPreset); return; }
             if (k === "mosaic") { pickMosaic(); return; }                     // 3.339.0
             if (k === "mosaicoff") { opt.mosaicLayer = 0; opt.mosaicName = ""; store.set("opt", opt); if (pzOf(L())) busy("Leading the glass", () => put(L(), { mosaicLayer: 0, mosaicName: "" }, false, "🪟 no mosaic picture")); else E.renderOptions(); return; }
             if (k === "impact") { impactArmed = !impactArmed; E.renderOptions(); if (impactArmed) say("💥 click the layer where the glass was hit"); return; }
@@ -1014,7 +1235,7 @@
       }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
       E.ui.addCmd("flt.puzzle", "🧩 Puzzle Pieces…", "", () => { E.setTool("puzzle"); if (!pzOf(E.layer())) busy("Cutting the layer into pieces", () => apply(E.layer())); }, { enabled: () => okLayer(E.layer()) }, ["Filter", "flt.lenscorrection"]);
     }
-    E.puzzle = { busy, refit, inSelection, textureFromImage, mosaicFromImage, bulletAt, impactAt, apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt) };
+    E.puzzle = { busy, refit, inSelection, textureFromImage, mosaicFromImage, bulletAt, impactAt, apply, put, toggle, removeRandom, putBack, off, toLayers, cutLayer, exportCut, of: pzOf, genOf, pieceAt, opt: () => Object.assign({}, opt), preset, savePreset, deletePreset };   // 3.346.0: + 🎛
   }
   api.install = install;
   root.PCPuzzle = api;
