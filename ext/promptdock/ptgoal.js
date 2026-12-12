@@ -27,7 +27,8 @@
     if (!v) return "🎯 the goal did not start";
     const n = (v.plan || []).length, ok = (v.plan || []).filter((s) => s.status === "done").length;
     const where = v.dir ? `\n\nThe plan and its log are saved in ${v.dir}` : "";
-    if (v.status === "done") return `🎯 Done - ${ok} of ${n} step${n === 1 ? "" : "s"} done and checked.` + where;
+    const cv = v.verdict === true ? " 🏛 The critic says the goal is met." : v.verdict === false ? " 🏛 The critic says it is not met yet - see the card." : "";
+    if (v.status === "done") return `🎯 Done - ${ok} of ${n} step${n === 1 ? "" : "s"} done and checked.` + cv + where;
     if (v.status === "stopped") return `🎯 Stopped - ${ok} of ${n} step${n === 1 ? "" : "s"} done before ⏹.` + where;
     return `🎯 Not finished - ${v.summary || "it stopped"}` + (n ? ` (${ok} of ${n} steps done)` : "") + where;
   }
@@ -52,7 +53,7 @@
     const log = $("chatlog"); const d = doc.createElement("div");
     d.className = "goalcard"; d.style.cssText = "border:1px solid var(--line,#3a342a);border-left:3px solid var(--tiger,#f59e2c);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.95em";
     d.innerHTML = `<div style="display:flex;gap:6px;align-items:center"><b style="flex:1">🎯 <span class="gtitle"></span></b><span class="gstat" style="opacity:.7"></span>`
-      + `<button type="button" class="ghost gstop" title="Stop after the step that is running">⏹ Stop</button></div><div class="gsteps" style="margin-top:6px"></div>`
+      + `<button type="button" class="ghost gstop" title="Stop after the step that is running">⏹ Stop</button></div><div class="gcouncil" style="margin-top:6px;display:none;font-size:.9em;border-left:2px solid #8a7be0;padding-left:6px"></div><div class="gsteps" style="margin-top:6px"></div>`
       + `<div class="gnote" style="display:flex;gap:4px;margin-top:6px"><input type="text" class="gnotein" placeholder="A note for the next step…" style="flex:1;min-width:0"><button type="button" class="ghost gnotebtn" title="Give this note to the next step">✎ Note</button></div>`;
     if (log) { log.appendChild(d); log.scrollTop = log.scrollHeight; }
     return d;
@@ -60,6 +61,8 @@
   function draw(d, v) {
     d.querySelector(".gtitle").textContent = v.goal || "";
     d.querySelector(".gstat").textContent = v.status === "planning" ? "planning…" : v.status === "running" ? `step ${v.current + 1} of ${v.plan.length}` : v.status;
+    const gc = d.querySelector(".gcouncil");                              // 3.343.0: 🏛 what the council said
+    if (gc) { const T = v.council || []; gc.style.display = T.length ? "" : "none"; gc.innerHTML = T.map((t) => `<div style="margin:2px 0"><b>${esc(t.who)}</b> <span style="opacity:.6">${esc(t.role)}</span><br><span style="white-space:pre-wrap;opacity:.85">${esc(t.text)}</span></div>`).join(""); }
     d.querySelector(".gsteps").innerHTML = v.plan.length ? v.plan.map((s, i) => stepHtml(s, i, v.current)).join("") : '<span style="opacity:.7">⏳ planning…</span>';
     const live = !v.ended; d.querySelector(".gstop").style.display = live ? "" : "none"; d.querySelector(".gnote").style.display = live ? "flex" : "none";
   }
@@ -69,7 +72,8 @@
     if (current) return "🎯 a goal is already running - ⏹ stop it first, or send a note from its card";
     const body = { goal: t, llm_file: $("llmSel") ? $("llmSel").value : "",
       files: !!(root.H3AgentTools && root.H3AgentTools.on && root.H3AgentTools.on()), ue: !!(root.H3UeTools && root.H3UeTools.on && root.H3UeTools.on()),
-      web: !!(root.H3WebTools && root.H3WebTools.on && root.H3WebTools.on()) };
+      web: !!(root.H3WebTools && root.H3WebTools.on && root.H3WebTools.on()),
+      council: root.H3Council && root.H3Council.params ? root.H3Council.params() : null };   // 3.343.0: 🏛 (ptcouncil.js) - null = the single planner
     try { body.app_state = root.H3Voice && root.H3Voice.state ? root.H3Voice.state() : null; } catch (e) { body.app_state = null; }
     const j = await api("/api/agent/goal", body);
     current = j.id;

@@ -12214,6 +12214,22 @@ says why.
 add a soft blur"). Commands that open a dialog are done with values instead (a filter with its settings, a text layer, a
 selection by size), so nothing waits on a dialog.
 
+### 🏛 The council - your characters plan and criticise a goal (3.343.0)
+
+🏛 beside 🎯 in the Prompt docker opens the council's panel. Tick **🏛 Council for 🎯 goals** and pick a **Planner** and a **Critic** -
+two of your characters, each running on its own LLM (pick their 🧠 in the chat docker or the 👥 Room) - and how many **Reviews** (2).
+
+With the council on, a 🎯 goal goes like this:
+1. The **planner** writes the plan, as itself.
+2. The **critic** reviews it: "OK", or the problems it sees (what is vague, missing, risky or impossible with the tools).
+3. The planner revises it where the critic is right - up to the number of reviews.
+4. The steps are done and checked one by one by the LLM picked in the Prompt docker, as before.
+5. At the end the critic reads what each step saw and says whether the goal is **met** - the last line of the reply.
+
+What they said shows on the goal card (and in the run's plan.md), and goes into both characters' histories, so they remember the
+work. With 🏛 off, a goal is planned by the single LLM as before. The planner and the critic must be two different characters; on
+one machine each loads its own model in turn, so planning takes longer.
+
 ### 🗣 Talk to a character - its own LLM, its own memory (3.338.0)
 
 Characters are not only for video: each one can have **its own LLM** and talk with you as itself, remembering what you

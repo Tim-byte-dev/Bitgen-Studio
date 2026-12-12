@@ -12,6 +12,7 @@
 //   3.335.0 🎯 GOAL MODE (lib/goalAgent.js): POST /api/agent/goal {goal, llm_file?, files?, ue?, web?, app_state?} -> {id} (runs in the
 //            background); GET /api/agent/goal/:id -> the plan + each step's status, what it saw and its tools; GET /api/agent/goals;
 //            POST /api/agent/goal/:id/stop; POST /api/agent/goal/:id/note {text} (given to the next step)
+//   3.343.0 🏛 THE COUNCIL: POST /api/agent/goal {…, council: {planner, critic, rounds}} - two characters plan it (lib/goalCouncil.js)
 "use strict";
 function mount(app) {
   const A = () => require("../lib/agentTools");
@@ -37,7 +38,8 @@ function mount(app) {
     let files = b.files === true;
     if (files) { const s = A().settings(); if (!s.folder || !s.exists || A().folderProblem(s.folder)) files = false; }   // 🧰 only with a good folder
     return G().start(core(), { goal: String(b.goal || ""), llm_file: String(b.llm_file || ""), files, ue: b.ue === true, web: b.web === true,
-      app_state: b.app_state && typeof b.app_state === "object" ? b.app_state : null });
+      app_state: b.app_state && typeof b.app_state === "object" ? b.app_state : null,
+      council: b.council && b.council.planner && b.council.critic ? { planner: String(b.council.planner), critic: String(b.council.critic), rounds: +b.council.rounds || 2 } : null });   // 3.343.0: 🏛
   }));
   app.get("/api/agent/goals", wrap(() => ({ goals: G().list() })));
   app.get("/api/agent/goal/:id", wrap((req) => G().view(req.params.id)));
