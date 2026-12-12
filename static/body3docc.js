@@ -283,6 +283,15 @@
     const dA = d3(P0, d), dB = d3(P1, d);                                 // the drawn line's own run along itself (the crease is that long)
     return { n, d, m, P0, P1, ba, a, top: d3(at.o, n), dl: [Math.min(dA, dB), Math.max(dA, dB)], d3, cr };
   }
+  /** 3.355.0: ✂ a SLIT along a seam's line: its thin strip (op.profiles - body3d.js slitProfiles) as a prism right through the sheet along
+      the sketch plane's normal - like ⌧ Cut through, but not laid on the surface first (a slit drawn across the sheet runs past its edges) */
+  function slitOn(R, body, op) {
+    const B3 = root.Body3D || (typeof require === "function" ? require("./body3d.js") : null), F = B3.layFrame(op.at);
+    let bb = 1000; try { const b = body.boundingBox; bb = Math.max(b.width, b.height, b.depth, 1) * 2 + 10; } catch (e) { /* a big prism */ }
+    const T = (op.profiles || []).map((pr) => prism(R, R.makeFace(planeWire(R, pr.outer, F, -bb)), F.n.map((x) => x * 2 * bb))).reduce((a, b) => (a ? a.fuse(b) : b), null);
+    if (!T) throw new Error("the slit has no line");
+    return body.cut(T);
+  }
   function foldOn(R, body, op) {
     const F0 = foldFrame(op), { n, d, m, P0, ba, d3, top, dl } = F0, t = op.fold.thick, r = op.fold.radius, up = op.fold.up !== false;
     const s0 = d3(P0, m) - ba / 2, s1 = d3(P0, m) + ba / 2, e = Math.max(1e-3, t * 0.02);
@@ -1469,6 +1478,7 @@
         }
         else if (op.op === "dimface") body = dimFaces(R, body, op);      // 3.153.0
         else if (op.op === "surfsketch" && op.use === "fold") body = foldOn(R, body, op);   // 3.326.0: ⌐ fold along the drawn line
+        else if (op.op === "surfsketch" && op.seam === "slit") body = slitOn(R, body, op);   // 3.355.0: ✂ a slit - straight through (it may run past the sheet's edges)
         else if (op.op === "surfsketch") {                              // 3.176.0: its curves; 3.177.0: + ⧈ emboss / ▣ deboss
           const sk = surfSketch(R, body, op); sketches[op.id] = sk;
           if (op.use && op.use !== "sketch") { const m = surfMaterial(R, body, op, sk); tools[op.id] = { t: m.t, mode: m.mode }; body = m.body; }   // 3.178.0: + boss / pocket / cut

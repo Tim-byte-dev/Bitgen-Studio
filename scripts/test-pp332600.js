@@ -58,6 +58,6 @@ const near = (a, b, tol) => Math.abs(a - b) <= (tol == null ? 1e-3 : tol);
   check("a seam off the sheet: says it does not cross it", (miss.w || []).some((w) => /does not cross/.test(typeof w === "string" ? w : w.msg || JSON.stringify(w))), miss.w);
   const SRC = { surf: fs.readFileSync(path.join(ROOT, "ext/pushpulldock/ppsurf.js"), "utf8"), sheet: fs.readFileSync(path.join(ROOT, "ext/pushpulldock/ppsheet.js"), "utf8") };
   check("the page: ✏ Draw on it's Use list has ⌐ Fold along its line on sheet metal; a line-only sketch on sheet metal opens at it; the angle slider (fold + flange); the material presets",
-    /\[\["fold", "⌐ Fold along its line"\]\]/.test(SRC.surf) && /seam \? \{ use: "fold" \} : \{\}/.test(SRC.surf) && /root\.PPSheet\.foldFields\(f\)/.test(SRC.surf) && /sl\.type = "range"/.test(SRC.sheet) && (SRC.sheet.match(/angleRow\(c, "/g) || []).length === 2 && /id = "ppSheetPreset"/.test(SRC.sheet));
+    /\[\["fold", "⌐ Fold along its line"\](\]|, \["seam", )/.test(SRC.surf) /* 3.355.0: + seams after it */ && /seam \? \{ use: "fold" \} : \{\}/.test(SRC.surf) && /root\.PPSheet\.foldFields\(f\)/.test(SRC.surf) && /sl\.type = "range"/.test(SRC.sheet) && (SRC.sheet.match(/angleRow\(c, "/g) || []).length === 2 && /id = "ppSheetPreset"/.test(SRC.sheet));
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed"); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log("FAIL: threw " + (e.stack || e)); console.log("\nRESULT: " + pass + " passed, " + (fail + 1) + " failed"); process.exit(1); });

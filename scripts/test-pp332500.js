@@ -11,7 +11,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 const near = (a, b, tol) => Math.abs(a - b) <= (tol == null ? 1e-6 : tol);
 (async () => {
   check("sheetOf: thickness, the bend radius (blank = the thickness), K-factor (blank = 0.44); not sheet metal = null",
-    JSON.stringify(B.sheetOf({ sheet: { t: 2, r: 3, k: 0.4 } })) === '{"t":2,"r":3,"k":0.4}' && JSON.stringify(B.sheetOf({ sheet: { t: 1.5 } })) === '{"t":1.5,"r":1.5,"k":0.44}' && B.sheetOf({}) === null && B.sheetOf({ sheet: { t: 0 } }) === null);
+    JSON.stringify(B.sheetOf({ sheet: { t: 2, r: 3, k: 0.4 } })) === '{"t":2,"r":3,"k":0.4,"len":"wall"}' && JSON.stringify(B.sheetOf({ sheet: { t: 1.5 } })) === '{"t":1.5,"r":1.5,"k":0.44,"len":"wall"}' /* 3.355.0: + len */ && B.sheetOf({}) === null && B.sheetOf({ sheet: { t: 0 } }) === null);
   const f = B.normFeature({ type: "flange", refs: [{ p: [1, 2, 3], n: [1, 0, 0] }] });
   check("normFeature flange: 20 mm, 90°, the rule's radius (blank), bent up; its picked sides kept", f && f.length === "20" && f.angle === "90" && f.radius === "" && f.side === "up" && f.refs.length === 1 && B.FEATURES.includes("flange"));
   const sk = { outer: [{ k: "L", a: [0, 0], b: [100, 0] }, { k: "L", a: [100, 0], b: [100, 60] }, { k: "L", a: [100, 60], b: [0, 60] }, { k: "L", a: [0, 60], b: [0, 0] }], holes: [] };

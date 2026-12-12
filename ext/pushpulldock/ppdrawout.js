@@ -47,6 +47,9 @@
       if (cls.includes("vn")) return { layer: "TEXT", col: [0, 0, 0], size: 3.5, bold: true };
       return { layer: "TEXT", col: [0, 0, 0], size: 3.5 };
     }
+    if (cls.includes("sslit")) return { layer: "SLIT", col: [155, 48, 217], lw: 0.35 };   // 3.355.0: the sheet's seams, each its own layer + colour
+    if (cls.includes("sglue")) return { layer: "GLUE", col: [46, 158, 68], lw: 0.45 };
+    if (cls.includes("sscore")) return { layer: "SCORE", col: [224, 122, 16], lw: 0.3, dash: [2, 1.2] };
     if (cls.includes("hid")) return { layer: "HIDDEN", col: [0, 0, 0], lw: 0.25, dash: [2, 1.2] };
     if (cls.includes("vis")) return { layer: "VISIBLE", col: [0, 0, 0], lw: 0.5 };
     if (cls.includes("cut")) return { layer: "CUT", col: [0, 0, 0], lw: 0.5 };
@@ -161,7 +164,7 @@
 
   /* ---------------- .dxf (R12) */
   const LTYPES = [["CONTINUOUS", "Solid line", []], ["DASHED", "Dashed __ __ __", [2, -1.2]], ["CENTER", "Center ____ _ ____", [3, -0.8, 0.6, -0.8]], ["DASHDOT", "Dash dot __ . __", [6, -1.2, 1, -1.2]]];
-  const LAYERS = [["0", 7, "CONTINUOUS"], ["VISIBLE", 7, "CONTINUOUS"], ["HIDDEN", 7, "DASHED"], ["CENTER", 7, "CENTER"], ["DIM", 5, "CONTINUOUS"], ["CUT", 7, "CONTINUOUS"], ["HATCH", 8, "CONTINUOUS"], ["CUTLINE", 7, "DASHDOT"], ["TEXT", 7, "CONTINUOUS"], ["BORDER", 7, "CONTINUOUS"]];
+  const LAYERS = [["0", 7, "CONTINUOUS"], ["VISIBLE", 7, "CONTINUOUS"], ["HIDDEN", 7, "DASHED"], ["CENTER", 7, "CENTER"], ["DIM", 5, "CONTINUOUS"], ["CUT", 7, "CONTINUOUS"], ["HATCH", 8, "CONTINUOUS"], ["CUTLINE", 7, "DASHDOT"], ["TEXT", 7, "CONTINUOUS"], ["BORDER", 7, "CONTINUOUS"], ["SLIT", 6, "CONTINUOUS"], ["GLUE", 3, "CONTINUOUS"], ["SCORE", 30, "DASHED"]];   // 3.355.0: + the seams
   const dxText = (s) => [...String(s)].map((ch) => (ch === "⌀" || ch === "Ø" ? "%%c" : ch === "°" ? "%%d" : ch === "±" ? "%%p" : ch === "×" ? "x" : ch === "·" ? "-" : ch === "−" || ch === "–" || ch === "—" ? "-" : ch.codePointAt(0) < 127 && ch.codePointAt(0) >= 32 ? ch : "?")).join("");
   /** the sheet's svg -> the .dxf text (mm, y up, layers per kind) */
   function dxf(svg) {

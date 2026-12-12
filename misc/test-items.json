@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.355.0": [
+      {
+        "id": "sheet-gauge",
+        "text": "A sheet's ▤ row: by ▸ Sheet steel gauge ▸ 18 ga - the thickness becomes 1.214 mm (the base follows); right-click the row: Thickness by + A flange's Length measures",
+        "where": "Sketcher ▸ a sheet metal solid's panel ▸ ▤ Sheet metal"
+      },
+      {
+        "id": "sheet-flange-outside",
+        "text": "A 20 mm flange, then Flange length = the outside height: the flange gets shorter by the bend (r + t at 90°) so it reaches 20 mm to the outside corner; a flange's own Length is (also on a right-click)",
+        "where": "Sketcher ▸ ▤ Sheet metal ▸ Flange length; ⌐ Flange panel ▸ Length is"
+      },
+      {
+        "id": "sheet-seams",
+        "text": "Draw a line on the sheet, Use ▸ ✂ / 🧴 / ┄ Seam: slit (purple, cuts through), glue (green), score (orange) - right-click Seam for the menu; ▭ Flat pattern .dxf has SLIT / GLUE / SCORE layers",
+        "where": "Sketcher ▸ ✏ Draw on it ▸ Use ▸ Seam"
+      }
+    ],
     "3.354.0": [
       {
         "id": "help-ja",

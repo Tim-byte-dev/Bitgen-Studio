@@ -199,6 +199,19 @@
     for (const so of S().solids(st.M)) {
       if (hidden && !hidden.has(so.gid)) continue;
       const roll = B3().rollOf ? B3().rollOf(so.body) : so.body.features.length;
+      // 3.355.0: the sheet's seams - ✂ slit (purple, over its cut), 🧴 glue (green), ┄ score (orange) - drawn from the drawing itself in its
+      // plane, a hair above the face (a seam may run past the sheet's edges, so it is not laid on the surface)
+      const SEAMCOL = { slit: 0x9b30d9, glue: 0x2e9e44, score: 0xe07a10 };
+      const seamFs = so.body.features.filter((f, i) => f.type === "surfsketch" && f.use === "seam" && !f.off && i < roll);
+      if (seamFs.length) {
+        try {
+          const pl = B3().plan(root.PPParams ? root.PPParams.bodyNow(so) : so.body, (id) => (so.sk || {})[id] || null), ops = (pl.job && pl.job.ops) || [], byC = new Map();
+          seamFs.forEach((f) => { const op = ops.find((o) => o.op === "surfsketch" && o.id === f.id); if (!op || !op.at) return; const c = SEAMCOL[f.seam] || SEAMCOL.score, pos = byC.get(c) || []; byC.set(c, pos);
+            const n = op.at.n || [0, 0, 1], e = 0.02, Lw = root.PPFlat && root.PPFlat.seamLines ? root.PPFlat.seamLines(op) : [];
+            Lw.forEach((P) => { for (let i = 0; i + 1 < P.length; i++) pos.push(...SO().toWorld(so.fr, P[i].map((v, k) => v + n[k] * e)), ...SO().toWorld(so.fr, P[i + 1].map((v, k) => v + n[k] * e))); }); });
+          byC.forEach((pos, c) => lines(pos, c));
+        } catch (er) { /* the build shows its own error */ }
+      }
       const only = new Set(so.body.features.filter((f, i) => f.type === "surfsketch" && !f.off && i < roll && (!f.use || f.use === "sketch")).map((f) => f.id)); if (!only.size) continue;   // 3.177.0: an emboss / deboss shows itself
       const m = meshNow(so); if (!m || !m.sketches) continue;
       const pos = [];
@@ -371,9 +384,10 @@
     selIn("Lay", "how", [["project", "⤓ Project (straight down)"], ["wrap", "◠ Wrap (like a decal)"]], "Wrap keeps its sizes along the surface - exact on spheres, cylinders and cones");
     const num = (label, k, title, ok) => { const i = el("input"); i.type = "number"; i.step = k === "turn" ? "15" : "5"; i.value = d[k]; i.dataset.k = k; i.onchange = () => { const v = parseFloat(i.value); if (!Number.isFinite(v) || !ok(v)) { i.value = d[k]; return; } set(k, String(v)); }; row(label, i, title); };
     // 3.177.0: what it does - the chooser after ✓ Finish opens here set to ⧈ Emboss
-    selIn("Use", "use", [["sketch", "✏ Sketch only"], ["emboss", "⧈ Emboss (raise it)"], ["deboss", "▣ Deboss (sink it)"], ["boss", "⬆ Boss (straight out)"], ["pocket", "⬇ Pocket (straight in)"], ["cut", "⌧ Cut through"], ["path", "〰 Pipe along its lines"]].concat(root.PPSheet && root.PPSheet.rulesOf(f.so) ? [["fold", "⌐ Fold along its line"]] : []),   // 3.326.0: + ⌐ on sheet metal / card / paper
+    selIn("Use", "use", [["sketch", "✏ Sketch only"], ["emboss", "⧈ Emboss (raise it)"], ["deboss", "▣ Deboss (sink it)"], ["boss", "⬆ Boss (straight out)"], ["pocket", "⬇ Pocket (straight in)"], ["cut", "⌧ Cut through"], ["path", "〰 Pipe along its lines"]].concat(root.PPSheet && root.PPSheet.rulesOf(f.so) ? [["fold", "⌐ Fold along its line"], ["seam", "✂ / 🧴 / ┄ Seam along its line"]] : []),   // 3.355.0: + seams   // 3.326.0: + ⌐ on sheet metal / card / paper
       "Emboss / Deboss follow the surface: the top (floor) is the surface moved out (in) - over dimples it keeps the dimples. Boss / Pocket / Cut through go straight along the sketch plane's normal: a flat top the height above the highest point under it, a flat floor the depth below the lowest, or right through the solid");
-    if (d.use === "fold" && root.PPSheet) root.PPSheet.foldFields(f);   // 3.326.0: ⌐ the fold's angle / radius / way / side (ppsheet.js)
+    if (d.use === "fold" && root.PPSheet) root.PPSheet.foldFields(f);
+    if (d.use === "seam" && root.PPSheet) root.PPSheet.seamFields(f);   // 3.355.0: ✂ slit / 🧴 glue / ┄ score (ppsheet.js)   // 3.326.0: ⌐ the fold's angle / radius / way / side (ppsheet.js)
     if (d.use === "path") {                                             // 3.179.0: 〰 a pipe along the sketch's open lines
       lenIn("Diameter", "dia", "the pipe's diameter");
       selIn("Sits", "place", [["on", "on it (a bead)"], ["half", "half sunk"], ["groove", "a groove (cut in)"]], "on it: sitting on the surface (a fifth sunk, so it joins) · half sunk: its middle on the surface · a groove: cut half its diameter deep");

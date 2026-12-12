@@ -12071,6 +12071,29 @@ guide: the language is told from your writing (kana = Japanese, simplified or tr
 translated yet - and the answer comes back **in your language**, with the app's own button and menu names as the guide writes them.
 Small talk in any language still gets no manual pasted in.
 
+### ▤ Sheet metal: gauges, flange length to the outside, ✂ 🧴 ┄ seams (3.355.0)
+
+The ▤ Sheet metal row in a sheet's panel gains two choices - each a dropdown there, and both on a **right-click** anywhere in the row:
+
+- **Thickness by** - *mm* (type it, as before) or a **gauge**: Sheet steel, Galvanised steel, Stainless steel or Aluminium, then the
+  gauge number (*18 ga - 1.214 mm*). The standard tables' thicknesses - check your supplier's own sheet. The bend radius follows the
+  thickness when it was the same; typing a thickness by hand leaves the gauge.
+- **Flange length =** *the wall only* (the straight wall after the bend - as before) or *the outside height* - measured to the outer
+  virtual sharp (where the outside faces would meet), the way most drawings dimension a flange. At 90° the wall is then the Length less
+  the bend radius and the thickness. A ⌐ flange can set its own: **Length is** in its panel (the sheet's rule / the wall only / the
+  outside height), also on a right-click there.
+
+**Seam lines** - draw a ╱ line on the sheet (✏ Draw on it, as for a fold) and set its **Use** to **✂ / 🧴 / ┄ Seam along its line**,
+then pick the kind (a dropdown with its colour, or a right-click - where *⌐ Fold along it instead* turns it back into a fold):
+
+- **✂ Slit** (purple) - cut right through, **Slit width** wide (0.3 mm to start - a blade or laser kerf); it opens when the sheet is
+  folded. A slit right across the sheet cuts it in two.
+- **🧴 Glue / join** (green) - where a tab or an edge is glued after folding; marked, the sheet unchanged.
+- **┄ Score** (orange, dashed) - marked, not folded.
+
+Each shows on the model in its colour and comes out in the ▭ flat pattern the same way - in the .dxf on its own **SLIT**, **GLUE** and
+**SCORE** layers, so a cutter can cut, crease or mark each.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

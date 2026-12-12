@@ -201,7 +201,8 @@
     // 3.325.0: ⌐ a sheet metal FLANGE (FUSION-GAP 12, ppsheet.js) on picked thin side faces of a sheet (refs [{p, n}]): a bend of the sheet's
     // thickness (body.sheet.t) round radius (blank = the sheet's rule, body.sheet.r) by angle°, then a straight wall of length; side up / down
     if (t === "flange") Object.assign(o, { refs: (Array.isArray(o.refs) ? o.refs : []).filter((r) => r && Array.isArray(r.p)).map((r) => ({ p: r.p.map((x) => +x || 0), n: Array.isArray(r.n) ? r.n.map((x) => +x || 0) : [1, 0, 0] })),
-      length: o.length == null ? "20" : String(o.length), angle: o.angle == null ? "90" : String(o.angle), radius: o.radius == null ? "" : String(o.radius), side: o.side === "down" ? "down" : "up" });
+      length: o.length == null ? "20" : String(o.length), angle: o.angle == null ? "90" : String(o.angle), radius: o.radius == null ? "" : String(o.radius), side: o.side === "down" ? "down" : "up",
+      lenRef: o.lenRef === "wall" || o.lenRef === "outside" ? o.lenRef : "" });   // 3.355.0: what Length measures ("" = the sheet's rule)
     // 3.131.0: COMBINE (Fusion's Combine) - another body of the 3D layer (a copy: its params / features / snap) joined / cut /
     // intersected; steps = the move from its place into this body's own space ([["t", [x, y, z]] | ["r", "x"|"y"|"z", deg]])
     // 3.132.0: LOFT between profiles (sketches: 2+ ids, zs: their heights) and SWEEP a profile (sketch) along a path (path = a layer id)
@@ -300,6 +301,10 @@
     }
     // 3.326.0: ⌐ FOLD the sheet along the sketch's ╱ line (sheet metal / card / paper - ppsheet.js): angle (1 - 180), radius (blank = the
     // sheet's rule), side up | down (mountain / valley), flip = the other side of the line moves
+    // 3.355.0 (Tim: "seam lines" - a slit, a glue / join line or a score, each its own colour): a SEAM along the sketch's ╱ line on sheet
+    // metal / card / paper - slit = cut right through, kerf wide (it opens when the sheet is folded); glue = where a tab / edge is joined;
+    // score = marked, not folded (glue and score change no geometry - they show on the model and in the flat pattern in their colours)
+    if (t === "surfsketch" && f.use === "seam") Object.assign(o, { use: "seam", seam: SEAMS.includes(o.seam) ? o.seam : "score", kerf: o.kerf == null || o.kerf === "" ? "0.3" : String(o.kerf) });
     if (t === "surfsketch" && f.use === "fold") Object.assign(o, { use: "fold", angle: o.angle == null ? "90" : String(o.angle), radius: o.radius == null ? "" : String(o.radius), side: o.side === "down" ? "down" : "up", flip: !!o.flip });
     if (t === "plane") {                                                 // 3.149.0: a construction plane - no material; planeOf(f) = {o, n}
       const r = (x) => ({ p: v3n(x && x.p, [0, 0, 0]), n: v3n(x && x.n, [0, 0, 1]) });
@@ -779,11 +784,36 @@
     if (!(k > 0)) throw bad("the size must be more than 0 %");
     return (s.shapeProfiles || []).map((pr) => ({ outer: xformSegs(pr.outer, k, deg, dx, dy), holes: (pr.holes || []).map((h) => xformSegs(h, k, deg, dx, dy)), area: (pr.area || 0) * k * k }));
   }
+  /** 3.355.0: the seam kinds (✂ slit, 🧴 glue / join, ┄ score) */
+  const SEAMS = ["slit", "glue", "score"];
+  /** 3.355.0: a slit = each open line widened to a thin closed strip kerf wide (mitred at its corners) - profiles for ⌧ cut through */
+  function slitProfiles(paths, kerf) {
+    const h = kerf / 2, out = [];
+    for (const pl of paths || []) {
+      const P = pl.filter((p, i) => i === 0 || Math.hypot(p[0] - pl[i - 1][0], p[1] - pl[i - 1][1]) > 1e-9); if (P.length < 2) continue;
+      const nOf = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; };
+      const off = P.map((p, i) => {
+        const n0 = i > 0 ? nOf(P[i - 1], p) : null, n1 = i < P.length - 1 ? nOf(p, P[i + 1]) : null;
+        if (!n0 || !n1) { const n = n0 || n1; return [n[0] * h, n[1] * h]; }
+        const m = [n0[0] + n1[0], n0[1] + n1[1]], ml = Math.hypot(m[0], m[1]) || 1, c = Math.max(0.3, (m[0] * n0[0] + m[1] * n0[1]) / ml);   // the mitre, capped at sharp corners
+        return [(m[0] / ml) * h / c, (m[1] / ml) * h / c];
+      });
+      const ring = P.map((p, i) => [p[0] + off[i][0], p[1] + off[i][1]]).concat(P.slice().reverse().map((p, j) => { const i = P.length - 1 - j; return [p[0] - off[i][0], p[1] - off[i][1]]; }));
+      let len = 0; for (let i = 1; i < P.length; i++) len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+      out.push({ outer: ring.map((a, i) => ({ k: "L", a, b: ring[(i + 1) % ring.length] })), holes: [], area: len * kerf });
+    }
+    return out;
+  }
+  /** 3.355.0: a flange's outer setback - from the outer virtual sharp to where its straight wall starts: (r + t)·tan(angle / 2);
+      past 170° the sharp runs off to infinity, so a near-flat-back fold measures the wall itself */
+  const setbackOf = (a, r, t) => (a >= 170 ? 0 : (r + t) * Math.tan((a * Math.PI) / 360));
+  /** 3.355.0: the straight wall a flange builds from its Length - "outside" takes the setback off, "wall" is the wall itself */
+  const wallOf = (L, a, r, t, ref) => (ref === "outside" ? L - setbackOf(a, r, t) : L);
   /** 3.325.0: a body's SHEET METAL rules {t (thickness), r (bend radius), k (K-factor)} in mm | null (not sheet metal) */
   function sheetOf(body) {
     const s = body && body.sheet; if (!s || typeof s !== "object") return null;
     const t = +s.t, r = s.r == null || s.r === "" ? t : +s.r, k = s.k == null || s.k === "" ? 0.44 : +s.k;
-    return t > 0 && r > 0 && k >= 0 && k <= 1 ? { t, r, k } : null;
+    return t > 0 && r > 0 && k >= 0 && k <= 1 ? { t, r, k, len: s.len === "outside" ? "outside" : "wall" } : null;   // 3.355.0: + len (what a flange's Length measures)
   }
   function plan(body, sketchOf, K) {
     const { values, errors: perr } = resolveParams(body.params);
@@ -858,7 +888,11 @@
             if (!f.refs.length) throw bad("no side picked - ◇ Pick ▸ Faces, click the sheet's thin side");
             const L = val(f.length, values, "length"), a = val(f.angle, values, "angle"), r = String(f.radius).trim() === "" ? sh.r : val(f.radius, values, "bend radius");
             if (!(L > 0)) throw bad("the length must be more than 0"); if (!(a > 0 && a <= 180)) throw bad("the angle must be more than 0° and 180° at most"); if (!(r > 0)) throw bad("the bend radius must be more than 0");
-            ops.push({ op: "flange", id: f.id, refs: f.refs, length: L, angle: a, radius: r, thick: sh.t, k: sh.k, up: f.side !== "down" });
+            // 3.355.0 (Tim: flange Length = the wall only, or the outside height - a choice): "outside" = measured from the outer virtual
+            // sharp (the outside faces' meeting line), so the wall = Length - (r + t)·tan(angle / 2) (90° -> Length - r - t)
+            const W = wallOf(L, a, r, sh.t, f.lenRef || sh.len);
+            if (!(W > 0)) throw bad("the outside height must be more than the bend (" + (Math.round(setbackOf(a, r, sh.t) * 100) / 100) + " mm at " + a + "°)");
+            ops.push({ op: "flange", id: f.id, refs: f.refs, length: W, angle: a, radius: r, thick: sh.t, k: sh.k, up: f.side !== "down" });
           }
           if (f.type === "pattern") {                                       // 3.148.0: the copies as moves / turns (the first stays)
             const n = Math.round(val(f.count, values, "count")), n2 = f.kind === "rect" ? Math.round(val(f.count2, values, "second count")) : 1;
@@ -881,9 +915,16 @@
               if (!(a > 0 && a <= 180)) throw bad("the angle must be more than 0° and 180° at most"); if (!(r > 0)) throw bad("the bend radius must be more than 0");
               o2.fold = { angle: a, radius: r, thick: sh.t, k: sh.k, up: f.side !== "down", flip: !!f.flip };
             }
+            if (f.use === "seam") {                                           // 3.355.0: ✂ slit / 🧴 glue / ┄ score along its line
+              if (!sheetOf(body)) throw bad("a seam is for sheet metal, card or paper (▤ Sheet metal in its panel)");
+              if (!o2.paths.length) throw bad("draw a ╱ line on the sheet - the seam goes along it");
+              o2.seam = f.seam;
+              if (f.seam === "slit") { const kf = val(f.kerf, values, "slit width"); if (!(kf > 0)) throw bad("the slit's width must be more than 0"); o2.profiles = slitProfiles(o2.paths, kf); o2.use = "cut"; }
+              else o2.use = "sketch";                                         // marked on the sheet only
+            }
             const sink = f.use === "deboss" || f.use === "pocket";
             if (f.use === "path") { if (!o2.paths.length) throw bad("draw an open line (╱) on it for the pipe's path"); o2.dia = val(f.dia, values, "diameter"); o2.place = f.place; if (!(o2.dia > 0)) throw bad("the diameter must be more than 0"); }   // 3.179.0
-            else if (f.use !== "sketch" && f.use !== "cut") { o2.height = val(f.height, values, sink ? "depth" : "height"); o2.flat = f.flat; if (!(o2.height > 0)) throw bad("the " + (sink ? "depth" : "height") + " must be more than 0"); }   // 3.177.0; 3.178.0: cut through has none
+            else if (f.use !== "sketch" && f.use !== "cut" && f.use !== "seam") { o2.height = val(f.height, values, sink ? "depth" : "height"); o2.flat = f.flat; if (!(o2.height > 0)) throw bad("the " + (sink ? "depth" : "height") + " must be more than 0"); }   // 3.177.0; 3.178.0: cut through has none
             ops.push(o2);
           }
           if (f.type === "dimface") { const v = val(f.value, values, "distance"); if (!(v >= 0)) throw bad("the distance must be 0 or more"); ops.push({ op: "dimface", id: f.id, a: f.a, b: f.b, value: v, move: f.move }); }   // 3.153.0
@@ -1176,7 +1217,7 @@
     const kf = SIZE_K[type], lim = 0.12 * v + 0.06 + tol;                // a sharp edge's point lies 0.29 r (0.5 d) inside: refused
     return cands.filter(({ C, s, t }) => meshDist(m, [0, 1, 2].map((i) => C[i] - (s[i] + t[i]) * v * kf), lim) < lim);
   }
-  const Body3D = { sheetOf, slideSteps, SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, xformSegs, densePoly, layFrame, layMap, layInv, inProfiles, rayHits, rayIndex, segPts, layBounds, surfProfiles, surfPaths, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
+  const Body3D = { sheetOf, setbackOf, wallOf, SEAMS, slitProfiles, slideSteps, SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, xformSegs, densePoly, layFrame, layMap, layInv, inProfiles, rayHits, rayIndex, segPts, layBounds, surfProfiles, surfPaths, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
     meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, shiftSegs, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;

@@ -53,7 +53,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("◇ a side picked: ⌐ Flange among the face actions, on", fbtn && fbtn.dis === false, fbtn);
     await ev(() => [...document.querySelectorAll("#ppSolid button")].find((x) => /^⌐ Flange/.test(x.textContent)).click()); await idle();
     const f1 = await ev(() => ({ head: (document.querySelector("#ppSolid .sh") || {}).textContent, keys: [...document.querySelectorAll("#ppSolid [data-k]")].map((x) => x.dataset.k).join(), ph: (document.querySelector('#ppSolid [data-k="radius"]') || {}).placeholder }));
-    check("…the flange's fields: Length, Angle, Bend radius (blank = the rule's 2 mm), Bend", /Flange/.test(f1.head || "") && f1.keys === "length,angle,radius,side" && /rule \(2 mm\)/.test(f1.ph || ""), f1);
+    check("…the flange's fields: Length, Angle, Bend radius (blank = the rule's 2 mm), Bend", /Flange/.test(f1.head || "") && f1.keys === "length,lenRef,angle,radius,side" /* 3.355.0: + Length is */ && /rule \(2 mm\)/.test(f1.ph || ""), f1);
     await ev(() => { const i = document.querySelector('#ppSolid [data-k="length"]'); i.value = "30mm"; i.dispatchEvent(new Event("change")); }); await idle();
     await ev(() => document.getElementById("ppSolidOk").click()); await idle(); await pickSolid(); await p.waitForTimeout(500);
     const r2 = await ev(() => { const so = H3PushPull.state.M.solids[0], f = so.body.features.find((x) => x.type === "flange"); return { f: f && { length: f.length, angle: f.angle, side: f.side, refs: f.refs.length }, tl: [...document.querySelectorAll("#ppSolid .sr, #ppSolid div")].map((x) => x.textContent).find((t) => /^⌐ Flange/.test(t)) }; });

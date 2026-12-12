@@ -23,7 +23,7 @@
     const ops = (job && job.ops) || [], base = ops[0];
     if (!base || base.op !== "extrude") throw new Error("the flat pattern needs a sheet metal solid that starts from a ⬆ Extrude");
     const z0 = Math.min(base.z || 0, (base.z || 0) + base.dist), top = Math.max(base.z || 0, (base.z || 0) + base.dist), tol = Math.max(1e-3, sheet.t * 0.05);
-    const folds = [], cuts = [], skipped = [], out = [base];
+    const folds = [], cuts = [], skipped = [], out = [base], seams = [];   // 3.355.0: + seams (✂ slit / 🧴 glue / ┄ score) - their lines, coloured
     // a point of the flat sheet that no fold so far has moved: in the base's layer, on the staying side of every fold
     const onBase = (q) => q && q[2] >= z0 - tol && q[2] <= top + tol && cuts.every((c) => d3(q, c.m) <= c.s0 + tol);
     const pointsOf = (op) => [].concat(op.at ? [op.at.o] : [], (op.refs || []).map((r) => r.p), (op.pts || []).map((r) => r.p || r), op.ref ? [op.ref.p] : []).filter(Array.isArray);
@@ -36,6 +36,13 @@
         cuts.push({ m: F.m, s0: d3(F.P0, F.m) - F.ba / 2 });
         return;                                                           // left out: the flat sheet is as it was
       }
+      if (op.op === "surfsketch" && op.seam) {                          // 3.355.0: a seam - its lines on the flat sheet (a slit is cut too)
+        const L = seamLines(op);
+        if (!L.every((pl) => pl.every(onBase))) { skipped.push({ id: op.id, why: "a seam drawn on a part already folded" }); return; }
+        L.forEach((pl) => seams.push({ pts: pl, kind: op.seam }));
+        if (op.seam === "slit") out.push(op);
+        return;
+      }
       if (op.op === "flange") {
         if (!op.refs.every((r) => onBase(r.p))) { skipped.push({ id: op.id, why: "a flange on a part already bent" }); return; }
         out.push(Object.assign({}, op, { op: "flatflange", ba: (op.angle * Math.PI / 180) * (op.radius + op.k * op.thick) }));
@@ -45,8 +52,16 @@
       if (P.length && !P.every(onBase)) { skipped.push({ id: op.id, why: "it sits on a part already bent" }); return; }
       out.push(op);
     });
-    return { job: Object.assign({}, job, { ops: out }), folds, skipped, top };
+    return { job: Object.assign({}, job, { ops: out }), folds, skipped, top, seams };
   }
+  /** 3.355.0: a seam's open lines in 3D (its sketch plane: at.o + x·X + y·Y, Y = n × X) */
+  function seamLines(op) {
+    const at = op.at || {}, u = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return v.map((x) => x / l); }, n = u(at.n || [0, 0, 1]), X = u(at.x || [1, 0, 0]);
+    const Y = [n[1] * X[2] - n[2] * X[1], n[2] * X[0] - n[0] * X[2], n[0] * X[1] - n[1] * X[0]], o = at.o || [0, 0, 0];
+    return (op.paths || []).map((pl) => pl.map((q) => [0, 1, 2].map((i) => o[i] + X[i] * q[0] + Y[i] * q[1])));
+  }
+  /** 3.355.0: the seam kinds' colours (the 3D view, the flat pattern, the .dxf layers) and words */
+  const SEAM = { slit: { col: "#9b30d9", cls: "sslit", word: "✂ slit (cut, opens when folded)" }, glue: { col: "#2e9e44", cls: "sglue", word: "🧴 glue / join" }, score: { col: "#e07a10", cls: "sscore", word: "┄ score (marked, not folded)" } };
   /** a loop's segments as a polygon */
   const polyOf = (segs) => { const P = B3().segPoly(segs, 5 * Math.PI / 180); return P.length > 1 && Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]) < 1e-9 ? P.slice(0, -1) : P; };
   /** the flat sheet's loops (flatOf's {outer, holes}) -> [{outer: poly, holes: [poly]}] */
@@ -83,14 +98,18 @@
       out.push('<line class="' + cl + '" x1="' + f3(A[0]) + '" y1="' + f3(A[1]) + '" x2="' + f3(B[0]) + '" y2="' + f3(B[1]) + '"/>');
       out.push('<text class="bl" x="' + f3(mid[0]) + '" y="' + f3(mid[1] - 1.2) + '" text-anchor="middle"' + (Math.abs(rot) > 0.5 ? ' transform="rotate(' + f3(rot) + " " + f3(mid[0]) + " " + f3(mid[1]) + ')"' : "") + ">" + (bd.up ? "UP" : "DOWN") + " " + f3(bd.angle) + "° R" + f3(bd.radius) + "</text>");
     }));
+    let ns = 0;
+    // a slit's line is drawn over its own cut (clipped to the sheet's overall box - a slit right across splits the sheet, its line in the gap)
+    const boxLoop = [{ outer: [[minx, miny], [maxx, miny], [maxx, maxy], [minx, maxy]], holes: [] }];
+    (flat.seams || []).forEach((sm) => { const c = (SEAM[sm.kind] || SEAM.score).cls, within = sm.kind === "slit" ? boxLoop : polys.map((L) => ({ outer: L.outer, holes: [] })); for (let i = 0; i + 1 < sm.pts.length; i++) clipToLoops(sm.pts[i], sm.pts[i + 1], within).forEach(([a, b]) => { ns++; const A = X(a), B = X(b); out.push('<line class="' + c + '" x1="' + f3(A[0]) + '" y1="' + f3(A[1]) + '" x2="' + f3(B[0]) + '" y2="' + f3(B[1]) + '"/>'); }); });   // 3.355.0
     const area = areaOf(polys);
     out.push('<text class="vn" x="' + M + '" y="' + f3(H - 9) + '">' + esc(name) + " - flat pattern 1:1 · " + f3(w) + " × " + f3(h) + " mm · t " + sheet.t + " mm · K " + sheet.k + "</text>");
-    out.push('<text class="sm" x="' + M + '" y="' + f3(H - 4) + '">cut = solid lines · bend UP (valley) = dash-dot · bend DOWN (mountain) = dashed' + ((flat.skipped || []).length ? " · not unfolded: " + flat.skipped.length + " step(s)" : "") + "</text>");
-    const css = ".vis{fill:none;stroke:#000;stroke-width:.35}.cl{stroke:#1a5fb4;stroke-width:.3;stroke-dasharray:6 1.5 1 1.5}.hid{stroke:#c01c28;stroke-width:.3;stroke-dasharray:3 1.5}.bl{font:2.5px sans-serif;fill:#333}.vn{font:bold 3.5px sans-serif}.sm{font:2.5px sans-serif;fill:#555}";
+    out.push('<text class="sm" x="' + M + '" y="' + f3(H - 4) + '">cut = solid lines · bend UP (valley) = dash-dot · bend DOWN (mountain) = dashed' + ((flat.seams || []).length ? " · slit = purple · glue / join = green · score = orange dashed" : "") + ((flat.skipped || []).length ? " · not unfolded: " + flat.skipped.length + " step(s)" : "") + "</text>");
+    const css = ".vis{fill:none;stroke:#000;stroke-width:.35}.cl{stroke:#1a5fb4;stroke-width:.3;stroke-dasharray:6 1.5 1 1.5}.hid{stroke:#c01c28;stroke-width:.3;stroke-dasharray:3 1.5}.bl{font:2.5px sans-serif;fill:#333}.vn{font:bold 3.5px sans-serif}.sm{font:2.5px sans-serif;fill:#555}.sslit{stroke:#9b30d9;stroke-width:.35}.sglue{stroke:#2e9e44;stroke-width:.45}.sscore{stroke:#e07a10;stroke-width:.3;stroke-dasharray:2 1}";   // 3.355.0: + the seams
     const svg = '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="' + W + 'mm" height="' + H + 'mm" viewBox="0 0 ' + W + " " + H + '"><title>' + esc(name) + " flat pattern</title><style>" + css + '</style><rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#fff"/>' + out.join("") + "</svg>\n";
-    return { svg, w, h, area, bends: nb };
+    return { svg, w, h, area, bends: nb, seams: ns };
   }
-  const pure = { flatJob, polysOf, areaOf, clipToLoops, svgOf };
+  const pure = { flatJob, polysOf, areaOf, clipToLoops, svgOf, seamLines, SEAM };
 
   /* ---------------- the page */
   const doc = root.document;
@@ -103,7 +122,8 @@
     if (pl.errors && pl.errors.length) throw new Error(pl.errors[0].msg);
     const fj = flatJob(pl.job, sheet), R = await OCC().load(), r = OCC().flatOf(R, fj.job, fj.top), polys = polysOf(r.loops);
     const bends = fj.folds.concat(r.bends).map((b) => ({ a: [b.a[0], b.a[1]], b: [b.b[0], b.b[1]], up: b.up, angle: b.angle, radius: b.radius }));
-    const s = svgOf(so.name, { polys, bends, skipped: fj.skipped }, sheet);
+    const seams = (fj.seams || []).map((sm) => ({ kind: sm.kind, pts: sm.pts.map((p) => [p[0], p[1]]) }));   // 3.355.0
+    const s = svgOf(so.name, { polys, bends, skipped: fj.skipped, seams }, sheet);
     return Object.assign(s, { skipped: fj.skipped, name: so.name, warnings: r.warnings });
   }
   const FMT = { svg: "image/svg+xml", pdf: "application/pdf", dxf: "application/dxf" };
@@ -115,7 +135,7 @@
       const a = doc.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type: FMT[f] })); a.download = String(so.name).replace(/[^\p{L}\p{N} ._-]+/gu, "_") + " flat pattern." + f;
       doc.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
       say("▭ " + a.download + " - " + Math.round(r.w * 10) / 10 + " × " + Math.round(r.h * 10) / 10 + " mm at 1:1, " + r.bends + " bend line" + (r.bends === 1 ? "" : "s") + (r.skipped.length ? " · ⚠ not unfolded: " + r.skipped.map((x) => x.why).join("; ") : ""));
-      PF.last = { w: r.w, h: r.h, area: r.area, bends: r.bends, skipped: r.skipped, fmt: f };
+      PF.last = { w: r.w, h: r.h, area: r.area, bends: r.bends, seams: r.seams, skipped: r.skipped, fmt: f };
       try { if (root.H3TestEvent) root.H3TestEvent("pp_flat", f); } catch (e) { /* fine */ }
       return data;
     });
