@@ -58,16 +58,24 @@
   function firstRules(so) { const b = baseOf(so), d = b ? Math.abs(num(b.dist, 0)) : 0, t = d > 0 && d <= 6 ? d : DEF.t; return { t, r: t, k: DEF.k }; }
   /** a new flange's values */
   function defaults(so, picks) { return { refs: (picks || []).map((x) => ({ p: x.ref.p.slice(), n: x.ref.n.slice() })), length: "20", angle: "90", radius: "", side: "up" }; }
+  /** 3.367.0: a flange's extent in words - "" (the whole side) | " · partial (5 / 10 mm from the ends, round reliefs)" */
+  function extentWord(f, fmt) {
+    if (f.extent !== "partial") return "";
+    const F = fmt || ((x) => x + " mm"), rel = f.relief === "none" ? "no reliefs" : (f.relief === "round" ? "round" : "rectangular") + " reliefs";
+    return " · partial (" + F(f.off1 || "0") + " / " + F(f.off2 || "0") + " from the ends, " + rel + ")";
+  }
+  const HEMS = [["", "⌐ a flange (its angle)"], ["flat", "↩ hem - flat (folded back, a gap of half the thickness)"], ["open", "↩ hem - open (folded back, a gap of the thickness)"]];
   function label(f, fmt) {
     const F = fmt || ((x) => x + " mm"), n = (f.refs || []).length;
+    if (f.hem === "flat" || f.hem === "open") return "↩ " + f.name + " - a " + f.hem + " hem " + F(f.length) + " " + (f.side === "down" ? "down" : "up") + extentWord(f, fmt) + (n > 1 ? " (" + n + " sides)" : "");   // 3.367.0
     if (+f.taper > 0) return "🧴 " + f.name + " - a glue tab " + F(f.length) + ", ends " + f.taper + "°, at " + f.angle + "° " + (f.side === "down" ? "down" : "up") + (n > 1 ? " (" + n + " sides)" : "");   // 3.356.0
-    return "⌐ " + f.name + " - " + F(f.length) + " at " + f.angle + "° " + (f.side === "down" ? "down" : "up") + (String(f.radius || "").trim() ? ", r " + F(f.radius) : "") + (n > 1 ? " (" + n + " sides)" : "");
+    return "⌐ " + f.name + " - " + F(f.length) + " at " + f.angle + "° " + (f.side === "down" ? "down" : "up") + (String(f.radius || "").trim() ? ", r " + F(f.radius) : "") + extentWord(f, fmt) + (n > 1 ? " (" + n + " sides)" : "");
   }
   /** 3.326.0: a fold's timeline words - "⌐ Fold 1 - 90° up (valley)" */
   const foldLabel = (f, fmt) => "⌐ " + f.name + " - " + (f.angle || "90") + "° " + (f.side === "down" ? "down (mountain)" : "up (valley)") + (String(f.radius || "").trim() ? ", r " + (fmt ? fmt(f.radius) : f.radius + " mm") : "") + (f.flip ? ", the other side" : "");
   /** 3.355.0: a seam's timeline words - "✂ Slit (Fold 1) - 0.3 mm wide" / "🧴 Glue line (Seam 2)" / "┄ Score (Seam 2)" */
   const seamLabel = (f, fmt) => (f.seam === "slit" ? "✂ Slit" : f.seam === "glue" ? "🧴 Glue / join line" : "┄ Score line") + " (" + f.name + ")" + (f.seam === "slit" ? " - " + (fmt ? fmt(f.kerf || "0.3") : (f.kerf || "0.3") + " mm") + " wide" : "");
-  const pure = { seamLabel, foldLabel, PRESETS, DEF, rulesOf, baseOf, canBe, firstRules, defaults, label, GAUGES, gaugeList, gaugeMm, gaugeOf, lenWord, SEAMKINDS };
+  const pure = { extentWord, HEMS, seamLabel, foldLabel, PRESETS, DEF, rulesOf, baseOf, canBe, firstRules, defaults, label, GAUGES, gaugeList, gaugeMm, gaugeOf, lenWord, SEAMKINDS };
 
   /* ---------------- the page */
   const doc = root.document;
@@ -184,11 +192,30 @@
     if (lr && lr.parentElement) lr.parentElement.addEventListener("contextmenu", (e) => { e.preventDefault(); e.stopPropagation(); const H = root.H3PushPull; if (!H || !H.menu) return;
       const at = { getBoundingClientRect: () => ({ left: e.clientX, bottom: e.clientY, top: e.clientY, right: e.clientX }) };
       H.menu(at, [{ head: "This flange's Length measures" }].concat([["", "The sheet's rule (" + lenWord(sh0.len) + ")"], ["wall", "The wall only"], ["outside", "The outside height"]].map(([v, t]) => ({ label: ((c.d.lenRef || "") === v ? "✓ " : "") + t, run: () => { c.set("lenRef", v); lr.value = v; } })))); });
-    angleRow(c, "how far it bends - drag the slider to bend it live; 90 = square up; up to 180 (folded back)");   // 3.326.0: + the slider
-    const r = el("input"); r.type = "text"; r.value = c.d.radius || ""; r.placeholder = "rule (" + R.r + " mm)"; r.dataset.k = "radius";
-    r.onchange = () => { const v = r.value.trim(); if (v === "") { c.set("radius", ""); return; } const x = parseFloat(v); if (!(x > 0)) { r.value = c.d.radius || ""; return; } c.set("radius", String(x)); };
-    c.row("Bend radius", r, "the inside bend radius (mm) - blank = the sheet's rule");
+    // 3.367.0: a HEM - the edge folded right back over the sheet (180°), its gap half the thickness (flat) or the thickness (open)
+    c.selIn("Shape", "hem", HEMS, "a flange bends to its angle; a HEM folds the edge right back over the sheet (180°) - a flat hem leaves a gap of half the thickness, an open hem the thickness (its Length = the folded-back part)");
+    const hem = c.d.hem === "flat" || c.d.hem === "open";
+    if (!hem) {
+      angleRow(c, "how far it bends - drag the slider to bend it live; 90 = square up; up to 180 (folded back)");   // 3.326.0: + the slider
+      const r = el("input"); r.type = "text"; r.value = c.d.radius || ""; r.placeholder = "rule (" + R.r + " mm)"; r.dataset.k = "radius";
+      r.onchange = () => { const v = r.value.trim(); if (v === "") { c.set("radius", ""); return; } const x = parseFloat(v); if (!(x > 0)) { r.value = c.d.radius || ""; return; } c.set("radius", String(x)); };
+      c.row("Bend radius", r, "the inside bend radius (mm) - blank = the sheet's rule");
+    } else c.b.appendChild(el("div", "sw", "↩ folded back 180°, inside radius " + (c.d.hem === "open" ? R.t / 2 : R.t / 4) + " mm (a gap of " + (c.d.hem === "open" ? R.t : R.t / 2) + " mm over the sheet)"));
     c.selIn("Bend", "side", [["up", "Up"], ["down", "Down"]], "which way it bends from the sheet");
+    // 3.367.0: Extent - the whole side, or PARTIAL: offsets from the side's two ends, and a bend relief notched in beside each end
+    c.selIn("Extent", "extent", [["", "the whole side"], ["partial", "partial - offsets from the ends"]], "a flange along the whole side, or only part of it (offsets from each end); a partial flange gets a bend relief beside each end so the sheet does not tear there");
+    if (c.d.extent === "partial") {
+      c.lenIn("Offset, start", "off1", "how far the flange starts from the side's first end (0 = at the end)");
+      c.lenIn("Offset, end", "off2", "how far it stops short of the side's other end (0 = at the end)");
+      c.selIn("Bend relief", "relief", [["", "▭ rectangular"], ["round", "◖ round end"], ["none", "none - it tears (a tear relief)"]], "a notch cut into the sheet beside each end of a partial flange's bend - it lets the bend form without tearing the sheet next to it");
+      if (c.d.relief !== "none") {
+        const num = (k, ph, lab, title) => { const i = el("input"); i.type = "text"; i.value = c.d[k] || ""; i.placeholder = ph; i.dataset.k = k;
+          i.onchange = () => { const v = i.value.trim(); if (v === "") { c.set(k, ""); return; } const x = parseFloat(v); if (!(x > 0)) { i.value = c.d[k] || ""; return; } c.set(k, String(x)); };
+          c.row(lab, i, title); };
+        num("rw", "the thickness (" + R.t + " mm)", "Relief width", "how wide each relief notch is (mm) - blank = the sheet's thickness");
+        num("rd", "r + t (" + Math.round(((+c.d.radius || R.r) + R.t) * 100) / 100 + " mm)", "Relief depth", "how far each notch goes into the sheet from the side (mm) - blank = the bend radius + the thickness, just past the bend");
+      }
+    }
     // 3.356.0 (Tim: "real glue tab (a flap with its own fold)"): 🧴 the ends cut in - a glue tab; square = a plain flange
     const te = c.selIn("Ends", "taper", [["", "▭ square - a flange"], ["15", "🧴 glue tab, ends 15°"], ["30", "🧴 glue tab, ends 30°"], ["45", "🧴 glue tab, ends 45°"], ["60", "🧴 glue tab, ends 60°"]], "a GLUE TAB: the flap's two ends cut in at this angle (from the fold out to its tip) so it tucks inside when the box is closed - it folds on its own fold like any flange; the flat pattern has its shape");
     if (te && c.d.taper && ![...te.options].some((o) => o.value === String(c.d.taper))) { const op = el("option", "", "🧴 glue tab, ends " + c.d.taper + "°"); op.value = String(c.d.taper); te.appendChild(op); te.value = String(c.d.taper); }

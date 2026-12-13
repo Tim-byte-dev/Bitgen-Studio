@@ -203,7 +203,13 @@
     if (t === "flange") Object.assign(o, { refs: (Array.isArray(o.refs) ? o.refs : []).filter((r) => r && Array.isArray(r.p)).map((r) => ({ p: r.p.map((x) => +x || 0), n: Array.isArray(r.n) ? r.n.map((x) => +x || 0) : [1, 0, 0] })),
       length: o.length == null ? "20" : String(o.length), angle: o.angle == null ? "90" : String(o.angle), radius: o.radius == null ? "" : String(o.radius), side: o.side === "down" ? "down" : "up",
       lenRef: o.lenRef === "wall" || o.lenRef === "outside" ? o.lenRef : "",
-      taper: o.taper == null || o.taper === "" ? "" : String(o.taper) });   // 3.356.0: 🧴 a GLUE TAB = a flange with its two ends cut in at taper° ("" = square ends)   // 3.355.0: what Length measures ("" = the sheet's rule)
+      taper: o.taper == null || o.taper === "" ? "" : String(o.taper),
+      // 3.367.0: Extent - the whole side ("") or PARTIAL (off1 / off2 = offsets from the side's two ends), its BEND RELIEFS ("" rectangular,
+      // "round", "none" = a tear relief; rw / rd = their width / depth, "" = the sheet's thickness / r + t), and a HEM ("" = a flange,
+      // "flat" = folded back with a gap of half the thickness, "open" = a gap of the thickness)
+      extent: o.extent === "partial" ? "partial" : "", off1: o.off1 == null || o.off1 === "" ? "0" : String(o.off1), off2: o.off2 == null || o.off2 === "" ? "0" : String(o.off2),
+      relief: o.relief === "round" || o.relief === "none" ? o.relief : "", rw: o.rw == null ? "" : String(o.rw), rd: o.rd == null ? "" : String(o.rd),
+      hem: o.hem === "flat" || o.hem === "open" ? o.hem : "" });   // 3.356.0: 🧴 a GLUE TAB = a flange with its two ends cut in at taper° ("" = square ends)   // 3.355.0: what Length measures ("" = the sheet's rule)
     // 3.131.0: COMBINE (Fusion's Combine) - another body of the 3D layer (a copy: its params / features / snap) joined / cut /
     // intersected; steps = the move from its place into this body's own space ([["t", [x, y, z]] | ["r", "x"|"y"|"z", deg]])
     // 3.132.0: LOFT between profiles (sketches: 2+ ids, zs: their heights) and SWEEP a profile (sketch) along a path (path = a layer id)
@@ -808,6 +814,8 @@
   /** 3.355.0: a flange's outer setback - from the outer virtual sharp to where its straight wall starts: (r + t)·tan(angle / 2);
       past 170° the sharp runs off to infinity, so a near-flat-back fold measures the wall itself */
   const setbackOf = (a, r, t) => (a >= 170 ? 0 : (r + t) * Math.tan((a * Math.PI) / 360));
+  /** 3.367.0: a hem's inside radius - half the gap it leaves over the sheet: flat = a gap of half the thickness, open = the thickness */
+  const hemRadius = (kind, t) => (kind === "open" ? t / 2 : t / 4);
   /** 3.355.0: the straight wall a flange builds from its Length - "outside" takes the setback off, "wall" is the wall itself */
   const wallOf = (L, a, r, t, ref) => (ref === "outside" ? L - setbackOf(a, r, t) : L);
   /** 3.325.0: a body's SHEET METAL rules {t (thickness), r (bend radius), k (K-factor)} in mm | null (not sheet metal) */
@@ -887,15 +895,23 @@
           if (f.type === "flange") {                                        // 3.325.0: ⌐ sheet metal (its rules: body.sheet)
             const sh = sheetOf(body); if (!sh) throw bad("a flange needs a sheet metal solid (▤ Sheet metal in its panel)");
             if (!f.refs.length) throw bad("no side picked - ◇ Pick ▸ Faces, click the sheet's thin side");
-            const L = val(f.length, values, "length"), a = val(f.angle, values, "angle"), r = String(f.radius).trim() === "" ? sh.r : val(f.radius, values, "bend radius");
+            // 3.367.0: a HEM = 180°, inside radius half its gap (flat: the gap half the thickness; open: the thickness), Length = its wall
+            const hem = f.hem === "flat" || f.hem === "open" ? f.hem : "";
+            const L = val(f.length, values, "length"), a = hem ? 180 : val(f.angle, values, "angle"), r = hem ? hemRadius(hem, sh.t) : String(f.radius).trim() === "" ? sh.r : val(f.radius, values, "bend radius");
             if (!(L > 0)) throw bad("the length must be more than 0"); if (!(a > 0 && a <= 180)) throw bad("the angle must be more than 0° and 180° at most"); if (!(r > 0)) throw bad("the bend radius must be more than 0");
             // 3.355.0 (Tim: flange Length = the wall only, or the outside height - a choice): "outside" = measured from the outer virtual
             // sharp (the outside faces' meeting line), so the wall = Length - (r + t)·tan(angle / 2) (90° -> Length - r - t)
-            const W = wallOf(L, a, r, sh.t, f.lenRef || sh.len);
+            const W = hem ? L : wallOf(L, a, r, sh.t, f.lenRef || sh.len);
             if (!(W > 0)) throw bad("the outside height must be more than the bend (" + (Math.round(setbackOf(a, r, sh.t) * 100) / 100) + " mm at " + a + "°)");
             const tp = f.taper === "" || f.taper == null ? 0 : val(f.taper, values, "taper");   // 3.356.0: 🧴 glue tab
             if (!(tp >= 0 && tp < 85)) throw bad("a glue tab's taper must be 0° (square) to 84°");
-            ops.push({ op: "flange", id: f.id, refs: f.refs, length: W, angle: a, radius: r, thick: sh.t, k: sh.k, up: f.side !== "down", taper: tp });
+            // 3.367.0: a partial flange's offsets and its bend reliefs
+            const part = f.extent === "partial", o1 = part ? val(f.off1 || "0", values, "offset") : 0, o2 = part ? val(f.off2 || "0", values, "offset") : 0;
+            if (!(o1 >= 0 && o2 >= 0)) throw bad("a partial flange's offsets must be 0 or more");
+            const rw = String(f.rw || "").trim() === "" ? sh.t : val(f.rw, values, "relief width"), rd = String(f.rd || "").trim() === "" ? r + sh.t : val(f.rd, values, "relief depth");
+            if (part && f.relief !== "none" && !(rw > 0 && rd > 0)) throw bad("a bend relief's width and depth must be more than 0");
+            ops.push({ op: "flange", id: f.id, refs: f.refs, length: W, angle: a, radius: r, thick: sh.t, k: sh.k, up: f.side !== "down", taper: tp,
+              partial: part, off1: o1, off2: o2, relief: f.relief || "rect", rw, rd, hem });
           }
           if (f.type === "pattern") {                                       // 3.148.0: the copies as moves / turns (the first stays)
             const n = Math.round(val(f.count, values, "count")), n2 = f.kind === "rect" ? Math.round(val(f.count2, values, "second count")) : 1;
@@ -1220,7 +1236,7 @@
     const kf = SIZE_K[type], lim = 0.12 * v + 0.06 + tol;                // a sharp edge's point lies 0.29 r (0.5 d) inside: refused
     return cands.filter(({ C, s, t }) => meshDist(m, [0, 1, 2].map((i) => C[i] - (s[i] + t[i]) * v * kf), lim) < lim);
   }
-  const Body3D = { sheetOf, setbackOf, wallOf, SEAMS, slitProfiles, slideSteps, SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, xformSegs, densePoly, layFrame, layMap, layInv, inProfiles, rayHits, rayIndex, segPts, layBounds, surfProfiles, surfPaths, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
+  const Body3D = { sheetOf, setbackOf, wallOf, hemRadius, SEAMS, slitProfiles, slideSteps, SIZE_K, triDist, meshDist, sizeRefs, TAU, UNITS, FEATURES, MODES, EDGE_SETS, tokens, expr, resolveParams, loopSegs, profilesOf, axisOf, segPoly, circ3, normFeature, newBody, plan, rollOf, roundCorners, samplePath, rmf, sweepStations, sweepKeys, placeSegs, planeOf, dirVec, pipeProfile, xformSegs, densePoly, layFrame, layMap, layInv, inProfiles, rayHits, rayIndex, segPts, layBounds, surfProfiles, surfPaths, smoothPath, loopPoly, rayDist, morphAngles, radialPoly, morphStations,
     meshInfo, featureEdges, toSTL, toGLB, toGLBParts, mergeMeshes, eulerM, xfOf, shiftSegs, hexRGB, render, engine, setEngine, build };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3D;
   else root.Body3D = Body3D;

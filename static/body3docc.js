@@ -250,6 +250,38 @@
     const A1 = P(ro, a), B1 = P(r, a), A2 = [A1[0] + d[0] * L, A1[1] + d[1] * L], B2 = [B1[0] + d[0] * L, B1[1] + d[1] * L];
     return { A0: [0, 0], Am: P(ro, a / 2), A1, A2, B2, B1, Bm: P(r, a / 2), B0: [0, t] };
   }
+  /* 3.367.0: a PARTIAL flange (Fusion's Extent ▸ Partial): along the side (u0 .. u1, its length) it covers u0 + off1 .. u1 - off2;
+     -> {ua, ub, w} (w = its width) - a full flange is the whole side. Pure. */
+  function flangeSpan(u0, u1, op) {
+    const a = op.partial ? Math.max(0, +op.off1 || 0) : 0, b = op.partial ? Math.max(0, +op.off2 || 0) : 0;
+    return { ua: u0 + a, ub: u1 - b, w: (u1 - u0) - a - b, a, b };
+  }
+  /** 3.367.0: where a partial flange's BEND RELIEFS go (pure): at each end that stops short of the side's end, a notch into the sheet
+      beside the bend - [{u0, u1}] along the side (rw wide, just outside the flange), none for relief "none" (a tear relief) */
+  function reliefSpans(u0, u1, sp, op) {
+    if (!op.partial || op.relief === "none") return [];
+    const rw = Math.max(0.01, +op.rw || 0), out = [], e = 1e-6;
+    if (sp.a > e) out.push({ u0: Math.max(u0, sp.ua - rw), u1: sp.ua });
+    if (sp.b > e) out.push({ u0: sp.ub, u1: Math.min(u1, sp.ub + rw) });
+    return out.filter((x) => x.u1 - x.u0 > e);
+  }
+  /** 3.367.0: cut the bend reliefs into the sheet: each notch from the side face (plane of g, normal n out of the sheet) rd deep into the
+      sheet, through its thickness; "round" ends the notch in a half circle. -> the solid */
+  function reliefCut(R, solid, g, n, op, spans) {
+    if (!spans.length) return solid;
+    const B3 = root.Body3D || (typeof require === "function" ? require("./body3d.js") : null), e = Math.max(0.01, op.thick * 0.02), H = (g.t1 - g.t0) + 2 * e, rd = Math.max(0.01, +op.rd || 0);
+    let out = solid;
+    for (const sp of spans) {
+      const w = sp.u1 - sp.u0, F = B3.layFrame({ o: g.at(sp.u0, g.t0 - e), n: g.up, x: g.u });
+      const sy = F.Y[0] * n[0] + F.Y[1] * n[1] + F.Y[2] * n[2] > 0 ? -1 : 1;          // local +y = into the sheet (against n)
+      const seg = (pts) => pts.map((a, i) => ({ k: "L", a: [a[0], a[1] * sy], b: [pts[(i + 1) % pts.length][0], pts[(i + 1) % pts.length][1] * sy] }));
+      const round = op.relief === "round", deep = round ? Math.max(0.01, rd - w / 2) : rd;
+      let T = prism(R, R.makeFace(planeWire(R, seg([[0, -e], [w, -e], [w, deep], [0, deep]]), F, 0)), F.n.map((x) => x * H));
+      if (round) T = T.fuse(prism(R, R.makeFace(planeWire(R, [{ k: "C", r: w / 2, c: [w / 2, deep * sy] }], F, 0)), F.n.map((x) => x * H)));
+      out = out.cut(T);
+    }
+    return out;
+  }
   function flangeOn(R, body, op) {
     let out = body;
     (op.refs || []).forEach((ref, i) => {
@@ -260,15 +292,17 @@
       const g = flangeGeom(corners, n, op.thick);
       if (!g.ok) throw new Error("that side is " + (Math.round(g.thick * 100) / 100) + " mm across - the sheet is " + op.thick + " mm thick: pick the sheet's thin side (its edge face)");
       const up = op.up ? g.up : g.up.map((x) => -x), O0 = op.up ? g.at(g.u0, g.t0) : g.at(g.u0, g.t1), N = g.cr(n, up), back = N[0] * g.u[0] + N[1] * g.u[1] + N[2] * g.u[2] < 0;
-      const O = back ? O0.map((x, j) => x + g.u[j] * g.width) : O0, S = flangeSection(op.thick, op.radius, op.angle, op.length);
+      const sp = flangeSpan(g.u0, g.u1, op);                               // 3.367.0: a partial flange's span along the side
+      if (!(sp.w > 0.01)) throw new Error("flange " + (i + 1) + ": the offsets (" + sp.a + " + " + sp.b + " mm) leave no flange - that side is " + (Math.round(g.width * 100) / 100) + " mm long");
+      const O = O0.map((x, j) => x + g.u[j] * (back ? g.width - sp.b : sp.a)), S = flangeSection(op.thick, op.radius, op.angle, op.length);
       const draw = R.draw(S.A0).threePointsArcTo(S.A1, S.Am).lineTo(S.A2).lineTo(S.B2).lineTo(S.B1).threePointsArcTo(S.B0, S.Bm).close();
-      let fl = draw.sketchOnPlane(new R.Plane(O, n, N)).extrude(g.width);
+      let fl = draw.sketchOnPlane(new R.Plane(O, n, N)).extrude(sp.w);
       if (op.taper > 0) {                                                 // 3.356.0: 🧴 a glue tab - the wall's two ends cut in at taper°
         const W2 = (q) => [0, 1, 2].map((j) => O[j] + n[j] * q[0] + up[j] * q[1]), dd = [Math.cos(op.angle * Math.PI / 180), Math.sin(op.angle * Math.PI / 180)];
         const w = [0, 1, 2].map((j) => n[j] * dd[0] + up[j] * dd[1]), M1 = W2([(S.A1[0] + S.B1[0]) / 2, (S.A1[1] + S.B1[1]) / 2]);
-        fl = taperCut(R, fl, M1, w, N, op.length, g.width, op.taper, op.thick);
+        fl = taperCut(R, fl, M1, w, N, op.length, sp.w, op.taper, op.thick);
       }
-      out = out.fuse(fl);
+      out = reliefCut(R, out.fuse(fl), g, n, op, reliefSpans(g.u0, g.u1, sp, op));   // 3.367.0: bend reliefs beside a partial flange
     });
     return out;
   }
@@ -343,14 +377,20 @@
     (op.refs || []).forEach((ref, i) => {
       const F = pickedFace(R, out, ref); if (!F || F.geomType !== "PLANE") throw new Error("flange " + (i + 1) + ": its side is not there in the flat sheet");
       let n = ref.n || [1, 0, 0]; try { const q = F.normalAt(); const m = [q.x, q.y, q.z]; n = m[0] * n[0] + m[1] * n[1] + m[2] * n[2] < 0 ? m.map((x) => -x) : m; } catch (e) { /* as picked */ }
-      const g = flangeGeom(loopPts(F.clone().outerWire()), n, op.thick), mid = (g.t0 + g.t1) / 2, half = op.ba / 2;
-      if (FLAT) FLAT.bends.push({ a: g.at(g.u0, mid).map((x, k) => x + n[k] * half), b: g.at(g.u1, mid).map((x, k) => x + n[k] * half), up: op.up, angle: op.angle, radius: op.radius, kind: "flange", id: op.id, tab: op.taper > 0 });   // 3.356.0: + id, tab
-      let ext = prism(R, F, n.map((x) => x * (op.ba + op.length)));
+      const g = flangeGeom(loopPts(F.clone().outerWire()), n, op.thick), mid = (g.t0 + g.t1) / 2, half = op.ba / 2, sp = flangeSpan(g.u0, g.u1, op);   // 3.367.0: + a partial span
+      if (FLAT) FLAT.bends.push({ a: g.at(sp.ua, mid).map((x, k) => x + n[k] * half), b: g.at(sp.ub, mid).map((x, k) => x + n[k] * half), up: op.up, angle: op.angle, radius: op.radius, kind: op.hem ? "hem" : "flange", id: op.id, tab: op.taper > 0 });   // 3.356.0: + id, tab
+      let ext;
+      if (op.partial) {                                                   // 3.367.0: only the partial span pushed out (the side's face, cropped)
+        const B3 = root.Body3D || (typeof require === "function" ? require("./body3d.js") : null), Fr = B3.layFrame({ o: g.at(sp.ua, g.t0), n, x: g.u });
+        const sy = Fr.Y[0] * g.up[0] + Fr.Y[1] * g.up[1] + Fr.Y[2] * g.up[2] < 0 ? -1 : 1, T = g.t1 - g.t0, pts = [[0, 0], [sp.w, 0], [sp.w, T], [0, T]];
+        const seg = pts.map((a, k) => ({ k: "L", a: [a[0], a[1] * sy], b: [pts[(k + 1) % 4][0], pts[(k + 1) % 4][1] * sy] }));
+        ext = prism(R, R.makeFace(planeWire(R, seg, Fr, 0)), n.map((x) => x * (op.ba + op.length)));
+      } else ext = prism(R, F, n.map((x) => x * (op.ba + op.length)));
       if (op.taper > 0) {                                                 // 3.356.0: 🧴 the glue tab laid flat - the same ends cut in, beyond the bend's strip
-        const M1 = g.at(g.u0, mid).map((x, k) => x + n[k] * op.ba);
-        ext = taperCut(R, ext, M1, n, g.u, op.length, g.width, op.taper, op.thick);
+        const M1 = g.at(sp.ua, mid).map((x, k) => x + n[k] * op.ba);
+        ext = taperCut(R, ext, M1, n, g.u, op.length, sp.w, op.taper, op.thick);
       }
-      out = out.fuse(ext);
+      out = reliefCut(R, out.fuse(ext), g, n, op, reliefSpans(g.u0, g.u1, sp, op));   // 3.367.0: the reliefs as notches in the flat sheet
     });
     return out;
   }
@@ -1581,7 +1621,7 @@
     });
   }
   function step(job) { return load().then((R) => need(job).then(() => R)).then((R) => { const { body } = buildWith(R, job); if (!body) throw new Error("nothing to export"); return body.blobSTEP(); }); }
-  const Body3DOCC = { flatOf, flatFlange, foldFrame, foldOn, flangeGeom, flangeSection, flangeOn, load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
+  const Body3DOCC = { flatOf, flatFlange, foldFrame, foldOn, flangeGeom, flangeSection, flangeSpan, reliefSpans, flangeOn, load, build, step, buildWith, halfSpace, spineMove, bendPiece, reloft, capFaces, faceLoops2D, faceSweep, meshOf, drawLoop, drawPath, edgeFinder, nearest, prism, pickedFace, loopPts, triangulate, moveCorners, ruledQuad, offsetFace, pickedEdges, wrapTools, rayHit, capTool, holeTool, dimFaces, surfaceAt, faceKind, surfSketch, surfMaterial, crossing, edgeCurve, curvedEdgeOf, curveHandles, offPlane, faceOffset, flatOffsetMoves, displaceFaces, rimMoves, fixFace, pixelSurface, pixelFace, putStep, readStep, stepInfo, need, freeEdges };
   if (typeof module !== "undefined" && module.exports) module.exports = Body3DOCC;
   else root.Body3DOCC = Body3DOCC;
 })(typeof window !== "undefined" ? window : globalThis);

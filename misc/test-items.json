@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.367.0": [
+      {
+        "id": "flange-partial",
+        "text": "A sheet's thin side ▸ ⌐ Flange ▸ Extent: partial, Offset start / end: only that part of the side is flanged, with a rectangular bend relief notched in beside each end (or ◖ round, or none). ▭ Flat pattern shows the notches",
+        "where": "Sketcher ▸ ◇ Pick ▸ Faces ▸ ⌐ Flange ▸ Extent"
+      },
+      {
+        "id": "flange-hem",
+        "text": "⌐ Flange ▸ Shape: ↩ hem - flat (gap ½ t) or open (gap t): the edge folds right back over the sheet; Length = the folded-back part; the flat pattern marks a 180° hem",
+        "where": "Sketcher ▸ ⌐ Flange ▸ Shape"
+      },
+      {
+        "id": "zoom-small",
+        "text": "A small part (a 10 cm sheet): ⤢ zoom extents (Shift+Z) fills the view with it - before, anything under about a metre stayed a speck",
+        "where": "Sketcher ▸ View ▸ ⤢ (Shift+Z)"
+      }
+    ],
     "3.366.0": [
       {
         "id": "aceflash-generate",

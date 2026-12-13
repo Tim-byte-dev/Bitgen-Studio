@@ -12351,6 +12351,26 @@ engine renders it:
   says *using the one in ComfyUI's models folder*), and the song renders with it.
 - Every other music style still goes through ComfyUI as before.
 
+### ▤ Partial flanges, bend reliefs and hems (3.367.0)
+
+A ⌐ **Flange** no longer has to run the whole side, and it can fold an edge right back.
+
+- **Extent ▸ partial:** set **Offset, start** and **Offset, end**, how far the flange stays in from each end of the side. Only the part
+  between them is bent up.
+- **Bend relief:** wherever a partial flange stops short of the side's end, a small notch is cut into the sheet beside the bend, so the
+  sheet can bend there without tearing. Choose **▭ rectangular** (the default), **◖ round end**, or **none** (a tear relief). **Relief
+  width** is the sheet's thickness unless you type one; **Relief depth** is the bend radius plus the thickness, just past the bend. The
+  notches appear on the model and in the ▭ flat pattern.
+- **Shape ▸ ↩ hem:** the edge folds right back over the sheet (180°). A **flat** hem leaves a gap of half the thickness, an **open** hem a
+  gap of the thickness. Length is the folded-back part. The flat pattern marks the bend as a 180° hem.
+- Offsets that leave no flange (more than the side's length between them) mark the step ⚠ with the reason; the rest of the sheet still
+  builds.
+- **⤢ Zoom extents** (Shift+Z) now frames small parts. A 10 cm sheet used to stay a speck, because the view never zoomed in tighter than
+  about a metre.
+
+Where two full flanges meet at a corner, their bends don't overlap: the corner stays open by the bend (radius + thickness), so no corner
+relief is needed. Closing that corner, with walls that meet or are mitred, is not built yet.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

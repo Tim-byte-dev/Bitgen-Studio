@@ -425,7 +425,7 @@
       for (const f of V.moreBoxes || []) { let b2 = null; try { b2 = f(); } catch (e) { /* fine */ } if (b2 && b2.min.every(Number.isFinite) && b2.max.every(Number.isFinite)) xb = xb ? { min: [0, 1, 2].map((k) => Math.min(xb.min[k], b2.min[k])), max: [0, 1, 2].map((k) => Math.max(xb.max[k], b2.max[k])) } : b2; }
       let b = M && M.v.length ? G().bbox(M) : xb || { min: [-2, -2, 0], max: [2, 2, 2] };
       if (xb && M && M.v.length) b = { min: [0, 1, 2].map((k) => Math.min(b.min[k], xb.min[k])), max: [0, 1, 2].map((k) => Math.max(b.max[k], xb.max[k])) };
-      const c = G().v3.mul(G().v3.add(b.min, b.max), 0.5), r = Math.max(1, G().v3.len(G().v3.sub(b.max, b.min)) / 2);
+      const c = G().v3.mul(G().v3.add(b.min, b.max), 0.5), r = Math.max(0.02, G().v3.len(G().v3.sub(b.max, b.min)) / 2);   // 3.367.0: was 1 m at least - a 10 cm sheet metal part stayed a speck; 2 cm (the near plane is 1 cm)
       if (!c.every(Number.isFinite) || !Number.isFinite(r)) { diag("the model's size is not a number (a bad corner / light / piece) - framed round the origin instead"); return { c: [0, 0, 1], r: 6 }; }   // 2.639.2
       return { c, r };
     }
