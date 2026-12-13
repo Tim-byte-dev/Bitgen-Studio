@@ -12483,6 +12483,21 @@ the talk goes on. The 🏛 council's planner and critic speak their lines on the
 
 A character with none is mentioned once in the log and stays silent. Each spoken line is kept in the project's Sound assets.
 
+### ⊞ Type on text on a Vanishing Point plane; ✏ Edit keeps it on the plane (3.373.0)
+
+**Typing on it in place.** A type layer put on a ⊞ Vanishing Point plane (Enter) stays live (3.370.0). Now a **double-click on its
+letters opens a box to type in right there**, whatever tool is on: the words are redrawn on the plane as you type, and the letter you
+clicked stays where it is (a left-aligned line grows to the right, as flat type does). Esc or Ctrl+Enter finishes.
+- **Inside the grid** (Filter ▸ Vanishing Point with the text picked, or **Ctrl+double-click** it): a double-click on the text there
+  types on it too, the grid stays open and its picture follows the words; Enter puts it back on the plane.
+- Enter no longer leaves a second, dead copy of the words on a new "Vanishing Point" layer under the live ones (3.370.0 did, so old
+  words showed through after an edit).
+
+**✏ Edit with the AI.** With a text on a plane picked, ✏ Edit (prompt docker or quick prompt) used to send the text as seen in
+perspective and bring the result back flat, over the box and past the grid. Now the AI gets the words **flat, front-on, on a white
+page** (a temporary picture - the type layer is not touched). The result comes back with the white made see-through and is **put
+onto the same plane, at the same place and size**, so it stays inside the grid. The Pending card reads "✏ <name> edit (on its plane)".
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

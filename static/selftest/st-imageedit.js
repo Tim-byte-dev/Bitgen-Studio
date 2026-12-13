@@ -1,4 +1,4 @@
-/* bitGen Studio — static/selftest/st-imageedit.js (3.370.0): 🔬 the self-test's scripts for the image editor's fixes of 3.370.0 -
+/* bitGen Studio — static/selftest/st-imageedit.js (3.370.0; 3.373.0 + typing on a ⊞ plane, in the grid, ✏ Edit kept on the plane): 🔬 the self-test's scripts for the image editor's fixes of 3.370.0 -
  * the colour palette strip kept in every view, ⊞ Vanishing Point text kept live on its plane, the prompt docker's ✨ Generate into
  * ⏳ Pending. Each works in a picture of its own (closed after); your views, palette setting and Pending cards are put back. No AI
  * render is queued - the Pending one hands the editor a picture the way a finished render does (the prompt docker's mode and
@@ -51,9 +51,10 @@
     E.undo(); await t.sleep(300);
     const d = sign().canvas.getContext("2d").getImageData(0, 0, 600, 400).data; let pt = null;
     for (let y = 0; y < 400 && !pt; y++) for (let x = 0; x < 600; x++) if (d[(y * 600 + x) * 4 + 3] > 200) { pt = [x, y]; break; }
-    const hit = pt && E.vpDbl(pt[0] + 0.5, pt[1] + 0.5);
+    // 3.373.0: a plain double-click types on it where it is (ie-vp-type); Ctrl+double-click is the grid with it on it
+    const hit = pt && E.vpDbl(pt[0] + 0.5, pt[1] + 0.5, true);
     const V = E.vanish.state(), it = V && V.items[V.active];
-    t.check("a double-click on the text opens the grid again with it picked (the edit in place)", !!hit && !!V && it && it.own === sign().id, { hit, open: !!V });
+    t.check("a Ctrl+double-click on the text opens the grid again with it picked", !!hit && !!V && it && it.own === sign().id, { hit, open: !!V });
     await t.shot("the grid open again on the live text", "editor");
     E.vanish.leave(false); await t.sleep(300);
     t.check("✕ Cancel: back on the plane as it was", sign().visible !== false && !!sign().vp && red().at > 0.95);
@@ -113,6 +114,100 @@
     t.check("…an Edit of that layer (not the whole picture)", req.mode === "edit" && req.width < 1600, { mode: req.mode, w: req.width, h: req.height });
     const v = document.createElement("canvas"); v.width = c.width; v.height = c.height; v.getContext("2d").drawImage(c, 0, 0);
     await t.shot("what the edit model is sent", v);
+  } });
+  /** 3.373.0: a red HELLO type layer live on the cube's planes (applied) in a picture of its own; the grid closed */
+  async function vpSign(t, E, name) {
+    const D = E.D;
+    E.openDoc(600, 400, name, (g) => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, 600, 400); });
+    const L = E.makeLayer("Sign", 600, 400, "text");
+    L.text = Object.assign({}, D.TEXT_DEFAULT, { str: "HELLO", font: "DejaVu Sans", x: 60, y: 160, size: 50, color: "#d00000", align: "left" });
+    D.rasterize(L); E.addLayer(L, "text", false); E.renderLayersPanel();
+    t.after(() => { try { const ta = document.querySelector("#ieStage .pctext"); if (ta) ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); if (E.vanish.state()) E.vanish.leave(false); } catch (e) { /* fine */ } });
+    E.ui.run("flt.vanish"); await t.waitFor(() => $("vpPre"), 5000, "the Vanishing Point grid");
+    $("vpPre").value = "cube"; $("vpPreAdd").click(); await t.sleep(300);
+    E.vanish.leave(true); await t.sleep(400);
+    return E.S.layers.find((x) => x.name === "Sign") || L;
+  }
+  /** red letters of L: how many, the share inside the planes, a lit point well inside a letter */
+  function vpRed(E, L) {
+    const P = window.PCVanish, d = L.canvas.getContext("2d").getImageData(0, 0, L.canvas.width, L.canvas.height).data, W = L.canvas.width, qs = E.vanish.planes().map((x) => x.q);
+    let n = 0, inside = 0, pt = null;
+    for (let y = 0; y < L.canvas.height; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i + 3] > 200 && d[i] > 150 && d[i + 1] < 90) { n++; if (qs.some((q) => P.inQuad(q, x + 0.5, y + 0.5))) inside++; if (!pt && d[((y + 2) * W + x) * 4 + 3] > 200) pt = [x, y + 2]; } }
+    return { n, inside, at: n ? inside / n : 0, pt };
+  }
+  ST.register({ version: "3.373.0", id: "ie-vp-type", feature: "Vanishing Point", needs: ["the image editor"], async run(t) {
+    const E = await t.editor();
+    if (!E.vanish || !E.vanish.onPlane || !E.vpDbl || !E.editText) t.skip("⊞ Vanishing Point (pcvanish.js 3.373.0) is not loaded");
+    const L = await vpSign(t, E, "selftest-vptype.png");
+    const r0 = vpRed(E, L);
+    t.log("a red HELLO type layer put on the cube's planes (Enter)");
+    t.check("set up: on the plane, live", !!(L.vp && L.vp.item) && r0.n > 100 && r0.at > 0.95 && !!r0.pt, r0);
+    t.check("no second, baked copy on a new \"Vanishing Point\" layer (3.370.0 made one - old words showed through edits)", !E.S.layers.some((x) => /^Vanishing Point/.test(x.name)), E.S.layers.map((x) => x.name));
+    const ok = E.vpDbl(r0.pt[0] + 0.5, r0.pt[1] + 0.5, false); await t.sleep(200);
+    const ta = document.querySelector("#ieStage .pctext");
+    t.check("a double-click on the letters: a box to type in, the grid stays shut", !!ok && !!ta && ta.value === "HELLO" && !E.vanish.state(), { ok, ta: !!ta, grid: !!E.vanish.state() });
+    if (!ta) return;
+    ta.value = "HELLO BOX"; ta.dispatchEvent(new Event("input", { bubbles: true })); await t.sleep(300);
+    const r1 = vpRed(E, L), keep = L.canvas.getContext("2d").getImageData(r0.pt[0], r0.pt[1], 1, 1).data[3];
+    t.check("typing \" BOX\": the words redraw ON the plane (more letters, all inside the planes)", L.text.str === "HELLO BOX" && r1.n > r0.n * 1.3 && r1.at > 0.95, { r0: r0.n, r1 });
+    t.check("…the letter double-clicked stays where it was (the line grows to the right, like flat type)", keep > 200, keep);
+    await t.shot("typing on the plane", "editor");
+    ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await t.sleep(200);
+    t.check("Esc: done, still live on the plane", !document.querySelector("#ieStage .pctext") && !!(L.vp && L.vp.item));
+  } });
+  ST.register({ version: "3.373.0", id: "ie-vp-grid-type", feature: "Vanishing Point", needs: ["the image editor"], async run(t) {
+    const E = await t.editor();
+    if (!E.vanish || !E.vanish.reopen || !E.editText) t.skip("⊞ Vanishing Point (pcvanish.js 3.373.0) is not loaded");
+    const L = await vpSign(t, E, "selftest-vpgrid.png");
+    E.setActive(E.S.layers.indexOf(L)); E.ui.run("flt.vanish"); await t.sleep(300);
+    let V = E.vanish.state(), it = V && V.items[V.active];
+    t.check("Filter ▸ Vanishing Point with the text picked: the grid, the text on it, picked", !!V && V.mode === "place" && !!it && it.own === L.id, { open: !!V, own: it && it.own });
+    if (!it) return;
+    const w0 = it.w; E.editText(L, { x: it.u, y: it.v }); await t.sleep(200);
+    const ta = document.querySelector("#ieStage .pctext");
+    t.check("typing on it inside the grid: a box to type in, the grid still open", !!ta && !!E.vanish.state(), { ta: !!ta });
+    if (!ta) return;
+    ta.value = "HELLO!!"; ta.dispatchEvent(new Event("input", { bubbles: true })); await t.sleep(300);
+    V = E.vanish.state(); it = V && V.items[V.active];
+    t.check("…the grid's picture of it follows the words", L.text.str === "HELLO!!" && !!it && it.w > w0, { w0, w: it && it.w });
+    await t.shot("typing inside the grid", "editor");
+    ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await t.sleep(150);
+    E.vanish.leave(true); await t.sleep(400);
+    const r = vpRed(E, L);
+    t.check("Enter: HELLO!! live on the plane", L.text.str === "HELLO!!" && !!(L.vp && L.vp.item) && r.at > 0.95, r);
+  } });
+  ST.register({ version: "3.373.0", id: "ie-vp-ai", feature: "Vanishing Point", needs: ["the image editor"], async run(t) {
+    const E = await t.editor();
+    if (!E.vanish || !E.vanish.onPlane || !E.api || typeof E.api.aiedit !== "function" || typeof window.generateFrom !== "function") t.skip("the image editor's AI or ⊞ Vanishing Point 3.373.0 is not here");
+    const gm = $("genModeSel"), gm0 = gm ? gm.value : null, op0 = E.imgOp ? E.imgOp.get() : null, real = E.api.aiedit, mine = E.pending ? E.pending.items.slice() : [];
+    let req = null;
+    E.api.aiedit = async (r) => { req = r; return { mode: "edit", jobs: [] }; };
+    t.after(() => { E.api.aiedit = real; try { if (gm && gm0 != null) { gm.value = gm0; gm.dispatchEvent(new Event("change")); } if (E.imgOp && op0) E.imgOp.set(op0); if (E.pending) for (const it of E.pending.items.slice()) if (!mine.includes(it)) E.pending.remove(it, true); } catch (e) { /* fine */ } });
+    const L = await vpSign(t, E, "selftest-vpai.png"), vp0 = JSON.stringify(L.vp);
+    E.setActive(E.S.layers.indexOf(L)); E.renderLayersPanel();
+    if (gm && gm.value !== "image") { gm.value = "image"; gm.dispatchEvent(new Event("change")); }
+    if (E.imgOp) E.imgOp.set("edit");
+    await t.sleep(300);
+    t.log("✏ Edit \"make the text look like gold bars\" on the HELLO on the plane (the request caught, nothing rendered)");
+    window.generateFrom("image", "make the text look like gold bars");
+    await t.waitFor(() => req, 15000, "the edit request");
+    const im = await createImageBitmap(req.crop), c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+    const g = c.getContext("2d"); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data;
+    let op = 0, white = 0, red = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; const n = d.length / 4;
+    for (let i = 0; i < n; i++) { const R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2]; if (d[i * 4 + 3] > 250) op++; if (R > 230 && G > 230 && B > 230) white++; if (R > 150 && G < 90 && B < 90) { red++; const x = i % c.width, y = (i / c.width) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+    const k = { op: +(op / n).toFixed(3), white: +(white / n).toFixed(3), red: +(red / n).toFixed(3), aspect: +((x1 - x0 + 1) / Math.max(1, y1 - y0 + 1)).toFixed(2) };
+    t.check("the edit model gets the words FLAT, front-on, on a white page (a temp picture)", k.op > 0.99 && k.white > 0.4 && k.red > 0.01 && k.aspect > 3, k);
+    t.check("…the type layer itself untouched (the same words, the same place on the plane)", L.type === "text" && L.text.str === "HELLO" && JSON.stringify(L.vp) === vp0);
+    await t.shot("what the edit model is sent", c);
+    // what comes back: a gold band on white over the words' place, put through the same steps (white keyed out, onto the plane)
+    const flat = E.vanish.flatOf(L), b = document.createElement("canvas"); b.width = flat.width; b.height = flat.height;
+    const bg = b.getContext("2d"); bg.fillStyle = "#ffffff"; bg.fillRect(0, 0, b.width, b.height); bg.fillStyle = "#d4af37"; bg.fillRect(40, 110, 260, 70);
+    const bd = bg.getImageData(0, 0, b.width, b.height); window.PCPromptLink.keyWhiteData(bd.data); bg.putImageData(bd, 0, 0);
+    const out = E.vanish.onPlane(L.vp, b, flat), od = out.getContext("2d").getImageData(0, 0, out.width, out.height).data, P = window.PCVanish, qs = E.vanish.planes().map((x) => x.q);
+    let gold = 0, inside = 0, whiteOp = 0;
+    for (let y = 0; y < out.height; y++) for (let x = 0; x < out.width; x++) { const i = (y * out.width + x) * 4; if (od[i + 3] > 100 && od[i] > 150 && od[i + 2] < 90) { gold++; if (qs.some((q) => P.inQuad(q, x + 0.5, y + 0.5))) inside++; } if (od[i + 3] > 200 && od[i] > 240 && od[i + 1] > 240 && od[i + 2] > 240) whiteOp++; }
+    t.check("a gold result comes back ON the plane: every gold pixel inside the planes, the white page gone", gold > 300 && inside / gold > 0.98 && whiteOp < 20, { gold, inside, whiteOp });
+    await t.shot("a gold result put back on the plane", out);
   } });
   ST.manual("3.370.0", "quick-edit-style", "renders through your edit model on your graphics card - compare the quick prompt's ✏ Edit with the prompt docker's yourself");
 })();

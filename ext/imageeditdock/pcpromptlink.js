@@ -44,6 +44,18 @@
   }
   /** the prompt docker's button while linked (null = its own label) */
   /** 3.372.0: how much of its own box a layer's pixels cover (alpha > 24) - 0 .. 1, null when empty. a: alpha bytes (w x h) */
+  /** 3.373.0: colour-to-alpha against white on RGBA bytes, in place (pure): a pixel's alpha = how far its strongest channel is from
+      white (times its own alpha), its colour = what, mixed with white at that alpha, gives the pixel; pure white = clear */
+  function keyWhiteData(d) {
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2], k = Math.max(255 - r, 255 - g, 255 - b);
+      if (k <= 2) { d[i + 3] = 0; continue; }
+      const al = k / 255;
+      d[i] = Math.round(255 - (255 - r) / al); d[i + 1] = Math.round(255 - (255 - g) / al); d[i + 2] = Math.round(255 - (255 - b) / al);
+      d[i + 3] = Math.round(d[i + 3] * al);
+    }
+    return d;
+  }
   function coverageOf(a, w, h) {
     let x0 = w, y0 = h, x1 = -1, y1 = -1, n = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[y * w + x] > 24) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
@@ -275,6 +287,20 @@
         // the area to change = its outline grown (gold bars can be a bit bigger than the letters were), a soft edge. Alone, its
         // see-through parts were filled with its own colours (the red of the letters) - the edit model saw a red box and wrote
         // words of its own; and the result was clipped to the old letter shapes
+        // 3.373.0 (Tim: "when using ai to render text make sure it keeps inside the vanishing point grid, maybe convert to line drawing
+        // (save to temp) while keeping the layer in tact, before render"): a layer kept on a ⊞ plane (L.vp) - the AI gets its words
+        // FLAT, front-on, black-on-white-ish (its own colours on a white page - a temp picture; the layer is not touched), and the
+        // result (white keyed out) is put back onto the same plane, the same place and size: it can't spill off the grid
+        if (c && act.mode === "edit" && !act.bg && L.vp && E.vanish && E.vanish.flatOf && E.vanish.onPlane) {
+          const flat = E.vanish.flatOf(L), g = flat ? seenMask(flat) : null;
+          if (flat && g) {
+            const page = E.newCanvas(flat.width, flat.height), pg = page.getContext("2d"); pg.fillStyle = "#fff"; pg.fillRect(0, 0, page.width, page.height); pg.drawImage(flat, 0, 0);
+            const vp = JSON.parse(JSON.stringify(L.vp));
+            const post = (out) => { keyWhite(out); return E.vanish.onPlane(vp, out, flat); };
+            E.runAI({ prompt, editStyle, source: page, sel: g, whole: false, into: false, direct: true, keep: L, label: `✏ ${L.name} edit (on its plane)`, post });
+            return true;
+          }
+        }
         if (c && act.mode === "edit" && !act.bg && seenEdit(L, c)) {
           const g = seenMask(c);
           if (g) { E.runAI({ prompt, editStyle, sel: g, whole: false, into: false, direct: true, keep: L, label: `✏ ${L.name} edit` }); return true; }
@@ -302,6 +328,12 @@
       const m = new Uint8Array(c.width * c.height); let clear = false, any = false;
       for (let i = 0; i < m.length; i++) { const a = d[i * 4 + 3]; m[i] = a; if (a < 255) clear = true; if (a > 0) any = true; }
       return clear && any ? m : null;
+    }
+    /** 3.373.0: white made see-through in place (colour-to-alpha against white: a = the strongest channel's distance from white,
+        the colour un-mixed from the white) - the AI's result on its white page becomes the letters alone */
+    function keyWhite(c) {
+      const g = c.getContext("2d"); let im; try { im = g.getImageData(0, 0, c.width, c.height); } catch (e) { return; }
+      keyWhiteData(im.data); g.putImageData(im, 0, 0);
     }
     /** 3.372.0: edit this layer as seen (not alone)? a type / shape / 3D-text layer, or pixels covering under 60 % of their own box */
     function seenEdit(L, c) {
@@ -373,7 +405,7 @@
     E.promptLink = { linked, state, paint, toEditStyle, fromEditStyle, toImageMode, fromImageMode, openDock, takeOp };
   }
 
-  const PCPromptLink = { LINKED_MODES, linkedNow, goLabelFor, pickEditStyle, actionFor, bgPrompt, coverageOf, growMask, install };
+  const PCPromptLink = { LINKED_MODES, linkedNow, goLabelFor, pickEditStyle, actionFor, bgPrompt, coverageOf, growMask, keyWhiteData, install };
   if (typeof module !== "undefined" && module.exports) module.exports = PCPromptLink;
   else root.PCPromptLink = PCPromptLink;
 })(typeof window !== "undefined" ? window : globalThis);

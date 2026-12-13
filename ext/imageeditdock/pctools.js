@@ -494,12 +494,22 @@
 
     /* ---------------- type ---------------- */
     const FONTS = Object.keys(D.FONT_STACK).filter((f) => !/^(serif|sans-serif|monospace)$/.test(f));
-    let ta = null, taLayer = null;
+    let ta = null, taLayer = null, taAt = null;   // 3.373.0: taAt - where a text on a ⊞ plane / in the grid was double-clicked (its box floats there)
     function typeSettings() { return Object.assign({ font: S.typeFont, size: S.typeSize, weight: S.typeBold ? 700 : 400, italic: S.typeItalic, color: S.fg, align: S.typeAlign, leading: S.typeLeading, tracking: S.typeTracking },
       S.typeFx ? { fx: S.typeFx } : {}); }
     function placeTa() {
       if (!ta || !taLayer) return;
       const t = taLayer.text, b = D.textBox(t, ctx(taLayer.canvas));
+      // 3.373.0 (Tim: "allow text to be edited in place at all times even when inside a vanishing point grid"): a text on a ⊞ plane (L.vp)
+      // or in the open grid - the box to type in floats just above where it was double-clicked; the letters redraw on the plane as you type
+      if (taLayer.vp || (E.vanish && E.vanish.state && E.vanish.state())) {
+        const at = taAt || { x: b.x, y: b.y };
+        ta.classList.add("pcshaped");
+        ta.style.left = Math.max(0, S.panX + at.x * S.zoom - 80) + "px"; ta.style.top = Math.max(0, S.panY + at.y * S.zoom - 44) + "px";
+        ta.style.width = Math.max(200, Math.min(520, (String(t.str || "").length + 4) * 11)) + "px"; ta.style.height = "30px";
+        ta.style.font = D.fontCss(Object.assign({}, t, { size: 15, weight: 400, italic: false })); ta.style.lineHeight = "1.2"; ta.style.textAlign = "left";
+        return;
+      }
       // 2.397.0: path / warped / vertical / 3D text is drawn by pctext.js - the box to type in floats above it, plain
       // 2.449.0: so is a text with per-letter sizes / fonts (pcruns.js) - colours / lines only keep the box over the letters
       const runsOwn = root.PCRuns && root.PCRuns.owns(t);
@@ -564,6 +574,7 @@
       if (S.tool !== "move" || !S.w || ta) return;
       { const [px0, py0] = E.pos(ev); if (E.path3dDbl && E.path3dDbl(ev, px0, py0)) { ev.stopImmediatePropagation(); ev.preventDefault(); return; } }   // 3.84.0: ON a 3D path = 🧊 Orbit (pcpath3d.js)
       const [fx, fy] = E.pos(ev), i = textAt(fx, fy); if (i < 0) return;
+      if ((ev.ctrlKey || ev.metaKey) && S.layers[i].vp) return;   // 3.373.0: Ctrl+double-click on a text on a ⊞ plane = the grid with it (pcvanish.js)
       const H = root.PCHandles, b = E.handles && E.handles.box ? E.handles.box() : null;
       if (H && b && E.layer() === S.layers[i] && H.hitHandle(b, fx, fy, 7 / (S.zoom || 1))) return;   // on a handle: the handles' own double-click
       ev.stopImmediatePropagation(); ev.preventDefault();
@@ -572,7 +583,8 @@
     }, true);
     function editText(L, at) {
       endText();
-      taLayer = L;
+      taLayer = L; taAt = at && isFinite(at.x) && isFinite(at.y) ? { x: at.x, y: at.y } : null;
+      const onPlane = !!(L.vp || (E.vanish && E.vanish.state && E.vanish.state()));   // 3.373.0: the caret goes to the end (a click on the plane is not a place in the flat words)
       ta = doc.createElement("textarea"); ta.className = "pctext"; ta.spellcheck = !!(E.spellOn && E.spellOn()); ta.value = L.text.str;   // 3.46.0: spell check (pctypeset.js)
       // 2.602.0: a click INSIDE the text being typed moves the caret there (the browser's own) - it no longer reaches the
       // stage, which ended the typing
@@ -580,12 +592,13 @@
       ta.addEventListener("mousedown", (ev) => ev.stopPropagation());
       E.stage.appendChild(ta); placeTa();
       ta.oninput = () => { E.liveSet(L, (x) => { if (x.text.runs && root.PCRuns) x.text.runs = root.PCRuns.shiftRuns(x.text.runs, String(x.text.str || ""), ta.value); x.text.str = ta.value; }); placeTa(); };   // 2.449.0: the per-letter ranges follow the typing
+      if (onPlane) ta.addEventListener("input", () => { if (E.vanish && E.vanish.state && E.vanish.state() && E.vanish.syncItems && E.vanish.syncItems()) E.drawOverlay(); });   // 3.373.0: the grid's picture of it follows the words
       ta.onkeydown = (ev) => {
         ev.stopPropagation();
         if (ev.key === "Escape" || (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey))) { ev.preventDefault(); endText(); }
       };
       ta.onblur = () => setTimeout(() => { if (ta && doc.activeElement !== ta && !(E.keepTyping && E.keepTyping(doc.activeElement))) endText(); }, 120);   // 2.449.0: the options bar / Character panel keep it open
-      const pos = at && isFinite(at.x) && isFinite(at.y) ? caretAt(L, at.x, at.y) : null;
+      const pos = onPlane ? String(L.text.str || "").length : at && isFinite(at.x) && isFinite(at.y) ? caretAt(L, at.x, at.y) : null;
       setTimeout(() => {
         if (!ta) return;
         ta.focus();
@@ -603,11 +616,17 @@
     E.endText = endText;
     E.textEditing = () => (ta && taLayer ? { L: taLayer, ta } : null);      // 2.449.0: pcruns.js - the letters picked while typing
     E.placeText = () => placeTa();
-    E.editText = (L) => editText(L);                                         // 2.397.0: pctext.js (Type on a Path, the Shape dialog)
+    E.editText = (L, at) => editText(L, at);   // 3.373.0: + where (pcvanish.js - a text double-clicked in the grid)                                         // 2.397.0: pctext.js (Type on a Path, the Shape dialog)
     E.typeSettings = () => typeSettings();
+    /** 3.373.0: a layer's own pixel at (x, y) is drawn (alpha > 8) */
+    function litAt(L, x, y) {
+      const xi = Math.floor(x), yi = Math.floor(y); if (!L.canvas || xi < 0 || yi < 0 || xi >= L.canvas.width || yi >= L.canvas.height) return false;
+      try { return L.canvas.getContext("2d").getImageData(xi, yi, 1, 1).data[3] > 8; } catch (e) { return false; }
+    }
     function textAt(x, y) {
       for (let i = S.layers.length - 1; i >= 0; i--) {
         const L = S.layers[i]; if (L.type !== "text" || !D.shown(S.layers, L)) continue;
+        if (L.vp) { if (litAt(L, x, y)) return i; continue; }   // 3.373.0: a text on a ⊞ vanishing-point plane is hit on its letters where they are drawn
         if (root.PCText && root.PCText.wants(L.text)) { if (root.PCText.hit(L.text, x, y, ctx(L.canvas))) return i; continue; }   // 2.397.0: a path text is hit on its letters
         const b = D.textBox(L.text, ctx(L.canvas)); if (x >= b.x - 4 && x <= b.x + b.w + 4 && y >= b.y - 4 && y <= b.y + b.h + 4) return i;
       }

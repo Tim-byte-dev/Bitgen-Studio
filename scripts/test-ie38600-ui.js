@@ -51,7 +51,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.screenshot({ path: "/tmp/vp386.png" });
     const m3 = await ev(() => { const E = window.imageEditorInstance.E, P = window.PCVanish, V = E.vanish.state(), it = V.items[V.active], pl = P.planeOf(E.vanish.planes().find((x) => x.id === it.pl).q); return P.toPic(pl, ...P.itemPlanePt(it, 0.3, 0.5)); });
     const a3 = await T(m3[0], m3[1]); await p.mouse.dblclick(a3[0], a3[1]); await p.waitForTimeout(250);
-    check("a real double-click on the text on the grid opens its words (edit inside the grid)", await p.locator("#vpTStrIn").count() === 1);
+    // 3.373.0: no dialog any more - a box to type in right there, the grid stays open (test-vp373-ui)
+    check("a real double-click on the text on the grid opens its words (edit inside the grid - typed in place since 3.373.0)", await p.locator("#ieStage .pctext").count() === 1 && await ev(() => !!window.imageEditorInstance.E.vanish.state()));
+    await p.keyboard.press("Escape"); await p.waitForTimeout(150);
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: the test crashed - " + e.stack); }
   finally { await b.close(); }

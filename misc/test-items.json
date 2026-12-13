@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.373.0": [
+      {
+        "id": "ie-vp-type",
+        "text": "Image editor: put a type layer on a ⊞ Vanishing Point plane (Enter), then double-click its letters - a box to type in opens right there and the words redraw on the plane as you type; the letter you clicked stays put. Ctrl+double-click opens the grid with it instead",
+        "where": "Image editor ▸ Filter ▸ Vanishing Point ▸ a type layer on a plane"
+      },
+      {
+        "id": "ie-vp-grid-type",
+        "text": "Image editor: with the grid open (Filter ▸ Vanishing Point with the text picked), double-click the text on the grid - you type on it there, the grid stays open and its picture follows the words; Enter puts it back live on the plane (no second copy left underneath)",
+        "where": "Image editor ▸ Filter ▸ Vanishing Point"
+      },
+      {
+        "id": "ie-vp-ai",
+        "text": "Image editor: a type layer on a ⊞ plane picked, ✏ Edit \"make the text look like gold bars\" - the AI gets the words flat on white, and the gold result comes back on the same plane, inside the grid (not flat over it); the type layer stays as it was",
+        "where": "Image editor ▸ a type layer on a plane ▸ ✏ Edit"
+      }
+    ],
     "3.372.0": [
       {
         "id": "ie-text-edit-seen",

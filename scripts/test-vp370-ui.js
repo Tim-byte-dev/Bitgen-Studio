@@ -51,12 +51,12 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("the words changed with the grid closed (HELLO WORLD): redrawn ON the plane, more red than before", r2.str === "HELLO WORLD" && r2.n > r1.n && r2.inside / r2.n > 0.97 && r2.vp, { r1n: r1.n, r2 });
     await ev(() => window.imageEditorInstance.E.undo()); await p.waitForTimeout(300); const r3 = await red();
     check("Ctrl+Z: HELLO again, still on the plane", r3.str === "HELLO" && r3.vp && Math.abs(r3.n - r1.n) < r1.n * 0.05, r3);
-    // a double-click on the text: the grid again, the Sign on it at the same place, hidden meanwhile
+    // 3.373.0: a CTRL+double-click on the text: the grid again, the Sign on it at the same place, hidden meanwhile
     const pt = await ev(() => { const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.name === "Sign"), d = L.canvas.getContext("2d").getImageData(0, 0, 600, 400).data; for (let y = 0; y < 400; y++) for (let x = 0; x < 600; x++) { const i = (y * 600 + x) * 4; if (d[i + 3] > 200 && d[i] > 150 && d[i + 1] < 90) return [x, y]; } return null; });
     const T = async (x, y) => { const v = await ev(() => { const s = window.imageEditorInstance.state; return { z: s.zoom, x: s.panX, y: s.panY }; }); const r = await p.locator("#ieStage").boundingBox(); return [r.x + v.x + x * v.z, r.y + v.y + y * v.z]; };
-    const sp = await T(pt[0] + 0.5, pt[1] + 0.5); await p.mouse.dblclick(sp[0], sp[1]); await p.waitForTimeout(500);
+    const sp = await T(pt[0] + 0.5, pt[1] + 0.5); await p.keyboard.down("Control"); await p.mouse.dblclick(sp[0], sp[1]); await p.keyboard.up("Control"); await p.waitForTimeout(500);   // 3.373.0: a plain double-click types on it (test-vp373-ui); Ctrl+double-click = the grid
     const s4 = await ev(() => { const E = window.imageEditorInstance.E, V = E.vanish.state(), it = V && V.items[V.active], L = E.S.layers.find((x) => x.name === "Sign"); return { open: !!V, mode: V && V.mode, own: it && it.own === L.id, at: it && { pl: it.pl, u: it.u, v: it.v, k: it.k, rot: it.rot }, hidden: L.visible === false, vp: !!L.vp }; });
-    check("a double-click on the text: the grid opens again with the Sign on it, picked, at the same place on the same plane (hidden meanwhile)", s4.open && s4.mode === "place" && s4.own && s4.hidden && s4.at.pl === r1.vp.item.pl && Math.abs(s4.at.u - r1.vp.item.u) < 1e-6 && Math.abs(s4.at.k - r1.vp.item.k) < 1e-9, { s4, was: r1.vp.item });
+    check("a Ctrl+double-click on the text: the grid opens again with the Sign on it, picked, at the same place on the same plane (hidden meanwhile)", s4.open && s4.mode === "place" && s4.own && s4.hidden && s4.at.pl === r1.vp.item.pl && Math.abs(s4.at.u - r1.vp.item.u) < 1e-6 && Math.abs(s4.at.k - r1.vp.item.k) < 1e-9, { s4, was: r1.vp.item });
     await p.screenshot({ path: "/tmp/vp370.png" });
     await ev(() => window.imageEditorInstance.E.vanish.leave(false)); await p.waitForTimeout(300); const r5 = await red();
     check("✕ Cancel: back on the plane as it was (still live, shown)", r5.vp && r5.vis && r5.inside / r5.n > 0.97 && Math.abs(r5.n - r1.n) < r1.n * 0.05, r5);

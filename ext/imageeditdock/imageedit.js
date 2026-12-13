@@ -1962,7 +1962,7 @@
       if (S.tool === "poly" && S.pts.length >= 3) { closePoly(); return; }
       if (S.tool === "lasso" && S.lassoOpen && S.pts.length >= 3) { closeLasso(); return; }   // 2.830.0
       if (E.pathDbl) { const [px0, py0] = pos(e); if (E.pathDbl(e, px0, py0)) return; }   // 3.24.0: a node of the picked path deleted (pcpen.js)
-      if (E.vpDbl) { const [vx0, vy0] = pos(e); if (E.vpDbl(vx0, vy0)) return; }   // 3.370.0: a layer kept on a vanishing-point plane - the grid again (pcvanish.js)
+      if (E.vpDbl) { const [vx0, vy0] = pos(e); if (E.vpDbl(vx0, vy0, e.ctrlKey || e.metaKey)) return; }   // 3.373.0: a TEXT on a plane - a double-click types on it, Ctrl+double-click = the grid   // 3.370.0: a layer kept on a vanishing-point plane - the grid again (pcvanish.js)
       const T = E.tools[S.tool]; if (T && T.dblclick) { const [fx, fy] = pos(e); T.dblclick(e, fx, fy); }
     });
     stage.addEventListener("wheel", (e) => {
@@ -2697,7 +2697,7 @@
       if (!pend) { S.busy = true; $("kxRun").disabled = true; discardResults(true); }
       // 2.437.0: ✨ Generate Fill in Shape / in Mask (pcgenfill.js) - the result goes onto that layer (clipped / masked)
       const ctxInfo = { box, cropMask, whole, feather: whole || S.genInto || clip || opt.hardEdge ? 0 : S.feather, mode, prompt, into: S.genInto || null, label: opt.label || "", source: source || null,   // 2.836.0: opt.hardEdge - nothing outside a shaped selection; 3.124.0: that note had swallowed mode, prompt, into, label and source
-        orig: origData, mp, soft: false,                                                          // 2.552.0
+        orig: origData, mp, soft: false, post: typeof opt.post === "function" ? opt.post : null,   // 3.373.0: opt.post(canvas) - the finished layer's picture changed (pcpromptlink: onto a ⊞ plane)                                                          // 2.552.0
         cut3d: cut3dFor(whole, mode),                                                            // 3.145.0: a 3D layer edited - the result cut out
         blendInto: !S.genInto && opt.into && mode === "generate" && layer() ? layer().id : null };   // 2.444.0: ✔ Apply = into that layer
       S.genInto = null;
@@ -2902,6 +2902,7 @@
       }
       g.drawImage(patch, I.box.x, I.box.y);
       if (I.cut3d) try { cutOut(c, I.cut3d); } catch (e) { /* kept as it came */ }   // 3.145.0
+      if (I.post) try { const o = I.post(c); if (o) return o; } catch (e) { /* kept as it came */ }   // 3.373.0
       return c;
     }
     function renderResults() {

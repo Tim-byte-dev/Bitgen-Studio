@@ -127,7 +127,7 @@ check("pcdoc: a shaped text is drawn / boxed by pctext; styled() draws the overl
   /root\.PCText\.wants\(L\.text\)\) root\.PCText\.draw\(g, L\.text\)/.test(PD) && /if \(PS\) body = PS\.overlays\(env, st, content, W, H\);/.test(PD)
   && PD.indexOf("PS.satinCanvas") < PD.indexOf('[["innerGlow", false], ["innerShadow", true]]') && PD.indexOf('[["innerGlow", false], ["innerShadow", true]]') < PD.indexOf("PS.drawBevel") && PD.indexOf("PS.drawBevel") < PD.indexOf("const sk = st.stroke;"));
 check("pctools: the Type tool's textAt hits a path text on its letters; Image Size scales a path; E.editText / E.typeSettings for pctext; the typing box floats above shaped text",
-  /root\.PCText\.hit\(L\.text, x, y, ctx\(L\.canvas\)\)/.test(PT) && /root\.PCText\.scalePath\(L\.text, kx, ky\)/.test(PT) && /E\.editText = \(L\) => editText\(L\)/.test(PT) && /ta\.classList\.add\("pcshaped"\)/.test(PT));
+  /root\.PCText\.hit\(L\.text, x, y, ctx\(L\.canvas\)\)/.test(PT) && /root\.PCText\.scalePath\(L\.text, kx, ky\)/.test(PT) && /E\.editText = \(L(, at)?\) => editText\(L(, at)?\)/.test(PT) && /ta\.classList\.add\("pcshaped"\)/.test(PT));
 check("pcpsd: Bevel & Emboss and Satin go to / come from a PSD now (only a pattern overlay is left out)", /fx\.bevel = \{ enabled: true/.test(PS) && /fx\.satin = \{ enabled: true/.test(PS) && /\["patternOverlay"\]\.filter/.test(PS));
 check("docs/shortcuts.json: T cycles the three type tools", /"T  \(Shift\+T cycles\)",\s*"Horizontal Type · Vertical Type · Type on a Path"/.test(read("docs", "shortcuts.json")));
 check("a filter with a centre (Lens Flare, Swirl, Radial Blur): a click on the picture places it - before the tools see the click, removed on OK / Cancel",

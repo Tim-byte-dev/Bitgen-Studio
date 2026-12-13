@@ -510,26 +510,56 @@
       if (!p || !plOf(p) || !L.canvas) return false;
       const c = L.canvas, t = newCanvas(c.width, c.height); paintFlat(t.getContext("2d"), t);
       const g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height);
-      const pic = canvasPicture(t); if (!pic) return true;
-      const R = render({ items: [Object.assign({}, it0, { canvas: pic, w: pic.width, h: pic.height })], stamp: newCanvas(S.w, S.h), view: null, dirty: true });
+      const bx = drawnBox(t); if (!bx) return true;
+      // 3.373.0: L.vp.ref - where the words' middle was (flat) when they were put on the plane: typing more keeps every letter where it was
+      // on the plane (a left-aligned line grows to the right, as it does flat) - it used to grow from its middle, the letters sliding
+      if (!L.vp.ref) L.vp.ref = { cx: (bx.x0 + bx.x1) / 2, cy: (bx.y0 + bx.y1) / 2 };
+      const pic = cropTo(t, bx);
+      const R = render({ items: [Object.assign(shiftFor(it0, bx, L.vp.ref), { canvas: pic, w: pic.width, h: pic.height })], stamp: newCanvas(S.w, S.h), view: null, dirty: true });
       if (R) g.drawImage(R, 0, 0);
       return true;
     }
     liveDraw = drawLive;
+    /** 3.373.0: the grid opened again with a live layer (L.vp) on it at its place (Ctrl+double-click it, or Filter ▸ Vanishing Point with it picked) */
+    function reopen(L) {
+      enter(); if (!V) return false;
+      if (!V.items.some((it) => it.own === L.id)) { V.auto = null; place(L); }
+      V.mode = "place"; V.active = V.items.findIndex((it) => it.own === L.id); E.renderOptions(); E.drawOverlay();
+      say(`🖼 ${L.name} back on the grid - drag it to move it on the plane${L.type === "text" ? ", double-click it to type" : ""}, Enter puts it back`);
+      return true;
+    }
+    /** 3.373.0: a layer kept on a plane drawn FLAT (as if it were not on one) - a canvas of the picture's size; the layer is left as it was */
+    function flatOf(L) {
+      if (!L || !L.vp || !L.canvas) return null;
+      const vp = L.vp; let out = null;
+      try { L.vp = null; D.rasterize(L); out = newCanvas(L.canvas.width, L.canvas.height); out.getContext("2d").drawImage(L.canvas, 0, 0); }
+      finally { L.vp = vp; D.rasterize(L); }
+      return out;
+    }
+    /** 3.373.0: a flat picture of the picture's size put onto the plane the way L.vp's item sits (its folds, clipped to the planes) - null when the plane is gone */
+    function onPlane(vp, flat, ref) {
+      const it0 = vp && vp.item, p = it0 && planes().find((x) => x.id === it0.pl);
+      if (!p || !plOf(p) || !flat) return null;
+      const bR = drawnBox(flat); if (!bR) return null;
+      // a result bigger / smaller than the words keeps the same place and size per pixel: its middle moved by how far its box's middle
+      // is from where the words' middle was (vp.ref, or ref = the flat words' picture) - pcvanish's items sit by their middle
+      const bB = vp.ref ? null : ref ? drawnBox(ref) : null, r0 = vp.ref || (bB ? { cx: (bB.x0 + bB.x1) / 2, cy: (bB.y0 + bB.y1) / 2 } : null);
+      const pic = cropTo(flat, bR), it = Object.assign(shiftFor(it0, bR, r0), { canvas: pic, w: pic.width, h: pic.height });
+      const R = render({ items: [it], stamp: newCanvas(S.w, S.h), view: null, dirty: true });
+      const c = newCanvas(S.w, S.h); if (R) c.getContext("2d").drawImage(R, 0, 0); return c;
+    }
     /** 3.370.0: a double-click on a live layer (L.vp) with the grid closed = the grid again, that layer on it (the words to edit for type) */
-    E.vpDbl = (x, y) => {
+    E.vpDbl = (x, y, grid) => {   // 3.373.0: grid (Ctrl held) - a TEXT goes back on the grid too; otherwise a text is typed on where it is
       if (V || !S.w) return false;
       for (let i = S.layers.length - 1; i >= 0; i--) {
         const L = S.layers[i]; if (!L || L.visible === false || !L.vp || !L.canvas) continue;
-        const xi = Math.floor(x), yi = Math.floor(y);   // 3.370.0: the pixel the point is in (round picked the next one at a glyph's edge) if (xi < 0 || yi < 0 || xi >= L.canvas.width || yi >= L.canvas.height) continue;
+        const xi = Math.floor(x), yi = Math.floor(y);   // 3.370.0: the pixel the point is in (round picked the next one at a glyph's edge)
+        if (xi < 0 || yi < 0 || xi >= L.canvas.width || yi >= L.canvas.height) continue;   // 3.373.0: this check had been swallowed by the note above
         let a = 0; try { a = L.canvas.getContext("2d").getImageData(xi, yi, 1, 1).data[3]; } catch (e) { a = 0; }
         if (a <= 8) continue;
         S.active = i; if (E.renderLayersPanel) E.renderLayersPanel();
-        enter(); if (!V) return false;
-        if (!V.items.some((it) => it.own === L.id)) { V.auto = null; place(L); }
-        V.mode = "place"; V.active = V.items.findIndex((it) => it.own === L.id); E.renderOptions(); E.drawOverlay();
-        say(`🖼 ${L.name} back on the grid - drag it, ✎ edit it on the bar (double-click: the words), Enter puts it back`);
-        return true;
+        if (!grid && L.type === "text" && L.text && E.editText) { E.editText(L, { x, y }); return true; }
+        return reopen(L);
       }
       return false;
     };
@@ -545,7 +575,10 @@
       if (live.length) {
         const put = () => { for (const it of live) { const L = liveL(it); if (apply) L.vp = { item: pickItem(it) }; else if (it.vpWas) L.vp = it.vpWas; D.rasterize(L); } };
         if (apply) E.structOp("Vanishing Point: " + live.map((it) => it.name).join(", ") + " on the grid", () => { put(); }); else put();
-        if (apply) say(`Vanishing Point: ${live.map((it) => it.name).join(", ")} on its plane - still editable (double-click it to open the grid again)`);
+        if (apply) say(`Vanishing Point: ${live.map((it) => it.name).join(", ")} on its plane - still editable (double-click it to type, Ctrl+double-click for the grid)`);
+        // 3.373.0: and NOT also baked into a new "Vanishing Point" layer below (3.370.0 left them in v.items - a second, dead copy of the
+        // words sat under the live ones, so after an edit the old words showed through)
+        v.items = v.items.filter((it) => !live.includes(it)); v.dirty = true;
       }
       if (apply && own.length) {                         // 3.78.0: each layer put into perspective gets its own pixels replaced (one undo step)
         const view = { zoom: S.zoom, panX: S.panX, panY: S.panY, userView: S.userView };
@@ -776,6 +809,22 @@
     /* ---- placing */
     function layerPicture(L) { return L && L.canvas ? canvasPicture(L.canvas) : null; }
     /** 3.370.0: a canvas's visible part (its alpha box) | null */
+    /** 3.373.0: the box of a picture's drawn pixels (alpha > 8) | null */
+    function drawnBox(c) {
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      return x1 < 0 ? null : { x0, y0, x1, y1 };
+    }
+    /** 3.373.0: a picture's part in box b */
+    function cropTo(c, b) { const w = b.x1 - b.x0 + 1, h = b.y1 - b.y0 + 1, o = newCanvas(w, h); o.getContext("2d").drawImage(c, b.x0, b.y0, w, h, 0, 0, w, h); return o; }
+    /** 3.373.0: an item moved on its plane by how far a flat picture's middle (box b) is from ref {cx, cy} (flat pixels -> plane units) */
+    function shiftFor(it, b, ref) {
+      const o = Object.assign({}, it); if (!b || !ref) return o;
+      const dx = ((b.x0 + b.x1) / 2 - ref.cx) * it.k * (it.sx || 1), dy = ((b.y0 + b.y1) / 2 - ref.cy) * it.k * (it.sy || 1);
+      const a = (+it.rot || 0) * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a);
+      o.u = +it.u + dx * c - dy * sn; o.v = +it.v + dx * sn + dy * c; return o;
+    }
     function canvasPicture(c) {
       const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
       let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
@@ -796,7 +845,7 @@
       const gw = Math.max(pl.W, (() => { const b = boxOf(group(p)); return b.x1 - b.x0; })());   // 3.78.0: on a strip of a curve - sized to the whole surface
       const k = Math.min(gw * 0.6 / pic.width, pl.H * 0.6 / pic.height);
       V.hist.push({ items: V.items.map((x) => Object.assign({}, x)) });
-      const at = was && planes().some((x) => x.id === was.item.pl) ? pickItem(was.item) : { pl: p.id, u: pl.W / 2, v: pl.H / 2, k, rot: 0 };   // 3.370.0
+      const at = was && planes().some((x) => x.id === was.item.pl) ? pickItem(shiftFor(was.item, was.ref ? drawnBox(L.canvas) : null, was.ref)) : { pl: p.id, u: pl.W / 2, v: pl.H / 2, k, rot: 0 };   // 3.370.0; 3.373.0: where its letters are now (typed on since)
       V.items.push(Object.assign({ canvas: pic, w: pic.width, h: pic.height, name: L.name, src: L.id, sig: sigOf(L), cv: L.canvas }, at, own ? { own: L.id } : {}, was ? { vpWas: was } : {}));
       V.active = V.items.length - 1; V.mode = "place"; changed(); E.renderOptions();
       say(`🖼 ${L.name} is on the plane - drag it on the plane; Size / Turn on the bar`);
@@ -1167,7 +1216,9 @@
       },
       hover() { /* the stamp's brush follows the pointer (drawn in the overlay) */ },
       /** 3.86.0: a double-click on a text on the grid = change its words (edit inside the grid) */
-      dblclick(e, x, y) { if (!V || V.mode !== "place") return; const hit = itemAt(x, y); if (!hit) return; V.active = hit.i; E.renderOptions(); if (!editWords()) say("✎ edit it on the bar or in Properties - it follows on the grid"); },
+      dblclick(e, x, y) { if (!V || V.mode !== "place") return; const hit = itemAt(x, y); if (!hit) return; V.active = hit.i; E.renderOptions();
+        { const it = V.items[hit.i], oid = it ? (it.own != null ? it.own : it.src) : null, OL = oid != null ? S.layers.find((l) => l.id === oid) : null;   // 3.373.0: a type layer in the grid - type on it right there
+          if (OL && OL.type === "text" && OL.text && E.editText) { E.editText(OL, { x, y }); return; } } if (!editWords()) say("✎ edit it on the bar or in Properties - it follows on the grid"); },
       key(e) {
         if (!V) return false;
         if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) { undoStep(); return true; }
@@ -1229,10 +1280,10 @@
         }
         return baseSet.apply(this, arguments);
       }; }
-    E.ui.addCmd("flt.vanish", "Vanishing Point…", "Alt+Ctrl+V", () => enter(), { enabled: () => !!S.w }, ["Filter", "flt.liquify"]);
+    E.ui.addCmd("flt.vanish", "Vanishing Point…", "Alt+Ctrl+V", () => { const L = E.layer(); if (!V && L && L.vp && L.canvas) reopen(L); else enter(); },   /* 3.373.0: a layer on a plane picked - the grid with it on it */ { enabled: () => !!S.w }, ["Filter", "flt.liquify"]);
     // 3.77.0 (Tim: "when user clicks selects a layer and right clicks, add filters->vanishing point to the context menu, that
     // will be the layer the vanishing point applies to")
-    E.ui.addCmd("flt.vanishlayer", "Vanishing Point…", "", () => { const L = E.layer(); enter({ target: L ? L.id : null }); }, { enabled: () => !!(S.w && E.layer()) });
+    E.ui.addCmd("flt.vanishlayer", "Vanishing Point…", "", () => { const L = E.layer(); if (L && L.vp && L.canvas && !V) { reopen(L); return; } enter({ target: L ? L.id : null }); }, { enabled: () => !!(S.w && E.layer()) });
     const sub = { label: "Filters", items: ["flt.vanishlayer"] };
     E.ui.layerCtxItems = (E.ui.layerCtxItems || []).concat([sub]);
     E.ui.stageCtxItems = (E.ui.stageCtxItems || []).concat([sub]);
@@ -1282,7 +1333,7 @@
       say(`⤓ extracted ${pcs.length > 1 ? pcs.length + " joined planes, unfolded" : "the plane"} flat - ${ex.W} × ${ex.H} px${k < 1 ? ` (shown at ${Math.round(k * 100)} %)` : ""} on a new layer "${N ? N.name : ""}"`);
       return { layer: N, W: ex.W, H: ex.H, planes: pcs.length };
     }
-    E.vanish = { extract: (at) => extract(at), syncItems: () => syncItems(), enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf, curve, reach: (p) => reach(p), addPreset, onItemPlane: (it, x, y) => onItemPlane(it, x, y), srcCached: () => !!srcCache, tearTo: (p, d, l) => tearTo(p, d, l), gridToLayer: () => gridToLayer(), measures: () => (V ? V.measures || [] : []), mqRun: (f) => mqRun(f), pieces: (id) => pcsOf(id) };
+    E.vanish = { flatOf, onPlane, reopen, extract: (at) => extract(at), syncItems: () => syncItems(), enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf, curve, reach: (p) => reach(p), addPreset, onItemPlane: (it, x, y) => onItemPlane(it, x, y), srcCached: () => !!srcCache, tearTo: (p, d, l) => tearTo(p, d, l), gridToLayer: () => gridToLayer(), measures: () => (V ? V.measures || [] : []), mqRun: (f) => mqRun(f), pieces: (id) => pcsOf(id) };
   }
 
   let liveDraw = null;   // 3.370.0: set by install - pcdoc.js rasterize asks PCVanish.drawLive for a layer kept on a plane (L.vp)
