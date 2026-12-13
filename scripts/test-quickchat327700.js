@@ -28,7 +28,7 @@ let seen = null; L.setComplete(async (y) => { seen = y.messages; return { ok: tr
   // tidy: drop the three turns this test added
   const fsP = path.join(core.pDir("chat"), "quick", ctx + ".json"), all = L.history(ctx); fs.writeFileSync(fsP, JSON.stringify(all.slice(0, before), null, 1));
   const S = read("static", "quickchat.js"), R = read("routes", "quickChat.js");
-  check("quickchat.js: locked (lockIn every 300 ms while open, on open / its docker changed), clicks elsewhere do not move it while open", /setInterval\(\(\) => \{ if \(S\.built && isOpen\(\)\) lockIn\(\); \}, 300\)/.test(S) && /lockIn\(true\)/.test(S) && /if \(S\.auto && S\.built && !isOpen\(\)\) setCtx\(c\)/.test(S));
+  check("quickchat.js: locked (lockIn every 300 ms while open, on open / its docker changed), clicks elsewhere do not move it while open", /setInterval\(\(\) => \{ if \(S\.built && isOpen\(\)\) lockIn\(\); \}, 300\)/.test(S) && /lockIn\(true\)/.test(S) && /if \(S\.auto && S\.built && \(!isOpen\(\) \|\| S\.ctx === "general"\)\) setCtx\(c\)/.test(S));   // 3.364.0: a docker's own chat stays locked; a General one follows the click
   check("…your generate in the chat (POST /api/quick/note), ↻ Retry + ⧉ Copy under your turns, ⧉ under replies", /\/api\/quick\/note/.test(S) && /data-qp="retry"/.test(S) && /data-qp="copy"/.test(S) && /app\.post\("\/api\/quick\/note"/.test(R));
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

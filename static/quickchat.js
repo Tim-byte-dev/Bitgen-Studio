@@ -50,7 +50,11 @@
  *   ⤓ Import character… (.zip files from the original bitGen, as the character bar's ⤓ IMPORT). Both the assistant and the characters
  *   read the Help when you ask how to do something (lib/helpRecall.js).
  * Pure (Node: scripts/test-quickchat326500.js, test-quickchat327700.js, test-quickchat328500.js, test-llmchat348.js): promptOf, ctxFromIds,
- *   typesFor, gmOf, readLines, HOSTS, clampIn, IE_OPS, editOptions, whoOptions. */
+ * 3.364.0 (Tim: "the quick prompt should also have an edit mode to edit layers in image-editor"): it had ✏ Edit - but only as the
+ *   image editor's chat, and opened from the status bar before clicking a docker it stayed on 💬 General (Image / Video / LLM). Now it
+ *   opens as the image editor's when a picture is open there (and no docker was clicked yet), and a General chat follows the docker
+ *   you click into (a docker's own chat still stays locked to it).
+ *   typesFor, gmOf, readLines, HOSTS, clampIn, IE_OPS, editOptions, whoOptions, startCtx. */
 (function (root) {
   "use strict";
   const CTX = { imageedit: "🖼 Image editor", timeline: "🎞 Timeline", audio: "🎶 Audio", sketcher: "📏 Sketcher", general: "💬 General" };
@@ -85,6 +89,9 @@
     return null;
   }
   const typesFor = (ctx) => FOR[ctx] || FOR.general;
+  /** 3.364.0: the chat's docker when it opens: from the image editor = its own; else the last docker clicked; nothing clicked yet but a
+   *  picture open in the image editor = the image editor (so ✏ Edit is there) (pure) */
+  const startCtx = (o) => (o.ieFocus ? "imageedit" : o.last && o.last !== "general" ? o.last : o.iePicture ? "imageedit" : o.last || "general");
   /** the prompt docker's Generate mode for a type (pure) */
   const gmOf = (type) => (type === "video" ? "video" : type === "music" ? "audio" : type === "llm" ? "chat" : "image");
   /** NDJSON text -> the whole lines in it + the unfinished rest (pure) */
@@ -109,7 +116,7 @@
       + (names.length ? `<optgroup label="🎭 Your characters - specialists">${names.map((n) => `<option value="${e(n)}"${n === picked ? " selected" : ""}>🎭 ${e(n)}</option>`).join("")}</optgroup>` : "")
       + `<option value="__new">＋ Add new character…</option><option value="__import">⤓ Import character…</option>`;
   }
-  const api = { CTX, TYPES, HOSTS, promptOf, ctxFromIds, typesFor, gmOf, readLines, clampIn, IE_OPS, editOptions, whoOptions };
+  const api = { CTX, TYPES, HOSTS, promptOf, ctxFromIds, typesFor, startCtx, gmOf, readLines, clampIn, IE_OPS, editOptions, whoOptions };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = api; return; }
 
@@ -279,6 +286,8 @@
   /** 3.281.0 (Tim: "when image-editor is in focus, confine quick prompt docker to the image-editor docker"): the image editor in its full
    *  screen / 🎨 focus mode, or the keyboard in it */
   const ieFull = () => !!(doc.body && (doc.body.classList.contains("ie-full") || doc.body.classList.contains("ie-focus")));
+  /** 3.364.0: a picture is open in the image editor and its docker shows */
+  const iePicture = () => { const E = root.imageEditorInstance && root.imageEditorInstance.E, d = $("imageeditdock"); return !!(E && E.S && E.S.w && d && !d.classList.contains("dockgone")); };
   const ieFocus = () => { if (ieFull()) return true; const a = doc.activeElement; return !!(a && a.closest && a.closest("#imageeditdock")); };
   /** keep the floating window inside its docker; first = it was just opened / its docker changed (put it in the docker's lower right) */
   function lockIn(first) {
@@ -488,14 +497,14 @@
     const t = e.target; if (!t || !t.closest || t.closest("#qpPanel")) return;
     const ids = []; for (let n = t; n && n !== doc.body; n = n.parentElement) if (n.id) ids.push(n.id);
     const c = ctxFromIds(ids); if (!c) return;
-    S.last = c; if (S.auto && S.built && !isOpen()) setCtx(c);   // 3.277.0: while open it stays with its docker (locked)
+    S.last = c; if (S.auto && S.built && (!isOpen() || S.ctx === "general")) setCtx(c);   // 3.277.0: while open it stays with its docker (locked); 3.364.0: a General chat follows the docker clicked
     const o = $("qpCtx") && $("qpCtx").querySelector('option[value="auto"]'); if (o) o.textContent = "Auto - " + CTX[c];
   }
   function toggle(on) {
     panel();
     if (docked()) root.SecFloat.show(SFID, on);
     else { const p = $("qpPanel"); p.hidden = on === undefined ? !p.hidden : !on; const b = $("tQp"); if (b) b.classList.toggle("on", !p.hidden); }
-    if (isOpen()) { if (ieFocus()) setCtx("imageedit"); else if (S.auto) setCtx(S.last); lockIn(true); focusBox(); }   // 3.281.0: opened from the image editor = its own
+    if (isOpen()) { if (ieFocus()) setCtx("imageedit"); else if (S.auto) setCtx(startCtx({ last: S.last, iePicture: iePicture() })); lockIn(true); focusBox(); }   // 3.281.0: opened from the image editor = its own; 3.364.0: a picture open there = its own too
     return isOpen();
   }
   function key(e) {   // Ctrl+Shift+Space anywhere (typing too - it types nothing); 3.265.1: was Ctrl+Space (Tim: "so we can call it in fullscreen mode")

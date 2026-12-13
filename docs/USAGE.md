@@ -12304,6 +12304,18 @@ Every day someone is available now shows **their times**; a day off or unavailab
 
 A person's page also **totals their hours** for the month (*17 days on · 136 h*; a night shift past midnight is counted right).
 
+### ✏ Edit in the LLM chat, wherever you open it (3.364.0)
+
+The 💬 **LLM chat** (the quick prompt, Ctrl+Shift+Space or the status bar) has had **✏ Edit** for the image editor since 3.285.0, but
+only as the image editor's own chat. Opened from the status bar before you had clicked into a docker, it stayed on **💬 General** (Image,
+Video, LLM), so there was no way to edit a layer. Now:
+
+- **A picture open in the image editor and no docker clicked yet:** it opens as the **image editor's chat**, with ✏ Edit first. Pick a
+  layer, say what to change ("remove the ceiling light") and press ✏ Edit; the result comes into the image editor's ✏ results, and ✓ Apply
+  keeps it as a layer. 🔁 Refine and 🖼 New background are there too.
+- **A General chat follows you:** click into a docker and it becomes that docker's chat (the image editor's, the timeline's …).
+- **A docker's own chat stays put:** an image editor or timeline chat stays locked to its docker, as before.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

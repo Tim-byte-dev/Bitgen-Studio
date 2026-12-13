@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.364.0": [
+      {
+        "id": "llmchat-edit",
+        "text": "Open a picture in the image editor, then 💬 LLM chat on the status bar (or Ctrl+Shift+Space): it opens as the image editor's chat with ✏ Edit picked - pick a layer, type \"remove the ceiling light\", ✏ Edit",
+        "where": "Status bar ▸ 💬 LLM chat"
+      },
+      {
+        "id": "llmchat-follow",
+        "text": "With the LLM chat open on 💬 General, click into the image editor: it switches to the image editor's kinds (✏ Edit, 🔁 Refine, 🖼 New background …)",
+        "where": "💬 LLM chat ▸ the docker list"
+      },
+      {
+        "id": "site-labels",
+        "text": "tigerart.com.au ▸ Features: the new Lighting in the image editor section (your three pictures) and ✓ Tested / Untested on every feature - after /b_admin/ ▸ Update",
+        "where": "tigerart.com.au/features.php"
+      }
+    ],
     "3.363.0": [
       {
         "id": "roster-times",
