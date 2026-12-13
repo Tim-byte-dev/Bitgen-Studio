@@ -54,7 +54,9 @@
  *   image editor's chat, and opened from the status bar before clicking a docker it stayed on 💬 General (Image / Video / LLM). Now it
  *   opens as the image editor's when a picture is open there (and no docker was clicked yet), and a General chat follows the docker
  *   you click into (a docker's own chat still stays locked to it).
- *   typesFor, gmOf, readLines, HOSTS, clampIn, IE_OPS, editOptions, whoOptions, startCtx. */
+ *   typesFor, gmOf, readLines, HOSTS, clampIn, IE_OPS, editOptions, whoOptions, startCtx.
+ * 3.370.0: ✏ Edit's right ▾ follows the prompt docker's own style whenever that one can edit (editOptions cur first, the
+ *   quick prompt's last pick only after) - it kept its old pick when the list refilled and pushed it onto the prompt docker. */
 (function (root) {
   "use strict";
   const CTX = { imageedit: "🖼 Image editor", timeline: "🎞 Timeline", audio: "🎶 Audio", sketcher: "📏 Sketcher", general: "💬 General" };
@@ -65,10 +67,11 @@
   const IE_OPS = { edit: { op: "edit", editOnly: true }, refine: { op: "refine", editOnly: false }, background: { op: "background", editOnly: true } };
   /** the styles a ✏ Edit can use: [{value, text}] + the edit engines' ids -> {list, pick} (the current one when it can edit, else the
    *  Qwen Image 2.1 edit one by name); no engines known = the list as it is (pure) */
-  function editOptions(opts, engineIds, cur) {
+  function editOptions(opts, engineIds, cur, alt) {   // 3.370.0: alt = the quick prompt's own last pick, used only when cur (the prompt docker's) cannot edit
     const ids = new Set(engineIds || []), list = ids.size ? (opts || []).filter((o) => ids.has(o.value)) : (opts || []).slice();
     const by = (re) => (list.find((o) => re.test(String(o.text || ""))) || {}).value;
-    const pick = list.some((o) => o.value === cur) ? cur : by(/qwen[\s-]*image[\s-]*2\.1[\s-]*edit/i) || by(/qwen.*edit/i) || by(/\bedit\b/i) || (list[0] || {}).value || "";
+    const has = (v) => v != null && v !== "" && list.some((o) => o.value === v);
+    const pick = has(cur) ? cur : has(alt) ? alt : by(/qwen[\s-]*image[\s-]*2\.1[\s-]*edit/i) || by(/qwen.*edit/i) || by(/\bedit\b/i) || (list[0] || {}).value || "";
     return { list, pick };
   }
   /** the part of a reply to generate from: a ```image / video / prompt / music fence, else the whole reply (pure) */
@@ -256,7 +259,7 @@
     const IO = S.ctx === "imageedit" ? IE_OPS[t] : null;
     if (IO && IO.editOnly) {   // 3.285.0: only the styles that can edit; picked: the prompt docker's when it can, else Qwen Image 2.1 edit
       const IE = root.imageEditorInstance && root.imageEditorInstance.E, ids = IE && IE.S && IE.S.engines && IE.S.engines.edit ? IE.S.engines.edit.map((x) => x.id) : [];
-      const eo = editOptions([...src.options].filter((o) => !o.disabled).map((o) => ({ value: o.value, text: o.textContent })), ids, keep && was ? was : src.value);
+      const eo = editOptions([...src.options].filter((o) => !o.disabled).map((o) => ({ value: o.value, text: o.textContent })), ids, src.value, keep ? was : null);   // 3.370.0: the prompt docker's own pick first - the quick prompt kept an old one and pushed it back (Tim: the quick prompt returns nonsense)
       dst.innerHTML = eo.list.map((o) => `<option value="${esc(o.value)}">${esc(o.text)}</option>`).join("") || `<option value="">(no edit style - install Qwen Image 2.1 edit)</option>`;
       dst.value = eo.pick;
     } else {

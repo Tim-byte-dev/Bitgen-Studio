@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.370.0": [
+      {
+        "id": "ie-palette-views",
+        "text": "Image editor ▸ the views on the top strip: switch ✒ Vector, 🖼 Image, 📝 WP and 🌐 Web View - the vertical colour palette strip stays in all of them (Window ▸ Colour Palette still hides it when you want)",
+        "where": "Image editor ▸ the top strip's views"
+      },
+      {
+        "id": "ie-vp-live",
+        "text": "Image editor: a type layer, Filter ▸ ⊞ Vanishing Point, put it on a plane ▸ Enter - the words sit on the plane AND stay type: edit them (Character / Properties) and they are redrawn on the plane; double-click the text to open the grid again and move it",
+        "where": "Image editor ▸ Filter ▸ Vanishing Point"
+      },
+      {
+        "id": "ie-pending-generate",
+        "text": "Image editor open with a picture, the prompt docker on ✨ Generate (no selection) ▸ Generate: the picture waits in ⏳ Pending - ✔ Apply puts it in as a layer, 🗑 throws it away",
+        "where": "Prompt docker ▸ Generate with the image editor open"
+      },
+      {
+        "id": "quick-edit-style",
+        "text": "Image editor: pick an edit style in the prompt docker, then the quick prompt's ✏ Edit - its right ▾ shows the same style and the result matches what the prompt docker's own Edit gives",
+        "where": "Quick prompt ▸ ✏ Edit in the image editor"
+      }
+    ],
     "3.369.0": [
       {
         "id": "audiocpp-own-build",

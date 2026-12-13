@@ -180,6 +180,7 @@
   DEEP.push("vblend");     // 3.97.0: + a blend (pcblend.js)
   DEEP.push("lpaint");     // 3.114.0: + a Live Paint group's fills (pclivepaint.js)
 DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
+  DEEP.push("vp");         // 3.370.0: a type / shape layer kept ON a vanishing-point plane (pcvanish.js drawLive) comes back on undo
   DEEP.push("repeat");     // 3.76.0: + a pattern's settings (pcrepeat.js - its 3D path too) come back on undo
   function snapLayer(L) {
     const s = { L };
@@ -357,6 +358,9 @@ DEEP.push("sym");        // 3.94.0: + vector symmetry (pcvsym.js)
     if (L.type === "smart") { if (L.smart && root.PCSmart) root.PCSmart.render(L); return; }   // 2.422.0: from its source (cached)
     // 2.608.0: a WARP GRID on a text / shape layer (pclivewarp.js): its plain picture (painted only when it changed) warped
     if (root.PCLiveWarp && root.PCLiveWarp.on(L) && root.PCLiveWarp.draw(L, () => paint(L, g, c))) { if (L.sym && root.PCVSym) root.PCVSym.replicate(L, c); L.ver = (L.ver || 0) + 1; return; }
+    // 3.370.0 (Tim: "when press enter it puts the text in the right position, but edit in place stops working and the vp grid
+    // dissappears"): a type / shape layer applied onto a vanishing-point plane stays live - drawn flat, then put onto its plane
+    if (L.vp && root.PCVanish && root.PCVanish.drawLive && root.PCVanish.drawLive(L, (g2, c2) => paint(L, g2, c2))) { L.ver = (L.ver || 0) + 1; return; }
     paint(L, g, c);
     if (L.vblend && root.PCBlend) root.PCBlend.draw(g, L);   // 3.97.0: a blend - the shapes between its two ends (pcblend.js)
     if (L.sym && root.PCVSym) root.PCVSym.replicate(L, c);   // 3.94.0: vector symmetry - the mirror copies (pcvsym.js)

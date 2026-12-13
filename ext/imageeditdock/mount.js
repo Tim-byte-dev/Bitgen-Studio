@@ -275,16 +275,23 @@ window.H3OnGenerated = async function (info) {
   }
   const pics = (outs || []).filter((n) => IE_PICS.test(String(n)));
   const E = imageEditor.E, base = String(info.text || "").replace(/\s+/g, " ").trim().slice(0, 40) || "generated";
-  let n = 0;
+  let n = 0; const pend0 = E.pending ? E.pending.items.length : 0;
   for (const name of pics) {
     const img = await new Promise((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.crossOrigin = "anonymous"; im.src = `/outputs/${encodeURIComponent(name)}?v=${Date.now()}`; });
     if (!img) continue;
     const label = "✨ " + base + (pics.length > 1 ? " " + (n + 1) : "");
     if (E.S.w && window.PCDesign && window.PCDesign.takeGenerated(E, info, img)) { n++; continue; }   // 3.349.0: 🎨 a design's AI picture -> into its own layer (pcdesign.js)
     if (E.S.w && E.aiFill && E.aiFill.takeGenerated(img, label)) { n++; continue; }   // 2.834.0: made at the canvas's shape = over the whole canvas
+    if (E.S.w && E.pending && E.pending.take && !E.pending.auto) {   // 3.370.0: into ⏳ Pending like the editor's own renders
+      const c = E.newCanvas(E.S.w, E.S.h), g = c.getContext("2d"), k = Math.min(1, E.S.w / img.naturalWidth, E.S.h / img.naturalHeight);
+      const w = img.naturalWidth * k, h = img.naturalHeight * k; g.imageSmoothingQuality = "high"; g.drawImage(img, (E.S.w - w) / 2, (E.S.h - h) / 2, w, h);
+      if (E.pending.take(c, { prompt: base, label: "✨ Generate" })) { n++; continue; }
+    }
     if (E.S.w) E.addImageLayer(img, label); else E.openImage(img, name);
     n++;
   }
+  const pend = E.pending ? E.pending.items.length - pend0 : 0;
+  if (pend && pend === n) { E.say(`${n} generated picture${n > 1 ? "s" : ""} waiting in ⏳ Pending - ✔ Apply puts ${n > 1 ? "them" : "it"} in`); return n; }
   if (n) E.say(`${n} generated picture${n > 1 ? "s" : ""} added to ${E.S.name || "the canvas"} as ${n > 1 ? "layers" : "a layer"}`);
   return n;
 };

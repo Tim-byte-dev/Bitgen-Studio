@@ -12,7 +12,9 @@
  *                     tools a writer needs); Paragraph + Layers; rulers; the WP tool.
  *     ✒ VECTOR VIEW   a drawing program: the tool column, the colour palette down the right, the dockers (Transform /
  *                     Shaping / Align / Object) + Properties + Layers, rulers, the pick (Move) tool.
- *     🖼 IMAGE VIEW   a photo editor: the tool column, Color + Properties + Layers, no palette, no dockers, one page.
+ *     🖼 IMAGE VIEW   a photo editor: the tool column, Color + Properties + Layers, no dockers, one page.
+ *   3.370.0: the colour palette is left as you set it (Window ▸ Color Palette) in WP / Image / Web View - they hid it, and Tim's
+ *   "vertical color bar" was gone; Vector View still turns it on.
  *     🌐 WEB VIEW     each page is a web page: the Pages panel, rulers, Align + Properties + Layers, and a WEB ribbon -
  *                     🌐 New Website (a 1440 x 900 px page called Home), ＋ Web Page (its name = its title in the site's
  *                     menu), 🌐 Build Website…, ⚡ Quick Preview, ⤓ .zip, a PREVIEW at 🖥 Desktop / ▭ Tablet / 📱 Phone
@@ -25,17 +27,17 @@
 (function (root) {
   "use strict";
   /* ================================ pure ================================ */
-  /** groups: the panel groups shown (pcpanels.js keys); tabs: brought to the front; tools / palette / rulers / pages:
+  /** groups: the panel groups shown (pcpanels.js keys); tabs: brought to the front; tools / palette (null = as the user set it) / rulers / pages:
    *  the tool column, the colour palette, the rulers, the Pages panel; pageMode: View ▸ Pages; ribbon: its tabs; tool */
   const VIEWS = [
     { id: "wp", icon: "📝", label: "WP View", title: "WP View - a word processor: the pages one below another, the writing ribbon (Home, Insert, Layout, Mailings, Review, Export), Paragraph and Layers",
-      groups: { color: true, dock: false, props: true, layers: true }, tabs: ["pcPara", "pcProps", "pcLayers"], tools: false, palette: false, rulers: true, pages: false, pageMode: "column", ribbon: "wp", tool: "doctext" },
+      groups: { color: true, dock: false, props: true, layers: true }, tabs: ["pcPara", "pcProps", "pcLayers"], tools: false, palette: null, rulers: true, pages: false, pageMode: "column", ribbon: "wp", tool: "doctext" },
     { id: "vector", icon: "✒", label: "Vector View", title: "Vector View - drawing: the tools, the colour palette, the dockers (Transform, Shaping, Align, Object), Properties and Layers",
       groups: { color: false, dock: true, props: true, layers: true }, tabs: ["dkXf", "pcProps", "pcLayers"], tools: true, palette: true, rulers: true, pages: null, pageMode: "one", ribbon: null, tool: "move" },
     { id: "image", icon: "🖼", label: "Image View", title: "Image View - photo editing: the tools, Color, Properties and Layers",
-      groups: { color: true, dock: false, props: true, layers: true }, tabs: ["pcColor", "pcProps", "pcLayers"], tools: true, palette: false, rulers: false, pages: null, pageMode: "one", ribbon: null, tool: null },
+      groups: { color: true, dock: false, props: true, layers: true }, tabs: ["pcColor", "pcProps", "pcLayers"], tools: true, palette: null, rulers: false, pages: null, pageMode: "one", ribbon: null, tool: null },
     { id: "web", icon: "🌐", label: "Web View", title: "Web View - each page is a web page: the Pages panel, the web ribbon (new site, web pages, build, preview at desktop / tablet / phone width), Align, Properties and Layers",
-      groups: { color: false, dock: true, props: true, layers: true }, tabs: ["dkAlign", "pcProps", "pcLayers"], tools: true, palette: false, rulers: true, pages: true, pageMode: "one", ribbon: "web", tool: "move" },
+      groups: { color: false, dock: true, props: true, layers: true }, tabs: ["dkAlign", "pcProps", "pcLayers"], tools: true, palette: null, rulers: true, pages: true, pageMode: "one", ribbon: "web", tool: "move" },
   ];
   const planOf = (id) => VIEWS.find((v) => v.id === id) || null;
   /** the tool a view starts with: its own, else the one in use - unless that one belongs to the WP View alone */
@@ -281,7 +283,8 @@
       if (E.panels) for (const [g, on] of Object.entries(v.groups)) { try { if (on) E.panels.open(g); else if (E.panels.visible(g)) E.panels.close(g, true); } catch (e) { /* that group is not here */ } }
       if (E.ui.showTab) for (const t of v.tabs) { if ($(t)) { try { E.ui.showTab(t); } catch (e) { /* fine */ } } }
       setChecked("win.tools", v.tools);
-      setChecked("win.palette", v.palette);
+      if (v.palette != null) setChecked("win.palette", v.palette);   // 3.370.0: only Vector View sets it (on); the others leave the palette as you set it
+                                                                       // (Tim: "my vertical color bar is gone" - Image / WP / Web View hid it)
       setChecked("view.rulers", v.rulers);
       if (v.pages != null && S.w) setChecked("win.pages", v.pages);
       if (E.pageView && E.pageView.setMode && E.pageView.mode() !== v.pageMode) E.pageView.setMode(v.pageMode, true);

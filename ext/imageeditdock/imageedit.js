@@ -1962,6 +1962,7 @@
       if (S.tool === "poly" && S.pts.length >= 3) { closePoly(); return; }
       if (S.tool === "lasso" && S.lassoOpen && S.pts.length >= 3) { closeLasso(); return; }   // 2.830.0
       if (E.pathDbl) { const [px0, py0] = pos(e); if (E.pathDbl(e, px0, py0)) return; }   // 3.24.0: a node of the picked path deleted (pcpen.js)
+      if (E.vpDbl) { const [vx0, vy0] = pos(e); if (E.vpDbl(vx0, vy0)) return; }   // 3.370.0: a layer kept on a vanishing-point plane - the grid again (pcvanish.js)
       const T = E.tools[S.tool]; if (T && T.dblclick) { const [fx, fy] = pos(e); T.dblclick(e, fx, fy); }
     });
     stage.addEventListener("wheel", (e) => {

@@ -72,6 +72,11 @@
  * (itemHandles, round the folds): corners = size, the edges' middles = stretch one way (it.sx / it.sy - itemPlanePt,
  * itemST), the middle = move, the round one = turn; pchandles.js / pcselhl.js draw no layer box while it is open; a
  * double-click on a text on the grid = its words (editWords). Pure (Node: scripts/test-ie38600.js).
+ * 3.370.0 (Tim: "when press enter it puts the text in the right position, but edit in place stops working and the vp grid
+ * dissappears so it can't be edited"): Apply / Enter keeps a TYPE or SHAPE layer LIVE on its plane - L.vp = {item: {pl, u, v, k, rot,
+ * sx, sy}} (no pixels baked): pcdoc.js rasterize draws it flat and drawLive puts it onto the plane, so an edit anywhere (Character,
+ * Properties, a preset) stays in perspective; a double-click on it (E.vpDbl, imageedit.js's stage) opens the grid again with it on,
+ * at its place, to drag / edit in place; Cancel puts it back as it was. Picture layers are still baked as before.
  * 3.87.0 (release 4 - speed): a stroke reads / writes only the box it paints (foldStampDab dbox; was the whole picture each
  * move); the flattened source kept while the document is unchanged (sourcePixels - docKey: layers' ver, visibility,
  * opacity, blend, masks); the overlay redrawn once a frame (changed - requestAnimationFrame) and, with nothing placed, the
@@ -496,11 +501,52 @@
     }
     const paintable = (L) => !!(L && L.type === "pixel" && L.canvas && L.canvas.width === S.w && L.canvas.height === S.h && !(L.locks && (L.locks.all || L.locks.pixels)));
     const targetL = () => (V && V.target != null ? S.layers.find((l) => l.id === V.target) || null : null);
+    /** 3.370.0: where a placed picture sits on its plane (what a live layer keeps in L.vp.item) */
+    const pickItem = (it) => { const o = { pl: it.pl, u: +it.u, v: +it.v, k: +it.k, rot: +it.rot || 0 }; if (it.sx != null) o.sx = +it.sx; if (it.sy != null) o.sy = +it.sy; return o; };
+    /** 3.370.0: draw a live layer (L.vp) - flat with paintFlat(g, c), then onto its plane (round its folds, clipped to the planes).
+        false = not on a plane any more (its plane deleted) - drawn flat as usual */
+    function drawLive(L, paintFlat) {
+      const it0 = L.vp && L.vp.item, p = it0 && planes().find((x) => x.id === it0.pl);
+      if (!p || !plOf(p) || !L.canvas) return false;
+      const c = L.canvas, t = newCanvas(c.width, c.height); paintFlat(t.getContext("2d"), t);
+      const g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height);
+      const pic = canvasPicture(t); if (!pic) return true;
+      const R = render({ items: [Object.assign({}, it0, { canvas: pic, w: pic.width, h: pic.height })], stamp: newCanvas(S.w, S.h), view: null, dirty: true });
+      if (R) g.drawImage(R, 0, 0);
+      return true;
+    }
+    liveDraw = drawLive;
+    /** 3.370.0: a double-click on a live layer (L.vp) with the grid closed = the grid again, that layer on it (the words to edit for type) */
+    E.vpDbl = (x, y) => {
+      if (V || !S.w) return false;
+      for (let i = S.layers.length - 1; i >= 0; i--) {
+        const L = S.layers[i]; if (!L || L.visible === false || !L.vp || !L.canvas) continue;
+        const xi = Math.floor(x), yi = Math.floor(y);   // 3.370.0: the pixel the point is in (round picked the next one at a glyph's edge) if (xi < 0 || yi < 0 || xi >= L.canvas.width || yi >= L.canvas.height) continue;
+        let a = 0; try { a = L.canvas.getContext("2d").getImageData(xi, yi, 1, 1).data[3]; } catch (e) { a = 0; }
+        if (a <= 8) continue;
+        S.active = i; if (E.renderLayersPanel) E.renderLayersPanel();
+        enter(); if (!V) return false;
+        if (!V.items.some((it) => it.own === L.id)) { V.auto = null; place(L); }
+        V.mode = "place"; V.active = V.items.findIndex((it) => it.own === L.id); E.renderOptions(); E.drawOverlay();
+        say(`🖼 ${L.name} back on the grid - drag it, ✎ edit it on the bar (double-click: the words), Enter puts it back`);
+        return true;
+      }
+      return false;
+    };
     function leave(apply) {
       if (!V) return;
       const v = V; V = null;
       for (const h of v.hidden || []) { const L = S.layers.find((l) => l.id === h.id); if (L) L.visible = h.vis; }
-      const own = v.items.filter((it) => it.own != null), rest = v.items.filter((it) => it.own == null);
+      const own0 = v.items.filter((it) => it.own != null), rest = v.items.filter((it) => it.own == null);
+      // 3.370.0: a TYPE / SHAPE layer stays live on its plane (L.vp - pcdoc.js rasterize draws it flat, then onto the plane): its words,
+      // font, colour stay editable; a double-click on it opens the grid again with it on (vpDbl). Cancel: back where it was.
+      const liveL = (it) => { const L = S.layers.find((l) => l.id === it.own); return L && D.isLive && D.isLive(L) && (L.type === "text" || L.type === "shape") ? L : null; };
+      const live = own0.filter(liveL), own = own0.filter((it) => !liveL(it));
+      if (live.length) {
+        const put = () => { for (const it of live) { const L = liveL(it); if (apply) L.vp = { item: pickItem(it) }; else if (it.vpWas) L.vp = it.vpWas; D.rasterize(L); } };
+        if (apply) E.structOp("Vanishing Point: " + live.map((it) => it.name).join(", ") + " on the grid", () => { put(); }); else put();
+        if (apply) say(`Vanishing Point: ${live.map((it) => it.name).join(", ")} on its plane - still editable (double-click it to open the grid again)`);
+      }
       if (apply && own.length) {                         // 3.78.0: each layer put into perspective gets its own pixels replaced (one undo step)
         const view = { zoom: S.zoom, panX: S.panX, panY: S.panY, userView: S.userView };
         E.docOp("Vanishing Point: " + own.map((it) => it.name).join(", "), () => {
@@ -728,9 +774,10 @@
     }
 
     /* ---- placing */
-    function layerPicture(L) {
-      if (!L || !L.canvas) return null;
-      const c = L.canvas, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    function layerPicture(L) { return L && L.canvas ? canvasPicture(L.canvas) : null; }
+    /** 3.370.0: a canvas's visible part (its alpha box) | null */
+    function canvasPicture(c) {
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
       let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
       for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
       if (x1 < 0) return null;
@@ -738,15 +785,19 @@
     }
     function place(own) {
       const p = selPlane() || planes()[0], pl = plOf(p); if (!pl) return say("make a plane first (⊞ Create Plane)");
-      const L = own || S.layers.find((l) => l.id === V.opts.layer) || E.layer(), pic = layerPicture(L); if (!pic) return say("that layer has nothing to place");
+      const L = own || S.layers.find((l) => l.id === V.opts.layer) || E.layer();
+      let was = null;                                    // 3.370.0: a type / shape layer applied live before - back flat, at its place on the plane
+      if (own && own.vp && own.vp.item) { was = own.vp; delete own.vp; if (D.isLive && D.isLive(own) && D.rasterize) D.rasterize(own); }
       if (own) {                                         // 3.78.0: the LAYER ITSELF goes into perspective: hidden while here, its pixels replaced on Apply
-        if (V.items.some((it) => it.own === L.id)) { say(`🖼 ${L.name} is already on the planes - drag it`); return null; }
+        if (V.items.some((it) => it.own === L.id)) { if (was) own.vp = was; say(`🖼 ${L.name} is already on the planes - drag it`); return null; }
         V.hidden = V.hidden || []; if (!V.hidden.some((h) => h.id === L.id)) V.hidden.push({ id: L.id, vis: L.visible !== false }); L.visible = false; if (E.renderSoon) E.renderSoon();
       }
+      const pic = layerPicture(L); if (!pic) { if (was) { own.vp = was; if (D.rasterize) D.rasterize(own); } return say("that layer has nothing to place"); }
       const gw = Math.max(pl.W, (() => { const b = boxOf(group(p)); return b.x1 - b.x0; })());   // 3.78.0: on a strip of a curve - sized to the whole surface
       const k = Math.min(gw * 0.6 / pic.width, pl.H * 0.6 / pic.height);
       V.hist.push({ items: V.items.map((x) => Object.assign({}, x)) });
-      V.items.push(Object.assign({ pl: p.id, canvas: pic, w: pic.width, h: pic.height, u: pl.W / 2, v: pl.H / 2, k, rot: 0, name: L.name, src: L.id, sig: sigOf(L), cv: L.canvas }, own ? { own: L.id } : {}));
+      const at = was && planes().some((x) => x.id === was.item.pl) ? pickItem(was.item) : { pl: p.id, u: pl.W / 2, v: pl.H / 2, k, rot: 0 };   // 3.370.0
+      V.items.push(Object.assign({ canvas: pic, w: pic.width, h: pic.height, name: L.name, src: L.id, sig: sigOf(L), cv: L.canvas }, at, own ? { own: L.id } : {}, was ? { vpWas: was } : {}));
       V.active = V.items.length - 1; V.mode = "place"; changed(); E.renderOptions();
       say(`🖼 ${L.name} is on the plane - drag it on the plane; Size / Turn on the bar`);
     }
@@ -1234,7 +1285,8 @@
     E.vanish = { extract: (at) => extract(at), syncItems: () => syncItems(), enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf, curve, reach: (p) => reach(p), addPreset, onItemPlane: (it, x, y) => onItemPlane(it, x, y), srcCached: () => !!srcCache, tearTo: (p, d, l) => tearTo(p, d, l), gridToLayer: () => gridToLayer(), measures: () => (V ? V.measures || [] : []), mqRun: (f) => mqRun(f), pieces: (id) => pcsOf(id) };
   }
 
-  const api = Object.assign({ install }, pure);
+  let liveDraw = null;   // 3.370.0: set by install - pcdoc.js rasterize asks PCVanish.drawLive for a layer kept on a plane (L.vp)
+  const api = Object.assign({ install, drawLive: (L, f) => (liveDraw ? liveDraw(L, f) : false) }, pure);
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.PCVanish = api;
 })(typeof window !== "undefined" ? window : globalThis);

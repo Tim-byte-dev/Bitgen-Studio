@@ -18,8 +18,8 @@ check("WP View: pages one below another, the writing ribbon, no tool column, Par
   wp.pageMode === "column" && wp.ribbon === "wp" && wp.tools === false && wp.tabs.includes("pcPara") && wp.tool === "doctext" && wp.groups.dock === false);
 check("Vector View: the colour palette, the dockers (Transform first), the tools, rulers, the Move (pick) tool, no ribbon",
   vec.palette === true && vec.groups.dock === true && vec.tabs[0] === "dkXf" && vec.tools && vec.rulers && vec.tool === "move" && vec.ribbon === null);
-check("Image View: the tools, Color + Properties + Layers, no palette, no dockers, one page, the tool kept",
-  img.tools && !img.palette && img.groups.color && img.groups.props && img.groups.layers && !img.groups.dock && img.pageMode === "one" && img.tool === null);
+check("Image View: the tools, Color + Properties + Layers, the palette left as set (3.370.0: null - it was hidden), no dockers, one page, the tool kept",
+  img.tools && img.palette === null && img.groups.color && img.groups.props && img.groups.layers && !img.groups.dock && img.pageMode === "one" && img.tool === null);
 check("Web View: the Pages panel, the web ribbon, Align to the front", web.pages === true && web.ribbon === "web" && web.tabs[0] === "dkAlign");
 check("planOf: an unknown view = null", V.planOf("nope") === null && V.planOf() === null);
 check("toolFor: a view's own tool; Image View keeps the tool in use, but not the WP tool",

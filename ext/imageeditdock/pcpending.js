@@ -205,8 +205,18 @@
       tev("ie_pending_apply", owner ? owner.name : "-");
       return L;
     }
+    /** 3.370.0 (Tim: "the pending docker no longer shows the generated images from prompt docker"): a picture the prompt
+        docker's own ✨ Generate made (no selection - 2.834.0 put it straight in as a layer) waits here as a finished card;
+        canvas = the layer as it would go in (S.w x S.h). false when E.pending.auto (the old straight-in way) */
+    function take(canvas, o) {
+      if (E.pending.auto || !canvas || !S.w) return false;
+      const T = E.layer();
+      const it = add(Object.assign({ job: null, mode: "generate", prompt: "", label: "", target: T ? T.id : null, targetName: T ? T.name : "" }, o || {}));
+      ready(it, canvas);
+      return it;
+    }
     function applyAll() { let n = 0; for (const it of items.slice()) if (it.layer && apply(it)) n++; E.say(n ? `${n} result(s) applied` : "nothing finished yet"); return n; }
-    E.pending = { auto: !!win.__H3_PENDING_AUTO, items, add, ready, fail, apply, remove, clear, applyAll, show, hide, render, moveTo,
+    E.pending = { auto: !!win.__H3_PENDING_AUTO, items, add, take, ready, fail, apply, remove, clear, applyAll, show, hide, render, moveTo,
                   track: () => { running++; render(); }, untrack: () => { running = Math.max(0, running - 1); render(); }, running: () => running, panel: box };
     // 2.851.0: the ✨ AI tab (and its ⏳ button) is gone - Window ▸ ⏳ Pending brings the panel back
     if (E.ui && E.ui.addCmd) { try { E.ui.addCmd("win.pending", "⏳ Pending", "", () => show(), { checked: () => !box.classList.contains("off") }, ["Window"]); } catch (e) { /* older */ } }

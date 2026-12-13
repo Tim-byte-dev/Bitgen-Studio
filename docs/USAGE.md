@@ -12402,6 +12402,25 @@ Install takes that instead.
 
 To build a newer audio.cpp commit, change `ref` in `misc/audiocpp-build.json` and push to main (or run the workflow by hand).
 
+### 🖼 Image editor fixes: the colour palette, live Vanishing Point text, Pending, the quick prompt's Edit (3.370.0)
+
+- **The colour palette strip** stays in every view. 🖼 Image, 📝 WP and 🌐 Web View used to switch it off, and it stayed off.
+  Only ✒ Vector View sets it now (on). Window ▸ Color Palette still hides it when you want. If one of those views had hidden it,
+  it comes back once.
+- **⊞ Vanishing Point keeps type live.** Put a type (or shape) layer on a plane and press Enter: the words sit on the plane and the
+  layer **stays type**. Edit the words later (Character, Properties) and they are drawn on the plane again. **Double-click the
+  text** to open the grid with it on, at its place, to move or turn it; Enter puts it back, ✕ Cancel leaves it as it was. Undo
+  and project save keep the plane place (`L.vp`). Picture layers are still pressed into the plane as before.
+- **⏳ Pending shows the prompt docker's pictures again.** With a picture open in the image editor, the prompt docker's own ✨
+  Generate (no selection) no longer drops its pictures straight in as layers: each waits in ⏳ Pending, ✔ Apply puts it in
+  (over the whole canvas when it was made at the canvas's size, else fitted and centred), 🗑 throws it away. Generating into a
+  selection or into a picked shape goes where it did before.
+- **The quick prompt's ✏ Edit uses the prompt docker's edit style.** Its right ▾ kept an older pick whenever the prompt docker's
+  list refilled, and pressing Edit pushed that older style onto the prompt docker, so the quick prompt's Edit could run a
+  different model than the prompt docker's own Edit. It now follows the prompt docker's pick when that one can edit.
+- **🔬 Self-test** (admins): three new scripts check the palette, the live Vanishing Point text and Pending in your own app
+  (`static/selftest/st-imageedit.js`).
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

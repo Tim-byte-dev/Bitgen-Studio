@@ -81,6 +81,9 @@
     const strip = doc.createElement("div"); strip.className = "pcpal"; strip.id = "pcPalette"; strip.setAttribute("role", "toolbar"); strip.setAttribute("aria-label", "Color palette");
     strip.innerHTML = '<button type="button" class="pm" id="pcPalMenu" title="The palette: Default, Greys, Your swatches, Document colours">▾</button><button type="button" class="ar" id="pcPalUp" title="Scroll up">▲</button><div class="ch" id="pcPalChips"></div><button type="button" class="ar" id="pcPalDn" title="Scroll down">▼</button>';
     kx.querySelector(".kxmain").appendChild(strip);
+    // 3.370.0: WP / Image / Web View used to switch the palette off (Tim: "my vertical color bar is gone") - shown again ONCE when the
+    // view kept is one of those (so it was most likely the view, not you); from now on only Window ▸ Color Palette / Palette: Hide hide it
+    if (!store.get("pal.m3369", false)) { store.set("pal.m3369", true); if (store.get("pal.off", false) && ["wp", "image", "web"].includes(store.get("ws.view", ""))) store.set("pal.off", false); }
     if (store.get("pal.off", false)) kx.classList.add("pal-off");
     const chips = $("pcPalChips");
 

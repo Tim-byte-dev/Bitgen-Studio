@@ -247,6 +247,7 @@
       if (!((exact && now - exact < 6 * 3600 * 1000) || (recent && Math.abs(iw / ih - S.w / S.h) <= 0.02 * (S.w / S.h)))) return false;
       const L = E.makeLayer(label || "✨ generated"); L.canvas.getContext("2d").imageSmoothingQuality = "high";
       L.canvas.getContext("2d").drawImage(img, 0, 0, S.w, S.h);
+      if (E.pending && E.pending.take && E.pending.take(L.canvas, { prompt: String(label || "").replace(/^✨\s*/, ""), label: "✨ Generate" })) { say("✨ the picture is waiting in ⏳ Pending - ✔ Apply puts it over the whole canvas"); return true; }   // 3.370.0
       E.addLayer(L, "generated", false); E.refresh(); E.renderLayersPanel();
       return true;
     }

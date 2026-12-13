@@ -33,6 +33,7 @@ function png(w, h, rgb) {
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1600, height: 1000 } });
+  await p.addInitScript(() => { window.__H3_PENDING_AUTO = true; });   // 3.370.0: the straight-in way (Generate goes to ⏳ Pending now - test-pending370-ui)
   const errs = [];
   p.on("pageerror", (e) => errs.push(e.message + " @ " + String(e.stack || "").split("\n").slice(1, 3).join(" | ")));
   const ev = (f, a) => p.evaluate(f, a);
