@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.362.0": [
+      {
+        "id": "roster-person",
+        "text": "📅 ▸ Layout: 👤 Per staff member - a Contents page (everyone with their page numbers), then each person's own month: their shift big in every day, off / leave in red, a count of days on and off at the bottom",
+        "where": "Image editor ▸ 📅 ▸ Layout"
+      },
+      {
+        "id": "roster-one",
+        "text": "Same dialog, Staff ▾ one person - just their calendar, its PDF to hand them",
+        "where": "Image editor ▸ 📅 ▸ Staff"
+      },
+      {
+        "id": "roster-casuals",
+        "text": "Put casuals in your sheet (a Type column saying Casual, \"Ben (casual)\", a \"Casuals\" heading row, or a sheet named Casuals): they show after the rostered staff with a hollow ring, \"Available\" / \"Unavailable\"; Casuals ▾ Only casuals = who can I call in",
+        "where": "Image editor ▸ 📅 ▸ Casuals"
+      }
+    ],
     "3.361.0": [
       {
         "id": "roster-month",

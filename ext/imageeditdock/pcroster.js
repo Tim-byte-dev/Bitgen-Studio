@@ -12,6 +12,13 @@
  *   grid, the days, who is on and the legend drawn at the page's dpi (pick 300 dpi for print). One layer, not a hundred: every editor
  *   layer is a page-sized canvas (A4 at 150 dpi = 9 MB), and a hundred a page over several pages ran a browser out of memory.
  *   "📄 Make the PDF" exports it at once (⤓ Export… otherwise). Change a setting and make it again - the dialog remembers them.
+ *   3.362.0 (Tim: "can we do it per staff member as well so it can be an easy lookup"): 👤 Per staff member - a page per person per month
+ *   (their shift big in every day, their days tinted in their colour, off / leave shaded red, a count of days on / off), a Contents page
+ *   first (every name with its page numbers); Staff ▾ = everyone or one person (their own PDF to hand them). Over 12 pages the Panel and
+ *   Logo are painted into the Calendar layer (4 layers a page, not 6 - memory).
+ *   3.362.0 CASUALS (Tim: "add availability for casuals"): staff[i].casual (lib/rosterSheet.js tells them) - listed after the rostered staff,
+ *   a hollow RING instead of a dot, "Available" instead of a shift when the cell says only that, "Unavailable" (not red - it is not leave),
+ *   left out of the "Off:" line, "(casual)" by their name, a key; Casuals ▾ included / left out / only casuals (who can I call in?).
  *   Each staff member has a colour (a dot by their name in every day, the legend); a day with more people than fit says "+3 more".
  * Pure (Node: scripts/test-roster361.js): addDays, wdayOf, monthsIn, weeksIn, monthWeeks, periodLabel, fitText1, cellPlan, planPages,
  * geometry, layoutMonth, layoutWeek, rectSub, lineSub, circleSub.
@@ -43,13 +50,21 @@
     let lo = 0, hi = s.length; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (measure(s.slice(0, mid).trimEnd() + "…", size) <= maxW) lo = mid; else hi = mid - 1; }
     return lo ? s.slice(0, lo).trimEnd() + "…" : "…";
   }
+  /** 3.362.0: the roster with casuals included (rostered staff first), left out ("exclude") or alone ("only") (pure) */
+  function filterStaff(roster, mode) {
+    const all = roster.staff || [], staff = all.filter((x) => !x.casual).concat(all.filter((x) => x.casual)).filter((x) => (mode === "exclude" ? !x.casual : mode === "only" ? x.casual : true));
+    const ix = new Map(staff.map((x, i) => [x.name, i])), days = {}, ord = (a, b) => ix.get(a.name) - ix.get(b.name);
+    for (const [d, v] of Object.entries(roster.days || {})) days[d] = { on: v.on.filter((q) => ix.has(q.name)).sort(ord), off: v.off.filter((q) => ix.has(q.name)).sort(ord) };
+    return Object.assign({}, roster, { staff, days });
+  }
+  const isCas = (roster, name) => { const x = (roster.staff || []).find((y) => y.name === name); return !!(x && x.casual); };
   /** who goes in a day cell: lines that fit `cap`, else the first ones + "+k more" */
   function cellPlan(day, cap, opts) {
-    const o = opts || {}, on = (day && day.on) || [], off = o.showOff && day && day.off && day.off.length ? day.off : [];
+    const o = opts || {}, on = (day && day.on) || [], cas = o.casual || (() => false), off = o.showOff && day && day.off && day.off.length ? day.off.filter((q) => !cas(q.name)) : [];   // a casual's "no" is not leave
     const offLine = off.length ? "Off: " + off.map((q) => q.name + (q.text && q.text !== "Off" ? " (" + q.text + ")" : "")).join(", ") : "", offShort = off.length ? "Off: " + off.map((q) => q.name).join(", ") : "";
     const room = Math.max(1, cap - (offLine ? 1 : 0));
     const lines = on.length <= room ? on : on.slice(0, Math.max(0, room - 1));
-    return { lines: lines.map((q) => ({ name: q.name, text: q.text })), more: on.length - lines.length, off: offLine, offShort };
+    return { lines: lines.map((q) => Object.assign({ name: q.name, text: q.text }, cas(q.name) ? { casual: true } : {})), more: on.length - lines.length, off: offLine, offShort };
   }
   /* ---- vector pieces (pcpath.js sub-paths: corners with their handles on them) */
   const P = (x, y) => ({ x, y, ix: x, iy: y, ox: x, oy: y, smooth: false });
@@ -62,6 +77,12 @@
   /** the pages of a roster: a month each (month), or a week each × as many staff as fit (week) */
   function planPages(roster, o, perPage) {
     const ws = o.weekStart == null ? 1 : o.weekStart;
+    if (o.layout === "person") {   // 3.362.0: a page per person per month, a Contents page first
+      const who = o.only ? roster.staff.filter((x) => x.name === o.only) : roster.staff, months = monthsIn(roster.from, roster.to), out = [];
+      if (who.length > 1 && o.index !== false) out.push({ kind: "index", from: roster.from, to: roster.to, name: "Contents" });
+      who.forEach((st) => months.forEach(({ y, m }) => { const a = `${y}-${pad(m)}-01`, e = ofD(new Date(Date.UTC(y, m, 0))); out.push({ kind: "person", staff: st, y, m, from: a < roster.from ? roster.from : a, to: e > roster.to ? roster.to : e, name: `${st.name} - ${MONTHS[m - 1]} ${y}` }); }));
+      return out;
+    }
     if (o.layout === "week") {
       const staff = roster.staff || [], n = Math.max(1, perPage || staff.length || 1), chunks = []; for (let i = 0; i < Math.max(1, staff.length); i += n) chunks.push(staff.slice(i, i + n));
       const out = []; weeksIn(roster.from, roster.to, ws).forEach((w) => chunks.forEach((c, k) => { const a = w < roster.from ? roster.from : w, e = addDays(w, 6), b = e > roster.to ? roster.to : e;
@@ -85,16 +106,26 @@
     if (o.logo) out.push({ type: "image", role: "logo", name: "Logo", group: "Header", box: G.logo });
     const tsize = G.hh * 0.42, maxW = W - G.m - G.textX;
     out.push(T("Title", "Header", fitText1(o.title || "Staff availability", maxW, tsize, (s, z) => measure(s, z, 700)), G.textX, G.m + G.hh * 0.06, tsize, { weight: 700 }));
-    out.push(T("Period", "Header", pg.kind === "month" ? `${MONTHS[pg.m - 1]} ${pg.y}  ·  ${periodLabel(pg.from, pg.to)}` : periodLabel(pg.from, pg.to), G.textX, G.m + G.hh * 0.06 + tsize * 1.25, G.hh * 0.22, { color: MUTED }));
+    out.push(T("Period", "Header", o.periodText || (pg.kind === "month" ? `${MONTHS[pg.m - 1]} ${pg.y}  ·  ${periodLabel(pg.from, pg.to)}` : periodLabel(pg.from, pg.to)), G.textX, G.m + G.hh * 0.06 + tsize * 1.25, G.hh * 0.22, { color: MUTED }));
     if (o.legendRows && pg.kind === "month") {
       const s = 3.4 * k, r = s * 0.36; let x = G.legend.x, y = G.legend.y + 1.5 * k;
-      for (const st of roster.staff) { const w = r * 2 + 1.6 * k + measure(st.name, s, 400) + 6 * k; if (x + w > G.legend.x + G.legend.w && x > G.legend.x) { x = G.legend.x; y += 6.5 * k; }
-        out.push(Object.assign(SH("● " + st.name, "Legend", [circleSub(x + r, y + s * 0.62, r)], { fill: st.color, legendOf: st.name })));
-        out.push(T(st.name, "Legend", st.name, x + r * 2 + 1.6 * k, y, s)); x += w; }
+      const lab = (st) => st.name + (st.casual ? " (casual)" : ""), items = roster.staff.map((st) => ({ st, label: lab(st) }));
+      if (roster.staff.some((st) => st.casual)) items.push({ key: "○ casual = available to call in" });
+      for (const it of items) { const label = it.key || it.label, w = (it.key ? 0 : r * 2 + 1.6 * k) + measure(label, s, 400) + 6 * k; if (x + w > G.legend.x + G.legend.w && x > G.legend.x) { x = G.legend.x; y += 6.5 * k; }
+        if (it.key) { out.push(T("Key", "Legend", label, x, y, s, { color: MUTED, italic: true })); x += w; continue; }
+        out.push(Object.assign(SH("● " + it.st.name, "Legend", [circleSub(x + r, y + s * 0.62, r)], ring(it.st, r)), { legendOf: it.st.name }));
+        out.push(T(it.st.name, "Legend", label, x + r * 2 + 1.6 * k, y, s)); x += w; }
     }
   }
+  /** a staff member's dot: filled, or a ring for a casual (3.362.0) */
+  const ring = (st, r) => (st && st.casual ? { fill: "#ffffff", strokeOn: true, stroke: st.color, strokeW: Math.max(1.5, r * 0.5) } : { fill: st ? st.color : "#888888" });
   /** how many legend rows the staff names need across width w */
-  function legendRows(staff, w, k, measure) { let rows = staff.length ? 1 : 0, x = 0; const s = 3.4 * k, r = s * 0.36; for (const st of staff) { const sw = r * 2 + 1.6 * k + measure(st.name, s, 400) + 6 * k; if (x + sw > w && x > 0) { rows++; x = 0; } x += sw; } return rows; }
+  function legendRows(staff, w, k, measure) {
+    let rows = staff.length ? 1 : 0, x = 0; const s = 3.4 * k, r = s * 0.36, labels = staff.map((st) => [r * 2 + 1.6 * k, st.name + (st.casual ? " (casual)" : "")]);
+    if (staff.some((st) => st.casual)) labels.push([0, "○ casual = available to call in"]);
+    for (const [d, l] of labels) { const sw = d + measure(l, s, 400) + 6 * k; if (x + sw > w && x > 0) { rows++; x = 0; } x += sw; }
+    return rows;
+  }
   /** 🗓 a month page's layers (page px, bottom first) */
   function layoutMonth(pg, roster, opts, W, H, k, measure) {
     const o = Object.assign({ weekStart: 1, showOff: true, accent: "#2b7bd9" }, opts), ws = o.weekStart;
@@ -110,24 +141,72 @@
     if (outs.length) out.push(SH("Days outside the period", "Calendar", outs, { fill: OUT }));
     const ln = []; for (let r = 0; r <= weeks.length; r++) ln.push(lineSub(gx, gy + hw + ch * r, gx + G.grid.w, gy + hw + ch * r)); for (let c = 0; c <= 7; c++) ln.push(lineSub(gx + cw * c, gy + hw, gx + cw * c, gy + hw + ch * weeks.length));
     out.push(SH("Grid lines", "Calendar", ln, { fillOn: false, strokeOn: true, stroke: LINE, strokeW: Math.max(1, 0.3 * k) }));
-    const dots = {}, pd = 1.6 * k, nsz = Math.min(ch * 0.17, 5 * k, cw * 0.2);
+    const dots = {}, pd = 1.6 * k, nsz = Math.min(ch * 0.17, 5 * k, cw * 0.2), sMinP = 1.9 * k, sMaxP = Math.min(3.3 * k, nsz * 0.8);
+    // 3.362.0: ONE text size for the page - the busiest day's (not below 1.9 mm; a day still busier says "+k more") - so cells match
+    let sPage = sMaxP; weeks.forEach((wk) => wk.forEach((d) => { if (!inP(d)) return; const day = roster.days[d] || { on: [], off: [] }, n = day.on.length + (o.showOff && day.off.some((q) => !isCas(roster, q.name)) ? 1 : 0); if (n) sPage = Math.min(sPage, (ch - pd * 0.7 - nsz * 1.3 - pd * 0.6) / (n * 1.22)); }));
+    sPage = Math.max(sMinP, sPage);
     weeks.forEach((wk, r) => wk.forEach((d, c) => {
       if (monOf(d) !== pg.m) return;
       const b = cell(r, c), on = inP(d); out.push(T(String(dayOf(d)), "Days", String(dayOf(d)), b.x + pd, b.y + pd * 0.7, nsz, { weight: 700, color: on ? INK : "#a0a7b1", day: d }));
       if (!on) return;
       const day = roster.days[d] || { on: [], off: [] }, top = b.y + pd * 0.7 + nsz * 1.3, avail = b.y + ch - pd * 0.6 - top;
-      const n = day.on.length + (o.showOff && day.off.length ? 1 : 0); if (!n || avail <= 0) return;
-      const sMin = 1.9 * k, sMax = Math.min(3.3 * k, nsz * 0.8); let s = Math.min(sMax, avail / (n * 1.22)); if (s < sMin) s = sMin;
-      const cap = Math.max(1, Math.floor(avail / (s * 1.22))), plan = cellPlan(day, cap, o), r0 = s * 0.33, tx = b.x + pd + r0 * 2 + 1.1 * k, maxW = b.x + cw - pd * 0.7 - tx;
+      const n = day.on.length + (o.showOff && day.off.some((q) => !isCas(roster, q.name)) ? 1 : 0); if (!n || avail <= 0) return;
+      const sMin = sMinP; let s = sPage;
+      const cap = Math.max(1, Math.floor(avail / (s * 1.22))), plan = cellPlan(day, cap, Object.assign({}, o, { casual: (nm) => isCas(roster, nm) })), r0 = s * 0.33, tx = b.x + pd + r0 * 2 + 1.1 * k, maxW = b.x + cw - pd * 0.7 - tx;
       const lineOf = (q) => q.name + (q.text ? " · " + q.text : "");
       const widest = Math.max(1, ...plan.lines.map((q) => measure(lineOf(q), s, 400))); if (widest > maxW) s = Math.max(sMin, s * maxW / widest);
       const strs = plan.lines.map((q) => fitText1(lineOf(q), maxW, s, (t, z) => measure(t, z, 400))); if (plan.more > 0) strs.push(`+${plan.more} more`);
       if (strs.length) out.push(T("Who's on " + d, "Who's on", strs.join("\n"), tx, top, s, { day: d }));
-      plan.lines.forEach((q, i) => { const st = roster.staff.find((x) => x.name === q.name); (dots[q.name] = dots[q.name] || { color: st ? st.color : o.accent, subs: [] }).subs.push(circleSub(b.x + pd + r0, top + s * 1.22 * i + s * 0.58, r0)); });
+      plan.lines.forEach((q, i) => { const st = roster.staff.find((x) => x.name === q.name); (dots[q.name] = dots[q.name] || { st, color: st ? st.color : o.accent, subs: [], r: r0 }).subs.push(circleSub(b.x + pd + r0, top + s * 1.22 * i + s * 0.58, r0)); });
       const ow = cw - pd * 1.7, om = (t, z) => measure(t, z, 400), offStr = plan.off && (om(plan.off, s * 0.92) <= ow ? plan.off : plan.offShort);   // the reasons dropped before the names are cut
       if (plan.off) out.push(T("Off " + d, "Who's on", fitText1(offStr, ow, s * 0.92, om), b.x + pd, top + s * 1.22 * strs.length, s * 0.92, { italic: true, color: MUTED, day: d }));
     }));
-    for (const [name, v] of Object.entries(dots)) out.push(SH("● " + name + " - days", "Who's on", v.subs, { fill: v.color }));
+    for (const [name, v] of Object.entries(dots)) out.push(SH("● " + name + " - days", "Who's on", v.subs, v.st ? ring(v.st, v.r) : { fill: v.color }));
+    return { layers: out, geo: G };
+  }
+  /** 👤 one person's month (3.362.0): their name as the title, the weekday band in their colour, their shift big in each day */
+  function layoutPerson(pg, roster, opts, W, H, k, measure) {
+    const o = Object.assign({ weekStart: 1, showOff: true, accent: "#2b7bd9" }, opts), ws = o.weekStart, st = pg.staff, out = [];
+    const G = geometry(W, H, k, Object.assign({}, o, { legendRows: 1 }));
+    frame(pg, roster, Object.assign({}, o, { title: st.name + (st.casual ? " (casual)" : ""), legendRows: 0, periodText: `${o.title || "Staff availability"}  ·  ${MONTHS[pg.m - 1]} ${pg.y}  ·  ${periodLabel(pg.from, pg.to)}` }), G, k, W, H, measure, out);
+    const weeks = monthWeeks(pg.y, pg.m, ws), gx = G.grid.x, gy = G.grid.y, cw = G.grid.w / 7, hw = 7 * k, ch = (G.grid.h - hw) / weeks.length;
+    out.push(SH("Weekday band", "Calendar", [rectSub(gx, gy, G.grid.w, hw)], { fill: st.color }));
+    for (let i = 0; i < 7; i++) out.push(T(WD[(ws + i) % 7], "Calendar", WD[(ws + i) % 7], gx + cw * i + cw / 2, gy + hw * 0.2, hw * 0.56, { color: "#ffffff", weight: 700, align: "center" }));
+    const inP = (d) => d >= pg.from && d <= pg.to && monOf(d) === pg.m, cell = (r, c) => ({ x: gx + cw * c, y: gy + hw + ch * r });
+    const mine = (d) => { const x = roster.days[d] || { on: [], off: [] }; return { on: x.on.find((q) => q.name === st.name), off: x.off.find((q) => q.name === st.name) }; };
+    const onS = [], offS = [], outS = []; let nOn = 0, nOff = 0, nNone = 0;
+    weeks.forEach((wk, r) => wk.forEach((d, c) => { const b = cell(r, c); if (!inP(d)) { outS.push(rectSub(b.x, b.y, cw, ch)); return; } const v = mine(d); if (v.on) { onS.push(rectSub(b.x, b.y, cw, ch)); nOn++; } else if (v.off) { if (!st.casual) offS.push(rectSub(b.x, b.y, cw, ch)); nOff++; } else nNone++; }));
+    if (onS.length) out.push(SH("Days on", "Calendar", onS, { fill: st.color, opacity: 0.14 }));
+    if (offS.length) out.push(SH("Off / leave", "Calendar", offS, { fill: OFFBG }));
+    if (outS.length) out.push(SH("Days outside the period", "Calendar", outS, { fill: OUT }));
+    const ln = []; for (let r = 0; r <= weeks.length; r++) ln.push(lineSub(gx, gy + hw + ch * r, gx + G.grid.w, gy + hw + ch * r)); for (let c = 0; c <= 7; c++) ln.push(lineSub(gx + cw * c, gy + hw, gx + cw * c, gy + hw + ch * weeks.length));
+    out.push(SH("Grid lines", "Calendar", ln, { fillOn: false, strokeOn: true, stroke: LINE, strokeW: Math.max(1, 0.3 * k) }));
+    const pd = 1.6 * k, nsz = Math.min(ch * 0.17, 5 * k, cw * 0.2);
+    weeks.forEach((wk, r) => wk.forEach((d, c) => {
+      if (monOf(d) !== pg.m) return;
+      const b = cell(r, c), on = inP(d); out.push(T(String(dayOf(d)), "Days", String(dayOf(d)), b.x + pd, b.y + pd * 0.7, nsz, { weight: 700, color: on ? INK : "#a0a7b1", day: d }));
+      if (!on) return;
+      const v = mine(d); if (!v.on && !(v.off && o.showOff)) return;
+      const str = v.on ? v.on.text || "Available" : st.casual ? "Unavailable" : v.off.text || "Off", maxW = cw - 2 * pd; let z = Math.min(ch * 0.26, 7 * k); const w = measure(str, z, 700); if (w > maxW) z = Math.max(2 * k, z * maxW / w);
+      out.push(T((v.on ? "On " : "Off ") + d, "Who's on", fitText1(str, maxW, z, (t, q) => measure(t, q, 700)), b.x + cw / 2, b.y + ch * 0.58 - z / 2, z, { align: "center", weight: v.on ? 700 : 400, italic: !v.on, color: v.on ? INK : st.casual ? MUTED : "#b03a3a", day: d }));
+    }));
+    out.push(T("Summary", "Legend", st.casual ? `${st.name} (casual): available ${nOn} day${nOn === 1 ? "" : "s"}  ·  unavailable ${nOff}${nNone ? `  ·  ${nNone} not given` : ""}  ·  ${periodLabel(pg.from, pg.to)}` : `${st.name}: ${nOn} day${nOn === 1 ? "" : "s"} on  ·  ${nOff} off / leave${nNone ? `  ·  ${nNone} not given` : ""}  ·  ${periodLabel(pg.from, pg.to)}`, G.legend.x, G.legend.y + 1.5 * k, 3.4 * k, { color: MUTED }));
+    return { layers: out, geo: G, counts: { on: nOn, off: nOff, none: nNone } };
+  }
+  /** the Contents page (3.362.0): every person with their colour and their page numbers, in columns */
+  function layoutIndex(pg, roster, opts, W, H, k, measure, pages) {
+    const o = Object.assign({ accent: "#2b7bd9" }, opts), out = [], G = geometry(W, H, k, Object.assign({}, o, { legendRows: 0 }));
+    frame(pg, roster, Object.assign({}, o, { legendRows: 0, periodText: `Contents  ·  ${periodLabel(roster.from, roster.to)}  ·  ${roster.staff.length} staff` }), G, k, W, H, measure, out);
+    const list = [], P = pages || []; roster.staff.forEach((st) => { const nums = P.map((x, i) => (x.kind === "person" && x.staff.name === st.name ? i + 1 : 0)).filter(Boolean); if (nums.length) list.push({ st, nums }); });
+    const z = 4.4 * k, rowH = z * 1.9, perCol = Math.max(1, Math.floor(G.grid.h / rowH)), cols = Math.min(4, Math.ceil(list.length / perCol)), colW = Math.min(G.grid.w / Math.max(1, cols), 140 * k), r0 = z * 0.38;
+    out.push(SH("Contents band", "Calendar", [rectSub(G.grid.x, G.grid.y - 2.5 * k, G.grid.w, 0.6 * k)], { fill: o.accent }));
+    list.forEach((e, i) => {
+      const c = Math.floor(i / perCol), r = i % perCol, x = G.grid.x + colW * c, y = G.grid.y + rowH * r + rowH * 0.2;
+      const pgs = e.nums.length > 1 ? `pages ${e.nums[0]}–${e.nums[e.nums.length - 1]}` : `page ${e.nums[0]}`, pw = measure(pgs, z * 0.86, 400);
+      out.push(Object.assign(SH("● " + e.st.name, "Calendar", [circleSub(x + r0, y + z * 0.6, r0)], ring(e.st, r0))));
+      out.push(T(e.st.name, "Calendar", fitText1(e.st.name + (e.st.casual ? " (casual)" : ""), colW - pw - r0 * 2 - 9 * k, z, (t, q) => measure(t, q, 700)), x + r0 * 2 + 2 * k, y, z, { weight: 700 }));
+      out.push(T("Pages " + e.st.name, "Calendar", pgs, x + colW - 4 * k, y + z * 0.12, z * 0.86, { align: "right", color: MUTED }));
+    });
     return { layers: out, geo: G };
   }
   /** how many staff rows fit a week page */
@@ -142,29 +221,30 @@
     out.push(T("Staff", "Calendar", "Staff", gx + 2 * k, gy + hw * 0.28, hw * 0.4, { color: "#ffffff", weight: 700 }));
     days.forEach((d, i) => out.push(T(WD[wdayOf(d)] + " " + d, "Calendar", `${WD[wdayOf(d)]}\n${dayOf(d)} ${MONTHS[monOf(d) - 1].slice(0, 3)}`, gx + nw + cw * i + cw / 2, gy + hw * 0.1, hw * 0.36, { color: "#ffffff", weight: 700, align: "center", leading: 1.12 })));
     const zebra = [], offs = [], outs = [];
-    staff.forEach((st, r) => { const y = gy + hw + rh * r; if (r % 2) zebra.push(rectSub(gx, y, G.grid.w, rh)); days.forEach((d, i) => { const x = gx + nw + cw * i; if (!inP(d)) outs.push(rectSub(x, y, cw, rh)); else if ((roster.days[d] || { off: [] }).off.some((q) => q.name === st.name)) offs.push(rectSub(x, y, cw, rh)); }); });
+    staff.forEach((st, r) => { const y = gy + hw + rh * r; if (r % 2) zebra.push(rectSub(gx, y, G.grid.w, rh)); days.forEach((d, i) => { const x = gx + nw + cw * i; if (!inP(d)) outs.push(rectSub(x, y, cw, rh)); else if (!st.casual && (roster.days[d] || { off: [] }).off.some((q) => q.name === st.name)) offs.push(rectSub(x, y, cw, rh)); }); });
     if (zebra.length) out.push(SH("Rows", "Calendar", zebra, { fill: WEEKEND }));
     if (offs.length) out.push(SH("Off / leave", "Calendar", offs, { fill: OFFBG }));
     if (outs.length) out.push(SH("Days outside the period", "Calendar", outs, { fill: OUT }));
     const ln = [], bottom = gy + hw + rh * staff.length; for (let r = 0; r <= staff.length; r++) ln.push(lineSub(gx, gy + hw + rh * r, gx + G.grid.w, gy + hw + rh * r));
     ln.push(lineSub(gx, gy + hw, gx, bottom)); for (let c = 0; c <= 7; c++) ln.push(lineSub(gx + nw + cw * c, gy + hw, gx + nw + cw * c, bottom));
     out.push(SH("Grid lines", "Calendar", ln, { fillOn: false, strokeOn: true, stroke: LINE, strokeW: Math.max(1, 0.3 * k) }));
+    const firstCas = staff.findIndex((st) => st.casual); if (firstCas > 0) out.push(SH("Casuals line", "Calendar", [lineSub(gx, gy + hw + rh * firstCas, gx + G.grid.w, gy + hw + rh * firstCas)], { fillOn: false, strokeOn: true, stroke: MUTED, strokeW: Math.max(2, 0.6 * k) }));
     const s0 = Math.max(1.8 * k, Math.min(4.2 * k, rh * 0.34)), dotR = s0 * 0.36;
     staff.forEach((st, r) => {
       const y = gy + hw + rh * r, ty = y + (rh - s0) / 2;
-      out.push(Object.assign(SH("● " + st.name, "Who's on", [circleSub(gx + 2 * k + dotR, y + rh / 2, dotR)], { fill: st.color })));
-      out.push(T(st.name, "Who's on", fitText1(st.name, nw - 4 * k - dotR * 2 - 1.4 * k, s0, (t, z) => measure(t, z, 700)), gx + 2 * k + dotR * 2 + 1.4 * k, ty, s0, { weight: 700 }));
+      out.push(Object.assign(SH("● " + st.name, "Who's on", [circleSub(gx + 2 * k + dotR, y + rh / 2, dotR)], ring(st, dotR))));
+      out.push(T(st.name, "Who's on", fitText1(st.name + (st.casual ? " (casual)" : ""), nw - 4 * k - dotR * 2 - 1.4 * k, s0, (t, z) => measure(t, z, 700)), gx + 2 * k + dotR * 2 + 1.4 * k, ty, s0, { weight: 700 }));
       days.forEach((d, i) => {
         if (!inP(d)) return; const day = roster.days[d] || { on: [], off: [] }, on = day.on.find((q) => q.name === st.name), off = day.off.find((q) => q.name === st.name);
         if (!on && !(off && o.showOff)) return;
-        const str = on ? on.text || "✓" : off.text || "Off", maxW = cw - 2 * k; let s = s0; const w = measure(str, s, 400); if (w > maxW) s = Math.max(1.8 * k, s * maxW / w);
-        out.push(T(st.name + " " + d, "Who's on", fitText1(str, maxW, s, (t, z) => measure(t, z, 400)), gx + nw + cw * i + cw / 2, y + (rh - s) / 2, s, { align: "center", color: on ? INK : "#b03a3a", italic: !on, day: d }));
+        const str = on ? on.text || (st.casual ? "Available" : "✓") : st.casual ? "Unavailable" : off.text || "Off", maxW = cw - 2 * k; let s = s0; const w = measure(str, s, 400); if (w > maxW) s = Math.max(1.8 * k, s * maxW / w);
+        out.push(T(st.name + " " + d, "Who's on", fitText1(str, maxW, s, (t, z) => measure(t, z, 400)), gx + nw + cw * i + cw / 2, y + (rh - s) / 2, s, { align: "center", color: on ? INK : st.casual ? MUTED : "#b03a3a", italic: !on, day: d }));
       });
     });
-    out.push(T("Key", "Legend", "✓ available   ·   shaded red = off / leave   ·   grey = outside the period", gx, Math.min(H - G.m - 4 * k, bottom + 3 * k), 2.6 * k, { color: MUTED }));
+    out.push(T("Key", "Legend", "✓ available   ·   shaded red = off / leave   ·   grey = outside the period" + (staff.some((st) => st.casual) ? "   ·   ○ casual = available to call in" : ""), gx, Math.min(H - G.m - 4 * k, bottom + 3 * k), 2.6 * k, { color: MUTED }));
     return { layers: out, geo: G };
   }
-  const pure = { INK, MONTHS, WD, addDays, wdayOf, monthsIn, weeksIn, monthWeeks, periodLabel, fitText1, cellPlan, planPages, geometry, legendRows, layoutMonth, layoutWeek, weekCapacity, rectSub, lineSub, circleSub };
+  const pure = { filterStaff, INK, MONTHS, WD, addDays, wdayOf, monthsIn, weeksIn, monthWeeks, periodLabel, fitText1, cellPlan, planPages, geometry, legendRows, layoutMonth, layoutWeek, layoutPerson, layoutIndex, weekCapacity, rectSub, lineSub, circleSub };
   if (typeof module !== "undefined" && module.exports && !(root.document && root.document.getElementById)) { module.exports = pure; return; }
 
   /* ================================ the page ================================ */
@@ -181,7 +261,7 @@
       const u = "/api/roster/read?" + new URLSearchParams(Object.assign({ name: file.name || "roster.xlsx" }, q || {})).toString();
       const r = await root.fetch(u, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: buf });
       const j = await r.json().catch(() => ({ ok: false, error: "HTTP " + r.status })); if (!j.ok) throw new Error(j.error || "the spreadsheet could not be read");
-      last = { file, buf, roster: j.roster, sheet: j.sheet, sheets: j.sheets || [], preview: j.preview }; return last;
+      last = { file, buf, roster: j.roster, sheet: j.sheet, sheets: j.sheets || [], casualSheet: j.casualSheet || "", preview: j.preview }; return last;
     }
     /** the pictures to choose a logo / background from: the References docker, saved business profiles' logos */
     async function sources() {
@@ -190,26 +270,31 @@
       return { refs, biz };
     }
     /** BUILD: the pages, each its layers (one undo step a page), then the PDF if asked */
-    async function build(roster, o) {
+    async function build(roster0, o) {
+      let roster = roster0;
       if (!E.pages || !root.PCPages) throw new Error("the editor's pages are not here (pcpages.js)");
       const CP = root.PCPages, spec = CP.cleanPage({ preset: o.preset || "A4", orient: o.orient || "landscape", dpi: o.dpi || 150 }), px = CP.pagePx(spec), W = px.w, H = px.h, k = spec.dpi / 25.4;
+      roster = filterStaff(roster, o.casuals);   // 3.362.0: casuals included (after the rostered staff), left out, or alone
+      if (!roster.staff.length) throw new Error(o.casuals === "only" ? "there are no casuals in this sheet" : "there is nobody to show");
       const [logo, bgImg] = await Promise.all([loadImg(o.logo), loadImg(o.bgPicture)]);
       const oo = Object.assign({}, o, { logo: !!logo });
       const pages = planPages(roster, oo, o.layout === "week" ? weekCapacity(W, H, k, oo) : 0);
       if (!pages.length) throw new Error("the period has no days");
       if (pages.length > 120) throw new Error(`that is ${pages.length} pages - pick a shorter period`);
+      const compact = pages.length > 12;   // 3.362.0: many pages - Panel + Logo painted into the Calendar layer (every layer is a page-sized canvas)
       E.pages.newDocument(spec, pages.length, o.title || "Staff calendar");
       for (let i = 0; i < pages.length; i++) {
         const pg = pages[i]; E.pages.go(i); E.pages.rename(i, pg.name);
         const bg = S.layers[0], g = bg.canvas.getContext("2d"); g.fillStyle = o.bgColor || "#ffffff"; g.fillRect(0, 0, W, H);
         if (bgImg) { const iw = bgImg.naturalWidth, ih = bgImg.naturalHeight, s = Math.max(W / iw, H / ih); g.drawImage(bgImg, (W - iw * s) / 2, (H - ih * s) / 2, iw * s, ih * s); }
         bg.name = "Background"; bg.ver = (bg.ver || 0) + 1;
-        const lay = (pg.kind === "week" ? layoutWeek : layoutMonth)(pg, roster, Object.assign({}, oo, { panelOpacity: bgImg ? 0.92 : o.bgColor && !/^#?f{3,6}$/i.test(o.bgColor) ? 0.95 : 1 }), W, H, k, measure);
-        addLayers(lay.layers, logo, `📅 ${pg.name}`);
+        const lo = Object.assign({}, oo, { panelOpacity: bgImg ? 0.92 : o.bgColor && !/^#?f{3,6}$/i.test(o.bgColor) ? 0.95 : 1 });
+        const lay = pg.kind === "index" ? layoutIndex(pg, roster, lo, W, H, k, measure, pages) : (pg.kind === "person" ? layoutPerson : pg.kind === "week" ? layoutWeek : layoutMonth)(pg, roster, lo, W, H, k, measure);
+        addLayers(lay.layers, logo, `📅 ${pg.name}`, compact);
       }
       E.pages.go(0); try { E.pages.showPanel(); } catch (e) { /* fine */ }
       if (!S.userView && E.fitView) E.fitView();
-      say(`📅 ${pages.length} page${pages.length > 1 ? "s" : ""} (${o.layout === "week" ? "a week" : "a month"} each), ${roster.staff.length} staff, ${periodLabel(roster.from, roster.to)} - every page editable; ⤓ Export… or 📄 Make the PDF`);
+      say(`📅 ${pages.length} page${pages.length > 1 ? "s" : ""} (${o.layout === "person" ? "a person a month" + (pages[0].kind === "index" ? ", Contents first" : "") : o.layout === "week" ? "a week each" : "a month each"}), ${o.layout === "person" && o.only ? o.only : roster.staff.length + " staff"}, ${periodLabel(roster.from, roster.to)} - every page editable; ⤓ Export… or 📄 Make the PDF`);
       if (o.pdf && E.dtpOut && E.dtpOut.exportDoc) await E.dtpOut.exportDoc("pdf", { name: (o.title || "Staff calendar") + " " + roster.from + " to " + roster.to });
       return { pages: pages.map((p) => p.name), size: [W, H], dpi: spec.dpi };
     }
@@ -229,8 +314,9 @@
       }
     }
     /** the page's layers: the Header pieces as their own layers (Panel, Logo, Title, Period), the rest as one Calendar layer - ONE undo step */
-    function addLayers(listAll, logo, label) {
-      const made = [], list = listAll.filter((d) => d.group === "Header"), body = listAll.filter((d) => d.group !== "Header");
+    function addLayers(listAll, logo, label, compact) {
+      const flat = (d) => compact && (d.name === "Panel" || d.type === "image");   // compact: these go into the Calendar layer
+      const made = [], list = listAll.filter((d) => d.group === "Header" && !flat(d)), body = listAll.filter((d) => d.group !== "Header" || (compact && d.name === "Panel"));
       for (const d of list) {
         let L;
         if (d.type === "text") { L = E.makeLayer(d.name, S.w, S.h, "text"); L.text = Object.assign({}, D.TEXT_DEFAULT, { str: d.str, x: d.x, y: d.y, size: d.size, font: d.font, weight: d.weight, italic: d.italic, color: d.color, align: d.align, leading: d.leading }); }
@@ -240,7 +326,8 @@
         if (D.rasterize && L.type !== "pixel") D.rasterize(L);
         made.push(L);
       }
-      const panelL = made.find((L) => L.name === "Panel"), Cal = E.makeLayer("Calendar", S.w, S.h, "pixel"); paintBody(Cal.canvas.getContext("2d"), body); Cal.ver = 1;
+      const panelL = made.find((L) => L.name === "Panel"), Cal = E.makeLayer("Calendar", S.w, S.h, "pixel"), cg = Cal.canvas.getContext("2d"); paintBody(cg, body); Cal.ver = 1;
+      const lg = compact && logo && listAll.find((d) => d.type === "image"); if (lg) { const b = lg.box, iw = logo.naturalWidth, ih = logo.naturalHeight, s = Math.min(b.w / iw, b.h / ih); cg.drawImage(logo, b.x, b.y + (b.h - ih * s) / 2, iw * s, ih * s); }
       made.splice(panelL ? made.indexOf(panelL) + 1 : 0, 0, Cal);
       E.structOp(label, () => { S.layers.push(...made); S.active = S.layers.indexOf(Cal); });
       return made.length;
@@ -258,13 +345,14 @@
         <div class="kxrow"><input type="file" id="rsFile" accept=".xlsx,.csv,.tsv,.txt"><select id="rsSheet" hidden title="The sheet in the workbook"></select></div>
         <div id="rsInfo" style="min-height:18px;margin:4px 0;color:#9fd29f"></div>
         <div class="kxrow"><span style="width:62px">Period</span><input type="date" id="rsFrom"> – <input type="date" id="rsTo"> <button type="button" class="ghost" id="rsMonth" title="The month the sheet starts in">This month</button></div>
-        <div class="kxrow"><span style="width:62px">Layout</span><select id="rsLayout"><option value="month">🗓 Month calendar - who is on each day (a page a month)</option><option value="week">📋 Week roster - staff × days (a page a week)</option></select></div>
+        <div class="kxrow"><span style="width:62px">Layout</span><select id="rsLayout"><option value="month">🗓 Month calendar - who is on each day (a page a month)</option><option value="week">📋 Week roster - staff × days (a page a week)</option><option value="person">👤 Per staff member - a page each a month, Contents first (easy lookup)</option></select><select id="rsOnly" title="Everyone, or one person - their own calendar to hand them" hidden><option value="">Everyone</option></select></div>
         <div class="kxrow"><span style="width:62px">Page</span><select id="rsPreset">${["A4", "A3", "Letter", "Legal", "Tabloid"].map((p) => `<option${p === (saved.preset || "A4") ? " selected" : ""}>${p}</option>`).join("")}</select><select id="rsOrient"><option value="landscape">Landscape</option><option value="portrait"${saved.orient === "portrait" ? " selected" : ""}>Portrait</option></select>
           <select id="rsDpi">${[150, 200, 300].map((x) => `<option value="${x}"${x === (+saved.dpi || 150) ? " selected" : ""}>${x} dpi</option>`).join("")}</select></div>
         <div class="kxrow"><span style="width:62px">Title</span><input id="rsTitle" style="flex:1" value="${String(saved.title || "Staff availability").replace(/"/g, "&quot;")}"></div>
         <div class="kxrow"><span style="width:62px">Logo</span><select id="rsLogo" style="flex:1"><option value="">(none)</option>${opt(pics, saved.logo)}<option value="__file">From a file…</option></select></div>
         <div class="kxrow"><span style="width:62px">Background</span><select id="rsBg" style="flex:1"><option value="">Plain colour</option>${opt(src.refs, saved.bg)}<option value="__file">From a file…</option></select><input type="color" id="rsBgCol" value="${saved.bgColor || "#ffffff"}" title="The plain colour (or round the picture)"></div>
         <div class="kxrow"><span style="width:62px">Accent</span><input type="color" id="rsAccent" value="${saved.accent || (src.biz[0] && src.biz[0].colour) || "#2b7bd9"}"> <label><input type="checkbox" id="rsMon"${saved.weekStart === 0 ? "" : " checked"}> Weeks start on Monday</label> <label><input type="checkbox" id="rsOff"${saved.showOff === false ? "" : " checked"}> Show who is off</label></div>
+        <div class="kxrow"><span style="width:62px">Casuals</span><select id="rsCas" title="Casual staff - available to call in, not rostered (a Type column, '(casual)' by a name, a 'Casuals' heading row or a Casuals sheet)"><option value="">Included - after the rostered staff, ○ rings</option><option value="exclude"${saved.casuals === "exclude" ? " selected" : ""}>Left out</option><option value="only"${saved.casuals === "only" ? " selected" : ""}>Only casuals - who can I call in?</option></select></div>
         <div class="kxrow"><label><input type="checkbox" id="rsPdf"${saved.pdf === false ? "" : " checked"}> 📄 Make the PDF when it is done</label></div>
         <div id="rsErr" style="color:#ff8a8a;min-height:16px"></div>
         <div class="kxrow" style="justify-content:flex-end;gap:6px"><button class="ghost" id="rsCancel">Cancel</button><button id="rsGo" disabled>📅 Make the calendar</button></div>
@@ -272,12 +360,15 @@
       doc.body.appendChild(d);
       const $ = (id) => doc.getElementById(id), err = (t) => { $("rsErr").textContent = t || ""; };
       d.querySelectorAll("input,select").forEach((x) => x.addEventListener("keydown", (e) => e.stopPropagation()));
-      $("rsLayout").value = saved.layout === "week" ? "week" : "month";
+      $("rsLayout").value = ["week", "person"].includes(saved.layout) ? saved.layout : "month";
+      const onlyShow = () => { $("rsOnly").hidden = $("rsLayout").value !== "person" || !last; };
+      const onlyFill = () => { const v = $("rsOnly").value; $("rsOnly").innerHTML = '<option value="">Everyone</option>' + (last ? last.roster.staff.map((x) => `<option${x.name === v ? " selected" : ""}>${x.name.replace(/</g, "&lt;")}</option>`).join("") : ""); onlyShow(); };
+      $("rsLayout").addEventListener("change", onlyShow);
       const files = {};   // a picked file per select (object URL)
       const pickFor = (sel) => { sel.addEventListener("change", () => { if (sel.value !== "__file") return; const p = $("rsPick"); p.onchange = () => { const f = p.files && p.files[0]; if (!f) { sel.value = ""; return; } const u = URL.createObjectURL(f); files[sel.id] = u; const o2 = doc.createElement("option"); o2.value = u; o2.textContent = "📁 " + f.name; sel.insertBefore(o2, sel.lastElementChild); sel.value = u; p.value = ""; }; p.click(); }); };
       pickFor($("rsLogo")); pickFor($("rsBg"));
-      const info = (L) => { const r = L.roster, ly = { grid: "staff down, dates across", "grid-t": "dates down, staff across", weekly: "a weekly pattern (Mon … Sun)", list: "a row per shift / leave" }[r.layout];
-        $("rsInfo").textContent = `✓ ${L.file.name}${L.sheet ? " ▸ " + L.sheet : ""}: ${ly} - ${r.staff.length} staff (${r.staff.slice(0, 6).map((s) => s.name).join(", ")}${r.staff.length > 6 ? " …" : ""}), ${periodLabel(r.from, r.to)}${r.notes.length ? " - " + r.notes.join("; ") : ""}`; };
+      const info = (L) => { onlyFill(); const nc = L.roster.staff.filter((x) => x.casual).length; const r = L.roster, ly = { grid: "staff down, dates across", "grid-t": "dates down, staff across", weekly: "a weekly pattern (Mon … Sun)", list: "a row per shift / leave" }[r.layout];
+        $("rsInfo").textContent = `✓ ${L.file.name}${L.sheet ? " ▸ " + L.sheet : ""}: ${ly} - ${r.staff.length} staff (${r.staff.slice(0, 6).map((s) => s.name).join(", ")}${r.staff.length > 6 ? " …" : ""})${nc ? `, ${nc} casual${L.casualSheet ? ` (the "${L.casualSheet}" sheet added)` : ""}` : ""}, ${periodLabel(r.from, r.to)}${r.notes.length ? " - " + r.notes.join("; ") : ""}`; };
       const reread = async (q) => { err(""); const f = last && last.file; if (!f) return; try { await busyRun("📅 Reading the staff availability", () => read(f, last.buf, q)); info(last); $("rsGo").disabled = false; } catch (e) { err(e.message); $("rsGo").disabled = true; } };
       $("rsFile").onchange = async () => {
         const f = $("rsFile").files && $("rsFile").files[0]; if (!f) return; err("");
@@ -293,9 +384,9 @@
       $("rsCancel").onclick = () => d.remove();
       $("rsGo").onclick = async () => {
         if (!last) return err("pick the spreadsheet first");
-        const o = { layout: $("rsLayout").value, preset: $("rsPreset").value, orient: $("rsOrient").value, dpi: +$("rsDpi").value, title: $("rsTitle").value.trim() || "Staff availability",
+        const o = { layout: $("rsLayout").value, only: $("rsLayout").value === "person" ? $("rsOnly").value : "", preset: $("rsPreset").value, orient: $("rsOrient").value, dpi: +$("rsDpi").value, title: $("rsTitle").value.trim() || "Staff availability",
           logo: $("rsLogo").value === "__file" ? "" : $("rsLogo").value, bgPicture: $("rsBg").value === "__file" ? "" : $("rsBg").value, bgColor: $("rsBgCol").value, accent: $("rsAccent").value,
-          weekStart: $("rsMon").checked ? 1 : 0, showOff: $("rsOff").checked, pdf: $("rsPdf").checked };
+          weekStart: $("rsMon").checked ? 1 : 0, showOff: $("rsOff").checked, casuals: $("rsCas").value, pdf: $("rsPdf").checked };
         try { E.store.set("roster", Object.assign({}, o, { logo: /^blob:/.test(o.logo) ? "" : o.logo, bg: /^blob:/.test(o.bgPicture) ? "" : o.bgPicture })); } catch (e) { /* fine */ }
         d.remove();
         try { await busyRun("📅 Drawing the staff calendar", () => build(last.roster, o)); } catch (e) { say("📅 " + (e.message || e)); }

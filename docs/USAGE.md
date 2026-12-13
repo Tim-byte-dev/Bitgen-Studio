@@ -12265,6 +12265,28 @@ understand; **🏢 My business** fills them from your saved business details. Th
 **⬚ Into the selection** fits the code into the area you selected (the **[Barcode]** area on a box, a corner of a business card).
 **□ White behind** puts a white box under it, so it scans on a dark or busy background.
 
+### 👤 The staff calendar per staff member, and casuals (3.362.0)
+
+**👤 Per staff member** (📅 ▸ Layout) makes the calendar easy to look up. A **Contents** page comes first: everyone, with their colour
+and their page numbers. Then each person gets a page for each month of the period: their name as the title, the weekday band in their
+colour, their shift written big in every day (*9–5*, *AM*, or *Available*), off / leave in red, and a count at the bottom (*Anna: 17
+days on · 10 off / leave*). The Pages panel names each page (*Anna - March 2027*), so you can jump straight to someone. Pick one name in
+**Staff ▾** to make just that person's calendar, and its PDF, to hand them.
+
+**Casuals.** Casual staff are available to call in, not rostered. bitGen recognises them from any of these:
+- a column like *Type*, *Employment*, *Contract* or *Basis* that says *Casual*,
+- a tag after the name: *Ben (casual)*, *Ben (C)*, *Ben - casual*,
+- a heading row: everyone below *Casuals* (or *Casual staff*) up to the next heading (*Permanent*, *Full time*, *Staff*) is casual,
+- **a sheet of their own**: a sheet named like *Casuals* in the same workbook is added automatically.
+
+On every page casuals come after the rostered staff, with a **hollow ring** instead of a filled dot and *(casual)* by their name. Their
+days say *Available* (or the hours they gave) and *Unavailable*, never shaded red as leave is, and they stay out of the *Off:* line. A
+key on the page explains the ring. **Casuals ▾** gives three choices: **Included** (the default), **Left out**, or **Only casuals**,
+which makes a calendar of who you can call in.
+
+Also new: the month calendar uses one text size across the page (the busiest day's; a day busier still ends "+3 more"), and the first
+eight staff colours are clearly different from each other.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

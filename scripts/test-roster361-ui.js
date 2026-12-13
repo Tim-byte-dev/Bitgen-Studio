@@ -24,6 +24,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   ws.addRow(["Name"].concat(days)); ws.getRow(2).eachCell((c, i) => { if (i > 1) c.numFmt = "d/mm/yyyy"; });
   const staff = ["Anna", "Ben", "Cara", "Dan", "Eve", "Fay"];
   staff.forEach((n, i) => ws.addRow([n].concat(days.map((d, k) => (d.getUTCDay() === 0 ? "" : (k + i) % 5 === 0 ? "off" : (k + i) % 7 === 0 ? "Annual leave" : i % 2 ? "9-5" : "AM")))));
+  // 3.362.0: casuals on a sheet of their own - merged in as casuals
+  const cs = wb.addWorksheet("Casuals"); cs.addRow(["Name"].concat(days)); cs.getRow(1).eachCell((c, i) => { if (i > 1) c.numFmt = "d/mm/yyyy"; });
+  ["Gil", "Hana"].forEach((n, i) => cs.addRow([n].concat(days.map((d, k2) => ((k2 + i) % 2 ? "available" : "")))));
   const xlsx = path.join(os.tmpdir(), "roster361.xlsx"); await wb.xlsx.writeFile(xlsx);
   const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   const p = await b.newPage({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true });
@@ -41,7 +44,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.setInputFiles("#rsFile", xlsx);
     await p.waitForFunction(() => /✓/.test(document.getElementById("rsInfo").textContent), null, { timeout: 30000 });
     const info = await ev(() => ({ t: document.getElementById("rsInfo").textContent, from: document.getElementById("rsFrom").value, to: document.getElementById("rsTo").value }));
-    check("the .xlsx read: staff down, dates across (real date cells), 6 staff, the period the sheet covers (1 Mar - 30 Apr 2027)", /staff down, dates across - 6 staff \(Anna, Ben/.test(info.t) && info.from === "2027-03-01" && info.to === "2027-04-30", info);
+    check("the .xlsx read: staff down, dates across (real date cells), 6 staff + the Casuals sheet's 2 (8), the period the sheet covers (1 Mar - 30 Apr 2027)", /staff down, dates across - 8 staff \(Anna, Ben.*\), 2 casual \(the "Casuals" sheet added\)/.test(info.t) && info.from === "2027-03-01" && info.to === "2027-04-30", info);
     // the period: 1 Mar - 15 Apr; a logo (red square) and a background picture (blue) as if from the References docker
     await ev(() => {
       const mk = (col, w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = col; g.fillRect(0, 0, w, h); return c.toDataURL("image/png"); };
@@ -73,7 +76,17 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       const pg = PCRoster.planPages(r, { layout: "week" }, PCRoster.weekCapacity(S.w, S.h, k, {}))[0], plan = PCRoster.layoutWeek(pg, r, { accent: "#ff8800" }, S.w, S.h, k, (t, z) => t.length * z * 0.55).layers, P = (n) => plan.find((d) => d.name === n);
       const band = P("Header band").subs[0].pts[0], cal = S.layers.find((x) => x.name === "Calendar"), px = Array.from(cal.canvas.getContext("2d").getImageData(Math.round(band.x + 4), Math.round(band.y + 3), 1, 1).data);
       return { pages: S.pages.list.map((x) => x.name), cell: (P("Ben 2027-03-02") || {}).str, offCell: plan.filter((d) => d.type === "text" && / 2027-03-0\d$/.test(d.name) && /off|leave/i.test(d.str)).length, band: px, rows: plan.filter((d) => /^● /.test(d.name)).length, layers: S.layers.length }; });
-    check("📋 week roster: a page a week (1 Mar - 15 Apr = 7 weeks), staff down × 7 days, a shift per cell (Ben 2 Mar: 9–5), off / leave shown, the accent band drawn, 6 layers a page", wk.pages.length === 7 && wk.pages[0] === "Week of 1 Mar 2027" && wk.cell === "9–5" && wk.offCell > 0 && wk.band[0] === 255 && wk.band[1] === 0x88 && wk.rows === 6 && wk.layers === 5, wk);
+    check("📋 week roster: a page a week (1 Mar - 15 Apr = 7 weeks), staff down × 7 days (the 2 casuals included), a shift per cell (Ben 2 Mar: 9–5), off / leave shown, the accent band drawn, 6 layers a page", wk.pages.length === 7 && wk.pages[0] === "Week of 1 Mar 2027" && wk.cell === "9–5" && wk.offCell > 0 && wk.band[0] === 255 && wk.band[1] === 0x88 && wk.rows === 8 && wk.layers === 5, wk);
+    // 👤 per staff member (3.362.0): Contents + a page per person per month - compact (4 layers a page) over 12 pages; casuals marked
+    const pp = await ev(async () => { const E = imageEditorInstance.E, r = E.roster.last().roster; await E.roster.build(r, { layout: "person", title: "Tiger Art staff", pdf: false }); const S = E.S;
+      const names = S.pages.list.map((x) => x.name); E.pages.go(1); const p1 = { layers: S.layers.map((x) => x.name), title: S.layers.find((x) => x.name === "Title").text.str };
+      E.pages.go(names.indexOf("Gil - March 2027")); const g1 = S.layers.find((x) => x.name === "Title").text.str; E.pages.go(0);
+      await E.roster.build(r, { layout: "month", casuals: "only", pdf: false }); const only = S.layers.find((x) => x.name === "Calendar") && E.S.pages.list.length;
+      let none = ""; try { await E.roster.build(Object.assign({}, r, { staff: r.staff.filter((x) => !x.casual) }), { layout: "month", casuals: "only", pdf: false }); } catch (e) { none = e.message; }
+      return { names, p1, g1, only, none }; });
+    check("👤 per staff member: Contents, then each person's months (17 pages: 8 people × 2 months + Contents), 4 layers a page (compact), the person's name as the title; a casual's \"Gil (casual)\"",
+      pp.names.length === 17 && pp.names[0] === "Contents" && pp.names[1] === "Anna - March 2027" && pp.names[2] === "Anna - April 2027" && pp.names[16] === "Hana - April 2027" && pp.p1.layers.join() === "Background,Calendar,Title,Period" && pp.p1.title === "Anna" && pp.g1 === "Gil (casual)", pp);
+    check("Casuals ▸ only casuals: a calendar of who can be called in; with no casuals it says so", pp.only === 2 && /no casuals/.test(pp.none), pp);
     // ▥ a contact-card QR into a selection, white behind
     const qr = await ev(async () => { const E = imageEditorInstance.E, S = E.S; E.pages.go(0); E.openDoc(1000, 700, "qr361.png", (g) => { g.fillStyle = "#103020"; g.fillRect(0, 0, 1000, 700); });
       const m = new Uint8Array(1000 * 700); for (let y = 400; y < 650; y++) for (let x = 700; x < 950; x++) m[y * 1000 + x] = 255; E.changeSel(m, "sel");
