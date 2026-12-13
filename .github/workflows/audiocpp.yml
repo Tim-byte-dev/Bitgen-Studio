@@ -1,0 +1,143 @@
+# bitGen Studio 3.369.0 - BUILD audio.cpp FOR WINDOWS (CUDA) and publish it as a release of this repo.
+# Tim (13 Dec 2026): "if u coulf build audio.cpp , that would be awesome" - 🎵 ACE Music V1 Flash runs on audio.cpp, whose ACE Music is on
+# its main branch but not in a release yet; Install (lib/aceMusicAddon.js) needed CMake + a C++ compiler + the CUDA toolkit on the PC.
+# This builds the commit in misc/audiocpp-build.json with the same steps as audio.cpp's own release job (.github/workflows/release.yml,
+# windows-cuda: Ninja + MSVC 2022, Jimver/cuda-toolkit, pinned CUDA architectures - 13.3 has the RTX 50's sm_120), then publishes
+# audio-<tag>-bin-windows-x64-cuda<l>.zip + audio-<tag>-cudart-windows-x64-cuda<l>.zip (audio.cpp's own names) under the tag
+# audiocpp-<short sha>. audio.cpp is Apache-2.0 - its LICENSE is in each zip; the CUDA runtime DLLs are NVIDIA's redistributables.
+# Runs when misc/audiocpp-build.json changes on main, or by hand (Actions ▸ audio.cpp build ▸ Run workflow).
+name: audio.cpp build
+on:
+  push:
+    branches: [main]
+    paths: [misc/audiocpp-build.json, .github/workflows/audiocpp.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: audiocpp-build
+  cancel-in-progress: false
+jobs:
+  pin:
+    runs-on: ubuntu-latest
+    outputs:
+      repo: ${{ steps.p.outputs.repo }}
+      ref: ${{ steps.p.outputs.ref }}
+      short: ${{ steps.p.outputs.short }}
+      tag: ${{ steps.p.outputs.tag }}
+      exists: ${{ steps.p.outputs.exists }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repo=$(jq -r .repo misc/audiocpp-build.json); ref=$(jq -r .ref misc/audiocpp-build.json); short=${ref:0:7}
+          echo "repo=$repo" >> "$GITHUB_OUTPUT"; echo "ref=$ref" >> "$GITHUB_OUTPUT"; echo "short=$short" >> "$GITHUB_OUTPUT"; echo "tag=audiocpp-$short" >> "$GITHUB_OUTPUT"
+          if gh release view "audiocpp-$short" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+  windows-cuda:
+    name: 'Windows x64 (CUDA ${{ matrix.label }})'
+    needs: pin
+    if: ${{ needs.pin.outputs.exists != 'true' }}
+    runs-on: windows-2022
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cuda: '13.3.0'
+            label: '13.3'
+            cuda_archs: '75;80;86;89;90;120'
+          - cuda: '12.4.1'
+            label: '12.4'
+            cuda_archs: '61-virtual;70;75;80;86;89;90'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.pin.outputs.repo }}
+          ref: ${{ needs.pin.outputs.ref }}
+          fetch-depth: 1
+      - name: Install CUDA build tools
+        uses: Jimver/cuda-toolkit@v0.2.36
+        with:
+          cuda: ${{ matrix.cuda }}
+          method: 'local'
+      - name: Configure + Build
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" x64 >nul
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ^
+            -DENGINE_ENABLE_CUDA=ON -DENGINE_ENABLE_OPENMP=OFF -DGGML_OPENMP=OFF ^
+            -DENGINE_ENABLE_CUDA_GRAPHS=ON -DENGINE_ENABLE_VULKAN=OFF -DENGINE_ENABLE_METAL=OFF ^
+            -DENGINE_ENABLE_LLAMAFILE=ON -DENGINE_ENABLE_NATIVE_CPU=ON -DENGINE_BUILD_TESTS=OFF ^
+            -DENGINE_ENABLE_CPU_ALL_VARIANTS=ON ^
+            "-DCMAKE_CUDA_ARCHITECTURES=${{ matrix.cuda_archs }}" ^
+            -DAUDIOCPP_VERSION=main-${{ needs.pin.outputs.short }} ^
+            -DAUDIOCPP_DEPLOYMENT_BUILD=ON -DAUDIOCPP_BUILD_NATIVE_MODEL_MANAGER=ON -DCUDAToolkit_ROOT="%CUDA_PATH%"
+          if errorlevel 1 exit /b 1
+          cmake --build build --config Release -j %NUMBER_OF_PROCESSORS% --target audiocpp_cli audiocpp_gguf
+      - name: Check ACE Music is in it
+        shell: pwsh
+        working-directory: build/bin
+        run: |
+          $hit = Get-ChildItem -File -Include *.exe,*.dll -Recurse | Where-Object { $_.Name -notmatch '^(cu|nv)' } | Where-Object { Select-String -Path $_.FullName -Pattern 'ace_music' -SimpleMatch -Quiet }
+          if (-not $hit) { Write-Error "no ace_music in the build"; exit 1 }
+          "ACE Music in: " + (($hit | ForEach-Object Name) -join ', ') | Write-Host
+      - name: Bundle CUDA runtime
+        shell: pwsh
+        run: |
+          $dst = "build\cudart"
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          $dlls = "cudart64_*.dll", "cublas64_*.dll", "cublasLt64_*.dll", "cufft64_*.dll"
+          robocopy "$env:CUDA_PATH\bin" $dst $dlls
+          robocopy "$env:CUDA_PATH\lib" $dst $dlls
+          robocopy "$env:CUDA_PATH\bin\x64" $dst $dlls
+          if (-not (Get-ChildItem -Path $dst -Filter 'cudart64_*.dll' -ErrorAction SilentlyContinue)) { Write-Error "no CUDA runtime DLLs under $env:CUDA_PATH"; exit 1 }
+          exit 0
+      - name: Bundle VC runtime
+        shell: pwsh
+        working-directory: build/bin
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -property installationPath
+          $redist = Get-ChildItem "$vs\VC\Redist\MSVC" -Directory | Sort-Object { try { [version]$_.Name } catch { [version]'0.0' } } -Descending | Select-Object -First 1
+          $dir = Join-Path $redist.FullName 'x64\Microsoft.VC143.CRT'
+          if (Test-Path $dir) { Get-ChildItem "$dir\*.dll" | Where-Object { $_.Name -match '^(vcruntime140|msvcp140)' } | Copy-Item -Destination . -ErrorAction SilentlyContinue }
+      - name: Zip
+        shell: pwsh
+        run: |
+          $t = "${{ needs.pin.outputs.tag }}"
+          Copy-Item LICENSE build/bin/LICENSE-audio.cpp.txt
+          Copy-Item -Recurse model_specs build/bin/model_specs -ErrorAction SilentlyContinue
+          Copy-Item LICENSE build/cudart/LICENSE-audio.cpp.txt
+          Compress-Archive -Path build/bin/* -DestinationPath "audio-$t-bin-windows-x64-cuda${{ matrix.label }}.zip"
+          Compress-Archive -Path build/cudart/* -DestinationPath "audio-$t-cudart-windows-x64-cuda${{ matrix.label }}.zip"
+          Get-ChildItem *.zip | Select-Object Name, Length | Out-String | Write-Host
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zips-cuda${{ matrix.label }}
+          path: '*.zip'
+          retention-days: 3
+  publish:
+    needs: [pin, windows-cuda]
+    if: ${{ always() && needs.pin.outputs.exists != 'true' && contains(needs.windows-cuda.result, 'success') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: zips-cuda*
+          merge-multiple: true
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          cat > notes.md <<NOTES
+          audio.cpp (https://github.com/${{ needs.pin.outputs.repo }}) at commit ${{ needs.pin.outputs.ref }}, built for Windows x64 with CUDA by bitGen Studio's .github/workflows/audiocpp.yml - for 🎵 ACE Music V1 Flash (Settings ▸ Add-ons ▸ 🎵 ACE Music V1 Flash ▸ Install takes it when audio.cpp's own newest release has no ACE Music).
+
+          - audio-*-bin-windows-x64-cuda13.3.zip - RTX 20 / 30 / 40 / 50 (CUDA 13.3, a driver of 580 or newer); audio-*-bin-windows-x64-cuda12.4.zip - older cards / drivers (back to Pascal)
+          - audio-*-cudart-windows-x64-cuda*.zip - NVIDIA's CUDA runtime DLLs (redistributables) for each
+
+          audio.cpp is Copyright 2026 ShugoAI LLC, licensed under the Apache License 2.0 (LICENSE-audio.cpp.txt in each zip). The build steps follow audio.cpp's own release workflow.
+          NOTES
+          gh release create "${{ needs.pin.outputs.tag }}" out/*.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "audio.cpp ${{ needs.pin.outputs.short }} for Windows (CUDA) - ACE Music" --notes-file notes.md --prerelease

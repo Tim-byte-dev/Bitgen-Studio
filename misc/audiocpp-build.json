@@ -1,0 +1,6 @@
+{
+  "_about": "bitGen Studio 3.369.0 - which audio.cpp commit .github/workflows/audiocpp.yml builds for Windows (CUDA 13.3 / 12.4) and publishes as a release of this repo (tag audiocpp-<short sha>) - lib/aceMusicAddon.js Install takes it when audio.cpp's own newest release has no ACE Music. Change ref (a full commit of 0xShug0/audio.cpp) and push to main to build another. audio.cpp is Apache-2.0 (its LICENSE ships in every zip).",
+  "repo": "0xShug0/audio.cpp",
+  "ref": "e6f39a4e4b7c5dc9e5cf832e0471b8ae1080302f",
+  "why": "ACE Music V1 Flash is on audio.cpp's main branch (13 Dec 2026), not in its newest release v0.9.8 (8 Dec)"
+}
