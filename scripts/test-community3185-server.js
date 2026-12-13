@@ -98,7 +98,7 @@ async function start(env) {
     const d = new DatabaseSync(DB); d.exec("UPDATE bgc_meta SET v = '6' WHERE k = 'schema'"); d.exec("DROP TABLE bgc_verdicts"); d.exec("DROP TABLE bgc_releases"); d.close();
     await start({});
     r = await call("me", {}, bob); j = await (await fetch(BASE + "/api.php?a=verified")).json();
-    check("a schema 6 database: upgraded at the next request (tables made again, schema 7)", ok(r) && j.ok && j.verified === null && (() => { const e = new DatabaseSync(DB); const v = e.prepare("SELECT v FROM bgc_meta WHERE k = 'schema'").get().v; e.close(); return v === "7"; })(), j);
+    check("a schema 6 database: upgraded at the next request (tables made again, schema 7 or newer - 3.365.0: 8)", ok(r) && j.ok && j.verified === null && (() => { const e = new DatabaseSync(DB); const v = e.prepare("SELECT v FROM bgc_meta WHERE k = 'schema'").get().v; e.close(); return Number(v) >= 7; })(), j);
   } else check("(node:sqlite not here - the upgrade check skipped)", true);
   php.kill();
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");

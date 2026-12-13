@@ -12316,6 +12316,27 @@ Video, LLM), so there was no way to edit a layer. Now:
 - **A General chat follows you:** click into a docker and it becomes that docker's chat (the image editor's, the timeline's …).
 - **A docker's own chat stays put:** an image editor or timeline chat stays locked to its docker, as before.
 
+### 🔬 Self-test: bitGen runs the checklist, you confirm (3.365.0)
+
+Every release adds items to the 🧪 testers' checklist, and one person can't try them all by hand. The **🔬 Self-test** makes bitGen
+try them itself. It's for a **bitGen Community admin only**: the 🔬 button sits on the status bar after 🧪 only when this PC is
+signed in to 💬 Community as an admin, and its addresses refuse everyone else.
+
+- **▶ Run all not run** (or **▶ Run this** on one item): bitGen does what the item says - builds a staff calendar from a small
+  sheet it makes, puts a contact-card QR into a selection, opens the 💬 LLM chat over a picture, makes a box in the 📏 Sketcher - and
+  checks what came out (pages, layers, pixels, words). A busy pill names each item as it runs. **■ Stop** throws the current run away.
+- **Nothing of yours is touched.** Each run works in documents of its own, which close afterwards, and your picture comes back to the
+  front. The box items need an **empty** Sketcher: with your model open they say *skipped* and why. No AI pictures are queued and
+  nothing is sent to the LLM.
+- **☐ While idle**: after 10 minutes with no mouse or keys (and nothing rendering), it runs whatever has not run yet. A key or a click
+  stops it at once.
+- **The results** come failures first, then the ones waiting for you. Open one to see each check with what it got, the screenshots,
+  what it did step by step and how long it took. Items a script can't do (print and fold, install a compiler, look at the website)
+  say ✋ *by hand* and why. None are left out quietly.
+- **✓ Confirm - it worked**, or **✗ It did not** with a note: the 🧪 checklist ticks it (logs/tester-log.txt has the line), and the
+  item's feature goes to the Community, where tigerart.com.au ▸ Features shows **✓ Tested** (or **⚠ Problem reported**). Offline,
+  the report waits and goes later.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

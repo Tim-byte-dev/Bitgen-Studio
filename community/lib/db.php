@@ -10,7 +10,8 @@ if (!defined('BGC')) { http_response_code(404); exit; }
 // 5: a discussion pinned to the top, bitGen Studio's own (official) discussions - 2.721.0
 // 6: a member suspended for some days (bgc_users.suspended_until) - 2.723.0
 // 7: testers (bgc_users.tester, tester_asked), their verdicts on versions (bgc_verdicts), admin promote / hold (bgc_releases) - 3.185.0
-const BGC_SCHEMA = '7';
+// 8: a confirmed self-test per feature (bgc_feature_reports) - 3.365.0
+const BGC_SCHEMA = '8';
 
 function db(): PDO
 {
@@ -183,6 +184,9 @@ function db_tables(): array
         'bgc_verdicts' => ['id {PK}, version VARCHAR(20) NOT NULL, user_id BIGINT NOT NULL, ok SMALLINT NOT NULL, note VARCHAR(600) NOT NULL, at BIGINT NOT NULL',
             ['bgc_verdicts_version' => 'version, user_id']],
         'bgc_releases' => ['version VARCHAR(20) NOT NULL PRIMARY KEY, state VARCHAR(10) NOT NULL, by_id BIGINT NULL, at BIGINT NOT NULL', []],
+        // 3.365.0: an admin confirmed (or not) bitGen's self-test of a feature - the newest one per feature (act_features.php)
+        'bgc_feature_reports' => ['id {PK}, feature VARCHAR(120) NOT NULL, version VARCHAR(20) NOT NULL, ok SMALLINT NOT NULL, item VARCHAR(80) NOT NULL, '
+            . 'note VARCHAR(600) NOT NULL, by_id BIGINT NULL, at BIGINT NOT NULL', ['bgc_feature_reports_feature' => 'feature']],
     ];
 }
 

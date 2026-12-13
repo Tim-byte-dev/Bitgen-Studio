@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.365.0": [
+      {
+        "id": "selftest-admin",
+        "text": "Sign in to 💬 Community as an admin: 🔬 appears on the status bar after 🧪. Signed out (or a member who is not an admin) it is not there, and its addresses answer 403",
+        "where": "Status bar ▸ 🔬"
+      },
+      {
+        "id": "selftest-run",
+        "text": "🔬 ▸ ▶ Run all not run: a busy pill names each item as it runs; your picture in the image editor comes back to the front afterwards. Failures come first, then what waits for you - open one to see its checks, screenshots and what it did. With a Sketcher model of yours open, the box items say skipped and why",
+        "where": "Status bar ▸ 🔬 ▸ ▶ Run all not run"
+      },
+      {
+        "id": "selftest-confirm",
+        "text": "Open a passed item ▸ ✓ Confirm - it worked: the 🧪 checklist ticks it and tester-log.txt has the line; after /b_admin/ ▸ Update, tigerart.com.au ▸ Features shows its feature as ✓ Tested. ✗ It did not + a note shows ⚠ Problem reported",
+        "where": "Status bar ▸ 🔬 ▸ an item ▸ ✓ Confirm / ✗"
+      }
+    ],
     "3.364.0": [
       {
         "id": "llmchat-edit",

@@ -102,6 +102,8 @@ admin). Schema 7 adds `bgc_users.tester`, `bgc_users.tester_asked`, `bgc_verdict
 | tester_request | `{}` | `{tester, asked}` - a member asks to be a tester (an admin answers) |
 | release_verdict | `{version, works, note?}` | `{release, verified}` (testers) - ✓ / ✗ on a version like `3.185.0`; one per tester per version, the newest counts |
 | release_status | `{version}` | `{release: {version, ok, broken, state, mine, notes[], verified}, verified}` (testers) |
+| feature_report | `{feature, version, works, item?, note?}` (✗ needs a note) | `{report: {feature, state, version, item, note, by, on, at}}` (admins - 3.365.0: bitGen's 🔬 Self-test, confirmed) |
+| features_reported | `{}` (no sign-in, GET too) | `{reports: [{feature, state works\|problem, version, item, note, by, on, at}]}` - the newest per feature (tigerart.com.au ▸ Features) |
 | verified | - | `{verified: {version, at} \| null}` - no sign-in, GET too: the newest verified version (not held). The repo's `.github/workflows/stable.yml` moves the `stable` branch onto it |
 | admin_testers | `{}` | `{testers[], admins[], asked[], releases[] (the 12 newest, tallied), verified}` (admins) |
 | admin_tester | `{handle, tester}` | `{handle, tester}` (admins) - make a tester / take them off; answers their request |

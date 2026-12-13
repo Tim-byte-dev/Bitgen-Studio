@@ -1,0 +1,21 @@
+/* bitGen Studio — static/selftest/st-manual.js (3.365.0): 🔬 the checklist items a script cannot do - each says why, so the self-test
+ * never leaves one out quietly. They stay in the 🧪 checklist for a person. Registered with window.H3SelfTest (static/selftest.js). */
+(function () {
+  "use strict";
+  const ST = window.H3SelfTest; if (!ST) return;
+  const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.364.0", "site-labels", "on tigerart.com.au - press Update on /b_admin/ and look at Features (a ✓ you confirm here shows there)");
+  M("3.360.0", "box-brief", "needs the LLM to write the box from your words - try File ▸ 📦 Design a Box from a Brief… with an LLM loaded");
+  M("3.358.0", "boxgen-tray-lid", "print the tray's net at 100 % and fold it - a script cannot fold card");
+  M("3.358.0", "box-preview-live", "painting on the page while the 📦 preview follows is a hand-and-eye check");
+  M("3.359.0", "panel-picker", "clicking faces of the 3D preview - a hand-and-eye check (the panel names are checked in panel-guides)");
+  M("3.359.0", "panel-text-folded", "folding the mockup and reading the text upright - the pixels are checked in box-upright");
+  M("3.357.0", "box-face-click", "orbiting and clicking faces of the 3D preview - a hand-and-eye check");
+  M("3.357.0", "ace-music-flash", "installs a model that needs CMake + a C++ compiler on this PC - run the install yourself");
+  M("3.356.0", "net-artwork-print", "print at 100 % on paper and fold it - a script cannot");
+  M("3.356.0", "glue-tab", "picking a thin side in the 📏 Sketcher by hand - no script yet");
+  M("3.356.0", "net-fold-2d", "dragging fold lines on the flat net - no script yet");
+  M("3.355.0", "sheet-gauge", "the 📏 Sketcher's sheet-metal row by hand - no script yet");
+  M("3.355.0", "sheet-flange-outside", "the 📏 Sketcher's flange by hand - no script yet");
+  M("3.355.0", "sheet-seams", "drawing seams in the 📏 Sketcher by hand - no script yet");
+})();

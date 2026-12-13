@@ -294,6 +294,7 @@ function mount(app) {
   require("./serial").mount(app);      // 3.263.0: 🖥 the Serial Monitor (lib/serialMon.js) - ⬆ Upload pauses it
   require("./design").mount(app);      // 3.349.0: 🎨 a design spec from a brief (lib/designBrief.js)
   require("./roster").mount(app);      // 3.361.0: 📅 a staff availability spreadsheet -> a roster (lib/rosterSheet.js) for the editor's staff calendar
+  require("./selfTest").mount(app);    // 3.365.0: 🔬 the admin's self-test - runs, screenshots, ✓ / ✗ -> the checklist + the website (lib/selfTest.js)
   require("./quickChat").mount(app);   // 3.265.0: ✨ the quick prompt - a chat + generate window per docker (lib/quickChat.js)
   require("./batch").mount(app);       // 2.427.0: the image editor's batch results kept in the project (projects/<p>/batch/<run>)
   require("./themes").mount(app);      // 2.435.0: saved themes - themes/<name>.json (Settings ▸ Themes)

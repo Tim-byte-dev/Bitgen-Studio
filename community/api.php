@@ -21,7 +21,7 @@ function bgc_main(): void
         $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
         // GET only for info, so opening the address in a browser shows the server is alive - and (3.185.0) verified, the
         // newest version the testers passed (the repo's GitHub job reads it)
-        if ($method !== 'POST' && !($method === 'GET' && in_array($action, ['info', 'verified'], true))) {
+        if ($method !== 'POST' && !($method === 'GET' && in_array($action, ['info', 'verified', 'features_reported'], true))) {
             header('Allow: POST');
             throw new ApiError(405, 'Use POST.');
         }
