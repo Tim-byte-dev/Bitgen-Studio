@@ -75,7 +75,7 @@
     return cur;
   }
   /** what a page keeps of its own: the document's keys without its name, its view and its file settings */
-  const DOC_ONLY = new Set(["name", "zoom", "panX", "panY", "userView", "bgiName", "pages", "results", "preview", "previewIndex", "fileInfo", "imgMode", "imgModeOpt", "picks"]);
+  const DOC_ONLY = new Set(["name", "zoom", "panX", "panY", "userView", "bgiName", "pages", "boxNet", "results", "preview", "previewIndex", "fileInfo", "imgMode", "imgModeOpt", "picks"]);
   const FALLBACK_KEYS = ["w", "h", "layers", "active", "sel", "selVer", "selCount", "undo", "redo", "float", "pts", "maskEdit", "fmaskEdit", "qm", "qmDirty", "qmBefore", "lastSel",
     "histSrc", "paths", "work", "ptarget", "channels", "lastPaint", "viewMask", "cloneSrc", "cloneOff", "cloneMark", "savedTop", "comps", "compOn", "compSel", "compLast", "guides", "dimScale",
     "samplers", "notes", "counts", "zones"];

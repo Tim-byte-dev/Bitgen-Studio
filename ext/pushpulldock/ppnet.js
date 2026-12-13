@@ -139,7 +139,14 @@
   }
   /** the print page round the net: bleed beyond the cut lines, a margin for the crop marks -> {w, h, ox, oy} (mm; page x = x + ox) */
   const pageOf = (box, bleed, margin) => { const m = (+bleed || 0) + (margin == null ? 10 : +margin); return { w: box.w + 2 * m, h: box.h + 2 * m, ox: m - box.x0, oy: m - box.y0 }; };
-  const pure = { splitNet, foldMats, apply, turn, mul, bboxOf, fitArt, pageOf, earClip, onBend };
+  /** 3.357.0: the face of the stock that ends up outside - bends folded up (valleys) bring the top face inside (pcboxview.js's outsideFace) */
+  function outsideOf(bends) { let up = 0, dn = 0; (bends || []).forEach((b) => (b.up === false ? dn++ : up++)); return up >= dn ? "under" : "top"; }
+  /** 3.357.0: what the image editor needs to design the box (plain data - it is kept with the editor's document) */
+  function linkOf(so, raw, net, art, ang) {
+    return { sid: so.id, name: so.name, polys: raw.polys, seams: raw.seams || [], bends: raw.bends.map((b, i) => ({ a: b.a, b: b.b, up: b.up !== false, angle: ang && ang[i] != null ? ang[i] : +b.angle || 0 })),
+      net: { V: net.V, T: net.T, reg: net.reg, nReg: net.nReg, links: net.links, root: net.root }, bleed: +art.bleed || 0, stock: art.stock || "#f4efe4", faces: art.faces || null };
+  }
+  const pure = { splitNet, foldMats, apply, turn, mul, bboxOf, fitArt, pageOf, earClip, onBend, outsideOf, linkOf };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
 
   /* ---------------- the page ---------------- */
@@ -162,11 +169,14 @@
 
   /** draw the net in mm onto a 2D context: k px per mm, page {ox, oy, w, h}; o.art / o.lines / o.crop / o.mirror / o.sel */
   function drawNet(g, k, pg, o) {
-    const net = ST.raw, A = ST.art, H = pg.h * k, X = (x) => (o.mirror ? pg.w - (x + pg.ox) : x + pg.ox) * k, Y = (y) => H - (y + pg.oy) * k;
+    if (o.face) o = Object.assign({}, o, { mirror: o.face === "under" });
+    const face = o.mirror ? "under" : "top", net = ST.raw, A = ST.art, H = pg.h * k, X = (x) => (o.mirror ? pg.w - (x + pg.ox) : x + pg.ox) * k, Y = (y) => H - (y + pg.oy) * k;
     g.fillStyle = o.paper || "#fff"; g.fillRect(0, 0, pg.w * k, H);
     const box = bboxOf(net.polys), bl = +A.bleed || 0;
     if (o.stock) { g.fillStyle = A.stock || DEFART.stock; net.polys.forEach((pl) => { g.beginPath(); [pl.outer].concat(pl.holes || []).forEach((L) => { L.forEach((p, i) => (i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])))); g.closePath(); }); g.fill("evenodd"); }); }
-    if (o.art && ST.img && A.w > 0) {
+    const fimg = ST.faces && ST.faces[face];   // 3.357.0: a face designed in the image editor - its page covers the net + bleed, as printed
+    if (o.art && fimg) { const xa = X(box.x0 - bl), xb = X(box.x1 + bl); g.drawImage(fimg, Math.min(xa, xb), Y(box.y1 + bl), (box.w + 2 * bl) * k, (box.h + 2 * bl) * k); }
+    else if (o.art && !ST.faces && ST.img && A.w > 0 && (o.anyFace || (A.side || "top") === face)) {
       g.save(); g.beginPath(); g.rect(X(box.x0 - bl) - (o.mirror ? (box.w + 2 * bl) * k : 0), Y(box.y1 + bl), (box.w + 2 * bl) * k, (box.h + 2 * bl) * k); g.clip();
       g.translate(X(A.x), Y(A.y)); if (o.mirror) g.scale(-1, 1); g.rotate(-(A.rot || 0) * Math.PI / 180);
       const sw = A.rot === 90 || A.rot === 270, w = (sw ? A.h : A.w) * k, h = (sw ? A.w : A.h) * k; g.drawImage(ST.img, -w / 2, -h / 2, w, h); g.restore();
@@ -234,18 +244,23 @@
     const t3 = ST.three, net = ST.net, box = bboxOf(ST.raw.polys), bl = +ST.art.bleed || 0;
     // the face texture: the net's own page (the artwork + the stock colour), the same drawing as the print
     const pg = { w: box.w + 2 * bl, h: box.h + 2 * bl, ox: bl - box.x0, oy: bl - box.y0 }, k = Math.min(8, 4096 / Math.max(pg.w, pg.h));
-    if (!t3.tex || t3.texKey !== ST.texKey) {
-      const cv = doc.createElement("canvas"); cv.width = Math.round(pg.w * k); cv.height = Math.round(pg.h * k);
-      drawNet(cv.getContext("2d"), k, pg, { art: true, lines: false, stock: true, paper: ST.art.stock || DEFART.stock, mirror: ST.art.side === "under" });   // the underside: drawn mirrored, as printed - it reads right from below
-      if (t3.tex) t3.tex.dispose(); t3.tex = new T.CanvasTexture(cv); if (T.SRGBColorSpace) t3.tex.colorSpace = T.SRGBColorSpace; t3.texKey = ST.texKey;
+    if (!t3.tex || t3.texKey !== ST.texKey) {   // 3.357.0: a texture per face - the top face and the underside (drawn mirrored, as printed - it reads right from below)
+      if (t3.tex) { t3.tex.top.dispose(); t3.tex.under.dispose(); } t3.tex = {};
+      for (const f of ["top", "under"]) {
+        const cv = doc.createElement("canvas"); cv.width = Math.round(pg.w * k); cv.height = Math.round(pg.h * k);
+        drawNet(cv.getContext("2d"), k, pg, { art: true, lines: false, stock: true, paper: ST.art.stock || DEFART.stock, face: f });
+        t3.tex[f] = new T.CanvasTexture(cv); if (T.SRGBColorSpace) t3.tex[f].colorSpace = T.SRGBColorSpace;
+      }
+      t3.texKey = ST.texKey;
     }
     const M = foldMats(net, ST.raw.bends, ST.frac, (k2, b) => (ST.ang[k2] != null ? ST.ang[k2] : b.angle));
-    const pos = [], uv = [], mir = ST.art.side === "under";
-    net.T.forEach((t, i) => t.forEach((v) => { const p = net.V[v], q = apply(M[net.reg[i]], [p[0], p[1], 0]), u = (p[0] + pg.ox) / pg.w; pos.push(q[0], q[1], q[2]); uv.push(mir ? 1 - u : u, (p[1] + pg.oy) / pg.h); }));
-    const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); geo.computeVertexNormals();
-    const under = ST.art.side === "under", artM = new T.MeshStandardMaterial({ map: t3.tex, roughness: 0.75, side: under ? T.BackSide : T.FrontSide }), back = new T.MeshStandardMaterial({ color: new T.Color(0xcdbb9b), roughness: 0.9, side: under ? T.FrontSide : T.BackSide });
+    const pos = [], uvT = [], uvU = [];
+    net.T.forEach((t, i) => { const P3 = t.map((v) => net.V[v]), a = P3[0], b = P3[1], c = P3[2], cw = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]) < 0;
+      (cw ? [a, c, b] : [a, b, c]).forEach((p) => { const q = apply(M[net.reg[i]], [p[0], p[1], 0]), u = (p[0] + pg.ox) / pg.w, v = (p[1] + pg.oy) / pg.h; pos.push(q[0], q[1], q[2]); uvT.push(u, v); uvU.push(1 - u, v); }); });
+    const mk = (uv) => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
+    const geo = mk(uvT), topM = new T.MeshStandardMaterial({ map: t3.tex.top, roughness: 0.75, side: T.FrontSide }), undM = new T.MeshStandardMaterial({ map: t3.tex.under, roughness: 0.8, side: T.BackSide });
     t3.grp.children.slice().forEach((m) => { t3.grp.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); });
-    t3.grp.add(new T.Mesh(geo, artM), new T.Mesh(geo, back));
+    t3.grp.add(new T.Mesh(geo, topM), new T.Mesh(mk(uvU), undM));
     geo.computeBoundingSphere(); t3.center = geo.boundingSphere.center.clone(); t3.radius = geo.boundingSphere.radius || 50;
     render3();
   }
@@ -258,8 +273,8 @@
   }
   /* ---- artwork */
   async function setArtSrc(src, name) {
-    ST.img = await loadImg(src); const box = bboxOf(ST.raw.polys);
-    ST.art = Object.assign({}, ST.art, fitArt(box, ST.img.naturalWidth / Math.max(1, ST.img.naturalHeight), "fill", 0), { src, name: name || "" }); ST.texKey = (ST.texKey || 0) + 1;
+    ST.img = await loadImg(src); const box = bboxOf(ST.raw.polys); ST.faces = null;
+    ST.art = Object.assign({}, ST.art, { faces: undefined }, fitArt(box, ST.img.naturalWidth / Math.max(1, ST.img.naturalHeight), "fill", 0), { src, name: name || "" }); ST.texKey = (ST.texKey || 0) + 1;
     saveArt("artwork"); view2d(); mockup(); say("🖼 the artwork covers the net - drag it, wheel to size it, ⟳ to turn it; 🖨 Print when it sits right");
   }
   async function fromFile(f) { if (!f) return; const B = root.H3Busy, w = async () => setArtSrc(await keepPic(f, f.name), f.name); try { await (B && B.task ? B.task("🖼 Saving the artwork", w) : w()); } catch (e) { say("🖼 " + (e.message || e)); } }
@@ -271,23 +286,66 @@
   function artMenu(btn) {
     const fi = el("input"); fi.type = "file"; fi.accept = "image/png,image/jpeg,image/webp"; fi.onchange = () => fromFile(fi.files && fi.files[0]);
     P().menu(btn, [{ head: "🖼 The artwork printed on the stock" }, { label: "From a picture file…", run: () => fi.click() }, { label: "🎨 From the image editor (the picture open there)", run: fromEditor },
-      { label: "Fill the net (crop)", run: () => refit("fill") }, { label: "Fit inside the net (all of it)", run: () => refit("fit") }, { label: "✕ No artwork", run: () => { ST.img = null; ST.art = Object.assign({}, DEFART, { side: ST.art.side, bleed: ST.art.bleed, stock: ST.art.stock }); ST.texKey++; saveArt("no artwork"); view2d(); mockup(); } }]);
+      { label: "Fill the net (crop)", run: () => refit("fill") }, { label: "Fit inside the net (all of it)", run: () => refit("fit") }, { label: "✕ No artwork", run: () => { ST.img = null; ST.faces = null; ST.art = Object.assign({}, DEFART, { side: ST.art.side, bleed: ST.art.bleed, stock: ST.art.stock }); ST.texKey++; saveArt("no artwork"); view2d(); mockup(); } }]);
   }
   function refit(mode, rot) { if (!ST.img) return; const r = rot != null ? rot : ST.art.rot || 0; ST.art = Object.assign({}, ST.art, fitArt(bboxOf(ST.raw.polys), ST.img.naturalWidth / Math.max(1, ST.img.naturalHeight), mode, r)); ST.texKey++; saveArt("artwork " + mode); view2d(); mockup(); }
+  /* ---- 3.357.0: the image editor designs both faces */
+  async function loadFaces() {
+    const f = ST.art.faces; ST.faces = null; if (!f || (!f.top && !f.under)) return;
+    ST.faces = { top: f.top ? await loadImg(f.top).catch(() => null) : null, under: f.under ? await loadImg(f.under).catch(() => null) : null };
+  }
+  function editor() {
+    const d = doc.getElementById("imageeditdock"); if (!d) throw new Error("the image editor is not installed (its extension)");
+    try { if (d.classList.contains("dockgone") && typeof root.toggleDockGone === "function") root.toggleDockGone("imageeditdock", "tIE"); if (d.classList.contains("collapsed") && typeof root.toggleCollapse === "function") root.toggleCollapse("imageeditdock"); } catch (e) { /* shown anyway */ }
+    if (typeof root.mountImageEditor === "function") try { root.mountImageEditor(); } catch (e) { /* fine */ }
+    const E = root.imageEditorInstance && root.imageEditorInstance.E; if (!E) throw new Error("the image editor did not start");
+    if (!E.boxView) throw new Error("this image editor has no 📦 box design (update the image editor extension)");
+    return E;
+  }
+  /** 🎨 Design in the image editor: the net, its folds and both faces' artwork -> a two-page document there */
+  async function designInEditor() {
+    if (!ST.so || !ST.net) return null;
+    try {
+      const link = linkOf(soNow(), ST.raw, ST.net, ST.art, ST.ang), B = root.H3Busy, name = ST.so.name;
+      close();   // the window sits over the page - the image editor has to be seen
+      const pd = doc.getElementById("pushpulldock"); if (pd && pd.classList.contains("maxed") && $("ppMaxBtn")) $("ppMaxBtn").click();
+      const E = editor(), ied = doc.getElementById("imageeditdock");
+      // the canvas and the box preview side by side want room: a short editor docker is maximized (⇲ Dock puts it back)
+      try { if (ied.getBoundingClientRect().height < 420 && typeof root.toggleMax === "function" && ied.classList.contains("bdock")) root.toggleMax("imageeditdock", true); else ied.scrollIntoView({ block: "start" }); } catch (e) { /* fine */ }
+      const r = await (B && B.task ? B.task("🎨 Sending the box to the image editor", () => E.boxView.design(link)) : E.boxView.design(link));
+      say("🎨 " + name + " is in the image editor: " + r.w + " × " + r.h + " px at " + r.dpi + " dpi - design the Outside and Inside pages; 📤 Put on the box (or 💾) brings them back here");
+      return r;
+    } catch (e) { say("🎨 " + (e.message || e)); return null; }
+  }
+  /** the image editor's 📤: the faces' pictures onto solid sid (one undo step, nothing rebuilt); the window shows them if it is open */
+  function applyFaces(sid, f) {
+    const so = P().state.M.solids.find((x) => x.id === sid); if (!so) return false;
+    const faces = { top: String(f.top || ""), under: String(f.under || "") };
+    SO().now(sid, (x) => { x.net = Object.assign({}, DEFART, x.net || {}, { faces, bleed: f.bleed != null ? +f.bleed : ((x.net || {}).bleed ?? DEFART.bleed) }); }, "📦 box artwork from the image editor", false);
+    if (ST.so && ST.so.id === sid && $("pnWin")) { ST.art = Object.assign({}, ST.art, { faces, bleed: f.bleed != null ? +f.bleed : ST.art.bleed }); loadFaces().then(() => { ST.texKey++; view2d(); mockup(); }); }
+    return true;
+  }
   /* ---- print */
+  /** the faces a print sheet has: both when the image editor designed them (3.357.0: the outside, then the inside), else the artwork's face */
+  function printFaces() { if (ST.faces) { const o = outsideOf(ST.raw.bends), i = o === "top" ? "under" : "top"; return [o, i].filter((f) => ST.faces[f]); } return [ST.art.side === "under" ? "under" : "top"]; }
   async function print(fmt) {
-    const box = bboxOf(ST.raw.polys), pg = pageOf(box, ST.art.bleed, 10), mir = ST.art.side === "under", name = String(ST.so.name).replace(/[^\p{L}\p{N} ._-]+/gu, "_") + " print";
+    const box = bboxOf(ST.raw.polys), pg = pageOf(box, ST.art.bleed, 10), faces = printFaces(), name = String(ST.so.name).replace(/[^\p{L}\p{N} ._-]+/gu, "_") + " print";
+    const out = ST.faces ? outsideOf(ST.raw.bends) : null, word = (f) => (out ? (f === out ? " outside" : " inside") : "");
     const B = root.H3Busy, work = async () => {
       if (fmt === "png") {
-        const k = Math.min(300 / 25.4, 12000 / Math.max(pg.w, pg.h)), cv = doc.createElement("canvas"); cv.width = Math.round(pg.w * k); cv.height = Math.round(pg.h * k);
-        drawNet(cv.getContext("2d"), k, pg, { art: true, lines: true, crop: true, mirror: mir });
-        const blob = await new Promise((ok) => cv.toBlob(ok, "image/png")); dl(blob, name + ".png"); return { w: pg.w, h: pg.h, dpi: Math.round(k * 25.4) };
+        const k = Math.min(300 / 25.4, 12000 / Math.max(pg.w, pg.h));
+        for (const f of faces) { const cv = doc.createElement("canvas"); cv.width = Math.round(pg.w * k); cv.height = Math.round(pg.h * k);
+          drawNet(cv.getContext("2d"), k, pg, { art: true, lines: true, crop: true, face: f });
+          const blob = await new Promise((ok) => cv.toBlob(ok, "image/png")); dl(blob, name + word(f) + ".png"); }
+        return { w: pg.w, h: pg.h, dpi: Math.round(k * 25.4), pages: faces.length };
       }
       const PL = root.PDFLib || (await new Promise((ok, no) => { const s = el("script"); s.src = "/static/vendor/pdf-lib.min.js"; s.onload = () => ok(root.PDFLib); s.onerror = () => no(new Error("pdf-lib could not load")); doc.head.appendChild(s); }));
-      const pt = 72 / 25.4, pdf = await PL.PDFDocument.create(), page = pdf.addPage([pg.w * pt, pg.h * pt]);
-      if (ST.img) {   // the artwork + its bleed as a 300 dpi picture under the vector lines
+      const pt = 72 / 25.4, pdf = await PL.PDFDocument.create();
+      for (const face of faces) {
+      const page = pdf.addPage([pg.w * pt, pg.h * pt]), mir = face === "under";
+      if (ST.img || (ST.faces && ST.faces[face])) {   // the artwork + its bleed as a 300 dpi picture under the vector lines
         const k = Math.min(300 / 25.4, 9000 / Math.max(pg.w, pg.h)), cv = doc.createElement("canvas"); cv.width = Math.round(pg.w * k); cv.height = Math.round(pg.h * k);
-        drawNet(cv.getContext("2d"), k, pg, { art: true, lines: false, mirror: mir });
+        drawNet(cv.getContext("2d"), k, pg, { art: true, lines: false, face });
         const png = await pdf.embedPng(await (await new Promise((ok) => cv.toBlob(ok, "image/png"))).arrayBuffer()); page.drawImage(png, { x: 0, y: 0, width: pg.w * pt, height: pg.h * pt });
       }
       const X = (x) => (mir ? pg.w - (x + pg.ox) : x + pg.ox) * pt, Y = (y) => (y + pg.oy) * pt, rgb = (h) => PL.rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
@@ -296,11 +354,12 @@
       ST.raw.bends.forEach((b) => seg(b.a, b.b, b.up === false ? "#d03030" : "#2060d0", 0.25, b.up === false ? [2, 1.2] : [3, 1, 0.6, 1]));
       const SC = { slit: "#9b30d9", glue: "#2e9e44", score: "#e07a10" }; (ST.raw.seams || []).forEach((sm) => { for (let i = 0; i + 1 < sm.pts.length; i++) seg(sm.pts[i], sm.pts[i + 1], SC[sm.kind] || "#e07a10", 0.3, sm.kind === "score" ? [2, 1] : null); });
       const bl = +ST.art.bleed || 0; [[box.x0, box.y0], [box.x1, box.y0], [box.x0, box.y1], [box.x1, box.y1]].forEach(([x, y]) => { const sx = x === box.x0 ? -1 : 1, sy = y === box.y0 ? -1 : 1; seg([x + sx * (bl + 1), y], [x + sx * (bl + 6), y], "#000000", 0.15); seg([x, y + sy * (bl + 1)], [x, y + sy * (bl + 6)], "#000000", 0.15); });
-      page.drawText(ST.so.name + " - print at 100 % (actual size) on the stock, then cut on the black lines; blue = fold up (valley), red = fold down (mountain)" + (mir ? " - mirrored: the artwork is on the underside" : ""), { x: 4 * pt, y: 3 * pt, size: 6 });
+      page.drawText(ST.so.name + (out ? (face === out ? " - OUTSIDE" : " - INSIDE (print on the back: turn the sheet over side to side)") : "") + " - print at 100 % (actual size) on the stock, then cut on the black lines; blue = fold up (valley), red = fold down (mountain)" + (mir ? " - mirrored: this is the underside" : ""), { x: 4 * pt, y: 3 * pt, size: 6 });
+      }
       pdf.setTitle(ST.so.name + " print"); dl(new Blob([await pdf.save()], { type: "application/pdf" }), name + ".pdf");
-      return { w: pg.w, h: pg.h };
+      return { w: pg.w, h: pg.h, pages: faces.length };
     };
-    try { const r = await (B && B.task ? B.task("🖨 Making the print sheet", work) : work()); ST.lastPrint = Object.assign({ fmt }, r); say("🖨 " + name + "." + fmt + " - " + Math.round(r.w) + " × " + Math.round(r.h) + " mm at 1:1" + (r.dpi ? ", " + r.dpi + " dpi" : "") + " (the net + " + (+ST.art.bleed || 0) + " mm bleed + crop marks) - print at 100 %, then cut"); return r; }
+    try { const r = await (B && B.task ? B.task("🖨 Making the print sheet", work) : work()); ST.lastPrint = Object.assign({ fmt }, r); say("🖨 " + name + "." + fmt + " - " + Math.round(r.w) + " × " + Math.round(r.h) + " mm at 1:1" + (r.dpi ? ", " + r.dpi + " dpi" : "") + (r.pages > 1 ? ", " + r.pages + " sides (outside + inside)" : "") + " (the net + " + (+ST.art.bleed || 0) + " mm bleed + crop marks) - print at 100 %, then cut"); return r; }
     catch (e) { say("🖨 " + (e.message || e)); return null; }
   }
   function dl(blob, name) { const a = el("a"); a.href = URL.createObjectURL(blob); a.download = name; doc.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
@@ -317,6 +376,7 @@
     const T = await three().catch(() => null), tri = T && T.ShapeUtils ? (o, h) => T.ShapeUtils.triangulateShape(o.map((p) => new T.Vector2(p[0], p[1])), h.map((L) => L.map((p) => new T.Vector2(p[0], p[1])))) : null;
     ST.net = splitNet(r.net.polys, r.net.bends, tri);
     ST.img = ST.art.src ? await loadImg(ST.art.src).catch(() => null) : null;
+    await loadFaces();
     const w = el("div"); w.id = "pnWin"; w.setAttribute("role", "dialog"); w.setAttribute("aria-label", "Net and mockup");
     const box = bboxOf(r.net.polys);
     w.innerHTML = `<div class="pnhead"><b>📦 ${so.name} - the net & mockup</b><span class="pnhint">${Math.round(box.w)} × ${Math.round(box.h)} mm flat · ${r.net.bends.length} bend${r.net.bends.length === 1 ? "" : "s"} · ${ST.net.nReg} panel${ST.net.nReg === 1 ? "" : "s"}</span><span style="flex:1"></span>`
@@ -324,12 +384,13 @@
       + `<label title="Which face of the stock the artwork is printed on - the underside prints mirrored">Printed on <select id="pnSide"><option value="top">the top face</option><option value="under">the underside</option></select></label>`
       + `<label title="How far the artwork runs past the cut lines (so a slightly off cut shows no white edge)">Bleed <input id="pnBleed" type="number" min="0" max="20" step="0.5" style="width:52px"> mm</label>`
       + `<label title="The stock's own colour - where no artwork is, and the inside">Stock <input id="pnStock" type="color"></label>`
+      + `<button type="button" id="pnDesign" title="The net in the image editor at its exact size - two pages, the outside and the inside, the dieline on top; a split view folds the box as you design it">🎨 Design in the image editor</button>`
       + `<button type="button" id="pnPrint">🖨 Print ▾</button><button type="button" id="pnClose" title="Close (Esc)">✕</button></div>`
       + `<div class="pnbar" id="pnFoldBar"></div><div class="pnbody"><div><canvas id="pnNet2d" title="The net - drag the artwork, wheel to size it; click a bend line to fold it, drag up / down on it"></canvas></div>`
       + `<div><canvas id="pnNet3d" title="The mockup - drag to turn it, wheel to zoom"></canvas><div class="pnbar"><span>Folded</span><input id="pnFrac" type="range" min="0" max="100" value="100" style="flex:1"><button type="button" id="pnPlay" title="Watch it fold up">▶</button></div></div></div>`;
     doc.body.appendChild(w);
     $("pnSide").value = ST.art.side; $("pnBleed").value = String(ST.art.bleed); $("pnStock").value = ST.art.stock;
-    $("pnClose").onclick = close; $("pnArt").onclick = () => artMenu($("pnArt")); $("pnRot").onclick = () => refit("fill", ((ST.art.rot || 0) + 90) % 360);
+    $("pnClose").onclick = close; $("pnDesign").onclick = () => designInEditor(); $("pnArt").onclick = () => artMenu($("pnArt")); $("pnRot").onclick = () => refit("fill", ((ST.art.rot || 0) + 90) % 360);
     $("pnSide").onchange = () => { ST.art.side = $("pnSide").value; ST.texKey++; saveArt("artwork on the " + (ST.art.side === "under" ? "underside" : "top face")); view2d(); mockup(); };
     $("pnBleed").onchange = () => { ST.art.bleed = Math.max(0, Math.min(20, +$("pnBleed").value || 0)); ST.texKey++; saveArt("bleed " + ST.art.bleed + " mm"); view2d(); mockup(); };
     $("pnStock").onchange = () => { ST.art.stock = $("pnStock").value; ST.texKey++; saveArt("stock colour"); view2d(); mockup(); };
@@ -356,5 +417,5 @@
     return w;
   }
   function close() { const w = $("pnWin"); if (!w) return; cancelAnimationFrame(ST.play); if (ST.three) { try { ST.three.R.dispose(); } catch (e) { /* fine */ } } ST.three = null; if (ST.key) doc.removeEventListener("keydown", ST.key, true); if (ST.rs) root.removeEventListener("resize", ST.rs); w.remove(); }
-  root.PPNet = Object.assign({}, pure, { open, close, print, state: ST, setArtSrc, fromEditor, commitFold, mockup });
+  root.PPNet = Object.assign({}, pure, { open, close, print, state: ST, setArtSrc, fromEditor, commitFold, mockup, designInEditor, applyFaces });
 })(typeof window !== "undefined" ? window : globalThis);

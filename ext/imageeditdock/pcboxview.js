@@ -1,0 +1,266 @@
+/* pcboxview.js — 📦 A BOX DESIGNED IN THE IMAGE EDITOR (3.357.0), E.boxView / window.PCBoxView.
+ *
+ * Tim (verbatim): "allow user the send flat box to image editor with the exact dimensions so the user can design the box in image
+ * editor, allow user to split the view in image-editor so they can see a preview of the box open or closed and orbit it. when user
+ * clicks a face on the box , select that face in the image editor flat image - both sides of the box can be edited."
+ *
+ *   DESIGN      the Sketcher's 📦 Net & mockup ▸ 🎨 Design in the image editor (ppnet.js) sends the unfolded net here: a document
+ *               of TWO pages at the net's exact size + its bleed (mm, a dpi that fits - 300 when the sheet allows it):
+ *                 "Outside"  the face of the stock that ends up outside the folded box
+ *                 "Inside"   the other face - drawn as you see it when the sheet is turned over (mirrored, as it is printed)
+ *               Each page has a locked ✂ Dieline layer (cut black, fold blue / red, seams) - a CONTROL layer: you see it, it never
+ *               prints, saves or reaches the box. Rulers read mm (the page's dpi).
+ *   SPLIT VIEW  View ▸ 📦 Box preview: a pane beside the canvas - the box folded from the pages as they are now (live, a moment after
+ *               each change), Open ↔ Closed slider + ▶, drag = orbit, wheel = zoom.
+ *   FACE CLICK  a click on a face of the box = that panel selected on its page (the outside face -> Outside, the inside -> Inside),
+ *               the page brought to the front - paint / fill / place into it.
+ *   BACK        📤 Put on the box (or 💾 / Ctrl+S): both pages, flattened without the dieline, go onto the solid (so.net.faces) -
+ *               the 📦 window's mockup and its 🖨 print (a page per face) use them. One undo step in the Sketcher.
+ *
+ * The link lives on the document (S.boxNet - pcdocs.js DOC_KEYS, kept in a .bgi by pcbgi.js).
+ * Pure (Node: scripts/test-boxview357.js): dpiFor, pageOf, toPx, outsideFace, regionTris, faceOfHit, ccw.
+ */
+(function (root) {
+  "use strict";
+  /* ================================ pure ================================ */
+  const DPIS = [300, 200, 150, 96, 72];
+  /** the highest print dpi whose page fits maxPx a side */
+  const dpiFor = (wmm, hmm, maxPx) => DPIS.find((d) => Math.max(wmm, hmm) / 25.4 * d <= (maxPx || 8000)) || 72;
+  /** the page: the net's box + its bleed -> {w, h, ox, oy} in mm (page x = x + ox) */
+  function pageOf(polys, bleed) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    (polys || []).forEach((pl) => pl.outer.forEach((p) => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }));
+    const b = Math.max(0, +bleed || 0);
+    return { w: x1 - x0 + 2 * b, h: y1 - y0 + 2 * b, ox: b - x0, oy: b - y0, box: { x0, y0, x1, y1 } };
+  }
+  /** a net point (mm, y up) -> page px of a face: the underside is mirrored (it is seen from the other side) */
+  const toPx = (p, face, pg, kx, ky) => [(face === "under" ? pg.w - (p[0] + pg.ox) : p[0] + pg.ox) * kx, (pg.h - (p[1] + pg.oy)) * ky];
+  /** which face ends up outside: bends folded up (valleys) bring the top face inside, so the underside is outside */
+  function outsideFace(bends) { let up = 0, dn = 0; (bends || []).forEach((b) => (b.up === false ? dn++ : up++)); return up >= dn ? "under" : "top"; }
+  /** the triangles of panel r -> [[p, p, p] …] in mm */
+  const regionTris = (net, r) => net.T.map((t, i) => (net.reg[i] === r ? t.map((v) => net.V[v]) : null)).filter(Boolean);
+  /** a triangle's points counter-clockwise (y up) - so its front is the top face */
+  const ccw = (a, b, c) => ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]) >= 0 ? [a, b, c] : [a, c, b]);
+  /** a hit (the face normal in world space, the ray's direction) -> "top" (its front) | "under" */
+  const faceOfHit = (n, dir) => (n[0] * dir[0] + n[1] * dir[1] + n[2] * dir[2] < 0 ? "top" : "under");
+  const pure = { DPIS, dpiFor, pageOf, toPx, outsideFace, regionTris, ccw, faceOfHit };
+
+  /* ================================ the editor ================================ */
+  function install(E) {
+    const { S, doc, say, ctx, newCanvas } = E, win = root;
+    const FACE_WORD = { top: "top face", under: "underside" };
+    const st = { pane: null, cv: null, three: null, frac: 1, play: 0, poll: 0, sig: "", cache: {}, dirty: true, busy: false };
+    const B = () => win.H3Busy;
+    const busy = (label, fn) => (B() && B().task ? B().task(label, fn) : fn());
+    const PP = () => win.PPNet;
+
+    /* ---- the document */
+    function pagesOf() { const pp = S.pages; return pp && Array.isArray(pp.list) ? pp : null; }
+    function pageIdx(face) { const bx = S.boxNet, pp = pagesOf(); if (!bx || !pp) return -1; return pp.list.findIndex((p) => p.id === bx.pageIds[face]); }
+    function curFace() { const bx = S.boxNet, pp = pagesOf(); if (!bx || !pp) return null; const id = (pp.list[pp.cur] || {}).id; return id === bx.pageIds.top ? "top" : id === bx.pageIds.under ? "under" : null; }
+    /** the dieline of a face on a canvas of the page (cut, folds, seams) */
+    function dieline(L, face) {
+      const bx = S.boxNet, g = ctx(L.canvas), P = (p) => toPx(p, face, bx.pg, bx.kx, bx.ky), w = Math.max(1, bx.kx * 0.3);
+      const line = (pts, col, lw, dash) => { g.beginPath(); pts.forEach((p, i) => { const q = P(p); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.strokeStyle = col; g.lineWidth = lw; g.setLineDash(dash || []); g.stroke(); g.setLineDash([]); };
+      bx.polys.forEach((pl) => [pl.outer].concat(pl.holes || []).forEach((Lp) => line(Lp.concat([Lp[0]]), "#111111", w)));
+      bx.bends.forEach((b) => line([b.a, b.b], b.up === false ? "#d03030" : "#2060d0", w, b.up === false ? [bx.kx * 2, bx.kx * 1.2] : [bx.kx * 3, bx.kx, bx.kx * 0.6, bx.kx]));
+      const SC = { slit: "#9b30d9", glue: "#2e9e44", score: "#e07a10" };
+      (bx.seams || []).forEach((sm) => line(sm.pts, SC[sm.kind] || "#e07a10", w * 1.2, sm.kind === "score" ? [bx.kx * 2, bx.kx] : null));
+      const b = bx.pg.box, o = P([b.x0, b.y0]), q = P([b.x1, b.y1]);   // the bleed edge, dotted
+      g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 1; g.setLineDash([4, 4]); g.strokeRect(0.5, 0.5, L.canvas.width - 1, L.canvas.height - 1); g.setLineDash([]); void o; void q;
+    }
+    function dressPage(face, art) {
+      const bx = S.boxNet, bg = S.layers[0];
+      if (bg) { const g = ctx(bg.canvas); g.fillStyle = bx.stock || "#f4efe4"; g.fillRect(0, 0, S.w, S.h); if (art) g.drawImage(art, 0, 0, S.w, S.h); bg.name = (face === bx.outside ? "Outside" : "Inside") + " artwork"; }
+      const L = E.makeLayer("✂ Dieline (does not print)", S.w, S.h); L.control = true; L.locks = { all: true }; L.boxDie = true; dieline(L, face);
+      S.layers.push(L); S.active = 0;
+      E.refresh(); E.renderLayersPanel();
+    }
+    const loadImg = (src) => new Promise((ok) => { if (!src) { ok(null); return; } const i = new win.Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = String(src).replace(/^\/passets\/images\/(.*)$/, (m, n) => "/passets/images/" + encodeURIComponent(n)); });
+
+    /** link (ppnet.js) = {sid, name, polys, bends, seams, net, bleed, stock, faces?: {top, under}} -> the two-page document */
+    async function design(link) {
+      if (!link || !link.net || !link.polys) throw new Error("no net came from the Sketcher");
+      if (!E.pages || !win.PCPages) throw new Error("the editor's pages are not here (pcpages.js)");
+      const pg = pageOf(link.polys, link.bleed), dpi = dpiFor(pg.w, pg.h, 8000), CP = win.PCPages, spec = (name) => CP.cleanPage({ name, preset: "Custom", wmm: pg.w, hmm: pg.h, dpi });
+      const px = CP.pagePx(spec("x")), outside = outsideFace(link.bends), inside = outside === "top" ? "under" : "top";
+      const arts = { top: await loadImg(link.faces && link.faces.top), under: await loadImg(link.faces && link.faces.under) };
+      E.openDoc(px.w, px.h, "📦 " + (link.name || "box"), null);
+      S.boxNet = { sid: link.sid, name: link.name || "box", polys: link.polys, bends: link.bends, seams: link.seams || [], net: link.net, bleed: +link.bleed || 0, stock: link.stock || "#f4efe4",
+        pg, dpi, kx: px.w / pg.w, ky: px.h / pg.h, outside, pageIds: {} };
+      const pp = E.pages.ensure(); Object.assign(pp.list[0], spec("Outside - the " + FACE_WORD[outside]), { name: "Outside - the " + FACE_WORD[outside] });
+      S.boxNet.pageIds[outside] = pp.list[0].id; dressPage(outside, arts[outside]);
+      const e = E.pages.add(Object.assign(spec("Inside"), { name: "Inside - the " + FACE_WORD[inside] + " (as seen turned over)" }));
+      S.boxNet.pageIds[inside] = e.id; dressPage(inside, arts[inside]);
+      S.undo = []; S.redo = [];
+      E.pages.go(0); S.undo = []; S.redo = [];
+      st.cache = {}; st.dirty = true;
+      say(`📦 ${S.boxNet.name}: ${Math.round(pg.w)} × ${Math.round(pg.h)} mm (the net + ${S.boxNet.bleed} mm bleed) at ${dpi} dpi - two pages, Outside and Inside; the ✂ dieline never prints. Click a face in the 📦 preview to select it`);
+      await openPane();
+      return { w: px.w, h: px.h, dpi, outside };
+    }
+
+    /* ---- the textures: each face's page, flattened (no dieline), at most 2048 px */
+    function shrink(c) { const k = Math.min(1, 2048 / Math.max(c.width, c.height)), o = newCanvas(Math.max(1, Math.round(c.width * k)), Math.max(1, Math.round(c.height * k))); ctx(o).drawImage(c, 0, 0, o.width, o.height); return o; }
+    async function refreshAll() {
+      if (!S.boxNet || !E.pages.eachPage) return;
+      const ids = S.boxNet.pageIds;
+      await E.pages.eachPage((pg) => { const f = pg && pg.id === ids.top ? "top" : pg && pg.id === ids.under ? "under" : null; if (f) st.cache[f] = shrink(E.flatten()); });
+      st.dirty = true;
+    }
+    function refreshCur() { const f = curFace(); if (!f) return; st.cache[f] = shrink(E.flatten()); st.dirty = true; }
+    const sigOf = () => { const u = S.undo || [], pp = pagesOf(); return [pp ? pp.cur : 0, u.length, (S.redo || []).length, S.layers.length, S.layers.map((L) => (L.visible === false ? 0 : 1) + ":" + (L.opacity == null ? 1 : L.opacity)).join(","), u.length ? (u[u.length - 1].__bx || (u[u.length - 1].__bx = Math.random())) : 0].join("|"); };
+
+    /* ---- the pane */
+    function three() {
+      if (win.H3THREE) return Promise.resolve(win.H3THREE);
+      return new Promise((ok, no) => { const sc = doc.createElement("script"); sc.src = "/static/vendor/three-m3d.min.js"; sc.onload = () => (win.H3THREE ? ok(win.H3THREE) : no(new Error("three.js did not load"))); sc.onerror = () => no(new Error("three.js did not load")); (doc.head || doc.body).appendChild(sc); });
+    }
+    function css() {
+      if (doc.getElementById("pcBoxCss")) return; const s = doc.createElement("style"); s.id = "pcBoxCss";
+      s.textContent = ".pcboxpane{flex:0 0 40%;min-width:180px;display:flex;flex-direction:column;border-left:1px solid var(--pc-line,#3a342a);background:#2a2622;color:var(--pc-text,#e8e2d6);font-size:12px}"
+        + ".pcboxpane .pcbxbar{display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:4px 6px;border-bottom:1px solid var(--pc-line,#3a342a)}.pcboxpane canvas{flex:1;min-height:0;width:100%;display:block;cursor:grab}"
+        + ".pcboxpane .pcbxhint{color:#a59c8a;padding:3px 6px}.pcboxpane button{cursor:pointer}";
+      (doc.head || doc.body).appendChild(s);
+    }
+    async function openPane() {
+      if (!S.boxNet) { say("📦 the box preview is for a box sent from the Sketcher - its 📦 Net & mockup ▸ 🎨 Design in the image editor"); return false; }
+      if (!PP() || !PP().foldMats) { say("📦 the box preview needs the Sketcher (its extension) - it folds the net"); return false; }
+      await three().catch(() => null); if (!win.H3THREE) { say("📦 three.js did not load"); return false; }
+      if (!st.pane) {
+        css();
+        const p = doc.createElement("div"); p.className = "pcboxpane"; p.id = "pcBoxPane";
+        p.innerHTML = '<div class="pcbxbar"><b>📦 Box</b><span>Open</span><input type="range" class="pcbxfrac" min="0" max="100" value="100" style="flex:1;min-width:60px" title="Open ↔ closed"><span>Closed</span>'
+          + '<button type="button" class="pcbxplay" title="Watch it fold up">▶</button><button type="button" class="pcbxsend" title="Both pages onto the solid in the Sketcher (its mockup and print use them) - also 💾 / Ctrl+S">📤 Put on the box</button>'
+          + '<button type="button" class="pcbxclose" title="Close the preview">✕</button></div><canvas class="pcbxcv" title="Drag = orbit, wheel = zoom, click a face = select it on its page"></canvas>'
+          + '<div class="pcbxhint">Click a face to select it on its page (outside → Outside, inside → Inside). Drag to orbit, wheel to zoom.</div>';
+        E.stage.after(p); st.pane = p; st.cv = p.querySelector(".pcbxcv");
+        p.querySelector(".pcbxfrac").oninput = (e) => { st.frac = +e.target.value / 100; draw(); };
+        p.querySelector(".pcbxplay").onclick = play;
+        p.querySelector(".pcbxsend").onclick = () => send();
+        p.querySelector(".pcbxclose").onclick = closePane;
+        hookMouse(st.cv);
+        st.ro = new win.ResizeObserver(() => draw()); st.ro.observe(st.cv);
+      }
+      st.three = null; st.mesh = null; await refreshAll(); build(); draw();
+      clearInterval(st.poll); st.sig = sigOf(); st.poll = setInterval(tick, 450);
+      if (!S.userView) E.fitView();
+      return true;
+    }
+    function closePane() { clearInterval(st.poll); cancelAnimationFrame(st.play); if (st.ro) st.ro.disconnect(); if (st.three) { try { st.three.R.dispose(); } catch (e) { /* fine */ } } st.three = null; if (st.pane) st.pane.remove(); st.pane = null; if (S.w && !S.userView) E.fitView(); }
+    let tickBusy = false;
+    function tick() {
+      if (!st.pane || !doc.body.contains(st.pane)) { closePane(); return; }
+      if (!S.boxNet) { closePane(); return; }
+      const s = sigOf(); if (s === st.sig || tickBusy || S.drag || S.stroke) return; st.sig = s; tickBusy = true;
+      try { refreshCur(); build(); draw(); } finally { tickBusy = false; }
+    }
+    function play() { cancelAnimationFrame(st.play); const t0 = performance.now(), D = 2400, f = (t) => { const k = Math.min(1, (t - t0) / D); st.frac = k; const r = st.pane && st.pane.querySelector(".pcbxfrac"); if (r) r.value = String(Math.round(k * 100)); draw(); if (k < 1 && st.pane) st.play = requestAnimationFrame(f); }; st.play = requestAnimationFrame(f); }
+
+    /** the meshes: the top face (front sides, its page's texture) and the underside (back sides, mirrored u) */
+    function build() {
+      const T = win.H3THREE, bx = S.boxNet; if (!T || !bx || !st.cv) return;
+      if (!st.three) {
+        const R = new T.WebGLRenderer({ canvas: st.cv, antialias: true, preserveDrawingBuffer: true }); R.setPixelRatio(win.devicePixelRatio || 1);
+        const sc = new T.Scene(); sc.background = new T.Color(0x2a2622); sc.add(new T.HemisphereLight(0xffffff, 0x554433, 1.15)); const dl = new T.DirectionalLight(0xffffff, 1.3); dl.position.set(0.6, -0.8, 1.2); sc.add(dl);
+        st.three = { R, sc, cam: new T.PerspectiveCamera(35, 1, 0.1, 100000), grp: new T.Group(), rx: -0.95, rz: 0.55, dist: 1, tex: {} }; sc.add(st.three.grp);
+      }
+      const t3 = st.three;
+      for (const f of ["top", "under"]) if (st.dirty || !t3.tex[f]) {
+        const src = st.cache[f]; if (t3.tex[f]) t3.tex[f].dispose();
+        const c = src || (() => { const o = newCanvas(4, 4), g = ctx(o); g.fillStyle = bx.stock; g.fillRect(0, 0, 4, 4); return o; })();
+        t3.tex[f] = new T.CanvasTexture(c); if (T.SRGBColorSpace) t3.tex[f].colorSpace = T.SRGBColorSpace;
+      }
+      st.dirty = false;
+      geometry();
+    }
+    function geometry() {
+      const T = win.H3THREE, bx = S.boxNet, t3 = st.three, net = bx.net, pg = bx.pg;
+      const M = PP().foldMats(net, bx.bends, st.frac);
+      const pos = [], uvT = [], uvU = [], tri = [];
+      net.T.forEach((t, i) => {
+        const pts = ccw(net.V[t[0]], net.V[t[1]], net.V[t[2]]); tri.push(net.reg[i]);
+        pts.forEach((p) => { const q = PP().apply(M[net.reg[i]], [p[0], p[1], 0]), u = (p[0] + pg.ox) / pg.w, v = (p[1] + pg.oy) / pg.h; pos.push(q[0], q[1], q[2]); uvT.push(u, v); uvU.push(1 - u, v); });
+      });
+      const mk = (uv) => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
+      t3.grp.children.slice().forEach((m) => { t3.grp.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); });
+      const top = new T.Mesh(mk(uvT), new T.MeshStandardMaterial({ map: t3.tex.top, roughness: 0.75, side: T.FrontSide })), und = new T.Mesh(mk(uvU), new T.MeshStandardMaterial({ map: t3.tex.under, roughness: 0.8, side: T.BackSide }));
+      top.userData.face = "top"; und.userData.face = "under"; t3.grp.add(top, und); t3.triReg = tri;
+      if (!t3.center) { top.geometry.computeBoundingSphere(); t3.center = top.geometry.boundingSphere.center.clone(); t3.radius = top.geometry.boundingSphere.radius || 50; }
+    }
+    function draw() {
+      const t3 = st.three, c = st.cv; if (!t3 || !c) return;
+      if (st.frac !== st.lastFrac) { st.lastFrac = st.frac; geometry(); }
+      const r = c.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return;
+      t3.R.setSize(r.width, r.height, false); t3.cam.aspect = r.width / r.height; t3.cam.updateProjectionMatrix();
+      const d = t3.radius * 3.2 * t3.dist, cx = t3.center;
+      t3.cam.position.set(cx.x - d * Math.sin(t3.rx) * Math.sin(t3.rz), cx.y - d * Math.sin(-t3.rx) * Math.cos(t3.rz), cx.z + d * Math.cos(t3.rx)); t3.cam.up.set(0, 0, 1); t3.cam.lookAt(cx);
+      t3.R.render(t3.sc, t3.cam);
+    }
+    function hookMouse(c) {
+      c.addEventListener("pointerdown", (e) => {
+        const t3 = st.three; if (!t3) return; const x0 = e.clientX, y0 = e.clientY, a = t3.rx, b = t3.rz; let moved = false; c.setPointerCapture(e.pointerId);
+        const mv = (ev) => { if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 4) moved = true; t3.rz = b + (ev.clientX - x0) * 0.01; t3.rx = Math.max(-3.1, Math.min(0.2, a + (ev.clientY - y0) * 0.01)); draw(); };
+        const up = (ev) => { c.removeEventListener("pointermove", mv); c.removeEventListener("pointerup", up); if (!moved) pickAt(ev.clientX, ev.clientY); };
+        c.addEventListener("pointermove", mv); c.addEventListener("pointerup", up);
+      });
+      c.addEventListener("wheel", (e) => { e.preventDefault(); if (st.three) { st.three.dist *= e.deltaY > 0 ? 1.1 : 0.9; draw(); } }, { passive: false });
+    }
+    /** a click on the box -> {face, region} | null */
+    function hitAt(cx, cy) {
+      const T = win.H3THREE, t3 = st.three, c = st.cv; if (!T || !t3) return null;
+      draw(); t3.cam.updateMatrixWorld();   // the box as it is on screen now
+      const r = c.getBoundingClientRect(), ray = new T.Raycaster(), m = new T.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(m, t3.cam);
+      const hits = ray.intersectObjects(t3.grp.children, false); if (!hits.length) return null;
+      const h = hits[0], n = h.face.normal.clone().transformDirection(h.object.matrixWorld), face = faceOfHit([n.x, n.y, n.z], [ray.ray.direction.x, ray.ray.direction.y, ray.ray.direction.z]);
+      return { face, region: t3.triReg[h.faceIndex] };
+    }
+    function pickAt(cx, cy) { const h = hitAt(cx, cy); if (h) selectFace(h.face, h.region); }
+    /** panel `region` of `face` selected on its page (the page brought to the front) - one undo step */
+    function selectFace(face, region) {
+      const bx = S.boxNet; if (!bx) return false;
+      const i = pageIdx(face); if (i < 0) { say("📦 the " + FACE_WORD[face] + "'s page is gone"); return false; }
+      const pp = pagesOf(); if (pp.cur !== i) E.pages.go(i);
+      const c = newCanvas(S.w, S.h), g = ctx(c); g.fillStyle = "#fff"; g.beginPath();
+      regionTris(bx.net, region).forEach((t) => t.forEach((p, k) => { const q = toPx(p, face, bx.pg, bx.kx, bx.ky); k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }) || g.closePath());
+      g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke();
+      const d = g.getImageData(0, 0, S.w, S.h).data, mask = new Uint8Array(S.w * S.h); let n = 0;
+      for (let k = 0; k < mask.length; k++) if (d[k * 4 + 3] > 127) { mask[k] = 255; n++; }
+      if (!n) return false;
+      E.changeSel(mask, "select a box face");
+      say(`📦 panel ${region + 1} of ${bx.net.nReg} selected on the ${face === bx.outside ? "Outside" : "Inside"} page (the ${FACE_WORD[face]}) - paint, fill or place into it`);
+      st.lastPick = { face, region, n };
+      return true;
+    }
+
+    /* ---- back onto the solid */
+    async function pic(c, name) {
+      const blob = await new Promise((ok) => c.toBlob(ok, "image/png")), fd = new FormData(); fd.append("file", blob, String(name).replace(/[^\w.\- ]+/g, "_"));
+      const r = await fetch("/api/passets?scope=project", { method: "POST", body: fd }), j = await r.json(); if (!r.ok || !j.name) throw new Error(j.error || "the picture was not saved"); return "/passets/images/" + j.name;
+    }
+    async function send() {
+      const bx = S.boxNet; if (!bx) { say("📦 this picture is not a box from the Sketcher"); return null; }
+      if (!PP() || !PP().applyFaces) { say("📦 the Sketcher is not here to take the box (its extension)"); return null; }
+      if (E.endText) E.endText();
+      try {
+        return await busy("📤 Putting the artwork on the box", async () => {
+          const out = {}, ids = bx.pageIds, flats = {};
+          await E.pages.eachPage((pg) => { const f = pg && pg.id === ids.top ? "top" : pg && pg.id === ids.under ? "under" : null; if (f) { const c = E.flatten(), o = newCanvas(c.width, c.height); ctx(o).drawImage(c, 0, 0); flats[f] = o; } });
+          for (const f of ["top", "under"]) if (flats[f]) out[f] = await pic(flats[f], bx.name + " " + (f === bx.outside ? "outside" : "inside") + ".png");
+          const ok = PP().applyFaces(bx.sid, { top: out.top || "", under: out.under || "", bleed: bx.bleed });
+          say(ok ? `📤 the outside and inside artwork are on ${bx.name} - the 📦 mockup and its 🖨 print use them (one step - ↶ in the Sketcher takes it back)` : "📤 " + bx.name + " is gone from the Sketcher (undone or deleted)");
+          return ok ? bx.name : null;
+        });
+      } catch (e) { say("📤 " + (e.message || e)); return null; }
+    }
+
+    E.boxSave = send;
+    if (E.ui && E.ui.addCmd) E.ui.addCmd("view.boxpreview", "📦 Box preview (split view)", "", () => (st.pane ? closePane() : openPane()), { checked: () => !!st.pane, enabled: () => !!S.boxNet }, ["View", "view.compare"]);
+    E.boxView = { design, openPane, closePane, selectFace, hitAt, send, refreshAll, state: st, faceOfPage: curFace };
+  }
+
+  const PCBoxView = Object.assign({ install }, pure);
+  if (typeof module !== "undefined" && module.exports) module.exports = PCBoxView;
+  else root.PCBoxView = PCBoxView;
+})(typeof window !== "undefined" ? window : globalThis);

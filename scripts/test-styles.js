@@ -336,10 +336,11 @@ check("numOrNull rejects NaN", S.numOrNull("abc") === null, null);
   check("one of them is the image-edit style",
     S.read(w).some(s => /edit/i.test(s.name) && /edit/.test(s.workflow)), null);
   const names = S.read(w).map(s => s.name).sort();
-  check("every starter that names a workflow points at a bundled one (VIDEO starters and the yue2-arch music starter may leave it blank — 2.116.0 / 2.229.0)",
+  check("every starter that names a workflow points at a bundled one (VIDEO starters and the yue2-arch music starter may leave it blank — 2.116.0 / 2.229.0; 3.357.0: so may the audio.cpp music starter)",
     S.read(w).every(s => s.engine === "comfy"
       && ((s.kind === "video" && s.workflow === "")
           || (s.kind === "music" && s.arch === "yue2" && s.workflow === "")
+          || (s.kind === "music" && s.arch === "ace-music-v1-flash" && s.workflow === "")
           || /comfy_workflows\//.test(s.workflow))),
     S.read(w).map(s => [s.name, s.workflow]));
   check("the distilled starter carries its own step/cfg defaults",
@@ -364,9 +365,9 @@ check("numOrNull rejects NaN", S.numOrNull("abc") === null, null);
     S.save(w, st);
   fs.writeFileSync(path.join(w, ".starters"), "2026-08-01T00:00:00.000Z\n");
   const made = S.seedStarters(w);
-  check("an install with the old date stamp gets ONLY the starters it never had (Music3 2.90.1, MM3_Characters 2.135.0, MM3H-Character-ref 2.143.0, H3_Video_Ref 2.223.16, YuE2 ComfyUI 2.236.0, MMH3_NativeAudio_MV 2.284.0, mmh3_chr_swap 2.328.0, LTX 2.5 2.338.0, Wan 2.1 + Wan 2.2 2.368.0, LTX 2.3 2.402.0, H3 Long Video (40 s) 2.872.0 (the 30 s one retired), FastH3 Omni 2.573.0, ACE-Step 1.5 2.741.0, PAN 2 2.890.0, LongCat Avatar 1.6 2.918.0, pi-H3 2 + 4 steps 3.5.0; the chain starters retired; 3.186.0: YuE2 (its own venv) and H3_Viggle retired)",
+  check("an install with the old date stamp gets ONLY the starters it never had (Music3 2.90.1, MM3_Characters 2.135.0, MM3H-Character-ref 2.143.0, H3_Video_Ref 2.223.16, YuE2 ComfyUI 2.236.0, MMH3_NativeAudio_MV 2.284.0, mmh3_chr_swap 2.328.0, LTX 2.5 2.338.0, Wan 2.1 + Wan 2.2 2.368.0, LTX 2.3 2.402.0, H3 Long Video (40 s) 2.872.0 (the 30 s one retired), FastH3 Omni 2.573.0, ACE-Step 1.5 2.741.0, PAN 2 2.890.0, LongCat Avatar 1.6 2.918.0, pi-H3 2 + 4 steps 3.5.0; ACE Music V1 Flash 3.357.0; the chain starters retired; 3.186.0: YuE2 (its own venv) and H3_Viggle retired)",
     JSON.stringify(made.slice().sort())
-      === JSON.stringify(["MM3H-Character-ref", "MM3_Characters", "MiniMax Music3", "H3_Video_Ref", "YuE2 ComfyUI", "MMH3_NativeAudio_MV", "mmh3_chr_swap", "mmh3_3d_singularity", "LTX 2.5", "LTX 2.3", "Wan 2.1", "Wan 2.2", "FastH3 Omni", "ACE-Step 1.5", "H3 Long Video (40 s)", "PAN 2", "LongCat Avatar 1.6", "pi-H3 (2 steps)", "pi-H3 (4 steps)"].sort()), made);
+      === JSON.stringify(["MM3H-Character-ref", "MM3_Characters", "MiniMax Music3", "H3_Video_Ref", "YuE2 ComfyUI", "MMH3_NativeAudio_MV", "mmh3_chr_swap", "mmh3_3d_singularity", "LTX 2.5", "LTX 2.3", "Wan 2.1", "Wan 2.2", "FastH3 Omni", "ACE-Step 1.5", "ACE Music V1 Flash", "H3 Long Video (40 s)", "PAN 2", "LongCat Avatar 1.6", "pi-H3 (2 steps)", "pi-H3 (4 steps)"].sort()), made);
   /* Tim: "for this style we will use the workflows paths because it is made
      specifically for comfyui". The starter must therefore name NO loader: the
      graph's own are the single source of truth, and an override here would
@@ -622,8 +623,8 @@ check("numOrNull rejects NaN", S.numOrNull("abc") === null, null);
   const w2 = ws();
   S.seedStarters(w2);
   const st = S.read(w2, "music");
-  check("the starters include THREE music styles — MiniMax Music3, YuE2 ComfyUI (2.236.0) and ACE-Step 1.5 (2.741.0); 3.186.0: no YuE2 (its own venv)",
-    st.length === 3
+  check("the starters include FOUR music styles — MiniMax Music3, YuE2 ComfyUI (2.236.0), ACE-Step 1.5 (2.741.0) and ACE Music V1 Flash (3.357.0, audio.cpp); 3.186.0: no YuE2 (its own venv)",
+    st.length === 4 && st.some((x) => x.name === "ACE Music V1 Flash" && x.arch === "ace-music-v1-flash" && x.workflow === "" && x.model === "ace-music-v1-flash-q8_0.gguf")
     && st.some((x) => x.name === "ACE-Step 1.5" && x.arch === "ace-step-1.5" && x.workflow === "comfy_workflows/audio_ace_step_1_5.json"
          && x.steps === 8 && x.cfg === 1 && x.max_duration === 120 && x.te.length === 2 && x.bpm === null && x.keyscale === "")
     && st.some((x) => x.name === "YuE2 ComfyUI" && x.arch === "yue2-comfy"
@@ -767,15 +768,16 @@ console.log("=======================");
 {
   check("3.186.0: no native yue2 catalogue entry; yue2-comfy (comfy) stays",
     !S.musicArchById("yue2") && (S.musicArchById("yue2-comfy") || {}).engine === "comfy");
-  check("the music archs are all comfy — MiniMax Music3, YuE2 (ComfyUI), ACE-Step 1.5 ...",
+  check("the music archs are comfy — MiniMax Music3, YuE2 (ComfyUI), ACE-Step 1.5 ... — and 3.357.0's ACE Music V1 Flash on audio.cpp, last",
     (S.musicArchById("minimax-music3") || {}).engine === "comfy"
-    && S.musicArchIds().length === 3 && !S.musicArchIds().includes("yue2")
+    && S.musicArchIds().length === 4 && !S.musicArchIds().includes("yue2")
+    && S.musicArchIds()[3] === "ace-music-v1-flash" && S.musicArchById("ace-music-v1-flash").engine === "audiocpp"
     // 2.741.0: ACE-Step 1.5 - comfy, last (the fallback arch stays MiniMax), takes LoRAs and the song's settings
     && (S.musicArchById("ace-step-1.5") || {}).engine === "comfy" && S.musicArchIds()[2] === "ace-step-1.5"
     && S.musicArchById("ace-step-1.5").loras === true && S.musicArchById("ace-step-1.5").meta.keyscales.length === 34, S.musicArchIds());
   const MW = fs.readFileSync(path.join(__dirname, "..", "misc", "music_worker.py"), "utf8");
-  check("music_worker: every arch through ComfyUI (ENGINE_FOR empty, no run_yue2, no yue2 venv CLI)",
-    /ENGINE_FOR = \{\}/.test(MW) && !/def run_yue2\(/.test(MW) && !MW.includes('"yue2" / ".venv"')
+  check("music_worker: every arch through ComfyUI but ACE Music V1 Flash (3.357.0, audio.cpp) - no run_yue2, no yue2 venv CLI",
+    /ENGINE_FOR = \{"ace-music-v1-flash": "audiocpp"\}/.test(MW) && !/def run_yue2\(/.test(MW) && !MW.includes('"yue2" / ".venv"')
     && MW.includes('run_comfy(params, cfg, stored, output_dir, stem, batch, seed)'));
   check("get-yue2.ps1 and scripts/yue2_run.py are gone",
     !fs.existsSync(path.join(__dirname, "..", "misc", "get-yue2.ps1")) && !fs.existsSync(path.join(__dirname, "..", "scripts", "yue2_run.py")));

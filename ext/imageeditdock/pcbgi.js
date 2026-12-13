@@ -152,6 +152,7 @@
         for (const n of used) { const c = PT.tile(n); if (c) m.patterns.push({ name: n, png: await putPng(`patterns/${String(n).replace(/[^\w .()&+-]+/g, "_")}.png`, c) }); }
       }
       // 2.799.0: a document of pages (pcpages.js) - every other page as its own .bgi inside (pages/<id>.bgi); this one stays the main document
+      if (!(opts && opts.nested) && S.boxNet) m.boxNet = clone(S.boxNet);   // 3.357.0: the 📦 box this document designs (pcboxview.js)
       if (!(opts && opts.nested) && E.pages && (E.pages.needsBgi ? E.pages.needsBgi() : E.pages.count() > 1)) m.pages = await E.pages.toBgi(async () => (await toBytes({ nested: true })).bytes, (name, data) => put(name, data));
       try { put("preview.png", await pngOf(E.flatten())); } catch (e) { /* no preview */ }
       const app = (win.H3Version || (doc.querySelector('meta[name="h3-version"]') || {}).content || "");
@@ -276,6 +277,7 @@
       if (E.comps && E.comps.paint) E.comps.paint();
       if (E.docs && E.docs.paint) E.docs.paint();
       if (m.pages && E.pages) { const keep = S.name; await E.pages.fromBgi(m.pages, files, (bytes) => openBytes(bytes, fileName, { inPlace: true, nested: true, docName: keep })); }   // 2.799.0
+      if (!o.nested) S.boxNet = m.boxNet && m.boxNet.net && m.boxNet.pageIds ? m.boxNet : null;   // 3.357.0 (pcboxview.js)
       say(`${S.bgiName}: ${S.layers.length} layer(s), ${m.w}×${m.h}` + ((m.smart || []).length ? ` · ${m.smart.length} smart object(s)` : "") + ((m.comps || []).length ? ` · ${m.comps.length} layer comp(s)` : ""));
       return { layers: S.layers.length, w: m.w, h: m.h, smart: (m.smart || []).length, comps: (m.comps || []).length };
     }

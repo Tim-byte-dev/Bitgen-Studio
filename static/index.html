@@ -3608,7 +3608,8 @@
 <script src="/static/basictabs.js"></script>  <!-- 2.742.0: every Basic Settings tab keeps its own settings (H3BasicTabs) -->
 <script src="/static/rpstyles.js"></script>  <!-- 2.744.0: on a RunPod Serverless endpoint the style lists show only the styles it can render (H3RpStyles) -->
 <script src="/static/gpusplit.js"></script>  <!-- 2.745.0: Basic Settings ▸ GPU - remote / local / both (H3GpuSplit) -->
-<script src="/static/runson.js"></script>  <!-- 2.746.0: a style runs on this computer or the remote GPU (H3RunsOn) -->
+<script src="/static/runson.js"></script>
+<script src="/static/muaudiocpp.js"></script>  <!-- 3.357.0: a music model on audio.cpp (H3MuAudiocpp) -->  <!-- 2.746.0: a style runs on this computer or the remote GPU (H3RunsOn) -->
 <script src="/static/apis.js"></script>  <!-- 2.757.0: Settings ▸ API - online services as API_ styles + the LLM (H3Apis) -->
 <script src="/static/edittools.js"></script>  <!-- 2.407.0: ripple / roll / slip / slide maths (H3EditTools) -->
 <script src="/static/tlmarks.js"></script>  <!-- 2.410.0: markers, edit points, split at the position marker (H3Marks) -->
@@ -8738,6 +8739,7 @@ function paintMusicForm(s) {
           { blank: "— use the workflow's —", title: "Select a VAE" });
   paintMuTeSlots(arch, s.te);
   paintMuAce(arch, s);
+  if (window.H3MuAudiocpp) H3MuAudiocpp.paint(arch, s);   // 3.357.0: an audio.cpp model hides the ComfyUI rows
   $("s_musampler").innerHTML = (muCat.samplers || [])
     .map(x => `<option value="${x}">${x}</option>`).join("");
   $("s_musampler").value = s.sampler || d.sampler || "";

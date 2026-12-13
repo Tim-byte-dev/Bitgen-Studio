@@ -2107,6 +2107,7 @@
     async function saveToImages(blob, name) {
       if (!S.w) { say("nothing to save"); return null; }
       if (!blob && S.wwwPath && E.wwwSave) { const back = await E.wwwSave(); if (back) return back; }   // 3.240.0: a picture of the site's www folder goes back there (pcwww.js)
+      if (!blob && S.boxNet && E.boxSave) { const back = await E.boxSave(); if (back) return back; }   // 3.357.0: a 📦 box design goes back onto its solid (pcboxview.js)
       if (!blob && S.depthBack && E.depthSave) { const back = await E.depthSave(); if (back) return back; }   // 3.291.0: a 🗺 Sketcher depth map goes back onto its solid (ppdepthmap.js)
       const stem = (S.name || "edited").replace(/\.[a-z0-9]+$/i, "");
       if (blob) {                                   // an already encoded picture (Export As, an action): Assets + Gallery
@@ -3281,6 +3282,7 @@
     if (win.PCCreate && win.PCCreate.install) win.PCCreate.install(E);
     if (win.PCBizInfo && win.PCBizInfo.install) win.PCBizInfo.install(E);   // 2.875.0: the business details dialog for cards / letterheads / flyers / posters (pcbizinfo.js)
     if (win.PCPropsAuto && win.PCPropsAuto.install) win.PCPropsAuto.install(E);   // 2.875.0: a drawing or text picked = the Properties docker shown (pcpropsauto.js) - after PCTabDock (reveal)
+    if (win.PCBoxView && win.PCBoxView.install) win.PCBoxView.install(E);   // 3.357.0: 📦 a box from the Sketcher - two pages, the ✂ dieline, the split-view box preview (pcboxview.js)
     if (win.PCPano && win.PCPano.install) win.PCPano.install(E);   // 2.971.0: Image ▸ 🌐 360 Panorama… - pictures on a 2:1 green sphere, Qwen 2.1 + the 360 LoRA fills it (pcpano.js, /api/pano360)
     if (win.PCWebAi && win.PCWebAi.install) win.PCWebAi.install(E);       // 2.852.0: 🌐 Build Me a Website - the whole site from one ask     // 2.849.0: ✨ Create With the AI - documents, stories, flyers, brochures, business cards, websites, invoices (pccreate.js)
     if (win.PCWww && win.PCWww.install) win.PCWww.install(E);         // 3.240.0: 🌐 Web View on the project's www folder - the shared ✨ prompt, live pages, pictures saved back       // 3.239.0: the star / polygon edited with symmetric nodes (Shape tool, Star / Polygon tools)   // 3.238.0: Ctrl+Alt+C envelope from the top object, Ctrl+Alt+M mesh, Ctrl+Alt+B blend the picked (after PCViews / PCWebAi - it uses E.views)

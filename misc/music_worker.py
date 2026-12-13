@@ -99,7 +99,56 @@ for _sig in (signal.SIGTERM, signal.SIGINT):
 
 
 # arch id -> runner. "comfy" is the default for any arch not listed.
-ENGINE_FOR = {}
+# 3.357.0: ACE Music V1 Flash runs on audio.cpp's CLI (lib/aceMusicAddon.js builds it; the route puts
+# params["audiocpp"] = {cli, model, cuda, mem_saver} on the job).
+ENGINE_FOR = {"ace-music-v1-flash": "audiocpp"}
+
+
+def audiocpp_argv(ac, caption, lyrics, seconds, seed, out, threads=8):
+    """the audiocpp_cli line for one song (mirrors lib/aceMusicAddon.js argv - pinned by test-acemusic357)."""
+    a = [ac["cli"], "--task", "gen", "--family", "ace_music", "--model", ac["model"],
+         "--backend", "cuda" if ac.get("cuda") else "cpu", "--threads", str(threads),
+         "--text", (caption or "").strip() or "instrumental music",
+         "--request-option", "duration_sec=%d" % max(5, min(600, int(round(float(seconds or 30))))),
+         "--seed", str(seed), "--out", str(out)]
+    if (lyrics or "").strip():
+        a += ["--request-option", "lyrics=" + lyrics.strip()]
+    if ac.get("mem_saver"):
+        a += ["--session-option", "mem_saver=true"]
+    return a
+
+
+def run_audiocpp(params, cfg, style, output_dir, stem, batch, seed):
+    """Render one song (or a batch) with audio.cpp - a 48 kHz stereo wav per song, then the picked format."""
+    ac = params.get("audiocpp") or {}
+    if not ac.get("cli") or not Path(ac["cli"]).exists():
+        fail("audio.cpp's audiocpp_cli is not installed - Settings -> Add-ons -> ACE Music V1 Flash")
+    if not ac.get("model") or not Path(ac["model"]).exists():
+        fail("no ACE Music V1 Flash .gguf - Settings -> Add-ons -> ACE Music V1 Flash (tick one)")
+    say(f"[worker] engine=audiocpp cli={ac['cli']} model={Path(ac['model']).name} "
+        f"backend={'cuda' if ac.get('cuda') else 'cpu'}")
+    say("[worker] ACE Music v1 Flash Community License: songs need visible ACE Music attribution")
+    seconds = params.get("max_duration") or style.get("max_duration") or 30
+    produced = []
+    for i in range(batch):
+        s = seed + i if seed >= 0 else seed
+        name = f"{stem}{'_' + str(i + 1) if batch > 1 else ''}.wav"
+        out = output_dir / name
+        say(f"[worker] ===== chunk {i + 1}/{batch}")
+        argv = audiocpp_argv(ac, style.get("caption"), params.get("prompt"), seconds, s, out)
+        say("@@CMD " + json.dumps(argv))
+        try:
+            r = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                               errors="replace", timeout=3 * 3600)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            fail(f"audiocpp_cli could not run: {e}")
+        for line in (r.stdout or "").splitlines()[-40:]:
+            say("[audiocpp] " + line)
+        if r.returncode != 0 or not out.exists() or out.stat().st_size == 0:
+            fail(f"audiocpp_cli stopped (exit {r.returncode}) - see the lines above"
+                 + (" (out of VRAM? try the Q4_0 model or Settings acemusic.mem_saver)" if "memory" in (r.stdout or "").lower() else ""))
+        produced.append(to_format(out, params.get("audio_format"), say))
+    return produced
 
 
 def title_lead(title):
@@ -270,7 +319,7 @@ def main() -> None:
     # Named in the log on purpose: three workers share one log format, and
     # "which one actually ran" is the first question when a job goes wrong.
     say("[worker] music_worker.py mode=music")
-    if _cimg is None or _comfy is None:
+    if (_cimg is None or _comfy is None) and not params.get("audiocpp"):
         fail(f"the ComfyUI modules could not be imported: {_comfy_err}")
 
     stored = params.get("style") or {}
@@ -303,6 +352,12 @@ def main() -> None:
         f"duration={stored.get('max_duration')}s batch={batch} seed={seed}")
     engine = ENGINE_FOR.get(str(stored.get("arch") or ""), "comfy")
     say(f"[worker] engine={engine} (arch decides - ENGINE_FOR)")
+    if engine == "audiocpp":
+        produced = run_audiocpp(params, cfg, stored, output_dir, stem, batch, seed)
+        say("@@OUTS " + json.dumps(produced))
+        say("@@OUT " + produced[-1])
+        say(f"[worker] {len(produced)} song(s) complete")
+        sys.exit(0)
     try:
         produced = run_comfy(params, cfg, stored, output_dir, stem, batch, seed)
     except _cimg.PatchError as e:

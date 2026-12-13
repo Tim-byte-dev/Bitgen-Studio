@@ -181,6 +181,7 @@
     "pcexplode.js",
     "pcpuzzle.js",
     "pcpzpresets.js",
+    "pcboxview.js",
     "pcagent.js",
     "pcdesign.js",
     "pczones.js",

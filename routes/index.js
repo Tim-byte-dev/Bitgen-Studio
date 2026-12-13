@@ -2274,6 +2274,10 @@ function mount(app) {
       st.workflow = wf;
       if (variant === "abc") p.want = "abc";
     }
+    // 3.357.0: an audio.cpp arch (🎵 ACE Music V1 Flash) - its add-on's CLI + GGUF ride the job (lib/aceMusicAddon.js)
+    const acm = require("../lib/aceMusicAddon").jobFor(st, arch);
+    if (acm.error) return res.status(acm.status || 409).json(acm);
+    if (acm.audiocpp) { if (variant === "cover" || variant === "abc" || req.file) return res.status(400).json({ error: `"${style.name}" writes a song from a caption and lyrics - no cover or sheet music` }); p.audiocpp = acm.audiocpp; }
     if (variant === "cover" && !req.file) return res.status(400).json({
       error: "a cover needs a reference track — pick an audio file" });
     if (req.file) {

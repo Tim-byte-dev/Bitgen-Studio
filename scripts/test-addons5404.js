@@ -37,8 +37,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       && !/addons/.test(fs.readFileSync(path.join(ROOT, "misc", "server.js"), "utf8")));
     check("the page loads static/addons.js (Settings ▸ Add-ons)", /<script src="\/static\/addons\.js"><\/script>/.test(fs.readFileSync(path.join(ROOT, "static", "index.html"), "utf8")));
     const MW = fs.readFileSync(path.join(ROOT, "misc", "music_worker.py"), "utf8");
-    check("3.186.0: music_worker.py runs every arch through ComfyUI - no run_yue2, no yue2 CLI; musicArch keeps yue2-comfy only",
-      !/def run_yue2/.test(MW) && !/_yue2_cli/.test(MW) && /ENGINE_FOR = \{\}/.test(MW)
+    check("3.186.0: music_worker.py runs every arch through ComfyUI - no run_yue2, no yue2 CLI; musicArch keeps yue2-comfy only (3.357.0: the one other engine is audio.cpp for ACE Music V1 Flash)",
+      !/def run_yue2/.test(MW) && !/_yue2_cli/.test(MW) && /ENGINE_FOR = \{"ace-music-v1-flash": "audiocpp"\}/.test(MW)
       && (() => { const M = JSON.parse(fs.readFileSync(path.join(ROOT, "lib", "musicArch.json"), "utf8")); return !M.archs.some((x) => x.id === "yue2") && M.archs.some((x) => x.id === "yue2-comfy" && x.engine === "comfy"); })()
       && !fs.existsSync(path.join(ROOT, "misc", "get-yue2.ps1")) && !fs.existsSync(path.join(ROOT, "scripts", "yue2_run.py")));
   } catch (e) { check("crashed: " + (e.stack || e), false); }

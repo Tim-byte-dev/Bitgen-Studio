@@ -238,6 +238,22 @@
      "unknown"
     ]
    }
+  },
+  {
+    "id": "ace-music-v1-flash",
+    "label": "ACE Music V1 Flash (audio.cpp)",
+    "engine": "audiocpp",
+    "model_hint": "ace-music-v1-flash-q8_0.gguf",
+    "models": ["ace-music-v1-flash-q8_0.gguf", "ace-music-v1-flash-q4_0.gguf", "ace-music-v1-flash-f16.gguf"],
+    "vae": { "required": false, "hint": "" },
+    "te": [],
+    "defaults": { "steps": 8, "cfg": 1, "sampler": "euler", "scheduler": "simple", "max_duration": 60 },
+    "limits": { "max_duration": 600 },
+    "caption_hint": "Genre, instruments, mood and the singer: \"Cinematic synthwave, pulsing analog bass, gated drums, bright arpeggios. Confident male lead vocal.\"",
+    "lyrics_hint": "[Verse 1]\n...\n\n[Chorus]\n...",
+    "note": "ACE Music V1 Flash (base Qwen3.5-2B): a caption + lyrics to a 48 kHz stereo song; blank lyrics = an instrumental. Runs on audio.cpp, not ComfyUI - Settings > Add-ons > ACE Music V1 Flash builds audio.cpp from source and downloads the GGUF you tick (Q8_0 6.77 GB, Q4_0 4.89 GB, F16 10.3 GB); Model picks which one. Steps / cfg / sampler are not used. LICENCE: the ACE Music v1 Flash Community License - songs need visible ACE Music attribution, and commercial use / music-generation services have conditions.",
+    "loras": false,
+    "attribution": "ACE Music"
   }
  ]
 }

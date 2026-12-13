@@ -78,7 +78,7 @@ const near = (v, want, k) => Math.abs(v - want) <= Math.abs(want) * k;
   check("… 💾 back: into the open 🗺 panel (setField map) when it is that step, else into the step whose map has the key (featSet - one undo step)",
     /P\.setField\("map", m\)/.test(DM) && /x\.map\.key === t\.key/.test(DM) && /P\.featSet\(so\.id, f\.id, \{ map: m \}, "🗺 depth map painted"\)/.test(DM));
   check("the image editor: depthBack is a per-document key (pcdocs) and saveToImages asks E.depthSave first (like the www picture)",
-    /"wwwPath", "depthBack"\]/.test(DC) && /depthBack: null \}/.test(DC) && /if \(!blob && S\.depthBack && E\.depthSave\) \{ const back = await E\.depthSave\(\); if \(back\) return back; \}/.test(IE));
+    /"wwwPath", "depthBack"[,\]]/.test(DC) && /depthBack: null[ ,]/.test(DC) && /if \(!blob && S\.depthBack && E\.depthSave\) \{ const back = await E\.depthSave\(\); if \(back\) return back; \}/.test(IE));
   check("the timeline's label says ▦ every pixel", /f\.detail === "pixel" \? " ▦ every pixel" : ""/.test(read("ext/pushpulldock/ppsolid.js")));
   // the pure helpers still there
   const PD = require(path.join(ROOT, "ext", "pushpulldock", "ppdepthmap.js"));

@@ -9400,6 +9400,23 @@ playing (2.725.1).
   running in the Queue.
 - Models that ComfyUI renders with already ask the same way (the models-not-found box, 2.719.0).
 
+## 🎵 ACE Music V1 Flash - a music model on audio.cpp (3.357.0)
+
+- **ACE Music V1 Flash** writes a whole song - **48 kHz stereo** - from the style's caption (genre, instruments, mood, singer)
+  and your lyrics in the prompt box. It is the first music model that does **not** run through ComfyUI: it runs on
+  **audio.cpp** on this computer.
+- **Settings ▸ Add-ons ▸ 🎵 ACE Music V1 Flash ▸ Install** fetches audio.cpp and **builds it from source** (ACE Music is not
+  in audio.cpp's ready-made downloads yet) - it needs **CMake and a C++ compiler** (Windows: Visual Studio Build Tools,
+  "Desktop development with C++"), and for an NVIDIA card the **CUDA toolkit**. Then it downloads the model you tick:
+  **Q8_0** (6.77 GB, the default), **Q4_0** (4.89 GB, less video memory) or **F16** (10.3 GB). Already built audio.cpp
+  yourself? Put audiocpp_cli's full path in config `acemusic.cli`.
+- The **ACE Music V1 Flash** starter style is on Settings ▸ Audio ▸ Music styles: **Model** picks which GGUF it loads; the
+  ComfyUI fields (workflow, VAE, steps, sampler) are hidden - the model does not use them. Duration up to 10 minutes;
+  Save as flac / mp3 / wav as usual. Low on video memory: config `acemusic.mem_saver: true`.
+- **Licence:** the ACE Music v1 Flash Community License (not an open-source licence) - songs made with it must carry visible
+  **ACE Music** attribution, and commercial use or a music-generation service has conditions. Read it on the model card before
+  you publish.
+
 ## 🎶 ACE-Step 1.5, and the music styles on the Audio tab (2.741.0)
 
 - **ACE-Step 1.5 Turbo** is a new music model: text and lyrics to a whole song with vocals, from 10 seconds to 10 minutes,
@@ -12114,6 +12131,30 @@ Each shows on the model in its colour and comes out in the ▭ flat pattern the 
   colour. The artwork is kept with the solid.
 - **🖨 Print ▾** - a **.pdf** (the artwork at 300 dpi under the cut / fold / seam lines as real lines, crop marks, the page = the net
   + bleed + a margin) or a **.png** at 300 dpi. Print it at 100 % (actual size) on the stock, then cut on the black lines and fold.
+
+### 🎨 A box designed in the image editor: both sides, a folding preview beside the canvas (3.357.0)
+
+**🎨 Design in the image editor** (the 📦 Net & mockup window's header) sends the unfolded net to the image editor at its
+**exact size**: a document of the net + its bleed in millimetres, at the best print resolution that fits (300 dpi when the
+sheet allows it - the rulers read mm). The 📦 window closes and a short editor docker is maximized, so the canvas and the
+preview have room (⇲ Dock puts it back).
+
+- **Two pages - both sides of the stock.** **Outside** is the face that ends up outside the folded box (folded up = the
+  underside); **Inside** is the other face, drawn as you see it with the sheet turned over side to side (mirrored, as it is
+  printed on the back). Each page has its own layers - design them like any page.
+- **✂ Dieline** - a locked layer on each page with the cut lines (black), folds (blue = up / valley, red = down / mountain),
+  seams and a dotted bleed edge. It is a *control* layer: you see it while you design, it never prints, saves or goes onto
+  the box.
+- **📦 Box preview (split view)** - a pane beside the canvas (View ▸ 📦 Box preview turns it on and off): the box folded from
+  the two pages as they are now; a moment after each change the preview follows. **Open ↔ Closed** slider and ▶ to watch it
+  fold, **drag** to orbit, **wheel** to zoom.
+- **Click a face of the box** - that panel is **selected on its page**: an outside face brings the Outside page to the front,
+  an inside face the Inside page. Paint, fill, place a picture or type into the selection - it lands exactly on that panel.
+- **📤 Put on the box** (or 💾 / Ctrl+S) - both pages, flattened without the dieline, go back onto the solid in the Sketcher
+  (one undo step there). The 📦 window's mockup shows the outside and the inside, and **🖨 Print** makes a page for each
+  side (.pdf: the outside, then the inside to print on the back; .png: one picture a side).
+
+The box link is kept with the document (in a .bgi too), so you can come back to it later.
 
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
