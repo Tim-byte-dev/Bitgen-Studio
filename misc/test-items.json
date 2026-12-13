@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.361.0": [
+      {
+        "id": "roster-month",
+        "text": "📅 on the image editor's icon bar (or File ▸ 📅 Staff Calendar from a Spreadsheet…): pick your staff availability .xlsx, set the period, a logo and a background (from References, your business profile or a file) ▸ Make the calendar - a page a month, who is on each day with their shift and colour, and the PDF downloads",
+        "where": "Image editor ▸ 📅"
+      },
+      {
+        "id": "roster-week",
+        "text": "Same spreadsheet, Layout: 📋 Week roster - a page a week, staff down and the days across, off / leave shaded red; try a sheet laid out another way (dates down, a Mon - Sun pattern, or a row per shift with Name / Date / Start / End)",
+        "where": "Image editor ▸ 📅 ▸ Layout"
+      },
+      {
+        "id": "qr-vcard",
+        "text": "▥ on the icon bar: QR code ▸ QR holds 👤 Contact card ▸ 🏢 My business fills it; select an area first and keep ⬚ Into the selection + □ White behind - scan it with your phone, it offers to save the contact",
+        "where": "Image editor ▸ ▥ Barcode / QR"
+      }
+    ],
     "3.360.0": [
       {
         "id": "box-goal",

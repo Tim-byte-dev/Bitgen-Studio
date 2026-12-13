@@ -12229,6 +12229,42 @@ artwork and under the guide and dieline layers. Change anything as usual, then *
 mockup and print it. Nothing personal or official is made up: a missing barcode, weight, address or ingredient list stays a
 **[placeholder]**.
 
+### 📅 A staff calendar from a spreadsheet, and ▥ barcodes / QR codes made easier (3.361.0)
+
+**📅 Staff calendar.** Click **📅** on the image editor's icon bar (or **File ▸ 📅 Staff Calendar from a Spreadsheet…**) and pick an
+**.xlsx** or **.csv** of who is available. bitGen works out how the sheet is laid out, so you don't have to reshape it:
+
+- **staff down, dates across**: a cell per person per day (a title row above and a *Total* row are fine),
+- **dates down, staff across**,
+- **a weekly pattern**: staff down, *Mon … Sun* across, repeated over the period,
+- **a row per shift**: *Name / Employee*, *Date*, *Start*, *End* (or a *Shift* / *Status* column). A row of *Name / From / To / Type* is
+  a leave period.
+
+What a cell says: a time (*9-5*, *09:00-17:00*, *AM*, *Night*), ✓, *yes* or a number of hours means **available**, shown with those
+words. *off*, *x*, *-*, *AL*, *sick*, *RDO*, *holiday* or *leave* means **off**, named. An empty cell means nothing is known. Dates
+read day first (3/04/2027 is 3 April).
+
+Then choose:
+- **the period** (it starts as the dates the sheet covers; ***This month*** sets a whole month),
+- **the layout**: **🗓 Month calendar** (a page a month, who is on each day with their shift and their colour dot, *Off:* on its own
+  grey line, a busy day ending "+3 more", a colour legend) or **📋 Week roster** (a page a week, staff down × the 7 days, a shift in
+  each cell, off / leave shaded red; a long staff list goes over several pages),
+- **the page** (A4 / A3 / Letter … landscape or portrait, 150 / 200 / 300 dpi; 300 for print) and the **title**,
+- **the logo and the background**: a picture from the **References** docker, your saved **business profile's** logo, a file, or a
+  plain colour, plus the **accent** colour, weeks from Monday or Sunday, and whether to show who is off.
+
+**📅 Make the calendar** builds a document of **pages** (Window ▸ Pages shows them). Each page has its Background, a card-like Panel,
+the **Calendar** layer (the grid, days, who is on and the legend), the Logo, and the Title and Period as real text. With **📄 Make
+the PDF** ticked, the PDF downloads at once; otherwise use **⤓ Export…**. Edit anything on the pages as usual, or change a setting and
+make it again (the dialog remembers your choices).
+
+**▥ Barcode / QR code** is now on the icon bar too (still **Layer ▸ Barcode / QR Code…**): EAN-13, UPC-A, Code 128 or a QR code, as
+sharp vectors. A QR code can **hold** a 🌐 website, a 👤 **contact card** (vCard: a phone offers to save the contact), a 📶 Wi-Fi network
+(a phone joins it), an ✉ email, a 📞 phone number or a 💬 text message. Fill in the fields and bitGen writes the text phones
+understand; **🏢 My business** fills them from your saved business details. The size shows as you type against the QR's 213 bytes.
+**⬚ Into the selection** fits the code into the area you selected (the **[Barcode]** area on a box, a corner of a business card).
+**□ White behind** puts a white box under it, so it scans on a dark or busy background.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

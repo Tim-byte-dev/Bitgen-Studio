@@ -16,7 +16,9 @@
   const BUTTONS = [["file.new", "🗋", "New"], ["file.open", "📂", "Open"], ["file.savebgi", "💾", "Save"], ["file.savebgias", "💾…", "Save As"], ["file.print", "🖨", "Print"], ["file.printpreview", "🔍", "Print Preview"], "|",
     ["edit.undo", "↶", "Undo"], ["edit.redo", "↷", "Redo"], "|", ["edit.cut", "✂", "Cut"], ["edit.copy", "⧉", "Copy"], ["edit.paste", "📋", "Paste"], "|", ["file.createai", "✨", "Create With the AI"],
     ["file.charsheet", "🪪", "Character Sheet"],    // 2.930.0: the Character Creator's sheet (🧍 mannequins, ✨ Lifelike, ▶ Generate sheet)
-    ["file.garment", "👗", "Garment Designer"]];    // 2.932.0: 👗 sewing patterns (static/garment.js - H3Garment)
+    ["file.garment", "👗", "Garment Designer"], "|",    // 2.932.0: 👗 sewing patterns (static/garment.js - H3Garment)
+    ["layer.barcode", "▥", "Barcode / QR Code"],    // 3.361.0 (Tim: "can we put a barcode and qr code generator into image editor" - it was under Layer ▸)
+    ["file.roster", "📅", "Staff Calendar from a Spreadsheet"]];   // 3.361.0: pcroster.js
   /** a page entry (pcpages) or the picture's px -> the paper in mm {w, h} (as printed: landscape = wide) */
   function paperOf(pg, wpx, hpx) {
     if (pg && pg.wmm > 0 && pg.hmm > 0) { const a = Math.min(pg.wmm, pg.hmm), b = Math.max(pg.wmm, pg.hmm), land = pg.orient === "landscape" || (pg.orient !== "portrait" && pg.wmm > pg.hmm); return land ? { w: b, h: a } : { w: a, h: b }; }

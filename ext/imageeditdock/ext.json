@@ -185,6 +185,7 @@
     "pcagent.js",
     "pcdesign.js",
     "pcboxdesign.js",
+    "pcroster.js",
     "pczones.js",
     "pcpending.js",
     "imageedit.js",
