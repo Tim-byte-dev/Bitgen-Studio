@@ -32,5 +32,14 @@
     }).catch(() => {});
     return true;
   }
-  root.H3MuAudiocpp = { paint, COMFY_ONLY };
+  /** 3.366.0: which engine renders a music style - its ARCH's (lib/musicArch.json), as the server decides (lib/styles.js: "the
+   *  catalogue's engine field is the truth"); a saved music style always says engine "comfy". Tim pressed Generate on ACE Music V1
+   *  Flash and got "Model will be refused by ComfyUI ... wanted: a diffusion_models (unet_name)" - the page started ComfyUI and
+   *  checked the GGUF against its lists. arch = the style's arch from /api/musicarchs (one with another id is ignored). Pure. */
+  function engineOf(style, arch) {
+    const s = style || {};
+    if (arch && arch.id && arch.id === s.arch && arch.engine) return String(arch.engine);
+    return String(s.engine || "comfy");
+  }
+  root.H3MuAudiocpp = { paint, engineOf, COMFY_ONLY };
 })(window);

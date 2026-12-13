@@ -96,9 +96,11 @@ const PNG = "data:image/png;base64," + Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2
   check("every script and manual note is a real checklist item (misc/test-items.json)", reg.every((s) => real(s.version, s.id)) && man.every((m) => real(m.v, m.id)), reg.concat(man).filter((s) => !real(s.version || s.v, s.id)).map((s) => s.id));
   const FEAT = rd("docs/FEATURES.md");
   check("every script names a feature as docs/FEATURES.md writes it (the website's ✓ Tested goes by that name)", reg.every((s) => s.feature && FEAT.includes("**" + s.feature + "**")), reg.filter((s) => !FEAT.includes("**" + s.feature + "**")).map((s) => s.feature));
-  const all = []; for (const v of Object.keys(items)) { const n = v.split(".").map(Number); if (n[0] === 3 && n[1] >= 355 && n[1] <= 364) for (const it of items[v]) all.push(v + "#" + it.id); }
+  // 3.366.0: every release from 3.355.0 on - a new release ships a script or a manual note for each of its items
+  const from355 = (v) => { const n = v.split(".").map(Number); return n[0] > 3 || (n[0] === 3 && n[1] >= 355); };
+  const all = []; for (const v of Object.keys(items)) if (from355(v)) for (const it of items[v]) all.push(v + "#" + it.id);
   const cov = new Set(reg.map((s) => s.version + "#" + s.id).concat(man.map((m) => m.v + "#" + m.id)));
-  check("every 3.355 - 3.364 item has a script (" + reg.length + ") or a manual note saying why (" + man.length + ") - none left out quietly", all.every((k) => cov.has(k)) && all.length === reg.length + man.length, all.filter((k) => !cov.has(k)));
+  check("every item from 3.355.0 on has a script (" + reg.length + ") or a manual note saying why (" + man.length + ") - none left out quietly", all.every((k) => cov.has(k)) && all.length === reg.length + man.length, all.filter((k) => !cov.has(k)));
   check("the box scripts need an EMPTY Sketcher (skip otherwise), leave it empty unsaved, queue no AI pictures", /if \(n\) t\.skip\("needs an empty 📏 Sketcher/.test(rd("static/selftest/st-box.js")) && /P\.state\.dirty = false;/.test(rd("static/selftest/st-box.js")) && /generate: false/.test(rd("static/selftest/st-box.js")));
   // the Community
   const D = rd("community/lib/dispatch.php"), AF = rd("community/lib/act_features.php");

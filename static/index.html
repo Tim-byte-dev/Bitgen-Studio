@@ -8997,11 +8997,16 @@ async function startMusicJob(text) {
   if (!id) { alert("Create a music style first: Settings → Audio ▸ Music styles"); return null; }
   const st = musicList.find(s => s.id === id) || {};
   if (window.H3ModelsFound && !(await H3ModelsFound.ensure({ kind: "music", style_id: id }))) return null;   // 2.719.0
-  const onPodM = window.H3PodRoute ? await H3PodRoute.isPod("music", id) : false;   // 2.763.2: a pod renders it
-  if (!onPodM && !(await ensureComfyReady({ button: $("goMusic"), need: true }))) return null;
+  // 3.366.0: the engine is the style's ARCH's (H3MuAudiocpp.engineOf) - an audio.cpp style (🎵 ACE Music V1 Flash) never starts
+  // ComfyUI nor meets its model lists (Tim: "Model will be refused by ComfyUI ... wanted: a diffusion_models (unet_name)")
+  await loadMuCat();
+  const engM = window.H3MuAudiocpp ? H3MuAudiocpp.engineOf(st, muArchOf(st.arch)) : (st.engine || "comfy");
+  const viaComfy = engM === "comfy";
+  const onPodM = viaComfy && window.H3PodRoute ? await H3PodRoute.isPod("music", id) : false;   // 2.763.2: a pod renders it
+  if (viaComfy && !onPodM && !(await ensureComfyReady({ button: $("goMusic"), need: true }))) return null;
   // ComfyUI is up, so its dropdowns are authoritative — check the style's
   // model names against them rather than discovering the mismatch in the log.
-  const why = onPodM ? null : await comfyPreflight(st);
+  const why = onPodM || !viaComfy ? null : await comfyPreflight(st);
   if (why) {
     pfOfferFix(why.fix, why.wanted, why.foundIn);
     showRefusal("This music style will not render as saved", why.text);

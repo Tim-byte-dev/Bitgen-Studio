@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.366.0": [
+      {
+        "id": "aceflash-generate",
+        "text": "Music docker ▸ pick the ACE Music V1 Flash style, write lyrics ▸ Generate: ComfyUI is not started and there is no \"Model will be refused by ComfyUI\" - without the add-on it says to install 🎵 ACE Music V1 Flash",
+        "where": "Music docker ▸ Generate"
+      },
+      {
+        "id": "aceflash-comfy-folder",
+        "text": "Your ace-music-v1-flash-q8_0.gguf already sits in a ComfyUI models folder: Settings ▸ Add-ons ▸ 🎵 ACE Music V1 Flash ▸ Install builds audio.cpp and the log says \"using the one in ComfyUI's models folder\" - no second 6.77 GB download",
+        "where": "Settings ▸ Add-ons ▸ 🎵 ACE Music V1 Flash"
+      },
+      {
+        "id": "aceflash-song",
+        "text": "With the add-on ready: a caption + lyrics ▸ Generate - a song (48 kHz stereo) lands in Gallery ▸ Audio; the job's log shows [worker] engine=audiocpp",
+        "where": "Music docker ▸ Generate ▸ Gallery ▸ Audio"
+      }
+    ],
     "3.365.0": [
       {
         "id": "selftest-admin",

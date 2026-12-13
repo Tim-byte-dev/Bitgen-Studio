@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.365.0", "selftest-admin", "signing in and out of the Community as an admin - by hand");
+  M("3.365.0", "selftest-run", "the self-test checking itself proves little - look at a run yourself (its own test is test-selftest365-ui)");
+  M("3.365.0", "selftest-confirm", "on tigerart.com.au after /b_admin/ ▸ Update - look at Features after a ✓");
   M("3.364.0", "site-labels", "on tigerart.com.au - press Update on /b_admin/ and look at Features (a ✓ you confirm here shows there)");
   M("3.360.0", "box-brief", "needs the LLM to write the box from your words - try File ▸ 📦 Design a Box from a Brief… with an LLM loaded");
   M("3.358.0", "boxgen-tray-lid", "print the tray's net at 100 % and fold it - a script cannot fold card");

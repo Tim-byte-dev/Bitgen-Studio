@@ -12337,6 +12337,20 @@ signed in to 💬 Community as an admin, and its addresses refuse everyone else.
   item's feature goes to the Community, where tigerart.com.au ▸ Features shows **✓ Tested** (or **⚠ Problem reported**). Offline,
   the report waits and goes later.
 
+### 🎵 ACE Music V1 Flash goes to audio.cpp from the Music docker (3.366.0)
+
+ACE Music V1 Flash comes as a self-contained GGUF that ComfyUI can't load. bitGen runs it through **audio.cpp** (the add-on, since
+3.357.0). But pressing **Generate** in the Music docker still started ComfyUI and checked the GGUF against ComfyUI's model lists, which
+gave *"Model will be refused by ComfyUI ... wanted: a diffusion_models (unet_name)"*. Now the docker asks the style's model family which
+engine renders it:
+
+- **ACE Music V1 Flash:** no ComfyUI start, no ComfyUI check. The song goes straight to audio.cpp. If the add-on isn't ready yet, it says
+  so: Settings ▸ Add-ons ▸ 🎵 ACE Music V1 Flash ▸ Install (it builds audio.cpp - CMake and a C++ compiler, plus the CUDA toolkit for an
+  NVIDIA card).
+- **Already downloaded the GGUF next to your ComfyUI models?** The add-on uses it from there. Install doesn't download it again (the log
+  says *using the one in ComfyUI's models folder*), and the song renders with it.
+- Every other music style still goes through ComfyUI as before.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

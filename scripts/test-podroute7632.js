@@ -29,7 +29,7 @@ check("reasonLines: the [pod] / [gpu] lines and error-looking ones, the last few
 const H = rd("static", "index.html"), RT = rd("routes", "stylePods.js"), MF = rd("routes", "modelsFound.js");
 check("index.html: image / video / song / swap / LTX renders ask H3PodRoute first and then neither start this computer's ComfyUI nor check the style against its dropdowns",
   /const onPod = window\.H3PodRoute \? await H3PodRoute\.isPod\("image", id\) : false;/.test(H) && /if \(!onPod && \(st\.engine \|\| "comfy"\) === "comfy"/.test(H) && /const why = onPod \? null : await comfyPreflight\(st\);/.test(H)
-  && /if \(!onPodV && !\(await ensureComfyReady\(\)\)\) return;/.test(H) && /const why = onPodM \? null : await comfyPreflight\(st\);/.test(H) && (H.match(/H3PodRoute\.isPod\("t2va"/g) || []).length === 3
+  && /if \(!onPodV && !\(await ensureComfyReady\(\)\)\) return;/.test(H) && /const why = onPodM( \|\| !viaComfy)? \? null : await comfyPreflight\(st\);/.test(H) && (H.match(/H3PodRoute\.isPod\("t2va"/g) || []).length === 3
   && /<script src="\/static\/podroute\.js"><\/script>/.test(H));
 check("index.html: 'that one failed' is followed by the job's reason (H3PodRoute.why), or says it was never sent", /H3PodRoute\.why\(it\.jobId\)\.then/.test(H) && /it was not sent - see the message above/.test(H));
 check("routes: GET /api/stylepods/route; the models-not-found check skips a style that renders on a pod", /app\.get\("\/api\/stylepods\/route"/.test(RT) && /willUsePod\(kind === "music"/.test(MF));

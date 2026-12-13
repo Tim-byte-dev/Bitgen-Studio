@@ -616,8 +616,8 @@ check("the ComfyUI model combos are shared with the Music tab (cmModelCats takes
   /function cmModelCats\(styleId/.test(CODE) && /s_muallkinds/.test(CODE), null);
 check("the Start-ComfyUI button and status line are mirrored onto the Music tab",
   /s_mucmstart/.test(CODE) && /s_mucmstatus/.test(CODE), null);
-check("Generate Music runs the preflight, like Generate Image does",
-  /startMusicJob[\s\S]{0,900}comfyPreflight\(/.test(CODE), null);
+check("Generate Music runs the preflight, like Generate Image does (3.366.0: for a ComfyUI style - an audio.cpp one skips it)",
+  /startMusicJob[\s\S]{0,1600}comfyPreflight\(/.test(CODE), null);
 check("the gallery has an Audio tab", /data-gtab="audio"/.test(HTML), null);
 check("...served by /api/outputs?kind=audio", /kind=audio/.test(CODE), null);
 check("audio tiles are draggable onto the timeline as SOUND, not footage",
