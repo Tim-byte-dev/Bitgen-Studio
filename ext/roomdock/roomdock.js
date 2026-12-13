@@ -10,6 +10,7 @@
  *  - every line goes into each seated character's own history (the server does it per turn), so they remember the room later.
  *  - 🌱 learn after (on): when the rounds are done each character thinks over the room (POST /api/characters/learn with the room's lines)
  *    - what another character told it comes up as 👂 heard from them, waiting for your ✓ (3.340.0's gate).
+ *  - 3.372.0 🔊 each reply spoken in the character's own voice (static/charvoice.js - its voice clip or a saved voice); 🔊 / 🔇 on the bar.
  * Pure (Node: scripts/test-room341.js): seatHtml(seat, llms), lineHtml(line, seats).
  */
 (function (root) {
@@ -84,6 +85,7 @@
           const j = await busy(`👥 ${seat.name} is thinking`, () => api("/api/rooms/turn", { topic: st.topic, seats: names(), lines: st.lines.filter((l) => !say.includes(l)).slice(-30), say: say.map((l) => l.text), speaker: seat.name }));
           if (!j.ok) { note("⚠ " + (j.error || "no answer")); done = false; stopAsked = true; if (j.need === "llm") refreshSeats(); break; }
           addLine({ who: j.name, text: j.reply });
+          if (root.H3CharVoice) root.H3CharVoice.say(j.name, j.reply);   // 3.372.0: 🔊 in its own voice
         }
       }
       if (stopAsked) done = false;
@@ -116,6 +118,7 @@
     const bar = $("rmBar"); if (!bar || bar.dataset.wired) return; bar.dataset.wired = "1";
     try { const j = JSON.parse(root.localStorage.getItem(KEY) || "{}"); st.seats = (j.seats || []).map((name) => ({ name, llm_file: "" })); st.topic = j.topic || ""; st.rounds = j.rounds || 3; st.lines = j.lines || []; st.learnFrom = j.learnFrom || 0; } catch (e) { /* fresh */ }
     $("rmTopic").value = st.topic; $("rmRounds").value = st.rounds;
+    if (root.H3CharVoice && $("rmBar") && !$("rmVoice")) { const b = root.H3CharVoice.button(); b.id = "rmVoice"; $("rmBar").insertBefore(b, $("rmNew")); }   // 3.372.0: 🔊
     paintLog(); refreshSeats();
     const add = $("rmAdd");
     add.addEventListener("focus", fillAdd); add.addEventListener("mousedown", () => { if (add.options.length < 2) fillAdd(); });

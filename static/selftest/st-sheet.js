@@ -35,6 +35,32 @@
     return { sid, x1: box().mx[0] };
   }
   const flange = (sid, x1, f) => window.PPSolid.now(sid, (so) => { const old = so.body.features.findIndex((x) => x.type === "flange"); const nf = window.Body3D.normFeature(Object.assign({ type: "flange", id: "fself", name: "Flange 1", refs: [{ p: [x1, 0, 1], n: [1, 0, 0] }], length: "15", angle: "90", side: "up" }, f)); if (old >= 0) so.body.features[old] = nf; else so.body.features.push(nf); }, "self-test flange", true);
+  // 3.372.0: the 3.355.0 sheet-metal items that had no script (Tim: "next do the self test scripts") - the ▤ row's gauge, the flange's outside height
+  const pickSolid = () => { const s = window.H3PushPull.state, so = s.M.solids[0]; window.H3PushPull.setSel({ f: s.M.f.filter((F) => F.grp === so.gid).map((F) => F.id) }); };
+  const setSel = (id, v) => { const e = document.getElementById(id); if (!e) return false; e.value = v; e.dispatchEvent(new Event("change")); return true; };
+  ST.register({ version: "3.355.0", id: "sheet-gauge", feature: F1, needs: ["an empty 📏 Sketcher"], async run(t) {
+    const { sid } = await sheet(t);
+    pickSolid(); await t.sleep(500);
+    if (!document.getElementById("ppSheetGaugeSys")) t.skip("the solid panel's ▤ sheet-metal row is not showing");
+    const sys = [...document.querySelectorAll("#ppSheetGaugeSys option")].map((o) => o.textContent);
+    t.check("the ▤ row: Thickness by mm / Sheet steel / Galvanised / Stainless / Aluminium gauge", sys.length >= 5 && sys.some((x) => /Sheet steel/.test(x)) && sys.some((x) => /Aluminium/.test(x)), sys);
+    setSel("ppSheetGaugeSys", "steel"); await idle(t); pickSolid(); await t.sleep(300);
+    setSel("ppSheetGauge", "steel:18"); await idle(t); pickSolid(); await t.sleep(400);
+    const so = window.H3PushPull.state.M.solids.find((x) => x.id === sid), b = box();
+    t.check("Sheet steel ▸ 18 ga: the sheet 1.214 mm (the bend radius follows), the base 1.214 mm thick", so.body.sheet.t === 1.214 && so.body.sheet.r === 1.214 && so.body.sheet.gauge === "steel:18" && Math.abs(b.mx[2] - b.mn[2] - 1.214) < 0.01, { sheet: so.body.sheet, thick: +(b.mx[2] - b.mn[2]).toFixed(3) });
+    await t.shot("the ▤ row on 18 ga", "window");
+  } });
+  ST.register({ version: "3.355.0", id: "sheet-flange-outside", feature: F1, needs: ["an empty 📏 Sketcher"], async run(t) {
+    const { sid, x1 } = await sheet(t);
+    await flange(sid, x1, { length: "20" }); await idle(t); pickSolid(); await t.sleep(400);
+    const bw = box();
+    t.log("a 20 mm flange on the +X side, its Length measured the wall only: the top at " + bw.mx[2].toFixed(3) + " mm");
+    if (!setSel("ppSheetLen", "outside")) t.skip("the ▤ row's Flange length is not showing");
+    await idle(t); pickSolid(); await t.sleep(400);
+    const bo = box(), drop = bw.mx[2] - bo.mx[2];
+    t.check("Flange length = the outside height: the same 20 mm now reaches 20 mm to the outer corner - r + t (4 mm) shorter at 90°", Math.abs(drop - 4) < 0.05, { wall: +bw.mx[2].toFixed(3), outside: +bo.mx[2].toFixed(3), drop: +drop.toFixed(3) });
+    setSel("ppSheetLen", "wall"); await idle(t);
+  } });
   ST.register({ version: "3.367.0", id: "flange-partial", feature: F1, needs: ["an empty 📏 Sketcher"], async run(t) {
     const { sid, x1 } = await sheet(t), v0 = vol();
     await flange(sid, x1, { extent: "partial", off1: "20", off2: "20", relief: "none" }); await idle(t); const vn = vol();

@@ -278,7 +278,7 @@
   function labelOf(f0) {
     if (!f0) return "";
     const f = Object.assign({}, f0, { name: f0.name || f0.type });
-    if (f.type === "extrude") return ICON.extrude + " " + f.name + " - " + fmt(f.dist) + (f.dir === "sym" ? " ⇕" : f.dir === "two" ? " / " + fmt(f.dist2) : "");
+    if (f.type === "extrude") return ICON.extrude + " " + f.name + " - " + fmt(f.dist) + (f.dir === "sym" ? " ⇕" : f.dir === "two" ? " / " + fmt(f.dist2) : "") + (+f.twist ? ", twist " + f.twist + "°" : "") + (f.scale != null && f.scale !== "" && +f.scale !== 100 ? ", end " + f.scale + " %" : "");   // 3.372.0
     if (f.type === "revolve") return ICON.revolve + " " + f.name + " - " + f.angle + "° round " + (f.axis === "line" ? "the picked line" : f.axis === "ax" ? "its axis" : "the " + f.axis + " edge");   // 3.220.0: "ax" (⬚ Shapes, ↻ canvases) = its axis
     if (f.type === "loft") return ICON.loft + " " + f.name + " - " + (f.sketches || []).length + " profiles" + (f.ruled ? ", ruled" : "");
     if (f.type === "sweep" && f.pshape) return "⊚ " + f.name + " - " + (f.pshape === "round" ? "⌀ " + fmt(f.dia) : fmt(f.pw) + " × " + fmt(f.ph)) + (+f.wall ? ", wall " + fmt(f.wall) : "");   // 3.171.0
@@ -473,7 +473,7 @@
     }
     return { M, so };
   }
-  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv", "pshape", "dia", "pw", "ph", "wall", "fpts", "pts", "kind", "thru", "cbDia", "cbDepth", "csDia", "csAngle", "tip", "of", "count", "spacing", "dir2", "count2", "spacing2", "center", "n", "o", "how", "turn", "size", "ox", "oy", "use", "height", "flat", "place", "map", "strength", "mid", "invert", "smooth", "grid", "fade", "spread", "rim", "detail", "planeId", "ref2", "hinge", "value", "move", "a", "b"];   // 3.300.0: + ↔ a driving distance's (ppdrive.js)   // 3.299.0: + ▱ a plane's (ppplanes.js) and ⇋ across it   // 3.242.0: + 🗺 a depth map's   // 3.179.0: + 〰 a pipe's place (dia is the pipe's)   // 3.177.0: + ⧈ emboss / ▣ deboss   // 3.176.0: + ✏ a surface sketch's   // 3.175.0: + ⊙ ⊞ ⇋   // 3.173.0: + ⤳ the face's points (its handles)   // 3.171.0: + a ◯ pipe's   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
+  const KEYS = ["dist", "dist2", "dir", "angle", "axis", "ruled", "radius", "edges", "thick", "face", "refs", "ref", "inset", "depth", "moves", "scale", "twist", "scaleX", "scaleY", "round", "c", "keep", "bend", "bv", "pshape", "dia", "pw", "ph", "wall", "fpts", "pts", "kind", "thru", "cbDia", "cbDepth", "csDia", "csAngle", "tip", "of", "count", "spacing", "dir2", "count2", "spacing2", "center", "n", "o", "how", "turn", "size", "ox", "oy", "use", "height", "flat", "place", "map", "strength", "mid", "invert", "smooth", "grid", "fade", "spread", "rim", "detail", "planeId", "ref2", "hinge", "value", "move", "a", "b"];   // 3.300.0: + ↔ a driving distance's (ppdrive.js)   // 3.299.0: + ▱ a plane's (ppplanes.js) and ⇋ across it   // 3.242.0: + 🗺 a depth map's   // 3.179.0: + 〰 a pipe's place (dia is the pipe's)   // 3.177.0: + ⧈ emboss / ▣ deboss   // 3.176.0: + ✏ a surface sketch's   // 3.175.0: + ⊙ ⊞ ⇋   // 3.173.0: + ⤳ the face's points (its handles)   // 3.171.0: + a ◯ pipe's   // 3.170.0: + a ⤳ face sweep's bend   // 3.169.0: + a ⌿ cut's   // 3.166.0: + a 3D sweep's   // 3.165.0: + what a pick carries
   KEYS.push("length", "side", "flip");
   KEYS.push("seam", "kerf", "lenRef", "taper");                        // 3.356.0: + a glue tab's taper                                 // 3.355.0: + a seam's kind / slit width, a flange's Length measure (ppsheet.js)                                 // 3.326.0: + a fold's flip                                         // 3.325.0: + ⌐ a flange's (ppsheet.js)
   KEYS.push("hem", "extent", "off1", "off2", "relief", "rw", "rd");       // 3.367.0: a hem, a partial flange's offsets and its bend reliefs
@@ -824,6 +824,9 @@
       lenIn("Distance", "dist", "how far, along the face's normal - a minus = the other way (metres - or 250mm, 30cm …)");
       selIn("Direction", "dir", [["one", "One side"], ["sym", "Symmetric"], ["two", "Two sides"]]);
       if (d.dir === "two") lenIn("Other side", "dist2");
+      // 3.372.0: the end cap turned / sized - what the 📏 Alt / Ctrl+drag of its top face sets (round the profile's middle)
+      if (d.twist != null) numIn("Twist (°)", "twist", "the top end turned this much round the profile's middle - the sides twist (Alt+drag its top face)");
+      if (d.scale != null) numIn("End size %", "scale", "the top end's size, % of the start - 100 = straight, 50 = tapers to half (Ctrl+drag its top face)");
     }
     if (T === "revolve") {
       numIn("Angle (°)", "angle", "360 = all the way round; a minus turns the other way");

@@ -1,5 +1,6 @@
 /* bitGen Studio — static/selftest/st-sketcher.js (3.371.0): 🔬 the self-test's scripts for the 📏 Sketcher's face drag and speed
- * (3.371.0): a drag moves a face along its normal (also when it was clicked first), Alt+drag tilts it, Ctrl+drag scales it; no shader
+ * (3.371.0, 3.372.0): a drag moves a face along its normal (also when it was clicked first), Alt+drag turns it on its normal, Ctrl+drag
+ * scales it (an extrusion's end face - also with fillets); no shader
  * is compiled while you hover and drag. They need an EMPTY Sketcher (a ⬚ box is made in it): with a model of yours open the script is
  * skipped and says so - nothing of yours is touched. After a run the Sketcher is left empty again (the box is not saved). The drags
  * are real pointer events on the 3D view. Registered with window.H3SelfTest (static/selftest.js). */
@@ -53,7 +54,7 @@
   /** the box now: its extent, the +X face's corners, its features */
   function info() {
     const M = window.H3PushPull.state.M, so = M.solids[0], xs = []; M.f.forEach((F) => { if (F.grp === so.gid) F.loops[0].forEach((i) => xs.push(M.v[i])); });
-    const r = xs.filter((q) => q[0] > 0.3), span = (k, L) => [Math.min(...L.map((q) => q[k])), Math.max(...L.map((q) => q[k]))].map((x) => +x.toFixed(3));
+    const r = xs.filter((q) => q[0] > 0.3), span = (k, L) => [L.reduce((a, q) => Math.min(a, q[k]), Infinity), L.reduce((a, q) => Math.max(a, q[k]), -Infinity)].map((x) => +x.toFixed(3));   // a loop - a filleted mesh is too many for Math.min(...)
     return { x: span(0, xs), y: span(1, xs), z: span(2, xs), rx: span(0, r), ry: span(1, r), rz: span(2, r), feats: so.body.features.map((f) => f.type), err: window.PPSolid.state.err };
   }
 
@@ -74,17 +75,34 @@
 
   ST.register({ version: "3.371.0", id: "sk-face-tilt-scale", feature: "⟳ ⤡ Alt+drag tilts, Ctrl+drag scales a face", needs: ["the 📏 Sketcher", "an empty model"], async run(t) {
     await boxIn(t);
-    t.log("a ⬚ box 1 m; Alt+drag on the +X face (up on screen)");
-    await drag(t, at(), 0, -60, { alt: true });
-    let a = info();
-    t.check("Alt+drag: the face TILTED - a ✥ Move corners step, its corners off the x = 0.5 plane, its middle kept", a.feats[1] === "vmove" && !a.err && a.rx[0] < 0.49 && a.rx[1] > 0.51 && Math.abs((a.rx[0] + a.rx[1]) / 2 - 0.5) < 0.02, a);
+    // 3.372.0: Alt turns the face ON ITS NORMAL (Tim: "not tilt") - the end face of an extrusion (the box's top); a fillet does not stop it
+    const top = () => at([0, 0, 1]), off = () => at([0.3, 0.3, 1]);
+    t.log("a ⬚ box 1 m; Alt+drag on its TOP, right from the middle");
+    await drag(t, top(), 80, 0, { alt: true });
+    let tw = +window.H3PushPull.state.M.solids[0].body.features[0].twist;
+    t.check("Alt+drag on the top: the box's extrusion TWISTED round the normal (its Twist ≥ 20°), one feature, built", Math.abs(tw) >= 20 && info().feats.length === 1 && !info().err, { tw, f: info() });
     await fresh(t);
-    t.log("Ctrl+drag from near a corner of the +X face, further out");
-    const m = at(), q = at([0.5, 0.35, 0.8]);
-    await drag(t, q, (q[0] - m[0]) * 0.6, (q[1] - m[1]) * 0.6, { ctrl: true });
-    a = info();
-    t.check("Ctrl+drag away from the middle: the face SCALED bigger in its plane (still at x = 0.5, over 1.1 m wide and tall)", a.feats[1] === "vmove" && !a.err && a.rx[0] === 0.5 && a.rx[1] === 0.5 && a.ry[1] - a.ry[0] > 1.1 && a.rz[1] - a.rz[0] > 1.1, a);
+    t.log("Ctrl+drag from near a corner of the +X SIDE face, further out (not an extrusion's end: its corners scale)");
+    const sm = at(), sq = at([0.5, 0.35, 0.8]);
+    await drag(t, sq, (sq[0] - sm[0]) * 0.6, (sq[1] - sm[1]) * 0.6, { ctrl: true });
+    const a = info();
+    t.check("Ctrl+drag on a side face: it SCALED in its plane (a ✥ Move corners step, still at x = 0.5, over 1.1 m wide and tall)", a.feats[1] === "vmove" && !a.err && a.rx[0] === 0.5 && a.rx[1] === 0.5 && a.ry[1] - a.ry[0] > 1.1 && a.rz[1] - a.rz[0] > 1.1, a);
     await t.shot("the +X face scaled", "window");
+  } });
+
+  ST.register({ version: "3.372.0", id: "sk-fillet-face", feature: "⟳ ⤡ Alt+drag tilts, Ctrl+drag scales a face", needs: ["the 📏 Sketcher", "an empty model"], async run(t) {
+    await boxIn(t);
+    const top = () => at([0, 0, 1]), off = () => at([0.3, 0.3, 1]);
+    await window.PPSolid.addFeat(window.H3PushPull.state.M.solids[0].id, { type: "fillet", radius: "60", edges: "all" }); await idle(t);
+    t.log("a 60 mm fillet on every edge; Ctrl+drag from near a corner of the top, further out");
+    const m = top(), q = off();
+    await drag(t, q, (q[0] - m[0]) * 0.8, (q[1] - m[1]) * 0.8, { ctrl: true });
+    const sc = +window.H3PushPull.state.M.solids[0].body.features[0].scale;
+    t.check("Ctrl+drag on the FILLETED top: the whole face scales (End size > 120 %), built - not snapped back", sc > 120 && info().feats.length === 2 && !info().err, { sc, f: info() });
+    await drag(t, top(), -70, 0, { alt: true });
+    const tw = +window.H3PushPull.state.M.solids[0].body.features[0].twist;
+    t.check("Alt+drag on the filleted top: it twists too (the fillet made again)", Math.abs(tw) >= 20 && !info().err, { tw });
+    await t.shot("the filleted box scaled + twisted", "window");
   } });
 
   ST.register({ version: "3.371.0", id: "sk-smooth", feature: "▢ A solid's face is one face", needs: ["the 📏 Sketcher", "an empty model"], async run(t) {
@@ -100,4 +118,5 @@
     t.check("a face drag + its release (a Push/Pull step): no shader compiled - the materials stay made (before 3.371.0: 2 - 3 a step)", n === 0 && info().feats[1] === "pushface", n);
     t.log("shader programs in the view: " + V.R.info.programs.length);
   } });
+  ST.manual("3.372.0", "sk-twist-panel", "the ✎ panel's fields are typed by hand - open ✎ Extrude on a box, set Twist 45 and End size 60, press OK");
 })();

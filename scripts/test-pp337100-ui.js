@@ -29,11 +29,13 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   // the +X face's corners (the box's own triangles with x near its max), the box's extent, its features
   const info = () => ev(() => {
     const M = H3PushPull.state.M, so = M.solids[0], xs = []; M.f.forEach((F) => { if (F.grp === so.gid) F.loops[0].forEach((i) => xs.push(M.v[i])); });
-    const mn = [0, 1, 2].map((k) => Math.min(...xs.map((q) => q[k]))), mx = [0, 1, 2].map((k) => Math.max(...xs.map((q) => q[k])));
+    const lo = (L, k) => L.reduce((a, q) => Math.min(a, q[k]), Infinity), hi = (L, k) => L.reduce((a, q) => Math.max(a, q[k]), -Infinity);
+    const mn = [0, 1, 2].map((k) => lo(xs, k)), mx = [0, 1, 2].map((k) => hi(xs, k));
     const right = xs.filter((q) => q[0] > 0.3);   // the moved face's corners
     return { mn: mn.map((x) => +x.toFixed(3)), mx: mx.map((x) => +x.toFixed(3)), feats: so.body.features.map((f) => f.type), undo: H3PushPull.state.undo.length, err: window.PPSolid.state.err,
-      rx: [Math.min(...right.map((q) => q[0])), Math.max(...right.map((q) => q[0]))].map((x) => +x.toFixed(3)), ry: [Math.min(...right.map((q) => q[1])), Math.max(...right.map((q) => q[1]))].map((x) => +x.toFixed(3)),
-      rz: [Math.min(...right.map((q) => q[2])), Math.max(...right.map((q) => q[2]))].map((x) => +x.toFixed(3)), picks: window.PPBrep.picked().map((x) => x.kind), msg: (document.getElementById("ppMsg") || {}).textContent || "" };
+      rx: [lo(right, 0), hi(right, 0)].map((x) => +x.toFixed(3)), ry: [lo(right, 1), hi(right, 1)].map((x) => +x.toFixed(3)),
+      rz: [lo(right, 2), hi(right, 2)].map((x) => +x.toFixed(3)), picks: window.PPBrep.picked().map((x) => x.kind), msg: (document.getElementById("ppMsg") || {}).textContent || "",
+      twist: so.body.features[0].twist, scale: so.body.features[0].scale, topZ: hi(xs, 2), topY: (() => { const T = xs.filter((q) => q[2] > 0.99); return [lo(T, 1), hi(T, 1)]; })() };
   });
   const fresh = async () => {
     await ev(() => H3PushPull.newModel()); await p.waitForTimeout(700);
@@ -73,10 +75,17 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     pt = await fresh();
     await drag(pt, 0, -60, ["Alt"]);
     a = await info();
-    check("Alt+drag: the face TILTED - one ✥ Move corners step", a.feats.length === 2 && a.feats[1] === "vmove" && !a.err, a);
-    check("…its corners leave the x = 0.5 plane (some out, some in), its middle stays at x 0.5", a.rx[0] < 0.49 && a.rx[1] > 0.51 && Math.abs((a.rx[0] + a.rx[1]) / 2 - 0.5) < 0.02, a);
-    check("…and says so (tilted N°)", /tilted \d+°/.test(a.msg), a.msg);
-
+    check("Alt+drag on a SIDE face (not an extrusion's end): nothing changed, and it says why", a.feats.length === 1 && /END face of an extrusion/.test(a.msg), a);
+    // the box's TOP (its extrusion's end): Alt = twist, Ctrl = end size
+    const topAt = () => ev(() => { const V = H3PushPull.state.V, r = V.canvas.getBoundingClientRect(), s = V.screen([0, 0, 1]), q = V.screen([0.3, 0.3, 1]); return { m: [r.left + s[0], r.top + s[1]], q: [r.left + q[0], r.top + q[1]] }; });
+    pt = await fresh(); let tp = await topAt();
+    await drag(tp.m, 80, 0, ["Alt"]);
+    a = await info();
+    check("Alt+drag on the box's TOP: the extrusion TWISTED round the normal (its Twist set - one feature still), the top's corners turned", a.feats.length === 1 && Math.abs(+a.twist) >= 20 && !a.err && Math.abs(a.topZ - 1) < 0.01, a);
+    check("…and says so (twisted N°)", /twisted -?\d+(\.\d)?°/.test(a.msg), a.msg);
+    await ev(() => H3PushPull.undo()); await idle();
+    a = await info();
+    check("↶ takes the twist back (Twist 0)", +a.twist === 0, a);
     pt = await fresh();
     const mid = await ev(() => { const V = H3PushPull.state.V, r = V.canvas.getBoundingClientRect(), s = V.screen([0.5, 0, 0.5]), q = V.screen([0.5, 0.35, 0.8]); return { m: [r.left + s[0], r.top + s[1]], q: [r.left + q[0], r.top + q[1]] }; });
     // press off the middle (toward a corner), drag further out = bigger
@@ -90,6 +99,19 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     a = await info();
     check("↶ takes the scale back (a 1 m box again)", a.feats.length === 1 && a.ry[1] - a.ry[0] === 1, a);
 
+    // a filleted box: Ctrl / Alt on its top still work (the extrusion changes, the fillet is made again - no snap back)
+    pt = await fresh();
+    await ev(() => window.PPSolid.addFeat(H3PushPull.state.M.solids[0].id, { type: "fillet", radius: "60", edges: "all" })); await idle();
+    let f0 = await info();
+    check("a ⬚ box with a 60 mm fillet on every edge", f0.feats.length === 2 && f0.feats[1] === "fillet" && !f0.err, f0);
+    tp = await topAt();
+    await drag(tp.q, (tp.q[0] - tp.m[0]) * 0.8, (tp.q[1] - tp.m[1]) * 0.8, ["Control"]);
+    a = await info();
+    check("Ctrl+drag on the filleted top: the WHOLE face scales (the extrusion's End size), built - not snapped back", a.feats.length === 2 && +a.scale > 120 && !a.err && a.topY[1] - a.topY[0] > 1.1, a);
+    await drag(tp.m, -70, 0, ["Alt"]);
+    a = await info();
+    check("Alt+drag on the filleted top: the extrusion twists, built (the fillet made again)", a.feats.length === 2 && Math.abs(+a.twist) >= 20 && !a.err, a);
+    await p.screenshot({ path: "/tmp/pp3372.png" });
     pt = await fresh(); const c0 = await info();
     await p.keyboard.down("Control"); await p.mouse.click(pt[0], pt[1]); await p.keyboard.up("Control"); await p.waitForTimeout(700);
     a = await info();

@@ -43,6 +43,23 @@
     return !!(s && s.onScreen && s.aiShown && LINKED_MODES.includes(s.mode) && (s.genMode == null || s.genMode === "image"));
   }
   /** the prompt docker's button while linked (null = its own label) */
+  /** 3.372.0: how much of its own box a layer's pixels cover (alpha > 24) - 0 .. 1, null when empty. a: alpha bytes (w x h) */
+  function coverageOf(a, w, h) {
+    let x0 = w, y0 = h, x1 = -1, y1 = -1, n = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (a[y * w + x] > 24) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return x1 < 0 ? null : n / ((x1 - x0 + 1) * (y1 - y0 + 1));
+  }
+  /** 3.372.0: a mask (0 / 255, w x h) grown r px every way (a square - two running-window passes) */
+  function growMask(m, w, h, r) {
+    const t = new Uint8Array(w * h), o = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) { let c = 0; const row = y * w;
+      for (let x = 0; x < Math.min(w, r); x++) if (m[row + x]) c++;
+      for (let x = 0; x < w; x++) { if (x + r < w && m[row + x + r]) c++; if (x - r - 1 >= 0 && m[row + x - r - 1]) c--; t[row + x] = c > 0 ? 255 : 0; } }
+    for (let x = 0; x < w; x++) { let c = 0;
+      for (let y = 0; y < Math.min(h, r); y++) if (t[y * w + x]) c++;
+      for (let y = 0; y < h; y++) { if (y + r < h && t[(y + r) * w + x]) c++; if (y - r - 1 >= 0 && t[(y - r - 1) * w + x]) c--; o[y * w + x] = c > 0 ? 255 : 0; } }
+    return o;
+  }
   const goLabelFor = (s) => (linkedNow(s) ? (s.mode === "edit" ? "✏ Edit" : "✨ Generate") : null);
   /** 2.541.0: what the prompt docker's button does now. s = {onScreen, open, aiShown, mode, genMode, op, blender, hasSel}
    *  -> null (the prompt docker's own Generate) | {kind: "run", op, mode, whole, into} | {kind: "blender", op, mode} |
@@ -253,6 +270,15 @@
         let c = L && E.layerPicture ? E.layerPicture(L) : null;
         if (c && !hasPixels(c)) c = null;                                 // an empty layer (a new paint layer): the picture as seen instead
         if (!c && E.flattenCache) E.flattenCache();
+        // 3.372.0 (Tim: "it looks like it is putting nonsense text inside the text"): a TYPE / SHAPE layer, or one whose pixels cover
+        // little of its own box (a logo, letters), is edited AS SEEN - the picture as it looks (its letters on what is behind them),
+        // the area to change = its outline grown (gold bars can be a bit bigger than the letters were), a soft edge. Alone, its
+        // see-through parts were filled with its own colours (the red of the letters) - the edit model saw a red box and wrote
+        // words of its own; and the result was clipped to the old letter shapes
+        if (c && act.mode === "edit" && !act.bg && seenEdit(L, c)) {
+          const g = seenMask(c);
+          if (g) { E.runAI({ prompt, editStyle, sel: g, whole: false, into: false, direct: true, keep: L, label: `✏ ${L.name} edit` }); return true; }
+        }
         // 2.553.0: a layer with transparent parts - only its own pixels change, the result keeps its outline (no new edges)
         const am = c && act.mode === "edit" && !act.bg ? alphaMask(c) : null;
         E.runAI({ prompt, editStyle, source: c, whole: !am, sel: am || undefined, clip: !!am, into: false, direct: true, keep: L, label: `${act.op === "refine" ? "🔁" : act.bg ? "🖼" : "✏"} ${c ? L.name : "picture"} ${act.op === "background" ? "new background" : act.op}` });
@@ -276,6 +302,21 @@
       const m = new Uint8Array(c.width * c.height); let clear = false, any = false;
       for (let i = 0; i < m.length; i++) { const a = d[i * 4 + 3]; m[i] = a; if (a < 255) clear = true; if (a > 0) any = true; }
       return clear && any ? m : null;
+    }
+    /** 3.372.0: edit this layer as seen (not alone)? a type / shape / 3D-text layer, or pixels covering under 60 % of their own box */
+    function seenEdit(L, c) {
+      if (L.type === "text" || L.type === "shape" || L.type === "vector") return true;
+      let d; try { d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; } catch (e) { return false; }
+      const a = new Uint8Array(c.width * c.height); for (let i = 0; i < a.length; i++) a[i] = d[i * 4 + 3];
+      const k = coverageOf(a, c.width, c.height); return k != null && k < 0.6;
+    }
+    /** 3.372.0: the layer's outline grown (max(12 px, 4 % of its box's long side)) as a mask of the picture's size | null (empty) */
+    function seenMask(c) {
+      let d; try { d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; } catch (e) { return null; }
+      const w = c.width, h = c.height, m = new Uint8Array(w * h); let x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (d[(y * w + x) * 4 + 3] > 24) { m[y * w + x] = 255; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+      if (x1 < 0) return null;
+      return growMask(m, w, h, Math.max(12, Math.round(Math.max(x1 - x0, y1 - y0) * 0.04)));
     }
     /** a picture with anything in it (a quick look at a small copy) */
     function hasPixels(c) {
@@ -332,7 +373,7 @@
     E.promptLink = { linked, state, paint, toEditStyle, fromEditStyle, toImageMode, fromImageMode, openDock, takeOp };
   }
 
-  const PCPromptLink = { LINKED_MODES, linkedNow, goLabelFor, pickEditStyle, actionFor, bgPrompt, install };
+  const PCPromptLink = { LINKED_MODES, linkedNow, goLabelFor, pickEditStyle, actionFor, bgPrompt, coverageOf, growMask, install };
   if (typeof module !== "undefined" && module.exports) module.exports = PCPromptLink;
   else root.PCPromptLink = PCPromptLink;
 })(typeof window !== "undefined" ? window : globalThis);

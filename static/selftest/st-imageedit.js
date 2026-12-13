@@ -86,5 +86,33 @@
     const px = L && L.canvas.getContext("2d").getImageData(4, 4, 1, 1).data;
     t.check("✔ Apply: a new layer over the whole canvas", !!L && px[2] > 200 && px[3] === 255 && E.S.layers.length > n0, px && [px[0], px[1], px[2], px[3]]);
   } });
+  ST.register({ version: "3.372.0", id: "ie-text-edit-seen", feature: "⏳ Pending", needs: ["the image editor"], async run(t) {
+    const E = await t.editor();
+    if (!E.api || typeof E.api.aiedit !== "function" || typeof window.generateFrom !== "function") t.skip("the image editor's AI is not connected here");
+    // the prompt docker on image + ✏ Edit, put back after; the edit model is NOT called - the request is caught and looked at
+    const gm = $("genModeSel"), gm0 = gm ? gm.value : null, op0 = E.imgOp ? E.imgOp.get() : null, real = E.api.aiedit, mine = E.pending ? E.pending.items.slice() : [];
+    let req = null;
+    E.api.aiedit = async (r) => { req = r; return { mode: "edit", jobs: [] }; };
+    t.after(() => { E.api.aiedit = real; try { if (gm && gm0 != null) { gm.value = gm0; gm.dispatchEvent(new Event("change")); } if (E.imgOp && op0) E.imgOp.set(op0); if (E.pending) for (const it of E.pending.items.slice()) if (!mine.includes(it)) E.pending.remove(it, true); } catch (e) { /* fine */ } });
+    E.openDoc(1600, 900, "selftest-textedit.png", (g) => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, 1600, 900); });
+    const L = E.makeLayer("Text", 1600, 900, "text");
+    L.text = Object.assign({}, E.D.TEXT_DEFAULT, { str: "GOLD", font: "DejaVu Sans", x: 400, y: 250, size: 240, color: "#e00000", align: "left", weight: 700 });
+    E.D.rasterize(L); E.addLayer(L, "text", false); E.renderLayersPanel();
+    if (gm && gm.value !== "image") { gm.value = "image"; gm.dispatchEvent(new Event("change")); }
+    if (E.imgOp) E.imgOp.set("edit");
+    await t.sleep(300);
+    t.log("a red GOLD type layer on white; ✏ Edit \"make the text look like gold bars\" (the request caught, nothing rendered)");
+    window.generateFrom("image", "make the text look like gold bars");
+    await t.waitFor(() => req, 15000, "the edit request");
+    const im = await createImageBitmap(req.crop), c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+    const g = c.getContext("2d"); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data;
+    let opaque = 0, white = 0, red = 0; const n = d.length / 4;
+    for (let i = 0; i < n; i++) { const R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2]; if (d[i * 4 + 3] > 250) opaque++; if (R > 230 && G > 230 && B > 230) white++; if (R > 180 && G < 60 && B < 60) red++; }
+    const k = { opaque: +(opaque / n).toFixed(3), white: +(white / n).toFixed(3), red: +(red / n).toFixed(3) };
+    t.check("the edit model gets the letters AS SEEN - an opaque picture, red letters on white (before 3.372.0: all red, the letters gone)", k.opaque > 0.99 && k.white > 0.3 && k.red > 0.05 && k.red < 0.6, k);
+    t.check("…an Edit of that layer (not the whole picture)", req.mode === "edit" && req.width < 1600, { mode: req.mode, w: req.width, h: req.height });
+    const v = document.createElement("canvas"); v.width = c.width; v.height = c.height; v.getContext("2d").drawImage(c, 0, 0);
+    await t.shot("what the edit model is sent", v);
+  } });
   ST.manual("3.370.0", "quick-edit-style", "renders through your edit model on your graphics card - compare the quick prompt's ✏ Edit with the prompt docker's yourself");
 })();

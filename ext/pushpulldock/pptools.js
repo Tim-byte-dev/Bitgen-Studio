@@ -30,7 +30,7 @@
     ["tape", "📏", "Tape measure", "t"], ["paint", "🪣", "Paint", "b"], ["eraser", "⌫", "Eraser", "e"], ["orbit", "🔄", "Orbit", "o"], ["pan", "✋", "Pan", "h"], ["zoom", "🔍", "Zoom", ""], ["separate", "✂", "Separate into parts", ""],   // 2.985.0: 🔍 Zoom (Z is 📷 Camera)
   ];
   const HINT = {
-    select: "➤ Click one thing to pick it · Ctrl+click adds more (Shift+click: in / out) · drag a face: along its normal · Alt+drag a face: tilt it · Ctrl+drag a face: scale it · double-click a group to edit inside it · Delete erases",
+    select: "➤ Click one thing to pick it · Ctrl+click adds more (Shift+click: in / out) · drag a face: along its normal · Alt+drag a face: turn it on its normal · Ctrl+drag a face: scale it · double-click a group to edit inside it · Delete erases",
     line: "Click where the line starts, click where it ends … close the loop for a face · Esc ends · type a length",
     rect: "Click a corner, click the opposite corner · type  width,depth  (e.g. 3,2)",
     circle: "Click the centre, click the radius · type the radius, or  36s  for 36 sides",
@@ -151,7 +151,7 @@
         // 3.371.0 (Tim: "if user alt+drag on face then rotate face, if user ctrl+drag face then scale"): on a solid's face the press
         // waits - a drag tilts / scales the face, a click (no drag) is replayed as the usual Alt / Ctrl+click
         if (!fdSkip && root.PPFaceDrag && (ev.altKey || ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.detail < 2 && !ctx.group()) {
-          const fd = root.PPFaceDrag.pending(ev, V, ev.altKey ? "tilt" : "scale"); if (fd) { FD = fd; pressSel = null; return; }
+          const fd = root.PPFaceDrag.pending(ev, V, ev.altKey ? "twist" : "scale"); if (fd) { FD = fd; pressSel = null; return; }
         }
         if (AT && AT.selectDown(ev)) return;
         pressSel = ev.detail >= 2 ? null : { x: ev.clientX, y: ev.clientY };
@@ -367,10 +367,10 @@
       if (!(ev.buttons & 1)) { FDm.cancel(FD); FD = null; V.preview({}); return; }
       if (!FD.started) {
         if (Math.hypot(ev.clientX - FD.x0, ev.clientY - FD.y0) < 4) return;
-        if (!FDm.start(FD, V)) { FD = null; ctx.status("⟳ / ⤡ a face: Alt+drag tilts, Ctrl+drag scales a solid's flat face"); return; }
+        const ok = FDm.start(FD, V); if (ok !== true) { FDm.cancel(FD); FD = null; ctx.status(typeof ok === "string" ? ok : "⟳ / ⤡ a face: Alt+drag turns, Ctrl+drag scales a solid's flat face"); if (root.H3PushPull && root.H3PushPull.msg && typeof ok === "string") root.H3PushPull.msg(ok); return; }
       }
       const s = FDm.show(FD, V, ev);
-      V.preview({ marker: { p: FD.c, color: "#2563eb" }, tip: s.tip + (FD.kind === "scale" ? " (1 % steps - Shift: free)" : " (1° steps - Shift: free)"), tipAt: FD.c });
+      V.preview({ marker: { p: FD.c, color: "#2563eb" }, tip: s.tip + (FD.kind === "scale" ? " (1 % steps - Shift: free)" : " (1° steps - Shift: free)") + (FD.cap ? " - the extrusion follows" : ""), tipAt: FD.c });
       ctx.vcbValue(s.vcb); ctx.status(s.tip + " - let go for one step (Esc: back)");
     }
     let zd = null;                                                       // 2.985.0: 🔍 a click (not a drag) zooms at the pointer

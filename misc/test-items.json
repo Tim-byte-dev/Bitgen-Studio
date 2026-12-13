@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.372.0": [
+      {
+        "id": "ie-text-edit-seen",
+        "text": "Image editor: a type layer (red GOLD on white) picked, ✏ Edit \"make the text look like gold bars\" from the prompt docker or the quick prompt - the result is gold letters (the model sees the letters), not a red box with made-up words",
+        "where": "Image editor ▸ a type layer ▸ ✏ Edit"
+      },
+      {
+        "id": "sk-fillet-face",
+        "text": "📏 Sketcher: a ⬚ box with a fillet on its edges - Ctrl+drag its top: the whole top grows / shrinks (the extrusion's End size), Alt+drag: the top turns on its normal (Twist) - built, no snapping back",
+        "where": "Sketcher ▸ ➤ Select ▸ Alt / Ctrl+drag a face"
+      },
+      {
+        "id": "sk-twist-panel",
+        "text": "📏 Sketcher: ✎ an extrusion in a solid's timeline - Twist (°) and End size % in its panel; typed values change the solid",
+        "where": "Sketcher ▸ a solid ▸ ✎ Extrude"
+      },
+      {
+        "id": "char-voice",
+        "text": "👥 Room: seat two characters that have a voice clip (or a saved voice with their name), ▶ Start - each reply is spoken in that character's own voice, one after another (🔊 / 🔇 on the bar); the 🏛 council's planner and critic speak too",
+        "where": "Room docker ▸ 🔊"
+      }
+    ],
     "3.371.0": [
       {
         "id": "sk-face-drag",

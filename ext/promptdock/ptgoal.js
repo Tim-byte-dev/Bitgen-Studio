@@ -63,6 +63,11 @@
     d.querySelector(".gstat").textContent = v.status === "planning" ? "planning…" : v.status === "running" ? `step ${v.current + 1} of ${v.plan.length}` : v.status;
     const gc = d.querySelector(".gcouncil");                              // 3.343.0: 🏛 what the council said
     if (gc) { const T = v.council || []; gc.style.display = T.length ? "" : "none"; gc.innerHTML = T.map((t) => `<div style="margin:2px 0"><b>${esc(t.who)}</b> <span style="opacity:.6">${esc(t.role)}</span><br><span style="white-space:pre-wrap;opacity:.85">${esc(t.text)}</span></div>`).join(""); }
+    if (gc && root.H3CharVoice) {                                        // 3.372.0: 🔊 each council line spoken once, in its speaker's own voice
+      const T = v.council || [], said = +(d.dataset.said || 0);
+      for (let k = said; k < T.length; k++) if (T[k] && T[k].who && T[k].text) root.H3CharVoice.say(T[k].who, T[k].text);
+      d.dataset.said = String(T.length);
+    }
     d.querySelector(".gsteps").innerHTML = v.plan.length ? v.plan.map((s, i) => stepHtml(s, i, v.current)).join("") : '<span style="opacity:.7">⏳ planning…</span>';
     const live = !v.ended; d.querySelector(".gstop").style.display = live ? "" : "none"; d.querySelector(".gnote").style.display = live ? "flex" : "none";
   }

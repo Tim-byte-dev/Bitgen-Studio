@@ -189,11 +189,22 @@
   }
   /** -> Promise {parts, size [x, y, z] mm, faces} - the file read (the import dialog's question: one solid or one each) */
   function stepInfo(name) { return load().then((R) => need({ ops: [{ op: "stepbase", file: name }] }).then(() => { const S = stepFile(R, name); return { parts: S.parts.length, size: S.size.slice(), faces: S.faces }; })); }
+  /** 3.372.0: the middle of profiles' points (their box's centre) [x, y] */
+  function profilesMiddle(profiles) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const see = (q) => { if (q && isFinite(q[0]) && isFinite(q[1])) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); } };
+    const walk = (v) => { if (Array.isArray(v)) { if (v.length >= 2 && typeof v[0] === "number" && typeof v[1] === "number") see(v); else v.forEach(walk); } else if (v && typeof v === "object") Object.keys(v).forEach((k) => walk(v[k])); };
+    walk(profiles);
+    return isFinite(x0) ? [(x0 + x1) / 2, (y0 + y1) / 2] : [0, 0];
+  }
   function solidOf(R, op) {
     if (op.op === "stepbase") return stepPart(R, op);
     if (op.op === "loft") return loftOf(R, op);
     if (op.op === "sweep3") return sweep3Of(R, op);
     if (op.op === "sweep") return sweepOf(R, op);
+    // 3.372.0: a twisted / scaled extrusion turns and grows round the middle of ALL its profiles (the face's middle)
+    const tw = op.op === "extrude" ? +op.twist || 0 : 0, sc = op.op === "extrude" && op.scale != null ? +op.scale : 1, shaped = Math.abs(tw) > 1e-9 || Math.abs(sc - 1) > 1e-9;
+    const mid = shaped ? profilesMiddle(op.profiles) : null;
     const parts = op.profiles.map((p) => {
       const d = drawProfile(R, p);
       if (op.op === "extrude") {
@@ -201,6 +212,12 @@
         if (op.dir === "sym") { z = op.z - op.dist / 2; }
         if (op.dir === "two") { z = op.z - op.dist2; len = op.dist + op.dist2; }
         if (len < 0) { z += len; len = -len; }
+        if (shaped) {   // the TOP cap (z + len) twisted / scaled - replicad's twistAngle / extrusionProfile, round the profiles' middle
+          const o = { origin: [mid[0], mid[1], z] };
+          if (Math.abs(tw) > 1e-9) o.twistAngle = tw;
+          if (Math.abs(sc - 1) > 1e-9) o.extrusionProfile = { profile: "linear", endFactor: sc };
+          return d.sketchOnPlane("XY", z).extrude(len, o);
+        }
         return d.sketchOnPlane("XY", z).extrude(len);
       }
       const ax = op.axis;

@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.372.0", "char-voice", "speaks through your text-to-speech engine (OmniVoice) on your graphics card - seat characters with voice clips in the 👥 Room and listen");
   M("3.365.0", "selftest-admin", "signing in and out of the Community as an admin - by hand");
   M("3.365.0", "selftest-run", "the self-test checking itself proves little - look at a run yourself (its own test is test-selftest365-ui)");
   M("3.365.0", "selftest-confirm", "on tigerart.com.au after /b_admin/ ▸ Update - look at Features after a ✓");
@@ -18,7 +19,5 @@
   M("3.356.0", "net-artwork-print", "print at 100 % on paper and fold it - a script cannot");
   M("3.356.0", "glue-tab", "picking a thin side in the 📏 Sketcher by hand - no script yet");
   M("3.356.0", "net-fold-2d", "dragging fold lines on the flat net - no script yet");
-  M("3.355.0", "sheet-gauge", "the 📏 Sketcher's sheet-metal row by hand - no script yet");
-  M("3.355.0", "sheet-flange-outside", "the 📏 Sketcher's flange by hand - no script yet");
   M("3.355.0", "sheet-seams", "drawing seams in the 📏 Sketcher by hand - no script yet");
 })();

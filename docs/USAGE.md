@@ -12455,6 +12455,34 @@ Image editor ▸ File ▸ 📅 Staff Calendar from a Spreadsheet… ▸ Layout *
 .zip with every PDF downloads, ready to send each person their roster. Each PDF is also saved in the project's dtp folder. One busy
 pill counts through the people. "Everyone - one PDF, Contents first" and picking one person work as before.
 
+### ✏ A type layer's Edit sees its letters; 📏 Alt turns a face on its normal, rounded boxes too (3.372.0)
+
+**Image editor - Edit of a type layer.** With a type layer picked (say a red GOLD on white), ✏ Edit "make the text look like gold
+bars" from the prompt docker or the quick prompt used to give red boxes with made-up gold words. A layer with see-through parts was
+edited on its own, and its see-through parts were filled with its own colour, so the edit model got a red box with no letters in it.
+Now a **type or shape layer, or any layer whose pixels cover little of its box** (a logo, thin lines) is edited **as you see it**: the
+model gets its letters on whatever is behind them. The area it may change is the letters' outline grown a little, so gold bars can
+be a bit bigger than the letters were, with a soft edge. A solid, photo-like layer is still edited on its own, keeping its outline (2.553.0).
+
+**📏 Sketcher - Alt / Ctrl+drag a face.**
+- **Alt+drag** turns the face **on its normal**, like a dial round the face's middle (1° steps; Shift = free). It no longer tilts.
+- **Ctrl+drag** scales the whole face round its middle.
+- While you drag, the solid twists or tapers toward the face.
+- On an **extrusion's end face** (a ◼ box's top, a sketch pulled up), the release changes **the extrusion itself**: its new **Twist
+  (°)** and **End size %** (both in its ✎ panel too). A fillet or chamfer after it is made again on the new shape, so **a box with
+  rounded edges twists and scales as a whole** instead of snapping back.
+- On other faces, Ctrl still scales the face's corners (not on rounded corners), and Alt says it needs an extrusion's end face.
+- Anything that cannot be built now **says why** instead of silently snapping back.
+
+**🔊 Characters speak in their own voices.** In the 👥 Room every reply is spoken in that character's voice, one after another, as
+the talk goes on. The 🏛 council's planner and critic speak their lines on the goal card too. 🔊 / 🔇 on the Room's bar switches it
+(remembered). A character's voice is found in this order:
+1. a saved voice picked for it (its profile's `tts_voice`);
+2. a saved voice with its own name (Settings ▸ Audio ▸ voices);
+3. its own **voice clip** (the clip the videos use), cloned for each line by OmniVoice.
+
+A character with none is mentioned once in the log and stays silent. Each spoken line is kept in the project's Sound assets.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

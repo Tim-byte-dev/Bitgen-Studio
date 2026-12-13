@@ -182,7 +182,10 @@
   function normFeature(f) {
     const t = FEATURES.includes(f && f.type) ? f.type : null; if (!t) return null;
     const o = Object.assign({ id: f.id || fid(), name: f.name || t[0].toUpperCase() + t.slice(1), off: !!f.off }, f, { type: t });
-    if (t === "extrude") Object.assign(o, { dist: o.dist == null ? "20" : String(o.dist), dist2: o.dist2 == null ? "0" : String(o.dist2), dir: ["one", "sym", "two"].includes(o.dir) ? o.dir : "one", mode: MODES.includes(o.mode) ? o.mode : "join", profiles: o.profiles == null ? "all" : o.profiles, z: o.z == null ? "0" : String(o.z), taper: o.taper == null ? "0" : String(o.taper) });
+    if (t === "extrude") Object.assign(o, { dist: o.dist == null ? "20" : String(o.dist), dist2: o.dist2 == null ? "0" : String(o.dist2), dir: ["one", "sym", "two"].includes(o.dir) ? o.dir : "one", mode: MODES.includes(o.mode) ? o.mode : "join", profiles: o.profiles == null ? "all" : o.profiles, z: o.z == null ? "0" : String(o.z), taper: o.taper == null ? "0" : String(o.taper),
+      // 3.372.0 (Tim: "when user alt+drag the face should rotate on it's normal"): the end cap TWISTED (degrees over the length,
+      // round the profile's middle) and SCALED (% of the start) - the 📏 Sketcher's Alt / Ctrl+drag of an extrusion's end face
+      twist: o.twist == null || o.twist === "" ? "0" : String(o.twist), scale: o.scale == null || o.scale === "" ? "100" : String(o.scale) });
     if (t === "revolve") Object.assign(o, { angle: o.angle == null ? "360" : String(o.angle), axis: o.axis == null ? "y" : o.axis, mode: MODES.includes(o.mode) ? o.mode : "join", profiles: o.profiles == null ? "all" : o.profiles, z: o.z == null ? "0" : String(o.z) });
     // 3.146.0: edges "picked" = only the edges picked on the canvas (refs [{p (an edge's middle), n1, n2 (its two faces' outward
     // normals - where the size handle goes)}], found again by the nearest edge to p when the body is rebuilt; Fusion's way)
@@ -842,7 +845,10 @@
           if (f.type === "extrude") {
             const d = val(f.dist, values, "distance"), d2 = f.dir === "two" ? val(f.dist2, values, "second distance") : 0;
             if (f.dir !== "two" && Math.abs(d) < 1e-6) throw bad("the distance is 0");
-            ops.push({ op: "extrude", id: f.id, profiles, z, dist: d, dist2: d2, dir: f.dir, mode: first ? "new" : f.mode, taper: val(f.taper, values, "taper") });
+            const tw = f.twist == null || f.twist === "" ? 0 : val(f.twist, values, "twist"), sc = f.scale == null || f.scale === "" ? 100 : val(f.scale, values, "end scale");   // 3.372.0
+            if (!(Math.abs(tw) <= 720)) throw bad("a twist must be -720° to 720°");
+            if (!(sc >= 1 && sc <= 2000)) throw bad("the end's size must be 1 % to 2000 %");
+            ops.push({ op: "extrude", id: f.id, profiles, z, dist: d, dist2: d2, dir: f.dir, mode: first ? "new" : f.mode, taper: val(f.taper, values, "taper"), twist: tw, scale: sc / 100 });
           } else {
             const a = val(f.angle, values, "angle"); if (Math.abs(a) < 1e-6) throw bad("the angle is 0");
             ops.push({ op: "revolve", id: f.id, profiles, z, axis: s.shapeAxes && s.shapeAxes[f.axis] ? s.shapeAxes[f.axis] : axisOf(K, s, f.axis), angle: Math.max(-360, Math.min(360, a)), mode: first ? "new" : f.mode });
@@ -1180,7 +1186,8 @@
       if (e === "blender" && (job.ops || []).some((o) => ["combine", "loft", "sweep", "sweep3", "pushface", "edgeface", "vertline", "vmove", "offsetface", "pattern", "mirror", "wrap", "hole", "dimface"].includes(o.op))) e = "occ";   // 3.139.0: + the picked face / edge / vertex extrusions   // 3.131.0 / 3.132.0: Combine, Loft, Sweep are built by OpenCascade
       if (e === "blender" && (job.ops || []).some((o) => (o.op === "split" && o.plane === "any") || o.op === "facesweep")) e = "occ";
       if (e === "blender" && (job.ops || []).some((o) => o.op === "surfsketch" || o.op === "edgecurve" || o.op === "faceoffset")) e = "occ";
-      if (e === "blender" && (job.ops || []).some((o) => o.op === "flange")) e = "occ";   // 3.325.0: ⌐ sheet metal is OpenCascade's
+      if (e === "blender" && (job.ops || []).some((o) => o.op === "flange")) e = "occ";
+      if (e === "blender" && (job.ops || []).some((o) => o.op === "extrude" && (Math.abs(o.twist || 0) > 1e-9 || Math.abs((o.scale == null ? 1 : o.scale) - 1) > 1e-9))) e = "occ";   // 3.372.0: a twisted / scaled extrusion   // 3.325.0: ⌐ sheet metal is OpenCascade's
       if (e === "blender" && (job.ops || []).some((o) => o.op === "displace")) e = "occ";   // 3.242.0: 🗺 a depth map on faces - OpenCascade   // 3.176.0: ✏ a sketch on a surface - OpenCascade   // 3.169.0: a ⌿ cut of any slant - OpenCascade   // 3.170.0: + ⤳ face sweep
       if (e === "blender" && (job.ops || []).some((o) => o.op === "spinemove")) e = "occ";
       if (e === "blender" && JSON.stringify(job.ops || []).includes('"op":"stepbase"')) e = "occ";   // 3.307.0: ⤒ a STEP file's solid - OpenCascade reads it (also inside a ⊕ combine's job)   // 3.226.0: 🧵 a spine node moved - OpenCascade
