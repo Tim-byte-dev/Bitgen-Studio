@@ -19,6 +19,11 @@
  *   3.362.0 CASUALS (Tim: "add availability for casuals"): staff[i].casual (lib/rosterSheet.js tells them) - listed after the rostered staff,
  *   a hollow RING instead of a dot, "Available" instead of a shift when the cell says only that, "Unavailable" (not red - it is not leave),
  *   left out of the "Off:" line, "(casual)" by their name, a key; Casuals ▾ included / left out / only casuals (who can I call in?).
+ *   3.363.0 TIMES (Tim: "also add times available for each day unless the day is not available"): every available day shows its times -
+ *   the cell's own (9-5, 9am-5pm, 09:00-17:00, 0900-1700, from 10, until 3pm - all read and written one way: 9am–5pm or 09:00–17:00), else
+ *   the person's usual hours (an Hours column), else your shift names (AM = 9am–1pm …), else the usual hours set in the dialog - those
+ *   marked * with a key, so a guess never passes for what the sheet said. Off / unavailable days show no times. A person's page totals
+ *   the hours.
  *   Each staff member has a colour (a dot by their name in every day, the legend); a day with more people than fit says "+3 more".
  * Pure (Node: scripts/test-roster361.js): addDays, wdayOf, monthsIn, weeksIn, monthWeeks, periodLabel, fitText1, cellPlan, planPages,
  * geometry, layoutMonth, layoutWeek, rectSub, lineSub, circleSub.
@@ -49,6 +54,51 @@
     const s = String(str || ""); if (measure(s, size) <= maxW) return s;
     let lo = 0, hi = s.length; while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (measure(s.slice(0, mid).trimEnd() + "…", size) <= maxW) lo = mid; else hi = mid - 1; }
     return lo ? s.slice(0, lo).trimEnd() + "…" : "…";
+  }
+  /* ---- 3.363.0: times */
+  const AVAIL_RE = /^(|✓|✔|☑|yes|y|available|avail|a|on|true|1|work|working|in)$/i;
+  const TOK = "(?:(\\d{1,2})[:.](\\d{2})|(\\d{3,4})|(\\d{1,2}))\\s*(am|pm|a\\.m\\.|p\\.m\\.|a|p)?";
+  const RANGE_RE = new RegExp(TOK + "\\s*(?:-|–|—|to|till|until)\\s*" + TOK, "i"), FROM_RE = new RegExp("(?:from|after|start(?:ing)?(?: at)?)\\s+" + TOK + "|" + TOK + "\\s*\\+|" + TOK + "\\s+onwards?", "i"), TILL_RE = new RegExp("(?:until|till|to|before|up to)\\s+" + TOK, "i");
+  /** a matched time token (m: the 5 groups from `at`) -> {h, m, ap} | null */
+  function tokOf(g, at) {
+    let h, mi = 0; if (g[at] != null) { h = +g[at]; mi = +g[at + 1]; } else if (g[at + 2] != null) { const t = g[at + 2]; h = +t.slice(0, t.length - 2); mi = +t.slice(-2); } else if (g[at + 3] != null) h = +g[at + 3]; else return null;
+    const ap = g[at + 4] ? (/^p/i.test(g[at + 4]) ? "pm" : "am") : ""; if (!(h >= 0 && h <= 24 && mi >= 0 && mi < 60)) return null; return { h, m: mi, ap };
+  }
+  const to24 = (t) => (t.ap === "pm" && t.h < 12 ? t.h + 12 : t.ap === "am" && t.h === 12 ? 0 : t.h) * 60 + t.m;
+  /** a text's times -> {from, to} in minutes (either may be null: "from 10", "until 3pm") | null (pure) */
+  function parseTimes(text) {
+    const s0 = String(text || ""), r = RANGE_RE.exec(s0);
+    if (r) {
+      const a = tokOf(r, 1), b = tokOf(r, 6); if (!a || !b) return null;
+      if (!a.ap && b.ap) { const am = Object.assign({}, a, { ap: b.ap }); if (to24(am) < to24(b)) a.ap = b.ap; }   // "9-5pm" = 9am, "1-5pm" = 1pm
+      if (a.ap && !b.ap) { const bm = Object.assign({}, b, { ap: a.ap }); b.ap = to24(bm) > to24(a) ? a.ap : a.ap === "am" ? "pm" : "am"; }   // "9am-5" = 5pm
+      let f = to24(a), t = to24(b);
+      if (!a.ap && !b.ap) { if (a.h <= 6 && b.h <= 12 && a.h < b.h) { f += 720; t += 720; } else if (t <= f && b.h < 12) t += 720; }   // "1-5" = 1pm-5pm, "9-5" = 9am-5pm
+      return { from: f, to: t, label: s0.replace(r[0], "").replace(/^[\s,:;·\-–]+|[\s,:;·\-–]+$/g, "") };
+    }
+    const fr = FROM_RE.exec(s0); if (fr) { const g = [fr[0]].concat(fr.slice(1)), k0 = [1, 6, 11].find((k) => g[k] != null || g[k + 2] != null || g[k + 3] != null), a = tokOf(g, k0); if (a) { const f = a.ap ? to24(a) : (a.h <= 6 ? a.h + 12 : a.h) * 60 + a.m; return { from: f, to: null, label: s0.replace(fr[0], "").trim() }; } }
+    const tl = TILL_RE.exec(s0); if (tl) { const b = tokOf(tl, 1); if (b) { const t = b.ap ? to24(b) : (b.h <= 8 ? b.h + 12 : b.h) * 60 + b.m; return { from: null, to: t, label: s0.replace(tl[0], "").trim() }; } }
+    return null;
+  }
+  /** minutes -> "9am" / "9:30am" / "12pm" (12) or "09:00" (24) */
+  function fmtTime(mins, fmt) { const h = Math.floor(mins / 60) % 24, m = mins % 60; if (fmt === "24") return `${pad(h)}:${pad(m)}`; const h12 = h % 12 || 12; return `${h12}${m ? ":" + pad(m) : ""}${h < 12 ? "am" : "pm"}`; }
+  function fmtRange(t, fmt) { return t.from != null && t.to != null ? `${fmtTime(t.from, fmt)}–${fmtTime(t.to, fmt)}` : t.from != null ? `from ${fmtTime(t.from, fmt)}` : t.to != null ? `until ${fmtTime(t.to, fmt)}` : ""; }
+  /** "AM = 9am-1pm, PM = 1pm-5pm" -> {am: {from, to}, pm: …} (pure) */
+  function parseShifts(text) { const out = {}; String(text || "").split(/[,;\n]+/).forEach((part) => { const m = /^\s*([^=:]+?)\s*[=:]\s*(.+)$/.exec(part); if (!m) return; const t = parseTimes(m[2]); if (t) out[m[1].trim().toLowerCase()] = { from: t.from, to: t.to }; }); return out; }
+  /** an available day's text for display: its own times (formatted), else the person's hours, a shift's, or the usual hours (* = assumed)
+   *  -> {text, from, to, assumed} (pure) */
+  function timeText(q, st, o) {
+    const x = o || {}, fmt = x.timeFmt === "24" ? "24" : "12", raw = String((q && q.text) || "").trim();
+    if (x.times === false) return { text: raw };
+    const own = parseTimes(raw); if (own) { const r = fmtRange(own, fmt); return { text: own.label ? own.label + " " + r : r, from: own.from, to: own.to }; }
+    const sh = x.shifts && x.shifts[raw.toLowerCase()]; if (sh) return { text: (raw ? raw + " " : "") + fmtRange(sh, fmt), from: sh.from, to: sh.to };
+    if (AVAIL_RE.test(raw) || /^\d+(\.\d+)? h$/.test(raw)) {
+      const ph = st && st.hours ? parseTimes(st.hours) : null; if (ph) return { text: (/ h$/.test(raw) ? raw + " · " : "") + fmtRange(ph, fmt), from: ph.from, to: ph.to };
+      const u = x.usual; if (u && u.from != null) return { text: (/ h$/.test(raw) ? raw + " · " : "") + fmtRange(u, fmt) + "*", from: u.from, to: u.to, assumed: true };
+    }
+    const half = x.usual && x.usual.from != null && /^(am|morning|pm|afternoon|arvo)$/i.test(raw) ? (/^(am|morning)$/i.test(raw) ? { from: x.usual.from, to: Math.min(x.usual.to, 720) } : { from: Math.max(x.usual.from, 720), to: x.usual.to }) : null;
+    if (half && half.to > half.from) return { text: raw + " " + fmtRange(half, fmt) + "*", from: half.from, to: half.to, assumed: true };
+    return { text: raw };
   }
   /** 3.362.0: the roster with casuals included (rostered staff first), left out ("exclude") or alone ("only") (pure) */
   function filterStaff(roster, mode) {
@@ -141,7 +191,7 @@
     if (outs.length) out.push(SH("Days outside the period", "Calendar", outs, { fill: OUT }));
     const ln = []; for (let r = 0; r <= weeks.length; r++) ln.push(lineSub(gx, gy + hw + ch * r, gx + G.grid.w, gy + hw + ch * r)); for (let c = 0; c <= 7; c++) ln.push(lineSub(gx + cw * c, gy + hw, gx + cw * c, gy + hw + ch * weeks.length));
     out.push(SH("Grid lines", "Calendar", ln, { fillOn: false, strokeOn: true, stroke: LINE, strokeW: Math.max(1, 0.3 * k) }));
-    const dots = {}, pd = 1.6 * k, nsz = Math.min(ch * 0.17, 5 * k, cw * 0.2), sMinP = 1.9 * k, sMaxP = Math.min(3.3 * k, nsz * 0.8);
+    let assumedAny = false; const dots = {}, pd = 1.6 * k, nsz = Math.min(ch * 0.17, 5 * k, cw * 0.2), sMinP = 1.9 * k, sMaxP = Math.min(3.3 * k, nsz * 0.8);
     // 3.362.0: ONE text size for the page - the busiest day's (not below 1.9 mm; a day still busier says "+k more") - so cells match
     let sPage = sMaxP; weeks.forEach((wk) => wk.forEach((d) => { if (!inP(d)) return; const day = roster.days[d] || { on: [], off: [] }, n = day.on.length + (o.showOff && day.off.some((q) => !isCas(roster, q.name)) ? 1 : 0); if (n) sPage = Math.min(sPage, (ch - pd * 0.7 - nsz * 1.3 - pd * 0.6) / (n * 1.22)); }));
     sPage = Math.max(sMinP, sPage);
@@ -153,7 +203,7 @@
       const n = day.on.length + (o.showOff && day.off.some((q) => !isCas(roster, q.name)) ? 1 : 0); if (!n || avail <= 0) return;
       const sMin = sMinP; let s = sPage;
       const cap = Math.max(1, Math.floor(avail / (s * 1.22))), plan = cellPlan(day, cap, Object.assign({}, o, { casual: (nm) => isCas(roster, nm) })), r0 = s * 0.33, tx = b.x + pd + r0 * 2 + 1.1 * k, maxW = b.x + cw - pd * 0.7 - tx;
-      const lineOf = (q) => q.name + (q.text ? " · " + q.text : "");
+      const lineOf = (q) => { const tt = timeText(q, roster.staff.find((x) => x.name === q.name), o); if (tt.assumed) assumedAny = true; return q.name + (tt.text ? " · " + tt.text : ""); };
       const widest = Math.max(1, ...plan.lines.map((q) => measure(lineOf(q), s, 400))); if (widest > maxW) s = Math.max(sMin, s * maxW / widest);
       const strs = plan.lines.map((q) => fitText1(lineOf(q), maxW, s, (t, z) => measure(t, z, 400))); if (plan.more > 0) strs.push(`+${plan.more} more`);
       if (strs.length) out.push(T("Who's on " + d, "Who's on", strs.join("\n"), tx, top, s, { day: d }));
@@ -162,6 +212,7 @@
       if (plan.off) out.push(T("Off " + d, "Who's on", fitText1(offStr, ow, s * 0.92, om), b.x + pd, top + s * 1.22 * strs.length, s * 0.92, { italic: true, color: MUTED, day: d }));
     }));
     for (const [name, v] of Object.entries(dots)) out.push(SH("● " + name + " - days", "Who's on", v.subs, v.st ? ring(v.st, v.r) : { fill: v.color }));
+    if (assumedAny) out.push(T("Times key", "Legend", "* usual hours - the sheet gave no times for that day", G.legend.x + G.legend.w, G.legend.y + G.legend.h - 3.2 * k, 2.6 * k, { color: MUTED, italic: true, align: "right" }));
     return { layers: out, geo: G };
   }
   /** 👤 one person's month (3.362.0): their name as the title, the weekday band in their colour, their shift big in each day */
@@ -181,17 +232,19 @@
     if (outS.length) out.push(SH("Days outside the period", "Calendar", outS, { fill: OUT }));
     const ln = []; for (let r = 0; r <= weeks.length; r++) ln.push(lineSub(gx, gy + hw + ch * r, gx + G.grid.w, gy + hw + ch * r)); for (let c = 0; c <= 7; c++) ln.push(lineSub(gx + cw * c, gy + hw, gx + cw * c, gy + hw + ch * weeks.length));
     out.push(SH("Grid lines", "Calendar", ln, { fillOn: false, strokeOn: true, stroke: LINE, strokeW: Math.max(1, 0.3 * k) }));
-    const pd = 1.6 * k, nsz = Math.min(ch * 0.17, 5 * k, cw * 0.2);
+    const pd = 1.6 * k, nsz = Math.min(ch * 0.17, 5 * k, cw * 0.2); let mins = 0, assumedAny = false;
     weeks.forEach((wk, r) => wk.forEach((d, c) => {
       if (monOf(d) !== pg.m) return;
       const b = cell(r, c), on = inP(d); out.push(T(String(dayOf(d)), "Days", String(dayOf(d)), b.x + pd, b.y + pd * 0.7, nsz, { weight: 700, color: on ? INK : "#a0a7b1", day: d }));
       if (!on) return;
       const v = mine(d); if (!v.on && !(v.off && o.showOff)) return;
-      const str = v.on ? v.on.text || "Available" : st.casual ? "Unavailable" : v.off.text || "Off", maxW = cw - 2 * pd; let z = Math.min(ch * 0.26, 7 * k); const w = measure(str, z, 700); if (w > maxW) z = Math.max(2 * k, z * maxW / w);
+      const tt = v.on ? timeText(v.on, st, o) : null; if (tt && tt.from != null && tt.to != null) mins += ((tt.to - tt.from) + 1440) % 1440 || 0; if (tt && tt.assumed) assumedAny = true;   // a night shift (10pm–6am) runs past midnight
+      const str = v.on ? tt.text || "Available" : st.casual ? "Unavailable" : v.off.text || "Off", maxW = cw - 2 * pd; let z = Math.min(ch * 0.26, 7 * k); const w = measure(str, z, 700); if (w > maxW) z = Math.max(2 * k, z * maxW / w);
       out.push(T((v.on ? "On " : "Off ") + d, "Who's on", fitText1(str, maxW, z, (t, q) => measure(t, q, 700)), b.x + cw / 2, b.y + ch * 0.58 - z / 2, z, { align: "center", weight: v.on ? 700 : 400, italic: !v.on, color: v.on ? INK : st.casual ? MUTED : "#b03a3a", day: d }));
     }));
-    out.push(T("Summary", "Legend", st.casual ? `${st.name} (casual): available ${nOn} day${nOn === 1 ? "" : "s"}  ·  unavailable ${nOff}${nNone ? `  ·  ${nNone} not given` : ""}  ·  ${periodLabel(pg.from, pg.to)}` : `${st.name}: ${nOn} day${nOn === 1 ? "" : "s"} on  ·  ${nOff} off / leave${nNone ? `  ·  ${nNone} not given` : ""}  ·  ${periodLabel(pg.from, pg.to)}`, G.legend.x, G.legend.y + 1.5 * k, 3.4 * k, { color: MUTED }));
-    return { layers: out, geo: G, counts: { on: nOn, off: nOff, none: nNone } };
+    const hrs = mins ? `  ·  ${Math.round(mins / 6) / 10} h` : "", star = assumedAny ? "   (* usual hours - the sheet gave no times)" : "";
+    out.push(T("Summary", "Legend", st.casual ? `${st.name} (casual): available ${nOn} day${nOn === 1 ? "" : "s"}${hrs}  ·  unavailable ${nOff}${nNone ? `  ·  ${nNone} not given` : ""}  ·  ${periodLabel(pg.from, pg.to)}${star}` : `${st.name}: ${nOn} day${nOn === 1 ? "" : "s"} on${hrs}  ·  ${nOff} off / leave${nNone ? `  ·  ${nNone} not given` : ""}  ·  ${periodLabel(pg.from, pg.to)}${star}`, G.legend.x, G.legend.y + 1.5 * k, 3.4 * k, { color: MUTED }));
+    return { layers: out, geo: G, counts: { on: nOn, off: nOff, none: nNone, minutes: mins } };
   }
   /** the Contents page (3.362.0): every person with their colour and their page numbers, in columns */
   function layoutIndex(pg, roster, opts, W, H, k, measure, pages) {
@@ -229,7 +282,7 @@
     ln.push(lineSub(gx, gy + hw, gx, bottom)); for (let c = 0; c <= 7; c++) ln.push(lineSub(gx + nw + cw * c, gy + hw, gx + nw + cw * c, bottom));
     out.push(SH("Grid lines", "Calendar", ln, { fillOn: false, strokeOn: true, stroke: LINE, strokeW: Math.max(1, 0.3 * k) }));
     const firstCas = staff.findIndex((st) => st.casual); if (firstCas > 0) out.push(SH("Casuals line", "Calendar", [lineSub(gx, gy + hw + rh * firstCas, gx + G.grid.w, gy + hw + rh * firstCas)], { fillOn: false, strokeOn: true, stroke: MUTED, strokeW: Math.max(2, 0.6 * k) }));
-    const s0 = Math.max(1.8 * k, Math.min(4.2 * k, rh * 0.34)), dotR = s0 * 0.36;
+    let assumedAny = false; const s0 = Math.max(1.8 * k, Math.min(4.2 * k, rh * 0.34)), dotR = s0 * 0.36;
     staff.forEach((st, r) => {
       const y = gy + hw + rh * r, ty = y + (rh - s0) / 2;
       out.push(Object.assign(SH("● " + st.name, "Who's on", [circleSub(gx + 2 * k + dotR, y + rh / 2, dotR)], ring(st, dotR))));
@@ -237,14 +290,15 @@
       days.forEach((d, i) => {
         if (!inP(d)) return; const day = roster.days[d] || { on: [], off: [] }, on = day.on.find((q) => q.name === st.name), off = day.off.find((q) => q.name === st.name);
         if (!on && !(off && o.showOff)) return;
-        const str = on ? on.text || (st.casual ? "Available" : "✓") : st.casual ? "Unavailable" : off.text || "Off", maxW = cw - 2 * k; let s = s0; const w = measure(str, s, 400); if (w > maxW) s = Math.max(1.8 * k, s * maxW / w);
+        const tt = on ? timeText(on, st, o) : null; if (tt && tt.assumed) assumedAny = true;
+        const str = on ? tt.text || (st.casual ? "Available" : "✓") : st.casual ? "Unavailable" : off.text || "Off", maxW = cw - 2 * k; let s = s0; const w = measure(str, s, 400); if (w > maxW) s = Math.max(1.8 * k, s * maxW / w);
         out.push(T(st.name + " " + d, "Who's on", fitText1(str, maxW, s, (t, z) => measure(t, z, 400)), gx + nw + cw * i + cw / 2, y + (rh - s) / 2, s, { align: "center", color: on ? INK : st.casual ? MUTED : "#b03a3a", italic: !on, day: d }));
       });
     });
-    out.push(T("Key", "Legend", "✓ available   ·   shaded red = off / leave   ·   grey = outside the period" + (staff.some((st) => st.casual) ? "   ·   ○ casual = available to call in" : ""), gx, Math.min(H - G.m - 4 * k, bottom + 3 * k), 2.6 * k, { color: MUTED }));
+    out.push(T("Key", "Legend", "✓ available   ·   shaded red = off / leave   ·   grey = outside the period" + (staff.some((st) => st.casual) ? "   ·   ○ casual = available to call in" : "") + (assumedAny ? "   ·   * usual hours - the sheet gave no times" : ""), gx, Math.min(H - G.m - 4 * k, bottom + 3 * k), 2.6 * k, { color: MUTED }));
     return { layers: out, geo: G };
   }
-  const pure = { filterStaff, INK, MONTHS, WD, addDays, wdayOf, monthsIn, weeksIn, monthWeeks, periodLabel, fitText1, cellPlan, planPages, geometry, legendRows, layoutMonth, layoutWeek, layoutPerson, layoutIndex, weekCapacity, rectSub, lineSub, circleSub };
+  const pure = { parseTimes, fmtTime, fmtRange, parseShifts, timeText, filterStaff, INK, MONTHS, WD, addDays, wdayOf, monthsIn, weeksIn, monthWeeks, periodLabel, fitText1, cellPlan, planPages, geometry, legendRows, layoutMonth, layoutWeek, layoutPerson, layoutIndex, weekCapacity, rectSub, lineSub, circleSub };
   if (typeof module !== "undefined" && module.exports && !(root.document && root.document.getElementById)) { module.exports = pure; return; }
 
   /* ================================ the page ================================ */
@@ -352,6 +406,9 @@
         <div class="kxrow"><span style="width:62px">Logo</span><select id="rsLogo" style="flex:1"><option value="">(none)</option>${opt(pics, saved.logo)}<option value="__file">From a file…</option></select></div>
         <div class="kxrow"><span style="width:62px">Background</span><select id="rsBg" style="flex:1"><option value="">Plain colour</option>${opt(src.refs, saved.bg)}<option value="__file">From a file…</option></select><input type="color" id="rsBgCol" value="${saved.bgColor || "#ffffff"}" title="The plain colour (or round the picture)"></div>
         <div class="kxrow"><span style="width:62px">Accent</span><input type="color" id="rsAccent" value="${saved.accent || (src.biz[0] && src.biz[0].colour) || "#2b7bd9"}"> <label><input type="checkbox" id="rsMon"${saved.weekStart === 0 ? "" : " checked"}> Weeks start on Monday</label> <label><input type="checkbox" id="rsOff"${saved.showOff === false ? "" : " checked"}> Show who is off</label></div>
+        <div class="kxrow"><span style="width:62px">Times</span><select id="rsTfmt" title="How times are written"><option value="12">9am–5pm</option><option value="24"${saved.timeFmt === "24" ? " selected" : ""}>09:00–17:00</option><option value="off"${saved.times === false ? " selected" : ""}>As the sheet has them</option></select>
+          <label title="For an available day the sheet gives no times for (✓, yes, available) - shown with a * and a key, so it is never taken for what the sheet said"><input type="checkbox" id="rsUsualOn"${saved.usualOn === false ? "" : " checked"}> Usual hours</label> <input type="time" id="rsUsFrom" value="${saved.usFrom || "09:00"}"> – <input type="time" id="rsUsTo" value="${saved.usTo || "17:00"}"></div>
+        <div class="kxrow"><span style="width:62px">Shifts</span><input id="rsShifts" style="flex:1" value="${String(saved.shiftsText || "").replace(/"/g, "&quot;")}" placeholder="your shift names, e.g. Early = 6am-2pm, Late = 2pm-10pm, AM = 9am-1pm"></div>
         <div class="kxrow"><span style="width:62px">Casuals</span><select id="rsCas" title="Casual staff - available to call in, not rostered (a Type column, '(casual)' by a name, a 'Casuals' heading row or a Casuals sheet)"><option value="">Included - after the rostered staff, ○ rings</option><option value="exclude"${saved.casuals === "exclude" ? " selected" : ""}>Left out</option><option value="only"${saved.casuals === "only" ? " selected" : ""}>Only casuals - who can I call in?</option></select></div>
         <div class="kxrow"><label><input type="checkbox" id="rsPdf"${saved.pdf === false ? "" : " checked"}> 📄 Make the PDF when it is done</label></div>
         <div id="rsErr" style="color:#ff8a8a;min-height:16px"></div>
@@ -386,7 +443,10 @@
         if (!last) return err("pick the spreadsheet first");
         const o = { layout: $("rsLayout").value, only: $("rsLayout").value === "person" ? $("rsOnly").value : "", preset: $("rsPreset").value, orient: $("rsOrient").value, dpi: +$("rsDpi").value, title: $("rsTitle").value.trim() || "Staff availability",
           logo: $("rsLogo").value === "__file" ? "" : $("rsLogo").value, bgPicture: $("rsBg").value === "__file" ? "" : $("rsBg").value, bgColor: $("rsBgCol").value, accent: $("rsAccent").value,
-          weekStart: $("rsMon").checked ? 1 : 0, showOff: $("rsOff").checked, casuals: $("rsCas").value, pdf: $("rsPdf").checked };
+          weekStart: $("rsMon").checked ? 1 : 0, showOff: $("rsOff").checked, casuals: $("rsCas").value, pdf: $("rsPdf").checked,
+          timeFmt: $("rsTfmt").value === "24" ? "24" : "12", times: $("rsTfmt").value !== "off", usualOn: $("rsUsualOn").checked, usFrom: $("rsUsFrom").value, usTo: $("rsUsTo").value, shiftsText: $("rsShifts").value.trim() };
+        const hm = (v) => { const m = /^(\d{1,2}):(\d{2})/.exec(v || ""); return m ? +m[1] * 60 + +m[2] : null; };
+        o.usual = o.usualOn && hm(o.usFrom) != null && hm(o.usTo) != null ? { from: hm(o.usFrom), to: hm(o.usTo) } : null; o.shifts = parseShifts(o.shiftsText);
         try { E.store.set("roster", Object.assign({}, o, { logo: /^blob:/.test(o.logo) ? "" : o.logo, bg: /^blob:/.test(o.bgPicture) ? "" : o.bgPicture })); } catch (e) { /* fine */ }
         d.remove();
         try { await busyRun("📅 Drawing the staff calendar", () => build(last.roster, o)); } catch (e) { say("📅 " + (e.message || e)); }

@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.363.0": [
+      {
+        "id": "roster-times",
+        "text": "📅 Staff calendar: every available day now shows its times - 9-5, 0900-1700, 9am-5pm all written one way (9am–5pm, or pick 09:00–17:00); days off show none",
+        "where": "Image editor ▸ 📅 ▸ Times"
+      },
+      {
+        "id": "roster-usual",
+        "text": "Mark a day just ✓ / available: it shows the person's usual hours from an Hours column if your sheet has one, else the dialog's Usual hours with a * and a key (so a guess never looks like what the sheet said)",
+        "where": "Image editor ▸ 📅 ▸ Usual hours"
+      },
+      {
+        "id": "roster-shifts",
+        "text": "Type your shift names in Shifts (Early = 6am-2pm, Late = 2pm-10pm): a cell that says Early shows \"Early 6am–2pm\"; a person's page totals their hours (a night shift past midnight counted right)",
+        "where": "Image editor ▸ 📅 ▸ Shifts"
+      }
+    ],
     "3.362.0": [
       {
         "id": "roster-person",

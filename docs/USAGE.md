@@ -12287,6 +12287,23 @@ which makes a calendar of who you can call in.
 Also new: the month calendar uses one text size across the page (the busiest day's; a day busier still ends "+3 more"), and the first
 eight staff colours are clearly different from each other.
 
+### 🕘 Times for every available day (3.363.0)
+
+Every day someone is available now shows **their times**; a day off or unavailable shows none. The times come from, first to last:
+
+1. **The day's own cell.** Times in any common form (*9-5*, *9am-5pm*, *09:00-17:00*, *0900-1700*, *9:30am - 5:30pm*, *1-5*, *from 10*,
+   *after 2pm*, *until 3pm*) are read and written one way. **Times ▾** picks the style: **9am–5pm**, **09:00–17:00**, or *As the sheet
+   has them*. Words beside the times are kept (*Day 9am–5pm*, *Night 10pm–6am*).
+2. **The person's usual hours.** A column headed *Hours*, *Times*, *Usual hours*, *Available hours* … in the sheet covers that person's
+   days that say only ✓, *yes* or *available*.
+3. **Your shift names.** Type them in **Shifts** (*Early = 6am-2pm, Late = 2pm-10pm, AM = 9am-1pm*) and a cell that says *Early*
+   shows *Early 6am–2pm*.
+4. **Usual hours** (dialog, on by default, 9am–5pm) for any available day still without times. *AM* / *PM* become the morning /
+   afternoon of those hours. These times carry a **\*** and a key on the page (*\* usual hours - the sheet gave no times*), so an
+   assumption never looks like what the sheet said. Untick it to show only what the sheet gives.
+
+A person's page also **totals their hours** for the month (*17 days on · 136 h*; a night shift past midnight is counted right).
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
