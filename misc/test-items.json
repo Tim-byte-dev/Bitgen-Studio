@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.359.0": [
+      {
+        "id": "panel-guides",
+        "text": "📐 make a reverse tuck end box ▸ 📦 ▸ 🎨 Design in the image editor: each page shows ▦ Panels - Front, Back, Left, Right, Top, Bottom written the way they read when folded, a red 3 mm safe band inside every edge (hidden flaps grey) - none of it prints",
+        "where": "Image editor ▸ a box page ▸ ▦ Panels layer"
+      },
+      {
+        "id": "panel-picker",
+        "text": "In the 📦 box preview pick ▦ Panel… ▸ Front: the Front panel is selected on the page in front; a click on a face of the box also says which panel it is",
+        "where": "Image editor ▸ 📦 Box preview ▸ ▦ Panel…"
+      },
+      {
+        "id": "panel-text-folded",
+        "text": "Type your product name inside the Front panel's ▲ direction and something on the Top panel, 📤 Put on the box, then fold the 📦 mockup - both read upright from the front",
+        "where": "📦 Net & mockup ▸ ▶ fold"
+      }
+    ],
     "3.358.0": [
       {
         "id": "boxgen-make",

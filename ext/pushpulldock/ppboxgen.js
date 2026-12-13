@@ -62,7 +62,8 @@
     else out = tuck(+s.L, +s.W, +s.H, t, s.style === "rte");
     const b = out.outer.reduce((a, q) => [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[2], q[0]), Math.max(a[3], q[1])], [Infinity, Infinity, -Infinity, -Infinity]);
     const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, mv = (q) => [r3(q[0] - cx), r3(q[1] - cy)];   // centred on the origin
-    return { polys: [{ outer: out.outer.map(mv), holes: [] }], bends: out.bends.map((x) => Object.assign({}, x, { a: mv(x.a), b: mv(x.b), radius: st.r })), seams: [], sheet,
+    const labels = (out.labels || []).map((l) => ({ name: l.name, at: mv(l.at), up: l.up, hidden: !!l.hidden }));   // 3.359.0: each panel's name + its upright direction
+    return { polys: [{ outer: out.outer.map(mv), holes: [] }], bends: out.bends.map((x) => Object.assign({}, x, { a: mv(x.a), b: mv(x.b), radius: st.r })), seams: [], sheet, labels,
       size: { w: r3(b[2] - b[0]), h: r3(b[3] - b[1]) }, panels: out.panels || [], style: s.style, stock: st };
   }
   function tuck(L, W, H, t, reverse) {
@@ -75,12 +76,27 @@
     const back = { w: PL, top: lid(), bot: reverse ? null : lid() }, front = { w: PL, top: notch(), bot: reverse ? lid() : null };
     const side = () => ({ w: PW, top: dust(), bot: dust() });
     const r = strip([glue, back, side(), front, side()], PH);
-    r.panels = ["glue", "back", "side", "front", "side"]; return r;
+    r.panels = ["glue", "back", "side", "front", "side"];
+    // 3.359.0: names as the folded box is seen from outside, standing (the strip folds so the 1st side is on the right of the front);
+    // up = the way the panel's text reads upright - walls +y, a lid toward the back panel
+    const x = [0, G, G + PL, G + PL + PW, G + 2 * PL + PW], mid = PH / 2, top = (i) => (i === 1 ? [0, -1] : [0, -1]), bot = (i) => (i === 1 ? [0, 1] : [0, -1]);
+    r.labels = [{ name: "Glue flap", at: [G / 2, mid], up: [0, 1], hidden: true }, { name: "Back", at: [x[1] + PL / 2, mid], up: [0, 1] }, { name: "Right", at: [x[2] + PW / 2, mid], up: [0, 1] },
+      { name: "Front", at: [x[3] + PL / 2, mid], up: [0, 1] }, { name: "Left", at: [x[4] + PW / 2, mid], up: [0, 1] }];
+    [[1, back], [3, front]].forEach(([i, pn]) => {
+      if (pn.top && pn.top.kind === "lid") r.labels.push({ name: "Top", at: [x[i] + PL / 2, PH + PW / 2], up: top(i) }, { name: "Top tuck", at: [x[i] + PL / 2, PH + PW + T / 2], up: [0, 1], hidden: true });
+      if (pn.bot && pn.bot.kind === "lid") r.labels.push({ name: "Bottom", at: [x[i] + PL / 2, -PW / 2], up: bot(i) }, { name: "Bottom tuck", at: [x[i] + PL / 2, -PW - T / 2], up: [0, 1], hidden: true });
+    });
+    [2, 4].forEach((i) => r.labels.push({ name: "Dust flap", at: [x[i] + PW / 2, PH + D / 2], up: [0, 1], hidden: true }, { name: "Dust flap", at: [x[i] + PW / 2, -D / 2], up: [0, 1], hidden: true }));
+    return r;
   }
   function sleeve(L, W, H, t) {
     const PL = L + t, PW = W + t, G = clamp(W * 0.5, 8, 18), gc = G * Math.tan(15 * Math.PI / 180);
     const r = strip([{ w: G, top: { pts: [[0, -gc], [G, 0]] }, bot: { pts: [[0, -gc], [G, 0]] } }, { w: PL }, { w: PW }, { w: PL }, { w: PW }], H);
-    r.panels = ["glue", "top", "side", "bottom", "side"]; return r;
+    r.panels = ["glue", "top", "side", "bottom", "side"];
+    const x = [0, G, G + PL, G + PL + PW, G + 2 * PL + PW];
+    r.labels = [{ name: "Glue flap", at: [G / 2, H / 2], up: [0, 1], hidden: true }, { name: "Front", at: [x[1] + PL / 2, H / 2], up: [0, 1] }, { name: "Right", at: [x[2] + PW / 2, H / 2], up: [0, 1] },
+      { name: "Back", at: [x[3] + PL / 2, H / 2], up: [0, 1] }, { name: "Left", at: [x[4] + PW / 2, H / 2], up: [0, 1] }];
+    return r;
   }
   function tray(L, W, H, t) {
     const PL = L + t, PW = W + t, PH = H + t, F = clamp(Math.min(PW * 0.45, PH * 0.9), 6, 60), g = Math.max(1, 2 * t), sl = F * 0.3;
@@ -91,7 +107,9 @@
     const B = (a, b, kind) => ({ a, b, up: true, angle: 90, kind });
     const bends = [B([0, 0], [PL, 0], "wall"), B([PL, 0], [PL, PW], "wall"), B([PL, PW], [0, PW], "wall"), B([0, PW], [0, 0], "wall"),
       B([PL, -PH + g], [PL, -g], "corner"), B([PL, PW + g], [PL, PW + PH - g], "corner"), B([0, PW + PH - g], [0, PW + g], "corner"), B([0, -g], [0, -PH + g], "corner")];
-    return { outer: o, bends, panels: ["base", "front", "right", "back", "left", "flap", "flap", "flap", "flap"] };
+    const labels = [{ name: "Bottom", at: [PL / 2, PW / 2], up: [0, 1] }, { name: "Front", at: [PL / 2, -PH / 2], up: [0, -1] }, { name: "Back", at: [PL / 2, PW + PH / 2], up: [0, 1] },
+      { name: "Left", at: [-PH / 2, PW / 2], up: [-1, 0] }, { name: "Right", at: [PL + PH / 2, PW / 2], up: [1, 0] }].concat([[PL + F / 2, -PH / 2], [PL + F / 2, PW + PH / 2], [-F / 2, PW + PH / 2], [-F / 2, -PH / 2]].map((at) => ({ name: "Corner flap", at, up: [0, 1], hidden: true })));
+    return { outer: o, bends, labels, panels: ["base", "front", "right", "back", "left", "flap", "flap", "flap", "flap"] };
   }
   const pure = { STYLES, STOCKS, DEF, stockOf, check, netOf };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
@@ -173,6 +191,6 @@
     b.appendChild(w);
   }
   /** ppflat.js run for a generated box: the blank's own net (no OpenCascade flattening needed) */
-  function flatNet(so) { const n = netOf(so.boxgen); return { polys: n.polys, bends: n.bends, seams: n.seams, sheet: n.sheet }; }
+  function flatNet(so) { const n = netOf(so.boxgen); return { polys: n.polys, bends: n.bends, seams: n.seams, sheet: n.sheet, labels: n.labels }; }
   root.PPBoxGen = Object.assign({}, pure, { TOOL, HINT, open, make, resize, panel, specOf, flatNet });
 })(typeof window !== "undefined" ? window : globalThis);

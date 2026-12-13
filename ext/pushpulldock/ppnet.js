@@ -205,7 +205,7 @@
   function outsideOf(bends) { let up = 0, dn = 0; (bends || []).forEach((b) => (b.up === false ? dn++ : up++)); return up >= dn ? "under" : "top"; }
   /** 3.357.0: what the image editor needs to design the box (plain data - it is kept with the editor's document) */
   function linkOf(so, raw, net, art, ang) {
-    return { sid: so.id, name: so.name, polys: raw.polys, seams: raw.seams || [], bends: raw.bends.map((b, i) => Object.assign({ a: b.a, b: b.b, up: b.up !== false, angle: ang && ang[i] != null ? ang[i] : +b.angle || 0 }, b.radius != null ? { radius: +b.radius } : {})), sheet: raw.sheet ? { t: +raw.sheet.t || 0, r: +raw.sheet.r || 0, k: raw.sheet.k != null ? +raw.sheet.k : 0.44 } : null,
+    return { sid: so.id, name: so.name, polys: raw.polys, seams: raw.seams || [], bends: raw.bends.map((b, i) => Object.assign({ a: b.a, b: b.b, up: b.up !== false, angle: ang && ang[i] != null ? ang[i] : +b.angle || 0 }, b.radius != null ? { radius: +b.radius } : {})), sheet: raw.sheet ? { t: +raw.sheet.t || 0, r: +raw.sheet.r || 0, k: raw.sheet.k != null ? +raw.sheet.k : 0.44 } : null, labels: raw.labels || null,
       net: { V: net.V, T: net.T, reg: net.reg, nReg: net.nReg, links: net.links, root: net.root }, bleed: +art.bleed || 0, stock: art.stock || "#f4efe4", faces: art.faces || null };
   }
   const pure = { splitNet, foldMats, foldMesh, allowOf, cutPoly, apply, turn, mul, bboxOf, fitArt, pageOf, earClip, onBend, outsideOf, linkOf };

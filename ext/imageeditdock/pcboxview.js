@@ -43,7 +43,32 @@
   const ccw = (a, b, c) => ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]) >= 0 ? [a, b, c] : [a, c, b]);
   /** a hit (the face normal in world space, the ray's direction) -> "top" (its front) | "under" */
   const faceOfHit = (n, dir) => (n[0] * dir[0] + n[1] * dir[1] + n[2] * dir[2] < 0 ? "top" : "under");
-  const pure = { DPIS, dpiFor, pageOf, toPx, outsideFace, regionTris, ccw, faceOfHit };
+  /* 3.359.0: PANEL-AWARE - each panel's name, its upright direction and its outline (the packaging road's step 3) */
+  const inTri = (p, a, b, c) => { const s = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (w[0] - u[0]) * (v[1] - u[1]), d1 = s(p, a, b), d2 = s(p, b, c), d3 = s(p, c, a); return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)); };
+  const triArea = (t) => Math.abs((t[1][0] - t[0][0]) * (t[2][1] - t[0][1]) - (t[2][0] - t[0][0]) * (t[1][1] - t[0][1])) / 2;
+  /** net + labels ([{name, at, up, hidden}] - a generated box's, else none) -> [{r, name, up, hidden, area, c}] per panel (biggest first) */
+  function panelsOf(net, labels) {
+    const out = [];
+    for (let r = 0; r < net.nReg; r++) { const T = regionTris(net, r); let A = 0, cx = 0, cy = 0; T.forEach((t) => { const a = triArea(t); A += a; cx += a * (t[0][0] + t[1][0] + t[2][0]) / 3; cy += a * (t[0][1] + t[1][1] + t[2][1]) / 3; });
+      const l = (labels || []).find((x) => T.some((t) => inTri(x.at, t[0], t[1], t[2])));
+      out.push({ r, name: l ? l.name : "", up: l ? l.up : [0, 1], hidden: !!(l && l.hidden), area: A, c: A ? [cx / A, cy / A] : [0, 0] }); }
+    out.sort((a, b) => b.area - a.area); let k = 0;
+    out.forEach((p, i) => { if (!p.name) p.name = !labels && i === 0 ? "Main panel" : "Panel " + (++k); });
+    return out;
+  }
+  /** the lines a panel can end on: the cut outline (outer + holes) and the bends -> [[a, b] …] */
+  const edgesOf = (polys, bends) => [].concat(...(polys || []).map((pl) => [pl.outer].concat(pl.holes || []).map((L) => L.map((p, i) => [p, L[(i + 1) % L.length]]))).flat(), (bends || []).map((b) => [b.a, b.b]));
+  const onSeg = (p, a, b) => { const d = [b[0] - a[0], b[1] - a[1]], L2 = d[0] * d[0] + d[1] * d[1] || 1, t = ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / L2; if (t < -1e-6 || t > 1 + 1e-6) return false; return Math.hypot(a[0] + d[0] * t - p[0], a[1] + d[1] * t - p[1]) < 1e-3; };
+  /** panel r's outline: the edges of its triangles that no other of its triangles shares, kept only where they lie on a cut or a fold
+      (a triangle split on its neighbour's corner leaves inner edges unmatched) -> [[a, b] …] (mm) */
+  function outlineOf(net, r, segs) {
+    const key = (p) => Math.round(p[0] * 1000) + "," + Math.round(p[1] * 1000), cnt = new Map();
+    regionTris(net, r).forEach((t) => [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]].forEach(([a, b]) => { const k = [key(a), key(b)].sort().join("|"), e = cnt.get(k); e ? e.n++ : cnt.set(k, { n: 1, a, b }); }));
+    return [...cnt.values()].filter((e) => e.n === 1 && (!segs || segs.some(([a, b]) => onSeg([(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2], a, b)))).map((e) => [e.a, e.b]);
+  }
+  /** a panel's text angle on a face's page (radians, canvas): its up (net) as seen on that page */
+  function upAngle(p, face, pg) { const a = toPx(p.c, face, pg, 1, 1), b = toPx([p.c[0] + p.up[0], p.c[1] + p.up[1]], face, pg, 1, 1), d = [b[0] - a[0], b[1] - a[1]]; return Math.atan2(d[0], -d[1]); }
+  const pure = { DPIS, dpiFor, pageOf, toPx, outsideFace, regionTris, ccw, faceOfHit, panelsOf, outlineOf, edgesOf, upAngle };
 
   /* ================================ the editor ================================ */
   function install(E) {
@@ -69,11 +94,29 @@
       const b = bx.pg.box, o = P([b.x0, b.y0]), q = P([b.x1, b.y1]);   // the bleed edge, dotted
       g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 1; g.setLineDash([4, 4]); g.strokeRect(0.5, 0.5, L.canvas.width - 1, L.canvas.height - 1); g.setLineDash([]); void o; void q;
     }
+    /** 3.359.0: each panel's name written the way it reads when folded (its up, mirrored for the underside), a 3 mm safe band inside
+        its edges (keep text and logos out of it - a cut or fold may wander), hidden panels (tucks, flaps) named "(inside)" in grey */
+    function guides(L, face) {
+      const bx = S.boxNet, g = ctx(L.canvas), P = (p) => toPx(p, face, bx.pg, bx.kx, bx.ky), safe = 3 * bx.kx, segs = edgesOf(bx.polys, bx.bends);
+      (bx.panels || []).forEach((p) => {
+        const T = regionTris(bx.net, p.r); if (!T.length) return;
+        g.save(); g.beginPath(); T.forEach((t) => t.forEach((q, i) => { const v = P(q); i ? g.lineTo(v[0], v[1]) : g.moveTo(v[0], v[1]); }) || g.closePath()); g.clip();
+        g.beginPath(); outlineOf(bx.net, p.r, segs).forEach(([a, b]) => { const u = P(a), v = P(b); g.moveTo(u[0], u[1]); g.lineTo(v[0], v[1]); });
+        g.strokeStyle = p.hidden ? "rgba(120,120,120,.18)" : "rgba(220,40,40,.2)"; g.lineWidth = safe * 2; g.lineCap = "round"; g.stroke(); g.restore();
+        let w = 0, h = 0; { const xs = T.flat().map((q) => q[0]), ys = T.flat().map((q) => q[1]); w = Math.max(...xs) - Math.min(...xs); h = Math.max(...ys) - Math.min(...ys); }
+        const fs = Math.max(8, Math.min(Math.min(w, h) * 0.14, 12) * bx.kx), c = P(p.c);
+        g.save(); g.translate(c[0], c[1]); g.rotate(upAngle(p, face, bx.pg)); g.font = (p.hidden ? "italic " : "bold ") + Math.round(fs) + "px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillStyle = p.hidden ? "rgba(110,110,110,.65)" : "rgba(30,90,200,.6)"; g.fillText((p.hidden ? "(inside) " : "") + p.name, 0, 0);
+        if (!p.hidden) { g.font = Math.round(fs * 0.8) + "px sans-serif"; g.fillText("▲", 0, -fs * 1.05); }
+        g.restore();
+      });
+    }
     function dressPage(face, art) {
       const bx = S.boxNet, bg = S.layers[0];
       if (bg) { const g = ctx(bg.canvas); g.fillStyle = bx.stock || "#f4efe4"; g.fillRect(0, 0, S.w, S.h); if (art) g.drawImage(art, 0, 0, S.w, S.h); bg.name = (face === bx.outside ? "Outside" : "Inside") + " artwork"; }
+      const Gd = E.makeLayer("▦ Panels - names, upright, 3 mm safe zone (does not print)", S.w, S.h); Gd.control = true; Gd.locks = { all: true }; Gd.boxGuide = true; guides(Gd, face);
       const L = E.makeLayer("✂ Dieline (does not print)", S.w, S.h); L.control = true; L.locks = { all: true }; L.boxDie = true; dieline(L, face);
-      S.layers.push(L); S.active = 0;
+      S.layers.push(Gd, L); S.active = 0;
       E.refresh(); E.renderLayersPanel();
     }
     const loadImg = (src) => new Promise((ok) => { if (!src) { ok(null); return; } const i = new win.Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = String(src).replace(/^\/passets\/images\/(.*)$/, (m, n) => "/passets/images/" + encodeURIComponent(n)); });
@@ -87,7 +130,8 @@
       const arts = { top: await loadImg(link.faces && link.faces.top), under: await loadImg(link.faces && link.faces.under) };
       E.openDoc(px.w, px.h, "📦 " + (link.name || "box"), null);
       S.boxNet = { sid: link.sid, name: link.name || "box", polys: link.polys, bends: link.bends, seams: link.seams || [], net: link.net, sheet: link.sheet || null, bleed: +link.bleed || 0, stock: link.stock || "#f4efe4",
-        pg, dpi, kx: px.w / pg.w, ky: px.h / pg.h, outside, pageIds: {} };
+        pg, dpi, kx: px.w / pg.w, ky: px.h / pg.h, outside, pageIds: {}, labels: link.labels || null };
+      S.boxNet.panels = panelsOf(link.net, link.labels).map((p) => ({ r: p.r, name: p.name, up: p.up, hidden: p.hidden, c: p.c }));
       const pp = E.pages.ensure(); Object.assign(pp.list[0], spec("Outside - the " + FACE_WORD[outside]), { name: "Outside - the " + FACE_WORD[outside] });
       S.boxNet.pageIds[outside] = pp.list[0].id; dressPage(outside, arts[outside]);
       const e = E.pages.add(Object.assign(spec("Inside"), { name: "Inside - the " + FACE_WORD[inside] + " (as seen turned over)" }));
@@ -145,7 +189,7 @@
         const p = doc.createElement("div"); p.className = "pcboxpane"; p.id = "pcBoxPane";
         p.innerHTML = '<div class="pcbxbar"><b>📦 Box</b><span>Open</span><input type="range" class="pcbxfrac" min="0" max="100" value="100" style="flex:1;min-width:60px" title="Open ↔ closed"><span>Closed</span>'
           + '<button type="button" class="pcbxplay" title="Watch it fold up">▶</button><button type="button" class="pcbxsend" title="Both pages onto the solid in the Sketcher (its mockup and print use them) - also 💾 / Ctrl+S">📤 Put on the box</button>'
-          + '<button type="button" class="pcbxfloat" title="Float the preview over the canvas (drag its bar, resize its corner) - or dock it beside the canvas again">⧉</button><button type="button" class="pcbxclose" title="Close the preview">✕</button></div><canvas class="pcbxcv" title="Drag = orbit, wheel = zoom, click a face = select it on its page"></canvas>'
+          + '<select class="pcbxpanel" title="Select a panel on this page (its name as the folded box shows it)"></select><button type="button" class="pcbxfloat" title="Float the preview over the canvas (drag its bar, resize its corner) - or dock it beside the canvas again">⧉</button><button type="button" class="pcbxclose" title="Close the preview">✕</button></div><canvas class="pcbxcv" title="Drag = orbit, wheel = zoom, click a face = select it on its page"></canvas>'
           + '<div class="pcbxhint">Click a face to select it on its page (outside → Outside, inside → Inside). Drag to orbit, wheel to zoom.</div>';
         const sp = doc.createElement("div"); sp.className = "pcbxsplit"; sp.title = "Drag to give the canvas or the box more room";
         E.stage.after(sp); sp.after(p); st.pane = p; st.split = sp; st.cv = p.querySelector(".pcbxcv");
@@ -158,10 +202,12 @@
         p.querySelector(".pcbxfrac").oninput = (e) => { st.frac = +e.target.value / 100; draw(); };
         p.querySelector(".pcbxplay").onclick = play;
         p.querySelector(".pcbxsend").onclick = () => send();
+        const ps = p.querySelector(".pcbxpanel"); ps.onchange = () => { const r = +ps.value; ps.value = ""; if (Number.isFinite(r) && ps.dataset.go !== "") selectFace(curFace() || S.boxNet.outside, r); };
         p.querySelector(".pcbxclose").onclick = closePane;
         hookMouse(st.cv);
         st.ro = new win.ResizeObserver(() => draw()); st.ro.observe(st.cv);
       }
+      const ps = st.pane.querySelector(".pcbxpanel"); if (ps) ps.innerHTML = '<option value="">▦ Panel…</option>' + (S.boxNet.panels || []).map((q) => `<option value="${q.r}">${q.hidden ? "(inside) " : ""}${q.name}</option>`).join("");
       st.three = null; st.mesh = null; await refreshAll(); build(); draw();
       clearInterval(st.poll); st.sig = sigOf(); st.poll = setInterval(tick, 450);
       if (!S.userView) E.fitView();
@@ -279,8 +325,9 @@
       for (let k = 0; k < mask.length; k++) if (d[k * 4 + 3] > 127) { mask[k] = 255; n++; }
       if (!n) return false;
       E.changeSel(mask, "select a box face");
-      say(`📦 panel ${region + 1} of ${bx.net.nReg} selected on the ${face === bx.outside ? "Outside" : "Inside"} page (the ${FACE_WORD[face]}) - paint, fill or place into it`);
-      st.lastPick = { face, region, n };
+      const pn = (bx.panels || []).find((q) => q.r === region), nm = pn ? pn.name : "panel " + (region + 1);
+      say(`📦 ${nm} selected on the ${face === bx.outside ? "Outside" : "Inside"} page (the ${FACE_WORD[face]}) - its ▲ is the way it reads when folded; keep text out of the red 3 mm band`);
+      st.lastPick = { face, region, n, name: nm };
       return true;
     }
 
@@ -308,7 +355,7 @@
     E.boxSave = send;
     const prevAfter = E.afterRender; E.afterRender = function () { if (prevAfter) try { prevAfter.apply(this, arguments); } catch (e) { /* theirs */ } live(); };
     if (E.ui && E.ui.addCmd) E.ui.addCmd("view.boxpreview", "📦 Box preview (split view)", "", () => (st.pane ? closePane() : openPane()), { checked: () => !!st.pane, enabled: () => !!S.boxNet }, ["View", "view.compare"]);
-    E.boxView = { design, openPane, closePane, selectFace, hitAt, send, refreshAll, state: st, faceOfPage: curFace };
+    E.boxView = { design, openPane, closePane, selectFace, hitAt, send, refreshAll, state: st, faceOfPage: curFace, panels: () => (S.boxNet && S.boxNet.panels) || [] };
   }
 
   const PCBoxView = Object.assign({ install }, pure);

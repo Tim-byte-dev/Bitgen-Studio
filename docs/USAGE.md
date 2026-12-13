@@ -12185,6 +12185,25 @@ paint (it no longer waits for the stroke to finish).
 the preview as a small window over the canvas (drag its title bar, resize its corner) and docks it again. A narrow image
 editor floats it by itself, so the canvas keeps its width.
 
+### ▦ Panel-aware box design: names, upright text, safe zones (3.359.0)
+
+A box from the **📐 Box generator** knows its panels by where they end up when it is folded and standing in front of you:
+**Front, Back, Left, Right, Top, Bottom** - the tucks, dust flaps, glue flap and a tray's corner flaps are the panels hidden
+inside. Sent to the image editor (📦 Net & mockup ▸ 🎨 Design in the image editor), each page gets a third locked layer,
+**▦ Panels**, under the ✂ dieline:
+
+- **The panel names written the way they read when folded**, with a **▲** showing that panel's up - a wall reads up its
+  height, the Top and Bottom read toward the back panel. Type your text in the ▲ direction and it is upright on the box (the
+  Inside page is mirrored, as printed on the back, and its names follow).
+- **A red 3 mm safe band** inside every panel edge - keep text and logos out of it, because a cut or a fold may wander a
+  little. Hidden panels are grey and named **(inside)**.
+- Like the dieline it is a control layer: you see it while you design, it never prints, saves into the picture or goes onto
+  the box.
+
+The box preview's **▦ Panel…** list selects a panel by name on the page in front, and a click on a face of the box now says
+which panel it selected. A net from the Sketcher's own sheet metal has no names yet: its biggest panel is the **Main panel**,
+the others **Panel 1, 2 …**.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
