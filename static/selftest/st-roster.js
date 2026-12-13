@@ -135,4 +135,5 @@
     t.check("Ben's page totals his hours (8 h a shift)", pp.counts && pp.counts.minutes > 0 && pp.counts.minutes % 480 === 0 && / h/.test(sum), { minutes: pp.counts && pp.counts.minutes, sum });
     await E.roster.build(r, Object.assign({}, o, { layout: "person", only: "Ben" })); await t.shot("Ben's month with shift times", "editor");
   } });
+  ST.manual("3.371.0", "roster-pdf-each", "downloads a .zip and saves a PDF per person into your project's dtp folder - pick your own spreadsheet and press Make yourself");
 })();

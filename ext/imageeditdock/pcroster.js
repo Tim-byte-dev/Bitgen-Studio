@@ -24,6 +24,10 @@
  *   the person's usual hours (an Hours column), else your shift names (AM = 9am–1pm …), else the usual hours set in the dialog - those
  *   marked * with a key, so a guess never passes for what the sheet said. Off / unavailable days show no times. A person's page totals
  *   the hours.
+ *   3.371.0 (offered 13 Dec, 3.362.0's next step): 👤 Per staff member ▸ Staff ▾ "Everyone - a PDF each": each person's own pages
+ *   (no Contents) made, exported as their own PDF ("<title> - <name> <from> to <to>.pdf", also in the project's dtp folder) and closed
+ *   again one after another (one document open at a time - memory), then ONE .zip of all the PDFs is downloaded - to send each person
+ *   their roster. One busy pill for the whole run, the count in it.
  *   Each staff member has a colour (a dot by their name in every day, the legend); a day with more people than fit says "+3 more".
  * Pure (Node: scripts/test-roster361.js): addDays, wdayOf, monthsIn, weeksIn, monthWeeks, periodLabel, fitText1, cellPlan, planPages,
  * geometry, layoutMonth, layoutWeek, rectSub, lineSub, circleSub.
@@ -352,6 +356,29 @@
       if (o.pdf && E.dtpOut && E.dtpOut.exportDoc) await E.dtpOut.exportDoc("pdf", { name: (o.title || "Staff calendar") + " " + roster.from + " to " + roster.to });
       return { pages: pages.map((p) => p.name), size: [W, H], dpi: spec.dpi };
     }
+    /** 3.371.0: 👤 a PDF each - every person's own document made, exported and closed in turn, then one .zip of the PDFs downloaded.
+        -> {people, files: [names], zip} */
+    async function buildEach(roster0, o, progress) {
+      const who = filterStaff(roster0, o.casuals).staff.map((x) => x.name);
+      if (!who.length) throw new Error(o.casuals === "only" ? "there are no casuals in this sheet" : "there is nobody to show");
+      if (!E.dtpOut || !E.dtpOut.exportDoc) throw new Error("the PDF export (pcdtpout.js) is not here");
+      const files = [], base = o.title || "Staff availability";
+      for (let i = 0; i < who.length; i++) {
+        const name = who[i], stem = `${base} - ${name} ${roster0.from} to ${roster0.to}`;
+        if (progress) progress(i, who.length, name);
+        await build(roster0, Object.assign({}, o, { layout: "person", only: name, pdf: false, title: base }));
+        const r = await E.dtpOut.exportDoc("pdf", { name: stem, download: false, keepBytes: true });
+        const live = E.docs && E.docs.list().find((x) => x.live); if (live) { try { E.docs.closeNow(live.id); } catch (e) { /* fine */ } }
+        if (!r || !r.bytes) throw new Error(`the PDF for ${name} could not be made`);
+        files.push({ name: (r.name || stem + ".pdf").replace(/[\\/:*?"<>|]/g, "_"), data: r.bytes, deflate: false });
+      }
+      if (!root.BgZip) await new Promise((ok, no) => { const sc = doc.createElement("script"); sc.src = "/static/bgzip.js"; sc.onload = ok; sc.onerror = () => no(new Error("could not load the zip maker")); doc.head.appendChild(sc); });
+      const zip = await root.BgZip.zipAsync(files), zname = `${base} - ${who.length} people ${roster0.from} to ${roster0.to}.zip`.replace(/[\\/:*?"<>|]/g, "_");
+      const a = doc.createElement("a"); a.href = root.URL.createObjectURL(new root.Blob([zip], { type: "application/zip" })); a.download = zname; doc.body.appendChild(a); a.click();
+      setTimeout(() => { root.URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      say(`📅 ${who.length} PDFs - one each (${who.slice(0, 4).join(", ")}${who.length > 4 ? " …" : ""}) - downloaded as ${zname}; each is in the project's dtp folder too`);
+      return { people: who, files: files.map((f) => f.name), zip: zname, size: zip.length };
+    }
     /** the calendar body (every piece not in the Header) drawn into ONE canvas - paths from their sub-paths, texts line by line */
     function paintBody(g, list) {
       for (const d of list) {
@@ -419,7 +446,7 @@
       d.querySelectorAll("input,select").forEach((x) => x.addEventListener("keydown", (e) => e.stopPropagation()));
       $("rsLayout").value = ["week", "person"].includes(saved.layout) ? saved.layout : "month";
       const onlyShow = () => { $("rsOnly").hidden = $("rsLayout").value !== "person" || !last; };
-      const onlyFill = () => { const v = $("rsOnly").value; $("rsOnly").innerHTML = '<option value="">Everyone</option>' + (last ? last.roster.staff.map((x) => `<option${x.name === v ? " selected" : ""}>${x.name.replace(/</g, "&lt;")}</option>`).join("") : ""); onlyShow(); };
+      const onlyFill = () => { const v = $("rsOnly").value; $("rsOnly").innerHTML = '<option value="">Everyone - one PDF, Contents first</option><option value="__each"' + (v === "__each" ? " selected" : "") + '>Everyone - a PDF each (one .zip)</option>' + (last ? last.roster.staff.map((x) => `<option${x.name === v ? " selected" : ""}>${x.name.replace(/</g, "&lt;")}</option>`).join("") : ""); onlyShow(); };
       $("rsLayout").addEventListener("change", onlyShow);
       const files = {};   // a picked file per select (object URL)
       const pickFor = (sel) => { sel.addEventListener("change", () => { if (sel.value !== "__file") return; const p = $("rsPick"); p.onchange = () => { const f = p.files && p.files[0]; if (!f) { sel.value = ""; return; } const u = URL.createObjectURL(f); files[sel.id] = u; const o2 = doc.createElement("option"); o2.value = u; o2.textContent = "📁 " + f.name; sel.insertBefore(o2, sel.lastElementChild); sel.value = u; p.value = ""; }; p.click(); }); };
@@ -449,13 +476,20 @@
         o.usual = o.usualOn && hm(o.usFrom) != null && hm(o.usTo) != null ? { from: hm(o.usFrom), to: hm(o.usTo) } : null; o.shifts = parseShifts(o.shiftsText);
         try { E.store.set("roster", Object.assign({}, o, { logo: /^blob:/.test(o.logo) ? "" : o.logo, bg: /^blob:/.test(o.bgPicture) ? "" : o.bgPicture })); } catch (e) { /* fine */ }
         d.remove();
+        if (o.only === "__each") {   // 3.371.0: a PDF each - one busy pill, the count in it
+          const B = root.H3Busy, id = B && B.begin ? B.begin("📅 A PDF for each person") : null; let ok = false;
+          try { await buildEach(last.roster, Object.assign({}, o, { only: "" }), (i, n, name) => { say(`📅 ${i + 1} / ${n}: ${name}`); if (id != null && B.update) B.update(id, `📅 A PDF each - ${i + 1} / ${n}: ${name}`); }); ok = true; }
+          catch (e) { say("📅 " + (e.message || e)); }
+          finally { if (id != null && B.end) B.end(id, ok); }
+          return;
+        }
         try { await busyRun("📅 Drawing the staff calendar", () => build(last.roster, o)); } catch (e) { say("📅 " + (e.message || e)); }
       };
       return d;
     }
     E.ui.addCmd("file.roster", "📅 Staff Calendar from a Spreadsheet…", "", () => { dialog(); }, {});
     const F = E.ui.MENUS.find(([x]) => x === "File"); if (F) { const it = F[1], at = it.indexOf("file.newpages"); it.splice(at >= 0 ? at + 1 : it.length, 0, "file.roster"); }
-    E.roster = { dialog, read, build, last: () => last };
+    E.roster = { dialog, read, build, buildEach, last: () => last };
   }
   root.PCRoster = Object.assign({ install }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

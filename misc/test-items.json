@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.371.0": [
+      {
+        "id": "sk-face-drag",
+        "text": "📏 Sketcher: a ⬚ box, ➤ Select - drag a face: it moves along its normal only (a ⇧ Push/Pull); click the face first, then drag it: the same, no sideways slide or shear",
+        "where": "Sketcher ▸ ➤ Select ▸ drag a face"
+      },
+      {
+        "id": "sk-face-tilt-scale",
+        "text": "📏 Sketcher: Alt+drag a solid's face - it tilts (round an axis across the way you drag, 1° steps); Ctrl+drag - it scales in its own plane (away from its middle = bigger); a plain Ctrl+click still adds a pick",
+        "where": "Sketcher ▸ ➤ Select ▸ Alt / Ctrl+drag a face"
+      },
+      {
+        "id": "sk-smooth",
+        "text": "📏 Sketcher on your graphics card: hover over a box and drag its faces - smooth, no stutter on each step (no shaders compiled while you work)",
+        "where": "Sketcher ▸ the 3D view"
+      },
+      {
+        "id": "roster-pdf-each",
+        "text": "Image editor ▸ File ▸ 📅 Staff Calendar…: 👤 Per staff member, Staff ▾ \"Everyone - a PDF each\" ▸ Make: one .zip downloads with a PDF for every person (their name in the file name, their month), each also in the project's dtp folder",
+        "where": "Image editor ▸ File ▸ 📅 Staff Calendar from a Spreadsheet…"
+      }
+    ],
     "3.370.1": [
       {
         "id": "aceflash-wait-own",

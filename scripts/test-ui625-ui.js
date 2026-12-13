@@ -115,9 +115,9 @@ const near = (a, b, e) => Math.abs(a - b) < (e || 1e-3);
     check("drag a face up: it is extruded with the pointer (Blender-style)", m.bb.max[2] > fz + 0.4, { fz, bb: m.bb, msg: await msg() });
     const z2 = m.bb.max[2];
     // Ctrl+drag = twist the extrusion just made
-    { const [x0, y0] = await scr([1, 0.5, z2]); await p.keyboard.down("Control"); await p.mouse.move(x0, y0, { steps: 2 }); await p.mouse.down(); await p.mouse.move(x0 + 45, y0, { steps: 6 }); await p.mouse.move(x0 + 90, y0, { steps: 6 }); await p.mouse.up(); await p.keyboard.up("Control"); await p.waitForTimeout(250); }
+    { const [x0, y0] = await scr([1, 0.5, z2]); await p.keyboard.down("Alt"); await p.mouse.move(x0, y0, { steps: 2 }); await p.mouse.down(); await p.mouse.move(x0 + 45, y0, { steps: 6 }); await p.mouse.move(x0 + 90, y0, { steps: 6 }); await p.mouse.up(); await p.keyboard.up("Alt"); await p.waitForTimeout(250); }   // 3.371.0: Alt+drag turns (Ctrl+drag scales now)
     const tw = await ev(() => { const S = H3PushPull.state, L = S.T.edit && S.T.edit.last ? S.T.edit.last() : null; return { last: L && { d: L.d, twist: L.twist }, tris: S.M.f.filter((F) => F.loops[0].length === 3).length, msg: document.getElementById("ppMsg").textContent }; });
-    check("Ctrl+drag the face just extruded: it turns and the extrusion twists with it (its sides two triangles each)", tw.last && Math.abs(tw.last.twist) >= 30 && tw.tris >= 8, tw);
+    check("Alt+drag (3.371.0 - was Ctrl+drag) the face just extruded: it turns and the extrusion twists with it (its sides two triangles each)", tw.last && Math.abs(tw.last.twist) >= 30 && tw.tris >= 8, tw);
 
     // a fresh box for the edges
     await ev(() => { const S = H3PushPull.state; const M = PPGeo.newModel(); const F = PPGeo.addFace(M, PPGeo.rectPts([0, 0, 0], [2, 1, 0], [0, 0, 1])); PPGeo.pushPull(M, F.id, 1); M.arch = S.M.arch; S.M = M; S.V.setModel(M); S.sel = { f: [], e: [], k: [], p: [] }; S.V.setSel(S.sel); S.V.view("iso"); });

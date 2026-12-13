@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* bitGen Studio 3.198.0 / 3.199.0 against the RUNNING app (+ a real browser, OpenCascade in the page): ✥ LIVE MOVE / ⟳ ROTATE
  * OF A SOLID'S PICKED FACE / EDGE / CORNER (L1) + Tim's 3.199.0 fixes: a click that picks something = ✥ Move at once; press on the
- * picked part and drag = it moves live (one ✥ Move corners step on release, the part stays picked); a click on it = ⟳ Rotate
+ * picked part and drag = it moves live (one ✥ Move corners step on release - 3.371.0: a picked FACE = its ⇧ Push/Pull along its normal
+ * - the part stays picked); a click on it = ⟳ Rotate
  * (drag = it turns round blue through its middle), a click again = ✥; Esc in ⟳ / 🔄 Orbit with something picked = ✥; edges
  * move (drag in ✥, and a press-drag straight on an edge in ➤ Select); a picked edge is drawn with two end nodes only.
  * A ⬚ box 1 m: top dragged up = 1 + d m³; Ctrl+Z; an edge + typed 0,0.5,0 = a wedge 0.75 m³; the top turned 30° = 0.955 m³
@@ -65,7 +66,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.screenshot({ path: "/tmp/pp3198.png" });
     await p.mouse.up(); await idle(); await p.waitForTimeout(400);
     const a1 = await info(), d1 = a1.zmax - H, kk = await ev(() => window.PPBrep.picked().map((x) => x.kind).join());
-    check("let go = ONE ✥ Move corners step: volume 1 × (1 + d), the moved top STILL picked, still ✥", a1.feats.length === 2 && /^vmove/.test(a1.feats[1]) && a1.undo === a0.undo + 1 && d1 > 0.05 && Math.abs(a1.vol - (1 + d1)) < 2e-3 && !a1.err && kk === "face" && (await tool()) === "move", { a1, kk });
+    check("let go = ONE step - 3.371.0: a picked FACE dragged moves along its normal = a ⇧ Push/Pull (Tim: \"move in the direction of the face normal\"; was a ✥ Move corners): volume 1 × (1 + d), the moved top STILL picked, still ✥", a1.feats.length === 2 && /^pushface/.test(a1.feats[1]) && a1.undo === a0.undo + 1 && d1 > 0.05 && Math.abs(a1.vol - (1 + d1)) < 2e-3 && !a1.err && kk === "face" && (await tool()) === "move", { a1, kk });
     await ev(() => H3PushPull.undo()); await idle(); await p.waitForTimeout(300);
     const a2 = await info();
     check("Ctrl+Z = the box back (1 m³, one feature)", Math.abs(a2.vol - 1) < 1e-3 && a2.feats.length === 1, a2);

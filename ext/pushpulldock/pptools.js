@@ -30,7 +30,7 @@
     ["tape", "📏", "Tape measure", "t"], ["paint", "🪣", "Paint", "b"], ["eraser", "⌫", "Eraser", "e"], ["orbit", "🔄", "Orbit", "o"], ["pan", "✋", "Pan", "h"], ["zoom", "🔍", "Zoom", ""], ["separate", "✂", "Separate into parts", ""],   // 2.985.0: 🔍 Zoom (Z is 📷 Camera)
   ];
   const HINT = {
-    select: "➤ Click one thing to pick it · Ctrl+click adds more (Shift+click: in / out) · double-click a group to edit inside it · Delete erases · Shift + right-drag zooms",
+    select: "➤ Click one thing to pick it · Ctrl+click adds more (Shift+click: in / out) · drag a face: along its normal · Alt+drag a face: tilt it · Ctrl+drag a face: scale it · double-click a group to edit inside it · Delete erases",
     line: "Click where the line starts, click where it ends … close the loop for a face · Esc ends · type a length",
     rect: "Click a corner, click the opposite corner · type  width,depth  (e.g. 3,2)",
     circle: "Click the centre, click the radius · type the radius, or  36s  for 36 sides",
@@ -70,11 +70,12 @@
     let tool = "select", st = {}, lock = null, lastPP = null, lastSnap = null, sides = { circle: 24, polygon: 6 };
     // 3.217.0 (L2 - ppdims.js): the last ✥ move / ⟳ turn, while nothing changed since (the undo count) - Space shows it, a value redoes it
     let lastMv = null;
+    let FD = null, fdSkip = false, FW = null, fwSkip = false;          // FW: a press on ONE picked face in the auto ✥ (its drag = the Push/Pull)                                      // 3.371.0: a face Alt+dragged (tilt) / Ctrl+dragged (scale) - ppfacedrag.js
     const undoN = () => { const S = root.H3PushPull && root.H3PushPull.state; return S && S.undo ? S.undo.length : -1; };
     const freshLast = () => !!(lastMv && lastMv.n === undoN() && lastMv.M === M());
     const M = () => ctx.model();
     const grpOpt = () => (ctx.group() ? { grp: ctx.group() } : {});
-    function reset() { if (st.PM && root.PPMoveParts) root.PPMoveParts.back(st.PM); if (st.live) liveBack(); if (root.PPBoxSel) root.PPBoxSel.cancel(); if (st.SF && st.before) ctx.restore(st.before); st = {}; lock = null; V.preview({}); V.setHover(null); ctx.vcbValue(""); }   // 3.196.0: a solid's face half pushed goes back
+    function reset() { FW = null; if (FD && root.PPFaceDrag) { root.PPFaceDrag.cancel(FD); FD = null; } if (st.PM && root.PPMoveParts) root.PPMoveParts.back(st.PM); if (st.live) liveBack(); if (root.PPBoxSel) root.PPBoxSel.cancel(); if (st.SF && st.before) ctx.restore(st.before); st = {}; lock = null; V.preview({}); V.setHover(null); ctx.vcbValue(""); }   // 3.196.0: a solid's face half pushed goes back
     function use(name) {
       if (TT && TT.owns(name)) {                                         // 2.653.0
         reset(); tool = name; if (AT) AT.use(null); V.leftDrag(""); V.canvas.style.cursor = "crosshair";
@@ -147,6 +148,11 @@
       if (TT && TT.owns(tool)) { TT.down(ev); return; }
       if (AT && AT.owns(tool)) { AT.down(ev); return; }
       if (tool === "select") {
+        // 3.371.0 (Tim: "if user alt+drag on face then rotate face, if user ctrl+drag face then scale"): on a solid's face the press
+        // waits - a drag tilts / scales the face, a click (no drag) is replayed as the usual Alt / Ctrl+click
+        if (!fdSkip && root.PPFaceDrag && (ev.altKey || ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.detail < 2 && !ctx.group()) {
+          const fd = root.PPFaceDrag.pending(ev, V, ev.altKey ? "tilt" : "scale"); if (fd) { FD = fd; pressSel = null; return; }
+        }
         if (AT && AT.selectDown(ev)) return;
         pressSel = ev.detail >= 2 ? null : { x: ev.clientX, y: ev.clientY };
         if (ED && ED.down(ev)) return;
@@ -194,6 +200,10 @@
         if (auto && (hasSel() || PM)) {
           if (ev.detail >= 2) return;                                        // the 2nd press of a double-click: dbl() has it
           if (!onSel(ev)) { use("select"); down(ev); return; }
+          // 3.371.0 (Tim: "when user clicks a face and drags move in the direction of the face normal, no scale no rotate"): ONE picked
+          // face of a solid dragged = its ⇧ Push/Pull along its normal (➤ Select's drag), not the free ✥ move that sheared the solid
+          // - only once the pointer MOVES (FW): a click on it still toggles ✥ ⇄ ⟳ (3.199.0)
+          if (!fwSkip && PM && tool === "move" && root.PPBrep) { const pk = root.PPBrep.picked(); if (pk.length === 1 && pk[0].kind === "face") { FW = { ev0: ev, x0: ev.clientX, y0: ev.clientY }; return; } }
           const ps = PM ? PM.begin() : null; if (PM && !ps) { ctx.status("the picked part has no corners to move (a curved face?) - pick a flat face, an edge or a corner"); return; }
           if (tool === "move") { st.PM = ps; st.live = ps ? null : liveBegin(); const s0 = wSnap(ev, { noPlane: !!ps }); st.base = s0.p; }
           else {
@@ -257,6 +267,13 @@
     }
     function move(ev) {
       const m = M();
+      if (FD) { faceDragMove(ev); return; }
+      if (FW) {                                                        // 3.371.0: the picked face's press became a drag = ➤ Select's Push/Pull (kept picked, ✥ after)
+        if (!(ev.buttons & 1)) { FW = null; return; }
+        if (Math.hypot(ev.clientX - FW.x0, ev.clientY - FW.y0) < 4) return;
+        const e0 = FW.ev0; FW = null; ctx.keepPickOnce = true; try { use("select"); down(e0); } finally { ctx.keepPickOnce = false; }
+        move(ev); return;
+      }
       if (TT && TT.owns(tool)) { TT.move(ev); return; }
       if (AT && AT.owns(tool)) { AT.move(ev); return; }
       if (tool === "select") { if (root.PPBoxSel && root.PPBoxSel.active()) { if (ev.buttons & 1) root.PPBoxSel.move(ev); else root.PPBoxSel.end(); return; } if (AT && AT.selectMove(ev)) return; if (ED && ED.move(ev)) return; const p = V.pick(ev, { group: ctx.group() }), so = p && p.grp && p.grp !== ctx.group() && !ev.altKey && root.PPSolid ? root.PPSolid.solidByGroup(M(), p.grp) : null;
@@ -344,8 +361,26 @@
       }
     }
     function sepDone() { const t = ctx.statusText ? ctx.statusText() : ""; use("select"); if (t) ctx.status(t); }   // 2.986.0: ✂'s words stay
+    /** 3.371.0: the Alt / Ctrl+drag of a solid's face, live (ppfacedrag.js) */
+    function faceDragMove(ev) {
+      const FDm = root.PPFaceDrag;
+      if (!(ev.buttons & 1)) { FDm.cancel(FD); FD = null; V.preview({}); return; }
+      if (!FD.started) {
+        if (Math.hypot(ev.clientX - FD.x0, ev.clientY - FD.y0) < 4) return;
+        if (!FDm.start(FD, V)) { FD = null; ctx.status("⟳ / ⤡ a face: Alt+drag tilts, Ctrl+drag scales a solid's flat face"); return; }
+      }
+      const s = FDm.show(FD, V, ev);
+      V.preview({ marker: { p: FD.c, color: "#2563eb" }, tip: s.tip + (FD.kind === "scale" ? " (1 % steps - Shift: free)" : " (1° steps - Shift: free)"), tipAt: FD.c });
+      ctx.vcbValue(s.vcb); ctx.status(s.tip + " - let go for one step (Esc: back)");
+    }
     let zd = null;                                                       // 2.985.0: 🔍 a click (not a drag) zooms at the pointer
     function up(ev) {
+      if (FW) { const e0 = FW.ev0; FW = null; fwSkip = true; try { down(e0); up(ev); } finally { fwSkip = false; } return; }   // 3.371.0: a click on the picked face - as before (✥ ⇄ ⟳)
+      if (FD) {                                                        // 3.371.0: a tilt / scale = one step; a click = the usual Alt / Ctrl+click
+        const d = FD; FD = null;
+        if (d.started) { V.preview({}); root.PPFaceDrag.commit(d); return; }
+        fdSkip = true; try { down(d.ev0); up(ev); } finally { fdSkip = false; } return;
+      }
       if (tool === "zoom") { const z = zd; zd = null; if (z && Math.hypot(ev.clientX - z[0], ev.clientY - z[1]) < 4 && V.zoomAt) { const r = V.canvas.getBoundingClientRect(); V.zoomAt(ev.shiftKey ? 1 / 1.5 : 1.5, ev.clientX - r.left, ev.clientY - r.top); } return; }
       if (TT && TT.owns(tool)) { TT.up(ev); return; }
       if (AT && AT.owns(tool)) { AT.up(ev); return; }
@@ -486,6 +521,7 @@
     }
     const HINT_SEL = "✥ Move - drag what is picked to move it · click it: ⟳ Rotate · type x,y,z to move it by that · Esc: nothing picked";
     /** ✥ on what is picked; the status says WHAT is picked first (keep = the words already there, e.g. "the whole solid") */
+    ctx.toMove = () => toMove();                                        // 3.371.0: ppedit - back to ✥ after a picked face's Push/Pull
     function toMove(keep) {
       const prev = keep && ctx.statusText ? ctx.statusText() : "", BR = root.PPBrep, pk = BR ? BR.picked() : [], so = pk.length && root.PPSolid ? root.PPSolid.solidOf(M(), BR.state.sid) : null;
       use("move"); autoSel = true;

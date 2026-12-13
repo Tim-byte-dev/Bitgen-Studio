@@ -12428,6 +12428,33 @@ only offer the compilers. Now it says that bitGen's build is not published yet a
 downloads ready-made - no compilers), before the CMake / Build Tools / CUDA lines for building it yourself. audio.cpp's own release
 being "checked before" does not stop the next Install from taking bitGen's build when it appears.
 
+### 📏 Sketcher: a dragged face moves along its normal, Alt+drag tilts it, Ctrl+drag scales it - and smoother (3.371.0)
+
+With ➤ Select (or straight after a click, when ✥ Move comes on by itself):
+
+- **Drag a face**: it moves along its **normal only**, a ⇧ Push/Pull of the face (type a distance after it to change it). This now
+  also holds when you clicked the face first. Before, the automatic ✥ Move slid a picked face in the view's plane, so the solid
+  sheared and looked scaled or turned.
+- **Alt+drag a face**: the face **tilts** round an axis in its own plane, through its middle and across the way you drag (the side
+  you drag toward comes out). 1° steps; hold Shift for free angles.
+- **Ctrl+drag a face**: the face **scales** in its own plane round its middle. Drag away from the middle to make it bigger, toward
+  it to make it smaller (1 % steps; Shift = free).
+- A tilt or a scale is **one step**, a ✥ Move corners in the solid's ⏱ timeline (the faces round it stay flat). Esc while dragging
+  puts it back, and Ctrl+Z undoes it. A Ctrl+click without a drag still adds a pick, as before.
+- On a loose (mesh) face, Alt+drag turns it round its normal (its extrusion twists; this was Ctrl+drag) and Ctrl+drag scales it.
+
+**Smoother.** The 3D view used to throw its materials away and make new ones on every step of a drag and on every hover. Each time,
+the graphics card compiled the shaders again (54 compiles in one 20-step face drag), which stutters on Windows. The materials are now
+made once and kept (`ext/pushpulldock/ppmatcache.js`), so no shader is compiled while you hover and drag.
+
+### 📅 Staff calendar: a PDF for each person in one go (3.371.0)
+
+Image editor ▸ File ▸ 📅 Staff Calendar from a Spreadsheet… ▸ Layout **👤 Per staff member** ▸ Staff ▾ **Everyone - a PDF each (one
+.zip)**. bitGen makes each person's own pages (their months, no Contents page), exports them as their own PDF ("<title> - <name>
+<from> to <to>.pdf") and closes that document again before the next one, so only one is open at a time. When all are done, ONE
+.zip with every PDF downloads, ready to send each person their roster. Each PDF is also saved in the project's dtp folder. One busy
+pill counts through the people. "Everyone - one PDF, Contents first" and picking one person work as before.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

@@ -11,8 +11,10 @@
  *                                       another corner / a midpoint)
  *     an edge                           picked (Shift+click: more edges); dragged = moved; Ctrl+click = every edge of the
  *                                       face's loop it is in (Ctrl+Shift adds the loop)
- *     a face                            picked; dragged = EXTRUDED along its normal (out: +, in: - = a cut); Ctrl+drag =
- *                                       TURNED round its normal - the face just extruded twists its extrusion
+ *     a face                            picked; dragged = EXTRUDED along its normal (out: +, in: - = a cut); Alt+drag =
+ *                                       TURNED round its normal - the face just extruded twists its extrusion (3.371.0: was
+ *                                       Ctrl+drag); Ctrl+drag = SCALED in its own plane round its middle (3.371.0 - Tim: "alt+drag
+ *                                       on face then rotate face, if user ctrl+drag face then scale"; a solid's face: ppfacedrag.js)
  *     a face of a group (2.667.0)       a click picks the group (as before); dragged = that face pushed / pulled, the group
  *                                       kept picked
  *   The Measurements box with a face picked: that extrusion (the last one: changed).
@@ -72,7 +74,10 @@
         if (bh.kind === "face" && p0.n && root.PPSketchPlane) root.PPSketchPlane.set(p0.n, p0.point, (SO.faceLabel && SO.faceLabel(M(), p0.face)) || "a face of " + so.name);
         const WA = bh.kind === "face" && !more && root.PPWeld ? root.PPWeld.at(so, BR.picked()) : null;   // 3.222.0: 🔗 a welded boss's side face = it slides (its top: Push/Pull)
         const SF = root.PPSolFace, h = bh.kind === "face" && !more && SF && !(WA && WA.side) ? SF.begin(p0) : null;
-        if (h && !h.curved) begin(ev, "solidface", { h, grp: p0.grp, pick: true });
+        // 3.371.0: a press on a face that was picked (the auto ✥ Move - pptools keepPickOnce): its Push/Pull, then the face picked again
+        // where it went and ✥ again (3.199.0 - "the same parts stay picked"); hm = its corners, to find it on the rebuilt solid
+        const keep = !!ctx.keepPickOnce && h && !h.curved && root.PPMoveParts, hm = keep ? root.PPMoveParts.begin() : null;
+        if (h && !h.curved) begin(ev, "solidface", { h, grp: p0.grp, pick: true, keep: !!hm, hm });
         else if ((bh.kind !== "face" || (WA && WA.side)) && !more && root.PPMoveParts) { const pm = root.PPMoveParts.begin(); if (pm) begin(ev, "partmove", { pm, base: (pm.weld && root.PPWeld.planePt(pm.weld, V.ray(ev))) || (bh.kind === "vertex" ? SO.toWorld(so.fr, bh.ref.p) : p0.point) }); }   // 3.199.0 (Tim: "edges don't move at all"): drag an edge / a corner = move it
         ctx.status("◇ " + n + " " + what + (n > 1 ? "s" : "") + " of " + so.name + " picked" + (WA && WA.side ? " - 🔗 drag it: " + WA.f.name + " slides on its " + WA.f.weld.face : h && !h.curved ? " - drag it to push / pull it" : h && h.curved ? " - a curved face: ⧈ Offset / ⤳ Sweep in its panel" : "") + " · the actions in its panel · Shift+click: more · double-click: the whole solid");
         return true;
@@ -122,8 +127,9 @@
           else { if (!add) begin(ev, "solidface", { h }); ctx.status("▭ a face of " + (h.so ? h.so.name : "the mesh") + " - drag it to push / pull it"); }
           return true;
         }
-        if (!add) begin(ev, ev.ctrlKey || ev.metaKey ? "turn" : "extrude", { p0: p.point, fid: p.face, n: G().faceNormal(M(), G().face(M(), p.face)) });
-        ctx.status("▭ a face - drag it to extrude (in = a cut) · Ctrl+drag turns it (twists its extrusion) · Extrude in the panel");
+        const fn0 = G().faceNormal(M(), G().face(M(), p.face));
+        if (!add) begin(ev, ev.altKey ? "turn" : ev.ctrlKey || ev.metaKey ? "mscale" : "extrude", { p0: p.point, fid: p.face, n: fn0 });   // 3.371.0: Alt = turn, Ctrl = scale
+        ctx.status("▭ a face - drag it to extrude (in = a cut) · Alt+drag turns it (twists its extrusion) · Ctrl+drag scales it · Extrude in the panel");
         return true;
       }
       return false;
@@ -133,6 +139,11 @@
       D = Object.assign({ mode, x0: ev.clientX, y0: ev.clientY, moved: false, before: ctx.snapshot(), sel: sel(), n0: v3().mul(r.d, -1) }, o);
       if (mode === "verts") { D.ids = vertsOf(D.sel); D.orig = pts(D.ids); }
       if (mode === "turn" && last && sameFace(last, D.fid)) { D.ex = last; D.tw0 = last.twist; }
+      if (mode === "mscale") {                                                   // 3.371.0: the face's corners, its middle on screen
+        const F = G().face(M(), D.fid); D.ids = F ? [...new Set([].concat(...F.loops))] : []; D.orig = pts(D.ids);
+        D.c = D.orig.length ? [0, 1, 2].map((k) => D.orig.reduce((a, q) => a + q[k], 0) / D.orig.length) : D.p0;
+        const rc = V.canvas.getBoundingClientRect(), sc = V.screen(D.c); D.mid = [rc.left + sc[0], rc.top + sc[1]];
+      }
     }
     function vertsOf(s) {
       const vs = new Set(s.p || []);
@@ -181,6 +192,12 @@
         ctx.vcbValue(fmt(d)); ctx.status("⇧ " + (d < 0 ? "push in " : "pull out ") + fmt(Math.abs(d)) + (D.h.so ? " - a Push/Pull of " + D.h.so.name + "'s face" : ""));
         return true;
       }
+      if (D.mode === "mscale") {                                                 // 3.371.0: Ctrl+drag - scaled in its plane round its middle, live
+        const FDm = root.PPFaceDrag, k = FDm.stepK(FDm.scaleFactor(D.mid, [D.x0, D.y0], [ev.clientX, ev.clientY]), ev.shiftKey), m = M(); D.k = k;
+        D.ids.forEach((i, j) => { m.v[i] = FDm.scaleIn(D.orig[j], D.c, D.n, k); });
+        ctx.redraw(); ctx.vcbValue(Math.round(k * 100) + " %"); ctx.status("⤡ the face scaled " + Math.round(k * 100) + " % (1 % steps - Shift: free)");
+        return true;
+      }
       if (D.mode === "turn") {
         let a = (ev.clientX - D.x0) * 0.5; if (!ev.shiftKey) a = Math.round(a / 5) * 5;
         D.a = a;
@@ -209,9 +226,23 @@
       if (d.mode === "partmove") { V.preview({}); root.PPMoveParts.commit(d.pm); return true; }   // 3.199.0: one ✥ Move corners step
       if (d.mode === "solidface") {                                              // 3.196.0: one step - a solid's Push/Pull feature, an import's face moved
         const keep = d.sel, grp = d.grp;
-        if (d.pick && root.PPBrep) root.PPBrep.clearAuto();                       // 3.197.0: the face picked by the press is gone once pushed (the solid stays picked)
-        root.PPSolFace.commit(d.h, d.h.d || 0, d.before, ctx.restore).then((ok) => { if (ok && !d.h.so) ctx.setSel(grp ? { f: M().f.filter((x) => x.grp === grp).map((x) => x.id), e: [], k: [], p: [] } : keep); });
+        if (d.pick && !d.keep && root.PPBrep) root.PPBrep.clearAuto();            // 3.197.0: the face picked by the press is gone once pushed (the solid stays picked)
+        const dist = d.h.d || 0;
+        root.PPSolFace.commit(d.h, dist, d.before, ctx.restore).then((ok) => {
+          if (ok && !d.h.so) ctx.setSel(grp ? { f: M().f.filter((x) => x.grp === grp).map((x) => x.id), e: [], k: [], p: [] } : keep);
+          if (d.keep && d.hm && d.h.so) {                                        // 3.371.0: picked again where it went, ✥ again
+            const MP = root.PPMoveParts, ld = MP.worldToLocalVec(d.h.so.fr, d.h.n.map((x) => x * dist));
+            if (ok) { try { MP.repick(d.hm, d.hm.pts.map((q) => ({ p: q, d: ld }))); } catch (e) { /* the face is not found - nothing picked */ } }
+            if (ctx.toMove && root.PPBrep && root.PPBrep.picked().length) ctx.toMove();
+          }
+        });
         return true;
+      }
+      if (d.mode === "mscale") {                                                 // 3.371.0: one step
+        const m = M(); d.ids.forEach((i, j) => { m.v[i] = d.orig[j].slice(); });
+        const k = d.k || 1; if (Math.abs(k - 1) < 1e-9) return true;
+        d.ids.forEach((i, j) => { m.v[i] = root.PPFaceDrag.scaleIn(d.orig[j], d.c, d.n, k); });
+        ctx.commit("scale face", d.before); ctx.setSel({ f: [d.fid], e: [], k: [], p: [] }); ctx.status("⤡ the face scaled " + Math.round(k * 100) + " %"); ctx.redraw(); return true;
       }
       if (d.mode === "turn") {
         if (d.ex) return finishExtrude(d.ex.base, d.ex.fid, d.ex.d, d.tw0 + (d.a || 0));
@@ -285,7 +316,7 @@
         K.numIn("Extrude", d0, (v) => { if (isLast) finishExtrude(last.base, last.fid, v, last.twist); else state.fx.d = v; K.refresh(); }, 0.05, -1e3, 1e3, "m");
         K.numIn("Twist", t0, (v) => { if (isLast) finishExtrude(last.base, last.fid, last.d, v); else state.fx.twist = v; K.refresh(); }, 5, -720, 720, "°");
         if (!isLast) K.btns([["⇧ Extrude", () => { finishExtrude(ctx.snapshot(), F.id, state.fx.d, state.fx.twist); K.refresh(); }, "+ out, − in (a cut)"], ["⟳ Turn 15°", () => { const b = ctx.snapshot(); X().rotateFace(M(), F.id, 15); ctx.commit("turn", b); ctx.setSel({ f: [F.id], e: [], k: [], p: [] }); K.refresh(); }, "turn the face round its normal"]]);
-        hint(K, isLast ? "This is the face just extruded: change its Extrude (+ out, − a cut) or Twist and it is redone. Ctrl+drag it twists it." : "Extrude: + out, − in (a cut through the object). Or drag the face (Blender-style); Ctrl+drag turns it.");
+        hint(K, isLast ? "This is the face just extruded: change its Extrude (+ out, − a cut) or Twist and it is redone. Alt+drag it twists it, Ctrl+drag scales it." : "Extrude: + out, − in (a cut through the object). Or drag the face (Blender-style); Ctrl+drag turns it.");
       }
     }
     const state = { ex: { d: 1, way: "up" }, fl: { r: 0.1, seg: 6 }, fx: { d: 0.5, twist: 0 } };

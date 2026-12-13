@@ -169,9 +169,15 @@
   }
 
   /* ---------------- the highlight in the view (world space, cut by the section like the model) */
+  /** 3.371.0: the highlight's materials made once (ppmatcache.js - a disposed one took its shader program along: a compile per hover);
+      the section's planes set on it each time (not part of its key) */
+  function hmat(T, kind, params, clip) {
+    if (!PB.mc && root.PPMatCache) PB.mc = root.PPMatCache.create(T);
+    const m = PB.mc ? PB.mc.get(kind, params) : new T[kind](params); m.clippingPlanes = clip; return m;
+  }
   function draw() {
     const st = ST(), V = st && st.V; if (!V) return;
-    if (PB.group) { PB.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); V.scene.remove(PB.group); PB.group = null; }
+    if (PB.group) { PB.group.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && !o.material.userData.cached) o.material.dispose(); }); V.scene.remove(PB.group); PB.group = null; }
     const so = solid(), m = so && (PB.on || PB.auto) ? S().meshCached(so) : null;
     const hso = PB.hover ? (PB.hover.sid != null && st.M ? S().solidOf(st.M, PB.hover.sid) : so) : null, hm = hso ? S().meshCached(hso) : null;   // 3.197.0: the hover of ➤ Select - any solid
     if (m || hm) {
@@ -183,18 +189,18 @@
           const g0 = (m.faceGroups || []).find((f) => String(f[2]) === String(x.g)); if (!g0) return;
           const pos = []; for (let i = g0[0]; i < g0[0] + g0[1]; i += 3) [0, 1, 2].forEach((k) => pos.push(...toW(vtx(m, m.triangles[i + k]))));
           const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-          g.add(new T.Mesh(geo, new T.MeshBasicMaterial({ color: col, transparent: true, opacity: hover ? 0.35 : 0.55, side: T.DoubleSide, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, clippingPlanes: clip })));
+          g.add(new T.Mesh(geo, hmat(T, "MeshBasicMaterial", { color: col, transparent: true, opacity: hover ? 0.35 : 0.55, side: T.DoubleSide, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, clip)));
         } else if (x.kind === "edge") {
           const pos = []; x.pts.forEach((q) => pos.push(...toW(q)));
           const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-          g.add(new T.LineSegments(geo, new T.LineBasicMaterial({ color: col, depthTest: false, clippingPlanes: clip })));
+          g.add(new T.LineSegments(geo, hmat(T, "LineBasicMaterial", { color: col, depthTest: false }, clip)));
           // 3.199.0 (Tim: "too many nodes are being drawn on the edges"): the line + ONE node at each end (it was 25 dots a piece)
           const dots = [...toW(x.pts[0]), ...toW(x.pts[x.pts.length - 1])];
           const pg = new T.BufferGeometry(); pg.setAttribute("position", new T.Float32BufferAttribute(dots, 3));
-          g.add(new T.Points(pg, new T.PointsMaterial({ color: col, size: hover ? 7 : 8, sizeAttenuation: false, depthTest: false, clippingPlanes: clip })));
+          g.add(new T.Points(pg, hmat(T, "PointsMaterial", { color: col, size: hover ? 7 : 8, sizeAttenuation: false, depthTest: false }, clip)));
         } else {
           const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(toW(x.pts[0]), 3));
-          g.add(new T.Points(geo, new T.PointsMaterial({ color: col, size: hover ? 10 : 12, sizeAttenuation: false, depthTest: false, clippingPlanes: clip })));
+          g.add(new T.Points(geo, hmat(T, "PointsMaterial", { color: col, size: hover ? 10 : 12, sizeAttenuation: false, depthTest: false }, clip)));
         }
       };
       if (m) PB.picks.forEach((x) => put(x, 0x2680eb, false, so, m));

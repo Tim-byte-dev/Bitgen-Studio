@@ -75,6 +75,22 @@
     h.c = c; h.deg = deg; h.moving = true; place(h, (p) => turnZ(p, c, deg));
   };
   const back = (h) => { h.moving = false; place(h, (p) => p.slice()); };
+  /** 3.371.0 (ppfacedrag.js - Alt = tilt, Ctrl = scale a face): the corners put where fn (world -> world) says, live */
+  const showFn = (h, fn) => { h.fn = fn; h.t = null; h.deg = null; h.moving = true; place(h, fn); };
+  /** 3.371.0: ONE ✥ Move corners step from fn - each corner by its own vector; label says what it was ("face tilted 12°") */
+  function commitFn(h, fn, label) {
+    const so = h.so; back(h);
+    const moves = h.pts.map((p) => { const w = SO().toWorld(so.fr, p), q = fn(w); return { p: p.map(r4), d: worldToLocalVec(so.fr, [q[0] - w[0], q[1] - w[1], q[2] - w[2]]) }; });
+    if (moves.every((m) => Math.hypot(...m.d) < 1e-6)) return Promise.resolve(false);
+    const pr = SO().moveCorners(so.id, moves, "solid " + (label || "corners moved"));
+    showFn(h, fn);
+    return pr.then((fid) => {
+      if (!fid) { if (ST().M === h.M) back(h); return false; }
+      h.fid = fid; h.moves = moves; repick(h, moves);
+      say((label ? "⟳ the " + label : "✥ the corners moved") + " - " + so.name + ": a ✥ Move corners in its timeline (Ctrl+Z: back)");
+      return true;
+    });
+  }
   /** the step: t (world m) or a turn (c, deg) -> ONE ✥ Move corners feature; the preview stays while OpenCascade builds */
   function commit(h, turn) {
     const st = ST(), so = h.so; back(h);
@@ -117,5 +133,5 @@
   const centre = (h) => (h.weld ? h.weld.cw.slice() : [0, 1, 2].map((k) => h.w.reduce((a, q) => a + q[k], 0) / h.w.length));   // 3.222.0: 🔗 a boss turns round its middle
   /** are parts picked (the Move / Rotate tools then move them, not the whole solid) */
   const active = () => !!(BR() && BR().picked().length && ST() && ST().M && SO() && SO().solidOf(ST().M, BR().state.sid));
-  root.PPMoveParts = Object.assign({}, pure, { begin, show, showTurn, back, commit, active, centre, repick });
+  root.PPMoveParts = Object.assign({}, pure, { begin, show, showTurn, showFn, back, commit, commitFn, active, centre, repick });
 })(typeof window !== "undefined" ? window : globalThis);

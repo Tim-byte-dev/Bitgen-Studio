@@ -130,6 +130,9 @@
     root.addEventListener("h3theme", () => setTimeout(retheme, 30));
     host.appendChild(tip);
     let faceMeshes = [], edges = [], dirty = true, raf = 0;
+    // 3.371.0 (Tim: "smooth 3d operations in sketcher it is getting slow with just 1 box"): materials made ONCE per look and kept -
+    // a disposed material took its compiled shader program with it, so every drag step / hover compiled the shaders again (ppmatcache.js)
+    const MC = root.PPMatCache ? root.PPMatCache.create(T) : null, mat = (kind, params) => (MC ? MC.get(kind, params) : new T[kind](params));
     let regs = null;                                                   // 3.196.0: a soft group's real faces (ppsolface.js regions) - made when asked, per rebuild
     /* 3.164.0: THE SECTION (ppsection.js) - V.clip = the planes that cut the model open (three.js Planes; what is kept is on
        their + side); every material in the model and the selection is clipped by them, a cut-away point cannot be picked or
@@ -184,7 +187,7 @@
     try { new root.ResizeObserver(size).observe(host); } catch (e) { root.addEventListener("resize", size); }
 
     function syncOrthoZoom() { /* the orthographic camera keeps its own zoom (OrbitControls zooms it) */ }
-    function clear(g) { while (g.children.length) { const c = g.children.pop(); if (c.geometry) c.geometry.dispose(); if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach((m) => m.dispose()); } }
+    function clear(g) { while (g.children.length) { const c = g.children.pop(); if (c.geometry) c.geometry.dispose(); if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach((m) => { if (!m.userData.cached) m.dispose(); }); } }   // 3.371.0: cached materials stay
     /** a face as triangles (positions) - its plane's 2D outline through three.js's triangulator (holes too) */
     function tri(F) {
       const M = V.M, g = G(), P = g.facePlane(M, F), B = g.basis(P.n), o = P.p;
@@ -230,10 +233,10 @@
         const lk = root.PPFurn ? root.PPFurn.look(T, b.col) : { color: b.col, map: null, rough: 0.9 };      // 2.629.0: "mat:<key>" = the House builder's material
         if (lk.map) geo.setAttribute("uv", new T.Float32BufferAttribute(root.PPFurn.uvs(b.pos), 2));
         const see = lk.opacity != null && lk.opacity < 1;   // 3.321.0: ◈ materials - metal (+ a studio reflection), see-through
-        const mat = new T.MeshStandardMaterial({ color: lk.color, map: lk.map || null, roughness: lk.rough, metalness: lk.metal || 0, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
-          transparent: sty === "xray" || b.dim || b.ghost || see, opacity: b.ghost ? 0.22 : sty === "xray" ? 0.45 : b.dim ? 0.35 : see ? lk.opacity : 1, depthWrite: !(sty === "xray" || b.ghost || see) });
-        if (lk.env && root.PPMaterials) { const env = root.PPMaterials.envMap(T, R); if (env) { mat.envMap = env; mat.envMapIntensity = 1; } }
-        const mesh = new T.Mesh(geo, mat); mesh.userData.tri2f = b.tri2f; mesh.castShadow = true; mesh.receiveShadow = true;
+        const env = lk.env && root.PPMaterials ? root.PPMaterials.envMap(T, R) : null;
+        const fm = mat("MeshStandardMaterial", Object.assign({ color: lk.color, map: lk.map || null, roughness: lk.rough, metalness: lk.metal || 0, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+          transparent: sty === "xray" || b.dim || b.ghost || see, opacity: b.ghost ? 0.22 : sty === "xray" ? 0.45 : b.dim ? 0.35 : see ? lk.opacity : 1, depthWrite: !(sty === "xray" || b.ghost || see) }, env ? { envMap: env, envMapIntensity: 1 } : {}));
+        const mesh = new T.Mesh(geo, fm); mesh.userData.tri2f = b.tri2f; mesh.castShadow = true; mesh.receiveShadow = true;
         mesh.visible = sty !== "wire";
         model.add(mesh); faceMeshes.push(mesh);
       });
@@ -241,8 +244,8 @@
         const pts = [], dpts = [];
         edges.forEach((E) => { const A = M.v[E.a], Bv = M.v[E.b]; (V.group && E.grp !== V.group ? dpts : pts).push(A[0], A[1], A[2], Bv[0], Bv[1], Bv[2]); });
         const lg = new T.BufferGeometry(); lg.setAttribute("position", new T.Float32BufferAttribute(pts, 3));
-        model.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: 0x1b1d21 })));
-        if (dpts.length) { const dg = new T.BufferGeometry(); dg.setAttribute("position", new T.Float32BufferAttribute(dpts, 3)); model.add(new T.LineSegments(dg, new T.LineBasicMaterial({ color: 0x9aa0a8, transparent: true, opacity: 0.6 }))); }
+        model.add(new T.LineSegments(lg, mat("LineBasicMaterial", { color: 0x1b1d21 })));
+        if (dpts.length) { const dg = new T.BufferGeometry(); dg.setAttribute("position", new T.Float32BufferAttribute(dpts, 3)); model.add(new T.LineSegments(dg, mat("LineBasicMaterial", { color: 0x9aa0a8, transparent: true, opacity: 0.6 }))); }
       }
       if (V.after) try { V.after(); } catch (e) { console.warn("PushPull architecture:", e); }   // 2.620.0: pparchview.js
       if (root.PPProject && root.PPProject.paint) try { root.PPProject.paint(V); } catch (e) { console.warn("Sketcher projections:", e); }   // 3.6.0: 📽 the pictures thrown on the model (ppproject.js)
@@ -263,7 +266,7 @@
         const pos = []; M.f.forEach((F) => { if (ids.has(F.id)) tri(F).forEach((t) => t.forEach((p) => pos.push(p[0], p[1], p[2]))); });
         if (!pos.length) return;
         const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-        over.add(new T.Mesh(geo, new T.MeshBasicMaterial({ color, transparent: true, opacity, side: T.DoubleSide, depthTest: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })));
+        over.add(new T.Mesh(geo, mat("MeshBasicMaterial", { color, transparent: true, opacity, side: T.DoubleSide, depthTest: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })));
       };
       const softSel = new Set(), sg0 = new Set((M.g || []).filter((x) => x.soft).map((x) => x.id));   // 3.163.0: a picked solid tinted lighter - its shape stays readable
       if (sg0.size) M.f.forEach((F) => { if (fs.has(F.id) && sg0.has(F.grp)) softSel.add(F.id); });
@@ -275,14 +278,14 @@
       // 3.163.0: a picked SOFT group (a 🧊 solid, an import) outlines only its drawn edges, hidden ones behind it - not every triangle
       const softG = new Set((M.g || []).filter((x) => x.soft).map((x) => x.id)), shown = softG.size ? new Set(edges.map((x) => x.key)) : null;
       if (!parts) M.f.forEach((F) => { if (fs.has(F.id)) { const sf = softG.has(F.grp); F.loops.forEach((l) => G().loopEdges(l).forEach(([a, b]) => { if (sf && !shown.has(G().edgeKey(a, b))) return; const A = M.v[a], B = M.v[b]; (sf ? lps : lp).push(A[0], A[1], A[2], B[0], B[1], B[2]); })); } });
-      if (lps.length) { const lg = new T.BufferGeometry(); lg.setAttribute("position", new T.Float32BufferAttribute(lps, 3)); over.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: new T.Color(V.theme.accent).getHex(), depthTest: true }))); }
+      if (lps.length) { const lg = new T.BufferGeometry(); lg.setAttribute("position", new T.Float32BufferAttribute(lps, 3)); over.add(new T.LineSegments(lg, mat("LineBasicMaterial", { color: new T.Color(V.theme.accent).getHex(), depthTest: true }))); }
       M.e.forEach((E) => { if (es.has(E.id)) { const A = M.v[E.a], B = M.v[E.b]; lp.push(A[0], A[1], A[2], B[0], B[1], B[2]); } });
       if (hov && hov.edge) { const E = edges.find((x) => x.key === hov.edge); if (E) { const A = M.v[E.a], B = M.v[E.b]; lp.push(A[0], A[1], A[2], B[0], B[1], B[2]); } }
       (V.sel.k || []).forEach((k) => { const [a, b] = String(k).split("_").map(Number), A = M.v[a], B = M.v[b]; if (A && B) lp.push(A[0], A[1], A[2], B[0], B[1], B[2]); });   // 2.625.0: picked edges
       const vp = []; (V.sel.p || []).forEach((i) => { const q = M.v[i]; if (q) vp.push(q[0], q[1], q[2]); });                                                        // picked corners
       if (hov && hov.vertex != null && M.v[hov.vertex]) { const q = M.v[hov.vertex]; vp.push(q[0], q[1], q[2]); }
-      if (vp.length) { const pg = new T.BufferGeometry(); pg.setAttribute("position", new T.Float32BufferAttribute(vp, 3)); over.add(new T.Points(pg, new T.PointsMaterial({ color: new T.Color(V.theme.accent).getHex(), size: 9, sizeAttenuation: false, depthTest: false }))); }
-      if (lp.length) { const lg = new T.BufferGeometry(); lg.setAttribute("position", new T.Float32BufferAttribute(lp, 3)); over.add(new T.LineSegments(lg, new T.LineBasicMaterial({ color: new T.Color(V.theme.accent).getHex(), depthTest: false }))); }
+      if (vp.length) { const pg = new T.BufferGeometry(); pg.setAttribute("position", new T.Float32BufferAttribute(vp, 3)); over.add(new T.Points(pg, mat("PointsMaterial", { color: new T.Color(V.theme.accent).getHex(), size: 9, sizeAttenuation: false, depthTest: false }))); }
+      if (lp.length) { const lg = new T.BufferGeometry(); lg.setAttribute("position", new T.Float32BufferAttribute(lp, 3)); over.add(new T.LineSegments(lg, mat("LineBasicMaterial", { color: new T.Color(V.theme.accent).getHex(), depthTest: false }))); }
       clipMats(over);                                                    // 3.164.0: the selection is cut with the model
     }
 
@@ -399,7 +402,7 @@
         if (!list || !list.length) return;
         const pos = []; list.forEach(([a, b]) => pos.push(a[0], a[1], a[2], b[0], b[1], b[2]));
         const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-        const L = new T.LineSegments(geo, dashed ? new T.LineDashedMaterial({ color, dashSize: 0.08, gapSize: 0.06, depthTest: false }) : new T.LineBasicMaterial({ color, depthTest: false }));
+        const L = new T.LineSegments(geo, dashed ? mat("LineDashedMaterial", { name: "pp-prev", color, dashSize: 0.08, gapSize: 0.06, depthTest: false }) : mat("LineBasicMaterial", { name: "pp-prev", color, depthTest: false }));
         if (dashed) L.computeLineDistances(); L.renderOrder = 10; prev.add(L);
       };
       seg(p.lines, p.color || 0x111111, false);
@@ -407,11 +410,11 @@
       if (p.faces && p.faces.length) {
         const pos = []; p.faces.forEach((t) => t.forEach((q) => pos.push(q[0], q[1], q[2])));
         const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-        const mesh = new T.Mesh(geo, new T.MeshBasicMaterial({ color: p.faceColor || 0x2563eb, transparent: true, opacity: 0.25, side: T.DoubleSide, depthTest: false })); mesh.renderOrder = 9; prev.add(mesh);
+        const mesh = new T.Mesh(geo, mat("MeshBasicMaterial", { name: "pp-prev", color: p.faceColor || 0x2563eb, transparent: true, opacity: 0.25, side: T.DoubleSide, depthTest: false })); mesh.renderOrder = 9; prev.add(mesh);
       }
       if (p.marker) {
         const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(p.marker.p, 3));
-        const pts = new T.Points(geo, new T.PointsMaterial({ color: p.marker.color || "#16a34a", size: 9, sizeAttenuation: false, depthTest: false })); pts.renderOrder = 11; prev.add(pts);
+        const pts = new T.Points(geo, mat("PointsMaterial", { name: "pp-prev", color: p.marker.color || "#16a34a", size: 9, sizeAttenuation: false, depthTest: false })); pts.renderOrder = 11; prev.add(pts);
       }
       if (p.tip && p.tipAt) { const s = screen(p.tipAt); tip.textContent = p.tip; tip.style.left = Math.round(s[0] + 14) + "px"; tip.style.top = Math.round(s[1] + 10) + "px"; tip.style.display = "block"; }
       else tip.style.display = "none";
