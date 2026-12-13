@@ -86,7 +86,7 @@
       const px = CP.pagePx(spec("x")), outside = outsideFace(link.bends), inside = outside === "top" ? "under" : "top";
       const arts = { top: await loadImg(link.faces && link.faces.top), under: await loadImg(link.faces && link.faces.under) };
       E.openDoc(px.w, px.h, "📦 " + (link.name || "box"), null);
-      S.boxNet = { sid: link.sid, name: link.name || "box", polys: link.polys, bends: link.bends, seams: link.seams || [], net: link.net, bleed: +link.bleed || 0, stock: link.stock || "#f4efe4",
+      S.boxNet = { sid: link.sid, name: link.name || "box", polys: link.polys, bends: link.bends, seams: link.seams || [], net: link.net, sheet: link.sheet || null, bleed: +link.bleed || 0, stock: link.stock || "#f4efe4",
         pg, dpi, kx: px.w / pg.w, ky: px.h / pg.h, outside, pageIds: {} };
       const pp = E.pages.ensure(); Object.assign(pp.list[0], spec("Outside - the " + FACE_WORD[outside]), { name: "Outside - the " + FACE_WORD[outside] });
       S.boxNet.pageIds[outside] = pp.list[0].id; dressPage(outside, arts[outside]);
@@ -108,7 +108,17 @@
       await E.pages.eachPage((pg) => { const f = pg && pg.id === ids.top ? "top" : pg && pg.id === ids.under ? "under" : null; if (f) st.cache[f] = shrink(E.flatten()); });
       st.dirty = true;
     }
-    function refreshCur() { const f = curFace(); if (!f) return; st.cache[f] = shrink(E.flatten()); st.dirty = true; }
+    function refreshCur() { const f = curFace(); if (!f) return null; st.cache[f] = shrink(E.flatten()); return f; }
+    /** 3.358.0: a face's new picture onto its texture - no geometry rebuilt (the preview follows the brush) */
+    function updateTex(f) {
+      const t3 = st.three; if (!f || !t3 || !t3.tex[f] || !st.cache[f]) { st.dirty = true; build(); draw(); return; }
+      t3.tex[f].image = st.cache[f]; t3.tex[f].needsUpdate = true; draw();
+    }
+    /** the editor drew the canvas (a brush dab, a fill, an undo …): the face follows within a tenth of a second */
+    function live() {
+      if (!st.pane || !S.boxNet || st.liveT) return;
+      st.liveT = setTimeout(() => { st.liveT = 0; if (!st.pane || !S.boxNet) return; try { updateTex(refreshCur()); st.sig = sigOf(); st.lives = (st.lives || 0) + 1; } catch (e) { /* the next draw tries again */ } }, 90);
+    }
     const sigOf = () => { const u = S.undo || [], pp = pagesOf(); return [pp ? pp.cur : 0, u.length, (S.redo || []).length, S.layers.length, S.layers.map((L) => (L.visible === false ? 0 : 1) + ":" + (L.opacity == null ? 1 : L.opacity)).join(","), u.length ? (u[u.length - 1].__bx || (u[u.length - 1].__bx = Math.random())) : 0].join("|"); };
 
     /* ---- the pane */
@@ -118,9 +128,12 @@
     }
     function css() {
       if (doc.getElementById("pcBoxCss")) return; const s = doc.createElement("style"); s.id = "pcBoxCss";
-      s.textContent = ".pcboxpane{flex:0 0 40%;min-width:180px;display:flex;flex-direction:column;border-left:1px solid var(--pc-line,#3a342a);background:#2a2622;color:var(--pc-text,#e8e2d6);font-size:12px}"
+      s.textContent = ".pcboxpane{flex:0 0 40%;min-width:120px;max-width:calc(100% - 165px);display:flex;flex-direction:column;border-left:1px solid var(--pc-line,#3a342a);background:#2a2622;color:var(--pc-text,#e8e2d6);font-size:12px}"
         + ".pcboxpane .pcbxbar{display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:4px 6px;border-bottom:1px solid var(--pc-line,#3a342a)}.pcboxpane canvas{flex:1;min-height:0;width:100%;display:block;cursor:grab}"
-        + ".pcboxpane .pcbxhint{color:#a59c8a;padding:3px 6px}.pcboxpane button{cursor:pointer}";
+        + ".pcboxpane .pcbxhint{color:#a59c8a;padding:3px 6px}.pcboxpane button{cursor:pointer}"
+        + ".pcbxsplit{flex:0 0 5px;cursor:col-resize;background:var(--pc-line,#3a342a)}.pcbxsplit:hover{background:#f5a623}"
+        + ".pcboxpane.float{position:fixed;z-index:60;resize:both;overflow:hidden;border:1px solid #f5a623;border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.55);min-width:200px;min-height:180px}"
+        + ".pcboxpane.float .pcbxbar{cursor:move}.pcboxpane.float .pcbxhint{display:none}";
       (doc.head || doc.body).appendChild(s);
     }
     async function openPane() {
@@ -132,9 +145,16 @@
         const p = doc.createElement("div"); p.className = "pcboxpane"; p.id = "pcBoxPane";
         p.innerHTML = '<div class="pcbxbar"><b>📦 Box</b><span>Open</span><input type="range" class="pcbxfrac" min="0" max="100" value="100" style="flex:1;min-width:60px" title="Open ↔ closed"><span>Closed</span>'
           + '<button type="button" class="pcbxplay" title="Watch it fold up">▶</button><button type="button" class="pcbxsend" title="Both pages onto the solid in the Sketcher (its mockup and print use them) - also 💾 / Ctrl+S">📤 Put on the box</button>'
-          + '<button type="button" class="pcbxclose" title="Close the preview">✕</button></div><canvas class="pcbxcv" title="Drag = orbit, wheel = zoom, click a face = select it on its page"></canvas>'
+          + '<button type="button" class="pcbxfloat" title="Float the preview over the canvas (drag its bar, resize its corner) - or dock it beside the canvas again">⧉</button><button type="button" class="pcbxclose" title="Close the preview">✕</button></div><canvas class="pcbxcv" title="Drag = orbit, wheel = zoom, click a face = select it on its page"></canvas>'
           + '<div class="pcbxhint">Click a face to select it on its page (outside → Outside, inside → Inside). Drag to orbit, wheel to zoom.</div>';
-        E.stage.after(p); st.pane = p; st.cv = p.querySelector(".pcbxcv");
+        const sp = doc.createElement("div"); sp.className = "pcbxsplit"; sp.title = "Drag to give the canvas or the box more room";
+        E.stage.after(sp); sp.after(p); st.pane = p; st.split = sp; st.cv = p.querySelector(".pcbxcv");
+        hookSplit(sp); p.querySelector(".pcbxfloat").onclick = () => setFloat(!st.float); hookFloatDrag(p.querySelector(".pcbxbar"));
+        const wSaved = +(load("pcbox.w") || 0); if (wSaved > 150) p.style.flex = "0 0 " + wSaved + "px";
+        // 3.358.0 (Tim: "in a narrow editor docker the canvas and preview are tight ... please fix"): a narrow editor floats it
+        const autoFloat = () => { if (!st.pane || st.float) return; const saved = load("pcbox.float"), hw = E.stage.parentElement.getBoundingClientRect().width + (st.pane.getBoundingClientRect().width || 0);
+          if (saved === "1" || (saved !== "0" && hw > 0 && hw < 640)) setFloat(true, true); };
+        autoFloat(); setTimeout(autoFloat, 120); setTimeout(autoFloat, 700);   // the docker may still be growing (maximized just now)
         p.querySelector(".pcbxfrac").oninput = (e) => { st.frac = +e.target.value / 100; draw(); };
         p.querySelector(".pcbxplay").onclick = play;
         p.querySelector(".pcbxsend").onclick = () => send();
@@ -147,13 +167,42 @@
       if (!S.userView) E.fitView();
       return true;
     }
-    function closePane() { clearInterval(st.poll); cancelAnimationFrame(st.play); if (st.ro) st.ro.disconnect(); if (st.three) { try { st.three.R.dispose(); } catch (e) { /* fine */ } } st.three = null; if (st.pane) st.pane.remove(); st.pane = null; if (S.w && !S.userView) E.fitView(); }
+    function load(k) { try { return win.localStorage.getItem(k); } catch (e) { return null; } }
+    function keep(k, v) { try { win.localStorage.setItem(k, v); } catch (e) { /* per-viewer nicety only */ } }
+    /** the bar between the canvas and the docked preview: drag = its width (remembered) */
+    function hookSplit(sp) {
+      sp.addEventListener("pointerdown", (e) => {
+        if (st.float) return; sp.setPointerCapture(e.pointerId); const hr = sp.parentElement.getBoundingClientRect();
+        const mv = (ev) => { const w = Math.max(120, Math.min(hr.width - 165, hr.right - ev.clientX)); st.pane.style.flex = "0 0 " + Math.round(w) + "px"; draw(); };
+        const up = () => { sp.removeEventListener("pointermove", mv); sp.removeEventListener("pointerup", up); keep("pcbox.w", String(Math.round(st.pane.getBoundingClientRect().width))); if (!S.userView) E.fitView(); };
+        sp.addEventListener("pointermove", mv); sp.addEventListener("pointerup", up);
+      });
+    }
+    /** ⧉ float: the preview as a small window over the canvas (the canvas gets the whole width) - or docked beside it */
+    function setFloat(on, quiet) {
+      const p = st.pane; if (!p) return; st.float = !!on; p.classList.toggle("float", st.float); if (st.split) st.split.style.display = st.float ? "none" : "";
+      if (st.float) { const r = E.stage.getBoundingClientRect(), w = Math.min(340, Math.max(220, r.width * 0.45)), h = Math.min(320, Math.max(200, r.height * 0.45));
+        const sv = (load("pcbox.fpos") || "").split(",").map(Number), ok = sv.length === 4 && sv.every(Number.isFinite) && sv[0] < win.innerWidth - 60 && sv[1] < win.innerHeight - 40;
+        Object.assign(p.style, ok ? { left: sv[0] + "px", top: sv[1] + "px", width: sv[2] + "px", height: sv[3] + "px" } : { left: Math.round(r.right - w - 12) + "px", top: Math.round(r.bottom - h - 12) + "px", width: Math.round(w) + "px", height: Math.round(h) + "px" }); }
+      else { p.style.left = p.style.top = p.style.width = p.style.height = ""; }
+      if (!quiet) keep("pcbox.float", st.float ? "1" : "0");
+      setTimeout(() => { draw(); if (S.w && !S.userView) E.fitView(); }, 30);
+    }
+    function hookFloatDrag(bar) {
+      bar.addEventListener("pointerdown", (e) => {
+        if (!st.float || e.target.closest("button,input")) return; const p = st.pane, r = p.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; bar.setPointerCapture(e.pointerId);
+        const mv = (ev) => { p.style.left = Math.max(0, Math.min(win.innerWidth - 60, ev.clientX - dx)) + "px"; p.style.top = Math.max(0, Math.min(win.innerHeight - 30, ev.clientY - dy)) + "px"; };
+        const up = () => { bar.removeEventListener("pointermove", mv); bar.removeEventListener("pointerup", up); const q = p.getBoundingClientRect(); keep("pcbox.fpos", [q.left, q.top, q.width, q.height].map(Math.round).join(",")); };
+        bar.addEventListener("pointermove", mv); bar.addEventListener("pointerup", up);
+      });
+    }
+    function closePane() { clearInterval(st.poll); if (st.split) st.split.remove(); st.split = null; cancelAnimationFrame(st.play); if (st.ro) st.ro.disconnect(); if (st.three) { try { st.three.R.dispose(); } catch (e) { /* fine */ } } st.three = null; if (st.pane) st.pane.remove(); st.pane = null; if (S.w && !S.userView) E.fitView(); }
     let tickBusy = false;
     function tick() {
       if (!st.pane || !doc.body.contains(st.pane)) { closePane(); return; }
       if (!S.boxNet) { closePane(); return; }
       const s = sigOf(); if (s === st.sig || tickBusy || S.drag || S.stroke) return; st.sig = s; tickBusy = true;
-      try { refreshCur(); build(); draw(); } finally { tickBusy = false; }
+      try { updateTex(refreshCur()); } finally { tickBusy = false; }
     }
     function play() { cancelAnimationFrame(st.play); const t0 = performance.now(), D = 2400, f = (t) => { const k = Math.min(1, (t - t0) / D); st.frac = k; const r = st.pane && st.pane.querySelector(".pcbxfrac"); if (r) r.value = String(Math.round(k * 100)); draw(); if (k < 1 && st.pane) st.play = requestAnimationFrame(f); }; st.play = requestAnimationFrame(f); }
 
@@ -176,12 +225,13 @@
     }
     function geometry() {
       const T = win.H3THREE, bx = S.boxNet, t3 = st.three, net = bx.net, pg = bx.pg;
-      const M = PP().foldMats(net, bx.bends, st.frac);
+      // 3.358.0: rounded folds (PPNet.foldMesh - the sheet's radius; a hinge when the link has no sheet)
+      const fm = PP().foldMesh ? PP().foldMesh(net, bx.bends, st.frac, { allow: PP().allowOf(bx.sheet) }) : null;
       const pos = [], uvT = [], uvU = [], tri = [];
-      net.T.forEach((t, i) => {
-        const pts = ccw(net.V[t[0]], net.V[t[1]], net.V[t[2]]); tri.push(net.reg[i]);
-        pts.forEach((p) => { const q = PP().apply(M[net.reg[i]], [p[0], p[1], 0]), u = (p[0] + pg.ox) / pg.w, v = (p[1] + pg.oy) / pg.h; pos.push(q[0], q[1], q[2]); uvT.push(u, v); uvU.push(1 - u, v); });
-      });
+      if (fm) { fm.pos.forEach((v) => pos.push(v)); fm.flat.forEach((p) => { const u = (p[0] + pg.ox) / pg.w, v = (p[1] + pg.oy) / pg.h; uvT.push(u, v); uvU.push(1 - u, v); }); fm.reg.forEach((r) => tri.push(r)); }
+      else { const M = PP().foldMats(net, bx.bends, st.frac);
+        net.T.forEach((t, i) => { const pts = ccw(net.V[t[0]], net.V[t[1]], net.V[t[2]]); tri.push(net.reg[i]);
+          pts.forEach((p) => { const q = PP().apply(M[net.reg[i]], [p[0], p[1], 0]), u = (p[0] + pg.ox) / pg.w, v = (p[1] + pg.oy) / pg.h; pos.push(q[0], q[1], q[2]); uvT.push(u, v); uvU.push(1 - u, v); }); }); }
       const mk = (uv) => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
       t3.grp.children.slice().forEach((m) => { t3.grp.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); });
       const top = new T.Mesh(mk(uvT), new T.MeshStandardMaterial({ map: t3.tex.top, roughness: 0.75, side: T.FrontSide })), und = new T.Mesh(mk(uvU), new T.MeshStandardMaterial({ map: t3.tex.under, roughness: 0.8, side: T.BackSide }));
@@ -256,6 +306,7 @@
     }
 
     E.boxSave = send;
+    const prevAfter = E.afterRender; E.afterRender = function () { if (prevAfter) try { prevAfter.apply(this, arguments); } catch (e) { /* theirs */ } live(); };
     if (E.ui && E.ui.addCmd) E.ui.addCmd("view.boxpreview", "📦 Box preview (split view)", "", () => (st.pane ? closePane() : openPane()), { checked: () => !!st.pane, enabled: () => !!S.boxNet }, ["View", "view.compare"]);
     E.boxView = { design, openPane, closePane, selectFace, hitAt, send, refreshAll, state: st, faceOfPage: curFace };
   }

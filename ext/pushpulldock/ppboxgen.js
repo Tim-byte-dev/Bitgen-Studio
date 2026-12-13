@@ -1,0 +1,178 @@
+/* ppboxgen.js — 📐 THE BOX GENERATOR (3.358.0), window.PPBoxGen.
+ *
+ * Step 2 of claude/PROPOSAL-PACKAGING.md (Tim: "go with next, use your suggestions for the 3 questions" - card first, corrugated as an
+ * option; home print AND print shop; the H2D's knife for card): pick a style, type the INSIDE size (L × W × H, mm) and the stock -> a
+ * correct flat blank (the dieline: cut outline, folds, a thumb notch, glue flap) as a Sketcher sheet solid. Its 📦 Net & mockup folds it
+ * (rounded folds), 🎨 designs both sides in the image editor, 🖨 prints it 1:1. The size lives on the solid (so.boxgen): ✎ change it in
+ * the solid panel and the blank is made again.
+ *
+ *   STYLES  rte    reverse tuck end - the top tuck on the back panel, the bottom tuck on the front (the classic carton)
+ *           ste    straight tuck end - both tucks on the back panel (a window / display front)
+ *           tray   a four-wall tray, the end walls' corner flaps glued inside the long walls (+ a lid: a tray 2 stock thicker,
+ *                  a third of the height)
+ *           sleeve a four-panel tube open at both ends (for a tray, or soap)
+ *   STOCK   card 0.35 / 0.5 / 0.8 mm (crease radius = the thickness, k 0.44), E-flute 1.5 / B-flute 3 mm corrugated (k 0.5).
+ *   SIZES   each panel = the inside size + one stock thickness (what the fold takes); the flaps from the size: a glue flap 8 - 18 mm
+ *           with 15° ends, a tuck 10 - 25 mm with tapered corners, dust flaps ¾ of the depth with a relief cut at their hinge, a
+ *           thumb notch on the front's free top edge.
+ *
+ * Pure (Node: scripts/test-boxgen358.js): STYLES, STOCKS, stockOf, check, netOf. The flat run (ppflat.js run) and the 📦 window
+ * (ppnet.js open) use netOf for a solid with so.boxgen.
+ */
+(function (root) {
+  "use strict";
+  const STYLES = [["rte", "Reverse tuck end (RTE)"], ["ste", "Straight tuck end (STE)"], ["tray", "Tray (glued corners)"], ["sleeve", "Sleeve (open ends)"]];
+  const STOCKS = [["card35", "Card 0.35 mm", 0.35, 0.44], ["card50", "Card 0.5 mm", 0.5, 0.44], ["card80", "Board 0.8 mm", 0.8, 0.44], ["eflute", "E-flute corrugated 1.5 mm", 1.5, 0.5], ["bflute", "B-flute corrugated 3 mm", 3, 0.5]];
+  const DEF = { style: "rte", L: 80, W: 50, H: 120, stock: "card50", lid: false };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r3 = (x) => Math.round(x * 1000) / 1000;
+  const stockOf = (id) => { const s = STOCKS.find((x) => x[0] === id) || STOCKS[1]; return { id: s[0], label: s[1], t: s[2], r: s[2], k: s[3] }; };
+  function check(sp) {
+    const s = Object.assign({}, DEF, sp || {});
+    if (!STYLES.some((x) => x[0] === s.style)) return "no such box style";
+    for (const k of ["L", "W", "H"]) { const v = +s[k]; if (!Number.isFinite(v) || v < 10) return k + " must be 10 mm or more"; if (v > 2000) return k + " must be 2 m or less"; }
+    return "";
+  }
+  /** a strip of panels side by side (height PH), each with an optional top / bottom flap: shapes as points from the base's left end to
+      its right (base at y 0, the flap toward +y; a bottom flap is drawn mirrored), hinge [x0, x1] on the base, inner fold lines */
+  function strip(panels, PH) {
+    const pts = [], bends = [], xs = []; let x = 0;
+    panels.forEach((p) => { xs.push(x); x += p.w; });
+    const push = (q) => { const l = pts[pts.length - 1]; if (!l || Math.hypot(l[0] - q[0], l[1] - q[1]) > 1e-9) pts.push([r3(q[0]), r3(q[1])]); };
+    panels.forEach((p, i) => (p.bot ? p.bot.pts : [[0, 0], [p.w, 0]]).forEach((q) => push([xs[i] + q[0], -q[1]])));
+    for (let i = panels.length - 1; i >= 0; i--) { const sh = (panels[i].top ? panels[i].top.pts : [[0, 0], [panels[i].w, 0]]).slice().reverse(); sh.forEach((q) => push([xs[i] + q[0], PH + q[1]])); }
+    if (Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1e-9) pts.pop();
+    const B = (a, b, kind) => bends.push({ a: [r3(a[0]), r3(a[1])], b: [r3(b[0]), r3(b[1])], up: true, angle: 90, kind });
+    for (let i = 1; i < panels.length; i++) B([xs[i], 0], [xs[i], PH], "wall");
+    panels.forEach((p, i) => {
+      for (const [f, y0, sg] of [[p.top, PH, 1], [p.bot, 0, -1]]) {
+        if (!f) continue;
+        if (f.hinge) B([xs[i] + f.hinge[0], y0], [xs[i] + f.hinge[1], y0], f.kind || "flap");
+        (f.folds || []).forEach((fl) => B([xs[i] + fl[0], y0 + sg * fl[1]], [xs[i] + fl[2], y0 + sg * fl[1]], "tuck"));
+      }
+    });
+    return { outer: pts, bends, width: x };
+  }
+  /** -> {polys, bends, seams, sheet, size: {w, h}, panels: [names]} (mm, y up) - a solid's flat blank */
+  function netOf(sp) {
+    const s = Object.assign({}, DEF, sp || {}), why = check(s); if (why) throw new Error(why);
+    const st = stockOf(s.stock), t = st.t, sheet = { t, r: st.r, k: st.k };
+    let out;
+    if (s.style === "tray") out = tray(+s.L, +s.W, +s.H, t);
+    else if (s.style === "sleeve") out = sleeve(+s.L, +s.W, +s.H, t);
+    else out = tuck(+s.L, +s.W, +s.H, t, s.style === "rte");
+    const b = out.outer.reduce((a, q) => [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[2], q[0]), Math.max(a[3], q[1])], [Infinity, Infinity, -Infinity, -Infinity]);
+    const cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, mv = (q) => [r3(q[0] - cx), r3(q[1] - cy)];   // centred on the origin
+    return { polys: [{ outer: out.outer.map(mv), holes: [] }], bends: out.bends.map((x) => Object.assign({}, x, { a: mv(x.a), b: mv(x.b), radius: st.r })), seams: [], sheet,
+      size: { w: r3(b[2] - b[0]), h: r3(b[3] - b[1]) }, panels: out.panels || [], style: s.style, stock: st };
+  }
+  function tuck(L, W, H, t, reverse) {
+    const PL = L + t, PW = W + t, PH = H + t, G = clamp(W * 0.5, 8, 18), gc = G * Math.tan(15 * Math.PI / 180);
+    const T = clamp(W * 0.6, 10, 25), cT = Math.min(T * 0.6, PL * 0.2), D = clamp(Math.min(W * 0.75, L * 0.6), 6, 80), rel = Math.max(1, 2 * t);
+    const lid = () => ({ pts: [[0, 0], [0, PW], [cT, PW + T], [PL - cT, PW + T], [PL, PW], [PL, 0]], hinge: [0, PL], folds: [[0, PW, PL]], kind: "lid" });
+    const dust = () => ({ pts: [[0, 0], [rel, 0], [rel, D * 0.55], [rel + D * 0.45, D], [PW - rel - D * 0.15, D], [PW - rel, D * 0.8], [PW - rel, 0], [PW, 0]], hinge: [rel, PW - rel], kind: "dust" });
+    const rn = Math.min(10, PL * 0.15), notch = () => { const c = PL / 2, q = [[0, 0], [c - rn, 0]]; for (let i = 1; i < 12; i++) { const a = Math.PI * i / 12; q.push([c - rn * Math.cos(a), -rn * Math.sin(a)]); } q.push([c + rn, 0], [PL, 0]); return { pts: q }; };
+    const glue = { w: G, top: { pts: [[0, -gc], [G, 0]] }, bot: { pts: [[0, -gc], [G, 0]] } };
+    const back = { w: PL, top: lid(), bot: reverse ? null : lid() }, front = { w: PL, top: notch(), bot: reverse ? lid() : null };
+    const side = () => ({ w: PW, top: dust(), bot: dust() });
+    const r = strip([glue, back, side(), front, side()], PH);
+    r.panels = ["glue", "back", "side", "front", "side"]; return r;
+  }
+  function sleeve(L, W, H, t) {
+    const PL = L + t, PW = W + t, G = clamp(W * 0.5, 8, 18), gc = G * Math.tan(15 * Math.PI / 180);
+    const r = strip([{ w: G, top: { pts: [[0, -gc], [G, 0]] }, bot: { pts: [[0, -gc], [G, 0]] } }, { w: PL }, { w: PW }, { w: PL }, { w: PW }], H);
+    r.panels = ["glue", "top", "side", "bottom", "side"]; return r;
+  }
+  function tray(L, W, H, t) {
+    const PL = L + t, PW = W + t, PH = H + t, F = clamp(Math.min(PW * 0.45, PH * 0.9), 6, 60), g = Math.max(1, 2 * t), sl = F * 0.3;
+    // the base [0, PL] × [0, PW]; walls on its four sides; the front / back walls' corner flaps (their hinges on the walls' ends)
+    const o = [[0, -PH], [PL, -PH], [PL, -PH + g], [PL + F, -PH + g + sl], [PL + F, -g - sl], [PL, -g], [PL, 0], [PL + PH, 0], [PL + PH, PW], [PL, PW],
+      [PL, PW + g], [PL + F, PW + g + sl], [PL + F, PW + PH - g - sl], [PL, PW + PH - g], [PL, PW + PH], [0, PW + PH], [0, PW + PH - g], [-F, PW + PH - g - sl], [-F, PW + g + sl], [0, PW + g],
+      [0, PW], [-PH, PW], [-PH, 0], [0, 0], [0, -g], [-F, -g - sl], [-F, -PH + g + sl], [0, -PH + g]].map((q) => [r3(q[0]), r3(q[1])]);
+    const B = (a, b, kind) => ({ a, b, up: true, angle: 90, kind });
+    const bends = [B([0, 0], [PL, 0], "wall"), B([PL, 0], [PL, PW], "wall"), B([PL, PW], [0, PW], "wall"), B([0, PW], [0, 0], "wall"),
+      B([PL, -PH + g], [PL, -g], "corner"), B([PL, PW + g], [PL, PW + PH - g], "corner"), B([0, PW + PH - g], [0, PW + g], "corner"), B([0, -g], [0, -PH + g], "corner")];
+    return { outer: o, bends, panels: ["base", "front", "right", "back", "left", "flap", "flap", "flap", "flap"] };
+  }
+  const pure = { STYLES, STOCKS, DEF, stockOf, check, netOf };
+  if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
+
+  /* ================================ the page ================================ */
+  const doc = root.document, $ = (id) => doc.getElementById(id);
+  const P = () => root.H3PushPull, SO = () => root.PPSolid, say = (m) => { try { P().say(m); } catch (e) { /* fine */ } };
+  const MM = 1000, TOOL = ["boxgen", "📐", "Box generator"], HINT = "📐 a folding box from its inside size - pick a style (tuck end, tray, sleeve) and the stock; its 📦 Net & mockup folds it, 🖨 prints it to cut";
+  /** a solid's spec (ppsolid.create): the blank's outline extruded by the stock's thickness, sheet metal (so the ▤ row and 📦 work) */
+  function specOf(sp, at) {
+    const n = netOf(sp), o = at || [0, 0, 0], P0 = n.polys[0].outer, area = Math.abs(P0.reduce((a, q, i) => { const r = P0[(i + 1) % P0.length]; return a + q[0] * r[1] - r[0] * q[1]; }, 0)) / 2;
+    const prof = { outer: P0.map((a, i) => ({ k: "L", a: a.slice(), b: P0[(i + 1) % P0.length].slice() })), holes: [], area };
+    const name = (STYLES.find((x) => x[0] === n.style) || [0, "Box"])[1].replace(/ \(.*\)$/, "") + " " + sp.L + "×" + sp.W + "×" + sp.H;
+    return { name, sk: { prim: { shapeProfiles: [prof] } }, fr: { o: o.slice(), R: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], s: 1 / MM },
+      feat: { type: "extrude", sketch: "prim", profiles: "all", dist: String(n.stock.t), dir: "one", dist2: "0", z: "0", mode: "new" },
+      sheet: { t: n.stock.t, r: n.stock.r, k: n.stock.k }, boxgen: Object.assign({}, DEF, sp), size: n.size };
+  }
+  async function make(sp) {
+    const st = P() && P().state; if (!st || !SO() || !SO().create) return null;
+    const s = Object.assign({}, DEF, sp), why = check(s); if (why) { say("📐 " + why); return null; }
+    const at = root.PPPrim && root.PPPrim.placeAt ? root.PPPrim.placeAt(st.M.v, netOf(s).size.w / 2 / MM) : [0, 0, 0];
+    const sid = await SO().create(specOf(s, at));
+    if (sid != null && s.style === "tray" && s.lid) {
+      const lid = Object.assign({}, s, { L: r3(+s.L + 2 * stockOf(s.stock).t + 1), W: r3(+s.W + 2 * stockOf(s.stock).t + 1), H: r3(Math.max(10, +s.H / 3)), lid: false });
+      const at2 = root.PPPrim.placeAt(P().state.M.v, netOf(lid).size.w / 2 / MM); await SO().create(Object.assign(specOf(lid, at2), { name: "Lid " + lid.L + "×" + lid.W + "×" + lid.H }));
+    }
+    if (sid != null) say("📐 " + (P().state.M.solids.find((x) => x.id === sid) || {}).name + " - the flat blank (" + Math.round(netOf(s).size.w) + " × " + Math.round(netOf(s).size.h) + " mm); ▤ ▸ 📦 Net & mockup folds it, ✎ in the solid panel changes its size");
+    return sid;
+  }
+  /** ✎ the solid's size / style / stock changed -> the blank made again (one undo step) */
+  function resize(sid, sp) {
+    const s = Object.assign({}, DEF, sp), why = check(s); if (why) { say("📐 " + why); return Promise.resolve(false); }
+    const so = P().state.M.solids.find((x) => x.id === sid); if (!so) return Promise.resolve(false);
+    const spec = specOf(s, so.fr.o);
+    return SO().now(sid, (x) => { x.sk = Object.assign({}, x.sk, spec.sk); x.boxgen = spec.boxgen; x.body.sheet = Object.assign({}, x.body.sheet || {}, spec.sheet); const f0 = x.body.features[0]; if (f0) f0.dist = spec.feat.dist; }, "📐 box size", true);
+  }
+  function fieldsHtml(s) {
+    const opt = (L, v) => L.map((x) => `<option value="${x[0]}"${x[0] === v ? " selected" : ""}>${x[1]}</option>`).join("");
+    return `<label>Style <select data-bg="style">${opt(STYLES, s.style)}</select></label><label>Stock <select data-bg="stock">${opt(STOCKS, s.stock)}</select></label>`
+      + `<label title="Inside length - the front">L <input data-bg="L" type="number" min="10" max="2000" step="1" value="${s.L}" style="width:62px"> mm</label>`
+      + `<label title="Inside width - front to back">W <input data-bg="W" type="number" min="10" max="2000" step="1" value="${s.W}" style="width:62px"> mm</label>`
+      + `<label title="Inside height">H <input data-bg="H" type="number" min="10" max="2000" step="1" value="${s.H}" style="width:62px"> mm</label>`
+      + `<label class="bglid" title="A tray: a lid as well - a tray 2 stock thicknesses bigger, a third of the height"${s.style === "tray" ? "" : " hidden"}><input data-bg="lid" type="checkbox"${s.lid ? " checked" : ""}> + a lid</label>`;
+  }
+  const readFields = (box) => { const o = {}; box.querySelectorAll("[data-bg]").forEach((e) => { const k = e.dataset.bg; o[k] = e.type === "checkbox" ? e.checked : e.type === "number" ? +e.value : e.value; }); return o; };
+  /** a small drawing of the blank: cut black, folds blue */
+  function preview(cv, s) {
+    const g = cv.getContext("2d"); g.fillStyle = "#2a2622"; g.fillRect(0, 0, cv.width, cv.height);
+    let n; try { n = netOf(s); } catch (e) { g.fillStyle = "#e06060"; g.font = "13px sans-serif"; g.fillText(e.message, 10, 24); return null; }
+    const k = Math.min((cv.width - 20) / n.size.w, (cv.height - 30) / n.size.h), X = (q) => cv.width / 2 + q[0] * k, Y = (q) => (cv.height - 14) / 2 - q[1] * k;
+    g.beginPath(); n.polys[0].outer.forEach((q, i) => (i ? g.lineTo(X(q), Y(q)) : g.moveTo(X(q), Y(q)))); g.closePath(); g.fillStyle = "#f4efe4"; g.fill(); g.strokeStyle = "#111"; g.lineWidth = 1.2; g.stroke();
+    g.setLineDash([5, 3]); g.strokeStyle = "#2060d0"; n.bends.forEach((b) => { g.beginPath(); g.moveTo(X(b.a), Y(b.a)); g.lineTo(X(b.b), Y(b.b)); g.stroke(); }); g.setLineDash([]);
+    g.fillStyle = "#cfc6b4"; g.font = "12px sans-serif"; g.fillText(Math.round(n.size.w) + " × " + Math.round(n.size.h) + " mm flat · " + n.bends.length + " folds · " + n.stock.label, 8, cv.height - 6);
+    return n;
+  }
+  /** 📐 the dialog: style, stock, the inside size, a drawing of the blank -> 📐 Make the box */
+  function open() {
+    let d = $("bgDlg"); if (d) d.remove();
+    d = doc.createElement("dialog"); d.id = "bgDlg"; d.style.cssText = "background:var(--panel,#1d1a15);color:var(--text,#e8e2d6);border:1px solid var(--line,#3a342a);border-radius:10px;padding:12px;max-width:620px";
+    const last = (() => { try { return JSON.parse(root.localStorage.getItem("ppboxgen.last") || "null"); } catch (e) { return null; } })(), s = Object.assign({}, DEF, last || {});
+    d.innerHTML = `<b>📐 Box generator</b> <span style="color:#9a917f;font-size:12px">- the INSIDE size; each panel adds one stock thickness for its fold</span>`
+      + `<div class="bgf" style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center">${fieldsHtml(s)}</div><canvas id="bgPrev" width="580" height="300" style="display:block;border-radius:6px"></canvas>`
+      + `<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button type="button" id="bgCancel">Cancel</button><button type="button" id="bgMake">📐 Make the box</button></div>`;
+    doc.body.appendChild(d);
+    const box = d.querySelector(".bgf"), paint = () => { const v = readFields(box); d.querySelector(".bglid").hidden = v.style !== "tray"; preview($("bgPrev"), v); };
+    box.addEventListener("input", paint); box.addEventListener("change", paint); paint();
+    $("bgCancel").onclick = () => { d.close(); d.remove(); };
+    $("bgMake").onclick = async () => { const v = readFields(box), why = check(v); if (why) { say("📐 " + why); return; } try { root.localStorage.setItem("ppboxgen.last", JSON.stringify(v)); } catch (e) { /* fine */ } d.close(); d.remove(); await make(v); };
+    d.showModal(); return d;
+  }
+  /** the solid panel of a generated box: its size (✎ = made again) and 📦 */
+  function panel(b, so) {
+    if (!so || !so.boxgen) return;
+    const s = Object.assign({}, DEF, so.boxgen), w = doc.createElement("div"); w.className = "sprim ppboxgen";
+    w.innerHTML = `<div class="sh">📐 ${(STYLES.find((x) => x[0] === s.style) || [0, "Box"])[1]}</div><div class="bgf" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">${fieldsHtml(s)}</div>`
+      + `<div style="margin-top:6px"><button type="button" class="bgnet" title="Fold it, put the artwork on it, print it">📦 Net & mockup</button></div>`;
+    const f = w.querySelector(".bgf"); f.addEventListener("change", () => { w.querySelector(".bglid").hidden = readFields(f).style !== "tray"; resize(so.id, Object.assign({}, s, readFields(f))); });
+    w.querySelector(".bgnet").onclick = () => root.PPNet && root.PPNet.open(so);
+    b.appendChild(w);
+  }
+  /** ppflat.js run for a generated box: the blank's own net (no OpenCascade flattening needed) */
+  function flatNet(so) { const n = netOf(so.boxgen); return { polys: n.polys, bends: n.bends, seams: n.seams, sheet: n.sheet }; }
+  root.PPBoxGen = Object.assign({}, pure, { TOOL, HINT, open, make, resize, panel, specOf, flatNet });
+})(typeof window !== "undefined" ? window : globalThis);

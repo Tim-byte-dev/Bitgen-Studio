@@ -41,7 +41,7 @@ const D = rd("ext/imageeditdock/pcdocs.js"), P = rd("ext/imageeditdock/pcpages.j
 check("the link is the document's (pcdocs DOC_KEYS + blank boxNet: null; pcpages DOC_ONLY - not a page's), kept in a .bgi", /"depthBack", "boxNet"\]/.test(D) && /boxNet: null/.test(D) && PG.DOC_ONLY.has("boxNet") && /m\.boxNet = clone\(S\.boxNet\)/.test(G) && /S\.boxNet = m\.boxNet && m\.boxNet\.net/.test(G));
 const BX = rd("ext/imageeditdock/pcboxview.js");
 check("the dieline is a CONTROL layer (seen, never printed / saved / sent) and locked", /L\.control = true; L\.locks = \{ all: true \}/.test(BX));
-check("View ▸ 📦 Box preview (split view) - the pane beside the stage", /addCmd\("view\.boxpreview", "📦 Box preview \(split view\)"/.test(BX) && /E\.stage\.after\(p\)/.test(BX));
+check("View ▸ 📦 Box preview (split view) - the pane beside the stage (3.358.0: a splitter between)", /addCmd\("view\.boxpreview", "📦 Box preview \(split view\)"/.test(BX) && /E\.stage\.after\(sp\); sp\.after\(p\)/.test(BX));   // 3.358.0: the splitter between them
 const NT = rd("ext/pushpulldock/ppnet.js");
 check("the 📦 window: 🎨 Design in the image editor; PPNet.applyFaces puts both faces on the solid without a rebuild; the print has a page per face", /id="pnDesign"/.test(NT) && /"📦 box artwork from the image editor", false\)/.test(NT) && /for \(const face of faces\)/.test(NT));
 console.log(`\n${pass} passed, ${fail} failed`);

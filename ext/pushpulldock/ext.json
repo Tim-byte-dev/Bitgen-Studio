@@ -88,6 +88,7 @@
     "ppsheet.js",
     "ppflat.js",
     "ppnet.js",
+    "ppboxgen.js",
     "ppviewlook.js",
     "ppreal.js",
     "ppsheetsdlg.js"

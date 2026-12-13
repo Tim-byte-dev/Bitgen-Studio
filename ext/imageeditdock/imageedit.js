@@ -1137,6 +1137,7 @@
       if (D) D.render({ w: S.w, h: S.h, layers: S.layers }, docEnv({ into: cv, screen: true }));
       if (E.viewFinish) E.viewFinish(cv, true);                                  // 2.487.0: the document's mode, proof colours, gamut warning (pcmode.js)
       if (S.preview) { g.globalAlpha = 1; g.globalCompositeOperation = "source-over"; g.drawImage(S.preview, 0, 0); }
+      if (E.afterRender) try { E.afterRender(); } catch (e) { /* a listener's trouble is not the canvas's */ }   // 3.358.0: the 📦 box preview follows the canvas (pcboxview.js)
       if (S.viewMask && layer() && layer().mask) {            // Alt-click on a mask thumbnail: the mask itself
         g.globalCompositeOperation = "source-over"; g.drawImage(layer().mask.canvas, 0, 0);
       } else if (maskOverlayOn()) drawMaskOverlay(g, layer());

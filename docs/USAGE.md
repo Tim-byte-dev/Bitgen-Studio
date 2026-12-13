@@ -12156,6 +12156,35 @@ preview have room (⇲ Dock puts it back).
 
 The box link is kept with the document (in a .bgi too), so you can come back to it later.
 
+### 📐 The box generator, rounded folds, a preview that follows the brush (3.358.0)
+
+**📐 Box generator** (Sketcher ▸ the Shapes strip) makes a folding box from its **inside size**: pick the **style**, the
+**stock** and type **L × W × H** in mm - the dialog draws the flat blank as you type (cut outline black, folds blue) - then
+**📐 Make the box**. The result is a Sketcher solid: the flat blank in the stock's thickness, already sheet metal, so its
+▤ row and **📦 Net & mockup** work at once (fold it, put the artwork on it, 🎨 design it in the image editor, 🖨 print it 1:1).
+
+- **Styles** - **Reverse tuck end** (the top tuck on the back panel, the bottom tuck on the front - the classic carton),
+  **Straight tuck end** (both tucks on the back), **Tray** (four walls, the end walls' corner flaps glued inside the long
+  walls; tick **+ a lid** for a second tray two stock thicknesses bigger and a third of the height), **Sleeve** (a
+  four-panel tube, open at both ends).
+- **Stock** - card 0.35 / 0.5 mm, board 0.8 mm, E-flute 1.5 mm and B-flute 3 mm corrugated. Each panel is the inside size
+  plus one stock thickness (what its fold takes up), so the box you type is the space inside.
+- **The details** - a glue flap with 15° ends, tuck flaps with tapered corners, dust flaps with a small relief cut at their
+  hinge, and a thumb notch on the front's top edge.
+- **Change it later** - pick the solid: its panel shows 📐 the style, stock and L / W / H; change any of them and the blank
+  is made again (one undo step).
+
+**Rounded folds** - the 📦 mockup and the image editor's box preview now roll each fold round the sheet's own bend radius
+(its bend allowance: inner radius + k × thickness, times the angle), instead of a sharp hinge. Card folds are tight (about
+1 mm), so they look crisp; corrugated and sheet metal show a real curve.
+
+**The box preview follows the brush** - it updates from the editor's own drawing, within a tenth of a second, while you
+paint (it no longer waits for the stroke to finish).
+
+**Room for the preview** - drag the **bar between the canvas and the preview** to share the width (remembered); **⧉** floats
+the preview as a small window over the canvas (drag its title bar, resize its corner) and docks it again. A narrow image
+editor floats it by itself, so the canvas keeps its width.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

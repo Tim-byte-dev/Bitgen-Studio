@@ -117,6 +117,10 @@
   const P = () => root.H3PushPull, say = (t) => { try { if (P() && P().msg) P().msg(t); } catch (e) { /* fine */ } };
   /** -> Promise {svg, w, h, area, bends, skipped, name} */
   async function run(so) {
+    if (so && so.boxgen && root.PPBoxGen) {   // 3.358.0: 📐 a generated box is its own flat blank - its net, no flattening
+      const net = root.PPBoxGen.flatNet(so), s0 = svgOf(so.name, { polys: net.polys, bends: net.bends, skipped: [], seams: net.seams }, net.sheet);
+      return Object.assign(s0, { skipped: [], name: so.name, warnings: [], net });
+    }
     const sheet = root.PPSheet && root.PPSheet.rulesOf(so); if (!sheet) throw new Error("▭ the flat pattern is for sheet metal - ▤ Sheet metal ▸ Make it sheet metal first");
     const sk = so.sk || {}, pl = B3().plan(root.PPParams ? root.PPParams.bodyNow(so) : so.body, (id) => sk[id] || null);
     if (pl.errors && pl.errors.length) throw new Error(pl.errors[0].msg);

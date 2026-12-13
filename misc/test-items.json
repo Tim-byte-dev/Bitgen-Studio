@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.358.0": [
+      {
+        "id": "boxgen-make",
+        "text": "Sketcher ▸ Shapes ▸ 📐 Box generator: Reverse tuck end, card 0.5, 80 × 50 × 120 ▸ Make the box - a flat blank; its solid panel ▸ 📦 Net & mockup folds it to the inside size; change L in the panel and the blank follows",
+        "where": "Sketcher ▸ Shapes ▸ 📐"
+      },
+      {
+        "id": "boxgen-tray-lid",
+        "text": "📐 Tray in E-flute with + a lid: two blanks (the lid a bit bigger, a third of the height); 🖨 Print the tray's net at 100 % and fold it - do the glued corner flaps line up?",
+        "where": "Sketcher ▸ Shapes ▸ 📐 ▸ Tray"
+      },
+      {
+        "id": "box-preview-live",
+        "text": "🎨 Design in the image editor: paint on a page - the 📦 preview follows while you paint; the folds are rounded (B-flute shows it best); ⧉ floats the preview, the bar between canvas and preview resizes it",
+        "where": "Image editor ▸ 📦 Box preview"
+      }
+    ],
     "3.357.0": [
       {
         "id": "box-design-editor",

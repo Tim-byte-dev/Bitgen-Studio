@@ -130,6 +130,68 @@
     }
     return M.map((m) => m || I4());
   }
+  /* 3.358.0 (Tim: "Folds show as sharp hinges ... please fix these"): ROUNDED FOLDS. A bend uses its allowance L (mm of sheet in the
+     bend - (inner radius + k·t) × angle) as a strip centred on its line; the strip rolls round a radius L / angle (so it opens flat at
+     0 % and is the sheet's own radius when folded), the panel past it is carried rigidly. The panels' triangles are sliced into thin
+     strips across each band so the curve shows. -> {pos [x,y,z …], flat [[x,y] …] (per vertex, for uv), reg [per triangle], M} */
+  function bandOf(net, bends, k, P, C) {
+    const b = bends[k], d = sub(b.b, b.a), Ln = Math.hypot(d[0], d[1]) || 1, t = [d[0] / Ln, d[1] / Ln], n = [-t[1], t[0]];
+    const ref = net.links.find((l) => l.k === k), s = ref && C === ref.pos ? n : [-n[0], -n[1]];
+    return { b, t, s, len: Ln, P, C };
+  }
+  function cutPoly(poly, o, s, d0) {   // split a convex polygon by the line (p - o)·s = d0 -> [below, above]
+    const A = [], B = [], f = (p) => (p[0] - o[0]) * s[0] + (p[1] - o[1]) * s[1] - d0;
+    for (let i = 0; i < poly.length; i++) { const p = poly[i], q = poly[(i + 1) % poly.length], fp = f(p), fq = f(q);
+      if (fp <= 0) A.push(p); if (fp >= 0) B.push(p);
+      if ((fp < 0 && fq > 0) || (fp > 0 && fq < 0)) { const u = fp / (fp - fq), m = [p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u]; A.push(m); B.push(m); } }
+    return [A.length >= 3 ? A : null, B.length >= 3 ? B : null];
+  }
+  function foldMesh(net, bends, frac, o) {
+    const opt = o || {}, steps = opt.steps || 8, allow = opt.allow || (() => 0), angleOf = opt.angleOf;
+    const M = new Array(net.nReg).fill(null), q = [net.root], bands = [], byReg = Array.from({ length: net.nReg }, () => []);
+    M[net.root] = I4();
+    while (q.length) {
+      const P = q.shift();
+      net.links.forEach((ln) => {
+        const C = ln.pos === P ? ln.neg : ln.neg === P ? ln.pos : -1; if (C < 0 || M[C]) return;
+        const bd = bandOf(net, bends, ln.k, P, C), b = bd.b, deg = angleOf ? angleOf(ln.k, b) : +b.angle || 0, sg = b.up === false ? -1 : 1;
+        const th = sg * deg * Math.PI / 180 * frac, L = Math.max(0, +allow(ln.k, b, deg) || 0), ax = [bd.s[1], -bd.s[0], 0];
+        bd.th = th; bd.L = Math.abs(th) > 1e-6 && L > 1e-3 ? L : 0; bd.sg = sg; bd.R = bd.L ? bd.L / Math.abs(th) : 0;
+        let T;
+        if (!bd.L) T = turn(ax, th, b.a);
+        else {   // carry the panel past the band: slide back by L, then turn round the axis R above (below for down) the band's start
+          const A0 = [b.a[0] - bd.s[0] * bd.L / 2, b.a[1] - bd.s[1] * bd.L / 2], c = [A0[0], A0[1], sg * bd.R];
+          const Tm = I4(); Tm[12] = -bd.s[0] * bd.L; Tm[13] = -bd.s[1] * bd.L;
+          const Rr = turn(ax, th, [0, 0]), To = I4(); To[12] = c[0]; To[13] = c[1]; To[14] = c[2]; const Ti = I4(); Ti[12] = -c[0]; Ti[13] = -c[1]; Ti[14] = -c[2];
+          T = mul(To, mul(Rr, mul(Ti, Tm)));
+        }
+        M[C] = mul(M[P], T); bands.push(bd); if (bd.L) { byReg[P].push(bd); byReg[C].push(bd); } q.push(C);
+      });
+    }
+    for (let r = 0; r < net.nReg; r++) if (!M[r]) M[r] = I4();
+    const dist = (bd, p) => (p[0] - bd.b.a[0]) * bd.s[0] + (p[1] - bd.b.a[1]) * bd.s[1];
+    const along = (bd, p) => (p[0] - bd.b.a[0]) * bd.t[0] + (p[1] - bd.b.a[1]) * bd.t[1];
+    const place = (p, r) => {
+      for (const bd of byReg[r]) {
+        const d = dist(bd, p), a = along(bd, p); if (d < -bd.L / 2 - 1e-9 || d > bd.L / 2 + 1e-9 || a < -bd.L || a > bd.len + bd.L) continue;
+        const u = d + bd.L / 2, ph = bd.th * (u / bd.L), Bp = [p[0] - bd.s[0] * u, p[1] - bd.s[1] * u];
+        const loc = [Bp[0] + bd.s[0] * bd.R * Math.sin(Math.abs(ph)), Bp[1] + bd.s[1] * bd.R * Math.sin(Math.abs(ph)), bd.sg * bd.R * (1 - Math.cos(ph))];
+        return apply(M[bd.P], loc);
+      }
+      return apply(M[r], [p[0], p[1], 0]);
+    };
+    const pos = [], flat = [], reg = [];
+    net.T.forEach((t, i) => {
+      const r = net.reg[i]; let polys = [t.map((v) => net.V[v])];
+      for (const bd of byReg[r]) for (let j = 0; j <= steps; j++) { const d0 = -bd.L / 2 + bd.L * j / steps, out = []; polys.forEach((pl) => cutPoly(pl, bd.b.a, bd.s, d0).forEach((x) => x && out.push(x))); polys = out; }
+      polys.forEach((pl) => { for (let k = 1; k + 1 < pl.length; k++) { let tri = [pl[0], pl[k], pl[k + 1]];
+        if ((tri[1][0] - tri[0][0]) * (tri[2][1] - tri[0][1]) - (tri[2][0] - tri[0][0]) * (tri[1][1] - tri[0][1]) < 0) tri = [tri[0], tri[2], tri[1]];
+        tri.forEach((p) => { const w = place(p, r); pos.push(w[0], w[1], w[2]); flat.push(p); }); reg.push(r); } });
+    });
+    return { pos, flat, reg, M, bands };
+  }
+  /** a bend's allowance (mm): (inner radius + k·t) × the angle in radians - the sheet's numbers (the net's sheet), 0 = a hinge */
+  const allowOf = (sheet) => (k, b, deg) => { const sh = sheet || {}, t = +sh.t || 0, kk = sh.k != null ? +sh.k : 0.44, r = b.radius != null ? +b.radius : (+sh.r || 0); return (r + kk * t) * Math.abs(+deg || 0) * Math.PI / 180; };
   const bboxOf = (polys) => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; (polys || []).forEach((pl) => pl.outer.forEach((p) => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); })); return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 }; };
   /** the artwork over the net's box: "fill" covers it (cropping), "fit" shows it all - centred, its aspect kept; rot 90 / 270 swaps it */
   function fitArt(box, aspect, mode, rot) {
@@ -143,10 +205,10 @@
   function outsideOf(bends) { let up = 0, dn = 0; (bends || []).forEach((b) => (b.up === false ? dn++ : up++)); return up >= dn ? "under" : "top"; }
   /** 3.357.0: what the image editor needs to design the box (plain data - it is kept with the editor's document) */
   function linkOf(so, raw, net, art, ang) {
-    return { sid: so.id, name: so.name, polys: raw.polys, seams: raw.seams || [], bends: raw.bends.map((b, i) => ({ a: b.a, b: b.b, up: b.up !== false, angle: ang && ang[i] != null ? ang[i] : +b.angle || 0 })),
+    return { sid: so.id, name: so.name, polys: raw.polys, seams: raw.seams || [], bends: raw.bends.map((b, i) => Object.assign({ a: b.a, b: b.b, up: b.up !== false, angle: ang && ang[i] != null ? ang[i] : +b.angle || 0 }, b.radius != null ? { radius: +b.radius } : {})), sheet: raw.sheet ? { t: +raw.sheet.t || 0, r: +raw.sheet.r || 0, k: raw.sheet.k != null ? +raw.sheet.k : 0.44 } : null,
       net: { V: net.V, T: net.T, reg: net.reg, nReg: net.nReg, links: net.links, root: net.root }, bleed: +art.bleed || 0, stock: art.stock || "#f4efe4", faces: art.faces || null };
   }
-  const pure = { splitNet, foldMats, apply, turn, mul, bboxOf, fitArt, pageOf, earClip, onBend, outsideOf, linkOf };
+  const pure = { splitNet, foldMats, foldMesh, allowOf, cutPoly, apply, turn, mul, bboxOf, fitArt, pageOf, earClip, onBend, outsideOf, linkOf };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
 
   /* ---------------- the page ---------------- */
@@ -253,10 +315,10 @@
       }
       t3.texKey = ST.texKey;
     }
-    const M = foldMats(net, ST.raw.bends, ST.frac, (k2, b) => (ST.ang[k2] != null ? ST.ang[k2] : b.angle));
-    const pos = [], uvT = [], uvU = [];
-    net.T.forEach((t, i) => { const P3 = t.map((v) => net.V[v]), a = P3[0], b = P3[1], c = P3[2], cw = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]) < 0;
-      (cw ? [a, c, b] : [a, b, c]).forEach((p) => { const q = apply(M[net.reg[i]], [p[0], p[1], 0]), u = (p[0] + pg.ox) / pg.w, v = (p[1] + pg.oy) / pg.h; pos.push(q[0], q[1], q[2]); uvT.push(u, v); uvU.push(1 - u, v); }); });
+    // 3.358.0: rounded folds - each bend rolls its allowance round the sheet's radius (foldMesh)
+    const fm = foldMesh(net, ST.raw.bends, ST.frac, { angleOf: (k2, b) => (ST.ang[k2] != null ? ST.ang[k2] : b.angle), allow: allowOf(ST.raw.sheet) });
+    const pos = fm.pos, uvT = [], uvU = [];
+    fm.flat.forEach((p) => { const u = (p[0] + pg.ox) / pg.w, v = (p[1] + pg.oy) / pg.h; uvT.push(u, v); uvU.push(1 - u, v); });
     const mk = (uv) => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
     const geo = mk(uvT), topM = new T.MeshStandardMaterial({ map: t3.tex.top, roughness: 0.75, side: T.FrontSide }), undM = new T.MeshStandardMaterial({ map: t3.tex.under, roughness: 0.8, side: T.BackSide });
     t3.grp.children.slice().forEach((m) => { t3.grp.remove(m); if (m.geometry) m.geometry.dispose(); if (m.material) m.material.dispose(); });

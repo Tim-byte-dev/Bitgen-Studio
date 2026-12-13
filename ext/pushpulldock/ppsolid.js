@@ -691,6 +691,8 @@
     const f = B3().normFeature(Object.assign({ id: "f" + Date.now().toString(36) + (++kseq).toString(36) }, spec.feat, { name: featName(null, spec.feat.type) }));
     const so = { id: sid, gid, name: nameFor(M, spec.name || "Solid"), col: spec.col || null, body: { params: [], features: [f] }, sk: JSON.parse(JSON.stringify(spec.sk)), fr: JSON.parse(JSON.stringify(spec.fr)) };
     if (spec.prim) so.prim = JSON.parse(JSON.stringify(spec.prim));
+    if (spec.boxgen) so.boxgen = JSON.parse(JSON.stringify(spec.boxgen));                 // 3.358.0: 📐 a generated box (ppboxgen.js)
+    if (spec.sheet) so.body.sheet = JSON.parse(JSON.stringify(spec.sheet));               // 3.358.0: born sheet metal (its stock)
     (M.solids = M.solids || []).push(so); groupRec(M, so);
     U.busy = true; paint();
     return buildMesh(so).then((r) => {
@@ -766,7 +768,8 @@
     try { if (root.PPSpine && root.PPSpine.panel) root.PPSpine.panel(b, so); } catch (e) { console.warn("Sketcher spine:", e); }   // 3.226.0: 🧵 👁 Spine - drag its nodes   // 3.222.0: 🔗 a welded boss picked - X / Y / ⟳, Unweld
     try { if (root.PPPath) root.PPPath.panel(b, so); } catch (e) { console.warn("Sketcher path:", e); }   // 3.167.0: ✎ Path / 👁 Isolate
     try { if (root.PPFlex) root.PPFlex.panel(b, so); } catch (e) { console.warn("Sketcher flex:", e); }   // 3.169.0: ⇔ Make flexible
-    try { if (root.PPPrim) root.PPPrim.panel(b, so); } catch (e) { console.warn("Sketcher shapes:", e); }   // 3.180.0: ⬚ a shape's sizes
+    try { if (root.PPPrim) root.PPPrim.panel(b, so); } catch (e) { console.warn("Sketcher shapes:", e); }
+    try { if (root.PPBoxGen) root.PPBoxGen.panel(b, so); } catch (e) { console.warn("Sketcher box:", e); }   // 3.358.0: 📐 a generated box's size   // 3.180.0: ⬚ a shape's sizes
     try { if (root.PPInspect) root.PPInspect.panel(b, so); } catch (e) { console.warn("Sketcher inspect:", e); }   // 3.202.0: 🔍 Inspect
     try { if (root.PPSection && root.PPSection.capsRow) root.PPSection.capsRow(b); } catch (e) { /* fine */ }   // 3.180.0: ✂ Caps while the section cuts
     const bb = el("div", "sb");
