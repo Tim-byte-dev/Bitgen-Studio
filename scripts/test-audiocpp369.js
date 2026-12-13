@@ -51,6 +51,7 @@ const ctx = { platform: "win32", arch: "x64", gpu: { gpus: TIM }, getJson, downl
   check("…its zips use audio.cpp's names (audio-<tag>-bin / -cudart-windows-x64-cuda<label>.zip) - the ones pickPrebuilt picks", !!name && !!cname && AM.pickPrebuilt(as("audiocpp-x", ["bin-windows-x64-cuda13.3.zip", "cudart-windows-x64-cuda13.3.zip"]), "win32", "x64", TIM)[0].extra);
   check("…published as a PRE-release of this repo, tag audiocpp-<short sha>, with the Apache-2.0 notice; not built twice (a release with that tag already there = skipped)",
     /gh release create "\$\{\{ needs\.pin\.outputs\.tag \}\}"/.test(W) && /--prerelease/.test(W) && /tag=audiocpp-\$short/.test(W) && /Apache License 2\.0/.test(W) && /if: \$\{\{ needs\.pin\.outputs\.exists != 'true' \}\}/.test(W));
+  check("…the whole build in UTF-8 mode (CFLAGS / CXXFLAGS /utf-8 - audio.cpp misses it on some models: sanotts failed the first build)", /set "CXXFLAGS=\/utf-8"/.test(W) && /set "CFLAGS=\/utf-8"/.test(W));
   check("CI's units job installs the CJK fonts test-pp331600 looks for (IPA Gothic + Noto Sans CJK)", /apt-get install -y -qq fonts-ipafont-gothic fonts-noto-cjk/.test(rd(".github/workflows/ci.yml")));
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);
