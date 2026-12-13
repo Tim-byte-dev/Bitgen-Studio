@@ -100,14 +100,14 @@ for _sig in (signal.SIGTERM, signal.SIGINT):
 
 # arch id -> runner. "comfy" is the default for any arch not listed.
 # 3.357.0: ACE Music V1 Flash runs on audio.cpp's CLI (lib/aceMusicAddon.js builds it; the route puts
-# params["audiocpp"] = {cli, model, cuda, mem_saver} on the job).
+# params["audiocpp"] = {cli, model, cuda, backend, mem_saver} on the job; 3.368.0: backend cuda | vulkan | metal | cpu - a ready-made build says its own).
 ENGINE_FOR = {"ace-music-v1-flash": "audiocpp"}
 
 
 def audiocpp_argv(ac, caption, lyrics, seconds, seed, out, threads=8):
     """the audiocpp_cli line for one song (mirrors lib/aceMusicAddon.js argv - pinned by test-acemusic357)."""
     a = [ac["cli"], "--task", "gen", "--family", "ace_music", "--model", ac["model"],
-         "--backend", "cuda" if ac.get("cuda") else "cpu", "--threads", str(threads),
+         "--backend", ac.get("backend") or ("cuda" if ac.get("cuda") else "cpu"), "--threads", str(threads),
          "--text", (caption or "").strip() or "instrumental music",
          "--request-option", "duration_sec=%d" % max(5, min(600, int(round(float(seconds or 30))))),
          "--seed", str(seed), "--out", str(out)]

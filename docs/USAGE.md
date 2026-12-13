@@ -12371,6 +12371,22 @@ A ⌐ **Flange** no longer has to run the whole side, and it can fold an edge ri
 Where two full flanges meet at a corner, their bends don't overlap: the corner stays open by the bend (radius + thickness), so no corner
 relief is needed. Closing that corner, with walls that meet or are mitred, is not built yet.
 
+### 🎵 ACE Music V1 Flash: a ready-made audio.cpp when there is one (3.368.0)
+
+Install used to need CMake and a C++ compiler on your PC, because it always built audio.cpp from source. Now **Install first looks at
+audio.cpp's newest release** and takes the ready-made build for your machine (Windows with an NVIDIA card: CUDA 13.3 for an RTX 50 or a
+recent driver, else 12.4; otherwise Vulkan or CPU; Linux: Vulkan or CPU; Mac: Metal). It keeps that build only if it **carries ACE Music**.
+It downloads the program first (about 300 MB) and checks it, and only then fetches the CUDA runtime files (about 550 MB).
+
+- **As of 13 Dec 2026, audio.cpp's newest release (v0.9.8, 8 December) is older than its ACE Music support.** ACE Music is on audio.cpp's
+  main branch, not in a release yet. Install says so, remembers that it checked (the add-on's state line names the release and the day),
+  and doesn't download the same release again.
+- **When audio.cpp's next release carries ACE Music, press Install again:** it downloads it, and no compilers are needed.
+- **To build it now instead,** install the tools and press Install. On Windows: `winget install Kitware.CMake`, the C++ compiler
+  (`winget install Microsoft.VisualStudio.2022.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools
+  --includeRecommended"`), and for an NVIDIA card the CUDA toolkit (`winget install Nvidia.CUDA`, 12.8 or newer for an RTX 50).
+- A GGUF already in a ComfyUI models folder now shows as present in the add-on (since 3.366.0 it was already used from there).
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

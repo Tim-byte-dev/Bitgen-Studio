@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.368.0": [
+      {
+        "id": "aceflash-ready-made",
+        "text": "Settings ▸ Add-ons ▸ 🎵 ACE Music V1 Flash ▸ Install: it first checks audio.cpp's newest release - while that has no ACE Music it says so and gives the winget lines to build it instead; once a release carries ACE Music, Install downloads it (CUDA 13.3 for an RTX 50) and no compilers are needed",
+        "where": "Settings ▸ Add-ons ▸ 🎵 ACE Music V1 Flash ▸ Install"
+      },
+      {
+        "id": "aceflash-checked",
+        "text": "After an Install that found no ACE Music in audio.cpp's newest release: the add-on's state line names that release and the day it was checked, and Install does not download the same release again",
+        "where": "Settings ▸ Add-ons ▸ 🎵 ACE Music V1 Flash"
+      },
+      {
+        "id": "aceflash-comfy-gguf",
+        "text": "With ace-music-v1-flash-q8_0.gguf in a ComfyUI models folder: the add-on shows Q8_0 as already there (no second download)",
+        "where": "Settings ▸ Add-ons ▸ 🎵 ACE Music V1 Flash"
+      }
+    ],
     "3.367.0": [
       {
         "id": "flange-partial",
