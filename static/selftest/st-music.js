@@ -28,6 +28,7 @@
     const add = ((await t.json("/api/addons")).addons || []).find((a) => a.id === "acemusic");
     t.log("the add-on: " + (add ? (add.installed ? "ready" : "not ready - " + (add.note || "").slice(0, 160)) : "not listed"));
   } });
+  ST.manual("3.370.1", "aceflash-wait-own", "asks GitHub for the add-on's real releases and depends on whether bitGen's build is out yet - press Install yourself and read the message");
   ST.manual("3.369.0", "audiocpp-own-build", "downloads bitGen's audio.cpp build (about 300 + 550 MB) - press Install yourself");
   ST.manual("3.369.0", "audiocpp-first-song", "renders a song on your graphics card - the self-test never starts GPU work");
   ST.manual("3.369.0", "audiocpp-release", "on GitHub - look at the bitGen repo's Releases");

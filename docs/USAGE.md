@@ -12421,6 +12421,13 @@ To build a newer audio.cpp commit, change `ref` in `misc/audiocpp-build.json` an
 - **🔬 Self-test** (admins): three new scripts check the palette, the live Vanishing Point text and Pending in your own app
   (`static/selftest/st-imageedit.js`).
 
+### 🎵 ACE Music V1 Flash: Install says when bitGen's audio.cpp build is not out yet (3.370.1)
+
+bitGen's own build of audio.cpp (3.369.0) is made on GitHub and takes a few hours to publish. Until it is there, Install used to
+only offer the compilers. Now it says that bitGen's build is not published yet and to **press Install again once it is** (it then
+downloads ready-made - no compilers), before the CMake / Build Tools / CUDA lines for building it yourself. audio.cpp's own release
+being "checked before" does not stop the next Install from taking bitGen's build when it appears.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
