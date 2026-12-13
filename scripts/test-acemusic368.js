@@ -34,7 +34,7 @@ const TIM = [{ vendor: "nvidia", name: "NVIDIA GeForce RTX 5090", cc: 12, driver
   const base = { platform: "win32", arch: "x64", gpu: { gpus: TIM }, getJson: async () => ({ status: 200, json: rel }), download: async (u, f) => { dl.push(u); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, "x"); return { ok: true }; } };
   let r = await AM.prebuilt(Object.assign({ extract: mk(false) }, base));
   const rec = AM.prebuiltRec();
-  check("prebuilt: v0.9.8 (8 Dec) - only the 274 MB program downloaded and checked: no ACE Music, said in words; the CUDA DLLs (549 MB) never fetched", r.ok === false && /v0\.9\.8 \(2026-12-08\), does not have ACE Music yet/.test(r.why) && dl.length === 1 && /cuda13\.3\.zip$/.test(dl[0]), { r, dl });
+  check("prebuilt: v0.9.8 (8 Dec) - only the 274 MB program downloaded and checked: no ACE Music, said in words; the CUDA DLLs (549 MB) never fetched", r.ok === false && /v0\.9\.8 \(2026-12-08\),? does not have ACE Music yet/.test(r.why) && dl.length === 1 && /cuda13\.3\.zip$/.test(dl[0]), { r, dl });
   check("…remembered (prebuilt.json: tag, ace false, the day checked), its folder removed", rec.tag === "v0.9.8" && rec.ace === false && /^\d{4}-\d\d-\d\d$/.test(rec.checked) && !fs.existsSync(path.join(tmp, "acemusic", "prebuilt", "v0.9.8")), rec);
   r = await AM.prebuilt(Object.assign({ extract: mk(false) }, base));
   check("…pressed again with the same newest release: not downloaded again, \"checked before\"", r.ok === false && /checked before/.test(r.why) && dl.length === 1, r);
@@ -54,12 +54,12 @@ const TIM = [{ vendor: "nvidia", name: "NVIDIA GeForce RTX 5090", cc: 12, driver
   rel = [{ tag_name: "v0.9.8", published_at: "2026-12-08T18:13:12Z", assets: assets("v0.9.8") }];
   const logs = []; r = await AM.install(Object.assign({ extract: mk(false), cmake: null, git: null, cfg: { acemusic: {} }, log: (l) => logs.push(l) }, base));
   check("install, no CMake: says the newest release lacks ACE Music, then the winget lines (CMake, VS Build Tools C++, CUDA 12.8+ for an RTX 50), or press Install again after the next release",
-    r.ok === false && /v0\.9\.8 \(2026-12-08\), does not have ACE Music yet/.test(r.error) && /winget install Kitware\.CMake/.test(r.error) && /Microsoft\.VisualStudio\.2022\.BuildTools/.test(r.error) && /VCTools/.test(r.error) && /winget install Nvidia\.CUDA/.test(r.error) && /next release/.test(r.error) && logs.some((l) => /no ready-made audio\.cpp with ACE Music/.test(l)), r.error);
+    r.ok === false && /v0\.9\.8 \(2026-12-08\),? does not have ACE Music yet/.test(r.error) && /winget install Kitware\.CMake/.test(r.error) && /Microsoft\.VisualStudio\.2022\.BuildTools/.test(r.error) && /VCTools/.test(r.error) && /winget install Nvidia\.CUDA/.test(r.error) && /next release/.test(r.error) && logs.some((l) => /no ready-made audio\.cpp with ACE Music/.test(l)), r.error);
   rel = [{ tag_name: "v0.9.9", published_at: "2026-12-15T10:00:00Z", assets: assets("v0.9.9") }];
   r = await AM.install(Object.assign({ extract: mk(true), cmake: null, git: null, cfg: { acemusic: {} }, picks: ["q8_0"], log: () => {}, found: { models: [] } }, base, { download: async (u, f) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, "x"); return { ok: true }; } }));
   check("install with a release that carries ACE Music: no CMake needed - installed (the CLI ready-made, the GGUF downloaded)", r.ok === true && !!AM.cliPath(), r);
   const AD = rd("lib/addons.js");
-  check("Settings ▸ Add-ons says it: a ready-made release when it carries ACE Music, else built (CUDA 12.8+ for an RTX 50)", /Install takes its newest ready-made release when that release carries ACE Music/.test(AD) && /12\.8\+ for an RTX 50/.test(AD));
+  check("Settings ▸ Add-ons says it: a ready-made release when it carries ACE Music, else built (CUDA 12.8+ for an RTX 50)", /Install takes (its newest ready-made release when that release carries ACE Music|a ready-made build with ACE Music)/.test(AD) && /12\.8\+ for an RTX 50/.test(AD));
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log("FAIL: the test ran - " + (e.stack || e)); console.log("\nRESULT: " + pass + " passed, " + (fail + 1) + " failed"); process.exit(1); });

@@ -28,6 +28,9 @@
     const add = ((await t.json("/api/addons")).addons || []).find((a) => a.id === "acemusic");
     t.log("the add-on: " + (add ? (add.installed ? "ready" : "not ready - " + (add.note || "").slice(0, 160)) : "not listed"));
   } });
+  ST.manual("3.369.0", "audiocpp-own-build", "downloads bitGen's audio.cpp build (about 300 + 550 MB) - press Install yourself");
+  ST.manual("3.369.0", "audiocpp-first-song", "renders a song on your graphics card - the self-test never starts GPU work");
+  ST.manual("3.369.0", "audiocpp-release", "on GitHub - look at the bitGen repo's Releases");
   ST.manual("3.368.0", "aceflash-ready-made", "downloads audio.cpp's release (about 300 MB, then 550 MB of CUDA DLLs if it carries ACE Music) - press Install yourself");
   ST.manual("3.368.0", "aceflash-checked", "follows an Install that checked audio.cpp's release - look at the add-on's state line after one");
   ST.manual("3.368.0", "aceflash-comfy-gguf", "needs your own GGUF in a ComfyUI models folder - look at Settings ▸ Add-ons yourself");

@@ -12387,6 +12387,21 @@ It downloads the program first (about 300 MB) and checks it, and only then fetch
   --includeRecommended"`), and for an NVIDIA card the CUDA toolkit (`winget install Nvidia.CUDA`, 12.8 or newer for an RTX 50).
 - A GGUF already in a ComfyUI models folder now shows as present in the add-on (since 3.366.0 it was already used from there).
 
+### 🎵 bitGen builds audio.cpp for ACE Music V1 Flash (3.369.0)
+
+ACE Music is on audio.cpp's main branch but not in one of its releases yet, so there was no ready-made audio.cpp that could play it. bitGen
+now **builds audio.cpp itself**. A GitHub workflow in the bitGen repo (`.github/workflows/audiocpp.yml`) builds the audio.cpp commit named in
+`misc/audiocpp-build.json` for Windows, with **CUDA 13.3** (RTX 20 to 50, a driver of 580 or newer) and **CUDA 12.4** (older cards and
+drivers). It uses the same steps as audio.cpp's own release job, refuses a build that doesn't contain ACE Music, and publishes the zips as
+a pre-release of the bitGen repo (tag `audiocpp-<commit>`). audio.cpp's Apache-2.0 licence ships in each zip.
+
+**Settings ▸ Add-ons ▸ 🎵 ACE Music V1 Flash ▸ Install** now checks audio.cpp's newest release first, then bitGen's build, and takes the
+first one that carries ACE Music. It downloads the program, checks it, then fetches the CUDA runtime files. No CMake or compiler is needed.
+Each release it found without ACE Music is remembered and not downloaded again. Once audio.cpp ships ACE Music in a release of its own,
+Install takes that instead.
+
+To build a newer audio.cpp commit, change `ref` in `misc/audiocpp-build.json` and push to main (or run the workflow by hand).
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

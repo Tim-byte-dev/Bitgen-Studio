@@ -29,5 +29,8 @@ jobs:
         with:
           python-version: "3.11"
       - run: npm ci --no-audit --no-fund
+      # 3.369.0: the CJK fonts test-pp331600 finds on a real machine (IPA Gothic TrueType + Noto Sans CJK CFF - the drawing .pdf's
+      # Chinese / Japanese text); the runner has none, so every push since 3.316.0 failed on that one check
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-ipafont-gothic fonts-noto-cjk
       - run: bash scripts/check-gitignore.sh
       - run: bash scripts/ci-units.sh

@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.369.0": [
+      {
+        "id": "audiocpp-own-build",
+        "text": "Settings ▸ Add-ons ▸ 🎵 ACE Music V1 Flash ▸ Install on Windows with an NVIDIA card: audio.cpp's own release has no ACE Music, so it downloads bitGen's build (audio.cpp audiocpp-e6f39a4, CUDA 13.3 for an RTX 50) - no CMake or compiler; the state then says ready",
+        "where": "Settings ▸ Add-ons ▸ 🎵 ACE Music V1 Flash ▸ Install"
+      },
+      {
+        "id": "audiocpp-first-song",
+        "text": "Music docker ▸ the ACE Music V1 Flash style, a caption + lyrics ▸ Generate: a song in Gallery ▸ Audio (the log shows [worker] engine=audiocpp and --backend cuda)",
+        "where": "Music docker ▸ Generate"
+      },
+      {
+        "id": "audiocpp-release",
+        "text": "github.com/Tim-byte-dev/Bitgen-Studio ▸ Releases: \"audio.cpp e6f39a4 for Windows (CUDA) - ACE Music\" (a pre-release) holds the CUDA 13.3 and 12.4 zips with audio.cpp's licence",
+        "where": "GitHub ▸ the bitGen repo ▸ Releases"
+      }
+    ],
     "3.368.0": [
       {
         "id": "aceflash-ready-made",
