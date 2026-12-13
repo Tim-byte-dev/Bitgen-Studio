@@ -54,7 +54,8 @@
       if (!S.w) return { picture: null, layers: [], note: "no picture open" };
       const act = E.layer ? E.layer() : null, last = S.undo && S.undo.length ? S.undo[S.undo.length - 1] : null;
       let layers = []; try { layers = bg().layers(); } catch (e) { layers = (S.layers || []).map((l, index) => ({ index, name: l.name, type: l.type })); }
-      return { picture: { w: S.w, h: S.h, name: S.name || "" }, layers, picked: act ? act.name : null, selection: selBox(), lastStep: last ? (last.label || last.t || "") : "", undoSteps: S.undo ? S.undo.length : 0 };
+      const bx = S.boxNet, box = bx ? { name: bx.name, outsidePage: bx.outside === "top" ? "top face" : "underside", panels: (bx.panels || []).filter((q) => !q.hidden).map((q) => q.name), page: S.pages && S.pages.list ? (S.pages.list[S.pages.cur] || {}).name : "" } : undefined;   // 3.360.0: a box document says so
+      return { picture: { w: S.w, h: S.h, name: S.name || "" }, layers, picked: act ? act.name : null, selection: selBox(), lastStep: last ? (last.label || last.t || "") : "", undoSteps: S.undo ? S.undo.length : 0, box };
     }
     function registry() {
       const P = menuPaths(E.ui && E.ui.MENUS);
@@ -140,6 +141,11 @@
       if (x.do === "editor_design") {                                          // 3.349.0: 🎨 a whole designed piece from a spec (pcdesign.js)
         const PD = root.PCDesign; if (!PD || !PD.build) return { ok: false, why: "the designer (pcdesign.js) is not loaded" };
         try { const r = await PD.build(E, x.spec || {}); await tick(60); return { ok: true, result: JSON.stringify(Object.assign(r, { state: state() })) }; }
+        catch (e) { return { ok: false, why: String(e && e.message || e) }; }
+      }
+      if (x.do === "editor_box") {                                             // 3.360.0: 📦 a whole box from a spec (pcboxdesign.js: Sketcher blank -> net -> panels)
+        const PB = root.PCBoxDesign; if (!PB || !PB.run) return { ok: false, why: "the box designer (pcboxdesign.js) is not loaded" };
+        try { const r = await PB.run(E, x.spec || {}, { generate: x.generate !== false }); await tick(60); return { ok: true, result: JSON.stringify(Object.assign(r, { state: state() })) }; }
         catch (e) { return { ok: false, why: String(e && e.message || e) }; }
       }
       return { ok: false, why: "the image editor does not know " + x.do };

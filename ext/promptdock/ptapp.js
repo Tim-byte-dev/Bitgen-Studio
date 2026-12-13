@@ -30,6 +30,7 @@
     const act = a.action || {};
     if (/^editor_/.test(String(act.do || ""))) {                       // 3.335.0: 🖼 the image editor does it (ext/imageeditdock/pcagent.js)
       if (/^editor_(design|new)$/.test(String(act.do))) await showEditor();   // 3.349.0 (Tim: "open image-editor if it is not open")
+      if (act.do === "editor_box") await showEditor();                   // 3.360.0: 📦 a box - the editor too (pcboxdesign.js starts the Sketcher itself)
       if (!root.PCAgent || typeof root.PCAgent.act !== "function") return post("/api/agent/answer", { id: a.id, ok: false, why: "the 🖼 image editor is not loaded on this page" });
       let r; try { r = await root.PCAgent.act(act); } catch (e) { r = { ok: false, why: String(e && e.message || e) }; }
       return post("/api/agent/answer", Object.assign({ id: a.id }, r));

@@ -244,6 +244,18 @@
     if (!ok) throw new Error("the layers could not be added");
     return { made, waits };
   }
+  /** a picture cover-fitted into its box, clipped to its shape; 3.360.0: p.rot (a box panel turned a quarter-turn - pcboxdesign.js) =
+   *  the picture laid out upright in the panel (lw × lh) and turned with it, so it reads upright when the box is folded */
+  function drawCover(g, img, p) {
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, rot = +p.rot || 0;
+    const w = rot ? +p.lw || p.box.w : p.box.w, h = rot ? +p.lh || p.box.h : p.box.h, k = Math.max(w / iw, h / ih), dw = iw * k, dh = ih * k;
+    g.save();
+    if (rot) { g.translate(p.box.x + p.box.w / 2, p.box.y + p.box.h / 2); g.rotate(rot * Math.PI / 180); clipBox(g, { x: -w / 2, y: -h / 2, w, h, shape: p.shape, radius: p.radius }); g.drawImage(img, -dw / 2, -dh / 2, dw, dh); }
+    else { clipBox(g, Object.assign({}, p.box, { shape: p.shape, radius: p.radius })); g.drawImage(img, p.box.x + (p.box.w - dw) / 2, p.box.y + (p.box.h - dh) / 2, dw, dh); }
+    g.restore();
+  }
+  /** 3.360.0: pictures another builder queued (a box's panels - pcboxdesign.js) - they land like a design's own */
+  function expect(list, docName) { for (const w of list || []) pending.push(Object.assign({ doc: docName || "", at: Date.now() }, w)); return pending.length; }
   function clipBox(g, b) {
     g.beginPath();
     if (b.shape === "ellipse") g.ellipse(b.x + b.w / 2, b.y + b.h / 2, Math.max(1, b.w / 2), Math.max(1, b.h / 2), 0, 0, Math.PI * 2);
@@ -274,16 +286,15 @@
     if (!L) {                                                                // 3.350.0: its layer is on another page (a card's back) - drawn there, in place
       const pg = E.pages && E.pages.list ? E.pages.list().find((x) => x && x.st && x.st.layers && x.st.layers.some((y) => y.id === p.id)) : null, PL = pg ? pg.st.layers.find((y) => y.id === p.id) : null;
       if (!PL || !PL.canvas) { pending.splice(i, 1); return false; }
-      const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = Math.max(p.box.w / iw, p.box.h / ih), dw = iw * k, dh = ih * k, g = PL.canvas.getContext("2d");
+      const g = PL.canvas.getContext("2d");
       if (p.id !== pg.st.layers[0].id) g.clearRect(0, 0, PL.canvas.width, PL.canvas.height);
-      g.save(); clipBox(g, Object.assign({}, p.box, { shape: p.shape, radius: p.radius })); g.drawImage(img, p.box.x + (p.box.w - dw) / 2, p.box.y + (p.box.h - dh) / 2, dw, dh); g.restore();
+      drawCover(g, img, p);
       PL.ver = (PL.ver || 0) + 1; pg.thumb = null; pending.splice(i, 1);
       say(E, `🎨 the AI picture is in "${p.name}" on ${pg.name}${pending.length ? ` - ${pending.length} more on the way` : " - the design is complete"}`);
       return true;
     }
     const was = S.active; S.active = S.layers.indexOf(L);
-    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, k = Math.max(p.box.w / iw, p.box.h / ih), dw = iw * k, dh = ih * k;
-    const ok = E.pxOp("🎨 " + p.name + " (AI picture)", (c, g) => { if (p.id !== S.layers[0].id) g.clearRect(0, 0, c.width, c.height); g.save(); clipBox(g, Object.assign({}, p.box, { shape: p.shape, radius: p.radius })); g.drawImage(img, p.box.x + (p.box.w - dw) / 2, p.box.y + (p.box.h - dh) / 2, dw, dh); g.restore(); });
+    const ok = E.pxOp("🎨 " + p.name + " (AI picture)", (c, g) => { if (p.id !== S.layers[0].id) g.clearRect(0, 0, c.width, c.height); drawCover(g, img, p); });
     S.active = Math.min(was, S.layers.length - 1); if (E.refresh) E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel();
     pending.splice(i, 1);
     if (ok) say(E, `🎨 the AI picture is in "${p.name}"${pending.length ? ` - ${pending.length} more on the way` : " - the design is complete"}`);
@@ -308,5 +319,5 @@
     }, null, ["File", "file.new"]);
     E.design = { build: (s, o) => build(E, s, o), fromBrief: (b) => fromBrief(E, b), takeGenerated: (i, img) => takeGenerated(E, i, img) };
   }
-  root.PCDesign = Object.assign({ build, takeGenerated, fromBrief, install, pending: () => pending.slice(), queueAll }, pure);
+  root.PCDesign = Object.assign({ build, takeGenerated, fromBrief, install, pending: () => pending.slice(), queueAll, expect, drawCover, styleOf, cssFont, clipBox, paintBg }, pure);   // 3.360.0: + expect / drawCover / the builders' helpers (pcboxdesign.js)
 })(typeof window !== "undefined" ? window : globalThis);

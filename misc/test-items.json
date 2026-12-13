@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.360.0": [
+      {
+        "id": "box-goal",
+        "text": "🎯 Goal: \"a box for 6 handmade soaps, eco brand Fern & Stone, greens and kraft\" - the plan is ONE editor_box step: a 📐 box appears in the Sketcher, the image editor opens it and every panel is designed (brand, product, copy, a [Barcode] area, a hero picture)",
+        "where": "Chat ▸ 🎯 goal"
+      },
+      {
+        "id": "box-upright",
+        "text": "In that box, look at the Top panel: its text and pictures are laid out turned 180° on the page - fold the 📦 box preview and they read upright from the front; nothing sits in the red 3 mm band",
+        "where": "Image editor ▸ 📦 Box preview ▸ Closed"
+      },
+      {
+        "id": "box-brief",
+        "text": "File ▸ 📦 Design a Box from a Brief… without a goal: describe a gift tray for chocolates - a tray (+ lid) is made, its walls and bottom designed; the AI pictures land in their panels when Generate finishes, turned with the panel",
+        "where": "Image editor ▸ File ▸ 📦 Design a Box from a Brief…"
+      }
+    ],
     "3.359.0": [
       {
         "id": "panel-guides",

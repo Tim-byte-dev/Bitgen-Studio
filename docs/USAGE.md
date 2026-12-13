@@ -12204,6 +12204,31 @@ The box preview's **▦ Panel…** list selects a panel by name on the page in f
 which panel it selected. A net from the Sketcher's own sheet metal has no names yet: its biggest panel is the **Main panel**,
 the others **Panel 1, 2 …**.
 
+### 🎯 Goal mode designs the box: a brief -> a box, every panel designed (3.360.0)
+
+Say what the box is for and the studio does a packaging designer's job with its own tools. In a **🎯 goal** ("a box for 6 handmade
+soaps, eco brand Fern & Stone, greens and kraft") the plan is one **editor_box** step, or without a goal use **File ▸ 📦 Design a Box
+from a Brief…** in the image editor:
+
+1. **The box.** The designer LLM picks the style (reverse tuck end, straight tuck end, tray + lid, sleeve), the **inside size** that holds
+   the product with a little room, and the stock. The **📐 Box generator** makes the flat blank in the Sketcher (the Sketcher starts by
+   itself if it was not open).
+2. **The dieline in the image editor.** Its **📦 Net & mockup** sends it to the image editor: the Outside and Inside pages, the ▦ Panels
+   guides, the ✂ dieline and the folding box preview, as when you do it by hand.
+3. **Every panel designed, the right way up.** The Front sells (brand, product name, a hero picture, what is inside), the Back tells
+   (your description, a white **[Barcode]** area), the sides repeat the brand and carry the ingredients, the Top shows the brand, the
+   Bottom carries the small print. Each panel is laid out **in its own upright frame**: a lid that reads toward the back is set turned
+   180° on the page, a tray's end wall a quarter turn, so the text reads upright when the box is folded. Nothing goes into the red 3 mm
+   safe band. Text sizes are real millimetres (a brand 6-20 mm, body 2.5-3.5, small print at least 1.8). The outside colour fills the
+   flaps and edges, and the Inside page gets its own colour.
+4. **The pictures.** AI pictures (a hero on the Front, a panel's background) go through the prompt docker's **Generate** and land in
+   their own layers, turned with their panel.
+
+Every layer is named for its panel and part (**Front · Brand**, **Back · Barcode** …) and they all sit in **one undo step**, above the
+artwork and under the guide and dieline layers. Change anything as usual, then **📤 Put on the box** to see it on the Sketcher's
+mockup and print it. Nothing personal or official is made up: a missing barcode, weight, address or ingredient list stays a
+**[placeholder]**.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
