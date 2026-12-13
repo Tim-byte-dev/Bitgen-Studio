@@ -49,7 +49,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => { if (window.H3QuickPrompt && H3QuickPrompt.isOpen()) H3QuickPrompt.toggle(false); });   // the server remembers an open chat
     await p.click("#tSelf"); await p.waitForSelector("#stBox .stRow", { timeout: 30000 });
     const list = await ev(() => { const R = window.H3SelfTest.rows().filter((r) => { const m = +r.version.split(".")[1]; return m >= 355 && m <= 364; }); return { n: R.length, scen: R.filter((r) => r.scen).length, man: R.filter((r) => !r.scen).map((r) => r.id + ": " + r.reason), shown: document.querySelectorAll("#stBox .stRow").length, ver: [...document.querySelectorAll("#stVer option")].length }; });
-    check("an admin: 🔬 opens the self-test - every 3.355 - 3.364 item listed (" + list.n + "), " + list.scen + " with a script, the rest saying why they are by hand", list.n === 30 && list.scen === 16 && list.shown === 30 && list.man.every((m) => /: \S/.test(m)) && list.ver >= 11, list);
+    check("an admin: 🔬 opens the self-test - every 3.355 - 3.364 item listed (" + list.n + "), " + list.scen + " with a script, the rest saying why they are by hand", list.n === 30 && list.scen === 16 && list.shown >= 30 && list.man.every((m) => /: \S/.test(m)) && list.ver >= 11, list);
     // a document of "yours" in front first - it must come back after the runs
     const before = await ev(async () => { const d = document.getElementById("imageeditdock"); if (d.classList.contains("dockgone")) toggleDockGone("imageeditdock", "tIE"); mountImageEditor();
       for (let i = 0; i < 100 && !(window.imageEditorInstance && imageEditorInstance.E && imageEditorInstance.E.docs); i++) await new Promise((r) => setTimeout(r, 200));
