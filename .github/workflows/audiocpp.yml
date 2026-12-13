@@ -40,7 +40,7 @@ jobs:
     needs: pin
     if: ${{ needs.pin.outputs.exists != 'true' }}
     runs-on: windows-2022
-    timeout-minutes: 180
+    timeout-minutes: 350          # the CUDA build of every audio.cpp family for 6 architectures runs long (the first took over an hour)
     strategy:
       fail-fast: false
       matrix:
@@ -75,7 +75,7 @@ jobs:
             -DAUDIOCPP_VERSION=main-${{ needs.pin.outputs.short }} ^
             -DAUDIOCPP_DEPLOYMENT_BUILD=ON -DAUDIOCPP_BUILD_NATIVE_MODEL_MANAGER=ON -DCUDAToolkit_ROOT="%CUDA_PATH%"
           if errorlevel 1 exit /b 1
-          cmake --build build --config Release -j %NUMBER_OF_PROCESSORS% --target audiocpp_cli audiocpp_gguf
+          cmake --build build --config Release -j %NUMBER_OF_PROCESSORS% --target audiocpp_cli
       - name: Check ACE Music is in it
         shell: pwsh
         working-directory: build/bin
