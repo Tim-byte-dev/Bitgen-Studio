@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.376.0": [
+      {
+        "id": "ie-live-corners",
+        "text": "Image editor: a rectangle / polygon / pen path picked with the Move, Shape or Pen tool - a small ◎ sits inside each sharp corner. Drag it in = a round corner; Alt + drag = an inverted round corner; Alt + double-click and drag = a chamfer; Shift + drag = every corner; drag a rounded corner's ◎ again to change it (back out = sharp)",
+        "where": "Image editor ▸ a shape / pen path ▸ its corner ◎"
+      },
+      {
+        "id": "ie-live-corners-drag",
+        "text": "The same drags on a vector line or an open pen path (its middle corners), and Ctrl+Z after each drag - one step back each",
+        "where": "Image editor ▸ Pen / Line"
+      }
+    ],
     "3.375.0": [
       {
         "id": "ws-cfx-setting",

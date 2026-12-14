@@ -168,7 +168,7 @@
     "pcdocfig.js",
     "pcdocmargins.js",
     "pcdoctpl.js",
-    "pcsite.js", "pcpageprops.js", "pccalendar.js", "pcviews.js", "pccreate.js", "pcbizinfo.js", "pcpropsauto.js", "pcpickmove.js", "pcwebai.js", "pcquickbar.js", "pccardlist.js", "pccardsheet.js",
+    "pcsite.js", "pcpageprops.js", "pccalendar.js", "pcviews.js", "pccreate.js", "pcbizinfo.js", "pcpropsauto.js", "pcpickmove.js", "pclivecorner.js", "pcwebai.js", "pcquickbar.js", "pccardlist.js", "pccardsheet.js",
     "pcuelive.js",
     "pctabdock.js",
     "pccoldock.js",

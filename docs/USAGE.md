@@ -12549,6 +12549,20 @@ The same safety rules apply: addresses on this computer or your network are neve
 pages are read as text only (scripts dropped), nothing is downloaded or run. Camoufox's own usage reports are switched off. Some search
 engines' terms do not allow automated searching - it is your choice to turn it on.
 
+### ◎ Live corners: round, inverted round, chamfer (3.376.0)
+
+Pick a rectangle, polygon, triangle, vector line or pen path with the **Move tool**, the **Shape tool**, a **Pen tool** or the **Direct /
+Path Selection tool**: a small **◎** sits just inside every sharp corner (two straight sides). The three corner tricks from the design apps:
+- **Drag the ◎ in** - a **round** corner; the further you drag, the bigger it gets (its size shows beside the corner).
+- **Alt + drag** - an **inverted round** corner: a round bite out of the corner.
+- **Alt + double-click, then drag** - a **chamfer**: a straight cut.
+- **Shift** with any of them - every corner of the shape at once.
+
+A changed corner keeps its ◎ (at the middle of the curve or cut): drag it again to change the size, back out past the corner to make it
+sharp again; Alt + click it to switch it to inverted (Alt + double-click: chamfer) at the same size. A rectangle or polygon becomes a path
+the first time, its fill and outline kept. Each drag is one step in the History (Ctrl+Z). Curved corners and the ends of an open path have
+no ◎.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

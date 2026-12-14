@@ -1149,6 +1149,7 @@ A layered picture editor with selections, retouching, smart objects, type, vecto
 - **Vector masks** — reveal all, hide all, the current path; density, feather, invert, link and rasterize. *Where:* Layer > Vector Mask. *Since:* 2.421.0
 - **Paths follow the picture** — crop, canvas size, image size and rotate move the paths too. *Where:* the image editor. *Since:* 2.421.0
 - **Round corners on any path** — round the picked corners of a path, a joined shape or a vector mask. *Where:* Direct Selection, the Radius box. *Since:* 2.466.0
+- **◎ Live corners: round, inverted round, chamfer** — with a shape, vector line or pen path picked (Move, Shape, Pen or Direct / Path Selection tool) a ◎ sits inside each sharp corner: drag it in for a round corner, Alt + drag for an inverted round corner, Alt + double-click and drag for a chamfer, Shift for every corner; a changed corner keeps its ◎ to resize it (back out = sharp) or switch its kind; one undo step per drag. *Where:* Image editor ▸ a shape / pen path ▸ its corners. *Since:* 3.376.0
 
 ### Vector lines and drawing tools
 
