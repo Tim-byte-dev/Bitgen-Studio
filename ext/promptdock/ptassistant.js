@@ -14,6 +14,7 @@
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   function cardHtml(s, i) {
     const bad = !!s.error;
+    if (s.done) return `<div class="pacard" data-i="${i}" style="margin:6px 0 2px;padding:6px 8px;border:1px solid var(--line,#3a342a);border-radius:8px;opacity:.85">📅 <b class="patitle">${esc(s.title)}</b> · <span class="padone dim" style="font-size:11px">${esc(s.done)}</span></div>`;   // 3.383.0: decided (kept when the chat repaints)
     return `<div class="pacard" data-i="${i}" style="margin:6px 0 2px;padding:6px 8px;border:1px solid var(--tiger,#f59e2c);border-radius:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">`
       + `<span>📅 <b class="patitle">${esc(s.title)}</b> · <span class="pawhen">${esc(bad ? s.when : s.said)}</span>${bad ? ` <span class="dim">(${esc(s.error)})</span>` : ""}</span>`
       + `<span class="pabtns" style="margin-left:auto;display:inline-flex;gap:4px">`
@@ -36,22 +37,23 @@
   function tell(who, line) {   // the decision goes into the talk's turns, so the Assistant's next answer knows it
     try { const T = root.H3Talk && root.H3Talk.turns; if (T) { (T[who] = T[who] || []).push({ role: "user", content: line }); } } catch (e) { /* fine */ }
   }
-  function cards(el, list, who) {
+  function cards(el, list, who, opt) {   // opt.onDecide(line): where the decision goes (the quick prompt's talk); else H3Talk's turns
     const box = el.querySelector(".ctext") || el;
     const wrap = root.document.createElement("div"); wrap.className = "pacards";
     wrap.innerHTML = list.map(cardHtml).join(""); box.appendChild(wrap);
     wrap.querySelectorAll(".pacard").forEach((c) => {
       const s = list[+c.dataset.i], q = (k) => c.querySelector(k);
-      const done = (t) => { q(".pabtns").hidden = true; q(".pamovebox").hidden = true; q(".padone").hidden = false; q(".padone").textContent = t; c.style.opacity = "0.85"; };
+      if (s.done) return;
+      const done = (t) => { s.done = t; q(".pabtns").hidden = true; q(".pamovebox").hidden = true; q(".padone").hidden = false; q(".padone").textContent = t; c.style.opacity = "0.85"; };
       const add = async (ev, kind) => {
         try {
           await api("/api/calendar/event", { cal: "personal", event: { title: s.title, start: ev.start, end: ev.end, allDay: ev.allDay } });
-          done(`✓ in your calendar - ${ev.said}`); tell(who, decisionLine(kind, s, ev.said));
+          done(`✓ in your calendar - ${ev.said}`); (opt && opt.onDecide ? opt.onDecide : (l) => tell(who, l))(decisionLine(kind, s, ev.said));
           if (root.H3Calendar && root.H3Calendar.refresh) root.H3Calendar.refresh();
         } catch (e) { done("⚠ " + e.message); }
       };
       q(".paok").onclick = () => add(s, "ok");
-      q(".pano").onclick = () => { done("✗ not added"); tell(who, decisionLine("no", s)); };
+      q(".pano").onclick = () => { done("✗ not added"); (opt && opt.onDecide ? opt.onDecide : (l) => tell(who, l))(decisionLine("no", s)); };
       q(".pamove").onclick = () => { q(".pamovebox").hidden = false; q(".pawords").focus(); };
       let parsed = null, t = 0;
       q(".pawords").addEventListener("input", () => {

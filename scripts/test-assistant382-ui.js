@@ -36,6 +36,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForFunction(() => window.H3Talk.who() === "UI382 Asst", null, { timeout: 5000 }).catch(() => null);
     const w = await ev(() => ({ who: window.H3Talk.who(), on: window.H3Talk.on(), note: document.getElementById("calNote").textContent }));
     check("📅 🗂 Assistant: makes the Assistant (POST /api/assistant/ensure) and opens the talk with it; says to pick its 🧠 LLM", ensured === 1 && w.who === "UI382 Asst" && w.on && /pick its 🧠 LLM/.test(w.note), w);
+    // the chat docker big and on top - another test can leave it 60 px high (docker_status.json), where the cards cannot be clicked
+    await ev(() => { const d = document.getElementById("chatdock"); if (d.classList.contains("dockgone")) toggleDockGone("chatdock", "tX_chatdock"); if (d.classList.contains("collapsed")) toggleCollapse("chatdock");
+      document.querySelectorAll(".h3fp.dfm-float, .secfloat.dfm-float").forEach((x) => { x.style.display = "none"; }); d.style.cssText += ";position:fixed;left:10px;top:40px;width:1100px;height:900px;z-index:60"; });
     await ev(() => chatSend("plan my week"));
     await p.waitForFunction(() => document.querySelectorAll("#chatlog .pacard").length === 3, null, { timeout: 8000 });
     const c0 = await ev(() => { const last = [...document.querySelectorAll("#chatlog .cm.assistant")].pop(); return { who: last.querySelector(".who").textContent, text: last.querySelector(".ctext").textContent, cards: [...last.querySelectorAll(".pacard")].map((c) => c.querySelector(".patitle").textContent + " / " + c.querySelector(".pawhen").textContent) }; });

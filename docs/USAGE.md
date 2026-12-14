@@ -13878,8 +13878,17 @@ The **📅 Calendar** docker (its button on the bottom bar) is a calendar of you
 
 The **🗂 Assistant** is a character of its own (its own LLM and memory, like any character) that keeps your **📅 Calendar** with you.
 
-- **📅 Calendar ▸ 🗂 Assistant** makes it the first time and opens the chat talking with it. Pick its **🧠 LLM** beside its name
-  (any model in your LLM folder - it runs on this computer, so your calendar never leaves it).
+- **📅 Calendar ▸ 🗂 Assistant** - or the **✨ quick prompt's 🎭 ▾ ▸ 🗂 Add your assistant (Samantha Guy)…** - makes her the first time
+  and opens the talk with her. Pick her **🧠 LLM** (any model in your LLM folder - it runs on this computer, so your calendar never leaves
+  it).
+- **Samantha Guy - Sam** (3.383.0) is your executive assistant and the academic director of a small pathway college in Canberra. She
+  comes with **29 notes** written from the official sites on 15 Dec 2026: Australian employment law as it applies in the ACT (the Fair Work
+  Act and National Employment Standards, the Educational Services (Post-Secondary Education) Award, the 1 July 2026 minimum wage and
+  thresholds, Payday Super, casuals, dismissal, parental leave, ACT long service leave, public holidays, WHS, workers compensation, Working
+  with Vulnerable People), the ESOS / CRICOS rules and their 2025-27 changes, TEQSA / ASQA standards, academic governance, assessment and
+  academic integrity, students at risk and under 18, and an executive assistant's board, diary and correspondence work. She answers from
+  them, gives the figure and where it comes from, and says when something needs checking with Fair Work, the regulator or a lawyer - they
+  are general information, not legal advice. Type another name in the box to make an assistant without Sam's notes.
 - It sees the **next 7 days** of your calendars (times, places, tentative ones, repeats) each time you talk - ask "what's on this
   week?", "am I free on Thursday afternoon?", "find me time for a haircut".
 - When it suggests an event, a **card** comes under its answer: **✓ Agree** puts it in My calendar; **✎ Another time** - type when in

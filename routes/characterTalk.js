@@ -18,7 +18,8 @@ function mount(app) {
   const send = (res, e) => res.status(e.status || 500).json({ ok: false, error: String((e && e.message) || e) });
   // 3.382.0: 🗂 make (or find) the Assistant character - its own LLM is picked on it like any character's (lib/assistantCal.js)
   app.post("/api/assistant/ensure", (req, res) => {
-    try { const r = require("../lib/assistantCal").ensure((req.body || {}).project || undefined); res.json({ ok: true, name: r.profile.name, made: r.made, llm_file: r.profile.llm_file || "" }); }
+    try { const b = req.body || {}; const r = require("../lib/assistantCal").ensure(b.project || undefined, b.name ? String(b.name).slice(0, 80) : undefined, { speaksAs: b.speaksAs });
+      res.json({ ok: true, name: r.profile.name, made: r.made, llm_file: r.profile.llm_file || "", speaksAs: (r.profile.bitgen || {}).speaksAs || "", pack: r.pack }); }
     catch (e) { res.status(e.status || 500).json({ error: String(e.message || e) }); }
   });
   app.post("/api/characters/talk", async (req, res) => {

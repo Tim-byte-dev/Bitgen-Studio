@@ -59,7 +59,7 @@ const NAME = "Asst382 Test", OTHER = "Asst382 Other", ENS = "Asst382 Ensure";
     const r2 = await M.talk({ BASE: ROOT, llmPaths: () => ({ dir: os.tmpdir() }) }, { name: OTHER, text: "hello", turns: [], now: NOW, complete });
     check("another character sees no calendar and its SUGGEST-looking text stays as it is", !/TIM'S CALENDAR/.test(seen) && /SUGGEST: Haircut/.test(r2.reply) && !(r2.suggestions || []).length, r2);
     const e1 = A.ensure(undefined, ENS), e2 = A.ensure(undefined, ENS);
-    check("ensure: makes the assistant character once (assistant: true, its persona), the second time finds it", e1.made && !e2.made && e1.profile.assistant === true && /personal assistant/.test(e1.profile.persona) && e2.profile.name === e1.profile.name);
+    check("ensure: makes the assistant character once (assistant: true, its persona), the second time finds it", e1.made && !e2.made && e1.profile.assistant === true && /executive assistant/.test(e1.profile.persona) && e2.profile.name === e1.profile.name);
     // the route
     const H = {}; require(path.join(ROOT, "routes", "characterTalk.js")).mount({ get: (p, ...f) => { H["GET " + p] = f[f.length - 1]; }, post: (p, ...f) => { H["POST " + p] = f[f.length - 1]; } });
     check("POST /api/assistant/ensure is mounted beside the talk", typeof H["POST /api/assistant/ensure"] === "function" && typeof H["POST /api/characters/talk"] === "function");

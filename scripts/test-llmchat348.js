@@ -55,7 +55,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   const QS = fs.readFileSync(path.join(ROOT, "static", "quickchat.js"), "utf8"), QJ = require(path.join(ROOT, "static", "quickchat.js")), RT = fs.readFileSync(path.join(ROOT, "routes", "quickChat.js"), "utf8");
   const opts = QJ.whoOptions([{ name: "Kevin" }, { name: "Ada" }, { name: "Kevin" }], "Kevin"), vals = [...opts.matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
   check("🎭 ▾: 💬 bitGen assistant first, your characters by name (once each), ＋ Add new character… and ⤓ Import character… the last two",
-    vals.join("|") === "|Ada|Kevin|__new|__import" && /value="Kevin" selected/.test(opts) && /＋ Add new character…<\/option><option value="__import">⤓ Import character…<\/option>$/.test(opts), vals);
+    vals.join("|") === "|Ada|Kevin|__assistant|__new|__import" && /value="Kevin" selected/.test(opts) && /＋ Add new character…<\/option><option value="__import">⤓ Import character…<\/option>$/.test(opts), vals);
   check("the quick prompt is the 💬 LLM chat (its title, the status bar's button); a character picked = POST /api/quick/talk, its own conversation, 🧠 Use <LLM> for it; ＋ = the Video docker's NEW, ⤓ = the .zip import",
     /title: "💬 LLM chat"/.test(QS) && /text: "💬 LLM chat" \}\);/.test(QS) && /root\.fetch\("\/api\/quick\/talk"/.test(QS) && /const convo = \(\) => \(S\.who \? "char:" \+ S\.who : S\.ctx\);/.test(QS)
     && /data-qp="usellm"/.test(QS) && /"\/api\/characters\/llm"/.test(QS) && /const b = \$\("chNew"\);/.test(QS) && /H3CharImport\.importFiles/.test(QS) && /app\.post\("\/api\/quick\/talk"/.test(RT));

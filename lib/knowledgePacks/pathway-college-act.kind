@@ -1,0 +1,31 @@
+# 3.383.0 knowledge pack: an executive assistant / academic director of a small pathway college in Canberra (ACT) - written 15 Dec 2026
+# id<TAB>status<TAB>topic<TAB>keywords (only 'ok' is believed - lib/characterMind.js)
+pc-disclaimer	ok	how I use this	advice,legal,lawyer,check,sure,source,disclaimer,law,laws,this,knowledge
+pc-fw-system	ok	employment law	fair,work,act,national,system,nes,award,enterprise,agreement,contract,employment,law,which,laws,apply,private,college,canberra
+pc-nes	ok	employment law	nes,national,employment,standards,leave,hours,notice,redundancy,flexible,minimum,entitlements,brief
+pc-wages-2026	ok	pay	minimum,wage,national,pay,rate,award,4.75,review,much,hourly,rates,july,2026
+pc-award	ok	pay	award,ma000075,post-secondary,elicos,teacher,tutor,general,staff,admin,classification,academic,pathway,college,educational,services,education,2020
+pc-super	ok	pay	super,superannuation,payday,12%,guarantee,stp,qualifying,earnings,clearing,house,july,2026
+pc-hit	ok	dismissal	high,income,threshold,190100,unfair,dismissal,compensation,cap,95050,fixed,term,guarantee,annual,earnings,july,2026
+pc-dismissal	ok	dismissal	dismissal,termination,fire,sack,dismiss,let,performance,misconduct,small,business,code,days,notice,redundancy,warning,underperforming,missing,ending,employment,safely
+pc-casual	ok	employment types	casual,conversion,employee,choice,regular,loading,25%,part,time,permanent,employees
+pc-disconnect	ok	employment law	right,disconnect,after,hours,contact,email,phone,out,weekend
+pc-parental	ok	leave	parental,leave,maternity,paternity,ppl,paid,weeks,baby,adoption,keeping,touch,july,2026
+pc-leave-other	ok	leave	annual,leave,sick,personal,carer,compassionate,family,violence,fdv,cash,out,medical,certificate,domestic
+pc-act-holidays	ok	ACT	public,holiday,holidays,canberra,day,reconciliation,2027,long,weekend,act,calendar,easter,christmas,anzac,labour,king,birthday,next,year
+pc-act-lsl	ok	ACT	long,service,leave,lsl,years,6.0667,pro,rata,act,worksafe,private,sector
+pc-act-whs	ok	ACT	whs,ohs,safety,psychosocial,bullying,worksafe,act,incident,notifiable,risk,hazard,wellbeing,work,health
+pc-act-other	ok	ACT	workers,compensation,insurance,discrimination,human,rights,payroll,tax,wwvp,working,vulnerable,people,background,check,under,other,act,employer,obligations,comp
+pc-noncompete	ok	employment law	non-compete,restraint,trade,non,solicitation,poaching,contract,clause,clauses,proposed,2027,ban
+pc-records	ok	employment law	payslip,records,years,timesheet,stp,record,keeping,pay,day,employment,payslips,timing
+pc-esos	ok	pathway college	esos,cricos,national,code,overseas,students,international,coe,prisms,tps,tuition,protection,visa,compliance,framework,provider,must
+pc-esos-2026	ok	pathway college	transfer,restriction,months,agent,commission,education,integrity,national,planning,level,295000,npl,cap,new,provider,asqa,suspension,recent,esos,international,changes,2025-2027
+pc-pathway-model	ok	pathway college	pathway,foundation,diploma,articulation,university,elicos,english,entry,credit,guaranteed,progression,college,works
+pc-regulators	ok	pathway college	teqsa,asqa,hesf,threshold,standards,rtos,2025,elicos,registration,audit,regulator,regulates,regulated,diploma,foundation,course,accredit,accreditation,regulators
+pc-academic-gov	ok	academic director	academic,board,governance,course,approval,review,moderation,benchmarking,policy,quality,committee,minutes,director,job
+pc-assessment	ok	academic director	assessment,moderation,academic,integrity,plagiarism,contract,cheating,genai,chatgpt,misconduct,exam,grades,incl.
+pc-student-risk	ok	academic director	risk,course,progress,unsatisfactory,attendance,intervention,intention,report,welfare,support,show,cause,missing,misses,absent,absence,class,classes,failing,fails,struggling,student,students
+pc-under18	ok	pathway college	under,minor,welfare,homestay,guardian,caap,child,safe,safety,carer,students
+pc-ea-diary	ok	executive assistant	diary,calendar,meeting,board,agenda,minutes,papers,schedule,travel,priorities,executive,assistant,meetings
+pc-ea-comms	ok	executive assistant	email,letter,draft,correspondence,confidential,privacy,records,tone,reply,complaint,stakeholder,executive,assistant,confidentiality
+pc-recruitment	ok	employment law	recruit,hire,hiring,interview,offer,letter,contract,onboarding,probation,visa,work,rights,vevo,teacher,qualifications,recruiting,staff,well

@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.383.0", "sam-add", "Sam answers with your LLM on your computer - add her and pick her 🧠 LLM (test-sam383-ui checks the 🗂 item, the name box and that she is made)");
+  M("3.383.0", "sam-know", "what she says depends on your LLM - ask her a few college / ACT questions (test-sam383 checks her 29 notes are found for 12 everyday questions and reach her prompt)");
+  M("3.383.0", "sam-cards", "needs your LLM - ask her to book something in the quick prompt (test-sam383-ui checks the cards, the calendar and the saved decision with a stand-in answer)");
   M("3.382.0", "pa-make", "the Assistant answers with your LLM on your computer - make it, pick its 🧠 LLM and ask about your week (test-assistant382-ui checks the button and the talk with a stand-in answer)");
   M("3.382.0", "pa-suggest", "what it suggests depends on your LLM - ask it to book something and use the cards (test-assistant382 / -ui check the SUGGEST lines, the cards and the calendar with stand-ins)");
   M("3.382.0", "pa-remember", "needs your LLM - ask it what you decided after using a card (test-assistant382 checks what goes into its history)");

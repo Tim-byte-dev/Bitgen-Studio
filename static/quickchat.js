@@ -117,6 +117,7 @@
     const names = [...new Set((chars || []).map((c) => String((c && c.name) || c || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     return `<option value=""${picked ? "" : " selected"}>💬 bitGen assistant</option>`
       + (names.length ? `<optgroup label="🎭 Your characters - specialists">${names.map((n) => `<option value="${e(n)}"${n === picked ? " selected" : ""}>🎭 ${e(n)}</option>`).join("")}</optgroup>` : "")
+      + `<option value="__assistant">🗂 Add your assistant (Samantha Guy)…</option>`   // 3.383.0 (Tim: "let the quickprompt docker add the new assistant call her Samantha Guy")
       + `<option value="__new">＋ Add new character…</option><option value="__import">⤓ Import character…</option>`;
   }
   const api = { CTX, TYPES, HOSTS, promptOf, ctxFromIds, typesFor, startCtx, gmOf, readLines, clampIn, IE_OPS, editOptions, whoOptions };
@@ -196,6 +197,7 @@
       const v = w.value;
       if (v === "__new") { w.value = S.who; addNew(); return; }
       if (v === "__import") { w.value = S.who; importChars(); return; }
+      if (v === "__assistant") { w.value = S.who; addAssistant(); return; }
       setWho(v);
     };
     // 3.352.0 (Tim: "Add right click context next to a characters name in the dropdown (llmchat) to edit the character, add llm dropdown
@@ -224,6 +226,19 @@
     if (root.H3QpWho) root.H3QpWho.fillLlm(S.who);                         // 3.352.0 🧠
   }
   /** ＋ Add new character: the Video docker's NEW (its dialog) */
+  /** 3.383.0 🗂 make (or find) the assistant - Samantha Guy, called Sam, who knows the college + ACT employment law (lib/assistantCal.js) -
+   *  and talk with her here; a name typed instead makes an assistant of that name */
+  async function addAssistant() {
+    const nm = root.prompt ? root.prompt("Your assistant's name (she sees your 📅 calendar and suggests events; Samantha Guy - Sam - knows the college and ACT employment law):", "Samantha Guy") : "Samantha Guy";
+    if (nm == null || !String(nm).trim()) return null;
+    try {
+      const go = async () => { const r = await root.fetch("/api/assistant/ensure", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: String(nm).trim() }) }); const j = await r.json(); if (!r.ok || j.ok === false) throw new Error(j.error || "HTTP " + r.status); return j; };
+      const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("🗂 making your assistant", go) : await go();
+      await fillWho(true); setWho(j.name);
+      say(`🗂 ${j.speaksAs || j.name} is ${j.made ? "here" : "ready"}${j.pack && j.pack.entries ? ` - ${j.pack.entries} notes on the college and ACT employment law` : ""}${j.llm_file ? "" : " - pick her 🧠 LLM (right-click her name)"}`);
+      return j;
+    } catch (e) { say("🗂 " + (e.message || e), true); return null; }
+  }
   function addNew() {
     const b = $("chNew");
     if (!b) { say("＋ the characters live in the Video docker - open it (its NEW button makes one)", true); return false; }
@@ -345,7 +360,14 @@
     const L = $("qpLog"); if (!L) return;
     L.innerHTML = S.msgs.length ? S.msgs.map(bubble).join("") : S.who ? `<div class="qpempty">🎭 ${esc(S.who)}: ask your specialist (Enter) - it answers with its own LLM, persona and memory; ✨ Generate still makes things for ${esc(CTX[S.ctx])}.</div>`
       : `<div class="qpempty">${esc(CTX[S.ctx])}: chat here (Enter) - the replies come in live - or ✨ Generate straight from the box. Ask how to do anything in bitGen: the assistant reads the Help.</div>`;
+    // 3.383.0 🗂 an assistant's event cards under its answer (ext/promptdock/ptassistant.js); a decision goes into this talk (POST /api/quick/decide)
+    if (root.H3Assistant) S.msgs.forEach((m, i) => { const el = m.cards && L.querySelector(`.qpm[data-i="${i}"]`); if (el) root.H3Assistant.cards(el, m.cards, m.who, { onDecide: (line) => decide(m.who, line) }); });
     L.scrollTop = L.scrollHeight;
+  }
+  function decide(who, line) {
+    if (who === S.who) { S.msgs.push({ role: "user", text: line, note: true }); }
+    root.fetch("/api/quick/decide", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: who, text: line }) }).catch(() => {});
+    root.setTimeout(paint, 0);
   }
   const say = (t, bad) => { const m = $("qpMsg"); if (m) { m.textContent = t || ""; m.style.color = bad ? "#ff8a80" : ""; } };
   function focusBox() { const t = $("qpText"); if (t) setTimeout(() => t.focus(), 30); }
@@ -359,7 +381,7 @@
     let j;
     try { j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("🎭 " + name + " is thinking", go) : await go(); } catch (e) { j = { ok: false, error: e.message || String(e) }; }
     me.thinking = false;
-    if (j && j.ok) { me.text = j.reply; say(""); }
+    if (j && j.ok) { me.text = j.reply; if (j.suggestions && j.suggestions.length) me.cards = j.suggestions; say(""); }   // 3.383.0: 🗂 the assistant's event cards
     else if (j && j.need === "llm") { Object.assign(me, { text: "🧠 " + (j.error || name + " has no LLM of its own yet"), need: name, ask: t }); say(""); }
     else { me.text = "⚠ " + ((j && j.error) || "no answer"); say(name + " did not answer", true); }
     S.busy = false; if (key === convo()) paint();
