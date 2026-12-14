@@ -1,7 +1,8 @@
 /* ext/promptdock/ptweb.js — 2.885.0: 🌐 in the prompt docker's left column turns the LLM's web search on / off for the chat
  * (window.H3WebTools.on() - read by chatPost in static/index.html, the server runs lib/llmAgent.js). While a chat turn runs with
  * it on, the "…thinking" line says what the LLM is doing (searching "…", reading a page). Kept in localStorage h3.chat.web.
- * The tools only search and read (lib/webTools.js) - nothing from the web is downloaded, installed or run. */
+ * The tools only search and read (lib/webTools.js) - nothing from the web is downloaded, installed or run.
+ * 3.379.3: while the tool loop runs, the line has a ⏹ Stop button (POST /api/websearch/stop - the answer comes at once). */
 (function (root) {
   "use strict";
   const doc = root.document, $ = (id) => doc.getElementById(id);
@@ -16,7 +17,8 @@
   function set(v) { try { root.localStorage.setItem(KEY, v ? "1" : "0"); } catch (e) { /* fine */ } paint(); }
   // 2.887.0: the folder's tools (🧰) in the same "…thinking" line
   const FILE_LINE = { file_list: (s) => `📁 looking in ${(s.args && s.args.path) || "the folder"}`, file_read: (s) => `📄 reading ${(s.args && s.args.path) || ""}`, file_search: (s) => `🔍 finding “${(s.args && s.args.pattern) || ""}”`, file_write: (s) => `✏ writing ${(s.args && s.args.path) || ""}`, file_edit: (s) => `✏ changing ${(s.args && s.args.path) || ""}`, run_command: (s) => `▶ running ${(s.args && s.args.command) || ""}`, use_skill: (s) => `📘 reading the skill ${(s.args && (s.args.skill || s.args.name)) || ""}`, app_state: () => "🎛 looking at the app" };
-  const line = (s) => !FILE_LINE[s.tool] && /^app_/.test(s.tool) ? "🎛 " + (s.ok ? s.detail || s.tool.slice(4).replace(/_/g, " ") : s.tool.slice(4).replace(/_/g, " ") + " - " + s.error) : FILE_LINE[s.tool] ? FILE_LINE[s.tool](s) + (s.ok ? (s.detail ? " - " + s.detail : "") : " - " + s.error) : s.tool === "web_download" ? `⬇ downloading${s.ok ? " " + s.detail : " - " + s.error}` : s.tool === "web_search" ? `🌐 searching “${(s.args && s.args.query) || ""}”${s.ok ? " - " + s.detail : " - " + s.error}` : s.tool === "web_read" ? `📄 reading ${(() => { try { return new URL(s.args.url).hostname; } catch (e) { return (s.args && s.args.url) || ""; } })()}${s.ok ? "" : " - " + s.error}` : s.tool;
+  const line = (s) => !FILE_LINE[s.tool] && /^app_/.test(s.tool) ? "🎛 " + (s.ok ? s.detail || s.tool.slice(4).replace(/_/g, " ") : s.tool.slice(4).replace(/_/g, " ") + " - " + s.error) : FILE_LINE[s.tool] ? FILE_LINE[s.tool](s) + (s.ok ? (s.detail ? " - " + s.detail : "") : " - " + s.error) : s.tool === "web_download" ? `⬇ downloading${s.ok ? " " + s.detail : " - " + s.error}` : s.tool === "web_search" ? `🌐 searching “${(s.args && s.args.query) || ""}”${s.ok ? " - " + s.detail : " - " + s.error}` : s.tool === "web_media_search" ? `🖼 finding pictures of “${(s.args && s.args.query) || ""}”${s.ok ? (s.detail ? " - " + s.detail : "") : " - " + s.error}`   // 3.379.3
+    : s.tool === "web_read" ? `📄 reading ${(() => { try { return new URL(s.args.url).hostname; } catch (e) { return (s.args && s.args.url) || ""; } })()}${s.ok ? "" : " - " + s.error}` : s.tool;
   // while a chat turn runs with 🌐 on, the "…thinking" bubble shows the tool loop's steps (GET /api/websearch/activity)
   let polling = false, wasBusy = false, sawDownload = false;
   async function tick() {
@@ -32,6 +34,13 @@
       const el = [...doc.querySelectorAll("#chatlog .cm.assistant")].pop(), txt = el && el.querySelector(".ctext");
       if (j.steps && j.steps.some((x) => x.tool === "web_download" && x.ok)) sawDownload = true;
       if (txt && j.busy && j.steps && j.steps.length && /^…/.test(txt.textContent)) txt.textContent = "…" + j.steps.map(line).join("\n…");
+      // 3.379.3 (Tim: it went from site to site "until i click the abort button" - Abort only stops generations): ⏹ Stop on the line
+      if (el && j.busy && /^…/.test((txt || el).textContent || "") && !el.querySelector(".ptStop")) {
+        const b = doc.createElement("button"); b.type = "button"; b.className = "ghost ptStop"; b.textContent = "⏹ Stop"; b.title = "Stop searching / downloading - the LLM's answer comes at once with what it found so far";
+        b.style.cssText = "margin:4px 0 0;font-size:11px;padding:1px 8px";
+        b.addEventListener("click", async () => { b.disabled = true; b.textContent = "⏹ stopping…"; try { await root.fetch("/api/websearch/stop", { method: "POST" }); } catch (e) { b.disabled = false; b.textContent = "⏹ Stop"; } });
+        el.appendChild(b);
+      }
     } catch (e) { /* the next tick */ } finally { polling = false; }
   }
   function wire() {

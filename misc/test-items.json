@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.379.3": [
+      {
+        "id": "ws-find-thing",
+        "text": "🌐 on: \"find a red sportscar\" (no \"picture\" in it) - up to 4 of the pictures its own picture search found download and show under the answer (it used to refuse them and go from site to site).",
+        "where": "Prompt docker chat ▸ 🌐"
+      },
+      {
+        "id": "ws-stop",
+        "text": "While the chat searches (🌐), the \"…thinking\" line shows the steps (🖼 finding pictures of …) and a ⏹ Stop button - press it: the answer comes at once with what was found so far. A search also answers by itself after about 2½ minutes, and stops trying after two refused downloads.",
+        "where": "Prompt docker chat ▸ the …thinking line"
+      }
+    ],
     "3.379.2": [
       {
         "id": "chat-song-to-music",

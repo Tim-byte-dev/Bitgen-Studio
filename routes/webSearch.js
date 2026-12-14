@@ -5,8 +5,9 @@
 //   2.886.0  GET /api/websearch/searxng {installed, running, url, log, job} · POST /searxng/install | start | stop
 //   3.375.0  GET /api/websearch/camoufox {installed, log, job} · POST /camoufox/install - 🦊 the real browser (test: which camoufox)
 //   GET  /api/websearch/activity              what the chat's tool loop is doing now {busy, steps: [{tool, args, ok, detail}]}
+//   3.379.3  POST /api/websearch/stop          ⏹ the chat's tool loop answers at once with what it found (lib/llmAgent.js o.stopped)
 "use strict";
-const LIVE = { busy: false, steps: [], at: 0 };
+const LIVE = { busy: false, steps: [], at: 0, stop: false };
 function mount(app) {
   const T = () => require("../lib/webTools");
   const wrap = (fn) => async (req, res) => { try { res.json(await fn(req)); } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message || String(e) }); } };
@@ -36,13 +37,15 @@ function mount(app) {
     return { ok: true, job: CJOB };
   }));
   app.get("/api/websearch/activity", (_req, res) => res.json({ busy: LIVE.busy, steps: LIVE.steps.slice(-6), at: LIVE.at }));
+  // 3.379.3: ⏹ Stop the chat's tool loop (the "…thinking" line's button, ext/promptdock/ptweb.js) - lib/llmAgent.js answers at once
+  app.post("/api/websearch/stop", (_req, res) => { const was = LIVE.busy; if (was) LIVE.stop = true; res.json({ ok: true, stopping: was }); });
 }
 /** the chat turn with the tools on (routes/index.js /api/chat calls this when context.web and / or 2.887.0 context.files is on):
  * opts.web / opts.files pick the tools; with files the folder + time limit come from Settings (lib/agentTools.js) and every
  * change / command waits for the user's answer (agentTools.ask - the page shows it) */
 async function chatTurn(core, opts) {
-  LIVE.busy = true; LIVE.steps = []; LIVE.at = Date.now();
-  const o = Object.assign({}, opts, { onStep: (s) => { LIVE.steps.push(s); if (typeof opts.onStep === "function") { try { opts.onStep(s); } catch (e) { /* 3.335.0: 🎯 the goal's step list */ } } } });
+  LIVE.busy = true; LIVE.steps = []; LIVE.at = Date.now(); LIVE.stop = false;
+  const o = Object.assign({}, opts, { stopped: () => LIVE.stop || (typeof opts.stopped === "function" && opts.stopped()), onStep: (s) => { LIVE.steps.push(s); if (typeof opts.onStep === "function") { try { opts.onStep(s); } catch (e) { /* 3.335.0: 🎯 the goal's step list */ } } } });
   if (o.files) {
     const A = require("../lib/agentTools"), s = A.settings();
     if (!s.folder || !s.exists || A.folderProblem(s.folder)) o.files = false;

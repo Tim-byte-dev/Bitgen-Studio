@@ -12632,6 +12632,17 @@ docker**: it opens on its **Song** tab with the **Title**, the **style caption**
 Code docker (it used to be, when the model put the lyrics in a code block). A model that answers off the expected shape - bold labels, the
 lyrics in a code block, no title, just [verse] / [chorus] sections - is still read.
 
+### 🌐 "Find a …" shows pictures, and ⏹ Stop (3.379.3)
+
+Ask the chat (🌐 on) to **find** or **show** a thing - "find a red sportscar" - and up to **4 pictures** its own picture search found are
+downloaded and shown under the answer, even when your words don't say "picture" (other downloads still need you to ask: "download …",
+"save …", "show me pictures of …").
+
+While the chat works with its tools, the **"…thinking"** line shows each step (🌐 searching, 🖼 finding pictures, 📄 reading a page, ⬇
+downloading) and a **⏹ Stop** button: press it and the answer comes at once with what was found so far (the Abort button stops
+generations, not the chat). A web search also answers by itself after about two and a half minutes, and stops trying after two refused
+downloads - it no longer goes from site to site.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
