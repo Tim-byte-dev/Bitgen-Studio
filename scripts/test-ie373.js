@@ -40,8 +40,8 @@ check("pctools: its typing box floats at the double-click (taAt), caret at the e
 check("pctools: Ctrl+double-click on a plane text is left to the grid", /if \(\(ev\.ctrlKey \|\| ev\.metaKey\) && S\.layers\[i\]\.vp\) return;/.test(T));
 check("imageedit: the stage's double-click passes Ctrl to E.vpDbl", /E\.vpDbl\(vx0, vy0, e\.ctrlKey \|\| e\.metaKey\)/.test(I));
 check("imageedit: runAI's opt.post rides ctxInfo and changes the finished layer's picture", /post: typeof opt\.post === "function" \? opt\.post : null/.test(I) && /if \(I\.post\) try \{ const o = I\.post\(c\); if \(o\) return o; \}/.test(I));
-check("pcpromptlink: a layer on a plane goes to the AI flat on a white page (temp), the result keyed and put back on the plane", /L\.vp && E\.vanish && E\.vanish\.flatOf && E\.vanish\.onPlane/.test(P) && /pg\.fillStyle = "#fff"; pg\.fillRect/.test(P) && /keyWhite\(out\); return E\.vanish\.onPlane\(vp, out, flat\);/.test(P) && /label: `✏ \$\{L\.name\} edit \(on its plane\)`, post/.test(P));
-check("pcpromptlink: that branch comes before 3.372.0's edit-as-seen", P.indexOf("E.vanish.flatOf(L)") > 0 && P.indexOf("E.vanish.flatOf(L)") < P.indexOf("seenEdit(L, c)) {"));
+check("pcpromptlink: a layer on a plane goes to the AI flat on a white page (temp), the result keyed and put back on the plane", /E\.vanish\.liveOf && E\.vanish\.onPlane \? E\.vanish\.liveOf\(L\)/.test(P) && /pg\.fillStyle = "#fff"; pg\.fillRect/.test(P) && /keyWhite\(out\); return E\.vanish\.onPlane\(vp, out, flat\);/.test(P) && /label: `✏ \$\{L\.name\} edit \(on its plane\)`, post/.test(P));
+check("pcpromptlink: that branch comes before 3.372.0's edit-as-seen", P.indexOf("E.vanish.liveOf(L)") > 0 && P.indexOf("E.vanish.liveOf(L)") < P.indexOf("seenEdit(L, c)) {"));
 
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -464,6 +464,8 @@
       V = { mode: planes().length ? "edit" : "create", pending: [], sel: planes().length ? planes()[0].id : null, items: [], active: -1, stamp: newCanvas(S.w, S.h),
         hist: [], src: null, srcPt: null, anchor: null, prevTool: S.tool, view: null, drag: null, dirty: true,
         opts: { grid: 50, size: 40, hard: 50, opacity: 100, sample: T ? "layer" : "all", layer: null, feather: 0, mqOp: 100, heal: "off", sheal: "off", bcol: /^#[0-9a-f]{6}$/i.test(S.fg || "") ? S.fg : "#000000" }, mq: null, float: null, busy: false, target: T ? T.id : null, into: T && paintable(T) ? "layer" : "new" };
+      V.planes0 = planesSig();   // 3.374.0: were the planes changed while open (an undo step at Apply)
+      lastAct = E.layer() ? E.layer().id : null;   // 3.374.0: the layer picked as it opened (watchActive closes it when another is picked)
       if (E.setTool) E.setTool("vanishpt");
       // 3.79.0 (Tim: "when a layer is selected and vanishing point is selected show the layer inside the vp grid the same as
       // warp, if user ctrl+drag move the layer around the vp grid"): the picked layer is shown ON the planes at once (or as
@@ -521,9 +523,53 @@
     }
     liveDraw = drawLive;
     /** 3.373.0: the grid opened again with a live layer (L.vp) on it at its place (Ctrl+double-click it, or Filter ▸ Vanishing Point with it picked) */
+    /** 3.374.0: the planes' corners (what an edit of the grid changes) */
+    const planesSig = () => JSON.stringify(planes().map((p) => [p.id, p.q.map((c) => [Math.round(c[0] * 100) / 100, Math.round(c[1] * 100) / 100]), p.tear || null, p.curve || null]));
+    /** 3.374.0: a placed item's own layer when it is a live type / shape layer */
+    function liveOwn(it) { const L = it && it.own != null ? S.layers.find((l) => l.id === it.own) : null; return L && D.isLive && D.isLive(L) && (L.type === "text" || L.type === "shape") ? L : null; }
+    /** 3.374.0: a layer kept on a plane, grid open or shut: {vp: where it sits (its plane, place, size), flat: its picture drawn flat} |
+        null. With the grid open the layer's L.vp is lifted off (place) - the item on the grid says where it is, its canvas is flat */
+    function liveOf(L) {
+      if (!L || !L.canvas) return null;
+      const it = V ? V.items.find((x) => x.own === L.id) : null;
+      if (it) { const f = newCanvas(L.canvas.width, L.canvas.height); f.getContext("2d").drawImage(L.canvas, 0, 0); return { vp: { item: pickItem(it) }, flat: f }; }
+      if (L.vp && L.vp.item && planes().some((p) => p.id === L.vp.item.pl)) { const f = flatOf(L); return f ? { vp: L.vp, flat: f } : null; }
+      return null;
+    }
+    /* 3.374.0 (Tim, 14 Dec: "when the user selects the text show the whole grid with all of its nodes, the grid will remain editable and
+       the text will remain editable, when user presses esc or a different layer the grid vanishes but it's content remains"): a live layer
+       on a plane PICKED (Layers panel, or a click on it with the Move tool) = the grid opens with it on it - V.attached; Esc, Enter,
+       another layer picked or another tool = the grid goes, the words stay on the plane */
+    let lastAct = null;
+    const attachable = (L) => !!(L && L.vp && L.vp.item && L.canvas && L.visible !== false && planes().some((p) => p.id === L.vp.item.pl));
+    function attach(L) { if (V || !attachable(L) || (E.textEditing && E.textEditing())) return false; lastAct = L.id; if (!reopen(L)) return false; V.attached = L.id; E.drawOverlay(); return true; }
+    function watchActive() {
+      const L = E.layer(), id = L ? L.id : null;
+      if (id === lastAct) return; lastAct = id;
+      if (V && V.attached != null && V.attached !== id) { leave(true); return; }
+      if (!V && attachable(L)) attach(L);
+    }
+    { const rp = E.renderLayersPanel; if (typeof rp === "function") E.renderLayersPanel = function () { const r = rp.apply(this, arguments); try { watchActive(); } catch (e) { /* the panel is drawn anyway */ } return r; }; }
+    // the editor picks layers in many places (S.active set directly, its own setActive) - looked at a few times a second as well
+    if (root.setInterval) root.setInterval(() => { try { if (S.w && !S.drag) watchActive(); } catch (e) { /* next time */ } }, 150);
+    // the Move tool's press on a live plane layer's letters = it picked + the grid (a drag or double-click then goes on in the grid)
+    E.stage.addEventListener("pointerdown", (ev) => {
+      if (V || S.tool !== "move" || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || !S.w) return;
+      const [x, y] = E.pos(ev), xi = Math.floor(x), yi = Math.floor(y);
+      for (let i = S.layers.length - 1; i >= 0; i--) {
+        const L = S.layers[i]; if (!attachable(L)) continue;
+        if (xi < 0 || yi < 0 || xi >= L.canvas.width || yi >= L.canvas.height) continue;
+        let a = 0; try { a = L.canvas.getContext("2d").getImageData(xi, yi, 1, 1).data[3]; } catch (e) { a = 0; }
+        if (a <= 8) continue;
+        ev.stopImmediatePropagation(); ev.preventDefault();
+        lastAct = L.id; S.active = i; attach(L); if (E.renderLayersPanel) E.renderLayersPanel();
+        return;
+      }
+    }, true);
     function reopen(L) {
       enter(); if (!V) return false;
       if (!V.items.some((it) => it.own === L.id)) { V.auto = null; place(L); }
+      V.attached = L.id; lastAct = L.id;   // 3.374.0: Esc / another layer / another tool = the grid goes, it stays on the plane
       V.mode = "place"; V.active = V.items.findIndex((it) => it.own === L.id); E.renderOptions(); E.drawOverlay();
       say(`🖼 ${L.name} back on the grid - drag it to move it on the plane${L.type === "text" ? ", double-click it to type" : ""}, Enter puts it back`);
       return true;
@@ -563,22 +609,33 @@
       }
       return false;
     };
-    function leave(apply) {
+    function leave(apply, o) {
       if (!V) return;
+      o = o || {};   // 3.374.0: o.liveOnly - only the live type / shape layers are put back on their planes (another tool picked); o.keepTool
       const v = V; V = null;
       for (const h of v.hidden || []) { const L = S.layers.find((l) => l.id === h.id); if (L) L.visible = h.vis; }
       const own0 = v.items.filter((it) => it.own != null), rest = v.items.filter((it) => it.own == null);
       // 3.370.0: a TYPE / SHAPE layer stays live on its plane (L.vp - pcdoc.js rasterize draws it flat, then onto the plane): its words,
       // font, colour stay editable; a double-click on it opens the grid again with it on (vpDbl). Cancel: back where it was.
-      const liveL = (it) => { const L = S.layers.find((l) => l.id === it.own); return L && D.isLive && D.isLive(L) && (L.type === "text" || L.type === "shape") ? L : null; };
+      const liveL = liveOwn;
       const live = own0.filter(liveL), own = own0.filter((it) => !liveL(it));
       if (live.length) {
-        const put = () => { for (const it of live) { const L = liveL(it); if (apply) L.vp = { item: pickItem(it) }; else if (it.vpWas) L.vp = it.vpWas; D.rasterize(L); } };
-        if (apply) E.structOp("Vanishing Point: " + live.map((it) => it.name).join(", ") + " on the grid", () => { put(); }); else put();
-        if (apply) say(`Vanishing Point: ${live.map((it) => it.name).join(", ")} on its plane - still editable (double-click it to type, Ctrl+double-click for the grid)`);
+        // 3.374.0: an item not moved keeps its L.vp as it was (its ref too); no undo step when nothing moved and no plane changed -
+        // the grid now opens whenever the text is picked, so opening and closing it must not fill the History
+        const same = (it) => !!(it.vpWas && it.vpWas.item && JSON.stringify(pickItem(it)) === JSON.stringify(pickItem(it.vpWas.item)));
+        const moved = live.some((it) => !same(it)) || planesSig() !== v.planes0;
+        const put = () => { for (const it of live) { const L = liveL(it); if (apply) L.vp = same(it) ? it.vpWas : { item: pickItem(it) }; else if (it.vpWas) L.vp = it.vpWas; D.rasterize(L); } };
+        if (apply && moved) E.structOp("Vanishing Point: " + live.map((it) => it.name).join(", ") + " on the grid", () => { put(); }); else put();
+        if (apply && !v.attached) say(`Vanishing Point: ${live.map((it) => it.name).join(", ")} on its plane - still editable (click it for the grid, double-click to type)`);
         // 3.373.0: and NOT also baked into a new "Vanishing Point" layer below (3.370.0 left them in v.items - a second, dead copy of the
         // words sat under the live ones, so after an edit the old words showed through)
         v.items = v.items.filter((it) => !live.includes(it)); v.dirty = true;
+      }
+      if (o.liveOnly) {   // 3.374.0: another tool picked - the live words stay on their planes (they went flat to their old place before)
+        for (const it of own) { const L = S.layers.find((l) => l.id === it.own); if (L && it.vpWas) { L.vp = it.vpWas; D.rasterize(L); } }
+        if (live.length) say(`Vanishing Point closed - ${live.map((it) => it.name).join(", ")} kept on its plane`);
+        lastAct = E.layer() ? E.layer().id : null;
+        E.drawOverlay(); if (E.renderSoon) E.renderSoon(); return;
       }
       if (apply && own.length) {                         // 3.78.0: each layer put into perspective gets its own pixels replaced (one undo step)
         const view = { zoom: S.zoom, panX: S.panX, panY: S.panY, userView: S.userView };
@@ -610,7 +667,8 @@
           say(`Vanishing Point: a new layer with ${v.items.length ? v.items.length + " placed picture" + (v.items.length > 1 ? "s" : "") : ""}${v.items.length && v.touched ? " and " : ""}${v.touched ? "the stamping" : ""}`);
         } else say("Vanishing Point: the planes are kept with the document");
       } else say("Vanishing Point closed - nothing put in (the planes are kept)");
-      if (E.setTool) E.setTool(v.prevTool && v.prevTool !== "vanishpt" ? v.prevTool : "move");
+      if (E.setTool && !o.keepTool) E.setTool(v.prevTool && v.prevTool !== "vanishpt" ? v.prevTool : "move");
+      lastAct = E.layer() ? E.layer().id : null;   // 3.374.0: closing it does not open it again (the text is still picked)
       E.drawOverlay(); if (E.renderSoon) E.renderSoon();
     }
     /** the session's result: the stamping, then the placed pictures (each clipped to its plane) */
@@ -677,7 +735,7 @@
         g.strokeStyle = col; g.lineWidth = (on ? 1.2 : 0.8) * px;
         if (pl) for (const [a, b] of gridLines(pl, V.opts.grid)) { g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
         g.lineWidth = (on ? 2.5 : 1.5) * px; g.beginPath(); p.q.forEach((c, i) => (i ? g.lineTo(c[0], c[1]) : g.moveTo(c[0], c[1]))); g.closePath(); g.stroke();
-        if (on || V.mode === "edit") for (const c of p.q) { const r = 4 * px; g.fillStyle = "#fff"; g.fillRect(c[0] - r, c[1] - r, 2 * r, 2 * r); g.strokeRect(c[0] - r, c[1] - r, 2 * r, 2 * r); }
+        if (on || V.mode === "edit" || V.attached != null) for (const c of p.q) {   /* 3.374.0: the text picked - every plane's corners (draggable) */ const r = 4 * px; g.fillStyle = "#fff"; g.fillRect(c[0] - r, c[1] - r, 2 * r, 2 * r); g.strokeRect(c[0] - r, c[1] - r, 2 * r, 2 * r); }
         if (on && V.mode === "edit") for (let k = 0; k < 4; k++) {          // 3.77.0: the edges' middles - drag = move the edge, Ctrl+drag = tear off a plane
           const a = p.q[k], b = p.q[(k + 1) % 4], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r = 4.5 * px;
           g.fillStyle = "#ff8a00"; g.beginPath(); g.moveTo(m[0], m[1] - r); g.lineTo(m[0] + r, m[1]); g.lineTo(m[0], m[1] + r); g.lineTo(m[0] - r, m[1]); g.closePath(); g.fill(); g.stroke();
@@ -1134,6 +1192,8 @@
         if (V.mode === "place") {
           const ih = itemHandleAt(x, y);                  // 3.85.0: ✥ a corner = size, the round handle = turn
           if (ih) { V.hist.push({ items: V.items.map((z) => Object.assign({}, z)) }); V.drag = ih; return true; }
+          { const hc = nearCorner(planes(), x, y, r);     // 3.374.0: a plane's corner - the grid stays editable while a picture is on it
+            if (hc) { const p = planes()[hc.i]; V.sel = p.id; V.drag = { kind: "corner", p, k: hc.k, at: p.q[hc.k].slice(), before: p.q.map((c) => c.slice()), all: planes().map((q) => ({ p: q, q: q.q.map((c) => c.slice()), W: q.W, H: q.H })) }; E.renderOptions(); return true; } }
           const hit = itemAt(x, y);
           if (hit) { V.active = hit.i; V.hist.push({ items: V.items.map((z) => Object.assign({}, z)) }); V.drag = { kind: "item", it: hit.it, du: hit.it.u - hit.c[0], dv: hit.it.v - hit.c[1] }; E.renderOptions(); return true; }
           say(V.items.length ? "🖼 press on a placed picture to drag it" : "🖼 + Place puts a layer's picture on the picked plane"); return false;
@@ -1222,12 +1282,13 @@
       key(e) {
         if (!V) return false;
         if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z")) { undoStep(); return true; }
-        if (e.key === "Escape") { if (V.pending.length) { V.pending = []; E.drawOverlay(); return true; } if (V.mq) { V.mq = null; V.float = null; E.renderOptions(); E.drawOverlay(); return true; } leave(false); return true; }
+        if (e.key === "Escape") { if (V.pending.length) { V.pending = []; E.drawOverlay(); return true; } if (V.mq) { V.mq = null; V.float = null; E.renderOptions(); E.drawOverlay(); return true; } leave(V.attached != null); return true; }   // 3.374.0: opened by picking the text - Esc keeps it
         if (e.key === "Enter") { leave(true); return true; }
         if (e.key === "Delete" || e.key === "Backspace") { if (V.mode === "place" && V.items[V.active]) delItem(); else if (V.mode === "edit") delPlane(); return true; }
         return false;
       },
-      leave() { if (V) { const v = V; V = null; for (const h of v.hidden || []) { const L = S.layers.find((l) => l.id === h.id); if (L) L.visible = h.vis; } if (E.renderSoon) E.renderSoon(); E.drawOverlay(); if (v.items.length || v.touched) say("Vanishing Point closed without applying (another tool was picked)"); } },
+      leave() { if (V && V.items.some(liveOwn)) { leave(true, { liveOnly: true, keepTool: true }); return; }   // 3.374.0: another tool - the live words stay on their planes
+        if (V) { const v = V; V = null; for (const h of v.hidden || []) { const L = S.layers.find((l) => l.id === h.id); if (L) L.visible = h.vis; } if (E.renderSoon) E.renderSoon(); E.drawOverlay(); if (v.items.length || v.touched) say("Vanishing Point closed without applying (another tool was picked)"); } },
     };
     function delPlane() { const p = selPlane(); if (!p) return; S.vp.planes = planes().filter((x) => x !== p); V.items = V.items.filter((it) => it.pl !== p.id); V.active = V.items.length - 1; V.sel = planes().length ? planes()[0].id : null; changed(); E.renderOptions(); }
     /** 3.78.0: a preset (cube / cylinder / sphere) - joined planes in the middle of the picture, picked */
@@ -1268,7 +1329,8 @@
     // 3.78.0 (Tim: "click a layer to apply the vanishing point to the layer, but user can move the layer inside the vanishing
     // point constraint"): while 🖼 Place is on, clicking a layer in the Layers panel puts THAT layer on the picked plane -
     // drag it on the planes (round their corners); ✔ Apply replaces the layer's pixels with it in perspective
-    if (E.setActive) { const base = E.setActive; E.setActive = function (i) { const r = base.apply(this, arguments); try { if (V && V.mode === "place" && !V.drag) { const L = S.layers[S.active]; if (L && L.canvas && L.type !== "group" && planes().length) { place(L); E.renderOptions(); } } } catch (e) { /* fine */ } return r; }; }
+    if (E.setActive) { const base = E.setActive; E.setActive = function (i) { const r = base.apply(this, arguments); try { if (V && V.attached != null) { const L = S.layers[S.active]; if (!L || L.id !== V.attached) { lastAct = L ? L.id : null; leave(true); } return r; }   /* 3.374.0: the grid opened by picking a text - another layer picked = it closes (the words stay on the plane), not placed */
+        if (V && V.mode === "place" && !V.drag) { const L = S.layers[S.active]; if (L && L.canvas && L.type !== "group" && planes().length) { place(L); E.renderOptions(); } } } catch (e) { /* fine */ } return r; }; }
     // 3.86.0 (Tim: "when in a vp grid and the user selects move move the layer inside the grid, edit inside the grid"): picking
     // the Move tool (its button, V) while Vanishing Point is open stays in it - ✋ Move / Place: drag what is on the grid
     { const baseSet = E.setTool;
@@ -1333,7 +1395,7 @@
       say(`⤓ extracted ${pcs.length > 1 ? pcs.length + " joined planes, unfolded" : "the plane"} flat - ${ex.W} × ${ex.H} px${k < 1 ? ` (shown at ${Math.round(k * 100)} %)` : ""} on a new layer "${N ? N.name : ""}"`);
       return { layer: N, W: ex.W, H: ex.H, planes: pcs.length };
     }
-    E.vanish = { flatOf, onPlane, reopen, extract: (at) => extract(at), syncItems: () => syncItems(), enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf, curve, reach: (p) => reach(p), addPreset, onItemPlane: (it, x, y) => onItemPlane(it, x, y), srcCached: () => !!srcCache, tearTo: (p, d, l) => tearTo(p, d, l), gridToLayer: () => gridToLayer(), measures: () => (V ? V.measures || [] : []), mqRun: (f) => mqRun(f), pieces: (id) => pcsOf(id) };
+    E.vanish = { flatOf, onPlane, reopen, liveOf, attach, watchActive, onAPlane: (L) => !!(L && ((V && V.items.some((x) => x.own === L.id && liveOwn(x))) || (L.vp && L.vp.item && planes().some((p) => p.id === L.vp.item.pl)))), extract: (at) => extract(at), syncItems: () => syncItems(), enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf, curve, reach: (p) => reach(p), addPreset, onItemPlane: (it, x, y) => onItemPlane(it, x, y), srcCached: () => !!srcCache, tearTo: (p, d, l) => tearTo(p, d, l), gridToLayer: () => gridToLayer(), measures: () => (V ? V.measures || [] : []), mqRun: (f) => mqRun(f), pieces: (id) => pcsOf(id) };
   }
 
   let liveDraw = null;   // 3.370.0: set by install - pcdoc.js rasterize asks PCVanish.drawLive for a layer kept on a plane (L.vp)

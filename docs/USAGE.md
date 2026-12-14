@@ -12498,6 +12498,18 @@ perspective and bring the result back flat, over the box and past the grid. Now 
 page** (a temporary picture - the type layer is not touched). The result comes back with the white made see-through and is **put
 onto the same plane, at the same place and size**, so it stays inside the grid. The Pending card reads "✏ <name> edit (on its plane)".
 
+### ⊞ Pick the text on a plane = the grid; Esc / another layer / another tool keeps it there (3.374.0)
+
+**Picking it opens the grid.** Pick a type layer that sits on a ⊞ Vanishing Point plane - in the Layers panel, or by clicking its
+letters with the Move tool - and the whole grid shows with **every plane's corner nodes** and the text's own handles (move, size,
+stretch, turn) in perspective. The planes stay editable: drag a corner node and the words follow. Double-click the words to type.
+**Esc, picking another layer or picking another tool** closes the grid, and the words stay on the plane. Opening and closing it
+without changing anything adds no undo step.
+
+**Fixed:** picking another tool with the grid open used to drop the words flat at the place they were first typed, and ✏ Edit with the
+grid open (prompt docker, quick prompt or the 💬 LLM chat) sent the words that way too - the gold came back flat beside the box. Both
+now keep it on the plane. The Move tool's box (and the Object bar) for such a text is where its letters are drawn, not its flat place.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

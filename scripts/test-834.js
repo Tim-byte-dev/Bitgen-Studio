@@ -52,7 +52,7 @@ const IE = read("ext/imageeditdock/imageedit.js"), PL = read("ext/imageeditdock/
 const ej = JSON.parse(read("ext/imageeditdock/ext.json"));
 check("runAI: opt.forceEdit sends Fill / Outpaint through the edit model; opt.fillKind 'expand' = Krita's Expand", /editOk && \(opt\.forceEdit \|\|/.test(IE) && /opt\.fillKind === "expand" \|\| bb\.w >= S\.w/.test(IE) && /PCAiFill\.install\(E\)/.test(IE));
 check("pcpromptlink: Generate into the selection goes to takeOp with the prompt docker's style; ✏ Edit asks E.aiFill first",
-  /act\.kind === "run" && !act\.whole\)\)\) return takeOp/.test(PL) && /E\.runAI\(\{ prompt, editStyle, style: fs,/.test(PL) && /act\.op === "edit" && !act\.bg && E\.aiFill && E\.aiFill\.edit\(prompt, editStyle\)/.test(PL));
+  /act\.kind === "run" && !act\.whole\)\)\) return takeOp/.test(PL) && /E\.runAI\(\{ prompt, editStyle, style: fs,/.test(PL) && /act\.op === "edit" && !act\.bg && (!onPl && )?E\.aiFill && E\.aiFill\.edit\(prompt, editStyle\)/.test(PL));   // 3.374.0: !onPl - a layer on a ⊞ plane goes to its plane edit
 check("the page asks window.H3ImageSize before /api/genimage; mount.js puts a canvas-shaped picture over the whole canvas; pcaifill.js loads after pcimgop.js",
   /window\.H3ImageSize\(body\)/.test(IX) && IX.indexOf("window.H3ImageSize(body)") < IX.indexOf('const res = await fetch("/api/genimage"') && /E\.aiFill\.takeGenerated\(img, label\)/.test(MT)
   && ej.scripts.indexOf("pcaifill.js") === ej.scripts.indexOf("pcimgop.js") + 1 && /#pmEdFill|pmEdFill/.test(AF));

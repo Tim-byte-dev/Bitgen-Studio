@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.374.0": [
+      {
+        "id": "ie-vp-pick",
+        "text": "Image editor: a type layer on a ⊞ Vanishing Point plane - pick it (Layers panel, or click its letters with the Move tool): the whole grid shows with every plane's corner nodes and the text's own handles; drag a corner node - the words follow; press Esc or pick another layer: the grid goes, the words stay on the plane",
+        "where": "Image editor ▸ a text on a ⊞ plane"
+      },
+      {
+        "id": "ie-vp-other-tool",
+        "text": "Image editor: with the grid open on the text, pick another tool (🖌 Brush) - the grid goes and the words stay on the plane (they used to jump flat to where they first were)",
+        "where": "Image editor ▸ a text on a ⊞ plane ▸ another tool"
+      },
+      {
+        "id": "ie-vp-ai-grid",
+        "text": "Image editor: with the grid open on the text, ✏ Edit \"make the text into gold bars\" (prompt docker, quick prompt or the 💬 LLM chat) - the gold comes back on the plane, not flat at the words' old place",
+        "where": "Image editor ▸ a text on a ⊞ plane ▸ ✏ Edit"
+      }
+    ],
     "3.373.0": [
       {
         "id": "ie-vp-type",

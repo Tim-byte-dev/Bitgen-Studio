@@ -161,6 +161,7 @@
     // 2.442.0: what is inside a frame follows its frame (pcframes.js), not the group around it
     const leaves = (L) => (L.type === "group" ? D.descendants(S.layers, L.id).filter((x) => x.type !== "group" && !(root.PCFrames && root.PCFrames.underFrame(S.layers, x, L.id))) : [L]);
     function boxOf(L) {
+      if (L.vp && L.vp.item && L.canvas && (L.type === "text" || L.type === "shape")) { const b = E.alphaBox(L.canvas); if (b && b.w > 0 && b.h > 0) return b; }   // 3.374.0: on a ⊞ plane - where it is drawn, not its flat box
       if (L.vblend && E.blend && E.blend.boxOf) return E.blend.boxOf(L, boxOf);   // 3.225.0: a blend = its steps + its ends (pcblend.js)
       if (L.type === "group") { const bs = leaves(L).map(boxOf).filter(Boolean); return bs.length ? union(bs) : null; }
       if (L.type === "shape" && L.shape && L.shape.mesh && L.shape._wbox) return L.shape._wbox;   // 2.608.0: a warp grid's bounds

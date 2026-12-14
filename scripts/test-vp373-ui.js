@@ -74,22 +74,25 @@ function parse(buf) {
     check("set up: HELLO live on its plane after Enter (3.370.0)", r0.vp && !r0.grid && r0.n > 200 && r0.inside / r0.n > 0.97 && r0.pt, r0);
     const T = async (x, y) => { const v = await ev(() => { const s = window.imageEditorInstance.state; return { z: s.zoom, x: s.panX, y: s.panY }; }); const r = await p.locator("#ieStage").boundingBox(); return [r.x + v.x + x * v.z, r.y + v.y + y * v.z]; };
 
-    // 1. a double-click on the letters with the Move tool: typing, right there
+    // 1. a double-click on the letters with the Move tool: typing, right there (3.374.0: its first click opens the grid with it - the
+    //    typing goes on in the grid; Esc ends the typing, a second Esc closes the grid with the words on the plane)
     await ev(() => window.imageEditorInstance.E.setTool("move"));
     let sp = await T(r0.pt[0] + 0.5, r0.pt[1] + 0.5); await p.mouse.dblclick(sp[0], sp[1]); await p.waitForTimeout(400);
     const r1 = await red();
-    check("a double-click on the text on the plane: a box to type in (focused, HELLO in it) - the grid stays shut", r1.ta && r1.focus && r1.taVal === "HELLO" && !r1.grid, r1);
+    check("a double-click on the text on the plane: a box to type in (focused, HELLO in it) - in the grid opened by its first click", r1.ta && r1.focus && r1.taVal === "HELLO" && r1.grid, r1);
     await p.keyboard.type(" BOX"); await p.waitForTimeout(400);
     const r2 = await red();
+    check("…typing \" BOX\": the words change", r2.str === "HELLO BOX", r2);
+    await p.keyboard.press("Escape"); await p.waitForTimeout(250);
+    await ev(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); });
+    await p.keyboard.press("Escape"); await p.waitForTimeout(400);
+    const r3 = await red();
+    check("…Esc, Esc: done typing, the grid gone, HELLO BOX redrawn ON the plane (more red, all inside the planes, still live)", !r3.ta && !r3.grid && r3.vp && r3.str === "HELLO BOX" && r3.n > r0.n * 1.3 && r3.inside / r3.n > 0.97, { r0n: r0.n, r3 });
     const keep = await ev(({ x, y }) => { const L = window.imageEditorInstance.E.S.layers.find((l) => l.name === "Sign"); return L.canvas.getContext("2d").getImageData(x, y, 1, 1).data[3]; }, { x: r0.pt[0], y: r0.pt[1] });
     check("…the letter double-clicked stays where it was on the plane (the line grows to the right like flat type, not from its middle)", keep > 200, keep);
-    check("…typing \" BOX\": the words change and redraw ON the plane (more red, all inside the planes, still live)", r2.str === "HELLO BOX" && r2.vp && r2.n > r0.n * 1.3 && r2.inside / r2.n > 0.97, { r0n: r0.n, r2 });
-    await p.keyboard.press("Escape"); await p.waitForTimeout(300);
-    const r3 = await red();
-    check("…Esc: done typing, still on the plane", !r3.ta && r3.vp && r3.str === "HELLO BOX", r3);
 
     // 2. any other tool: E.vpDbl (imageedit.js's double-click) types too
-    const r4 = await ev(({ x, y }) => { const E = window.imageEditorInstance.E; E.setTool("hand"); const ok = E.vpDbl(x, y, false); const ta = document.querySelector("#ieStage .pctext"); const g = !!E.vanish.state(); if (ta) ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return { ok, ta: !!ta, grid: g }; }, { x: r0.pt[0] + 0.5, y: r0.pt[1] + 0.5 });
+    const r4 = await ev(({ x, y }) => { const E = window.imageEditorInstance.E; E.setTool("hand"); const ok = E.vpDbl(x, y, false); const ta = document.querySelector("#ieStage .pctext"); const g = !!E.vanish.state(); if (ta) ta.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); if (E.vanish.state()) E.vanish.leave(true); return { ok, ta: !!ta, grid: g }; }, { x: r0.pt[0] + 0.5, y: r0.pt[1] + 0.5 });
     check("another tool (✋): a double-click on it types too (E.vpDbl), no grid", r4.ok && r4.ta && !r4.grid, r4);
     await p.waitForTimeout(300);
 

@@ -276,7 +276,9 @@
       }
       // 2.834.0 (Tim: "in edit mode use inpaint or out paint or fill like krita ai does"): ✏ Edit's fill mode (pcaifill.js) -
       // Fill / Outpaint run here, Inpaint and an Edit of the layer go on below
-      if (act.op === "edit" && !act.bg && E.aiFill && E.aiFill.edit(prompt, editStyle)) return true;
+      // 3.374.0: a layer kept on a ⊞ plane is edited on its plane (below) - not taken for an outpaint of the picture's empty parts
+      const onPl = act.kind === "layer" && E.vanish && E.vanish.onAPlane && (() => { const pk = picksNow(); return E.vanish.onAPlane(pk.length === 1 ? pk[0] : E.layer()); })();
+      if (act.op === "edit" && !act.bg && !onPl && E.aiFill && E.aiFill.edit(prompt, editStyle)) return true;
       if (act.kind === "layer") {                                        // 2.543.0: the selected layer is the picture
         const pk = picksNow(), L = pk.length === 1 ? pk[0] : E.layer();
         let c = L && E.layerPicture ? E.layerPicture(L) : null;
@@ -291,11 +293,13 @@
         // (save to temp) while keeping the layer in tact, before render"): a layer kept on a ⊞ plane (L.vp) - the AI gets its words
         // FLAT, front-on, black-on-white-ish (its own colours on a white page - a temp picture; the layer is not touched), and the
         // result (white keyed out) is put back onto the same plane, the same place and size: it can't spill off the grid
-        if (c && act.mode === "edit" && !act.bg && L.vp && E.vanish && E.vanish.flatOf && E.vanish.onPlane) {
-          const flat = E.vanish.flatOf(L), g = flat ? seenMask(flat) : null;
-          if (flat && g) {
+        // 3.374.0: grid open or shut (Tim's edit came with the grid open - L.vp is lifted off then, so it went to the flat words' place)
+        const lv = act.mode === "edit" && !act.bg && L && E.vanish && E.vanish.liveOf && E.vanish.onPlane ? E.vanish.liveOf(L) : null;
+        if (lv) {
+          const flat = lv.flat, g = seenMask(flat);
+          if (g) {
             const page = E.newCanvas(flat.width, flat.height), pg = page.getContext("2d"); pg.fillStyle = "#fff"; pg.fillRect(0, 0, page.width, page.height); pg.drawImage(flat, 0, 0);
-            const vp = JSON.parse(JSON.stringify(L.vp));
+            const vp = JSON.parse(JSON.stringify(lv.vp));
             const post = (out) => { keyWhite(out); return E.vanish.onPlane(vp, out, flat); };
             E.runAI({ prompt, editStyle, source: page, sel: g, whole: false, into: false, direct: true, keep: L, label: `✏ ${L.name} edit (on its plane)`, post });
             return true;
