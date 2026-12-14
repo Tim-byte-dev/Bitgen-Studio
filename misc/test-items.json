@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.378.2": [
+      {
+        "id": "ws-media-browser",
+        "text": "Chat with 🌐 on: \"find a picture of a red sports car\" - the picture downloads and shows under the answer (picture sites used to refuse bitGen's downloads). If one still fails, the answer ends with \"Not downloaded:\" - each address and the real reason (e.g. HTTP 403); the LLM tries the next picture instead of saying downloads don't work",
+        "where": "Prompt docker chat ▸ 🌐"
+      }
+    ],
     "3.378.1": [
       {
         "id": "ws-media-yes",

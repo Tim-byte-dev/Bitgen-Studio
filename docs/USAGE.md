@@ -12593,6 +12593,13 @@ two** - is enough: it downloads them and they show under its next answer. A shor
 them") works too. Before, only a message with the words download / save / show me … pictures let it download, so after a plain "yes"
 it said there was no download tool.
 
+### 🖼 Picture downloads that sites accept, and why one failed (3.378.2)
+
+Picture sites often refuse a download that does not look like a web browser. bitGen's downloads now ask the way a browser does
+(including the page the picture was found on), and try once more if a site refuses. If a download still fails, the LLM tries the next
+picture it found, and the answer ends with **Not downloaded:** - each address with the real reason (for example "HTTP 403"), so you
+see what happened instead of "downloads aren't working".
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

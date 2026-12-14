@@ -35,6 +35,7 @@
     t.log("the test's message is taken out of the chat after (it was never saved)");
     t.check("H3ChatMedia.filesIn reads the list (3 files, ../ paths refused)", window.H3ChatMedia.filesIn("x\nDownloaded to web/downloads (in the Gallery):\n• a.png (image, 1 KB)\n• ../b.png (image, 1 KB)").length === 1);
   } });
+  ST.manual("3.378.2", "ws-media-browser", "needs your LLM and the real web - with 🌐 on, ask \"find a picture of a red sports car\": the picture shows under the answer; if a site still refuses, a \"Not downloaded\" list under the answer names the address and the reason (send that to Claude)");
   ST.manual("3.378.1", "ws-media-yes", "needs your LLM and the real web - with 🌐 on, ask \"find pictures of red sports cars\"; when it offers to download them, answer just \"yes\": the pictures come under the next answer (it used to say there was no download tool)");
   ST.manual("3.377.0", "ws-media-real", "searches the real web and downloads pictures - with 🌐 on, ask \"show me pictures of red sports cars\": a few pictures appear under the answer and in the Gallery; Safe search Off lets adult results through");
   ST.manual("3.375.0", "ws-cfx-real", "installs a browser (a few hundred MB) and searches the real web - press ⬇ Install the real browser, pick When blocked, then ask the chat (🌐 on) something; when an engine or a site says 403 the answer's sources say 🦊 real browser");
