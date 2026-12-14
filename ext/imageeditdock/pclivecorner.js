@@ -13,7 +13,7 @@
  * The two anchors a corner becomes carry cr {id, r, kind, cx, cy} so the corner can be found and changed again; if they were moved,
  * the corner is where their sides meet.
  * Pure (Node: scripts/test-corner376.js): corners(path), setCorner(path, s, i, r, kind), unround(path, s, i), rFromDrag(c, x, y),
- * widgetAt(c, r, minPx) */
+ * widgetAt(c, r, minPx) - 3.379.0: meet / geo / the cut / rFromDrag / widgetAt come from static/cornergeo.js (the Sketcher shares them) */
 (function (root) {
   "use strict";
   const EPS = 1e-6;
@@ -30,20 +30,9 @@
     const a = sub.pts[i], b = sub.pts[j];
     return a.cr && b.cr && a.cr.id === b.cr.id && a !== b ? { i, j, cr: a.cr } : null;
   }
-  /** where the line through p0 -> p1 meets the line through q0 -> q1 | null (parallel) */
-  function meet(p0, p1, q0, q1) {
-    const d1 = [p1[0] - p0[0], p1[1] - p0[1]], d2 = [q1[0] - q0[0], q1[1] - q0[1]], den = d1[0] * d2[1] - d1[1] * d2[0];
-    if (Math.abs(den) < 1e-9) return null;
-    const t = ((q0[0] - p0[0]) * d2[1] - (q0[1] - p0[1]) * d2[0]) / den;
-    return [p0[0] + d1[0] * t, p0[1] + d1[1] * t];
-  }
-  /** a corner's geometry: the point C, the sides' directions in / out, the turn φ, the angle θ between the sides, the inward bisector */
-  function geo(C, P, N) {
-    const dIn = norm(C[0] - P[0], C[1] - P[1]), dOut = norm(N[0] - C[0], N[1] - C[1]);
-    const cos = Math.max(-1, Math.min(1, dIn[0] * dOut[0] + dIn[1] * dOut[1])), phi = Math.acos(cos), theta = Math.PI - phi;
-    const b = norm(dOut[0] - dIn[0], dOut[1] - dIn[1]);
-    return { dIn, dOut, phi, theta, b, lenIn: Math.hypot(C[0] - P[0], C[1] - P[1]), lenOut: Math.hypot(N[0] - C[0], N[1] - C[1]) };
-  }
+  // 3.379.0: the corner maths are shared with the 📏 Sketcher's flat faces (static/cornergeo.js)
+  const CG = root.CornerGeo || (typeof require === "function" ? require("../../static/cornergeo.js") : null);
+  const meet = CG.meet, geo = CG.geo;
   /** every corner a widget can sit on: a sharp corner with two straight sides, or a recorded one -> [{s, i, C, P, N, ...geo, r, kind, rec}] */
   function corners(path) {
     const out = [];
@@ -96,10 +85,10 @@
     if (!sub.closed && (i === 0 || i === n - 1)) return { path: q, ok: false };
     const C = [a.x, a.y], g = geo(C, [pv.x, pv.y], [nx.x, nx.y]);
     if (g.phi < 0.02 || g.phi > Math.PI - 1e-3) return { path: q, ok: false };
-    const t = Math.min(r * Math.tan(g.phi / 2), g.lenIn / 2 - 1e-6, g.lenOut / 2 - 1e-6);
+    const t = CG.cut(g, r);
     if (!(t > 1e-6)) return { path: q, ok: false };
     const S = A(C[0] - g.dIn[0] * t, C[1] - g.dIn[1] * t), E = A(C[0] + g.dOut[0] * t, C[1] + g.dOut[1] * t);
-    const k = kind === "inverted" || kind === "chamfer" ? kind : "round", rr = t / Math.tan(g.phi / 2);
+    const k = kind === "inverted" || kind === "chamfer" ? kind : "round", rr = CG.radiusOf(g, t);
     if (k === "round") {
       const h = (4 / 3) * Math.tan(g.phi / 4) * rr;
       S.ox = S.x + g.dIn[0] * h; S.oy = S.y + g.dIn[1] * h; E.ix = E.x - g.dOut[0] * h; E.iy = E.y - g.dOut[1] * h;
@@ -113,17 +102,7 @@
     sub.pts.splice(i, 1, S, E);
     return { path: q, ok: true };
   }
-  /** the radius a drag to (x, y) asks for: how far along the inward bisector, turned into the round corner's radius
-   *  (the arc's middle sits at r (1 / sin(θ/2) - 1) from the corner) */
-  function rFromDrag(c, x, y) {
-    const d = (x - c.C[0]) * c.b[0] + (y - c.C[1]) * c.b[1], sh = Math.sin(c.theta / 2);
-    return d <= 0 || sh >= 1 - 1e-6 ? 0 : d * sh / (1 - sh);
-  }
-  /** where a corner's widget sits: the arc's middle (r) or minPx in from the corner, whichever is further */
-  function widgetAt(c, r, minPx) {
-    const sh = Math.sin(c.theta / 2), d = Math.max(minPx || 12, r > 0 && sh < 1 ? r * (1 / sh - 1) : 0);
-    return [c.C[0] + c.b[0] * d, c.C[1] + c.b[1] * d];
-  }
+  const rFromDrag = CG.rFromDrag, widgetAt = CG.widgetAt;   // 3.379.0: static/cornergeo.js
   const pure = { corners, setCorner, unround, rFromDrag, widgetAt, pairAt, meet };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
 

@@ -369,7 +369,7 @@
     E.setTool("brush"); E.setActive(E.S.layers.findIndex((x) => x.name === "Background")); await t.sleep(100);
     t.check("a layer picked by the editor itself (not a Layers click): the tool kept", E.S.tool === "brush", { tool: E.S.tool });
   } });
-  ST.register({ version: "3.376.0", id: "ie-live-corners", feature: "◎ Live corners: round, inverted round, chamfer", needs: ["the image editor"], async run(t) {
+  const liveCorners = async (t) => {
     const E = await t.editor(), PC = window.PCLiveCorner;
     if (!E.liveCorner || !PC) t.skip("pclivecorner.js (3.376.0) is not loaded");
     const tool0 = E.S.tool; t.after(() => { try { E.setTool(tool0 || "move"); } catch (e) { /* fine */ } });
@@ -392,6 +392,12 @@
     t.check("the picture: the round corner cut away at its tip, the inverted one bitten, the chamfer cut, the middle filled", px(152, 102) === 0 && px(447, 103) === 0 && px(447, 297) === 0 && px(300, 200) > 200, [px(152, 102), px(447, 103), px(447, 297), px(300, 200)]);
     await t.shot("round, inverted and chamfer corners", "editor");
     t.check("an unchanged corner (bottom left) still has its ◎", !!at(150, 300) && !at(150, 300).rec);
+  };
+  ST.register({ version: "3.376.0", id: "ie-live-corners", feature: "◎ Live corners: round, inverted round, chamfer", needs: ["the image editor"], run: liveCorners });
+  // 3.379.0: the same, now that its maths come from static/cornergeo.js (shared with the Sketcher)
+  ST.register({ version: "3.379.0", id: "ie-live-corners-still", feature: "◎ Live corners: round, inverted round, chamfer", needs: ["the image editor"], async run(t) {
+    if (!window.CornerGeo) t.skip("static/cornergeo.js (3.379.0) is not loaded");
+    await liveCorners(t);
   } });
   ST.register({ version: "3.378.0", id: "ie-explode-keep", feature: "✂ Explode keeps a frame's contents and the gradient", needs: ["the image editor"], async run(t) {
     const E = await t.editor(), D = E.D, S = E.S;

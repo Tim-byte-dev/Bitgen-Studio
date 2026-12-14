@@ -12574,6 +12574,24 @@ sharp again; Alt + click it to switch it to inverted (Alt + double-click: chamfe
 the first time, its fill and outline kept. Each drag is one step in the History (Ctrl+Z). Curved corners and the ends of an open path have
 no ◎.
 
+### ◎ Live corners in the 📏 Sketcher - flat faces (3.379.0)
+
+The same three corner tricks work on the **flat faces you draw** in the Sketcher (▭ Rectangle, ⬠ Polygon, a ╱ Line loop) before you
+push / pull them. Click the face (✥ Move comes on - ➤ Select and ⟳ Rotate show them too): a small **◎** sits just inside each sharp
+corner, in the 3D view.
+- **Drag the ◎ in** - a **round** corner; the tip beside it gives the radius.
+- **Alt + drag** - an **inverted round** corner (a round bite out of the corner).
+- **Alt + double-click, then drag** - a **chamfer** (a straight cut).
+- **Shift** with any of them - every corner of the face at once.
+- **Type a radius** (e.g. `10cm`) in the **Measurements** box right after a drag (it reads **◎ Radius**) - that exact size, still one step.
+
+A changed corner keeps its ◎: drag it again for another size, back past its corner = sharp again; Alt + click it changes its kind (its size
+kept). Esc while dragging puts it back. Each drag is one Ctrl+Z. The curve is made of real corners of the face (one every 15°), so
+Push/Pull, Offset and snaps keep working on it, and the face remembers its rounded corners when the model is saved and opened again.
+A corner that another face shares shows no ◎ - a pushed box's top (its corners are the box's edges: use the edge's Fillet), a face split by
+a line, a line drawn to the corner, a ⌒ curved edge. A rectangle drawn on another face is fine (the hole it makes follows). ◯ Circles have
+none (they are round already). The corner maths are shared with the image editor's ◎ (static/cornergeo.js).
+
 ### 🖼 Pictures and videos from the web, in the chat (3.377.0)
 
 With **🌐** on, ask the chat to **show** you something - "show me pictures of red sports cars", "find a video of a waterfall", "photos of

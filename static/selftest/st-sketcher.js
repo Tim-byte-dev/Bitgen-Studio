@@ -12,6 +12,13 @@
   async function boxIn(t) {
     const P = window.H3PushPull;
     if (!P || !window.PPPrim || !window.PPFaceDrag || !window.PPBrep) t.skip("the 📏 Sketcher extension (3.371.0) is not installed");
+    await openEmpty(t);
+    await fresh(t);
+    return P;
+  }
+  /** 3.379.0: the Sketcher open and EMPTY (else skipped) - left empty (not saved) and as it was shown after */
+  async function openEmpty(t) {
+    const P = window.H3PushPull;
     const d = document.getElementById("pushpulldock"), was = { gone: !!(d && d.classList.contains("dockgone")), collapsed: !!(d && d.classList.contains("collapsed")) };
     if (was.gone && window.toggleDockGone) toggleDockGone("pushpulldock", "tX_pushpulldock");
     if (d && d.classList.contains("collapsed") && window.toggleCollapse) toggleCollapse("pushpulldock");
@@ -24,7 +31,6 @@
       if (was.collapsed && dk && !dk.classList.contains("collapsed") && window.toggleCollapse) toggleCollapse("pushpulldock");
       if (was.gone && dk && !dk.classList.contains("dockgone") && window.toggleDockGone) toggleDockGone("pushpulldock", "tX_pushpulldock");
     });
-    await fresh(t);
     return P;
   }
   async function fresh(t) {
@@ -118,5 +124,42 @@
     t.check("a face drag + its release (a Push/Pull step): no shader compiled - the materials stay made (before 3.371.0: 2 - 3 a step)", n === 0 && info().feats[1] === "pushface", n);
     t.log("shader programs in the view: " + V.R.info.programs.length);
   } });
+  // 3.379.0: ◎ live corners on a flat face (ppcorner.js) - the ◎ widgets dragged with real pointer events on the 3D view
+  ST.register({ version: "3.379.0", id: "sk-live-corners", feature: "◎ Live corners in the Sketcher", needs: ["the 📏 Sketcher", "an empty model"], async run(t) {
+    const P = window.H3PushPull; if (!P || !window.PPCorner || !window.CornerGeo) t.skip("ppcorner.js / cornergeo.js (3.379.0) are not loaded");
+    await openEmpty(t);
+    const face = async () => {
+      try { P.state.dirty = false; await P.newModel(); } catch (e) { /* fine */ }
+      await t.sleep(400);
+      const before = P.snapshot(), F = window.PPGeo.addFace(P.state.M, [[0, 0, 0], [2, 0, 0], [2, 1, 0], [0, 1, 0]]);
+      P.commit("face", before); P.state.V.view("iso"); P.state.V.extents(); P.tool("select"); P.setSel({ f: [F.id] });
+      await t.sleep(600); return F.id;
+    };
+    const F = () => window.PPGeo.face(P.state.M, fid), recs = () => (F() && F().cr ? F().cr.map((r) => r.kind) : []);
+    /** the ◎ nearest the 3D corner c, dragged k px along its own direction (from the corner through the ◎), with Alt / Shift */
+    const pull = async (c, px, o) => {
+      const V = P.state.V, r = V.canvas.getBoundingClientRect(), s = V.screen(c), ws = window.PPCorner.widgets();
+      const w = ws.reduce((a, x) => (Math.hypot(x.cx - s[0], x.cy - s[1]) < Math.hypot(a.cx - s[0], a.cy - s[1]) ? x : a));
+      const L = Math.hypot(w.x - w.cx, w.y - w.cy) || 1, pt = [r.left + w.x, r.top + w.y];
+      const C = V.controls, was = C ? C.enabled : null; if (C) C.enabled = false;
+      try { await drag0(t, pt, (w.x - w.cx) / L * px, (w.y - w.cy) / L * px, o || {}); } finally { if (C) C.enabled = was; }
+    };
+    let fid = await face();
+    t.check("a 2 × 1 m face drawn on the ground, picked: four ◎ corner widgets", window.PPCorner.widgets().length === 4, window.PPCorner.widgets().length);
+    t.log("the ◎ at (0,0) dragged 12 px inwards");
+    await pull([0, 0, 0], 12);
+    t.check("a ROUND corner: one record, the arc's points in the face's outline (10 points)", JSON.stringify(recs()) === '["round"]' && F().loops[0].length === 10, { recs: recs(), n: F() && F().loops[0].length });
+    t.log("Alt + drag the ◎ at (2,0)");
+    await pull([2, 0, 0], 12, { altKey: true });
+    t.check("an INVERTED round corner beside it", recs().includes("inverted") && recs().length === 2, recs());
+    fid = await face();
+    t.log("Shift + drag the ◎ at (0,1): every corner");
+    await pull([0, 1, 0], 12, { shiftKey: true });
+    t.check("Shift: all four corners rounded in one go (one undo step)", recs().length === 4 && recs().every((k) => k === "round"), recs());
+    await t.shot("a face with every corner rounded", "window");
+    P.undo(); await t.sleep(400);
+    t.check("↶ takes them back (sharp again)", recs().length === 0 && F().loops[0].length === 4, recs());
+  } });
+  ST.manual("3.379.0", "sk-live-corners-feel", "Alt + double-click & drag (a chamfer), typing a radius right after a drag, and dragging a rounded ◎ back to its corner - try them on a rectangle and a ⬠ polygon you draw");
   ST.manual("3.372.0", "sk-twist-panel", "the ✎ panel's fields are typed by hand - open ✎ Extrude on a box, set Twist 45 and End size 60, press OK");
 })();

@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.379.0": [
+      {
+        "id": "sk-live-corners",
+        "text": "Sketcher: draw a ▭ rectangle on the ground, click it (✥ Move comes on) - a small ◎ sits inside each corner. Drag one inwards = a round corner; Alt + drag = an inverted round (a bite); Alt + double-click & drag = a chamfer; Shift + drag = every corner at once. Each drag is one Ctrl+Z.",
+        "where": "📏 Sketcher ▸ ▭ Rectangle, then ➤ Select"
+      },
+      {
+        "id": "sk-live-corners-feel",
+        "text": "Right after a corner drag, type a radius (e.g. 10cm) + Enter: that exact size, still one Ctrl+Z. Drag a rounded ◎ back to its corner = sharp again; Alt + click a rounded one = its kind changes. Save, open again - the corners keep their ◎. A pushed box's top shows none (its corners are the box's edges).",
+        "where": "📏 Sketcher ▸ Measurements box"
+      },
+      {
+        "id": "ie-live-corners-still",
+        "text": "Image editor: the ◎ live corners (3.376.0) still work the same - the corner maths are now shared with the Sketcher (static/cornergeo.js). Round, Alt inverted, Alt double-click chamfer on a rectangle.",
+        "where": "🖼 Image editor ▸ a shape + ✥ Move"
+      }
+    ],
     "3.378.2": [
       {
         "id": "ws-media-browser",

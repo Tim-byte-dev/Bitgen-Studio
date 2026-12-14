@@ -630,6 +630,7 @@
     /* ---- the Measurements box */
     function vcb(text) {
       if (root.PPDims && root.PPDims.isOpen && root.PPDims.isOpen() && (tool === "move" || tool === "rotate")) return root.PPDims.vcb(text);   // 3.217.0: typed into the open dimensions
+      if ((tool === "select" || tool === "move" || tool === "rotate") && root.PPCorner && root.PPCorner.vcb && root.PPCorner.vcb(text)) return true;   // 3.379.0: ◎ a radius typed right after a corner drag
       if (TT && TT.owns(tool)) { const ok = TT.vcb(text); if (!ok) ctx.status("the Measurements box takes the brush size in metres, or a contour's elevation"); return ok; }
       if (AT && AT.owns(tool)) { const ok = AT.vcb(text); if (!ok) ctx.status("the Measurements box takes " + (AT.VCB[tool] || "a length").toLowerCase() + " here"); return ok; }
       const P = g.parseVcb(text);

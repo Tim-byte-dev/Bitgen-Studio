@@ -29,6 +29,7 @@
     "pproadtools.js",
     "ppterraintools.js",
     "ppmesh.js",
+    "ppcorner.js",
     "ppedit.js",
     "ppplane.js",
     "ppcons.js",
