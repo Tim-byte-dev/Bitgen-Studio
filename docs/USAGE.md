@@ -12586,6 +12586,13 @@ download / save works as before.
 through, Moderate (the default) and Strict filter them. A search or download that mixes sexual words with words for children is never
 done, whatever the setting. Picture / video search needs SearXNG (⬇ Install SearXNG there - free, no key).
 
+### 🖼 "Yes" downloads them (3.378.1)
+
+When the LLM finds pictures or videos and asks whether to download them, a short answer - **yes**, **ok**, **sure**, **the first
+two** - is enough: it downloads them and they show under its next answer. A short follow-up right after asking for pictures ("more of
+them") works too. Before, only a message with the words download / save / show me … pictures let it download, so after a plain "yes"
+it said there was no download tool.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

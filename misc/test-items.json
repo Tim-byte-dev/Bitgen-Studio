@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.378.1": [
+      {
+        "id": "ws-media-yes",
+        "text": "Chat with 🌐 on: ask \"find pictures of red sports cars\" - if the LLM lists them and asks whether to download, answer just \"yes\" (or \"ok\", \"the first two\"): it downloads them and they show under its answer. It should never say downloads are not available",
+        "where": "Prompt docker chat ▸ 🌐"
+      }
+    ],
     "3.378.0": [
       {
         "id": "ie-explode-keep",
