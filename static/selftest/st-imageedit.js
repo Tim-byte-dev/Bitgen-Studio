@@ -344,5 +344,30 @@
     t.after(() => { try { const i = E.S.layers.indexOf(N); if (i >= 0) { E.setActive(i); E.deleteLayer(); } } catch (e) { /* fine */ } });
     t.check("…a result adopted that way is a live picture on the plane (pick it: the grid, size / turn it)", !!(N.vp && N.vp.item) && !!N.vpPic && E.vanish.liveOf(N) != null);
   } });
+  ST.register({ version: "3.374.2", id: "ie-pick-move", feature: "Vanishing Point", needs: ["the image editor"], async run(t) {
+    const E = await t.editor();
+    if (!E.pickMove) t.skip("pcpickmove.js (3.374.2) is not loaded");
+    const tool0 = E.S.tool, on0 = E.store.get("ui.pickMove", true);
+    t.after(() => { try { E.store.set("ui.pickMove", on0); E.setTool(tool0 || "move"); } catch (e) { /* fine */ } });
+    E.store.set("ui.pickMove", true);
+    E.openDoc(600, 400, "selftest-pickmove.png", (g) => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, 600, 400); });
+    const P = E.makeLayer("Paint", 600, 400); P.canvas.getContext("2d").fillRect(50, 50, 80, 40); P.ver = (P.ver || 0) + 1; E.addLayer(P, "paint", false);
+    E.renderLayersPanel(); await t.sleep(200);
+    const click = async (name) => {
+      const row = [...document.querySelectorAll(".kxlayer")].find((r) => r.textContent.includes(name)), nm = row && row.querySelector(".nm");
+      if (!nm) return false;
+      nm.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); nm.click(); await t.sleep(250); return true;
+    };
+    E.setTool("brush"); await t.sleep(100);
+    const ok = await click("Background");
+    t.check("Brush on, a layer clicked in Layers: picked and the Move tool is on", ok && E.layer().name === "Background" && E.S.tool === "move", { ok, tool: E.S.tool, active: E.layer() && E.layer().name });
+    E.setTool("brush"); E.store.set("ui.pickMove", false); await t.sleep(100);
+    await click("Paint");
+    t.check("View ▸ 🖐 Pick a layer = Move tool off: picked, the Brush kept", E.layer().name === "Paint" && E.S.tool === "brush", { tool: E.S.tool });
+    E.store.set("ui.pickMove", true);
+    await t.sleep(900);   // past the 800 ms that tie a pick to a Layers click
+    E.setTool("brush"); E.setActive(E.S.layers.findIndex((x) => x.name === "Background")); await t.sleep(100);
+    t.check("a layer picked by the editor itself (not a Layers click): the tool kept", E.S.tool === "brush", { tool: E.S.tool });
+  } });
   ST.manual("3.370.0", "quick-edit-style", "renders through your edit model on your graphics card - compare the quick prompt's ✏ Edit with the prompt docker's yourself");
 })();

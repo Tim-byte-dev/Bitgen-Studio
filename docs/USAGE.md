@@ -12523,6 +12523,14 @@ bigger than the words. Now it gets the **whole canvas**: white, with the words a
 (untick **✏ lines** on the grid's bar to send them in their own colours). The white is taken out of the result automatically and the
 gold is put on the plane where the words are. The applied result is a live picture on the plane - pick it to size or turn it.
 
+### 🖐 Click a layer = the Move tool (3.374.2)
+
+Clicking a layer in the Layers panel now picks the **Move tool** with it - whatever tool you had - so its handles are ready to move,
+size and turn it straight away. Clicking the layer that is already picked does it too. A text or picture on a ⊞ Vanishing Point
+plane opens its grid instead (with the grid's own Move); Esc closes it and leaves the Move tool on. Clicking a layer's eye, lock or
+mask does not change the tool, and neither does a layer the editor picks for you (a new layer, an undo). If you pick layers to paint
+on them, turn it off: **View ▸ 🖐 Pick a layer = Move tool**.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
