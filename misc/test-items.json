@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.379.4": [
+      {
+        "id": "ws-gallery",
+        "text": "🌐 on: \"download the pictures from <a gallery / album page>\" - the whole gallery's pictures download in one go (one of each, the biggest size; up to 12, or up to 40 when you ask for more) and show under the answer. A gallery it finds by itself while you ask to \"find\" something: up to 12 pictures. One it cannot read comes back as a link.",
+        "where": "Prompt docker chat ▸ 🌐"
+      },
+      {
+        "id": "chat-links",
+        "text": "Web addresses in chat answers are links now - click one and it opens in your browser (the sources, a gallery, a page).",
+        "where": "Prompt docker chat"
+      }
+    ],
     "3.379.3": [
       {
         "id": "ws-find-thing",

@@ -599,6 +599,7 @@
              padding: 2px 0 6px; }
   .asklist button { font-size: .74rem; padding: 4px 9px; }
   #chatlog .ctext { white-space: pre-wrap; }
+  #chatlog .ctext a.clink { color: var(--tiger, #f59e2c); text-decoration: underline; word-break: break-all; }   /* 3.379.4 */
   /* A PROMPT BLOCK: set apart from the prose around it, and something you act
      on rather than something you read. Inset (the one place in this dock that
      is), monospace, and its actions tucked under it. */
@@ -9941,6 +9942,21 @@ function chatApplyKind(reply) {
   logLine(`[chat] ${mode} prompt ready — Basic Settings switched to ${mode}; press Generate`);
   return { mode, text };
 }
+/** 3.379.4 (Tim: "or at least make it a link to the gallery"): text into el with every http(s) address a link - opened outside the app
+ *  (electron/main.js setWindowOpenHandler -> safeLinks); a trailing . , ; : ! ? ) ] stays text. Text nodes only - nothing is parsed as HTML. */
+function chatLinkify(el, text) {
+  const s = String(text == null ? "" : text), re = /https?:\/\/[^\s<>"'`]+/g;
+  let at = 0, m;
+  while ((m = re.exec(s))) {
+    let u = m[0]; const tail = (/[.,;:!?)\]}»”’]+$/.exec(u) || [""])[0];
+    if (tail && !(tail === ")" && /\(/.test(u))) u = u.slice(0, u.length - tail.length);
+    if (m.index > at) el.appendChild(document.createTextNode(s.slice(at, m.index)));
+    const a = document.createElement("a"); a.href = u; a.textContent = u; a.target = "_blank"; a.rel = "noopener noreferrer"; a.className = "clink";
+    el.appendChild(a); at = m.index + u.length;
+  }
+  if (at < s.length) el.appendChild(document.createTextNode(s.slice(at)));
+}
+window.chatLinkify = chatLinkify;
 function chatAdd(role, text, day) {
   const box = $("chatlog");
   if (day) {
@@ -9961,7 +9977,7 @@ function chatAdd(role, text, day) {
       else {
         const t = document.createElement("div");
         t.className = "ctext";
-        t.appendChild(document.createTextNode(part.text.trim()));
+        chatLinkify(t, part.text.trim());   // 3.379.4: web addresses are links (they open in your browser)
         el.appendChild(t);
       }
     }

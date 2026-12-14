@@ -12643,6 +12643,17 @@ downloading) and a **⏹ Stop** button: press it and the answer comes at once wi
 generations, not the chat). A web search also answers by itself after about two and a half minutes, and stops trying after two refused
 downloads - it no longer goes from site to site.
 
+### 🖼 Whole galleries, and links in the chat (3.379.4)
+
+A **gallery or album page** (a Flickr album, a Pinterest board, a site's photo gallery) no longer stops the chat at "those are gallery pages
+rather than single files": with 🌐 on, ask it to **download the pictures from** the page (or give its address) and they come down in one
+go - one of each picture at its biggest size (the full-size picture behind each thumbnail; no icons or logos), **12** unless you ask for
+more (up to **40**). The "…thinking" line says **🖼 downloading the gallery at …**, and they show under the answer and in the Gallery. A
+gallery the LLM finds by itself while you ask it to find something brings up to 12 pictures. A page that builds its pictures with
+scripts cannot be read this way - the answer gives its address instead.
+
+**Web addresses in chat answers are links**: click one and it opens in your browser.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

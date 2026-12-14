@@ -33,8 +33,10 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForSelector("#chatlog .cm.assistant .ptStop", { timeout: 8000 }).catch(() => null);
     const a = await ev(() => { const b = document.querySelector("#chatlog .cm.assistant .ptStop"), el = b && b.closest(".cm"); return { btn: !!b, label: b ? b.textContent : "", line: el ? el.querySelector(".ctext").textContent : "" }; });
     check("with 🌐 on, the \"…thinking\" line shows the step (🖼 finding pictures of “red sports car”) and a ⏹ Stop button", a.btn && /⏹ Stop/.test(a.label) && /🖼 finding pictures of “red sports car”/.test(a.line), a);
-    await ev(() => document.querySelector("#chatlog .cm.assistant .ptStop").click());   // the chat docker may be off-screen in this layout await p.waitForTimeout(300);
-    check("…a click posts /api/websearch/stop (and the button says stopping)", stopped === 1, stopped);
+    await ev(() => document.querySelector("#chatlog .cm.assistant .ptStop").click());   // the chat docker may be off-screen in this layout
+    for (let w = 0; w < 30 && !stopped; w++) await p.waitForTimeout(100);   // the request can take a moment on a busy machine
+    const bs = await ev(() => [...document.querySelectorAll("#chatlog .ptStop")].map((b) => [b.textContent, b.disabled, b.isConnected]));
+    check("…a click posts /api/websearch/stop (and the button says stopping)", stopped === 1, { stopped, bs });
     await p.waitForFunction(() => [...document.querySelectorAll("#chatlog .cm.assistant .ctext")].some((x) => /⏹ Stopped/.test(x.textContent)), null, { timeout: 8000 }).catch(() => null);
     const c = await ev(() => ({ stopped: [...document.querySelectorAll("#chatlog .cm.assistant .ctext")].some((x) => /⏹ Stopped/.test(x.textContent)), btn: !!document.querySelector("#chatlog .ptStop"), busy: chatBusyNow() }));
     check("…the stopped answer shows, the button went with the line, the chat is free again", c.stopped && !c.btn && !c.busy, c);
