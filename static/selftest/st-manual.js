@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.386.0", "sam-human", "how she sounds depends on your LLM - chat with her a few minutes (test-sam386 checks her persona, style file and that it reaches her prompt)");
+  M("3.386.0", "sam-nothink", "needs a reasoning model on your computer - test-sam386 strips 11 thinking formats and keeps a reasoning-only reply off the screen; test-sam386-ui checks the \"is typing\" bubble and pill");
+  M("3.386.0", "sam-upgrade", "needs YOUR Sam from 3.383-3.385 - test-sam386 upgrades a stand-in and keeps edited words");
   M("3.385.0", "sam-add-box", "needs the DESKTOP app (no browser prompt there) - test-sam383-ui takes window.prompt away, types into bitGen's own box and checks she is listed as 🗂 <name> - your assistant with no Add row");
   M("3.385.0", "sam-mail", "needs your own mail account and your LLM - test-mail385 checks what she sees (unread / ⚑2-3, 14 days, important first) and her REPLY lines; test-mail385-ui clicks ✍ Draft, edits, 💾 Save to Drafts (never /send), 📂 Open in Mail and ✗ with stand-ins");
   M("3.385.0", "sam-brief-mail", "the brief comes once a day in the morning - test-mail385 checks the mail reaches its ask and its reply cards come back (stand-in LLM)");

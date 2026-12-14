@@ -35,8 +35,8 @@ check("the brief's ask: the calendar first, today's events in order with times /
     const complete = async (o) => { seen = o; return { ok: true, text: "Morning Tim. Academic Board at 2 pm in Room 3 - the papers went out last week. Tomorrow starts with the payroll run at 9.\nSUGGEST: Read the Board papers | today 11am | 45" }; };
     const r = await I.compose({ BASE: ROOT }, { name: NAME, now: NOW, complete });
     const sys = seen.messages[0].content, user = seen.messages[1].content;
-    check("compose for an assistant: the brief (not an opener) - today's and tomorrow's events in its ask, calm temperature, room for 120 words",
-      /Wed 16 Dec, 2:00 pm - 3:00 pm: Academic Board \(Room 3\)/.test(user) && /Thu 17 Dec, 9:00 am/.test(user) && /MORNING BRIEF/.test(user) && !/something you care about came to mind/.test(user) && seen.temperature === 0.5 && seen.max_tokens === 320 && /people call you Sam/.test(sys), { user: user.slice(0, 400), t: seen.temperature });
+    check("compose for an assistant: the brief (not an opener) - today's and tomorrow's events in its ask, temperature 0.7 (3.386.0: warmer), room for 120 words",
+      /Wed 16 Dec, 2:00 pm - 3:00 pm: Academic Board \(Room 3\)/.test(user) && /Thu 17 Dec, 9:00 am/.test(user) && /MORNING BRIEF/.test(user) && !/something you care about came to mind/.test(user) && seen.temperature === 0.7 && seen.max_tokens === 320 && /people call you Sam/.test(sys), { user: user.slice(0, 400), t: seen.temperature });
     check("…the brief comes back without the SUGGEST line, as a brief, said as Sam, with the suggestion as a card (today 11:00 - 11:45)",
       r.ok && r.brief === true && r.speaksAs === "Sam" && !/SUGGEST/.test(r.text) && /Academic Board at 2 pm/.test(r.text) && r.suggestions.length === 1 && r.suggestions[0].start === "2026-12-16T11:00" && r.suggestions[0].end === "2026-12-16T11:45", r);
     check("…once a day (the 💌 rules: a second try the same day is refused)", (await I.compose({ BASE: ROOT }, { name: NAME, now: new Date(2026, 11, 16, 15, 0), complete })).why === "already today");

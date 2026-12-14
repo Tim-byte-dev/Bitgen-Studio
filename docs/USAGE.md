@@ -13907,6 +13907,17 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
   say) into a box you can edit; **💾 Save to Drafts** puts it in that mailbox's Drafts folder; **📂 Open in Mail** shows the email in the
   ✉ docker; **✗ Not now** leaves it. **She never sends and never deletes** - you send from the ✉ Mail docker. The ☀ morning brief names
   the emails that need you today, with the same cards. An ordinary character never sees your mail.
+- **💬 Chat with her like a person** (3.386.0): Sam is a person now - 44, from Wagga Wagga, lives in Ainslie with her partner Mark and
+  Biscuit the kelpie, walks Mount Ainslie, too many flat whites - and your EA and academic director, friends as much as colleagues. She
+  answers the way someone messages you back: a few sentences, her own voice, a joke or an opinion, a question back; no lists or
+  "Certainly!" unless you ask for a list; an action in *asterisks* now and then. She brings up the calendar or mail only when you ask or
+  it matters, and still gives the figure and where it comes from when you ask about work. How she talks is in her
+  **bitgen/instructions.gen** (her character folder) - edit it to change her; her persona and life story are in her character as usual.
+  A Sam made before 3.386.0 changes on her first message (only the words you never edited).
+- **No thinking on screen** (3.386.0): characters never think out loud - the 💭 thinking level is off for them whatever the prompt docker's
+  is, and any thinking a model writes anyway (`<think>`, a lone `</think>`, `[THINK]`, gpt-oss's analysis …) is taken out. While she
+  answers, her bubble says **Sam is typing** with moving dots. If a model gives only its thinking and no answer, you get a short note
+  to ask again or give her a model that is not a reasoning one.
 
 ## Picking, modes and the drawing line in the image editor (2.819.0)
 

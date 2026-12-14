@@ -57,7 +57,7 @@
     const n = who(); if (!n) return null;
     const T = (turns[n] = turns[n] || []);
     const go = () => api("/api/characters/talk", { name: n, text: t, turns: T.slice(-12) });
-    const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task(`🗣 ${n} is thinking`, go) : await go();
+    const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task(`💬 ${n} is typing`, go) : await go();
     if (!j.ok) { if (j.need === "llm") { fillLlm(); const s = $("chatTalkLlm"); if (s) s.focus(); } return { text: "⚠ " + (j.error || "no answer"), who: n }; }
     T.push({ role: "user", content: t }, { role: "assistant", content: j.reply });
     if (T.length > 40) T.splice(0, T.length - 40);

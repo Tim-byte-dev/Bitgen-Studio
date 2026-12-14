@@ -112,7 +112,7 @@
   /** quickchat.js hands over its 🎭 select, its 🧠 select and what it knows */
   function attach(o) {
     cfg = o; const sel = o.sel;
-    sel.addEventListener("mousedown", (e) => { if (e.button !== 0) return; e.preventDefault(); if ($("qpWhoPop")) { close(); return; } sel.focus(); Promise.resolve(o.fill && o.fill()).catch(() => {}).then(open); });   // 3.385.0: the list after its refresh (a character made elsewhere shows at once)
+    sel.addEventListener("mousedown", (e) => { if (e.button !== 0) return; e.preventDefault(); if ($("qpWhoPop")) { close(); return; } sel.focus(); Promise.resolve(o.fill && o.fill()).catch(() => {}).then(open); });   // 3.385.0: the list after its refresh (a character made elsewhere shows at once; 3.386.0: always fetched on a click - no 3 s skip)
     sel.addEventListener("contextmenu", (e) => { const n = o.who(); e.preventDefault(); if (n) menu(n, e.clientX, e.clientY); else open(); });
     if (o.llm) o.llm.onchange = () => { const n = o.who(), v = o.llm.value; if (n && v) setLlm(n, v); };
     doc.addEventListener("mousedown", (e) => { const t = e.target; if (t && t.closest && (t.closest("#qpWhoPop") || t.closest("#qpWhoCtx") || t === sel)) return; close(); }, true);

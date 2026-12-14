@@ -143,6 +143,9 @@
       + ".qpm{max-width:92%;border-radius:9px;padding:5px 8px;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--panel-2,#26221b)}.qpm.user{align-self:flex-end;background:rgba(245,166,35,.16)}"
       + ".qpm .qptag{display:block;font-size:10.5px;opacity:.75;margin-bottom:2px}.qpm .qpacts.mine{justify-content:flex-end}"
       + ".qpm .qpacts{display:flex;gap:4px;margin-top:4px}.qpm .qpacts button{padding:0 6px;font-size:11px}.qpm.thinking{opacity:.7;font-style:italic}"
+      // 3.386.0 (Tim: "don't show sam thinking … chat with like a human"): a character is "typing…" with three moving dots, like a messenger
+      + ".qpm .qptyping{display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle}.qpm .qptyping i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.35;animation:qptype 1.2s infinite}"
+      + ".qpm .qptyping i:nth-child(2){animation-delay:.2s}.qpm .qptyping i:nth-child(3){animation-delay:.4s}@keyframes qptype{0%,60%,100%{opacity:.25}30%{opacity:.9}}"
       + ".qpin textarea{flex:1;min-height:38px;max-height:140px;resize:vertical;font:inherit}.qpin #qpGo{align-self:stretch;white-space:nowrap}"
       + ".qpmsg{font-size:11px;color:var(--dim,#9a917f);min-height:14px}.qpempty{color:var(--dim,#9a917f);font-size:12px;padding:6px}"
       // 3.265.1: over the image editor's 🎨 focus / Artist mode (its canvas is at 2147483000, its pop-ups at …600) - as Ctrl+P lifts the
@@ -202,7 +205,7 @@
     };
     // 3.352.0 (Tim: "Add right click context next to a characters name in the dropdown (llmchat) to edit the character, add llm dropdown
     // to use for that character, add \"use Prompt Docker LLM\" to the list"): our own list (right-click a name: ✏ edit, 🧠 its LLM) - static/qpwho.js
-    if (root.H3QpWho) root.H3QpWho.attach({ sel: w, llm: $("qpLlm"), chars: () => S.chars || [], assistants: () => S.assistants || [], who: () => S.who, fill: () => fillWho(), say, llmName,
+    if (root.H3QpWho) root.H3QpWho.attach({ sel: w, llm: $("qpLlm"), chars: () => S.chars || [], assistants: () => S.assistants || [], who: () => S.who, fill: () => fillWho(true), say, llmName,
       pick: (v) => { if (v === "__new") addNew(); else if (v === "__import") importChars(); else if (v === "__assistant") addAssistant(); else setWho(v); } });   // 3.383.1: 🗂 from our list too
     fillWho();
     if (root.H3QpWho && S.who) root.H3QpWho.fillLlm(S.who);
@@ -213,6 +216,7 @@
   async function fillWho(force) {
     const w = $("qpWho"); if (!w || (!force && Date.now() - fillAt < 3000)) return; fillAt = Date.now();
     let L = []; try { L = (await (await root.fetch("/api/characters")).json()).characters || []; } catch (e) { return; }
+    S.speaks = {}; L.forEach((c) => { S.speaks[c.name] = (c.bitgen && c.bitgen.speaksAs) || c.name; });   // 3.386.0: "Sam is typing…"
     S.chars = L.map((c) => c.name); S.assistants = L.filter((c) => c.assistant).map((c) => c.name);   // 3.385.0: 🗂 shown by name once made
     if (doc.activeElement === w && !force) { const keep = w.value; w.innerHTML = whoOptions(L, S.who); w.value = keep; return; }
     w.innerHTML = whoOptions(L, S.who);
@@ -341,8 +345,8 @@
     const acts = m.role === "assistant" ? (m.text && !m.thinking ? `<div class="qpacts"><button type="button" class="ghost" data-qp="gen" data-i="${i}" title="Generate from this reply (its prompt fence, else all of it) - the kind and style below">✨ Generate this</button><button type="button" class="ghost" data-qp="edit" data-i="${i}" title="Put its prompt in the box to change it first">✎</button>${cp}</div>` : "")
       : `<div class="qpacts mine"><button type="button" class="ghost" data-qp="retry" data-i="${i}" title="${m.gen ? "Make it again - the same kind (" + esc(TYPES[m.gen.type] || m.gen.type) + "), the style picked now" : "Ask this again"}">↻ Retry</button>${cp}</div>`;
     if (m.need) return `<div class="qpm assistant" data-i="${i}"><span class="qptx">${esc(m.text)}</span><div class="qpacts"><button type="button" class="ghost" data-qp="usellm" data-i="${i}" title="Give ${esc(m.need)} the LLM picked in the prompt docker as its own (you can change it later - 🧠 beside its name in the chat docker), then ask again">🧠 Use ${esc(llmName() || "the prompt docker's LLM")} for ${esc(m.need)}</button></div></div>`;   // 3.348.0
-    const tag = m.who && m.role === "assistant" ? `<span class="qptag">🎭 ${esc(m.who)}</span>` : m.gen ? `<span class="qptag">${esc(TYPES[m.gen.type] || m.gen.type)}${m.gen.layers && m.gen.layers.length ? " · ▦ " + esc(m.gen.layers.join(", ")) : ""}${m.gen.style ? " · " + esc(m.gen.style) : ""}${m.gen.to ? " → " + esc(m.gen.to) : ""}</span>` : "";
-    return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.gen ? " gen" : ""}${m.thinking ? " thinking" : ""}" data-i="${i}">${tag}<span class="qptx">${esc(m.text || (m.thinking ? "…thinking" : ""))}</span>${acts}</div>`;
+    const tag = m.who && m.role === "assistant" ? `<span class="qptag" title="${esc(m.who)}">${(S.assistants || []).includes(m.who) ? "🗂" : "🎭"} ${esc(((S.speaks || {})[m.who]) || m.who)}</span>` : m.gen ? `<span class="qptag">${esc(TYPES[m.gen.type] || m.gen.type)}${m.gen.layers && m.gen.layers.length ? " · ▦ " + esc(m.gen.layers.join(", ")) : ""}${m.gen.style ? " · " + esc(m.gen.style) : ""}${m.gen.to ? " → " + esc(m.gen.to) : ""}</span>` : "";
+    return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.gen ? " gen" : ""}${m.thinking ? " thinking" : ""}" data-i="${i}">${tag}<span class="qptx">${m.thinking && m.who && !m.text ? `${esc(((S.speaks || {})[m.who]) || m.who)} is typing<span class="qptyping" aria-hidden="true"><i></i><i></i><i></i></span>` : ""}${m.thinking && m.who && !m.text ? "" : esc(m.text || (m.thinking ? "…thinking" : ""))}</span>${acts}</div>`;
   }
   /** ↻ Retry: a chat turn asked again; a generate made again (its kind picked back if this docker has it) */
   function retry(m) {
@@ -384,7 +388,7 @@
     S.msgs.push({ role: "user", text: t }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();
     const go = async () => { const r = await root.fetch("/api/quick/talk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, text: t, llm_file: llmName() }) }); return r.json()   /* 3.352.0: the prompt docker's pick, for 🧭 */.catch(() => ({ ok: false, error: "HTTP " + r.status })); };
     let j;
-    try { j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("🎭 " + name + " is thinking", go) : await go(); } catch (e) { j = { ok: false, error: e.message || String(e) }; }
+    try { j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("💬 " + (((S.speaks || {})[name]) || name) + " is typing", go) : await go(); } catch (e) { j = { ok: false, error: e.message || String(e) }; }
     me.thinking = false;
     if (j && j.ok) { me.text = j.reply; if (j.suggestions && j.suggestions.length) me.cards = j.suggestions; if (j.replies && j.replies.length) me.mail = j.replies; say(""); }   // 3.383.0: 🗂 the assistant's event cards
     else if (j && j.need === "llm") { Object.assign(me, { text: "🧠 " + (j.error || name + " has no LLM of its own yet"), need: name, ask: t }); say(""); }

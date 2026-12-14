@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.386.0": [
+      {
+        "id": "sam-human",
+        "text": "🗂 Chat with Sam in the ✨ quick prompt like you would message a person (\"morning sam\", \"how was your weekend?\", \"what's the go with long service leave?\") - she answers short and natural, in her own voice, asks you things back, no lists or 'Certainly!'; she mentions the calendar or mail only when you ask or it matters.",
+        "where": "✨ Quick prompt / Chat"
+      },
+      {
+        "id": "sam-nothink",
+        "text": "🗂 With a reasoning model on Sam (Qwen3, gpt-oss, Magistral …) and even with the prompt docker's 💭 set high: none of her thinking shows - only what she says. While she answers her bubble says \"Sam is typing\" with moving dots (no \"thinking\").",
+        "where": "✨ Quick prompt / Chat"
+      },
+      {
+        "id": "sam-upgrade",
+        "text": "🗂 Your existing Sam becomes the new Sam on her first message (her persona and life story are replaced only if you never edited them); her way of talking is in her bitgen/instructions.gen - edit it to change how she speaks.",
+        "where": "✨ Quick prompt"
+      }
+    ],
     "3.385.0": [
       {
         "id": "sam-add-box",
