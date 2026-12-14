@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.385.0": [
+      {
+        "id": "sam-add-box",
+        "text": "🗂 Desktop app ▸ ✨ Quick prompt ▸ click 🎭 ▸ 🗂 Add your assistant (Samantha Guy)… - bitGen's own box asks the name (3.383 used the browser's prompt, which the desktop app does not have, so nothing happened) ▸ OK: Sam is made, picked, and the 🎭 list now shows 🗂 Samantha Guy - your assistant with no 🗂 Add row.",
+        "where": "✨ Quick prompt"
+      },
+      {
+        "id": "sam-mail",
+        "text": "✉ With an account in the ✉ Mail docker (synced), ask Sam \"anything in my mail?\" - she sums up the unread / ⚑ important mail of the last 14 days and offers ✉ reply cards: ✍ Draft the reply ▸ edit the text ▸ 💾 Save to Drafts (it lands in your mailbox's Drafts - nothing is sent); 📂 Open in Mail shows that email; ✗ Not now.",
+        "where": "✨ Quick prompt / Chat"
+      },
+      {
+        "id": "sam-brief-mail",
+        "text": "☀ Sam's morning brief now also names the emails that need you today (important first), with ✉ reply cards.",
+        "where": "Chat docker"
+      },
+      {
+        "id": "cal-askbox",
+        "text": "📅 Calendar: ＋ (new calendar) and right-click a calendar chip (rename / colour / REMOVE) ask in bitGen's own box - in the desktop app they did nothing before.",
+        "where": "📅 Calendar"
+      }
+    ],
     "3.384.0": [
       {
         "id": "sam-brief",

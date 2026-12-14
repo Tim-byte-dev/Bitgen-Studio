@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.385.0", "sam-add-box", "needs the DESKTOP app (no browser prompt there) - test-sam383-ui takes window.prompt away, types into bitGen's own box and checks she is listed as 🗂 <name> - your assistant with no Add row");
+  M("3.385.0", "sam-mail", "needs your own mail account and your LLM - test-mail385 checks what she sees (unread / ⚑2-3, 14 days, important first) and her REPLY lines; test-mail385-ui clicks ✍ Draft, edits, 💾 Save to Drafts (never /send), 📂 Open in Mail and ✗ with stand-ins");
+  M("3.385.0", "sam-brief-mail", "the brief comes once a day in the morning - test-mail385 checks the mail reaches its ask and its reply cards come back (stand-in LLM)");
+  M("3.385.0", "cal-askbox", "needs the DESKTOP app to see the difference - test-mail385-ui clicks 📅 ＋ with window.prompt taken away and makes a calendar through bitGen's own box");
   M("3.384.0", "sam-brief", "the brief is written by Sam's LLM once a day in the morning - leave bitGen open after 9 am (test-brief384 / -ui check the ask, the once-a-day rule, the chat card and the voice call with stand-ins)");
   M("3.384.0", "sam-remind", "needs Sam to have a voice and a reminder to come due - set one 5 minutes ahead (test-brief384-ui checks what she is asked to say)");
   M("3.383.1", "sam-list", "test-sam383-ui clicks the 🎭 box and the list's 🗂 row like a person does - try it with your own mouse");

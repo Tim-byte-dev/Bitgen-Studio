@@ -30,7 +30,7 @@
     if (kind === "move") return `(Tim moved it: "${s.title}" is in the calendar for ${when}.)`;
     return `(Tim said don't worry about "${s.title}" - not added.)`;
   }
-  const pure = { cardHtml, decisionLine };
+  const pure = { cardHtml, decisionLine, mailCardHtml: (r, i) => mailCardHtml(r, i) };
   if (typeof module !== "undefined" && module.exports && !root.document) { module.exports = pure; return; }
 
   const api = async (u, body) => { const r = await root.fetch(u, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; };
@@ -71,10 +71,56 @@
     });
     return wrap;
   }
+  /* 3.385.0 ✉ the assistant's REPLY cards (lib/assistantMail.js): ✍ Draft the reply (POST /api/mail/<acc>/ai/reply - Tim's voice, the
+   * assistant's few words as what it should say) -> the text in a box he can edit -> 💾 Save to Drafts (POST /api/mail/<acc>/draft - his
+   * mailbox's Drafts folder) / 📂 Open in Mail (H3Mail). Never sent from here: sending stays in the Mail docker, Tim presses Send. */
+  function mailCardHtml(r, i) {
+    if (r.done) return `<div class="pamail" data-i="${i}" style="margin:6px 0 2px;padding:6px 8px;border:1px solid var(--line,#3a342a);border-radius:8px;opacity:.85">✉ <b>${esc(r.subject)}</b> · <span class="padone dim" style="font-size:11px">${esc(r.done)}</span></div>`;
+    return `<div class="pamail" data-i="${i}" style="margin:6px 0 2px;padding:6px 8px;border:1px solid #4aa3df;border-radius:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">`
+      + `<span>✉ Reply to <b>${esc(r.from)}</b> · "${esc(r.subject)}"${r.ask ? ` <span class="dim">- ${esc(r.ask)}</span>` : ""}</span>`
+      + `<span class="pmbtns" style="margin-left:auto;display:inline-flex;gap:4px"><button type="button" class="ghost gbtn pmdraft" title="Your LLM writes the reply in your voice - you check it before anything is saved">✍ Draft the reply</button>`
+      + `<button type="button" class="ghost gbtn pmopen" title="Open this email in the ✉ Mail docker">📂 Open in Mail</button><button type="button" class="ghost gbtn pmno" title="Leave it">✗ Not now</button></span>`
+      + `<span class="pmbox" hidden style="flex-basis:100%;display:flex;flex-direction:column;gap:4px"><textarea class="pmtext" rows="6" aria-label="The reply - edit it before saving"></textarea>`
+      + `<span style="display:flex;gap:4px;justify-content:flex-end"><span class="pmsay dim" style="font-size:11px;margin-right:auto"></span><button type="button" class="ghost gbtn pmsave" title="Into your mailbox's Drafts - send it from the Mail docker when you are happy">💾 Save to Drafts</button></span></span></div>`;
+  }
+  function mailCards(el, list, who, opt) {
+    const box = el.querySelector(".ctext") || el;
+    const wrap = root.document.createElement("div"); wrap.className = "pamails";
+    wrap.innerHTML = list.map(mailCardHtml).join(""); box.appendChild(wrap);
+    const decided = (line) => (opt && opt.onDecide ? opt.onDecide : (l) => tell(who, l))(line);
+    wrap.querySelectorAll(".pamail").forEach((c) => {
+      const r = list[+c.dataset.i], q = (k) => c.querySelector(k); if (r.done) return;
+      const done = (t) => { r.done = t; const b = q(".pmbtns"); if (b) b.hidden = true; const x = q(".pmbox"); if (x) x.hidden = true; c.insertAdjacentHTML("beforeend", `<span class="padone dim" style="flex-basis:100%;font-size:11px">${esc(t)}</span>`); };
+      q(".pmno").onclick = () => { done("✗ not now"); decided(`(Tim left the email "${r.subject}" for now.)`); };
+      q(".pmopen").onclick = async () => {
+        const M = root.H3Mail; if (!M) { q(".pmsay").textContent = "the ✉ Mail docker is not loaded"; return; }
+        try { if (typeof root.toggleDockGone === "function") { const d = root.document.getElementById("maildock"); if (d && d.classList.contains("dockgone")) root.toggleDockGone("maildock", null); }
+          if (M.S.acc !== r.acc && M.accountsChanged) await M.accountsChanged(r.acc); else await M.openFolder("INBOX", true);
+          await M.select(r.uid); } catch (e) { /* the docker shows its own error */ }
+      };
+      q(".pmdraft").onclick = async () => {
+        const b = q(".pmdraft"); b.disabled = true; b.textContent = "✍ drafting…";
+        try {
+          const go = () => api(`/api/mail/${encodeURIComponent(r.acc)}/ai/reply`, { folder: "INBOX", uid: r.uid, ask: r.ask || "" });
+          const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("✍ drafting the reply", go) : await go();
+          q(".pmbox").hidden = false; q(".pmtext").value = j.body || ""; q(".pmsay").textContent = "check it - nothing is saved or sent yet"; b.textContent = "✍ Draft again";
+        } catch (e) { q(".pmbox").hidden = false; q(".pmsay").textContent = "⚠ " + e.message; b.textContent = "✍ Draft the reply"; }
+        b.disabled = false;
+      };
+      q(".pmsave").onclick = async () => {
+        const text = q(".pmtext").value.trim(); if (!text) { q(".pmsay").textContent = "⚠ nothing to save"; return; }
+        try {
+          await api(`/api/mail/${encodeURIComponent(r.acc)}/draft`, { to: r.email || r.from, inReplyTo: r.messageId || undefined, subject: /^re:/i.test(r.subject) ? r.subject : "Re: " + r.subject, text });
+          done("💾 in your Drafts - send it from the ✉ Mail docker"); decided(`(Tim saved a reply to "${r.subject}" in Drafts - not sent yet.)`);
+        } catch (e) { q(".pmsay").textContent = "⚠ " + e.message; }
+      };
+    });
+    return wrap;
+  }
   async function ensure() {
     const r = await api("/api/assistant/ensure", {});
     if (root.H3Talk) { if (root.H3Talk.fillChars) await root.H3Talk.fillChars(); root.H3Talk.talkWith(r.name); }
     return r;
   }
-  root.H3Assistant = Object.assign({ cards, ensure }, pure);
+  root.H3Assistant = Object.assign({ cards, mailCards, ensure }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

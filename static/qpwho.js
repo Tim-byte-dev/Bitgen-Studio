@@ -22,11 +22,14 @@
   /** what the character uses now, as a choice value ("" = nothing yet) - pure */
   const llmValue = (mind) => (mind && mind.llm_prompt ? PROMPT : base(mind && mind.llm_file));
   /** the list's rows: the assistant, the characters A-Z, then ＋ new and ⤓ import - pure */
-  function rowsOf(chars, picked) {
+  function rowsOf(chars, picked, assistants) {
     const names = [...new Set((chars || []).map((c) => String((c && c.name) || c || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    return [{ value: "", label: "💬 bitGen assistant", on: !picked }].concat(names.map((n) => ({ value: n, label: "🎭 " + n, char: true, on: n === picked })),
-      [{ value: "__assistant", label: "🗂 Add your assistant (Samantha Guy)…" },   // 3.383.1 (Tim: "i don't see when i can add sam" - 3.383.0 put it in the plain <select> only)
-       { value: "__new", label: "＋ Add new character…" }, { value: "__import", label: "⤓ Import character…" }]);
+    // 3.385.0 (Tim: "after adding sam, she doesn't show up in the list, still asks to add sam"): once made, the assistant shows as 🗂 <name>
+    // - your assistant, and the 🗂 Add row goes
+    const asst = new Set((assistants || []).concat((chars || []).filter((c) => c && c.assistant).map((c) => c.name)));
+    const rows = [{ value: "", label: "💬 bitGen assistant", on: !picked }].concat(names.map((n) => ({ value: n, label: asst.has(n) ? `🗂 ${n} - your assistant` : "🎭 " + n, char: true, on: n === picked })));
+    if (!asst.size) rows.push({ value: "__assistant", label: "🗂 Add your assistant (Samantha Guy)…" });   // 3.383.1 (Tim: "i don't see when i can add sam")
+    return rows.concat([{ value: "__new", label: "＋ Add new character…" }, { value: "__import", label: "⤓ Import character…" }]);
   }
   const pure = { PROMPT, PROMPT_LABEL, llmChoices, llmValue, rowsOf };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
@@ -55,7 +58,7 @@
   async function open() {
     close(); css();
     const sel = cfg.sel, r = sel.getBoundingClientRect(), pop = doc.createElement("div"); pop.id = "qpWhoPop"; pop.className = "qpwpop"; pop.setAttribute("role", "listbox");
-    const rows = rowsOf(cfg.chars(), cfg.who());
+    const rows = rowsOf(cfg.chars(), cfg.who(), cfg.assistants ? cfg.assistants() : []);
     pop.innerHTML = rows.map((w, i) => (w.value === "__assistant" ? '<div class="qpwsep"></div>' : i === 1 && w.char ? '<div class="qpwhd">🎭 Your characters - specialists (right-click: edit, its LLM)</div>' : "")
       + `<div class="qpwrow${w.on ? " on" : ""}" role="option" data-who="${esc(w.value)}"${w.char ? ` title="Click: ${esc(w.value)} answers · right-click or ⋯: edit ${esc(w.value)}, pick its LLM"` : ""}><span>${esc(w.label)}</span>${w.char ? `<button type="button" class="qpwmore" data-more="${esc(w.value)}" title="Edit ${esc(w.value)} / its LLM" aria-label="More for ${esc(w.value)}">⋯</button>` : ""}</div>`).join("");
     pop.style.minWidth = Math.max(200, r.width) + "px";
@@ -109,7 +112,7 @@
   /** quickchat.js hands over its 🎭 select, its 🧠 select and what it knows */
   function attach(o) {
     cfg = o; const sel = o.sel;
-    sel.addEventListener("mousedown", (e) => { if (e.button !== 0) return; e.preventDefault(); if ($("qpWhoPop")) { close(); return; } sel.focus(); o.fill && o.fill(); open(); });
+    sel.addEventListener("mousedown", (e) => { if (e.button !== 0) return; e.preventDefault(); if ($("qpWhoPop")) { close(); return; } sel.focus(); Promise.resolve(o.fill && o.fill()).catch(() => {}).then(open); });   // 3.385.0: the list after its refresh (a character made elsewhere shows at once)
     sel.addEventListener("contextmenu", (e) => { const n = o.who(); e.preventDefault(); if (n) menu(n, e.clientX, e.clientY); else open(); });
     if (o.llm) o.llm.onchange = () => { const n = o.who(), v = o.llm.value; if (n && v) setLlm(n, v); };
     doc.addEventListener("mousedown", (e) => { const t = e.target; if (t && t.closest && (t.closest("#qpWhoPop") || t.closest("#qpWhoCtx") || t === sel)) return; close(); }, true);

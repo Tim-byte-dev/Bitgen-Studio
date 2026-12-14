@@ -61,7 +61,7 @@
     if (!j.ok) { if (j.need === "llm") { fillLlm(); const s = $("chatTalkLlm"); if (s) s.focus(); } return { text: "⚠ " + (j.error || "no answer"), who: n }; }
     T.push({ role: "user", content: t }, { role: "assistant", content: j.reply });
     if (T.length > 40) T.splice(0, T.length - 40);
-    return { text: j.reply, who: j.name || n, suggestions: j.suggestions || [] };   // 3.382.0: 🗂 the Assistant's event cards
+    return { text: j.reply, who: j.name || n, suggestions: j.suggestions || [], replies: j.replies || [] };   // 3.385.0: ✉ reply cards   // 3.382.0: 🗂 the Assistant's event cards
   }
   /** 💬 on a card: the chat docker forward, that character picked */
   function talkWith(name) {

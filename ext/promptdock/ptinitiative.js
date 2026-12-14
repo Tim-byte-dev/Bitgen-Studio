@@ -38,7 +38,7 @@
     const el = root.chatAdd("assistant", text); if (!el) return null;
     const x = j || {};   // 3.384.0: 🗂 an assistant's morning brief - its title, its event cards, said in its voice
     el.classList.add("initmsg"); const w = el.querySelector(".who"); if (w) w.textContent = x.brief ? `☀ ${x.speaksAs || name}'s morning brief` : "💌 " + name;
-    if (x.brief) { el.classList.add("pabrief"); if (x.suggestions && x.suggestions.length && root.H3Assistant) root.H3Assistant.cards(el, x.suggestions, name); if (root.H3CharVoice) root.H3CharVoice.say(name, text); }
+    if (x.brief) { el.classList.add("pabrief"); if (x.suggestions && x.suggestions.length && root.H3Assistant) root.H3Assistant.cards(el, x.suggestions, name); if (x.replies && x.replies.length && root.H3Assistant) root.H3Assistant.mailCards(el, x.replies, name); if (root.H3CharVoice) root.H3CharVoice.say(name, text); }
     const r = doc.createElement("button"); r.type = "button"; r.className = "ghost initreply"; r.textContent = "💬 Reply"; r.title = `Answer ${name} - picks ${name} in 🗣`;
     r.addEventListener("click", () => { if (root.H3Talk) root.H3Talk.talkWith(name); const T = root.H3Talk && root.H3Talk.turns; if (T) { T[name] = T[name] || []; T[name].push({ role: "assistant", content: text }); } });
     el.appendChild(r);

@@ -13879,7 +13879,8 @@ The **📅 Calendar** docker (its button on the bottom bar) is a calendar of you
 The **🗂 Assistant** is a character of its own (its own LLM and memory, like any character) that keeps your **📅 Calendar** with you.
 
 - **📅 Calendar ▸ 🗂 Assistant** - or the **✨ quick prompt's 🎭 ▾ ▸ 🗂 Add your assistant (Samantha Guy)…** - makes her the first time
-  and opens the talk with her. Pick her **🧠 LLM** (any model in your LLM folder - it runs on this computer, so your calendar never leaves
+  and opens the talk with her. Once she is made, the 🎭 list shows her as **🗂 Samantha Guy - your assistant** and the 🗂 Add row goes
+  (3.385.0 - in the desktop app the name box did not open before, so she was never made). Pick her **🧠 LLM** (any model in your LLM folder - it runs on this computer, so your calendar never leaves
   it).
 - **Samantha Guy - Sam** (3.383.0) is your executive assistant and the academic director of a small pathway college in Canberra. She
   comes with **29 notes** written from the official sites on 15 Dec 2026: Australian employment law as it applies in the ACT (the Fair Work
@@ -13899,7 +13900,13 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
 - When it suggests an event, a **card** comes under its answer: **✓ Agree** puts it in My calendar; **✎ Another time** - type when in
   words (*tuesday at 3pm* = the coming Tuesday) and press **✓ That time**; **✗ Don't worry about it** adds nothing. **Nothing goes
   into your calendar without your ✓.** What you decided is told to it in the talk, and it remembers what it suggested.
-- Mail (reading, summarising and drafting on your own ✉ accounts, sending only when you say so) comes next.
+- **✉ Your mail** (3.385.0): she also sees the **✉ Mail docker's** copy of each account's inbox - unread or flagged ⚑ important by the
+  mail AI, the last 14 days, the important ones first, 12 at most (it is only as fresh as the docker's last sync, and nothing new is
+  signed in to). Ask "anything in my mail?", "what does Ann want?" - she sums it up, and where an email needs an answer a **✉ reply card**
+  comes under her answer: **✍ Draft the reply** writes it in your voice with the Mail docker's own AI (her few words say what it should
+  say) into a box you can edit; **💾 Save to Drafts** puts it in that mailbox's Drafts folder; **📂 Open in Mail** shows the email in the
+  ✉ docker; **✗ Not now** leaves it. **She never sends and never deletes** - you send from the ✉ Mail docker. The ☀ morning brief names
+  the emails that need you today, with the same cards. An ordinary character never sees your mail.
 
 ## Picking, modes and the drawing line in the image editor (2.819.0)
 

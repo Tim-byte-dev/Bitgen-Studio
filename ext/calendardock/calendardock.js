@@ -69,6 +69,8 @@
   let cals = [], occs = [], edit = null, busyLoad = false;
   const save = () => { try { root.localStorage.setItem(KEY, JSON.stringify({ view: st.view, hidden: st.hidden, exp: st.exp })); } catch (e) { /* fine */ } };
   const api = async (u, body) => { const r = await root.fetch(u, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; };
+  // 3.385.0: the app's own text box (askText, index.html) - the desktop app (Electron) has no window.prompt
+  const ask = (title, label, value) => (typeof root.askText === "function" ? root.askText(title, label, value) : Promise.resolve(root.prompt ? root.prompt(label, value) : null));
   const busy = (w, f) => (root.H3Busy && root.H3Busy.task ? root.H3Busy.task(w, f) : f());
   const note = (t) => { const n = $("calNote"); if (n) n.textContent = t || ""; };
   const tm = (s) => { const d = D(s); const h = d.getHours(); return `${((h + 11) % 12) + 1}${d.getMinutes() ? ":" + pad(d.getMinutes()) : ""}${h < 12 ? "am" : "pm"}`; };
@@ -276,7 +278,7 @@
     $("calCals").addEventListener("contextmenu", async (ev) => {
       const c = ev.target.closest(".calchip"); if (!c) return; ev.preventDefault();
       const k = calOf(c.dataset.cal);
-      const nm = root.prompt(`Rename "${k.name}" - or type a colour (#4aa3df), or REMOVE to take it away (its file is kept in calendar/removed):`, k.name);
+      const nm = await ask("📅 " + k.name, `Rename "${k.name}" - or type a colour (#4aa3df), or REMOVE to take it away (its file is kept in calendar/removed):`, k.name);
       if (nm == null || !nm.trim()) return;
       try {
         if (nm.trim() === "REMOVE") await api(`/api/calendar/cals/${encodeURIComponent(k.id)}/remove`, {});
@@ -285,7 +287,7 @@
       } catch (er) { note("📅 " + er.message); }
     });
     $("calAddCal").onclick = async () => {
-      const nm = root.prompt("The new calendar's name (e.g. Work, Family, Birthdays):", ""); if (!nm || !nm.trim()) return;
+      const nm = await ask("📅 New calendar", "The new calendar's name (e.g. Work, Family, Birthdays):", ""); if (!nm || !nm.trim()) return;
       try { const r = await api("/api/calendar/cals", { name: nm.trim() }); st.exp = r.cal.id; save(); await loadCals(); await refresh(); note(`📅 "${r.cal.name}" made`); } catch (er) { note("📅 " + er.message); }
     };
     $("calExpCal").onchange = () => { st.exp = $("calExpCal").value; save(); };
