@@ -12618,6 +12618,12 @@ Picture sites often refuse a download that does not look like a web browser. bit
 picture it found, and the answer ends with **Not downloaded:** - each address with the real reason (for example "HTTP 403"), so you
 see what happened instead of "downloads aren't working".
 
+### 🌐 Tools called in the model's own format (3.379.1)
+
+Some models - Qwen 3 / Qwen-Coder ones in particular - sometimes ask for a tool in the format they were trained on instead of the one bitGen
+asks for: `<function=web_media_search>` with `<parameter=query>` … lines (or `<function=web_search>{…}</function>`). bitGen now reads those
+too and runs the tool, so a search or a picture download goes ahead instead of the chat showing the call itself as its answer.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
