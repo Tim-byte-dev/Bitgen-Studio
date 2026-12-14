@@ -28,6 +28,7 @@
     const add = ((await t.json("/api/addons")).addons || []).find((a) => a.id === "acemusic");
     t.log("the add-on: " + (add ? (add.installed ? "ready" : "not ready - " + (add.note || "").slice(0, 160)) : "not listed"));
   } });
+  ST.manual("3.379.2", "chat-song-to-music", "needs your LLM - in the Prompt docker chat (💻 on or off) ask \"write a song about rain on a tin roof\": the Music docker opens on its Song tab with the Title, style caption, Lyrics and Length filled, and nothing new appears in the 💻 Code docker (scripts/test-song3792-ui.js checks it with a made-up reply)");
   ST.manual("3.370.1", "aceflash-wait-own", "asks GitHub for the add-on's real releases and depends on whether bitGen's build is out yet - press Install yourself and read the message");
   ST.manual("3.369.0", "audiocpp-own-build", "downloads bitGen's audio.cpp build (about 300 + 550 MB) - press Install yourself");
   ST.manual("3.369.0", "audiocpp-first-song", "renders a song on your graphics card - the self-test never starts GPU work");

@@ -3592,7 +3592,7 @@ const trap = require("../lib/trap");
     // 3.154.0: 💻 the Code docker on (code fences = files, a live app preview) / 🎮 Unreal on (the ue_ tools, lib/ueAgentTools.js)
     const ueOn = !arena && !!(b.context && (b.context.ue === true || b.context.ue === "1"));
     const codeOn = !!(b.context && (b.context.code === true || b.context.code === "1"));
-    if (codeOn || ueOn) messages[0].content += require("../lib/codeNote").note({ ue: ueOn });
+    if ((codeOn || ueOn) && !songAsk) messages[0].content += require("../lib/codeNote").note({ ue: ueOn });   // 3.379.2: a song ask is never code (it goes to the Music docker)
     const out = webOn || filesOn || appOn || ueOn ? await require("./webSearch").chatTurn(core, { messages, temperature: 0.6, max_tokens: filesOn || codeOn ? 3000 : appOn || ueOn ? 1500 : 900, llm_file: b.llm_file, web: webOn, files: filesOn, app: appOn, ue: ueOn, appState: appOn ? b.context.app_state : null })
       : await llmChat.complete(core, {
       messages, temperature: codeOn ? 0.4 : 0.8, max_tokens: codeOn ? 3000 : 700, llm_file: b.llm_file });
@@ -3616,8 +3616,8 @@ const trap = require("../lib/trap");
     }
     chatStore.append(dir, session, "assistant", out.text);
     const web = webOn || filesOn || appOn ? { files: out.files || [], steps: out.steps || [], sources: (out.sources || []).map((x) => ({ n: x.n, title: x.title, url: x.url })), warnings: out.warnings || [], changes: out.changes || [], commands: out.commands || [], app: out.app || [] } : undefined;
-    res.json(song ? { session, reply: out.text, context: prior.length, song, web }
-                  : { session, reply: out.text, context: prior.length, web });
+    res.json(song ? { session, reply: out.text, context: prior.length, song, web, song_ask: true }
+                  : { session, reply: out.text, context: prior.length, web, song_ask: songAsk || undefined });   // 3.379.2: the page keeps a song ask out of the 💻 Code docker
   });
 
   /** 2.233.0: the Prompt dock's Vision dropdown — every .gguf that has an

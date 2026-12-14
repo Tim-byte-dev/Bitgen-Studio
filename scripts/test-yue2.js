@@ -443,10 +443,10 @@ print("@@T " + mw.title_lead("Neon Nights!") + "|" + mw.title_lead("../evil") + 
     && R44.includes("context: prior.length, song }"));
   const H44 = read("static", "index.html");
   check("2.244.0: the page pours j.song into the dock — title → muTitle, style → muCaption, lyrics → muLyrics — guarded per field, said in the chat",
-    H44.includes('if ($("muTitle")) $("muTitle").value = j.song.title || "";')
+    H44.includes('if ($("muTitle") && j.song.title) $("muTitle").value = j.song.title;')   // 3.379.2: a song without a TITLE keeps the box's own
     && H44.includes('if ($("muCaption")) $("muCaption").value = j.song.style || "";')
     && H44.includes('if ($("muLyrics")) $("muLyrics").value = j.song.lyrics || "";')
-    && H44.includes("sent to the Music dock"));
+    && H44.includes("sent to the Music docker"));
 }
 
 // ---- 2.245.0: the buttons SURVIVE core's gallery wiring ------------------

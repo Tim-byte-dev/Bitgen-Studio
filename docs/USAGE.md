@@ -12624,6 +12624,14 @@ Some models - Qwen 3 / Qwen-Coder ones in particular - sometimes ask for a tool 
 asks for: `<function=web_media_search>` with `<parameter=query>` … lines (or `<function=web_search>{…}</function>`). bitGen now reads those
 too and runs the tool, so a search or a picture download goes ahead instead of the chat showing the call itself as its answer.
 
+### 🎵 "Write a song" fills the Music docker (3.379.2)
+
+Ask the Prompt docker's chat to **write / make / compose a song** (or **write lyrics**) and the answer goes straight into the **🎵 Music
+docker**: it opens on its **Song** tab with the **Title**, the **style caption**, the **Lyrics** (with their [verse] / [chorus] tags) and the
+**Length** in seconds filled in - pick a music style and press **Generate**. This works with **💻 Code** on too: a song is never sent to the
+Code docker (it used to be, when the model put the lyrics in a code block). A model that answers off the expected shape - bold labels, the
+lyrics in a code block, no title, just [verse] / [chorus] sections - is still read.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

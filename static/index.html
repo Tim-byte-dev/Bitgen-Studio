@@ -10110,7 +10110,7 @@ window.chatPost = chatPost;
  *  the reply picked in 🔁 Compare LLMs (2.584.0) */
 function chatApplyReply(j) {
   readAloud(j.reply);
-  if (window.H3CodeDock && j.reply) { try { H3CodeDock.take(j.reply); } catch (e) { /* the reply still shows */ } }   // 3.154.0: its code -> the 💻 Code docker
+  if (window.H3CodeDock && j.reply && !j.song && !j.song_ask) { try { H3CodeDock.take(j.reply); } catch (e) { /* the reply still shows */ } }   // 3.154.0: its code -> the 💻 Code docker (3.379.2: never a song)
   if (window.H3UeView && j.reply) { try { H3UeView.take(j.reply); } catch (e) { /* the reply still shows */ } }     // 3.156.0: it worked in Unreal -> the 🎮 Unreal View docker, live
   chatApplyKind(j.reply);            // 2.114.0: ```image / ```video fences drive the mode
   // 2.244.0 (by instruction): a "create a song" ask whose reply parsed
@@ -10119,13 +10119,20 @@ function chatApplyReply(j) {
   // music dock just shows the chat reply), and said in the chat so the
   // hand-off is visible.
   if (j.song) {
-    if ($("muTitle")) $("muTitle").value = j.song.title || "";
+    // 3.379.2 (Tim: "fill in the audio music inputs"): the Music docker shown, on its Song tab, Length filled too
+    const md = $("musicdock");
+    if (md && md.classList.contains("dockgone") && typeof toggleDockGone === "function") { try { toggleDockGone("musicdock", "tMu"); } catch (e) { /* fine */ } }
+    if (md && md.classList.contains("collapsed") && typeof toggleCollapse === "function") { try { toggleCollapse("musicdock"); } catch (e) { /* fine */ } }
+    if (typeof muTabSel === "function") { try { muTabSel("song"); } catch (e) { /* fine */ } }
+    if ($("muTitle") && j.song.title) $("muTitle").value = j.song.title;
     if ($("muCaption")) $("muCaption").value = j.song.style || "";
     if ($("muLyrics")) $("muLyrics").value = j.song.lyrics || "";
+    if ($("muDur") && j.song.length) $("muDur").value = String(j.song.length);
+    ["muTitle", "muCaption", "muLyrics", "muDur"].forEach((id) => { const el = $(id); if (el) el.dispatchEvent(new Event("input", { bubbles: true })); });
     if (typeof updateMusicBtn === "function") updateMusicBtn();
     if ($("muTitle") || $("muLyrics")) {
-      chatAdd("assistant", "🎵 sent to the Music dock — title, style and "
-        + "lyrics are in; pick a music style and press Generate.");
+      chatAdd("assistant", "🎵 sent to the Music docker — " + [j.song.title && "title", j.song.style && "style", "lyrics", j.song.length && "length (" + j.song.length + " s)"].filter(Boolean).join(", ")
+        + " are in; pick a music style and press Generate.");
     }
   }
 }
