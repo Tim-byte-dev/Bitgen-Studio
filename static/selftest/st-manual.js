@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.384.0", "sam-brief", "the brief is written by Sam's LLM once a day in the morning - leave bitGen open after 9 am (test-brief384 / -ui check the ask, the once-a-day rule, the chat card and the voice call with stand-ins)");
+  M("3.384.0", "sam-remind", "needs Sam to have a voice and a reminder to come due - set one 5 minutes ahead (test-brief384-ui checks what she is asked to say)");
   M("3.383.1", "sam-list", "test-sam383-ui clicks the 🎭 box and the list's 🗂 row like a person does - try it with your own mouse");
   M("3.383.0", "sam-add", "Sam answers with your LLM on your computer - add her and pick her 🧠 LLM (test-sam383-ui checks the 🗂 item, the name box and that she is made)");
   M("3.383.0", "sam-know", "what she says depends on your LLM - ask her a few college / ACT questions (test-sam383 checks her 29 notes are found for 12 everyday questions and reach her prompt)");

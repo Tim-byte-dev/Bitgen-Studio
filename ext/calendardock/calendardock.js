@@ -228,6 +228,8 @@
     box.appendChild(el); root.setTimeout(() => el.remove(), 5 * 60000);
     return el;
   }
+  let asst = null;   // 3.384.0: 🗂 the assistant ({name, speaksAs}) says the reminder in its own voice (🔊 H3CharVoice)
+  async function assistant() { if (asst) return asst; try { const j = await api("/api/assistant"); if (j.name) asst = j; } catch (e) { /* none */ } return asst; }
   async function checkDue() {
     const now = Date.now();
     let last = +root.localStorage.getItem(LAST) || now - 60000;
@@ -240,6 +242,8 @@
         const when = d.allDay ? (d.start === ds(new Date()) ? "today" : D(d.start).toDateString()) : left <= 0 ? `at ${tm(d.start)} - now` : `at ${tm(d.start)} (in ${left >= 1440 ? Math.round(left / 1440) + " day" + (left >= 2880 ? "s" : "") : left >= 90 ? Math.round(left / 60) + " h" : left + " min"})`;
         const el = toast(`⏰ <b>${esc(d.title)}</b> ${esc(when)}${d.location ? ` · ${esc(d.location)}` : ""}<br><span class="dim" style="font-size:11px">${esc(d.calName || "")}</span>`);
         el.dataset.uid = d.uid;
+        const a = root.H3CharVoice ? await assistant() : null;
+        if (a) root.H3CharVoice.say(a.name, `Tim, ${d.title} ${when}${d.location ? ", at " + d.location : ""}.`);
         try { if (root.Notification && root.Notification.permission === "granted") new root.Notification("⏰ " + d.title, { body: when + (d.location ? " · " + d.location : "") }); } catch (e) { /* no notifications */ }
       }
       return r.due || [];

@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.384.0": [
+      {
+        "id": "sam-brief",
+        "text": "☀ With bitGen open in the morning (after 9 am, idle a few minutes) Sam writes your MORNING BRIEF in the chat - today's events, what to prepare, tomorrow's first - says it in her 🔊 voice (if she has one), with event cards for anything she suggests. Once a day; the chat's 💌 switch with Sam picked turns it off.",
+        "where": "Chat docker"
+      },
+      {
+        "id": "sam-remind",
+        "text": "⏰ A calendar reminder (Remind me 5 min …) is also said aloud by Sam: \"Tim, <event> at 3:00 pm (in 15 min), at <place>.\" - when she has a voice and 🔊 is on.",
+        "where": "📅 Calendar / Chat"
+      }
+    ],
     "3.383.1": [
       {
         "id": "sam-list",

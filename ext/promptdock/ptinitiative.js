@@ -33,10 +33,12 @@
     paint();
   }
   /** show a character's message in the chat: under its name, 💌, with 💬 Reply */
-  function show(name, text) {
+  function show(name, text, j) {
     if (typeof root.chatAdd !== "function") return null;
     const el = root.chatAdd("assistant", text); if (!el) return null;
-    el.classList.add("initmsg"); const w = el.querySelector(".who"); if (w) w.textContent = "💌 " + name;
+    const x = j || {};   // 3.384.0: 🗂 an assistant's morning brief - its title, its event cards, said in its voice
+    el.classList.add("initmsg"); const w = el.querySelector(".who"); if (w) w.textContent = x.brief ? `☀ ${x.speaksAs || name}'s morning brief` : "💌 " + name;
+    if (x.brief) { el.classList.add("pabrief"); if (x.suggestions && x.suggestions.length && root.H3Assistant) root.H3Assistant.cards(el, x.suggestions, name); if (root.H3CharVoice) root.H3CharVoice.say(name, text); }
     const r = doc.createElement("button"); r.type = "button"; r.className = "ghost initreply"; r.textContent = "💬 Reply"; r.title = `Answer ${name} - picks ${name} in 🗣`;
     r.addEventListener("click", () => { if (root.H3Talk) root.H3Talk.talkWith(name); const T = root.H3Talk && root.H3Talk.turns; if (T) { T[name] = T[name] || []; T[name].push({ role: "assistant", content: text }); } });
     el.appendChild(r);
@@ -53,7 +55,7 @@
       const name = d[Math.floor(Math.random() * d.length)];
       const j = await api("/api/characters/initiative/compose", { name });
       if (!j.ok) return null;
-      return show(j.name, j.text);
+      return show(j.name, j.text, j);
     } catch (e) { return null; } finally { asking = false; }
   }
   function wire() {

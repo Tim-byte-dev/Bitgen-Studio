@@ -13889,6 +13889,11 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
   academic integrity, students at risk and under 18, and an executive assistant's board, diary and correspondence work. She answers from
   them, gives the figure and where it comes from, and says when something needs checking with Fair Work, the regulator or a lawyer - they
   are general information, not legal advice. Type another name in the box to make an assistant without Sam's notes.
+- **☀ Her morning brief** (3.384.0): once a day, with bitGen open after 9 am and you away from the keyboard for a few minutes, Sam
+  writes your morning brief in the chat - today's events in order with times and places (tentative ones said), what to prepare, clashes or
+  a gap worth using, and tomorrow's first event - shown as **☀ Sam's morning brief** with 💬 Reply and event cards for anything she
+  suggests, and said in her 🔊 voice when she has one. With Sam picked in the chat, the **💌** switch turns it off (it is on for her from the
+  start). **⏰ Reminders** from the 📅 Calendar are said by her too ("Tim, Academic Board at 2:00 pm (in 15 min), at Room 3.").
 - It sees the **next 7 days** of your calendars (times, places, tentative ones, repeats) each time you talk - ask "what's on this
   week?", "am I free on Thursday afternoon?", "find me time for a haircut".
 - When it suggests an event, a **card** comes under its answer: **✓ Agree** puts it in My calendar; **✎ Another time** - type when in
