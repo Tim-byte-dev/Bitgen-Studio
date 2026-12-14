@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.380.0": [
+      {
+        "id": "ideo-style",
+        "text": "🖼 Ideogram 4.6: Settings ▸ Add-ons ▸ 🖼 Ideogram 4.6 ▸ Install (gated - accept the terms on huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy with your token's account first; needs ComfyUI 0.48.0+), then pick the \"Ideogram 4.6\" style and ask for a poster with the words in quotes (\"SUMMER SALE\") - the words come out spelled right. Settings ▸ Image ▸ the style's ✨ Magic Prompt untick = your words go to the model exactly as written.",
+        "where": "Image docker / Settings ▸ Add-ons"
+      },
+      {
+        "id": "ideo-edit",
+        "text": "🖼 Ideogram 4.6 edit: a picture in the reference dock with the Ideogram 4.6 (or Ideogram 4.6 edit) style, describe ONE change (\"make the coat green\") - only that changes, everything else stays as it was (Snapback). Up to 4 pictures - refer to the others as \"image 2\" …",
+        "where": "Image docker ▸ reference dock"
+      },
+      {
+        "id": "ideo-layers",
+        "text": "🧩 Layered pictures with Ideogram: Image editor ▸ Layer ▸ 🧩 Ming Layered Design… ▸ Picture by 🖼 Ideogram 4.6 ▸ 🧩 Go - Ideogram draws the design from your list, then Ming-Image splits it into your layers (a 🧩 group). Ideogram's files missing = the Download box opens first.",
+        "where": "Image editor ▸ Layer"
+      }
+    ],
     "3.379.4": [
       {
         "id": "ws-gallery",

@@ -1,0 +1,252 @@
+{
+  "_comment": [
+    "Ideogram 4.6 dev - TEXT TO IMAGE (3.380.0, Tim: \"can we add this, i think we should also be able to make layered pictures with this?\").",
+    "Built from Comfy-Org/workflow_templates templates/image_ideogram_4_6_text_to_image.json (UI format) as API format; node + input names checked against ComfyUI master c377229 (2026-12-14): comfy_extras/nodes_ideogram4.py, nodes_edit_model.py, nodes_post_processing.py, nodes_logic.py.",
+    "Size: PrimitiveInt 6 / 7 drive the latent, the scheduler and the Magic Prompt (the template's ResolutionSelector, as values).",
+    "Sides 256-8192 in steps of 16, up to 4096 x 4096 pixels in all; 2 MP (e.g. 1152 x 1728) keeps type crisp.",
+    "Given reference pictures, a style on this graph runs img_ideogram46_edit.json (lib/imageRefs.js).",
+    "MODELS (ComfyUI's own folders; ideogram-ai/Ideogram-4.6-dev-Comfy on Hugging Face is GATED - accept the terms with the account",
+    "of the token in Settings ▸ Paths ▸ Hugging Face):",
+    "  models/diffusion_models/ideogram_4.6_int8_convrot.safetensors   (24 GB card; ideogram_4.6_bf16.safetensors for 80 GB cards)",
+    "  models/text_encoders/qwen3vl_8b_int8_convrot.safetensors        (Comfy-Org/Qwen3-VL; CLIPLoader type ideogram4)",
+    "  models/loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors (the Magic Prompt LoRA - on the TEXT ENCODER only)",
+    "  models/vae/flux2-vae.safetensors",
+    "Licence: Ideogram 4.6 Non-Commercial - non-commercial use, and commercial use while yearly revenue (with affiliates) is under",
+    "US$1M; offering it as an API / hosted service needs a deal with Ideogram. Needs ComfyUI 0.48.0 or newer.",
+    "12 steps, no cfg (BasicGuider), euler, the Ideogram 4 scheduler with the 4.6 profile (mu 1.25, std 2.25, alpha 0.25).",
+    "THE PROMPT is node 5 (PrimitiveStringMultiline): it feeds the Magic Prompt AND the switch's on_false. The switch (node 9) on =",
+    "the Magic Prompt's JSON caption is sampled; off (a style's magic_prompt: false) = the prompt verbatim (exact copy, hex codes,",
+    "JSON captions). The caption is encoded by the PLAIN text encoder (node 2), never the LoRA one (template note).",
+    "The LoRA node is titled '(fixed)' so it is never one of a style's LoRA slots (scripts/comfy_image.py is_fixed_lora)."
+  ],
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "ideogram_4.6_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+      "type": "ideogram4",
+      "device": "default"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "flux2-vae.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "LoraLoader",
+    "_meta": {
+      "title": "Magic Prompt LoRA (fixed)"
+    },
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "clip": [
+        "2",
+        0
+      ],
+      "lora_name": "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+      "strength_model": 0,
+      "strength_clip": 1
+    }
+  },
+  "5": {
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Prompt"
+    },
+    "inputs": {
+      "value": ""
+    }
+  },
+  "6": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "Width"
+    },
+    "inputs": {
+      "value": 1024
+    }
+  },
+  "7": {
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "Height"
+    },
+    "inputs": {
+      "value": 1024
+    }
+  },
+  "8": {
+    "class_type": "Ideogram46MagicPrompt",
+    "inputs": {
+      "clip": [
+        "4",
+        1
+      ],
+      "prompt": [
+        "5",
+        0
+      ],
+      "width": [
+        "6",
+        0
+      ],
+      "height": [
+        "7",
+        0
+      ],
+      "seed": 42,
+      "max_length": 8192,
+      "temperature": 0.7,
+      "top_k": 20,
+      "top_p": 0.8
+    }
+  },
+  "9": {
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "✨ Magic Prompt on / off"
+    },
+    "inputs": {
+      "switch": true,
+      "on_false": [
+        "5",
+        0
+      ],
+      "on_true": [
+        "8",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (no LoRA)"
+    },
+    "inputs": {
+      "text": [
+        "9",
+        0
+      ],
+      "clip": [
+        "2",
+        0
+      ]
+    }
+  },
+  "11": {
+    "class_type": "BasicGuider",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "conditioning": [
+        "10",
+        0
+      ]
+    }
+  },
+  "12": {
+    "class_type": "Ideogram4Scheduler",
+    "inputs": {
+      "steps": 12,
+      "width": [
+        "6",
+        0
+      ],
+      "height": [
+        "7",
+        0
+      ],
+      "mu": 1.25,
+      "std": 2.25,
+      "alpha": 0.25
+    }
+  },
+  "13": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "euler"
+    }
+  },
+  "14": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": 42
+    }
+  },
+  "15": {
+    "class_type": "EmptyFlux2LatentImage",
+    "inputs": {
+      "width": [
+        "6",
+        0
+      ],
+      "height": [
+        "7",
+        0
+      ],
+      "batch_size": 1
+    }
+  },
+  "16": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "noise": [
+        "14",
+        0
+      ],
+      "guider": [
+        "11",
+        0
+      ],
+      "sampler": [
+        "13",
+        0
+      ],
+      "sigmas": [
+        "12",
+        0
+      ],
+      "latent_image": [
+        "15",
+        0
+      ]
+    }
+  },
+  "17": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "16",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    }
+  },
+  "18": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "17",
+        0
+      ],
+      "filename_prefix": "ideogram46"
+    }
+  }
+}

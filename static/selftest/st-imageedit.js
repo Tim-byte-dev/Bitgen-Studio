@@ -421,6 +421,9 @@
     t.check("the gradient carries on across the pieces: the same colour at the same x in both", a && b && Math.abs(a[0] - b[0]) <= 2 && Math.abs(a[2] - b[2]) <= 2, { a, b });
     await t.shot("exploded frame - contents and gradient kept", "editor");
   } });
+  ST.manual("3.380.0", "ideo-style", "needs Ideogram 4.6's files (gated, ~18 GB) and ComfyUI 0.48.0 on your graphics card - pick the Ideogram 4.6 style and ask for a poster with the words in quotes; untick the style's ✨ Magic Prompt for your words as written (scripts/test-ideogram380.js checks both graphs against ComfyUI's own input names)");
+  ST.manual("3.380.0", "ideo-edit", "renders on your graphics card - a picture in the reference dock with an Ideogram 4.6 style, one change described: only that changes (scripts/test-ideogram380.js checks the edit graph and the slot removal)");
+  ST.manual("3.380.0", "ideo-layers", "needs Ideogram 4.6 + Ming-Image's layer files on your graphics card - Layer ▸ 🧩 Ming Layered Design… ▸ Picture by 🖼 Ideogram 4.6 (scripts/test-ideogram380-ui.js checks the dialog, the Download box and the layers with a stand-in job)");
   ST.manual("3.378.0", "ie-explode-menu", "the right-click ✂ Explode on a plain gradient shape and Ctrl+Z afterwards - try them on a shape of your own");
   ST.manual("3.376.0", "ie-live-corners-drag", "the drags themselves (drag a ◎ in, Alt + drag, Alt + double-click + drag, Shift + drag) - try them on a rectangle, a polygon and a pen path with the Move, Shape and Pen tools");
   ST.manual("3.370.0", "quick-edit-style", "renders through your edit model on your graphics card - compare the quick prompt's ✏ Edit with the prompt docker's yourself");

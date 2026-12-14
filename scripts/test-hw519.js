@@ -63,7 +63,7 @@ check("DLSS 5 needs an NVIDIA RTX card; on AMD the GPU AI is 'limited' (ComfyUI 
   H.stateOf(H.FEATURES.find((f) => f.id === "vid_dlss"), P({ gpu: "rx7900xtx", ram_gb: 64 })).state === "no" && H.stateOf(H.FEATURES.find((f) => f.id === "img_small"), P({ gpu: "rx7900xtx", ram_gb: 64 })).state === "limited"
   && H.stateOf(H.FEATURES.find((f) => f.id === "vid_h3"), P({ gpu: "rx7900xtx", ram_gb: 64 })).state === "no");
 const big = P({ gpu: "rtx5090", ram_gb: 128 });
-check("Everything on a 32 GB card: every row ✓ and in the package", H.capabilities(big, "full").every((r) => r.state === "yes" && r.included));
+check("Everything on a 32 GB card: every row ✓ and in the package (3.380.0: but Ideogram 4.6 - no package - is ✓ and later)", H.capabilities(big, "full").every((r) => r.state === "yes" && (r.included || (r.id === "img_ideogram" && r.later))));
 const mE = H.packageModels(mid, "editor"), mL = H.packageModels(mid, "light"), mS = H.packageModels(mid, "standard"), mF = H.packageModels(big, "full");
 check("the models each package ticks: Editor none; small AI = Anima + SDXL + a 4B assistant + OmniVoice; mid-size adds Krea 2 GGUF, FLUX 3, Kontext, Qwen 2.1, MiniMax H3; Everything adds Qwen Image Edit, FLUX.2 9B",
   mE.length === 0 && ["anima_aesthetic", "sdxl", "llm_4b", "omnivoice"].every((x) => mL.includes(x)) && !mL.includes("h3_ref2va")

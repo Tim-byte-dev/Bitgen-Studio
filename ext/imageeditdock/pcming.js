@@ -23,11 +23,17 @@
  *     "Let Ming decide - just the number of layers" (the split modes): no list, Ming's own "Decompose this image into N layers."
  *     ✨ Create With the AI ▸ 🧩 Layered image (pccreate.js): the LLM plans the layers (POST /api/ming/plan, lib/mingPlan.js)
  *       and this box opens with them filled in to check, then ✨ Make.
- * Pure (Node: scripts/test-31200.js, scripts/test-31300.js): DEFAULT_ROWS, check, sortOutputs, autoRows, ADDON.
+ *   3.380.0 (Tim: "i think we should also be able to make layered pictures with this?" - Ideogram 4.6): ✨ Make has "Picture by
+ *     🧩 Ming-Image Design | 🖼 Ideogram 4.6" - Ideogram draws the design (words spelled right; its ✨ Magic Prompt on or off) in
+ *     ComfyUI on this computer, then Ming-Image-0.1-Design-Layer splits it into the layers as before. Ideogram's files missing ->
+ *     the Download / Cancel box (H3NeedInstall part "ideogram46"), then the run goes on.
+ * Pure (Node: scripts/test-31200.js, scripts/test-31300.js, scripts/test-ideogram380.js): DEFAULT_ROWS, check, sortOutputs, autoRows,
+ * ADDON, MAKERS.
  */
 (function (root) {
   "use strict";
   const ADDON = "mingimage";          // 3.12.0 (3.9.0's "ming" is Ming-3.0 TTS's add-on)
+  const MAKERS = { ming: "🧩 Ming-Image Design", ideogram46: "🖼 Ideogram 4.6 (words spelled right)" };   // 3.380.0
   const DEFAULT_ROWS = [
     { name: "Headline", desc: "The title text \"YOUR TITLE\" in bold white sans-serif, centred near the top", where: "top" },
     { name: "Subject", desc: "The main subject or product, large and centred", where: "centre" },
@@ -48,6 +54,7 @@
     const rows = (o.rows || []).filter((r) => (r.name || "").trim() || (r.desc || "").trim());
     if (!rows.length) return "add at least one layer - its name and what goes in it";
     if (rows.length > 12) return "12 layers at most";
+    if (o.mode === "make" && o.maker === "ideogram46" && o.engine === "openrouter") return "Ideogram 4.6 draws in ComfyUI on this computer - pick 🖥 ComfyUI, or Ming-Image as the picture maker";
     if (splitting && rows.length < 2) return "splitting a picture needs at least two layers (the front ones and the background)";
     return "";
   }
@@ -57,7 +64,7 @@
     for (const n of outs || []) { const m = /_ming_L(\d\d)_/.exec(String(n)); if (m) L.push([+m[1], n]); else if (/\.png$/i.test(n)) flat.push(n); }
     return { flat: flat[0] || null, layers: L.sort((a, b) => a[0] - b[0]).map((x) => x[1]) };
   }
-  const pure = { ADDON, DEFAULT_ROWS, check, sortOutputs, autoRows };
+  const pure = { ADDON, MAKERS, DEFAULT_ROWS, check, sortOutputs, autoRows };
 
   function install(E) {
     const { S, win, say, store } = E, doc = E.doc || win.document;
@@ -110,6 +117,8 @@
         <div class="pmMake kxrow" style="flex-wrap:wrap;gap:4px 10px"><label style="flex:1;min-width:260px">Style <input type="text" id="pmStyle" style="width:100%" placeholder="e.g. flat vector poster, bold colours, crisp typography" value="${esc(style0)}"></label>
           <label style="flex:1;min-width:200px">Lighting <input type="text" id="pmLight" style="width:100%" placeholder="e.g. soft daylight from the left" value="${esc(light0)}"></label></div>
         <div class="kxrow" style="flex-wrap:wrap;gap:4px 14px">
+          <label class="pmMake" title="Who draws the design before Ming-Image splits it">Picture by <select id="pmMaker">${Object.entries(MAKERS).map(([k, v]) => `<option value="${k}"${k === (op.maker || store.get("ming.maker", "ming")) ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+          <label class="pmMake pmIdeo" title="On: the Magic Prompt turns the list into the caption Ideogram reads. Off: the list's words go to Ideogram as written"><input type="checkbox" id="pmMagic"${String(store.get("ming.magic", "true")) !== "false" ? " checked" : ""}> ✨ Magic Prompt</label>
           <label class="pmMake">Size <select id="pmLevel"><option value="1024">~1 MP (faster)</option><option value="2048"${store.get("ming.level", "1024") === "2048" ? " selected" : ""}>~4 MP (2K)</option></select></label>
           <label>Layers at <select id="pmRes"><option value="1024">1024</option><option value="512"${store.get("ming.res", "1024") === "512" ? " selected" : ""}>512 (faster)</option></select></label>
           <label>Seed <input type="number" id="pmSeed" min="0" style="width:90px" value="${esc(store.get("ming.seed", "42"))}"></label></div>
@@ -121,21 +130,23 @@
       E.ui.dialog("🧩 Ming Layered Design", html, (d) => {
         const v = (id) => d.querySelector("#" + id), m = (d.querySelector('input[name="pmMode"]:checked') || {}).value || "make";
         const auto = m !== "make" && v("pmAuto").checked, count = Math.round(+v("pmCount").value);
-        const o = { mode: m, rows: auto ? autoRows(count) : readRows(d), hasPicture: !!S.w, hasLayer: !!splitLayer(), auto, count };
+        const e = (d.querySelector('input[name="pmEng"]:checked') || {}).value || "comfy", maker = v("pmMaker").value;
+        const o = { mode: m, rows: auto ? autoRows(count) : readRows(d), hasPicture: !!S.w, hasLayer: !!splitLayer(), auto, count, maker, engine: e };
         const bad = check(o); if (bad) { v("pmMsg").textContent = "⚠ " + bad; return false; }
-        const e = (d.querySelector('input[name="pmEng"]:checked') || {}).value || "comfy";
         if (!auto) store.set("ming.rows", JSON.stringify(o.rows));
         store.set("ming.mode", m); store.set("ming.engine", e); store.set("ming.split", v("pmSplit").checked);
         store.set("ming.style", v("pmStyle").value); store.set("ming.light", v("pmLight").value); store.set("ming.level", v("pmLevel").value); store.set("ming.res", v("pmRes").value);
-        store.set("ming.seed", v("pmSeed").value);
+        store.set("ming.seed", v("pmSeed").value); store.set("ming.maker", maker); store.set("ming.magic", v("pmMagic").checked);
         if (m !== "make") { store.set("ming.auto", auto); store.set("ming.count", String(count)); }
         run({ mode: m, rows: o.rows, engine: e, split: m !== "make" || v("pmSplit").checked, style: v("pmStyle").value, lighting: v("pmLight").value, auto: auto ? count : 0,
-          level: +v("pmLevel").value, layer_res: +v("pmRes").value, seed: v("pmSeed").value, w: op.w, h: op.h, layer: m === "layer" ? splitLayer() : null }).catch((er) => say("🧩 " + er.message));
+          level: +v("pmLevel").value, layer_res: +v("pmRes").value, seed: v("pmSeed").value, w: op.w, h: op.h, layer: m === "layer" ? splitLayer() : null,
+          maker: m === "make" ? maker : "ming", magic_prompt: v("pmMagic").checked }).catch((er) => say("🧩 " + er.message));
         return true;
       }, { okLabel: "🧩 Go", wide: true, width: "880px", scroll: true, init: (d) => {
         const box = d.querySelector("#pmRows"), paintMode = () => {
           const md = (d.querySelector('input[name="pmMode"]:checked') || {}).value, mk = md !== "split" && md !== "layer", auto = !mk && d.querySelector("#pmAuto").checked;
           d.querySelectorAll(".pmMake").forEach((x) => { x.style.display = mk ? "" : "none"; });
+          d.querySelectorAll(".pmIdeo").forEach((x) => { x.style.display = mk && d.querySelector("#pmMaker").value === "ideogram46" ? "" : "none"; });
           d.querySelector(".pmAutoRow").style.display = mk ? "none" : "";
           d.querySelector(".pmList").style.display = auto ? "none" : "";
         };
@@ -147,7 +158,7 @@
           else if (ev.target.closest(".pmDn") && r.nextElementSibling) box.insertBefore(r.nextElementSibling, r);
         });
         d.querySelectorAll('input[name="pmMode"]').forEach((x) => x.addEventListener("change", paintMode));
-        d.querySelector("#pmAuto").addEventListener("change", paintMode); paintMode();
+        d.querySelector("#pmAuto").addEventListener("change", paintMode); d.querySelector("#pmMaker").addEventListener("change", paintMode); paintMode();
       } });
     }
 
@@ -171,10 +182,18 @@
       try {
         const body = { rows: o.rows, engine: o.engine, split: o.split, w: S.w || o.w || 1024, h: S.h || o.h || 1024, level: o.level, layer_res: o.layer_res, style: o.style, lighting: o.lighting, seed: o.seed,
           name: (o.mode === "layer" && o.layer ? o.layer.name : o.rows[0] && o.rows[0].name) || "design", auto: o.auto || 0 };
+        if (o.mode === "make" && o.maker === "ideogram46") { body.maker = "ideogram46"; body.magic_prompt = o.magic_prompt !== false; }   // 3.380.0
         if (o.mode === "split") body.image = E.flatten().toDataURL("image/png");
         if (o.mode === "layer") { if (!o.layer) throw new Error("pick the layer to split first"); const lp = layerPicture(o.layer); body.image = lp.url; o.cut = lp.cut; }
-        say(o.mode === "layer" ? `🧩 splitting "${o.layer.name}" into ${o.rows.length} layers…` : o.mode === "split" ? `🧩 splitting the picture into ${o.rows.length} layers…` : `🧩 Ming is making the design${o.split ? " and its " + o.rows.length + " layers" : ""}…`);
+        say(o.mode === "layer" ? `🧩 splitting "${o.layer.name}" into ${o.rows.length} layers…` : o.mode === "split" ? `🧩 splitting the picture into ${o.rows.length} layers…` : o.maker === "ideogram46" ? `🖼 Ideogram 4.6 is drawing the design${o.split ? ", then Ming-Image splits it into " + o.rows.length + " layers" : ""}…` : `🧩 Ming is making the design${o.split ? " and its " + o.rows.length + " layers" : ""}…`);
         const r = await win.fetch("/api/ming", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), j = await r.json().catch(() => ({}));
+        if (r.status === 409 && j.needs === "ideogram46") {          // 3.380.0: Ideogram's files - the Download / Cancel box, then on
+          const NI = root.H3NeedInstall;
+          const ok = NI ? await NI.ensure("ideogram46", "🖼 Ideogram 4.6 draws the design, then Ming-Image splits it into your layers. Tick what to download:") : false;
+          if (!ok) { say("🖼 Ideogram 4.6 is not downloaded - Settings ▸ Add-ons ▸ 🖼 Ideogram 4.6, or pick Ming-Image as the picture maker"); return; }
+          if (o.retried) throw new Error("Ideogram 4.6 is still not ready");
+          busy = false; return await run(Object.assign({}, o, { retried: true }));
+        }
         if (r.status === 409 && j.needs) { await needInstall(); return; }
         if (!r.ok || !j.job) throw new Error(j.error || "the job was refused");
         const id = j.job.id;

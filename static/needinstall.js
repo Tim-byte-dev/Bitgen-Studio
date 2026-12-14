@@ -66,6 +66,10 @@
     pih3: { name: "pi-H3 (MiniMax H3 in 2 or 4 steps)", desc: "MiniMax H3 distilled to 2 or 4 steps - text, a first frame, a last frame or both into video with sound, the frames made without a VAE decode.",
       hint: "tick what to download below - the ComfyUI-piFlow nodes, the adapter(s) you want (2.2 GB int8 / 3.8 GB bf16 each) and MiniMax H3's FL2VA model, text encoder and VAEs when you do not have them yet (~46 GB); ComfyUI 0.45 or newer, restarted once afterwards",
       status: "/api/pih3", addon: "pih3", choose: true },
+    // 3.380.0: 🖼 Ideogram 4.6 (Settings ▸ Add-ons) - the int8 or bf16 model, its text encoder, Magic Prompt LoRA, the FLUX.2 VAE
+    ideogram46: { name: "🖼 Ideogram 4.6", desc: "Draws pictures with words spelled right - signs, logos, posters - and edits pictures, keeping what you did not ask to change.",
+      hint: "tick what to download below - about 18 GB with the int8 model (a 24 GB card); the Hugging Face repo is gated: accept its terms with the account of your token (Settings ▸ Paths ▸ Hugging Face). Ideogram 4.6 Non-Commercial licence: non-commercial use, and commercial use under US$1M yearly revenue. ComfyUI 0.48.0 or newer",
+      status: "/api/ideogram", addon: "ideogram46", choose: true },
     garment: { name: "Garment designer (GarmentCode)", desc: "Makes sewing patterns - tops, hoodies, dresses, skirts, trousers - to the mannequin's or your own measurements.",
       hint: "about 150 MB: GarmentCode's pattern programs (MIT) and numpy, scipy and matplotlib in their own Python - no graphics card needed",
       status: "/api/garment", addon: "garment" },

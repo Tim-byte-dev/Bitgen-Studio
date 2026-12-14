@@ -2994,6 +2994,7 @@
       </div>
       <div style="margin-top:6px" id="s_stnegwrap"><label class="f">Negative prompt</label>
         <input type="text" id="s_stneg" placeholder="blurry, low quality"></div>
+      <div style="margin-top:6px;display:none" id="s_stmagicwrap"><label title="On: the Magic Prompt turns your prompt into the caption Ideogram reads. Off: your words go to the model exactly as written - for exact copy, hex colour codes or your own JSON caption."><input type="checkbox" id="s_stmagic" checked> ✨ Magic Prompt</label></div>
 
       <div class="rowbtns" style="margin-top:12px;align-items:flex-end">
         <label class="f" style="flex:1;margin:0">LoRAs</label>
@@ -7966,6 +7967,9 @@ function paintStyleForm(s) {
   // A negative prompt does nothing on a distilled cfg-1.0 architecture, so it
   // is hidden rather than offered as a control that silently has no effect.
   $("s_stnegwrap").style.display = arch.negative ? "" : "none";
+  // 3.380.0 Ideogram 4.6: the ✨ Magic Prompt switch (off = the prompt as written)
+  $("s_stmagicwrap").style.display = arch.id === "ideogram46" ? "" : "none";
+  $("s_stmagic").checked = s.magic_prompt !== false;
   paintLoras(s.loras, engine === "comfy");
   $("s_ststatus").textContent = "";
   styleDirty = false;
@@ -8058,6 +8062,7 @@ function readStyleForm() {
     width: $("s_stwidth").value, height: $("s_stheight").value,
     sampler: $("s_stsampler").value, extra_args: $("s_stextra").value,
     negative: $("s_stneg").value, loras,
+    magic_prompt: $("s_stmagic").checked,   // 3.380.0 (kept by lib/styles.js on the ideogram46 arch only)
   };
 }
 

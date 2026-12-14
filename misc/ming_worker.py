@@ -102,19 +102,34 @@ def comfy(p, job, work):
     except cc.ComfyError as e:
         fail(f"{e} - 🧩 Ming runs in ComfyUI: start it (or pick ☁ OpenRouter in the dialog)")
     gen, split = bool(p.get("generate")), bool(p.get("split"))
-    need = (["design"] if gen else []) + (["layer"] if split else [])
-    want = list(mg.REQUIRED) + (list(mg.REQUIRED_LAYERS) if split else [])
-    miss = cc.missing_classes(base, {str(i): {"class_type": c, "inputs": {}} for i, c in enumerate(want)})
+    # 3.380.0: maker "ideogram46" - Ideogram 4.6 draws the picture (comfy_workflows/img_ideogram46_t2i.json through
+    # scripts/comfy_image.py, like any image style), Ming-Image-0.1-Design-Layer splits it
+    ideo = gen and p.get("maker") == "ideogram46"
+    need = (["design"] if gen and not ideo else []) + (["layer"] if split else [])
+    want = (list(mg.REQUIRED) if gen and not ideo else []) + (list(mg.REQUIRED_LAYERS) if split else [])
+    miss = cc.missing_classes(base, {str(i): {"class_type": c, "inputs": {}} for i, c in enumerate(want)}) if want else []
     if miss:
         fail("this ComfyUI does not have " + ", ".join(miss) + " - " + mg.UPDATE + ".")
+    ideo_graph = None
+    if ideo:
+        import comfy_image as ci                            # noqa: E402
+        try:
+            ideo_graph = ci.load_workflow(str(HERE.parent / "comfy_workflows" / "img_ideogram46_t2i.json"))
+        except Exception as e:                             # noqa: BLE001
+            fail(f"the Ideogram 4.6 workflow did not load: {e}")
+        ideo_graph = {k: v for k, v in ideo_graph.items() if not str(k).startswith("_")}
+        miss = cc.missing_classes(base, ideo_graph)
+        if miss:
+            fail("this ComfyUI does not have " + ", ".join(miss) + " - Ideogram 4.6 needs ComfyUI 0.48.0 or newer: update ComfyUI "
+                 "(Settings ▸ ComfyUI ▸ ⤓ Update), restart it, then try again.")
     pk = mg.pick(listed(cc, base, "UNETLoader", "unet_name"), listed(cc, base, "CLIPLoader", "clip_name"),
-                 listed(cc, base, "VAELoader", "vae_name"), need, p.get("precision") or "int8")
+                 listed(cc, base, "VAELoader", "vae_name"), need, p.get("precision") or "int8") if need else {}
     if pk.get("error"):
         fail(pk["error"])
     for n in pk.get("notes") or []:
         say(f"[ming] {n}")
     seed = int(p.get("seed", 42) or 0)
-    total, step = len(need), 0
+    total, step = len(need) + (1 if ideo else 0), 0
     flat, layers = None, []
 
     def render(graph, tag, name):
@@ -138,7 +153,18 @@ def comfy(p, job, work):
             files.append(f)
         return files
 
-    if gen:
+    if ideo:
+        step += 1
+        say(f"[worker] step {step}/{total} - the picture (Ideogram 4.6, ✨ Magic Prompt {'on' if p.get('magic_prompt', True) is not False else 'off'})")
+        try:
+            g, rep = ci.patch(ideo_graph, {"kind": "image", "magic_prompt": p.get("magic_prompt", True) is not False},
+                              {"prompt": p.get("ideogram_prompt") or "", "width": p.get("width"), "height": p.get("height"), "seed": seed})
+        except ci.PatchError as e:
+            fail(f"the Ideogram 4.6 workflow: {e}")
+        for n in rep:
+            say(f"[ideogram] {n}")
+        flat = render(g, "the Ideogram picture", "design")[0]
+    elif gen:
         step += 1
         say(f"[worker] step {step}/{total} - the design ({'Ming-Image 0.2 Design' if '0.2' in pk['design'] else 'Ming-Image 0.1 Design'})")
         say(f"[ming] model {pk['design']} · text encoder {pk['design_te']} · VAE {pk['vae']}")

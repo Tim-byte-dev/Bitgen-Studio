@@ -693,6 +693,51 @@
       "for": "the FLUX 3 Klein image styles (gated)"
     },
     {
+      "id": "ideogram46",
+      "group": "images",
+      "label": "Ideogram 4.6 dev (int8)",
+      "repo": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+      "file": "diffusion_models/ideogram_4.6_int8_convrot.safetensors",
+      "as": "ideogram_4.6_int8_convrot.safetensors",
+      "dest": "comfy/diffusion_models",
+      "size": 8900000000,
+      "for": "the Ideogram 4.6 + Ideogram 4.6 edit image styles (gated: accept the terms on Hugging Face with the account of your token - Ideogram 4.6 Non-Commercial licence: non-commercial use, and commercial use while yearly revenue is under US$1M; an API / hosted service needs a deal with Ideogram)"
+    },
+    {
+      "id": "ideogram46_bf16",
+      "group": "images",
+      "label": "Ideogram 4.6 dev (bf16, 80 GB cards)",
+      "repo": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+      "file": "diffusion_models/ideogram_4.6_bf16.safetensors",
+      "as": "ideogram_4.6_bf16.safetensors",
+      "dest": "comfy/diffusion_models",
+      "size": 17300000000,
+      "optional": true,
+      "for": "Ideogram 4.6 at full precision - set the style's Model to it (gated, the same licence)"
+    },
+    {
+      "id": "ideogram46_te",
+      "group": "images",
+      "label": "Ideogram 4.6 text encoder (Qwen3-VL 8B int8)",
+      "repo": "Comfy-Org/Qwen3-VL",
+      "file": "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+      "as": "qwen3vl_8b_int8_convrot.safetensors",
+      "dest": "comfy/text_encoders",
+      "size": 8710000000,
+      "for": "the Ideogram 4.6 image styles (also runs the Magic Prompt)"
+    },
+    {
+      "id": "ideogram46_magic",
+      "group": "images",
+      "label": "Ideogram 4.6 Magic Prompt LoRA",
+      "repo": "ideogram-ai/Ideogram-4.6-dev-Comfy",
+      "file": "loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+      "as": "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+      "dest": "comfy/loras",
+      "size": 800000000,
+      "for": "the Ideogram 4.6 styles' ✨ Magic Prompt (on the text encoder only; gated, the same licence)"
+    },
+    {
       "id": "krea2_turbo",
       "group": "images",
       "label": "Krea 2 Turbo (fp8 scaled)",

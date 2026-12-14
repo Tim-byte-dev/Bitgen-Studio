@@ -1188,6 +1188,8 @@ def nearest_values(names, wanted, limit=4):
 # Source: docs.comfy.org/tutorials/flux/flux-3-klein ("need ComfyUI 0.41.0 or later"; the fix is in the 0.41.1 backport)
 NEEDS_COMFY = {
     ("CLIPLoader", "type", "flux3"): ("FLUX 3 Klein", "0.41.0", "0.41.1 or newer is best - it has the fix for these templates"),
+    # 3.380.0: Ideogram 4.6's native nodes (comfy_extras/nodes_ideogram4.py) - ComfyUI 0.48.0 (master c377229, 14 Dec 2026)
+    ("CLIPLoader", "type", "ideogram4"): ("Ideogram 4.6", "0.48.0", "its Magic Prompt / Snapback / scheduler nodes are built in from then"),
 }
 _FILE_INPUTS = ("ckpt_name", "unet_name", "clip_name", "clip_name1", "clip_name2", "clip_name3", "clip_name4", "vae_name",
                 "lora_name", "control_net_name", "model_name", "style_model_name", "upscale_model", "gguf_name", "t5_name",

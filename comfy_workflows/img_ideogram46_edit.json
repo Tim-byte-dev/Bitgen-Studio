@@ -1,0 +1,369 @@
+{
+  "_comment": [
+    "Ideogram 4.6 dev - IMAGE EDIT, 4 reference-picture slots (3.380.0).",
+    "Built from Comfy-Org/workflow_templates templates/image_ideogram_4_6_image_edit.json (UI format) as API format; node + input names checked against ComfyUI master c377229 (2026-12-14): comfy_extras/nodes_ideogram4.py, nodes_edit_model.py, nodes_post_processing.py, nodes_logic.py.",
+    "Each picture: LoadImage (81-84) -> ResizeImageMaskNode 91-94 ('stretch to multiple' 32, lanczos - the whole picture kept)",
+    "-> BOTH the Magic Prompt's images.image1.. AND ReferenceMultiLatent's images.image0.. in the SAME order (template note).",
+    "Picture 1 is the one being edited: it sets the size (GetImageSize 20 -> the scheduler; the latent is ReferenceMultiLatent's",
+    "empty_latent) and is the Snapback's reference (the ORIGINAL LoadImage - Snapback resizes a 32-px-floored result back and",
+    "restores the pixels the edit did not change: change_threshold 15, blur 8, feather 60, shade match on).",
+    "Slots 82-84 ship empty; bitGen Studio fills the ones it needs and removes the rest (and their resize nodes).",
+    "AT LEAST ONE PICTURE IS REQUIRED. In the prompt describe the change, say what must not move; refer to the others as",
+    "'image 2', 'image 3' ...",
+    "MODELS (ComfyUI's own folders; ideogram-ai/Ideogram-4.6-dev-Comfy on Hugging Face is GATED - accept the terms with the account",
+    "of the token in Settings ▸ Paths ▸ Hugging Face):",
+    "  models/diffusion_models/ideogram_4.6_int8_convrot.safetensors   (24 GB card; ideogram_4.6_bf16.safetensors for 80 GB cards)",
+    "  models/text_encoders/qwen3vl_8b_int8_convrot.safetensors        (Comfy-Org/Qwen3-VL; CLIPLoader type ideogram4)",
+    "  models/loras/qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors (the Magic Prompt LoRA - on the TEXT ENCODER only)",
+    "  models/vae/flux2-vae.safetensors",
+    "Licence: Ideogram 4.6 Non-Commercial - non-commercial use, and commercial use while yearly revenue (with affiliates) is under",
+    "US$1M; offering it as an API / hosted service needs a deal with Ideogram. Needs ComfyUI 0.48.0 or newer.",
+    "12 steps, no cfg (BasicGuider), euler, the Ideogram 4 scheduler with the 4.6 profile (mu 1.25, std 2.25, alpha 0.25).",
+    "THE PROMPT is node 5 (PrimitiveStringMultiline): it feeds the Magic Prompt AND the switch's on_false. The switch (node 9) on =",
+    "the Magic Prompt's JSON caption is sampled; off (a style's magic_prompt: false) = the prompt verbatim (exact copy, hex codes,",
+    "JSON captions). The caption is encoded by the PLAIN text encoder (node 2), never the LoRA one (template note).",
+    "The LoRA node is titled '(fixed)' so it is never one of a style's LoRA slots (scripts/comfy_image.py is_fixed_lora)."
+  ],
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "ideogram_4.6_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "2": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+      "type": "ideogram4",
+      "device": "default"
+    }
+  },
+  "3": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "flux2-vae.safetensors"
+    }
+  },
+  "4": {
+    "class_type": "LoraLoader",
+    "_meta": {
+      "title": "Magic Prompt LoRA (fixed)"
+    },
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "clip": [
+        "2",
+        0
+      ],
+      "lora_name": "qwen3vl_8b_ideogram_4.6_magic_prompt_lora_bf16.safetensors",
+      "strength_model": 0,
+      "strength_clip": 1
+    }
+  },
+  "5": {
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Edit instruction"
+    },
+    "inputs": {
+      "value": ""
+    }
+  },
+  "8": {
+    "class_type": "Ideogram46MagicPrompt",
+    "inputs": {
+      "clip": [
+        "4",
+        1
+      ],
+      "prompt": [
+        "5",
+        0
+      ],
+      "width": [
+        "20",
+        0
+      ],
+      "height": [
+        "20",
+        1
+      ],
+      "seed": 42,
+      "max_length": 8192,
+      "temperature": 0.7,
+      "top_k": 20,
+      "top_p": 0.8,
+      "images.image1": [
+        "91",
+        0
+      ],
+      "images.image2": [
+        "92",
+        0
+      ],
+      "images.image3": [
+        "93",
+        0
+      ],
+      "images.image4": [
+        "94",
+        0
+      ]
+    }
+  },
+  "9": {
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "✨ Magic Prompt on / off"
+    },
+    "inputs": {
+      "switch": true,
+      "on_false": [
+        "5",
+        0
+      ],
+      "on_true": [
+        "8",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "CLIP Text Encode (no LoRA)"
+    },
+    "inputs": {
+      "text": [
+        "9",
+        0
+      ],
+      "clip": [
+        "2",
+        0
+      ]
+    }
+  },
+  "11": {
+    "class_type": "BasicGuider",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "conditioning": [
+        "21",
+        0
+      ]
+    }
+  },
+  "12": {
+    "class_type": "Ideogram4Scheduler",
+    "inputs": {
+      "steps": 12,
+      "width": [
+        "20",
+        0
+      ],
+      "height": [
+        "20",
+        1
+      ],
+      "mu": 1.25,
+      "std": 2.25,
+      "alpha": 0.25
+    }
+  },
+  "13": {
+    "class_type": "KSamplerSelect",
+    "inputs": {
+      "sampler_name": "euler"
+    }
+  },
+  "14": {
+    "class_type": "RandomNoise",
+    "inputs": {
+      "noise_seed": 42
+    }
+  },
+  "16": {
+    "class_type": "SamplerCustomAdvanced",
+    "inputs": {
+      "noise": [
+        "14",
+        0
+      ],
+      "guider": [
+        "11",
+        0
+      ],
+      "sampler": [
+        "13",
+        0
+      ],
+      "sigmas": [
+        "12",
+        0
+      ],
+      "latent_image": [
+        "21",
+        2
+      ]
+    }
+  },
+  "17": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "16",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ]
+    }
+  },
+  "18": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "22",
+        0
+      ],
+      "filename_prefix": "ideogram46_edit"
+    }
+  },
+  "20": {
+    "class_type": "GetImageSize",
+    "inputs": {
+      "image": [
+        "91",
+        0
+      ]
+    }
+  },
+  "21": {
+    "class_type": "ReferenceMultiLatent",
+    "inputs": {
+      "positive": [
+        "10",
+        0
+      ],
+      "vae": [
+        "3",
+        0
+      ],
+      "resolution": "keep resolution",
+      "images.image0": [
+        "91",
+        0
+      ],
+      "images.image1": [
+        "92",
+        0
+      ],
+      "images.image2": [
+        "93",
+        0
+      ],
+      "images.image3": [
+        "94",
+        0
+      ]
+    }
+  },
+  "22": {
+    "class_type": "Ideogram46Snapback",
+    "inputs": {
+      "image": [
+        "17",
+        0
+      ],
+      "reference": [
+        "81",
+        0
+      ],
+      "change_threshold": 15,
+      "blur": 8,
+      "feather": 60,
+      "shade_match": true
+    }
+  },
+  "81": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "example.png"
+    }
+  },
+  "82": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": ""
+    }
+  },
+  "83": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": ""
+    }
+  },
+  "84": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": ""
+    }
+  },
+  "91": {
+    "class_type": "ResizeImageMaskNode",
+    "inputs": {
+      "input": [
+        "81",
+        0
+      ],
+      "resize_type": "stretch to multiple",
+      "resize_type.multiple": 32,
+      "scale_method": "lanczos"
+    }
+  },
+  "92": {
+    "class_type": "ResizeImageMaskNode",
+    "inputs": {
+      "input": [
+        "82",
+        0
+      ],
+      "resize_type": "stretch to multiple",
+      "resize_type.multiple": 32,
+      "scale_method": "lanczos"
+    }
+  },
+  "93": {
+    "class_type": "ResizeImageMaskNode",
+    "inputs": {
+      "input": [
+        "83",
+        0
+      ],
+      "resize_type": "stretch to multiple",
+      "resize_type.multiple": 32,
+      "scale_method": "lanczos"
+    }
+  },
+  "94": {
+    "class_type": "ResizeImageMaskNode",
+    "inputs": {
+      "input": [
+        "84",
+        0
+      ],
+      "resize_type": "stretch to multiple",
+      "resize_type.multiple": 32,
+      "scale_method": "lanczos"
+    }
+  }
+}

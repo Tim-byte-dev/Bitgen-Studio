@@ -1635,6 +1635,35 @@ transparent layer in the editor - with inclusionAI's Ming-Image (MIT), run by Co
   OPEN") - the prompt docker's LLM plans the layers (each one's name, what is in it and where, the style, lighting and shape)
   and this box opens with them filled in to check; **🧩 Go** has Ming-Image make the design and split it into those layers.
 
+## 🖼 Ideogram 4.6 - pictures with words spelled right, edits, and layered designs (3.380.0)
+
+**Ideogram 4.6 dev** (Ideogram, ~9.3B) draws pictures with readable text - signs, logos, posters, multi-line type - and edits
+pictures one change at a time. It runs in ComfyUI's own nodes from **ComfyUI 0.48.0** (no node pack).
+
+- **Download**: Settings ▸ Add-ons ▸ **🖼 Ideogram 4.6** (or the Download box that opens by itself): the **int8** model (8.9 GB, a
+  24 GB card) or **bf16** (17.3 GB, 80 GB cards), plus what every style needs - Comfy-Org's **Qwen3-VL 8B** text encoder, the
+  **✨ Magic Prompt LoRA** and the FLUX.2 VAE (already there with FLUX.2 / FLUX 3 Klein). Ideogram's Hugging Face repo is
+  **gated**: open huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy, accept its terms with the account of your token (Settings
+  ▸ Paths ▸ Hugging Face) first.
+- **Licence**: *Ideogram 4.6 Non-Commercial* - non-commercial use, and commercial use while your yearly revenue (with affiliates)
+  is under **US$1M**; offering it as an API or hosted service needs a deal with Ideogram. That is why no install package ticks it
+  for you.
+- **The styles**: **Ideogram 4.6** (text to picture, 12 steps, no cfg, 1024 × 1024 to start - sides 256-8192, up to 4096 × 4096
+  pixels; about 2 MP keeps small type crisp) and **Ideogram 4.6 edit**. Put the words you want printed **in quotes** and say where
+  they sit; give colours as `#hex`.
+- **✨ Magic Prompt** (on by default - Settings ▸ Image ▸ the style): Qwen3-VL with the Magic Prompt LoRA turns your prompt into the
+  structured caption Ideogram was trained on. Untick it to send your words exactly as written - for exact copy, hex codes or a
+  caption of your own.
+- **Edit**: with pictures in the reference dock an Ideogram 4.6 style runs the edit graph by itself. Picture 1 is the one edited
+  (it sets the size); up to 3 more are references - call them "image 2", "image 3" in the prompt. Describe the change, not the
+  whole picture, and say what must not move; one change per run works best. **Snapback** then puts back every pixel the edit did
+  not change, so faces, hair and backgrounds stay as they were.
+- **Layered pictures**: Ideogram makes one flat picture, so its layers come from Ming-Image: Image editor ▸ Layer ▸ **🧩 Ming
+  Layered Design…** ▸ **Picture by 🖼 Ideogram 4.6** (+ its ✨ Magic Prompt tick) ▸ 🧩 Go - Ideogram draws the design from your
+  layer list (the background first, each layer's words in quotes, where it sits), then Ming-Image-0.1-Design-Layer splits it into
+  your layers as before. It runs in ComfyUI on this computer (not ☁ OpenRouter).
+- An older ComfyUI says it does not offer "ideogram4" - update ComfyUI (Settings ▸ ComfyUI ▸ ⤓ Update) and restart it.
+
 ## 🌐 A 360° panorama from your pictures (the image editor, 2.971.0)
 
 The image editor's **Image ▸ 🌐 360 Panorama…** turns one or more pictures into a full 360° picture - a world for
@@ -16659,6 +16688,7 @@ bitGen Studio stands on the work of many people. Thank you to everyone below - t
 - **Qwen Image and Qwen Image Edit** (the Qwen team, Alibaba) - picture styles, ✏ Edit, fills and the Sketcher's real photo
 - **FLUX.2 and FLUX 3 Klein** (Black Forest Labs) - picture styles, edits and LoRA training bases
 - **Krea 2** (Krea) - picture styles (Turbo and Raw)
+- **Ideogram 4.6 dev** (Ideogram) - picture styles with readable text, edits, the 🧩 layered design's picture maker (Ideogram 4.6 Non-Commercial licence - commercial use under US$1M revenue)
 - **FIBO 2.0** (Bria) - the Fibo 2.0 Edit styles
 - **Anima, MOSS-Image, SDXL and Pony models** - more picture styles
 - **SAM 2 (Segment Anything)** (Meta) - Select Subject, cut-outs through a shot

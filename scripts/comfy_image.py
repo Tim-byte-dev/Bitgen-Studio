@@ -659,6 +659,23 @@ def bypass_image_slot(graph, load_nid):
         bypass_node(graph, nid, [(0, "conditioning")])
     prune_orphans(graph, branch | {load_nid})
     graph.pop(load_nid, None)
+    # 3.380.0 (Ideogram 4.6 edit): a slot's OWN step in front of optional
+    # autogrow inputs (LoadImage -> ResizeImageMaskNode -> images.imageN on
+    # two nodes) still had consumers, so it survived with a link to the
+    # LoadImage that is gone. A node of this slot's branch whose REQUIRED (not
+    # dotted) input points at a removed node can never run: it goes too, then
+    # the dotted keys pointing at it - to a fixpoint. Nodes outside the branch
+    # are never touched.
+    changed = True
+    while changed:
+        changed = False
+        for nid in sorted(branch):
+            n = graph.get(nid)
+            if n is None:
+                continue
+            if any("." not in k and _is_link(v) and v[0] not in graph for k, v in _ins(n).items()):
+                graph.pop(nid, None)
+                changed = True
     # 2.337.0: an OPTIONAL autogrow input (Qwen Image 2.1's images.image_N)
     # takes the picture directly - no conditioning chain to bypass. The
     # dangling key is dropped (ComfyUI rejects a link to a node that is gone;
@@ -1205,7 +1222,29 @@ def patch(graph, style, params):
         H = params.get("height") or lit("height") or style.get("height")
         graph, zrep = comfy_regions.apply(graph, params.get("regions"), W, H)
         report += zrep
+    apply_magic_prompt(graph, pick("magic_prompt"), report)
     return graph, report
+
+
+def apply_magic_prompt(graph, want, report):
+    """3.380.0 Ideogram 4.6: the ✨ Magic Prompt switch - a ComfySwitchNode whose on_true is the Ideogram46MagicPrompt's
+    caption. False (the style's or the job's magic_prompt) = the prompt goes to the text encoder verbatim (exact copy, hex
+    codes, JSON captions); anything else leaves the template's switch (on). Returns the switch nodes written."""
+    if want is None or want == "":
+        return []
+    on = not (want is False or str(want).strip().lower() in ("false", "0", "off", "no"))
+    hit = []
+    for nid, n in graph.items():
+        ins = _ins(n)
+        if n.get("class_type") != "ComfySwitchNode" or not _is_link(ins.get("on_true")):
+            continue
+        src = graph.get(str(ins["on_true"][0])) or {}
+        if src.get("class_type") == "Ideogram46MagicPrompt" and not _is_link(ins.get("switch")):
+            ins["switch"] = on
+            hit.append(nid)
+    if hit:
+        report.append("✨ Magic Prompt %s: node(s) %s" % ("on" if on else "off - the prompt as written", ", ".join(hit)))
+    return hit
 
 
 def load_workflow(path):

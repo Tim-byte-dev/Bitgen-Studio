@@ -127,6 +127,36 @@
       "note": "2.502.0: FLUX 3 Image Klein renders through ComfyUI only (0.41.0+; sd.cpp has no FLUX 3 yet). Distilled: cfg 1, 16 steps (4-16). Base: cfg 3.5, ~50 steps. Text and up to 10 reference pictures (<ref_image_0>...)."
     },
     {
+      "id": "ideogram46",
+      "label": "Ideogram 4.6 dev (ComfyUI)",
+      "model_flag": "--diffusion-model",
+      "vae": {
+        "flag": "--vae",
+        "required": true,
+        "hint": "flux2-vae.safetensors"
+      },
+      "te": [
+        {
+          "flag": "--llm",
+          "label": "Qwen3-VL 8B",
+          "required": true,
+          "hint": "qwen3vl_8b_int8_convrot.safetensors"
+        }
+      ],
+      "extra": [],
+      "negative": false,
+      "comfy_only": true,
+      "defaults": {
+        "steps": 12,
+        "cfg": 1.0,
+        "clip_skip": -1,
+        "width": 1024,
+        "height": 1024,
+        "sampler": "euler"
+      },
+      "note": "3.380.0: Ideogram 4.6 dev renders through ComfyUI only (0.48.0+, native nodes). 12 steps, no cfg (BasicGuider), its own scheduler. The Magic Prompt (Qwen3-VL 8B + its LoRA) turns the prompt into the JSON caption the model reads - off = the prompt verbatim. Edit: up to 4 pictures, Snapback keeps what was not changed. Gated on Hugging Face; Ideogram 4.6 Non-Commercial licence (commercial use under US$1M yearly revenue)."
+    },
+    {
       "id": "krea2",
       "label": "Krea 2 (Turbo / Raw - ComfyUI)",
       "model_flag": "--diffusion-model",
