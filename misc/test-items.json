@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.375.0": [
+      {
+        "id": "ws-cfx-setting",
+        "text": "Settings ▸ General ▸ 🌐 Web search: the new 🦊 Real browser row - pick When blocked (or Always), tick type like a person / show it if you like; the line under it says the chat will use the real browser when an engine or a site says 403",
+        "where": "Settings ▸ General ▸ 🌐 Web search"
+      },
+      {
+        "id": "ws-cfx-real",
+        "text": "Press ⬇ Install the real browser (Camoufox, a few hundred MB, once), then ✓ Test - one search through it; ask the chat (🌐 on) something that used to give 403 - the answer comes back, its page reads marked 🦊 real browser",
+        "where": "Settings ▸ General ▸ 🌐 Web search ▸ 🦊 Real browser"
+      }
+    ],
     "3.374.2": [
       {
         "id": "ie-pick-move",

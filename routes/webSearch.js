@@ -3,6 +3,7 @@
 //   POST /api/websearch/settings  {braveOn?, braveKey?, searxngUrl?}   saved (the key encrypted - lib/secrets.js)
 //   POST /api/websearch/test      {which?: brave | searxng | wikipedia}   one search -> {ok, engine, results, first}
 //   2.886.0  GET /api/websearch/searxng {installed, running, url, log, job} · POST /searxng/install | start | stop
+//   3.375.0  GET /api/websearch/camoufox {installed, log, job} · POST /camoufox/install - 🦊 the real browser (test: which camoufox)
 //   GET  /api/websearch/activity              what the chat's tool loop is doing now {busy, steps: [{tool, args, ok, detail}]}
 "use strict";
 const LIVE = { busy: false, steps: [], at: 0 };
@@ -24,6 +25,16 @@ function mount(app) {
   }));
   app.post("/api/websearch/searxng/start", wrap(() => SX().start()));
   app.post("/api/websearch/searxng/stop", wrap(() => ({ ok: true, stopped: SX().stop() })));
+  // 3.375.0: 🦊 the real browser (lib/camoufoxLocal.js) - installed from Settings ▸ General, used when an engine / a site says 403
+  const CX = () => require("../lib/camoufoxLocal");
+  const CJOB = { state: "idle", error: "" };
+  app.get("/api/websearch/camoufox", wrap(async () => Object.assign(CX().status(), { job: CJOB })));
+  app.post("/api/websearch/camoufox/install", wrap(() => {
+    if (CJOB.state === "running") return { ok: true, job: CJOB };
+    Object.assign(CJOB, { state: "running", error: "" });
+    CX().install().then((r) => Object.assign(CJOB, { state: r.ok ? "done" : "error", error: r.error || "" })).catch((e) => Object.assign(CJOB, { state: "error", error: String((e && e.message) || e) }));
+    return { ok: true, job: CJOB };
+  }));
   app.get("/api/websearch/activity", (_req, res) => res.json({ busy: LIVE.busy, steps: LIVE.steps.slice(-6), at: LIVE.at }));
 }
 /** the chat turn with the tools on (routes/index.js /api/chat calls this when context.web and / or 2.887.0 context.files is on):

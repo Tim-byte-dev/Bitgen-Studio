@@ -25,7 +25,7 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const IDLE_MS = 10 * 60 * 1000, IDLE_KEY = "h3.selftest.idle";
-  const SCRIPTS = ["st-roster.js", "st-qr.js", "st-llmchat.js", "st-box.js", "st-manual.js", "st-music.js", "st-sheet.js", "st-imageedit.js", "st-sketcher.js"];   // 3.366.0: + st-music.js; 3.367.0: + st-sheet.js; 3.370.0: + st-imageedit.js; 3.371.0: + st-sketcher.js
+  const SCRIPTS = ["st-roster.js", "st-qr.js", "st-llmchat.js", "st-box.js", "st-manual.js", "st-music.js", "st-sheet.js", "st-imageedit.js", "st-sketcher.js", "st-websearch.js"];   // 3.366.0: + st-music.js; 3.367.0: + st-sheet.js; 3.370.0: + st-imageedit.js; 3.371.0: + st-sketcher.js
   const S = { admin: false, loaded: false, scen: new Map(), manual: new Map(), results: [], counts: null, queue: 0, items: [], open: false,
     running: null, stopAsked: false, idleOn: false, lastInput: Date.now(), openRow: "", filter: "", msg: "" };
   const key = (v, id) => v + "#" + id;

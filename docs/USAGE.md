@@ -12531,6 +12531,24 @@ plane opens its grid instead (with the grid's own Move); Esc closes it and leave
 mask does not change the tool, and neither does a layer the editor picks for you (a new layer, an undo). If you pick layers to paint
 on them, turn it off: **View ▸ 🖐 Pick a layer = Move tool**.
 
+### 🦊 A real browser when the web says 403 (3.375.0)
+
+Some search engines and sites answer bitGen's plain requests with **403 Forbidden**, "too many requests" or a CAPTCHA, and the chat's
+LLM came back with nothing. Two changes:
+- **Page reads** now go with an ordinary browser's headers, which many sites accept without anything else.
+- **🦊 Real browser** in **Settings ▸ General ▸ 🌐 Web search**: press **⬇ Install the real browser** (Camoufox, a Firefox build, in
+  bitGen's own folder - a few hundred MB, once), then pick:
+  - **When blocked** - a search SearXNG's engines refuse (or that finds nothing) is done again in the real browser (DuckDuckGo, Brave,
+    Bing, Google in turn, the first that answers), and a page that says 403 / 429 / 503 is opened in it;
+  - **Always** - every search and page read goes through it (slower);
+  - **type like a person** - the search is typed into the engine's own page at 43-51 words a minute, with a scroll (about 15 s a search);
+  - **show it** - the browser window shows while it works (hidden otherwise).
+  **Test** runs one search through it. A page read this way is marked 🦊 real browser in the answer's sources.
+
+The same safety rules apply: addresses on this computer or your network are never opened (checked before and after the browser),
+pages are read as text only (scripts dropped), nothing is downloaded or run. Camoufox's own usage reports are switched off. Some search
+engines' terms do not allow automated searching - it is your choice to turn it on.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.
