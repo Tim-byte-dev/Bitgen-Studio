@@ -275,6 +275,7 @@ function mount(app) {
   require("./rig").mount(app);
   require("./amt").mount(app);         // 3.11.0: ✍ Continue - the Anticipatory Music Transformer writes the next bars of a note clip (lib/amtAddon.js)
   require("./layerScene").mount(app);  // 3.14.0: 🏞 Scene in Layers - the LLM plans a scene as separate layers (lib/layerScene.js)
+  require("./calendar").mount(app);    // 3.381.0: 📅 bitGen's own calendar (lib/calendarStore.js - plain .ics files in calendar/)
   require("./ideogram").mount(app);    // 3.380.0: 🖼 Ideogram 4.6 - downloaded? (lib/ideogramAddon.js)
   require("./ming").mount(app);        // 3.9.0: 🧩 Ming layered design - Ming-Image makes a design from a layer list and splits it into those layers (lib/mingAddon.js)
   require("./d3v3").mount(app);        // 3.7.0: 💎 Fine detail - Direct3D-V3 carves detail into a rough 3D model (lib/d3v3Addon.js)         // 2.976.0: 🦴 Rig it - UniRig skeleton + skin weights for a 3D model (lib/rigAddon.js)

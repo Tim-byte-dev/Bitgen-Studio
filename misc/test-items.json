@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.381.0": [
+      {
+        "id": "cal-new",
+        "text": "📅 Calendar docker (its 📅 button on the bottom bar): ＋ New event, type when in words - \"tuesday at 3pm\" (the coming Tuesday), \"tomorrow 9:30 for 2 hours\", \"20 dec all day\" - Starts / Ends fill in; Save: it shows in Day / Week / Month. Click it to change it; Repeats every week (pick the days), 🗑 This one / 🗑 Delete.",
+        "where": "📅 Calendar docker"
+      },
+      {
+        "id": "cal-remind",
+        "text": "📅 Remind me (5 min … 1 day before): with bitGen open, a ⏰ card comes at the bottom right at that time (a missed one up to a day back comes when bitGen opens).",
+        "where": "📅 Calendar docker"
+      },
+      {
+        "id": "cal-ics",
+        "text": "📅 ⬇ Export a calendar as .ics and open it in Outlook / Google Calendar / your phone; ⬆ Import an .ics from them (merged, never doubled). ＋ 📅 makes another calendar (work, family …); click a calendar's chip to hide / show it, right-click to rename / recolour / remove.",
+        "where": "📅 Calendar docker"
+      }
+    ],
     "3.380.0": [
       {
         "id": "ideo-style",

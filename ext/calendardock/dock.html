@@ -1,0 +1,91 @@
+    <div class="bdock" id="calendardock">
+      <div class="bhead" data-collapse="calendardock">▾ 📅 Calendar
+        <button class="maxbtn" data-max="calendardock" title="Maximize">⛶</button>
+      </div>
+      <div class="bbody" style="display:flex;flex-direction:column;gap:6px;min-height:0">
+        <!-- 3.381.0: 📅 BITGEN'S OWN CALENDAR (calendardock.js -> routes/calendar.js -> lib/calendarStore.js + lib/calendar.js). Tim: "we need
+             to create a calendar inside bitgen" / "for the calendar we will build one for bitgen not worry about outlook". Each calendar is
+             a plain .ics file in <app>/calendar/ - Outlook, Google Calendar or a phone can import it. -->
+        <style>
+          #calendardock .calbar { display:flex; gap:6px; align-items:center; flex-wrap:wrap }
+          #calendardock .calseg button.on { background:var(--tiger,#f59e2c); color:#111 }
+          #calendardock #calTitle { font-weight:600; min-width:150px }
+          #calendardock #calCals { display:flex; gap:4px; flex-wrap:wrap; align-items:center }
+          #calendardock .calchip { display:inline-flex; gap:4px; align-items:center; border:1px solid var(--line,#3a342a); border-radius:12px; padding:1px 7px; cursor:pointer; user-select:none }
+          #calendardock .calchip i { width:9px; height:9px; border-radius:50%; display:inline-block }
+          #calendardock .calchip.off { opacity:.45 }
+          #calendardock #calView { flex:1; min-height:160px; overflow:auto; border:1px solid var(--line,#3a342a); border-radius:6px; position:relative }
+          #calendardock .calmonth { display:grid; grid-template-columns:repeat(7, minmax(0, 1fr)); grid-template-rows:auto repeat(6, minmax(84px, 1fr)); min-height:100% }
+          #calendardock .calbar select, #calendardock .calbar label.gbtn { width:auto; flex:0 0 auto }
+          #calendardock .calwd { font-size:11px; color:var(--dim,#998); padding:2px 6px; border-bottom:1px solid var(--line,#3a342a); position:sticky; top:0; background:var(--panel,#1d1a15); z-index:2 }
+          #calendardock .calcell { border-right:1px solid var(--line,#3a342a); border-bottom:1px solid var(--line,#3a342a); padding:2px 3px; overflow:hidden; cursor:default }
+          #calendardock .calcell.out { opacity:.45 }
+          #calendardock .calcell.today .caldn { background:var(--tiger,#f59e2c); color:#111; border-radius:9px; padding:0 5px }
+          #calendardock .caldn { font-size:11px; cursor:pointer }
+          #calendardock .calev { display:block; font-size:11px; line-height:15px; margin:1px 0; padding:0 4px; border-radius:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; border-left:3px solid var(--c,#f59e2c); background:color-mix(in srgb, var(--c,#f59e2c) 18%, transparent) }
+          #calendardock .calev.tent { border-left-style:dashed; font-style:italic }
+          #calendardock .calmore { font-size:10px; color:var(--dim,#998); cursor:pointer }
+          #calendardock .calweek { display:grid; position:relative }
+          #calendardock .calhrs { position:relative }
+          #calendardock .calhr { height:40px; border-top:1px solid var(--line,#3a342a); font-size:10px; color:var(--dim,#998); padding-left:2px; box-sizing:border-box }
+          #calendardock .calcol { position:relative; border-left:1px solid var(--line,#3a342a) }
+          #calendardock .calcol.today { background:color-mix(in srgb, var(--tiger,#f59e2c) 6%, transparent) }
+          #calendardock .calslot { height:40px; border-top:1px solid var(--line,#3a342a); box-sizing:border-box }
+          #calendardock .calblk { position:absolute; font-size:11px; line-height:14px; padding:1px 4px; border-radius:4px; overflow:hidden; cursor:pointer; border-left:3px solid var(--c,#f59e2c); background:color-mix(in srgb, var(--c,#f59e2c) 26%, var(--panel,#1d1a15)); box-sizing:border-box }
+          #calendardock .calnow { position:absolute; left:0; right:0; height:2px; background:#e33; z-index:3; pointer-events:none }
+          #calendardock .calallday { border-bottom:1px solid var(--line,#3a342a); min-height:18px; padding:1px 2px }
+          #calendardock .calhead { font-size:11px; text-align:center; padding:2px; border-bottom:1px solid var(--line,#3a342a); border-left:1px solid var(--line,#3a342a); cursor:pointer; position:sticky; top:0; background:var(--panel,#1d1a15); z-index:2 }
+          #calendardock .calhead.today { color:var(--tiger,#f59e2c); font-weight:600 }
+          #calDlg .calrow, #calDlg .calrow2 { display:flex; gap:6px; align-items:center; margin:4px 0 }
+          #calDlg [hidden] { display:none !important }
+          #calDlg label { white-space:nowrap }
+          #calDlg .calrow > span:first-child { width:78px; color:var(--dim,#998) }
+          #calDlg .calrow input[type=text], #calDlg textarea { flex:1 }
+          #calDlg #cvdWhenSaid { font-size:11px; color:var(--dim,#998) }
+          #calDlg .cdwd label { display:inline-flex; gap:2px; margin-right:4px }
+          #calToast { position:fixed; right:16px; bottom:16px; z-index:9999; display:flex; flex-direction:column; gap:6px }
+          #calToast > div { background:var(--panel,#1d1a15); border:1px solid var(--tiger,#f59e2c); border-radius:8px; padding:8px 10px; box-shadow:0 4px 18px #0008; max-width:340px }
+        </style>
+        <div class="calbar" id="calBar">
+          <button class="ghost gbtn" id="calPrev" type="button" title="Back (Page Up)" aria-label="Back">◀</button>
+          <button class="ghost gbtn" id="calToday" type="button" title="Today">Today</button>
+          <button class="ghost gbtn" id="calNext" type="button" title="On (Page Down)" aria-label="On">▶</button>
+          <span id="calTitle" aria-live="polite"></span>
+          <span class="calseg" role="group" aria-label="View">
+            <button class="ghost gbtn" type="button" data-view="day" title="One day">Day</button><button class="ghost gbtn" type="button" data-view="week" title="A week">Week</button><button class="ghost gbtn" type="button" data-view="month" title="A month">Month</button>
+          </span>
+          <button class="ghost gbtn" id="calNew" type="button" title="A new event - type when in words: &quot;tuesday at 3pm&quot;">＋ New event</button>
+          <span id="calCals" title="Your calendars - click one to show / hide it; right-click to rename, recolour or remove it"></span>
+          <button class="ghost gbtn" id="calAddCal" type="button" title="Another calendar (work, family, birthdays …)">＋ 📅</button>
+          <label class="ghost gbtn" title="Bring in events from an .ics file (Outlook, Google Calendar, a phone) - merged by their IDs into the calendar picked for ⬇" style="cursor:pointer">⬆ Import<input type="file" id="calImport" accept=".ics,text/calendar" hidden></label>
+          <select id="calExpCal" aria-label="The calendar to import into / export" title="The calendar ⬆ Import adds to and ⬇ Export saves"></select>
+          <button class="ghost gbtn" id="calExport" type="button" title="Save the calendar as an .ics file - Outlook, Google Calendar and phones open it">⬇ Export</button>
+          <span id="calNote" class="dim" style="font-size:11px"></span>
+        </div>
+        <div id="calView" tabindex="0" aria-label="The calendar"></div>
+      </div>
+    </div>
+    <dialog id="calDlg" aria-label="An event">
+      <h2 id="cvdTitleH" style="margin-bottom:6px">New event</h2>
+      <div class="calrow"><span>Title</span><input type="text" id="cvdTitle" maxlength="300" placeholder="e.g. Dentist" aria-label="Title"></div>
+      <div class="calrow"><span>When</span><input type="text" id="cvdWhen" placeholder="in words: tuesday at 3pm · tomorrow 9:30 for 2 hours · 20 dec all day" aria-label="When, in words"></div>
+      <div class="calrow"><span></span><span id="cvdWhenSaid" role="status"></span></div>
+      <div class="calrow"><span>Starts</span><input type="datetime-local" id="cvdStart" aria-label="Starts"><input type="date" id="cvdStartD" aria-label="Starts (day)" hidden>
+        <label><input type="checkbox" id="cvdAllDay"> all day</label></div>
+      <div class="calrow"><span>Ends</span><input type="datetime-local" id="cvdEnd" aria-label="Ends"><input type="date" id="cvdEndD" aria-label="Ends (last day)" hidden></div>
+      <div class="calrow"><span>Repeats</span><select id="cvdRepeat" aria-label="Repeats"><option value="">never</option><option value="daily">every day</option><option value="weekly">every week</option><option value="monthly">every month</option><option value="yearly">every year</option></select>
+        <span id="cvdRepMore" hidden>every <input type="number" id="cvdEvery" min="1" max="99" value="1" style="width:46px" aria-label="Every how many"> <span id="cvdUnit">weeks</span> · until <input type="date" id="cvdUntil" aria-label="Until (blank = for ever)"></span></div>
+      <div class="calrow cdwd" id="cvdDays" hidden><span>On</span></div>
+      <div class="calrow"><span>Remind me</span><select id="cvdRemind" aria-label="Remind me"><option value="">no reminder</option><option value="0">at the start</option><option value="5">5 minutes before</option><option value="10">10 minutes before</option><option value="15">15 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="120">2 hours before</option><option value="1440">1 day before</option></select></div>
+      <div class="calrow"><span>Calendar</span><select id="cvdCal" aria-label="Calendar"></select>
+        <label title="A suggestion that is not agreed yet - shown dashed"><input type="checkbox" id="cvdTent"> tentative</label></div>
+      <div class="calrow"><span>Where</span><input type="text" id="cvdLoc" maxlength="300" aria-label="Where"></div>
+      <div class="calrow" style="align-items:flex-start"><span>Notes</span><textarea id="cvdNotes" rows="3" maxlength="4000" aria-label="Notes"></textarea></div>
+      <div class="calrow2" style="justify-content:flex-end;margin-top:8px">
+        <span id="cvdMsg" role="status" style="margin-right:auto;color:#e88"></span>
+        <button class="ghost gbtn" type="button" id="cvdDelOne" hidden title="Only this time - the others stay">🗑 This one</button>
+        <button class="ghost gbtn" type="button" id="cvdDel" hidden>🗑 Delete</button>
+        <button class="ghost gbtn" type="button" id="cvdCancel">Cancel</button>
+        <button class="gbtn" type="button" id="cvdSave" title="Save (Ctrl+Enter)">💾 Save</button>
+      </div>
+    </dialog>

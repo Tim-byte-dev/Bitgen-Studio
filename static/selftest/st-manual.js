@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.381.0", "cal-new", "typing when in words and the week / month views are checked by test-calendar381-ui against the running app - try your own events and look at them");
+  M("3.381.0", "cal-remind", "a reminder needs the clock to reach it - set one 5 minutes ahead and wait for the ⏰ card (test-calendar381-ui checks the card with a stand-in time)");
+  M("3.381.0", "cal-ics", "opening the .ics in Outlook / Google Calendar / a phone happens outside bitGen - try it (test-calendar381 checks the file both ways)");
   M("3.372.0", "char-voice", "speaks through your text-to-speech engine (OmniVoice) on your graphics card - seat characters with voice clips in the 👥 Room and listen");
   M("3.365.0", "selftest-admin", "signing in and out of the Community as an admin - by hand");
   M("3.365.0", "selftest-run", "the self-test checking itself proves little - look at a run yourself (its own test is test-selftest365-ui)");

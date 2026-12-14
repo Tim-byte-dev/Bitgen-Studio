@@ -1,0 +1,9 @@
+{
+  "id": "calendardock",
+  "name": "Calendar",
+  "order": 93,
+  "html": "dock.html",
+  "scripts": [
+    "calendardock.js"
+  ]
+}

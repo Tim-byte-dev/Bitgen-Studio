@@ -13850,6 +13850,30 @@ Before a render, bitGen checks the models and LoRAs it needs:
 - **Writing** (✉ New, ↩ Reply, ↩↩ Reply all, ↪ Forward): **✨ Help me write** turns a few notes and a tone into the email and its subject; **✨ Rewrite what I wrote…** makes it shorter, friendlier, more formal, fixes spelling and grammar, more confident - or follows your own instruction; **↶ Undo** takes an AI change back. Bold, italic, underline, lists, links, 📎 attachments (or drop files, up to 25 MB); a forward takes the original's attachments with it. **➤ Send** (Ctrl+Enter) files a copy in Sent; **💾 Save draft** saves it in Drafts.
 - Your mail stays on your mail server; bitGen keeps a copy of what it has shown in the app's mail folder (this computer only). The AI runs where your LLM runs - on this computer unless you put it on OpenRouter or a pod in the 🖥 GPU docker.
 
+## 📅 Calendar - bitGen's own (3.381.0)
+
+The **📅 Calendar** docker (its button on the bottom bar) is a calendar of your own, kept on this computer: each calendar is a plain
+**.ics** file in bitGen's `calendar` folder (never in the repo, never sent anywhere).
+
+- **Day / Week / Month**, ◀ **Today** ▶ (Page Up / Page Down in the calendar). The week starts on Monday; today is marked and a red line
+  shows the time now. A click on a day's number (or a week day's heading) opens that day.
+- **＋ New event** - or click an empty hour (week / day), double-click a day (month), click the all-day row. Type **When** in words:
+  *tuesday at 3pm* (the coming Tuesday - today only while 3 pm is still ahead), *tomorrow 9:30 for 2 hours*, *next friday 10am*,
+  *20 dec 2pm*, *25/12* (day first), *in 2 hours*, *friday all day* - Starts and Ends fill in and the box says it back
+  ("✓ Tue 15 Dec, 3:00 pm - 4:00 pm"). Or set Starts / Ends yourself; **all day** for days, not hours.
+- **Repeats**: every day, week (tick the days - Mon / Wed / Fri), month or year, every N, until a day. A repeating event shows ↻;
+  open one time of it and **🗑 This one** takes only that time out, **🗑 Delete** the whole series.
+- **Remind me**: at the start, 5 / 10 / 15 / 30 minutes, 1 / 2 hours or a day before. While bitGen is open a **⏰ card** comes at the
+  bottom right at that time (and a desktop notification when your system allows it); one you missed while bitGen was closed - up to a
+  day back - comes when it opens. All-day events remind from 9 am.
+- **tentative**: a time not agreed yet - shown dashed (the 🗂 Assistant to come will use it for the events it suggests).
+- **Calendars**: **＋ 📅** makes another (Work, Family, Birthdays …) with its own colour. Click a calendar's chip to hide / show its
+  events; right-click it to rename it, give it a colour (type #4aa3df) or remove it (REMOVE - its file is kept in
+  `calendar/removed`). The last calendar always stays.
+- **⬆ Import / ⬇ Export** (into / from the calendar picked beside them): an .ics file from or for Outlook, Google Calendar or a phone.
+  Import merges by each event's ID, so importing the same file twice changes nothing. Times are kept as wall-clock times (3 pm stays 3
+  pm); a time written in UTC is turned into this computer's time, one with a time zone is read as written (the import says so).
+
 ## Picking, modes and the drawing line in the image editor (2.819.0)
 
 - **Ctrl+Shift+A** (Select ▸ **Clear All Selections**) clears every selection at once: the selected area, the picked object or objects, the numbered picks in Layers and the nodes picked with the pen and curve tools. The active layer stays active. Since 3.68.1 **Esc** does the same (with nothing half-done - a lasso being drawn, a crop, a text being typed keep their own Esc). Align and Distribute is still in Window ▸ Dockers, without a key.
