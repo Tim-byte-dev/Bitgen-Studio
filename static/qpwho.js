@@ -2,7 +2,7 @@
  * Tim: "Add right click context next to a characters name in the dropdown (llmchat) to edit the character, add llm dropdown to use for
  * that character, add \"use Prompt Docker LLM\" to the list".
  *   the 🎭 ▾      a click opens OUR list (a native dropdown cannot be right-clicked): 💬 bitGen assistant, the characters (each with a ⋯
- *                 beside its name), ＋ Add new… and ⤓ Import… last. The keyboard still uses the plain <select> (Tab, arrows).
+ *                 beside its name), 🗂 Add your assistant (Samantha Guy)… (3.383.1), ＋ Add new… and ⤓ Import… last. The keyboard still uses the plain <select> (Tab, arrows).
  *   right-click   a character's name (in the list, or the 🎭 box itself) or its ⋯ -> ✏ Edit <name>… (the Video docker's character dialog)
  *                 and 🧠 its LLM: 🧭 Use Prompt Docker LLM, then this computer's models (the prompt docker's list) - ✓ = what it uses now
  *   🧠 ▾          beside the 🎭 box while a character answers: the same LLM list for it (saved with the character: POST /api/characters/llm,
@@ -25,7 +25,8 @@
   function rowsOf(chars, picked) {
     const names = [...new Set((chars || []).map((c) => String((c && c.name) || c || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     return [{ value: "", label: "💬 bitGen assistant", on: !picked }].concat(names.map((n) => ({ value: n, label: "🎭 " + n, char: true, on: n === picked })),
-      [{ value: "__new", label: "＋ Add new character…" }, { value: "__import", label: "⤓ Import character…" }]);
+      [{ value: "__assistant", label: "🗂 Add your assistant (Samantha Guy)…" },   // 3.383.1 (Tim: "i don't see when i can add sam" - 3.383.0 put it in the plain <select> only)
+       { value: "__new", label: "＋ Add new character…" }, { value: "__import", label: "⤓ Import character…" }]);
   }
   const pure = { PROMPT, PROMPT_LABEL, llmChoices, llmValue, rowsOf };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
@@ -55,7 +56,7 @@
     close(); css();
     const sel = cfg.sel, r = sel.getBoundingClientRect(), pop = doc.createElement("div"); pop.id = "qpWhoPop"; pop.className = "qpwpop"; pop.setAttribute("role", "listbox");
     const rows = rowsOf(cfg.chars(), cfg.who());
-    pop.innerHTML = rows.map((w, i) => (w.value === "__new" ? '<div class="qpwsep"></div>' : i === 1 && w.char ? '<div class="qpwhd">🎭 Your characters - specialists (right-click: edit, its LLM)</div>' : "")
+    pop.innerHTML = rows.map((w, i) => (w.value === "__assistant" ? '<div class="qpwsep"></div>' : i === 1 && w.char ? '<div class="qpwhd">🎭 Your characters - specialists (right-click: edit, its LLM)</div>' : "")
       + `<div class="qpwrow${w.on ? " on" : ""}" role="option" data-who="${esc(w.value)}"${w.char ? ` title="Click: ${esc(w.value)} answers · right-click or ⋯: edit ${esc(w.value)}, pick its LLM"` : ""}><span>${esc(w.label)}</span>${w.char ? `<button type="button" class="qpwmore" data-more="${esc(w.value)}" title="Edit ${esc(w.value)} / its LLM" aria-label="More for ${esc(w.value)}">⋯</button>` : ""}</div>`).join("");
     pop.style.minWidth = Math.max(200, r.width) + "px";
     pop.onclick = (e) => { const m = e.target.closest("[data-more]"); if (m) { e.stopPropagation(); const b = m.getBoundingClientRect(); menu(m.dataset.more, b.right, b.top); return; } const row = e.target.closest("[data-who]"); if (row) { close(); cfg.pick(row.dataset.who); } };

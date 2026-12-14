@@ -35,7 +35,12 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => H3QuickPrompt.fillWho(true)); await p.waitForTimeout(400);
     const opts = await ev(() => [...document.getElementById("qpWho").options].map((o) => o.value + "=" + o.textContent));
     check("🎭 ▾ has 🗂 Add your assistant (Samantha Guy)… just before ＋ Add new / ⤓ Import", opts.slice(-3).join("|") === "__assistant=🗂 Add your assistant (Samantha Guy)…|__new=＋ Add new character…|__import=⤓ Import character…", opts.slice(-3));
-    await ev(() => { const s = document.getElementById("qpWho"); s.value = "__assistant"; s.dispatchEvent(new Event("change")); });
+    // 3.383.1 (Tim: "i don't see when i can add sam"): the 🎭 box is clicked like a person does - it opens OUR list (static/qpwho.js), not the <select>
+    await p.locator("#qpWho").click();
+    await p.waitForSelector("#qpWhoPop", { timeout: 4000 });
+    const pop = await ev(() => [...document.querySelectorAll("#qpWhoPop [data-who]")].map((r) => r.dataset.who + "=" + r.textContent.trim()));
+    check("a click on 🎭 opens the list with 🗂 Add your assistant (Samantha Guy)… just before ＋ Add new / ⤓ Import", pop.slice(-3).map((x) => x.split("=")[0]).join() === "__assistant,__new,__import" && /🗂 Add your assistant \(Samantha Guy\)…/.test(pop.slice(-3)[0]), pop);
+    await p.locator('#qpWhoPop [data-who="__assistant"]').click();
     await p.waitForFunction((n) => H3QuickPrompt.state().who === n, NAME, { timeout: 8000 });
     const made = await ev(async (n) => { const r = await (await fetch("/api/characters")).json().catch(() => ({})); const L = Array.isArray(r) ? r : r.characters || r.list || []; const c = L.find((x) => (x.name || x) === n);
       return { who: H3QuickPrompt.state().who, msg: document.getElementById("qpMsg").textContent, sel: document.getElementById("qpWho").value, exists: !!c, assistant: c ? !!c.assistant : null }; }, NAME);
