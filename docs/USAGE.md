@@ -12563,6 +12563,18 @@ sharp again; Alt + click it to switch it to inverted (Alt + double-click: chamfe
 the first time, its fill and outline kept. Each drag is one step in the History (Ctrl+Z). Curved corners and the ends of an open path have
 no ◎.
 
+### 🖼 Pictures and videos from the web, in the chat (3.377.0)
+
+With **🌐** on, ask the chat to **show** you something - "show me pictures of red sports cars", "find a video of a waterfall", "photos of
+Paris". The LLM searches with SearXNG's own **picture / video search**, downloads the best few into the project's web/downloads folder,
+and they appear **under its answer**: pictures as thumbnails (click one for full size), video files and sounds with their own players.
+They are in the Gallery too. A video on a page (YouTube, Vimeo …) cannot be downloaded - it comes as a link in the sources. Asking to
+download / save works as before.
+
+**Safe search** (Settings ▸ General ▸ 🌐 Web search) goes with the picture and video search too: **Off** lets adult pictures and pages
+through, Moderate (the default) and Strict filter them. A search or download that mixes sexual words with words for children is never
+done, whatever the setting. Picture / video search needs SearXNG (⬇ Install SearXNG there - free, no key).
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

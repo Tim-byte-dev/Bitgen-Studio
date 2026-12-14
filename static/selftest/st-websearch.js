@@ -23,5 +23,18 @@
     t.check("the status line says what it will do (🦊 when blocked, or picked but not installed yet)", /🦊/.test(($("s_wsStatus") || {}).textContent || ""), ($("s_wsStatus") || {}).textContent);
     await t.shot("Settings ▸ General ▸ 🌐 Web search", "window");
   } });
+  ST.register({ version: "3.377.0", id: "ws-media-chat", feature: "🖼 Pictures and videos from the web in the chat", needs: [], async run(t) {
+    if (!window.H3ChatMedia || typeof window.chatAdd !== "function" || !$("chatlog")) t.skip("the chat (chatmedia.js 3.377.0) is not here");
+    const mine = [];
+    t.after(() => { for (const el of mine) try { el.remove(); } catch (e) { /* gone */ } });
+    window.chatAdd("assistant", "🔬 self-test: an answer that downloaded three files.\n\nDownloaded to web/downloads (in the Gallery):\n• st377-a.jpg (image, 10 KB)\n• st377-b.mp4 (video, 900 KB)\n• st377-c.mp3 (audio, 40 KB)");
+    await t.sleep(400);
+    const el = [...document.querySelectorAll("#chatlog .cm.assistant")].pop(); mine.push(el);
+    const box = el && el.querySelector(".chatmedia");
+    t.check("the answer shows its downloads under it: a picture, a video player, a sound player (served from /outputs/<name>)", !!box && !!box.querySelector('img[src="/outputs/st377-a.jpg"]') && !!box.querySelector("video[controls]") && !!box.querySelector("audio[controls]"));
+    t.log("the test's message is taken out of the chat after (it was never saved)");
+    t.check("H3ChatMedia.filesIn reads the list (3 files, ../ paths refused)", window.H3ChatMedia.filesIn("x\nDownloaded to web/downloads (in the Gallery):\n• a.png (image, 1 KB)\n• ../b.png (image, 1 KB)").length === 1);
+  } });
+  ST.manual("3.377.0", "ws-media-real", "searches the real web and downloads pictures - with 🌐 on, ask \"show me pictures of red sports cars\": a few pictures appear under the answer and in the Gallery; Safe search Off lets adult results through");
   ST.manual("3.375.0", "ws-cfx-real", "installs a browser (a few hundred MB) and searches the real web - press ⬇ Install the real browser, pick When blocked, then ask the chat (🌐 on) something; when an engine or a site says 403 the answer's sources say 🦊 real browser");
 })();

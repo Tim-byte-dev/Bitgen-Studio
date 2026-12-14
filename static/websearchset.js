@@ -33,11 +33,14 @@
     <div class="rowbtns" style="align-items:center"><span id="s_wsCfxSt" class="hint" style="flex:1"></span></div>
     <pre id="s_wsCfxLog" class="mono" style="display:none;max-height:110px;overflow:auto;font-size:11px;margin:4px 0;white-space:pre-wrap"></pre>
     <div class="rowbtns" style="margin-top:6px;align-items:center"><span>Safe search</span><select id="s_wsSafe" style="flex:none;width:auto" title="The search engines' own filter on adult results (Brave, SearXNG). The security filters - nothing downloaded to run, never this computer or your network - always stay on.">
-      <option value="0">Off</option><option value="1">Moderate</option><option value="2">Strict</option></select><span class="hint" style="flex:1">the engines' adult-content filter</span></div>
+      <option value="0">Off</option><option value="1">Moderate</option><option value="2">Strict</option></select><span class="hint" style="flex:1">the engines' adult-content filter - Off: adult pictures and pages can come back too (3.377.0)</span></div>
     <div class="rowbtns" style="margin-top:6px;align-items:center"><span id="s_wsStatus" class="hint" style="flex:1"></span></div>
     <p class="hint help" style="margin-top:4px">With <b>🌐</b> on in the prompt docker the chat's LLM searches the web and reads pages before it answers, with
       its sources listed. It uses Brave Search when ticked here, else your SearXNG server (its settings.yml must allow the json format),
       else bitGen's own SearXNG (⬇ Install SearXNG here - many search engines at once, free, on this computer), else Wikipedia's own search.
+      <b>🖼 Pictures and videos</b>: ask "show me pictures / a video of …" - the LLM finds them with SearXNG's picture / video search and
+      downloads the best few into web/downloads; they show under its answer in the chat and in the Gallery (a video page such as YouTube
+      is given as a link).
       <b>🦊 Real browser</b>: when an engine or a site answers with 403 / a CAPTCHA, the search (DuckDuckGo, Brave, Bing, Google in turn) or the
       page is done again in Camoufox, a real Firefox on this computer - slower, and some engines' terms do not allow automated searching. Brave bills searches after a free monthly allowance - see their site. The key is kept encrypted on
       this computer and sent only to Brave.<br><b>Safety:</b> the web tools only search and read pages as text. Nothing from the web is
