@@ -55,8 +55,25 @@
     const key = (p) => { const ys = p.poly.map((q) => q[1]), xs = p.poly.map((q) => q[0]); return [Math.min(...ys), Math.min(...xs)]; };
     return pieces.sort((a, b) => { const ka = key(a), kb = key(b); return Math.abs(ka[0] - kb[0]) > 2 ? ka[0] - kb[0] : ka[1] - kb[1]; }).map((p) => ({ subs: JSON.parse(JSON.stringify(p.subs)) }));
   }
-  const pure = { piecesOf, loopPoly, depthOf };
+  const pure = { piecesOf, loopPoly, depthOf, absGrad, pieceFor };
 
+  /** 3.378.0: a gradient fill laid across the shape's own box -> its points on the whole shape's box (what each piece then keeps) | null */
+  function absGrad(sh) {
+    const gr = sh && sh.fillGrad; if (!gr || (gr.x0 != null && gr.x1 != null) || !sh.path) return null;
+    // the very box the drawing lays the gradient across (pcdoc: the shape's x/y/w/h); the path's own box when that is empty
+    let b = Math.abs(+sh.w || 0) > 0 && Math.abs(+sh.h || 0) > 0 ? { x: Math.min(sh.x, sh.x + sh.w), y: Math.min(sh.y, sh.y + sh.h), w: Math.abs(sh.w), h: Math.abs(sh.h) } : null;
+    if (!b) { try { b = PP().bbox(sh.path); } catch (e) { b = null; } }
+    if (!b || !(b.w > 0) || !(b.h > 0)) return null;
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2, a = (+gr.angle || 0) * Math.PI / 180, r = Math.abs(b.w * Math.cos(a)) / 2 + Math.abs(b.h * Math.sin(a)) / 2;
+    return { x0: cx - Math.cos(a) * r, y0: cy + Math.sin(a) * r, x1: cx + Math.cos(a) * r, y1: cy - Math.sin(a) * r };
+  }
+  /** 3.378.0: which piece (index) a content box sits in - the piece its middle is inside, else the piece whose middle is nearest */
+  function pieceFor(pieces, box) {
+    const polys = pieces.map((pc) => loopPoly(pc.subs[0])), mids = polys.map((P) => P.reduce((a, q) => [a[0] + q[0] / P.length, a[1] + q[1] / P.length], [0, 0]));
+    const c = box ? [box.x + box.w / 2, box.y + box.h / 2] : mids[0];
+    const k = polys.findIndex((P) => inPoly(c, P));
+    return k >= 0 ? k : mids.reduce((best, m, i) => (Math.hypot(m[0] - c[0], m[1] - c[1]) < Math.hypot(mids[best][0] - c[0], mids[best][1] - c[1]) ? i : best), 0);
+  }
   function install(E) {
     if (!E || !E.ui || E.explode) return;
     const S = E.S, D = () => root.PCDoc, say = (t) => (E.say ? E.say(t) : null);
@@ -66,15 +83,28 @@
       const L = L0 || E.layer(); if (!canExplode(L)) { say("✂ Explode: this shape is one piece - nothing to split"); return false; }
       if (L.locked) { say("✂ Explode: the layer is locked"); return false; }
       const pieces = piecesOf(L.shape.path), idx = S.layers.indexOf(L);
+      // 3.378.0 (Tim: "when a shape is "exploded" keep whats inside it (if it is a frame for contents etc) keep the gradient and fill the
+      // same if no other contents inside"): a gradient laid across the shape's box is pinned to the WHOLE shape's box (absolute points),
+      // so the pieces together still show the one gradient (each piece used to restart it across its own box)
+      const grad = absGrad(L.shape);
+      const kids = S.layers.filter((x) => x.parent === L.id);
       const ok = E.structOp("✂ explode " + L.name, () => {
         const made = pieces.map((pc, k) => {
           const N = E.makeLayer(L.name + " " + (k + 1), S.w, S.h, "shape");
           Object.keys(L).forEach((key) => { if (["id", "name", "canvas", "mask", "fmask", "thumb"].includes(key)) return; const v = L[key]; if (v && typeof v === "object" && (v instanceof root.HTMLCanvasElement || (root.OffscreenCanvas && v instanceof root.OffscreenCanvas))) return; try { N[key] = v && typeof v === "object" ? JSON.parse(JSON.stringify(v)) : v; } catch (e) { /* skip */ } });
           N.shape = Object.assign({}, JSON.parse(JSON.stringify(L.shape)), { kind: "path", path: { subs: pc.subs } });
+          if (grad) N.shape.fillGrad = Object.assign({}, N.shape.fillGrad, grad);
+          if (N.frame && root.PCFrames && root.PCFrames.geoOf) N.frame = Object.assign({}, N.frame, { geo: root.PCFrames.geoOf(N.shape) });   // its own outline (the contents do not "follow" a change)
           if (D() && D().rasterize) D().rasterize(N);
           return N;
         });
+        // 3.378.0: a FRAME's contents stay framed - each goes into the piece its middle is in (else the nearest piece)
+        for (const K of kids) {
+          let b = null; try { b = E.dockers && E.dockers.boxOf ? E.dockers.boxOf(K) : null; } catch (e) { b = null; }
+          K.parent = made[pieceFor(pieces, b)].id;
+        }
         S.layers.splice(idx, 1, ...made.reverse());                       // the first piece on top, where the layer was
+        if (kids.length && D() && D().normalize) S.layers = D().normalize(S.layers);   // each piece's contents right below it
         S.active = S.layers.indexOf(made[made.length - 1]);
       });
       if (ok) say("✂ " + L.name + " exploded into " + pieces.length + " separate shapes - each its own layer; Ctrl+Z puts it back together");
@@ -85,7 +115,7 @@
     const c = E.ui.CMD.get("shape.explode"); if (c) Object.defineProperty(c, "hidden", { get: () => !canExplode(E.layer()), configurable: true });
     E.ui.layerCtxItems = (E.ui.layerCtxItems || []).concat(["shape.explode"]);
     E.ui.stageCtxItems = (E.ui.stageCtxItems || []).concat(["shape.explode"]);
-    E.explode = { canExplode, explode, piecesOf };
+    E.explode = { canExplode, explode, piecesOf, absGrad, pieceFor };
   }
   const api = Object.assign({}, pure, { install });
   if (typeof module !== "undefined" && module.exports) module.exports = api;

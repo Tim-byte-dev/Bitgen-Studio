@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.378.0": [
+      {
+        "id": "ie-explode-keep",
+        "text": "Image editor: a shape cut into pieces by a boolean operation, filled with a gradient, made a frame (⧉) with pictures inside it - right-click it ▸ ✂ Explode: every piece is still a frame, each picture stays inside the piece it was in (still clipped to it), and the gradient carries on across the pieces exactly as before (it used to start again in every piece)",
+        "where": "Image editor ▸ right-click a shape ▸ ✂ Explode into separate shapes"
+      },
+      {
+        "id": "ie-explode-menu",
+        "text": "The same on a plain shape with a gradient (not a frame) - the pieces look exactly like the shape did; and Ctrl+Z after an explode - the one shape back, its pictures inside it again",
+        "where": "Image editor ▸ Layers ▸ right-click"
+      }
+    ],
     "3.377.0": [
       {
         "id": "ws-media-chat",

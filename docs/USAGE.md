@@ -11801,6 +11801,17 @@ panel) ▸ **✂ Explode into separate shapes** (also in the Layer menu). Each p
 fill, outline, effects, opacity and blend, named after the shape with 1, 2, 3 … (top to bottom, left to right). The outlines are the
 exact curves, not traced pixels. One undo step puts it back together. A shape that is all one piece does not show the item.
 
+### ✂ Explode keeps a frame's contents and the gradient (3.378.0)
+
+Exploding a shape (right-click ▸ **✂ Explode into separate shapes**) now keeps two things that used to change:
+- **A frame's contents.** When the shape is a frame (⧉) with pictures or other layers inside it, every piece stays a frame and each layer
+  inside goes into the piece it was sitting in (the piece holding its middle; one that sat over a gap goes to the nearest piece). They stay
+  clipped to their piece and move with it, right below it in the Layers panel.
+- **The gradient.** A gradient fill is laid across the whole shape, so the pieces together still show the one gradient - before, every
+  piece started the gradient again across its own box. A plain colour fill, the outline and the effects are copied as before.
+
+One undo step puts the shape back together with its contents inside it.
+
 ### 🧩 Jigsaw puzzles from any layer (3.329.0)
 
 In the image editor, the **🧩 Puzzle tool** (the FX group - key G -, after the Reflection tool - Shift+G cycles; also **Filter ▸ 🧩 Puzzle
