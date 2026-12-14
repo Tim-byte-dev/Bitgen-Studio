@@ -285,6 +285,12 @@
       try { const r = await api("/api/calendar/cals", { name: nm.trim() }); st.exp = r.cal.id; save(); await loadCals(); await refresh(); note(`📅 "${r.cal.name}" made`); } catch (er) { note("📅 " + er.message); }
     };
     $("calExpCal").onchange = () => { st.exp = $("calExpCal").value; save(); };
+    // 3.382.0: 🗂 the Assistant (ext/promptdock/ptassistant.js) - made the first time, then the talk with it opens in the chat docker
+    $("calAsst").onclick = async () => {
+      if (!root.H3Assistant) { note("🗂 the Assistant needs the prompt docker"); return; }
+      try { const r = await root.H3Assistant.ensure(); note(r.made ? "🗂 your Assistant is made - pick its 🧠 LLM beside its name in the chat, then ask it anything about your week" : r.llm_file ? "🗂 talking with your Assistant in the chat" : "🗂 pick the Assistant's 🧠 LLM beside its name in the chat"); }
+      catch (e) { note("🗂 " + e.message); }
+    };
     $("calExport").onclick = () => { const a = doc.createElement("a"); a.href = "/api/calendar/export?cal=" + encodeURIComponent($("calExpCal").value || "personal"); a.download = ""; doc.body.appendChild(a); a.click(); a.remove(); };
     $("calImport").onchange = async () => {
       const f = $("calImport").files[0]; if (!f) return;

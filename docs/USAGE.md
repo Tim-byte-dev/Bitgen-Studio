@@ -13874,6 +13874,19 @@ The **📅 Calendar** docker (its button on the bottom bar) is a calendar of you
   Import merges by each event's ID, so importing the same file twice changes nothing. Times are kept as wall-clock times (3 pm stays 3
   pm); a time written in UTC is turned into this computer's time, one with a time zone is read as written (the import says so).
 
+## 🗂 Your Assistant - it sees the calendar and suggests events (3.382.0)
+
+The **🗂 Assistant** is a character of its own (its own LLM and memory, like any character) that keeps your **📅 Calendar** with you.
+
+- **📅 Calendar ▸ 🗂 Assistant** makes it the first time and opens the chat talking with it. Pick its **🧠 LLM** beside its name
+  (any model in your LLM folder - it runs on this computer, so your calendar never leaves it).
+- It sees the **next 7 days** of your calendars (times, places, tentative ones, repeats) each time you talk - ask "what's on this
+  week?", "am I free on Thursday afternoon?", "find me time for a haircut".
+- When it suggests an event, a **card** comes under its answer: **✓ Agree** puts it in My calendar; **✎ Another time** - type when in
+  words (*tuesday at 3pm* = the coming Tuesday) and press **✓ That time**; **✗ Don't worry about it** adds nothing. **Nothing goes
+  into your calendar without your ✓.** What you decided is told to it in the talk, and it remembers what it suggested.
+- Mail (reading, summarising and drafting on your own ✉ accounts, sending only when you say so) comes next.
+
 ## Picking, modes and the drawing line in the image editor (2.819.0)
 
 - **Ctrl+Shift+A** (Select ▸ **Clear All Selections**) clears every selection at once: the selected area, the picked object or objects, the numbered picks in Layers and the nodes picked with the pen and curve tools. The active layer stays active. Since 3.68.1 **Esc** does the same (with nothing half-done - a lasso being drawn, a crop, a text being typed keep their own Esc). Align and Distribute is still in Window ▸ Dockers, without a key.

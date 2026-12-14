@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.382.0", "pa-make", "the Assistant answers with your LLM on your computer - make it, pick its 🧠 LLM and ask about your week (test-assistant382-ui checks the button and the talk with a stand-in answer)");
+  M("3.382.0", "pa-suggest", "what it suggests depends on your LLM - ask it to book something and use the cards (test-assistant382 / -ui check the SUGGEST lines, the cards and the calendar with stand-ins)");
+  M("3.382.0", "pa-remember", "needs your LLM - ask it what you decided after using a card (test-assistant382 checks what goes into its history)");
   M("3.381.0", "cal-new", "typing when in words and the week / month views are checked by test-calendar381-ui against the running app - try your own events and look at them");
   M("3.381.0", "cal-remind", "a reminder needs the clock to reach it - set one 5 minutes ahead and wait for the ⏰ card (test-calendar381-ui checks the card with a stand-in time)");
   M("3.381.0", "cal-ics", "opening the .ics in Outlook / Google Calendar / a phone happens outside bitGen - try it (test-calendar381 checks the file both ways)");
