@@ -1,4 +1,4 @@
-/* bitGen Studio — static/selftest/st-imageedit.js (3.370.0; 3.373.0 + typing on a ⊞ plane, in the grid, ✏ Edit kept on the plane; 3.374.0 + picking the text = the grid): 🔬 the self-test's scripts for the image editor's fixes of 3.370.0 -
+/* bitGen Studio — static/selftest/st-imageedit.js (3.370.0; 3.373.0 + typing on a ⊞ plane, in the grid, ✏ Edit kept on the plane; 3.374.0 + picking the text = the grid; 3.374.1 + live pictures, the AI's line drawing): 🔬 the self-test's scripts for the image editor's fixes of 3.370.0 -
  * the colour palette strip kept in every view, ⊞ Vanishing Point text kept live on its plane, the prompt docker's ✨ Generate into
  * ⏳ Pending. Each works in a picture of its own (closed after); your views, palette setting and Pending cards are put back. No AI
  * render is queued - the Pending one hands the editor a picture the way a finished render does (the prompt docker's mode and
@@ -194,9 +194,9 @@
     const im = await createImageBitmap(req.crop), c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
     const g = c.getContext("2d"); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data;
     let op = 0, white = 0, red = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; const n = d.length / 4;
-    for (let i = 0; i < n; i++) { const R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2]; if (d[i * 4 + 3] > 250) op++; if (R > 230 && G > 230 && B > 230) white++; if (R > 150 && G < 90 && B < 90) { red++; const x = i % c.width, y = (i / c.width) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+    for (let i = 0; i < n; i++) { const R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2]; if (d[i * 4 + 3] > 250) op++; if (R > 230 && G > 230 && B > 230) white++; if ((R > 150 && G < 90 && B < 90) || (R < 90 && G < 90 && B < 90)) { red++; const x = i % c.width, y = (i / c.width) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
     const k = { op: +(op / n).toFixed(3), white: +(white / n).toFixed(3), red: +(red / n).toFixed(3), aspect: +((x1 - x0 + 1) / Math.max(1, y1 - y0 + 1)).toFixed(2) };
-    t.check("the edit model gets the words FLAT, front-on, on a white page (a temp picture)", k.op > 0.99 && k.white > 0.4 && k.red > 0.01 && k.aspect > 3, k);
+    t.check("the edit model gets the words FLAT, front-on, on a white page the size of the whole canvas (3.374.1: as a line drawing - black outlines)", k.op > 0.99 && k.white > 0.4 && k.red > 0.001 && k.aspect > 3 && Math.abs(c.width / c.height - 1.5) < 0.05, Object.assign({ w: c.width, h: c.height }, k));
     t.check("…the type layer itself untouched (the same words, the same place on the plane)", L.type === "text" && L.text.str === "HELLO" && JSON.stringify(L.vp) === vp0);
     await t.shot("what the edit model is sent", c);
     // what comes back: a gold band on white over the words' place, put through the same steps (white keyed out, onto the plane)
@@ -259,10 +259,90 @@
     const im = await createImageBitmap(req.crop), c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
     const g = c.getContext("2d"); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data;
     let white = 0, red = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1; const n = d.length / 4;
-    for (let i = 0; i < n; i++) { const R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2]; if (R > 230 && G > 230 && B > 230) white++; if (R > 150 && G < 90 && B < 90) { red++; const x = i % c.width, y = (i / c.width) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+    for (let i = 0; i < n; i++) { const R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2]; if (R > 230 && G > 230 && B > 230) white++; if ((R > 150 && G < 90 && B < 90) || (R < 90 && G < 90 && B < 90)) { red++; const x = i % c.width, y = (i / c.width) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
     const k = { white: +(white / n).toFixed(3), red: +(red / n).toFixed(3), aspect: +((x1 - x0 + 1) / Math.max(1, y1 - y0 + 1)).toFixed(2) };
-    t.check("✏ Edit with the grid open: sent as the plane edit - the words flat, front-on, on white (the result then goes back onto the plane)", req.mode === "edit" && k.white > 0.4 && k.red > 0.01 && k.aspect > 3, k);
+    t.check("✏ Edit with the grid open: sent as the plane edit - the words flat, front-on, on white (the result then goes back onto the plane)", req.mode === "edit" && k.white > 0.4 && k.red > 0.001 && k.aspect > 3, k);
     await t.shot("what the edit model is sent (grid open)", c);
+  } });
+  /** 3.374.1: a blue picture layer put on the cube's planes (applied) - live */
+  async function vpLogo(t, E, name) {
+    E.openDoc(600, 400, name, (g) => { g.fillStyle = "#ffffff"; g.fillRect(0, 0, 600, 400); });
+    const P = E.makeLayer("Logo", 600, 400); const g = P.canvas.getContext("2d"); g.fillStyle = "#1040e0"; g.fillRect(80, 150, 120, 60); P.ver = (P.ver || 0) + 1; E.addLayer(P, "logo", false);
+    E.renderLayersPanel();
+    t.after(() => { try { if (E.vanish.state()) E.vanish.leave(false); } catch (e) { /* fine */ } });
+    E.ui.run("flt.vanish"); await t.waitFor(() => $("vpPre"), 5000, "the Vanishing Point grid");
+    $("vpPre").value = "cube"; $("vpPreAdd").click(); await t.sleep(300);
+    E.vanish.leave(true); await t.sleep(400);
+    return E.S.layers.find((x) => x.name === "Logo") || P;
+  }
+  function vpBlue(E, L) {
+    const P = window.PCVanish, c = L.canvas, d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data, qs = E.vanish.planes().map((x) => x.q);
+    let n = 0, inside = 0, flat = 0;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (d[i + 3] > 128 && d[i + 2] > 150 && d[i] < 90) { n++; if (qs.some((q) => P.inQuad(q, x + 0.5, y + 0.5))) inside++; if (x >= 80 && x < 200 && y >= 150 && y < 210) flat++; } }
+    return { n, inside, at: n ? inside / n : 0, flat };
+  }
+  ST.register({ version: "3.374.1", id: "ie-vp-picture-live", feature: "Vanishing Point", needs: ["the image editor"], async run(t) {
+    const E = await t.editor();
+    if (!E.vanish || !E.vanish.drawPix) t.skip("⊞ Vanishing Point (pcvanish.js 3.374.1) is not loaded");
+    const L = await vpLogo(t, E, "selftest-vppic.png"), b0 = vpBlue(E, L);
+    t.log("a blue picture layer put on the cube's planes (Enter)");
+    t.check("on the planes and kept live (its flat pixels kept) - not baked into a new layer", !!(L.vp && L.vp.item) && !!L.vpPic && b0.at > 0.95 && b0.n > 300 && !E.S.layers.some((x) => /^Vanishing Point/.test(x.name)), b0);
+    E.setActive(E.S.layers.findIndex((x) => x !== L)); await t.sleep(400); E.setActive(E.S.layers.indexOf(L)); await t.sleep(450);
+    const V = E.vanish.state(), it = V && V.items.find((x) => x.own === L.id);
+    t.check("picked again: the grid with it on it (its size / turn handles)", !!it && V.attached === L.id);
+    if (!it) return;
+    it.k *= 1.6; it.rot = 25; V.dirty = true; E.drawOverlay();
+    E.setActive(E.S.layers.findIndex((x) => x !== L)); await t.sleep(450);
+    const b1 = vpBlue(E, L);
+    t.check("sized ×1.6, turned 25°, another layer picked: redrawn bigger on the plane", !E.vanish.state() && b1.n > b0.n * 1.8 && b1.at > 0.95, { b0: b0.n, b1 });
+    await t.shot("the picture sized and turned on the plane", "editor");
+    E.undo(); await t.sleep(450);
+    const b2 = vpBlue(E, L);
+    t.check("Ctrl+Z: its size before - back where it was on the plane, not flat (the undo step kept its old place)", !!(L.vp && L.vp.item) && Math.abs(b2.n - b0.n) < b0.n * 0.08 && b2.at > 0.95, { b0: b0.n, b2 });
+  } });
+  ST.register({ version: "3.374.1", id: "ie-vp-undo-place", feature: "Vanishing Point", needs: ["the image editor"], async run(t) {
+    const E = await t.editor();
+    if (!E.vanish || !E.vanish.attach) t.skip("⊞ Vanishing Point (pcvanish.js 3.374.1) is not loaded");
+    const L = await vpSign(t, E, "selftest-vpundo.png"), r0 = vpRed(E, L), u0 = JSON.stringify(L.vp.item);
+    E.vanish.attach(L); await t.sleep(200);
+    const V = E.vanish.state(), it = V && V.items.find((x) => x.own === L.id);
+    if (!it) { t.check("the grid with the text", false); return; }
+    it.u += 30; it.v += 10; V.dirty = true;
+    E.vanish.leave(true); await t.sleep(400);
+    t.check("the text moved on the grid and the grid closed: it sits at the new place", JSON.stringify(L.vp.item) !== u0);
+    E.undo(); await t.sleep(400);
+    const r1 = vpRed(E, L);
+    t.check("Ctrl+Z: the text back at its old place ON the plane - not flat (3.374.0 took it flat: the undo step was made with its place lifted off)", !!(L.vp && L.vp.item) && JSON.stringify(L.vp.item) === u0 && r1.at > 0.95 && Math.abs(r1.n - r0.n) < r0.n * 0.08, { vp: L.vp && L.vp.item, r1 });
+  } });
+  ST.register({ version: "3.374.1", id: "ie-vp-ai-lines", feature: "Vanishing Point", needs: ["the image editor"], async run(t) {
+    const E = await t.editor();
+    if (!E.vanish || !E.vanish.adopt || !E.api || typeof E.api.aiedit !== "function" || typeof window.generateFrom !== "function") t.skip("the image editor's AI or ⊞ Vanishing Point 3.374.1 is not here");
+    const gm = $("genModeSel"), gm0 = gm ? gm.value : null, op0 = E.imgOp ? E.imgOp.get() : null, real = E.api.aiedit, lines0 = E.store.get("vp.aiLines", true);
+    let req = null;
+    E.api.aiedit = async (r) => { req = r; return { mode: "edit", jobs: [] }; };
+    t.after(() => { E.api.aiedit = real; E.store.set("vp.aiLines", lines0); try { if (gm && gm0 != null) { gm.value = gm0; gm.dispatchEvent(new Event("change")); } if (E.imgOp && op0) E.imgOp.set(op0); } catch (e) { /* fine */ } });
+    E.store.set("vp.aiLines", true);
+    const L = await vpSign(t, E, "selftest-vplines.png");
+    E.setActive(E.S.layers.indexOf(L)); await t.sleep(450); if (E.vanish.state()) E.vanish.leave(true);
+    if (gm && gm.value !== "image") { gm.value = "image"; gm.dispatchEvent(new Event("change")); }
+    if (E.imgOp) E.imgOp.set("edit");
+    await t.sleep(300);
+    window.generateFrom("image", "make the text into 3d gold bars");
+    await t.waitFor(() => req, 15000, "the edit request");
+    const im = await createImageBitmap(req.crop), c = document.createElement("canvas"); c.width = im.width; c.height = im.height;
+    const g = c.getContext("2d"); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data;
+    let white = 0, black = 0, red = 0; const n = d.length / 4;
+    for (let i = 0; i < n; i++) { const R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2]; if (R > 230 && G > 230 && B > 230) white++; if (R < 80 && G < 80 && B < 80) black++; if (R > 150 && G < 90 && B < 90) red++; }
+    const k = { w: c.width, h: c.height, white: +(white / n).toFixed(3), black: +(black / n).toFixed(4), red: +(red / n).toFixed(4) };
+    t.check("the AI gets the WHOLE canvas (its 3:2 shape), white, the words as a LINE DRAWING (black outlines, no red)", Math.abs(k.w / k.h - 1.5) < 0.03 && k.white > 0.9 && k.black > 0.002 && k.red < 0.001, k);
+    await t.shot("what the edit model is sent", c);
+    // what comes back: a gold band on white - keyed, adopted as a live picture on the plane
+    const out = document.createElement("canvas"); out.width = 600; out.height = 400; const og = out.getContext("2d"); og.fillStyle = "#fff"; og.fillRect(0, 0, 600, 400); og.fillStyle = "#d4af37"; og.fillRect(60, 160, 200, 50);
+    const od = og.getImageData(0, 0, 600, 400); window.PCPromptLink.keyWhiteData(od.data); og.putImageData(od, 0, 0);
+    const N = E.makeLayer("Gold", 600, 400), vp = JSON.parse(JSON.stringify(L.vp)), on = E.vanish.onPlane(vp, out, E.vanish.flatOf(L));
+    N.canvas.getContext("2d").drawImage(on, 0, 0); E.vanish.adopt(N, { vp, pic: out }); E.addLayer(N, "gold", false);
+    t.after(() => { try { const i = E.S.layers.indexOf(N); if (i >= 0) { E.setActive(i); E.deleteLayer(); } } catch (e) { /* fine */ } });
+    t.check("…a result adopted that way is a live picture on the plane (pick it: the grid, size / turn it)", !!(N.vp && N.vp.item) && !!N.vpPic && E.vanish.liveOf(N) != null);
   } });
   ST.manual("3.370.0", "quick-edit-style", "renders through your edit model on your graphics card - compare the quick prompt's ✏ Edit with the prompt docker's yourself");
 })();

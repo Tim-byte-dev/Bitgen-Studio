@@ -46,15 +46,29 @@
   /** 3.372.0: how much of its own box a layer's pixels cover (alpha > 24) - 0 .. 1, null when empty. a: alpha bytes (w x h) */
   /** 3.373.0: colour-to-alpha against white on RGBA bytes, in place (pure): a pixel's alpha = how far its strongest channel is from
       white (times its own alpha), its colour = what, mixed with white at that alpha, gives the pixel; pure white = clear */
-  function keyWhiteData(d) {
+  function keyWhiteData(d, floor) {
+    // 3.374.1: a noise floor (default 10 of 255): the edit model's white page is never quite white - near-white specks left a faint haze
+    // over the whole plane once the full page came back (the picture sent is the whole canvas now)
+    const f = floor == null ? 10 : Math.max(0, Math.min(200, floor));
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i], g = d[i + 1], b = d[i + 2], k = Math.max(255 - r, 255 - g, 255 - b);
-      if (k <= 2) { d[i + 3] = 0; continue; }
-      const al = k / 255;
+      if (k <= Math.max(2, f)) { d[i + 3] = 0; continue; }
+      const al = (k - f) / (255 - f);
       d[i] = Math.round(255 - (255 - r) / al); d[i + 1] = Math.round(255 - (255 - g) / al); d[i + 2] = Math.round(255 - (255 - b) / al);
       d[i + 3] = Math.round(d[i + 3] * al);
     }
     return d;
+  }
+  /** 3.374.1 (Tim: "would a line drawing of the text with a white background the same size as the canvas work?"): a shape's OUTLINE
+      as a mask - alpha > 128 is inside; the line is where inside grown by r meets inside shrunk by r (2r wide, on the edge) (pure) */
+  function lineArtMask(alpha, w, h, r) {
+    const n = w * h, inside = new Uint8Array(n), out = new Uint8Array(n);
+    for (let i = 0; i < n; i++) inside[i] = alpha[i] > 128 ? 255 : 0;
+    const grown = growMask(inside, w, h, r), notIn = new Uint8Array(n);
+    for (let i = 0; i < n; i++) notIn[i] = inside[i] ? 0 : 255;
+    const shrunkNot = growMask(notIn, w, h, r);            // outside grown = inside shrunk
+    for (let i = 0; i < n; i++) out[i] = grown[i] && shrunkNot[i] ? 255 : 0;
+    return out;
   }
   function coverageOf(a, w, h) {
     let x0 = w, y0 = h, x1 = -1, y1 = -1, n = 0;
@@ -296,14 +310,32 @@
         // 3.374.0: grid open or shut (Tim's edit came with the grid open - L.vp is lifted off then, so it went to the flat words' place)
         const lv = act.mode === "edit" && !act.bg && L && E.vanish && E.vanish.liveOf && E.vanish.onPlane ? E.vanish.liveOf(L) : null;
         if (lv) {
-          const flat = lv.flat, g = seenMask(flat);
-          if (g) {
-            const page = E.newCanvas(flat.width, flat.height), pg = page.getContext("2d"); pg.fillStyle = "#fff"; pg.fillRect(0, 0, page.width, page.height); pg.drawImage(flat, 0, 0);
-            const vp = JSON.parse(JSON.stringify(lv.vp));
-            const post = (out) => { keyWhite(out); return E.vanish.onPlane(vp, out, flat); };
-            E.runAI({ prompt, editStyle, source: page, sel: g, whole: false, into: false, direct: true, keep: L, label: `✏ ${L.name} edit (on its plane)`, post });
-            return true;
-          }
+          // 3.374.1 (Tim: "the ai is not rendering the text properly to scale in vanishing point (would a line drawing of the text with a
+          // white background the same size as the canvas work? then remove the white background automatically)"): the WHOLE canvas is
+          // sent (no crop - a wide strip of words was squeezed into the model's own size and came back bigger), white with the words at
+          // their own size and place - as a LINE DRAWING (black outlines) for a type / shape layer when "AI: line drawing" is on (the
+          // grid's bar, on by default), else in their own colours. The result: white keyed out, kept flat as the new layer's picture
+          // and put onto the plane - a live picture on the plane (pcvanish adopt): pick it to move / size / turn it on the grid
+          const flat = lv.flat, W = flat.width, H = flat.height;
+          const page = E.newCanvas(W, H), pg = page.getContext("2d"); pg.fillStyle = "#fff"; pg.fillRect(0, 0, W, H);
+          const lines = (L.type === "text" || L.type === "shape") && store.get("vp.aiLines", true) !== false;
+          if (lines) {
+            const fd = flat.getContext("2d").getImageData(0, 0, W, H).data, a = new Uint8Array(W * H); let y0 = H, y1 = -1;
+            for (let i = 0; i < a.length; i++) { a[i] = fd[i * 4 + 3]; if (a[i] > 128) { const y = (i / W) | 0; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+            const r = Math.max(1, Math.round(Math.max(1, y1 - y0) * 0.03)), m = lineArtMask(a, W, H, r), im = pg.getImageData(0, 0, W, H);
+            for (let i = 0; i < m.length; i++) if (m[i]) { im.data[i * 4] = 0; im.data[i * 4 + 1] = 0; im.data[i * 4 + 2] = 0; }
+            pg.putImageData(im, 0, 0);
+          } else pg.drawImage(flat, 0, 0);
+          const vp = JSON.parse(JSON.stringify(lv.vp));
+          if (!vp.ref) { const P = E.vanish.boxCenter ? E.vanish.boxCenter(flat) : null; if (P) vp.ref = P; }
+          const post = (out) => {
+            keyWhite(out);
+            const pic = E.newCanvas(out.width, out.height); pic.getContext("2d").drawImage(out, 0, 0);
+            const on = E.vanish.onPlane(vp, out, flat); if (on) on._vpLive = { vp, pic };
+            return on;
+          };
+          E.runAI({ prompt, editStyle, source: page, whole: true, into: false, direct: true, keep: L, label: `✏ ${L.name} edit (on its plane)`, post });
+          return true;
         }
         if (c && act.mode === "edit" && !act.bg && seenEdit(L, c)) {
           const g = seenMask(c);
@@ -409,7 +441,7 @@
     E.promptLink = { linked, state, paint, toEditStyle, fromEditStyle, toImageMode, fromImageMode, openDock, takeOp };
   }
 
-  const PCPromptLink = { LINKED_MODES, linkedNow, goLabelFor, pickEditStyle, actionFor, bgPrompt, coverageOf, growMask, keyWhiteData, install };
+  const PCPromptLink = { LINKED_MODES, linkedNow, goLabelFor, pickEditStyle, actionFor, bgPrompt, coverageOf, growMask, keyWhiteData, lineArtMask, install };
   if (typeof module !== "undefined" && module.exports) module.exports = PCPromptLink;
   else root.PCPromptLink = PCPromptLink;
 })(typeof window !== "undefined" ? window : globalThis);

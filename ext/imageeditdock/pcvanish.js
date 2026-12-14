@@ -526,14 +526,53 @@
     /** 3.374.0: the planes' corners (what an edit of the grid changes) */
     const planesSig = () => JSON.stringify(planes().map((p) => [p.id, p.q.map((c) => [Math.round(c[0] * 100) / 100, Math.round(c[1] * 100) / 100]), p.tear || null, p.curve || null]));
     /** 3.374.0: a placed item's own layer when it is a live type / shape layer */
-    function liveOwn(it) { const L = it && it.own != null ? S.layers.find((l) => l.id === it.own) : null; return L && D.isLive && D.isLive(L) && (L.type === "text" || L.type === "shape") ? L : null; }
+    function liveOwn(it) {
+      const L = it && it.own != null ? S.layers.find((l) => l.id === it.own) : null; if (!L) return null;
+      if (it.pix && L.type === "pixel" && L.vpPic) return L;   // 3.374.1: a picture kept live on its plane
+      return D.isLive && D.isLive(L) && (L.type === "text" || L.type === "shape") ? L : null;
+    }
+    /** 3.374.1: a live picture layer's state: where it sits (its plane's corners too) or "flat" */
+    const pixSig = (L) => (L.vp && L.vp.item ? JSON.stringify([L.vp.item, L.vp.ref || null]) + planesSig() : "flat");
+    /** 3.374.1: a live picture layer drawn from its flat pixels (L.vpPic) - onto its plane (L.vp), or flat when it has none (an undo of
+        its first Apply) */
+    function drawPix(L) {
+      if (!L || !L.vpPic || !L.canvas) return;
+      const g = L.canvas.getContext("2d"); g.clearRect(0, 0, L.canvas.width, L.canvas.height);
+      const it0 = L.vp && L.vp.item, p = it0 && planes().find((x) => x.id === it0.pl);
+      if (p && plOf(p)) {
+        const bx = drawnBox(L.vpPic);
+        if (bx) {
+          if (!L.vp.ref) L.vp.ref = { cx: (bx.x0 + bx.x1) / 2, cy: (bx.y0 + bx.y1) / 2 };
+          const pic = cropTo(L.vpPic, bx);
+          const R = render({ items: [Object.assign(shiftFor(it0, bx, L.vp.ref), { canvas: pic, w: pic.width, h: pic.height })], stamp: newCanvas(S.w, S.h), view: null, dirty: true });
+          if (R) g.drawImage(R, 0, 0);
+        }
+      } else g.drawImage(L.vpPic, 0, 0);
+      L.ver = (L.ver || 0) + 1; L._vpVer = L.ver; L._vpSig = pixSig(L);
+    }
+    /** 3.374.1: live picture layers kept in step after an undo / redo (L.vp comes back, its pixels do not) - painted ones are left alone */
+    function pixWatch() {
+      let any = false;
+      for (const L of S.layers) {
+        if (!L || L.type !== "pixel" || !L.vpPic || !L.canvas || L.ver !== L._vpVer) continue;
+        if (V && V.items.some((it) => it.own === L.id)) continue;
+        if (pixSig(L) !== L._vpSig) { drawPix(L); any = true; }
+      }
+      if (any && E.renderSoon) E.renderSoon();
+    }
+    /** 3.374.1: a new layer that IS a picture on a plane already (the AI's result for a plane text): its flat picture + where it sits */
+    function adopt(L, live) {
+      if (!L || !live || !live.pic || !live.vp) return false;
+      L.vpPic = live.pic; L.vp = JSON.parse(JSON.stringify(live.vp));
+      L._vpVer = L.ver; L._vpSig = pixSig(L); return true;
+    }
     /** 3.374.0: a layer kept on a plane, grid open or shut: {vp: where it sits (its plane, place, size), flat: its picture drawn flat} |
         null. With the grid open the layer's L.vp is lifted off (place) - the item on the grid says where it is, its canvas is flat */
     function liveOf(L) {
       if (!L || !L.canvas) return null;
       const it = V ? V.items.find((x) => x.own === L.id) : null;
       if (it) { const f = newCanvas(L.canvas.width, L.canvas.height); f.getContext("2d").drawImage(L.canvas, 0, 0); return { vp: { item: pickItem(it) }, flat: f }; }
-      if (L.vp && L.vp.item && planes().some((p) => p.id === L.vp.item.pl)) { const f = flatOf(L); return f ? { vp: L.vp, flat: f } : null; }
+      if (L.vp && L.vp.item && planes().some((p) => p.id === L.vp.item.pl) && (L.type !== "pixel" || (L.vpPic && L.ver === L._vpVer))) { const f = flatOf(L); return f ? { vp: L.vp, flat: f } : null; }
       return null;
     }
     /* 3.374.0 (Tim, 14 Dec: "when the user selects the text show the whole grid with all of its nodes, the grid will remain editable and
@@ -541,7 +580,8 @@
        on a plane PICKED (Layers panel, or a click on it with the Move tool) = the grid opens with it on it - V.attached; Esc, Enter,
        another layer picked or another tool = the grid goes, the words stay on the plane */
     let lastAct = null;
-    const attachable = (L) => !!(L && L.vp && L.vp.item && L.canvas && L.visible !== false && planes().some((p) => p.id === L.vp.item.pl));
+    const attachable = (L) => !!(L && L.vp && L.vp.item && L.canvas && L.visible !== false && planes().some((p) => p.id === L.vp.item.pl)
+      && (L.type === "text" || L.type === "shape" || (L.type === "pixel" && L.vpPic && L.ver === L._vpVer)));   // 3.374.1: + a live picture (not painted on since)
     function attach(L) { if (V || !attachable(L) || (E.textEditing && E.textEditing())) return false; lastAct = L.id; if (!reopen(L)) return false; V.attached = L.id; E.drawOverlay(); return true; }
     function watchActive() {
       const L = E.layer(), id = L ? L.id : null;
@@ -549,9 +589,9 @@
       if (V && V.attached != null && V.attached !== id) { leave(true); return; }
       if (!V && attachable(L)) attach(L);
     }
-    { const rp = E.renderLayersPanel; if (typeof rp === "function") E.renderLayersPanel = function () { const r = rp.apply(this, arguments); try { watchActive(); } catch (e) { /* the panel is drawn anyway */ } return r; }; }
+    { const rp = E.renderLayersPanel; if (typeof rp === "function") E.renderLayersPanel = function () { const r = rp.apply(this, arguments); try { pixWatch(); watchActive(); } catch (e) { /* the panel is drawn anyway */ } return r; }; }
     // the editor picks layers in many places (S.active set directly, its own setActive) - looked at a few times a second as well
-    if (root.setInterval) root.setInterval(() => { try { if (S.w && !S.drag) watchActive(); } catch (e) { /* next time */ } }, 150);
+    if (root.setInterval) root.setInterval(() => { try { if (S.w && !S.drag) { pixWatch(); watchActive(); } } catch (e) { /* next time */ } }, 150);
     // the Move tool's press on a live plane layer's letters = it picked + the grid (a drag or double-click then goes on in the grid)
     E.stage.addEventListener("pointerdown", (ev) => {
       if (V || S.tool !== "move" || ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey || !S.w) return;
@@ -577,6 +617,7 @@
     /** 3.373.0: a layer kept on a plane drawn FLAT (as if it were not on one) - a canvas of the picture's size; the layer is left as it was */
     function flatOf(L) {
       if (!L || !L.vp || !L.canvas) return null;
+      if (L.type === "pixel" && L.vpPic) { const o = newCanvas(L.vpPic.width, L.vpPic.height); o.getContext("2d").drawImage(L.vpPic, 0, 0); return o; }   // 3.374.1
       const vp = L.vp; let out = null;
       try { L.vp = null; D.rasterize(L); out = newCanvas(L.canvas.width, L.canvas.height); out.getContext("2d").drawImage(L.canvas, 0, 0); }
       finally { L.vp = vp; D.rasterize(L); }
@@ -624,7 +665,10 @@
         // the grid now opens whenever the text is picked, so opening and closing it must not fill the History
         const same = (it) => !!(it.vpWas && it.vpWas.item && JSON.stringify(pickItem(it)) === JSON.stringify(pickItem(it.vpWas.item)));
         const moved = live.some((it) => !same(it)) || planesSig() !== v.planes0;
-        const put = () => { for (const it of live) { const L = liveL(it); if (apply) L.vp = same(it) ? it.vpWas : { item: pickItem(it) }; else if (it.vpWas) L.vp = it.vpWas; D.rasterize(L); } };
+        const put = () => { for (const it of live) { const L = liveL(it); if (apply) L.vp = same(it) ? it.vpWas : { item: pickItem(it) }; else if (it.vpWas) L.vp = it.vpWas; else delete L.vp; if (it.pix) drawPix(L); else D.rasterize(L); } };   // 3.374.1: + pictures
+        // 3.374.1: the undo step's "before" has each layer where it was (L.vp is lifted off while the grid is open - Ctrl+Z took a moved
+        // text / picture flat instead of back to its old place)
+        if (apply && moved) for (const it of live) { const L = liveL(it); if (L) { if (it.vpWas) L.vp = it.vpWas; else delete L.vp; } }
         if (apply && moved) E.structOp("Vanishing Point: " + live.map((it) => it.name).join(", ") + " on the grid", () => { put(); }); else put();
         if (apply && !v.attached) say(`Vanishing Point: ${live.map((it) => it.name).join(", ")} on its plane - still editable (click it for the grid, double-click to type)`);
         // 3.373.0: and NOT also baked into a new "Vanishing Point" layer below (3.370.0 left them in v.items - a second, dead copy of the
@@ -895,6 +939,16 @@
       const L = own || S.layers.find((l) => l.id === V.opts.layer) || E.layer();
       let was = null;                                    // 3.370.0: a type / shape layer applied live before - back flat, at its place on the plane
       if (own && own.vp && own.vp.item) { was = own.vp; delete own.vp; if (D.isLive && D.isLive(own) && D.rasterize) D.rasterize(own); }
+      // 3.374.1 (Tim: "allow anything inside a vanishing point grid to be rotated and scaled"): a PICTURE layer put on the grid stays live
+      // too - its flat pixels kept (L.vpPic), the layer drawn from them onto its plane (drawPix) - so it can be picked, moved, sized and
+      // turned on the grid again later. A picture painted on since it was put there (L.ver moved) is taken as it is now
+      let pixWas = false;
+      if (own && own.type === "pixel" && own.canvas) {
+        const g = own.canvas.getContext("2d");
+        if (was && own.vpPic && own.ver === own._vpVer) { g.clearRect(0, 0, own.canvas.width, own.canvas.height); g.drawImage(own.vpPic, 0, 0); pixWas = true; }
+        else { was = null; own.vpPic = newCanvas(own.canvas.width, own.canvas.height); own.vpPic.getContext("2d").drawImage(own.canvas, 0, 0); }
+        own.ver = (own.ver || 0) + 1; own._vpVer = own.ver; own._vpSig = "flat";
+      }
       if (own) {                                         // 3.78.0: the LAYER ITSELF goes into perspective: hidden while here, its pixels replaced on Apply
         if (V.items.some((it) => it.own === L.id)) { if (was) own.vp = was; say(`🖼 ${L.name} is already on the planes - drag it`); return null; }
         V.hidden = V.hidden || []; if (!V.hidden.some((h) => h.id === L.id)) V.hidden.push({ id: L.id, vis: L.visible !== false }); L.visible = false; if (E.renderSoon) E.renderSoon();
@@ -904,7 +958,7 @@
       const k = Math.min(gw * 0.6 / pic.width, pl.H * 0.6 / pic.height);
       V.hist.push({ items: V.items.map((x) => Object.assign({}, x)) });
       const at = was && planes().some((x) => x.id === was.item.pl) ? pickItem(shiftFor(was.item, was.ref ? drawnBox(L.canvas) : null, was.ref)) : { pl: p.id, u: pl.W / 2, v: pl.H / 2, k, rot: 0 };   // 3.370.0; 3.373.0: where its letters are now (typed on since)
-      V.items.push(Object.assign({ canvas: pic, w: pic.width, h: pic.height, name: L.name, src: L.id, sig: sigOf(L), cv: L.canvas }, at, own ? { own: L.id } : {}, was ? { vpWas: was } : {}));
+      V.items.push(Object.assign({ canvas: pic, w: pic.width, h: pic.height, name: L.name, src: L.id, sig: sigOf(L), cv: L.canvas }, at, own ? { own: L.id } : {}, was ? { vpWas: was } : {}, own && own.type === "pixel" ? { pix: true } : {}));
       V.active = V.items.length - 1; V.mode = "place"; changed(); E.renderOptions();
       say(`🖼 ${L.name} is on the plane - drag it on the plane; Size / Turn on the bar`);
     }
@@ -1090,7 +1144,8 @@
             more += `<span class="sep"></span><span title="The text on the grid - edited here, in Properties or Character; it follows in perspective">✎</span>`
               + `<select id="vpTFont" title="Font" style="max-width:96px">${(t.font && !fonts.includes(t.font) ? [t.font] : []).concat(fonts).map((f) => `<option${f === t.font ? " selected" : ""}>${esc(f)}</option>`).join("")}</select>`
               + `${num("vpTSize", t.size || 48, 1, 2000, 50, "Font size (px)")}<input type="color" id="vpTCol" value="${esc(/^#[0-9a-f]{6}$/i.test(t.color || "") ? t.color : "#000000")}" title="Colour">`
-              + `<span title="The text turned (°)">⟳</span>${num("vpTRot", t.rot || 0, -360, 360, 48, "Rotate (°)")}<button class="ghost" id="vpTStr" title="Change the words">Aa…</button>`;
+              + `<span title="The text turned (°)">⟳</span>${num("vpTRot", t.rot || 0, -360, 360, 48, "Rotate (°)")}<button class="ghost" id="vpTStr" title="Change the words">Aa…</button>`
+              + `<label title="✏ Edit with the AI on this text: the whole canvas is sent white with the words as a LINE DRAWING (black outlines) - the model re-draws them at their own size and place; off = in their own colours. The white is taken out and the result goes onto the plane" style="white-space:nowrap"><input type="checkbox" id="vpAiLines"${E.store.get("vp.aiLines", true) !== false ? " checked" : ""}>✏ lines</label>`;
           } else if (IL && IL.type === "shape" && IL.shape && (V.mode === "place" || V.mode === "marquee" || V.mode === "edit")) {
             const sh = IL.shape, hx = (c, d) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : d);
             more += `<span class="sep"></span><span title="The shape on the grid - edited here or in Properties; it follows in perspective">✎ Shape</span>`
@@ -1136,6 +1191,7 @@
         if (q("vpTCol")) q("vpTCol").onchange = () => editLayer("text colour", (x) => { x.text.color = q("vpTCol").value; });
         if (q("vpTRot")) q("vpTRot").onchange = () => editLayer("text rotate", (x) => { const v = +q("vpTRot").value || 0; if (v) x.text.rot = v; else delete x.text.rot; });
         if (q("vpTStr")) q("vpTStr").onclick = () => editWords();
+        if (q("vpAiLines")) q("vpAiLines").onchange = () => { E.store.set("vp.aiLines", !!q("vpAiLines").checked); say(q("vpAiLines").checked ? "✏ the AI gets the words as a line drawing" : "✏ the AI gets the words in their own colours"); };   // 3.374.1
         for (const [id, k, kind] of [["vpSF", "fill", "v"], ["vpSS", "stroke", "v"], ["vpSFOn", "fillOn", "c"], ["vpSSOn", "strokeOn", "c"], ["vpSSW", "strokeW", "n"]]) if (q(id)) q(id).onchange = () => editLayer("shape " + k, (x) => { const el = q(id); x.shape[k] = kind === "c" ? el.checked : kind === "n" ? Math.max(0, +el.value || 0) : el.value; if (k === "strokeOn" && el.checked && !x.shape.strokeW) x.shape.strokeW = 3; });
         for (const [id, k] of [["vpSize", "size"], ["vpHard", "hard"], ["vpOp", "opacity"]]) if (q(id)) q(id).onchange = () => { V.opts[k] = +q(id).value; E.drawOverlay(); };
         if (q("vpSample")) q("vpSample").onchange = () => { V.opts.sample = q("vpSample").value; };
@@ -1395,7 +1451,7 @@
       say(`⤓ extracted ${pcs.length > 1 ? pcs.length + " joined planes, unfolded" : "the plane"} flat - ${ex.W} × ${ex.H} px${k < 1 ? ` (shown at ${Math.round(k * 100)} %)` : ""} on a new layer "${N ? N.name : ""}"`);
       return { layer: N, W: ex.W, H: ex.H, planes: pcs.length };
     }
-    E.vanish = { flatOf, onPlane, reopen, liveOf, attach, watchActive, onAPlane: (L) => !!(L && ((V && V.items.some((x) => x.own === L.id && liveOwn(x))) || (L.vp && L.vp.item && planes().some((p) => p.id === L.vp.item.pl)))), extract: (at) => extract(at), syncItems: () => syncItems(), enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf, curve, reach: (p) => reach(p), addPreset, onItemPlane: (it, x, y) => onItemPlane(it, x, y), srcCached: () => !!srcCache, tearTo: (p, d, l) => tearTo(p, d, l), gridToLayer: () => gridToLayer(), measures: () => (V ? V.measures || [] : []), mqRun: (f) => mqRun(f), pieces: (id) => pcsOf(id) };
+    E.vanish = { flatOf, onPlane, reopen, liveOf, attach, watchActive, adopt, drawPix, pixWatch, boxCenter: (c) => { const b = c && drawnBox(c); return b ? { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2 } : null; }, onAPlane: (L) => !!(L && ((V && V.items.some((x) => x.own === L.id && liveOwn(x))) || (L.vp && L.vp.item && planes().some((p) => p.id === L.vp.item.pl)))), extract: (at) => extract(at), syncItems: () => syncItems(), enter, leave, render: () => render(), state: () => V, planes, place, undo: () => undoStep(), planeOf, curve, reach: (p) => reach(p), addPreset, onItemPlane: (it, x, y) => onItemPlane(it, x, y), srcCached: () => !!srcCache, tearTo: (p, d, l) => tearTo(p, d, l), gridToLayer: () => gridToLayer(), measures: () => (V ? V.measures || [] : []), mqRun: (f) => mqRun(f), pieces: (id) => pcsOf(id) };
   }
 
   let liveDraw = null;   // 3.370.0: set by install - pcdoc.js rasterize asks PCVanish.drawLive for a layer kept on a plane (L.vp)

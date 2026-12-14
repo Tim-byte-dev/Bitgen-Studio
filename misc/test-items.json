@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.374.1": [
+      {
+        "id": "ie-vp-picture-live",
+        "text": "Image editor: put a PICTURE layer on a ⊞ Vanishing Point plane (Enter), pick it again - the grid opens with it; drag its corner handles to size it and the round handle to turn it, Esc - redrawn on the plane; Ctrl+Z puts it back as it was",
+        "where": "Image editor ▸ Filter ▸ Vanishing Point ▸ a picture layer"
+      },
+      {
+        "id": "ie-vp-undo-place",
+        "text": "Image editor: move a text along its plane on the grid, close the grid, Ctrl+Z - the text goes back to its old place on the plane (3.374.0 dropped it flat)",
+        "where": "Image editor ▸ a text on a ⊞ plane ▸ Ctrl+Z"
+      },
+      {
+        "id": "ie-vp-ai-lines",
+        "text": "Image editor: a text on a ⊞ plane, ✏ Edit \"make the text into 3d gold bars\" - the AI gets the whole canvas with the words as a black line drawing (✏ lines on the grid's bar; off = their own colours); the gold comes back at the words' size on the plane, white removed, and the applied result is live - pick it to size / turn it on the grid",
+        "where": "Image editor ▸ a text on a ⊞ plane ▸ ✏ Edit"
+      }
+    ],
     "3.374.0": [
       {
         "id": "ie-vp-pick",

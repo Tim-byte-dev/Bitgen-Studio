@@ -20,15 +20,16 @@ check("pure white -> clear", px(255, 255, 255)[3] === 0, px(255, 255, 255));
 check("near white (within 2) -> clear (JPEG-ish noise on the page)", px(254, 253, 255)[3] === 0, px(254, 253, 255));
 check("black stays black, opaque", JSON.stringify(px(0, 0, 0)) === "[0,0,0,255]", px(0, 0, 0));
 const gold = px(212, 175, 55);
-check("gold on white -> a fully saturated gold, mostly opaque (the strongest channel's distance from white)", gold[2] === 0 && gold[0] > 190 && gold[0] < 210 && gold[3] === 200, gold);
+check("gold on white -> a fully saturated gold, mostly opaque (the strongest channel's distance from white, less 3.374.1's noise floor of 10)", gold[2] === 0 && gold[0] > 185 && gold[0] < 210 && gold[3] === 198, gold);
 // mixed back over white it gives the pixel it came from
 const back = (q) => [0, 1, 2].map((i) => Math.round(q[i] * q[3] / 255 + 255 * (1 - q[3] / 255)));
 check("…laid back over white it is the same pixel (nothing lost)", back(gold).every((v, i) => Math.abs(v - [212, 175, 55][i]) <= 2), back(gold));
-check("a half-see-through pixel keeps its own alpha share", px(0, 0, 0, 128)[3] === 128 && px(128, 128, 128, 255)[3] === 127, [px(0, 0, 0, 128), px(128, 128, 128, 255)]);
+check("a half-see-through pixel keeps its own alpha share", px(0, 0, 0, 128)[3] === 128 && px(128, 128, 128, 255)[3] === 122, [px(0, 0, 0, 128), px(128, 128, 128, 255)]);
+check("3.374.1: near-white specks (within the floor, 10) are clear too - no haze over a whole page", px(248, 247, 250)[3] === 0 && px(240, 240, 240)[3] > 0, [px(248, 247, 250), px(240, 240, 240)]);
 
 const V = read("ext", "imageeditdock", "pcvanish.js"), T = read("ext", "imageeditdock", "pctools.js"), I = read("ext", "imageeditdock", "imageedit.js"), P = read("ext", "imageeditdock", "pcpromptlink.js");
 check("pcvanish: E.vanish gains flatOf / onPlane / reopen", /E\.vanish = \{ flatOf, onPlane, reopen,/.test(V));
-check("pcvanish: flatOf draws the layer flat and puts L.vp back (the layer kept)", /function flatOf\(L\)[\s\S]{0,260}L\.vp = null; D\.rasterize\(L\)[\s\S]{0,200}finally \{ L\.vp = vp; D\.rasterize\(L\); \}/.test(V));
+check("pcvanish: flatOf draws the layer flat and puts L.vp back (the layer kept)", /function flatOf\(L\)[\s\S]{0,520}L\.vp = null; D\.rasterize\(L\)[\s\S]{0,200}finally \{ L\.vp = vp; D\.rasterize\(L\); \}/.test(V));
 check("pcvanish: drawLive keeps L.vp.ref (the words' middle when placed) and shifts by it - typing keeps the letters where they were", /if \(!L\.vp\.ref\) L\.vp\.ref = \{ cx:/.test(V) && /shiftFor\(it0, bx, L\.vp\.ref\)/.test(V));
 check("pcvanish: back on the grid, a text typed on since sits where its letters are now", /pickItem\(shiftFor\(was\.item, was\.ref \? drawnBox\(L\.canvas\) : null, was\.ref\)\)/.test(V));
 check("pcvanish: Enter does not ALSO bake the live words into a new \"Vanishing Point\" layer", /v\.items = v\.items\.filter\(\(it\) => !live\.includes\(it\)\); v\.dirty = true;/.test(V));
@@ -40,7 +41,7 @@ check("pctools: its typing box floats at the double-click (taAt), caret at the e
 check("pctools: Ctrl+double-click on a plane text is left to the grid", /if \(\(ev\.ctrlKey \|\| ev\.metaKey\) && S\.layers\[i\]\.vp\) return;/.test(T));
 check("imageedit: the stage's double-click passes Ctrl to E.vpDbl", /E\.vpDbl\(vx0, vy0, e\.ctrlKey \|\| e\.metaKey\)/.test(I));
 check("imageedit: runAI's opt.post rides ctxInfo and changes the finished layer's picture", /post: typeof opt\.post === "function" \? opt\.post : null/.test(I) && /if \(I\.post\) try \{ const o = I\.post\(c\); if \(o\) return o; \}/.test(I));
-check("pcpromptlink: a layer on a plane goes to the AI flat on a white page (temp), the result keyed and put back on the plane", /E\.vanish\.liveOf && E\.vanish\.onPlane \? E\.vanish\.liveOf\(L\)/.test(P) && /pg\.fillStyle = "#fff"; pg\.fillRect/.test(P) && /keyWhite\(out\); return E\.vanish\.onPlane\(vp, out, flat\);/.test(P) && /label: `✏ \$\{L\.name\} edit \(on its plane\)`, post/.test(P));
+check("pcpromptlink: a layer on a plane goes to the AI flat on a white page (temp), the result keyed and put back on the plane", /E\.vanish\.liveOf && E\.vanish\.onPlane \? E\.vanish\.liveOf\(L\)/.test(P) && /pg\.fillStyle = "#fff"; pg\.fillRect/.test(P) && /keyWhite\(out\);/.test(P) && /const on = E\.vanish\.onPlane\(vp, out, flat\); if \(on\) on\._vpLive = \{ vp, pic \};/.test(P) && /label: `✏ \$\{L\.name\} edit \(on its plane\)`, post/.test(P));
 check("pcpromptlink: that branch comes before 3.372.0's edit-as-seen", P.indexOf("E.vanish.liveOf(L)") > 0 && P.indexOf("E.vanish.liveOf(L)") < P.indexOf("seenEdit(L, c)) {"));
 
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

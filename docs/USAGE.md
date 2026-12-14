@@ -12510,6 +12510,19 @@ without changing anything adds no undo step.
 grid open (prompt docker, quick prompt or the 💬 LLM chat) sent the words that way too - the gold came back flat beside the box. Both
 now keep it on the plane. The Move tool's box (and the Object bar) for such a text is where its letters are drawn, not its flat place.
 
+### ⊞ Size and turn anything on a plane; the AI gets the whole canvas as a line drawing (3.374.1)
+
+**Pictures stay live on a plane too.** A picture layer put on a ⊞ Vanishing Point plane (Enter) now keeps its own pixels, like a text
+does. Pick it again (Layers panel, or click it with the Move tool) and the grid opens with it: drag its **corner handles to size it**,
+the **round handle to turn it**, an edge's middle to stretch it, the middle to move it. Esc, another layer or another tool puts it back
+on the plane. Ctrl+Z goes back step by step (a text or picture moved on the grid goes back to its old place on the plane - 3.374.0
+dropped it flat). A picture you paint on afterwards is taken as it is from then on.
+
+**✏ Edit on a plane text, to scale.** The AI used to get a narrow strip round the words, squeezed to its own size - the gold came back
+bigger than the words. Now it gets the **whole canvas**: white, with the words at their own size and place as a **black line drawing**
+(untick **✏ lines** on the grid's bar to send them in their own colours). The white is taken out of the result automatically and the
+gold is put on the plane where the words are. The applied result is a live picture on the plane - pick it to size or turn it.
+
 ### Moving the start of the reflection and drop shadow (3.324.0)
 
 In the image editor, the 🪞 **Reflection** and **Drop Shadow** tools show a small **white square** where their dashed line starts.

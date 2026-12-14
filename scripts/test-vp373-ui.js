@@ -126,10 +126,10 @@ function parse(buf) {
       const im = new Image(); await new Promise((ok) => { im.onload = ok; im.src = "data:image/png;base64," + b64; });
       const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, 0, 0);
       const d = g.getImageData(0, 0, c.width, c.height).data; let op = 0, white = 0, red = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, n = d.length / 4;
-      for (let i = 0; i < n; i++) { const R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2]; if (d[i * 4 + 3] > 250) op++; if (R > 230 && G > 230 && B > 230) white++; if (R > 150 && G < 90 && B < 90) { red++; const x = i % c.width, y = (i / c.width) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
-      return { op: op / n, white: white / n, red: red / n, rowsTilt: null, aspect: (x1 - x0 + 1) / Math.max(1, y1 - y0 + 1) };
+      for (let i = 0; i < n; i++) { const R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2]; if (d[i * 4 + 3] > 250) op++; if (R > 230 && G > 230 && B > 230) white++; if ((R > 150 && G < 90 && B < 90) || (R < 90 && G < 90 && B < 90)) { red++; const x = i % c.width, y = (i / c.width) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+      return { op: op / n, white: white / n, red: red / n, aspect: (x1 - x0 + 1) / Math.max(1, y1 - y0 + 1), cw: c.width, ch: c.height };
     }, posts[0].files.crop.toString("base64")) : null;
-    check("…the picture sent = the words FLAT on a white page (opaque, mostly white, red letters, wide like a line of type)", crop && crop.op > 0.99 && crop.white > 0.4 && crop.red > 0.03 && crop.aspect > 3, crop);
+    check("…the picture sent = the words FLAT on a white page the size of the canvas (3.374.1: a line drawing - black outlines; opaque, mostly white, wide like a line of type)", crop && crop.op > 0.99 && crop.white > 0.4 && crop.red > 0.001 && crop.aspect > 3 && Math.abs(crop.cw / crop.ch - 1.5) < 0.05, crop);
     const after = await ev(() => { const L = window.imageEditorInstance.E.S.layers.find((x) => x.name === "Sign"); return { ver: JSON.stringify(L.vp), str: L.text.str, type: L.type }; });
     check("…the Sign itself untouched (still type, the same words, the same place on the plane)", after.type === "text" && after.str === before.str && after.ver === before.ver, { before, after });
     const res = await ev(() => { const E = window.imageEditorInstance.E, P = window.PCVanish, it = E.pending.items.find((i) => i.layer), qs = E.vanish.planes().map((x) => x.q); if (!it) return null;

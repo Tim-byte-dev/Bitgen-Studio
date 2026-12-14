@@ -172,6 +172,9 @@
     }
     function clear() { if (previewing) unpreview(); items.length = 0; render(); }
     /** ✔ Apply: a new layer above the target, in its "✨ changes: <layer>" group */
+    /** 3.374.1: the AI's result for a ⊞ plane text stays LIVE on the plane (its flat picture + where it sits - pcvanish adopt): pick it to
+        move / size / turn it on the grid. Inside the undo step, so redo brings it back live */
+    function adoptVp(L, it) { if (L && it && it.layer && it.layer._vpLive && E.vanish && E.vanish.adopt) E.vanish.adopt(L, it.layer._vpLive); }
     function apply(it) {
       if (!it || !it.layer || !S.w) return false;
       if (previewing) unpreview();
@@ -188,7 +191,7 @@
       let L = null;
       const ok = E.structOp("apply AI result", () => {
         if (!owner) {                                            // the layer is gone: a plain new layer on top
-          L = E.makeLayer(name); L.canvas.getContext("2d").drawImage(it.layer, 0, 0);
+          L = E.makeLayer(name); L.canvas.getContext("2d").drawImage(it.layer, 0, 0); adoptVp(L, it);
           S.layers = D.insert(S.layers, L, null, false); S.active = S.layers.indexOf(L); return;
         }
         if (!group || !S.layers.includes(group)) {
@@ -198,6 +201,7 @@
         L = E.makeLayer(name); L.canvas.getContext("2d").drawImage(it.layer, 0, 0);
         S.layers = D.insert(S.layers, L, group.id, true);
         S.active = S.layers.indexOf(L);
+        adoptVp(L, it);
       });
       if (!ok) return false;
       remove(it, true);
