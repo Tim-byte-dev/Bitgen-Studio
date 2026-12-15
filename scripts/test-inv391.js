@@ -64,9 +64,9 @@ check("removing an item: its moves go (Sam must not learn a rhythm for it), its 
 
 // ---- a business
 let B = I.blank();
-r = I.saveItem(B, { name: "Printer paper", unit: "box", onHand: 2, sku: "PP-A4", cost: "8.50", price: "$12", tracked: true }, "main", { now: T });
+r = I.saveItem(B, { name: "Printer paper", unit: "box", onHand: 2, sku: "PP-A4", cost: "8.50", price: "$12", tracked: false }, "main", { now: T });   // 3.396.0: untracked - a tracked one moves only through the books (test-stock396)
 const pp = r.item;
-check("a business item: SKU, cost 850 c, price 1200 c, tracked", pp.sku === "PP-A4" && pp.cost === 850 && pp.price === 1200 && pp.tracked === true);
+check("a business item: SKU, cost 850 c, price 1200 c (not in the books here)", pp.sku === "PP-A4" && pp.cost === 850 && pp.price === 1200 && pp.tracked === false);
 check("a business never goes below what it has - count it if that's wrong", throws(() => I.move(B, { item: pp.id, qty: 3, why: "sell" }, "main"), /only 2 box of Printer paper - 📋 count it/) && pp.onHand === 2);
 r = I.move(B, { item: pp.id, qty: 5, why: "buy", cost: "8.20" }, "main", at(9));
 check("a business buy keeps its cost (cents) on the move", r.move.cost === 820 && pp.onHand === 7);

@@ -94,7 +94,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("🏢 My business has its own list (Home's Bread is not in it)", !(await rowOf("Bread")) && /The list is empty/.test(await paper()));
     await tab("inv");
     await p.click("#invNew"); await p.waitForSelector("#invfCost");
-    await p.fill("#invfName", "Printer paper"); await p.selectOption("#invfUnit", "box"); await p.fill("#invfOn", "4"); await p.fill("#invfSku", "PP-A4"); await p.fill("#invfCost", "8.50"); await p.fill("#invfPrice", "12");
+    await p.fill("#invfName", "Printer paper"); await p.selectOption("#invfUnit", "box"); await p.fill("#invfOn", "4"); await p.fill("#invfSku", "PP-A4"); await p.fill("#invfCost", "8.50"); await p.fill("#invfPrice", "12"); await p.uncheck("#invfBooks");   // 3.396.0: not 📒 stock in the books here (test-stock396-ui does that)
     await p.click("#acDlgOk"); await p.waitForFunction(() => !document.getElementById("acDlg").open, null, { timeout: 6000 });
     await p.waitForFunction(() => document.querySelector("#acPaper tr[data-invitem]"), null, { timeout: 6000 });
     r = await rowOf("Printer paper");

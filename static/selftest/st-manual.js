@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.396.0", "stock-bill", "a script here would put a bill and stock into your own books - test-stock396-ui makes a 📒 item and clicks a bill with the Item picker, then puts your books and inventory back");
+  M("3.396.0", "stock-invoice", "would write an invoice into your own books - test-stock396 / test-stock396-ui check the cost of sale, 5050 / 1400 and the refusal to sell what is not there");
+  M("3.396.0", "stock-scredit", "would write a supplier credit into your own books - test-stock396 checks AP / 1400 / GST paid, the BAS and the refund; test-stock396-ui clicks one");
+  M("3.396.0", "stock-take", "would post a stocktake journal into your own books - test-stock396 checks the 5150 journal at the average cost and that the stock total = 1400");
   M("3.395.0", "maps-settings", "a script here would change your own addresses and key - test-maps395-ui types them, ticks the Routes API, saves a test key, tests with a stand-in Google and puts yours back");
   M("3.395.0", "maps-bus", "needs your Google Routes API key and an LLM on Sam - test-maps395 runs her turn through the real tool loop with Google's transit answer as a stand-in (bus R3 at 8:42)");
   M("3.395.0", "app-maps-loc", "needs your phone with the new build and location allowed - test-app389-ui runs the app with a fixed position and checks it goes with the question, and the 🗺 button");

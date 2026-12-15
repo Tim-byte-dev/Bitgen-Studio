@@ -15865,7 +15865,7 @@ list and stock (beside its books, in `accounting/<business>/inventory.json`; Hom
 
 - **📦 Inventory** - the things you want to keep track of. **＋ New item**: a name, the unit (each, pack, kg, g, L, mL, dozen, box,
   bottle, can, roll, bag), what kind it is, **on hand now**, **reorder at** (empty = never) and **buy how many then**, ♥ if you like
-  it, where it comes from; a business item also has its SKU, its **cost** and its **price** (each, including GST). On every line:
+  it, where it comes from; a business item also has its SKU, its **cost** (each, without GST) and its **price** (each, including GST). On every line:
   **−** used one, **＋** bought one, **🧺** put it on the shopping list, **✎** change it, **🗑** delete it (and its history). **All /
   Low / ♥ Liked** filter the list; a low item has a red edge and a **LOW** stamp. **📋 Stocktake** turns the on-hand column into
   boxes - type what is really there and **💾 Save the count** (only the ones that changed are kept). **🕘 Lately** shows the last
@@ -15887,8 +15887,34 @@ list and stock (beside its books, in `accounting/<business>/inventory.json`; Hom
   Look at the specials there and type the price you find (✎). Grocerize's terms give a personal-use licence and do not allow copying or
   storing its prices elsewhere, so bitGen only opens the page for you - it never reads it. bitGen does not read those sites itself, and neither does Sam: both supermarkets' terms forbid robots
   and Coles' site blocks them, so a "specials finder" that crawled them would break their terms and stop working at any time.
-- What you buy and use is kept with its date - the next releases use it: a receipt or invoice line with an item moves the
-  business's stock **and** its books, and 🗂 Sam learns what you run out of and how often you buy things.
+- What you buy and use is kept with its date - 🗂 Sam learns from it (a later release) what you run out of and how often you buy things.
+
+### 📒 Stock in the books (3.396.0)
+
+A business item can be **📒 stock in the books** - ticked for every new one (✎ unticks it: then it is only counted, the books never
+see it). For a stock item the books follow every movement, at its **average cost** (without GST):
+
+- **It comes in on a receipt or bill.** With stock items, ＋ 🧾 Receipt / ＋ 📥 Bill to pay have an **Item** column and a **Qty**: pick
+  the item and the line fills itself - its name, **1400 Stock on Hand**, GST, 1. Type how many and the amount. The stock goes up and
+  its average cost is worked out again (10 at $10 and 10 at $12 = 20 at $11). ＋ on its 📦 row is greyed - the bill brings it in.
+- **It goes out on an invoice.** Pick the item on an invoice (its price fills the unit price): beside the sale the books post the
+  **cost of what was sold** - Dr **5050 Cost of Goods Sold**, Cr 1400 - so Profit & Loss shows the gross profit. The cost is kept on
+  the invoice's line. An invoice for more than there is on hand is refused (it says how many there are) and nothing is kept. A quote
+  moves nothing until ➜📤 makes it an invoice.
+- **A customer sends it back:** ⤺ a credit note for the invoice, with the item's line - it comes back at what it cost when it was sold
+  (Dr 1400, Cr 5050).
+- **You send it back to the supplier: ＋ ↪ Supplier credit** - their credit note. The books: Dr Accounts Payable (what they owe you,
+  or it comes off what you owe them), Cr 1400 and Cr GST paid (BAS 1B and G11 go down - a decreasing adjustment). 💵 on its row when
+  they refund you. Documents ▸ **Supplier credits** lists them.
+- **A stocktake, a use or a write-off** of a stock item posts its difference for you as a general journal at the average cost: one
+  short = Dr **5150 Stock Adjustments**, Cr 1400 (more than the books thought = the other way). The **first count** of a new item is
+  its **opening stock**: Dr 1400, Cr 3100 Owner's Capital, at the cost you typed.
+- **Changing or deleting** a receipt, bill, invoice or credit puts the stock right; deleting a purchase whose stock has been sold since
+  is refused (change the sales first).
+- 📦 Inventory shows each stock item's **average Cost** and **Value** (on hand × average), and under the table the total -
+  the same amount as **1400 Stock on Hand** in the Trial Balance. **🕘 Lately** marks the movements the books made with 📒.
+- On the 🧺 shopping list, ticking a stock item keeps its price as Last paid but does **not** bring it in - its receipt or bill does.
+- Next: 📥 customer orders and 🛒 purchase orders.
 - **📱 On your phone**: 🗂 Sam ▸ **🧺 List** (below).
 
 ## ✍ Invoices and quotes in Accounts (2.878.0)

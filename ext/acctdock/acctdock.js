@@ -30,13 +30,13 @@
     const a = Math.abs(n), s = String(Math.floor(a / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + String(a % 100).padStart(2, "0");
     return n < 0 ? "(" + s + ")" : s;
   }
-  const FILTERS = [["all", "All"], ["receipt", "Receipts"], ["bill", "Bills to pay"], ["invoice", "Invoices we sent"], ["quote", "Quotes"], ["credit", "Credit notes"], ["owedToUs", "Due to be paid to us"],
+  const FILTERS = [["all", "All"], ["receipt", "Receipts"], ["bill", "Bills to pay"], ["invoice", "Invoices we sent"], ["quote", "Quotes"], ["credit", "Credit notes"], ["scredit", "Supplier credits"], ["owedToUs", "Due to be paid to us"],
     ["owedByUs", "Due to be paid by us"], ["overdue", "Overdue"], ["paidToUs", "Paid to us"], ["paidByUs", "Paid by us"]];
   /** the documents a filter shows */
   function filterDocs(docs, f) {
     return (docs || []).filter((d) => {
       switch (f) {
-        case "receipt": case "bill": case "invoice": case "quote": case "credit": return d.kind === f;
+        case "receipt": case "bill": case "invoice": case "quote": case "credit": case "scredit": return d.kind === f;
         case "owedToUs": return d.kind === "invoice" && d.balance > 0;
         case "owedByUs": return d.kind === "bill" && d.balance > 0;
         case "overdue": return d.status === "overdue";
@@ -66,7 +66,7 @@
   const N = (c, dash) => `<span class="${Number(c) < 0 ? "neg" : ""}">${dollars(c, dash)}</span>`;
   const acc = (code) => (S.books.accounts.find((a) => a.code === code) || { name: "?" });
   const STAMP = { paid: "paid", overdue: "overdue", due: "due", "part paid": "part", draft: "due", sent: "part", accepted: "ok", declined: "overdue", invoiced: "paid", expired: "overdue", applied: "paid", open: "due", refunded: "paid", credited: "paid" };
-  const KIND_ICON = { receipt: "🧾", bill: "📥", invoice: "📤", quote: "📝", credit: "⤺" };
+  const KIND_ICON = { receipt: "🧾", bill: "📥", invoice: "📤", quote: "📝", credit: "⤺", scredit: "↪" };   // 3.396.0: ↪ a supplier credit
   /* 2.879.0: 🖨 - the ledger page, or (Layout ▾ = an image editor template) that template opened in the image editor, filled */
   const ledgerPage = (id, auto) => root.open("/api/accounts/print/" + encodeURIComponent(id) + "?" + qs({ biz: S.biz, auto: auto ? 1 : "" }), "_blank");
   async function editor() {
@@ -121,7 +121,12 @@
     .map((t) => `<option value="${esc(t.name)}"${t.name === sel ? " selected" : ""}>🧾 ${esc(t.name)} (${esc(t.kind)})</option>`).join("");
   const yes = (t, title) => (typeof root.appConfirm === "function" ? root.appConfirm(t, title) : Promise.resolve(root.confirm(t)));
 
-  async function loadBooks() { S.books = await api("/api/accounts?" + qs({ biz: S.biz })); paintBiz(); return S.books; }
+  async function loadBooks() {
+    S.books = await api("/api/accounts?" + qs({ biz: S.biz }));
+    // 3.396.0: 📦 the business's stock items, for the Item column of a document's lines (📒 stock in the books)
+    try { S.stock = (await api("/api/inv/" + encodeURIComponent(S.biz))).items || []; } catch (e) { S.stock = []; }
+    paintBiz(); return S.books;
+  }
   function paintBiz() {
     const s = $("acBiz"), list = [{ id: "main", name: "My business" }].concat(S.books.businesses || []);
     s.innerHTML = list.map((b) => `<option value="${esc(b.id)}"${b.id === S.biz ? " selected" : ""}>${esc(b.name)}</option>`).join("");
@@ -199,7 +204,7 @@
           + `<td><span class="acstamp ${STAMP[d.status]}">${esc(d.status)}</span></td><td class="act">${d.file ? `<button type="button" data-file="${esc(d.file)}" title="Open the attached receipt / bill">📎</button>` : ""}`
           + `${["invoice", "quote", "credit"].includes(d.kind) ? `<button type="button" data-print="${esc(d.id)}" title="Print it or save it as a PDF">🖨</button><button type="button" data-pdf="${esc(d.id)}" title="The PDF file">⤓</button><button type="button" data-email="${esc(d.id)}" title="${d.sent ? "Emailed " + esc(d.sent) + " - email it again" : "Email it with its PDF (✉ Mail)"}">✉${d.sent ? "✓" : ""}</button>` : ""}`
           + `${d.kind === "invoice" ? `<button type="button" data-credit="${esc(d.id)}" title="A credit note for this invoice (an adjustment note)">⤺</button>` : ""}${d.kind === "quote" && d.status !== "invoiced" ? `<button type="button" data-q2i="${esc(d.id)}" title="Make this quote an invoice">➜📤</button>` : ""}`
-          + `${d.kind !== "receipt" && d.balance > 0 ? `<button type="button" data-pay="${esc(d.id)}" title="${d.kind === "invoice" ? "Money received" : d.kind === "credit" ? "Refund the credit" : "Pay it"}">💵</button>` : ""}<button type="button" data-del="${esc(d.id)}" title="Delete">🗑</button></td></tr>`).join("")
+          + `${d.kind !== "receipt" && d.balance > 0 ? `<button type="button" data-pay="${esc(d.id)}" title="${d.kind === "invoice" ? "Money received" : d.kind === "credit" ? "Refund the credit" : d.kind === "scredit" ? "The supplier's refund came in" : "Pay it"}">💵</button>` : ""}<button type="button" data-del="${esc(d.id)}" title="Delete">🗑</button></td></tr>`).join("")
         + `<tr class="tot gtot"><td colspan="6">${rows.length} document(s)</td><td class="n">${N(sum("total"))}</td><td class="n">${N(sum("gst"))}</td><td class="n">${N(sum("paid"))}</td><td class="n">${N(sum("balance"))}</td><td colspan="2"></td></tr></table>`
         + (B.payments.length ? `<h3 style="margin-top:14px">Payments</h3><table class="actab"><tr><th>Date</th><th>For</th><th>Through</th><th>Ref</th><th class="n">Amount</th><th></th></tr>${B.payments.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).map((p) => { const d = B.docs.find((x) => x.id === p.doc) || {}; return `<tr><td>${esc(p.date)}</td><td>${KIND_ICON[d.kind] || ""} ${esc(d.number)} ${esc(d.party)}</td><td>${esc(acc(p.account).name)}</td><td>${esc(p.ref)}</td><td class="n">${N(p.amount)}</td><td class="act"><button type="button" data-delpay="${esc(p.id)}" title="Delete the payment">🗑</button></td></tr>`; }).join("")}</table>` : "");
     },
@@ -303,20 +308,24 @@
     const d = d0 || { kind: kind0, date: todayStr(), lines: [{}] }, kind = d.kind, sale = kind === "invoice" || kind === "quote" || kind === "credit";
     const lineFilter = sale ? (a) => a.type === "income" : (a) => ["expense", "cos", "asset"].includes(a.type) && !a.system && !a.bank;
     const defAcc = sale ? "4200" : "6900";
+    // 3.396.0: 📦 an Item column (and Qty on a purchase) when the business keeps stock - picking one moves the stock and the books
+    const stock = S.stock || [], hasStock = stock.length > 0;
+    const itemSel = (l) => `<td><select data-k="item" title="📒 A stock item - its stock and 1400 Stock on Hand move with this line" style="max-width:130px"><option value="">—</option>${stock.map((i) => `<option value="${esc(i.id)}"${i.id === l.item ? " selected" : ""}>${i.tracked ? "📒 " : ""}${esc(i.name)} (${esc(String(i.onHand))})</option>`).join("")}</select></td>`
+      + (sale ? "" : `<td><input data-k="qty" class="n" style="width:50px" value="${l.qty != null ? esc(String(l.qty)) : ""}" placeholder="–" title="How many (a stock line needs it)"></td>`);
     // 2.878.0: an invoice / quote line = quantity x unit price (GST inclusive); the amount follows
-    const line = (l) => `<tr><td><input data-k="desc" value="${esc(l.desc || "")}" placeholder="What it was" style="width:${sale ? 200 : 240}px"></td><td><select data-k="account">${accOpts(lineFilter, l.account || defAcc)}</select></td>`
+    const line = (l) => `<tr><td><input data-k="desc" value="${esc(l.desc || "")}" placeholder="What it was" style="width:${sale ? 200 : 240}px"></td>${hasStock ? itemSel(l) : ""}<td><select data-k="account">${accOpts(lineFilter, l.account || defAcc)}</select></td>`
       + (sale ? `<td><input data-k="qty" class="n" style="width:60px" value="${l.qty != null ? l.qty : 1}"></td><td><input data-k="unit" class="n" value="${l.unit != null ? toDollars(l.unit) : toDollars(l.amount)}" placeholder="0.00"></td>` : "")
       + `<td><input data-k="amount" class="n" value="${toDollars(l.amount)}" placeholder="0.00"${sale ? " readonly tabindex=\"-1\"" : ""}></td><td><select data-k="tax">${Object.entries(S.books.tax).filter(([k]) => !sale || k !== "CAP").map(([k, t]) => `<option value="${k}"${(l.tax || "") === k ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></td>`
       + `<td class="n" data-gst></td><td><button type="button" class="ghost" data-rmline title="Remove the line">✕</button></td></tr>`;
     const html = `<div><label class="f">${sale ? "Customer" : "Supplier"}<input id="acfParty" value="${esc(d.party || "")}" style="width:220px"></label>`
-      + `<label class="f">${kind === "invoice" ? "Invoice no. (blank = next)" : kind === "quote" ? "Quote no. (blank = next)" : kind === "credit" ? "Credit note no. (blank = next)" : "Their invoice / receipt no."}<input id="acfNo" value="${esc(d.number || "")}" style="width:120px"></label>`
+      + `<label class="f">${kind === "invoice" ? "Invoice no. (blank = next)" : kind === "quote" ? "Quote no. (blank = next)" : kind === "credit" ? "Credit note no. (blank = next)" : kind === "scredit" ? "Their credit note no." : "Their invoice / receipt no."}<input id="acfNo" value="${esc(d.number || "")}" style="width:120px"></label>`
       + `<label class="f">Date<input type="date" id="acfDate" value="${esc(d.date || todayStr())}"></label>`
-      + (kind === "credit" ? `<span class="acnote" style="align-self:center">${d.forInvoice ? esc("For invoice") + " " + esc(d.ref || "") : esc("A credit on its own - 💵 refund it later")}</span>` : kind === "receipt" ? `<label class="f">Paid from<select id="acfFrom">${accOpts((a) => a.bank, d.paidFrom || "1100")}</select></label>` : `<label class="f">${kind === "quote" ? "Valid until" : "Due"}<input type="date" id="acfDue" value="${esc(d.due || "")}" title="Blank = ${kind === "quote" ? S.books.settings.quoteDays + " days" : (S.books.settings.terms != null ? S.books.settings.terms : 14) + " days"} after the date"></label>`)
+      + (kind === "scredit" ? `<span class="acnote" style="align-self:center">${esc("Goods sent back (or a price taken off) - 💵 when the supplier refunds it")}</span>` : kind === "credit" ? `<span class="acnote" style="align-self:center">${d.forInvoice ? esc("For invoice") + " " + esc(d.ref || "") : esc("A credit on its own - 💵 refund it later")}</span>` : kind === "receipt" ? `<label class="f">Paid from<select id="acfFrom">${accOpts((a) => a.bank, d.paidFrom || "1100")}</select></label>` : `<label class="f">${kind === "quote" ? "Valid until" : "Due"}<input type="date" id="acfDue" value="${esc(d.due || "")}" title="Blank = ${kind === "quote" ? S.books.settings.quoteDays + " days" : (S.books.settings.terms != null ? S.books.settings.terms : 14) + " days"} after the date"></label>`)
       + (kind === "quote" ? `<label class="f">Status<select id="acfQst">${["draft", "sent", "accepted", "declined"].map((x) => `<option${(d.qstatus || "draft") === x ? " selected" : ""}>${x}</option>`).join("")}</select></label>` : "")
       + `<label class="f">Job<select id="acfJob">${jobOpts(d.job)}</select></label></div>`
       + (sale ? `<div><label class="f">Customer's address<textarea id="acfAddr" rows="2" style="width:260px">${esc(d.partyAddress || "")}</textarea></label><label class="f">Customer's email<input id="acfEmail" value="${esc(d.partyEmail || "")}" style="width:200px"></label>`
         + `<label class="f">Customer's ABN<input id="acfAbn" value="${esc(d.partyAbn || "")}" style="width:130px" placeholder="for $1,000 or more"></label></div>` : "")
-      + `<table class="actab" id="acfLines"><tr><th>Description</th><th>Account</th>${sale ? '<th class="n">Qty</th><th class="n">Unit price incl. GST</th>' : ""}<th class="n">Amount incl. GST</th><th>Tax</th><th class="n">GST</th><th></th></tr>${d.lines.map(line).join("")}</table>`
+      + `<table class="actab" id="acfLines"><tr><th>Description</th>${hasStock ? "<th>Item</th>" + (sale ? "" : '<th class="n">Qty</th>') : ""}<th>Account</th>${sale ? '<th class="n">Qty</th><th class="n">Unit price incl. GST</th>' : ""}<th class="n">Amount incl. GST</th><th>Tax</th><th class="n">GST</th><th></th></tr>${d.lines.map(line).join("")}</table>`
       + `<div class="acrow"><button type="button" class="ghost" id="acfAdd">＋ Line</button><span style="flex:1"></span><span id="acfTot" class="acnum"></span></div><div id="acfWarn" class="acnote" style="color:#b1302a"></div>`
       + `<label class="f" style="display:flex">Notes<textarea id="acfNotes" rows="2" style="width:100%">${esc(d.notes || "")}</textarea></label>`
       + `<div class="acrow"><button type="button" class="ghost" id="acfFileBtn">📎 Attach ${sale ? "a copy" : "the " + (kind === "bill" ? "bill" : "receipt")} (picture or PDF)…</button><span id="acfFileName" style="font-style:italic">${d.file ? "kept: " + esc(d.file) : ""}</span>`
@@ -324,7 +333,7 @@
       + (sale ? "" : `<button type="button" class="ghost" id="acfRead" title="The vision model reads the attached receipt / bill and fills this in"${P0.file ? "" : " disabled"}>✨ Read it</button>`) + `</div>`
       + (P0.checks && P0.checks.length ? `<div class="acnote" style="color:#8a5a00">${P0.checks.map(esc).join("<br>")}</div>` : "");
     let fileData = P0.file || "", fileName = P0.fileName || "";
-    const title = (d.id ? "Change " : "New ") + ({ receipt: "receipt (paid)", bill: "bill to pay", invoice: "invoice we sent", quote: "quote", credit: "credit note" })[kind];
+    const title = (d.id ? "Change " : "New ") + ({ receipt: "receipt (paid)", bill: "bill to pay", invoice: "invoice we sent", quote: "quote", credit: "credit note", scredit: "supplier credit (returned to the supplier)" })[kind];
     dialog(title, html, async () => {
       const lines = [...$("acfLines").querySelectorAll("tr")].slice(1).map((tr) => { const o = {}; tr.querySelectorAll("[data-k]").forEach((el) => { o[el.dataset.k] = el.value; }); return o; }).filter((l) => l.amount !== "" || l.desc);
       const body = { doc: { id: d.id, kind, party: $("acfParty").value, number: $("acfNo").value, date: $("acfDate").value, due: $("acfDue") ? $("acfDue").value : "", paidFrom: $("acfFrom") ? $("acfFrom").value : "",
@@ -348,9 +357,17 @@
         // 2.878.0: the ATO - a tax invoice of $1,000 or more shows the buyer's identity or ABN
         if (sale) $("acfWarn").textContent = S.books.settings.gstRegistered && t >= 100000 && !$("acfParty").value.trim() && !$("acfAbn").value.trim() ? "A tax invoice of $1,000 or more must show the buyer's name or ABN." : "";
       };
+      // 3.396.0: 📦 picking a stock item fills the line - a sale: its name + price; a purchase / supplier credit: its name, 1400 Stock on Hand, 1
+      const pickItem = (tr) => {
+        const it = stock.find((i) => i.id === tr.querySelector('[data-k="item"]').value); if (!it) return;
+        const ds = tr.querySelector('[data-k="desc"]'), q = tr.querySelector('[data-k="qty"]'); if (!ds.value.trim()) ds.value = it.name;
+        if (sale) { const u = tr.querySelector('[data-k="unit"]'); if (it.price != null && !(parseFloat(u.value) > 0)) u.value = (it.price / 100).toFixed(2); }
+        else { const ac = tr.querySelector('[data-k="account"]'); ac.value = "1400"; const tx = tr.querySelector('[data-k="tax"]'); tx.value = "GST"; }
+        if (q && !(parseFloat(q.value) > 0)) q.value = "1";
+      };
       const setTax = (tr) => { const s = tr.querySelector('[data-k="account"]'), tx = tr.querySelector('[data-k="tax"]'), a = S.books.accounts.find((x) => x.code === s.value); if (a && !tx.dataset.touched) tx.value = sale && a.tax === "CAP" ? "GST" : a.tax; };
       b.addEventListener("input", tot);
-      b.addEventListener("change", (e) => { const tr = e.target.closest("tr"); if (e.target.dataset.k === "tax") e.target.dataset.touched = "1"; if (e.target.dataset.k === "account" && tr) setTax(tr); tot(); });
+      b.addEventListener("change", (e) => { const tr = e.target.closest("tr"); if (e.target.dataset.k === "tax") e.target.dataset.touched = "1"; if (e.target.dataset.k === "account" && tr) setTax(tr); if (e.target.dataset.k === "item" && tr) pickItem(tr); tot(); });
       b.addEventListener("click", (e) => { if (e.target.closest("[data-rmline]")) { const tr = e.target.closest("tr"); if ($("acfLines").querySelectorAll("tr").length > 2) tr.remove(); tot(); } });
       $("acfAdd").onclick = () => { const tb = $("acfLines").tBodies[0]; tb.insertAdjacentHTML("beforeend", line({})); setTax(tb.lastElementChild); tot(); };
       $("acfFileBtn").onclick = () => { $("acfFile").value = ""; $("acfFile").click(); };
@@ -365,9 +382,9 @@
     const html = `<div>${KIND_ICON[d.kind]} ${esc(d.number)} ${esc(d.party)} - total $${dollars(d.total)}, still owing <b>$${dollars(d.balance)}</b></div><br>`
       + `<label class="f">Date<input type="date" id="acpDate" value="${todayStr() < d.date ? d.date : todayStr()}"></label><label class="f">Amount<input id="acpAmt" class="n" value="${toDollars(d.balance)}"></label>`
       + `<label class="f">${d.kind === "invoice" ? "Into" : "From"}<select id="acpAcc">${accOpts((a) => a.bank, "1100")}</select></label><label class="f">Reference<input id="acpRef" style="width:140px"></label>`;
-    dialog(d.kind === "invoice" ? "Money received" : d.kind === "credit" ? "Refund the credit" : "Pay the bill", html, async () => {
+    dialog(d.kind === "invoice" ? "Money received" : d.kind === "credit" ? "Refund the credit" : d.kind === "scredit" ? "Refund from the supplier" : "Pay the bill", html, async () => {
       await api("/api/accounts/payment", { payment: { doc: d.id, date: $("acpDate").value, amount: $("acpAmt").value, account: $("acpAcc").value, ref: $("acpRef").value } });
-      msg(`✔ $${$("acpAmt").value} ${d.kind === "invoice" ? "received" : d.kind === "credit" ? "refunded" : "paid"} - ${d.party}`);
+      msg(`✔ $${$("acpAmt").value} ${d.kind === "invoice" ? "received" : d.kind === "credit" || d.kind === "scredit" ? "refunded" : "paid"} - ${d.party}`);
     });
   }
   function journalForm() {
@@ -413,6 +430,7 @@
     on("acNewBill", "click", () => loadBooks().then(() => docForm("bill")));
     on("acNewInvoice", "click", () => loadBooks().then(() => docForm("invoice")));
     on("acNewQuote", "click", () => loadBooks().then(() => docForm("quote")));
+    on("acNewSCredit", "click", () => loadBooks().then(() => docForm("scredit")));   // 3.396.0
     on("acRead", "click", () => { $("acReadFile").value = ""; $("acReadFile").click(); });
     on("acReadFile", "change", async () => {
       const f = $("acReadFile").files[0]; if (!f) return;

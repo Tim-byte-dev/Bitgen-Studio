@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.396.0": [
+      {
+        "id": "stock-bill",
+        "text": "📒 Accounts ▸ 📦 Inventory ▸ 🏢 My business ▸ ＋ New item (📒 Stock in the books is ticked) - then ＋ 📥 Bill to pay: pick the item in the Item column (the line fills with its name, 1400 Stock on Hand, GST, Qty 1), type how many and the amount. 📦 Inventory shows it on hand, its average cost and its Value; ＋ on its row is greyed (the bill brought it in).",
+        "where": "📒 Accounts ▸ 📦 Inventory / ＋ 📥 Bill to pay"
+      },
+      {
+        "id": "stock-invoice",
+        "text": "＋ 📤 Invoice we sent with the same item: its price fills; save it. Trial Balance: 5050 Cost of Goods Sold = how many x the average cost, 1400 Stock on Hand down the same. Try selling more than you have - the dialog says how many there are and keeps nothing.",
+        "where": "📒 Accounts ▸ ＋ 📤 Invoice / Trial Balance"
+      },
+      {
+        "id": "stock-scredit",
+        "text": "＋ ↪ Supplier credit: send one back to the supplier (pick the item, the amount). AP goes down, 1400 down, GST paid down (BAS 1B / G11 lower); 💵 on its row when the supplier refunds you. Documents ▸ Supplier credits lists it.",
+        "where": "📒 Accounts ▸ ＋ ↪ Supplier credit"
+      },
+      {
+        "id": "stock-take",
+        "text": "📦 Inventory ▸ 📋 Stocktake on a 📒 item: type one fewer and 💾 Save the count - Journals ▸ General shows \"Stocktake - <item>\" Dr 5150 Stock Adjustments / Cr 1400 at the average cost. The 📒 total under the table = 1400 in the Trial Balance.",
+        "where": "📒 Accounts ▸ 📦 Inventory ▸ 📋 Stocktake"
+      }
+    ],
     "3.395.0": [
       {
         "id": "maps-settings",

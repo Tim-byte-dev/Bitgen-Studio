@@ -103,16 +103,17 @@
   async function inv(c) {
     const esc = c.esc, v = await load(c), biz = !v.home, L = filterItems(v.items, I.filter);
     const F = [["all", `All (${v.items.length})`], ["low", `Low (${v.counts.low})`], ["liked", "♥ Liked"]];
-    const head = `<tr><th>Item</th><th>Kind</th><th class="n">On hand</th><th class="n">Reorder at</th><th>Last paid</th>${biz ? '<th class="n">Cost</th><th class="n">Price</th>' : ""}<th>♥</th><th></th></tr>`;
+    const head = `<tr><th>Item</th><th>Kind</th><th class="n">On hand</th><th class="n">Reorder at</th><th>Last paid</th>${biz ? '<th class="n" title="Average cost each, ex GST">Cost</th><th class="n">Price</th><th class="n" title="📒 On hand x average cost - what the books carry in 1400 Stock on Hand">Value</th>' : ""}<th>♥</th><th></th></tr>`;
+    const val = (i) => { const r = biz && v.valuation ? v.valuation.rows.find((x) => x.id === i.id) : null; return r ? money(c, r.value) : ""; };   // 3.396.0
     const lastPaid = (i) => (i.lastPrice == null && !i.lastStore ? "" : [i.lastPrice == null ? "" : cents$(i.lastPrice) + (i.unit !== "each" ? "/" + i.unit : ""), i.lastStore, i.lastBought ? i.lastBought.slice(8, 10) + "/" + i.lastBought.slice(5, 7) : ""].filter(Boolean).join(" · "));
-    const row = (i) => `<tr class="${i.low ? "invlowrow" : ""}" data-invitem="${esc(i.id)}"><td class="p">${esc(i.name)}${i.low ? ' <span class="acstamp overdue">low</span>' : ""}${i.listed ? ' <span title="On the shopping list">🧺</span>' : ""}${biz && i.sku ? ` <i>${esc(i.sku)}</i>` : ""}</td><td>${esc(i.category)}</td>`
+    const row = (i) => `<tr class="${i.low ? "invlowrow" : ""}" data-invitem="${esc(i.id)}"><td class="p">${esc(i.name)}${i.low ? ' <span class="acstamp overdue">low</span>' : ""}${i.listed ? ' <span title="On the shopping list">🧺</span>' : ""}${biz && i.tracked ? ' <span title="Stock in the books - receipts, bills, invoices and credits move it and 1400 Stock on Hand">📒</span>' : ""}${biz && i.sku ? ` <i>${esc(i.sku)}</i>` : ""}</td><td>${esc(i.category)}</td>`
       + `<td class="n">${I.take ? `<input class="invcount" type="number" min="0" step="any" data-invcount="${esc(i.id)}" value="${esc(i.onHand)}" aria-label="Counted ${esc(i.name)}"> ${esc(i.unit === "each" ? "" : i.unit)}` : esc(fmtQty(i.onHand, i.unit))}</td>`
-      + `<td class="n">${i.reorderAt == null ? "–" : esc(fmtQty(i.reorderAt, i.unit))}</td><td class="invlast">${esc(lastPaid(i))}</td>${biz ? `<td class="n">${esc(money(c, i.cost))}</td><td class="n">${esc(money(c, i.price))}</td>` : ""}`
+      + `<td class="n">${i.reorderAt == null ? "–" : esc(fmtQty(i.reorderAt, i.unit))}</td><td class="invlast">${esc(lastPaid(i))}</td>${biz ? `<td class="n">${esc(money(c, i.cost))}</td><td class="n">${esc(money(c, i.price))}</td><td class="n">${esc(val(i))}</td>` : ""}`
       + `<td><button type="button" class="invheart${i.liked ? " on" : ""}" data-invlike="${esc(i.id)}" title="${i.liked ? "You like it (Sam will know)" : "Mark as one you like"}">${i.liked ? "♥" : "♡"}</button></td>`
-      + `<td class="act"><button type="button" data-invuse="${esc(i.id)}" title="Used one (${esc(fmtQty(1, i.unit))})">−</button><button type="button" data-invbuy="${esc(i.id)}" title="Bought one (${esc(fmtQty(1, i.unit))})">＋</button>`
+      + `<td class="act"><button type="button" data-invuse="${esc(i.id)}" title="Used one (${esc(fmtQty(1, i.unit))})">−</button>${biz && i.tracked ? `<button type="button" disabled title="📒 Stock in the books - it comes in on a receipt or bill (＋ 🧾 / ＋ 📥, pick it on the line)">＋</button>` : `<button type="button" data-invbuy="${esc(i.id)}" title="Bought one (${esc(fmtQty(1, i.unit))})">＋</button>`}`
       + `<button type="button" data-invlist="${esc(i.id)}" title="Put it on the shopping list">🧺</button><button type="button" data-invedit="${esc(i.id)}" title="Change it">✎</button><button type="button" data-invdel="${esc(i.id)}" title="Delete it (and its history)">🗑</button></td></tr>`;
-    const hist = v.moves.slice(0, 15).map((m) => `<tr><td>${esc(m.date)}</td><td>${esc(m.name)}</td><td class="n">${m.qty > 0 ? "+" : ""}${esc(fmtQty(m.qty, (v.items.find((i) => i.id === m.item) || {}).unit))}</td><td>${esc(MOVE[m.why] || m.why)}${m.why === "count" ? ` (${esc(m.counted)})` : ""}${m.ref && m.ref.startsWith("list:") ? " from the list" : ""}${m.note ? ` - <i>${esc(m.note)}</i>` : ""}</td></tr>`).join("");
-    return c.head("📦 Inventory", v.home ? "What you have at home - set a reorder level and it goes on the 🧺 list when it gets that low." : "The business's stock. (From the next release a receipt or invoice line with an item moves it and the books.)")
+    const hist = v.moves.slice(0, 15).map((m) => `<tr><td>${esc(m.date)}</td><td>${esc(m.name)}</td><td class="n">${m.qty > 0 ? "+" : ""}${esc(fmtQty(m.qty, (v.items.find((i) => i.id === m.item) || {}).unit))}</td><td>${esc(MOVE[m.why] || m.why)}${m.why === "count" ? ` (${esc(m.counted)})` : ""}${m.ref && m.ref.startsWith("list:") ? " from the list" : ""}${(m.ref && m.ref.startsWith("doc:")) || m.journal ? " 📒" : ""}${m.note ? ` - <i>${esc(m.note)}</i>` : ""}</td></tr>`).join("");
+    return c.head("📦 Inventory", v.home ? "What you have at home - set a reorder level and it goes on the 🧺 list when it gets that low." : "The business's stock. 📒 Stock in the books comes in on receipts and bills, goes out on invoices at its average cost, and a stocktake, use or write-off is posted for you.")
       + `<div class="acfilters invsets">${setChips(I.sets, I.set)}</div>`
       + `<div class="acrow invbar"><button type="button" class="ghost" id="invNew">＋ New item</button>`
       + (I.take ? `<button type="button" class="go" id="invTakeSave">💾 Save the count</button><button type="button" class="ghost" id="invTakeCancel">Cancel</button><i>Type what is there now - only the changed ones are kept.</i>`
@@ -120,6 +121,7 @@
       + `<span class="acfilters" style="margin:0 0 0 8px">${F.map(([k, t]) => `<button type="button" data-invfilter="${k}" class="${I.filter === k ? "on" : ""}">${esc(t)}</button>`).join("")}</span></div>`
       + (L.length ? `<table class="actab invitems"><thead>${head}</thead><tbody>${L.map(row).join("")}</tbody></table>`
         : `<div class="acnote">${v.items.length ? "Nothing here with this filter." : "No items yet - ＋ New item. Only what you want to keep track of: milk, coffee, printer paper …"}</div>`)
+      + (biz && v.valuation && v.valuation.rows.length ? `<div class="acnote invval">📒 Stock in the books at average cost: <b>${esc(money(c, v.valuation.total))}</b> (${v.valuation.rows.length} item${v.valuation.rows.length === 1 ? "" : "s"}) - the books carry it in 1400 Stock on Hand</div>` : "")
       + (hist ? `<div class="bank-h4">🕘 Lately</div><table class="actab invhist"><tbody>${hist}</tbody></table>` : "");
   }
   function itemForm(c, it0) {
@@ -134,12 +136,13 @@
       + f("invfQty", "Buy how many then", `<x type="number" min="0" step="any" class="n" value="${esc(it.reorderQty == null ? "" : it.reorderQty)}">`)
       + `<label class="f">&nbsp;<span><input type="checkbox" id="invfLike"${it.liked ? " checked" : ""}> ♥ I like it</span></label><br>`
       + f("invfSup", biz ? "Supplier" : "Where from (shop)", `<x value="${esc(it.supplier || "")}" style="width:200px">`)
-      + (biz ? f("invfSku", "SKU / code", `<x value="${esc(it.sku || "")}" style="width:110px">`) + f("invfCost", "Cost $ (each, incl. GST)", `<x class="n" value="${esc(dl("cost"))}">`) + f("invfPrice", "Price $ (each, incl. GST)", `<x class="n" value="${esc(dl("price"))}">`) : "")
+      + (biz ? f("invfSku", "SKU / code", `<x value="${esc(it.sku || "")}" style="width:110px">`) + f("invfCost", it.id && it.tracked ? "Cost $ (each, ex GST - the average)" : "Cost $ (each, ex GST)", `<x class="n" value="${esc(dl("cost"))}"${it.id && it.tracked ? ' readonly title="Worked out from what it cost on the receipts and bills"' : ""}>`) + f("invfPrice", "Price $ (each, incl. GST)", `<x class="n" value="${esc(dl("price"))}">`)
+        + `<br><label class="f">&nbsp;<span><input type="checkbox" id="invfBooks"${it.id ? (it.tracked ? " checked" : "") : " checked"}> 📒 Stock in the books <i class="dim">(receipts, bills and invoices move it and 1400 Stock on Hand; the count on hand now is its opening stock)</i></span></label>` : "")
       + "<br>" + f("invfNotes", "Notes", `<x value="${esc(it.notes || "")}" style="width:420px">`),
       async () => {
         const item = { id: it.id || undefined, name: $("invfName").value, unit: $("invfUnit").value, category: $("invfCat").value, onHand: $("invfOn").value, reorderAt: $("invfAt").value,
           reorderQty: $("invfQty").value, liked: $("invfLike").checked, supplier: $("invfSup").value, notes: $("invfNotes").value };
-        if (biz) Object.assign(item, { sku: $("invfSku").value, cost: $("invfCost").value, price: $("invfPrice").value });
+        if (biz) Object.assign(item, { sku: $("invfSku").value, price: $("invfPrice").value, tracked: $("invfBooks").checked }, $("invfCost").readOnly ? {} : { cost: $("invfCost").value });   // 3.396.0
         const r = await api(c, "/api/inv/" + enc(I.set) + "/items", { item });
         if (!it.id) I.filter = "all";   // a new one is never hidden by the Low / ♥ filter
         await repaint(c, `✔ ${r.item.name} kept - ${fmtQty(r.item.onHand, r.item.unit)} on hand` + (r.listed ? " · 🧺 it is low, so it went on the shopping list" : ""));
