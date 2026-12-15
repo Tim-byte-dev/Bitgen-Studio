@@ -65,6 +65,7 @@
           setTimeout(function () { m.invalidateSize(); }, 50);
         },
         resize: function () { m.invalidateSize(); },
+        size: function () { var z = m.getSize(); return [z.x, z.y]; },   // 3.398.1: what Leaflet thinks its box is (the test compares)
         destroy: function () { m.remove(); },
       };
     });
@@ -102,6 +103,7 @@
           if (o.fit !== false && b) { if (b.s === b.n && b.w === b.e) { m.setCenter({ lat: b.s, lng: b.w }); m.setZoom(16); } else m.fitBounds({ south: b.s, west: b.w, north: b.n, east: b.e }, 30); }
         },
         resize: function () { /* Google follows its box */ },
+        size: function () { return [el.clientWidth, el.clientHeight]; },
         destroy: function () { drawn.forEach(function (x) { x.setMap(null); }); el.innerHTML = ""; },
       };
     });

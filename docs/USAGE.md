@@ -15884,7 +15884,8 @@ said so, how accurate (±metres) and its battery.
   its own ringing - nothing else, so a lost phone can't drive your PC.
 - **The map**: Settings ▸ General ▸ 🗺 Maps ▸ **Map in bitGen** - **OpenStreetMap** (free, no key) or **Google** (your key - turn on
   the **Maps JavaScript API** for it in Google Cloud; 10,000 map loads a month free, then US$7 per 1,000). If Google refuses the key,
-  the docker shows OpenStreetMap and says why.
+  the docker shows OpenStreetMap and says why. The map follows its docker's size - drag the floating docker's edge, dock it, or open /
+  close the Fold: it fills the new space (3.398.1). A floating docker sits on top of bitGen; docked, the columns make room for it.
 - **Sam's routes on the map**: under her 🗺 route buttons, **📍 On the map** opens this docker with her route drawn.
 - **What Google costs** (Tim: "keep track of all the api calls and costing"): every Routes API call (Sam's routes, ✓ Test, 🗺 Route from
   home) and every Google map load is counted and priced against Google's monthly free allowance (Compute Routes Essentials 10,000 free

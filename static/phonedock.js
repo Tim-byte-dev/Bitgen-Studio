@@ -155,6 +155,9 @@
       onShow: function () { open(); }, onPlace: function () { if (S.map && S.map.resize) setTimeout(S.map.resize, 60); } });
     try { new MutationObserver(function () { if (shown()) { if (!S.timer) open(); } else if (S.timer) { clearTimeout(S.timer); S.timer = null; } }).observe($("sf-phone"), { attributes: true, attributeFilter: ["class"] }); } catch (e) { /* onShow */ }
     root.addEventListener("resize", function () { if (S.map && S.map.resize) S.map.resize(); });
+    // 3.398.1 (Tim: "does the map and main app resize when the phone opens?"): the map follows ITS box - dragging the floating docker's
+    // edge, the Fold opening / closing, a column made wider - not only the window (OpenStreetMap left a grey strip until then)
+    try { var rz = null; new ResizeObserver(function () { if (rz) cancelAnimationFrame(rz); rz = requestAnimationFrame(function () { if (S.map && S.map.resize) S.map.resize(); }); }).observe($("phMap")); } catch (e) { /* the window's resize */ }
   }
   root.H3PhoneDock = Object.assign({ refresh: refresh, showRoute: showRoute, state: function () { return S; } }, pure);
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", start); else start();

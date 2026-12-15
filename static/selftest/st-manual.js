@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.398.1", "phone-resize", "moves your own docker layout - test-phone398-ui drags the docker's edge 180 px and checks the map's own size follows, then puts docker_status.json back");
   M("3.398.0", "phone-share", "needs your phone with the new APK and location allowed - test-phone398-ui reports positions the way the app does and checks the docker");
   M("3.398.0", "phone-ring", "needs your phone - test-phone398-ui clicks 🔔 Ring and checks the next check-in is told to ring, then the phone's stop");
   M("3.398.0", "phone-trail", "needs your phone carried about - test-phone398 / -ui check the trail kept, thinned, drawn and forgotten");

@@ -13,7 +13,7 @@ for (const p of ["playwright", (() => { try { return path.join(execSync("npm roo
   try { ({ chromium } = require(p)); break; } catch { /* next */ }
 }
 const URL_ = process.env.H3_URL || "http://127.0.0.1:8311/";
-const ROOT = path.join(__dirname, ".."), DEV = path.join(ROOT, "phone", "devices.json"), CFG = path.join(ROOT, "settings", "config.json");
+const ROOT = path.join(__dirname, ".."), DEV = path.join(ROOT, "phone", "devices.json"), DSF = path.join(ROOT, "docker_status.json");
 let pass = 0, fail = 0;
 const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 900))); } };
 const post = (p, body) => new Promise((ok, no) => {
@@ -23,7 +23,7 @@ const post = (p, body) => new Promise((ok, no) => {
 });
 (async () => {
   if (!chromium) { console.log("FAIL: playwright is not installed here"); console.log("\nRESULT: 0 passed, 1 failed"); process.exit(1); }
-  const kept = fs.existsSync(DEV) ? fs.readFileSync(DEV) : null;
+  const kept = fs.existsSync(DEV) ? fs.readFileSync(DEV) : null, keptDS = fs.existsSync(DSF) ? fs.readFileSync(DSF) : null;
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1600, height: 1000 } });
   const errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.on("dialog", (d) => d.accept().catch(() => {}));
   await p.addInitScript(() => { try { localStorage.setItem("h3.menudock.items", "[]"); } catch (e) { /* */ } });
@@ -41,12 +41,21 @@ const post = (p, body) => new Promise((ok, no) => {
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.H3PhoneDock && window.SecFloat && SecFloat.windows.phone && SecFloat.windows.phone.placed && document.getElementById("tPhone"), null, { timeout: 90000 });
     await p.waitForTimeout(1500);
     check("📱 Phone is in the statusbar", (await ev(() => document.getElementById("tPhone").textContent)) === "📱 Phone");
-    await p.click("#tPhone");
+    // 3.398.1: shown (not toggled - a kept layout may already have it open, then a click would close it)
+    await ev(() => { if (document.getElementById("sf-phone").classList.contains("sf-hidden")) document.getElementById("tPhone").click(); });
     await p.waitForFunction(() => /Galaxy Z Fold/.test((document.getElementById("phStat") || {}).textContent || "") && document.querySelector("#phMap .leaflet-container, #phMap.leaflet-container"), null, { timeout: 15000 });
     const st = await ev(() => document.getElementById("phStat").textContent);
     check("its line: the name, seen 1 min ago, ±12 m, 🔋 52 %", /Galaxy Z Fold · 📍 1 min ago · ±12 m · 🔋 52 %/.test(st), st);
     const m1 = await ev(() => ({ markers: document.querySelectorAll("#phMap path.leaflet-interactive").length, attr: (document.querySelector("#phMap .leaflet-control-attribution") || {}).textContent || "", leaflet: !!window.L && L.version }));
     check("the OpenStreetMap map (Leaflet from static/vendor, © OpenStreetMap shown) with the phone's marker + accuracy circle", m1.leaflet === "1.9.4" && /OpenStreetMap/.test(m1.attr) && m1.markers >= 2, m1);
+    // 3.398.1: the floating docker's edge dragged - the map follows its box (not only the window)
+    const w0 = await ev(() => H3PhoneDock.state().map.size()[0]);
+    const grip = await ev(() => { const g = document.querySelector("#sf-phone .dfg-e") || document.querySelector("#sf-phone [class*='dfg-e']"); if (!g) return null; const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    if (grip) { await p.mouse.move(grip.x, grip.y); await p.mouse.down(); await p.mouse.move(grip.x + 180, grip.y, { steps: 8 }); await p.mouse.up(); }
+    else await ev(() => { document.getElementById("sf-phone").style.width = (document.getElementById("sf-phone").offsetWidth + 180) + "px"; });
+    await p.waitForTimeout(400);
+    const sz = await ev(() => ({ leaflet: H3PhoneDock.state().map.size()[0], box: document.getElementById("phMap").clientWidth }));
+    check("the floating docker made 180 px wider (its edge dragged): the map's own size follows its box", sz.box > w0 + 100 && Math.abs(sz.leaflet - sz.box) <= 2, { w0, sz, grip: !!grip });
     // 🔔
     await p.click("#phRing");
     await p.waitForFunction(() => /Stop ringing/.test(document.getElementById("phRing").textContent), null, { timeout: 8000 });
@@ -82,6 +91,7 @@ const post = (p, body) => new Promise((ok, no) => {
   } catch (e) { fail++; console.log("FAIL: " + e.message); }
   finally {
     await b.close();
+    if (keptDS) fs.writeFileSync(DSF, keptDS);
     if (kept) fs.writeFileSync(DEV, kept); else { try { fs.unlinkSync(DEV); fs.rmdirSync(path.dirname(DEV)); } catch (e) { /* none */ } }
     if (maps0) await post("/api/maps/settings", { engine: maps0.engine || "osm" }).catch(() => null);
   }
