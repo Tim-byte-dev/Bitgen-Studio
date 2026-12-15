@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.393.1": [
+      {
+        "id": "sam-web-engines",
+        "text": "🌐 Sam's search engine is the one in Settings ▸ General ▸ 🌐 Web search: Brave, SearXNG, or the 🦊 real browser set to Always (no key, no SearXNG). With 🦊 on When blocked, a blocked search / 403 page is redone in the real browser. Ask her something current with each and check her 🌐 sources.",
+        "where": "Settings ▸ General ▸ 🌐 Web search"
+      }
+    ],
     "3.393.0": [
       {
         "id": "sam-web",

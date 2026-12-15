@@ -13935,8 +13935,11 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
   opening hours, news, a fact she is not sure of - Sam searches the web, reads the best page or two and answers in her own few
   sentences; **🌐 [1] …** under her answer shows where it came from (a click opens it in your browser), and she remembers it. She uses
   the same guarded web search as the prompt docker's 🌐 (search and read as plain text only - she downloads, installs and runs nothing),
-  with **Settings ▸ General ▸ 🌐 Web search for the LLM**'s engine: Brave (your key), SearXNG (⬇ Install SearXNG - free, no key) or,
-  with neither, only Wikipedia - install SearXNG for prices, hours and news. Her model decides when to search; a small model may
+  with **Settings ▸ General ▸ 🌐 Web search for the LLM**'s engine: Brave (your key), SearXNG (⬇ Install SearXNG - free, no key) or
+  the **🦊 real browser** (3.393.1): on **Always** it does every search and page read for her (DuckDuckGo, Brave, Bing, Google in
+  turn - no key, no SearXNG needed); on **When blocked** it steps in when Brave / SearXNG are refused or a page says 403. With none of
+  them (or 🦊 on When blocked and no Brave / SearXNG) she only has Wikipedia - not much use for prices, hours and news. The 🦊 real
+  browser never opens Coles', Woolworths' or Grocerize's pages either. Her model decides when to search; a small model may
   search less well. **Coles', Woolworths' and Grocerize's pages are never read** (their terms forbid automated reading) - for
   specials she points you to 🔍 on your shopping list. Another character can be given the web too (`"web": true` in its profile);
   Sam's can be turned off with `"web": false`.

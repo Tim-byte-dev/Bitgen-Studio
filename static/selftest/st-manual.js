@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.393.1", "sam-web-engines", "needs the real search engines and an LLM on Sam - test-web393 checks the Wikipedia-only hint names SearXNG, Brave and the 🦊 real browser");
   M("3.393.0", "sam-web", "needs an LLM on Sam and a search engine - test-web393 runs her turn through the real tool loop (stand-in model + search); test-web393-ui shows her 🌐 sources and opens one");
   M("3.393.0", "sam-web-stores", "needs an LLM on Sam - test-web393 has her try a Coles page: refused before anything is fetched, and she points Tim to 🔍");
   M("3.393.0", "app-sam-web", "needs your phone with the new build - test-app389-ui taps her 🌐 source in the app paired with this PC");

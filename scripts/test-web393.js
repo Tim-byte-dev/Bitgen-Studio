@@ -26,6 +26,11 @@ check("checkUrl refuses them (400 - so the 🦊 real browser is never tried eith
   let dl = ""; try { await W.download("https://www.grocerize.com.au/pic.jpg", require("os").tmpdir()); } catch (e) { dl = e.message; }
   check("…and no download from them either", /Grocerize's terms/.test(dl), dl);
   delete W.HOOK.get;
+  // 3.393.1 (Tim: "we also have real browser on top of the searxng and brave"): with no Brave / SearXNG the hint names all three ways
+  W.FETCH.fn = async () => ({ query: { search: [{ title: "Canberra Day", snippet: "x" }] } });
+  const wk = await W.searchPlain("canberra day", { settings: { safe: 1, brave: { on: false, key: "" }, searxng: { url: "", local: false }, camoufox: { mode: "off", installed: false } } });
+  W.FETCH.fn = null;
+  check("Wikipedia only (no Brave / SearXNG): the hint names SearXNG, Brave AND the 🦊 real browser set to Always", wk.engine === "wikipedia" && /Install SearXNG/.test(wk.hint) && /tick Brave/.test(wk.hint) && /🦊 real browser to Always/.test(wk.hint), wk.hint);
 
   // ---- who searches
   check("webOn: an assistant (Sam) yes unless web: false; any other character only with web: true; a turn can turn it off",
