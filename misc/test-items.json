@@ -1,6 +1,33 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.400.0": [
+      {
+        "id": "nav-map",
+        "text": "Rebuild the APK (⚙ Settings ▸ General ▸ 📱 the bitGen app ▸ 🔨 Build). In the app: the new 🗺 Map tab - the map with your blue dot (allow location if Android asks).",
+        "where": "bitGen app ▸ 🗺 Map"
+      },
+      {
+        "id": "nav-go",
+        "text": "🗺 Map ▸ type a place (or tap 🏠), pick 🚗 / 🚶 / 🚲 / 🚌, Go: the route on the map, the first instruction shown and said, then distance · time left · arrive time. (Needs your Google Routes key on the PC - without it you get 🗺 Open in Google Maps.)",
+        "where": "bitGen app ▸ 🗺 Map"
+      },
+      {
+        "id": "nav-follow",
+        "text": "Follow it for real (walk round the block is enough on 🚶): the next turn's arrow, words and metres update as you move; it is said about 80 m before (300 m driving) and at the turn; the screen stays on; 🏁 You're there at the end. Drag the map = it stops following, ◎ = follow again.",
+        "where": "bitGen app ▸ 🗺 Map"
+      },
+      {
+        "id": "nav-reroute",
+        "text": "Leave the route on purpose: after a few seconds ↻ Re-route shows (and 'You're off the route' is said) - it asks the PC again only when you tap it (one counted Google call, 💲 Costs).",
+        "where": "bitGen app ▸ 🗺 Map"
+      },
+      {
+        "id": "nav-sam",
+        "text": "In the app's 🗂 Sam ask 'how do I get to <somewhere>': under her answer 📍 Follow opens the 🗺 Map tab with that place and the way she meant (car / bus …).",
+        "where": "bitGen app ▸ 🗂 Sam"
+      }
+    ],
     "3.399.0": [
       {
         "id": "sam-report",

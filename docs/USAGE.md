@@ -15864,6 +15864,25 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🗺 The Map in the phone app - follow a route with the phone's GPS (3.400.0)
+
+The bitGen app has a **🗺 Map** tab (after 🗂 Sam; rebuild the APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build). It shows OpenStreetMap
+with your **blue dot** (allow location for bitGen when Android asks).
+
+- **Where to?** - an address, a place, or **🏠** / **💼** (your PC's home / work in Settings ▸ General ▸ 🗺 Maps); pick **🚗 / 🚶 / 🚲 / 🚌**
+  and **Go**. The PC works out the route from where the phone is, with your **Google Routes API key** (it stays on the PC) - each Go is
+  **one** call, counted and priced in 💲 Costs like Sam's routes (still *Compute Routes Essentials*: the turn-by-turn steps are not a Pro
+  feature - checked on Google's SKU page 15 Dec 2026). Without the key you get **🗺 Open in Google Maps** instead.
+- **Following**: the green banner shows the next turn (arrow, Google's own words, how far); under the map the distance and time left and
+  when you'll arrive. **🔊** says each turn ahead (about 300 m driving, 80 m on foot) and at it; **☰** lists every step; the map keeps you in
+  view - drag it to look around, **◎** to follow again. The screen stays on while you follow a route. **🏁 You're there** at the end;
+  **✕** ends it.
+- **Off the route** (more than about 45 m away for three fixes in a row): *"You're off the route"* and **↻ Re-route** - a new route from
+  where you are when you tap it. It never asks again by itself (each call costs).
+- **From Sam**: under her route answers in the app's 🗂 Sam, **📍 Follow** opens the Map with that place and the way she meant.
+- **Limits**: a guide, not Google navigation - no traffic or lanes; the dot moves while the app is open (keep it on screen); it needs the
+  internet for the route and the map. Recent places are offered as you type.
+
 ## 📄 Sam's report - what she did and what she recommends (3.399.0)
 
 Ask **Sam** for a report - in the ✨ quick prompt, the chat docker or the phone app's 🗂 Sam: *"Sam, give me a report"*, *"report for

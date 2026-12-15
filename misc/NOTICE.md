@@ -47,6 +47,10 @@ one's licence file sits beside it, unchanged.
 | `jxl/jxl_enc.js`, `jxl/jxl_enc.wasm` | the JPEG XL encoder: libjxl compiled by @jsquash/jxl (2.479.0) | Apache-2.0 (the wrapper) + BSD-3-Clause (libjxl) | `jxl/LICENSE-jsquash-jxl.txt`, `jxl/LICENSE-libjxl.txt` |
 | `replicad/replicad_single.js`, `replicad/replicad_single.wasm` | replicad-opencascadejs: OpenCascade Technology compiled to WebAssembly | **LGPL-2.1** (with the OCCT exception) | `replicad/LICENSE-replicad-opencascadejs.txt` |
 
+The 📱 bitGen app (`mobile/www/vendor/`) carries its own copies: `jsQR.js` (jsQR, Apache-2.0 - `jsQR.LICENSE`) and, from 3.400.0,
+`leaflet/` (Leaflet 1.9.4 - the app's 🗺 Map tab, BSD-2-Clause - `leaflet/LICENSE-leaflet.txt`; OpenStreetMap tiles, © OpenStreetMap
+contributors, shown on the map).
+
 **The one LGPL component.** OpenCascade (the 3D body kernel, `static/vendor/replicad/`)
 is LGPL-2.1. It ships **unmodified, as its own separate files**. bitGen loads it
 at run time and does not link it into its own code, so the LGPL's terms apply

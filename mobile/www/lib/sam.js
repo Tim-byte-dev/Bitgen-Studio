@@ -71,8 +71,13 @@
     if (d.toDateString() === n.toDateString()) return timeOf(ymd(d) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()));
     return d.getFullYear() === n.getFullYear() ? DAYS[d.getDay()] + " " + d.getDate() + " " + MONS[d.getMonth()] : d.getDate() + " " + MONS[d.getMonth()] + " " + d.getFullYear();
   }
+  /** 3.400.0: a Google Maps link -> {to, mode} for 📍 Follow (null without a destination) */
+  function routeOf(u) {
+    var m = /[?&]destination=([^&#]*)/.exec(String(u || "")), t = /[?&]travelmode=([a-z]+)/.exec(String(u || ""));
+    var to = m ? decodeURIComponent(m[1].replace(/\+/g, " ")).trim() : ""; return to ? { to: to, mode: t ? t[1] : "driving" } : null;
+  }
   function replySubject(s) { s = String(s || "").trim(); return /^re:/i.test(s) ? s : "Re: " + s; }
-  var pure = { pad: pad, ymd: ymd, dayLabel: dayLabel, timeOf: timeOf, groupDays: groupDays, fromOf: fromOf, bareAddr: bareAddr, mailWhen: mailWhen, replySubject: replySubject };
+  var pure = { routeOf: routeOf, pad: pad, ymd: ymd, dayLabel: dayLabel, timeOf: timeOf, groupDays: groupDays, fromOf: fromOf, bareAddr: bareAddr, mailWhen: mailWhen, replySubject: replySubject };
   if (typeof module !== "undefined" && module.exports && !root.document) { module.exports = pure; return; }
 
   /* ======================================================================== the page */
@@ -157,7 +162,9 @@
   /* 3.395.0: 🗺 a route - a tap opens Google Maps (the Maps app) */
   function mapsEl(list) {
     var w = el("div", "sammaps");
-    list.forEach(function (x) { if (!/^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&/.test(String(x.url || ""))) return; var b = el("button", "btn small", "🗺 " + String(x.label || "the route").slice(0, 50)); b.type = "button"; b.title = x.summary || ""; b.onclick = function () { window.open(x.url, "_blank"); }; w.appendChild(b); });
+    list.forEach(function (x) { if (!/^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&/.test(String(x.url || ""))) return; var b = el("button", "btn small", "🗺 " + String(x.label || "the route").slice(0, 50)); b.type = "button"; b.title = x.summary || ""; b.onclick = function () { window.open(x.url, "_blank"); }; w.appendChild(b);
+      // 3.400.0: 📍 Follow - the same place, from where the phone is, on the app's own 🗺 Map with its GPS (lib/nav.js)
+      var q = routeOf(x.url); if (q && X.follow) { var f = el("button", "btn small", "📍 Follow"); f.type = "button"; f.title = "Follow it on the 🗺 Map from where you are"; f.onclick = function () { X.follow(q.to, q.mode); }; w.appendChild(f); } });
     return w;
   }
   /** 3.395.0: 📍 the phone's position for this one question (null when off, refused or slow) - never kept by the PC */

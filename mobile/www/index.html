@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <title>bitGen</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css"><!-- 3.400.0: 🗺 the Map tab (Leaflet 1.9.4, BSD-2) -->
 <link rel="stylesheet" href="app.css">
 <!-- 2.924.0: bitGen Studio's theme colours for this build (lib/apkTheme.js) - before the first paint -->
 <script src="lib/theme.js"></script>
@@ -130,6 +131,20 @@
     <textarea id="phrases" rows="3" placeholder="what's on = find&#10;show me = picture" autocapitalize="off"></textarea></label>
 </section>
 
+<!-- 3.400.0: 🗺 the map - a route to follow with the phone's GPS (lib/nav.js; the route comes from the PC - POST /api/maps/nav) -->
+<section id="v-map" class="view" hidden>
+  <div class="navto"><input id="navTo" list="navRecent" type="text" placeholder="Where to? home, work, an address…" autocomplete="off" enterkeyhint="go" aria-label="Where to"><button id="navGo" class="btn go small" type="button">Go</button></div>
+  <datalist id="navRecent"></datalist>
+  <div class="navrow"><div id="navModes" class="seg navmodes"><button type="button" data-m="drive" title="Drive">🚗</button><button type="button" data-m="walk" title="Walk">🚶</button><button type="button" data-m="bike" title="Bike">🚲</button><button type="button" data-m="transit" title="Bus / light rail">🚌</button></div>
+    <span id="navQuick"><button type="button" class="btn small" data-to="home" title="Home (your PC's 🗺 Maps setting)">🏠</button><button type="button" class="btn small" data-to="work" title="Work">💼</button></span></div>
+  <p id="navMsg" class="msg"></p>
+  <button id="navOpen" class="btn small" type="button" hidden>🗺 Open in Google Maps</button>
+  <div id="navNext" class="navnext" hidden><span id="navArrow"></span><div class="navnt"><div id="navNextText"></div><b id="navNextIn"></b></div></div>
+  <div class="navmapw"><div id="navMap"></div><button id="navFollow" class="icon on navfollow" type="button" aria-label="Follow me" title="Keep me in view">◎</button></div>
+  <div id="navBar" class="navbar" hidden><span id="navLeft"></span><span style="flex:1"></span><button id="navReroute" class="btn small" type="button" hidden title="A new route from here (one call on your Google key)">↻ Re-route</button><button id="navList" class="icon" type="button" aria-label="The steps" title="All the steps">☰</button><button id="navVoice" class="icon on" type="button" aria-label="Spoken directions on / off" title="Spoken directions">🔊</button><button id="navEnd" class="icon" type="button" aria-label="End the route" title="End">✕</button></div>
+  <div id="navSteps" class="navsteps" hidden></div>
+</section>
+
 <section id="v-settings" class="view" hidden>
   <h2>⚙ Settings</h2>
   <label class="f">Your PC's address <input id="baseIn" placeholder="http://192.168.1.20:8311" autocapitalize="off" spellcheck="false"></label>
@@ -217,6 +232,7 @@
   <button data-v="gallery">🖼<span>Gallery</span></button>
   <button data-v="talk">🎙<span>Talk</span></button>
   <button data-v="sam">🗂<span>Sam</span></button>
+  <button data-v="map">🗺<span>Map</span></button>
   <button data-v="settings">⚙<span>Settings</span></button>
 </nav>
 
@@ -228,6 +244,7 @@
 <script src="lib/wake.js"></script>
 <script src="lib/sam.js"></script><script src="lib/shop.js"></script><!-- 3.391.0: 🧺 --><!-- 3.389.0: 🗂 Sam, 📅 calendar, ✉ mail --><!-- 2.927.0: 👂 "Hi Gemma" -->
 <script src="lib/find.js"></script><!-- 3.398.0: 📍 find my phone -->
+<script src="vendor/leaflet/leaflet.js"></script><script src="lib/nav.js"></script><!-- 3.400.0: 🗺 the map + GPS -->
 <script src="app.js"></script>
 </body>
 </html>

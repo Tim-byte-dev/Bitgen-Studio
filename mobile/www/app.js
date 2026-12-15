@@ -173,14 +173,15 @@
   function show(v) {
     if (!S.key && v !== "connect" && v !== "settings") v = "connect";
     if (S.wide && v === "create") v = S.right || "queue";
-    if (v === "queue" || v === "gallery" || v === "settings" || v === "talk" || v === "sam") S.right = v;
+    if (v === "queue" || v === "gallery" || v === "settings" || v === "talk" || v === "sam" || v === "map") S.right = v;
     S.view = v;
     var both = S.wide && v !== "connect";
-    ["connect", "create", "queue", "gallery", "settings", "talk", "sam"].forEach(function (n) { $("v-" + n).hidden = !(n === v || (both && n === "create")); });
+    ["connect", "create", "queue", "gallery", "settings", "talk", "sam", "map"].forEach(function (n) { $("v-" + n).hidden = !(n === v || (both && n === "create")); });
     [].forEach.call(document.querySelectorAll("#tabs button"), function (b) { b.classList.toggle("on", b.dataset.v === v); });
     if (v === "queue") loadJobs();
     if (v === "gallery") loadGallery();
     if (v === "sam" && window.BGSam) BGSam.open();                           // 3.389.0 🗂
+    if (window.BGNav) BGNav.shown(v === "map");                              // 3.400.0 🗺 the map + its GPS while shown
     if (v === "settings") { $("baseIn").value = S.base; aboutPc(); var mb = myBuild(); $("aboutApp").textContent = "This app: bitGen " + (mb.version || "") + (mb.id && mb.id !== "dev" ? " (build " + mb.id + ")" : " (built by hand)"); }
     if (v === "create" || both) estimate(true);
   }
@@ -873,9 +874,9 @@
   }
   /** the answer read aloud (2.915.0): the phone's own text to speech (the TextToSpeech plugin - Android's voices, offline
    *  when installed), else the web view's speechSynthesis -> a promise that ends when it has finished speaking */
-  function speak(text) {
+  function speak(text, always) {   // 3.400.0: always = 🗺 directions (their own 🔊, not the Talk tab's)
     var t = String(text || "").replace(/https?:\/\/\S+/g, "").replace(/\[\d+\]/g, "").replace(/[*_#`>]/g, "").replace(/\p{Extended_Pictographic}/gu, "").trim();
-    if (!$("talkSpeak").checked || !t) return Promise.resolve();
+    if ((!always && !$("talkSpeak").checked) || !t) return Promise.resolve();
     var cap = new Promise(function (ok) { setTimeout(ok, Math.min(60000, 1500 + t.length * 90)); });   // never wait for ever
     if (P.TextToSpeech && P.TextToSpeech.speak) return Promise.race([P.TextToSpeech.speak({ text: t.slice(0, 3900), lang: navigator.language || "en-US", rate: 1.0, pitch: 1.0, volume: 1.0, category: "playback" }).catch(function () {}), cap]);
     if (!window.speechSynthesis) return Promise.resolve();
@@ -907,7 +908,9 @@
       })
       .then(function (uri) { return P.FileOpener.open({ filePath: uri, contentType: "application/pdf", openWithDefault: true }).then(function () { return uri; }); });
   }
-  if (window.BGSam) BGSam.mount({ api: api, record: record, sendVoice: sendVoice, speak: speak, hush: hush, soundUrl: soundUrl, openPdf: openPdf });
+  if (window.BGNav) BGNav.mount({ api: api, say: function (t) { return speak(t, true); }, hush: hush });   // 3.400.0: 🗺 the map + GPS (lib/nav.js)
+  if (window.BGSam) BGSam.mount({ api: api, record: record, sendVoice: sendVoice, speak: speak, hush: hush, soundUrl: soundUrl, openPdf: openPdf,
+    follow: function (to, mode) { if (!window.BGNav) return; show("map"); BGNav.go(to, mode); } });   // 3.400.0: 📍 Follow her route
   if (window.BGShop) BGShop.mount({ api: api });
   if (window.BGFind) BGFind.mount({ api: api, kget: kget, kset: kset });     // 3.398.0: 📍 find my phone (lib/find.js)                            // 3.391.0: 🧺 the shopping list (lib/shop.js)
   function setKind(k) { var b = document.querySelector('#kindSeg button[data-kind="' + k + '"]'); if (b && S.kind !== k) b.click(); }

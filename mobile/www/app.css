@@ -198,3 +198,28 @@ body.wide .samin { left: auto; width: calc(100% - min(462px, 45%)); }
 .findring b{display:block;font-size:22px;margin:10px 20px 24px}.findring .fr-bell{font-size:84px;animation:frshake .5s infinite alternate}
 .findring .btn{font-size:24px;padding:16px 48px;background:#fff;color:#b41e14;border-radius:14px}
 @keyframes frshake{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+
+/* 3.400.0: 🗺 the Map tab (lib/nav.js) - the map fills what the bars leave */
+#v-map:not([hidden]) { display: flex; flex-direction: column; height: calc(100dvh - var(--sat) - var(--sab) - 132px); }
+.navto { display: flex; gap: 6px; }
+.navto input { flex: 1; }
+.navrow { display: flex; gap: 8px; align-items: center; margin: 6px 0 2px; }
+.navmodes { flex: 1; margin: 0; }
+.navmodes button { padding: 7px 4px; font-size: 1.05rem; }
+.navmodes button.on { background: var(--panel-2); color: var(--tiger); }
+#navQuick { display: flex; gap: 6px; }
+#v-map .msg { margin: 4px 0; min-height: 0; }
+.navnext { display: flex; gap: 10px; align-items: center; background: #1b4d2e; color: #fff; border-radius: 10px; padding: 8px 12px; margin: 4px 0; }
+#navArrow { font-size: 2rem; line-height: 1; }
+.navnt { flex: 1; min-width: 0; }
+#navNextText { font-weight: 600; }
+#navNextIn { font-size: 1.15rem; }
+.navmapw { position: relative; flex: 1; min-height: 200px; }
+#navMap { position: absolute; inset: 0; border-radius: 10px; border: 1px solid var(--line); background: #ddd; }
+.navfollow { position: absolute; right: 8px; bottom: 26px; z-index: 500; background: var(--panel) !important; }
+.navbar { display: flex; gap: 6px; align-items: center; padding: 6px 0 0; }
+#navLeft { font-weight: 600; }
+.navsteps { max-height: 30vh; overflow: auto; border-top: 1px solid var(--line); margin-top: 4px; }
+.navstep { padding: 6px 2px; border-bottom: 1px solid var(--line); font-size: .9rem; }
+.navstep.on { color: var(--tiger); }
+.navstep.past { opacity: .5; }

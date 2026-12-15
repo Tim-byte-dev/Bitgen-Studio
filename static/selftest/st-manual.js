@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.400.0", "nav-map", "needs your phone with the new APK - test-nav400-ui opens the 🗺 Map tab in the app's page with a GPS position and checks the map and the blue dot");
+  M("3.400.0", "nav-go", "needs your Google key and your phone - test-nav400 checks the call (the turn-by-turn fields, still Essentials, counted), test-nav400-ui the line, the first instruction said and the distance / time / arrive line");
+  M("3.400.0", "nav-follow", "needs you to move with your phone - test-nav400-ui moves the GPS along a route: the next turn, its metres, what is said and when, 🏁 at the end");
+  M("3.400.0", "nav-reroute", "needs you off the route - test-nav400-ui moves the GPS 300 m away for 3 fixes: ↻ shows, no call until it is tapped");
+  M("3.400.0", "nav-sam", "needs an LLM on Sam and your phone - test-nav400-ui taps 📍 Follow under her route and checks the Map tab asks for that place by bus");
   M("3.399.0", "sam-report", "would put a report in your real talk with Sam and a PDF in your project - test-report399-ui asks for one in the quick prompt, checks the link, the window it opens and the PDF's own words");
   M("3.399.0", "sam-report-period", "would add PDFs to your project - test-report399 checks every period (today / yesterday / this / last week / month / N days / everything) and the PDF's head");
   M("3.399.0", "sam-report-log", "needs a card of Sam's decided - test-report399-ui agrees to one (POST /api/assistant/log) and finds it in the PDF; test-report399 the phone's decide and the drafts");
