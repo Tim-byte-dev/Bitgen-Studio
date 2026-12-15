@@ -14,6 +14,7 @@
  *   ✉ Mail       your ✉ accounts (GET /api/mail/accounts), the inbox (↻ POST /api/mail/<id>/sync, GET …/list), a tap reads one (GET
  *                …/message; marked read), ✍ Draft a reply (AI) / ✏ Write one -> 💾 Save to Drafts / 📤 Send (asked: "Send to …?") ,
  *                🗂 Ask Sam about it.
+ * 3.393.0: 🌐 she can look things up on the web (the PC's guarded search) - her sources under her answer, a tap opens one.
  * Pure (Node: scripts/test-app389.js): pad, ymd, dayLabel, timeOf, groupDays(events, now), fromOf, mailWhen, replySubject, bareAddr.
  */
 (function (root) {
@@ -115,6 +116,7 @@
     if (m.typing) { d.classList.add("typing"); d.querySelector(".words").innerHTML = esc((st.speaks || st.name) + " is typing") + '<span class="dots"><i></i><i></i><i></i></span>'; }
     (m.cards || []).forEach(function (s) { d.appendChild(eventCard(s)); });
     (m.replies || []).forEach(function (r) { d.appendChild(mailCard(r)); });
+    if ((m.sources || []).length) d.appendChild(sourcesEl(m.sources));                    // 3.393.0: 🌐 where her answer came from
     return d;
   }
   function paint() {
@@ -129,9 +131,15 @@
     X.api("/api/quick/talk", { method: "POST", json: { name: st.name, text: t }, timeout: 300000 }).then(function (j) {
       me.typing = false;
       if (!j || j.ok === false) { me.text = "⚠ " + ((j && j.error) || "no answer"); paint(); return; }
-      me.text = j.reply || ""; me.cards = j.suggestions || []; me.replies = j.replies || []; paint();
+      me.text = j.reply || ""; me.cards = j.suggestions || []; me.replies = j.replies || []; me.sources = j.sources || []; paint();
       speakHer(me.text);
     }, function (e) { me.typing = false; me.text = "⚠ " + e.message; paint(); }).then(function () { st.busy = false; });
+  }
+  /* 3.393.0: 🌐 her sources - a tap opens the page in the phone's browser */
+  function sourcesEl(list) {
+    var w = el("div", "samsrc", "🌐 ");
+    list.forEach(function (x, i) { if (!/^https?:\/\//i.test(String(x.url || ""))) return; var a = el("button", "src", "[" + x.n + "] " + String(x.title || x.url).slice(0, 60)); a.type = "button"; a.onclick = function () { window.open(x.url, "_blank"); }; if (i) w.appendChild(document.createTextNode(" · ")); w.appendChild(a); });
+    return w;
   }
   /* 🔊 her voice from the PC, else the phone's */
   function stopAudio() { if (st.audio) { try { st.audio.pause(); } catch (e) { /* fine */ } st.audio = null; } }

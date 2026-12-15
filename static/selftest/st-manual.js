@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.393.0", "sam-web", "needs an LLM on Sam and a search engine - test-web393 runs her turn through the real tool loop (stand-in model + search); test-web393-ui shows her 🌐 sources and opens one");
+  M("3.393.0", "sam-web-stores", "needs an LLM on Sam - test-web393 has her try a Coles page: refused before anything is fetched, and she points Tim to 🔍");
+  M("3.393.0", "app-sam-web", "needs your phone with the new build - test-app389-ui taps her 🌐 source in the app paired with this PC");
   M("3.392.1", "shop-grocerize", "opens Grocerize in your browser - test-inv392-ui checks the 🔍 G link (and clicks 🔍 C the same way); test-shop392-ui the phone's 🔍 Grocerize button");
   M("3.392.0", "shop-store-price", "a script here would change your own shopping list - test-inv392-ui adds with a store + price, ✎'s a line, ticks Milk and checks Last paid on the dev tree and puts it back");
   M("3.392.0", "shop-find", "opens a supermarket's site in your browser - test-inv392-ui clicks 🔍 C and checks the window it opens (answered by the test, never fetched by bitGen)");

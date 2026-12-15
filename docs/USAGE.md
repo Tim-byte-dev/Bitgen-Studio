@@ -13931,6 +13931,15 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
   as <name>'s voice**: the selection is cut on your PC and saved as a voice clone with the character's name, and the character
   speaks with it from then on (its talk, the 👥 Room, the phone app). **▶ Try it** says a line in it. Settings ▸ Audio ▸ Voice clones
   and the SFX docker's 🧬 Clone a voice still make voices with any name.
+- **🌐 She looks things up** (3.393.0): when you ask about something current or specific - a date, a rate that may have changed,
+  opening hours, news, a fact she is not sure of - Sam searches the web, reads the best page or two and answers in her own few
+  sentences; **🌐 [1] …** under her answer shows where it came from (a click opens it in your browser), and she remembers it. She uses
+  the same guarded web search as the prompt docker's 🌐 (search and read as plain text only - she downloads, installs and runs nothing),
+  with **Settings ▸ General ▸ 🌐 Web search for the LLM**'s engine: Brave (your key), SearXNG (⬇ Install SearXNG - free, no key) or,
+  with neither, only Wikipedia - install SearXNG for prices, hours and news. Her model decides when to search; a small model may
+  search less well. **Coles', Woolworths' and Grocerize's pages are never read** (their terms forbid automated reading) - for
+  specials she points you to 🔍 on your shopping list. Another character can be given the web too (`"web": true` in its profile);
+  Sam's can be turned off with `"web": false`.
 - **📱 On your phone** (3.389.0): the bitGen app's **🗂 Sam** tab (build the app again: Settings ▸ General ▸ Remote ▸ 📱 The bitGen
   app ▸ 🔨 Build + install, or let the app ⬆ Update itself):
   - **💬** type or tap 🎙 and speak - it is the same conversation as the PC's ✨ quick prompt. Her 📅 cards: **✓ Agree** puts it in
@@ -15995,6 +16004,9 @@ Design how your invoices and quotes look in the image editor and Accounts fills 
   refused by their name, type and first bytes; pages are 2 MB at most. What a page says is given to the LLM as untrusted data,
   and words that try to steer it ("ignore previous instructions", a download piped into a shell …) are flagged. While web pages
   are in a turn no other kind of tool can act.
+- **Sites that forbid robots** (3.393.0): **Coles, Woolworths and Grocerize** say in their terms that their pages may not be read by
+  programs, so bitGen never reads or downloads them - not for the 🌐 chat, not for Sam, not through the 🦊 real browser. The tool says
+  so and gives the address to open yourself. A search engine's own results about them still show.
 
 ## 🔎 SearXNG and ⬇ downloads for the LLM (2.886.0)
 

@@ -59,7 +59,7 @@ const pad = (n) => String(n).padStart(2, "0"), dd = (d) => `${d.getFullYear()}-$
     let talkSlow = true, speakMode = "none";
     const calls = { speak: 0, design: [], send: [], draft: [], flags: [] };
     await p.route((u) => u.pathname === "/api/quick/talk", async (rt) => { if (talkSlow) await new Promise((r) => setTimeout(r, 1200));
-      J(rt, { ok: true, name: NAME, reply: "Your GitHub token runs out Thursday - want me to book a slot to renew it?", llm: "x.gguf", suggestions: [{ title: "UI389 Renew GitHub token", when: "tomorrow 10am", minutes: 30, start: D1 + "T10:00", end: D1 + "T10:30", allDay: false, said: "x" }], replies: [] }); });
+      J(rt, { ok: true, name: NAME, reply: "Your GitHub token runs out Thursday - want me to book a slot to renew it?", llm: "x.gguf", suggestions: [{ title: "UI389 Renew GitHub token", when: "tomorrow 10am", minutes: 30, start: D1 + "T10:00", end: D1 + "T10:30", allDay: false, said: "x" }], replies: [], sources: [{ n: 1, title: "GitHub token expiry", url: "https://docs.github.example/tokens" }] }); });   // 3.393.0: 🌐
     await p.route((u) => u.pathname === "/api/characters/speak", (rt) => { calls.speak++; if (speakMode === "none") return rt.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: `${NAME} has no voice yet` }) }); J(rt, { name: "UI389_says.wav", how: "picked" }); });
     await p.route((u) => /^\/api\/characters\/voice\/.+\/design$/.test(u.pathname), (rt) => { calls.design.push(JSON.parse(rt.request().postData() || "{}")); J(rt, { ok: true, name: NAME, how: "picked", voice: NAME }); });
     await p.route((u) => u.pathname === "/api/mail/accounts", (rt) => J(rt, { accounts: [{ id: "work", name: "College", email: "tim@college.edu.au" }] }));
@@ -94,6 +94,8 @@ const pad = (n) => String(n).padStart(2, "0"), dd = (d) => `${d.getFullYear()}-$
     await p.waitForFunction(() => /GitHub token runs out/.test(document.getElementById("samLog").textContent), null, { timeout: 8000 });
     await p.waitForFunction(() => /phone's voice reads it/.test(document.getElementById("samMsg").textContent), null, { timeout: 6000 }).catch(() => {});
     const a1 = await p.evaluate(() => ({ cards: [...document.querySelectorAll("#samLog .samcard")].map((c) => c.textContent), msg: document.getElementById("samMsg").textContent, said: window.__said.slice() }));
+    const src = await p.evaluate(() => { const b = document.querySelector("#samLog .samsrc .src"); if (!b) return null; const was = window.open; let u = ""; window.open = (x) => { u = x; return null; }; b.click(); window.open = was; return { t: document.querySelector("#samLog .samsrc").textContent, u }; });
+    check("3.393.0: 🌐 her source under her answer - a tap opens it in the phone's browser", src && /🌐 \[1\] GitHub token expiry/.test(src.t) && src.u === "https://docs.github.example/tokens", src);
     check("her answer comes in with her 📅 card (✓ Agree / ✗ Not now)", a1.cards.length === 1 && /UI389 Renew GitHub token/.test(a1.cards[0]) && /✓ Agree/.test(a1.cards[0]) && /✗ Not now/.test(a1.cards[0]), a1.cards);
     check("🔊 no voice for her on the PC: the phone's voice reads her answer, and she says why once", calls.speak === 1 && /phone's voice reads it/.test(a1.msg) && a1.said.some((t) => /GitHub token runs out/.test(t)), { speak: calls.speak, msg: a1.msg, said: a1.said });
     // ✓ Agree - the REAL decide

@@ -10196,6 +10196,7 @@ async function chatSend(text) {
       if (r) { think.remove(); const el = chatAdd("assistant", r.text); const w = el && el.querySelector(".who"); if (w && r.who) w.textContent = r.who;
         if (el && r.suggestions && r.suggestions.length && window.H3Assistant) H3Assistant.cards(el, r.suggestions, r.who);   // 3.382.0: ✓ / ✎ / ✗ cards
         if (el && r.replies && r.replies.length && window.H3Assistant) H3Assistant.mailCards(el, r.replies, r.who);   // 3.385.0: ✉ draft-a-reply cards
+        if (el && r.sources && r.sources.length && window.H3Assistant) H3Assistant.sources(el, r.sources);   // 3.393.0: 🌐 where it came from
         return; }
     }
     /* 3.335.0: 🎯 Goal mode takes the message first - planned and done step by step (ext/promptdock/ptgoal.js, lib/goalAgent.js) */

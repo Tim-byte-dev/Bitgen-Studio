@@ -72,7 +72,9 @@ const L = require(path.join(ROOT, "electron", "safeLinks.js"));
 check("the desktop app hands the store links to your browser (https = external)", L.external("https://www.coles.com.au/search/products?q=Milk") && L.external("https://www.woolworths.com.au/shop/search/products?searchTerm=Milk") && L.external("https://www.grocerize.com.au/browse?s=Milk"));
 const HOSTS = /woolworths\.com\.au|coles\.com\.au|grocerize\.com\.au/;
 check("bitGen never fetches the stores' or Grocerize's sites itself (no such host in lib/ or routes/ apart from the links; Grocerize's terms: personal use, no copying / storing its data)",
-  !fs.readdirSync(path.join(ROOT, "lib")).filter((f) => f.endsWith(".js") && f !== "inventory.js").some((f) => HOSTS.test(rd("lib", f))) && !fs.readdirSync(path.join(ROOT, "routes")).some((f) => HOSTS.test(rd("routes", f)))
+  !fs.readdirSync(path.join(ROOT, "lib")).filter((f) => f.endsWith(".js") && f !== "inventory.js" && f !== "webTools.js").some((f) => HOSTS.test(rd("lib", f)))
+  // 3.393.0: webTools.js names them only in NO_ROBOTS - the list of sites it REFUSES to read
+  && rd("lib", "webTools.js").split("\n").filter((l) => HOSTS.test(l)).every((l) => /NO_ROBOTS|^\/\/|coles\.com\.au", "Coles"/.test(l)) && require(path.join(ROOT, "lib", "webTools.js")).noRobots("https://www.coles.com.au/") === "Coles" && !fs.readdirSync(path.join(ROOT, "routes")).some((f) => HOSTS.test(rd("routes", f)))
   && !/fetch\(|https?\.get\(|request\(/.test(rd("lib", "inventory.js")));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

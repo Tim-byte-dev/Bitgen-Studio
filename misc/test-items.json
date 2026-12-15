@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.393.0": [
+      {
+        "id": "sam-web",
+        "text": "🌐 Sam looks things up: in the ✨ quick prompt (or the chat docker) ask her something current - \"when is Canberra Day next year?\", \"what's the super guarantee rate now?\" - she searches, answers in a few sentences, and 🌐 [1] … under her answer opens where it came from. Better engine: Settings ▸ General ▸ 🌐 Web search (⬇ Install SearXNG, free) - with none she only has Wikipedia.",
+        "where": "✨ Quick prompt ▸ 🗂 Sam"
+      },
+      {
+        "id": "sam-web-stores",
+        "text": "Ask Sam \"is coffee on special at Coles?\" - she cannot open Coles', Woolworths' or Grocerize's pages (their terms forbid it) and says so, pointing you to 🔍 on your shopping list. The prompt docker's 🌐 web search refuses those sites the same way.",
+        "where": "✨ Quick prompt ▸ 🗂 Sam"
+      },
+      {
+        "id": "app-sam-web",
+        "text": "📱 Phone app (build it again) ▸ 🗂 Sam: ask her something current - her answer has 🌐 [1] … under it; a tap opens the page in the phone's browser.",
+        "where": "📱 bitGen app ▸ 🗂 Sam"
+      }
+    ],
     "3.392.1": [
       {
         "id": "shop-grocerize",

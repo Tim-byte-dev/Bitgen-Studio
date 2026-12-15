@@ -62,7 +62,14 @@
     lastPick[kind] = i;
     return L[i].replace(/\{tim\}/g, x.tim || "Tim").replace(/\{t\}/g, String(title || "it")).replace(/\{w\}/g, String(when || "then"));
   }
-  const pure = { cardHtml, SAY, niceWhen, sayLine, mailCardHtml: (r, i) => mailCardHtml(r, i) };
+  /** 3.393.0 🌐 where an answer came from - "🌐 [1] Title · [2] Title", each a link that opens in your browser (pure) */
+  function sourcesHtml(list) {
+    const e = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const L = (list || []).filter((x) => x && /^https?:\/\//i.test(String(x.url || "")));
+    if (!L.length) return "";
+    return `<div class="pasrc" title="Where this came from - opens in your browser" style="margin:5px 0 1px;font-size:11px;opacity:.9;white-space:normal">🌐 ` + L.map((x) => `<a href="${e(x.url)}" target="_blank" rel="noopener" data-src="${e(x.n)}" style="color:var(--tiger,#f59e2c);text-decoration:none">[${e(x.n)}] ${e(String(x.title || x.url).slice(0, 70))}</a>`).join(" · ") + `</div>`;
+  }
+  const pure = { cardHtml, SAY, niceWhen, sayLine, sourcesHtml, mailCardHtml: (r, i) => mailCardHtml(r, i) };
   if (typeof module !== "undefined" && module.exports && !root.document) { module.exports = pure; return; }
 
   const api = async (u, body) => { const r = await root.fetch(u, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; };
@@ -155,5 +162,7 @@
     if (root.H3Talk) { if (root.H3Talk.fillChars) await root.H3Talk.fillChars(); root.H3Talk.talkWith(r.name); }
     return r;
   }
-  root.H3Assistant = Object.assign({ cards, mailCards, ensure }, pure);
+  /** 3.393.0 🌐 the sources under an answer's bubble (once) */
+  function sources(el, list) { if (!el || el.querySelector(".pasrc")) return; const h = sourcesHtml(list); if (h) el.insertAdjacentHTML("beforeend", h); }
+  root.H3Assistant = Object.assign({ cards, mailCards, ensure, sources }, pure);
 })(typeof window !== "undefined" ? window : globalThis);
