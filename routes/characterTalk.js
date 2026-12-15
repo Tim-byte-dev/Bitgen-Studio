@@ -25,6 +25,10 @@ function mount(app) {
       res.json({ ok: true, name: r.profile.name, made: r.made, llm_file: r.profile.llm_file || "", speaksAs: (r.profile.bitgen || {}).speaksAs || "", pack: r.pack }); }
     catch (e) { res.status(e.status || 500).json({ error: String(e.message || e) }); }
   });
+  // 3.389.0 📱 the phone app's 🗂 Sam: a card decided there - the event (ok / move), her words, her turn (lib/assistantDecide.js)
+  app.post("/api/assistant/decide", (req, res) => {
+    try { res.json(require("../lib/assistantDecide").decide(req.body || {})); } catch (e) { res.status(e.status || 500).json({ error: String(e.message || e) }); }
+  });
   app.post("/api/characters/talk", async (req, res) => {
     const b = req.body || {};
     try { res.json(await M().talk(core(), { name: String(b.name || ""), text: String(b.text || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "" })); }

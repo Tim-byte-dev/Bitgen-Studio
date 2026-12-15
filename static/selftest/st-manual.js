@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.389.0", "sam-voice", "needs OmniVoice on your computer to hear her - test-voice389-ui designs, picks and tries a voice with a stand-in line; test-app389 checks the voice is saved and picked");
+  M("3.389.0", "app-sam-chat", "needs your phone with the new build - test-app389-ui runs the app in a browser paired with this PC (typing, her cards, her voice, the real calendar); 🎙 needs a real microphone");
+  M("3.389.0", "app-calendar", "test-app389-ui adds and deletes an event on the real calendar from the app - try it on your phone");
+  M("3.389.0", "app-mail", "needs your own mail account - test-app389-ui reads, drafts, saves and sends with stand-ins for the mail server");
   M("3.388.0", "talk-nobtns", "test-talk388-ui checks the quick prompt (LLM / Image / a character) and test-assistant382-ui the chat docker - look at a real talk of yours");
   M("3.388.0", "sam-says", "her lines are fixed phrases picked at random - test-talk388 / -ui check the wording, the time and that it is saved as her turn; tell me if they sound wrong");
   M("3.388.0", "menu-edit", "test-menu388-ui right-clicks, removes, adds Mail, moves, reloads and resets - try it with your own dockers");

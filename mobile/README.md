@@ -25,6 +25,11 @@ This first version talks to **your PC** ("My PC"). RunPod and OpenRouter directl
 - **Folding phones** (a Galaxy Z Fold): compact on the cover screen / split screen / pop-up windows, wide (Create left,
   the other tab right, each on its own side of the hinge) unfolded - live as you fold and resize. **⛶** hides the
   status and navigation bars (Capacitor 8's SystemBars).
+- **🗂 Sam** (bitGen Studio 3.389.0+) - your assistant on the phone: **💬** type or 🎙 speak to her - one conversation with the PC's
+  ✨ quick prompt; her 📅 cards (✓ Agree adds it, ✗ Not now) and ✉ reply cards (✍ Draft it -> 💾 Drafts / 📤 Send, asked first); 🔊 her
+  answers in her own voice from the PC (or the phone's voice when she has none), ⚙ describe her voice. **📅 Calendar** - the next two
+  weeks by day; ＋ New (what + when in words: "tuesday at 3pm"); tap one ▸ ✕ Delete. **✉ Mail** - your ✉ accounts' inbox (↻ Check);
+  tap one to read it; ✍ Draft a reply (your PC's AI) / ✏ Write one -> 💾 Save to Drafts / 📤 Send (it asks first); 🗂 Ask Sam about it.
 - **⚙ Settings** - the PC's address (change it to your VPN / router address when you are away from home), Disconnect.
 
 ## Building the APK

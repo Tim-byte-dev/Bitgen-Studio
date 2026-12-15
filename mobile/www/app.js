@@ -172,13 +172,14 @@
   function show(v) {
     if (!S.key && v !== "connect" && v !== "settings") v = "connect";
     if (S.wide && v === "create") v = S.right || "queue";
-    if (v === "queue" || v === "gallery" || v === "settings" || v === "talk") S.right = v;
+    if (v === "queue" || v === "gallery" || v === "settings" || v === "talk" || v === "sam") S.right = v;
     S.view = v;
     var both = S.wide && v !== "connect";
-    ["connect", "create", "queue", "gallery", "settings", "talk"].forEach(function (n) { $("v-" + n).hidden = !(n === v || (both && n === "create")); });
+    ["connect", "create", "queue", "gallery", "settings", "talk", "sam"].forEach(function (n) { $("v-" + n).hidden = !(n === v || (both && n === "create")); });
     [].forEach.call(document.querySelectorAll("#tabs button"), function (b) { b.classList.toggle("on", b.dataset.v === v); });
     if (v === "queue") loadJobs();
     if (v === "gallery") loadGallery();
+    if (v === "sam" && window.BGSam) BGSam.open();                           // 3.389.0 🗂
     if (v === "settings") { $("baseIn").value = S.base; aboutPc(); var mb = myBuild(); $("aboutApp").textContent = "This app: bitGen " + (mb.version || "") + (mb.id && mb.id !== "dev" ? " (build " + mb.id + ")" : " (built by hand)"); }
     if (v === "create" || both) estimate(true);
   }
@@ -882,6 +883,15 @@
     }), cap]);
   }
   function hush() { try { if (P.TextToSpeech && P.TextToSpeech.stop) P.TextToSpeech.stop(); if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* quiet */ } }
+  /* 3.389.0 🗂 Sam, 📅 calendar, ✉ mail (lib/sam.js) - the app's own pieces lent to it; her voice's sound file comes from the PC
+     (the Wi-Fi / Cloudflare: its address with the key; the relay: fetched sealed, played from a Blob) */
+  function soundUrl(file) {
+    var path = "/passets/sound/" + encodeURIComponent(file);
+    if (S.via !== "relay") return Promise.resolve(S.base + path + "?bgk=" + encodeURIComponent(S.key));
+    if (tunnel()) return Promise.resolve(S.relay.url + path + "?bgk=" + encodeURIComponent(S.key));
+    return relayFile(path).then(function (b) { return URL.createObjectURL(b); });
+  }
+  if (window.BGSam) BGSam.mount({ api: api, record: record, sendVoice: sendVoice, speak: speak, hush: hush, soundUrl: soundUrl });
   function setKind(k) { var b = document.querySelector('#kindSeg button[data-kind="' + k + '"]'); if (b && S.kind !== k) b.click(); }
   /** make it with the Create screen: its kind, the prompt, (a song: written first), Generate */
   function makeIt(kind, text) {

@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.389.0": [
+      {
+        "id": "sam-voice",
+        "text": "🔊 Sam has a voice: \"female, middle-aged, moderate pitch, australian accent\" (OmniVoice - Settings ▸ Audio ▸ Install OmniVoice if it is not there). ✨ quick prompt ▸ right-click her name ▸ 🔊 Voice…: pick a saved voice or describe a new one, ▶ Try it, 💾 Use it. With 🔊 on she says her answers.",
+        "where": "✨ Quick prompt"
+      },
+      {
+        "id": "app-sam-chat",
+        "text": "📱 Phone app ▸ 🗂 Sam (build the app again from Settings ▸ General ▸ Remote ▸ 📱 The bitGen app): type or 🎙 speak to her - the same conversation as on the PC; ✓ Agree on her card puts it in your calendar and she says so; her answers in her voice (or the phone's).",
+        "where": "📱 bitGen app"
+      },
+      {
+        "id": "app-calendar",
+        "text": "📱 🗂 Sam ▸ 📅 Calendar: the next two weeks by day; ＋ New: what + when in words (\"tuesday at 3pm\") ▸ 📅 Add it; tap one ▸ ✕ Delete (asked).",
+        "where": "📱 bitGen app"
+      },
+      {
+        "id": "app-mail",
+        "text": "📱 🗂 Sam ▸ ✉ Mail: your inbox (↻ Check); tap one to read it (marked read); ✍ Draft a reply / ✏ Write one ▸ 💾 Save to Drafts or 📤 Send (it asks \"Send this to …?\"); 🗂 Ask Sam about it.",
+        "where": "📱 bitGen app"
+      }
+    ],
     "3.388.0": [
       {
         "id": "talk-nobtns",

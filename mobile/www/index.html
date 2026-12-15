@@ -168,11 +168,41 @@
   <div id="vPos" class="vpos"></div>
 </div>
 
+<!-- 3.389.0: 🗂 SAM - talk with your assistant, your 📅 calendar and your ✉ mail (lib/sam.js) -->
+<section id="v-sam" class="view" hidden>
+  <div id="samSeg" class="seg"><button type="button" data-p="chat" class="on">💬 <span id="samTab">Sam</span></button><button type="button" data-p="cal">📅 Calendar</button><button type="button" data-p="mail">✉ Mail</button></div>
+  <p id="samMsg" class="msg"></p>
+  <div id="sam-chat">
+    <button id="samMake" class="btn go big" type="button" hidden>🗂 Make Sam</button>
+    <div id="samBar" class="talkbar" hidden><b id="samWho"></b><span style="flex:1"></span>
+      <button id="samVoice" class="icon on" type="button" aria-label="Her voice on / off" title="Her answers out loud">🔊</button><button id="samVoiceSet" class="icon" type="button" aria-label="Her voice" title="Her voice">⚙</button></div>
+    <div id="samVoiceBox" class="samvbox" hidden><p id="samVoiceNow" class="hint"></p>
+      <label class="f">Describe her voice <input id="samVoiceDesc" type="text" maxlength="200" placeholder="female, middle-aged, moderate pitch, australian accent"></label>
+      <p class="hint">gender · age (child … elderly) · pitch (very low … very high) · whisper · accent (american, british, australian, canadian, indian …)</p>
+      <button id="samVoiceSave" class="btn small" type="button">💾 Use this voice</button></div>
+    <div id="samLog" class="talklog samlog"></div>
+    <div class="samin"><textarea id="samText" rows="1" aria-label="Your message"></textarea><button id="samMic" class="btn" type="button" aria-label="Speak">🎙</button><button id="samSend" class="btn go" type="button" aria-label="Send">➤</button></div>
+  </div>
+  <div id="sam-cal" hidden>
+    <div class="row"><button id="samCalNew" class="btn small go" type="button">＋ New</button><button id="samCalRe" class="btn small" type="button">↻</button></div>
+    <div id="samNew" class="samvbox" hidden>
+      <label class="f">What <input id="samNewTitle" type="text" maxlength="200" placeholder="Dentist"></label>
+      <label class="f">When <input id="samNewWhen" type="text" maxlength="120" placeholder="tuesday at 3pm · tomorrow 9:30 · 20 dec 2pm for 2 hours"></label>
+      <p id="samNewSaid" class="hint"></p><button id="samNewSave" class="btn small go" type="button" disabled>📅 Add it</button></div>
+    <div id="samCalList"></div>
+  </div>
+  <div id="sam-mail" hidden>
+    <div class="row"><select id="samAcc" hidden aria-label="Account" style="flex:1;width:auto"></select><button id="samMailRe" class="btn small" type="button">↻ Check</button></div>
+    <div id="samMailList"></div>
+  </div>
+</section>
+
 <nav id="tabs">
   <button data-v="create" class="on">✨<span>Create</span></button>
   <button data-v="queue">⏳<span>Queue</span></button>
   <button data-v="gallery">🖼<span>Gallery</span></button>
   <button data-v="talk">🎙<span>Talk</span></button>
+  <button data-v="sam">🗂<span>Sam</span></button>
   <button data-v="settings">⚙<span>Settings</span></button>
 </nav>
 
@@ -181,7 +211,8 @@
 <script src="lib/core.js"></script>
 <script src="lib/net.js"></script>
 <script src="lib/voicestream.js"></script>
-<script src="lib/wake.js"></script><!-- 2.927.0: 👂 "Hi Gemma" -->
+<script src="lib/wake.js"></script>
+<script src="lib/sam.js"></script><!-- 3.389.0: 🗂 Sam, 📅 calendar, ✉ mail --><!-- 2.927.0: 👂 "Hi Gemma" -->
 <script src="app.js"></script>
 </body>
 </html>

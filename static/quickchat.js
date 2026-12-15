@@ -208,7 +208,7 @@
     };
     // 3.352.0 (Tim: "Add right click context next to a characters name in the dropdown (llmchat) to edit the character, add llm dropdown
     // to use for that character, add \"use Prompt Docker LLM\" to the list"): our own list (right-click a name: ✏ edit, 🧠 its LLM) - static/qpwho.js
-    if (root.H3QpWho) root.H3QpWho.attach({ sel: w, llm: $("qpLlm"), chars: () => S.chars || [], assistants: () => S.assistants || [], who: () => S.who, fill: () => fillWho(true), say, llmName,
+    if (root.H3QpWho) root.H3QpWho.attach({ sel: w, llm: $("qpLlm"), chars: () => S.chars || [], assistants: () => S.assistants || [], speaks: (n) => ((S.speaks || {})[n]) || n, who: () => S.who, fill: () => fillWho(true), say, llmName,
       pick: (v) => { if (v === "__new") addNew(); else if (v === "__import") importChars(); else if (v === "__assistant") addAssistant(); else setWho(v); } });   // 3.383.1: 🗂 from our list too
     fillWho();
     if (root.H3QpWho && S.who) root.H3QpWho.fillLlm(S.who);

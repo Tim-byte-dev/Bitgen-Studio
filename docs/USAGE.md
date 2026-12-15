@@ -13919,6 +13919,21 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
   is, and any thinking a model writes anyway (`<think>`, a lone `</think>`, `[THINK]`, gpt-oss's analysis …) is taken out. While she
   answers, her bubble says **Sam is typing** with moving dots. If a model gives only its thinking and no answer, you get a short note
   to ask again or give her a model that is not a reasoning one.
+- **🔊 Her voice** (3.389.0): Sam speaks with a designed voice - *female, middle-aged, moderate pitch, australian accent* - given to her
+  the first time she talks after this version (OmniVoice speaks it: Settings ▸ Audio ▸ Install OmniVoice). In the ✨ quick prompt
+  **right-click her name ▸ 🔊 Voice…** (any character has it): pick a saved voice (Settings ▸ Audio ▸ voices - a clone of a real
+  voice or a designed one) or describe a new one in OmniVoice's words (gender, age, pitch, whisper, accent), **▶ Try it**, **💾 Use
+  it**. With 🔊 on she says her answers, her morning brief and your reminders.
+- **📱 On your phone** (3.389.0): the bitGen app's **🗂 Sam** tab (build the app again: Settings ▸ General ▸ Remote ▸ 📱 The bitGen
+  app ▸ 🔨 Build + install, or let the app ⬆ Update itself):
+  - **💬** type or tap 🎙 and speak - it is the same conversation as the PC's ✨ quick prompt. Her 📅 cards: **✓ Agree** puts it in
+    your calendar and she says so; ✉ cards: **✍ Draft it** -> edit -> 💾 Save to Drafts or 📤 Send. Her answers come in her voice
+    from the PC (or the phone's own voice when she has none yet); ⚙ describes a new voice for her.
+  - **📅 Calendar** - the next two weeks, day by day (every calendar); **＋ New**: what + when in words (*tuesday at 3pm*,
+    *tomorrow 9:30 for 2 hours*) -> 📅 Add it; tap an event ▸ ✕ Delete (asked first).
+  - **✉ Mail** - your ✉ accounts' inbox (↻ Check fetches new mail); tap one to read it; **✍ Draft a reply** (your PC's AI) or **✏
+    Write one** -> 💾 Save to Drafts / **📤 Send** - it always asks "Send this to …?" first; **🗂 Ask Sam** about it.
+  Away from home it works the same way through Cloudflare or the relay, like the rest of the app.
 
 ## ☰ The menu docker - icon buttons for the other dockers (3.387.0)
 

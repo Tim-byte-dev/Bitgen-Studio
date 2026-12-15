@@ -37,6 +37,7 @@
     no: ['No worries, I\'ll leave "{t}" off.', 'Fair enough - "{t}" can wait.', 'All good, I won\'t add "{t}".', 'Okay, scrapping "{t}" for now.', 'Righto, "{t}" stays off the calendar.'],
     draft: ['Done - your reply to "{t}" is sitting in Drafts. Send it when you\'re happy.', 'Saved your reply to "{t}" in Drafts, {tim} - over to you to hit send.',
       'Your reply to "{t}" is in Drafts, ready when you are.', 'Righto, the reply to "{t}" is in Drafts - give it a once-over and send it.'],
+    sent: ['Sent - your reply to "{t}" is on its way.', 'Done, the reply to "{t}" has gone.', 'Off it goes - "{t}" is answered.', 'Righto, your reply to "{t}" is sent.'],   // 3.389.0: sent from the phone
     mailno: ['No worries, I\'ll leave "{t}" for now.', 'Righto, "{t}" can wait.', 'Okay, parking "{t}" for later.', 'All good - "{t}" can sit for a bit.'],
   };
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

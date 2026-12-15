@@ -71,9 +71,9 @@
   async function menu(name, x, y) {
     const old = $("qpWhoCtx"); if (old) old.remove(); css();
     const m = doc.createElement("div"); m.id = "qpWhoCtx"; m.className = "qpwctx"; m.setAttribute("role", "menu");
-    m.innerHTML = `<div class="qpwrow" data-act="edit" role="menuitem"><span>✏ Edit ${esc(name)}…</span></div><div class="qpwsep"></div><div class="qpwhd">🧠 ${esc(name)} thinks with</div><div class="qpwhd" data-wait>…</div>`;
+    m.innerHTML = `<div class="qpwrow" data-act="edit" role="menuitem"><span>✏ Edit ${esc(name)}…</span></div><div class="qpwrow" data-act="voice" role="menuitem"><span>🔊 Voice…</span></div><div class="qpwsep"></div><div class="qpwhd">🧠 ${esc(name)} thinks with</div><div class="qpwhd" data-wait>…</div>`;
     place(m, x, y);
-    m.onclick = (e) => { const r = e.target.closest("[data-act],[data-llm]"); if (!r) return; close(); if (r.dataset.act === "edit") edit(name); else setLlm(name, r.dataset.llm); };
+    m.onclick = (e) => { const r = e.target.closest("[data-act],[data-llm]"); if (!r) return; close(); if (r.dataset.act === "edit") edit(name); else if (r.dataset.act === "voice") { if (root.H3CharVoicePick) root.H3CharVoicePick.open(name, cfg.speaks ? cfg.speaks(name) : name); } else setLlm(name, r.dataset.llm); };   // 3.389.0 🔊
     m.oncontextmenu = (e) => e.preventDefault();
     const cur = llmValue(await mindOf(name, true)), list = llmChoices(models()), w = m.querySelector("[data-wait]");
     if (!m.isConnected) return m;

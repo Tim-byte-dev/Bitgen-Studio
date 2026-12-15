@@ -151,3 +151,29 @@ body.wide nav#tabs { left: auto; width: calc(100% - min(462px, 45%)); border-lef
 .pcgrid .f1 { position: relative; aspect-ratio: 1; background: #111; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; }
 .pcgrid .f1 img, .pcgrid .f1 video { width: 100%; height: 100%; object-fit: cover; }
 .pcgrid .f1 span { position: absolute; left: 0; right: 0; bottom: 0; font-size: .58rem; background: rgba(0,0,0,.6); padding: 1px 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 3.389.0 🗂 Sam, 📅 calendar, ✉ mail (lib/sam.js) */
+.samlog { margin-bottom: 70px; }
+.samlog .t .who { font-size: .72rem; color: var(--tiger); margin-bottom: 2px; }
+.samlog .t.typing .words { color: var(--dim); font-style: italic; }
+.samlog .dots { display: inline-flex; gap: 3px; margin-left: 5px; vertical-align: middle; }
+.samlog .dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .3; animation: samdot 1.2s infinite; }
+.samlog .dots i:nth-child(2) { animation-delay: .2s; } .samlog .dots i:nth-child(3) { animation-delay: .4s; }
+@keyframes samdot { 0%, 60%, 100% { opacity: .25; } 30% { opacity: .9; } }
+.samcard { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-left: 3px solid var(--tiger); border-radius: 8px; background: var(--panel-2); white-space: normal; }
+.samcard .ct { font-weight: 600; } .samcard .cw { font-size: .82rem; color: var(--dim); } .samcard .cd { font-size: .82rem; color: var(--ok); margin-top: 4px; }
+.samcomp { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.samin { position: fixed; left: 0; right: 0; bottom: calc(var(--sab) + 58px); display: flex; gap: 6px; padding: 6px calc(var(--sar) + 10px) 6px calc(var(--sal) + 10px); background: var(--bg); border-top: 1px solid var(--line); z-index: 4; }
+.samin textarea { flex: 1; resize: none; min-height: 42px; max-height: 120px; padding: 9px; }
+.samin .btn { padding: 0 14px; }
+body.wide .samin { left: auto; width: calc(100% - min(462px, 45%)); }
+.samvbox { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 6px 0; background: var(--panel); }
+.samday { font-size: .8rem; color: var(--tiger); margin: 14px 0 4px; text-transform: none; }
+.samev, .sammail { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; margin: 0 0 6px; }
+.samev .et { display: flex; gap: 10px; } .samev .tm { color: var(--dim); min-width: 64px; font-size: .85rem; } .samev .tt { flex: 1; }
+.samev .ew { font-size: .78rem; color: var(--dim); margin-left: 74px; } .samev.tent { border-style: dashed; }
+.sammail .mt { display: flex; justify-content: space-between; gap: 8px; font-size: .85rem; } .sammail .md { color: var(--dim); white-space: nowrap; }
+.sammail .ms { font-size: .9rem; } .sammail .mn { font-size: .78rem; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sammail.unread .mf, .sammail.unread .ms { font-weight: 700; }
+.sammail .mread { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; cursor: auto; }
+.sammail .mread .mh { font-size: .78rem; color: var(--dim); } .sammail .mread .mb { white-space: pre-wrap; font-size: .88rem; margin: 6px 0; max-height: 50vh; overflow: auto; }
