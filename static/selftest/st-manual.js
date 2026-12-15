@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.388.0", "talk-nobtns", "test-talk388-ui checks the quick prompt (LLM / Image / a character) and test-assistant382-ui the chat docker - look at a real talk of yours");
+  M("3.388.0", "sam-says", "her lines are fixed phrases picked at random - test-talk388 / -ui check the wording, the time and that it is saved as her turn; tell me if they sound wrong");
+  M("3.388.0", "menu-edit", "test-menu388-ui right-clicks, removes, adds Mail, moves, reloads and resets - try it with your own dockers");
+  M("3.388.0", "menu-theme", "test-menu388-ui sets an icon and colours through theme edit's own rules - how it looks is yours to judge");
+  M("3.388.0", "menu-kept", "needs a real restart of the desktop app - test-menu388-ui reloads the page and checks it is still shown");
   M("3.387.0", "menu-dock", "where it sits and how it feels to use is yours to judge - test-menu387-ui clicks all ten buttons twice and checks each docker shows / hides");
   M("3.387.0", "menu-lit", "test-menu387-ui closes Calendar, Negative, GPU and Voice their own ways and checks the light goes - try it with your own dockers");
   M("3.387.0", "voice-btn-off", "needs a microphone - test-menu387-ui switches Voice on and off with a fake one and checks the statusbar button");

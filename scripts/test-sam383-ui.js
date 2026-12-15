@@ -72,12 +72,12 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.locator("#qpLog .pacard .paok").click();
     await p.waitForFunction(() => /in your calendar/.test((document.querySelector("#qpLog .pacard") || {}).textContent || ""), null, { timeout: 6000 });
     const after = await ev(async (d) => { const r = await (await fetch(`/api/calendar/events?from=${d}&to=${d}T23:59&cals=personal`)).json(); const e = r.events.find((o) => o.title === "UI383 Payroll check");
-      return { ev: e ? { s: e.start, e: e.end, uid: e.uid } : null, card: document.querySelector("#qpLog .pacard").textContent, buttons: document.querySelectorAll("#qpLog .pacard .paok").length, note: H3QuickPrompt.state().msgs.some((m) => /^\(Tim agreed: "UI383 Payroll check"/.test(m.text)) }; }, D1);
+      return { ev: e ? { s: e.start, e: e.end, uid: e.uid } : null, card: document.querySelector("#qpLog .pacard").textContent, buttons: document.querySelectorAll("#qpLog .pacard .paok").length, note: H3QuickPrompt.state().msgs.some((m) => m.role === "assistant" && /"UI383 Payroll check"/.test(m.text) && !/^\(Tim/.test(m.text)) }; }, D1);
     uid = after.ev && after.ev.uid;
     check("✓ Agree: in My calendar at 10:00 - 10:30; the card stays decided after the repaint (no buttons)", after.ev && after.ev.s === D1 + "T10:00" && after.ev.e === D1 + "T10:30" && after.buttons === 0 && /✓ in your calendar/.test(after.card), after);
     await p.waitForTimeout(300);
     const hist = await ev(async (n) => (await (await fetch("/api/quick/history?ctx=" + encodeURIComponent("char:" + n))).json()).messages.map((m) => m.text), NAME);
-    check("…the decision is her next turn's context: in the quick prompt and saved in her talk (POST /api/quick/decide)", after.note && decided.length === 1 && decided[0].name === NAME && hist.some((t) => /^\(Tim agreed: "UI383 Payroll check"/.test(t)), { decided, hist: hist.slice(-2) });
+    check("…the decision is her next turn's context: in the quick prompt and saved in her talk (POST /api/quick/decide)", after.note && decided.length === 1 && decided[0].name === NAME && decided[0].role === "assistant" && hist.some((t) => /"UI383 Payroll check"/.test(t) && !/^\(Tim/.test(t)), { decided, hist: hist.slice(-2) });   // 3.388.0: her words, her turn
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed - " + (e.stack || e.message)); }
   try { await ev(async (a) => { if (a.uid) await fetch("/api/calendar/event/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cal: "personal", uid: a.uid }) });

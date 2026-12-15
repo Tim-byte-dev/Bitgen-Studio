@@ -1,6 +1,33 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.388.0": [
+      {
+        "id": "talk-nobtns",
+        "text": "💬 Chatting with Sam or any character - in the ✨ quick prompt or the chat docker - there are no ⧉ Copy / ↻ Retry / ✨ Generate this buttons under the messages. With the bitGen assistant they show only in 🖼 Image, 🎬 Video, 🎶 Music (and the other making kinds), not in 💬 LLM.",
+        "where": "✨ Quick prompt / Chat docker"
+      },
+      {
+        "id": "sam-says",
+        "text": "🗂 ✓ Agree on one of Sam's cards: she answers herself - \"No worries, Tim, I've added \"…\" to your calendar for tomorrow at 10:00 am.\" / \"Done - …\" - a different line each time (also for ✎ moved, ✗ not added, 💾 a reply in Drafts, ✗ an email left).",
+        "where": "✨ Quick prompt / Chat docker"
+      },
+      {
+        "id": "menu-edit",
+        "text": "☰ Right-click a button in the menu docker: ▲ Move up, ▼ Move down, 🖌 Style it in theme edit…, ✕ Remove. Right-click the empty space below the buttons: every docker - click one to add it (✓ = in already; click to take it out), ↺ Back to the first ten. Kept after a restart.",
+        "where": "Floating ☰"
+      },
+      {
+        "id": "menu-theme",
+        "text": "🖌 Theme edit: pick a menu button for its own icon (emoji or picture) and colours; \"All like it\" = every menu button; pick a LIT one for the lit look (button.mdbtn.mdon). The orange ring still shows which dockers are open.",
+        "where": "Floating ☰ / 🖌"
+      },
+      {
+        "id": "menu-kept",
+        "text": "☰ The menu docker stays shown (and where you put it) after closing and reopening bitGen.",
+        "where": "Floating ☰"
+      }
+    ],
     "3.387.0": [
       {
         "id": "menu-dock",

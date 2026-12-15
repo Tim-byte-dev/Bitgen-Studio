@@ -9997,6 +9997,9 @@ function chatAdd(role, text, day) {
        and because a reply that failed (the LLM was down, the model was still
        loading) leaves the question stranded in the transcript with no way to
        run it but retyping it. */
+    /* 3.388.0 (Tim: "when having a chat with a character including sam, don't use copy,retry,generate this buttons"): not while a
+       character answers (🗣 ext/promptdock/pttalk.js) - a talk is a talk */
+    const talking = !!(window.H3Talk && H3Talk.on && H3Talk.on());
     const acts = document.createElement("div");
     acts.className = "cbacts";
     const retry = document.createElement("button");
@@ -10011,7 +10014,7 @@ function chatAdd(role, text, day) {
     cp.onclick = (e) => copyText(text, e.target);
     acts.appendChild(retry);
     acts.appendChild(cp);
-    el.appendChild(acts);
+    if (!talking) el.appendChild(acts);
   }
   box.appendChild(el);
   box.scrollTop = box.scrollHeight;

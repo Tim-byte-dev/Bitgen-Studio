@@ -60,7 +60,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.locator("#qpLog .pamail >> nth=0 >> .pmtext").fill("Hi Ann,\n\nYes - Thursday, with the CoE attached.\n\nTim");
     await p.locator("#qpLog .pamail >> nth=0 >> .pmsave").click();
     await p.waitForFunction(() => /in your Drafts/.test((document.querySelector("#qpLog .pamail") || {}).textContent || ""), null, { timeout: 6000 });
-    const s0 = await ev(() => { const c = document.querySelector("#qpLog .pamail"); return { t: c.textContent, btns: c.querySelectorAll(".pmdraft, .pmsave").length, note: H3QuickPrompt.state().msgs.some((m) => /saved a reply to "Visa letter for Li Wei" in Drafts - not sent/.test(m.text || "")) }; });
+    const s0 = await ev(() => { const c = document.querySelector("#qpLog .pamail"); return { t: c.textContent, btns: c.querySelectorAll(".pmdraft, .pmsave").length, note: H3QuickPrompt.state().msgs.some((m) => m.role === "assistant" && /"Visa letter for Li Wei"/.test(m.text || "") && /Drafts/.test(m.text || "") && !/^\(Tim/.test(m.text || "")) }; });
     check("💾 Save to Drafts: HIS edited text, to the bare address (the comma in the name is harmless), Re: subject, to that account's Drafts - never /send; the card says so and the talk knows",
       drafts.length === 1 && /\/api\/mail\/work\/draft$/.test(drafts[0].url) && drafts[0].body.to === "ann@uni.edu.au" && drafts[0].body.subject === "Re: Visa letter for Li Wei" && /CoE attached/.test(drafts[0].body.text)
       && sends.length === 0 && /💾 in your Drafts - send it from the ✉ Mail docker/.test(s0.t) && s0.note, { drafts, sends, s0 });
@@ -74,7 +74,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("📂 Open in Mail: the ✉ docker is shown, switches to that email's account and selects it (uid 13)", oc.calls.join() === "acc:work,select:13" && oc.shown, oc);
     await p.locator("#qpLog .pamail >> nth=1 >> .pmno").click();
     await p.waitForTimeout(300);
-    const n1 = await ev(() => { const c = document.querySelectorAll("#qpLog .pamail")[1]; return { t: c.textContent, note: H3QuickPrompt.state().msgs.some((m) => /left the email "Leave request" for now/.test(m.text || "")) }; });
+    const n1 = await ev(() => { const c = document.querySelectorAll("#qpLog .pamail")[1]; return { t: c.textContent, note: H3QuickPrompt.state().msgs.some((m) => m.role === "assistant" && /"Leave request"/.test(m.text || "") && !/^\(Tim/.test(m.text || "")) }; });
     check("✗ Not now: the card says so, nothing drafted, and the talk knows", /✗ not now/.test(n1.t) && asked.length === 1 && n1.note, n1);
 
     // the 📅 calendar's ＋ new calendar: the app's own box (Tim 15 Dec - no window.prompt in the desktop app)

@@ -7,7 +7,7 @@
  *   ✗ Don't worry about it -> nothing is added
  * What you decide is told to the Assistant in the talk (its next turn knows), never sent anywhere else.
  *   ensure() -> makes the Assistant character (POST /api/assistant/ensure) and opens the talk with it (H3Talk.talkWith)
- * Pure (Node: scripts/test-assistant382.js): cardHtml(s, i), decisionLine(kind, s, when).
+ * Pure (Node: scripts/test-assistant382.js): cardHtml(s, i); 3.388.0 SAY, niceWhen(start, said, now), sayLine(kind, title, when, o) - her words after a decision.
  */
 (function (root) {
   "use strict";
@@ -25,17 +25,49 @@
       + `<span class="padone dim" style="flex-basis:100%;font-size:11px" hidden></span></div>`;
   }
   /** what the Assistant is told about Tim's decision (its next turn reads it) */
-  function decisionLine(kind, s, when) {
-    if (kind === "ok") return `(Tim agreed: "${s.title}" is in the calendar for ${when || s.said}.)`;
-    if (kind === "move") return `(Tim moved it: "${s.title}" is in the calendar for ${when}.)`;
-    return `(Tim said don't worry about "${s.title}" - not added.)`;
+  /* 3.388.0 (Tim: "instead of (Tim agreed: "Regenerate bitgen-studio GitHub token" is in the calendar for Wed 16 Dec, 10:00 am - 10:30
+   * am.), say something like, no worries tim, i've added "named item" to your calendar for this "date and time" or done added "named item
+   * to your calendar for "this date and time" make it random so it doesn't sound like a programmed response"): what the assistant SAYS
+   * after a card is decided - one of several lines, picked at random (never the same twice in a row), in her words. It is her turn in
+   * the talk (shown, and remembered: it names the item and the time, so her next answer knows). */
+  const SAY = {
+    ok: ['No worries, {tim}, I\'ve added "{t}" to your calendar for {w}.', 'Done - "{t}" is in your calendar for {w}.', 'All sorted. "{t}" is booked in for {w}.',
+      'Easy. I\'ve popped "{t}" in for {w}.', 'Righto, "{t}" is in the diary for {w}.', 'Too easy, {tim} - "{t}" is on for {w}.', 'Done. You\'ve got "{t}" {w}.'],
+    move: ['No worries, I\'ve moved "{t}" to {w}.', 'Done - "{t}" is now {w}.', 'Sorted, "{t}" is in for {w} instead.', 'Righto, I\'ve shifted "{t}" to {w}.', 'Easy - "{t}" moves to {w}.'],
+    no: ['No worries, I\'ll leave "{t}" off.', 'Fair enough - "{t}" can wait.', 'All good, I won\'t add "{t}".', 'Okay, scrapping "{t}" for now.', 'Righto, "{t}" stays off the calendar.'],
+    draft: ['Done - your reply to "{t}" is sitting in Drafts. Send it when you\'re happy.', 'Saved your reply to "{t}" in Drafts, {tim} - over to you to hit send.',
+      'Your reply to "{t}" is in Drafts, ready when you are.', 'Righto, the reply to "{t}" is in Drafts - give it a once-over and send it.'],
+    mailno: ['No worries, I\'ll leave "{t}" for now.', 'Righto, "{t}" can wait.', 'Okay, parking "{t}" for later.', 'All good - "{t}" can sit for a bit.'],
+  };
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  /** "2026-12-16T10:00" + its card's "Wed 16 Dec, 10:00 am - 10:30 am" -> "tomorrow at 10:00 am" / "today at 3:00 pm" / "Fri 18 Dec at
+   *  9:30 am" / "Fri 18 Dec" (all day) - pure */
+  function niceWhen(start, said, now0) {
+    const now = now0 instanceof Date ? now0 : new Date(now0 || Date.now()), m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(String(start || ""));
+    if (!m) return String(said || "").replace(/^(\w{3} \d{1,2} \w{3}), /, "$1 at ").replace(/ - \d{1,2}:\d{2} ?[ap]m$/i, "") || "then";
+    const d = new Date(+m[1], +m[2] - 1, +m[3]), days = Math.round((d - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+    const day = days === 0 ? "today" : days === 1 ? "tomorrow" : `${DAYS[d.getDay()]} ${d.getDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]}`;
+    if (m[4] == null) return day;   // all day
+    const h = +m[4], mi = m[5];
+    return `${day} at ${h % 12 || 12}:${mi} ${h < 12 ? "am" : "pm"}`;
   }
-  const pure = { cardHtml, decisionLine, mailCardHtml: (r, i) => mailCardHtml(r, i) };
+  const lastPick = {};
+  /** what she says - kind ok / move / no / draft / mailno; o.rnd (0..1) and o.last (the index used last time) for tests - pure */
+  function sayLine(kind, title, when, o) {
+    const x = o || {}, L = SAY[kind] || SAY.ok;
+    let i = Math.floor((x.rnd == null ? Math.random() : x.rnd) * L.length) % L.length;
+    const last = x.last != null ? x.last : lastPick[kind];
+    if (L.length > 1 && i === last) i = (i + 1) % L.length;
+    lastPick[kind] = i;
+    return L[i].replace(/\{tim\}/g, x.tim || "Tim").replace(/\{t\}/g, String(title || "it")).replace(/\{w\}/g, String(when || "then"));
+  }
+  const pure = { cardHtml, SAY, niceWhen, sayLine, mailCardHtml: (r, i) => mailCardHtml(r, i) };
   if (typeof module !== "undefined" && module.exports && !root.document) { module.exports = pure; return; }
 
   const api = async (u, body) => { const r = await root.fetch(u, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; };
-  function tell(who, line) {   // the decision goes into the talk's turns, so the Assistant's next answer knows it
-    try { const T = root.H3Talk && root.H3Talk.turns; if (T) { (T[who] = T[who] || []).push({ role: "user", content: line }); } } catch (e) { /* fine */ }
+  function tell(who, line) {   // 3.388.0: what she says after a decision - her turn in the chat docker's talk (shown and remembered)
+    try { const T = root.H3Talk && root.H3Talk.turns; if (T) { (T[who] = T[who] || []).push({ role: "assistant", content: line }); } } catch (e) { /* fine */ }
+    try { if (typeof root.chatAdd === "function") { const el = root.chatAdd("assistant", line); const w = el && el.querySelector(".who"); if (w) w.textContent = who; } } catch (e) { /* fine */ }
   }
   function cards(el, list, who, opt) {   // opt.onDecide(line): where the decision goes (the quick prompt's talk); else H3Talk's turns
     const box = el.querySelector(".ctext") || el;
@@ -48,12 +80,12 @@
       const add = async (ev, kind) => {
         try {
           await api("/api/calendar/event", { cal: "personal", event: { title: s.title, start: ev.start, end: ev.end, allDay: ev.allDay } });
-          done(`✓ in your calendar - ${ev.said}`); (opt && opt.onDecide ? opt.onDecide : (l) => tell(who, l))(decisionLine(kind, s, ev.said));
+          done(`✓ in your calendar - ${ev.said}`); (opt && opt.onDecide ? opt.onDecide : (l) => tell(who, l))(sayLine(kind, s.title, niceWhen(ev.start, ev.said)));
           if (root.H3Calendar && root.H3Calendar.refresh) root.H3Calendar.refresh();
         } catch (e) { done("⚠ " + e.message); }
       };
       q(".paok").onclick = () => add(s, "ok");
-      q(".pano").onclick = () => { done("✗ not added"); (opt && opt.onDecide ? opt.onDecide : (l) => tell(who, l))(decisionLine("no", s)); };
+      q(".pano").onclick = () => { done("✗ not added"); (opt && opt.onDecide ? opt.onDecide : (l) => tell(who, l))(sayLine("no", s.title)); };
       q(".pamove").onclick = () => { q(".pamovebox").hidden = false; q(".pawords").focus(); };
       let parsed = null, t = 0;
       q(".pawords").addEventListener("input", () => {
@@ -91,7 +123,7 @@
     wrap.querySelectorAll(".pamail").forEach((c) => {
       const r = list[+c.dataset.i], q = (k) => c.querySelector(k); if (r.done) return;
       const done = (t) => { r.done = t; const b = q(".pmbtns"); if (b) b.hidden = true; const x = q(".pmbox"); if (x) x.hidden = true; c.insertAdjacentHTML("beforeend", `<span class="padone dim" style="flex-basis:100%;font-size:11px">${esc(t)}</span>`); };
-      q(".pmno").onclick = () => { done("✗ not now"); decided(`(Tim left the email "${r.subject}" for now.)`); };
+      q(".pmno").onclick = () => { done("✗ not now"); decided(sayLine("mailno", r.subject)); };
       q(".pmopen").onclick = async () => {
         const M = root.H3Mail; if (!M) { q(".pmsay").textContent = "the ✉ Mail docker is not loaded"; return; }
         try { if (typeof root.toggleDockGone === "function") { const d = root.document.getElementById("maildock"); if (d && d.classList.contains("dockgone")) root.toggleDockGone("maildock", null); }
@@ -111,7 +143,7 @@
         const text = q(".pmtext").value.trim(); if (!text) { q(".pmsay").textContent = "⚠ nothing to save"; return; }
         try {
           await api(`/api/mail/${encodeURIComponent(r.acc)}/draft`, { to: r.email || r.from, inReplyTo: r.messageId || undefined, subject: /^re:/i.test(r.subject) ? r.subject : "Re: " + r.subject, text });
-          done("💾 in your Drafts - send it from the ✉ Mail docker"); decided(`(Tim saved a reply to "${r.subject}" in Drafts - not sent yet.)`);
+          done("💾 in your Drafts - send it from the ✉ Mail docker"); decided(sayLine("draft", r.subject));
         } catch (e) { q(".pmsay").textContent = "⚠ " + e.message; }
       };
     });

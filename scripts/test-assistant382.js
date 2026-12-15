@@ -34,8 +34,10 @@ check("the calendar block: today and the time, each event with its time, place, 
 check("an empty calendar says so", /- nothing yet/.test(A.contextBlock([], NOW)));
 check("the card: title, the time said back, ✓ Agree / ✎ Another time / ✗ Don't worry about it; a bad time = ✓ off", /✓ Agree/.test(PA.cardHtml(p1.suggestions[0], 0)) && /Tue 15 Dec, 3:00 pm - 3:45 pm/.test(PA.cardHtml(p1.suggestions[0], 0))
   && /✎ Another time/.test(PA.cardHtml(p1.suggestions[0], 0)) && /Don't worry about it/.test(PA.cardHtml(p1.suggestions[0], 0)) && /paok" disabled/.test(PA.cardHtml(p1.suggestions[2], 2)));
-check("what the Assistant is told: agreed / moved / dropped", /agreed: "Dentist" is in the calendar for Tue/.test(PA.decisionLine("ok", p1.suggestions[0])) && /moved it: "Dentist" is in the calendar for Wed/.test(PA.decisionLine("move", p1.suggestions[0], "Wed 16 Dec"))
-  && /don't worry about "Dentist" - not added/.test(PA.decisionLine("no", p1.suggestions[0])));
+// 3.388.0: what she SAYS after a decision (Tim: "no worries tim, i've added …" - random, not a programmed line); her turn in the talk
+check("what the Assistant says: agreed / moved / dropped - the item and the time in her words, never \"(Tim agreed …)\"",
+  /"Dentist"/.test(PA.sayLine("ok", "Dentist", "tomorrow at 3:00 pm")) && /tomorrow at 3:00 pm/.test(PA.sayLine("ok", "Dentist", "tomorrow at 3:00 pm")) && /"Dentist".*Wed 16 Dec|Wed 16 Dec.*"Dentist"/.test(PA.sayLine("move", "Dentist", "Wed 16 Dec"))
+  && /"Dentist"/.test(PA.sayLine("no", "Dentist")) && ![PA.sayLine("ok", "Dentist", "x"), PA.sayLine("move", "Dentist", "x"), PA.sayLine("no", "Dentist")].some((t) => /\(Tim /.test(t)));
 
 // ---- the talk, with a stand-in LLM
 const NAME = "Asst382 Test", OTHER = "Asst382 Other", ENS = "Asst382 Ensure";

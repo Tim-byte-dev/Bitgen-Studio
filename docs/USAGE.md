@@ -13899,7 +13899,8 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
   week?", "am I free on Thursday afternoon?", "find me time for a haircut".
 - When it suggests an event, a **card** comes under its answer: **✓ Agree** puts it in My calendar; **✎ Another time** - type when in
   words (*tuesday at 3pm* = the coming Tuesday) and press **✓ That time**; **✗ Don't worry about it** adds nothing. **Nothing goes
-  into your calendar without your ✓.** What you decided is told to it in the talk, and it remembers what it suggested.
+  into your calendar without your ✓.** After you decide, it says so itself - "No worries, Tim, I've added "Dentist" to your calendar
+  for tomorrow at 3:00 pm." - in a different line each time (3.388.0), and that is its turn in the talk, so it remembers.
 - **✉ Your mail** (3.385.0): she also sees the **✉ Mail docker's** copy of each account's inbox - unread or flagged ⚑ important by the
   mail AI, the last 14 days, the important ones first, 12 at most (it is only as fresh as the docker's last sync, and nothing new is
   signed in to). Ask "anything in my mail?", "what does Ann want?" - she sums it up, and where an email needs an answer a **✉ reply card**
@@ -13931,6 +13932,15 @@ A slim floating docker with one icon button per docker, top to bottom: **🕸 Co
   key, a saved docker set). The menu stays on top of the docker it just opened, so its buttons are always where you click.
 - **🖥 GPU** is dimmed while **Settings ▸ Remote generation ▸ Use remote generation** is off (the GPU docker only exists then) - its
   tooltip says so.
+- **Make it yours** (3.388.0): **right-click a button** - ▲ Move up, ▼ Move down, 🖌 Style it in theme edit…, ✕ Remove. **Right-click
+  the empty space** below the buttons - every docker bitGen has (the bottom and extension dockers, the side dockers, the floating ones);
+  click one to add it at the bottom (✓ = in already - a click takes it out); ↺ Back to the first ten. Kept in this browser.
+- **Icons and colours** (3.388.0): in **🖌 edit theme mode** (or a button's 🖌 Style it in theme edit…) pick a menu button: **This
+  element** = that button alone (a new icon - an emoji or a picture -, its size, its colours); **All like it (button.mdbtn)** = every
+  menu button; pick a **lit** one for **button.mdbtn.mdon** = how lit buttons look. The orange ring that shows a docker is open is drawn
+  over the button, so it stays whatever background you give them.
+- In a **talk with a character** (✨ quick prompt or the chat docker) there are no ⧉ Copy / ↻ Retry / ✨ Generate this buttons; with the
+  bitGen assistant the quick prompt shows them only while it makes something (🖼 Image, 🎬 Video, 🎶 Music …), not in 💬 LLM (3.388.0).
 
 ## Picking, modes and the drawing line in the image editor (2.819.0)
 

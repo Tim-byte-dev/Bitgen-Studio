@@ -144,7 +144,7 @@ const near = (a, b, e) => Math.abs(a - b) <= (e == null ? 1e-3 : e);
     EX.scripts.indexOf("camera.js") === EX.scripts.indexOf("paths.js") + 1 && /C\.addTool\(\{ id: "camera", icon: "🎥"/.test(CJ) && /key: "shift\+c"/.test(CJ)
     && /SecFloat\.add\(\{ id: "camera"/.test(CJ) && /C\.onDraw\(/.test(CJ) && /CP\.frameOnPicture\(/.test(CJ) && /\/api\/campath\/frame\?id=/.test(CJ));
   check("SecFloat.add (any dockable window, kept in docker_status.json floats.<id>); floats.camera in lib/dockerStatus.js",
-    /function add\(spec\)/.test(SF) && /window\.SecFloat = \{ started: true, show, add,/.test(SF) && /const FLOATS = \["basic", "llmtok", "camera"(, "negprompt")?\]/.test(DS)
+    /function add\(spec\)/.test(SF) && /window\.SecFloat = \{ started: true, show, add,/.test(SF) && /const FLOATS = \["basic", "llmtok", "camera"(, "[a-z]+")*\]/.test(DS)
     && JSON.stringify(require("../lib/dockerStatus.js").normalize({}).floats.camera) !== undefined);
 
   // ---- 4 LIVE

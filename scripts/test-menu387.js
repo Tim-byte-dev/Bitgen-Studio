@@ -12,13 +12,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 const rd = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
 const M = require(path.join(ROOT, "static", "menudock.js"));
 
-check("ten items in Tim's order: ComfyUI, Negative, Models, LoRA, Unreal View, Room, Calendar, GPU, Docker, Voice",
-  M.ITEMS.map((i) => i.id).join() === "comfy,neg,models,lora,unreal,room,calendar,gpu,docker,voice", M.ITEMS.map((i) => i.id));
-check("each points at the real docker: bottom dockers by id, floating ones by SecFloat id, ▣ Docker / 🎙 Voice by their own buttons",
-  M.ITEMS.find((i) => i.id === "comfy").dock === "comfydock" && M.ITEMS.find((i) => i.id === "unreal").dock === "ueviewdock" && M.ITEMS.find((i) => i.id === "room").dock === "roomdock"
-  && M.ITEMS.find((i) => i.id === "calendar").dock === "calendardock" && M.ITEMS.find((i) => i.id === "neg").win === "negprompt" && M.ITEMS.find((i) => i.id === "models").win === "modelmgr"
-  && M.ITEMS.find((i) => i.id === "lora").win === "loratrain" && M.ITEMS.find((i) => i.id === "gpu").win === "rgen" && M.ITEMS.find((i) => i.id === "gpu").needs === "remote"
-  && M.ITEMS.find((i) => i.id === "docker").btn === "tDG" && M.ITEMS.find((i) => i.id === "voice").btn === "tVoice");
+check("ten items in Tim's order: ComfyUI, Negative, Models, LoRA, Unreal View, Room, Calendar, GPU, Docker, Voice (3.388.0: keys dock: / win: / btn:)",
+  M.DEFAULT.join() === "dock:comfydock,win:negprompt,win:modelmgr,win:loratrain,dock:ueviewdock,dock:roomdock,dock:calendardock,win:rgen,btn:tDG,btn:tVoice", M.DEFAULT);
+check("…each with bitGen's icon and the docker's name", M.DEFAULT.map((k) => M.KNOWN[k][0] + M.KNOWN[k][1]).join("|") === "🕸ComfyUI|⛔Negative prompt|🧩Model manager|🎓LoRA & fine-tune trainer|🎮Unreal View|👥Room|📅Calendar|🖥GPU|▣Docker|🎙Voice chat");
 check("…and those ids exist in the app (the extension dockers, the SecFloat windows, the buttons)",
   ["comfydock", "ueviewdock", "roomdock", "calendardock"].every((d) => fs.existsSync(path.join(ROOT, "ext", d, "ext.json")))
   && /id: "negprompt"/.test(rd("static", "negprompt.js")) && /id: "modelmgr"/.test(rd("static", "modelmgr.js")) && /id: "loratrain"/.test(rd("static", "loratrain.js"))
@@ -26,21 +22,20 @@ check("…and those ids exist in the app (the extension dockers, the SecFloat wi
 // stateOf on stand-in elements
 const el = (cls) => ({ classList: { contains: (c) => (cls || []).includes(c) } });
 const get = (map) => (id) => map[id] || null;
-const I = (id) => M.ITEMS.find((i) => i.id === id);
-check("stateOf: a bottom docker shows unless .dockgone", M.stateOf(I("calendar"), get({ calendardock: el([]) })) === true && M.stateOf(I("calendar"), get({ calendardock: el(["dockgone"]) })) === false);
-check("…a floating one (#sf-<id>) shows unless .sf-hidden", M.stateOf(I("neg"), get({ "sf-negprompt": el(["secfloat"]) })) === true && M.stateOf(I("neg"), get({ "sf-negprompt": el(["secfloat", "sf-hidden"]) })) === false);
-check("…▣ Docker / 🎙 Voice: their button is .on", M.stateOf(I("voice"), get({ tVoice: el(["on"]) })) === true && M.stateOf(I("voice"), get({ tVoice: el([]) })) === false);
-check("…not in this install = null (the button is dimmed)", M.stateOf(I("room"), get({})) === null);
-const h = M.itemHtml(I("lora"), true, true), h0 = M.itemHtml(I("room"), false, false);
-check("the button: icon only, the docker's name as its tooltip and label, lit = .on + aria-pressed; escaped",
-  /^<button type="button" class="mdbtn on" data-md="lora" title="LoRA &amp; fine-tune trainer" aria-label="LoRA &amp; fine-tune trainer" aria-pressed="true">🎓<\/button>$/.test(h), h);
+check("stateOf: a bottom docker shows unless .dockgone", M.stateOf("dock:calendardock", get({ calendardock: el([]) })) === true && M.stateOf("dock:calendardock", get({ calendardock: el(["dockgone"]) })) === false);
+check("…a floating one (#sf-<id>) shows unless .sf-hidden", M.stateOf("win:negprompt", get({ "sf-negprompt": el(["secfloat"]) })) === true && M.stateOf("win:negprompt", get({ "sf-negprompt": el(["secfloat", "sf-hidden"]) })) === false);
+check("…▣ Docker / 🎙 Voice: their button is .on", M.stateOf("btn:tVoice", get({ tVoice: el(["on"]) })) === true && M.stateOf("btn:tVoice", get({ tVoice: el([]) })) === false);
+check("…not in this install = null (the button is dimmed)", M.stateOf("dock:roomdock", get({})) === null);
+const h = M.itemHtml({ key: "win:loratrain", icon: "🎓", title: "LoRA & fine-tune trainer" }, true, ""), h0 = M.itemHtml({ key: "dock:roomdock", icon: "👥", title: "Room" }, false, "not in this install");
+check("the button: icon only, its own id, the docker's name as its tooltip and label, lit = .on .mdon + aria-pressed; escaped",
+  /^<button type="button" id="md_win_loratrain" class="mdbtn on mdon" data-md="win:loratrain" title="LoRA &amp; fine-tune trainer" aria-label="LoRA &amp; fine-tune trainer" aria-pressed="true">🎓<\/button>$/.test(h), h);
 check("…a docker that is not here: dimmed (disabled) and says so", /disabled/.test(h0) && /\(not in this install\)/.test(h0) && /aria-pressed="false"/.test(h0), h0);
 const S = rd("static", "menudock.js"), IX = rd("static", "index.html"), V = rd("static", "voicechat.js");
 check("the page loads it (after the Voice / Docker scripts); it is a SecFloat docker 'menudock' with the ☰ statusbar button, slim, shown the first time",
   /<script src="\/static\/menudock\.js"><\/script>/.test(IX) && IX.indexOf("/static/menudock.js") > IX.indexOf("/static/voicechat.js") && /SecFloat\.add\(\{ id: ID, title: "☰", w: 54/.test(S) && /minW: 50/.test(S)
   && /sb\.id = "tMenu"/.test(S) && /h3\.menudock\.seen/.test(S) && /#sf-menudock\.secfloat\.df-float\{min-width:50px\}/.test(S));
 check("it watches each docker's class (MutationObserver) and checks every 1.5 s; it comes back on top after opening one (H3FloatZ.raise)",
-  /new MutationObserver/.test(S) && /attributeFilter: \["class"\]/.test(S) && /setInterval\(paint, 1500\)/.test(S) && /H3FloatZ\.raise\(m\)/.test(S));
+  /new MutationObserver/.test(S) && /attributeFilter: \["class"\]/.test(S) && /setInterval\(\(\) => \{ paint\(\); fit\(\); \}, 1500\)/.test(S) && /H3FloatZ\.raise\(m\)/.test(S));
 check("🎙 Voice: its statusbar button goes dark when it closes (painted before paint()'s early return - the panel is removed first)",
   /function paint\(\) \{\n    \{ const b0 = \$\("tVoice"\); if \(b0\) b0\.classList\.toggle\("on", S\.open\); \}/.test(V));
 check("server.js untouched by this feature", !/menudock/.test(rd("misc", "server.js")));

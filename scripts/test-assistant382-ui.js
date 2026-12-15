@@ -43,6 +43,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForFunction(() => document.querySelectorAll("#chatlog .pacard").length === 3, null, { timeout: 8000 });
     const c0 = await ev(() => { const last = [...document.querySelectorAll("#chatlog .cm.assistant")].pop(); return { who: last.querySelector(".who").textContent, text: last.querySelector(".ctext").textContent, cards: [...last.querySelectorAll(".pacard")].map((c) => c.querySelector(".patitle").textContent + " / " + c.querySelector(".pawhen").textContent) }; });
     check("the answer comes under the Assistant's name with a card per suggestion (title, the time said back)", talks === 1 && c0.who === "UI382 Asst" && /three ideas/.test(c0.text) && c0.cards.length === 3 && /UI382 Haircut \/ the day after tomorrow, 11:00 am - 11:30 am/.test(c0.cards[0]), c0);
+    // 3.388.0 (Tim: "when having a chat with a character including sam, don't use copy,retry,generate this buttons")
+    const acts = await ev(() => { const mine = [...document.querySelectorAll("#chatlog .cm.user")].filter((m) => /plan my week/.test(m.textContent)).pop(); return { mine: !!mine, btns: mine ? mine.querySelectorAll(".cbacts button").length : -1 }; });
+    check("in a talk with a character the chat docker puts no ↻ Retry / ⧉ Copy under my message", acts.mine && acts.btns === 0, acts);
     // ✓ Agree
     await p.locator("#chatlog .pacard").nth(0).locator(".paok").click();
     await p.waitForFunction(() => !document.querySelectorAll("#chatlog .pacard")[0].querySelector(".padone").hidden, null, { timeout: 5000 });
@@ -63,8 +66,11 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.locator("#chatlog .pacard").nth(2).locator(".pano").click();
     const no = await ev(async () => ({ done: document.querySelectorAll("#chatlog .pacard")[2].querySelector(".padone").textContent, n: (await (await fetch("/api/calendar/events?from=2020-01-01&to=2035-01-01&cals=personal")).json()).events.filter((o) => o.title === "UI382 Party").length }));
     check("✗ Don't worry about it: nothing added, the card says so", /not added/.test(no.done) && no.n === 0, no);
-    const T = await ev(() => (window.H3Talk.turns["UI382 Asst"] || []).map((t) => t.content).filter((c) => /^\(Tim/.test(c)));
-    check("the Assistant is told each decision in the talk (agreed / moved / dropped)", T.length === 3 && /agreed: "UI382 Haircut"/.test(T[0]) && /moved it: "UI382 Call Sam"/.test(T[1]) && /don't worry about "UI382 Party"/.test(T[2]), T);
+    // 3.388.0: after each decision the Assistant SAYS it (her turn, shown in the chat docker) - not "(Tim agreed …)"
+    const T = await ev(() => (window.H3Talk.turns["UI382 Asst"] || []).filter((t) => t.role === "assistant" && /UI382 (Haircut|Call Sam|Party)/.test(t.content) && !/\?$/.test(t.content)).map((t) => t.content));
+    const shown = await ev(() => [...document.querySelectorAll("#chatlog .msg, #chatlog > div")].map((m) => m.textContent).filter((t) => /"UI382 (Haircut|Call Sam|Party)"/.test(t) && !/✓ Agree|not added|in your calendar -/.test(t)).length);
+    check("after each decision (agreed / moved / dropped) the Assistant says it in her words - her turn in the talk, shown in the chat docker; never \"(Tim …)\"",
+      T.length === 3 && /"UI382 Haircut"/.test(T[0]) && /"UI382 Call Sam"/.test(T[1]) && /"UI382 Party"/.test(T[2]) && !T.some((t) => /^\(Tim/.test(t)) && shown >= 3, { T, shown });
     check("no page errors", errs.length === 0, errs);
   } catch (e) { fail++; console.log("FAIL: crashed - " + (e.stack || e.message)); }
   for (const e of added) { try { await p.evaluate(async (x) => fetch("/api/calendar/event/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cal: x.cal, uid: x.uid }) }), e); } catch { /* gone */ } }

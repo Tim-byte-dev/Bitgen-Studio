@@ -111,6 +111,9 @@
     const x = Math.min(Math.max(r.x, H.x + g), H.x + H.w - g - w), y = Math.min(Math.max(r.y, H.y + g), H.y + H.h - g - h);
     return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
   }
+  /** 3.388.0: ⧉ Copy / ↻ Retry / ✨ Generate this under the messages only while ✨ makes something (image, video, music, 3D, an
+   *  edit) and the bitGen assistant answers - never in 💬 LLM mode, never in a talk with a character (pure) */
+  function actsShown(kind, who) { return !!kind && kind !== "llm" && !String(who || "").trim(); }
   /** 3.348.0 🎭 the who ▾: the assistant, the characters (by name), then ＋ Add new… and ⤓ Import… - the last two (pure) */
   function whoOptions(chars, picked) {
     const e = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -120,7 +123,7 @@
       + ((chars || []).some((c) => c && c.assistant) ? "" : `<option value="__assistant">🗂 Add your assistant (Samantha Guy)…</option>`)   // 3.385.0: not once she is made   // 3.383.0 (Tim: "let the quickprompt docker add the new assistant call her Samantha Guy")
       + `<option value="__new">＋ Add new character…</option><option value="__import">⤓ Import character…</option>`;
   }
-  const api = { CTX, TYPES, HOSTS, promptOf, ctxFromIds, typesFor, startCtx, gmOf, readLines, clampIn, IE_OPS, editOptions, whoOptions };
+  const api = { CTX, TYPES, HOSTS, promptOf, ctxFromIds, typesFor, startCtx, gmOf, readLines, clampIn, IE_OPS, editOptions, whoOptions, actsShown };
   const doc = root.document;
   if (!doc || !doc.getElementById) { if (typeof module !== "undefined" && module.exports) module.exports = api; return; }
 
@@ -180,7 +183,7 @@
     c.innerHTML = `<option value="auto">Auto - ${esc(CTX[S.last] || CTX.general)}</option>` + Object.entries(CTX).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
     c.value = S.auto ? "auto" : S.ctx;
     c.onchange = () => { S.auto = c.value === "auto"; LS.set("auto", S.auto ? "1" : "0"); setCtx(S.auto ? S.last : c.value, true); };
-    $("qpType").onchange = () => { LS.set("type." + S.ctx, $("qpType").value); styles(); };
+    $("qpType").onchange = () => { LS.set("type." + S.ctx, $("qpType").value); styles(); paint(); };   // 3.388.0: the buttons follow the kind
     $("qpStyle2").onfocus = $("qpStyle2").onmousedown = () => styles(true);
     $("qpStyle2").onchange = () => { const src = $(SRC[$("qpType").value]); if (src && src.value !== $("qpStyle2").value) { src.value = $("qpStyle2").value; src.dispatchEvent(new Event("change", { bubbles: true })); } };
     const ta = $("qpText");
@@ -340,13 +343,22 @@
     try { const j = await (await root.fetch("/api/quick/history?ctx=" + encodeURIComponent(ctx))).json(); if (ctx === convo()) { S.msgs = (j.messages || []).slice(-80); paint(); } }
     catch (e) { S.msgs = []; paint(); }
   }
+  /** 3.386.0 / 3.388.0: a character's name tag ("🗂 Sam") and a bubble's words ("Sam is typing" + dots while it answers) */
+  function bubbleTag(m) { return m.who && m.role === "assistant" ? `<span class="qptag" title="${esc(m.who)}">${(S.assistants || []).includes(m.who) ? "🗂" : "🎭"} ${esc(((S.speaks || {})[m.who]) || m.who)}</span>` : ""; }
+  function bubbleText(m) {
+    if (m.thinking && m.who && !m.text) return `${esc(((S.speaks || {})[m.who]) || m.who)} is typing<span class="qptyping" aria-hidden="true"><i></i><i></i><i></i></span>`;
+    return esc(m.text || (m.thinking ? "…thinking" : ""));
+  }
   function bubble(m, i) {
     const cp = `<button type="button" class="ghost" data-qp="copy" data-i="${i}" title="Copy this message">⧉ Copy</button>`;
+    // 3.388.0 (Tim: "when having a chat with a character including sam, don't use copy,retry,generate this buttons, only use these in
+    // image,music or video modes, not llm mode"): a talk is a talk - no buttons under it
+    if (!actsShown(($("qpType") || {}).value, S.who)) return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.thinking ? " thinking" : ""}${m.note ? " note" : ""}" data-i="${i}">${bubbleTag(m)}<span class="qptx">${bubbleText(m)}</span></div>`;
     const acts = m.role === "assistant" ? (m.text && !m.thinking ? `<div class="qpacts"><button type="button" class="ghost" data-qp="gen" data-i="${i}" title="Generate from this reply (its prompt fence, else all of it) - the kind and style below">✨ Generate this</button><button type="button" class="ghost" data-qp="edit" data-i="${i}" title="Put its prompt in the box to change it first">✎</button>${cp}</div>` : "")
       : `<div class="qpacts mine"><button type="button" class="ghost" data-qp="retry" data-i="${i}" title="${m.gen ? "Make it again - the same kind (" + esc(TYPES[m.gen.type] || m.gen.type) + "), the style picked now" : "Ask this again"}">↻ Retry</button>${cp}</div>`;
     if (m.need) return `<div class="qpm assistant" data-i="${i}"><span class="qptx">${esc(m.text)}</span><div class="qpacts"><button type="button" class="ghost" data-qp="usellm" data-i="${i}" title="Give ${esc(m.need)} the LLM picked in the prompt docker as its own (you can change it later - 🧠 beside its name in the chat docker), then ask again">🧠 Use ${esc(llmName() || "the prompt docker's LLM")} for ${esc(m.need)}</button></div></div>`;   // 3.348.0
-    const tag = m.who && m.role === "assistant" ? `<span class="qptag" title="${esc(m.who)}">${(S.assistants || []).includes(m.who) ? "🗂" : "🎭"} ${esc(((S.speaks || {})[m.who]) || m.who)}</span>` : m.gen ? `<span class="qptag">${esc(TYPES[m.gen.type] || m.gen.type)}${m.gen.layers && m.gen.layers.length ? " · ▦ " + esc(m.gen.layers.join(", ")) : ""}${m.gen.style ? " · " + esc(m.gen.style) : ""}${m.gen.to ? " → " + esc(m.gen.to) : ""}</span>` : "";
-    return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.gen ? " gen" : ""}${m.thinking ? " thinking" : ""}" data-i="${i}">${tag}<span class="qptx">${m.thinking && m.who && !m.text ? `${esc(((S.speaks || {})[m.who]) || m.who)} is typing<span class="qptyping" aria-hidden="true"><i></i><i></i><i></i></span>` : ""}${m.thinking && m.who && !m.text ? "" : esc(m.text || (m.thinking ? "…thinking" : ""))}</span>${acts}</div>`;
+    const tag = m.who && m.role === "assistant" ? bubbleTag(m) : m.gen ? `<span class="qptag">${esc(TYPES[m.gen.type] || m.gen.type)}${m.gen.layers && m.gen.layers.length ? " · ▦ " + esc(m.gen.layers.join(", ")) : ""}${m.gen.style ? " · " + esc(m.gen.style) : ""}${m.gen.to ? " → " + esc(m.gen.to) : ""}</span>` : "";
+    return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.gen ? " gen" : ""}${m.thinking ? " thinking" : ""}" data-i="${i}">${tag}<span class="qptx">${bubbleText(m)}</span>${acts}</div>`;
   }
   /** ↻ Retry: a chat turn asked again; a generate made again (its kind picked back if this docker has it) */
   function retry(m) {
@@ -373,9 +385,10 @@
       if (m.mail) root.H3Assistant.mailCards(el, m.mail, m.who, { onDecide: (line) => decide(m.who, line) }); });   // 3.385.0 ✉
     L.scrollTop = L.scrollHeight;
   }
+  // 3.388.0: what the assistant says after a card is decided is HER message (ptassistant.js sayLine), saved as her turn
   function decide(who, line) {
-    if (who === S.who) { S.msgs.push({ role: "user", text: line, note: true }); }
-    root.fetch("/api/quick/decide", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: who, text: line }) }).catch(() => {});
+    if (who === S.who) { S.msgs.push({ role: "assistant", text: line, who }); }
+    root.fetch("/api/quick/decide", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: who, text: line, role: "assistant" }) }).catch(() => {});
     root.setTimeout(paint, 0);
   }
   const say = (t, bad) => { const m = $("qpMsg"); if (m) { m.textContent = t || ""; m.style.color = bad ? "#ff8a80" : ""; } };
