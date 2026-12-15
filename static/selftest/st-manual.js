@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.391.0", "inv-items", "a script here would change your own Home inventory - test-inv391-ui clicks every step (new item, − to low, the Low filter, 🏢 cost / price, 📋 stocktake) on the dev tree and puts it back");
+  M("3.391.0", "inv-shop", "a script here would change your own shopping list - test-inv391-ui types, ticks, un-ticks, clears and ✕'s on the dev tree and puts it back");
+  M("3.391.0", "app-shop", "needs your phone with the new build - test-shop391-ui runs the app in a browser paired with this PC against the REAL inventory (tap = bought, counted in on the PC)");
   M("3.390.0", "char-voiceclone", "hearing the clone needs OmniVoice on your computer - test-voiceclone390-ui drags a selection on a real clip, saves the REAL clone (cut by ffmpeg) and picks it; the transcriber and the spoken line are stand-ins");
   M("3.389.0", "sam-voice", "needs OmniVoice on your computer to hear her - test-voice389-ui designs, picks and tries a voice with a stand-in line; test-app389 checks the voice is saved and picked");
   M("3.389.0", "app-sam-chat", "needs your phone with the new build - test-app389-ui runs the app in a browser paired with this PC (typing, her cards, her voice, the real calendar); 🎙 needs a real microphone");

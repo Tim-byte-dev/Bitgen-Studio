@@ -892,6 +892,7 @@
     return relayFile(path).then(function (b) { return URL.createObjectURL(b); });
   }
   if (window.BGSam) BGSam.mount({ api: api, record: record, sendVoice: sendVoice, speak: speak, hush: hush, soundUrl: soundUrl });
+  if (window.BGShop) BGShop.mount({ api: api });                            // 3.391.0: 🧺 the shopping list (lib/shop.js)
   function setKind(k) { var b = document.querySelector('#kindSeg button[data-kind="' + k + '"]'); if (b && S.kind !== k) b.click(); }
   /** make it with the Create screen: its kind, the prompt, (a song: written first), Generate */
   function makeIt(kind, text) {

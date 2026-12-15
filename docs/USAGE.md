@@ -13940,6 +13940,9 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
     *tomorrow 9:30 for 2 hours*) -> 📅 Add it; tap an event ▸ ✕ Delete (asked first).
   - **✉ Mail** - your ✉ accounts' inbox (↻ Check fetches new mail); tap one to read it; **✍ Draft a reply** (your PC's AI) or **✏
     Write one** -> 💾 Save to Drafts / **📤 Send** - it always asks "Send this to …?" first; **🗂 Ask Sam** about it.
+  - **🧺 List** (3.391.0) - the shopping list of 🏠 Home or a business (pick it at the top - kept for next time), to tick off in the
+    shop: **tap a line** = bought (your PC counts it in), tap again = not bought; type what you need + **＋** (or Enter); **Running
+    low: ＋ …** adds what is low; **✕** takes a line off, **🧹 Clear the bought**. The same list as 📒 Accounts ▸ 🧺 Shopping.
   Away from home it works the same way through Cloudflare or the relay, like the rest of the app.
 
 ## ☰ The menu docker - icon buttons for the other dockers (3.387.0)
@@ -15823,6 +15826,29 @@ own books, kept on this computer (accounting/<business>/books.json).
 
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
+
+## 🧺 Shopping list and 📦 inventory - your 🏠 Home and each business (3.391.0)
+
+Two new tabs at the end of the 📒 **Accounts** docker. They have their **own picker**: **🏠 Home** (groceries, household things),
+**🏢 My business**, and each business whose details you keep. Home is never part of any books, and each business keeps its own
+list and stock (beside its books, in `accounting/<business>/inventory.json`; Home in `home/inventory.json`).
+
+- **📦 Inventory** - the things you want to keep track of. **＋ New item**: a name, the unit (each, pack, kg, g, L, mL, dozen, box,
+  bottle, can, roll, bag), what kind it is, **on hand now**, **reorder at** (empty = never) and **buy how many then**, ♥ if you like
+  it, where it comes from; a business item also has its SKU, its **cost** and its **price** (each, including GST). On every line:
+  **−** used one, **＋** bought one, **🧺** put it on the shopping list, **✎** change it, **🗑** delete it (and its history). **All /
+  Low / ♥ Liked** filter the list; a low item has a red edge and a **LOW** stamp. **📋 Stocktake** turns the on-hand column into
+  boxes - type what is really there and **💾 Save the count** (only the ones that changed are kept). **🕘 Lately** shows the last
+  movements: bought, used, counted, bought from the list. A Home item never goes below 0 - using more than is there takes the last
+  of it; a business item refuses it and asks you to count it.
+- **🧺 Shopping** - type what you need and press Enter (or **＋ Add**, with how many). A name you keep as an item is linked to it (its
+  unit, its "buy how many"); the same thing again adds to its line instead of a second one. **An item that drops to its reorder
+  level goes on the list by itself**, tagged *running low*; **Running low:** above the list offers any low item that is not on it (＋
+  one, or ＋ All of them). **Tick a line when it is bought**: an item's quantity comes in (a "bought" movement); tick it again and
+  that is taken back. **✕** takes a line off, **🧹 Clear the bought** tidies the list.
+- What you buy and use is kept with its date - the next releases use it: a receipt or invoice line with an item moves the
+  business's stock **and** its books, and 🗂 Sam learns what you run out of and how often you buy things.
+- **📱 On your phone**: 🗂 Sam ▸ **🧺 List** (below).
 
 ## ✍ Invoices and quotes in Accounts (2.878.0)
 

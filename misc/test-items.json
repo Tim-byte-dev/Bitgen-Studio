@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.391.0": [
+      {
+        "id": "inv-items",
+        "text": "📒 Accounts ▸ 📦 Inventory (🏠 Home picked): ＋ New item - Milk, L, on hand 2, reorder at 1, buy how many 2, ♥. Press − once: 1 L left = LOW, and it is on the 🧺 list by itself. 📋 Stocktake: type 5, 💾 Save the count. Pick 🏢 My business - its own items, with cost and price.",
+        "where": "📒 Accounts ▸ 📦 Inventory"
+      },
+      {
+        "id": "inv-shop",
+        "text": "📒 Accounts ▸ 🧺 Shopping: type Bread + Enter, Coffee with 2 + ＋ Add, Bread again (adds to its line). Tick Milk = bought (on hand goes up by its quantity), tick it again = taken back. ✕ a line, 🧹 Clear the bought. Running low: ＋ adds low items.",
+        "where": "📒 Accounts ▸ 🧺 Shopping"
+      },
+      {
+        "id": "app-shop",
+        "text": "📱 Phone app (build it again: Settings ▸ General ▸ Remote ▸ 📱 The bitGen app) ▸ 🗂 Sam ▸ 🧺 List: the same list as the PC; tap a line in the shop = bought (the PC counts it in), tap again = not bought; ＋ add; pick 🏠 Home or a business at the top.",
+        "where": "📱 bitGen app ▸ 🗂 Sam ▸ 🧺 List"
+      }
+    ],
     "3.390.0": [
       {
         "id": "char-voiceclone",

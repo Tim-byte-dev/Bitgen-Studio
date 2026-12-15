@@ -33,6 +33,7 @@ FILES=$(find . -type f \
   ! -path "./.git/*" \
   ! -path "./workspace/*" ! -path "./projects/*" ! -path "./styles/*" \
   ! -path "./music/*" \
+  ! -path "./home/*" ! -path "./calendar/*" ! -path "./accounting/*" \
   ! -path "./langpacks/*" \
   ! -path "./mail/*" \
   ! -path "./runpod/*" \

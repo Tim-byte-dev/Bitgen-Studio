@@ -84,10 +84,10 @@
 
   function part(p) {
     st.part = p; lsSet("part", p);
-    ["chat", "cal", "mail"].forEach(function (n) { $("sam-" + n).hidden = n !== p; });
+    ["chat", "cal", "mail", "shop"].forEach(function (n) { $("sam-" + n).hidden = n !== p; });   // 3.391.0: 🧺 (lib/shop.js)
     [].forEach.call(document.querySelectorAll("#samSeg button"), function (b) { b.classList.toggle("on", b.dataset.p === p); });
     note("");
-    if (p === "chat") loadChat(); else if (p === "cal") loadCal(); else loadMail();
+    if (p === "chat") loadChat(); else if (p === "cal") loadCal(); else if (p === "shop") { if (root.BGShop) root.BGShop.open(); } else loadMail();
   }
   function open() { if (!X) return; part(st.part || "chat"); }
 

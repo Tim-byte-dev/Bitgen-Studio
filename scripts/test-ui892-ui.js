@@ -65,6 +65,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("the parts: 'left to split $44.00' after the first, + a part, '✔ adds up'; each part's tax from its account (GST, GST, GST-free)", /left to split \$44\.00/.test(left1) && f1.left === "✔ adds up" && f1.tax === "GST,GST,FRE", { left1, f1 });
     await p.fill("#acbParty", "Officeworks");
     await p.click("#acDlgOk"); await closed();
+    // 3.391.0: the books are reloaded AFTER the dialog closes - wait for the receipt instead of reading once (1 in 3 runs read too early)
+    await p.waitForFunction(() => H3Accounts.state().books.docs.some((d) => d.kind === "receipt" && d.party === "Officeworks"), null, { timeout: 8000 }).catch(() => {});
     const rc = await ev(() => { const r = H3Accounts.state().books.docs.find((d) => d.kind === "receipt" && d.party === "Officeworks"); return r && [r.lines.length, r.total, r.gst, r.paidFrom].join(); });
     check("...saved: one paid receipt, 3 lines, $110.00 with $9.00 GST, from 1100", rc === "3,11000,900,1100", rc);
     // ⚙ Rules

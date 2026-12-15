@@ -57,6 +57,8 @@ output/
 styles/
 # 3.381.0: 📅 the calendars (lib/calendarStore.js) - your own events, never in the repo
 calendar/
+# 3.391.0: 🏠 your Home inventory + shopping list (lib/inventory.js) - never in the repo
+/home/
 /joinery/
 graphs/
 # pose_sheets/ is the user's own pose sheets for the Character creator (2.577.0) - made on first use

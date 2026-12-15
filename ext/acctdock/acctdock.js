@@ -47,7 +47,8 @@
     });
   }
   const TABS = [["summary", "Summary"], ["docs", "Documents"], ["journals", "Journals"], ["ledger", "Ledger"], ["tb", "Trial Balance"], ["pl", "Profit & Loss"],
-    ["bs", "Balance Sheet"], ["bas", "BAS"], ["bank", "🏦 Bank"], ["jobs", "Jobs"], ["accounts", "Accounts"]];
+    ["bs", "Balance Sheet"], ["bas", "BAS"], ["bank", "🏦 Bank"], ["jobs", "Jobs"], ["accounts", "Accounts"],
+    ["shop", "🧺 Shopping"], ["inv", "📦 Inventory"]];   // 3.391.0: 🏠 Home + each business (acctinv.js - never in the books)
   const pure = { dollars, filterDocs, FILTERS, TABS };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
 
@@ -170,6 +171,9 @@
   const ctx = () => ({ S, api, qs, esc, dollars, N, head, dialog, msg, show, refresh, loadBooks, yes, accOpts, jobOpts, todayStr, store });
   const VIEWS = {
     async bank() { return root.H3AcctBank ? root.H3AcctBank.view(ctx()) : `<div class="acnote">${esc("The bank tab did not load.")}</div>`; },
+    // 3.391.0: 🧺 the shopping list + 📦 the inventory of 🏠 Home and each business (acctinv.js, window.H3AcctInv)
+    async shop() { return root.H3AcctInv ? root.H3AcctInv.shop(ctx()) : `<div class="acnote">${esc("The shopping tab did not load.")}</div>`; },
+    async inv() { return root.H3AcctInv ? root.H3AcctInv.inv(ctx()) : `<div class="acnote">${esc("The inventory tab did not load.")}</div>`; },
     async summary() {
       const s = await report("summary"), bas = s.gst;
       const card = (k, v, sub) => `<div class="accard"><div class="k">${esc(k)}</div><div class="v">$${dollars(v)}</div><div class="s">${esc(sub || "")}</div></div>`;
@@ -447,6 +451,7 @@
       try {
         let x;
         if (S.tab === "bank" && root.H3AcctBank && (await root.H3AcctBank.click(e, ctx()))) return;
+        if ((S.tab === "shop" || S.tab === "inv") && root.H3AcctInv && (await root.H3AcctInv.click(e, ctx()))) return;   // 3.391.0
         if ((x = one("[data-filter]"))) { S.filter = x.dataset.filter; return show(); }
         if ((x = one("[data-file]"))) { e.stopPropagation(); return root.open("/api/accounts/file/" + encodeURIComponent(x.dataset.file) + "?biz=" + encodeURIComponent(S.biz), "_blank"); }
         if ((x = one("[data-csv]"))) { e.stopPropagation(); return root.open("/api/accounts/csv?" + reportQ(x.dataset.csv), "_blank"); }

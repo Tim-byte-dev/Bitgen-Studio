@@ -170,7 +170,7 @@
 
 <!-- 3.389.0: 🗂 SAM - talk with your assistant, your 📅 calendar and your ✉ mail (lib/sam.js) -->
 <section id="v-sam" class="view" hidden>
-  <div id="samSeg" class="seg"><button type="button" data-p="chat" class="on">💬 <span id="samTab">Sam</span></button><button type="button" data-p="cal">📅 Calendar</button><button type="button" data-p="mail">✉ Mail</button></div>
+  <div id="samSeg" class="seg"><button type="button" data-p="chat" class="on">💬 <span id="samTab">Sam</span></button><button type="button" data-p="cal">📅 Calendar</button><button type="button" data-p="mail">✉ Mail</button><button type="button" data-p="shop">🧺 List</button></div>
   <p id="samMsg" class="msg"></p>
   <div id="sam-chat">
     <button id="samMake" class="btn go big" type="button" hidden>🗂 Make Sam</button>
@@ -195,6 +195,15 @@
     <div class="row"><select id="samAcc" hidden aria-label="Account" style="flex:1;width:auto"></select><button id="samMailRe" class="btn small" type="button">↻ Check</button></div>
     <div id="samMailList"></div>
   </div>
+  <!-- 3.391.0: 🧺 the shopping list of 🏠 Home or a business, ticked off in the shop (lib/shop.js) -->
+  <div id="sam-shop" hidden>
+    <div class="row"><select id="shopSet" aria-label="Whose list" style="flex:1;width:auto"></select><button id="shopRe" class="btn small" type="button" aria-label="Refresh">↻</button></div>
+    <div class="row shopin"><input id="shopName" type="text" maxlength="80" list="shopNames" placeholder="What do you need?" aria-label="What do you need" autocomplete="off"><input id="shopQty" type="number" min="0" step="any" placeholder="1" aria-label="How many"><button id="shopAdd" class="btn go" type="button" aria-label="Add">＋</button></div>
+    <datalist id="shopNames"></datalist>
+    <div id="shopLow" class="shoplow"></div>
+    <div id="shopList"></div>
+    <button id="shopClear" class="btn small" type="button" hidden>🧹 Clear bought</button>
+  </div>
 </section>
 
 <nav id="tabs">
@@ -212,7 +221,7 @@
 <script src="lib/net.js"></script>
 <script src="lib/voicestream.js"></script>
 <script src="lib/wake.js"></script>
-<script src="lib/sam.js"></script><!-- 3.389.0: 🗂 Sam, 📅 calendar, ✉ mail --><!-- 2.927.0: 👂 "Hi Gemma" -->
+<script src="lib/sam.js"></script><script src="lib/shop.js"></script><!-- 3.391.0: 🧺 --><!-- 3.389.0: 🗂 Sam, 📅 calendar, ✉ mail --><!-- 2.927.0: 👂 "Hi Gemma" -->
 <script src="app.js"></script>
 </body>
 </html>
