@@ -1,0 +1,1 @@
+package android; public final class Manifest { public static final class permission { public static final String ACCESS_FINE_LOCATION="a", ACCESS_COARSE_LOCATION="b", ACCESS_BACKGROUND_LOCATION="c", POST_NOTIFICATIONS="d"; } }

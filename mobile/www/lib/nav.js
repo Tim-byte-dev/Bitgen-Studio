@@ -205,8 +205,35 @@
   /** the tab shown (or not): the map and the dot while it is shown; while a route is followed the dot keeps moving anyway */
   function shown(on) {
     st.shown = !!on;
-    if (on) { mapOn(); watchOn(); setTimeout(function () { if (st.map) st.map.invalidateSize(); }, 60); if (st.nav) lock(); }
+    if (on) { mapOn(); watchOn(); if ($("navDevs") && $("navDevs").open) loadDevs(); setTimeout(function () { if (st.map) st.map.invalidateSize(); }, 60); if (st.nav) lock(); }
     else if (!st.nav) watchOff();
+  }
+  /* 3.402.0: 📟 DEVICES - the finder phones (the native bitGen Finder app): where each is, 🔔 Ring / ■ Stop, 📍 on the map, 🗺 Go there */
+  function devLine(d) {
+    var l = d.last;
+    return '<div class="navdev" data-id="' + esc(d.id) + '"><span class="nd">📟 <b>' + esc(d.name) + "</b><br><span class=\"dim\">" + (l ? esc(d.age) + (l.acc ? " · ±" + l.acc + " m" : "") + (l.battery != null ? " · 🔋" + l.battery + "%" : "") : d.sharing ? "no position yet" : "not sharing") + "</span></span>"
+      + '<button type="button" class="btn small devRing' + (d.ring && d.ring.on ? " ringing" : "") + '">' + (d.ring && d.ring.on ? "■ Stop" : "🔔 Ring") + "</button>"
+      + (l ? '<button type="button" class="btn small devSee" title="Show it on the map">📍</button><button type="button" class="btn small devGo" title="Find the way there">🗺</button>' : "") + "</div>";
+  }
+  function loadDevs() {
+    var box = $("navDevList"); if (!box || !X) return Promise.resolve();
+    return X.api("/api/phone?since=1").then(function (j) {
+      var D = ((j && j.devices) || []).filter(function (d) { return d.kind === "finder"; }); st.devs = D;
+      box.innerHTML = D.length ? D.map(devLine).join("") : '<p class="msg">No finder phones yet - on the PC: 📱 Phone ▸ ＋ 📟 Finder phone, then the bitGen Finder app on the other phone.</p>';
+      paintDevs();
+    }, function (e) { box.innerHTML = '<p class="msg bad">' + esc(e.message) + "</p>"; });
+  }
+  function paintDevs() {
+    var L = root.L; if (!st.map || !L) return;
+    if (st.devLayer) st.map.removeLayer(st.devLayer);
+    st.devLayer = L.layerGroup((st.devs || []).filter(function (d) { return d.last; }).map(function (d) { return L.circleMarker([d.last.lat, d.last.lng], { radius: 8, color: "#fff", weight: 2, fillColor: "#8e44ad", fillOpacity: 1 }).bindTooltip("📟 " + d.name); })).addTo(st.map);
+  }
+  function devClick(e) {
+    var row = e.target.closest(".navdev"); if (!row) return;
+    var d = (st.devs || []).find(function (x) { return x.id === row.dataset.id; }); if (!d) return;
+    if (e.target.closest(".devRing")) { var on = !(d.ring && d.ring.on); X.api("/api/phone/" + encodeURIComponent(d.id) + "/ring", { method: "POST", json: { on: on } }).then(function () { note(on ? "🔔 " + d.name + " rings when it next reports (within a minute)" : "■ Stopped"); return loadDevs(); }, function (er) { note(er.message, "bad"); }); }
+    if (e.target.closest(".devSee") && d.last && st.map) { st.follow = false; paintFollow(); st.map.setView([d.last.lat, d.last.lng], 17); }
+    if (e.target.closest(".devGo") && d.last) go(d.last.lat.toFixed(6) + "," + d.last.lng.toFixed(6));
   }
   function mount(ctx) {
     X = ctx; st.voice = lsGet("voice", "1") !== "0"; setMode(lsGet("mode", "drive"));
@@ -222,6 +249,8 @@
     $("navEnd").onclick = function () { clearRoute(); };
     $("navList").onclick = function () { var s = $("navSteps"); s.hidden = !s.hidden; paintSteps(st.nav ? state(st.nav, st.fix || { lat: st.nav.path[0][0], lng: st.nav.path[0][1] }, st.last).k : -1); };
     document.addEventListener("visibilitychange", function () { if (!document.hidden && st.nav) lock(); });
+    var dv = $("navDevs"); if (dv) { dv.addEventListener("toggle", function () { if (dv.open) loadDevs(); }); $("navDevList").addEventListener("click", devClick); }   // 3.402.0 📟
+    setInterval(function () { if (st.shown && dv && dv.open) loadDevs(); }, 10000);
   }
-  root.BGNav = { mount: mount, shown: shown, go: go, end: function () { clearRoute(); }, state: function () { return st; }, pure: pure, _fix: function (p) { onFix({ coords: { latitude: p.lat, longitude: p.lng, accuracy: p.acc || 5 } }); } };
+  root.BGNav = { mount: mount, shown: shown, go: go, devs: loadDevs, end: function () { clearRoute(); }, state: function () { return st; }, pure: pure, _fix: function (p) { onFix({ coords: { latitude: p.lat, longitude: p.lng, accuracy: p.acc || 5 } }); } };
 })(typeof window !== "undefined" ? window : this);

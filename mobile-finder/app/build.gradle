@@ -1,0 +1,15 @@
+// bitGen Finder (3.402.0): no libraries at all - only Android itself (compileSdk 36 / build-tools 36, as the bitGen app)
+plugins { id 'com.android.application' }
+android {
+    namespace 'au.com.tigerart.bitgen.finder'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'au.com.tigerart.bitgen.finder'
+        minSdk 26
+        targetSdk 36
+        versionCode (project.findProperty('bgVersionCode') ?: '1') as int
+        versionName '1.0'
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    buildTypes { release { minifyEnabled false } }
+}

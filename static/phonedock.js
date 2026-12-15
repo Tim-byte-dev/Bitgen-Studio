@@ -59,7 +59,11 @@
       + '<button type="button" class="ghost" id="phAsk" title="Ask the phone for its position now (it reports every 5 s for 3 minutes)">📍 Where now?</button>'
       + '<button type="button" class="ghost" id="phRoute" title="The way from home to the phone (Google Routes API on your key - counted; without the key: Google Maps)">🗺 Route from home</button>'
       + '<select id="phTrail" title="Where it has been"><option value="86400000">🕘 Today</option><option value="604800000">🕘 7 days</option><option value="2592000000">🕘 30 days</option><option value="0">No trail</option></select>'
-      + '<button type="button" class="ghost" id="phClear" title="Forget where this phone has been">🧹</button><button type="button" class="ghost" id="phName" title="Name this phone">✎</button></div>'
+      + '<button type="button" class="ghost" id="phClear" title="Forget where this phone has been">🧹</button><button type="button" class="ghost" id="phName" title="Name this phone">✎</button>'
+      // 3.402.0: 📟 a second phone with the native bitGen Finder app (mobile-finder/) - its own key: it can only report and stop its ring
+      + '<button type="button" class="ghost" id="phAddFinder" title="A second phone with the bitGen Finder app: this gives a code to type on it (on this Wi-Fi)">＋ 📟 Finder phone</button>'
+      + '<button type="button" class="ghost" id="phForget" hidden title="Unpair this finder phone - its key stops working, its trail is forgotten">🗑</button></div>'
+      + '<div class="phnote" id="phFinderCode" hidden></div>'
       + '<div class="phroute" id="phRouteTxt"></div><div class="phmap" id="phMap"></div>'
       + '<div class="phfoot"><label>Map <select id="phEngine"><option value="osm">OpenStreetMap (free)</option><option value="google">Google (your key)</option></select></label><span id="phUse"></span></div>'
       + '<div class="phnote" id="phMsg"></div>';
@@ -70,7 +74,8 @@
   function paint() {
     var D = (S.data && S.data.devices) || [], d = dev();
     if (d) S.dev = d.id;
-    $("phDevs").innerHTML = D.length > 1 ? D.map(function (x) { return '<button type="button" data-phdev="' + esc(x.id) + '" class="' + (x.id === S.dev ? "on" : "") + '">' + esc(x.name) + "</button>"; }).join("") : "";
+    $("phDevs").innerHTML = D.length > 1 ? D.map(function (x) { return '<button type="button" data-phdev="' + esc(x.id) + '" class="' + (x.id === S.dev ? "on" : "") + '">' + (x.kind === "finder" ? "📟 " : "📱 ") + esc(x.name) + "</button>"; }).join("") : "";
+    $("phForget").hidden = !(d && d.kind === "finder");   // 3.402.0
     $("phStat").textContent = statusText(d);
     var r = $("phRing"), ringing = !!(d && d.ring && d.ring.on);
     r.textContent = ringing ? "■ Stop ringing" : "🔔 Ring"; r.classList.toggle("ringing", ringing);
@@ -114,6 +119,25 @@
     var d = dev();
     if ((x = t.closest("[data-phdev]"))) { S.dev = x.dataset.phdev; S.route = null; $("phRouteTxt").textContent = ""; paint(); return; }
     if (t.id === "phRing" && d) { var on = !(d.ring && d.ring.on); api("/api/phone/" + d.id + "/ring", { on: on }).then(function () { msg(on ? "🔔 " + d.name + " rings when it next reports (5 s - 1 min)" : "■ stopped"); return refresh(); }, function (er) { msg("✗ " + er.message); }); }
+    // 3.402.0 📟 ＋ a finder phone: a 6-digit code (10 minutes) + this PC's address, typed into the bitGen Finder app on the same Wi-Fi
+    if (t.id === "phAddFinder") {
+      Promise.resolve(typeof root.askText === "function" ? root.askText("📟 A finder phone", "A name for it", "Spare phone") : "Spare phone").then(function (name) {
+        if (name == null) return;
+        return api("/api/phone/finder/new", { name: name || "Spare phone" }).then(function (j) {
+          var b = $("phFinderCode"); b.hidden = false;
+          b.innerHTML = "📟 On the finder phone (on this Wi-Fi), open <b>bitGen Finder</b> and type<br>the PC's address <b>" + esc((j.hosts && j.hosts[0]) || "this PC's IP:8311") + "</b>"
+            + (j.hosts && j.hosts.length > 1 ? ' <span class="dim">(or ' + esc(j.hosts.slice(1).join(", ")) + ")</span>" : "") + " and the code <b style=\"font-size:1.3em;letter-spacing:.15em\">" + esc(j.code) + "</b> <span class=\"dim\">(10 minutes)</span>"
+            + (j.remote ? "" : '<br>⚠ Turn on Settings ▸ General ▸ Remote access first - the PC only listens on the Wi-Fi then.')
+            + '<br><span class="dim">Away from home it reports through the relay / Cloudflare tunnel you use for the bitGen app (Settings ▸ General ▸ Remote ▸ Away).</span>';
+          setTimeout(refresh, 15000);
+        });
+      }).catch(function (er) { msg("✗ " + er.message); });
+    }
+    if (t.id === "phForget" && d && d.kind === "finder") {
+      if (!t.dataset.sure) { t.dataset.sure = "1"; t.textContent = "🗑 Sure? unpair " + d.name; return; }
+      delete t.dataset.sure; t.textContent = "🗑";
+      fetch("/api/phone/" + encodeURIComponent(d.id), { method: "DELETE" }).then(function () { msg("🗑 " + d.name + " unpaired - its key no longer works"); S.dev = "app"; return refresh(); }, function (er) { msg("✗ " + er.message); });
+    }
     if (t.id === "phAsk" && d) api("/api/phone/" + d.id + "/ask", {}).then(function () { msg("📍 asked - " + d.name + " answers when it next reports"); return refresh(); }, function (er) { msg("✗ " + er.message); });
     if (t.id === "phRoute" && d) {
       $("phRouteTxt").textContent = "🗺 working out the way…";

@@ -1,6 +1,33 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.402.0": [
+      {
+        "id": "finder-build",
+        "text": "Build mobile-finder/ with Anvil (or Android Studio) - see mobile-finder/README.md - and install the APK on the second phone. If the build fails, send the error lines (it could not be compiled with the real Android SDK in the build sandbox).",
+        "where": "Anvil + the second phone"
+      },
+      {
+        "id": "finder-pair",
+        "text": "PC: 📱 Phone ▸ ＋ 📟 Finder phone ▸ a name -> the PC's address + a 6-digit code. Second phone, same Wi-Fi: bitGen Finder ▸ type both ▸ Pair; allow location 'all the time' + notifications + Keep it running. The docker shows a 📟 chip with its position and battery.",
+        "where": "📱 Phone docker + bitGen Finder"
+      },
+      {
+        "id": "finder-ring",
+        "text": "Put the second phone on SILENT. 📱 Phone ▸ its 📟 chip ▸ 🔔 Ring: within a minute it rings at alarm volume with a full-screen STOP; STOP there (or ■ on the PC) ends it and the PC's button goes back.",
+        "where": "📱 Phone docker + the second phone"
+      },
+      {
+        "id": "finder-fold",
+        "text": "On the Fold (rebuild the bitGen APK): 🗺 Map ▸ 📟 Devices - the finder phone with its age / battery; 🔔 Ring rings it, 📍 shows it on the map, 🗺 finds the way there.",
+        "where": "bitGen app ▸ 🗺 Map"
+      },
+      {
+        "id": "finder-away",
+        "text": "Take the second phone off the Wi-Fi (mobile data) with the relay or Cloudflare on for the bitGen app: it keeps reporting (the finder app says 'via relay' / 'via tunnel') and still rings.",
+        "where": "bitGen Finder away from home"
+      }
+    ],
     "3.401.0": [
       {
         "id": "mind-notes",

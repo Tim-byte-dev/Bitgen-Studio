@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.402.0", "finder-build", "needs the Android SDK and Anvil on your PC - the build sandbox compiled the app against stand-in Android classes only; test-finder402-java runs its Java (sealed boxes, JSON, the link) against the studio");
+  M("3.402.0", "finder-pair", "needs your second phone - test-finder402-ui adds a finder in the 📱 docker, claims its code the way the app does and checks the chip");
+  M("3.402.0", "finder-ring", "needs your second phone - test-finder402-ui / -java ring it from the PC and see its check-in say so and its STOP end it");
+  M("3.402.0", "finder-fold", "needs your phones - test-nav400-ui lists a finder under the app's map, rings it and shows it on the map");
+  M("3.402.0", "finder-away", "needs a phone off the Wi-Fi - test-finder402 seals its check-in and STOP with its own relay key and has lib/relayLink.js answer them");
   M("3.401.0", "mind-notes", "would write into your own characters' files - test-mind401-ui adds / removes lines in a test character's tabs and checks the files");
   M("3.401.0", "mind-mistakes", "needs an LLM on a character - test-mind401 checks the correction reaches its prompt early and labelled");
   M("3.401.0", "mind-knowledge", "would change your characters' knowledge - test-mind401 / -ui add, edit, remove and show the 🌱 proposals");

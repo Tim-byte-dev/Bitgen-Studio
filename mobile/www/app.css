@@ -223,3 +223,9 @@ body.wide .samin { left: auto; width: calc(100% - min(462px, 45%)); }
 .navstep { padding: 6px 2px; border-bottom: 1px solid var(--line); font-size: .9rem; }
 .navstep.on { color: var(--tiger); }
 .navstep.past { opacity: .5; }
+/* 3.402.0: 📟 Devices under the map */
+.navdevs { margin-top: 4px; }
+.navdevs summary { cursor: pointer; color: var(--dim); padding: 4px 0; }
+.navdev { display: flex; gap: 6px; align-items: center; padding: 4px 0; border-top: 1px solid var(--line); }
+.navdev .nd { flex: 1; min-width: 0; font-size: .9rem; }
+.navdev .btn.ringing { border-color: var(--bad); color: var(--bad); }

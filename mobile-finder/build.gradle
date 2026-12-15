@@ -1,0 +1,2 @@
+// bitGen Finder (3.402.0) - the same Android Gradle Plugin as the bitGen app (mobile/android/build.gradle), so one SDK builds both
+plugins { id 'com.android.application' version '8.13.0' apply false }

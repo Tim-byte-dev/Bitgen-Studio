@@ -15885,6 +15885,26 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📟 A finder phone - a second phone your PC can find and ring (3.402.0)
+
+**bitGen Finder** is a small native Android app (in `mobile-finder/` - build it with Anvil or Android Studio, see its README) for a spare or
+second phone. Paired with bitGen Studio it reports where the phone is in the background and **rings on the alarm volume** - heard in
+silent / vibrate mode - when you press 🔔 Ring.
+
+- **Pair it:** Settings ▸ General ▸ Remote access on; **📱 Phone ▸ ＋ 📟 Finder phone** ▸ a name -> the PC's address and a 6-digit code
+  (10 minutes). On the second phone, on the same Wi-Fi: bitGen Finder ▸ type both ▸ **Pair with the PC**. Allow location *all the time*
+  and notifications, and **Keep it running** (no battery limit).
+- **In the 📱 docker** it is a **📟** chip beside your bitGen app's 📱: where it is, when it last said so, ±metres, 🔋; **🔔 Ring** /
+  **■ Stop**, 📍 Where now?, the trail, 🗺 Route from home - as for the Fold. **🗑** unpairs it (asked twice): its key stops working.
+- **From the Fold:** the bitGen app's **🗺 Map ▸ 📟 Devices** lists your finder phones - 🔔 Ring, 📍 show it on the map, 🗺 find the way
+  there.
+- **Away from home** it reports through the same relay or Cloudflare tunnel as the bitGen app (sealed with its own key - the relay cannot
+  read it). The PC tells it the current way every time it checks in at home.
+- **Its key can do two things only** - report where it is and stop its own ringing. Nothing else on the PC answers it, and it is never
+  told your mail, calendar, location or anything of Sam's.
+- Ringing: full alarm volume (put back after), vibrating, a full-screen **STOP** over the lock screen; stops by itself after 5 minutes.
+  Only Do Not Disturb on *total silence* stops alarms.
+
 ## 🗺 The Map in the phone app - follow a route with the phone's GPS (3.400.0)
 
 The bitGen app has a **🗺 Map** tab (after 🗂 Sam; rebuild the APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build). It shows OpenStreetMap

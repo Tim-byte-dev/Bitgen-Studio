@@ -46,6 +46,7 @@ const PLAN = { ok: true, to: "Marcus Clarke St", mode: "driving", url: "https://
   const was = await (await fetch(URL_ + "/api/remote/status")).json();
   await post("/api/remote/enable", { on: true });
   await post("/api/remote/e2e-bound", { host: "0.0.0.0" });
+  const made = [];
   const b = await chromium.launch({ args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults,BlockInsecurePrivateNetworkRequests"] });
   try {
     await post("/api/assistant/ensure", { name: NAME, speaksAs: "Sam" });
@@ -132,10 +133,27 @@ const PLAN = { ok: true, to: "Marcus Clarke St", mode: "driving", url: "https://
     await p.waitForTimeout(800);
     check("🗂 Sam's route: 🗺 the link + 📍 Follow -> the Map tab, asking for City Interchange by 🚌 from where the phone is",
       fb.includes("📍 Follow") && calls.length === 4 && calls[3].to === "City Interchange" && calls[3].mode === "transit" && (await p.evaluate(() => document.querySelector('#navModes button.on').dataset.m)) === "transit", { fb, last: calls[calls.length - 1], n: calls.length });
+    // 3.402.0: 📟 Devices - a finder phone (paired here as the finder app would) listed under the map: 🔔 Ring, 📍 on the map
+    const nf = await (await post("/api/phone/finder/new", { name: "Kitchen phone" })).json();
+    const cl = await (await post("/api/phone/finder/claim", { code: nf.code, name: "Kitchen phone", model: "A12" })).json();
+    await fetch(URL_ + "/api/phone/" + cl.id + "/here", { method: "POST", headers: { "Content-Type": "application/json", "X-Bitgen-Finder": cl.id + "." + cl.secret }, body: JSON.stringify({ sharing: true, lat: -35.29, lng: 149.14, acc: 9, battery: 80 }) });
+    made.push(cl.id);
+    await p.click('#tabs button[data-v="map"]');
+    await p.click("#navDevs summary");
+    await p.waitForSelector("#navDevList .navdev", { timeout: 8000 });
+    const dv = await p.evaluate(() => document.querySelector("#navDevList .navdev").textContent);
+    await p.click("#navDevList .navdev .devRing");
+    await p.waitForFunction(() => /■ Stop/.test(document.querySelector("#navDevList .navdev .devRing").textContent), null, { timeout: 8000 });
+    const ringOn = ((await (await fetch(URL_ + "/api/phone?since=1")).json()).devices || []).find((d) => d.id === cl.id).ring.on;
+    await p.click("#navDevList .navdev .devSee");
+    const cen = await p.evaluate(() => { const c = BGNav.state().map.getCenter(); return [c.lat, c.lng]; });
+    check("📟 Devices under the map: the finder phone (age, ±9 m, 🔋 80%); 🔔 Ring rings it on the PC (■ Stop now); 📍 centres the map on it",
+      /Kitchen phone/.test(dv) && /±9 m/.test(dv) && /🔋80%/.test(dv) && ringOn === true && Math.abs(cen[0] + 35.29) < 1e-4 && Math.abs(cen[1] - 149.14) < 1e-4, { dv, ringOn, cen });
     check("no page errors", errs.length === 0, errs);
     await ctx.close();
   } catch (e) { fail++; console.log("FAIL: crashed - " + (e.stack || e.message)); }
   finally {
+    for (const id of made) await fetch(URL_ + "/api/phone/" + id, { method: "DELETE" }).catch(() => {});   // 3.402.0: the finder unpaired
     await fetch(URL_ + "/api/characters/" + encodeURIComponent(NAME), { method: "DELETE" }).catch(() => {});
     await post("/api/quick/clear", { ctx: "char:" + NAME }).catch(() => {});
     await post("/api/remote/revoke", {});

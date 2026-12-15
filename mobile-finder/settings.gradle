@@ -1,0 +1,5 @@
+// bitGen Finder (3.402.0) - a small native app for a second phone (mobile-finder/README.md)
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+rootProject.name = "bitGenFinder"
+include ':app'
