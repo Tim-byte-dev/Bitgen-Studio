@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.405.0", "tabs-char", "needs your character's own LLM - test-chattabs405-ui opens a tab with ＋ ▸ 💬 and talks there with a stand-in answer");
+  M("3.405.0", "tabs-first", "needs a character allowed to write first - test-chattabs405-ui has one write (💌) and checks its tab opens with a count while you stay put");
+  M("3.405.0", "tabs-group", "needs two characters' LLMs - test-chattabs405-ui makes a 👥 group and checks each answers in turn through the room");
+  M("3.405.0", "tabs-keep", "test-chattabs405-ui switches tabs before a slow answer, reloads the page and closes a tab");
   M("3.404.0", "mm-ticks", "needs your own models - test-mmsync404-ui ticks a fake ComfyUI's model + LoRA cards (one model, 4 LoRAs, the 5th refused)");
   M("3.404.0", "mm-override", "would change your Basic Settings - test-mmsync404-ui ticks Override and checks the checkpoint, the Use boxes and the LoRAs, then puts them back");
   M("3.404.0", "mm-sync", "would change your Basic Settings - test-mmsync404-ui picks another checkpoint and switches a LoRA off there and sees the cards follow");

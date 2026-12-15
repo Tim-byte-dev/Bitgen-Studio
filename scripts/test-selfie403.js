@@ -81,7 +81,7 @@ check("charselfie mediaHtml: a picture (opens full size) or a video under the me
     check("prompt docker chat: 🤳 / 🎥 beside 💌 (hidden until you talk with someone), wired in pttalk", /id="chatSelfie"[^>]*style="display:none">🤳</.test(DK) && /id="chatVSelfie"[^>]*style="display:none">🎥</.test(DK)
       && /\[\["chatSelfie", "image"\], \["chatVSelfie", "video"\]\]/.test(PT) && /function paintSelfie\(\)/.test(PT));
     check("charselfie take(): her photo as a person reference riding with the render (H3GenOnce), the prompt docker's Generate (generateFrom) - its style for that kind",
-      /role: "person"/.test(CS) && /root\.H3GenOnce = \{ character: j\.name, ref, selfie: k \}/.test(CS) && /await root\.generateFrom\(k, j\.prompt\)/.test(CS) && /finally \{ root\.H3GenOnce = null; \}/.test(CS));
+      /role: "person"/.test(CS) && /root\.H3GenOnce = \{ character: j\.name, ref, selfie: k \}/.test(CS) && /await root\.generateFrom\(k, j\.prompt, \{ queue: true \}\)/.test(CS) && /finally \{ root\.H3GenOnce = null; \}/.test(CS));
     check("the name: chatAdd labels a reply with the name it goes by while you talk with someone; the talk's reply uses speaks; the picker shows \"Jess (Jessica Lane)\"",
       /talkName = H3Talk\.speaks \? H3Talk\.speaks\(H3Talk\.who\(\)\) : H3Talk\.who\(\)/.test(IX) && /w\.textContent = r\.speaks \|\| r\.who/.test(IX) && /speaks: j\.speaks \|\| speaks\(n\)/.test(PT) && /\$\{sp\} \(\$\{c\.name\}\)/.test(PT));
     check("…and a failed character list never drops who you talk with back to \"the assistant\"", /if \(!ok\) \{ if \(cur && !s\.options\.length\)/.test(PT) && !/if \(cur && !L\.some\(\(c\) => c\.name === cur\)\) set\(""\)/.test(PT));

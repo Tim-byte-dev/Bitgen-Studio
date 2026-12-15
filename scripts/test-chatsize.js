@@ -12,6 +12,6 @@ const rd = (...p) => fs.readFileSync(path.join(__dirname, "..", ...p), "utf8");
 const dh = rd("ext", "chatdock", "dock.html"), ej = JSON.parse(rd("ext", "chatdock", "ext.json")), ix = rd("static", "index.html");
 check("the slider is in the chat's top bar (#chatBar, before the note); chatsize.js loaded by the docker; the speaker labels in em (they follow)",
   dh.indexOf('id="chatTextSize"') > dh.indexOf('id="chatBar"') && dh.indexOf('id="chatTextSize"') < dh.indexOf('id="chatnote"') && /type="range" id="chatTextSize" min="70" max="200" step="5"/.test(dh)
-  && JSON.stringify(ej.scripts) === '["chatsize.js"]' && /#chatlog \.cm \.who \{ font-size: \.85em;/.test(ix));
+  && ej.scripts[0] === "chatsize.js" && /#chatlog \.cm \.who \{ font-size: \.85em;/.test(ix));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

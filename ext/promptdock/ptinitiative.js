@@ -35,7 +35,8 @@
   /** show a character's message in the chat: under its name, 💌, with 💬 Reply */
   function show(name, text, j) {
     if (typeof root.chatAdd !== "function") return null;
-    const el = root.chatAdd("assistant", text); if (!el) return null;
+    // 3.405.0 (Tim: "if sam or another specialist talks to me, open a new tab in prompt chat"): into ITS tab (ext/chatdock/chattabs.js)
+    const el = root.H3ChatTabs && root.H3ChatTabs.addTo ? root.H3ChatTabs.addTo(name, "assistant", text) : root.chatAdd("assistant", text); if (!el) return null;
     const x = j || {};   // 3.384.0: 🗂 an assistant's morning brief - its title, its event cards, said in its voice
     el.classList.add("initmsg"); const w = el.querySelector(".who"); if (w) w.textContent = x.brief ? `☀ ${x.speaksAs || name}'s morning brief` : "💌 " + name;
     if (x.brief) { el.classList.add("pabrief"); if (x.suggestions && x.suggestions.length && root.H3Assistant) root.H3Assistant.cards(el, x.suggestions, name); if (x.replies && x.replies.length && root.H3Assistant) root.H3Assistant.mailCards(el, x.replies, name); if (root.H3CharVoice) root.H3CharVoice.say(name, text); }
@@ -43,6 +44,7 @@
     r.addEventListener("click", () => { if (root.H3Talk) root.H3Talk.talkWith(name); const T = root.H3Talk && root.H3Talk.turns; if (T) { T[name] = T[name] || []; T[name].push({ role: "assistant", content: text }); } });
     el.appendChild(r);
     const log = $("chatlog"); if (log) log.scrollTop = log.scrollHeight;
+    try { if (root.H3ChatTabs && root.H3ChatTabs.save) root.H3ChatTabs.save(); } catch (e) { /* fine */ }
     return el;
   }
   /** one try: who may write now (the server's rules), one of them at random writes */

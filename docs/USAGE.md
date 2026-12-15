@@ -15885,6 +15885,22 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🗂 Tabs in the prompt chat - one per character, and 👥 group chats (3.405.0)
+
+The prompt chat has a row of tabs over the conversation.
+
+- **💬 Chat** is the chat with the assistant - the project's chat file (🆕 💾 📂 are about this one).
+- **🎭 a character** - its own conversation. Picking it in 🗣, 💬 on its card, 💬 Reply under its message, or **＋ ▸ 💬** beside its
+  name opens its tab (or brings it forward). Enter talks to it there. Talk with several - each keeps its own tab.
+- **When a character writes to you first** (💌, Sam's ☀ morning brief, what Sam says after you decide a ✓ card) its tab opens
+  with a pink count - you are **not** taken away from the tab you are in, so your next line still goes where you meant it.
+- **👥 A group chat:** **＋**, tick two or more characters, **👥 Group chat**. What you type goes to all of them; each answers in
+  turn on its own LLM, hearing you and the others, and every one of them remembers the talk. Mail, your calendar and your location
+  stay out of a group - Sam has them only one to one with you.
+- An answer that comes while you look at another tab goes into the tab it belongs to (with a count).
+- **✕** closes a tab (the character keeps its memory of the talk); **🧹** / **🆕** in a character or group tab clear that tab only.
+- The tabs and their last 80 messages come back after a reload (kept in this browser).
+
 ## 🧩 The model manager, complete - tick a model and up to 4 LoRAs, Override, in step with Basic Settings (3.404.0)
 
 - **☑ on every card.** A model card's box is *one at a time*: ticking another model unticks the first. LoRA boxes: **up to 4** - a

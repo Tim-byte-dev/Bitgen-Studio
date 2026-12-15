@@ -45,7 +45,7 @@
     const ref = await photoRef(j.photo, j.photoName);
     root.H3GenOnce = { character: j.name, ref, selfie: k };   // runGenerate hands it to the queue item(s) it makes
     pending.push({ text: j.prompt, gm: k, onMedia: x.onMedia, at: Date.now() }); if (pending.length > 12) pending.shift();
-    try { await root.generateFrom(k, j.prompt); } finally { root.H3GenOnce = null; }
+    try { await root.generateFrom(k, j.prompt, { queue: true }); } finally { root.H3GenOnce = null; }   // 3.405.0: queued even mid-render
     return j;
   }
   doc.addEventListener("h3:generated", async (e) => {

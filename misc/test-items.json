@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.405.0": [
+      {
+        "id": "tabs-char",
+        "text": "Prompt chat ▸ ＋ ▸ 💬 beside a character: its own tab (🎭 Sam) opens - Enter talks to it there. Picking someone in 🗣, or 💬 on a character card, opens / brings forward its tab; 💬 Chat is the assistant again.",
+        "where": "Prompt chat"
+      },
+      {
+        "id": "tabs-first",
+        "text": "Turn on 💌 for a character (or wait for Sam's ☀ morning brief): when it writes, its tab opens with a pink count - you stay in the tab you were in. Its tab shows the message with 💬 Reply.",
+        "where": "Prompt chat"
+      },
+      {
+        "id": "tabs-group",
+        "text": "Prompt chat ▸ ＋ ▸ tick two or more characters that have an LLM ▸ 👥 Group chat: type something - each one answers in turn, hearing the others.",
+        "where": "Prompt chat"
+      },
+      {
+        "id": "tabs-keep",
+        "text": "Send something in a character's tab and switch to another tab before it answers: the answer lands in its own tab (with a count). Reload the page: the tabs and their messages are back; ✕ closes one.",
+        "where": "Prompt chat"
+      }
+    ],
     "3.404.0": [
       {
         "id": "mm-ticks",

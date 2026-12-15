@@ -88,7 +88,7 @@
   }
   /** 💬 on a card: the chat docker forward, that character picked */
   function talkWith(name) {
-    set(name);
+    (root.H3Talk && root.H3Talk.set ? root.H3Talk.set : set)(name);   // 3.405.0: through H3Talk.set - its 🗂 tab opens (ext/chatdock/chattabs.js)
     const d = $("chatdock"), G = root.H3GoneDocks || {}, btn = Object.keys(G).find((b) => G[b] === "chatdock");
     if (d && d.classList.contains("dockgone") && typeof root.toggleDockGone === "function") root.toggleDockGone("chatdock", btn);
     if (d && d.classList.contains("collapsed") && typeof root.toggleCollapse === "function") root.toggleCollapse("chatdock");
@@ -111,7 +111,7 @@
     if (s && !s.dataset.wired) {
       s.dataset.wired = "1";
       s.addEventListener("focus", fillChars); s.addEventListener("mousedown", () => { if (s.options.length < 2) fillChars(); });
-      s.addEventListener("change", () => set(s.value));
+      s.addEventListener("change", () => (root.H3Talk && root.H3Talk.set ? root.H3Talk.set : set)(s.value));   // 3.405.0: its tab
       fillChars().then(fillLlm);
     }
     for (const [id, k] of [["chatSelfie", "image"], ["chatVSelfie", "video"]]) { const b = $(id); if (b && !b.dataset.wired) { b.dataset.wired = "1"; b.addEventListener("click", () => selfie(k)); } }

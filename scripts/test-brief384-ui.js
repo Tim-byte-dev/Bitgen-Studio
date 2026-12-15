@@ -35,6 +35,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("☀ the brief comes into the chat as \"☀ Sam's morning brief\", with 💬 Reply and its event card", el && el.who === "☀ Sam's morning brief" && /Academic Board is at 2 pm/.test(el.text) && el.cards === 1 && el.brief && el.reply, el);
     const said = await ev(() => window.__said);
     check("…and Sam says it in her 🔊 voice", said.length === 1 && said[0][0] === "UI384 Sam" && /Academic Board/.test(said[0][1]), said);
+    await p.locator('#chatTabs .ctab[data-id="c:UI384 Sam"]').click(); await p.waitForTimeout(200);   // 3.405.0: her brief is in HER tab of the prompt chat
     await p.locator("#chatlog .pabrief .pacard .paok").click();
     await p.waitForFunction(() => /in your calendar/.test((document.querySelector("#chatlog .pabrief .pacard") || {}).textContent || ""), null, { timeout: 6000 });
     uid = await ev(async (d) => { const r = await (await fetch(`/api/calendar/events?from=${d}&to=${d}T23:59&cals=personal`)).json(); const e = r.events.find((o) => o.title === "UI384 Read the papers"); return e ? e.uid : null; }, D);

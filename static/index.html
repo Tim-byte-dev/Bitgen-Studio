@@ -9963,8 +9963,9 @@ async function copyText(text, btn) {
 }
 
 /** Run one block through the queue, honouring /br/ and the one-at-a-time rule. */
-async function generateFrom(gm, text) {
-  if (genBusy) { logLine("[generate] already running — wait for it to finish."); return; }
+async function generateFrom(gm, text, opt) {
+  // 3.405.0: opt.queue - into the render queue even while another render runs (🤳 a selfie asked for mid-render waits its turn there)
+  if (genBusy && !(opt && opt.queue)) { logLine("[generate] already running — wait for it to finish."); return; }
   const prev = $("genModeSel") ? $("genModeSel").value : null;
   const keep = $("prompt").value;
   $("prompt").value = text;
@@ -10013,7 +10014,9 @@ function chatLinkify(el, text) {
 }
 window.chatLinkify = chatLinkify;
 function chatAdd(role, text, day, by) {
-  const box = $("chatlog");
+  // 3.405.0: 🗂 the tab it belongs to - a reply to a send made in another tab, a character writing first (ext/chatdock/chattabs.js)
+  let box = null; try { box = window.H3ChatTabs && H3ChatTabs.sink ? H3ChatTabs.sink(text) : null; } catch (e) { box = null; }
+  box = box || $("chatlog");
   if (day) {
     const d = document.createElement("div");
     d.className = "cm day";
@@ -10021,7 +10024,9 @@ function chatAdd(role, text, day, by) {
     box.appendChild(d);
   }
   const el = document.createElement("div");
-  el.className = "cm " + (role === "assistant" ? "assistant" : "user");
+  el.className = "cm " + (role === "assistant" ? "assistant" : "user") + (text === "…thinking" ? " thinkmsg" : "");
+  el._raw = String(text == null ? "" : text);   // 3.405.0: what a tab keeps (chattabs.js)
+  try { el._who = role === "assistant" && window.H3Talk && H3Talk.on && H3Talk.on() ? H3Talk.who() : ""; } catch (e) { el._who = ""; }
   const who = document.createElement("span");
   who.className = "who";
   /* 3.403.0 (Tim: "the name of the specialist is changing to "assistant" in prompt chat, instead of the preferred name"): while you talk
@@ -10052,7 +10057,7 @@ function chatAdd(role, text, day, by) {
        run it but retyping it. */
     /* 3.388.0 (Tim: "when having a chat with a character including sam, don't use copy,retry,generate this buttons"): not while a
        character answers (🗣 ext/promptdock/pttalk.js) - a talk is a talk */
-    const talking = !!(window.H3Talk && H3Talk.on && H3Talk.on());
+    const talking = !!(window.H3Talk && H3Talk.on && H3Talk.on()) || !!(window.H3ChatTabs && H3ChatTabs.group && H3ChatTabs.group());   // 3.405.0: a 👥 group too
     const acts = document.createElement("div");
     acts.className = "cbacts";
     const retry = document.createElement("button");
@@ -10081,6 +10086,7 @@ window.chatAdd = chatAdd;   /* jsdom drives these directly; see test-imagedom.js
    is not a chat. Day separators come from the message timestamps rather than
    from the file names: one file can legitimately span midnight. */
 async function loadChat() {
+  if (window.H3ChatTabs && H3ChatTabs.toMain) H3ChatTabs.toMain();   // 3.405.0: the project's chat is the 💬 Chat tab
   if (window.H3ChatDocs) H3ChatDocs.refresh();   // 3.162.0: the 📎 strip follows the chat (New chat / 🧹 Clear empty it)
   const box = $("chatlog");
   if (!box) return;
@@ -10224,6 +10230,7 @@ async function chatSend(text) {
   const t = String(text == null ? box.value : text).trim();
   if (!t || chatBusy) return;
   chatBusy = true;
+  if (window.H3ChatTabs && H3ChatTabs.pin) H3ChatTabs.pin();   // 3.405.0: the reply goes into THIS tab, even if you look at another meanwhile
   chatAdd("user", t);
   if (text == null) {
     box.value = "";
@@ -10236,6 +10243,8 @@ async function chatSend(text) {
        (lib/screenplay.js via /api/screenplay/intent) so there is one copy of
        it; anything that is not a screenplay request returns null and falls
        through to the normal chat below. */
+    /* 3.405.0: 👥 a group chat tab - every character in it answers in turn (ext/chatdock/chattabs.js -> POST /api/rooms/turn) */
+    if (window.H3ChatTabs && H3ChatTabs.group && H3ChatTabs.group()) { think.remove(); await H3ChatTabs.groupSend(t); return; }
     /* 3.338.0: 🗣 talking with a character - it answers as itself, with its own LLM and memory (ext/promptdock/pttalk.js, lib/characterMind.js) */
     if (window.H3Talk && H3Talk.on && H3Talk.on()) {
       let r = null;
@@ -10281,8 +10290,9 @@ async function chatSend(text) {
     chatAdd("assistant", "⚠ " + (e.message || "request failed"));
   } finally {
     chatBusy = false;
+    let tabbed = false; try { tabbed = !!(window.H3ChatTabs && H3ChatTabs.unpin && H3ChatTabs.unpin()); } catch (e) { tabbed = false; }   // 3.405.0
     const note = $("chatnote");
-    if (note && !note.textContent) loadChat();
+    if (note && !note.textContent && !tabbed) loadChat();   // 3.405.0: only for the 💬 Chat tab, and only while you are on it
   }
 }
 

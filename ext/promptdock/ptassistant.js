@@ -90,7 +90,7 @@
   const api = async (u, body) => { const r = await root.fetch(u, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; };
   function tell(who, line) {   // 3.388.0: what she says after a decision - her turn in the chat docker's talk (shown and remembered)
     try { const T = root.H3Talk && root.H3Talk.turns; if (T) { (T[who] = T[who] || []).push({ role: "assistant", content: line }); } } catch (e) { /* fine */ }
-    try { if (typeof root.chatAdd === "function") { const el = root.chatAdd("assistant", line); const w = el && el.querySelector(".who"); if (w) w.textContent = (root.H3Talk && root.H3Talk.speaks ? root.H3Talk.speaks(who) : who); } } catch (e) { /* fine */ }   // 3.403.0: the name she goes by
+    try { if (typeof root.chatAdd === "function") { const el = root.H3ChatTabs && root.H3ChatTabs.addTo ? root.H3ChatTabs.addTo(who, "assistant", line) : root.chatAdd("assistant", line); const w = el && el.querySelector(".who"); if (w) w.textContent = (root.H3Talk && root.H3Talk.speaks ? root.H3Talk.speaks(who) : who); } } catch (e) { /* fine */ }   // 3.403.0: the name she goes by; 3.405.0: into her 🗂 tab (H3ChatTabs.addTo)
   }
   // 3.399.0: 📄 every decision also goes into her actions log (POST /api/assistant/log - lib/assistantLog.js) for her report
   function logAct(who, kind, title, when) { try { root.fetch("/api/assistant/log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: who, kind, title, when: when || "" }) }).catch(() => {}); } catch (e) { /* never in the way */ } }

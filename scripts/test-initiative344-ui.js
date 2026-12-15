@@ -40,13 +40,15 @@ const NAME = "Ivy Initui";
     const m = await ev(() => { const L = [...document.querySelectorAll("#chatlog .cm.initmsg")]; const e = L[L.length - 1]; return e ? { who: e.querySelector(".who").textContent, text: e.textContent, reply: !!e.querySelector(".initreply") } : null; });
     check("when it may (idle, the server's rules): its message comes up in the chat under its name with 💌 and 💬 Reply", composed === 1 && m && m.who === "💌 " + NAME && /Have the tulips come up yet\?/.test(m.text) && m.reply, m);
     await ev(() => { H3Talk.set(""); }); await p.waitForTimeout(200);
+    // 3.405.0: its message lives in ITS tab of the prompt chat (ext/chatdock/chattabs.js) - open that tab, then 💬 Reply
+    await p.locator(`#chatTabs .ctab[data-id="c:${NAME}"]`).click(); await p.waitForTimeout(200);
     await ev(() => { const L = [...document.querySelectorAll("#chatlog .cm.initmsg .initreply")]; L[L.length - 1].click(); }); await p.waitForTimeout(400);
     check("💬 Reply: that character picked in 🗣, and its message is the first turn of the talk", await ev((n) => H3Talk.who() === n && H3Talk.turns[n] && H3Talk.turns[n].some((t) => t.role === "assistant" && /tulips/.test(t.content)), NAME));
     await ev(() => document.getElementById("chatInit").click()); await p.waitForTimeout(500);
     check("💌 again: off", (await ev(async (n) => (await (await fetch("/api/characters/initiative?name=" + encodeURIComponent(n))).json()).on, NAME)) === false);
     check("no page errors", errs.length === 0, errs);
   } catch (e) { check("the run finished", false, String(e.stack || e)); }
-  try { await ev(async (n) => { await fetch("/api/characters/" + encodeURIComponent(n), { method: "DELETE" }); localStorage.setItem("h3.chat.talk", ""); }, NAME); } catch (e) { /* fine */ }
+  try { await ev(async (n) => { await fetch("/api/characters/" + encodeURIComponent(n), { method: "DELETE" }); localStorage.setItem("h3.chat.talk", ""); localStorage.removeItem("h3.chattabs.v1"); }, NAME); } catch (e) { /* fine */ }
   await b.close();
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);
