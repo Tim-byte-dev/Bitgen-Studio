@@ -162,6 +162,7 @@
     sel.innerHTML = '<option value="">default voice</option>' + vs.map((v) => `<option value="${v.name.replace(/"/g, "&quot;")}"${v.name === want ? " selected" : ""}>${v.name.replace(/</g, "&lt;")}</option>`).join("");
   }
   function paint() {
+    { const b0 = $("tVoice"); if (b0) b0.classList.toggle("on", S.open); }   // 3.387.0: before the early return - closing removes the panel first, and the button stayed lit (the ☰ menu docker's test found it)
     const st = $("vcState"); if (!st) return;
     const ph = !S.open ? "off" : S.speaking ? "speaking" : S.phase === "hearing" ? "hearing" : S.phase === "thinking" ? "thinking" : S.listen && S.stream ? "listening" : S.stream ? "paused" : S.phase;
     st.textContent = { listening: "listening…", hearing: "hearing…", thinking: "thinking…", speaking: "speaking…", paused: "paused", off: "off" }[ph] || ph;

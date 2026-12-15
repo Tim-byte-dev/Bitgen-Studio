@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.387.0", "menu-dock", "where it sits and how it feels to use is yours to judge - test-menu387-ui clicks all ten buttons twice and checks each docker shows / hides");
+  M("3.387.0", "menu-lit", "test-menu387-ui closes Calendar, Negative, GPU and Voice their own ways and checks the light goes - try it with your own dockers");
+  M("3.387.0", "voice-btn-off", "needs a microphone - test-menu387-ui switches Voice on and off with a fake one and checks the statusbar button");
   M("3.386.0", "sam-human", "how she sounds depends on your LLM - chat with her a few minutes (test-sam386 checks her persona, style file and that it reaches her prompt)");
   M("3.386.0", "sam-nothink", "needs a reasoning model on your computer - test-sam386 strips 11 thinking formats and keeps a reasoning-only reply off the screen; test-sam386-ui checks the \"is typing\" bubble and pill");
   M("3.386.0", "sam-upgrade", "needs YOUR Sam from 3.383-3.385 - test-sam386 upgrades a stand-in and keeps edited words");

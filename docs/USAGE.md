@@ -13919,6 +13919,19 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
   answers, her bubble says **Sam is typing** with moving dots. If a model gives only its thinking and no answer, you get a short note
   to ask again or give her a model that is not a reasoning one.
 
+## ☰ The menu docker - icon buttons for the other dockers (3.387.0)
+
+A slim floating docker with one icon button per docker, top to bottom: **🕸 ComfyUI, ⛔ Negative, 🧩 Models, 🎓 LoRA, 🎮 Unreal View,
+👥 Room, 📅 Calendar, 🖥 GPU, ▣ Docker, 🎙 Voice**.
+
+- It shows the first time bitGen opens; **☰** in the statusbar shows / hides it after that. Drag its ☰ title bar to move it - or onto
+  a docker to dock it there, like any floating docker - and it stays where you leave it.
+- Hover a button for the docker's name; **click** shows that docker, click again hides it - the same as its own button.
+- A button is **lit** while its docker shows and goes dark however the docker was hidden or closed (its ✕, its statusbar button, its
+  key, a saved docker set). The menu stays on top of the docker it just opened, so its buttons are always where you click.
+- **🖥 GPU** is dimmed while **Settings ▸ Remote generation ▸ Use remote generation** is off (the GPU docker only exists then) - its
+  tooltip says so.
+
 ## Picking, modes and the drawing line in the image editor (2.819.0)
 
 - **Ctrl+Shift+A** (Select ▸ **Clear All Selections**) clears every selection at once: the selected area, the picked object or objects, the numbered picks in Layers and the nodes picked with the pen and curve tools. The active layer stays active. Since 3.68.1 **Esc** does the same (with nothing half-done - a lasso being drawn, a crop, a text being typed keep their own Esc). Align and Distribute is still in Window ▸ Dockers, without a key.
