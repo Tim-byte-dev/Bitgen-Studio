@@ -27,7 +27,17 @@
  *                  button never hides which ones are lit.
  *   🖥 GPU         Tim's rule (2.754.0, "no point confusing people"): the GPU docker exists only while Settings ▸ Remote generation ▸
  *                  Use remote generation is ticked - otherwise its button is dimmed and its tooltip says so.
- * Pure (Node: scripts/test-menu387.js, test-menu388.js): DEFAULT, KNOWN, keyParts, targetOf, stateOf, iconOf, plain, itemHtml, catalog,
+ *   3.397.0 (Tim: "the icon only menu docker should be able to dock between any vertical dockers or at the start (first
+ *                  vertical docker) or end (last vertical docker). if a button for a docker is in the menu docker then remove that
+ *                  button from the statusbar. i think this will make everything neater"):
+ *   A COLUMN       drag its ☰ title bar onto the seam between two columns (Settings | References | Assets | the main column | Queue |
+ *                  Gallery | a ▣ column - or the window's left / right edge): a tall strip lights up - let go = the menu is a
+ *                  column of its own, the full height, as wide as its buttons (static/dockfloat.js colTo; docker_status.json
+ *                  floats.menudock {mode: "col", before}). Its title bar dragged away floats it again.
+ *   THE STATUSBAR  while the menu shows, the statusbar buttons of the dockers in it are hidden (class mdaway) - closed (☰ / ✕),
+ *                  they come back, so a docker is never out of reach. ☰ itself always stays. Removing a docker from the menu
+ *                  puts its button back.
+ * Pure (Node: scripts/test-menu387.js, test-menu388.js, test-menu397.js): + awayIds, DEFAULT, KNOWN, keyParts, targetOf, stateOf, iconOf, plain, itemHtml, catalog,
  * cleanList, addKey, removeKey, moveKey, idOf.
  */
 (function (root) {
@@ -88,7 +98,14 @@
   const addKey = (L, k) => (cleanList(L).includes(k) || !keyParts(k) ? cleanList(L) : cleanList(L).concat([k]));
   const removeKey = (L, k) => cleanList(L).filter((x) => x !== k);
   function moveKey(L, k, by) { const a = cleanList(L), i = a.indexOf(k), j = i + by; if (i < 0 || j < 0 || j >= a.length) return a; a.splice(i, 1); a.splice(j, 0, k); return a; }
-  const pure = { DEFAULT, KNOWN, keyParts, targetOf, stateOf, iconOf, plain, itemHtml, catalog, cleanList, addKey, removeKey, moveKey, idOf };
+  /** 3.397.0: the statusbar buttons to hide - the menu's items' own buttons (refs = {key: buttonId | null}), never ☰ - pure */
+  function awayIds(L, refs, shown) {
+    if (!shown) return [];
+    const out = [];
+    for (const k of cleanList(L)) { const b = refs && refs[k]; if (b && b !== "tMenu" && !out.includes(b)) out.push(b); }
+    return out;
+  }
+  const pure = { DEFAULT, KNOWN, keyParts, targetOf, stateOf, iconOf, plain, itemHtml, catalog, cleanList, addKey, removeKey, moveKey, idOf, awayIds };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
 
   const doc = root.document, $ = (id) => doc.getElementById(id), ID = "menudock", LSK = "h3.menudock.items";
@@ -102,10 +119,14 @@
     + `.mdcol .mdbtn.mdon::after{content:'';position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;border:1px solid ${LIT};`
     + `background:color-mix(in srgb,${LIT} 22%,transparent);box-shadow:0 0 7px color-mix(in srgb,${LIT} 55%,transparent)}`
     + ".mdcol .mdbtn:disabled{opacity:.25;cursor:default}"
+    + "#statusbar .mdaway{display:none!important}"   // 3.397.0: in the menu docker - not twice
+    + "#sf-menudock.df-col .sfhead{gap:0;padding:3px 2px 3px 6px}"
     // the slim title bar: ☰ + ✕ only, so the docker can be one button wide
     + "#sf-menudock .sfhead{padding:3px 4px 3px 7px;gap:2px;justify-content:space-between}#sf-menudock .sfk,#sf-menudock .sfmin,#sf-menudock .sfmax{display:none}"
     + "#sf-menudock .sft{font-size:13px}#sf-menudock .sfx{padding:0 4px}"
-    + "#sf-menudock.secfloat.df-float{min-width:50px}#sf-menudock .sfbody{padding:0}"   // every floating docker is 240 px at least, with 11 px padding (secfloat.js)
+    + "#sf-menudock.secfloat.df-float{min-width:50px}#sf-menudock .sfbody{padding:0}"
+    // 3.397.0: one button wide, the top corners' resize grips (14 px) covered ✕ - small ones there, ✕ above them
+    + "#sf-menudock .dfg-ne,#sf-menudock .dfg-nw{width:5px;height:5px}#sf-menudock .sfx{position:relative;z-index:7}"   // every floating docker is 240 px at least, with 11 px padding (secfloat.js)
     // the right-click menus
     + ".mdmenu{position:fixed;z-index:2147483600;min-width:220px;max-height:70vh;overflow:auto;padding:4px;background:var(--panel-2,#26221b);border:1px solid var(--line,#3a342a);"
     + "border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:12.5px}"
@@ -151,9 +172,28 @@
     if (key === "win:rgen" && root.H3RemoteDock && root.H3RemoteDock.state && !(root.H3RemoteDock.state() || {}).on) return "turn on Settings ▸ Remote generation ▸ Use remote generation";
     return on === null ? "not in this install" : "";
   }
+  /** 3.397.0: the statusbar button of an item (a bottom docker's toggle, ▣ Docker, a side docker's button, a floating docker's) */
+  function sbButtonOf(key) {
+    const p = keyParts(key); if (!p) return null;
+    let b = null;
+    if (p.kind === "dock") { const G = root.H3GoneDocks || {}; for (const k in G) if (G[k] === p.id) b = $(k); }
+    else if (p.kind === "win") { const w = root.SecFloat && root.SecFloat.windows && root.SecFloat.windows[p.id]; b = w && w.btn; }
+    else b = key === "btn:tDG" ? dgButton() : $(p.id);
+    const sb = $("statusbar");
+    return b && sb && sb.contains(b) ? b : null;
+  }
+  /** while the menu shows: its dockers' statusbar buttons hidden; closed: all back */
+  function away() {
+    const sb = $("statusbar"); if (!sb) return;
+    const m = $("sf-" + ID), shown = !!m && !m.classList.contains("sf-hidden"), refs = {};
+    for (const k of list || []) { const b = sbButtonOf(k); if (b && b.id) refs[k] = b.id; }
+    const ids = awayIds(list, refs, shown);
+    sb.querySelectorAll(".mdaway").forEach((b) => { if (!ids.includes(b.id)) b.classList.remove("mdaway"); });
+    for (const id of ids) { const b = $(id); if (b && !b.classList.contains("mdaway")) b.classList.add("mdaway"); }
+  }
   function paint() {
     if (!col) return;
-    watch();
+    watch(); away();
     for (const b of col.querySelectorAll(".mdbtn")) {
       const k = b.dataset.md, el = elOf(k), on = el ? stateOf(k, () => el) : null, why = whyOff(k, on), lit = !!on && !why;
       b.classList.toggle("on", lit); b.classList.toggle("mdon", lit); b.setAttribute("aria-pressed", lit ? "true" : "false");
@@ -168,7 +208,13 @@
   }
   /** floating: as tall as its buttons + the empty strip at the bottom (so there is always empty space to right-click) */
   function fit() {
-    const w = $("sf-" + ID); if (!w || !col || !w.classList.contains("df-float") || w.classList.contains("sf-hidden")) return;
+    const w = $("sf-" + ID); if (!w || !col || w.classList.contains("sf-hidden")) return;
+    if (w.classList.contains("df-col")) {   // 3.397.0: a column - as wide as its widest button (theme edit may make them bigger)
+      let bw = 36; col.querySelectorAll(".mdbtn").forEach((b) => { bw = Math.max(bw, b.offsetWidth); });
+      const want = bw + 14; if (Math.abs((+w.dataset.w || 0) - want) > 2) { w.dataset.w = want; if (root.H3DGDock && root.H3DGDock.regrid) root.H3DGDock.regrid(); }
+      return;
+    }
+    if (!w.classList.contains("df-float")) return;
     const head = w.querySelector(".sfhead"), bs = col.querySelectorAll(".mdbtn"), last = bs[bs.length - 1];
     // measured (theme edit may make the buttons any size): to the last button's bottom + the 22 px empty strip
     const inner = last ? last.getBoundingClientRect().bottom - col.getBoundingClientRect().top + 22 : 60;
@@ -256,7 +302,10 @@
       const bar = $("statusbar"); bar.insertBefore(sb, $("tL") ? $("tL").nextSibling : bar.firstChild);
     }
     list = load(); col = build();
-    root.SecFloat.add({ id: ID, title: "☰", w: 54, h: 474, minW: 50, minH: 120, body: col, button: sb, onShow: () => { paint(); setTimeout(fit, 30); } });
+    root.SecFloat.add({ id: ID, title: "☰", w: 54, h: 474, minW: 50, minH: 120, body: col, button: sb, cols: true, colW: 50, colName: "the ☰ menu",
+      onShow: () => { paint(); setTimeout(fit, 30); }, onPlace: () => setTimeout(() => { paint(); fit(); }, 30) });
+    // 3.397.0: closed / shown again -> the statusbar buttons back / away at once
+    try { new MutationObserver(() => paintSoon()).observe($("sf-" + ID), { attributes: true, attributeFilter: ["class"] }); } catch (e) { /* the 1.5 s look */ }
     rebuild();
     // shown the first time - after that it stays where Tim leaves it (docker_status.json floats.menudock)
     let tries = 0;
@@ -270,7 +319,7 @@
     first();
     setInterval(() => { paint(); fit(); }, 1500);   // dockers an extension adds later, buttons made again
   }
-  root.H3MenuDock = Object.assign({ paint, toggle, list: () => (list || []).slice(), setList: (L) => store(L), catalog: cat, itemMenu, addMenu, closeMenu,
+  root.H3MenuDock = Object.assign({ paint, toggle, away, sbButtonOf, list: () => (list || []).slice(), setList: (L) => store(L), catalog: cat, itemMenu, addMenu, closeMenu,
     show: (on) => (root.SecFloat && root.SecFloat.show ? root.SecFloat.show(ID, on) : false) }, pure);
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", start); else start();
 })(typeof window !== "undefined" ? window : globalThis);

@@ -30,7 +30,7 @@ const TYPED = "my-private-words-522";
   await api("/api/config", { civitai: Object.assign({}, civ0, { token: SECRET }) });
   const T = fs.mkdtempSync(path.join(os.tmpdir(), "bg522ui-"));
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1700, height: 1000 }, acceptDownloads: true });
+  const p = await b.newPage({ viewport: { width: 1700, height: 1000 }, acceptDownloads: true }); await p.addInitScript(() => { try { localStorage.setItem("h3.menudock.items", "[]"); } catch (e) { /* */ } });   // 3.397.0: an empty ☰ menu - every statusbar button stays (one in the menu is hidden there)
   const errs = [];
   p.on("pageerror", (e) => errs.push(e.message));
   const ev = (f, a) => p.evaluate(f, a);

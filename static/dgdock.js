@@ -176,6 +176,7 @@
     const cs = root.getComputedStyle(k), off = cs.display === "none" || cs.position === "absolute" || cs.position === "fixed";
     if (k.classList.contains("dgc-split")) { const d = $(G().permId(k.dataset.dgc)); return { kind: "dgsplit", hidden: !d || d.classList.contains("dockgone") || root.getComputedStyle(d).display === "none" }; }
     if (k.classList.contains("dg-col")) return { kind: "dgcol", hidden: off, w: k.classList.contains("collapsed") ? 34 : +k.dataset.w || 340 };
+    if (k.classList.contains("df-col")) return { kind: "dgcol", hidden: off || k.classList.contains("sf-hidden"), w: +k.dataset.w || 50 };   // 3.397.0: the ☰ menu docker as a column (static/dockfloat.js colTo)
     if (k.classList.contains("vsplit")) return { kind: "split", key: k.dataset.resize, hidden: off };
     if (/^dgph_/.test(k.id)) return { kind: "col", id: k.id.slice(5), hidden: off };
     if (COLV[k.id]) return { kind: "col", id: k.id, hidden: off };
@@ -185,12 +186,12 @@
   function regrid() {
     const app = $("app"); if (!app || !G()) return;
     const kids = [...app.children];
-    if (!kids.some((k) => k.classList.contains("dg-col"))) { if (app.style.gridTemplateColumns) { app.style.gridTemplateColumns = ""; resize(); } return; }
+    if (!kids.some((k) => k.classList.contains("dg-col") || k.classList.contains("df-col"))) { if (app.style.gridTemplateColumns) { app.style.gridTemplateColumns = ""; resize(); } return; }
     const list = kids.map((k) => { const x = describe(k); if (k.classList.contains("dgc-split")) k.style.display = x.hidden ? "none" : ""; return x; });
     const t = template(list);
     if (app.style.gridTemplateColumns !== t) { app.style.gridTemplateColumns = t; resize(); }
   }
-  const colName = (el) => (el.id === "maincol" ? "the main column" : el.classList.contains("dg-col") ? ((P().get(el.dataset.dg) || {}).title || "Docker") : /^dgph_/.test(el.id) ? "" : DF().dockName(el) || el.id);
+  const colName = (el) => (el.id === "maincol" ? "the main column" : el.classList.contains("df-col") ? (el.dataset.colName || "the menu") : el.classList.contains("dg-col") ? ((P().get(el.dataset.dg) || {}).title || "Docker") : /^dgph_/.test(el.id) ? "" : DF().dockName(el) || el.id);
   function seamsNow(skip) {
     const app = $("app"); if (!app) return [];
     const cols = [...app.children].filter((k) => isColKid(k) && k !== skip && root.getComputedStyle(k).display !== "none" && root.getComputedStyle(k).position !== "fixed")

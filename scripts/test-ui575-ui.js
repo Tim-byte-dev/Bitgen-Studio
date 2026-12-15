@@ -45,7 +45,7 @@ const GRAPH = JSON.stringify({ "3": { class_type: "KSampler", inputs: { seed: 42
   const LIB = path.join(ROOT, "model_info", "models", "e2e575_model");
   await api("/api/config", { engine: { comfy: { dir: F.comfy } } });
   const b = await chromium.launch();
-  let p = await b.newPage({ viewport: { width: 1800, height: 1100 } });
+  let p = await b.newPage({ viewport: { width: 1800, height: 1100 } }); await p.addInitScript(() => { try { localStorage.setItem("h3.menudock.items", "[]"); } catch (e) { /* */ } });   // 3.397.0: an empty ☰ menu - every statusbar button stays (one in the menu is hidden there)
   const errs = [];
   const hook = (pg) => pg.on("pageerror", (e) => errs.push(e.message));
   hook(p);
@@ -137,7 +137,7 @@ const GRAPH = JSON.stringify({ "3": { class_type: "KSampler", inputs: { seed: 42
     await p.waitForTimeout(500);
     await ev(() => { const el = document.getElementById("sfxdock"); if (!el.classList.contains("dockgone")) toggleDockGone("sfxdock", "tSfx"); });
     await p.waitForTimeout(1200);
-    p.close(); p = await b.newPage({ viewport: { width: 1800, height: 1100 } }); hook(p);
+    p.close(); p = await b.newPage({ viewport: { width: 1800, height: 1100 } }); hook(p); await p.addInitScript(() => { try { localStorage.setItem("h3.menudock.items", "[]"); } catch (e) { /* */ } });   // 3.397.0: an empty ☰ menu - every statusbar button stays (one in the menu is hidden there)
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.H3Panels && window.H3Panels.get("bd.sfxdock"), null, { timeout: 60000 });
     await p.waitForTimeout(3500);

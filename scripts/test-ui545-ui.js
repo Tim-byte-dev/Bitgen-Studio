@@ -28,7 +28,7 @@ const LAYF = path.join(ROOT, "panel_layout.cfg");
   const keep = fs.existsSync(LAYF) ? fs.readFileSync(LAYF) : null;
   fs.rmSync(LAYF, { force: true });
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1600, height: 1000 } });
+  const p = await b.newPage({ viewport: { width: 1600, height: 1000 } }); await p.addInitScript(() => { try { localStorage.setItem("h3.menudock.items", "[]"); } catch (e) { /* */ } });   // 3.397.0: an empty ☰ menu - every statusbar button stays (one in the menu is hidden there)
   const errs = [];
   p.on("pageerror", (e) => errs.push(e.message + " @ " + String(e.stack || "").split("\n").slice(1, 3).join(" | ")));
   const ev = (f, a) => p.evaluate(f, a);

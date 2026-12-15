@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.397.0": [
+      {
+        "id": "menu-col",
+        "text": "Drag the ☰ menu docker by its ☰ title bar onto the seam between two vertical dockers (or the window's left / right edge): a tall orange strip says where - let go and the menu is a column of its own, the full height. Restart bitGen: it is still there. Drag its ☰ out to float it again.",
+        "where": "☰ menu docker title bar"
+      },
+      {
+        "id": "menu-away",
+        "text": "With the ☰ menu showing, the statusbar no longer has the buttons of the dockers in the menu (Voice, Docker, Calendar …). ✕ the menu (or ☰ in the statusbar): they come back. Remove one from the menu (right-click ▸ Remove): its statusbar button is back.",
+        "where": "Statusbar + ☰ menu docker"
+      }
+    ],
     "3.396.0": [
       {
         "id": "stock-bill",

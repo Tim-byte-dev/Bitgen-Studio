@@ -34,7 +34,7 @@ const api = async (u, body) => (await fetch(URL_ + u.replace(/^\//, ""), body ==
   const F = require("./mmfixture518.js").make(T);
   await api("/api/config", { engine: { comfy: { dir: F.comfy } } });
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1900, height: 1150 }, acceptDownloads: true });
+  const p = await b.newPage({ viewport: { width: 1900, height: 1150 }, acceptDownloads: true }); await p.addInitScript(() => { try { localStorage.setItem("h3.menudock.items", "[]"); } catch (e) { /* */ } });   // 3.397.0: an empty ☰ menu - every statusbar button stays (one in the menu is hidden there)
   const errs = [];
   p.on("pageerror", (e) => errs.push(e.message));
   const ev = (f, a) => p.evaluate(f, a);

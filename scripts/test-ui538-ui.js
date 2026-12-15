@@ -29,7 +29,7 @@ const MFILE = path.join(ROOT, "model_folders.json");
   await api("/api/testplan/mode", { on: true }).catch(() => {});
   for (const k of ["image/sdxl/lora", "image/pony/model"]) await api("/api/modelfolders", { key: k, dir: "" });
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1800, height: 1100 } });
+  const p = await b.newPage({ viewport: { width: 1800, height: 1100 } }); await p.addInitScript(() => { try { localStorage.setItem("h3.menudock.items", "[]"); } catch (e) { /* */ } });   // 3.397.0: an empty ☰ menu - every statusbar button stays (one in the menu is hidden there)
   const errs = [];
   p.on("pageerror", (e) => errs.push(e.message));
   const ev = (f, a) => p.evaluate(f, a);

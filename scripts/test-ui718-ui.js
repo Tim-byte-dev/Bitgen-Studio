@@ -19,7 +19,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   try { const r = await fetch(URL_); if (!r.ok) throw 0; } catch { console.log("SKIP: no studio at " + URL_ + " - the 2.718.0 browser test did not run"); process.exit(0); }
   const b = await chromium.launch();
   try {
-    const p = await b.newPage({ viewport: { width: 1500, height: 950 } }); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+    const p = await b.newPage({ viewport: { width: 1500, height: 950 } }); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); await p.addInitScript(() => { try { localStorage.setItem("h3.menudock.items", "[]"); } catch (e) { /* */ } });   // 3.397.0: an empty ☰ menu - every statusbar button stays (one in the menu is hidden there)
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.H3ModelMgr && window.SecFloat && SecFloat.started && document.getElementById("mmBtn") && typeof window.loadComfyModels === "function", null, { timeout: 60000 });
     await p.click("#mmBtn");

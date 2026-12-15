@@ -69,7 +69,7 @@ const JOB = "e2e_ui520";
 
   await fetch(URL_ + "api/remotegen/enabled", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: true }) }).catch(() => {});   // 2.754.0: the tab shows its parts only with Use remote generation ticked
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1900, height: 1150 }, acceptDownloads: true });
+  const p = await b.newPage({ viewport: { width: 1900, height: 1150 }, acceptDownloads: true }); await p.addInitScript(() => { try { localStorage.setItem("h3.menudock.items", "[]"); } catch (e) { /* */ } });   // 3.397.0: an empty ☰ menu - every statusbar button stays (one in the menu is hidden there)
   const errs = [];
   p.on("pageerror", (e) => errs.push(e.message));
   const ev = (f, a) => p.evaluate(f, a);

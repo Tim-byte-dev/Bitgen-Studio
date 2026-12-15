@@ -13996,6 +13996,13 @@ A slim floating docker with one icon button per docker, top to bottom: **🕸 Co
   over the button, so it stays whatever background you give them.
 - In a **talk with a character** (✨ quick prompt or the chat docker) there are no ⧉ Copy / ↻ Retry / ✨ Generate this buttons; with the
   bitGen assistant the quick prompt shows them only while it makes something (🖼 Image, 🎬 Video, 🎶 Music …), not in 💬 LLM (3.388.0).
+- **A column of its own** (3.397.0): drag its **☰ title bar** onto the seam **between two vertical dockers** (System, References,
+  Assets, the main column, Queue, Gallery, a ▣ column) or onto the window's **left or right edge** - a tall orange strip says where
+  ("New column: the ☰ menu between References and Assets"). Let go: the menu is a column there, the full height, as wide as its
+  buttons. It stays there after a restart; ✕ (or ☰) closes it and the other columns take the room; drag its ☰ out to float it again.
+- **Neater statusbar** (3.397.0): while the menu shows, the statusbar does **not** show the buttons of the dockers that are in the
+  menu (they would be there twice). Close the menu and they come back, so no docker is ever out of reach; take a docker out of the
+  menu and its statusbar button is back. ☰ itself always stays.
 
 ## Picking, modes and the drawing line in the image editor (2.819.0)
 

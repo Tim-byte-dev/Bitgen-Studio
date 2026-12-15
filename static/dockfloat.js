@@ -123,7 +123,9 @@
   function cleanState(s) {
     const o = s && typeof s === "object" ? s : {};
     const int = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
-    const mode = ["float", "dock", "tab"].includes(o.mode) ? o.mode : "float";
+    const mode = ["float", "dock", "tab", "col"].includes(o.mode) ? o.mode : "float";
+    if (mode === "col") return { shown: o.shown === true, x: int(o.x, -4000, 20000, -1), y: int(o.y, -1, 20000, -1), w: int(o.w, 0, 4000, 0), h: int(o.h, 0, 4000, 0),   // 3.397.0
+      mode, to: "", side: "", dw: int(o.dw, 0, 2000, 0), dh: int(o.dh, 0, 2000, 0), active: false, at: "", min: o.min === true, before: typeof o.before === "string" && /^[A-Za-z][\w-]{0,40}$/.test(o.before) ? o.before : "" };
     const side = [...SIDES, "inside", "inline"].includes(o.side) ? o.side : "";
     const to = typeof o.to === "string" && /^[A-Za-z][\w-]{0,40}$/.test(o.to) ? o.to : "";
     const at = side === "inline" && typeof o.at === "string" && /^[A-Za-z][\w-]{0,40}$/.test(o.at) ? o.at : "";
@@ -194,6 +196,8 @@
     + "#dfZone.inside{background:rgba(245,158,44,.2);border-color:var(--tiger,#f59e2c)}"
     + "#dfZone b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:600 12px system-ui;color:#fff;background:#2680eb;padding:3px 8px;border-radius:4px;white-space:nowrap}"
     + "#dfZone.inside b{background:var(--tiger-deep,#c4761a)}"
+    + ".secfloat.df-col{position:relative!important;left:auto!important;top:auto!important;width:auto!important;height:auto!important;min-width:0!important;max-width:none!important;max-height:none!important;"
+    + "border-radius:0!important;box-shadow:none!important;z-index:auto!important;border:0;border-left:1px solid var(--line,#3a342a);border-right:1px solid var(--line,#3a342a)}"   // 3.397.0
     + "#dfZone.inline{background:var(--tiger,#f59e2c);border-color:var(--tiger,#f59e2c);border-radius:3px}"
     + "#dfZone.inline b{top:auto;bottom:10px;left:0;transform:none;max-width:100%;white-space:normal;background:var(--tiger-deep,#c4761a)}"
     // the tab strip of a docker holding panels
@@ -208,6 +212,8 @@
     + ".bdock.collapsed > .dftabs,.bdock.collapsed > .df-tabbed{display:none!important}";
 
   function css() { if (!$("dfCss")) { const st = document.createElement("style"); st.id = "dfCss"; st.textContent = CSS; document.head.appendChild(st); } }
+  /** 3.397.0: #app's grid again after a panel became / stopped being a column (static/dgdock.js regrid knows .df-col) */
+  function colRegrid() { try { if (root.H3DGDock && root.H3DGDock.regrid) root.H3DGDock.regrid(); window.dispatchEvent(new Event("resize")); } catch (e) { /* jsdom */ } }
   function relayout() { try { if (typeof reflowSoon === "function") reflowSoon(); window.dispatchEvent(new Event("resize")); } catch (e) { /* jsdom */ } }
   function scrollRefresh(el) { try { if (window.DockScroll) { if (DockScroll.scan) DockScroll.scan(); if (DockScroll.refresh) DockScroll.refresh(el); } } catch (e) { /* fine */ } }
 
@@ -356,6 +362,9 @@
         if (other) parent.parentElement.insertBefore(other, parent);
         parent.remove();
       }
+      if (el.classList.contains("df-col")) {                // 3.397.0: out of being a column - out of #app, the grid back
+        el.classList.remove("df-col"); delete el.dataset.w; document.body.appendChild(el); colRegrid();
+      }
       el.classList.remove("df-float", "df-stack", "df-side", "df-inrow", "df-onleft", "df-onright", "df-tabbed", "df-inline", "on");
       el.style.left = el.style.top = el.style.width = el.style.height = el.style.flex = el.style.zIndex = "";   // (a float's z-order too)
       if (host) { el.remove(); tabsPaint(host); }
@@ -445,9 +454,35 @@
       if (spec.onPlace) spec.onPlace(s.mode);
       return true;
     }
+    /** 3.397.0 (Tim: "the icon only menu docker should be able to dock between any vertical dockers or at the start (first
+     *  vertical docker) or end (last vertical docker)"): a column of its own in #app, the full height, before the column
+     *  `before` ("" = after the last). Only a panel whose spec says cols (the ☰ menu docker). Its width = spec.colW. */
+    let colTries = 0, colWatch = false;
+    function colTo(before, quiet) {
+      const app = $("app"), main = $("maincol");
+      if (!spec.cols || !app || !main) return false;
+      let B = before ? $(before) : null;
+      if (B && (B.parentElement !== app || B === el)) B = null;
+      if (before && !B && quiet && colTries++ < 20) { setTimeout(() => { if (st().mode === "col") colTo(before, true); }, 500); return true; }   // a ▣ column made later
+      unplace();
+      const kids = [...app.children], right = B ? kids.indexOf(B) > kids.indexOf(main) : true;
+      if (B && right && B.previousElementSibling && B.previousElementSibling.matches(".vsplit, .dgc-split")) app.insertBefore(el, B.previousElementSibling);
+      else if (B) app.insertBefore(el, B); else app.appendChild(el);
+      el.classList.add("df-col");
+      el.dataset.w = Math.round(spec.colW || st().dw || 50);
+      el.dataset.colName = spec.colName || spec.title || "";
+      const s = st(); Object.assign(s, { mode: "col", to: "", side: "", at: "", before: B ? B.id : "" });
+      if (!colWatch && typeof MutationObserver === "function") { colWatch = true; new MutationObserver(colRegrid).observe(el, { attributes: true, attributeFilter: ["class"] }); }
+      colRegrid(); g.refresh();
+      if (!quiet) { spec.save(); relayout(); }
+      scrollRefresh(el);
+      if (spec.onPlace) spec.onPlace("col");
+      return true;
+    }
     /** where docker_status.json says it was */
     function restore() {
       const s = st();
+      if (s.mode === "col" && spec.cols && colTo(s.before || "", true)) { relayout(); return; }
       if (s.mode !== "float" && s.to) {
         const t = $(s.to);
         if (t && dockTo(t, s.side || (s.mode === "tab" ? "inside" : "bottom"), true, s.mode === "tab" ? s.active : undefined, s.at)) { relayout(); return; }
@@ -486,8 +521,14 @@
           p = onScreen(p.x, p.y, w, vw, vh);
           el.style.left = p.x + "px"; el.style.top = p.y + "px";
           d.zone = null;
+          // 3.397.0: the seam between two columns of #app (or its left / right edge) - a tall strip: a column of its own
+          if (spec.cols && root.H3DGDock && root.H3DGDock.seams) {
+            const ar = $("app") ? $("app").getBoundingClientRect() : null;
+            const sm = ar && m.clientY >= ar.top && m.clientY <= ar.bottom ? root.H3DGDock.seamAt(m.clientX, root.H3DGDock.seams(), 14) : null;
+            if (sm) d.zone = { col: true, before: sm.before, r: { l: sm.x - 6, t: ar.top, r: sm.x + 6, b: ar.bottom }, label: root.H3DGDock.seamLabel(spec.colName || spec.title, sm) };
+          }
           // 2.401.4: over a docker's own list (the left docker's sections) - a line between two sections
-          for (const t of d.targets) {
+          if (!d.zone) for (const t of d.targets) {
             const list = listOf(t.el); if (!list) continue;
             const lr = list.getBoundingClientRect();
             if (m.clientX < lr.left || m.clientX > lr.right || m.clientY < lr.top || m.clientY > lr.bottom) continue;
@@ -507,7 +548,7 @@
             const zr = d.zone.r;                             // (inside: the whole docker lights up)
             Object.assign(z.style, { display: "block", left: zr.l + "px", top: zr.t + "px", width: (zr.r - zr.l) + "px", height: (zr.b - zr.t) + "px" });
             z.classList.toggle("inside", d.zone.side === "inside");
-            z.classList.toggle("inline", d.zone.side === "inline");
+            z.classList.toggle("inline", d.zone.side === "inline" || !!d.zone.col);
             z.querySelector("b").textContent = d.zone.label || zoneLabel(spec.title, d.zone.side, dockName(d.zone.el));
           } else z.style.display = "none";
         };
@@ -517,7 +558,8 @@
           if (!d.started) return;
           const eat = (c) => { c.stopPropagation(); c.preventDefault(); window.removeEventListener("click", eat, true); };
           window.addEventListener("click", eat, true); setTimeout(() => window.removeEventListener("click", eat, true), 300);
-          if (d.zone && dockTo(d.zone.el, d.zone.side, false, undefined, d.zone.at)) return;
+          if (d.zone && d.zone.col && colTo(d.zone.before, false)) return;   // 3.397.0
+          if (d.zone && !d.zone.col && dockTo(d.zone.el, d.zone.side, false, undefined, d.zone.at)) return;
           const s = st(); s.x = parseInt(el.style.left, 10) || 0; s.y = parseInt(el.style.top, 10) || 0;
           Object.assign(s, { mode: "float", to: "", side: "" });
           spec.save(); relayout();
@@ -537,7 +579,7 @@
       if (el.classList.contains("df-tabbed") && host) { el.classList.remove("on"); tabsPaint(host); }
       else relayout();
     }
-    Object.assign(P, { float, dockTo, restore, unplace, mode: () => st().mode, wireDrag, onShow, onHide, grips: g, state: st, save: spec.save, hide: spec.hide });
+    Object.assign(P, { float, dockTo, colTo, restore, unplace, mode: () => st().mode, wireDrag, onShow, onHide, grips: g, state: st, save: spec.save, hide: spec.hide });
     return P;
   }
 

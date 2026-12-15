@@ -198,6 +198,7 @@
       id: spec.id, title: spec.title, key, el, head: w.head,
       state: () => rec()[spec.id], save: () => save(spec.id), hide: () => show(spec.id, false), front: () => front(spec.id),
       min: { w: spec.minW || 240, h: spec.minH || 90 }, defW: spec.w, defH: spec.h,
+      cols: !!spec.cols, colW: spec.colW, colName: spec.colName,   // 3.397.0: may be a column of its own (the ☰ menu docker)
       firstX: () => (spec.firstX ? spec.firstX(window.innerWidth || 1280, window.innerHeight || 800)
         : firstPlace(spec, window.innerWidth || 1280, window.innerHeight || 800, leftEdge()).x),
       onPlace: (m) => { try { if (window.DockScroll && DockScroll.refresh) DockScroll.refresh(body); } catch (e) { /* fine */ }

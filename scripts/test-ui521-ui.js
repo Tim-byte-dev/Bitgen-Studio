@@ -82,7 +82,7 @@ const J = { llm: "e2e_ft_llm", vis: "e2e_ft_vis", ck: "e2e_ft_ck", lo: "e2e_ft_l
   const madeFiles = [];
 
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: 1900, height: 1150 } });
+  const p = await b.newPage({ viewport: { width: 1900, height: 1150 } }); await p.addInitScript(() => { try { localStorage.setItem("h3.menudock.items", "[]"); } catch (e) { /* */ } });   // 3.397.0: an empty ☰ menu - every statusbar button stays (one in the menu is hidden there)
   const errs = [];
   p.on("pageerror", (e) => errs.push(e.message));
   const ev = (f, a) => p.evaluate(f, a);

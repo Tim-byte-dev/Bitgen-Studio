@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.397.0", "menu-col", "a drag with the mouse that moves your own docker layout - test-menu397-ui drags ☰ onto the left edge, between the main column and the Queue, the right edge, reloads, closes it and drags it out, then puts docker_status.json back");
+  M("3.397.0", "menu-away", "would change your menu - test-menu397-ui checks the buttons away while the menu shows, back when it is closed or the docker taken out");
   M("3.396.0", "stock-bill", "a script here would put a bill and stock into your own books - test-stock396-ui makes a 📒 item and clicks a bill with the Item picker, then puts your books and inventory back");
   M("3.396.0", "stock-invoice", "would write an invoice into your own books - test-stock396 / test-stock396-ui check the cost of sale, 5050 / 1400 and the refusal to sell what is not there");
   M("3.396.0", "stock-scredit", "would write a supplier credit into your own books - test-stock396 checks AP / 1400 / GST paid, the BAS and the refund; test-stock396-ui clicks one");
