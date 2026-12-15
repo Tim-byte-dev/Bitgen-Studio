@@ -192,3 +192,9 @@ body.wide .samin { left: auto; width: calc(100% - min(462px, 45%)); }
 .shopline.done { opacity: .55; } .shopline.done .nm { text-decoration: line-through; }
 .sammail .mread { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; cursor: auto; }
 .sammail .mread .mh { font-size: .78rem; color: var(--dim); } .sammail .mread .mb { white-space: pre-wrap; font-size: .88rem; margin: 6px 0; max-height: 50vh; overflow: auto; }
+
+/* 3.398.0: 🔔 the PC is ringing this phone (lib/find.js) */
+.findring{position:fixed;inset:0;z-index:9999;background:rgba(180,30,20,.94);display:flex;align-items:center;justify-content:center;text-align:center;color:#fff}
+.findring b{display:block;font-size:22px;margin:10px 20px 24px}.findring .fr-bell{font-size:84px;animation:frshake .5s infinite alternate}
+.findring .btn{font-size:24px;padding:16px 48px;background:#fff;color:#b41e14;border-radius:14px}
+@keyframes frshake{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}

@@ -59,6 +59,8 @@ styles/
 calendar/
 # 3.391.0: 🏠 your Home inventory + shopping list (lib/inventory.js) - never in the repo
 /home/
+# 3.398.0: 📱 where your phones have been (lib/phoneFind.js) - this computer only, never in the repo
+/phone/
 /joinery/
 graphs/
 # pose_sheets/ is the user's own pose sheets for the Character creator (2.577.0) - made on first use

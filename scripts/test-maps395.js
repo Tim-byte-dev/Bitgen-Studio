@@ -8,6 +8,9 @@
 const fs = require("fs"), path = require("path");
 const ROOT = path.join(__dirname, "..");
 const MP = require(path.join(ROOT, "lib", "maps.js"));
+// 3.398.0: every route is counted (lib/googleUsage.js) - this test's stand-in Google is counted in a tmp folder, never in Tim's usage/
+const GU = require(path.join(ROOT, "lib", "googleUsage.js")), GTMP = fs.mkdtempSync(path.join(require("os").tmpdir(), "maps395-"));
+GU.setDir(GTMP);
 const M = require(path.join(ROOT, "lib", "characterMind.js"));
 const Ch = require(path.join(ROOT, "lib", "characters.js"));
 const core = require(path.join(ROOT, "lib", "core.js"));
@@ -83,6 +86,7 @@ const C = { home: "12 Example St, Ainslie ACT 2602", work: "1 College Rd, Bruce 
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
   finally {
     MP.FETCH.fn = null;
+    GU.setDir(""); fs.rmSync(GTMP, { recursive: true, force: true });
     const c = core.getConfig(); if (cfg0) c.maps = cfg0; else delete c.maps; core.setConfig(c);
   }
 

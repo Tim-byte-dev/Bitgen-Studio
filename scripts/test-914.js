@@ -42,7 +42,7 @@ const rq = (h, a) => ({ headers: h || {}, socket: { remoteAddress: a || ["127", 
 check("guard: a tunnelled request is NEVER this computer (its header, or Cloudflare's own headers)", !G.isLoopback(rq({ "x-bitgen-via": "tunnel" })) && !G.isLoopback(rq({ "cf-ray": "8a1" }))
   && !G.isLoopback(rq({ "cf-connecting-ip": "1.2.3.4" })) && G.isLoopback(rq({})) && G.viaOf(rq({ "cf-ray": "x" })) === "tunnel" && G.viaOf(rq({ "x-bitgen-via": "relay" })) === "relay" && G.viaOf(rq({ "x-bitgen-via": "bogus" })) === "");
 const gs = src("lib/remoteGuard.js");
-check("guard: through a tunnel only hello is open (no pairing / Wi-Fi asking / QR download); 6 hours after the Wi-Fi", /via && !\(req\.method === "GET" && req\.path === "\/api\/remote\/hello"\)/.test(gs) && /via === "tunnel"[\s\S]{0,300}AWAY_MS[\s\S]{0,200}away: true/.test(gs));
+check("guard: through a tunnel only hello is open (no pairing / Wi-Fi asking / QR download); 6 hours after the Wi-Fi", /via && !\(req\.method === "GET" && req\.path === "\/api\/remote\/hello"\)/.test(gs) && /via === "tunnel"[\s\S]{0,300}AWAY_MS[\s\S]{0,400}findOnly[\s\S]{0,200}away: true/.test(gs));
 const rl = src("routes/lanPair.js");
 check("routes: /api/remote/away + cloudflare/install are this PC's only", /\/api\/remote\/away", local/.test(rl) && /app\.post\("\/api\/remote\/away", local/.test(rl) && /cloudflare\/install", local/.test(rl));
 check("the app is told the tunnel (pairing, /api/app/info) - {mode: tunnel, url}", /mode: "tunnel", url: s\.url/.test(src("lib/remoteAway.js")) && /RA\.forApp\(\)/.test(src("routes/appApi.js")) && /remoteAway"\)[^\n]*forApp|A\.forApp\(\)/.test(src("routes/remote.js")));

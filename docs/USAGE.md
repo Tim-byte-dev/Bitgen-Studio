@@ -15864,6 +15864,33 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📱 Find my phone - the Phone docker (3.398.0)
+
+**📱 Phone** in the statusbar (or ☰ right-click ▸ add it to the menu) opens a docker with a map: where your phone is, how long ago it
+said so, how accurate (±metres) and its battery.
+
+- **Turn it on in the bitGen app**: ⚙ Settings ▸ **☑ 📍 Find my phone**. Android asks for your location - pick **Allow all the time**
+  so it keeps working in the background - and shows a notification, *📍 bitGen - find my phone*, for as long as it is on (Android
+  always shows it - nothing tracks your phone without you seeing that). It needs the new APK (⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build).
+  The phone reports every minute, and at once when it has moved 30 m. Untick it and the PC forgets where the phone has been.
+- **🔔 Ring**: the phone beeps loudly and vibrates with a full-screen **Stop** until you tap it (or ■ Stop ringing on the PC). It rings
+  at the phone's media volume - it cannot get past silent mode (Android's own Find My Device can).
+- **📍 Where now?** asks for a fresh position - the phone reports every 5 seconds for 3 minutes.
+- **🕘 the trail**: Today / 7 days / 30 days / No trail - where the phone has been, as a dotted line. Kept on this PC only
+  (`phone/devices.json`, 30 days, a new point every 25 m or 10 minutes); **🧹** forgets it; **✎** names the phone.
+- **🗺 Route from home**: with your Google Routes API key the way there is drawn on the map with its time and distance; without it you
+  get the Google Maps link.
+- **Lost away from home**: after 6 hours away from your Wi-Fi the relay (or Cloudflare) still lets the phone report where it is and stop
+  its own ringing - nothing else, so a lost phone can't drive your PC.
+- **The map**: Settings ▸ General ▸ 🗺 Maps ▸ **Map in bitGen** - **OpenStreetMap** (free, no key) or **Google** (your key - turn on
+  the **Maps JavaScript API** for it in Google Cloud; 10,000 map loads a month free, then US$7 per 1,000). If Google refuses the key,
+  the docker shows OpenStreetMap and says why.
+- **Sam's routes on the map**: under her 🗺 route buttons, **📍 On the map** opens this docker with her route drawn.
+- **What Google costs** (Tim: "keep track of all the api calls and costing"): every Routes API call (Sam's routes, ✓ Test, 🗺 Route from
+  home) and every Google map load is counted and priced against Google's monthly free allowance (Compute Routes Essentials 10,000 free
+  then US$5 / 1,000 - checked 15 Dec 2026). Settings ▸ 🗺 Maps shows this month; **💲 Costs ▸ 🗺 Google Maps Platform** lists every call.
+  It is bitGen's own count - Google's console (Billing ▸ Reports) is the bill.
+
 ## 🧺 Shopping list and 📦 inventory - your 🏠 Home and each business (3.391.0)
 
 Two new tabs at the end of the 📒 **Accounts** docker. They have their **own picker**: **🏠 Home** (groceries, household things),

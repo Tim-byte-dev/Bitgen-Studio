@@ -111,7 +111,7 @@ const src = (p) => fs.readFileSync(path.join(ROOT, p), "utf8");
   const app = src("mobile/www/app.js"), html = src("mobile/www/index.html");
   check("the app: 📶 Find my PC on Wi-Fi, by itself when unpaired; lanpair + waiting for Allow", /id="findBtn"/.test(html) && /function findAndConnect/.test(app) && /\/api\/remote\/lanpair\/" \+ j\.rid/.test(app) && /if \(P\.LanInfo\) findAndConnect\(\)/.test(app));
   check("the app: reach() - the address, else the PC found again by its name, else ☁ the relay", /function reach\(\)/.test(app) && /findPc\(S\.pcName\)/.test(app) && /goRelay\(\)/.test(app));
-  check("the app: pictures / videos through the relay in Range parts; api falls back to the relay on a network error", /Range: "bytes=" \+ from/.test(app) && /e\.net && canRelay\(\)/.test(app));
+  check("the app: pictures / videos through the relay in Range parts; api falls back to the relay on a network error", /Range: "bytes=" \+ from/.test(app) && /e\.net && canRelay\(path, opts\)/.test(app));
   check("the app loads lib/net.js; the phone's Wi-Fi address plugin is registered (MainActivity) + allowed (manifest)", /lib\/net\.js/.test(html)
     && /registerPlugin\(LanInfoPlugin\.class\)/.test(src("mobile/android/app/src/main/java/au/com/tigerart/bitgen/MainActivity.java"))
     && /@CapacitorPlugin\(name = "LanInfo"\)/.test(src("mobile/android/app/src/main/java/au/com/tigerart/bitgen/LanInfoPlugin.java"))

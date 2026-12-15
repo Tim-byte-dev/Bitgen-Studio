@@ -18,6 +18,9 @@
       <div style="grid-column:1/3"><input type="password" id="s_mapKey" spellcheck="false" autocomplete="off" aria-label="Google Routes API key" placeholder="Google Routes API key (console.cloud.google.com → APIs & Services → Credentials)"></div>
       <div><button class="ghost" id="s_mapTest" type="button" style="width:100%">Test</button></div></div>
     <div class="rowbtns" style="margin-top:6px;align-items:center"><span id="s_mapStatus" class="hint" style="flex:1"></span></div>
+    <div class="rowbtns" style="margin-top:6px;align-items:center"><label style="margin:0">Map in bitGen <select id="s_mapEngine"><option value="osm">OpenStreetMap - free, no key</option><option value="google">Google - your key (Maps JavaScript API)</option></select></label>
+      <span class="hint" style="flex:1">the 📱 Phone docker's map (3.398.0). Google: turn on the Maps JavaScript API for the same key - 10,000 map loads a month free, then US$7 / 1,000</span></div>
+    <div class="rowbtns" style="margin-top:4px;align-items:center"><span id="s_mapUse" class="hint" style="flex:1"></span></div>
     <p class="hint help" style="margin-top:4px">A character with <b>🌐 Can search the web</b> (Sam by default) can work out a route: "how far is the airport from
       home?", "best way to work by bus at 8?", "when's the next bus into Civic?". It always gives a <b>🗺 Open in Google Maps</b> button (the
       Maps app on the phone - no key). With the <b>Google Routes API</b> ticked and your key, it also gets the distance, the time and the bus /
@@ -31,11 +34,20 @@
       const v = await api("/api/maps/settings");
       if (doc.activeElement !== $("s_mapHome")) $("s_mapHome").value = v.home || "";
       if (doc.activeElement !== $("s_mapWork")) $("s_mapWork").value = v.work || "";
+      if ($("s_mapEngine")) $("s_mapEngine").value = v.engine || "osm";
+      usage();
       $("s_mapGoogle").checked = !!v.google.on; $("s_mapKeyRow").style.opacity = v.google.on ? "1" : ".55";
       if (doc.activeElement !== $("s_mapKey")) $("s_mapKey").value = "";   // the placeholder always says what is saved (also while the box has focus)
       $("s_mapKey").placeholder = v.google.hasKey ? `key saved (…${v.google.tail}) - type to replace it` : "Google Routes API key (console.cloud.google.com → APIs & Services → Credentials)";
       status(v.google.on && v.google.hasKey ? "routes: Google Routes API (distance, time, bus legs) + a Google Maps link" : v.google.on ? "the Google Routes API is ticked but has no key yet - links only" : "routes: a Google Maps link only (no key)");
     } catch (e) { status("✗ " + e.message, false); }
+  }
+  /** 3.398.0: what Google cost this month (lib/googleUsage.js - bitGen's own count; 💲 Costs has the details) */
+  async function usage() {
+    try {
+      const u = await api("/api/maps/usage"), s = {}; u.skus.forEach((x) => { s[x.sku] = x; });
+      $("s_mapUse").textContent = `Google this month (${u.month}): ${s.routes.calls} route lookup${s.routes.calls === 1 ? "" : "s"} (${s.routes.freeLeft.toLocaleString("en-AU")} free left) · ${s.dynmap.calls} map load${s.dynmap.calls === 1 ? "" : "s"} (${s.dynmap.freeLeft.toLocaleString("en-AU")} free left) · US$${u.usd.toFixed(2)} - 💲 Costs ▸ Google Maps Platform lists every call`;
+    } catch (e) { /* fine */ }
   }
   async function save(b) { try { await api("/api/maps/settings", b); await fill(); } catch (e) { status("✗ " + e.message, false); } }
   async function test() {
@@ -49,6 +61,7 @@
     $("s_mapHome").addEventListener("change", () => save({ home: $("s_mapHome").value.trim() }));
     $("s_mapWork").addEventListener("change", () => save({ work: $("s_mapWork").value.trim() }));
     $("s_mapGoogle").onchange = (e) => save({ googleOn: e.target.checked });
+    $("s_mapEngine").onchange = (e) => save({ engine: e.target.value });
     let t = null;
     $("s_mapKey").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { const v = $("s_mapKey").value.trim(); if (v) save({ googleKey: v }).then(() => { $("s_mapKey").value = ""; }); }, 700); });
     $("s_mapTest").onclick = test;
@@ -56,5 +69,5 @@
     fill();
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();
-  root.H3MapsSet = { fill, save, test };
+  root.H3MapsSet = { fill, save, test, usage };
 })(typeof window !== "undefined" ? window : globalThis);

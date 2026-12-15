@@ -46,11 +46,12 @@
      the app was last on the Wi-Fi - bitGen Studio checks the same) */
   var AWAY = window.BGNet ? BGNet.AWAY_MS : 6 * 3600 * 1000, te = new TextEncoder(), td = new TextDecoder();
   function tunnel() { return !!(S.relay && S.relay.mode === "tunnel" && S.relay.url); }   // 2.914.0: away through Cloudflare
-  function canRelay() { return !!(window.BGNet && S.key && S.relay && (tunnel() || (S.relay.id && S.relay.key)) && Date.now() - (S.lanAt || 0) < AWAY); }
+  // 3.398.0: 📍 a lost phone's report + hushing its own ring still go after the 6 hours away (lib/find.js findPath; the PC checks the same)
+  function canRelay(path, opts) { return !!(window.BGNet && S.key && S.relay && (tunnel() || (S.relay.id && S.relay.key)) && (Date.now() - (S.lanAt || 0) < AWAY || (window.BGFind && BGFind.findPath(path, opts && opts.method)))); }
   function api(path, opts) {
-    if (S.via === "relay" && canRelay()) return relayApi(path, opts);
+    if (S.via === "relay" && canRelay(path, opts)) return relayApi(path, opts);
     return lanFetch(path, opts).catch(function (e) {
-      if (e.net && canRelay() && !(opts && opts.lanOnly)) { goRelay(); return relayApi(path, opts); }
+      if (e.net && canRelay(path, opts) && !(opts && opts.lanOnly)) { goRelay(); return relayApi(path, opts); }
       throw e;
     });
   }
@@ -892,7 +893,8 @@
     return relayFile(path).then(function (b) { return URL.createObjectURL(b); });
   }
   if (window.BGSam) BGSam.mount({ api: api, record: record, sendVoice: sendVoice, speak: speak, hush: hush, soundUrl: soundUrl });
-  if (window.BGShop) BGShop.mount({ api: api });                            // 3.391.0: 🧺 the shopping list (lib/shop.js)
+  if (window.BGShop) BGShop.mount({ api: api });
+  if (window.BGFind) BGFind.mount({ api: api, kget: kget, kset: kset });     // 3.398.0: 📍 find my phone (lib/find.js)                            // 3.391.0: 🧺 the shopping list (lib/shop.js)
   function setKind(k) { var b = document.querySelector('#kindSeg button[data-kind="' + k + '"]'); if (b && S.kind !== k) b.click(); }
   /** make it with the Create screen: its kind, the prompt, (a song: written first), Generate */
   function makeIt(kind, text) {

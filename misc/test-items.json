@@ -1,6 +1,33 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.398.0": [
+      {
+        "id": "phone-share",
+        "text": "Rebuild the APK (⚙ Settings ▸ General ▸ 📱 the bitGen app ▸ 🔨 Build). In the app: ⚙ Settings ▸ ☑ 📍 Find my phone - Android asks for location (pick 'Allow all the time' for the background) and shows '📍 bitGen - find my phone'. On the PC: 📱 Phone in the statusbar - the phone on the map, seen just now, ±m, 🔋.",
+        "where": "bitGen app ⚙ Settings + 📱 Phone docker"
+      },
+      {
+        "id": "phone-ring",
+        "text": "📱 Phone ▸ 🔔 Ring: within a minute (5 s if it was just asked) the phone beeps and vibrates with a full-screen 🔔 Stop - tap Stop and the PC's button goes back to 🔔 Ring.",
+        "where": "📱 Phone docker ▸ 🔔 Ring"
+      },
+      {
+        "id": "phone-trail",
+        "text": "Carry the phone around for a while, then 📱 Phone ▸ 🕘 Today / 7 days: where it has been as a dotted line; 🧹 forgets it. ✎ names the phone. 🗺 Route from home: with your Google key the line and '12 mins, 8 km' (counted), without it the Google Maps link.",
+        "where": "📱 Phone docker"
+      },
+      {
+        "id": "phone-map",
+        "text": "Settings ▸ General ▸ 🗺 Maps ▸ Map in bitGen: OpenStreetMap (free) or Google (turn on the Maps JavaScript API for your key first). Under it: Google this month - route lookups, map loads, free left, US$. 💲 Costs has a 🗺 Google Maps Platform row listing every call.",
+        "where": "Settings ▸ General ▸ 🗺 Maps / 💲 Costs"
+      },
+      {
+        "id": "phone-sam-map",
+        "text": "Ask Sam a route (\"how far is the airport from home?\") - under her answer, next to 🗺, 📍 On the map opens the 📱 Phone docker with her route drawn (the line needs the Google key).",
+        "where": "✨ quick prompt / chat with Sam"
+      }
+    ],
     "3.397.0": [
       {
         "id": "menu-col",

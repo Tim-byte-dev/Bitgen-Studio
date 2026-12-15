@@ -277,6 +277,7 @@ function mount(app) {
   require("./layerScene").mount(app);  // 3.14.0: 🏞 Scene in Layers - the LLM plans a scene as separate layers (lib/layerScene.js)
   require("./calendar").mount(app);    // 3.381.0: 📅 bitGen's own calendar (lib/calendarStore.js - plain .ics files in calendar/)
   require("./maps").mount(app);        // 3.395.0: 🗺 routes, distances, buses for the characters (lib/maps.js)
+  require("./phone").mount(app);       // 3.398.0: 📱 where the phones are, 🔔 ring, the trail (lib/phoneFind.js)
   require("./inventory").mount(app);   // 3.391.0: 📦 inventory + 🧺 shopping list of 🏠 Home and each business (lib/inventory.js)
   require("./ideogram").mount(app);    // 3.380.0: 🖼 Ideogram 4.6 - downloaded? (lib/ideogramAddon.js)
   require("./ming").mount(app);        // 3.9.0: 🧩 Ming layered design - Ming-Image makes a design from a layer list and splits it into those layers (lib/mingAddon.js)

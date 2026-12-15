@@ -74,7 +74,9 @@
     const e = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
     const L = (list || []).filter((x) => x && /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&/.test(String(x.url || "")));
     if (!L.length) return "";
-    return `<div class="pamaps" style="margin:5px 0 1px;display:flex;flex-wrap:wrap;gap:6px">` + L.map((x) => `<a href="${e(x.url)}" target="_blank" rel="noopener" title="${e(x.summary || "Open the route in Google Maps")}" style="font-size:11px;text-decoration:none;color:inherit;border:1px solid var(--tiger,#f59e2c);border-radius:12px;padding:2px 9px">🗺 ${e(String(x.label || "the route").slice(0, 60))}</a>`).join("") + `</div>`;
+    return `<div class="pamaps" style="margin:5px 0 1px;display:flex;flex-wrap:wrap;gap:6px">` + L.map((x) => `<a href="${e(x.url)}" target="_blank" rel="noopener" title="${e(x.summary || "Open the route in Google Maps")}" style="font-size:11px;text-decoration:none;color:inherit;border:1px solid var(--tiger,#f59e2c);border-radius:12px;padding:2px 9px">🗺 ${e(String(x.label || "the route").slice(0, 60))}</a>`
+      // 3.398.0: 📍 the route on bitGen's own map (static/phonedock.js H3PhoneDock.showRoute) - the line when Google's key gave one
+      + `<button type="button" class="pamapon" data-pamap="${e(JSON.stringify({ label: x.label || "", summary: x.summary || "", url: x.url, poly: /^[\x21-\x7e]{0,20000}$/.test(String(x.poly || "")) ? x.poly || "" : "" }))}" title="Show it on bitGen's map (📱 Phone docker)" style="font-size:11px;border:1px solid var(--tiger,#f59e2c);border-radius:12px;padding:2px 9px;background:transparent;color:inherit;cursor:pointer">📍 On the map</button>`).join("") + `</div>`;
   }
   const pure = { cardHtml, SAY, niceWhen, sayLine, sourcesHtml, mapsHtml, mailCardHtml: (r, i) => mailCardHtml(r, i) };
   if (typeof module !== "undefined" && module.exports && !root.document) { module.exports = pure; return; }
@@ -173,5 +175,7 @@
   function sources(el, list) { if (!el || el.querySelector(".pasrc")) return; const h = sourcesHtml(list); if (h) el.insertAdjacentHTML("beforeend", h); }
   /** 3.395.0 🗺 the route buttons under an answer (once) */
   function maps(el, list) { if (!el || el.querySelector(".pamaps")) return; const h = mapsHtml(list); if (h) el.insertAdjacentHTML("beforeend", h); }
+  // 3.398.0: 📍 On the map - wherever her route buttons are shown
+  root.document.addEventListener("click", (ev) => { const b = ev.target.closest && ev.target.closest("[data-pamap]"); if (!b || !root.H3PhoneDock) return; ev.preventDefault(); try { root.H3PhoneDock.showRoute(JSON.parse(b.dataset.pamap)); } catch (er) { /* a bad button */ } });
   root.H3Assistant = Object.assign({ cards, mailCards, ensure, sources, maps }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

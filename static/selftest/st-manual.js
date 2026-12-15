@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.398.0", "phone-share", "needs your phone with the new APK and location allowed - test-phone398-ui reports positions the way the app does and checks the docker");
+  M("3.398.0", "phone-ring", "needs your phone - test-phone398-ui clicks 🔔 Ring and checks the next check-in is told to ring, then the phone's stop");
+  M("3.398.0", "phone-trail", "needs your phone carried about - test-phone398 / -ui check the trail kept, thinned, drawn and forgotten");
+  M("3.398.0", "phone-map", "would change your map setting / need your Google key - test-phone398 checks the counting and pricing, test-phone398-ui the setting and the line");
+  M("3.398.0", "phone-sam-map", "needs an LLM on Sam - test-phone398-ui draws a route through H3PhoneDock.showRoute like her 📍 On the map");
   M("3.397.0", "menu-col", "a drag with the mouse that moves your own docker layout - test-menu397-ui drags ☰ onto the left edge, between the main column and the Queue, the right edge, reloads, closes it and drags it out, then puts docker_status.json back");
   M("3.397.0", "menu-away", "would change your menu - test-menu397-ui checks the buttons away while the menu shows, back when it is closed or the docker taken out");
   M("3.396.0", "stock-bill", "a script here would put a bill and stock into your own books - test-stock396-ui makes a 📒 item and clicks a bill with the Item picker, then puts your books and inventory back");

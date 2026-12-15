@@ -56,7 +56,7 @@
     "btn:tL": ["🧭", "System"], "btn:tRefs": ["📎", "References"], "btn:tAssets": ["📦", "Assets"], "btn:tQ": ["⏳", "Queue"], "btn:tR": ["🖼", "Gallery"], "btn:tAu": ["🎶", "Audio"],
     "win:quickprompt": ["✨", "LLM chat"], "win:community": ["🗨", "bitGen Community"], "win:help": ["📖", "Help"], "win:doctor": ["🩺", "Style doctor"], "win:bugreport": ["🐞", "Bug report"],
     "win:usage": ["⚡", "Energy usage"], "win:pods": ["☁", "Pods"], "win:runpod": ["💲", "Costs"], "win:camera": ["🎥", "Camera"], "win:testdock": ["🧪", "Testing"],
-    "win:basic": ["⚙", "Basic Settings"], "win:llmtok": ["🔢", "LLM tokens"],
+    "win:basic": ["⚙", "Basic Settings"], "win:llmtok": ["🔢", "LLM tokens"], "win:phone": ["📱", "Phone"],   // 3.398.0
   };
   const keyParts = (k) => { const m = /^(dock|win|btn):(.+)$/.exec(String(k || "")); return m ? { kind: m[1], id: m[2] } : null; };
   /** the element that says whether the item's docker shows (get = document.getElementById) */
