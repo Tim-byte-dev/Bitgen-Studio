@@ -13924,6 +13924,13 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
   **right-click her name ▸ 🔊 Voice…** (any character has it): pick a saved voice (Settings ▸ Audio ▸ voices - a clone of a real
   voice or a designed one) or describe a new one in OmniVoice's words (gender, age, pitch, whisper, accent), **▶ Try it**, **💾 Use
   it**. With 🔊 on she says her answers, her morning brief and your reminders.
+- **🔊 Clone a voice in the character editor** (3.390.0): 🎬 Video docker ▸ click a character ▸ its editor ▸ **🔊 Voice** tab.
+  Pick one of the character's own voice clips (or a project sound or video, or a file from this computer) - its **waveform** is
+  drawn. **Drag across it** for 10-30 s of clean speech (it says when a selection is too short or long; a click clears it), **▶ Play**
+  to hear the selection, **⌶ Transcribe** the words (check them - a clone is made from the clip AND its exact words), then **💾 Save
+  as <name>'s voice**: the selection is cut on your PC and saved as a voice clone with the character's name, and the character
+  speaks with it from then on (its talk, the 👥 Room, the phone app). **▶ Try it** says a line in it. Settings ▸ Audio ▸ Voice clones
+  and the SFX docker's 🧬 Clone a voice still make voices with any name.
 - **📱 On your phone** (3.389.0): the bitGen app's **🗂 Sam** tab (build the app again: Settings ▸ General ▸ Remote ▸ 📱 The bitGen
   app ▸ 🔨 Build + install, or let the app ⬆ Update itself):
   - **💬** type or tap 🎙 and speak - it is the same conversation as the PC's ✨ quick prompt. Her 📅 cards: **✓ Agree** puts it in

@@ -1677,6 +1677,9 @@
            (datasets/<name>: image + caption .txt pairs) built right here. -->
       <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabDataset"
         title="Build a training dataset — images with captions, stored in datasets/&lt;name&gt; at the app root (image + .txt pairs, the LoRA convention). Auto Caption uses the vision model selected in the prompt docker.">Dataset</button>
+      <!-- 3.390.0 (Tim: "can we add voice clone to the character editor docker ... with the selectable waveform? to make it easier to create a
+           new voice"): 🔊 Voice - a clip on a waveform, the selection cloned as its voice (static/voiceclone.js) -->
+      <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabVoice" title="Its voice - pick a clip, select 10-30 s of clean speech on the waveform, and save it as this character's voice">🔊 Voice</button>
     </div>
     <div id="chTabProfile" class="chtab" style="display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center">
       <label>Name</label><input id="chName" type="text" placeholder="Jinx">
@@ -1706,6 +1709,7 @@
       <label>Voice</label><input id="chVoice" type="file" accept="audio/*"
         title="Adds ANOTHER voice clip when editing — existing clips stay">
     </div>
+    <div id="chTabVoice" class="chtab" style="display:none"></div>
     <div id="chTabPersona" class="chtab" style="display:none">
       <textarea id="chPersonaIn" rows="9" style="width:100%;resize:vertical"
         placeholder="Temperament, wants, fears, how they speak and carry themselves — who this character IS in a scene."></textarea>
@@ -3642,6 +3646,7 @@
 <script src="/static/zoneguard.js"></script>  <!-- 3.18.3: a docking highlight (the blue drop box) never stays behind when the drag's release is missed -->
 <script src="/static/voicestream.js"></script>  <!-- 2.919.0: the microphone streamed to the PC (SAVA end of turn + the Voice Isolator) -->
 <script src="/static/voicechat.js"></script>
+<script src="/static/voiceclone.js"></script>  <!-- 3.390.0: 🔊 clone a voice on a waveform (H3CharVoiceClone - the character editor's 🔊 Voice tab) -->
 <script src="/static/charvoicepick.js"></script>  <!-- 3.389.0: 🔊 a character's voice, picked or described (H3CharVoicePick - the 🎭 right-click ▸ 🔊 Voice…) -->
 <script src="/static/menudock.js"></script>  <!-- 3.387.0: ☰ the menu docker - icon buttons that show / hide ComfyUI, Negative, Models, LoRA, Unreal View, Room, Calendar, GPU, Docker, Voice (H3MenuDock) -->
 <script src="/static/multisel.js"></script>  <!-- 2.571.0: select several clips (Shift / Ctrl) in the Gallery, Assets, References - drag them all onto the timeline -->

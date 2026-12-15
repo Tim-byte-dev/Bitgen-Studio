@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.390.0", "char-voiceclone", "hearing the clone needs OmniVoice on your computer - test-voiceclone390-ui drags a selection on a real clip, saves the REAL clone (cut by ffmpeg) and picks it; the transcriber and the spoken line are stand-ins");
   M("3.389.0", "sam-voice", "needs OmniVoice on your computer to hear her - test-voice389-ui designs, picks and tries a voice with a stand-in line; test-app389 checks the voice is saved and picked");
   M("3.389.0", "app-sam-chat", "needs your phone with the new build - test-app389-ui runs the app in a browser paired with this PC (typing, her cards, her voice, the real calendar); 🎙 needs a real microphone");
   M("3.389.0", "app-calendar", "test-app389-ui adds and deletes an event on the real calendar from the app - try it on your phone");

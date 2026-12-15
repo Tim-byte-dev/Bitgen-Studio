@@ -1085,8 +1085,8 @@ const tick = () => new Promise((r) => setTimeout(r, 250));
   {
     const CODE9 = require("fs").readFileSync(
       require("path").join(__dirname, "..", "ext", "videodock", "characters.js"), "utf8");
-    check("the character dialog holds the four tabs and the 2.216.0 panes (Clothing joined in 2.224.0)",
-          d.querySelectorAll("#chTabs .chtabbtn").length === 5
+    check("the character dialog holds its tabs and the 2.216.0 panes (Clothing joined in 2.224.0, 🔊 Voice in 3.390.0)",
+          d.querySelectorAll("#chTabs .chtabbtn").length === 6   // 3.390.0: + 🔊 Voice
           && !!d.getElementById("chTabPersona") && !!d.getElementById("chTabBackstory")
           && !!d.getElementById("chPersonaIn") && !!d.getElementById("chBackstoryIn"));
     check("tab switching is wired and every open lands on Profile",

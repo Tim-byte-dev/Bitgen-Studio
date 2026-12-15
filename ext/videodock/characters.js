@@ -3524,6 +3524,8 @@
         b.setAttribute("aria-selected", b.dataset.chtab === id ? "true" : "false");
         b.style.opacity = b.dataset.chtab === id ? "1" : ".55";
       });
+      // 3.390.0 🔊 Voice: the clip-on-a-waveform cloner for THIS character (a new one: saved first - its name is not fixed yet)
+      if (id === "chTabVoice" && window.H3CharVoiceClone) window.H3CharVoiceClone.open(el("chTabVoice"), el("chName").readOnly ? el("chName").value.trim() : "");
     }
     window.chTabShow = chTabShow;   // the refresh() edit-open handler uses it
     document.querySelectorAll("#chDlg .chtabbtn").forEach(function (b) {
