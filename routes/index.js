@@ -192,6 +192,7 @@ function mount(app) {
   require("./apkBuild").mount(app);    // 2.911.0: 📱 build the bitGen app here + install it on the phone over Wi-Fi (lib/apkBuild.js)
   require("./characters").mount(app);  // the Video docker's character panel
   require("./charImport").mount(app);  // 3.336.0: ⤓ import the original bitGen's character zips (lib/charImport.js)
+  require("./characterNotes").mount(app);   // 3.401.0: 🧠 the thesis parts in the character editor (lib/characterNotes.js)
   require("./characterTalk").mount(app);  // 3.338.0: 🗣 talk to a character - its own LLM and memory (lib/characterMind.js)
   require("./characterRoom").mount(app);  // 3.341.0: 👥 a room - characters talking with each other, each on its own LLM (lib/characterRoom.js)
   require("./characterVoice").mount(app);   // 3.372.0: 🔊 a character speaks in its own voice (lib/characterVoice.js)

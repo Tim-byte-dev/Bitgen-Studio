@@ -1668,11 +1668,11 @@
          dialogs add a tab for persona and another for backstory" — three
          tabs; Persona and Backstory feed the writer's briefing verbatim
          (capped), so the LLM writes the character rather than a stranger. -->
-    <div id="chTabs" style="display:flex;gap:6px;margin-bottom:8px">
+    <div id="chTabs" style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap">
       <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabProfile" aria-selected="true">Profile</button>
       <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabPersona" title="Who they ARE — temperament, wants, how they speak and move">Persona</button>
       <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabBackstory" title="What happened BEFORE the story — the writer reads it, scenes lean on it">Backstory</button>
-      <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabClothing" title="Clothing this character can wear — a picture (clothing photo or a sheet wearing it) + type + color. An outfit rides a scene's render when the scene's prompt mentions its type, and carries over scene to scene until a different type is mentioned.">Clothing</button>
+      <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabClothing" title="👗 Wardrobe - what they wear in words (their LLM reads it) and the clothing pictures for videos: a picture (clothing photo or a sheet wearing it) + type + color. An outfit rides a scene's render when the scene's prompt mentions its type, and carries over scene to scene until a different type is mentioned.">👗 Wardrobe</button>
       <!-- 2.265.0 (by instruction): the Dataset tab — a training dataset
            (datasets/<name>: image + caption .txt pairs) built right here. -->
       <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabDataset"
@@ -1680,6 +1680,15 @@
       <!-- 3.390.0 (Tim: "can we add voice clone to the character editor docker ... with the selectable waveform? to make it easier to create a
            new voice"): 🔊 Voice - a clip on a waveform, the selection cloned as its voice (static/voiceclone.js) -->
       <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabVoice" title="Its voice - pick a clip, select 10-30 s of clean speech on the waveform, and save it as this character's voice">🔊 Voice</button>
+      <!-- 3.401.0 (Tim: "add all the bitgen thesis parts of the character to the character editor, assets,wardrobe,knowledge,history,fantasies,
+           mistakes,goals"): its own files (characters/<id>/bitgen/) - static/charmind.js, lib/characterNotes.js; its LLM reads them every turn -->
+      <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabAssets" title="What they own - their LLM knows it">🎒 Assets</button>
+      <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabGoals" title="Goals, hopes and ambition">🎯 Goals</button>
+      <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabFantasies" title="Daydreams and what-ifs - they know these are not real">💭 Fantasies</button>
+      <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabMistakes" title="Corrections you gave - read on every turn so they stop repeating them">✏ Mistakes</button>
+      <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabKnowledge" title="What they know for sure - and what they learned from talks, waiting for your ✓">📚 Knowledge</button>
+      <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabHistory" title="Their memory - every talk, by day; search it, read it, forget a day">🕘 History</button>
+      <button class="ghost gbtn chtabbtn" type="button" data-chtab="chTabMore" title="Instructions, about you, family, interests, places, behaviour, words, routine, events">🧠 More notes</button>
     </div>
     <div id="chTabProfile" class="chtab" style="display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:center">
       <label>Name</label><input id="chName" type="text" placeholder="Jinx">
@@ -1711,8 +1720,16 @@
       <!-- 3.394.0 (Tim: "add a checkbox into the character editor to allow a character to access the internet then use the default"):
            when you talk with it, it may search the web and read pages - with Settings ▸ General ▸ 🌐 Web search's engine -->
       <label>Internet</label><label id="chWebRow" style="display:flex;gap:6px;align-items:center;font-size:12px"
-        title="When you talk with this character it may search the web and read pages before it answers - with the search engine in Settings ▸ General ▸ 🌐 Web search for the LLM (Brave, SearXNG or the 🦊 real browser). It only searches and reads; nothing is downloaded, installed or run. Coles', Woolworths' and Grocerize's pages are never read."><input id="chWeb" type="checkbox" style="width:auto"> 🌐 Can search the web <span class="dim">(Settings ▸ General ▸ 🌐 Web search)</span></label>
+        title="When you talk with this character it may search the web and read pages before it answers - with the search engine in Settings ▸ General ▸ 🌐 Web search for the LLM (Brave, SearXNG or the 🦊 real browser). It only searches and reads; nothing is downloaded, installed or run. Coles', Woolworths' and Grocerize's pages are never read. Your location, maps and ✉ mail stay with your assistant (Sam) only - never another character (3.401.0)."><input id="chWeb" type="checkbox" style="width:auto"> 🌐 Can search the web <span class="dim">(Settings ▸ General ▸ 🌐 Web search)</span></label>
     </div>
+    <!-- 3.401.0: 🧠 the thesis parts (static/charmind.js fills them) -->
+    <div id="chTabAssets" class="chtab" data-mind="assets" style="display:none"></div>
+    <div id="chTabGoals" class="chtab" data-mind="goals" style="display:none"></div>
+    <div id="chTabFantasies" class="chtab" data-mind="fantasies" style="display:none"></div>
+    <div id="chTabMistakes" class="chtab" data-mind="mistakes" style="display:none"></div>
+    <div id="chTabKnowledge" class="chtab" data-mind="knowledge" style="display:none"></div>
+    <div id="chTabHistory" class="chtab" data-mind="history" style="display:none"></div>
+    <div id="chTabMore" class="chtab" data-mind="more" style="display:none"></div>
     <div id="chTabVoice" class="chtab" style="display:none"></div>
     <div id="chTabPersona" class="chtab" style="display:none">
       <textarea id="chPersonaIn" rows="9" style="width:100%;resize:vertical"
@@ -1749,6 +1766,7 @@
       <div id="dsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;max-height:320px;overflow:auto"></div>
     </div>
     <div id="chTabClothing" class="chtab" style="display:none">
+      <div id="chMindWardrobe" style="margin-bottom:10px"></div><!-- 3.401.0: 👗 what they wear, in words (static/charmind.js) -->
       <div class="hint help" style="margin-bottom:6px">An outfit rides a scene when
         the scene's prompt mentions its type (e.g. "jacket"), then carries over
         scene to scene until a different type is mentioned. Pictures are stored
@@ -3653,6 +3671,7 @@
 <script src="/static/voicestream.js"></script>  <!-- 2.919.0: the microphone streamed to the PC (SAVA end of turn + the Voice Isolator) -->
 <script src="/static/voicechat.js"></script>
 <script src="/static/voiceclone.js"></script>  <!-- 3.390.0: 🔊 clone a voice on a waveform (H3CharVoiceClone - the character editor's 🔊 Voice tab) -->
+<script src="/static/charmind.js"></script>  <!-- 3.401.0: 🧠 the thesis parts in the character editor (H3CharMind) -->
 <script src="/static/charvoicepick.js"></script>  <!-- 3.389.0: 🔊 a character's voice, picked or described (H3CharVoicePick - the 🎭 right-click ▸ 🔊 Voice…) -->
 <script src="/static/menudock.js"></script>  <!-- 3.387.0: ☰ the menu docker - icon buttons that show / hide ComfyUI, Negative, Models, LoRA, Unreal View, Room, Calendar, GPU, Docker, Voice (H3MenuDock) -->
 <script src="/static/multisel.js"></script>  <!-- 2.571.0: select several clips (Shift / Ctrl) in the Gallery, Assets, References - drag them all onto the timeline -->

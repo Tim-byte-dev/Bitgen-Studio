@@ -3530,6 +3530,10 @@
       });
       // 3.390.0 🔊 Voice: the clip-on-a-waveform cloner for THIS character (a new one: saved first - its name is not fixed yet)
       if (id === "chTabVoice" && window.H3CharVoiceClone) window.H3CharVoiceClone.open(el("chTabVoice"), el("chName").readOnly ? el("chName").value.trim() : "");
+      // 3.401.0 🧠 the thesis parts - its own files (static/charmind.js); 👗 Wardrobe's notes sit above the clothing pictures
+      var mindName = el("chName").readOnly ? el("chName").value.trim() : "";
+      var pane = el(id); if (pane && pane.dataset.mind && window.H3CharMind) window.H3CharMind.open(pane, pane.dataset.mind, mindName);
+      if (id === "chTabClothing" && window.H3CharMind) window.H3CharMind.open(el("chMindWardrobe"), "wardrobe", mindName);
     }
     window.chTabShow = chTabShow;   // the refresh() edit-open handler uses it
     document.querySelectorAll("#chDlg .chtabbtn").forEach(function (b) {

@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.401.0", "mind-notes", "would write into your own characters' files - test-mind401-ui adds / removes lines in a test character's tabs and checks the files");
+  M("3.401.0", "mind-mistakes", "needs an LLM on a character - test-mind401 checks the correction reaches its prompt early and labelled");
+  M("3.401.0", "mind-knowledge", "would change your characters' knowledge - test-mind401 / -ui add, edit, remove and show the 🌱 proposals");
+  M("3.401.0", "mind-history", "would forget a real day of talk - test-mind401 / -ui list, read, search and forget a test character's day");
+  M("3.401.0", "mind-sam-only", "needs an LLM - test-mind401 checks another character with 🌐 Internet gets the web only (no maps, no position, no home) and Sam gets all");
   M("3.400.0", "nav-map", "needs your phone with the new APK - test-nav400-ui opens the 🗺 Map tab in the app's page with a GPS position and checks the map and the blue dot");
   M("3.400.0", "nav-go", "needs your Google key and your phone - test-nav400 checks the call (the turn-by-turn fields, still Essentials, counted), test-nav400-ui the line, the first instruction said and the distance / time / arrive line");
   M("3.400.0", "nav-follow", "needs you to move with your phone - test-nav400-ui moves the GPS along a route: the next turn, its metres, what is said and when, 🏁 at the end");

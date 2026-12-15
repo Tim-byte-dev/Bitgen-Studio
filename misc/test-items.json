@@ -1,6 +1,33 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.401.0": [
+      {
+        "id": "mind-notes",
+        "text": "🎬 Video docker ▸ a character's card ▸ its editor: the new tabs 🎒 Assets, 🎯 Goals, 💭 Fantasies, ✏ Mistakes, 🧠 More notes (and 👗 Wardrobe - its words above the clothing pictures). ＋ Add a line, type, Tab - '✓ saved'. An imported character (Kevin) shows its own files there.",
+        "where": "Character editor"
+      },
+      {
+        "id": "mind-mistakes",
+        "text": "✏ Mistakes: add a correction (what it got wrong | what is right), then talk to that character and ask about it - it should not repeat the mistake.",
+        "where": "Character editor ▸ ✏ Mistakes + a talk"
+      },
+      {
+        "id": "mind-knowledge",
+        "text": "📚 Knowledge: ＋ add something it should know, ask it in a talk; ✎ edit / ✕ remove (asked twice). What it learned from talks (🌱) waits there for ✓ / ✕.",
+        "where": "Character editor ▸ 📚 Knowledge"
+      },
+      {
+        "id": "mind-history",
+        "text": "🕘 History: its days of talk, newest first - click one to read it; 🔍 type words from a talk to find the moment; 🗑 Forget this day (asked twice).",
+        "where": "Character editor ▸ 🕘 History"
+      },
+      {
+        "id": "mind-sam-only",
+        "text": "Tick 🌐 Internet on a character that is not Sam and ask it 'how far is the shops from here?' - it does not know where you are and has no maps (it may search the web). Sam still finds the route. ✏ Mistakes / 🧠 More notes say who sees your mail.",
+        "where": "a character's talk + 🗂 Sam"
+      }
+    ],
     "3.400.0": [
       {
         "id": "nav-map",

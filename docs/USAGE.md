@@ -13874,6 +13874,27 @@ The **📅 Calendar** docker (its button on the bottom bar) is a calendar of you
   Import merges by each event's ID, so importing the same file twice changes nothing. Times are kept as wall-clock times (3 pm stays 3
   pm); a time written in UTC is turned into this computer's time, one with a time zone is read as written (the import says so).
 
+## 🧠 The thesis parts of a character - in the character editor (3.401.0)
+
+A character's own files - what the bitGen thesis says keeps facts out of the model and in text you can edit - are now tabs of the
+character editor (🎬 Video docker ▸ a character's card). Its LLM reads them on every turn of a talk; nothing is retrained.
+
+- **🎒 Assets** - what they own (thing | detail). **👗 Wardrobe** (was Clothing) - what they wear, in words, above the clothing pictures
+  that ride the video renders. **🎯 Goals** - goals, hopes and ambition. **💭 Fantasies** - daydreams; they know these are not real.
+- **✏ Mistakes** - corrections you give them: *what they got wrong* | *what is right*. Read early in every turn, labelled as corrections,
+  so they stop repeating them.
+- **🧠 More notes** - instructions (how they speak and behave, free text), profile notes, about you, family, interests, places (their map
+  of the world - "0.5 km, 2 minutes on foot"), behaviour, words they use, routine, events.
+- Each line is *thing | detail* with its date; **＋ Add**, type, and leaving the box saves it (**✓ saved**); **✕** removes a line. The files
+  are the original bitGen's (`characters/<id>/bitgen/*.info`), so an imported character (Kevin) shows its own.
+- **📚 Knowledge** - what they know for sure (only these are believed): **＋** add (believed at once), **✎** edit, **✕** remove (asked
+  twice). What they learned from talks (🌱) waits there for your **✓ / ✕**.
+- **🕘 History** - their memory, by day: read a day's talk, **🔍** search for words from a talk ("the black dog in the rain"), **🗑 Forget
+  this day** (asked twice) - it is never recalled again; the file is kept in `history/forgotten/`.
+- **Only Sam** (your assistant) sees your **✉ mail**, your **📅 calendar**, **where you are** (your phone's position, your home and work)
+  and **🗺 maps**. Another character with 🌐 Internet ticked may search the web - nothing else. The tabs say so.
+- A character that is not saved yet: save it first, then its notes are kept with it.
+
 ## 🗂 Your Assistant - it sees the calendar and suggests events (3.382.0)
 
 The **🗂 Assistant** is a character of its own (its own LLM and memory, like any character) that keeps your **📅 Calendar** with you.
