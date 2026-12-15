@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.404.0", "mm-ticks", "needs your own models - test-mmsync404-ui ticks a fake ComfyUI's model + LoRA cards (one model, 4 LoRAs, the 5th refused)");
+  M("3.404.0", "mm-override", "would change your Basic Settings - test-mmsync404-ui ticks Override and checks the checkpoint, the Use boxes and the LoRAs, then puts them back");
+  M("3.404.0", "mm-sync", "would change your Basic Settings - test-mmsync404-ui picks another checkpoint and switches a LoRA off there and sees the cards follow");
   M("3.403.0", "selfie-quick", "needs your character's own LLM and a render on your GPU - test-selfie403 has a stand-in LLM write it, test-selfie403-ui clicks 🤳 and catches the render it sends (the prompt, the style, her photo out of the dock again)");
   M("3.403.0", "selfie-video", "needs a video render on your GPU - test-selfie403-ui clicks 🎥 in the chat and checks the H3 request carries the character (her RefMod) and her photo first");
   M("3.403.0", "selfie-name", "needs a talk with your own character's LLM - test-selfie403-ui checks the chat labels her replies and …thinking with the name she goes by");

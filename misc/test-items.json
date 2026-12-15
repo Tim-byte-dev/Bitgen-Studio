@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.404.0": [
+      {
+        "id": "mm-ticks",
+        "text": "🧩 Models: tick a model card's ☑ box, then another model's - only the last stays ticked. LoRAs tab: tick 4 LoRA boxes (LoRAs 4/4); a 5th says 'Up to 4 LoRAs - untick one first'.",
+        "where": "🧩 Model manager"
+      },
+      {
+        "id": "mm-override",
+        "text": "With a model + LoRAs ticked, ☑ Override: Basic Settings shows Override style on, that model as the checkpoint (a video model: the video Model), ☑ Use model and ☑ Use temporary LoRAs ticked, the LoRAs in the temporary LoRAs. Untick Override: all put back.",
+        "where": "🧩 Model manager + Basic Settings"
+      },
+      {
+        "id": "mm-sync",
+        "text": "Override on: pick another checkpoint in Basic Settings, or switch a temporary LoRA off - the model manager's ticks follow at once.",
+        "where": "Basic Settings + 🧩 Model manager"
+      }
+    ],
     "3.403.0": [
       {
         "id": "selfie-quick",

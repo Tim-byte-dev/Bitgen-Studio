@@ -47,7 +47,18 @@
  * user uses, allow user to delete models ... add an openrouter tab"): ☐ Local ☐ RunPod ☐ OpenRouter ☐ All in the search bar - the
  * cards of every place in one list (static/mmsrc.js, routes/mmSources.js), each tagged; 🗑 deletes a file of this computer (asks)
  * or takes a pod's file / an OpenRouter model off its list; ☁ OpenRouter tab (static/mmor.js) - ＋ adds a model with its endpoint.
- * Pure (Node: scripts/test-modelmgr518.js, test-modelinfo537.js): filterCards, sortCards, stars, hoverPos, fmtSize,
+ * 3.404.0 (Tim: "in the model manager docker, if user clicks overide then select that model as the overide model and check use model
+ * or use lora in basic settings, allow user to select multiple loras in model manager, sync the model checkpoint selected and loras with
+ * basic settings - if user selects a different checkpoint uncheck all the checkpoints and check the selected one. allow up to 4 loras to
+ * be selected as well"):
+ *   ☑ ON EVERY CARD  a model's box is one-of (ticking another unticks the rest); LoRA boxes up to MAX_LORAS (4) - a 5th is refused with
+ *                 a word (pickSel). Clicking the card does the same.
+ *   ☑ Override    Basic Settings: Override style on, the model as the checkpoint (pictures) / the video Model (videos), ☑ Use model ticked
+ *                 when a model is picked, ☑ Use temporary LoRAs ticked when LoRAs are - all put back when it is unticked. Nothing picked
+ *                 here yet = what Basic Settings already has becomes the pick.
+ *   SYNC          while Override is on, a checkpoint / video model / temporary LoRA changed in Basic Settings is the model manager's pick
+ *                 too (selFromBasic): the card ticks follow.
+ * Pure (Node: scripts/test-modelmgr518.js, test-modelinfo537.js, test-mmsync404.js): pickSel, selFromBasic, filterCards, sortCards, stars, hoverPos, fmtSize,
  * mergeLoras, thumbUrl, pageOf, autoPer, pagerModel, inFolder.
  */
 (function (root) {
@@ -156,7 +167,39 @@
         + bm.map(function (b) { return '<option value="bm:' + e(b) + '">' + e(b) + "</option>"; }).join("") + "</optgroup>";
     }).join("");
   }
-  var pure = { cvQuery: cvQuery, famOptions: famOptions, starBar: starBar, starAt: starAt, filterCards: filterCards, sortCards: sortCards, stars: stars, hoverPos: hoverPos, fmtSize: fmtSize, mergeLoras: mergeLoras, thumbUrl: thumbUrl,
+  /* 3.404.0: ticking cards (pure) */
+  var MAX_LORAS = 4;
+  /** a card ticked / unticked -> {sel, refused}: a model is one-of (the same again = none), a LoRA toggles, at most MAX_LORAS */
+  function pickSel(sel, card) {
+    var s0 = sel || { model: null, loras: [] }, out = { model: s0.model || null, loras: (s0.loras || []).slice() };
+    if (!card || !card.key) return { sel: out, refused: "" };
+    if (card.kind === "model") { out.model = out.model === card.key ? null : card.key; return { sel: out, refused: "" }; }
+    var i = out.loras.findIndex(function (l) { return l.key === card.key; });
+    if (i >= 0) { out.loras.splice(i, 1); return { sel: out, refused: "" }; }
+    if (out.loras.length >= MAX_LORAS) return { sel: out, refused: "Up to " + MAX_LORAS + " LoRAs - untick one first" };
+    out.loras.push({ key: card.key, path: card.name, weight: 1 });
+    return { sel: out, refused: "" };
+  }
+  /** the file a Basic Settings field names -> the card for it (the same path, or the same file name in another folder) */
+  function cardFor(cards, file) {
+    var f = String(file || "").trim().replace(/\\/g, "/"); if (!f) return null;
+    var base = f.split("/").pop().toLowerCase();
+    return (cards || []).find(function (c) { return String(c.name || "").replace(/\\/g, "/") === f; })
+      || (cards || []).find(function (c) { return String(c.name || "").replace(/\\/g, "/").split("/").pop().toLowerCase() === base; }) || null;
+  }
+  /** Basic Settings -> the pick: its checkpoint / video model (a card or none) + its temporary LoRAs that are ON and have a card (at most 4,
+   *  their weights). {model, loras, unknown: [the on LoRAs with no card]} */
+  function selFromBasic(models, loras, ckpt, rows) {
+    var m = cardFor(models, ckpt), out = { model: m ? m.key : null, loras: [], unknown: [] };
+    (rows || []).forEach(function (r) {
+      if (!r || !r.path || r.on === false) return;
+      var c = cardFor(loras, r.path);
+      if (!c) { out.unknown.push(r.path); return; }
+      if (out.loras.length < MAX_LORAS && !out.loras.some(function (l) { return l.key === c.key; })) out.loras.push({ key: c.key, path: c.name, weight: isFinite(+r.weight) ? +r.weight : 1 });
+    });
+    return out;
+  }
+  var pure = { MAX_LORAS: MAX_LORAS, pickSel: pickSel, cardFor: cardFor, selFromBasic: selFromBasic, cvQuery: cvQuery, famOptions: famOptions, starBar: starBar, starAt: starAt, filterCards: filterCards, sortCards: sortCards, stars: stars, hoverPos: hoverPos, fmtSize: fmtSize, mergeLoras: mergeLoras, thumbUrl: thumbUrl,
     pageOf: pageOf, autoPer: autoPer, pagerModel: pagerModel, inFolder: inFolder };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
 
@@ -198,6 +241,7 @@
     // 2.575.0: the stars, NSFW, your media
     + ".mmstars{display:inline-flex;gap:1px;line-height:1;vertical-align:middle}.mmstars .mst{position:relative;display:inline-block;color:rgba(255,255,255,.22)}"
     + ".mmstars .mfill{position:absolute;left:0;top:0;overflow:hidden;color:#e6c84a;white-space:nowrap}.mmstars.edit{font-size:22px;cursor:pointer;outline:none}.mmstars.edit:focus{box-shadow:0 0 0 1px var(--tiger,#f59e2c);border-radius:4px}"
+    + ".mmgr .mmcard .mmck{position:absolute;top:3px;left:3px;z-index:2;display:flex;padding:2px;border-radius:5px;background:rgba(0,0,0,.55);cursor:pointer}.mmgr .mmcard .mmck input{margin:0;width:15px;height:15px;cursor:pointer;accent-color:var(--tiger,#f59e2c)}.mmgr .mmcard .mmck~.nfo{left:26px}"
     + ".mmgr .mmcard .nsfw{position:absolute;top:3px;right:3px;font-size:.6rem;padding:0 4px;border-radius:6px;background:rgba(170,30,30,.85);color:#fff}"
     + ".mmgr .mmmediag{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:5px;margin:4px 0}.mmgr .mmmediag.drop{outline:2px dashed var(--tiger,#f59e2c)}"
     + ".mmgr .mmmedia{position:relative;aspect-ratio:1/1;border:1px solid var(--line,#3a342a);border-radius:6px;overflow:hidden;background:#111 center/cover no-repeat;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:1.6rem}"
@@ -270,7 +314,9 @@
     var sel = c.kind === "model" ? S.sel.model === c.key : S.sel.loras.some(function (l) { return l.key === c.key; });
     var t = thumbUrl(c, S.v), init = esc((c.family_label || "?").slice(0, 2));
     var date = c.released ? c.released : c.file_date ? "file " + c.file_date : "";
+    var tick = away || S.tab === "civitai" ? "" : '<label class="mmck" title="' + (c.kind === "lora" ? "Tick: use this LoRA (up to " + MAX_LORAS + ")" : "Tick: use this model (one at a time - ticking another unticks this)") + '"><input type="checkbox" data-mmck tabindex="-1" aria-label="' + esc((c.kind === "lora" ? "Use LoRA " : "Use model ") + c.title) + '"' + (sel ? " checked" : "") + "></label>";   // 3.404.0
     return '<div class="mmcard' + (sel ? " sel" : "") + (c.or && c.or_state ? " or" + c.or_state : "") + '" data-key="' + esc(c.key) + '" tabindex="0" role="button" aria-pressed="' + sel + '">'
+      + tick
       + '<div class="th"' + (t && c.thumb_kind !== "video" ? ' style="background-image:url(&quot;' + esc(t) + '&quot;)"' : "") + ">" + (t ? (c.thumb_kind === "video" ? vidFill(t) : "") : init) + "</div>"
       + (away ? "" : c.info_status === "found" ? '<span class="nfo" title="Civitai details + ' + (c.examples || 0) + ' example pictures in model_info">ⓘ ' + (c.examples || 0) + "</span>" : "")
       + '<div class="acts">' + (c.rm ? rmActs(c) : c.pi || c.or ? srcActs(c) : c.remote ? '<button class="ghost" data-cvget title="⤓ Download the newest version into its type\'s folder (model_folders.json - asked once per type). Shift+click: change the folder">⤓</button>' : '<button class="ghost" data-mminfo title="ⓘ The full details (I)">ⓘ</button><button class="ghost" data-mmedit title="✎ Edit this card (name, type, cfg, steps, VAE, keywords…)">✎</button><button class="ghost" data-mmdel title="🗑 Delete this model from the disk (the file, its preview / info files beside it and its model_info page) - asks first">🗑</button>'
@@ -291,9 +337,9 @@
       return '<span class="mmchip" data-i="' + i + '">' + esc(c ? c.title : l.path) + ' <input type="range" min="-2" max="2" step="0.05" value="' + esc(l.weight) + '" aria-label="LoRA weight"><b>' + (+l.weight).toFixed(2)
         + '</b><button class="ghost" data-mmrm="' + i + '" title="Remove">✕</button></span>';
     }).join("");
-    return '<div class="row"><span class="lab">Model</span>' + (m ? '<span class="mmchip"><b style="font-family:inherit">' + esc(m.title) + '</b><button class="ghost" data-mmrmm title="Clear the model">✕</button></span>' : '<span class="lab">click a model card</span>')
-      + '<span class="lab">LoRAs</span>' + (loras || '<span class="lab">click LoRA cards</span>') + "</div>"
-      + '<div class="row"><label title="Ticked: Basic Settings renders with this model + these LoRAs (Override style on, the checkpoint override, temporary LoRAs, the card\'s steps / cfg). Unticked: put back."><input type="checkbox" id="mmOverride"' + (S.override ? " checked" : "") + "> Override the style's model + LoRAs</label>"
+    return '<div class="row"><span class="lab">Model</span>' + (m ? '<span class="mmchip"><b style="font-family:inherit">' + esc(m.title) + '</b><button class="ghost" data-mmrmm title="Clear the model">✕</button></span>' : '<span class="lab">tick a model card</span>')
+      + '<span class="lab">LoRAs ' + S.sel.loras.length + "/" + MAX_LORAS + "</span>" + (loras || '<span class="lab">tick up to ' + MAX_LORAS + " LoRA cards</span>") + "</div>"
+      + '<div class="row"><label title="Ticked: Basic Settings renders with this model + these LoRAs - Override style on, the model as the checkpoint (or the video Model), ☑ Use model / ☑ Use temporary LoRAs ticked, the LoRAs as temporary LoRAs, the card\'s steps / cfg; a change made in Basic Settings then ticks the cards here too. Unticked: all put back."><input type="checkbox" id="mmOverride"' + (S.override ? " checked" : "") + "> Override the style's model + LoRAs</label>"
       + '<button class="ghost" id="mmNewStyle" type="button"' + (m ? "" : " disabled") + ' title="A new style from the selected model (+ LoRAs) - the style that renders its type is copied">✚ New style from it…</button></div>';
   }
   function paint() {
@@ -575,12 +621,35 @@
   function changed() { lsSet(); if (S.override) apply(); }
   function pick(key) {
     var c = byKey(key); if (!c) return;
-    if (c.kind === "model") S.sel.model = S.sel.model === key ? null : key;
-    else {
-      var i = S.sel.loras.findIndex(function (l) { return l.key === key; });
-      if (i >= 0) S.sel.loras.splice(i, 1); else S.sel.loras.push({ key: key, path: c.name, weight: 1 });
-    }
+    var r = pickSel(S.sel, c);   // 3.404.0: a model is one-of; LoRAs up to 4
+    if (r.refused) { say(r.refused, "bad"); paint(); return; }
+    S.sel = r.sel;
     changed(); paint();
+  }
+  /* 3.404.0 SYNC: Basic Settings -> the pick, while Override is on (its own edits only - not ours: S.quietTill) */
+  function basicKind() { var m = S.sel.model ? byKey(S.sel.model) : null; return m ? (m.category === "video" ? "video" : "image") : (S.mineKind || "image"); }
+  function syncFromBasic(kind) {
+    if (!S.data) return false;
+    var k = kind || basicKind(), tl = g("tempLoras");
+    var ck = k === "video" ? $("vidModel") : $("imgCkpt");
+    var rows = typeof tl === "function" ? tl(k, null, true) : [];
+    var b = selFromBasic(S.data.models, S.data.loras, ck ? ck.value : "", rows);
+    var keep = S.sel.model && byKey(S.sel.model);
+    // the other kind's model stays picked when this kind's field is empty (a video model is not the picture checkpoint)
+    if (!b.model && keep && (keep.category === "video" ? "video" : "image") !== k) b.model = S.sel.model;
+    var same = b.model === S.sel.model && JSON.stringify(b.loras) === JSON.stringify(S.sel.loras.map(function (l) { return { key: l.key, path: l.path, weight: +l.weight }; }));
+    S.sel = { model: b.model, loras: b.loras };
+    S.mine = b.loras.map(function (l) { return l.path; }); S.mineKind = k;
+    lsSet(); if (!same) paint();
+    return !same;
+  }
+  var syncT = null;
+  function onBasicEdit(e) {
+    if (!S.override || Date.now() < (S.quietTill || 0)) return;
+    var t = e.target; if (!t || !t.closest) return;
+    var kind = t.closest("#imgCkptCombo") || t.id === "imgCkpt" || t.closest("#tliRows") ? "image" : t.id === "vidModel" || t.closest("#tlvRows") ? "video" : "";
+    if (!kind) return;
+    clearTimeout(syncT); syncT = setTimeout(function () { if (syncFromBasic(kind)) say("🔗 Basic Settings changed - the model manager's pick follows it", "ok"); }, 350);
   }
 
   /* ---- override: the selection IS Basic Settings' render settings */
@@ -589,7 +658,16 @@
     if (name === "store") { try { return typeof store !== "undefined" ? store : undefined; } catch (e) { return undefined; } }
     return root[name];
   }
+  /* 3.404.0: Basic Settings ▸ ☑ Use model / ☑ Use temporary LoRAs ticked for what is picked (static/ovruse.js) - put back after */
+  function useFlags(kind) {
+    var U = root.H3OvrUse; if (!U || !U.set || !U.state) return;
+    var st = U.state() || {}, mk = kind + "_model", lk = kind + "_loras";
+    if (!S.prevUse) S.prevUse = {};
+    if (S.sel.model && st[mk] === false) { if (!(mk in S.prevUse)) S.prevUse[mk] = false; U.set(mk, true); }
+    if (S.sel.loras.length && st[lk] === false) { if (!(lk in S.prevUse)) S.prevUse[lk] = false; U.set(lk, true); }
+  }
   function apply() {
+    S.quietTill = Date.now() + 900;   // 3.404.0: what we write into Basic Settings is not "the user changed it"
     var m = S.sel.model ? byKey(S.sel.model) : null;
     var video = m && m.category === "video";
     var kind = video ? "video" : "image";
@@ -606,7 +684,11 @@
       }
       if (m && m.steps != null && $("imgSteps")) { $("imgSteps").value = m.steps; $("imgSteps").dispatchEvent(new Event("input", { bubbles: true })); }
       if (m && m.cfg != null && $("imgCfg")) { $("imgCfg").value = m.cfg; $("imgCfg").dispatchEvent(new Event("input", { bubbles: true })); }
+    } else {
+      var vm = $("vidModel");   // 3.404.0: a video model is Basic Settings' video Model
+      if (vm) { if (S.prevVid == null) S.prevVid = vm.value; vm.value = m.name; vm.dispatchEvent(new Event("change", { bubbles: true })); }
     }
+    useFlags(kind);
     var tl = g("tempLoras"), mount = root.mountTempLoras, saveT = g("saveTempLoras");
     if (typeof tl === "function" && typeof mount === "function") {
       var host = kind === "video" ? "tlvRows" : "tliRows";
@@ -620,6 +702,12 @@
     say("Basic Settings now renders with " + (m ? m.title : "the style's model") + (S.sel.loras.length ? " + " + S.sel.loras.length + " LoRA" + (S.sel.loras.length > 1 ? "s" : "") : "") + (video ? " (a video model: its LoRAs ride along; ✚ New style makes a video style from it)" : ""), "ok");
   }
   function unapply() {
+    S.quietTill = Date.now() + 900;
+    var vm = $("vidModel");
+    if (vm && S.prevVid != null) { vm.value = S.prevVid; vm.dispatchEvent(new Event("change", { bubbles: true })); }
+    S.prevVid = null;
+    if (S.prevUse && root.H3OvrUse && root.H3OvrUse.set) Object.keys(S.prevUse).forEach(function (k) { root.H3OvrUse.set(k, S.prevUse[k]); });
+    S.prevUse = null;
     var tl = g("tempLoras"), mount = root.mountTempLoras, saveT = g("saveTempLoras"), kind = S.mineKind || "image";
     if (typeof tl === "function" && typeof mount === "function" && S.mine.length) {
       mount(kind, kind === "video" ? "tlvRows" : "tliRows", mergeLoras(tl(kind), S.mine, []));
@@ -637,7 +725,12 @@
     lsSet();
     say("the style's own model + LoRAs again");
   }
-  function setOverride(on) { S.override = !!on; if (on) apply(); else unapply(); paint(); }
+  function setOverride(on) {
+    S.override = !!on;
+    // 3.404.0: nothing picked here yet - what Basic Settings already has becomes the pick (then it is applied as it is)
+    if (on && !S.sel.model && !S.sel.loras.length) syncFromBasic("image");
+    if (on) apply(); else unapply(); paint();
+  }
 
   /* ---- ✚ New style */
   function newStyleForm() {
@@ -1137,6 +1230,7 @@
       if (kw) { e.stopPropagation(); var p = $("prompt"); if (p) { p.value = (p.value.trim() ? p.value.replace(/\s*$/, ", ") : "") + kw.dataset.kw; p.dispatchEvent(new Event("input", { bubbles: true })); say("“" + kw.dataset.kw + "” is in the prompt", "ok"); } return; }
       var card = e.target.closest && e.target.closest(".mmcard"); if (!card) return;
       if (e.target.closest("[data-mmgrip]")) return;
+      if (e.target.classList && e.target.classList.contains("mmck")) return;   // 3.404.0: the box's own click follows (its label would pick twice)
       if (e.target.closest("[data-rmsend]")) { if (window.H3RemoteModels) window.H3RemoteModels.send(card.dataset.key.replace(/^rm:/, ""), say); return; }   // 2.766.0
       if (e.target.closest("[data-rmdel]")) { if (window.H3RemoteModels) window.H3RemoteModels.del(card.dataset.key.replace(/^rm:/, ""), say).then(function () { load(); }); return; }
       if (e.target.closest("[data-mminfo]")) { openInfo(card.dataset.key); return; }
@@ -1179,7 +1273,11 @@
       if (a && a !== document.body && !body.contains(a)) return;
       e.stopPropagation(); closeInfo();
     }, true);
-    grid.addEventListener("mouseover", function (e) { if (S.info || S.drag) return; var c = e.target.closest && e.target.closest(".mmcard"); if (c && c !== S.hoverEl) { S.hoverEl = c; showHover(c); } else if (c) clearTimeout(hoverT); });
+    // 3.404.0: ticking box after box - the description card waits for the pointer to rest on a card (150 ms) and never opens over its ☑ box
+    var dwellT = null;
+    grid.addEventListener("mouseover", function (e) { if (S.info || S.drag) return; var c = e.target.closest && e.target.closest(".mmcard"); clearTimeout(dwellT);
+      if (c && e.target.closest(".mmck")) { if (S.hoverEl !== c) hideSoon(); return; }
+      if (c && c !== S.hoverEl) { dwellT = setTimeout(function () { if (c.isConnected && c.matches(":hover")) { S.hoverEl = c; showHover(c); } }, 150); } else if (c) clearTimeout(hoverT); });
     grid.addEventListener("mouseout", function (e) { var c = e.target.closest && e.target.closest(".mmcard"); if (c && !(e.relatedTarget && (c.contains(e.relatedTarget) || ($("mmHover") && $("mmHover").contains(e.relatedTarget))))) { S.hoverEl = null; hideSoon(); } });
     grid.addEventListener("scroll", hideHover);
     // ⇲ edit mode: a card's corner sizes every card (the columns refill the docker's width)
@@ -1232,7 +1330,7 @@
     try { cvSettings(); } catch (e) { /* the settings dialog is optional */ }
     if (!$("mmCss")) { var st = document.createElement("style"); st.id = "mmCss"; st.textContent = CSS; document.head.appendChild(st); }
     var saved = lsGet();
-    if (saved) { S.sel = saved.sel && Array.isArray(saved.sel.loras) ? saved.sel : S.sel; S.override = !!saved.override; S.mine = saved.mine || []; S.tab = saved.tab || S.tab; S.sort = saved.sort || S.sort;
+    if (saved) { S.sel = saved.sel && Array.isArray(saved.sel.loras) ? { model: saved.sel.model || null, loras: saved.sel.loras.slice(0, MAX_LORAS) } : S.sel;   // 3.404.0: at most 4 S.override = !!saved.override; S.mine = saved.mine || []; S.tab = saved.tab || S.tab; S.sort = saved.sort || S.sort;
       S.per = saved.per || "auto"; S.cardW = +saved.cardW || 138; S.folder = saved.folder || ""; S.nsfw = saved.nsfw !== false;
       if (saved.cvf) { S.cv.group = saved.cvf.group || ""; S.cv.fam = saved.cvf.fam || ""; S.cv.sort = saved.cvf.sort || S.cv.sort; S.cv.period = saved.cvf.period || "AllTime"; } }   // 2.766.1
     var body = build();
@@ -1251,11 +1349,12 @@
       onShow: function () { if (!S.data) load(false); else paint(); if (S.tab === "used") loadUsed(); pollFetch(); } });
     wire(body);
     paint();
+    document.addEventListener("change", onBasicEdit, true); document.addEventListener("input", onBasicEdit, true);   // 3.404.0: Basic Settings -> the pick
     if (S.override) setTimeout(function () { load(false).then(function () { if (S.override) apply(); }); }, 2500);
   }
   /** 2.792.0: open a tab (static/ormodels.js - 🖥 GPU's OpenRouter models… opens "openrouter") */
   function openTab(t) { S.tab = t; S.form = null; S.info = null; S.page = 0; lsSet(); paint(); }
   root.H3ModelMgr = Object.assign({ openTab: openTab, remoteList: function () { return !!(S.data && S.data.remote_list); }, delModel: delModel, reloadKeep: function (key) { return reloadKeep(key, !!S.form); }, load: load, state: function () { return S; }, pick: pick, openInfo: openInfo, closeInfo: closeInfo, setCardW: setCardW, perPage: perPage, startFetch: startFetch, loadUsed: loadUsed, setOverride: setOverride, overriding: function () { return !!S.override; },
-    show: function (on) { return window.SecFloat && SecFloat.show ? SecFloat.show("modelmgr", on) : false; }, apply: apply, search: cvSearch }, pure);
+    show: function (on) { return window.SecFloat && SecFloat.show ? SecFloat.show("modelmgr", on) : false; }, apply: apply, search: cvSearch, pick: pick, setOverride: setOverride, syncFromBasic: syncFromBasic }, pure);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })(typeof window !== "undefined" ? window : globalThis);

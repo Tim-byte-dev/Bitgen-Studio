@@ -15885,6 +15885,19 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🧩 The model manager, complete - tick a model and up to 4 LoRAs, Override, in step with Basic Settings (3.404.0)
+
+- **☑ on every card.** A model card's box is *one at a time*: ticking another model unticks the first. LoRA boxes: **up to 4** - a
+  5th says *Up to 4 LoRAs - untick one first*. Clicking the card does the same as its box. The pick under the tabs reads *LoRAs 3/4*.
+- **☑ Override** makes Basic Settings render with the pick: *Override style* on, the model as the **checkpoint** (a video model: the
+  video **Model**), **☑ Use model** ticked when a model is picked and **☑ Use temporary LoRAs** when LoRAs are, the LoRAs in the
+  temporary LoRAs (their weights), the card's steps / CFG. Untick it: every one of those is put back as it was.
+- Ticking Override with nothing picked in the model manager takes what Basic Settings already has as the pick.
+- **In step:** while Override is on, a checkpoint / video Model picked in Basic Settings, or a temporary LoRA added, switched off or
+  weighted there, is ticked in the model manager too - and a card ticked here goes there at once.
+- The description card now waits for the pointer to rest on a card for a moment and never opens over a ☑ box, so ticking box after box
+  is not covered.
+
 ## 🤳 A selfie from a specialist - a photo or a short video of themselves (3.403.0)
 
 While you talk with one of your characters - in the **✨ quick prompt** (▾ the character) or in the **prompt docker's chat** (🗣 the

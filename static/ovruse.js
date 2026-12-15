@@ -62,5 +62,7 @@
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", function () { boot(0); }); else boot(0);
   root.H3OvrUse = Object.assign({ model: function (k) { return U[(k === "image" ? "image" : "video") + "_model"]; },
-    loras: function (k) { return k === "cnet" ? true : U[(k === "image" ? "image" : "video") + "_loras"]; }, state: function () { return U; } }, pure);
+    loras: function (k) { return k === "cnet" ? true : U[(k === "image" ? "image" : "video") + "_loras"]; }, state: function () { return U; },
+    // 3.404.0: 🧩 the model manager's ☑ Override ticks them (and puts them back) - shown + saved like a click
+    set: function (key, on) { if (!SPOTS.some(function (s) { return s[0] === key; })) return false; U[key] = !!on; paint(); save(); return true; } }, pure);
 })(typeof window !== "undefined" ? window : globalThis);
