@@ -50,6 +50,16 @@ function mount(app) {
       res.json(r);
     } catch (e) { res.status(e.status || 500).json({ error: String(e.message || e) }); }
   });
+  // 3.403.0: 🤳 / 🎥 a selfie from a specialist - its own LLM writes the shot (lib/characterSelfie.js); the page renders it with the prompt
+  // docker's style, its photo as the reference (+ its RefMod - /api/generate `character`); both turns kept in the quick prompt's talk
+  app.post("/api/characters/selfie", async (req, res) => {
+    const b = req.body || {};
+    try {
+      const r = await require("../lib/characterSelfie").prompt(core(), { name: String(b.name || ""), kind: b.kind === "video" ? "video" : "image", turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "" });
+      if (r.ok) { try { const Q = require("../lib/quickChat"); Q.decide(r.name, r.kind === "video" ? "🎥 (a video selfie, please)" : "🤳 (a selfie, please)", "user"); Q.decide(r.name, r.say, "assistant"); } catch (e) { /* the selfie still goes */ } }
+      res.json(r);
+    } catch (e) { send(res, e); }
+  });
   app.post("/api/characters/talk", async (req, res) => {
     const b = req.body || {};
     try { res.json(await M().talk(core(), { name: String(b.name || ""), text: String(b.text || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null) })); }   // 3.395.0: 📍

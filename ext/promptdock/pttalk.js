@@ -14,8 +14,11 @@
   "use strict";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const base = (f) => String(f || "").split(/[\\/]/).pop();
+  // 3.403.0 (Tim: "the name of the specialist is changing to "assistant" in prompt chat, instead of the preferred name"): the name a
+  // character goes by (bitgen.speaksAs - Sam for Samantha Guy) is what the picker and its replies show
+  const speaksOf = (c) => String((c && c.bitgen && c.bitgen.speaksAs) || "").trim();
   function optionsHtml(chars, picked) {
-    return '<option value="">the assistant</option>' + (chars || []).map((c) => `<option value="${esc(c.name)}"${c.name === picked ? " selected" : ""}>${esc(c.name)}</option>`).join("");
+    return '<option value="">the assistant</option>' + (chars || []).map((c) => { const sp = speaksOf(c); return `<option value="${esc(c.name)}"${c.name === picked ? " selected" : ""}>${esc(sp && sp !== c.name ? `${sp} (${c.name})` : c.name)}</option>`; }).join("");
   }
   function llmOptionsHtml(files, picked) {
     const L = (files || []).map(base), p = base(picked);
@@ -28,15 +31,19 @@
   const doc = root.document, $ = (id) => doc.getElementById(id);
   const KEY = "h3.chat.talk";
   const turns = {};             // name -> [{role, content}] this page's conversation with each character
+  const SPEAKS = {};            // 3.403.0: name -> the name it goes by (Sam)
+  const speaks = (n) => SPEAKS[n] || n;
   const who = () => { try { return root.localStorage.getItem(KEY) || ""; } catch (e) { return ""; } };
   const on = () => !!who();
   const api = async (u, body) => { const r = await root.fetch(u, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); const j = await r.json().catch(() => ({})); if (!r.ok && j.ok !== false) throw new Error(j.error || "HTTP " + r.status); return j; };
   async function fillChars() {
     const s = $("chatTalk"); if (!s) return;
-    let L = []; try { L = (await api("/api/characters")).characters || []; } catch (e) { L = []; }
+    let L = [], ok = false; try { L = (await api("/api/characters")).characters || []; ok = true; } catch (e) { L = []; }
     const cur = who();
+    if (!ok) { if (cur && !s.options.length) s.innerHTML = optionsHtml([{ name: cur }], cur); return; }   // 3.403.0: a failed list never drops who you talk with
+    for (const c of L) if (speaksOf(c)) SPEAKS[c.name] = speaksOf(c);
     s.innerHTML = optionsHtml(L.slice().sort((a, b) => a.name.localeCompare(b.name)), cur);
-    if (cur && !L.some((c) => c.name === cur)) set("");
+    if (cur && !L.some((c) => c.name === cur)) { s.insertAdjacentHTML("beforeend", `<option value="${esc(cur)}" selected>${esc(cur)} (not in this project)</option>`); s.value = cur; }   // 3.403.0: kept - not "the assistant"
   }
   async function fillLlm() {
     const s = $("chatTalkLlm"); if (!s) return;
@@ -50,18 +57,34 @@
   function set(name) {
     try { root.localStorage.setItem(KEY, name || ""); } catch (e) { /* fine */ }
     const s = $("chatTalk"); if (s && s.value !== (name || "")) { if (name && ![...s.options].some((o) => o.value === name)) s.insertAdjacentHTML("beforeend", optionsHtml([{ name }], name).replace(/^<option value="">the assistant<\/option>/, "")); s.value = name || ""; }
-    fillLlm();
+    fillLlm(); paintSelfie();
+  }
+  /* 3.403.0 🤳 / 🎥 a selfie from the character you talk with (static/charselfie.js) - its words in the chat, the picture under them */
+  function paintSelfie() { const on = !!who(); ["chatSelfie", "chatVSelfie"].forEach((id) => { const b = $(id); if (b) b.style.display = on ? "" : "none"; }); }
+  async function selfie(kind) {
+    const n = who(); if (!n || !root.H3Selfie) return;
+    const T = (turns[n] = turns[n] || []), add = typeof root.chatAdd === "function" ? root.chatAdd : null;
+    if (add) add("user", kind === "video" ? "🎥" : "🤳");
+    const l = $("chatTalkLlm");
+    let el = null;
+    try {
+      await root.H3Selfie.take(n, kind, { turns: T.slice(-8), llm_file: l && l.value ? String(l.value) : "",
+        onSay: (line) => { T.push({ role: "user", content: kind === "video" ? "(a video selfie, please)" : "(a selfie, please)" }, { role: "assistant", content: line });
+          if (add) { el = add("assistant", line); const w = el && el.querySelector(".who"); if (w) w.textContent = speaks(n); } },
+        onMedia: (names) => { if (el && names.length) el.insertAdjacentHTML("beforeend", root.H3Selfie.mediaHtml(names)); } });
+    } catch (e) { if (add) { const x = add("assistant", "⚠ " + (e.message || e)); const w = x && x.querySelector(".who"); if (w) w.textContent = speaks(n); } if (e.need === "llm") { fillLlm(); if (l) l.focus(); } }
   }
   /** talk to the picked character: -> {text, who} for the chat (null = no character picked) */
   async function route(t) {
     const n = who(); if (!n) return null;
     const T = (turns[n] = turns[n] || []);
     const go = () => api("/api/characters/talk", { name: n, text: t, turns: T.slice(-12) });
-    const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task(`💬 ${n} is typing`, go) : await go();
-    if (!j.ok) { if (j.need === "llm") { fillLlm(); const s = $("chatTalkLlm"); if (s) s.focus(); } return { text: "⚠ " + (j.error || "no answer"), who: n }; }
+    const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task(`💬 ${speaks(n)} is typing`, go) : await go();
+    if (j.speaks) SPEAKS[j.name || n] = j.speaks;
+    if (!j.ok) { if (j.need === "llm") { fillLlm(); const s = $("chatTalkLlm"); if (s) s.focus(); } return { text: "⚠ " + (j.error || "no answer"), who: n, speaks: speaks(n) }; }
     T.push({ role: "user", content: t }, { role: "assistant", content: j.reply });
     if (T.length > 40) T.splice(0, T.length - 40);
-    return { text: j.reply, who: j.name || n, suggestions: j.suggestions || [], replies: j.replies || [], sources: j.sources || [], maps: j.maps || [], report: j.report || null };   // 3.399.0: 📄   // 3.393.0: 🌐  3.395.0: 🗺   // 3.385.0: ✉ reply cards   // 3.382.0: 🗂 the Assistant's event cards
+    return { text: j.reply, who: j.name || n, speaks: j.speaks || speaks(n), suggestions: j.suggestions || [], replies: j.replies || [], sources: j.sources || [], maps: j.maps || [], report: j.report || null };   // 3.399.0: 📄   // 3.393.0: 🌐  3.395.0: 🗺   // 3.385.0: ✉ reply cards   // 3.382.0: 🗂 the Assistant's event cards
   }
   /** 💬 on a card: the chat docker forward, that character picked */
   function talkWith(name) {
@@ -91,6 +114,8 @@
       s.addEventListener("change", () => set(s.value));
       fillChars().then(fillLlm);
     }
+    for (const [id, k] of [["chatSelfie", "image"], ["chatVSelfie", "video"]]) { const b = $(id); if (b && !b.dataset.wired) { b.dataset.wired = "1"; b.addEventListener("click", () => selfie(k)); } }
+    paintSelfie();
     if (l && !l.dataset.wired) {
       l.dataset.wired = "1";
       l.addEventListener("change", async () => {
@@ -104,5 +129,5 @@
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();
   root.setTimeout(wire, 1500); root.setTimeout(wire, 5000);
-  root.H3Talk = Object.assign({ on, who, set, route, talkWith, fillChars, fillLlm, turns }, pure);
+  root.H3Talk = Object.assign({ on, who, set, route, talkWith, fillChars, fillLlm, turns, speaks, selfie }, pure);   // 3.403.0: speaks(name) - the name it goes by
 })(typeof window !== "undefined" ? window : globalThis);

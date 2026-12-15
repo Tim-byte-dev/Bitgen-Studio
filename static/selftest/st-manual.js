@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.403.0", "selfie-quick", "needs your character's own LLM and a render on your GPU - test-selfie403 has a stand-in LLM write it, test-selfie403-ui clicks 🤳 and catches the render it sends (the prompt, the style, her photo out of the dock again)");
+  M("3.403.0", "selfie-video", "needs a video render on your GPU - test-selfie403-ui clicks 🎥 in the chat and checks the H3 request carries the character (her RefMod) and her photo first");
+  M("3.403.0", "selfie-name", "needs a talk with your own character's LLM - test-selfie403-ui checks the chat labels her replies and …thinking with the name she goes by");
   M("3.402.0", "finder-build", "needs the Android SDK and Anvil on your PC - the build sandbox compiled the app against stand-in Android classes only; test-finder402-java runs its Java (sealed boxes, JSON, the link) against the studio");
   M("3.402.0", "finder-pair", "needs your second phone - test-finder402-ui adds a finder in the 📱 docker, claims its code the way the app does and checks the chip");
   M("3.402.0", "finder-ring", "needs your second phone - test-finder402-ui / -java ring it from the PC and see its check-in say so and its STOP end it");

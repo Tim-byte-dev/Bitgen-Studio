@@ -3589,6 +3589,7 @@
 <script src="/static/vram16.js"></script>   <!-- 2.708.0: Settings ▸ ComfyUI ▸ 16 GB mode -->
 <script src="/static/community.js"></script>   <!-- 2.710.0: 💬 the bitGen Community (status bar) -->
 <script src="/static/qpwho.js"></script>   <!-- 3.352.0: the LLM chat's 🎭 picker - right-click a character: edit, its LLM -->
+<script src="/static/charselfie.js"></script>   <!-- 3.403.0: 🤳 / 🎥 a selfie from the specialist you talk with -->
 <script src="/static/quickchat.js"></script>   <!-- 3.265.0: ✨ the quick prompt (Ctrl+Space) - chat + generate per docker -->
 <script src="/static/testerbar.js"></script>   <!-- 3.185.0: 🧪 a tester says whether this version works (status bar) -->
 <script src="/static/selftest.js"></script>   <!-- 3.365.0: 🔬 Self-test - bitGen runs the checklist itself, an admin confirms (status bar; admins only) -->
@@ -6001,6 +6002,8 @@ async function submitJob(promptText) {
   }
   fd.append("ref_videos", JSON.stringify(refVids));
   fd.append("ref_audios", JSON.stringify(refAuds));
+  // 3.403.0: 🤳 a specialist's selfie (static/charselfie.js) - this ONE render rides the character's RefMod too (routes/index.js)
+  if (window.H3GenNow && window.H3GenNow.character) fd.append("character", String(window.H3GenNow.character));
   (fop ? fop.refs : rp.refs).forEach(r => fd.append("references", r.file, r.file.name));   // slot order == <Picture n> (fl2va: first, last)
   // 2.399.0: the timeline's 🎥 camera path (ext/timelinedock/camera.js) when "Use in Generate" is on
   { const cf = window.TlCamera && TlCamera.field ? TlCamera.field() : ""; if (cf) fd.append("camera", cf); }
@@ -6322,7 +6325,14 @@ async function generateOne(gm, text, item) {
      Settings -> ComfyUI -> Graphs are applied server-side and graph_worker.py
      runs it. The prompt box is not involved — if this graph wants a prompt,
      the user wired a text control for it. */
-  const id = gm === "graph" ? await startGraphJob()
+  /* 3.403.0 🤳 a selfie (static/charselfie.js): what rode in with this queue item (item.once - runGenerate) is used while IT is sent, not
+     before: the character's photo first in the reference dock (then out again) and window.H3GenNow.character (submitJob -> its RefMod) */
+  const once = (item && item.once) || null;
+  if (once && once.ref) { refs.unshift(once.ref); try { normalizeSubjects(); renderTray(); } catch (e) { /* fine */ } }
+  window.H3GenNow = once;
+  let id = null;
+  try {
+  id = gm === "graph" ? await startGraphJob()
            : gm === "image" ? await startImageJob(text)
            : gm === "audio" ? await startMusicJob(text)
            // 2.324.0: Basic Settings' Swap mode (no <Picture n> mapping)
@@ -6332,6 +6342,10 @@ async function generateOne(gm, text, item) {
            : window.H3Pan2Gen && H3Pan2Gen.style() ? await H3Pan2Gen.submit(text)   // 2.890.0: PAN 2 (static/pan2gen.js)
            : window.H3LongCatGen && H3LongCatGen.style() ? await H3LongCatGen.submit(text)   // 2.918.0: LongCat Avatar 1.6 (static/longcatgen.js)
            : await submitJob(finalPrompt(text));
+  } finally {
+    window.H3GenNow = null;
+    if (once && once.ref) { const i = refs.indexOf(once.ref); if (i >= 0) refs.splice(i, 1); try { normalizeSubjects(); renderTray(); } catch (e) { /* fine */ } }
+  }
   if (!id) return "failed";
   if (item) { item.jobId = id; paintQueue(); }
   const st = await awaitJob(id);
@@ -6399,6 +6413,8 @@ function runGenerate() {
     ? SWAP_NO_TEXT : $("prompt").value;
   const items = GENQUEUE.expand(gm, ptxt, splitPrompt);
   if (!items.length) { alert("Write a prompt first."); return; }
+  // 3.403.0: 🤳 a selfie's photo + character ride with ITS queue item(s) (generateOne uses them when the item is sent)
+  if (window.H3GenOnce) { for (const it of items) it.once = window.H3GenOnce; window.H3GenOnce = null; }
   GENQUEUE.add(GQ, items);
   /* Chat clears the box up front so the next line starts empty; the other modes
      leave the prompt alone, because queueing three variations of one prompt is
@@ -9996,7 +10012,7 @@ function chatLinkify(el, text) {
   if (at < s.length) el.appendChild(document.createTextNode(s.slice(at)));
 }
 window.chatLinkify = chatLinkify;
-function chatAdd(role, text, day) {
+function chatAdd(role, text, day, by) {
   const box = $("chatlog");
   if (day) {
     const d = document.createElement("div");
@@ -10008,7 +10024,11 @@ function chatAdd(role, text, day) {
   el.className = "cm " + (role === "assistant" ? "assistant" : "user");
   const who = document.createElement("span");
   who.className = "who";
-  who.textContent = role === "assistant" ? "assistant" : "you";
+  /* 3.403.0 (Tim: "the name of the specialist is changing to "assistant" in prompt chat, instead of the preferred name"): while you talk
+     with a character every reply bubble (its "…thinking" too) carries the name it goes by - Sam, not "assistant" */
+  let talkName = "";
+  try { if (role === "assistant" && by == null && window.H3Talk && H3Talk.on && H3Talk.on()) talkName = H3Talk.speaks ? H3Talk.speaks(H3Talk.who()) : H3Talk.who(); } catch (e) { talkName = ""; }
+  who.textContent = role === "assistant" ? (by || talkName || "assistant") : "you";
   el.appendChild(who);
   if (role === "assistant") {
     for (const part of chatParts(text)) {
@@ -10081,7 +10101,7 @@ async function loadChat() {
   let lastDay = "";
   for (const m of j.messages) {
     const day = (m.t || "").slice(0, 10);
-    chatAdd(m.role, m.text, day && day !== lastDay ? day : "");
+    chatAdd(m.role, m.text, day && day !== lastDay ? day : "", m.role === "assistant" ? String(m.who || "assistant") : undefined);   // 3.403.0: a saved reply keeps its own speaker
     if (day) lastDay = day;
   }
   if (!j.messages.length)
@@ -10220,7 +10240,7 @@ async function chatSend(text) {
     if (window.H3Talk && H3Talk.on && H3Talk.on()) {
       let r = null;
       try { r = await H3Talk.route(t); } catch (e) { r = { text: "⚠ 🗣 " + (e.message || e), who: H3Talk.who() }; }
-      if (r) { think.remove(); const el = chatAdd("assistant", r.text); const w = el && el.querySelector(".who"); if (w && r.who) w.textContent = r.who;
+      if (r) { think.remove(); const el = chatAdd("assistant", r.text); const w = el && el.querySelector(".who"); if (w && r.who) w.textContent = r.speaks || r.who;   // 3.403.0: the name it goes by (Sam), never "assistant"
         if (el && r.suggestions && r.suggestions.length && window.H3Assistant) H3Assistant.cards(el, r.suggestions, r.who);   // 3.382.0: ✓ / ✎ / ✗ cards
         if (el && r.replies && r.replies.length && window.H3Assistant) H3Assistant.mailCards(el, r.replies, r.who);   // 3.385.0: ✉ draft-a-reply cards
         if (el && r.sources && r.sources.length && window.H3Assistant) H3Assistant.sources(el, r.sources);   // 3.393.0: 🌐 where it came from

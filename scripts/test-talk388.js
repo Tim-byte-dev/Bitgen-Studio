@@ -18,7 +18,7 @@ check("actsShown: buttons only while ✨ makes something (image / video / music 
 check("…never in 💬 LLM mode, never with a character (Sam or any), never with no kind", !Q.actsShown("llm", "") && !Q.actsShown("image", "Samantha Guy") && !Q.actsShown("music", "Kevin") && !Q.actsShown("", ""));
 const QC = rd("static", "quickchat.js");
 check("the bubble without them keeps her name tag and words (bubbleTag / bubbleText); changing the kind repaints",
-  /if \(!actsShown\(\(\$\("qpType"\) \|\| \{\}\)\.value, S\.who\)\) return `<div class="qpm/.test(QC) && /\$\{bubbleTag\(m\)\}<span class="qptx">\$\{bubbleText\(m\)\}<\/span><\/div>`/.test(QC) && /styles\(\); paint\(\); \};   \/\/ 3\.388\.0/.test(QC));
+  /if \(!actsShown\(\(\$\("qpType"\) \|\| \{\}\)\.value, S\.who\)\) return `<div class="qpm/.test(QC) && /\$\{bubbleTag\(m\)\}<span class="qptx">\$\{bubbleText\(m\)\}<\/span>(\$\{media\})?<\/div>`/.test(QC) && /styles\(\); paint\(\); \};   \/\/ 3\.388\.0/.test(QC));
 const NOW = new Date(2026, 11, 15, 15, 0);
 check("niceWhen: tomorrow / today / a weekday date, the time as people say it; all day = the day alone",
   P.niceWhen("2026-12-16T10:00", "", NOW) === "tomorrow at 10:00 am" && P.niceWhen("2026-12-15T15:30", "", NOW) === "today at 3:30 pm" && P.niceWhen("2026-12-18T09:05", "", NOW) === "Fri 18 Dec at 9:05 am"

@@ -814,6 +814,11 @@ function mount(app) {
       const rl = require("../lib/refmodLib").forPrompt(prompt, require("./refmodLib").comfyDir());
       if (rl.used.length || rl.notes.length) { prompt = rl.prompt; libMods = rl.mods; libNotes = rl.notes.concat(rl.used.map((u) => `${u.tag} -> RefMod ${u.mod}`)); }
     } catch { /* the library is optional */ }
+    // 3.403.0: 🤳 a specialist's selfie (static/quickchat.js) - the character's own RefMod rides too (an H3 graph splices it; its photo is
+    // the first reference either way)
+    if (f.character) {
+      try { const cp = require("../lib/characters").readProfile(String(f.character).slice(0, 120)); if (cp && cp.refmod && !libMods.includes(cp.refmod)) { libMods.push(cp.refmod); libNotes.push(`${cp.name}: rides refmod ${cp.refmod} (the selfie)`); } } catch { /* the photo still carries the likeness */ }
+    }
     const job = core.makeJob({
       mode, prompt, extra_loras: extraV,
       refmods: libMods.length ? libMods : undefined, refmod_notes: libNotes.length ? libNotes : undefined,

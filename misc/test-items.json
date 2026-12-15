@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.403.0": [
+      {
+        "id": "selfie-quick",
+        "text": "✨ quick prompt ▸ ▾ pick a character that has its own LLM (🧠) ▸ 🤳: its line comes at once, then the picture (made with the prompt docker's picture style) under it. A picture style that takes reference images uses the character's first photo.",
+        "where": "✨ quick prompt"
+      },
+      {
+        "id": "selfie-video",
+        "text": "Prompt docker chat ▸ 🗣 a character ▸ 🎥: its line in the chat, then a few seconds of video with the prompt docker's video style. An H3 video style with a 🧬 RefMod on the character keeps the face; its photo rides as the first reference either way.",
+        "where": "prompt docker ▸ chat"
+      },
+      {
+        "id": "selfie-name",
+        "text": "Talk with Sam (or any character with a preferred name) in the prompt docker's chat: every reply - and its …thinking - says 'Sam', never 'assistant'; the 🗣 picker reads 'Sam (Samantha …)'.",
+        "where": "prompt docker ▸ chat"
+      }
+    ],
     "3.402.0": [
       {
         "id": "finder-build",

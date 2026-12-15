@@ -149,7 +149,7 @@
       // 3.386.0 (Tim: "don't show sam thinking … chat with like a human"): a character is "typing…" with three moving dots, like a messenger
       + ".qpm .qptyping{display:inline-flex;gap:3px;margin-left:4px;vertical-align:middle}.qpm .qptyping i{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.35;animation:qptype 1.2s infinite}"
       + ".qpm .qptyping i:nth-child(2){animation-delay:.2s}.qpm .qptyping i:nth-child(3){animation-delay:.4s}@keyframes qptype{0%,60%,100%{opacity:.25}30%{opacity:.9}}"
-      + ".qpin textarea{flex:1;min-height:38px;max-height:140px;resize:vertical;font:inherit}.qpin #qpGo{align-self:stretch;white-space:nowrap}"
+      + ".qpin textarea{flex:1;min-height:38px;max-height:140px;resize:vertical;font:inherit}.qpin #qpGo{align-self:stretch;white-space:nowrap}.qpin .qpicon{align-self:stretch;padding:0 8px;font-size:16px}.qpin .qpicon[hidden]{display:none}"
       + ".qpmsg{font-size:11px;color:var(--dim,#9a917f);min-height:14px}.qpempty{color:var(--dim,#9a917f);font-size:12px;padding:6px}"
       // 3.265.1: over the image editor's 🎨 focus / Artist mode (its canvas is at 2147483000, its pop-ups at …600) - as Ctrl+P lifts the
       // prompt docker (static/promptfront.js ARTIST_Z); it opened BEHIND the editor there before
@@ -166,8 +166,12 @@
     p.appendChild(el("div", { id: "qpLog", class: "qplog", "aria-live": "polite" }));
     p.appendChild(el("div", { class: "qpbar" }, [el("select", { id: "qpType", title: "What ✨ Generate makes" }), el("select", { id: "qpStyle2", title: "Its style / model - the prompt docker's own list (picking here picks it there)" })]));
     p.appendChild(el("div", { class: "qpin" }, [el("textarea", { id: "qpText", rows: "2", placeholder: "Enter = chat · Shift+Enter = new line · ✨ = generate", spellcheck: "true" }),
+      // 3.403.0: 🤳 / 🎥 a selfie from the specialist you talk with (static/charselfie.js) - icon only, shown while a character is picked
+      el("button", { type: "button", id: "qpSelfie", class: "ghost qpicon", title: "🤳 A selfie - they send a photo of themselves right now (their own LLM writes it, the prompt docker's picture style makes it, their photo / RefMod keeps them looking like themselves)", "aria-label": "Ask for a selfie", text: "🤳", onclick: () => selfie("image") }),
+      el("button", { type: "button", id: "qpVSelfie", class: "ghost qpicon", title: "🎥 A video selfie - a few seconds of them on their phone (the prompt docker's video style)", "aria-label": "Ask for a video selfie", text: "🎥", onclick: () => selfie("video") }),
       el("button", { type: "button", id: "qpGo", title: "Make it - the kind on the left, the style on the right (an empty box = the last reply's prompt)", text: "✨ Generate", onclick: () => generate() })]));
     p.appendChild(el("div", { id: "qpMsg", class: "qpmsg" }));
+    ["qpSelfie", "qpVSelfie"].forEach((id) => { const b = p.querySelector("#" + id); if (b) b.hidden = !S.who; });   // 3.403.0: only while talking to a specialist
     if (root.SecFloat && typeof root.SecFloat.add === "function" && root.DockFloat) {
       const w = root.SecFloat.add({ id: SFID, title: "💬 LLM chat", w: 380, h: 460, minW: 280, minH: 240, body: p, button: $("tQp"), firstX: (vw) => Math.max(8, vw - 800), onShow: () => { focusBox(); } });
       if (w && w.body) { w.body.style.padding = "0"; w.body.style.overflow = "hidden"; }
@@ -227,6 +231,7 @@
   }
   function setWho(name) {
     S.who = String(name || ""); LS.set("who", S.who);
+    ["qpSelfie", "qpVSelfie"].forEach((id) => { const b = $(id); if (b) b.hidden = !S.who; });   // 3.403.0: only while talking to a specialist
     const w = $("qpWho"); if (w && w.value !== S.who) { if (![...w.options].some((o) => o.value === S.who)) w.innerHTML = whoOptions((S.chars || []).concat(S.who ? [S.who] : []), S.who); w.value = S.who; }
     const t = $("qpText"); if (t) t.placeholder = S.who ? `Enter = ask ${S.who} · Shift+Enter = new line · ✨ = generate` : "Enter = chat · Shift+Enter = new line · ✨ = generate";
     say(S.who ? `🎭 ${S.who} answers now - its own LLM, persona and memory (right-click the name: ✏ edit, 🧠 its LLM)` : ""); load();
@@ -353,12 +358,13 @@
     const cp = `<button type="button" class="ghost" data-qp="copy" data-i="${i}" title="Copy this message">⧉ Copy</button>`;
     // 3.388.0 (Tim: "when having a chat with a character including sam, don't use copy,retry,generate this buttons, only use these in
     // image,music or video modes, not llm mode"): a talk is a talk - no buttons under it
-    if (!actsShown(($("qpType") || {}).value, S.who)) return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.thinking ? " thinking" : ""}${m.note ? " note" : ""}" data-i="${i}">${bubbleTag(m)}<span class="qptx">${bubbleText(m)}</span></div>`;
+    const media = m.media && root.H3Selfie ? root.H3Selfie.mediaHtml(m.media) : "";   // 3.403.0: 🤳 the selfie under her words
+    if (!actsShown(($("qpType") || {}).value, S.who)) return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.thinking ? " thinking" : ""}${m.note ? " note" : ""}" data-i="${i}">${bubbleTag(m)}<span class="qptx">${bubbleText(m)}</span>${media}</div>`;
     const acts = m.role === "assistant" ? (m.text && !m.thinking ? `<div class="qpacts"><button type="button" class="ghost" data-qp="gen" data-i="${i}" title="Generate from this reply (its prompt fence, else all of it) - the kind and style below">✨ Generate this</button><button type="button" class="ghost" data-qp="edit" data-i="${i}" title="Put its prompt in the box to change it first">✎</button>${cp}</div>` : "")
       : `<div class="qpacts mine"><button type="button" class="ghost" data-qp="retry" data-i="${i}" title="${m.gen ? "Make it again - the same kind (" + esc(TYPES[m.gen.type] || m.gen.type) + "), the style picked now" : "Ask this again"}">↻ Retry</button>${cp}</div>`;
     if (m.need) return `<div class="qpm assistant" data-i="${i}"><span class="qptx">${esc(m.text)}</span><div class="qpacts"><button type="button" class="ghost" data-qp="usellm" data-i="${i}" title="Give ${esc(m.need)} the LLM picked in the prompt docker as its own (you can change it later - 🧠 beside its name in the chat docker), then ask again">🧠 Use ${esc(llmName() || "the prompt docker's LLM")} for ${esc(m.need)}</button></div></div>`;   // 3.348.0
     const tag = m.who && m.role === "assistant" ? bubbleTag(m) : m.gen ? `<span class="qptag">${esc(TYPES[m.gen.type] || m.gen.type)}${m.gen.layers && m.gen.layers.length ? " · ▦ " + esc(m.gen.layers.join(", ")) : ""}${m.gen.style ? " · " + esc(m.gen.style) : ""}${m.gen.to ? " → " + esc(m.gen.to) : ""}</span>` : "";
-    return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.gen ? " gen" : ""}${m.thinking ? " thinking" : ""}" data-i="${i}">${tag}<span class="qptx">${bubbleText(m)}</span>${acts}</div>`;
+    return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.gen ? " gen" : ""}${m.thinking ? " thinking" : ""}" data-i="${i}">${tag}<span class="qptx">${bubbleText(m)}</span>${media}${acts}</div>`;
   }
   /** ↻ Retry: a chat turn asked again; a generate made again (its kind picked back if this docker has it) */
   function retry(m) {
@@ -387,6 +393,18 @@
       if (m.cards) root.H3Assistant.cards(el, m.cards, m.who, { onDecide: (line) => decide(m.who, line) });
       if (m.mail) root.H3Assistant.mailCards(el, m.mail, m.who, { onDecide: (line) => decide(m.who, line) }); });   // 3.385.0 ✉
     L.scrollTop = L.scrollHeight;
+  }
+  /* 3.403.0 🤳 / 🎥 a selfie: their words at once, the picture / video under them when it is made (static/charselfie.js) */
+  async function selfie(kind) {
+    const name = S.who; if (!name || !root.H3Selfie) return;
+    S.msgs.push({ role: "user", text: kind === "video" ? "🎥" : "🤳" }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();
+    const turns = S.msgs.filter((m) => !m.thinking && m.text && (m.role === "user" || m.role === "assistant")).slice(-8).map((m) => ({ role: m.role, content: m.text }));
+    try {
+      await root.H3Selfie.take(name, kind, { turns, llm_file: llmName(),
+        onSay: (line) => { me.thinking = false; me.text = line + (kind === "video" ? " 🎥…" : " 🤳…"); paint(); },
+        onMedia: (names) => { me.text = me.text.replace(/ (🎥|🤳)…$/, ""); me.media = names; paint(); } });
+      say(kind === "video" ? "🎥 the video selfie is queued - it comes into the chat when it is made" : "🤳 the selfie is queued - it comes into the chat when it is made");
+    } catch (e) { me.thinking = false; me.text = "⚠ " + (e.message || e); if (e.need === "llm") Object.assign(me, { need: name }); paint(); }
   }
   // 3.388.0: what the assistant says after a card is decided is HER message (ptassistant.js sayLine), saved as her turn
   function decide(who, line) {

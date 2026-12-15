@@ -15885,6 +15885,22 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🤳 A selfie from a specialist - a photo or a short video of themselves (3.403.0)
+
+While you talk with one of your characters - in the **✨ quick prompt** (▾ the character) or in the **prompt docker's chat** (🗣 the
+character) - two icon buttons appear: **🤳** asks for a selfie, **🎥** for a video selfie.
+
+- **Its own LLM thinks it up** (🧠 beside its name - it needs one): where it would be at this time of day, what it wears (👗 Wardrobe),
+  what it is doing. Its line comes into the chat at once; the picture or video comes in under it when the render is done.
+- **The prompt docker's styles make it** - the picture style for 🤳, the video style for 🎥 - just as ✨ Generate would. It waits in the
+  render queue like any other render.
+- **It looks like itself:** its first picture (the character editor's images) is put first in the reference dock while *that* render is
+  sent, then taken out again. An **H3 video style** also splices in its **🧬 RefMod** when it has one. A picture style that takes no
+  reference images has only the words (and your LoRAs) to go on.
+- It remembers it sent you one (🕘 History), so it can talk about it later.
+- The chat shows the name it goes by - **Sam**, not "assistant" - on every reply, its "…thinking" too, and the 🗣 picker reads
+  *Sam (Samantha Guy)*.
+
 ## 📟 A finder phone - a second phone your PC can find and ring (3.402.0)
 
 **bitGen Finder** is a small native Android app (in `mobile-finder/` - build it with Anvil or Android Studio, see its README) for a spare or

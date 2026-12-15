@@ -98,7 +98,7 @@ try {
   check("ext.json: pttalk.js after ptgoal.js; the chat docker's bar: 🗣 #chatTalk + 🧠 #chatTalkLlm before the note", pd.indexOf("pttalk.js") === pd.indexOf("ptgoal.js") + 1
     && /id="chatTalk"[\s\S]*id="chatTalkLlm"[\s\S]*id="chatnote"/.test(read("ext/chatdock/dock.html")));
   const ixh = read("static/index.html");
-  check("chatSend: talking with a character goes first (before 🎯 and the screenplay matcher), its name on the reply", ixh.indexOf("H3Talk.route(t)") > 0 && ixh.indexOf("H3Talk.route(t)") < ixh.indexOf("H3Goal.route(t)") && /w\.textContent = r\.who/.test(ixh));
+  check("chatSend: talking with a character goes first (before 🎯 and the screenplay matcher), its name on the reply", ixh.indexOf("H3Talk.route(t)") > 0 && ixh.indexOf("H3Talk.route(t)") < ixh.indexOf("H3Goal.route(t)") && /w\.textContent = (r\.speaks \|\| )?r\.who/.test(ixh));
 } catch (e) { fail++; console.log("FAIL: " + (e && e.stack || e)); }
 finally { try { C.remove(NAME); } catch (e) { /* fine */ } }
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
