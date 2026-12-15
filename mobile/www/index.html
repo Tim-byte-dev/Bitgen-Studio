@@ -199,7 +199,8 @@
   <div id="sam-shop" hidden>
     <div class="row"><select id="shopSet" aria-label="Whose list" style="flex:1;width:auto"></select><button id="shopRe" class="btn small" type="button" aria-label="Refresh">↻</button></div>
     <div class="row shopin"><input id="shopName" type="text" maxlength="80" list="shopNames" placeholder="What do you need?" aria-label="What do you need" autocomplete="off"><input id="shopQty" type="number" min="0" step="any" placeholder="1" aria-label="How many"><button id="shopAdd" class="btn go" type="button" aria-label="Add">＋</button></div>
-    <datalist id="shopNames"></datalist>
+    <div class="row shopin shopin2"><input id="shopStore" type="text" maxlength="40" list="shopStores" placeholder="Store (empty = where you bought it last)" aria-label="Store" autocomplete="off"><input id="shopPrice" type="text" inputmode="decimal" maxlength="10" placeholder="$ price" aria-label="Price to look for"></div>
+    <datalist id="shopNames"></datalist><datalist id="shopStores"></datalist>
     <div id="shopLow" class="shoplow"></div>
     <div id="shopList"></div>
     <button id="shopClear" class="btn small" type="button" hidden>🧹 Clear bought</button>

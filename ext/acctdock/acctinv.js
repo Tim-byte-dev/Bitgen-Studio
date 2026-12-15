@@ -8,7 +8,11 @@
  *                 ＋ all), the list: ☐ tick = ✓ bought (an item's quantity comes IN), ☑ again = not bought (taken back), ✕, 🧹 clear bought.
  *   📦 Inventory  the items: on hand, reorder at, ♥, − used / ＋ bought one, 🧺 on the list, ✎ edit, 🗑; All / Low / ♥ filters; ＋ New item;
  *                 📋 Stocktake (type what is there, 💾 save the count); 🕘 the last movements.
- * Pure (Node: scripts/test-inv391.js): fmtQty, whyText, filterItems, setChips. */
+ * 3.392.0 (Tim: "add to the shopping list store name and price to look for (advertised price or last purchased price)"): ＋ takes a store
+ *   and a price; lines grouped by store; Price = $ 🏷 (advertised, typed) / last $ (what was paid) / $ paid; 🔍 W / 🔍 C = a search for it
+ *   on Woolworths' / Coles' own site in your browser (bitGen never reads those sites - their terms forbid robots); ✎ a line; ≈ the total;
+ *   📦 Last paid (price · store · day).
+ * Pure (Node: scripts/test-inv391.js, test-inv392.js): fmtQty, whyText, filterItems, setChips, byStore, priceText, priceTitle. */
 (function (root) {
   "use strict";
   const escH = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -17,11 +21,21 @@
   const WHY = { low: "running low", rhythm: "about time", liked: "♥ you like it", added: "", sam: "🗂 Sam" };
   const whyText = (w) => (w in WHY ? WHY[w] : String(w || ""));
   const MOVE = { buy: "bought", use: "used", sell: "sold", "return-in": "returned to us", "return-out": "returned to the supplier", count: "counted", waste: "wasted" };
+  /** 3.392.0: open lines grouped by store (a store's lines together, in the order the stores first appear; no store last) */
+  function byStore(list) {
+    const order = []; for (const l of list || []) { const k = (l.store || "").toLowerCase(); if (k && !order.includes(k)) order.push(k); }
+    const rank = (l) => (l.store ? order.indexOf(l.store.toLowerCase()) : order.length);
+    return (list || []).map((l, i) => [l, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
+  }
+  const cents$ = (c) => { const n = Math.round(Number(c) || 0); return "$" + String(Math.floor(n / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + String(n % 100).padStart(2, "0"); };
+  /** "$4.50 🏷" (advertised), "last $4.20", "$4.20 paid"; per kg / L … when it is not each */
+  const priceText = (c, l) => (l.price == null ? "" : (l.priceKind === "last" ? "last " : "") + cents$(l.price) + (l.unit && l.unit !== "each" ? "/" + l.unit : "") + (l.priceKind === "ad" ? " 🏷" : l.priceKind === "paid" ? " paid" : ""));
+  const priceTitle = (l) => (l.priceKind === "ad" ? "The advertised / special price to look for" : l.priceKind === "last" ? "What you paid last time" + (l.store ? " at " + l.store : "") : l.priceKind === "paid" ? "What you paid" : "");
   /** the items a filter shows: all | low | liked */
   const filterItems = (items, f) => (items || []).filter((i) => (f === "low" ? i.low : f === "liked" ? i.liked : true));
   /** the picker: 🏠 Home · 🏢 My business · each business (a count of what is low / on the list beside it) */
   const setChips = (sets, cur) => (sets || []).map((s) => `<button type="button" data-invset="${escH(s.id)}" class="${s.id === cur ? "on" : ""}" title="${escH(s.id === "home" ? "Your home - groceries, household things (never in any books)" : "The stock of " + s.name)}">${escH((s.icon || "") + " " + s.name)}${s.open ? ` · ${s.open} to buy` : ""}${s.low ? ` · <b>${s.low} low</b>` : ""}</button>`).join("");
-  const pure = { fmtQty, whyText, filterItems, setChips, MOVE };
+  const pure = { fmtQty, whyText, filterItems, setChips, MOVE, byStore, priceText, priceTitle };
   if (typeof module !== "undefined" && module.exports && !root.document) { module.exports = pure; return; }
 
   const doc = root.document, $ = (id) => doc.getElementById(id);
@@ -40,24 +54,47 @@
 
   /* ---------------- 🧺 Shopping ---------------- */
   async function shop(c) {
-    const esc = c.esc, v = await load(c), open = v.list.filter((l) => !l.done), done = v.list.filter((l) => l.done);
+    const esc = c.esc, v = await load(c), open = byStore(v.list.filter((l) => !l.done)), done = v.list.filter((l) => l.done);
     const who = v.home ? "your home" : (I.sets.find((s) => s.id === I.set) || {}).name || I.set;
     const low = v.lowNotListed.length ? `<div class="invlow">Running low: ${v.lowNotListed.map((i) => `<button type="button" class="ghost" data-invlowadd="${esc(i.id)}" title="Put it on the list">＋ ${esc(i.name)} <i>(${esc(fmtQty(i.onHand, i.unit))} left)</i></button>`).join(" ")}${v.lowNotListed.length > 1 ? ` <button type="button" class="ghost" data-invaddlow>＋ All of them</button>` : ""}</div>` : "";
+    const find = (l) => (l.find || []).map((f) => `<a class="invfind" href="${esc(f.url)}" target="_blank" rel="noopener" data-invfind="${esc(f.store)}" title="Look for ${esc(l.name)} on ${esc(f.store)}'s site - opens in your browser">🔍 ${esc(f.store === "Woolworths" ? "W" : f.store.slice(0, 1))}</a>`).join("");
     const row = (l) => `<tr class="${l.done ? "invdone" : ""}" data-invline="${esc(l.id)}"><td style="width:26px"><input type="checkbox" data-invtick="${esc(l.id)}"${l.done ? " checked" : ""} title="${l.done ? "Not bought after all (it comes off what you have)" : "✓ Bought"}" aria-label="Bought ${esc(l.name)}"></td>`
       + `<td class="p">${esc(l.name)}${l.item ? "" : ' <i class="invfree" title="Not an item you keep - ticked, nothing is counted in">·</i>'}${l.note ? ` <i>${esc(l.note)}</i>` : ""}</td><td class="n">${esc(fmtQty(l.qty, l.unit))}</td>`
-      + `<td>${l.why !== "added" ? `<span class="invwhy ${esc(l.why)}">${esc(whyText(l.why))}</span>` : ""}</td><td class="act"><button type="button" data-invrm="${esc(l.id)}" title="Take it off the list">✕</button></td></tr>`;
-    return c.head("🧺 Shopping list", `What ${who} needs. Tick a line when it is bought - an item you keep has its quantity counted in.`)
+      + `<td class="n invprice ${esc(l.priceKind || "")}" title="${esc(priceTitle(l))}">${esc(priceText(c, l))}</td>`
+      + `<td>${l.why !== "added" ? `<span class="invwhy ${esc(l.why)}">${esc(whyText(l.why))}</span>` : ""}</td>`
+      + `<td class="act">${l.done ? "" : find(l) + `<button type="button" data-invedit-line="${esc(l.id)}" title="How many, the store, the price to look for">✎</button>`}<button type="button" data-invrm="${esc(l.id)}" title="Take it off the list">✕</button></td></tr>`;
+    // 3.392.0: grouped by store (when any line has one) - the order you walk the shops in
+    const grouped = open.some((l) => l.store);
+    let last = null; const body = open.map((l) => { const g = l.store || ""; const h = grouped && g !== last ? `<tr class="sec invstore"><td></td><td colspan="5">🏪 ${esc(g || "Any shop")}</td></tr>` : ""; last = g; return h + row(l); }).join("");
+    const est = v.estimate && v.estimate.lines ? `<div class="acnote invest">≈ <b>$${esc(c.dollars(v.estimate.cents))}</b> for ${v.estimate.lines === v.estimate.of ? "the " + v.estimate.lines : v.estimate.lines + " of the " + v.estimate.of} to buy, at the prices to look for.</div>` : "";
+    return c.head("🧺 Shopping list", `What ${who} needs. Tick a line when it is bought - an item you keep has its quantity counted in, and its store + price become "last paid".`)
       + `<div class="acfilters invsets">${setChips(I.sets, I.set)}</div>`
-      + `<div class="acrow invbar"><input id="invAddName" list="invNames" placeholder="What do you need? (Enter adds)" autocomplete="off" style="width:260px"><input id="invAddQty" type="number" min="0" step="any" placeholder="1" title="How many (empty = 1, or the item's usual reorder quantity)" style="width:64px"><button type="button" class="ghost" id="invAddBtn">＋ Add</button></div>`
-      + `<datalist id="invNames">${v.items.map((i) => `<option value="${esc(i.name)}">`).join("")}</datalist>` + low
-      + (v.list.length ? `<table class="actab invlist"><thead><tr><th></th><th>To buy</th><th class="n">How many</th><th>Why</th><th></th></tr></thead><tbody>${open.map(row).join("")}${done.map(row).join("")}</tbody></table>`
+      + `<div class="acrow invbar"><input id="invAddName" list="invNames" placeholder="What do you need? (Enter adds)" autocomplete="off" style="width:240px"><input id="invAddQty" type="number" min="0" step="any" placeholder="1" title="How many (empty = 1, or the item's usual reorder quantity)" style="width:56px">`
+      + `<input id="invAddStore" list="invStores" placeholder="Store" autocomplete="off" title="Where to buy it (empty = where you bought it last)" style="width:120px"><input id="invAddPrice" placeholder="$ price" inputmode="decimal" title="The price to look for, each - an advertised / special price (empty = what you paid last time)" style="width:76px">`
+      + `<button type="button" class="ghost" id="invAddBtn">＋ Add</button></div>`
+      + `<datalist id="invNames">${v.items.map((i) => `<option value="${esc(i.name)}">`).join("")}</datalist><datalist id="invStores">${(v.stores || []).map((n) => `<option value="${esc(n)}">`).join("")}</datalist>` + low
+      + (v.list.length ? `<table class="actab invlist"><thead><tr><th></th><th>To buy</th><th class="n">How many</th><th class="n">Price</th><th>Why</th><th></th></tr></thead><tbody>${body}${done.map(row).join("")}</tbody></table>` + est
         : `<div class="acnote">The list is empty. Type what you need above - or set a "reorder at" on your items (📦 Inventory) and they come here by themselves when they run low.</div>`)
       + (done.length ? `<div class="acrow invbar" style="margin-top:6px"><button type="button" class="ghost" data-invclear>🧹 Clear the ${done.length} bought</button></div>` : "");
   }
+  /** ✎ a line: how many, the store, the price to look for, a note */
+  function lineForm(c, l) {
+    const esc = c.esc, dl = l.price == null ? "" : (l.price / 100).toFixed(2);
+    c.dialog("✎ " + l.name, `<label class="f">How many<input id="invlQty" type="number" min="0" step="any" class="n" value="${esc(l.qty)}"></label>`
+      + `<label class="f">Store<input id="invlStore" list="invStores" value="${esc(l.store || "")}" style="width:160px"></label>`
+      + `<label class="f">Price to look for $ (each${l.unit && l.unit !== "each" ? " " + esc(l.unit) : ""})<input id="invlPrice" class="n" value="${esc(dl)}"></label><br>`
+      + `<label class="f">Note (brand, size …)<input id="invlNote" value="${esc(l.note || "")}" style="width:360px"></label>`
+      + `<div class="acnote">${l.priceKind === "last" ? "The price is what you paid last time - type the advertised one to look for instead." : "A price you type here is the advertised / special price to look for."} Empty = no price.</div>`,
+      async () => {
+        const pr = $("invlPrice").value.trim(), same = pr === dl;
+        const r = await api(c, "/api/inv/" + enc(I.set) + "/list", { do: "edit", id: l.id, qty: $("invlQty").value, store: $("invlStore").value, price: pr, note: $("invlNote").value, priceKind: same ? l.priceKind : undefined });
+        c.msg(`✔ ${r.entry.name}: ${fmtQty(r.entry.qty, r.entry.unit)}${r.entry.store ? " at " + r.entry.store : ""}${r.entry.price != null ? " · $" + c.dollars(r.entry.price) : ""}`);
+      }, () => { const n = $("invlPrice"); if (n) n.focus(); });
+  }
   async function addTyped(c) {
-    const n = $("invAddName"), q = $("invAddQty"), name = n.value.trim();
+    const n = $("invAddName"), q = $("invAddQty"), st = $("invAddStore"), pr = $("invAddPrice"), name = n.value.trim();
     if (!name) { c.msg("Type what you need first", true); n.focus(); return; }
-    const r = await api(c, "/api/inv/" + enc(I.set) + "/list", { do: "add", name, qty: q.value });
+    const r = await api(c, "/api/inv/" + enc(I.set) + "/list", { do: "add", name, qty: q.value, store: st ? st.value : "", price: pr ? pr.value : "" });
     await repaint(c, r.merged ? `🧺 ${r.entry.name} was on the list already - now ${fmtQty(r.entry.qty, r.entry.unit)}` : `🧺 ${r.entry.name} on the list`);
     const n2 = $("invAddName"); if (n2) n2.focus();
   }
@@ -66,10 +103,11 @@
   async function inv(c) {
     const esc = c.esc, v = await load(c), biz = !v.home, L = filterItems(v.items, I.filter);
     const F = [["all", `All (${v.items.length})`], ["low", `Low (${v.counts.low})`], ["liked", "♥ Liked"]];
-    const head = `<tr><th>Item</th><th>Kind</th><th class="n">On hand</th><th class="n">Reorder at</th>${biz ? '<th class="n">Cost</th><th class="n">Price</th>' : ""}<th>♥</th><th></th></tr>`;
+    const head = `<tr><th>Item</th><th>Kind</th><th class="n">On hand</th><th class="n">Reorder at</th><th>Last paid</th>${biz ? '<th class="n">Cost</th><th class="n">Price</th>' : ""}<th>♥</th><th></th></tr>`;
+    const lastPaid = (i) => (i.lastPrice == null && !i.lastStore ? "" : [i.lastPrice == null ? "" : cents$(i.lastPrice) + (i.unit !== "each" ? "/" + i.unit : ""), i.lastStore, i.lastBought ? i.lastBought.slice(8, 10) + "/" + i.lastBought.slice(5, 7) : ""].filter(Boolean).join(" · "));
     const row = (i) => `<tr class="${i.low ? "invlowrow" : ""}" data-invitem="${esc(i.id)}"><td class="p">${esc(i.name)}${i.low ? ' <span class="acstamp overdue">low</span>' : ""}${i.listed ? ' <span title="On the shopping list">🧺</span>' : ""}${biz && i.sku ? ` <i>${esc(i.sku)}</i>` : ""}</td><td>${esc(i.category)}</td>`
       + `<td class="n">${I.take ? `<input class="invcount" type="number" min="0" step="any" data-invcount="${esc(i.id)}" value="${esc(i.onHand)}" aria-label="Counted ${esc(i.name)}"> ${esc(i.unit === "each" ? "" : i.unit)}` : esc(fmtQty(i.onHand, i.unit))}</td>`
-      + `<td class="n">${i.reorderAt == null ? "–" : esc(fmtQty(i.reorderAt, i.unit))}</td>${biz ? `<td class="n">${esc(money(c, i.cost))}</td><td class="n">${esc(money(c, i.price))}</td>` : ""}`
+      + `<td class="n">${i.reorderAt == null ? "–" : esc(fmtQty(i.reorderAt, i.unit))}</td><td class="invlast">${esc(lastPaid(i))}</td>${biz ? `<td class="n">${esc(money(c, i.cost))}</td><td class="n">${esc(money(c, i.price))}</td>` : ""}`
       + `<td><button type="button" class="invheart${i.liked ? " on" : ""}" data-invlike="${esc(i.id)}" title="${i.liked ? "You like it (Sam will know)" : "Mark as one you like"}">${i.liked ? "♥" : "♡"}</button></td>`
       + `<td class="act"><button type="button" data-invuse="${esc(i.id)}" title="Used one (${esc(fmtQty(1, i.unit))})">−</button><button type="button" data-invbuy="${esc(i.id)}" title="Bought one (${esc(fmtQty(1, i.unit))})">＋</button>`
       + `<button type="button" data-invlist="${esc(i.id)}" title="Put it on the shopping list">🧺</button><button type="button" data-invedit="${esc(i.id)}" title="Change it">✎</button><button type="button" data-invdel="${esc(i.id)}" title="Delete it (and its history)">🗑</button></td></tr>`;
@@ -127,6 +165,8 @@
       const r = await api(c, "/api/inv/" + enc(I.set) + "/list", { do: "tick", id: x.dataset.invtick, done: x.checked });
       await repaint(c, x.checked ? `✓ ${r.entry.name} bought${r.item ? ` - ${fmtQty(r.item.onHand, r.item.unit)} on hand now` : ""}` : `↺ ${r.entry.name} back on the list${r.undone && r.item ? ` - ${fmtQty(r.item.onHand, r.item.unit)} on hand` : ""}`); return true;
     }
+    if ((x = one("[data-invedit-line]"))) { lineForm(c, I.v.list.find((l) => l.id === x.dataset.inveditLine)); return true; }
+    if ((x = one("[data-invfind]"))) return true;   // 3.392.0: 🔍 is a plain link - the browser opens it (the desktop app hands it to your browser)
     if ((x = one("[data-invrm]"))) { await api(c, "/api/inv/" + enc(I.set) + "/list", { do: "remove", id: x.dataset.invrm }); await repaint(c); return true; }
     if ((x = one("[data-invclear]"))) { const r = await api(c, "/api/inv/" + enc(I.set) + "/list", { do: "clear" }); await repaint(c, `🧹 ${r.cleared} bought taken off the list`); return true; }
     if ((x = one("[data-invfilter]"))) { I.filter = x.dataset.invfilter; await repaint(c); return true; }

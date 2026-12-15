@@ -8,7 +8,7 @@
 //   POST   /api/inv/:set/move    {item, qty, why, note, date, cost}   -> {move, item, listed, view}   why: buy use sell return-in return-out waste count
 //   POST   /api/inv/:set/count   {counts: [{item, onHand}]}            -> {counted, view}   a stocktake
 //   GET    /api/inv/:set/list                          -> {list, lowNotListed}
-//   POST   /api/inv/:set/list    {do: add, name | item, qty, why, note} | {do: tick, id, done, qty} | {do: remove, id} | {do: clear}
+//   POST   /api/inv/:set/list    {do: add, name | item, qty, why, note} | {do: tick, id, done, qty, price, store} | {do: edit, id, qty, store, price, note} (3.392.0) | {do: remove, id} | {do: clear}
 //                                | {do: addLow}        -> {entry | added | cleared | ok, view}
 "use strict";
 const I = () => require("../lib/inventory");

@@ -77,6 +77,12 @@
           #acPaper .invbar input { height: 22px; padding: 0 5px; border-radius: 2px; }
           .actab.invlist, .actab.invhist { width: auto; min-width: 560px; } .actab.invitems { width: auto; min-width: 820px; }
           .actab.invhist td { padding-right: 18px; }
+          /* 3.392.0: store + price on the list */
+          .actab.invlist tr.invstore td { font: 600 11px Georgia, serif; font-variant: small-caps; color: #2f4a26; padding-top: 8px; border-bottom: 1px solid #b9d3a9; }
+          .actab td.invprice { font-size: 12px; } .actab td.invprice.ad { color: #8a2a22; font-weight: 700; } .actab td.invprice.last { color: #6b7a62; font-style: italic; }
+          .actab td.act a.invfind { font: 11px system-ui, sans-serif; color: #2f4a26; text-decoration: none; border: 1px solid #b9d3a9; border-radius: 3px; padding: 0 3px; margin-right: 2px; }
+          .actab td.act a.invfind:hover { background: #fffbe6; border-color: #8aa77b; }
+          .invlast { font-size: 11px; color: #4c5d43; white-space: nowrap; } .invest { font-style: normal; }
           .invcount { width: 70px; font: 12px "Courier Prime", "Courier New", monospace; text-align: right; background: #fffbe6; border: 1px solid #c9a27a; }
           .acfilters { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
           .acfilters button { font: 11px Georgia, serif; background: #f8fbf3; color: #2f4a26; border: 1px solid #8aa77b; border-radius: 10px; padding: 1px 8px; cursor: pointer; }

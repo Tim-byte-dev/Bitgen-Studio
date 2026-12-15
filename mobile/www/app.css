@@ -182,6 +182,11 @@ body.wide .samin { left: auto; width: calc(100% - min(462px, 45%)); }
 .shopline .tk { font-size: 1.3rem; line-height: 1; } .shopline .nm { flex: 1; font-size: 1rem; } .shopline .qt { color: var(--dim); white-space: nowrap; }
 .shopline .wy { font-size: .72rem; color: var(--tiger); white-space: nowrap; }
 .shopline .rm { background: transparent; border: 0; color: var(--dim); font-size: 1rem; padding: 0 2px; }
+.shopin2 #shopStore { flex: 1; min-width: 0; } .shopin2 #shopPrice { width: 92px; flex: none; }
+.shopstore { font-size: .8rem; color: var(--tiger); margin: 10px 2px 4px; font-weight: 600; } .shopstore.done { color: var(--dim); }
+.shopline .nm { display: flex; flex-direction: column; min-width: 0; } .shopline .pr { font-size: .75rem; color: var(--dim); } .shopline .pr.ad { color: var(--tiger); font-weight: 600; }
+.shopline .ed { background: transparent; border: 0; color: var(--dim); font-size: 1rem; padding: 0 2px; }
+.shopedit { margin: -2px 0 8px; } .shopedit .row { gap: 6px; flex-wrap: wrap; } .shopedit input { flex: 1; min-width: 70px; } .shopest { margin-top: 6px; }
 .shopline.done { opacity: .55; } .shopline.done .nm { text-decoration: line-through; }
 .sammail .mread { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; cursor: auto; }
 .sammail .mread .mh { font-size: .78rem; color: var(--dim); } .sammail .mread .mb { white-space: pre-wrap; font-size: .88rem; margin: 6px 0; max-height: 50vh; overflow: auto; }

@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.392.0", "shop-store-price", "a script here would change your own shopping list - test-inv392-ui adds with a store + price, ✎'s a line, ticks Milk and checks Last paid on the dev tree and puts it back");
+  M("3.392.0", "shop-find", "opens a supermarket's site in your browser - test-inv392-ui clicks 🔍 C and checks the window it opens (answered by the test, never fetched by bitGen)");
+  M("3.392.0", "app-shop-store", "needs your phone with the new build - test-shop392-ui runs the app paired with this PC against the REAL inventory (store headings, last price, ✎, 🔍 Coles)");
   M("3.391.0", "inv-items", "a script here would change your own Home inventory - test-inv391-ui clicks every step (new item, − to low, the Low filter, 🏢 cost / price, 📋 stocktake) on the dev tree and puts it back");
   M("3.391.0", "inv-shop", "a script here would change your own shopping list - test-inv391-ui types, ticks, un-ticks, clears and ✕'s on the dev tree and puts it back");
   M("3.391.0", "app-shop", "needs your phone with the new build - test-shop391-ui runs the app in a browser paired with this PC against the REAL inventory (tap = bought, counted in on the PC)");

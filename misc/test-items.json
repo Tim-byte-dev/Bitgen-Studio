@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.392.0": [
+      {
+        "id": "shop-store-price",
+        "text": "📒 Accounts ▸ 🧺 Shopping: ＋ Bread with a Store (IGA) and a $ price (4.20) - it sits under 🏪 IGA as $4.20 🏷 (the advertised price to look for); ✎ a line to change how many / store / price; ≈ the total underneath. Tick an item you keep (e.g. Milk with a price) - 📦 Inventory shows Last paid (price · store · day), and the next time it goes on the list it starts with \"last $…\" at that store.",
+        "where": "📒 Accounts ▸ 🧺 Shopping"
+      },
+      {
+        "id": "shop-find",
+        "text": "📒 Accounts ▸ 🧺 Shopping: 🔍 W / 🔍 C on a line open Woolworths' / Coles' own search for it in your browser - check the specials there and type the price you find (✎).",
+        "where": "📒 Accounts ▸ 🧺 Shopping"
+      },
+      {
+        "id": "app-shop-store",
+        "text": "📱 Phone app (build it again) ▸ 🗂 Sam ▸ 🧺 List: the lines under their store; ＋ with a store + price; ✎ a line -> how many / store / price 💾, and 🔍 Woolworths / 🔍 Coles open the store's search in the phone's browser.",
+        "where": "📱 bitGen app ▸ 🗂 Sam ▸ 🧺 List"
+      }
+    ],
     "3.391.0": [
       {
         "id": "inv-items",
