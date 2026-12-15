@@ -1708,6 +1708,10 @@
         title="Adds pictures when saving — several at once; existing sheets stay">
       <label>Voice</label><input id="chVoice" type="file" accept="audio/*"
         title="Adds ANOTHER voice clip when editing — existing clips stay">
+      <!-- 3.394.0 (Tim: "add a checkbox into the character editor to allow a character to access the internet then use the default"):
+           when you talk with it, it may search the web and read pages - with Settings ▸ General ▸ 🌐 Web search's engine -->
+      <label>Internet</label><label id="chWebRow" style="display:flex;gap:6px;align-items:center;font-size:12px"
+        title="When you talk with this character it may search the web and read pages before it answers - with the search engine in Settings ▸ General ▸ 🌐 Web search for the LLM (Brave, SearXNG or the 🦊 real browser). It only searches and reads; nothing is downloaded, installed or run. Coles', Woolworths' and Grocerize's pages are never read."><input id="chWeb" type="checkbox" style="width:auto"> 🌐 Can search the web <span class="dim">(Settings ▸ General ▸ 🌐 Web search)</span></label>
     </div>
     <div id="chTabVoice" class="chtab" style="display:none"></div>
     <div id="chTabPersona" class="chtab" style="display:none">

@@ -1381,7 +1381,8 @@ function mount(app) {
         pronouns: b.pronouns || existing?.pronouns || "they",
         wardrobe: b.wardrobe ?? existing?.wardrobe ?? "",
         slot: b.slot || existing?.slot || "",
-        scenes: b.scenes || existing?.scenes || "all" }, b.project);
+        scenes: b.scenes || existing?.scenes || "all",
+        ...(typeof b.web === "boolean" ? { web: b.web } : {}) }, b.project);   // 3.394.0: 🌐 the character editor's "Can search the web"
       chars.buildComposite(p.name, b.project);   // the stitch (2.168.0)
       syncTmp(b.project, "character saved");
       res.json({ ok: true, character: p });

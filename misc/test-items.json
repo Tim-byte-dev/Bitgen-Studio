@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.394.0": [
+      {
+        "id": "char-web",
+        "text": "🎬 Video docker ▸ a character ▸ its editor ▸ Profile: ☐ 🌐 Can search the web. Tick it for any character ▸ Save - talk with it (✨ quick prompt 🎭 or the chat docker) and ask something current: it searches with Settings ▸ General ▸ 🌐 Web search's engine and shows 🌐 [1] … under its answer. Sam opens ticked; untick ▸ Save and she stops searching.",
+        "where": "🎬 Video docker ▸ character editor"
+      },
+      {
+        "id": "sam-web-tidy",
+        "text": "Ask Sam something she looks up: no \"Sources:\" line written by her any more - only the 🌐 [1] … links under her answer. If she said earlier in the chat that she cannot browse, she now looks it up anyway.",
+        "where": "✨ Quick prompt ▸ 🗂 Sam"
+      }
+    ],
     "3.393.1": [
       {
         "id": "sam-web-engines",

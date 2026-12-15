@@ -13941,8 +13941,12 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
   them (or 🦊 on When blocked and no Brave / SearXNG) she only has Wikipedia - not much use for prices, hours and news. The 🦊 real
   browser never opens Coles', Woolworths' or Grocerize's pages either. Her model decides when to search; a small model may
   search less well. **Coles', Woolworths' and Grocerize's pages are never read** (their terms forbid automated reading) - for
-  specials she points you to 🔍 on your shopping list. Another character can be given the web too (`"web": true` in its profile);
-  Sam's can be turned off with `"web": false`.
+  specials she points you to 🔍 on your shopping list.
+- **🌐 Any character can search the web** (3.394.0): 🎬 Video docker ▸ a character ▸ its editor ▸ **Profile** ▸ **☐ 🌐 Can search the
+  web** ▸ Save. A ticked character looks things up the same way when you talk with it (✨ quick prompt 🎭, the chat docker, the phone),
+  with the engine in **Settings ▸ General ▸ 🌐 Web search for the LLM** (Brave, SearXNG or the 🦊 real browser), and shows **🌐 [1] …**
+  under its answer. Sam (an assistant) opens ticked; untick it and she stops searching. New characters start unticked. The links under
+  the answer are the only source list - a "Sources:" line the model writes itself is taken out.
 - **📱 On your phone** (3.389.0): the bitGen app's **🗂 Sam** tab (build the app again: Settings ▸ General ▸ Remote ▸ 📱 The bitGen
   app ▸ 🔨 Build + install, or let the app ⬆ Update itself):
   - **💬** type or tap 🎙 and speak - it is the same conversation as the PC's ✨ quick prompt. Her 📅 cards: **✓ Agree** puts it in

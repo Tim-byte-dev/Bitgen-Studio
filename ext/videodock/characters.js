@@ -232,6 +232,8 @@
               el("chNotesIn").value = p.notes || "";
               if (el("chPersonaIn")) el("chPersonaIn").value = p.persona || "";
               if (el("chBackstoryIn")) el("chBackstoryIn").value = p.backstory || "";
+              // 3.394.0: 🌐 on for an assistant (Sam) unless turned off, for any other character only when ticked (lib/characterMind.js webOn)
+              if (el("chWeb")) el("chWeb").checked = p.web === true || (!!p.assistant && p.web !== false);
               try { window.chTabShow("chTabProfile"); } catch (er) {} // 2.216.0: open on Profile
               el("chSheet").value = ""; el("chVoice").value = "";
               el("chDlgMsg").textContent = (p.images || []).length
@@ -296,7 +298,8 @@
         year: el("chYear") ? el("chYear").value : "",
         notes: el("chNotesIn").value,
         persona: el("chPersonaIn") ? el("chPersonaIn").value : "",
-        backstory: el("chBackstoryIn") ? el("chBackstoryIn").value : "" }) })
+        backstory: el("chBackstoryIn") ? el("chBackstoryIn").value : "",
+        web: el("chWeb") ? el("chWeb").checked : undefined }) })   // 3.394.0: 🌐
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (d.error) throw new Error(d.error);
@@ -3484,6 +3487,7 @@
       chClothReset([]);                       // 2.224.0: clothing too
       if (el("chPersonaIn")) el("chPersonaIn").value = "";
       if (el("chBackstoryIn")) el("chBackstoryIn").value = "";
+      if (el("chWeb")) el("chWeb").checked = false;   // 3.394.0: a new character starts without the web
       try { window.chTabShow("chTabProfile"); } catch (er) {}
       el("chDlgMsg").textContent = "";
       el("chDlg").showModal();
