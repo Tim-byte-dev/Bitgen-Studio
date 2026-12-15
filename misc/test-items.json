@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.395.0": [
+      {
+        "id": "maps-settings",
+        "text": "⚙ Settings ▸ General ▸ 🗺 Maps: type your home and work addresses. Without a key, ask Sam \"how do I get to the airport from home?\" - she answers with a 🗺 button that opens Google Maps with the route. With ☑ Use the Google Routes API + your key (Test should answer \"Parliament House -> Canberra Centre …\"), she says the distance and time herself.",
+        "where": "⚙ Settings ▸ General ▸ 🗺 Maps"
+      },
+      {
+        "id": "maps-bus",
+        "text": "With the Routes API key: ask Sam \"when's the next bus into the city from home?\" or \"I need to be at work by 9 - which bus?\" - she gives the bus line, stop and departure time, and 🗺 opens the trip in Google Maps.",
+        "where": "✨ Quick prompt ▸ 🗂 Sam"
+      },
+      {
+        "id": "app-maps-loc",
+        "text": "📱 Phone app (build it again) ▸ 🗂 Sam: allow location when Android asks; with 📍 on, ask \"how far am I from home?\" or \"how do I get to Civic from here?\" - she uses where the phone is; 🗺 opens Google Maps. Tap 📍 off and she uses your home address.",
+        "where": "📱 bitGen app ▸ 🗂 Sam"
+      }
+    ],
     "3.394.0": [
       {
         "id": "char-web",

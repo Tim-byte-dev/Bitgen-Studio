@@ -69,7 +69,14 @@
     if (!L.length) return "";
     return `<div class="pasrc" title="Where this came from - opens in your browser" style="margin:5px 0 1px;font-size:11px;opacity:.9;white-space:normal">🌐 ` + L.map((x) => `<a href="${e(x.url)}" target="_blank" rel="noopener" data-src="${e(x.n)}" style="color:var(--tiger,#f59e2c);text-decoration:none">[${e(x.n)}] ${e(String(x.title || x.url).slice(0, 70))}</a>`).join(" · ") + `</div>`;
   }
-  const pure = { cardHtml, SAY, niceWhen, sayLine, sourcesHtml, mailCardHtml: (r, i) => mailCardHtml(r, i) };
+  /** 3.395.0 🗺 a route's "Open in Google Maps" buttons (Google Maps URLs - open in your browser / the Maps app) (pure) */
+  function mapsHtml(list) {
+    const e = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const L = (list || []).filter((x) => x && /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&/.test(String(x.url || "")));
+    if (!L.length) return "";
+    return `<div class="pamaps" style="margin:5px 0 1px;display:flex;flex-wrap:wrap;gap:6px">` + L.map((x) => `<a href="${e(x.url)}" target="_blank" rel="noopener" title="${e(x.summary || "Open the route in Google Maps")}" style="font-size:11px;text-decoration:none;color:inherit;border:1px solid var(--tiger,#f59e2c);border-radius:12px;padding:2px 9px">🗺 ${e(String(x.label || "the route").slice(0, 60))}</a>`).join("") + `</div>`;
+  }
+  const pure = { cardHtml, SAY, niceWhen, sayLine, sourcesHtml, mapsHtml, mailCardHtml: (r, i) => mailCardHtml(r, i) };
   if (typeof module !== "undefined" && module.exports && !root.document) { module.exports = pure; return; }
 
   const api = async (u, body) => { const r = await root.fetch(u, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; };
@@ -164,5 +171,7 @@
   }
   /** 3.393.0 🌐 the sources under an answer's bubble (once) */
   function sources(el, list) { if (!el || el.querySelector(".pasrc")) return; const h = sourcesHtml(list); if (h) el.insertAdjacentHTML("beforeend", h); }
-  root.H3Assistant = Object.assign({ cards, mailCards, ensure, sources }, pure);
+  /** 3.395.0 🗺 the route buttons under an answer (once) */
+  function maps(el, list) { if (!el || el.querySelector(".pamaps")) return; const h = mapsHtml(list); if (h) el.insertAdjacentHTML("beforeend", h); }
+  root.H3Assistant = Object.assign({ cards, mailCards, ensure, sources, maps }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

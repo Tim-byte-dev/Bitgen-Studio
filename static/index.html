@@ -2161,6 +2161,8 @@
     <!-- 2.885.0 (Tim: "add brave but put it in settings-general tab with a checkbox, it will be off by default"): 🌐 the
          LLM's web search - static/websearchset.js fills it -->
     <div id="s_websearch"></div>
+    <!-- 3.395.0: 🗺 Maps - home / work, the Google Routes API key (static/mapsset.js, lib/maps.js) -->
+    <div id="s_maps"></div>
 
     <!-- 2.887.0: 🧰 files and commands for the LLM - the folder it may work in, the command time limit, the log (static/agentset.js) -->
     <div id="s_agent"></div>
@@ -3703,7 +3705,8 @@
 <script src="/static/currency.js"></script>  <!-- 2.760.0: Settings ▸ General ▸ Currency - prices in your money (H3Money) -->
 <script src="/static/audiodock.js"></script>  <!-- 2.760.0: the Audio docker - Music, Stems, SFX as tabs (H3Audio) -->
 <script src="/static/remotegpu.js"></script>  <!-- 2.520.0: Settings -> Remote generation (was Remote GPU; H3RemoteGpu - lib/remoteGpu.js) -->
-<script src="/static/websearchset.js"></script>  <!-- 2.885.0: Settings ▸ General ▸ 🌐 Web search for the LLM (H3WebSearchSet - lib/webTools.js) -->
+<script src="/static/websearchset.js"></script>
+<script src="/static/mapsset.js"></script>  <!-- 3.395.0: Settings ▸ General ▸ 🗺 Maps (H3MapsSet - lib/maps.js) -->  <!-- 2.885.0: Settings ▸ General ▸ 🌐 Web search for the LLM (H3WebSearchSet - lib/webTools.js) -->
 <script src="/static/agentset.js"></script>  <!-- 2.887.0: Settings ▸ General ▸ 🧰 Files and commands for the LLM (H3AgentSet - lib/agentTools.js) -->
 <script src="/static/skillsset.js"></script>  <!-- 2.888.0: Settings ▸ General ▸ 🎛 Skills (H3SkillsSet - lib/skills.js) -->
 <script src="/static/openrouter.js"></script>  <!-- 2.753.0: its 🧠 LLM on OpenRouter (H3OpenRouter - lib/openRouter.js) -->
@@ -10201,6 +10204,7 @@ async function chatSend(text) {
         if (el && r.suggestions && r.suggestions.length && window.H3Assistant) H3Assistant.cards(el, r.suggestions, r.who);   // 3.382.0: ✓ / ✎ / ✗ cards
         if (el && r.replies && r.replies.length && window.H3Assistant) H3Assistant.mailCards(el, r.replies, r.who);   // 3.385.0: ✉ draft-a-reply cards
         if (el && r.sources && r.sources.length && window.H3Assistant) H3Assistant.sources(el, r.sources);   // 3.393.0: 🌐 where it came from
+        if (el && r.maps && r.maps.length && window.H3Assistant && H3Assistant.maps) H3Assistant.maps(el, r.maps);   // 3.395.0: 🗺 the route
         return; }
     }
     /* 3.335.0: 🎯 Goal mode takes the message first - planned and done step by step (ext/promptdock/ptgoal.js, lib/goalAgent.js) */

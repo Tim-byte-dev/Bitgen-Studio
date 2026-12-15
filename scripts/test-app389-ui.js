@@ -43,7 +43,7 @@ const pad = (n) => String(n).padStart(2, "0"), dd = (d) => `${d.getFullYear()}-$
     const L = await (await post("/api/remote/link", {})).json();
     if (!L.url) { console.log("FAIL: this machine has no network address for a pairing link: " + JSON.stringify(L).slice(0, 200)); fail++; return; }
     const host = new URL(L.url).host;
-    const ctx = await b.newContext({ viewport: { width: 412, height: 880 }, extraHTTPHeaders: XFF });
+    const ctx = await b.newContext({ viewport: { width: 412, height: 880 }, extraHTTPHeaders: XFF, geolocation: { latitude: -35.2809, longitude: 149.13, accuracy: 15 }, permissions: ["geolocation"] });   // 3.395.0: 📍
     const p = await ctx.newPage();
     const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     const dialogs = []; let answer = false;
@@ -58,8 +58,8 @@ const pad = (n) => String(n).padStart(2, "0"), dd = (d) => `${d.getFullYear()}-$
     const J = (rt, o) => rt.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o) });
     let talkSlow = true, speakMode = "none";
     const calls = { speak: 0, design: [], send: [], draft: [], flags: [] };
-    await p.route((u) => u.pathname === "/api/quick/talk", async (rt) => { if (talkSlow) await new Promise((r) => setTimeout(r, 1200));
-      J(rt, { ok: true, name: NAME, reply: "Your GitHub token runs out Thursday - want me to book a slot to renew it?", llm: "x.gguf", suggestions: [{ title: "UI389 Renew GitHub token", when: "tomorrow 10am", minutes: 30, start: D1 + "T10:00", end: D1 + "T10:30", allDay: false, said: "x" }], replies: [], sources: [{ n: 1, title: "GitHub token expiry", url: "https://docs.github.example/tokens" }] }); });   // 3.393.0: 🌐
+    await p.route((u) => u.pathname === "/api/quick/talk", async (rt) => { calls.talk = JSON.parse(rt.request().postData() || "{}"); if (talkSlow) await new Promise((r) => setTimeout(r, 1200));
+      J(rt, { ok: true, name: NAME, reply: "Your GitHub token runs out Thursday - want me to book a slot to renew it?", llm: "x.gguf", suggestions: [{ title: "UI389 Renew GitHub token", when: "tomorrow 10am", minutes: 30, start: D1 + "T10:00", end: D1 + "T10:30", allDay: false, said: "x" }], replies: [], sources: [{ n: 1, title: "GitHub token expiry", url: "https://docs.github.example/tokens" }], maps: [{ label: "City Interchange by bus / light rail", url: "https://www.google.com/maps/dir/?api=1&destination=City%20Interchange&travelmode=transit", summary: "31 mins" }] }); });   // 3.393.0: 🌐  3.395.0: 🗺
     await p.route((u) => u.pathname === "/api/characters/speak", (rt) => { calls.speak++; if (speakMode === "none") return rt.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: `${NAME} has no voice yet` }) }); J(rt, { name: "UI389_says.wav", how: "picked" }); });
     await p.route((u) => /^\/api\/characters\/voice\/.+\/design$/.test(u.pathname), (rt) => { calls.design.push(JSON.parse(rt.request().postData() || "{}")); J(rt, { ok: true, name: NAME, how: "picked", voice: NAME }); });
     await p.route((u) => u.pathname === "/api/mail/accounts", (rt) => J(rt, { accounts: [{ id: "work", name: "College", email: "tim@college.edu.au" }] }));
@@ -96,6 +96,9 @@ const pad = (n) => String(n).padStart(2, "0"), dd = (d) => `${d.getFullYear()}-$
     const a1 = await p.evaluate(() => ({ cards: [...document.querySelectorAll("#samLog .samcard")].map((c) => c.textContent), msg: document.getElementById("samMsg").textContent, said: window.__said.slice() }));
     const src = await p.evaluate(() => { const b = document.querySelector("#samLog .samsrc .src"); if (!b) return null; const was = window.open; let u = ""; window.open = (x) => { u = x; return null; }; b.click(); window.open = was; return { t: document.querySelector("#samLog .samsrc").textContent, u }; });
     check("3.393.0: 🌐 her source under her answer - a tap opens it in the phone's browser", src && /🌐 \[1\] GitHub token expiry/.test(src.t) && src.u === "https://docs.github.example/tokens", src);
+    const mp = await p.evaluate(() => { const b = document.querySelector("#samLog .sammaps .btn"); if (!b) return null; const was = window.open; let u = ""; window.open = (x) => { u = x; return null; }; b.click(); window.open = was; return { t: b.textContent, u, loc: document.getElementById("samLoc").classList.contains("on") }; });
+    check("3.395.0: 📍 on - the phone's position went with the question (lat / lng / accuracy); her 🗺 route button opens Google Maps",
+      calls.talk && calls.talk.loc && Math.abs(calls.talk.loc.lat + 35.2809) < 1e-6 && Math.abs(calls.talk.loc.lng - 149.13) < 1e-6 && calls.talk.loc.acc === 15 && mp && mp.loc && mp.t === "🗺 City Interchange by bus / light rail" && /maps\/dir\/\?api=1&destination=City%20Interchange/.test(mp.u), { body: calls.talk, mp });
     check("her answer comes in with her 📅 card (✓ Agree / ✗ Not now)", a1.cards.length === 1 && /UI389 Renew GitHub token/.test(a1.cards[0]) && /✓ Agree/.test(a1.cards[0]) && /✗ Not now/.test(a1.cards[0]), a1.cards);
     check("🔊 no voice for her on the PC: the phone's voice reads her answer, and she says why once", calls.speak === 1 && /phone's voice reads it/.test(a1.msg) && a1.said.some((t) => /GitHub token runs out/.test(t)), { speak: calls.speak, msg: a1.msg, said: a1.said });
     // ✓ Agree - the REAL decide

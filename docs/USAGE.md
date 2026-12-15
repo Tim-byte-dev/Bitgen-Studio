@@ -13947,6 +13947,17 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
   with the engine in **Settings ▸ General ▸ 🌐 Web search for the LLM** (Brave, SearXNG or the 🦊 real browser), and shows **🌐 [1] …**
   under its answer. Sam (an assistant) opens ticked; untick it and she stops searching. New characters start unticked. The links under
   the answer are the only source list - a "Sources:" line the model writes itself is taken out.
+- **🗺 Routes, distances and buses** (3.395.0): a character that may search the web (Sam by default) can also work out a route -
+  "how far is the airport from home?", "best way to work by bus at 8?", "when's the next bus into Civic?", "I need to be at work by 9".
+  Her answer comes with a **🗺 button** that opens the route in Google Maps (the Maps app on the phone) - that needs no key and no
+  account. **⚙ Settings ▸ General ▸ 🗺 Maps**: your **home** and **work** addresses (a PC has no GPS, so "home" is where she starts from
+  the PC) and **☐ Use the Google Routes API** with your key (off until you tick it; kept encrypted; **Test**). With the key she says the
+  distance and travel time herself, and by bus / light rail the legs: the line, the stop, the departure time, how many stops. Google
+  gives 10,000 route lookups a month free (checked December 2026) and then charges per 1,000 - the key needs a Google Cloud project with
+  billing and the Routes API turned on; set a budget alert there. Without the key she gives only the link and never guesses times.
+  **From the phone**, 📍 in the 🗂 Sam bar (on unless you turn it off) sends the phone's position with each question - Android asks once
+  for permission - so "here" is where you are; the position is used for that question only and never saved (she remembers the route,
+  not where you were). The addresses and the position go to Google only when a route is looked up.
 - **📱 On your phone** (3.389.0): the bitGen app's **🗂 Sam** tab (build the app again: Settings ▸ General ▸ Remote ▸ 📱 The bitGen
   app ▸ 🔨 Build + install, or let the app ⬆ Update itself):
   - **💬** type or tap 🎙 and speak - it is the same conversation as the PC's ✨ quick prompt. Her 📅 cards: **✓ Agree** puts it in

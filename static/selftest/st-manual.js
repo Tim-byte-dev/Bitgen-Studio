@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.395.0", "maps-settings", "a script here would change your own addresses and key - test-maps395-ui types them, ticks the Routes API, saves a test key, tests with a stand-in Google and puts yours back");
+  M("3.395.0", "maps-bus", "needs your Google Routes API key and an LLM on Sam - test-maps395 runs her turn through the real tool loop with Google's transit answer as a stand-in (bus R3 at 8:42)");
+  M("3.395.0", "app-maps-loc", "needs your phone with the new build and location allowed - test-app389-ui runs the app with a fixed position and checks it goes with the question, and the 🗺 button");
   M("3.394.0", "char-web", "a script here would change your own characters - test-web394-ui ticks / unticks the box on two test characters and checks what Save keeps");
   M("3.394.0", "sam-web-tidy", "needs an LLM on Sam - test-web394 checks her own Sources: line is cut (and plain mentions of sources are not) and her note's new lines");
   M("3.393.1", "sam-web-engines", "needs the real search engines and an LLM on Sam - test-web393 checks the Wikipedia-only hint names SearXNG, Brave and the 🦊 real browser");

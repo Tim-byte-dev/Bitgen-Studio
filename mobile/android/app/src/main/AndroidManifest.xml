@@ -50,6 +50,9 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- bitGen: 📷 a photo of the pairing QR, pictures for a render (the WebView's camera capture) -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- 3.395.0: 📍 the phone's position for Sam's routes / buses (asked once; sent with a question only while 📍 is on) -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- bitGen: ⬇ Save into Documents/bitGen on Android 9 and older (10+ need no permission for the app's own files) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />

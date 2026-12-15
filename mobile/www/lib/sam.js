@@ -14,6 +14,7 @@
  *   ✉ Mail       your ✉ accounts (GET /api/mail/accounts), the inbox (↻ POST /api/mail/<id>/sync, GET …/list), a tap reads one (GET
  *                …/message; marked read), ✍ Draft a reply (AI) / ✏ Write one -> 💾 Save to Drafts / 📤 Send (asked: "Send to …?") ,
  *                🗂 Ask Sam about it.
+ * 3.395.0: 🗺 routes - 📍 the phone's position goes with each question (on unless turned off; never kept), 🗺 buttons open Google Maps.
  * 3.393.0: 🌐 she can look things up on the web (the PC's guarded search) - her sources under her answer, a tap opens one.
  * Pure (Node: scripts/test-app389.js): pad, ymd, dayLabel, timeOf, groupDays(events, now), fromOf, mailWhen, replySubject, bareAddr.
  */
@@ -117,6 +118,7 @@
     (m.cards || []).forEach(function (s) { d.appendChild(eventCard(s)); });
     (m.replies || []).forEach(function (r) { d.appendChild(mailCard(r)); });
     if ((m.sources || []).length) d.appendChild(sourcesEl(m.sources));                    // 3.393.0: 🌐 where her answer came from
+    if ((m.maps || []).length) d.appendChild(mapsEl(m.maps));                             // 3.395.0: 🗺 the route in Google Maps
     return d;
   }
   function paint() {
@@ -128,10 +130,10 @@
     var t = String(text || "").trim(); if (!t || st.busy || !st.name) return;
     st.busy = true; $("samText").value = ""; X.hush(); stopAudio();
     st.msgs.push({ role: "user", text: t }); var me = { role: "assistant", typing: true, text: "" }; st.msgs.push(me); paint();
-    X.api("/api/quick/talk", { method: "POST", json: { name: st.name, text: t }, timeout: 300000 }).then(function (j) {
+    where().then(function (loc) { return X.api("/api/quick/talk", { method: "POST", json: loc ? { name: st.name, text: t, loc: loc } : { name: st.name, text: t }, timeout: 300000 }); }).then(function (j) {
       me.typing = false;
       if (!j || j.ok === false) { me.text = "⚠ " + ((j && j.error) || "no answer"); paint(); return; }
-      me.text = j.reply || ""; me.cards = j.suggestions || []; me.replies = j.replies || []; me.sources = j.sources || []; paint();
+      me.text = j.reply || ""; me.cards = j.suggestions || []; me.replies = j.replies || []; me.sources = j.sources || []; me.maps = j.maps || []; paint();
       speakHer(me.text);
     }, function (e) { me.typing = false; me.text = "⚠ " + e.message; paint(); }).then(function () { st.busy = false; });
   }
@@ -140,6 +142,23 @@
     var w = el("div", "samsrc", "🌐 ");
     list.forEach(function (x, i) { if (!/^https?:\/\//i.test(String(x.url || ""))) return; var a = el("button", "src", "[" + x.n + "] " + String(x.title || x.url).slice(0, 60)); a.type = "button"; a.onclick = function () { window.open(x.url, "_blank"); }; if (i) w.appendChild(document.createTextNode(" · ")); w.appendChild(a); });
     return w;
+  }
+  /* 3.395.0: 🗺 a route - a tap opens Google Maps (the Maps app) */
+  function mapsEl(list) {
+    var w = el("div", "sammaps");
+    list.forEach(function (x) { if (!/^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&/.test(String(x.url || ""))) return; var b = el("button", "btn small", "🗺 " + String(x.label || "the route").slice(0, 50)); b.type = "button"; b.title = x.summary || ""; b.onclick = function () { window.open(x.url, "_blank"); }; w.appendChild(b); });
+    return w;
+  }
+  /** 3.395.0: 📍 the phone's position for this one question (null when off, refused or slow) - never kept by the PC */
+  function where() {
+    if (!st.loc || !navigator.geolocation) return Promise.resolve(null);
+    return new Promise(function (ok) {
+      var done = false, fin = function (v) { if (!done) { done = true; ok(v); } };
+      setTimeout(function () { fin(null); }, 9000);
+      navigator.geolocation.getCurrentPosition(function (p) { fin({ lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }); },
+        function (e) { if (!st.toldLoc) { st.toldLoc = true; note("📍 No position from the phone (" + (e && e.code === 1 ? "location is not allowed for bitGen - Android ▸ Settings ▸ Apps ▸ bitGen ▸ Permissions" : "it did not answer") + ") - Sam uses your home address."); } fin(null); },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 120000 });
+    });
   }
   /* 🔊 her voice from the PC, else the phone's */
   function stopAudio() { if (st.audio) { try { st.audio.pause(); } catch (e) { /* fine */ } st.audio = null; } }
@@ -326,6 +345,8 @@
     var vb = $("samVoice"); vb.classList.toggle("on", st.voice); vb.textContent = st.voice ? "🔊" : "🔇";
     vb.onclick = function () { st.voice = !st.voice; lsSet("voice", st.voice ? "1" : "0"); vb.classList.toggle("on", st.voice); vb.textContent = st.voice ? "🔊" : "🔇"; if (!st.voice) { X.hush(); stopAudio(); } };
     $("samVoiceSet").onclick = voiceBox; $("samVoiceSave").onclick = saveVoice;
+    st.loc = lsGet("loc", "1") !== "0"; var lb = $("samLoc");                                 // 3.395.0: 📍 on unless turned off
+    if (lb) { lb.classList.toggle("on", st.loc); lb.onclick = function () { st.loc = !st.loc; lsSet("loc", st.loc ? "1" : "0"); lb.classList.toggle("on", st.loc); note(st.loc ? "📍 Your position goes with each question (for routes and buses) - never saved." : "📍 Off - Sam uses your home address."); }; }
     $("samMake").onclick = function () { X.api("/api/assistant/ensure", { method: "POST", json: {} }).then(function (j) { st.name = j.name; st.speaks = j.speaksAs || j.name; paintWho(); loadChat(); }, function (e) { note(e.message, "bad"); }); };
     $("samCalNew").onclick = function () { $("samNew").hidden = !$("samNew").hidden; if (!$("samNew").hidden) $("samNewTitle").focus(); };
     $("samNewWhen").addEventListener("input", whenTyped); $("samNewTitle").addEventListener("input", function () { $("samNewSave").disabled = !(parsed && $("samNewTitle").value.trim()); });
