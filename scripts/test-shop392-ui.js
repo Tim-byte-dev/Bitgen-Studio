@@ -75,7 +75,7 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
     // ✎ Bread
     await p.click(`#shopList .shopline[data-id="${br.id}"] .ed`); await p.waitForSelector("#shopList .shopedit");
     const ed = await p.evaluate(() => { const w = document.querySelector("#shopList .shopedit"); return { vals: [...w.querySelectorAll("input")].map((i) => i.value), finds: [...w.querySelectorAll("[data-find]")].map((x) => x.dataset.find) }; });
-    check("✎ opens the line: 2 · IGA · 4.20, with 🔍 Woolworths + 🔍 Coles", ed.vals.join() === "2,IGA,4.20" && ed.finds.join() === "Woolworths,Coles", ed);
+    check("✎ opens the line: 2 · IGA · 4.20, with 🔍 Grocerize (3.392.1) + 🔍 Woolworths + 🔍 Coles", ed.vals.join() === "2,IGA,4.20" && ed.finds.join() === "Grocerize,Woolworths,Coles", ed);
     await p.click("#shopList .shopedit input[aria-label=\"Price to look for\"]");
     check("a tap inside the box never ticks the line", !(await view()).lines.find((x) => x.name === "Bread").done);
     await p.fill("#shopList .shopedit input[aria-label=\"Price to look for\"]", "3.90"); await p.click("#shopList .shopedit .btn.go");

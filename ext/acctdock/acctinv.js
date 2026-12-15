@@ -10,7 +10,7 @@
  *                 📋 Stocktake (type what is there, 💾 save the count); 🕘 the last movements.
  * 3.392.0 (Tim: "add to the shopping list store name and price to look for (advertised price or last purchased price)"): ＋ takes a store
  *   and a price; lines grouped by store; Price = $ 🏷 (advertised, typed) / last $ (what was paid) / $ paid; 🔍 W / 🔍 C = a search for it
- *   on Woolworths' / Coles' own site in your browser (bitGen never reads those sites - their terms forbid robots); ✎ a line; ≈ the total;
+ *   on Woolworths' / Coles' own site in your browser (3.392.1: 🔍 G first - Grocerize, both stores side by side) (bitGen never reads those sites - their terms forbid robots); ✎ a line; ≈ the total;
  *   📦 Last paid (price · store · day).
  * Pure (Node: scripts/test-inv391.js, test-inv392.js): fmtQty, whyText, filterItems, setChips, byStore, priceText, priceTitle. */
 (function (root) {
@@ -57,7 +57,7 @@
     const esc = c.esc, v = await load(c), open = byStore(v.list.filter((l) => !l.done)), done = v.list.filter((l) => l.done);
     const who = v.home ? "your home" : (I.sets.find((s) => s.id === I.set) || {}).name || I.set;
     const low = v.lowNotListed.length ? `<div class="invlow">Running low: ${v.lowNotListed.map((i) => `<button type="button" class="ghost" data-invlowadd="${esc(i.id)}" title="Put it on the list">＋ ${esc(i.name)} <i>(${esc(fmtQty(i.onHand, i.unit))} left)</i></button>`).join(" ")}${v.lowNotListed.length > 1 ? ` <button type="button" class="ghost" data-invaddlow>＋ All of them</button>` : ""}</div>` : "";
-    const find = (l) => (l.find || []).map((f) => `<a class="invfind" href="${esc(f.url)}" target="_blank" rel="noopener" data-invfind="${esc(f.store)}" title="Look for ${esc(l.name)} on ${esc(f.store)}'s site - opens in your browser">🔍 ${esc(f.store === "Woolworths" ? "W" : f.store.slice(0, 1))}</a>`).join("");
+    const find = (l) => (l.find || []).map((f) => `<a class="invfind" href="${esc(f.url)}" target="_blank" rel="noopener" data-invfind="${esc(f.store)}" title="${esc(f.store === "Grocerize" ? "Compare " + l.name + " at Coles and Woolworths side by side on Grocerize" : "Look for " + l.name + " on " + f.store + "'s site")} - opens in your browser">🔍 ${esc(f.store.slice(0, 1))}</a>`).join("");
     const row = (l) => `<tr class="${l.done ? "invdone" : ""}" data-invline="${esc(l.id)}"><td style="width:26px"><input type="checkbox" data-invtick="${esc(l.id)}"${l.done ? " checked" : ""} title="${l.done ? "Not bought after all (it comes off what you have)" : "✓ Bought"}" aria-label="Bought ${esc(l.name)}"></td>`
       + `<td class="p">${esc(l.name)}${l.item ? "" : ' <i class="invfree" title="Not an item you keep - ticked, nothing is counted in">·</i>'}${l.note ? ` <i>${esc(l.note)}</i>` : ""}</td><td class="n">${esc(fmtQty(l.qty, l.unit))}</td>`
       + `<td class="n invprice ${esc(l.priceKind || "")}" title="${esc(priceTitle(l))}">${esc(priceText(c, l))}</td>`

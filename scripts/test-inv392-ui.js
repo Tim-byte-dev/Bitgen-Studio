@@ -25,7 +25,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   FILES.forEach((f) => { try { fs.unlinkSync(f); } catch (e) { /* none */ } });
   const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 1700, height: 1050 } }), p = await ctx.newPage();
   const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-  const fetched = []; await ctx.route(/woolworths\.com\.au|coles\.com\.au/, (rt) => { fetched.push(rt.request().url()); rt.fulfill({ status: 200, contentType: "text/html", body: "<title>store</title>" }); });
+  const fetched = []; await ctx.route(/woolworths\.com\.au|coles\.com\.au|grocerize\.com\.au/, (rt) => { fetched.push(rt.request().url()); rt.fulfill({ status: 200, contentType: "text/html", body: "<title>store</title>" }); });
   const ev = (f, a) => p.evaluate(f, a);
   const msgIs = (re) => p.waitForFunction((s) => new RegExp(s).test(document.getElementById("acMsg").textContent), re.source, { timeout: 6000 });
   const rowOf = (name) => ev((n) => { const r = [...document.querySelectorAll("#acPaper tr[data-invitem], #acPaper tr[data-invline]")].find((x) => x.querySelector("td.p") && x.querySelector("td.p").textContent.trim().startsWith(n)); return r ? { text: r.innerText.replace(/\s+/g, " "), id: r.dataset.invitem || r.dataset.invline, price: (r.querySelector("td.invprice") || {}).textContent, kind: (r.querySelector("td.invprice") || { className: "" }).className } : null; }, name);
@@ -64,8 +64,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     // 🔍
     r = await rowOf("Coffee beans");
     const links = await ev((id) => [...document.querySelectorAll(`#acPaper tr[data-invline="${id}"] a.invfind`)].map((a) => ({ t: a.textContent, href: a.href, target: a.target, rel: a.rel })), r.id);
-    check("🔍 W and 🔍 C on each line: links to Woolworths' / Coles' own search for it, opening in your browser", links.length === 2 && links[0].t === "🔍 W" && links[0].href === "https://www.woolworths.com.au/shop/search/products?searchTerm=Coffee%20beans"
-      && links[1].href === "https://www.coles.com.au/search/products?q=Coffee%20beans" && links.every((x) => x.target === "_blank" && /noopener/.test(x.rel)), links);
+    check("🔍 G, 🔍 W and 🔍 C on each line: Grocerize (both stores side by side - 3.392.1), Woolworths' / Coles' own search for it, opening in your browser", links.length === 3 && links[0].t === "🔍 G" && links[0].href === "https://www.grocerize.com.au/browse?s=Coffee%20beans"
+      && links[1].t === "🔍 W" && links[1].href === "https://www.woolworths.com.au/shop/search/products?searchTerm=Coffee%20beans"
+      && links[2].href === "https://www.coles.com.au/search/products?q=Coffee%20beans" && links.every((x) => x.target === "_blank" && /noopener/.test(x.rel)), links);
     const before = fetched.length;
     const [pop] = await Promise.all([ctx.waitForEvent("page", { timeout: 8000 }), p.click(`#acPaper tr[data-invline="${r.id}"] a[data-invfind="Coles"]`)]);
     await pop.waitForLoadState("domcontentloaded").catch(() => {});

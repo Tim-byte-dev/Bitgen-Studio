@@ -13944,7 +13944,8 @@ The **🗂 Assistant** is a character of its own (its own LLM and memory, like a
     shop: **tap a line** = bought (your PC counts it in), tap again = not bought; type what you need + **＋** (or Enter); **Running
     low: ＋ …** adds what is low; **✕** takes a line off, **🧹 Clear the bought**. The same list as 📒 Accounts ▸ 🧺 Shopping.
     3.392.0: the lines sit under their **store**, each with its price (🏷 advertised / *last* paid); ＋ takes a store and a price;
-    **✎** opens a line - how many, store, price, 💾 Save - with **🔍 Woolworths** / **🔍 Coles** to look it up in the phone's browser.
+    **✎** opens a line - how many, store, price, 💾 Save - with **🔍 Grocerize** (both stores side by side) / **🔍 Woolworths** /
+    **🔍 Coles** to look it up in the phone's browser.
   Away from home it works the same way through Cloudflare or the relay, like the rest of the app.
 
 ## ☰ The menu docker - icon buttons for the other dockers (3.387.0)
@@ -15854,8 +15855,10 @@ list and stock (beside its books, in `accounting/<business>/inventory.json`; Hom
   is used. The lines are **grouped by store** - the order you walk the shops in - and **≈** under the list adds up what the priced
   ones should cost. **✎** on a line changes how many, the store, the price and a note (brand, size). When you tick a line, its store
   and price are kept with the buy and shown in 📦 Inventory as **Last paid** (price · store · day); un-ticking puts the old ones back.
-- **🔍 W / 🔍 C** on each line open Woolworths' or Coles' own search for that thing **in your browser** - look at the specials there
-  and type the price you find. bitGen does not read those sites itself, and neither does Sam: both supermarkets' terms forbid robots
+- **🔍 G / 🔍 W / 🔍 C** on each line open a search for that thing **in your browser**: **G = Grocerize** (3.392.1 - Coles and
+  Woolworths prices side by side, this week's specials marked, a free account adds price alerts), W = Woolworths' own site, C = Coles'.
+  Look at the specials there and type the price you find (✎). Grocerize's terms give a personal-use licence and do not allow copying or
+  storing its prices elsewhere, so bitGen only opens the page for you - it never reads it. bitGen does not read those sites itself, and neither does Sam: both supermarkets' terms forbid robots
   and Coles' site blocks them, so a "specials finder" that crawled them would break their terms and stop working at any time.
 - What you buy and use is kept with its date - the next releases use it: a receipt or invoice line with an item moves the
   business's stock **and** its books, and 🗂 Sam learns what you run out of and how often you buy things.

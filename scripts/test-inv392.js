@@ -41,9 +41,10 @@ I.addToList(S, { name: "Bread", qty: 2, price: "4.20", store: "IGA" }, T.now);
 I.addToList(S, { name: "Tea" }, T.now);
 check("a free-text line keeps a typed store + price; a bad price refused", S.list.find((x) => x.name === "Bread").price === 420 && throws(() => I.addToList(S, { name: "X", price: "-1" }, T.now), /amount in dollars/));
 const V = I.view(S, "home"), cl = V.list.find((x) => x.name === "Coffee beans");
-check("the view: 🔍 links to Woolworths' and Coles' own search for each open line (the name encoded)",
-  cl.find.length === 2 && cl.find[0].store === "Woolworths" && cl.find[0].url === "https://www.woolworths.com.au/shop/search/products?searchTerm=Coffee%20beans"
-  && cl.find[1].store === "Coles" && cl.find[1].url === "https://www.coles.com.au/search/products?q=Coffee%20beans", cl.find);
+check("the view: 🔍 links - Grocerize (both stores side by side, 3.392.1), then Woolworths' and Coles' own search - for each open line (the name encoded)",
+  cl.find.length === 3 && cl.find[0].store === "Grocerize" && cl.find[0].url === "https://www.grocerize.com.au/browse?s=Coffee%20beans"
+  && cl.find[1].store === "Woolworths" && cl.find[1].url === "https://www.woolworths.com.au/shop/search/products?searchTerm=Coffee%20beans"
+  && cl.find[2].store === "Coles" && cl.find[2].url === "https://www.coles.com.au/search/products?q=Coffee%20beans", cl.find);
 check("the view: your stores first (Woolworths, IGA, Coles, Aldi - from the list and items), then the usual ones", V.stores.slice(0, 4).join() === "Woolworths,IGA,Coles,Aldi" && V.stores.includes("Costco"), V.stores);
 check("≈ the total: $9.50 + 2 × $4.20 = $17.90 for 2 of the 3", V.estimate.cents === 1790 && V.estimate.lines === 2 && V.estimate.of === 3, V.estimate);
 I.saveItem(S, { id: cof.id, notes: "dark roast" }, "home", T);
@@ -68,8 +69,10 @@ check("docker: ＋ has Store + $ price; 🔍 are links that open in your browser
   /id="invAddStore" list="invStores"/.test(AJ) && /id="invAddPrice"/.test(AJ) && /class="invfind" href="\$\{esc\(f\.url\)\}" target="_blank" rel="noopener"/.test(AJ) && /do: "edit", id: l\.id/.test(AJ));
 check("phone: Store + $ price boxes; ✎ opens the line with 🔍 per store (window.open, the phone's browser)", /id="shopStore"/.test(MX) && /id="shopPrice"/.test(MX) && /id="shopStores"/.test(MX) && /window\.open\(f\.url, "_blank"\)/.test(SJ) && /do: "edit", id: r\.id/.test(SJ));
 const L = require(path.join(ROOT, "electron", "safeLinks.js"));
-check("the desktop app hands the store links to your browser (https = external)", L.external("https://www.coles.com.au/search/products?q=Milk") && L.external("https://www.woolworths.com.au/shop/search/products?searchTerm=Milk"));
-check("bitGen never fetches the stores' sites itself (no woolworths / coles host in lib/ or routes/ apart from the links)",
-  !fs.readdirSync(path.join(ROOT, "lib")).filter((f) => f.endsWith(".js") && f !== "inventory.js").some((f) => /woolworths\.com\.au|coles\.com\.au/.test(rd("lib", f))) && !fs.readdirSync(path.join(ROOT, "routes")).some((f) => /woolworths\.com\.au|coles\.com\.au/.test(rd("routes", f))));
+check("the desktop app hands the store links to your browser (https = external)", L.external("https://www.coles.com.au/search/products?q=Milk") && L.external("https://www.woolworths.com.au/shop/search/products?searchTerm=Milk") && L.external("https://www.grocerize.com.au/browse?s=Milk"));
+const HOSTS = /woolworths\.com\.au|coles\.com\.au|grocerize\.com\.au/;
+check("bitGen never fetches the stores' or Grocerize's sites itself (no such host in lib/ or routes/ apart from the links; Grocerize's terms: personal use, no copying / storing its data)",
+  !fs.readdirSync(path.join(ROOT, "lib")).filter((f) => f.endsWith(".js") && f !== "inventory.js").some((f) => HOSTS.test(rd("lib", f))) && !fs.readdirSync(path.join(ROOT, "routes")).some((f) => HOSTS.test(rd("routes", f)))
+  && !/fetch\(|https?\.get\(|request\(/.test(rd("lib", "inventory.js")));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
