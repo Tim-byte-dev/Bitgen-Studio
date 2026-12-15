@@ -892,7 +892,22 @@
     if (tunnel()) return Promise.resolve(S.relay.url + path + "?bgk=" + encodeURIComponent(S.key));
     return relayFile(path).then(function (b) { return URL.createObjectURL(b); });
   }
-  if (window.BGSam) BGSam.mount({ api: api, record: record, sendVoice: sendVoice, speak: speak, hush: hush, soundUrl: soundUrl });
+  /* 3.399.0: 📄 a PDF of the PC's project (GET /api/pdf/file/<name> - Sam's report) into the app's cache, then Android's PDF viewer
+     (FileOpener); at home the LAN with ?bgk=, away the tunnel or the relay (in parts) - like a picture */
+  function openPdf(name) {
+    var path = "/api/pdf/file/" + encodeURIComponent(name), url = S.base + path + "?bgk=" + encodeURIComponent(S.key);
+    if (S.via === "relay" && tunnel()) url = S.relay.url + path + "?bgk=" + encodeURIComponent(S.key);
+    if (!(P.Filesystem && P.FileOpener && P.FileTransfer)) { window.open(url, "_blank"); return Promise.resolve(""); }
+    var file = "bitGen/" + String(name).replace(/[^A-Za-z0-9 ._()-]+/g, "_");
+    return P.Filesystem.mkdir({ directory: "CACHE", path: "bitGen", recursive: true }).catch(function () { /* there */ })
+      .then(function () { return P.Filesystem.getUri({ directory: "CACHE", path: file }); })
+      .then(function (u) {
+        if (S.via === "relay" && !tunnel()) return relayFile(path).then(b64of).then(function (data) { return P.Filesystem.writeFile({ directory: "CACHE", path: file, data: data, recursive: true }); }).then(function () { return u.uri; });
+        return P.FileTransfer.downloadFile({ url: url, path: u.uri }).then(function () { return u.uri; });
+      })
+      .then(function (uri) { return P.FileOpener.open({ filePath: uri, contentType: "application/pdf", openWithDefault: true }).then(function () { return uri; }); });
+  }
+  if (window.BGSam) BGSam.mount({ api: api, record: record, sendVoice: sendVoice, speak: speak, hush: hush, soundUrl: soundUrl, openPdf: openPdf });
   if (window.BGShop) BGShop.mount({ api: api });
   if (window.BGFind) BGFind.mount({ api: api, kget: kget, kset: kset });     // 3.398.0: 📍 find my phone (lib/find.js)                            // 3.391.0: 🧺 the shopping list (lib/shop.js)
   function setKind(k) { var b = document.querySelector('#kindSeg button[data-kind="' + k + '"]'); if (b && S.kind !== k) b.click(); }

@@ -15864,6 +15864,28 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📄 Sam's report - what she did and what she recommends (3.399.0)
+
+Ask **Sam** for a report - in the ✨ quick prompt, the chat docker or the phone app's 🗂 Sam: *"Sam, give me a report"*, *"report for
+this week please"*, *"weekly report"*. She makes a **PDF**, says what's in it, and opens it (the desktop app hands it to your browser's
+PDF viewer; on the phone, tap **📄 Open the report** under her answer). Every report is kept in the project's **pdf** folder as
+*Sam report 2026-12-16 0930.pdf* (🖼 Image editor ▸ File ▸ Open PDF from Project finds it again).
+
+- **The period**: the last 7 days unless you say - *today*, *yesterday*, *this week* (from Monday), *last week*, *this month*,
+  *last month*, *the last 3 days*, *2 weeks*, *a fortnight*, *everything*.
+- **What I did**: the events she put in your calendar (✓ Agree / ✎ another time), the ones you said no to, the mail replies she saved
+  in Drafts or sent from the phone, what she looked up on the web, the routes she worked out, her morning briefs, and how many calendar
+  suggestions she made. From 3.399.0 she keeps a log of every card you decide (on the PC and the phone -
+  `characters/<her>/bitgen/actions.jsonl`); before that, her own words in your chats are listed.
+- **What I recommend** - *Needs you*: her suggestions you never decided, important and unread mail, replies still in Drafts,
+  calendar clashes, tentative events, things running low and the shopping list. These come from the facts, so they are never made up.
+  With her **🧠 LLM** she also writes the opening paragraph and **My suggestions** in her own words - only from the same facts. Without
+  an LLM the report is still made, with a plain opening.
+- Also in it: **Coming up** (the next 7 days, clashes), **Your mail** (unread / important - as fresh as the ✉ Mail docker's last
+  sync), **Shopping & stock** (🏠 Home and My business) and **Costs** (what Google Maps cost in the period).
+- A message that only mentions a report (*"did you read the report I sent?"*, *"make the report on enrolments shorter"*) is an ordinary
+  chat - she answers it as usual.
+
 ## 📱 Find my phone - the Phone docker (3.398.0)
 
 **📱 Phone** in the statusbar (or ☰ right-click ▸ add it to the menu) opens a docker with a map: where your phone is, how long ago it

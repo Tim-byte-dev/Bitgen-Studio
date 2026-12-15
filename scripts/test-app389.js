@@ -30,7 +30,7 @@ check("mailWhen: the time today, the day this year, the year before; replySubjec
 const IX = rd("mobile", "www", "index.html"), AJ = rd("mobile", "www", "app.js"), SJ = rd("mobile", "www", "lib", "sam.js");
 check("the app: 🗂 Sam is a tab (after 🎙 Talk) with 💬 / 📅 / ✉, lib/sam.js loaded before app.js; show() knows \"sam\"; app.js lends api / record / sendVoice / speak / hush / soundUrl",
   /<button data-v="talk">🎙<span>Talk<\/span><\/button>\s*<button data-v="sam">🗂<span>Sam<\/span><\/button>/.test(IX) && /id="v-sam"/.test(IX) && /data-p="chat"/.test(IX) && /data-p="cal"/.test(IX) && /data-p="mail"/.test(IX)
-  && IX.indexOf("lib/sam.js") < IX.indexOf('src="app.js"') && /"talk", "sam"\]\.forEach/.test(AJ) && /BGSam\.open\(\)/.test(AJ) && /BGSam\.mount\(\{ api: api, record: record, sendVoice: sendVoice, speak: speak, hush: hush, soundUrl: soundUrl \}\)/.test(AJ));
+  && IX.indexOf("lib/sam.js") < IX.indexOf('src="app.js"') && /"talk", "sam"\]\.forEach/.test(AJ) && /BGSam\.open\(\)/.test(AJ) && /BGSam\.mount\(\{ api: api, record: record, sendVoice: sendVoice, speak: speak, hush: hush, soundUrl: soundUrl(?:, openPdf: openPdf)? \}\)/.test(AJ));   // 3.399.0: + openPdf (📄 her report)
 check("her voice from the PC: /passets/sound/<file> with the key on the Wi-Fi / Cloudflare, a Blob through the relay; no voice -> the phone's voice",
   /path \+ "\?bgk=" \+ encodeURIComponent\(S\.key\)/.test(AJ) && /relayFile\(path\)\.then\(function \(b\) \{ return URL\.createObjectURL\(b\); \}\)/.test(AJ) && /X\.speak\(text\);/.test(SJ) && /\/api\/characters\/speak/.test(SJ));
 check("the phone never sends mail by itself: 📤 Send asks first (\"Send this to …?\"); Sam's cards only draft",

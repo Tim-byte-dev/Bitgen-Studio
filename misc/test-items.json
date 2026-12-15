@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.399.0": [
+      {
+        "id": "sam-report",
+        "text": "✨ quick prompt ▸ 🎭 pick 🗂 Sam ▸ type 'Sam, give me a report' (Enter). She says it is ready, 📄 Open the report shows under her answer, and the PDF opens in your browser: In short, At a glance, What I did, What I recommend, Coming up, Your mail, Shopping & stock.",
+        "where": "✨ quick prompt ▸ 🗂 Sam"
+      },
+      {
+        "id": "sam-report-period",
+        "text": "Ask for 'a report for today', then 'a report for this week': the PDF's head says that period. Both PDFs are in the project's pdf folder (🖼 Image editor ▸ File ▸ Open PDF from Project).",
+        "where": "✨ quick prompt ▸ 🗂 Sam"
+      },
+      {
+        "id": "sam-report-log",
+        "text": "✓ Agree to one of Sam's 📅 calendar cards (or 💾 save a reply she drafted), then ask for a report: What I did lists it ('Added: …' / 'Saved a reply in Drafts: …').",
+        "where": "✨ quick prompt ▸ 🗂 Sam"
+      },
+      {
+        "id": "sam-report-phone",
+        "text": "Rebuild the APK. In the app: 🗂 Sam ▸ 'give me a report' ▸ tap 📄 Open the report - the PDF opens in the phone's PDF viewer (at home and away).",
+        "where": "bitGen app ▸ 🗂 Sam"
+      }
+    ],
     "3.398.1": [
       {
         "id": "phone-resize",

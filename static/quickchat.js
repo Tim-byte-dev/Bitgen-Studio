@@ -380,7 +380,8 @@
     L.innerHTML = S.msgs.length ? S.msgs.map(bubble).join("") : S.who ? `<div class="qpempty">🎭 ${esc(S.who)}: ask your specialist (Enter) - it answers with its own LLM, persona and memory; ✨ Generate still makes things for ${esc(CTX[S.ctx])}.</div>`
       : `<div class="qpempty">${esc(CTX[S.ctx])}: chat here (Enter) - the replies come in live - or ✨ Generate straight from the box. Ask how to do anything in bitGen: the assistant reads the Help.</div>`;
     // 3.383.0 🗂 an assistant's event cards under its answer (ext/promptdock/ptassistant.js); a decision goes into this talk (POST /api/quick/decide)
-    if (root.H3Assistant) S.msgs.forEach((m, i) => { const el = (m.cards || m.mail || m.sources || m.maps) && L.querySelector(`.qpm[data-i="${i}"]`); if (!el) return;
+    if (root.H3Assistant) S.msgs.forEach((m, i) => { const el = (m.cards || m.mail || m.sources || m.maps || m.report) && L.querySelector(`.qpm[data-i="${i}"]`); if (!el) return;
+      if (m.report && root.H3Assistant.report) root.H3Assistant.report(el, m.report);   // 3.399.0 📄
       if (m.sources && root.H3Assistant.sources) root.H3Assistant.sources(el, m.sources);   // 3.393.0 🌐
       if (m.maps && root.H3Assistant.maps) root.H3Assistant.maps(el, m.maps);   // 3.395.0 🗺
       if (m.cards) root.H3Assistant.cards(el, m.cards, m.who, { onDecide: (line) => decide(m.who, line) });
@@ -405,7 +406,7 @@
     let j;
     try { j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("💬 " + (((S.speaks || {})[name]) || name) + " is typing", go) : await go(); } catch (e) { j = { ok: false, error: e.message || String(e) }; }
     me.thinking = false;
-    if (j && j.ok) { me.text = j.reply; if (j.suggestions && j.suggestions.length) me.cards = j.suggestions; if (j.replies && j.replies.length) me.mail = j.replies; if (j.sources && j.sources.length) me.sources = j.sources; if (j.maps && j.maps.length) me.maps = j.maps; say(""); }   // 3.383.0: 🗂 the assistant's event cards
+    if (j && j.ok) { me.text = j.reply; if (j.suggestions && j.suggestions.length) me.cards = j.suggestions; if (j.replies && j.replies.length) me.mail = j.replies; if (j.sources && j.sources.length) me.sources = j.sources; if (j.maps && j.maps.length) me.maps = j.maps; if (j.report) { me.report = j.report; if (root.H3Assistant && root.H3Assistant.openReport) root.H3Assistant.openReport(j.report); } say(""); }   // 3.399.0: 📄 her report - shown and opened   // 3.383.0: 🗂 the assistant's event cards
     else if (j && j.need === "llm") { Object.assign(me, { text: "🧠 " + (j.error || name + " has no LLM of its own yet"), need: name, ask: t }); say(""); }
     else { me.text = "⚠ " + ((j && j.error) || "no answer"); say(name + " did not answer", true); }
     S.busy = false; if (key === convo()) paint();

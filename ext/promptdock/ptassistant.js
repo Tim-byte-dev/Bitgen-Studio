@@ -78,7 +78,13 @@
       // 3.398.0: 📍 the route on bitGen's own map (static/phonedock.js H3PhoneDock.showRoute) - the line when Google's key gave one
       + `<button type="button" class="pamapon" data-pamap="${e(JSON.stringify({ label: x.label || "", summary: x.summary || "", url: x.url, poly: /^[\x21-\x7e]{0,20000}$/.test(String(x.poly || "")) ? x.poly || "" : "" }))}" title="Show it on bitGen's map (📱 Phone docker)" style="font-size:11px;border:1px solid var(--tiger,#f59e2c);border-radius:12px;padding:2px 9px;background:transparent;color:inherit;cursor:pointer">📍 On the map</button>`).join("") + `</div>`;
   }
-  const pure = { cardHtml, SAY, niceWhen, sayLine, sourcesHtml, mapsHtml, mailCardHtml: (r, i) => mailCardHtml(r, i) };
+  /** 3.399.0 📄 her report under her answer: open it (the project's pdf folder, GET /api/pdf/file/<name>) - only that route's links */
+  function reportHtml(rep) {
+    const e = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    if (!rep || !/^\/api\/pdf\/file\/[^/?#]+$/.test(String(rep.url || ""))) return "";
+    return `<div class="pareport" style="margin:5px 0 1px"><a href="${e(rep.url)}" target="_blank" rel="noopener" data-pareport="${e(rep.url)}" title="${e(rep.file || "")} - in the project's pdf folder" style="font-size:11px;text-decoration:none;color:inherit;border:1px solid var(--tiger,#f59e2c);border-radius:12px;padding:2px 9px">📄 Open the report${rep.label ? " - " + e(rep.label) : ""}</a></div>`;
+  }
+  const pure = { cardHtml, SAY, niceWhen, sayLine, sourcesHtml, mapsHtml, reportHtml, mailCardHtml: (r, i) => mailCardHtml(r, i) };
   if (typeof module !== "undefined" && module.exports && !root.document) { module.exports = pure; return; }
 
   const api = async (u, body) => { const r = await root.fetch(u, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; };
@@ -86,6 +92,8 @@
     try { const T = root.H3Talk && root.H3Talk.turns; if (T) { (T[who] = T[who] || []).push({ role: "assistant", content: line }); } } catch (e) { /* fine */ }
     try { if (typeof root.chatAdd === "function") { const el = root.chatAdd("assistant", line); const w = el && el.querySelector(".who"); if (w) w.textContent = who; } } catch (e) { /* fine */ }
   }
+  // 3.399.0: 📄 every decision also goes into her actions log (POST /api/assistant/log - lib/assistantLog.js) for her report
+  function logAct(who, kind, title, when) { try { root.fetch("/api/assistant/log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: who, kind, title, when: when || "" }) }).catch(() => {}); } catch (e) { /* never in the way */ } }
   function cards(el, list, who, opt) {   // opt.onDecide(line): where the decision goes (the quick prompt's talk); else H3Talk's turns
     const box = el.querySelector(".ctext") || el;
     const wrap = root.document.createElement("div"); wrap.className = "pacards";
@@ -97,12 +105,12 @@
       const add = async (ev, kind) => {
         try {
           await api("/api/calendar/event", { cal: "personal", event: { title: s.title, start: ev.start, end: ev.end, allDay: ev.allDay } });
-          done(`✓ in your calendar - ${ev.said}`); (opt && opt.onDecide ? opt.onDecide : (l) => tell(who, l))(sayLine(kind, s.title, niceWhen(ev.start, ev.said)));
+          done(`✓ in your calendar - ${ev.said}`); (opt && opt.onDecide ? opt.onDecide : (l) => tell(who, l))(sayLine(kind, s.title, niceWhen(ev.start, ev.said))); logAct(who, kind, s.title, niceWhen(ev.start, ev.said));
           if (root.H3Calendar && root.H3Calendar.refresh) root.H3Calendar.refresh();
         } catch (e) { done("⚠ " + e.message); }
       };
       q(".paok").onclick = () => add(s, "ok");
-      q(".pano").onclick = () => { done("✗ not added"); (opt && opt.onDecide ? opt.onDecide : (l) => tell(who, l))(sayLine("no", s.title)); };
+      q(".pano").onclick = () => { done("✗ not added"); (opt && opt.onDecide ? opt.onDecide : (l) => tell(who, l))(sayLine("no", s.title)); logAct(who, "no", s.title); };
       q(".pamove").onclick = () => { q(".pamovebox").hidden = false; q(".pawords").focus(); };
       let parsed = null, t = 0;
       q(".pawords").addEventListener("input", () => {
@@ -140,7 +148,7 @@
     wrap.querySelectorAll(".pamail").forEach((c) => {
       const r = list[+c.dataset.i], q = (k) => c.querySelector(k); if (r.done) return;
       const done = (t) => { r.done = t; const b = q(".pmbtns"); if (b) b.hidden = true; const x = q(".pmbox"); if (x) x.hidden = true; c.insertAdjacentHTML("beforeend", `<span class="padone dim" style="flex-basis:100%;font-size:11px">${esc(t)}</span>`); };
-      q(".pmno").onclick = () => { done("✗ not now"); decided(sayLine("mailno", r.subject)); };
+      q(".pmno").onclick = () => { done("✗ not now"); decided(sayLine("mailno", r.subject)); logAct(who, "mailno", r.subject); };
       q(".pmopen").onclick = async () => {
         const M = root.H3Mail; if (!M) { q(".pmsay").textContent = "the ✉ Mail docker is not loaded"; return; }
         try { if (typeof root.toggleDockGone === "function") { const d = root.document.getElementById("maildock"); if (d && d.classList.contains("dockgone")) root.toggleDockGone("maildock", null); }
@@ -160,7 +168,7 @@
         const text = q(".pmtext").value.trim(); if (!text) { q(".pmsay").textContent = "⚠ nothing to save"; return; }
         try {
           await api(`/api/mail/${encodeURIComponent(r.acc)}/draft`, { to: r.email || r.from, inReplyTo: r.messageId || undefined, subject: /^re:/i.test(r.subject) ? r.subject : "Re: " + r.subject, text });
-          done("💾 in your Drafts - send it from the ✉ Mail docker"); decided(sayLine("draft", r.subject));
+          done("💾 in your Drafts - send it from the ✉ Mail docker"); decided(sayLine("draft", r.subject)); logAct(who, "draft", r.subject);
         } catch (e) { q(".pmsay").textContent = "⚠ " + e.message; }
       };
     });
@@ -177,5 +185,8 @@
   function maps(el, list) { if (!el || el.querySelector(".pamaps")) return; const h = mapsHtml(list); if (h) el.insertAdjacentHTML("beforeend", h); }
   // 3.398.0: 📍 On the map - wherever her route buttons are shown
   root.document.addEventListener("click", (ev) => { const b = ev.target.closest && ev.target.closest("[data-pamap]"); if (!b || !root.H3PhoneDock) return; ev.preventDefault(); try { root.H3PhoneDock.showRoute(JSON.parse(b.dataset.pamap)); } catch (er) { /* a bad button */ } });
-  root.H3Assistant = Object.assign({ cards, mailCards, ensure, sources, maps }, pure);
+  /** 3.399.0 📄 the report link under her answer (once); openReport(rep) opens it - the browser's / the app window's PDF viewer */
+  function report(el, rep) { if (!el || el.querySelector(".pareport")) return; const h = reportHtml(rep); if (h) el.insertAdjacentHTML("beforeend", h); }
+  function openReport(rep) { if (reportHtml(rep)) { try { root.open(rep.url, "_blank"); } catch (e) { /* the link is there */ } } }
+  root.H3Assistant = Object.assign({ cards, mailCards, ensure, sources, maps, report, openReport }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.399.0", "sam-report", "would put a report in your real talk with Sam and a PDF in your project - test-report399-ui asks for one in the quick prompt, checks the link, the window it opens and the PDF's own words");
+  M("3.399.0", "sam-report-period", "would add PDFs to your project - test-report399 checks every period (today / yesterday / this / last week / month / N days / everything) and the PDF's head");
+  M("3.399.0", "sam-report-log", "needs a card of Sam's decided - test-report399-ui agrees to one (POST /api/assistant/log) and finds it in the PDF; test-report399 the phone's decide and the drafts");
+  M("3.399.0", "sam-report-phone", "needs your phone with the new APK - test-report399-app-ui pairs the app, asks for a report, taps 📄 and fetches the PDF with the app's key (refused without it)");
   M("3.398.1", "phone-resize", "moves your own docker layout - test-phone398-ui drags the docker's edge 180 px and checks the map's own size follows, then puts docker_status.json back");
   M("3.398.0", "phone-share", "needs your phone with the new APK and location allowed - test-phone398-ui reports positions the way the app does and checks the docker");
   M("3.398.0", "phone-ring", "needs your phone - test-phone398-ui clicks 🔔 Ring and checks the next check-in is told to ring, then the phone's stop");

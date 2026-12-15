@@ -29,6 +29,27 @@ function mount(app) {
   app.post("/api/assistant/decide", (req, res) => {
     try { res.json(require("../lib/assistantDecide").decide(req.body || {})); } catch (e) { res.status(e.status || 500).json({ error: String(e.message || e) }); }
   });
+  // 3.399.0: 📄 a card decided on the PC (ext/promptdock/ptassistant.js) -> her actions log (lib/assistantLog.js); kind = the card's
+  // decision (ok / move / no / draft / mailno)
+  app.post("/api/assistant/log", (req, res) => {
+    try { const b = req.body || {}, L = require("../lib/assistantLog"), kind = L.fromDecision(String(b.kind || ""));
+      if (!kind || !String(b.name || "").trim() || !String(b.title || "").trim()) { res.status(400).json({ error: "name, kind (ok / move / no / draft / mailno) and title" }); return; }
+      res.json({ ok: !!L.log(String(b.name), { kind, title: String(b.title), when: String(b.when || ""), via: "pc" }, { project: b.project || undefined }) }); }
+    catch (e) { res.status(e.status || 500).json({ error: String(e.message || e) }); }
+  });
+  // 3.399.0: 📄 her report without the words (a button / the phone) - {name?, text? ("this week"), llm_file?} -> {ok, line, report};
+  // her line is kept as her turn in the quick prompt's talk (one conversation on the PC and the phone)
+  app.post("/api/assistant/report", async (req, res) => {
+    try {
+      const b = req.body || {}, Ch = require("../lib/characters"), name = String(b.name || "") || require("../lib/assistantCal").find(b.project || undefined) || "";
+      const p = name ? Ch.readProfile(name, b.project || undefined) : null;
+      if (!p || !p.assistant) { res.status(404).json({ error: name ? name + " is not your assistant" : "no assistant yet - add Sam first (🎭 ▸ 🗂 Add your assistant)" }); return; }
+      const llm = p.llm_prompt ? String(b.llm_file || "").split(/[\\/]/).pop() : String(p.llm_file || "");
+      const r = await require("../lib/assistantReport").make(core(), { name: p.name, text: String(b.text || ""), project: b.project || undefined, llm });
+      try { require("../lib/quickChat").decide(p.name, r.line, "assistant"); } catch (e) { /* the report is made */ }
+      res.json(r);
+    } catch (e) { res.status(e.status || 500).json({ error: String(e.message || e) }); }
+  });
   app.post("/api/characters/talk", async (req, res) => {
     const b = req.body || {};
     try { res.json(await M().talk(core(), { name: String(b.name || ""), text: String(b.text || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null) })); }   // 3.395.0: 📍

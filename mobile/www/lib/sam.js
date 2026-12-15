@@ -119,6 +119,7 @@
     (m.replies || []).forEach(function (r) { d.appendChild(mailCard(r)); });
     if ((m.sources || []).length) d.appendChild(sourcesEl(m.sources));                    // 3.393.0: 🌐 where her answer came from
     if ((m.maps || []).length) d.appendChild(mapsEl(m.maps));                             // 3.395.0: 🗺 the route in Google Maps
+    if (m.report && /^[^\/\\]+\.pdf$/i.test(String(m.report.file || ""))) d.appendChild(reportEl(m.report));   // 3.399.0: 📄 her report
     return d;
   }
   function paint() {
@@ -133,7 +134,7 @@
     where().then(function (loc) { return X.api("/api/quick/talk", { method: "POST", json: loc ? { name: st.name, text: t, loc: loc } : { name: st.name, text: t }, timeout: 300000 }); }).then(function (j) {
       me.typing = false;
       if (!j || j.ok === false) { me.text = "⚠ " + ((j && j.error) || "no answer"); paint(); return; }
-      me.text = j.reply || ""; me.cards = j.suggestions || []; me.replies = j.replies || []; me.sources = j.sources || []; me.maps = j.maps || []; paint();
+      me.text = j.reply || ""; me.cards = j.suggestions || []; me.replies = j.replies || []; me.sources = j.sources || []; me.maps = j.maps || []; me.report = j.report || null; paint();
       speakHer(me.text);
     }, function (e) { me.typing = false; me.text = "⚠ " + e.message; paint(); }).then(function () { st.busy = false; });
   }
@@ -142,6 +143,16 @@
     var w = el("div", "samsrc", "🌐 ");
     list.forEach(function (x, i) { if (!/^https?:\/\//i.test(String(x.url || ""))) return; var a = el("button", "src", "[" + x.n + "] " + String(x.title || x.url).slice(0, 60)); a.type = "button"; a.onclick = function () { window.open(x.url, "_blank"); }; if (i) w.appendChild(document.createTextNode(" · ")); w.appendChild(a); });
     return w;
+  }
+  /* 3.399.0: 📄 her report (a PDF on the PC, its project's pdf folder) - a tap brings it to the phone and opens it (X.openPdf) */
+  function reportEl(rep) {
+    var w = el("div", "sammaps"), b = el("button", "btn small", "📄 Open the report" + (rep.label ? " - " + rep.label : "")); b.type = "button";
+    b.onclick = function () {
+      if (!X.openPdf) { note("Update the app to open reports here (Settings ▸ Update).", "bad"); return; }
+      b.disabled = true; var was = b.textContent; b.textContent = "📄 …";
+      X.openPdf(rep.file).then(function () { b.textContent = was; }, function (e) { b.textContent = was; note("The report did not open: " + ((e && e.message) || e), "bad"); }).then(function () { b.disabled = false; });
+    };
+    w.appendChild(b); return w;
   }
   /* 3.395.0: 🗺 a route - a tap opens Google Maps (the Maps app) */
   function mapsEl(list) {
