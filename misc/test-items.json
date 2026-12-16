@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.421.0": [
+      {
+        "id": "roleplay-immersive",
+        "text": "✨ quick prompt (or the prompt chat) ▸ a specialist ▸ 🎭 on (beside 📹): roleplay a scene - they stay in it (no 'as an AI'), speak in their own voice, do *things*, keep the place / weather / time going",
+        "where": "✨ quick prompt · prompt chat ▸ 🎭"
+      },
+      {
+        "id": "roleplay-sfx",
+        "text": "In the scene: 'let's go for a drive' … 'watch out!' - the tyres screech as a SOUND (not words); 'it's starting to rain' - the rain plays softly on a loop until the place changes. The first time a sound is made (⬇ Stable Audio Open, about 5.7 GB, once) it can come a little late; it is kept in 🔊 SFX and plays at once from then on. Your own sounds in the SFX dock (e.g. rain.wav) are used first. 🎭 off = quiet",
+        "where": "✨ quick prompt ▸ 🎭 · 🔊 SFX dock"
+      }
+    ],
     "3.420.1": [
       {
         "id": "shots-fixed",

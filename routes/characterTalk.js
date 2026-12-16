@@ -90,7 +90,7 @@ function mount(app) {
   app.post("/api/characters/portrait/adopt", (req, res) => { const b = req.body || {}; try { res.json(require("../lib/characterPortrait").adopt(String(b.name || ""), String(b.output || ""), b.project || undefined)); } catch (e) { send(res, e); } });
   app.post("/api/characters/talk", async (req, res) => {
     const b = req.body || {};
-    try { res.json(await M().talk(core(), { name: String(b.name || ""), text: String(b.text || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null), from: b.from ? String(b.from).slice(0, 60) : "" })); }   // 3.395.0: 📍   // 3.407.0: 🤝 from = who sent Tim here
+    try { res.json(await M().talk(core(), { name: String(b.name || ""), text: String(b.text || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null), from: b.from ? String(b.from).slice(0, 60) : "", immersive: !!b.immersive })); }   // 3.395.0: 📍   // 3.407.0: 🤝 from = who sent Tim here   // 3.421.0: 🎭
     catch (e) { send(res, e); }
   });
   app.post("/api/characters/llm", (req, res) => {

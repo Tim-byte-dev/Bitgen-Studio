@@ -19,7 +19,7 @@ function mount(app) {
   app.post("/api/quick/clear", json, (req, res) => res.json(Q.clear(String((req.body || {}).ctx || "general"))));
   // 3.348.0 🎭 talk to a character (its own LLM / memory): {name, text} -> {ok, name, reply, llm} | {ok:false, need:"llm", error}
   // 3.395.0: loc = 📍 the phone's position (this question only, never saved)
-  app.post("/api/quick/talk", json, async (req, res) => { const b = req.body || {}; try { res.json(await Q.talkWith(String(b.name || ""), String(b.text || ""), { project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null), from: b.from ? String(b.from).slice(0, 60) : "" })); } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }); } });
+  app.post("/api/quick/talk", json, async (req, res) => { const b = req.body || {}; try { res.json(await Q.talkWith(String(b.name || ""), String(b.text || ""), { project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null), from: b.from ? String(b.from).slice(0, 60) : "", immersive: !!b.immersive })); } catch (e) { res.status(e.status || 500).json({ ok: false, error: e.message }); } });
   app.post("/api/quick/chat", json, async (req, res) => {
     const b = req.body || {};
     if (!String(b.text || "").trim()) return res.status(400).json({ error: "say something first" });

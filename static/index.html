@@ -3599,6 +3599,7 @@
 <script src="/static/vram16.js"></script>   <!-- 2.708.0: Settings ▸ ComfyUI ▸ 16 GB mode -->
 <script src="/static/community.js"></script>   <!-- 2.710.0: 💬 the bitGen Community (status bar) -->
 <script src="/static/qpwho.js"></script>   <!-- 3.352.0: the LLM chat's 🎭 picker - right-click a character: edit, its LLM -->
+<script src="/static/roleplay.js"></script>   <!-- 3.421.0: 🎭 immersive roleplay - in the scene, its voice, 🔊 sounds instead of words -->
 <script src="/static/photoprep.js"></script>   <!-- 3.420.0: 🖼 the designer prepares photos for a website (cut out, watermark, sizes) -->
 <script src="/static/qplook.js"></script>   <!-- 3.416.0: 👗 their look now - right-click the name ▸ 👗 Their look (brush, dry, shower, change) -->
 <script src="/static/charselfie.js"></script>   <!-- 3.403.0: 🤳 / 🎥 a selfie from the specialist you talk with -->
@@ -10271,6 +10272,7 @@ async function chatSend(text) {
         if (el && r.sources && r.sources.length && window.H3Assistant) H3Assistant.sources(el, r.sources);   // 3.393.0: 🌐 where it came from
         if (el && r.maps && r.maps.length && window.H3Assistant && H3Assistant.maps) H3Assistant.maps(el, r.maps);   // 3.395.0: 🗺 the route
         if (el && r.report && window.H3Assistant && H3Assistant.report) { H3Assistant.report(el, r.report); H3Assistant.openReport(r.report); }   // 3.399.0: 📄 her report
+        if (window.H3Roleplay && r.who) H3Roleplay.react(r.who, { reply: r.text, sfx: r.sfx || [] });   // 3.421.0: 🎭 its voice + its sounds
         if (r.handoff && H3Talk.handOff) H3Talk.handOff(el, r, t);   // 3.407.0: 🤝 the specialist's tab opens and they are asked (ext/promptdock/pttalk.js)
         else if (r.design && window.H3Goal && H3Goal.run) {          // 3.407.0: 🎨 Kevin designs it - a 🎯 goal on his own LLM (lib/designerKevin.js)
           const out = await H3Goal.run(r.design.brief, { llm_file: r.design.llm || "", who: r.speaks || r.who });

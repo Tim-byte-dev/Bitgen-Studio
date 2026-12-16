@@ -15885,6 +15885,22 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎭 Immersive roleplay - sounds you hear, not read (3.421.0)
+
+✨ quick prompt or the prompt chat ▸ talk with a specialist ▸ **🎭** (beside 📹, on to start with):
+
+- **They stay in the scene** - never "as an AI", never stepping out of the story unless you ask; they speak as they would out loud, do
+  things in short *actions*, make the place real (what they see, feel, smell; the time of day, the weather, what they wear) and keep it
+  going, react to what you say and do, and let things happen. Their replies are spoken in **their own voice** (🔊 - when they have one).
+- **Sounds are heard, not described** - instead of *"the tyres screech"* you hear tyres screeching; instead of *"it's raining"* the rain
+  plays, softly, on a **loop** under the talk until the place changes (or they say the place goes quiet). A sound shows in their words as
+  a small *🔊 tyres screeching* mark (not read out by the voice) and plays where it falls in what they say.
+- **Where the sounds come from** - the project's **🔊 SFX** dock first: your own sounds (a file named *rain.wav* plays for "heavy rain")
+  and every sound made before. Otherwise it is made with **Stable Audio Open 1.0** (the first time the ⬇ Download / Cancel box gets its
+  models, about 5.7 GB) - a short effect in a few seconds, a 20 s loop for the place - and kept in 🔊 SFX (*rolesfx-…wav*), so the next
+  time it plays at once. A one-shot that is made too late for its moment (over 45 s) is kept for next time instead.
+- **🎭 off** - everything goes quiet and they talk normally; switching to another character also ends the place's sound.
+
 ## 📷 📹 fixed - one picture of them, the video starts (3.420.1)
 
 - **📷 Take their photo** made a mix of two photos: every reference rode with a picture (their last selfie, their own picture, another of

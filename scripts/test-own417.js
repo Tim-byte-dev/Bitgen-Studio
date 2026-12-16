@@ -75,10 +75,10 @@ check("fallback for Tim's shots: taken by a friend from a few metres away", /a p
     const RT = rd("routes", "characterTalk.js"), QC = rd("static", "quickchat.js"), PT = rd("ext", "promptdock", "pttalk.js"), DK = rd("ext", "chatdock", "dock.html"), CS = rd("static", "charselfie.js"), CT = rd("ext", "chatdock", "chattabs.js"), MD = rd("lib", "characterMind.js");
     check("route: shot photo | selfie to the lib; the quick talk keeps 📷 / 📹 as your ask", /shot: b\.shot === "photo" \? "photo" : "selfie"/.test(RT) && /"📷 \(you take their photo\)"/.test(RT) && /"📹 \(you film them\)"/.test(RT));
     check("the ✨ quick prompt: 📷 / 📹 icon buttons (shown only while talking to someone) -> selfie(kind, \"photo\")", /id: "qpPhoto"[\s\S]{0,300}?text: "📷", onclick: \(\) => selfie\("image", "photo"\)/.test(QC) && /id: "qpVideo"[\s\S]{0,300}?text: "📹", onclick: \(\) => selfie\("video", "photo"\)/.test(QC)
-      && /const SHOTS = \["qpSelfie", "qpVSelfie", "qpPhoto", "qpVideo"\]/.test(QC) && /shot: shot \|\| "selfie"/.test(QC));
+      && /const SHOTS = \["qpSelfie", "qpVSelfie", "qpPhoto", "qpVideo"(?:, "qpImm")?\]/.test(QC) && /shot: shot \|\| "selfie"/.test(QC));
     check("the prompt chat: #chatPhoto 📷 / #chatVideo 📹 beside 🤳 🎥 (hidden until you talk with someone), wired in pttalk; a group tab hides them",
-      /id="chatPhoto"[^>]*style="display:none">📷</.test(DK) && /id="chatVideo"[^>]*style="display:none">📹</.test(DK) && /\["chatPhoto", "image", "photo"\], \["chatVideo", "video", "photo"\]/.test(PT) && /"chatSelfie", "chatVSelfie", "chatPhoto", "chatVideo"\]\.forEach/.test(PT)
-      && /"chatSelfie", "chatVSelfie", "chatPhoto", "chatVideo"\]/.test(CT));
+      /id="chatPhoto"[^>]*style="display:none">📷</.test(DK) && /id="chatVideo"[^>]*style="display:none">📹</.test(DK) && /\["chatPhoto", "image", "photo"\], \["chatVideo", "video", "photo"\]/.test(PT) && /"chatSelfie", "chatVSelfie", "chatPhoto", "chatVideo"(?:, "chatImm")?\]\.forEach/.test(PT)
+      && /"chatSelfie", "chatVSelfie", "chatPhoto", "chatVideo"(?:, "chatImm")?\]/.test(CT));
     check("charselfie take() sends the shot", /shot: x\.shot === "photo" \? "photo" : "selfie"/.test(CS));
     check("talk(): the rule added, settle() after the reply, owned returned", /sys \+= "\\n\\n" \+ OW\.block\(OW\.lists\(dir, p\)\)/.test(MD) && /const ow = OW\.settle\(dir, p, reply, x\.now\)/.test(MD) && /handoff, design, (?:photos, )?owned,/.test(MD));
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }

@@ -175,6 +175,8 @@
       el("button", { type: "button", id: "qpVideo", class: "ghost qpicon", title: "📹 Film them - a few seconds, you hold the camera", "aria-label": "Film them", text: "📹", onclick: () => selfie("video", "photo") }),
       el("button", { type: "button", id: "qpGo", title: "Make it - the kind on the left, the style on the right (an empty box = the last reply's prompt)", text: "✨ Generate", onclick: () => generate() })]));
     p.appendChild(el("div", { id: "qpMsg", class: "qpmsg" }));
+    // 3.421.0: 🎭 the immersive switch beside 📹 (static/roleplay.js)
+    { const v = p.querySelector("#qpVideo"); if (v && root.H3Roleplay && !p.querySelector("#qpImm")) v.after(root.H3Roleplay.button("qpicon", "qpImm")); }
     SHOTS.forEach((id) => { const b = p.querySelector("#" + id); if (b) b.hidden = !S.who; });   // 3.403.0: only while talking to a specialist (3.417.0: + 📷 📹)
     if (root.SecFloat && typeof root.SecFloat.add === "function" && root.DockFloat) {
       const w = root.SecFloat.add({ id: SFID, title: "💬 LLM chat", w: 380, h: 460, minW: 280, minH: 240, body: p, button: $("tQp"), firstX: (vw) => Math.max(8, vw - 800), onShow: () => { focusBox(); } });
@@ -236,6 +238,7 @@
     if (S.who && !S.chars.includes(S.who)) setWho("");
   }
   function setWho(name) {
+    if (root.H3Roleplay && String(name || "") !== S.who) root.H3Roleplay.stop();   // 3.421.0: another character - the place goes quiet
     S.who = String(name || ""); LS.set("who", S.who);
     SHOTS.forEach((id) => { const b = $(id); if (b) b.hidden = !S.who; });   // 3.403.0: only while talking to a specialist (3.417.0: + 📷 📹)
     if (S.who && root.H3QpLook) root.H3QpLook.get(S.who).then(tipFor, () => tipFor(null));   // 3.416.0: 👗 the selfie's tip says their look now
@@ -422,7 +425,7 @@
     L.scrollTop = L.scrollHeight;
   }
   /* 3.403.0 🤳 / 🎥 a selfie: their words at once, the picture / video under them when it is made (static/charselfie.js) */
-  const SHOTS = ["qpSelfie", "qpVSelfie", "qpPhoto", "qpVideo"];   // 3.417.0
+  const SHOTS = ["qpSelfie", "qpVSelfie", "qpPhoto", "qpVideo", "qpImm"];   // 3.417.0  3.421.0: + 🎭
   /** 3.416.0: 👗 the selfie buttons' tips + their look right now (lib/characterLook.js) */
   function tipFor(look) {
     const t = root.H3QpLook && look ? root.H3QpLook.tipOf(look) : "";
@@ -459,7 +462,7 @@
     const name = S.who, key = convo();
     S.msgs.push({ role: "user", text: t }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();
     const from = S.from || "", hop = S.hop || 0; S.from = ""; S.hop = 0;   // 3.407.0: 🤝 who passed Tim here (one message only)
-    const go = async () => { const r = await root.fetch("/api/quick/talk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, text: t, llm_file: llmName(), from }) }); return r.json()   /* 3.352.0: the prompt docker's pick, for 🧭 */.catch(() => ({ ok: false, error: "HTTP " + r.status })); };
+    const go = async () => { const r = await root.fetch("/api/quick/talk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, text: t, llm_file: llmName(), from, immersive: !!(root.H3Roleplay && root.H3Roleplay.on()) }) });   /* 3.421.0: 🎭 */ return r.json()   /* 3.352.0: the prompt docker's pick, for 🧭 */.catch(() => ({ ok: false, error: "HTTP " + r.status })); };
     let j;
     try { j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("💬 " + (((S.speaks || {})[name]) || name) + " is typing", go) : await go(); } catch (e) { j = { ok: false, error: e.message || String(e) }; }
     me.thinking = false;
@@ -467,6 +470,7 @@
     else if (j && j.need === "llm") { Object.assign(me, { text: "🧠 " + (j.error || name + " has no LLM of its own yet"), need: name, ask: t }); say(""); }
     else { me.text = "⚠ " + ((j && j.error) || "no answer"); say(name + " did not answer", true); }
     S.busy = false; if (key === convo()) paint();
+    if (j && j.ok && root.H3Roleplay) root.H3Roleplay.react(j.name || name, j);   // 3.421.0: 🎭 its voice + its sounds
     if (j && j.ok && j.handoff) handOff(me, j, t, hop);          // 3.407.0: 🤝 the specialist carries on
     else if (j && j.ok && j.design) design(me, j, key);          // 3.407.0: 🎨 Kevin designs it
     else if (j && j.ok && j.photos) photos(me, j);               // 3.420.0: 🖼 photos for a website - the window to pick them

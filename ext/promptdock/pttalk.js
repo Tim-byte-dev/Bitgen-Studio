@@ -63,7 +63,7 @@
     fillLlm(); paintSelfie();
   }
   /* 3.403.0 🤳 / 🎥 a selfie from the character you talk with (static/charselfie.js) - its words in the chat, the picture under them */
-  function paintSelfie() { const on = !!who(); ["chatSelfie", "chatVSelfie", "chatPhoto", "chatVideo"].forEach((id) => { const b = $(id); if (b) b.style.display = on ? "" : "none"; }); }   // 3.417.0: + 📷 📹
+  function paintSelfie() { const on = !!who(); ["chatSelfie", "chatVSelfie", "chatPhoto", "chatVideo", "chatImm"].forEach((id) => { const b = $(id); if (b) b.style.display = on ? "" : "none"; }); }   // 3.417.0: + 📷 📹  3.421.0: + 🎭
   async function selfie(kind, shot) {
     const n = who(); if (!n || !root.H3Selfie) return;
     const T = (turns[n] = turns[n] || []), add = typeof root.chatAdd === "function" ? root.chatAdd : null, mine = shot === "photo";
@@ -84,13 +84,13 @@
     const n = who(); if (!n) return null;
     const T = (turns[n] = turns[n] || []);
     const pf = pending; pending = null;
-    const go = () => api("/api/characters/talk", Object.assign({ name: n, text: t, turns: T.slice(-12) }, pf && pf.from ? { from: pf.from } : {}));
+    const go = () => api("/api/characters/talk", Object.assign({ name: n, text: t, turns: T.slice(-12), immersive: !!(root.H3Roleplay && root.H3Roleplay.on()) }, pf && pf.from ? { from: pf.from } : {}));   // 3.421.0: 🎭
     const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task(`💬 ${speaks(n)} is typing`, go) : await go();
     if (j.speaks) SPEAKS[j.name || n] = j.speaks;
     if (!j.ok) { if (j.need === "llm") { fillLlm(); const s = $("chatTalkLlm"); if (s) s.focus(); } return { text: "⚠ " + (j.error || "no answer"), who: n, speaks: speaks(n) }; }
     T.push({ role: "user", content: t }, { role: "assistant", content: j.reply });
     if (T.length > 40) T.splice(0, T.length - 40);
-    return { text: j.reply, who: j.name || n, speaks: j.speaks || speaks(n), suggestions: j.suggestions || [], replies: j.replies || [], sources: j.sources || [], maps: j.maps || [], report: j.report || null, handoff: j.handoff || null, design: j.design || null, photos: j.photos || null, hop: pf ? pf.hop : 0 };   // 3.407.0: 🤝 / 🎨   // 3.399.0: 📄   // 3.393.0: 🌐  3.395.0: 🗺   // 3.385.0: ✉ reply cards   // 3.382.0: 🗂 the Assistant's event cards
+    return { text: j.reply, who: j.name || n, speaks: j.speaks || speaks(n), suggestions: j.suggestions || [], replies: j.replies || [], sources: j.sources || [], maps: j.maps || [], report: j.report || null, handoff: j.handoff || null, design: j.design || null, photos: j.photos || null, sfx: j.sfx || [], hop: pf ? pf.hop : 0 };   // 3.407.0: 🤝 / 🎨   // 3.399.0: 📄   // 3.393.0: 🌐  3.395.0: 🗺   // 3.385.0: ✉ reply cards   // 3.382.0: 🗂 the Assistant's event cards
   }
   /** 3.407.0 🤝 under the reply that passed Tim on: "↪ over to Kevin"; then the specialist's tab and Tim's own words asked again */
   function handOff(el, r, text) {
@@ -133,6 +133,8 @@
       fillChars().then(fillLlm);
     }
     for (const [id, k, sh] of [["chatSelfie", "image"], ["chatVSelfie", "video"], ["chatPhoto", "image", "photo"], ["chatVideo", "video", "photo"]]) { const b = $(id); if (b && !b.dataset.wired) { b.dataset.wired = "1"; b.addEventListener("click", () => selfie(k, sh)); } }   // 3.417.0: + 📷 📹 (you take it)
+    // 3.421.0: 🎭 the immersive switch beside 📹 (static/roleplay.js)
+    if (!$("chatImm") && $("chatVideo") && root.H3Roleplay) { const ib = root.H3Roleplay.button("", "chatImm"); ib.style.display = "none"; $("chatVideo").after(ib); }
     paintSelfie();
     if (l && !l.dataset.wired) {
       l.dataset.wired = "1";
