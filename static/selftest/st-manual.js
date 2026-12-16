@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.420.1", "shots-fixed", "test-shots4201-ui: an editor that takes every Generate - 📷 / 📹 still reach the prompt docker's queue, 📷 with one reference (fails on 3.420.0); the real render is for a person");
   M("3.420.0", "web-photos", "test-photoprep420-ui asks Kevin (a stand-in for his LLM), picks two photos in bitGen's Open dialog, checks the cut-out / centring / watermark pixel by pixel (the AI matte's no-model mode stands in); the real BiRefNet cut-out on real product photos is for a person");
   M("3.420.0", "web-photos-options", "test-photoprep420 checks the options the window reads; how the results look is for a person");
   M("3.419.0", "inventory", "test-inventory419 counts Kevin's apples, the groceries and the cash through talk() with a stand-in LLM; a real model writing its lines is for a person");

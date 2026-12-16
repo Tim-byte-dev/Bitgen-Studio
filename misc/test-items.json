@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.420.1": [
+      {
+        "id": "shots-fixed",
+        "text": "With the image editor (or the Sketcher) open: ✨ quick prompt or the prompt chat ▸ a specialist ▸ 📷 - ONE picture of them, not a mix of two; 📹 - the video starts in the queue. 🤳 / 🎥 the same. The editor's own Generate still works on its picture",
+        "where": "✨ quick prompt · prompt chat ▸ 📷 📹"
+      }
+    ],
     "3.420.0": [
       {
         "id": "web-photos",

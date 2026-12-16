@@ -15885,6 +15885,16 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📷 📹 fixed - one picture of them, the video starts (3.420.1)
+
+- **📷 Take their photo** made a mix of two photos: every reference rode with a picture (their last selfie, their own picture, another of
+  their dataset …) and a picture style that edits blends them all. A **picture** now gets **one** reference - their own picture for
+  your 📷, the last selfie for a 🤳 that carries on the same look. A **video** (🎥 / 📹) still gets them all (one person in several
+  pictures is what a reference video needs).
+- **📹 Film them** did not start: with the **image editor** (or the 📏 Sketcher's ✏ Edit) open, its take on the prompt docker's
+  Generate took the render as an edit of the picture there. A character's 🤳 🎥 📷 📹 always go to the prompt docker's queue now; the
+  editor's own Generate is unchanged.
+
 ## 🖼 Photos for a website, prepared by your designer (3.420.0)
 
 Ask 🎨 **Kevin** (✨ quick prompt or the prompt chat) - *"prepare the product photos for my website, white background, put Tiger Art

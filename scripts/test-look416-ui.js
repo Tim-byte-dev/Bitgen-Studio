@@ -66,8 +66,9 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     await p.waitForFunction(() => window.__gen.length >= 1, null, { timeout: 20000 });
     const g1 = await ev(() => window.__gen[0]);
     check("🤳 at the beach: the shot says her look (blue swimsuit from her clothing pictures, soaking wet from the sea)", g1.k === "image" && /Right now: wearing blue swimsuit; hair soaking wet from the sea \(just now\)/.test(g1.t), g1.t);
-    check("…the references riding with it, all loaded: one of her dataset (her likeness), another of her dataset, the swimsuit's clothing picture - all subject 1",
-      g1.refs.length === 3 && g1.refs.every((x) => x.size > 0 && x.subject === 1) && /^d0[12]\.png$/.test(g1.refs[0].name) && g1.refs[0].role === "person" && g1.refs[2].role === "clothing" && /swim/.test(g1.refs[2].name), g1.refs);
+    // 3.420.1: a picture rides with ONE reference (an edit style blends every one - Tim: "mixes 2 photos"); a 🎥 video gets them all
+    check("…the reference riding with it, loaded: ONE picture - her likeness (the first of her dataset), subject 1",
+      g1.refs.length === 1 && g1.refs[0].size > 0 && g1.refs[0].subject === 1 && /^d0[12]\.png$/.test(g1.refs[0].name) && g1.refs[0].role === "person", g1.refs);
     await p.waitForFunction(() => { const e = document.getElementById("qpSelfie"); return e && /Right now: wearing blue swimsuit/.test(e.title); }, null, { timeout: 8000 }).catch(() => {});
     check("the 🤳 tip says her look now", /👗 Right now: wearing blue swimsuit; hair soaking wet from the sea/.test(await ev(() => document.getElementById("qpSelfie").title)), await ev(() => document.getElementById("qpSelfie").title));
     // the photo kept as her last selfie
@@ -77,8 +78,14 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     await p.locator("#qpSelfie").click();
     await p.waitForFunction(() => window.__gen.length >= 2, null, { timeout: 20000 });
     const g2 = await ev(() => window.__gen[1]);
-    check("🤳 again at a café (nothing changed): the last selfie leads the references (person), her dataset picture as the face; still the swimsuit, still wet",
-      g2.refs[0].name === "last_selfie.png" && g2.refs[0].role === "person" && g2.refs[0].size > 0 && g2.refs[1].role === "face" && /wearing blue swimsuit; hair (soaking|still) wet from the sea/.test(g2.t), g2);
+    check("🤳 again at a café (nothing changed): its one reference is the last selfie (person); still the swimsuit, still wet",
+      g2.refs.length === 1 && g2.refs[0].name === "last_selfie.png" && g2.refs[0].role === "person" && g2.refs[0].size > 0 && /wearing blue swimsuit; hair (soaking|still) wet from the sea/.test(g2.t), g2);
+    // 🎥 a video selfie: the last selfie leads, her dataset picture as the face, the swimsuit's picture - all of them
+    await p.locator("#qpVSelfie").click();
+    await p.waitForFunction(() => window.__gen.length >= 3, null, { timeout: 20000 });
+    const g3 = await ev(() => window.__gen[2]);
+    check("🎥 a video selfie: every picture - the last selfie leads (person), her dataset picture as the face, the swimsuit's clothing picture",
+      g3.k === "video" && g3.refs[0].name === "last_selfie.png" && g3.refs[0].role === "person" && g3.refs[1].role === "face" && g3.refs.some((x) => x.role === "clothing" && /swim/.test(x.name)) && g3.refs.every((x) => x.size > 0), g3.refs);
     // right-click her name ▸ 👗 Their look… ▸ 🪮
     await p.locator("#qpWho").click({ button: "right" });
     await p.waitForSelector('#qpWhoCtx [data-act="look"]', { timeout: 4000 });

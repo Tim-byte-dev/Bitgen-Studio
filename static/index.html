@@ -6421,7 +6421,9 @@ function runGenerate() {
   // 2.419.0: a "Negative: ..." line is never part of the positive prompt - it goes to the ⊖ negative docker
   if (window.H3Neg && gm !== "chat" && /neg/i.test($("prompt").value)) { const pos = H3Neg.take($("prompt").value); if (pos !== $("prompt").value.trim()) $("prompt").value = pos; }
   // 2.444.0: the image editor's ✨ Edit / Generate tab takes the prompt (pcpromptlink.js: into the selected layer / an edit)
-  try { if (window.H3TakeGenerate && window.H3TakeGenerate(gm, $("prompt").value)) return; } catch (e) { logLine("[editor] " + ((e && e.message) || e)); }
+  // 3.420.1: never a character's 🤳 / 🎥 / 📷 / 📹 (window.H3GenOnce - static/charselfie.js) - it is a picture of THEM for the chat, not an edit of
+  // the picture open in the editor (Tim: "take photo … mixes 2 photos, take video doesn't start generating")
+  try { if (!window.H3GenOnce && window.H3TakeGenerate && window.H3TakeGenerate(gm, $("prompt").value)) return; } catch (e) { logLine("[editor] " + ((e && e.message) || e)); }
   // 2.324.0: a swap needs no words - the workflow's instructions ride
   const ptxt = gm === "video" && mode === "swap" && !$("prompt").value.trim()
     ? SWAP_NO_TEXT : $("prompt").value;
