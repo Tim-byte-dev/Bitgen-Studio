@@ -65,8 +65,8 @@ function mount(app) {
   app.post("/api/characters/selfie", async (req, res) => {
     const b = req.body || {};
     try {
-      const r = await require("../lib/characterSelfie").prompt(core(), { name: String(b.name || ""), kind: b.kind === "video" ? "video" : "image", turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "" });
-      if (r.ok) { try { const Q = require("../lib/quickChat"); Q.decide(r.name, r.kind === "video" ? "🎥 (a video selfie, please)" : "🤳 (a selfie, please)", "user"); Q.decide(r.name, r.say, "assistant"); } catch (e) { /* the selfie still goes */ } }
+      const r = await require("../lib/characterSelfie").prompt(core(), { name: String(b.name || ""), kind: b.kind === "video" ? "video" : "image", shot: b.shot === "photo" ? "photo" : "selfie", turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "" });
+      if (r.ok) { try { const Q = require("../lib/quickChat"); Q.decide(r.name, r.shot === "photo" ? (r.kind === "video" ? "📹 (you film them)" : "📷 (you take their photo)") : r.kind === "video" ? "🎥 (a video selfie, please)" : "🤳 (a selfie, please)", "user"); Q.decide(r.name, r.say, "assistant"); } catch (e) { /* the selfie still goes */ } }
       res.json(r);
     } catch (e) { send(res, e); }
   });

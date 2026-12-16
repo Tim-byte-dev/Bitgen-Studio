@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.417.0": [
+      {
+        "id": "own-only",
+        "text": "Talk to a specialist with a few 🎒 assets and 👗 wardrobe lines (✏ Edit): ask about their day, their car, what they wear - they mention only what they have. If they still name something new ('my new bike', or they buy something in the talk), it is added to their Assets / Wardrobe (dated) - open ✏ Edit to see it",
+        "where": "✨ quick prompt / prompt chat ▸ talk"
+      },
+      {
+        "id": "same-person",
+        "text": "Several 🤳 / 📷 of one specialist: the same face, body, hair and head every time (the shot ends 'Always the same … (her face, body, hair and head exactly as in the reference pictures)'); only the clothes and wet / messy hair change",
+        "where": "✨ quick prompt ▸ 🤳 / 📷"
+      },
+      {
+        "id": "tim-camera",
+        "text": "📷 Take their photo / 📹 Film them - YOU hold the camera (a friend's shot from a few metres, not a selfie): beside 🤳 🎥 in the ✨ quick prompt and in the prompt docker's chat while you talk to someone",
+        "where": "✨ quick prompt · prompt chat ▸ 📷 📹"
+      }
+    ],
     "3.416.0": [
       {
         "id": "selfie-look",

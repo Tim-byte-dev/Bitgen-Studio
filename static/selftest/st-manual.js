@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.417.0", "own-only", "test-own417 talks with a stand-in LLM: the rule in its prompt, OWN lines out, the things added once; whether a real model keeps to its lists is for a person");
+  M("3.417.0", "same-person", "test-own417 checks the shot's 'Always the same …' line; whether the renders keep the face is for a person with a model");
+  M("3.417.0", "tim-camera", "test-own417-ui clicks 📷 in the ✨ quick prompt and 📹 in the prompt chat (the render watched)");
   M("3.416.0", "selfie-look", "test-look416 walks the beach -> café -> shower day (the hair drying, the clothes); test-look416-ui takes the selfie with the references loaded; whether the picture looks like them is for a person with a model");
   M("3.416.0", "selfie-lastref", "test-look416-ui: the second selfie's first reference is last_selfie.png (the real look/kept route); how well a render keeps the scene is for a person");
   M("3.416.0", "selfie-lookmenu", "test-look416-ui clicks 👗 Their look… ▸ the green summer dress and 🪮 brush, and reads the tip");

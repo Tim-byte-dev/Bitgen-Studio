@@ -63,17 +63,17 @@
     fillLlm(); paintSelfie();
   }
   /* 3.403.0 🤳 / 🎥 a selfie from the character you talk with (static/charselfie.js) - its words in the chat, the picture under them */
-  function paintSelfie() { const on = !!who(); ["chatSelfie", "chatVSelfie"].forEach((id) => { const b = $(id); if (b) b.style.display = on ? "" : "none"; }); }
-  async function selfie(kind) {
+  function paintSelfie() { const on = !!who(); ["chatSelfie", "chatVSelfie", "chatPhoto", "chatVideo"].forEach((id) => { const b = $(id); if (b) b.style.display = on ? "" : "none"; }); }   // 3.417.0: + 📷 📹
+  async function selfie(kind, shot) {
     const n = who(); if (!n || !root.H3Selfie) return;
-    const T = (turns[n] = turns[n] || []), add = typeof root.chatAdd === "function" ? root.chatAdd : null;
-    if (add) add("user", kind === "video" ? "🎥" : "🤳");
+    const T = (turns[n] = turns[n] || []), add = typeof root.chatAdd === "function" ? root.chatAdd : null, mine = shot === "photo";
+    if (add) add("user", mine ? (kind === "video" ? "📹" : "📷") : kind === "video" ? "🎥" : "🤳");
     const l = $("chatTalkLlm");
     let el = null;
     try {
-      await root.H3Selfie.take(n, kind, { turns: T.slice(-8), llm_file: l && l.value ? String(l.value) : "", speaks: speaks(n),
+      await root.H3Selfie.take(n, kind, { shot: mine ? "photo" : "selfie", turns: T.slice(-8), llm_file: l && l.value ? String(l.value) : "", speaks: speaks(n),
         onNote: (t) => { if (add) { const x = add("assistant", t); const w = x && x.querySelector(".who"); if (w) w.textContent = "📸"; } },   // 3.408.3: its portrait first
-        onSay: (line) => { T.push({ role: "user", content: kind === "video" ? "(a video selfie, please)" : "(a selfie, please)" }, { role: "assistant", content: line });
+        onSay: (line) => { T.push({ role: "user", content: mine ? (kind === "video" ? "(I film you)" : "(I take your photo)") : kind === "video" ? "(a video selfie, please)" : "(a selfie, please)" }, { role: "assistant", content: line });
           if (add) { el = add("assistant", line); const w = el && el.querySelector(".who"); if (w) w.textContent = speaks(n); } },
         onMedia: (names) => { if (el && names.length) el.insertAdjacentHTML("beforeend", root.H3Selfie.mediaHtml(names)); } });
     } catch (e) { if (add) { const x = add("assistant", "⚠ " + (e.message || e)); const w = x && x.querySelector(".who"); if (w) w.textContent = speaks(n); } if (e.need === "llm") { fillLlm(); if (l) l.focus(); } }
@@ -132,7 +132,7 @@
       s.addEventListener("change", () => (root.H3Talk && root.H3Talk.set ? root.H3Talk.set : set)(s.value));   // 3.405.0: its tab
       fillChars().then(fillLlm);
     }
-    for (const [id, k] of [["chatSelfie", "image"], ["chatVSelfie", "video"]]) { const b = $(id); if (b && !b.dataset.wired) { b.dataset.wired = "1"; b.addEventListener("click", () => selfie(k)); } }
+    for (const [id, k, sh] of [["chatSelfie", "image"], ["chatVSelfie", "video"], ["chatPhoto", "image", "photo"], ["chatVideo", "video", "photo"]]) { const b = $(id); if (b && !b.dataset.wired) { b.dataset.wired = "1"; b.addEventListener("click", () => selfie(k, sh)); } }   // 3.417.0: + 📷 📹 (you take it)
     paintSelfie();
     if (l && !l.dataset.wired) {
       l.dataset.wired = "1";

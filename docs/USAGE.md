@@ -15885,6 +15885,18 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎒 Only what they have · the same person every time · 📷 📹 you take the shot (3.417.0)
+
+- **A specialist has only what it has** - its 🎒 **Assets** and 👗 **Wardrobe** (✏ Edit, and its clothing pictures) are told to its
+  LLM as everything it owns and wears: it mentions nothing else. If it still names a thing of its own it has not got (*"my new
+  bike"*), or gets something in the talk (it says it bought one - an **OWN:** / **WEAR:** line it writes, never shown), that thing is
+  **added** to its Assets or Wardrobe (dated, *said in a talk*), so it stays true from then on. Edit or delete the lines in ✏ Edit.
+- **The same person in every picture** - its face, body, hair (colour, length, style) and head never change: its LLM is told so, and
+  every selfie or photo ends *"Always the same 31-year-old woman every time: <how they look> (her face, body, hair and head exactly
+  as in the reference pictures)"* with its pictures riding as references. Only the clothes and how wet / messy the hair is change.
+- **📷 Take their photo · 📹 Film them** - beside 🤳 🎥 in the ✨ quick prompt and in the prompt docker's chat (while you talk with
+  someone): **you** hold the camera - a friend's shot from a few metres away, not a selfie; where they are and what they wear now.
+
 ## 👗💧 A specialist's look between selfies - their dataset, their wardrobe, wet hair that dries (3.416.0)
 
 ✨ quick prompt (Ctrl+Space) ▸ pick a specialist ▸ **🤳** / **🎥**:

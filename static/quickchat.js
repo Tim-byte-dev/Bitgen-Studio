@@ -170,9 +170,12 @@
       // 3.403.0: 🤳 / 🎥 a selfie from the specialist you talk with (static/charselfie.js) - icon only, shown while a character is picked
       el("button", { type: "button", id: "qpSelfie", class: "ghost qpicon", title: "🤳 A selfie - they send a photo of themselves right now (their own LLM writes it, the prompt docker's picture style makes it, their photo / RefMod keeps them looking like themselves)", "aria-label": "Ask for a selfie", text: "🤳", onclick: () => selfie("image") }),
       el("button", { type: "button", id: "qpVSelfie", class: "ghost qpicon", title: "🎥 A video selfie - a few seconds of them on their phone (the prompt docker's video style)", "aria-label": "Ask for a video selfie", text: "🎥", onclick: () => selfie("video") }),
+      // 3.417.0: 📷 / 📹 YOU take the photo / video of them (Tim: "allow user to take the photo or video, add the buttons to the prompt chat")
+      el("button", { type: "button", id: "qpPhoto", class: "ghost qpicon", title: "📷 Take their photo - you hold the camera (where they are, what they wear now)", "aria-label": "Take their photo", text: "📷", onclick: () => selfie("image", "photo") }),
+      el("button", { type: "button", id: "qpVideo", class: "ghost qpicon", title: "📹 Film them - a few seconds, you hold the camera", "aria-label": "Film them", text: "📹", onclick: () => selfie("video", "photo") }),
       el("button", { type: "button", id: "qpGo", title: "Make it - the kind on the left, the style on the right (an empty box = the last reply's prompt)", text: "✨ Generate", onclick: () => generate() })]));
     p.appendChild(el("div", { id: "qpMsg", class: "qpmsg" }));
-    ["qpSelfie", "qpVSelfie"].forEach((id) => { const b = p.querySelector("#" + id); if (b) b.hidden = !S.who; });   // 3.403.0: only while talking to a specialist
+    SHOTS.forEach((id) => { const b = p.querySelector("#" + id); if (b) b.hidden = !S.who; });   // 3.403.0: only while talking to a specialist (3.417.0: + 📷 📹)
     if (root.SecFloat && typeof root.SecFloat.add === "function" && root.DockFloat) {
       const w = root.SecFloat.add({ id: SFID, title: "💬 LLM chat", w: 380, h: 460, minW: 280, minH: 240, body: p, button: $("tQp"), firstX: (vw) => Math.max(8, vw - 800), onShow: () => { focusBox(); } });
       if (w && w.body) { w.body.style.padding = "0"; w.body.style.overflow = "hidden"; }
@@ -234,7 +237,7 @@
   }
   function setWho(name) {
     S.who = String(name || ""); LS.set("who", S.who);
-    ["qpSelfie", "qpVSelfie"].forEach((id) => { const b = $(id); if (b) b.hidden = !S.who; });   // 3.403.0: only while talking to a specialist
+    SHOTS.forEach((id) => { const b = $(id); if (b) b.hidden = !S.who; });   // 3.403.0: only while talking to a specialist (3.417.0: + 📷 📹)
     if (S.who && root.H3QpLook) root.H3QpLook.get(S.who).then(tipFor, () => tipFor(null));   // 3.416.0: 👗 the selfie's tip says their look now
     const w = $("qpWho"); if (w && w.value !== S.who) { if (![...w.options].some((o) => o.value === S.who)) w.innerHTML = whoOptions((S.chars || []).concat(S.who ? [S.who] : []), S.who); w.value = S.who; }
     const t = $("qpText"); if (t) t.placeholder = S.who ? `Enter = ask ${S.who} · Shift+Enter = new line · ✨ = generate` : "Enter = chat · Shift+Enter = new line · ✨ = generate";
@@ -419,6 +422,7 @@
     L.scrollTop = L.scrollHeight;
   }
   /* 3.403.0 🤳 / 🎥 a selfie: their words at once, the picture / video under them when it is made (static/charselfie.js) */
+  const SHOTS = ["qpSelfie", "qpVSelfie", "qpPhoto", "qpVideo"];   // 3.417.0
   /** 3.416.0: 👗 the selfie buttons' tips + their look right now (lib/characterLook.js) */
   function tipFor(look) {
     const t = root.H3QpLook && look ? root.H3QpLook.tipOf(look) : "";
@@ -426,17 +430,18 @@
       const b = $(id); if (!b) return; if (!b.dataset.tip0) b.dataset.tip0 = b.title || base; b.title = b.dataset.tip0 + (t ? "\n👗 " + t : "");
     });
   }
-  async function selfie(kind) {
+  async function selfie(kind, shot) {
     const name = S.who; if (!name || !root.H3Selfie) return;
-    S.msgs.push({ role: "user", text: kind === "video" ? "🎥" : "🤳" }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();
+    const icon = shot === "photo" ? (kind === "video" ? "📹" : "📷") : kind === "video" ? "🎥" : "🤳";
+    S.msgs.push({ role: "user", text: icon }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();
     const turns = S.msgs.filter((m) => !m.thinking && m.text && (m.role === "user" || m.role === "assistant")).slice(-8).map((m) => ({ role: m.role, content: m.text }));
     try {
-      await root.H3Selfie.take(name, kind, { turns, llm_file: llmName(), speaks: ((S.speaks || {})[name]) || name,
+      await root.H3Selfie.take(name, kind, { shot: shot || "selfie", turns, llm_file: llmName(), speaks: ((S.speaks || {})[name]) || name,
         onNote: (t) => { S.msgs.splice(S.msgs.indexOf(me) + 1, 0, { role: "assistant", text: t, note: true }); paint(); say(t); },   // 3.408.3: its portrait first
         onLook: (look) => tipFor(look),
-        onSay: (line) => { me.thinking = false; me.text = line + (kind === "video" ? " 🎥…" : " 🤳…"); paint(); },
-        onMedia: (names) => { me.text = me.text.replace(/ (🎥|🤳)…$/, ""); me.media = names; paint(); } });
-      say(kind === "video" ? "🎥 the video selfie is queued - it comes into the chat when it is made" : "🤳 the selfie is queued - it comes into the chat when it is made");
+        onSay: (line) => { me.thinking = false; me.text = line + " " + icon + "…"; paint(); },
+        onMedia: (names) => { me.text = me.text.replace(/ (🎥|🤳|📷|📹)…$/, ""); me.media = names; paint(); } });
+      say(icon + " " + (shot === "photo" ? (kind === "video" ? "the video" : "the photo") : kind === "video" ? "the video selfie" : "the selfie") + " is queued - it comes into the chat when it is made");
     } catch (e) { me.thinking = false; me.text = "⚠ " + (e.message || e); if (e.need === "llm") Object.assign(me, { need: name }); paint(); }
   }
   // 3.388.0: what the assistant says after a card is decided is HER message (ptassistant.js sayLine), saved as her turn

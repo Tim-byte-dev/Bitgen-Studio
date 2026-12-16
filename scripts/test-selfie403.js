@@ -65,7 +65,7 @@ check("charselfie mediaHtml: a picture (opens full size) or a video under the me
     const out = await new Promise((res) => H["POST /api/characters/selfie"]({ body: { name: BARE, kind: "video" } }, { status(c) { this.c = c; return this; }, json(j) { res(Object.assign({ code: this.c || 200 }, j)); } }));
     check("route POST /api/characters/selfie: mounted; a character without an LLM answers need llm", out.code === 200 && out.need === "llm", out);
     const RT = rd("routes", "characterTalk.js");
-    check("…both turns kept in the quick prompt's talk with her (🤳 your ask, her line)", /Q\.decide\(r\.name, r\.kind === "video" \? "🎥 \(a video selfie, please\)" : "🤳 \(a selfie, please\)", "user"\); Q\.decide\(r\.name, r\.say, "assistant"\)/.test(RT));
+    check("…both turns kept in the quick prompt's talk with her (🤳 your ask, her line)", /Q\.decide\(r\.name, r\.shot === "photo" \? [^;]*?: r\.kind === "video" \? "🎥 \(a video selfie, please\)" : "🤳 \(a selfie, please\)", "user"\); Q\.decide\(r\.name, r\.say, "assistant"\)/.test(RT));
     const RI = rd("routes", "index.js");
     check("/api/generate: the form's `character` adds her RefMod to the render's refmods (once) with a note - her photo is the first reference either way",
       /if \(f\.character\) \{/.test(RI) && /cp\.refmod && !libMods\.includes\(cp\.refmod\)\) \{ libMods\.push\(cp\.refmod\)/.test(RI) && RI.indexOf("if (f.character) {") < RI.indexOf("const job = core.makeJob({", RI.indexOf("if (f.character) {")));
@@ -78,9 +78,9 @@ check("charselfie mediaHtml: a picture (opens full size) or a video under the me
       // 3.416.0: once.refs (several pictures) - once.ref alone still works
       && /const once = \(item && item\.once\) \|\| null;[\s\S]{0,300}?once\.ref \? \[once\.ref\] : \[\][\s\S]{0,80}?refs\.unshift\(\.\.\.onceRefs\)/.test(IX) && /\} finally \{\n    window\.H3GenNow = null;\n    if \(onceRefs\.length\) \{ for \(const o of onceRefs\) \{ const i = refs\.indexOf\(o\); if \(i >= 0\) refs\.splice\(i, 1\)/.test(IX));
     check("✨ quick prompt: 🤳 and 🎥 icon-only buttons, shown only while a character is picked", /id: "qpSelfie", class: "ghost qpicon"[\s\S]{0,400}?text: "🤳", onclick: \(\) => selfie\("image"\)/.test(QC) && /id: "qpVSelfie"[\s\S]{0,400}?text: "🎥", onclick: \(\) => selfie\("video"\)/.test(QC)
-      && /\["qpSelfie", "qpVSelfie"\]\.forEach\(\(id\) => \{ const b = \$\(id\); if \(b\) b\.hidden = !S\.who; \}\)/.test(QC));
+      && /SHOTS\.forEach\(\(id\) => \{ const b = \$\(id\); if \(b\) b\.hidden = !S\.who; \}\)/.test(QC) && /const SHOTS = \["qpSelfie", "qpVSelfie", "qpPhoto", "qpVideo"\]/.test(QC));   // 3.417.0: + 📷 📹
     check("prompt docker chat: 🤳 / 🎥 beside 💌 (hidden until you talk with someone), wired in pttalk", /id="chatSelfie"[^>]*style="display:none">🤳</.test(DK) && /id="chatVSelfie"[^>]*style="display:none">🎥</.test(DK)
-      && /\[\["chatSelfie", "image"\], \["chatVSelfie", "video"\]\]/.test(PT) && /function paintSelfie\(\)/.test(PT));
+      && /\[\["chatSelfie", "image"\], \["chatVSelfie", "video"\], \["chatPhoto", "image", "photo"\], \["chatVideo", "video", "photo"\]\]/.test(PT) && /function paintSelfie\(\)/.test(PT));
     check("charselfie take(): her photo as a person reference riding with the render (H3GenOnce), the prompt docker's Generate (generateFrom) - its style for that kind",
       /role: "person"/.test(CS) && /root\.H3GenOnce = \{ character: j\.name, ref, refs, selfie: k \}/.test(CS) && /await root\.generateFrom\(k, j\.prompt, \{ queue: true \}\)/.test(CS) && /finally \{ root\.H3GenOnce = null; \}/.test(CS));
     check("the name: chatAdd labels a reply with the name it goes by while you talk with someone; the talk's reply uses speaks; the picker shows \"Jess (Jessica Lane)\"",

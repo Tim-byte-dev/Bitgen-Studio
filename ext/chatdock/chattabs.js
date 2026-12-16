@@ -143,7 +143,7 @@
   function paintBar(t) {
     const g = t && t.kind === "group";
     const box = $("chatTalkBox"); if (box) box.style.display = g ? "none" : "flex";
-    if (g) ["chatTalkLlm", "chatLearn", "chatInit", "chatSelfie", "chatVSelfie"].forEach((id) => { const b = $(id); if (b) b.style.display = "none"; });
+    if (g) ["chatTalkLlm", "chatLearn", "chatInit", "chatSelfie", "chatVSelfie", "chatPhoto", "chatVideo"].forEach((id) => { const b = $(id); if (b) b.style.display = "none"; });
   }
   function activate(id) {
     const t = tabOf(id); if (!t) return false;
