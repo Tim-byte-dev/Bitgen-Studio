@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.429.0": [
+      {
+        "id": "char-memory",
+        "text": "✏ Kevin (or Sam) ▸ 📚 Knowledge ▸ 🔎 Search their memory: the counts of what is indexed; search a topic you talked about last week, something from their knowledge pack, a book on their 📖 shelf - each found with where it comes from. Then ask them about it in the chat - the answer uses what the search found",
+        "where": "✏ ▸ 📚 Knowledge ▸ 🔎 · the chat"
+      }
+    ],
     "3.428.0": [
       {
         "id": "natural-look",

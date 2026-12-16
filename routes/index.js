@@ -198,6 +198,7 @@ function mount(app) {
   require("./photoPrep").mount(app);   // 3.420.0: 🖼 photos for a website - cut out, watermarked, thumbnail + product sizes (lib/photoPrep.js)
   require("./characterLoras").mount(app);   // 3.423.0: 🧬 LoRAs for a character and its things (lib/characterLoras.js)
   require("./characterModel").mount(app);   // 3.426.0: 🎨 a character's own picture style, checkpoint and video style (lib/characterModel.js)
+  require("./characterMemory").mount(app);   // 3.429.0: 🔎 a specialist's indexed memory (lib/charMemory.js)
   require("./characterPictures").mount(app);   // 3.422.0: 📷 pictures of a character's things - assets, home, rooms, places (lib/characterPictures.js)
   require("./characterShelf").mount(app);   // 3.419.0: 📖 a character's bookshelf - links and PDF books (lib/characterShelf.js)
   require("./characterTalk").mount(app);  // 3.338.0: 🗣 talk to a character - its own LLM and memory (lib/characterMind.js)

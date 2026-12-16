@@ -175,15 +175,41 @@
     });
   }
   /* ------------------------------ knowledge ------------------------------ */
+  /** 3.429.0: 🔎 their indexed memory (lib/charMemory.js) - what a talk would find, and where it comes from */
+  const MEMSRC = { history: "🕘 talk", knowledge: "📚 knows", note: "🧠 note", book: "📖 book" };
+  function memHtml() {
+    return `<div class="mindmem" style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line,#3a342a)"><b>🔎 Search their memory</b>`
+      + `<div class="hint dim" style="font-size:11px;margin:2px 0 4px">Everything ${esc(S.name)} can find when you talk: past talks, what they know, their notes and their 📖 books - ranked by how well it fits. <span class="mmcounts"></span></div>`
+      + `<div style="display:flex;gap:6px"><input type="search" class="mmq" placeholder="e.g. the poster for the café" aria-label="Search their memory" style="flex:1"><button type="button" class="ghost gbtn mmgo">🔎 Find</button></div>`
+      + `<div class="mmhits" style="margin-top:4px;font-size:12px"></div></div>`;
+  }
+  function wireMem(host) {
+    const box = host.querySelector(".mindmem"); if (!box) return;
+    const cnt = (c) => { c = c || {}; box.querySelector(".mmcounts").textContent = `Indexed: ${c.history || 0} talk exchanges, ${c.knowledge || 0} pieces of knowledge, ${c.note || 0} note groups, ${c.book || 0} book pieces.`; };
+    api(`/api/characters/memory?name=${q(S.name)}`).then((r) => cnt(r.counts)).catch(() => {});
+    const go = async () => {
+      const qq = box.querySelector(".mmq").value.trim(), out = box.querySelector(".mmhits");
+      if (!qq) { out.innerHTML = ""; return; }
+      out.innerHTML = `<span class="dim">🔎 searching…</span>`;
+      try { const r = await api(`/api/characters/memory?name=${q(S.name)}&q=${q(qq)}&n=12`); cnt(r.counts);
+        out.innerHTML = (r.hits || []).map((h) => `<div class="mmhit" style="margin:3px 0;padding:4px 6px;border:1px solid var(--line,#3a342a);border-radius:6px"><span class="dim">${esc(MEMSRC[h.src] || h.src)} · ${esc(h.title || h.ref)}${h.date && h.src === "history" ? "" : h.date ? " · " + esc(h.date) : ""}</span><div style="white-space:pre-wrap">${esc(h.text.length > 400 ? h.text.slice(0, 400) + "…" : h.text)}</div></div>`).join("")
+          || `<div class="hint dim">Nothing they have fits that - they would say they do not know.</div>`; }
+      catch (e) { out.innerHTML = `<span style="color:#ff8a80">⚠ ${esc(e.message)}</span>`; }
+    };
+    box.querySelector(".mmgo").onclick = go;
+    box.querySelector(".mmq").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+  }
   function paintKnowledge(host, k) {
     const pend = (k.pending || []).map((p) => `<div class="mindpend" data-id="${esc(p.id)}" style="display:flex;gap:6px;align-items:center;margin:2px 0;padding:4px 6px;border:1px dashed var(--line,#3a342a);border-radius:6px">`
       + `<span style="flex:1">🌱 <span class="dim">${esc(p.file === "knowledge" ? "knowledge" : p.file)}${p.source === "heard" ? " · heard from " + esc(p.from || "someone") : ""}:</span> ${esc(p.text)}</span>`
       + `<button type="button" class="ghost gbtn mindok" title="Believe it - into its notes / knowledge">✓</button><button type="button" class="ghost gbtn mindno" title="Not true - never proposed again">✕</button></div>`).join("");
     host.innerHTML = `<div class="hint dim" style="margin-bottom:6px">What ${esc(S.name)} knows for sure (only these are believed - the rest it says it does not know). ${k.entries.length} entr${k.entries.length === 1 ? "y" : "ies"}.</div>`
+      + memHtml()   // 3.429.0: 🔎 search everything they have
       + (pend ? `<div style="margin-bottom:8px"><b>🌱 Learned from talks - waiting for your ✓</b>${pend}</div>` : "")
       + `<div class="mindkadd" style="display:flex;flex-direction:column;gap:4px;margin-bottom:8px"><div style="display:flex;gap:4px"><input class="mindktopic" type="text" placeholder="topic (work, health, the college …)" style="width:170px" aria-label="Topic"><input class="mindktitle" type="text" placeholder="a short title (optional)" style="flex:1" aria-label="Title"></div>`
       + `<textarea class="mindktext" rows="2" placeholder="What they know - a sentence or two" aria-label="What they know"></textarea><div style="display:flex;gap:6px;align-items:center"><button type="button" class="ghost gbtn mindkgo">＋ Add to what they know</button><input class="mindkfind" type="search" placeholder="🔍 filter" style="margin-left:auto;width:160px" aria-label="Filter"><span class="mindsaved dim" style="font-size:11px"></span></div></div>`
       + `<div class="mindklist">${k.entries.map(kHtml).join("") || `<div class="hint dim">Nothing yet.</div>`}</div>`;
+    wireMem(host);   // 3.429.0
     const said = (t, bad) => { const s = host.querySelector(".mindsaved"); s.textContent = t; s.style.color = bad ? "#ff8a80" : ""; };
     const again = (j) => { paintKnowledge(host, j); };
     host.querySelector(".mindkgo").onclick = async () => { try { again(await api("/api/characters/knowledge", { name: S.name, do: "add", topic: host.querySelector(".mindktopic").value, title: host.querySelector(".mindktitle").value, text: host.querySelector(".mindktext").value })); } catch (e) { said("⚠ " + e.message, true); } };

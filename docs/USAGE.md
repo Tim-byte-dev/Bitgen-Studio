@@ -15885,6 +15885,18 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🔎 A specialist's indexed memory (3.429.0)
+
+Each character has ONE index over everything it has: its **past conversations**, its **confirmed knowledge** (its knowledge pack included -
+what it only heard is left out), its **notes** and the **books and links on its 📖 shelf**. When you talk with it, what fits your words is
+found across all of it - ranked, the most fitting first, inside one budget, so one long talk about something else cannot crowd out the
+fact that matters.
+
+- The index keeps itself up to date: only what changed is read again (a new talk, a confirmed 🌱 fact, a book added).
+- **✏ ▸ 📚 Knowledge ▸ 🔎 Search their memory** - what is indexed, and a search box: type a topic, **🔎 Find** (or Enter) and see what they
+  would find - 🕘 a talk, 📚 knowledge, 🧠 a note, 📖 a book - with where it comes from. Nothing found = they would say they do not know.
+- Next (3.430.0): search by meaning, with a small local model, so the café poster also finds the Tiger Art cafe branding.
+
 ## 🙂 Characters look natural (3.428.0)
 
 A character's pictures and videos - their 🤳 🎥, your 📷 📹, the portrait made from their description and the StoryBoard scenes they are
