@@ -6432,7 +6432,10 @@ function runGenerate() {
   if (!items.length) { alert("Write a prompt first."); return; }
   // 3.403.0: 🤳 a selfie's photo + character ride with ITS queue item(s) (generateOne uses them when the item is sent)
   if (window.H3GenOnce) { for (const it of items) it.once = window.H3GenOnce; window.H3GenOnce = null; }
-  GENQUEUE.add(GQ, items);
+  // 3.422.1: into a character's held row (its place from the click - window.H3QueueHold); taken out meanwhile = nothing made
+  const into = window.H3GenInto; window.H3GenInto = null;
+  if (into) { const i = GQ.items.indexOf(into); if (i < 0 || into.status !== GENQUEUE.WAITING) { paintQueue(); return; } GQ.items.splice(i, 1, ...items); }
+  else GENQUEUE.add(GQ, items);
   /* Chat clears the box up front so the next line starts empty; the other modes
      leave the prompt alone, because queueing three variations of one prompt is
      exactly what the queue is for. */
@@ -6441,6 +6444,16 @@ function runGenerate() {
   drainQueue();
 }
 
+/* 3.422.1 (Tim: "when i click the selfie , video selfie, photo or video button, get the prompt and add it to the queue"): a character's shot
+   takes its place in the queue AT THE CLICK - a held row ("🤳 Ada - writing the prompt…") - and runs once its words are there.
+   window.H3QueueHold: add(kind, label) -> the row | alive(row) | drop(row, why) (no words came - the row says why, in Done). The prompt
+   fills it through the usual Generate: window.H3GenInto = the row -> runGenerate puts its item(s) where the row is. A held row never
+   runs, is never saved, ✕ takes it out like any row (then nothing is made). */
+window.H3QueueHold = {
+  add(kind, label) { const it = GENQUEUE.item(kind === "video" ? "video" : "image", String(label || "writing the prompt…"), { hold: true }); GQ.items.push(it); paintQueue(); return it; },
+  alive(it) { return !!it && GQ.items.includes(it) && it.status === GENQUEUE.WAITING; },
+  drop(it, why) { if (!it || !GQ.items.includes(it)) return; it.hold = false; it.status = "failed"; it.error = String(why || "no prompt"); paintQueue(); },
+};
 /* ---- ABORT (by instruction) ---------------------------------------------
    Three different intentions start with the same click, so the click asks.
    All three cancel the job SERVER-SIDE (/api/jobs/:id/cancel) rather than

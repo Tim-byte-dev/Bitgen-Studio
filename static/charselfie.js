@@ -72,22 +72,32 @@
   async function take(name, kind, o) {
     const x = o || {}, k = kind === "video" ? "video" : "image";
     if (typeof root.generateFrom !== "function") throw new Error("the prompt docker is not here - its Generate makes the selfie");
-    const r = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: k, shot: x.shot === "photo" ? "photo" : "selfie", turns: x.turns || [], llm_file: x.llm_file || "" }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.ok) { const e = new Error(j.error || "HTTP " + r.status); e.need = j.need; throw e; }
+    // 3.422.1: its place in the queue at the click (a held row), filled with the prompt when it comes (index.html H3QueueHold)
+    const icon = x.shot === "photo" ? (k === "video" ? "📹" : "📷") : k === "video" ? "🎥" : "🤳";
+    const H = root.H3QueueHold, row = H ? H.add(k, `${icon} ${x.speaks || name} - writing the prompt…`) : null;
+    let j;
+    try {
+      const r = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: k, shot: x.shot === "photo" ? "photo" : "selfie", turns: x.turns || [], llm_file: x.llm_file || "" }) });
+      j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) { const e = new Error(j.error || "HTTP " + r.status); e.need = j.need; throw e; }
+    } catch (e) { if (row) H.drop(row, e.message || String(e)); throw e; }
     if (x.onSay) x.onSay(j.say, j);
     let photo = j.photo, photoName = j.photoName;
-    if (!photo) { const pt = await portrait(j.name || name, j.speaks || x.speaks || name, x); if (pt) { photo = pt.photo; photoName = pt.photoName; } }   // 3.408.3
+    if (!photo) { let pt = null; try { pt = await portrait(j.name || name, j.speaks || x.speaks || name, x); } catch (e) { if (row) H.drop(row, e.message || String(e)); throw e; } if (pt) { photo = pt.photo; photoName = pt.photoName; } }   // 3.408.3
     // 3.416.0: 👗💧 the pictures that keep it looking like itself (lib/characterSelfie.js refsFor): the last selfie, its photo, one more
     // of its dataset, the clothing picture of what it has on - all subject 1; its photo leads when the server sent none
     const refs = [];
     for (const r of (Array.isArray(j.refs) ? j.refs : []).slice(0, 4)) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role || "person"; one.why = r.why || ""; if (r.subject) one.subject = r.subject;   /* 3.422.0: a thing / a place = another subject */ refs.push(one); } }
     if (!refs.length || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
     const ref = refs[0] || null;
-    root.H3GenOnce = { character: j.name, ref, refs, selfie: k };   // runGenerate hands it to the queue item(s) it makes
+    const once = { character: j.name, ref, refs, selfie: k };
     if (x.onLook && j.look) x.onLook(j.look);
     pending.push({ text: j.prompt, gm: k, onMedia: x.onMedia, at: Date.now(), name: j.name }); if (pending.length > 12) pending.shift();
-    try { await root.generateFrom(k, j.prompt, { queue: true }); } finally { root.H3GenOnce = null; }   // 3.405.0: queued even mid-render
+    // the prompt docker's Generate makes it (queued even mid-render - 3.405.0); 3.422.1: INTO its held row (window.H3GenInto - runGenerate
+    // puts the item where the row is; a row taken out meanwhile = nothing made)
+    if (row && !H.alive(row)) { pending.pop(); j.dropped = true; return j; }
+    root.H3GenOnce = once; root.H3GenInto = row;   // runGenerate hands them to the queue item(s) it makes
+    try { await root.generateFrom(k, j.prompt, { queue: true }); } finally { root.H3GenOnce = null; root.H3GenInto = null; }
     return j;
   }
   doc.addEventListener("h3:generated", async (e) => {

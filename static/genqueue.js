@@ -123,7 +123,9 @@
   }
 
   const running = (q) => q.items.find((x) => x.status === RUNNING) || null;
-  const nextWaiting = (q) => q.items.find((x) => x.status === WAITING) || null;
+  // 3.422.1: a HELD row (hold: true - a character's 🤳 🎥 📷 📹 while its words are being written) waits in its place but never runs, and is
+  // never saved; it runs once filled (static/charselfie.js via window.H3QueueHold)
+  const nextWaiting = (q) => q.items.find((x) => x.status === WAITING && !x.hold) || null;
   const waiting = (q) => q.items.filter((x) => x.status === WAITING);
 
   /** Put an item back at the front of the waiting run. Used by Retry. */
@@ -193,7 +195,7 @@
    * the controls is precisely what this queue has always refused to take.
    */
   function serialize(q) {
-    return waiting(q).map((x) => ({ mode: x.mode, text: x.text, added: x.added }));
+    return waiting(q).filter((x) => !x.hold).map((x) => ({ mode: x.mode, text: x.text, added: x.added }));
   }
 
   /**

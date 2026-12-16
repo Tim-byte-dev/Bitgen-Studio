@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.422.1", "shots-queue", "test-queue4221-ui clicks 🤳 + 📹, sees the two held rows, their renders in place, and ✕ on a held one; the real renders are for a person");
   M("3.422.0", "thing-pictures", "test-charpics422-ui picks photos for the Ute and the Kitchen in the Open dialog, 👁 (a stand-in vision model), renames, removes");
   M("3.422.0", "thing-pictures-shots", "test-charpics422 checks the references and the words a shot gets; how a render uses them is for a person with a model");
   M("3.421.0", "roleplay-immersive", "test-roleplay421 checks the rule told and the cues parsed; how immersive a real model plays it is for a person");

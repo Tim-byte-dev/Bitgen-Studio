@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.422.1": [
+      {
+        "id": "shots-queue",
+        "text": "✨ quick prompt or the prompt chat ▸ a specialist ▸ click 🤳 🎥 📷 📹 (several in a row): each takes its place in the prompt docker's queue at once ('🤳 Ada - writing the prompt…'), becomes its render in that place when the words come, and runs in turn; ✕ on a waiting row = that one is not made",
+        "where": "prompt docker ▸ the queue"
+      }
+    ],
     "3.422.0": [
       {
         "id": "thing-pictures",

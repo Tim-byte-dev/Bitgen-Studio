@@ -15885,6 +15885,13 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🤳 🎥 📷 📹 into the queue at the click (3.422.1)
+
+A character's selfie, video selfie, your photo or your video takes its place in the **prompt docker's queue the moment you click** - a
+row that says what it waits for (*🤳 Ada - writing the prompt…*). When the character's words come, the row becomes its render **in the
+same place** and runs in its turn, so several clicks in a row are made in that order. **✕** on a waiting row = that one is not made. A
+waiting row is never saved (a reload does not leave it behind).
+
 ## 📷 Pictures of a character's things - car, pet, home, rooms, places (3.422.0)
 
 Character editor (✏ a character):
