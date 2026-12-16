@@ -70,7 +70,7 @@ try {
   check("routes/agent.js passes council {planner, critic, rounds} to the goal (not server.js)", /council: b\.council && b\.council\.planner && b\.council\.critic/.test(read("routes/agent.js")) && !/goalCouncil/.test(read("misc/server.js")));
   const pd = JSON.parse(read("ext/promptdock/ext.json")).scripts;
   check("ext.json: ptcouncil.js after ptlearn.js (pttalk.js still right after ptgoal.js); ptgoal sends H3Council.params(), draws .gcouncil",
-    pd.indexOf("ptcouncil.js") === pd.indexOf("ptlearn.js") + 1 && pd.indexOf("pttalk.js") === pd.indexOf("ptgoal.js") + 1 && /council: root\.H3Council && root\.H3Council\.params \? root\.H3Council\.params\(\) : null/.test(read("ext/promptdock/ptgoal.js")) && /class="gcouncil"/.test(read("ext/promptdock/ptgoal.js")));
+    pd.indexOf("ptcouncil.js") === pd.indexOf("ptlearn.js") + 1 && pd.indexOf("pttalk.js") === pd.indexOf("ptgoal.js") + 1 && /council: (?:x\.council !== undefined \? x\.council : )?root\.H3Council && root\.H3Council\.params \? root\.H3Council\.params\(\) : null/   /* 3.407.0: H3Goal.run passes its own (null) */.test(read("ext/promptdock/ptgoal.js")) && /class="gcouncil"/.test(read("ext/promptdock/ptgoal.js")));
 } catch (e) { fail++; console.log("FAIL: " + (e && e.stack || e)); }
 finally { for (const n of [P, Q]) { try { C.remove(n); } catch (e) { /* fine */ } } }
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

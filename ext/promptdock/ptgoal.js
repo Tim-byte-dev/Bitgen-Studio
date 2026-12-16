@@ -8,6 +8,8 @@
  * The busy pill shows while it works. While a goal runs the 🎛 app asks (ptapp.js) and the yes / no asks (ptagent.js - files,
  * commands, and 🔌 hardware, always asked) are answered here even with 🎛 / 🧰 off. The reply under it says how it went and where
  * the run is saved (<project>/agent/runs/<time>/plan.md).
+ * 3.407.0: H3Goal.run(goal, {llm_file, who}) - a goal started by a CHARACTER (🎨 Kevin's DESIGN line - lib/designerKevin.js): on its own LLM,
+ * its name on the card ("🎨 Kevin · …"), the single planner (no 🏛 council), whether 🎯 is on or not.
  * Pure (Node: scripts/test-goal335.js): MARK, stepHtml(step, i, current), summaryOf(view).
  */
 (function (root) {
@@ -49,10 +51,10 @@
     b.style.outline = v ? "2px solid var(--tiger, #f5a623)" : "";
   }
   function set(v) { try { root.localStorage.setItem(KEY, v ? "1" : "0"); } catch (e) { /* fine */ } paint(); }
-  function card() {
+  function card(who) {
     const log = $("chatlog"); const d = doc.createElement("div");
     d.className = "goalcard"; d.style.cssText = "border:1px solid var(--line,#3a342a);border-left:3px solid var(--tiger,#f59e2c);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.95em";
-    d.innerHTML = `<div style="display:flex;gap:6px;align-items:center"><b style="flex:1">🎯 <span class="gtitle"></span></b><span class="gstat" style="opacity:.7"></span>`
+    d.innerHTML = `<div style="display:flex;gap:6px;align-items:center"><b style="flex:1">${who ? "🎨 " + esc(who) + " · " : "🎯 "}<span class="gtitle"></span></b><span class="gstat" style="opacity:.7"></span>`
       + `<button type="button" class="ghost gstop" title="Stop after the step that is running">⏹ Stop</button></div><div class="gcouncil" style="margin-top:6px;display:none;font-size:.9em;border-left:2px solid #8a7be0;padding-left:6px"></div><div class="gsteps" style="margin-top:6px"></div>`
       + `<div class="gnote" style="display:flex;gap:4px;margin-top:6px"><input type="text" class="gnotein" placeholder="A note for the next step…" style="flex:1;min-width:0"><button type="button" class="ghost gnotebtn" title="Give this note to the next step">✎ Note</button></div>`;
     if (log) { log.appendChild(d); log.scrollTop = log.scrollHeight; }
@@ -74,15 +76,20 @@
   /** a chat message as a goal -> the reply text (H3ChatRoutes entry: null = not a goal) */
   async function route(t) {
     if (!on()) return null;
+    return start(t, {});
+  }
+  /** 3.407.0: a goal a character starts (🎨 Kevin): its own LLM, its name on the card -> the reply text */
+  async function run(t, o) { const x = o || {}; return start(String(t || ""), { llm_file: String(x.llm_file || ""), who: String(x.who || ""), council: null }); }
+  async function start(t, x) {
     if (current) return "🎯 a goal is already running - ⏹ stop it first, or send a note from its card";
-    const body = { goal: t, llm_file: $("llmSel") ? $("llmSel").value : "",
+    const body = { goal: t, llm_file: x.who ? x.llm_file : $("llmSel") ? $("llmSel").value : "",
       files: !!(root.H3AgentTools && root.H3AgentTools.on && root.H3AgentTools.on()), ue: !!(root.H3UeTools && root.H3UeTools.on && root.H3UeTools.on()),
       web: !!(root.H3WebTools && root.H3WebTools.on && root.H3WebTools.on()),
-      council: root.H3Council && root.H3Council.params ? root.H3Council.params() : null };   // 3.343.0: 🏛 (ptcouncil.js) - null = the single planner
+      council: x.council !== undefined ? x.council : root.H3Council && root.H3Council.params ? root.H3Council.params() : null };   // 3.343.0: 🏛 (ptcouncil.js) - null = the single planner
     try { body.app_state = root.H3Voice && root.H3Voice.state ? root.H3Voice.state() : null; } catch (e) { body.app_state = null; }
     const j = await api("/api/agent/goal", body);
     current = j.id;
-    const d = card();
+    const d = card(x.who);
     d.querySelector(".gstop").onclick = () => { api("/api/agent/goal/" + encodeURIComponent(j.id) + "/stop", {}).catch(() => {}); d.querySelector(".gstat").textContent = "stopping…"; };
     const sendNote = () => { const i = d.querySelector(".gnotein"), t2 = i.value.trim(); if (!t2) return; i.value = ""; api("/api/agent/goal/" + encodeURIComponent(j.id) + "/note", { text: t2 }).then(() => { if (root.appNote) root.appNote("🎯 note given to the next step"); }).catch((e) => { if (root.appNote) root.appNote("🎯 " + e.message); }); };
     d.querySelector(".gnotebtn").onclick = sendNote;
@@ -97,7 +104,7 @@
       return v;
     };
     let v = null;
-    try { v = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("🎯 Working on the goal", watch) : await watch(); }
+    try { v = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task(x.who ? `🎨 ${x.who} is designing` : "🎯 Working on the goal", watch) : await watch(); }
     finally { current = null; }
     return summaryOf(v);
   }
@@ -108,5 +115,5 @@
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();
   setTimeout(wire, 1500);
-  root.H3Goal = Object.assign({ on, set, running, route, id: () => current }, pure);
+  root.H3Goal = Object.assign({ on, set, running, route, run, id: () => current }, pure);   // 3.407.0: run
 })(typeof window !== "undefined" ? window : globalThis);

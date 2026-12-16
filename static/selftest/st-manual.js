@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.407.0", "kevin-add", "needs Kevin's LLM for his answers - test-team407-ui clicks 🎨 Add your designer, the app's name box and checks he is made with his 22 notes; test-team407 checks the notes answer design questions");
+  M("3.407.0", "kevin-design", "needs Kevin's LLM and the image editor's models - test-team407-ui checks his DESIGN starts a 🎯 goal on his own LLM with his name on the card; test-team407 checks his prompt and the line");
+  M("3.407.0", "team-handoff", "needs the characters' LLMs - test-team407-ui checks a hand-off in the quick prompt and the prompt chat (the specialist asked Tim's own words, its tab opened); test-team407 checks nothing private is in the team");
+  M("3.407.0", "team-specialty", "a judgement on the answers - test-team407-ui types a 🎓 Specialty in the character editor and checks it is saved and shown again");
   M("3.406.0", "logs-app", "needs your phone and the new APK - the plugin was compiled against stand-ins only (test-phonelogs406); the app's sending part is tested there too");
   M("3.406.0", "logs-pc", "would forget your own texts - test-phonelogs406-ui sends test texts the app's way and clicks the 💬 / 📞 tabs, 🔎 and 🗑");
   M("3.406.0", "logs-sam", "needs Sam's LLM - test-phonelogs406 checks Sam's prompt gets them when asked and another character's never does");

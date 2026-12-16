@@ -8,6 +8,9 @@
  *  - each character card in the Video docker gets 💬 (talk to it): the chat docker comes forward with that character picked.
  *  - the conversation's recent turns ride along per character (this page's memory); the character's own memory is its history files.
  *  - the busy pill while it thinks ("🗣 Kevin is thinking" - the first word after picking a new LLM loads that model).
+ * 3.407.0 🤝 (Tim: "if we ask one character they can send us to the specialist and continue next"): a reply with a hand-off ({handoff:
+ *  {to, speaks}} - lib/characterTeam.js) gets "↪ over to Kevin" under it, then the specialist's 🗂 tab opens (H3Talk.set) and THEY are asked
+ *  Tim's own words (static/index.html chatSend again, with from = who sent him); two hops at most.
  * Pure (Node: scripts/test-mind338.js): optionsHtml(chars, picked), llmOptionsHtml(files, picked).
  */
 (function (root) {
@@ -75,16 +78,30 @@
     } catch (e) { if (add) { const x = add("assistant", "⚠ " + (e.message || e)); const w = x && x.querySelector(".who"); if (w) w.textContent = speaks(n); } if (e.need === "llm") { fillLlm(); if (l) l.focus(); } }
   }
   /** talk to the picked character: -> {text, who} for the chat (null = no character picked) */
+  let pending = null;           // 3.407.0: {from, hop} for the next route() - a hand-off's second ask
   async function route(t) {
     const n = who(); if (!n) return null;
     const T = (turns[n] = turns[n] || []);
-    const go = () => api("/api/characters/talk", { name: n, text: t, turns: T.slice(-12) });
+    const pf = pending; pending = null;
+    const go = () => api("/api/characters/talk", Object.assign({ name: n, text: t, turns: T.slice(-12) }, pf && pf.from ? { from: pf.from } : {}));
     const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task(`💬 ${speaks(n)} is typing`, go) : await go();
     if (j.speaks) SPEAKS[j.name || n] = j.speaks;
     if (!j.ok) { if (j.need === "llm") { fillLlm(); const s = $("chatTalkLlm"); if (s) s.focus(); } return { text: "⚠ " + (j.error || "no answer"), who: n, speaks: speaks(n) }; }
     T.push({ role: "user", content: t }, { role: "assistant", content: j.reply });
     if (T.length > 40) T.splice(0, T.length - 40);
-    return { text: j.reply, who: j.name || n, speaks: j.speaks || speaks(n), suggestions: j.suggestions || [], replies: j.replies || [], sources: j.sources || [], maps: j.maps || [], report: j.report || null };   // 3.399.0: 📄   // 3.393.0: 🌐  3.395.0: 🗺   // 3.385.0: ✉ reply cards   // 3.382.0: 🗂 the Assistant's event cards
+    return { text: j.reply, who: j.name || n, speaks: j.speaks || speaks(n), suggestions: j.suggestions || [], replies: j.replies || [], sources: j.sources || [], maps: j.maps || [], report: j.report || null, handoff: j.handoff || null, design: j.design || null, hop: pf ? pf.hop : 0 };   // 3.407.0: 🤝 / 🎨   // 3.399.0: 📄   // 3.393.0: 🌐  3.395.0: 🗺   // 3.385.0: ✉ reply cards   // 3.382.0: 🗂 the Assistant's event cards
+  }
+  /** 3.407.0 🤝 under the reply that passed Tim on: "↪ over to Kevin"; then the specialist's tab and Tim's own words asked again */
+  function handOff(el, r, text) {
+    const h = r && r.handoff; if (!h || !h.to) return false;
+    if (el) { const d = doc.createElement("div"); d.className = "handoff dim"; d.style.cssText = "font-size:11.5px;margin-top:4px;opacity:.8"; d.textContent = `↪ over to ${h.speaks || h.to}`; el.appendChild(d); }
+    if ((r.hop || 0) >= 2) return false;
+    root.setTimeout(() => {
+      (root.H3Talk && root.H3Talk.set ? root.H3Talk.set : set)(h.to);   // its 🗂 tab opens (ext/chatdock/chattabs.js)
+      pending = { from: r.speaks || r.who || "", hop: (r.hop || 0) + 1 };
+      if (typeof root.chatSend === "function") root.chatSend(text);
+    }, 30);
+    return true;
   }
   /** 💬 on a card: the chat docker forward, that character picked */
   function talkWith(name) {
@@ -129,5 +146,5 @@
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", wire); else wire();
   root.setTimeout(wire, 1500); root.setTimeout(wire, 5000);
-  root.H3Talk = Object.assign({ on, who, set, route, talkWith, fillChars, fillLlm, turns, speaks, selfie }, pure);   // 3.403.0: speaks(name) - the name it goes by
+  root.H3Talk = Object.assign({ on, who, set, route, talkWith, fillChars, fillLlm, turns, speaks, selfie, handOff }, pure);   // 3.407.0: handOff   // 3.403.0: speaks(name) - the name it goes by
 })(typeof window !== "undefined" ? window : globalThis);

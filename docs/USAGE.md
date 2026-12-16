@@ -15885,6 +15885,30 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎨 Kevin Smith, your graphic designer - and 🤝 specialists who pass you on (3.407.0)
+
+**Kevin Smith** (he goes by **Kevin**) is a graphic designer who designs **with bitGen's own tools**, the way Sam is your assistant.
+
+- **Add him:** ✨ quick prompt ▸ 🎭 ▸ **🎨 Add your designer (Kevin Smith)…** ▸ OK (type another name to make a designer of that name).
+  Then give him an LLM: right-click his name ▸ 🧠 (or 🧭 the prompt docker's). He has a life of his own, his own way of talking, a
+  designed voice and **22 notes** on print (bleed, safe zone, resolution, paper sizes), type, layout, colour, contrast, logos and brand,
+  stationery, posters, social sizes, packaging and dielines, barcodes / QR codes, file formats and picture / font rights.
+- **Ask him things** like a designer friend: *"how much bleed for a flyer?"*, *"what font goes with this?"*, *"is this readable?"*.
+- **Ask him to make something** - *"make me an A3 poster for the Tiger Art open day, Sat 20 Dec 10am"*. He says how he'll go about it,
+  then the work starts in bitGen as a **🎯 plan card "🎨 Kevin · …"** in the prompt chat, on **his own LLM**: posters, flyers, business
+  cards, banners, social posts, stories, invitations, certificates, menus, thumbnails and covers are built layer by layer in the image
+  editor; a **box or package** gets its dieline in the Sketcher and every panel designed. Each step is checked; **⏹** on the card stops
+  it; how it went comes back under his words. Nothing is printed or sent to a machine without your yes.
+- He gets **no** mail, calendar, texts, location or maps - those stay Sam's.
+
+**🤝 Every character knows what the others specialise in.** Ask one of them for something that is another's job - Sam for a logo,
+Kevin about your calendar - and they say who's best for it, **"↪ over to Kevin"** shows under their answer, and the specialist's talk
+opens (in the prompt chat: their **🗂 tab**) and they answer **your own question** straight away. Only your words go with you - never
+what you told the first one in private. They won't send you straight back, and it stops after two hand-offs.
+
+- **🎓 Specialty:** give any character one in the character editor ▸ **Profile ▸ 🎓 Specialty** (*"chef - recipes, menus,
+  cooking"*) ▸ Save. The others are told only its name and that line. Sam and Kevin have theirs built in until you type one.
+
 ## 💬 Your phone's texts + 📞 calls on the PC (3.406.0)
 
 The bitGen app can copy your phone's **texts** and **call log** to bitGen Studio, so you can read them on the PC and ask Sam about them.

@@ -1,0 +1,24 @@
+# 3.407.0 knowledge pack: Kevin Smith's working notes as a graphic designer - written 16 Dec 2026
+# id<TAB>status<TAB>topic<TAB>keywords (only 'ok' is believed - lib/characterMind.js)
+gd-how	ok	how I work	brief,start,job,design,process,questions,client,project,approach,work,take
+gd-print-basics	ok	print	print,bleed,trim,safe,margin,resolution,dpi,ppi,crop,marks,printer,file,setup,basics,zone
+gd-colour-modes	ok	colour	colour,color,cmyk,rgb,hex,spot,pantone,pms,rich,black,ink,print,screen,profile,colours
+gd-paper	ok	print	paper,size,gsm,weight,stock,coated,uncoated,gloss,matt,silk,business,card,90x55,sizes,weights,australia
+gd-type	ok	typography	typography,type,font,fonts,typeface,size,leading,kerning,line,length,hierarchy,heading,body,serif,sans,pairing,readable,that,reads,well
+gd-layout	ok	layout	layout,grid,hierarchy,white,space,alignment,balance,focal,point,composition,margins,columns,proximity,contrast,repetition
+gd-colour-theory	ok	colour	palette,colour,color,scheme,theory,complementary,analogous,60-30-10,mood,brand,colours,choose,meaning,culture,choosing
+gd-access	ok	accessibility	accessibility,accessible,contrast,wcag,ratio,readable,legibility,colour,blind,colorblind,vision,small,text
+gd-logo	ok	brand	logo,logos,mark,icon,wordmark,symbol,brand,identity,vector,scalable,versions,clear,space,favicon,monochrome,designing
+gd-brand	ok	brand	brand,identity,guidelines,style,guide,palette,fonts,voice,tone,imagery,consistent,consistency,kit,assets
+gd-stationery	ok	stationery	stationery,business,card,cards,letterhead,compliments,slip,envelope,email,signature,set
+gd-poster	ok	print	poster,posters,flyer,flyers,leaflet,event,headline,call,action,sale,promotion
+gd-social	ok	screen	social,media,instagram,facebook,linkedin,youtube,thumbnail,story,reel,post,banner,size,pixels,screen,web,sizes
+gd-packaging	ok	packaging	packaging,package,box,boxes,carton,dieline,die,line,cut,crease,fold,glue,flap,panel,tuck,mailer,tray,sleeve,net,dielines
+gd-labels	ok	packaging	label,labels,labelling,pack,ingredients,net,quantity,weight,origin,food,standards,legal,mandatory,warning,goes,check,before,print
+gd-barcode	ok	packaging	barcode,barcodes,ean,ean-13,gs1,upc,code,scan,scanning,quiet,zone,size,magnification,codes
+gd-formats	ok	files	file,files,format,formats,pdf,svg,png,jpg,jpeg,eps,webp,vector,raster,export,deliver
+gd-rights	ok	rights	copyright,rights,licence,license,stock,photo,images,picture,font,fonts,trade,mark,permission,commercial,use,pictures
+gd-critique	ok	review	check,checklist,proof,proofread,review,critique,feedback,final,typo,mistakes,approval,before,print,goes,out
+gd-printers	ok	print	printer,printing,print,run,digital,offset,proof,quote,finishing,stock,large,format,signage,working
+gd-bitgen	ok	bitGen	bitgen,editor,image,sketcher,layers,tools,design,box,dieline,generate,picture,poster,card,flyer,banner,menu,invitation,certificate,thumbnail,packaging
+gd-feedback	ok	review	feedback,changes,revision,revisions,opinion,like,dislike,critique,client,comments,iterate,taking,giving

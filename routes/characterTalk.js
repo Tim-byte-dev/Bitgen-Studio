@@ -25,6 +25,15 @@ function mount(app) {
       res.json({ ok: true, name: r.profile.name, made: r.made, llm_file: r.profile.llm_file || "", speaksAs: (r.profile.bitgen || {}).speaksAs || "", pack: r.pack }); }
     catch (e) { res.status(e.status || 500).json({ error: String(e.message || e) }); }
   });
+  // 3.407.0: 🎨 Kevin Smith, the graphic designer (lib/designerKevin.js) - made (or an existing character marked as the designer), his pack
+  // refreshed; GET /api/designer = who he is ("" = not made yet)
+  app.get("/api/designer", (req, res) => { try { const n = require("../lib/designerKevin").find(req.query.project || undefined); const p = n ? require("../lib/characters").readProfile(n, req.query.project || undefined) : null;
+    res.json({ name: n, speaksAs: p ? require("../lib/characterMind").speaker(p) : "" }); } catch (e) { res.status(500).json({ error: String(e.message || e) }); } });
+  app.post("/api/designer/ensure", (req, res) => {
+    try { const b = req.body || {}; const r = require("../lib/designerKevin").ensure(b.project || undefined, b.name ? String(b.name).slice(0, 80) : undefined, { speaksAs: b.speaksAs });
+      res.json({ ok: true, name: r.profile.name, made: r.made, llm_file: r.profile.llm_file || "", speaksAs: (r.profile.bitgen || {}).speaksAs || "", pack: r.pack }); }
+    catch (e) { res.status(e.status || 500).json({ error: String(e.message || e) }); }
+  });
   // 3.389.0 📱 the phone app's 🗂 Sam: a card decided there - the event (ok / move), her words, her turn (lib/assistantDecide.js)
   app.post("/api/assistant/decide", (req, res) => {
     try { res.json(require("../lib/assistantDecide").decide(req.body || {})); } catch (e) { res.status(e.status || 500).json({ error: String(e.message || e) }); }
@@ -62,7 +71,7 @@ function mount(app) {
   });
   app.post("/api/characters/talk", async (req, res) => {
     const b = req.body || {};
-    try { res.json(await M().talk(core(), { name: String(b.name || ""), text: String(b.text || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null) })); }   // 3.395.0: 📍
+    try { res.json(await M().talk(core(), { name: String(b.name || ""), text: String(b.text || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null), from: b.from ? String(b.from).slice(0, 60) : "" })); }   // 3.395.0: 📍   // 3.407.0: 🤝 from = who sent Tim here
     catch (e) { send(res, e); }
   });
   app.post("/api/characters/llm", (req, res) => {

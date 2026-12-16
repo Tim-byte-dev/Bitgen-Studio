@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.407.0": [
+      {
+        "id": "kevin-add",
+        "text": "✨ quick prompt ▸ 🎭 ▸ 🎨 Add your designer (Kevin Smith)… ▸ OK. Right-click his name ▸ 🧠 give him an LLM (or 🧭 the prompt docker's). Ask him a design question - \"how much bleed for a flyer?\", \"what size is a business card?\" - he answers like a person, from his 22 notes.",
+        "where": "✨ quick prompt ▸ 🎭"
+      },
+      {
+        "id": "kevin-design",
+        "text": "Ask Kevin to make something with the words on it: \"make me an A3 poster for the Tiger Art open day, Sat 20 Dec 10am\". He says how he'll go about it, then a 🎯 plan card \"🎨 Kevin · …\" runs in the prompt chat on HIS LLM and the image editor gets the layers; how it went comes back under his words. ⏹ on the card stops it.",
+        "where": "✨ quick prompt / prompt chat (🗣 Kevin)"
+      },
+      {
+        "id": "team-handoff",
+        "text": "Ask Sam for a logo (or ask Kevin what's on your calendar): they say who's best for it, \"↪ over to Kevin\" shows under their words, Kevin's talk opens (in the prompt chat: his 🗂 tab) and he answers YOUR question. Sam's mail / calendar / texts never go with it.",
+        "where": "✨ quick prompt / prompt chat"
+      },
+      {
+        "id": "team-specialty",
+        "text": "Character editor ▸ Profile ▸ 🎓 Specialty: give another character one (\"chef - recipes, menus, cooking\") ▸ Save. Ask Sam or Kevin for a recipe - they send you to that character, who carries on.",
+        "where": "🎬 Video docker ▸ Characters ▸ a card ▸ Profile"
+      }
+    ],
     "3.406.0": [
       {
         "id": "logs-app",

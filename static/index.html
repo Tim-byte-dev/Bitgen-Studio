@@ -1721,6 +1721,11 @@
            when you talk with it, it may search the web and read pages - with Settings ▸ General ▸ 🌐 Web search's engine -->
       <label>Internet</label><label id="chWebRow" style="display:flex;gap:6px;align-items:center;font-size:12px"
         title="When you talk with this character it may search the web and read pages before it answers - with the search engine in Settings ▸ General ▸ 🌐 Web search for the LLM (Brave, SearXNG or the 🦊 real browser). It only searches and reads; nothing is downloaded, installed or run. Coles', Woolworths' and Grocerize's pages are never read. Your location, maps and ✉ mail stay with your assistant (Sam) only - never another character (3.401.0)."><input id="chWeb" type="checkbox" style="width:auto"> 🌐 Can search the web <span class="dim">(Settings ▸ General ▸ 🌐 Web search)</span></label>
+      <!-- 3.407.0 (Tim: "let the other characters know what the others specialize in, so if we ask one character they can send us to the
+           specialist and continue next"): what this character is best at - every other character is told (lib/characterTeam.js) -->
+      <label>Specialty</label><input id="chSpecialty" type="text" maxlength="300"
+        placeholder="What they're best at - e.g. chef: recipes, menus, cooking"
+        title="🎓 What this character is best at. Every other character is told (only the name and this line - nothing private), so when you ask one of them for this kind of job they send you here and this character carries on with your question. Empty = not a specialist (Sam and Kevin have theirs built in until you type one).">
     </div>
     <!-- 3.401.0: 🧠 the thesis parts (static/charmind.js fills them) -->
     <div id="chTabAssets" class="chtab" data-mind="assets" style="display:none"></div>
@@ -10255,6 +10260,10 @@ async function chatSend(text) {
         if (el && r.sources && r.sources.length && window.H3Assistant) H3Assistant.sources(el, r.sources);   // 3.393.0: 🌐 where it came from
         if (el && r.maps && r.maps.length && window.H3Assistant && H3Assistant.maps) H3Assistant.maps(el, r.maps);   // 3.395.0: 🗺 the route
         if (el && r.report && window.H3Assistant && H3Assistant.report) { H3Assistant.report(el, r.report); H3Assistant.openReport(r.report); }   // 3.399.0: 📄 her report
+        if (r.handoff && H3Talk.handOff) H3Talk.handOff(el, r, t);   // 3.407.0: 🤝 the specialist's tab opens and they are asked (ext/promptdock/pttalk.js)
+        else if (r.design && window.H3Goal && H3Goal.run) {          // 3.407.0: 🎨 Kevin designs it - a 🎯 goal on his own LLM (lib/designerKevin.js)
+          const out = await H3Goal.run(r.design.brief, { llm_file: r.design.llm || "", who: r.speaks || r.who });
+          const e2 = chatAdd("assistant", out); const w2 = e2 && e2.querySelector(".who"); if (w2) w2.textContent = r.speaks || r.who; }
         return; }
     }
     /* 3.335.0: 🎯 Goal mode takes the message first - planned and done step by step (ext/promptdock/ptgoal.js, lib/goalAgent.js) */

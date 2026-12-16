@@ -42,12 +42,15 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => { if (!H3QuickPrompt.isOpen()) H3QuickPrompt.toggle(true); }); await p.waitForTimeout(500);
     await ev(() => H3QuickPrompt.fillWho(true)); await p.waitForTimeout(400);
     const opts = await ev(() => [...document.getElementById("qpWho").options].map((o) => o.value + "=" + o.textContent));
-    check("🎭 ▾ has 🗂 Add your assistant (Samantha Guy)… just before ＋ Add new / ⤓ Import", opts.slice(-3).join("|") === "__assistant=🗂 Add your assistant (Samantha Guy)…|__new=＋ Add new character…|__import=⤓ Import character…", opts.slice(-3));
+    // 3.407.0: 🎨 Add your designer (Kevin Smith)… sits between them while no designer is made
+    const o3 = opts.filter((x) => !/^__designer=/.test(x));
+    check("🎭 ▾ has 🗂 Add your assistant (Samantha Guy)… just before ＋ Add new / ⤓ Import (🎨 Add your designer between, 3.407.0)", o3.slice(-3).join("|") === "__assistant=🗂 Add your assistant (Samantha Guy)…|__new=＋ Add new character…|__import=⤓ Import character…", opts.slice(-4));
     // 3.383.1 (Tim: "i don't see when i can add sam"): the 🎭 box is clicked like a person does - it opens OUR list (static/qpwho.js), not the <select>
     await p.locator("#qpWho").click();
     await p.waitForSelector("#qpWhoPop", { timeout: 4000 });
     const pop = await ev(() => [...document.querySelectorAll("#qpWhoPop [data-who]")].map((r) => r.dataset.who + "=" + r.textContent.trim()));
-    check("a click on 🎭 opens the list with 🗂 Add your assistant (Samantha Guy)… just before ＋ Add new / ⤓ Import", pop.slice(-3).map((x) => x.split("=")[0]).join() === "__assistant,__new,__import" && /🗂 Add your assistant \(Samantha Guy\)…/.test(pop.slice(-3)[0]), pop);
+    const p3 = pop.filter((x) => !/^__designer=/.test(x));   // 3.407.0
+    check("a click on 🎭 opens the list with 🗂 Add your assistant (Samantha Guy)… just before ＋ Add new / ⤓ Import", p3.slice(-3).map((x) => x.split("=")[0]).join() === "__assistant,__new,__import" && /🗂 Add your assistant \(Samantha Guy\)…/.test(p3.slice(-3)[0]), pop);
     await p.locator('#qpWhoPop [data-who="__assistant"]').click();
     await p.waitForSelector("#askdlg[open]", { timeout: 4000 });
     const box = await ev(() => ({ t: document.getElementById("ask_title").textContent, l: document.getElementById("ask_label").textContent, v: document.getElementById("ask_input").value }));

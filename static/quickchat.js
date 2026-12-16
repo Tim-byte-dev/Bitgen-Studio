@@ -120,7 +120,8 @@
     const names = [...new Set((chars || []).map((c) => String((c && c.name) || c || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     return `<option value=""${picked ? "" : " selected"}>💬 bitGen assistant</option>`
       + (names.length ? `<optgroup label="🎭 Your characters - specialists">${names.map((n) => `<option value="${e(n)}"${n === picked ? " selected" : ""}>🎭 ${e(n)}</option>`).join("")}</optgroup>` : "")
-      + ((chars || []).some((c) => c && c.assistant) ? "" : `<option value="__assistant">🗂 Add your assistant (Samantha Guy)…</option>`)   // 3.385.0: not once she is made   // 3.383.0 (Tim: "let the quickprompt docker add the new assistant call her Samantha Guy")
+      + ((chars || []).some((c) => c && c.assistant) ? "" : `<option value="__assistant">🗂 Add your assistant (Samantha Guy)…</option>`)
+      + ((chars || []).some((c) => c && c.designer) ? "" : `<option value="__designer">🎨 Add your designer (Kevin Smith)…</option>`)   // 3.407.0 (Tim: "can i get a graphic designer character made(Kevin Smith)")   // 3.385.0: not once she is made   // 3.383.0 (Tim: "let the quickprompt docker add the new assistant call her Samantha Guy")
       + `<option value="__new">＋ Add new character…</option><option value="__import">⤓ Import character…</option>`;
   }
   const api = { CTX, TYPES, HOSTS, promptOf, ctxFromIds, typesFor, startCtx, gmOf, readLines, clampIn, IE_OPS, editOptions, whoOptions, actsShown };
@@ -208,12 +209,13 @@
       if (v === "__new") { w.value = S.who; addNew(); return; }
       if (v === "__import") { w.value = S.who; importChars(); return; }
       if (v === "__assistant") { w.value = S.who; addAssistant(); return; }
+      if (v === "__designer") { w.value = S.who; addDesigner(); return; }   // 3.407.0
       setWho(v);
     };
     // 3.352.0 (Tim: "Add right click context next to a characters name in the dropdown (llmchat) to edit the character, add llm dropdown
     // to use for that character, add \"use Prompt Docker LLM\" to the list"): our own list (right-click a name: ✏ edit, 🧠 its LLM) - static/qpwho.js
-    if (root.H3QpWho) root.H3QpWho.attach({ sel: w, llm: $("qpLlm"), chars: () => S.chars || [], assistants: () => S.assistants || [], speaks: (n) => ((S.speaks || {})[n]) || n, who: () => S.who, fill: () => fillWho(true), say, llmName,
-      pick: (v) => { if (v === "__new") addNew(); else if (v === "__import") importChars(); else if (v === "__assistant") addAssistant(); else setWho(v); } });   // 3.383.1: 🗂 from our list too
+    if (root.H3QpWho) root.H3QpWho.attach({ sel: w, llm: $("qpLlm"), chars: () => S.chars || [], assistants: () => S.assistants || [], designers: () => S.designers || [], speaks: (n) => ((S.speaks || {})[n]) || n, who: () => S.who, fill: () => fillWho(true), say, llmName,
+      pick: (v) => { if (v === "__new") addNew(); else if (v === "__import") importChars(); else if (v === "__assistant") addAssistant(); else if (v === "__designer") addDesigner(); else setWho(v); } });   // 3.383.1: 🗂 from our list too
     fillWho();
     if (root.H3QpWho && S.who) root.H3QpWho.fillLlm(S.who);
     setCtx(S.auto ? S.last : LS.get("ctx", "general"), true);
@@ -224,7 +226,8 @@
     const w = $("qpWho"); if (!w || (!force && Date.now() - fillAt < 3000)) return; fillAt = Date.now();
     let L = []; try { L = (await (await root.fetch("/api/characters")).json()).characters || []; } catch (e) { return; }
     S.speaks = {}; L.forEach((c) => { S.speaks[c.name] = (c.bitgen && c.bitgen.speaksAs) || c.name; });   // 3.386.0: "Sam is typing…"
-    S.chars = L.map((c) => c.name); S.assistants = L.filter((c) => c.assistant).map((c) => c.name);   // 3.385.0: 🗂 shown by name once made
+    S.chars = L.map((c) => c.name); S.assistants = L.filter((c) => c.assistant).map((c) => c.name);
+    S.designers = L.filter((c) => c.designer).map((c) => c.name);   // 3.407.0: 🎨 Kevin   // 3.385.0: 🗂 shown by name once made
     if (doc.activeElement === w && !force) { const keep = w.value; w.innerHTML = whoOptions(L, S.who); w.value = keep; return; }
     w.innerHTML = whoOptions(L, S.who);
     if (S.who && !S.chars.includes(S.who)) setWho("");
@@ -234,8 +237,23 @@
     ["qpSelfie", "qpVSelfie"].forEach((id) => { const b = $(id); if (b) b.hidden = !S.who; });   // 3.403.0: only while talking to a specialist
     const w = $("qpWho"); if (w && w.value !== S.who) { if (![...w.options].some((o) => o.value === S.who)) w.innerHTML = whoOptions((S.chars || []).concat(S.who ? [S.who] : []), S.who); w.value = S.who; }
     const t = $("qpText"); if (t) t.placeholder = S.who ? `Enter = ask ${S.who} · Shift+Enter = new line · ✨ = generate` : "Enter = chat · Shift+Enter = new line · ✨ = generate";
-    say(S.who ? `🎭 ${S.who} answers now - its own LLM, persona and memory (right-click the name: ✏ edit, 🧠 its LLM)` : ""); load();
+    say(S.who ? `🎭 ${S.who} answers now - its own LLM, persona and memory (right-click the name: ✏ edit, 🧠 its LLM)` : ""); const loaded = load();
     if (root.H3QpWho) root.H3QpWho.fillLlm(S.who);                         // 3.352.0 🧠
+    return loaded;   // 3.407.0: a hand-off waits for the specialist's talk to load before it asks
+  }
+  /** 3.407.0 🎨 make (or find) the designer - Kevin Smith, a graphic designer who designs with bitGen's tools (lib/designerKevin.js) -
+   *  and talk with him here; a name typed instead makes a designer of that name */
+  async function addDesigner() {
+    const q = "Your graphic designer's name (logos, stationery, posters, packaging - he designs them in the image editor and the Sketcher; Kevin Smith knows print, type, colour and packaging):";
+    const nm = typeof root.askText === "function" ? await root.askText("🎨 Your designer", q, "Kevin Smith") : root.prompt ? root.prompt(q, "Kevin Smith") : "Kevin Smith";
+    if (nm == null || !String(nm).trim()) return null;
+    try {
+      const go = async () => { const r = await root.fetch("/api/designer/ensure", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: String(nm).trim() }) }); const j = await r.json(); if (!r.ok || j.ok === false) throw new Error(j.error || "HTTP " + r.status); return j; };
+      const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("🎨 making your designer", go) : await go();
+      await fillWho(true); setWho(j.name);
+      say(`🎨 ${j.speaksAs || j.name} is ${j.made ? "here" : "ready"}${j.pack && j.pack.entries ? ` - ${j.pack.entries} notes on print, type, colour, brand and packaging` : ""}${j.llm_file ? "" : " - pick his 🧠 LLM (right-click his name)"}`);
+      return j;
+    } catch (e) { say("🎨 " + (e.message || e), true); return null; }
   }
   /** ＋ Add new character: the Video docker's NEW (its dialog) */
   /** 3.383.0 🗂 make (or find) the assistant - Samantha Guy, called Sam, who knows the college + ACT employment law (lib/assistantCal.js) -
@@ -349,22 +367,27 @@
     catch (e) { S.msgs = []; paint(); }
   }
   /** 3.386.0 / 3.388.0: a character's name tag ("🗂 Sam") and a bubble's words ("Sam is typing" + dots while it answers) */
-  function bubbleTag(m) { return m.who && m.role === "assistant" ? `<span class="qptag" title="${esc(m.who)}">${(S.assistants || []).includes(m.who) ? "🗂" : "🎭"} ${esc(((S.speaks || {})[m.who]) || m.who)}</span>` : ""; }
+  function bubbleTag(m) { return m.who && m.role === "assistant" ? `<span class="qptag" title="${esc(m.who)}">${(S.assistants || []).includes(m.who) ? "🗂" : (S.designers || []).includes(m.who) ? "🎨" : "🎭"} ${esc(((S.speaks || {})[m.who]) || m.who)}</span>` : ""; }
   function bubbleText(m) {
     if (m.thinking && m.who && !m.text) return `${esc(((S.speaks || {})[m.who]) || m.who)} is typing<span class="qptyping" aria-hidden="true"><i></i><i></i><i></i></span>`;
     return esc(m.text || (m.thinking ? "…thinking" : ""));
+  }
+  /** 3.407.0: "↪ over to Kevin" under a reply that passed Tim on; "🎨 designing: …" under the designer's reply that started a design */
+  function extra(m) {
+    return (m.handoff ? `<div class="qphand dim" style="font-size:11.5px;margin-top:3px">↪ over to ${esc(m.handoff.speaks || m.handoff.to)}</div>` : "")
+      + (m.design ? `<div class="qpdesign dim" style="font-size:11.5px;margin-top:3px">🎨 designing in bitGen: ${esc(m.design.brief)}${m.design.summary ? "<br>" + esc(m.design.summary) : " - the plan is in the prompt chat"}</div>` : "");
   }
   function bubble(m, i) {
     const cp = `<button type="button" class="ghost" data-qp="copy" data-i="${i}" title="Copy this message">⧉ Copy</button>`;
     // 3.388.0 (Tim: "when having a chat with a character including sam, don't use copy,retry,generate this buttons, only use these in
     // image,music or video modes, not llm mode"): a talk is a talk - no buttons under it
     const media = m.media && root.H3Selfie ? root.H3Selfie.mediaHtml(m.media) : "";   // 3.403.0: 🤳 the selfie under her words
-    if (!actsShown(($("qpType") || {}).value, S.who)) return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.thinking ? " thinking" : ""}${m.note ? " note" : ""}" data-i="${i}">${bubbleTag(m)}<span class="qptx">${bubbleText(m)}</span>${media}</div>`;
+    if (!actsShown(($("qpType") || {}).value, S.who)) return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.thinking ? " thinking" : ""}${m.note ? " note" : ""}" data-i="${i}">${bubbleTag(m)}<span class="qptx">${bubbleText(m)}</span>${media}${extra(m)}</div>`;
     const acts = m.role === "assistant" ? (m.text && !m.thinking ? `<div class="qpacts"><button type="button" class="ghost" data-qp="gen" data-i="${i}" title="Generate from this reply (its prompt fence, else all of it) - the kind and style below">✨ Generate this</button><button type="button" class="ghost" data-qp="edit" data-i="${i}" title="Put its prompt in the box to change it first">✎</button>${cp}</div>` : "")
       : `<div class="qpacts mine"><button type="button" class="ghost" data-qp="retry" data-i="${i}" title="${m.gen ? "Make it again - the same kind (" + esc(TYPES[m.gen.type] || m.gen.type) + "), the style picked now" : "Ask this again"}">↻ Retry</button>${cp}</div>`;
     if (m.need) return `<div class="qpm assistant" data-i="${i}"><span class="qptx">${esc(m.text)}</span><div class="qpacts"><button type="button" class="ghost" data-qp="usellm" data-i="${i}" title="Give ${esc(m.need)} the LLM picked in the prompt docker as its own (you can change it later - 🧠 beside its name in the chat docker), then ask again">🧠 Use ${esc(llmName() || "the prompt docker's LLM")} for ${esc(m.need)}</button></div></div>`;   // 3.348.0
     const tag = m.who && m.role === "assistant" ? bubbleTag(m) : m.gen ? `<span class="qptag">${esc(TYPES[m.gen.type] || m.gen.type)}${m.gen.layers && m.gen.layers.length ? " · ▦ " + esc(m.gen.layers.join(", ")) : ""}${m.gen.style ? " · " + esc(m.gen.style) : ""}${m.gen.to ? " → " + esc(m.gen.to) : ""}</span>` : "";
-    return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.gen ? " gen" : ""}${m.thinking ? " thinking" : ""}" data-i="${i}">${tag}<span class="qptx">${bubbleText(m)}</span>${media}${acts}</div>`;
+    return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.gen ? " gen" : ""}${m.thinking ? " thinking" : ""}" data-i="${i}">${tag}<span class="qptx">${bubbleText(m)}</span>${media}${extra(m)}${acts}</div>`;
   }
   /** ↻ Retry: a chat turn asked again; a generate made again (its kind picked back if this docker has it) */
   function retry(m) {
@@ -420,7 +443,8 @@
   async function talk(t) {
     const name = S.who, key = convo();
     S.msgs.push({ role: "user", text: t }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();
-    const go = async () => { const r = await root.fetch("/api/quick/talk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, text: t, llm_file: llmName() }) }); return r.json()   /* 3.352.0: the prompt docker's pick, for 🧭 */.catch(() => ({ ok: false, error: "HTTP " + r.status })); };
+    const from = S.from || "", hop = S.hop || 0; S.from = ""; S.hop = 0;   // 3.407.0: 🤝 who passed Tim here (one message only)
+    const go = async () => { const r = await root.fetch("/api/quick/talk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, text: t, llm_file: llmName(), from }) }); return r.json()   /* 3.352.0: the prompt docker's pick, for 🧭 */.catch(() => ({ ok: false, error: "HTTP " + r.status })); };
     let j;
     try { j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("💬 " + (((S.speaks || {})[name]) || name) + " is typing", go) : await go(); } catch (e) { j = { ok: false, error: e.message || String(e) }; }
     me.thinking = false;
@@ -428,7 +452,28 @@
     else if (j && j.need === "llm") { Object.assign(me, { text: "🧠 " + (j.error || name + " has no LLM of its own yet"), need: name, ask: t }); say(""); }
     else { me.text = "⚠ " + ((j && j.error) || "no answer"); say(name + " did not answer", true); }
     S.busy = false; if (key === convo()) paint();
+    if (j && j.ok && j.handoff) handOff(me, j, t, hop);          // 3.407.0: 🤝 the specialist carries on
+    else if (j && j.ok && j.design) design(me, j, key);          // 3.407.0: 🎨 Kevin designs it
     return me.text;
+  }
+  /** 3.407.0 🤝 (Tim: "if we ask one character they can send us to the specialist and continue next"): the specialist's talk opens here and
+   *  it is asked Tim's OWN words (never the first character's paraphrase - nothing private rides along); two hops at most */
+  async function handOff(me, j, t, hop) {
+    me.handoff = j.handoff; paint();
+    if (hop >= 2 || !j.handoff.to) return;
+    say(`↪ ${j.speaks || j.name} passed you to ${j.handoff.speaks || j.handoff.to}`);
+    try { await setWho(j.handoff.to); } catch (e) { /* the talk still goes */ }
+    S.from = j.speaks || j.name || ""; S.hop = hop + 1;
+    return send(t);
+  }
+  /** 3.407.0 🎨 the designer's DESIGN line: a 🎯 goal on his own LLM (ext/promptdock/ptgoal.js H3Goal.run - its plan card is in the prompt chat);
+   *  how it went comes back under his words here */
+  async function design(me, j, key) {
+    me.design = { brief: j.design.brief }; paint();
+    if (!root.H3Goal || !root.H3Goal.run) { me.design.summary = "the prompt docker is not loaded - open it to let him design"; paint(); return; }
+    say(`🎨 ${j.speaks || j.name} is designing - follow the plan in the prompt chat (⏹ stops it)`);
+    let out = ""; try { out = await root.H3Goal.run(j.design.brief, { llm_file: j.design.llm || "", who: j.speaks || j.name }); } catch (e) { out = "⚠ " + (e.message || e); }
+    me.design.summary = String(out || "").split("\n")[0]; if (key === convo()) paint();
   }
   async function useLlm(m) {
     const f = llmName(); if (!f) { say("pick an LLM in the prompt docker first", true); return false; }
@@ -595,7 +640,7 @@
     const go = () => { panel(); if (!docked() && $("tQp")) $("tQp").onclick = () => toggle(); };
     if (root.SecFloat && root.DockFloat) go(); else { let n = 0; const wait = () => (root.SecFloat && root.DockFloat) || n++ > 60 ? go() : setTimeout(wait, 100); wait(); }
   }
-  root.H3QuickPrompt = Object.assign({ toggle, isOpen, send, generate, setCtx, routed, layerRefs, dropRefs, retry, copy, lockIn, hostEl, state: () => S, setWho, fillWho, addNew, importChars }, api);
+  root.H3QuickPrompt = Object.assign({ toggle, isOpen, send, generate, setCtx, routed, layerRefs, dropRefs, retry, copy, lockIn, hostEl, state: () => S, setWho, fillWho, addNew, importChars, addDesigner }, api);   // 3.407.0: addDesigner
   root.H3LLMChat = root.H3QuickPrompt;                                       // 3.348.0: its new name
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot); else boot();
 })(typeof window !== "undefined" ? window : globalThis);
