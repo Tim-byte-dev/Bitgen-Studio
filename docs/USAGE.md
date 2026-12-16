@@ -15885,6 +15885,23 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🪟 Windows in a box · 🪛 inner packing (inserts with cut-outs) (3.415.0)
+
+📏 Sketcher ▸ 📐 **Box generator**:
+
+- **🪟 Window** - *in the front*, *in the top* (a tuck end carton's or a hinged box's top, a tray's base) or *in the lid* (a tray made
+  with ☑ + a lid: the window goes in the lid). Its size is a share of the panel (0.1 - 0.95 of its width × its height), **rounded**
+  corners or an **oval**; it always stays 11 mm inside the panel - clear of the folds, with room for the film. The window is a hole
+  through the blank (you see into the folded box in 📦 Net & mockup), and a **green glue line** 6 mm round it shows where a clear
+  film (acetate) patch is glued on the inside.
+- **Inner packing** - a tray with ☑ **+ an insert** also makes an **Insert**: a card deck 1 mm smaller than the tray's inside, standing
+  on four legs (**at** how many mm high) with **cut-outs** that hold the products - **Slots** (long, rounded ends - screwdrivers,
+  brushes, pens), **Rectangles**, or **Round holes** (bits, vials, lipsticks): how many (×), how **long** and how **wide** (a round
+  hole's diameter). Slots and rectangles lie side by side across the box, round holes in a row along it. If they do not fit, it says
+  why. The style **Insert - inner packing** makes one on its own (L × W = the box's inside, H = how high it stands).
+- Templates: **🪛 Screwdriver set** (a tray, its lid with a window, a 5-slot insert), **🪟 Window carton** (a tuck end carton with a
+  front window), **🔩 Bit box** (a small tray, its lid with a window, an insert of 8 round holes).
+
 ## ✔ The box's safe zone · ▥ a real barcode on the box (3.414.0)
 
 In the image editor, a box from the Sketcher (📦 Net & mockup ▸ 🎨 Design in the editor, or File ▸ 📦 Design a Box from a Brief…)

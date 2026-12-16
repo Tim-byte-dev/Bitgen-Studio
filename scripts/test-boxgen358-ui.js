@@ -72,7 +72,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.click('#bgDlg [data-tpl="drawer"]');
     const tpf = await ev(() => { const d = document.getElementById("bgDlg"), v = (k) => { const e = d.querySelector(`[data-bg="${k}"]`); return e.type === "checkbox" ? e.checked : e.value; };
       return { style: v("style"), L: v("L"), sleeve: v("sleeve"), shown: !d.querySelector(".bgsleeve").hidden, n: d.querySelectorAll("[data-tpl]").length }; });
-    check("3.410.0 📐 Templates: 13 of them (3.413.0: + 7); 🗄 Drawer box fills tray 100 × 70 × 30 with ☑ + a sleeve", tpf.n === 13 && tpf.style === "tray" && tpf.L === "100" && tpf.sleeve === true && tpf.shown, tpf);
+    check("3.410.0 📐 Templates: 16 of them (3.413.0: + 7, 3.415.0: + 3); 🗄 Drawer box fills tray 100 × 70 × 30 with ☑ + a sleeve", tpf.n === 16 && tpf.style === "tray" && tpf.L === "100" && tpf.sleeve === true && tpf.shown, tpf);
     await p.click("#bgMake"); await idle(); await p.waitForTimeout(800);
     const S3 = (await solids()).slice(n1);
     check("…📐 Make: the tray and its drawer sleeve (1 mm bigger than the tray's outside, as long as it)", S3.length === 2 && S3[0].bg.style === "tray" && S3[1].bg.style === "sleeve" && S3[1].bg.L === 72 && S3[1].bg.H === 101, S3.map((x) => x.bg));
@@ -80,6 +80,16 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.click('#bgDlg [data-tpl="mailer"]'); await p.click("#bgMake"); await idle(); await p.waitForTimeout(800);
     const S4 = (await solids()).slice(n1 + 2);
     check("…📮 Mailer: one blank, style mailer in E-flute", S4.length === 1 && S4[0].bg.style === "mailer" && S4[0].sheet.t === 1.5, S4.map((x) => x.bg));
+    // 3.415.0: 🪛 Screwdriver set - a tray, its lid WITH A WINDOW, an insert with 5 slots; the holes go through the 3D blanks
+    const n2 = (await solids()).length;
+    await ev(() => document.getElementById("ppT_boxgen").click()); await p.waitForSelector("#bgDlg[open]", { timeout: 10000 });
+    await p.click('#bgDlg [data-tpl="screwdriver"]');
+    const sv = await ev(() => { const d = document.getElementById("bgDlg"); return { cuts: !d.querySelector(".bgcuts").hidden, win: !d.querySelector(".bgwin").hidden, ins: d.querySelector('[data-bg="insert"]').checked }; });
+    if (process.env.SHOT) await p.locator("#bgDlg").screenshot({ path: process.env.SHOT });
+    await p.click("#bgMake"); await idle(); await p.waitForTimeout(1200);
+    const S5 = await ev((k) => H3PushPull.state.M.solids.slice(k).map((so) => ({ name: so.name, bg: so.boxgen, holes: (((so.sk || {}).prim || {}).shapeProfiles || [{}])[0].holes.length })), n2);
+    check("3.415.0 🪛 Screwdriver set: the window + cut-out fields shown; 📐 Make = the tray, its lid with a window (1 hole) and the insert (5 cut-outs through its deck)",
+      sv.cuts && sv.win && sv.ins && S5.length === 3 && S5[0].bg.style === "tray" && S5[0].holes === 0 && S5[1].bg.win === "top" && S5[1].holes === 1 && S5[2].bg.style === "insert" && S5[2].holes === 5, { sv, S5 });
     // the editor: live preview, rounded folds, splitter, float
     await ev((id) => { const so = H3PushPull.state.M.solids.find((x) => x.id === id); return window.PPNet.open(so); }, box.id);
     await p.waitForFunction(() => document.getElementById("pnWin") && window.PPNet.state.net, null, { timeout: 30000 }); await p.waitForTimeout(600);

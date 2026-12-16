@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.415.0": [
+      {
+        "id": "box-window",
+        "text": "📏 Sketcher ▸ 📐 Box generator: 🪟 Window in the front (or the top / the lid) - its size as shares of the panel, rounded or oval; the preview shows the hole and the film's green glue line; 📐 Make, then 📦 Net & mockup: you can see into the folded box",
+        "where": "📏 Sketcher ▸ Shapes ▸ 📐"
+      },
+      {
+        "id": "box-insert",
+        "text": "Templates ▸ 🪛 Screwdriver set: a tray, its lid with a window and an INSERT - a card deck on four legs with 5 slots for the screwdrivers (change how many, how long, how wide, how high it stands); 🔩 Bit box = round holes. Print the insert's net, fold its legs down, put it in the tray",
+        "where": "📐 Box generator ▸ Templates"
+      }
+    ],
     "3.414.0": [
       {
         "id": "box-safezone",

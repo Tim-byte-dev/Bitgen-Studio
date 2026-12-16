@@ -25,7 +25,7 @@ check("rsc: 8 flaps (4 top, 4 bottom) half the width deep - the long ones meet i
 const py = G.netOf({ style: "pyramid", L: 80, W: 80, H: 80 });
 check("pyramid: 4 walls at 180 - atan(H / half the base) (116.6° for 80 × 80 × 80), 4 glue tabs", py.bends.filter((b) => b.kind === "wall").every((b) => Math.abs(b.angle - (180 - Math.atan2(80, 40.25) * 180 / Math.PI)) < 0.1) && py.bends.filter((b) => b.kind === "tab").length === 4);
 const ids = G.TEMPLATES.map((x) => x.id);
-check("13 templates now: + shipping carton, pizza, shoe, bottle, jewellery drawer, pyramid, cube - each a valid box", ids.length === 13 && ["shipping", "pizza", "shoe", "bottle", "jewel", "pyramid", "cube"].every((k) => ids.includes(k)) && G.TEMPLATES.every((x) => G.check(x.spec) === "" && !!G.netOf(x.spec)), ids);
+check("13 templates in 3.413.0 (more later): + shipping carton, pizza, shoe, bottle, jewellery drawer, pyramid, cube - each a valid box", ids.length >= 13 && ["shipping", "pizza", "shoe", "bottle", "jewel", "pyramid", "cube"].every((k) => ids.includes(k)) && G.TEMPLATES.every((x) => G.check(x.spec) === "" && !!G.netOf(x.spec)), ids);
 check("the shipping carton is B-flute RSC, the shoe box has its lid, the jewellery drawer its sleeve", G.TEMPLATES.find((x) => x.id === "shipping").spec.style === "rsc" && G.TEMPLATES.find((x) => x.id === "shoe").spec.lid && G.TEMPLATES.find((x) => x.id === "jewel").spec.sleeve);
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

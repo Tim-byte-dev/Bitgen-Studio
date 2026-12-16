@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.415.0", "box-window", "test-boxwin415 checks the hole sits in its panel clear of the folds with the film line round it; seeing into the folded mockup is for a person");
+  M("3.415.0", "box-insert", "test-boxgen358-ui makes the 🪛 Screwdriver set (3 solids, the holes through the lid and the insert); test-boxwin415 folds the insert into the tray's size; a real one is for a person");
   M("3.414.0", "box-safezone", "test-boxdesign360-ui runs File ▸ ✔ Check the box on a designed box and reads the report; test-boxcheck414 checks the near / over-the-edge maths on upright and turned panels");
   M("3.414.0", "box-barcode", "scanning a printed box is for a person - test-boxdesign360-ui types an EAN-13 into the app's box and finds the code in the Barcode area, the placeholder hidden");
   M("3.413.0", "box-templates-2", "test-boxtpl413 folds every new style shut; test-boxgen358-ui clicks the Templates row (13 of them); looking at the mockups is for a person");
