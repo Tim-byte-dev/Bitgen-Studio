@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.418.0": [
+      {
+        "id": "home-places",
+        "text": "Character editor ▸ 🏠 Home & places: Accommodation (what it is | where, how big, who with) and the 🗺 Places table - a place, km, and 🚶 🚌 🚆 🚗 ✈ minutes; type one time (or the km) and the others are worked out (~), - = no way to go like that",
+        "where": "Video ▸ characters ▸ ✏ a character ▸ 🏠 Home & places"
+      },
+      {
+        "id": "lets-go",
+        "text": "Talk to a specialist: \"let's go\" - they ask how (walk, drive, bus, train or fly); answer \"drive\" (or say \"let's go for a drive\" / \"get in the car\" straight away). A few minutes later: \"there's a corner shop here\" - they note how long it took; \"we're home\" ends it. Open 🏠 Home & places: the corner shop with the timed drive and the rest worked out",
+        "where": "✨ quick prompt / prompt chat ▸ talk"
+      }
+    ],
     "3.417.0": [
       {
         "id": "own-only",

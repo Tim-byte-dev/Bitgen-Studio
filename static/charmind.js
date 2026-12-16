@@ -7,14 +7,39 @@
  * format; its LLM reads them on every turn (lib/characterMind.js). A note row = thing | detail | date; it saves itself (on leaving a box,
  * ✕, ＋) - "✓ saved". Knowledge: Tim's entries are believed at once; 🌱 what it proposed waits for ✓ / ✕. History: the dated days,
  * 🔍 search, a day's talk, 🗑 forget a day (asked twice - kept in history/forgotten/, never recalled).
- *   open(host, tab, name)   tab = assets | wardrobe | goals | fantasies | mistakes | more | knowledge | history; name "" = not saved yet
+ *   3.418.0: 🏠 Home & places - Accommodation + the 🗺 Places table (place, km, 🚶 🚌 🚆 🚗 ✈ minutes; ~ = worked out - cellsOf / detailFrom)
+ *   open(host, tab, name)   tab = assets | home | wardrobe | goals | fantasies | mistakes | more | knowledge | history; name "" = not saved yet
  */
 (function (root) {
   "use strict";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const TABS = { assets: "🎒 Assets", wardrobe: "👗 Wardrobe", goals: "🎯 Goals", fantasies: "💭 Fantasies", mistakes: "✏ Mistakes", more: "🧠 More notes", knowledge: "📚 Knowledge", history: "🕘 History" };
+  const TABS = { assets: "🎒 Assets", home: "🏠 Home & places", wardrobe: "👗 Wardrobe", goals: "🎯 Goals", fantasies: "💭 Fantasies", mistakes: "✏ Mistakes", more: "🧠 More notes", knowledge: "📚 Knowledge", history: "🕘 History" };
   const PH = { "mistakes.info": ["what they got wrong", "what is right"], "assets.info": ["a thing they own", "detail"], "wardrobe.info": ["what they wear", "when / colour / detail"],
-    "fantasies.info": ["a daydream", "detail"], "goals.info": ["a goal", "by when / why"], "family.info": ["name", "who they are"], "places.info": ["a place", "how far / what it is"] };
+    "fantasies.info": ["a daydream", "detail"], "goals.info": ["a goal", "by when / why"], "family.info": ["name", "who they are"], "places.info": ["a place", "how far / what it is"], "accommodation.info": ["what it is (a flat, a house …)", "where / how big / who with"] };
+  // 3.418.0: 🗺 the places table - a place, its distance, the time each way (~ = worked out from the distance; - = no way to go like that)
+  const WAYS = [["walk", "🚶", "walking"], ["bus", "🚌", "by bus"], ["train", "🚆", "by train"], ["car", "🚗", "by car"], ["plane", "✈", "by plane"]];
+  /** a places.info detail -> the table's cells {km, walk: "5 min" | "~1 min" | "-" | "", …, note} */
+  function cellsOf(detail) {
+    const d = String(detail || ""), out = { km: "", note: "" }; let x;
+    if ((x = /(\d+(?:\.\d+)?)\s*km\b/i.exec(d))) out.km = x[1];
+    for (const [k] of WAYS) { const m = new RegExp("\\b" + k + "\\s+(~?\\s*(?:\\d+(?:\\.\\d+)?\\s*h(?:\\s*\\d+\\s*min)?|\\d+(?:\\.\\d+)?\\s*min)|-)", "i").exec(d); out[k] = m ? m[1].replace(/\s+/g, " ") : ""; }
+    out.note = d.split("·").map((t) => t.trim()).filter((t) => t && !/^\d+(\.\d+)?\s*km$/i.test(t) && !/^(walk|bus|train|car|plane)\b/i.test(t)).join(" · ");
+    return out;
+  }
+  /** the table's cells -> the detail line (a bare number = minutes; a typed time loses its ~) */
+  function detailFrom(c) {
+    const parts = []; if (String(c.km || "").trim()) parts.push(String(c.km).trim().replace(/\s*km$/i, "") + " km");
+    for (const [k] of WAYS) { let v = String(c[k] || "").trim(); if (!v) continue; if (/^~?\s*\d+(\.\d+)?$/.test(v)) v = v.replace(/(\d+(\.\d+)?)$/, "$1 min"); parts.push(k + " " + v); }
+    if (String(c.note || "").trim()) parts.push(String(c.note).trim());
+    return parts.join(" · ");
+  }
+  function placeRow(l) {
+    const c = cellsOf(l.detail), cell = (k, w, lab) => `<input class="mindpl" data-k="${k}" type="text" value="${esc(c[k])}" placeholder="${k === "km" ? "km" : "min"}" title="${esc(lab)}" aria-label="${esc(lab)}" style="width:${w}px${/^~/.test(c[k]) ? ";opacity:.65" : ""}">`;
+    return `<div class="mindrow mindplace" style="display:flex;gap:3px;align-items:center;margin:2px 0"><input class="mindt" type="text" value="${esc(l.text)}" placeholder="a place (corner shop …)" style="flex:2;min-width:90px" aria-label="Place">`
+      + cell("km", 46, "How far from home (km)") + WAYS.map(([k, , lab]) => cell(k, 62, "How long " + lab + " (minutes; ~ = worked out, - = no)")).join("")
+      + `<span class="dim minddate" style="font-size:10px;width:64px;text-align:right">${esc(l.date || "")}</span><button type="button" class="ghost gbtn mindrm" title="Remove this place" aria-label="Remove">✕</button></div>`;
+  }
+  const placeHead = () => `<div class="dim" style="display:flex;gap:3px;font-size:11px;margin-bottom:2px"><span style="flex:2;min-width:90px">Place</span><span style="width:46px">km</span>${WAYS.map(([, ic, lab]) => `<span style="width:62px" title="${esc(lab)}">${ic} min</span>`).join("")}<span style="width:64px"></span><span style="width:24px"></span></div>`;
   const api = async (u, body) => { const r = await root.fetch(u, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "HTTP " + r.status); return j; };
   const q = (n) => encodeURIComponent(n);
   const S = { name: "", notes: null };
@@ -47,6 +72,8 @@
     host.innerHTML = (tab === "more" || tab === "mistakes" ? mailLine(n) : "") + list.map((x) => `<div class="mindnote" data-file="${esc(x.file)}" style="margin-bottom:10px">`
       + `<div style="display:flex;align-items:baseline;gap:8px"><b>${esc(x.label)}</b><span class="hint dim" style="flex:1">${esc(x.about)}</span><span class="mindsaved dim" style="font-size:11px"></span></div>`
       + (x.raw ? `<textarea class="mindraw" rows="6" style="width:100%" aria-label="${esc(x.label)}" placeholder="How they speak and behave…">${esc(x.text || "")}</textarea>`
+        : x.places ? placeHead() + `<div class="mindrows">${(x.lines || []).map(placeRow).join("")}</div><button type="button" class="ghost gbtn mindadd" style="margin-top:3px">＋ Add a place</button>`
+          + `<div class="hint dim" style="margin-top:4px">Type one time (or the km) - the others are worked out (~). Out with ${esc(n.speaks || n.name)}: say "let's go for a drive" (or walk, bus, train, fly), then "there's a corner shop here" - it is timed and kept.</div>`
         : `<div class="mindrows">${(x.lines || []).map((l, i) => rowHtml(l, i, PH[x.file] || ["thing", "detail"])).join("")}</div><button type="button" class="ghost gbtn mindadd" style="margin-top:3px">＋ Add</button>`)
       + `</div>`).join("");
     host.querySelectorAll(".mindnote").forEach((box) => wireNote(box, list.find((x) => x.file === box.dataset.file)));
@@ -58,8 +85,17 @@
         said("saving…");
         if (note.raw) { const j = await api("/api/characters/notes", { name: S.name, file: note.file, text: box.querySelector(".mindraw").value }); note.text = j.text; }
         else {
-          const lines = [...box.querySelectorAll(".mindrow")].map((r) => ({ text: r.querySelector(".mindt").value, detail: r.querySelector(".mindd").value, date: r.dataset.changed ? "" : r.querySelector(".minddate").textContent }));
+          const detailOfRow = (r) => {
+            if (!note.places) return r.querySelector(".mindd").value;
+            const c = Object.fromEntries([...r.querySelectorAll(".mindpl")].map((i) => [i.dataset.k, i.value]));
+            // a time typed = the distance and the guesses worked out again from it; a km typed = the guesses again
+            if (r.dataset.edk) { if (r.dataset.edk !== "km") c.km = ""; for (const [k] of WAYS) if (/^~/.test(String(c[k] || "").trim())) c[k] = ""; delete r.dataset.edk; }
+            return detailFrom(c);
+          };
+          const lines = [...box.querySelectorAll(".mindrow")].map((r) => ({ text: r.querySelector(".mindt").value, detail: detailOfRow(r), date: r.dataset.changed ? "" : r.querySelector(".minddate").textContent }));
           const j = await api("/api/characters/notes", { name: S.name, file: note.file, lines });
+          // 3.418.0: the places' worked-out times (~) back into the cells you are not typing in
+          if (note.places) [...box.querySelectorAll(".mindrow")].filter((r) => r.querySelector(".mindt").value.trim()).forEach((r, i) => { const c = cellsOf((j.lines[i] || {}).detail); r.querySelectorAll(".mindpl").forEach((inp) => { if (inp !== root.document.activeElement) { inp.value = c[inp.dataset.k] || ""; inp.style.opacity = /^~/.test(inp.value) ? ".65" : ""; } }); });
           // the rows stay as they are (re-drawing them would take the focus from the next box) - only their dates follow the file
           note.lines = j.lines; [...box.querySelectorAll(".mindrow")].filter((r) => r.querySelector(".mindt").value.trim()).forEach((r, i) => { r.querySelector(".minddate").textContent = (j.lines[i] || {}).date || ""; delete r.dataset.changed; });
         }
@@ -67,12 +103,12 @@
       } catch (e) { said("⚠ " + e.message, true); }
     };
     if (note.raw) { box.querySelector(".mindraw").addEventListener("change", save); return; }
-    box.addEventListener("input", (e) => { const r = e.target.closest(".mindrow"); if (r) { r.dataset.changed = "1"; said("…"); } });
+    box.addEventListener("input", (e) => { const r = e.target.closest(".mindrow"); if (r) { r.dataset.changed = "1"; if (e.target.classList.contains("mindpl")) r.dataset.edk = e.target.dataset.k; said("…"); } });
     box.addEventListener("change", (e) => { if (e.target.closest(".mindrow")) save(); });
     box.addEventListener("click", (e) => {
       const rm = e.target.closest(".mindrm"); if (rm) { rm.closest(".mindrow").remove(); save(); return; }
       if (e.target.closest(".mindadd")) {
-        const rows = box.querySelector(".mindrows"); rows.insertAdjacentHTML("beforeend", rowHtml({ text: "", detail: "", date: "" }, rows.children.length, PH[note.file] || ["thing", "detail"]));
+        const rows = box.querySelector(".mindrows"); rows.insertAdjacentHTML("beforeend", note.places ? placeRow({ text: "", detail: "", date: "" }) : rowHtml({ text: "", detail: "", date: "" }, rows.children.length, PH[note.file] || ["thing", "detail"]));
         const t = rows.lastElementChild.querySelector(".mindt"); if (t) t.focus();
       }
     });
@@ -130,5 +166,5 @@
     host.querySelectorAll(".mindhday, .mindhit").forEach((x) => { x.onclick = () => read(x.dataset.date); });
     if (h.days.length) read(h.days[0].date);
   }
-  root.H3CharMind = { open, TABS };
+  root.H3CharMind = { open, TABS, cellsOf, detailFrom };   // 3.418.0: the places table (pure)
 })(typeof window !== "undefined" ? window : globalThis);

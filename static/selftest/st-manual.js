@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.418.0", "home-places", "test-places418-ui types an accommodation and a place in the editor and reads the worked-out cells");
+  M("3.418.0", "lets-go", "test-places418 runs the trip through talk() (ask, start, a place timed 7 minutes in, home); in real time with a real model it is for a person");
   M("3.417.0", "own-only", "test-own417 talks with a stand-in LLM: the rule in its prompt, OWN lines out, the things added once; whether a real model keeps to its lists is for a person");
   M("3.417.0", "same-person", "test-own417 checks the shot's 'Always the same …' line; whether the renders keep the face is for a person with a model");
   M("3.417.0", "tim-camera", "test-own417-ui clicks 📷 in the ✨ quick prompt and 📹 in the prompt chat (the render watched)");

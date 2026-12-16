@@ -15885,6 +15885,23 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🏠 Home & places · 🚗 "let's go" trips that time them (3.418.0)
+
+- **Character editor ▸ 🏠 Home & places**:
+  - **Accommodation** - where they live (*a weatherboard cottage | Hawthorn, two bedrooms, with his dog*). Their LLM reads it as
+    their home.
+  - **Places** - a table: the place, **km** from home, and the minutes **🚶 walking, 🚌 by bus, 🚆 by train, 🚗 by car, ✈ by plane**.
+    Type one time (or the km) and the others are worked out (shown **~**, a little faded); **-** = no way to go like that (no bus
+    for 400 m, no plane under 150 km). Type a time over a ~ one and the rest follow it. (Places moved here from 🧠 More notes.)
+- **Trips** - in a talk with a specialist (✨ quick prompt or the prompt chat):
+  - *"let's go"* on its own - they ask **"How should we go - walk, drive, catch the bus or the train, or fly?"**; your answer
+    (*drive*, *walk* …) starts the trip. *"let's go for a drive"*, *"get in the car"*, *"let's walk"*, *"catch the bus"*, *"take the
+    train"*, *"let's fly"* start it straight away. The clock starts then, from home.
+  - *"there's a corner shop here"*, *"this is the beach"*, *"we're at the bakery"* - they learn the place with the **time it took**
+    (timed, no ~), the distance it means and the other ways worked out, and say so. The same place timed another way (a walk next
+    day) keeps both times.
+  - *"we're home"*, *"back home"*, *"park the car"* end the trip (it is forgotten after 6 hours anyway).
+
 ## 🎒 Only what they have · the same person every time · 📷 📹 you take the shot (3.417.0)
 
 - **A specialist has only what it has** - its 🎒 **Assets** and 👗 **Wardrobe** (✏ Edit, and its clothing pictures) are told to its

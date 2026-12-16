@@ -86,8 +86,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.locator("#chTabMore .mindraw").fill("Speak plainly."); await p.locator("#chTabMore .mindraw").press("Tab");
     await p.waitForTimeout(600);
     const more = await ev(() => [...document.querySelectorAll("#chTabMore .mindnote b")].map((x) => x.textContent));
-    check("👗 Wardrobe's words sit above the clothing pictures; 🎯 Goals, Hopes, Ambition; 💭 Fantasies; 🧠 More: Instructions (free text - saved) + the other notes",
-      w.label === "Wardrobe" && w.above && g.join() === "Goals,Hopes,Ambition" && more[0] === "Instructions" && more.includes("Places") && more.includes("About you") && file("instructions.gen") === "Speak plainly.\n", { w, g, more, ins: file("instructions.gen") });
+    check("👗 Wardrobe's words sit above the clothing pictures; 🎯 Goals, Hopes, Ambition; 💭 Fantasies; 🧠 More: Instructions (free text - saved) + the other notes (Places moved to 🏠 Home & places in 3.418.0)",
+      w.label === "Wardrobe" && w.above && g.join() === "Goals,Hopes,Ambition" && more[0] === "Instructions" && !more.includes("Places") && more.includes("Family") && more.includes("About you") && file("instructions.gen") === "Speak plainly.\n", { w, g, more, ins: file("instructions.gen") });
     // 📚 Knowledge
     await tab("chTabKnowledge"); await p.waitForSelector("#chTabKnowledge .mindkgo", { timeout: 5000 });
     await p.fill("#chTabKnowledge .mindktopic", "work"); await p.fill("#chTabKnowledge .mindktext", "The workshop opens at 7 am on weekdays."); await p.click("#chTabKnowledge .mindkgo");
