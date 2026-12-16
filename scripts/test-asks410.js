@@ -28,7 +28,7 @@ const ALLOWED = [
 ];
 const files = fs.readdirSync(path.join(ROOT, "static")).filter((f) => /\.js$/.test(f)).map((f) => "static/" + f)
   .concat(fs.readdirSync(path.join(ROOT, "ext")).flatMap((d) => { try { return fs.readdirSync(path.join(ROOT, "ext", d)).filter((f) => /\.js$/.test(f)).map((f) => "ext/" + d + "/" + f); } catch { return []; } }));
-const CALL = /(?:\b(?:window|root|win|self)\.|(?<![\w$.]))(prompt|confirm)\(/g;
+const CALL = /(?:\b(?:window|root|win|self|w|W)\.|(?<![\w$.]))(prompt|confirm)\(/g;   // 3.414.0: + w. / W. (a document's defaultView)
 const bad = [];
 for (const f of files) {
   if (f === "static/asks.js") continue;

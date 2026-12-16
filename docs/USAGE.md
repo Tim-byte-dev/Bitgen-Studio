@@ -15885,6 +15885,22 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## ✔ The box's safe zone · ▥ a real barcode on the box (3.414.0)
+
+In the image editor, a box from the Sketcher (📦 Net & mockup ▸ 🎨 Design in the editor, or File ▸ 📦 Design a Box from a Brief…)
+has two more File commands:
+
+- **✔ Check the box (safe zone)** - every layer on a panel that comes closer than **3 mm** to the panel's edge (a cut, which can
+  trim it, or a fold, which can crack it) is listed with how near it is - or *over the edge*; backgrounds and panel-sized fills are
+  left out. Move them in and check again. Turned panels (a lid upside down, an end wall on its side) are checked in their own
+  direction.
+- **▥ Barcode into the box…** - type your **EAN-13** number (12 digits - the check digit is added - or 13; your real number comes from
+  GS1) or, for a **QR code**, a web address or any text. The code is drawn as vectors into every panel's white **Barcode area** and
+  the *[Barcode]* placeholder is hidden. (A box without one: draw a white box, select it and use ▥ Barcode / QR Code ▸ ⬚ Into the
+  selection.)
+
+*Design from a brief* and *Design a Box from a Brief* now ask in bitGen's own box (the desktop app's browser box did nothing).
+
 ## 📐 More box templates · 🖨 several copies on a sheet (3.413.0)
 
 **📐 Box generator ▸ Templates** has seven more: 🚚 **Shipping carton** (the regular slotted carton - four flaps top and bottom, half

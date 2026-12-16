@@ -314,8 +314,7 @@
   function install(E) {
     if (!E || !E.ui || !E.ui.addCmd || E.design) return;
     E.ui.addCmd("file.designbrief", "🎨 Design from a Brief…", "", () => {
-      const w = (E.doc && E.doc.defaultView) || root, b = w.prompt ? w.prompt("🎨 What should I design? (a poster, a flyer, business cards, a banner, a social post …) - say what it is for and every detail to put on it", "A poster for our jazz night on Friday 14 March, 8 pm, at The Blue Room - $20 at the door") : "";
-      if (b) fromBrief(E, b);
+      const w = (E.doc && E.doc.defaultView) || root; (w.H3Ask ? w.H3Ask.text("🎨 Design from a brief", "🎨 What should I design? (a poster, a flyer, business cards, a banner, a social post …) - say what it is for and every detail to put on it", "A poster for our jazz night on Friday 14 March, 8 pm, at The Blue Room - $20 at the door") : Promise.resolve(null)).then((b) => { if (b) fromBrief(E, b); });
     }, null, ["File", "file.new"]);
     E.design = { build: (s, o) => build(E, s, o), fromBrief: (b) => fromBrief(E, b), takeGenerated: (i, img) => takeGenerated(E, i, img) };
   }

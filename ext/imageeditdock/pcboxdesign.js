@@ -19,8 +19,14 @@
  *                            a number over 1.5 = millimetres
  *                size        a text's letter height in MILLIMETRES (a real box: a brand 8-20 mm, body 2.5-3.5, small print 1.8 or more)
  *              Everything else (fonts, colours, gradients, shadows, glows, outlines) as in pcdesign.js.
- * Pure (Node: scripts/test-boxdesign360.js): PANELS, STYLE_WORDS, panelsFor, canon, normBox, sizesOf, frameOf, ptOf, boxOf, prepLayers,
- * placeSide.
+ * 3.414.0 (Tim: "go next" - packaging step 5, the rest):
+ *   File ▸ ✔ Check the box (safe zone) - every layer that sits on a panel but reaches into its 3 mm safe band (too near a cut or a
+ *     fold - it may be cut off or cracked by the crease) is listed with how near it is; backgrounds are left out.
+ *     safeIssues(frames [{name, f}], items [{name, b {x, y, w, h}}], safeMm) -> [{layer, panel, mm}]  (pure)
+ *   File ▸ ▥ Barcode into the box… - your EAN-13 number (12 / 13 digits) or a QR's text: the code made by pcbarcode.js and fitted
+ *     into every panel's "Barcode area"; the "[Barcode]" placeholder text hidden. barcodeKind(text) -> "ean13" | "qr" (pure)
+ * Pure (Node: scripts/test-boxdesign360.js, test-boxcheck414.js): PANELS, STYLE_WORDS, panelsFor, canon, normBox, sizesOf, frameOf, ptOf,
+ * boxOf, prepLayers, placeSide, safeIssues, barcodeKind.
  */
 (function (root) {
   "use strict";
@@ -150,7 +156,25 @@
     out.filter((l) => l.type === "image").forEach((l) => waits.push({ name: l.name, prompt: l.prompt, box: l.box, shape: l.shape, radius: l.radius, rot: l.rot, lw: l.lw, lh: l.lh }));
     return { layers: out, waits };
   }
-  const pure = { PANELS, STYLE_WORDS, panelsFor, canon, normBox, sizesOf, frameOf, ptOf, boxOf, prepLayers, placeSide };
+  /** 3.414.0: the frame's own coordinates of a page point */
+  const inFrame = (f, q) => { const d = [q[0] - f.o[0], q[1] - f.o[1]]; return [d[0] * f.right[0] + d[1] * f.right[1], d[0] * f.down[0] + d[1] * f.down[1]]; };
+  function safeIssues(frames, items, safeMm) {
+    const out = [], sm = safeMm == null ? 3 : +safeMm;
+    for (const it of items || []) {
+      if (/background/i.test(it.name || "") || !it.b || !(it.b.w > 0 && it.b.h > 0)) continue;
+      const c = [it.b.x + it.b.w / 2, it.b.y + it.b.h / 2];
+      const fr = (frames || []).find(({ f }) => { const u = inFrame(f, c); return u[0] >= 0 && u[0] <= f.w && u[1] >= 0 && u[1] <= f.h; });
+      if (!fr) continue;
+      const f = fr.f, P = [[it.b.x, it.b.y], [it.b.x + it.b.w, it.b.y], [it.b.x, it.b.y + it.b.h], [it.b.x + it.b.w, it.b.y + it.b.h]].map((q) => inFrame(f, q));
+      const u0 = Math.min(...P.map((q) => q[0])), u1 = Math.max(...P.map((q) => q[0])), v0 = Math.min(...P.map((q) => q[1])), v1 = Math.max(...P.map((q) => q[1]));
+      if ((u1 - u0) * (v1 - v0) > 0.9 * f.w * f.h) continue;                   // a panel-sized fill - not something to keep in
+      const near = Math.min(u0, v0, f.w - u1, f.h - v1) / f.kx;                   // mm from the panel's nearest edge (a cut or a fold)
+      if (near < sm - 0.05) out.push({ layer: it.name, panel: fr.name, mm: Math.round(near * 10) / 10 });
+    }
+    return out.sort((a, b) => a.mm - b.mm);
+  }
+  const barcodeKind = (t) => (/^\s*\d{12,13}\s*$/.test(String(t || "")) ? "ean13" : "qr");
+  const pure = { PANELS, STYLE_WORDS, panelsFor, canon, normBox, sizesOf, frameOf, ptOf, boxOf, prepLayers, placeSide, safeIssues, barcodeKind, inFrame };
   if (typeof module !== "undefined" && module.exports && !(root.document && root.document.getElementById)) { module.exports = pure; return; }
 
   /* ================================ the page ================================ */
@@ -266,13 +290,69 @@
       return await run(E, j.spec);
     } catch (e) { say(E, "📦 " + (e.message || e)); return null; }
   }
+  /* ---- 3.414.0: ✔ the safe-zone check, ▥ the barcode into the box */
+  /** every layer (groups opened) with what it shows on the page: {L, name, b} - b from its pixels (alpha > 8, every 3rd px) */
+  function pageItems(E) {
+    const S = E.S, out = [], walk = (ls) => (ls || []).forEach((L) => {
+      if (!L || L.visible === false) return;
+      if (L.type === "group" || L.kids || L.layers) return walk(L.kids || L.layers);
+      const cv = L.canvas; if (!cv || !cv.width) return;
+      const g = cv.getContext("2d"), W = cv.width, H = cv.height, d = g.getImageData(0, 0, W, H).data, ox = +L.x || 0, oy = +L.y || 0;
+      let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for (let y = 0; y < H; y += 3) for (let x = 0; x < W; x += 3) if (d[(y * W + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 >= 0) out.push({ L, name: L.name || "layer", b: { x: ox + x0, y: oy + y0, w: x1 - x0 + 3, h: y1 - y0 + 3 } });
+    });
+    walk(S.layers);
+    return out;
+  }
+  function outsidePage(E) {
+    const S = E.S, bx = S.boxNet; if (!bx) throw new Error("the picture open is not a box from the Sketcher (📦 Net & mockup ▸ 🎨 Design in the editor)");
+    const io = S.pages.list.findIndex((p) => p.id === bx.pageIds[bx.outside]); if (io < 0) throw new Error("the box's Outside page is gone");
+    if (S.pages.index !== io && E.pages.go) E.pages.go(io);
+    return bx;
+  }
+  function check(E) {
+    let bx; try { bx = outsidePage(E); } catch (e) { say(E, "✔ " + e.message); return null; }
+    const frames = (bx.panels || []).filter((p) => !p.hidden).map((p) => ({ name: p.name, f: frameOf(bx, p, bx.outside, 0) })).filter((x) => x.f);
+    const issues = safeIssues(frames, pageItems(E), 3);
+    const W = (E.doc && E.doc.defaultView) || root, msg = issues.length
+      ? "✔ " + issues.length + " layer(s) too near a cut or a fold (keep 3 mm inside each panel):\n" + issues.slice(0, 25).map((x) => "• " + x.layer + " - " + x.panel + ", " + (x.mm < 0 ? "over the edge" : x.mm + " mm in")).join("\n")
+      : "✔ every layer sits at least 3 mm inside its panel - nothing too near a cut or a fold";
+    say(E, msg.split("\n")[0]);
+    if (W.appNote) W.appNote(msg, "✔ The box's safe zone");
+    return issues;
+  }
+  async function barcode(E, text) {
+    let bx; try { bx = outsidePage(E); } catch (e) { say(E, "▥ " + e.message); return 0; }
+    if (!E.barcode || !E.barcode.make) { say(E, "▥ the barcode tool is not loaded"); return 0; }
+    const t = String(text || "").trim(); if (!t) return 0;
+    const areas = pageItems(E).filter((x) => /barcode area$/i.test(x.name)), kind = barcodeKind(t);
+    if (!areas.length) { say(E, "▥ no \"Barcode area\" on this box - draw a white box, select it and use ▥ Barcode / QR Code ▸ ⬚ Into the selection"); return 0; }
+    let n = 0;
+    for (const a of areas) {
+      const inset = Math.min(a.b.w, a.b.h) * 0.08;
+      try { await E.barcode.make({ kind, text: t.replace(/\s/g, kind === "ean13" ? "" : " "), box: { x: a.b.x + inset, y: a.b.y + inset, w: a.b.w - 2 * inset, h: a.b.h - 2 * inset }, color: "#000000" }); n++; }
+      catch (e) { say(E, "▥ " + e.message); return n; }
+    }
+    pageItems(E).filter((x) => /· barcode$/i.test(x.name) && x.L.text && /\[barcode\]/i.test(x.L.text.str || "")).forEach((x) => { x.L.visible = false; });   // the placeholder
+    if (E.render) E.render(); if (E.renderLayersPanel) E.renderLayersPanel();
+    say(E, "▥ " + (kind === "ean13" ? "EAN-13 " : "a QR code ") + "in " + n + " barcode area(s) - the [Barcode] placeholder hidden");
+    if (root.H3TestEvent) root.H3TestEvent("box_barcode", n);
+    return n;
+  }
+  function askBarcode(E) {
+    const W = (E.doc && E.doc.defaultView) || root;
+    return (W.H3Ask ? W.H3Ask.text("▥ The box's barcode", "Your EAN-13 number (12 or 13 digits - from GS1) or, for a QR code, a web address or text", "") : Promise.resolve(null)).then((t) => (t ? barcode(E, t) : 0));
+  }
   function install(E) {
     if (!E || !E.ui || !E.ui.addCmd || E.boxDesign) return;
     E.ui.addCmd("file.boxbrief", "📦 Design a Box from a Brief…", "", () => {
-      const w = (E.doc && E.doc.defaultView) || root, b = w.prompt ? w.prompt("📦 What box should I design? Say what goes in it, the brand and its look - I pick the box style and size, make the dieline and design every panel", "A box for 6 handmade soaps, eco brand \"Fern & Stone\", greens and kraft") : "";
-      if (b) fromBrief(E, b);
+      const w = (E.doc && E.doc.defaultView) || root; (w.H3Ask ? w.H3Ask.text("📦 Design a box", "📦 What box should I design? Say what goes in it, the brand and its look - I pick the box style and size, make the dieline and design every panel", "A box for 6 handmade soaps, eco brand \"Fern & Stone\", greens and kraft") : Promise.resolve(null)).then((b) => { if (b) fromBrief(E, b); });
     }, null, ["File", "file.designbrief"]);
-    E.boxDesign = { run: (s, o) => run(E, s, o), fill: (s) => fill(E, normBox(s)), fromBrief: (b) => fromBrief(E, b) };
+    // 3.414.0: ✔ the safe-zone check and ▥ the barcode into the box
+    E.ui.addCmd("file.boxcheck", "✔ Check the box (safe zone)", "", () => check(E), { enabled: () => !!(E.S && E.S.boxNet) }, ["File", "file.boxbrief"]);
+    E.ui.addCmd("file.boxbarcode", "▥ Barcode into the box…", "", () => askBarcode(E), { enabled: () => !!(E.S && E.S.boxNet) }, ["File", "file.boxcheck"]);
+    E.boxDesign = { run: (s, o) => run(E, s, o), fill: (s) => fill(E, normBox(s)), fromBrief: (b) => fromBrief(E, b), check: () => check(E), barcode: (t) => barcode(E, t) };
   }
   root.PCBoxDesign = Object.assign({ install, run, fill, fromBrief, sketcher }, pure);
 })(typeof window !== "undefined" ? window : globalThis);

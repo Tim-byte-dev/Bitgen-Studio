@@ -82,6 +82,16 @@ const SPEC = { title: "Fern 360", box: { style: "rte", L: 80, W: 50, H: 120, sto
     const st = await ev(async () => { const r = await window.PCAgent.act({ do: "editor_state" }); return JSON.parse(r.result).box; });
     check("…editor_state names the box: its panels and the page in front (the goal's check step reads it)", st && st.panels.includes("Front") && st.panels.includes("Top") && !st.panels.includes("Glue flap") && /Outside/.test(st.page), st);
     await p.screenshot({ path: "/tmp/boxdesign360.png" });
+    // 3.414.0: File ▸ ✔ Check the box (safe zone) and ▥ Barcode into the box… - the menu commands, the barcode typed in the app's box
+    const ck = await ev(() => { const E = imageEditorInstance.E; E.ui.run("file.boxcheck"); const d = document.getElementById("notedlg"); const t = d && d.open ? document.getElementById("note_body").textContent : ""; if (d && d.open) document.getElementById("note_ok").click(); return t; });
+    check("3.414.0 ✔ Check the box: a report in the app's own box - every layer 3 mm inside its panel, or the ones too near a cut / fold listed", /✔ (every layer sits at least 3 mm|\d+ layer\(s\) too near)/.test(ck), ck.slice(0, 300));
+    const n0 = await ev(() => imageEditorInstance.E.S.layers.length);
+    await ev(() => imageEditorInstance.E.ui.run("file.boxbarcode"));
+    await p.waitForSelector("#askdlg[open]"); await p.fill("#ask_input", "930000000000"); await p.click("#ask_ok");
+    await p.waitForFunction((n) => imageEditorInstance.E.S.layers.length > n, n0, { timeout: 10000 });
+    const bc = await ev(() => { const E = imageEditorInstance.E, all = []; const walk = (ls) => (ls || []).forEach((L) => { all.push(L); walk(L.kids || L.layers); }); walk(E.S.layers);
+      return { ean: all.some((L) => /^EAN-13 9300000000002/.test(L.name || "")), ph: all.filter((L) => /· Barcode$/.test(L.name || "") && L.text && /\[Barcode\]/.test(L.text.str || "")).map((L) => L.visible) }; });
+    check("…▥ Barcode into the box (930000000000 typed): an EAN-13 9300000000002 (the check digit added) in the Barcode area, the [Barcode] placeholder hidden", bc.ean && bc.ph.length >= 1 && bc.ph.every((v) => v === false), bc);
     check("no page errors", errs.length === 0, errs);
   } catch (e) { check("the run finished", false, String(e.stack || e)); }
   await b.close();
