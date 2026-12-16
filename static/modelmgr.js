@@ -271,7 +271,7 @@
   function jpost(u, b) { return fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json().then(function (j) { if (!r.ok && !j.error) j.error = "HTTP " + r.status; return j; }); }); }
   function say(t, cls) { var m = $("mmMsg"); if (m) { m.textContent = t || ""; m.className = "mmmsg" + (cls ? " " + cls : ""); } }
   function lsGet() { try { return JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) { return null; } }
-  function lsSet() { try { localStorage.setItem(LS, JSON.stringify({ sel: S.sel, override: S.override, mine: S.mine, tab: S.tab, sort: S.sort, per: S.per, cardW: S.cardW, folder: S.folder, nsfw: S.nsfw, cvf: { group: S.cv.group, fam: S.cv.fam, sort: S.cv.sort, period: S.cv.period }, prevMode: S.prevMode || null, prevStyle: S.prevStyle || null })); } catch (e) { /* private window */ } }
+  function lsSet() { try { localStorage.setItem(LS, JSON.stringify({ sel: S.sel, override: S.override, mine: S.mine, tab: S.tab, sort: S.sort, per: S.per, cardW: S.cardW, folder: S.folder, nsfw: S.nsfw, cvf: { group: S.cv.group, fam: S.cv.fam, sort: S.cv.sort, period: S.cv.period }, prevMode: S.prevMode || null, prevStyle: S.prevStyle || null, prevTL: S.prevTL || null })); } catch (e) { /* private window */ } }
   function all() { return S.data ? S.data.models.concat(S.data.loras) : []; }
   function byKey(k) { return all().find(function (c) { return c.key === k; }) || null; }
 
@@ -649,7 +649,34 @@
     var t = e.target; if (!t || !t.closest) return;
     var kind = t.closest("#imgCkptCombo") || t.id === "imgCkpt" || t.closest("#tliRows") ? "image" : t.id === "vidModel" || t.closest("#tlvRows") ? "video" : "";
     if (!kind) return;
-    clearTimeout(syncT); syncT = setTimeout(function () { if (syncFromBasic(kind)) say("🔗 Basic Settings changed - the model manager's pick follows it", "ok"); }, 350);
+    clearTimeout(syncT); syncT = setTimeout(function () { syncSay(kind); }, 350);
+  }
+  /** 3.408.2: Basic Settings -> the pick, and a word when Basic Settings has LoRAs the pick cannot hold */
+  function syncSay(kind) {
+    var ch = syncFromBasic(kind), tl = g("tempLoras"), rows = typeof tl === "function" ? tl(kind) : [];
+    var b = S.data ? selFromBasic(S.data.models, S.data.loras, "", rows) : { loras: [], unknown: [] };
+    var over = rows.length - b.loras.length - b.unknown.length;
+    if (b.unknown.length) say("🔗 " + b.unknown.map(function (x) { return String(x).split(/[\\/]/).pop(); }).join(", ") + " is not one of the model manager's LoRA cards - it renders, but is not in the pick (🔄 Refresh the cards to add it)", "bad");
+    else if (over > 0) say("🔗 the model manager holds " + MAX_LORAS + " LoRAs at most - Basic Settings has " + rows.length + "; the first " + MAX_LORAS + " are the pick", "bad");
+    else if (ch) say("🔗 Basic Settings changed - the model manager's pick follows it", "ok");
+  }
+  /* 3.408.2: a temporary LoRA row added or ✕ removed in Basic Settings (a click - no change event) syncs the pick too */
+  function watchRows() {
+    ["tliRows", "tlvRows"].forEach(function (id) {
+      var box = $(id); if (!box || box._mmWatch || !root.MutationObserver) return;
+      box._mmWatch = new root.MutationObserver(function () {
+        if (!S.override || Date.now() < (S.quietTill || 0)) return;
+        clearTimeout(syncT); syncT = setTimeout(function () { syncSay(id === "tlvRows" ? "video" : "image"); }, 350);
+      });
+      box._mmWatch.observe(box, { childList: true });
+    });
+  }
+  /* 3.408.2 (Tim: "if overide is not set anywhere then use the styles model and settings"): ☐ Basic Settings' Override style while the
+   * model manager's ☑ Override is on turns that off too (all put back) - one Override, never half of one */
+  function onOvrStyle(e) {
+    var t = e.target; if (!t || t.id !== "ovrStyle" || t.checked || !S.override || Date.now() < (S.quietTill || 0)) return;
+    S.prevOvr = false;   // you turned it off - stays off
+    setOverride(false); say("☐ Override style in Basic Settings - the model manager's Override is off too: the style's own model and settings", "ok");
   }
 
   /* ---- override: the selection IS Basic Settings' render settings */
@@ -729,8 +756,13 @@
     var tl = g("tempLoras"), mount = root.mountTempLoras, saveT = g("saveTempLoras");
     if (typeof tl === "function" && typeof mount === "function") {
       var host = kind === "video" ? "tlvRows" : "tliRows";
-      var next = mergeLoras(tl(kind), S.mine, S.sel.loras.map(function (l) { return { path: l.path, weight: l.weight }; }));
-      mount(kind, host, next);
+      // 3.408.2 (Tim: "sync the temporary lora's in basic settings with modelmanager if overide in modelmanager is set"): while ☑ Override
+      // is on, Basic Settings' temporary LoRAs ARE the model manager's LoRAs - no others mixed in. What Basic Settings had (with its
+      // switched-off ones) is kept per kind and put back by ☐ Override.
+      if (!S.prevTL || typeof S.prevTL !== "object") S.prevTL = {};
+      if (!(kind in S.prevTL)) S.prevTL[kind] = tl(kind, null, true);
+      var next = S.sel.loras.map(function (l) { return { path: l.path, weight: l.weight }; });
+      if (JSON.stringify(tl(kind, null, true)) !== JSON.stringify(next)) mount(kind, host, next);
       if (typeof saveT === "function") try { saveT(kind); } catch (e) { /* fine */ }
       S.mine = S.sel.loras.map(function (l) { return l.path; });
       S.mineKind = kind;
@@ -778,10 +810,13 @@
     if (S.prevUse && root.H3OvrUse && root.H3OvrUse.set) Object.keys(S.prevUse).forEach(function (k) { root.H3OvrUse.set(k, S.prevUse[k]); });
     S.prevUse = null;
     var tl = g("tempLoras"), mount = root.mountTempLoras, saveT = g("saveTempLoras"), kind = S.mineKind || "image";
-    if (typeof tl === "function" && typeof mount === "function" && S.mine.length) {
+    if (typeof tl === "function" && typeof mount === "function" && S.prevTL && typeof S.prevTL === "object" && Object.keys(S.prevTL).length) {   // 3.408.2: what Basic Settings had
+      Object.keys(S.prevTL).forEach(function (k) { mount(k, k === "video" ? "tlvRows" : "tliRows", S.prevTL[k] || []); if (typeof saveT === "function") try { saveT(k); } catch (e) { /* fine */ } });
+    } else if (typeof tl === "function" && typeof mount === "function" && S.mine.length) {   // (a pick applied before 3.408.2)
       mount(kind, kind === "video" ? "tlvRows" : "tliRows", mergeLoras(tl(kind), S.mine, []));
       if (typeof saveT === "function") try { saveT(kind); } catch (e) { /* fine */ }
     }
+    S.prevTL = null;
     S.mine = [];
     var ck = $("imgCkpt");
     if (ck && S.prevCkpt !== null) {
@@ -1401,7 +1436,7 @@
     var saved = lsGet();
     // 3.408.0: the 3.404.0 comment sat mid-line and switched off the rest - ☑ Override, your LoRAs, the tab and the sort were lost on reload
     if (saved) { S.sel = saved.sel && Array.isArray(saved.sel.loras) ? { model: saved.sel.model || null, loras: saved.sel.loras.slice(0, MAX_LORAS) } : S.sel;   // 3.404.0: at most 4
-      S.override = !!saved.override; S.mine = saved.mine || []; S.tab = saved.tab || S.tab; S.sort = saved.sort || S.sort; S.prevMode = saved.prevMode || null; S.prevStyle = saved.prevStyle || null;
+      S.override = !!saved.override; S.mine = saved.mine || []; S.tab = saved.tab || S.tab; S.sort = saved.sort || S.sort; S.prevMode = saved.prevMode || null; S.prevStyle = saved.prevStyle || null; S.prevTL = saved.prevTL || null;
       S.per = saved.per || "auto"; S.cardW = +saved.cardW || 138; S.folder = saved.folder || ""; S.nsfw = saved.nsfw !== false;
       if (saved.cvf) { S.cv.group = saved.cvf.group || ""; S.cv.fam = saved.cvf.fam || ""; S.cv.sort = saved.cvf.sort || S.cv.sort; S.cv.period = saved.cvf.period || "AllTime"; } }   // 2.766.1
     var body = build();
@@ -1421,6 +1456,7 @@
     wire(body);
     paint();
     document.addEventListener("change", onBasicEdit, true); document.addEventListener("input", onBasicEdit, true);   // 3.404.0: Basic Settings -> the pick
+    document.addEventListener("change", onOvrStyle, true); watchRows(); setTimeout(watchRows, 3000);   // 3.408.2
     if (S.override) setTimeout(function () { load(false).then(function () { if (S.override) apply(); }); }, 2500);
   }
   /** 2.792.0: open a tab (static/ormodels.js - 🖥 GPU's OpenRouter models… opens "openrouter") */

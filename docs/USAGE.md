@@ -15885,6 +15885,20 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🧩 Which Override is on decides - and the temporary LoRAs follow the model manager (3.408.2)
+
+There are two Override switches: Basic Settings' **☑ Override style** and the 🧩 Model manager's **☑ Override the style's model + LoRAs**.
+
+- **The model manager's Override on** (it ticks Basic Settings' too): Basic Settings' **Temporary LoRAs are exactly the model
+  manager's LoRAs** - your own are set aside. They stay in step both ways: ✕ a LoRA row or ＋ one in Basic Settings and the model
+  manager's ticks follow; tick or untick a LoRA card and the rows follow. The model manager holds 4 LoRAs at most and only LoRAs it has a
+  card for - it says so when Basic Settings has more. The style follows the model (3.408.1).
+- **Only Basic Settings' Override style on**: the model manager changes nothing - the style stays, and Basic Settings' checkpoint and LoRA
+  lists show the models of the style's family.
+- **Override nowhere**: every render uses the style's own model and settings - nothing from Basic Settings or the model manager.
+- **☐ Override style in Basic Settings** while the model manager's Override is on turns that one off too, and puts back your styles,
+  checkpoint and temporary LoRAs (the switched-off ones too).
+
 ## 🧩 ☑ Override picks a prompt docker style that suits the model (3.408.1)
 
 With **☑ Override the style's model + LoRAs** on, picking a model in the 🧩 Model manager also changes the prompt docker's **style**

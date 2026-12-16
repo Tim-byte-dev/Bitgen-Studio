@@ -53,5 +53,17 @@ check("modelmgr: the style set like a pick (its change event - Basic Settings an
   /sel\.value = j\.id; sel\.dispatchEvent\(new Event\("change", \{ bubbles: true \}\)\)/.test(MM) && /if \(!\(kind in S\.prevStyle\)\) S\.prevStyle\[kind\] = sel\.value/.test(MM)
   && /Object\.keys\(S\.prevStyle\)\.forEach/.test(MM) && /prevStyle: S\.prevStyle \|\| null/.test(MM) && /S\.prevStyle = saved\.prevStyle \|\| null/.test(MM));
 check("modelmgr: the message says the style it picked, or why none fits", /"Prompt docker style: " \+ ps\.name/.test(MM) && /\(ps && ps\.why \? " \(" \+ ps\.why \+ "\)" : ""\)/.test(MM));
+// 3.408.2 (Tim: "sync the temporary lora's in basic settings with modelmanager in overide in modelmanager is set ... if overide is not set
+// anywhere then use the styles model and settings") - as written; test-mm4082-ui clicks it
+check("3.408.2 ☑ Override: Basic Settings' temporary LoRAs are EXACTLY the pick (no mergeLoras), what it had kept per kind (prevTL) and put back by ☐ (and kept across a reload)",
+  /var next = S\.sel\.loras\.map\(function \(l\) \{ return \{ path: l\.path, weight: l\.weight \}; \}\);/.test(MM) && /if \(!\(kind in S\.prevTL\)\) S\.prevTL\[kind\] = tl\(kind, null, true\);/.test(MM)
+  && /Object\.keys\(S\.prevTL\)\.forEach\(function \(k\) \{ mount\(k,/.test(MM) && /prevTL: S\.prevTL \|\| null/.test(MM) && /S\.prevTL = saved\.prevTL \|\| null/.test(MM));
+check("3.408.2 a LoRA row ＋ / ✕ in Basic Settings syncs the pick (a MutationObserver on #tliRows / #tlvRows - a ✕ is a click, no change event); more than 4 or a LoRA with no card is said",
+  /function watchRows\(\)/.test(MM) && /\["tliRows", "tlvRows"\]\.forEach/.test(MM) && /observe\(box, \{ childList: true \}\)/.test(MM) && /holds " \+ MAX_LORAS \+ " LoRAs at most/.test(MM) && /is not one of the model manager's LoRA cards/.test(MM));
+check("3.408.2 ☐ Override style in Basic Settings turns the model manager's Override off too (never half an Override), and it stays off",
+  /function onOvrStyle\(e\)/.test(MM) && /t\.id !== "ovrStyle" \|\| t\.checked \|\| !S\.override/.test(MM) && /S\.prevOvr = false;/.test(MM) && /document\.addEventListener\("change", onOvrStyle, true\)/.test(MM));
+const IX = rd("static", "index.html");
+check("3.408.2 Override nowhere = the style's own: imgBasicsBody sends nothing with Override style off; the model manager's pick changes Basic Settings only while its Override is on",
+  /if \(!ovrStyleOn\(\)\) return body;/.test(IX) && /function changed\(\) \{ lsSet\(\); if \(S\.override\) apply\(\); \}/.test(MM));
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
