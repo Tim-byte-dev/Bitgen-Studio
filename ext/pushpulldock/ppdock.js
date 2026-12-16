@@ -346,6 +346,7 @@
     // 3.180.0 (Tim: "create some primatives as a starting point for a model"): ⬚ SHAPES - a box, cylinder, sphere … as 🧊 solids (ppprim.js)
     const PR = root.PPPrim; if (PR) { const sep = doc.createElement("div"); sep.className = "pptsep ppsolidsep ppprimsep"; sep.textContent = "Shapes"; box.appendChild(sep); PR.TOOLS.forEach((t) => one(t, PR.HINT[t[0]], "ppprim", PR.make)); }
     const BG = root.PPBoxGen; if (BG) one(BG.TOOL, BG.HINT, "ppprim", () => BG.open());   // 3.358.0: 📐 the box generator (ppboxgen.js)
+    const LI = root.PPLitho; if (LI) one(LI.TOOL, LI.HINT, "ppprim", () => LI.open());     // 3.411.0: 💡 the lithophane maker (pplitho.js)
     const sw = $("ppSw");
     PALETTE.forEach((c) => { const b = doc.createElement("button"); b.type = "button"; b.style.background = c; b.title = c; b.dataset.c = c; b.onclick = () => setColor(c); sw.appendChild(b); });
     paintSw();

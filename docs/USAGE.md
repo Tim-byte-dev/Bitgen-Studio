@@ -15885,6 +15885,24 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 💡 Lithophane maker in the Sketcher (3.411.0)
+
+A lithophane is a thin print whose **thickness is the picture**: held against a light, the thin parts glow and the thick parts stay
+dark. 📏 Sketcher ▸ Shapes ▸ **💡 Lithophane maker**:
+
+- **📁 A picture…** (or one of the project's pictures). The dialog shows it **lit from behind** - roughly how the print will look
+  against a lamp (white PLA).
+- **Shape**: *Flat panel*, *Curved panel* (bent round the viewer - its **Arc**, 30 - 180°) or *Cylinder* (a lamp shade: the picture's
+  width goes round the circle - the dialog says its diameter).
+- **Width** (the picture's, mm - its height follows the picture), **Thinnest** (the brightest pixel - 0.6 - 0.8 mm is usual),
+  **Thickest** (the darkest - about 3 mm), **Border** (a frame round it, at its own thickness - none on a cylinder), **Detail** (mm
+  between the points - 0.2 - 0.25 suits a 0.4 mm nozzle), **Relief** on the back (a smooth face to the viewer) or the front,
+  **Invert** (a negative).
+- **⬇ Save .stl** - the full detail in millimetres, for Bambu Studio or any slicer. Print it standing up in white PLA, 100 % infill,
+  thin layers (0.1 - 0.12 mm).
+- **➕ Into the model** - a coarser copy (at most 40 000 triangles) into the Sketcher as a group, to place it with the rest of a
+  model (a lamp base, a frame).
+
 ## 🎥 New angle: ✨ sharper and ⧉ cut-aways · 📐 box templates · bitGen's own "are you sure?" everywhere (3.410.0)
 
 **🎥 New angle** has two more choices:

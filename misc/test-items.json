@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.411.0": [
+      {
+        "id": "litho-maker",
+        "text": "📏 Sketcher ▸ Shapes ▸ 💡 Lithophane maker: 📁 a picture (or one of the project's), see it LIT FROM BEHIND; try Flat / Curved / Cylinder (lamp shade), Width, Thinnest / Thickest, Border, Invert; ⬇ Save .stl opens in Bambu Studio at the size said - print it standing up in white PLA, 100 % infill, and hold it against a light; ➕ Into the model puts a copy in the Sketcher as a group",
+        "where": "📏 Sketcher ▸ Shapes ▸ 💡"
+      }
+    ],
     "3.410.0": [
       {
         "id": "asks-desktop",
