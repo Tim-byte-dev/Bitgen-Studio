@@ -8640,6 +8640,7 @@ function imgBasicsBody(body) {
   // 2.256.0: with Override style OFF, the style's saved settings rule —
   // none of the Basic-Settings values below are sent at all.
   if (!ovrStyleOn()) return body;
+  body.basic_override = true;   // 3.430.0: Override style is on - Basic Settings decide over a character's own model settings (routes/index.js)
   // BASIC SETTINGS ARE THE RENDER SETTINGS (2.111.6, Tim): a chosen size
   // preset always goes with the job (the "touched" flag used to be reset on
   // every style change, so a preset picked earlier was silently dropped), and

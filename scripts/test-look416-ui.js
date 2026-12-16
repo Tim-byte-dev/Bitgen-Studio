@@ -67,8 +67,8 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     const g1 = await ev(() => window.__gen[0]);
     check("🤳 at the beach: the shot says her look (blue swimsuit from her clothing pictures, soaking wet from the sea)", g1.k === "image" && /Right now: wearing blue swimsuit; hair soaking wet from the sea \(just now\)/.test(g1.t), g1.t);
     // 3.420.1: a picture rides with ONE reference (an edit style blends every one - Tim: "mixes 2 photos"); a 🎥 video gets them all
-    check("…the reference riding with it, loaded: ONE picture - her likeness (the first of her dataset), subject 1",
-      g1.refs.length === 1 && g1.refs[0].size > 0 && g1.refs[0].subject === 1 && /^d0[12]\.png$/.test(g1.refs[0].name) && g1.refs[0].role === "person", g1.refs);
+    check("…the reference riding with it, loaded: ONE picture of her - her likeness (the first of her dataset), subject 1; 3.430.0: + the clothing picture of what she has on",
+      g1.refs.filter((x) => x.role === "person").length === 1 && g1.refs.length <= 2 && (g1.refs.length === 1 || g1.refs[1].role === "clothing") && g1.refs[0].size > 0 && g1.refs[0].subject === 1 && /^d0[12]\.png$/.test(g1.refs[0].name) && g1.refs[0].role === "person", g1.refs);
     await p.waitForFunction(() => { const e = document.getElementById("qpSelfie"); return e && /Right now: wearing blue swimsuit/.test(e.title); }, null, { timeout: 8000 }).catch(() => {});
     check("the 🤳 tip says her look now", /👗 Right now: wearing blue swimsuit; hair soaking wet from the sea/.test(await ev(() => document.getElementById("qpSelfie").title)), await ev(() => document.getElementById("qpSelfie").title));
     // the photo kept as her last selfie

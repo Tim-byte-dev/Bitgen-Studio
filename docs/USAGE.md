@@ -15885,6 +15885,21 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🏷 Wardrobe and asset ids, CFG / steps and ☑ Use their model settings (3.430.0)
+
+**Every 👗 wardrobe and 🎒 asset line has an id** (shown beside it: *#w4k2pq*) - ten black dresses are ten things. Give each its own
+**📷 picture** (wardrobe lines have 📷 now too). When the character puts one on ("put on your black dress" - with several that fit, she picks
+one and keeps it until she changes), **the picture of THAT dress** goes with her 🤳 🎥 📷 📹 as the clothing reference - a picture gets her
+likeness plus that one clothing picture. 👗 Their look can pick a thing by its id. The ids live beside the notes (*items.json*), not in
+the lines her LLM reads.
+
+**✏ ▸ 🧬 Model & LoRAs ▸ 🎨 Their model** gains:
+
+- **☑ Use their model settings** (on by default) - off: the prompt docker's style, as for anyone.
+- **Picture CFG / steps** and **Video CFG / steps** - blank = the style's own; ⤓ Use what is set now takes Basic Settings' CFG / steps too.
+- **Who decides a render:** Basic Settings' **☑ Override style** (or the 🧩 model manager's Override) first, then their model settings
+  (when ticked), else the prompt docker's style. The job log says which (*🎨 Override is on - Basic Settings decide …*).
+
 ## 🔎 A specialist's indexed memory (3.429.0)
 
 Each character has ONE index over everything it has: its **past conversations**, its **confirmed knowledge** (its knowledge pack included -

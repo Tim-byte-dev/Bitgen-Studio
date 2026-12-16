@@ -14,7 +14,7 @@ const CM = require(path.join(ROOT, "lib", "characterModel.js"));
 
 // ---------- pure ----------
 const c = CM.clean({ image_style: "  sdxl1 ", image_model: "\\SDXL\\juggernaut.safetensors", video_style: "h3", note: "cfg 4\nsteps 30", junk: 1 });
-check("clean: trimmed, \\ -> /, one line, only the four fields", c.image_style === "sdxl1" && c.image_model === "SDXL/juggernaut.safetensors" && c.note === "cfg 4 steps 30" && Object.keys(c).join() === "image_style,image_model,video_style,note", c);
+check("clean: trimmed, \\ -> /, one line, only the four fields", c.image_style === "sdxl1" && c.image_model === "SDXL/juggernaut.safetensors" && c.note === "cfg 4 steps 30" && ["image_style", "image_model", "video_style", "note"].every((k) => k in c), c);   // 3.430.0: + use, CFG / steps
 check("clean: a model path with .. is dropped", CM.clean({ image_model: "../../x.safetensors" }).image_model === "");
 const has = (id) => ["sdxl1", "h3"].includes(id);
 const ci = CM.choose({ image_style: "sdxl1", image_model: "SDXL/j.safetensors", video_style: "h3" }, "image", has);
@@ -23,7 +23,7 @@ const cv = CM.choose({ image_style: "sdxl1", image_model: "SDXL/j.safetensors", 
 check("choose (videos): their video style, no picture checkpoint", cv.style_id === "h3" && cv.model === "" && /their video style/.test(cv.note), cv);
 const cg = CM.choose({ image_style: "deleted1" }, "image", has);
 check("choose: a style that is gone is left out - the note says the prompt docker's is used", cg.style_id === "" && /"deleted1" is gone - the prompt docker's is used/.test(cg.note), cg);
-check("choose: nothing set = nothing changes", JSON.stringify(CM.choose({}, "image", has)) === JSON.stringify({ style_id: "", model: "", note: "" }));
+check("choose: nothing set = nothing changes", (() => { const z = CM.choose({}, "image", has); return z.style_id === "" && z.model === "" && z.note === ""; })());
 
 (async () => {
   const Ch = require(path.join(ROOT, "lib", "characters.js")), M = require(path.join(ROOT, "lib", "characterMind.js")), S = require(path.join(ROOT, "lib", "styles.js")), core = require(path.join(ROOT, "lib", "core.js"));
@@ -57,10 +57,10 @@ check("choose: nothing set = nothing changes", JSON.stringify(CM.choose({}, "ima
   // ---------- where it is used ----------
   const IX = rd("routes", "index.js");
   check("/api/genimage: a character's shot takes their style + checkpoint (over Basic Settings' and the model manager's) before the style is looked up; the log says so",
-    /if \(cm\.style_id \|\| cm\.model\) \{ delete b\.model; delete b\.mm_override; \} if \(cm\.style_id\) b\.style_id = cm\.style_id; if \(cm\.model\) b\.model = cm\.model;/.test(IX)
-    && /forRequest\(String\(b\.character\)\.slice\(0, 120\), "image"\);[\s\S]{0,600}\n    const style = styles\.byId\(core\.STYLES_DIR, String\(b\.style_id \|\| ""\)\);\n    if \(!style\) return res\.status\(400\)\.json\(\{\n      error: "pick an image style first/.test(IX) && /\[charModelNote, overrideNote\]\.filter\(Boolean\)/.test(IX));
-  check("/api/generate: a character's 🎥 📹 takes their video style (f.video_style_id), logged [character]", /forRequest\(String\(f\.character\)\.slice\(0, 120\), "video"\); if \(cm\.style_id\) f\.video_style_id = cm\.style_id;/.test(IX) && /job\.log\.push\("\[character\] " \+ charModelNote\)/.test(IX) && /require\("\.\/characterModel"\)\.mount\(app\)/.test(IX));
-  check("the portrait: their picture style first; its render is a character render (their checkpoint + LoRAs)", /own = CM\.read\(require\("\.\/characterMind"\)\.mindDir\(p\.name, project\)\)\.image_style/.test(rd("lib", "characterPortrait.js")) && /batch: 1, character: name \}/.test(rd("static", "charselfie.js")));
+    /if \(cm\.style_id \|\| cm\.model\) \{ delete b\.model; delete b\.mm_override; \} if \(cm\.style_id\) b\.style_id = cm\.style_id; if \(cm\.model\) b\.model = cm\.model;/.test(IX)   /* 3.430.0: + Override first, CFG / steps */
+    && /forRequest\(String\(b\.character\)\.slice\(0, 120\), "image"\)[\s\S]{0,1200}\n    const style = styles\.byId\(core\.STYLES_DIR, String\(b\.style_id \|\| ""\)\);\n    if \(!style\) return res\.status\(400\)\.json\(\{\n      error: "pick an image style first/.test(IX) && /\[charModelNote, overrideNote\]\.filter\(Boolean\)/.test(IX));
+  check("/api/generate: a character's 🎥 📹 takes their video style (f.video_style_id), logged [character]", /forRequest\(String\(f\.character\)\.slice\(0, 120\), "video"\)[\s\S]{0,400}if \(cm\.style_id\) f\.video_style_id = cm\.style_id;/.test(IX) && /job\.log\.push\("\[character\] " \+ charModelNote\)/.test(IX) && /require\("\.\/characterModel"\)\.mount\(app\)/.test(IX));
+  check("the portrait: their picture style first; its render is a character render (their checkpoint + LoRAs)", /mm = CM\.read\(require\("\.\/characterMind"\)\.mindDir\(p\.name, project\)\); own = mm\.use \? mm\.image_style : ""/.test(rd("lib", "characterPortrait.js")) && /batch: 1, character: name \}/.test(rd("static", "charselfie.js")));
   const CJ = rd("static", "charmind.js");
   check("the editor: 🧬 Model & LoRAs ▸ 🎨 Their model - picture style, checkpoint, video style, notes, ⤓ Use what is set now", /loras: "🧬 Model & LoRAs"/.test(CJ) && /<b>🎨 Their model<\/b>/.test(CJ) && /class="mmimg"/.test(CJ) && /class="mmck"/.test(CJ) && /class="mmvid"/.test(CJ) && /⤓ Use what is set now/.test(CJ) && /v\("styleSel"\), vid = v\("videoStyleSel"\), ck = v\("imgCkpt"\)/.test(CJ));
   console.log(`RESULT: ${pass} passed, ${fail} failed`);

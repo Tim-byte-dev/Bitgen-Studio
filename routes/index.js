@@ -596,7 +596,10 @@ function mount(app) {
     const f = req.body || {};
     // 3.426.0: 🎨 a character's shot (🎥 📹 - f.character) takes their own video style (lib/characterModel.js)
     let charModelNote = "";
-    if (f.character) { try { const cm = require("../lib/characterModel").forRequest(String(f.character).slice(0, 120), "video"); if (cm.style_id) f.video_style_id = cm.style_id; charModelNote = cm.note; } catch (e) { charModelNote = ""; } }
+    // 3.430.0: Basic Settings' ☑ Override style (f.basic) > their ☑ Use their model settings (video style, CFG, steps) > the prompt docker's
+    if (f.character) { try { const cm = require("../lib/characterModel").forRequest(String(f.character).slice(0, 120), "video"), has = cm.style_id || cm.cfg !== "" || cm.steps !== "";
+      if (has && basicOverride.parse(f.basic)) charModelNote = "🎨 Override is on - Basic Settings decide, not their model settings";
+      else if (has) { if (cm.style_id) f.video_style_id = cm.style_id; if (cm.cfg !== "") f.cfg = String(cm.cfg); if (cm.steps !== "") f.steps = String(cm.steps); charModelNote = cm.note; } } catch (e) { charModelNote = ""; } }
     let mode = f.mode || "ref2va";
     let prompt = (f.prompt || "").trim();
     // 2.902.0: PAN 2's JSON caption (left in the prompt box after a PAN 2 render - the OLD video's events) never goes to
@@ -2084,8 +2087,13 @@ function mount(app) {
     // 3.426.0: 🎨 their own picture style + checkpoint (lib/characterModel.js) over the prompt docker's style, Basic Settings' checkpoint
     // and the 🧩 model manager's pick - a checkpoint that does not fit their style is left out below (modelFit), as Basic Settings' is
     let charModelNote = "";
-    if (b.character) { try { const cm = require("../lib/characterModel").forRequest(String(b.character).slice(0, 120), "image");
-      if (cm.style_id || cm.model) { delete b.model; delete b.mm_override; } if (cm.style_id) b.style_id = cm.style_id; if (cm.model) b.model = cm.model; charModelNote = cm.note; } catch (e) { charModelNote = ""; } }
+    // 3.430.0: who decides - Basic Settings' ☑ Override style (b.basic_override) or the 🧩 model manager's Override > the character's
+    // ☑ Use their model settings (style, checkpoint, CFG, steps) > the prompt docker's style
+    if (b.character) { try { const cm = require("../lib/characterModel").forRequest(String(b.character).slice(0, 120), "image"), ovr = b.basic_override === true || b.mm_override === true;
+      const has = cm.style_id || cm.model || cm.cfg !== "" || cm.steps !== "";
+      if (has && ovr) charModelNote = "🎨 Override is on - Basic Settings decide, not their model settings";
+      else if (has) { if (cm.style_id || cm.model) { delete b.model; delete b.mm_override; } if (cm.style_id) b.style_id = cm.style_id; if (cm.model) b.model = cm.model;
+        if (cm.cfg !== "") b.cfg = cm.cfg; if (cm.steps !== "") b.steps = cm.steps; charModelNote = cm.note; } } catch (e) { charModelNote = ""; } }
     const style = styles.byId(core.STYLES_DIR, String(b.style_id || ""));
     if (!style) return res.status(400).json({
       error: "pick an image style first (Settings → Image)" });

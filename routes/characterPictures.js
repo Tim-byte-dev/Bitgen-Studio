@@ -19,7 +19,7 @@ function mount(app) {
   app.get("/api/characters/pictures", (req, res) => { try { const { p, dir } = who(req.query.name, req.query.project); res.json(all(p, dir)); } catch (e) { send(res, e); } });
   app.post("/api/characters/pictures", upload.single("file"), (req, res) => {
     const b = req.body || {}, f = req.file;
-    try { const { p, dir } = who(b.name, b.project); P().add(dir, b.note, b.item, f && f.path, f && f.originalname); res.json(all(p, dir)); }
+    try { const { p, dir } = who(b.name, b.project); P().add(dir, b.note, b.item, f && f.path, f && f.originalname, undefined, b.iid); /* 3.430.0: + the line's 🏷 id */ res.json(all(p, dir)); }
     catch (e) { send(res, e); } finally { if (f) fs.unlink(f.path, () => {}); }
   });
   app.post("/api/characters/pictures/do", express.json(), async (req, res) => {

@@ -87,7 +87,7 @@ check("…no wardrobe: where to add it", /nothing in their 👗 wardrobe yet/.te
     const dir = M.mindDir(NAME); fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, "wardrobe.info"), "# what I wear\nwhite linen sundress | summer days\nblack evening dress\n");
     const wd = S.wardrobeOf(Ch.readProfile(NAME), dir);
-    check("wardrobeOf: 👗 wardrobe.info + the clothing pictures", wd.join("|") === "white linen sundress - summer days|black evening dress|red bikini", wd);
+    check("wardrobeOf: 👗 wardrobe.info + the clothing pictures (3.430.0: things with ids)", wd.map((w) => w.label).join("|") === "white linen sundress - summer days|black evening dress|red bikini" && /^w[0-9a-z]{6}$/.test(wd[0].id) && wd[2].id === "c:bikini.png", wd);
 
     let seen = null;
     const beach = async (y) => { seen = y; return { ok: true, text: "NOW: I went to the beach and had a swim in the sea\nSAY: Still salty!\nPROMPT: a selfie of a 27-year-old woman on a beach, phone at arm's length" }; };
@@ -97,7 +97,7 @@ check("…no wardrobe: where to add it", /nothing in their 👗 wardrobe yet/.te
     check("NOW: a swim in the sea -> wet hair; the shot carries her look (\"Right now: wearing red bikini; hair soaking wet from the sea\") - the clothing picture rides",
       r.ok && r.now === "I went to the beach and had a swim in the sea" && /Right now: wearing red bikini; hair soaking wet from the sea \(just now\)/.test(r.prompt) && r.look.outfit === "red bikini" && /soaking/.test(r.look.hair), r);
     // 3.420.1: a picture gets ONE reference (an edit style blends every one it is given - Tim: "mixes 2 photos"); a video all of them
-    check("refs (a picture): ONE - her picture (no last selfie yet)", r.refs.length === 1 && r.refs[0].url === "/api/characters/" + encodeURIComponent(NAME) + "/file/mia.png" && r.refs[0].role === "person", r.refs);
+    check("refs (a picture): ONE of her - her picture (no last selfie yet); 3.430.0: + the picture of what she has on", r.refs.filter((x) => x.role === "person").length === 1 && r.refs[0].url === "/api/characters/" + encodeURIComponent(NAME) + "/file/mia.png" && r.refs[0].role === "person" && r.refs.length <= 2 && (r.refs.length === 1 || r.refs[1].role === "clothing"), r.refs);
     const rv0 = S.refsFor(Ch.readProfile(NAME), L.load(dir, T0), { photo: "/api/characters/" + encodeURIComponent(NAME) + "/file/mia.png", photoName: "mia.png", from: "photo" }, undefined, T0, { kind: "video", shot: "selfie" });
     check("refs (a video): her picture, one more of her dataset, the clothing picture of what she has on - all subject 1",
       rv0.length === 3 && rv0[0].url === "/api/characters/" + encodeURIComponent(NAME) + "/file/mia.png" && rv0[0].role === "person"
@@ -120,7 +120,7 @@ check("…no wardrobe: where to add it", /nothing in their 👗 wardrobe yet/.te
     check("…a video selfie: the last selfie leads (person) with her photo as the face", r2v[0].role === "person" && /\/selfie\?at=/.test(r2v[0].url) && r2v[1].url.endsWith("/file/mia.png") && r2v[1].role === "face" && r2v.length <= 4, r2v);
     const r2p = S.refsFor(Ch.readProfile(NAME), L.load(dir, T0 + 60 * MIN), { photo: "/api/characters/" + encodeURIComponent(NAME) + "/file/mia.png", photoName: "mia.png", from: "photo" }, undefined, T0 + 60 * MIN, { kind: "image", shot: "photo" });
     const r2f = S.refsFor(Ch.readProfile(NAME), L.load(dir, T0 + 60 * MIN), { photo: "/api/characters/" + encodeURIComponent(NAME) + "/file/mia.png", photoName: "mia.png", from: "photo" }, undefined, T0 + 60 * MIN, { kind: "video", shot: "photo" });
-    check("…Tim's 📷: ONE reference - her own picture, never a selfie's framing; Tim's 📹: the last selfie for its clothes only", r2p.length === 1 && r2p[0].url.endsWith("/file/mia.png") && r2f[0].role === "clothing" && /\/selfie\?at=/.test(r2f[0].url), [r2p, r2f]);
+    check("…Tim's 📷: ONE reference - her own picture, never a selfie's framing; Tim's 📹: the last selfie for its clothes only", r2p.filter((x) => x.role === "person").length === 1 && r2p[0].url.endsWith("/file/mia.png") && r2p.every((x) => !/\/selfie\?at=/.test(x.url)) && r2f[0].role === "clothing" && /\/selfie\?at=/.test(r2f[0].url), [r2p, r2f]);
     check("…the selfie file is served from her mind folder", S.selfiePath(NAME) === path.join(dir, "last_selfie.png"));
 
     // she showers - fresh clothes, the last selfie no longer leads

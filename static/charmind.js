@@ -74,8 +74,10 @@
     return n.mail ? `<div class="hint mindmail" style="margin-bottom:6px">🗂 ${esc(n.speaks || n.name)} is your assistant - she alone sees your ✉ mail and 📅 calendar. Other characters never do.</div>`
       : `<div class="hint dim mindmail" style="margin-bottom:6px">✉ ${esc(n.speaks || n.name)} never sees your mail or calendar - only your assistant (Sam) does.</div>`;
   }
+  // 3.430.0: 🏷 a wardrobe / asset line's id (lib/characterItems.js) - shown, and sent back with the row so the line stays that thing
+  const idChip = (id) => `<span class="dim mindid" title="This thing's id - ten black dresses are ten things; the one worn is the one pictured" style="font:10px ui-monospace,monospace;min-width:52px">${id ? "#" + esc(id) : ""}</span>`;
   function rowHtml(l, i, ph) {
-    return `<div class="mindrow" data-i="${i}" style="display:flex;gap:4px;align-items:center;margin:2px 0"><input class="mindt" type="text" value="${esc(l.text)}" placeholder="${esc(ph[0])}" style="flex:2;min-width:90px" aria-label="${esc(ph[0])}">`
+    return `<div class="mindrow" data-i="${i}"${l.id ? ` data-id="${esc(l.id)}"` : ""} style="display:flex;gap:4px;align-items:center;margin:2px 0">${l.id || ph.ids ? idChip(l.id) : ""}<input class="mindt" type="text" value="${esc(l.text)}" placeholder="${esc(ph[0])}" style="flex:2;min-width:90px" aria-label="${esc(ph[0])}">`
       + `<input class="mindd" type="text" value="${esc(l.detail)}" placeholder="${esc(ph[1])}" style="flex:3;min-width:90px" aria-label="${esc(ph[1])}"><span class="dim minddate" style="font-size:10px;width:64px;text-align:right">${esc(l.date || "")}</span>`
       + `<button type="button" class="ghost gbtn mindrm" title="Remove this line" aria-label="Remove">✕</button></div>`;
   }
@@ -86,20 +88,23 @@
       + (x.raw ? `<textarea class="mindraw" rows="6" style="width:100%" aria-label="${esc(x.label)}" placeholder="How they speak and behave…">${esc(x.text || "")}</textarea>`
         : x.places ? placeHead() + `<div class="mindrows">${(x.lines || []).map(placeRow).join("")}</div><button type="button" class="ghost gbtn mindadd" style="margin-top:3px">＋ Add a place</button>`
           + `<div class="hint dim" style="margin-top:4px">Type one time (or the km) - the others are worked out (~). Out with ${esc(n.speaks || n.name)}: say "let's go for a drive" (or walk, bus, train, fly), then "there's a corner shop here" - it is timed and kept.</div>`
-        : `<div class="mindrows">${(x.lines || []).map((l, i) => rowHtml(l, i, PH[x.file] || ["thing", "detail"])).join("")}</div><button type="button" class="ghost gbtn mindadd" style="margin-top:3px">＋ Add</button>`)
+        : `<div class="mindrows">${(x.lines || []).map((l, i) => rowHtml(l, i, phOf(x.file))).join("")}</div><button type="button" class="ghost gbtn mindadd" style="margin-top:3px">＋ Add</button>`)
       + `</div>`).join("");
     host.querySelectorAll(".mindnote").forEach((box) => wireNote(box, list.find((x) => x.file === box.dataset.file)));
     if (list.some((x) => PIC_NOTES.includes(x.file))) pics(host);   // 3.422.0
   }
   /* ------------------------------ 📷 pictures of its things (3.422.0) ------------------------------ */
-  const PIC_NOTES = ["assets.info", "accommodation.info", "rooms.info", "places.info"];
+  const PIC_NOTES = ["assets.info", "accommodation.info", "rooms.info", "places.info", "wardrobe.info"];   // 3.430.0: + 👗 wardrobe
+  const ID_NOTES = ["wardrobe.info", "assets.info"];   // 3.430.0: 🏷 lines with ids
+  const phOf = (file) => { const ph = (PH[file] || ["thing", "detail"]).slice(); ph.ids = ID_NOTES.includes(file); return ph; };
   const picUrl = (id) => `/api/characters/pictures/file?name=${q(S.name)}&id=${q(id)}`;
   async function pics(host) {
     try { S.pics = (await api(`/api/characters/pictures?name=${q(S.name)}`)).pictures || []; } catch (e) { S.pics = []; }
     host.querySelectorAll(".mindnote").forEach((box) => { if (PIC_NOTES.includes(box.dataset.file)) box.querySelectorAll(".mindrow").forEach((r) => picRow(box, r)); });
   }
-  function picStrip(note, item) {
-    const P = (S.pics || []).filter((p) => p.note === note && p.item === item && item);
+  function picStrip(note, item, iid) {
+    // 3.430.0: a line with a 🏷 id shows ITS pictures (one black dress of ten), older pictures without an id by the thing's words
+    const P = (S.pics || []).filter((p) => (iid && p.iid ? p.iid === iid : !p.iid && p.note === note && p.item === item && item));
     return P.map((p) => `<span class="mindpic" data-id="${esc(p.id)}" style="display:inline-flex;flex-direction:column;align-items:center;margin:2px 4px 2px 0;vertical-align:top">`
       + `<a href="${esc(picUrl(p.id))}" target="_blank" title="${esc(p.looks ? p.item + " - " + p.looks : p.item)}"><img src="${esc(picUrl(p.id))}" alt="${esc(p.item)}" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--line,#3a342a)"></a>`
       + `<span style="display:flex;gap:2px"><button type="button" class="ghost gbtn mindpiclook" title="👁 The vision model says how it looks - ${esc(S.name)} then talks about the real thing" style="padding:0 4px">👁</button>`
@@ -116,13 +121,13 @@
     const rm = r.querySelector(".mindrm"); r.insertBefore(add, rm); r.appendChild(inp);
     const strip = root.document.createElement("div"); strip.className = "mindpics"; strip.style.margin = "0 0 4px 4px"; r.after(strip);
     const said = (txt, badT) => { const s2 = box.querySelector(".mindsaved"); if (s2) { s2.textContent = txt; s2.style.color = badT ? "#ff8a80" : ""; } };
-    const paint = () => { strip.innerHTML = picStrip(note, t.value.trim()); };
+    const paint = () => { strip.innerHTML = picStrip(note, t.value.trim(), r.dataset.id || ""); };
     paint();
     add.onclick = () => { if (!t.value.trim()) { said("write the thing first - then its pictures", true); t.focus(); return; } inp.click(); };
     inp.onchange = async () => {
       const F = [...(inp.files || [])]; inp.value = ""; if (!F.length) return;
       for (const f of F) {
-        try { said("📷 " + f.name + " …"); const fd = new root.FormData(); fd.append("name", S.name); fd.append("note", note); fd.append("item", t.value.trim()); fd.append("file", f, f.name);
+        try { said("📷 " + f.name + " …"); const fd = new root.FormData(); fd.append("name", S.name); fd.append("note", note); fd.append("item", t.value.trim()); if (r.dataset.id) fd.append("iid", r.dataset.id); fd.append("file", f, f.name);
           const res = await root.fetch("/api/characters/pictures", { method: "POST", body: fd }), j = await res.json().catch(() => ({})); if (!res.ok || j.ok === false) throw new Error(j.error || "HTTP " + res.status); S.pics = j.pictures || []; paint(); said("✓ picture added"); }
         catch (e) { said("⚠ " + e.message, true); }
       }
@@ -152,12 +157,13 @@
             if (r.dataset.edk) { if (r.dataset.edk !== "km") c.km = ""; for (const [k] of WAYS) if (/^~/.test(String(c[k] || "").trim())) c[k] = ""; delete r.dataset.edk; }
             return detailFrom(c);
           };
-          const lines = [...box.querySelectorAll(".mindrow")].map((r) => ({ text: r.querySelector(".mindt").value, detail: detailOfRow(r), date: r.dataset.changed ? "" : r.querySelector(".minddate").textContent }));
+          const lines = [...box.querySelectorAll(".mindrow")].map((r) => ({ text: r.querySelector(".mindt").value, detail: detailOfRow(r), date: r.dataset.changed ? "" : r.querySelector(".minddate").textContent, id: r.dataset.id || "" }));
           const j = await api("/api/characters/notes", { name: S.name, file: note.file, lines });
           // 3.418.0: the places' worked-out times (~) back into the cells you are not typing in
           if (note.places) [...box.querySelectorAll(".mindrow")].filter((r) => r.querySelector(".mindt").value.trim()).forEach((r, i) => { const c = cellsOf((j.lines[i] || {}).detail); r.querySelectorAll(".mindpl").forEach((inp) => { if (inp !== root.document.activeElement) { inp.value = c[inp.dataset.k] || ""; inp.style.opacity = /^~/.test(inp.value) ? ".65" : ""; } }); });
           // the rows stay as they are (re-drawing them would take the focus from the next box) - only their dates follow the file
-          note.lines = j.lines; [...box.querySelectorAll(".mindrow")].filter((r) => r.querySelector(".mindt").value.trim()).forEach((r, i) => { r.querySelector(".minddate").textContent = (j.lines[i] || {}).date || ""; delete r.dataset.changed; });
+          note.lines = j.lines; [...box.querySelectorAll(".mindrow")].filter((r) => r.querySelector(".mindt").value.trim()).forEach((r, i) => { r.querySelector(".minddate").textContent = (j.lines[i] || {}).date || ""; delete r.dataset.changed;
+            const nid = (j.lines[i] || {}).id; if (nid && r.dataset.id !== nid) { r.dataset.id = nid; const c = r.querySelector(".mindid"); if (c) c.textContent = "#" + nid; } });   // 3.430.0: a new line's 🏷 id
         }
         said("✓ saved");
       } catch (e) { said("⚠ " + e.message, true); }
@@ -168,7 +174,7 @@
     box.addEventListener("click", (e) => {
       const rm = e.target.closest(".mindrm"); if (rm) { const row = rm.closest(".mindrow"), st = row.nextElementSibling; if (st && st.classList.contains("mindpics")) st.remove(); row.remove(); save(); return; }
       if (e.target.closest(".mindadd")) {
-        const rows = box.querySelector(".mindrows"); rows.insertAdjacentHTML("beforeend", note.places ? placeRow({ text: "", detail: "", date: "" }) : rowHtml({ text: "", detail: "", date: "" }, rows.children.length, PH[note.file] || ["thing", "detail"]));
+        const rows = box.querySelector(".mindrows"); rows.insertAdjacentHTML("beforeend", note.places ? placeRow({ text: "", detail: "", date: "" }) : rowHtml({ text: "", detail: "", date: "" }, rows.children.length, phOf(note.file)));
         const last = [...rows.querySelectorAll(".mindrow")].pop(); if (PIC_NOTES.includes(note.file) && last) picRow(box, last);   // 3.422.0: 📷
         const t = last && last.querySelector(".mindt"); if (t) t.focus();
       }
@@ -300,12 +306,17 @@
     const m = j.model || {}, st = j.styles || { image: [], video: [] };
     const opts = (L, cur, blank) => `<option value="">${esc(blank)}</option>` + L.map((x) => `<option value="${esc(x.id)}"${x.id === cur ? " selected" : ""}>${esc(x.name)}${x.family ? " - " + esc(x.family) : ""}${x.remote ? " (remote)" : ""}</option>`).join("")
       + (cur && !L.some((x) => x.id === cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} (gone)</option>` : "");
+    // 3.430.0: ☑ Use their model settings + CFG / steps (pictures and videos); Basic Settings' ☑ Override style still decides over these
+    const nv = (v) => (v === "" || v == null ? "" : esc(String(v)));
     box.innerHTML = `<div class="mmodelbox" style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line,#3a342a)"><b>🎨 Their model</b>`
-      + `<div class="hint dim" style="font-size:11px;margin:2px 0 4px">What worked best for ${esc(S.name)} - their 🤳 🎥 📷 📹 and portrait use these instead of the prompt docker's style and Basic Settings' checkpoint. Blank = those, as before.</div>`
-      + `<div style="display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center">`
+      + `<label style="display:flex;gap:6px;align-items:center;margin:4px 0;cursor:pointer" title="On: their 🤳 🎥 📷 📹 and portrait use the settings below. Off: the prompt docker's style, as for anyone. Basic Settings' ☑ Override style (or the 🧩 model manager's Override) decides over both."><input type="checkbox" class="mmuse"${m.use === false ? "" : " checked"}> Use their model settings</label>`
+      + `<div class="hint dim" style="font-size:11px;margin:2px 0 4px">What worked best for ${esc(S.name)}. Who decides a render: Basic Settings' ☑ Override style first, then these (when ticked), else the prompt docker's style. Blank = the style's own.</div>`
+      + `<div class="mmfields" style="display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center${m.use === false ? ";opacity:.5" : ""}">`
       + `<label for="mmImg">Picture style</label><select id="mmImg" class="mmimg" title="The family of models their pictures are made with">${opts(st.image, m.image_style, "— the prompt docker's —")}</select>`
       + `<label for="mmCk">Checkpoint</label><div><div class="mmcombo"></div><input type="text" id="mmCk" class="mmck" placeholder="the style's own (a file in ComfyUI's models folder)" value="${esc(m.image_model || "")}"></div>`
+      + `<label>Picture CFG / steps</label><div style="display:flex;gap:6px"><input type="number" class="mmicfg" min="0" max="30" step="0.1" placeholder="CFG (style's)" value="${nv(m.image_cfg)}" aria-label="Picture CFG" style="width:110px"><input type="number" class="mmisteps" min="1" max="200" step="1" placeholder="steps (style's)" value="${nv(m.image_steps)}" aria-label="Picture steps" style="width:110px"></div>`
       + `<label for="mmVid">Video style</label><select id="mmVid" class="mmvid">${opts(st.video, m.video_style, "— the prompt docker's —")}</select>`
+      + `<label>Video CFG / steps</label><div style="display:flex;gap:6px"><input type="number" class="mmvcfg" min="0" max="30" step="0.1" placeholder="CFG (style's)" value="${nv(m.video_cfg)}" aria-label="Video CFG" style="width:110px"><input type="number" class="mmvsteps" min="1" max="200" step="1" placeholder="steps (style's)" value="${nv(m.video_steps)}" aria-label="Video steps" style="width:110px"></div>`
       + `<label for="mmNote">Notes</label><input type="text" id="mmNote" class="mmnote" placeholder="e.g. CFG 4, the 0.7 LoRA weight" value="${esc(m.note || "")}">`
       + `</div><div style="display:flex;gap:6px;align-items:center;margin-top:4px"><button type="button" class="ghost gbtn mmtake" title="The prompt docker's picture and video style and Basic Settings' checkpoint, as they are set now">⤓ Use what is set now</button>`
       + `<span class="mmsaid dim" style="font-size:11px"></span></div><div class="mmfit hint" style="font-size:11px"></div></div>`;
@@ -314,18 +325,21 @@
     fitSay(j.fit);
     const inp = box.querySelector(".mmck"), combo = box.querySelector(".mmcombo");
     const save = async () => {
-      try { said("saving…"); const r = await api("/api/characters/model", { name: S.name, image_style: box.querySelector(".mmimg").value, image_model: inp.value.trim(), video_style: box.querySelector(".mmvid").value, note: box.querySelector(".mmnote").value });
-        said("✓ saved"); fitSay(r.fit); }
+      const g = (c) => box.querySelector(c).value;
+      try { said("saving…"); const r = await api("/api/characters/model", { name: S.name, use: box.querySelector(".mmuse").checked, image_style: g(".mmimg"), image_model: inp.value.trim(), image_cfg: g(".mmicfg"), image_steps: g(".mmisteps"),
+          video_style: g(".mmvid"), video_cfg: g(".mmvcfg"), video_steps: g(".mmvsteps"), note: g(".mmnote") });
+        box.querySelector(".mmfields").style.opacity = r.model.use === false ? ".5" : "";
+        said(r.model.use === false ? "✓ saved - off: the prompt docker's style" : "✓ saved"); fitSay(r.fit); }
       catch (e) { said("⚠ " + e.message, true); }
     };
     let known = 0; try { known = typeof root.cmFiles === "function" ? (root.cmFiles(MODEL_CATS) || []).length : 0; } catch (e) { known = 0; }
     if (known && typeof root.cmCombo === "function") { try { root.cmCombo(combo, inp, MODEL_CATS, { blank: "— the style's checkpoint —", title: "Their checkpoint", onChange: save }); inp.style.display = "none"; } catch (e) { combo.style.display = "none"; } }
     else combo.style.display = "none";
-    box.querySelectorAll(".mmimg, .mmvid, .mmck, .mmnote").forEach((x) => x.addEventListener("change", save));
+    box.querySelectorAll(".mmuse, .mmimg, .mmvid, .mmck, .mmnote, .mmicfg, .mmisteps, .mmvcfg, .mmvsteps").forEach((x) => x.addEventListener("change", save));
     box.querySelector(".mmtake").onclick = async () => {
       const v = (id) => { const e = root.document.getElementById(id); return e ? String(e.value || "").trim() : ""; };
       const img = v("styleSel"), vid = v("videoStyleSel"), ck = v("imgCkpt");
-      try { said("saving…"); const r = await api("/api/characters/model", { name: S.name, image_style: img, image_model: ck, video_style: vid });
+      try { said("saving…"); const r = await api("/api/characters/model", { name: S.name, use: true, image_style: img, image_model: ck, image_cfg: v("imgCfg"), image_steps: v("imgSteps"), video_style: vid });
         paintModel(box, r); const s2 = box.querySelector(".mmsaid"); s2.textContent = "✓ kept what is set now"; }
       catch (e) { said("⚠ " + e.message, true); }
     };
