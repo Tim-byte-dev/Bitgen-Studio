@@ -469,6 +469,7 @@
     S.busy = false; if (key === convo()) paint();
     if (j && j.ok && j.handoff) handOff(me, j, t, hop);          // 3.407.0: 🤝 the specialist carries on
     else if (j && j.ok && j.design) design(me, j, key);          // 3.407.0: 🎨 Kevin designs it
+    else if (j && j.ok && j.photos) photos(me, j);               // 3.420.0: 🖼 photos for a website - the window to pick them
     return me.text;
   }
   /** 3.407.0 🤝 (Tim: "if we ask one character they can send us to the specialist and continue next"): the specialist's talk opens here and
@@ -489,6 +490,15 @@
     say(`🎨 ${j.speaks || j.name} is designing - follow the plan in the prompt chat (⏹ stops it)`);
     let out = ""; try { out = await root.H3Goal.run(j.design.brief, { llm_file: j.design.llm || "", who: j.speaks || j.name }); } catch (e) { out = "⚠ " + (e.message || e); }
     me.design.summary = String(out || "").split("\n")[0]; if (key === convo()) paint();
+  }
+  /** 3.420.0 🖼 the designer's PHOTOS line: the window comes up (static/photoprep.js) - Tim picks the photos, he prepares them; how it went
+   *  comes back as his message (kept in the talk - decide) */
+  function photos(me, j) {
+    me.photos = true; paint();
+    if (!root.H3PhotoPrep) { say("the photo window is not loaded", true); return; }
+    const who = j.speaks || j.name;
+    say(`🖼 pick the photos in the window - ${who} prepares them`);
+    root.H3PhotoPrep.open(j.photos, { who, onDone: (line) => { decide(j.name, line); say(line); } });
   }
   async function useLlm(m) {
     const f = llmName(); if (!f) { say("pick an LLM in the prompt docker first", true); return false; }

@@ -6,6 +6,7 @@
  *
  *   ensure(which, why) -> Promise<true = installed (now), false = not>   which = demucs | whisper (POST /api/audio/install
  *                 knows them) | h3sheet (2.870.0 - a Settings ▸ Add-ons add-on: /api/addons/h3sheet/install + /api/addons/job)
+ *                 | matte (3.420.0 - the AI cut-out: its own install / status addresses)
  *                 | h3long (2.872.0 - the same way) | longcat (2.918.0) | crossview (3.409.0 - 🎥 New angle) | sing_seedvc / sing_soulx / sing_rvc (2.965.0 - one item of
  *                 the singvoice add-on: {items: [..]} sent with the install);
  *                 why = what it is needed for, said in the box. Installed already (GET its status) = true at
@@ -77,6 +78,11 @@
     crossview: { name: "🎥 New angle (H3 CrossView-Warp)", desc: "Re-shoots a clip from another camera position: MoGe-2 measures its depth, the CrossView Warp node reprojects it, Cseti's CrossView-Warp LoRA for MiniMax H3 paints the new view.",
       hint: "about 3.4 GB: the CrossView Warp node pack (under 1 MB), the CrossView-Warp LoRA (596 MB), MoGe-2 (662 MB) and the DMD 8-step turbo LoRA (2.1 GB, for Quality Fast) into ComfyUI's models - plus MiniMax H3 Ref2VA if you do not have it; ComfyUI restarted once afterwards",
       status: "/api/crossview/status", addon: "crossview", choose: true },
+    // 3.420.0: 🖼 the AI matte (rembg + BiRefNet in venvs/matte - lib/matte.js) - the designer's website photos take the background away
+    // with it (static/photoprep.js); also Select ▸ Subject's and the path layers' matte. Installed by POST <install>, followed on <status>
+    matte: { name: "AI cut-out (rembg + BiRefNet)", desc: "Finds the product in a photo and takes the background away - soft edges, hair and glass kept.",
+      hint: "about 1 GB: rembg and onnxruntime (the GPU one with an NVIDIA card) into venvs/matte, and the BiRefNet model (about 900 MB) into models/rembg",
+      status: "/api/photoprep/status", install: "/api/photoprep/install" },
     // 3.410.0: 🎥 New angle's ✨ Sharper is 16 GB mode's second pass (Settings ▸ Add-ons ▸ 16 GB mode - its files; its node packs
     // are in Settings ▸ ComfyUI ▸ 16 GB mode)
     vram16: { name: "16 GB mode's second pass (✨ Sharper)", desc: "A latent upscale and two refine steps with the DMD and 2K refiner LoRAs - what makes a MiniMax H3 take sharper.",
@@ -203,8 +209,26 @@
     return install0(which, ui2).then(function (r) { if (B) B.end(id, r && r.ok ? true : r && r.error === "closed" ? null : false); return r; },
       function (e) { if (B) B.end(id, false); throw e; });
   }
+  /** 3.420.0: a part with its own install address - POST it, then follow its status ({installed, installing {state, error, log}}) */
+  function installPoll(P, ui) {
+    return root.fetch(P.install, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function (r) { return r.json(); }).then(function () {
+      return new Promise(function (resolve) {
+        (function tick() {
+          if (ui.gone()) { resolve({ ok: false, error: "closed" }); return; }
+          root.fetch(P.status).then(function (r) { return r.json(); }).then(function (j) {
+            var ins = j.installing || {}, lines = ins.log || [];
+            if (j.installed) { resolve({ ok: true }); return; }
+            if (ins.state === "error") { resolve({ ok: false, error: "the install failed - " + (ins.error || lastLine(lines)) }); return; }
+            ui.progress(null, lastLine(lines) || "installing…");
+            setTimeout(tick, 1500);
+          }).catch(function () { setTimeout(tick, 2500); });
+        })();
+      });
+    });
+  }
   function install0(which, ui) {
     if (PARTS[which] && PARTS[which].addon) return installAddon(PARTS[which], ui);
+    if (PARTS[which] && PARTS[which].install) return installPoll(PARTS[which], ui);
     return root.fetch("/api/audio/install", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ which: which }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {

@@ -90,7 +90,7 @@
     if (!j.ok) { if (j.need === "llm") { fillLlm(); const s = $("chatTalkLlm"); if (s) s.focus(); } return { text: "⚠ " + (j.error || "no answer"), who: n, speaks: speaks(n) }; }
     T.push({ role: "user", content: t }, { role: "assistant", content: j.reply });
     if (T.length > 40) T.splice(0, T.length - 40);
-    return { text: j.reply, who: j.name || n, speaks: j.speaks || speaks(n), suggestions: j.suggestions || [], replies: j.replies || [], sources: j.sources || [], maps: j.maps || [], report: j.report || null, handoff: j.handoff || null, design: j.design || null, hop: pf ? pf.hop : 0 };   // 3.407.0: 🤝 / 🎨   // 3.399.0: 📄   // 3.393.0: 🌐  3.395.0: 🗺   // 3.385.0: ✉ reply cards   // 3.382.0: 🗂 the Assistant's event cards
+    return { text: j.reply, who: j.name || n, speaks: j.speaks || speaks(n), suggestions: j.suggestions || [], replies: j.replies || [], sources: j.sources || [], maps: j.maps || [], report: j.report || null, handoff: j.handoff || null, design: j.design || null, photos: j.photos || null, hop: pf ? pf.hop : 0 };   // 3.407.0: 🤝 / 🎨   // 3.399.0: 📄   // 3.393.0: 🌐  3.395.0: 🗺   // 3.385.0: ✉ reply cards   // 3.382.0: 🗂 the Assistant's event cards
   }
   /** 3.407.0 🤝 under the reply that passed Tim on: "↪ over to Kevin"; then the specialist's tab and Tim's own words asked again */
   function handOff(el, r, text) {

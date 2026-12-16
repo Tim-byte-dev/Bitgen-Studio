@@ -15885,6 +15885,22 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🖼 Photos for a website, prepared by your designer (3.420.0)
+
+Ask 🎨 **Kevin** (✨ quick prompt or the prompt chat) - *"prepare the product photos for my website, white background, put Tiger Art
+on them"*:
+
+- A **photo window** comes up with what he will do, and bitGen's **Open** dialog with it - pick the photos (Ctrl-click for several;
+  📁 Pick the photos… opens it again). Change anything before you pick:
+  - **Background** - white (the default), see-through, a colour, or *keep it* (no cut-out - the photo is cropped to fill);
+  - **Watermark** - none unless you asked for one; its words, bottom right or across the middle, on the thumbnails too or only the
+    product photos (dark words on a light photo, light ones on a dark photo);
+  - **Thumbnail** and **Product page** sizes (400 × 400 and 1200 × 1200 to start), **.webp / .jpg / .png**, the **margin** round the product.
+- Each photo: the background taken away by the **AI cut-out** (rembg + BiRefNet - the first time the Download / Cancel box installs it,
+  about 1 GB), trimmed to the product, centred with the margin on the background at both sizes, the watermark added.
+- They are saved in the project's **web-photos/<date-time>/** (*name_thumb*, *name_product*) and shown in the window; **⬇ All as a .zip**
+  (thumbnails/ and product/). Kevin says in the chat what he did.
+
 ## 🧺 Inventory · 🍎 hunger · 📖 a bookshelf (3.419.0)
 
 - **🧺 Inventory** (character editor ▸ 🎒 Assets ▸ *Inventory*) - what they have, **counted**: *apples | 2 · fridge*, *cash | $20 ·

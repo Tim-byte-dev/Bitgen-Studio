@@ -80,7 +80,7 @@ check("fallback for Tim's shots: taken by a friend from a few metres away", /a p
       /id="chatPhoto"[^>]*style="display:none">📷</.test(DK) && /id="chatVideo"[^>]*style="display:none">📹</.test(DK) && /\["chatPhoto", "image", "photo"\], \["chatVideo", "video", "photo"\]/.test(PT) && /"chatSelfie", "chatVSelfie", "chatPhoto", "chatVideo"\]\.forEach/.test(PT)
       && /"chatSelfie", "chatVSelfie", "chatPhoto", "chatVideo"\]/.test(CT));
     check("charselfie take() sends the shot", /shot: x\.shot === "photo" \? "photo" : "selfie"/.test(CS));
-    check("talk(): the rule added, settle() after the reply, owned returned", /sys \+= "\\n\\n" \+ OW\.block\(OW\.lists\(dir, p\)\)/.test(MD) && /const ow = OW\.settle\(dir, p, reply, x\.now\)/.test(MD) && /handoff, design, owned,/.test(MD));
+    check("talk(): the rule added, settle() after the reply, owned returned", /sys \+= "\\n\\n" \+ OW\.block\(OW\.lists\(dir, p\)\)/.test(MD) && /const ow = OW\.settle\(dir, p, reply, x\.now\)/.test(MD) && /handoff, design, (?:photos, )?owned,/.test(MD));
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
   try { Ch.remove(NAME); } catch (e) { /* gone */ }
   console.log(`RESULT: ${pass} passed, ${fail} failed`);

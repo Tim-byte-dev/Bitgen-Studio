@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.420.0": [
+      {
+        "id": "web-photos",
+        "text": "✨ quick prompt (or the prompt chat) ▸ talk to 🎨 Kevin: \"prepare the product photos for my website - white background, put Tiger Art on them\". The photo window comes up and the Open dialog with it: pick a few product photos. Each one is cut out (the first time: ⬇ the AI cut-out, about 1 GB), centred on white at 400 × 400 and 1200 × 1200, the watermark on the big ones; thumbnails show in the window, ⬇ All as a .zip",
+        "where": "✨ quick prompt ▸ 🎨 Kevin"
+      },
+      {
+        "id": "web-photos-options",
+        "text": "In the photo window change what he does before picking: see-through or a colour or keep the background, the watermark's words / across the middle / on the thumbnails too, both sizes, .webp / .jpg / .png, the margin",
+        "where": "the 🖼 photo window"
+      }
+    ],
     "3.419.0": [
       {
         "id": "inventory",

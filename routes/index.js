@@ -193,6 +193,7 @@ function mount(app) {
   require("./characters").mount(app);  // the Video docker's character panel
   require("./charImport").mount(app);  // 3.336.0: ⤓ import the original bitGen's character zips (lib/charImport.js)
   require("./characterNotes").mount(app);   // 3.401.0: 🧠 the thesis parts in the character editor (lib/characterNotes.js)
+  require("./photoPrep").mount(app);   // 3.420.0: 🖼 photos for a website - cut out, watermarked, thumbnail + product sizes (lib/photoPrep.js)
   require("./characterShelf").mount(app);   // 3.419.0: 📖 a character's bookshelf - links and PDF books (lib/characterShelf.js)
   require("./characterTalk").mount(app);  // 3.338.0: 🗣 talk to a character - its own LLM and memory (lib/characterMind.js)
   require("./characterRoom").mount(app);  // 3.341.0: 👥 a room - characters talking with each other, each on its own LLM (lib/characterRoom.js)
