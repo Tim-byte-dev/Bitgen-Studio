@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.406.0", "logs-app", "needs your phone and the new APK - the plugin was compiled against stand-ins only (test-phonelogs406); the app's sending part is tested there too");
+  M("3.406.0", "logs-pc", "would forget your own texts - test-phonelogs406-ui sends test texts the app's way and clicks the 💬 / 📞 tabs, 🔎 and 🗑");
+  M("3.406.0", "logs-sam", "needs Sam's LLM - test-phonelogs406 checks Sam's prompt gets them when asked and another character's never does");
   M("3.405.0", "tabs-char", "needs your character's own LLM - test-chattabs405-ui opens a tab with ＋ ▸ 💬 and talks there with a stand-in answer");
   M("3.405.0", "tabs-first", "needs a character allowed to write first - test-chattabs405-ui has one write (💌) and checks its tab opens with a count while you stay put");
   M("3.405.0", "tabs-group", "needs two characters' LLMs - test-chattabs405-ui makes a 👥 group and checks each answers in turn through the room");

@@ -58,6 +58,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 3.406.0: 💬 texts + 📞 the call log copied to your PC - read only, asked for only when ⚙ Settings ▸ 💬 Texts + 📞 calls is ticked
+         (PhoneLogPlugin.java). Android 13+ on an app not from the Play Store: App info ▸ ⋮ ▸ Allow restricted settings first. -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- bitGen: ⬇ Save into Documents/bitGen on Android 9 and older (10+ need no permission for the app's own files) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />

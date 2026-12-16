@@ -74,6 +74,10 @@ After changing anything in `www/`: `npm run sync` again. Icons and the splash co
 - **☁ Cloudflare (2.914.0):** away from the Wi-Fi with Remote access ▾ Cloudflare the app is told `{mode: "tunnel", url}` and
   calls the PC at that https address with its key (the same 6 hours).
 
+- **💬 Texts + 📞 calls to the PC (3.406.0):** the `PhoneLog` plugin (android/…/PhoneLogPlugin.java, registered in MainActivity)
+  reads the SMS inbox / sent box and the call log - READ only (READ_SMS, READ_CALL_LOG, READ_CONTACTS for the names; nothing sends a text
+  or makes a call). Off until ⚙ Settings ▸ 💬 Texts + 📞 calls to the PC is ticked (www/lib/logsync.js). Android 13+ blocks these
+  permissions for an app not installed from the Play Store until App info ▸ ⋮ ▸ Allow restricted settings.
 - **📶 On the Wi-Fi, no QR (2.913.0):** the `LanInfo` plugin (android/…/LanInfoPlugin.java, registered in MainActivity) gives
   the phone's Wi-Fi address; `www/lib/net.js` asks every address of that /24 `GET /api/remote/hello` (32 at a time) and the
   app sends `POST /api/remote/lanpair {device}`, then waits on `GET /api/remote/lanpair/<rid>` until the PC says Allow (or

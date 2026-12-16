@@ -1,0 +1,1 @@
+package android.provider; public final class ContactsContract { public static final class PhoneLookup { public static final android.net.Uri CONTENT_FILTER_URI=null; public static final String DISPLAY_NAME="display_name"; } }

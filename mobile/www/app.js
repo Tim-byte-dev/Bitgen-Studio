@@ -912,6 +912,7 @@
   if (window.BGSam) BGSam.mount({ api: api, record: record, sendVoice: sendVoice, speak: speak, hush: hush, soundUrl: soundUrl, openPdf: openPdf,
     follow: function (to, mode) { if (!window.BGNav) return; show("map"); BGNav.go(to, mode); } });   // 3.400.0: 📍 Follow her route
   if (window.BGShop) BGShop.mount({ api: api });
+  if (window.BGLogSync) BGLogSync.mount({ api: api, kget: kget, kset: kset });   // 3.406.0: 💬 texts + 📞 calls to the PC (lib/logsync.js)
   if (window.BGFind) BGFind.mount({ api: api, kget: kget, kset: kset });     // 3.398.0: 📍 find my phone (lib/find.js)                            // 3.391.0: 🧺 the shopping list (lib/shop.js)
   function setKind(k) { var b = document.querySelector('#kindSeg button[data-kind="' + k + '"]'); if (b && S.kind !== k) b.click(); }
   /** make it with the Create screen: its kind, the prompt, (a song: written first), Generate */

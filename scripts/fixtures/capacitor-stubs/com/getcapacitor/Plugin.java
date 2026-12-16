@@ -1,0 +1,1 @@
+package com.getcapacitor; public class Plugin { public android.content.Context getContext(){return null;} public PermissionState getPermissionState(String alias){return null;} protected void requestPermissionForAlias(String alias, PluginCall call, String cb){} }

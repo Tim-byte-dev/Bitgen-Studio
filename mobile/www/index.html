@@ -156,6 +156,10 @@
   <p class="hint" id="aboutApp"></p>
   <label class="f chk"><input type="checkbox" id="findOn"> 📍 Find my phone - your PC sees where this phone is (also in the background) and can ring it</label>
   <p class="hint">3.398.0: your PC's 📱 Phone docker shows it on a map, with where it has been (kept on your PC only, 30 days). Off = the PC forgets it.</p>
+  <label class="f chk"><input type="checkbox" id="logSyncOn"> 💬 Texts + 📞 calls to the PC - your PC's 📱 Phone docker shows this phone's texts and call log</label>
+  <p class="hint">3.406.0: off until you tick it. Read only (it never sends a text or makes a call); kept on your PC only, never sent anywhere
+    else; only Sam is told about them, when you ask her. Android 13+: if it says no without asking, App info ▸ ⋮ ▸ Allow restricted settings
+    first. <span id="logSyncMsg"></span></p>
   <button id="updCheck" class="btn" type="button">⬆ Check for an update</button>
   <button id="forget" class="btn danger">Disconnect this phone</button>
   <p class="hint">Disconnecting forgets the PC here. To pair again, create a new link on the PC. On the PC, Settings ▸ General ▸ Remote
@@ -245,7 +249,7 @@
 <script src="lib/voicestream.js"></script>
 <script src="lib/wake.js"></script>
 <script src="lib/sam.js"></script><script src="lib/shop.js"></script><!-- 3.391.0: 🧺 --><!-- 3.389.0: 🗂 Sam, 📅 calendar, ✉ mail --><!-- 2.927.0: 👂 "Hi Gemma" -->
-<script src="lib/find.js"></script><!-- 3.398.0: 📍 find my phone -->
+<script src="lib/find.js"></script><script src="lib/logsync.js"></script><!-- 3.406.0: 💬 texts + 📞 calls to the PC --><!-- 3.398.0: 📍 find my phone -->
 <script src="vendor/leaflet/leaflet.js"></script><script src="lib/nav.js"></script><!-- 3.400.0: 🗺 the map + GPS -->
 <script src="app.js"></script>
 </body>

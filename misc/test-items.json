@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.406.0": [
+      {
+        "id": "logs-app",
+        "text": "Build the new APK (⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build) and install it on the Fold. In the app: ⚙ Settings ▸ tick 💬 Texts + 📞 calls to the PC - allow SMS, call log (and contacts for the names). If Android refuses without asking: App info ▸ ⋮ ▸ Allow restricted settings, then tick it again. The hint under the switch says how many it sent.",
+        "where": "bitGen app ▸ ⚙ Settings"
+      },
+      {
+        "id": "logs-pc",
+        "text": "PC: 📱 Phone ▸ 💬 Texts - your conversations (one per person), click one; 🔎 a name or a word. 📞 Calls - ▾ Missed. 🗑 forgets them on the PC (the phone sends them again next time while its switch is on).",
+        "where": "📱 Phone docker"
+      },
+      {
+        "id": "logs-sam",
+        "text": "Ask Sam \"any texts from <someone>?\" or \"who called this morning?\" - she answers from them. Ask another character the same: it knows nothing about them.",
+        "where": "✨ quick prompt / prompt chat ▸ Sam"
+      }
+    ],
     "3.405.0": [
       {
         "id": "tabs-char",

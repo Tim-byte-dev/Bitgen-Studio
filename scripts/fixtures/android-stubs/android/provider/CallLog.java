@@ -1,0 +1,1 @@
+package android.provider; public class CallLog { public static class Calls { public static final android.net.Uri CONTENT_URI=null; public static final String _ID="_id", NUMBER="number", CACHED_NAME="name", DATE="date", DURATION="duration", TYPE="type"; } }

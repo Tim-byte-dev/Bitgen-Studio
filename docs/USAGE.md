@@ -15885,6 +15885,23 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 💬 Your phone's texts + 📞 calls on the PC (3.406.0)
+
+The bitGen app can copy your phone's **texts** and **call log** to bitGen Studio, so you can read them on the PC and ask Sam about them.
+
+- **Turn it on in the app** (it is off until you do): ⚙ Settings ▸ **☑ 💬 Texts + 📞 calls to the PC**. Android asks for the SMS and
+  call log permissions, and contacts (for the names - you may say no to that one). It needs the new APK (⚙ Settings ▸ General ▸ 📱 ▸
+  🔨 Build). **Android 13 or newer** blocks these two permissions for an app that did not come from the Play Store: if it says no
+  without asking, open **App info ▸ ⋮ ▸ Allow restricted settings**, then tick the switch again.
+- **Read only:** the app never sends a text or makes a call. It sends what is new when you tick it (the first time: everything), when
+  the app comes to the front and every 5 minutes while it is open. Untick it and nothing more is sent.
+- **On the PC:** **📱 Phone ▸ 💬 Texts** - one conversation per person (whatever shape the number is in), newest first, unread
+  counts; click one to read it, your own texts on the right. **📞 Calls** - every call with how long it was; ▾ Missed / In / Out.
+  **🔎** finds a name, a number or words inside a text. **🗑** forgets them all on the PC (asked first) - the phone keeps its own.
+- **Private:** kept on this PC only (`phone/logs-app.json` in the install folder - never in a project, never on GitHub). No character is
+  told about them except **Sam**, and only when you ask her - *"any texts from Lili?"*, *"who called this morning?"* - the same
+  rule as your mail, calendar and location.
+
 ## 🗂 Tabs in the prompt chat - one per character, and 👥 group chats (3.405.0)
 
 The prompt chat has a row of tabs over the conversation.
