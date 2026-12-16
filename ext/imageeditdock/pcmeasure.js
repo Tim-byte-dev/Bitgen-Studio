@@ -285,8 +285,7 @@
     }
     function editNote(k) {
       const n = nts()[k]; if (!n) return;
-      const t = win.prompt("Note " + (k + 1), n.text || ""); if (t == null) return;
-      n.text = t.slice(0, 2000); paintNotes(); E.drawOverlay();
+      win.H3Ask.text("📝 Note " + (k + 1), "The note's text", n.text || "").then((t) => { if (t == null) return; n.text = t.slice(0, 2000); paintNotes(); E.drawOverlay(); });
     }
     // keep them current
     const prevShow = E.ui.showTab;
@@ -474,7 +473,7 @@
     /* ---- Layer ▸ Matting ---- */
     const pixelL = () => { const L = S.layers[S.active]; return !!(L && L.type === "pixel" && L.canvas); };
     const matte = (label, fn) => E.pxOp(label, (c, g) => { const id = g.getImageData(0, 0, c.width, c.height); id.data.set(fn(id.data, c.width, c.height)); g.putImageData(id, 0, 0); });
-    C("layer.defringe", "Matting: Defringe…", "", () => { const n = +(win.prompt("Defringe width (px)", "1") || 0); if (n > 0) matte("defringe", (d, w, h) => defringe(d, w, h, Math.min(20, n))); }, { enabled: pixelL }, ["Layer", "layer.flatten", true]);
+    C("layer.defringe", "Matting: Defringe…", "", () => win.H3Ask.text("Matting: Defringe", "Defringe width (px)", "1").then((v) => { const n = +(v || 0); if (n > 0) matte("defringe", (d, w, h) => defringe(d, w, h, Math.min(20, n))); }), { enabled: pixelL }, ["Layer", "layer.flatten", true]);
     C("layer.unblack", "Matting: Remove Black Matte", "", () => matte("remove black matte", (d) => unmatte(d, false)), { enabled: pixelL }, ["Layer", "layer.defringe"]);
     C("layer.unwhite", "Matting: Remove White Matte", "", () => matte("remove white matte", (d) => unmatte(d, true)), { enabled: pixelL }, ["Layer", "layer.unblack"]);
     // Window

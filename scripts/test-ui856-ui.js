@@ -98,7 +98,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     // new page, delete
     await p.click('#wbTree .it[data-p="index.html"]'); await p.click("#wbNewFile"); await p.fill("#wbAsk", "services.html"); await p.press("#wbAsk", "Enter");
     await p.waitForFunction(() => /services\.html/.test(document.getElementById("wbFileName").textContent), null, { timeout: 10000 });
-    await p.click("#wbDelete"); await p.waitForFunction(() => !document.querySelector('#wbTree .it[data-p="services.html"]'), null, { timeout: 10000 });
+    await p.click("#wbDelete"); await p.click("#note_ok"); await p.waitForFunction(() => !document.querySelector('#wbTree .it[data-p="services.html"]'), null, { timeout: 10000 });
     check("＋📄 a new page made + opened (its css linked); 🗑 moves it out of www", !(await api("/api/web/tree")).files.some((f) => f.path === "services.html"));
     // New project ☑ Website
     let sent = null;

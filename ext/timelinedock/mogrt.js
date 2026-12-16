@@ -141,8 +141,12 @@
         .catch(function (e) { msg("⚠ " + e.message); });
     };
     $("tmgDel").onclick = function () {
-      if (!cur || cur.builtin || !confirm("Delete the template “" + cur.name + "”?")) return;
-      api("DELETE", "/api/mogrt/" + encodeURIComponent(cur.id)).then(function () { msg("deleted"); return refresh(); }).catch(function (e) { msg("⚠ " + e.message); });
+      if (!cur || cur.builtin) return;
+      var it = cur;
+      window.H3Ask.ok("Delete the template “" + it.name + "”?", "Delete").then(function (yes) {
+        if (!yes) return;
+        api("DELETE", "/api/mogrt/" + encodeURIComponent(it.id)).then(function () { msg("deleted"); return refresh(); }).catch(function (e) { msg("⚠ " + e.message); });
+      });
     };
     $("tmgSave").onclick = save;
     paintSave();

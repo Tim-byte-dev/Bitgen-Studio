@@ -190,10 +190,13 @@
       var s = S(); if (!s) return; var p = compAt(e); if (!p) return;
       var i = guideAt(guides(), p.x, p.y, 4 / s.view.z); if (i < 0) return;
       e.stopPropagation();
-      var g = guides()[i], v = window.prompt((g.o === "h" ? "Horizontal" : "Vertical") + " guideline at (px) - empty removes it", String(g.p));
-      if (v == null) return;
-      if (String(v).trim() === "") guides().splice(i, 1); else if (isFinite(+v)) g.p = Math.round(+v);
-      keepGuides(); redraw();
+      var g = guides()[i];
+      // 3.410.0: the app's own dialog (H3Ask) - it treats an empty line as Cancel, so "x" removes the guide
+      window.H3Ask.text("📏 Guideline", (g.o === "h" ? "Horizontal" : "Vertical") + " guideline at (px) - type x to remove it", String(g.p)).then(function (v) {
+        if (v == null) return;
+        if (/^(x|✕|remove|delete)$/i.test(String(v).trim())) guides().splice(guides().indexOf(g), 1); else if (isFinite(+v)) g.p = Math.round(+v);
+        keepGuides(); redraw();
+      });
     }, true);
     w.addEventListener("pointermove", function (e) {
       if (live) return; var s = S(); if (!s || s.tool !== "move" || s.drag) return;

@@ -70,8 +70,11 @@
   }
   function update() {
     var c = S.chk || {};
-    if (!confirm("Update bitGen Studio " + (c.current || "") + " to " + (c.latest || "the newest version") + " from GitHub?\n\nYour projects, settings, styles, models and ComfyUI are not touched. "
-      + (S.info && S.info.mode === "git" ? "App files you changed yourself are copied to backups\\ first." : "") + "\nRestart bitGen Studio afterwards.")) return Promise.resolve(null);
+    var q = ("Update bitGen Studio " + (c.current || "") + " to " + (c.latest || "the newest version") + " from GitHub?\n\nYour projects, settings, styles, models and ComfyUI are not touched. "
+      + (S.info && S.info.mode === "git" ? "App files you changed yourself are copied to backups\\ first." : "") + "\nRestart bitGen Studio afterwards.");
+    return window.H3Ask.ok(q, "Update bitGen Studio").then(function (yes) { return yes ? start() : null; });   // 3.410.0: the app's own dialog
+  }
+  function start() {
     S.lines = []; S.next = 0; $("upGo").disabled = true; $("upCheck").disabled = true;
     return post("/api/update/start").then(function (r) {
       if (r.error) { $("upMsg").textContent = "✗ " + r.error; $("upCheck").disabled = false; return r; }

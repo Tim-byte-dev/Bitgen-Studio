@@ -148,8 +148,8 @@
         draw(); usage();
       }, function (er) { $("phRouteTxt").textContent = "✗ " + er.message; });
     }
-    if (t.id === "phClear" && d && root.confirm("Forget where " + d.name + " has been (" + d.points + " points)?")) api("/api/phone/" + d.id + "/trail", undefined, "DELETE").then(function (r) { msg("🧹 " + r.cleared + " points forgotten"); return refresh(); });
-    if (t.id === "phName" && d) { var n = root.prompt("Name this phone", d.name); if (n) api("/api/phone/" + d.id + "/name", { name: n }).then(refresh); }
+    if (t.id === "phClear" && d) root.H3Ask.ok("Forget where " + d.name + " has been (" + d.points + " points)?", "Forget the trail").then(function (yes) { if (yes) return api("/api/phone/" + d.id + "/trail", undefined, "DELETE").then(function (r) { msg("🧹 " + r.cleared + " points forgotten"); return refresh(); }); });
+    if (t.id === "phName" && d) root.H3Ask.text("📱 This phone", "Name this phone", d.name).then(function (n) { if (n) api("/api/phone/" + d.id + "/name", { name: n }).then(refresh); });
   }
   function change(e) {
     var t = e.target;

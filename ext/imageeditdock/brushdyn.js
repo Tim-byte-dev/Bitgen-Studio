@@ -310,7 +310,7 @@
       box.querySelectorAll("[data-k]").forEach((el) => { el.oninput = el.onchange = () => set(el.dataset.k, el.value, el); });
       box.querySelectorAll("[data-pid]").forEach((b) => { b.onclick = () => { E.choosePreset ? E.choosePreset(b.dataset.pid) : null; S.preset = b.dataset.pid; E.renderOptions(); paint(); }; });
       $("bdNew").onclick = async () => {
-        const nm = (win.prompt("Name of the new brush preset", p.name + " copy") || "").trim().slice(0, 60); if (!nm) return;
+        const nm = ((await win.H3Ask.text("🖌 New brush preset", "Name of the new brush preset", p.name + " copy")) || "").trim().slice(0, 60); if (!nm) return;
         const q = JSON.parse(JSON.stringify(p)); q.id = "user:" + nm; q.name = nm; q.icon = q.icon || "🖌"; q.size = S.size || q.size; q.opacity = S.opacity == null ? q.opacity : S.opacity; q.flow = S.flow == null ? q.flow : S.flow; q.v = 1;
         if (p.sample) q.sample = { w: p.sample.w, h: p.sample.h, data: typeof p.sample.data === "string" ? p.sample.data : toB64(Bx.sampleData(p.sample)) };
         try { await saveUser(q); const k = Bx.PRESETS.findIndex((x) => x.id === q.id); if (k >= 0) Bx.PRESETS[k] = q; else Bx.PRESETS.push(q); S.preset = q.id; store.set("preset", q.id); E.renderOptions(); paint(); say(`brush preset "${nm}" kept`); }

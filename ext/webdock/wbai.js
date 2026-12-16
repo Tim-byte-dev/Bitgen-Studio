@@ -28,7 +28,7 @@
     async before(m) {
       const w = W();
       if (m === "edit" && w && w.tab === "crm") { root.H3Web.tab("code"); }
-      if (m !== "edit" && w && w.dirty && !root.confirm("The open file has unsaved changes - make the new " + (m === "site" ? "site" : "page") + " anyway? (they stay in the editor until you open another file)")) return false;
+      if (m !== "edit" && w && w.dirty && !(await root.H3Ask.ok("The open file has unsaved changes - make the new " + (m === "site" ? "site" : "page") + " anyway? (they stay in the editor until you open another file)"))) return false;
       return true;
     },
     /** the docker's own save - its editor and the file stay in step */

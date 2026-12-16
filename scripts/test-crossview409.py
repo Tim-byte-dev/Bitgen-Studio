@@ -200,6 +200,32 @@ check("CrossViewWarp" in err and "ComfyUI-CrossViewWarp" in err, f"no node pack:
 MISSING.clear()
 err, lines, done = go({"input": src, "output": out + ".e.mp4", "from": 0, "to": 1.5, "workflow": wf, "seed": 3, "config": {}})
 check("at least 2.3 s" in err, f"a short range refused ({err})")
+# ---- 3.410.0: ✨ Sharper (h3_16gb's pass 2 on the new-angle graph) and ⧉ the cut-away (only the range)
+import h3_16gb as H16  # noqa: E402
+LORAS[:] = ["MiniMax-H3_Ref2VA-LoRA-CrossView-Warp_v1_3500.safetensors", "experimental/" + H16.DMD, H16.REFINER]
+LISTS["MinimaxH3LatentUpscaler3D"] = ("model_name", ["sub/" + H16.UPSCALER])
+check(G.sharp_of(1.6) == 1.5 and G.sharp_of(0) == 0 and G.sharp_of("2") == 2.0 and G.sharp_of("x") == 0, "sharp_of")
+err, lines, done = go({"input": src, "output": out + ".s.mp4", "from": 0, "to": 3.2, "workflow": wf, "short": 384, "seed": 5, "quality": "fast",
+                       "move": "hold", "pose": {"az": 20, "el": 5, "dist": 1}, "sharp": 1.5, "config": {}})
+gs = seen["graphs"][-1]
+check(not err and done and "h16samp" in gs and gs["h16up"]["inputs"]["mode.scale"] == 1.5 and gs["h16up"]["inputs"]["model_name"] == "sub/" + H16.UPSCALER,
+      f"sharper x1.5: the latent upscale + pass 2 in the graph ({err})")
+check(gs["h16p2l0"]["inputs"]["model"] == ["14", 0] and gs["h16p2l0"]["inputs"]["lora_name"] == "experimental/" + H16.DMD
+      and gs["40"]["inputs"]["samples"][0] in ("h16samp", "h16free") and gs["16"]["inputs"]["model"] == ["15", 0],
+      "pass 2 starts at the CrossView LoRA (not after pass 1's turbo + shift), the decode reads pass 2, pass 1 untouched")
+check(done and any("sharper" in x for x in done[0]["notes"]), "the notes say ✨ sharper")
+LORAS[:] = ["MiniMax-H3_Ref2VA-LoRA-CrossView-Warp_v1_3500.safetensors", "experimental/" + H16.DMD]
+err, lines, done = go({"input": src, "output": out + ".s2.mp4", "from": 0, "to": 3.2, "workflow": wf, "short": 384, "seed": 5, "sharp": 2, "config": {}})
+gs = seen["graphs"][-1]
+check(not err and done and "h16samp" not in gs and any("left out" in x and "refiner" in x for x in done[0]["notes"]), f"no 2K refiner LoRA: one pass, the note says what to download ({err})")
+cut = os.path.join(T, "shot_angle0000000002_cut.mp4")
+err, lines, done = go({"input": src, "output": cut, "from": 2.0, "to": 6.0, "workflow": wf, "short": 384, "seed": 6, "quality": "fast",
+                       "move": "hold", "pose": {"az": 30, "el": 0, "dist": 1}, "out": "range", "config": {}})
+PC = sio.probe(cut) if os.path.exists(cut) else {"w": 0, "h": 0, "dur": 0}
+check(not err and done and done[0]["out"] == "range" and PC["w"] == 320 and PC["h"] == 180 and abs(PC["dur"] - 90 / 24) < 0.15,
+      f"⧉ cut-away: only the range (90 frames, 3.75 s) at the clip's size {PC} ({err})")
+au = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "csv=p=0", cut], capture_output=True, text=True).stdout
+check("audio" in au and done and done[0]["from"] == 2.0 and abs(done[0]["to"] - (2 + 90 / 24)) < 0.01, "the cut-away has the range's own sound; from / to")
 shutil.rmtree(T, ignore_errors=True)
 print(f"test-crossview409: {ok} ok, {fail} failed")
 sys.exit(1 if fail else 0)

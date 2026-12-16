@@ -45,6 +45,8 @@ INTERPS = ("linear", "ease_in", "ease_out", "ease_in_out", "smooth")
 QUALITY = {"fast": {"steps": 8, "dmd": True}, "full": {"steps": 20, "dmd": False}}
 SHORTS = (384, 448, 544, 640, 720)
 SOURCE = {"az": 0.0, "el": 0.0, "dist": 1.0}           # the source camera: where every move can start
+SHARPS = (0, 1.5, 2.0)     # 3.410.0: ✨ Sharper - a second pass (16 GB mode's latent upscale + 2 refine steps, scripts/h3_16gb.py)
+OUTS = ("clip", "range")   # 3.410.0: the whole clip with the range re-shot | only the range (a cut-away on its own layer)
 
 MODELS = {
     "UNETLoader": ("unet_name", r"minimax.?h3.*ref2va|ref2va", "the MiniMax H3 Ref2VA model",
@@ -114,6 +116,31 @@ def keyframes(start, end, n):
     n = max(2, int(n))
     return json.dumps([{"f": 1, "az": a["az"], "el": a["el"], "dist": a["dist"]},
                        {"f": n, "az": b["az"], "el": b["el"], "dist": b["dist"]}], separators=(",", ":"))
+
+
+def sharp_of(v):
+    """the ✨ Sharper scale: 0 (off), 1.5 or 2"""
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return 0
+    return min(SHARPS, key=lambda s: abs(s - x)) if x > 1 else 0
+
+
+def sharp_patch(graph, apply, opt):
+    """✨ Sharper: scripts/h3_16gb.apply's pass 2 (latent upscale x scale, the last 2 of 8 steps with the DMD + 2K refiner
+    LoRAs) on the new-angle graph, its pass 1 left as it is (turbo off). Pass 2's model chain starts at the CrossView
+    LoRA (not after this graph's own turbo + sigma shift - h3_16gb adds its own). -> (graph, notes, done)"""
+    o = dict(opt or {}, turbo=False, upscale_stage=False)
+    g, notes = apply(graph, o)
+    done = any(k.startswith("h16samp") for k in g)
+    if done:
+        cv = [k for k, v in g.items() if v.get("class_type") == "LoraLoaderModelOnly" and LORA_RE.search(str(v["inputs"].get("lora_name")))]
+        first = next((k for k in ("h16p2be", "h16p2l0") if k in g), None)
+        if cv and first:
+            g[first]["inputs"]["model"] = [cv[0], 0]
+    notes = [n.replace("16 GB mode: ", "✨ sharper: ") for n in notes if "text encoder" not in n or done]
+    return g, notes, done
 
 
 def prompt_for(text):

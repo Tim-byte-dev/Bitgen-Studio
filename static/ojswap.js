@@ -128,8 +128,9 @@
     on("ojSpec", "change", function () { patch({ spectrum: this.checked }); });
     on("ojFaceOk", "change", function () {
       var box = this;
-      if (box.checked && !window.confirm(licence(c) + "\n\nTurn 🙂 Fix faces on?")) { box.checked = false; return; }
-      patch({ face: { ok: box.checked } });
+      if (!box.checked) { patch({ face: { ok: false } }); return; }
+      box.checked = false;                               // 3.410.0: on only after the licence is OK'd (H3Ask)
+      window.H3Ask.ok(licence(c) + "\n\nTurn 🙂 Fix faces on?", "Fix faces").then(function (yes) { if (!yes) return; box.checked = true; patch({ face: { ok: true } }); });
     });
     on("ojMask", "click", function () { mask(c); });
     on("ojColor", "click", function () { fix(c, "color"); });

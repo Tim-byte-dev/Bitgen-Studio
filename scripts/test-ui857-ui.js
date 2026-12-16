@@ -53,7 +53,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const rows = await api("/api/db/sql", { scope: "project", db: "rosie_live", sql: "SELECT first_name, last_name, email FROM clients ORDER BY id" });
     const rr = ((rows.results || [])[0] || {}).rows || [];
     check("a client added in the CRM is a row in the site's database (name split)", rr.some((x) => x.first_name === "Pat" && x.last_name === "Smith" && x.email === "pat@example.com"), rr);
-    await p.click("#wbDbUnlink");
+    await p.click("#wbDbUnlink"); await p.click("#note_ok");             // 3.410.0: the app's own "are you sure?" (H3Ask)
     await p.waitForFunction(() => /Kept in the project/.test(document.getElementById("wbDbBox").textContent), null, { timeout: 10000 });
     check("Unlink: back to the project's file", true);
     check("no page errors", !errs.length, errs);

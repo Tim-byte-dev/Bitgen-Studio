@@ -212,8 +212,8 @@
         if (v[0] === "b") { const p = Ub.LENSES.find((x) => x[0] === v.slice(2)); lens(Object.assign({}, p[2]), "unreal lens preset"); setMsg(p[1]); }
         else { const p = mine()[+v.slice(2)]; if (p) lens(Object.assign({}, p.lens), "unreal lens preset"); }
       };
-      q("#ucSave").onclick = () => {
-        const nm = (root.prompt ? root.prompt("Name this preset", `${l.focal}mm f/${l.fstop}`) : "") || ""; if (!nm.trim()) return;
+      q("#ucSave").onclick = async () => {
+        const nm = (await root.H3Ask.text("🎥 Camera preset", "Name this preset", `${l.focal}mm f/${l.fstop}`)) || ""; if (!nm.trim()) return;
         const list = mine().filter((p) => p.name !== nm.trim()); list.push({ name: nm.trim().slice(0, 40), lens: { focal: l.focal, sensor: l.sensor, fstop: l.fstop, focus: l.focus, exposure: l.exposure } });
         store.set("uecam.presets", list); setMsg("preset saved: " + nm.trim()); paintTab();
       };

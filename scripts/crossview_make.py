@@ -6,7 +6,10 @@ Tim (verbatim): "great please add it and add a visual aid to show camera movemen
 
     python scripts/crossview_make.py job.json
 job = {input, output, warp_output, from, to (source s), workflow, short, seed, quality: fast | full, prompt, move: hold | move,
-       pose {az, el, dist}, start {..}, end {..}, interp, hfov, pivot_z, strength, config}
+       pose {az, el, dist}, start {..}, end {..}, interp, hfov, pivot_z, strength, sharp: 0 | 1.5 | 2, out: clip | range, config}
+  3.410.0: sharp = ✨ Sharper - a second pass (latent upscale x sharp, the last 2 of 8 steps with the DMD + 2K refiner LoRAs -
+  scripts/h3_16gb.py, what 16 GB mode adds; left out WITH A NOTE when this ComfyUI lacks its nodes / files); out "range" =
+  only the re-shot range (its own sound) - the timeline puts it on a new layer above the clip (a cut-away).
   1. the range at 24 fps cut to H3's length (17k + 5, 2.3 - 5.9 s - scripts/crossview_graph.frames_for) at the render size;
   2. the workflow (comfy_workflows/h3_crossview_warp.json) patched, checked against THIS ComfyUI (the node pack, MoGe-2,
      the LoRAs - Quality Fast falls back to Full when the DMD turbo LoRA is not there), rendered;
@@ -36,6 +39,32 @@ def pick(outputs, nid):
     """the video a SaveVideo node wrote (its own node id), else None"""
     node = (outputs or {}).get(str(nid)) or {}
     return PF.first_video({nid: node}) if isinstance(node, dict) else None
+
+
+def sharp_opts(cc, base, scale):
+    """what scripts/h3_16gb.apply needs: which of its nodes this ComfyUI has, the LoRA / upscaler files it lists"""
+    import re
+    import h3_16gb as H16
+    import swap_graph as SG
+    have, lists = {}, {}
+    for cls in sorted(set(H16.NODES.values())):
+        try:
+            info = (cc.object_info(base, cls) or {}).get(cls)
+        except Exception:  # noqa: BLE001 - absent
+            info = None
+        have[cls] = bool(info)
+        if cls == H16.NODES["upscaler"] and info:
+            lists["upscaler"] = SG.combo_list(((info.get("input") or {}).get("required") or {}).get("model_name"))
+    try:
+        li = (cc.object_info(base, "LoraLoaderModelOnly") or {}).get("LoraLoaderModelOnly") or {}
+        lists["lora"] = SG.combo_list(((li.get("input") or {}).get("required") or {}).get("lora_name"))
+    except Exception:  # noqa: BLE001
+        lists["lora"] = []
+
+    def listed(name, pool):
+        return next((x for x in pool or [] if re.split(r"[\\/]", x)[-1].lower() == name.lower()), None)
+    files = {k: listed(H16.FILES[k], lists.get("upscaler" if k == "upscaler" else "lora")) for k in H16.FILES}
+    return H16, {"scale": scale, "have": have, "files": files, "kitchen": False}
 
 
 def main():
@@ -103,6 +132,13 @@ def main():
                     continue
                 raise
         notes += pn
+        sharp = G.sharp_of(job.get("sharp"))
+        if sharp:
+            H16, so = sharp_opts(cc, base, sharp)
+            graph, sn, done = G.sharp_patch(graph, H16.apply, so)
+            notes += sn
+            if done:
+                sio.say(p=0.04, stage=f"✨ sharper: x{sharp:g}")
         for nt in notes:
             PF.log(f"[angle] {nt}")
         for _nid, _key, _old, new in cc.canonicalise_combos(base, graph):
@@ -138,13 +174,31 @@ def main():
                 warp_name = os.path.basename(wout)
             except Exception as e:  # noqa: BLE001
                 PF.log(f"[angle] the warp preview could not be fetched: {e}")
-        fr = [f for _, f in sio.frames(raw, 0, n / float(G.FPS) + 1, W, H, "rgb24")][:n]
+        RP = sio.probe(raw)
+        RW, RH = (RP["w"], RP["h"]) if RP["w"] and RP["h"] else (W, H)     # ✨ sharper: the take is bigger than W x H
+        fr = [f for _, f in sio.frames(raw, 0, n / float(G.FPS) + 1, RW, RH, "rgb24")][:n]
         if len(fr) < 2:
             raise SystemExit("the new angle has no frames")
         if max(float(f.mean()) for f in fr[:: max(1, len(fr) // 6)]) < 3:
             raise SystemExit("H3 rendered a black clip - check the MiniMax H3 files and the CrossView-Warp LoRA")
 
         sio.say(p=0.84, stage="encode")
+        if job.get("out") == "range":
+            # only the re-shot range: n frames at 24 fps, the clip's size, the range's own sound - a cut-away
+            webm = out.lower().endswith(".webm")
+            part = out + (".part.webm" if webm else ".part.mp4")
+            wr = sio.Writer(part, W0, H0, G.FPS, "vp9" if webm else "h264", audio_from=src, audio_range=(a, n / float(G.FPS)))
+            try:
+                for i, f in enumerate(fr):
+                    wr.write(cv2.resize(f, (W0, H0), interpolation=cv2.INTER_CUBIC) if (RW, RH) != (W0, H0) else f)
+                    if i % 15 == 0:
+                        sio.say(p=round(0.84 + 0.15 * i / max(1, len(fr)), 3), stage="encode")
+            finally:
+                wn = wr.close()
+            os.replace(part, out)
+            sio.say(ok=True, frames=wn, changed=len(fr), seed=seed, size=f"{RW}x{RH}", warp=warp_name, notes=notes[:10], out="range",
+                    **{"from": a, "to": round(a + n / float(G.FPS), 3)})
+            return
         k0 = int(round(a * fps))
         n_src = max(1, int(round(n / float(G.FPS) * fps)))
         webm = out.lower().endswith(".webm")
@@ -164,7 +218,7 @@ def main():
         finally:
             wn = wr.close()
         os.replace(part, out)
-        sio.say(ok=True, frames=wn, changed=changed, seed=seed, size=f"{W}x{H}", warp=warp_name, notes=notes[:8],
+        sio.say(ok=True, frames=wn, changed=changed, seed=seed, size=f"{RW}x{RH}", warp=warp_name, notes=notes[:10], out="clip",
                 **{"from": a, "to": round(a + n / float(G.FPS), 3)})
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

@@ -113,7 +113,7 @@
   }
   function wire() {
     $("s_remote_connect").onclick = connect;
-    $("lp_disc").onclick = function (e) { e.preventDefault(); if (root.confirm("Disconnect the phone? It has to connect again (on this Wi-Fi it does by itself when you press Connect the phone).")) post("/api/remote/revoke").then(refresh, refresh); };
+    $("lp_disc").onclick = function (e) { e.preventDefault(); root.H3Ask.ok("Disconnect the phone? It has to connect again (on this Wi-Fi it does by itself when you press Connect the phone).", "Disconnect").then(function (yes) { if (yes) return post("/api/remote/revoke"); }).then(refresh, refresh); };
   }
   function boot() {
     var after = $("s_remote_alts");

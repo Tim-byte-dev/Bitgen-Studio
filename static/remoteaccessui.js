@@ -61,8 +61,8 @@
     var away = m === "relay" ? "relay" : m === "cloudflare" ? "cloudflare" : "none";
     post("/api/remote/away", { mode: away }).then(function (v) {
       ev("remote_mode", m);
-      if (m === "cloudflare" && !(v.cloudflare || {}).installed && root.confirm("⬇ Download cloudflared - Cloudflare's tunnel program (about 40 MB, Apache-2.0) - into bitGen's tools folder?\n\nNothing to sign up for: bitGen runs a quick tunnel and Cloudflare gives it a random https address. Only the paired bitGen app can use it (its key), for 6 hours after it was last on your Wi-Fi.")) {
-        return post("/api/remote/cloudflare/install");
+      if (m === "cloudflare" && !(v.cloudflare || {}).installed) {
+        return root.H3Ask.ok("⬇ Download cloudflared - Cloudflare's tunnel program (about 40 MB, Apache-2.0) - into bitGen's tools folder?\n\nNothing to sign up for: bitGen runs a quick tunnel and Cloudflare gives it a random https address. Only the paired bitGen app can use it (its key), for 6 hours after it was last on your Wi-Fi.", "Download cloudflared").then(function (yes) { return yes ? post("/api/remote/cloudflare/install") : v; });
       }
       return v;
     }).then(refresh, function (e) { $("s_remote_awayline").textContent = "✗ " + e.message; });

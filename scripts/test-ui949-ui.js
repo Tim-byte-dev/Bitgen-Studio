@@ -124,8 +124,8 @@ const api = async (p, body) => { const r = await fetch(new URL(p, URL_), body ? 
     const kp = await api("/api/swapdlg/keep", { id: mk && mk.id, keep: true });
     check("👁 Check mask: a _mask preview take - and it cannot be kept", w.rows[0] && w.rows[0].status === "done" && /_mask\.mp4$/.test(w.rows[0].file) && /mask check is a preview/.test(kp.error || ""), { row: w.rows[0], kp });
     // 🙂 after "I accept"
-    p.once("dialog", (d) => d.accept());
-    await p.click("dialog.swdlg .ojFaceOk"); await sleep(800);
+    await p.click("dialog.swdlg .ojFaceOk");
+    await p.click("#note_ok"); await sleep(800);                       // 3.410.0: the licence in the app's own dialog (H3Ask)
     s = await state();
     const faceOn = await ev(() => !document.querySelector("dialog.swdlg .ojFace").disabled);
     check("🙂 I accept (after the licence warning): saved, the button enabled", s.oj.face.ok === true && faceOn, s.oj.face);

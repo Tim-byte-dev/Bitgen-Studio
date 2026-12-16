@@ -109,8 +109,9 @@
     $("cdSave").addEventListener("click", async () => {
       const a = A(); if (!a) return;
       const def = (a.files.some((f) => f.name === "index.html") ? "app-" : "code-") + new Date().toISOString().slice(0, 16).replace(/[-T:]/g, "");
-      const sub = root.prompt ? root.prompt("Save " + a.files.length + " file(s) into this folder inside your 🧰 folder (empty = straight in it):", def) : def;
-      if (sub === null) return;
+      const typed = await root.H3Ask.text("💾 Save the files", "Save " + a.files.length + " file(s) into this folder inside your 🧰 folder (/ = straight in it):", def);   // 3.410.0: the app's own dialog
+      if (typed === null) return;
+      const sub = typed === "/" ? "" : typed;
       try { const j = await post("/api/codedock/save", { files: a.files.map((f) => ({ name: f.name, text: f.text })), sub }); say("💾 saved in " + j.folder + (sub ? "/" + sub : "") + ": " + j.saved.map((s) => s.path + (s.backup ? " (the old one backed up)" : "")).join(", ")); }
       catch (e) { say("💾 " + e.message, true); }
     });

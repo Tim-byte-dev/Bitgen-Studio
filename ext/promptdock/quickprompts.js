@@ -61,7 +61,7 @@
     };
     row.querySelector("#qpDel").onclick = async () => {
       if (!picked) return say("pick a quick prompt first");
-      if (root.confirm && !root.confirm(`Delete the quick prompt “${picked}”?`)) return;
+      if (!(await root.H3Ask.ok(`Delete the quick prompt “${picked}”?`, "Delete"))) return;
       try { await fetch("/api/quickprompts/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: picked }) }); say("deleted “" + picked + "”"); picked = null; await refresh(); }
       catch (e) { say("not deleted: " + e.message); }
     };

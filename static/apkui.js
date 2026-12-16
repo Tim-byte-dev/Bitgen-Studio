@@ -114,7 +114,7 @@
   function confirmGet() {
     var s = last || {}, what = [!s.jdk ? "Java 21 (Eclipse Temurin, ~200 MB)" : "", !s.sdk ? "the Android SDK (Google's command-line tools, platform-tools, Android 36, build-tools - ~600 MB)" : (!s.sdk.adb ? "the Android SDK's platform-tools, Android 36, build-tools" : "")].filter(Boolean);
     var text = "⬇ Download " + (what.join(" and ") || "the build tools") + " into bitGen's tools folder?\n\nGoogle's Android SDK licences are accepted for you (as Android Studio's setup does). The first build then downloads Gradle and its libraries (a few hundred MB).";
-    if (root.confirm(text)) post("/api/apk/tools");
+    root.H3Ask.ok(text, "Download the build tools").then(function (yes) { if (yes) post("/api/apk/tools"); });
   }
   function wire() {
     $("apk_get").onclick = confirmGet;

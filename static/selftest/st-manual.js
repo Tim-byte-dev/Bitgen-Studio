@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.410.0", "asks-desktop", "only the DESKTOP app shows the bug (Electron) - test-asks410 checks no native prompt / confirm is left; the browser tests answer bitGen's own box");
+  M("3.410.0", "angle-sharper", "needs ComfyUI with 16 GB mode's nodes and files on a big card - test-crossview409.py runs the second pass with a fake ComfyUI; test-angle409-ui picks it");
+  M("3.410.0", "angle-cutaway", "test-angle409-ui makes one with a stand-in render (the new layer at the range's time); a real render needs ComfyUI + H3");
+  M("3.410.0", "box-templates", "test-boxgen358-ui clicks 🗄 Drawer box and 📮 Mailer and makes them; test-boxtpl410 folds every template shut; looking at the mockup is for a person");
   M("3.409.0", "angle-map", "test-angle409-ui drags the camera on both maps with a real pointer (azimuth ~90 from above, elevation ~45 from the side) and checks the coverage badge; looking at the shading is for a person");
   M("3.409.0", "angle-move", "test-angle409-ui picks ↔ Sweep across and waits for the ghost camera's flight (angle_preview); the picture of the flight is for a person");
   M("3.409.0", "angle-make", "needs ComfyUI with MiniMax H3, the CrossView Warp pack, the LoRA and MoGe-2 on a big card - test-crossview409.py runs the whole job with a fake ComfyUI (the graph, the range replaced, the sound kept, Fast -> Full without the turbo); test-angle409-ui checks the Download / Cancel box and ↺ Original");

@@ -1,6 +1,28 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.410.0": [
+      {
+        "id": "asks-desktop",
+        "text": "In the DESKTOP app: Settings ▸ Add-ons ▸ Remove on something, 📱 Phone ▸ ✎ name a phone, the timeline's ✨ Auto colour every clip, a guideline's double-click, 💾 New Brush Preset… in the image editor - each asks in bitGen's own box (OK / Cancel or a line to type) and the keyboard still works afterwards (before, a typed name did nothing and an OK left every input looking locked)",
+        "where": "the desktop app ▸ any of those"
+      },
+      {
+        "id": "angle-sharper",
+        "text": "🎥 New angle ▸ ✨ sharper ×1.5 ▸ 🎥 Make: 16 GB mode's files are asked for first (Cancel = one pass); the take comes out bigger and sharper (a latent upscale + 2 refine steps)",
+        "where": "timeline ▸ right-click a video clip ▸ 🎥 New angle…"
+      },
+      {
+        "id": "angle-cutaway",
+        "text": "🎥 New angle ▸ result ⧉ a cut-away on a new layer ▸ 🎥 Make: only the re-shot range lands on a NEW layer above the clip at its time (with its own sound) - the clip itself is untouched",
+        "where": "🎥 New angle dialog"
+      },
+      {
+        "id": "box-templates",
+        "text": "📏 Sketcher ▸ 📐 Box generator ▸ Templates: 🎁 Lidded box, 🗃 Tray, 📮 Mailer, 🗄 Drawer box, 📦 Hinged lid, 🧴 Tuck carton - each fills the style, stock and size; 📐 Make (the drawer makes the tray AND its sleeve); ▤ ▸ 📦 Net & mockup folds the hinged lid / mailer shut",
+        "where": "📏 Sketcher ▸ Shapes ▸ 📐"
+      }
+    ],
     "3.409.0": [
       {
         "id": "angle-map",

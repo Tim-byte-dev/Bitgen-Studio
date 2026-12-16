@@ -134,7 +134,7 @@
 
     /* ---------- open / load */
     function openDialog() {
-      if (!window.FileDialog || !FileDialog.open) { var p = prompt("The .blend file's full path:"); if (p) openPath(p); return; }
+      if (!window.FileDialog || !FileDialog.open) { window.H3Ask.text("Open a Blender scene", "The .blend file's full path:", "").then(function (p) { if (p) openPath(p); }); return; }
       FileDialog.open({ mode: "file", title: "Open a Blender scene", okLabel: "Open", key: "blend", filters: [{ label: "Blender scenes", exts: [".blend"] }] })
         .then(function (r) { if (r && r.path) openPath(r.path); });
     }
@@ -787,7 +787,7 @@
     function wireProps() {
       var on = function (id, ev, fn) { var el = $(id); if (el) el.addEventListener(ev, fn); };
       on("tlbOpen", "click", openDialog);
-      on("tlbReload", "click", function () { if (S.st && confirm("Drop every edit and read " + S.st.source + " again?")) openPath(S.st.source, true); });
+      on("tlbReload", "click", function () { if (S.st) window.H3Ask.ok("Drop every edit and read " + S.st.source + " again?", "Read again").then(function (yes) { if (yes && S.st) openPath(S.st.source, true); }); });
       on("tlbClose", "click", function () { show(false); });
       Array.prototype.forEach.call(PR.querySelectorAll("[data-o]"), function (el) { el.onclick = function (ev) { if (ev.target.dataset.eye) return; select(el.dataset.o); }; });
       Array.prototype.forEach.call(PR.querySelectorAll("[data-eye]"), function (el) { el.onclick = function () { hide(el.dataset.eye); }; });

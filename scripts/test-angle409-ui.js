@@ -117,6 +117,27 @@ const post = async (u, body) => { const r = await fetch(URL_ + u.replace(/^\//, 
     const d5 = await ev(() => ({ msg: document.getElementById("tlAgMsg").textContent, run: !!TlScene.busy(tl.vlayers[0].clips[0], "angle"), name: tl.vlayers[0].clips[0].name }));
     check("Cancel: nothing started, the dialog says what is needed, the clip unchanged", !d5.run && /Add-ons/.test(d5.msg) && d5.name === "ag_a.mp4", d5);
 
+    // 3.410.0: ✨ Sharper + ⧉ a cut-away - picked in the dialog, kept; 🎥 Make with a stand-in render (the add-ons "installed",
+    // the job answered) puts the range on a NEW layer above the clip, the clip untouched
+    await p.selectOption("#tlAgSharp", "1.5");
+    await p.check('input[name="tlAgOut"][value="range"]');
+    const k1 = await ev(() => { const s = tl.vlayers[0].clips[0].angleSet; return { sharp: s.sharp, out: s.out }; });
+    check("3.410.0: ✨ sharper ×1.5 and ⧉ a cut-away picked - kept on the clip", k1.sharp === 1.5 && k1.out === "range", k1);
+    await ev(() => {
+      window.__agNeed = []; window.__agBody = null;
+      window.__agEnsure = H3NeedInstall.ensure; H3NeedInstall.ensure = (w) => { window.__agNeed.push(w); return Promise.resolve(true); };
+      window.__agRun = TlScene.run; TlScene.run = (c, kind, url, body) => { window.__agBody = body; return Promise.resolve({ ok: true, file: "ag_a_angle0000000001_cut.mp4", out: "range", from: body.from, to: body.from + 107 / 24, size: "1440x816", seed: 7, warp: "", notes: ["✨ sharper: pass 2 = latent upscale x1.5"] }); };
+    });
+    const nL0 = await ev(() => tl.vlayers.length);
+    await p.click("#tlAgGo");
+    await p.waitForFunction(() => window.__agBody && tl.vlayers.some((L) => (L.clips || []).some((c) => c.name === "ag_a_angle0000000001_cut.mp4")), null, { timeout: 8000 });
+    const cw = await ev(() => { const L = tl.vlayers.find((x) => (x.clips || []).some((c) => /_cut\.mp4$/.test(c.name))), c = L.clips[0], o = tl.vlayers.find((x) => x.clips.some((q) => q.uid === "uag1")).clips[0];
+      return { need: window.__agNeed, body: { sharp: window.__agBody.sharp, out: window.__agBody.out, from: window.__agBody.from }, n: tl.vlayers.length, start: c.start, dur: c.dur, src: c.src, orig: o.name, msg: document.getElementById("tlAgMsg").textContent }; });
+    check("🎥 Make: both add-ons asked for (crossview, then vram16 for ✨), sharp + out sent; the cut-away on a NEW layer at the range's time (0 s + 0.5 - 0.5), 107 frames long; the clip as it was",
+      JSON.stringify(cw.need) === '["crossview","vram16"]' && cw.body.sharp === 1.5 && cw.body.out === "range" && cw.n === nL0 + 1 && Math.abs(cw.start - 0) < 0.01 && Math.abs(cw.dur - 107 / 24) < 0.01
+      && cw.src === "video" && cw.orig === "ag_a.mp4" && /cut-away on a new layer/.test(cw.msg), cw);
+    await ev(() => { H3NeedInstall.ensure = window.__agEnsure; TlScene.run = window.__agRun; tl.vlayers = tl.vlayers.filter((L) => !(L.clips || []).some((c) => /_cut\.mp4$/.test(c.name))); tlSave(); });
+
     // ↺ Original once a new angle is on the clip
     await ev(() => { const c = tl.vlayers[0].clips[0]; c.angle = { of: "ag_a.mp4", file: "ag_a_angle0123456789.mp4", warp: "" }; c.name = c.angle.file; TlCanvas.paintProps(); TlAngle.open(c, { L: tl.vlayers[0], kind: "vl" }); });
     await p.waitForTimeout(400);

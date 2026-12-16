@@ -71,8 +71,7 @@ const REPLY = "A click counter, a crate in Unreal and its BeginPlay graph.\n```h
     await ev(() => document.getElementById("cdRunUe").click()); await p.waitForFunction(() => /done in Unreal|🎮 /.test(document.getElementById("cdOut").textContent) && !/running/.test(document.getElementById("cdOut").textContent), null, { timeout: 15000 });
     const outT = await ev(() => document.getElementById("cdOut").textContent);
     check("🎮 the Unreal Python tab shows the code (numbered); ▶ Run in Unreal ran it in the (stand-in) editor - its print back, result shown", /import unreal/.test(code) && /^1import unreal/.test(code) && /done in Unreal - result = 'ok'/.test(outT) && /crate placed/.test(outT) && (stub.state.python || []).some((c) => /crate placed/.test(c)), { code: code.slice(0, 80), outT, py: stub.state.python });
-    p.once("dialog", (d) => d.accept("counter"));
-    await ev(() => document.getElementById("cdSave").click()); await p.waitForFunction(() => /💾/.test(document.getElementById("cdOut").textContent), null, { timeout: 15000 });
+    await ev(() => document.getElementById("cdSave").click()); await p.fill("#ask_input", "counter"); await p.click("#ask_ok"); /* 3.410.0: the folder typed in the app's own box (H3Ask) */ await p.waitForFunction(() => /💾/.test(document.getElementById("cdOut").textContent), null, { timeout: 15000 });
     const sv = await ev(() => document.getElementById("cdOut").textContent);
     const disk = ["index.html", "style.css", "app.js", "unreal_script.py", "BP_Lamp.blueprint.json"].map((f) => fs.existsSync(path.join(dir, "counter", f)));
     check("💾 Save… (folder name 'counter'): the 5 files written into the 🧰 folder's counter/ (the page says where)", disk.every(Boolean) && /saved in .*counter/.test(sv) && /button \{ font-size: 30px/.test(fs.readFileSync(path.join(dir, "counter", "style.css"), "utf8")), { disk, sv });

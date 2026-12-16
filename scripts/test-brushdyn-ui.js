@@ -76,9 +76,9 @@ const check = (n, cond, got) => {
     const reset = await ev(() => { const p = window.IEBrushes.byId("basic"); return { r: p.dyn ? p.dyn.tip.roundness : 100, scat: p.dyn ? p.dyn.scatter.on : false }; });
     check("each built-in preset keeps its settings (in this editor's settings); ↺ Reset puts it back", kept && kept.dyn && kept.dyn.color && reset.r === 100 && !reset.scat, { kept: !!kept, reset });
     // a new preset, kept in brushes/
-    await ev(() => { window.prompt = () => "Test brush e2e"; });
     await setK("dyn.tip.angle", 30);
-    await p.click("#bdNew"); await p.waitForTimeout(800);
+    await p.click("#bdNew");                                            // 3.410.0: the name in the app's own dialog (H3Ask)
+    await p.fill("#ask_input", "Test brush e2e"); await p.click("#ask_ok"); await p.waitForTimeout(800);
     const list = await ev(async () => (await (await fetch("/api/brushes")).json()).brushes.map((b) => b.preset.id));
     check("💾 New Brush Preset… keeps it as brushes/<name>.json and picks it", list.includes("user:Test brush e2e") && await ev(() => window.imageEditorInstance.state.preset === "user:Test brush e2e"), list);
     // .abr import

@@ -66,6 +66,20 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => window.PPBoxGen.make({ style: "tray", L: 120, W: 80, H: 40, stock: "eflute", lid: true })); await idle(); await p.waitForTimeout(800);
     const S2 = await solids(), trays = S2.slice(n0);
     check("a tray in E-flute + a lid: two solids - the lid 2 stock thicknesses + 1 mm bigger, a third of the height", trays.length === 2 && trays[0].bg.style === "tray" && trays[1].bg.L === 124 && trays[1].bg.W === 84 && Math.abs(trays[1].bg.H - 13.333) < 0.01 && trays[0].sheet.t === 1.5, trays);
+    // 3.410.0: 📐 ▸ Templates ▸ 🗄 Drawer box fills the fields (tray + sleeve); 📐 Make = the tray AND its sleeve; 📮 Mailer = a mailer blank
+    const n1 = (await solids()).length;
+    await ev(() => document.getElementById("ppT_boxgen").click()); await p.waitForSelector("#bgDlg[open]", { timeout: 10000 });
+    await p.click('#bgDlg [data-tpl="drawer"]');
+    const tpf = await ev(() => { const d = document.getElementById("bgDlg"), v = (k) => { const e = d.querySelector(`[data-bg="${k}"]`); return e.type === "checkbox" ? e.checked : e.value; };
+      return { style: v("style"), L: v("L"), sleeve: v("sleeve"), shown: !d.querySelector(".bgsleeve").hidden, n: d.querySelectorAll("[data-tpl]").length }; });
+    check("3.410.0 📐 Templates: six of them; 🗄 Drawer box fills tray 100 × 70 × 30 with ☑ + a sleeve", tpf.n === 6 && tpf.style === "tray" && tpf.L === "100" && tpf.sleeve === true && tpf.shown, tpf);
+    await p.click("#bgMake"); await idle(); await p.waitForTimeout(800);
+    const S3 = (await solids()).slice(n1);
+    check("…📐 Make: the tray and its drawer sleeve (1 mm bigger than the tray's outside, as long as it)", S3.length === 2 && S3[0].bg.style === "tray" && S3[1].bg.style === "sleeve" && S3[1].bg.L === 72 && S3[1].bg.H === 101, S3.map((x) => x.bg));
+    await ev(() => document.getElementById("ppT_boxgen").click()); await p.waitForSelector("#bgDlg[open]", { timeout: 10000 });
+    await p.click('#bgDlg [data-tpl="mailer"]'); await p.click("#bgMake"); await idle(); await p.waitForTimeout(800);
+    const S4 = (await solids()).slice(n1 + 2);
+    check("…📮 Mailer: one blank, style mailer in E-flute", S4.length === 1 && S4[0].bg.style === "mailer" && S4[0].sheet.t === 1.5, S4.map((x) => x.bg));
     // the editor: live preview, rounded folds, splitter, float
     await ev((id) => { const so = H3PushPull.state.M.solids.find((x) => x.id === id); return window.PPNet.open(so); }, box.id);
     await p.waitForFunction(() => document.getElementById("pnWin") && window.PPNet.state.net, null, { timeout: 30000 }); await p.waitForTimeout(600);

@@ -208,7 +208,7 @@
         <div style="color:var(--pc-dim);margin-top:6px">Your own: lay out any document with {{fields}} and an item row ({{item.description}} {{item.qty}} {{item.price}} {{item.amount}}), then File ▸ 💾 Save as Template….</div>`, (dlg) => {
         const t = items[+((dlg.querySelector("input[name=tplPick]:checked") || {}).value || 0)];
         fromTemplate(t).then(() => setTimeout(() => fillDialog(), 300)).catch((e) => say("🧾 " + e.message));
-      }, { okLabel: "Open", init: (dlg) => dlg.querySelectorAll(".tplDel").forEach((b) => { b.onclick = async (e) => { e.preventDefault(); if (!win.confirm || win.confirm(`Delete the template "${b.dataset.n}"?`)) { await api("/api/doctemplates/delete", { name: b.dataset.n }); b.closest("label").remove(); } }; }) });
+      }, { okLabel: "Open", init: (dlg) => dlg.querySelectorAll(".tplDel").forEach((b) => { b.onclick = async (e) => { e.preventDefault(); if (await win.H3Ask.ok(`Delete the template "${b.dataset.n}"?`, "Delete")) { await api("/api/doctemplates/delete", { name: b.dataset.n }); b.closest("label").remove(); } }; }) });
     }
     function saveDialog() {
       if (!S.w) return say("open or make a document first");

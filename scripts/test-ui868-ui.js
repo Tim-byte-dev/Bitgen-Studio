@@ -58,6 +58,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const res = await ev(() => document.getElementById("wbDbmRes").textContent);
     check("⌨ SQL: Ctrl+Enter runs it, the rows shown", /✓ 2 row\(s\)/.test(res) && /email/.test(res), res.slice(0, 200));
     asked = []; await p.fill("#wbDbmSqlT", "CREATE TABLE tmp868 (a INT); DROP TABLE tmp868;"); await p.click("#wbDbmRun");
+    await p.waitForSelector("#notedlg[open]"); asked.push(await ev(() => document.getElementById("note_body").textContent)); await p.click("#note_ok");   // 3.410.0: H3Ask
     await p.waitForFunction(() => /ran 2 statement/.test(document.getElementById("wbDbmOut").textContent), null, { timeout: 10000 });
     check("...a DROP is asked first", asked.some((m) => /removes or changes/.test(m)), asked);
     check("no page errors", !errs.length, errs);

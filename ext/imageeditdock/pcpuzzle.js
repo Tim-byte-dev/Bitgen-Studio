@@ -949,7 +949,9 @@
     /** 💾 the bar's settings as your own preset (name asked when not given) */
     function savePreset(name) {
       const P = PR(); if (!P) return null;
-      const nm = name != null ? name : (root.prompt ? root.prompt("Name this puzzle preset", ({ shatter: "My glass break", cobweb: "My web", bullets: "My bullet holes", glass: "My window", stone: "My wall" }[opt.look]) || "My puzzle") : "");
+      // 3.410.0: no name given = asked in the app's own dialog (H3Ask), saved when it comes back
+      if (name == null) return root.H3Ask.text("💾 Puzzle preset", "Name this puzzle preset", ({ shatter: "My glass break", cobweb: "My web", bullets: "My bullet holes", glass: "My window", stone: "My wall" }[opt.look]) || "My puzzle").then((v) => (v ? savePreset(v) : null));
+      const nm = name;
       if (!nm || !String(nm).trim()) return null;
       const list = P.saveUser(store, nm, opt); lastPreset = "u:" + String(nm).trim().slice(0, 40); ev("ie_puzzle_preset_save", list.length);
       say(`💾 preset "${String(nm).trim()}" saved (★ Yours in Preset ▾)`); E.renderOptions(); return list;

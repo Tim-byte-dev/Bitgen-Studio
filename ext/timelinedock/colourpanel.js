@@ -309,18 +309,20 @@
     $("tcpAutoAll").onclick = function () {
       var list = videoClips().map(function (x) { return x.c; }).filter(function (c) { return c.name && !c.adjust; }), what = $("tcpAutoWhat").value, k = +$("tcpAutoK").value, done = 0, bad = [];
       if (!list.length) return;
-      if (!confirm("Auto colour every clip (" + list.length + ")? Each clip's R / G / B curves are replaced.")) return;
-      busy(true);
-      var next = function (i) {
-        if (i >= list.length) return Promise.resolve();
-        $("tcpAutoMsg").textContent = "Clip " + (i + 1) + " / " + list.length + ": " + list[i].name + "…";
-        return autoOne(list[i], what, k).then(function () { done++; }, function (e) { bad.push(list[i].name + " (" + (e.message || e) + ")"); }).then(function () { return next(i + 1); });
-      };
-      next(0).then(function () {
-        if (clip) { commit(true); drawCurve(); } else { TlCanvas.mark(); if (typeof tlSave === "function") tlSave(); }
-        $("tcpAutoMsg").textContent = done + " clip(s) balanced" + (bad.length ? " · not done: " + bad.join(", ") : "") + ".";
-        if (typeof logLine === "function") logLine("[colour] ✨ auto colour on " + done + " clip(s)");
-      }).then(function () { if ($("tcpAutoGo")) busy(false); });
+      window.H3Ask.ok("Auto colour every clip (" + list.length + ")? Each clip's R / G / B curves are replaced.", "Auto colour").then(function (yes) {
+        if (!yes) return;
+        busy(true);
+        var next = function (i) {
+          if (i >= list.length) return Promise.resolve();
+          $("tcpAutoMsg").textContent = "Clip " + (i + 1) + " / " + list.length + ": " + list[i].name + "…";
+          return autoOne(list[i], what, k).then(function () { done++; }, function (e) { bad.push(list[i].name + " (" + (e.message || e) + ")"); }).then(function () { return next(i + 1); });
+        };
+        next(0).then(function () {
+          if (clip) { commit(true); drawCurve(); } else { TlCanvas.mark(); if (typeof tlSave === "function") tlSave(); }
+          $("tcpAutoMsg").textContent = done + " clip(s) balanced" + (bad.length ? " · not done: " + bad.join(", ") : "") + ".";
+          if (typeof logLine === "function") logLine("[colour] ✨ auto colour on " + done + " clip(s)");
+        }).then(function () { if ($("tcpAutoGo")) busy(false); });
+      });
     };
   }
 

@@ -61,6 +61,7 @@ for (const [n, mix] of [["autocast.webm", "rr=1.0:gg=0.9:bb=0.65"], ["autocast2.
     const was = rgb(one.sw[0]), now = rgb(one.sw[1]);
     check("the yellow cast taken out (was → now swatches: blue up against red)", now[2] - now[0] > was[2] - was[0] + 10, { was, now, msg: one.msg });
     await p.evaluate(() => { const s = document.getElementById("tcpAutoWhat"); s.value = "both"; document.getElementById("tcpAutoAll").click(); });
+    await p.click("#note_ok");                                          // 3.410.0: the app's own "are you sure?" (H3Ask)
     await p.waitForFunction(() => /clip\(s\) balanced/.test(document.getElementById("tcpAutoMsg").textContent), null, { timeout: 60000 });
     const all = await p.evaluate(() => ({ msg: document.getElementById("tcpAutoMsg").textContent, a: tl.video[0].fx.grade.curves, b: tl.video[1].fx && tl.video[1].fx.grade.curves }));
     check("✨ Every clip: both clips balanced (the second one's blue cast too), the first keeps its master curve", /2 clip\(s\) balanced/.test(all.msg) && all.b && all.b.r && all.b.b

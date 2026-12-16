@@ -77,6 +77,11 @@
     crossview: { name: "🎥 New angle (H3 CrossView-Warp)", desc: "Re-shoots a clip from another camera position: MoGe-2 measures its depth, the CrossView Warp node reprojects it, Cseti's CrossView-Warp LoRA for MiniMax H3 paints the new view.",
       hint: "about 3.4 GB: the CrossView Warp node pack (under 1 MB), the CrossView-Warp LoRA (596 MB), MoGe-2 (662 MB) and the DMD 8-step turbo LoRA (2.1 GB, for Quality Fast) into ComfyUI's models - plus MiniMax H3 Ref2VA if you do not have it; ComfyUI restarted once afterwards",
       status: "/api/crossview/status", addon: "crossview", choose: true },
+    // 3.410.0: 🎥 New angle's ✨ Sharper is 16 GB mode's second pass (Settings ▸ Add-ons ▸ 16 GB mode - its files; its node packs
+    // are in Settings ▸ ComfyUI ▸ 16 GB mode)
+    vram16: { name: "16 GB mode's second pass (✨ Sharper)", desc: "A latent upscale and two refine steps with the DMD and 2K refiner LoRAs - what makes a MiniMax H3 take sharper.",
+      hint: "about 4.3 GB: the Ref2VA Acc 8-step LoRA, the DMD Ref2VA 8-step LoRA, the Open-H3 2K refiner LoRA and the H3 latent upscaler into ComfyUI's models; the node packs (DENO, the H3 latent upscaler nodes) from Settings ▸ ComfyUI ▸ 16 GB mode",
+      status: "/api/vram16", addon: "vram16" },
     // 3.37.0: 🎯 focus / 🙂 face retouch on a clip (Settings ▸ Add-ons ▸ 🎯 Focus & face retouch) - one part at a time
     look_depth: { name: "🎯 Focus - Depth Anything V2 Small", desc: "Finds how far everything in the picture is, so what you point at stays sharp and the rest is blurred by its distance - and so ✨ Relight's lights fall on the picture's real shape.",
       hint: "about 190 MB, once: onnxruntime, OpenCV and numpy in their own Python (~90 MB, shared with face retouch) and the depth model (99 MB, Apache-2.0); it runs on the CPU",

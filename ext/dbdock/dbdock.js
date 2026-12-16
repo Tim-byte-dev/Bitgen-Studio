@@ -138,7 +138,7 @@
     on("dbDbSel", "change", (e) => { S.db = e.target.value; S.table = ""; loadSchema().catch((er) => msg("✗ " + er.message, true)); });
     on("dbNew", "click", () => ready().then((ok) => ok && newDb()));
     on("dbNewName", "keydown", (e) => { if (e.key === "Enter") { const v = e.target.value.trim(); e.target.style.display = "none"; if (v) newDb(v.replace(/\s+/g, "_")); } if (e.key === "Escape") e.target.style.display = "none"; });
-    on("dbDrop", "click", async () => { if (!S.db || !root.confirm(`Delete the database "${S.db}" and everything in it?`)) return; try { await api("/api/db/drop", { scope: S.scope, name: S.db }); S.db = ""; await loadDbs(); msg("🗑 deleted"); } catch (e) { msg("✗ " + e.message, true); } });
+    on("dbDrop", "click", async () => { if (!S.db || !(await root.H3Ask.ok(`Delete the database "${S.db}" and everything in it?`, "Delete the database"))) return; try { await api("/api/db/drop", { scope: S.scope, name: S.db }); S.db = ""; await loadDbs(); msg("🗑 deleted"); } catch (e) { msg("✗ " + e.message, true); } });
     on("dbExtBtn", "click", openExt);
     on("dbExtSave", "click", async (e) => { e.preventDefault(); try { await api("/api/db/external", { host: $("dbExtHost").value, port: $("dbExtPort").value, user: $("dbExtUser").value, password: $("dbExtPw").value, database: $("dbExtDb").value }); $("dbExtDlg").close(); await loadDbs(); } catch (er) { msg("✗ " + er.message, true); } });
     on("dbNeedGo", "click", download);

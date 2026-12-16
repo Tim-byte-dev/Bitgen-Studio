@@ -108,6 +108,7 @@ const check = (n, cond, got) => {
     const srt = await p.evaluate(async () => (await fetch("/api/captions/srt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cues: tl.captions.cues, lang: "es" }) })).text());
     check("the Spanish .srt", /Hola mundo/.test(srt) && /ES line 23/.test(srt), srt.slice(0, 120));
     await p.evaluate(() => document.querySelector("[data-untr]").click());
+    await p.click("#note_ok"); await p.waitForTimeout(150);             // 3.410.0: the app's own "are you sure?" (H3Ask)
     const gone = await p.evaluate(() => ({ show: tl.captions.show, any: tl.captions.cues.some((q) => q.tr) }));
     check("✕ removes the translation (and shows the words as said)", gone.show === "" && !gone.any, gone);
     check("no page errors", !errs.length, errs);

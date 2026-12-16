@@ -83,7 +83,7 @@ const api = async (u, b) => { const r = await fetch(URL_.replace(/\/$/, "") + u,
     await p.waitForTimeout(200);
     const q2 = await ev(() => document.getElementById("prompt").value);
     check("picking it in ⚡ puts the whole prompt back in the box", q2 === stamp + "\nwide shot, golden hour", q2);
-    await p.click("#qpDel"); await p.waitForTimeout(500);
+    await p.click("#qpDel"); await p.click("#note_ok"); await p.waitForTimeout(500);   // 3.410.0: the app's own "are you sure?" (H3Ask)
     const q3 = await ev((s) => [...document.querySelectorAll("#qpSel option")].some((o) => o.textContent === s), stamp);
     if (!q3) mine = [];
     check("🗑 deletes the one picked last", !q3, q3);

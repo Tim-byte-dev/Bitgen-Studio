@@ -53,6 +53,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("the LLM tab: the engine line says b10456 and that b10601 is newer; ⟳ Update shown, ⬇ Install hidden (installed)", /llama\.cpp b10456 · the newest is b10601 - ⟳ Update available/.test(e0) && u0.shown && !i0.shown, { e0, i0, u0 });
 
     await ev(() => document.getElementById("s_llmupdate").click());
+    await p.click("#note_ok");                                          // 3.410.0: the app's own "are you sure?" (H3Ask)
     await p.waitForTimeout(300);
     const u1 = await btn("s_llmupdate");
     const log1 = await ev(() => document.getElementById("s_llmenglog").textContent);

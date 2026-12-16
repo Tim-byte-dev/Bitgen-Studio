@@ -28,7 +28,7 @@ const html = src("static/index.html");
 check("Settings ▸ General: Remote access ▾ with the 4 choices, the relay address + key, the Cloudflare box; the old checkbox kept (hidden)",
   /<select id="s_remote_mode"/.test(html) && ["off", "wifi", "relay", "cloudflare"].every((v) => html.includes('<option value="' + v + '"')) && /id="s_remote_relayurl"/.test(html)
   && /id="s_remote_relaykey" type="password"/.test(html) && /id="s_remote_cfbox"/.test(html) && /<input type="checkbox" id="s_remote_on" hidden>/.test(html) && /\/static\/remoteaccessui\.js/.test(html));
-check("picking Cloudflare: a Download / Cancel box before cloudflared is fetched", /root\.confirm\("⬇ Download cloudflared/.test(src("static/remoteaccessui.js")));
+check("picking Cloudflare: a Download / Cancel box before cloudflared is fetched", /root\.H3Ask\.ok\("⬇ Download cloudflared/.test(src("static/remoteaccessui.js")));
 
 // ☁ Cloudflare
 const T = require("../lib/cfTunnel");

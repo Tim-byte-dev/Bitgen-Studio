@@ -92,7 +92,7 @@
     m.querySelector(".wbDbmGrid").addEventListener("click", async (e) => {
       const b = e.target.closest("[data-del]"); if (!b) return;
       const r = S.page.rows[+b.dataset.del], key = {}; pk.forEach((c) => { key[c] = r[c]; });
-      if (!root.confirm(`Delete the row ${pk.map((c) => c + " = " + r[c]).join(", ")} from ${T.name}?`)) return;
+      if (!(await root.H3Ask.ok(`Delete the row ${pk.map((c) => c + " = " + r[c]).join(", ")} from ${T.name}?`))) return;
       try { await api("/api/web/dbm/delete", { scope: S.scope, db: S.db, table: T.name, key }); say("🗑 deleted"); await rows(); refreshCount(-1); } catch (er) { say("✗ " + er.message, true); }
     });
   }
@@ -128,7 +128,7 @@
   }
   async function runSql() {
     const sql = $("wbDbmSqlT").value.trim(); if (!sql || !S.db) return;
-    if (danger(sql) && !root.confirm("This SQL removes or changes things in " + S.db + " (DROP / DELETE / TRUNCATE / ALTER …). Run it?")) return;
+    if (danger(sql) && !(await root.H3Ask.ok("This SQL removes or changes things in " + S.db + " (DROP / DELETE / TRUNCATE / ALTER …). Run it?"))) return;
     $("wbDbmRun").disabled = true;
     try {
       const r = await api("/api/db/sql", { scope: S.scope, db: S.db, sql });
@@ -141,7 +141,7 @@
   }
   async function importFile(e) {
     const file = e.target.files[0]; e.target.value = ""; if (!file || !S.db) return;
-    if (!root.confirm(`Run ${file.name} into ${S.db}? It may replace tables of the same name.`)) return;
+    if (!(await root.H3Ask.ok(`Run ${file.name} into ${S.db}? It may replace tables of the same name.`))) return;
     say("⤒ running " + file.name + "…");
     try { const r = await api("/api/web/dbm/import", { scope: S.scope, db: S.db, sql: await file.text() }); say(r.ok ? `⤒ ${r.done} statement(s) run` : `✗ stopped at ${r.done + 1} of ${r.total}: ${r.error}`, !r.ok); await load(); }
     catch (er) { say("✗ " + er.message, true); }

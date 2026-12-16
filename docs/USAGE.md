@@ -15885,6 +15885,31 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎥 New angle: ✨ sharper and ⧉ cut-aways · 📐 box templates · bitGen's own "are you sure?" everywhere (3.410.0)
+
+**🎥 New angle** has two more choices:
+
+- **✨ sharper** off / ×1.5 / ×2 - a second pass: the take is upscaled in latent space, then redrawn for its last 2 steps with the
+  DMD and 2K refiner LoRAs (what 16 GB mode adds to a render). The first time, the Download / Cancel box asks for 16 GB mode's files
+  (Settings ▸ Add-ons ▸ 16 GB mode); its node packs are in Settings ▸ ComfyUI ▸ 16 GB mode. Cancel, or a part missing in ComfyUI,
+  = one pass, and the note says what is missing.
+- **result** ▣ **in the clip** (as before: the clip plays the new file, ↺ Original puts the old one back) or ⧉ **a cut-away on a new
+  layer** - only the re-shot range (<clip>_angle…_cut.mp4, its own sound) on a NEW layer above the clip, at the range's time and the
+  clip's place on the picture. The clip itself is untouched; delete the layer to take it away.
+
+**📐 Box templates** - 📏 Sketcher ▸ Shapes ▸ 📐 Box generator ▸ **Templates**: 🎁 Lidded box (a tray + a lid), 🗃 Tray, 📮 Mailer,
+🗄 Drawer box, 📦 Hinged lid, 🧴 Tuck carton. A template fills the style, the stock and the inside size - change them, then 📐 Make.
+Two new styles: **Hinged lid** (one piece - the lid hinged on the back wall, a tuck at its front that slides inside the front wall,
+ears on its sides) and **Mailer** (the same for posting, corrugated, with a DOUBLE front wall: an inner panel folds over the top edge
+and holds the corner flaps). A tray can have **+ a sleeve (drawer)**: 📐 Make then makes the tray and the sleeve it slides into (1 mm
+bigger than the tray's outside). ▤ ▸ 📦 Net & mockup folds them all shut.
+
+**Asking in the desktop app**: every "are you sure?" and "type a name" now uses bitGen's own box - Settings ▸ Add-ons, the updater,
+llama.cpp's ⟳ Update, the phone docker, the timeline (captions, ✨ auto colour, guidelines, motion templates, the Blender view), the
+image editor (brush / camera / puzzle presets, notes, Defringe, PDF pages, document templates), the database and web dockers, the
+💻 Code docker's 💾 Save. In the desktop app the browser's own boxes did nothing (a name) or left the keyboard dead until the window
+was clicked again. In the 💾 Save box, type / to save straight into your 🧰 folder; in a guideline's box, type x to remove it.
+
 ## 🎥 New angle: re-shoot a clip from another camera (3.409.0)
 
 Right-click a video clip on the timeline picture ▸ **🎥 New angle…** (or select it ▸ its Properties ▸ **🎥 New angle…**). The clip is

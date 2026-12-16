@@ -137,7 +137,12 @@
   function build() {
     if (busy) return;
     var c = C();
-    if (c.cues.length && !confirm("Replace the " + c.cues.length + " caption(s) with new ones from the speech?")) return;
+    // 3.410.0: asked in the app's own dialog (H3Ask), then built
+    if (c.cues.length) { window.H3Ask.ok("Replace the " + c.cues.length + " caption(s) with new ones from the speech?", "Make captions").then(function (yes) { if (yes) buildGo(c); }); return; }
+    buildGo(c);
+  }
+  function buildGo(c) {
+    if (busy) return;
     var perSpk = !!($("tcapSpk") && $("tcapSpk").checked);
     var ready = !perSpk || (info && info.speakers && info.speakers.installed) || !window.H3NeedInstall ? Promise.resolve(true)
       : H3NeedInstall.ensure("speakers", "Captions per speaker need speaker detection (who speaks when).").then(function (ok) { if (ok && info) info.speakers = { installed: true }; return ok; });
@@ -380,10 +385,13 @@
     Array.prototype.forEach.call(dlg.body.querySelectorAll("[data-srt]"), function (b) { b.onclick = function () { srtDownload(b.dataset.srt); }; });
     Array.prototype.forEach.call(dlg.body.querySelectorAll("[data-untr]"), function (b) {
       b.onclick = function () {
-        var k = b.dataset.untr; if (!confirm("Remove the " + langName(k) + " translation?")) return;
-        c.cues.forEach(function (q) { if (q.tr) { delete q.tr[k]; if (!Object.keys(q.tr).length) delete q.tr; } });
-        if (c.show === k || c.show === "both:" + k) c.show = "";
-        save(); paintDlg();
+        var k = b.dataset.untr;
+        window.H3Ask.ok("Remove the " + langName(k) + " translation?", "Remove").then(function (yes) {
+          if (!yes) return;
+          c.cues.forEach(function (q) { if (q.tr) { delete q.tr[k]; if (!Object.keys(q.tr).length) delete q.tr; } });
+          if (c.show === k || c.show === "both:" + k) c.show = "";
+          save(); paintDlg();
+        });
       };
     });
   }
@@ -435,7 +443,7 @@
         + '<button type="button" id="tcapDone">Done</button>';
       $("tcapDone").onclick = function () { dlg.close(); };
       $("tcapDl").onclick = srtDownload;
-      $("tcapClear").onclick = function () { if (confirm("Remove every caption?")) { C().cues = []; save(); paintList(); } };
+      $("tcapClear").onclick = function () { window.H3Ask.ok("Remove every caption?", "Remove").then(function (yes) { if (yes) { C().cues = []; save(); paintList(); } }); };
     }
     fetch("/api/captions/info").then(function (r) { return r.json(); }).then(function (j) { info = j; if (j.fonts) FONTS = j.fonts; }).catch(function () { /* offline */ })
       .then(function () { paintDlg(); dlg.open(); });

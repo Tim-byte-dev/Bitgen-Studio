@@ -457,7 +457,7 @@
       if (!P) return say("no PDF open");
       if (i < 0 || i >= P.n) return say("open the page to take out (click it in the strip)");
       if (P.n < 2) return say("a PDF needs at least one page");
-      if (isEdited(i) && !win.confirm(`Page ${i + 1} has changes. Take it out anyway?`)) return;
+      if (isEdited(i) && !(await win.H3Ask.ok(`Page ${i + 1} has changes. Take it out anyway?`))) return;
       const gone = ent(i);
       if (i === P.cur && onPage()) { const next = i + 1 < P.n ? i + 1 : i - 1; await openPage(next); }
       reorder(() => { P.order.splice(P.order.indexOf(gone), 1); P.pages.delete(gone.id); P.thumbs.delete(gone.id); });

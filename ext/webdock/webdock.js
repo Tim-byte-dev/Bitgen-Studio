@@ -120,7 +120,7 @@
   /* ---------------- the open file */
   function mark() { const n = $("wbFileName"); if (!n) return; n.textContent = St.path || "no file open"; n.classList.toggle("dirty", St.dirty); }
   async function open(p) {
-    if (St.dirty && !root.confirm(`${St.path} has changes that are not saved - leave them?`)) return false;
+    if (St.dirty && !(await root.H3Ask.ok(`${St.path} has changes that are not saved - leave them?`))) return false;
     syncWys();
     if (isPic(p) && !/\.svg$/i.test(p)) { St.path = p; St.text = ""; St.dirty = false; St.mtime = 0; mark(); paintCode(); paintTree(); if (St.tab === "wys" || St.tab === "crm") tab("code"); else paintTab(); return true; }
     try { const f = await api("/api/web/file?path=" + encodeURIComponent(p)); St.path = f.path; St.text = f.text; St.mtime = f.mtime; St.dirty = false; St.wysDirty = false; }
@@ -240,7 +240,7 @@
     $("wbCrmForm").classList.add("on");
     $("wbCrmForm").querySelectorAll("input, textarea, select").forEach((x) => x.addEventListener("keydown", (e) => e.stopPropagation()));
     $("wbFSave").onclick = saveForm; $("wbFNo").onclick = () => $("wbCrmForm").classList.remove("on");
-    if ($("wbFDel")) $("wbFDel").onclick = async () => { if (!root.confirm("Delete this one?")) return; try { await api("/api/web/records", { kind: St.kind, record: { id: St.edit.id, remove: true } }); msg("🗑 deleted"); loadKind(St.kind); } catch (e) { msg("✗ " + e.message, true); } };
+    if ($("wbFDel")) $("wbFDel").onclick = async () => { if (!(await root.H3Ask.ok("Delete this one?"))) return; try { await api("/api/web/records", { kind: St.kind, record: { id: St.edit.id, remove: true } }); msg("🗑 deleted"); loadKind(St.kind); } catch (e) { msg("✗ " + e.message, true); } };
     const first = $("wbCrmForm").querySelector("input:not([type=checkbox]), textarea"); if (first) first.focus();
   }
   async function saveForm() {
@@ -262,7 +262,7 @@
       ? `<span class="live">🟢 Live: ${esc(St.db.name)}</span><span>${St.db.scope === "external" ? "🌐 your server" : "💻 this computer"}${St.db.ok ? "" : " - ✗ " + esc(St.db.error || "not reached")}</span><button class="ghost" type="button" id="wbDbUnlink" title="Keep the records in the project again (the database stays as it is)">Unlink</button>`
       : `<span>📁 Kept in the project (not live)</span><button class="ghost" type="button" id="wbDbMake" title="Make the site's database and link the CRM to it">🗄 Create the site's database…</button>`;
     if ($("wbDbMake")) $("wbDbMake").onclick = () => { $("wbDbForm").classList.add("on"); $("wbDbName").value = $("wbDbName").value || ""; $("wbDbMsg").textContent = ""; };
-    if ($("wbDbUnlink")) $("wbDbUnlink").onclick = async () => { if (!root.confirm("Unlink the CRM from " + St.db.name + "? The database is left as it is.")) return; await api("/api/web/db/unlink", {}); await dbStatus(); loadKind(St.kind); };
+    if ($("wbDbUnlink")) $("wbDbUnlink").onclick = async () => { if (!(await root.H3Ask.ok("Unlink the CRM from " + St.db.name + "? The database is left as it is."))) return; await api("/api/web/db/unlink", {}); await dbStatus(); loadKind(St.kind); };
     return St.db;
   }
   async function dbCreate() {
@@ -335,7 +335,7 @@
     f.classList.add("on");
   }
   async function pubGo() {
-    if (St.dirty && root.confirm(`${St.path} has changes that are not saved - save them first?`)) await save();
+    if (St.dirty && (await root.H3Ask.ok(`${St.path} has changes that are not saved - save them first?`))) await save();
     $("wbPubGo").disabled = true; $("wbPubOut").textContent = "⤴ publishing…";
     try {
       const r = await api("/api/web/publish", { token: $("wbPubTok").value.trim() || undefined, owner: $("wbPubOwner").value.trim(), repo: $("wbPubRepo").value.trim(), branch: $("wbPubBranch").value.trim(), private: $("wbPubPriv").checked, ftp: $("wbPubFtp").checked, message: $("wbPubMsg").value.trim() });
@@ -374,7 +374,7 @@
     $("wbHoTest").disabled = false;
   }
   async function hoGo() {
-    if (St.dirty && root.confirm(`${St.path} has changes that are not saved - save them first?`)) await save();
+    if (St.dirty && (await root.H3Ask.ok(`${St.path} has changes that are not saved - save them first?`))) await save();
     $("wbHoGo").disabled = true; $("wbHoOut").textContent = "📤 logging in…"; const bar = $("wbHoBar"); bar.style.display = ""; bar.removeAttribute("value");
     try {
       await api("/api/web/host", hoForm()); $("wbHoPass").value = "";
@@ -407,7 +407,7 @@
     on("wbSkList", "click", (e) => { const b = e.target.closest("[data-skadd]"); if (b) skAdd(b.dataset.skadd); });
     on("wbHost", "click", hoOpen); on("wbHoTest", "click", hoTest); on("wbHoGo", "click", hoGo); on("wbHoNo", "click", () => $("wbHostForm").classList.remove("on"));
     on("wbHoForget", "click", async () => { try { await api("/api/web/host", Object.assign(hoForm(), { password: undefined, forget: true })); $("wbHoForget").disabled = true; $("wbHoOut").textContent = "the password is forgotten"; } catch (e) { $("wbHoOut").textContent = "✗ " + e.message; } });
-    on("wbPayForget", "click", async () => { if (!root.confirm("Forget the kept card payment keys for this site?")) return; try { await api("/api/web/host/pay", { forget: true }); $("wbPayForget").disabled = true; $("wbHoOut").textContent = "the card payment keys are forgotten"; } catch (e) { $("wbHoOut").textContent = "✗ " + e.message; } });
+    on("wbPayForget", "click", async () => { if (!(await root.H3Ask.ok("Forget the kept card payment keys for this site?"))) return; try { await api("/api/web/host/pay", { forget: true }); $("wbPayForget").disabled = true; $("wbHoOut").textContent = "the card payment keys are forgotten"; } catch (e) { $("wbHoOut").textContent = "✗ " + e.message; } });
     ["wbHoServer", "wbHoPort", "wbHoUser", "wbHoPass", "wbHoDir", "wbDbSite", "wbPaySk", "wbPayWh", "wbPayCur"].forEach((id) => on(id, "keydown", (e) => e.stopPropagation()));
     doc.querySelectorAll('input[name="wbDbScope"]').forEach((r) => r.addEventListener("change", () => { $("wbDbExt").style.display = r.value === "external" && r.checked ? "flex" : (doc.querySelector('input[name="wbDbScope"]:checked').value === "external" ? "flex" : "none"); }));
     on("wbPub", "click", pubOpen); on("wbPubGo", "click", pubGo); on("wbPubNo", "click", () => $("wbPubForm").classList.remove("on"));
@@ -426,7 +426,7 @@
     on("wbNewFile", "click", () => ask("new file name, e.g. services.html or css/extra.css", "", async (n) => { const p = join(targetDir(), n); try { await api("/api/web/file", { path: p, text: isHtml(p) ? `<!DOCTYPE html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>${esc(n.replace(/\.html?$/i, ""))}</title>\n  <link rel="stylesheet" href="${"../".repeat(p.split("/").length - 1)}css/style.css">\n</head>\n<body>\n  <h1>${esc(n.replace(/\.html?$/i, ""))}</h1>\n</body>\n</html>\n` : "" }); await refreshTreeQuiet(); St.open.add(dirOf(p)); await open(p); } catch (er) { msg("✗ " + er.message, true); } }));
     on("wbNewDir", "click", () => ask("new folder name", "", async (n) => { const p = join(targetDir(), n); try { await api("/api/web/mkdir", { path: p }); St.open.add(p); St.sel = p; await refreshTreeQuiet(); } catch (er) { msg("✗ " + er.message, true); } }));
     on("wbRename", "click", () => { if (!St.sel) return msg("pick a file or folder first"); ask("new name / path", St.sel, async (n) => { try { const r = await api("/api/web/rename", { from: St.sel, to: n }); if (St.path === St.sel) { St.path = r.path; mark(); } St.sel = r.path; await refreshTreeQuiet(); } catch (er) { msg("✗ " + er.message, true); } }); });
-    on("wbDelete", "click", async () => { if (!St.sel) return msg("pick a file or folder first"); if (!root.confirm(`Delete ${St.sel}? (kept in the project's web/trash)`)) return; try { await api("/api/web/delete", { path: St.sel }); if (St.path === St.sel || St.path.startsWith(St.sel + "/")) { St.path = ""; St.text = ""; St.dirty = false; mark(); paintTab(); } St.sel = ""; await refreshTreeQuiet(); msg("🗑 moved to web/trash"); } catch (er) { msg("✗ " + er.message, true); } });
+    on("wbDelete", "click", async () => { if (!St.sel) return msg("pick a file or folder first"); if (!(await root.H3Ask.ok(`Delete ${St.sel}? (kept in the project's web/trash)`))) return; try { await api("/api/web/delete", { path: St.sel }); if (St.path === St.sel || St.path.startsWith(St.sel + "/")) { St.path = ""; St.text = ""; St.dirty = false; mark(); paintTab(); } St.sel = ""; await refreshTreeQuiet(); msg("🗑 moved to web/trash"); } catch (er) { msg("✗ " + er.message, true); } });
     on("wbUpload", "click", () => $("wbUpFile").click());
     on("wbUpFile", "change", async (e) => {
       const files = [...(e.target.files || [])]; e.target.value = ""; const dir = targetDir() || "images";

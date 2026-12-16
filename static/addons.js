@@ -175,14 +175,20 @@
     var hasItems = Array.isArray(a.items) && a.items.length;
     var picks = items || (hasItems ? picked(id) : null);
     if (hasItems && action === "install" && !picks.length) { if (typeof window.toast === "function") window.toast("tick the models to download first"); else alert("tick the models to download first"); return Promise.resolve(null); }
+    // 3.410.0: asked in the app's own dialog (H3Ask - a native confirm() takes the keyboard away in the desktop app)
+    var q = null;
     if (action === "remove" && a.select) {               // 2.586.0: delete the picked LLM file
       var it0 = a.items.find(function (it) { return it.id === picks[0]; }) || {};
-      if (!confirm("Delete " + (it0.label || picks[0]) + " from " + (a.folder || "the LLM folder") + "?")) return Promise.resolve(null);
-    } else if (action === "remove" && !confirm(hasItems ? "Remove the downloaded " + (a.label || id) + "? The model files are deleted (a node pack and the styles stay)." : "Remove " + (a.label || id) + "? Its folder (venv + packages) is deleted; you can install it again later.")) return Promise.resolve(null);
+      q = "Delete " + (it0.label || picks[0]) + " from " + (a.folder || "the LLM folder") + "?";
+    } else if (action === "remove") q = hasItems ? "Remove the downloaded " + (a.label || id) + "? The model files are deleted (a node pack and the styles stay)." : "Remove " + (a.label || id) + "? Its folder (venv + packages) is deleted; you can install it again later.";
     if (hasItems && action === "install" && !items) {
       var sel = a.items.filter(function (it) { return picks.indexOf(it.id) >= 0; });
-      if (!confirm("Download for " + (a.label || id) + "?\n\n" + sel.map(function (it) { return "• " + it.label + " - " + it.size + (it.present ? " (already there)" : ""); }).join("\n") + "\n\nNeeds: " + a.needs)) return Promise.resolve(null);
-    } else if (action === "install" && !a.external && !a.installed && !hasItems && !confirm("Install " + (a.label || id) + "?\n\nSize: " + a.size + "\nNeeds: " + a.needs)) return Promise.resolve(null);
+      q = "Download for " + (a.label || id) + "?\n\n" + sel.map(function (it) { return "• " + it.label + " - " + it.size + (it.present ? " (already there)" : ""); }).join("\n") + "\n\nNeeds: " + a.needs;
+    } else if (action === "install" && !a.external && !a.installed && !hasItems) q = "Install " + (a.label || id) + "?\n\nSize: " + a.size + "\nNeeds: " + a.needs;
+    if (q) return window.H3Ask.ok(q, action === "remove" ? "Remove" : "Download").then(function (yes) { return yes ? run(id, action, a, hasItems, picks) : null; });
+    return run(id, action, a, hasItems, picks);
+  }
+  function run(id, action, a, hasItems, picks) {
     S.lines = []; S.next = 0; S.t0 = Date.now();
     // 2.601.0: at once - the card's buttons off and "⏳ Starting…" beside them (before the server answers)
     S.job = { id: id, action: action, state: "running" }; chipPaint();

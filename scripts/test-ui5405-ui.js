@@ -47,6 +47,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const chk = await ev(() => ({ msg: document.getElementById("upMsg").textContent, commits: [...document.querySelectorAll("#upCommits li")].map((x) => x.textContent), go: document.getElementById("upGo").disabled }));
     check("🔍 Check for updates: the newer version, the new commits listed, ⤓ Update now on", /2\.999\.0 is on GitHub/.test(chk.msg) && /2 new commit/.test(chk.msg) && chk.commits.length === 2 && !chk.go, chk);
     await p.click("#upGo");
+    await p.waitForSelector("#notedlg[open]");                          // 3.410.0: the app's own "are you sure?" (H3Ask)
+    dialogs.push(await ev(() => document.getElementById("note_body").textContent)); await p.click("#note_ok");
     await p.waitForFunction(() => /Updated/.test((document.getElementById("upHead") || {}).textContent || ""), null, { timeout: 15000 });
     const done = await ev(() => ({ head: document.getElementById("upHead").textContent, log: document.getElementById("upLog").textContent, rb: { hidden: document.getElementById("upRestart").hidden, dis: document.getElementById("upRestart").disabled, txt: document.getElementById("upRestart").textContent } }));
     check("⤓ Update now asks first (projects / settings / models untouched), then the log streams in and it ends ✓ Updated 2.540.5 → 2.999.0",

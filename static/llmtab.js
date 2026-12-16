@@ -115,8 +115,8 @@
     $("s_llmupdate").onclick = function () {
       var msg = "Update llama.cpp to the newest build?\n\nThe LLM server and the vision model stop first (they start again when a model is next used). Your models and settings stay.";
       if (last && last.latest && last.latest.tag) msg = "Update llama.cpp " + (last.version || "") + " -> " + last.latest.tag + "?\n\n" + msg.split("\n\n")[1];
-      if (!root.confirm(msg)) return null;
-      return engineAct("update", this);
+      var btn = this;
+      return root.H3Ask.ok(msg, "Update llama.cpp").then(function (yes) { return yes ? engineAct("update", btn) : null; });
     };
     if ($("s_llmstart")) $("s_llmstart").onclick = function () { return startServer(this); };
     B.wrap("s_llmstop", { doing: "Stopping the server", done: "Stopped", status: "s_llmstatus2" });

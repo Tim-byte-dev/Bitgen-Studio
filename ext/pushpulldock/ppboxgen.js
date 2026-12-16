@@ -16,14 +16,31 @@
  *           with 15° ends, a tuck 10 - 25 mm with tapered corners, dust flaps ¾ of the depth with a relief cut at their hinge, a
  *           thumb notch on the front's free top edge.
  *
- * Pure (Node: scripts/test-boxgen358.js): STYLES, STOCKS, stockOf, check, netOf. The flat run (ppflat.js run) and the 📦 window
+ *   3.410.0 (Tim, 14 Dec: "add some box templates for sketcher"; 16 Dec: "build your 3 ideas"): two more styles -
+ *           hinged a hinged-lid box: a tray whose back wall goes on into the lid, the lid's front tuck slides inside the front wall,
+ *                  ears on the lid's sides tuck inside the side walls
+ *           mailer the hinged box for posting (corrugated): its front wall is DOUBLE - an inner panel folds 180° over the top
+ *                  edge and holds the corner flaps between the two layers
+ *           tray + sleeve: a DRAWER - the tray and an outer sleeve it slides in (the sleeve 1 mm bigger all round)
+ *   TEMPLATES  ready-made boxes to start from (📐 ▸ Templates): 🎁 lidded box, 🗃 tray, 📮 mailer, 🗄 drawer, 📦 hinged lid,
+ *              🧴 tuck carton - each fills the style, stock and size (change them before 📐 Make).
+ * Pure (Node: scripts/test-boxgen358.js, scripts/test-boxtpl410.js): STYLES, STOCKS, TEMPLATES, stockOf, check, netOf, sleeveFor. The flat run (ppflat.js run) and the 📦 window
  * (ppnet.js open) use netOf for a solid with so.boxgen.
  */
 (function (root) {
   "use strict";
-  const STYLES = [["rte", "Reverse tuck end (RTE)"], ["ste", "Straight tuck end (STE)"], ["tray", "Tray (glued corners)"], ["sleeve", "Sleeve (open ends)"]];
+  const STYLES = [["rte", "Reverse tuck end (RTE)"], ["ste", "Straight tuck end (STE)"], ["tray", "Tray (glued corners)"], ["sleeve", "Sleeve (open ends)"],
+    ["hinged", "Hinged lid (tuck front)"], ["mailer", "Mailer (double front wall)"]];
   const STOCKS = [["card35", "Card 0.35 mm", 0.35, 0.44], ["card50", "Card 0.5 mm", 0.5, 0.44], ["card80", "Board 0.8 mm", 0.8, 0.44], ["eflute", "E-flute corrugated 1.5 mm", 1.5, 0.5], ["bflute", "B-flute corrugated 3 mm", 3, 0.5]];
-  const DEF = { style: "rte", L: 80, W: 50, H: 120, stock: "card50", lid: false };
+  const DEF = { style: "rte", L: 80, W: 50, H: 120, stock: "card50", lid: false, sleeve: false };
+  /* 3.410.0: ready-made boxes - the fields they fill (a drawer = a tray + its sleeve) */
+  const TEMPLATES = [
+    { id: "lidded", label: "🎁 Lidded box", tip: "a tray and a lid that slips over it (gift box)", spec: { style: "tray", L: 150, W: 100, H: 60, stock: "card80", lid: true } },
+    { id: "tray", label: "🗃 Tray", tip: "an open tray with glued corners", spec: { style: "tray", L: 200, W: 140, H: 40, stock: "card50" } },
+    { id: "mailer", label: "📮 Mailer", tip: "a hinged box for posting, corrugated, its front wall doubled", spec: { style: "mailer", L: 220, W: 160, H: 60, stock: "eflute" } },
+    { id: "drawer", label: "🗄 Drawer box", tip: "a tray that slides into a sleeve (matchbox)", spec: { style: "tray", L: 100, W: 70, H: 30, stock: "card50", sleeve: true } },
+    { id: "hinged", label: "📦 Hinged lid", tip: "one piece: the lid hinged on the back wall, a tuck at the front", spec: { style: "hinged", L: 120, W: 80, H: 50, stock: "card50" } },
+    { id: "carton", label: "🧴 Tuck carton", tip: "the classic reverse tuck end carton", spec: { style: "rte", L: 60, W: 40, H: 150, stock: "card35" } }];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r3 = (x) => Math.round(x * 1000) / 1000;
   const stockOf = (id) => { const s = STOCKS.find((x) => x[0] === id) || STOCKS[1]; return { id: s[0], label: s[1], t: s[2], r: s[2], k: s[3] }; };
   function check(sp) {
@@ -58,6 +75,7 @@
     const st = stockOf(s.stock), t = st.t, sheet = { t, r: st.r, k: st.k };
     let out;
     if (s.style === "tray") out = tray(+s.L, +s.W, +s.H, t);
+    else if (s.style === "hinged" || s.style === "mailer") out = hinged(+s.L, +s.W, +s.H, t, s.style === "mailer");
     else if (s.style === "sleeve") out = sleeve(+s.L, +s.W, +s.H, t);
     else out = tuck(+s.L, +s.W, +s.H, t, s.style === "rte");
     const b = out.outer.reduce((a, q) => [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[2], q[0]), Math.max(a[3], q[1])], [Infinity, Infinity, -Infinity, -Infinity]);
@@ -111,13 +129,44 @@
       { name: "Left", at: [-PH / 2, PW / 2], up: [-1, 0] }, { name: "Right", at: [PL + PH / 2, PW / 2], up: [1, 0] }].concat([[PL + F / 2, -PH / 2], [PL + F / 2, PW + PH / 2], [-F / 2, PW + PH / 2], [-F / 2, -PH / 2]].map((at) => ({ name: "Corner flap", at, up: [0, 1], hidden: true })));
     return { outer: o, bends, labels, panels: ["base", "front", "right", "back", "left", "flap", "flap", "flap", "flap"] };
   }
-  const pure = { STYLES, STOCKS, DEF, stockOf, check, netOf };
+  /** 3.410.0: a hinged-lid box (mailer: + the double front wall). The tray's base and walls (corner flaps on the front / back walls'
+      ends, glued inside the side walls); the back wall goes on into the lid (one stock longer, so it closes over the walls), the lid's
+      front edge into a tapered tuck that slides inside the front wall, ears on the lid's sides that tuck inside the side walls. */
+  function hinged(L, W, H, t, mailer) {
+    const PL = L + t, PW = W + t, PH = H + t, F = clamp(Math.min(PW * 0.45, PH * 0.9), 6, 60), g = Math.max(1, 2 * t), sl = F * 0.3;
+    const LW = PW + t, Y0 = PW + PH, Y1 = Y0 + LW, T = clamp(PH * 0.6, 10, 40), cT = Math.min(T * 0.6, PL * 0.2);
+    const e = Math.max(1, 2 * t), E = clamp(Math.min(PH * 0.8, LW * 0.45), 6, 60), es = E * 0.3;
+    const IH = PH - 2 * t, ic = Math.max(1, 2 * t);                                     // mailer: the inner front panel (180° over the top edge)
+    const front = mailer ? [[0, -PH], [ic, -PH], [ic + 1.5 * ic, -PH - IH], [PL - ic - 1.5 * ic, -PH - IH], [PL - ic, -PH], [PL, -PH]] : [[0, -PH], [PL, -PH]];
+    const o = front.concat([[PL, -PH + g], [PL + F, -PH + g + sl], [PL + F, -g - sl], [PL, -g], [PL, 0], [PL + PH, 0], [PL + PH, PW], [PL, PW],
+      [PL, PW + g], [PL + F, PW + g + sl], [PL + F, Y0 - g - sl], [PL, Y0 - g], [PL, Y0],
+      [PL, Y0 + e], [PL + E, Y0 + e + es], [PL + E, Y1 - e - es], [PL, Y1 - e], [PL, Y1], [PL - cT, Y1 + T], [cT, Y1 + T], [0, Y1],
+      [0, Y1 - e], [-E, Y1 - e - es], [-E, Y0 + e + es], [0, Y0 + e], [0, Y0],
+      [0, Y0 - g], [-F, Y0 - g - sl], [-F, PW + g + sl], [0, PW + g], [0, PW], [-PH, PW], [-PH, 0], [0, 0], [0, -g], [-F, -g - sl], [-F, -PH + g + sl], [0, -PH + g]]).map((q) => [r3(q[0]), r3(q[1])]);
+    const B = (a, b, kind, angle) => ({ a, b, up: true, angle: angle || 90, kind });
+    const bends = [B([0, 0], [PL, 0], "wall"), B([PL, 0], [PL, PW], "wall"), B([PL, PW], [0, PW], "wall"), B([0, PW], [0, 0], "wall"),
+      B([PL, -PH + g], [PL, -g], "corner"), B([PL, PW + g], [PL, Y0 - g], "corner"), B([0, Y0 - g], [0, PW + g], "corner"), B([0, -g], [0, -PH + g], "corner"),
+      B([0, Y0], [PL, Y0], "lid"), B([PL, Y0 + e], [PL, Y1 - e], "dust"), B([0, Y1 - e], [0, Y0 + e], "dust"), B([0, Y1], [PL, Y1], "tuck")];
+    if (mailer) bends.push(B([ic, -PH], [PL - ic, -PH], "rollin", 180));
+    const labels = [{ name: "Bottom", at: [PL / 2, PW / 2], up: [0, 1] }, { name: "Front", at: [PL / 2, -PH / 2], up: [0, -1] }, { name: "Back", at: [PL / 2, PW + PH / 2], up: [0, 1] },
+      { name: "Left", at: [-PH / 2, PW / 2], up: [-1, 0] }, { name: "Right", at: [PL + PH / 2, PW / 2], up: [1, 0] }, { name: "Top", at: [PL / 2, Y0 + LW / 2], up: [0, -1] },
+      { name: "Tuck", at: [PL / 2, Y1 + T / 2], up: [0, 1], hidden: true }, { name: "Ear", at: [PL + E / 2, Y0 + LW / 2], up: [0, 1], hidden: true }, { name: "Ear", at: [-E / 2, Y0 + LW / 2], up: [0, 1], hidden: true }]
+      .concat([[PL + F / 2, -PH / 2], [PL + F / 2, PW + PH / 2], [-F / 2, PW + PH / 2], [-F / 2, -PH / 2]].map((at) => ({ name: "Corner flap", at, up: [0, 1], hidden: true })));
+    if (mailer) labels.push({ name: "Inner front", at: [PL / 2, -PH - IH / 2], up: [0, 1], hidden: true });
+    return { outer: o, bends, labels, panels: ["base", "front", "right", "back", "left", "lid", "tuck", "ear", "ear", "flap", "flap", "flap", "flap"].concat(mailer ? ["inner"] : []) };
+  }
+  /** 3.410.0: a drawer's outer sleeve - its tube the tray's outside + 1 mm clearance (the tray slides in along its length) */
+  function sleeveFor(sp) {
+    const s = Object.assign({}, DEF, sp), t = stockOf(s.stock).t;
+    return { style: "sleeve", stock: s.stock, L: r3(+s.W + 2 * t + 1), W: r3(+s.H + t + 1), H: r3(+s.L + 2 * t), lid: false, sleeve: false };
+  }
+  const pure = { STYLES, STOCKS, DEF, TEMPLATES, stockOf, check, netOf, sleeveFor };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
 
   /* ================================ the page ================================ */
   const doc = root.document, $ = (id) => doc.getElementById(id);
   const P = () => root.H3PushPull, SO = () => root.PPSolid, say = (m) => { try { P().say(m); } catch (e) { /* fine */ } };
-  const MM = 1000, TOOL = ["boxgen", "📐", "Box generator"], HINT = "📐 a folding box from its inside size - pick a style (tuck end, tray, sleeve) and the stock; its 📦 Net & mockup folds it, 🖨 prints it to cut";
+  const MM = 1000, TOOL = ["boxgen", "📐", "Box generator"], HINT = "📐 a folding box from its inside size - start from a template (lidded, tray, mailer, drawer, hinged lid, carton) or pick a style and the stock; its 📦 Net & mockup folds it, 🖨 prints it to cut";
   /** a solid's spec (ppsolid.create): the blank's outline extruded by the stock's thickness, sheet metal (so the ▤ row and 📦 work) */
   function specOf(sp, at) {
     const n = netOf(sp), o = at || [0, 0, 0], P0 = n.polys[0].outer, area = Math.abs(P0.reduce((a, q, i) => { const r = P0[(i + 1) % P0.length]; return a + q[0] * r[1] - r[0] * q[1]; }, 0)) / 2;
@@ -136,6 +185,10 @@
       const lid = Object.assign({}, s, { L: r3(+s.L + 2 * stockOf(s.stock).t + 1), W: r3(+s.W + 2 * stockOf(s.stock).t + 1), H: r3(Math.max(10, +s.H / 3)), lid: false });
       const at2 = root.PPPrim.placeAt(P().state.M.v, netOf(lid).size.w / 2 / MM); await SO().create(Object.assign(specOf(lid, at2), { name: "Lid " + lid.L + "×" + lid.W + "×" + lid.H }));
     }
+    if (sid != null && s.style === "tray" && s.sleeve) {                 // 3.410.0: 🗄 a drawer - the sleeve the tray slides into
+      const sv = sleeveFor(s), at3 = root.PPPrim.placeAt(P().state.M.v, netOf(sv).size.w / 2 / MM);
+      await SO().create(Object.assign(specOf(sv, at3), { name: "Drawer sleeve " + sv.L + "×" + sv.W + "×" + sv.H }));
+    }
     if (sid != null) say("📐 " + (P().state.M.solids.find((x) => x.id === sid) || {}).name + " - the flat blank (" + Math.round(netOf(s).size.w) + " × " + Math.round(netOf(s).size.h) + " mm); ▤ ▸ 📦 Net & mockup folds it, ✎ in the solid panel changes its size");
     return sid;
   }
@@ -152,7 +205,8 @@
       + `<label title="Inside length - the front">L <input data-bg="L" type="number" min="10" max="2000" step="1" value="${s.L}" style="width:62px"> mm</label>`
       + `<label title="Inside width - front to back">W <input data-bg="W" type="number" min="10" max="2000" step="1" value="${s.W}" style="width:62px"> mm</label>`
       + `<label title="Inside height">H <input data-bg="H" type="number" min="10" max="2000" step="1" value="${s.H}" style="width:62px"> mm</label>`
-      + `<label class="bglid" title="A tray: a lid as well - a tray 2 stock thicknesses bigger, a third of the height"${s.style === "tray" ? "" : " hidden"}><input data-bg="lid" type="checkbox"${s.lid ? " checked" : ""}> + a lid</label>`;
+      + `<label class="bglid" title="A tray: a lid as well - a tray 2 stock thicknesses bigger, a third of the height"${s.style === "tray" ? "" : " hidden"}><input data-bg="lid" type="checkbox"${s.lid ? " checked" : ""}> + a lid</label>`
+      + `<label class="bgsleeve" title="A tray: a sleeve it slides into as well - a drawer box (the sleeve 1 mm bigger all round)"${s.style === "tray" ? "" : " hidden"}><input data-bg="sleeve" type="checkbox"${s.sleeve ? " checked" : ""}> + a sleeve (drawer)</label>`;
   }
   const readFields = (box) => { const o = {}; box.querySelectorAll("[data-bg]").forEach((e) => { const k = e.dataset.bg; o[k] = e.type === "checkbox" ? e.checked : e.type === "number" ? +e.value : e.value; }); return o; };
   /** a small drawing of the blank: cut black, folds blue */
@@ -171,11 +225,16 @@
     d = doc.createElement("dialog"); d.id = "bgDlg"; d.style.cssText = "background:var(--panel,#1d1a15);color:var(--text,#e8e2d6);border:1px solid var(--line,#3a342a);border-radius:10px;padding:12px;max-width:620px";
     const last = (() => { try { return JSON.parse(root.localStorage.getItem("ppboxgen.last") || "null"); } catch (e) { return null; } })(), s = Object.assign({}, DEF, last || {});
     d.innerHTML = `<b>📐 Box generator</b> <span style="color:#9a917f;font-size:12px">- the INSIDE size; each panel adds one stock thickness for its fold</span>`
+      + `<div class="bgtpl" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center"><span style="color:#9a917f;font-size:12px">Templates</span>`
+      + TEMPLATES.map((x) => `<button type="button" data-tpl="${x.id}" title="${x.tip} - fills the style, stock and size; change them, then 📐 Make">${x.label}</button>`).join("") + `</div>`
       + `<div class="bgf" style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;align-items:center">${fieldsHtml(s)}</div><canvas id="bgPrev" width="580" height="300" style="display:block;border-radius:6px"></canvas>`
       + `<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button type="button" id="bgCancel">Cancel</button><button type="button" id="bgMake">📐 Make the box</button></div>`;
     doc.body.appendChild(d);
-    const box = d.querySelector(".bgf"), paint = () => { const v = readFields(box); d.querySelector(".bglid").hidden = v.style !== "tray"; preview($("bgPrev"), v); };
+    const box = d.querySelector(".bgf"), paint = () => { const v = readFields(box); d.querySelector(".bglid").hidden = v.style !== "tray"; d.querySelector(".bgsleeve").hidden = v.style !== "tray"; preview($("bgPrev"), v); };
     box.addEventListener("input", paint); box.addEventListener("change", paint); paint();
+    // 3.410.0: a template fills the fields (the picture follows)
+    d.querySelectorAll("[data-tpl]").forEach((b) => { b.onclick = () => { const tp = TEMPLATES.find((x) => x.id === b.dataset.tpl); if (!tp) return; box.innerHTML = fieldsHtml(Object.assign({}, DEF, tp.spec)); paint();
+      say("📐 " + tp.label.replace(/^\S+\s/, "") + " - " + tp.tip); if (root.H3TestEvent) root.H3TestEvent("boxgen_template", tp.id); }; });
     $("bgCancel").onclick = () => { d.close(); d.remove(); };
     $("bgMake").onclick = async () => { const v = readFields(box), why = check(v); if (why) { say("📐 " + why); return; } try { root.localStorage.setItem("ppboxgen.last", JSON.stringify(v)); } catch (e) { /* fine */ } d.close(); d.remove(); await make(v); };
     d.showModal(); return d;
@@ -186,7 +245,7 @@
     const s = Object.assign({}, DEF, so.boxgen), w = doc.createElement("div"); w.className = "sprim ppboxgen";
     w.innerHTML = `<div class="sh">📐 ${(STYLES.find((x) => x[0] === s.style) || [0, "Box"])[1]}</div><div class="bgf" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">${fieldsHtml(s)}</div>`
       + `<div style="margin-top:6px"><button type="button" class="bgnet" title="Fold it, put the artwork on it, print it">📦 Net & mockup</button></div>`;
-    const f = w.querySelector(".bgf"); f.addEventListener("change", () => { w.querySelector(".bglid").hidden = readFields(f).style !== "tray"; resize(so.id, Object.assign({}, s, readFields(f))); });
+    const f = w.querySelector(".bgf"); f.addEventListener("change", () => { w.querySelector(".bglid").hidden = readFields(f).style !== "tray"; w.querySelector(".bgsleeve").hidden = readFields(f).style !== "tray"; resize(so.id, Object.assign({}, s, readFields(f))); });
     w.querySelector(".bgnet").onclick = () => root.PPNet && root.PPNet.open(so);
     b.appendChild(w);
   }

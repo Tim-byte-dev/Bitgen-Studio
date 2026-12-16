@@ -24,6 +24,12 @@
  *                      POST /api/crossview -> the scene-tools job; the clip plays <clip>_angle<hash>.mp4 (the whole
  *                      clip, the range re-shot - 2.3 to 5.9 s of it, its own sound); ↺ Original puts it back. The
  *                      warp H3 was given (magenta = never seen) is loaded under the map - ▶ plays it (nothing plays by itself).
+ *   3.410.0 (Tim: "check to see if any open items need doing first then build your 3 ideas"):
+ *     ✨ Sharper      off / ×1.5 / ×2 - a second pass (16 GB mode's latent upscale + 2 refine steps, scripts/h3_16gb.py); its
+ *                      files asked for first (Download / Cancel - Cancel = one pass)
+ *     Result          ▣ in the clip (the clip plays <clip>_angle….mp4, ↺ Original) or ⧉ a cut-away: only the re-shot range
+ *                      (<clip>_angle…_cut.mp4) on a NEW layer above the clip, at the range's time, the clip's transform -
+ *                      the clip itself stays as it is (delete the layer to undo)
  * Pure (Node: scripts/test-angle409.js): PRESETS, clean, zone, frames, ease, poseAt, topXY, sideXY, fromTop, fromSide,
  * origOf, request.
  */
@@ -33,6 +39,7 @@
   var INTERPS = [["linear", "linear"], ["ease_in", "ease in"], ["ease_out", "ease out"], ["ease_in_out", "ease in-out"], ["smooth", "smooth"]];
   var SHORTS = [384, 448, 544, 640, 720];
   var SOURCE = { az: 0, el: 0, dist: 1 };
+  var SHARPS = [[0, "off"], [1.5, "×1.5"], [2, "×2"]];
   var PRESETS = [
     { id: "orbitL", label: "⟲ Orbit left", end: { az: -45, el: 0, dist: 1 } },
     { id: "orbitR", label: "⟳ Orbit right", end: { az: 45, el: 0, dist: 1 } },
@@ -59,7 +66,8 @@
       quality: f.quality === "full" ? "full" : "fast", short: SHORTS.indexOf(+f.short) >= 0 ? +f.short : 544,
       seed: isFinite(seed) && seed >= 0 ? Math.floor(seed) : -1,
       hfov: +f.hfov === 0 && f.hfov !== "" && f.hfov != null ? 0 : r1(num(f.hfov, 50, 20, 120)),
-      pivot_z: Math.round(num(f.pivot_z, 1.05, 0.05, 50) * 100) / 100, strength: Math.round(num(f.strength, 0.8, 0.3, 1.5) * 100) / 100 };
+      pivot_z: Math.round(num(f.pivot_z, 1.05, 0.05, 50) * 100) / 100, strength: Math.round(num(f.strength, 0.8, 0.3, 1.5) * 100) / 100,
+      sharp: [0, 1.5, 2].indexOf(+f.sharp) >= 0 ? +f.sharp : 0, out: f.out === "range" ? "range" : "clip" };
   }
   /** the LoRA card's coverage */
   function zone(az, el) {
@@ -95,17 +103,24 @@
   function fromSide(x, y) { return { el: r1(Math.max(-90, Math.min(90, Math.atan2(-y, Math.abs(x) || 0.001) / RAD))) }; }
   /** the clip's own file (not a new angle of it shown in its place) */
   function origOf(c) { return c.angle && c.angle.of && c.name === c.angle.file ? c.angle.of : c.name; }
+  /** ⧉ a cut-away: the new clip for a layer above c - at the range's time on the timeline, c's transform; null = not one */
+  function cutaway(c, res) {
+    if (!c || !res || !res.file) return null;
+    var dur = Math.max(0.04, (+res.to || 0) - (+res.from || 0)), at = (+c.start || 0) + Math.max(0, (+res.from || 0) - (+c.in || 0));
+    return { name: res.file, src: c.src, start: Math.round(at * 1000) / 1000, dur: Math.round(dur * 1000) / 1000, in: 0, out: Math.round(dur * 1000) / 1000,
+      opacity: 1, tf: JSON.parse(JSON.stringify(c.tf || { x: 0, y: 0, scale: 1, rot: 0 })), angleOf: origOf(c) };
+  }
   /** the POST body for /api/crossview - {body, n} or {why} */
   function request(c, f, rng) {
     var n = frames(rng[1] - rng[0]);
     if (!n) return { why: "the clip's range is " + (rng[1] - rng[0]).toFixed(2) + " s - a new angle needs at least " + (MIN_FRAMES / FPS).toFixed(1) + " s (H3 reads a reference video of 2 s or more)" };
     var b = { name: origOf(c), src: c.src, from: rng[0], to: rng[1], move: f.move, interp: f.interp, prompt: f.prompt, quality: f.quality,
-      short: f.short, seed: f.seed, hfov: f.hfov, pivot_z: f.pivot_z, strength: f.strength };
+      short: f.short, seed: f.seed, hfov: f.hfov, pivot_z: f.pivot_z, strength: f.strength, sharp: f.sharp, out: f.out };
     if (f.move === "move") { b.start = f.start; b.end = f.end; } else b.pose = f.pose;
     return { body: b, n: n };
   }
   var pure = { FPS: FPS, MIN_FRAMES: MIN_FRAMES, MAX_FRAMES: MAX_FRAMES, PRESETS: PRESETS, INTERPS: INTERPS, SHORTS: SHORTS, SOURCE: SOURCE,
-    clean: clean, zone: zone, frames: frames, ease: ease, poseAt: poseAt, topXY: topXY, sideXY: sideXY, fromTop: fromTop, fromSide: fromSide, origOf: origOf, request: request };
+    clean: clean, zone: zone, frames: frames, ease: ease, poseAt: poseAt, topXY: topXY, sideXY: sideXY, fromTop: fromTop, fromSide: fromSide, origOf: origOf, request: request, cutaway: cutaway, SHARPS: SHARPS };
   if (typeof module !== "undefined" && module.exports && typeof document === "undefined") { module.exports = pure; return; }
 
   /* ---------------- the page ---------------- */
@@ -261,7 +276,10 @@
       + '<div class="ag-row"><input id="tlAgPrompt" placeholder="what the new camera sees that the clip never showed (optional): her back, the street behind him" value="' + esc(f.prompt) + '" style="flex:1;min-width:220px"></div>'
       + '<div class="ag-row"><label title="Fast = the DMD 8-step turbo LoRA (the card\'s own setup); Full = 20 steps without it">quality <select id="tlAgQ"><option value="fast">Fast (8 steps)</option><option value="full">Full (20 steps)</option></select></label>'
       + '<label title="The render\'s short side - the card shows 0.5 MP">size <select id="tlAgShort">' + SHORTS.map(function (v) { return '<option value="' + v + '"' + (v === f.short ? " selected" : "") + ">" + v + "</option>"; }).join("") + "</select></label>"
-      + '<label title="-1 = a new one every time">seed <input type="number" id="tlAgSeed" min="-1" step="1" value="' + f.seed + '" style="width:70px"></label></div>'
+      + '<label title="-1 = a new one every time">seed <input type="number" id="tlAgSeed" min="-1" step="1" value="' + f.seed + '" style="width:70px"></label>'
+      + '<label title="✨ Sharper: a second pass - the take upscaled in latent space, then 2 refine steps (16 GB mode\'s pass 2: the DMD + 2K refiner LoRAs). Off = one pass">✨ sharper <select id="tlAgSharp">' + SHARPS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === f.sharp ? " selected" : "") + ">" + x[1] + "</option>"; }).join("") + "</select></label></div>"
+      + '<div class="ag-row"><span class="ag-dim">result</span><label title="The clip plays the new file - the range re-shot, the rest and its sound as they were; ↺ Original puts it back"><input type="radio" name="tlAgOut" value="clip"' + (f.out === "clip" ? " checked" : "") + '> ▣ in the clip</label>'
+      + '<label title="Only the re-shot range, on a NEW layer above the clip at its time - the clip stays as it is (delete the layer to undo)"><input type="radio" name="tlAgOut" value="range"' + (f.out === "range" ? " checked" : "") + '> ⧉ a cut-away on a new layer</label></div>'
       + '<details' + (cur.adv ? " open" : "") + ' id="tlAgAdv"><summary class="ag-dim">⚙ lens, orbit centre, strength</summary><div class="ag-row">'
       + '<label title="The lens: 50 = normal, lower = telephoto, higher = wide; 0 = MoGe\'s own guess (runs about 10% short)">lens ° <input type="number" id="tlAgFov" min="0" max="120" step="1" value="' + f.hfov + '" style="width:54px"></label>'
       + '<label title="How far the subject is from the source camera, in metres - the camera orbits round that point (1.05 = the nearest subject in the middle; raise it for a wide shot)">subject m <input type="number" id="tlAgPiv" min="0.05" max="50" step="0.05" value="' + f.pivot_z + '" style="width:58px"></label>'
@@ -300,11 +318,13 @@
     });
     var take = function () {
       Object.assign(f, clean(Object.assign({}, f, { prompt: g("tlAgPrompt").value, quality: g("tlAgQ").value, short: +g("tlAgShort").value, seed: g("tlAgSeed").value,
-        hfov: g("tlAgFov").value, pivot_z: g("tlAgPiv").value, strength: g("tlAgStr").value })));
+        hfov: g("tlAgFov").value, pivot_z: g("tlAgPiv").value, strength: g("tlAgStr").value, sharp: g("tlAgSharp").value,
+        out: (d.querySelector('input[name="tlAgOut"]:checked') || {}).value })));
       keep(false);
     };
     g("tlAgQ").value = f.quality;
-    ["tlAgPrompt", "tlAgQ", "tlAgShort", "tlAgSeed", "tlAgFov", "tlAgPiv", "tlAgStr"].forEach(function (id) { g(id).addEventListener("change", take); });
+    ["tlAgPrompt", "tlAgQ", "tlAgShort", "tlAgSeed", "tlAgFov", "tlAgPiv", "tlAgStr", "tlAgSharp"].forEach(function (id) { g(id).addEventListener("change", take); });
+    d.querySelectorAll('input[name="tlAgOut"]').forEach(function (r) { r.addEventListener("change", take); });
     g("tlAgAdv").addEventListener("toggle", function () { cur.adv = g("tlAgAdv").open; });
     if (g("tlAgGo")) g("tlAgGo").addEventListener("click", function () { take(); make(); });
     if (g("tlAgStop")) g("tlAgStop").addEventListener("click", function () { S().stop(cur.c, "angle"); });
@@ -352,16 +372,32 @@
       ? H3NeedInstall.ensure("crossview", "🎥 New angle re-shoots the clip from another camera with Cseti's CrossView-Warp LoRA for MiniMax H3.", { ready: function (j) { return !!j.installed; } })
       : Promise.resolve(true);
     return Promise.resolve(need).then(function (ok) {
+      if (!ok) return false;
+      // ✨ Sharper: 16 GB mode's files asked for too - Cancel = one pass
+      if (!q.body.sharp || !root.H3NeedInstall || !H3NeedInstall.ensure) return true;
+      return Promise.resolve(H3NeedInstall.ensure("vram16", "✨ Sharper is a second pass: a latent upscale and two refine steps.", { ready: function (j) { return !!j.installed; } }))
+        .then(function (yes) { if (!yes) { q.body.sharp = 0; say("🎥 one pass - ✨ sharper needs 16 GB mode's files (Settings ▸ Add-ons ▸ 16 GB mode)"); } return true; });
+    }).then(function (ok) {
+      if (ok === null) return null;
       if (!ok) { say("🎥 the new angle needs its add-on - Settings ▸ Add-ons ▸ 🎥 New angle"); return null; }
       say("🎥 measuring the depth, moving the camera, painting the new view…");
       var repaint = function () { if (cur && cur.c === c) paint(); try { C().paintProps(); } catch (e) { /* fine */ } };
       return S().run(c, "angle", "/api/crossview", q.body, repaint).then(function (res) {
+        if (res.out === "range") {                          // ⧉ a cut-away on a new layer above the clip
+          var nc = cutaway(c, res), L = nc && C().newLayer ? C().newLayer("video", nc, "🎥 " + (res.move === "move" ? "Camera move" : "New angle")) : null;
+          if (typeof tlSave === "function") tlSave(); try { C().mark(); C().paintProps(); } catch (e) { /* fine */ }
+          if (cur && cur.c === c) paint();
+          say("🎥 the new angle is a cut-away on a new layer at " + (nc ? nc.start.toFixed(2) : "?") + " s (" + (res.size || "") + (res.cached ? ", made before" : ", seed " + res.seed) + ") - the clip is as it was"
+            + (res.notes && res.notes.length ? " · " + res.notes.filter(function (x) { return /DMD|invented|weak|sharper/.test(x); }).join(" · ") : ""));
+          if (typeof root.H3TestEvent === "function") root.H3TestEvent("angle_done", res.file);
+          return res;
+        }
         c.angle = { of: q.body.name, file: res.file, warp: res.warp || "", info: { frames: res.frames, from: res.from, to: res.to, seed: res.seed, size: res.size, cached: !!res.cached } };
         c.name = res.file;
         save(c, true);
         if (cur && cur.c === c) paint();
         say("🎥 new angle" + (res.cached ? " (made before)" : ": " + (res.size || "") + ", seed " + res.seed) + " - the clip plays it; ↺ Original puts the old one back"
-          + (res.notes && res.notes.length ? " · " + res.notes.filter(function (x) { return /DMD|invented|weak/.test(x); }).join(" · ") : ""));
+          + (res.notes && res.notes.length ? " · " + res.notes.filter(function (x) { return /DMD|invented|weak|sharper/.test(x); }).join(" · ") : ""));
         if (typeof root.H3TestEvent === "function") root.H3TestEvent("angle_done", res.file);
         return res;
       }).catch(function (e) { if (cur && cur.c === c) paint(); say("🎥 " + e.message); return null; });
