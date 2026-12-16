@@ -26,6 +26,7 @@
       + '<button type="button" id="upGo" disabled title="Download the newest version from GitHub and put it in place (your projects, settings and models are not touched)">⤓ Update now</button>'
       + '<button type="button" class="ghost" id="upRestart" hidden title="Close and open bitGen Studio again with the new version">⟳ Restart now</button></div>'
       + '<label class="kv" style="display:flex;gap:6px;align-items:center;cursor:pointer" title="A little after the app starts, look on GitHub for a newer bitGen Studio and a newer ComfyUI; a ⬆ in the status bar says so"><input type="checkbox" id="upAuto" checked> Check for updates on startup (bitGen Studio and ComfyUI)</label>'
+      + '<label class="kv" id="upHideRow" style="display:flex;gap:6px;align-items:center;cursor:pointer" title="Hide bitGen Studio\'s own folders and files in the install folder (Explorer / Finder), so only start.bat, the install files and your own folders (projects, characters, models, LoRAs, styles …) show. Nothing is moved. Explorer ▸ View ▸ Show ▸ Hidden items shows them all."><input type="checkbox" id="upHide"> 🙈 Tidy install folder - hide the app\'s own folders and files</label>'
       + '<div class="kv" id="upMsg"></div><ol id="upCommits" hidden></ol><div id="upJob"></div>';
     g.insertBefore(d, g.firstChild ? g.firstChild.nextSibling : null);
     $("upCheck").onclick = function () { check(); };
@@ -33,7 +34,12 @@
     $("upRestart").onclick = function () { restart(); };
     fetch("/api/update/info").then(j).then(function (i) { S.info = i; paintInfo(); }).catch(function () { /* offline */ });
     fetch("/api/update/job").then(j).then(function (r) { if (r.job) { S.job = r.job; if (r.job.state === "running") follow(); else { S.lines = r.lines || []; S.next = r.next; paintJob(); } } }).catch(function () {});
-    fetch("/api/update/settings").then(j).then(function (r) { $("upAuto").checked = r.auto_check !== false; }).catch(function () {});
+    fetch("/api/update/settings").then(j).then(function (r) { $("upAuto").checked = r.auto_check !== false;
+      $("upHide").checked = r.hide_app_files !== false;   // 3.427.0: Windows / macOS; elsewhere greyed (no hidden flag)
+      if (!r.can_hide) { $("upHide").disabled = true; $("upHideRow").style.opacity = ".55"; $("upHideRow").title = "Windows and macOS only - this system has no hidden flag for folders"; } }).catch(function () {});
+    $("upHide").onchange = function () {   // 3.427.0: 🙈 at once (lib/rootHide.js)
+      fetch("/api/update/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ hide_app_files: this.checked }) }).catch(function () {});
+    };
     $("upAuto").onchange = function () {
       var on = this.checked;
       fetch("/api/update/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ auto_check: on }) }).catch(function () {});

@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.427.0": [
+      {
+        "id": "root-hide",
+        "text": "Start bitGen, wait a few seconds, open the install folder (E:\\Bitgen-Studio) in Explorer: only start.bat, the install_all files and your own folders (projects, characters, models, loras, styles, comfy, backups, docs …) show. Save a setting and move a docker (no error); Settings ▸ General ▸ ⟳ Updates ▸ untick 🙈 Tidy install folder - everything shows again; tick it again",
+        "where": "the install folder · Settings ▸ General ▸ ⟳ Updates"
+      }
+    ],
     "3.426.0": [
       {
         "id": "char-model",

@@ -135,6 +135,7 @@ function mount(app) {
   // 2.909.0: FIRST of all - a request from the network (Remote access on) needs the paired device's key (lib/remoteGuard.js)
   app.use(require("../lib/remoteGuard").middleware);
   try { require("../lib/miscMigrate").run(core.BASE); } catch (e) { /* 2.591.0: the app root tidied into misc/ - never blocks the start */ }
+  try { require("../lib/rootHide").atStart(core.BASE, core.getConfig()); } catch (e) { /* 3.427.0: 🙈 the app's own folders / files hidden in Explorer - never blocks the start */ }
   require("../lib/appLog").start();   // 2.522.0: the app console kept for 🐞 bug reports (from the first line on)
   require("./layouts").guard(app);     // 2.587.0: FIRST - a layout being applied holds off the page's own layout saves; a fresh install starts from layouts/default.json
   require("./runpodServerless").early(app);   // 2.743.0: BEFORE express.json - the serverless adapter takes big workflows + multipart uploads

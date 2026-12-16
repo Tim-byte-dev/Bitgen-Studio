@@ -4,7 +4,8 @@
 //   POST /api/update/check           {current, latest, newer, behind, ahead, commits[], error}
 //   POST /api/update/start           -> {ok} | 409 {error}   (one at a time)
 //   GET  /api/update/job?from=N      {job: {state, from, to, restart, error}, lines[], next}
-//   GET/POST /api/update/settings    {auto_check} - 2.573.0: the check on startup (bitGen Studio + ComfyUI), on by default
+//   GET/POST /api/update/settings    {auto_check} - 2.573.0: the check on startup (bitGen Studio + ComfyUI), on by default;
+//                                    3.427.0: + {hide_app_files, can_hide} - 🙈 the app's own folders / files hidden (lib/rootHide.js)
 //   2.925.0 (Tim: "is there a way to make the phone app update from github? instead of contantly copying and pasting?" ->
 //   "B) PC auto-updates") - lib/autoUpdate.js, its loop started here:
 //   GET  /api/update/auto            {settings: {auto, every_h, app}, state, busy}
@@ -23,13 +24,17 @@ function mount(app) {
     try { res.json(await U.check()); } catch (e) { res.status(500).json({ error: String(e.message || e) }); }
   });
   // 2.573.0 (Tim: "do an autocheck on startup for latest version of bitgen and comfyui"): its on/off switch
-  app.get("/api/update/settings", (_req, res) => res.json({ auto_check: ((core.getConfig() || {}).update || {}).auto_check !== false }));
+  // 3.427.0: + hide_app_files (🙈 the app's own folders and files hidden in Explorer / Finder - lib/rootHide.js; on by default) and
+  // can_hide (Windows / macOS); a change is applied at once
+  const hideView = (c) => ({ hide_app_files: (c || {}).hide_app_files !== false, can_hide: !!require("../lib/rootHide").flagCmd(process.platform, true) });
+  app.get("/api/update/settings", (_req, res) => { const c = core.getConfig() || {}; res.json(Object.assign({ auto_check: (c.update || {}).auto_check !== false }, hideView(c))); });
   app.post("/api/update/settings", (req, res) => {
     const b = req.body || {};
     const c = core.getConfig();
-    c.update = Object.assign({}, c.update || {}, { auto_check: b.auto_check !== false });
+    if ("auto_check" in b || !("hide_app_files" in b)) c.update = Object.assign({}, c.update || {}, { auto_check: b.auto_check !== false });
+    if ("hide_app_files" in b) { c.hide_app_files = b.hide_app_files !== false; require("../lib/rootHide").apply(core.BASE, c.hide_app_files).catch(() => {}); }
     core.setConfig(c);
-    res.json({ ok: true, auto_check: c.update.auto_check });
+    res.json(Object.assign({ ok: true, auto_check: (c.update || {}).auto_check !== false }, hideView(c)));
   });
   const AU = require("../lib/autoUpdate");
   const autoView = () => ({ settings: AU.settings(), state: Object.assign(AU.state(), { busy: AU.busyNow() }) });   // busy: now, not at the last tick

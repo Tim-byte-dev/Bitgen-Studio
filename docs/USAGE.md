@@ -15885,6 +15885,18 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🙈 A tidy install folder (3.427.0)
+
+A few seconds after bitGen Studio starts, its own folders and files are **hidden** in the install folder (Windows Explorer, the macOS
+Finder). What shows: **start.bat**, the **install_all** files, and your own folders - *projects, characters, models, loras, llm-models,
+styles, graphs, themes, brushes, patterns, layouts, calendar, comfy, backups, docs* and the Daz / Blender / Unreal bridges you install.
+
+- Nothing is moved and no path changes - Explorer ▸ View ▸ Show ▸ **Hidden items** shows everything again.
+- Saving settings and layouts works as before: Windows will not overwrite a hidden file, so bitGen shows it for the save and hides it again
+  a few seconds later. An update shows the root files first; the restart hides them again.
+- **Settings ▸ General ▸ ⟳ Updates ▸ 🙈 Tidy install folder** - untick to show everything again (on by default). Linux has no hidden flag,
+  so there it is greyed.
+
 ## 🎨 A character's own model - picture style, checkpoint, video style (3.426.0)
 
 ✏ a character ▸ **🧬 Model & LoRAs ▸ 🎨 Their model** - what worked best for them, kept with them so you don't have to remember it:
