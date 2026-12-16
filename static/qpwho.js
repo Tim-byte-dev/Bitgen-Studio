@@ -73,9 +73,9 @@
   async function menu(name, x, y) {
     const old = $("qpWhoCtx"); if (old) old.remove(); css();
     const m = doc.createElement("div"); m.id = "qpWhoCtx"; m.className = "qpwctx"; m.setAttribute("role", "menu");
-    m.innerHTML = `<div class="qpwrow" data-act="edit" role="menuitem"><span>✏ Edit ${esc(name)}…</span></div><div class="qpwrow" data-act="voice" role="menuitem"><span>🔊 Voice…</span></div><div class="qpwsep"></div><div class="qpwhd">🧠 ${esc(name)} thinks with</div><div class="qpwhd" data-wait>…</div>`;
+    m.innerHTML = `<div class="qpwrow" data-act="edit" role="menuitem"><span>✏ Edit ${esc(name)}…</span></div><div class="qpwrow" data-act="voice" role="menuitem"><span>🔊 Voice…</span></div><div class="qpwrow" data-act="look" role="menuitem"><span>👗 Their look…</span></div><div class="qpwsep"></div><div class="qpwhd">🧠 ${esc(name)} thinks with</div><div class="qpwhd" data-wait>…</div>`;
     place(m, x, y);
-    m.onclick = (e) => { const r = e.target.closest("[data-act],[data-llm]"); if (!r) return; close(); if (r.dataset.act === "edit") edit(name); else if (r.dataset.act === "voice") { if (root.H3CharVoicePick) root.H3CharVoicePick.open(name, cfg.speaks ? cfg.speaks(name) : name); } else setLlm(name, r.dataset.llm); };   // 3.389.0 🔊
+    m.onclick = (e) => { const r = e.target.closest("[data-act],[data-llm]"); if (!r) return; close(); if (r.dataset.act === "edit") edit(name); else if (r.dataset.act === "voice") { if (root.H3CharVoicePick) root.H3CharVoicePick.open(name, cfg.speaks ? cfg.speaks(name) : name); } else if (r.dataset.act === "look") { if (root.H3QpLook) root.H3QpLook.open(name, e.clientX, e.clientY, { onLook: cfg.onLook }); } else setLlm(name, r.dataset.llm); };   // 3.389.0 🔊
     m.oncontextmenu = (e) => e.preventDefault();
     const cur = llmValue(await mindOf(name, true)), list = llmChoices(models()), w = m.querySelector("[data-wait]");
     if (!m.isConnected) return m;
@@ -121,5 +121,5 @@
     doc.addEventListener("keydown", (e) => { if (e.key === "Escape" && ($("qpWhoPop") || $("qpWhoCtx"))) { e.stopPropagation(); close(); } }, true);
     return true;
   }
-  root.H3QpWho = Object.assign({ attach, open, menu, close, edit, setLlm, fillLlm, mindOf }, pure);
+  root.H3QpWho = Object.assign({ attach, open, menu, close, edit, setLlm, fillLlm, mindOf, css }, pure);   // 3.416.0: css (static/qplook.js)
 })(typeof window !== "undefined" ? window : globalThis);

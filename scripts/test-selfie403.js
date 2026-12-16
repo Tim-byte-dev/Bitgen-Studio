@@ -75,13 +75,14 @@ check("charselfie mediaHtml: a picture (opens full size) or a video under the me
       IX.indexOf('<script src="/static/charselfie.js">') > 0 && IX.indexOf('<script src="/static/charselfie.js">') < IX.indexOf('<script src="/static/quickchat.js">')
       && /if \(window\.H3GenNow && window\.H3GenNow\.character\) fd\.append\("character", String\(window\.H3GenNow\.character\)\);/.test(IX)
       && /if \(window\.H3GenOnce\) \{ for \(const it of items\) it\.once = window\.H3GenOnce; window\.H3GenOnce = null; \}/.test(IX)
-      && /const once = \(item && item\.once\) \|\| null;\n  if \(once && once\.ref\) \{ refs\.unshift\(once\.ref\)/.test(IX) && /\} finally \{\n    window\.H3GenNow = null;\n    if \(once && once\.ref\) \{ const i = refs\.indexOf\(once\.ref\); if \(i >= 0\) refs\.splice\(i, 1\)/.test(IX));
+      // 3.416.0: once.refs (several pictures) - once.ref alone still works
+      && /const once = \(item && item\.once\) \|\| null;[\s\S]{0,300}?once\.ref \? \[once\.ref\] : \[\][\s\S]{0,80}?refs\.unshift\(\.\.\.onceRefs\)/.test(IX) && /\} finally \{\n    window\.H3GenNow = null;\n    if \(onceRefs\.length\) \{ for \(const o of onceRefs\) \{ const i = refs\.indexOf\(o\); if \(i >= 0\) refs\.splice\(i, 1\)/.test(IX));
     check("✨ quick prompt: 🤳 and 🎥 icon-only buttons, shown only while a character is picked", /id: "qpSelfie", class: "ghost qpicon"[\s\S]{0,400}?text: "🤳", onclick: \(\) => selfie\("image"\)/.test(QC) && /id: "qpVSelfie"[\s\S]{0,400}?text: "🎥", onclick: \(\) => selfie\("video"\)/.test(QC)
       && /\["qpSelfie", "qpVSelfie"\]\.forEach\(\(id\) => \{ const b = \$\(id\); if \(b\) b\.hidden = !S\.who; \}\)/.test(QC));
     check("prompt docker chat: 🤳 / 🎥 beside 💌 (hidden until you talk with someone), wired in pttalk", /id="chatSelfie"[^>]*style="display:none">🤳</.test(DK) && /id="chatVSelfie"[^>]*style="display:none">🎥</.test(DK)
       && /\[\["chatSelfie", "image"\], \["chatVSelfie", "video"\]\]/.test(PT) && /function paintSelfie\(\)/.test(PT));
     check("charselfie take(): her photo as a person reference riding with the render (H3GenOnce), the prompt docker's Generate (generateFrom) - its style for that kind",
-      /role: "person"/.test(CS) && /root\.H3GenOnce = \{ character: j\.name, ref, selfie: k \}/.test(CS) && /await root\.generateFrom\(k, j\.prompt, \{ queue: true \}\)/.test(CS) && /finally \{ root\.H3GenOnce = null; \}/.test(CS));
+      /role: "person"/.test(CS) && /root\.H3GenOnce = \{ character: j\.name, ref, refs, selfie: k \}/.test(CS) && /await root\.generateFrom\(k, j\.prompt, \{ queue: true \}\)/.test(CS) && /finally \{ root\.H3GenOnce = null; \}/.test(CS));
     check("the name: chatAdd labels a reply with the name it goes by while you talk with someone; the talk's reply uses speaks; the picker shows \"Jess (Jessica Lane)\"",
       /talkName = H3Talk\.speaks \? H3Talk\.speaks\(H3Talk\.who\(\)\) : H3Talk\.who\(\)/.test(IX) && /w\.textContent = r\.speaks \|\| r\.who/.test(IX) && /speaks: j\.speaks \|\| speaks\(n\)/.test(PT) && /\$\{sp\} \(\$\{c\.name\}\)/.test(PT));
     check("…and a failed character list never drops who you talk with back to \"the assistant\"", /if \(!ok\) \{ if \(cur && !s\.options\.length\)/.test(PT) && !/if \(cur && !L\.some\(\(c\) => c\.name === cur\)\) set\(""\)/.test(PT));

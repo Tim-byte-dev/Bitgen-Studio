@@ -15885,6 +15885,27 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 👗💧 A specialist's look between selfies - their dataset, their wardrobe, wet hair that dries (3.416.0)
+
+✨ quick prompt (Ctrl+Space) ▸ pick a specialist ▸ **🤳** / **🎥**:
+
+- **They look like themselves** - their picture (else one of their **dataset**), one more dataset picture (another angle) and,
+  when what they wear is one of their **clothing pictures**, that picture too, all ride as references for that one render
+  (subject 1; at most 4).
+- **They wear their wardrobe** - their 👗 *Wardrobe* notes (✏ Edit ▸ Wardrobe) and clothing pictures are what they pick from: when
+  they get dressed, **after a shower** (fresh clothes that suit where they go next - never swimwear), or swimwear for a swim. Say
+  *"changed into my sundress"* and they wear the sundress.
+- **Their day carries on** - their LLM is told how they look *right now* and answers a **NOW:** line (what they did since the
+  last photo: a swim, a shower, brushed their hair, changed …). The look is kept per character and the clock moves it on:
+  **wet hair dries slowly** (half dry every 45 minutes - still damp an hour after the sea), and hair that dries **unbrushed gets
+  messy** (stiff and wavy after salt water); the sea leaves sand, the gym leaves them sweaty. Every shot ends *"Right now: wearing
+  …; hair still damp from the sea (about an hour ago), drying wavy and stiff with salt, very messy and tangled - not brushed"*.
+- **The last selfie is the next one's reference** - the photo they sent is kept; the next selfie starts from it while nothing
+  changed (the same clothes, within 12 hours). If their hair changed a lot since, it rides for the clothes only; new clothes =
+  not used.
+- **Right-click their name ▸ 👗 Their look…** - how they look now, **🪮 Brush their hair**, **💨 Dry it**, **🚿 A shower** (then
+  fresh clothes), **↺ A fresh start**, and **👗 Change into** any piece of their wardrobe. Hover 🤳 - its tip says the look.
+
 ## 🪟 Windows in a box · 🪛 inner packing (inserts with cut-outs) (3.415.0)
 
 📏 Sketcher ▸ 📐 **Box generator**:

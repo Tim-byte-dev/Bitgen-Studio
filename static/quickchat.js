@@ -214,7 +214,7 @@
     };
     // 3.352.0 (Tim: "Add right click context next to a characters name in the dropdown (llmchat) to edit the character, add llm dropdown
     // to use for that character, add \"use Prompt Docker LLM\" to the list"): our own list (right-click a name: ✏ edit, 🧠 its LLM) - static/qpwho.js
-    if (root.H3QpWho) root.H3QpWho.attach({ sel: w, llm: $("qpLlm"), chars: () => S.chars || [], assistants: () => S.assistants || [], designers: () => S.designers || [], speaks: (n) => ((S.speaks || {})[n]) || n, who: () => S.who, fill: () => fillWho(true), say, llmName,
+    if (root.H3QpWho) root.H3QpWho.attach({ sel: w, llm: $("qpLlm"), chars: () => S.chars || [], assistants: () => S.assistants || [], designers: () => S.designers || [], speaks: (n) => ((S.speaks || {})[n]) || n, who: () => S.who, fill: () => fillWho(true), say, llmName, onLook: (j) => { tipFor(j); say("👗 " + (j.line || "")); },
       pick: (v) => { if (v === "__new") addNew(); else if (v === "__import") importChars(); else if (v === "__assistant") addAssistant(); else if (v === "__designer") addDesigner(); else setWho(v); } });   // 3.383.1: 🗂 from our list too
     fillWho();
     if (root.H3QpWho && S.who) root.H3QpWho.fillLlm(S.who);
@@ -235,6 +235,7 @@
   function setWho(name) {
     S.who = String(name || ""); LS.set("who", S.who);
     ["qpSelfie", "qpVSelfie"].forEach((id) => { const b = $(id); if (b) b.hidden = !S.who; });   // 3.403.0: only while talking to a specialist
+    if (S.who && root.H3QpLook) root.H3QpLook.get(S.who).then(tipFor, () => tipFor(null));   // 3.416.0: 👗 the selfie's tip says their look now
     const w = $("qpWho"); if (w && w.value !== S.who) { if (![...w.options].some((o) => o.value === S.who)) w.innerHTML = whoOptions((S.chars || []).concat(S.who ? [S.who] : []), S.who); w.value = S.who; }
     const t = $("qpText"); if (t) t.placeholder = S.who ? `Enter = ask ${S.who} · Shift+Enter = new line · ✨ = generate` : "Enter = chat · Shift+Enter = new line · ✨ = generate";
     say(S.who ? `🎭 ${S.who} answers now - its own LLM, persona and memory (right-click the name: ✏ edit, 🧠 its LLM)` : ""); const loaded = load();
@@ -418,6 +419,13 @@
     L.scrollTop = L.scrollHeight;
   }
   /* 3.403.0 🤳 / 🎥 a selfie: their words at once, the picture / video under them when it is made (static/charselfie.js) */
+  /** 3.416.0: 👗 the selfie buttons' tips + their look right now (lib/characterLook.js) */
+  function tipFor(look) {
+    const t = root.H3QpLook && look ? root.H3QpLook.tipOf(look) : "";
+    [["qpSelfie", "🤳 A selfie - they send a photo of themselves right now"], ["qpVSelfie", "🎥 A video selfie - a few seconds of them on their phone"]].forEach(([id, base]) => {
+      const b = $(id); if (!b) return; if (!b.dataset.tip0) b.dataset.tip0 = b.title || base; b.title = b.dataset.tip0 + (t ? "\n👗 " + t : "");
+    });
+  }
   async function selfie(kind) {
     const name = S.who; if (!name || !root.H3Selfie) return;
     S.msgs.push({ role: "user", text: kind === "video" ? "🎥" : "🤳" }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();
@@ -425,6 +433,7 @@
     try {
       await root.H3Selfie.take(name, kind, { turns, llm_file: llmName(), speaks: ((S.speaks || {})[name]) || name,
         onNote: (t) => { S.msgs.splice(S.msgs.indexOf(me) + 1, 0, { role: "assistant", text: t, note: true }); paint(); say(t); },   // 3.408.3: its portrait first
+        onLook: (look) => tipFor(look),
         onSay: (line) => { me.thinking = false; me.text = line + (kind === "video" ? " 🎥…" : " 🤳…"); paint(); },
         onMedia: (names) => { me.text = me.text.replace(/ (🎥|🤳)…$/, ""); me.media = names; paint(); } });
       say(kind === "video" ? "🎥 the video selfie is queued - it comes into the chat when it is made" : "🤳 the selfie is queued - it comes into the chat when it is made");

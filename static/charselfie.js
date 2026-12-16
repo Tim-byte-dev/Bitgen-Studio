@@ -78,9 +78,15 @@
     if (x.onSay) x.onSay(j.say, j);
     let photo = j.photo, photoName = j.photoName;
     if (!photo) { const pt = await portrait(j.name || name, j.speaks || x.speaks || name, x); if (pt) { photo = pt.photo; photoName = pt.photoName; } }   // 3.408.3
-    const ref = await photoRef(photo, photoName);
-    root.H3GenOnce = { character: j.name, ref, selfie: k };   // runGenerate hands it to the queue item(s) it makes
-    pending.push({ text: j.prompt, gm: k, onMedia: x.onMedia, at: Date.now() }); if (pending.length > 12) pending.shift();
+    // 3.416.0: 👗💧 the pictures that keep it looking like itself (lib/characterSelfie.js refsFor): the last selfie, its photo, one more
+    // of its dataset, the clothing picture of what it has on - all subject 1; its photo leads when the server sent none
+    const refs = [];
+    for (const r of (Array.isArray(j.refs) ? j.refs : []).slice(0, 4)) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role || "person"; one.why = r.why || ""; refs.push(one); } }
+    if (!refs.length || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
+    const ref = refs[0] || null;
+    root.H3GenOnce = { character: j.name, ref, refs, selfie: k };   // runGenerate hands it to the queue item(s) it makes
+    if (x.onLook && j.look) x.onLook(j.look);
+    pending.push({ text: j.prompt, gm: k, onMedia: x.onMedia, at: Date.now(), name: j.name }); if (pending.length > 12) pending.shift();
     try { await root.generateFrom(k, j.prompt, { queue: true }); } finally { root.H3GenOnce = null; }   // 3.405.0: queued even mid-render
     return j;
   }
@@ -91,6 +97,9 @@
     const p = pending.splice(i, 1)[0];
     let outs = []; try { const jj = await (await root.fetch("/api/jobs/" + encodeURIComponent(d.job))).json(); outs = ((jj.outputs && jj.outputs.length ? jj.outputs : [jj.output]) || []).filter(Boolean).map(String); } catch (er) { outs = []; }
     if (p.onMedia) p.onMedia(outs.filter((n) => /\.(png|jpe?g|webp|mp4|webm|mov|mkv)$/i.test(n)));
+    // 3.416.0: the photo it sent is kept - the next selfie starts from it (the same clothes, the same wet hair …)
+    const pic = p.name && outs.find((n) => /\.(png|jpe?g|webp)$/i.test(n));
+    if (pic) root.fetch("/api/characters/look/kept", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: p.name, output: String(pic).split(/[\\/]/).pop(), prompt: p.text }) }).catch(() => {});
   });
   root.H3Selfie = Object.assign({ take, portrait }, pure);   // 3.408.3: portrait
 })(typeof window !== "undefined" ? window : globalThis);

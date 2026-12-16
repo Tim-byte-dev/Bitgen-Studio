@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.416.0": [
+      {
+        "id": "selfie-look",
+        "text": "✨ quick prompt (Ctrl+Space): pick a specialist with a 👗 wardrobe (and dataset pictures), 🤳 - the selfie looks like them (their dataset and the clothing picture of what they wear ride as references) and the shot ends 'Right now: wearing …; hair …'. Ask again an hour later after they went for a swim: still damp, messy, the same clothes; after a shower: fresh clothes",
+        "where": "✨ quick prompt ▸ 🤳"
+      },
+      {
+        "id": "selfie-lastref",
+        "text": "Take two selfies in a row with nothing changed in between - the second one starts from the first (the last selfie leads the references), so the place, the clothes and the hair carry on",
+        "where": "✨ quick prompt ▸ 🤳 twice"
+      },
+      {
+        "id": "selfie-lookmenu",
+        "text": "Right-click the specialist's name ▸ 👗 Their look…: how they look now, 🪮 Brush their hair, 💨 Dry it, 🚿 A shower, ↺ A fresh start and 👗 Change into one of their wardrobe; hover 🤳 - its tip says the look",
+        "where": "✨ quick prompt ▸ right-click the name"
+      }
+    ],
     "3.415.0": [
       {
         "id": "box-window",

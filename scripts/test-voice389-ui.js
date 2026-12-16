@@ -36,7 +36,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.locator("#qpWho").click({ button: "right" });
     await p.waitForSelector('#qpWhoCtx [data-act="voice"]', { timeout: 4000 });
     const rows = await ev(() => [...document.querySelectorAll("#qpWhoCtx [data-act]")].map((x) => x.textContent.trim()));
-    check("right-click her name: ✏ Edit …, 🔊 Voice…", rows.join("|") === `✏ Edit ${NAME}…|🔊 Voice…`, rows);
+    check("right-click her name: ✏ Edit …, 🔊 Voice…, 👗 Their look… (3.416.0)", rows.join("|") === `✏ Edit ${NAME}…|🔊 Voice…|👗 Their look…`, rows);
     await p.locator('#qpWhoCtx [data-act="voice"]').click();
     await p.waitForFunction(() => document.getElementById("cvpDlg") && document.getElementById("cvpDlg").open && /Speaks with/.test(document.getElementById("cvpNow").textContent), null, { timeout: 6000 });
     const d0 = await ev(() => ({ title: document.getElementById("cvpTitle").textContent, now: document.getElementById("cvpNow").textContent, opts: [...document.getElementById("cvpSel").options].map((o) => o.textContent), ph: document.getElementById("cvpDesc").placeholder }));

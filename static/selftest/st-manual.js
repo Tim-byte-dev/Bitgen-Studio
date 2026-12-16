@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.416.0", "selfie-look", "test-look416 walks the beach -> café -> shower day (the hair drying, the clothes); test-look416-ui takes the selfie with the references loaded; whether the picture looks like them is for a person with a model");
+  M("3.416.0", "selfie-lastref", "test-look416-ui: the second selfie's first reference is last_selfie.png (the real look/kept route); how well a render keeps the scene is for a person");
+  M("3.416.0", "selfie-lookmenu", "test-look416-ui clicks 👗 Their look… ▸ the green summer dress and 🪮 brush, and reads the tip");
   M("3.415.0", "box-window", "test-boxwin415 checks the hole sits in its panel clear of the folds with the film line round it; seeing into the folded mockup is for a person");
   M("3.415.0", "box-insert", "test-boxgen358-ui makes the 🪛 Screwdriver set (3 solids, the holes through the lid and the insert); test-boxwin415 folds the insert into the tray's size; a real one is for a person");
   M("3.414.0", "box-safezone", "test-boxdesign360-ui runs File ▸ ✔ Check the box on a designed box and reads the report; test-boxcheck414 checks the near / over-the-edge maths on upright and turned panels");

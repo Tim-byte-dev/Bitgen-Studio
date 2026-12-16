@@ -70,6 +70,19 @@ function mount(app) {
       res.json(r);
     } catch (e) { send(res, e); }
   });
+  // 3.416.0: 👗💧 its look between selfies (lib/characterLook.js via lib/characterSelfie.js):
+  //   POST /api/characters/look/kept {name, output, prompt} -> {selfie}   the selfie that was made = the next one's reference
+  //   GET  /api/characters/look/:name                     -> {line, outfit, hair, wardrobe, selfie}   its look now
+  //   POST /api/characters/look/:name {event, outfit}     -> the same, after a change (brush | dry | shower | dress | reset …)
+  //   GET  /api/characters/look/:name/selfie              the last selfie (the reference dock loads it)
+  app.post("/api/characters/look/kept", (req, res) => { const b = req.body || {}; try { res.json(require("../lib/characterSelfie").keep(String(b.name || ""), String(b.output || ""), String(b.prompt || ""), b.project || undefined)); } catch (e) { send(res, e); } });
+  app.get("/api/characters/look/:name", (req, res) => { try { res.json(require("../lib/characterSelfie").lookOf(req.params.name, (req.query || {}).project || undefined)); } catch (e) { send(res, e); } });
+  app.post("/api/characters/look/:name", (req, res) => { const b = req.body || {}; try { res.json(require("../lib/characterSelfie").lookOf(req.params.name, b.project || undefined, { event: String(b.event || ""), outfit: String(b.outfit || "") })); } catch (e) { send(res, e); } });
+  app.get("/api/characters/look/:name/selfie", (req, res) => {
+    const f = require("../lib/characterSelfie").selfiePath(req.params.name, (req.query || {}).project || undefined);
+    if (!f) return res.status(404).json({ error: "no selfie yet" });
+    res.set("Cache-Control", "no-store").sendFile(f);
+  });
   // 3.408.3: 📸 a character with no picture (and no dataset) - its portrait made from its description (lib/characterPortrait.js):
   //   POST /api/characters/portrait/plan {name, style_id} -> {needed, prompt, style_id, style, likeness}  (the page renders it - /api/genimage)
   //   POST /api/characters/portrait/adopt {name, output}  -> {photo, photoName}  (the render becomes the character's picture)
