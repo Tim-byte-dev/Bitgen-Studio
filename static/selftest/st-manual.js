@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.428.0", "natural-look", "test-natural428-ui checks the queued prompt and negative; whether the picture LOOKS natural needs ComfyUI and eyes - for a person");
   M("3.427.0", "root-hide", "hiding needs Windows Explorer (attrib) or the macOS Finder - test-roothide427 covers it with a stand-in; look at the folder - for a person");
   M("3.426.0", "char-model", "test-charmodel426-ui picks their model in the editor and checks a real /api/genimage job takes their style; a render that LOOKS right with their checkpoint needs ComfyUI - for a person");
   M("3.425.0", "char-train", "test-chartrain425-ui makes the job from the editor and opens the trainer on it; a real training run needs ai-toolkit and a GPU - for a person");

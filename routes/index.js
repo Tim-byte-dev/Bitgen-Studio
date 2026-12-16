@@ -809,6 +809,8 @@ function mount(app) {
     try { extraV = tempLoras.normalize(JSON.parse(f.extra_loras || "[]")); } catch { extraV = []; }
     // 3.423.0: 🧬 a character's shot (f.character): its LoRAs and those of the things the prompt names (lib/characterLoras.js), their triggers
     if (f.character) { try { const CL = require("../lib/characterLoras"), cl = CL.ofShot(String(f.character).slice(0, 120), prompt, "video"); if (cl.loras.length) { extraV = extraV.concat(tempLoras.normalize(cl.loras)); prompt = CL.withTriggers(prompt, cl.triggers); } } catch { /* its RefMod / photo still ride */ } }
+    // 3.428.0: 🙂 a character looks natural - no blush / flushed face (lib/naturalLook.js): the words out, natural skin asked for, the negative
+    if (f.character) { try { const NL = require("../lib/naturalLook"); prompt = NL.natural(prompt); f.negative = NL.negative(f.negative); } catch { /* as it was */ } }
     if (extraV.length) {
       videoStyle = videoStyle
         ? Object.assign({}, videoStyle, { loras: tempLoras.merge(videoStyle.loras, extraV) })
@@ -2076,6 +2078,8 @@ function mount(app) {
     // 3.423.0: 🧬 a character's shot (b.character - static/charselfie.js): its LoRAs and those of the things the prompt names, their trigger words
     let charLoras = [];
     if (b.character) { try { const CL = require("../lib/characterLoras"), cl = CL.ofShot(String(b.character).slice(0, 120), prompt, "image"); charLoras = cl.loras; prompt = CL.withTriggers(prompt, cl.triggers); } catch (e) { charLoras = []; } }
+    // 3.428.0: 🙂 a character looks natural - no blush / flushed face (lib/naturalLook.js): the words out, natural skin asked for, the negative
+    if (b.character) { try { const NL = require("../lib/naturalLook"); prompt = NL.natural(prompt); b.negative = NL.negative(b.negative); } catch (e) { /* as it was */ } }
     // 3.426.0: 🎨 their own picture style + checkpoint (lib/characterModel.js) over the prompt docker's style, Basic Settings' checkpoint
     // and the 🧩 model manager's pick - a checkpoint that does not fit their style is left out below (modelFit), as Basic Settings' is
     let charModelNote = "";

@@ -15885,6 +15885,17 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🙂 Characters look natural (3.428.0)
+
+A character's pictures and videos - their 🤳 🎥, your 📷 📹, the portrait made from their description and the StoryBoard scenes they are
+in - keep a **natural skin tone**: no blushing, no flushed or red cheeks, no red nose.
+
+- The words that cause it are taken out of the shot's prompt (*rosy cheeks, she blushes, flushed from the run, sun-kissed*) and
+  *natural even skin tone, realistic skin texture* is added; red clothes, a pink scarf or a warm smile are left alone.
+- The blush words go into the picture's **negative prompt** (a video model uses it only when its CFG is above 1).
+- The character's own LLM is told to write a natural skin tone when it writes a shot, and the look after a workout is *a little sweaty*,
+  no longer *flushed*.
+
 ## 🙈 A tidy install folder (3.427.0)
 
 A few seconds after bitGen Studio starts, its own folders and files are **hidden** in the install folder (Windows Explorer, the macOS

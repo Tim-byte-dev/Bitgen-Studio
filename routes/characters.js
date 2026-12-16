@@ -1047,7 +1047,7 @@ function queueScene(project, n, opts) {
       // 2.905.0: Override style (the board's kept Basic Settings) - its steps / cfg / seed and the model Use model sent
       const ovb = rsAll.basic_override ? { steps: rsAll.basic_steps || 0, cfg: rsAll.basic_cfg, model: rsAll.basic_model || "",
         seed: rsAll.basic_seed >= 0 ? rsAll.basic_seed : null } : null;
-      const p3 = H3L.params({ prompt: require("../lib/characterLoras").withTriggers(jobPrompt, castL.triggers), seconds: secs3 || frames / 24, width: rs.width, height: rs.height,
+      const p3 = H3L.params({ prompt: require("../lib/naturalLook").scene(require("../lib/characterLoras").withTriggers(jobPrompt, castL.triggers), castL), seconds: secs3 || frames / 24, width: rs.width, height: rs.height,
         seed: upExport && Number.isFinite(shotSeed) ? shotSeed : ovb && ovb.seed != null ? ovb.seed : null,
         steps: ovb ? ovb.steps : 0, cfg: ovb ? ovb.cfg : null, model: ovb ? ovb.model : "", first, refs: refs.map((m) => m.file), memory,
         shotLength: "fixed", upscale2k: false, prefix: `scene_${r.n}`, name: `StoryBoard scene ${r.n} (H3 Long Video)` });
@@ -1075,7 +1075,7 @@ function queueScene(project, n, opts) {
     // content reproduces and the upscale pass refines it. One at a time
     // comes free: this is the one generate queue the app has.
     upscale,
-    prompt: require("../lib/characterLoras").withTriggers(jobPrompt, castL.triggers),   // 3.424.0: 🧬 its trigger words
+    prompt: require("../lib/naturalLook").scene(require("../lib/characterLoras").withTriggers(jobPrompt, castL.triggers), castL),   // 3.424.0: 🧬 its trigger words
     video_style: rs.video_style,
     video_style_id: style.id || null, video_style_name: style.name,
     audio_start: audioWin ? audioWin.start : undefined,
@@ -1244,8 +1244,8 @@ function queueRefScene(project, st, r) {
   const job = core.makeJob({
     mode: "ref2va",
     upscale: false,
-    prompt: require("../lib/characterLoras").withTriggers(((st.plan || {}).prompt_prefix || [])
-      .concat(r.prompt || []).filter(Boolean).join("\n") || ("scene " + n), castL.triggers),   // 3.424.0: 🧬 its trigger words
+    prompt: require("../lib/naturalLook").scene(require("../lib/characterLoras").withTriggers(((st.plan || {}).prompt_prefix || [])
+      .concat(r.prompt || []).filter(Boolean).join("\n") || ("scene " + n), castL.triggers), castL),   // 3.424.0: 🧬 its trigger words; 3.428.0: 🙂 natural
     video_style: rs.video_style,   // pin every mode to ref2va.json (workflows: {})
     video_style_id: style.id || null, video_style_name: style.name,
     width: rs.width, height: rs.height, frames, steps: rs.steps, cfg: rs.cfg,
@@ -1307,7 +1307,9 @@ function queueLtxScene(project, st, r) {
   }
   // 2.409.0: the style with Basic Settings' model / LoRAs (rs.video_style) and its steps / cfg (rs.basic) - they used to
   // be computed here and dropped, while the notes said they were used
-  const out = ltxScenes.plan({ r: castL.triggers.length ? Object.assign({}, r, { prompt: (r.prompt || []).concat([castL.triggers.join(", ")]) }) : r, style: rs.video_style || style, base: core.BASE, cast: chars.cast(project) || [],
+  // 3.428.0: 🙂 a scene with a character in it looks natural (lib/naturalLook.js) - its lines cleaned, natural skin asked for
+  const rN = castL.who && castL.who.length ? Object.assign({}, r, { prompt: (r.prompt || []).map((l) => require("../lib/naturalLook").clean(l)).filter(Boolean).concat([require("../lib/naturalLook").NATURAL]) }) : r;
+  const out = ltxScenes.plan({ r: castL.triggers.length ? Object.assign({}, rN, { prompt: (rN.prompt || []).concat([castL.triggers.join(", ")]) }) : rN, style: rs.video_style || style, base: core.BASE, cast: chars.cast(project) || [],
     first: first && first.file, last: last && last.file, cont: cont && cont.file,
     place: place && place.file, song, win, width: rs.width, height: rs.height, basic: rs.basic });
   if (out.error) return { status: 400, error: `scene ${r.n}: ${out.error}` };
