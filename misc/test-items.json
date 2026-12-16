@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.422.0": [
+      {
+        "id": "thing-pictures",
+        "text": "✏ a character ▸ 🎒 Assets (the car, the pet …), 🏠 Home & places (Accommodation, the new 🛋 Rooms, Places): 📷 on a line - pick photos in the Open dialog, they sit under the line; 👁 has the vision model say how it looks (the character then talks about the real thing); rename the line - the pictures follow; ✕ ✕ Sure? removes one",
+        "where": "character editor ▸ 🎒 · 🏠"
+      },
+      {
+        "id": "thing-pictures-shots",
+        "text": "Ask for a 🎥 video selfie 'in your kitchen' or 'with your ute': the kitchen's and the ute's pictures ride as references (a place / a thing) and how they look is in the words; a 🤳 / 📷 picture gets their looks in the words (still one reference - no blend)",
+        "where": "✨ quick prompt ▸ 🎥 🤳 📷"
+      }
+    ],
     "3.421.0": [
       {
         "id": "roleplay-immersive",

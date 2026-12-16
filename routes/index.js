@@ -195,6 +195,7 @@ function mount(app) {
   require("./characterNotes").mount(app);   // 3.401.0: 🧠 the thesis parts in the character editor (lib/characterNotes.js)
   require("./roleplay").mount(app);   // 3.421.0: 🎭 immersive roleplay - its 🔊 sound cues made / found (lib/roleplay.js)
   require("./photoPrep").mount(app);   // 3.420.0: 🖼 photos for a website - cut out, watermarked, thumbnail + product sizes (lib/photoPrep.js)
+  require("./characterPictures").mount(app);   // 3.422.0: 📷 pictures of a character's things - assets, home, rooms, places (lib/characterPictures.js)
   require("./characterShelf").mount(app);   // 3.419.0: 📖 a character's bookshelf - links and PDF books (lib/characterShelf.js)
   require("./characterTalk").mount(app);  // 3.338.0: 🗣 talk to a character - its own LLM and memory (lib/characterMind.js)
   require("./characterRoom").mount(app);  // 3.341.0: 👥 a room - characters talking with each other, each on its own LLM (lib/characterRoom.js)

@@ -43,7 +43,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.locator('#chDlg .chtabbtn[data-chtab="chTabHome"]').click();
     await p.waitForSelector("#chTabHome .mindplace", { timeout: 6000 });
     const notes = await ev(() => [...document.querySelectorAll("#chTabHome .mindnote b")].map((x) => x.textContent));
-    check("🏠 Home & places: Accommodation and Places", notes.join("|") === "Accommodation|Places", notes);
+    check("🏠 Home & places: Accommodation, Rooms (3.422.0) and Places", notes.join("|") === "Accommodation|Rooms|Places", notes);
     const row = await ev(() => { const r = document.querySelector("#chTabHome .mindplace"); return Object.fromEntries([["name", r.querySelector(".mindt").value]].concat([...r.querySelectorAll(".mindpl")].map((i) => [i.dataset.k, i.value]))); });
     check("…the corner shop timed on the drive: car 7 min (timed), 4.7 km, walk / bus / train worked out (~), no plane", row.name === "corner shop" && row.car === "7 min" && row.km === "4.7" && /^~/.test(row.walk) && /^~/.test(row.bus) && row.plane === "-", row);
     // Accommodation

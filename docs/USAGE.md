@@ -15885,6 +15885,20 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📷 Pictures of a character's things - car, pet, home, rooms, places (3.422.0)
+
+Character editor (✏ a character):
+
+- **🎒 Assets** (the car, the dog, the guitar …), **🏠 Home & places** - **Accommodation**, the new **🛋 Rooms** (a line a room: what is in
+  it, the light, the feel) and **Places**: every line has a **📷** - pick photos in the Open dialog (several at once, up to 8 a thing);
+  they sit under the line. Write the thing first (the line's first box).
+- **👁** under a picture - the vision model says how it looks (*"a white 2019 dual-cab ute with a black roof rack"*); from then on the
+  character talks about the real thing, and its shots describe it that way.
+- Rename the line - its pictures go with it; **✕** then **✕ Sure?** takes a picture off.
+- **In its shots** - a 🎥 video selfie (or your 📹) that names one of its pictured things (*"in the kitchen"*, *"leaning on the ute"*) takes
+  that picture along as a reference - a room / the home / a place as the **environment**, a thing or a pet as an **object** - after the
+  character's own picture. A picture (🤳 / 📷) gets the thing's looks in its words, still with one reference (no blend).
+
 ## 🎭 Immersive roleplay - sounds you hear, not read (3.421.0)
 
 ✨ quick prompt or the prompt chat ▸ talk with a specialist ▸ **🎭** (beside 📹, on to start with):

@@ -8,6 +8,7 @@
  * ✕, ＋) - "✓ saved". Knowledge: Tim's entries are believed at once; 🌱 what it proposed waits for ✓ / ✕. History: the dated days,
  * 🔍 search, a day's talk, 🗑 forget a day (asked twice - kept in history/forgotten/, never recalled).
  *   3.418.0: 🏠 Home & places - Accommodation + the 🗺 Places table (place, km, 🚶 🚌 🚆 🚗 ✈ minutes; ~ = worked out - cellsOf / detailFrom)
+ *   3.422.0: 📷 on every line of Assets, Accommodation, Rooms (new, 🏠) and Places - its pictures under it (👁 how it looks, ✕)
  *   3.419.0: 🎒 Assets also holds the 🧺 Inventory (counted); 📖 Bookshelf - links + PDF books (pdf.js reads the words in the page)
  *   open(host, tab, name)   tab = assets | home | shelf | wardrobe | goals | fantasies | mistakes | more | knowledge | history; name "" = not saved yet
  */
@@ -17,7 +18,8 @@
   const TABS = { assets: "🎒 Assets", home: "🏠 Home & places", shelf: "📖 Bookshelf", wardrobe: "👗 Wardrobe", goals: "🎯 Goals", fantasies: "💭 Fantasies", mistakes: "✏ Mistakes", more: "🧠 More notes", knowledge: "📚 Knowledge", history: "🕘 History" };
   const PH = { "mistakes.info": ["what they got wrong", "what is right"], "assets.info": ["a thing they own", "detail"], "wardrobe.info": ["what they wear", "when / colour / detail"],
     "fantasies.info": ["a daydream", "detail"], "goals.info": ["a goal", "by when / why"], "family.info": ["name", "who they are"], "places.info": ["a place", "how far / what it is"], "accommodation.info": ["what it is (a flat, a house …)", "where / how big / who with"],
-    "inventory.info": ["a thing (apples, cash, milk …)", "how many · where (2 · fridge, $85 · wallet)"] };   // 3.419.0
+    "inventory.info": ["a thing (apples, cash, milk …)", "how many · where (2 · fridge, $85 · wallet)"],   // 3.419.0
+    "rooms.info": ["a room (kitchen, bedroom …)", "what is in it, the light, the feel"] };   // 3.422.0
   // 3.418.0: 🗺 the places table - a place, its distance, the time each way (~ = worked out from the distance; - = no way to go like that)
   const WAYS = [["walk", "🚶", "walking"], ["bus", "🚌", "by bus"], ["train", "🚆", "by train"], ["car", "🚗", "by car"], ["plane", "✈", "by plane"]];
   /** a places.info detail -> the table's cells {km, walk: "5 min" | "~1 min" | "-" | "", …, note} */
@@ -80,6 +82,54 @@
         : `<div class="mindrows">${(x.lines || []).map((l, i) => rowHtml(l, i, PH[x.file] || ["thing", "detail"])).join("")}</div><button type="button" class="ghost gbtn mindadd" style="margin-top:3px">＋ Add</button>`)
       + `</div>`).join("");
     host.querySelectorAll(".mindnote").forEach((box) => wireNote(box, list.find((x) => x.file === box.dataset.file)));
+    if (list.some((x) => PIC_NOTES.includes(x.file))) pics(host);   // 3.422.0
+  }
+  /* ------------------------------ 📷 pictures of its things (3.422.0) ------------------------------ */
+  const PIC_NOTES = ["assets.info", "accommodation.info", "rooms.info", "places.info"];
+  const picUrl = (id) => `/api/characters/pictures/file?name=${q(S.name)}&id=${q(id)}`;
+  async function pics(host) {
+    try { S.pics = (await api(`/api/characters/pictures?name=${q(S.name)}`)).pictures || []; } catch (e) { S.pics = []; }
+    host.querySelectorAll(".mindnote").forEach((box) => { if (PIC_NOTES.includes(box.dataset.file)) box.querySelectorAll(".mindrow").forEach((r) => picRow(box, r)); });
+  }
+  function picStrip(note, item) {
+    const P = (S.pics || []).filter((p) => p.note === note && p.item === item && item);
+    return P.map((p) => `<span class="mindpic" data-id="${esc(p.id)}" style="display:inline-flex;flex-direction:column;align-items:center;margin:2px 4px 2px 0;vertical-align:top">`
+      + `<a href="${esc(picUrl(p.id))}" target="_blank" title="${esc(p.looks ? p.item + " - " + p.looks : p.item)}"><img src="${esc(picUrl(p.id))}" alt="${esc(p.item)}" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--line,#3a342a)"></a>`
+      + `<span style="display:flex;gap:2px"><button type="button" class="ghost gbtn mindpiclook" title="👁 The vision model says how it looks - ${esc(S.name)} then talks about the real thing" style="padding:0 4px">👁</button>`
+      + `<button type="button" class="ghost gbtn mindpicrm" title="Remove this picture" style="padding:0 4px">✕</button></span>`
+      + (p.looks ? `<span class="dim" style="font-size:10px;max-width:120px;text-align:center">${esc(p.looks.slice(0, 60))}${p.looks.length > 60 ? "…" : ""}</span>` : "") + `</span>`).join("");
+  }
+  /** one line: its 📷 button and its pictures under it */
+  function picRow(box, r) {
+    if (r.querySelector(".mindpicadd")) return;
+    const note = box.dataset.file, t = r.querySelector(".mindt");
+    r.dataset.item0 = t.value.trim();
+    const add = root.document.createElement("button"); add.type = "button"; add.className = "ghost gbtn mindpicadd"; add.textContent = "📷"; add.title = "Add pictures of it - the car, the pet, the room … (they show in its selfies and videos when it is there)"; add.setAttribute("aria-label", "Add pictures");
+    const inp = root.document.createElement("input"); inp.type = "file"; inp.accept = "image/png,image/jpeg,image/webp"; inp.multiple = true; inp.style.display = "none";
+    const rm = r.querySelector(".mindrm"); r.insertBefore(add, rm); r.appendChild(inp);
+    const strip = root.document.createElement("div"); strip.className = "mindpics"; strip.style.margin = "0 0 4px 4px"; r.after(strip);
+    const said = (txt, badT) => { const s2 = box.querySelector(".mindsaved"); if (s2) { s2.textContent = txt; s2.style.color = badT ? "#ff8a80" : ""; } };
+    const paint = () => { strip.innerHTML = picStrip(note, t.value.trim()); };
+    paint();
+    add.onclick = () => { if (!t.value.trim()) { said("write the thing first - then its pictures", true); t.focus(); return; } inp.click(); };
+    inp.onchange = async () => {
+      const F = [...(inp.files || [])]; inp.value = ""; if (!F.length) return;
+      for (const f of F) {
+        try { said("📷 " + f.name + " …"); const fd = new root.FormData(); fd.append("name", S.name); fd.append("note", note); fd.append("item", t.value.trim()); fd.append("file", f, f.name);
+          const res = await root.fetch("/api/characters/pictures", { method: "POST", body: fd }), j = await res.json().catch(() => ({})); if (!res.ok || j.ok === false) throw new Error(j.error || "HTTP " + res.status); S.pics = j.pictures || []; paint(); said("✓ picture added"); }
+        catch (e) { said("⚠ " + e.message, true); }
+      }
+    };
+    strip.addEventListener("click", async (e) => {
+      const cell = e.target.closest(".mindpic"); if (!cell) return; const id = cell.dataset.id;
+      if (e.target.closest(".mindpicrm")) { const b = e.target.closest(".mindpicrm"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "✕ Sure?"; return; }
+        try { S.pics = (await api("/api/characters/pictures/do", { name: S.name, do: "remove", id })).pictures || []; paint(); said("✓ removed"); } catch (er) { said("⚠ " + er.message, true); } }
+      else if (e.target.closest(".mindpiclook")) { try { said("👁 looking …"); S.pics = (await api("/api/characters/pictures/do", { name: S.name, do: "look", id })).pictures || []; paint(); said("✓ " + S.name + " knows how it looks"); } catch (er) { said("⚠ " + er.message, true); } }
+    });
+    // the thing renamed: its pictures go with it
+    t.addEventListener("change", async () => { const to = t.value.trim(), from = r.dataset.item0 || ""; r.dataset.item0 = to;
+      if (from && to && from !== to && (S.pics || []).some((p) => p.note === note && p.item === from)) { try { S.pics = (await api("/api/characters/pictures/do", { name: S.name, do: "rename", note, from, to })).pictures || []; } catch (er) { /* kept */ } }
+      paint(); });
   }
   function wireNote(box, note) {
     const said = (t, bad) => { const s = box.querySelector(".mindsaved"); s.textContent = t; s.style.color = bad ? "#ff8a80" : ""; };
@@ -109,10 +159,11 @@
     box.addEventListener("input", (e) => { const r = e.target.closest(".mindrow"); if (r) { r.dataset.changed = "1"; if (e.target.classList.contains("mindpl")) r.dataset.edk = e.target.dataset.k; said("…"); } });
     box.addEventListener("change", (e) => { if (e.target.closest(".mindrow")) save(); });
     box.addEventListener("click", (e) => {
-      const rm = e.target.closest(".mindrm"); if (rm) { rm.closest(".mindrow").remove(); save(); return; }
+      const rm = e.target.closest(".mindrm"); if (rm) { const row = rm.closest(".mindrow"), st = row.nextElementSibling; if (st && st.classList.contains("mindpics")) st.remove(); row.remove(); save(); return; }
       if (e.target.closest(".mindadd")) {
         const rows = box.querySelector(".mindrows"); rows.insertAdjacentHTML("beforeend", note.places ? placeRow({ text: "", detail: "", date: "" }) : rowHtml({ text: "", detail: "", date: "" }, rows.children.length, PH[note.file] || ["thing", "detail"]));
-        const t = rows.lastElementChild.querySelector(".mindt"); if (t) t.focus();
+        const last = [...rows.querySelectorAll(".mindrow")].pop(); if (PIC_NOTES.includes(note.file) && last) picRow(box, last);   // 3.422.0: 📷
+        const t = last && last.querySelector(".mindt"); if (t) t.focus();
       }
     });
   }

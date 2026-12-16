@@ -81,7 +81,7 @@
     // 3.416.0: 👗💧 the pictures that keep it looking like itself (lib/characterSelfie.js refsFor): the last selfie, its photo, one more
     // of its dataset, the clothing picture of what it has on - all subject 1; its photo leads when the server sent none
     const refs = [];
-    for (const r of (Array.isArray(j.refs) ? j.refs : []).slice(0, 4)) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role || "person"; one.why = r.why || ""; refs.push(one); } }
+    for (const r of (Array.isArray(j.refs) ? j.refs : []).slice(0, 4)) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role || "person"; one.why = r.why || ""; if (r.subject) one.subject = r.subject;   /* 3.422.0: a thing / a place = another subject */ refs.push(one); } }
     if (!refs.length || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
     const ref = refs[0] || null;
     root.H3GenOnce = { character: j.name, ref, refs, selfie: k };   // runGenerate hands it to the queue item(s) it makes

@@ -46,7 +46,7 @@ check("the ask: how - walk, drive, bus, train or fly", P.ASK === "How should we 
     const dir = M.mindDir(NAME); fs.mkdirSync(dir, { recursive: true });
     // the notes: 🏠 Home & places
     const nt = N.notes(NAME);
-    check("notes(): 🏠 home = Accommodation + Places (the places table)", nt.notes.filter((n) => n.tab === "home").map((n) => n.label).join() === "Accommodation,Places" && nt.notes.find((n) => n.file === "places.info").places === true);
+    check("notes(): 🏠 home = Accommodation + Rooms (3.422.0) + Places (the places table)", nt.notes.filter((n) => n.tab === "home").map((n) => n.label).join() === "Accommodation,Rooms,Places" && nt.notes.find((n) => n.file === "places.info").places === true);
     N.saveNote(NAME, "accommodation.info", { lines: [{ text: "a weatherboard cottage", detail: "Hawthorn, two bedrooms, with his dog" }] });
     const sv = N.saveNote(NAME, "places.info", { lines: [{ text: "train station", detail: "1.2 km" }, { text: "bakery", detail: "walk 8 min" }] });
     check("saveNote(places): the ways not typed are worked out from the km or the timed way", /^1\.2 km · walk ~14 min · bus ~12 min · train - · car ~2 min · plane -$/.test(sv.lines[0].detail) && /^0\.7 km · walk 8 min · bus - · train - · car ~1 min · plane -$/.test(sv.lines[1].detail), sv.lines);
