@@ -8,14 +8,16 @@
  * ✕, ＋) - "✓ saved". Knowledge: Tim's entries are believed at once; 🌱 what it proposed waits for ✓ / ✕. History: the dated days,
  * 🔍 search, a day's talk, 🗑 forget a day (asked twice - kept in history/forgotten/, never recalled).
  *   3.418.0: 🏠 Home & places - Accommodation + the 🗺 Places table (place, km, 🚶 🚌 🚆 🚗 ✈ minutes; ~ = worked out - cellsOf / detailFrom)
- *   open(host, tab, name)   tab = assets | home | wardrobe | goals | fantasies | mistakes | more | knowledge | history; name "" = not saved yet
+ *   3.419.0: 🎒 Assets also holds the 🧺 Inventory (counted); 📖 Bookshelf - links + PDF books (pdf.js reads the words in the page)
+ *   open(host, tab, name)   tab = assets | home | shelf | wardrobe | goals | fantasies | mistakes | more | knowledge | history; name "" = not saved yet
  */
 (function (root) {
   "use strict";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const TABS = { assets: "🎒 Assets", home: "🏠 Home & places", wardrobe: "👗 Wardrobe", goals: "🎯 Goals", fantasies: "💭 Fantasies", mistakes: "✏ Mistakes", more: "🧠 More notes", knowledge: "📚 Knowledge", history: "🕘 History" };
+  const TABS = { assets: "🎒 Assets", home: "🏠 Home & places", shelf: "📖 Bookshelf", wardrobe: "👗 Wardrobe", goals: "🎯 Goals", fantasies: "💭 Fantasies", mistakes: "✏ Mistakes", more: "🧠 More notes", knowledge: "📚 Knowledge", history: "🕘 History" };
   const PH = { "mistakes.info": ["what they got wrong", "what is right"], "assets.info": ["a thing they own", "detail"], "wardrobe.info": ["what they wear", "when / colour / detail"],
-    "fantasies.info": ["a daydream", "detail"], "goals.info": ["a goal", "by when / why"], "family.info": ["name", "who they are"], "places.info": ["a place", "how far / what it is"], "accommodation.info": ["what it is (a flat, a house …)", "where / how big / who with"] };
+    "fantasies.info": ["a daydream", "detail"], "goals.info": ["a goal", "by when / why"], "family.info": ["name", "who they are"], "places.info": ["a place", "how far / what it is"], "accommodation.info": ["what it is (a flat, a house …)", "where / how big / who with"],
+    "inventory.info": ["a thing (apples, cash, milk …)", "how many · where (2 · fridge, $85 · wallet)"] };   // 3.419.0
   // 3.418.0: 🗺 the places table - a place, its distance, the time each way (~ = worked out from the distance; - = no way to go like that)
   const WAYS = [["walk", "🚶", "walking"], ["bus", "🚌", "by bus"], ["train", "🚆", "by train"], ["car", "🚗", "by car"], ["plane", "✈", "by plane"]];
   /** a places.info detail -> the table's cells {km, walk: "5 min" | "~1 min" | "-" | "", …, note} */
@@ -53,6 +55,7 @@
     try {
       if (tab === "knowledge") return paintKnowledge(host, await api(`/api/characters/knowledge?name=${q(S.name)}`));
       if (tab === "history") return paintHistory(host, await api(`/api/characters/history?name=${q(S.name)}`), "");
+      if (tab === "shelf") return paintShelf(host, await api(`/api/characters/shelf?name=${q(S.name)}`));   // 3.419.0
       S.notes = await api(`/api/characters/notes?name=${q(S.name)}`);
       paintNotes(host, tab);
     } catch (e) { host.innerHTML = `<div class="hint" style="color:#ff8a80">⚠ ${esc(e.message)}</div>`; }
@@ -144,6 +147,52 @@
   function kHtml(e) {
     return `<div class="mindk" data-id="${esc(e.id)}" style="padding:5px 0;border-bottom:1px solid var(--line,#3a342a)"><div style="display:flex;gap:6px;align-items:baseline"><span class="chip" style="font-size:10px;border:1px solid var(--line,#3a342a);border-radius:9px;padding:0 6px">${esc(e.topic || "-")}</span><b style="flex:1">${esc(e.title || "")}</b><span class="dim" style="font-size:10px">${esc(e.date || "")}${e.status !== "ok" ? " · " + esc(e.status) : ""}</span>`
       + `<button type="button" class="ghost gbtn mindked" title="Edit">✎</button><button type="button" class="ghost gbtn mindkrm" title="Remove - it stops believing it">✕</button></div><div style="font-size:12px">${esc(e.text)}</div></div>`;
+  }
+  /* ------------------------------ 📖 bookshelf (3.419.0) ------------------------------ */
+  const loadScript = (src, test) => new Promise((ok, no) => { if (test()) return ok(test()); const sc = root.document.createElement("script"); sc.src = src; sc.onload = () => ok(test()); sc.onerror = () => no(new Error("could not load " + src)); root.document.head.appendChild(sc); });
+  /** a PDF's words, page by page (pdf.js - the same copy the image editor uses) */
+  async function pdfText(file, onPage) {
+    const L = await loadScript("/static/vendor/pdf.min.js", () => root.pdfjsLib);
+    if (L.GlobalWorkerOptions && !L.GlobalWorkerOptions.workerSrc) L.GlobalWorkerOptions.workerSrc = "/static/vendor/pdf.worker.min.js";
+    const pdf = await L.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise, out = [];
+    for (let i = 1; i <= pdf.numPages; i++) { const pg = await pdf.getPage(i), tc = await pg.getTextContent(); out.push(tc.items.map((x) => x.str + (x.hasEOL ? "\n" : " ")).join("").trim()); if (onPage) onPage(i, pdf.numPages); }
+    return out.join("\n\n");
+  }
+  function bookHtml(b) {
+    const size = b.chars ? (b.chars > 9999 ? Math.round(b.chars / 1000) + "k" : b.chars) + " characters read" : b.kind === "link" ? "not read yet - 📥" : "no words in it (a scan?)";
+    return `<div class="mindbook" data-id="${esc(b.id)}" style="display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line,#3a342a)">`
+      + `<span style="font-size:18px">${b.kind === "pdf" ? "📕" : "🔗"}</span><div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(b.title)}</b>${b.by === "character" ? ` <span class="dim" title="${esc(S.name)} put it there">· by ${esc(S.name)}</span>` : ""}</div>`
+      + `<div class="dim" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${b.url ? `<a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.url)}</a> · ` : b.file ? `<a href="/api/characters/shelf/file?name=${q(S.name)}&id=${q(b.id)}" target="_blank">open the PDF</a> · ` : ""}${esc(size)}${b.note ? " · " + esc(b.note) : ""} · ${esc(b.added || "")}</div></div>`
+      + (b.kind === "link" ? `<button type="button" class="ghost gbtn mindbread" title="Read the page now - its words are kept, so ${esc(S.name)} can use them">📥</button>` : "")
+      + `<button type="button" class="ghost gbtn mindbrm" title="Take it off the shelf" aria-label="Remove">✕</button></div>`;
+  }
+  function paintShelf(host, j) {
+    const B = j.books || [];
+    host.innerHTML = `<div class="hint dim" style="margin-bottom:6px">📖 What ${esc(S.name)} has read or keeps to read - the parts that fit a talk are read with it. ${esc(S.name)} adds links it finds; you add links and PDF books.</div>`
+      + `<div style="display:flex;gap:4px;margin-bottom:4px"><input class="mindburl" type="url" placeholder="https:// a story, an article …" style="flex:2" aria-label="Link"><input class="mindbtitle" type="text" placeholder="title (optional)" style="flex:1" aria-label="Title"><button type="button" class="ghost gbtn mindbadd">＋ Add the link</button></div>`
+      + `<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px"><label class="ghost gbtn" style="cursor:pointer">📕 Add a PDF book…<input class="mindbpdf" type="file" accept="application/pdf,.pdf" style="display:none"></label><span class="mindsaved dim" style="font-size:11px"></span></div>`
+      + `<div class="mindbooks">${B.map(bookHtml).join("") || `<div class="hint dim">The shelf is empty.</div>`}</div>`;
+    const said = (t, bad) => { const s2 = host.querySelector(".mindsaved"); s2.textContent = t; s2.style.color = bad ? "#ff8a80" : ""; };
+    const again = (x) => paintShelf(host, x);
+    host.querySelector(".mindbadd").onclick = async () => {
+      try { said("…"); again(await api("/api/characters/shelf", { name: S.name, do: "link", url: host.querySelector(".mindburl").value.trim(), title: host.querySelector(".mindbtitle").value.trim() })); said("✓ on the shelf"); } catch (e) { said("⚠ " + e.message, true); }
+    };
+    host.querySelector(".mindbpdf").onchange = async (e) => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      try {
+        said("📖 reading " + f.name + " …");
+        let text = ""; try { text = await pdfText(f, (i, n) => said(`📖 reading ${f.name} - page ${i} of ${n}`)); } catch (er) { text = ""; }
+        const fd = new root.FormData(); fd.append("name", S.name); fd.append("title", f.name.replace(/\.pdf$/i, "")); fd.append("file", f, f.name); fd.append("textfile", new root.Blob([text], { type: "text/plain" }), "words.txt");
+        const r = await root.fetch("/api/characters/shelf/pdf", { method: "POST", body: fd }), x = await r.json().catch(() => ({}));
+        if (!r.ok || x.ok === false) throw new Error(x.error || "HTTP " + r.status);
+        again(x); said(text.trim() ? "✓ on the shelf - " + S.name + " can read it" : "✓ on the shelf - but it has no words to read (a scanned book?)", !text.trim());
+      } catch (er) { said("⚠ " + er.message, true); }
+    };
+    host.querySelectorAll(".mindbook").forEach((r) => {
+      const id = r.dataset.id;
+      r.querySelector(".mindbrm").onclick = async (e) => { const b = e.currentTarget; if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "✕ Sure?"; return; } try { again(await api("/api/characters/shelf", { name: S.name, do: "remove", id })); } catch (er) { said("⚠ " + er.message, true); } };
+      const rb = r.querySelector(".mindbread"); if (rb) rb.onclick = async () => { try { said("📥 reading the page…"); again(await api("/api/characters/shelf", { name: S.name, do: "read", id })); said("✓ read - its words are kept"); } catch (er) { said("⚠ " + er.message, true); } };
+    });
   }
   /* ------------------------------ history ------------------------------ */
   function paintHistory(host, h, want) {

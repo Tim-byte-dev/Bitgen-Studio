@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.419.0", "inventory", "test-inventory419 counts Kevin's apples, the groceries and the cash through talk() with a stand-in LLM; a real model writing its lines is for a person");
+  M("3.419.0", "hunger", "test-inventory419 checks YOU ARE HUNGRY after the random while and fed again on an ATE line; the timing over a real day is for a person");
+  M("3.419.0", "bookshelf", "test-inventory419-ui adds a link and a real PDF (read by pdf.js) in the editor; answering from the book with a real model is for a person");
   M("3.418.0", "home-places", "test-places418-ui types an accommodation and a place in the editor and reads the worked-out cells");
   M("3.418.0", "lets-go", "test-places418 runs the trip through talk() (ask, start, a place timed 7 minutes in, home); in real time with a real model it is for a person");
   M("3.417.0", "own-only", "test-own417 talks with a stand-in LLM: the rule in its prompt, OWN lines out, the things added once; whether a real model keeps to its lists is for a person");

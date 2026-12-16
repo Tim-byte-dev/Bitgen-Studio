@@ -18,7 +18,7 @@
   /** the menu's rows for a look {line, outfit, wardrobe} */
   function rowsHtml(look) {
     const L = look || {}, w = (L.wardrobe || []).slice(0, 24);
-    return `<div class="qpwhd">👗 ${esc(L.line || "no look yet - it starts with the next selfie")}</div><div class="qpwsep"></div>`
+    return `<div class="qpwhd">👗 ${esc(L.line || "no look yet - it starts with the next selfie")}</div>` + (L.hungry ? `<div class="qpwhd">🍎 hungry - ${esc(L.hungry)} since they ate</div>` : "") + `<div class="qpwsep"></div>`
       + ACTS.map(([k, t]) => `<div class="qpwrow" data-look="${k}" role="menuitem"><span>${esc(t)}</span></div>`).join("")
       + (w.length ? `<div class="qpwsep"></div><div class="qpwhd">👗 Change into</div>` + w.map((x) => `<div class="qpwrow${x === L.outfit ? " on" : ""}" data-wear="${esc(x)}" role="menuitemradio" aria-checked="${x === L.outfit}"><span>${x === L.outfit ? "✓ " : ""}${esc(x)}</span></div>`).join("")
         : `<div class="qpwhd">(nothing in their 👗 wardrobe yet - ✏ Edit ▸ Wardrobe)</div>`);

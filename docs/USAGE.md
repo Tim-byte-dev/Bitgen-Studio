@@ -15885,6 +15885,21 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🧺 Inventory · 🍎 hunger · 📖 a bookshelf (3.419.0)
+
+- **🧺 Inventory** (character editor ▸ 🎒 Assets ▸ *Inventory*) - what they have, **counted**: *apples | 2 · fridge*, *cash | $20 ·
+  wallet*, *milk | 2 litres · kitchen*. Their LLM sees it on every turn and can only eat, drink, use or spend what is in it. When they
+  buy or are given something, or eat, use or spend some, it writes a line you never see (*GOT: 6 eggs | fridge*, *ATE: 1 apple*,
+  *USED: 1 bar of soap*, *SPENT: $4.50 | eggs*) and the counts change: Kevin had 2 apples in his fridge, he ate 1 - 1 is left. More
+  than they have is never taken (they eat the last one, spend what is left). Things that last (a bike, a jacket) stay 🎒 assets /
+  👗 wardrobe.
+- **🍎 Hunger** - after eating they get hungry again after a random while (2½ - 5 hours). Talk to them after that and they are told
+  they are hungry - they eat something they have (or say they need food); 👗 Their look… shows 🍎 hungry.
+- **📖 Bookshelf** (character editor ▸ 📖 Bookshelf) - **＋ Add the link** (a story, an article; **📥** reads the page and keeps its
+  words), **📕 Add a PDF book…** (its words are read there and then; a scanned book has none). In a talk they get the titles and the
+  parts of their books that fit what you ask, and say where it is from. They put links they find (a web search) on the shelf
+  themselves (*by <name>*). ✕ then ✕ Sure? takes one off.
+
 ## 🏠 Home & places · 🚗 "let's go" trips that time them (3.418.0)
 
 - **Character editor ▸ 🏠 Home & places**:

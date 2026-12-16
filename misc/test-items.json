@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.419.0": [
+      {
+        "id": "inventory",
+        "text": "✏ a character ▸ 🎒 Assets ▸ Inventory: give them '2 · fridge' apples and '$20 · wallet' cash. Talk: 'have an apple' - the count goes to 1; 'let's buy bread' - bread added, the cash goes down; they can't eat or spend what they haven't got",
+        "where": "character editor ▸ 🎒 Assets · ✨ quick prompt ▸ talk"
+      },
+      {
+        "id": "hunger",
+        "text": "Talk to a specialist again a few hours after they last ate (2½ - 5 hours, random): they are hungry and eat something from their inventory (or say they need food); right-click the name ▸ 👗 Their look… shows 🍎 hungry",
+        "where": "✨ quick prompt ▸ talk"
+      },
+      {
+        "id": "bookshelf",
+        "text": "✏ a character ▸ 📖 Bookshelf: ＋ a link (📥 reads the page), 📕 Add a PDF book… (its words are read there and then); ask them about what is in the book - they answer from it. They add links they find (web search) themselves",
+        "where": "character editor ▸ 📖 Bookshelf"
+      }
+    ],
     "3.418.0": [
       {
         "id": "home-places",
