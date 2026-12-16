@@ -8,6 +8,7 @@
  * ✕, ＋) - "✓ saved". Knowledge: Tim's entries are believed at once; 🌱 what it proposed waits for ✓ / ✕. History: the dated days,
  * 🔍 search, a day's talk, 🗑 forget a day (asked twice - kept in history/forgotten/, never recalled).
  *   3.418.0: 🏠 Home & places - Accommodation + the 🗺 Places table (place, km, 🚶 🚌 🚆 🚗 ✈ minutes; ~ = worked out - cellsOf / detailFrom)
+ *   3.423.0: 🧬 LoRAs - them, or a home / room / place / asset / pet / interest line; file (ComfyUI's loras), weight, pictures / videos, trigger
  *   3.422.0: 📷 on every line of Assets, Accommodation, Rooms (new, 🏠) and Places - its pictures under it (👁 how it looks, ✕)
  *   3.419.0: 🎒 Assets also holds the 🧺 Inventory (counted); 📖 Bookshelf - links + PDF books (pdf.js reads the words in the page)
  *   open(host, tab, name)   tab = assets | home | shelf | wardrobe | goals | fantasies | mistakes | more | knowledge | history; name "" = not saved yet
@@ -15,7 +16,7 @@
 (function (root) {
   "use strict";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const TABS = { assets: "🎒 Assets", home: "🏠 Home & places", shelf: "📖 Bookshelf", wardrobe: "👗 Wardrobe", goals: "🎯 Goals", fantasies: "💭 Fantasies", mistakes: "✏ Mistakes", more: "🧠 More notes", knowledge: "📚 Knowledge", history: "🕘 History" };
+  const TABS = { assets: "🎒 Assets", home: "🏠 Home & places", shelf: "📖 Bookshelf", loras: "🧬 LoRAs", wardrobe: "👗 Wardrobe", goals: "🎯 Goals", fantasies: "💭 Fantasies", mistakes: "✏ Mistakes", more: "🧠 More notes", knowledge: "📚 Knowledge", history: "🕘 History" };
   const PH = { "mistakes.info": ["what they got wrong", "what is right"], "assets.info": ["a thing they own", "detail"], "wardrobe.info": ["what they wear", "when / colour / detail"],
     "fantasies.info": ["a daydream", "detail"], "goals.info": ["a goal", "by when / why"], "family.info": ["name", "who they are"], "places.info": ["a place", "how far / what it is"], "accommodation.info": ["what it is (a flat, a house …)", "where / how big / who with"],
     "inventory.info": ["a thing (apples, cash, milk …)", "how many · where (2 · fridge, $85 · wallet)"],   // 3.419.0
@@ -58,6 +59,7 @@
       if (tab === "knowledge") return paintKnowledge(host, await api(`/api/characters/knowledge?name=${q(S.name)}`));
       if (tab === "history") return paintHistory(host, await api(`/api/characters/history?name=${q(S.name)}`), "");
       if (tab === "shelf") return paintShelf(host, await api(`/api/characters/shelf?name=${q(S.name)}`));   // 3.419.0
+      if (tab === "loras") return paintLoras(host, await api(`/api/characters/loras?name=${q(S.name)}`));   // 3.423.0
       S.notes = await api(`/api/characters/notes?name=${q(S.name)}`);
       paintNotes(host, tab);
     } catch (e) { host.innerHTML = `<div class="hint" style="color:#ff8a80">⚠ ${esc(e.message)}</div>`; }
@@ -245,6 +247,52 @@
       const rb = r.querySelector(".mindbread"); if (rb) rb.onclick = async () => { try { said("📥 reading the page…"); again(await api("/api/characters/shelf", { name: S.name, do: "read", id })); said("✓ read - its words are kept"); } catch (er) { said("⚠ " + er.message, true); } };
     });
   }
+  /* ------------------------------ 🧬 LoRAs (3.423.0) ------------------------------ */
+  const FOR_LABEL = { self: "Them (always)", "accommodation.info": "Home", "rooms.info": "Room", "places.info": "Place", "assets.info": "Asset / pet", "interests.info": "Interest" };
+  const KIND_LABEL = { both: "pictures + videos", image: "pictures", video: "videos" };
+  /** the "what is it for" choices: them, then each line that can have one -> [{v, label}] (v = "for|item") */
+  function forChoices(items) { return [{ v: "self|", label: "🧑 " + FOR_LABEL.self }].concat((items || []).map((i) => ({ v: i.for + "|" + i.item, label: (FOR_LABEL[i.for] || i.for) + ": " + i.item }))); }
+  function loraRowHtml(l, items) {
+    const cur = (l.for || "self") + "|" + (l.item || ""), ch = forChoices(items); if (!ch.some((c) => c.v === cur)) ch.push({ v: cur, label: (FOR_LABEL[l.for] || l.for) + ": " + l.item + " (line gone)" });
+    return `<div class="mindlora" data-id="${esc(l.id || "")}" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line,#3a342a)">`
+      + `<select class="mlfor" aria-label="What it is for" title="What it is for - them (every shot), or a thing / a place / an interest (when the shot names it)">${ch.map((c) => `<option value="${esc(c.v)}"${c.v === cur ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select>`
+      + `<span class="mlcombo" style="flex:1;min-width:220px"></span><input class="mlpath" type="text" value="${esc(l.path || "")}" placeholder="loras\\name.safetensors" aria-label="LoRA file" style="flex:1;min-width:160px">`
+      + `<label style="font-size:11px">weight <input class="mlw" type="number" step="0.05" min="-4" max="4" value="${esc(l.weight == null ? 0.8 : l.weight)}" style="width:58px"></label>`
+      + `<select class="mlkind" aria-label="For">${Object.keys(KIND_LABEL).map((k) => `<option value="${k}"${(l.kind || "both") === k ? " selected" : ""}>${KIND_LABEL[k]}</option>`).join("")}</select>`
+      + `<input class="mltrig" type="text" value="${esc(l.trigger || "")}" placeholder="trigger words" title="The words the LoRA was trained on - added to the prompt when it rides" style="width:140px">`
+      + `<button type="button" class="ghost gbtn mlrm" title="Remove this LoRA" aria-label="Remove">✕</button></div>`;
+  }
+  function paintLoras(host, j) {
+    const items = j.items || [];
+    host.innerHTML = `<div class="hint dim" style="margin-bottom:6px">🧬 LoRAs that ride with ${esc(S.name)}'s 🤳 🎥 📷 📹 - their own always; a home / room / place, an asset or pet, an interest when the shot names it (a line of 🎒 Assets, 🏠 Home & places, 🧠 Interests). The trigger words go into the prompt with it.</div>`
+      + `<div class="mindloras">${(j.loras || []).map((l) => loraRowHtml(l, items)).join("") || `<div class="hint dim mlnone">No LoRAs yet.</div>`}</div>`
+      + `<div style="display:flex;gap:6px;align-items:center;margin-top:6px"><button type="button" class="ghost gbtn mladd">＋ Add a LoRA</button><span class="mindsaved dim" style="font-size:11px"></span></div>`;
+    const said = (t, badT) => { const s2 = host.querySelector(".mindsaved"); s2.textContent = t; s2.style.color = badT ? "#ff8a80" : ""; };
+    const wire = (row) => {
+      const inp = row.querySelector(".mlpath"), combo = row.querySelector(".mlcombo");
+      const save = async () => {
+        const [f, ...it] = row.querySelector(".mlfor").value.split("|"), body = { name: S.name, for: f, item: it.join("|"), path: inp.value.trim(), weight: parseFloat(row.querySelector(".mlw").value), kind: row.querySelector(".mlkind").value, trigger: row.querySelector(".mltrig").value };
+        if (!body.path) { said("pick the LoRA file"); return; }
+        try { said("saving…"); const id = row.dataset.id, r = await api("/api/characters/loras", Object.assign(body, id ? { do: "update", id } : { do: "add" }));
+          if (!id) { const mine = r.loras.filter((x) => x.path === body.path && x.for === body.for).pop(); if (mine) row.dataset.id = mine.id; }
+          said("✓ saved"); }
+        catch (e) { said("⚠ " + e.message, true); }
+      };
+      // ComfyUI's loras folder as a dropdown (the style editor's picker) when this page has it; the typed name otherwise
+      let known = 0; try { known = typeof root.cmFiles === "function" ? (root.cmFiles(["loras"]) || []).length : 0; } catch (e) { known = 0; }
+      if (known && typeof root.cmCombo === "function") { try { root.cmCombo(combo, inp, ["loras"], { blank: "— pick a LoRA —", title: "Select a LoRA", onChange: save }); inp.style.display = "none"; } catch (e) { combo.style.display = "none"; } }
+      else combo.style.display = "none";   // no ComfyUI folder / no LoRAs found yet: its name typed (as in ComfyUI's loras folder)
+      row.querySelectorAll(".mlfor, .mlw, .mlkind, .mltrig, .mlpath").forEach((x) => x.addEventListener("change", save));
+      row.querySelector(".mlrm").onclick = async (e) => { const b = e.currentTarget; if (!row.dataset.id) { row.remove(); return; } if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "✕ Sure?"; return; }
+        try { await api("/api/characters/loras", { name: S.name, do: "remove", id: row.dataset.id }); row.remove(); said("✓ removed"); } catch (er) { said("⚠ " + er.message, true); } };
+    };
+    host.querySelectorAll(".mindlora").forEach(wire);
+    host.querySelector(".mladd").onclick = () => {
+      const box = host.querySelector(".mindloras"), none = box.querySelector(".mlnone"); if (none) none.remove();
+      box.insertAdjacentHTML("beforeend", loraRowHtml({ for: "self", item: "", path: "", weight: 0.8, kind: "both", trigger: "" }, items));
+      wire(box.lastElementChild);
+    };
+  }
   /* ------------------------------ history ------------------------------ */
   function paintHistory(host, h, want) {
     host.innerHTML = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input class="mindhq" type="search" value="${esc(want)}" placeholder="🔍 remember … (words from a talk)" style="flex:1" aria-label="Search the history"><span class="dim" style="font-size:11px">${h.days.length} of ${h.total} day${h.total === 1 ? "" : "s"}</span></div>`
@@ -266,5 +314,5 @@
     host.querySelectorAll(".mindhday, .mindhit").forEach((x) => { x.onclick = () => read(x.dataset.date); });
     if (h.days.length) read(h.days[0].date);
   }
-  root.H3CharMind = { open, TABS, cellsOf, detailFrom };   // 3.418.0: the places table (pure)
+  root.H3CharMind = { open, TABS, cellsOf, detailFrom, forChoices };   // 3.418.0: the places table (pure)
 })(typeof window !== "undefined" ? window : globalThis);

@@ -1,0 +1,33 @@
+// routes/characterLoras.js — 3.423.0: 🧬 LoRAs for a character and its things (lib/characterLoras.js). Mounted from routes/index.js.
+// Tim (16 Dec): "allow me to add loras for the character, location , assets, pets, interests"
+//   GET  /api/characters/loras?name=   -> {ok, name, loras: [...], items: [{for, item}] (its lines that can have one)}
+//   POST /api/characters/loras {name, do: add | update | remove, id?, for, item, path, weight, kind, trigger} -> the same
+//   GET  /api/characters/loras/shot?name=&kind=&prompt=  -> what a shot would take {loras, triggers, used} (the editor's 🔍 Try)
+"use strict";
+function mount(app) {
+  const express = require("express");
+  const L = () => require("../lib/characterLoras");
+  const send = (res, e) => res.status(e.status || 500).json({ ok: false, error: String((e && e.message) || e) });
+  const who = (name, project) => {
+    const p = require("../lib/characters").readProfile(String(name || ""), project || undefined);
+    if (!p) throw Object.assign(new Error("no character " + name), { status: 404 });
+    return { p, dir: require("../lib/characterMind").mindDir(p.name, project || undefined) };
+  };
+  const all = (p, dir, project) => {
+    let items = [];
+    try { items = require("../lib/characterNotes").notes(p.name, project).notes.filter((n) => L().FOR.includes(n.file) && n.lines).flatMap((n) => n.lines.filter((l) => l.text).map((l) => ({ for: n.file, item: l.text }))); } catch (e) { items = []; }
+    return { ok: true, name: p.name, loras: L().list(dir), items };
+  };
+  app.get("/api/characters/loras", (req, res) => { try { const { p, dir } = who(req.query.name, req.query.project); res.json(all(p, dir, req.query.project)); } catch (e) { send(res, e); } });
+  app.post("/api/characters/loras", express.json(), (req, res) => {
+    const b = req.body || {};
+    try {
+      const { p, dir } = who(b.name, b.project), e = { for: b.for, item: b.item, path: b.path, weight: b.weight, kind: b.kind, trigger: b.trigger };
+      if (b.do === "add") L().add(dir, e); else if (b.do === "update") L().update(dir, String(b.id || ""), e); else if (b.do === "remove") L().remove(dir, String(b.id || ""));
+      else throw Object.assign(new Error("do: add | update | remove"), { status: 400 });
+      res.json(all(p, dir, b.project));
+    } catch (e) { send(res, e); }
+  });
+  app.get("/api/characters/loras/shot", (req, res) => { try { const q = req.query || {}; who(q.name, q.project); res.json(Object.assign({ ok: true }, L().ofShot(String(q.name), String(q.prompt || ""), q.kind === "video" ? "video" : "image", q.project || undefined))); } catch (e) { send(res, e); } });
+}
+module.exports = { mount };

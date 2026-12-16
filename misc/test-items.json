@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.423.0": [
+      {
+        "id": "char-loras",
+        "text": "✏ a character ▸ 🧬 LoRAs: ＋ Add a LoRA for THEM (picked from ComfyUI's loras folder), its weight, pictures / videos, its trigger words; ＋ one for a line - the ute or the dog (🎒 Assets), the home / a room / a place (🏠), an interest (🧠 Interests). Then 🤳 / 🎥 / 📷 / 📹: theirs always rides; a thing's when the shot names it (the render's log shows the LoRAs)",
+        "where": "character editor ▸ 🧬 LoRAs"
+      }
+    ],
     "3.422.1": [
       {
         "id": "shots-queue",

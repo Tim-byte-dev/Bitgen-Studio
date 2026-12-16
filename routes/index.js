@@ -195,6 +195,7 @@ function mount(app) {
   require("./characterNotes").mount(app);   // 3.401.0: 🧠 the thesis parts in the character editor (lib/characterNotes.js)
   require("./roleplay").mount(app);   // 3.421.0: 🎭 immersive roleplay - its 🔊 sound cues made / found (lib/roleplay.js)
   require("./photoPrep").mount(app);   // 3.420.0: 🖼 photos for a website - cut out, watermarked, thumbnail + product sizes (lib/photoPrep.js)
+  require("./characterLoras").mount(app);   // 3.423.0: 🧬 LoRAs for a character and its things (lib/characterLoras.js)
   require("./characterPictures").mount(app);   // 3.422.0: 📷 pictures of a character's things - assets, home, rooms, places (lib/characterPictures.js)
   require("./characterShelf").mount(app);   // 3.419.0: 📖 a character's bookshelf - links and PDF books (lib/characterShelf.js)
   require("./characterTalk").mount(app);  // 3.338.0: 🗣 talk to a character - its own LLM and memory (lib/characterMind.js)
@@ -801,6 +802,8 @@ function mount(app) {
     // style's chain, or carried by a synthetic style when none is selected
     let extraV = [];
     try { extraV = tempLoras.normalize(JSON.parse(f.extra_loras || "[]")); } catch { extraV = []; }
+    // 3.423.0: 🧬 a character's shot (f.character): its LoRAs and those of the things the prompt names (lib/characterLoras.js), their triggers
+    if (f.character) { try { const CL = require("../lib/characterLoras"), cl = CL.ofShot(String(f.character).slice(0, 120), prompt, "video"); if (cl.loras.length) { extraV = extraV.concat(tempLoras.normalize(cl.loras)); prompt = CL.withTriggers(prompt, cl.triggers); } } catch { /* its RefMod / photo still ride */ } }
     if (extraV.length) {
       videoStyle = videoStyle
         ? Object.assign({}, videoStyle, { loras: tempLoras.merge(videoStyle.loras, extraV) })
@@ -2062,8 +2065,11 @@ function mount(app) {
   require("./mossGuard").mount(app);                                    // 2.668.0: MOSS-Image refused on a ComfyUI that renders it as noise
   app.post("/api/genimage", (req, res) => {
     const b = req.body || {};
-    const prompt = require("../lib/pan2").stripCaption(String(b.prompt || "")).text.trim();   // 2.902.0: never PAN 2's JSON caption
+    let prompt = require("../lib/pan2").stripCaption(String(b.prompt || "")).text.trim();   // 2.902.0: never PAN 2's JSON caption
     if (!prompt) return res.status(400).json({ error: "prompt is required" });
+    // 3.423.0: 🧬 a character's shot (b.character - static/charselfie.js): its LoRAs and those of the things the prompt names, their trigger words
+    let charLoras = [];
+    if (b.character) { try { const CL = require("../lib/characterLoras"), cl = CL.ofShot(String(b.character).slice(0, 120), prompt, "image"); charLoras = cl.loras; prompt = CL.withTriggers(prompt, cl.triggers); } catch (e) { charLoras = []; } }
     const style = styles.byId(core.STYLES_DIR, String(b.style_id || ""));
     if (!style) return res.status(400).json({
       error: "pick an image style first (Settings → Image)" });
@@ -2137,7 +2143,7 @@ function mount(app) {
       else overrideNote = modelFit.note(styled, mf, b.model.trim());
     }
     // 2.111.0: temporary LoRAs from Basic Settings ride along, after the style's own
-    const extra = tempLoras.normalize(b.extra_loras);
+    const extra = tempLoras.normalize(b.extra_loras).concat(tempLoras.normalize(charLoras));   // 3.423.0: + the character's 🧬 LoRAs
     if (extra.length) styled = Object.assign({}, styled, { loras: tempLoras.merge(styled.loras, extra), temp_loras: extra.map((l) => l.path || l.name || l.file).filter(Boolean) });   // 2.787.0: temp_loras - Remote (lib/podPick.js)
     if (b.mm_override === true) styled = Object.assign({}, styled, { mm_override: true });   // 2.518.0: the 🧩 Model manager's selection
     const p = { mode: "image", prompt, style: styled,

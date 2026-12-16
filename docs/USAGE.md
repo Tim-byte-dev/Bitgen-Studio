@@ -15885,6 +15885,19 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🧬 LoRAs for a character, its home, places, things, pets and interests (3.423.0)
+
+Character editor ▸ **🧬 LoRAs** - **＋ Add a LoRA**:
+
+- **What it is for** - *Them* (every shot of them), or one of their lines: the home, a **room** or a **place** (🏠 Home & places), an
+  **asset or pet** (🎒 Assets - the ute, the dog), an **interest** (🧠 More notes ▸ Interests - surfing …).
+- **The LoRA** - picked from ComfyUI's loras folder (typed when no ComfyUI folder is set), its **weight** (0.8 to start), **pictures +
+  videos / pictures / videos**, and its **trigger words** (what it was trained on - added to the prompt when it rides). Changes save by
+  themselves; **✕** then **✕ Sure?** removes one.
+- **When they ride** - with the character's 🤳 🎥 📷 📹: their own LoRAs always; a thing's, a place's or an interest's when the shot's
+  words name it ("by her ute", "at Bondi beach", "surfing") - at most 4, only the kind that fits the render. They go after the style's
+  and Basic Settings' LoRAs.
+
 ## 🤳 🎥 📷 📹 into the queue at the click (3.422.1)
 
 A character's selfie, video selfie, your photo or your video takes its place in the **prompt docker's queue the moment you click** - a
