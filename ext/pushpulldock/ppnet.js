@@ -11,6 +11,8 @@
  *     bend radius) with the artwork on its printed face, the stock's colour behind; drag to turn it, 0 - 100 % folded (▶ plays it).
  *   - 🖨 PRINT: the flat net at 1:1 with the artwork and its bleed, cut and crease lines and crop marks - a .pdf (vector lines over the
  *     picture, page = the net + bleed + a margin) or a 300 dpi .png - print it on the stock, then cut along the lines.
+ *     3.412.0 (packaging step 5, part 1 - ppprepress.js): the .pdf's cut lines are the spot colour "Dieline" and its folds "Creases"
+ *     (what a print shop's cutter reads); 🖨 ▸ .pdf over A4 / A3 / Letter tiles a big net (overlap band, crosses, A1 … labels).
  *   The artwork lives on the solid (so.net {src, x, y, w, h, rot, side, bleed, stock}) - an undo step, no rebuild.
  *   Pure (Node: scripts/test-net356.js): splitNet, foldMats, apply, bboxOf, fitArt, pageOf, earClip, onBend.
  */
@@ -390,7 +392,8 @@
   /* ---- print */
   /** the faces a print sheet has: both when the image editor designed them (3.357.0: the outside, then the inside), else the artwork's face */
   function printFaces() { if (ST.faces) { const o = outsideOf(ST.raw.bends), i = o === "top" ? "under" : "top"; return [o, i].filter((f) => ST.faces[f]); } return [ST.art.side === "under" ? "under" : "top"]; }
-  async function print(fmt) {
+  async function print(fmt, sheetIn) {
+    const sheet = ["a4", "a3", "letter"].includes(sheetIn) ? sheetIn : "fit";   // 3.412.0: tiled sheets
     const box = bboxOf(ST.raw.polys), pg = pageOf(box, ST.art.bleed, 10), faces = printFaces(), name = String(ST.so.name).replace(/[^\p{L}\p{N} ._-]+/gu, "_") + " print";
     const out = ST.faces ? outsideOf(ST.raw.bends) : null, word = (f) => (out ? (f === out ? " outside" : " inside") : "");
     const B = root.H3Busy, work = async () => {
@@ -402,24 +405,46 @@
         return { w: pg.w, h: pg.h, dpi: Math.round(k * 25.4), pages: faces.length };
       }
       const PL = root.PDFLib || (await new Promise((ok, no) => { const s = el("script"); s.src = "/static/vendor/pdf-lib.min.js"; s.onload = () => ok(root.PDFLib); s.onerror = () => no(new Error("pdf-lib could not load")); doc.head.appendChild(s); }));
-      const pt = 72 / 25.4, pdf = await PL.PDFDocument.create();
-      for (const face of faces) {
-      const page = pdf.addPage([pg.w * pt, pg.h * pt]), mir = face === "under";
+      const pt = 72 / 25.4, pdf = await PL.PDFDocument.create(), RP = root.PPPrepress;
+      // 3.412.0: one page the size of the net, or tiled over A4 / A3 / Letter (ppprepress.js tiles)
+      const TL = sheet !== "fit" && RP ? RP.tiles(pg, sheet, { overlap: 10, margin: 8 }) : null, spots = [];
+      for (const face of faces) for (const tt of (TL ? TL.tiles : [null])) {
+      const pw = TL ? TL.sheet.w : pg.w, ph = TL ? TL.sheet.h : pg.h, dx = TL ? TL.margin - tt.x0 : 0, dy = TL ? TL.margin - tt.y0 : 0;
+      const page = pdf.addPage([pw * pt, ph * pt]), mir = face === "under";
       if (ST.img || (ST.faces && ST.faces[face])) {   // the artwork + its bleed as a 300 dpi picture under the vector lines
         const k = Math.min(300 / 25.4, 9000 / Math.max(pg.w, pg.h)), cv = doc.createElement("canvas"); cv.width = Math.round(pg.w * k); cv.height = Math.round(pg.h * k);
         drawNet(cv.getContext("2d"), k, pg, { art: true, lines: false, face });
-        const png = await pdf.embedPng(await (await new Promise((ok) => cv.toBlob(ok, "image/png"))).arrayBuffer()); page.drawImage(png, { x: 0, y: 0, width: pg.w * pt, height: pg.h * pt });
+        const png = await pdf.embedPng(await (await new Promise((ok) => cv.toBlob(ok, "image/png"))).arrayBuffer()); page.drawImage(png, { x: dx * pt, y: dy * pt, width: pg.w * pt, height: pg.h * pt });
       }
-      const X = (x) => (mir ? pg.w - (x + pg.ox) : x + pg.ox) * pt, Y = (y) => (y + pg.oy) * pt, rgb = (h) => PL.rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+      const X = (x) => ((mir ? pg.w - (x + pg.ox) : x + pg.ox) + dx) * pt, Y = (y) => (y + pg.oy + dy) * pt, rgb = (h) => PL.rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
       const seg = (a, b, col, w, dash) => page.drawLine({ start: { x: X(a[0]), y: Y(a[1]) }, end: { x: X(b[0]), y: Y(b[1]) }, thickness: w * pt, color: rgb(col), dashArray: dash ? dash.map((d) => d * pt) : undefined });
-      ST.raw.polys.forEach((pl) => [pl.outer].concat(pl.holes || []).forEach((L) => L.forEach((p, i) => seg(p, L[(i + 1) % L.length], "#000000", 0.25))));
-      ST.raw.bends.forEach((b) => seg(b.a, b.b, b.up === false ? "#d03030" : "#2060d0", 0.25, b.up === false ? [2, 1.2] : [3, 1, 0.6, 1]));
+      // 3.412.0: the cut lines as the spot colour "Dieline", the folds as "Creases" (a print shop's cutter reads them; ppprepress.js spots)
+      const P2 = (q) => [X(q[0]), Y(q[1])], stroke = RP ? RP.spots(PL, pdf, page) : null, cuts = [];
+      ST.raw.polys.forEach((pl) => [pl.outer].concat(pl.holes || []).forEach((L) => L.forEach((p, i) => cuts.push([P2(p), P2(L[(i + 1) % L.length])]))));
+      if (stroke) {
+        stroke("Dieline", cuts, 0.25 * pt, null);
+        const up = ST.raw.bends.filter((x) => x.up !== false).map((x) => [P2(x.a), P2(x.b)]), dn = ST.raw.bends.filter((x) => x.up === false).map((x) => [P2(x.a), P2(x.b)]);
+        if (up.length) stroke("Creases", up, 0.25 * pt, [3, 1, 0.6, 1].map((d) => d * pt));
+        if (dn.length) stroke("Creases", dn, 0.25 * pt, [2, 1.2].map((d) => d * pt));
+        spots.push(cuts.length);
+      } else {
+        ST.raw.polys.forEach((pl) => [pl.outer].concat(pl.holes || []).forEach((L) => L.forEach((p, i) => seg(p, L[(i + 1) % L.length], "#000000", 0.25))));
+        ST.raw.bends.forEach((b) => seg(b.a, b.b, b.up === false ? "#d03030" : "#2060d0", 0.25, b.up === false ? [2, 1.2] : [3, 1, 0.6, 1]));
+      }
       const SC = { slit: "#9b30d9", glue: "#2e9e44", score: "#e07a10" }; (ST.raw.seams || []).forEach((sm) => { for (let i = 0; i + 1 < sm.pts.length; i++) seg(sm.pts[i], sm.pts[i + 1], SC[sm.kind] || "#e07a10", 0.3, sm.kind === "score" ? [2, 1] : null); });
       const bl = +ST.art.bleed || 0; [[box.x0, box.y0], [box.x1, box.y0], [box.x0, box.y1], [box.x1, box.y1]].forEach(([x, y]) => { const sx = x === box.x0 ? -1 : 1, sy = y === box.y0 ? -1 : 1; seg([x + sx * (bl + 1), y], [x + sx * (bl + 6), y], "#000000", 0.15); seg([x, y + sy * (bl + 1)], [x, y + sy * (bl + 6)], "#000000", 0.15); });
+      if (TL) {                                     // a tile: the overlap band, registration crosses, its label
+        const ln = (x1, y1, x2, y2, col, w, dash) => page.drawLine({ start: { x: x1 * pt, y: y1 * pt }, end: { x: x2 * pt, y: y2 * pt }, thickness: w * pt, color: rgb(col), dashArray: dash });
+        const m = TL.margin, A = TL.area, ov = TL.overlap;
+        [[m, m], [m + A.w, m], [m, m + A.h], [m + A.w, m + A.h]].forEach(([x, y]) => { ln(x - 4, y, x + 4, y, "#000000", 0.15); ln(x, y - 4, x, y + 4, "#000000", 0.15); });
+        if (tt.col < TL.cols - 1) ln(m + A.w - ov, m, m + A.w - ov, m + A.h, "#999999", 0.15, [2 * pt, 2 * pt]);
+        if (tt.row < TL.rows - 1) ln(m, m + ov, m + A.w, m + ov, "#999999", 0.15, [2 * pt, 2 * pt]);
+        page.drawText(tt.label + " (" + TL.cols + " × " + TL.rows + " sheets" + (faces.length > 1 ? ", " + face : "") + ") - print at 100 %; lay the next sheet over the grey band, line up the crosses, tape", { x: m * pt, y: (m * 0.3) * pt, size: 6 });
+      } else
       page.drawText(ST.so.name + (out ? (face === out ? " - OUTSIDE" : " - INSIDE (print on the back: turn the sheet over side to side)") : "") + " - print at 100 % (actual size) on the stock, then cut on the black lines; blue = fold up (valley), red = fold down (mountain)" + (mir ? " - mirrored: this is the underside" : ""), { x: 4 * pt, y: 3 * pt, size: 6 });
       }
       pdf.setTitle(ST.so.name + " print"); dl(new Blob([await pdf.save()], { type: "application/pdf" }), name + ".pdf");
-      return { w: pg.w, h: pg.h, pages: faces.length };
+      return { w: pg.w, h: pg.h, pages: pdf.getPageCount(), sheet, tiles: TL ? { cols: TL.cols, rows: TL.rows, landscape: TL.landscape } : null, spots: spots.length > 0 };
     };
     try { const r = await (B && B.task ? B.task("🖨 Making the print sheet", work) : work()); ST.lastPrint = Object.assign({ fmt }, r); say("🖨 " + name + "." + fmt + " - " + Math.round(r.w) + " × " + Math.round(r.h) + " mm at 1:1" + (r.dpi ? ", " + r.dpi + " dpi" : "") + (r.pages > 1 ? ", " + r.pages + " sides (outside + inside)" : "") + " (the net + " + (+ST.art.bleed || 0) + " mm bleed + crop marks) - print at 100 %, then cut"); return r; }
     catch (e) { say("🖨 " + (e.message || e)); return null; }
@@ -456,7 +481,7 @@
     $("pnSide").onchange = () => { ST.art.side = $("pnSide").value; ST.texKey++; saveArt("artwork on the " + (ST.art.side === "under" ? "underside" : "top face")); view2d(); mockup(); };
     $("pnBleed").onchange = () => { ST.art.bleed = Math.max(0, Math.min(20, +$("pnBleed").value || 0)); ST.texKey++; saveArt("bleed " + ST.art.bleed + " mm"); view2d(); mockup(); };
     $("pnStock").onchange = () => { ST.art.stock = $("pnStock").value; ST.texKey++; saveArt("stock colour"); view2d(); mockup(); };
-    $("pnPrint").onclick = () => P().menu($("pnPrint"), [{ head: "🖨 Print on the stock - 1:1, then cut" }, { label: ".pdf - artwork + bleed, cut / fold lines, crop marks (print at 100 %)", run: () => print("pdf") }, { label: ".png - the same at 300 dpi", run: () => print("png") }, { label: "▭ Flat pattern only (lines - .dxf / .svg for a cutter)…", run: () => root.PPFlat.menu($("pnPrint"), soNow()) }]);
+    $("pnPrint").onclick = () => P().menu($("pnPrint"), [{ head: "🖨 Print on the stock - 1:1, then cut" }, { label: ".pdf - artwork + bleed, cut / fold lines, crop marks (print at 100 %)", run: () => print("pdf") }, { label: ".pdf over A4 sheets - a big net in tiles to tape together (home printing)", run: () => print("pdf", "a4") }, { label: ".pdf over A3 sheets (tiled)", run: () => print("pdf", "a3") }, { label: ".pdf over Letter sheets (tiled)", run: () => print("pdf", "letter") }, { label: ".png - the same at 300 dpi", run: () => print("png") }, { label: "▭ Flat pattern only (lines - .dxf / .svg for a cutter)…", run: () => root.PPFlat.menu($("pnPrint"), soNow()) }]);
     $("pnFrac").oninput = () => { ST.frac = +$("pnFrac").value / 100; mockup(); };
     $("pnPlay").onclick = () => { cancelAnimationFrame(ST.play); const t0 = performance.now(), D = 2600; const f = (t) => { const k = Math.min(1, (t - t0) / D); ST.frac = k; $("pnFrac").value = String(Math.round(k * 100)); mockup(); if (k < 1 && $("pnWin")) ST.play = requestAnimationFrame(f); }; ST.play = requestAnimationFrame(f); };
     const c2 = $("pnNet2d");

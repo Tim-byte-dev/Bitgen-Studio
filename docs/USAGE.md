@@ -15885,6 +15885,19 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🖨 Printing a box net: spot-colour dielines and big nets over A4 / A3 (3.412.0)
+
+📏 Sketcher ▸ a box ▸ ▤ ▸ **📦 Net & mockup** ▸ **🖨 Print**:
+
+- **.pdf** (one page the size of the net) - the cut lines are now the **spot colour "Dieline"** and the folds **"Creases"**
+  (dashed: mountain and valley folds keep their own dashes). That is what a print shop's cutter reads: the lines go to the cutting
+  table, not onto the card. On screen they show as magenta (cut) and cyan (folds).
+- **.pdf over A4 / A3 / Letter sheets** - a net bigger than your printer's paper in TILES: as few sheets as it takes (turned
+  landscape when that takes fewer), each printable area inside an 8 mm margin, with a 10 mm grey OVERLAP band shared with the next
+  sheet, registration crosses at the corners and a label (A1, A2 … B1 - rows from the top). Print at 100 %, lay each sheet over the
+  grey band of the next, line up the crosses, tape, then cut.
+- **.png** at 300 dpi as before.
+
 ## 💡 Lithophane maker in the Sketcher (3.411.0)
 
 A lithophane is a thin print whose **thickness is the picture**: held against a light, the thin parts glow and the thick parts stay

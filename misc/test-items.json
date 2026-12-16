@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.412.0": [
+      {
+        "id": "prepress-tiles",
+        "text": "A box net bigger than your paper: 📦 Net & mockup ▸ 🖨 Print ▸ .pdf over A4 sheets - several A4 pages (A1, A2 … B1), print at 100 %, lay each sheet over the next one's grey band, line up the crosses and tape: the net at full size",
+        "where": "📏 Sketcher ▸ a box ▸ 📦 Net & mockup ▸ 🖨 Print"
+      },
+      {
+        "id": "prepress-spots",
+        "text": "Open the print .pdf in a PDF viewer's output / separations preview (or a print shop's preflight): the cut lines are the spot colour Dieline, the folds Creases - not printed ink",
+        "where": "the print .pdf"
+      }
+    ],
     "3.411.0": [
       {
         "id": "litho-maker",

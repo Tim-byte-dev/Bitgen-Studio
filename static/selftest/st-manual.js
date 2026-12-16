@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.412.0", "prepress-tiles", "taping printed sheets together is for a person - test-net356-ui prints over A4 (A4 pages, one per tile); test-prepress412 checks the tiles cover the net");
+  M("3.412.0", "prepress-spots", "needs a PDF viewer with an output preview or a print shop - test-prepress412 and test-net356-ui read the /Dieline and /Creases spot colours back from the .pdf");
   M("3.411.0", "litho-maker", "printing it and holding it to a light is for a person - test-litho411-ui gives the dialog a picture, checks the backlit preview, saves the .stl and puts it into the model; test-litho411 checks every shape is one closed solid at the right size");
   M("3.410.0", "asks-desktop", "only the DESKTOP app shows the bug (Electron) - test-asks410 checks no native prompt / confirm is left; the browser tests answer bitGen's own box");
   M("3.410.0", "angle-sharper", "needs ComfyUI with 16 GB mode's nodes and files on a big card - test-crossview409.py runs the second pass with a fake ComfyUI; test-angle409-ui picks it");
