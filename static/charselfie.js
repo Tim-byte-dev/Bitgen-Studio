@@ -12,6 +12,12 @@
  *                            her photo; a text-only picture style has only the words (and its own LoRAs) to go on.
  *                         4. o.onMedia([output names]) when the render is done (the page's h3:generated event)
  *   mediaHtml(names)      the picture / video under the message (pure)
+ * 3.408.3 (Tim: "selfie is not working, if no photo is set for a character or no dataset is available then just generate one based on the
+ *   characters description, then use that picture if none is set for video reference"): a character with no likeness (no picture, nothing
+ *   in its dataset - lib/characterPortrait.js) first gets a PORTRAIT from its description: POST /api/characters/portrait/plan (the prompt
+ *   docker's picture style, or the first that makes pictures from words) -> /api/genimage -> its job polled -> POST …/portrait/adopt = the
+ *   character's own picture (and dataset) - the reference of this selfie, its video selfies and its other videos from now on.
+ *   o.onNote(line) says what is happening ("📸 … has no picture yet …"). A failed portrait still lets the selfie go (words only).
  */
 (function (root) {
   "use strict";
@@ -35,6 +41,34 @@
       return { file, url: URL.createObjectURL(file), subject: 1, role: "person", roleOther: "", fromSelfie: true };
     } catch (e) { return null; }
   }
+  const sleep = (ms) => new Promise((ok) => root.setTimeout(ok, ms));
+  const post = async (u, b) => { const r = await root.fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }); const j = await r.json().catch(() => ({})); if (!r.ok || j.ok === false) throw new Error(j.error || "HTTP " + r.status); return j; };
+  /** 3.408.3: its portrait from its description -> {photo, photoName} | null (said through o.onNote) */
+  async function portrait(name, speaks, o) {
+    const note = (t) => { try { if (o && o.onNote) o.onNote(t); } catch (e) { /* fine */ } };
+    try {
+      const sel = doc.getElementById("styleSel");
+      const pl = await post("/api/characters/portrait/plan", { name, style_id: sel ? sel.value : "" });
+      if (!pl.needed) return pl.likeness && pl.likeness.photo ? pl.likeness : null;
+      note(`📸 ${speaks} has no picture yet - making one from the description first (${pl.style}), then it is ${speaks}'s picture for selfies and videos`);
+      const work = async () => {
+        const q = await post("/api/genimage", { prompt: pl.prompt, style_id: pl.style_id, batch: 1 });
+        const t0 = Date.now();
+        for (;;) {
+          await sleep(1500);
+          let jj = null; try { jj = await (await root.fetch("/api/jobs/" + encodeURIComponent(q.id))).json(); } catch (e) { jj = null; }
+          if (jj && jj.status === "done") return ((jj.outputs && jj.outputs.length ? jj.outputs : [jj.output]) || []).filter(Boolean).map(String).find((n) => /\.(png|jpe?g|webp)$/i.test(n)) || "";
+          if (jj && (jj.status === "error" || jj.status === "failed" || jj.status === "cancelled")) throw new Error("the portrait render " + jj.status + (jj.error ? ": " + jj.error : ""));
+          if (Date.now() - t0 > 20 * 60000) throw new Error("the portrait took too long");
+        }
+      };
+      const out = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task(`📸 a picture of ${speaks}`, work) : await work();
+      if (!out) throw new Error("the portrait render gave no picture");
+      const a = await post("/api/characters/portrait/adopt", { name, output: out });
+      note(`📸 kept as ${speaks}'s picture (${a.photoName}) - change it any time in the character editor`);
+      return a;
+    } catch (e) { note(`📸 no portrait: ${e.message || e} - the ${"selfie"} goes on the words alone`); return null; }
+  }
   async function take(name, kind, o) {
     const x = o || {}, k = kind === "video" ? "video" : "image";
     if (typeof root.generateFrom !== "function") throw new Error("the prompt docker is not here - its Generate makes the selfie");
@@ -42,7 +76,9 @@
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.ok) { const e = new Error(j.error || "HTTP " + r.status); e.need = j.need; throw e; }
     if (x.onSay) x.onSay(j.say, j);
-    const ref = await photoRef(j.photo, j.photoName);
+    let photo = j.photo, photoName = j.photoName;
+    if (!photo) { const pt = await portrait(j.name || name, j.speaks || x.speaks || name, x); if (pt) { photo = pt.photo; photoName = pt.photoName; } }   // 3.408.3
+    const ref = await photoRef(photo, photoName);
     root.H3GenOnce = { character: j.name, ref, selfie: k };   // runGenerate hands it to the queue item(s) it makes
     pending.push({ text: j.prompt, gm: k, onMedia: x.onMedia, at: Date.now() }); if (pending.length > 12) pending.shift();
     try { await root.generateFrom(k, j.prompt, { queue: true }); } finally { root.H3GenOnce = null; }   // 3.405.0: queued even mid-render
@@ -56,5 +92,5 @@
     let outs = []; try { const jj = await (await root.fetch("/api/jobs/" + encodeURIComponent(d.job))).json(); outs = ((jj.outputs && jj.outputs.length ? jj.outputs : [jj.output]) || []).filter(Boolean).map(String); } catch (er) { outs = []; }
     if (p.onMedia) p.onMedia(outs.filter((n) => /\.(png|jpe?g|webp|mp4|webm|mov|mkv)$/i.test(n)));
   });
-  root.H3Selfie = Object.assign({ take }, pure);
+  root.H3Selfie = Object.assign({ take, portrait }, pure);   // 3.408.3: portrait
 })(typeof window !== "undefined" ? window : globalThis);

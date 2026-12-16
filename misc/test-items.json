@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.408.3": [
+      {
+        "id": "selfie-portrait",
+        "text": "Talk to a character with no picture (and nothing in its dataset) and press 🤳 or 🎥: \"📸 … has no picture yet - making one from the description first\" - a portrait is made with the prompt docker's picture style (or the first one that makes pictures from words), kept as the character's picture, and the selfie uses it as its reference. The next selfie makes no new portrait. Its video renders use that picture too (change it any time in the character editor).",
+        "where": "prompt chat / ✨ quick prompt ▸ 🤳 🎥"
+      }
+    ],
     "3.408.2": [
       {
         "id": "mm-sync",

@@ -71,7 +71,8 @@
     const l = $("chatTalkLlm");
     let el = null;
     try {
-      await root.H3Selfie.take(n, kind, { turns: T.slice(-8), llm_file: l && l.value ? String(l.value) : "",
+      await root.H3Selfie.take(n, kind, { turns: T.slice(-8), llm_file: l && l.value ? String(l.value) : "", speaks: speaks(n),
+        onNote: (t) => { if (add) { const x = add("assistant", t); const w = x && x.querySelector(".who"); if (w) w.textContent = "📸"; } },   // 3.408.3: its portrait first
         onSay: (line) => { T.push({ role: "user", content: kind === "video" ? "(a video selfie, please)" : "(a selfie, please)" }, { role: "assistant", content: line });
           if (add) { el = add("assistant", line); const w = el && el.querySelector(".who"); if (w) w.textContent = speaks(n); } },
         onMedia: (names) => { if (el && names.length) el.insertAdjacentHTML("beforeend", root.H3Selfie.mediaHtml(names)); } });

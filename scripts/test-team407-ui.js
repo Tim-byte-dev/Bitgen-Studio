@@ -28,6 +28,8 @@ let pass = 0, fail = 0;
 const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 900))); } };
 (async () => {
   if (!chromium) { console.log("FAIL: playwright is not installed here"); console.log("\nRESULT: 0 passed, 1 failed"); process.exit(1); }
+  // 3.408.3: the windows' layout put back after (a window this test opens would stay open for the next test - and cover its clicks)
+  const DSF = path.join(ROOT, "docker_status.json"); let ds0 = null; try { ds0 = fs.readFileSync(DSF); } catch (e) { ds0 = null; }
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1600, height: 1000 } });
   const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   p.on("dialog", (d) => d.dismiss().catch(() => {}));
@@ -157,6 +159,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     for (const n of [KEV, LENA]) { try { await api("/api/quick/clear", { ctx: "char:" + n }); } catch (e) { /* */ } try { await api("/api/characters/" + encodeURIComponent(n), null, "DELETE"); } catch (e) { /* */ } }
     try { const qd = path.join(ROOT, "projects", "default", "chat", "quick"); for (const f of fs.readdirSync(qd)) if (/^char-ui407/i.test(f)) fs.rmSync(path.join(qd, f), { force: true }); } catch (e) { /* none */ }
     await b.close();
+    try { if (ds0 === null) fs.rmSync(DSF, { force: true }); else fs.writeFileSync(DSF, ds0); } catch (e) { /* fine */ }
   }
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

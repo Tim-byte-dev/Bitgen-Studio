@@ -35,7 +35,7 @@ const back = (f, b) => { try { if (b === null) fs.rmSync(path.join(ROOT, f), { f
 
 (async () => {
   const cfg0 = await api("/api/config"), use0 = await api("/api/basic-use"), tl0 = await api("/api/temploras");
-  const files0 = { "basic.cfg": snap("basic.cfg"), "misc/basic_settings.tmp": snap("misc/basic_settings.tmp") };
+  const files0 = { "basic.cfg": snap("basic.cfg"), "misc/basic_settings.tmp": snap("misc/basic_settings.tmp"), "docker_status.json": snap("docker_status.json") };   // + the windows' layout (a window left open covers other tests' clicks)
   const keep = { comfyDir: ((cfg0.engine || {}).comfy || {}).dir || "" };
   const T = fs.mkdtempSync(path.join(os.tmpdir(), "bg408ui-"));
   const FX = require("./mmfixture518.js"), F = FX.make(T);

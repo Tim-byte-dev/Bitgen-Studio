@@ -70,6 +70,11 @@ function mount(app) {
       res.json(r);
     } catch (e) { send(res, e); }
   });
+  // 3.408.3: 📸 a character with no picture (and no dataset) - its portrait made from its description (lib/characterPortrait.js):
+  //   POST /api/characters/portrait/plan {name, style_id} -> {needed, prompt, style_id, style, likeness}  (the page renders it - /api/genimage)
+  //   POST /api/characters/portrait/adopt {name, output}  -> {photo, photoName}  (the render becomes the character's picture)
+  app.post("/api/characters/portrait/plan", (req, res) => { const b = req.body || {}; try { res.json(require("../lib/characterPortrait").plan(String(b.name || ""), b.project || undefined, String(b.style_id || ""))); } catch (e) { send(res, e); } });
+  app.post("/api/characters/portrait/adopt", (req, res) => { const b = req.body || {}; try { res.json(require("../lib/characterPortrait").adopt(String(b.name || ""), String(b.output || ""), b.project || undefined)); } catch (e) { send(res, e); } });
   app.post("/api/characters/talk", async (req, res) => {
     const b = req.body || {};
     try { res.json(await M().talk(core(), { name: String(b.name || ""), text: String(b.text || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null), from: b.from ? String(b.from).slice(0, 60) : "" })); }   // 3.395.0: 📍   // 3.407.0: 🤝 from = who sent Tim here

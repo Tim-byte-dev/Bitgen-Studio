@@ -1664,7 +1664,8 @@ function mount(app) {
   });
 
   app.get("/api/characters/:name/file/:file", (req, res) => {
-    const f = path.join(chars.charDir(req.params.name, req.query.project),
+    // 3.408.3: ?from=dataset - a picture of its dataset (lib/characterPortrait.js likeness - a selfie's reference when it has no picture)
+    const f = path.join(req.query.from === "dataset" ? chars.datasetDir(req.params.name, req.query.project) : chars.charDir(req.params.name, req.query.project),
                         path.basename(req.params.file));
     if (!fs.existsSync(f)) return res.status(404).json({ error: "not found" });
     res.sendFile(f);

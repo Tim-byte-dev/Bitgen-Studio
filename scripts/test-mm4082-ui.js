@@ -33,7 +33,7 @@ const back = (f, b) => { try { if (b === null) fs.rmSync(path.join(ROOT, f), { f
 
 (async () => {
   const cfg0 = await api("/api/config"), use0 = await api("/api/basic-use"), tl0 = await api("/api/temploras");
-  const files0 = { "basic.cfg": snap("basic.cfg"), "misc/basic_settings.tmp": snap("misc/basic_settings.tmp") };
+  const files0 = { "basic.cfg": snap("basic.cfg"), "misc/basic_settings.tmp": snap("misc/basic_settings.tmp"), "docker_status.json": snap("docker_status.json") };   // + the windows' layout (a window left open covers other tests' clicks)
   const keep = { comfyDir: ((cfg0.engine || {}).comfy || {}).dir || "" };
   const T = fs.mkdtempSync(path.join(os.tmpdir(), "bg4082ui-"));
   const FX = require("./mmfixture518.js"), F = FX.make(T);
@@ -51,7 +51,7 @@ const back = (f, b) => { try { if (b === null) fs.rmSync(path.join(ROOT, f), { f
   let styles0 = null;
   const seen = () => ev(() => ({ mode: document.getElementById("genModeSel").value, ovr: document.getElementById("ovrStyle").checked, mm: !!(document.getElementById("mmOverride") || {}).checked,
     stId: document.getElementById("styleSel").value, st: (document.getElementById("styleSel").selectedOptions[0] || {}).textContent || "", ck: document.getElementById("imgCkpt").value,
-    tl: tempLoras("image", null, true), opts: [...document.querySelectorAll("#imgCkptCombo .cmfile option")].filter((o) => o.value && !o.classList.contains("missing")).map((o) => o.value),
+    tl: tempLoras("image", null, true), opts: [...document.querySelectorAll("#imgCkptCombo .cmfile option")].filter((o) => o.value && !o.classList.contains("missing") && !/\(not a |hidden by/.test(o.textContent)).map((o) => o.value)   /* the kept current value is listed with its reason */,
     pick: H3ModelMgr.state().sel.loras.map((l) => l.path), msg: (document.getElementById("mmMsg") || {}).textContent || "" }));
   const box = (k) => `#mmGrid .mmcard[data-key="${k}"] .mmck input`;
   const away = async () => { await p.mouse.move(5, 600); await p.waitForFunction(() => !document.querySelector("#mmHover.on"), null, { timeout: 3000 }).catch(() => {}); };

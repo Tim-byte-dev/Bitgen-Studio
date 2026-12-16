@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.408.3", "selfie-portrait", "needs a picture style and the character's LLM - test-selfie4083-ui clicks 🎥 with a stand-in render: the portrait from the description, kept, the selfie's reference; test-portrait408 checks the prompt and the files");
   M("3.408.2", "mm-sync", "points ComfyUI at your models folder - test-mm4082-ui does it with a fake one: exact LoRAs, ✕ / ＋ in Basic Settings, a card ticked, ☐ puts yours back");
   M("3.408.2", "mm-which", "test-mm4082-ui: Override only in Basic Settings changes nothing from the model manager and the list is the style's family; both off sends none of Basic Settings");
   M("3.408.1", "mm-style", "points ComfyUI at your models folder - test-mm408-ui does it with a fake one: SDXL for Juggernaut, a Flux GGUF kept with the reason, Wan for a Wan model, ☐ puts the styles back; test-stylefor408 checks the choice");

@@ -423,7 +423,8 @@
     S.msgs.push({ role: "user", text: kind === "video" ? "🎥" : "🤳" }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();
     const turns = S.msgs.filter((m) => !m.thinking && m.text && (m.role === "user" || m.role === "assistant")).slice(-8).map((m) => ({ role: m.role, content: m.text }));
     try {
-      await root.H3Selfie.take(name, kind, { turns, llm_file: llmName(),
+      await root.H3Selfie.take(name, kind, { turns, llm_file: llmName(), speaks: ((S.speaks || {})[name]) || name,
+        onNote: (t) => { S.msgs.splice(S.msgs.indexOf(me) + 1, 0, { role: "assistant", text: t, note: true }); paint(); say(t); },   // 3.408.3: its portrait first
         onSay: (line) => { me.thinking = false; me.text = line + (kind === "video" ? " 🎥…" : " 🤳…"); paint(); },
         onMedia: (names) => { me.text = me.text.replace(/ (🎥|🤳)…$/, ""); me.media = names; paint(); } });
       say(kind === "video" ? "🎥 the video selfie is queued - it comes into the chat when it is made" : "🤳 the selfie is queued - it comes into the chat when it is made");

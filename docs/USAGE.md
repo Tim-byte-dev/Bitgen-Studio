@@ -15885,6 +15885,18 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📸 A character with no picture gets one for its selfies and videos (3.408.3)
+
+🤳 / 🎥 need the character's **likeness** as the reference: its first picture, else a picture in its dataset (the RefMod training set).
+When it has **neither**, the selfie first makes a **portrait from the character's description** - its age, man / woman (from its pronouns),
+its look (the notes, or an imported character's appearance), height and clothes; head and shoulders, front on, a plain background so it is
+a good reference - with the prompt docker's picture style (or, if that one edits pictures, the first style that makes pictures from words).
+The chat says so: *"📸 … has no picture yet - making one from the description first"*.
+
+The portrait is **kept as the character's picture** (portrait_<date>.png - in its folder and its dataset): it is the reference of that
+selfie, of its next selfies (no second portrait) and of its video renders that use the character's picture. Change it any time in the
+character editor (its pictures). If the portrait cannot be made, the selfie still goes, from the words alone.
+
 ## 🧩 Which Override is on decides - and the temporary LoRAs follow the model manager (3.408.2)
 
 There are two Override switches: Basic Settings' **☑ Override style** and the 🧩 Model manager's **☑ Override the style's model + LoRAs**.
