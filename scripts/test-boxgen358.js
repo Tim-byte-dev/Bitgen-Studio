@@ -15,7 +15,7 @@ const folded = (n, frac) => { const sp = N.splitNet(n.polys, n.bends), fm = N.fo
 const area = (P) => Math.abs(P.reduce((a, q, i) => { const r = P[(i + 1) % P.length]; return a + q[0] * r[1] - r[0] * q[1]; }, 0)) / 2;
 const simple = (P) => { const seg = (a, b, c, d) => { const o = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
   for (let i = 0; i < P.length; i++) for (let j = i + 2; j < P.length; j++) { if (i === 0 && j === P.length - 1) continue; if (seg(P[i], P[(i + 1) % P.length], P[j], P[(j + 1) % P.length])) return false; } return new Set(P.map((q) => q.join())).size === P.length; };
-check("styles: RTE, STE, tray, sleeve (+ 3.410.0 hinged, mailer); stocks: card 0.35 / 0.5 / 0.8, E-flute 1.5, B-flute 3 (corrugated k 0.5)", G.STYLES.map((s) => s[0]).join() === "rte,ste,tray,sleeve,hinged,mailer" && G.stockOf("eflute").t === 1.5 && G.stockOf("bflute").k === 0.5 && G.stockOf("card50").r === 0.5);
+check("styles: RTE, STE, tray, sleeve (+ 3.410.0 hinged, mailer; 3.413.0 rsc, pyramid); stocks: card 0.35 / 0.5 / 0.8, E-flute 1.5, B-flute 3 (corrugated k 0.5)", G.STYLES.map((s) => s[0]).join() === "rte,ste,tray,sleeve,hinged,mailer,rsc,pyramid" && G.stockOf("eflute").t === 1.5 && G.stockOf("bflute").k === 0.5 && G.stockOf("card50").r === 0.5);
 check("check: a side under 10 mm or over 2 m, an unknown style", /10 mm/.test(G.check({ L: 5 })) && /2 m/.test(G.check({ H: 3000 })) && /style/.test(G.check({ style: "x" })) && G.check({}) === "");
 const want = { rte: [13, 12, [50.5, 80.5, 120.5]], ste: [13, 12, [50.5, 80.5, 120.5]], tray: [9, 8, [50.5, 80.5, 120.5]], sleeve: [5, 4, [50.5, 80.5, 120]] };
 for (const st of Object.keys(want)) {

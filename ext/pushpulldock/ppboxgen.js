@@ -30,7 +30,7 @@
 (function (root) {
   "use strict";
   const STYLES = [["rte", "Reverse tuck end (RTE)"], ["ste", "Straight tuck end (STE)"], ["tray", "Tray (glued corners)"], ["sleeve", "Sleeve (open ends)"],
-    ["hinged", "Hinged lid (tuck front)"], ["mailer", "Mailer (double front wall)"]];
+    ["hinged", "Hinged lid (tuck front)"], ["mailer", "Mailer (double front wall)"], ["rsc", "Shipping carton (RSC, flaps)"], ["pyramid", "Pyramid (glued)"]];
   const STOCKS = [["card35", "Card 0.35 mm", 0.35, 0.44], ["card50", "Card 0.5 mm", 0.5, 0.44], ["card80", "Board 0.8 mm", 0.8, 0.44], ["eflute", "E-flute corrugated 1.5 mm", 1.5, 0.5], ["bflute", "B-flute corrugated 3 mm", 3, 0.5]];
   const DEF = { style: "rte", L: 80, W: 50, H: 120, stock: "card50", lid: false, sleeve: false };
   /* 3.410.0: ready-made boxes - the fields they fill (a drawer = a tray + its sleeve) */
@@ -40,7 +40,15 @@
     { id: "mailer", label: "📮 Mailer", tip: "a hinged box for posting, corrugated, its front wall doubled", spec: { style: "mailer", L: 220, W: 160, H: 60, stock: "eflute" } },
     { id: "drawer", label: "🗄 Drawer box", tip: "a tray that slides into a sleeve (matchbox)", spec: { style: "tray", L: 100, W: 70, H: 30, stock: "card50", sleeve: true } },
     { id: "hinged", label: "📦 Hinged lid", tip: "one piece: the lid hinged on the back wall, a tuck at the front", spec: { style: "hinged", L: 120, W: 80, H: 50, stock: "card50" } },
-    { id: "carton", label: "🧴 Tuck carton", tip: "the classic reverse tuck end carton", spec: { style: "rte", L: 60, W: 40, H: 150, stock: "card35" } }];
+    { id: "carton", label: "🧴 Tuck carton", tip: "the classic reverse tuck end carton", spec: { style: "rte", L: 60, W: 40, H: 150, stock: "card35" } },
+    // 3.413.0 (Tim: "add some box templates")
+    { id: "shipping", label: "🚚 Shipping carton", tip: "the regular slotted carton (FEFCO 0201) - four flaps top and bottom, taped shut", spec: { style: "rsc", L: 300, W: 200, H: 150, stock: "bflute" } },
+    { id: "pizza", label: "🍕 Pizza box", tip: "a flat hinged box in corrugated", spec: { style: "hinged", L: 300, W: 300, H: 40, stock: "eflute" } },
+    { id: "shoe", label: "👟 Shoe box", tip: "a tray and its lid in board", spec: { style: "tray", L: 300, W: 180, H: 110, stock: "card80", lid: true } },
+    { id: "bottle", label: "🍾 Bottle box", tip: "a tall tuck end carton for a bottle", spec: { style: "rte", L: 90, W: 90, H: 320, stock: "card80" } },
+    { id: "jewel", label: "💍 Jewellery drawer", tip: "a small tray and the sleeve it slides into", spec: { style: "tray", L: 60, W: 60, H: 25, stock: "card80", sleeve: true } },
+    { id: "pyramid", label: "🔺 Pyramid gift box", tip: "four triangles on a square base, glued tabs", spec: { style: "pyramid", L: 80, W: 80, H: 80, stock: "card35" } },
+    { id: "cube", label: "🎲 Cube box", tip: "a cube with tuck ends", spec: { style: "rte", L: 80, W: 80, H: 80, stock: "card50" } }];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), r3 = (x) => Math.round(x * 1000) / 1000;
   const stockOf = (id) => { const s = STOCKS.find((x) => x[0] === id) || STOCKS[1]; return { id: s[0], label: s[1], t: s[2], r: s[2], k: s[3] }; };
   function check(sp) {
@@ -76,6 +84,8 @@
     let out;
     if (s.style === "tray") out = tray(+s.L, +s.W, +s.H, t);
     else if (s.style === "hinged" || s.style === "mailer") out = hinged(+s.L, +s.W, +s.H, t, s.style === "mailer");
+    else if (s.style === "rsc") out = rsc(+s.L, +s.W, +s.H, t);
+    else if (s.style === "pyramid") out = pyramid(+s.L, +s.W, +s.H, t);
     else if (s.style === "sleeve") out = sleeve(+s.L, +s.W, +s.H, t);
     else out = tuck(+s.L, +s.W, +s.H, t, s.style === "rte");
     const b = out.outer.reduce((a, q) => [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[2], q[0]), Math.max(a[3], q[1])], [Infinity, Infinity, -Infinity, -Infinity]);
@@ -154,6 +164,43 @@
       .concat([[PL + F / 2, -PH / 2], [PL + F / 2, PW + PH / 2], [-F / 2, PW + PH / 2], [-F / 2, -PH / 2]].map((at) => ({ name: "Corner flap", at, up: [0, 1], hidden: true })));
     if (mailer) labels.push({ name: "Inner front", at: [PL / 2, -PH - IH / 2], up: [0, 1], hidden: true });
     return { outer: o, bends, labels, panels: ["base", "front", "right", "back", "left", "lid", "tuck", "ear", "ear", "flap", "flap", "flap", "flap"].concat(mailer ? ["inner"] : []) };
+  }
+  /** 3.413.0: a regular slotted carton (FEFCO 0201): four walls in a strip (glue flap first), every wall with a flap top and
+      bottom half the width deep (so the long flaps meet in the middle), slots between the flaps - taped shut */
+  function rsc(L, W, H, t) {
+    const PL = L + t, PW = W + t, PH = H + t, G = clamp(W * 0.25, 20, 40), gc = G * Math.tan(15 * Math.PI / 180), F = PW / 2, sl = Math.max(3, 2 * t);
+    const flap = (w) => ({ pts: [[0, 0], [sl / 2, 0], [sl / 2, F], [w - sl / 2, F], [w - sl / 2, 0], [w, 0]], hinge: [sl / 2, w - sl / 2], kind: "flap" });
+    const wall = (w) => ({ w, top: flap(w), bot: flap(w) });
+    const r = strip([{ w: G, top: { pts: [[0, -gc], [G, 0]] }, bot: { pts: [[0, -gc], [G, 0]] } }, wall(PL), wall(PW), wall(PL), wall(PW)], PH);
+    r.panels = ["glue", "back", "side", "front", "side"];
+    const x = [0, G, G + PL, G + PL + PW, G + 2 * PL + PW], mid = PH / 2;
+    r.labels = [{ name: "Glue flap", at: [G / 2, mid], up: [0, 1], hidden: true }, { name: "Back", at: [x[1] + PL / 2, mid], up: [0, 1] }, { name: "Right", at: [x[2] + PW / 2, mid], up: [0, 1] },
+      { name: "Front", at: [x[3] + PL / 2, mid], up: [0, 1] }, { name: "Left", at: [x[4] + PW / 2, mid], up: [0, 1] }];
+    [1, 2, 3, 4].forEach((i) => { const w = i % 2 ? PL : PW; r.labels.push({ name: i % 2 ? "Top flap" : "Inner flap", at: [x[i] + w / 2, PH + F / 2], up: [0, 1], hidden: true }, { name: i % 2 ? "Bottom flap" : "Inner flap", at: [x[i] + w / 2, -F / 2], up: [0, 1], hidden: true }); });
+    return r;
+  }
+  /** 3.413.0: a pyramid: a rectangular base (L × W), a triangle on each side up to the apex H above its middle, a glue tab on each
+      triangle's second slanted edge (glued inside the next triangle). The fold angles from the real geometry. */
+  function pyramid(L, W, H, t) {
+    const PL = L + t, PW = W + t, sL = Math.hypot(H, PW / 2), sW = Math.hypot(H, PL / 2), g = clamp(Math.min(sL, sW) * 0.12, 5, 15);
+    const deg = (r) => r * 180 / Math.PI, aL = 180 - deg(Math.atan2(H, PW / 2)), aW = 180 - deg(Math.atan2(H, PL / 2));
+    // the folded pyramid: the dihedral between two neighbouring triangles (their shared slanted edge) -> a tab's fold
+    const apex = [PL / 2, PW / 2, H], n = (a, b, c) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], x = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], k = Math.hypot(...x); return x.map((q) => q / k); };
+    const n1 = n([0, 0, 0], [PL, 0, 0], apex), n2 = n([PL, 0, 0], [PL, PW, 0], apex), tab = deg(Math.acos(Math.max(-1, Math.min(1, n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2]))));
+    const corners = [[0, 0], [PL, 0], [PL, PW], [0, PW]], apexes = [[PL / 2, -sL], [PL + sW, PW / 2], [PL / 2, PW + sL], [-sW, PW / 2]];
+    const o = [], bends = [], B = (a, b, kind, angle) => bends.push({ a: [r3(a[0]), r3(a[1])], b: [r3(b[0]), r3(b[1])], up: true, angle: r3(angle), kind });
+    for (let i = 0; i < 4; i++) {
+      const c0 = corners[i], ap = apexes[i], c1 = corners[(i + 1) % 4];
+      o.push(c0, ap);
+      const u = [c1[0] - ap[0], c1[1] - ap[1]], Lu = Math.hypot(u[0], u[1]), e = [u[0] / Lu, u[1] / Lu], out = [e[1], -e[0]], d = g * 0.9;
+      const p1 = [ap[0] + e[0] * d * 1.6 + out[0] * g, ap[1] + e[1] * d * 1.6 + out[1] * g], p2 = [c1[0] - e[0] * d + out[0] * g, c1[1] - e[1] * d + out[1] * g];
+      o.push(p1, p2);
+      B(c0, c1, "wall", i % 2 ? aW : aL);
+      B(ap, c1, "tab", 180 - tab);
+    }
+    const labels = [{ name: "Bottom", at: [PL / 2, PW / 2], up: [0, 1] }, { name: "Front", at: [PL / 2, -sL / 3], up: [0, -1] }, { name: "Right", at: [PL + sW / 3, PW / 2], up: [1, 0] },
+      { name: "Back", at: [PL / 2, PW + sL / 3], up: [0, 1] }, { name: "Left", at: [-sW / 3, PW / 2], up: [-1, 0] }];
+    return { outer: o.map((q) => [r3(q[0]), r3(q[1])]), bends, labels, panels: ["base", "front", "right", "back", "left", "tab", "tab", "tab", "tab"] };
   }
   /** 3.410.0: a drawer's outer sleeve - its tube the tray's outside + 1 mm clearance (the tray slides in along its length) */
   function sleeveFor(sp) {

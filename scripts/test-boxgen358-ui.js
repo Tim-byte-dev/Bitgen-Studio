@@ -72,7 +72,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.click('#bgDlg [data-tpl="drawer"]');
     const tpf = await ev(() => { const d = document.getElementById("bgDlg"), v = (k) => { const e = d.querySelector(`[data-bg="${k}"]`); return e.type === "checkbox" ? e.checked : e.value; };
       return { style: v("style"), L: v("L"), sleeve: v("sleeve"), shown: !d.querySelector(".bgsleeve").hidden, n: d.querySelectorAll("[data-tpl]").length }; });
-    check("3.410.0 📐 Templates: six of them; 🗄 Drawer box fills tray 100 × 70 × 30 with ☑ + a sleeve", tpf.n === 6 && tpf.style === "tray" && tpf.L === "100" && tpf.sleeve === true && tpf.shown, tpf);
+    check("3.410.0 📐 Templates: 13 of them (3.413.0: + 7); 🗄 Drawer box fills tray 100 × 70 × 30 with ☑ + a sleeve", tpf.n === 13 && tpf.style === "tray" && tpf.L === "100" && tpf.sleeve === true && tpf.shown, tpf);
     await p.click("#bgMake"); await idle(); await p.waitForTimeout(800);
     const S3 = (await solids()).slice(n1);
     check("…📐 Make: the tray and its drawer sleeve (1 mm bigger than the tray's outside, as long as it)", S3.length === 2 && S3[0].bg.style === "tray" && S3[1].bg.style === "sleeve" && S3[1].bg.L === 72 && S3[1].bg.H === 101, S3.map((x) => x.bg));

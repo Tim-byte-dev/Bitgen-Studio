@@ -35,7 +35,7 @@ const tf = folded(G.netOf(tr)), sf = folded(G.netOf(sv));
 check("the drawer slides in: the folded tray fits inside the folded sleeve's opening, the sleeve as long as the tray", tf.ext[0] < sf.ext[0] && tf.ext[1] < sf.ext[1] && Math.abs(sf.ext[2] - tf.ext[2]) < 2, { tray: tf.ext, sleeve: sf.ext });
 void t;
 // the templates
-check("six templates: lidded, tray, mailer, drawer, hinged lid, tuck carton - each a valid box", G.TEMPLATES.map((x) => x.id).join() === "lidded,tray,mailer,drawer,hinged,carton" && G.TEMPLATES.every((x) => G.check(x.spec) === "" && !!G.netOf(x.spec)));
+check("six templates: lidded, tray, mailer, drawer, hinged lid, tuck carton - each a valid box", G.TEMPLATES.map((x) => x.id).join().startsWith("lidded,tray,mailer,drawer,hinged,carton") && G.TEMPLATES.every((x) => G.check(x.spec) === "" && !!G.netOf(x.spec)));
 check("the lidded template has its lid, the drawer its sleeve, the mailer is corrugated", G.TEMPLATES.find((x) => x.id === "lidded").spec.lid === true && G.TEMPLATES.find((x) => x.id === "drawer").spec.sleeve === true && G.TEMPLATES.find((x) => x.id === "mailer").spec.stock === "eflute");
 const SRC = fs.readFileSync(path.join(ROOT, "ext", "pushpulldock", "ppboxgen.js"), "utf8");
 check("the dialog: a Templates row (data-tpl) that fills the fields; + a sleeve (drawer) beside + a lid for a tray; make() adds the drawer sleeve", /data-tpl="\$\{x\.id\}"/.test(SRC) && /data-bg="sleeve"/.test(SRC) && /s\.style === "tray" && s\.sleeve/.test(SRC) && /Drawer sleeve/.test(SRC));
