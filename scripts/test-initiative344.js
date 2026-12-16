@@ -41,7 +41,7 @@ try {
   M.remember(M.mindDir(N), "Ivy", "we planted the red tulips by the gate", "They will be lovely in spring.", at(9, 0, 11));
   r = await I.compose(core, { name: N, now: at(10), complete: fake('Ivy Inittest' + process.pid + ': "Have the red tulips by the gate come up yet?"') });
   check("compose: ITS OWN LLM, its prompt + what it remembers; the message cleaned (no name, no quotes)", r.ok && seen.llm_file === "ivy.gguf" && /You are Ivy Inittest/.test(seen.messages[0].content) && /red tulips by the gate/.test(seen.messages[1].content) && r.text === "Have the red tulips by the gate come up yet?", { r, m: seen && seen.messages[1].content });
-  const h = fs.readFileSync(path.join(M.mindDir(N), "history", "2026-12-12.hist"), "utf8");
+  const h = fs.readFileSync(path.join(M.mindDir(N), "history", "2026", "12", "2026-12-12.hist"), "utf8") /* 3.431.0 */;
   check("…remembered in its own history (its own line - it spoke first), and logged", /\] Ivy: Have the red tulips/.test(h) && I.stateOf(N).sent.length === 1, h);
   check("…not due again today (once a day), due again tomorrow after 9", !I.due(undefined, at(15)).includes(N) && I.due(undefined, at(9, 30, 13)).includes(N));
   I.setOn(N, false);

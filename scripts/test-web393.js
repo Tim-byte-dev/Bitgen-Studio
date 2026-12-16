@@ -53,7 +53,7 @@ check("checkUrl refuses them (400 - so the 🦊 real browser is never tried eith
       /YOU CAN LOOK THINGS UP ON THE WEB/.test(sys) && /Coles', Woolworths' and Grocerize's pages cannot be read/.test(sys) && /"web_search"/.test(sys) && /"web_read"/.test(sys) && !/web_download|web_media_search|web_gallery|file_|app_/.test(sys), sys.slice(-900));
     check("…she searched (the model's own query) and answered from it, thinking off on every call", queries.join() === "Canberra Day 2027" && r.ok && r.reply === "It's Monday 8 March next year (found on [1]) - want it in the calendar?" && seen.every((o) => o.think === "low"), { queries, r });
     check("…her sources go back on their own ([1] the page she cited) - never pasted into her words", r.sources.length === 1 && r.sources[0].n === 1 && r.sources[0].url === "https://www.cmtedd.act.gov.au/holidays" && !/Sources:/.test(r.reply) && r.searched.length === 1 && r.searched[0].tool === "web_search", r);
-    const day = fs.readdirSync(path.join(M.mindDir(SAM), "history")).map((f) => fs.readFileSync(path.join(M.mindDir(SAM), "history", f), "utf8")).join("\n");
+    const day = M.historyDays(M.mindDir(SAM)).map((d) => fs.readFileSync(d.file, "utf8")).join("\n") /* 3.431.0 */;
     check("…and she remembers where it came from", /looked up on the web: \[1\] ACT public holidays 2027 https:\/\/www\.cmtedd\.act\.gov\.au\/holidays/.test(day));
     // a plain answer: no search, no sources
     step = 1; queries.length = 0;

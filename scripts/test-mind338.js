@@ -77,14 +77,16 @@ try {
   check("…its CONFIRMED knowledge that fits (the rumour it only heard is left out)", /WHAT YOU KNOW FOR SURE/.test(sys) && /coiled shells/.test(sys) && !/alive in the deep sea/.test(sys) && r.knowledge === 1);
   check("…this conversation's recent turns, then what you said", seen.messages.length === 4 && seen.messages[1].content === "morning" && seen.messages[3].content === "remember the ammonite we found? is it still alive somewhere?");
   check("…the reply without the name it copied in front", r.reply === "Of course - but ammonites are long extinct.", r.reply);
-  const today = path.join(H, "2026-12-12.hist"), body = fs.readFileSync(today, "utf8");
+  const today = path.join(H, "2026", "12", "2026-12-12.hist"), body = fs.readFileSync(today, "utf8");   // 3.431.0: years / months / days
   check("REMEMBERED in the original format: history/2026-12-12.hist with its heading, [time] You: / Maya: lines", body.startsWith("Conversation with Maya\nSat Dec 12 2026\n\n") && /\[10:15:00 am\] You: remember the ammonite/.test(body) && /\[10:15:01 am\] Maya: Of course/.test(body), body);
-  let idx = M.parseIndex(fs.readFileSync(path.join(H, "index"), "utf8"));
-  const dl = idx.find((e) => e.id === "2026-12-12");
-  check("…and a day line in history/index with the conversation's keywords (the old lines kept, comments too)", dl && dl.file === "2026-12-12.hist" && dl.keywords.includes("ammonite") && dl.keywords.includes("extinct") && idx.length === 3 && /^# index/.test(fs.readFileSync(path.join(H, "index"), "utf8")), idx);
+  // 3.431.0: the day line is in the MONTH's index (history/2026/12/index); the year / top lines carry its words; the old days moved into
+  // their years and months (the original's 2026-06 folder and the flat 2026-07-27.hist)
+  let idx = M.parseIndex(fs.readFileSync(path.join(H, "2026", "12", "index"), "utf8"));
+  const dl = idx.find((e) => e.id === "2026-12-12"), top = M.parseIndex(fs.readFileSync(path.join(H, "index"), "utf8"));
+  check("…and a day line in history/index with the conversation's keywords (the old lines kept, comments too)", dl && dl.file === "2026-12-12.hist" && dl.keywords.includes("ammonite") && dl.keywords.includes("extinct") && top.some((e) => e.kind === "year" && e.id === "2026" && e.keywords.includes("ammonite")) && fs.existsSync(path.join(H, "2026", "06", "2026-06-10.hist")) && fs.existsSync(path.join(H, "2026", "07", "2026-07-27.hist")) && /^# index/.test(fs.readFileSync(path.join(H, "index"), "utf8")), idx);
   await M.talk(core, { name: NAME, text: "and the trilobite at the museum?", now: new Date(2026, 11, 12, 10, 20, 0), complete: fake("Morocco, I said.") });
   check("…a second talk the same day: the same file appended, the day line's keywords merged; the past MONTH's folder recalled", (fs.readFileSync(today, "utf8").match(/Conversation with/g) || []).length === 1 && /Morocco, I said/.test(fs.readFileSync(today, "utf8"))
-    && M.parseIndex(fs.readFileSync(path.join(H, "index"), "utf8")).find((e) => e.id === "2026-12-12").keywords.includes("trilobite") && /2026-06-10 10:00:00 am\] You: the trilobite/.test(seen.messages[0].content));
+    && M.parseIndex(fs.readFileSync(path.join(H, "2026", "12", "index"), "utf8")).find((e) => e.id === "2026-12-12").keywords.includes("trilobite") && /2026-06-10 10:00:00 am\] You: the trilobite/.test(seen.messages[0].content));
   const mo = M.mindOf(NAME);
   check("mindOf: its LLM, its files, how many days it remembers, its last day, its confirmed knowledge", mo.llm_file === "maya-model.gguf" && mo.files.includes("instructions.gen") && mo.days === 3 && mo.last === "2026-12-12" && mo.knowledge === 1, mo);
   check("an imported character speaks as its old name (charImport keeps bitgen.speaksAs)", /speaksAs: String\(c\.preferredName \|\| c\.firstName/.test(read("lib/charImport.js")));

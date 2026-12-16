@@ -8,7 +8,7 @@ function mount(app) {
       const p = require("../lib/characters").readProfile(String(req.query.name || ""), req.query.project || undefined);
       if (!p) return res.status(404).json({ ok: false, error: "no character " + req.query.name });
       const MEM = require("../lib/charMemory"), dir = require("../lib/characterMind").mindDir(p.name, req.query.project || undefined), q = String(req.query.q || "").slice(0, 400).trim();
-      if (!q) return res.json({ ok: true, name: p.name, counts: MEM.build(dir).counts, hits: [] });
+      if (!q) return res.json({ ok: true, name: p.name, counts: Object.assign(MEM.build(dir).counts, { history: MEM.dayCount(dir) }), hits: [] });   // 3.431.0: history = days
       res.json(Object.assign({ ok: true, name: p.name, q }, MEM.search(dir, q, +req.query.n || 12)));
     } catch (e) { res.status(500).json({ ok: false, error: String(e.message || e) }); }
   });

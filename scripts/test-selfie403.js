@@ -49,7 +49,7 @@ check("charselfie mediaHtml: a picture (opens full size) or a video under the me
     check("…the LLM got her persona (system), her look, the talk so far (user / assistant only) and the selfie ask last",
       seen && seen.messages[0].role === "system" && /YOUR LOOK:/.test(seen.messages[0].content) && /long red hair/.test(seen.messages[0].content)
       && seen.messages.length === 4 && seen.messages[1].content === "how was your day?" && seen.messages[3].content === S.ASK.image && seen.llm_file === "stand-in.gguf", seen && seen.messages.map((m) => m.role));
-    const hist = fs.readdirSync(path.join(M.mindDir(NAME), "history")).filter((f) => /\.hist$/.test(f)).map((f) => fs.readFileSync(path.join(M.mindDir(NAME), "history", f), "utf8")).join("\n");
+    const hist = M.historyDays(M.mindDir(NAME)).map((d) => fs.readFileSync(d.file, "utf8")).join("\n") /* 3.431.0: years / months / days */;
     check("…remembered in her history - you asked, she sent one (what it showed)", /\(a selfie, please\)/.test(hist) && /sent a selfie: a selfie of a 29-year-old woman/.test(hist), hist.slice(0, 400));
     const rv = await S.prompt(core, { name: NAME, kind: "video", now: D, complete: async (y) => { seen = y; return { ok: false, error: "down" }; } });
     check("a video selfie whose LLM failed: the fallback prompt + a line of her own anyway", rv.ok && rv.kind === "video" && /films a short selfie video/.test(rv.prompt) && rv.say === "Here you go!" && rv.byLlm === false && seen.messages[seen.messages.length - 1].content === S.ASK.video, rv);
@@ -76,7 +76,7 @@ check("charselfie mediaHtml: a picture (opens full size) or a video under the me
       && /if \(window\.H3GenNow && window\.H3GenNow\.character\) fd\.append\("character", String\(window\.H3GenNow\.character\)\);/.test(IX)
       && /if \(window\.H3GenOnce\) \{ for \(const it of items\) it\.once = window\.H3GenOnce; window\.H3GenOnce = null; \}/.test(IX)
       // 3.416.0: once.refs (several pictures) - once.ref alone still works
-      && /const once = \(item && item\.once\) \|\| null;[\s\S]{0,300}?once\.ref \? \[once\.ref\] : \[\][\s\S]{0,80}?refs\.unshift\(\.\.\.onceRefs\)/.test(IX) && /\} finally \{\n    window\.H3GenNow = null;\n    if \(onceRefs\.length\) \{ for \(const o of onceRefs\) \{ const i = refs\.indexOf\(o\); if \(i >= 0\) refs\.splice\(i, 1\)/.test(IX));
+      && /const once = \(item && item\.once\) \|\| null;[\s\S]{0,300}?once\.ref \? \[once\.ref\] : \[\][\s\S]{0,400}?refs\.(?:unshift|push)\(\.\.\.onceRefs\)/.test(IX) && /\} finally \{\n    window\.H3GenNow = null;\n    if \(onceRefs\.length\) \{ for \(const o of onceRefs\) \{ const i = refs\.indexOf\(o\); if \(i >= 0\) refs\.splice\(i, 1\)/.test(IX));
     check("✨ quick prompt: 🤳 and 🎥 icon-only buttons, shown only while a character is picked", /id: "qpSelfie", class: "ghost qpicon"[\s\S]{0,400}?text: "🤳", onclick: \(\) => selfie\("image"\)/.test(QC) && /id: "qpVSelfie"[\s\S]{0,400}?text: "🎥", onclick: \(\) => selfie\("video"\)/.test(QC)
       && /SHOTS\.forEach\(\(id\) => \{ const b = \$\(id\); if \(b\) b\.hidden = !S\.who; \}\)/.test(QC) && /const SHOTS = \["qpSelfie", "qpVSelfie", "qpPhoto", "qpVideo"(?:, "qpImm")?\]/.test(QC));   // 3.417.0: + 📷 📹
     check("prompt docker chat: 🤳 / 🎥 beside 💌 (hidden until you talk with someone), wired in pttalk", /id="chatSelfie"[^>]*style="display:none">🤳</.test(DK) && /id="chatVSelfie"[^>]*style="display:none">🎥</.test(DK)

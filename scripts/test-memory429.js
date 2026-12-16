@@ -47,7 +47,7 @@ check("pick: inside the budget, and one kind never crowds the others out (the lo
     SH.setText(dir, bk.id, "Chapter one. A poster must read from three metres. Use one big image and at most seven words in the headline. Contrast matters more than colour.");
     MEM._cache.clear();
     const b1 = MEM.build(dir);
-    check("build: every kind indexed - 13 talk exchanges, the confirmed knowledge only (not the heard rumour), the notes, the book", b1.counts.history === 13 && b1.counts.knowledge === 1 && b1.counts.note === 1 && b1.counts.book === 1 && fs.existsSync(path.join(dir, "memory", "chunks.json")), b1.counts);
+    check("build: every kind indexed - the confirmed knowledge only (not the heard rumour), the notes, the book; 3.431.0: talks by the year / month / day indexes (2 days)", MEM.dayCount(dir) === 2 && !b1.counts.history && b1.counts.knowledge === 1 && b1.counts.note === 1 && b1.counts.book === 1 && fs.existsSync(path.join(dir, "memory", "chunks.json")), b1.counts);
     const b2 = MEM.build(dir);
     check("build again: nothing changed, nothing re-read", b2.changed === 0);
     fs.appendFileSync(path.join(dir, "interests.info"), "chalk lettering | skill | 2026-12-17\n");
@@ -58,7 +58,7 @@ check("pick: inside the budget, and one kind never crowds the others out (the lo
     const f = MEM.find(dir, "what bleed does the cafe poster need?", { budget: 4000, now: D });
     check("find: knowledge (bleed), the book (posters), the talk about the cafe - not the weekend chatter", f.knowledge.some((k) => /3 mm bleed/.test(k.text)) && f.books.some((x) => x.title === "The Poster Handbook") && f.history.some((h) => /Riverside Cafe/.test(h.text)) && !f.history.some((h) => /weekend/.test(h.text)) && !f.knowledge.some((k) => /9 mm/.test(k.text)), f);
     const s = MEM.search(dir, "typography", 5);
-    check("search (the 🔎): hits with where they come from", s.hits[0] && s.hits[0].src === "note" && /vintage typography/.test(s.hits[0].text) && s.counts.history === 13, s);
+    check("search (the 🔎): hits with where they come from", s.hits[0] && s.hits[0].src === "note" && /vintage typography/.test(s.hits[0].text) && s.counts.history === 2, s);
     // the talk reads it (a stand-in LLM sees the prompt)
     let seen = null; const complete = async (o) => { seen = o; return { ok: true, text: "3 mm all round." }; };
     const t = await M.talk({ BASE: ROOT }, { name: NAME, text: "remind me - what bleed should the Riverside Cafe poster have?", now: D, web: false, complete });

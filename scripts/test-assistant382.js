@@ -55,7 +55,7 @@ const NAME = "Asst382 Test", OTHER = "Asst382 Other", ENS = "Asst382 Ensure";
       && r.suggestions[0].start === "2026-12-16T11:00" && r.suggestions[0].end === "2026-12-16T11:30", r);
     check("…nothing goes into the calendar by itself (Tim agrees first)", !S.range("2026-12-14", "2026-12-21").some((o) => o.title === "Haircut"));
     const mind = M.mindOf ? M.mindOf(NAME) : null, histDir = path.join(Ch.charDir(NAME), "bitgen", "history");
-    const hist = fs.existsSync(histDir) ? fs.readdirSync(histDir).filter((f) => /\.hist$/.test(f)).map((f) => fs.readFileSync(path.join(histDir, f), "utf8")).join("\n") : "";
+    const hist = fs.existsSync(histDir) ? M.historyDays(path.dirname(histDir)).map((d) => fs.readFileSync(d.file, "utf8")).join("\n") : "";   // 3.431.0: years / months / days
     check("…it remembers what it suggested (in its own history)", /suggested for the calendar: Haircut - Wed 16 Dec, 11:00 am - 11:30 am/.test(hist), { hist: hist.slice(-400), mind: !!mind });
     seen = null;
     const r2 = await M.talk({ BASE: ROOT, llmPaths: () => ({ dir: os.tmpdir() }) }, { name: OTHER, text: "hello", turns: [], now: NOW, complete });

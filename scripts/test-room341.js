@@ -52,7 +52,7 @@ try {
   r = await R.turn(core, { seats: [A, B], topic: "the harbour", lines, now: new Date(now.getTime() + 5000), complete: fake("Too many boats. My cousin says it floods.") });
   check("the next turn: Ben (after Ada), on HIS OWN LLM, Ada's line as hers ('Ada …: I like it.')",
     r.ok && r.name === B && seen.llm_file === "ben.gguf" && /You are Ben Roomtest/.test(seen.messages[0].content) && seen.messages.some((m) => m.role === "user" && new RegExp(A + ": I like it\\.").test(m.content)), seen && seen.messages);
-  const ha = fs.readFileSync(path.join(M.mindDir(A), "history", "2026-12-12.hist"), "utf8"), hb = fs.readFileSync(path.join(M.mindDir(B), "history", "2026-12-12.hist"), "utf8");
+  const ha = fs.readFileSync(path.join(M.mindDir(A), "history", "2026", "12", "2026-12-12.hist"), "utf8"), hb = fs.readFileSync(path.join(M.mindDir(B), "history", "2026", "12", "2026-12-12.hist"), "utf8") /* 3.431.0 */;
   check("every seated character remembers the room in its OWN history (Tim = You, itself by its own name, the other by name), with the index",
     /You: What do you two think of the new harbour\?/.test(ha) && /\] Ada: I like it\./.test(ha) && new RegExp(B + ": Too many boats").test(ha)
     && /You: What do you two think/.test(hb) && new RegExp(A + ": I like it\\.").test(hb) && /\] Ben: Too many boats/.test(hb) && /harbour/.test(fs.readFileSync(path.join(M.mindDir(A), "history", "index"), "utf8")), { ha, hb });

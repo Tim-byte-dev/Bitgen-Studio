@@ -103,7 +103,7 @@ const KN = "Kev Designtest407", CN = "Lena Cheftest407", PN = "Bob Plaintest407"
     check("talk: a character's prompt has THE TEAM - the designer and the chef with their specialities", /THE TEAM/.test(seen) && /Kev Designtest407\): graphic designer/.test(seen) && /Lena \(Lena Cheftest407\): chef - recipes/.test(seen), seen.slice(-1500));
     check("talk: no other character's persona or notes in it", !/PLAIN-SECRET/.test(seen.replace(/WHO YOU ARE:[\s\S]*?\n\n/, "")) && !/Designtest407\. You are a graphic designer/.test(seen));
     check("talk: the HANDOFF line comes back as handoff {to, speaks}, never in the reply", r1.ok && r1.handoff && r1.handoff.to === KN && r1.handoff.speaks === "Kev" && r1.reply === "Not my thing, mate - Kev's the designer.", r1);
-    const h1 = fs.readFileSync(path.join(M.mindDir(PN), "history", fs.readdirSync(path.join(M.mindDir(PN), "history")).find((f) => f.endsWith(".hist"))), "utf8");
+    const h1 = fs.readFileSync(M.historyDays(M.mindDir(PN))[0].file, "utf8") /* 3.431.0 */;
     check("talk: its history remembers it sent Tim on", /\(sent Tim to Kev\)/.test(h1));
     // 2. the designer is asked Tim's own words, told who sent him, and starts the design
     const r2 = await M.talk(core, { name: KN, text: "can you make me a logo for Tiger Art?", turns: [], from: "Bob", web: false,
@@ -112,7 +112,7 @@ const KN = "Kev Designtest407", CN = "Lena Cheftest407", PN = "Bob Plaintest407"
     check("talk (the designer): no Sam things in his prompt - no calendar, mail, texts, location or maps", !/TIM'S CALENDAR|WHERE TIM IS|maps_route|Tim's mail|texts and calls \(/.test(seen.replace(/Tim's executive assistant[^\n]*/g, "")));
     check("talk (the designer): the DESIGN line comes back as design {brief, llm = HIS model, who}, not in the reply",
       r2.ok && r2.design && /^a logo for Tiger Art/.test(r2.design.brief) && r2.design.llm === "stand-in-kev.gguf" && r2.design.who === KN && r2.reply === "Sure - something bold with a tiger stripe." && !r2.handoff, r2);
-    const h2 = fs.readFileSync(path.join(M.mindDir(KN), "history", fs.readdirSync(path.join(M.mindDir(KN), "history")).find((f) => f.endsWith(".hist"))), "utf8");
+    const h2 = fs.readFileSync(M.historyDays(M.mindDir(KN))[0].file, "utf8") /* 3.431.0 */;
     check("talk (the designer): his history has Tim's words + who sent him, and the design he started", /You: can you make me a logo for Tiger Art\? \(Bob sent Tim to you with this\)/.test(h2) && /\(started the design in bitGen: a logo for Tiger Art/.test(h2), h2);
     // 3. no bouncing: a reply that hands straight back to who sent Tim is ignored
     const r3 = await M.talk(core, { name: KN, text: "and the website?", turns: [], from: "Bob", web: false, complete: async () => ({ ok: true, text: "Hmm.\nHANDOFF: Bob" }) });

@@ -53,7 +53,7 @@ check("fallback for Tim's shots: taken by a friend from a few metres away", /a p
     const A = fs.readFileSync(path.join(dir, "assets.info"), "utf8"), W = fs.readFileSync(path.join(dir, "wardrobe.info"), "utf8");
     check("…assets.info / wardrobe.info: dated lines (the original bitGen's text | detail | date), the old lines kept", /a blue hatchback \| 2015/.test(A) && /a surfboard \| bought today, 7 ft \| 2026-12-1\d/.test(A) && /new bike \| said in a talk \| 2026/.test(A)
       && /denim jacket/.test(W) && /yellow raincoat \| said in a talk/.test(W), [A, W]);
-    const hist = fs.readdirSync(path.join(dir, "history")).filter((f) => /\.hist$/.test(f)).map((f) => fs.readFileSync(path.join(dir, "history", f), "utf8")).join("\n");
+    const hist = require(path.join(ROOT, "lib", "characterMind.js")).historyDays(dir).map((d) => fs.readFileSync(d.file, "utf8")).join("\n") /* 3.431.0: years / months / days */;
     check("…remembered: \"(now in my assets: a surfboard; …)\"", /now in my assets: a surfboard/.test(hist) && /wardrobe: yellow raincoat/.test(hist), hist.slice(-400));
     const r2 = await M.talk(core, { name: NAME, text: "and now?", turns: [], now: D, complete: async () => ({ ok: true, text: "Still riding my bike around, surfboard under my arm." }) });
     check("…the next time it is hers: nothing added again", r2.ok && r2.owned.length === 0, r2.owned);
@@ -64,7 +64,7 @@ check("fallback for Tim's shots: taken by a friend from a few metres away", /a p
     check("📷 Tim takes her photo: the photo ask, NEVER CHANGES in her look, the shot says the same person + her look",
       rp.ok && rp.shot === "photo" && s2.messages[s2.messages.length - 1].content === S.ASK.photo && /NEVER CHANGES: your face, body, hair \(its colour, length and style\) and head are always the same/.test(s2.messages[0].content)
       && /Always the same 31-year-old woman every time: short silver pixie cut, tall \(her face, body, hair and head exactly as in the reference pictures\)/.test(rp.prompt) && /Right now: wearing /.test(rp.prompt), rp.prompt);
-    const hist2 = fs.readdirSync(path.join(dir, "history")).filter((f) => /\.hist$/.test(f)).map((f) => fs.readFileSync(path.join(dir, "history", f), "utf8")).join("\n");
+    const hist2 = require(path.join(ROOT, "lib", "characterMind.js")).historyDays(dir).map((d) => fs.readFileSync(d.file, "utf8")).join("\n") /* 3.431.0: years / months / days */;
     check("…remembered as Tim took a photo of her", /\(Tim took a photo of them\)/.test(hist2));
     const rv = await S.prompt(core, { name: NAME, kind: "video", shot: "photo", turns: [], now: D, complete: async (y) => { s2 = y; return { ok: false }; } });
     check("📹 Tim films her (LLM down): the film ask, the fallback filmed by a friend, her line", rv.ok && s2.messages[s2.messages.length - 1].content === S.ASK.film && /is filmed by a friend/.test(rv.prompt) && rv.say === "Okay, rolling!", rv);

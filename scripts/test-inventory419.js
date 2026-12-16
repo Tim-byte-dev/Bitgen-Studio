@@ -65,7 +65,7 @@ check("block: the titles, the excerpts, the SHELF: rule", /YOUR BOOKSHELF/.test(
     const r3 = await talk("let's get groceries", 230, "Got bread and milk for the week.\nGOT: a loaf of bread, 2 litres of milk | kitchen\nSPENT: $7.80 | groceries");
     const inv = fs.readFileSync(path.join(dir, "inventory.info"), "utf8");
     check("bought: bread + milk added (kitchen), $20 - $7.80 = $12.20; remembered as (inventory: …)", /bread \| 1 loaf · kitchen/.test(inv) && /milk \| 2 litres · kitchen/.test(inv) && /cash \| \$12\.20 · wallet/.test(inv) && r3.inventory.done.length === 3, inv);
-    const hist = fs.readdirSync(path.join(dir, "history")).filter((f) => /\.hist$/.test(f)).map((f) => fs.readFileSync(path.join(dir, "history", f), "utf8")).join("\n");
+    const hist = require(path.join(ROOT, "lib", "characterMind.js")).historyDays(dir).map((d) => fs.readFileSync(d.file, "utf8")).join("\n") /* 3.431.0: years / months / days */;
     check("…the history keeps what changed", /\(inventory: \+1 loaf bread; \+2 litres milk; -\$7\.80 cash \(groceries\)\)/.test(hist), hist.slice(-300));
     const r4 = await talk("treat yourself!", 240, "Ha, I'd buy a cake but I'm saving.\nSPENT: $50 | a cake");
     check("spending more than it has: only what it had ($12.20) and the short reported", /had only \$12\.20/.test(r4.inventory.short.join()) && !/cash \|/.test(fs.readFileSync(path.join(dir, "inventory.info"), "utf8")), r4.inventory);

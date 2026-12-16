@@ -80,7 +80,7 @@ const C = { home: "12 Example St, Ainslie ACT 2602", work: "1 College Rd, Bruce 
       check("her prompt: maps_route among her tools, WHERE TIM IS (his phone's position for this question, home, work)", /"maps_route"/.test(sys) && /WHERE TIM IS: Tim is asking from his phone, which is at -35\.280900,149\.130000/.test(sys) && /Tim's home: 12 Example St/.test(sys), sys.slice(-900));
       check("the tool's answer to her: Google's route + the legs, the link shown under her answer (not pasted)", /TOOL RESULT maps_route \(Google Routes API\)/.test(res) && /bus R3 to City from Ainslie Shops at 8:42 am/.test(res) && /do not paste it/.test(res), res);
       check("her answer + a 🗺 button (label, Google Maps URL, the summary) - no web sources", t.ok && /8:42/.test(t.reply) && t.maps.length === 1 && t.maps[0].label === "City Interchange by bus / light rail" && /travelmode=transit/.test(t.maps[0].url) && /31 mins/.test(t.maps[0].summary) && !t.sources.length, t);
-      const hist = fs.readdirSync(path.join(M.mindDir(SAM), "history")).map((f) => fs.readFileSync(path.join(M.mindDir(SAM), "history", f), "utf8")).join("\n");
+      const hist = M.historyDays(M.mindDir(SAM)).map((d) => fs.readFileSync(d.file, "utf8")).join("\n") /* 3.431.0 */;
       check("she remembers the route - never where Tim was (no coordinates in her memory)", /\(routes: City Interchange by bus \/ light rail - 31 mins/.test(hist) && !/-35\.28|149\.13/.test(hist));
     } finally { try { Ch.remove(SAM); } catch (e) { /* gone */ } }
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }

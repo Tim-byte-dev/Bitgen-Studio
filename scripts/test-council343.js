@@ -60,7 +60,7 @@ try {
     v.council.map((t) => t.role).join() === "planner,critic,planner,critic,critic" && /give the size/.test(v.council[1].text) && /OK - the plan is good to go/.test(v.council[3].text) && v.verdict === true, v.council);
   const md = G.planMd(G.RUNS.get(s.id));
   check("plan.md has the 🏛 Council section", /## 🏛 Council/.test(md) && /\*\*Pia Counciltest\d+\*\* \(planner\)/.test(md));
-  const hp = fs.readFileSync(path.join(M.mindDir(P), "history", M.historyDays(M.mindDir(P)).pop().file.split(path.sep).pop()), "utf8");
+  const hp = fs.readFileSync(M.historyDays(M.mindDir(P)).pop().file, "utf8") /* 3.431.0 */;
   check("both characters remember the council in their own histories (the goal from Tim, the plans, the critic's words)", /You: A goal for the council: make a poster for the fair/.test(hp) && /step 1 is too vague/.test(hp) && /\] Pia: new doc 800x600|\] Pia: \(my plan\)|\] Pia: 1\. new doc/.test(hp), hp.slice(0, 600));
   // without the council: the single planner as before
   const calls2 = []; const s2 = G.start(core, { goal: "x", llm_file: "solo.gguf", complete: async (o) => { calls2.push(o.llm_file); return { ok: true, text: '{"steps":[{"do":"a","check":"b"}]}' }; }, turn, dir: "", ask: async () => true });

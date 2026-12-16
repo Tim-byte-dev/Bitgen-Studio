@@ -15885,6 +15885,23 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📒 A specialist's history by year, month and day - and your reference pictures first (3.431.0)
+
+**Your reference pictures first.** When you have pictures in the reference images, a character's 🤳 🎥 📷 📹 uses YOURS first and theirs after
+(before, theirs went in front). Yours stay in the reference images afterwards.
+
+**History as the thesis keeps it.** Each character's talks are kept one file per day, in a folder per year and month:
+
+- `history/2026/12/2026-12-17.hist` - the day itself (the original bitGen's day file, unchanged)
+- `history/2026/12/index` - the **monthly index**: a line per day, with its words
+- `history/2026/index` - the **yearly index**: a line per month, with every word of its days
+- `history/index` - the top index: a line per year
+
+Every line points at what holds the memory. A recall walks DOWN only the years, months and days whose words fit the question (and keeps
+the latest days too), so it reads the same handful of files whether the history is one day or a hundred years - a word said once 75 years
+ago still leads to its day. An existing flat history (and an imported character's old month folders) is moved into this shape on its
+first use; the old index is kept as `index.before-3.431`. 📚 Knowledge ▸ 🔎 counts the days remembered.
+
 ## 🏷 Wardrobe and asset ids, CFG / steps and ☑ Use their model settings (3.430.0)
 
 **Every 👗 wardrobe and 🎒 asset line has an id** (shown beside it: *#w4k2pq*) - ten black dresses are ten things. Give each its own

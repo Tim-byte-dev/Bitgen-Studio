@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.431.0": [
+      {
+        "id": "refs-first",
+        "text": "Put a picture of your own in the reference images, then a character's 🤳 / 🎥 / 📷 / 📹: your picture is used first (the console says \"your 1 reference picture first, then …'s\"), and it is still there afterwards",
+        "where": "the reference images · ✨ quick prompt ▸ 🤳 🎥 📷 📹"
+      },
+      {
+        "id": "history-years",
+        "text": "Talk with Kevin or Sam (an imported character too): their history folder becomes history/<year>/<month>/<date>.hist with an index in each (top = years, year = months, month = days); ask about something from months ago - it is remembered; 📚 Knowledge ▸ 🔎 counts days",
+        "where": "the character's bitgen/history folder · the chat · ✏ ▸ 📚 Knowledge ▸ 🔎"
+      }
+    ],
     "3.430.0": [
       {
         "id": "item-ids",
