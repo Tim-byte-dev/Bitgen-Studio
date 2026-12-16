@@ -108,6 +108,11 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const tp = await ev(async () => { const r = await window.PPNet.print("pdf", "a4"); const d = window.__dl[window.__dl.length - 1]; const PLb = window.PDFLib; const doc = await PLb.PDFDocument.load(await (await fetch(d.href)).arrayBuffer());
       const pg = doc.getPage(0), cs = pg.node.Resources().lookup(PLb.PDFName.of("ColorSpace")); return { r, n: doc.getPageCount(), w: Math.round(pg.getWidth() / 72 * 25.4), spots: cs ? cs.keys().map(String) : [] }; });
     check("3.412.0 🖨 ▸ .pdf over A4: A4 pages (one per tile), the cut lines and folds in the spot colours /Dieline and /Creases", tp.r && tp.r.sheet === "a4" && tp.n === tp.r.pages && tp.n >= 1 && [210, 297].includes(tp.w) && tp.spots.includes("/Dieline") && tp.spots.includes("/Creases"), tp);
+    // 3.413.0: several copies nested on A4 - the user's own count in the app's box
+    const nprom = ev(async () => { const r = await window.PPNet.copiesPrint("a4"); const d = window.__dl[window.__dl.length - 1]; const doc = await window.PDFLib.PDFDocument.load(await (await fetch(d.href)).arrayBuffer()); return { r, n: doc.getPageCount() }; });
+    await p.waitForSelector("#askdlg[open]"); await p.fill("#ask_input", "6"); await p.click("#ask_ok");
+    const ns = await nprom;
+    check("3.413.0 🖨 ▸ several copies on A4 (6 typed): nested, as many A4 pages as the copies need, the result says per sheet", ns.r && ns.r.nest && ns.r.nest.copies === 6 && ns.n === ns.r.nest.sheets && ns.r.nest.perSheet >= 1 && ns.n === Math.ceil(6 / ns.r.nest.perSheet), ns);
     const png = await ev(async () => { const r = await window.PPNet.print("png"); const d = window.__dl[window.__dl.length - 1]; const buf = new Uint8Array(await (await fetch(d.href)).arrayBuffer()); return { r, head: buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47, size: buf.length }; });
     check("🖨 .png at 300 dpi", png.head && png.r.dpi === 300 && png.size > 5000, png);
     await ev(() => { document.getElementById("pnSide").value = "under"; document.getElementById("pnSide").dispatchEvent(new Event("change")); });

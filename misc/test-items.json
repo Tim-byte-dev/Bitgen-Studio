@@ -1,6 +1,18 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.413.0": [
+      {
+        "id": "box-templates-2",
+        "text": "📏 Sketcher ▸ 📐 Box generator ▸ Templates: 🚚 Shipping carton (four flaps top and bottom), 🍕 Pizza box, 👟 Shoe box, 🍾 Bottle box, 💍 Jewellery drawer, 🔺 Pyramid gift box, 🎲 Cube box - 📐 Make, then ▤ ▸ 📦 Net & mockup folds each shut",
+        "where": "📏 Sketcher ▸ Shapes ▸ 📐"
+      },
+      {
+        "id": "nest-copies",
+        "text": "A small box's 📦 Net & mockup ▸ 🖨 Print ▸ .pdf - several copies on A4 sheets… ▸ type 6: as many nets to an A4 as fit (turned when more fit), as many sheets as needed",
+        "where": "📦 Net & mockup ▸ 🖨 Print"
+      }
+    ],
     "3.412.0": [
       {
         "id": "prepress-tiles",

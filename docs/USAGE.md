@@ -15885,6 +15885,18 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📐 More box templates · 🖨 several copies on a sheet (3.413.0)
+
+**📐 Box generator ▸ Templates** has seven more: 🚚 **Shipping carton** (the regular slotted carton - four flaps top and bottom, half
+the width deep so the long ones meet in the middle; taped shut), 🍕 **Pizza box** (a flat hinged box in corrugated), 👟 **Shoe box**
+(a tray and its lid in board), 🍾 **Bottle box** (a tall tuck end carton), 💍 **Jewellery drawer** (a small tray and its sleeve),
+🔺 **Pyramid gift box** (four triangles on the base with glue tabs - the fold angles worked out from its height) and 🎲 **Cube box**.
+Two new styles come with them: **Shipping carton (RSC, flaps)** and **Pyramid (glued)**.
+
+**🖨 Print ▸ .pdf - several copies on A4 / A3 sheets…** - for small boxes: type how many, and the net goes onto the sheets as many
+times as fit (turned 90° when more fit that way, 4 mm apart, inside an 8 mm margin), on as many sheets as the copies need - each
+with its own cut (Dieline) and fold (Creases) lines.
+
 ## 🖨 Printing a box net: spot-colour dielines and big nets over A4 / A3 (3.412.0)
 
 📏 Sketcher ▸ a box ▸ ▤ ▸ **📦 Net & mockup** ▸ **🖨 Print**:

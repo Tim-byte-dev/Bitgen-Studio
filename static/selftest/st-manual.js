@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.413.0", "box-templates-2", "test-boxtpl413 folds every new style shut; test-boxgen358-ui clicks the Templates row (13 of them); looking at the mockups is for a person");
+  M("3.413.0", "nest-copies", "test-net356-ui prints 6 copies on A4 (typed in the app's box) and counts the pages; test-nest413 checks every copy is inside the sheet and apart");
   M("3.412.0", "prepress-tiles", "taping printed sheets together is for a person - test-net356-ui prints over A4 (A4 pages, one per tile); test-prepress412 checks the tiles cover the net");
   M("3.412.0", "prepress-spots", "needs a PDF viewer with an output preview or a print shop - test-prepress412 and test-net356-ui read the /Dieline and /Creases spot colours back from the .pdf");
   M("3.411.0", "litho-maker", "printing it and holding it to a light is for a person - test-litho411-ui gives the dialog a picture, checks the backlit preview, saves the .stl and puts it into the model; test-litho411 checks every shape is one closed solid at the right size");

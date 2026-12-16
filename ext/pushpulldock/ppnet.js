@@ -13,6 +13,7 @@
  *     picture, page = the net + bleed + a margin) or a 300 dpi .png - print it on the stock, then cut along the lines.
  *     3.412.0 (packaging step 5, part 1 - ppprepress.js): the .pdf's cut lines are the spot colour "Dieline" and its folds "Creases"
  *     (what a print shop's cutter reads); 🖨 ▸ .pdf over A4 / A3 / Letter tiles a big net (overlap band, crosses, A1 … labels).
+ *     3.413.0: 🖨 ▸ several copies on A4 / A3 - the net nested as many to a sheet as fit (turned 90° when more fit), print(fmt, sheet, copies).
  *   The artwork lives on the solid (so.net {src, x, y, w, h, rot, side, bleed, stock}) - an undo step, no rebuild.
  *   Pure (Node: scripts/test-net356.js): splitNet, foldMats, apply, bboxOf, fitArt, pageOf, earClip, onBend.
  */
@@ -392,7 +393,8 @@
   /* ---- print */
   /** the faces a print sheet has: both when the image editor designed them (3.357.0: the outside, then the inside), else the artwork's face */
   function printFaces() { if (ST.faces) { const o = outsideOf(ST.raw.bends), i = o === "top" ? "under" : "top"; return [o, i].filter((f) => ST.faces[f]); } return [ST.art.side === "under" ? "under" : "top"]; }
-  async function print(fmt, sheetIn) {
+  async function print(fmt, sheetIn, copiesIn) {
+    const copies = Math.max(1, Math.min(500, Math.round(+copiesIn || 1)));   // 3.413.0: nested copies on a sheet
     const sheet = ["a4", "a3", "letter"].includes(sheetIn) ? sheetIn : "fit";   // 3.412.0: tiled sheets
     const box = bboxOf(ST.raw.polys), pg = pageOf(box, ST.art.bleed, 10), faces = printFaces(), name = String(ST.so.name).replace(/[^\p{L}\p{N} ._-]+/gu, "_") + " print";
     const out = ST.faces ? outsideOf(ST.raw.bends) : null, word = (f) => (out ? (f === out ? " outside" : " inside") : "");
@@ -407,19 +409,27 @@
       const PL = root.PDFLib || (await new Promise((ok, no) => { const s = el("script"); s.src = "/static/vendor/pdf-lib.min.js"; s.onload = () => ok(root.PDFLib); s.onerror = () => no(new Error("pdf-lib could not load")); doc.head.appendChild(s); }));
       const pt = 72 / 25.4, pdf = await PL.PDFDocument.create(), RP = root.PPPrepress;
       // 3.412.0: one page the size of the net, or tiled over A4 / A3 / Letter (ppprepress.js tiles)
-      const TL = sheet !== "fit" && RP ? RP.tiles(pg, sheet, { overlap: 10, margin: 8 }) : null, spots = [];
-      for (const face of faces) for (const tt of (TL ? TL.tiles : [null])) {
-      const pw = TL ? TL.sheet.w : pg.w, ph = TL ? TL.sheet.h : pg.h, dx = TL ? TL.margin - tt.x0 : 0, dy = TL ? TL.margin - tt.y0 : 0;
-      const page = pdf.addPage([pw * pt, ph * pt]), mir = face === "under";
-      if (ST.img || (ST.faces && ST.faces[face])) {   // the artwork + its bleed as a 300 dpi picture under the vector lines
+      // 3.413.0: copies > 1 on A4 / A3 / Letter = the net NESTED several times a sheet (ppprepress.js nest), else tiles
+      const NE = copies > 1 && sheet !== "fit" && RP ? RP.nest({ w: pg.w, h: pg.h }, sheet, copies, { gap: 4, margin: 8 }) : null;
+      if (NE && NE.error) throw new Error(NE.error);
+      const TL = !NE && sheet !== "fit" && RP ? RP.tiles(pg, sheet, { overlap: 10, margin: 8 }) : null, spots = [], pngs = {};
+      for (const face of faces) for (const tt of (NE ? Array.from({ length: NE.sheets }, (_, i) => ({ nestSheet: i })) : TL ? TL.tiles : [null])) {
+      const pw = NE ? NE.sheet.w : TL ? TL.sheet.w : pg.w, ph = NE ? NE.sheet.h : TL ? TL.sheet.h : pg.h, dx = TL ? TL.margin - tt.x0 : 0, dy = TL ? TL.margin - tt.y0 : 0;
+      const page = pdf.addPage([pw * pt, ph * pt]), mir = face === "under", stroke = RP ? RP.spots(PL, pdf, page) : null;
+      if ((ST.img || (ST.faces && ST.faces[face])) && !pngs[face]) {   // the artwork + its bleed as a 300 dpi picture under the vector lines (embedded once a face)
         const k = Math.min(300 / 25.4, 9000 / Math.max(pg.w, pg.h)), cv = doc.createElement("canvas"); cv.width = Math.round(pg.w * k); cv.height = Math.round(pg.h * k);
         drawNet(cv.getContext("2d"), k, pg, { art: true, lines: false, face });
-        const png = await pdf.embedPng(await (await new Promise((ok) => cv.toBlob(ok, "image/png"))).arrayBuffer()); page.drawImage(png, { x: dx * pt, y: dy * pt, width: pg.w * pt, height: pg.h * pt });
+        pngs[face] = await pdf.embedPng(await (await new Promise((ok) => cv.toBlob(ok, "image/png"))).arrayBuffer());
       }
-      const X = (x) => ((mir ? pg.w - (x + pg.ox) : x + pg.ox) + dx) * pt, Y = (y) => (y + pg.oy + dy) * pt, rgb = (h) => PL.rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
-      const seg = (a, b, col, w, dash) => page.drawLine({ start: { x: X(a[0]), y: Y(a[1]) }, end: { x: X(b[0]), y: Y(b[1]) }, thickness: w * pt, color: rgb(col), dashArray: dash ? dash.map((d) => d * pt) : undefined });
+      for (const pl of (NE ? NE.place.filter((q) => q.sheet === tt.nestSheet) : [null])) {
+      const png = pngs[face];
+      if (png) page.drawImage(png, !pl ? { x: dx * pt, y: dy * pt, width: pg.w * pt, height: pg.h * pt } : pl.rot ? { x: (pl.x + pg.h) * pt, y: pl.y * pt, width: pg.w * pt, height: pg.h * pt, rotate: PL.degrees(90) } : { x: pl.x * pt, y: pl.y * pt, width: pg.w * pt, height: pg.h * pt });
+      // the net page's (u, v) mm -> the sheet's: shifted into a tile, or a nested copy's cell (turned 90° counter-clockwise)
+      const T2 = (u, v) => (pl ? (pl.rot ? [pl.x + pg.h - v, pl.y + u] : [pl.x + u, pl.y + v]) : [u + dx, v + dy]);
+      const P2 = (q) => { const m = T2(mir ? pg.w - (q[0] + pg.ox) : q[0] + pg.ox, q[1] + pg.oy); return [m[0] * pt, m[1] * pt]; }, rgb = (h) => PL.rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
+      const seg = (a, b, col, w, dash) => page.drawLine({ start: { x: P2(a)[0], y: P2(a)[1] }, end: { x: P2(b)[0], y: P2(b)[1] }, thickness: w * pt, color: rgb(col), dashArray: dash ? dash.map((d) => d * pt) : undefined });
       // 3.412.0: the cut lines as the spot colour "Dieline", the folds as "Creases" (a print shop's cutter reads them; ppprepress.js spots)
-      const P2 = (q) => [X(q[0]), Y(q[1])], stroke = RP ? RP.spots(PL, pdf, page) : null, cuts = [];
+      const cuts = [];
       ST.raw.polys.forEach((pl) => [pl.outer].concat(pl.holes || []).forEach((L) => L.forEach((p, i) => cuts.push([P2(p), P2(L[(i + 1) % L.length])]))));
       if (stroke) {
         stroke("Dieline", cuts, 0.25 * pt, null);
@@ -433,8 +443,10 @@
       }
       const SC = { slit: "#9b30d9", glue: "#2e9e44", score: "#e07a10" }; (ST.raw.seams || []).forEach((sm) => { for (let i = 0; i + 1 < sm.pts.length; i++) seg(sm.pts[i], sm.pts[i + 1], SC[sm.kind] || "#e07a10", 0.3, sm.kind === "score" ? [2, 1] : null); });
       const bl = +ST.art.bleed || 0; [[box.x0, box.y0], [box.x1, box.y0], [box.x0, box.y1], [box.x1, box.y1]].forEach(([x, y]) => { const sx = x === box.x0 ? -1 : 1, sy = y === box.y0 ? -1 : 1; seg([x + sx * (bl + 1), y], [x + sx * (bl + 6), y], "#000000", 0.15); seg([x, y + sy * (bl + 1)], [x, y + sy * (bl + 6)], "#000000", 0.15); });
-      if (TL) {                                     // a tile: the overlap band, registration crosses, its label
-        const ln = (x1, y1, x2, y2, col, w, dash) => page.drawLine({ start: { x: x1 * pt, y: y1 * pt }, end: { x: x2 * pt, y: y2 * pt }, thickness: w * pt, color: rgb(col), dashArray: dash });
+      }
+      if (NE) page.drawText(copies + " copies of " + ST.so.name + " - " + NE.perSheet + " a sheet, sheet " + (tt.nestSheet + 1) + " of " + NE.sheets + (faces.length > 1 ? " (" + face + ")" : "") + " - print at 100 %, cut each one on its lines", { x: 8 * pt, y: 3 * pt, size: 6 });
+      else if (TL) {                                     // a tile: the overlap band, registration crosses, its label
+        const ln = (x1, y1, x2, y2, col, w, dash) => page.drawLine({ start: { x: x1 * pt, y: y1 * pt }, end: { x: x2 * pt, y: y2 * pt }, thickness: w * pt, color: PL.rgb(parseInt(col.slice(1, 3), 16) / 255, parseInt(col.slice(3, 5), 16) / 255, parseInt(col.slice(5, 7), 16) / 255), dashArray: dash });
         const m = TL.margin, A = TL.area, ov = TL.overlap;
         [[m, m], [m + A.w, m], [m, m + A.h], [m + A.w, m + A.h]].forEach(([x, y]) => { ln(x - 4, y, x + 4, y, "#000000", 0.15); ln(x, y - 4, x, y + 4, "#000000", 0.15); });
         if (tt.col < TL.cols - 1) ln(m + A.w - ov, m, m + A.w - ov, m + A.h, "#999999", 0.15, [2 * pt, 2 * pt]);
@@ -444,10 +456,15 @@
       page.drawText(ST.so.name + (out ? (face === out ? " - OUTSIDE" : " - INSIDE (print on the back: turn the sheet over side to side)") : "") + " - print at 100 % (actual size) on the stock, then cut on the black lines; blue = fold up (valley), red = fold down (mountain)" + (mir ? " - mirrored: this is the underside" : ""), { x: 4 * pt, y: 3 * pt, size: 6 });
       }
       pdf.setTitle(ST.so.name + " print"); dl(new Blob([await pdf.save()], { type: "application/pdf" }), name + ".pdf");
-      return { w: pg.w, h: pg.h, pages: pdf.getPageCount(), sheet, tiles: TL ? { cols: TL.cols, rows: TL.rows, landscape: TL.landscape } : null, spots: spots.length > 0 };
+      return { w: pg.w, h: pg.h, pages: pdf.getPageCount(), sheet, tiles: TL ? { cols: TL.cols, rows: TL.rows, landscape: TL.landscape } : null, nest: NE ? { perSheet: NE.perSheet, sheets: NE.sheets, copies } : null, spots: spots.length > 0 };
     };
     try { const r = await (B && B.task ? B.task("🖨 Making the print sheet", work) : work()); ST.lastPrint = Object.assign({ fmt }, r); say("🖨 " + name + "." + fmt + " - " + Math.round(r.w) + " × " + Math.round(r.h) + " mm at 1:1" + (r.dpi ? ", " + r.dpi + " dpi" : "") + (r.pages > 1 ? ", " + r.pages + " sides (outside + inside)" : "") + " (the net + " + (+ST.art.bleed || 0) + " mm bleed + crop marks) - print at 100 %, then cut"); return r; }
     catch (e) { say("🖨 " + (e.message || e)); return null; }
+  }
+  /** 3.413.0: 🖨 ▸ several copies: how many (the app's own box), then nested on the sheets */
+  function copiesPrint(sheet) {
+    const ask = root.H3Ask ? root.H3Ask.text("🖨 Several copies", "How many boxes? (nested as many to a sheet as fit)", "4") : Promise.resolve("4");
+    return ask.then((v) => { const n = Math.round(+v); if (!(n >= 1)) return null; return print("pdf", sheet, n); });
   }
   function dl(blob, name) { const a = el("a"); a.href = URL.createObjectURL(blob); a.download = name; doc.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
   /* ---- the window */
@@ -481,7 +498,7 @@
     $("pnSide").onchange = () => { ST.art.side = $("pnSide").value; ST.texKey++; saveArt("artwork on the " + (ST.art.side === "under" ? "underside" : "top face")); view2d(); mockup(); };
     $("pnBleed").onchange = () => { ST.art.bleed = Math.max(0, Math.min(20, +$("pnBleed").value || 0)); ST.texKey++; saveArt("bleed " + ST.art.bleed + " mm"); view2d(); mockup(); };
     $("pnStock").onchange = () => { ST.art.stock = $("pnStock").value; ST.texKey++; saveArt("stock colour"); view2d(); mockup(); };
-    $("pnPrint").onclick = () => P().menu($("pnPrint"), [{ head: "🖨 Print on the stock - 1:1, then cut" }, { label: ".pdf - artwork + bleed, cut / fold lines, crop marks (print at 100 %)", run: () => print("pdf") }, { label: ".pdf over A4 sheets - a big net in tiles to tape together (home printing)", run: () => print("pdf", "a4") }, { label: ".pdf over A3 sheets (tiled)", run: () => print("pdf", "a3") }, { label: ".pdf over Letter sheets (tiled)", run: () => print("pdf", "letter") }, { label: ".png - the same at 300 dpi", run: () => print("png") }, { label: "▭ Flat pattern only (lines - .dxf / .svg for a cutter)…", run: () => root.PPFlat.menu($("pnPrint"), soNow()) }]);
+    $("pnPrint").onclick = () => P().menu($("pnPrint"), [{ head: "🖨 Print on the stock - 1:1, then cut" }, { label: ".pdf - artwork + bleed, cut / fold lines, crop marks (print at 100 %)", run: () => print("pdf") }, { label: ".pdf over A4 sheets - a big net in tiles to tape together (home printing)", run: () => print("pdf", "a4") }, { label: ".pdf over A3 sheets (tiled)", run: () => print("pdf", "a3") }, { label: ".pdf over Letter sheets (tiled)", run: () => print("pdf", "letter") }, { label: ".pdf - several copies on A4 sheets… (small boxes, nested)", run: () => copiesPrint("a4") }, { label: ".pdf - several copies on A3 sheets…", run: () => copiesPrint("a3") }, { label: ".png - the same at 300 dpi", run: () => print("png") }, { label: "▭ Flat pattern only (lines - .dxf / .svg for a cutter)…", run: () => root.PPFlat.menu($("pnPrint"), soNow()) }]);
     $("pnFrac").oninput = () => { ST.frac = +$("pnFrac").value / 100; mockup(); };
     $("pnPlay").onclick = () => { cancelAnimationFrame(ST.play); const t0 = performance.now(), D = 2600; const f = (t) => { const k = Math.min(1, (t - t0) / D); ST.frac = k; $("pnFrac").value = String(Math.round(k * 100)); mockup(); if (k < 1 && $("pnWin")) ST.play = requestAnimationFrame(f); }; ST.play = requestAnimationFrame(f); };
     const c2 = $("pnNet2d");
@@ -504,5 +521,5 @@
     return w;
   }
   function close() { const w = $("pnWin"); if (!w) return; cancelAnimationFrame(ST.play); if (ST.three) { try { ST.three.R.dispose(); } catch (e) { /* fine */ } } ST.three = null; if (ST.key) doc.removeEventListener("keydown", ST.key, true); if (ST.rs) root.removeEventListener("resize", ST.rs); w.remove(); }
-  root.PPNet = Object.assign({}, pure, { open, close, print, state: ST, setArtSrc, fromEditor, commitFold, mockup, designInEditor, applyFaces });
+  root.PPNet = Object.assign({}, pure, { open, close, print, copiesPrint, state: ST, setArtSrc, fromEditor, commitFold, mockup, designInEditor, applyFaces });
 })(typeof window !== "undefined" ? window : globalThis);

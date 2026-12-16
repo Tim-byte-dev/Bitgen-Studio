@@ -36,7 +36,7 @@ check("every tile of a big net covered (700 × 900 on A3)", cover(R.tiles({ w: 7
   const back = await PL.PDFDocument.load(bytes);
   check("…and it reads back (one page)", back.getPageCount() === 1);
   const NET = rd("ext/pushpulldock/ppnet.js");
-  check("the net's print uses it: Dieline / Creases strokes, 🖨 ▸ .pdf over A4 / A3 / Letter, print(fmt, sheet)", /stroke\("Dieline", cuts/.test(NET) && /stroke\("Creases"/.test(NET) && /print\("pdf", "a4"\)/.test(NET) && /async function print\(fmt, sheetIn\)/.test(NET)
+  check("the net's print uses it: Dieline / Creases strokes, 🖨 ▸ .pdf over A4 / A3 / Letter, print(fmt, sheet)", /stroke\("Dieline", cuts/.test(NET) && /stroke\("Creases"/.test(NET) && /print\("pdf", "a4"\)/.test(NET) && /async function print\(fmt, sheetIn(, copiesIn)?\)/.test(NET)
     && (() => { const s = JSON.parse(rd("ext/pushpulldock/ext.json")).scripts; return s.indexOf("ppprepress.js") === s.indexOf("ppnet.js") - 1; })());
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
