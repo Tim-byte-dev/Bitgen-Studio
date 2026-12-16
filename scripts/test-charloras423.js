@@ -68,7 +68,7 @@ check("page: the \"what it is for\" choices - them, then each line (home, room, 
       /cl = CL\.ofShot\(String\(b\.character\)\.slice\(0, 120\), prompt, "image"\); charLoras = cl\.loras; prompt = CL\.withTriggers\(prompt, cl\.triggers\)/.test(RI) && /const extra = tempLoras\.normalize\(b\.extra_loras\)\.concat\(tempLoras\.normalize\(charLoras\)\)/.test(RI)
       && /if \(window\.H3GenNow && window\.H3GenNow\.character\) body\.character = String\(window\.H3GenNow\.character\)/.test(IX));
     check("the editor: 🧬 LoRAs tab (data-mind=loras) - for, ComfyUI's loras dropdown, weight, pictures / videos, trigger, ✕ Sure?",
-      /data-chtab="chTabLoras"[^>]*>🧬 LoRAs</.test(IX) && /<div id="chTabLoras" class="chtab" data-mind="loras"/.test(IX) && /root\.cmCombo\(combo, inp, \["loras"\], \{ blank: "— pick a LoRA —", title: "Select a LoRA", onChange: save \}\)/.test(CJ) && /mltrig/.test(CJ) && /✕ Sure\?/.test(CJ));
+      /data-chtab="chTabLoras"[^>]*>🧬 (Model &amp; )?LoRAs</.test(IX) && /<div id="chTabLoras" class="chtab" data-mind="loras"/.test(IX) && /root\.cmCombo\(combo, inp, \["loras"\], \{ blank: "— pick a LoRA —", title: "Select a LoRA", onChange: save \}\)/.test(CJ) && /mltrig/.test(CJ) && /✕ Sure\?/.test(CJ));
     check("routes/characterLoras.js mounted from routes/index.js - never server.js", /require\("\.\/characterLoras"\)\.mount\(app\)/.test(RI) && !/characterLoras/.test(SV));
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
   try { Ch.remove(NAME); } catch (e) { /* gone */ }

@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.426.0": [
+      {
+        "id": "char-model",
+        "text": "✏ a character ▸ 🧬 Model & LoRAs ▸ 🎨 Their model: pick the picture style (its family is shown), the checkpoint that worked best, the video style (or ⤓ Use what is set now after a good render). Then set the prompt docker to another style and take a 🤳 / 📷 of them - it is made with THEIR style and checkpoint (the job log says 🎨); a 🎥 uses their video style",
+        "where": "✏ ▸ 🧬 Model & LoRAs ▸ 🎨"
+      }
+    ],
     "3.425.0": [
       {
         "id": "char-train",

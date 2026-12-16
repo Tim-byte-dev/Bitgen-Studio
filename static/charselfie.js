@@ -52,7 +52,7 @@
       if (!pl.needed) return pl.likeness && pl.likeness.photo ? pl.likeness : null;
       note(`📸 ${speaks} has no picture yet - making one from the description first (${pl.style}), then it is ${speaks}'s picture for selfies and videos`);
       const work = async () => {
-        const q = await post("/api/genimage", { prompt: pl.prompt, style_id: pl.style_id, batch: 1 });
+        const q = await post("/api/genimage", { prompt: pl.prompt, style_id: pl.style_id, batch: 1, character: name });   // 3.426.0: their 🎨 checkpoint + 🧬 LoRAs
         const t0 = Date.now();
         for (;;) {
           await sleep(1500);

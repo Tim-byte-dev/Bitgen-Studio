@@ -196,6 +196,7 @@ function mount(app) {
   require("./roleplay").mount(app);   // 3.421.0: 🎭 immersive roleplay - its 🔊 sound cues made / found (lib/roleplay.js)
   require("./photoPrep").mount(app);   // 3.420.0: 🖼 photos for a website - cut out, watermarked, thumbnail + product sizes (lib/photoPrep.js)
   require("./characterLoras").mount(app);   // 3.423.0: 🧬 LoRAs for a character and its things (lib/characterLoras.js)
+  require("./characterModel").mount(app);   // 3.426.0: 🎨 a character's own picture style, checkpoint and video style (lib/characterModel.js)
   require("./characterPictures").mount(app);   // 3.422.0: 📷 pictures of a character's things - assets, home, rooms, places (lib/characterPictures.js)
   require("./characterShelf").mount(app);   // 3.419.0: 📖 a character's bookshelf - links and PDF books (lib/characterShelf.js)
   require("./characterTalk").mount(app);  // 3.338.0: 🗣 talk to a character - its own LLM and memory (lib/characterMind.js)
@@ -591,6 +592,9 @@ function mount(app) {
   // ----------------------------------------------------------- generate
   app.post("/api/generate", upload.array("references", 9), (req, res) => {
     const f = req.body || {};
+    // 3.426.0: 🎨 a character's shot (🎥 📹 - f.character) takes their own video style (lib/characterModel.js)
+    let charModelNote = "";
+    if (f.character) { try { const cm = require("../lib/characterModel").forRequest(String(f.character).slice(0, 120), "video"); if (cm.style_id) f.video_style_id = cm.style_id; charModelNote = cm.note; } catch (e) { charModelNote = ""; } }
     let mode = f.mode || "ref2va";
     let prompt = (f.prompt || "").trim();
     // 2.902.0: PAN 2's JSON caption (left in the prompt box after a PAN 2 render - the OLD video's events) never goes to
@@ -870,6 +874,7 @@ function mount(app) {
     if (frameOp) try { job.log.push("[bitgen-studio] " + frameOp.note); } catch {}
     for (const n of camNotes) try { job.log.push("[camera] " + n); } catch {}      // 2.399.0
     if (bo) try { job.log.push("[bitgen-studio] " + basicOverride.note(bo, "MiniMax H3")); } catch {}   // 2.409.0
+    if (charModelNote) try { job.log.push("[character] " + charModelNote); } catch {}   // 3.426.0
     for (const n of libNotes) try { job.log.push("[refmod] " + n); } catch {}     // 2.588.0
     const notes = [pan2Note, modeNote, speechNote, frameOp && frameOp.note, ...camNotes, ...libNotes].filter(Boolean).join(" · ");
     res.json({ ...core.jobDict(job), ...(notes ? { note: notes } : {}) });
@@ -2070,6 +2075,11 @@ function mount(app) {
     // 3.423.0: 🧬 a character's shot (b.character - static/charselfie.js): its LoRAs and those of the things the prompt names, their trigger words
     let charLoras = [];
     if (b.character) { try { const CL = require("../lib/characterLoras"), cl = CL.ofShot(String(b.character).slice(0, 120), prompt, "image"); charLoras = cl.loras; prompt = CL.withTriggers(prompt, cl.triggers); } catch (e) { charLoras = []; } }
+    // 3.426.0: 🎨 their own picture style + checkpoint (lib/characterModel.js) over the prompt docker's style, Basic Settings' checkpoint
+    // and the 🧩 model manager's pick - a checkpoint that does not fit their style is left out below (modelFit), as Basic Settings' is
+    let charModelNote = "";
+    if (b.character) { try { const cm = require("../lib/characterModel").forRequest(String(b.character).slice(0, 120), "image");
+      if (cm.style_id || cm.model) { delete b.model; delete b.mm_override; } if (cm.style_id) b.style_id = cm.style_id; if (cm.model) b.model = cm.model; charModelNote = cm.note; } catch (e) { charModelNote = ""; } }
     const style = styles.byId(core.STYLES_DIR, String(b.style_id || ""));
     if (!style) return res.status(400).json({
       error: "pick an image style first (Settings → Image)" });
@@ -2148,7 +2158,7 @@ function mount(app) {
     if (b.mm_override === true) styled = Object.assign({}, styled, { mm_override: true });   // 2.518.0: the 🧩 Model manager's selection
     const p = { mode: "image", prompt, style: styled,
                 style_id: style.id, style_name: style.name };
-    if (overrideNote) p.workflow_note = overrideNote;                                  // 2.540.3: shown in the worker log
+    if (overrideNote || charModelNote) p.workflow_note = [charModelNote, overrideNote].filter(Boolean).join(" · ");   // 3.426.0: + their 🎨 model                                  // 2.540.3: shown in the worker log
     /* 2.316.0 (Tim: "show the first image generated, the controlnet
        preprocessor gen and the final generation in the gallery"): Basic
        Settings -> ControlNet ticked = first image -> control map -> final

@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.426.0", "char-model", "test-charmodel426-ui picks their model in the editor and checks a real /api/genimage job takes their style; a render that LOOKS right with their checkpoint needs ComfyUI - for a person");
   M("3.425.0", "char-train", "test-chartrain425-ui makes the job from the editor and opens the trainer on it; a real training run needs ai-toolkit and a GPU - for a person");
   M("3.424.0", "scene-loras", "test-sceneloras424 checks who rides and the three scene paths' code; a scene really rendered with the LoRA needs ComfyUI - for a person");
   M("3.423.0", "char-loras", "test-charloras423-ui adds two in the editor and asks what a shot takes; the LoRAs really shaping a render is for a person with ComfyUI");

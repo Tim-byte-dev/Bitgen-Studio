@@ -15885,6 +15885,22 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎨 A character's own model - picture style, checkpoint, video style (3.426.0)
+
+✏ a character ▸ **🧬 Model & LoRAs ▸ 🎨 Their model** - what worked best for them, kept with them so you don't have to remember it:
+
+- **Picture style** - the family of models their pictures are made with (each style shows its family: SDXL, FLUX …).
+- **Checkpoint** - the model file that suits them (ComfyUI's models folder). Blank = the style's own. A checkpoint that does not fit the
+  style's family is warned about here, and left out of a render (as Basic Settings' is).
+- **Video style** - for their 🎥 / 📹.
+- **Notes** - anything else that worked (*CFG 4, the LoRA at 0.7*).
+- **⤓ Use what is set now** - after a good render, keeps the prompt docker's picture and video style and Basic Settings' checkpoint for them.
+
+Their 🤳 📷 and the portrait made from their description use their picture style and checkpoint - instead of the prompt docker's style,
+Basic Settings' checkpoint and the 🧩 model manager's pick; their 🎥 📹 use their video style. The job log says *🎨 their picture style …*.
+A blank field = the prompt docker's / Basic Settings', as before. StoryBoard scenes keep the board's style (a scene can have several
+characters).
+
 ## 🎓 Train a LoRA from a character's pictures (3.425.0)
 
 ✏ a character ▸ **🧬 LoRAs ▸ 🎓 Train a LoRA from their pictures**:

@@ -16,7 +16,7 @@
 (function (root) {
   "use strict";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const TABS = { assets: "🎒 Assets", home: "🏠 Home & places", shelf: "📖 Bookshelf", loras: "🧬 LoRAs", wardrobe: "👗 Wardrobe", goals: "🎯 Goals", fantasies: "💭 Fantasies", mistakes: "✏ Mistakes", more: "🧠 More notes", knowledge: "📚 Knowledge", history: "🕘 History" };
+  const TABS = { assets: "🎒 Assets", home: "🏠 Home & places", shelf: "📖 Bookshelf", loras: "🧬 Model & LoRAs", wardrobe: "👗 Wardrobe", goals: "🎯 Goals", fantasies: "💭 Fantasies", mistakes: "✏ Mistakes", more: "🧠 More notes", knowledge: "📚 Knowledge", history: "🕘 History" };
   const PH = { "mistakes.info": ["what they got wrong", "what is right"], "assets.info": ["a thing they own", "detail"], "wardrobe.info": ["what they wear", "when / colour / detail"],
     "fantasies.info": ["a daydream", "detail"], "goals.info": ["a goal", "by when / why"], "family.info": ["name", "who they are"], "places.info": ["a place", "how far / what it is"], "accommodation.info": ["what it is (a flat, a house …)", "where / how big / who with"],
     "inventory.info": ["a thing (apples, cash, milk …)", "how many · where (2 · fridge, $85 · wallet)"],   // 3.419.0
@@ -59,7 +59,12 @@
       if (tab === "knowledge") return paintKnowledge(host, await api(`/api/characters/knowledge?name=${q(S.name)}`));
       if (tab === "history") return paintHistory(host, await api(`/api/characters/history?name=${q(S.name)}`), "");
       if (tab === "shelf") return paintShelf(host, await api(`/api/characters/shelf?name=${q(S.name)}`));   // 3.419.0
-      if (tab === "loras") return paintLoras(host, await api(`/api/characters/loras?name=${q(S.name)}`));   // 3.423.0
+      if (tab === "loras") {   // 3.423.0; 3.426.0: 🎨 their own model above the LoRAs
+        const [jl, jm] = await Promise.all([api(`/api/characters/loras?name=${q(S.name)}`), api(`/api/characters/model?name=${q(S.name)}`).catch(() => null)]);
+        host.innerHTML = `<div class="mindmodel"></div><div class="mindlorabox"></div>`;
+        if (jm) paintModel(host.querySelector(".mindmodel"), jm);
+        return paintLoras(host.querySelector(".mindlorabox"), jl);
+      }
       S.notes = await api(`/api/characters/notes?name=${q(S.name)}`);
       paintNotes(host, tab);
     } catch (e) { host.innerHTML = `<div class="hint" style="color:#ff8a80">⚠ ${esc(e.message)}</div>`; }
@@ -261,6 +266,43 @@
       + `<select class="mlkind" aria-label="For">${Object.keys(KIND_LABEL).map((k) => `<option value="${k}"${(l.kind || "both") === k ? " selected" : ""}>${KIND_LABEL[k]}</option>`).join("")}</select>`
       + `<input class="mltrig" type="text" value="${esc(l.trigger || "")}" placeholder="trigger words" title="The words the LoRA was trained on - added to the prompt when it rides" style="width:140px">`
       + `<button type="button" class="ghost gbtn mlrm" title="Remove this LoRA" aria-label="Remove">✕</button></div>`;
+  }
+  /** 3.426.0: 🎨 their own model - the picture style (the family of models), the checkpoint and the video style that worked best for
+   *  them (lib/characterModel.js); a blank one = the prompt docker's / Basic Settings', as before. Saves on change. */
+  const MODEL_CATS = ["checkpoints", "diffusion_models", "unet"];   // Basic Settings' checkpoint list (index.html paintImgCkpt)
+  function paintModel(box, j) {
+    const m = j.model || {}, st = j.styles || { image: [], video: [] };
+    const opts = (L, cur, blank) => `<option value="">${esc(blank)}</option>` + L.map((x) => `<option value="${esc(x.id)}"${x.id === cur ? " selected" : ""}>${esc(x.name)}${x.family ? " - " + esc(x.family) : ""}${x.remote ? " (remote)" : ""}</option>`).join("")
+      + (cur && !L.some((x) => x.id === cur) ? `<option value="${esc(cur)}" selected>${esc(cur)} (gone)</option>` : "");
+    box.innerHTML = `<div class="mmodelbox" style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line,#3a342a)"><b>🎨 Their model</b>`
+      + `<div class="hint dim" style="font-size:11px;margin:2px 0 4px">What worked best for ${esc(S.name)} - their 🤳 🎥 📷 📹 and portrait use these instead of the prompt docker's style and Basic Settings' checkpoint. Blank = those, as before.</div>`
+      + `<div style="display:grid;grid-template-columns:auto 1fr;gap:4px 8px;align-items:center">`
+      + `<label for="mmImg">Picture style</label><select id="mmImg" class="mmimg" title="The family of models their pictures are made with">${opts(st.image, m.image_style, "— the prompt docker's —")}</select>`
+      + `<label for="mmCk">Checkpoint</label><div><div class="mmcombo"></div><input type="text" id="mmCk" class="mmck" placeholder="the style's own (a file in ComfyUI's models folder)" value="${esc(m.image_model || "")}"></div>`
+      + `<label for="mmVid">Video style</label><select id="mmVid" class="mmvid">${opts(st.video, m.video_style, "— the prompt docker's —")}</select>`
+      + `<label for="mmNote">Notes</label><input type="text" id="mmNote" class="mmnote" placeholder="e.g. CFG 4, the 0.7 LoRA weight" value="${esc(m.note || "")}">`
+      + `</div><div style="display:flex;gap:6px;align-items:center;margin-top:4px"><button type="button" class="ghost gbtn mmtake" title="The prompt docker's picture and video style and Basic Settings' checkpoint, as they are set now">⤓ Use what is set now</button>`
+      + `<span class="mmsaid dim" style="font-size:11px"></span></div><div class="mmfit hint" style="font-size:11px"></div></div>`;
+    const said = (t, bad) => { const e = box.querySelector(".mmsaid"); e.textContent = t; e.style.color = bad ? "#ff8a80" : ""; };
+    const fitSay = (f) => { const e = box.querySelector(".mmfit"); e.textContent = f && !f.ok ? "⚠ " + f.why : f && f.family ? "Family: " + f.family + (box.querySelector(".mmck").value ? "" : " - pick a checkpoint of that family, or leave it to the style") : ""; e.style.color = f && !f.ok ? "#ff8a80" : ""; };
+    fitSay(j.fit);
+    const inp = box.querySelector(".mmck"), combo = box.querySelector(".mmcombo");
+    const save = async () => {
+      try { said("saving…"); const r = await api("/api/characters/model", { name: S.name, image_style: box.querySelector(".mmimg").value, image_model: inp.value.trim(), video_style: box.querySelector(".mmvid").value, note: box.querySelector(".mmnote").value });
+        said("✓ saved"); fitSay(r.fit); }
+      catch (e) { said("⚠ " + e.message, true); }
+    };
+    let known = 0; try { known = typeof root.cmFiles === "function" ? (root.cmFiles(MODEL_CATS) || []).length : 0; } catch (e) { known = 0; }
+    if (known && typeof root.cmCombo === "function") { try { root.cmCombo(combo, inp, MODEL_CATS, { blank: "— the style's checkpoint —", title: "Their checkpoint", onChange: save }); inp.style.display = "none"; } catch (e) { combo.style.display = "none"; } }
+    else combo.style.display = "none";
+    box.querySelectorAll(".mmimg, .mmvid, .mmck, .mmnote").forEach((x) => x.addEventListener("change", save));
+    box.querySelector(".mmtake").onclick = async () => {
+      const v = (id) => { const e = root.document.getElementById(id); return e ? String(e.value || "").trim() : ""; };
+      const img = v("styleSel"), vid = v("videoStyleSel"), ck = v("imgCkpt");
+      try { said("saving…"); const r = await api("/api/characters/model", { name: S.name, image_style: img, image_model: ck, video_style: vid });
+        paintModel(box, r); const s2 = box.querySelector(".mmsaid"); s2.textContent = "✓ kept what is set now"; }
+      catch (e) { said("⚠ " + e.message, true); }
+    };
   }
   /** 3.425.0: 🎓 train from: them (their dataset) or a pictured thing; the jobs made from here and how they are doing */
   const STATE = { new: "made - press ▶ Start in the 🎓 LoRA trainer", training: "training…", trained: "✓ trained - in the list above", gone: "the job was deleted" };
