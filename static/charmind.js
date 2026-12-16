@@ -264,7 +264,7 @@
   }
   function paintLoras(host, j) {
     const items = j.items || [];
-    host.innerHTML = `<div class="hint dim" style="margin-bottom:6px">🧬 LoRAs that ride with ${esc(S.name)}'s 🤳 🎥 📷 📹 - their own always; a home / room / place, an asset or pet, an interest when the shot names it (a line of 🎒 Assets, 🏠 Home & places, 🧠 Interests). The trigger words go into the prompt with it.</div>`
+    host.innerHTML = `<div class="hint dim" style="margin-bottom:6px">🧬 LoRAs that ride with ${esc(S.name)}'s 🤳 🎥 📷 📹 and the StoryBoard scenes they are in - their own always; a home / room / place, an asset or pet, an interest when the shot names it (a line of 🎒 Assets, 🏠 Home & places, 🧠 Interests). The trigger words go into the prompt with it.</div>`
       + `<div class="mindloras">${(j.loras || []).map((l) => loraRowHtml(l, items)).join("") || `<div class="hint dim mlnone">No LoRAs yet.</div>`}</div>`
       + `<div style="display:flex;gap:6px;align-items:center;margin-top:6px"><button type="button" class="ghost gbtn mladd">＋ Add a LoRA</button><span class="mindsaved dim" style="font-size:11px"></span></div>`;
     const said = (t, badT) => { const s2 = host.querySelector(".mindsaved"); s2.textContent = t; s2.style.color = badT ? "#ff8a80" : ""; };

@@ -15885,6 +15885,18 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🧬 A character's LoRAs in StoryBoard scenes (3.424.0)
+
+The 🧬 LoRAs of a character (✏ ▸ 🧬 LoRAs) ride with the **StoryBoard scenes** they are in - all three ways a scene renders (the
+character chain, ref2va References, LTX):
+
+- **Who** - the cast you picked for the board (🎬 cast) - everyone in it; with no cast picked, the characters the scene's words **name**
+  (their full name, first name, or what they are called - *Bob* for Robert) - never every character there is.
+- **What** - each one's own LoRAs (video or pictures + videos), plus a thing's / a place's / an interest's when the scene names it (*her
+  red bike*), at most 6 together; their trigger words go into the scene's prompt; the scene's notes / job log list them (*Ann Lee: LoRA
+  chars/ann.safetensors @ 0.8*). Several people = several identity LoRAs - keep their weights modest (0.6 - 0.8).
+- On LTX scenes they ride whatever Basic Settings' Override says - they are the characters', not Basic Settings'.
+
 ## 🧬 LoRAs for a character, its home, places, things, pets and interests (3.423.0)
 
 Character editor ▸ **🧬 LoRAs** - **＋ Add a LoRA**:

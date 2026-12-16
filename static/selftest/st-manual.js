@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.424.0", "scene-loras", "test-sceneloras424 checks who rides and the three scene paths' code; a scene really rendered with the LoRA needs ComfyUI - for a person");
   M("3.423.0", "char-loras", "test-charloras423-ui adds two in the editor and asks what a shot takes; the LoRAs really shaping a render is for a person with ComfyUI");
   M("3.422.1", "shots-queue", "test-queue4221-ui clicks 🤳 + 📹, sees the two held rows, their renders in place, and ✕ on a held one; the real renders are for a person");
   M("3.422.0", "thing-pictures", "test-charpics422-ui picks photos for the Ute and the Kitchen in the Open dialog, 👁 (a stand-in vision model), renames, removes");
