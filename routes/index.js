@@ -266,6 +266,7 @@ function mount(app) {
   require("./scores").mount(app);       // 2.731.0: 🎼 the project's .abc scores for the Music docker's engraved sheet music
   require("./imgupscale").mount(app);   // 2.733.0: ⏫ Enhance on a PICTURE - SeedVR2 / an upscale model / lanczos (lib/imgUpscale.js)
   require("./scene").mount(app);        // 2.515.0: 🧍 cut-out through a shot, 📷 3D camera tracker, 🩹 content-aware fill
+  require("./crossView").mount(app);    // 3.409.0: 🎥 New angle - a clip re-shot from another camera (H3 CrossView-Warp LoRA)
   require("./ueProject").mount(app);    // 2.513.0: 🎮 Load UE project (the bridge plugin put in, Unreal restarted)
   require("./lottie").mount(app);       // 2.512.0: ⤓ Lottie (JSON) export of the picture / text layers
   require("./audioAnalyze").mount(app); // 2.508.0: ♪ a sound's loudness / waveform / spectrum (Audio → keys, Waveform / Spectrum layers, ƒx audio())

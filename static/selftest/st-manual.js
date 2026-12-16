@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.409.0", "angle-map", "test-angle409-ui drags the camera on both maps with a real pointer (azimuth ~90 from above, elevation ~45 from the side) and checks the coverage badge; looking at the shading is for a person");
+  M("3.409.0", "angle-move", "test-angle409-ui picks ↔ Sweep across and waits for the ghost camera's flight (angle_preview); the picture of the flight is for a person");
+  M("3.409.0", "angle-make", "needs ComfyUI with MiniMax H3, the CrossView Warp pack, the LoRA and MoGe-2 on a big card - test-crossview409.py runs the whole job with a fake ComfyUI (the graph, the range replaced, the sound kept, Fast -> Full without the turbo); test-angle409-ui checks the Download / Cancel box and ↺ Original");
   M("3.408.3", "selfie-portrait", "needs a picture style and the character's LLM - test-selfie4083-ui clicks 🎥 with a stand-in render: the portrait from the description, kept, the selfie's reference; test-portrait408 checks the prompt and the files");
   M("3.408.2", "mm-sync", "points ComfyUI at your models folder - test-mm4082-ui does it with a fake one: exact LoRAs, ✕ / ＋ in Basic Settings, a card ticked, ☐ puts yours back");
   M("3.408.2", "mm-which", "test-mm4082-ui: Override only in Basic Settings changes nothing from the model manager and the list is the style's family; both off sends none of Basic Settings");

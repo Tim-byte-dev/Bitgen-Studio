@@ -1,0 +1,399 @@
+{
+ "_comment": "bitGen Studio 3.409.0 - 🎥 New angle: Cseti's CrossView-Warp LoRA on MiniMax H3 Ref2VA. The clip (1) -> MoGe-2 geometry (3, 4) -> cseti007's CrossViewWarp (5): the clip reprojected into the new camera, magenta where it never looked -> anchored at frame 0 by MiniMax H3 Add Guide (21) beside the clip as <Video 1> (20) -> the LoRA (14, trigger 'crossview', 0.8) + the DMD 8-step turbo (15, Quality Fast) -> res_multistep, sigma shift 12 / 3. Patched by scripts/crossview_graph.py; built from ComfyUI's node schemas, the CrossViewWarp source (v0.11.0) and ref2va.json.",
+ "1": {
+  "inputs": {
+   "file": "clip.mp4"
+  },
+  "class_type": "LoadVideo",
+  "_meta": {
+   "title": "Load Video (the clip)"
+  }
+ },
+ "2": {
+  "inputs": {
+   "video": [
+    "1",
+    0
+   ]
+  },
+  "class_type": "GetVideoComponents",
+  "_meta": {
+   "title": "Clip frames"
+  }
+ },
+ "3": {
+  "inputs": {
+   "model_name": "moge_2_vitl_normal_fp16.safetensors"
+  },
+  "class_type": "LoadMoGeModel",
+  "_meta": {
+   "title": "Load MoGe-2"
+  }
+ },
+ "4": {
+  "inputs": {
+   "moge_model": [
+    "3",
+    0
+   ],
+   "image": [
+    "2",
+    0
+   ],
+   "resolution_level": 2,
+   "fov_x_degrees": 0,
+   "batch_size": 4,
+   "force_projection": true,
+   "apply_mask": true,
+   "refine_steps": 3
+  },
+  "class_type": "MoGeInference",
+  "_meta": {
+   "title": "Run MoGe Inference"
+  }
+ },
+ "5": {
+  "inputs": {
+   "frames": [
+    "2",
+    0
+   ],
+   "moge_geometry": [
+    "4",
+    0
+   ],
+   "azimuth": -30,
+   "elevation": 20,
+   "distance": 1.0,
+   "hfov": 50,
+   "vertical_shift": 0,
+   "depth_ratio": 6,
+   "smooth_depth": false,
+   "invert_depth": false,
+   "roll_lock": true,
+   "pivot_override": true,
+   "pivot_x": 0,
+   "pivot_y": 0,
+   "pivot_z": 1.05,
+   "use_keyframes": false,
+   "frame_count": 0,
+   "keyframes": "",
+   "interp_motion": "ease_in_out",
+   "interpolation": "linear",
+   "keep_source_aim": true,
+   "preview_size": 512,
+   "frame_index": 1,
+   "scale_smooth": 12
+  },
+  "class_type": "CrossViewWarp",
+  "_meta": {
+   "title": "CrossView Warp"
+  }
+ },
+ "10": {
+  "inputs": {
+   "unet_name": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+   "weight_dtype": "default"
+  },
+  "class_type": "UNETLoader",
+  "_meta": {
+   "title": "Load Diffusion Model"
+  }
+ },
+ "11": {
+  "inputs": {
+   "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+   "type": "minimax",
+   "device": "default"
+  },
+  "class_type": "CLIPLoader",
+  "_meta": {
+   "title": "Load CLIP"
+  }
+ },
+ "12": {
+  "inputs": {
+   "vae_name": "minimax_h3_video_vae_fp16.safetensors"
+  },
+  "class_type": "VAELoader",
+  "_meta": {
+   "title": "Video VAE"
+  }
+ },
+ "13": {
+  "inputs": {
+   "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+  },
+  "class_type": "VAELoader",
+  "_meta": {
+   "title": "Audio VAE"
+  }
+ },
+ "14": {
+  "inputs": {
+   "lora_name": "MiniMax-H3_Ref2VA-LoRA-CrossView-Warp_v1_3500.safetensors",
+   "strength_model": 0.8,
+   "model": [
+    "10",
+    0
+   ]
+  },
+  "class_type": "LoraLoaderModelOnly",
+  "_meta": {
+   "title": "CrossView-Warp LoRA"
+  }
+ },
+ "15": {
+  "inputs": {
+   "lora_name": "minimax_h3_dmd_ref2va_8step_turbo_pruned.safetensors",
+   "strength_model": 1,
+   "model": [
+    "14",
+    0
+   ]
+  },
+  "class_type": "LoraLoaderModelOnly",
+  "_meta": {
+   "title": "DMD Ref2VA 8-step turbo"
+  }
+ },
+ "16": {
+  "inputs": {
+   "model": [
+    "15",
+    0
+   ],
+   "shift_video": 12,
+   "shift_audio": 3
+  },
+  "class_type": "MiniMaxH3SigmaShift",
+  "_meta": {
+   "title": "Sigma shift"
+  }
+ },
+ "20": {
+  "inputs": {
+   "clip": [
+    "11",
+    0
+   ],
+   "vae": [
+    "12",
+    0
+   ],
+   "audio_vae": [
+    "13",
+    0
+   ],
+   "prompt": "crossview",
+   "width": 960,
+   "height": 544,
+   "length": 124,
+   "ref_image_size": "match",
+   "ref_videos.ref_video_0": [
+    "2",
+    0
+   ]
+  },
+  "class_type": "MiniMaxH3ReferenceToVideo",
+  "_meta": {
+   "title": "MiniMax H3 Reference To Video"
+  }
+ },
+ "21": {
+  "inputs": {
+   "positive": [
+    "20",
+    0
+   ],
+   "vae": [
+    "12",
+    0
+   ],
+   "latent": [
+    "20",
+    1
+   ],
+   "image": [
+    "5",
+    0
+   ],
+   "frame_idx": 0
+  },
+  "class_type": "MiniMaxH3AddGuide",
+  "_meta": {
+   "title": "Add Guide (the warp at frame 0)"
+  }
+ },
+ "30": {
+  "inputs": {
+   "noise_seed": 0
+  },
+  "class_type": "RandomNoise",
+  "_meta": {
+   "title": "RandomNoise"
+  }
+ },
+ "31": {
+  "inputs": {
+   "sampler_name": "res_multistep"
+  },
+  "class_type": "KSamplerSelect",
+  "_meta": {
+   "title": "KSamplerSelect"
+  }
+ },
+ "32": {
+  "inputs": {
+   "scheduler": "simple",
+   "steps": 8,
+   "denoise": 1,
+   "model": [
+    "16",
+    0
+   ]
+  },
+  "class_type": "BasicScheduler",
+  "_meta": {
+   "title": "BasicScheduler"
+  }
+ },
+ "33": {
+  "inputs": {
+   "model": [
+    "16",
+    0
+   ],
+   "conditioning": [
+    "21",
+    0
+   ]
+  },
+  "class_type": "BasicGuider",
+  "_meta": {
+   "title": "Basic Guider"
+  }
+ },
+ "34": {
+  "inputs": {
+   "noise": [
+    "30",
+    0
+   ],
+   "guider": [
+    "33",
+    0
+   ],
+   "sampler": [
+    "31",
+    0
+   ],
+   "sigmas": [
+    "32",
+    0
+   ],
+   "latent_image": [
+    "20",
+    1
+   ]
+  },
+  "class_type": "SamplerCustomAdvanced",
+  "_meta": {
+   "title": "SamplerCustomAdvanced"
+  }
+ },
+ "40": {
+  "inputs": {
+   "samples": [
+    "34",
+    0
+   ],
+   "vae": [
+    "12",
+    0
+   ]
+  },
+  "class_type": "VAEDecode",
+  "_meta": {
+   "title": "VAE Decode"
+  }
+ },
+ "41": {
+  "inputs": {
+   "samples": [
+    "34",
+    0
+   ],
+   "vae": [
+    "13",
+    0
+   ]
+  },
+  "class_type": "VAEDecodeAudio",
+  "_meta": {
+   "title": "VAE Decode Audio"
+  }
+ },
+ "42": {
+  "inputs": {
+   "fps": 24,
+   "bit_depth": 8,
+   "images": [
+    "40",
+    0
+   ],
+   "audio": [
+    "41",
+    0
+   ]
+  },
+  "class_type": "CreateVideo",
+  "_meta": {
+   "title": "Create Video"
+  }
+ },
+ "43": {
+  "inputs": {
+   "filename_prefix": "bitgen_angle/take",
+   "format": "auto",
+   "codec": "auto",
+   "video": [
+    "42",
+    0
+   ]
+  },
+  "class_type": "SaveVideo",
+  "_meta": {
+   "title": "Save Video (the new angle)"
+  }
+ },
+ "44": {
+  "inputs": {
+   "fps": 24,
+   "bit_depth": 8,
+   "images": [
+    "5",
+    0
+   ]
+  },
+  "class_type": "CreateVideo",
+  "_meta": {
+   "title": "Create Video (the warp)"
+  }
+ },
+ "45": {
+  "inputs": {
+   "filename_prefix": "bitgen_angle/warp",
+   "format": "auto",
+   "codec": "auto",
+   "video": [
+    "44",
+    0
+   ]
+  },
+  "class_type": "SaveVideo",
+  "_meta": {
+   "title": "Save Video (the warp H3 is given)"
+  }
+ }
+}

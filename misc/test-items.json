@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.409.0": [
+      {
+        "id": "angle-map",
+        "text": "Put a video clip (2.3 s or longer) on the timeline, right-click it on the picture ▸ 🎥 New angle… (or its Properties ▸ 🎥 New angle…): two camera maps - from above and from the side - show the subject, the grey source camera and the orange new one. Drag the camera on either map: the sliders follow; the ground is green to ±45°, amber to ±90°, red past it (\"the hidden side is invented\"), hatched below -20°",
+        "where": "timeline ▸ right-click a video clip ▸ 🎥 New angle…"
+      },
+      {
+        "id": "angle-move",
+        "text": "Pick Move the camera, then ↔ Sweep across or ⟳ Orbit right: the dotted path runs from the hollow start camera to the end one and ▶ Preview flies a white ghost camera along it with the easing picked",
+        "where": "🎥 New angle dialog"
+      },
+      {
+        "id": "angle-make",
+        "text": "Press 🎥 Make the new angle: without the add-on the Download / Cancel box lists its parts (the warp node pack, the CrossView-Warp LoRA, MoGe-2, the turbo LoRA, MiniMax H3). With it installed (ComfyUI restarted once), the clip plays <clip>_angle….mp4 - the range re-shot from the new camera, the rest and the sound as they were - the warp H3 was given (magenta = never seen) plays in the dialog, and ↺ Original puts the old clip back",
+        "where": "🎥 New angle dialog ▸ 🎥 Make"
+      }
+    ],
     "3.408.3": [
       {
         "id": "selfie-portrait",

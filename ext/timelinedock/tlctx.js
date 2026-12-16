@@ -5,6 +5,7 @@
  *   A right-click on the preview canvas picks the layer under the pointer (as a click does) and opens a small menu:
  *     🎨 Repaint through the shot…  (3.190.0) a video layer's clip: its Properties' 🎨 panel (tlrepaint.js)
  *     🌊 Fluid FX…                  (3.190.0) the fluid dialog (tlfluid.js)
+ *     🎥 New angle…                 (3.409.0) a video clip re-shot from another camera (tlangle.js)
  *     🅰 Rasterize Text   a text layer becomes a plain picture layer: its picture (projects/<p>/images/text_<id>.png,
  *                         written sharp first) stays exactly where it is, its letters can no longer be typed into -
  *                         one timeline undo step (↶ / Ctrl+Z, tlrange.js)
@@ -69,6 +70,8 @@
     var item = function (id, label, on, fn) { var x = document.createElement("button"); x.type = "button"; x.id = id; x.setAttribute("role", "menuitem"); x.textContent = label; x.disabled = !on; x.onclick = function () { close(); fn(); }; m.appendChild(x); return x; };
     item("tlctxRepaint", "🎨 Repaint through the shot…", isVid && !!root.TlRepaint, function () { if (root.TlRepaint && TlRepaint.focus) TlRepaint.focus(); });
     item("tlctxFluid", "🌊 Fluid FX…", !!root.TlFluid, function () { if (root.TlFluid) TlFluid.open(); });
+    // 3.409.0 (Tim: "great please add it and add a visual aid to show camera movements"): 🎥 New angle (tlangle.js)
+    item("tlctxAngle", "🎥 New angle…", isVid && !!root.TlAngle, function () { if (root.TlAngle) TlAngle.open(hit.c, hit.Ly); });
     document.body.appendChild(m);
     var r = m.getBoundingClientRect();
     m.style.left = Math.min(ev.clientX, innerWidth - r.width - 4) + "px";

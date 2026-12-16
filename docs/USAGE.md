@@ -15885,6 +15885,40 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎥 New angle: re-shoot a clip from another camera (3.409.0)
+
+Right-click a video clip on the timeline picture ▸ **🎥 New angle…** (or select it ▸ its Properties ▸ **🎥 New angle…**). The clip is
+re-shot from another camera position by Cseti's **CrossView-Warp LoRA** for MiniMax H3 Ref2VA: MoGe-2 measures the clip's depth, the
+**CrossView Warp** node (cseti007) moves every pixel into the new camera - magenta where the source camera never looked - and H3 paints
+the new view with the clip as its reference video.
+
+**The camera map** - two drawings of the shot: **from above** (round the subject - the azimuth - and how far: ½, 1×, 1½) and **from the
+side** (above / below - the elevation). The grey camera is where the clip was filmed from, the orange one where the new camera goes:
+**drag it on either map**, or use the sliders. The ground shows what the LoRA's card says about each direction: **green** to ±45°
+(checked), **amber** to ±90° (trained), **red** past 90° (the side the source never saw is invented); **hatched** below -20° elevation
+(looking up from below - the weak direction). Pulling back past 1× shows more that was never filmed, and the LoRA follows distance
+loosely.
+
+- **Hold a new angle** - the whole range from the new camera.
+- **Move the camera** - the camera travels from **start** (hollow - the source camera unless you move it; *editing* picks which one
+  the map and the sliders move) to **end** along the dotted path, with an **easing** (linear, ease in / out / in-out, smooth).
+  **▶ Preview** flies a white ghost camera along it.
+- **Moves:** ⟲ Orbit left · ⟳ Orbit right · ⤒ Crane up · ⤓ Low angle · ⇥ Push in · ⇤ Pull out · ↗ High corner · ↔ Sweep across;
+  ⌖ Source puts the camera back.
+- **What the new camera sees that the clip never showed** (optional words - "her back", "the street behind him"); the LoRA's trigger
+  word *crossview* always rides first.
+- **Quality** Fast (the DMD 8-step turbo LoRA - the card's own setup) or Full (20 steps without it - also used when the turbo LoRA is
+  not there); **size** (the render's short side; the card shows 0.5 MP); **seed**; ⚙ **lens** (50 = a normal lens, 0 = MoGe's own
+  guess), **subject m** (how far the subject is - the orbit's centre; 1.05 = the nearest subject in the middle, raise it for a wide
+  shot), **strength** (0.8).
+
+**🎥 Make the new angle** - the first time, the Download / Cancel box installs **Settings ▸ Add-ons ▸ 🎥 New angle** (the warp node
+pack, the CrossView-Warp LoRA 596 MB, MoGe-2 662 MB, the turbo LoRA 2.1 GB - tick it off for Full only - and MiniMax H3 Ref2VA if you do
+not have it; restart ComfyUI once). H3 re-shoots **2.3 to 5.9 s** of the clip (its length in 17-frame steps); a longer range keeps the
+rest as it was. The clip then plays **<clip>_angle….mp4** - the whole clip, the range re-shot, its own sound - and **↺ Original** puts
+the old one back (the new file stays in the project). The dialog loads **what H3 was given** (the warp - magenta = never seen) - ▶ plays it.
+The LoRA is under the MiniMax H3 Community License; the warp node is Apache-2.0.
+
 ## 📸 A character with no picture gets one for its selfies and videos (3.408.3)
 
 🤳 / 🎥 need the character's **likeness** as the reference: its first picture, else a picture in its dataset (the RefMod training set).

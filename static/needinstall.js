@@ -6,7 +6,7 @@
  *
  *   ensure(which, why) -> Promise<true = installed (now), false = not>   which = demucs | whisper (POST /api/audio/install
  *                 knows them) | h3sheet (2.870.0 - a Settings ▸ Add-ons add-on: /api/addons/h3sheet/install + /api/addons/job)
- *                 | h3long (2.872.0 - the same way) | longcat (2.918.0) | sing_seedvc / sing_soulx / sing_rvc (2.965.0 - one item of
+ *                 | h3long (2.872.0 - the same way) | longcat (2.918.0) | crossview (3.409.0 - 🎥 New angle) | sing_seedvc / sing_soulx / sing_rvc (2.965.0 - one item of
  *                 the singvoice add-on: {items: [..]} sent with the install);
  *                 why = what it is needed for, said in the box. Installed already (GET its status) = true at
  *                 once - the box is never shown for nothing.
@@ -73,6 +73,10 @@
     garment: { name: "Garment designer (GarmentCode)", desc: "Makes sewing patterns - tops, hoodies, dresses, skirts, trousers - to the mannequin's or your own measurements.",
       hint: "about 150 MB: GarmentCode's pattern programs (MIT) and numpy, scipy and matplotlib in their own Python - no graphics card needed",
       status: "/api/garment", addon: "garment" },
+    // 3.409.0: 🎥 New angle (Settings ▸ Add-ons ▸ 🎥 New angle) - the turbo LoRA can be left out (Quality Full)
+    crossview: { name: "🎥 New angle (H3 CrossView-Warp)", desc: "Re-shoots a clip from another camera position: MoGe-2 measures its depth, the CrossView Warp node reprojects it, Cseti's CrossView-Warp LoRA for MiniMax H3 paints the new view.",
+      hint: "about 3.4 GB: the CrossView Warp node pack (under 1 MB), the CrossView-Warp LoRA (596 MB), MoGe-2 (662 MB) and the DMD 8-step turbo LoRA (2.1 GB, for Quality Fast) into ComfyUI's models - plus MiniMax H3 Ref2VA if you do not have it; ComfyUI restarted once afterwards",
+      status: "/api/crossview/status", addon: "crossview", choose: true },
     // 3.37.0: 🎯 focus / 🙂 face retouch on a clip (Settings ▸ Add-ons ▸ 🎯 Focus & face retouch) - one part at a time
     look_depth: { name: "🎯 Focus - Depth Anything V2 Small", desc: "Finds how far everything in the picture is, so what you point at stays sharp and the rest is blurred by its distance - and so ✨ Relight's lights fall on the picture's real shape.",
       hint: "about 190 MB, once: onnxruntime, OpenCV and numpy in their own Python (~90 MB, shared with face retouch) and the depth model (99 MB, Apache-2.0); it runs on the CPU",
