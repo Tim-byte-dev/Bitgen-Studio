@@ -262,11 +262,23 @@
       + `<input class="mltrig" type="text" value="${esc(l.trigger || "")}" placeholder="trigger words" title="The words the LoRA was trained on - added to the prompt when it rides" style="width:140px">`
       + `<button type="button" class="ghost gbtn mlrm" title="Remove this LoRA" aria-label="Remove">✕</button></div>`;
   }
+  /** 3.425.0: 🎓 train from: them (their dataset) or a pictured thing; the jobs made from here and how they are doing */
+  const STATE = { new: "made - press ▶ Start in the 🎓 LoRA trainer", training: "training…", trained: "✓ trained - in the list above", gone: "the job was deleted" };
+  function trainHtml(j) {
+    const src = j.sources || [], tr = j.training || [];
+    return `<div class="mltrainbox" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line,#3a342a)"><b>🎓 Train a LoRA from their pictures</b>`
+      + `<div class="hint dim" style="font-size:11px;margin:2px 0 4px">15 - 30 varied pictures (angles, light, places) train best. The job opens in the 🎓 LoRA trainer - pick the model there, ▶ Start; when it is done it is added above by itself.</div>`
+      + `<div style="display:flex;gap:6px;align-items:center"><select class="mltrainfrom" aria-label="Train from">${src.map((x) => `<option value="${esc(x.for + "|" + x.item)}"${x.count ? "" : " disabled"}>${esc(x.label)} - ${x.count} picture${x.count === 1 ? "" : "s"}</option>`).join("")}</select>`
+      + `<button type="button" class="ghost gbtn mltrain">🎓 Make the training job</button></div>`
+      + (tr.length ? `<div class="mltrainlist" style="margin-top:4px;font-size:12px">${tr.map((t) => `<div data-job="${esc(t.job)}">🎓 <b>${esc(t.job)}</b> <span class="dim">(${esc(t.for === "self" ? "them" : t.item)}, trigger "${esc(t.trigger)}")</span> - ${esc(STATE[t.state] || t.state || "")}</div>`).join("")}</div>` : "")
+      + `</div>`;
+  }
   function paintLoras(host, j) {
     const items = j.items || [];
     host.innerHTML = `<div class="hint dim" style="margin-bottom:6px">🧬 LoRAs that ride with ${esc(S.name)}'s 🤳 🎥 📷 📹 and the StoryBoard scenes they are in - their own always; a home / room / place, an asset or pet, an interest when the shot names it (a line of 🎒 Assets, 🏠 Home & places, 🧠 Interests). The trigger words go into the prompt with it.</div>`
       + `<div class="mindloras">${(j.loras || []).map((l) => loraRowHtml(l, items)).join("") || `<div class="hint dim mlnone">No LoRAs yet.</div>`}</div>`
-      + `<div style="display:flex;gap:6px;align-items:center;margin-top:6px"><button type="button" class="ghost gbtn mladd">＋ Add a LoRA</button><span class="mindsaved dim" style="font-size:11px"></span></div>`;
+      + `<div style="display:flex;gap:6px;align-items:center;margin-top:6px"><button type="button" class="ghost gbtn mladd">＋ Add a LoRA</button><span class="mindsaved dim" style="font-size:11px"></span></div>`
+      + trainHtml(j);
     const said = (t, badT) => { const s2 = host.querySelector(".mindsaved"); s2.textContent = t; s2.style.color = badT ? "#ff8a80" : ""; };
     const wire = (row) => {
       const inp = row.querySelector(".mlpath"), combo = row.querySelector(".mlcombo");
@@ -287,6 +299,16 @@
         try { await api("/api/characters/loras", { name: S.name, do: "remove", id: row.dataset.id }); row.remove(); said("✓ removed"); } catch (er) { said("⚠ " + er.message, true); } };
     };
     host.querySelectorAll(".mindlora").forEach(wire);
+    // 3.425.0: 🎓 train one from their pictures - the job made, the 🎓 LoRA trainer opened on it (▶ Start there)
+    const tb = host.querySelector(".mltrain");
+    if (tb) tb.onclick = async () => {
+      const [f, ...it] = host.querySelector(".mltrainfrom").value.split("|");
+      try { said("🎓 making the training job…"); const r = await api("/api/characters/loras/train", { name: S.name, for: f, item: it.join("|") });
+        said(`✓ 🎓 ${r.job}: ${r.images} picture${r.images === 1 ? "" : "s"}, trigger "${r.trigger}" - check it and ▶ Start in the 🎓 LoRA trainer` + (r.warn ? " · ⚠ " + r.warn : ""), !!r.warn);
+        const LTd = root.H3LoraTrain; if (LTd) { try { LTd.show(true); await LTd.load(); await LTd.select(r.job); } catch (e) { /* the trainer shows it on its own */ } }
+        paintLoras(host, await api(`/api/characters/loras?name=${q(S.name)}`)); }
+      catch (e) { said("⚠ " + e.message, true); }
+    };
     host.querySelector(".mladd").onclick = () => {
       const box = host.querySelector(".mindloras"), none = box.querySelector(".mlnone"); if (none) none.remove();
       box.insertAdjacentHTML("beforeend", loraRowHtml({ for: "self", item: "", path: "", weight: 0.8, kind: "both", trigger: "" }, items));

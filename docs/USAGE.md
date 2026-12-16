@@ -15885,6 +15885,19 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎓 Train a LoRA from a character's pictures (3.425.0)
+
+✏ a character ▸ **🧬 LoRAs ▸ 🎓 Train a LoRA from their pictures**:
+
+- **From** - *them* (their dataset's pictures and their picture; not the clothing folder) or a **pictured thing** (their dog, their car,
+  their kitchen - the 📷 pictures from 3.422.0). Each shows how many pictures it has.
+- **🎓 Make the training job** - a 🎓 LoRA trainer job named after them (*char_ann_lee*, *char_ann_lee_rex*), their pictures copied into
+  its dataset, a **trigger word** filled in (*annlee_woman*, *rex_annlee*) and sample prompts that use it. The trainer opens on the job:
+  pick the base model there and press **▶ Start**. Making it again adds only new pictures.
+- **15 - 30 varied pictures** (angles, light, places) train best; under 10 it warns.
+- **When it is trained**, open 🧬 LoRAs again - it is added to their list by itself (*trained/<job>.safetensors*, weight 0.8, its
+  trigger), so their selfies, photos and StoryBoard scenes use it.
+
 ## 🧬 A character's LoRAs in StoryBoard scenes (3.424.0)
 
 The 🧬 LoRAs of a character (✏ ▸ 🧬 LoRAs) ride with the **StoryBoard scenes** they are in - all three ways a scene renders (the

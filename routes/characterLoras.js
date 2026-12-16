@@ -3,6 +3,8 @@
 //   GET  /api/characters/loras?name=   -> {ok, name, loras: [...], items: [{for, item}] (its lines that can have one)}
 //   POST /api/characters/loras {name, do: add | update | remove, id?, for, item, path, weight, kind, trigger} -> the same
 //   GET  /api/characters/loras/shot?name=&kind=&prompt=  -> what a shot would take {loras, triggers, used} (the editor's 🔍 Try)
+//   POST /api/characters/loras/train {name, for, item}  -> 🎓 a LoRA trainer job from their dataset / a thing's pictures (3.425.0); GET
+//        also returns {training (linked jobs + state; a finished one added to loras by itself), sources (what can be trained from)}
 "use strict";
 function mount(app) {
   const express = require("express");
@@ -16,7 +18,10 @@ function mount(app) {
   const all = (p, dir, project) => {
     let items = [];
     try { items = require("../lib/characterNotes").notes(p.name, project).notes.filter((n) => L().FOR.includes(n.file) && n.lines).flatMap((n) => n.lines.filter((l) => l.text).map((l) => ({ for: n.file, item: l.text }))); } catch (e) { items = []; }
-    return { ok: true, name: p.name, loras: L().list(dir), items };
+    // 3.425.0: 🎓 a finished training job's LoRA goes into the list by itself (lib/characterTrain.js sync); what can be trained from
+    let training = [], sources = [];
+    try { const T = require("../lib/characterTrain"); training = T.sync(p.name, project).training; sources = T.sources(p.name, project); } catch (e) { training = []; }
+    return { ok: true, name: p.name, loras: L().list(dir), items, training, sources };
   };
   app.get("/api/characters/loras", (req, res) => { try { const { p, dir } = who(req.query.name, req.query.project); res.json(all(p, dir, req.query.project)); } catch (e) { send(res, e); } });
   app.post("/api/characters/loras", express.json(), (req, res) => {
@@ -27,6 +32,11 @@ function mount(app) {
       else throw Object.assign(new Error("do: add | update | remove"), { status: 400 });
       res.json(all(p, dir, b.project));
     } catch (e) { send(res, e); }
+  });
+  // 3.425.0: 🎓 a 🎓 LoRA trainer job from their dataset or a thing's pictures -> {job, trigger, images, warn}
+  app.post("/api/characters/loras/train", express.json(), (req, res) => {
+    const b = req.body || {};
+    try { const r = require("../lib/characterTrain").make(String(b.name || ""), { for: b.for, item: b.item }, b.project || undefined); res.json(r); } catch (e) { send(res, e); }
   });
   app.get("/api/characters/loras/shot", (req, res) => { try { const q = req.query || {}; who(q.name, q.project); res.json(Object.assign({ ok: true }, L().ofShot(String(q.name), String(q.prompt || ""), q.kind === "video" ? "video" : "image", q.project || undefined))); } catch (e) { send(res, e); } });
 }
