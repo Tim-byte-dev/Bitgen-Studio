@@ -31,7 +31,8 @@ function mount(app) {
     res.json({ name: n, speaksAs: p ? require("../lib/characterMind").speaker(p) : "" }); } catch (e) { res.status(500).json({ error: String(e.message || e) }); } });
   app.post("/api/designer/ensure", (req, res) => {
     try { const b = req.body || {}; const r = require("../lib/designerKevin").ensure(b.project || undefined, b.name ? String(b.name).slice(0, 80) : undefined, { speaksAs: b.speaksAs });
-      res.json({ ok: true, name: r.profile.name, made: r.made, llm_file: r.profile.llm_file || "", speaksAs: (r.profile.bitgen || {}).speaksAs || "", pack: r.pack }); }
+      let guide = null; try { guide = require("../lib/toolGuide").counts(); } catch (e) { guide = null; }   // 3.408.0: how much of the guide he knows
+      res.json({ ok: true, name: r.profile.name, made: r.made, llm_file: r.profile.llm_file || "", speaksAs: (r.profile.bitgen || {}).speaksAs || "", pack: r.pack, guide }); }
     catch (e) { res.status(e.status || 500).json({ error: String(e.message || e) }); }
   });
   // 3.389.0 📱 the phone app's 🗂 Sam: a card decided there - the event (ok / move), her words, her turn (lib/assistantDecide.js)

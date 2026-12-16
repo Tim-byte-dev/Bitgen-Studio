@@ -9,9 +9,13 @@ package au.com.tigerart.bitgen;
 //   request({what: "sms"|"calls"|"contacts"})  -> the same, after Android's question
 //   sms({since, limit})           -> {items: [{id, addr, name, body, at, box: "in"|"out", read}], more}   oldest first, after `since` (ms)
 //   calls({since, limit})         -> {items: [{id, num, name, at, dur, type}], more}                       type: Android's 1..7
+//   dial({number})                -> {} 3.408.0 (Tim: "if sam gives me a phone number to call and i am in the phone app can i click the
+//                                    number to make the call using the normal phone?"): the phone's own dialer opens with the number in it
+//                                    (Intent.ACTION_DIAL - no permission, nothing is called until you press call there)
 
 import android.Manifest;
 import android.content.ContentResolver;
+import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.CallLog;
@@ -136,6 +140,22 @@ public class PhoneLogPlugin extends Plugin {
         ret.put("items", items);
         ret.put("more", more);
         call.resolve(ret);
+    }
+
+    /** 3.408.0: the phone's dialer with this number in it - Tim presses call there (no CALL_PHONE permission: nothing is dialled by us) */
+    @PluginMethod
+    public void dial(PluginCall call) {
+        String raw = call.getString("number", "");
+        String num = raw == null ? "" : raw.replaceAll("[^0-9+*#,;]", "");
+        if (num.length() < 3 || num.length() > 32) { call.reject("not a phone number"); return; }
+        try {
+            Intent i = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(num)));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("the phone app did not open: " + e.getMessage());
+        }
     }
 
     @PluginMethod

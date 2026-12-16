@@ -1,1 +1,1 @@
-package com.getcapacitor; public class PluginCall { public String getString(String k, String d){return d;} public Integer getInt(String k, Integer d){return d;} public Long getLong(String k, Long d){return d;} public void resolve(JSObject o){} public void reject(String m){} }
+package com.getcapacitor; public class PluginCall { public String getString(String k, String d){return d;} public Integer getInt(String k, Integer d){return d;} public Long getLong(String k, Long d){return d;} public void resolve(JSObject o){} public void resolve(){} public void reject(String m){} }

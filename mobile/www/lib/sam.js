@@ -77,7 +77,29 @@
     var to = m ? decodeURIComponent(m[1].replace(/\+/g, " ")).trim() : ""; return to ? { to: to, mode: t ? t[1] : "driving" } : null;
   }
   function replySubject(s) { s = String(s || "").trim(); return /^re:/i.test(s) ? s : "Re: " + s; }
-  var pure = { routeOf: routeOf, pad: pad, ymd: ymd, dayLabel: dayLabel, timeOf: timeOf, groupDays: groupDays, fromOf: fromOf, bareAddr: bareAddr, mailWhen: mailWhen, replySubject: replySubject };
+  /** 3.408.0 (Tim: "if sam gives me a phone number to call and i am in the phone app can i click the number to make the call using the normal
+   *  phone?"): a reply cut into its words and its PHONE NUMBERS -> [{t} | {t, num}] (num = digits and a leading +, for tel:). A number is
+   *  8 - 15 digits written the way people write them (+61 2 6123 4567, (02) 6123 4567, 0412 345 678, 1300 123 456), a 13 xx xx line
+   *  or 000; never a date (2026-12-20), a time, a price ($500) or a percentage. Pure. */
+  function telParts(text) {
+    var s = String(text == null ? "" : text), out = [], at = 0, re = /\+?\(?\d[\d ()\-\u00a0]{1,22}\d|\b000\b/g, m;
+    while ((m = re.exec(s))) {
+      var raw = m[0].replace(/[\s\-(]+$/, ""), i = m.index, digits = raw.replace(/[^\d]/g, ""), before = s.slice(Math.max(0, i - 1), i), after = s.charAt(i + raw.length);
+      var ok = (digits.length >= 8 && digits.length <= 15) || /^13\d{4}$/.test(digits) || raw === "000";
+      var after2 = s.charAt(i + raw.length + 1), before2 = s.charAt(i - 2);
+      if (ok && (/[$€£¥#\d]/.test(before) || (/[.:\/]/.test(before) && /\d/.test(before2)) || /[%\d]/.test(after) || (/[.:\/]/.test(after) && /\d/.test(after2))
+        || /^\d{4}-\d{1,2}-\d{1,2}$/.test(raw) || /^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}$/.test(raw))) ok = false;   // a decimal, a time, a date, a price
+      if (ok && /\b(?:ABN|ACN|ARBN|TFN|BSB|acc(?:oun)?t|card|ref(?:erence)?|order|invoice|booking|confirmation|no\.?|number)\s*[:#]?\s*$/i.test(s.slice(Math.max(0, i - 16), i)) && !/\b(?:phone|call|ring|mobile|tel|contact)\b/i.test(s.slice(Math.max(0, i - 30), i))) ok = false;   // an ABN, an account or a booking number
+      if (ok && !/^\+/.test(raw) && /^\d{4}(\s*-\s*|\s+)\d{4}$/.test(raw) && /^(19|20)\d\d/.test(digits)) ok = false;   // "2025 - 2026" years
+      if (!ok) continue;
+      if (i > at) out.push({ t: s.slice(at, i) });
+      out.push({ t: raw, num: (raw.charAt(0) === "+" ? "+" : "") + digits });
+      at = i + raw.length; re.lastIndex = at;
+    }
+    if (at < s.length) out.push({ t: s.slice(at) });
+    return out;
+  }
+  var pure = { telParts: telParts, routeOf: routeOf, pad: pad, ymd: ymd, dayLabel: dayLabel, timeOf: timeOf, groupDays: groupDays, fromOf: fromOf, bareAddr: bareAddr, mailWhen: mailWhen, replySubject: replySubject };
   if (typeof module !== "undefined" && module.exports && !root.document) { module.exports = pure; return; }
 
   /* ======================================================================== the page */
@@ -118,7 +140,7 @@
   function bubble(m) {
     var d = el("div", "t " + (m.role === "user" ? "you" : "pc"));
     if (m.role !== "user") d.appendChild(el("div", "who", "🗂 " + (st.speaks || st.name)));
-    d.appendChild(el("div", "words", m.text || ""));
+    d.appendChild(wordsEl(m.text || ""));   // 3.408.0: 📞 her phone numbers tappable
     if (m.typing) { d.classList.add("typing"); d.querySelector(".words").innerHTML = esc((st.speaks || st.name) + " is typing") + '<span class="dots"><i></i><i></i><i></i></span>'; }
     (m.cards || []).forEach(function (s) { d.appendChild(eventCard(s)); });
     (m.replies || []).forEach(function (r) { d.appendChild(mailCard(r)); });
@@ -142,6 +164,24 @@
       me.text = j.reply || ""; me.cards = j.suggestions || []; me.replies = j.replies || []; me.sources = j.sources || []; me.maps = j.maps || []; me.report = j.report || null; paint();
       speakHer(me.text);
     }, function (e) { me.typing = false; me.text = "⚠ " + e.message; paint(); }).then(function () { st.busy = false; });
+  }
+  /* 3.408.0: 📞 her words with each phone number a link - a tap opens the phone's own dialer with it (PhoneLog.dial - Intent.ACTION_DIAL;
+   * an app built before 3.408.0: a plain tel: link). Nothing is called until you press call in the phone app. */
+  function wordsEl(text) {
+    var w = el("div", "words");
+    telParts(text).forEach(function (p) {
+      if (!p.num) { w.appendChild(document.createTextNode(p.t)); return; }
+      var a = el("a", "tel", p.t); a.href = "tel:" + p.num; a.title = "Call " + p.t + " - opens your phone app with the number";
+      a.onclick = function (e) { e.preventDefault(); dial(p.num); };
+      w.appendChild(a);
+    });
+    return w;
+  }
+  function dial(num) {
+    var P = root.Capacitor && root.Capacitor.Plugins, L = P && P.PhoneLog;
+    var plain = function () { try { root.location.href = "tel:" + num; } catch (e) { /* no dialer */ } };
+    if (L && typeof L.dial === "function") { L.dial({ number: num }).catch(plain); return; }
+    plain();
   }
   /* 3.393.0: 🌐 her sources - a tap opens the page in the phone's browser */
   function sourcesEl(list) {
@@ -372,5 +412,5 @@
     $("samAcc").onchange = function () { st.acc = $("samAcc").value; lsSet("acc", st.acc); loadMail(); };
     $("samMailRe").onclick = function () { loadMail(true); };
   }
-  root.BGSam = { mount: mount, open: open, part: part, send: send, state: function () { return st; }, pure: pure };
+  root.BGSam = { mount: mount, open: open, part: part, send: send, state: function () { return st; }, pure: pure, wordsEl: wordsEl, dial: dial };   // 3.408.0: 📞
 })(typeof window !== "undefined" ? window : this);

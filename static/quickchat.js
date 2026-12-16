@@ -251,7 +251,7 @@
       const go = async () => { const r = await root.fetch("/api/designer/ensure", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: String(nm).trim() }) }); const j = await r.json(); if (!r.ok || j.ok === false) throw new Error(j.error || "HTTP " + r.status); return j; };
       const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("🎨 making your designer", go) : await go();
       await fillWho(true); setWho(j.name);
-      say(`🎨 ${j.speaksAs || j.name} is ${j.made ? "here" : "ready"}${j.pack && j.pack.entries ? ` - ${j.pack.entries} notes on print, type, colour, brand and packaging` : ""}${j.llm_file ? "" : " - pick his 🧠 LLM (right-click his name)"}`);
+      say(`🎨 ${j.speaksAs || j.name} is ${j.made ? "here" : "ready"}${j.pack && j.pack.entries ? ` - ${j.pack.entries} notes on print, type, colour, brand and packaging` : ""}${j.guide && j.guide.pieces ? `, and the guide to the image editor, 📏 Sketcher and timeline (${j.guide.pieces} parts)` : ""}${j.llm_file ? "" : " - pick his 🧠 LLM (right-click his name)"}`);
       return j;
     } catch (e) { say("🎨 " + (e.message || e), true); return null; }
   }

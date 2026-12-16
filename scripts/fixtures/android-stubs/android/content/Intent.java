@@ -1,2 +1,2 @@
-package android.content; public class Intent { public static final String ACTION_BOOT_COMPLETED="b",ACTION_MY_PACKAGE_REPLACED="m",ACTION_BATTERY_CHANGED="c"; public static final int FLAG_ACTIVITY_NEW_TASK=1;
+package android.content; public class Intent { public static final String ACTION_BOOT_COMPLETED="b",ACTION_MY_PACKAGE_REPLACED="m",ACTION_BATTERY_CHANGED="c",ACTION_DIAL="d"; public static final int FLAG_ACTIVITY_NEW_TASK=1;
  public Intent(Context c, Class<?> k){} public Intent(String a, android.net.Uri u){} public Intent(String a){} public Intent addFlags(int f){return this;} public int getIntExtra(String n,int d){return d;} public String getAction(){return null;} }

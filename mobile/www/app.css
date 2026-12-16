@@ -156,6 +156,7 @@ body.wide nav#tabs { left: auto; width: calc(100% - min(462px, 45%)); border-lef
 .samlog { margin-bottom: 70px; }
 .samlog .t .who { font-size: .72rem; color: var(--tiger); margin-bottom: 2px; }
 .samlog .t.typing .words { color: var(--dim); font-style: italic; }
+.samlog .words a.tel { color: var(--tiger); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; } /* 3.408.0: 📞 a tap opens the dialer */
 .samlog .dots { display: inline-flex; gap: 3px; margin-left: 5px; vertical-align: middle; }
 .samlog .dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .3; animation: samdot 1.2s infinite; }
 .samlog .dots i:nth-child(2) { animation-delay: .2s; } .samlog .dots i:nth-child(3) { animation-delay: .4s; }

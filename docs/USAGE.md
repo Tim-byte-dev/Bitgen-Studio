@@ -15885,6 +15885,22 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🧩 Override shows in Basic Settings, 🎨 Kevin knows the tools, 📞 tap a number on the phone (3.408.0)
+
+- **🧩 Model manager ▸ ☑ Override the style's model + LoRAs** now changes what Basic Settings **shows**. Basic Settings follows the
+  prompt docker's Generate mode, and in 🎬 Video (the default) its picture settings are hidden - so before, an image model went into
+  settings you could not see. Now the Generate mode switches to **🖼 Image** for an image model (🎬 Video for a video model), and Basic
+  Settings shows the model in its checkpoint dropdown, the LoRAs as **temporary LoRAs** and **☑ Use model** + **☑ Use temporary
+  LoRAs** ticked. If the prompt docker's style is another family (its checkpoint dropdown says *"not a … model"*) the model manager
+  tells you - that style's own model renders until you pick a style of the model's family (or ✚ New style from it). **☐ Override**
+  puts the mode, the checkpoint, the LoRAs and the boxes back. ☑ Override is kept when you restart bitGen.
+- **🎨 Kevin knows how to use the image editor, the 📏 Sketcher and the timeline** - every part of this guide about them. Ask him
+  *"how do I put text on a vanishing point plane?"*, *"how do I round a box's corners?"*, *"how do I split a clip?"* - he says where it
+  is and the steps. It is read from the guide itself, so a feature added in a later release is his too. Ask Sam or another character
+  the same and they send you to Kevin.
+- **📞 On the phone:** a phone number in Sam's answer is underlined - **tap it** and your phone app opens with the number in it; press
+  call there. (Build the new APK - ⚙ Settings ▸ General ▸ 📱 ▸ 🔨 Build - and ⬆ Update the app.)
+
 ## 🎨 Kevin Smith, your graphic designer - and 🤝 specialists who pass you on (3.407.0)
 
 **Kevin Smith** (he goes by **Kevin**) is a graphic designer who designs **with bitGen's own tools**, the way Sam is your assistant.

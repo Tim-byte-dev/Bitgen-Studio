@@ -1,6 +1,23 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.408.0": [
+      {
+        "id": "mm-basic",
+        "text": "🧩 Model manager: ☑ a model (+ LoRAs) ▸ ☑ Override the style's model + LoRAs. The prompt docker's Generate mode switches to 🖼 Image (or 🎬 Video for a video model) and Basic Settings SHOWS it: the checkpoint dropdown = the model, the LoRAs as temporary LoRAs, ☑ Use model + ☑ Use temporary LoRAs. If the prompt docker's style is another family the model manager says so. ☐ Override puts it all back; ☑ survives a restart.",
+        "where": "🧩 Model manager ▸ Basic Settings"
+      },
+      {
+        "id": "kevin-tools",
+        "text": "Ask Kevin how to do something in the image editor, the 📏 Sketcher or the timeline (\"how do I put text on a vanishing point plane?\", \"how do I round a box's corners?\", \"how do I split a clip?\") - he explains where it is and the steps, from bitGen's own guide. Ask Sam the same: she sends you to Kevin.",
+        "where": "✨ quick prompt / prompt chat"
+      },
+      {
+        "id": "tel-tap",
+        "text": "Phone: 🔨 build the new APK and ⬆ Update the app. Ask Sam for a business's phone number - the number in her answer is underlined; tap it: your phone app opens with the number in it (press call there).",
+        "where": "bitGen app ▸ 🗂 Sam"
+      }
+    ],
     "3.407.0": [
       {
         "id": "kevin-add",

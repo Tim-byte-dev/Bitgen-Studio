@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.408.0", "mm-basic", "points ComfyUI at your models folder - test-mm408-ui does it with a fake folder: Basic Settings in Video, ☑ Override, what is SHOWN, ☐ and a reload");
+  M("3.408.0", "kevin-tools", "needs Kevin's LLM - test-tools408 checks the guide's parts for the image editor / Sketcher / timeline reach his every turn and the right ones are found");
+  M("3.408.0", "tel-tap", "needs your phone and the new APK - test-tel408-ui taps a number in the app's own page code (the dialer stand-in); the plugin's dial is compiled in test-phonelogs406-java");
   M("3.407.0", "kevin-add", "needs Kevin's LLM for his answers - test-team407-ui clicks 🎨 Add your designer, the app's name box and checks he is made with his 22 notes; test-team407 checks the notes answer design questions");
   M("3.407.0", "kevin-design", "needs Kevin's LLM and the image editor's models - test-team407-ui checks his DESIGN starts a 🎯 goal on his own LLM with his name on the card; test-team407 checks his prompt and the line");
   M("3.407.0", "team-handoff", "needs the characters' LLMs - test-team407-ui checks a hand-off in the quick prompt and the prompt chat (the specialist asked Tim's own words, its tab opened); test-team407 checks nothing private is in the team");

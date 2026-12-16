@@ -271,7 +271,7 @@
   function jpost(u, b) { return fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json().then(function (j) { if (!r.ok && !j.error) j.error = "HTTP " + r.status; return j; }); }); }
   function say(t, cls) { var m = $("mmMsg"); if (m) { m.textContent = t || ""; m.className = "mmmsg" + (cls ? " " + cls : ""); } }
   function lsGet() { try { return JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) { return null; } }
-  function lsSet() { try { localStorage.setItem(LS, JSON.stringify({ sel: S.sel, override: S.override, mine: S.mine, tab: S.tab, sort: S.sort, per: S.per, cardW: S.cardW, folder: S.folder, nsfw: S.nsfw, cvf: { group: S.cv.group, fam: S.cv.fam, sort: S.cv.sort, period: S.cv.period } })); } catch (e) { /* private window */ } }
+  function lsSet() { try { localStorage.setItem(LS, JSON.stringify({ sel: S.sel, override: S.override, mine: S.mine, tab: S.tab, sort: S.sort, per: S.per, cardW: S.cardW, folder: S.folder, nsfw: S.nsfw, cvf: { group: S.cv.group, fam: S.cv.fam, sort: S.cv.sort, period: S.cv.period }, prevMode: S.prevMode || null })); } catch (e) { /* private window */ } }
   function all() { return S.data ? S.data.models.concat(S.data.loras) : []; }
   function byKey(k) { return all().find(function (c) { return c.key === k; }) || null; }
 
@@ -656,6 +656,7 @@
   /* the page's own helpers (index.html): its functions are window's; `store` is a top-level const (shared by every script) */
   function g(name) {
     if (name === "store") { try { return typeof store !== "undefined" ? store : undefined; } catch (e) { return undefined; } }
+    if (name === "cmData") { try { return typeof cmData !== "undefined" ? cmData : undefined; } catch (e) { return undefined; } }   // 3.408.0 (index.html's top-level let)
     return root[name];
   }
   /* 3.404.0: Basic Settings ▸ ☑ Use model / ☑ Use temporary LoRAs ticked for what is picked (static/ovruse.js) - put back after */
@@ -671,13 +672,18 @@
     var m = S.sel.model ? byKey(S.sel.model) : null;
     var video = m && m.category === "video";
     var kind = video ? "video" : "image";
+    // 3.408.0 (Tim: "the model manager says basic settings now render with, but the basic settings docker is unchanged"): Basic Settings
+    // follows the prompt docker's Generate mode - in 🎬 Video (the default) the picture set is hidden, so an image model went into fields
+    // nobody could see (and Generate made a video). The mode switches to the model's kind (put back when Override is unticked) and the
+    // standard tab shows (not ⛓ Chain).
+    showKind(kind);
     var ovr = $("ovrStyle");
     if (ovr && S.prevOvr === null) S.prevOvr = ovr.checked;
     if (ovr && !ovr.checked) { ovr.checked = true; ovr.dispatchEvent(new Event("change", { bubbles: true })); }
     if (!video) {
       var ck = $("imgCkpt"), store_ = g("store");
       if (ck) {
-        if (S.prevCkpt === null) S.prevCkpt = ck.value;
+        if (S.prevCkpt === null || S.prevCkpt === undefined) S.prevCkpt = ck.value;
         ck.value = m ? m.name : (S.prevCkpt || "");
         try { if (store_ && store_.set) store_.set("imgckpt", ck.value); } catch (e) { /* fine */ }
         var pc = g("paintImgCkpt"); if (typeof pc === "function") try { pc(); } catch (e) { /* fine */ }
@@ -699,10 +705,35 @@
       S.mineKind = kind;
     }
     lsSet();
+    var fit = fitNote(m, video);   // 3.408.0: a checkpoint the prompt docker's style cannot take is shown in Basic Settings but not rendered with
+    if (fit) { say("Basic Settings shows " + (m ? m.title : "the model") + " - but" + fit + ": the style's own model renders until you pick a style of its family in the prompt docker (or ✚ New style from it here)", "bad"); return; }
     say("Basic Settings now renders with " + (m ? m.title : "the style's model") + (S.sel.loras.length ? " + " + S.sel.loras.length + " LoRA" + (S.sel.loras.length > 1 ? "s" : "") : "") + (video ? " (a video model: its LoRAs ride along; ✚ New style makes a video style from it)" : ""), "ok");
+  }
+  /* 3.408.0: the prompt docker's Generate mode = the model's kind, so Basic Settings shows its set (the old mode kept for ☐ Override) */
+  function showKind(kind) {
+    var gm = $("genModeSel"); if (!gm) return;
+    if (gm.value !== kind && [].some.call(gm.options, function (o) { return o.value === kind; })) {
+      if (!S.prevMode) S.prevMode = gm.value;
+      gm.value = kind;
+      if (typeof gm.onchange === "function") try { gm.onchange(); } catch (e) { /* fine */ } else gm.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    var ch = $("chset"), std = $("bsTabStd");
+    if (ch && std && !ch.classList.contains("hidden")) try { std.click(); } catch (e) { /* fine */ }
+  }
+  /** 3.408.0: " the prompt docker's style is X" when Basic Settings' list hides this model (lib/modelFit.js refuses it at render) - "" = it fits */
+  function fitNote(m, video) {
+    if (!m || video) return "";
+    var inp = $("imgCkpt"), FF = root.H3FamFilter; if (!inp || !FF || !FF.files) return "";
+    var list = []; try { var cf = g("cmFiles"); list = typeof cf === "function" ? cf((g("cmData") || {}).model_categories || ["checkpoints", "diffusion_models", "unet"]) : []; } catch (e) { list = []; }
+    if (!list.length) return "";
+    var p = null; try { p = FF.files(inp, list); } catch (e) { p = null; }
+    return p && p.hid && p.hid(m.name) ? String(p.why || " it is not this style's family").replace(/^\s*\(|\)\s*$/g, " ").replace(/\s+$/, "") : "";
   }
   function unapply() {
     S.quietTill = Date.now() + 900;
+    var gm = $("genModeSel");   // 3.408.0: the Generate mode as it was
+    if (gm && S.prevMode && gm.value !== S.prevMode) { gm.value = S.prevMode; if (typeof gm.onchange === "function") try { gm.onchange(); } catch (e) { /* fine */ } }
+    S.prevMode = null;
     var vm = $("vidModel");
     if (vm && S.prevVid != null) { vm.value = S.prevVid; vm.dispatchEvent(new Event("change", { bubbles: true })); }
     S.prevVid = null;
@@ -1330,7 +1361,9 @@
     try { cvSettings(); } catch (e) { /* the settings dialog is optional */ }
     if (!$("mmCss")) { var st = document.createElement("style"); st.id = "mmCss"; st.textContent = CSS; document.head.appendChild(st); }
     var saved = lsGet();
-    if (saved) { S.sel = saved.sel && Array.isArray(saved.sel.loras) ? { model: saved.sel.model || null, loras: saved.sel.loras.slice(0, MAX_LORAS) } : S.sel;   // 3.404.0: at most 4 S.override = !!saved.override; S.mine = saved.mine || []; S.tab = saved.tab || S.tab; S.sort = saved.sort || S.sort;
+    // 3.408.0: the 3.404.0 comment sat mid-line and switched off the rest - ☑ Override, your LoRAs, the tab and the sort were lost on reload
+    if (saved) { S.sel = saved.sel && Array.isArray(saved.sel.loras) ? { model: saved.sel.model || null, loras: saved.sel.loras.slice(0, MAX_LORAS) } : S.sel;   // 3.404.0: at most 4
+      S.override = !!saved.override; S.mine = saved.mine || []; S.tab = saved.tab || S.tab; S.sort = saved.sort || S.sort; S.prevMode = saved.prevMode || null;
       S.per = saved.per || "auto"; S.cardW = +saved.cardW || 138; S.folder = saved.folder || ""; S.nsfw = saved.nsfw !== false;
       if (saved.cvf) { S.cv.group = saved.cvf.group || ""; S.cv.fam = saved.cvf.fam || ""; S.cv.sort = saved.cvf.sort || S.cv.sort; S.cv.period = saved.cvf.period || "AllTime"; } }   // 2.766.1
     var body = build();
