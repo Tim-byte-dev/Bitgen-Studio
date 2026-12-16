@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.408.1", "mm-style", "points ComfyUI at your models folder - test-mm408-ui does it with a fake one: SDXL for Juggernaut, a Flux GGUF kept with the reason, Wan for a Wan model, ☐ puts the styles back; test-stylefor408 checks the choice");
   M("3.408.0", "mm-basic", "points ComfyUI at your models folder - test-mm408-ui does it with a fake folder: Basic Settings in Video, ☑ Override, what is SHOWN, ☐ and a reload");
   M("3.408.0", "kevin-tools", "needs Kevin's LLM - test-tools408 checks the guide's parts for the image editor / Sketcher / timeline reach his every turn and the right ones are found");
   M("3.408.0", "tel-tap", "needs your phone and the new APK - test-tel408-ui taps a number in the app's own page code (the dialer stand-in); the plugin's dial is compiled in test-phonelogs406-java");

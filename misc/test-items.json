@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.408.1": [
+      {
+        "id": "mm-style",
+        "text": "🧩 Model manager: ☑ Override, then ☑ a model. The prompt docker's style changes to one that suits it (an SDXL model -> SDXL, a Pony model -> Pony, a Wan video model -> a Wan style) and the message says which. A model with no style for it on your PC (e.g. a Flux.1 checkpoint when you only have Fill / Kontext / RunPod Flux styles) keeps your style and says why. ☐ Override puts your styles and Basic Settings back as they were.",
+        "where": "🧩 Model manager ▸ the prompt docker"
+      }
+    ],
     "3.408.0": [
       {
         "id": "mm-basic",

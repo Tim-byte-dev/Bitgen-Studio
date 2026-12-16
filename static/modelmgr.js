@@ -271,7 +271,7 @@
   function jpost(u, b) { return fetch(u, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b || {}) }).then(function (r) { return r.json().then(function (j) { if (!r.ok && !j.error) j.error = "HTTP " + r.status; return j; }); }); }
   function say(t, cls) { var m = $("mmMsg"); if (m) { m.textContent = t || ""; m.className = "mmmsg" + (cls ? " " + cls : ""); } }
   function lsGet() { try { return JSON.parse(localStorage.getItem(LS) || "null"); } catch (e) { return null; } }
-  function lsSet() { try { localStorage.setItem(LS, JSON.stringify({ sel: S.sel, override: S.override, mine: S.mine, tab: S.tab, sort: S.sort, per: S.per, cardW: S.cardW, folder: S.folder, nsfw: S.nsfw, cvf: { group: S.cv.group, fam: S.cv.fam, sort: S.cv.sort, period: S.cv.period }, prevMode: S.prevMode || null })); } catch (e) { /* private window */ } }
+  function lsSet() { try { localStorage.setItem(LS, JSON.stringify({ sel: S.sel, override: S.override, mine: S.mine, tab: S.tab, sort: S.sort, per: S.per, cardW: S.cardW, folder: S.folder, nsfw: S.nsfw, cvf: { group: S.cv.group, fam: S.cv.fam, sort: S.cv.sort, period: S.cv.period }, prevMode: S.prevMode || null, prevStyle: S.prevStyle || null })); } catch (e) { /* private window */ } }
   function all() { return S.data ? S.data.models.concat(S.data.loras) : []; }
   function byKey(k) { return all().find(function (c) { return c.key === k; }) || null; }
 
@@ -667,7 +667,38 @@
     if (S.sel.model && st[mk] === false) { if (!(mk in S.prevUse)) S.prevUse[mk] = false; U.set(mk, true); }
     if (S.sel.loras.length && st[lk] === false) { if (!(lk in S.prevUse)) S.prevUse[lk] = false; U.set(lk, true); }
   }
+  /* 3.408.1 (Tim: "in modelmanager when overide settings is checked and a model is picked, change the style in the prompt docker to a
+   * style that suits the model"): FIRST the prompt docker's style (POST /api/famfilter/stylefor - lib/famFilter.js styleFor: the model's
+   * family, where it runs, picture or edit), THEN Basic Settings (a style change re-seeds its steps / CFG - the model's go on top). The style
+   * it had is kept (S.prevStyle) and put back by ☐ Override. -> {changed, keep, name, why} */
+  function placeOfCard(m) { var k = m && m.place; if (k) return k; k = m && m.source; return k === "runpod" || k === "openrouter" ? k : "local"; }
+  function pickStyle(m, kind) {
+    var sel = $(kind === "video" ? "videoStyleSel" : "styleSel");
+    if (!m || !sel || !root.fetch) return Promise.resolve(null);
+    return root.fetch("/api/famfilter/stylefor", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: kind, current: sel.value, card: { family: m.family || "", category: m.category || "", name: m.name || "", place: placeOfCard(m) } }) })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.ok) return null;
+        if (!j.id || j.keep) return { changed: false, keep: !!j.keep, name: j.name || "", why: j.why || "" };
+        if (![].some.call(sel.options, function (o) { return o.value === j.id; })) return { changed: false, name: "", why: j.name + " is not in the prompt docker's list" };
+        if (!S.prevStyle || typeof S.prevStyle !== "object" || S.prevStyle.kind) S.prevStyle = {};
+        if (!(kind in S.prevStyle)) S.prevStyle[kind] = sel.value;   // per kind: the image and the video style each put back
+        sel.value = j.id; sel.dispatchEvent(new Event("change", { bubbles: true }));   // its onchange (Basic Settings, the button) + Basic Settings' family filter
+        return { changed: true, name: j.name, why: j.why || "" };
+      }).catch(function () { return null; });
+  }
   function apply() {
+    var m0 = S.sel.model ? byKey(S.sel.model) : null, seq = (S.applySeq = (S.applySeq || 0) + 1);
+    S.quietTill = Date.now() + 3000;
+    // what ☐ Override puts back is what you had BEFORE the style changes (a style change loads that style's own kept Basic Settings -
+    // static/stylebasic.js - which are not yours to get back)
+    var ck0 = $("imgCkpt"), vm0 = $("vidModel"), ov0 = $("ovrStyle");
+    if (ck0 && (S.prevCkpt === null || S.prevCkpt === undefined)) S.prevCkpt = ck0.value;
+    if (vm0 && S.prevVid == null) S.prevVid = vm0.value;
+    if (ov0 && (S.prevOvr === null || S.prevOvr === undefined)) S.prevOvr = ov0.checked;
+    pickStyle(m0, m0 && m0.category === "video" ? "video" : "image").then(function (ps) { if (seq === S.applySeq && S.override) applyBasic(ps); });
+  }
+  function applyBasic(ps) {
     S.quietTill = Date.now() + 900;   // 3.404.0: what we write into Basic Settings is not "the user changed it"
     var m = S.sel.model ? byKey(S.sel.model) : null;
     var video = m && m.category === "video";
@@ -705,9 +736,10 @@
       S.mineKind = kind;
     }
     lsSet();
-    var fit = fitNote(m, video);   // 3.408.0: a checkpoint the prompt docker's style cannot take is shown in Basic Settings but not rendered with
-    if (fit) { say("Basic Settings shows " + (m ? m.title : "the model") + " - but" + fit + ": the style's own model renders until you pick a style of its family in the prompt docker (or ✚ New style from it here)", "bad"); return; }
-    say("Basic Settings now renders with " + (m ? m.title : "the style's model") + (S.sel.loras.length ? " + " + S.sel.loras.length + " LoRA" + (S.sel.loras.length > 1 ? "s" : "") : "") + (video ? " (a video model: its LoRAs ride along; ✚ New style makes a video style from it)" : ""), "ok");
+    var styled = ps && (ps.changed || ps.keep);   // 3.408.1: the server judged the style - it fits
+    var fit = styled ? "" : fitNote(m, video);   // 3.408.0: a checkpoint the prompt docker's style cannot take is shown in Basic Settings but not rendered with
+    if (fit) { say("Basic Settings shows " + (m ? m.title : "the model") + " - but" + fit + (ps && ps.why ? " (" + ps.why + ")" : "") + ": the style's own model renders until you pick a style of its family in the prompt docker (or ✚ New style from it here)", "bad"); return; }
+    say((ps && ps.changed ? "Prompt docker style: " + ps.name + " (" + ps.why + "). " : "") + "Basic Settings now renders with " + (m ? m.title : "the style's model") + (S.sel.loras.length ? " + " + S.sel.loras.length + " LoRA" + (S.sel.loras.length > 1 ? "s" : "") : "") + (video ? " (a video model: its LoRAs ride along; ✚ New style makes a video style from it)" : ""), "ok");
   }
   /* 3.408.0: the prompt docker's Generate mode = the model's kind, so Basic Settings shows its set (the old mode kept for ☐ Override) */
   function showKind(kind) {
@@ -730,7 +762,13 @@
     return p && p.hid && p.hid(m.name) ? String(p.why || " it is not this style's family").replace(/^\s*\(|\)\s*$/g, " ").replace(/\s+$/, "") : "";
   }
   function unapply() {
+    S.applySeq = (S.applySeq || 0) + 1;   // 3.408.1: a style answer still on its way is dropped
     S.quietTill = Date.now() + 900;
+    if (S.prevStyle && typeof S.prevStyle === "object") Object.keys(S.prevStyle).forEach(function (k) {   // 3.408.1: the prompt docker's styles as they were
+      var ps0 = $(k === "video" ? "videoStyleSel" : "styleSel"), pid = S.prevStyle[k];
+      if (ps0 && ps0.value !== pid && [].some.call(ps0.options, function (o) { return o.value === pid; })) { ps0.value = pid; ps0.dispatchEvent(new Event("change", { bubbles: true })); }
+    });
+    S.prevStyle = null;
     var gm = $("genModeSel");   // 3.408.0: the Generate mode as it was
     if (gm && S.prevMode && gm.value !== S.prevMode) { gm.value = S.prevMode; if (typeof gm.onchange === "function") try { gm.onchange(); } catch (e) { /* fine */ } }
     S.prevMode = null;
@@ -1363,7 +1401,7 @@
     var saved = lsGet();
     // 3.408.0: the 3.404.0 comment sat mid-line and switched off the rest - ☑ Override, your LoRAs, the tab and the sort were lost on reload
     if (saved) { S.sel = saved.sel && Array.isArray(saved.sel.loras) ? { model: saved.sel.model || null, loras: saved.sel.loras.slice(0, MAX_LORAS) } : S.sel;   // 3.404.0: at most 4
-      S.override = !!saved.override; S.mine = saved.mine || []; S.tab = saved.tab || S.tab; S.sort = saved.sort || S.sort; S.prevMode = saved.prevMode || null;
+      S.override = !!saved.override; S.mine = saved.mine || []; S.tab = saved.tab || S.tab; S.sort = saved.sort || S.sort; S.prevMode = saved.prevMode || null; S.prevStyle = saved.prevStyle || null;
       S.per = saved.per || "auto"; S.cardW = +saved.cardW || 138; S.folder = saved.folder || ""; S.nsfw = saved.nsfw !== false;
       if (saved.cvf) { S.cv.group = saved.cvf.group || ""; S.cv.fam = saved.cvf.fam || ""; S.cv.sort = saved.cvf.sort || S.cv.sort; S.cv.period = saved.cvf.period || "AllTime"; } }   // 2.766.1
     var body = build();

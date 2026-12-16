@@ -15885,6 +15885,16 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🧩 ☑ Override picks a prompt docker style that suits the model (3.408.1)
+
+With **☑ Override the style's model + LoRAs** on, picking a model in the 🧩 Model manager also changes the prompt docker's **style**
+to one that can load it: a style of the model's family (an SDXL model -> **SDXL**, a Pony model -> **Pony**, an Illustrious one ->
+**Illustrious**, a Wan video model -> a **Wan** style), that runs where the model is (this computer, or RunPod for a pod's model) and
+of its type (a picture model never gets an inpaint / edit style, an edit model gets an edit style; a plain style before an img2img
+one). Your style stays when it already fits. When no style on your PC fits (say a Flux.1 checkpoint and only Flux Fill / Kontext /
+RunPod Flux styles), your style stays and the model manager says why - **✚ New style** there makes one from the model.
+**☐ Override** puts back the image and video styles you had (and their Basic Settings), the checkpoint, the LoRAs and the boxes.
+
 ## 🧩 Override shows in Basic Settings, 🎨 Kevin knows the tools, 📞 tap a number on the phone (3.408.0)
 
 - **🧩 Model manager ▸ ☑ Override the style's model + LoRAs** now changes what Basic Settings **shows**. Basic Settings follows the
