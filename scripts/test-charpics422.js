@@ -58,7 +58,9 @@ check("wordsOf: no small words; plurals one", P.wordsOf("My old Dogs and the Cat
       /With: Kitchen|With: White ute|With White ute/.test(rv.frame) && /white 2019 dual-cab ute with a black roof rack/.test(rv.frame) && !/roof rack/.test(rv.prompt)
       && rv.refs[0].url.endsWith("/file/jo.png") && rv.refs.some((x) => x.role === "environment" && /pictures\/file\?name=.+&id=/.test(x.url) && x.subject === 2) && rv.refs.some((x) => x.role === "object" && x.why === "White ute"), [rv.prompt, rv.refs]);
     const ri = await S.prompt(core, { name: NAME, kind: "image", shot: "photo", turns: [], complete: async () => ({ ok: true, text: "NOW: nothing\nSAY: Snap!\nPROMPT: a photo of a woman beside her white ute" }) });
-    check("a picture naming the ute: its looks in the words, still ONE reference (her picture - no blend)", /white 2019 dual-cab ute/.test(ri.prompt) && ri.refs.length === 1 && ri.refs[0].url.endsWith("/file/jo.png"), [ri.prompt, ri.refs]);
+    // 3.450.0 (Tim: "i say open the fridge and it shows a random fridge, not the ones in the assets"): ONE picture of HER (no blend), then the
+    // picture of the thing - another subject, so the model shows HER ute, not one it makes up
+    check("a picture naming the ute: its looks in the words; her picture first (one of her - no blend), then the ute's picture", /white 2019 dual-cab ute/.test(ri.prompt) && ri.refs.length === 2 && ri.refs[0].url.endsWith("/file/jo.png") && /\/api\/characters\/pictures\/file\?/.test(ri.refs[1].url) && ri.refs[1].role === "object" && ri.refs.filter((r) => r.role === "person").length === 1, [ri.prompt, ri.refs]);
     // ---------- the routes ----------
     const H = {}; require(path.join(ROOT, "routes", "characterPictures.js")).mount({ get: (pp, ...f) => { H["GET " + pp] = f[f.length - 1]; }, post: (pp, ...f) => { H["POST " + pp] = f[f.length - 1]; } });
     const call = (k, req) => new Promise((res) => { const o = H[k](req, { status(c) { this.c = c; return this; }, json(j) { res(Object.assign({ code: this.c || 200 }, j)); }, sendFile(f) { res({ code: 200, file: f }); } }); if (o && o.catch) o.catch(() => {}); });

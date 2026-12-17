@@ -1807,6 +1807,7 @@ Precise drawing with constraints, measuring, CAD files, and parametric 3D bodies
 - **⏳ Models in turn** — characters on different LLMs no longer stop each other's model mid-answer: asks for the loaded model run together, another model loads when they are done; background jobs never swap the model
 - **💬 Talks answer again** — a streamed answer reaches the page and ends; no more "typing…" for ever
 - **💬 Answers stream in words** — the answer is written into the bubble as it comes (it showed "[object Object]" until the end)
+- **🎥 Character videos on FastH3 Omni** — a reference video model gets the character's pictures straight away (no photo first); their own things from 🎒 Assets ("open the fridge") are in the shot; every picture made of them joins their dataset with its prompt as the caption
 - **🕘 Times on a talk** — "12:50 : Sam", "yesterday at 12:50 : Sam", "15 Dec 2026 12:50 : Sam"
 - **Basic Settings ▸ every text encoder** — the dropdown lists all of ComfyUI's text encoders; the same encoder in another precision is swapped in, a different one is refused with the reason
 - **🧺 Shopping list + 📦 inventory** — for 🏠 Home and each business, kept apart (Home is never in any books): items with on hand, reorder level and ♥; − used / ＋ bought; 📋 stocktake; an item that drops to its reorder level goes on the shopping list by itself; tick a line when it is bought and its quantity comes in; the same list on the phone app (🗂 Sam ▸ 🧺 List) to tick off in the shop. *Where:* 📒 Accounts ▸ 🧺 Shopping / 📦 Inventory. *Since:* 3.391.0

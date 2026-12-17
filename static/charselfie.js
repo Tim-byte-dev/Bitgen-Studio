@@ -94,7 +94,7 @@
     const dropAll = (why) => { if (photoRow) H.drop(photoRow, why); if (row) H.drop(row, why); };
     let j = pre;
     if (!j) try {
-      const r = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: k, shot: x.shot === "photo" ? "photo" : "selfie", turns: x.turns || [], llm_file: x.llm_file || "" }) });
+      const r = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: k, shot: x.shot === "photo" ? "photo" : "selfie", turns: x.turns || [], llm_file: x.llm_file || "", video_style: vsNow(), override: ovrNow() }) });
       j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) { const e = new Error(j.error || "HTTP " + r.status); e.need = j.need; throw e; }
     } catch (e) { dropAll(e.message || String(e)); throw e; }
@@ -104,12 +104,16 @@
     // 3.416.0: 👗💧 the pictures that keep it looking like itself (lib/characterSelfie.js refsFor): the last selfie, its photo, one more
     // of its dataset, the clothing picture of what it has on - all subject 1; its photo leads when the server sent none
     const refs = [];
-    const chain = k === "video" && !!j.frame;   // 3.437.0: the photo first, then fl2va from it
+    // 3.437.0: the photo first, then fl2va from it - 3.450.0: only for a style that starts from a picture (j.chain false = a reference model
+    // like FastH3 Omni: its pictures straight in as references, ref2va, no photo first - Tim: "i think it is just making another picture")
+    const chain = k === "video" && !!j.frame && j.chain !== false;
+    if (k === "video" && !chain && photoRow) H.drop(photoRow, "no photo first - this video model works from the reference pictures");
     for (const r of (chain && Array.isArray(j.frameRefs) ? j.frameRefs : Array.isArray(j.refs) ? j.refs : []).slice(0, 4)) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role || "person"; one.why = r.why || ""; if (r.subject) one.subject = r.subject;   /* 3.422.0: a thing / a place = another subject */ refs.push(one); } }
     if (!refs.length || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
     const ref = refs[0] || null;
     if (chain) return chainVideo(j, x, { refs, row, photoRow, H, icon });
     const once = { character: j.name, ref, refs, selfie: k };
+    if (k === "video" && j.chain === false && refs.length) once.mode = "ref2va";   // 3.450.0: its pictures as the references (yours first, 3.431.0)
     if (k === "video" && j.speech) once.seconds = j.speech.seconds;   // 3.446.0: as long as its line needs
     if (x.onLook && j.look) x.onLook(j.look);
     pending.push({ text: j.prompt, gm: k, onMedia: x.onMedia, at: Date.now(), name: j.name, shot: shotOf(k, x.shot), say: j.say }); if (pending.length > 12) pending.shift();
@@ -124,6 +128,9 @@
      taking a video, take the photo first the do fl2va for the photo just taken"): 🎥 / 📹 = 1. its FRAME as a photo (the picture references,
      into its held photo row) - shown in the chat when it is done; 2. the video, fl2va from THAT photo alone (its first frame - your other
      reference pictures are already in the photo), into the held video row. No photo = no video (the row says why). */
+  /** 3.450.0: the video style the prompt docker would use, and Basic Settings' ☑ Override (then the docker's style, not theirs) */
+  function vsNow() { try { const e = doc.getElementById("videoStyleSel"); return e ? String(e.value || "") : ""; } catch (e) { return ""; } }
+  function ovrNow() { try { return !!(root.H3Basic && root.H3Basic.collect && root.H3Basic.collect().override); } catch (e) { return false; } }
   async function chainVideo(j, x, c) {
     const { refs, row, photoRow, H, icon } = c, who = j.speaks || x.speaks || j.name;
     if (photoRow && !H.alive(photoRow)) { if (row) H.drop(row, "the photo was taken out - no video"); j.dropped = true; return j; }

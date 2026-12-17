@@ -364,6 +364,8 @@
       + `<label for="mmVid">Video style</label><select id="mmVid" class="mmvid">${opts(st.video, m.video_style, "— the prompt docker's —")}</select>`
       + `<label>Video CFG / steps</label><div style="display:flex;gap:6px"><input type="number" class="mmvcfg" min="0" max="30" step="0.1" placeholder="CFG (style's)" value="${nv(m.video_cfg)}" aria-label="Video CFG" style="width:110px"><input type="number" class="mmvsteps" min="1" max="200" step="1" placeholder="steps (style's)" value="${nv(m.video_steps)}" aria-label="Video steps" style="width:110px"></div>`
       + `<label for="mmNote">Notes</label><input type="text" id="mmNote" class="mmnote" placeholder="e.g. CFG 4, the 0.7 LoRA weight" value="${esc(m.note || "")}">`
+      // 3.450.0 (Tim: "use all the pictures … that are created for that character to add to the dataset, use the prompt as the initial description")
+      + `<label>Dataset</label><label style="display:flex;gap:6px;align-items:center" title="Each finished 🤳 / 📷 (and a video's first photo) is copied into their dataset, with the prompt it was made from as its caption (.txt) - their later shots use dataset pictures as references, and a 🎓 LoRA training starts from those captions"><input type="checkbox" class="mmds"${m.dataset_auto === false ? "" : " checked"}> their new pictures go into their dataset (the prompt as the caption)</label>`
       + `</div><div style="display:flex;gap:6px;align-items:center;margin-top:4px"><button type="button" class="ghost gbtn mmtake" title="The prompt docker's picture and video style and Basic Settings' checkpoint, as they are set now">⤓ Use what is set now</button>`
       + `<span class="mmsaid dim" style="font-size:11px"></span></div><div class="mmfit hint" style="font-size:11px"></div></div>`;
     const said = (t, bad) => { const e = box.querySelector(".mmsaid"); e.textContent = t; e.style.color = bad ? "#ff8a80" : ""; };
@@ -373,7 +375,7 @@
     const save = async () => {
       const g = (c) => box.querySelector(c).value;
       try { said("saving…"); const r = await api("/api/characters/model", { name: S.name, use: box.querySelector(".mmuse").checked, image_style: g(".mmimg"), image_model: inp.value.trim(), image_cfg: g(".mmicfg"), image_steps: g(".mmisteps"),
-          video_style: g(".mmvid"), video_cfg: g(".mmvcfg"), video_steps: g(".mmvsteps"), note: g(".mmnote") });
+          video_style: g(".mmvid"), video_cfg: g(".mmvcfg"), video_steps: g(".mmvsteps"), note: g(".mmnote"), dataset_auto: box.querySelector(".mmds") ? box.querySelector(".mmds").checked : true });
         box.querySelector(".mmfields").style.opacity = r.model.use === false ? ".5" : "";
         said(r.model.use === false ? "✓ saved - off: the prompt docker's style" : "✓ saved"); fitSay(r.fit); }
       catch (e) { said("⚠ " + e.message, true); }
@@ -381,7 +383,7 @@
     let known = 0; try { known = typeof root.cmFiles === "function" ? (root.cmFiles(MODEL_CATS) || []).length : 0; } catch (e) { known = 0; }
     if (known && typeof root.cmCombo === "function") { try { root.cmCombo(combo, inp, MODEL_CATS, { blank: "— the style's checkpoint —", title: "Their checkpoint", onChange: save }); inp.style.display = "none"; } catch (e) { combo.style.display = "none"; } }
     else combo.style.display = "none";
-    box.querySelectorAll(".mmuse, .mmimg, .mmvid, .mmck, .mmnote, .mmicfg, .mmisteps, .mmvcfg, .mmvsteps").forEach((x) => x.addEventListener("change", save));
+    box.querySelectorAll(".mmuse, .mmimg, .mmvid, .mmck, .mmnote, .mmicfg, .mmisteps, .mmvcfg, .mmvsteps, .mmds").forEach((x) => x.addEventListener("change", save));
     box.querySelector(".mmtake").onclick = async () => {
       const v = (id) => { const e = root.document.getElementById(id); return e ? String(e.value || "").trim() : ""; };
       const img = v("styleSel"), vid = v("videoStyleSel"), ck = v("imgCkpt");

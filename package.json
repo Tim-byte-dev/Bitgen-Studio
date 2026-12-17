@@ -1,6 +1,6 @@
 {
   "name": "bitgen-studio",
-  "version": "3.449.3",
+  "version": "3.450.0",
   "private": true,
   "description": "bitGen Studio - a local, self-hosted studio for video, image, audio and speech generation on Windows, driving ComfyUI.",
   "main": "misc/server.js",

@@ -15885,6 +15885,17 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎥 Character videos on FastH3 Omni · 🧊 their own things in the shot · 📁 every picture into their dataset (3.450.0)
+
+- **🎥 Videos on a reference model**: with a character's video style (🎨 Their model) - or the prompt docker's - on **FastH3 Omni** or
+  **H3_Video_Ref**, 🎥 / 📹 no longer makes a photo first: the video is made straight away from the character's pictures as references,
+  with the prompt as its description. A style that starts from a picture (pi-H3, H3's first / last frame) still makes the photo first.
+- **🧊 Their things, not made-up ones**: say *"open the fridge"* and a 🤳 / 📷 / 🎥 now takes the picture of THEIR fridge from 🎒 Assets
+  (the open one, when you said open) as a reference - before, a photo got only the character's picture and the model made up a fridge.
+- **📁 Every picture into their dataset**: each finished 🤳 / 📷 (and a video's first photo) is copied into the character's dataset as
+  made_<time>.png with a .txt caption - the prompt it was made from. Later shots use dataset pictures as references, and a 🎓 LoRA
+  training starts from those captions. ☐ *their new pictures go into their dataset* in 🎨 Their model turns it off.
+
 ## 💬 Answers stream in words (3.449.3)
 
 - A character's answer now comes into the bubble in real words as it is written (it showed "[object Object]" piece by piece and only

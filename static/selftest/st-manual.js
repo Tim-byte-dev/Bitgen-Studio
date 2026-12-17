@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.450.0", "omni-video", "test-450-ui clicks 🎥 for a FastH3 Omni character (a stand-in renderer); a real FastH3 render - for a person");
+  M("3.450.0", "asset-refs", "test-450 checks the fridge picture among the references; how the model uses it - for a person");
+  M("3.450.0", "dataset-auto", "test-450 adds through the album; your real shots in the dataset - for a person");
   M("3.449.3", "stream-words2", "test-stream447 + test-sse4492 stream {content, reasoning} pieces like the real LLM; how it reads - for a person");
   M("3.449.2", "talk-ends", "test-sse4492 streams through a real http server; with a real model in the app - for a person");
   M("3.449.1", "llm-turns", "test-lease4491 runs three asks on two stand-in models; real llama-server loads - for a person");
