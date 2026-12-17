@@ -187,17 +187,30 @@
     return `<div class="mindmem" style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--line,#3a342a)"><b>🔎 Search their memory</b>`
       + `<div class="hint dim" style="font-size:11px;margin:2px 0 4px">Everything ${esc(S.name)} can find when you talk: past talks, what they know, their notes and their 📖 books - ranked by how well it fits. <span class="mmcounts"></span></div>`
       + `<div style="display:flex;gap:6px"><input type="search" class="mmq" placeholder="e.g. the poster for the café" aria-label="Search their memory" style="flex:1"><button type="button" class="ghost gbtn mmgo">🔎 Find</button></div>`
+      + `<div class="mmmean hint dim" style="font-size:11px;margin-top:4px"></div>`   // 3.433.0: 🧠 by meaning
       + `<div class="mmhits" style="margin-top:4px;font-size:12px"></div></div>`;
   }
   function wireMem(host) {
     const box = host.querySelector(".mindmem"); if (!box) return;
     const cnt = (c) => { c = c || {}; box.querySelector(".mmcounts").textContent = `Indexed: ${c.history || 0} days of talks (by year, month and day); a library of ${c.knowledge || 0} pieces of knowledge and ${c.book || 0} books / links in ${c.topics || 0} topics (each with a description); ${c.note || 0} note groups.`; };
     api(`/api/characters/memory?name=${q(S.name)}`).then((r) => cnt(r.counts)).catch(() => {});
+    // 3.433.0: 🧠 search by meaning - the model (the Download / Cancel box), and their meaning index built now
+    const mean = box.querySelector(".mmmean");
+    const paintMean = async () => {
+      let st = {}; try { st = await api("/api/memory/meaning/status"); } catch (e) { st = {}; }
+      if (!st.installed) { mean.innerHTML = `🧠 Search by meaning: not yet - <button type="button" class="ghost gbtn mmget">⬇ Get the meaning model</button> <span class="dim">(about 146 MB, runs on the CPU)</span>`;
+        mean.querySelector(".mmget").onclick = async () => { const NI = root.H3NeedInstall; if (!NI) return; const ok = await NI.ensure("meaning", `So ${S.name} can find things by what they mean, not only by the words.`); if (ok) paintMean(); };
+        return; }
+      let run = {}; try { run = await api(`/api/memory/meaning/index?name=${q(S.name)}`); } catch (e) { run = {}; }
+      mean.innerHTML = `🧠 Search by meaning: on${run.state === "running" ? ' - <span class="mmbusy">⏳ building their meaning index…</span>' : run.state === "done" ? ` - index up to date (${run.embedded || 0} new)` : ""} <button type="button" class="ghost gbtn mmbuild"${run.state === "running" ? " disabled" : ""}>🧠 Build their meaning index</button>`;
+      mean.querySelector(".mmbuild").onclick = async () => { try { await api("/api/memory/meaning/index", { name: S.name }); } catch (e) { /* shown below */ } paintMean(); const t = setInterval(async () => { let r = {}; try { r = await api(`/api/memory/meaning/index?name=${q(S.name)}`); } catch (e) { r = {}; } if (r.state !== "running") { clearInterval(t); paintMean(); } }, 2000); };
+    };
+    paintMean();
     const go = async () => {
       const qq = box.querySelector(".mmq").value.trim(), out = box.querySelector(".mmhits");
       if (!qq) { out.innerHTML = ""; return; }
       out.innerHTML = `<span class="dim">🔎 searching…</span>`;
-      try { const r = await api(`/api/characters/memory?name=${q(S.name)}&q=${q(qq)}&n=12`); cnt(r.counts);
+      try { const r = await api(`/api/characters/memory?name=${q(S.name)}&q=${q(qq)}&n=12`); cnt(r.counts); box.dataset.meaning = r.meaning ? "1" : "";
         out.innerHTML = (r.hits || []).map((h) => `<div class="mmhit" style="margin:3px 0;padding:4px 6px;border:1px solid var(--line,#3a342a);border-radius:6px"><span class="dim">${esc(MEMSRC[h.src] || h.src)} · ${esc(h.title || h.ref)}${h.date && h.src === "history" ? "" : h.date ? " · " + esc(h.date) : ""}</span><div style="white-space:pre-wrap">${esc(h.text.length > 400 ? h.text.slice(0, 400) + "…" : h.text)}</div></div>`).join("")
           || `<div class="hint dim">Nothing they have fits that - they would say they do not know.</div>`; }
       catch (e) { out.innerHTML = `<span style="color:#ff8a80">⚠ ${esc(e.message)}</span>`; }

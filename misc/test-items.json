@@ -1,6 +1,13 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.433.0": [
+      {
+        "id": "meaning-search",
+        "text": "✏ Kevin / Sam ▸ 📚 Knowledge ▸ 🔎: ⬇ Get the meaning model (146 MB) -> 🧠 Build their meaning index (wait for it), then search with words they never used (\"that soggy pup\" for a talk about a wet dog, \"pictures from sunlight\" for cyanotypes) - found; ask them the same in the chat",
+        "where": "✏ ▸ 📚 Knowledge ▸ 🔎 ▸ 🧠 · the chat"
+      }
+    ],
     "3.432.0": [
       {
         "id": "char-library",

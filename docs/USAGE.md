@@ -15885,6 +15885,19 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🧠 Search by meaning (3.433.0)
+
+A specialist's memory and library can now be searched by **meaning** as well as by words: *"that soggy pup"* finds the talk about *the
+black dog in the rain*, *"pictures from sunlight"* finds what it knows about cyanotypes.
+
+- **✏ ▸ 📚 Knowledge ▸ 🔎 ▸ ⬇ Get the meaning model** - nomic-embed-text v1.5 (about 146 MB, Apache-2.0) into your LLM folder; it runs on
+  llama.cpp on the **CPU**, so it never takes graphics memory from the chat model or ComfyUI, and stops after 10 idle minutes.
+- **🧠 Build their meaning index** - every past talk, piece of knowledge, book / link and note gets its meaning; after that each new talk
+  is added by itself a little later.
+- The meanings live beside the indexes (a day's in its month folder, a month's in its year, the library's beside it), so a search by
+  meaning walks down the same years, months, days and topics as a search by words - and both count in the ranking.
+- Without the model, everything works by words exactly as before.
+
 ## 📚 A specialist's library - knowledge and links indexed, with descriptions (3.432.0)
 
 What a character knows is now a **library**, indexed like its history:

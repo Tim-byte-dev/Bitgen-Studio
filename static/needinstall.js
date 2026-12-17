@@ -83,6 +83,10 @@
     matte: { name: "AI cut-out (rembg + BiRefNet)", desc: "Finds the product in a photo and takes the background away - soft edges, hair and glass kept.",
       hint: "about 1 GB: rembg and onnxruntime (the GPU one with an NVIDIA card) into venvs/matte, and the BiRefNet model (about 900 MB) into models/rembg",
       status: "/api/photoprep/status", install: "/api/photoprep/install" },
+    // 3.433.0: 🧠 the meaning model (lib/embedder.js) - a specialist's memory and library searched by meaning too
+    meaning: { name: "🧠 Meaning model (nomic-embed-text v1.5)", desc: "Lets the specialists find things by what they mean, not only by the words - \"that soggy pup\" finds \"the black dog in the rain\".",
+      hint: "about 146 MB, once: nomic-embed-text v1.5 (Q8_0 GGUF, Apache-2.0) into your LLM folder's embed folder; it runs on llama.cpp on the CPU, so it never takes graphics memory",
+      status: "/api/memory/meaning/status", install: "/api/memory/meaning/install" },
     // 3.410.0: 🎥 New angle's ✨ Sharper is 16 GB mode's second pass (Settings ▸ Add-ons ▸ 16 GB mode - its files; its node packs
     // are in Settings ▸ ComfyUI ▸ 16 GB mode)
     vram16: { name: "16 GB mode's second pass (✨ Sharper)", desc: "A latent upscale and two refine steps with the DMD and 2K refiner LoRAs - what makes a MiniMax H3 take sharper.",
