@@ -15885,6 +15885,13 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🧬 A character's LoRAs only where they fit (3.450.2)
+
+- A character's 🧬 LoRA now rides only on a render whose model family it fits. A picture LoRA (FLUX.2 Klein, SDXL, Anima …) stays out of
+  its MiniMax H3 / FastH3 videos - before, it went in and ComfyUI refused the whole video ("Value not in list"), while the same style
+  worked from the prompt docker. The video's log says which LoRA was left out and why; on a picture of its own family it still rides.
+- 🎥 on a reference video model leaves one row in the queue - no red "failed" photo row beside it.
+
 ## 👗 The dress you ask for (3.450.1)
 
 - Say *"wear your red dress"* (or the character's answer or its photo's description names a dress from its 👗 Wardrobe) and the selfie,

@@ -817,7 +817,9 @@ function mount(app) {
     let extraV = [];
     try { extraV = tempLoras.normalize(JSON.parse(f.extra_loras || "[]")); } catch { extraV = []; }
     // 3.423.0: 🧬 a character's shot (f.character): its LoRAs and those of the things the prompt names (lib/characterLoras.js), their triggers
-    if (f.character) { try { const CL = require("../lib/characterLoras"), cl = CL.ofShot(String(f.character).slice(0, 120), prompt, "video"); if (cl.loras.length) { extraV = extraV.concat(tempLoras.normalize(cl.loras)); prompt = CL.withTriggers(prompt, cl.triggers); } } catch { /* its RefMod / photo still ride */ } }
+    // 3.450.2: only the LoRAs that fit the video style's model family (a FLUX.2 Klein picture LoRA on FastH3 made ComfyUI refuse the video)
+    let charLoraNote = "";
+    if (f.character) { try { const CL = require("../lib/characterLoras"), cl = CL.ofShot(String(f.character).slice(0, 120), prompt, "video"), ft = CL.fitting(cl.loras, videoStyle, "video"); charLoraNote = ft.note; if (ft.loras.length) { extraV = extraV.concat(tempLoras.normalize(ft.loras)); prompt = CL.withTriggers(prompt, cl.triggers); } } catch { /* its RefMod / photo still ride */ } }
     // 3.428.0: 🙂 a character looks natural - no blush / flushed face (lib/naturalLook.js): the words out, natural skin asked for, the negative
     if (f.character) { try { const NL = require("../lib/naturalLook"); prompt = NL.natural(prompt); f.negative = NL.negative(f.negative); } catch { /* as it was */ } }
     if (extraV.length) {
@@ -887,6 +889,7 @@ function mount(app) {
     for (const n of camNotes) try { job.log.push("[camera] " + n); } catch {}      // 2.399.0
     if (bo) try { job.log.push("[bitgen-studio] " + basicOverride.note(bo, "MiniMax H3")); } catch {}   // 2.409.0
     if (charModelNote) try { job.log.push("[character] " + charModelNote); } catch {}   // 3.426.0
+    if (charLoraNote) try { job.log.push("[character] 🧬 " + charLoraNote); } catch {}   // 3.450.2
     for (const n of libNotes) try { job.log.push("[refmod] " + n); } catch {}     // 2.588.0
     const notes = [pan2Note, modeNote, speechNote, frameOp && frameOp.note, ...camNotes, ...libNotes].filter(Boolean).join(" · ");
     res.json({ ...core.jobDict(job), ...(notes ? { note: notes } : {}) });
@@ -2172,6 +2175,8 @@ function mount(app) {
       else overrideNote = modelFit.note(styled, mf, b.model.trim());
     }
     // 2.111.0: temporary LoRAs from Basic Settings ride along, after the style's own
+    // 3.450.2: the character's LoRAs only when they fit this picture style's model family (an H3 video LoRA on a FLUX.2 picture, or the other way)
+    if (charLoras.length) { try { const ft = require("../lib/characterLoras").fitting(charLoras, style, "image"); charLoras = ft.loras; if (ft.note) charModelNote = [charModelNote, "🧬 " + ft.note].filter(Boolean).join(" · "); } catch (e) { /* as they were */ } }
     const extra = tempLoras.normalize(b.extra_loras).concat(tempLoras.normalize(charLoras));   // 3.423.0: + the character's 🧬 LoRAs
     if (extra.length) styled = Object.assign({}, styled, { loras: tempLoras.merge(styled.loras, extra), temp_loras: extra.map((l) => l.path || l.name || l.file).filter(Boolean) });   // 2.787.0: temp_loras - Remote (lib/podPick.js)
     if (b.mm_override === true) styled = Object.assign({}, styled, { mm_override: true });   // 2.518.0: the 🧩 Model manager's selection

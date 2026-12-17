@@ -120,9 +120,24 @@ const styleId = (n) => (ST.read(core.STYLES_DIR, "video").find((s) => s.name ===
   }
   await wcase("\"her dress\" alone while the black one is on: it stays (a vague word never swaps the dress)", [{ role: "user", content: "send me a selfie" }], "NOW: home\nSAY: Hi!\nPROMPT: a selfie of a 30-year-old woman smoothing her dress", "black", "image");
 
+  // ---- 3.450.2 Tim's log: "style: lora 1: flux_2_klein_9B/ccc_klein_9B_1.safetensors @ 0.8" on Riley's FastH3 video -> ComfyUI refused it
+  const CL = require(path.join(ROOT, "lib/characterLoras"));
+  const vst = (n) => ST.read(core.STYLES_DIR, "video").find((x) => x.name === n), ist = (n) => ST.read(core.STYLES_DIR, "image").find((x) => x.name === n);
+  const LR = [{ path: "flux_2_klein_9B/ccc_klein_9B_1.safetensors", weight: 0.8 }, { path: "riley_look.safetensors", weight: 1 }, { path: "wan2.2/x_lora.safetensors", weight: 1 }];
+  const fv = CL.fitting(LR, vst("FastH3 Omni"), "video", { cards: [] });
+  ok(fv.loras.map((l) => l.path).join() === "riley_look.safetensors" && fv.dropped.map((d) => d.family).join() === "flux2,wan" && /left out of this video/.test(fv.note),
+    "a FastH3 Omni video: her FLUX.2 Klein picture LoRA (and a Wan LoRA) left out, said why; a LoRA whose family is not known still rides", fv);
+  const k9 = ist("FLUX.2 9B (verified)");
+  ok(!k9 || CL.fitting(LR, k9, "image", { cards: [] }).loras.some((l) => /klein_9B/.test(l.path)), "…on a FLUX.2 Klein 9B picture the Klein LoRA rides (its own family)");
+  ok(CL.fitting(LR, ist("Anima"), "image", { cards: [] }).loras.every((l) => !/klein|wan/.test(l.path)), "…on an Anima picture neither rides");
+  ok(CL.fitting(LR, null, "video").loras.length === 3, "no style known: all ride (as before)");
+  ok(CL.fitting([{ path: "my_klein.safetensors", weight: 1 }], vst("FastH3 Omni"), "video", { cards: [{ cat: "loras", name: "my_klein.safetensors", family: "flux2" }] }).loras.length === 0, "the 🧩 Model manager's card says its family (the name does not)");
+  const RX = fs.readFileSync(path.join(ROOT, "routes/index.js"), "utf8");
+  ok(/CL\.fitting\(cl\.loras, videoStyle, "video"\)/.test(RX) && /fitting\(charLoras, style, "image"\)/.test(RX) && /"\[character\] 🧬 " \+ charLoraNote/.test(RX), "/api/generate and /api/genimage filter their LoRAs; the video's log says which were left out");
+
   // ---- the page: no photo row for a reference model, ref2va
   const js = fs.readFileSync(path.join(ROOT, "static/charselfie.js"), "utf8");
-  ok(/const chain = k === "video" && !!j\.frame && j\.chain !== false;/.test(js) && /H\.drop\(photoRow, "no photo first/.test(js) && /once\.mode = "ref2va"/.test(js), "charselfie: chain false -> the photo row dropped, the video ref2va with its pictures");
+  ok(/const chain = k === "video" && !!j\.frame && j\.chain !== false;/.test(js) && /H\.forget\(photoRow\)/.test(js) && /once\.mode = "ref2va"/.test(js), "charselfie: chain false -> the photo row dropped, the video ref2va with its pictures");
   ok(/video_style: vsNow\(\), override: ovrNow\(\)/.test(js), "…it sends the docker's video style and Basic Settings' Override with the ask");
   ok(/class="mmds"/.test(fs.readFileSync(path.join(ROOT, "static/charmind.js"), "utf8")), "🎨 Their model: the ☑ for the dataset");
   console.log(`RESULT: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

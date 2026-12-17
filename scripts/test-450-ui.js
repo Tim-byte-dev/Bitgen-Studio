@@ -55,7 +55,7 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     check("🎥 asks with the prompt docker's video style and Basic Settings' Override", asked && "video_style" in asked && "override" in asked, asked);
     const rows = await ev(() => GQ.items.map((x) => ({ mode: x.mode, status: x.status, text: x.text })));
     const vid = sent.find((x) => x.u === "generate");
-    check("her video style is FastH3 Omni: NO photo first - nothing to /api/genimage, the photo row gone", !sent.some((x) => x.u === "genimage") && !rows.some((x) => x.mode === "image" && x.status === "done"), { sent: sent.map((x) => x.u), rows });
+    check("her video style is FastH3 Omni: NO photo first - nothing to /api/genimage, the photo row gone (3.450.2: out of the queue, not a red \"failed\")", !sent.some((x) => x.u === "genimage") && !rows.some((x) => x.mode === "image") && rows.length === 1, { sent: sent.map((x) => x.u), rows });
     const field = (n) => { const m = new RegExp('name="' + n + '"\\r\\n\\r\\n([^\\r]*)').exec(vid ? vid.body : ""); return m ? m[1] : null; };
     const files = vid ? [...vid.body.matchAll(/name="references"; filename="([^"]+)"/g)].map((m) => m[1]) : [];
     check("the video straight away (/api/generate): ref2va, HER pictures as the references, her prompt, her name", !!vid && field("mode") === "ref2va" && files.includes("riley.png") && field("character") === NAME && /rainy window/.test(vid.body), { mode: field("mode"), files, character: field("character"), prompt: field("prompt") });

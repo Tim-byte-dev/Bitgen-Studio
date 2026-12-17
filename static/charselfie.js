@@ -107,7 +107,7 @@
     // 3.437.0: the photo first, then fl2va from it - 3.450.0: only for a style that starts from a picture (j.chain false = a reference model
     // like FastH3 Omni: its pictures straight in as references, ref2va, no photo first - Tim: "i think it is just making another picture")
     const chain = k === "video" && !!j.frame && j.chain !== false;
-    if (k === "video" && !chain && photoRow) H.drop(photoRow, "no photo first - this video model works from the reference pictures");
+    if (k === "video" && !chain && photoRow) { if (H.forget) H.forget(photoRow); else H.drop(photoRow, "no photo first - this video model works from the reference pictures"); }   // 3.450.2: gone, not "failed"
     for (const r of (chain && Array.isArray(j.frameRefs) ? j.frameRefs : Array.isArray(j.refs) ? j.refs : []).slice(0, 4)) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role || "person"; one.why = r.why || ""; if (r.subject) one.subject = r.subject;   /* 3.422.0: a thing / a place = another subject */ refs.push(one); } }
     if (!refs.length || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
     const ref = refs[0] || null;

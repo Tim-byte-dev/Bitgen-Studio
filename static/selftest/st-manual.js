@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.450.2", "lora-fit", "test-450 checks the family filter; a real FastH3 render with a picture LoRA in 🧬 - for a person");
+  M("3.450.2", "no-red-row", "test-450-ui checks one row; with a real render - for a person");
   M("3.450.1", "wardrobe-ask", "test-450 runs the red / black dress cases with a stand-in LLM; how the render wears it - for a person");
   M("3.450.0", "omni-video", "test-450-ui clicks 🎥 for a FastH3 Omni character (a stand-in renderer); a real FastH3 render - for a person");
   M("3.450.0", "asset-refs", "test-450 checks the fridge picture among the references; how the model uses it - for a person");

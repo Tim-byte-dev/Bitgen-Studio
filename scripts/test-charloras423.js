@@ -62,7 +62,8 @@ check("page: the \"what it is for\" choices - them, then each line (home, room, 
     // ---------- the renders (source) ----------
     const RI = rd("routes", "index.js"), IX = rd("static", "index.html"), CJ = rd("static", "charmind.js"), SV = rd("misc", "server.js");
     check("/api/generate: a character's shot (f.character) adds its LoRAs to the video's extra LoRAs and its triggers to the prompt",
-      /if \(f\.character\) \{ try \{ const CL = require\("\.\.\/lib\/characterLoras"\), cl = CL\.ofShot\(String\(f\.character\)\.slice\(0, 120\), prompt, "video"\); if \(cl\.loras\.length\) \{ extraV = extraV\.concat\(tempLoras\.normalize\(cl\.loras\)\); prompt = CL\.withTriggers\(prompt, cl\.triggers\); \}/.test(RI)
+      // 3.450.2: those that fit the video style's model family (CL.fitting)
+      /if \(f\.character\) \{ try \{ const CL = require\("\.\.\/lib\/characterLoras"\), cl = CL\.ofShot\(String\(f\.character\)\.slice\(0, 120\), prompt, "video"\), ft = CL\.fitting\(cl\.loras, videoStyle, "video"\); charLoraNote = ft\.note; if \(ft\.loras\.length\) \{ extraV = extraV\.concat\(tempLoras\.normalize\(ft\.loras\)\); prompt = CL\.withTriggers\(prompt, cl\.triggers\); \}/.test(RI)
       && RI.indexOf('cl = CL.ofShot(String(f.character)') < RI.indexOf("if (extraV.length) {"));
     check("/api/genimage: b.character -> its LoRAs after the temporary ones, the triggers in the prompt; the page sends the character with a picture",
       /cl = CL\.ofShot\(String\(b\.character\)\.slice\(0, 120\), prompt, "image"\); charLoras = cl\.loras; prompt = CL\.withTriggers\(prompt, cl\.triggers\)/.test(RI) && /const extra = tempLoras\.normalize\(b\.extra_loras\)\.concat\(tempLoras\.normalize\(charLoras\)\)/.test(RI)

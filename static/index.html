@@ -6480,6 +6480,8 @@ window.H3QueueHold = {
   add(kind, label) { const it = GENQUEUE.item(kind === "video" ? "video" : "image", String(label || "writing the prompt…"), { hold: true }); GQ.items.push(it); paintQueue(); return it; },
   alive(it) { return !!it && GQ.items.includes(it) && it.status === GENQUEUE.WAITING; },
   drop(it, why) { if (!it || !GQ.items.includes(it)) return; it.hold = false; it.status = "failed"; it.error = String(why || "no prompt"); paintQueue(); },
+  // 3.450.2: a held place not needed after all (a reference video model makes no photo first) - out of the queue, not a red "failed" row
+  forget(it) { const i = it ? GQ.items.indexOf(it) : -1; if (i >= 0) { GQ.items.splice(i, 1); paintQueue(); } },
 };
 /* ---- ABORT (by instruction) ---------------------------------------------
    Three different intentions start with the same click, so the click asks.
