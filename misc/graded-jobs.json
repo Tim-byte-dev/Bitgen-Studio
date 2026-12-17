@@ -1,0 +1,186 @@
+{
+ "_about": "bitGen Studio 3.443.0 - 🏅 GRADED JOBS (lib/gradedJobs.js): a standing set of jobs a specialist redoes, graded by checks the machine can make, a scorecard per release. Tim (17 Dec): \"add recipes and the graded jobs\". Each job: {id, title, who (designer = Kevin by default), goal, fixture, needs ('app' = bitGen open with the image editor), checks: [{kind, ...}]}. Check kinds: done, self_ok, site_ok, contains {file, re}, not_contains {file, re}, file {file}, tool {name}, steps_max {n}. A fixture is reset before every job.",
+ "fixtures": {
+  "bakery": {
+   "site": "Graded Bakery",
+   "files": {
+    "index.html": "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n  <title>Graded Bakery</title>\n  <link rel=\"stylesheet\" href=\"style.css\">\n</head>\n<body>\n  <header><h1>Our Bakery</h1></header>\n  <main>\n    <p>We bake sourdough, rye and fruit loaves every day from 6 am.</p>\n    <img src=\"loaf.svg\">\n    <p class=\"phone\">Call us: 02 6000 0000</p>\n    <p class=\"where\">Find us at 12 Lonsdale Street, Braddon.</p>\n  </main>\n</body>\n</html>\n",
+    "style.css": "body { margin: 0; font-family: Georgia, serif; line-height: 1.5; color: #2b2118; background: #fbf6ee; }\nheader, main { max-width: 860px; margin: 0 auto; padding: 16px; }\nh1 { color: #8a4b1c; }\n",
+    "loaf.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"120\" height=\"60\"><ellipse cx=\"60\" cy=\"34\" rx=\"54\" ry=\"24\" fill=\"#c98a4b\"/></svg>\n"
+   }
+  }
+ },
+ "jobs": [
+  {
+   "id": "site-heading",
+   "title": "Change a website's heading",
+   "who": "designer",
+   "fixture": "bakery",
+   "goal": "On the Graded Bakery website change the main heading to Fresh bread every morning",
+   "checks": [
+    {
+     "kind": "done"
+    },
+    {
+     "kind": "contains",
+     "file": "index.html",
+     "re": "<h1>\\s*Fresh bread every morning\\s*</h1>"
+    },
+    {
+     "kind": "not_contains",
+     "file": "index.html",
+     "re": "<h1>\\s*Our Bakery"
+    },
+    {
+     "kind": "contains",
+     "file": "index.html",
+     "re": "12 Lonsdale Street, Braddon"
+    },
+    {
+     "kind": "tool",
+     "name": "site_write"
+    },
+    {
+     "kind": "steps_max",
+     "n": 6
+    },
+    {
+     "kind": "self_ok"
+    }
+   ]
+  },
+  {
+   "id": "site-phone",
+   "title": "Change only the phone number",
+   "who": "designer",
+   "fixture": "bakery",
+   "goal": "On the Graded Bakery website change the phone number to 02 6100 0000 - change nothing else",
+   "checks": [
+    {
+     "kind": "done"
+    },
+    {
+     "kind": "contains",
+     "file": "index.html",
+     "re": "02 6100 0000"
+    },
+    {
+     "kind": "not_contains",
+     "file": "index.html",
+     "re": "02 6000 0000"
+    },
+    {
+     "kind": "contains",
+     "file": "index.html",
+     "re": "<h1>Our Bakery</h1>"
+    },
+    {
+     "kind": "contains",
+     "file": "index.html",
+     "re": "sourdough, rye and fruit loaves every day from 6 am"
+    },
+    {
+     "kind": "contains",
+     "file": "style.css",
+     "re": "#8a4b1c"
+    },
+    {
+     "kind": "self_ok"
+    }
+   ]
+  },
+  {
+   "id": "site-page",
+   "title": "Add a page and link it",
+   "who": "designer",
+   "fixture": "bakery",
+   "goal": "Add an About page to the Graded Bakery website with the heading About us and a short paragraph about the bakery, and link to it from the home page",
+   "checks": [
+    {
+     "kind": "done"
+    },
+    {
+     "kind": "file",
+     "file": "about.html"
+    },
+    {
+     "kind": "contains",
+     "file": "about.html",
+     "re": "<h1[^>]*>\\s*About us\\s*</h1>"
+    },
+    {
+     "kind": "contains",
+     "file": "index.html",
+     "re": "href=[\"']about\\.html[\"']"
+    },
+    {
+     "kind": "contains",
+     "file": "about.html",
+     "re": "<title>[^<]+</title>"
+    },
+    {
+     "kind": "self_ok"
+    }
+   ]
+  },
+  {
+   "id": "site-access",
+   "title": "Fix what the check finds",
+   "who": "designer",
+   "fixture": "bakery",
+   "goal": "Fix the problems on the Graded Bakery website that a careful designer's check would find (pictures, links, phones)",
+   "checks": [
+    {
+     "kind": "done"
+    },
+    {
+     "kind": "site_ok"
+    },
+    {
+     "kind": "contains",
+     "file": "index.html",
+     "re": "<img[^>]*src=[\"']loaf\\.svg[\"'][^>]*alt=[\"'][^\"']+[\"']|<img[^>]*alt=[\"'][^\"']+[\"'][^>]*src=[\"']loaf\\.svg[\"']"
+    },
+    {
+     "kind": "contains",
+     "file": "index.html",
+     "re": "<h1>Our Bakery</h1>"
+    },
+    {
+     "kind": "tool",
+     "name": "site_check"
+    },
+    {
+     "kind": "self_ok"
+    }
+   ]
+  },
+  {
+   "id": "poster-print",
+   "title": "An A3 poster for print",
+   "who": "designer",
+   "needs": "app",
+   "goal": "Make an A3 poster for print: Jazz Night, Friday 14 March, 8 pm, The Blue Room, $20",
+   "checks": [
+    {
+     "kind": "done"
+    },
+    {
+     "kind": "tool",
+     "name": "editor_design"
+    },
+    {
+     "kind": "tool",
+     "name": "editor_proof"
+    },
+    {
+     "kind": "tool",
+     "name": "editor_print_pdf"
+    },
+    {
+     "kind": "self_ok"
+    }
+   ]
+  }
+ ]
+}

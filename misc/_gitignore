@@ -215,3 +215,6 @@ mail/
 /sketches/
 # 3.266.1: 🎱 Keno's daily CSV files (ext/kenodock/kenoserver.js) - this machine's games
 /keno/
+
+# 3.443.0: 🏅 the graded jobs' scorecards (lib/gradedJobs.js - <app>/graded/scorecards) - user state
+/graded/

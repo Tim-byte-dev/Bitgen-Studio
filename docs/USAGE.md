@@ -15885,6 +15885,20 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🏅 Graded jobs - a scorecard for the specialists (3.443.0)
+
+- **⚙ Settings ▸ Skills ▸ 🏅 Graded jobs**: a standing set of jobs a specialist does again and again - change a website's heading,
+  change only the phone number, add a page and link it, fix what the designer's check finds, and an A3 poster for print (that one needs the
+  image editor open).
+- **Who**: the designer (🎨 Kevin) by default, or any character with its own 🧠 LLM. Tick the jobs, **▶ Run**: each job is an ordinary 🎯
+  goal on his own LLM. The website jobs use a practice copy (*Graded Bakery* in the project's websites folder) put back as it was before
+  every job - your own sites are never touched.
+- Each job is **graded by checks bitGen makes itself** (never by an LLM): did it finish, is the change there, is nothing else changed, does
+  the site check clean, which tools were used, is he happy with his own work. A point a check.
+- A **scorecard** each run (the version, who, which LLM, every check): it says the change from the last scorecard of the same jobs - so a
+  new release or another model shows if he got better or worse. Click one to read it. *☐ with recipes* lets the plans start from your 📒
+  recipes (off, the score measures the worker himself).
+
 ## 📒 Recipes - a goal that worked, kept for next time (3.442.0)
 
 - When a 🎯 goal finishes well (every step done, its worker happy with it, the 🏛 critic - if used - says it is met), its card shows

@@ -390,6 +390,7 @@ function mount(app) {
   require("./gpuSplit").mount(app);   // 2.745.0: Basic Settings ▸ GPU - remote / local / both (lib/gpuSplit.js)
   require("./openRouter").mount(app); // 2.753.0: OpenRouter - the LLM on Settings ▸ Remote generation (lib/openRouter.js)
   require("./webSearch").mount(app);   // 2.885.0: 🌐 the LLM's web search + page reading (lib/webTools.js, lib/llmAgent.js)
+  require("./gradedJobs").mount(app);   // 3.443.0: 🏅 graded jobs - a standing set a specialist redoes, a scorecard per release (lib/gradedJobs.js)
   require("./goalRecipes").mount(app);  // 3.442.0: 📒 recipes - a goal that worked, kept on Tim's OK (lib/goalRecipes.js)
   require("./agent").mount(app);       // 2.887.0: 🧰 files + commands for the LLM, each change asked (lib/agentTools.js)
   require("./remoteDock").mount(app); // 2.754.0: the GPU docker + Use remote generation (lib/podShortcuts.js, lib/gpuSplit.js)
