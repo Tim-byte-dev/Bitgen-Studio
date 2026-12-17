@@ -15885,6 +15885,16 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## ✍ A character's library in its own words (3.444.0)
+
+- Every entry of a character's 📚 library (what it knows for sure, its 📖 books and links - 3.432.0) had its first words as its
+  description. Now the character can write each one **a line in its own words** - what it is and when it would reach for it - on its own
+  🧠 LLM and in its own voice.
+- **✏ the character ▸ 📚 Knowledge ▸ 🔎 Search their memory**: *"✍ Library in their own words: 12 of 40"* - press **✍ Let <name> describe
+  the rest** (24 a press, 8 a call to its LLM; ⏹ between batches).
+- Those lines are what a recall reads first when it walks the library - in a talk, in the 🔎 search - so the words *they* would use find
+  it. When an entry's text changes, its line is written again next time (until then its first words are used).
+
 ## 🏅 Graded jobs - a scorecard for the specialists (3.443.0)
 
 - **⚙ Settings ▸ Skills ▸ 🏅 Graded jobs**: a standing set of jobs a specialist does again and again - change a website's heading,

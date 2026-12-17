@@ -188,6 +188,7 @@
       + `<div class="hint dim" style="font-size:11px;margin:2px 0 4px">Everything ${esc(S.name)} can find when you talk: past talks, what they know, their notes and their 📖 books - ranked by how well it fits. <span class="mmcounts"></span></div>`
       + `<div style="display:flex;gap:6px"><input type="search" class="mmq" placeholder="e.g. the poster for the café" aria-label="Search their memory" style="flex:1"><button type="button" class="ghost gbtn mmgo">🔎 Find</button></div>`
       + `<div class="mmmean hint dim" style="font-size:11px;margin-top:4px"></div>`   // 3.433.0: 🧠 by meaning
+      + `<div class="mmdesc hint dim" style="font-size:11px;margin-top:4px"></div>`   // 3.444.0: ✍ the library in their own words
       + `<div class="mmhits" style="margin-top:4px;font-size:12px"></div></div>`;
   }
   function wireMem(host) {
@@ -206,6 +207,27 @@
       mean.querySelector(".mmbuild").onclick = async () => { try { await api("/api/memory/meaning/index", { name: S.name }); } catch (e) { /* shown below */ } paintMean(); const t = setInterval(async () => { let r = {}; try { r = await api(`/api/memory/meaning/index?name=${q(S.name)}`); } catch (e) { r = {}; } if (r.state !== "running") { clearInterval(t); paintMean(); } }, 2000); };
     };
     paintMean();
+    // 3.444.0: ✍ their library's descriptions written by their own LLM (lib/libraryDescribe.js) - a batch at a time, ⏹ between batches
+    const desc = box.querySelector(".mmdesc"); let descStop = false;
+    const paintDesc = async (busy) => {
+      let c = {}; try { c = await api(`/api/characters/library/describe?name=${q(S.name)}`); } catch (e) { c = {}; }
+      if (!c.total) { desc.innerHTML = ""; return; }
+      const words = `✍ Library in their own words: ${c.written} of ${c.total}`;
+      if (busy) { desc.innerHTML = `${words} - <span class="mdbusy">⏳ ${esc(S.name)} is writing…</span> <button type="button" class="ghost gbtn mdstop">⏹</button>`; desc.querySelector(".mdstop").onclick = () => { descStop = true; }; return; }
+      desc.innerHTML = c.left ? `${words} <button type="button" class="ghost gbtn mdgo"${c.llm ? "" : " disabled title=\"Pick their 🧠 LLM first\""}>✍ Let ${esc(S.name)} describe the rest</button>` : `${words} ✓`;
+      const b = desc.querySelector(".mdgo"); if (!b) return;
+      b.onclick = async () => {
+        descStop = false; let left = c.left, err = "";
+        while (left > 0 && !descStop) {
+          await paintDesc(true);
+          try { const r = await api("/api/characters/library/describe", { name: S.name }); left = r.left; if (!r.wrote) { err = r.error || "nothing written - the LLM did not answer in the right shape"; break; } }
+          catch (e) { err = e.message; break; }
+        }
+        await paintDesc(false);
+        if (err) desc.insertAdjacentHTML("beforeend", ` <span style="color:#ff8a80">⚠ ${esc(err)}</span>`);
+      };
+    };
+    paintDesc(false);
     const go = async () => {
       const qq = box.querySelector(".mmq").value.trim(), out = box.querySelector(".mmhits");
       if (!qq) { out.innerHTML = ""; return; }

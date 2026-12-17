@@ -3,6 +3,8 @@
 //        (no q: the counts only - the index brought up to date); 3.433.0: words + meaning (searchDeep), {meaning: true} when the model ran
 //   GET  /api/memory/meaning/status · POST /api/memory/meaning/install   the meaning model (lib/embedder.js - the Download / Cancel box)
 //   POST /api/memory/meaning/index {name} · GET ?name=                    build a character's meaning vectors now / how far it is
+//   3.444.0: GET /api/characters/library/describe?name= -> {total, written, left, llm} · POST {name, max?} -> {wrote, left, total, error}
+//            ✍ the library's descriptions written by the character's own LLM (lib/libraryDescribe.js)
 "use strict";
 function mount(app) {
   // 3.433.0: 🧠 the meaning model (lib/embedder.js) - the Download / Cancel box's status / install; build a character's meaning index now
@@ -22,6 +24,17 @@ function mount(app) {
     try { const p = require("../lib/characters").readProfile(String(req.query.name || ""), req.query.project || undefined); if (!p) return res.status(404).json({ ok: false });
       const r = require("../lib/meaning").runs.get(require("../lib/characterMind").mindDir(p.name, req.query.project || undefined)); res.json(Object.assign({ ok: true }, r || { state: "idle" })); }
     catch (e) { res.status(500).json({ ok: false, error: String(e.message || e) }); }
+  });
+  // 3.444.0: ✍ the library described in the character's own words (lib/libraryDescribe.js) - how far it is / the next lines written
+  app.get("/api/characters/library/describe", (req, res) => {
+    try { const p = require("../lib/characters").readProfile(String(req.query.name || ""), req.query.project || undefined); if (!p) return res.status(404).json({ ok: false, error: "no character " + req.query.name });
+      res.json(Object.assign({ ok: true, name: p.name, llm: !!p.llm_file }, require("../lib/libraryDescribe").counts(require("../lib/characterMind").mindDir(p.name, req.query.project || undefined)))); }
+    catch (e) { res.status(500).json({ ok: false, error: String(e.message || e) }); }
+  });
+  app.post("/api/characters/library/describe", require("express").json(), (req, res) => {
+    const b = req.body || {};
+    require("../lib/libraryDescribe").describe(require("../lib/core"), { name: String(b.name || ""), project: b.project || undefined, max: +b.max || undefined })
+      .then((r) => res.json(Object.assign({ ok: !r.error || r.wrote > 0 }, r))).catch((e) => res.status(e.status || 500).json({ ok: false, error: String(e.message || e) }));
   });
   app.get("/api/characters/memory", (req, res) => {
     try {

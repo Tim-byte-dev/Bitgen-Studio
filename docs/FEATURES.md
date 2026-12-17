@@ -1798,6 +1798,7 @@ Precise drawing with constraints, measuring, CAD files, and parametric 3D bodies
 - **🔍 Kevin looks over his own work** — before a character's goal is done he judges it himself like an art director (with bitGen's checks), fixes what he finds and looks once more; his words on the card
 - **📒 Recipes** — a goal that worked, kept on your OK (📒 Keep as a recipe on its card - one of your skills); the next similar goal starts from its steps
 - **🏅 Graded jobs** — a standing set of jobs a specialist redoes (Settings ▸ Skills), graded by bitGen's own checks; a scorecard each run with the change from the last one
+- **✍ A library in its own words** — a character's own LLM writes each entry of its library a line (what it is, when it would reach for it); recalls and searches read those lines
 - **🕘 Times on a talk** — "12:50 : Sam", "yesterday at 12:50 : Sam", "15 Dec 2026 12:50 : Sam"
 - **Basic Settings ▸ every text encoder** — the dropdown lists all of ComfyUI's text encoders; the same encoder in another precision is swapped in, a different one is refused with the reason
 - **🧺 Shopping list + 📦 inventory** — for 🏠 Home and each business, kept apart (Home is never in any books): items with on hand, reorder level and ♥; − used / ＋ bought; 📋 stocktake; an item that drops to its reorder level goes on the shopping list by itself; tick a line when it is bought and its quantity comes in; the same list on the phone app (🗂 Sam ▸ 🧺 List) to tick off in the shop. *Where:* 📒 Accounts ▸ 🧺 Shopping / 📦 Inventory. *Since:* 3.391.0

@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.444.0", "libdesc-write", "test-libdesc444-ui writes the lines with a stand-in for his LLM; what a real model writes - for a person");
+  M("3.444.0", "libdesc-find", "test-libdesc444(-ui) finds an entry by words only in its own line; in a real talk - for a person");
   M("3.443.0", "graded-run", "test-graded443-ui runs two jobs with a stand-in model; a real run with Kevin's LLM takes minutes - for a person");
   M("3.443.0", "graded-compare", "test-graded443 checks the change between scorecards; across releases on Tim's machine - for a person");
   M("3.442.0", "recipe-keep", "test-recipes442-ui clicks 📒 Keep as a recipe on a goal run with a stand-in model; a real job kept - for a person");
