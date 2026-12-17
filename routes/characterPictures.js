@@ -3,6 +3,7 @@
 //   GET  /api/characters/pictures?name=                 -> {ok, name, pictures: [{id, note, item, file, added, looks}]}
 //   POST /api/characters/pictures  multipart: file, name, note (assets.info | accommodation.info | rooms.info | places.info), item -> the same
 //   POST /api/characters/pictures/do {name, do: remove | look, id} (👁 look = the vision model's words for it) | {do: rename, note, from, to}
+//        3.449.0: | {do: state, id, state} - the picture's state (open, closed, inventory …; "" = none); the list carries each one's tag
 //   GET  /api/characters/pictures/file?name=&id=        the picture
 "use strict";
 function mount(app) {
@@ -15,7 +16,7 @@ function mount(app) {
     if (!p) throw Object.assign(new Error("no character " + name), { status: 404 });
     return { p, dir: require("../lib/characterMind").mindDir(p.name, project || undefined) };
   };
-  const all = (p, dir) => ({ ok: true, name: p.name, pictures: P().list(dir) });
+  const all = (p, dir) => { const L = P().list(dir), T = P().tagsOf(L); return { ok: true, name: p.name, pictures: L.map((x) => Object.assign({}, x, T.has(x.id) ? { tag: T.get(x.id) } : {})) }; };   // 3.449.0: + its 🏷 tag
   app.get("/api/characters/pictures", (req, res) => { try { const { p, dir } = who(req.query.name, req.query.project); res.json(all(p, dir)); } catch (e) { send(res, e); } });
   app.post("/api/characters/pictures", upload.single("file"), (req, res) => {
     const b = req.body || {}, f = req.file;
@@ -29,7 +30,8 @@ function mount(app) {
       if (b.do === "remove") P().remove(dir, String(b.id || ""));
       else if (b.do === "look") await P().look(require("../lib/core"), dir, String(b.id || ""));
       else if (b.do === "rename") P().rename(dir, String(b.note || ""), b.from, b.to);
-      else throw Object.assign(new Error("do: remove | look | rename"), { status: 400 });
+      else if (b.do === "state") P().setState(dir, String(b.id || ""), b.state);   // 3.449.0: 🏷 open / closed / inventory …
+      else throw Object.assign(new Error("do: remove | look | rename | state"), { status: 400 });
       res.json(all(p, dir));
     } catch (e) { send(res, e); }
   });

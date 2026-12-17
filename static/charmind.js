@@ -109,6 +109,9 @@
       + `<a href="${esc(picUrl(p.id))}" target="_blank" title="${esc(p.looks ? p.item + " - " + p.looks : p.item)}"><img src="${esc(picUrl(p.id))}" alt="${esc(p.item)}" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--line,#3a342a)"></a>`
       + `<span style="display:flex;gap:2px"><button type="button" class="ghost gbtn mindpiclook" title="👁 The vision model says how it looks - ${esc(S.name)} then talks about the real thing" style="padding:0 4px">👁</button>`
       + `<button type="button" class="ghost gbtn mindpicrm" title="Remove this picture" style="padding:0 4px">✕</button></span>`
+      // 3.449.0 🏷 its state (open, closed, inventory …) and the tag the character uses for it
+      + (note === "wardrobe.info" ? "" : `<input type="text" class="mindpicstate" value="${esc(p.state || "")}" placeholder="state…" title="What this picture shows of it - open, closed, inventory, parked, muddy … (${esc(S.name)} names it by its tag when it is in a photo or video)" style="width:76px;font-size:11px;padding:1px 4px;margin-top:2px">`
+        + (p.tag ? `<span class="mindpictag dim" style="font-size:10px" title="Its tag">🏷 ${esc(p.tag)}</span>` : ""))
       + (p.looks ? `<span class="dim" style="font-size:10px;max-width:120px;text-align:center">${esc(p.looks.slice(0, 60))}${p.looks.length > 60 ? "…" : ""}</span>` : "") + `</span>`).join("");
   }
   /** one line: its 📷 button and its pictures under it */
@@ -137,6 +140,11 @@
       if (e.target.closest(".mindpicrm")) { const b = e.target.closest(".mindpicrm"); if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "✕ Sure?"; return; }
         try { S.pics = (await api("/api/characters/pictures/do", { name: S.name, do: "remove", id })).pictures || []; paint(); said("✓ removed"); } catch (er) { said("⚠ " + er.message, true); } }
       else if (e.target.closest(".mindpiclook")) { try { said("👁 looking …"); S.pics = (await api("/api/characters/pictures/do", { name: S.name, do: "look", id })).pictures || []; paint(); said("✓ " + S.name + " knows how it looks"); } catch (er) { said("⚠ " + er.message, true); } }
+    });
+    // 3.449.0 🏷 a picture's state typed (Enter / leaving the box) - saved, its tag shown
+    strip.addEventListener("change", async (e) => {
+      const inpS = e.target.closest(".mindpicstate"); if (!inpS) return; const cell = inpS.closest(".mindpic");
+      try { S.pics = (await api("/api/characters/pictures/do", { name: S.name, do: "state", id: cell.dataset.id, state: inpS.value })).pictures || []; paint(); said("✓ " + (inpS.value.trim() ? "its state: " + inpS.value.trim() : "no state")); } catch (er) { said("⚠ " + er.message, true); }
     });
     // the thing renamed: its pictures go with it
     t.addEventListener("change", async () => { const to = t.value.trim(), from = r.dataset.item0 || ""; r.dataset.item0 = to;

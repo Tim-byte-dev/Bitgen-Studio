@@ -15885,6 +15885,20 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🏷 Pictures of a thing's states · 🎨 Kevin's built-in layouts (3.449.0)
+
+- **🏷 States** (✏ a character ▸ 🎒 Assets, or 🏠 Home & places): under each 📷 picture of a thing there is now a small box - type
+  what that picture shows of it: *open*, *closed*, *inventory*, *parked*, *muddy* … Each picture gets a **🏷 tag** the character
+  uses for it - `fridge.open`, `fridge.closed`, `fridge.inventory` (a second picture of the same gets `-2`). A thing can have as many
+  pictures as you like (up to 8 each); the character knows them all by tag.
+- When a character makes a 🤳 photo or 🎥 video it now names the pictures of its things that are in the shot (`PICS: fridge.open`),
+  and those pictures go first as the references - the model still takes only a few, but the character picks which. Without a
+  named one, the words choose: *"opens the fridge"* gives the open fridge, just *"the fridge"* gives the closed one.
+- **🎨 Kevin's layouts**: when his model writes no layout of its own, bitGen now has five poster layouts - **bold**, **split**
+  (a picture on top), **framed** (vintage double frame), **band** (a sale band and a price badge) and **minimal** - chosen by the
+  brief's words (*minimal / elegant, vintage / framed, split, sale / event, bold*), and two business cards (a front and a back).
+  Colours come from the brief (*orange, teal, gold, tiger …*); emails and phone numbers become contact lines.
+
 ## 📖 Say it your way · 🌐 web answers streamed · ✍ libraries described by themselves (3.448.0)
 
 - **📖 Phrases** (⚙ Settings ▸ Skills ▸ 📖 Phrases): bitGen knows some phrases - *create a song*, *create a screenplay*, *add a scene*,
