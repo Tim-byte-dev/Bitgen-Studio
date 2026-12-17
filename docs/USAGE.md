@@ -15885,6 +15885,18 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🔍 Kevin looks over his own work before it is done (3.441.0)
+
+- When Kevin (or another character) has done every step of his 🎯 goal, he does not call it done straight away: the card says
+  **🔍 looking it over…** and he judges the work himself, on his own LLM and in his own voice - like an art director looking at a junior's
+  work: everything the brief asked? professional? anything missing or sloppy? bitGen gives him the facts it can check (a website he changed
+  is run through the designer's check - titles, headings, phones, alt text, broken links).
+- He says **GOOD: …** (why it is ready) or **FIX: - …** (at most 3 problems). A FIX becomes **one more step** on the card - he fixes it with
+  the tools - then he looks once more. At most one fix round, so it always ends.
+- His words show on the card (and are spoken in his voice); the reply says *"🔍 Kev looked over it and is happy with it"* or that he still
+  sees something to fix. He remembers what he found, so he learns from his own misses.
+- Your own 🎯 goals are not looked over this way (the 🏛 council's critic does that when you use it).
+
 ## 🌐 Kevin edits the websites in your project (3.440.0)
 
 - **Where**: a website Kevin may change is a folder in your project - `projects/<project>/websites/<site>/` (html, css, js, php …).

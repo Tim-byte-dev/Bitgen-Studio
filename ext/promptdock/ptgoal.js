@@ -33,7 +33,8 @@
     const n = (v.plan || []).length, ok = (v.plan || []).filter((s) => s.status === "done").length;
     const where = v.dir ? `\n\nThe plan and its log are saved in ${v.dir}` : "";
     const cv = v.verdict === true ? " 🏛 The critic says the goal is met." : v.verdict === false ? " 🏛 The critic says it is not met yet - see the card." : "";
-    if (v.status === "done") return `🎯 Done - ${ok} of ${n} step${n === 1 ? "" : "s"} done and checked.` + cv + where;
+    const sv = v.selfOk === true ? ` 🔍 ${v.who || "The worker"} looked over it and is happy with it.` : v.selfOk === false ? ` 🔍 ${v.who || "The worker"} still sees something to fix - see the card.` : "";   // 3.441.0
+    if (v.status === "done") return `🎯 Done - ${ok} of ${n} step${n === 1 ? "" : "s"} done and checked.` + cv + sv + where;
     if (v.status === "stopped") return `🎯 Stopped - ${ok} of ${n} step${n === 1 ? "" : "s"} done before ⏹.` + where;
     return `🎯 Not finished - ${v.summary || "it stopped"}` + (n ? ` (${ok} of ${n} steps done)` : "") + where;
   }
@@ -65,7 +66,7 @@
   }
   function draw(d, v) {
     d.querySelector(".gtitle").textContent = v.goal || "";
-    d.querySelector(".gstat").textContent = v.status === "planning" ? "planning…" : v.status === "running" ? `step ${v.current + 1} of ${v.plan.length}` : v.status;
+    d.querySelector(".gstat").textContent = v.status === "planning" ? "planning…" : v.status === "running" ? `step ${v.current + 1} of ${v.plan.length}` : v.status === "reviewing" ? "🔍 looking it over…" : v.status;
     const gc = d.querySelector(".gcouncil");                              // 3.343.0: 🏛 what the council said
     if (gc) { const T = v.council || []; gc.style.display = T.length ? "" : "none"; gc.innerHTML = T.map((t) => `<div style="margin:2px 0"><b>${esc(t.who)}</b> <span style="opacity:.6">${esc(t.role)}</span><br><span style="white-space:pre-wrap;opacity:.85">${esc(t.text)}</span></div>`).join(""); }
     if (gc && root.H3CharVoice) {                                        // 3.372.0: 🔊 each council line spoken once, in its speaker's own voice
@@ -82,12 +83,13 @@
     return start(t, {});
   }
   /** 3.407.0: a goal a character starts (🎨 Kevin): its own LLM, its name on the card -> the reply text */
-  async function run(t, o) { const x = o || {}; return start(String(t || ""), { llm_file: String(x.llm_file || ""), who: String(x.who || ""), council: null }); }
+  async function run(t, o) { const x = o || {}; return start(String(t || ""), { llm_file: String(x.llm_file || ""), who: String(x.who || ""), char: String(x.char || x.who || ""), council: null }); }
   async function start(t, x) {
     if (current) return "🎯 a goal is already running - ⏹ stop it first, or send a note from its card";
     const body = { goal: t, llm_file: x.who ? x.llm_file : $("llmSel") ? $("llmSel").value : "",
       files: !!(root.H3AgentTools && root.H3AgentTools.on && root.H3AgentTools.on()), ue: !!(root.H3UeTools && root.H3UeTools.on && root.H3UeTools.on()),
       web: !!(root.H3WebTools && root.H3WebTools.on && root.H3WebTools.on()),
+      who: x.who || "", char: x.char || x.who || "",   // 3.441.0: 🔍 the character looks over his own work before "done" (lib/selfReview.js)
       council: x.council !== undefined ? x.council : root.H3Council && root.H3Council.params ? root.H3Council.params() : null };   // 3.343.0: 🏛 (ptcouncil.js) - null = the single planner
     try { body.app_state = root.H3Voice && root.H3Voice.state ? root.H3Voice.state() : null; } catch (e) { body.app_state = null; }
     const j = await api("/api/agent/goal", body);

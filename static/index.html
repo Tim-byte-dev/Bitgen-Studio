@@ -10322,7 +10322,7 @@ async function chatSend(text) {
         if (window.H3Roleplay && r.who) H3Roleplay.react(r.who, { reply: r.text, sfx: r.sfx || [] });   // 3.421.0: 🎭 its voice + its sounds
         if (r.handoff && H3Talk.handOff) H3Talk.handOff(el, r, t);   // 3.407.0: 🤝 the specialist's tab opens and they are asked (ext/promptdock/pttalk.js)
         else if (r.design && window.H3Goal && H3Goal.run) {          // 3.407.0: 🎨 Kevin designs it - a 🎯 goal on his own LLM (lib/designerKevin.js)
-          const out = await H3Goal.run(r.design.brief, { llm_file: r.design.llm || "", who: r.speaks || r.who });
+          const out = await H3Goal.run(r.design.brief, { llm_file: r.design.llm || "", who: r.speaks || r.who, char: r.who || "" });   // 3.441.0: char = his profile (🔍 he looks it over in his own voice)
           const e2 = chatAdd("assistant", out); const w2 = e2 && e2.querySelector(".who"); if (w2) chatWho(w2, r.speaks || r.who); }
         else if (r.photos && window.H3PhotoPrep) {                  // 3.420.0: 🖼 photos for a website - the window to pick them (static/photoprep.js)
           H3PhotoPrep.open(r.photos, { who: r.speaks || r.who, onDone: (line) => { const e2 = chatAdd("assistant", line); const w2 = e2 && e2.querySelector(".who"); if (w2) chatWho(w2, r.speaks || r.who); } }); }

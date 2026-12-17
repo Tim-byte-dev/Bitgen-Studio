@@ -505,7 +505,7 @@
     me.design = { brief: j.design.brief }; paint();
     if (!root.H3Goal || !root.H3Goal.run) { me.design.summary = "the prompt docker is not loaded - open it to let him design"; paint(); return; }
     say(`🎨 ${j.speaks || j.name} is designing - follow the plan in the prompt chat (⏹ stops it)`);
-    let out = ""; try { out = await root.H3Goal.run(j.design.brief, { llm_file: j.design.llm || "", who: j.speaks || j.name }); } catch (e) { out = "⚠ " + (e.message || e); }
+    let out = ""; try { out = await root.H3Goal.run(j.design.brief, { llm_file: j.design.llm || "", who: j.speaks || j.name, char: j.name || "" }); } catch (e) { out = "⚠ " + (e.message || e); }
     me.design.summary = String(out || "").split("\n")[0]; if (key === convo()) paint();
   }
   /** 3.420.0 🖼 the designer's PHOTOS line: the window comes up (static/photoprep.js) - Tim picks the photos, he prepares them; how it went
