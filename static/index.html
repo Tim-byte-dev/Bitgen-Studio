@@ -1649,11 +1649,15 @@
       <button class="ghost gbtn" id="chDatasetMake" type="button" style="flex:none;align-self:flex-end"
         title="Create dataset — make this character's dataset folder (projects/<project>/characters/<id>/dataset) real and browsable now. Every sheet, source, composite and clothing picture lands there anyway; the RefMod extracts from it."
         aria-label="Create this character's dataset folder">📁</button>
+      <!-- 3.452.0 (Tim: "add a view dataset button in character editor next to the create dataset button") - static/datasetview.js -->
+      <button class="ghost gbtn" id="chDatasetView" type="button" style="flex:none;align-self:flex-end"
+        title="View dataset - every picture, video and sound in this character's dataset as large tiles: change the captions, add more, create the RefMod"
+        aria-label="View this character's dataset">🗂</button>
       <button class="ghost gbtn" id="chDatasetAdd" type="button" style="flex:none;align-self:flex-end"
         title="Add to dataset — pick pictures (or videos) from disk and add them to this character's dataset folder. Pictures feed the RefMod extraction; videos are stored for folder-based tools."
         aria-label="Add files to this character's dataset">＋📁</button>
       <input id="chDatasetFile" type="file" multiple style="display:none"
-        accept="image/png,image/jpeg,image/webp,image/bmp,video/mp4,video/webm,video/quicktime"
+        accept="image/png,image/jpeg,image/webp,image/bmp,video/mp4,video/webm,video/quicktime,audio/wav,audio/x-wav,audio/mpeg,audio/flac,audio/ogg,.wav,.mp3,.flac,.ogg,.m4a"
         aria-label="Choose files to add to the dataset">
       <div class="hint" id="chDlgPics" style="flex:1"></div>
     </div>
@@ -3691,6 +3695,7 @@
 <script src="/static/voicestream.js"></script>  <!-- 2.919.0: the microphone streamed to the PC (SAVA end of turn + the Voice Isolator) -->
 <script src="/static/voicechat.js"></script>
 <script src="/static/voiceclone.js"></script>  <!-- 3.390.0: 🔊 clone a voice on a waveform (H3CharVoiceClone - the character editor's 🔊 Voice tab) -->
+<script src="/static/datasetview.js"></script>  <!-- 3.452.0: 🗂 view a character's dataset (H3DatasetView) -->
 <script src="/static/charmind.js"></script>  <!-- 3.401.0: 🧠 the thesis parts in the character editor (H3CharMind) -->
 <script src="/static/charvoicepick.js"></script>  <!-- 3.389.0: 🔊 a character's voice, picked or described (H3CharVoicePick - the 🎭 right-click ▸ 🔊 Voice…) -->
 <script src="/static/menudock.js"></script>  <!-- 3.387.0: ☰ the menu docker - icon buttons that show / hide ComfyUI, Negative, Models, LoRA, Unreal View, Room, Calendar, GPU, Docker, Voice (H3MenuDock) -->

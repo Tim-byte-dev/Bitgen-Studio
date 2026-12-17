@@ -1544,17 +1544,18 @@ function mount(app) {
     }
     const IMGX = [".png", ".jpg", ".jpeg", ".webp", ".bmp"];
     const VIDX = [".mp4", ".webm", ".mov", ".mkv"];
+    const AUDX = [".wav", ".mp3", ".flac", ".ogg", ".m4a", ".opus"];   // 3.452.0 (Tim: "allow user to add images/video/audio")
     const added = [], refused = [];
     let videos = 0;
     for (const f of (req.files || [])) {
       const ext = path.extname(f.originalname || "").toLowerCase();
-      if (IMGX.includes(ext) || VIDX.includes(ext)) {
+      if (IMGX.includes(ext) || VIDX.includes(ext) || AUDX.includes(ext)) {
         const base = chars.datasetAdd(name, f.path,
           path.basename(f.originalname), b.project);
         if (base) { added.push(base); if (VIDX.includes(ext)) videos++; }
         else refused.push(f.originalname + " (could not store)");
       } else refused.push(f.originalname + " (" + (ext || "no extension")
-        + " — pictures and videos only)");
+        + " — pictures, videos and sound only)");
       fs.unlink(f.path, () => {});
     }
     if (!added.length && !refused.length)

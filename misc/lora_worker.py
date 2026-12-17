@@ -77,6 +77,105 @@ def venv_python(venv):
     return os.path.join(venv, "Scripts" if IS_WIN else "bin", "python.exe" if IS_WIN else "python")
 
 
+# 3.452.0 (Tim: "AI toolkit won't install inside bitgen"): ai-toolkit wants Python 3.10 - 3.12 (3.12 recommended) - its pins
+# (scipy==1.12.0, matplotlib, av, torchcodec ...) have no wheels for 3.13+, so pip tried to BUILD them and failed; and its diffusers line is
+# a git+https URL, which pip cannot fetch without git. The venv is made with a Python that fits (lib/pyVersion.js's order), a venv of a
+# Python that does not fit is made again, and without git the git+ lines become zip downloads.
+FITS = (10, 11, 12)
+
+
+def py_minor(py, pre=None):
+    try:
+        out = subprocess.run((pre or [py]) + ["-c", "import sys; print(sys.version_info[1])"], capture_output=True, text=True, timeout=60)
+        return int(out.stdout.strip()) if out.returncode == 0 else -1
+    except Exception:
+        return -1
+
+
+def find_uv(base):
+    """uv: the app's runtime/uv, the PATH, ~/.local/bin, ~/.cargo/bin - else pip installs it into runtime/uv-pip (the app's Python)"""
+    exe = "uv.exe" if IS_WIN else "uv"
+    for c in [os.path.join(base, "runtime", "uv", exe), shutil.which("uv") or "", os.path.join(os.path.expanduser("~"), ".local", "bin", exe),
+              os.path.join(os.path.expanduser("~"), ".cargo", "bin", exe)]:
+        if c and os.path.isfile(c):
+            return c
+    pipdir = os.path.join(base, "runtime", "uv-pip")
+    say("[lora] uv is not here - installing it (to fetch a Python 3.12 for ai-toolkit)")
+    if run([sys.executable, "-m", "pip", "install", "--upgrade", "--target", pipdir, "uv"]) == 0:
+        for root, _d, files in os.walk(pipdir):
+            if exe in files and os.path.basename(root) in ("bin", "Scripts"):
+                os.makedirs(os.path.join(base, "runtime", "uv"), exist_ok=True)
+                dst = os.path.join(base, "runtime", "uv", exe)
+                shutil.copyfile(os.path.join(root, exe), dst)
+                if not IS_WIN:
+                    os.chmod(dst, 0o755)
+                return dst
+    return ""
+
+
+def make_venv(venv, base):
+    """the venv from the first Python that fits: this one, the venv already there, py -3.12 / -3.11 / -3.10 (Windows), python3.12 ...
+    on the PATH, else uv fetches Python 3.12 into the app's runtime/uv-python -> True / False"""
+    py = venv_python(venv)
+    if os.path.exists(py):
+        m = py_minor(py)
+        if m in FITS:
+            return True
+        say("[lora] ai-toolkit's environment was made with Python 3.%d - it needs 3.10 - 3.12 (scipy 1.12 and others have no wheels for it); making it again" % m)
+        shutil.rmtree(venv, ignore_errors=True)
+    me = sys.version_info[1]
+    if me in FITS:
+        return run([sys.executable, "-m", "venv", venv]) == 0 and os.path.exists(py)
+    say("[lora] the app's Python is 3.%d - ai-toolkit needs 3.10 - 3.12; looking for one" % me)
+    tries = []
+    if IS_WIN and shutil.which("py"):
+        tries += [[shutil.which("py"), "-3.%d" % m] for m in (12, 11, 10)]
+    tries += [[shutil.which("python3.%d" % m)] for m in (12, 11, 10) if shutil.which("python3.%d" % m)]
+    for pre in tries:
+        if py_minor(None, pre) in FITS:
+            say("[lora] using " + " ".join(pre))
+            if run(pre + ["-m", "venv", venv]) == 0 and os.path.exists(py):
+                return True
+    uv = find_uv(base)
+    if not uv:
+        say("[lora] no Python 3.10 - 3.12 here and uv could not be installed - install Python 3.12 (winget install Python.Python.3.12), then Install again")
+        return False
+    env = dict(os.environ, UV_PYTHON_INSTALL_DIR=os.path.join(base, "runtime", "uv-python"))
+    say("[lora] uv makes a Python 3.12 environment for ai-toolkit")
+    return run([uv, "venv", "--seed", "-p", "3.12", venv], env=env) == 0 and os.path.exists(py)
+
+
+GIT_REQ = re.compile(r"^\s*git\+https://github\.com/([^/\s]+)/([^@\s]+?)(?:\.git)?(?:@([^\s#]+))?\s*(?:#.*)?$")
+
+
+def flat_requirements(aitk, have_git):
+    """ai-toolkit's requirements (its -r includes followed) as one file; without git a git+https://github.com/o/r.git@rev line becomes
+    https://github.com/o/r/archive/rev.zip (pip needs no git for it) -> the file's path"""
+    out, seen = [], set()
+
+    def walk(f):
+        f = os.path.normpath(f)
+        if f in seen or not os.path.exists(f):
+            return
+        seen.add(f)
+        for line in open(f, encoding="utf8").read().splitlines():
+            t = line.strip()
+            m = re.match(r"^-r\s+(\S+)", t)
+            if m:
+                walk(os.path.join(os.path.dirname(f), m.group(1)))
+                continue
+            g = GIT_REQ.match(t)
+            if g and not have_git:
+                line = "https://github.com/%s/%s/archive/%s.zip" % (g.group(1), g.group(2), g.group(3) or "HEAD")
+                say("[lora] no git: " + t + " -> " + line)
+            out.append(line)
+    walk(os.path.join(aitk, "requirements.txt"))
+    dst = os.path.join(aitk, "requirements.bitgen.txt")
+    with open(dst, "w", encoding="utf8") as fh:
+        fh.write("\n".join(out) + "\n")
+    return dst
+
+
 def install(L):
     aitk, venv = L["aitk_dir"], L["venv"]
     if not os.path.exists(os.path.join(aitk, "run.py")):
@@ -101,11 +200,9 @@ def install(L):
             run([sub, "submodule", "update", "--init", "--recursive"], cwd=aitk)
     say("[lora] ai-toolkit is in " + aitk)
     py = venv_python(venv)
-    if not os.path.exists(py):
-        code = run([sys.executable, "-m", "venv", venv])
-        if code != 0:
-            say("[lora] could not make the venv")
-            return 1
+    if not make_venv(venv, os.path.dirname(os.path.abspath(aitk))):   # 3.452.0: a Python 3.10 - 3.12
+        say("[lora] could not make ai-toolkit's environment - see above")
+        return 1
     run([py, "-m", "pip", "install", "--upgrade", "pip"])
     torch = ["torch", "torchvision", "torchaudio"]
     idx = L.get("torch") or ""
@@ -116,7 +213,7 @@ def install(L):
     if code != 0:
         say("[lora] PyTorch did not install")
         return 1
-    code = run([py, "-m", "pip", "install", "-r", os.path.join(aitk, "requirements.txt")], cwd=aitk)
+    code = run([py, "-m", "pip", "install", "-r", flat_requirements(aitk, bool(shutil.which("git")))], cwd=aitk)   # 3.452.0
     if code != 0:
         say("[lora] ai-toolkit's requirements did not install - see above")
         return 1

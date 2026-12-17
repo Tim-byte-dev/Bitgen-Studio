@@ -4,6 +4,7 @@
  * their clothes or assets and the scene doesn't drift". ✏ Riley ▸ 🏠 Home & places: 📓 Today - where now, wearing, around, the last scene,
  * the day's log; Tim types where she is / what she wears (the wardrobe item put on); ⟲ New scene. Cleaned up at the end. */
 "use strict";
+if (!process.env.TZ) process.env.TZ = "Australia/Sydney";   // the same day as the running app (started with TZ=Australia/Sydney) - the 📓 day is the LOCAL day
 const fs = require("fs");
 const path = require("path");
 const { execSync } = require("child_process");

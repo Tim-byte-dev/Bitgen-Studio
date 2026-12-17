@@ -15885,6 +15885,17 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🗂 View a character's dataset · ai-toolkit installs (3.452.0)
+
+- ✏ a character ▸ **🗂** (beside 📁 Create dataset) opens its dataset as large tiles - every picture, video and sound, the clothing
+  pictures marked 👗. Under each: its **caption** (its .txt - what a LoRA trains on; saved when you leave the box). **＋ Add** pictures,
+  videos or sound (or drop them on the dialog); **✕** takes one out (to dataset/.removed - not deleted); **🧬 Create RefMod** makes the
+  H3 identity mod from the dataset's pictures (ComfyUI with the MiniMaxH3Mod pack) - the title shows the mod when it has landed.
+- **⚙ Install ai-toolkit** now works on a PC whose Python is 3.13 or newer: ai-toolkit needs Python 3.10 - 3.12 (its scipy 1.12 and other
+  pins have nothing to install on 3.13), so its environment is made with Python 3.12 - one already on the PC (py -3.12), else uv fetches
+  it into the app's runtime folder. An environment made earlier with the wrong Python is made again. Without git, its diffusers line is
+  downloaded as a zip.
+
 ## 💌 Only characters whose LLM is loaded write first (3.451.4)
 
 - A character now sends a 💌 message, a ☀ brief or a 🤳 / 🎥 of its own only when its LLM is the one already loaded (or the LLM is not

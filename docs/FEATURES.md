@@ -1815,6 +1815,7 @@ Precise drawing with constraints, measuring, CAD files, and parametric 3D bodies
 - **⏱ LLM time limits** — a hung answer is stopped and the others can talk again; 🧬 shows each LoRA's family and flags a file ComfyUI does not have
 - **🎞 Video stills into the dataset** — each character video adds a still with its prompt as the caption
 - **💌 Only loaded characters write first** — a character messages you or sends its own selfie only when its LLM is already loaded, so it never unloads the model you talk on
+- **🗂 View a character's dataset** — large tiles of every picture, video and sound, captions edited in place, add / take out, 🧬 Create RefMod; ai-toolkit installs on Python 3.13+ PCs (it gets its own Python 3.12)
 - **🕘 Times on a talk** — "12:50 : Sam", "yesterday at 12:50 : Sam", "15 Dec 2026 12:50 : Sam"
 - **Basic Settings ▸ every text encoder** — the dropdown lists all of ComfyUI's text encoders; the same encoder in another precision is swapped in, a different one is refused with the reason
 - **🧺 Shopping list + 📦 inventory** — for 🏠 Home and each business, kept apart (Home is never in any books): items with on hand, reorder level and ♥; − used / ＋ bought; 📋 stocktake; an item that drops to its reorder level goes on the shopping list by itself; tick a line when it is bought and its quantity comes in; the same list on the phone app (🗂 Sam ▸ 🧺 List) to tick off in the shop. *Where:* 📒 Accounts ▸ 🧺 Shopping / 📦 Inventory. *Since:* 3.391.0
