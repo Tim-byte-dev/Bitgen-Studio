@@ -94,7 +94,7 @@
     const dropAll = (why) => { if (photoRow) H.drop(photoRow, why); if (row) H.drop(row, why); };
     let j = pre;
     if (!j) try {
-      const r = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: k, shot: x.shot === "photo" ? "photo" : "selfie", turns: x.turns || [], llm_file: x.llm_file || "", video_style: vsNow(), override: ovrNow() }) });
+      const r = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: k, shot: x.shot === "photo" ? "photo" : "selfie", turns: x.turns || [], llm_file: x.llm_file || "", video_style: vsNow(), override: ovrNow(), yours: yoursNow() }) });
       j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) { const e = new Error(j.error || "HTTP " + r.status); e.need = j.need; throw e; }
     } catch (e) { dropAll(e.message || String(e)); throw e; }
@@ -129,6 +129,11 @@
      into its held photo row) - shown in the chat when it is done; 2. the video, fl2va from THAT photo alone (its first frame - your other
      reference pictures are already in the photo), into the held video row. No photo = no video (the row says why). */
   /** 3.450.0: the video style the prompt docker would use, and Basic Settings' ☑ Override (then the docker's style, not theirs) */
+  /** 3.451.0: your pictures in the reference images (they go first) - their names, your words for them and their type, for its LLM */
+  function yoursNow() {
+    try { const R = typeof refs !== "undefined" && Array.isArray(refs) ? refs : []; // eslint-disable-line no-undef
+      return R.filter((r) => r && !r.fromSelfie && !(root.RefRoles && root.RefRoles.isFrame && root.RefRoles.isFrame(r))).slice(0, 6).map((r, i) => ({ n: i + 1, name: String((r.file && r.file.name) || r.name || "").slice(0, 80), desc: String(r.desc || "").slice(0, 160), role: String(r.role === "other" ? (r.roleOther || "") : (r.role || "")).slice(0, 40) })); } catch (e) { return []; }
+  }
   function vsNow() { try { const e = doc.getElementById("videoStyleSel"); return e ? String(e.value || "") : ""; } catch (e) { return ""; } }
   function ovrNow() { try { return !!(root.H3Basic && root.H3Basic.collect && root.H3Basic.collect().override); } catch (e) { return false; } }
   async function chainVideo(j, x, c) {

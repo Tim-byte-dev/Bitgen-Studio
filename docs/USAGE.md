@@ -15885,6 +15885,19 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📓 A character's day - the scene does not drift (3.451.0)
+
+- Each character now keeps **📓 Today**: where it is right now (and since when), what it has on (the wardrobe item), which of its things
+  are around it and how (the fridge, open), the last scene it was shown in - and the day's log ("09:10 in the kitchen · 09:15 Fridge open ·
+  09:30 changed into Red dress · 09:40 🤳 a selfie in the kitchen · 10:40 kitchen -> beach").
+- Its talks and its 🤳 / 🎥 / 📷 / 📹 are told all of it with one rule: the same place, clothes, things, light and time of day - nothing
+  changes by itself; only what it SAYS changed (it went somewhere, got changed, opened something) changes it. A plan ("let's go to the
+  beach") is not a move; "we're at the beach" is. A trip (🚗 "let's go for a drive" … "we're home") is in the log too.
+- "Put on your red dress" in a talk now puts it on there and then (before only shots changed clothes).
+- ✏ the character ▸ 🏠 Home & places shows 📓 Today on top: type **Where now** or **Wearing** to correct it (the wardrobe item is put on,
+  its picture with it); **⟲ New scene** forgets what was around and the last scene. A new day starts a new log - where it is and what it
+  wears carry on.
+
 ## 🧬 A character's LoRAs only where they fit (3.450.2)
 
 - A character's 🧬 LoRA now rides only on a render whose model family it fits. A picture LoRA (FLUX.2 Klein, SDXL, Anima …) stays out of

@@ -28,15 +28,16 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
   Ch.writeProfile(Object.assign(Ch.blank(NAME), { name: NAME, type: "person", pronouns: "she", age: "31", notes: "long auburn hair", llm_file: "stand-in.gguf", images: ["riley.png"], bitgen: { speaksAs: "Riley" } }));
   fs.writeFileSync(path.join(Ch.charDir(NAME), "riley.png"), PNG);
   CM.save(CM.dirOf(NAME).dir, { video_style: omni });   // her own video style: FastH3 Omni (Tim's setting)
+  const os = require("os"), tmp = fs.mkdtempSync(path.join(os.tmpdir(), "ui4503-")); fs.writeFileSync(path.join(tmp, "my_sofa_4503.png"), PNG);
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1600, height: 1000 } });
   const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   p.on("dialog", (d) => d.dismiss().catch(() => {}));
   const ev = (f, a) => p.evaluate(f, a);
-  const sent = []; let asked = null;
+  const sent = []; let asked = null, askSeen = "";
   try {
     // the REAL lib/characterSelfie.js decides (a stand-in only for her LLM's words)
     await p.route("**/api/characters/selfie", async (r) => { const q = JSON.parse(r.request().postData() || "{}"); asked = q;
-      const j = await S.prompt(core, { name: NAME, kind: q.kind, shot: q.shot, turns: [], video_style: q.video_style, override: q.override, complete: async () => ({ ok: true, text: "NOW: home\nSAY: Look at the rain!\nFRAME: a selfie of a 31-year-old woman at a rainy window\nPROMPT: a 31-year-old woman films a selfie video at a rainy window, rain streaking the glass" }) });
+      const j = await S.prompt(core, { name: NAME, kind: q.kind, shot: q.shot, turns: [], video_style: q.video_style, override: q.override, yours: q.yours, complete: async (o) => { askSeen = o.messages[o.messages.length - 1].content; return ({ ok: true, text: "NOW: home\nSAY: Look at the rain!\nFRAME: a selfie of a 31-year-old woman at a rainy window\nPROMPT: a 31-year-old woman films a selfie video at a rainy window, rain streaking the glass" }); } });
       await r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(j) }); });
     await p.route("**/api/comfy/status", (r) => r.abort());
     await p.route(/\/api\/(genimage|generate)$/, async (r) => { const u = r.request().url().replace(/^.*\/api\//, ""), bb = r.request().postDataBuffer();
@@ -47,6 +48,15 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.H3Selfie && window.H3Talk && typeof window.generateFrom === "function", null, { timeout: 90000 });
     await p.waitForTimeout(800);
     await ev(() => { GQ.items.length = 0; paintQueue(); ensureComfyReady = async () => true; comfyPreflight = async () => null; if (window.H3ModelsFound) H3ModelsFound.ensure = async () => true; });
+    // YOUR picture in the reference images (the dock in References mode) - Tim: "the reference docker images are being ignored"
+    await ev(() => document.querySelector('.modes button[data-mode="ref2va"]').click());
+    await ev(() => { const a = [...document.querySelectorAll("#tray .slot")].find((x) => /＋|\+/.test(x.textContent)) || document.querySelector("#tray .slot.add, #tray [title*='Add']"); a.click(); });
+    await p.waitForSelector(".fdlg .fd-main", { state: "visible", timeout: 15000 });
+    await ev(() => document.querySelector(".fdlg .fd-addr").dispatchEvent(new MouseEvent("click")));
+    await p.fill(".fdlg .fd-addrin", tmp); await p.press(".fdlg .fd-addrin", "Enter");
+    await p.waitForFunction(() => /my_sofa_4503/.test((document.querySelector(".fdlg .fd-main") || {}).textContent || ""), null, { timeout: 15000 });
+    await p.click('.fdlg .fd-main [data-i="0"]'); await p.click(".fdlg .fd-ok");
+    await p.waitForFunction(() => refs.some((x) => x.file && x.file.name === "my_sofa_4503.png"), null, { timeout: 10000 });
     await ev(() => { const d = document.getElementById("chatdock"); if (d && d.classList.contains("dockgone") && typeof toggleDockGone === "function") toggleDockGone("chatdock", Object.keys(window.H3GoneDocks || {}).find((k) => window.H3GoneDocks[k] === "chatdock")); if (d && d.classList.contains("collapsed")) toggleCollapse("chatdock"); });
     await ev((n) => H3Talk.set(n), NAME); await p.waitForTimeout(600);
     await p.locator("#chatVSelfie").click();
@@ -58,13 +68,22 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     check("her video style is FastH3 Omni: NO photo first - nothing to /api/genimage, the photo row gone (3.450.2: out of the queue, not a red \"failed\")", !sent.some((x) => x.u === "genimage") && !rows.some((x) => x.mode === "image") && rows.length === 1, { sent: sent.map((x) => x.u), rows });
     const field = (n) => { const m = new RegExp('name="' + n + '"\\r\\n\\r\\n([^\\r]*)').exec(vid ? vid.body : ""); return m ? m[1] : null; };
     const files = vid ? [...vid.body.matchAll(/name="references"; filename="([^"]+)"/g)].map((m) => m[1]) : [];
+    const ph = (/name="prompt"\r\n\r\n([\s\S]*?)\r\n--/.exec(vid ? vid.body : "") || [])[1] || "";
+    check("…as ITS OWN subject - \"<subject 2> is in <Picture 1>\", hers \"<subject 1> is in <Picture 2>\" (it was <subject 1> too: the model took your picture for her)", /<subject 2> is in <Picture 1>/.test(ph) && /<subject 1> is in <Picture 2>/.test(ph) && !/<subject 1> is in <Picture 1>/.test(ph), ph.slice(0, 200));
+    check("…and her LLM is told about it (\"TIM'S OWN PICTURES … <Picture 1>: my sofa\") so her prompt puts it in the scene", asked && Array.isArray(asked.yours) && asked.yours[0] && asked.yours[0].name === "my_sofa_4503.png" && /TIM'S OWN PICTURES[\s\S]*<Picture 1>: my sofa/.test(askSeen), { yours: asked && asked.yours, ask: askSeen.slice(-300) });
+    check("…your picture's subject back as you set it afterwards (1)", await ev(() => refs.length === 1 && refs[0].subject === 1));
+    check("YOUR picture from the reference images goes first, then hers (3.431.0) - Tim: \"the reference docker images are being ignored\"", files[0] === "my_sofa_4503.png" && files.includes("riley.png"), files);
     check("the video straight away (/api/generate): ref2va, HER pictures as the references, her prompt, her name", !!vid && field("mode") === "ref2va" && files.includes("riley.png") && field("character") === NAME && /rainy window/.test(vid.body), { mode: field("mode"), files, character: field("character"), prompt: field("prompt") });
     await p.waitForFunction(() => [...document.querySelectorAll("#chatlog .selfiemedia")].some((e) => e.tagName === "VIDEO"), null, { timeout: 15000 });
     console.log("   prompt sent: " + JSON.stringify((/name="prompt"\r\n\r\n([\s\S]*?)\r\n--/.exec(vid ? vid.body : "") || [])[1] || "").slice(0, 300));
     check("the chat shows the video", await ev(() => [...document.querySelectorAll("#chatlog .selfiemedia")].some((e) => e.tagName === "VIDEO" && /ui450_video\.mp4/.test(e.getAttribute("src") || ""))));
     check("no page errors", !errs.length, errs);
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
-  try { await ev(() => H3Talk.set("")); } catch (e) { /* fine */ }
+  try { await ev(() => { H3Talk.set(""); const i = refs.findIndex((x) => x.file && x.file.name === "my_sofa_4503.png"); if (i >= 0) refs.splice(i, 1); renderTray(); }); } catch (e) { /* fine */ }
+  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* gone */ }
+  { const PD = path.join(ROOT, "projects", "default"), MINE = /^my_sofa_4503/;
+    for (const d of ["images", "Assets", path.join("reference", "images")]) { try { for (const f of fs.readdirSync(path.join(PD, d))) if (MINE.test(f)) fs.rmSync(path.join(PD, d, f), { force: true }); } catch (e) { /* none */ } }
+    try { const al = path.join(PD, "asset_links.json"), j = JSON.parse(fs.readFileSync(al, "utf8")); for (const [k, v] of Object.entries(j)) if (MINE.test(k.replace(/^p:/, "")) || MINE.test(String(v))) delete j[k]; fs.writeFileSync(al, JSON.stringify(j, null, 1)); } catch (e) { /* none */ } }
   await b.close();
   try { Ch.remove(NAME); } catch (e) { /* gone */ }
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

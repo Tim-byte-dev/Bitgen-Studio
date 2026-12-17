@@ -67,7 +67,28 @@
       }
       S.notes = await api(`/api/characters/notes?name=${q(S.name)}`);
       paintNotes(host, tab);
+      if (tab === "home") { const box = root.document.createElement("div"); box.className = "mindday"; host.prepend(box); paintDay(box, await api(`/api/characters/day?name=${q(S.name)}`).catch(() => null)); }   // 3.451.0
     } catch (e) { host.innerHTML = `<div class="hint" style="color:#ff8a80">⚠ ${esc(e.message)}</div>`; }
+  }
+  /* ---- 3.451.0 📓 today (lib/characterDay.js - Tim: "a daily log for the character, so they know what they are wearing currently, where they
+   *  are and went, so they don't change the scene or their clothes or assets"): right now + the day's log; Tim corrects where / what */
+  function paintDay(box, j) {
+    if (!box) return; if (!j || !j.ok) { box.innerHTML = ""; return; }
+    const n = j.now || {}, w = (n.where && n.where.place) || "", who = (S.notes && (S.notes.speaks || S.notes.name)) || S.name;
+    box.innerHTML = `<div style="border:1px solid var(--line,#3a342a);border-radius:8px;padding:6px 8px;margin-bottom:10px">`
+      + `<div style="display:flex;align-items:baseline;gap:8px"><b>📓 Today</b><span class="hint dim" style="flex:1">${esc(j.date)} - where ${esc(who)} is, what ${esc(who)} has on and what is around - ${esc(who)}'s talks and shots keep to it, so the scene does not drift</span><span class="daysaid dim" style="font-size:11px"></span></div>`
+      + `<div style="display:grid;grid-template-columns:auto 1fr;gap:3px 8px;align-items:center;margin-top:4px">`
+      + `<label for="dayWhere">Where now</label><input type="text" id="dayWhere" class="daywhere" value="${esc(w)}" placeholder="home, the kitchen, the beach…" title="Where ${esc(who)} is now - change it if it is wrong">`
+      + `<label for="dayWear">Wearing</label><input type="text" id="dayWear" class="daywear" value="${esc(n.wearing || "")}" placeholder="from the 👗 wardrobe" title="What ${esc(who)} has on now">`
+      + `<span class="dim">Around</span><span class="dayaround">${(n.things || []).length ? n.things.map((x) => esc(x.item + (x.state ? " (" + x.state + ")" : ""))).join(", ") : '<span class="dim">-</span>'}</span>`
+      + `<span class="dim">Last scene</span><span class="dayscene dim" style="font-size:11px">${n.scene && n.scene.text ? esc(n.scene.text.slice(0, 220)) : "-"}</span></div>`
+      + `<details style="margin-top:4px"${(j.lines || []).length ? " open" : ""}><summary class="dim">The day so far (${(j.lines || []).length})</summary><div class="daylog" style="font:11px ui-monospace,monospace;white-space:pre-wrap;max-height:160px;overflow:auto">${(j.lines || []).map(esc).join("\n") || '<span class="dim">nothing yet today</span>'}</div></details>`
+      + `<button type="button" class="ghost gbtn dayclear" title="Forget what is around and the last scene (the next shot starts the scene fresh) - where and what is worn stay">⟲ New scene</button></div>`;
+    const said = (t, bad) => { const e = box.querySelector(".daysaid"); e.textContent = t; e.style.color = bad ? "#ff8a80" : ""; };
+    const post = async (b) => { try { said("saving…"); paintDay(box, await api("/api/characters/day", Object.assign({ name: S.name }, b))); box.querySelector(".daysaid").textContent = "✓ saved"; } catch (e) { said("⚠ " + e.message, true); } };
+    box.querySelector(".daywhere").addEventListener("change", (e) => post({ place: e.target.value.trim() }));
+    box.querySelector(".daywear").addEventListener("change", (e) => post({ wearing: e.target.value.trim() }));
+    box.querySelector(".dayclear").onclick = () => post({ clear: true });
   }
   /* ------------------------------ notes ------------------------------ */
   function mailLine(n) {
