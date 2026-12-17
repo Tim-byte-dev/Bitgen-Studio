@@ -280,7 +280,7 @@
         custom[key] = null;
         try {
           const r = await win.fetch(`/api/fonts/file?family=${encodeURIComponent(fam)}&bold=${b ? 1 : 0}&italic=${it ? 1 : 0}`);
-          if (r.ok) { custom[key] = await target.embedFont(new Uint8Array(await r.arrayBuffer()), { subset: true }); notes.fonts.push(decodeURIComponent(r.headers.get("X-Font-File") || fam)); }
+          if (r.ok) { { const fb = new Uint8Array(await r.arrayBuffer()); custom[key] = await target.embedFont(fb, { subset: !(fb[0] === 0x4f && fb[1] === 0x54 && fb[2] === 0x54 && fb[3] === 0x4f) }); } notes.fonts.push(decodeURIComponent(r.headers.get("X-Font-File") || fam)); }
         } catch (e) { custom[key] = null; }
         return custom[key];
       };

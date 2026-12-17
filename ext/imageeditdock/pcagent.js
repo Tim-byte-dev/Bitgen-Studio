@@ -143,6 +143,12 @@
         try { const r = await PD.build(E, x.spec || {}); await tick(60); return { ok: true, result: JSON.stringify(Object.assign(r, { state: state() })) }; }
         catch (e) { return { ok: false, why: String(e && e.message || e) }; }
       }
+      // 3.434.0: 🔍 proof the piece like a designer (words, safe zone, type size, contrast, AI pictures, the press) / 📄 the print PDF (pcproof.js)
+      if (x.do === "editor_proof" || x.do === "editor_print_pdf") {
+        const PP = root.PCProof; if (!PP) return { ok: false, why: "the proof (pcproof.js) is not loaded" };
+        try { const r = x.do === "editor_proof" ? await PP.proof(E, x.opts || {}) : await PP.printPdf(E, x.opts || {}); await tick(30); return { ok: true, result: JSON.stringify(r) }; }
+        catch (e) { return { ok: false, why: String(e && e.message || e) }; }
+      }
       if (x.do === "editor_box") {                                             // 3.360.0: 📦 a whole box from a spec (pcboxdesign.js: Sketcher blank -> net -> panels)
         const PB = root.PCBoxDesign; if (!PB || !PB.run) return { ok: false, why: "the box designer (pcboxdesign.js) is not loaded" };
         try { const r = await PB.run(E, x.spec || {}, { generate: x.generate !== false }); await tick(60); return { ok: true, result: JSON.stringify(Object.assign(r, { state: state() })) }; }

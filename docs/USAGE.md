@@ -15885,6 +15885,21 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎨 Kevin's first job - a poster for print, end to end (3.434.0)
+
+Tell Kevin *"make a poster for printing - Jazz Night, Friday 14 March, 8 pm, The Blue Room, $20"* and he does the whole job:
+
+1. **Builds it** in the 🖌 image editor at a real paper size (A3 unless you say A2, A4 or A5) - if your words are missing he asks for them
+   in one short question first, he never makes a price or a date up.
+2. **Proofs his own work** - every word you gave is on it; nothing sits within 5 mm of the cut; no type smaller than 9 pt; text readable
+   against what is behind it. He **fixes** those himself (bigger type, moved in from the edge, an outline and soft shadow) and tells you
+   what is left, e.g. *"$20" isn't on it*; then the print checks (fonts, colours, picture resolution) run as well.
+3. **Makes the print PDF** - A3 with 3 mm bleed, crop marks, CMYK for coated paper, saved in your project's dtp folder; the 🎯 goal card
+   shows **📄 open the print PDF**.
+
+Nothing is printed or sent - that is your call. .otf fonts are now embedded whole in every PDF the editor makes, so a print shop's
+software reads them cleanly.
+
 ## 🧠 Search by meaning (3.433.0)
 
 A specialist's memory and library can now be searched by **meaning** as well as by words: *"that soggy pup"* finds the talk about *the

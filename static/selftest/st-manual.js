@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.434.0", "kevin-print-poster", "test-proof434-ui proofs and exports a real A3 print PDF through the agent bridge; Kevin planning it from a chat message needs the chat LLM - for a person");
   M("3.433.0", "meaning-search", "test-meaning433 uses a stand-in model; the real nomic-embed-text v1.5 on llama.cpp needs the download - for a person");
   M("3.432.0", "char-library", "test-library432 builds and searches 5,000 entries; whether a real LLM answers better from it - for a person");
   M("3.431.0", "refs-first", "test-refsfirst431-ui checks the order at the send; what the render makes of your picture needs ComfyUI - for a person");

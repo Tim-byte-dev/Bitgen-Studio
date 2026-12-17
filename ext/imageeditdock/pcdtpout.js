@@ -290,6 +290,9 @@
     pdf.setCreator("bitGen Studio"); pdf.setProducer("bitGen Studio");
     const N = (n) => PL.PDFName.of(n), op = (name, args) => PL.PDFOperator.of(name, (args || []).map((v) => (typeof v === "number" ? PL.PDFNumber.of(v) : v)));
     const std = {}, own = {}, notes = { pages: 0, layers: 0, vector: 0, text: 0, embedded: 0, pictures: 0 }, spotRefs = {};
+    // 3.434.0: an OpenType-CFF font (.otf, starts "OTTO") is embedded WHOLE - the font library's subsetter writes a broken CFF program that
+    // readers / a print shop's RIP flag as invalid (TrueType .ttf is still subset)
+    const isCff = (b) => { const u = b instanceof Uint8Array ? b : new Uint8Array(b); return u[0] === 0x4f && u[1] === 0x54 && u[2] === 0x54 && u[3] === 0x4f; };
     const stdFont = async (name) => (std[name] = std[name] || await pdf.embedFont(PL.StandardFonts[name] || PL.StandardFonts.Helvetica));
     const order = [], all = [];
     const pr = o.print || null, cmykOf = pr && pr.cmyk ? pr.cmyk : null, marked = !!(pr && (pr.crop || pr.reg || pr.slug));
@@ -364,7 +367,7 @@
             let font = null;
             if (o.fontFor && o.fontkit) {
               const key = (it.family || "") + "|" + (it.weight || 400) + "|" + !!it.italic;
-              if (!(key in own)) { own[key] = null; try { const b = await o.fontFor(it); if (b) own[key] = await pdf.embedFont(b, { subset: true }); } catch (e) { own[key] = null; } }
+              if (!(key in own)) { own[key] = null; try { const b = await o.fontFor(it); if (b) own[key] = await pdf.embedFont(b, { subset: !isCff(b) }); } catch (e) { own[key] = null; } }
               font = own[key];
               if (font && font.embedder && font.embedder.font && typeof font.embedder.font.hasGlyphForCodePoint === "function"
                 && !it.lines.every((ln) => [...ln.s].every((ch) => /\s/.test(ch) || font.embedder.font.hasGlyphForCodePoint(ch.codePointAt(0))))) font = null;

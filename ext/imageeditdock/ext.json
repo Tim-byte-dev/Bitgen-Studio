@@ -186,6 +186,7 @@
     "pcdesign.js",
     "pcboxdesign.js",
     "pcroster.js",
+    "pcproof.js",
     "pczones.js",
     "pcpending.js",
     "imageedit.js",

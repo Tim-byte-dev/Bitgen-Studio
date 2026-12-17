@@ -1,0 +1,135 @@
+/* pcproof.js — 🔍 PROOF + 📄 PRINT PDF for a designed piece (3.434.0), window.PCProof - Kevin's first job end to end.
+ * Tim (17 Dec, verbatim): "lets do search by meaning first, then kevins first job" - the job: "Kevin, make a poster for printing": he designs it
+ * (pcdesign.js), then CHECKS his own work like a designer before it goes to the printer, fixes what he can, and makes the print file.
+ *   proof(E, o)  -> {ok, issues [{kind, layer, what, fixed?}], checks [...], preflight {errors, warnings}, page {wmm, hmm, dpi}}
+ *                   o = {words: [the words Tim gave], safeMm 5, bleedMm 3, minPt 9, fix: true}
+ *     words     every word / phrase Tim gave is on the piece (a missing one cannot be fixed here - it is reported; editor_layer text adds it)
+ *     safe      each text inside the safe zone (safeMm from the trim) - fix: moved inward
+ *     size      type at least minPt at the printed size (px / dpi × 72) - fix: made bigger, kept in its place
+ *     contrast  a text's colour against what is behind it (WCAG ratio, 3 for big type, 4.5 for small) - fix: a soft shadow + outline
+ *     pictures  the AI pictures have all arrived (pcdesign's queue)
+ *     print     the PDF/X preflight (pcpdfx.js through pcdtpout.js): low-res pictures, RGB, hairlines, ink, bleed
+ *   printPdf(E, o) -> {file, url, size, bleedMm} - the document as a print PDF: its paper size, 3 mm bleed, crop marks, CMYK (coated press),
+ *                   fonts embedded - saved in the project's dtp folder (nothing is printed or sent - that is always Tim's yes)
+ * Pure (Node: scripts/test-proof434.js): wordsMissing, lum, ratio, hexRgb, ptOf, safeMove, minRatio.
+ */
+(function (root) {
+  "use strict";
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  /* ================================ pure ================================ */
+  const norm = (s) => String(s || "").toLowerCase().replace(/[’']/g, "'").replace(/[^a-z0-9'$@.&:+#%/-]+/g, " ").replace(/\s+/g, " ").trim();
+  /** the words / phrases Tim gave that are not on the piece (case, spacing and punctuation forgiven) */
+  function wordsMissing(want, texts) {
+    const all = " " + norm((texts || []).join(" ")) + " ";
+    return (want || []).map((w) => String(w || "").trim()).filter(Boolean).filter((w) => !all.includes(" " + norm(w) + " ") && !all.includes(norm(w)));
+  }
+  function hexRgb(c) {
+    const s = String(c || "").trim(), m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
+    if (m) { const h = m[1].length === 3 ? m[1].split("").map((x) => x + x).join("") : m[1]; return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
+    const r = /rgba?\(([^)]+)\)/i.exec(s); if (r) { const p = r[1].split(",").map((x) => parseFloat(x)); return [p[0] || 0, p[1] || 0, p[2] || 0]; }
+    return [0, 0, 0];
+  }
+  /** relative luminance (WCAG) */
+  function lum(rgb) { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]); }
+  /** contrast ratio 1..21 */
+  function ratio(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  /** the ratio a text needs: 3 for big type (>= 18 pt, or 14 pt bold), 4.5 below */
+  function minRatio(pt, bold) { return pt >= 18 || (bold && pt >= 14) ? 3 : 4.5; }
+  /** a size in px at dpi -> points */
+  function ptOf(px, dpi) { return Math.round((px / (dpi || 150)) * 72 * 10) / 10; }
+  /** how far to move a box (px) to sit inside the safe zone of a W × H page with margin m (px) -> {dx, dy} (0 = it is in) */
+  function safeMove(b, W, H, m) {
+    let dx = 0, dy = 0;
+    if (b.x < m) dx = m - b.x; else if (b.x + b.w > W - m) dx = Math.max(m - b.x, (W - m) - (b.x + b.w));
+    if (b.y < m) dy = m - b.y; else if (b.y + b.h > H - m) dy = Math.max(m - b.y, (H - m) - (b.y + b.h));
+    return { dx: Math.round(dx), dy: Math.round(dy) };
+  }
+  const pure = { wordsMissing, hexRgb, lum, ratio, minRatio, ptOf, safeMove };
+
+  /* ================================ the page ================================ */
+  /** a layer's drawn box (its pixels' alpha), sampled every `st` px */
+  function alphaBox(c, st) {
+    const W = c.width, H = c.height, d = c.getContext("2d").getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0; y < H; y += st) for (let x = 0; x < W; x += st) if (d[(y * W + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    return x1 < 0 ? null : { x: x0, y: y0, w: x1 - x0 + st, h: y1 - y0 + st };
+  }
+  /** the average colour of what is UNDER a layer in a box (the layers below it, drawn small) */
+  function behind(E, S, idx, b) {
+    const k = 0.25, w = Math.max(1, Math.round(b.w * k)), h = Math.max(1, Math.round(b.h * k)), c = E.newCanvas ? E.newCanvas(w, h) : root.document.createElement("canvas");
+    c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#ffffff"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < idx; i++) { const L = S.layers[i]; if (!L || L.visible === false || !L.canvas) continue; g.globalAlpha = L.opacity == null ? 1 : L.opacity > 1 ? L.opacity / 100 : L.opacity; g.drawImage(L.canvas, b.x, b.y, b.w, b.h, 0, 0, w, h); }
+    g.globalAlpha = 1; const d = g.getImageData(0, 0, w, h).data; let r = 0, gg = 0, bb = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; bb += d[i + 2]; n++; }
+    return n ? [r / n, gg / n, bb / n] : [255, 255, 255];
+  }
+  function pageInfo(E) { const P = E.pages && E.pages.current ? E.pages.current() : null, dpi = (P && P.dpi) || 150, S = E.S; return { dpi, wmm: Math.round((S.w / dpi) * 25.4), hmm: Math.round((S.h / dpi) * 25.4) }; }
+  async function proof(E, opts) {
+    if (!E || !E.S || !E.S.w) throw new Error("open or design a piece first");
+    const o = Object.assign({ safeMm: 5, bleedMm: 3, minPt: 9, fix: true }, opts || {}), S = E.S, D = E.D || root.PCDoc, pg = pageInfo(E);
+    const px = (mm) => Math.round((mm / 25.4) * pg.dpi), m = px(o.safeMm), issues = [], checks = [];
+    const texts = S.layers.map((L, i) => ({ L, i })).filter((t) => t.L.type === "text" && t.L.visible !== false && t.L.text && String(t.L.text.str || "").trim());
+    // the words
+    const miss = wordsMissing(o.words, texts.map((t) => t.L.text.str));
+    if (miss.length) issues.push({ kind: "words", what: `not on the piece: ${miss.map((w) => `"${w}"`).join(", ")} - add them (editor_layer text)` }); else if ((o.words || []).length) checks.push(`all ${o.words.length} of the words you gave are on it`);
+    let changed = 0;
+    for (const { L, i } of texts) {
+      if (D && D.rasterize) D.rasterize(L);
+      let b = alphaBox(L.canvas, 2); if (!b) continue;
+      const pt = ptOf(L.text.size || 0, pg.dpi), bold = (+L.text.weight || 400) >= 600;
+      // size
+      if (pt < o.minPt) {
+        if (o.fix && D && D.rasterize) { L.text.size = Math.ceil((o.minPt / 72) * pg.dpi); D.rasterize(L); b = alphaBox(L.canvas, 2) || b; L.ver = (L.ver || 0) + 1; changed++; issues.push({ kind: "size", layer: L.name, what: `${pt} pt is too small to read printed - made ${o.minPt} pt`, fixed: true }); }
+        else issues.push({ kind: "size", layer: L.name, what: `${pt} pt is too small to read printed (at least ${o.minPt} pt)` });
+      }
+      // the safe zone
+      let mv = safeMove(b, S.w, S.h, m);
+      if (mv.dx || mv.dy) {
+        if (o.fix && D && D.rasterize) {
+          // moved until it is wholly inside: text off the page is clipped where it is drawn, so its box is measured again after each move
+          for (let k = 0; k < 12 && (mv.dx || mv.dy); k++) { L.text.x += mv.dx; L.text.y += mv.dy; D.rasterize(L); b = alphaBox(L.canvas, 2) || b; mv = safeMove(b, S.w, S.h, m); }
+          L.ver = (L.ver || 0) + 1; changed++;
+          issues.push(mv.dx || mv.dy ? { kind: "safe", layer: L.name, what: `too big to sit inside the ${o.safeMm} mm safe zone - make it smaller` } : { kind: "safe", layer: L.name, what: `was within ${o.safeMm} mm of the trim - moved inside the safe zone`, fixed: true });
+        } else issues.push({ kind: "safe", layer: L.name, what: `within ${o.safeMm} mm of the trim - a cut could clip it` });
+      }
+      // contrast
+      // an outline already on it (strong enough to read) is the edge the eye reads: the text against its outline counts
+      const tc = hexRgb(L.text.color), bg = behind(E, S, i, b), st = L.styles && L.styles.stroke;
+      const r = Math.max(ratio(tc, bg), st && st.on && (st.opacity == null || st.opacity >= 60) && st.color ? ratio(tc, hexRgb(st.color)) : 0), need = minRatio(pt, bold);
+      if (r < need) {
+        if (o.fix && D && D.rasterize) {
+          // the outline contrasts with the TEXT (dark text -> a light outline, light text -> a dark one); the shadow lifts it off the picture
+          const lightText = lum(tc) > 0.4, edge = lightText ? "#000000" : "#ffffff";
+          L.styles = Object.assign({}, L.styles || {}, { stroke: { on: true, size: Math.max(2, Math.round((L.text.size || 40) * 0.05)), color: edge, opacity: 85 }, shadow: { on: true, color: lightText ? "#000000" : "#ffffff", opacity: 45, distance: Math.round((L.text.size || 40) * 0.04), size: Math.round((L.text.size || 40) * 0.12), angle: 120 } });
+          D.rasterize(L); L.ver = (L.ver || 0) + 1; changed++;
+          issues.push({ kind: "contrast", layer: L.name, what: `hard to read against what is behind it (${r.toFixed(1)} : 1, needs ${need}) - given an outline and a soft shadow`, fixed: true });
+        } else issues.push({ kind: "contrast", layer: L.name, what: `hard to read against what is behind it (${r.toFixed(1)} : 1, needs ${need})` });
+      }
+    }
+    if (texts.length) checks.push(`${texts.length} text layer(s) checked for size, safe zone and contrast`);
+    // the AI pictures
+    const PD = root.PCDesign, waiting = PD && PD.pending ? PD.pending().length : 0;
+    if (waiting) issues.push({ kind: "pictures", what: `${waiting} AI picture(s) still on the way - proof again when they are in` }); else checks.push("every AI picture is in");
+    // the press
+    let pre = null;
+    try { const r = E.dtpOut && E.dtpOut.exportDoc ? await E.dtpOut.exportDoc("pdf", { preflightOnly: true, download: false, print: { bleedMm: o.bleedMm, crop: true, cmyk: true, std: "x4" } }) : null; pre = r && r.preflight ? r.preflight : null; } catch (e) { pre = null; }
+    const notes = [];
+    if (pre) {   // an error stops the job; a warning is a note for Tim (a poster's 150 ppi picture is fine seen from a metre or more)
+      for (const it of (pre.list || [])) { if (it.level === "error") issues.push({ kind: "print", what: it.msg }); else if (it.level === "warn") notes.push(it.code === "lowres" || /ppi/.test(it.msg) ? it.msg + " (fine for a poster seen from a metre or more; for close viewing make it at 300 dpi)" : it.msg); }
+      checks.push(`print preflight: ${pre.errors || 0} error(s), ${pre.warnings || 0} warning(s)`);
+    }
+    if (changed && E.render) { try { E.render(); } catch (e) { /* fine */ } }
+    const open = issues.filter((x) => !x.fixed);
+    return { ok: !open.length, issues, checks, notes, fixed: issues.filter((x) => x.fixed).length, preflight: pre ? { errors: pre.errors || 0, warnings: pre.warnings || 0 } : null, page: pg };
+  }
+  async function printPdf(E, opts) {
+    if (!E || !E.dtpOut || !E.dtpOut.exportDoc) throw new Error("the PDF export (pcdtpout.js) is not loaded");
+    const o = Object.assign({ bleedMm: 3 }, opts || {}), S = E.S;
+    const r = await E.dtpOut.exportDoc("pdf", { name: o.name || (S.bgiName || S.name || "design") + " - print", download: false, print: { bleedMm: o.bleedMm, crop: true, reg: false, slug: false, cmyk: true, press: "coated" } });
+    if (!r || !r.name) throw new Error("the print PDF was not made (see the editor's log)");
+    // what the export says it made: print-ready (MediaBox / BleedBox / TrimBox + crop marks), CMYK, the bleed (pt)
+    return { file: r.name, url: "/api/dtp/file/" + encodeURIComponent(r.name), size: r.size, bleedMm: o.bleedMm, page: pageInfo(E), printReady: !!r.print, cmyk: !!r.cmyk, bleedPt: r.bleed || 0 };
+  }
+  const api = Object.assign({ proof, printPdf, alphaBox }, pure);
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.PCProof = api;
+})(typeof window !== "undefined" ? window : globalThis);

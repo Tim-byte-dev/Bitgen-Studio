@@ -16,13 +16,15 @@
   "use strict";
   const MARK = { todo: "○", doing: "⏳", done: "✓", failed: "✗", skipped: "–" };
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  /** 3.434.0: a print PDF's address in a step's words -> a link that opens it (Kevin's print file, lib/editorAgentTools.js editor_print_pdf) */
+  const linkPdf = (h) => String(h).replace(/(\/api\/dtp\/file\/[^\s<&"]+)/g, '<a href="$1" target="_blank" rel="noopener">📄 open the print PDF</a>');
   /** one step's line in the card */
   function stepHtml(s, i, current) {
     const st = s.status || "todo", col = st === "done" ? "#7bd88f" : st === "failed" ? "#ff8a80" : st === "doing" ? "var(--tiger,#f59e2c)" : "#8a94a6";
     const tools = (s.tools || []).map((t) => (t.ok ? "" : "✗ ") + String(t.tool || "").replace(/^(app|editor|sketch|file|ue|web)_/, "$1 ")).join(" · ");
     return `<div class="gstep" data-st="${esc(st)}" style="display:flex;gap:6px;align-items:flex-start;margin:3px 0${i === current ? ";font-weight:600" : ""}">`
       + `<span style="color:${col};width:1.2em;flex:none;text-align:center">${MARK[st] || "○"}</span><span style="flex:1;min-width:0">${i + 1}. ${esc(s.do)}`
-      + (s.said ? `<br><span style="opacity:.75">→ ${esc(s.said)}</span>` : "") + (tools ? `<br><span style="opacity:.55;font-size:.85em">${esc(tools)}</span>` : "") + "</span></div>";
+      + (s.said ? `<br><span style="opacity:.75">→ ${linkPdf(esc(s.said))}</span>` : "") + (tools ? `<br><span style="opacity:.55;font-size:.85em">${esc(tools)}</span>` : "") + "</span></div>";
   }
   /** the reply under the card when the goal ends */
   function summaryOf(v) {
@@ -34,7 +36,7 @@
     if (v.status === "stopped") return `🎯 Stopped - ${ok} of ${n} step${n === 1 ? "" : "s"} done before ⏹.` + where;
     return `🎯 Not finished - ${v.summary || "it stopped"}` + (n ? ` (${ok} of ${n} steps done)` : "") + where;
   }
-  const pure = { MARK, stepHtml, summaryOf, esc };
+  const pure = { MARK, stepHtml, summaryOf, esc, linkPdf };
   if (typeof module !== "undefined" && module.exports && !root.document) { module.exports = pure; return; }
 
   const doc = root.document, $ = (id) => doc.getElementById(id);

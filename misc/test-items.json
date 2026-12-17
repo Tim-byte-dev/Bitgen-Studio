@@ -1,6 +1,7 @@
 {
   "_about": "bitGen Studio — what each release added, for the testers' checklist (static/testerbar.js, lib/testerChecks.js, 3.191.0). Every release adds its own version here: a few things a tester can try, each {id, text, where}. Newest first.",
   "versions": {
+    "3.434.0": [{"id": "kevin-print-poster", "text": "Tell Kevin: \"make a poster for printing - Jazz Night, Friday 14 March, 8 pm, The Blue Room, $20\". He builds it on A3, then proofs it himself (your words all on it, nothing near the cut, type big enough, text readable on its background - he fixes those) and gives you 📄 open the print PDF on the goal card: A3 with 3 mm bleed and crop marks. Open it; nothing is printed or sent. Then leave a word out (\"no price\") - he should ask you for it, not invent one", "where": "the chat ▸ Kevin · 🎯 goal card · 🖌 image editor"}],
     "3.433.0": [
       {
         "id": "meaning-search",
