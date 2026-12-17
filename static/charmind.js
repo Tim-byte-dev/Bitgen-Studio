@@ -214,7 +214,10 @@
       if (!c.total) { desc.innerHTML = ""; return; }
       const words = `✍ Library in their own words: ${c.written} of ${c.total}`;
       if (busy) { desc.innerHTML = `${words} - <span class="mdbusy">⏳ ${esc(S.name)} is writing…</span> <button type="button" class="ghost gbtn mdstop">⏹</button>`; desc.querySelector(".mdstop").onclick = () => { descStop = true; }; return; }
-      desc.innerHTML = c.left ? `${words} <button type="button" class="ghost gbtn mdgo"${c.llm ? "" : " disabled title=\"Pick their 🧠 LLM first\""}>✍ Let ${esc(S.name)} describe the rest</button>` : `${words} ✓`;
+      desc.innerHTML = (c.left ? `${words} <button type="button" class="ghost gbtn mdgo"${c.llm ? "" : " disabled title=\"Pick their 🧠 LLM first\""}>✍ Let ${esc(S.name)} describe the rest</button>` : `${words} ✓`)
+        // 3.448.0 (Tim: "characters describe new library entry items themselves"): new entries are described while bitGen is idle (static/libidle.js)
+        + (root.H3LibIdle ? ` <label class="mdidle" title="When bitGen has not been touched for 3 minutes, a character with new library entries describes a few in its own words (its own LLM)"><input type="checkbox" class="mdidlecb"${root.H3LibIdle.on() ? " checked" : ""}> new ones by themselves when bitGen is idle</label>` : "");
+      const cb = desc.querySelector(".mdidlecb"); if (cb) cb.onchange = () => root.H3LibIdle.set(cb.checked);
       const b = desc.querySelector(".mdgo"); if (!b) return;
       b.onclick = async () => {
         descStop = false; let left = c.left, err = "";

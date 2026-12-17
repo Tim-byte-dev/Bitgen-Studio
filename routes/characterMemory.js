@@ -31,6 +31,8 @@ function mount(app) {
       res.json(Object.assign({ ok: true, name: p.name, llm: !!p.llm_file }, require("../lib/libraryDescribe").counts(require("../lib/characterMind").mindDir(p.name, req.query.project || undefined)))); }
     catch (e) { res.status(500).json({ ok: false, error: String(e.message || e) }); }
   });
+  // 3.448.0: the characters with entries still to describe (their own LLM) - static/libidle.js writes them while bitGen is idle
+  app.get("/api/characters/library/due", (req, res) => { try { res.json({ ok: true, due: require("../lib/libraryDescribe").due(req.query.project || undefined) }); } catch (e) { res.status(500).json({ ok: false, error: String(e.message || e) }); } });
   app.post("/api/characters/library/describe", require("express").json(), (req, res) => {
     const b = req.body || {};
     require("../lib/libraryDescribe").describe(require("../lib/core"), { name: String(b.name || ""), project: b.project || undefined, max: +b.max || undefined })

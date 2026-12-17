@@ -475,7 +475,9 @@
     // sentence is spoken at once, the whole answer is not said again at the end
     const st = { said: 0, spoke: false, last: "" };
     const voicedQ = () => !!(root.H3Roleplay && root.H3Roleplay.on && root.H3Roleplay.on() && root.H3CharVoice && root.H3CharVoice.on && root.H3CharVoice.on());
-    const onText = (v) => { st.last = v; if (v) { me.text = v; me.thinking = false; if (key === convo()) paint(); }
+    const onText = (v, raw, meta) => {
+      if (meta && meta.reset) { st.said = 0; st.last = ""; me.text = root.H3TalkStream.toolLine(meta); me.thinking = false; if (key === convo()) paint(); return; }   // 3.448.0: 🌐
+      st.last = v; if (v) { me.text = v; me.thinking = false; if (key === convo()) paint(); }
       if (voicedQ() && root.H3TalkStream) { const sp = root.H3TalkStream.sentences(v, st.said); st.said = sp.next; for (const x of sp.said) { root.H3CharVoice.say(name, x); st.spoke = true; } } };
     const qbody = { name, text: t, llm_file: llmName(), from, immersive: !!(root.H3Roleplay && root.H3Roleplay.on()) };
     const go = async () => { if (root.H3TalkStream) return root.H3TalkStream.post("/api/quick/talk", qbody, onText);

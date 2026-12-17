@@ -97,7 +97,7 @@ function mount(app) {
   app.post("/api/characters/talk", async (req, res) => {
     const b = req.body || {};
     const SS = require("../lib/talkSse");   // 3.447.0: 💬 as it is written (Accept: text/event-stream - static/talkstream.js)
-    if (SS.wants(req)) return SS.sse(req, res, (onToken) => M().talk(core(), Object.assign(talkArgs(b), { onToken })));
+    if (SS.wants(req)) return SS.sse(req, res, (onToken, onEvent) => M().talk(core(), Object.assign(talkArgs(b), { onToken, onEvent })));
     try { res.json(await M().talk(core(), talkArgs(b))); }   // 3.395.0: 📍   // 3.407.0: 🤝 from = who sent Tim here   // 3.421.0: 🎭
     catch (e) { send(res, e); }
   });

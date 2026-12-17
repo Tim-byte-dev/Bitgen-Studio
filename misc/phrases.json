@@ -1,0 +1,152 @@
+{
+ "_about": "bitGen Studio 3.448.0 - 📖 PHRASES (lib/phraseBook.js, static/phrasebook.js): other ways to say what bitGen knows. Each entry: means = the words bitGen recognises, also = other ways people say it. Yours are kept in my-phrases.json beside the app (Settings ▸ Skills ▸ 📖 Phrases) and added to these.",
+ "entries": [
+  {
+   "means": "create a song",
+   "also": [
+    "make song",
+    "build song",
+    "write song",
+    "do a song",
+    "compose song",
+    "produce song",
+    "put together a song",
+    "come up with a song",
+    "cook up a song",
+    "knock up a song",
+    "make tune",
+    "write tune",
+    "write lyrics",
+    "make track",
+    "make jingle",
+    "write a jingle",
+    "sing me a song",
+    "make music"
+   ]
+  },
+  {
+   "means": "create a screenplay",
+   "also": [
+    "write a script",
+    "make a script",
+    "film script",
+    "movie script",
+    "write a film",
+    "make a movie script",
+    "write screenplay",
+    "draft a script",
+    "write a short film"
+   ]
+  },
+  {
+   "means": "add a scene",
+   "also": [
+    "another scene",
+    "one more scene",
+    "extra scene",
+    "next scene",
+    "new scene please",
+    "put in a scene",
+    "insert scene"
+   ]
+  },
+  {
+   "means": "send me a selfie",
+   "also": [
+    "take a photo of yourself",
+    "take a picture of yourself",
+    "snap yourself",
+    "show me what you look like",
+    "send a photo of you",
+    "send me a photo of you",
+    "send me a pic of you",
+    "pic of you",
+    "photo of you",
+    "picture of you",
+    "let me see you"
+   ]
+  },
+  {
+   "means": "send me a video",
+   "also": [
+    "video selfie",
+    "film yourself",
+    "record yourself",
+    "send a video of you",
+    "video of you",
+    "clip of you",
+    "send me a clip",
+    "show me a video of you"
+   ]
+  },
+  {
+   "means": "show me your album",
+   "also": [
+    "your photos",
+    "your pictures",
+    "your pics",
+    "your selfies",
+    "your camera roll",
+    "your gallery",
+    "your photo album",
+    "photos you took",
+    "pictures you took",
+    "what photos do you have"
+   ]
+  },
+  {
+   "means": "design",
+   "also": [
+    "knock up",
+    "whip up",
+    "mock up",
+    "throw together",
+    "lay out",
+    "put together",
+    "come up with",
+    "draw up",
+    "cook up"
+   ]
+  },
+  {
+   "means": "create a picture of",
+   "also": [
+    "draw me",
+    "paint me",
+    "sketch me",
+    "make an image of",
+    "make a pic of",
+    "make a photo of",
+    "generate an image of",
+    "generate a picture of",
+    "render a picture of",
+    "picture of a"
+   ]
+  },
+  {
+   "means": "create a video of",
+   "also": [
+    "make a clip of",
+    "animate",
+    "film a",
+    "make a movie of",
+    "generate a video of",
+    "render a video of",
+    "make a short video of"
+   ]
+  },
+  {
+   "means": "find",
+   "also": [
+    "search for",
+    "look up",
+    "look online for",
+    "check online for",
+    "google",
+    "search the web for",
+    "search the internet for",
+    "find out about"
+   ]
+  }
+ ]
+}

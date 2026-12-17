@@ -2487,7 +2487,7 @@ function mount(app) {
    *  the matcher has one home (lib/screenplay.js) instead of a second copy in
    *  the page — a question ABOUT screenplays stays an ordinary chat turn. */
   app.post("/api/screenplay/intent", trap.guard((req, res) => {
-    const t = (req.body || {}).text;
+    const t = require("../lib/phraseBook").said((req.body || {}).text);   // 3.448.0 📖 "write a script", "one more scene" …
     // EDIT is checked first (2.162.0): "change scene 2 ..." must never be
     // read as a request for a whole new screenplay or a new scene
     res.json({ edit: screenplay.wantsEditScene(t),

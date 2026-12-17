@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.448.0", "web-stream", "test-448-ui feeds the page a stand-in web stream; a real search - for a person");
+  M("3.448.0", "lib-idle", "test-448(-ui) runs one idle batch with a stand-in LLM; leaving bitGen 3 minutes - for a person");
+  M("3.448.0", "phrases", "test-448-ui adds a phrase in Settings and sends it; your own phrasings - for a person");
   M("3.447.0", "stream-words", "test-stream447-ui feeds the page a stand-in stream; a real model's speed - for a person");
   M("3.447.0", "stream-voice", "test-stream447-ui checks what goes to the voice; how it sounds - for a person");
   M("3.447.0", "video-line", "test-speech446 checks the line picked; a real render - for a person");

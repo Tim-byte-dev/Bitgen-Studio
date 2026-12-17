@@ -7,7 +7,9 @@
  *                               ALL-CAPS label and a colon); a last line that may still become such a label is held back until it is clear
  *   sentences(text, from)       the sentences finished since `from` -> {said: [..], next} (a sentence ends with . ! ? … and a space or a line end;
  *                               *actions* and *🔊 cues* are not spoken)
- *   post(url, body, onText)     the stream read in the page: onText(visible so far) on each piece; resolves with the done answer
+ *   post(url, body, onText)     the stream read in the page: onText(visible so far, raw, meta) on each piece; resolves with the done answer;
+ *                               3.448.0: after a tool (🌐 web search, 🗺 maps) onText("", "", {reset: true, tool, detail, args}) - start again
+ *   toolLine(meta)              "🌐 searched: …" / "🌐 reading …" - what to show while the answer is found (pure)
  * The final answer (done) is still the one shown and kept - the stream is only how it arrives.
  */
 (function (root) {
@@ -19,6 +21,9 @@
     let t = String(raw || "").replace(/\r/g, "");
     t = t.replace(/<think>[\s\S]*?<\/think>\s*/gi, "");
     const open = t.search(/<think>/i); if (open >= 0) t = t.slice(0, open);   // still thinking
+    // 3.448.0: a tool call being written (🌐 web search, 🗺 maps) is never shown - from where it starts
+    const call = t.search(/<tool(?:_call)?>|<function=|```tool|(?:^|\n)\s*\{\s*"(?:name|tool)"\s*:/i); if (call >= 0) t = t.slice(0, call);
+    if (/(?:^|\n)\s*(?:<t?o?o?l?|<f?u?n?c?|```t?o?o?|\{\s*"?)$/i.test(t) && /[<`{]\s*\S{0,8}$/.test(t)) t = t.replace(/[<`{][^\n]{0,10}$/, "");   // maybe one starting
     const lines = t.split("\n"), last = lines.pop();
     const keep = lines.filter((l) => !LABEL.test(l));
     if (!LABEL.test(last) && !(last.length < 24 && MAYBE.test(last) && last.trim().length > 0)) keep.push(last);
@@ -41,7 +46,14 @@
     for (const p of parts) { let ev = "message", data = ""; for (const l of p.split("\n")) { if (l.startsWith("event:")) ev = l.slice(6).trim(); else if (l.startsWith("data:")) data += l.slice(5).trim(); } if (data) { try { out.push({ event: ev, data: JSON.parse(data) }); } catch (e) { /* skip */ } } }
     return { out, rest };
   }
-  const pure = { visible, speakable, sentences, parseSse, LABEL };
+  /** 3.448.0: what the bubble says while a tool works (pure) */
+  function toolLine(m) {
+    const x = m || {}, a = x.args || {}, t = String(x.tool || "");
+    const q = String(a.query || a.q || a.url || a.to || a.destination || "").slice(0, 80);
+    return t === "web_search" ? `🌐 searched${q ? ": " + q : ""}${x.detail ? " (" + x.detail + ")" : ""} - reading…` : /^web_read/.test(t) ? `🌐 reading ${q || "a page"}…`
+      : t === "maps_route" ? `🗺 working out the route${q ? " to " + q : ""}…` : t ? `⚙ ${t.replace(/_/g, " ")}…` : "…";
+  }
+  const pure = { visible, speakable, sentences, parseSse, toolLine, LABEL };
   if (typeof module !== "undefined" && module.exports && !(root && root.document)) { module.exports = pure; return; }
   /** the stream in the page: onText(visible so far, raw) on each piece; -> the done answer (as /api/characters/talk) */
   async function post(url, body, onText) {
@@ -54,6 +66,7 @@
       const x = parseSse(buf + dec.decode(value, { stream: true })); buf = x.rest;
       for (const e of x.out) {
         if (e.event === "token" && e.data && e.data.t) { raw += e.data.t; try { onText && onText(visible(raw), raw); } catch (er) { /* the page goes on */ } }
+        else if (e.event === "reset") { raw = ""; try { onText && onText("", "", Object.assign({ reset: true }, e.data || {})); } catch (er) { /* the page goes on */ } }   // 3.448.0: 🌐 a tool was used
         else if (e.event === "done") done = e.data;
       }
     }

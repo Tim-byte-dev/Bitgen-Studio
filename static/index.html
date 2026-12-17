@@ -3306,6 +3306,7 @@
   <!-- 2.914.1: 🎛 Skills for the chat's LLM - the built-in ones and yours (static/skillsset.js, lib/skills.js); was in General -->
   <div class="stab" id="stab-skills">
     <div id="s_skills"></div>
+    <div id="s_phrases"></div>   <!-- 3.448.0: 📖 phrases (static/phraseset.js, lib/phraseBook.js) -->
     <div id="s_graded"></div>   <!-- 3.443.0: 🏅 graded jobs (static/gradedjobs.js, lib/gradedJobs.js) -->
   </div>
   <div class="stab" id="stab-extensions">
@@ -3748,6 +3749,7 @@
 <script src="/static/mapsset.js"></script>  <!-- 3.395.0: Settings ▸ General ▸ 🗺 Maps (H3MapsSet - lib/maps.js) -->  <!-- 2.885.0: Settings ▸ General ▸ 🌐 Web search for the LLM (H3WebSearchSet - lib/webTools.js) -->
 <script src="/static/agentset.js"></script>  <!-- 2.887.0: Settings ▸ General ▸ 🧰 Files and commands for the LLM (H3AgentSet - lib/agentTools.js) -->
 <script src="/static/skillsset.js"></script>
+<script src="/static/phraseset.js"></script>  <!-- 3.448.0: Settings ▸ Skills ▸ 📖 Phrases (H3PhraseSet) -->
 <script src="/static/gradedjobs.js"></script>  <!-- 3.443.0: Settings ▸ Skills ▸ 🏅 Graded jobs (H3Graded - lib/gradedJobs.js) -->  <!-- 2.888.0: Settings ▸ General ▸ 🎛 Skills (H3SkillsSet - lib/skills.js) -->
 <script src="/static/openrouter.js"></script>  <!-- 2.753.0: its 🧠 LLM on OpenRouter (H3OpenRouter - lib/openRouter.js) -->
 <script src="/static/podload.js"></script>  <!-- 2.758.0: a pod's loading bar + its P_ styles (H3PodLoad) -->
@@ -3834,7 +3836,9 @@
 <script src="/static/seedctl.js"></script>  <!-- 2.598.0: the seed's 🎲 Random / 📌 Fixed toggle - Basic Settings + the style editors (H3Seed) -->
 <script src="/static/socialfmt.js"></script>  <!-- 2.600.0: Basic Settings ▸ Format ▸ social media - Aspect follows, the line under it says what happens (H3SocialFmt) -->
 <script src="/static/remotestats.js"></script>  <!-- 2.773.0: remote mode = the pod's GPU / RAM / CPU / disks in the left docker's System stats (H3RemoteStats) -->
-<script src="/static/talkstream.js"></script>  <!-- 3.447.0: 💬 a character's answer as it is written (H3TalkStream) -->
+<script src="/static/phrasebook.js"></script>  <!-- 3.448.0: 📖 phrases - say it your way (H3Phrases) -->
+<script src="/static/talkstream.js"></script>
+<script src="/static/libidle.js"></script>  <!-- 3.448.0: ✍ characters describe new library entries themselves while bitGen is idle (H3LibIdle) -->  <!-- 3.447.0: 💬 a character's answer as it is written (H3TalkStream) -->
 <script src="/static/charvoice.js"></script>  <!-- 3.372.0: 🔊 characters speak their replies in their own voices - the 👥 Room, the 🏛 council (H3CharVoice) -->
 <script src="/static/chatmedia.js"></script>  <!-- 3.377.0: 🖼 the pictures / videos / sounds the chat's LLM downloaded shown under its answer (H3ChatMedia) -->
 <!-- ext:scripts -->
@@ -10322,7 +10326,9 @@ async function chatSend(text) {
       // each finished sentence is spoken at once (static/talkstream.js, static/charvoice.js) - not the whole answer at the end
       const st = { said: 0, spoke: false, name: H3Talk.who(), last: "" };
       const voiced = () => !!(window.H3Roleplay && H3Roleplay.on && H3Roleplay.on() && window.H3CharVoice && H3CharVoice.on && H3CharVoice.on());
-      const onText = (v) => {
+      const onText = (v, raw, meta) => {
+        if (meta && meta.reset) {   // 3.448.0: 🌐 a tool was used - the bubble says so and starts again (what came before was the model asking for it)
+          st.said = 0; st.last = ""; const tx0 = think.querySelector(".ctext"); if (tx0) tx0.textContent = H3TalkStream.toolLine(meta); return; }
         st.last = v;
         const tx = think.querySelector(".ctext"); if (tx && v) { tx.textContent = v; think.classList.remove("thinkmsg"); const lg = think.parentNode; if (lg) lg.scrollTop = lg.scrollHeight; }
         if (voiced() && window.H3TalkStream) { const sp = H3TalkStream.sentences(v, st.said); st.said = sp.next; for (const x of sp.said) { H3CharVoice.say(st.name, x); st.spoke = true; } }
@@ -10357,9 +10363,12 @@ async function chatSend(text) {
     }
     /* 2.828.0: a docker can take the message first (▦ the spreadsheet: "received a payment of 540", "create a dashboard" …) -
        each window.H3ChatRoutes entry answers with its reply, or null for an ordinary chat turn */
+    // 3.448.0 📖 (Tim: "the app doesn't recognize phrases that are not hardcoded"): the docks' chat routes read the words through the phrase
+    // book ("knock up some slides", "build me a song" …) - static/phrasebook.js; the chat itself still gets what was typed
+    const tAsk = window.H3Phrases && H3Phrases.canonNow ? H3Phrases.canonNow(t).text : t;
     for (const route of (window.H3ChatRoutes || [])) {
       let out = null;
-      try { out = await route(t); } catch (e) { out = "⚠ " + (e.message || e); }
+      try { out = await route(tAsk); } catch (e) { out = "⚠ " + (e.message || e); }
       if (out != null) { think.remove(); chatAdd("assistant", out); return; }
     }
     const { r, j } = await chatPost(t, $("llmSel") ? $("llmSel").value : "", null);

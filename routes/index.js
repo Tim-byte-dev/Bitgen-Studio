@@ -390,6 +390,7 @@ function mount(app) {
   require("./gpuSplit").mount(app);   // 2.745.0: Basic Settings ▸ GPU - remote / local / both (lib/gpuSplit.js)
   require("./openRouter").mount(app); // 2.753.0: OpenRouter - the LLM on Settings ▸ Remote generation (lib/openRouter.js)
   require("./webSearch").mount(app);   // 2.885.0: 🌐 the LLM's web search + page reading (lib/webTools.js, lib/llmAgent.js)
+  require("./phraseBook").mount(app);   // 3.448.0: 📖 phrases - say it your way (lib/phraseBook.js)
   require("./gradedJobs").mount(app);   // 3.443.0: 🏅 graded jobs - a standing set a specialist redoes, a scorecard per release (lib/gradedJobs.js)
   require("./goalRecipes").mount(app);  // 3.442.0: 📒 recipes - a goal that worked, kept on Tim's OK (lib/goalRecipes.js)
   require("./agent").mount(app);       // 2.887.0: 🧰 files + commands for the LLM, each change asked (lib/agentTools.js)
@@ -3602,7 +3603,7 @@ const trap = require("../lib/trap");
     // input"): the screenplay pattern for songs — the ask teaches the LLM
     // the TITLE/STYLE/LYRICS shape for THIS call, the parsed reply rides
     // the response as `song`, and the page pours it into the music dock.
-    const songAsk = songwriter.asksForSong(text);
+    const songAsk = songwriter.asksForSong(require("../lib/phraseBook").said(text));   // 3.448.0 📖 "build me a song" too
     // 2.354.0 (Tim: "the llm now returns <filename.ext> instead of <picture 1>"): the reference dock -
     // tags, subjects, descriptions, videos, sounds - and the rule for writing with them (lib/refContext.js)
     let refDock = null, refBlock = "";

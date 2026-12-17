@@ -15885,6 +15885,20 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📖 Say it your way · 🌐 web answers streamed · ✍ libraries described by themselves (3.448.0)
+
+- **📖 Phrases** (⚙ Settings ▸ Skills ▸ 📖 Phrases): bitGen knows some phrases - *create a song*, *create a screenplay*, *add a scene*,
+  *send me a selfie*, *send me a video*, *show me your album*, *design …*, *create a picture of …*, *create a video of …*, *find …* - and
+  now many other ways to say them (*build me a song*, *write a script*, *one more scene*, *show me what you look like*, *film yourself*,
+  *your camera roll*, *knock up a poster*, *draw me …*, *google …*). **🧪 Try it** shows what bitGen hears; **＋ Add** your own way to say
+  any of them. Used in the chat, the docks' chat commands, a character's talk and the 📱 voice commands. Only how bitGen reads what you
+  ask changes - the character still reads your own words. Yours are kept in `my-phrases.json` beside the app.
+- **🌐 Web answers stream too**: while a character searches, the bubble says *"🌐 searched: … - reading…"*, then the answer comes in
+  word by word.
+- **✍ New library entries described by themselves**: when bitGen has not been touched for 3 minutes, a character with new library
+  entries describes a few in its own words (8 at a time, its own LLM); the log says so. Turn it off with the ☑ beside ✍ in the character
+  editor's 📚 Knowledge.
+
 ## 💬 Answers as they are written - and Kevin's video fixed again (3.447.0)
 
 - **Streaming**: a character's answer in the prompt chat and the ✨ quick prompt now shows **as the model writes it** - the first words
