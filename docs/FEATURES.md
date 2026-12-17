@@ -1811,6 +1811,7 @@ Precise drawing with constraints, measuring, CAD files, and parametric 3D bodies
 - **👗 The dress you ask for** — "wear your red dress" puts that wardrobe item on, its picture the clothing reference in the selfie, photo or video
 - **🧬 Character LoRAs only where they fit** — a picture LoRA no longer rides on (and breaks) the character's videos; the log says which was left out
 - **📓 A character's day** — where they are, what they wear, what is around them and what they did today, kept and told to every talk and shot so the scene and clothes do not drift; shown and correctable in 🏠 Home & places
+- **🖼 Your reference pictures in character shots** — a picture you put in the reference images is used in the shot as itself, not mistaken for the character; the character's prompt names it
 - **🕘 Times on a talk** — "12:50 : Sam", "yesterday at 12:50 : Sam", "15 Dec 2026 12:50 : Sam"
 - **Basic Settings ▸ every text encoder** — the dropdown lists all of ComfyUI's text encoders; the same encoder in another precision is swapped in, a different one is refused with the reason
 - **🧺 Shopping list + 📦 inventory** — for 🏠 Home and each business, kept apart (Home is never in any books): items with on hand, reorder level and ♥; − used / ＋ bought; 📋 stocktake; an item that drops to its reorder level goes on the shopping list by itself; tick a line when it is bought and its quantity comes in; the same list on the phone app (🗂 Sam ▸ 🧺 List) to tick off in the shop. *Where:* 📒 Accounts ▸ 🧺 Shopping / 📦 Inventory. *Since:* 3.391.0

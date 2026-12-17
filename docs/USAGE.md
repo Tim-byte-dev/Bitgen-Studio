@@ -15885,6 +15885,13 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🖼 Your reference pictures in a character's shots (3.451.1)
+
+- A picture you put in the reference images now really goes into a character's 🤳 / 🎥 / 📷 / 📹. It was sent, but as *subject 1* - the
+  dock's default - which is the character itself ("<subject 1> is in <Picture 1>"), so the model took your picture for the character and
+  blended it in or left it out. Now, while the shot is sent, your pictures are their own subjects (your settings come back after), and the
+  character's LLM is told what they are (your words for them in the dock, else the file's name), so its prompt puts them in the scene.
+
 ## 📓 A character's day - the scene does not drift (3.451.0)
 
 - Each character now keeps **📓 Today**: where it is right now (and since when), what it has on (the wardrobe item), which of its things

@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.451.1", "yours-in-shot", "test-450-ui checks the subjects and the ask; how a real render uses your picture - for a person");
   M("3.451.0", "day-talk", "test-451 runs talks and a shot with a stand-in LLM; whether a real model keeps to it - for a person");
   M("3.451.0", "day-box", "test-451-ui types in the 📓 Today box; reading a real day - for a person");
   M("3.451.0", "day-new", "test-451 moves the clock a day; a real next morning - for a person");

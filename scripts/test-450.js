@@ -135,6 +135,12 @@ const styleId = (n) => (ST.read(core.STYLES_DIR, "video").find((s) => s.name ===
   const RX = fs.readFileSync(path.join(ROOT, "routes/index.js"), "utf8");
   ok(/CL\.fitting\(cl\.loras, videoStyle, "video"\)/.test(RX) && /fitting\(charLoras, style, "image"\)/.test(RX) && /"\[character\] 🧬 " \+ charLoraNote/.test(RX), "/api/generate and /api/genimage filter their LoRAs; the video's log says which were left out");
 
+  // ---- 3.451.1 Tim: "the reference docker images are being ignored" - its LLM is told about his pictures
+  const yl = S.yoursLines([{ n: 1, name: "my_sofa_4503.png", desc: "", role: "person" }, { n: 2, name: "x.png", desc: "her red handbag", role: "object" }]);
+  ok(/TIM'S OWN PICTURES[\s\S]*<Picture 1>: my sofa\n<Picture 2>: her red handbag \(object\)/.test(yl) && S.yoursLines([]) === "", "yoursLines: each of Tim's pictures by its number - his words for it, else its file name - and its type", yl);
+  const ix = fs.readFileSync(path.join(ROOT, "static/index.html"), "utf8");
+  ok(/const yourSubj = yours && onceRefs\.length/.test(ix) && /r\.subject = yourSubj\[i\]/.test(ix), "index.html: your pictures their own subject while a character's shot is sent, put back after");
+
   // ---- the page: no photo row for a reference model, ref2va
   const js = fs.readFileSync(path.join(ROOT, "static/charselfie.js"), "utf8");
   ok(/const chain = k === "video" && !!j\.frame && j\.chain !== false;/.test(js) && /H\.forget\(photoRow\)/.test(js) && /once\.mode = "ref2va"/.test(js), "charselfie: chain false -> the photo row dropped, the video ref2va with its pictures");
