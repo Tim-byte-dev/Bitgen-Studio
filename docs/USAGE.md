@@ -15885,6 +15885,12 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 💌 Only characters whose LLM is loaded write first (3.451.4)
+
+- A character now sends a 💌 message, a ☀ brief or a 🤳 / 🎥 of its own only when its LLM is the one already loaded (or the LLM is not
+  local - Settings' external URL, a remote / API source). It never loads its own model to write first, so the model you were talking on
+  stays loaded and your next message answers straight away. The others write once you have talked to them (their model loads then).
+
 ## 🎞 Video stills into the dataset (3.451.3)
 
 - A character's finished 🎥 / 📹 now also adds one still (at 1 s) to its dataset, with the video's prompt as its caption - pictures and

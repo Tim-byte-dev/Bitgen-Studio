@@ -119,8 +119,9 @@ function mount(app) {
   });
   const I = () => require("../lib/characterInitiative");
   // 3.439.0 🤳 the characters that may send a selfie / video of their own now (💌 on, 3 an hour since Tim's last word - lib/characterShots.js)
-  app.get("/api/characters/initiative/shots", (req, res) => { try { res.json({ ok: true, due: require("../lib/characterShots").due(req.query.project || undefined) }); } catch (e) { send(res, e); } });
-  app.get("/api/characters/initiative/due", (req, res) => { try { res.json({ ok: true, due: I().due(req.query.project || undefined) }); } catch (e) { send(res, e); } });
+  // 3.451.4 (Tim: "only allow messages from characters that are loaded"): only those whose LLM is the one up (lib/llmLoaded.js)
+  app.get("/api/characters/initiative/shots", async (req, res) => { try { res.json({ ok: true, due: await require("../lib/llmLoaded").filter(require("../lib/characterShots").due(req.query.project || undefined), req.query.project || undefined) }); } catch (e) { send(res, e); } });
+  app.get("/api/characters/initiative/due", async (req, res) => { try { res.json({ ok: true, due: await require("../lib/llmLoaded").filter(I().due(req.query.project || undefined), req.query.project || undefined) }); } catch (e) { send(res, e); } });
   app.get("/api/characters/initiative", (req, res) => { try { res.json(Object.assign({ ok: true }, I().stateOf(String(req.query.name || ""), req.query.project || undefined))); } catch (e) { send(res, e); } });
   app.post("/api/characters/initiative", (req, res) => { const b = req.body || {}; try { res.json(Object.assign({ ok: true }, I().setOn(String(b.name || ""), !!b.on, b.project || undefined))); } catch (e) { send(res, e); } });
   app.post("/api/characters/initiative/compose", async (req, res) => { const b = req.body || {}; try { res.json(await I().compose(core(), { name: String(b.name || ""), project: b.project || undefined })); } catch (e) { send(res, e); } });
