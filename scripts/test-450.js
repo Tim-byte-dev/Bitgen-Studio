@@ -69,7 +69,14 @@ const styleId = (n) => (ST.read(core.STYLES_DIR, "video").find((s) => s.name ===
     ok(r1 && /^made_20261217_150000\.png$/.test(r1.file) && fs.existsSync(path.join(dd, r1.file)) && fs.readFileSync(path.join(dd, r1.file.replace(".png", ".txt")), "utf8") === "a 30-year-old woman on a beach, phone at arm's length", "a picture -> dataset/made_<time>.png + the same-name .txt caption (the prompt)", r1);
     const r2 = DA.add(NM, src, "again", { at: D });
     ok(r2 && r2.file === "made_20261217_150000_2.png", "the same second: _2, nothing overwritten", r2);
-    ok(DA.add(NM, path.join(tmp, "clip.mp4"), "x") === null, "a video: not into the dataset");
+    ok(DA.add(NM, path.join(tmp, "clip.mp4"), "x") === null, "add(): a video is not a picture");
+    // 3.451.3 (Tim: "use all the pictures and/or that are created for that character"): a video gives one still (a stand-in for ffmpeg here)
+    const vid = path.join(tmp, "clip.mp4"); fs.writeFileSync(vid, "x");
+    let askedAt = null; const still = path.join(tmp, "still.png");
+    const rv = DA.addVideo(NM, vid, "a selfie video on the beach", { at: new Date(2026, 11, 17, 15, 1), extract: (f, t) => { askedAt = t; fs.copyFileSync(src, still); return still; } });
+    ok(rv && /^made_20261217_150100\.png$/.test(rv.file) && askedAt === 1 && fs.readFileSync(path.join(dd, rv.file.replace(".png", ".txt")), "utf8") === "a selfie video on the beach (a still from the video)" && !fs.existsSync(still),
+      "addVideo: a still at 1 s into the dataset, its caption the prompt (a still from the video); the temp frame removed", rv);
+    ok(DA.addVideo(NM, vid, "x", { extract: () => null }) === null, "…no frame (ffmpeg could not): nothing, no error");
     CM.save(dir, { dataset_auto: false });
     ok(CM.read(dir).dataset_auto === false && DA.on(NM) === false && DA.add(NM, src, "off") === null, "☐ in 🎨 Their model: dataset_auto false - none added");
     CM.save(dir, { dataset_auto: true });

@@ -15885,6 +15885,11 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎞 Video stills into the dataset (3.451.3)
+
+- A character's finished 🎥 / 📹 now also adds one still (at 1 s) to its dataset, with the video's prompt as its caption - pictures and
+  videos both feed it now (☐ in 🎨 Their model turns it off).
+
 ## ⏱ No more endless "typing…" · 🧬 LoRA warnings (3.451.2)
 
 - An LLM answer now has time limits: its first words within 5 minutes, then never 2 minutes without a word (a whole, unstreamed answer:

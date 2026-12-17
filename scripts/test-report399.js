@@ -120,6 +120,9 @@ check("sayLine: her words name the period, what she did, what needs him and the 
     const call = (k, body) => new Promise((ok) => { let st = 200; const res = { status(s) { st = s; return this; }, json(j) { ok({ st, j }); } }; Promise.resolve(H2[k]({ body, query: {} }, res)); });
     const lr = await call("POST /api/assistant/log", { name: NAME, kind: "draft", title: "Re: Accreditation" }), lb = await call("POST /api/assistant/log", { name: NAME, kind: "sudo", title: "x" });
     check("🖥 POST /api/assistant/log: a PC card's decision (draft) logged via pc; a wrong kind -> 400", lr.j.ok === true && L.read(NAME).some((e) => e.kind === "draft" && e.via === "pc") && lb.st === 400, [lr, lb]);
+    // 3.451.3: the route logs at the REAL time - after 16 Dec that is past the report's week (NOW), so the draft fell out and this failed every
+    // day since it was written; the same PC draft, timed inside the week the report covers
+    L.log(NAME, { kind: "draft", title: "Re: Accreditation", via: "pc" }, { now: new Date(+NOW - 3600000) });
     // characterMind.talk - no LLM of hers: the report is still made (facts + Needs you), her line answers
     Ch.writeProfile(Object.assign({}, Ch.readProfile(NAME), { llm_file: "" }));
     const t1 = await M.talk({ BASE: ROOT }, { name: NAME, text: "Sam, give me a report for this week", now: NOW });

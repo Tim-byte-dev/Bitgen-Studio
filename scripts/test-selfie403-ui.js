@@ -56,6 +56,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const s1 = sent[0] || {};
     check("🤳 clicked: her line in the talk at once, and a PICTURE render sent with the prompt her LLM wrote (the prompt docker's picture style)",
       n === 1 && s1.url === "genimage" && s1.body.includes(PROMPT.replace(/'/g, "'")) && (!style || JSON.parse(s1.body).style_id === style), { n, sent: sent.map((x) => x.url), body: (s1.body || "").slice(0, 300), style });
+    // 3.451.3: the request is seen before generateOne's finally puts the dock back - wait for it (it failed about one run in two)
+    await p.waitForFunction((r0) => refs.length === r0 && !window.H3GenOnce && !window.H3GenNow && !refs.some((x) => x.fromSelfie), refs0, { timeout: 5000 }).catch(() => {});
     check("…her photo left the reference dock again once it was sent; nothing left riding (H3GenOnce / H3GenNow)", await ev((r0) => refs.length === r0 && !window.H3GenOnce && !window.H3GenNow && !refs.some((x) => x.fromSelfie), refs0));
     await ev((t) => document.dispatchEvent(new CustomEvent("h3:generated", { detail: { mode: "image", text: t, job: "ui403job1", status: "done" } })), PROMPT);
     await p.waitForFunction(() => !!document.querySelector('#qpLog .qpm.assistant img.selfiemedia[src="/outputs/ui403_selfie.png"]'), null, { timeout: 6000 }).catch(() => {});
@@ -72,13 +74,15 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.locator("#chatVSelfie").click();
     await p.waitForFunction(() => [...document.querySelectorAll("#chatlog .cm.assistant")].some((e) => /Waving from the cafe!/.test(e.textContent)), null, { timeout: 8000 }).catch(() => {});
     const lab = await ev(() => { const e = [...document.querySelectorAll("#chatlog .cm.assistant")].find((x) => /Waving from the cafe!/.test(x.textContent)); return e ? e.querySelector(".who").textContent : null; });
-    check("🎥 clicked there: her line in the chat as \"Jess\" - the name she goes by, never \"assistant\"", lab === "Jess", lab);
+    // 3.451.3: since 3.438.0 the chat puts the time first ("12:41 : Jess") - the name is what is checked
+    check("🎥 clicked there: her line in the chat as \"Jess\" - the name she goes by, never \"assistant\"", /^(?:[^:]*\d+:\d+\s*:\s*)?Jess$/.test(String(lab || "").trim()) && !/assistant/i.test(lab), lab);
     for (let i = 0; i < 60 && sent.length <= before; i++) await p.waitForTimeout(250);
     const s2 = sent[before] || {};
     if (s2.url === "generate") check("…a video render (H3) with her as `character` and her photo first among the references",
       /name="character"\r\n\r\nUI403 Jessica Lane\r\n/.test(s2.body) && s2.body.includes(PROMPT + " (video)") && s2.body.indexOf('filename="jess.png"') > 0
       && (s2.body.match(/name="references"; filename="([^"]+)"/) || [])[1] === "jess.png", { vstyle, body: s2.body.slice(0, 900) });
     else check("…a video render sent (style " + vstyle + ": " + s2.url + ")", !!s2.url && s2.body.includes("(video)"), { vstyle, s2 });
+    await p.waitForFunction((r0) => refs.length === r0 && !refs.some((x) => x.fromSelfie) && !window.H3GenNow, refs0, { timeout: 5000 }).catch(() => {});   // 3.451.3: the same race
     check("…her photo out of the reference dock again", await ev((r0) => refs.length === r0 && !refs.some((x) => x.fromSelfie) && !window.H3GenNow, refs0));
     const think = await ev(() => { const el = chatAdd("assistant", "…thinking"); const t = el.querySelector(".who").textContent; el.remove(); return t; });
     check("chatAdd while you talk with her: \"Jess\" (its …thinking too)", think === "Jess", think);
