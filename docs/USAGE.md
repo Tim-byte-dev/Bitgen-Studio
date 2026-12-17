@@ -15885,6 +15885,21 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📚 A specialist's library - knowledge and links indexed, with descriptions (3.432.0)
+
+What a character knows is now a **library**, indexed like its history:
+
+- `knowledge/library/index` - one line per **topic** (printing, branding, links, books …) with every word of its entries.
+- `knowledge/library/<topic>.index` - one line per **entry**: where it is (a `.know` section, a 📖 book, a link's address), a
+  **description** (its first words - for a link or book its note) and its words.
+- Made from its confirmed knowledge (its knowledge pack included - what it only heard is left out) and its 📖 shelf; kept up to date by
+  itself, re-reading only what changed.
+
+When you talk with it, the library is walked DOWN - the topics that fit, then their entries - and only those pieces are read: a
+knowledge entry itself, or just the best passages of a long book. So its knowledge can grow far past what its LLM could hold. Its prompt
+also gets **YOUR LIBRARY** - its topics with counts - so it knows what it knows about. A link not read yet is found by its description.
+📚 Knowledge ▸ 🔎 shows the library's entries, books / links and topics.
+
 ## 📒 A specialist's history by year, month and day - and your reference pictures first (3.431.0)
 
 **Your reference pictures first.** When you have pictures in the reference images, a character's 🤳 🎥 📷 📹 uses YOURS first and theirs after

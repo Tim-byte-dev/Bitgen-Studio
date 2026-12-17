@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.432.0", "char-library", "test-library432 builds and searches 5,000 entries; whether a real LLM answers better from it - for a person");
   M("3.431.0", "refs-first", "test-refsfirst431-ui checks the order at the send; what the render makes of your picture needs ComfyUI - for a person");
   M("3.431.0", "history-years", "test-history431 writes and searches 100 years; Tim's own characters' histories move on the first talk - look at the folder - for a person");
   M("3.430.0", "item-ids", "test-items430(-ui) checks the ids and which picture rides; whether the render WEARS that dress needs ComfyUI and eyes - for a person");

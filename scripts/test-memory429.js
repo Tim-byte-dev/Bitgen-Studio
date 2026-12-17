@@ -47,7 +47,7 @@ check("pick: inside the budget, and one kind never crowds the others out (the lo
     SH.setText(dir, bk.id, "Chapter one. A poster must read from three metres. Use one big image and at most seven words in the headline. Contrast matters more than colour.");
     MEM._cache.clear();
     const b1 = MEM.build(dir);
-    check("build: every kind indexed - the confirmed knowledge only (not the heard rumour), the notes, the book; 3.431.0: talks by the year / month / day indexes (2 days)", MEM.dayCount(dir) === 2 && !b1.counts.history && b1.counts.knowledge === 1 && b1.counts.note === 1 && b1.counts.book === 1 && fs.existsSync(path.join(dir, "memory", "chunks.json")), b1.counts);
+    check("build: every kind indexed - the confirmed knowledge only (not the heard rumour), the notes, the book; 3.431.0: talks by the year / month / day indexes (2 days)", MEM.dayCount(dir) === 2 && !b1.counts.history && b1.counts.note === 1 && MEM.libCounts(dir).knowledge === 1 && MEM.libCounts(dir).book === 1 /* 3.432.0: knowledge + books in the library */ && fs.existsSync(path.join(dir, "memory", "chunks.json")), b1.counts);
     const b2 = MEM.build(dir);
     check("build again: nothing changed, nothing re-read", b2.changed === 0);
     fs.appendFileSync(path.join(dir, "interests.info"), "chalk lettering | skill | 2026-12-17\n");

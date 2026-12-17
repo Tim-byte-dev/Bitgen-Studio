@@ -191,7 +191,7 @@
   }
   function wireMem(host) {
     const box = host.querySelector(".mindmem"); if (!box) return;
-    const cnt = (c) => { c = c || {}; box.querySelector(".mmcounts").textContent = `Indexed: ${c.history || 0} days of talks (by year, month and day), ${c.knowledge || 0} pieces of knowledge, ${c.note || 0} note groups, ${c.book || 0} book pieces.`; };
+    const cnt = (c) => { c = c || {}; box.querySelector(".mmcounts").textContent = `Indexed: ${c.history || 0} days of talks (by year, month and day); a library of ${c.knowledge || 0} pieces of knowledge and ${c.book || 0} books / links in ${c.topics || 0} topics (each with a description); ${c.note || 0} note groups.`; };
     api(`/api/characters/memory?name=${q(S.name)}`).then((r) => cnt(r.counts)).catch(() => {});
     const go = async () => {
       const qq = box.querySelector(".mmq").value.trim(), out = box.querySelector(".mmhits");

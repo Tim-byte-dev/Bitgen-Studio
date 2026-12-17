@@ -44,7 +44,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForFunction(() => document.getElementById("chDlg").open, null, { timeout: 5000 });
     await p.locator('#chDlg .chtabbtn[data-chtab="chTabKnowledge"]').click();
     await p.waitForSelector("#chTabKnowledge .mmq", { timeout: 8000 });
-    await p.waitForFunction(() => /Indexed: 1 days of talks \(by year, month and day\), 1 pieces of knowledge, 1 note groups, 0 book pieces/.test(document.querySelector("#chTabKnowledge .mmcounts").textContent), null, { timeout: 8000 });
+    await p.waitForFunction(() => /Indexed: 1 days of talks \(by year, month and day\); a library of 1 pieces of knowledge and 0 books \/ links in 1 topics \(each with a description\); 1 note groups/.test(document.querySelector("#chTabKnowledge .mmcounts").textContent), null, { timeout: 8000 });
     check("📚 Knowledge ▸ 🔎 Search their memory: what is indexed (1 talk, 1 piece of knowledge, 1 note group, 0 books)", true);
     await p.fill("#chTabKnowledge .mmq", "how much bleed");
     await p.press("#chTabKnowledge .mmq", "Enter");
