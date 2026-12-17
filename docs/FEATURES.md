@@ -1800,6 +1800,7 @@ Precise drawing with constraints, measuring, CAD files, and parametric 3D bodies
 - **🏅 Graded jobs** — a standing set of jobs a specialist redoes (Settings ▸ Skills), graded by bitGen's own checks; a scorecard each run with the change from the last one
 - **✍ A library in its own words** — a character's own LLM writes each entry of its library a line (what it is, when it would reach for it); recalls and searches read those lines
 - **🎨 Kevin makes it even when his model forgets how** — "generate it as a pdf" starts the poster in the image editor (background, layers, proof, print PDF) even if a small model answers with HTML
+- **🎥 A character's video says its line and stops** — one spoken line at the end of the prompt, then silence; the clip only as long as the line needs
 - **🕘 Times on a talk** — "12:50 : Sam", "yesterday at 12:50 : Sam", "15 Dec 2026 12:50 : Sam"
 - **Basic Settings ▸ every text encoder** — the dropdown lists all of ComfyUI's text encoders; the same encoder in another precision is swapped in, a different one is refused with the reason
 - **🧺 Shopping list + 📦 inventory** — for 🏠 Home and each business, kept apart (Home is never in any books): items with on hand, reorder level and ♥; − used / ＋ bought; 📋 stocktake; an item that drops to its reorder level goes on the shopping list by itself; tick a line when it is bought and its quantity comes in; the same list on the phone app (🗂 Sam ▸ 🧺 List) to tick off in the shop. *Where:* 📒 Accounts ▸ 🧺 Shopping / 📦 Inventory. *Since:* 3.391.0

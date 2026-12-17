@@ -4297,8 +4297,10 @@ $("arSel").onchange = updateWH;
 $("width").oninput = updateWH;
 $("height").oninput = updateWH;
 
+/** 3.446.0: the length of THIS render - a character's video carries its own (window.H3GenNow.seconds - lib/characterSelfie.js), else Basic Settings */
+function secondsNow() { const o = window.H3GenNow; return o && +o.seconds > 0 && o.selfie === "video" ? +o.seconds : parseFloat($("seconds").value || 0); }
 function framesFromSeconds() {
-  const s = parseFloat($("seconds").value || 0);
+  const s = secondsNow();
   return Math.max(1, Math.min(5760, Math.round(s * 24)));
 }
 /* ---- frame-grid planner mirror (keep in sync with lib/framePlan.js) ----
@@ -6115,7 +6117,7 @@ async function submitLtx(text) {
   fd.append("transition", $("ltxTransSel") ? $("ltxTransSel").value : "auto");   // auto | on | off
   if ($("ltx3dSel")) fd.append("ic_lora", $("ltx3dSel").value);                     // 2.402.0: 3DREAL variant ("" = auto)
   if (window.H3Ltx360) H3Ltx360.fields(fd);                                           // 3.188.0: 🌐 360 video (pano360=1)
-  fd.append("seconds", String(Math.max(1, Math.min(30, Math.round(parseFloat($("seconds").value || 5))))));
+  fd.append("seconds", String(Math.max(1, Math.min(30, Math.round(secondsNow() || 5)))));   // 3.446.0: secondsNow
   for (const k of ["width", "height", "seed"]) fd.append(k, $(k).value);
   fd.append("format", $("format").value);   // 2.600.0: a social media Format makes the LTX clip ready for the sites too
   // 2.409.0: Override style ON -> Basic Settings' steps / cfg / seed / model / LoRAs for LTX 2.3 / 2.5 too
@@ -6357,7 +6359,8 @@ async function generateOne(gm, text, item) {
   if (once && once.mode) mode = once.mode;
   const yours = refs.length;
   if (onceRefs.length) { refs.push(...onceRefs); try { normalizeSubjects(); renderTray(); } catch (e) { /* fine */ } if (yours) logLine(`[selfie] your ${yours} reference picture${yours === 1 ? "" : "s"} first, then ${once.character || "the character"}'s`); }
-  window.H3GenNow = once;
+  window.H3GenNow = once;   // 3.446.0: + once.seconds - a character's video only as long as its line (secondsNow); Basic Settings untouched
+  if (once && once.seconds && gm === "video") logLine(`[selfie] ${once.seconds} s - as long as ${once.character || "the character"}'s line needs (your Basic Settings length is kept)`);
   let id = null;
   try {
   id = gm === "graph" ? await startGraphJob()

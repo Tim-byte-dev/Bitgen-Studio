@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.446.0", "speech-last", "test-speech446-ui checks the prompt sent; whether MiniMax H3 then stays silent - listen to a real render (for a person)");
+  M("3.446.0", "speech-len", "test-speech446-ui checks the frames sent; a real render's length - for a person");
   M("3.445.0", "net-pdf", "test-designnet445-ui replays Tim's GLM talk with a stand-in; the real model and ComfyUI background - for a person");
   M("3.445.0", "net-plain", "test-designnet445 checks bitGen's own layout; how it looks printed - for a person");
   M("3.444.0", "libdesc-write", "test-libdesc444-ui writes the lines with a stand-in for his LLM; what a real model writes - for a person");

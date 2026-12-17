@@ -15885,6 +15885,14 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎥 A character's video says its line and stops (3.446.0)
+
+- A character's 🎥 video selfie (or the video you film of them) used to carry its spoken line in the middle of the prompt, with the
+  look lines (*"Always the same man… Right now…"*) after it, on a 15 s clip for a 3 s line - MiniMax H3 kept talking and read the rest out.
+- Now the prompt has **one spoken line, at the very end**, then *"he stops talking and smiles… silence to the end"* - nothing after the
+  line to read out (the other quoted bits are taken out of the action).
+- The clip is **only as long as the line needs** (5 - 12 s; the log says how long). Your Basic Settings length is not changed.
+
 ## 🎨 Kevin makes it even when his model forgets how (3.445.0)
 
 - A small model (GLM 4.7 Flash) may not write Kevin's DESIGN line - it wrote HTML and *"I can't generate the PDF"*. Now, when you
