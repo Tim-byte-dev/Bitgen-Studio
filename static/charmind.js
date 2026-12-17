@@ -387,6 +387,9 @@
       + `<label for="mmCk">Checkpoint</label><div><div class="mmcombo"></div><input type="text" id="mmCk" class="mmck" placeholder="the style's own (a file in ComfyUI's models folder)" value="${esc(m.image_model || "")}"></div>`
       + `<label>Picture CFG / steps</label><div style="display:flex;gap:6px"><input type="number" class="mmicfg" min="0" max="30" step="0.1" placeholder="CFG (style's)" value="${nv(m.image_cfg)}" aria-label="Picture CFG" style="width:110px"><input type="number" class="mmisteps" min="1" max="200" step="1" placeholder="steps (style's)" value="${nv(m.image_steps)}" aria-label="Picture steps" style="width:110px"></div>`
       + `<label for="mmVid">Video style</label><select id="mmVid" class="mmvid">${opts(st.video, m.video_style, "— the prompt docker's —")}</select>`
+      // 3.452.2 (Tim: "could you put a dropdown with all the character refmods under video model dropdown in models/loras")
+      + `<label for="mmRefmod">RefMod</label><div style="display:flex;gap:6px;align-items:center"><select id="mmRefmod" class="mmrefmod" style="flex:1" title="The H3 RefMod their videos ride (the identity mod - ComfyUI's models/refmods). Theirs first (★); 🗂 ▸ 🧬 Create RefMod makes one from their dataset"><option value="">loading…</option></select>`
+      + `<button type="button" class="ghost gbtn mmrmds" title="🗂 Their dataset - 🧬 Create RefMod there" aria-label="Open their dataset">🗂</button></div>`
       + `<label>Video CFG / steps</label><div style="display:flex;gap:6px"><input type="number" class="mmvcfg" min="0" max="30" step="0.1" placeholder="CFG (style's)" value="${nv(m.video_cfg)}" aria-label="Video CFG" style="width:110px"><input type="number" class="mmvsteps" min="1" max="200" step="1" placeholder="steps (style's)" value="${nv(m.video_steps)}" aria-label="Video steps" style="width:110px"></div>`
       + `<label for="mmNote">Notes</label><input type="text" id="mmNote" class="mmnote" placeholder="e.g. CFG 4, the 0.7 LoRA weight" value="${esc(m.note || "")}">`
       // 3.450.0 (Tim: "use all the pictures … that are created for that character to add to the dataset, use the prompt as the initial description")
@@ -396,6 +399,20 @@
     const said = (t, bad) => { const e = box.querySelector(".mmsaid"); e.textContent = t; e.style.color = bad ? "#ff8a80" : ""; };
     const fitSay = (f) => { const e = box.querySelector(".mmfit"); e.textContent = f && !f.ok ? "⚠ " + f.why : f && f.family ? "Family: " + f.family + (box.querySelector(".mmck").value ? "" : " - pick a checkpoint of that family, or leave it to the style") : ""; e.style.color = f && !f.ok ? "#ff8a80" : ""; };
     fitSay(j.fit);
+    // 3.452.2 🧬 the RefMod dropdown: every mod in ComfyUI's models/refmods, theirs first; a pick is saved at once (their profile's refmod)
+    const rmSel = box.querySelector(".mmrefmod");
+    const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : n ? Math.max(1, Math.round(n / 1024)) + " KB" : "");
+    const fillRm = async () => {
+      try { const r = await api(`/api/characters/refmods?name=${q(S.name)}`);
+        rmSel.innerHTML = `<option value="">— none —</option>` + (r.mods || []).map((x) => `<option value="${esc(x.name)}"${x.name === r.current ? " selected" : ""}>${x.own ? "★ " : ""}${esc(x.name)}${x.missing ? " (not in ComfyUI's refmods folder)" : x.size ? " · " + kb(x.size) : ""}</option>`).join("");
+        rmSel.title = (r.mods || []).length ? `${r.mods.length} RefMod${r.mods.length === 1 ? "" : "s"} in ${r.dir || "ComfyUI's models/refmods"} - theirs marked ★. Their MiniMax H3 videos ride the one picked` : `No RefMods in ${r.dir || "ComfyUI's models/refmods"} yet - 🗂 ▸ 🧬 Create RefMod makes one from their dataset`;
+      } catch (e) { rmSel.innerHTML = `<option value="">— none —</option>`; said("⚠ RefMods: " + e.message, true); }
+    };
+    fillRm();
+    rmSel.addEventListener("change", async () => {
+      try { const r = await api("/api/characters/refmods", { name: S.name, mod: rmSel.value }); said(r.current ? "✓ RefMod: " + r.current : "✓ no RefMod"); } catch (e) { said("⚠ " + e.message, true); }
+    });
+    box.querySelector(".mmrmds").onclick = () => { if (root.H3DatasetView) root.H3DatasetView.open(S.name).then(() => { const d = root.document.getElementById("dsvDlg"); if (d) d.addEventListener("close", fillRm, { once: true }); }); };
     const inp = box.querySelector(".mmck"), combo = box.querySelector(".mmcombo");
     const save = async () => {
       const g = (c) => box.querySelector(c).value;

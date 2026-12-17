@@ -15885,6 +15885,12 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🧬 Pick a character's RefMod (3.452.2)
+
+- ✏ a character ▸ 🧬 ▸ 🎨 Their model has a RefMod dropdown under Video style. It lists every RefMod in ComfyUI's
+  models/refmods folder (subfolders too), the character's own first (★), with each file's size. A pick is saved at once and
+  their MiniMax H3 videos use it; — none — turns it off. 🗂 beside it opens their dataset, where 🧬 Create RefMod makes one.
+
 ## 🧬 RefMod extraction works with the current RefMod pack (3.452.1)
 
 - 🧬 Create RefMod (the 🗂 dataset dialog, the editor's 🧬, the RefMod manager's 🧬 Extract) failed on every try: the node pack

@@ -18,5 +18,37 @@ function mount(app) {
     for (const k of CM().FIELDS) if (k in b) o[k] = b[k];
     try { res.json(view(String(b.name || ""), b.project || undefined, o)); } catch (e) { send(res, e); }
   });
+  // 3.452.2 (Tim: "could you put a dropdown with all the character refmods under video model dropdown in models/loras in character editor")
+  //   GET  /api/characters/refmods?name=   -> {ok, name, current, mods: [{name, own, size}], dir}   every mod in ComfyUI's models/refmods
+  //        (its subfolders too; the name without .safetensors, as the 🧬 adopt stores it) - this character's own first (bitgen_<its name>…)
+  //   POST /api/characters/refmods {name, mod}  -> its RefMod set ("" = none) - H3_Video_Ref renders of it ride that mod
+  const RM = () => require("../lib/refmods"), fs = require("fs"), path = require("path");
+  const modsDir = () => { try { const core = require("../lib/core"), d = require("../lib/comfy").comfyCfg().dir; return d ? path.join(path.isAbsolute(d) ? d : path.join(core.BASE, d), "models", "refmods") : ""; } catch (e) { return ""; } };
+  const allMods = (dir) => { const out = []; const walk = (d, rel) => { let L = []; try { L = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; }
+    for (const e of L) { if (e.isDirectory()) { if (rel.split("/").length < 3) walk(path.join(d, e.name), rel ? rel + "/" + e.name : e.name); } else if (/\.safetensors$/i.test(e.name)) { let sz = 0; try { sz = fs.statSync(path.join(d, e.name)).size; } catch (er) { sz = 0; } out.push({ name: (rel ? rel + "/" : "") + e.name.replace(/\.safetensors$/i, ""), size: sz }); } } };
+    if (dir) walk(dir, ""); return out; };
+  app.get("/api/characters/refmods", (req, res) => {
+    try {
+      const C = require("../lib/characters"), p = C.readProfile(String(req.query.name || ""), req.query.project || undefined);
+      if (!p) throw Object.assign(new Error("no character " + req.query.name), { status: 404 });
+      const own = RM().modName(p.name), dir = modsDir();
+      const mods = allMods(dir).map((m) => Object.assign(m, { own: m.name === own || m.name.startsWith(own + "_") || m.name.split("/").pop() === own }))
+        .sort((a, b) => (b.own - a.own) || a.name.localeCompare(b.name));
+      if (p.refmod && !mods.some((m) => m.name === p.refmod)) mods.unshift({ name: p.refmod, own: true, size: 0, missing: true });   // set but not in the folder (another ComfyUI?)
+      res.json({ ok: true, name: p.name, current: p.refmod || "", mods, dir });
+    } catch (e) { send(res, e); }
+  });
+  app.post("/api/characters/refmods", express.json(), (req, res) => {
+    const b = req.body || {};
+    try {
+      const C = require("../lib/characters"), p = C.readProfile(String(b.name || ""), b.project || undefined);
+      if (!p) throw Object.assign(new Error("no character " + b.name), { status: 404 });
+      const mod = String(b.mod || "").trim().slice(0, 200);
+      if (mod && (/\.\.|^[\\/]|[<>:"|?*]/.test(mod))) throw Object.assign(new Error("not a RefMod name: " + mod), { status: 400 });
+      p.refmod = mod;   // "" = none (the profile keeps the field)
+      C.writeProfile(p, b.project || undefined);
+      res.json({ ok: true, name: p.name, current: p.refmod || "" });
+    } catch (e) { send(res, e); }
+  });
 }
 module.exports = { mount };
