@@ -89,6 +89,37 @@ const styleId = (n) => (ST.read(core.STYLES_DIR, "video").find((s) => s.name ===
   } catch (e) { ok(false, "crashed: " + (e.stack || e)); }
   try { C.remove(NM); } catch (e) { /* gone */ }
 
+  // ---- 3.450.1 the wardrobe (Tim: "i think the wardrobe may also have this issue")
+  const L = require(path.join(ROOT, "lib/characterLook"));
+  const WL = [{ id: "w1", text: "Black dress - silk" }, { id: "w2", text: "Red dress - long, satin" }];
+  ok((L.namedIn(WL, "wear your red dress") || {}).id === "w2" && (L.namedIn(WL, "in a long red satin dress") || {}).id === "w2" && (L.namedIn(WL, "the black dress") || {}).id === "w1",
+    "namedIn: \"red\" counts (3 letters) - red dress is the red one, not the first dress in the wardrobe");
+  const N = require(path.join(ROOT, "lib/characterNotes")), CP2 = require(path.join(ROOT, "lib/characterPictures"));
+  const wcase = async (label, turns, text, want, kind) => {
+    const WN = "Wd450 " + process.pid + " " + label.replace(/\W+/g, "").slice(0, 10);
+    try { C.remove(WN); } catch (e) { /* none */ }
+    C.writeProfile(Object.assign(C.blank(WN), { name: WN, type: "person", age: 30, llm_file: "stand-in.gguf" }));
+    try {
+      const sv = N.saveNote(WN, "wardrobe.info", { lines: [{ text: "Black dress", detail: "silk" }, { text: "Red dress", detail: "long, satin" }] });
+      const md2 = require(path.join(ROOT, "lib/characterMind")).mindDir(WN), fp2 = path.join(os.tmpdir(), "w450-" + process.pid + ".png"); fs.writeFileSync(fp2, Buffer.from("89504e470d0a1a0a", "hex"));
+      for (const l of sv.lines) CP2.add(md2, "wardrobe.info", l.text, fp2, l.text + ".png", undefined, l.id);
+      L.save(md2, Object.assign(L.fresh(+D), { outfit: { text: "Black dress - silk", id: sv.lines[0].id, since: +D } }));   // she has the black one on
+      const redPic = CP2.list(md2).find((x) => x.iid === sv.lines[1].id).id;
+      const j = await S.prompt(core, { name: WN, kind, now: D, turns, complete: async () => ({ ok: true, text }) });
+      const cl = (j.refs || []).concat(j.frameRefs || []).filter((r) => r.role === "clothing");
+      const red = /^Red dress/.test((j.look && j.look.outfit) || "") && cl.some((r) => r.url.includes(encodeURIComponent(redPic)));
+      ok(want === "red" ? red : (/^Black dress/.test(j.look.outfit) && !red), label + " [" + kind + "]", { outfit: j.look && j.look.outfit, clothing: cl.map((r) => r.why) });
+    } catch (e) { ok(false, label + " crashed " + (e.stack || e)); }
+    try { C.remove(WN); } catch (e) { /* gone */ }
+  };
+  for (const kind of ["image", "video"]) {
+    await wcase("you ask \"wear your red dress\", her words never name it: the red dress on, its picture the clothing reference", [{ role: "user", content: "wear your red dress and send me a selfie" }], "NOW: bedroom\nSAY: Ta-da!\nPROMPT: a selfie of a 30-year-old woman in her bedroom, smiling", "red", kind);
+    await wcase("her words say \"putting on my red dress\": the red one", [{ role: "user", content: "send me a selfie" }], "NOW: getting ready\nSAY: Putting on my red dress!\nPROMPT: a selfie of a 30-year-old woman in her bedroom", "red", kind);
+    await wcase("only her PROMPT names it (\"wearing a red dress\"): the red one", [{ role: "user", content: "send me a selfie" }], "NOW: out\nSAY: Night out!\nPROMPT: a selfie of a 30-year-old woman wearing a red dress at a bar", "red", kind);
+    await wcase("nothing names a dress: the black one stays on", [{ role: "user", content: "send me a selfie" }], "NOW: home\nSAY: Hi!\nPROMPT: a selfie of a 30-year-old woman on her sofa", "black", kind);
+  }
+  await wcase("\"her dress\" alone while the black one is on: it stays (a vague word never swaps the dress)", [{ role: "user", content: "send me a selfie" }], "NOW: home\nSAY: Hi!\nPROMPT: a selfie of a 30-year-old woman smoothing her dress", "black", "image");
+
   // ---- the page: no photo row for a reference model, ref2va
   const js = fs.readFileSync(path.join(ROOT, "static/charselfie.js"), "utf8");
   ok(/const chain = k === "video" && !!j\.frame && j\.chain !== false;/.test(js) && /H\.drop\(photoRow, "no photo first/.test(js) && /once\.mode = "ref2va"/.test(js), "charselfie: chain false -> the photo row dropped, the video ref2va with its pictures");

@@ -15885,6 +15885,12 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 👗 The dress you ask for (3.450.1)
+
+- Say *"wear your red dress"* (or the character's answer or its photo's description names a dress from its 👗 Wardrobe) and the selfie,
+  photo or video now shows THAT one, with its picture as the clothing reference. Before, it kept the outfit it had on - and "red dress"
+  could even match the black one ("red" was too short a word to count). A vague *"her dress"* never swaps what is on.
+
 ## 🎥 Character videos on FastH3 Omni · 🧊 their own things in the shot · 📁 every picture into their dataset (3.450.0)
 
 - **🎥 Videos on a reference model**: with a character's video style (🎨 Their model) - or the prompt docker's - on **FastH3 Omni** or
