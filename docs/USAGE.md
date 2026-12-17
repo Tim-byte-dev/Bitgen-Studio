@@ -15885,6 +15885,19 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📔 A character's album + the time on its messages (3.438.0)
+
+**📔 The album.** Every 🤳 / 📷 / 🎥 / 📹 taken with a character is kept with them - pictures in `characters/<name>/media/pictures`,
+videos in `characters/<name>/media/videos` (named by when and what), with what they said when they sent it.
+
+Say **"let's look at your album"** (or *show me your photos*, *can I see your pictures?*) and it opens like a photo album: a page per
+day (*17 Dec 2026*), each picture a mounted print with its time and their words; videos with ▶. **Click a picture - full screen; click
+again - back to the album.** A video plays full screen (click beside it, ✕ or Esc to go back); Esc closes the album. The character
+knows you are looking and says something about it.
+
+**🕘 The time on a talk's messages** - *12:50 : Sam* today, *yesterday at 12:50 : Sam*, then *15 Dec 2026 12:50 : Sam* (your own lines
+*… : you*), in the prompt chat's tabs (kept with them) and the ✨ quick prompt; they move on by themselves after midnight.
+
 ## 🎥 A character's video starts from a photo (3.437.0)
 
 **🎥 a video selfie** and **📹 you film them** now go in two steps, so the video looks like their photo:

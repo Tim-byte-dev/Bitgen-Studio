@@ -147,7 +147,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       mine: [...document.querySelectorAll("#chatlog .cm.user")].map((e) => e.textContent).join(" | ") }));
     check("prompt chat: Lena passes Tim on - the designer's 🗂 tab opens and HE is asked the same words, with from = Lena",
       ctalk[0] && ctalk[0].name === LENA && !ctalk[0].from && c2 && c2.text === "can you do me a logo for Tiger Art?" && c2.from === "Lena" && st.who === KEV && /Kev/.test(st.tab), { ctalk, st });
-    check("…his answer is in his tab under his name, after Tim's question", st.kevWho === "Kev" && /can you do me a logo for Tiger Art\?/.test(st.mine), st);
+    check("…his answer is in his tab under his name, after Tim's question", /^(\d{2}:\d{2} : )?Kev$/.test(st.kevWho) /* 3.438.0 */ && /can you do me a logo for Tiger Art\?/.test(st.mine), st);
     // back in Lena's tab: "↪ over to Kev" under her answer
     await p.locator("#chatTabs .ctab", { hasText: "Lena" }).click(); await p.waitForTimeout(400);
     const lenaTab = await ev(() => document.getElementById("chatlog").textContent);

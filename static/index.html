@@ -3604,6 +3604,8 @@
 <script src="/static/roleplay.js"></script>   <!-- 3.421.0: 🎭 immersive roleplay - in the scene, its voice, 🔊 sounds instead of words -->
 <script src="/static/photoprep.js"></script>   <!-- 3.420.0: 🖼 the designer prepares photos for a website (cut out, watermark, sizes) -->
 <script src="/static/qplook.js"></script>   <!-- 3.416.0: 👗 their look now - right-click the name ▸ 👗 Their look (brush, dry, shower, change) -->
+<script src="/static/chatwhen.js"></script>   <!-- 3.438.0: "12:50 : Sam", "yesterday at 12:50", "15 Dec 2026 12:50" on a talk's messages (H3ChatWhen) -->
+<script src="/static/charalbum.js"></script>   <!-- 3.438.0: 📔 a character's photo album - media/pictures + media/videos (H3CharAlbum) -->
 <script src="/static/charselfie.js"></script>   <!-- 3.403.0: 🤳 / 🎥 a selfie from the specialist you talk with -->
 <script src="/static/quickchat.js"></script>   <!-- 3.265.0: ✨ the quick prompt (Ctrl+Space) - chat + generate per docker -->
 <script src="/static/testerbar.js"></script>   <!-- 3.185.0: 🧪 a tester says whether this version works (status bar) -->
@@ -10060,7 +10062,12 @@ function chatLinkify(el, text) {
   if (at < s.length) el.appendChild(document.createTextNode(s.slice(at)));
 }
 window.chatLinkify = chatLinkify;
-function chatAdd(role, text, day, by) {
+/** 3.438.0: a bubble's name set again (the name it goes by) - its time kept ("12:50 : Sam") */
+function chatWho(w, name) {
+  if (!w || !name) return;
+  if (w.dataset && w.dataset.at && window.H3ChatWhen) { w.dataset.who = name; w.textContent = H3ChatWhen.label(+w.dataset.at, name); } else w.textContent = name;
+}
+function chatAdd(role, text, day, by, at) {
   // 3.405.0: 🗂 the tab it belongs to - a reply to a send made in another tab, a character writing first (ext/chatdock/chattabs.js)
   let box = null; try { box = window.H3ChatTabs && H3ChatTabs.sink ? H3ChatTabs.sink(text) : null; } catch (e) { box = null; }
   box = box || $("chatlog");
@@ -10081,6 +10088,16 @@ function chatAdd(role, text, day, by) {
   let talkName = "";
   try { if (role === "assistant" && by == null && window.H3Talk && H3Talk.on && H3Talk.on()) talkName = H3Talk.speaks ? H3Talk.speaks(H3Talk.who()) : H3Talk.who(); } catch (e) { talkName = ""; }
   who.textContent = role === "assistant" ? (by || talkName || "assistant") : "you";
+  /* 3.438.0 (Tim: "add the time to the conversation if it is today, say yesterday at 12:50 : Sam if yesterday. otherwide use date and time, use
+     date format dd mmm yyyy"): a talk with a character - "12:50 : Sam", "yesterday at 12:50 : you", "15 Dec 2026 12:50 : Sam" (static/chatwhen.js);
+     `at` = when it was said (a tab restored from this browser), else now. The 🌱 / 🗂 notes and the plain LLM chat stay as they were. */
+  try {
+    const named = role === "assistant" ? (by ? /^\p{L}/u.test(String(by)) : !!talkName) : !!(window.H3Talk && H3Talk.on && H3Talk.on()) || !!(window.H3ChatTabs && H3ChatTabs.group && H3ChatTabs.group());
+    if (window.H3ChatWhen && text !== "…thinking" && (at != null || named)) {
+      const t = at != null ? +at : Date.now();
+      el._at = t || 0; who.dataset.at = String(t || 0); who.dataset.who = who.textContent; who.textContent = H3ChatWhen.label(t, who.dataset.who);
+    }
+  } catch (e) { /* the name alone */ }
   el.appendChild(who);
   if (role === "assistant") {
     for (const part of chatParts(text)) {
@@ -10296,7 +10313,7 @@ async function chatSend(text) {
     if (window.H3Talk && H3Talk.on && H3Talk.on()) {
       let r = null;
       try { r = await H3Talk.route(t); } catch (e) { r = { text: "⚠ 🗣 " + (e.message || e), who: H3Talk.who() }; }
-      if (r) { think.remove(); const el = chatAdd("assistant", r.text); const w = el && el.querySelector(".who"); if (w && r.who) w.textContent = r.speaks || r.who;   // 3.403.0: the name it goes by (Sam), never "assistant"
+      if (r) { think.remove(); const el = chatAdd("assistant", r.text); const w = el && el.querySelector(".who"); if (w && r.who) chatWho(w, r.speaks || r.who);   // 3.403.0: the name it goes by (Sam), never "assistant"
         if (el && r.suggestions && r.suggestions.length && window.H3Assistant) H3Assistant.cards(el, r.suggestions, r.who);   // 3.382.0: ✓ / ✎ / ✗ cards
         if (el && r.replies && r.replies.length && window.H3Assistant) H3Assistant.mailCards(el, r.replies, r.who);   // 3.385.0: ✉ draft-a-reply cards
         if (el && r.sources && r.sources.length && window.H3Assistant) H3Assistant.sources(el, r.sources);   // 3.393.0: 🌐 where it came from
@@ -10306,9 +10323,9 @@ async function chatSend(text) {
         if (r.handoff && H3Talk.handOff) H3Talk.handOff(el, r, t);   // 3.407.0: 🤝 the specialist's tab opens and they are asked (ext/promptdock/pttalk.js)
         else if (r.design && window.H3Goal && H3Goal.run) {          // 3.407.0: 🎨 Kevin designs it - a 🎯 goal on his own LLM (lib/designerKevin.js)
           const out = await H3Goal.run(r.design.brief, { llm_file: r.design.llm || "", who: r.speaks || r.who });
-          const e2 = chatAdd("assistant", out); const w2 = e2 && e2.querySelector(".who"); if (w2) w2.textContent = r.speaks || r.who; }
+          const e2 = chatAdd("assistant", out); const w2 = e2 && e2.querySelector(".who"); if (w2) chatWho(w2, r.speaks || r.who); }
         else if (r.photos && window.H3PhotoPrep) {                  // 3.420.0: 🖼 photos for a website - the window to pick them (static/photoprep.js)
-          H3PhotoPrep.open(r.photos, { who: r.speaks || r.who, onDone: (line) => { const e2 = chatAdd("assistant", line); const w2 = e2 && e2.querySelector(".who"); if (w2) w2.textContent = r.speaks || r.who; } }); }
+          H3PhotoPrep.open(r.photos, { who: r.speaks || r.who, onDone: (line) => { const e2 = chatAdd("assistant", line); const w2 = e2 && e2.querySelector(".who"); if (w2) chatWho(w2, r.speaks || r.who); } }); }
         return; }
     }
     /* 3.335.0: 🎯 Goal mode takes the message first - planned and done step by step (ext/promptdock/ptgoal.js, lib/goalAgent.js) */

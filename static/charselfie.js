@@ -71,6 +71,8 @@
       return a;
     } catch (e) { note(`📸 no portrait: ${e.message || e} - the ${"selfie"} goes on the words alone`); return null; }
   }
+  /** 3.438.0: the album's name for a shot (lib/characterAlbum.js SHOTS) */
+  const shotOf = (k, shot) => (shot === "photo" ? (k === "video" ? "video" : "photo") : k === "video" ? "video-selfie" : "selfie");
   async function take(name, kind, o) {
     const x = o || {}, k = kind === "video" ? "video" : "image";
     if (typeof root.generateFrom !== "function") throw new Error("the prompt docker is not here - its Generate makes the selfie");
@@ -100,7 +102,7 @@
     if (chain) return chainVideo(j, x, { refs, row, photoRow, H, icon });
     const once = { character: j.name, ref, refs, selfie: k };
     if (x.onLook && j.look) x.onLook(j.look);
-    pending.push({ text: j.prompt, gm: k, onMedia: x.onMedia, at: Date.now(), name: j.name }); if (pending.length > 12) pending.shift();
+    pending.push({ text: j.prompt, gm: k, onMedia: x.onMedia, at: Date.now(), name: j.name, shot: shotOf(k, x.shot), say: j.say }); if (pending.length > 12) pending.shift();
     // the prompt docker's Generate makes it (queued even mid-render - 3.405.0); 3.422.1: INTO its held row (window.H3GenInto - runGenerate
     // puts the item where the row is; a row taken out meanwhile = nothing made)
     if (row && !H.alive(row)) { pending.pop(); j.dropped = true; return j; }
@@ -120,13 +122,13 @@
       const first = pic ? await photoRef("/outputs/" + encodeURIComponent(pic), String(pic).split(/[\\/]/).pop()) : null;
       if (!first) { if (row) H.drop(row, "the photo did not come out - no video"); return; }
       first.role = "first frame"; first.why = "the photo just taken - the video starts on it";
-      pending.push({ text: j.prompt, gm: "video", onMedia: x.onMedia, at: Date.now(), name: j.name }); if (pending.length > 12) pending.shift();
+      pending.push({ text: j.prompt, gm: "video", onMedia: x.onMedia, at: Date.now(), name: j.name, shot: shotOf("video", x.shot), say: j.say }); if (pending.length > 12) pending.shift();
       root.H3GenOnce = { character: j.name, ref: first, refs: [first], selfie: "video", only: true, mode: "fl2va", from: pic };
       root.H3GenInto = row;
       try { await root.generateFrom("video", j.prompt, { queue: true }); } finally { root.H3GenOnce = null; root.H3GenInto = null; }
       if (x.onNote) { try { x.onNote(`${icon} ${who}: the video now, from that photo (fl2va)`); } catch (e) { /* fine */ } }
     };
-    pending.push({ text: j.frame, gm: "image", at: Date.now(), name: j.name,
+    pending.push({ text: j.frame, gm: "image", at: Date.now(), name: j.name, shot: "frame", say: j.say,
       onMedia: (outs) => { const pics = (outs || []).filter((n) => /\.(png|jpe?g|webp)$/i.test(n)); if (x.onMedia && pics.length) x.onMedia(pics); step2(pics[0] || ""); },
       onFail: (why) => { if (row) H.drop(row, "the photo " + (why || "failed") + " - no video"); } });
     if (pending.length > 12) pending.shift();
@@ -147,6 +149,9 @@
     const p = pending.splice(i, 1)[0];
     let outs = []; try { const jj = await (await root.fetch("/api/jobs/" + encodeURIComponent(d.job))).json(); outs = ((jj.outputs && jj.outputs.length ? jj.outputs : [jj.output]) || []).filter(Boolean).map(String); } catch (er) { outs = []; }
     if (p.onMedia) p.onMedia(outs.filter((n) => /\.(png|jpe?g|webp|mp4|webm|mov|mkv)$/i.test(n)));
+    // 3.438.0 📔 into its album: media/pictures | media/videos (lib/characterAlbum.js)
+    if (p.name) for (const o of outs.filter((n) => /\.(png|jpe?g|webp|mp4|webm|mov|mkv)$/i.test(n)).slice(0, 4))
+      root.fetch("/api/characters/album/add", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: p.name, output: String(o).split(/[\\/]/).pop(), shot: p.shot || "", say: p.say || "", prompt: p.text }) }).catch(() => {});
     // 3.416.0: the photo it sent is kept - the next selfie starts from it (the same clothes, the same wet hair …)
     const pic = p.name && outs.find((n) => /\.(png|jpe?g|webp)$/i.test(n));
     if (pic) root.fetch("/api/characters/look/kept", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: p.name, output: String(pic).split(/[\\/]/).pop(), prompt: p.text }) }).catch(() => {});

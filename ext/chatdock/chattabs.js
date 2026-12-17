@@ -27,7 +27,7 @@
     return t.kind === "group" ? "👥 " + t.members.map(sp).join(", ") : "🎭 " + sp(t.name);
   }
   /** messages to keep: [{r: "user" | "assistant", t: text, n: who (a character's name; "" = you)}] - the last MAX_KEEP, no empty ones */
-  const keepMsgs = (list) => (list || []).filter((m) => m && String(m.t || "").trim()).slice(-MAX_KEEP).map((m) => ({ r: m.r === "assistant" ? "assistant" : "user", t: String(m.t).slice(0, 8000), n: String(m.n || "") }));
+  const keepMsgs = (list) => (list || []).filter((m) => m && String(m.t || "").trim()).slice(-MAX_KEEP).map((m) => Object.assign({ r: m.r === "assistant" ? "assistant" : "user", t: String(m.t).slice(0, 8000), n: String(m.n || "") }, +m.a > 0 ? { a: +m.a } : {}));   // 3.438.0: + when
   /** a character tab's kept messages -> its talk turns for H3Talk (the last 12) */
   const turnsOf = (msgs) => keepMsgs(msgs).filter((m) => !/^⚠/.test(m.t)).slice(-12).map((m) => ({ role: m.r, content: m.t }));
   /** a group tab's kept messages -> the room's lines (who: a character's name, or "You") */
@@ -79,7 +79,7 @@
   function msgsOf(id) {
     const b = boxOf(id); if (!b) return [];
     return [...b.querySelectorAll(".cm:not(.day)")].filter((e) => e._raw != null && !e.classList.contains("thinkmsg"))
-      .map((e) => ({ r: e.classList.contains("assistant") ? "assistant" : "user", t: String(e._raw), n: String(e._who || "") }));
+      .map((e) => Object.assign({ r: e.classList.contains("assistant") ? "assistant" : "user", t: String(e._raw), n: String(e._who || "") }, e._at ? { a: e._at } : {}));   // 3.438.0: when it was said
   }
   function save() {
     try {
@@ -90,11 +90,11 @@
   function load() { try { return JSON.parse(root.localStorage.getItem(LS) || "null"); } catch (e) { return null; } }
 
   /* ---- add a bubble to a tab (open or not) */
-  function addIn(id, role, text, who) {
+  function addIn(id, role, text, who, at) {
     if (typeof root.chatAdd !== "function") return null;
     const t = tabOf(id), by = role === "assistant" ? ((t && t.speaks && t.speaks[who]) || who || undefined) : undefined;
     S.force = id;
-    let el = null; try { el = root.chatAdd(role, text, "", by); } finally { S.force = ""; }
+    let el = null; try { el = root.chatAdd(role, text, "", by, at != null ? at : (t && t.kind !== "main" ? Date.now() : undefined)); } finally { S.force = ""; }   // 3.438.0: its time
     if (el) { el._raw = String(text); el._who = role === "assistant" ? String(who || "") : ""; }
     return el;
   }
@@ -265,7 +265,7 @@
       else if (t.kind === "char" && t.name) S.tabs.push({ id: t.id, kind: "char", name: String(t.name), speaks: t.speaks || {} });
       else continue;
       const msgs = keepMsgs((d.msgs || {})[t.id]);
-      for (const m of msgs) addIn(t.id, m.r, m.t, m.n);
+      for (const m of msgs) addIn(t.id, m.r, m.t, m.n, m.a ? +m.a : 0);   // 3.438.0: 0 = an old one kept without its time - the name alone
       S.unread[t.id] = 0;
       if (t.kind === "char" && root.H3Talk && root.H3Talk.turns && !(root.H3Talk.turns[t.name] || []).length) root.H3Talk.turns[t.name] = turnsOf(msgs);
     }

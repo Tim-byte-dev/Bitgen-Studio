@@ -42,7 +42,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await ev(() => chatSend("plan my week"));
     await p.waitForFunction(() => document.querySelectorAll("#chatlog .pacard").length === 3, null, { timeout: 8000 });
     const c0 = await ev(() => { const last = [...document.querySelectorAll("#chatlog .cm.assistant")].pop(); return { who: last.querySelector(".who").textContent, text: last.querySelector(".ctext").textContent, cards: [...last.querySelectorAll(".pacard")].map((c) => c.querySelector(".patitle").textContent + " / " + c.querySelector(".pawhen").textContent) }; });
-    check("the answer comes under the Assistant's name with a card per suggestion (title, the time said back)", talks === 1 && c0.who === "UI382 Asst" && /three ideas/.test(c0.text) && c0.cards.length === 3 && /UI382 Haircut \/ the day after tomorrow, 11:00 am - 11:30 am/.test(c0.cards[0]), c0);
+    check("the answer comes under the Assistant's name with a card per suggestion (title, the time said back)", talks === 1 && /^(\d{2}:\d{2} : )?UI382 Asst$/.test(c0.who) /* 3.438.0 */ && /three ideas/.test(c0.text) && c0.cards.length === 3 && /UI382 Haircut \/ the day after tomorrow, 11:00 am - 11:30 am/.test(c0.cards[0]), c0);
     // 3.388.0 (Tim: "when having a chat with a character including sam, don't use copy,retry,generate this buttons")
     const acts = await ev(() => { const mine = [...document.querySelectorAll("#chatlog .cm.user")].filter((m) => /plan my week/.test(m.textContent)).pop(); return { mine: !!mine, btns: mine ? mine.querySelectorAll(".cbacts button").length : -1 }; });
     check("in a talk with a character the chat docker puts no ↻ Retry / ⧉ Copy under my message", acts.mine && acts.btns === 0, acts);

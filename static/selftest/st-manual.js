@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.438.0", "char-album", "test-album438-ui opens the album from the words and clicks through it; real shots need ComfyUI - for a person");
+  M("3.438.0", "chat-times", "test-album438(-ui) checks today / yesterday / dd mmm yyyy; seeing them change overnight - for a person");
   M("3.437.0", "video-from-photo", "test-chain437-ui checks the real Generate sends the photo then fl2va from it; the video itself needs ComfyUI + the model - for a person");
   M("3.436.0", "te-every-encoder", "test-te436(-ui) with a stand-in ComfyUI; a real render with a swapped encoder needs ComfyUI + the files - for a person");
   M("3.436.0", "time-sense", "test-time436(-ui) checks what the character is told; how a real local LLM uses it needs the model - for a person");

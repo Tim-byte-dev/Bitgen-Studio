@@ -374,7 +374,15 @@
     catch (e) { S.msgs = []; paint(); }
   }
   /** 3.386.0 / 3.388.0: a character's name tag ("🗂 Sam") and a bubble's words ("Sam is typing" + dots while it answers) */
-  function bubbleTag(m) { return m.who && m.role === "assistant" ? `<span class="qptag" title="${esc(m.who)}">${(S.assistants || []).includes(m.who) ? "🗂" : (S.designers || []).includes(m.who) ? "🎨" : "🎭"} ${esc(((S.speaks || {})[m.who]) || m.who)}</span>` : ""; }
+  function bubbleTag(m) {
+    if (!(m.who && m.role === "assistant")) return "";
+    const nm = ((S.speaks || {})[m.who]) || m.who, at = +(m.at || m.t || 0), W = root.H3ChatWhen;
+    // 3.438.0: "12:50 : Sam", "yesterday at 12:50 : Sam", "15 Dec 2026 12:50 : Sam" (static/chatwhen.js) - not while it is typing
+    const lab = W && at && !m.thinking ? `<span data-at="${at}" data-who="${esc(nm)}">${esc(W.label(at, nm))}</span>` : esc(nm);
+    return `<span class="qptag" title="${esc(m.who)}">${(S.assistants || []).includes(m.who) ? "🗂" : (S.designers || []).includes(m.who) ? "🎨" : "🎭"} ${lab}</span>`;
+  }
+  /** 3.438.0: your own line in a talk with a character - "12:50 : you" */
+  function youTag(m) { const at = +(m.at || m.t || 0), W = root.H3ChatWhen; return m.role === "user" && W && at && (m.to || S.who) ? `<span class="qptag" data-at="${at}" data-who="you">${esc(W.label(at, "you"))}</span>` : ""; }
   function bubbleText(m) {
     if (m.thinking && m.who && !m.text) return `${esc(((S.speaks || {})[m.who]) || m.who)} is typing<span class="qptyping" aria-hidden="true"><i></i><i></i><i></i></span>`;
     return esc(m.text || (m.thinking ? "…thinking" : ""));
@@ -393,7 +401,7 @@
     const acts = m.role === "assistant" ? (m.text && !m.thinking ? `<div class="qpacts"><button type="button" class="ghost" data-qp="gen" data-i="${i}" title="Generate from this reply (its prompt fence, else all of it) - the kind and style below">✨ Generate this</button><button type="button" class="ghost" data-qp="edit" data-i="${i}" title="Put its prompt in the box to change it first">✎</button>${cp}</div>` : "")
       : `<div class="qpacts mine"><button type="button" class="ghost" data-qp="retry" data-i="${i}" title="${m.gen ? "Make it again - the same kind (" + esc(TYPES[m.gen.type] || m.gen.type) + "), the style picked now" : "Ask this again"}">↻ Retry</button>${cp}</div>`;
     if (m.need) return `<div class="qpm assistant" data-i="${i}"><span class="qptx">${esc(m.text)}</span><div class="qpacts"><button type="button" class="ghost" data-qp="usellm" data-i="${i}" title="Give ${esc(m.need)} the LLM picked in the prompt docker as its own (you can change it later - 🧠 beside its name in the chat docker), then ask again">🧠 Use ${esc(llmName() || "the prompt docker's LLM")} for ${esc(m.need)}</button></div></div>`;   // 3.348.0
-    const tag = m.who && m.role === "assistant" ? bubbleTag(m) : m.gen ? `<span class="qptag">${esc(TYPES[m.gen.type] || m.gen.type)}${m.gen.layers && m.gen.layers.length ? " · ▦ " + esc(m.gen.layers.join(", ")) : ""}${m.gen.style ? " · " + esc(m.gen.style) : ""}${m.gen.to ? " → " + esc(m.gen.to) : ""}</span>` : "";
+    const tag = m.who && m.role === "assistant" ? bubbleTag(m) : m.role === "user" && !m.gen && youTag(m) ? youTag(m) : m.gen ? `<span class="qptag">${esc(TYPES[m.gen.type] || m.gen.type)}${m.gen.layers && m.gen.layers.length ? " · ▦ " + esc(m.gen.layers.join(", ")) : ""}${m.gen.style ? " · " + esc(m.gen.style) : ""}${m.gen.to ? " → " + esc(m.gen.to) : ""}</span>` : "";
     return `<div class="qpm ${m.role === "assistant" ? "assistant" : "user"}${m.gen ? " gen" : ""}${m.thinking ? " thinking" : ""}" data-i="${i}">${tag}<span class="qptx">${bubbleText(m)}</span>${media}${extra(m)}${acts}</div>`;
   }
   /** ↻ Retry: a chat turn asked again; a generate made again (its kind picked back if this docker has it) */
@@ -436,13 +444,13 @@
   async function selfie(kind, shot) {
     const name = S.who; if (!name || !root.H3Selfie) return;
     const icon = shot === "photo" ? (kind === "video" ? "📹" : "📷") : kind === "video" ? "🎥" : "🤳";
-    S.msgs.push({ role: "user", text: icon }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();
+    S.msgs.push({ role: "user", text: icon, at: Date.now(), to: name }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();   // 3.438.0: its time
     const turns = S.msgs.filter((m) => !m.thinking && m.text && (m.role === "user" || m.role === "assistant")).slice(-8).map((m) => ({ role: m.role, content: m.text }));
     try {
       await root.H3Selfie.take(name, kind, { shot: shot || "selfie", turns, llm_file: llmName(), speaks: ((S.speaks || {})[name]) || name,
         onNote: (t) => { S.msgs.splice(S.msgs.indexOf(me) + 1, 0, { role: "assistant", text: t, note: true }); paint(); say(t); },   // 3.408.3: its portrait first
         onLook: (look) => tipFor(look),
-        onSay: (line) => { me.thinking = false; me.text = line + " " + icon + "…"; paint(); },
+        onSay: (line) => { me.thinking = false; me.at = Date.now(); me.text = line + " " + icon + "…"; paint(); },
         onMedia: (names) => { me.text = me.text.replace(/ (🎥|🤳|📷|📹)…$/, ""); me.media = [...new Set((me.media || []).concat(names))]; paint(); } });   // 3.437.0: a video's photo, then the video
       say(icon + " " + (shot === "photo" ? (kind === "video" ? "the video" : "the photo") : kind === "video" ? "the video selfie" : "the selfie") + " is queued - it comes into the chat when it is made");
     } catch (e) { me.thinking = false; me.text = "⚠ " + (e.message || e); if (e.need === "llm") Object.assign(me, { need: name }); paint(); }
@@ -460,12 +468,14 @@
   /** 3.348.0 🎭 a character answers (its own LLM / memory - not streamed) */
   async function talk(t) {
     const name = S.who, key = convo();
-    S.msgs.push({ role: "user", text: t }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();
+    S.msgs.push({ role: "user", text: t, at: Date.now(), to: name }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();   // 3.438.0: its time
     const from = S.from || "", hop = S.hop || 0; S.from = ""; S.hop = 0;   // 3.407.0: 🤝 who passed Tim here (one message only)
     const go = async () => { const r = await root.fetch("/api/quick/talk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, text: t, llm_file: llmName(), from, immersive: !!(root.H3Roleplay && root.H3Roleplay.on()) }) });   /* 3.421.0: 🎭 */ return r.json()   /* 3.352.0: the prompt docker's pick, for 🧭 */.catch(() => ({ ok: false, error: "HTTP " + r.status })); };
     let j;
     try { j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("💬 " + (((S.speaks || {})[name]) || name) + " is typing", go) : await go(); } catch (e) { j = { ok: false, error: e.message || String(e) }; }
-    me.thinking = false;
+    me.thinking = false; me.at = Date.now();
+    // 3.438.0 📔 "let's look at your album": its album opens (static/charalbum.js)
+    if (j && j.ok && j.album && root.H3CharAlbum) root.setTimeout(() => { root.H3CharAlbum.open(j.album.name || name).catch(() => {}); }, 300);
     if (j && j.ok) { me.text = j.reply; if (j.suggestions && j.suggestions.length) me.cards = j.suggestions; if (j.replies && j.replies.length) me.mail = j.replies; if (j.sources && j.sources.length) me.sources = j.sources; if (j.maps && j.maps.length) me.maps = j.maps; if (j.report) { me.report = j.report; if (root.H3Assistant && root.H3Assistant.openReport) root.H3Assistant.openReport(j.report); } say(""); }   // 3.399.0: 📄 her report - shown and opened   // 3.383.0: 🗂 the assistant's event cards
     else if (j && j.need === "llm") { Object.assign(me, { text: "🧠 " + (j.error || name + " has no LLM of its own yet"), need: name, ask: t }); say(""); }
     else { me.text = "⚠ " + ((j && j.error) || "no answer"); say(name + " did not answer", true); }

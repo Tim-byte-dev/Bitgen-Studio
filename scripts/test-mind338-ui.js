@@ -49,7 +49,7 @@ const NAME = "Orla Talktest";
     check("…picking one sets the character's OWN model (its profile, through the real route)", mind.llm_file === "orla-small.gguf", mind);
     await ev(() => chatSend("hi Orla"));
     const m1 = await ev(() => { const L = [...document.querySelectorAll("#chatlog .cm.assistant")]; const e = L[L.length - 1]; return { who: e.querySelector(".who").textContent, text: e.textContent }; });
-    check("a message goes to the character (/api/characters/talk, not the chat) and its reply comes back under ITS name", talks.length === 1 && talks[0].name === NAME && talks[0].text === "hi Orla" && chatHit === 0 && m1.who === NAME && /Hello Tim - reply 1/.test(m1.text), { talks, m1, chatHit });
+    check("a message goes to the character (/api/characters/talk, not the chat) and its reply comes back under ITS name", talks.length === 1 && talks[0].name === NAME && talks[0].text === "hi Orla" && chatHit === 0 && (m1.who === NAME || m1.who.endsWith(" : " + NAME) && /^\d{2}:\d{2} : /.test(m1.who)) /* 3.438.0: "12:50 : Orla" */ && /Hello Tim - reply 1/.test(m1.text), { talks, m1, chatHit });
     await ev(() => chatSend("how was the crossing?"));
     check("…the next message carries the conversation so far (turns)", talks.length === 2 && talks[1].turns.length === 2 && talks[1].turns[0].content === "hi Orla" && talks[1].turns[1].content === "Hello Tim - reply 1", talks[1]);
     needLlm = true;

@@ -54,7 +54,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.locator("#prompt").fill("hi Jess"); await p.locator("#prompt").press("Enter");
     await p.waitForFunction(() => [...document.querySelectorAll("#chatlog .cm.assistant")].some((e) => /you said: hi Jess/.test(e.textContent)), null, { timeout: 8000 });
     const lab = await ev(() => { const e = [...document.querySelectorAll("#chatlog .cm.assistant")].find((x) => /you said: hi Jess/.test(x.textContent)); return e.querySelector(".who").textContent; });
-    check("Enter in her tab: Jess answers there, under \"Jess\"", lab === "Jess", lab);
+    check("Enter in her tab: Jess answers there, under \"Jess\"", /^(\d{2}:\d{2} : )?Jess$/.test(lab) /* 3.438.0: "12:50 : Jess" */, lab);
     // back to 💬 Chat
     await p.locator('#chatTabs .ctab[data-id="main"]').click(); await p.waitForTimeout(300);
     const m1 = await ev(() => ({ who: H3Talk.who(), has: /hi Jess/.test(document.getElementById("chatlog").textContent) }));
@@ -80,7 +80,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForFunction(() => [...document.querySelectorAll("#chatlog .cm.assistant")].filter((e) => !e.classList.contains("thinkmsg")).length >= 2, null, { timeout: 10000 });
     const g1 = await ev(() => [...document.querySelectorAll("#chatlog .cm")].map((e) => ({ r: e.classList.contains("assistant") ? "a" : "u", w: e.querySelector(".who").textContent, t: e.querySelector(".ctext") ? e.querySelector(".ctext").textContent : "", acts: !!e.querySelector(".cbacts") })));
     check("Enter in the group: Jess then Kev answer in turn, each under their name; no ↻ Retry / ⧉ Copy under your line",
-      g1.length === 3 && g1[0].r === "u" && !g1[0].acts && g1[1].w === "Jess" && /Pasta, I think/.test(g1[1].t) && g1[2].w === "Kev" && /garlic bread/.test(g1[2].t), g1);
+      g1.length === 3 && g1[0].r === "u" && !g1[0].acts && /^\d{2}:\d{2} : Jess$/.test(g1[1].w) && /Pasta, I think/.test(g1[1].t) && /^\d{2}:\d{2} : Kev$/.test(g1[2].w) && /^\d{2}:\d{2} : you$/.test(g1[0].w) /* 3.438.0: "12:50 : Jess" */ && /garlic bread/.test(g1[2].t), g1);
     check("…each turn on the room (POST /api/rooms/turn): both seated, your line said once (Jess's turn), Kev hearing you and Jess",
       rooms.length === 2 && rooms[0].speaker === A && rooms[0].say[0] === "what shall we cook tonight?" && rooms[0].seats.join() === [A, B].join() && rooms[1].speaker === B && rooms[1].say.length === 0
       && rooms[1].lines.map((l) => l.who).join() === `You,${A}`, rooms);

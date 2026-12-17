@@ -201,6 +201,7 @@ function mount(app) {
   require("./characterMemory").mount(app);   // 3.429.0: 🔎 a specialist's indexed memory (lib/charMemory.js)
   require("./characterPictures").mount(app);   // 3.422.0: 📷 pictures of a character's things - assets, home, rooms, places (lib/characterPictures.js)
   require("./characterShelf").mount(app);   // 3.419.0: 📖 a character's bookshelf - links and PDF books (lib/characterShelf.js)
+  require("./characterAlbum").mount(app);   // 3.438.0: 📔 a character's album - media/pictures + media/videos (lib/characterAlbum.js)
   require("./characterTalk").mount(app);  // 3.338.0: 🗣 talk to a character - its own LLM and memory (lib/characterMind.js)
   require("./characterRoom").mount(app);  // 3.341.0: 👥 a room - characters talking with each other, each on its own LLM (lib/characterRoom.js)
   require("./characterVoice").mount(app);   // 3.372.0: 🔊 a character speaks in its own voice (lib/characterVoice.js)

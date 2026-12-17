@@ -74,7 +74,7 @@
       await root.H3Selfie.take(n, kind, { shot: mine ? "photo" : "selfie", turns: T.slice(-8), llm_file: l && l.value ? String(l.value) : "", speaks: speaks(n),
         onNote: (t) => { if (add) { const x = add("assistant", t); const w = x && x.querySelector(".who"); if (w) w.textContent = "📸"; } },   // 3.408.3: its portrait first
         onSay: (line) => { T.push({ role: "user", content: mine ? (kind === "video" ? "(I film you)" : "(I take your photo)") : kind === "video" ? "(a video selfie, please)" : "(a selfie, please)" }, { role: "assistant", content: line });
-          if (add) { el = add("assistant", line); const w = el && el.querySelector(".who"); if (w) w.textContent = speaks(n); } },
+          if (add) { el = add("assistant", line); const w = el && el.querySelector(".who"); if (w) { if (root.chatWho) root.chatWho(w, speaks(n)); else w.textContent = speaks(n); } } },   // 3.438.0: its time kept
         onMedia: (names) => { if (el && names.length) el.insertAdjacentHTML("beforeend", root.H3Selfie.mediaHtml(names)); } });
     } catch (e) { if (add) { const x = add("assistant", "⚠ " + (e.message || e)); const w = x && x.querySelector(".who"); if (w) w.textContent = speaks(n); } if (e.need === "llm") { fillLlm(); if (l) l.focus(); } }
   }
@@ -90,6 +90,8 @@
     if (!j.ok) { if (j.need === "llm") { fillLlm(); const s = $("chatTalkLlm"); if (s) s.focus(); } return { text: "⚠ " + (j.error || "no answer"), who: n, speaks: speaks(n) }; }
     T.push({ role: "user", content: t }, { role: "assistant", content: j.reply });
     if (T.length > 40) T.splice(0, T.length - 40);
+    // 3.438.0 📔 "let's look at your album": its album opens (static/charalbum.js) as its answer comes
+    if (j.album && root.H3CharAlbum) root.setTimeout(() => { root.H3CharAlbum.open(j.album.name || n).catch(() => {}); }, 300);
     return { text: j.reply, who: j.name || n, speaks: j.speaks || speaks(n), suggestions: j.suggestions || [], replies: j.replies || [], sources: j.sources || [], maps: j.maps || [], report: j.report || null, handoff: j.handoff || null, design: j.design || null, photos: j.photos || null, sfx: j.sfx || [], hop: pf ? pf.hop : 0 };   // 3.407.0: 🤝 / 🎨   // 3.399.0: 📄   // 3.393.0: 🌐  3.395.0: 🗺   // 3.385.0: ✉ reply cards   // 3.382.0: 🗂 the Assistant's event cards
   }
   /** 3.407.0 🤝 under the reply that passed Tim on: "↪ over to Kevin"; then the specialist's tab and Tim's own words asked again */
