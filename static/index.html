@@ -3834,6 +3834,7 @@
 <script src="/static/seedctl.js"></script>  <!-- 2.598.0: the seed's 🎲 Random / 📌 Fixed toggle - Basic Settings + the style editors (H3Seed) -->
 <script src="/static/socialfmt.js"></script>  <!-- 2.600.0: Basic Settings ▸ Format ▸ social media - Aspect follows, the line under it says what happens (H3SocialFmt) -->
 <script src="/static/remotestats.js"></script>  <!-- 2.773.0: remote mode = the pod's GPU / RAM / CPU / disks in the left docker's System stats (H3RemoteStats) -->
+<script src="/static/talkstream.js"></script>  <!-- 3.447.0: 💬 a character's answer as it is written (H3TalkStream) -->
 <script src="/static/charvoice.js"></script>  <!-- 3.372.0: 🔊 characters speak their replies in their own voices - the 👥 Room, the 🏛 council (H3CharVoice) -->
 <script src="/static/chatmedia.js"></script>  <!-- 3.377.0: 🖼 the pictures / videos / sounds the chat's LLM downloaded shown under its answer (H3ChatMedia) -->
 <!-- ext:scripts -->
@@ -10317,14 +10318,25 @@ async function chatSend(text) {
     /* 3.338.0: 🗣 talking with a character - it answers as itself, with its own LLM and memory (ext/promptdock/pttalk.js, lib/characterMind.js) */
     if (window.H3Talk && H3Talk.on && H3Talk.on()) {
       let r = null;
-      try { r = await H3Talk.route(t); } catch (e) { r = { text: "⚠ 🗣 " + (e.message || e), who: H3Talk.who() }; }
+      // 3.447.0 (Tim: "yes please build the streaming"): its words fill the "…thinking" bubble as they are written; with 🎭 (its voice on)
+      // each finished sentence is spoken at once (static/talkstream.js, static/charvoice.js) - not the whole answer at the end
+      const st = { said: 0, spoke: false, name: H3Talk.who(), last: "" };
+      const voiced = () => !!(window.H3Roleplay && H3Roleplay.on && H3Roleplay.on() && window.H3CharVoice && H3CharVoice.on && H3CharVoice.on());
+      const onText = (v) => {
+        st.last = v;
+        const tx = think.querySelector(".ctext"); if (tx && v) { tx.textContent = v; think.classList.remove("thinkmsg"); const lg = think.parentNode; if (lg) lg.scrollTop = lg.scrollHeight; }
+        if (voiced() && window.H3TalkStream) { const sp = H3TalkStream.sentences(v, st.said); st.said = sp.next; for (const x of sp.said) { H3CharVoice.say(st.name, x); st.spoke = true; } }
+      };
+      try { r = await H3Talk.route(t, { onText }); } catch (e) { r = { text: "⚠ 🗣 " + (e.message || e), who: H3Talk.who() }; }
+      if (r && st.spoke && window.H3TalkStream) {   // the rest after the last full sentence, then the whole answer is not said again
+        const rest = H3TalkStream.sentences(st.last + "\n", st.said).said.join(" "); if (rest && voiced()) H3CharVoice.say(st.name, rest); r.spoken = true; }
       if (r) { think.remove(); const el = chatAdd("assistant", r.text); const w = el && el.querySelector(".who"); if (w && r.who) chatWho(w, r.speaks || r.who);   // 3.403.0: the name it goes by (Sam), never "assistant"
         if (el && r.suggestions && r.suggestions.length && window.H3Assistant) H3Assistant.cards(el, r.suggestions, r.who);   // 3.382.0: ✓ / ✎ / ✗ cards
         if (el && r.replies && r.replies.length && window.H3Assistant) H3Assistant.mailCards(el, r.replies, r.who);   // 3.385.0: ✉ draft-a-reply cards
         if (el && r.sources && r.sources.length && window.H3Assistant) H3Assistant.sources(el, r.sources);   // 3.393.0: 🌐 where it came from
         if (el && r.maps && r.maps.length && window.H3Assistant && H3Assistant.maps) H3Assistant.maps(el, r.maps);   // 3.395.0: 🗺 the route
         if (el && r.report && window.H3Assistant && H3Assistant.report) { H3Assistant.report(el, r.report); H3Assistant.openReport(r.report); }   // 3.399.0: 📄 her report
-        if (window.H3Roleplay && r.who) H3Roleplay.react(r.who, { reply: r.text, sfx: r.sfx || [] });   // 3.421.0: 🎭 its voice + its sounds
+        if (window.H3Roleplay && r.who) H3Roleplay.react(r.who, { reply: r.text, sfx: r.sfx || [], spoken: !!r.spoken });   // 3.447.0: spoken = said as it streamed   // 3.421.0: 🎭 its voice + its sounds
         if (r.handoff && H3Talk.handOff) H3Talk.handOff(el, r, t);   // 3.407.0: 🤝 the specialist's tab opens and they are asked (ext/promptdock/pttalk.js)
         else if (r.design && window.H3Goal && H3Goal.run) {          // 3.407.0: 🎨 Kevin designs it - a 🎯 goal on his own LLM (lib/designerKevin.js)
           const out = await H3Goal.run(r.design.brief, { llm_file: r.design.llm || "", who: r.speaks || r.who, char: r.who || "" });   // 3.441.0: char = his profile (🔍 he looks it over in his own voice)

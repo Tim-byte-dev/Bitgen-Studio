@@ -92,7 +92,7 @@ check("page: unspoken (the 🔊 marks are not read out), delayOf (where it falls
       && /root\.H3Roleplay\.react\(j\.name \|\| name, j\)/.test(QC) && /root\.H3Roleplay\.stop\(\);   \/\/ 3\.421\.0: another character/.test(QC) && /immersive: !!b\.immersive/.test(RQ) && /immersive: !!\(o && o\.immersive\)/.test(LQ));
     check("the prompt chat: 🎭 beside 📹 (#chatImm), sends immersive, its answer reacted to",
       /root\.H3Roleplay\.button\("", "chatImm"\)/.test(PT) && /immersive: !!\(root\.H3Roleplay && root\.H3Roleplay\.on\(\)\)/.test(PT) && /sfx: j\.sfx \|\| \[\]/.test(PT)
-      && /H3Roleplay\.react\(r\.who, \{ reply: r\.text, sfx: r\.sfx \|\| \[\] \}\)/.test(IX) && /immersive: !!b\.immersive/.test(RT) && /<script src="\/static\/roleplay\.js"><\/script>/.test(IX));
+      && /H3Roleplay\.react\(r\.who, \{ reply: r\.text, sfx: r\.sfx \|\| \[\](?:, spoken: !!r\.spoken)? \}\)/.test(IX) /* 3.447.0: spoken */ && /immersive: !!b\.immersive/.test(RT) && /<script src="\/static\/roleplay\.js"><\/script>/.test(IX));
     check("static/roleplay.js: the models checked before a sound is made (⬇ Download / Cancel), a one-shot made too late kept for next time, a loop soft under the talk",
       /H3ModelsFound\.ensure\(\{ files:/.test(RS) && /Date\.now\(\) - t0 > 45000/.test(RS) && /a\.loop = true/.test(RS) && /fade\(a, 0\.35, 1500\)/.test(RS) && /H3CharVoice\.say\(name, text\)/.test(RS));
     check("routes/roleplay.js mounted from routes/index.js - never server.js", /require\("\.\/roleplay"\)\.mount\(app\)/.test(RI) && !/roleplay/.test(SV));

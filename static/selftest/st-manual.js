@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.447.0", "stream-words", "test-stream447-ui feeds the page a stand-in stream; a real model's speed - for a person");
+  M("3.447.0", "stream-voice", "test-stream447-ui checks what goes to the voice; how it sounds - for a person");
+  M("3.447.0", "video-line", "test-speech446 checks the line picked; a real render - for a person");
   M("3.446.0", "speech-last", "test-speech446-ui checks the prompt sent; whether MiniMax H3 then stays silent - listen to a real render (for a person)");
   M("3.446.0", "speech-len", "test-speech446-ui checks the frames sent; a real render's length - for a person");
   M("3.445.0", "net-pdf", "test-designnet445-ui replays Tim's GLM talk with a stand-in; the real model and ComfyUI background - for a person");

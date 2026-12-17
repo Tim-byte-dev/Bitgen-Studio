@@ -66,7 +66,7 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     await p.waitForFunction(() => window.__gen.length >= 3, null, { timeout: 20000 });
     const g2 = await ev(() => window.__gen[1]), g3 = await ev(() => window.__gen[2]);
     check("📹 in the prompt chat (Tim films her, 3.437.0): first YOUR photo of her (a friend's photo, the same person)", asks[1] && asks[1].kind === "video" && asks[1].shot === "photo" && g2.k === "image" && /a photo of a 33-year-old/.test(g2.t) && /Always the same/.test(g2.t), [asks, g2]);
-    check("…then the video, fl2va from that photo alone (its first frame)", g3.k === "video" && g3.mode === "fl2va" && g3.only && g3.refs.length === 1 && g3.refs[0].role === "first frame" && g3.refs[0].name === OUT && g3.refs[0].size > 0 && /Always the same/.test(g3.t), g3);
+    check("…then the video, fl2va from that photo alone (its first frame); its prompt without the look lines (3.447.0)", g3.k === "video" && g3.mode === "fl2va" && g3.only && g3.refs.length === 1 && g3.refs[0].role === "first frame" && g3.refs[0].name === OUT && g3.refs[0].size > 0 && !/Always the same/.test(g3.t) && /silence to the end\.$/.test(g3.t), g3);   // 3.447.0: the video's prompt is the action + her line - the photo carries the look
     const log = await ev(() => [...document.querySelectorAll("#chatlog .cm")].map((e) => e.textContent).join(" | "));
     check("…the chat shows your 📹 and her line", /📹/.test(log) && /Okay, I'm ready!/.test(log), log.slice(-300));
     check("no page errors", !errs.length, errs);

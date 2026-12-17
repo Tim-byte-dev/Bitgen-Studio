@@ -72,9 +72,9 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     const field = (n) => { const m = new RegExp('name="' + n + '"\\r\\n\\r\\n([^\\r]*)').exec(vid ? vid.body : ""); return m ? m[1] : null; };
     const files = vid ? [...vid.body.matchAll(/name="references"; filename="([^"]+)"/g)].map((m) => m[1]) : [];
     const pm = /name="prompt"\r\n\r\n([\s\S]*?)\r\n--/.exec(vid ? vid.body : ""), pr = pm ? pm[1] : "", lines = pr.split(/\r?\n/);
-    check("the video's prompt: her line LAST (after 'Always the same…' / 'Right now…'), then she stops - nothing else after it to read out",
-      /films a selfie video on the jetty, she waves then turns the phone to the water/.test(lines[0]) && /Always the same/.test(lines[0]) && lines[1] === "She looks into the lens and says, warmly:" && lines[2] === '"hi Tim, the sunset out here is unreal"' && /^Then she stops talking and smiles, her lips closed - silence to the end\.$/.test(lines[3]) && lines.length === 4, pr);
-    check("…as many frames as her line needs (8 words -> 5.5 s = 132 frames), not Basic Settings' 15 s", field("frames") === "132", field("frames"));
+    check("the video's prompt: the action, her line LAST, then she stops - no look lines (the photo it starts from carries the look - 3.447.0), nothing after the line",
+      /films a selfie video on the jetty, she waves then turns the phone to the water/.test(lines[0]) && !/Always the same|Right now|reference pictures/.test(pr) && lines[1] === "She looks into the lens and says, warmly:" && lines[2] === '"hi Tim, the sunset out here is unreal"' && /^Then she stops talking and smiles, her lips closed - silence to the end\.$/.test(lines[3]) && lines.length === 4, pr);
+    check("…as many frames as her line needs + room to move (8 words -> 7 s - at least 8 s = 192 frames), not Basic Settings' 15 s", field("frames") === "192", field("frames"));
     check("…and Basic Settings still says 15 s (the box was never changed)", await ev(() => $("seconds").value === "15"));
     check("no page errors", !errs.length, errs);
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }

@@ -36,7 +36,7 @@ const rd = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
   check("…right-click / ⋯ beside a name: ✏ Edit <name>… (the Video docker's character card) and 🧠 its LLM (✓ = now), saved by POST /api/characters/llm; Escape / a click outside closes",
     /✏ Edit \$\{esc\(name\)\}…/.test(QW) && /data-more=/.test(QW) && /oncontextmenu/.test(QW) && /#chList \.chcard/.test(QW) && /"\/api\/characters\/llm"/.test(QW) && /e\.key === "Escape"/.test(QW) && /\$\{c\.value === cur \? "✓ " : ""\}/.test(QW));
   check("the LLM chat uses it: the 🎭 box opens our list, 🧠 #qpLlm beside it while a character answers, the question carries the prompt docker's LLM; qpwho.js loads before quickchat.js",
-    /root\.H3QpWho\.attach\(\{ sel: w, llm: \$\("qpLlm"\)/.test(QS) && /el\("select", \{ id: "qpLlm"/.test(QS) && /JSON\.stringify\(\{ name, text: t, llm_file: llmName\(\)(?:, from)?(?:, immersive: [^}]*\))? \}\)/   /* 3.407.0: from  3.421.0: 🎭 immersive */.test(QS) && /root\.H3QpWho\.fillLlm\(S\.who\)/.test(QS)
+    /root\.H3QpWho\.attach\(\{ sel: w, llm: \$\("qpLlm"\)/.test(QS) && /el\("select", \{ id: "qpLlm"/.test(QS) && /(?:JSON\.stringify\(|const qbody = )\{ name, text: t, llm_file: llmName\(\)(?:, from)?(?:, immersive: [^}]*\))? \}/   /* 3.407.0: from  3.421.0: 🎭 immersive */.test(QS) && /root\.H3QpWho\.fillLlm\(S\.who\)/.test(QS)
     && IX.indexOf('src="/static/qpwho.js"') > 0 && IX.indexOf('src="/static/qpwho.js"') < IX.indexOf('src="/static/quickchat.js"'));
   // 🧭 on the server
   const core = require(path.join(ROOT, "lib", "core")), C = require(path.join(ROOT, "lib", "characters")), M = require(path.join(ROOT, "lib", "characterMind")), Q = require(path.join(ROOT, "lib", "quickChat"));

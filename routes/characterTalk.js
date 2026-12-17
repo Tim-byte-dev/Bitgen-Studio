@@ -13,6 +13,11 @@
 //   GET  /api/characters/initiative/shots  -> {ok, due: [names]} (3.439.0: may send a selfie of its own now)
 //   GET  /api/characters/initiative/due    -> {ok, due: [names]}                  POST /api/characters/initiative/compose {name} -> {ok, name, text}
 "use strict";
+/** the talk's arguments from a request body (POST /api/characters/talk and …/talk/stream) - 3.395.0 📍 loc, 3.407.0 🤝 from, 3.421.0 🎭 immersive */
+function talkArgs(b) {
+  return { name: String(b.name || ""), text: String(b.text || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "",
+    loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null), from: b.from ? String(b.from).slice(0, 60) : "", immersive: !!b.immersive };
+}
 function mount(app) {
   const M = () => require("../lib/characterMind");
   const core = () => require("../lib/core");
@@ -91,7 +96,9 @@ function mount(app) {
   app.post("/api/characters/portrait/adopt", (req, res) => { const b = req.body || {}; try { res.json(require("../lib/characterPortrait").adopt(String(b.name || ""), String(b.output || ""), b.project || undefined)); } catch (e) { send(res, e); } });
   app.post("/api/characters/talk", async (req, res) => {
     const b = req.body || {};
-    try { res.json(await M().talk(core(), { name: String(b.name || ""), text: String(b.text || ""), turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", loc: (b.loc && typeof b.loc === "object" ? { lat: +b.loc.lat, lng: +b.loc.lng, acc: +b.loc.acc || 0 } : null), from: b.from ? String(b.from).slice(0, 60) : "", immersive: !!b.immersive })); }   // 3.395.0: 📍   // 3.407.0: 🤝 from = who sent Tim here   // 3.421.0: 🎭
+    const SS = require("../lib/talkSse");   // 3.447.0: 💬 as it is written (Accept: text/event-stream - static/talkstream.js)
+    if (SS.wants(req)) return SS.sse(req, res, (onToken) => M().talk(core(), Object.assign(talkArgs(b), { onToken })));
+    try { res.json(await M().talk(core(), talkArgs(b))); }   // 3.395.0: 📍   // 3.407.0: 🤝 from = who sent Tim here   // 3.421.0: 🎭
     catch (e) { send(res, e); }
   });
   app.post("/api/characters/llm", (req, res) => {
@@ -121,4 +128,4 @@ function mount(app) {
     try { res.json(Object.assign({ ok: true }, M().mindOf(String(req.query.name || ""), req.query.project || undefined))); } catch (e) { send(res, e); }
   });
 }
-module.exports = { mount };
+module.exports = { mount, talkArgs };

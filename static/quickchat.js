@@ -471,7 +471,15 @@
     const name = S.who, key = convo();
     S.msgs.push({ role: "user", text: t, at: Date.now(), to: name }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();   // 3.438.0: its time
     const from = S.from || "", hop = S.hop || 0; S.from = ""; S.hop = 0;   // 3.407.0: 🤝 who passed Tim here (one message only)
-    const go = async () => { const r = await root.fetch("/api/quick/talk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, text: t, llm_file: llmName(), from, immersive: !!(root.H3Roleplay && root.H3Roleplay.on()) }) });   /* 3.421.0: 🎭 */ return r.json()   /* 3.352.0: the prompt docker's pick, for 🧭 */.catch(() => ({ ok: false, error: "HTTP " + r.status })); };
+    // 3.447.0 (Tim: "yes please build the streaming"): its words show as they are written (static/talkstream.js); with 🎭 + 🔊 each finished
+    // sentence is spoken at once, the whole answer is not said again at the end
+    const st = { said: 0, spoke: false, last: "" };
+    const voicedQ = () => !!(root.H3Roleplay && root.H3Roleplay.on && root.H3Roleplay.on() && root.H3CharVoice && root.H3CharVoice.on && root.H3CharVoice.on());
+    const onText = (v) => { st.last = v; if (v) { me.text = v; me.thinking = false; if (key === convo()) paint(); }
+      if (voicedQ() && root.H3TalkStream) { const sp = root.H3TalkStream.sentences(v, st.said); st.said = sp.next; for (const x of sp.said) { root.H3CharVoice.say(name, x); st.spoke = true; } } };
+    const qbody = { name, text: t, llm_file: llmName(), from, immersive: !!(root.H3Roleplay && root.H3Roleplay.on()) };
+    const go = async () => { if (root.H3TalkStream) return root.H3TalkStream.post("/api/quick/talk", qbody, onText);
+      const r = await root.fetch("/api/quick/talk", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(qbody) });   /* 3.421.0: 🎭 */ return r.json()   /* 3.352.0: the prompt docker's pick, for 🧭 */.catch(() => ({ ok: false, error: "HTTP " + r.status })); };
     let j;
     try { j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task("💬 " + (((S.speaks || {})[name]) || name) + " is typing", go) : await go(); } catch (e) { j = { ok: false, error: e.message || String(e) }; }
     me.thinking = false; me.at = Date.now();
@@ -483,6 +491,7 @@
     else if (j && j.need === "llm") { Object.assign(me, { text: "🧠 " + (j.error || name + " has no LLM of its own yet"), need: name, ask: t }); say(""); }
     else { me.text = "⚠ " + ((j && j.error) || "no answer"); say(name + " did not answer", true); }
     S.busy = false; if (key === convo()) paint();
+    if (j && j.ok && st.spoke && root.H3TalkStream) { const rest = root.H3TalkStream.sentences(st.last + "\n", st.said).said.join(" "); if (rest && voicedQ()) root.H3CharVoice.say(name, rest); j.spoken = true; }   // 3.447.0
     if (j && j.ok && root.H3Roleplay) root.H3Roleplay.react(j.name || name, j);   // 3.421.0: 🎭 its voice + its sounds
     if (j && j.ok && j.handoff) handOff(me, j, t, hop);          // 3.407.0: 🤝 the specialist carries on
     else if (j && j.ok && j.design) design(me, j, key);          // 3.407.0: 🎨 Kevin designs it

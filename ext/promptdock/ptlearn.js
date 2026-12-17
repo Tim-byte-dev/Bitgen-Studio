@@ -89,8 +89,8 @@
     const os = T.set; T.set = (n) => { os(n); root.setTimeout(badge, 50); };
     const ot = T.talkWith; T.talkWith = (n) => { ot(n); root.setTimeout(badge, 50); };   // 3.344.0: 💬 on a card picks it inside pttalk.js (not through set)
     const orig = T.route;
-    T.route = async (t) => {
-      const r = await orig(t);
+    T.route = async (t, o) => {
+      const r = await orig(t, o);   // 3.447.0: o (onText - the stream) passed on
       const n = who();
       if (r && n && !/^⚠/.test(r.text || "")) {
         count[n] = (count[n] || 0) + 1;

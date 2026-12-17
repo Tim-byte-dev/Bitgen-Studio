@@ -84,7 +84,7 @@
   function react(name, j) {
     if (!on() || !j) return Promise.resolve([]);
     const text = unspoken(j.reply != null ? j.reply : j.text), voiced = !!(root.H3CharVoice && root.H3CharVoice.on && root.H3CharVoice.on());
-    if (voiced && text && name) root.H3CharVoice.say(name, text);
+    if (voiced && text && name && !j.spoken) root.H3CharVoice.say(name, text);   // 3.447.0: already said sentence by sentence as it streamed
     return sounds(j.sfx || [], voiced);
   }
   /** the 🎭 switch for a bar */

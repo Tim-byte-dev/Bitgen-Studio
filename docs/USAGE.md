@@ -15885,6 +15885,17 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 💬 Answers as they are written - and Kevin's video fixed again (3.447.0)
+
+- **Streaming**: a character's answer in the prompt chat and the ✨ quick prompt now shows **as the model writes it** - the first words
+  in about a second instead of after the whole answer. Lines bitGen acts on (DESIGN:, SHOT:, OWN: …) never show, not even half written.
+- With **🎭 on** (and 🔊), the character **starts speaking at its first finished sentence** while the rest is still coming - each
+  sentence once, *actions* not spoken, nothing said twice. An answer that uses 🌐 web search or 🗺 maps still arrives in one piece.
+- Faster still: put the model's **MTP file** beside it in llm-models (for Qwen3.8-27B: `mtp-Qwen3.8-27B-Q4_0.gguf` from the same
+  Hugging Face folder) - bitGen pairs them by name and the model writes more words a second.
+- **🎥 videos**: a quote around how the character LOOKS is never spoken any more - only words after *says / asks / tells*, else its
+  own line to you; the video's prompt no longer carries the look lines (the photo it starts from carries the look); 8 - 15 s.
+
 ## 🎥 A character's video says its line and stops (3.446.0)
 
 - A character's 🎥 video selfie (or the video you film of them) used to carry its spoken line in the middle of the prompt, with the

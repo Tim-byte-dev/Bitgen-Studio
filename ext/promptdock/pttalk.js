@@ -80,11 +80,13 @@
   }
   /** talk to the picked character: -> {text, who} for the chat (null = no character picked) */
   let pending = null;           // 3.407.0: {from, hop} for the next route() - a hand-off's second ask
-  async function route(t) {
+  async function route(t, o) {
     const n = who(); if (!n) return null;
     const T = (turns[n] = turns[n] || []);
     const pf = pending; pending = null;
-    const go = () => api("/api/characters/talk", Object.assign({ name: n, text: t, turns: T.slice(-12), immersive: !!(root.H3Roleplay && root.H3Roleplay.on()) }, pf && pf.from ? { from: pf.from } : {}));   // 3.421.0: 🎭
+    const body = Object.assign({ name: n, text: t, turns: T.slice(-12), immersive: !!(root.H3Roleplay && root.H3Roleplay.on()) }, pf && pf.from ? { from: pf.from } : {});   // 3.421.0: 🎭
+    // 3.447.0 (Tim: "yes please build the streaming"): o.onText(the words so far) as the model writes them (static/talkstream.js)
+    const go = () => (o && typeof o.onText === "function" && root.H3TalkStream ? root.H3TalkStream.post("/api/characters/talk", body, o.onText) : api("/api/characters/talk", body));
     const j = root.H3Busy && root.H3Busy.task ? await root.H3Busy.task(`💬 ${speaks(n)} is typing`, go) : await go();
     if (j.speaks) SPEAKS[j.name || n] = j.speaks;
     if (!j.ok) { if (j.need === "llm") { fillLlm(); const s = $("chatTalkLlm"); if (s) s.focus(); } return { text: "⚠ " + (j.error || "no answer"), who: n, speaks: speaks(n) }; }
