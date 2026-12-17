@@ -15885,6 +15885,17 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🌐 Kevin edits the websites in your project (3.440.0)
+
+- **Where**: a website Kevin may change is a folder in your project - `projects/<project>/websites/<site>/` (html, css, js, php …).
+  Put a copy of your site there; he **never changes a live site** on the internet.
+- **Ask him**: *"change the heading of the Cafe website to Fresh bread daily"* - his 🎯 goal reads the page, writes it (only what you asked),
+  then **checks** it as a careful designer would: a title on every page, one main heading, the language, phones (viewport), alt text on
+  pictures, broken links and missing files. The goal card shows **🌐 open the page** - the page as it is now (a `.php` page is shown as text).
+- **Undo**: every change keeps the file's old version (the last 40, in the site's `.history`); ask him to put it back.
+- **A website made with 🌐 Build Me a Website** is rebuilt from the editor's pages, so he edits a **copy** of it in `websites/`.
+- After reading a web page in the same answer he may not change the website (a page could tell him to).
+
 ## 🤳 Selfies when you ask - and of their own with 💌 on (3.439.0)
 
 - **Ask in words**: *"send me a pic"*, *"a selfie please"*, *"can I see a picture?"* - after the character answers, its **🤳 starts in the

@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.440.0", "sites-kevin", "test-sites440-ui runs Kevin's goal with stand-in models calling the real site tools; how well a real LLM edits a real site - for a person");
+  M("3.440.0", "sites-undo", "test-sites440 checks undo in lib/localSites.js; that a real LLM chooses site_undo when asked - for a person");
+  M("3.440.0", "sites-built", "test-sites440 checks the copy of a built site; that a real LLM uses from - for a person");
   M("3.439.0", "shots-asked", "test-shots439-ui sends the words through the real talk(); the renders need ComfyUI - for a person");
   M("3.439.0", "shots-own", "test-shots439(-ui) checks the rules with a stand-in LLM; whether a real model chooses well - for a person");
   M("3.438.0", "char-album", "test-album438-ui opens the album from the words and clicks through it; real shots need ComfyUI - for a person");

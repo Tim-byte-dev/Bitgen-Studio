@@ -17,7 +17,8 @@
   const MARK = { todo: "○", doing: "⏳", done: "✓", failed: "✗", skipped: "–" };
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   /** 3.434.0: a print PDF's address in a step's words -> a link that opens it (Kevin's print file, lib/editorAgentTools.js editor_print_pdf) */
-  const linkPdf = (h) => String(h).replace(/(\/api\/dtp\/file\/[^\s<&"]+)/g, '<a href="$1" target="_blank" rel="noopener">📄 open the print PDF</a>');
+  const linkPdf = (h) => String(h).replace(/(\/api\/dtp\/file\/[^\s<&"]+)/g, '<a href="$1" target="_blank" rel="noopener">📄 open the print PDF</a>')
+    .replace(/(\/api\/localsites\/[^\s<&"]+\.html?)/g, '<a href="$1" target="_blank" rel="noopener">🌐 open the page</a>');   // 3.440.0: a local website's preview
   /** one step's line in the card */
   function stepHtml(s, i, current) {
     const st = s.status || "todo", col = st === "done" ? "#7bd88f" : st === "failed" ? "#ff8a80" : st === "doing" ? "var(--tiger,#f59e2c)" : "#8a94a6";
