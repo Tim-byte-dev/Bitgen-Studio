@@ -59,7 +59,7 @@
     const log = $("chatlog"); const d = doc.createElement("div");
     d.className = "goalcard"; d.style.cssText = "border:1px solid var(--line,#3a342a);border-left:3px solid var(--tiger,#f59e2c);border-radius:8px;padding:8px 10px;margin:6px 0;font-size:.95em";
     d.innerHTML = `<div style="display:flex;gap:6px;align-items:center"><b style="flex:1">${who ? "🎨 " + esc(who) + " · " : "🎯 "}<span class="gtitle"></span></b><span class="gstat" style="opacity:.7"></span>`
-      + `<button type="button" class="ghost gstop" title="Stop after the step that is running">⏹ Stop</button></div><div class="gcouncil" style="margin-top:6px;display:none;font-size:.9em;border-left:2px solid #8a7be0;padding-left:6px"></div><div class="gsteps" style="margin-top:6px"></div>`
+      + `<button type="button" class="ghost gstop" title="Stop after the step that is running">⏹ Stop</button></div><div class="gcouncil" style="margin-top:6px;display:none;font-size:.9em;border-left:2px solid #8a7be0;padding-left:6px"></div><div class="grecipe" style="display:none;margin-top:4px;font-size:.88em;opacity:.8"></div><div class="gsteps" style="margin-top:6px"></div><div class="gkeep" style="display:none;margin-top:6px"></div>`
       + `<div class="gnote" style="display:flex;gap:4px;margin-top:6px"><input type="text" class="gnotein" placeholder="A note for the next step…" style="flex:1;min-width:0"><button type="button" class="ghost gnotebtn" title="Give this note to the next step">✎ Note</button></div>`;
     if (log) { log.appendChild(d); log.scrollTop = log.scrollHeight; }
     return d;
@@ -75,6 +75,21 @@
       d.dataset.said = String(T.length);
     }
     d.querySelector(".gsteps").innerHTML = v.plan.length ? v.plan.map((s, i) => stepHtml(s, i, v.current)).join("") : '<span style="opacity:.7">⏳ planning…</span>';
+    const gr = d.querySelector(".grecipe");                              // 3.442.0 📒: started from a recipe / keep this one as a recipe
+    if (gr) { gr.style.display = v.recipe ? "" : "none"; gr.textContent = v.recipe ? `📒 started from the recipe ${v.recipe.name}` : ""; }
+    const gk = d.querySelector(".gkeep");
+    if (gk && v.ended && (v.keepable || v.kept) && !gk.dataset.done) {
+      gk.style.display = "";
+      if (v.kept) { gk.dataset.done = "1"; gk.innerHTML = `<span style="opacity:.8">📒 kept as the recipe <b>${esc(v.kept)}</b> - a similar goal starts from it (Settings ▸ Skills to change it)</span>`; }
+      else if (!gk.querySelector("button")) {
+        gk.innerHTML = '<button type="button" class="ghost gkeepbtn" title="This worked - keep it as a recipe: the next similar goal starts from these steps (a skill of yours, in Settings ▸ Skills)">📒 Keep as a recipe</button>';
+        gk.querySelector("button").onclick = async () => {
+          const b = gk.querySelector("button"); b.disabled = true;
+          try { const k = await api("/api/agent/goal/" + encodeURIComponent(v.id) + "/recipe", {}); v.kept = k.name; gk.dataset.done = ""; draw(d, v); if (root.appNote) root.appNote("📒 kept as the recipe " + k.name); }
+          catch (e) { b.disabled = false; if (root.appNote) root.appNote("📒 " + (e.message || e)); }
+        };
+      }
+    }
     const live = !v.ended; d.querySelector(".gstop").style.display = live ? "" : "none"; d.querySelector(".gnote").style.display = live ? "flex" : "none";
   }
   /** a chat message as a goal -> the reply text (H3ChatRoutes entry: null = not a goal) */

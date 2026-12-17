@@ -15885,6 +15885,16 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📒 Recipes - a goal that worked, kept for next time (3.442.0)
+
+- When a 🎯 goal finishes well (every step done, its worker happy with it, the 🏛 critic - if used - says it is met), its card shows
+  **📒 Keep as a recipe**. Nothing is kept unless you click it.
+- A recipe is one of **your skills** (Settings ▸ Skills): the goal, who did it, the steps with their checks, and what the worker found when he
+  looked it over ("watch for"). Read it, change it or delete it there.
+- The next **similar** goal (the same kind of job - other details) **starts from the recipe**: its card says *"📒 started from the recipe …"*
+  and the plan keeps what fits and changes the details. A different kind of goal starts fresh.
+- Recipes are words only - they never run anything themselves; the plan still does each step with bitGen's tools.
+
 ## 🔍 Kevin looks over his own work before it is done (3.441.0)
 
 - When Kevin (or another character) has done every step of his 🎯 goal, he does not call it done straight away: the card says

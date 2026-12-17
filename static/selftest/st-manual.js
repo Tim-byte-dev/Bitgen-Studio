@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.442.0", "recipe-keep", "test-recipes442-ui clicks 📒 Keep as a recipe on a goal run with a stand-in model; a real job kept - for a person");
+  M("3.442.0", "recipe-use", "test-recipes442(-ui) checks the planner gets the recipe; whether a real model follows it well - for a person");
   M("3.441.0", "self-look", "test-self441-ui runs Kevin's goal with a stand-in LLM saying FIX then GOOD; how honest a real model is about its own work - for a person");
   M("3.441.0", "self-honest", "whether a real LLM catches a missed detail - for a person");
   M("3.440.0", "sites-kevin", "test-sites440-ui runs Kevin's goal with stand-in models calling the real site tools; how well a real LLM edits a real site - for a person");
