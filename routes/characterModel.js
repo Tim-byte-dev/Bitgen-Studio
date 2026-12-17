@@ -31,13 +31,19 @@ function mount(app) {
     try {
       const C = require("../lib/characters"), p = C.readProfile(String(req.query.name || ""), req.query.project || undefined);
       if (!p) throw Object.assign(new Error("no character " + req.query.name), { status: 404 });
-      const own = RM().modName(p.name), dir = modsDir();
-      const mods = allMods(dir).map((m) => Object.assign(m, { own: m.name === own || m.name.startsWith(own + "_") || m.name.split("/").pop() === own }))
-        .sort((a, b) => (b.own - a.own) || a.name.localeCompare(b.name));
+      const dir = modsDir(), num = (m) => RM().modNumber(p.name, m);
+      // 3.452.3: theirs = <name>_<n> (newest first) or the old bitgen_<name>
+      // 3.453.0: theirs kept in their own folder (characters/<id>/refmods - lib/refmodStore.js) listed too, as "<id>/refmods/<name>"
+      const mods = require("../lib/refmodStore").listOwn(p.name, req.query.project || undefined).map((m) => Object.assign(m, { own: true }))
+        .concat(allMods(dir).map((m) => Object.assign(m, { own: RM().isOwn(p.name, m.name) })))
+        .sort((a, b) => (b.own - a.own) || (num(b.name) - num(a.name)) || a.name.localeCompare(b.name));
       if (p.refmod && !mods.some((m) => m.name === p.refmod)) mods.unshift({ name: p.refmod, own: true, size: 0, missing: true });   // set but not in the folder (another ComfyUI?)
       res.json({ ok: true, name: p.name, current: p.refmod || "", mods, dir });
     } catch (e) { send(res, e); }
   });
+  // 3.453.0: bitGen's `bitgen_refmods:` section in ComfyUI's extra_model_paths.yaml, so a ComfyUI started from now on reads characters'
+  // own RefMod folders (lib/refmodStore.js - written once, kept as it is after that)
+  setImmediate(() => { try { require("../lib/refmodStore").ensureYaml(); } catch (e) { /* no local ComfyUI */ } });
   app.post("/api/characters/refmods", express.json(), (req, res) => {
     const b = req.body || {};
     try {

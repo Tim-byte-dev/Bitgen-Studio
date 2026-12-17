@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.453.0", "refmod-charfolder", "test-refmodstore453 checks the yaml, the move, the fall-back and forget against a stand-in ComfyUI; a real ComfyUI restart + extraction + H3 render - for a person");
+  M("3.452.3", "refmod-numbered", "test-refmodname4523 checks the numbering and the create route's mod name; a real extraction landing as riley_2 - for a person");
   M("3.452.2", "refmod-dropdown", "test-refmods4522(-ui) check the list, the pick and none; that a real H3 video rides the picked RefMod - for a person");
   M("3.452.1", "refmod-pack", "test-refmod4521 checks the graph against the pack's required inputs; a real extraction in ComfyUI - for a person");
   M("3.452.0", "dataset-view", "test-452-ui clicks through the dialog (stand-ins for the RefMod job); a real RefMod - for a person");

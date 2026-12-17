@@ -404,7 +404,7 @@
     const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : n ? Math.max(1, Math.round(n / 1024)) + " KB" : "");
     const fillRm = async () => {
       try { const r = await api(`/api/characters/refmods?name=${q(S.name)}`);
-        rmSel.innerHTML = `<option value="">— none —</option>` + (r.mods || []).map((x) => `<option value="${esc(x.name)}"${x.name === r.current ? " selected" : ""}>${x.own ? "★ " : ""}${esc(x.name)}${x.missing ? " (not in ComfyUI's refmods folder)" : x.size ? " · " + kb(x.size) : ""}</option>`).join("");
+        rmSel.innerHTML = `<option value="">— none —</option>` + (r.mods || []).map((x) => `<option value="${esc(x.name)}"${x.name === r.current ? " selected" : ""}>${x.own ? "★ " : ""}${esc(x.base || x.name)}${x.folder ? " (their folder)" : ""}${x.missing ? " (not in ComfyUI's refmods folder)" : x.size ? " · " + kb(x.size) : ""}</option>`).join("");
         rmSel.title = (r.mods || []).length ? `${r.mods.length} RefMod${r.mods.length === 1 ? "" : "s"} in ${r.dir || "ComfyUI's models/refmods"} - theirs marked ★. Their MiniMax H3 videos ride the one picked` : `No RefMods in ${r.dir || "ComfyUI's models/refmods"} yet - 🗂 ▸ 🧬 Create RefMod makes one from their dataset`;
       } catch (e) { rmSel.innerHTML = `<option value="">— none —</option>`; said("⚠ RefMods: " + e.message, true); }
     };

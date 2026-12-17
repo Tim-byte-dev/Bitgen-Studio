@@ -15885,6 +15885,23 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🧬 A character's RefMods live in its own folder (3.453.0)
+
+- A new RefMod is kept in the character's own folder - characters/<its folder>/refmods/riley_2.safetensors - so it goes
+  with the character (copy, back up or delete the character and its RefMods go too). ComfyUI still makes it in
+  models/refmods; bitGen moves it once it has landed.
+- For ComfyUI to read those folders bitGen adds a short bitgen_refmods section to ComfyUI's extra_model_paths.yaml (models/refmods
+  stays first, so every other RefMod is saved where it always was). **Restart ComfyUI once** after updating. Until then a new
+  RefMod stays in models/refmods and works as before - the message says so.
+- 🎨 Their model ▸ RefMod lists the ones in their folder too. RefMods made before stay where they are and still work.
+
+## 🧬 Each new RefMod gets its own number (3.452.3)
+
+- A character's 🧬 Create RefMod now saves as their name plus a number - riley_1, then riley_2, riley_3 … - one past the
+  highest already in ComfyUI's models/refmods, so a new extraction never writes over an older one. Before, every one was
+  bitgen_riley and the last replaced the one before. The new one becomes theirs when it lands; the 🎨 Their model ▸ RefMod
+  dropdown lists them newest first, so going back to an older one is one pick. Old bitgen_<name> mods still count as theirs.
+
 ## 🧬 Pick a character's RefMod (3.452.2)
 
 - ✏ a character ▸ 🧬 ▸ 🎨 Their model has a RefMod dropdown under Video style. It lists every RefMod in ComfyUI's

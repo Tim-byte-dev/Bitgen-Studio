@@ -3895,8 +3895,8 @@
                   .then(function (a) {
                     if (a && a.ok) {
                       if (chProfiles[name]) chProfiles[name].refmod = a.mod;
-                      el("chDlgMsg").textContent = "🧬 " + a.mod + " extracted ("
-                        + a.size + ") — H3_Video_Ref renders now ride the mod";
+                      el("chDlgMsg").textContent = "🧬 " + String(a.mod).split("/").pop() + " extracted ("
+                        + a.size + ") — H3_Video_Ref renders now ride the mod" + (a.note ? " · " + a.note : "");   // 3.453.0: where it is kept
                       refresh();
                     } else el("chDlgMsg").textContent =
                       (a && a.error) || "the mod did not land — see the job log";

@@ -1818,6 +1818,8 @@ Precise drawing with constraints, measuring, CAD files, and parametric 3D bodies
 - **🗂 View a character's dataset** — large tiles of every picture, video and sound, captions edited in place, add / take out, 🧬 Create RefMod; ai-toolkit installs on Python 3.13+ PCs (it gets its own Python 3.12)
 - **🧬 RefMod extraction fixed** — fits the RefMod node pack ComfyUI really has (its new required settings were missing, so every extraction was refused)
 - **🧬 Pick a character's RefMod** — a dropdown under Video style in 🎨 Their model lists every RefMod, theirs first
+- **🧬 Numbered RefMods** — each new one is saved as the character's name + a number (riley_1, riley_2 …), never over the last
+- **🧬 RefMods in the character's folder** — each new one is kept with the character (characters/<name>/refmods); restart ComfyUI once
 - **🕘 Times on a talk** — "12:50 : Sam", "yesterday at 12:50 : Sam", "15 Dec 2026 12:50 : Sam"
 - **Basic Settings ▸ every text encoder** — the dropdown lists all of ComfyUI's text encoders; the same encoder in another precision is swapped in, a different one is refused with the reason
 - **🧺 Shopping list + 📦 inventory** — for 🏠 Home and each business, kept apart (Home is never in any books): items with on hand, reorder level and ♥; − used / ＋ bought; 📋 stocktake; an item that drops to its reorder level goes on the shopping list by itself; tick a line when it is bought and its quantity comes in; the same list on the phone app (🗂 Sam ▸ 🧺 List) to tick off in the shop. *Where:* 📒 Accounts ▸ 🧺 Shopping / 📦 Inventory. *Since:* 3.391.0

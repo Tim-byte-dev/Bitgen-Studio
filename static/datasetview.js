@@ -102,7 +102,7 @@
           clearInterval(S.poll);
           if (j.status !== "done") { say(`⚠ the RefMod ${j.status} - the Queue has the log`, true); return; }
           const a = await (await fetch(`/api/characters/${q(S.name)}/refmod/adopt`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mod: d.mod }) })).json();
-          if (a && a.ok) { S.refmod = a.mod; say(`🧬 ${a.mod} made (${a.size}) - H3_Video_Ref renders of ${S.name} now ride it`); paint(); try { if (root.bgCharacters) root.bgCharacters.refresh(); } catch (e) { /* fine */ } }
+          if (a && a.ok) { S.refmod = a.mod; say(`🧬 ${String(a.mod).split("/").pop()} made (${a.size}) - H3_Video_Ref renders of ${S.name} now ride it${a.note ? " · " + a.note : ""}`, !!a.restart); paint(); try { if (root.bgCharacters) root.bgCharacters.refresh(); } catch (e) { /* fine */ } }
           else say("⚠ " + ((a && a.error) || "the mod did not land - see the job log"), true);
         } catch (e) { /* try again next tick */ }
       }, 2000);

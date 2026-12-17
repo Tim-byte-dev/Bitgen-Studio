@@ -78,9 +78,9 @@ check("routes: extraction queues a mode:'graph' job from the DATASET walk (root 
 check("routes: adoption VERIFIES the safetensors landed before the profile remembers it (the harvest rule)",
       RT.includes('app.post("/api/characters/:name/refmod/adopt"')
       && (() => { const i = RT.indexOf("refmod/adopt");
-                  const s = RT.slice(i, i + 1600);
-                  return /fs\.existsSync\(p\)/.test(s)
-                      && s.includes("prof.refmod = mod;"); })());
+                  const s = RT.slice(i, i + 2600);   // 3.453.0: the mod may move into the character's folder first (placed.mod)
+                  return /fs\.existsSync\(p\)/.test(s) && s.indexOf("fs.existsSync(p)") < s.indexOf("prof.refmod = ")
+                      && /prof\.refmod = (mod|placed\.mod);/.test(s); })());
 check("routes: forget clears the profile and best-effort removes the file",
       RT.includes('app.delete("/api/characters/:name/refmod"')
       && RT.includes('prof.refmod = "";'));

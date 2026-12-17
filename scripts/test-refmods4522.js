@@ -9,7 +9,7 @@ const ok = (c, m, got) => { if (c) { pass++; console.log("PASS", m); } else { fa
   const CO = require(path.join(ROOT, "lib/comfy")), keep = CO.comfyCfg;
   const cdir = fs.mkdtempSync(path.join(os.tmpdir(), "rm4522-")), md = path.join(cdir, "models", "refmods");
   fs.mkdirSync(path.join(md, "people"), { recursive: true });
-  for (const f of ["bitgen_rm4522_riley.safetensors", "bitgen_rm4522_riley_v2.safetensors", "bitgen_kevin.safetensors", "people/jazz_singer.safetensors", "notes.txt"]) fs.writeFileSync(path.join(md, f), Buffer.alloc(2048));
+  for (const f of ["bitgen_rm4522_riley.safetensors", "rm4522_riley_2.safetensors", "bitgen_kevin.safetensors", "people/jazz_singer.safetensors", "notes.txt"]) fs.writeFileSync(path.join(md, f), Buffer.alloc(2048));
   CO.comfyCfg = () => Object.assign({}, keep(), { dir: cdir });
   const C = require(path.join(ROOT, "lib/characters")), NM = "Rm4522 Riley";
   try { C.remove(NM); } catch (e) { /* none */ }
@@ -18,11 +18,11 @@ const ok = (c, m, got) => { if (c) { pass++; console.log("PASS", m); } else { fa
     const R = {}; require(path.join(ROOT, "routes/characterModel.js")).mount({ get(u, ...f) { R["GET " + u] = f.pop(); }, post(u, ...f) { R["POST " + u] = f.pop(); } });
     const call = (k, req) => new Promise((res) => { let st = 200; const r = { status(s) { st = s; return r; }, json(j) { res(Object.assign({ _st: st }, j)); } }; R[k](req, r); });
     let j = await call("GET /api/characters/refmods", { query: { name: NM } });
-    ok(j.ok && j.current === "bitgen_kevin" && j.mods.map((m) => (m.own ? "★" : "") + m.name).join() === "★bitgen_rm4522_riley,★bitgen_rm4522_riley_v2,bitgen_kevin,people/jazz_singer",
+    ok(j.ok && j.current === "bitgen_kevin" && j.mods.map((m) => (m.own ? "★" : "") + m.name).join() === "★rm4522_riley_2,★bitgen_rm4522_riley,bitgen_kevin,people/jazz_singer",
       "every RefMod in ComfyUI's models/refmods (its subfolder too, not the .txt), hers first (★); the one she rides now", j.mods);
     ok(j.mods.every((m) => m.size === 2048), "…with their sizes");
-    j = await call("POST /api/characters/refmods", { body: { name: NM, mod: "bitgen_rm4522_riley_v2" } });
-    ok(j.ok && j.current === "bitgen_rm4522_riley_v2" && C.readProfile(NM).refmod === "bitgen_rm4522_riley_v2", "a pick: saved as her profile's refmod (what her H3 videos ride)");
+    j = await call("POST /api/characters/refmods", { body: { name: NM, mod: "rm4522_riley_2" } });
+    ok(j.ok && j.current === "rm4522_riley_2" && C.readProfile(NM).refmod === "rm4522_riley_2", "a pick: saved as her profile's refmod (what her H3 videos ride)");
     j = await call("POST /api/characters/refmods", { body: { name: NM, mod: "people/jazz_singer" } });
     ok(C.readProfile(NM).refmod === "people/jazz_singer", "…one in a subfolder too");
     j = await call("POST /api/characters/refmods", { body: { name: NM, mod: "" } });

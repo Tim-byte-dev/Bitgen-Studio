@@ -1604,8 +1604,12 @@ function mount(app) {
       + "sheets first (everything a character gains lands there)" });
     let built;
     try {
+      // 3.452.3: <name>_<n> - a new mod each time (n past the highest already in ComfyUI's models/refmods)
+      const cdirN = comfy.comfyCfg().dir;
+      const modN = refmods.nextModName(name, [cdirN ? path.join(path.isAbsolute(cdirN) ? cdirN : path.join(core.BASE, cdirN), "models", "refmods") : "",
+        require("../lib/refmodStore").ownDir(name, b.project).dir], prof.refmod);   // 3.453.0: their folder's count too
       built = refmods.extractGraph(name, files,
-        { description: [prof.subtype, prof.color, prof.notes]
+        { name: modN, description: [prof.subtype, prof.color, prof.notes]
             .filter(Boolean).join(", ").slice(0, 300) });
     } catch (e) { return res.status(400).json({ error: String(e.message || e) }); }
     const notes = [];
@@ -1638,7 +1642,7 @@ function mount(app) {
    *  landed in ComfyUI's models/refmods (an extraction whose only proof is
    *  a green job is a mod that may not exist — the harvest rule), then the
    *  profile remembers it. */
-  app.post("/api/characters/:name/refmod/adopt", (req, res) => {
+  app.post("/api/characters/:name/refmod/adopt", async (req, res) => {
     const b = req.body || {};
     const name = req.params.name;
     const prof = chars.readProfile(name, b.project);
@@ -1648,16 +1652,21 @@ function mount(app) {
     if (!cdir) return res.status(400).json({ error:
       "cannot verify the mod — no ComfyUI folder is configured or "
       + "discovered (Settings → ComfyUI)" });
-    const p = refmods.modPath(path.isAbsolute(cdir) ? cdir
+    let p = refmods.modPath(path.isAbsolute(cdir) ? cdir
       : path.join(core.BASE, cdir), mod);
+    // 3.453.0: or beside main.py (a portable ComfyUI whose main.py is one folder down - ComfyUI's own models folder)
+    if (!fs.existsSync(p)) { const alt = path.join(require("../lib/refmodStore").comfyRefmods(), mod + ".safetensors"); if (fs.existsSync(alt)) p = alt; }
     if (!fs.existsSync(p)) return res.status(404).json({ error:
       `the extraction finished but ${p} is not there — check the job log; `
       + "the pack may have refused the save (budget_policy) or ComfyUI "
       + "runs from a different folder" });
-    prof.refmod = mod;
+    const size = (fs.statSync(p).size / 1024).toFixed(1) + " KB";
+    // 3.453.0 (Tim: "can we keep the refmods in the characters folder?"): moved into characters/<id>/refmods when ComfyUI can load it there
+    let placed = { mod, path: p, kept: false, note: "" };
+    if (!/[\\/]/.test(mod)) { try { placed = await require("../lib/refmodStore").placeOwn(name, mod, b.project, p); } catch (e) { placed.note = "kept in ComfyUI's models/refmods (" + e.message + ")"; } }
+    prof.refmod = placed.mod;
     chars.writeProfile(prof, b.project);
-    res.json({ ok: true, mod, path: p,
-               size: (fs.statSync(p).size / 1024).toFixed(1) + " KB" });
+    res.json({ ok: true, mod: placed.mod, path: placed.path, size, kept: placed.kept, note: placed.note, restart: !!placed.restart });
   });
 
   app.delete("/api/characters/:name/refmod", (req, res) => {
@@ -1670,10 +1679,8 @@ function mount(app) {
     // best-effort file removal — we made it, we may remove it; a locked or
     // missing file never fails the forget
     try {
-      const cdir = comfy.comfyCfg().dir;
-      if (mod && cdir) fs.rmSync(refmods.modPath(
-        path.isAbsolute(cdir) ? cdir : path.join(core.BASE, cdir), mod),
-        { force: true });
+      const f = mod ? require("../lib/refmodStore").resolve(mod) : "";   // 3.453.0: in their folder or ComfyUI's models/refmods
+      if (f) { fs.rmSync(f, { force: true }); fs.rmSync(f.replace(/\.safetensors$/, ".json"), { force: true }); }
     } catch { /* the profile is the truth */ }
     res.json({ ok: true, forgot: mod });
   });
