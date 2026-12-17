@@ -364,7 +364,11 @@
       + `<label style="font-size:11px">weight <input class="mlw" type="number" step="0.05" min="-4" max="4" value="${esc(l.weight == null ? 0.8 : l.weight)}" style="width:58px"></label>`
       + `<select class="mlkind" aria-label="For">${Object.keys(KIND_LABEL).map((k) => `<option value="${k}"${(l.kind || "both") === k ? " selected" : ""}>${KIND_LABEL[k]}</option>`).join("")}</select>`
       + `<input class="mltrig" type="text" value="${esc(l.trigger || "")}" placeholder="trigger words" title="The words the LoRA was trained on - added to the prompt when it rides" style="width:140px">`
-      + `<button type="button" class="ghost gbtn mlrm" title="Remove this LoRA" aria-label="Remove">✕</button></div>`;
+      + `<button type="button" class="ghost gbtn mlrm" title="Remove this LoRA" aria-label="Remove">✕</button>`
+      // 3.451.2: its family (it rides only on renders of it) and a file ComfyUI does not have under that name
+      + (l.familyLabel ? `<span class="mlfam dim" style="flex-basis:100%;font-size:11px">${esc(l.familyLabel)} LoRA - rides only on ${esc(l.familyLabel)} renders (other ${l.kind === "video" ? "styles" : "pictures and videos"} leave it out)</span>` : "")
+      + (l.found === false ? `<span class="mlmiss" style="flex-basis:100%;font-size:11px;color:#ff8a80">⚠ ComfyUI has no LoRA called ${esc(l.path)} - a render with it would be refused. Pick it again from the list.</span>` : "")
+      + `</div>`;
   }
   /** 3.426.0: 🎨 their own model - the picture style (the family of models), the checkpoint and the video style that worked best for
    *  them (lib/characterModel.js); a blank one = the prompt docker's / Basic Settings', as before. Saves on change. */

@@ -15885,6 +15885,14 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## ⏱ No more endless "typing…" · 🧬 LoRA warnings (3.451.2)
+
+- An LLM answer now has time limits: its first words within 5 minutes, then never 2 minutes without a word (a whole, unstreamed answer:
+  15 minutes). A model that hangs is stopped with "the LLM did not answer (…)" and the others can talk again - before, one stuck answer
+  kept every character waiting. (Settings file: llm.first_s / idle_s / timeout_s.)
+- ✏ a character ▸ 🧬: each LoRA shows its model family (it rides only on renders of that family), and a LoRA that ComfyUI does not have
+  under that name is flagged "⚠ ComfyUI has no LoRA called …" - pick it again from the list (a render with it would be refused).
+
 ## 🖼 Your reference pictures in a character's shots (3.451.1)
 
 - A picture you put in the reference images now really goes into a character's 🤳 / 🎥 / 📷 / 📹. It was sent, but as *subject 1* - the

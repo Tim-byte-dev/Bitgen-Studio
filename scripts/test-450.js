@@ -135,6 +135,26 @@ const styleId = (n) => (ST.read(core.STYLES_DIR, "video").find((s) => s.name ===
   const RX = fs.readFileSync(path.join(ROOT, "routes/index.js"), "utf8");
   ok(/CL\.fitting\(cl\.loras, videoStyle, "video"\)/.test(RX) && /fitting\(charLoras, style, "image"\)/.test(RX) && /"\[character\] 🧬 " \+ charLoraNote/.test(RX), "/api/generate and /api/genimage filter their LoRAs; the video's log says which were left out");
 
+  // ---- 3.451.2 🧬 each LoRA's family and whether ComfyUI has the file (his log: "Value not in list … flux_2_klein_9B/ccc_klein_9B_1")
+  {
+    const MCm = require(path.join(ROOT, "lib/modelCards")), keepList = MCm.list;
+    MCm.list = () => ({ models: [], loras: [{ cat: "loras", name: "flux_2_klein_9B/ccc_klein_9B_v1.safetensors", family: "flux2" }, { cat: "loras", name: "riley_look.safetensors", family: "" }] });
+    const LN = "Lora4512 " + process.pid; try { C.remove(LN); } catch (e) { /* none */ }
+    C.writeProfile(Object.assign(C.blank(LN), { name: LN, type: "person" }));
+    try {
+      const CLx = require(path.join(ROOT, "lib/characterLoras")), ldir = require(path.join(ROOT, "lib/characterMind")).mindDir(LN); fs.mkdirSync(ldir, { recursive: true });
+      CLx.add(ldir, { for: "self", path: "flux_2_klein_9B/ccc_klein_9B_1.safetensors", weight: 0.8 }); CLx.add(ldir, { for: "self", path: "riley_look.safetensors", weight: 1 });
+      const R = {}; const app = { get(u, ...f) { R["GET " + u] = f.pop(); }, post(u, ...f) { R["POST " + u] = f.pop(); } };
+      require(path.join(ROOT, "routes/characterLoras.js")).mount(app);
+      const j = await new Promise((res) => { const r = { status() { return r; }, json(x) { res(x); } }; R["GET /api/characters/loras"]({ query: { name: LN } }, r); });
+      const k = (j.loras || []).find((l) => /klein/.test(l.path)), mine = (j.loras || []).find((l) => /riley_look/.test(l.path));
+      ok(k && k.found === false && k.family === "flux2" && /flux/i.test(k.familyLabel) && mine && mine.found === true, "🧬 list: the Klein LoRA's family (FLUX.2) and ComfyUI has no file of that name (found false) - riley_look is there", j.loras);
+    } catch (e) { ok(false, "lora list crashed " + (e.stack || e)); }
+    MCm.list = keepList; try { C.remove(LN); } catch (e) { /* gone */ }
+    const cmx = fs.readFileSync(path.join(ROOT, "static/charmind.js"), "utf8");
+    ok(/class="mlmiss"/.test(cmx) && /class="mlfam dim"/.test(cmx), "🧬 rows: \"⚠ ComfyUI has no LoRA called …\" and its family line");
+  }
+
   // ---- 3.451.1 Tim: "the reference docker images are being ignored" - its LLM is told about his pictures
   const yl = S.yoursLines([{ n: 1, name: "my_sofa_4503.png", desc: "", role: "person" }, { n: 2, name: "x.png", desc: "her red handbag", role: "object" }]);
   ok(/TIM'S OWN PICTURES[\s\S]*<Picture 1>: my sofa\n<Picture 2>: her red handbag \(object\)/.test(yl) && S.yoursLines([]) === "", "yoursLines: each of Tim's pictures by its number - his words for it, else its file name - and its type", yl);

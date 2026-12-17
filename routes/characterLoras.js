@@ -21,7 +21,15 @@ function mount(app) {
     // 3.425.0: 🎓 a finished training job's LoRA goes into the list by itself (lib/characterTrain.js sync); what can be trained from
     let training = [], sources = [];
     try { const T = require("../lib/characterTrain"); training = T.sync(p.name, project).training; sources = T.sources(p.name, project); } catch (e) { training = []; }
-    return { ok: true, name: p.name, loras: L().list(dir), items, training, sources };
+    // 3.451.2 (Tim's log: "'lora_name': Value not in list … flux_2_klein_9B/ccc_klein_9B_1.safetensors"): each LoRA's model family (it rides
+    // only on renders of that family - 3.450.2) and whether ComfyUI's LoRA list has that file (found: false = re-pick it; null = no list here)
+    let cards = [], lorasKnown = null;
+    try { const d = require("../lib/modelCards").list(); cards = (d.models || []).concat(d.loras || []); if ((d.loras || []).length) lorasKnown = new Set(d.loras.map((x) => String(x.name || "").replace(/\\/g, "/").toLowerCase())); } catch (e) { cards = []; }
+    const F = require("../lib/famFilter"), MC = require("../lib/modelCards");
+    const loras = L().list(dir).map((l) => { const pth = String(l.path || "").replace(/\\/g, "/").toLowerCase(), fam = F.info("loras", l.path, cards).family;
+      const found = lorasKnown ? [...lorasKnown].some((n) => n === pth || n.endsWith("/" + pth) || pth.endsWith("/" + n)) : null;
+      return Object.assign({}, l, { family: fam || "", familyLabel: fam && MC.FAMILIES[fam] ? MC.FAMILIES[fam].label : "", found }); });
+    return { ok: true, name: p.name, loras, items, training, sources };
   };
   app.get("/api/characters/loras", (req, res) => { try { const { p, dir } = who(req.query.name, req.query.project); res.json(all(p, dir, req.query.project)); } catch (e) { send(res, e); } });
   app.post("/api/characters/loras", express.json(), (req, res) => {

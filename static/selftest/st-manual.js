@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.451.2", "llm-limit", "test-llmtime4512 stalls a stand-in server; a real hung llama-server - for a person");
+  M("3.451.2", "lora-warn", "test-450 checks the flags with a stand-in LoRA list; your real ComfyUI list - for a person");
   M("3.451.1", "yours-in-shot", "test-450-ui checks the subjects and the ask; how a real render uses your picture - for a person");
   M("3.451.0", "day-talk", "test-451 runs talks and a shot with a stand-in LLM; whether a real model keeps to it - for a person");
   M("3.451.0", "day-box", "test-451-ui types in the 📓 Today box; reading a real day - for a person");
