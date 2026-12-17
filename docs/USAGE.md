@@ -15885,6 +15885,15 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## ⏳ Characters on different models answer in turn (3.449.1)
+
+- Kevin, Riley, Sam and the prompt docker can each have their own 🧠 model, and only one model is loaded at a time. When two of them were
+  asked something at once (a talk, a character's own 💌 / 🤳, a goal, the ✍ idle library descriptions), each stopped the other's model
+  to load its own - neither answered ("typing… 386 s" with the graphics cards idle). Now they take turns: asks for the model that is
+  loaded run side by side; an ask for another model waits until those answers are finished, then its model loads.
+- The ✍ idle library descriptions never change the loaded model any more - they write only for characters whose model is already up.
+- Two asks for a model that is still loading no longer stop each other's start (that also dropped the MTP head).
+
 ## 🏷 Pictures of a thing's states · 🎨 Kevin's built-in layouts (3.449.0)
 
 - **🏷 States** (✏ a character ▸ 🎒 Assets, or 🏠 Home & places): under each 📷 picture of a thing there is now a small box - type

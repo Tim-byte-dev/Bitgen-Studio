@@ -3280,7 +3280,8 @@ const trap = require("../lib/trap");
       file = files[0];
     }
     try {
-      await core.ensureLlama(path.basename(file));
+      // 3.449.1: in turn (lib/llmLease.js) - a pick in the dropdown waits for an answer still being written, never cuts it off
+      await require("../lib/llmLease").run(path.basename(file), () => core.ensureLlama(path.basename(file)));
       const st = core.llamaState();
       res.json({ started: true, file: st.file, ready: st.ready });
     } catch (e) { res.status(400).json({ error: e.message }); }

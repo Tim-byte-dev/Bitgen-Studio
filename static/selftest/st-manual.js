@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.449.1", "llm-turns", "test-lease4491 runs three asks on two stand-in models; real llama-server loads - for a person");
   M("3.449.0", "asset-states", "test-449-ui types the states in the editor; a real video of the open fridge - for a person");
   M("3.449.0", "layouts", "test-layouts449-ui builds all six in the editor; how they look with real backgrounds - for a person");
   M("3.448.0", "web-stream", "test-448-ui feeds the page a stand-in web stream; a real search - for a person");

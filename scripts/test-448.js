@@ -46,7 +46,7 @@ const NAME = "T448 Sam " + process.pid, MINEF = PB.MINE(); let mine0 = null; try
     const g = await new Promise((ok) => H["GET /api/characters/library/due"]({ query: {} }, { status() { return this; }, json: ok }));
     check("GET /api/characters/library/due: the list the idle page picks from", g.ok && g.due.some((d) => d.name === NAME), g);
     const LIsrc = fs.readFileSync(path.join(ROOT, "static", "libidle.js"), "utf8"), CM = fs.readFileSync(path.join(ROOT, "static", "charmind.js"), "utf8");
-    check("the page: every minute one batch (8) for one character while idle; the ☑ beside ✍ in the character editor turns it off", /fetch\("\/api\/characters\/library\/due"\)/.test(LIsrc) && /body: JSON\.stringify\(\{ name: c\.name, max: BATCH \}\)/.test(LIsrc) && LI.BATCH === 8 && LI.TICK_MS === 60000 && /new ones by themselves when bitGen is idle/.test(CM) && /root\.H3LibIdle\.set\(cb\.checked\)/.test(CM));
+    check("the page: every minute one batch (8) for one character while idle; the ☑ beside ✍ in the character editor turns it off", /fetch\("\/api\/characters\/library\/due"\)/.test(LIsrc) && /body: JSON\.stringify\(\{ name: c\.name, max: BATCH(?:, background: true)? \}\)/.test(LIsrc) && LI.BATCH === 8 && LI.TICK_MS === 60000 && /new ones by themselves when bitGen is idle/.test(CM) && /root\.H3LibIdle\.set\(cb\.checked\)/.test(CM));
     /* ---------------- 📖 phrases */
     const book = [{ means: "create a song", also: ["make song", "build song", "write song"] }, { means: "Create a Song", also: "compose song, MAKE SONG" }, { means: "show me your album", also: ["your pics"] }];
     const nb = PBp.normal(book);
