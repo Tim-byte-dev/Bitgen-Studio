@@ -41,8 +41,8 @@ const KEYS = ["moss_image/qwen35_2b_comfy_to_qwen35_9b_moss_ridge.safetensors", 
   const asked = [];
   const fetch = async (u) => { asked.push(u); const cls = decodeURIComponent(u.split("/object_info/")[1]); return { ok: true, json: async () => (OI[cls] ? { [cls]: OI[cls] } : {}) }; };
   const op = await PK.options({ urls: ["http://pod:1/"], fetch, refresh: true });
-  check("options(): the ComfyUI's encoders + the keys its PlatoKeys nodes list -> the Basic Settings list, no note",
-    op.online && op.nodes && op.encoders.length === 2 && op.encoders[0].file === TE && op.note === "" && asked[0] === "http://pod:1/object_info/CLIPLoader", { op, asked });
+  check("options() (3.436.0: EVERY encoder - it was the keyed ones only): the 5 ComfyUI lists, the 2 keyed with their models, no note",
+    op.online && op.nodes && op.encoders.length === 5 && op.keyed === 2 && op.encoders[0].file === TE && op.encoders[0].labels.length === 3 && op.encoders.find((e) => e.file === "clip_l.safetensors").labels.length === 0 && op.note === "" && asked[0] === "http://pod:1/object_info/CLIPLoader", { op, asked });
   const off = await PK.options({ urls: ["http://x:1"], fetch: async () => { throw new Error("down"); }, refresh: true });
   check("…ComfyUI not answering: empty list + a note", !off.online && off.encoders.length === 0 && /not answering/.test(off.note), off);
   check("routes/platoKeys.js: GET /api/platokeys, mounted from routes/index.js (not server.js)", /app\.get\("\/api\/platokeys"/.test(src("routes/platoKeys.js")) && /require\("\.\/platoKeys"\)\.mount\(app\)/.test(src("routes/index.js")));
@@ -54,7 +54,7 @@ const KEYS = ["moss_image/qwen35_2b_comfy_to_qwen35_9b_moss_ridge.safetensors", 
   check("samplers.envOf: BITGEN_TEXT_ENCODER for the worker (scripts/plato_keys_apply.py)", S.envOf({ comfy_sampler: { text_encoder: TE } }).BITGEN_TEXT_ENCODER === TE && !("BITGEN_TEXT_ENCODER" in S.envOf({ comfy_sampler: { sampler: "euler" } })));
   check("page: headerOf carries text_encoder (Style's own = none); teLabel names the styles",
     UI.headerOf({ text_encoder: TE }) === JSON.stringify({ sampler: "", scheduler: "", text_encoder: TE }) && UI.headerOf({ sampler: "", scheduler: "", text_encoder: "" }) === ""
-    && UI.teLabel({ file: TE, labels: ["MOSS-Image", "Krea 2"] }) === TE + "  →  MOSS-Image, Krea 2");
+    && UI.teLabel({ file: TE, labels: ["MOSS-Image", "Krea 2"] }) === TE + "  →  🔑 MOSS-Image, Krea 2");   // 3.436.0: 🔑
   const P = src("static/samplerset.js");
   check("page: #imgTextEnc / #vidTextEnc under the sampler rows, Style's own first, the list from /api/platokeys; sent while picked (Override style or not)",
     /"imgCkptCombo", "imgTextEnc"\]/.test(P) && /"vidModel", "vidTextEnc"\]/.test(P) && /root\.fetch\("\/api\/platokeys"\)/.test(P) && /"— " \+ WORDS\.own\.label \+ " —"/.test(P)

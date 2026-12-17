@@ -38,10 +38,19 @@
     return s || c ? JSON.stringify({ sampler: s, scheduler: c }) : "";
   }
   /** an encoder's option text (pure): the file + the styles a key maps it onto */
-  function teLabel(e) { var f = String((e && e.file) || e || ""); var L = (e && e.labels) || []; return L.length ? f + "  →  " + L.join(", ") : f; }
+  function teLabel(e) { var f = String((e && e.file) || e || ""); var L = (e && e.labels) || []; return L.length ? f + "  →  🔑 " + L.join(", ") : f; }
+  /** 3.436.0: the encoders in two groups - with a 🔑 key (another model's encoder through PlatoKeys), then every other one (a swap where
+      the workflow uses the same encoder in another size / precision) (pure) */
+  function teGroups(list) {
+    var L = list || [], keyed = L.filter(function (e) { return e && e.labels && e.labels.length; }), rest = L.filter(function (e) { return !(e && e.labels && e.labels.length); });
+    var g = [];
+    if (keyed.length) g.push({ label: "🔑 With a key - in place of another model's encoder", items: keyed });
+    if (rest.length) g.push({ label: "Text encoders - for a style that uses the same encoder (another size / precision)", items: rest });
+    return g;
+  }
   /** ComfyUI's list with a kept pick that is not in it (still shown, so it is not lost) (pure) */
   function merge(list, keep) { var L = (list || []).slice(); if (keep && L.indexOf(keep) < 0) L.unshift(keep); return L; }
-  var pure = { kindOfUrl: kindOfUrl, headerOf: headerOf, merge: merge, teLabel: teLabel, BUILTIN: BUILTIN };
+  var pure = { kindOfUrl: kindOfUrl, headerOf: headerOf, merge: merge, teLabel: teLabel, teGroups: teGroups, BUILTIN: BUILTIN };
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
 
   var doc = root.document, LISTS = { samplers: BUILTIN.samplers, schedulers: BUILTIN.schedulers, from: "builtin" }, TES = { encoders: [], note: "" };
@@ -61,7 +70,11 @@
     var o0 = doc.createElement("option"); o0.value = ""; o0.textContent = "— " + WORDS.own.label + " —"; sel.appendChild(o0);
     var L = (TES.encoders || []).slice();
     if (val && !L.some(function (e) { return e.file === val; })) L.unshift({ file: val, labels: [] });
-    L.forEach(function (e) { var o = doc.createElement("option"); o.value = e.file; o.textContent = teLabel(e); sel.appendChild(o); });
+    teGroups(L).forEach(function (g) {   // 3.436.0: every encoder ComfyUI has, in two groups
+      var og = doc.createElement("optgroup"); og.label = g.label;
+      g.items.forEach(function (e) { var o = doc.createElement("option"); o.value = e.file; o.textContent = teLabel(e); og.appendChild(o); });
+      sel.appendChild(og);
+    });
     if (TES.note) { var n = doc.createElement("option"); n.disabled = true; n.value = "__note"; n.textContent = "(" + TES.note + ")"; sel.appendChild(n); }
     sel.value = val || "";
   }
@@ -85,8 +98,9 @@
         + '<label class="f" style="margin:0;display:flex;flex-direction:column;gap:2px;grid-column:1/-1">' + WORDS.textenc.label + ' <select id="' + s[5] + '"></select></label>';
       a.parentNode.insertBefore(row, a);
       fill($(s[1]), LISTS.samplers, K[s[1]] || ""); fill($(s[2]), LISTS.schedulers, K[s[2]] || ""); fillTe($(s[5]), K[s[5]] || "");
-      $(s[5]).title = "A lighter text encoder in place of the style's own (PlatoKeys): MiniMax H3, MOSS-Image, Krea 2 and Z-Image styles load this file and a key that maps it onto their own encoder - faster, less VRAM, close but not the same prompt following. Style's own = as the workflow has it. Used by every " + (s[0] === "image" ? "picture" : "video") + " render while picked (a style it has no key for keeps its own - the job's log says). Keys + Qwen3.5-2B: Settings ▸ Add-ons ▸ 🔑 PlatoKeys.";
+      $(s[5]).title = "Text encoder (3.436.0): every text encoder ComfyUI has. A style whose workflow uses the same encoder in another size or precision loads this one instead (e.g. a bf16 for an int8, a GGUF with ComfyUI-GGUF); a 🔑 one goes in place of another model's encoder through PlatoKeys (MiniMax H3, MOSS-Image, Krea 2, Z-Image). Any other pick: the style's own is kept and the job log says why - a different encoder would only give noise. Style's own = as the workflow has it";
       $(s[5]).addEventListener("change", keep);
+      $(s[5]).addEventListener("mousedown", function () { if (!(TES.encoders || []).length) relistTe(); });   // 3.436.0: empty = ask again
       [s[1], s[2]].forEach(function (id) { $(id).title = "With Override style on, a " + (s[0] === "image" ? "picture" : "video") + " render uses it in every sampler node of the style's workflow that takes it (Style's own = as the workflow has it). A distilled model's fixed steps stay."; $(id).addEventListener("change", keep); });
       n++;
     });
@@ -97,6 +111,8 @@
       if (!j || !Array.isArray(j.encoders)) return;
       TES = { encoders: j.encoders, note: j.encoders.length ? "" : (j.note || "") };
       SPOTS.forEach(function (s) { var e = $(s[5]); if (e) fillTe(e, e.value); });
+      // 3.436.0: ComfyUI started after the page = an empty list until a reload - asked again every 20 s while it does not answer
+      clearTimeout(relistTe._t); if (!j.online) relistTe._t = setTimeout(relistTe, 20000);
     }).catch(function () { /* Style's own stays */ });
   }
   function relist() {

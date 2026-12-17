@@ -97,7 +97,7 @@ check("Style's own (nothing picked): nothing changes, nothing said", PK.apply_te
 g = {"1": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_3_8b_fp8mixed.safetensors", "type": "flux2"}}, "2": {"class_type": "CLIPTextEncode", "inputs": {"clip": ["1", 0]}}}
 g0, said = copy.deepcopy(g), []
 PK.apply_text_encoder("http://x", g, TE, say=said.append, info=INFO)
-check("a style of no PlatoKeys family (FLUX.2): nothing changes, said", g == g0 and "nothing changed" in said[0], said)
+check("a style of no PlatoKeys family (FLUX.2) and another encoder: nothing changes, said (3.436.0 wording: the style's own kept)", g == g0 and "the style's own kept" in said[0] and "qwen_3_8b_fp8mixed" in said[0], said)
 I2 = dict(INFO, official=False, fearn=False)
 g, said = copy.deepcopy(G2), []
 PK.apply_text_encoder("http://x", g, TE, say=said.append, info=I2)

@@ -27,6 +27,34 @@ with open(_RULES_PATH, encoding="utf-8") as _f:
     RULES = json.load(_f)
 _SKIP = re.compile(RULES["skip"], re.I)
 LOADERS = ("CLIPLoader", "CLIPLoaderGGUF")
+# 3.436.0: every text encoder loader a plain swap can reach (the same encoder in another size / precision) - slot names per loader
+SWAP_LOADERS = {"CLIPLoader": ("clip_name",), "CLIPLoaderGGUF": ("clip_name",), "DualCLIPLoader": ("clip_name1", "clip_name2"),
+                "DualCLIPLoaderGGUF": ("clip_name1", "clip_name2"), "TripleCLIPLoader": ("clip_name1", "clip_name2", "clip_name3"),
+                "TripleCLIPLoaderGGUF": ("clip_name1", "clip_name2", "clip_name3"),
+                "QuadrupleCLIPLoader": ("clip_name1", "clip_name2", "clip_name3", "clip_name4")}
+_QUANT = re.compile(r"^(fp\d+|bf16|int\d+|e\dm\d(fn)?(uz)?|scaled|convrot|mixed|nf4|fp4|mxfp\d|nvfp\d|q\d+(k)?(m|s|l|0|1)?|"
+                    r"iq\d+\w*|f16|f32|gguf|quant\w*|pruned|comfy|sft|svdq\w*|w\d+a\d+)$")
+
+
+_ALIAS = {"t5v11xxl": "t5xxl", "googlet5v11xxl": "t5xxl"}
+_FILLER = {"encoder", "enc", "text", "te", "instruct", "it", "model", "only"}
+
+
+def stem(name):
+    """3.436.0: which text encoder a file IS, without its size / precision: qwen3vl_8b_int8_convrot.safetensors and
+    qwen3vl_8b_bf16.safetensors -> qwen3vl8b; umt5_xxl_fp8_e4m3fn_scaled -> umt5xxl; t5xxl_fp16 / t5xxl-Q8_0.gguf -> t5xxl (pure)"""
+    b = re.split(r"[\\/]", str(name or ""))[-1].lower()
+    b = re.sub(r"\.(safetensors|gguf|sft|pt|bin|pth)$", "", b)
+    b = re.sub(r"[-_.](i?q\d+(_k)?(_[0-9a-z]{1,2})?|f16|f32|bf16)$", "", b)      # a GGUF's quant tail: Q8_0, Q4_K_M, IQ3_XS
+    toks = [t for t in re.split(r"[_\-.\s]+", b) if t and t not in _FILLER]
+    keep = []
+    for t in toks:
+        q = re.sub(r"^k$", "", t)
+        if not q or _QUANT.match(q):
+            continue
+        keep.append(t)
+    st = re.sub(r"[^a-z0-9]", "", "".join(keep))
+    return _ALIAS.get(st, st)
 
 
 def norm(name):
@@ -118,8 +146,11 @@ def object_info(base, timeout=15):
         except Exception:                   # noqa: BLE001
             return None
     clip, load, patch, fearn = ask("CLIPLoader"), ask("plato_keys.Load"), ask("plato_keys.PatchCLIP"), ask("PlatosKeyPatchCLIP")
+    gg = ask("CLIPLoaderGGUF")                               # 3.436.0: ComfyUI-GGUF's loader lists the .gguf encoders
     req = ((clip or {}).get("input") or {}).get("required") or {}
     v = {"online": clip is not None, "encoders": _combo(req.get("clip_name")), "types": _combo(req.get("type")),
+         "gguf": bool(gg), "gguf_encoders": _combo((((gg or {}).get("input") or {}).get("required") or {}).get("clip_name")),
+         "gguf_types": _combo((((gg or {}).get("input") or {}).get("required") or {}).get("type")),
          "official": bool(load and patch), "keys": _first_key_combo(load) if load else [],
          "fearn": bool(fearn), "fearn_keys": _first_key_combo(fearn) if fearn else [], "fearn_spec": fearn}
     _INFO[base] = v
@@ -168,9 +199,36 @@ def apply_text_encoder(base, graph, te=None, say=print, info=None):
         return out
     I = info if info is not None else object_info(base)
     words = []
-    if I.get("online") and I.get("encoders") and te not in I["encoders"]:
+    if I.get("online") and I.get("encoders") and te not in I["encoders"] and te not in (I.get("gguf_encoders") or []):
         say(f"[text encoder] Basic Settings - {te} is not in this ComfyUI's text encoders - the style's own kept")
         return out
+    # 3.436.0: the same encoder in another size / precision (any loader - single, dual, triple, quadruple): a plain swap, no key
+    gguf_pick = te.lower().endswith(".gguf")
+    for nid, n in list(graph.items()):
+        if not isinstance(n, dict) or n.get("class_type") not in SWAP_LOADERS:
+            continue
+        ins = n.setdefault("inputs", {})
+        for slot in SWAP_LOADERS[n["class_type"]]:
+            name = ins.get(slot)
+            if not isinstance(name, str) or name == te or not stem(name) or stem(name) != stem(te):
+                continue
+            cls = n["class_type"]
+            want = (cls if cls.endswith("GGUF") else cls + "GGUF") if gguf_pick else cls.replace("GGUF", "")
+            if want != cls and gguf_pick and not I.get("gguf"):
+                words.append(f"node {nid}: {te} is a GGUF file - ComfyUI-GGUF's loader is not in ComfyUI, the style's own kept")
+                out["kept"].append(nid)
+                continue
+            if want != cls and gguf_pick and ins.get("type") and I.get("gguf_types") and ins.get("type") not in I["gguf_types"]:
+                words.append(f"node {nid}: ComfyUI-GGUF's loader has no '{ins.get('type')}' type for {te} - the style's own kept")
+                out["kept"].append(nid)
+                continue
+            if want != cls and want not in SWAP_LOADERS:
+                out["kept"].append(nid)
+                continue
+            n["class_type"] = want
+            ins[slot] = te
+            out["changed"].append(nid)
+            words.append(f"node {nid}: {name} -> {te} (the same encoder, another size / precision)")
     keys = list(dict.fromkeys((I.get("keys") or []) + (I.get("fearn_keys") or [])))
     loaders = [(str(nid), n) for nid, n in list(graph.items())
                if isinstance(n, dict) and n.get("class_type") in LOADERS]
@@ -180,7 +238,7 @@ def apply_text_encoder(base, graph, te=None, say=print, info=None):
         if not isinstance(name, str):
             continue
         fam = family_of_loader(name, typ)
-        if not fam or name == te:
+        if not fam or name == te or nid in out["changed"] or nid in out["kept"]:
             continue
         key = pick_key(keys, te, fam["id"])
         how = node_for(key, I) if key else ""
@@ -226,8 +284,10 @@ def apply_text_encoder(base, graph, te=None, say=print, info=None):
             pass
     elif not out["changed"]:
         try:
-            say(f"[text encoder] Basic Settings - {te}: this workflow has no MiniMax H3 / MOSS-Image / Krea 2 / Z-Image "
-                "text encoder loader - nothing changed")
+            used = sorted({str(n.get("inputs", {}).get(sl)) for n in graph.values() if isinstance(n, dict) and n.get("class_type") in SWAP_LOADERS
+                           for sl in SWAP_LOADERS[n["class_type"]] if isinstance(n.get("inputs", {}).get(sl), str)})
+            say(f"[text encoder] Basic Settings - {te} is not the encoder this workflow uses ({', '.join(used) or 'none'}) in another "
+                "size / precision, and no PlatoKeys key maps it onto one - the style's own kept (a different encoder would give noise)")
         except Exception:                   # noqa: BLE001
             pass
     return out

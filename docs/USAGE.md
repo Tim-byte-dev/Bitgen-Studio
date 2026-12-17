@@ -15885,6 +15885,24 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## ⏳ A character's sense of time + every text encoder in Basic Settings (3.436.0)
+
+**⏳ Sense of time.** Every specialist and character now knows:
+
+- **the moment** - the weekday, date and time, the part of the day (*late at night*) and the season (southern hemisphere in an
+  Australian time zone), and lets it show naturally - a greeting that fits the hour, tired late at night - without announcing it;
+- **the week spelled out** (yesterday, today, the next 7 days), so *next Tuesday* or *in 3 days* is read, not guessed, and the
+  **coming dates** (Christmas, New Year, Easter; Australia Day and Anzac Day in Australia);
+- **how long it has been** - *you last talked 3 days ago, in the evening* or *this conversation started 20 minutes ago*; a 💌 letter
+  it writes after a quiet spell knows it too;
+- **how old each memory is** - a recalled talk carries *3 days ago*, *6 months ago (July)*.
+
+**Basic Settings ▸ Text encoder** (press **S**; under Sampler / Scheduler, for pictures and video) now lists **every** text encoder
+ComfyUI has - it showed only the 🔑 PlatoKeys ones, so without keys it was empty. A pick is used where the style's workflow uses the
+**same encoder in another size or precision** (a bf16 for an int8, a GGUF with ComfyUI-GGUF); a 🔑 one goes in place of another model's
+encoder as before; anything else keeps the style's own and the job log says why (a different encoder only gives noise). The list
+asks again when ComfyUI starts after the page.
+
 ## 📐 Compose at your size with reference pictures of another shape (3.435.0)
 
 A 16:9 picture from 9:16 reference pictures used to come back 9:16 - the edit styles take their canvas from picture 1. Now:
