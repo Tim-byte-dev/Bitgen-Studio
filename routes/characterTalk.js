@@ -10,6 +10,7 @@
 //   POST /api/characters/learning/decide  {name, id, ok, text?} -> {ok, item, wrote}
 // 3.344.0 💌 a character may message first (lib/characterInitiative.js) - off until Tim turns it on per character:
 //   GET  /api/characters/initiative?name=  -> {ok, name, on, llm_file, sent}     POST /api/characters/initiative {name, on}
+//   GET  /api/characters/initiative/shots  -> {ok, due: [names]} (3.439.0: may send a selfie of its own now)
 //   GET  /api/characters/initiative/due    -> {ok, due: [names]}                  POST /api/characters/initiative/compose {name} -> {ok, name, text}
 "use strict";
 function mount(app) {
@@ -65,7 +66,7 @@ function mount(app) {
   app.post("/api/characters/selfie", async (req, res) => {
     const b = req.body || {};
     try {
-      const r = await require("../lib/characterSelfie").prompt(core(), { name: String(b.name || ""), kind: b.kind === "video" ? "video" : "image", shot: b.shot === "photo" ? "photo" : "selfie", turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "" });
+      const r = await require("../lib/characterSelfie").prompt(core(), { name: String(b.name || ""), kind: b.kind === "video" ? "video" : "image", shot: b.shot === "photo" ? "photo" : "selfie", turns: Array.isArray(b.turns) ? b.turns : [], project: b.project || undefined, llm_file: b.llm_file ? String(b.llm_file) : "", own: b.own === true });   // 3.439.0: own = its own choice
       if (r.ok) { try { const Q = require("../lib/quickChat"); Q.decide(r.name, r.shot === "photo" ? (r.kind === "video" ? "📹 (you film them)" : "📷 (you take their photo)") : r.kind === "video" ? "🎥 (a video selfie, please)" : "🤳 (a selfie, please)", "user"); Q.decide(r.name, r.say, "assistant"); } catch (e) { /* the selfie still goes */ } }
       res.json(r);
     } catch (e) { send(res, e); }
@@ -110,6 +111,8 @@ function mount(app) {
     try { res.json(L().decide(String(b.name || ""), String(b.id || ""), !!b.ok, b.text == null ? null : String(b.text), b.project || undefined)); } catch (e) { send(res, e); }
   });
   const I = () => require("../lib/characterInitiative");
+  // 3.439.0 🤳 the characters that may send a selfie / video of their own now (💌 on, 3 an hour since Tim's last word - lib/characterShots.js)
+  app.get("/api/characters/initiative/shots", (req, res) => { try { res.json({ ok: true, due: require("../lib/characterShots").due(req.query.project || undefined) }); } catch (e) { send(res, e); } });
   app.get("/api/characters/initiative/due", (req, res) => { try { res.json({ ok: true, due: I().due(req.query.project || undefined) }); } catch (e) { send(res, e); } });
   app.get("/api/characters/initiative", (req, res) => { try { res.json(Object.assign({ ok: true }, I().stateOf(String(req.query.name || ""), req.query.project || undefined))); } catch (e) { send(res, e); } });
   app.post("/api/characters/initiative", (req, res) => { const b = req.body || {}; try { res.json(Object.assign({ ok: true }, I().setOn(String(b.name || ""), !!b.on, b.project || undefined))); } catch (e) { send(res, e); } });

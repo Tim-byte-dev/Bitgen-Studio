@@ -1793,6 +1793,7 @@ Precise drawing with constraints, measuring, CAD files, and parametric 3D bodies
 - **⏳ A sense of time** — characters know the moment, the week, the coming holidays, how long since you last talked and how old each memory is
 - **🎥 Videos start from a photo** — a character's video selfie (or your video of them) makes the photo first, then the video fl2va from that photo
 - **📔 A character's album** — every photo and video taken with a character is kept in their media folder; "let's look at your album" opens it like a photo album, a click makes a picture full screen
+- **🤳 Selfies when you ask, and of their own** — "send me a pic" / "a video?" queues a character's selfie or video selfie at once; with 💌 on they may send their own (at most 3 an hour while you do not answer)
 - **🕘 Times on a talk** — "12:50 : Sam", "yesterday at 12:50 : Sam", "15 Dec 2026 12:50 : Sam"
 - **Basic Settings ▸ every text encoder** — the dropdown lists all of ComfyUI's text encoders; the same encoder in another precision is swapped in, a different one is refused with the reason
 - **🧺 Shopping list + 📦 inventory** — for 🏠 Home and each business, kept apart (Home is never in any books): items with on hand, reorder level and ♥; − used / ＋ bought; 📋 stocktake; an item that drops to its reorder level goes on the shopping list by itself; tick a line when it is bought and its quantity comes in; the same list on the phone app (🗂 Sam ▸ 🧺 List) to tick off in the shop. *Where:* 📒 Accounts ▸ 🧺 Shopping / 📦 Inventory. *Since:* 3.391.0

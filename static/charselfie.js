@@ -74,8 +74,17 @@
   /** 3.438.0: the album's name for a shot (lib/characterAlbum.js SHOTS) */
   const shotOf = (k, shot) => (shot === "photo" ? (k === "video" ? "video" : "photo") : k === "video" ? "video-selfie" : "selfie");
   async function take(name, kind, o) {
-    const x = o || {}, k = kind === "video" ? "video" : "image";
+    const x = o || {};
     if (typeof root.generateFrom !== "function") throw new Error("the prompt docker is not here - its Generate makes the selfie");
+    // 3.439.0: x.own = nobody asked - it chooses (a photo, a video, or nothing): asked first, the queue rows held once it knows what it sends
+    let pre = null;
+    if (x.own) {
+      const r0 = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, own: true, turns: x.turns || [], llm_file: x.llm_file || "" }) });
+      pre = await r0.json().catch(() => ({}));
+      if (!pre || !pre.ok) return Object.assign({ ok: false, skip: true }, pre || {});
+      kind = pre.kind;
+    }
+    const k = kind === "video" ? "video" : "image";
     // 3.422.1: its place in the queue at the click (a held row), filled with the prompt when it comes (index.html H3QueueHold)
     const icon = x.shot === "photo" ? (k === "video" ? "📹" : "📷") : k === "video" ? "🎥" : "🤳";
     const H = root.H3QueueHold;
@@ -83,8 +92,8 @@
     const photoRow = H && k === "video" ? H.add("image", `${icon} ${x.speaks || name} - the photo first (the video's first frame) - writing the prompt…`) : null;
     const row = H ? H.add(k, k === "video" ? `${icon} ${x.speaks || name} - the video, from that photo (fl2va) - waiting for the photo…` : `${icon} ${x.speaks || name} - writing the prompt…`) : null;
     const dropAll = (why) => { if (photoRow) H.drop(photoRow, why); if (row) H.drop(row, why); };
-    let j;
-    try {
+    let j = pre;
+    if (!j) try {
       const r = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: k, shot: x.shot === "photo" ? "photo" : "selfie", turns: x.turns || [], llm_file: x.llm_file || "" }) });
       j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) { const e = new Error(j.error || "HTTP " + r.status); e.need = j.need; throw e; }

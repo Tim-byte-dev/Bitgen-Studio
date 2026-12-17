@@ -441,10 +441,11 @@
       const b = $(id); if (!b) return; if (!b.dataset.tip0) b.dataset.tip0 = b.title || base; b.title = b.dataset.tip0 + (t ? "\n👗 " + t : "");
     });
   }
-  async function selfie(kind, shot) {
-    const name = S.who; if (!name || !root.H3Selfie) return;
+  async function selfie(kind, shot, o) {
+    const name = (o && o.name) || S.who; if (!name || !root.H3Selfie) return;
     const icon = shot === "photo" ? (kind === "video" ? "📹" : "📷") : kind === "video" ? "🎥" : "🤳";
-    S.msgs.push({ role: "user", text: icon, at: Date.now(), to: name }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();   // 3.438.0: its time
+    if (!(o && o.quiet)) S.msgs.push({ role: "user", text: icon, at: Date.now(), to: name });   // 3.438.0: its time; 3.439.0: quiet = asked in words - no 🤳 bubble of yours
+    const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();
     const turns = S.msgs.filter((m) => !m.thinking && m.text && (m.role === "user" || m.role === "assistant")).slice(-8).map((m) => ({ role: m.role, content: m.text }));
     try {
       await root.H3Selfie.take(name, kind, { shot: shot || "selfie", turns, llm_file: llmName(), speaks: ((S.speaks || {})[name]) || name,
@@ -476,6 +477,8 @@
     me.thinking = false; me.at = Date.now();
     // 3.438.0 📔 "let's look at your album": its album opens (static/charalbum.js)
     if (j && j.ok && j.album && root.H3CharAlbum) root.setTimeout(() => { root.H3CharAlbum.open(j.album.name || name).catch(() => {}); }, 300);
+    // 3.439.0 🤳 asked for in words / its own choice: its 🤳 / 🎥 into the queue at once (lib/characterShots.js)
+    if (j && j.ok && j.shot && j.shot.kind) root.setTimeout(() => { selfie(j.shot.kind === "video" ? "video" : "image", "selfie", { quiet: true, name }); }, 400);
     if (j && j.ok) { me.text = j.reply; if (j.suggestions && j.suggestions.length) me.cards = j.suggestions; if (j.replies && j.replies.length) me.mail = j.replies; if (j.sources && j.sources.length) me.sources = j.sources; if (j.maps && j.maps.length) me.maps = j.maps; if (j.report) { me.report = j.report; if (root.H3Assistant && root.H3Assistant.openReport) root.H3Assistant.openReport(j.report); } say(""); }   // 3.399.0: 📄 her report - shown and opened   // 3.383.0: 🗂 the assistant's event cards
     else if (j && j.need === "llm") { Object.assign(me, { text: "🧠 " + (j.error || name + " has no LLM of its own yet"), need: name, ask: t }); say(""); }
     else { me.text = "⚠ " + ((j && j.error) || "no answer"); say(name + " did not answer", true); }

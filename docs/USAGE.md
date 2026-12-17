@@ -15885,6 +15885,16 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🤳 Selfies when you ask - and of their own with 💌 on (3.439.0)
+
+- **Ask in words**: *"send me a pic"*, *"a selfie please"*, *"can I see a picture?"* - after the character answers, its **🤳 starts in the
+  queue by itself**; *"send me a vid"*, *"can you send me a video?"* - its **🎥 video selfie** starts by itself (its photo first, then the video
+  from it). Asking is your OK, so this works with 💌 on or off.
+- **💌 on** (the character may message you first): it may also send a selfie or video selfie **when it chooses** - in a reply, when it wants to
+  show you something, or on its own while you are away (*"🤳 Ivy sent you a selfie"* in its tab). Without asking you it sends **at most 3 an
+  hour while you do not answer** - your answer starts the count again; its own ones at least 15 minutes apart, in the 💌 hours (9 am - 9 pm).
+  Its LLM may also decide not to.
+
 ## 📔 A character's album + the time on its messages (3.438.0)
 
 **📔 The album.** Every 🤳 / 📷 / 🎥 / 📹 taken with a character is kept with them - pictures in `characters/<name>/media/pictures`,
