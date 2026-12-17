@@ -25,8 +25,9 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
   let calls = 0; DB.setComplete(async (y) => { calls++; return calls === 1 ? { ok: true, text: "Sure, a lovely poster!" } : { ok: true, text: "```json\n" + JSON.stringify(example) + "\n```" }; });
   const d = await DB.design({}, { brief: "a poster for the jazz night" });
   check("design(): one focused LLM call (2600 tokens), a broken reply asked once more, the spec back with its kind", d.ok && d.kind === "poster" && d.spec.layers.length === 7 && calls === 2, d.error);
-  DB.setComplete(async () => ({ ok: true, text: "no" })); const d2 = await DB.design({}, { brief: "a poster" }); const d3 = await DB.design({}, { brief: " " }); DB.setComplete(null);
-  check("…a designer that never writes the spec = a clear error; no brief = asked for one", !d2.ok && /design spec/.test(d2.error) && !d3.ok && /say what to design/.test(d3.error));
+  DB.setComplete(async () => ({ ok: true, text: "no" })); const d2 = await DB.design({}, { brief: "a poster" }), d2b = await DB.design({}, { brief: "a poster", template: false }), d3 = await DB.design({}, { brief: " " }); DB.setComplete(null);
+  // 3.445.0 (Tim: GLM 4.7 Flash "doesn't even generate backgrounds or images"): a designer that never writes the spec gets bitGen's own layout
+  check("…a designer that never writes the spec = bitGen's own layout ({template: true}; template:false = a clear error); no brief = asked for one", d2.ok && d2.template === true && d2.spec.layers.length >= 3 && !d2b.ok && /design spec/.test(d2b.error) && !d3.ok && /say what to design/.test(d3.error));
   // the page's half (pure)
   const s = P.normSpec(example);
   check("normSpec: the page from the kind (A3 poster 1754 × 2480), shares -> px, layers kept in order with their names and types",

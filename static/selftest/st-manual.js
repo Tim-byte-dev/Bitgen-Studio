@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.445.0", "net-pdf", "test-designnet445-ui replays Tim's GLM talk with a stand-in; the real model and ComfyUI background - for a person");
+  M("3.445.0", "net-plain", "test-designnet445 checks bitGen's own layout; how it looks printed - for a person");
   M("3.444.0", "libdesc-write", "test-libdesc444-ui writes the lines with a stand-in for his LLM; what a real model writes - for a person");
   M("3.444.0", "libdesc-find", "test-libdesc444(-ui) finds an entry by words only in its own line; in a real talk - for a person");
   M("3.443.0", "graded-run", "test-graded443-ui runs two jobs with a stand-in model; a real run with Kevin's LLM takes minutes - for a person");

@@ -15885,6 +15885,17 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎨 Kevin makes it even when his model forgets how (3.445.0)
+
+- A small model (GLM 4.7 Flash) may not write Kevin's DESIGN line - it wrote HTML and *"I can't generate the PDF"*. Now, when you
+  plainly want the piece made (*"generate it as a pdf"*, *"make it"*, *"ok do it"*) or his answer dodges it (code, a spec to build
+  yourself, online converters, "I can't"), **bitGen starts the design itself**: the brief is written from your talk on his LLM (only what was
+  said - your words in quotes), his reply becomes *"I'm making it in bitGen now…"*, and his 🎯 card runs.
+- A design or print job of Kevin's uses **bitGen's own steps** - design, proof, print PDF - each tool run directly, so the model's plan and
+  tool calls are not needed. If the model cannot write the layout either, the piece is made with **bitGen's own layout** (your quoted words,
+  an AI background) - every layer can be changed after.
+- He is also told plainly: never HTML or code, never other apps or converters - bitGen makes the background, the pictures and the print PDF.
+
 ## ✍ A character's library in its own words (3.444.0)
 
 - Every entry of a character's 📚 library (what it knows for sure, its 📖 books and links - 3.432.0) had its first words as its
