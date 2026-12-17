@@ -12,6 +12,8 @@
  *                            her photo; a text-only picture style has only the words (and its own LoRAs) to go on.
  *                         4. o.onMedia([output names]) when the render is done (the page's h3:generated event)
  *   mediaHtml(names)      the picture / video under the message (pure)
+ * 3.437.0: 🎥 / 📹 = the PHOTO first (the LLM's FRAME, with the picture references), then the video fl2va from that photo (chainVideo) -
+ *   two held queue rows from the click; o.onMedia is called twice (the photo, then the video).
  * 3.408.3 (Tim: "selfie is not working, if no photo is set for a character or no dataset is available then just generate one based on the
  *   characters description, then use that picture if none is set for video reference"): a character with no likeness (no picture, nothing
  *   in its dataset - lib/characterPortrait.js) first gets a PORTRAIT from its description: POST /api/characters/portrait/plan (the prompt
@@ -74,22 +76,28 @@
     if (typeof root.generateFrom !== "function") throw new Error("the prompt docker is not here - its Generate makes the selfie");
     // 3.422.1: its place in the queue at the click (a held row), filled with the prompt when it comes (index.html H3QueueHold)
     const icon = x.shot === "photo" ? (k === "video" ? "📹" : "📷") : k === "video" ? "🎥" : "🤳";
-    const H = root.H3QueueHold, row = H ? H.add(k, `${icon} ${x.speaks || name} - writing the prompt…`) : null;
+    const H = root.H3QueueHold;
+    // 3.437.0: a video holds TWO places - its photo (the first frame) and then the video made from that photo (fl2va)
+    const photoRow = H && k === "video" ? H.add("image", `${icon} ${x.speaks || name} - the photo first (the video's first frame) - writing the prompt…`) : null;
+    const row = H ? H.add(k, k === "video" ? `${icon} ${x.speaks || name} - the video, from that photo (fl2va) - waiting for the photo…` : `${icon} ${x.speaks || name} - writing the prompt…`) : null;
+    const dropAll = (why) => { if (photoRow) H.drop(photoRow, why); if (row) H.drop(row, why); };
     let j;
     try {
       const r = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: k, shot: x.shot === "photo" ? "photo" : "selfie", turns: x.turns || [], llm_file: x.llm_file || "" }) });
       j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) { const e = new Error(j.error || "HTTP " + r.status); e.need = j.need; throw e; }
-    } catch (e) { if (row) H.drop(row, e.message || String(e)); throw e; }
+    } catch (e) { dropAll(e.message || String(e)); throw e; }
     if (x.onSay) x.onSay(j.say, j);
     let photo = j.photo, photoName = j.photoName;
-    if (!photo) { let pt = null; try { pt = await portrait(j.name || name, j.speaks || x.speaks || name, x); } catch (e) { if (row) H.drop(row, e.message || String(e)); throw e; } if (pt) { photo = pt.photo; photoName = pt.photoName; } }   // 3.408.3
+    if (!photo) { let pt = null; try { pt = await portrait(j.name || name, j.speaks || x.speaks || name, x); } catch (e) { dropAll(e.message || String(e)); throw e; } if (pt) { photo = pt.photo; photoName = pt.photoName; } }   // 3.408.3
     // 3.416.0: 👗💧 the pictures that keep it looking like itself (lib/characterSelfie.js refsFor): the last selfie, its photo, one more
     // of its dataset, the clothing picture of what it has on - all subject 1; its photo leads when the server sent none
     const refs = [];
-    for (const r of (Array.isArray(j.refs) ? j.refs : []).slice(0, 4)) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role || "person"; one.why = r.why || ""; if (r.subject) one.subject = r.subject;   /* 3.422.0: a thing / a place = another subject */ refs.push(one); } }
+    const chain = k === "video" && !!j.frame;   // 3.437.0: the photo first, then fl2va from it
+    for (const r of (chain && Array.isArray(j.frameRefs) ? j.frameRefs : Array.isArray(j.refs) ? j.refs : []).slice(0, 4)) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role || "person"; one.why = r.why || ""; if (r.subject) one.subject = r.subject;   /* 3.422.0: a thing / a place = another subject */ refs.push(one); } }
     if (!refs.length || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
     const ref = refs[0] || null;
+    if (chain) return chainVideo(j, x, { refs, row, photoRow, H, icon });
     const once = { character: j.name, ref, refs, selfie: k };
     if (x.onLook && j.look) x.onLook(j.look);
     pending.push({ text: j.prompt, gm: k, onMedia: x.onMedia, at: Date.now(), name: j.name }); if (pending.length > 12) pending.shift();
@@ -100,8 +108,40 @@
     try { await root.generateFrom(k, j.prompt, { queue: true }); } finally { root.H3GenOnce = null; root.H3GenInto = null; }
     return j;
   }
+  /* 3.437.0 (Tim: "when doing a selfie video for the character, do a selfie photo first then do fl2va video using the selfie photo, same with
+     taking a video, take the photo first the do fl2va for the photo just taken"): 🎥 / 📹 = 1. its FRAME as a photo (the picture references,
+     into its held photo row) - shown in the chat when it is done; 2. the video, fl2va from THAT photo alone (its first frame - your other
+     reference pictures are already in the photo), into the held video row. No photo = no video (the row says why). */
+  async function chainVideo(j, x, c) {
+    const { refs, row, photoRow, H, icon } = c, who = j.speaks || x.speaks || j.name;
+    if (photoRow && !H.alive(photoRow)) { if (row) H.drop(row, "the photo was taken out - no video"); j.dropped = true; return j; }
+    const step2 = async (pic) => {
+      if (row && !H.alive(row)) return;
+      const first = pic ? await photoRef("/outputs/" + encodeURIComponent(pic), String(pic).split(/[\\/]/).pop()) : null;
+      if (!first) { if (row) H.drop(row, "the photo did not come out - no video"); return; }
+      first.role = "first frame"; first.why = "the photo just taken - the video starts on it";
+      pending.push({ text: j.prompt, gm: "video", onMedia: x.onMedia, at: Date.now(), name: j.name }); if (pending.length > 12) pending.shift();
+      root.H3GenOnce = { character: j.name, ref: first, refs: [first], selfie: "video", only: true, mode: "fl2va", from: pic };
+      root.H3GenInto = row;
+      try { await root.generateFrom("video", j.prompt, { queue: true }); } finally { root.H3GenOnce = null; root.H3GenInto = null; }
+      if (x.onNote) { try { x.onNote(`${icon} ${who}: the video now, from that photo (fl2va)`); } catch (e) { /* fine */ } }
+    };
+    pending.push({ text: j.frame, gm: "image", at: Date.now(), name: j.name,
+      onMedia: (outs) => { const pics = (outs || []).filter((n) => /\.(png|jpe?g|webp)$/i.test(n)); if (x.onMedia && pics.length) x.onMedia(pics); step2(pics[0] || ""); },
+      onFail: (why) => { if (row) H.drop(row, "the photo " + (why || "failed") + " - no video"); } });
+    if (pending.length > 12) pending.shift();
+    root.H3GenOnce = { character: j.name, ref: refs[0] || null, refs, selfie: "image", frameOf: "video" }; root.H3GenInto = photoRow;
+    try { await root.generateFrom("image", j.frame, { queue: true }); } finally { root.H3GenOnce = null; root.H3GenInto = null; }
+    j.chained = true;
+    return j;
+  }
   doc.addEventListener("h3:generated", async (e) => {
-    const d = e.detail || {}; if (d.status !== "done") return;
+    const d = e.detail || {};
+    if (d.status !== "done") {   // 3.437.0: a video's photo that failed - its video row says so
+      const tf = String(d.text || "").trim(), k = pending.findIndex((p) => p.onFail && p.gm === d.mode && tf && (p.text === tf || p.text.includes(tf) || tf.includes(p.text)));
+      if (k >= 0 && /fail|error|cancel/i.test(String(d.status || ""))) pending.splice(k, 1)[0].onFail(String(d.status));
+      return;
+    }
     const t = String(d.text || "").trim(), i = pending.findIndex((p) => p.gm === d.mode && t && (p.text === t || p.text.includes(t) || t.includes(p.text)));
     if (i < 0) return;
     const p = pending.splice(i, 1)[0];

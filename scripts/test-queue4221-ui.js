@@ -51,15 +51,17 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     await p.locator("#qpSelfie").click(); await p.locator("#qpVideo").click();
     await p.waitForTimeout(400);
     const r0 = await rows();
-    check("🤳 then 📹 clicked: two rows in the queue AT ONCE, held, in click order, saying what they wait for",
-      r0.length === 2 && r0.every((x) => x.hold && x.status === "waiting") && /^🤳 Ada - writing the prompt…$/.test(r0[0].text) && r0[0].mode === "image" && /^📹 Ada - writing the prompt…$/.test(r0[1].text) && r0[1].mode === "video", r0);
+    check("🤳 then 📹 clicked: their rows in the queue AT ONCE, held, in click order, saying what they wait for (3.437.0: 📹 = its photo, then its video)",
+      r0.length === 3 && r0.every((x) => x.hold && x.status === "waiting") && /^🤳 Ada - writing the prompt…$/.test(r0[0].text) && r0[0].mode === "image"
+      && /^📹 Ada - the photo first \(the video's first frame\)/.test(r0[1].text) && r0[1].mode === "image" && /^📹 Ada - the video, from that photo \(fl2va\)/.test(r0[2].text) && r0[2].mode === "video", r0);
     check("…shown in the prompt docker's queue", await ev(() => /🤳 Ada - writing the prompt/.test((document.getElementById("genq") || {}).textContent || "")));
     check("…a held row is never saved (a reload would leave it waiting for words that never come)", await ev(() => GENQUEUE.serialize(GQ).length === 0));
-    await p.waitForFunction(() => GQ.items.length >= 2 && GQ.items.every((x) => !x.hold), null, { timeout: 15000 });
+    await p.waitForFunction(() => GQ.items.length >= 3 && GQ.items.every((x) => !x.hold), null, { timeout: 30000 });
     await p.waitForTimeout(800); await closeNote();
-    const r1 = await rows();
-    check("…the words came: each row became its render in its place (shot 1 = the picture, shot 2 = the video) and the queue ran them",
-      r1.length === 2 && /shot number 1 of a 33-year-old woman/.test(r1[0].text) && r1[0].mode === "image" && /shot number 2/.test(r1[1].text) && r1[1].mode === "video" && r1.every((x) => x.status !== "waiting"), r1);
+    const r1 = await rows(), err2 = await ev(() => GQ.items[2] && GQ.items[2].error);
+    check("…the words came: 🤳's row became its picture, 📹's photo row its photo (Tim's photo of her) - and, the photo failing here (no ComfyUI), the video row says so instead of waiting",
+      r1.length === 3 && /shot number 1 of a 33-year-old woman/.test(r1[0].text) && r1[0].mode === "image" && /a photo of a 33-year-old/.test(r1[1].text) && r1[1].mode === "image"
+      && r1[2].mode === "video" && r1[2].status === "failed" && /the photo .* - no video/.test(err2 || "") && r1.every((x) => x.status !== "waiting"), [r1, err2]);
     check("…the queue's own line for it (no ComfyUI here - it stops as any render would)", await ev(() => /\[generate\] Image · shot number 1/.test(document.getElementById("log").textContent)));
     // ✕ a held row before its words come: nothing is made for it
     await ev(() => { GQ.items.length = 0; paintQueue(); });

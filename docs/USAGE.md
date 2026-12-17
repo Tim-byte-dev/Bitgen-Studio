@@ -15885,6 +15885,18 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎥 A character's video starts from a photo (3.437.0)
+
+**🎥 a video selfie** and **📹 you film them** now go in two steps, so the video looks like their photo:
+
+1. **The photo first** - the character's LLM writes the video's first frame as a still (the same place, clothes and light), made with
+   their pictures (and yours from the reference images, first) like a 🤳 / 📷 - shown in the chat when it is done.
+2. **Then the video, fl2va from that photo** - the photo just made is its first frame and its only picture; the character's RefMod
+   rides as before.
+
+Both take their place in the queue at the click (*the photo first …*, *the video, from that photo (fl2va)*). If the photo does not come
+out, the video's row says so instead of waiting. Your reference pictures and the dock's mode are put back after.
+
 ## ⏳ A character's sense of time + every text encoder in Basic Settings (3.436.0)
 
 **⏳ Sense of time.** Every specialist and character now knows:

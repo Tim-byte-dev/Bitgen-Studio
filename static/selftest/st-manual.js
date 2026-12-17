@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.437.0", "video-from-photo", "test-chain437-ui checks the real Generate sends the photo then fl2va from it; the video itself needs ComfyUI + the model - for a person");
   M("3.436.0", "te-every-encoder", "test-te436(-ui) with a stand-in ComfyUI; a real render with a swapped encoder needs ComfyUI + the files - for a person");
   M("3.436.0", "time-sense", "test-time436(-ui) checks what the character is told; how a real local LLM uses it needs the model - for a person");
   M("3.435.0", "compose-at-size", "test-composesize435-ui checks the job the real server makes and test-composesize435.py the graph; the picture itself needs ComfyUI + the model - for a person");

@@ -443,7 +443,7 @@
         onNote: (t) => { S.msgs.splice(S.msgs.indexOf(me) + 1, 0, { role: "assistant", text: t, note: true }); paint(); say(t); },   // 3.408.3: its portrait first
         onLook: (look) => tipFor(look),
         onSay: (line) => { me.thinking = false; me.text = line + " " + icon + "…"; paint(); },
-        onMedia: (names) => { me.text = me.text.replace(/ (🎥|🤳|📷|📹)…$/, ""); me.media = names; paint(); } });
+        onMedia: (names) => { me.text = me.text.replace(/ (🎥|🤳|📷|📹)…$/, ""); me.media = [...new Set((me.media || []).concat(names))]; paint(); } });   // 3.437.0: a video's photo, then the video
       say(icon + " " + (shot === "photo" ? (kind === "video" ? "the video" : "the photo") : kind === "video" ? "the video selfie" : "the selfie") + " is queued - it comes into the chat when it is made");
     } catch (e) { me.thinking = false; me.text = "⚠ " + (e.message || e); if (e.need === "llm") Object.assign(me, { need: name }); paint(); }
   }

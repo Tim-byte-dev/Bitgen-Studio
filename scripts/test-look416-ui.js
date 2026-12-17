@@ -56,7 +56,7 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     await p.waitForTimeout(800);
     // the prompt docker's Generate watched: the references riding with it; then the render "finished" (a stand-in job)
     await ev((out) => { window.__gen = []; window.generateFrom = async (k, t) => { const o = window.H3GenOnce || {};
-      window.__gen.push({ k, t, refs: (o.refs || []).map((x) => ({ name: x.file && x.file.name, role: x.role, size: x.file ? x.file.size : 0, subject: x.subject })) });
+      window.__gen.push({ k, t, mode: o.mode || "", only: !!o.only, refs: (o.refs || []).map((x) => ({ name: x.file && x.file.name, role: x.role, size: x.file ? x.file.size : 0, subject: x.subject })) });
       setTimeout(() => document.dispatchEvent(new CustomEvent("h3:generated", { detail: { status: "done", mode: k, text: t, job: "jui416" } })), 50); }; }, OUT);
     await p.route("**/api/jobs/jui416", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "jui416", status: "done", outputs: [OUT], output: OUT }) }));
     await ev(() => { if (!H3QuickPrompt.isOpen()) H3QuickPrompt.toggle(true); }); await p.waitForTimeout(500);
@@ -80,12 +80,15 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     const g2 = await ev(() => window.__gen[1]);
     check("🤳 again at a café (nothing changed): its one reference is the last selfie (person); still the swimsuit, still wet",
       g2.refs.length === 1 && g2.refs[0].name === "last_selfie.png" && g2.refs[0].role === "person" && g2.refs[0].size > 0 && /wearing blue swimsuit; hair (soaking|still) wet from the sea/.test(g2.t), g2);
-    // 🎥 a video selfie: the last selfie leads, her dataset picture as the face, the swimsuit's picture - all of them
+    // 🎥 a video selfie (3.437.0): the PHOTO first - with her pictures (the last selfie leads, her dataset picture as the face, the swimsuit's) -
+    // then the video, fl2va from THAT photo alone
     await p.locator("#qpVSelfie").click();
-    await p.waitForFunction(() => window.__gen.length >= 3, null, { timeout: 20000 });
-    const g3 = await ev(() => window.__gen[2]);
-    check("🎥 a video selfie: every picture - the last selfie leads (person), her dataset picture as the face, the swimsuit's clothing picture",
-      g3.k === "video" && g3.refs[0].name === "last_selfie.png" && g3.refs[0].role === "person" && g3.refs[1].role === "face" && g3.refs.some((x) => x.role === "clothing" && /swim/.test(x.name)) && g3.refs.every((x) => x.size > 0), g3.refs);
+    await p.waitForFunction(() => window.__gen.length >= 4, null, { timeout: 20000 });
+    const g3 = await ev(() => window.__gen[2]), g4 = await ev(() => window.__gen[3]);
+    check("🎥 a video selfie: first its PHOTO, made as a 🤳 is - nothing changed, so the last selfie is its reference (the same look)",
+      g3.k === "image" && g3.refs.length === 1 && g3.refs[0].name === "last_selfie.png" && g3.refs[0].role === "person" && g3.refs[0].size > 0 && /swimsuit/.test(g3.t), g3);
+    check("…then the video from that photo: fl2va, the photo just taken as its only picture (the first frame)",
+      g4.k === "video" && g4.refs.length === 1 && g4.refs[0].role === "first frame" && g4.refs[0].name === OUT && g4.refs[0].size > 0 && g4.mode === "fl2va" && g4.only === true, g4);
     // right-click her name ▸ 👗 Their look… ▸ 🪮
     await p.locator("#qpWho").click({ button: "right" });
     await p.waitForSelector('#qpWhoCtx [data-act="look"]', { timeout: 4000 });

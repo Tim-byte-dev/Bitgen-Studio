@@ -6347,6 +6347,10 @@ async function generateOne(gm, text, item) {
   const onceRefs = once ? (Array.isArray(once.refs) && once.refs.length ? once.refs : once.ref ? [once.ref] : []) : [];
   // 3.431.0 (Tim: "if there are pictures in the reference images use them first for selfie, selfie video, video, photo"): pictures you
   // put in the reference images go FIRST, the character's after them (before: the character's were put in front)
+  // 3.437.0: a character's video made from the photo it just took (static/charselfie.js chainVideo): that photo ALONE as the first frame
+  // (your reference pictures are already in the photo) and fl2va whatever mode the dock is in - both put back after it is sent
+  const onlyOnce = !!(once && once.only && onceRefs.length), keptRefs = onlyOnce ? refs.splice(0) : null, keptMode = once && once.mode ? mode : null;
+  if (once && once.mode) mode = once.mode;
   const yours = refs.length;
   if (onceRefs.length) { refs.push(...onceRefs); try { normalizeSubjects(); renderTray(); } catch (e) { /* fine */ } if (yours) logLine(`[selfie] your ${yours} reference picture${yours === 1 ? "" : "s"} first, then ${once.character || "the character"}'s`); }
   window.H3GenNow = once;
@@ -6364,9 +6368,15 @@ async function generateOne(gm, text, item) {
            : await submitJob(finalPrompt(text));
   } finally {
     window.H3GenNow = null;
-    if (onceRefs.length) { for (const o of onceRefs) { const i = refs.indexOf(o); if (i >= 0) refs.splice(i, 1); } try { normalizeSubjects(); renderTray(); } catch (e) { /* fine */ } }
+    if (onceRefs.length) { for (const o of onceRefs) { const i = refs.indexOf(o); if (i >= 0) refs.splice(i, 1); } }
+    if (keptRefs) refs.push(...keptRefs);   // 3.437.0
+    if (keptMode !== null) mode = keptMode;
+    if (onceRefs.length || keptRefs) { try { normalizeSubjects(); renderTray(); } catch (e) { /* fine */ } }
   }
-  if (!id) return "failed";
+  if (!id) {   // 3.437.0: said too, so a character's video waiting on this photo is told (static/charselfie.js chainVideo)
+    try { document.dispatchEvent(new CustomEvent("h3:generated", { detail: { mode: gm, text, job: null, status: "failed" } })); } catch (e) { /* old browser */ }
+    return "failed";
+  }
   if (item) { item.jobId = id; paintQueue(); }
   const st = await awaitJob(id);
   /* 2.431.0 (Tim: "when the editor is open the prompt docker changes to image mode - all generated images are sent

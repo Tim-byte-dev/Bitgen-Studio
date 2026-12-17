@@ -61,13 +61,26 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     const s1 = await ev(() => window.__sent[0]);
     check("📷 with an editor open that takes Generates: it goes to the prompt docker's queue (\"[generate] Image · …\"), the editor is never asked", (await ev(() => window.__taken.length)) === 0 && /\[generate\] Image · a photo of a 33-year-old woman/.test(await logSince(l0)));
     check("…and carries ONE reference - her own picture (not the last selfie with it: no two photos to blend)", s1 && s1.k === "image" && s1.refs.length === 1 && /^a01\.png$/.test(s1.refs[0]), s1);
+    // 3.437.0: 📹 = Tim's photo of her first, then the video fl2va from it - the photo "renders" here (a stand-in job with a real picture)
+    const OUT = "ui4201_take_" + process.pid + ".png", outF = path.join(core.pDir("output"), OUT); fs.writeFileSync(outF, PNG);
+    await p.route("**/api/genimage", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, id: "ui4201ph" }) }));
+    await p.route(/\/api\/generate$/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, id: "ui4201vid" }) }));
+    await p.route("**/api/jobs/ui4201vid", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "ui4201vid", status: "done", outputs: ["ui4201.mp4"], output: "ui4201.mp4" }) }));
+    // no ComfyUI here: its start, the preflight and the models check stood in (as test-negprompt-ui) so the photo is sent
+    await ev(() => { ensureComfyReady = async () => true; comfyPreflight = async () => null; if (window.H3ModelsFound) H3ModelsFound.ensure = async () => true; });
+    await p.route("**/api/jobs/ui4201ph", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ id: "ui4201ph", status: "done", outputs: [OUT], output: OUT }) }));
     l0 = await logLen();
     await p.locator("#qpVideo").click();
-    await p.waitForFunction((m) => /\[generate\] Video · /.test(document.getElementById("log").textContent.slice(m)), l0, { timeout: 20000 });
+    try { await p.waitForFunction(() => GQ.items.some((x) => x.mode === "video" && !x.hold && !/^(waiting|running)$/.test(x.status)), null, { timeout: 30000 }); }
+    catch (e) { console.log("FAIL: the video did not start - the queue: " + JSON.stringify(await ev(() => GQ.items.map((x) => [x.mode, x.status, x.error])))); throw e; }
     await closeNote();
-    const s2 = await ev(() => window.__sent[1]);
-    check("📹 with the same editor: the video starts in the prompt docker's queue (\"[generate] Video · …\"), the editor never asked", (await ev(() => window.__taken.length)) === 0 && /\[generate\] Video · /.test(await logSince(l0)) && s2 && s2.k === "video", s2);
-    check("…a video carries her pictures (the last selfie for the clothes, her picture, another of her dataset)", s2.refs.length >= 2 && s2.refs.includes("last_selfie.png") && s2.refs.includes("a01.png"), s2.refs);
+    const s2 = await ev(() => window.__sent[1]), s3 = await ev(() => window.__sent[2]);
+    try { fs.unlinkSync(outF); } catch (e) { /* gone */ }
+    check("📹 with the same editor: its photo, then its video, both in the prompt docker's queue (\"[generate] Image / Video · …\"), the editor never asked",
+      (await ev(() => window.__taken.length)) === 0 && (await ev(() => GQ.items.filter((x) => x.mode === "video").every((x) => x.status === "done") && GQ.items.some((x) => x.mode === "image" && /a photo of a 33-year-old person taken by a friend/.test(x.text) && x.status === "done")))
+      && s2 && s2.k === "image" && s3 && s3.k === "video", [s2, s3]);
+    check("…the photo carries ONE reference (as 📷), the video only that photo (its first frame - fl2va)", s2.refs.length === 1 && s3.refs.length === 1 && s3.refs[0] === OUT, [s2.refs, s3.refs]);
+    await p.waitForFunction(() => typeof genBusy !== "undefined" && !genBusy, null, { timeout: 20000 });   // the queue settled (a plain Generate waits for it)
     await ev(() => generateFrom("image", "a plain picture")); await p.waitForTimeout(400); await closeNote();
     check("a plain Generate (no character) is still the editor's", (await ev(() => window.__taken.join())) === "image");
     check("no page errors", !errs.length, errs);
