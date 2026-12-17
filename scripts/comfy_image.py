@@ -1157,6 +1157,7 @@ def patch(graph, style, params):
             v = pick(k)
             if v is not None and k in ins and not _is_link(ins[k]):
                 ins[k] = int(v)
+    composed = bool(params.get("compose_size")) and apply_compose_size(graph, pick("width"), pick("height"), params.get("batch"), report)
     for dim, nids in (r.get("size_prims") or {}).items():
         v = pick(dim)
         if v is None:
@@ -1170,7 +1171,7 @@ def patch(graph, style, params):
         for nids in (r.get("size_prims") or {}).values():
             touched += [n for n in nids if n not in touched]
         report.append(f"size {w}x{h}: node(s) {', '.join(touched)}")
-    elif r["latent"] and "width" in _ins(graph.get(r["latent"], {})):
+    elif r["latent"] and "width" in _ins(graph.get(r["latent"], {})) and not composed:
         # the latent's width is a LINK (GetImageSize in the edit graph): the
         # size is computed from the source picture, and saying so beats silence
         if params.get("exact_size") and pick("width") and pick("height"):
@@ -1224,6 +1225,54 @@ def patch(graph, style, params):
         report += zrep
     apply_magic_prompt(graph, pick("magic_prompt"), report)
     return graph, report
+
+
+def apply_compose_size(graph, w, h, batch, report):
+    """3.435.0 (Tim: "when i want to compose an image in 16:9 and use 9:16 reference images it defaults to 9:16"): draw the edit
+    at w x h with the pictures as REFERENCES, not in picture 1's shape. routes/index.js sets compose_size only when Basic Settings
+    sent a size and picture 1's shape differs (lib/composeSize.js).
+    - every input fed by a GetImageSize's width / height (the latent, Flux2Scheduler, Ideogram4Scheduler, the Magic Prompt,
+      PH3ImageConditioning) gets the number itself (16-px steps);
+    - a sampler's latent taken from ReferenceMultiLatent's empty_latent (output 2 - always the first picture's shape, ComfyUI
+      nodes_edit_model.py) gets an EmptyFlux2LatentImage at w x h instead (Ideogram 4.6's own text-to-image latent);
+    - Ideogram46Snapback is left out: it restores picture 1's untouched pixels at picture 1's size, which a new shape cannot have.
+    A graph that edits picture 1's own latent (Kontext, Qwen Edit 2511) has no such inputs: it is left alone and the report says
+    so. -> True when the graph was changed."""
+    if not (w and h):
+        return False
+    W, H = max(16, int(round(float(w) / 16)) * 16), max(16, int(round(float(h) / 16)) * 16)
+    sizes = {nid for nid, n in graph.items() if n.get("class_type") == "GetImageSize"}
+    rml = {nid for nid, n in graph.items() if n.get("class_type") == "ReferenceMultiLatent"}
+    touched = []
+    for nid, n in list(graph.items()):
+        ins = _ins(n)
+        for k, v in list(ins.items()):
+            if _is_link(v) and v[0] in sizes and v[1] in (0, 1):
+                ins[k] = W if v[1] == 0 else H
+                touched.append(f"{nid}.{k}")
+    for nid, n in list(graph.items()):
+        ins = _ins(n)
+        v = ins.get("latent_image")
+        if _is_link(v) and v[0] in rml and v[1] == 2:
+            lid = _next_id(graph)
+            graph[lid] = {"class_type": "EmptyFlux2LatentImage", "inputs": {"width": W, "height": H, "batch_size": int(batch or 1)}}
+            ins["latent_image"] = [lid, 0]
+            touched.append(f"{nid}.latent_image -> new latent {lid}")
+    for sid in [nid for nid, n in graph.items() if n.get("class_type") == "Ideogram46Snapback"]:
+        src = _ins(graph[sid]).get("image")
+        for n in graph.values():
+            ins = _ins(n)
+            for k, v in list(ins.items()):
+                if _is_link(v) and v[0] == sid:
+                    ins[k] = src
+        del graph[sid]
+        touched.append(f"Snapback {sid} left out (a new shape)")
+    if touched:
+        report.append(f"size {W}x{H}: composed at Basic Settings' Size, the pictures as references - " + ", ".join(touched))
+        return True
+    report.append(f"size: this style edits picture 1 in its own shape - Basic Settings' {W}x{H} is not used (compose at another "
+                  "size with a FLUX.2 / Klein / Ideogram 4.6 / P-H3 edit style)")
+    return False
 
 
 def apply_magic_prompt(graph, want, report):

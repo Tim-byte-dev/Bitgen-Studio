@@ -15885,6 +15885,19 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📐 Compose at your size with reference pictures of another shape (3.435.0)
+
+A 16:9 picture from 9:16 reference pictures used to come back 9:16 - the edit styles take their canvas from picture 1. Now:
+
+- **Basic Settings (S) ▸ ☑ Override style + a Size and Aspect** that differ from picture 1's shape = a **new picture at that size**,
+  with your pictures used **whole as references** (nothing cropped). The job log says *composed at Basic Settings' Size, the pictures
+  as references*.
+- Works with **Ideogram 4.6 edit**, the **FLUX.2 / Klein / FLUX 3 Klein** edit styles and **P-H3 Image Edit**. Ideogram's Snapback
+  (which restores picture 1's untouched pixels) is left out for these - a new shape has no untouched pixels to restore.
+- **Same shape as picture 1, or Style's own size** = the edit as before (picture 1 edited in its own shape, Snapback on).
+- Qwen Edit 2511 and Kontext edit picture 1 itself, so they keep its shape - the log says to use one of the styles above.
+- Steps and seed from Basic Settings already reached Ideogram; it has no CFG (its own workflow runs without one).
+
 ## 🎨 Kevin's first job - a poster for print, end to end (3.434.0)
 
 Tell Kevin *"make a poster for printing - Jazz Night, Friday 14 March, 8 pm, The Blue Room, $20"* and he does the whole job:

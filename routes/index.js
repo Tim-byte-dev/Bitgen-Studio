@@ -2245,6 +2245,12 @@ function mount(app) {
         if (p.images.length > rw.slots) p.images = p.images.slice(0, rw.slots);
       } else if (rw.note) p.workflow_note = [p.workflow_note, rw.note].filter(Boolean).join(" · ");
     }
+    // 3.435.0: Basic Settings' Size with reference pictures of another shape = a new picture at that size, the pictures whole as
+    // references (lib/composeSize.js; scripts/comfy_image.py apply_compose_size) - it came back in picture 1's shape
+    if ((p.images || []).length && styles.numOrNull(b.width) !== null && styles.numOrNull(b.height) !== null) {
+      const cz = require("../lib/composeSize").decide({ width: p.width, height: p.height, images: p.images });
+      if (cz.compose) { p.compose_size = true; p.workflow_note = [p.workflow_note, cz.why].filter(Boolean).join(" · "); }
+    }
     // 2.340.0: Qwen Image 2.1 reads the dock's pictures as <image1..N>; 2.582.0: Fibo 2.0 as <image_1..N>
     const refFmt = qwenRefs.refFormat(styled, core.BASE);
     if (refFmt) {
