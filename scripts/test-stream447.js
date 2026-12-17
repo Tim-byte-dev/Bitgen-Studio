@@ -22,9 +22,10 @@ const NAME = "Stream447 Kev " + process.pid;
     // talk(): the LLM's stream reaches onToken; the done answer is still the cleaned one
     C.writeProfile(Object.assign(C.blank(NAME), { name: NAME, persona: "A designer.", llm_file: "kev.gguf", bitgen: { speaksAs: "Kev" } }));
     const PIECES = ["Hey ", "Tim! ", "Coffee's ", "on.", "\nOWN: a red mug"];
-    const complete = async (o) => { if (typeof o.onToken === "function") for (const p of PIECES) o.onToken(p); return { ok: true, text: PIECES.join("") }; };
+    // 3.449.3: as lib/llmChat.js really streams - {content, reasoning} pieces (a plain-text stand-in hid "[object Object]" on the page)
+    const complete = async (o) => { if (typeof o.onToken === "function") { o.onToken({ content: "", reasoning: "Tim says morning, I should greet him." }); for (const p of PIECES) o.onToken({ content: p, reasoning: "" }); } return { ok: true, text: PIECES.join("") }; };
     const got = []; const j = await M.talk(core, { name: NAME, text: "morning", turns: [], complete, onToken: (t) => got.push(t) });
-    check("talk(onToken): the model's words as they come (asked for from the LLM with onToken); the answer as before (OWN line out)", got.join("") === PIECES.join("") && j.ok && j.reply === "Hey Tim! Coffee's on." , { got, reply: j.reply });
+    check("talk(onToken): the model's words as they come (asked for from the LLM with onToken); the answer as before (OWN line out)", got.join("") === PIECES.join("") && got.every((t) => typeof t === "string") && j.ok && j.reply === "Hey Tim! Coffee's on." , { got, reply: j.reply });
     const j2 = await M.talk(core, { name: NAME, text: "morning", turns: [], complete: async (o) => ({ ok: true, text: "no " + (typeof o.onToken) }) });
     check("…no onToken: the LLM is not asked to stream (the JSON talk as before)", j2.reply === "no undefined", j2.reply);
     // the SSE helper on a fake response

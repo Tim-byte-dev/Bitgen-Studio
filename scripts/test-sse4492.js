@@ -29,6 +29,10 @@ const srv = app.listen(0, host, async () => {
   const ac = new AbortController(); const p = fetch(base + "/slow", { method: "POST", headers: { "Content-Type": "application/json", Accept: "text/event-stream" }, body: "{}", signal: ac.signal }).then((r) => r.text()).catch(() => "gone");
   setTimeout(() => ac.abort(), 150); await p; await new Promise((r) => setTimeout(r, 700));
   ok(finished, "the page closed mid-answer: the server side still runs to its end, no error");
+  // 3.449.3: a {content, reasoning} piece (lib/llmChat.js's stream) arrives as its text, never "[object Object]"; thinking alone sends nothing
+  app.post("/obj", express.json(), (req, res) => T.sse(req, res, async (onTok) => { onTok({ content: "", reasoning: "hmm" }); onTok({ content: "Hi ", reasoning: "" }); onTok({ content: "Tim", reasoning: "" }); return { ok: true, reply: "Hi Tim" }; }));
+  const c = await get("/obj");
+  ok(!/object Object/.test(c.txt) && (c.txt.match(/event: token/g) || []).length === 2 && /"t":"Hi "/.test(c.txt) && /"t":"Tim"/.test(c.txt) && !/hmm/.test(c.txt), "{content, reasoning} pieces: their text only, no [object Object], no thinking", c.txt);
   const src = require("fs").readFileSync(path.join(ROOT, "lib", "talkSse.js"), "utf8");
   ok(!/req\.on\("close"/.test(src) && /res\.on\("close"/.test(src), "the page going away is the RESPONSE's close, never the request's");
   srv.close(); console.log(`RESULT: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

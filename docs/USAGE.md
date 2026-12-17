@@ -15885,6 +15885,11 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 💬 Answers stream in words (3.449.3)
+
+- A character's answer now comes into the bubble in real words as it is written (it showed "[object Object]" piece by piece and only
+  became words at the end). With 🎭 and 🔊 on, it starts speaking at the first sentence. Its thinking is never shown as the answer.
+
 ## 💬 Talks answer again (3.449.2)
 
 - Since 3.447.0 a character's answer in the prompt chat and the ✨ quick prompt could stay on "typing…" for ever: the model had
