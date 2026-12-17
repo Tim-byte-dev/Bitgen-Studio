@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""bitGen Studio — THE THESIS (3.440.0): docs/bitGen-The-Thesis.pdf - the thesis rewritten with its modifications: what works,
+"""bitGen Studio — THE THESIS (17 Dec 2026): docs/bitGen-The-Thesis.pdf - the thesis rewritten with its modifications: what works,
 what is built and still being tested, what is still to do.
 
 Tim (verbatim): "can you rewite the thesis with our modifications with what works and what needs to be done and what is still being
