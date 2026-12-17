@@ -51,10 +51,15 @@ function mount(app) {
   app.delete("/api/refmodlib/:name/file/:kind/:file", wrap((q, res) => res.json(R.removeFile(q.params.name, q.params.kind, q.params.file))));
   app.post("/api/refmodlib/:name/caption", wrap((q, res) => { const b = q.body || {}; res.json(R.setCaption(q.params.name, b.kind, b.file, b.caption)); }));
   app.post("/api/refmodlib/:name/autocaption", wrap((q, res) => res.json(R.autoCaption(q.params.name, !!(q.body || {}).overwrite))));
-  app.post("/api/refmodlib/:name/extract", wrap((q, res) => {
+  app.post("/api/refmodlib/:name/extract", wrap(async (q, res) => {
     if ((core.getConfig().engine || {}).backend !== "comfy")
       return res.status(400).json({ error: "RefMod extraction runs through ComfyUI - set Settings ▸ ComfyUI ▸ Engine to ComfyUI API first" });
     const ex = R.extractJob(q.params.name);
+    // 3.452.1: fitted to the RefMod pack ComfyUI really has (lib/refmods.js syncWithComfy)
+    const RMs = require("../lib/refmods"), sy = await RMs.syncWithComfy(ex.params.graph);
+    if (sy.missing.length) return res.status(400).json({ error: RMs.PACK_MISSING, missing: sy.missing });
+    ex.params.graph = sy.graph;
+    if (sy.changes.length) { ex.notes = (ex.notes || []).concat(["fitted to the installed RefMod pack: " + sy.changes.join("; ")]); ex.params.graph_warnings = ex.notes; }
     const job = core.makeJob(ex.params);
     job.chunk = { i: 0, n: 1 };
     res.json(Object.assign(core.jobDict(job), { job: job.id, mod: ex.mod, pictures: ex.pictures, notes: ex.notes }));

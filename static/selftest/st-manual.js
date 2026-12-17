@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.452.1", "refmod-pack", "test-refmod4521 checks the graph against the pack's required inputs; a real extraction in ComfyUI - for a person");
   M("3.452.0", "dataset-view", "test-452-ui clicks through the dialog (stand-ins for the RefMod job); a real RefMod - for a person");
   M("3.452.0", "aitk-install", "scripts/test-aitk452.py checks the Python choice and the requirements; a real install on Windows - for a person");
   M("3.451.4", "loaded-only", "test-loaded4514 checks the rule with stand-in models; real 💌 while you are away - for a person");

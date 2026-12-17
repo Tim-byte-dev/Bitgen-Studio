@@ -1578,7 +1578,7 @@ function mount(app) {
    * the profile remembers the mod. H3_Video_Ref renders splice the cast's
    * mods before the sampler (worker._apply_refmods) — sheets stay out of
    * the 9-slot walk for modded characters, freeing slots for pictures. */
-  app.post("/api/characters/:name/refmod", (req, res) => {
+  app.post("/api/characters/:name/refmod", async (req, res) => {
     const b = req.body || {};
     const name = req.params.name;
     const prof = chars.readProfile(name, b.project);
@@ -1609,6 +1609,12 @@ function mount(app) {
             .filter(Boolean).join(", ").slice(0, 300) });
     } catch (e) { return res.status(400).json({ error: String(e.message || e) }); }
     const notes = [];
+    // 3.452.1 (Tim: "refmod fails, do i need to install anything?"): fitted to the pack ComfyUI really has (its slots, mode, new inputs)
+    const sy = await refmods.syncWithComfy(built.graph);
+    if (sy.missing.length) return res.status(400).json({ error: refmods.PACK_MISSING, missing: sy.missing });
+    built.graph = sy.graph;
+    if (sy.changes.length) notes.push("fitted to the installed RefMod pack: " + sy.changes.join("; "));
+    if (sy.offline) notes.push("ComfyUI did not answer - the job waits for it");
     if (files.length > refmods.MAX_REFS)
       notes.push((files.length - refmods.MAX_REFS) + " dataset picture(s) beyond "
         + "the pack's " + refmods.MAX_REFS + "-image limit stay out");

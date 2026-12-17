@@ -15885,6 +15885,14 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🧬 RefMod extraction works with the current RefMod pack (3.452.1)
+
+- 🧬 Create RefMod (the 🗂 dataset dialog, the editor's 🧬, the RefMod manager's 🧬 Extract) failed on every try: the node pack
+  ComfyUI-MiniMaxH3Mod - which bitGen's setup installs at its newest version - had added two required settings to its Create node, and
+  ComfyUI refused bitGen's job without them. They are sent now. Before a RefMod job is queued bitGen also reads the pack ComfyUI really has
+  and fits the job to it (a new setting gets its default, a renamed choice the right value); if ComfyUI has no RefMod nodes at all it says
+  to install ComfyUI-MiniMaxH3Mod. Nothing new to install if the setup's node packs are in.
+
 ## 🗂 View a character's dataset · ai-toolkit installs (3.452.0)
 
 - ✏ a character ▸ **🗂** (beside 📁 Create dataset) opens its dataset as large tiles - every picture, video and sound, the clothing
