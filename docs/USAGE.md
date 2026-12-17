@@ -15885,6 +15885,13 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎨 Kevin makes the design when you just say "again" or "PDF" (3.453.1)
+
+- When Kevin's model answers a design request with "I can't make the PDF", converter websites, "Save as PDF" or an HTML file to
+  open in a browser, bitGen starts the design itself - now also when your message had no "make" word in it: "PDF, again, be creative",
+  "another one", "I want a PDF", or just "PDF.". Any talk about a piece he is making counts (a how-to question does not).
+- His older answers that dodged like this reach his model as a short note instead of the code, so he stops copying them.
+
 ## 🧬 A character's RefMods live in its own folder (3.453.0)
 
 - A new RefMod is kept in the character's own folder - characters/<its folder>/refmods/riley_2.safetensors - so it goes

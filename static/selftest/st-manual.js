@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.453.1", "kevin-net-go", "test-designnet4531 runs his real answer through a talk with a stand-in model; a real model and the design it makes - for a person");
   M("3.453.0", "refmod-charfolder", "test-refmodstore453 checks the yaml, the move, the fall-back and forget against a stand-in ComfyUI; a real ComfyUI restart + extraction + H3 render - for a person");
   M("3.452.3", "refmod-numbered", "test-refmodname4523 checks the numbering and the create route's mod name; a real extraction landing as riley_2 - for a person");
   M("3.452.2", "refmod-dropdown", "test-refmods4522(-ui) check the list, the pick and none; that a real H3 video rides the picked RefMod - for a person");
