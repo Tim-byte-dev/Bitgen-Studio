@@ -37,6 +37,8 @@
   if (typeof module !== "undefined" && module.exports) { module.exports = pure; return; }
   const doc = root.document, $ = (id) => doc.getElementById(id);
   let cfg = null, minds = {};
+  // 3.454.1: the menu opened from a prompt chat tab before the ✨ quick prompt is made - says go to the chat's note line
+  const FALLBACK = { say: (t) => { const n = doc.getElementById("chatnote"); if (n) n.textContent = t; }, who: () => "", speaks: (n) => n, llmName: () => "", chars: () => [] };
   function css() {
     if ($("qpWhoCss")) return;
     const s = doc.createElement("style"); s.id = "qpWhoCss";
@@ -70,12 +72,16 @@
     return pop;
   }
   /** right-click: ✏ edit + 🧠 its LLM */
-  async function menu(name, x, y) {
+  async function menu(name, x, y, opts) {
+    const fromTab = !!(opts && opts.from === "tab");   // 3.454.1: opened on a prompt chat tab - what it says goes to the chat's note line
+    if (!cfg) cfg = FALLBACK;   // 3.454.1: opened from a chat tab before the ✨ quick prompt was made
     const old = $("qpWhoCtx"); if (old) old.remove(); css();
     const m = doc.createElement("div"); m.id = "qpWhoCtx"; m.className = "qpwctx"; m.setAttribute("role", "menu");
-    m.innerHTML = `<div class="qpwrow" data-act="edit" role="menuitem"><span>✏ Edit ${esc(name)}…</span></div><div class="qpwrow" data-act="voice" role="menuitem"><span>🔊 Voice…</span></div><div class="qpwrow" data-act="look" role="menuitem"><span>👗 Their look…</span></div><div class="qpwsep"></div><div class="qpwhd">🧠 ${esc(name)} thinks with</div><div class="qpwhd" data-wait>…</div>`;
+    m.innerHTML = `<div class="qpwrow" data-act="edit" role="menuitem"><span>✏ Edit ${esc(name)}…</span></div><div class="qpwrow" data-act="voice" role="menuitem"><span>🔊 Voice…</span></div><div class="qpwrow" data-act="look" role="menuitem"><span>👗 Their look…</span></div><div class="qpwsep"></div><div class="qpwhd">🧠 ${esc(name)} thinks with</div><div class="qpwhd" data-wait>…</div>`
+      // 3.454.1 (Tim: "add a delete character to the right context menu over the character name, i will delete the other kevin")
+      + `<div class="qpwsep"></div><div class="qpwrow qpwdel" data-act="delete" role="menuitem" title="Delete ${esc(name)} for good - asks first"><span>🗑 Delete ${esc(name)}…</span></div>`;
     place(m, x, y);
-    m.onclick = (e) => { const r = e.target.closest("[data-act],[data-llm]"); if (!r) return; close(); if (r.dataset.act === "edit") edit(name); else if (r.dataset.act === "voice") { if (root.H3CharVoicePick) root.H3CharVoicePick.open(name, cfg.speaks ? cfg.speaks(name) : name); } else if (r.dataset.act === "look") { if (root.H3QpLook) root.H3QpLook.open(name, e.clientX, e.clientY, { onLook: cfg.onLook }); } else setLlm(name, r.dataset.llm); };   // 3.389.0 🔊
+    m.onclick = (e) => { const r = e.target.closest("[data-act],[data-llm]"); if (!r) return; close(); if (r.dataset.act === "edit") edit(name); else if (r.dataset.act === "delete") del(name, fromTab); else if (r.dataset.act === "voice") { if (root.H3CharVoicePick) root.H3CharVoicePick.open(name, cfg.speaks ? cfg.speaks(name) : name); } else if (r.dataset.act === "look") { if (root.H3QpLook) root.H3QpLook.open(name, e.clientX, e.clientY, { onLook: cfg.onLook }); } else setLlm(name, r.dataset.llm); };   // 3.389.0 🔊
     m.oncontextmenu = (e) => e.preventDefault();
     const cur = llmValue(await mindOf(name, true)), list = llmChoices(models()), w = m.querySelector("[data-wait]");
     if (!m.isConnected) return m;
@@ -83,6 +89,24 @@
       + (list.length < 2 ? '<div class="qpwhd">(no models in the prompt docker\'s list)</div>' : "");
     place(m, parseFloat(m.style.left), parseFloat(m.style.top));
     return m;
+  }
+  /** 3.454.1: 🗑 delete a character - bitGen's own "are you sure?" first (never a native confirm); its whole folder goes (DELETE
+   *  /api/characters/:name - lib/characters.js remove); then its chat tab closes, the ✨ quick prompt goes back to 💬 if it was answering,
+   *  and the character lists refresh */
+  async function del(name, fromTab) {
+    const ok = root.H3Ask ? await root.H3Ask.ok(`Delete ${name} for good?\n\nTheir whole folder goes - profile, pictures, dataset, talk history, notes, knowledge and the RefMods kept in it. This cannot be undone.`, `🗑 Delete ${name}`) : false;
+    if (!ok) return false;
+    let j = {};
+    try { const r = await root.fetch("/api/characters/" + encodeURIComponent(name), { method: "DELETE" }); j = await r.json().catch(() => ({})); if (!r.ok) j.ok = false; } catch (e) { j = { ok: false, error: e.message }; }
+    if (!j.ok) { const t = `✗ ${name} was not deleted${j.error ? " - " + j.error : " (not found)"}`; cfg.say(t, true); if (fromTab) FALLBACK.say(t); return false; }
+    delete minds[name];
+    try { if (cfg.who && cfg.who() === name && cfg.pick) cfg.pick(""); } catch (e) { /* fine */ }
+    try { if (root.H3ChatTabs && root.H3ChatTabs.close) root.H3ChatTabs.close("c:" + name); } catch (e) { /* no tab */ }
+    try { if (root.bgCharacters && root.bgCharacters.refresh) root.bgCharacters.refresh(); } catch (e) { /* fine */ }
+    try { if (cfg.fill) cfg.fill(); } catch (e) { /* fine */ }
+    cfg.say(`🗑 ${name} deleted`);
+    if (fromTab) FALLBACK.say(`🗑 ${name} deleted`);   // after its tab closed (closing writes the note line)
+    return true;
   }
   /** ✏ the Video docker's character dialog for it */
   function edit(name) {
@@ -121,5 +145,5 @@
     doc.addEventListener("keydown", (e) => { if (e.key === "Escape" && ($("qpWhoPop") || $("qpWhoCtx"))) { e.stopPropagation(); close(); } }, true);
     return true;
   }
-  root.H3QpWho = Object.assign({ attach, open, menu, close, edit, setLlm, fillLlm, mindOf, css }, pure);   // 3.416.0: css (static/qplook.js)
+  root.H3QpWho = Object.assign({ attach, open, menu, close, edit, del, setLlm, fillLlm, mindOf, css }, pure);   // 3.416.0: css (static/qplook.js)
 })(typeof window !== "undefined" ? window : globalThis);

@@ -118,6 +118,12 @@
       doc.head.appendChild(st); }
     s = doc.createElement("div"); s.id = "chatTabs"; s.setAttribute("role", "tablist"); s.setAttribute("aria-label", "Conversations");
     lg.parentNode.insertBefore(s, lg);
+    // 3.454.1: right-click a character's tab = its menu (✏ Edit, 🔊, 👗, 🧠 its LLM, 🗑 Delete - static/qpwho.js)
+    s.addEventListener("contextmenu", (e) => {
+      const tb = e.target.closest(".ctab"), t = tb && tabOf(tb.dataset.id);
+      if (!t || t.kind !== "char" || !root.H3QpWho || !root.H3QpWho.menu) return;
+      e.preventDefault(); e.stopPropagation(); root.H3QpWho.menu(t.name, e.clientX, e.clientY, { from: "tab" });
+    });
     s.addEventListener("click", (e) => {
       const x = e.target.closest(".cx"); if (x) { e.stopPropagation(); close(x.closest(".ctab").dataset.id); return; }
       const z = e.target.closest(".cz"); if (z) { e.stopPropagation(); const id = z.closest(".ctab").dataset.id; activate(id); clearTab(e); return; }   // 3.454.0 🧹
@@ -131,7 +137,7 @@
     const s = strip(); if (!s) return;
     s.innerHTML = S.tabs.map((t) => {
       const on = t.id === S.active, n = S.unread[t.id] || 0, title = tabTitle(t);
-      const tip = t.kind === "main" ? "The chat with the assistant (this project's chat - 🆕 💾 📂 are about this one)" : t.kind === "group" ? `A group chat: what you type goes to ${t.members.map((m) => t.speaks[m] || m).join(", ")} - each answers in turn` : `Your conversation with ${t.name}`;
+      const tip = t.kind === "main" ? "The chat with the assistant (this project's chat - 🆕 💾 📂 are about this one)" : t.kind === "group" ? `A group chat: what you type goes to ${t.members.map((m) => t.speaks[m] || m).join(", ")} - each answers in turn` : `Your conversation with ${t.name} - right-click: ✏ edit, 🔊 voice, 👗 look, 🧠 its LLM, 🗑 delete`;   // 3.454.1
       return `<button type="button" class="ctab${on ? " on" : ""}${n && !on ? " new" : ""}" role="tab" aria-selected="${on}" data-id="${esc(t.id)}" title="${esc(tip)}"><span class="nm">${esc(title)}</span>`
         + (n && !on ? `<span class="un" aria-label="${n} new">${n}</span>` : "") + (t.kind === "char" ? `<span class="cz" role="button" aria-label="Clear the chat with ${esc(title)}" title="🧹 Clear this chat and give ${esc(title)} a fresh start - older talks are no longer recalled, so they stop repeating themselves (nothing is deleted; ↺ Undo right after)">🧹</span>` : "")   // 3.454.0
           + (t.kind === "main" ? "" : `<span class="cx" role="button" aria-label="Close ${esc(title)}" title="Close this tab - the character keeps its memory of the talk">✕</span>`) + "</button>";

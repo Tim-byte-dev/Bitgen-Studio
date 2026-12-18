@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.454.1", "char-delete-menu", "test-chardelete4541-ui right-clicks a tab, cancels, then deletes - and checks the quick prompt menu");
   M("3.454.0", "designer-tick", "test-fresh454(-ui) check the tick, the Specialty and his real answer through a talk; a real model and the design it makes - for a person");
   M("3.454.0", "char-fresh", "test-fresh454(-ui) check the 🧹, the recall before / after and ↺ Undo; whether a real character stops repeating itself - for a person");
   M("3.453.1", "kevin-net-go", "test-designnet4531 runs his real answer through a talk with a stand-in model; a real model and the design it makes - for a person");

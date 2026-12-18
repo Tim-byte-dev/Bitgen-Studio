@@ -15885,6 +15885,12 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🗑 Delete a character from its right-click menu (3.454.1)
+
+- Right-click a character's tab in the prompt chat - or its name in the ✨ quick prompt's list - for its menu (✏ Edit, 🔊 Voice, 👗 Their
+  look, 🧠 its LLM) and, at the bottom, **🗑 Delete …**. bitGen asks first and says what goes: the character's whole folder - profile,
+  pictures, dataset, talk history, notes, knowledge and the RefMods kept in it. It cannot be undone. Its chat tab closes after.
+
 ## 🎨 Any character can be the designer · 🧹 a fresh start for a character (3.454.0)
 
 - **✏ a character ▸ Profile ▸ 🎨 Designer** - "Designs in bitGen (image editor, AI pictures, print PDF)". A designer starts posters,
