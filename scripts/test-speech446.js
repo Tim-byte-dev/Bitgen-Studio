@@ -45,7 +45,7 @@ const NAME = "Speech446 Kevin " + process.pid;
     check("prompt(image): no speech, no silent beat - as before", ph.ok && !ph.speech && !/says, warmly|silence to the end/.test(ph.prompt));
     const CS = fs.readFileSync(path.join(ROOT, "static", "charselfie.js"), "utf8"), IX = fs.readFileSync(path.join(ROOT, "static", "index.html"), "utf8");
     check("the page: the video render carries the length (once.seconds - both the plain and the photo-first video); secondsNow() reads it, the Basic Settings box is never changed",
-      /if \(k === "video" && j\.speech\) once\.seconds = j\.speech\.seconds;/.test(CS) && /mode: "fl2va", from: pic, seconds: j\.speech \? j\.speech\.seconds : undefined/.test(CS) && /function secondsNow\(\) \{ const o = window\.H3GenNow; return o && \+o\.seconds > 0 && o\.selfie === "video"/.test(IX)
+      /if \(k === "video" && j\.speech\) \{ once\.seconds = j\.speech\.seconds;/.test(CS) && /mode: "fl2va", from: pic, seconds: j\.speech \? j\.speech\.seconds : undefined/.test(CS)   /* 3.454.4: + asked; Override wins (test-length4544) */ && /function secondsNow\(\) \{ const o = window\.H3GenNow; return o && \+o\.seconds > 0 && o\.selfie === "video"/.test(IX)
       && /function framesFromSeconds\(\) \{\n  const s = secondsNow\(\);/.test(IX) && !/secBox\.value =/.test(IX));
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
   finally { try { C.remove(NAME); } catch (e) { /* fine */ } }

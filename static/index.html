@@ -4311,7 +4311,9 @@ $("width").oninput = updateWH;
 $("height").oninput = updateWH;
 
 /** 3.446.0: the length of THIS render - a character's video carries its own (window.H3GenNow.seconds - lib/characterSelfie.js), else Basic Settings */
-function secondsNow() { const o = window.H3GenNow; return o && +o.seconds > 0 && o.selfie === "video" ? +o.seconds : parseFloat($("seconds").value || 0); }
+// 3.454.4 (Tim: "the character videos seem to always be 8 seconds when i ask for 15. (overide in basic settings should always take preference
+// over any other settings"): with Basic Settings' ☑ Override on, ITS length decides - a character's own (its line / asked) only without it
+function secondsNow() { const o = window.H3GenNow; return o && +o.seconds > 0 && o.selfie === "video" && !ovrStyleOn() ? +o.seconds : parseFloat($("seconds").value || 0); }
 function framesFromSeconds() {
   const s = secondsNow();
   return Math.max(1, Math.min(5760, Math.round(s * 24)));
@@ -6378,7 +6380,8 @@ async function generateOne(gm, text, item) {
   if (yourSubj) { const top = Math.max(1, ...onceRefs.map((r) => parseInt(r.subject, 10) || 1)); let nx = top + 1; for (const r of refs) if ((parseInt(r.subject, 10) || 1) === 1) r.subject = Math.min(SUBJECTS_MAX, nx++); }
   if (onceRefs.length) { refs.push(...onceRefs); try { normalizeSubjects(); renderTray(); } catch (e) { /* fine */ } if (yours) logLine(`[selfie] your ${yours} reference picture${yours === 1 ? "" : "s"} first (their own subject${yours === 1 ? "" : "s"}), then ${once.character || "the character"}'s`); }
   window.H3GenNow = once;   // 3.446.0: + once.seconds - a character's video only as long as its line (secondsNow); Basic Settings untouched
-  if (once && once.seconds && gm === "video") logLine(`[selfie] ${once.seconds} s - as long as ${once.character || "the character"}'s line needs (your Basic Settings length is kept)`);
+  if (once && once.seconds && gm === "video") logLine(ovrStyleOn() ? `[selfie] Override is on - Basic Settings' ${parseFloat($("seconds").value || 0)} s (not ${once.character || "the character"}'s ${once.seconds} s)`
+    : once.asked ? `[selfie] ${once.seconds} s - as you asked` : `[selfie] ${once.seconds} s - as long as ${once.character || "the character"}'s line needs (your Basic Settings length is kept)`);
   let id = null;
   try {
   id = gm === "graph" ? await startGraphJob()

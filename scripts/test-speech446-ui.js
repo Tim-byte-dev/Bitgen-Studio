@@ -59,7 +59,7 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     // talk to her in the prompt chat, 🎥
     await ev(() => { const d = document.getElementById("chatdock"); if (d && d.classList.contains("dockgone") && typeof toggleDockGone === "function") toggleDockGone("chatdock", Object.keys(window.H3GoneDocks || {}).find((k) => window.H3GoneDocks[k] === "chatdock")); if (d && d.classList.contains("collapsed")) toggleCollapse("chatdock"); });
     await ev((n) => H3Talk.set(n), NAME); await p.waitForTimeout(600);
-    await ev(() => { $("seconds").value = "15"; });
+    await ev(() => { $("seconds").value = "15"; const o = document.getElementById("ovrStyle"); if (o) o.checked = false; });   // 3.454.4: Override on = Basic Settings' length wins (test-length4544) - this checks its line's length
     await p.locator("#chatVSelfie").click();
     await p.waitForTimeout(300);
     const r0 = await ev(() => GQ.items.map((x) => ({ mode: x.mode, hold: !!x.hold, text: x.text })));

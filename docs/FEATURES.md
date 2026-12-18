@@ -1825,6 +1825,7 @@ Precise drawing with constraints, measuring, CAD files, and parametric 3D bodies
 - **🗑 Delete a character from its right-click menu** — on its chat tab or its name in the quick prompt; asks first
 - **🎨 Designs finish** — bitGen's own layout when the designer's model cannot write one; the ✨ Assistant runs on the job's own model
 - **🧬 RefMod videos use what the prompt describes** — only the pictures of the things and clothes in the prompt go with a character's RefMod
+- **⏱ Character videos as long as you say** — Basic Settings' Override length wins; or the length you ask for in words
 - **🕘 Times on a talk** — "12:50 : Sam", "yesterday at 12:50 : Sam", "15 Dec 2026 12:50 : Sam"
 - **Basic Settings ▸ every text encoder** — the dropdown lists all of ComfyUI's text encoders; the same encoder in another precision is swapped in, a different one is refused with the reason
 - **🧺 Shopping list + 📦 inventory** — for 🏠 Home and each business, kept apart (Home is never in any books): items with on hand, reorder level and ♥; − used / ＋ bought; 📋 stocktake; an item that drops to its reorder level goes on the shopping list by itself; tick a line when it is bought and its quantity comes in; the same list on the phone app (🗂 Sam ▸ 🧺 List) to tick off in the shop. *Where:* 📒 Accounts ▸ 🧺 Shopping / 📦 Inventory. *Since:* 3.391.0

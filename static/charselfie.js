@@ -116,7 +116,7 @@
     if (chain) return chainVideo(j, x, { refs, row, photoRow, H, icon });
     const once = { character: j.name, ref, refs, selfie: k };
     if (k === "video" && j.chain === false && refs.length) once.mode = "ref2va";   // 3.450.0: its pictures as the references (yours first, 3.431.0)
-    if (k === "video" && j.speech) once.seconds = j.speech.seconds;   // 3.446.0: as long as its line needs
+    if (k === "video" && j.speech) { once.seconds = j.speech.seconds; if (j.speech.asked) once.asked = true; }   // 3.446.0: as long as its line needs (3.454.4: or as Tim asked)
     if (x.onLook && j.look) x.onLook(j.look);
     pending.push({ text: j.prompt, gm: k, onMedia: x.onMedia, at: Date.now(), name: j.name, shot: shotOf(k, x.shot), say: j.say }); if (pending.length > 12) pending.shift();
     // the prompt docker's Generate makes it (queued even mid-render - 3.405.0); 3.422.1: INTO its held row (window.H3GenInto - runGenerate
@@ -147,7 +147,7 @@
       if (!first) { if (row) H.drop(row, "the photo did not come out - no video"); return; }
       first.role = "first frame"; first.why = "the photo just taken - the video starts on it";
       pending.push({ text: j.prompt, gm: "video", onMedia: x.onMedia, at: Date.now(), name: j.name, shot: shotOf("video", x.shot), say: j.say }); if (pending.length > 12) pending.shift();
-      root.H3GenOnce = { character: j.name, ref: first, refs: [first], selfie: "video", only: true, mode: "fl2va", from: pic, seconds: j.speech ? j.speech.seconds : undefined };   // 3.446.0
+      root.H3GenOnce = { character: j.name, ref: first, refs: [first], selfie: "video", only: true, mode: "fl2va", from: pic, seconds: j.speech ? j.speech.seconds : undefined, asked: !!(j.speech && j.speech.asked) };   // 3.446.0
       root.H3GenInto = row;
       try { await root.generateFrom("video", j.prompt, { queue: true }); } finally { root.H3GenOnce = null; root.H3GenInto = null; }
       if (x.onNote) { try { x.onNote(`${icon} ${who}: the video now, from that photo (fl2va)`); } catch (e) { /* fine */ } }

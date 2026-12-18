@@ -15885,6 +15885,14 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## ⏱ A character video is as long as you say (3.454.4)
+
+- With Basic Settings' ☑ Override style on, a character's video takes Basic Settings' Length - before, it was always as long as the
+  character's spoken line (8 - 15 s). Override on = Basic Settings decide (its length, steps, CFG, seed, model), whatever the character's own
+  settings say.
+- With Override off, a length you ask for in words - "send me a 15 second video", "make it 20s", "half a minute" - is used; otherwise it
+  is as long as its line, as before. The Queue log says which length and why.
+
 ## 🧬 A character's video with its RefMod uses only the pictures its prompt describes (3.454.3)
 
 - A character video on a reference model (FastH3 Omni, H3_Video_Ref) that rides the character's RefMod no longer sends pictures of the
