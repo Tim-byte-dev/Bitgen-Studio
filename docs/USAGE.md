@@ -15885,6 +15885,17 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎨 Any character can be the designer · 🧹 a fresh start for a character (3.454.0)
+
+- **✏ a character ▸ Profile ▸ 🎨 Designer** - "Designs in bitGen (image editor, AI pictures, print PDF)". A designer starts posters,
+  flyers, cards and logos in bitGen, and when its model says it can't make a PDF or offers HTML, bitGen makes it anyway. It is on by itself
+  when the character's 🎓 Specialty says designer, graphic, posters or branding (untick to turn that off). Before, only the Kevin made with
+  the quick prompt's "🎨 Add your designer" had this.
+- **🧹 on a character's tab** in the prompt chat (beside ✕) clears that chat and gives the character a fresh start: talks from before it are
+  no longer recalled, so it stops repeating old answers. Nothing is deleted - its history, knowledge and notes stay; ↺ Undo takes it back.
+  The ✨ quick prompt's 🆕 does the same when a character is picked.
+- A designer's own old answers that refused ("I can't make the PDF", code) are never recalled to it.
+
 ## 🎨 Kevin makes the design when you just say "again" or "PDF" (3.453.1)
 
 - When Kevin's model answers a design request with "I can't make the PDF", converter websites, "Save as PDF" or an HTML file to

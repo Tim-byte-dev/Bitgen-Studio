@@ -1734,6 +1734,9 @@
       <label>Specialty</label><input id="chSpecialty" type="text" maxlength="300"
         placeholder="What they're best at - e.g. chef: recipes, menus, cooking"
         title="🎓 What this character is best at. Every other character is told (only the name and this line - nothing private), so when you ask one of them for this kind of job they send you here and this character carries on with your question. Empty = not a specialist (Sam and Kevin have theirs built in until you type one).">
+      <!-- 3.454.0 (Tim: "kevin is still resisting"): 🎨 makes ANY character the designer - he starts designs in bitGen (image editor, AI pictures,
+           print PDF) and bitGen starts them when his model says it can't (lib/designerKevin.js isDesigner) -->
+      <label>Designer</label><label style="display:flex;gap:6px;align-items:center;font-size:12px" title="🎨 This character designs in bitGen: posters, flyers, cards, logos - built in the image editor with AI pictures and proofed into a print PDF. When its model answers 'I can't make a PDF' or offers HTML, bitGen makes it anyway. Also on when its Specialty says designer / graphic / posters (untick to turn that off)."><input type="checkbox" id="chDesigner"> 🎨 Designs in bitGen (image editor, AI pictures, print PDF)</label>
     </div>
     <!-- 3.401.0: 🧠 the thesis parts (static/charmind.js fills them) -->
     <div id="chTabAssets" class="chtab" data-mind="assets" style="display:none"></div>

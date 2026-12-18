@@ -236,6 +236,8 @@
               if (el("chWeb")) el("chWeb").checked = p.web === true || (!!p.assistant && p.web !== false);
               // 3.407.0: 🎓 what it is best at (lib/characterTeam.js) - Sam / Kevin show their built-in one as the hint
               if (el("chSpecialty")) { el("chSpecialty").value = p.specialty || ""; el("chSpecialty").placeholder = p.assistant ? "built in: Tim's executive assistant - calendar, mail, texts, ACT employment law, the college" : p.designer ? "built in: graphic designer - logos, stationery, posters, packaging, in bitGen's editor" : "What they're best at - e.g. chef: recipes, menus, cooking"; }
+              // 3.454.0: 🎨 the designer tick - set, or (never set) a designer's Specialty, as lib/designerKevin.js isDesigner
+              if (el("chDesigner")) el("chDesigner").checked = p.designer === true || (p.designer !== false && /\b(?:graphic|designer|art director|illustrator|branding|logos?|posters?|print design|layout artist)\b/i.test(String(p.specialty || "")));
               try { window.chTabShow("chTabProfile"); } catch (er) {} // 2.216.0: open on Profile
               el("chSheet").value = ""; el("chVoice").value = "";
               el("chDlgMsg").textContent = (p.images || []).length
@@ -302,7 +304,8 @@
         persona: el("chPersonaIn") ? el("chPersonaIn").value : "",
         backstory: el("chBackstoryIn") ? el("chBackstoryIn").value : "",
         web: el("chWeb") ? el("chWeb").checked : undefined,   // 3.394.0: 🌐
-        specialty: el("chSpecialty") ? el("chSpecialty").value : undefined }) })   // 3.407.0: 🎓
+        specialty: el("chSpecialty") ? el("chSpecialty").value : undefined,   // 3.407.0: 🎓
+        designer: el("chDesigner") ? el("chDesigner").checked : undefined }) })   // 3.454.0: 🎨
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (d.error) throw new Error(d.error);
@@ -3492,6 +3495,7 @@
       if (el("chBackstoryIn")) el("chBackstoryIn").value = "";
       if (el("chWeb")) el("chWeb").checked = false;   // 3.394.0: a new character starts without the web
       if (el("chSpecialty")) { el("chSpecialty").value = ""; el("chSpecialty").placeholder = "What they're best at - e.g. chef: recipes, menus, cooking"; }   // 3.407.0
+      if (el("chDesigner")) el("chDesigner").checked = false;   // 3.454.0
       try { window.chTabShow("chTabProfile"); } catch (er) {}
       el("chDlgMsg").textContent = "";
       el("chDlg").showModal();

@@ -109,7 +109,8 @@
       + "#chatTabs .ctab.on{opacity:1;background:var(--panel-2,#26221b);box-shadow:inset 0 2px 0 var(--tiger,#f59e2c)}"
       + "#chatTabs .ctab .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
       + "#chatTabs .ctab .un{min-width:16px;padding:0 4px;border-radius:8px;background:#e07bb0;color:#fff;font-size:10px;text-align:center}"
-      + "#chatTabs .ctab .cx{border:none;background:none;color:inherit;opacity:.6;padding:0 2px;cursor:pointer;font-size:11px}#chatTabs .ctab .cx:hover{opacity:1}"
+      + "#chatTabs .ctab .cx,#chatTabs .ctab .cz{border:none;background:none;color:inherit;opacity:.6;padding:0 2px;cursor:pointer;font-size:11px}#chatTabs .ctab .cx:hover,#chatTabs .ctab .cz:hover{opacity:1}"
+      + "#chatnote .cfundo{margin-left:6px;padding:0 6px;font-size:11px}"
       + "#chatTabs .ctab.new{animation:ctabPulse 1.2s ease-in-out 3}@keyframes ctabPulse{50%{background:rgba(224,123,176,.35)}}"
       + "#chatTabPop{position:absolute;z-index:60;min-width:240px;max-width:320px;max-height:340px;overflow:auto;padding:8px;border:1px solid var(--line,#3a342a);border-radius:8px;background:var(--panel,#1d1a15);box-shadow:0 8px 24px rgba(0,0,0,.45);font-size:12px}"
       + "#chatTabPop .ctrow{display:flex;align-items:center;gap:6px;padding:2px 0}#chatTabPop .ctrow label{flex:1;display:flex;gap:6px;align-items:center;cursor:pointer;min-width:0}"
@@ -119,6 +120,7 @@
     lg.parentNode.insertBefore(s, lg);
     s.addEventListener("click", (e) => {
       const x = e.target.closest(".cx"); if (x) { e.stopPropagation(); close(x.closest(".ctab").dataset.id); return; }
+      const z = e.target.closest(".cz"); if (z) { e.stopPropagation(); const id = z.closest(".ctab").dataset.id; activate(id); clearTab(e); return; }   // 3.454.0 🧹
       const tb = e.target.closest(".ctab"); if (!tb) return;
       if (tb.dataset.id === "+") { openPop(tb); return; }
       activate(tb.dataset.id);
@@ -131,7 +133,8 @@
       const on = t.id === S.active, n = S.unread[t.id] || 0, title = tabTitle(t);
       const tip = t.kind === "main" ? "The chat with the assistant (this project's chat - 🆕 💾 📂 are about this one)" : t.kind === "group" ? `A group chat: what you type goes to ${t.members.map((m) => t.speaks[m] || m).join(", ")} - each answers in turn` : `Your conversation with ${t.name}`;
       return `<button type="button" class="ctab${on ? " on" : ""}${n && !on ? " new" : ""}" role="tab" aria-selected="${on}" data-id="${esc(t.id)}" title="${esc(tip)}"><span class="nm">${esc(title)}</span>`
-        + (n && !on ? `<span class="un" aria-label="${n} new">${n}</span>` : "") + (t.kind === "main" ? "" : `<span class="cx" role="button" aria-label="Close ${esc(title)}" title="Close this tab - the character keeps its memory of the talk">✕</span>`) + "</button>";
+        + (n && !on ? `<span class="un" aria-label="${n} new">${n}</span>` : "") + (t.kind === "char" ? `<span class="cz" role="button" aria-label="Clear the chat with ${esc(title)}" title="🧹 Clear this chat and give ${esc(title)} a fresh start - older talks are no longer recalled, so they stop repeating themselves (nothing is deleted; ↺ Undo right after)">🧹</span>` : "")   // 3.454.0
+          + (t.kind === "main" ? "" : `<span class="cx" role="button" aria-label="Close ${esc(title)}" title="Close this tab - the character keeps its memory of the talk">✕</span>`) + "</button>";
     }).join("") + '<button type="button" class="ctab" data-id="+" title="Talk with a character in its own tab, or tick two or more for a 👥 group chat" aria-label="New conversation">＋</button>';
   }
 
@@ -253,7 +256,23 @@
     const lg = log(); if (lg) lg.textContent = "";
     S.running[t.id] = false;
     if (t.kind === "char" && root.H3Talk && root.H3Talk.turns) root.H3Talk.turns[t.name] = [];
-    save(); note(`🧹 ${tabTitle(t)} cleared here (what the character remembers stays with it)`);
+    save();
+    if (t.kind !== "char") { note(`🧹 ${tabTitle(t)} cleared here (what the characters remember stays with them)`); return; }
+    // 3.454.0 (Tim: "add a clear chat button to each characters chat, it might be doing a rag and repeating itself"): a fresh start - talks
+    // from before now are not recalled (lib/characterFresh.js); nothing deleted, ↺ Undo
+    note(`🧹 ${tabTitle(t)} starts fresh…`);
+    fresh(t.name, false).then((r) => {
+      const n = $("chatnote"); if (!n) return;
+      if (!r || !r.ok) { n.textContent = `🧹 ${tabTitle(t)} cleared here - ⚠ the fresh start did not take: ${(r && r.error) || "no answer"}`; return; }
+      n.textContent = `🧹 ${tabTitle(t)} starts fresh: the chat is cleared and older talks are no longer recalled (their history, knowledge and notes stay).`;
+      const u = doc.createElement("button"); u.type = "button"; u.className = "ghost cfundo"; u.textContent = "↺ Undo"; u.title = `${tabTitle(t)} recalls older talks again`;
+      u.onclick = async () => { const b = await fresh(t.name, true); n.textContent = b && b.ok ? `↺ ${tabTitle(t)} recalls older talks again (the chat stays cleared)` : "⚠ " + ((b && b.error) || "no answer"); };
+      n.appendChild(u);
+    });
+  }
+  async function fresh(name, undo) {
+    try { const r = await root.fetch("/api/characters/fresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, undo: !!undo }) }); return await r.json(); }
+    catch (e) { return { ok: false, error: e.message }; }
   }
 
   /* ---- boot */

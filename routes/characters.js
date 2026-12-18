@@ -1391,7 +1391,10 @@ function mount(app) {
         slot: b.slot || existing?.slot || "",
         scenes: b.scenes || existing?.scenes || "all",
         ...(typeof b.web === "boolean" ? { web: b.web } : {}),   // 3.394.0: 🌐 the character editor's "Can search the web"
-        ...(typeof b.specialty === "string" ? { specialty: b.specialty.replace(/\s+/g, " ").trim().slice(0, 300) } : {}) }, b.project);   // 3.407.0: 🎓 lib/characterTeam.js
+        ...(typeof b.specialty === "string" ? { specialty: b.specialty.replace(/\s+/g, " ").trim().slice(0, 300) } : {}),   // 3.407.0: 🎓 lib/characterTeam.js
+        ...(typeof b.designer === "boolean" ? { designer: b.designer } : {}) }, b.project);   // 3.454.0: 🎨 the editor's Designer tick
+      // 3.454.0: newly a designer - the design knowledge pack + the house style (their own persona kept; lib/designerKevin.js ensure)
+      if (b.designer === true && !(existing && existing.designer === true)) { try { require("../lib/designerKevin").ensure(b.project, p.name, { voice: false }); } catch (e) { /* still a designer */ } }
       chars.buildComposite(p.name, b.project);   // the stitch (2.168.0)
       syncTmp(b.project, "character saved");
       res.json({ ok: true, character: p });

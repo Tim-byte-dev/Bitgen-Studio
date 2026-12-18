@@ -1821,6 +1821,7 @@ Precise drawing with constraints, measuring, CAD files, and parametric 3D bodies
 - **🧬 Numbered RefMods** — each new one is saved as the character's name + a number (riley_1, riley_2 …), never over the last
 - **🧬 RefMods in the character's folder** — each new one is kept with the character (characters/<name>/refmods); restart ComfyUI once
 - **🎨 Kevin makes it on "again" too** — a design starts even when you only say "PDF", "again" or "another one" and his model dodges
+- **🎨 Any character can be the designer** — a Designer tick in the character editor; **🧹 a fresh start** on each character's chat tab, so it stops repeating itself
 - **🕘 Times on a talk** — "12:50 : Sam", "yesterday at 12:50 : Sam", "15 Dec 2026 12:50 : Sam"
 - **Basic Settings ▸ every text encoder** — the dropdown lists all of ComfyUI's text encoders; the same encoder in another precision is swapped in, a different one is refused with the reason
 - **🧺 Shopping list + 📦 inventory** — for 🏠 Home and each business, kept apart (Home is never in any books): items with on hand, reorder level and ♥; − used / ＋ bought; 📋 stocktake; an item that drops to its reorder level goes on the shopping list by itself; tick a line when it is bought and its quantity comes in; the same list on the phone app (🗂 Sam ▸ 🧺 List) to tick off in the shop. *Where:* 📒 Accounts ▸ 🧺 Shopping / 📦 Inventory. *Since:* 3.391.0

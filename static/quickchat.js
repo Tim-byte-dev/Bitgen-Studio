@@ -163,7 +163,7 @@
     const whoSel = el("select", { id: "qpWho", title: "Who answers: 💬 the bitGen assistant (the prompt docker's LLM - it knows the Help) or one of your characters - a specialist with its own LLM, persona and memory. ＋ Add new / ⤓ Import at the end" });
     const llmSel = el("select", { id: "qpLlm", title: "The LLM this character thinks with" }); llmSel.hidden = true;   // 3.352.0 🧠 (static/qpwho.js)
     p.appendChild(el("div", { class: "qphead" }, [whoSel, llmSel, ctxSel,
-      el("button", { type: "button", class: "ghost", id: "qpNew", title: "A new conversation for this docker (the old one is kept in the project's chat/quick folder)", text: "🆕", onclick: () => clearChat() })]));
+      el("button", { type: "button", class: "ghost", id: "qpNew", title: "A new conversation for this docker (the old one is kept in the project's chat/quick folder) - with a character: a fresh start, its older talks no longer recalled so it stops repeating itself", text: "🆕", onclick: () => clearChat() })]));
     p.appendChild(el("div", { id: "qpLog", class: "qplog", "aria-live": "polite" }));
     p.appendChild(el("div", { class: "qpbar" }, [el("select", { id: "qpType", title: "What ✨ Generate makes" }), el("select", { id: "qpStyle2", title: "Its style / model - the prompt docker's own list (picking here picks it there)" })]));
     p.appendChild(el("div", { class: "qpin" }, [el("textarea", { id: "qpText", rows: "2", placeholder: "Enter = chat · Shift+Enter = new line · ✨ = generate", spellcheck: "true" }),
@@ -565,7 +565,9 @@
     b.classList.remove("thinking"); b.querySelector(".qptx").textContent = m.text;
     if (L.scrollHeight - L.scrollTop - L.clientHeight < 80) L.scrollTop = L.scrollHeight;
   }
-  async function clearChat() { try { await root.fetch("/api/quick/clear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ctx: convo() }) }); } catch (e) { /* shown below */ } S.msgs = []; paint(); say("🆕 a new conversation " + (S.who ? "with " + S.who : "for " + CTX[S.ctx])); }
+  async function clearChat() { try { await root.fetch("/api/quick/clear", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ctx: convo() }) }); } catch (e) { /* shown below */ }
+    // 3.454.0: with a character - its fresh start too (older talks no longer recalled - lib/characterFresh.js)
+    if (S.who) { try { await root.fetch("/api/characters/fresh", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: S.who }) }); } catch (e) { /* the chat is still new */ } } S.msgs = []; paint(); say("🆕 a new conversation " + (S.who ? "with " + S.who + " - a fresh start: older talks are no longer recalled" : "for " + CTX[S.ctx])); }
   /** ✨ Generate: the left ▾'s kind with the right ▾'s style, through the prompt docker's own queue */
   async function generate(textIn) {
     const type = $("qpType").value, ta = $("qpText");
