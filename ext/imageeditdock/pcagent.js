@@ -133,7 +133,7 @@
       if (x.do === "editor_assist") {
         need();
         if (!E.assist || !E.assist.ask) return { ok: false, why: "the ✨ Assistant is not loaded" };
-        const en = await E.assist.ask(String(x.text || ""));
+        const en = await E.assist.ask(String(x.text || ""), { llm_file: x.llm_file || "" });   // 3.454.2: the agent's model
         if (!en) return { ok: false, why: "the ✨ Assistant did not take it (busy, or no picture)" };
         const steps = (en.steps || []).map((s, i) => ({ step: win.PCAssist && win.PCAssist.stepWords ? win.PCAssist.stepWords(s) : JSON.stringify(s), result: (en.done || [])[i] || "" }));
         return en.err ? { ok: false, why: en.err } : { ok: true, result: JSON.stringify({ did: "✨ " + (en.reply || steps.length + " step(s)"), steps, state: state() }) };

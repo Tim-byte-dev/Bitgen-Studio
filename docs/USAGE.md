@@ -15885,6 +15885,14 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎨 Kevin's design no longer stops at step 1 (3.454.2)
+
+- When the designer's model cannot write the poster's layout (or does not answer in time, or writes one the image editor refuses),
+  bitGen builds it with its own layout from the brief - an AI background and every part on its own layer - and the step's line says
+  "bitGen's own layout". Before, the step failed and was tried again and again.
+- The image editor's ✨ Assistant, when a 🎯 job asks it, now thinks with the job's own model - before it always used the prompt
+  docker's, so every ask swapped the models and timed out. A job also waits 5 minutes for the editor (was 1).
+
 ## 🗑 Delete a character from its right-click menu (3.454.1)
 
 - Right-click a character's tab in the prompt chat - or its name in the ✨ quick prompt's list - for its menu (✏ Edit, 🔊 Voice, 👗 Their

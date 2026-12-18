@@ -161,15 +161,16 @@
       return n;
     }
     /* ---- asking */
-    async function ask(text) {
+    async function ask(text, opts) {
       const q = String(text || "").trim(); if (!q) return null;
+      const llmFile = String((opts && opts.llm_file) || "");   // 3.454.2: an agent's ask runs on the agent's model (no model swap)
       if (!S.w) return say("open a picture first"), null;
       if (busy) return say("✨ the assistant is still on the last request"), null;
       open();
       const entry = { q, reply: "", steps: [], done: [], err: "" }; log.push(entry); paintLog();
       busy = true; paintBar();
       try {
-        const go = async () => { const r = await win.fetch("/api/imageedit/assist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(context(q)) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "the assistant did not answer"); return j; };
+        const go = async () => { const r = await win.fetch("/api/imageedit/assist", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign(context(q), llmFile ? { llm_file: llmFile } : {})) }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || "the assistant did not answer"); return j; };
         const j = await (win.H3Busy && win.H3Busy.task ? win.H3Busy.task("✨ The assistant is thinking", go) : go());
         entry.reply = j.reply || ""; entry.steps = j.steps || []; entry.done = entry.steps.map(() => ""); paintLog();
         if (entry.steps.length && auto()) await runSteps(entry.steps, entry);
