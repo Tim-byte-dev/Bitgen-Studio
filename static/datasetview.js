@@ -28,7 +28,7 @@
         <b id="dsvTitle" style="flex:1">🗂 Dataset</b>
         <button type="button" class="ghost gbtn" id="dsvAdd" title="Add pictures, videos or sound to this dataset">＋ Add pictures / video / sound</button>
         <input type="file" id="dsvFile" multiple accept="${ACCEPT}" style="display:none" aria-label="Choose files to add to the dataset">
-        <button type="button" class="ghost gbtn" id="dsvRefmod" title="Create RefMod - turn this dataset's pictures into a tiny H3 identity mod (ComfyUI models/refmods); H3_Video_Ref renders then ride it">🧬 Create RefMod</button>
+        <button type="button" class="ghost gbtn" id="dsvRefmod" title="Create RefMod - turn the pictures YOU added to this dataset into a tiny H3 identity mod (kept in the character's folder); the made_… ones bitGen saved from their shots stay out. H3 reference videos then ride it">🧬 Create RefMod</button>
         <button type="button" class="ghost gbtn" id="dsvClose" title="Close" aria-label="Close">✕</button></div>
       <div id="dsvMsg" class="hint" style="padding:4px 12px;min-height:18px"></div>
       <div id="dsvGrid" style="flex:1;overflow:auto;padding:10px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;align-content:start"></div></div>`;

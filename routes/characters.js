@@ -1601,10 +1601,14 @@ function mount(app) {
           .sort().map((f) => path.join(dir, f));
       } catch { return []; }
     };
-    const files = walk(dd).concat(walk(path.join(dd, "clothing")));
+    // 3.455.1 (Tim: "refmods should only use images i added myself"): the pictures bitGen put in the dataset by itself from the character's
+    // shots (made_<time> - lib/characterDatasetAuto.js) stay out - they carry old fridges, rooms and outfits into the mod
+    const all = walk(dd).concat(walk(path.join(dd, "clothing")));
+    const files = all.filter((f) => !refmods.autoAdded(path.basename(f))), skipped = all.length - files.length;
     if (!files.length) return res.status(400).json({ error:
-      `${name}'s dataset folder is empty — generate or upload character `
-      + "sheets first (everything a character gains lands there)" });
+      `${name}'s dataset has no pictures you added yourself`
+      + (skipped ? ` (${skipped} made from their shots are left out of a RefMod)` : "")
+      + " — add some in 🗂 View dataset (＋) or generate character sheets first" });
     let built;
     try {
       // 3.452.3: <name>_<n> - a new mod each time (n past the highest already in ComfyUI's models/refmods)
@@ -1622,6 +1626,7 @@ function mount(app) {
     built.graph = sy.graph;
     if (sy.changes.length) notes.push("fitted to the installed RefMod pack: " + sy.changes.join("; "));
     if (sy.offline) notes.push("ComfyUI did not answer - the job waits for it");
+    if (skipped) notes.push(`only the pictures you added - ${skipped} made from their shots left out`);   // 3.455.1
     if (files.length > refmods.MAX_REFS)
       notes.push((files.length - refmods.MAX_REFS) + " dataset picture(s) beyond "
         + "the pack's " + refmods.MAX_REFS + "-image limit stay out");

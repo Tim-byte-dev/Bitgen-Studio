@@ -607,7 +607,9 @@ function mount(app) {
     let charModelNote = "";
     // 3.430.0: Basic Settings' ☑ Override style (f.basic) > their ☑ Use their model settings (video style, CFG, steps) > the prompt docker's
     if (f.character) { try { const cm = require("../lib/characterModel").forRequest(String(f.character).slice(0, 120), "video"), has = cm.style_id || cm.cfg !== "" || cm.steps !== "";
-      if (has && basicOverride.parse(f.basic)) charModelNote = "🎨 Override is on - Basic Settings decide, not their model settings";
+      // 3.455.1 (Tim): Override on - their style only when ☐ Use model, their CFG / steps never; off - theirs (lib/characterOverride.js)
+      const W = require("../lib/characterOverride").now(!!basicOverride.parse(f.basic), "video");
+      if (has && W.note) { if (W.theirModel && cm.style_id) f.video_style_id = cm.style_id; charModelNote = W.note; }
       else if (has) { if (cm.style_id) f.video_style_id = cm.style_id; if (cm.cfg !== "") f.cfg = String(cm.cfg); if (cm.steps !== "") f.steps = String(cm.steps); charModelNote = cm.note; } } catch (e) { charModelNote = ""; } }
     let mode = f.mode || "ref2va";
     let prompt = (f.prompt || "").trim();
@@ -823,7 +825,9 @@ function mount(app) {
     // 3.423.0: 🧬 a character's shot (f.character): its LoRAs and those of the things the prompt names (lib/characterLoras.js), their triggers
     // 3.450.2: only the LoRAs that fit the video style's model family (a FLUX.2 Klein picture LoRA on FastH3 made ComfyUI refuse the video)
     let charLoraNote = "";
-    if (f.character) { try { const CL = require("../lib/characterLoras"), cl = CL.ofShot(String(f.character).slice(0, 120), prompt, "video"), ft = CL.fitting(cl.loras, videoStyle, "video"); charLoraNote = ft.note; if (ft.loras.length) { extraV = extraV.concat(tempLoras.normalize(ft.loras)); prompt = CL.withTriggers(prompt, cl.triggers); } } catch { /* its RefMod / photo still ride */ } }
+    // 3.455.1 (Tim): Override on + ☑ Use temporary LoRAs = Basic Settings' LoRAs - the character's own are dropped (lib/characterOverride.js)
+    if (f.character && !require("../lib/characterOverride").now(!!basicOverride.parse(f.basic), "video").theirLoras) charLoraNote = "Override + Use temporary LoRAs - their own 🧬 LoRAs left out";
+    else if (f.character) { try { const CL = require("../lib/characterLoras"), cl = CL.ofShot(String(f.character).slice(0, 120), prompt, "video"), ft = CL.fitting(cl.loras, videoStyle, "video"); charLoraNote = ft.note; if (ft.loras.length) { extraV = extraV.concat(tempLoras.normalize(ft.loras)); prompt = CL.withTriggers(prompt, cl.triggers); } } catch { /* its RefMod / photo still ride */ } }
     // 3.428.0: 🙂 a character looks natural - no blush / flushed face (lib/naturalLook.js): the words out, natural skin asked for, the negative
     if (f.character) { try { const NL = require("../lib/naturalLook"); prompt = NL.natural(prompt); f.negative = NL.negative(f.negative); } catch { /* as it was */ } }
     if (extraV.length) {
@@ -2095,7 +2099,9 @@ function mount(app) {
     if (!prompt) return res.status(400).json({ error: "prompt is required" });
     // 3.423.0: 🧬 a character's shot (b.character - static/charselfie.js): its LoRAs and those of the things the prompt names, their trigger words
     let charLoras = [];
-    if (b.character) { try { const CL = require("../lib/characterLoras"), cl = CL.ofShot(String(b.character).slice(0, 120), prompt, "image"); charLoras = cl.loras; prompt = CL.withTriggers(prompt, cl.triggers); } catch (e) { charLoras = []; } }
+    // 3.455.1 (Tim): Override on + ☑ Use temporary LoRAs = the character's own 🧬 LoRAs dropped (lib/characterOverride.js)
+    const charW = b.character ? require("../lib/characterOverride").now(b.basic_override === true || b.mm_override === true, "image") : null;
+    if (b.character && charW.theirLoras) { try { const CL = require("../lib/characterLoras"), cl = CL.ofShot(String(b.character).slice(0, 120), prompt, "image"); charLoras = cl.loras; prompt = CL.withTriggers(prompt, cl.triggers); } catch (e) { charLoras = []; } }
     // 3.428.0: 🙂 a character looks natural - no blush / flushed face (lib/naturalLook.js): the words out, natural skin asked for, the negative
     if (b.character) { try { const NL = require("../lib/naturalLook"); prompt = NL.natural(prompt); b.negative = NL.negative(b.negative); } catch (e) { /* as it was */ } }
     // 3.426.0: 🎨 their own picture style + checkpoint (lib/characterModel.js) over the prompt docker's style, Basic Settings' checkpoint
@@ -2105,7 +2111,8 @@ function mount(app) {
     // ☑ Use their model settings (style, checkpoint, CFG, steps) > the prompt docker's style
     if (b.character) { try { const cm = require("../lib/characterModel").forRequest(String(b.character).slice(0, 120), "image"), ovr = b.basic_override === true || b.mm_override === true;
       const has = cm.style_id || cm.model || cm.cfg !== "" || cm.steps !== "";
-      if (has && ovr) charModelNote = "🎨 Override is on - Basic Settings decide, not their model settings";
+      if (has && ovr) { charModelNote = charW.note;   // 3.455.1: ☐ Use model = their style + checkpoint (Basic Settings' CFG / steps / size stay)
+        if (charW.theirModel && (cm.style_id || cm.model)) { delete b.model; delete b.mm_override; if (cm.style_id) b.style_id = cm.style_id; if (cm.model) b.model = cm.model; } }
       else if (has) { if (cm.style_id || cm.model) { delete b.model; delete b.mm_override; } if (cm.style_id) b.style_id = cm.style_id; if (cm.model) b.model = cm.model;
         if (cm.cfg !== "") b.cfg = cm.cfg; if (cm.steps !== "") b.steps = cm.steps; charModelNote = cm.note; } } catch (e) { charModelNote = ""; } }
     const style = styles.byId(core.STYLES_DIR, String(b.style_id || ""));
@@ -2182,6 +2189,7 @@ function mount(app) {
     }
     // 2.111.0: temporary LoRAs from Basic Settings ride along, after the style's own
     // 3.450.2: the character's LoRAs only when they fit this picture style's model family (an H3 video LoRA on a FLUX.2 picture, or the other way)
+    if (charW && charW.note && !charW.theirLoras && !charModelNote) charModelNote = charW.note;   // 3.455.1: say their LoRAs were left out
     if (charLoras.length) { try { const ft = require("../lib/characterLoras").fitting(charLoras, style, "image"); charLoras = ft.loras; if (ft.note) charModelNote = [charModelNote, "🧬 " + ft.note].filter(Boolean).join(" · "); } catch (e) { /* as they were */ } }
     const extra = tempLoras.normalize(b.extra_loras).concat(tempLoras.normalize(charLoras));   // 3.423.0: + the character's 🧬 LoRAs
     if (extra.length) styled = Object.assign({}, styled, { loras: tempLoras.merge(styled.loras, extra), temp_loras: extra.map((l) => l.path || l.name || l.file).filter(Boolean) });   // 2.787.0: temp_loras - Remote (lib/podPick.js)

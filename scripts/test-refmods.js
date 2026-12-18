@@ -74,7 +74,7 @@ check("routes: extraction queues a mode:'graph' job from the DATASET walk (root 
       RT.includes('app.post("/api/characters/:name/refmod"')
       && RT.includes('mode: "graph", graph: built.graph')
       && RT.includes("walk(dd).concat(walk(path.join(dd, \"clothing\")))")
-      && RT.includes("dataset folder is empty"));
+      && RT.includes("dataset has no pictures you added yourself"));   // 3.455.1: only his own pictures (test-ovr4551)
 check("routes: adoption VERIFIES the safetensors landed before the profile remembers it (the harvest rule)",
       RT.includes('app.post("/api/characters/:name/refmod/adopt"')
       && (() => { const i = RT.indexOf("refmod/adopt");

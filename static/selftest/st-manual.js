@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.455.1", "override-ticks", "test-ovr4551 checks the matrix, the 🎥 style with the real selfie lib and the routes' lines; real renders under each tick - for a person");
+  M("3.455.1", "refmod-own-pictures", "test-ovr4551 runs the real RefMod route on a dataset with made_ pictures; a real extraction - for a person");
   M("3.455.0", "gallery-documents", "test-docs455(-ui) list the folders and open a real 2-page PDF in the viewer and a deck in Slides; a Word file's save dialog - for a person");
   M("3.454.4", "video-length-override", "test-length4544(-ui) check the asked length and secondsNow() with Override on / off in the page; a real render's length - for a person");
   M("3.454.3", "video-refs-refmod", "test-videorefs4543 checks which pictures go with the RefMod (the real selfie lib) and the worker wires them on FastH3 Omni; a real render - for a person");

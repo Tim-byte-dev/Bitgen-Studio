@@ -15885,6 +15885,16 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## ⚙ Override and a character's own model and LoRAs (3.455.1)
+
+- With Basic Settings' ☑ Override style on, a character's shot follows Basic Settings' two ticks:
+  - ☑ Use model: Basic Settings' model. ☐ Use model: the character's own (🎨 Their model - style and checkpoint).
+  - ☑ Use temporary LoRAs: Basic Settings' LoRAs, and the character's own 🧬 LoRAs are left out. ☐: the character's own ride.
+  - Always Basic Settings': steps, length, size and aspect, CFG, sampler, scheduler and text encoder.
+  The Queue log says which.
+- 🧬 Create RefMod uses only the pictures you added to the character's dataset - the made_… ones bitGen saves from their shots
+  carry old rooms and outfits, so they stay out.
+
 ## 📄 Documents in the Gallery, and a PDF viewer (3.455.0)
 
 - The Gallery docker has a fourth tab, **Documents**: every document bitGen makes or saves in the project, newest first - print PDFs
