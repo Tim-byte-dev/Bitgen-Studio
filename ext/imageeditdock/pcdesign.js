@@ -69,6 +69,9 @@
     if (kind === "glow") return { color: col(e.color, "#ffffff"), opacity: clamp(num(e.opacity, 0.7), 0, 1), size: Math.round(clamp(px(e.size, H, H * 0.015), 1, H * 0.08)) };
     return null;
   };
+  /** 3.457.0: a real picture for a layer / the background - only one bitGen serves (the site's pictures the designer gathered,
+   *  /api/design/source - lib/designSources.js) or a data: picture; never an address on the internet (pure) */
+  const srcOf = (v) => { const t = String(v || "").trim(); return /^\/api\/design\/source\?f=[^\s"'<>]+$/.test(t) || /^data:image\/(png|jpeg|webp|gif);base64,[a-z0-9+/=]+$/i.test(t) ? t : ""; };
   /** a spec with sane values, in px (pure) */
   function normSpec(spec) {
     const s = spec && typeof spec === "object" ? spec : {};
@@ -78,13 +81,14 @@
     const sides = Array.isArray(s.pages) && s.pages.length ? s.pages.slice(0, 8).map((pg, i) => Object.assign({ name: pg && pg.name ? pg.name : i ? "Page " + (i + 1) : "Front" }, pg))
       : [{ name: "Front", background: s.background, layers: s.layers }].concat(s.back && typeof s.back === "object" ? [Object.assign({ name: "Back" }, s.back)] : []);
     const pages = sides.map((pg) => Object.assign({ name: String(pg.name || "Page").slice(0, 40) }, sideOf(pg, W, H)));
-    if (pages.length > 1 && !pages.slice(1).some((pg) => pg.layers.length || pg.background.prompt)) pages.length = 1;
+    if (pages.length > 1 && !pages.slice(1).some((pg) => pg.layers.length || pg.background.prompt || pg.background.src)) pages.length = 1;
     return { kind: String(s.kind || "poster").slice(0, 30), title: String(s.title || s.name || s.kind || "Design").slice(0, 80), w: W, h: H, background: pages[0].background, layers: pages[0].layers, pages };
   }
   /** one side: its background and layers in px */
   function sideOf(pg, W, H) {
     const bgi = pg.background && typeof pg.background === "object" ? pg.background : { color: pg.background };
-    const bg = { prompt: String(bgi.prompt || "").trim().slice(0, 1500), color: col(bgi.color, "#1e2230"), gradient: gradOf(bgi.gradient) };
+    const bg = { prompt: String(bgi.prompt || "").trim().slice(0, 1500), color: col(bgi.color, "#1e2230"), gradient: gradOf(bgi.gradient), src: srcOf(bgi.src) };
+    if (bg.src) bg.prompt = "";
     const layers = [];
     for (const l of (Array.isArray(pg.layers) ? pg.layers : []).slice(0, 40)) {
       if (!l || typeof l !== "object") continue;
@@ -98,8 +102,8 @@
           italic: !!l.italic, color: col(l.color, "#ffffff"), align: ["left", "center", "right"].includes(l.align) ? l.align : "left", leading: clamp(num(l.leading, 1.2), 0.8, 2.5), tracking: Math.round(clamp(num(l.tracking, 0), -100, 600)),
           upper: !!l.uppercase, gradient: gradOf(l.gradient) }));
       } else if (type === "image") {
-        const prompt = String(l.prompt || "").trim().slice(0, 1500); if (!prompt) continue;
-        layers.push(Object.assign(base, { prompt, shape: l.shape === "ellipse" || l.shape === "circle" ? "ellipse" : "rect", radius: px(l.radius, Math.min(base.w, base.h), 0) }));
+        const src = srcOf(l.src), prompt = src ? "" : String(l.prompt || "").trim().slice(0, 1500); if (!prompt && !src) continue;
+        layers.push(Object.assign(base, { prompt, src, shape: l.shape === "ellipse" || l.shape === "circle" ? "ellipse" : "rect", radius: px(l.radius, Math.min(base.w, base.h), 0) }));
       } else {
         const shape = l.shape === "circle" ? "ellipse" : SHAPES.includes(l.shape) ? l.shape : l.shape === "rectangle" || l.shape === "box" ? "rect" : "rect";
         const sk = l.stroke && typeof l.stroke === "object" ? l.stroke : l.stroke ? { color: l.stroke, width: l.strokeW || l.strokeWidth } : null;
@@ -187,31 +191,48 @@
   async function build(E, specIn, opts) {
     if (!E || !E.openDoc) throw new Error("the image editor is not loaded");
     const o = opts || {}, s = normSpec(specIn), S = E.S, W = s.w, H = s.h;
-    if (!s.layers.length && !s.background.prompt) throw new Error("the design has no layers");
+    if (!s.layers.length && !s.background.prompt && !s.background.src) throw new Error("the design has no layers");
     E.openDoc(W, H, s.title, (g) => paintBg(g, s.background, W, H));
     const sides = s.pages.length > 1 && E.pages && E.pages.ensure && E.pages.add ? s.pages : s.pages.slice(0, 1);
     if (s.pages.length > 1 && sides.length === 1) say(E, "🎨 the pages part of the editor is not loaded - only the front was made");
-    const all = [], waits = [], out = [];
+    const all = [], waits = [], out = [], srcs = [];
     for (let i = 0; i < sides.length; i++) {
       const pg = sides[i];
       if (i > 0) { E.pages.add({ name: pg.name }); const g = S.layers[0].canvas.getContext("2d"); paintBg(g, pg.background, W, H); S.layers[0].ver = (S.layers[0].ver || 0) + 1; }
       else if (sides.length > 1) { const pp = E.pages.ensure(); if (pp && pp.list[0]) pp.list[0].name = pg.name; }
       const pageId = sides.length > 1 && E.pages.current ? (E.pages.current() || {}).id : null;
       const r = buildSide(E, pg, W, H, `🎨 ${s.title}${sides.length > 1 ? " - " + pg.name : ""}`, pageId);
-      all.push(...r.made); waits.push(...r.waits); out.push({ page: pg.name, layers: r.made.map((L) => ({ name: L.name, type: L.type })) });
+      all.push(...r.made); waits.push(...r.waits); srcs.push(...r.srcs); out.push({ page: pg.name, layers: r.made.map((L) => ({ name: L.name, type: L.type })) });
     }
     if (sides.length > 1) { E.pages.go(0); if (E.pages.showPanel) try { E.pages.showPanel(); } catch (e) { /* fine */ } }
     pending.length = 0; for (const w of waits) pending.push(Object.assign({ doc: s.title, at: Date.now() }, w));
     if (waits.length && o.generate !== false) queueAll(E, waits.slice());
+    const placed = srcs.length ? await placeAll(E, srcs) : [];               // 3.457.0: the real pictures (a site's, gathered) - in place now
     say(E, `🎨 ${s.title} (${W} × ${H})${sides.length > 1 ? ` - ${sides.map((p) => p.name).join(" + ")} pages` : ""}: ${all.length} layers${waits.length ? ` - ${waits.length} AI picture${waits.length > 1 ? "s" : ""} on the way (${waits.map((w) => w.name).join(", ")})` : ""}`);
-    return { did: `designed ${s.title}`, size: [W, H], pages: out.map((p) => p.page), layers: out.length > 1 ? out : out[0].layers, generating: waits.map((w) => ({ layer: w.name, page: w.pageName, prompt: w.prompt.slice(0, 160) })) };
+    return { did: `designed ${s.title}`, size: [W, H], pages: out.map((p) => p.page), layers: out.length > 1 ? out : out[0].layers, generating: waits.map((w) => ({ layer: w.name, page: w.pageName, prompt: w.prompt.slice(0, 160) })),
+      placed: placed.map((p) => (p.ok ? p.name : p.name + " (its picture did not load)")) };
+  }
+  /** 3.457.0: load each real picture and put it in its layer, cover-fitted to its box -> [{name, ok}] */
+  async function placeAll(E, list) {
+    const out = [];
+    for (const p of list) {
+      let ok = false;
+      try {
+        const img = new (root.Image)(); img.src = p.src;
+        await Promise.race([img.decode ? img.decode() : new Promise((r, n) => { img.onload = r; img.onerror = n; }), new Promise((r, n) => setTimeout(() => n(new Error("too slow")), 20000))]);
+        ok = landIn(E, p, img, "🎨 " + p.name + " (picture)");
+      } catch (e) { say(E, "🎨 the picture for " + p.name + " did not load: " + (e.message || e)); }
+      out.push({ name: p.name, ok });
+    }
+    return out;
   }
   /** one side's layers on the page in front (one undo step) -> {made, waits} */
   function buildSide(E, side, W, H, label, pageId) {
     const D = E.D || root.PCDoc, S = E.S, bgL = S.layers[0]; bgL.name = "Background";
     const meas = E.newCanvas ? E.newCanvas(8, 8) : root.document.createElement("canvas"), mg = meas.getContext("2d");
     slots(side.layers, H);
-    const made = [], waits = [], tag = { page: pageId, pageName: side.name };
+    const made = [], waits = [], srcs = [], tag = { page: pageId, pageName: side.name };
+    if (side.background.src) srcs.push(Object.assign({ id: bgL.id, src: side.background.src, box: { x: 0, y: 0, w: W, h: H }, shape: "rect", name: "Background" }, tag));
     if (side.background.prompt) waits.push(Object.assign({ id: bgL.id, prompt: side.background.prompt, box: { x: 0, y: 0, w: W, h: H }, shape: "rect", name: "Background" }, tag));
     for (const l of side.layers) {
       let L;
@@ -226,7 +247,7 @@
         L = E.makeLayer(l.name, W, H, "pixel");
         const g = L.canvas.getContext("2d"); g.save(); clipBox(g, l); g.fillStyle = "rgba(255,255,255,0.12)"; g.fillRect(l.x, l.y, l.w, l.h); g.restore();   // a soft place-holder until its picture comes
         const st = styleOf(D, l); if (st) L.styles = st;
-        waits.push(Object.assign({ id: L.id, prompt: l.prompt, box: { x: l.x, y: l.y, w: l.w, h: l.h }, shape: l.shape, radius: l.radius, name: l.name }, tag));
+        (l.src ? srcs : waits).push(Object.assign({ id: L.id, prompt: l.prompt, src: l.src, box: { x: l.x, y: l.y, w: l.w, h: l.h }, shape: l.shape, radius: l.radius, name: l.name }, tag));
       } else {
         L = E.makeLayer(l.name, W, H, "shape");
         const sh = { kind: l.shape, x: Math.round(l.x), y: Math.round(l.y), w: Math.round(l.w), h: Math.round(l.h), radius: Math.round(Math.max(0, l.radius)), sides: l.sides, fill: l.fill, fillOn: l.fillOn,
@@ -242,7 +263,7 @@
     }
     const ok = E.structOp ? E.structOp(`${label}: ${made.length} layers`, () => { S.layers.push(...made); S.active = S.layers.length - 1; }) : (S.layers.push(...made), true);
     if (!ok) throw new Error("the layers could not be added");
-    return { made, waits };
+    return { made, waits, srcs };
   }
   /** a picture cover-fitted into its box, clipped to its shape; 3.360.0: p.rot (a box panel turned a quarter-turn - pcboxdesign.js) =
    *  the picture laid out upright in the panel (lw × lh) and turned with it, so it reads upright when the box is folded */
@@ -282,22 +303,27 @@
   function takeGenerated(E, info, img) {
     if (!E || !img || !pending.length) return false;
     const i = pending.findIndex((p) => same(p.prompt, info && info.text)); if (i < 0) return false;
-    const p = pending[i], S = E.S, L = S.layers.find((x) => x.id === p.id);
+    const p = pending[i]; pending.splice(i, 1);
+    return landIn(E, p, img, "🎨 " + p.name + " (AI picture)", true);
+  }
+  /** a picture into its layer (this page or another - a card's back), cover-fitted to its box - one undo step on this page (3.457.0: shared
+   *  by the AI pictures and the real ones) -> true */
+  function landIn(E, p, img, label, ai) {
+    const S = E.S, L = S.layers.find((x) => x.id === p.id);
     if (!L) {                                                                // 3.350.0: its layer is on another page (a card's back) - drawn there, in place
       const pg = E.pages && E.pages.list ? E.pages.list().find((x) => x && x.st && x.st.layers && x.st.layers.some((y) => y.id === p.id)) : null, PL = pg ? pg.st.layers.find((y) => y.id === p.id) : null;
-      if (!PL || !PL.canvas) { pending.splice(i, 1); return false; }
+      if (!PL || !PL.canvas) return false;
       const g = PL.canvas.getContext("2d");
       if (p.id !== pg.st.layers[0].id) g.clearRect(0, 0, PL.canvas.width, PL.canvas.height);
       drawCover(g, img, p);
-      PL.ver = (PL.ver || 0) + 1; pg.thumb = null; pending.splice(i, 1);
-      say(E, `🎨 the AI picture is in "${p.name}" on ${pg.name}${pending.length ? ` - ${pending.length} more on the way` : " - the design is complete"}`);
+      PL.ver = (PL.ver || 0) + 1; pg.thumb = null;
+      if (ai) say(E, `🎨 the AI picture is in "${p.name}" on ${pg.name}${pending.length ? ` - ${pending.length} more on the way` : " - the design is complete"}`);
       return true;
     }
     const was = S.active; S.active = S.layers.indexOf(L);
-    const ok = E.pxOp("🎨 " + p.name + " (AI picture)", (c, g) => { if (p.id !== S.layers[0].id) g.clearRect(0, 0, c.width, c.height); drawCover(g, img, p); });
+    const ok = E.pxOp(label, (c, g) => { if (p.id !== S.layers[0].id) g.clearRect(0, 0, c.width, c.height); drawCover(g, img, p); });
     S.active = Math.min(was, S.layers.length - 1); if (E.refresh) E.refresh(); if (E.renderLayersPanel) E.renderLayersPanel();
-    pending.splice(i, 1);
-    if (ok) say(E, `🎨 the AI picture is in "${p.name}"${pending.length ? ` - ${pending.length} more on the way` : " - the design is complete"}`);
+    if (ok && ai) say(E, `🎨 the AI picture is in "${p.name}"${pending.length ? ` - ${pending.length} more on the way` : " - the design is complete"}`);
     return !!ok;
   }
   /** File ▸ 🎨 Design from a Brief… - the same designer without a 🎯 goal: your brief -> POST /api/design/brief -> build */

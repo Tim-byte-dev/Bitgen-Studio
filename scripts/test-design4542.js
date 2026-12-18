@@ -9,6 +9,7 @@ const ROOT = path.join(__dirname, "..");
 let pass = 0, fail = 0;
 const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 900))); } };
 const T = require(path.join(ROOT, "lib", "editorAgentTools.js")).TOOLS, DB = require(path.join(ROOT, "lib", "designBrief.js")), EA = require(path.join(ROOT, "lib", "editorAssist.js"));
+const THEMES = require(path.join(ROOT, "lib", "designTheme.js")).snapshot(require(path.join(ROOT, "lib", "core.js")));   // 3.457.0: no house style left behind
 const BRIEF = "An A3 poster (297x420 mm) for print. Brand: Tiger Art. Website: 'www.tigerart.com.au'. Creative, an AI tiger background.";
 (async () => {
   try {
@@ -51,6 +52,7 @@ const BRIEF = "An A3 poster (297x420 mm) for print. Brand: Tiger Art. Website: '
     check("the page passes it through (pcagent -> E.assist.ask(text, {llm_file}) -> the request)", /E\.assist\.ask\(String\(x\.text \|\| ""\), \{ llm_file: x\.llm_file \|\| "" \}\)/.test(pg) && /llmFile \? \{ llm_file: llmFile \} : \{\}/.test(pa));
     check("a 🎯 goal waits 5 minutes for an app action (was 60 s)", /const APP_WAIT = 5 \* 60000;/.test(ga) && /agentTools"\)\.ask\(d, APP_WAIT\)/.test(ga) && !/ask\(d, 60000\)/.test(ga));
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
+  THEMES.put();
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

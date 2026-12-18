@@ -13,6 +13,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
 const K = require(path.join(ROOT, "lib", "designerKevin.js")), M = require(path.join(ROOT, "lib", "characterMind.js")), C = require(path.join(ROOT, "lib", "characters.js"));
 const GA = require(path.join(ROOT, "lib", "goalAgent.js")), DB = require(path.join(ROOT, "lib", "designBrief.js")), core = require(path.join(ROOT, "lib", "core.js"));
 const NAME = "Net445 Kevin " + process.pid;
+const THEMES = require(path.join(ROOT, "lib", "designTheme.js")).snapshot(core);   // 3.457.0: the designs it makes leave no house style behind
 const HTML = "*looks at the screen*\n\nRight, I need to be straight with you. I can write you the HTML and you'd convert it to PDF using Smallpdf or Sejda.\n\nBut I can't generate the PDF file directly from here.\n\n```html\n<!DOCTYPE html>\n<html><style>@page { size: 297mm 420mm; }</style><body><h1>BITGEN STUDIO</h1></body></html>\n```\n\nDoes that work for you?";
 const TURNS = [
   { role: "user", content: "hi kevin, please design a poster for bitgen studio" },
@@ -55,10 +56,14 @@ const TURNS = [
     const t4 = await M.talk(core, { name: NAME, text: "generate it as a pdf", turns: TURNS, complete: complete("On it.\n```html\n<html></html>\n```\nDESIGN: an A3 poster for print: \"BITGEN STUDIO\"", "x") });
     check("…when he DOES write the DESIGN line: that brief, no extra call; any code taken out of his words", t4.design && t4.design.brief === 'an A3 poster for print: "BITGEN STUDIO"' && !t4.design.net && t4.reply === "On it." && briefs.length === 2, t4);
     // the goal: bitGen's own plan, each tool run directly - GLM's plan and tool calls are not needed
-    const tools = GA.toolsFor({}), fp = GA.fallbackPlan(BRIEF, tools);
+    // 3.457.0: "the dark tiger-orange theme of tigerart.com.au" = take that site's pictures and colours first (design_gather, optional - a site
+    // that cannot be read never stops the job); offline here: the site is never really read in a test
+    const DS = require(path.join(ROOT, "lib", "designSources.js")); DS.HOOK.robots = async () => ""; DS.HOOK.read = async () => { throw new Error("offline (test)"); };
+    const tools = GA.toolsFor({}), fp0 = GA.fallbackPlan(BRIEF, tools), fp = fp0.slice(1);
     check("fallbackPlan(): a print poster -> editor_design (the whole brief), editor_proof (the quoted words), editor_print_pdf - each with its tool to run; a website job or a non-design goal -> none",
-      fp.map((s) => s.direct.tool).join() === "editor_design,editor_proof,editor_print_pdf" && fp[0].direct.args.brief === BRIEF && fp[1].direct.args.words.join("|") === "BITGEN STUDIO|Free, open-source AI studio for your own computer|Videos · Images · Music|No cloud · No subscription|MIT licensed|www.tigerart.com.au"
-      && GA.fallbackPlan("add a menu page to the cafe website", tools).length === 0 && GA.fallbackPlan("tidy my downloads folder", tools).length === 0 && GA.fallbackPlan("an Instagram social post for the sale", tools).length === 1, fp);
+      fp0[0].direct.tool === "design_gather" && fp0[0].direct.args.site === "https://tigerart.com.au" && fp0[0].direct.args.optional === true
+      && fp.map((s) => s.direct.tool).join() === "editor_design,editor_proof,editor_print_pdf" && fp[0].direct.args.brief === BRIEF && fp[1].direct.args.words.join("|") === "BITGEN STUDIO|Free, open-source AI studio for your own computer|Videos · Images · Music|No cloud · No subscription|MIT licensed|www.tigerart.com.au"
+      && GA.fallbackPlan("add a menu page to the cafe website", tools).length === 0 && GA.fallbackPlan("tidy my downloads folder", tools).length === 0 && GA.fallbackPlan("an Instagram social post for the sale", tools).length === 1, fp0);
     DB.setComplete(async () => ({ ok: true, text: "Sure! Here's a creative layout with tiger stripes and neon. Hope you like it." }));   // GLM: no JSON
     const asks = [], plannerCalls = [];
     const appRun = async (d) => { asks.push(d.action); const a = d.action;
@@ -72,22 +77,22 @@ const TURNS = [
     let v = GA.view(g.id); for (let k = 0; k < 400 && !v.ended; k++) { await new Promise((ok) => setTimeout(ok, 20)); v = GA.view(g.id); }
     const spec = (asks.find((a) => a.do === "editor_design") || {}).spec || {};
     check("Kevin's goal: bitGen's own plan at once (no planning call), each step's tool run directly - designed (the model wrote no layout JSON -> bitGen's layout: his quoted words, an AI background), proofed, the print PDF",
-      v.status === "done" && v.plan.map((s) => s.status).join() === "done,done,done" && asks.map((a) => a.do).join() === "editor_design,editor_proof,editor_print_pdf"
+      v.status === "done" && v.plan.map((s) => s.status).join() === "done,done,done,done" && /no pictures from https:\/\/tigerart\.com\.au - offline/.test(v.plan[0].said) && asks.map((a) => a.do).join() === "editor_design,editor_proof,editor_print_pdf"
       && spec.template === true && spec.layers.some((l) => l.text === "BITGEN STUDIO") && spec.layers.some((l) => l.text === "www.tigerart.com.au") && /tiger stripes/.test(spec.background.prompt) && /no text/.test(spec.background.prompt)
-      && !plannerCalls.some((c) => /You plan work/.test(c)) && /📄 the print PDF: bitgen-poster\.pdf/.test(v.plan[2].said) && /\/api\/dtp\/file\/bitgen-poster\.pdf/.test(v.plan[2].said), { status: v.status, plan: v.plan.map((s) => [s.status, s.said]), plannerCalls });
+      && !plannerCalls.some((c) => /You plan work/.test(c)) && /📄 the print PDF: bitgen-poster\.pdf/.test(v.plan[3].said) && /\/api\/dtp\/file\/bitgen-poster\.pdf/.test(v.plan[3].said), { status: v.status, plan: v.plan.map((s) => [s.status, s.said]), plannerCalls });
     check("…then he looked over his own work (3.441) - the job is his, on his LLM", v.self.length === 1 && v.selfOk === true);
     const fails = []; let n = 0;
     const g2 = GA.start(core, { goal: BRIEF, llm_file: "x", who: "Kev", char: NAME, dir: "", ask: async () => ({ ok: true }), complete: async () => ({ ok: true, text: "GOOD: ok" }), turn: async () => ({ ok: false }),
       appRun: async (d) => { if (d.action.do === "editor_design" && n++ === 0) { fails.push(1); return { ok: false, why: "the image editor is not open" }; } return appRun(d); } });
     let v2 = GA.view(g2.id); for (let k = 0; k < 400 && !v2.ended; k++) { await new Promise((ok) => setTimeout(ok, 20)); v2 = GA.view(g2.id); }
-    check("a direct step that fails is tried once more (the editor was not open the first time)", v2.status === "done" && fails.length === 1 && v2.plan[0].tools.map((t) => t.ok).join() === "false,true", v2.plan[0]);
+    check("a direct step that fails is tried once more (the editor was not open the first time)", v2.status === "done" && fails.length === 1 && v2.plan[1].tools.map((t) => t.ok).join() === "false,true", v2.plan[1]);
     const g3 = GA.start(core, { goal: "an A3 poster for print: \"SALE\"", llm_file: "x", dir: "", ask: async () => ({ ok: true }), appRun,
       complete: async (o) => /You plan work/.test(o.messages[0].content) ? { ok: true, text: "I'd start with the background, then the title…" } : { ok: true, text: "x" }, turn: async () => ({ ok: true, text: "DONE: ok", steps: [] }) });
     let v3 = GA.view(g3.id); for (let k = 0; k < 400 && !v3.ended; k++) { await new Promise((ok) => setTimeout(ok, 20)); v3 = GA.view(g3.id); }
     check("Tim's own 🎯 goal: the model plans; when its plan cannot be read, bitGen's own plan for the job (not 'the LLM did not give a plan')", v3.status === "done" && v3.plan.length === 3 && v3.plan[0].status === "done", { status: v3.status, summary: v3.summary });
     check("templateSpec(): no quotes - the brief's parts; a web address in the footer; a light brief gets a light page", (() => { const t = DB.templateSpec("a flyer for the Braddon bakery, fresh sourdough every morning, bright and light, braddonbakery.com.au"); const tx = t.layers.map((l) => l.text).filter(Boolean); return tx[0] === "the Braddon bakery" && tx.includes("fresh sourdough every morning") && tx.includes("braddonbakery.com.au") && t.palette[0] === "#f6f1e8"; })(), DB.templateSpec("a flyer for the Braddon bakery, fresh sourdough every morning, bright and light, braddonbakery.com.au").layers.map((l) => l.text));
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
-  finally { try { C.remove(NAME); } catch (e) { /* fine */ } DB.setComplete(null); }
+  finally { try { C.remove(NAME); } catch (e) { /* fine */ } DB.setComplete(null); try { const DS = require(path.join(ROOT, "lib", "designSources.js")); Object.keys(DS.HOOK).forEach((k) => { DS.HOOK[k] = null; }); } catch (e) { /* fine */ } THEMES.put(); }
   console.log(`RESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

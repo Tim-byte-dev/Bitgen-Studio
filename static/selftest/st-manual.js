@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.457.0", "designer-site-pictures", "test-designsrc457 gathers a stand-in site (pages, pictures, a video's frame, looked at, robots.txt) and test-designsrc457-ui places real pictures in the editor; a real site and a real vision model - for a person");
+  M("3.457.0", "designer-house-style", "test-designsrc457 and test-core456 check \"the same as the last poster\" gives the card that poster's palette and fonts; how well a real model keeps the look - for a person");
   M("3.456.0", "calendar-refresh-race", "test-calendar381-ui (5 clean runs in a row) and scripts/core-check.js check it; for a person only the feel");
   M("3.455.1", "override-ticks", "test-ovr4551 checks the matrix, the 🎥 style with the real selfie lib and the routes' lines; real renders under each tick - for a person");
   M("3.455.1", "refmod-own-pictures", "test-ovr4551 runs the real RefMod route on a dataset with made_ pictures; a real extraction - for a person");

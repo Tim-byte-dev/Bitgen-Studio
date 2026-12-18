@@ -15885,6 +15885,15 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🎨 The designer works from a website and keeps his house style (3.457.0)
+
+- Ask the designer character for a piece "with the pictures from <a site>": bitGen reads that site (its page and a few of its
+  gallery / work pages), takes its pictures and videos (a video's frame is its picture), has each one looked at by a model that can see
+  (the chat model when it can, else the vision model) and works out the site's colours - the design uses them. Only the site you name;
+  its robots.txt is honoured and nothing on your own network is read.
+- He remembers every piece he makes: "a business card, the same as the last poster" keeps that poster's colours, fonts, background and
+  pictures, so a set matches.
+
 ## 🛡 The core paths are checked before every release (3.456.0)
 
 - Six things bitGen must never get wrong are now checked from end to end before each release: a character talk that streams in and

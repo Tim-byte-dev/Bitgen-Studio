@@ -1829,6 +1829,7 @@ Precise drawing with constraints, measuring, CAD files, and parametric 3D bodies
 - **📄 Documents in the Gallery** — every PDF, report, Word file, deck and workbook in one tab; PDFs open in bitGen's own PDF viewer
 - **⚙ Override decides with its ticks** — Use model / Use temporary LoRAs choose Basic Settings' or the character's own; RefMods from your own pictures only
 - **🛡 Core paths checked before every release** — talk, selfie, character video, the designer's job, the assistant's calendar and a render, end to end
+- **🎨 The designer works from a website and keeps his house style** — a site's pictures and videos, each looked at by a model that can see; "the same as the last poster" keeps its colours, fonts and pictures
 - **🕘 Times on a talk** — "12:50 : Sam", "yesterday at 12:50 : Sam", "15 Dec 2026 12:50 : Sam"
 - **Basic Settings ▸ every text encoder** — the dropdown lists all of ComfyUI's text encoders; the same encoder in another precision is swapped in, a different one is refused with the reason
 - **🧺 Shopping list + 📦 inventory** — for 🏠 Home and each business, kept apart (Home is never in any books): items with on hand, reorder level and ♥; − used / ＋ bought; 📋 stocktake; an item that drops to its reorder level goes on the shopping list by itself; tick a line when it is bought and its quantity comes in; the same list on the phone app (🗂 Sam ▸ 🧺 List) to tick off in the shop. *Where:* 📒 Accounts ▸ 🧺 Shopping / 📦 Inventory. *Since:* 3.391.0

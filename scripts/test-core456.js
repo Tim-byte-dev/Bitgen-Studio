@@ -18,6 +18,7 @@ const L = (f) => require(path.join(ROOT, "lib", f));
 const core = L("core.js"), C = L("characters.js"), M = L("characterMind.js"), S = L("characterSelfie.js"), CP = L("characterPictures.js");
 const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000", "hex");
 const ID = process.pid, made = [], chars = [];
+const THEMES = L("designTheme.js").snapshot(core);   // 3.457.0: Kevin's design here leaves no house style behind
 const person = (name, extra) => { C.writeProfile(Object.assign(C.blank(name), { name, type: "person", llm_file: "stand-in.gguf" }, extra || {})); chars.push(name); return name; };
 const picture = (name, note, item, file, line) => { const dir = M.mindDir(name); fs.mkdirSync(dir, { recursive: true });
   const f = path.join(dir, note); fs.appendFileSync(f, (line || item) + "\n"); const t = path.join(os.tmpdir(), `core456-${ID}.png`); fs.writeFileSync(t, PNG); CP.add(dir, note, item, t, file, Date.now()); };
@@ -79,6 +80,12 @@ const part = async (n, f) => { try { await f(); } catch (e) { fail++; console.lo
         return { ok: true, result: JSON.stringify({ did: "designed", size: [3508, 4961], pages: ["Front"], layers: (d.action.spec.layers || []).map((x) => ({ name: x.name })), generating: [{ layer: "Background" }] }) }; } });
       DB.setComplete(null);
       check("4 🎨 his model times out on the layout -> bitGen's own layout is built (layers + the AI background) - the step does not fail", sent.length === 1 && sent[0].spec.layers.length > 2 && /bitGen's own layout/.test(r.layout) && JSON.stringify(sent[0].spec).includes("www.tigerart.com.au"));
+      // 3.457.0 🎨 the house style: "a business card, the same as the last poster" keeps that poster's colours (lib/designTheme.js)
+      const r2 = await T.editor_design.run({ brief: 'a business card for "Tim Paul", keep the same as the last poster you designed' }, { llm_file: "stand-in.gguf", appDone: [], app: async (d) => { sent.push(d.action);
+        return { ok: true, result: JSON.stringify({ did: "designed", pages: ["Front", "Back"], layers: [], generating: [] }) }; } });
+      const pal0 = (sent[0].spec.palette || []).map((c) => String(c).toLowerCase()), card = sent[1] && sent[1].spec;
+      check("4 🎨 then \"a business card, the same as the last poster\" -> a card with its back in that poster's colours (his house style)",
+        card && card.kind === "business card" && card.back && /house style of/.test(r2.theme || "") && pal0.length >= 2 && pal0.every((c) => (card.palette || []).map((x) => x.toLowerCase()).includes(c)), { pal0, card: card && card.palette, theme: r2.theme });
       const dtp = core.pDir("dtp"); fs.mkdirSync(dtp, { recursive: true }); const pdf = path.join(dtp, `Core456 poster ${ID}.pdf`); fs.writeFileSync(pdf, "%PDF-1.4"); made.push(pdf);
       const doc = L("documentsList.js").list().find((f) => f.name === path.basename(pdf));
       check("4 🎨 his print PDF is in Gallery ▸ Documents (a PDF - opens in the viewer)", doc && doc.kind === "pdf" && doc.folder === "dtp", doc);
@@ -111,7 +118,7 @@ const part = async (n, f) => { try { await f(); } catch (e) { fail++; console.lo
     });
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
   finally {
-    BU.set(keepUse);
+    BU.set(keepUse); THEMES.put();
     for (const n of chars) { try { C.remove(n); } catch (e) { /* gone */ } }
     for (const f of made) { try { fs.unlinkSync(f); } catch (e) { /* gone */ } }
   }

@@ -8,7 +8,7 @@
  *        💬 talk      test-stream447-ui, test-talk388-ui
  *        🤳 selfie    test-selfie403-ui
  *        🎥 video     test-450-ui, test-length4544-ui
- *        🎨 Kevin     test-designnet445-ui, test-proof434-ui, test-docs455-ui
+ *        🎨 Kevin     test-designnet445-ui, test-proof434-ui, test-docs455-ui, test-designsrc457-ui
  *        🗂 Sam       test-calendar381-ui, test-assistant382-ui, test-brief384-ui
  *        🎬 render    test-basicsteps-ui
  *   prints one line per test and "CORE: n/m"; exits 1 when any fails. H3_URL points it at another running app. When it starts the app
@@ -23,7 +23,7 @@ const PATHS = [
   ["💬 talk", ["test-stream447-ui", "test-talk388-ui"]],
   ["🤳 selfie", ["test-selfie403-ui"]],
   ["🎥 video", ["test-450-ui", "test-length4544-ui"]],
-  ["🎨 Kevin", ["test-designnet445-ui", "test-proof434-ui", "test-docs455-ui"]],
+  ["🎨 Kevin", ["test-designnet445-ui", "test-proof434-ui", "test-docs455-ui", "test-designsrc457-ui"]],
   ["🗂 Sam", ["test-calendar381-ui", "test-assistant382-ui", "test-brief384-ui"]],
   ["🎬 render", ["test-basicsteps-ui"]],
 ];
