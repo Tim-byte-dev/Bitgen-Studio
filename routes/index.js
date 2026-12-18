@@ -199,6 +199,7 @@ function mount(app) {
   require("./characterLoras").mount(app);   // 3.423.0: 🧬 LoRAs for a character and its things (lib/characterLoras.js)
   require("./characterDataset").mount(app);   // 3.452.0: 🗂 view a character's dataset - captions, remove (routes/characterDataset.js)
   require("./characterDay").mount(app);   // 3.451.0: 📓 a character's day - where it is, what it wears, what is around it (lib/characterDay.js)
+  require("./documents").mount(app);   // 3.455.0: 📄 the Gallery's Documents tab (lib/documentsList.js)
   require("./characterFresh").mount(app);   // 3.454.0: 🧹 a character's fresh start - older talks no longer recalled (lib/characterFresh.js)
   require("./characterModel").mount(app);   // 3.426.0: 🎨 a character's own picture style, checkpoint and video style (lib/characterModel.js)
   require("./characterMemory").mount(app);   // 3.429.0: 🔎 a specialist's indexed memory (lib/charMemory.js)

@@ -1932,11 +1932,12 @@
   <aside class="dock right" id="rdock">
     <div class="dockhead"><h1 style="font-size:.8rem">Gallery</h1>
       <button class="ghost" id="gClear" style="margin-left:auto;padding:2px 8px;font-size:.7rem"
-        title="Clear gallery — moves every file (all three tabs) into projects\&lt;name&gt;\recycle_bin; nothing is deleted">🗑 Clear</button></div>
+        title="Clear gallery — moves every file of the Video, Images and Audio tabs into projects\&lt;name&gt;\recycle_bin; nothing is deleted (Documents are left as they are)">🗑 Clear</button></div>
     <div class="stabs gtabs">
       <button data-gtab="video" class="active">Video</button>
       <button data-gtab="images">Images</button>
       <button data-gtab="audio">Audio</button>
+      <button data-gtab="docs" title="📄 Documents - every document made or saved in the project (print PDFs, reports, Word, slides, sheets); a PDF opens in the viewer">Documents</button>
     </div>
     <div class="scroll" id="gallery" data-dockscroll data-lb-group><span class="modehint">Finished videos appear here.</span></div>
   </aside>
@@ -3662,6 +3663,8 @@
 <script src="/static/trackdyn.js"></script>  <!-- 3.26.0: ⚡ a track's gate / de-esser / compressor / limiter (H3TrackDyn) -->
 <script src="/static/vfxgl.js"></script>  <!-- 2.409.0: ✨ effects in the canvas preview (H3Vfx) -->
 <script src="/static/basicset.js"></script>  <!-- 2.409.0: Override style for every video model (H3Basic) -->
+<script src="/static/pdfviewer.js"></script>  <!-- 3.455.0: 📄 the PDF viewer dialog (H3PdfView - pdf.js from static/vendor) -->
+<script src="/static/galdocs.js"></script>  <!-- 3.455.0: 📄 the Gallery's Documents tab (H3GalDocs - /api/documents) -->
 <script src="/static/ovruse.js"></script>  <!-- 2.777.0: Basic Settings ▸ Use model / Use temporary LoRAs (H3OvrUse - lib/basicUse.js) -->
 <script src="/static/samplerset.js"></script>  <!-- 2.781.0: Basic Settings ▸ Sampler / Scheduler above the checkpoint and the video model (lib/samplers.js) -->
 <script src="/static/basictabs.js"></script>  <!-- 2.742.0: every Basic Settings tab keeps its own settings (H3BasicTabs) -->
@@ -7245,6 +7248,19 @@ $("fitBtn").onclick = () => {
    output folders for stills. The tab strip shares the .stabs look with the
    settings dialog but NOT its click handler — see the scoping note there. */
 let galTab = "video";
+// 3.455.0 (Tim: "can we add a tab to gallery docker - Documents, add all generated/saved document types to this docker, create a pdf viewer
+// dialog for pdf files"): GET /api/documents (lib/documentsList.js) -> static/galdocs.js; a PDF opens in static/pdfviewer.js
+async function refreshDocs(box) {
+  let files = [];
+  try { const r = await fetch("/api/documents"); if (!r.ok) throw new Error("HTTP " + r.status); files = (await r.json()).files || []; }
+  catch (e) { box.dataset.gtab = "docs"; box.innerHTML = `<span class="modehint">Documents could not load (${e.message}). Retrying…</span>`; return; }
+  if (galTab !== "docs") return;
+  if (!files.length) { box.dataset.gtab = "docs"; box.innerHTML = '<span class="modehint">Documents bitGen makes or saves appear here - print PDFs from the image editor (🎨 Kevin\'s posters), 📄 reports, Word files, slides and sheets.<br><br>A PDF opens in the viewer; a deck or a workbook in its docker.</span>'; return; }
+  const have = [...box.querySelectorAll(".gdoc")].map((e) => e.dataset.folder + "/" + e.dataset.name);
+  if (box.dataset.gtab === "docs" && have.length === files.length && have.every((n, i) => n === files[i].folder + "/" + files[i].name)) return;
+  box.dataset.gtab = "docs";
+  if (window.H3GalDocs) H3GalDocs.paint(box, files);
+}
 // 2.245.0 (the dead-buttons lesson): the GALLERY's tabs only — [data-gtab].
 // The bare ".gtabs button" selector grabbed EVERY .gtabs button on the
 // page, including the music dock's 🆕/💾/📂 file group and the console's
@@ -7263,6 +7279,7 @@ document.querySelectorAll(".gtabs button[data-gtab]").forEach(b => b.onclick = (
 async function refreshGallery() {
   const box = $("gallery");
   const tab = galTab;
+  if (tab === "docs") return refreshDocs(box);   // 3.455.0: 📄 Documents (static/galdocs.js)
   let files = [];
   try {
     const r = await fetch("/api/outputs" + (tab === "images" ? "?kind=images"

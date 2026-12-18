@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.455.0", "gallery-documents", "test-docs455(-ui) list the folders and open a real 2-page PDF in the viewer and a deck in Slides; a Word file's save dialog - for a person");
   M("3.454.4", "video-length-override", "test-length4544(-ui) check the asked length and secondsNow() with Override on / off in the page; a real render's length - for a person");
   M("3.454.3", "video-refs-refmod", "test-videorefs4543 checks which pictures go with the RefMod (the real selfie lib) and the worker wires them on FastH3 Omni; a real render - for a person");
   M("3.454.2", "kevin-design-runs", "test-design4542 checks the fallbacks with stand-in pages and models; a real run of Kevin's poster - for a person");

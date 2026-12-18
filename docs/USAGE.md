@@ -15885,6 +15885,15 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📄 Documents in the Gallery, and a PDF viewer (3.455.0)
+
+- The Gallery docker has a fourth tab, **Documents**: every document bitGen makes or saves in the project, newest first - print PDFs
+  from the image editor (🎨 Kevin's posters), 📄 reports, PDFs, Word files, slide decks and workbooks, with where each lives, its size
+  and its date.
+- Click a PDF and it opens in bitGen's own **PDF viewer**: every page drawn as you scroll, ◀ ▶ and a page box, − + zoom, ⤢ fit the
+  width, ⬇ save a copy, Esc to close. A deck opens in the Slides docker, a workbook in the Sheets docker; anything else is saved where
+  you choose. 🗑 Clear leaves documents alone.
+
 ## ⏱ A character video is as long as you say (3.454.4)
 
 - With Basic Settings' ☑ Override style on, a character's video takes Basic Settings' Length - before, it was always as long as the
