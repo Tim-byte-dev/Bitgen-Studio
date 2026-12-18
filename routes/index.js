@@ -893,6 +893,8 @@ function mount(app) {
     if (bo) try { job.log.push("[bitgen-studio] " + basicOverride.note(bo, "MiniMax H3")); } catch {}   // 2.409.0
     if (charModelNote) try { job.log.push("[character] " + charModelNote); } catch {}   // 3.426.0
     if (charLoraNote) try { job.log.push("[character] 🧬 " + charLoraNote); } catch {}   // 3.450.2
+    // 3.454.3: which pictures a character's shot took as its references (the 🎒 / 👗 pictures should be among them) - seen in the Queue row's log
+    if (f.character && referenceNames.length) try { job.log.push(`[character] ${referenceNames.length} reference picture(s): ${referenceNames.join(", ")}`); } catch {}
     for (const n of libNotes) try { job.log.push("[refmod] " + n); } catch {}     // 2.588.0
     const notes = [pan2Note, modeNote, speechNote, frameOp && frameOp.note, ...camNotes, ...libNotes].filter(Boolean).join(" · ");
     res.json({ ...core.jobDict(job), ...(notes ? { note: notes } : {}) });

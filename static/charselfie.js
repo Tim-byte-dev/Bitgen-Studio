@@ -109,7 +109,9 @@
     const chain = k === "video" && !!j.frame && j.chain !== false;
     if (k === "video" && !chain && photoRow) { if (H.forget) H.forget(photoRow); else H.drop(photoRow, "no photo first - this video model works from the reference pictures"); }   // 3.450.2: gone, not "failed"
     for (const r of (chain && Array.isArray(j.frameRefs) ? j.frameRefs : Array.isArray(j.refs) ? j.refs : []).slice(0, 4)) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role || "person"; one.why = r.why || ""; if (r.subject) one.subject = r.subject;   /* 3.422.0: a thing / a place = another subject */ refs.push(one); } }
-    if (!refs.length || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
+    // 3.454.3: a video riding its RefMod takes only the pictures its prompt describes - no photo of it added (the RefMod is who it is); YOUR
+    // own photo of it (📹) still leads
+    if ((!refs.length && !j.refmodOnly) || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
     const ref = refs[0] || null;
     if (chain) return chainVideo(j, x, { refs, row, photoRow, H, icon });
     const once = { character: j.name, ref, refs, selfie: k };

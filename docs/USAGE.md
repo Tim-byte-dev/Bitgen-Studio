@@ -15885,6 +15885,15 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🧬 A character's video with its RefMod uses only the pictures its prompt describes (3.454.3)
+
+- A character video on a reference model (FastH3 Omni, H3_Video_Ref) that rides the character's RefMod no longer sends pictures of the
+  character too - the RefMod is who it is. It sends only the pictures of what the video's prompt describes: what it is wearing (when the
+  prompt names it) and its 🎒 / 🏠 things the prompt names or its LLM picked by tag. When the prompt describes none of them, the video is
+  made from the words and the RefMod alone. Before, up to three pictures of the character went with the mod and its assets and wardrobe
+  pictures were outnumbered.
+- The Queue row's log lists the reference pictures a character's shot took.
+
 ## 🎨 Kevin's design no longer stops at step 1 (3.454.2)
 
 - When the designer's model cannot write the poster's layout (or does not answer in time, or writes one the image editor refuses),
