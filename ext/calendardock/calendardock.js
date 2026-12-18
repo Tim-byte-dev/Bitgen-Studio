@@ -84,15 +84,21 @@
     const d = $("cvdCal"); if (d) d.innerHTML = opts;
   }
   async function loadCals() { try { cals = (await api("/api/calendar/cals")).cals || []; } catch (e) { cals = []; note("📅 " + e.message); } paintCals(); }
+  // 3.456.0 (found by the core-paths check): a save and a move to another week each refresh - the OLDER answer could arrive last and paint
+  // the week without the new event (nothing painted again). Only the newest refresh paints.
+  let refreshSeq = 0;
   async function refresh() {
+    const seq = ++refreshSeq;
     const r = rangeOf(st.view, st.day);
     $("calTitle").textContent = titleOf(st.view, st.day);
     doc.querySelectorAll("#calendardock .calseg button").forEach((b) => b.classList.toggle("on", b.dataset.view === st.view));
     const shown = cals.filter((c) => !st.hidden.includes(c.id)).map((c) => c.id);
     busyLoad = true;
-    try { occs = shown.length ? (await api(`/api/calendar/events?from=${r.from}&to=${r.to}&cals=${encodeURIComponent(shown.join(","))}`)).events || [] : []; }
-    catch (e) { occs = []; note("📅 " + e.message); }
-    finally { busyLoad = false; }
+    let got = [];
+    try { got = shown.length ? (await api(`/api/calendar/events?from=${r.from}&to=${r.to}&cals=${encodeURIComponent(shown.join(","))}`)).events || [] : []; }
+    catch (e) { got = []; if (seq === refreshSeq) note("📅 " + e.message); }
+    if (seq !== refreshSeq) return;   // a newer refresh is on its way - it paints
+    occs = got; busyLoad = false;
     paint();
   }
   const chip = (o, withTime) => `<span class="calev${o.status === "tentative" ? " tent" : ""}" data-uid="${esc(o.uid)}" data-occ="${esc(o.occ)}" data-cal="${esc(o.cal)}" style="--c:${esc(o.color)}" title="${esc(o.title)}${o.location ? " · " + esc(o.location) : ""}">${withTime && !o.allDay ? `<b>${tm(o.start)}</b> ` : ""}${o.repeat ? "↻ " : ""}${esc(o.title)}</span>`;

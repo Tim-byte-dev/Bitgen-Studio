@@ -65,9 +65,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.click("#cvdSave");
     await p.waitForFunction(() => !document.getElementById("calDlg").open, null, { timeout: 5000 });
     await ev((d) => window.H3Calendar.go(d, "month"), w1.start);
-    await p.waitForFunction(() => [...document.querySelectorAll("#calView .calev")].filter((x) => /UI dentist 381/.test(x.textContent)).length >= 4, null, { timeout: 5000 });
+    await p.waitForFunction(() => [...document.querySelectorAll("#calView .calev")].filter((x) => /UI dentist 381/.test(x.textContent)).length >= 2, null, { timeout: 5000 });   // 3.456.0: >= 2 - late in a month the grid holds only 2-3 of its Tuesdays (it failed on 18 Dec)
     const m = await ev(() => ({ n: [...document.querySelectorAll("#calView .calev")].filter((x) => /UI dentist 381/.test(x.textContent)).length, rep: [...document.querySelectorAll("#calView .calev")].find((x) => /UI dentist 381/.test(x.textContent)).textContent, cells: document.querySelectorAll("#calView .calcell").length }));
-    check("Month view: 42 days; the event every Tuesday, marked ↻", m.cells === 42 && m.n >= 4 && /↻/.test(m.rep) && /3pm/.test(m.rep), m);
+    check("Month view: 42 days; the event every Tuesday, marked ↻", m.cells === 42 && m.n >= 2 && /↻/.test(m.rep) && /3pm/.test(m.rep), m);
 
     // one time out, then all
     await ev((d) => window.H3Calendar.go(d, "week"), w1.start);
@@ -92,14 +92,18 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("⏰ Reminder: a card at the bottom right (title, the minutes left - 9 or 10 as the clock turns, the place) - and only once", soon.due.includes("UI reminder 381") && /UI reminder 381/.test(soon.card || "") && /in (9|10) min/.test(soon.card) && /Room 2/.test(soon.card) && soon.again === 0, soon);
 
     // hide / show a calendar
-    await ev((d) => window.H3Calendar.go(d, "week"), w1.start);
+    // 3.456.0: THIS week (the ⏰ reminder is today) - next Tuesday's dentist was deleted above, so its week could be empty (it failed on a Friday)
+    await ev(() => { const d = new Date(), p2 = (n) => String(n).padStart(2, "0"); window.H3Calendar.go(`${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}T09:00`, "week"); });
+    await p.waitForTimeout(500);
+    const ours = () => [...document.querySelectorAll("#calView .calblk, #calView .calev")].filter((x) => /UI dentist 381|UI reminder 381/.test(x.textContent)).length;
+    const before = await ev(`(${ours.toString()})()`);
     await p.locator("#calCals .calchip", { hasText: "UI test 381" }).click();
     await p.waitForTimeout(500);
-    const hid = await ev(() => ({ off: document.querySelector('#calCals .calchip[data-cal]:not([data-cal="personal"]).off') !== null, blocks: [...document.querySelectorAll("#calView .calblk")].filter((x) => /UI dentist 381/.test(x.textContent)).length }));
+    const hid = await ev(`({ off: document.querySelector('#calCals .calchip[data-cal]:not([data-cal="personal"]).off') !== null, blocks: (${ours.toString()})() })`);
     await p.locator("#calCals .calchip", { hasText: "UI test 381" }).click();
     await p.waitForTimeout(500);
-    const shown = await ev(() => [...document.querySelectorAll("#calView .calblk, #calView .calev")].filter((x) => /UI dentist 381|UI reminder 381/.test(x.textContent)).length);
-    check("A chip click hides that calendar's events, a second shows them again", hid.off && hid.blocks === 0 && shown >= 1, { hid, shown });
+    const shown = await ev(`(${ours.toString()})()`);
+    check("A chip click hides that calendar's events, a second shows them again", before >= 1 && hid.off && hid.blocks === 0 && shown === before, { before, hid, shown });
 
     // delete all
     const uid = await ev(async (cal) => { const r = await (await fetch(`/api/calendar/events?from=2020-01-01&to=2030-01-01&cals=${cal}`)).json(); return (r.events.find((o) => o.title === "UI dentist 381") || {}).uid; }, calId);

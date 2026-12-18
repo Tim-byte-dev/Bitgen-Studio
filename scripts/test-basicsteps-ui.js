@@ -59,7 +59,7 @@ const check = (n, cond, got) => {
     await p.waitForTimeout(500);
     check("Generate posts steps=15", !!posted && /name="steps"\r\n\r\n15\r\n/.test(posted), posted && posted.slice(0, 300));
     const said = await p.evaluate(() => (document.getElementById("log") || {}).textContent || "");
-    check("...and the console says what Basic Settings sent", /\[generate\] Basic Settings: steps 15, cfg/.test(said), said.slice(-300));
+    check("...and the console says what Basic Settings sent", /\[generate\] Basic Settings: [^\n]*steps 15, cfg/.test(said), said.slice(-300));
 
     await p.evaluate(() => window.loadConfig && window.loadConfig());
     await p.waitForTimeout(800);

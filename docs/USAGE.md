@@ -15885,6 +15885,13 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🛡 The core paths are checked before every release (3.456.0)
+
+- Six things bitGen must never get wrong are now checked from end to end before each release: a character talk that streams in and
+  ends, a selfie in the clothes and with the things asked for, a character video with the right pictures, length and model, the
+  designer character's job from the brief to the print PDF in Documents, the assistant's calendar and brief, and a plain render.
+- Found by it and fixed: the 📅 Calendar could show a week without an event just saved, when two refreshes crossed.
+
 ## ⚙ Override and a character's own model and LoRAs (3.455.1)
 
 - With Basic Settings' ☑ Override style on, a character's shot follows Basic Settings' two ticks:
