@@ -15885,6 +15885,12 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🚶 Moving around the same place - no "how should we go" (3.464.2)
+
+- "Let's go to the kitchen", "let's go out the back", a part of the 🌍 location it is at - the character just goes: no question, no trip
+  clock. A place it knows the distance to goes the sensible way: a short way on foot, further by car, far away by plane (never a way its
+  places note says no to). Only somewhere it doesn't know still asks how.
+
 ## 🌍 The Environments docker scrolls · 🗣 right-click a character in the prompt chat (3.464.1)
 
 - The docker fits the window; its list and its editor scroll on their own, with an orange scrollbar. In a narrow column the list sits
