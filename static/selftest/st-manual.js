@@ -4,8 +4,13 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
-  M("3.462.0", "env-docker", "test-env462-ui clicks through the docker; the feel of it - for a person");
-  M("3.462.0", "env-shots", "test-env462 checks the location / in-view things with a stand-in LLM; real pictures - for a person");
+  M("3.463.0", "env-folders", "test-env463 checks the folders, parts and names; test-env463-ui clicks them; Explorer on Windows - for a person");
+  M("3.463.0", "env-assets", "test-env463 / -ui check the classes and placing; for a person");
+  M("3.463.0", "env-build", "test-env463-ui checks what ✨ Build hands Generate; a real edit render - for a person");
+  M("3.463.0", "env-dataset", "test-env463 checks the folder and captions; training in ai-toolkit - for a person");
+  M("3.463.0", "env-home", "test-envshot463 checks a home location in shots with a stand-in LLM; real renders - for a person");
+  M("3.462.0", "env-docker", "test-env463-ui clicks through the docker; the feel of it - for a person");
+  M("3.462.0", "env-shots", "test-env463 checks the location / in-view things with a stand-in LLM; real pictures - for a person");
   M("3.462.0", "skin-matte", "test-natural428 checks the words; how the skin looks on H3 - for a person");
   M("3.461.0", "shot-place", "test-scene461 checks the place told and said with a stand-in LLM; a real character's day and pictures - for a person");
   M("3.461.0", "shot-things-used", "test-scene461 checks the use lines; how the picture looks - for a person");

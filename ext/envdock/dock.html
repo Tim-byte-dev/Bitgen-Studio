@@ -3,7 +3,7 @@
         <button class="maxbtn" data-max="envdock" title="Maximize">⛶</button>
       </div>
       <div class="bbody" style="display:flex;flex-direction:column;gap:6px;min-height:0">
-        <!-- 3.462.0: 🌍 ENVIRONMENTS (envdock.js -> routes/envLibrary.js -> lib/envLibrary.js). Tim: "add an environment docker ... add
+        <!-- 3.462.0 / 3.463.0: 🌍 ENVIRONMENTS (envdock.js -> routes/envLibrary.js -> lib/envLibrary.js: environments/<Location>/<Sub>/ + assets/<Class>/<Asset>/). Tim: "add an environment docker ... add
              assets, people(extras), animals, vehicles, location ... each location can have assets, like a fish tank with octopuss in the
              restaurant ... the character videos /images will use the location images with assets/animals/vehicles/people". One library for
              every character: a character at a location (its day, its words) is shot there with its picture, and the things there it names. -->
@@ -16,28 +16,32 @@
           #envdock .envcard img, #envdock .envcard .noimg { width:42px; height:42px; object-fit:cover; border-radius:4px; flex:none; background:rgba(255,255,255,.05); display:flex; align-items:center; justify-content:center; font-size:20px }
           #envdock .envcard .nm { font-weight:600 } #envdock .envcard .sub { font-size:11px; opacity:.7 }
           #envdock #evdEdit { flex:1; overflow:auto; min-width:0; display:flex; flex-direction:column; gap:6px }
-          #envdock .envpics { display:flex; gap:6px; flex-wrap:wrap }
-          #envdock .envpic { position:relative; width:110px }
-          #envdock .envpic img { width:110px; height:80px; object-fit:cover; border-radius:5px; display:block }
-          #envdock .envpic .pbtn { position:absolute; top:2px; padding:0 4px; font-size:11px; line-height:16px }
-          #envdock .envpic .looks { font-size:10.5px; opacity:.75; max-height:3.2em; overflow:hidden }
+          #envdock .evdpics { display:flex; gap:6px; flex-wrap:wrap; align-items:flex-start }
+          #envdock .evdm { position:relative; width:120px }
+          #envdock .evdm img, #envdock .evdm video { width:120px; height:84px; object-fit:cover; border-radius:5px; display:block; background:#000 }
+          #envdock .evdm .pbtn { position:absolute; top:2px; padding:0 4px; font-size:11px; line-height:16px }
+          #envdock .evdm .evdb { position:absolute; bottom:24px; right:3px; font-size:13px }
+          #envdock .evdm .evddesc { width:100%; box-sizing:border-box; font-size:10.5px; margin-top:2px }
+          #envdock .evdadd { align-self:center; cursor:pointer }
+          #envdock .evdsub { border:1px solid var(--line,#3a342a); border-radius:6px; padding:5px; display:flex; flex-direction:column; gap:5px }
+          #envdock .evdsubhd { display:flex; gap:6px; align-items:center } #envdock .evdsubname { font-weight:600; width:140px }
+          #envdock .evdrow { display:flex; gap:6px; align-items:center; flex-wrap:wrap }
+          #envdock .envchip.mov { border-style:dashed }
           #envdock .envchips { display:flex; gap:4px; flex-wrap:wrap; align-items:center }
           #envdock .envchip { display:inline-flex; gap:4px; align-items:center; border:1px solid var(--line,#3a342a); border-radius:12px; padding:1px 4px 1px 7px }
           #envdock .envchip img { width:18px; height:18px; object-fit:cover; border-radius:50% }
         </style>
         <div class="grpbar envtabs" id="evdTabs" style="gap:4px;align-items:center;flex-wrap:wrap">
-          <button class="ghost gbtn on" data-kind="location" type="button" title="Places your characters can be: a restaurant, a farm, a sea park, their lounge">📍 Locations</button>
-          <button class="ghost gbtn" data-kind="asset" type="button" title="Things: a fish tank, a piano, a bar counter">🎒 Assets</button>
-          <button class="ghost gbtn" data-kind="person" type="button" title="Extras - people in the background: a waiter, a farmer (made-up people only)">🧍 People</button>
-          <button class="ghost gbtn" data-kind="animal" type="button" title="Animals: an octopus, a dolphin, a horse">🐾 Animals</button>
-          <button class="ghost gbtn" data-kind="vehicle" type="button" title="Vehicles: a tractor, a boat, a vintage car">🚗 Vehicles</button>
+          <button class="ghost gbtn on" data-tab="location" type="button" title="Places - a house, a restaurant, a farm - each with its parts (kitchen, backyard …)">📍 Locations</button>
+          <button class="ghost gbtn" data-tab="asset" type="button" title="Things by class - furniture, kitchen … and the movable ones: animals, vehicles, people (extras), consumables">🎒 Assets</button>
+          <select id="evdCls" aria-label="Asset class" style="display:none"></select>
           <input id="evdFind" type="search" placeholder="find…" style="flex:1;min-width:90px;max-width:200px" aria-label="Find in the list">
           <button class="ghost gbtn" id="evdNew" type="button" title="Add one to this list">＋ New</button>
           <span id="evdNote" class="dim" style="font-size:11px"></span>
         </div>
         <div class="envwrap">
           <div id="evdList"></div>
-          <div id="evdEdit"><div class="dim" style="padding:8px">Pick one on the left, or ＋ New. A character at a location (its day says so, or it goes there in a talk) is shot there - the location's picture and the things there it names ride along as references.</div></div>
+          <div id="evdEdit"></div>
         </div>
       </div>
     </div>

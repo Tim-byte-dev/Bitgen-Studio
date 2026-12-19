@@ -15885,6 +15885,18 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🌍 Locations in folders - parts, assets by class, ✨ built pictures and a dataset (3.463.0)
+
+- Each location is a folder: environments\<Location>\ with a folder per part (sub-location) - a house comes with Front of house, Front
+  yard, Lounge, Kitchen, Bedroom, Bathroom, Office, Backyard, Rear of house (＋ Add a sub-location for more). Each part takes pictures and
+  videos, each with a description ("fridge doors open" - 👁 lets the vision model write one).
+- Assets live in assets\<Class>\<Asset>\ (furniture, kitchen, bathroom …). Animals, vehicles, people and consumables are movable: never
+  built into a location picture, they join a shot only when a character sees them.
+- ✨ Build on a part: its empty picture + its fixed assets go to the prompt docker's picture style as the only references - an edit style
+  works best - and the new picture lands in the part, marked ✨. Fewer reference pictures are needed in shots after that.
+- 🗂 Create dataset: environments\<Location>\dataset with every picture / video and a caption .txt each - for ai-toolkit.
+- 🏠 Home of: a character's home IS the location - "home" and its rooms ("I'm in the kitchen") are its parts.
+
 ## 🌍 Environments - locations and what is in them, for every character's shots (3.462.0)
 
 - ☰ menu docker ▸ 🌍 Environments: 📍 Locations, 🎒 Assets, 🧍 People (extras), 🐾 Animals, 🚗 Vehicles - each with a name, notes and up to
