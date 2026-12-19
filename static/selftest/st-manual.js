@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.464.0", "lora-situations", "test-loras464 checks the pick and the LORAS: line; test-charloras423-ui saves a situation row; real renders - for a person");
+  M("3.464.0", "lora-clothing", "test-loras464 checks a worn line's LoRA; for a person");
+  M("3.464.0", "lora-location", "test-loras464 checks a location's LoRAs at render time; for a person");
   M("3.463.0", "env-folders", "test-env463 checks the folders, parts and names; test-env463-ui clicks them; Explorer on Windows - for a person");
   M("3.463.0", "env-assets", "test-env463 / -ui check the classes and placing; for a person");
   M("3.463.0", "env-build", "test-env463-ui checks what ✨ Build hands Generate; a real edit render - for a person");

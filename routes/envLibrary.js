@@ -9,6 +9,7 @@
 //   GET  /api/env/file?loc=&sub=&file= | ?asset=&file=              the picture / video
 //   GET  /api/env/plan?loc=&sub=                                    -> ✨ build: {ok, prompt, refs, from} | {ok: false, why}
 //   POST /api/env/adopt {loc, sub, output, desc, from}              -> the finished build into the sub-location
+//   POST /api/env/lora {loc, id?, path, weight, kind, trigger, keywords, sub} | {loc, id, do: remove}   🧬 the location's LoRAs (3.464.0)
 //   POST /api/env/dataset {loc, sub?}                               -> {ok, dir, count}   🗂 for ai-toolkit
 "use strict";
 function mount(app) {
@@ -54,6 +55,8 @@ function mount(app) {
     catch (e) { fail(res, e); }
   });
   app.post("/api/env/adopt", J, (req, res) => { try { const b = req.body || {}; const m = E().adopt({ loc: b.loc, sub: b.sub }, b.output, b.desc, b.from); res.json(all({ media: m })); } catch (e) { fail(res, e); } });
+  // 3.464.0 🧬 a location's LoRAs - {loc, id?, path, weight, kind, trigger, keywords, sub} | {loc, id, do: remove}
+  app.post("/api/env/lora", J, (req, res) => { try { const b = req.body || {}; E().saveLocLora(b.loc, b); res.json(all()); } catch (e) { fail(res, e); } });
   app.post("/api/env/dataset", J, (req, res) => { try { const b = req.body || {}; res.json(E().dataset(b.loc, b.sub)); } catch (e) { fail(res, e); } });
 }
 module.exports = { mount };

@@ -15885,6 +15885,17 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🧬 LoRAs that change with the moment - situations, clothing, locations (3.464.0)
+
+- ✏ a character ▸ Model & LoRAs ▸ ＋ Add a LoRA ▸ 🎬 A situation: a category (action, location, clothing, style, lighting, other), a
+  name and keywords. Any keyword in the shot loads it (whole words). The character is told its situations and writes the one that fits,
+  with its keywords, naming it on a LORAS: line.
+- A LoRA on a wardrobe line (Clothing - while worn) loads whenever it wears that, whatever the prompt says.
+- 🌍 Environments ▸ a location ▸ 🧬 LoRAs of this place: for the whole place or one part - every character shot there loads them. A
+  character's own home keeps its LoRAs in its editor.
+- Their own LoRA (and RefMod) always; up to 3 more - the best fits - at the weights you set: 4 at most. The Queue row's log says which
+  loaded and why.
+
 ## 🌍 Locations in folders - parts, assets by class, ✨ built pictures and a dataset (3.463.0)
 
 - Each location is a folder: environments\<Location>\ with a folder per part (sub-location) - a house comes with Front of house, Front

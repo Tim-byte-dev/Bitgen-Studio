@@ -91,6 +91,7 @@
       + `<div class="evdrow"><b>🏠 Home of</b> ${mine.map((h) => `<span class="envchip" data-name="${esc(h.name)}">${esc(h.name)} <button class="ghost evdunhome" type="button" title="Not their home any more" style="padding:0 4px">✕</button></span>`).join("") || '<span class="dim">nobody</span>'}`
       + ` <select id="evdHome" aria-label="Make it a character's home"><option value="">＋ a character's home…</option>${homes.filter((h) => h.home_location !== l.id).map((h) => `<option value="${esc(h.name)}">${esc(h.name)}</option>`).join("")}</select>`
       + ` <span class="dim" style="font-size:11px">- "home" and its rooms are this place for them</span></div>`
+      + loraHtml(l)
       + l.subs.map((s) => {
         const q = `loc=${encodeURIComponent(l.id)}&sub=${encodeURIComponent(s.id)}`, th = (s.assets || []).map(asset).filter(Boolean);
         return `<div class="evdsub" data-sub="${esc(s.id)}"><div class="evdsubhd"><input class="evdsubname" type="text" value="${esc(s.name)}" aria-label="Part name">`
@@ -103,6 +104,23 @@
       }).join("")
       + `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="ghost gbtn" id="evdAddSub" type="button" title="Another part of this place">＋ Add a sub-location</button>`
       + `<button class="ghost gbtn" id="evdDataset" type="button" title="A folder with every picture and video of this location and a caption .txt for each - point ai-toolkit at it to train a LoRA of the place">🗂 Create dataset</button></div>`;
+  }
+  /** 3.464.0 🧬 the location's LoRAs - every character shot here gets them (the whole place, or one part); a character's own home keeps
+   *  its LoRAs in the character editor. The file from ComfyUI's loras list when the page has it. */
+  function loraHtml(l) {
+    let files = []; try { files = typeof root.cmFiles === "function" ? root.cmFiles(["loras"]) || [] : []; } catch (e) { files = []; }
+    const list = `<datalist id="evdLoraList">${files.slice(0, 2000).map((f) => `<option value="${esc(typeof f === "string" ? f : f.name || f.path || "")}">`).join("")}</datalist>`;
+    return `<div class="evdrow" style="flex-direction:column;align-items:stretch"><div><b>🧬 LoRAs of this place</b> <span class="dim" style="font-size:11px">- ride with every character shot here (their own LoRA always + up to 3 more: 4 at most)</span></div>`
+      + list + (l.loras || []).map((r) => loraRow(r, l)).join("") + `<div><button class="ghost gbtn" id="evdLoraAdd" type="button" title="A LoRA trained on this place (🗂 Create dataset → ai-toolkit)">＋ Add a LoRA</button></div></div>`;
+  }
+  function loraRow(r, l) {
+    return `<div class="evdlora" data-id="${esc(r.id || "")}"><input class="evdlpath" type="text" list="evdLoraList" value="${esc(r.path || "")}" placeholder="the LoRA file - kevins_house.safetensors" aria-label="LoRA file" style="flex:1;min-width:180px">`
+      + `<label style="font-size:11px">weight <input class="evdlw" type="number" step="0.05" min="-4" max="4" value="${esc(r.weight == null ? 0.7 : r.weight)}" style="width:58px"></label>`
+      + `<select class="evdlkind" aria-label="For">${[["both", "pictures + videos"], ["image", "pictures"], ["video", "videos"]].map(([k, t]) => `<option value="${k}"${(r.kind || "both") === k ? " selected" : ""}>${t}</option>`).join("")}</select>`
+      + `<select class="evdlsub" aria-label="Which part"><option value="">the whole place</option>${l.subs.map((sb) => `<option value="${esc(sb.id)}"${r.sub === sb.id ? " selected" : ""}>${esc(sb.name)} only</option>`).join("")}</select>`
+      + `<input class="evdlkeys" type="text" value="${esc((r.keywords || []).join(", "))}" placeholder="keywords (optional) - night, rain" title="Extra words that make it a better fit - it rides at this place anyway" style="width:150px">`
+      + `<input class="evdltrig" type="text" value="${esc(r.trigger || "")}" placeholder="trigger words" title="The words it was trained on - added to the prompt when it rides" style="width:120px">`
+      + `<button class="ghost gbtn evdlrm" type="button" title="Remove this LoRA">✕</button></div>`;
   }
   function paintAsset(E, a) {
     if (!a) { E.innerHTML = `<div class="dim" style="padding:8px">Pick an asset on the left, or ＋ New. Put assets into a location's parts from the 📍 Locations tab. Fixed ones (furniture, kitchen …) get built into the location's pictures; movable ones (animals, vehicles, people, consumables) join a shot when a character sees them.</div>`; return; }
@@ -166,6 +184,8 @@
         if (!(await root.H3Ask.ok(isA ? `Delete ${nm} and its pictures? It leaves every location it is in.` : `Delete ${nm} - its folder, pictures and videos?`, "🗑 Delete"))) return;
         return run(async () => { await api("/api/env/do", { do: isA ? "remove-asset" : "remove-location", id: st.sel }); st.sel = ""; }, "🗑 deleted");
       }
+      if (tg.id === "evdLoraAdd") { tg.parentElement.insertAdjacentHTML("beforebegin", loraRow({}, loc(st.sel))); return; }
+      if (tg.classList.contains("evdlrm")) { const r = tg.closest(".evdlora"); if (!r.dataset.id) { r.remove(); return; } return run(() => api("/api/env/lora", { loc: st.sel, id: r.dataset.id, do: "remove" }), "🧬 removed"); }
       if (tg.id === "evdAddSub") { const n = await root.H3Ask.text("＋ Add a sub-location", "Its name (garage, pool, wine cellar…)", ""); if (n && String(n).trim()) return run(() => api("/api/env/sub", { loc: st.sel, name: String(n).trim() }), "＋ added"); return; }
       if (tg.id === "evdDataset") return run(async () => { const j = await api("/api/env/dataset", { loc: st.sel }); note(`🗂 ${j.count} files with captions in ${j.dir} - point ai-toolkit at that folder`); });
       const sd = tg.closest(".evdsub");
@@ -179,6 +199,13 @@
     });
     E.addEventListener("change", async (ev) => {
       const tg = ev.target, sd = tg.closest(".evdsub");
+      const lr = tg.closest(".evdlora");
+      if (lr) {
+        const body = { loc: st.sel, id: lr.dataset.id || "", path: lr.querySelector(".evdlpath").value.trim(), weight: parseFloat(lr.querySelector(".evdlw").value), kind: lr.querySelector(".evdlkind").value,
+          sub: lr.querySelector(".evdlsub").value, keywords: lr.querySelector(".evdlkeys").value, trigger: lr.querySelector(".evdltrig").value };
+        if (!body.path) { note("pick the LoRA file"); return; }
+        return run(() => api("/api/env/lora", body), "🧬 saved");
+      }
       if (tg.id === "evdHome" && tg.value) return run(() => api("/api/env/do", { do: "home", loc: st.sel, name: tg.value }), "🏠 " + tg.value + "'s home");
       if (tg.id === "evdCls2" && tg.value === "__new") { const c = await root.H3Ask.text("＋ Another class", "The class (garage, toys, art…)", ""); if (c && String(c).trim()) return run(() => api("/api/env/asset", { id: st.sel, cls: String(c).trim() }), "💾 saved"); paint(); return; }
       if (sd && tg.classList.contains("evdaddasset") && tg.value) { const s = loc(st.sel).subs.find((x) => x.id === sd.dataset.sub); return run(() => api("/api/env/sub", { loc: st.sel, id: s.id, assets: (s.assets || []).concat(tg.value) })); }

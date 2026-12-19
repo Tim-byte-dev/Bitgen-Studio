@@ -54,7 +54,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.click(T + " .mladd");
     const r2 = T + " .mindlora:nth-child(2)";
     const opts = await ev((s) => [...document.querySelectorAll(s + " .mlfor option")].map((o) => o.textContent), r2);
-    check("…the second's \"what it is for\" lists them and the Ute line", opts.join("|") === "🧑 Them (always)|Asset / pet: Ute", opts);
+    check("…the second's \"what it is for\" lists them and the Ute line", opts.join("|") === "🧑 Them (always)|🎬 A situation (keywords)|Asset / pet: Ute", opts);   // 3.464.0: + 🎬
     await p.selectOption(r2 + " .mlfor", "assets.info|Ute"); await p.selectOption(r2 + " .mlkind", "image");
     await p.fill(r2 + " .mltrig", "whitehiluxute"); await p.fill(r2 + " .mlpath", "things/hilux.safetensors"); await p.press(r2 + " .mlpath", "Tab");
     await p.waitForFunction(() => document.querySelectorAll("#chTabLoras .mindlora[data-id]").length === 2 && /✓ saved/.test(document.querySelector("#chTabLoras .mindsaved").textContent), null, { timeout: 6000 });
@@ -65,6 +65,20 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     const vshot = await ev(async (n) => (await fetch("/api/characters/loras/shot?name=" + encodeURIComponent(n) + "&kind=video&prompt=" + encodeURIComponent("a video of her by her ute"))).json(), NAME);
     check("a picture \"by her ute\" takes hers + the Ute's (and both triggers); a video takes hers only (the Ute's is pictures-only)",
       shot.loras.map((x) => x.path).join() === "chars/sam_v2.safetensors,things/hilux.safetensors" && shot.triggers.join() === "sampricewoman,whitehiluxute" && vshot.loras.length === 1, [shot, vshot]);
+    // 3.464.0 (Tim: "different locations, clothing, actions etc and keywords for each one"): a 🎬 situation row - category, name, keywords
+    await p.click(T + " .mladd");
+    const r3 = T + " .mindlora:nth-child(3)";
+    await p.selectOption(r3 + " .mlfor", "situation|");
+    await p.waitForFunction((s) => getComputedStyle(document.querySelector(s + " .mlname")).display !== "none" && getComputedStyle(document.querySelector(s + " .mlcat")).display !== "none", r3, { timeout: 4000 }).catch(() => {});
+    await p.selectOption(r3 + " .mlcat", "action"); await p.fill(r3 + " .mlname", "running"); await p.fill(r3 + " .mlkeys", "running, jogging");
+    await p.fill(r3 + " .mlpath", "act/run.safetensors"); await p.press(r3 + " .mlpath", "Tab");
+    await p.waitForFunction(() => document.querySelectorAll("#chTabLoras .mindlora[data-id]").length === 3, null, { timeout: 6000 });
+    await p.waitForTimeout(400);
+    const l3 = L.list(dir).find((x) => x.for === "situation");
+    check("🎬 a situation row: category, name, keywords - saved; a shot that says \"jogging\" takes it", l3 && l3.item === "running" && l3.cat === "action" && l3.keywords.join() === "running,jogging"
+      && (await ev(async (n) => (await fetch("/api/characters/loras/shot?name=" + encodeURIComponent(n) + "&kind=image&prompt=" + encodeURIComponent("she is jogging"))).json(), NAME)).loras.some((x) => x.path === "act/run.safetensors"), L.list(dir));
+    await p.click(r3 + " .mlrm"); await p.click(r3 + " .mlrm");
+    await p.waitForFunction(() => document.querySelectorAll("#chTabLoras .mindlora").length === 2, null, { timeout: 6000 });
     await p.click(r2 + " .mlrm"); await p.click(r2 + " .mlrm");
     await p.waitForFunction(() => document.querySelectorAll("#chTabLoras .mindlora").length === 1, null, { timeout: 6000 });
     check("✕ then ✕ Sure? removes it", L.list(dir).length === 1);

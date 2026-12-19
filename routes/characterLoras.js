@@ -35,7 +35,8 @@ function mount(app) {
   app.post("/api/characters/loras", express.json(), (req, res) => {
     const b = req.body || {};
     try {
-      const { p, dir } = who(b.name, b.project), e = { for: b.for, item: b.item, path: b.path, weight: b.weight, kind: b.kind, trigger: b.trigger };
+      const { p, dir } = who(b.name, b.project), e = { for: b.for, item: b.item, path: b.path, weight: b.weight, kind: b.kind, trigger: b.trigger, cat: b.cat, keywords: b.keywords };   // 3.464.0: + a situation's category, keywords
+      for (const k of Object.keys(e)) if (e[k] === undefined) delete e[k];   // an update changes only what was sent
       if (b.do === "add") L().add(dir, e); else if (b.do === "update") L().update(dir, String(b.id || ""), e); else if (b.do === "remove") L().remove(dir, String(b.id || ""));
       else throw Object.assign(new Error("do: add | update | remove"), { status: 400 });
       res.json(all(p, dir, b.project));

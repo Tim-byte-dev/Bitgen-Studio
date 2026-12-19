@@ -352,18 +352,24 @@
     });
   }
   /* ------------------------------ 🧬 LoRAs (3.423.0) ------------------------------ */
-  const FOR_LABEL = { self: "Them (always)", "accommodation.info": "Home", "rooms.info": "Room", "places.info": "Place", "assets.info": "Asset / pet", "interests.info": "Interest" };
+  const FOR_LABEL = { self: "Them (always)", situation: "A situation", "wardrobe.info": "Clothing (while worn)", "accommodation.info": "Home", "rooms.info": "Room", "places.info": "Place", "assets.info": "Asset / pet", "interests.info": "Interest" };
   const KIND_LABEL = { both: "pictures + videos", image: "pictures", video: "videos" };
   /** the "what is it for" choices: them, then each line that can have one -> [{v, label}] (v = "for|item") */
-  function forChoices(items) { return [{ v: "self|", label: "🧑 " + FOR_LABEL.self }].concat((items || []).map((i) => ({ v: i.for + "|" + i.item, label: (FOR_LABEL[i.for] || i.for) + ": " + i.item }))); }
+  // 3.464.0: + 🎬 a situation (a category + keywords - its model writes them when the moment fits); a wardrobe line = while it wears it
+  const CAT_LABEL = { action: "🏃 Action", location: "📍 Location", clothing: "👗 Clothing", style: "🎨 Style", lighting: "💡 Lighting", other: "• Other" };
+  function forChoices(items) { return [{ v: "self|", label: "🧑 " + FOR_LABEL.self }, { v: "situation|", label: "🎬 A situation (keywords)" }].concat((items || []).map((i) => ({ v: i.for + "|" + i.item, label: (FOR_LABEL[i.for] || i.for) + ": " + i.item }))); }
   function loraRowHtml(l, items) {
-    const cur = (l.for || "self") + "|" + (l.item || ""), ch = forChoices(items); if (!ch.some((c) => c.v === cur)) ch.push({ v: cur, label: (FOR_LABEL[l.for] || l.for) + ": " + l.item + " (line gone)" });
+    const sit = l.for === "situation", cur = sit ? "situation|" : (l.for || "self") + "|" + (l.item || ""), ch = forChoices(items); if (!ch.some((c) => c.v === cur)) ch.push({ v: cur, label: (FOR_LABEL[l.for] || l.for) + ": " + l.item + " (line gone)" });
     return `<div class="mindlora" data-id="${esc(l.id || "")}" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line,#3a342a)">`
       + `<select class="mlfor" aria-label="What it is for" title="What it is for - them (every shot), or a thing / a place / an interest (when the shot names it)">${ch.map((c) => `<option value="${esc(c.v)}"${c.v === cur ? " selected" : ""}>${esc(c.label)}</option>`).join("")}</select>`
       + `<span class="mlcombo" style="flex:1;min-width:220px"></span><input class="mlpath" type="text" value="${esc(l.path || "")}" placeholder="loras\\name.safetensors" aria-label="LoRA file" style="flex:1;min-width:160px">`
       + `<label style="font-size:11px">weight <input class="mlw" type="number" step="0.05" min="-4" max="4" value="${esc(l.weight == null ? 0.8 : l.weight)}" style="width:58px"></label>`
       + `<select class="mlkind" aria-label="For">${Object.keys(KIND_LABEL).map((k) => `<option value="${k}"${(l.kind || "both") === k ? " selected" : ""}>${KIND_LABEL[k]}</option>`).join("")}</select>`
       + `<input class="mltrig" type="text" value="${esc(l.trigger || "")}" placeholder="trigger words" title="The words the LoRA was trained on - added to the prompt when it rides" style="width:140px">`
+      // 3.464.0: a situation's category + name, and keywords (any row but their own) - the words that load it; 4 LoRAs at most ride
+      + `<select class="mlcat" aria-label="Category" style="${sit ? "" : "display:none"}">${Object.keys(CAT_LABEL).map((k) => `<option value="${k}"${(l.cat || "action") === k ? " selected" : ""}>${CAT_LABEL[k]}</option>`).join("")}</select>`
+      + `<input class="mlname" type="text" value="${esc(sit ? l.item || "" : "")}" placeholder="its name - running, rain at night…" title="The situation's name - its model names it on a LORAS: line when it uses it" style="width:150px;${sit ? "" : "display:none"}">`
+      + `<input class="mlkeys" type="text" value="${esc((l.keywords || []).join(", "))}" placeholder="keywords - running, jogging, sprint" title="Any of these words in the shot loads this LoRA (whole words). Their own LoRA always rides; up to 3 more - the best fits - so 4 at most" style="flex:1;min-width:160px;${(l.for || "self") === "self" ? "display:none" : ""}">`
       + `<button type="button" class="ghost gbtn mlrm" title="Remove this LoRA" aria-label="Remove">✕</button>`
       // 3.451.2: its family (it rides only on renders of it) and a file ComfyUI does not have under that name
       + (l.familyLabel ? `<span class="mlfam dim" style="flex-basis:100%;font-size:11px">${esc(l.familyLabel)} LoRA - rides only on ${esc(l.familyLabel)} renders (other ${l.kind === "video" ? "styles" : "pictures and videos"} leave it out)</span>` : "")
@@ -455,7 +461,10 @@
     const wire = (row) => {
       const inp = row.querySelector(".mlpath"), combo = row.querySelector(".mlcombo");
       const save = async () => {
-        const [f, ...it] = row.querySelector(".mlfor").value.split("|"), body = { name: S.name, for: f, item: it.join("|"), path: inp.value.trim(), weight: parseFloat(row.querySelector(".mlw").value), kind: row.querySelector(".mlkind").value, trigger: row.querySelector(".mltrig").value };
+        const [f, ...it] = row.querySelector(".mlfor").value.split("|"), body = { name: S.name, for: f, item: f === "situation" ? row.querySelector(".mlname").value.trim() : it.join("|"), path: inp.value.trim(), weight: parseFloat(row.querySelector(".mlw").value), kind: row.querySelector(".mlkind").value, trigger: row.querySelector(".mltrig").value,
+          cat: row.querySelector(".mlcat").value, keywords: row.querySelector(".mlkeys").value };   // 3.464.0
+        row.querySelector(".mlcat").style.display = row.querySelector(".mlname").style.display = f === "situation" ? "" : "none"; row.querySelector(".mlkeys").style.display = f === "self" ? "none" : "";
+        if (f === "situation" && !body.keywords.trim()) { said("write its keywords - the words that load it"); return; }
         if (!body.path) { said("pick the LoRA file"); return; }
         try { said("saving…"); const id = row.dataset.id, r = await api("/api/characters/loras", Object.assign(body, id ? { do: "update", id } : { do: "add" }));
           if (!id) { const mine = r.loras.filter((x) => x.path === body.path && x.for === body.for).pop(); if (mine) row.dataset.id = mine.id; }
@@ -466,7 +475,7 @@
       let known = 0; try { known = typeof root.cmFiles === "function" ? (root.cmFiles(["loras"]) || []).length : 0; } catch (e) { known = 0; }
       if (known && typeof root.cmCombo === "function") { try { root.cmCombo(combo, inp, ["loras"], { blank: "— pick a LoRA —", title: "Select a LoRA", onChange: save }); inp.style.display = "none"; } catch (e) { combo.style.display = "none"; } }
       else combo.style.display = "none";   // no ComfyUI folder / no LoRAs found yet: its name typed (as in ComfyUI's loras folder)
-      row.querySelectorAll(".mlfor, .mlw, .mlkind, .mltrig, .mlpath").forEach((x) => x.addEventListener("change", save));
+      row.querySelectorAll(".mlfor, .mlw, .mlkind, .mltrig, .mlpath, .mlcat, .mlname, .mlkeys").forEach((x) => x.addEventListener("change", save));   // 3.464.0: + category, name, keywords
       row.querySelector(".mlrm").onclick = async (e) => { const b = e.currentTarget; if (!row.dataset.id) { row.remove(); return; } if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "✕ Sure?"; return; }
         try { await api("/api/characters/loras", { name: S.name, do: "remove", id: row.dataset.id }); row.remove(); said("✓ removed"); } catch (er) { said("⚠ " + er.message, true); } };
     };
