@@ -58,7 +58,7 @@
     const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(8, -6, 14); scene.add(sun); scene.add(sun.target); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.mapSize.set(2048, 2048);   // 2.627.0: no shadow acne (stripes) on the faces
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.left = -30; sun.shadow.camera.right = 30; sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30; sun.shadow.camera.far = 200;
     // the ground grid on the XY plane + the axes (solid on the + side, dotted on the - side)
-    const grid = new T.GridHelper(40, 40, new T.Color(V.theme.dim), new T.Color(V.theme.line)); grid.rotation.x = Math.PI / 2; grid.position.z = -0.0005; scene.add(grid);
+    const grid = new T.GridHelper(40, 40, new T.Color(V.theme.dim), new T.Color(V.theme.line)); grid.rotation.x = Math.PI / 2; grid.position.z = -0.0005; scene.add(grid); V.grid = grid;   // 3.470.0: ⊕ Origin's 👁 (ppbrowser.js)
     // 2.620.0: the grid is drawn first and writes no depth - a floor on the ground always covers it (no lines through floors)
     (Array.isArray(grid.material) ? grid.material : [grid.material]).forEach((m) => { m.depthWrite = false; }); grid.renderOrder = -1;
     /* 3.194.0 bug fix: three.js's GridHelper keeps its colours PER VERTEX (one vertex-coloured material), so setting
@@ -73,7 +73,7 @@
       m.transparent = alpha != null && alpha < 1; m.opacity = alpha != null ? alpha : 1; m.needsUpdate = true;
     }
     gridColors(V.theme.dim, V.theme.line);
-    const axes = new T.Group(); scene.add(axes);
+    const axes = new T.Group(); scene.add(axes); V.axesGroup = axes;
     AX.forEach((a) => {
       const pos = new T.BufferGeometry().setFromPoints([new T.Vector3(0, 0, 0), new T.Vector3(...a.dir.map((x) => x * 1000))]);
       axes.add(new T.Line(pos, new T.LineBasicMaterial({ color: a.color })));
@@ -519,7 +519,7 @@
     function shot(w, h, o) {
       o = o || {};
       const keep = new T.Vector2(); R.getSize(keep);
-      const showGrid = !o.clean;
+      const showGrid = !o.clean && !V.originHidden;
       grid.visible = showGrid; axes.visible = showGrid; prev.visible = false; over.visible = !o.clean;
       const hid = (V.hideOnShot || []).filter((x) => x.visible); if (o.clean) hid.forEach((x) => { x.visible = false; });
       const pa = persp.aspect, ol = [ortho.left, ortho.right];
@@ -566,7 +566,7 @@
       scene.background = bg0; if (bg0 && V.bgFit) V.bgFit();
       lines.forEach((x) => { x.visible = true; });
       const c = document.createElement("canvas"); c.width = w; c.height = h; c.getContext("2d").drawImage(R.domElement, 0, 0, w, h);
-      R.setClearColor(V.clear != null ? V.clear : new T.Color(V.theme.bg).getHex(), 1); grid.visible = true; axes.visible = true; prev.visible = true; over.visible = true; hid.forEach((x) => { x.visible = true; });
+      R.setClearColor(V.clear != null ? V.clear : new T.Color(V.theme.bg).getHex(), 1); grid.visible = !V.originHidden; axes.visible = !V.originHidden; prev.visible = true; over.visible = true; hid.forEach((x) => { x.visible = true; });
       persp.aspect = pa; ortho.left = ol[0]; ortho.right = ol[1];
       R.setSize(keep.x, keep.y, false); size();
       if (o.transparent && !o.mask) {   // 2.995.0: the alpha from the silhouette (works with or without a drawing-buffer alpha)
@@ -599,7 +599,7 @@
       rt.dispose(); mat.dispose(); quad.geometry.dispose(); scene.background = bg0;
       if (!hadSh) shadows(false);
       lines.forEach((x) => { x.visible = true; }); hid.forEach((x) => { x.visible = true; });
-      grid.visible = true; axes.visible = true; prev.visible = true; over.visible = true;
+      grid.visible = !V.originHidden; axes.visible = !V.originHidden; prev.visible = true; over.visible = true;
       R.setSize(keep.x, keep.y, false); size();
       return c;
     }

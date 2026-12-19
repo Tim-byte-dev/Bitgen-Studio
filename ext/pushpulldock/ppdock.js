@@ -471,6 +471,7 @@
     // 2.631.0 (Tim: "in sketcher view add camera n to the dropdown when a camera is added. show the view from the camera")
     $("ppViewSel").onchange = (e) => {
       const v = e.target.value; if (!v || !S.V) return;
+      if (v.startsWith("layout:")) { e.target.value = ""; if (root.PPBrowser) root.PPBrowser.set(v.slice(7)); return; }   // 3.470.0: ◫ (ppbrowser.js)
       if (v === "plan") { e.target.value = ""; setPlan(true); return; }      // 2.647.0
       if (S.P && S.P.on()) setPlan(false, true);                             // another view / a camera's: the floorplan ends
       if (v.startsWith("cam:")) { const A = S.M && S.M.arch, c = A && (A.cams || []).find((x) => String(x.id) === v.slice(4)); if (c && S.T && S.T.arch) S.T.arch.lookThrough(c); return; }

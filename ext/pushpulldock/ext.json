@@ -64,6 +64,8 @@
     "ppimport.js",
     "ppframe.js",
     "ppoutline.js",
+    "ppbrowser.js",
+    "ppmarking.js",
     "pppicpick.js",
     "ppdazlib.js",
     "ppdazpose.js",

@@ -229,7 +229,9 @@
     const btn = $("ppOutlineBtn"); if (btn) btn.classList.toggle("on", on);
     if (!on) return;
     const h0 = H(), M0 = h0 && h0.state ? h0.state.M : null, gsel = h0 && h0.state ? h0.state.sel : null;
-    const A = arch() || P().empty(), hid = P().hiddenOf(A), sel = selNow(), T = tree(A, M0, dazList()), rows = [];
+    const A = arch() || P().empty(), hid = P().hiddenOf(A), sel = selNow(), T0 = tree(A, M0, dazList()), rows = [];
+    // 3.470.0: ◫ the browser layout (ppbrowser.js) - the same rows in the CAD order: Origin, Sketches, Bodies, Components, Construction …
+    const T = root.PPBrowser && root.PPBrowser.on() ? root.PPBrowser.arrange(T0, M0, { originHidden: root.PPBrowser.originHidden() }) : T0;
     const shapeOn = (sh) => !!(gsel && !sel && sh.f.concat(sh.e).length && sh.f.every((id) => (gsel.f || []).includes(id)) && sh.e.every((id) => (gsel.e || []).includes(id)) && (gsel.f || []).length === sh.f.length);
     nodesByKey = {};
     const walk = (n, depth, parentHidden) => {
@@ -248,7 +250,8 @@
         : (n.comp != null || n.section === "sec:comps") && root.PPComps ? root.PPComps.tools(n)   // 3.309.0: 🧩 (ppcomps.js)
         : (n.joint != null || n.section === "sec:joints") && root.PPJoints ? root.PPJoints.tools(n)   // 3.312.0: ⚙ (ppjoints.js)
         : n.canvas != null ? `<button data-act="cvlock" title="${n.lock ? "Unlock it" : "Lock it (no change)"}">${n.lock ? "🔒" : "🔓"}</button><button data-act="cvdel" title="Delete the canvas">🗑</button>` : "";
-      const eye = box ? (L.length ? `<button class="oeye${allHid || parentHidden ? " off" : ""}" data-act="eyeall" title="${allHid ? "Show all of them" : "Hide all of them"}">${allHid || parentHidden ? "🚫" : "👁"}</button>` : "")
+      const eye = n.origin ? `<button class="oeye${n.hidden ? " off" : ""}" data-act="origin" title="${n.hidden ? "Show the grid and the axes" : "Hide the grid and the axes"}">${n.hidden ? "🚫" : "👁"}</button>`   // 3.470.0
+        : box ? (L.length ? `<button class="oeye${allHid || parentHidden ? " off" : ""}" data-act="eyeall" title="${allHid ? "Show all of them" : "Hide all of them"}">${allHid || parentHidden ? "🚫" : "👁"}</button>` : "")
         : canEye(n) ? `<button class="oeye${hiddenNow ? " off" : ""}" data-act="eye" title="${own ? "Show it" : hiddenNow ? "Hidden with what it is in - click to hide it on its own too" : "Hide it"}">${hiddenNow ? "🚫" : "👁"}</button>` : "";
       const isOn = (n.daz && n.on) || (sel && n.sel && sameSel(sel, n.sel)) || (n.shape && shapeOn(n.shape)) || (n.cons && (n.on || (n.cons.kind === "line" && root.PPCons && root.PPCons.selLine() === n.cons.id))) || n.active;
       rows.push(`<div class="orow${n.section ? " osec" : ""}${n.folder ? " ofold" : ""}${isOn ? " on" : ""}${hiddenNow ? " dim" : ""}" data-key="${esc(n.key)}" style="padding-left:${2 + depth * 11}px">`
@@ -284,6 +287,7 @@
     if (act === "fold" || (!act && (n.section || n.folder))) { const kids = (n.children || []).length; if (kids || n.section) { const cur = open[n.key] != null ? open[n.key] : true; open[n.key] = !cur; paint(); } return; }
     if ((n.comp != null || n.csk || (n.section === "sec:comps" && act === "newcomp")) && root.PPComps && root.PPComps.row(n, act, e.target)) { paint(); return; }   // 3.311.0: + ✏ rows, the ⊂ menu's anchor   // 3.309.0: 🧩 components (ppcomps.js)
     if ((n.joint != null || (n.section === "sec:joints" && act)) && root.PPJoints && root.PPJoints.row(n, act, e.target)) { paint(); return; }   // 3.312.0: ⚙ joints
+    if (act === "origin") { if (root.PPBrowser) root.PPBrowser.toggleOrigin(); paint(); return; }   // 3.470.0: ⊕ Origin's 👁
     if (act === "eyeall") { eyeAll(n); return; }
     if (n.daz || n.dazPiece) { dazRow(n, act); return; }
     if (n.splane) { if (root.PPPlanes) root.PPPlanes.use(n.splane, act === "look"); paint(); return; }   // 3.299.0: a solid's ▱ plane = the sketch plane
@@ -376,5 +380,5 @@
     paint(); return true;
   }
   if (!boot()) { let k = 0; const t = setInterval(() => { if (boot() || ++k > 240) clearInterval(t); }, 500); }
-  root.PPOutline = Object.assign({ paint, mount, startRename: (key) => { const b = $("ppOutline"), r = b && [...b.querySelectorAll(".orow")].find((x) => x.dataset.key === key); if (r) startRename(r); return !!r; } }, api);
+  root.PPOutline = Object.assign({ node: (k) => nodesByKey[k] || null, paint, mount, startRename: (key) => { const b = $("ppOutline"), r = b && [...b.querySelectorAll(".orow")].find((x) => x.dataset.key === key); if (r) startRename(r); return !!r; } }, api);
 })(typeof window !== "undefined" ? window : globalThis);
