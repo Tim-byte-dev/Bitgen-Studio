@@ -15885,6 +15885,20 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🌍 A StoryBoard scene is set in a place from your library (3.466.0)
+
+- On each scene's card (the List view, or the full card a Grid card opens) there is a 🌍 dropdown: every location in ☰ ▸ 🌍
+  Environments - the whole place ("anywhere in it") or one of its parts ("Kevins house - Kitchen"; a part with no picture yet says so).
+- Picked: the part's best picture joins the scene's own pictures as "🌍 Kevins house - Kitchen" - a ✨ built picture first, else the one
+  whose description fits the scene's words ("the fridge door open" for a scene where he opens the fridge). On a native-audio board it rides
+  that scene's render like any picture you add to a scene. Picking another place swaps the picture; "🌍 place…" takes the place and its
+  picture away. A rewrite of the screenplay keeps the scene's place.
+- The screenplay writer is told the places: with scenes set somewhere, those places, their parts with their descriptions and the things in
+  them, and where each scene is set - it keeps the same words for a place every time and names a thing only when it is in view. With no
+  scene set anywhere yet, it is told the library's places it may use. "Add a scene" is told the same; "edit scene 2 …" is told where
+  scene 2 is set.
+- (Not the board's own 360° Locations - those stay as they were.)
+
 ## ⚠ A style that drops reference pictures says so · 🎨 a character's own style decides its pictures (3.465.0)
 
 - When the picture style can't take the pictures in the reference images, the Queue card says so while it renders and after, on the

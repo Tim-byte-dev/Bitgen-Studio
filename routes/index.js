@@ -191,6 +191,7 @@ function mount(app) {
   require("./appVoice").mount(app);    // 2.914.0: 🎙 the app's voice - find / create / fix / chat by what you say (lib/appVoice.js)
   require("./lanPair").mount(app);     // 2.913.0: 📶 the app connects over the Wi-Fi with no QR + ☁ the relay for 6 hours away (lib/lanPair.js, lib/relayLink.js)
   require("./apkBuild").mount(app);    // 2.911.0: 📱 build the bitGen app here + install it on the phone over Wi-Fi (lib/apkBuild.js)
+  require("./scenePlace").mount(app);  // 3.466.0: 🌍 a StoryBoard scene's place from the library (lib/scenePlace.js)
   require("./characters").mount(app);  // the Video docker's character panel
   require("./charImport").mount(app);  // 3.336.0: ⤓ import the original bitGen's character zips (lib/charImport.js)
   require("./characterNotes").mount(app);   // 3.401.0: 🧠 the thesis parts in the character editor (lib/characterNotes.js)

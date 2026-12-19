@@ -1855,6 +1855,7 @@ function mount(app) {
       { role: "system", content: (native
             ? mvWriter.guide(cast, envs.list(b.project), chapterRefs.tags(b.project), wMode)
             : screenplay.guide(cast, envs.list(b.project)))
+          + require("../lib/scenePlace").forProject(b.project)   // 3.466.0: 🌍 the places the scenes are set in - their parts, the things in them
           + globalFirst
           + lyricsNote
           + (briefAddenda ? "\n\n" + briefAddenda : "")
@@ -2543,7 +2544,7 @@ function mount(app) {
     const rwMode = mvWriter.modeOf(st);         // 2.323.0
     const rr = await llmChat.complete(core, {
       messages: [
-        { role: "system", content: nativeRw
+        { role: "system", content: (nativeRw
           ? mvWriter.guide(cast, envs.list(b.project), chapterRefs.tags(b.project), rwMode)
             + "\n\n" + mvWriter.castLine(cast)
             + `\n\nYou rewrite ONE scene of this ${rwMode === "dialogue" ? "film" : "music video"}. Return ONLY JSON `
@@ -2553,7 +2554,8 @@ function mount(app) {
           + "shape {\"prompt\": [\"line\", ...]} — no prose, no code fences. "
           + "Keep the [Shot N] marker, the @tag/(S-slot) speaker lines, and "
           + "dialogue as <d>[Language] ...</d> glued under its speaker line. "
-          + "The ONLY characters that exist are: " + roster + "." },
+          + "The ONLY characters that exist are: " + roster + ".")
+          + require("../lib/scenePlace").forScene(b.project, r.n) },   // 3.466.0: 🌍 the place THIS scene is set in
         { role: "user", content:
           "The shot as it stands:\n" + (r.prompt || []).join("\n")
           + "\n\nRewrite it per this instruction: " + inst }],
@@ -2745,6 +2747,7 @@ function mount(app) {
                 ? mvWriter.guide(cast2, envs.list(b.project), chapterRefs.tags(b.project), addMode)
                   + "\n\n" + mvWriter.castLine(cast2)
                 : screenplay.guide(cast2, envs.list(b.project)))
+              + require("../lib/scenePlace").forProject(b.project)   // 3.466.0: 🌍 the board's places for the new scene too
               + chapterRefs.refsBrief(b.project)
               // 2.192.0: the board's shared prompt rides the thinking add
               // too — the new scene must be consistent with what fronts

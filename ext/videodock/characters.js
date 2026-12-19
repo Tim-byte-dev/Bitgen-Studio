@@ -390,6 +390,31 @@
      The truth lives server-side (/api/scenes, persisted in the .prj); this
      only paints it and polls while anything is rendering. */
   var scState = { chapters: [], list: [] };
+  /* 3.466.0 (Tim: "build a full movie with a self writing story with a little guidance" - picked 19 Dec: StoryBoard scenes pick a 🌍 library
+     location / part): the places from 🌍 Environments for each scene's dropdown (GET /api/scenes/places - lib/scenePlace.js), fetched again
+     when the board refreshes and they are older than 15 s; the board repaints only when they changed */
+  var scPlaces = null, scPlacesAt = 0, scPlacesKey = "";
+  function scPlacesLoad(force) {
+    if (!force && scPlaces !== null && Date.now() - scPlacesAt < 15000) return Promise.resolve(false);
+    scPlacesAt = Date.now();
+    return fetch("/api/scenes/places").then(function (r) { return r.json(); })
+      .then(function (d) { var L = (d && d.places) || [], k = JSON.stringify(L); var changed = k !== scPlacesKey; scPlaces = L; scPlacesKey = k; return changed; })
+      .catch(function () { if (scPlaces === null) scPlaces = []; return false; });
+  }
+  /** the scene's 🌍 place dropdown: a whole location or one of its parts ("" = none) */
+  function scPlaceSel(r) {
+    var cur = r.place ? (r.place.loc + "|" + (r.place.sub || "")) : "", hit = false;
+    var opts = (scPlaces || []).map(function (l) {
+      var one = function (v, text) { var sel = v === cur; if (sel) hit = true; return '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + ">" + esc(text) + "</option>"; };
+      return '<optgroup label="' + esc(l.name) + '">' + one(l.id + "|", l.name + " (anywhere in it)")
+        + (l.subs || []).map(function (sb) { return one(l.id + "|" + sb.id, l.name + " - " + sb.name + (sb.pics ? "" : " (no picture yet)")); }).join("") + "</optgroup>";
+    }).join("");
+    if (cur && !hit) opts += '<option value="' + esc(cur) + '" selected>' + esc("🌍 " + (r.place.label || "its place") + " (not in the library now)") + "</option>";
+    return '<select data-scplace="' + r.n + '" title="Where scene ' + r.n + ' is set - a place from your 🌍 Environments library: its picture rides this scene, '
+      + 'and the screenplay writer is told its parts and the things in them" aria-label="Where scene ' + r.n + ' is set" '
+      + 'style="font-size:.66rem;max-width:190px"><option value=""' + (cur ? "" : " selected") + ">"
+      + ((scPlaces || []).length ? "🌍 place…" : scPlaces === null ? "🌍 places…" : "🌍 no places yet (☰ ▸ 🌍 Environments)") + "</option>" + opts + "</select>";
+  }
   var scSel = null, scTimer = null;
   // 2.323.0: the ONLY board flows (the looping chains are retired)
   var VD_FLOWS = [["MMH3_NativeAudio_MV", "Native audio · ref2va / fl2va"], ["H3_Video_Ref", "H3_Video_Ref"],
@@ -877,6 +902,7 @@
             + 'style="position:absolute;top:-5px;right:-5px;width:16px;height:16px;'
             + 'padding:0;font-size:.6rem;line-height:1;border-radius:50%">✕</button></span>';
         }).join("")
+      + scPlaceSel(r)                            // 3.466.0: 🌍 where it is set
       + '<button class="ghost gbtn" data-screfadd="' + r.n + '" type="button" '
       + 'title="Add reference pictures to scene ' + r.n + ' only (a prop, a location, a pose, an outfit) - '
       + 'they ride this scene\'s render; a Trans scene travels to the first one" '
@@ -1366,6 +1392,15 @@
         if (b.dataset.sctime !== "") body.time = +b.dataset.sctime;
         scPost("/api/scenes/" + b.dataset.scframeref + "/frame-ref", body);
       }); });
+    // 3.466.0: 🌍 the scene's place - its picture joins the scene's pictures (the previous place's goes), the writer is told
+    Array.prototype.forEach.call(el("scList").querySelectorAll("[data-scplace]"),
+      function (sel) {
+        ["click", "mousedown", "keydown"].forEach(function (k) { sel.addEventListener(k, function (ev) { ev.stopPropagation(); }); });
+        sel.addEventListener("change", function () {
+          var v = String(sel.value || "").split("|");
+          scPost("/api/scenes/" + sel.dataset.scplace + "/place", { loc: v[0] || "", sub: v[1] || "" }).then(function () { return scRefresh(); });
+        });
+      });
     // 2.295.0: THIS scene's own reference pictures
     Array.prototype.forEach.call(el("scList").querySelectorAll("[data-screfadd]"),
       function (b) { b.addEventListener("click", function (ev) {
@@ -1655,6 +1690,7 @@
       .then(function (d) {
         scState = d && d.list ? d : scState;
         scPaint();
+        scPlacesLoad().then(function (changed) { if (changed) scPaint(); });   // 3.466.0: 🌍 the places for the scenes' dropdowns
         scPlaceFresh();          // 2.291.0: fresh takes -> the timeline dock
         // THE CONSOLE FOLLOWS THE RENDER (2.158.0, Tim: "it says it's
         // rendering, but nothing is showing in the console"). The console
