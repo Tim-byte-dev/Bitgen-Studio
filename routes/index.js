@@ -658,10 +658,14 @@ function mount(app) {
        ("says with a smile: \"Thank you!\"") renders as babble on MiniMax H3 - every spoken line is marked as H3
        dialogue here, typed or written by the LLM (lib/voiceStyle.markSpeech), and the job log says so */
     let speechNote = "";
+    // 3.471.0 (Tim: "… + refmod + voice .. for minimax h3 video"): a character's video after its photo (char_voice) - its own voice clip rides
+    // as a reference sound (lib/characterVoice.js clipOf), named as the voice timbre in the H3 prompt
+    const charVoice = f.character && f.char_voice === "1" && mode === "ref2va" ? require("../lib/characterVoice").clipOf(String(f.character).slice(0, 120)) : null;
     {
       const vs = require("../lib/voiceStyle");
       let auNames = [];
       try { auNames = JSON.parse(f.ref_audios || "[]").map((n) => path.basename(String(n))); } catch { auNames = []; }
+      if (charVoice) auNames.push(charVoice.name + "_voice");   // 3.471.0: its voice clip is the voice timbre
       // 2.365.0: the whole H3 shape (casing, [English], the timbre, one voice definition, one closing line)
       const ms = vs.formatSpeech(prompt, { audioNames: auNames });
       if (ms.changes.length) {
@@ -704,6 +708,7 @@ function mount(app) {
     let refVideos = [], refAudios = [];
     try { refVideos = JSON.parse(f.ref_videos || "[]").map((n) => path.join(core.pDir("video"), path.basename(n))); } catch {}
     try { refAudios = JSON.parse(f.ref_audios || "[]").map((n) => path.join(core.pDir("sound"), path.basename(n))); } catch {}
+    if (charVoice && refAudios.length < 3) refAudios.push(charVoice.path);   // 3.471.0: after the dock's own sounds (extendVideo.MAX_REF_AUDIOS)
     /* 2.388.0 (Tim: "add option to dropdown in reference docker video dropdown -"Append" ... take the last frame,
        upscale the png then generate an i2v or fl2va video from that frame-append the video" / "prepend" the same with
        the first frame): lib/frameOp - the frame out of the video, the render fl2va / i2v from it at the video's size,

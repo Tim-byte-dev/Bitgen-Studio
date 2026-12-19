@@ -6050,6 +6050,7 @@ async function submitJob(promptText) {
   fd.append("ref_audios", JSON.stringify(refAuds));
   // 3.403.0: 🤳 a specialist's selfie (static/charselfie.js) - this ONE render rides the character's RefMod too (routes/index.js)
   if (window.H3GenNow && window.H3GenNow.character) fd.append("character", String(window.H3GenNow.character));
+  if (window.H3GenNow && window.H3GenNow.character && window.H3GenNow.charVoice) fd.append("char_voice", "1");   // 3.471.0: its voice clip rides (routes/index.js)
   (fop ? fop.refs : rp.refs).forEach(r => fd.append("references", r.file, r.file.name));   // slot order == <Picture n> (fl2va: first, last)
   // 2.399.0: the timeline's 🎥 camera path (ext/timelinedock/camera.js) when "Use in Generate" is on
   { const cf = window.TlCamera && TlCamera.field ? TlCamera.field() : ""; if (cf) fd.append("camera", cf); }
@@ -10971,7 +10972,7 @@ window.H3Refs = {
      the last shot's pictures swapped for these; yours stay after them. Copies - the queue item sends its own set (generateOne). */
   putShot: (name, list) => {
     for (let i = refs.length - 1; i >= 0; i--) if (refs[i] && refs[i].charShot) { try { URL.revokeObjectURL(refs[i].url); } catch (e) { /* fine */ } refs.splice(i, 1); }
-    const mine = (list || []).filter((r) => r && r.file).map((r) => ({ file: r.file, url: URL.createObjectURL(r.file), subject: r.subject || 1, role: r.role || "person", roleOther: "", desc: r.why || "", charShot: String(name || "") }));
+    const mine = (list || []).filter((r) => r && r.file).map((r) => ({ file: r.file, url: URL.createObjectURL(r.file), subject: r.subject || 1, role: r.role || "person", roleOther: "", desc: r.desc || r.why || "", charShot: String(name || "") }));   // 3.471.0: + its desc
     refs.unshift(...mine);
     try { normalizeSubjects(); renderTray(); } catch (e) { /* fine */ }
     return mine.length;

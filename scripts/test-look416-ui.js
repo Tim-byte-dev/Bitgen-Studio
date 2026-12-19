@@ -89,8 +89,10 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     const g3 = await ev(() => window.__gen[2]), g4 = await ev(() => window.__gen[3]);
     check("3.468.0 🎥 a video selfie: first its PHOTO, made as a 🤳 is - her two pictures + the swimsuit",
       g3.k === "image" && g3.refs.length === 3 && g3.refs[0].name === "d01.png" && g3.refs[2].role === "clothing" && /swimsuit/.test(g3.t), g3);
-    check("…then the video from that photo: fl2va, the photo just taken as its only picture (the first frame)",
-      g4.k === "video" && g4.refs.length === 1 && g4.refs[0].role === "first frame" && g4.refs[0].name === OUT && g4.refs[0].size > 0 && g4.mode === "fl2va" && g4.only === true, g4);
+    // 3.471.0 (Tim: "… put the new image into the reference docker, use <subject1> is the person <picture1> … for minimax h3 video"): on
+    // MiniMax H3 (the dock's own) the video after the photo is ref2va - the photo just taken is the person (subject 1), not a first frame
+    check("3.471.0 …then the video from that photo: ref2va, the photo just taken as the person (subject 1, picture 1)",
+      g4.k === "video" && g4.refs.length >= 1 && g4.refs[0].role === "person" && g4.refs[0].name === OUT && g4.refs[0].size > 0 && g4.mode === "ref2va" && g4.only === false, g4);
     // right-click her name ▸ 👗 Their look… ▸ 🪮
     await p.locator("#qpWho").click({ button: "right" });
     await p.waitForSelector('#qpWhoCtx [data-act="look"]', { timeout: 4000 });

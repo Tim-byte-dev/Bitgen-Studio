@@ -159,6 +159,8 @@
     if (!only) yoursNow().forEach((y, i) => { map["y" + (i + 1)] = L.length + i + 1; });   // 3.468.0: yours after hers
     return picResolve(prompt, map);
   }
+  /** 3.471.0: an H3 video's words name the pictures the way its definitions do - "in image 3" -> "in <Picture 3>" (pure) */
+  function asPictures(t) { return String(t || "").replace(/\bimage (\d+)\b/g, "<Picture $1>"); }
   /* 3.468.0: her pictures shown in the reference docker (they stay - the next shot of a character swaps them; ✕ takes one out) */
   function showInDock(name, list) { try { if (root.H3Refs && root.H3Refs.putShot) root.H3Refs.putShot(name, list); } catch (e) { /* the shot still goes */ } }
   function vsNow() { try { const e = doc.getElementById("videoStyleSel"); return e ? String(e.value || "") : ""; } catch (e) { return ""; } }
@@ -166,10 +168,27 @@
   async function chainVideo(j, x, c) {
     const { refs, row, photoRow, H, icon } = c, who = j.speaks || x.speaks || j.name;
     if (photoRow && !H.alive(photoRow)) { if (row) H.drop(row, "the photo was taken out - no video"); j.dropped = true; return j; }
+    /* 3.471.0 (Tim: "remove the character and clothes from the reference docker after generating the image to use as reference put the new
+       image into the reference docker, use <subject1> is the person <picture1>, the location is in <picture(2)> the pose is in <picture3>,
+       <picture4> will be the users picture + refmod + voice .. for minimax h3 video"): the photo (subject 1, the person), the place (subject 2),
+       the pose (subject 1's) - shown in the dock in place of her pictures and clothes; yours after them; ref2va with its RefMod and voice */
+    const refVideo = async (first, pic) => {
+      first.role = "person"; first.subject = 1; first.desc = "the person - the photo just taken"; first.srvIdx = 1; first.why = "the photo just taken";
+      const vr = [first];
+      for (const [i, r] of (Array.isArray(j.videoRefs) ? j.videoRefs : []).slice(1).entries()) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role; one.subject = r.subject || 2; one.desc = r.desc || ""; one.why = r.why || ""; one.srvIdx = i + 2; vr.push(one); } }
+      showInDock(j.name, vr);
+      const vp = asPictures(numbered(j.prompt, vr, false));
+      pending.push({ text: vp, gm: "video", onMedia: x.onMedia, at: Date.now(), name: j.name, shot: shotOf("video", x.shot), say: j.say }); if (pending.length > 12) pending.shift();
+      root.H3GenOnce = { character: j.name, ref: first, refs: vr, selfie: "video", mode: "ref2va", charVoice: true, from: pic, seconds: j.speech ? j.speech.seconds : undefined, asked: !!(j.speech && j.speech.asked) };
+      root.H3GenInto = row;
+      try { await root.generateFrom("video", vp, { queue: true }); } finally { root.H3GenOnce = null; root.H3GenInto = null; }
+      if (x.onNote) { try { x.onNote(`${icon} ${who}: the video now - the photo as the person, the place and the pose (ref2va, its RefMod and voice)`); } catch (e) { /* fine */ } }
+    };
     const step2 = async (pic) => {
       if (row && !H.alive(row)) return;
       const first = pic ? await photoRef("/outputs/" + encodeURIComponent(pic), String(pic).split(/[\\/]/).pop()) : null;
       if (!first) { if (row) H.drop(row, "the photo did not come out - no video"); return; }
+      if (j.refAfter) return refVideo(first, pic);   // 3.471.0: MiniMax H3 - the photo as the person, ref2va
       first.role = "first frame"; first.why = "the photo just taken - the video starts on it";
       pending.push({ text: j.prompt, gm: "video", onMedia: x.onMedia, at: Date.now(), name: j.name, shot: shotOf("video", x.shot), say: j.say }); if (pending.length > 12) pending.shift();
       root.H3GenOnce = { character: j.name, ref: first, refs: [first], selfie: "video", only: true, mode: "fl2va", from: pic, seconds: j.speech ? j.speech.seconds : undefined, asked: !!(j.speech && j.speech.asked) };   // 3.446.0
