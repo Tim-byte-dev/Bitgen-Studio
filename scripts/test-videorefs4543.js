@@ -35,9 +35,10 @@ const roles = (j) => (j.refs || []).map((r) => r.role + ":" + String(r.why || ""
       j.chain === false && j.refmod === "vrefs_riley_1" && j.refmodOnly === true && !r1.some((x) => /^person/.test(x)) && /^clothing:what it has on/.test(r1[0]) && r1.some((x) => /^object:Fridge/.test(x)) && r1.some((x) => /^environment:Kitchen/.test(x)) && r1.length === 3, r1);
     j = await ask(REF);
     check("the same on H3_Video_Ref (a reference model too)", j.chain === false && j.refmodOnly === true && !roles(j).some((x) => /^person/.test(x)) && roles(j).length === 3, roles(j));
-    // its prompt names the fridge only: the dress and the kitchen stay out (even though you asked for the kitchen)
+    // its prompt names the fridge only: the dress stays out; 3.461.0 (Tim: "the environment/location is still random"): the place it IS in
+    // (its day - the kitchen) is said in the prompt and its picture goes too
     j = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, turns: [{ role: "user", content: "open the fridge in your kitchen" }], complete: async () => ({ ok: true, text: "NOW: opening the fridge\nSAY: Snacks!\nPROMPT: a woman opens a tall silver fridge and smiles" }) });
-    check("its prompt describes only the fridge -> only the fridge's picture (+ the RefMod)", roles(j).length === 1 && /^object:Fridge/.test(roles(j)[0]), roles(j));
+    check("its prompt describes only the fridge -> the fridge's picture + the kitchen it is in (its day's place, now said in the prompt), no dress (+ the RefMod)", roles(j).join() === "environment:Kitchen,object:Fridge" && /kitchen/i.test(j.prompt), { roles: roles(j), prompt: j.prompt });
     // the LLM picked the kitchen by its tag (PICS: kitchen) - described by it even when the prompt's words do not name it
     j = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, turns: [{ role: "user", content: "show me where you cook" }], complete: async () => ({ ok: true, text: "NOW: cooking\nSAY: Dinner soon!\nPICS: kitchen\nPROMPT: a woman stirs a pot at the stove" }) });
     check("a picture its LLM picked by tag (PICS: kitchen) counts as described", roles(j).length === 1 && /^environment:Kitchen/.test(roles(j)[0]), roles(j));

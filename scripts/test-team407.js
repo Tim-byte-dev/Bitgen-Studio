@@ -31,7 +31,7 @@ check("teamOf: the OTHER characters with a speciality, by the name they go by (n
   team.map((m) => m.speaks).join() === "Kevin,Lena" && team[0].name === "Kevin Smith" && !team.some((m) => m.name === "Samantha Guy" || m.name === "Bob Plain"), team);
 const tb = T.teamBlock(SAM, team, "");
 check("teamBlock: its own speciality, each colleague's name + speciality, and the HANDOFF line to use",
-  /YOUR SPECIALITY: Tim's executive assistant/.test(tb) && /- Kevin \(Kevin Smith\): graphic designer/.test(tb) && /- Lena \(Lena Marsh\): chef - recipes/.test(tb) && /HANDOFF: <their name>/.test(tb) && /only\s+get his question/.test(tb));
+  /YOUR SPECIALITY: Tim's executive assistant/.test(tb) && /- Kevin \(Kevin Smith\): graphic designer/.test(tb) && /- Lena \(Lena Marsh\): chef - recipes/.test(tb) && /HANDOFF: <their name> \| <one sentence TO them saying what Tim wants, Tim in the third person/.test(tb) && /never asking them who is best/.test(tb) && /the note\s+says the job only/.test(tb));   // 3.461.0
 check("teamBlock carries NOTHING private - no persona, backstory or notes of anyone (only names + specialities)", !/SECRET/.test(tb + T.teamBlock(KEV, T.teamOf([SAM, KEV, CHEF], KEV), "")));
 check("teamBlock from = who sent Tim (take it from here, don't send him back); no team = its own speciality only; no speciality + no team = nothing",
   /passed to you by Sam/.test(T.teamBlock(KEV, T.teamOf([SAM, KEV], KEV), "Sam")) && /don't send him back to Sam/.test(T.teamBlock(KEV, T.teamOf([SAM, KEV], KEV), "Sam"))
@@ -141,7 +141,7 @@ const KN = "Kev Designtest407", CN = "Lena Cheftest407", PN = "Bob Plaintest407"
   check("quick prompt: the 🎨 item, addDesigner (askText -> POST /api/designer/ensure), a hand-off asks the specialist Tim's own words (setWho then send(t), two hops), a design runs H3Goal.run on his LLM",
     /__designer/.test(QC) && /\/api\/designer\/ensure/.test(QC) && /askText\("🎨 Your designer"/.test(QC) && /await setWho\(j\.handoff\.to\)/.test(QC) && /return send\(t\)/.test(QC) && /hop >= 2/.test(QC) && /H3Goal\.run\(j\.design\.brief, \{ llm_file: j\.design\.llm/.test(QC));
   check("prompt chat: pttalk sends from, handOff opens the specialist's tab (H3Talk.set) and chatSend(text) again; index.html calls handOff / H3Goal.run with his LLM and name",
-    /from: pf\.from/.test(PT) && /handOff\(el, r, text\)/.test(PT) && /root\.chatSend\(text\)/.test(PT) && /H3Talk\.handOff\(el, r, t\)/.test(IX) && /H3Goal\.run\(r\.design\.brief, \{ llm_file: r\.design\.llm/.test(IX));
+    /from: pf\.from/.test(PT) && /handOff\(el, r, text\)/.test(PT) && /root\.chatSend\(note, \{ shown: /.test(PT) && /String\(h\.brief \|\| text/.test(PT) && /H3Talk\.handOff\(el, r, t\)/.test(IX) && /H3Goal\.run\(r\.design\.brief, \{ llm_file: r\.design\.llm/.test(IX));
   check("H3Goal.run: the character's own LLM, its name on the card, no council", /async function run\(t, o\)/.test(PG) && /council: null/.test(PG) && /🎨 " \+ esc\(who\)/.test(PG) && /route, run, id/.test(PG));
   check("the character editor: 🎓 Specialty (#chSpecialty) filled, saved and stored", /id="chSpecialty"/.test(IX) && /specialty: el\("chSpecialty"\)/.test(rd("ext", "videodock", "characters.js")) && /specialty: b\.specialty\.replace/.test(rd("routes", "characters.js")));
   console.log(`\n${pass} passed, ${fail} failed`);

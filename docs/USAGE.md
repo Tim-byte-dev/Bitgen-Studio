@@ -15885,6 +15885,15 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📍 Characters' shots: where they are, their things in use, their own clothes - and hand-offs with a note (3.461.0)
+
+- A selfie or video of a character is taken where its day says it is - else at home - and the prompt says the place; its 🏠 / room /
+  place picture goes along as a reference. It moves only when you ask or it says it went somewhere.
+- Its things in the shot are in use: "She holds her fridge open.", "She pets her dog.", "He leans on his ute."
+- It wears only what it has on from its wardrobe - clothes its LLM made up in the shot's words are swapped for that.
+- When one character passes you to another (Sam → Kevin), the other gets a note about you - "Tim is looking to get some business
+  cards designed." - shown as ↪ Sam → Kevin: …, not your own question asked again.
+
 ## ✒ Traced SVGs kept in the project, live Vanishing Point pictures in the .bgi (3.460.0)
 
 - Right-click a picture in the Gallery (Images) or the Assets docker ▸ ✒ Trace to SVG…: it opens in the image editor with Trace on

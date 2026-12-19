@@ -10338,13 +10338,13 @@ window.chatApplyReply = chatApplyReply;
 window.chatBusyNow = () => chatBusy;
 window.chatSetBusy = (v) => { chatBusy = !!v; };
 
-async function chatSend(text) {
+async function chatSend(text, opts) {
   const box = $("prompt");
   const t = String(text == null ? box.value : text).trim();
   if (!t || chatBusy) return;
   chatBusy = true;
   if (window.H3ChatTabs && H3ChatTabs.pin) H3ChatTabs.pin();   // 3.405.0: the reply goes into THIS tab, even if you look at another meanwhile
-  chatAdd("user", t);
+  chatAdd("user", (opts && opts.shown) || t);   // 3.461.0: a hand-off shows as "↪ Sam → Kevin: Tim is looking to …"
   if (text == null) {
     box.value = "";
     if (typeof refreshPlanReadout === "function") refreshPlanReadout();

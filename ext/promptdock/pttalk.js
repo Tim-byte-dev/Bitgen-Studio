@@ -106,7 +106,10 @@
     root.setTimeout(() => {
       (root.H3Talk && root.H3Talk.set ? root.H3Talk.set : set)(h.to);   // its 🗂 tab opens (ext/chatdock/chattabs.js)
       pending = { from: r.speaks || r.who || "", hop: (r.hop || 0) + 1 };
-      if (typeof root.chatSend === "function") root.chatSend(text);
+      // 3.461.0 (Tim: "instead of saying to kevin, tim is looking to design some business cards"): the specialist gets the note about Tim
+      // (third person), not Tim's own words as if he said them again
+      const note = String(h.brief || text || "");
+      if (typeof root.chatSend === "function") root.chatSend(note, { shown: `↪ ${r.speaks || r.who || "?"} → ${h.speaks || h.to}: ${note}` });
     }, 30);
     return true;
   }

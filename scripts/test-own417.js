@@ -62,12 +62,12 @@ check("fallback for Tim's shots: taken by a friend from a few metres away", /a p
     let s2 = null;
     const rp = await S.prompt(core, { name: NAME, kind: "image", shot: "photo", turns: [], now: D, complete: async (y) => { s2 = y; return { ok: true, text: "NOW: nothing\nSAY: Get my good side!\nPROMPT: a photo of a 31-year-old woman leaning on a blue hatchback" }; } });
     check("📷 Tim takes her photo: the photo ask, NEVER CHANGES in her look, the shot says the same person + her look",
-      rp.ok && rp.shot === "photo" && s2.messages[s2.messages.length - 1].content === S.ASK.photo && /NEVER CHANGES: your face, body, hair \(its colour, length and style\) and head are always the same/.test(s2.messages[0].content)
+      rp.ok && rp.shot === "photo" && s2.messages[s2.messages.length - 1].content.startsWith(S.ASK.photo) /* 3.461.0: + WHERE YOU ARE */ && /NEVER CHANGES: your face, body, hair \(its colour, length and style\) and head are always the same/.test(s2.messages[0].content)
       && /Always the same 31-year-old woman every time: short silver pixie cut, tall \(her face, body, hair and head exactly as in the reference pictures\)/.test(rp.prompt) && /Right now: wearing /.test(rp.prompt), rp.prompt);
     const hist2 = require(path.join(ROOT, "lib", "characterMind.js")).historyDays(dir).map((d) => fs.readFileSync(d.file, "utf8")).join("\n") /* 3.431.0: years / months / days */;
     check("…remembered as Tim took a photo of her", /\(Tim took a photo of them\)/.test(hist2));
     const rv = await S.prompt(core, { name: NAME, kind: "video", shot: "photo", turns: [], now: D, complete: async (y) => { s2 = y; return { ok: false }; } });
-    check("📹 Tim films her (LLM down): the film ask, the fallback filmed by a friend, her line", rv.ok && s2.messages[s2.messages.length - 1].content === S.ASK.film && /is filmed by a friend/.test(rv.prompt) && rv.say === "Okay, rolling!", rv);
+    check("📹 Tim films her (LLM down): the film ask, the fallback filmed by a friend, her line", rv.ok && s2.messages[s2.messages.length - 1].content.startsWith(S.ASK.film) && /is filmed by a friend/.test(rv.prompt) && rv.say === "Okay, rolling!", rv);
     const rs = await S.prompt(core, { name: NAME, kind: "image", turns: [], now: D, complete: async () => ({ ok: true, text: "NOW: nothing\nSAY: Look at my new skateboard!\nPROMPT: a selfie" }) });
     check("a selfie's line naming a thing she had not got -> added too", rs.owned.some((o) => o.text === "new skateboard") && /new skateboard/.test(fs.readFileSync(path.join(dir, "assets.info"), "utf8")), rs.owned);
 

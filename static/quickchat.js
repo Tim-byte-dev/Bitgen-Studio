@@ -470,7 +470,8 @@
   /** 3.348.0 🎭 a character answers (its own LLM / memory - not streamed) */
   async function talk(t) {
     const name = S.who, key = convo();
-    S.msgs.push({ role: "user", text: t, at: Date.now(), to: name }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();   // 3.438.0: its time
+    const shown = S.shown || ""; S.shown = "";
+    S.msgs.push({ role: "user", text: shown || t, at: Date.now(), to: name }); const me = { role: "assistant", text: "", thinking: true, who: name }; S.msgs.push(me); paint();   // 3.438.0: its time
     const from = S.from || "", hop = S.hop || 0; S.from = ""; S.hop = 0;   // 3.407.0: 🤝 who passed Tim here (one message only)
     // 3.447.0 (Tim: "yes please build the streaming"): its words show as they are written (static/talkstream.js); with 🎭 + 🔊 each finished
     // sentence is spoken at once, the whole answer is not said again at the end
@@ -509,7 +510,10 @@
     say(`↪ ${j.speaks || j.name} passed you to ${j.handoff.speaks || j.handoff.to}`);
     try { await setWho(j.handoff.to); } catch (e) { /* the talk still goes */ }
     S.from = j.speaks || j.name || ""; S.hop = hop + 1;
-    return send(t);
+    // 3.461.0: the note about Tim (third person) goes to them, shown as who passed what
+    const note = String(j.handoff.brief || t || "");
+    S.shown = `↪ ${j.speaks || j.name} → ${j.handoff.speaks || j.handoff.to}: ${note}`;
+    return send(note);
   }
   /** 3.407.0 🎨 the designer's DESIGN line: a 🎯 goal on his own LLM (ext/promptdock/ptgoal.js H3Goal.run - its plan card is in the prompt chat);
    *  how it went comes back under his words here */

@@ -42,7 +42,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   const qtalk = [], ctalk = [], goals = [];
   let qMode = "handoff";
   await p.route("**/api/quick/talk", async (r) => { const q = JSON.parse(r.request().postData() || "{}"); qtalk.push(q);
-    const body = q.name === KEV ? (qMode === "handoff" ? { ok: true, name: KEV, speaks: "Kev", reply: "Recipes aren't my thing - Lena's your chef.", handoff: { to: LENA, speaks: "Lena" } }
+    const body = q.name === KEV ? (qMode === "handoff" ? { ok: true, name: KEV, speaks: "Kev", reply: "Recipes aren't my thing - Lena's your chef.", handoff: { to: LENA, speaks: "Lena", brief: "Tim is looking to make a pavlova." } }
       : { ok: true, name: KEV, speaks: "Kev", reply: "Love it - bold and simple. I'll set it up.", design: { brief: "A3 poster: Tiger Art open day, Sat 20 Dec 10am", llm: "kev-own.gguf", who: KEV, speaks: "Kev" } })
       : { ok: true, name: LENA, speaks: "Lena", reply: "Pavlova: 4 egg whites, a cup of caster sugar…" };
     await r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) }); });
@@ -118,9 +118,10 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForFunction(() => /Pavlova: 4 egg whites/.test(document.getElementById("qpLog").textContent), null, { timeout: 8000 });
     const q2 = qtalk.find((q) => q.name === LENA);
     const lenaLog = await ev(() => document.getElementById("qpLog").textContent);
-    check("quick prompt: the designer passes Tim on - the 🎭 is now Lena and SHE is asked Tim's own words, with from = Kev",
-      qtalk[0] && qtalk[0].name === KEV && !qtalk[0].from && q2 && q2.text === "how do I make a pavlova?" && q2.from === "Kev", qtalk);
-    check("…her talk shows his question and her answer", /how do I make a pavlova\?/.test(lenaLog) && /Pavlova: 4 egg whites/.test(lenaLog), lenaLog.slice(0, 300));
+    // 3.461.0 (Tim: "instead of saying to kevin, tim is looking to design some business cards"): she gets Kev's note about Tim, not Tim's words
+    check("quick prompt: the designer passes Tim on - the 🎭 is now Lena and SHE gets Kev's note about Tim (third person), with from = Kev",
+      qtalk[0] && qtalk[0].name === KEV && !qtalk[0].from && q2 && q2.text === "Tim is looking to make a pavlova." && q2.from === "Kev", qtalk);
+    check("…her talk shows who passed what (↪ Kev → Lena: the note) and her answer", /↪ Kev → Lena: Tim is looking to make a pavlova\./.test(lenaLog) && /Pavlova: 4 egg whites/.test(lenaLog), lenaLog.slice(0, 300));
     await ev((n) => H3QuickPrompt.setWho(n), KEV); await p.waitForTimeout(600);
     // (the stand-in did not save his talk, so his bubble with "↪ over to Lena" lives only on the page - check it from the state kept before the switch)
 

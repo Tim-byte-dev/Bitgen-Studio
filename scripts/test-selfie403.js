@@ -48,11 +48,11 @@ check("charselfie mediaHtml: a picture (opens full size) or a video under the me
       && r.photo === "/api/characters/" + encodeURIComponent(NAME) + "/file/jess.png" && r.photoName === "jess.png" && r.refmod === "jess_refmod" && r.kind === "image", r);
     check("…the LLM got her persona (system), her look, the talk so far (user / assistant only) and the selfie ask last",
       seen && seen.messages[0].role === "system" && /YOUR LOOK:/.test(seen.messages[0].content) && /long red hair/.test(seen.messages[0].content)
-      && seen.messages.length === 4 && seen.messages[1].content === "how was your day?" && seen.messages[3].content === S.ASK.image && seen.llm_file === "stand-in.gguf", seen && seen.messages.map((m) => m.role));
+      && seen.messages.length === 4 && seen.messages[1].content === "how was your day?" && seen.messages[3].content.startsWith(S.ASK.image) && /WHERE YOU ARE: at home/.test(seen.messages[3].content) /* 3.461.0 */ && seen.llm_file === "stand-in.gguf", seen && seen.messages.map((m) => m.role));
     const hist = M.historyDays(M.mindDir(NAME)).map((d) => fs.readFileSync(d.file, "utf8")).join("\n") /* 3.431.0: years / months / days */;
     check("…remembered in her history - you asked, she sent one (what it showed)", /\(a selfie, please\)/.test(hist) && /sent a selfie: a selfie of a 29-year-old woman/.test(hist), hist.slice(0, 400));
     const rv = await S.prompt(core, { name: NAME, kind: "video", now: D, complete: async (y) => { seen = y; return { ok: false, error: "down" }; } });
-    check("a video selfie whose LLM failed: the fallback prompt + a line of her own anyway", rv.ok && rv.kind === "video" && /films a short selfie video/.test(rv.prompt) && rv.say === "Here you go!" && rv.byLlm === false && seen.messages[seen.messages.length - 1].content === S.ASK.video, rv);
+    check("a video selfie whose LLM failed: the fallback prompt + a line of her own anyway", rv.ok && rv.kind === "video" && /films a short selfie video/.test(rv.prompt) && rv.say === "Here you go!" && rv.byLlm === false && seen.messages[seen.messages.length - 1].content.startsWith(S.ASK.video), rv);
     const rn = await S.prompt(core, { name: BARE, kind: "image", now: D, complete });
     check("a character with no LLM: need llm (🧠 beside the name), nothing made", rn.ok === false && rn.need === "llm" && /needs an LLM/.test(rn.error), rn);
     let nf = null; try { await S.prompt(core, { name: "Selfie403 Nobody", complete }); } catch (e) { nf = e; }
