@@ -243,8 +243,8 @@ check("the workflow field DOES get a picker (it is a real file)",
 check("the UI learns how many image slots a style's workflow has",
   /styleImgSlots/.test(CODE) && /image_slots/.test(CODE), null);
 check("references are only sent when the workflow HAS slots (or the server can swap one in — Klein 9B, 2.105.0)",
-  /const slots = styleImgSlots\[id\] \|\| 0;/.test(CODE)
-  && /if \(\(slots > 0 && !styleRefsOptional\[id\]\) \|\| optionalRefs\)/.test(CODE),   // 2.340.0: qwen2_1 = pictures optional
+  /const slots = styleImgSlots\[sid\] \|\| 0;/.test(CODE)   // 3.465.0: sid = the style it renders with (a character's own)
+  && /if \(\(slots > 0 && !styleRefsOptional\[sid\]\) \|\| optionalRefs\)/.test(CODE),   // 2.340.0: qwen2_1 = pictures optional
   "sending images to a text-to-image workflow is refused, so it must be conditional");
 check("reference pictures are saved to the project before being sent by name",
   /\/api\/passets/.test(CODE) && /body\.images = names/.test(CODE), null);
@@ -791,9 +791,9 @@ check("the chat dock has a 📖 button that fetches the guide for the current se
 
 // ===== Klein 9B renders with the reference dock (2.105.0) =====================
 check("Generate Image sends the dock for a ref-capable t2i style (server swaps the workflow) and still refuses an empty dock for an edit style",
-  /const optionalRefs = \(slots === 0 && !!styleRefCapable\[id\] && refs\.length > 0\)/.test(CODE)
-  && /\|\| \(slots > 0 && !!styleRefsOptional\[id\] && refs\.length > 0\);/.test(CODE)   // 2.340.0
-  && /if \(\(slots > 0 && !styleRefsOptional\[id\]\) \|\| optionalRefs\)/.test(CODE) && /styleRefCapable = j\.ref_capable \|\| \{\}/.test(CODE), null);
+  /const optionalRefs = \(slots === 0 && !!styleRefCapable\[sid\] && refs\.length > 0\)/.test(CODE)   // 3.465.0: sid
+  && /\|\| \(slots > 0 && !!styleRefsOptional\[sid\] && refs\.length > 0\);/.test(CODE)   // 2.340.0
+  && /if \(\(slots > 0 && !styleRefsOptional\[sid\]\) \|\| optionalRefs\)/.test(CODE) && /styleRefCapable = j\.ref_capable \|\| \{\}/.test(CODE), null);
 
 // ===== audio visualizer (2.106.0) ============================================
 check("timeline audio tracks are marked data-noviz so the visualizer never paints over the video",

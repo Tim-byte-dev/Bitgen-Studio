@@ -42,6 +42,18 @@
     const size = p.width && p.height ? ` · ${p.width}×${p.height}` : "";
     return `${job.id}${p.mode ? ` · ${p.mode}` : ""}${size}`;
   }
+  /** 3.465.0: the job's "⚠ … left out" line (job.params.ref_warning - lib/refDrop.js), "" when none */
+  function warnText(job) { return String((job && job.params && job.params.ref_warning) || ""); }
+  /** 3.465.0: put / update / take away the warning line on a Queue card or a job row */
+  function warnLine(el, job) {
+    if (!el) return;
+    const t = warnText(job);
+    let w = el.querySelector(".gqwarn");
+    if (!t) { if (w) w.remove(); return; }
+    if (!w) { w = document.createElement("div"); w.className = "gqwarn"; el.appendChild(w); }
+    w.textContent = t;
+    w.title = "This style left reference pictures out - only its words reach the picture for those";
+  }
   /** The job id the queue's RUNNING row stands for (null when none). */
   function mergedJobId(items, RUNNING) {
     const it = (items || []).find((x) => x && x.status === RUNNING && x.jobId);
@@ -66,6 +78,7 @@
     bar.setAttribute("role", "progressbar");
     bar.setAttribute("aria-valuenow", String(p == null ? 0 : p));
     box.querySelector(".gqrun").textContent = job ? runText(job.progress, job.status, job.pod_note) + (p != null ? ` · ${p}%` : "") : "";
+    warnLine(box, job);   // 3.465.0: "⚠ Krea 2 takes no reference pictures - 3 left out"
     card.classList.toggle("sel", !!(job && selected === job.id));
     if (job) {
       card.dataset.job = job.id;
@@ -75,5 +88,5 @@
       if (text && job.params && job.params.prompt) text.title = job.params.prompt;
     }
   }
-  return { pct, runText, idLine, mergedJobId, paint };
+  return { pct, runText, idLine, mergedJobId, paint, warnText, warnLine };
 });

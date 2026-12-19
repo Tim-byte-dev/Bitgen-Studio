@@ -13,6 +13,12 @@ function mount(app) {
     return { ok: true, name: p.name, model: m, styles: CM().styleLists(), fit: CM().fit(m) };
   };
   app.get("/api/characters/model", (req, res) => { try { res.json(view(String(req.query.name || ""), req.query.project || undefined)); } catch (e) { send(res, e); } });
+  // 3.465.0: GET /api/characters/model/effective?name=&kind=image&dock=<style id>&ovr=0|1 -> {ok, style_id, theirs}   the style a shot of theirs
+  //   renders with (lib/characterModel.js effective) - the page asks it before deciding whether to send the reference pictures
+  app.get("/api/characters/model/effective", (req, res) => {
+    const q = req.query || {}, kind = q.kind === "video" ? "video" : "image";
+    try { res.json(Object.assign({ ok: true }, CM().effective(String(q.name || "").slice(0, 120), kind, String(q.dock || "").slice(0, 120), q.ovr === "1" || q.ovr === "true", q.project || undefined))); } catch (e) { send(res, e); }
+  });
   app.post("/api/characters/model", express.json(), (req, res) => {
     const b = req.body || {}, o = {};
     for (const k of CM().FIELDS) if (k in b) o[k] = b[k];

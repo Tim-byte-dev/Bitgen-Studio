@@ -396,6 +396,8 @@
                      on the row's tooltip either way. */
                   display: -webkit-box; -webkit-box-orient: vertical;
                   -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  /* 3.465.0: "⚠ Krea 2 takes no reference pictures - 3 left out" (static/queuerun.js warnLine) - on a Queue card and a job row */
+  .gqwarn { margin-top: 3px; font-size: .68rem; color: #e0b050; overflow-wrap: anywhere; line-height: 1.3; }
   #genq .gqst { font-size: .64rem; color: var(--dim); text-transform: uppercase;
                 letter-spacing: .04em; margin-right: auto; }
   #genq .gqbtn { background: none; border: 0; color: var(--dim); cursor: pointer; padding: 0 3px; font-size: .8rem; line-height: 1; }
@@ -6340,7 +6342,7 @@ function paintQueue() {
     if (it.status === GENQUEUE.RUNNING && window.QueueRun) {
       QueueRun.paint(el, it.jobId ? (liveJobsById[it.jobId] || null) : null, selJob);
       el.onclick = () => { if (it.jobId) selectJob(it.jobId); };
-    }
+    } else if (it.jobId && window.QueueRun && QueueRun.warnLine) QueueRun.warnLine(el, liveJobsById[it.jobId] || null);   // 3.465.0: still said once done
     box.appendChild(el);
   }
   if (window.DockScroll) DockScroll.refresh($("qfbody"));
@@ -6913,6 +6915,7 @@ async function refreshJobs() {
     el.innerHTML = `<div class="top"><span class="id"></span><span class="st ${j.status}">${j.status}</span></div><div class="pr"></div>`;
     el.querySelector(".id").textContent = `${j.id} · ${j.params.mode} · ${j.params.width}×${j.params.height}`;
     el.querySelector(".pr").textContent = j.params.prompt;
+    if (window.QueueRun && QueueRun.warnLine) QueueRun.warnLine(el, j);   // 3.465.0: ⚠ reference pictures this style left out
     // 2.384.0 (Tim: "when a queue is running add step n of total to the queued item instead of running and time"):
     // a running job says its step and its time (lib/jobMeta.progress); the stats poll keeps it moving
     if (j.status === "running") el.querySelector(".st").textContent = jobRunText(j.progress);
@@ -9863,10 +9866,19 @@ async function startImageJob(text) {
     // 2.105.0: a FLUX.2 Klein 9B text-to-image style ALSO takes the dock —
     // the server swaps in the reference-conditioned sibling workflow; with an
     // empty dock it renders text-to-image exactly as before.
-    const slots = styleImgSlots[id] || 0;
-    const optionalRefs = (slots === 0 && !!styleRefCapable[id] && refs.length > 0)
-      || (slots > 0 && !!styleRefsOptional[id] && refs.length > 0);        // 2.340.0: qwen2_1 renders text-only too
-    if ((slots > 0 && !styleRefsOptional[id]) || optionalRefs) {
+    // 3.465.0: a character's shot renders with ITS style when it has one (🎨 Their model - routes/index.js) - the pictures are decided by that
+    // style, not the prompt docker's (a character on qwen2_1 shot with the docker on Krea 2 had its pictures left out here, before sending)
+    let sid = id;
+    if (refs.length && window.H3GenNow && window.H3GenNow.character) {
+      try { const e = await (await fetch("/api/characters/model/effective?kind=image&name=" + encodeURIComponent(String(window.H3GenNow.character))
+        + "&dock=" + encodeURIComponent(id) + "&ovr=" + (body.basic_override === true || body.mm_override === true ? "1" : "0"))).json();
+        if (e && e.ok && e.style_id && e.style_id in styleImgSlots) sid = e.style_id; } catch (e) { sid = id; }
+    }
+    if (refs.length) body.refs_offered = refs.length;   // 3.465.0: the Queue row says how many a style leaves out (lib/refDrop.js)
+    const slots = styleImgSlots[sid] || 0;
+    const optionalRefs = (slots === 0 && !!styleRefCapable[sid] && refs.length > 0)
+      || (slots > 0 && !!styleRefsOptional[sid] && refs.length > 0);        // 2.340.0: qwen2_1 renders text-only too
+    if ((slots > 0 && !styleRefsOptional[sid]) || optionalRefs) {
       if (!refs.length) {
         alert("This style edits a reference image — add at least one picture to "
               + "the Refs dock first.");

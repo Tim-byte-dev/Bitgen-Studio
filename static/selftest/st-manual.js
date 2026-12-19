@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.465.0", "ref-warning", "test-refdrop465-ui clicks it with ComfyUI stood in; a real Krea 2 render with the warning - for a person");
+  M("3.465.0", "char-style-refs", "test-refdrop465(-ui) checks the pictures are sent and the style chosen; a real 🤳 on qwen2_1 - for a person");
   M("3.464.3", "pic-numbers", "test-picnums4643 checks the numbers and the page's copy; a real edit model reading them - for a person");
   M("3.464.3", "worn-words", "test-worn4643 checks the ask and the prompt with a stand-in LLM; a real model's words - for a person");
   M("3.464.2", "moves-within", "test-moves4642 checks the moves and the sensible way; a real talk - for a person");

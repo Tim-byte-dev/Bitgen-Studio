@@ -2107,12 +2107,12 @@ function mount(app) {
     if (b.character) { try { const NL = require("../lib/naturalLook"); prompt = NL.natural(prompt); b.negative = NL.negative(b.negative); } catch (e) { /* as it was */ } }
     // 3.426.0: 🎨 their own picture style + checkpoint (lib/characterModel.js) over the prompt docker's style, Basic Settings' checkpoint
     // and the 🧩 model manager's pick - a checkpoint that does not fit their style is left out below (modelFit), as Basic Settings' is
-    let charModelNote = "";
+    let charModelNote = "", charStyleOvr = false;   // 3.465.0: their own 🎨 picture style put aside by Override + ☑ Use model (the warning says so)
     // 3.430.0: who decides - Basic Settings' ☑ Override style (b.basic_override) or the 🧩 model manager's Override > the character's
     // ☑ Use their model settings (style, checkpoint, CFG, steps) > the prompt docker's style
     if (b.character) { try { const cm = require("../lib/characterModel").forRequest(String(b.character).slice(0, 120), "image"), ovr = b.basic_override === true || b.mm_override === true;
       const has = cm.style_id || cm.model || cm.cfg !== "" || cm.steps !== "";
-      if (has && ovr) { charModelNote = charW.note;   // 3.455.1: ☐ Use model = their style + checkpoint (Basic Settings' CFG / steps / size stay)
+      if (has && ovr) { charModelNote = charW.note; charStyleOvr = !!cm.style_id && !charW.theirModel;   // 3.455.1: ☐ Use model = their style + checkpoint (Basic Settings' CFG / steps / size stay)
         if (charW.theirModel && (cm.style_id || cm.model)) { delete b.model; delete b.mm_override; if (cm.style_id) b.style_id = cm.style_id; if (cm.model) b.model = cm.model; } }
       else if (has) { if (cm.style_id || cm.model) { delete b.model; delete b.mm_override; } if (cm.style_id) b.style_id = cm.style_id; if (cm.model) b.model = cm.model;
         if (cm.cfg !== "") b.cfg = cm.cfg; if (cm.steps !== "") b.steps = cm.steps; charModelNote = cm.note; } } catch (e) { charModelNote = ""; } }
@@ -2252,6 +2252,7 @@ function mount(app) {
     // Images assets (the reference dock). Resolved to real paths here so the
     // worker only ever handles files it can open; the worker uploads them to
     // ComfyUI, which cannot see this machine's disk.
+    let refSwapSlots = 0;   // 3.465.0: a Klein swap's slots (the warning below counts them)
     if (Array.isArray(b.images) && b.images.length) {
       // 2.340.0: as many as the style's workflow has slots (Qwen Image 2.1:
       // 8, qwen2_1: 10) - it was a flat 3
@@ -2265,6 +2266,7 @@ function mount(app) {
       // decided here, recorded on the job, and honoured by image_worker.py.
       const rw = imageRefs.resolve(styled, p.images.length, core.BASE);
       if (rw.swapped) {
+        refSwapSlots = rw.slots;
         p.workflow = rw.workflow;
         p.workflow_note = [p.workflow_note, rw.note].filter(Boolean).join(" · ");
         if (p.images.length > rw.slots) p.images = p.images.slice(0, rw.slots);
@@ -2288,6 +2290,14 @@ function mount(app) {
       p.prompt = q.prompt;
       if (q.note) p.workflow_note = [p.workflow_note, q.note].filter(Boolean).join(" · ");
     }
+    // 3.465.0 (Tim: "the wardrobe still doesn't add to refs, i am using krea2"): a style that drops reference pictures says so - on the Queue
+    // row (job.params.ref_warning - static/queuerun.js) and in the log. A Krea 2 style takes none; an edit graph as many as its slots
+    // (lib/refDrop.js). refs_offered = the pictures in the reference dock (the page leaves them out itself for a style with no slots).
+    { const offered = Math.max(parseInt(b.refs_offered, 10) || 0, Array.isArray(b.images) ? b.images.length : 0);
+      if (offered > 0 && styled.engine === "comfy") { try { const RD = require("../lib/refDrop"), takes = refTags.takesRefs(styled, core.BASE);
+        const used = RD.usedOf({ takes, slots: styles.imageSlots(styled, core.BASE), swapSlots: refSwapSlots, sent: (p.images || []).length, max: qwenRefs.MAX_IMAGES });
+        const w = RD.note(style.name || style.id, offered, used, takes, charStyleOvr);
+        if (w) { p.ref_warning = w; p.workflow_note = [w, p.workflow_note].filter(Boolean).join(" · "); } } catch (e) { /* the render goes on */ } } }
     // ONE PRESS = ONE FRESH SEED, decided HERE (2.83.0).
     // The worker can roll its own -1 and still does, but a number drawn down
     // there is invisible to this job record and to the filename, and on the

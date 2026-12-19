@@ -15885,6 +15885,19 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## ⚠ A style that drops reference pictures says so · 🎨 a character's own style decides its pictures (3.465.0)
+
+- When the picture style can't take the pictures in the reference images, the Queue card says so while it renders and after, on the
+  Done tab and the job row: "⚠ Krea 2 Turbo takes no reference pictures - 3 left out (only the words reach it …)". An edit style with
+  fewer slots than pictures says how many it left out: "⚠ FLUX.1 Kontext edit takes 1 reference picture - 2 left out (the last 2 in the
+  reference dock)". The same line is in the render's log.
+- The Krea 2 styles are text to image only - they take none. FLUX 3 Klein / FLUX.2 Klein 9B (text to image) do take them: with pictures
+  in the dock they switch to their edit graph (4 / 3 slots) by themselves.
+- A character's 🤳 / 📷 with its own picture style in 🎨 Their model now sends its pictures by THAT style's slots. Before, the prompt
+  docker's style decided: a character on qwen2_1 shot while the docker was on Krea 2 had its photo, outfit and things left out before
+  they were sent. With Basic Settings' ☑ Override and ☑ Use model on, the docker's style still wins (Override always wins) - and the
+  warning says that is why, so untick Use model to use the character's own.
+
 ## 👗 The prompt says the wardrobe picture's words · 🔢 each reference named by its picture number (3.464.3)
 
 - What a character wears is said in ONE way everywhere: its wardrobe line + the description under that line's picture (👁 or typed) -
