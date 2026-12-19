@@ -94,7 +94,7 @@
     const dropAll = (why) => { if (photoRow) H.drop(photoRow, why); if (row) H.drop(row, why); };
     let j = pre;
     if (!j) try {
-      const r = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: k, shot: x.shot === "photo" ? "photo" : "selfie", turns: x.turns || [], llm_file: x.llm_file || "", video_style: vsNow(), override: ovrNow(), yours: yoursNow() }) });
+      const r = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: k, shot: x.shot === "photo" ? "photo" : "selfie", turns: x.turns || [], llm_file: x.llm_file || "", video_style: vsNow(), override: ovrNow(), yours: yoursNow(), steps: stepsOn() }) });
       j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) { const e = new Error(j.error || "HTTP " + r.status); e.need = j.need; throw e; }
     } catch (e) { dropAll(e.message || String(e)); throw e; }
@@ -116,6 +116,10 @@
     const ref = refs[0] || null;
     showInDock(j.name, refs);   // 3.468.0: you see what goes - her two pictures, then what she has on (image 1, 2, 3 …)
     if (chain) return chainVideo(j, x, { refs, row, photoRow, H, icon });
+    // 3.472.0 🪜 the picture in steps (lib/shotSteps.js) - more than one step: each an edit of the one before, the last one is the shot
+    if (k === "image" && Array.isArray(j.steps) && j.steps.length > 1) { const yoursSnap = yoursCopies(); showInDock(j.name, refs);
+      try { await runSteps(j, x, j.steps, { first: row, H, icon, yoursSnap, kind: "image" }); } catch (e) { if (x.onNote) { try { x.onNote(`${icon} ${j.speaks || x.speaks || j.name}: ${e.message || e}`); } catch (er) { /* fine */ } } }
+      return j; }
     const once = { character: j.name, ref, refs, selfie: k };
     j.prompt = numbered(j.prompt, refs, false);   // 3.464.3: ⟦k⟧ -> the picture number it will be
     if (k === "video" && j.chain === false && refs.length) once.mode = "ref2va";   // 3.450.0: its pictures as the references (yours first, 3.431.0)
@@ -149,6 +153,8 @@
     return String(prompt || "")
       .replace(/\s*The (person|[^.]{1,60}) is the one in image \u27e6(y?\d+)\u27e7(?: and image \u27e6(\d+)\u27e7)?\./g, (s, w, k, k2) => (M[k] ? s : k2 && M[k2] ? ` The ${w} is the one in image \u27e6${k2}\u27e7.` : ""))
       .replace(/ and image \u27e6(\d+)\u27e7/g, (s, k) => (M[k] ? " and image " + M[k] : ""))
+      .replace(/\s*The (face|body) exactly as in image \u27e6(\d+)\u27e7( - keep both the same)?\./g, (x, w, k, kb) => (M[k] ? ` The ${w} exactly as in image ${M[k]}${kb || ""}.` : ""))
+      .replace(/\(face in image \u27e6(\d+)\u27e7, body in image \u27e6(\d+)\u27e7\)/g, (x, a, b) => (M[a] && M[b] ? `(face in image ${M[a]}, body in image ${M[b]})` : M[a] ? `in image ${M[a]}` : M[b] ? `in image ${M[b]}` : "\u0000"))
       .replace(/\s*\(image \u27e6(y?\d+)\u27e7 is the same ([^)]{1,30})\)/g, (s, k, w) => (M[k] ? ` (image ${M[k]} is the same ${w})` : ""))
       .replace(/in image \u27e6(y?\d+)\u27e7/g, (s, k) => (M[k] ? "in image " + M[k] : "\u0000"))
       .replace(/(?:\s*the one)?\s*\u0000/g, "").replace(/\s{2,}/g, " ").trim();
@@ -161,6 +167,46 @@
   }
   /** 3.471.0: an H3 video's words name the pictures the way its definitions do - "in image 3" -> "in <Picture 3>" (pure) */
   function asPictures(t) { return String(t || "").replace(/\bimage (\d+)\b/g, "<Picture $1>"); }
+  /** 3.472.0: 🪜 Refine in steps - on unless turned off (the character's right-click menu) */
+  function stepsOn() { try { return root.localStorage.getItem("h3.selfie.steps") !== "0"; } catch (e) { return true; } }
+  /** 3.472.0: YOUR reference pictures as they are at the click (copies - the dock may change while the steps run) */
+  function yoursCopies() {
+    try { const R = typeof refs !== "undefined" && Array.isArray(refs) ? refs : []; // eslint-disable-line no-undef
+      return R.filter((r) => r && r.file && !r.fromSelfie && !r.charShot && !(root.RefRoles && root.RefRoles.isFrame && root.RefRoles.isFrame(r))).slice(0, 8)
+        .map((r) => ({ file: r.file, url: URL.createObjectURL(r.file), subject: 3, role: r.role || "object", roleOther: r.roleOther || "", desc: r.desc || "", fromSelfie: true })); } catch (e) { return []; }
+  }
+  /** 3.472.0: one step's picture -> its output name (the queue item into `into`, a held row, or a new place in the queue) */
+  function renderStep(j, x, text, list, into, last, kind) {
+    return new Promise((ok, no) => {
+      const done = (outs) => { const pic = (outs || []).find((n) => /\.(png|jpe?g|webp)$/i.test(n)); if (!pic) return no(new Error("the step gave no picture")); if (last && kind === "image" && x.onMedia) x.onMedia([pic]); ok(pic); };
+      pending.push({ text, gm: "image", at: Date.now(), name: last && kind === "image" ? j.name : undefined, shot: last && kind === "image" ? shotOf("image", x.shot) : "", say: j.say, onMedia: done, onFail: (why) => no(new Error(why || "failed")) });
+      if (pending.length > 12) pending.shift();
+      root.H3GenOnce = { character: j.name, ref: list[0] || null, refs: list, selfie: "image", only: true, step: true, frameOf: kind === "frame" ? "video" : undefined };
+      root.H3GenInto = into || null;
+      Promise.resolve(root.generateFrom("image", text, { queue: true })).catch(no).finally(() => { root.H3GenOnce = null; root.H3GenInto = null; });
+    });
+  }
+  /** 3.472.0: the steps in turn - clothes, the place, her things, yours (lib/shotSteps.js); each step's pictures shown in the dock -> the last picture */
+  async function runSteps(j, x, steps, c) {
+    const who = j.speaks || x.speaks || j.name, H = c.H, n = steps.length;
+    const rows = steps.map((s, i) => (i === 0 ? c.first : H ? H.add("image", `${c.icon} ${who} - step ${i + 1} of ${n}: ${s.label} (after step ${i})`) : null));
+    let prev = "";
+    for (const [i, s] of steps.entries()) {
+      if (i > 0 && rows[i] && H && !H.alive(rows[i])) throw new Error("step " + (i + 1) + " was taken out of the queue");
+      const list = [], map = {};
+      for (const [ri, r] of (s.refs || []).entries()) {
+        const one = r.from === "prev" ? await photoRef("/outputs/" + encodeURIComponent(prev), String(prev).split(/[\\/]/).pop()) : await photoRef(r.url, r.name);
+        if (!one) continue; one.role = r.role || "person"; one.subject = r.subject || 1; one.desc = r.desc || r.why || ""; one.why = r.why || ""; one.srvIdx = ri + 1;
+        list.push(one); map[ri + 1] = list.length;
+      }
+      if (s.yours) (c.yoursSnap || []).slice(0, s.yours).forEach((y, yi) => { list.push(y); map["y" + (yi + 1)] = list.length; });
+      showInDock(j.name, list);
+      const text = picResolve(s.prompt, map);
+      if (x.onNote && i > 0) { try { x.onNote(`🪜 ${who}: step ${i + 1} of ${n} - ${s.label}`); } catch (e) { /* fine */ } }
+      prev = await renderStep(j, x, text, list, rows[i], i === n - 1, c.kind);
+    }
+    return prev;
+  }
   /* 3.468.0: her pictures shown in the reference docker (they stay - the next shot of a character swaps them; ✕ takes one out) */
   function showInDock(name, list) { try { if (root.H3Refs && root.H3Refs.putShot) root.H3Refs.putShot(name, list); } catch (e) { /* the shot still goes */ } }
   function vsNow() { try { const e = doc.getElementById("videoStyleSel"); return e ? String(e.value || "") : ""; } catch (e) { return ""; } }
@@ -196,6 +242,13 @@
       try { await root.generateFrom("video", j.prompt, { queue: true }); } finally { root.H3GenOnce = null; root.H3GenInto = null; }
       if (x.onNote) { try { x.onNote(`${icon} ${who}: the video now, from that photo (fl2va)`); } catch (e) { /* fine */ } }
     };
+    // 3.472.0 🪜 the video's photo made in steps, then the video from the last one
+    if (Array.isArray(j.steps) && j.steps.length > 1) {
+      const yoursSnap = yoursCopies(); j.chained = true;
+      runSteps(j, x, j.steps, { first: photoRow, H, icon, yoursSnap, kind: "frame" }).then((pic) => { if (x.onMedia && pic) x.onMedia([pic]); step2(pic); })
+        .catch((e) => { if (row) H.drop(row, "the photo " + (e.message || "failed") + " - no video"); });
+      return j;
+    }
     j.frame = numbered(j.frame, refs, false);   // 3.464.3: its photo's pictures by number
     pending.push({ text: j.frame, gm: "image", at: Date.now(), name: j.name, shot: "frame", say: j.say,
       onMedia: (outs) => { const pics = (outs || []).filter((n) => /\.(png|jpe?g|webp)$/i.test(n)); if (x.onMedia && pics.length) x.onMedia(pics); step2(pics[0] || ""); },
@@ -225,5 +278,5 @@
     const pic = p.name && outs.find((n) => /\.(png|jpe?g|webp)$/i.test(n));
     if (pic) root.fetch("/api/characters/look/kept", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: p.name, output: String(pic).split(/[\\/]/).pop(), prompt: p.text }) }).catch(() => {});
   });
-  root.H3Selfie = Object.assign({ take, portrait }, pure);   // 3.408.3: portrait
+  root.H3Selfie = Object.assign({ take, portrait, stepsOn, setSteps: (on) => { try { root.localStorage.setItem("h3.selfie.steps", on ? "1" : "0"); } catch (e) { /* fine */ } } }, pure);   // 3.408.3: portrait
 })(typeof window !== "undefined" ? window : globalThis);

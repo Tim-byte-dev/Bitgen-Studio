@@ -70,7 +70,7 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     // 3.468.0 (Tim: "put the first 2 pics of the character in the reference docker. Then find her clothes in the wardrobe by id"): her first two
     // pictures (image 1, 2) + the clothing picture of what she has on (image 3)
     check("3.468.0 …the pictures riding with it, loaded: her first two (image 1, 2 - subject 1), then the swimsuit's (image 3)",
-      g1.refs.length === 3 && g1.refs[0].name === "d01.png" && g1.refs[1].name === "d02.png" && g1.refs.slice(0, 2).every((x) => x.role === "person" && x.subject === 1 && x.size > 0) && g1.refs[2].role === "clothing" && /in image 1 \(image 2 is the same woman\) wearing the blue swimsuit in image 3/.test(g1.t), [g1.refs, g1.t]);
+      g1.refs.length === 3 && g1.refs[0].name === "d01.png" && g1.refs[1].name === "d02.png" && g1.refs.slice(0, 2).every((x) => x.role === "person" && x.subject === 1 && x.size > 0) && g1.refs[2].role === "clothing" && /\(face in image 1, body in image 2\) wearing the blue swimsuit in image 3/.test(g1.t), [g1.refs, g1.t]);
     await p.waitForFunction(() => { const e = document.getElementById("qpSelfie"); return e && /Right now: wearing (?:the )?blue swimsuit/.test(e.title); }, null, { timeout: 8000 }).catch(() => {});
     check("the 🤳 tip says her look now", /👗 Right now: wearing (?:the )?blue swimsuit; hair soaking wet from the sea/.test(await ev(() => document.getElementById("qpSelfie").title)), await ev(() => document.getElementById("qpSelfie").title));
     // the photo kept as her last selfie

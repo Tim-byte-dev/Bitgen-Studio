@@ -77,7 +77,7 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     const s2 = await ev(() => window.__sent[1]), s3 = await ev(() => window.__sent[2]);
     try { fs.unlinkSync(outF); } catch (e) { /* gone */ }
     check("📹 with the same editor: its photo, then its video, both in the prompt docker's queue (\"[generate] Image / Video · …\"), the editor never asked",
-      (await ev(() => window.__taken.length)) === 0 && (await ev(() => GQ.items.filter((x) => x.mode === "video").every((x) => x.status === "done") && GQ.items.some((x) => x.mode === "image" && /a photo of (?:a|the) 33-year-old person (?:in image 1 (?:\(image 2 is the same person\) )?)?taken by a friend/.test(x.text) && x.status === "done")))
+      (await ev(() => window.__taken.length)) === 0 && (await ev(() => GQ.items.filter((x) => x.mode === "video").every((x) => x.status === "done") && GQ.items.some((x) => x.mode === "image" && /a photo of (?:a|the) 33-year-old person (?:in image 1 (?:\(image 2 is the same person\) )?|\(face in image 1, body in image 2\) )?taken by a friend/.test(x.text) && x.status === "done")))
       && s2 && s2.k === "image" && s3 && s3.k === "video", [s2, s3]);
     check("…the photo carries her two pictures (as 📷, 3.468.0), the video only that photo (its first frame - fl2va)", s2.refs.length === 2 /* 3.468.0: her two */ && s3.refs.length === 1 && s3.refs[0] === OUT, [s2.refs, s3.refs]);
     await p.waitForFunction(() => typeof genBusy !== "undefined" && !genBusy, null, { timeout: 20000 });   // the queue settled (a plain Generate waits for it)

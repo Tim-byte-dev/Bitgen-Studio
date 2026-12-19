@@ -59,7 +59,7 @@ const rd = (...a) => fs.readFileSync(path.join(ROOT, ...a), "utf8");
       && r.refs[4].role === "environment" && r.refs[5].role === "object" && r.refs[6].role === "object" && r.refs[7].role === "pose", roles);
     const words = N.resolve(r.prompt, { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8 });
     check("the prompt: \"the young woman in image 1 (image 2 is the same woman) wearing the blue jeans in image 3 and the red shirt in image 4 …\" - no green hoodie",
-      /the young woman in image 1 \(image 2 is the same woman\) wearing the blue jeans in image 3 \(?[^.]*and the red shirt in image 4/.test(words) && !/hoodie/.test(words), words);
+      /the young woman \(face in image 1, body in image 2\) wearing the blue jeans in image 3 \(?[^.]*and the red shirt in image 4/.test(words) && !/hoodie/.test(words), words);
     check("…the kitchen in image 5, the fridge in image 6, the dog in image 7, the pose in image 8", /kitchen in image 5/.test(words) && /fridge in image 6/.test(words) && /dog in image 7/.test(words) && /image 8/.test(words), words);
     check("…your own two pictures after them are image 9 and 10 (the page numbers yours after hers)", N.resolve(N.yours("holding the cup from <Picture 1> and picture 2", 2), { y1: 9, y2: 10 }) === "holding the cup in image 9 and the one in image 10");
     const st2 = L.load(dir, Date.now());

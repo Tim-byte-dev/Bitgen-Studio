@@ -100,7 +100,7 @@ check("…no wardrobe: where to add it", /nothing in their 👗 wardrobe yet/.te
     // 3.468.0 (Tim: "put the first 2 pics of the character in the reference docker. Then find her clothes in the wardrobe by id … girl in image1
     // wearing clothes in image3"): a picture = her first TWO pictures (her own picture, then her dataset's), then what she has on
     check("3.468.0 refs (a picture): her first two pictures (image 1, 2), then the picture of what she has on (image 3)", r.refs.length === 3 && r.refs[0].url === "/api/characters/" + encodeURIComponent(NAME) + "/file/mia.png" && r.refs[0].role === "person" && r.refs[1].role === "person" && /a01\.png/.test(r.refs[1].url) && r.refs[2].role === "clothing" && /bikini\.png/.test(r.refs[2].url)
-      && /the 27-year-old woman in image \u27e61\u27e7 \(image \u27e62\u27e7 is the same woman\)/.test(r.prompt) && /red bikini in image \u27e63\u27e7/.test(r.prompt), r.refs);
+      && /the 27-year-old woman \(face in image \u27e61\u27e7, body in image \u27e62\u27e7\)/.test(r.prompt) && /red bikini in image \u27e63\u27e7/.test(r.prompt), r.refs);
     const rv0 = S.refsFor(Ch.readProfile(NAME), L.load(dir, T0), { photo: "/api/characters/" + encodeURIComponent(NAME) + "/file/mia.png", photoName: "mia.png", from: "photo" }, undefined, T0, { kind: "video", shot: "selfie" });
     check("refs (a video): her picture, one more of her dataset, the clothing picture of what she has on - all subject 1",
       rv0.length === 3 && rv0[0].url === "/api/characters/" + encodeURIComponent(NAME) + "/file/mia.png" && rv0[0].role === "person"

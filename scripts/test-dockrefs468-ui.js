@@ -64,7 +64,7 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     check("📷 asked with your mug as YOUR picture (never hers)", asks[0] && asks[0].yours.length === 1 && /mug/.test(asks[0].yours[0].name + asks[0].yours[0].desc), asks[0]);
     check("the shot's pictures: image 1, 2 = her first two pictures, image 3 = the LONG red dress (by its id)", g1.refs.length === 3 && g1.refs[0].name === "a01.png" && g1.refs[1].name === "a02.png" && g1.refs[2].role === "clothing" && g1.refs[2].name === longPic.file, [g1.refs, longPic && longPic.file]);
     check("the prompt: \"the young woman in image 1 (image 2 is the same woman) wearing the red dress in image 3\" … your mug is image 4",
-      /the young woman in image 1 \(image 2 is the same woman\) wearing the red dress in image 3/.test(g1.t) && /mug in image 4/.test(g1.t) && !/\u27e6/.test(g1.t), g1.t);
+      /the young woman \(face in image 1, body in image 2\) wearing the red dress in image 3/.test(g1.t) && /mug in image 4/.test(g1.t) && !/\u27e6/.test(g1.t), g1.t);
     const dock = await ev(() => refs.map((r) => ({ name: r.file && r.file.name, shot: !!r.charShot })));
     check("the reference docker SHOWS them: her two + the dress first, your mug after", dock.length === 4 && dock.slice(0, 3).every((x) => x.shot) && dock[0].name === "a01.png" && dock[1].name === "a02.png" && dock[3].name === "mug.png" && !dock[3].shot, dock);
     check("…the tray draws all four", await ev(() => document.querySelectorAll("#tray .slot img").length) === 4 || await ev(() => mode === "t2va"), await ev(() => document.querySelectorAll("#tray .slot img").length));

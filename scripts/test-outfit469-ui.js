@@ -85,7 +85,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("📷: image 1, 2 her; 3 jeans; 4 shirt; 5 kitchen; 6 fridge; 7 dog; 8 the pose (sitting cross-legged)",
       g.refs.map((x) => x.role).join() === "person,person,clothing,clothing,environment,object,object,pose", g.refs);
     check("the prompt: \"… wearing the blue jeans in image 3 and the red shirt in image 4 … kitchen in image 5 … fridge in image 6 … dog in image 7 … image 8\"",
-      /in image 1 \(image 2 is the same woman\) wearing the blue jeans in image 3 (?:\(faded\) )?and the red shirt in image 4/.test(g.t) && /blue jeans \(faded\) and the red shirt \(cotton\)/.test(g.t) && /kitchen in image 5/.test(g.t) && /fridge in image 6/.test(g.t) && /dog in image 7/.test(g.t) && /image 8/.test(g.t), g.t);
+      /\(face in image 1, body in image 2\) wearing the blue jeans in image 3 (?:\(faded\) )?and the red shirt in image 4/.test(g.t) && /blue jeans \(faded\) and the red shirt \(cotton\)/.test(g.t) && /kitchen in image 5/.test(g.t) && /fridge in image 6/.test(g.t) && /dog in image 7/.test(g.t) && /image 8/.test(g.t), g.t);
     check("…your mug (yours, after hers) is image 9", /mug in image 9/.test(g.t) && !/\u27e6/.test(g.t), g.t);
     const dock = await ev(() => refs.map((r) => (r.file && r.file.name) + (r.charShot ? "*" : "")));
     check("the reference docker shows all 8 of hers first, then your mug (9)", dock.length === 9 && dock.slice(0, 8).every((x) => x.endsWith("*")) && dock[8] === "mug.png", dock);

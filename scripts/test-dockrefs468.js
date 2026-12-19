@@ -51,8 +51,8 @@ const rd = (...a) => fs.readFileSync(path.join(ROOT, ...a), "utf8");
     // ---- 3. the words: "girl in image1 wearing clothes in image3"
     const r = await S.prompt(core, { name: NAME, kind: "image", turns: [], complete: async () => ({ ok: true, text: "NOW: getting ready\nSAY: Like it?\nPROMPT: a selfie of a young woman in a short blue dress in the hallway, smiling" }) });
     check("a shot's prompt: the woman in image ⟦1⟧ (image ⟦2⟧ is the same woman) wearing the red dress in image ⟦3⟧ - her blue dress gone",
-      /the young woman in image \u27e61\u27e7 \(image \u27e62\u27e7 is the same woman\)/.test(r.prompt) && /red dress in image \u27e63\u27e7/.test(r.prompt) && !/blue/.test(r.prompt) && r.refs.length === 3 && r.refs[2].role === "clothing", { prompt: r.prompt, refs: r.refs });
-    check("…resolved for the dock (hers first): image 1, image 2, image 3", /the young woman in image 1 \(image 2 is the same woman\)[\s\S]*red dress in image 3/.test(N.resolve(r.prompt, { 1: 1, 2: 2, 3: 3 })), N.resolve(r.prompt, { 1: 1, 2: 2, 3: 3 }));
+      /the young woman \(face in image \u27e61\u27e7, body in image \u27e62\u27e7\)/ /* 3.473.0: face + body */.test(r.prompt) && /red dress in image \u27e63\u27e7/.test(r.prompt) && !/blue/.test(r.prompt) && r.refs.length === 3 && r.refs[2].role === "clothing", { prompt: r.prompt, refs: r.refs });
+    check("…resolved for the dock (hers first): image 1, image 2, image 3", /the young woman \(face in image 1, body in image 2\)[\s\S]*red dress in image 3/.test(N.resolve(r.prompt, { 1: 1, 2: 2, 3: 3 })), N.resolve(r.prompt, { 1: 1, 2: 2, 3: 3 }));
     // YOUR pictures (in the dock) - after hers now
     const ry = await S.prompt(core, { name: NAME, kind: "image", turns: [], yours: [{ n: 1, name: "cup.png", desc: "a blue mug", role: "object" }],
       complete: async () => ({ ok: true, text: "NOW: coffee\nSAY: Morning!\nPROMPT: a selfie of a woman holding the mug from <Picture 1> in the kitchen" }) });
@@ -61,7 +61,7 @@ const rd = (...a) => fs.readFileSync(path.join(ROOT, ...a), "utf8");
     check("a picture that did not load: its words stay, its number goes (and \"(image 2 is the same woman)\" too)", N.resolve(r.prompt, { 1: 1, 3: 2 }).includes("young woman in image 1 wearing") && N.resolve(r.prompt, { 1: 1, 3: 2 }).includes("red dress in image 2"), N.resolve(r.prompt, { 1: 1, 3: 2 }));
     const rs = await S.prompt(core, { name: NAME, kind: "image", turns: [], complete: async () => ({ ok: true, text: "NOW: home\nSAY: Hi!\nPROMPT: a selfie of a girl sitting on the couch, smiling" }) });
     check("its words never said the clothes: \"the girl in image 1 (image 2 is the same girl) wearing the red dress in image 3 sitting on the couch\"",
-      /^a selfie of the girl in image 1 \(image 2 is the same girl\) wearing the red dress in image 3 sitting on the couch/.test(N.resolve(rs.prompt, { 1: 1, 2: 2, 3: 3 })), N.resolve(rs.prompt, { 1: 1, 2: 2, 3: 3 }));
+      /^a selfie of the girl \(face in image 1, body in image 2\) wearing the red dress in image 3 sitting on the couch[\s\S]*The face exactly as in image 1\. The body exactly as in image 2 - keep both the same\./.test(N.resolve(rs.prompt, { 1: 1, 2: 2, 3: 3 })), N.resolve(rs.prompt, { 1: 1, 2: 2, 3: 3 }));
     check("no words for her at all: \"The person is the one in image 1 and image 2.\"", N.resolve(N.number("Smiling at the camera.", [{ role: "person" }, { role: "person" }]), { 1: 1, 2: 2 }) === "Smiling at the camera. The person is the one in image 1 and image 2.");
 
     // ---- 4. the page's copy + numbering
@@ -72,7 +72,7 @@ const rd = (...a) => fs.readFileSync(path.join(ROOT, ...a), "utf8");
     check("the page's picResolve = lib/picNumbers.js resolve on every case", cases.every(([a, m]) => page(a, m) === N.resolve(a, m)), cases.map(([a, m]) => [page(a, m), N.resolve(a, m)]));
     const nfn = src.slice(src.indexOf("  function numbered(prompt, list, only) {"), src.indexOf("  /* 3.468.0: her pictures shown"));
     const numbered = vm.runInNewContext(fn + nfn + "; numbered", { yoursNow: () => [{ n: 1 }] });
-    check("the page: hers numbered first (srvIdx order), yours after them", numbered(ry.prompt, [{ srvIdx: 1 }, { srvIdx: 2 }, { srvIdx: 3 }], false).includes("mug in image 4") && numbered(r.prompt, [{ srvIdx: 1 }, { srvIdx: 2 }, { srvIdx: 3 }], false).includes("young woman in image 1 (image 2 is the same woman)"));
+    check("the page: hers numbered first (srvIdx order), yours after them", numbered(ry.prompt, [{ srvIdx: 1 }, { srvIdx: 2 }, { srvIdx: 3 }], false).includes("mug in image 4") && numbered(r.prompt, [{ srvIdx: 1 }, { srvIdx: 2 }, { srvIdx: 3 }], false).includes("young woman (face in image 1, body in image 2)"));
     check("…shown in the reference docker before it is sent (H3Refs.putShot), and yoursNow never counts them as yours", /showInDock\(j\.name, refs\);[\s\S]{0,200}if \(chain\) return chainVideo/.test(src) && /!r\.fromSelfie && !r\.charShot/.test(src));
     const IX = rd("static", "index.html");
     check("index.html H3Refs.putShot: the last shot's pictures out, these FIRST in the dock (copies, marked charShot)", /putShot: \(name, list\) => \{[\s\S]{0,300}refs\[i\]\.charShot[\s\S]{0,600}charShot: String\(name \|\| ""\)[\s\S]{0,80}refs\.unshift\(\.\.\.mine\)/.test(IX));
