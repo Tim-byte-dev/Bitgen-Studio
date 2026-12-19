@@ -15885,6 +15885,17 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🌍 Environments - locations and what is in them, for every character's shots (3.462.0)
+
+- ☰ menu docker ▸ 🌍 Environments: 📍 Locations, 🎒 Assets, 🧍 People (extras), 🐾 Animals, 🚗 Vehicles - each with a name, notes and up to
+  8 pictures (👁 lets the vision model describe one). A location lists what is Here: ＋ add from the library, or ＋ a new one made there.
+- One library for every character. A character at a library location (its day, or it goes there in a talk: "we're at Ocean Grill")
+  is shot there: its model is told the place and what is in it, the location's picture rides as the environment reference, and a
+  thing there rides only when it is in view - the shot or its line names it ("look at the octopus"). It looks at it, feeds it, talks
+  with the waiter.
+- 🙂 Character skin: the references of the person are your own pictures first (never its earlier AI shots), and the skin words ask
+  for real texture and a matte finish.
+
 ## 📍 Characters' shots: where they are, their things in use, their own clothes - and hand-offs with a note (3.461.0)
 
 - A selfie or video of a character is taken where its day says it is - else at home - and the prompt says the place; its 🏠 / room /

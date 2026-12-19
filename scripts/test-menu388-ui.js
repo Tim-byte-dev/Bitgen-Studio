@@ -42,7 +42,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       m1.role === "menu" && m1.head === "Calendar" && m1.items.join("|") === "▲Move up|▼Move down|🖌Style it in theme edit… (icon, colours)|✕Remove \"Calendar\"", m1);
     await p.locator('#mdMenu [data-act="remove"]').click(); await p.waitForTimeout(300);
     const k1 = await keys(), h1 = await ev(() => document.getElementById("sf-menudock").offsetHeight);
-    check("✕ Remove: Calendar is out, the others stay in order, and the floating docker shrinks to its buttons", !k1.includes("dock:calendardock") && k1.length === 9 && h1 < h0 - 30 && !(await ev(() => document.getElementById("mdMenu"))), { k1, h0, h1 });
+    check("✕ Remove: Calendar is out, the others stay in order, and the floating docker shrinks to its buttons", !k1.includes("dock:calendardock") && k1.length === (await ev(() => H3MenuDock.DEFAULT.length)) - 1 && /* 3.462.0: + 🌍 */ h1 < h0 - 30 && !(await ev(() => document.getElementById("mdMenu"))), { k1, h0, h1 });
     // right-click the empty space under the buttons
     const spot = await ev(() => { const c = document.getElementById("mdCol"), r = c.getBoundingClientRect(), bs = c.querySelectorAll(".mdbtn"), l = bs[bs.length - 1].getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(l.bottom + 10), h: Math.round(r.bottom - l.bottom) }; });
     await p.mouse.click(spot.x, spot.y, { button: "right" });

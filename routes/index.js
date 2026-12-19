@@ -291,6 +291,7 @@ function mount(app) {
   require("./rig").mount(app);
   require("./amt").mount(app);         // 3.11.0: ✍ Continue - the Anticipatory Music Transformer writes the next bars of a note clip (lib/amtAddon.js)
   require("./layerScene").mount(app);  // 3.14.0: 🏞 Scene in Layers - the LLM plans a scene as separate layers (lib/layerScene.js)
+  require("./envLibrary").mount(app);   // 3.462.0: 🌍 shared locations and their things for every character's shots (lib/envLibrary.js)
   require("./calendar").mount(app);    // 3.381.0: 📅 bitGen's own calendar (lib/calendarStore.js - plain .ics files in calendar/)
   require("./maps").mount(app);        // 3.395.0: 🗺 routes, distances, buses for the characters (lib/maps.js)
   require("./phoneLogs").mount(app);   // 3.406.0: 💬 texts + 📞 calls from the bitGen app (before ./phone - its DELETE /api/phone/:id)

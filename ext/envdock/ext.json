@@ -1,0 +1,9 @@
+{
+  "id": "envdock",
+  "name": "Environments",
+  "order": 94,
+  "html": "dock.html",
+  "scripts": [
+    "envdock.js"
+  ]
+}

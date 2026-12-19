@@ -43,11 +43,11 @@
 (function (root) {
   "use strict";
   /** the first ten (Tim's list, his order) */
-  const DEFAULT = ["dock:comfydock", "win:negprompt", "win:modelmgr", "win:loratrain", "dock:ueviewdock", "dock:roomdock", "dock:calendardock", "win:rgen", "btn:tDG", "btn:tVoice"];
+  const DEFAULT = ["dock:comfydock", "win:negprompt", "win:modelmgr", "win:loratrain", "dock:ueviewdock", "dock:roomdock", "dock:calendardock", "dock:envdock", "win:rgen", "btn:tDG", "btn:tVoice"];   // 3.462.0: + 🌍 Environments
   /** the icon and name of the dockers bitGen knows (anything else: the icon its own button / title starts with, else its first letter) */
   const KNOWN = {
     "dock:comfydock": ["🕸", "ComfyUI"], "win:negprompt": ["⛔", "Negative prompt"], "win:modelmgr": ["🧩", "Model manager"], "win:loratrain": ["🎓", "LoRA & fine-tune trainer"],
-    "dock:ueviewdock": ["🎮", "Unreal View"], "dock:roomdock": ["👥", "Room"], "dock:calendardock": ["📅", "Calendar"], "win:rgen": ["🖥", "GPU"], "btn:tDG": ["▣", "Docker"],
+    "dock:ueviewdock": ["🎮", "Unreal View"], "dock:roomdock": ["👥", "Room"], "dock:calendardock": ["📅", "Calendar"], "dock:envdock": ["🌍", "Environments"], "win:rgen": ["🖥", "GPU"], "btn:tDG": ["▣", "Docker"],
     "btn:tVoice": ["🎙", "Voice chat"], "dock:promptdock": ["✍", "Prompt"], "dock:timelinedock": ["🎞", "Timeline"], "dock:videodock": ["🎬", "StoryBoard"],
     "dock:previewdock": ["👁", "Preview"], "dock:consoledock": ["🖳", "Console"], "dock:musicdock": ["🎵", "Music"], "dock:imageeditdock": ["🖼", "Image editor"],
     "dock:sfxdock": ["🔊", "SFX"], "dock:chatdock": ["💬", "Prompt chat"], "dock:synthdock": ["🎹", "Edit Booth"], "dock:codedock": ["💻", "Code"], "dock:maildock": ["✉", "Mail"],
@@ -139,7 +139,14 @@
   let mo = null;
 
   /* ---- the list Tim keeps */
-  function load() { let L = null; try { L = JSON.parse(root.localStorage.getItem(LSK) || "null"); } catch (e) { L = null; } return Array.isArray(L) ? cleanList(L) : DEFAULT.slice(); }
+  function load() {
+    let L = null; try { L = JSON.parse(root.localStorage.getItem(LSK) || "null"); } catch (e) { L = null; }
+    if (!Array.isArray(L)) return DEFAULT.slice();
+    // 3.462.0 (Tim: "put the button in the menu icon only docker"): 🌍 Environments joins a menu kept from before, once (after 📅) - taken
+    // out by hand later, it stays out
+    try { if (!root.localStorage.getItem(LSK + ".env462")) { root.localStorage.setItem(LSK + ".env462", "1"); if (!L.includes("dock:envdock")) { const at = L.indexOf("dock:calendardock"); L.splice(at >= 0 ? at + 1 : L.length, 0, "dock:envdock"); root.localStorage.setItem(LSK, JSON.stringify(L)); } } } catch (e) { /* private window */ }
+    return cleanList(L);
+  }
   function store(L) { list = cleanList(L); try { root.localStorage.setItem(LSK, JSON.stringify(list)); } catch (e) { /* private window */ } rebuild(); }
 
   /* ---- what the page has now */

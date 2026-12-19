@@ -24,7 +24,7 @@ check("every docker bitGen ships has a known icon + name (the extension dockers 
   fs.readdirSync(path.join(ROOT, "ext")).filter((d) => /dock$/.test(d) && !M.KNOWN["dock:" + d]));
 const L0 = M.DEFAULT.slice();
 check("removeKey takes one out, the rest in order", M.removeKey(L0, "dock:calendardock").join() === L0.filter((x) => x !== "dock:calendardock").join());
-check("addKey adds at the bottom - never twice, never a bad key", M.addKey(L0, "dock:maildock").slice(-1)[0] === "dock:maildock" && M.addKey(L0, "dock:comfydock").length === 10 && M.addKey(L0, "nonsense").length === 10);
+check("addKey adds at the bottom - never twice, never a bad key", M.addKey(L0, "dock:maildock").slice(-1)[0] === "dock:maildock" && M.addKey(L0, "dock:comfydock").length === L0.length && M.addKey(L0, "nonsense").length === L0.length);
 check("moveKey: up / down one; not past either end", M.moveKey(L0, "win:negprompt", -1)[0] === "win:negprompt" && M.moveKey(L0, "dock:comfydock", -1).join() === L0.join() && M.moveKey(L0, "btn:tVoice", 1).join() === L0.join() && M.moveKey(L0, "dock:comfydock", 1)[1] === "dock:comfydock");
 check("cleanList: drops repeats and bad keys (a list kept from before is read safely)", M.cleanList(["dock:a", "dock:a", 5, "zz", "win:b"]).join() === "dock:a,win:b" && M.cleanList(null).length === 0);
 check("each button has an id of its own for theme edit (#md_<key>) and class mdbtn (+ mdon while lit)", M.idOf("dock:calendardock") === "md_dock_calendardock" && /class="mdbtn on mdon"/.test(M.itemHtml({ key: "dock:x", icon: "X", title: "X" }, true, "")) && /class="mdbtn"/.test(M.itemHtml({ key: "dock:x", icon: "X", title: "X" }, false, "")));

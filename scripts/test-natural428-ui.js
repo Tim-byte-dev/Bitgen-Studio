@@ -25,12 +25,12 @@ const getj = async (p) => (await fetch(URL_ + p)).json();
     const r = await post("/api/genimage", { prompt: P, style_id: st.id, character: NAME, batch: 1, negative: "blurry" });
     if (r.id) ids.push(r.id);
     const j = r.id ? await getj("/api/jobs/" + encodeURIComponent(r.id)) : {}, pr = String((j.params || j).prompt || ""), ng = String((j.params || j).negative || "");
-    check("a render for her: no rosy cheeks, no blushing in the prompt that is queued; natural skin asked for", !!r.id && !/rosy|blush/i.test(pr) && /natural even skin tone/.test(pr) && /smiling/.test(pr), [r, pr]);
+    check("a render for her: no rosy cheeks, no blushing in the prompt that is queued; natural skin asked for", !!r.id && !/rosy|blush/i.test(pr) && /matte natural skin/.test(pr) && /smiling/.test(pr), [r, pr]);
     check("…its negative: what was there + the blush words", /^blurry, blush, blushing, flushed face, red cheeks, rosy cheeks, red nose/.test(ng), ng);
     const r2 = await post("/api/genimage", { prompt: P, style_id: st.id, batch: 1 });
     if (r2.id) ids.push(r2.id);
     const j2 = r2.id ? await getj("/api/jobs/" + encodeURIComponent(r2.id)) : {}, pr2 = String((j2.params || j2).prompt || "");
-    check("the same prompt with no character in it is left as it is", !!r2.id && /rosy cheeks, blushing slightly/.test(pr2) && !/natural even skin tone/.test(pr2), pr2);
+    check("the same prompt with no character in it is left as it is", !!r2.id && /rosy cheeks, blushing slightly/.test(pr2) && !/matte natural skin/.test(pr2), pr2);
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
   for (const id of ids) { try { await post("/api/jobs/" + encodeURIComponent(id) + "/cancel"); } catch (e) { /* fine */ } }
   try { Ch.remove(NAME); } catch (e) { /* gone */ }

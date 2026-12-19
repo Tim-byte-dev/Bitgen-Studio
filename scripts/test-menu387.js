@@ -13,8 +13,8 @@ const rd = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
 const M = require(path.join(ROOT, "static", "menudock.js"));
 
 check("ten items in Tim's order: ComfyUI, Negative, Models, LoRA, Unreal View, Room, Calendar, GPU, Docker, Voice (3.388.0: keys dock: / win: / btn:)",
-  M.DEFAULT.join() === "dock:comfydock,win:negprompt,win:modelmgr,win:loratrain,dock:ueviewdock,dock:roomdock,dock:calendardock,win:rgen,btn:tDG,btn:tVoice", M.DEFAULT);
-check("…each with bitGen's icon and the docker's name", M.DEFAULT.map((k) => M.KNOWN[k][0] + M.KNOWN[k][1]).join("|") === "🕸ComfyUI|⛔Negative prompt|🧩Model manager|🎓LoRA & fine-tune trainer|🎮Unreal View|👥Room|📅Calendar|🖥GPU|▣Docker|🎙Voice chat");
+  M.DEFAULT.join() === "dock:comfydock,win:negprompt,win:modelmgr,win:loratrain,dock:ueviewdock,dock:roomdock,dock:calendardock,dock:envdock,win:rgen,btn:tDG,btn:tVoice", M.DEFAULT);
+check("…each with bitGen's icon and the docker's name", M.DEFAULT.map((k) => M.KNOWN[k][0] + M.KNOWN[k][1]).join("|") === "🕸ComfyUI|⛔Negative prompt|🧩Model manager|🎓LoRA & fine-tune trainer|🎮Unreal View|👥Room|📅Calendar|🌍Environments|🖥GPU|▣Docker|🎙Voice chat");
 check("…and those ids exist in the app (the extension dockers, the SecFloat windows, the buttons)",
   ["comfydock", "ueviewdock", "roomdock", "calendardock"].every((d) => fs.existsSync(path.join(ROOT, "ext", d, "ext.json")))
   && /id: "negprompt"/.test(rd("static", "negprompt.js")) && /id: "modelmgr"/.test(rd("static", "modelmgr.js")) && /id: "loratrain"/.test(rd("static", "loratrain.js"))
