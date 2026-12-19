@@ -55,7 +55,7 @@ ok(P("in the kitchen, then we're at the beach") === "beach", "the LAST place it 
     const sh = await S.prompt(core, { name: NM, kind: "image", now: T(9, 40), turns: [{ role: "user", content: "send me a selfie" }], complete: async (o) => { ask = o.messages[0].content; return { ok: true, text: "NOW: in the kitchen\nSAY: here!\nPROMPT: a selfie of a 30-year-old woman in a red satin dress in her white-tiled kitchen, the fridge open behind her" }; } });
     ok(/RIGHT NOW: you are in the kitchen[^\n]*wearing Red dress[^\n]*Fridge \(open\)/.test(ask), "a 🤳: its ask has RIGHT NOW (the kitchen, the red dress, the fridge open)", ask.split("RIGHT NOW")[1]);
     d = D.today(dir, T(9, 41));
-    ok(sh.ok && d.lines.some((l) => /^09:40  🤳 a selfie in the kitchen/.test(l)) && /red satin dress/.test((d.now.scene || {}).text || ""), "…the shot into the day: the log line, and its scene kept for the next one", d);
+    ok(sh.ok && d.lines.some((l) => /^09:40  🤳 a selfie in the kitchen/.test(l)) && /red dress/.test((d.now.scene || {}).text || "") /* 3.464.3: the wardrobe line's words */, "…the shot into the day: the log line, and its scene kept for the next one", d);
     await talk("let's go to the beach", "Yes! Grabbing my bag.", T(10, 0));
     ok(D.today(dir, T(10, 1)).now.where.place === "kitchen", "\"let's go to the beach\" is a plan - still in the kitchen");
     await talk("we're here", "We're at the beach! The sand is so warm.", T(10, 40));

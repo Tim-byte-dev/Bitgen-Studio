@@ -15885,6 +15885,18 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 👗 The prompt says the wardrobe picture's words · 🔢 each reference named by its picture number (3.464.3)
+
+- What a character wears is said in ONE way everywhere: its wardrobe line + the description under that line's picture (👁 or typed) -
+  "wearing the red dress (a long red satin slip dress with thin straps)". Its model is told exactly that; any other clothes its words make
+  up (another dress, another colour, "with white polka dots") are swapped for it - photo and video, prompt and first frame. Naming another
+  line of its wardrobe still changes into that one.
+- Note: a picture style that takes no reference pictures (Krea 2 - text to image only) can't show the dress's picture either; give the
+  character an edit style (qwen2_1, Qwen Image 2.1 edit) in 🎨 Their model.
+- Every reference picture of a character's shot is named by its number in the words: "the woman from picture 1 wearing the red dress from
+  picture 2 sitting on the lounge suite from picture 3 in the lounge room from picture 4" - after your own reference pictures when
+  there are some (they go first); a picture that did not load is not named.
+
 ## 🚶 Moving around the same place - no "how should we go" (3.464.2)
 
 - "Let's go to the kitchen", "let's go out the back", a part of the 🌍 location it is at - the character just goes: no question, no trip

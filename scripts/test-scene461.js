@@ -35,12 +35,16 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
 
     // ---- 2. the wardrobe only
     const red = { id: "w1", label: "Red dress - long satin" };
+    // 3.464.3: every clothes phrase = the ONE description of what it has on (it kept "a dress" phrases before - another dress than the picture)
     check("onlyWardrobe: clothes its words made up (white t-shirt and blue jeans) -> what it has on, from its wardrobe",
-      L.onlyWardrobe("a selfie of a woman in a white t-shirt and blue jeans, smiling in her kitchen", red) === "a selfie of a woman wearing Red dress, long satin, smiling in her kitchen");
-    check("onlyWardrobe: what it has on is kept as the words say it; no clothes in the words = untouched",
-      L.onlyWardrobe("a woman wearing her red satin dress in the kitchen", red) === "a woman wearing her red satin dress in the kitchen" && L.onlyWardrobe("a woman in the park", red) === "a woman in the park");
+      L.onlyWardrobe("a selfie of a woman in a white t-shirt and blue jeans, smiling in her kitchen", red) === "a selfie of a woman wearing the red dress, long satin, smiling in her kitchen", L.onlyWardrobe("a selfie of a woman in a white t-shirt and blue jeans, smiling in her kitchen", red));
+    check("onlyWardrobe: a phrase that says it word for word stays; another dress (a short blue one) is swapped; no clothes = untouched",
+      L.onlyWardrobe("a woman wearing the red dress, long satin in the kitchen", red) === "a woman wearing the red dress, long satin in the kitchen" && L.onlyWardrobe("a woman in a short blue dress in the kitchen", red) === "a woman wearing the red dress, long satin in the kitchen" && L.onlyWardrobe("a woman in the park", red) === "a woman in the park");
     const two = L.onlyWardrobe("a woman in a grey hoodie and a leather jacket, smiling", red);
-    check("onlyWardrobe: two made-up garments go, what it has on said once", two === "a woman wearing Red dress, long satin, smiling", two);
+    check("onlyWardrobe: two made-up garments go, what it has on said once", two === "a woman wearing the red dress, long satin, smiling", two);
+    const wt = L.wornText({ text: "Red dress - long satin" }, [{ looks: "" }, { looks: "a long red satin slip dress with thin straps." }]);
+    check("wornText: the wardrobe line + the description under its picture; no description = the line", wt === "red dress (a long red satin slip dress with thin straps)" && L.wornText({ text: "Red dress - long satin" }, []) === "red dress, long satin", wt);
+    check("onlyWardrobe with the picture's words: another dress -> exactly the picture's description", L.onlyWardrobe("a woman in a short blue dress", red, wt) === "a woman wearing the red dress (a long red satin slip dress with thin straps)");
 
     // ---- 3. the hand-off note
     const SAM = { name: "Sam Lee", speaks: "Sam" }, KEV = { name: "Kevin Smith", speaks: "Kev", specialty: "graphic designer" };

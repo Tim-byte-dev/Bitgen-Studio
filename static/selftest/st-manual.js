@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.464.3", "pic-numbers", "test-picnums4643 checks the numbers and the page's copy; a real edit model reading them - for a person");
+  M("3.464.3", "worn-words", "test-worn4643 checks the ask and the prompt with a stand-in LLM; a real model's words - for a person");
   M("3.464.2", "moves-within", "test-moves4642 checks the moves and the sensible way; a real talk - for a person");
   M("3.464.1", "talk-menu", "test-talkmenu4641-ui right-clicks the dropdown; for a person");
   M("3.464.1", "env-scroll", "test-env463-ui checks the docker fits the window and its editor scrolls; the look on Tim's screen - for a person");

@@ -26,9 +26,9 @@ check("parse(): no FRAME -> empty (the server writes a still of the same shot)",
     const LLM = (t) => async () => ({ ok: true, text: t });
     const v = await S.prompt(core, { name: NAME, kind: "video", shot: "selfie", complete: LLM("NOW: nothing\nSAY: Look!\nFRAME: a selfie of a 29-year-old woman on a jetty at dusk, phone at arm's length\nPROMPT: a 29-year-old woman films a selfie video on a jetty, she waves and says \"hi Tim\"") });
     check("prompt() for 🎥: the frame (the photo first) with her look + 'Always the same', the video prompt, and the picture references for the photo",
-      v.ok && /^a selfie of a 29-year-old woman on a jetty at dusk/.test(v.frame) && /Always the same/.test(v.frame) && /films a selfie video on a jetty/.test(v.prompt) && Array.isArray(v.frameRefs) && v.frameRefs.length >= 1 && v.frameRefs[0].role, v);
+      v.ok && /^a selfie of (?:a|the) 29-year-old woman(?: from picture \u27e61\u27e7)? on a jetty at dusk/.test(v.frame) /* 3.464.3: its picture by number */ && /Always the same/.test(v.frame) && /films a selfie video on a jetty/.test(v.prompt) && Array.isArray(v.frameRefs) && v.frameRefs.length >= 1 && v.frameRefs[0].role, v);
     const f = await S.prompt(core, { name: NAME, kind: "video", shot: "photo", complete: LLM("SAY: Rolling!\nPROMPT: a 29-year-old woman is filmed by a friend on a jetty") });
-    check("📹 with no FRAME from the LLM: a still of the same shot - Tim's photo of her (a friend's, a few metres away)", /^a photo of a 29-year-old/.test(f.frame) && /taken by a friend/.test(f.frame) && /filmed by a friend/.test(f.prompt), f.frame);
+    check("📹 with no FRAME from the LLM: a still of the same shot - Tim's photo of her (a friend's, a few metres away)", /^a photo of (?:a|the) 29-year-old/.test(f.frame) && /taken by a friend/.test(f.frame) && /filmed by a friend/.test(f.prompt), f.frame);
     const i = await S.prompt(core, { name: NAME, kind: "image", complete: LLM("SAY: Hi\nPROMPT: a selfie of a woman") });
     check("🤳 (a picture): no frame, no frameRefs - as before", i.ok && i.frame === undefined && i.frameRefs === undefined);
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }

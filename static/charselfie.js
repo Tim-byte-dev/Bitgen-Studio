@@ -108,13 +108,14 @@
     // like FastH3 Omni: its pictures straight in as references, ref2va, no photo first - Tim: "i think it is just making another picture")
     const chain = k === "video" && !!j.frame && j.chain !== false;
     if (k === "video" && !chain && photoRow) { if (H.forget) H.forget(photoRow); else H.drop(photoRow, "no photo first - this video model works from the reference pictures"); }   // 3.450.2: gone, not "failed"
-    for (const r of (chain && Array.isArray(j.frameRefs) ? j.frameRefs : Array.isArray(j.refs) ? j.refs : []).slice(0, 4)) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role || "person"; one.why = r.why || ""; if (r.subject) one.subject = r.subject;   /* 3.422.0: a thing / a place = another subject */ refs.push(one); } }
+    for (const [ri, r] of (chain && Array.isArray(j.frameRefs) ? j.frameRefs : Array.isArray(j.refs) ? j.refs : []).slice(0, 4).entries()) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role || "person"; one.why = r.why || ""; one.srvIdx = ri + 1;   /* 3.464.3: its ⟦k⟧ in the words */ if (r.subject) one.subject = r.subject;   /* 3.422.0: a thing / a place = another subject */ refs.push(one); } }
     // 3.454.3: a video riding its RefMod takes only the pictures its prompt describes - no photo of it added (the RefMod is who it is); YOUR
     // own photo of it (📹) still leads
     if ((!refs.length && !j.refmodOnly) || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
     const ref = refs[0] || null;
     if (chain) return chainVideo(j, x, { refs, row, photoRow, H, icon });
     const once = { character: j.name, ref, refs, selfie: k };
+    j.prompt = numbered(j.prompt, refs, false);   // 3.464.3: ⟦k⟧ -> the picture number it will be
     if (k === "video" && j.chain === false && refs.length) once.mode = "ref2va";   // 3.450.0: its pictures as the references (yours first, 3.431.0)
     if (k === "video" && j.speech) { once.seconds = j.speech.seconds; if (j.speech.asked) once.asked = true; }   // 3.446.0: as long as its line needs (3.454.4: or as Tim asked)
     if (x.onLook && j.look) x.onLook(j.look);
@@ -136,6 +137,23 @@
     try { const R = typeof refs !== "undefined" && Array.isArray(refs) ? refs : []; // eslint-disable-line no-undef
       return R.filter((r) => r && !r.fromSelfie && !(root.RefRoles && root.RefRoles.isFrame && root.RefRoles.isFrame(r))).slice(0, 6).map((r, i) => ({ n: i + 1, name: String((r.file && r.file.name) || r.name || "").slice(0, 80), desc: String(r.desc || "").slice(0, 160), role: String(r.role === "other" ? (r.roleOther || "") : (r.role || "")).slice(0, 40) })); } catch (e) { return []; }
   }
+  /* 3.464.3 (Tim: "it should match the picture id ... the girl from picture 1 wearing dress in image(n) sitting on lounge in image(x)"):
+   * the server's ⟦k⟧ (the k-th of ITS references - lib/picNumbers.js) -> the number the picture will have when Generate sends it: your
+   * own reference pictures go first (runGenerate pushes these after the dock's - none when only: true), then these in this order; one
+   * that did not load = its "from picture ⟦k⟧" taken out. The same rules as lib/picNumbers.js resolve() (scripts/test-picnums4643.js). */
+  function picResolve(prompt, map) {
+    const M = map || {};
+    return String(prompt || "")
+      .replace(/\s*The (?:person|[^.]{1,60}) is the one from picture \u27e6(\d+)\u27e7\./g, (x, k) => (M[k] ? x : ""))
+      .replace(/from picture \u27e6(\d+)\u27e7/g, (x, k) => (M[k] ? "from picture " + M[k] : "\u0000"))
+      .replace(/\s*\u0000/g, "").replace(/\s{2,}/g, " ").trim();
+  }
+  function numbered(prompt, list, only) {
+    if (!/\u27e6\d+\u27e7/.test(String(prompt || ""))) return prompt;
+    let before = 0; try { before = only ? 0 : (typeof refs !== "undefined" && Array.isArray(refs) ? refs.length : 0); } catch (e) { before = 0; } // eslint-disable-line no-undef
+    const map = {}; (list || []).forEach((r, i) => { if (r && r.srvIdx) map[r.srvIdx] = before + i + 1; });
+    return picResolve(prompt, map);
+  }
   function vsNow() { try { const e = doc.getElementById("videoStyleSel"); return e ? String(e.value || "") : ""; } catch (e) { return ""; } }
   function ovrNow() { try { return !!(root.H3Basic && root.H3Basic.collect && root.H3Basic.collect().override); } catch (e) { return false; } }
   async function chainVideo(j, x, c) {
@@ -152,6 +170,7 @@
       try { await root.generateFrom("video", j.prompt, { queue: true }); } finally { root.H3GenOnce = null; root.H3GenInto = null; }
       if (x.onNote) { try { x.onNote(`${icon} ${who}: the video now, from that photo (fl2va)`); } catch (e) { /* fine */ } }
     };
+    j.frame = numbered(j.frame, refs, false);   // 3.464.3: its photo's pictures by number
     pending.push({ text: j.frame, gm: "image", at: Date.now(), name: j.name, shot: "frame", say: j.say,
       onMedia: (outs) => { const pics = (outs || []).filter((n) => /\.(png|jpe?g|webp)$/i.test(n)); if (x.onMedia && pics.length) x.onMedia(pics); step2(pics[0] || ""); },
       onFail: (why) => { if (row) H.drop(row, "the photo " + (why || "failed") + " - no video"); } });
