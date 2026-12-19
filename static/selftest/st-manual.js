@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.474.0", "anyflow-h3", "test-anyflow474 checks the graph, the add-on and the converter on made-up weights; the real 2.8 GB file, the conversion with ComfyUI's torch and a real 4-step render - for a person with the card");
   M("3.473.0", "face-body", "test-facebody473 checks the words; whether the face and the body stay hers in a real render - for a person");
   M("3.472.0", "shot-steps", "test-steps472-ui runs the 4 steps with stand-ins; whether qwen2_1 really moves her into the place and keeps her face over 4 edits - for a person");
   M("3.471.0", "h3-photo-ref", "test-h3video471-ui with a stand-in LLM and no ComfyUI; a real MiniMax H3 render keeping her face from the photo and speaking in her voice - for a person");

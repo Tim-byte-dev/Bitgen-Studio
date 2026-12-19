@@ -114,6 +114,10 @@
       "label": "PlatoKeys - a lighter text encoder for a style"
     },
     {
+      "id": "anyflow2",
+      "label": "Video - AnyFlow 2 (MiniMax H3 in 4 steps; Settings ▸ Add-ons ▸ AnyFlow 2 downloads the LoRA and turns it into a ComfyUI one)"
+    },
+    {
       "id": "pih3",
       "label": "Video - pi-H3 (MiniMax H3 in 2 / 4 steps; Settings ▸ Add-ons ▸ π pi-H3)"
     }
@@ -259,6 +263,17 @@
       "dest": "comfy/loras/minimax-h3",
       "size": 310000000,
       "for": "Quality ▸ Pika Turbo at 4 steps when the 8-step HD file is not there (3.159.0)"
+    },
+    {
+      "id": "anyflow2_h3_ref2va",
+      "group": "anyflow2",
+      "label": "AnyFlow 2 H3 Ref2VA LoRA (4 steps, NVIDIA - the .pt is turned into a ComfyUI LoRA after the download, then deleted)",
+      "repo": "dc-ai/AnyFlow2-LoRA-Collections",
+      "file": "H3-Ref2VA-33B/AnyFlow2-H3-Ref2VA-33B-4step.pt",
+      "as": "AnyFlow2-H3-Ref2VA-33B-4step.pt",
+      "dest": "comfy/anyflow2",
+      "size": 2780000000,
+      "for": "the H3 AnyFlow (4 steps) style - Settings ▸ Add-ons ▸ AnyFlow 2 (lib/anyflowAddon.js)"
     },
     {
       "id": "h3_turbo_ref",

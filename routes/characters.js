@@ -3444,6 +3444,10 @@ function mount(app) {
       ? "FastH3 Omni - ▶ renders every scene through ref2va on FastVideo's 8-step model "
         + "(pictures + sheets + voices + global prompt); scene n carries scene n-1's take as its video reference "
         + "(Settings ▸ Add-ons ▸ FastH3 Omni downloads the model)"
+      : name === extendVideo.ANYFLOW_STYLE                     // 3.474.0
+      ? "H3 AnyFlow (4 steps) - ▶ renders every scene through ref2va with the AnyFlow 2 LoRA in 4 steps "
+        + "(pictures + sheets + voices + global prompt); scene n carries scene n-1's take as its video reference "
+        + "(Settings ▸ Add-ons ▸ AnyFlow 2 downloads and converts the LoRA)"
       : name === extendVideo.REF_STYLE
       ? "H3_Video_Ref - ▶ renders every scene through ref2va "
         + "(pictures + sheets + voices + global prompt); scene n "

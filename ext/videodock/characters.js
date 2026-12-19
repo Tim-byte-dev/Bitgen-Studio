@@ -420,6 +420,8 @@
   var VD_FLOWS = [["MMH3_NativeAudio_MV", "Native audio · ref2va / fl2va"], ["H3_Video_Ref", "H3_Video_Ref"],
                   // 2.573.0: FastH3 Omni - the H3_Video_Ref flow on FastVideo's 8-step model (lib/extendVideo.REF_FLOWS)
                   ["FastH3 Omni", "FastH3 Omni · ref2va 8-step"],
+                  // 3.474.0: H3 AnyFlow - H3's own ref2va graph with NVIDIA's AnyFlow 2 4-step LoRA on (lib/anyflowAddon.js)
+                  ["H3 AnyFlow (4 steps)", "H3 AnyFlow · ref2va 4-step"],
                   // 2.338.0: LTX 2.5 - Tim's all-in-one canvas (lib/ltxScenes.js)
                   ["LTX25", "LTX 2.5 · text / first-last / lipsync"]];   // (3.186.0: H3_Viggle removed - Tim: "viggle gives poor results")
   var VD_FLOW_IDS = VD_FLOWS.map(function (f) { return f[0]; });
