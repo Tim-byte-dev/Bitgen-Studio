@@ -10378,6 +10378,7 @@ async function chatSend(text) {
         if (el && r.suggestions && r.suggestions.length && window.H3Assistant) H3Assistant.cards(el, r.suggestions, r.who);   // 3.382.0: ✓ / ✎ / ✗ cards
         if (el && r.replies && r.replies.length && window.H3Assistant) H3Assistant.mailCards(el, r.replies, r.who);   // 3.385.0: ✉ draft-a-reply cards
         if (el && r.sources && r.sources.length && window.H3Assistant) H3Assistant.sources(el, r.sources);   // 3.393.0: 🌐 where it came from
+        if (el && r.opened && r.opened.length && window.H3Assistant && H3Assistant.opened) H3Assistant.opened(el, r.opened);   // 3.459.0: 📎 the emails she opened
         if (el && r.maps && r.maps.length && window.H3Assistant && H3Assistant.maps) H3Assistant.maps(el, r.maps);   // 3.395.0: 🗺 the route
         if (el && r.report && window.H3Assistant && H3Assistant.report) { H3Assistant.report(el, r.report); H3Assistant.openReport(r.report); }   // 3.399.0: 📄 her report
         if (window.H3Roleplay && r.who) H3Roleplay.react(r.who, { reply: r.text, sfx: r.sfx || [], spoken: !!r.spoken });   // 3.447.0: spoken = said as it streamed   // 3.421.0: 🎭 its voice + its sounds

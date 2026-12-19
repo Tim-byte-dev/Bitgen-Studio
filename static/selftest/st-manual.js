@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.459.0", "sam-mail-attachments", "test-mailatt459 reads a bill PDF, a scanned PDF and a picture through stand-ins and test-mailatt459-ui shows the line and opens the PDF; Tim's real mail server and vision model - for a person");
   M("3.458.0", "docs-icon-boxes", "test-docs458-ui checks the icons, the names and the ✕ corner; how it looks to a person - for a person");
   M("3.458.0", "docs-hide-assets", "test-docs458 and test-docs458-ui run the ✕ / ↩ / 🗑 round trip; for a person only the feel");
   M("3.458.0", "pdf-edit", "test-docs458-ui types, draws, places a picture, turns / adds / deletes pages and reads the saved PDF back with pdf.js; another PDF reader on Tim's machine - for a person");

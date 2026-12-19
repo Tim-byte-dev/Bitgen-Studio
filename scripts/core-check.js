@@ -9,7 +9,7 @@
  *        🤳 selfie    test-selfie403-ui
  *        🎥 video     test-450-ui, test-length4544-ui
  *        🎨 Kevin     test-designnet445-ui, test-proof434-ui, test-docs455-ui, test-designsrc457-ui, test-docs458-ui
- *        🗂 Sam       test-calendar381-ui, test-assistant382-ui, test-brief384-ui
+ *        🗂 Sam       test-calendar381-ui, test-assistant382-ui, test-brief384-ui, test-mailatt459-ui
  *        🎬 render    test-basicsteps-ui
  *   prints one line per test and "CORE: n/m"; exits 1 when any fails. H3_URL points it at another running app. When it starts the app
  *   itself it runs on a CLEAN default project (projects/default moved aside, put back after - other tests leave things in it).
@@ -24,7 +24,7 @@ const PATHS = [
   ["🤳 selfie", ["test-selfie403-ui"]],
   ["🎥 video", ["test-450-ui", "test-length4544-ui"]],
   ["🎨 Kevin", ["test-designnet445-ui", "test-proof434-ui", "test-docs455-ui", "test-designsrc457-ui", "test-docs458-ui"]],
-  ["🗂 Sam", ["test-calendar381-ui", "test-assistant382-ui", "test-brief384-ui"]],
+  ["🗂 Sam", ["test-calendar381-ui", "test-assistant382-ui", "test-brief384-ui", "test-mailatt459-ui"]],
   ["🎬 render", ["test-basicsteps-ui"]],
 ];
 const up = () => new Promise((ok) => { const r = http.get(URL_ + "api/config", (res) => { res.resume(); ok(res.statusCode < 500); }); r.on("error", () => ok(false)); r.setTimeout(3000, () => { r.destroy(); ok(false); }); });

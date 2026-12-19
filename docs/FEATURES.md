@@ -1831,6 +1831,7 @@ Precise drawing with constraints, measuring, CAD files, and parametric 3D bodies
 - **🛡 Core paths checked before every release** — talk, selfie, character video, the designer's job, the assistant's calendar and a render, end to end
 - **🎨 The designer works from a website and keeps his house style** — a site's pictures and videos, each looked at by a model that can see; "the same as the last poster" keeps its colours, fonts and pictures
 - **📄 Edit PDFs in bitGen** — text, highlight, boxes, white-out, pen, pictures and pages, saved into the PDF; documents shown as icons by type; the designer's pieces kept as .bgi to work on later
+- **🗂 The assistant reads your email attachments** — ask when a bill is due: she opens the email, reads the PDF (or a picture, through a model that can see) and answers
 - **🕘 Times on a talk** — "12:50 : Sam", "yesterday at 12:50 : Sam", "15 Dec 2026 12:50 : Sam"
 - **Basic Settings ▸ every text encoder** — the dropdown lists all of ComfyUI's text encoders; the same encoder in another precision is swapped in, a different one is refused with the reason
 - **🧺 Shopping list + 📦 inventory** — for 🏠 Home and each business, kept apart (Home is never in any books): items with on hand, reorder level and ♥; − used / ＋ bought; 📋 stocktake; an item that drops to its reorder level goes on the shopping list by itself; tick a line when it is bought and its quantity comes in; the same list on the phone app (🗂 Sam ▸ 🧺 List) to tick off in the shop. *Where:* 📒 Accounts ▸ 🧺 Shopping / 📦 Inventory. *Since:* 3.391.0

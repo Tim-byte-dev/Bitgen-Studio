@@ -180,6 +180,21 @@
     return r;
   }
   /** 3.393.0 🌐 the sources under an answer's bubble (once) */
+  /** 3.459.0 📎 the emails she opened for the answer and what was read in each (pure) - a PDF opens in bitGen's viewer, another file in the browser */
+  function openedHtml(list) {
+    const e = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    const L = (list || []).filter((m) => m && m.acc && m.uid);
+    if (!L.length) return "";
+    const how = { pdf: "read", "pdf-scan": "read (a scan)", picture: "looked at", text: "read", skipped: "not read" };
+    return `<div class="paopened" title="The emails bitGen opened for this answer - and what it read in each" style="margin:5px 0 1px;font-size:11px;opacity:.92;white-space:normal">` + L.map((m) => {
+      const atts = (m.attachments || []).map((a) => { const u = `/api/mail/${encodeURIComponent(m.acc)}/attachment?folder=INBOX&uid=${encodeURIComponent(m.uid)}&i=${encodeURIComponent(a.i)}&view=1`;
+        return `<a href="${e(u)}" data-paatt="${e(JSON.stringify({ url: u, name: a.name, pdf: /pdf/i.test(a.type || "") || /\.pdf$/i.test(a.name || "") }))}" target="_blank" rel="noopener" title="${e(a.note || "")}" style="color:var(--tiger,#f59e2c);text-decoration:none">📄 ${e(String(a.name || "attachment").slice(0, 60))}</a> <span style="opacity:.7">(${e(how[a.how] || a.how || "")})</span>`; }).join(" · ");
+      return `<div>📎 opened “${e(String(m.subject || "").slice(0, 80))}” <span style="opacity:.7">from ${e(String(m.from || "").replace(/\s*<[^>]*>/, "").slice(0, 40))}</span>${atts ? " - " + atts : " - no attachments"}</div>`;
+    }).join("") + `</div>`;
+  }
+  function opened(el, list) { if (!el || el.querySelector(".paopened")) return; const h = openedHtml(list); if (h) el.insertAdjacentHTML("beforeend", h); }
+  // a PDF attachment opens in bitGen's own viewer (static/pdfviewer.js)
+  root.document.addEventListener("click", (ev) => { const a = ev.target.closest && ev.target.closest("[data-paatt]"); if (!a || !root.H3PdfView) return; let d = {}; try { d = JSON.parse(a.dataset.paatt); } catch (er) { return; } if (!d.pdf) return; ev.preventDefault(); root.H3PdfView.open(d.url, d.name); });
   function sources(el, list) { if (!el || el.querySelector(".pasrc")) return; const h = sourcesHtml(list); if (h) el.insertAdjacentHTML("beforeend", h); }
   /** 3.395.0 🗺 the route buttons under an answer (once) */
   function maps(el, list) { if (!el || el.querySelector(".pamaps")) return; const h = mapsHtml(list); if (h) el.insertAdjacentHTML("beforeend", h); }
@@ -188,5 +203,5 @@
   /** 3.399.0 📄 the report link under her answer (once); openReport(rep) opens it - the browser's / the app window's PDF viewer */
   function report(el, rep) { if (!el || el.querySelector(".pareport")) return; const h = reportHtml(rep); if (h) el.insertAdjacentHTML("beforeend", h); }
   function openReport(rep) { if (reportHtml(rep)) { try { root.open(rep.url, "_blank"); } catch (e) { /* the link is there */ } } }
-  root.H3Assistant = Object.assign({ cards, mailCards, ensure, sources, maps, report, openReport }, pure);
+  root.H3Assistant = Object.assign({ cards, mailCards, ensure, sources, opened, maps, report, openReport }, pure, { openedHtml });
 })(typeof window !== "undefined" ? window : globalThis);

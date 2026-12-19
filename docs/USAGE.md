@@ -15885,6 +15885,14 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🗂 The assistant reads what comes attached to your emails (3.459.0)
+
+- Ask the assistant character about something in your mail - "when is my electricity bill due?", "how much was the receipt Bob
+  sent?" - and bitGen finds the email(s) you mean in the ✉ Mail docker's copy of your inbox (read or not, the last 120 days), opens
+  them and reads their attachments: a PDF's text, a scanned PDF or a picture through a model that can see, Word / Excel / CSV / text
+  files. She answers from what is in them; each attachment is read once and kept.
+- Under her answer: 📎 the email she opened and each attachment (read / looked at) - click a PDF to open it in bitGen's PDF viewer.
+
 ## 📄 Documents as icons, PDFs edited in bitGen, designs kept as .bgi (3.458.0)
 
 - Gallery ▸ Documents shows each document as an icon box: the document type's icon (PDF, DOCX, DECK, SHEET, BGI …) with its name

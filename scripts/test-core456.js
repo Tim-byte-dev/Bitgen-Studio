@@ -102,6 +102,15 @@ const part = async (n, f) => { try { await f(); } catch (e) { fail++; console.lo
       try { CS.remove(cal.id); } catch (e) { /* the last one stays */ }
       check("5 🗂 Sam sees the week's calendar (the dentist is in her prompt)", /Dentist core456/.test(sys[0] || ""), (sys[0] || "").slice(-500));
       check("5 🗂 …her SUGGEST line becomes an event card (Haircut, Friday 3 pm, 30 min) and leaves her words", t.ok && t.suggestions.length === 1 && t.suggestions[0].title === "Haircut" && !!t.suggestions[0].start && !/SUGGEST:/.test(t.reply), { s: t.suggestions, reply: t.reply });
+      // 3.459.0 🗂 a bill's PDF in her mail: asked when it is due, the email is opened and the PDF read into her prompt (lib/mailAttachments.js)
+      const MA = L("mailAttachments.js"), PLb = require(path.join(__dirname, "..", "static", "vendor", "pdf-lib.min.js"));
+      const bd = await PLb.PDFDocument.create(), bp = bd.addPage([595, 842]); bp.drawText("Due date: 15 January 2027", { x: 50, y: 760, size: 14, font: await bd.embedFont(PLb.StandardFonts.Helvetica) });
+      const att = path.join(require("os").tmpdir(), "core456-" + ID + ".att"); fs.mkdirSync(att, { recursive: true }); fs.writeFileSync(path.join(att, "0"), Buffer.from(await bd.save())); made.push(path.join(att, "0"), path.join(att, "0.read.json"));
+      const store = { list: () => ({ accounts: [{ id: "c456", name: "Tim" }] }), index: () => ({ msgs: [{ uid: 7, from: { name: "Canberra Power", address: "b@x.example" }, subject: "Your electricity bill", date: new Date().toISOString(), seen: true, snippet: "attached" }] }),
+        body: () => ({ uid: 7, text: "See attached.", attachments: [{ i: 0, name: "bill.pdf", type: "application/pdf", size: 1 }] }), attDir: () => att };
+      const sys2 = []; const t2 = await M.talk(core, { name: N, text: "when is my electricity bill due?", turns: [], mailLook: (tx, o) => MA.lookFor(core, tx, Object.assign({ store }, o)),
+        complete: async (o) => { sys2.push(o.messages[0].content); return { ok: true, text: "It is due on 15 January 2027." }; } });
+      check("5 🗂 asked when her bill is due: the email is opened, its PDF read into her prompt, the email opened shown under her answer", /Due date: 15 January 2027/.test(sys2[0] || "") && t2.opened && t2.opened[0] && t2.opened[0].attachments[0].how === "pdf", { opened: t2.opened, sys: (sys2[0] || "").slice(-300) });
     });
     // ---------- 6 🎬 a plain render ----------
     await part("6 🎬", async () => {
