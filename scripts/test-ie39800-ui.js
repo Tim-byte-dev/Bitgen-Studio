@@ -48,7 +48,8 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.waitForTimeout(300);
     const t1 = await alphaTop();
     const st1 = await ev(() => { const E = window.imageEditorInstance.E, L = E.layer(); return { type: L.type, str: L.text.str, mesh: !!(L.text.mesh && L.text.mesh.P.length === 16), undo: E.S.undo.length, bar: !!document.getElementById("envOff"), apply: !!document.getElementById("envApply") }; });
-    check("◠ Arch on a text: the text bent (its middle higher than its ends), still a text layer, one undo step; ✕ Remove on the bar (no ⤓ Apply for a text)", st1.type === "text" && st1.str === "ENVELOPE" && st1.mesh && st1.undo === u0 + 1 && st1.bar && !st1.apply && t1.mid < t0.mid - 10 && t1.mid < t1.left - 5, { t0, t1, st1 });
+    // 3.467.0: re-pinned - since 3.109.0 a text's envelope has ⤓ Apply too ("a text's envelope applied as curves": the text becomes curves)
+    check("◠ Arch on a text: the text bent (its middle higher than its ends), still a text layer, one undo step; ✕ Remove and ⤓ Apply (as curves) on the bar", st1.type === "text" && st1.str === "ENVELOPE" && st1.mesh && st1.undo === u0 + 1 && st1.bar && st1.apply && t1.mid < t0.mid - 10 && t1.mid < t1.left - 5, { t0, t1, st1 });
     // the bottom side's middle dragged down
     const A = await ev(() => { const E = window.imageEditorInstance.E, a = E.envelope.absOf(E.layer()), V = window.PCEnvelope; return V.edgeMid(a.P, "bottom"); });
     await drag([[A[0], A[1]], [A[0], A[1] + 50]], 8);

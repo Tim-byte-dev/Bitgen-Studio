@@ -12,7 +12,8 @@
  *        🗂 Sam       test-calendar381-ui, test-assistant382-ui, test-brief384-ui, test-mailatt459-ui
  *        🎬 render    test-basicsteps-ui
  *   prints one line per test and "CORE: n/m"; exits 1 when any fails. H3_URL points it at another running app. When it starts the app
- *   itself it runs on a CLEAN default project (projects/default moved aside, put back after - other tests leave things in it).
+ *   itself it runs on a CLEAN default project (projects/default moved aside, put back after - other tests leave things in it) and the default
+ *   docker layout (docker_status.json likewise - 3.467.0).
  * Not a test-*.js file, so ci-units does not run it (it starts a server); the release ritual does. */
 "use strict";
 const path = require("path"), http = require("http"), fs = require("fs");
@@ -41,12 +42,19 @@ function run(file, timeoutS) {
 // a CLEAN default project for the run: other tests leave pictures in the References docker, timeline clips … in projects/default (3.456.0:
 // test-ui908-ui's who.png made 450-ui fail). Only when this script starts the app itself - it moves projects/default aside and puts it back.
 const PD = path.join(ROOT, "projects", "default"), KEEP = path.join(ROOT, "projects", ".core-check-default");
-function restore() { try { if (fs.existsSync(KEEP)) { fs.rmSync(PD, { recursive: true, force: true }); fs.renameSync(KEEP, PD); } } catch (e) { console.log("⚠ put projects/default back by hand from " + KEEP + ": " + e.message); } }
+// 3.467.0: and the DEFAULT docker layout - docker_status.json (the app root) is global, and UI tests leave floaters in it (Basic Settings,
+// 💬 LLM chat, ☰ over the middle of the window) that catch the clicks meant for a dialog or the canvas (test-selsearch-ui failed on them)
+const DS = path.join(ROOT, "docker_status.json"), DSKEEP = path.join(ROOT, ".core-check-docker_status.json");
+function restore() {
+  try { if (fs.existsSync(KEEP)) { fs.rmSync(PD, { recursive: true, force: true }); fs.renameSync(KEEP, PD); } } catch (e) { console.log("⚠ put projects/default back by hand from " + KEEP + ": " + e.message); }
+  try { if (fs.existsSync(DSKEEP)) { fs.rmSync(DS, { force: true }); fs.renameSync(DSKEEP, DS); } } catch (e) { console.log("⚠ put docker_status.json back by hand from " + DSKEEP + ": " + e.message); }
+}
 (async () => {
   let server = null;
   restore();   // a run that was stopped half way
   if (!(await up())) {
     if (fs.existsSync(PD)) fs.renameSync(PD, KEEP);
+    if (fs.existsSync(DS)) fs.renameSync(DS, DSKEEP);   // 3.467.0: the default layout for the run
     for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { try { if (server) process.kill(-server.pid); } catch (e) { /* gone */ } restore(); process.exit(130); });
     console.log("starting the app on :8311 …");
     // the browser's clock: a calendar time the page writes is the server's too (TZ=Australia/Sydney here broke ⏰ and the brief)

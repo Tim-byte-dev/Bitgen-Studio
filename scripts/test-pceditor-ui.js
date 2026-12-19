@@ -30,6 +30,9 @@ const near = (a, b, t) => a && b && a.slice(0, 3).every((v, i) => Math.abs(v - b
   p.on("pageerror", (e) => errs.push(e.message));
   try {
     try { await fetch(URL_ + "api/docker-status", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ docks: { imageeditdock: { state: "open", hidden: false, maximized: false } } }) }); } catch { /* older */ }
+    // 3.467.0: the "⬆ Updates available" card (static/startcheck.js) can come up over the History panel - pressed Later when it is in the
+    // way, as you would (it stopped the run at the History step)
+    if (p.addLocatorHandler) await p.addLocatorHandler(p.locator("#updCard"), async () => { await p.click("#updLater").catch(() => {}); });
     await p.goto(URL_, { waitUntil: "domcontentloaded" });
     await p.waitForFunction(() => typeof dsReady !== "undefined" && dsReady && window.imageEditorInstance && window.imageEditorInstance.E, null, { timeout: 60000 });
     await p.waitForTimeout(1500);
@@ -53,7 +56,7 @@ const near = (a, b, t) => a && b && a.slice(0, 3).every((v, i) => Math.abs(v - b
     const lay = await ev(() => ({ menus: [...document.querySelectorAll("#pcMenus .mi")].map((m) => m.textContent).join(","), tools: [...document.querySelectorAll("#kxTools .ietool")].map((b) => b.dataset.tools).join("|"),
       tabs: [...document.querySelectorAll(".pctabs button[data-tab]")].map((b) => b.dataset.tab).join(","), theme: document.querySelector(".kx").dataset.theme }));
     check("the Photoshop layout: 9 menus, the tool column's 21 buttons (39 tools - 2.390.0: + Object Selection; 2.396.0: the Paint Bucket its own; 2.397.0: + Vertical Type, Type on a Path; 2.421.0: + the Pen group, Path / Direct Selection, Custom Shape), the three panel groups (+ Paths)", lay.menus === "File,Edit,Image,Layer,Select,Filter,View,Window,Help"
-      && lay.tools.split("|").length === 28 &&   /* 3.135.0: the Paint Bucket in the Gradient group (29 -> 28 buttons) */ lay.tools.split(/[|,]/).length === 112 && lay.tools.startsWith("move,artboard|") &&   /* 2.484.0: + the 🖌 Brush tab; 2.483.0: + Color Sampler, Ruler, Note, Count, Perspective Crop + the Navigator / Histogram / Info / Notes tabs; 2.458.0: + the Chain Dimension tool; 2.447.0: + the Artboard tool */ lay.tools.includes("type,vtype,typepath,doctext") /* 2.811.0: + Document Text; the counts / tabs re-pinned (stale since 2.570 / 2.590: pcTablet, kbl, kuelive, the zones / sketch groups) */ && lay.tabs === "pcColor,pcSwatches,pcChar,pcPara,pcNav,pcHist,pcInfo,pcNotes,dkXf,dkShape,dkAlign,dkProps,pcProps,pcAdjs,pcBrush,pcTablet,kxAi,kxCtl,kbl,k3d,ksk,kbody,kue,kuecam,kuelights,pcLayers,pcPaths,pcChannels,pcHistory,pcActions,pcComps,kuelive", lay);
+      && lay.tools.split("|").length === 27 &&   /* 3.467.0: re-pinned - 3.244.0 took the CAD sketch group out (its 18 tools), the lights / Reflect / Puzzle came in */   /* 3.135.0: the Paint Bucket in the Gradient group (29 -> 28 buttons) */ lay.tools.split(/[|,]/).length === 107 && lay.tools.startsWith("move,artboard|") &&   /* 2.484.0: + the 🖌 Brush tab; 2.483.0: + Color Sampler, Ruler, Note, Count, Perspective Crop + the Navigator / Histogram / Info / Notes tabs; 2.458.0: + the Chain Dimension tool; 2.447.0: + the Artboard tool */ lay.tools.includes("type,vtype,typepath,doctext") /* 2.811.0: + Document Text; the counts / tabs re-pinned (stale since 2.570 / 2.590: pcTablet, kbl, kuelive, the zones / sketch groups) */ && lay.tabs === "pcColor,pcSwatches,pcChar,pcPara,pcNav,pcHist,pcInfo,pcNotes,dkXf,dkShape,dkAlign,dkProps,pcProps,pcAdjs,pcBrush,pcTablet,kxCtl,k3d,ksk,kbody,kue,kuecam,kuelights,pcLayers,pcPaths,pcChannels,pcHistory,pcActions,pcComps,kuelive", lay);
 
     // File ▸ New
     await menu("File", "file.new");

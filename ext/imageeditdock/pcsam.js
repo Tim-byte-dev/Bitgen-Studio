@@ -341,6 +341,11 @@
     };
     if (E.togglePick) { const tp = E.togglePick; E.togglePick = (Ly) => { tp(Ly); paintPicks(); }; }
     if (E.clearPicks) { const cp = E.clearPicks; E.clearPicks = () => { cp(); paintPicks(); }; }
+    // 3.467.0: since 2.474.0 a Ctrl-click on a layer picks through the multi-select (pcmultisel.js E.multi.toggle / set / clear - not
+    // togglePick), so this list kept saying "Ctrl-click layers to pick them" with three layers picked: it is painted again whenever the
+    // Layers panel is (every pick repaints it).
+    { const rl = E.renderLayersPanel;
+      if (typeof rl === "function") E.renderLayersPanel = function () { const r = rl.apply(this, arguments); try { paintPicks(); } catch (e) { /* the panel is drawn anyway */ } return r; }; }
 
     Object.assign(E, { segRequest: request, segByWords: byWords, segToLayers: toLayers, segToMask: toMask, segSettings: settingsDialog,
                        segSubject: subjectDialog, segLayer: segmentDialog, sendToRefs, segBusy: () => busy });

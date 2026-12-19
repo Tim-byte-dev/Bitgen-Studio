@@ -106,6 +106,7 @@ components.txt
 
 # 2.381.0: docker_status.json is this machine's dock layout - user state
 docker_status.json
+.core-check-docker_status.json
 docker_status.json.tmp
 # 2.935.0: 🚓 Police Chase's high scores on this PC
 police_chase.json

@@ -123,7 +123,9 @@ const field = (body, k) => { const m = new RegExp(`name="${k}"\\r\\n\\r\\n([^\\r
     });
     await p.waitForTimeout(150);
     const rowOf = (name) => p.locator("#kxLayers .kxlayer", { has: p.locator(`.nm:text-is("${name}")`) }).first().locator(".nm");
-    await rowOf("Background").click({ modifiers: ["Control"] }); await rowOf("Dog").click({ modifiers: ["Control"] }); await rowOf("Cat").click({ modifiers: ["Control"] });
+    // 2.474.0 (Tim): Ctrl-click ADDS to what is picked and the active layer joins first (Photoshop's way) - so: click the scene, then
+    // Ctrl-click the others (a Ctrl-click on the active Cat, the last one made, would take it out again)
+    await rowOf("Background").click(); await rowOf("Dog").click({ modifiers: ["Control"] }); await rowOf("Cat").click({ modifiers: ["Control"] });
     await p.waitForTimeout(150);
     const picks = await ev(() => ({ badges: [...document.querySelectorAll("#kxLayers .kxlayer.pick")].map((r) => r.querySelector(".nm").textContent + "=" + r.querySelector(".pkb").textContent).sort(),
       order: window.imageEditorInstance.E.picked().map((l) => l.name) }));
@@ -147,7 +149,9 @@ const field = (body, k) => { const m = new RegExp(`name="${k}"\\r\\n\\r\\n([^\\r
 
     // 4
     const r0 = await ev(() => refs.length);
-    await p.click("#kxPicksRefs"); await p.waitForTimeout(300);
+    // 3.467.0: the ✨ AI tab is gone since 2.851.0 (Tim: "remove the ai tab" - Generate / Edit / Compose are the prompt docker's), and its
+    // → References button with it - the editor's own sendToRefs is what it ran (no button on screen for it now - asked in START-HERE-3.467.0)
+    await ev(() => window.imageEditorInstance.E.sendToRefs()); await p.waitForTimeout(300);
     const r1 = await ev(() => ({ n: refs.length, names: refs.slice(-3).map((r) => r.file.name), hidden: document.getElementById("app").classList.contains("no-refs") }));
     check("→ References puts the three picked layers in the reference dock (Image tab) for the prompt docker's Generate", r1.n === r0 + 3 && r1.names.join() === "Background.png,Dog.png,Cat.png" && !r1.hidden, r1);
     await ev((k) => { refs.splice(k); renderTray(); window.imageEditorInstance.E.clearPicks(); }, r0);
@@ -186,7 +190,7 @@ const field = (body, k) => { const m = new RegExp(`name="${k}"\\r\\n\\r\\n([^\\r
     // 6
     await ev(() => window.imageEditorInstance.E.ui.run("sel.segset")); await p.waitForTimeout(500);
     const sd = await ev(() => ({ t: (document.querySelector(".kxdlg.pcd h4") || {}).textContent, st: (document.getElementById("ssState") || {}).textContent, models: [...document.querySelectorAll("#ssModel option")].map((o) => o.value).join() }));
-    check("Select ▸ Segment Anything Settings…: the state, the three SAM models, ⬇ Install", sd.t === "Segment Anything" && /installed|running/.test(sd.st) && sd.models === "vit_b,vit_l,vit_h", sd);
+    check("Select ▸ Segment Anything Settings…: the state, the SAM models (2.920.0: + SAM 3), ⬇ Install", sd.t === "Segment Anything" && /installed|running/.test(sd.st) && sd.models === "vit_b,vit_l,vit_h,sam3", sd);
     await p.click(".kxdlg.pcd .cn");
     check("no page errors", errs.length === 0, errs);
   } catch (e) {
