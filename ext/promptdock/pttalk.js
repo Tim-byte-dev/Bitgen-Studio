@@ -139,6 +139,12 @@
       s.dataset.wired = "1";
       s.addEventListener("focus", fillChars); s.addEventListener("mousedown", () => { if (s.options.length < 2) fillChars(); });
       s.addEventListener("change", () => (root.H3Talk && root.H3Talk.set ? root.H3Talk.set : set)(s.value));   // 3.405.0: its tab
+      // 3.464.1 (Tim: "when user right clicks the character name dropdown in prompt chat docker open the same right context menu to edit the
+      // character as the quick prompt docker"): the character chosen there - its menu (✏ Edit, 🔊, 👗, 🧠 its LLM, 🗑 Delete - static/qpwho.js)
+      s.addEventListener("contextmenu", (e) => {
+        const name = s.value; if (!name || !root.H3QpWho || !root.H3QpWho.menu) return;
+        e.preventDefault(); e.stopPropagation(); s.blur(); root.H3QpWho.menu(name, e.clientX, e.clientY, { from: "tab" });   // "tab": what it says goes to the prompt chat's note line
+      });
       fillChars().then(fillLlm);
     }
     for (const [id, k, sh] of [["chatSelfie", "image"], ["chatVSelfie", "video"], ["chatPhoto", "image", "photo"], ["chatVideo", "video", "photo"]]) { const b = $(id); if (b && !b.dataset.wired) { b.dataset.wired = "1"; b.addEventListener("click", () => selfie(k, sh)); } }   // 3.417.0: + 📷 📹 (you take it)

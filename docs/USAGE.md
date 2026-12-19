@@ -15885,6 +15885,13 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 🌍 The Environments docker scrolls · 🗣 right-click a character in the prompt chat (3.464.1)
+
+- The docker fits the window; its list and its editor scroll on their own, with an orange scrollbar. In a narrow column the list sits
+  above the editor and each part's name, ✨ Build and 🗑 wrap onto two lines.
+- Right-click the prompt chat's 🗣 character dropdown: the character's menu - ✏ Edit, 🔊 Voice, 👗, 🧠 its LLM, 🗑 Delete - the same as
+  in the ✨ quick prompt.
+
 ## 🧬 LoRAs that change with the moment - situations, clothing, locations (3.464.0)
 
 - ✏ a character ▸ Model & LoRAs ▸ ＋ Add a LoRA ▸ 🎬 A situation: a category (action, location, clothing, style, lighting, other), a

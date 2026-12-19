@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.464.1", "talk-menu", "test-talkmenu4641-ui right-clicks the dropdown; for a person");
+  M("3.464.1", "env-scroll", "test-env463-ui checks the docker fits the window and its editor scrolls; the look on Tim's screen - for a person");
   M("3.464.0", "lora-situations", "test-loras464 checks the pick and the LORAS: line; test-charloras423-ui saves a situation row; real renders - for a person");
   M("3.464.0", "lora-clothing", "test-loras464 checks a worn line's LoRA; for a person");
   M("3.464.0", "lora-location", "test-loras464 checks a location's LoRAs at render time; for a person");

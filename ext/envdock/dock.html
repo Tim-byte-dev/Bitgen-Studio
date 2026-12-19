@@ -9,7 +9,28 @@
              every character: a character at a location (its day, its words) is shot there with its picture, and the things there it names. -->
         <style>
           #envdock .envtabs button.on { background:var(--tiger,#f59e2c); color:#111 }
-          #envdock .envwrap { display:flex; gap:8px; flex:1; min-height:0 }
+          /* 3.464.1 (Tim: "add a css scrollbar to the environments docker, it doesn't scroll automatically"): the docker grew to all its
+             content (2,355 px for a house) - nothing had a height to scroll in. Capped to the window, the list and the editor scroll. */
+          #envdock:not(.maxed):not(.collapsed):not(.minned) { max-height: calc(100vh - 120px) }
+          #envdock .bbody { overflow: hidden }
+          #envdock .envwrap { display:flex; gap:8px; flex:1; min-height:0; overflow:hidden }
+          #envdock #evdList, #envdock #evdEdit { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding-right:4px }
+          /* narrow docker (a side column): the list above the editor, each scrolling on its own */
+          #envdock .bbody { container-type: inline-size }
+          @container (max-width: 560px) {
+            #envdock .envwrap { flex-direction: column }
+            #envdock #evdList { width: auto; min-width: 0; flex: 0 0 auto; max-height: 30% }
+            #envdock #evdEdit { flex: 1 1 auto }
+            #envdock .evdsubhd { flex-wrap: wrap }
+            #envdock .evdsubname { flex: 1 1 100px; width: auto; min-width: 0 }
+            #envdock .evdsubdesc { order: 5; flex: 1 1 100% !important }
+          }
+          #envdock #evdEdit { overflow-x: hidden }
+          #envdock #evdEdit input, #envdock #evdEdit textarea, #envdock #evdEdit select { max-width: 100%; box-sizing: border-box }
+          #envdock #evdList::-webkit-scrollbar, #envdock #evdEdit::-webkit-scrollbar { width:10px }
+          #envdock #evdList::-webkit-scrollbar-track, #envdock #evdEdit::-webkit-scrollbar-track { background:rgba(255,255,255,.04); border-radius:5px }
+          #envdock #evdList::-webkit-scrollbar-thumb, #envdock #evdEdit::-webkit-scrollbar-thumb { background:var(--tiger,#f59e2c); border-radius:5px; border:2px solid transparent; background-clip:padding-box; min-height:30px }
+          #envdock #evdList::-webkit-scrollbar-thumb:hover, #envdock #evdEdit::-webkit-scrollbar-thumb:hover { background-color:#ffb54d }
           #envdock #evdList { width:220px; min-width:160px; overflow:auto; display:flex; flex-direction:column; gap:4px }
           #envdock .envcard { display:flex; gap:6px; align-items:center; padding:4px; border:1px solid var(--line,#3a342a); border-radius:6px; cursor:pointer }
           #envdock .envcard.on { border-color:var(--tiger,#f59e2c) }

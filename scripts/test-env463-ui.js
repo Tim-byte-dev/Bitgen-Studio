@@ -44,6 +44,10 @@ const TAG = "T463 " + process.pid;
     await p.waitForFunction(() => document.querySelectorAll("#evdEdit .evdsub").length >= 9, null, { timeout: 8000 });
     const parts = await ev(() => [...document.querySelectorAll("#evdEdit .evdsubname")].map((x) => x.value));
     check("＋ New location (the app's own box): a house with its parts as fields - kitchen, backyard, front of house …", ["Front of house", "Kitchen", "Backyard", "Rear of house"].every((n) => parts.includes(n)), parts);
+    // 3.464.1 (Tim: "add a css scrollbar to the environments docker, it doesn't scroll automatically"): the docker fits the window and its
+    // editor scrolls - it used to grow to all of a house's parts (2,355 px) with nothing to scroll
+    const sc = await ev(() => { const d = document.getElementById("envdock"), e = document.getElementById("evdEdit"); const before = e.scrollTop; e.scrollTop = 300; const r = { dock: d.getBoundingClientRect().height, win: innerHeight, scrolls: e.scrollHeight > e.clientHeight, moved: e.scrollTop > before, wide: e.scrollWidth - e.clientWidth }; e.scrollTop = 0; return r; });
+    check("the docker fits the window and its editor scrolls (no sideways overflow)", sc.dock <= sc.win && sc.scrolls && sc.moved && sc.wide <= 1, sc);
     await p.locator("#evdNotes").fill("a weatherboard house in the hills"); await p.locator("#evdSave").click(); await noteIs("saved");
     const kitchen = p.locator("#evdEdit .evdsub", { has: p.locator('.evdsubname[value="Kitchen"]') });
     await kitchen.locator(".evdin").setInputFiles(png);
