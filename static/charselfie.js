@@ -108,7 +108,8 @@
     // like FastH3 Omni: its pictures straight in as references, ref2va, no photo first - Tim: "i think it is just making another picture")
     const chain = k === "video" && !!j.frame && j.chain !== false;
     if (k === "video" && !chain && photoRow) { if (H.forget) H.forget(photoRow); else H.drop(photoRow, "no photo first - this video model works from the reference pictures"); }   // 3.450.2: gone, not "failed"
-    for (const [ri, r] of (chain && Array.isArray(j.frameRefs) ? j.frameRefs : Array.isArray(j.refs) ? j.refs : []).slice(0, 4).entries()) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role || "person"; one.why = r.why || ""; one.srvIdx = ri + 1;   /* 3.464.3: its ⟦k⟧ in the words */ if (r.subject) one.subject = r.subject;   /* 3.422.0: a thing / a place = another subject */ refs.push(one); } }
+    // 3.469.0: up to 8 of hers (yours, after them, are 9 and 10)
+    for (const [ri, r] of (chain && Array.isArray(j.frameRefs) ? j.frameRefs : Array.isArray(j.refs) ? j.refs : []).slice(0, 8).entries()) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role || "person"; one.why = r.why || ""; one.srvIdx = ri + 1;   /* 3.464.3: its ⟦k⟧ in the words */ if (r.subject) one.subject = r.subject;   /* 3.422.0: a thing / a place = another subject */ refs.push(one); } }
     // 3.454.3: a video riding its RefMod takes only the pictures its prompt describes - no photo of it added (the RefMod is who it is); YOUR
     // own photo of it (📹) still leads
     if ((!refs.length && !j.refmodOnly) || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }

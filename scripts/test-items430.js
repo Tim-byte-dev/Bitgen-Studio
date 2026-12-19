@@ -82,7 +82,7 @@ check("clean: on by default; CFG 0..30, steps 1..200, blank = the style's", CM.c
   check("who decides a video: Override (f.basic) > their video style, CFG, steps", /const W = require\("\.\.\/lib\/characterOverride"\)\.now\(!!basicOverride\.parse\(f\.basic\), "video"\);/.test(IX)   /* 3.455.1 (test-ovr4551) */ && /if \(cm\.cfg !== ""\) f\.cfg = String\(cm\.cfg\); if \(cm\.steps !== ""\) f\.steps = String\(cm\.steps\);/.test(IX));
   const CJ = rd("static", "charmind.js");
   check("the editor: ☑ Use their model settings, picture / video CFG + steps; 🏷 ids on wardrobe / asset lines; 📷 on wardrobe lines by id", /class="mmuse"/.test(CJ) && /Use their model settings<\/label>/.test(CJ) && /class="mmicfg"/.test(CJ) && /class="mmisteps"/.test(CJ) && /class="mmvcfg"/.test(CJ) && /class="mmvsteps"/.test(CJ)
-    && /const ID_NOTES = \["wardrobe\.info", "assets\.info"\];/.test(CJ) && /if \(r\.dataset\.id\) fd\.append\("iid", r\.dataset\.id\);/.test(CJ) && /"wardrobe\.info"\];   \/\/ 3\.430\.0: \+ 👗 wardrobe/.test(CJ));
+    && /const ID_NOTES = \["wardrobe\.info", "assets\.info"\];/.test(CJ) && /if \(r\.dataset\.id\) fd\.append\("iid", r\.dataset\.id\);/.test(CJ) && /"wardrobe\.info"(?:, "actions\.info")?\];   \/\/ 3\.430\.0: \+ 👗 wardrobe/.test(CJ) /* 3.469.0: + actions */);
   console.log(`RESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

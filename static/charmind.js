@@ -16,8 +16,8 @@
 (function (root) {
   "use strict";
   const esc = (t) => String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const TABS = { assets: "🎒 Assets", home: "🏠 Home & places", shelf: "📖 Bookshelf", loras: "🧬 Model & LoRAs", wardrobe: "👗 Wardrobe", goals: "🎯 Goals", fantasies: "💭 Fantasies", mistakes: "✏ Mistakes", more: "🧠 More notes", knowledge: "📚 Knowledge", history: "🕘 History" };
-  const PH = { "mistakes.info": ["what they got wrong", "what is right"], "assets.info": ["a thing they own", "detail"], "wardrobe.info": ["what they wear", "when / colour / detail"],
+  const TABS = { assets: "🎒 Assets", home: "🏠 Home & places", shelf: "📖 Bookshelf", loras: "🧬 Model & LoRAs", wardrobe: "👗 Wardrobe", actions: "🎬 Actions", goals: "🎯 Goals", fantasies: "💭 Fantasies", mistakes: "✏ Mistakes", more: "🧠 More notes", knowledge: "📚 Knowledge", history: "🕘 History" };
+  const PH = { "mistakes.info": ["what they got wrong", "what is right"], "assets.info": ["a thing they own", "detail"], "wardrobe.info": ["what they wear", "when / colour / detail"], "actions.info": ["what they do / how they pose", "detail"],
     "fantasies.info": ["a daydream", "detail"], "goals.info": ["a goal", "by when / why"], "family.info": ["name", "who they are"], "places.info": ["a place", "how far / what it is"], "accommodation.info": ["what it is (a flat, a house …)", "where / how big / who with"],
     "inventory.info": ["a thing (apples, cash, milk …)", "how many · where (2 · fridge, $85 · wallet)"],   // 3.419.0
     "rooms.info": ["a room (kitchen, bedroom …)", "what is in it, the light, the feel"] };   // 3.422.0
@@ -115,7 +115,7 @@
     if (list.some((x) => PIC_NOTES.includes(x.file))) pics(host);   // 3.422.0
   }
   /* ------------------------------ 📷 pictures of its things (3.422.0) ------------------------------ */
-  const PIC_NOTES = ["assets.info", "accommodation.info", "rooms.info", "places.info", "wardrobe.info"];   // 3.430.0: + 👗 wardrobe
+  const PIC_NOTES = ["assets.info", "accommodation.info", "rooms.info", "places.info", "wardrobe.info", "actions.info"];   // 3.430.0: + 👗 wardrobe; 3.469.0: + 🎬 actions
   const ID_NOTES = ["wardrobe.info", "assets.info"];   // 3.430.0: 🏷 lines with ids
   const phOf = (file) => { const ph = (PH[file] || ["thing", "detail"]).slice(); ph.ids = ID_NOTES.includes(file); return ph; };
   const picUrl = (id) => `/api/characters/pictures/file?name=${q(S.name)}&id=${q(id)}`;

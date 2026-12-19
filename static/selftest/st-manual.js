@@ -4,6 +4,8 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.469.0", "outfit-pieces", "test-outfit469-ui with a stand-in LLM; a real edit style drawing both pieces from their pictures - for a person");
+  M("3.469.0", "actions-tab", "test-outfit469-ui adds an action with its picture; a real model taking the pose from it - for a person");
   M("3.468.0", "shot-dock", "test-dockrefs468-ui clicks 📷 with a stand-in LLM; a real edit style (qwen2_1 / FLUX 3 Klein edit) drawing her in that dress - for a person");
   M("3.467.0", "compose-picks", "test-pcsam-ui picks the layers and composes with a stand-in; a real edit model composing them - for a person");
   M("3.466.0", "scene-place", "test-place466-ui picks a place on a card; its picture in a real H3 render - for a person");

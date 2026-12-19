@@ -25,7 +25,7 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     const shot = (kind, text) => S.prompt(core, { name: NAME, kind, turns: [], complete: async (y) => { seen = y; return { ok: true, text }; } });
     const r = await shot("image", "NOW: getting ready to go out\nSAY: How do I look?\nPROMPT: a selfie of a woman in a short blue dress with white polka dots, smiling in the hallway");
     const ask = seen.messages[seen.messages.length - 1].content;
-    check("its model is told what it wears, word for word - the line + the picture's description", ask.includes(`YOU ARE WEARING (from your wardrobe): the red dress (${LOOKS}).`), ask.slice(-600));
+    check("its model is told what it wears, word for word - the line + the picture's description", ask.includes(`YOU ARE WEARING (from your wardrobe): the red dress (${LOOKS})`) /* 3.469.0: + " (WEARING: red-dress)" */, ask.slice(-600));
     check("it still wrote its own (a short blue polka-dot dress): the prompt says the picture's description, never the blue one",
       PN.strip(r.prompt).includes(`wearing the red dress (${LOOKS})`) && /red dress in image \u27e6\d\u27e7/ /* 3.468.0: "in image n" */.test(r.prompt) && !/blue|polka/i.test(r.prompt), r.prompt);
     check("…once only (the look line says the same words - not a second dress)", (r.prompt.match(/red dress/g) || []).length <= 2 && !/wearing red dress - long satin/.test(r.prompt), r.prompt);

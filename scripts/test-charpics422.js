@@ -72,7 +72,7 @@ check("wordsOf: no small words; plurals one", P.wordsOf("My old Dogs and the Cat
     // ---------- the page (source) ----------
     const CJ = rd("static", "charmind.js"), RI = rd("routes", "index.js"), SV = rd("misc", "server.js");
     check("the editor: 📷 on each line of Assets / Accommodation / Rooms / Places, the pictures under it (👁, ✕ Sure?), ＋ Add gets one too, a rename carries them",
-      /const PIC_NOTES = \["assets\.info", "accommodation\.info", "rooms\.info", "places\.info"(, "wardrobe\.info")?\]/.test(CJ) && /add\.textContent = "📷"/.test(CJ) && /mindpiclook/.test(CJ) && /✕ Sure\?/.test(CJ)
+      /const PIC_NOTES = \["assets\.info", "accommodation\.info", "rooms\.info", "places\.info"(, "wardrobe\.info")?(, "actions\.info")?\]/.test(CJ) && /add\.textContent = "📷"/.test(CJ) && /mindpiclook/.test(CJ) && /✕ Sure\?/.test(CJ)
       && /if \(PIC_NOTES\.includes\(note\.file\) && last\) picRow\(box, last\)/.test(CJ) && /do: "rename", note, from, to/.test(CJ));
     check("routes/characterPictures.js mounted from routes/index.js - never server.js", /require\("\.\/characterPictures"\)\.mount\(app\)/.test(RI) && !/characterPictures/.test(SV));
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
