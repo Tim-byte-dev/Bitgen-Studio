@@ -742,7 +742,7 @@ check("...the button confirms in-page (never a native confirm) and posts the rel
 
 // ===== the project owns its reference media + the whole state (2.101.0) ====
 check("projectState carries the reference manifest (images with subject/role, videos, audio)",
-  /references: \{\s*images: refs\.map/.test(CODE) && /videos: refVids\.slice\(\), audio: refAuds\.slice\(\)/.test(CODE), null);
+  /references: \{[\s\S]{0,160}images: refs\.filter\(\(r\) => !r\.charShot\)\.map/.test(CODE) /* 3.468.0: a shot's pictures not saved */ && /videos: refVids\.slice\(\), audio: refAuds\.slice\(\)/.test(CODE), null);
 check("...and the music dock (lyrics, caption, style, length, seed), the image dock, the gallery tab, camera, speech, chat mode",
   /music: \{ lyrics: fieldVal\("muLyrics"\)/.test(CODE) && /image: \{ style: fieldVal\("styleSel"\)/.test(CODE)
   && /gallery: \{ tab:/.test(CODE) && /camera: /.test(CODE) && /speech: \{ text: fieldVal\("ttsText"\)/.test(CODE)

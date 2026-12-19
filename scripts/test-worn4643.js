@@ -27,7 +27,7 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     const ask = seen.messages[seen.messages.length - 1].content;
     check("its model is told what it wears, word for word - the line + the picture's description", ask.includes(`YOU ARE WEARING (from your wardrobe): the red dress (${LOOKS}).`), ask.slice(-600));
     check("it still wrote its own (a short blue polka-dot dress): the prompt says the picture's description, never the blue one",
-      PN.strip(r.prompt).includes(`wearing the red dress (${LOOKS})`) && /red dress from picture \u27e6\d\u27e7/.test(r.prompt) && !/blue|polka/i.test(r.prompt), r.prompt);
+      PN.strip(r.prompt).includes(`wearing the red dress (${LOOKS})`) && /red dress in image \u27e6\d\u27e7/ /* 3.468.0: "in image n" */.test(r.prompt) && !/blue|polka/i.test(r.prompt), r.prompt);
     check("…once only (the look line says the same words - not a second dress)", (r.prompt.match(/red dress/g) || []).length <= 2 && !/wearing red dress - long satin/.test(r.prompt), r.prompt);
     const v = await shot("video", "NOW: dancing\nSAY: Watch this!\nPROMPT: a woman in a white tracksuit dancing in the lounge\nFRAME: a woman in a white tracksuit in the lounge");
     check("a video too - its prompt and its first frame (a made-up white tracksuit)", v.prompt.includes(`wearing the red dress (${LOOKS})`) && !/tracksuit/i.test(v.prompt) && (!v.frame || (PN.strip(v.frame).includes(`red dress (${LOOKS})`) && !/tracksuit/i.test(v.frame))), { prompt: v.prompt, frame: v.frame });
@@ -36,7 +36,7 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     // no picture description: the line as written
     CP.setLooks(dir, pic.id, "");
     const r2 = await shot("image", "NOW: out\nSAY: Hi\nPROMPT: a selfie of a woman in a green hoodie at the park");
-    check("no description under the picture: the wardrobe line's own words (red dress, long satin)", /wearing the red dress(?: from picture \u27e6\d\u27e7)?, long satin/.test(r2.prompt) && !/hoodie/.test(r2.prompt), r2.prompt);
+    check("no description under the picture: the wardrobe line's own words (red dress, long satin)", /wearing the red dress(?: in image \u27e6\d\u27e7)?, long satin/.test(r2.prompt) && !/hoodie/.test(r2.prompt), r2.prompt);
   } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
   finally { try { fs.rmSync(M.mindDir(NAME), { recursive: true, force: true }); } catch (e) { /* left */ } try { C.remove && C.remove(NAME); } catch (e) { /* left */ } }
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);

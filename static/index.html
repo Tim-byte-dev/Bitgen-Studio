@@ -6378,6 +6378,9 @@ async function generateOne(gm, text, item) {
   // put in the reference images go FIRST, the character's after them (before: the character's were put in front)
   // 3.437.0: a character's video made from the photo it just took (static/charselfie.js chainVideo): that photo ALONE as the first frame
   // (your reference pictures are already in the photo) and fl2va whatever mode the dock is in - both put back after it is sent
+  // 3.468.0: a character's pictures shown in the dock (H3Refs.putShot - perhaps a later shot's) are out while THIS item's own set is sent
+  const shownShot = onceRefs.length ? refs.filter((r) => r && r.charShot) : [];
+  for (const r of shownShot) refs.splice(refs.indexOf(r), 1);
   const onlyOnce = !!(once && once.only && onceRefs.length), keptRefs = onlyOnce ? refs.splice(0) : null, keptMode = once && once.mode ? mode : null;
   if (once && once.mode) mode = once.mode;
   const yours = refs.length;
@@ -6386,7 +6389,8 @@ async function generateOne(gm, text, item) {
   // character's shot is sent, a picture of yours on subject 1 is its own subject (after the character's and its things'), put back after.
   const yourSubj = yours && onceRefs.length ? refs.map((r) => r.subject) : null;
   if (yourSubj) { const top = Math.max(1, ...onceRefs.map((r) => parseInt(r.subject, 10) || 1)); let nx = top + 1; for (const r of refs) if ((parseInt(r.subject, 10) || 1) === 1) r.subject = Math.min(SUBJECTS_MAX, nx++); }
-  if (onceRefs.length) { refs.push(...onceRefs); try { normalizeSubjects(); renderTray(); } catch (e) { /* fine */ } if (yours) logLine(`[selfie] your ${yours} reference picture${yours === 1 ? "" : "s"} first (their own subject${yours === 1 ? "" : "s"}), then ${once.character || "the character"}'s`); }
+  // 3.468.0 (Tim: "the prompt should read girl in image1 wearing clothes in image3"): the character's pictures FIRST, yours after them
+  if (onceRefs.length) { refs.unshift(...onceRefs); try { normalizeSubjects(); renderTray(); } catch (e) { /* fine */ } if (yours) logLine(`[selfie] ${once.character || "the character"}'s ${onceRefs.length} picture${onceRefs.length === 1 ? "" : "s"} first, then your ${yours} reference picture${yours === 1 ? "" : "s"} (their own subject${yours === 1 ? "" : "s"})`); }
   window.H3GenNow = once;   // 3.446.0: + once.seconds - a character's video only as long as its line (secondsNow); Basic Settings untouched
   if (once && once.seconds && gm === "video") logLine(ovrStyleOn() ? `[selfie] Override is on - Basic Settings' ${parseFloat($("seconds").value || 0)} s (not ${once.character || "the character"}'s ${once.seconds} s)`
     : once.asked ? `[selfie] ${once.seconds} s - as you asked` : `[selfie] ${once.seconds} s - as long as ${once.character || "the character"}'s line needs (your Basic Settings length is kept)`);
@@ -6407,6 +6411,7 @@ async function generateOne(gm, text, item) {
     if (onceRefs.length) { for (const o of onceRefs) { const i = refs.indexOf(o); if (i >= 0) refs.splice(i, 1); } }
     if (yourSubj) refs.forEach((r, i) => { if (i < yourSubj.length) r.subject = yourSubj[i]; });   // 3.451.0: your subjects back as you set them
     if (keptRefs) refs.push(...keptRefs);   // 3.437.0
+    if (shownShot.length) refs.unshift(...shownShot);   // 3.468.0: shown again, first
     if (keptMode !== null) mode = keptMode;
     if (onceRefs.length || keptRefs) { try { normalizeSubjects(); renderTray(); } catch (e) { /* fine */ } }
   }
@@ -10959,6 +10964,16 @@ window.H3Refs = {
   images: () => refs.map((r, i) => ({ i, name: (r.file && r.file.name) || `reference ${i + 1}`, url: r.url, role: roleOf(r), desc: r.desc || "", file: r.file || null })),
   videos: () => refVids.map((n) => ({ name: n, desc: refNotes.videos[n] || "" })),
   sounds: () => refAuds.map((n) => ({ name: n, desc: refNotes.audio[n] || "" })),
+  /* 3.468.0 (Tim: "put the first 2 pics of the character in the reference docker. Then find her clothes in the wardrobe by id and put that
+     in the reference docker"): a character's shot shows its pictures here, FIRST (image 1, 2 = it, then what it has on, then its things) -
+     the last shot's pictures swapped for these; yours stay after them. Copies - the queue item sends its own set (generateOne). */
+  putShot: (name, list) => {
+    for (let i = refs.length - 1; i >= 0; i--) if (refs[i] && refs[i].charShot) { try { URL.revokeObjectURL(refs[i].url); } catch (e) { /* fine */ } refs.splice(i, 1); }
+    const mine = (list || []).filter((r) => r && r.file).map((r) => ({ file: r.file, url: URL.createObjectURL(r.file), subject: r.subject || 1, role: r.role || "person", roleOther: "", desc: r.why || "", charShot: String(name || "") }));
+    refs.unshift(...mine);
+    try { normalizeSubjects(); renderTray(); } catch (e) { /* fine */ }
+    return mine.length;
+  },
 };
 function rgClear() {                       // empty the whole reference dock
   refs.forEach(r => URL.revokeObjectURL(r.url));
@@ -13680,7 +13695,8 @@ function projectState() {
     refVids, refAuds,                       // kept for older builds reading this file
     refVidOps,                              // 2.388.0: the reference videos' Use (Append / Prepend)
     references: {
-      images: refs.map((r, i) => ({ file: (r.file && r.file.name) || `ref_${i + 1}.png`,
+      // 3.468.0: a character's shot's pictures (H3Refs.putShot - charShot) are shown, not kept with the project
+      images: refs.filter((r) => !r.charShot).map((r, i) => ({ file: (r.file && r.file.name) || `ref_${i + 1}.png`,
                                    subject: r.subject, role: r.role, roleOther: r.roleOther, desc: r.desc || "" })),
       videos: refVids.slice(), audio: refAuds.slice(),
       notes: window.RefInfo ? RefInfo.notesFor(refVids, refAuds, refNotes) : undefined,      // 2.539.0
@@ -13736,7 +13752,7 @@ function applyDockFields(d) {
 }
 /* The picture tray's files, for the multipart save. Order = manifest order. */
 function projectRefFiles(fd) {
-  refs.forEach((r, i) => { if (r.file) fd.append("ref_images", r.file, (r.file.name) || `ref_${i + 1}.png`); });
+  refs.filter((r) => !r.charShot).forEach((r, i) => { if (r.file) fd.append("ref_images", r.file, (r.file.name) || `ref_${i + 1}.png`); });   // 3.468.0: not a shot's
   return fd;
 }
 /* Rebuild the reference dock from a project's manifest (2.101.0). Pictures are

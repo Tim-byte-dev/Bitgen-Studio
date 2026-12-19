@@ -59,8 +59,8 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     await p.waitForFunction((m) => /\[generate\] Image · /.test(document.getElementById("log").textContent.slice(m)), l0, { timeout: 20000 });
     await closeNote();
     const s1 = await ev(() => window.__sent[0]);
-    check("📷 with an editor open that takes Generates: it goes to the prompt docker's queue (\"[generate] Image · …\"), the editor is never asked", (await ev(() => window.__taken.length)) === 0 && /\[generate\] Image · a photo of a 33-year-old woman/.test(await logSince(l0)));
-    check("…and carries ONE reference - her own picture (not the last selfie with it: no two photos to blend)", s1 && s1.k === "image" && s1.refs.length === 1 && /^a01\.png$/.test(s1.refs[0]), s1);
+    check("📷 with an editor open that takes Generates: it goes to the prompt docker's queue (\"[generate] Image · …\"), the editor is never asked", (await ev(() => window.__taken.length)) === 0 && /\[generate\] Image · a photo of (?:a|the) 33-year-old woman/.test(await logSince(l0)));
+    check("3.468.0 …and carries her first two pictures (Tim: \"put the first 2 pics of the character in the reference docker\") - never the last selfie", s1 && s1.k === "image" && s1.refs.length === 2 && /^a01\.png$/.test(s1.refs[0]) && s1.refs.every((n) => !/last_selfie/.test(n)), s1);
     // 3.437.0: 📹 = Tim's photo of her first, then the video fl2va from it - the photo "renders" here (a stand-in job with a real picture)
     const OUT = "ui4201_take_" + process.pid + ".png", outF = path.join(core.pDir("output"), OUT); fs.writeFileSync(outF, PNG);
     await p.route("**/api/genimage", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, id: "ui4201ph" }) }));
@@ -77,9 +77,9 @@ const PNG = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000
     const s2 = await ev(() => window.__sent[1]), s3 = await ev(() => window.__sent[2]);
     try { fs.unlinkSync(outF); } catch (e) { /* gone */ }
     check("📹 with the same editor: its photo, then its video, both in the prompt docker's queue (\"[generate] Image / Video · …\"), the editor never asked",
-      (await ev(() => window.__taken.length)) === 0 && (await ev(() => GQ.items.filter((x) => x.mode === "video").every((x) => x.status === "done") && GQ.items.some((x) => x.mode === "image" && /a photo of a 33-year-old person taken by a friend/.test(x.text) && x.status === "done")))
+      (await ev(() => window.__taken.length)) === 0 && (await ev(() => GQ.items.filter((x) => x.mode === "video").every((x) => x.status === "done") && GQ.items.some((x) => x.mode === "image" && /a photo of (?:a|the) 33-year-old person (?:in image 1 (?:\(image 2 is the same person\) )?)?taken by a friend/.test(x.text) && x.status === "done")))
       && s2 && s2.k === "image" && s3 && s3.k === "video", [s2, s3]);
-    check("…the photo carries ONE reference (as 📷), the video only that photo (its first frame - fl2va)", s2.refs.length === 1 && s3.refs.length === 1 && s3.refs[0] === OUT, [s2.refs, s3.refs]);
+    check("…the photo carries her two pictures (as 📷, 3.468.0), the video only that photo (its first frame - fl2va)", s2.refs.length === 2 /* 3.468.0: her two */ && s3.refs.length === 1 && s3.refs[0] === OUT, [s2.refs, s3.refs]);
     await p.waitForFunction(() => typeof genBusy !== "undefined" && !genBusy, null, { timeout: 20000 });   // the queue settled (a plain Generate waits for it)
     await ev(() => generateFrom("image", "a plain picture")); await p.waitForTimeout(400); await closeNote();
     check("a plain Generate (no character) is still the editor's", (await ev(() => window.__taken.join())) === "image");

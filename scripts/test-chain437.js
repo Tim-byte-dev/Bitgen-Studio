@@ -26,7 +26,7 @@ check("parse(): no FRAME -> empty (the server writes a still of the same shot)",
     const LLM = (t) => async () => ({ ok: true, text: t });
     const v = await S.prompt(core, { name: NAME, kind: "video", shot: "selfie", complete: LLM("NOW: nothing\nSAY: Look!\nFRAME: a selfie of a 29-year-old woman on a jetty at dusk, phone at arm's length\nPROMPT: a 29-year-old woman films a selfie video on a jetty, she waves and says \"hi Tim\"") });
     check("prompt() for 🎥: the frame (the photo first) with her look + 'Always the same', the video prompt, and the picture references for the photo",
-      v.ok && /^a selfie of (?:a|the) 29-year-old woman(?: from picture \u27e61\u27e7)? on a jetty at dusk/.test(v.frame) /* 3.464.3: its picture by number */ && /Always the same/.test(v.frame) && /films a selfie video on a jetty/.test(v.prompt) && Array.isArray(v.frameRefs) && v.frameRefs.length >= 1 && v.frameRefs[0].role, v);
+      v.ok && /^a selfie of (?:a|the) 29-year-old woman(?: in image \u27e61\u27e7)? on a jetty at dusk/.test(v.frame) /* 3.464.3: its picture by number */ && /Always the same/.test(v.frame) && /films a selfie video on a jetty/.test(v.prompt) && Array.isArray(v.frameRefs) && v.frameRefs.length >= 1 && v.frameRefs[0].role, v);
     const f = await S.prompt(core, { name: NAME, kind: "video", shot: "photo", complete: LLM("SAY: Rolling!\nPROMPT: a 29-year-old woman is filmed by a friend on a jetty") });
     check("📹 with no FRAME from the LLM: a still of the same shot - Tim's photo of her (a friend's, a few metres away)", /^a photo of (?:a|the) 29-year-old/.test(f.frame) && /taken by a friend/.test(f.frame) && /filmed by a friend/.test(f.prompt), f.frame);
     const i = await S.prompt(core, { name: NAME, kind: "image", complete: LLM("SAY: Hi\nPROMPT: a selfie of a woman") });
@@ -41,7 +41,7 @@ check("parse(): no FRAME -> empty (the server writes a still of the same shot)",
     && /detail: \{ mode: gm, text, job: null, status: "failed" \}/.test(IX));
   check("index.html: that item sends the photo ALONE and as fl2va, then your reference pictures and the dock's mode come back",
     /const onlyOnce = !!\(once && once\.only && onceRefs\.length\), keptRefs = onlyOnce \? refs\.splice\(0\) : null, keptMode = once && once\.mode \? mode : null;\s*if \(once && once\.mode\) mode = once\.mode;/.test(IX)
-    && /if \(keptRefs\) refs\.push\(\.\.\.keptRefs\);[\s\S]{0,40}if \(keptMode !== null\) mode = keptMode;/.test(IX));
+    && /if \(keptRefs\) refs\.push\(\.\.\.keptRefs\);[\s\S]{0,140}if \(keptMode !== null\) mode = keptMode;/.test(IX));
   check("✨ quick prompt: the photo AND then the video under her words (added, not replaced)", /me\.media = \[\.\.\.new Set\(\(me\.media \|\| \[\]\)\.concat\(names\)\)\]/.test(QC));
   console.log(`RESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

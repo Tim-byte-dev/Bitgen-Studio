@@ -48,7 +48,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     await p.locator(`#qpWhoPop [data-who="${NAME}"]`).click();
     await p.waitForFunction((nm) => H3QuickPrompt.state().who === nm, NAME, { timeout: 6000 });
     check("…shown once she is picked - icons only", await ev(() => { const a = document.getElementById("qpSelfie"), v = document.getElementById("qpVSelfie"); return !a.hidden && !v.hidden && a.textContent === "🤳" && v.textContent === "🎥"; }));
-    const refs0 = await ev(() => refs.length);
+    const refs0 = await ev(() => refs.filter((x) => !x.charShot).length);
     const style = await ev(() => { const s = document.getElementById("styleSel"); return s ? s.value : ""; });
     await p.locator("#qpSelfie").click();
     await p.waitForFunction(() => [...document.querySelectorAll("#qpLog .qpm.assistant")].some((e) => /Here I am at the cafe!/.test(e.textContent)), null, { timeout: 8000 });
@@ -58,7 +58,9 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       n === 1 && s1.url === "genimage" && s1.body.includes(PROMPT.replace(/'/g, "'")) && (!style || JSON.parse(s1.body).style_id === style), { n, sent: sent.map((x) => x.url), body: (s1.body || "").slice(0, 300), style });
     // 3.451.3: the request is seen before generateOne's finally puts the dock back - wait for it (it failed about one run in two)
     await p.waitForFunction((r0) => refs.length === r0 && !window.H3GenOnce && !window.H3GenNow && !refs.some((x) => x.fromSelfie), refs0, { timeout: 5000 }).catch(() => {});
-    check("…her photo left the reference dock again once it was sent; nothing left riding (H3GenOnce / H3GenNow)", await ev((r0) => refs.length === r0 && !window.H3GenOnce && !window.H3GenNow && !refs.some((x) => x.fromSelfie), refs0));
+    // 3.468.0 (Tim: "put the first 2 pics of the character in the reference docker"): her pictures stay SHOWN in the dock (charShot copies) -
+    // the sent set (fromSelfie) is gone again, nothing doubled
+    check("…the sent set left the reference dock again (3.468.0: her pictures stay shown - charShot copies, not doubled); nothing left riding (H3GenOnce / H3GenNow)", await ev((r0) => refs.filter((x) => !x.charShot).length === r0 && !window.H3GenOnce && !window.H3GenNow && !refs.some((x) => x.fromSelfie), refs0));
     await ev((t) => document.dispatchEvent(new CustomEvent("h3:generated", { detail: { mode: "image", text: t, job: "ui403job1", status: "done" } })), PROMPT);
     await p.waitForFunction(() => !!document.querySelector('#qpLog .qpm.assistant img.selfiemedia[src="/outputs/ui403_selfie.png"]'), null, { timeout: 6000 }).catch(() => {});
     check("…the finished selfie comes back under her words", await ev(() => { const im = document.querySelector('#qpLog .qpm.assistant img.selfiemedia[src="/outputs/ui403_selfie.png"]'); return !!im && /Here I am at the cafe!/.test(im.closest(".qpm").textContent) && !/🤳…/.test(im.closest(".qpm").textContent); }));
@@ -83,7 +85,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
       && (s2.body.match(/name="references"; filename="([^"]+)"/) || [])[1] === "jess.png", { vstyle, body: s2.body.slice(0, 900) });
     else check("…a video render sent (style " + vstyle + ": " + s2.url + ")", !!s2.url && s2.body.includes("(video)"), { vstyle, s2 });
     await p.waitForFunction((r0) => refs.length === r0 && !refs.some((x) => x.fromSelfie) && !window.H3GenNow, refs0, { timeout: 5000 }).catch(() => {});   // 3.451.3: the same race
-    check("…her photo out of the reference dock again", await ev((r0) => refs.length === r0 && !refs.some((x) => x.fromSelfie) && !window.H3GenNow, refs0));
+    check("…the sent set out of the reference dock again (her pictures shown - 3.468.0)", await ev((r0) => refs.filter((x) => !x.charShot).length === r0 && !refs.some((x) => x.fromSelfie) && !window.H3GenNow, refs0));
     const think = await ev(() => { const el = chatAdd("assistant", "…thinking"); const t = el.querySelector(".who").textContent; el.remove(); return t; });
     check("chatAdd while you talk with her: \"Jess\" (its …thinking too)", think === "Jess", think);
     check("no page errors", errs.length === 0, errs);

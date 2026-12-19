@@ -113,6 +113,7 @@
     // own photo of it (📹) still leads
     if ((!refs.length && !j.refmodOnly) || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
     const ref = refs[0] || null;
+    showInDock(j.name, refs);   // 3.468.0: you see what goes - her two pictures, then what she has on (image 1, 2, 3 …)
     if (chain) return chainVideo(j, x, { refs, row, photoRow, H, icon });
     const once = { character: j.name, ref, refs, selfie: k };
     j.prompt = numbered(j.prompt, refs, false);   // 3.464.3: ⟦k⟧ -> the picture number it will be
@@ -135,25 +136,30 @@
   /** 3.451.0: your pictures in the reference images (they go first) - their names, your words for them and their type, for its LLM */
   function yoursNow() {
     try { const R = typeof refs !== "undefined" && Array.isArray(refs) ? refs : []; // eslint-disable-line no-undef
-      return R.filter((r) => r && !r.fromSelfie && !(root.RefRoles && root.RefRoles.isFrame && root.RefRoles.isFrame(r))).slice(0, 6).map((r, i) => ({ n: i + 1, name: String((r.file && r.file.name) || r.name || "").slice(0, 80), desc: String(r.desc || "").slice(0, 160), role: String(r.role === "other" ? (r.roleOther || "") : (r.role || "")).slice(0, 40) })); } catch (e) { return []; }
+      return R.filter((r) => r && !r.fromSelfie && !r.charShot && !(root.RefRoles && root.RefRoles.isFrame && root.RefRoles.isFrame(r))).slice(0, 6).map((r, i) => ({ n: i + 1, name: String((r.file && r.file.name) || r.name || "").slice(0, 80), desc: String(r.desc || "").slice(0, 160), role: String(r.role === "other" ? (r.roleOther || "") : (r.role || "")).slice(0, 40) })); } catch (e) { return []; }
   }
   /* 3.464.3 (Tim: "it should match the picture id ... the girl from picture 1 wearing dress in image(n) sitting on lounge in image(x)"):
-   * the server's ⟦k⟧ (the k-th of ITS references - lib/picNumbers.js) -> the number the picture will have when Generate sends it: your
-   * own reference pictures go first (runGenerate pushes these after the dock's - none when only: true), then these in this order; one
-   * that did not load = its "from picture ⟦k⟧" taken out. The same rules as lib/picNumbers.js resolve() (scripts/test-picnums4643.js). */
+   * the server's ⟦k⟧ (the k-th of ITS references - lib/picNumbers.js) -> the number the picture will have when Generate sends it.
+   * 3.468.0 (Tim: "put the first 2 pics of the character in the reference docker … the prompt should read girl in image1 wearing clothes in
+   * image3"): the character's pictures go FIRST (image 1, 2 = her, then what she has on), your own reference pictures after them (⟦yN⟧);
+   * one that did not load = its "in image ⟦k⟧" taken out. The same rules as lib/picNumbers.js resolve() (scripts/test-dockrefs468.js). */
   function picResolve(prompt, map) {
     const M = map || {};
     return String(prompt || "")
-      .replace(/\s*The (?:person|[^.]{1,60}) is the one from picture \u27e6(\d+)\u27e7\./g, (x, k) => (M[k] ? x : ""))
-      .replace(/from picture \u27e6(\d+)\u27e7/g, (x, k) => (M[k] ? "from picture " + M[k] : "\u0000"))
-      .replace(/\s*\u0000/g, "").replace(/\s{2,}/g, " ").trim();
+      .replace(/\s*The (person|[^.]{1,60}) is the one in image \u27e6(y?\d+)\u27e7(?: and image \u27e6(\d+)\u27e7)?\./g, (s, w, k, k2) => (M[k] ? s : k2 && M[k2] ? ` The ${w} is the one in image \u27e6${k2}\u27e7.` : ""))
+      .replace(/ and image \u27e6(\d+)\u27e7/g, (s, k) => (M[k] ? " and image " + M[k] : ""))
+      .replace(/\s*\(image \u27e6(y?\d+)\u27e7 is the same ([^)]{1,30})\)/g, (s, k, w) => (M[k] ? ` (image ${M[k]} is the same ${w})` : ""))
+      .replace(/in image \u27e6(y?\d+)\u27e7/g, (s, k) => (M[k] ? "in image " + M[k] : "\u0000"))
+      .replace(/(?:\s*the one)?\s*\u0000/g, "").replace(/\s{2,}/g, " ").trim();
   }
   function numbered(prompt, list, only) {
-    if (!/\u27e6\d+\u27e7/.test(String(prompt || ""))) return prompt;
-    let before = 0; try { before = only ? 0 : (typeof refs !== "undefined" && Array.isArray(refs) ? refs.length : 0); } catch (e) { before = 0; } // eslint-disable-line no-undef
-    const map = {}; (list || []).forEach((r, i) => { if (r && r.srvIdx) map[r.srvIdx] = before + i + 1; });
+    if (!/\u27e6y?\d+\u27e7/.test(String(prompt || ""))) return prompt;
+    const L = list || [], map = {}; L.forEach((r, i) => { if (r && r.srvIdx) map[r.srvIdx] = i + 1; });
+    if (!only) yoursNow().forEach((y, i) => { map["y" + (i + 1)] = L.length + i + 1; });   // 3.468.0: yours after hers
     return picResolve(prompt, map);
   }
+  /* 3.468.0: her pictures shown in the reference docker (they stay - the next shot of a character swaps them; ✕ takes one out) */
+  function showInDock(name, list) { try { if (root.H3Refs && root.H3Refs.putShot) root.H3Refs.putShot(name, list); } catch (e) { /* the shot still goes */ } }
   function vsNow() { try { const e = doc.getElementById("videoStyleSel"); return e ? String(e.value || "") : ""; } catch (e) { return ""; } }
   function ovrNow() { try { return !!(root.H3Basic && root.H3Basic.collect && root.H3Basic.collect().override); } catch (e) { return false; } }
   async function chainVideo(j, x, c) {

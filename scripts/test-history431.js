@@ -75,7 +75,9 @@ try {
 } catch (e) { fail++; console.log("FAIL: crashed " + (e.stack || e)); }
 try { fs.rmSync(T, { recursive: true, force: true }); } catch (e) { /* fine */ }
 const IX = rd("static", "index.html");
-check("your reference pictures first, the character's after them (🤳 🎥 📷 📹)", /const yours = refs\.length;\n[\s\S]{0,900}?\n  if \(onceRefs\.length\) \{ refs\.push\(\.\.\.onceRefs\);/.test(IX)   /* 3.451.1: your pictures' own subjects set between */ && !/refs\.unshift\(\.\.\.onceRefs\)/.test(IX) && /your \$\{yours\} reference picture/.test(IX));
+// 3.468.0 (Tim, 20 Dec: "put the first 2 pics of the character in the reference docker … the prompt should read girl in image1 wearing clothes in
+// image3"): the order turned round - the character's pictures FIRST (image 1 = it), yours after them
+check("3.468.0: the character's pictures first, your reference pictures after them (🤳 🎥 📷 📹)", /const yours = refs\.length;\n[\s\S]{0,1200}?\n  if \(onceRefs\.length\) \{ refs\.unshift\(\.\.\.onceRefs\);/.test(IX) && !/refs\.push\(\.\.\.onceRefs\)/.test(IX) && /then your \$\{yours\} reference picture/.test(IX));
 check("remember / rememberTurns write through historyStore.writeDay; historyDays walks years and months", /require\("\.\/historyStore"\)\.writeDay\(dir, d, histTurn\("You"/.test(rd("lib", "characterMind.js")) && /\(e\.kind === "month" \|\| e\.kind === "year"\) && depth < 3/.test(rd("lib", "characterMind.js")));
 console.log(`RESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
