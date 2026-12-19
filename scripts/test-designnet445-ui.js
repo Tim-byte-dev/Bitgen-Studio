@@ -20,6 +20,7 @@ const URL_ = process.env.H3_URL || "http://127.0.0.1:8311/";
 let pass = 0, fail = 0;
 const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } else { fail++; console.log("FAIL: " + n + (got === undefined ? "" : "\n      got " + JSON.stringify(got).slice(0, 900))); } };
 (async () => {
+  const BGI = await require("./bgikeep").snap(process.env.H3_URL || "http://127.0.0.1:8311/");   // 3.458.0: the .bgi files the designs make go again
   if (!chromium) { console.log("FAIL: playwright is not installed here"); console.log("\nRESULT: 0 passed, 1 failed"); process.exit(1); }
   const C = require(path.join(ROOT, "lib", "characters.js")), M = require(path.join(ROOT, "lib", "characterMind.js")), core = require(path.join(ROOT, "lib", "core.js"));
   const GA = require(path.join(ROOT, "lib", "goalAgent.js")), DB = require(path.join(ROOT, "lib", "designBrief.js"));
@@ -77,6 +78,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
   await b.close();
   try { C.remove(NAME); } catch (e) { /* fine */ }
   if (ds0) fs.writeFileSync(DSF, ds0);
+  BGI.put();
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

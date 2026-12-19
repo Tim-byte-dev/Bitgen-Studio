@@ -27,6 +27,7 @@ const CARD = { kind: "business card", title: "Tiger Art card 350", background: {
     { type: "text", name: "Company", text: "TIGER ART", x: 0.1, y: 0.6, w: 0.8, size: 0.09, font: "Segoe UI", weight: 800, color: "#101820", align: "center", tracking: 250 },
     { type: "text", name: "Website", text: "tigerart.com.au", x: 0.1, y: 0.76, w: 0.8, size: 0.05, color: "#101820", align: "center" }] } };
 (async () => {
+  const BGI = await require("./bgikeep").snap(process.env.H3_URL || "http://127.0.0.1:8311/");   // 3.458.0: the .bgi files the designs make go again
   if (!chromium) { console.log("FAIL: playwright is not installed here - this test needs it"); console.log("\nRESULT: 0 passed, 1 failed"); process.exit(1); }
   const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   const p = await b.newPage({ viewport: { width: 1500, height: 950 } });
@@ -64,6 +65,7 @@ const CARD = { kind: "business card", title: "Tiger Art card 350", background: {
     check("no page errors", errs.length === 0, errs);
   } catch (e) { check("the run finished", false, String(e.stack || e)); }
   await b.close();
+  BGI.put();
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);
 })();

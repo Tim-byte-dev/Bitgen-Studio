@@ -40,8 +40,10 @@ function pdf(n) {
     await ev(() => { const d = document.getElementById("rdock"); if (d && d.classList.contains("dockgone") && typeof toggleDockGone === "function") toggleDockGone("rdock", Object.keys(window.H3GoneDocks || {}).find((k) => window.H3GoneDocks[k] === "rdock")); if (d && d.classList.contains("collapsed")) toggleCollapse("rdock"); });
     await p.locator('.gtabs button[data-gtab="docs"]').click();
     await p.waitForFunction((t) => [...document.querySelectorAll("#gallery .gdoc")].some((e) => e.dataset.name === t + " poster.pdf"), T, { timeout: 8000 });
-    const rows = await ev((t) => [...document.querySelectorAll("#gallery .gdoc")].filter((e) => e.dataset.name.startsWith(t)).map((e) => ({ n: e.dataset.name, k: e.dataset.kind, go: e.querySelector(".go").textContent, gm: e.querySelector(".gm").textContent })), T);
-    check("Gallery ▸ Documents: the print PDF (newest, 👁 view, 'print' folder) and the deck (▶ slides)", rows.length === 2 && rows[0].n === T + " poster.pdf" && rows[0].k === "pdf" && /view/.test(rows[0].go) && /^print · /.test(rows[0].gm) && /slides/.test(rows[1].go), rows);
+    // 3.458.0: icon boxes - the type's icon, the name without its extension, no view / slides buttons (the box is the button)
+    const rows = await ev((t) => [...document.querySelectorAll("#gallery .gdoc")].filter((e) => e.dataset.name.startsWith(t)).map((e) => ({ n: e.dataset.name, k: e.dataset.kind, label: (e.querySelector(".gi text") || {}).textContent, gn: e.querySelector(".gn").textContent, title: e.title, btns: [...e.querySelectorAll("button")].map((b) => b.textContent) })), T);
+    check("Gallery ▸ Documents: the print PDF (newest, a PDF icon, its 'print' folder in the tip) and the deck (a DECK icon) - no view buttons, only ✕",
+      rows.length === 2 && rows[0].n === T + " poster.pdf" && rows[0].k === "pdf" && rows[0].label === "PDF" && rows[0].gn === T + " poster" && /print folder/.test(rows[0].title) && rows[1].label === "DECK" && rows.every((r) => r.btns.join() === "✕"), rows);
     // the PDF viewer
     await p.locator(`#gallery .gdoc[data-name="${T} poster.pdf"]`).click();
     await p.waitForFunction(() => window.H3PdfView.state().pages === 2 && window.H3PdfView.state().drawn >= 1, null, { timeout: 15000 });
@@ -55,7 +57,8 @@ function pdf(n) {
     check("▶ goes to page 2 (drawn as it comes into view)", st.page === 2 && st.drawn === 2, st);
     const z0 = st.scale; await p.locator("#pdfvIn").click(); await p.waitForTimeout(300);
     check("+ zooms in", (await ev(() => H3PdfView.state())).scale > z0);
-    check("⬇ saves the file itself", /\/api\/documents\/file\?folder=dtp&name=.*&download=1$/.test(await p.locator("#pdfvSave").getAttribute("href")));
+    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 8000 }), p.locator("#pdfvSave").click()]);
+    check("⬇ downloads the PDF (3.458.0: with any edits)", dl.suggestedFilename() === T + " poster.pdf", dl.suggestedFilename());
     await p.keyboard.press("Escape"); await p.waitForTimeout(300);
     check("Esc closes it", !(await ev(() => document.getElementById("pdfvDlg").open)));
     // the deck -> the Slides docker

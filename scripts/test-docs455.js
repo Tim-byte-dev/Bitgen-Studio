@@ -26,9 +26,9 @@ const put = (folder, name, body, ago) => { const d = core.pDir(folder); fs.mkdir
       L.map((f) => f.folder + ":" + f.name.slice(T.length + 1)).join("|") === "dtp:poster.pdf|pdf:Sam report.pdf|docs:letter.docx|slides:deck.bgk|sheets:budget.bgs|output:notes.md|dtp:art.svg", L.map((f) => f.name));
     check("…each with its kind, size, time and a file address", L[0].kind === "pdf" && L[2].kind === "word" && L[3].kind === "slides" && L[4].kind === "sheet" && L[5].kind === "text" && L[6].kind === "vector" && L[0].size === 8 && L[0].mtime > 0 && /^\/api\/documents\/file\?folder=dtp&name=/.test(L[0].url), L[0]);
     check("file(): only from those folders, only documents, never outside", D.file("dtp", T + " poster.pdf") === made[0] && [["images", "a.png"], ["dtp", "../x.pdf"], ["output", T + " render.mp4"], ["dtp", "nope.pdf"]].every(([f, n]) => { try { D.file(f, n); return false; } catch (e) { return e.status === 404; } }));
-    const R = {}; require(path.join(ROOT, "routes", "documents.js")).mount({ get(u, ...f) { R[u] = f.pop(); } });
-    const call = (u, req) => new Promise((res) => { let st = 200; const o = { status(s) { st = s; return o; }, json(j) { res({ st, j }); }, sendFile(p) { res({ st, sent: p }); }, download(p) { res({ st, dl: p }); } }; R[u](req, o); });
-    let r = await call("/api/documents", {});
+    const R = {}; require(path.join(ROOT, "routes", "documents.js")).mount({ get(u, ...f) { R[u] = f.pop(); }, post() {}, delete() {} });   // 3.458.0: + hide / show / save / delete (test-docs458)
+    const call = (u, req) => new Promise((res) => { let st = 200; const o = { set() { return o; }, status(s) { st = s; return o; }, json(j) { res({ st, j }); }, sendFile(p) { res({ st, sent: p }); }, download(p) { res({ st, dl: p }); } }; R[u](req, o); });
+    let r = await call("/api/documents", { query: {} });
     check("GET /api/documents lists them", r.j.files.some((f) => f.name === T + " poster.pdf"));
     r = await call("/api/documents/file", { query: { folder: "dtp", name: T + " poster.pdf" } });
     check("GET /api/documents/file: the file (inline - the viewer reads it); ?download=1 as an attachment", r.sent === made[0] && (await call("/api/documents/file", { query: { folder: "dtp", name: T + " poster.pdf", download: "1" } })).dl === made[0]);

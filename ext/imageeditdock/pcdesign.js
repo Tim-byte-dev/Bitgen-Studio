@@ -208,9 +208,30 @@
     pending.length = 0; for (const w of waits) pending.push(Object.assign({ doc: s.title, at: Date.now() }, w));
     if (waits.length && o.generate !== false) queueAll(E, waits.slice());
     const placed = srcs.length ? await placeAll(E, srcs) : [];               // 3.457.0: the real pictures (a site's, gathered) - in place now
+    // 3.458.0 (Tim: "when designer creates something save as .bgi file if working in image editor so i can work on it later"): kept as an
+    // image editor project in the project's bgi folder (a name of its own - never over an earlier piece); saved again when its AI pictures are in
+    const kept = o.keep === false ? null : await keep(E, s.title, true);
     say(E, `🎨 ${s.title} (${W} × ${H})${sides.length > 1 ? ` - ${sides.map((p) => p.name).join(" + ")} pages` : ""}: ${all.length} layers${waits.length ? ` - ${waits.length} AI picture${waits.length > 1 ? "s" : ""} on the way (${waits.map((w) => w.name).join(", ")})` : ""}`);
     return { did: `designed ${s.title}`, size: [W, H], pages: out.map((p) => p.page), layers: out.length > 1 ? out : out[0].layers, generating: waits.map((w) => ({ layer: w.name, page: w.pageName, prompt: w.prompt.slice(0, 160) })),
-      placed: placed.map((p) => (p.ok ? p.name : p.name + " (its picture did not load)")) };
+      placed: placed.map((p) => (p.ok ? p.name : p.name + " (its picture did not load)")), bgi: kept ? kept.name : undefined };
+  }
+  /** 3.458.0: the piece in front kept as a .bgi (pcbgi.js E.bgi.save - the project's bgi folder, Gallery ▸ Documents / File ▸ Open Project).
+   *  fresh = a new name from the title (title 2, title 3 … when taken); else the name it was kept as -> {name, size} | null */
+  async function keep(E, title, fresh) {
+    if (!E || !E.bgi || !E.bgi.save || !E.S || !E.S.w) return null;
+    // a document of pages is saved page by page (pcpages.js eachPage): a page asked for meanwhile is shown when the save is done
+    const PG = E.pages, go0 = PG && PG.go; let asked = null;
+    if (go0 && PG.count && PG.count() > 1) PG.go = (i) => { asked = i; return true; };
+    try {
+      if (fresh || !E.S.bgiName) {
+        let have = []; try { have = (((await (await root.fetch("/api/bgfile/bgi/list")).json()) || {}).files || []).map((f) => String(f.name || f).toLowerCase()); } catch (e) { have = []; }
+        const stem = String(title || E.S.name || "design").replace(/\.bgi$/i, "").replace(/[\\/:*?"<>|]+/g, "_").trim().slice(0, 80) || "design";
+        let nm = stem; for (let k = 2; have.includes((nm + ".bgi").toLowerCase()) && k < 500; k++) nm = stem + " " + k;
+        return await E.bgi.save(nm);
+      }
+      return await E.bgi.save();
+    } catch (e) { say(E, "🎨 the design was not kept as a .bgi: " + (e.message || e)); return null; }
+    finally { if (go0 && PG.go !== go0) { PG.go = go0; if (asked != null) go0(asked); } }
   }
   /** 3.457.0: load each real picture and put it in its layer, cover-fitted to its box -> [{name, ok}] */
   async function placeAll(E, list) {
@@ -304,7 +325,11 @@
     if (!E || !img || !pending.length) return false;
     const i = pending.findIndex((p) => same(p.prompt, info && info.text)); if (i < 0) return false;
     const p = pending[i]; pending.splice(i, 1);
-    return landIn(E, p, img, "🎨 " + p.name + " (AI picture)", true);
+    const ok = landIn(E, p, img, "🎨 " + p.name + " (AI picture)", true);
+    // 3.458.0: its last AI picture in -> the .bgi saved again, complete (only while that piece is the one in front)
+    // a moment later (not in the middle of what comes next - a page shown, a proof), and only while that piece is still the one open
+    if (ok && p.doc && !pending.some((q) => q.doc === p.doc)) setTimeout(() => { if (E.S && E.S.name === p.doc && E.S.bgiName && !pending.some((q) => q.doc === p.doc)) keep(E, null, false); }, 1500);
+    return ok;
   }
   /** a picture into its layer (this page or another - a card's back), cover-fitted to its box - one undo step on this page (3.457.0: shared
    *  by the AI pictures and the real ones) -> true */
@@ -344,5 +369,5 @@
     }, null, ["File", "file.new"]);
     E.design = { build: (s, o) => build(E, s, o), fromBrief: (b) => fromBrief(E, b), takeGenerated: (i, img) => takeGenerated(E, i, img) };
   }
-  root.PCDesign = Object.assign({ build, takeGenerated, fromBrief, install, pending: () => pending.slice(), queueAll, expect, drawCover, styleOf, cssFont, clipBox, paintBg }, pure);   // 3.360.0: + expect / drawCover / the builders' helpers (pcboxdesign.js)
+  root.PCDesign = Object.assign({ build, takeGenerated, fromBrief, install, keep, pending: () => pending.slice(), queueAll, expect, drawCover, styleOf, cssFont, clipBox, paintBg }, pure);   // 3.360.0: + expect / drawCover / the builders' helpers (pcboxdesign.js)
 })(typeof window !== "undefined" ? window : globalThis);

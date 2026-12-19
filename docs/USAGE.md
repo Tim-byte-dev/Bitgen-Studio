@@ -15885,6 +15885,17 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## 📄 Documents as icons, PDFs edited in bitGen, designs kept as .bgi (3.458.0)
+
+- Gallery ▸ Documents shows each document as an icon box: the document type's icon (PDF, DOCX, DECK, SHEET, BGI …) with its name
+  under it. Click the box to open it - a PDF in bitGen's PDF viewer, a deck or a workbook in its docker, an image editor project in
+  the image editor. ✕ in the bottom right corner takes it out of the Gallery only: Assets ▸ Docs still lists it (↩ puts it back, 🗑
+  deletes it into the project's recycle bin).
+- The PDF viewer edits PDFs: ✏ Edit, then T text, 🖍 highlight, ▭ box, ⬜ white-out, ✎ pen, 🖼 a picture, ↻ turn / ＋ add /
+  🗑 delete a page, ↶ undo. 💾 Save writes the edits into the PDF (the old version goes to the recycle bin); 💾 Copy… saves a copy.
+- A piece the designer character makes is kept as an image editor project (.bgi) in the project - saved again when its AI pictures
+  are in - so you can open it later from Gallery ▸ Documents or the image editor's File ▸ Open Project.
+
 ## 🎨 The designer works from a website and keeps his house style (3.457.0)
 
 - Ask the designer character for a piece "with the pictures from <a site>": bitGen reads that site (its page and a few of its

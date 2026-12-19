@@ -22,6 +22,7 @@ const POSTER = { kind: "poster", title: "Jazz Night 349", background: { prompt: 
   { type: "shape", name: "Price badge", shape: "ellipse", x: 0.72, y: 0.06, w: 0.2, h: 0.14, fill: "#e8b04a" },
   { type: "text", name: "Footer", text: "Tickets at the door", x: 0.08, y: 0.92, w: 0.84, size: 0.022, color: "#f4efe6", align: "center" }] };
 (async () => {
+  const BGI = await require("./bgikeep").snap(process.env.H3_URL || "http://127.0.0.1:8311/");   // 3.458.0: the .bgi files the designs make go again
   if (!chromium) { console.log("FAIL: playwright is not installed here - this test needs it"); console.log("\nRESULT: 0 passed, 1 failed"); process.exit(1); }
   const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   const p = await b.newPage({ viewport: { width: 1500, height: 950 } });
@@ -71,6 +72,7 @@ const POSTER = { kind: "poster", title: "Jazz Night 349", background: { prompt: 
     check("no page errors", errs.length === 0, errs);
   } catch (e) { check("the run finished", false, String(e.stack || e)); }
   await b.close();
+  BGI.put();
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);
 })();

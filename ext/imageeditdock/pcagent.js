@@ -146,12 +146,22 @@
       // 3.434.0: 🔍 proof the piece like a designer (words, safe zone, type size, contrast, AI pictures, the press) / 📄 the print PDF (pcproof.js)
       if (x.do === "editor_proof" || x.do === "editor_print_pdf") {
         const PP = root.PCProof; if (!PP) return { ok: false, why: "the proof (pcproof.js) is not loaded" };
-        try { const r = x.do === "editor_proof" ? await PP.proof(E, x.opts || {}) : await PP.printPdf(E, x.opts || {}); await tick(30); return { ok: true, result: JSON.stringify(r) }; }
+        try {
+          const r = x.do === "editor_proof" ? await PP.proof(E, x.opts || {}) : await PP.printPdf(E, x.opts || {}); await tick(30);
+          // 3.458.0: the proof's fixes kept in the piece's .bgi too (it was kept when it was designed - pcdesign.js keep)
+          if (x.do === "editor_proof" && r && r.fixed && E.S && E.S.bgiName && root.PCDesign && root.PCDesign.keep) { const k = await root.PCDesign.keep(E, null, false); if (k) r.bgi = k.name; }
+          return { ok: true, result: JSON.stringify(r) };
+        }
         catch (e) { return { ok: false, why: String(e && e.message || e) }; }
       }
       if (x.do === "editor_box") {                                             // 3.360.0: 📦 a whole box from a spec (pcboxdesign.js: Sketcher blank -> net -> panels)
         const PB = root.PCBoxDesign; if (!PB || !PB.run) return { ok: false, why: "the box designer (pcboxdesign.js) is not loaded" };
-        try { const r = await PB.run(E, x.spec || {}, { generate: x.generate !== false }); await tick(60); return { ok: true, result: JSON.stringify(Object.assign(r, { state: state() })) }; }
+        try {
+          const r = await PB.run(E, x.spec || {}, { generate: x.generate !== false }); await tick(60);
+          // 3.458.0 (Tim: "when designer creates something save as .bgi file ... so i can work on it later"): the box kept as a .bgi too
+          if (x.keep !== false && root.PCDesign && root.PCDesign.keep) { const k = await root.PCDesign.keep(E, r.did ? String(r.did).replace(/^designed the box /, "") + " box" : "box", true); if (k) r.bgi = k.name; }
+          return { ok: true, result: JSON.stringify(Object.assign(r, { state: state() })) };
+        }
         catch (e) { return { ok: false, why: String(e && e.message || e) }; }
       }
       return { ok: false, why: "the image editor does not know " + x.do };

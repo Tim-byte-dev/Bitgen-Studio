@@ -4,6 +4,10 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.458.0", "docs-icon-boxes", "test-docs458-ui checks the icons, the names and the ✕ corner; how it looks to a person - for a person");
+  M("3.458.0", "docs-hide-assets", "test-docs458 and test-docs458-ui run the ✕ / ↩ / 🗑 round trip; for a person only the feel");
+  M("3.458.0", "pdf-edit", "test-docs458-ui types, draws, places a picture, turns / adds / deletes pages and reads the saved PDF back with pdf.js; another PDF reader on Tim's machine - for a person");
+  M("3.458.0", "designer-bgi", "test-docs458-ui checks the .bgi kept, named apart, re-saved when its AI picture lands, opened from Documents; a real Kevin job - for a person");
   M("3.457.0", "designer-site-pictures", "test-designsrc457 gathers a stand-in site (pages, pictures, a video's frame, looked at, robots.txt) and test-designsrc457-ui places real pictures in the editor; a real site and a real vision model - for a person");
   M("3.457.0", "designer-house-style", "test-designsrc457 and test-core456 check \"the same as the last poster\" gives the card that poster's palette and fonts; how well a real model keeps the look - for a person");
   M("3.456.0", "calendar-refresh-race", "test-calendar381-ui (5 clean runs in a row) and scripts/core-check.js check it; for a person only the feel");

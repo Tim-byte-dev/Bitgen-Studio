@@ -1847,6 +1847,7 @@
       <button data-atab="images" class="active">Image</button>
       <button data-atab="video">Video</button>
       <button data-atab="sound">Sound</button>
+      <button data-atab="docs" title="📄 Documents - every PDF, report, Word file, deck, sheet and image editor project in the project (the ones taken out of the Gallery too); 🗑 deletes into the recycle bin">Docs</button>
     </div>
     <div class="scroll" id="assetscroll" data-dockscroll>
       <div class="dropzone" id="assetdrop">drop files here<br>(auto-sorted into project folders)</div>
@@ -1869,6 +1870,7 @@
         </div>
         <div class="dpane-items"></div>
       </div>
+      <div class="dpane" data-apane="docs"><div class="dpane-items" id="assetDocs"></div></div>   <!-- 3.458.0: 📄 Docs (static/galdocs.js paintAssets) -->
     </div>
   </aside>
   <div class="vsplit" data-resize="assets"></div>
@@ -13211,6 +13213,21 @@ async function refreshAssets() {
   }
   if (window.AssetGroups) window.AssetGroups.markSel();
   if (window.H3MediaFind) window.H3MediaFind.decorate();   // 3.35.0: the ★ / ⚑ badges on the tiles
+  refreshAssetDocs();
+}
+/* 3.458.0 (Tim: "add an x to the bottom right corner to remove the document from gallery (stays in assets until deleted from assets)"):
+   Assets ▸ 📄 Docs - every document (the Gallery's removed ones too, ↩ back), 🗑 = the project's recycle bin (static/galdocs.js paintAssets) */
+async function refreshAssetDocs(force) {
+  const pane = $("assetDocs"); if (!pane || !window.H3GalDocs) return;
+  let files = [];
+  try { const r = await fetch("/api/documents?all=1"); if (!r.ok) return; files = (await r.json()).files || []; } catch { return; }
+  const sig = files.map((f) => f.folder + "/" + f.name + "/" + f.mtime + (f.hidden ? "h" : "")).join("|");
+  if (!force && pane.dataset.sig === sig && pane.children.length) return;
+  pane.dataset.sig = sig;
+  H3GalDocs.paintAssets(pane, files, {
+    confirm: async (m) => ((((typeof cfg !== "undefined" && cfg) || {}).ui || {}).confirm_delete ? appConfirm(m, "Assets") : true),   // read at the click (the settings may not be in yet when it paints)
+    changed: () => { refreshAssetDocs(true); if (galTab === "docs") { $("gallery").dataset.gtab = ""; refreshGallery(); } },
+  });
 }
 /* 2.329.0: THE CHARACTER SWAP DIALOG (static/swapdlg.js; routes/swapdlg.js
    + lib/swapSession.js) - opened by the video docker's ⇄ Swap button. */

@@ -28,6 +28,7 @@ const SPEC = { title: "Fern 360", box: { style: "rte", L: 80, W: 50, H: 120, sto
     Back: { layers: [{ type: "shape", name: "Barcode area", shape: "rect", x: 0.6, y: 0.7, w: 0.4, h: 0.3, fill: "#ffffff" }, { type: "text", name: "Barcode", text: "[Barcode]", x: 0.6, y: 0.82, w: 0.4, size: 2.2, align: "center", color: "#1d2a20" }] },
   } };
 (async () => {
+  const BGI = await require("./bgikeep").snap(process.env.H3_URL || "http://127.0.0.1:8311/");   // 3.458.0: the .bgi files the designs make go again
   if (!chromium) { console.log("FAIL: playwright is not installed here - this test needs it"); console.log("\nRESULT: 0 passed, 1 failed"); process.exit(1); }
   const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   const p = await b.newPage({ viewport: { width: 1700, height: 1000 } });
@@ -95,6 +96,7 @@ const SPEC = { title: "Fern 360", box: { style: "rte", L: 80, W: 50, H: 120, sto
     check("no page errors", errs.length === 0, errs);
   } catch (e) { check("the run finished", false, String(e.stack || e)); }
   await b.close();
+  BGI.put();
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);
 })();
