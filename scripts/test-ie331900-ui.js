@@ -46,11 +46,17 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("…opens Trace on Detailed: Levels + leave out the white shown, Colours / Smoothing hidden, the button \"Trace + save .svg\", for the layer Grad",
       dlg.mode === "detailed" && dlg.modes === "colour,outline,detailed,centre" && dlg.lev === "" && dlg.col === "none" && dlg.white === "" && dlg.go === "Trace + save .svg" && /Grad/.test(dlg.title), dlg);
     const u0 = await ev(() => window.imageEditorInstance.E.S.undo.length);
-    const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 180000 }), ev(() => { const $ = (i) => document.getElementById(i); $("trLevels").value = "96"; $("trWhite").checked = true; $("trHide").checked = true; $("trGo").click(); })]);
-    const svg = require("fs").readFileSync(await dl.path(), "utf8");
-    await p.waitForFunction(() => window.imageEditorInstance.E.S.layers.some((l) => l.name === "SVG: Grad"), null, { timeout: 60000 });
-    check("Trace + save .svg = a download \"" + dl.suggestedFilename() + "\": a vector file (800 × 500, groups per colour family - blue, warm, grey - of filled paths)",
-      dl.suggestedFilename() === "Grad traced.svg" && /<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="800" height="500" viewBox="0 0 800 500">/.test(svg) && ["blue", "warm", "grey"].every((g) => svg.includes('<g id="' + g + '">')) && (svg.match(/<path fill="#/g) || []).length > 60 && !/id="paper"/.test(svg), { name: dl.suggestedFilename(), len: svg.length });
+    // 3.460.0: the .svg is kept in the project's dtp folder (Gallery ▸ Documents), no download
+    let downloaded = false; p.on("download", () => { downloaded = true; });
+    await ev(() => { const $ = (i) => document.getElementById(i); $("trLevels").value = "96"; $("trWhite").checked = true; $("trHide").checked = true; $("trGo").click(); });
+    await p.waitForFunction(() => window.imageEditorInstance.E.S.layers.some((l) => l.name === "SVG: Grad"), null, { timeout: 180000 });
+    const saved = await ev(() => window.imageEditorInstance.E.trace.lastSaved);
+    let cur = "default"; try { cur = (await (await fetch(URL_ + "api/projects")).json()).current || "default"; } catch (e) { /* default */ }
+    const svgF = saved ? require("path").join(require("../lib/core.js").projDir(cur), "dtp", saved.name) : "", svg = svgF && require("fs").existsSync(svgF) ? require("fs").readFileSync(svgF, "utf8") : "";
+    globalThis.__svgF = svgF;
+    const listed = (await (await fetch(URL_ + "api/documents")).json()).files.some((f) => saved && f.folder === "dtp" && f.name === saved.name);
+    check("Trace + save .svg = kept in the PROJECT \"" + (saved && saved.name) + "\" (Gallery ▸ Documents lists it, nothing downloaded): a vector file (800 × 500, groups per colour family - blue, warm, grey - of filled paths)",
+      saved && /^Grad traced( \(\d+\))?\.svg$/.test(saved.name) && listed && !downloaded && /<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="800" height="500" viewBox="0 0 800 500">/.test(svg) && ["blue", "warm", "grey"].every((g) => svg.includes('<g id="' + g + '">')) && (svg.match(/<path fill="#/g) || []).length > 60 && !/id="paper"/.test(svg), { saved, len: svg.length, downloaded });
     const st = await ev(() => { const E = window.imageEditorInstance.E, S = E.S, g = E.flatten().getContext("2d"), at = (x, y) => [...g.getImageData(x, y, 1, 1).data].slice(0, 3);
       return { layer: S.layers[S.active].name, hidden: S.layers.find((l) => l.name === "Grad").visible === false, undo: S.undo.length, top: at(220, 90), bottom: at(220, 420), left: at(490, 230), right: at(750, 230), line: at(400, 470), paper: at(400, 20), msg: E.trace.lastFile }; });
     const near = (a, b, t) => a.every((v, i) => Math.abs(v - b[i]) <= (t || 30));
@@ -63,6 +69,7 @@ const check = (n, c, got) => { if (c) { pass++; console.log("PASS: " + n); } els
     check("no page errors", errs.length === 0, errs);
   } catch (e) { check("the run finished", false, String(e.stack || e)); }
   await b.close();
+  try { const sv = globalThis.__svgF; if (sv) require("fs").unlinkSync(sv); } catch (e) { /* gone */ }
   console.log("\nRESULT: " + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);
 })();

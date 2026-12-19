@@ -93,6 +93,18 @@ function parse(buf) {
     await ev(() => { const E = window.imageEditorInstance.E; E.redo(); }); await p.waitForTimeout(450);
     const b6 = await blue("Logo");
     check("…redo: on the plane again", b6.vp && b6.inside / b6.n > 0.97 && b6.flat < 1500, b6);
+    // 3.460.0 (Tim's queue): saved as a .bgi and opened again - the picture is STILL live on its plane (its flat pixels kept in vppics/)
+    const re = await ev(async () => { const E = window.imageEditorInstance.E, out = await E.bgi.toBytes(); await E.bgi.openBytes(out.bytes, "box.bgi");
+      const L = E.S.layers.find((x) => x.name === "Logo"); return { pic: !!(L && L.vpPic), live: !!(L && L.vpPic && L.ver === L._vpVer), vp: !!(L && L.vp && L.vp.item), planes: E.vanish.planes().length,
+        files: Object.keys(out).join() }; });
+    await ev(() => { const E = window.imageEditorInstance.E; E.setActive(E.S.layers.findIndex((x) => x.name === "Background")); }); await p.waitForTimeout(350);
+    await ev(() => { const E = window.imageEditorInstance.E; E.setActive(E.S.layers.findIndex((x) => x.name === "Logo")); }); await p.waitForTimeout(450);
+    const b7 = await blue("Logo");
+    check("…saved as a .bgi and opened again: the picture is still LIVE on its plane (its own pixels back) - picked, the grid opens with it (move / size / turn)", re.pic && re.live && re.planes > 0 && b7.grid && b7.attached && b7.item && b7.item.pix, { re, b7 });
+    await ev(() => { const E = window.imageEditorInstance.E, L = E.S.layers.find((x) => x.name === "Logo"), V = E.vanish.state(), it = V.items.find((x) => x.own === L.id); it.k *= 1.5; V.dirty = true; E.drawOverlay(); });
+    await p.keyboard.press("Escape"); await p.waitForTimeout(450);
+    const b8 = await blue("Logo");
+    check("…and sized ×1.5 there after reopening: redrawn bigger on the plane from its own pixels (still live)", b8.vp && b8.pic && b8.n > b6.n * 1.7 && b8.inside / b8.n > 0.97, { b6n: b6.n, b8 });
 
     // ✏ Edit on a plane text: the whole canvas as a line drawing; the result live on the plane
     await ev(() => { const E = window.imageEditorInstance.E, D = E.D; const L = E.makeLayer("Sign", 600, 400, "text"); L.text = Object.assign({}, D.TEXT_DEFAULT, { str: "HELLO", font: "DejaVu Sans", x: 60, y: 160, size: 50, color: "#d00000", align: "left" }); D.rasterize(L); E.addLayer(L, "text", false); E.renderLayersPanel(); });

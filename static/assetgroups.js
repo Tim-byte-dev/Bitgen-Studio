@@ -305,7 +305,8 @@
       "-",
       ["🗂 New group with " + (list.length > 1 ? "these" : "this") + "…", function () { newGroup(true); }],
       ["🗑 Delete…", function () { del(); }],
-    ].concat(window.H3MediaFind && H3MediaFind.menuItems ? ["-"].concat(H3MediaFind.menuItems(list)) : []));   // 3.35.0: ★ rate / ✨ describe
+    ].concat(window.H3MediaFind && H3MediaFind.menuItems ? ["-"].concat(H3MediaFind.menuItems(list)) : [])   // 3.35.0: ★ rate / ✨ describe
+      .concat(list.length === 1 && window.H3TraceSvg ? (function (t) { return t.length ? ["-"].concat(t) : []; })(H3TraceSvg.menuItems(el)) : []));   // 3.460.0: ✒ Trace to SVG (static/tracesvgmenu.js)
   }
   function groupMenu(btn, sec, kind) {
     menu(btn, [

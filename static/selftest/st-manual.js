@@ -4,6 +4,9 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.460.0", "trace-svg-project", "test-tracemenu460-ui right-clicks a Gallery and an Assets picture, traces and finds the .svg in the project; for a person the feel of it");
+  M("3.460.0", "vp-live-bgi", "test-vp3741-ui saves the .bgi with a live plane picture, opens it again and sizes it on the plane; a real project - for a person");
+  M("3.460.0", "shortcuts-help", "test-guidepdf.py checks the guide's image editor rows against the editor's commands; reading it - for a person");
   M("3.459.0", "sam-mail-attachments", "test-mailatt459 reads a bill PDF, a scanned PDF and a picture through stand-ins and test-mailatt459-ui shows the line and opens the PDF; Tim's real mail server and vision model - for a person");
   M("3.458.0", "docs-icon-boxes", "test-docs458-ui checks the icons, the names and the ✕ corner; how it looks to a person - for a person");
   M("3.458.0", "docs-hide-assets", "test-docs458 and test-docs458-ui run the ✕ / ↩ / 🗑 round trip; for a person only the feel");

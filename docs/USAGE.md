@@ -15885,6 +15885,14 @@ own books, kept on this computer (accounting/<business>/books.json).
 The BAS figures are a worksheet: lodge through the ATO or your tax agent. PAYG withholding, instalments and your own tax
 settings come later; writing invoices and quotes, and reading a receipt with the AI, are the next releases.
 
+## ✒ Traced SVGs kept in the project, live Vanishing Point pictures in the .bgi (3.460.0)
+
+- Right-click a picture in the Gallery (Images) or the Assets docker ▸ ✒ Trace to SVG…: it opens in the image editor with Trace on
+  Detailed. Trace + save .svg keeps the .svg in the project (Gallery ▸ Documents shows it) - a second trace gets a name of its own.
+- A picture placed on a Vanishing Point plane stays live in the saved project (.bgi): open it again, click the picture and it still
+  moves, sizes and turns on its plane.
+- The guide's shortcut list names the image editor's own commands for Shift+Ctrl+H, Ctrl+D, Ctrl+Alt+C / M / B and Alt+Ctrl+Q.
+
 ## 🗂 The assistant reads what comes attached to your emails (3.459.0)
 
 - Ask the assistant character about something in your mail - "when is my electricity bill due?", "how much was the receipt Bob

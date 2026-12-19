@@ -373,9 +373,13 @@
       say(`traced: ${layers.length} shape layer(s), ${nodes} nodes - edit them like any vector (the Shape tool, fills, outlines)`);
       return G;
     }
-    /** 3.319.0: DETAILED - the picture as a standalone .svg (downloaded) + a layer showing it; o = {levels, dropWhite, hide, file} */
+    /** 3.319.0: DETAILED - the picture as a standalone .svg + a layer showing it; o = {levels, dropWhite, hide, file}. 3.460.0: the .svg is kept
+     *  in the project's dtp folder (Gallery ▸ Documents) - downloaded only if the project will not take it */
     async function traceSvg(o, src, L0) {
-      const name = String(o.file || (L0 ? L0.name : E.docName ? E.docName() : "") || "picture").replace(/\.[a-z0-9]+$/i, "").replace(/[^\p{L}\p{N} ._-]+/gu, "_").trim() || "picture";
+      // 3.460.0: named after its layer - or, for the Background / an earlier trace's layer, after the picture itself (a Gallery / Assets
+      // picture traced from its right-click opens as its own document)
+      const lname = L0 && L0.name && !/^(Background|SVG: .*)$/.test(L0.name) ? L0.name : "";
+      const name = String(o.file || lname || S.name || (E.docName ? E.docName() : "") || "picture").replace(/\.[a-z0-9]+$/i, "").replace(/[^\p{L}\p{N} ._-]+/gu, "_").trim() || "picture";
       const run = async () => {
         // the working size: ~1600 px on the long side (a small picture traced at 2× - its thin lines survive the edge smoothing)
         const up = Math.min(3, 1600 / Math.max(src.width, src.height)), w = Math.max(1, Math.round(src.width * up)), h = Math.max(1, Math.round(src.height * up));
@@ -386,8 +390,19 @@
       const B = win.H3Busy, r = await (B && B.heavy ? B.heavy("Tracing the picture as an SVG", run) : run());
       if (!r || !r.shapes) return say("nothing to trace there (an empty picture, or everything left out)"), null;
       E.trace.lastSvg = r.svg; E.trace.lastFile = name + " traced.svg";
-      const blob = new Blob([r.svg], { type: "image/svg+xml" }), a = doc.createElement("a");
-      a.href = URL.createObjectURL(blob); a.download = E.trace.lastFile; doc.body.appendChild(a); a.click(); win.setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      const blob = new Blob([r.svg], { type: "image/svg+xml" });
+      // 3.460.0: kept in the PROJECT (its dtp folder - Gallery ▸ Documents, Assets ▸ Docs; a name of its own, never over an earlier
+      // trace); only when the project will not take it, downloaded as before
+      let where = "";
+      try {
+        const sr = await win.fetch("/api/dtp/save?unique=1&name=" + encodeURIComponent(E.trace.lastFile), { method: "POST", headers: { "Content-Type": "image/svg+xml" }, body: r.svg });
+        const sj = await sr.json().catch(() => ({})); if (!sr.ok) throw new Error(sj.error || "HTTP " + sr.status);
+        E.trace.lastFile = sj.name; E.trace.lastSaved = { folder: "dtp", name: sj.name }; where = "in the project - Gallery ▸ Documents";
+        try { if (typeof win.refreshAssetDocs === "function") win.refreshAssetDocs(true); } catch (e) { /* the lists catch up */ }
+      } catch (e) {
+        E.trace.lastSaved = null; where = "your downloads (the project did not take it: " + (e.message || e) + ")";
+        const a = doc.createElement("a"); a.href = URL.createObjectURL(blob); a.download = E.trace.lastFile; doc.body.appendChild(a); a.click(); win.setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      }
       // the result as a layer over the picture (hundreds of shapes are too many to be editable layers - the .svg is the vector file)
       const im = new root.Image(), url = URL.createObjectURL(blob);
       await new Promise((ok) => { im.onload = ok; im.onerror = ok; im.src = url; });
@@ -401,7 +416,7 @@
       });
       URL.revokeObjectURL(url);
       E.renderLayersPanel && E.renderLayersPanel();
-      say(`traced as SVG: ${r.shapes} shapes in ${Object.keys(r.families).length} colour families - saved "${E.trace.lastFile}" (your downloads); the layer "${L.name}" shows it`);
+      say(`traced as SVG: ${r.shapes} shapes in ${Object.keys(r.families).length} colour families - saved "${E.trace.lastFile}" (${where}); the layer "${L.name}" shows it`);
       return L;
     }
     function dialog(pre) {

@@ -95,7 +95,7 @@ function mappedBox(m, n) {
   check("the top shape is kept hidden (envTop on the content's holder, visible = false) - one structOp", /h\.envTop = p\.top\.id/.test(src) && /p\.top\.visible = false/.test(src) && /structOp\("envelope: make with top object"/.test(src));
   check("blend: the pairs' steps merged into ONE undo step", /S\.undo\.splice\(n0\)/.test(src));
   const sc = JSON.parse(read("docs/shortcuts.json")), rows = JSON.stringify(sc);
-  check("docs/shortcuts.json: the three keys listed", /Ctrl\+Alt\+C","Envelope: Make with Top Object/.test(rows) && /Ctrl\+Alt\+M","Envelope: Make with Mesh/.test(rows) && /Ctrl\+Alt\+B","Blend the picked shapes/.test(rows));
+  check("docs/shortcuts.json: the three keys listed", /Ctrl\+Alt\+C","Envelope: Make with Top Object/.test(rows) && /Ctrl\+Alt\+M","Envelope: Make with Mesh/.test(rows) && /Ctrl\+Alt\+B","Blend the [Pp]icked [Ss]hapes/.test(rows));   // 3.460.0: the editor's own label
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

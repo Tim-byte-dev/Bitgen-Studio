@@ -12,7 +12,7 @@ const TYPES = { ".pdf": "application/pdf", ".ai": "application/postscript", ".sv
 
 function mount(app) {
   app.post("/api/dtp/save", express.raw({ type: () => true, limit: dtpStore.MAX }), (req, res) => {
-    try { res.json(dtpStore.save(req.query.name, req.body)); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
+    try { res.json(dtpStore.save(req.query.name, req.body, { unique: req.query.unique === "1" })); } catch (e) { res.status(e.status || 500).json({ error: e.message }); }
   });
   app.get("/api/dtp/list", (_req, res) => res.json({ files: dtpStore.list() }));
   app.get("/api/dtp/file/:name", (req, res) => {

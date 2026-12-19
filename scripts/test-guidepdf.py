@@ -66,7 +66,12 @@ links = sum(1 for p in rd.pages for a in (p.get("/Annots") or []) if a.get_objec
 check("the contents (and the guide's own links) jump to the sections", links > 40, links)
 UI = "".join(open(os.path.join(ROOT, "ext", "imageeditdock", f), encoding="utf-8").read() for f in ("pcui.js", "pcsam.js", "pcpsd.js", "pcpen.js", "pcsmart.js", "pcwarp.js", "pcselect.js", "pcretouch.js", "pcrefine.js", "pcheal.js", "pcpdf.js", "pcvline.js", "pcactions.js", "pcdockers.js", "pcdocs.js", "pcpalette.js", "pcgrad.js", "pccomps.js", "pcbgi.js", "pcgenfill.js", "pcpattern.js", "pcpanels.js", "pcpropbar.js", "pcguides.js", "pcdims.js", "pcframes.js", "pcprefs.js", "pcpromptlink.js", "pcartboards.js", "pccafill.js", "pcruns.js", "pchandles.js", "pcpickmodes.js") if os.path.exists(os.path.join(ROOT, "ext", "imageeditdock", f)))   # 2.422.0: + the pen / smart / warp files' commands; 2.423.0: + select / retouch / refine / heal
 ed = [(g["title"], k, v) for g in sc["groups"] if g["title"].startswith("Image editor - ") and g["title"].endswith(" menu") for k, v in g["rows"]]
-bad = [(k, v) for _t, k, v in ed if not re.search(r'"' + re.escape(v) + r'…?"', UI)]       # the label as the editor writes it
+# 3.460.0: the editor's commands live in every pc*.js of the docker (Find and Replace in pctypeset.js, Envelope / Blend in pcenvtop.js, Quick
+# Compare in pccompare.js …); a row is the editor's own label, optionally followed by " - " and a few words on what it does
+import glob as _glob
+UI += "".join(open(f, encoding="utf-8").read() for f in _glob.glob(os.path.join(ROOT, "ext", "imageeditdock", "pc*.js")))
+lab = lambda v: [v] + ([v.split(" - ")[0]] if " - " in v else [])
+bad = [(k, v) for _t, k, v in ed if not any(re.search(r'"' + re.escape(x) + r'…?"', UI) for x in lab(v))]       # the label as the editor writes it
 check("docs/shortcuts.json's image editor menu rows are the editor's own commands (pcui.js)", len(ed) > 40 and not bad, bad[:6])
 sh = os.path.join(ROOT, "docs", "bitGen-Studio-Guide.pdf")
 shipped = PdfReader(sh) if os.path.exists(sh) else None

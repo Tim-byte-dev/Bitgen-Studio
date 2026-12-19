@@ -108,6 +108,9 @@
       async function layerRec(set, id, canvas, mask, fmask, maskProps, dir) {
         const r = Object.assign(settingsOf(set), { id, cw: canvas ? canvas.width : 0, ch: canvas ? canvas.height : 0 });
         if (canvas) r.png = await putPng(`${dir}layers/${id}.png`, canvas);
+        // 3.460.0 (Tim's queue: "live pictures on a plane are not saved live in the .bgi"): a picture kept live on its Vanishing Point plane
+        // (pcvanish.js - L.vpPic, its flat pixels, not painted on since) keeps them, so it reopens movable / sizeable on its plane
+        if (set && set.type === "pixel" && set.vp && set.vpPic && set.vpPic.width && set.ver === set._vpVer) r.vppic = await putPng(`${dir}vppics/${id}.png`, set.vpPic);
         // 3.60.0: a 16-bit document's pixel layer keeps its 16-bit pixels too (pc16.js) - layers16/<id>.png, 16 bits per channel
         if (!dir && canvas && set && set.type === "pixel" && E.b16 && E.b16.on() && canvas.width === S.w && canvas.height === S.h)
           r.hi16 = put(`layers16/${id}.png`, await E.b16.encodePng16(E.b16.hiOf(set), S.w, S.h));
@@ -185,12 +188,13 @@
       const map = new Map(), out = [];
       for (const r of recs || []) {
         const L = E.makeLayer(r.name || "Layer", w, h, r.type || "pixel");
-        const set = Object.assign({}, r); for (const k of ["id", "png", "cw", "ch", "mask", "fmask", "hi16"]) delete set[k];
+        const set = Object.assign({}, r); for (const k of ["id", "png", "cw", "ch", "mask", "fmask", "hi16", "vppic"]) delete set[k];
         Object.assign(L, set);
         L.canvas = await canvasOf(files, r.png, r.cw || w, r.ch || h);
         if (r.mask) { const mk = E.newMask("#ffffff", w, h); mk.canvas = await canvasOf(files, r.mask.png, w, h); Object.assign(mk, { on: r.mask.on !== false, density: r.mask.density == null ? 1 : r.mask.density, feather: r.mask.feather || 0, linked: r.mask.linked !== false }); L.mask = mk; }
         if (r.fmask) L.fmask = { canvas: await canvasOf(files, r.fmask.png, w, h), on: r.fmask.on !== false, ver: 0 };
         L.ver = (L.ver || 0) + 1;
+        if (r.vppic && files.get(r.vppic)) { L.vpPic = await canvasOf(files, r.vppic, r.cw || w, r.ch || h); L._vpVer = L.ver; }   // 3.460.0: live on its plane again
         map.set(r.id, L.id); out.push(L);
       }
       return { layers: out, map };
