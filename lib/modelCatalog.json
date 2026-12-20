@@ -114,6 +114,10 @@
       "label": "PlatoKeys - a lighter text encoder for a style"
     },
     {
+      "id": "singularity",
+      "label": "Video - MiniMax H3 Singularity V3 (a community fine-tune of H3 Ref2VA; Settings ▸ Add-ons ▸ H3 Singularity V3)"
+    },
+    {
       "id": "anyflow2",
       "label": "Video - AnyFlow 2 (MiniMax H3 in 4 steps; Settings ▸ Add-ons ▸ AnyFlow 2 downloads the LoRA and turns it into a ComfyUI one)"
     },
@@ -263,6 +267,16 @@
       "dest": "comfy/loras/minimax-h3",
       "size": 310000000,
       "for": "Quality ▸ Pika Turbo at 4 steps when the 8-step HD file is not there (3.159.0)"
+    },
+    {
+      "id": "h3_singularity_v3",
+      "group": "singularity",
+      "label": "MiniMax H3 Singularity V3 (ref2va fine-tune + FL2VA merge, pruned int8 - DataifyResearch)",
+      "repo": "DataifyResearch/Minimax-h3_Singularity_V3",
+      "file": "Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors",
+      "dest": "comfy/diffusion_models",
+      "size": 21000000000,
+      "for": "the H3 Singularity V3 style - Settings ▸ Add-ons ▸ H3 Singularity V3 (lib/singularityAddon.js)"
     },
     {
       "id": "anyflow2_h3_ref2va",
