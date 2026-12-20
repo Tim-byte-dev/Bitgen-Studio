@@ -113,6 +113,11 @@
     // 3.454.3: a video riding its RefMod takes only the pictures its prompt describes - no photo of it added (the RefMod is who it is); YOUR
     // own photo of it (📹) still leads
     if ((!refs.length && !j.refmodOnly) || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
+    // 3.475.0 (Tim: "also the user added pics are not being used"): YOUR pictures go after hers, and a style sends only as many as it has
+    // slots - on a 4-picture style hers filled them and yours were cut. Hers that are least needed (from the end - the pose, the things, the
+    // place, a second clothing picture) are left out to make room for yours; her first picture always stays. Their words go with them.
+    const steps0 = k === "image" && Array.isArray(j.steps) && j.steps.length > 1;
+    if ((!steps0 && k === "image") || chain) { const nY = yoursNow().length; if (nY && refs.length > 1) { const cap = await slotsNow(j.name); const left = fitYours(refs, nY, cap); if (left.length && x.onNote) { try { x.onNote(`🖼 ${j.speaks || x.speaks || j.name}: this style takes ${cap} pictures - made room for your ${nY} (left out: ${left.join(", ")})`); } catch (e) { /* fine */ } } } }
     const ref = refs[0] || null;
     showInDock(j.name, refs);   // 3.468.0: you see what goes - her two pictures, then what she has on (image 1, 2, 3 …)
     if (chain) return chainVideo(j, x, { refs, row, photoRow, H, icon });
@@ -167,6 +172,14 @@
     return picResolve(prompt, map);
   }
   /** 3.471.0: an H3 video's words name the pictures the way its definitions do - "in image 3" -> "in <Picture 3>" (pure) */
+  /** 3.475.0: the picture slots of the style this shot renders with (index.html H3ShotSlots) - 0 = unknown / none */
+  async function slotsNow(name) { try { return root.H3ShotSlots ? (await root.H3ShotSlots(name, ovrNow())) || 0 : 0; } catch (e) { return 0; } }
+  /** 3.475.0: hers trimmed from the end so hers + yours fit the style's slots (her first picture always stays) -> what was left out (pure on the list) */
+  function fitYours(list, nY, cap) {
+    const out = []; if (!cap || !nY) return out;
+    while (list.length > 1 && list.length + nY > cap) { const r = list.pop(); out.push(String((r && (r.why || r.role)) || "a picture").split(",")[0].replace(/^what it has on - /, "").slice(0, 40)); }
+    return out;
+  }
   function asPictures(t) { return String(t || "").replace(/\bimage (\d+)\b/g, "<Picture $1>"); }
   /** 3.472.0: 🪜 Refine in steps - on unless turned off (the character's right-click menu) */
   function stepsOn() { try { return root.localStorage.getItem("h3.selfie.steps") !== "0"; } catch (e) { return true; } }
@@ -200,7 +213,9 @@
         if (!one) continue; one.role = r.role || "person"; one.subject = r.subject || 1; one.desc = r.desc || r.why || ""; one.why = r.why || ""; one.srvIdx = ri + 1;
         list.push(one); map[ri + 1] = list.length;
       }
-      if (s.yours) (c.yoursSnap || []).slice(0, s.yours).forEach((y, yi) => { list.push(y); map["y" + (yi + 1)] = list.length; });
+      if (s.yours) { const ys = (c.yoursSnap || []).slice(0, s.yours), cap = await slotsNow(j.name);
+        fitYours(list, ys.length, cap); for (const k0 of Object.keys(map)) if (map[k0] > list.length) delete map[k0];   // 3.475.0: room for yours (the picture so far stays)
+        ys.forEach((y, yi) => { list.push(y); map["y" + (yi + 1)] = list.length; }); }
       showInDock(j.name, list);
       const text = picResolve(s.prompt, map);
       if (x.onNote && i > 0) { try { x.onNote(`🪜 ${who}: step ${i + 1} of ${n} - ${s.label}`); } catch (e) { /* fine */ } }

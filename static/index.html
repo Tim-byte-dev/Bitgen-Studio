@@ -9824,6 +9824,20 @@ function showRefusal(title, text) {
    runs the same path for one `/br/` segment at a time and has to know when that
    segment is finished, not merely accepted. The button calls it with nothing,
    which keeps its old behaviour exactly. */
+/* 3.475.0 (Tim, 20 Dec: "also the user added pics are not being used"): how many pictures the image style a character's shot renders with
+   really loads - its own 🎨 style when it has one, else the docker's (the same choice as startImageJob below, which sends only the first
+   `slots` of the dock: the character's go first, so YOUR pictures - last - were the ones cut on a 4-picture style). 0 = takes none / unknown.
+   static/charselfie.js leaves out the character's least needed pictures to make room for yours. */
+window.H3ShotSlots = async function (character, ovr) {
+  const id = ($("styleSel") || {}).value || ""; if (!id) return 0;
+  let sid = id;
+  if (character) {
+    try { const e = await (await fetch("/api/characters/model/effective?kind=image&name=" + encodeURIComponent(String(character)) + "&dock=" + encodeURIComponent(id) + "&ovr=" + (ovr ? "1" : "0"))).json();
+      if (e && e.ok && e.style_id && e.style_id in styleImgSlots) sid = e.style_id; } catch (e) { sid = id; }
+  }
+  const slots = styleImgSlots[sid] || 0;
+  return slots > 0 ? slots : styleRefCapable[sid] ? 3 : 0;   // a swapping text-to-image style: the 3 startImageJob sends
+};
 async function startImageJob(text) {
   const p = text == null ? finalPrompt() : finalPrompt(text);
   if (!p.trim()) { alert("Write a prompt first."); return null; }
