@@ -31,20 +31,21 @@ const roles = (j) => (j.refs || []).map((r) => r.role + ":" + String(r.why || ""
     const FAST = styleId("FastH3 Omni"), REF = styleId("H3_Video_Ref");
     let j = await ask(FAST);
     const r1 = roles(j);
-    check("🎥 on FastH3 Omni with her RefMod: ONLY what its prompt describes - her red dress, her fridge, her kitchen - and NO picture of her (the RefMod is her)",
-      j.chain === false && j.refmod === "vrefs_riley_1" && j.refmodOnly === true && !r1.some((x) => /^person/.test(x)) && /^clothing:what it has on/.test(r1[0]) && r1.some((x) => /^object:Fridge/.test(x)) && r1.some((x) => /^environment:Kitchen/.test(x)) && r1.length === 3, r1);
+    // 3.480.0 (Tim: "it says ref2v needs at least 1 picture, but it should already have the reference pictures"): her FACE picture first now
+    check("🎥 on FastH3 Omni with her RefMod: her face picture (3.480.0), then only what its prompt describes - her red dress, her fridge, her kitchen",
+      j.chain === false && j.refmod === "vrefs_riley_1" && j.refmodOnly === true && /^person:its face/.test(r1[0]) && r1.filter((x) => /^person/.test(x)).length === 1 && /^clothing:what it has on/.test(r1[1]) && r1.some((x) => /^object:Fridge/.test(x)) && r1.some((x) => /^environment:Kitchen/.test(x)) && r1.length === 4, r1);
     j = await ask(REF);
-    check("the same on H3_Video_Ref (a reference model too)", j.chain === false && j.refmodOnly === true && !roles(j).some((x) => /^person/.test(x)) && roles(j).length === 3, roles(j));
+    check("the same on H3_Video_Ref (a reference model too)", j.chain === false && j.refmodOnly === true && roles(j).filter((x) => /^person/.test(x)).length === 1 && roles(j).length === 4, roles(j));
     // its prompt names the fridge only: the dress stays out; 3.461.0 (Tim: "the environment/location is still random"): the place it IS in
     // (its day - the kitchen) is said in the prompt and its picture goes too
     j = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, turns: [{ role: "user", content: "open the fridge in your kitchen" }], complete: async () => ({ ok: true, text: "NOW: opening the fridge\nSAY: Snacks!\nPROMPT: a woman opens a tall silver fridge and smiles" }) });
-    check("its prompt describes only the fridge -> the fridge's picture + the kitchen it is in (its day's place, now said in the prompt), no dress (+ the RefMod)", roles(j).join() === "environment:Kitchen,object:Fridge" && /kitchen/i.test(j.prompt), { roles: roles(j), prompt: j.prompt });
+    check("its prompt describes only the fridge -> the fridge's picture + the kitchen it is in (its day's place, now said in the prompt), no dress (+ the RefMod)", roles(j).join() === "person:its face,environment:Kitchen,object:Fridge" && /kitchen/i.test(j.prompt), { roles: roles(j), prompt: j.prompt });
     // the LLM picked the kitchen by its tag (PICS: kitchen) - described by it even when the prompt's words do not name it
     j = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, turns: [{ role: "user", content: "show me where you cook" }], complete: async () => ({ ok: true, text: "NOW: cooking\nSAY: Dinner soon!\nPICS: kitchen\nPROMPT: a woman stirs a pot at the stove" }) });
-    check("a picture its LLM picked by tag (PICS: kitchen) counts as described", roles(j).length === 1 && /^environment:Kitchen/.test(roles(j)[0]), roles(j));
+    check("a picture its LLM picked by tag (PICS: kitchen) counts as described", roles(j).length === 2 && /^person:its face/.test(roles(j)[0]) && /^environment:Kitchen/.test(roles(j)[1]), roles(j));
     // nothing described -> no pictures at all
     j = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, turns: [{ role: "user", content: "send me a video" }], complete: async () => ({ ok: true, text: "NOW: on the couch\nSAY: Hi!\nPROMPT: a woman waves on a couch" }) });
-    check("its prompt describes none of her pictures -> no pictures (the words + the RefMod); the page is told not to add her photo", (j.refs || []).length === 0 && j.refmodOnly === true, roles(j));
+    check("its prompt describes none of her pictures -> her face picture alone (+ the RefMod) - ref2va needs a picture (3.480.0)", roles(j).length === 1 && /^person:its face/.test(roles(j)[0]) && j.refmodOnly === true, roles(j));
     // no RefMod: as before (the person pictures carry it)
     C.writeProfile(Object.assign(C.readProfile(NAME), { refmod: "" }));
     j = await ask(FAST);
@@ -57,7 +58,7 @@ const roles = (j) => (j.refs || []).map((r) => r.role + ":" + String(r.why || ""
     const N2 = NAME + " B"; try { C.writeProfile(Object.assign(C.blank(N2), { name: N2, type: "person", llm_file: "x.gguf", refmod: "vrefs_b_1" }));
       const d2 = C.datasetDir(N2); fs.mkdirSync(d2, { recursive: true }); for (const f of ["a.png", "b.png"]) fs.writeFileSync(path.join(d2, f), PNG);
       j = await S.prompt(core, { name: N2, kind: "video", video_style: FAST, turns: [{ role: "user", content: "send me a video" }], complete: async () => ({ ok: true, text: "NOW: on the couch\nSAY: Hi!\nPROMPT: a woman waves on a couch" }) });
-      check("another character with a RefMod and no pictures of things / clothes: no pictures - the words + its RefMod", (j.refs || []).length === 0 && j.refmodOnly === true, roles(j));
+      check("another character with a RefMod and no pictures of things / clothes: its face picture alone (+ its RefMod)", roles(j).length === 1 && /^person/.test(roles(j)[0]) && j.refmodOnly === true, roles(j));
     } finally { try { C.remove(N2); } catch (e) { /* fine */ } }
     const ix = fs.readFileSync(path.join(ROOT, "routes", "index.js"), "utf8");
     check("the Queue row's log lists a character shot's reference pictures", /\[character\] \$\{referenceNames\.length\} reference picture\(s\): \$\{referenceNames\.join\(", "\)\}/.test(ix));

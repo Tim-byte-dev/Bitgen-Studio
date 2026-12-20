@@ -112,7 +112,8 @@
     for (const [ri, r] of (chain && Array.isArray(j.frameRefs) ? j.frameRefs : Array.isArray(j.refs) ? j.refs : []).slice(0, 8).entries()) { const one = await photoRef(r.url, r.name); if (one) { one.role = r.role || "person"; one.why = r.why || ""; one.srvIdx = ri + 1;   /* 3.464.3: its ⟦k⟧ in the words */ if (r.subject) one.subject = r.subject;   /* 3.422.0: a thing / a place = another subject */ refs.push(one); } }
     // 3.454.3: a video riding its RefMod takes only the pictures its prompt describes - no photo of it added (the RefMod is who it is); YOUR
     // own photo of it (📹) still leads
-    if ((!refs.length && !j.refmodOnly) || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
+    // 3.480.0: a RefMod video with no picture at all still gets its photo - ref2va needs one (Tim: "it says ref2v needs at least 1 picture")
+    if (!refs.length || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
     // 3.475.0 (Tim: "also the user added pics are not being used"): YOUR pictures go after hers, and a style sends only as many as it has
     // slots - on a 4-picture style hers filled them and yours were cut. Hers that are least needed (from the end - the pose, the things, the
     // place, a second clothing picture) are left out to make room for yours; her first picture always stays. Their words go with them.

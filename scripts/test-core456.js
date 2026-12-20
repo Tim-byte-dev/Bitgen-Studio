@@ -59,7 +59,7 @@ const part = async (n, f) => { try { await f(); } catch (e) { fail++; console.lo
       BU.set({ video_model: true, video_loras: true });
       let v = await S.prompt(core, { name: N, kind: "video", turns: [{ role: "user", content: "send me a 15 second video at the fridge in your red dress" }], complete: async () => said });
       const vr = (v.refs || []).map((r) => r.role);
-      check("3 🎥 their FastH3 Omni (no photo first) with their RefMod: ONLY the described pictures - the dress and the fridge, none of them", v.chain === false && v.refmodOnly === true && !vr.includes("person") && vr.includes("clothing") && vr.includes("object"), { chain: v.chain, vr });
+      check("3 🎥 their FastH3 Omni (no photo first) with their RefMod: their face picture (3.480.0 - ref2va needs one), then only the described pictures - the dress and the fridge", v.chain === false && v.refmodOnly === true && vr[0] === "person" && vr.filter((x) => x === "person").length === 1 && vr.includes("clothing") && vr.includes("object"), { chain: v.chain, vr });
       check("3 🎥 …15 s as asked (not the line's)", v.speech && v.speech.seconds === 15 && v.speech.asked === true, v.speech);
       v = await S.prompt(core, { name: N, kind: "video", override: true, turns: [{ role: "user", content: "send me a video" }], complete: async () => said });
       const ovrModel = v.chain;

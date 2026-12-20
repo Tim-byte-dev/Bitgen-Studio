@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.480.0", "refmod-video-pics", "test-refmodvid480-ui runs 🎥 / 📹 through the page queue to POST /api/generate - her face goes; the render itself - for a person");
   M("3.479.0", "h3-singularity", "test-singularity479 (+ -ui) check the graph, the style and the add-on; whether it is better than H3's own - for a person comparing takes");
   M("3.478.0", "stems12", "test-deformer478 + test-stems478-ui (a stand-in DeFormer) check the add-on, the job and the layers; how clean the real stems sound - for a person with the card");
   M("3.477.0", "d3v311", "test-d3v311-477 checks the graph (its input names checked against ComfyUI 0.49.0's source), the add-on and the worker's pure parts; test-ui3700-ui the dialog - a real run needs ComfyUI 0.49+ and the card");
