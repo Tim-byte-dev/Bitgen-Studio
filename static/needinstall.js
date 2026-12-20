@@ -49,6 +49,10 @@
       hint: "about 28 GB: the LongCat Avatar node pack, the int8 model (16 GB), its two LoRAs, Whisper large-v3 and Wan 2.1's text encoder + VAE (skipped when you have them) into ComfyUI; ComfyUI restarted once afterwards",
       status: "/api/longcat", addon: "longcat" },
     // 2.932.0: the Garment designer (Settings ▸ Add-ons ▸ Garment designer)
+    // 3.478.0: 🎼 12 stems (Settings ▸ Add-ons ▸ 🎼 12 stems - DeFormer); choose = its two models as ticks
+    deformer: { name: "12 stems (DeFormer)", desc: "Splits a song into up to 12 instrument layers - drums, bass, vocals, piano, guitars, wind, keys, strings and more. Non-commercial use only (CC BY-NC 4.0).",
+      hint: "about 3 GB: PyTorch in its own Python and DeFormer-M (610 MB; -S is 184 MB). The weights are gated: accept their terms on huggingface.co/facebook/DeFormer and put your token in Settings ▸ Paths ▸ Hugging Face first",
+      status: "/api/deformer", addon: "deformer", choose: true },
     // 2.965.0: 🎤 Sing in my voice - one engine of the add-on at a time (its item)
     sing_seedvc: { name: "Seed-VC (singing voice conversion)", desc: "Sings the vocal again in your voice from a 10-30 second clip of it - the notes and feeling stay the song's.",
       hint: "about 7.5 GB: its code (GPL-3.0, from its own repository), PyTorch and its packages in their own Python, and its singing model (~1.5 GB, on the first use)",

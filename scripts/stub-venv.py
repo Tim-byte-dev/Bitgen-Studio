@@ -43,6 +43,23 @@ def main():
         print(json.dumps(pair))
         return 0
 
+    if "deformer_local" in helper:
+        # 3.478.0: DeFormer stand-in - five of the twelve stems (the rest "nearly silent"), the same JSON line
+        sys.stderr.write(f"[deformer] separating {os.path.basename(job.get('file',''))} with {os.path.basename(job.get('ckpt',''))}\n")
+        out = job.get("out_dir") or "."
+        os.makedirs(out, exist_ok=True)
+        stem = job.get("stem") or "song"
+        loud = [("drums", -14.0), ("bass", -16.5), ("vocals", -12.0), ("piano", -28.0), ("strings", -24.0)]
+        stems = []
+        for name, db in loud:
+            p = os.path.join(out, f"{stem}_{name}.wav")
+            with open(p, "wb") as fh:
+                fh.write(wav_bytes(0.3))
+            stems.append({"name": name, "file": p, "db": db})
+        quiet = [{"name": n, "db": -90.0} for n in ("ac_guitar", "e_guitar", "wind", "pitched_perc", "keys", "sitar", "sfx")]
+        print(json.dumps({"stems": stems, "quiet": quiet, "device": "cuda", "seconds": 1.2}))
+        return 0
+
     if "singvoice_local" in helper:
         # 2.965.0: 🎤 Sing in my voice's stand-in - "convert" writes the vocal back (the same sound - the contract, not the
         # model, is what is tested; STUB_SING_SLOW=<s> waits first), "train" leaves Applio's file names, "check" answers ok

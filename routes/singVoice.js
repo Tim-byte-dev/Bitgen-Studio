@@ -8,6 +8,7 @@
 //   POST /api/sing/clips/delete {name}
 //   POST /api/sing/convert {engine, sample, clip | model, shift (-24..24 | "auto" - 2.967.0), quality}   -> {job}   (409 {needs} when not installed)
 //   POST /api/sing/separate {sample}       -> {job}  (409 {needs: "demucs"})
+//   POST /api/sing/stems12 {sample, model, half} -> {job} (409 {needs: "deformer"}) - 3.478.0 🎼 12 stems; GET /api/deformer its status
 //   POST /api/sing/train {name, clips, epochs}   -> {job}
 //   GET  /api/sing/job/:id?from=n          {job: {id, kind, label, state, result, error}, lines, next}
 //   POST /api/sing/job/:id/cancel          2.967.0: ■ Stop - its processes ended; state -> "cancelled" (nothing added)
@@ -44,6 +45,8 @@ function mount(app) {
   const go = (fn) => (req, res) => { try { res.json({ job: jobOut(fn(req.body || {})) }); } catch (e) { fail(res, e); } };
   app.post("/api/sing/convert", J, go((b) => SV.convert(b)));
   app.post("/api/sing/separate", J, go((b) => SV.separate(b)));
+  app.post("/api/sing/stems12", J, go((b) => SV.separate12(b)));   // 3.478.0: 🎼 12 stems (DeFormer - lib/deformerAddon.js)
+  app.get("/api/deformer", (_req, res) => { try { res.json(require("../lib/deformerAddon").status()); } catch (e) { fail(res, e); } });
   app.post("/api/sing/train", J, go((b) => SV.train(b)));
   app.post("/api/sing/job/:id/cancel", (req, res) => { try { res.json(SV.cancel(String(req.params.id || ""))); } catch (e) { fail(res, e); } });
   app.get("/api/sing/job/:id", (req, res) => {

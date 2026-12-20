@@ -19,7 +19,10 @@
  * 2.967.0: ■ Stop (a running ▶ / ✂ / 🎓 - its processes ended, nothing added), Key "Auto" (Seed-VC / SoulX-Singer move the
  * song to where your clip sits), ⧉ Mix (the voice layer over its instrumental -> one file: a new layer, My samples and the
  * project's Sound assets), 🎧 (hear yourself while 🎙 recording a clip - with headphones).
- * H3SynthSing: refresh(), go(), separate(i), mix(), stop(), monitor(on), info() (tests)
+ * 3.478.0 (Tim: "https://facebookresearch.github.io/DeFormer/ can you add this to audio-edit booth? is it worth it?"): 🎼 12 stems -
+ *   the PICKED layer -> up to 12 more layers (DeFormer: drums, bass, vocals, piano, guitars, wind, keys, strings …; the nearly silent
+ *   ones are not made); the original stays, muted. Too few free layers: the loudest stems that fit (the rest named, still in My samples).
+ * H3SynthSing: refresh(), go(), separate(i), stems12(i), mix(), stop(), monitor(on), info() (tests)
  */
 (function (root) {
   "use strict";
@@ -174,7 +177,7 @@
   function lock(on, what) {
     G.busy = on ? what : null;
     if (on) G.stopped = false; else G.jobState = "ended";
-    ["sySingGo", "sySingSep", "sySingTrain", "sySingEngine", "sySingMix"].forEach(function (id) { var b = $(id); if (b) b.disabled = !!on; });
+    ["sySingGo", "sySingSep", "sySingStems", "sySingTrain", "sySingEngine", "sySingMix"].forEach(function (id) { var b = $(id); if (b) b.disabled = !!on; });
     var g = $("sySingGo"); if (g) g.classList.toggle("busy", !!on);
     var s = $("sySingStop"); if (s) { s.hidden = !on; s.disabled = false; }
     if (!on) bar(null);
@@ -209,6 +212,44 @@
       })
       .then(function () { lock(false); say("✂ " + l.name + " -> its vocals and its instrumental on two new layers (the original is muted - unmute it to hear the whole song)"); G.last = { kind: "separate", from: i, vocals: out.vocals, instrumental: out.instrumental }; return out; })
       .catch(function (e) { lock(false); if (e.stopped) say("■ Stopped - nothing split"); else say("✂ " + (e.message || e), true); return null; });
+  }
+
+  /** 3.478.0 🎼 12 stems: the picked layer -> a layer per stem DeFormer heard (the loudest that fit the timeline); the original kept, muted.
+   *  fit(stems, free) (pure): the ones to add, in DeFormer's order, and the ones left off */
+  function fit(stems, free) {
+    var L = (stems || []).slice(), keep = L.slice().sort(function (a, b) { return b.db - a.db; }).slice(0, Math.max(0, free));
+    return { add: L.filter(function (x) { return keep.indexOf(x) >= 0; }), off: L.filter(function (x) { return keep.indexOf(x) < 0; }) };
+  }
+  function stems12(i) {
+    if (G.busy) return Promise.resolve(null);
+    i = i == null ? selLayer() : i;
+    if (i < 0) { say("🎼 Pick a layer with a song on it first (click its name)", true); return Promise.resolve(null); }
+    var t = TL(), l = t.tl().layers[i], max = (root.H3SynthTLCore && root.H3SynthTLCore.MAXL) || 16, free = max - t.tl().layers.length, made = [];
+    if (free < 1) { say("🎼 the timeline has " + max + " layers at most - remove one first", true); return Promise.resolve(null); }
+    var WHY = "🎼 12 stems splits the song on the picked layer into up to 12 instrument layers (DeFormer).";
+    lock(true, "stems12");
+    var need = root.H3NeedInstall ? root.H3NeedInstall.ensure("deformer", WHY) : Promise.resolve(true);
+    return need.then(function (ok) {
+      if (!ok) throw new Error("12 stems asks to download DeFormer first - nothing split");
+      say("🎼 " + l.name + ": rendering the layer…");
+      return toSample(i, "sep");
+    })
+      .then(function (sample) { return startJob("/api/sing/stems12", { sample: sample }, WHY); })
+      .then(function (r) { return follow(r.job, "🎼 Splitting " + l.name + " into its instruments"); })
+      .then(function (res) {
+        var f = fit(res.stems, free), base = l.name.slice(0, 16);
+        return f.add.reduce(function (p, x) {
+          return p.then(function () { return t.addNewLayer("my:" + x.sample, base + " · " + x.label, 0); }).then(function () { var ni = newest(); t.patchLayer(ni, { role: x.name === "vocals" ? "vocals" : "stem:" + x.name }); made.push(ni); });   // the vocals one = ▶ sings it straight away
+        }, Promise.resolve()).then(function () {
+          t.patchLayer(i, { mute: true }); if (made.length) t.select(made[0]);
+          lock(false);
+          say("🎼 " + l.name + " -> " + made.length + " instrument layer" + (made.length === 1 ? "" : "s") + ": " + f.add.map(function (x) { return x.label; }).join(", ")
+            + (f.off.length ? " · no room for " + f.off.map(function (x) { return x.label; }).join(", ") + " (in 📂 My samples)" : "")
+            + ((res.quiet || []).length ? " · not in the song: " + res.quiet.length + " more" : "") + " - the original is muted");
+          G.last = { kind: "stems12", from: i, layers: made, off: f.off.map(function (x) { return x.name; }) }; return G.last;
+        });
+      })
+      .catch(function (e) { lock(false); if (e.stopped) say("■ Stopped - nothing split"); else say("🎼 " + (e.message || e), true); return null; });
   }
 
   /** ▶ the picked layer sung in your voice */
@@ -338,6 +379,7 @@
     $("sySingQ").onchange = function () { LS.set("q", this.value); };
     $("sySingGo").onclick = function () { go(); };
     $("sySingSep").onclick = function () { separate(); };
+    if ($("sySingStems")) $("sySingStems").onclick = function () { stems12(); };
     $("sySingStop").onclick = function () { stop(); };
     $("sySingMix").onclick = function () { mix(); };
     $("sySingMon").onclick = function () { monitor(); };
@@ -350,7 +392,7 @@
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", boot); else boot();
   root.setTimeout(boot, 1500);                                     // the docker's markup arrives with the extension
-  root.H3SynthSing = { refresh: refresh, go: go, separate: separate, mix: mix, stop: stop, monitor: monitor, boot: boot, record: record, upClips: upClips,
+  root.H3SynthSing = { refresh: refresh, go: go, separate: separate, stems12: stems12, fit: fit, mix: mix, stop: stop, monitor: monitor, boot: boot, record: record, upClips: upClips,
     info: function () { return { busy: G.busy, engines: G.st ? G.st.engines.map(function (e) { return e.id + ":" + (e.installed ? 1 : 0); }) : [], engine: engine(), voice: $("sySingVoice") ? $("sySingVoice").value : "",
                                  key: $("sySingKey") ? ($("sySingKey").value === "auto" ? "auto" : +$("sySingKey").value) : 0, stopped: G.stopped, mon: G.mon,
                                  monitoring: !!(G.rec && G.rec.h3mon), monState: G.rec && G.rec.h3mon ? G.rec.h3mon.state : null, msg: $("sySingMsg") ? $("sySingMsg").textContent : "", last: G.last, recording: !!G.rec, job: G.jobId || null }; } };

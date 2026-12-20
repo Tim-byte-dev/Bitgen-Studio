@@ -333,7 +333,7 @@
       L = L || {};
       var l = { name: String(L.name || "Layer " + (i + 1)).replace(/[\u0000-\u001f<>]/g, "").slice(0, 32) || "Layer " + (i + 1), vol: num(L.vol, 1, 0, 1.5), pan: num(L.pan, 0, -1, 1),
                 mute: !!L.mute, solo: !!L.solo, clips: [], keys: [], fx: cleanFx(L.fx), auto: cleanAuto(L.auto) };
-      if (ROLES.indexOf(L.role) >= 0) l.role = L.role;   // 2.965.0: what a ✂ / 🎤 layer holds (vocals | instrumental | voice)
+      if (ROLES.indexOf(L.role) >= 0 || /^stem:[a-z_]{2,16}$/.test(String(L.role || ""))) l.role = L.role;   // 2.965.0: what a ✂ / 🎤 layer holds (vocals | instrumental | voice); 3.478.0: + a 🎼 stem (stem:drums …)
       (Array.isArray(L.clips) ? L.clips : []).slice(0, MAXC).forEach(function (c) {
         if (!c) return;
         var base;
