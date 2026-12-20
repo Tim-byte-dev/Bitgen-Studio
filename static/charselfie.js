@@ -151,6 +151,7 @@
   function picResolve(prompt, map) {
     const M = map || {};
     return String(prompt || "")
+      .replace(/\s*The location is [^.\u27e6]{0,240}? in image \u27e6(\d+)\u27e7 - the ([^.:]{1,30}) is there: the same place, background and light as in image \u27e6\1\u27e7\./g, (s, k) => (M[k] ? s.split("\u27e6" + k + "\u27e7").join(String(M[k])) : ""))
       .replace(/\s*The (person|[^.]{1,60}) is the one in image \u27e6(y?\d+)\u27e7(?: and image \u27e6(\d+)\u27e7)?\./g, (s, w, k, k2) => (M[k] ? s : k2 && M[k2] ? ` The ${w} is the one in image \u27e6${k2}\u27e7.` : ""))
       .replace(/ and image \u27e6(\d+)\u27e7/g, (s, k) => (M[k] ? " and image " + M[k] : ""))
       .replace(/\s*The (face|body) exactly as in image \u27e6(\d+)\u27e7( - keep both the same)?\./g, (x, w, k, kb) => (M[k] ? ` The ${w} exactly as in image ${M[k]}${kb || ""}.` : ""))
