@@ -39,13 +39,13 @@ const roles = (j) => (j.refs || []).map((r) => r.role + ":" + String(r.why || ""
     // its prompt names the fridge only: the dress stays out; 3.461.0 (Tim: "the environment/location is still random"): the place it IS in
     // (its day - the kitchen) is said in the prompt and its picture goes too
     j = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, turns: [{ role: "user", content: "open the fridge in your kitchen" }], complete: async () => ({ ok: true, text: "NOW: opening the fridge\nSAY: Snacks!\nPROMPT: a woman opens a tall silver fridge and smiles" }) });
-    check("its prompt describes only the fridge -> the fridge's picture + the kitchen it is in (its day's place, now said in the prompt), no dress (+ the RefMod)", roles(j).join() === "person:its face,environment:Kitchen,object:Fridge" && /kitchen/i.test(j.prompt), { roles: roles(j), prompt: j.prompt });
+    check("3.481.0: its prompt names only the fridge -> her face, the red dress she HAS ON (described or not), the kitchen she is in, the fridge (+ the RefMod)", roles(j).join() === "person:its face,clothing:what it has on,environment:Kitchen,object:Fridge" && /wearing the red dress in image \u27e62\u27e7/.test(j.prompt) && /The location is the kitchen in image \u27e63\u27e7/.test(j.prompt), { roles: roles(j), prompt: j.prompt });
     // the LLM picked the kitchen by its tag (PICS: kitchen) - described by it even when the prompt's words do not name it
     j = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, turns: [{ role: "user", content: "show me where you cook" }], complete: async () => ({ ok: true, text: "NOW: cooking\nSAY: Dinner soon!\nPICS: kitchen\nPROMPT: a woman stirs a pot at the stove" }) });
-    check("a picture its LLM picked by tag (PICS: kitchen) counts as described", roles(j).length === 2 && /^person:its face/.test(roles(j)[0]) && /^environment:Kitchen/.test(roles(j)[1]), roles(j));
+    check("a picture its LLM picked by tag (PICS: kitchen): there, after her face and her dress", roles(j).join() === "person:its face,clothing:what it has on,environment:Kitchen", roles(j));
     // nothing described -> no pictures at all
     j = await S.prompt(core, { name: NAME, kind: "video", video_style: FAST, turns: [{ role: "user", content: "send me a video" }], complete: async () => ({ ok: true, text: "NOW: on the couch\nSAY: Hi!\nPROMPT: a woman waves on a couch" }) });
-    check("its prompt describes none of her pictures -> her face picture alone (+ the RefMod) - ref2va needs a picture (3.480.0)", roles(j).length === 1 && /^person:its face/.test(roles(j)[0]) && j.refmodOnly === true, roles(j));
+    check("its prompt describes none of her pictures -> her face + the dress she has on (3.481.0) (+ the RefMod); no fridge", roles(j).join() === "person:its face,clothing:what it has on" && j.refmodOnly === true, roles(j));
     // no RefMod: as before (the person pictures carry it)
     C.writeProfile(Object.assign(C.readProfile(NAME), { refmod: "" }));
     j = await ask(FAST);
