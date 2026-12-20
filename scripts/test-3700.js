@@ -89,8 +89,10 @@ const D = require(path.join(ROOT, "ext/pushpulldock/ppdetail.js"));
   try {
     const g = await call("GET /api/d3v3");
     check("GET /api/d3v3: installed false, what is missing, the stand-ins", g.j.installed === false && g.j.missing.length === 8 && Array.isArray(g.j.standins), g.j);
-    const a = await call("POST /api/d3v3", { picture: PN + ".png", where: "output", model: PN + ".glb", resolution: 1024 });
-    check("POST /api/d3v3 not installed: 409 needs d3v3 (the page opens the add-on's Download box)", a.code === 409 && a.j.needs === "d3v3", a);
+    const a = await call("POST /api/d3v3", { picture: PN + ".png", where: "output", model: PN + ".glb", resolution: 1024, engine: "own" });
+    check("POST /api/d3v3 engine own (1.0), not installed: 409 needs d3v3 (the page opens the add-on's Download box)", a.code === 409 && a.j.needs === "d3v3", a);
+    const a2 = await call("POST /api/d3v3", { picture: PN + ".png", where: "output", model: PN + ".glb", resolution: 1024 });
+    check("3.477.0: POST /api/d3v3 with no engine = 1.1 in ComfyUI; its files not here: 409 needs d3v311", a2.code === 409 && a2.j.needs === "d3v311", a2);
     const b = await call("POST /api/d3v3", { picture: "nope.png", model: PN + ".glb" });
     const c = await call("POST /api/d3v3", { picture: PN + ".png", model: "../../etc.glb" });
     check("POST /api/d3v3: a picture / model not in the project = 404", b.code === 404 && c.code === 404, [b, c]);

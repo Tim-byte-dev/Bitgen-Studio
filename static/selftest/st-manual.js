@@ -4,6 +4,7 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.477.0", "d3v311", "test-d3v311-477 checks the graph (its input names checked against ComfyUI 0.49.0's source), the add-on and the worker's pure parts; test-ui3700-ui the dialog - a real run needs ComfyUI 0.49+ and the card");
   M("3.476.0", "yours-used", "test-yours476 (+ -ui on FLUX 3 Klein edit) checks yours are sent and named; whether the model really puts your thing in the picture - for a person");
   M("3.475.0", "env-location", "test-location475 (+ -ui) checks the place picked, its picture in the dock and the words; whether the picture model really puts her there - for a person");
   M("3.474.0", "anyflow-h3", "test-anyflow474 checks the graph, the add-on and the converter on made-up weights; the real 2.8 GB file, the conversion with ComfyUI's torch and a real 4-step render - for a person with the card");

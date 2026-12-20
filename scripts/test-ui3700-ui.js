@@ -43,8 +43,10 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR
     check("💎 Fine detail is on the Sketcher's bar", await ev(() => { const x = document.getElementById("ppDetail"); return !!x && x.offsetParent !== null; }));
     await p.click("#ppDetail"); await p.waitForSelector("#ppdDlg[open]", { timeout: 4000 });
     await p.waitForFunction((m) => [...document.querySelectorAll("#ppdRough option")].some((o) => o.value === m), MOD, { timeout: 8000 });
-    const dl = await ev(() => ({ tabs: document.querySelectorAll("#ppdPick .ppp-tabs button").length, rough0: document.getElementById("ppdRough").options[0].textContent, res: document.getElementById("ppdRes").value, faces: document.getElementById("ppdFaces").value, bring: document.getElementById("ppdBring").checked }));
-    check("the dialog: the picture picker, ✨ make the rough model first (first in the list) + the project's models, detail 1024, 500 000 faces, bring it in", dl.tabs === 5 && /Make it from the picture first/.test(dl.rough0) && dl.res === "1024" && dl.faces === "500000" && dl.bring, dl);
+    await ev(() => { localStorage.removeItem("h3.detail.engine"); localStorage.removeItem("h3.detail.close"); });
+    const dl = await ev(() => ({ tabs: document.querySelectorAll("#ppdPick .ppp-tabs button").length, rough0: document.getElementById("ppdRough").options[0].textContent, rough1: document.getElementById("ppdRough").options[1].textContent, res: document.getElementById("ppdRes").value, faces: document.getElementById("ppdFaces").value, bring: document.getElementById("ppdBring").checked, eng: document.getElementById("ppdEng").value, close: document.getElementById("ppdClose").checked }));
+    check("the dialog: the picture picker, ✨ make the rough model first (TRELLIS.2, then Hunyuan3D 2.1) + the project's models, detail 1024, 500 000 faces, bring it in", dl.tabs === 5 && /Make it from the picture first \(TRELLIS\.2\)/.test(dl.rough0) && /Hunyuan3D 2\.1/.test(dl.rough1) && dl.res === "1024" && dl.faces === "500000" && dl.bring, dl);
+    check("3.477.0: ⚙ Engine = Direct3D-V3 1.1 in ComfyUI first, ☑ One closed solid", dl.eng === "comfy" && dl.close === true, dl);
     await p.click("#ppdGo");
     check("▶ with no picture: it asks for one", /pick the picture first/.test(await ev(() => document.getElementById("ppdMsg").textContent)));
     await p.click('#ppdDlg [data-src="assets"]');
@@ -55,13 +57,17 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR
     let mesh3dCalls = 0; await p.route("**/api/mesh3d", (r) => { mesh3dCalls++; return r.fulfill({ status: 500, contentType: "application/json", body: '{"error":"should not run"}' }); });
     await p.click("#ppdGo");
     await p.waitForFunction(() => window.__acts.length > 0, null, { timeout: 8000 });
-    check("not installed: the add-on's Download / Cancel box (H3Addons.act d3v3 install), nothing run", (await ev(() => __acts.join())) === "d3v3:install" && mesh3dCalls === 0 && /needs its add-on/.test(await ev(() => document.getElementById("ppdMsg").textContent)), { acts: await ev(() => __acts), mesh3dCalls });
+    check("1.1's files not here: ITS add-on's Download / Cancel box (H3Addons.act d3v311 install), nothing run", (await ev(() => __acts.join())) === "d3v311:install" && mesh3dCalls === 0 && /needs its model files/.test(await ev(() => document.getElementById("ppdMsg").textContent)), { acts: await ev(() => __acts), mesh3dCalls });
+    await p.selectOption("#ppdEng", "own"); await ev(() => { __acts.length = 0; });
+    await p.click("#ppdGo"); await p.waitForFunction(() => window.__acts.length > 0, null, { timeout: 8000 });
+    check("⚙ Engine 1.0, not installed: 1.0's own add-on box (d3v3); ☑ One closed solid greyed (1.0 has no Remesh)", (await ev(() => __acts.join())) === "d3v3:install" && mesh3dCalls === 0 && (await ev(() => document.getElementById("ppdClose").disabled)), await ev(() => __acts));
+    await p.selectOption("#ppdEng", "comfy");
     await p.unroute("**/api/mesh3d");
 
     /* ---- installed (mocked): the rough model made first, then Direct3D-V3, then brought in */
     const seen = { mesh3d: null, d3v3: null }; let polls = 0;
     await p.route("**/api/d3v3", (r) => {
-      if (r.request().method() === "GET") return r.fulfill({ status: 200, contentType: "application/json", body: '{"installed":true,"missing":[]}' });
+      if (r.request().method() === "GET") return r.fulfill({ status: 200, contentType: "application/json", body: '{"installed":false,"missing":[],"comfy":{"installed":true,"stages":[512,1024,1536]}}' });
       seen.d3v3 = JSON.parse(r.request().postData() || "{}");
       return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ job: { id: "dj1" }, model: "x_detail.glb" }) });
     });
@@ -73,11 +79,16 @@ const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR
     });
     await ev(() => { document.getElementById("ppdRes").value = "1536"; document.getElementById("ppdRes").dispatchEvent(new Event("change")); document.getElementById("ppdLow").checked = true; document.getElementById("ppdLow").dispatchEvent(new Event("change")); document.getElementById("ppdRough").value = ""; });
     const got = await ev(() => H3Detail.run());
-    check("the chain: Hunyuan3D first (the picture, engine hunyuan, <name>_rough)", seen.mesh3d && seen.mesh3d.name === up.name && seen.mesh3d.where === "images" && seen.mesh3d.engine === "hunyuan" && /_rough$/.test(seen.mesh3d.model_name), seen.mesh3d);
-    check("…then POST /api/d3v3 with that rough model, 1536, Low memory, 500 000 faces, the picture", seen.d3v3 && seen.d3v3.model === "x_rough.glb" && seen.d3v3.resolution === 1536 && seen.d3v3.low === true && seen.d3v3.faces === 500000 && seen.d3v3.picture === up.name, seen.d3v3);
+    check("the chain: TRELLIS.2 first (the picture, engine trellis, <name>_rough)", seen.mesh3d && seen.mesh3d.name === up.name && seen.mesh3d.where === "images" && seen.mesh3d.engine === "trellis" && /_rough$/.test(seen.mesh3d.model_name), seen.mesh3d);
+    check("…then POST /api/d3v3 with that rough model, 1536, Low memory, 500 000 faces, the picture, engine comfy (1.1), one closed solid", seen.d3v3 && seen.d3v3.model === "x_rough.glb" && seen.d3v3.resolution === 1536 && seen.d3v3.low === true && seen.d3v3.faces === 500000 && seen.d3v3.picture === up.name && seen.d3v3.engine === "comfy" && seen.d3v3.close === true, seen.d3v3);
     check("…the job waited, the result brought into the model", got === "x_detail.glb" && (await ev(() => __imports.join())) === "x_detail.glb" && /brought into this model/.test(await ev(() => document.getElementById("ppdMsg").textContent)), { got, imports: await ev(() => __imports) });
     check("detail / Low memory kept for next time", (await ev(() => [localStorage.getItem("h3.detail.res"), localStorage.getItem("h3.detail.low")].join())) === "1536,1");
 
+    /* ---- ✨ (Hunyuan3D 2.1) picked: that engine makes the rough model */
+    seen.mesh3d = null; polls = 10;
+    await ev(() => { document.getElementById("ppdRough").value = "@hunyuan"; });
+    await ev(() => H3Detail.run());
+    check("✨ … (Hunyuan3D 2.1): the rough model by Hunyuan3D (engine hunyuan)", seen.mesh3d && seen.mesh3d.engine === "hunyuan" && seen.d3v3.model === "x_rough.glb", seen);
     /* ---- an existing rough model: no Hunyuan3D */
     seen.mesh3d = null; seen.d3v3 = null; polls = 10;
     await ev((m) => { document.getElementById("ppdRough").value = m; }, MOD);

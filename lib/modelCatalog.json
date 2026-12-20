@@ -1546,6 +1546,76 @@
       "for": "TRELLIS.2"
     },
     {
+      "id": "d3v311_dino",
+      "group": "models3d",
+      "label": "DINOv3 ViT-H+ (Direct3D-V3's picture encoder - Comfy-Org, no account needed)",
+      "repo": "Comfy-Org/Direct3D-v3",
+      "file": "clip_vision/dino_v3_vit_h_bf16.safetensors",
+      "dest": "comfy/clip_vision",
+      "size": 1680000000,
+      "for": "💎 Fine detail in the Sketcher - ComfyUI's built-in Direct3D-V3 1.1 (0.49.0+; lib/d3v311Addon.js, 3.477.0)"
+    },
+    {
+      "id": "d3v311_512",
+      "group": "models3d",
+      "label": "Direct3D-V3 1.1 - the 512 stage (bf16)",
+      "repo": "Comfy-Org/Direct3D-v3",
+      "file": "diffusion_models/direct3d_v3_1.1_512_bf16.safetensors",
+      "dest": "comfy/diffusion_models",
+      "size": 3040000000,
+      "for": "💎 Fine detail in the Sketcher - ComfyUI's built-in Direct3D-V3 1.1 (0.49.0+; lib/d3v311Addon.js, 3.477.0)"
+    },
+    {
+      "id": "d3v311_1024",
+      "group": "models3d",
+      "label": "Direct3D-V3 1.1 - the 1024 stage (bf16)",
+      "repo": "Comfy-Org/Direct3D-v3",
+      "file": "diffusion_models/direct3d_v3_1.1_1024_bf16.safetensors",
+      "dest": "comfy/diffusion_models",
+      "size": 3040000000,
+      "for": "💎 Fine detail in the Sketcher - ComfyUI's built-in Direct3D-V3 1.1 (0.49.0+; lib/d3v311Addon.js, 3.477.0)"
+    },
+    {
+      "id": "d3v311_1536",
+      "group": "models3d",
+      "label": "Direct3D-V3 1.1 - the 1536 stage (bf16)",
+      "repo": "Comfy-Org/Direct3D-v3",
+      "file": "diffusion_models/direct3d_v3_1.1_1536_bf16.safetensors",
+      "dest": "comfy/diffusion_models",
+      "size": 3040000000,
+      "for": "💎 Fine detail in the Sketcher - ComfyUI's built-in Direct3D-V3 1.1 (0.49.0+; lib/d3v311Addon.js, 3.477.0)"
+    },
+    {
+      "id": "d3v311_512_int8",
+      "group": "models3d",
+      "label": "Direct3D-V3 1.1 - the 512 stage (int8, less memory)",
+      "repo": "Comfy-Org/Direct3D-v3",
+      "file": "diffusion_models/direct3d_v3_1.1_512_int8_convrot.safetensors",
+      "dest": "comfy/diffusion_models",
+      "size": 1580000000,
+      "for": "💎 Fine detail in the Sketcher - ComfyUI's built-in Direct3D-V3 1.1 (0.49.0+; lib/d3v311Addon.js, 3.477.0) - Low memory"
+    },
+    {
+      "id": "d3v311_1024_int8",
+      "group": "models3d",
+      "label": "Direct3D-V3 1.1 - the 1024 stage (int8, less memory)",
+      "repo": "Comfy-Org/Direct3D-v3",
+      "file": "diffusion_models/direct3d_v3_1.1_1024_int8_convrot.safetensors",
+      "dest": "comfy/diffusion_models",
+      "size": 1580000000,
+      "for": "💎 Fine detail in the Sketcher - ComfyUI's built-in Direct3D-V3 1.1 (0.49.0+; lib/d3v311Addon.js, 3.477.0) - Low memory"
+    },
+    {
+      "id": "d3v311_1536_int8",
+      "group": "models3d",
+      "label": "Direct3D-V3 1.1 - the 1536 stage (int8, less memory)",
+      "repo": "Comfy-Org/Direct3D-v3",
+      "file": "diffusion_models/direct3d_v3_1.1_1536_int8_convrot.safetensors",
+      "dest": "comfy/diffusion_models",
+      "size": 1580000000,
+      "for": "💎 Fine detail in the Sketcher - ComfyUI's built-in Direct3D-V3 1.1 (0.49.0+; lib/d3v311Addon.js, 3.477.0) - Low memory"
+    },
+    {
       "id": "stable_audio_open",
       "group": "models3d",
       "label": "Stable Audio Open 1.0 (sounds from words)",
