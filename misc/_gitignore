@@ -227,3 +227,6 @@ mail/
 
 # 3.448.0: 📖 your phrases (lib/phraseBook.js - Settings ▸ Skills ▸ 📖 Phrases) - user state
 /my-phrases.json
+
+# datasets/ is this PC's training pictures (🎓 Dataset - lib/trainSets.js ds:) - never in the repo (3.498.0)
+datasets/

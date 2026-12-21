@@ -122,6 +122,8 @@ const DS = "e2e ds497", DS2 = "e2e ds497b", JOB = "e2e_job497";
   await api("/api/loratrain/job/" + JOB, undefined, "DELETE").catch(() => {});
   for (const n of [DS, DS2]) await api("/api/trainsets/remove", { ref: "ds:" + n }).catch(() => {});
   if (apiId) await api("/api/apis/" + apiId, undefined, "DELETE").catch(() => {});
+  // the dataset folders the test moved into datasets/.removed - its own leftovers go (3.498.0: they were committed)
+  try { const bin = require("../lib/core").resolvePath("datasets/.removed"); for (const f of require("fs").readdirSync(bin)) if ([DS, DS2].some((n) => f.startsWith(n + "-"))) require("fs").rmSync(require("path").join(bin, f), { recursive: true, force: true }); } catch (e) { /* none */ }
   await api("/api/trainsets/use", { use: keepUse }).catch(() => {});
   await b.close(); srv.close();
   fs.rmSync(T, { recursive: true, force: true });

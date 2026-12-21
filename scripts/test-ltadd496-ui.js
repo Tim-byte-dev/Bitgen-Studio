@@ -70,6 +70,8 @@ const JOB = "e2e_ltadd496";
   } catch (e) { fail++; console.log("FAIL: crashed " + (e && e.stack)); }
   await api("/api/loratrain/job/" + JOB, undefined, "DELETE").catch(() => {});
   await api("/api/trainsets/remove", { ref: "ds:" + JOB }).catch(() => {});
+  // the dataset folders the test moved into datasets/.removed - its own leftovers go (3.498.0: they were committed)
+  try { const bin = require("../lib/core").resolvePath("datasets/.removed"); for (const f of require("fs").readdirSync(bin)) if ([JOB].some((n) => f.startsWith(n + "-"))) require("fs").rmSync(require("path").join(bin, f), { recursive: true, force: true }); } catch (e) { /* none */ }
   await b.close();
   fs.rmSync(T, { recursive: true, force: true });
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
