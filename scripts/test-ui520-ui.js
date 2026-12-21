@@ -88,7 +88,7 @@ const JOB = "e2e_ui520";
     check("statusbar 🎓 LoRA opens the LoRA trainer docker: Job / Dataset / Run & samples; ai-toolkit ✓ (the stand-in)", d0.shown && /^Job\|Dataset( \(\d+\))?\|Run & samples$/.test(d0.tabs.join("|")) && /ai-toolkit ✓/.test(d0.aitk), d0);
     await ev((n) => { window.askText = () => n; }, JOB);
     await p.click("#ltNew"); await p.waitForTimeout(1200);
-    const j1 = await ev(() => ({ sel: document.getElementById("ltJob").value, pre: [...document.querySelectorAll("#ltPre option")].map((o) => o.value), form: ["ltTrig", "ltRank", "ltSteps", "ltLr", "ltRes", "ltPrompts"].every((i) => !!document.getElementById(i)) }));
+    const j1 = await ev(() => ({ sel: document.getElementById("ltJob").value, pre: [...document.querySelectorAll("#ltPre option")].map((o) => o.value), form: ["ltTrig", "ltRank", "ltSteps", "ltLr", "ltRes", "ltSPs", "ltSPAdd"].every((i) => !!document.getElementById(i)) }));
     check("＋ New job: made and picked; the form has the base models (Z-Image Turbo first), trigger, rank, steps, LR, sizes, sample prompts", j1.sel === JOB && j1.pre[0] === "zimage_turbo" && j1.pre.includes("sdxl") && j1.form, j1);
     await p.click('.ltd [data-ltab="job"]'); await p.waitForTimeout(400);
     await p.selectOption("#ltPre", "sdxl"); await p.waitForTimeout(900);

@@ -209,7 +209,12 @@
       + "<h5>Model</h5>" + kindRow(k)
       + '<label for="ltPre">Base model</label><select id="ltPre" class="wide">' + preOpts(list, s.preset) + "</select>"
       + '<span></span><span class="lnote ' + (S.st.gpu && S.st.gpu.vram_gb >= pre.vram_gb ? "lok" : "lwarn") + '" style="grid-column:2/-1">' + esc(fitText(pre, S.st.gpu)) + (pre.gated ? " · 🔒 gated: accept its licence on Hugging Face with your token's account" : "") + (pre.note ? "<br>" + esc(pre.note) : "") + "</span>"
-      + '<label for="ltPath">Model path</label><input id="ltPath" class="wide" placeholder="' + esc(pre.repo || (pre.model || {}).name_or_path || "") + ' (blank = this; a Hugging Face repo or a local folder)" value="' + esc(s.model_path) + '">'
+      // 3.498.0 (Tim: "automatically download model file if not selected. add a model select button to the model input"): blank = ai-toolkit
+      // downloads the base model itself on the first run; 📄 / 📂 = one on this PC
+      + '<label for="ltPath">Model</label><div class="wide" style="display:flex;gap:6px;align-items:center"><input id="ltPath" style="flex:1" placeholder="blank = ' + esc(pre.repo || (pre.model || {}).name_or_path || "the base model") + ' - downloaded by itself on the first run" value="' + esc(s.model_path) + '" title="Blank: ai-toolkit downloads the base model from Hugging Face on the first run (🩺 Check says how big). Or a model on this PC - its folder (Hugging Face / diffusers layout) or a .safetensors file - or another Hugging Face repo">'
+      + '<button type="button" class="ghost" id="ltPathFile" title="A model file on this PC (.safetensors)">📄 File…</button><button type="button" class="ghost" id="ltPathDir" title="A model folder on this PC (the Hugging Face / diffusers layout - model_index.json, transformer/, text_encoder/ …)">📂 Folder…</button>'
+      + '<button type="button" class="ghost" id="ltPathClr" title="Back to the download"' + (s.model_path ? "" : ' style="display:none"') + '>✕</button></div>'
+      + '<span></span><span class="lnote" id="ltPathNote" style="grid-column:2/-1">' + esc(s.model_path ? "a model of yours - nothing is downloaded for the base model" : "nothing picked: " + (pre.repo || "the base model") + " is downloaded by itself on the first run") + "</span>"
       + '<label for="ltTrig">Trigger word</label><input id="ltTrig" placeholder="' + (full ? "optional - a word that calls up what it learns" : "e.g. t1m_style (a made-up word)") + '" value="' + esc(s.trigger) + '">'
       + '<label title="On ▶ Start, every caption without it gets it in front"><input type="checkbox" id="ltTic"' + (s.trigger_in_captions ? " checked" : "") + "> into every caption</label><span></span>"
       + (full ? "<h5>Full fine-tune</h5>"
@@ -228,18 +233,28 @@
       + '<label>Resolutions</label><div class="wide" id="ltRes">' + res + "</div>"
       + '<label for="ltDrop">Caption dropout</label><input id="ltDrop" type="number" min="0" max="0.5" step="0.01" value="' + s.caption_dropout + '">'
       + '<label><input type="checkbox" id="ltFlip"' + (s.flip ? " checked" : "") + "> flip pictures</label><span></span>"
-      + '<label><input type="checkbox" id="ltLow"' + (s.low_vram ? " checked" : "") + "> Low VRAM</label>"
+      // 3.498.0 (Tim: "add option for cpu/ram offloading")
+      + "<h5>Memory</h5>"
+      + '<label title="ai-toolkit keeps parts of the model on the CPU while it loads and moves them to the card as they are needed"><input type="checkbox" id="ltLow"' + (s.low_vram ? " checked" : "") + "> Low VRAM (CPU offloading)</label>"
       + '<label style="grid-column:3/5"><input type="checkbox" id="ltQuant"' + (s.quantize ? " checked" : "") + "> Quantize the model (8-bit - less VRAM)</label>"
+      + '<label title="' + (pre.offload ? "The model\'s layers wait in RAM and come to the card one at a time as they are needed - much less VRAM, slower; you need the RAM for them" : "ai-toolkit offers layer offloading only for some models - not this one (Low VRAM still helps)") + '"><input type="checkbox" id="ltOff"' + (s.layer_offload && pre.offload ? " checked" : "") + (pre.offload ? "" : " disabled") + "> RAM offloading (layers)</label>"
+      + '<div style="grid-column:2/5;display:flex;gap:10px;align-items:center;flex-wrap:wrap" id="ltOffBox">'
+      + (pre.offload ? '<label class="lnote" for="ltOffTr">transformer</label><input id="ltOffTr" type="number" min="0" max="100" step="5" value="' + s.offload_tr + '" style="width:64px"' + (s.layer_offload ? "" : " disabled") + '><span class="lnote">%</span>'
+        + '<label class="lnote" for="ltOffTe">text encoder</label><input id="ltOffTe" type="number" min="0" max="100" step="5" value="' + s.offload_te + '" style="width:64px"' + (s.layer_offload ? "" : " disabled") + '><span class="lnote">% of the layers in RAM</span>'
+        : '<span class="lnote">not offered for this model by ai-toolkit</span>') + "</div>"
       + "<h5>Saving and samples</h5>"
       + '<label for="ltSave">Save every (steps)</label><input id="ltSave" type="number" min="50" step="50" value="' + s.save_every + '">'
       + '<label for="ltKeep">Keep the last</label><input id="ltKeep" type="number" min="1" max="100" value="' + s.keep + '">'
       + '<label for="ltSampEvery">Samples every</label><input id="ltSampEvery" type="number" min="0" step="50" value="' + s.sample_every + '" title="0 = no samples">'
       + "<span></span><span></span>"
-      + '<label for="ltPrompts">Sample prompts</label><textarea id="ltPrompts" class="wide" placeholder="one per line - [trigger] is your trigger word">' + esc(s.sample_prompts.join("\n")) + "</textarea>"
+      // 3.498.0 (Tim: "seperate the sample prompts into individual inputs, allow user to add , remove prompts")
+      + '<label>Sample prompts</label><div class="wide" id="ltSPs">' + s.sample_prompts.map(spRow).join("")
+      + '<button type="button" class="ghost" id="ltSPAdd" title="Another sample picture made with this prompt every Samples-every steps (8 at most)"' + (s.sample_prompts.length >= 8 ? " disabled" : "") + '>＋ Add a prompt</button><span class="lnote"> [trigger] = your trigger word</span></div>'
       + '<label for="ltNotes">Notes</label><textarea id="ltNotes" class="wide" style="min-height:36px">' + esc(s.notes) + "</textarea>"
       + "</div>" + cfgBar(j, "📄 YAML", "ai-toolkit's own config - every key it knows works here");
     wireForm(host);
   }
+  function spRow(p) { return '<div class="lsp" style="display:flex;gap:4px;margin-bottom:3px"><input type="text" class="ltSP" style="flex:1" placeholder="e.g. [trigger] portrait, soft window light" value="' + esc(p || "") + '"><button type="button" class="ghost" data-sprm title="Remove this prompt">✕</button></div>'; }
   function paintFtForm(host, j, k) {
     var s = j.settings, list = presetsOf(S.st, k), pre = list.find(function (p) { return p.id === s.preset; }) || list[0];
     var full = s.method === "full";
@@ -285,6 +300,34 @@
   function wireForm(host) {
     $("ltKind").onchange = function () { var s = formSettings(); s.kind = $("ltKind").value; s.preset = ""; s.steps = 0; s.lr = 0; s.method = ""; postSettings(s).then(function () { paint(); loadDs(); }); };
     $("ltPre").onchange = function () { save().then(function () { paint(); }); };
+    // 3.498.0: 📄 / 📂 a model on this PC (bitGen's Open dialog), ✕ back to the download
+    var pathSet = function (v) { $("ltPath").value = v || ""; save().then(function () { paint(); }); };
+    var pick = function (mode) {
+      if (!root.FileDialog || !FileDialog.open) { $("ltPath").focus(); say("type the model's path (a folder or a .safetensors file)", "lwarn"); return; }
+      FileDialog.open({ mode: mode, multi: false, key: "lt-model", title: mode === "dir" ? "The model's folder" : "The model file",
+        filters: mode === "dir" ? null : [{ label: "Models", exts: [".safetensors", ".ckpt", ".pt", ".bin", ".gguf"] }, { label: "All files", exts: [] }] })
+        .then(function (r) { if (!r) return; var p = mode === "dir" ? r.path : (r.paths || [])[0] || r.path; if (p) pathSet(p); });
+    };
+    if ($("ltPathFile")) $("ltPathFile").onclick = function () { pick("file"); };
+    if ($("ltPathDir")) $("ltPathDir").onclick = function () { pick("dir"); };
+    if ($("ltPathClr")) $("ltPathClr").onclick = function () { pathSet(""); };
+    if ($("ltPath")) $("ltPath").addEventListener("change", function () { save().then(function () { paint(); }); });
+    if ($("ltOff")) $("ltOff").onchange = function () { ["ltOffTr", "ltOffTe"].forEach(function (id) { if ($(id)) $(id).disabled = !$("ltOff").checked; }); save(); };
+    ["ltOffTr", "ltOffTe"].forEach(function (id) { if ($(id)) $(id).addEventListener("change", function () { save(); }); });
+    // 3.498.0: the sample prompts one by one
+    if ($("ltSPs")) {
+      var sps = $("ltSPs");
+      sps.addEventListener("click", function (e) {
+        if (e.target.hasAttribute("data-sprm")) { e.target.closest(".lsp").remove(); $("ltSPAdd").disabled = false; save(); }
+      });
+      sps.addEventListener("change", function (e) { if (e.target.classList.contains("ltSP")) save(); });
+      $("ltSPAdd").onclick = function () {
+        var n = sps.querySelectorAll(".ltSP").length; if (n >= 8) return;
+        $("ltSPAdd").insertAdjacentHTML("beforebegin", spRow(""));
+        var all = sps.querySelectorAll(".ltSP"); all[all.length - 1].focus();
+        $("ltSPAdd").disabled = n + 1 >= 8;
+      };
+    }
     $("ltSaveBtn").onclick = function () { save().then(function (r) { if (r && !r.error) say("💾 saved", "lok"); }); };
     $("ltYamlBtn").onclick = function () {
       var box = $("ltYaml"); var on = box.style.display === "none"; box.style.display = on ? "" : "none";
@@ -308,8 +351,9 @@
       rank: $("ltRank") ? +v("ltRank") : j.settings.rank, alpha: $("ltAlpha") ? +v("ltAlpha") : j.settings.alpha, steps: +v("ltSteps"), lr: +v("ltLr"), batch: +v("ltBatch"), optimizer: v("ltOpt"),
       resolutions: [].slice.call(document.querySelectorAll("#ltRes input:checked")).map(function (c) { return +c.dataset.res; }),
       caption_dropout: +v("ltDrop"), flip: $("ltFlip").checked, low_vram: $("ltLow").checked, quantize: $("ltQuant").checked,
+      layer_offload: $("ltOff") ? $("ltOff").checked : j.settings.layer_offload, offload_tr: $("ltOffTr") ? +v("ltOffTr") : j.settings.offload_tr, offload_te: $("ltOffTe") ? +v("ltOffTe") : j.settings.offload_te,
       param_swap: $("ltSwap") ? $("ltSwap").checked : false, swap_factor: $("ltSwapF") ? +v("ltSwapF") : 0.9,
-      save_every: +v("ltSave"), keep: +v("ltKeep"), sample_every: +v("ltSampEvery"), sample_prompts: v("ltPrompts").split(/\r?\n/), notes: v("ltNotes") };
+      save_every: +v("ltSave"), keep: +v("ltKeep"), sample_every: +v("ltSampEvery"), sample_prompts: [].slice.call(document.querySelectorAll("#ltSPs .ltSP")).map(function (i) { return i.value.trim(); }).filter(Boolean), notes: v("ltNotes") };
   }
   function postSettings(s) {
     var j0 = cur(); if (s && s.dataset === undefined && j0 && j0.name === s.name) s.dataset = j0.settings.dataset || "";   // 3.497.0: the Job form does not carry it
@@ -523,6 +567,7 @@
     var prog = rj && rj.progress ? rj.progress : null;
     host.innerHTML = '<div class="lbar"><button type="button" id="ltStart"' + (a.ready && have && !live ? "" : " disabled") + ' title="' + esc(!a.ready ? "Install " + eng + " first" : !have ? "Add " + what + " first" : "Queue the training run") + '">▶ Start ' + (k === "lora" ? "training" : "the fine-tune") + "</button>"
       + (ft ? "" : '<button type="button" class="ghost" id="ltCheck" title="Asks the installed ai-toolkit itself: does it start, does it accept this job\'s settings and know this model, can the weights be downloaded with your token (gated ones need their licence accepted), is there room on the disk, is the dataset captioned - before a run that may download tens of GB"' + (a.ready ? "" : " disabled") + ">🩺 Check</button>")
+      + (!ft && !live && (r.checkpoints || []).length ? '<button type="button" class="ghost" id="ltFresh" title="Train from step 0 - the last run\'s saves (checkpoints, optimizer state) are moved into output/.old">🧹 Start fresh</button>' : "")
       + (live ? '<button type="button" class="ghost" id="ltStop">⏹ Stop</button>' : "")
       + '<a class="ghost" href="/api/loratrain/export/' + E(j.name) + '" download style="text-decoration:none;padding:3px 8px;border:1px solid var(--line,#444);border-radius:5px;color:inherit" title="config.yaml + the dataset as a .zip - run it with ai-toolkit on another machine (a RunPod pod)">⤓ Export job</a>'
       + '<span class="lnote">' + esc((ft ? (j.settings.max_steps ? j.settings.max_steps + " steps" : j.settings.epochs + " epochs") + " · " + j.settings.method : j.settings.steps + " steps") + " · " + have + " " + what + (k === "llm" ? "" : " in " + setLabel(jobRef(j))) + " · " + ((presetsOf(S.st, k).find(function (p) { return p.id === j.settings.preset; }) || {}).label || "")) + "</span></div>"
@@ -539,11 +584,18 @@
       + (r.samples && r.samples.length ? '<div style="margin-top:6px"><b>Samples</b> <span class="lnote">(newest last)</span><div class="lsamp">' + r.samples.slice(-24).map(function (f) {
         return /\.(mp4|webm)$/i.test(f) ? '<video src="/api/loratrain/sample/' + E(j.name) + "/" + E(f) + '" muted loop controls></video>' : '<img loading="lazy" alt="' + esc(f) + '" title="' + esc(f) + '" src="/api/loratrain/sample/' + E(j.name) + "/" + E(f) + '">';
       }).join("") + "</div></div>" : "");
-    if ($("ltStart")) $("ltStart").onclick = function () {
-      save().then(function () { return jsend("POST", "/api/loratrain/start/" + E(j.name)); }).then(function (res) {
+    var startRun = function (fresh) {
+      save().then(function () { return jsend("POST", "/api/loratrain/start/" + E(j.name) + (fresh ? "?fresh=1" : "")); }).then(function (res) {
         if (res.error) { say(res.error, "lbad"); return; }
-        S.runJob = res.job; say("▶ queued - " + (res.custom_yaml ? "with your YAML" : "the config made from the form"), "lok"); follow(); paintRun();
+        // 3.498.0: what happened to the last run's saves (lib/trainRun.js) - carried on, or moved aside and started at step 0
+        var how = res.continued ? " - carries on from its last save" : (res.notes || []).some(function (n) { return /moved aside/.test(n); }) ? " - from step 0 (the last run's saves were moved aside)" : "";
+        S.runJob = res.job; say("▶ queued - " + (res.custom_yaml ? "with your YAML" : "the config made from the form") + how, "lok"); follow(); paintRun();
       });
+    };
+    if ($("ltStart")) $("ltStart").onclick = function () { startRun(false); };
+    if ($("ltFresh")) $("ltFresh").onclick = function () {
+      var c = root.H3Ask && H3Ask.ok ? H3Ask.ok("Start " + j.name + " from step 0? The last run's saves (its LoRA checkpoints and optimizer state) are moved into output/.old - not deleted.", "🧹 Start fresh") : Promise.resolve(true);
+      Promise.resolve(c).then(function (ok) { if (ok) startRun(true); });
     };
     if ($("ltCheck")) $("ltCheck").onclick = function () {
       S.checks = S.checks || {};

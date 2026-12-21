@@ -10,7 +10,22 @@ function mount(app) {
   const CM = () => require("../lib/characterModel");
   const view = (name, project, o) => {
     const { p, dir } = CM().dirOf(name, project), m = o ? CM().save(dir, o) : CM().read(dir);
-    return { ok: true, name: p.name, model: m, styles: CM().styleLists(), fit: CM().fit(m) };
+    return { ok: true, name: p.name, model: m, styles: CM().styleLists(), fit: CM().fit(m), lora_fit: loraFit(m) };
+  };
+  // 3.498.0: their 👤 character LoRA against their picture / video styles - it rides (and replaces their pictures) only on its own family
+  const loraFit = (m) => {
+    if (!m.char_lora) return { text: "", warn: false };
+    try {
+      const F = require("../lib/famFilter"), MC = require("../lib/modelCards");
+      let cards = []; try { const d = MC.list(); cards = (d.models || []).concat(d.loras || []); } catch (e) { cards = []; }
+      const fam = F.info("loras", m.char_lora, cards).family, lab = fam && MC.FAMILIES[fam] ? MC.FAMILIES[fam].label : fam || "";
+      const fitsOf = (id, k) => { const st = id ? CM().styleOf(id, k) : null; if (!st) return null; const fams = F.rule(st, k).families; return !fams.length || !fam || fam === "other" ? null : fams.includes(fam); };
+      const fi = fitsOf(m.image_style, "image"), fv = fitsOf(m.video_style, "video");
+      const parts = [];
+      if (fi === false) parts.push("their picture style is another family - pictures keep their face / body pictures");
+      if (fv === false) parts.push("their video style is another family - videos keep their face picture");
+      return { text: (lab ? "LoRA family: " + lab + (parts.length ? " · " : " - it rides their pictures and videos of that family") : "") + parts.join(" · "), warn: parts.length > 0 };
+    } catch (e) { return { text: "", warn: false }; }
   };
   app.get("/api/characters/model", (req, res) => { try { res.json(view(String(req.query.name || ""), req.query.project || undefined)); } catch (e) { send(res, e); } });
   // 3.465.0: GET /api/characters/model/effective?name=&kind=image&dock=<style id>&ovr=0|1 -> {ok, style_id, theirs}   the style a shot of theirs

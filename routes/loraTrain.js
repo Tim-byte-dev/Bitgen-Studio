@@ -70,7 +70,7 @@ function mount(app) {
   }));
   app.get("/api/loratrain/yaml/:name", wrap((req, res) => res.json(LT.yamlFor(req.params.name, { generated: req.query.generated === "1" }))));
   app.post("/api/loratrain/yaml/:name", wrap((req, res) => res.json({ ok: true, custom: LT.setYaml(req.params.name, (req.body || {}).yaml) })));
-  app.post("/api/loratrain/start/:name", wrap((req, res) => res.json(LT.start(req.params.name))));
+  app.post("/api/loratrain/start/:name", wrap((req, res) => res.json(LT.start(req.params.name, { fresh: req.query.fresh === "1" || !!(req.body || {}).fresh }))));   // 3.498.0: 🧹 Start fresh
   app.post("/api/loratrain/check/:name", wrap(async (req, res) => res.json(await LT.check(req.params.name))));
   app.post("/api/loratrain/aitk", wrap((req, res) => res.json(require("../lib/aitkFind").setDir((req.body || {}).dir))));
   app.post("/api/loratrain/aitk/recheck", wrap((_req, res) => res.json(require("../lib/aitkFind").recheck())));

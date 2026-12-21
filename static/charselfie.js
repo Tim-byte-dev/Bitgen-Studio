@@ -94,13 +94,15 @@
     const dropAll = (why) => { if (photoRow) H.drop(photoRow, why); if (row) H.drop(row, why); };
     let j = pre;
     if (!j) try {
-      const r = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: k, shot: x.shot === "photo" ? "photo" : "selfie", turns: x.turns || [], llm_file: x.llm_file || "", video_style: vsNow(), override: ovrNow(), yours: yoursNow(), steps: stepsOn(), noDress: k === "video" && (await slotsNow(name)) < 1 }) });   // 3.482.0: a picture style that takes no pictures can not dress her - the video straight from her pictures
+      const r = await root.fetch("/api/characters/selfie", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, kind: k, shot: x.shot === "photo" ? "photo" : "selfie", turns: x.turns || [], llm_file: x.llm_file || "", video_style: vsNow(), image_style: isNow(), override: ovrNow(), yours: yoursNow(), steps: stepsOn(), noDress: k === "video" && (await slotsNow(name)) < 1 }) });   // 3.482.0: a picture style that takes no pictures can not dress her - the video straight from her pictures
       j = await r.json().catch(() => ({}));
       if (!r.ok || !j.ok) { const e = new Error(j.error || "HTTP " + r.status); e.need = j.need; throw e; }
     } catch (e) { dropAll(e.message || String(e)); throw e; }
     if (x.onSay) x.onSay(j.say, j);
     let photo = j.photo, photoName = j.photoName;
-    if (!photo) { let pt = null; try { pt = await portrait(j.name || name, j.speaks || x.speaks || name, x); } catch (e) { dropAll(e.message || String(e)); throw e; } if (pt) { photo = pt.photo; photoName = pt.photoName; } }   // 3.408.3
+    // 3.498.0: their 👤 character LoRA is who they are - no portrait made, no photo of them added (lib/characterLoraFace.js)
+    const loraOn = !!(j.loraFace && (k === "video" && !(!!j.frame && j.chain !== false) ? j.loraFace.video : j.loraFace.image));
+    if (!photo && !loraOn) { let pt = null; try { pt = await portrait(j.name || name, j.speaks || x.speaks || name, x); } catch (e) { dropAll(e.message || String(e)); throw e; } if (pt) { photo = pt.photo; photoName = pt.photoName; } }   // 3.408.3
     // 3.416.0: 👗💧 the pictures that keep it looking like itself (lib/characterSelfie.js refsFor): the last selfie, its photo, one more
     // of its dataset, the clothing picture of what it has on - all subject 1; its photo leads when the server sent none
     const refs = [];
@@ -113,7 +115,7 @@
     // 3.454.3: a video riding its RefMod takes only the pictures its prompt describes - no photo of it added (the RefMod is who it is); YOUR
     // own photo of it (📹) still leads
     // 3.480.0: a RefMod video with no picture at all still gets its photo - ref2va needs one (Tim: "it says ref2v needs at least 1 picture")
-    if (!refs.length || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
+    if ((!refs.length && !loraOn) || (photo && photo !== j.photo)) { const one = await photoRef(photo, photoName); if (one) refs.unshift(one); }
     // 3.475.0 (Tim: "also the user added pics are not being used"): YOUR pictures go after hers, and a style sends only as many as it has
     // slots - on a 4-picture style hers filled them and yours were cut. Hers that are least needed (from the end - the pose, the things, the
     // place, a second clothing picture) are left out to make room for yours; her first picture always stays. Their words go with them.
@@ -232,6 +234,7 @@
   }
   /* 3.468.0: her pictures shown in the reference docker (they stay - the next shot of a character swaps them; ✕ takes one out) */
   function showInDock(name, list) { try { if (root.H3Refs && root.H3Refs.putShot) root.H3Refs.putShot(name, list); } catch (e) { /* the shot still goes */ } }
+  function isNow() { try { const e = doc.getElementById("styleSel"); return e ? String(e.value || "") : ""; } catch (e) { return ""; } }   // 3.498.0: the picture style (their own wins - the server knows)
   function vsNow() { try { const e = doc.getElementById("videoStyleSel"); return e ? String(e.value || "") : ""; } catch (e) { return ""; } }
   function ovrNow() { try { return !!(root.H3Basic && root.H3Basic.collect && root.H3Basic.collect().override); } catch (e) { return false; } }
   async function chainVideo(j, x, c) {

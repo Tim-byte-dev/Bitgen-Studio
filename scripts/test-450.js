@@ -174,7 +174,7 @@ const styleId = (n) => (ST.read(core.STYLES_DIR, "video").find((s) => s.name ===
   // ---- the page: no photo row for a reference model, ref2va
   const js = fs.readFileSync(path.join(ROOT, "static/charselfie.js"), "utf8");
   ok(/const chain = k === "video" && !!j\.frame && j\.chain !== false;/.test(js) && /H\.forget\(photoRow\)/.test(js) && /once\.mode = "ref2va"/.test(js), "charselfie: chain false -> the photo row dropped, the video ref2va with its pictures");
-  ok(/video_style: vsNow\(\), override: ovrNow\(\)/.test(js), "…it sends the docker's video style and Basic Settings' Override with the ask");
+  ok(/video_style: vsNow\(\), (image_style: isNow\(\), )?override: ovrNow\(\)/.test(js), "…it sends the docker's video style and Basic Settings' Override with the ask");
   ok(/class="mmds"/.test(fs.readFileSync(path.join(ROOT, "static/charmind.js"), "utf8")), "🎨 Their model: the ☑ for the dataset");
   console.log(`RESULT: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

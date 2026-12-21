@@ -67,8 +67,8 @@ const out = "portrait408_" + process.pid + ".png", outPath = path.join(core.pDir
   check("routes: POST /api/characters/portrait/plan and /adopt; the file route serves a dataset picture with ?from=dataset (basename only)",
     /app\.post\("\/api\/characters\/portrait\/plan"/.test(RT) && /app\.post\("\/api\/characters\/portrait\/adopt"/.test(RT) && /req\.query\.from === "dataset" \? chars\.datasetDir/.test(RC) && /path\.basename\(req\.params\.file\)/.test(RC));
   check("the page: no photo -> portrait (plan -> /api/genimage -> the job polled -> adopt) -> it is the reference of THIS selfie (photoRef), said with onNote",
-    /if \(!photo\) \{ let pt = null; try \{ pt = await portrait\(/.test(CS) && /post\("\/api\/characters\/portrait\/plan"/.test(CS) && /post\("\/api\/genimage", \{ prompt: pl\.prompt, style_id: pl\.style_id, batch: 1(, character: name)? \}\)/.test(CS)
-    && /post\("\/api\/characters\/portrait\/adopt"/.test(CS) && /if \(\(?!refs\.length( && !j\.refmodOnly\))? \|\| \(photo && photo !== j\.photo\)\) \{ const one = await photoRef\(photo, photoName\); if \(one\) refs\.unshift\(one\); \}/.test(CS)   /* 3.454.3: not for a RefMod video */ && /onNote/.test(rd("ext", "promptdock", "pttalk.js")) && /onNote/.test(rd("static", "quickchat.js")));
+    /if \(!photo( && !loraOn)?\) \{ let pt = null; try \{ pt = await portrait\(/.test(CS) && /post\("\/api\/characters\/portrait\/plan"/.test(CS) && /post\("\/api\/genimage", \{ prompt: pl\.prompt, style_id: pl\.style_id, batch: 1(, character: name)? \}\)/.test(CS)
+    && /post\("\/api\/characters\/portrait\/adopt"/.test(CS) && /if \(\(?!refs\.length( && !j\.refmodOnly\))?( && !loraOn\))? \|\| \(photo && photo !== j\.photo\)\) \{ const one = await photoRef\(photo, photoName\); if \(one\) refs\.unshift\(one\); \}/.test(CS)   /* 3.454.3: not for a RefMod video */ && /onNote/.test(rd("ext", "promptdock", "pttalk.js")) && /onNote/.test(rd("static", "quickchat.js")));
   console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

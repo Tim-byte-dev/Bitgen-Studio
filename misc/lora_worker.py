@@ -489,6 +489,9 @@ def train(L):
     env["PYTHONUTF8"] = "1"
     env["PYTHONIOENCODING"] = "utf-8"
     env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
+    # 3.498.0: what bitGen did with the last run's saves (lib/trainRun.js - never resume from another run's / a broken optimizer.pt)
+    for note in L.get("notes") or []:
+        say("[lora] " + str(note))
     # 3.496.0: 🩺 the same check as the trainer window's, before a run that may first download tens of GB
     say("[lora] checking the job before it starts…")
     r = probe(py, aitk, L["config"], L.get("vram") or 0)

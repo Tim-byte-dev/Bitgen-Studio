@@ -4,6 +4,11 @@
   "use strict";
   const ST = window.H3SelfTest; if (!ST) return;
   const M = (v, id, why) => ST.manual(v, id, why);
+  M("3.498.0", "char-lora", "test-charlora498 (11 - fields, when it replaces the pictures, strip, refsFor pictures / videos) + test-charlora498-ui (7, typed in the editor, a shot with and without it)");
+  M("3.498.0", "lt-model-pick", "test-lt498-ui: 📄 File… ▸ the Open dialog ▸ a model - in the box and the YAML; ✕ back to the repo");
+  M("3.498.0", "lt-prompts", "test-lt498-ui: ＋ Add a prompt, typed, ✕ one - saved in order");
+  M("3.498.0", "lt-offload", "test-lt498-ui: Z-Image Turbo - layer_offloading 0.6 in the YAML; SDXL greyed. test-lora520 / test-aitk496 (the model table's offload list)");
+  M("3.498.0", "lt-fresh", "test-trainrun498 (12 - the run signature, a cut-short optimizer.pt, same-second moves) + test-lt498-ui (🧹 ▸ the ask box ▸ saves in output/.old); a real run on the 5090 - for a person");
   M("3.497.0", "ds-own", "test-trainsets497 (22 - the store: refs, add / caption / remove / sets / drop in a temp folder) + test-trainsets497-ui (13, with the mouse)");
   M("3.497.0", "ds-preview", "test-trainsets497-ui: a click opens #lb on that picture (2 of 4)");
   M("3.497.0", "ds-captioner", "test-trainsets497-ui: a stand-in chat service as a Settings ▸ API entry - picked, ✨, ⏹ Stop mid-way; a real vision model - for a person");

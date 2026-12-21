@@ -397,6 +397,13 @@
       + `<label for="mmRefmod">RefMod</label><div style="display:flex;gap:6px;align-items:center"><select id="mmRefmod" class="mmrefmod" style="flex:1" title="The H3 RefMod their videos ride (the identity mod - ComfyUI's models/refmods). Theirs first (★); 🗂 ▸ 🧬 Create RefMod makes one from their dataset"><option value="">loading…</option></select>`
       + `<button type="button" class="ghost gbtn mmrmds" title="🗂 Their dataset - 🧬 Create RefMod there" aria-label="Open their dataset">🗂</button></div>`
       + `<label>Video CFG / steps</label><div style="display:flex;gap:6px"><input type="number" class="mmvcfg" min="0" max="30" step="0.1" placeholder="CFG (style's)" value="${nv(m.video_cfg)}" aria-label="Video CFG" style="width:110px"><input type="number" class="mmvsteps" min="1" max="200" step="1" placeholder="steps (style's)" value="${nv(m.video_steps)}" aria-label="Video steps" style="width:110px"></div>`
+      // 3.498.0 (Tim: "add a character lora input to character editor-models/loras, if a lora is chosen then there will be no need to use
+      // reference pictures for the character face or body"): their LoRA - it rides every shot, and their face / body pictures stay out
+      + `<label for="mmLora">👤 Character LoRA</label><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span class="mmlcombo" style="flex:1;min-width:200px"></span><input type="text" id="mmLora" class="mmlora" placeholder="loras\\their_lora.safetensors" value="${esc(m.char_lora || "")}" style="flex:1;min-width:160px" title="The LoRA trained on them (ComfyUI's loras folder) - it rides every 🤳 🎥 📷 📹 of theirs">`
+      + `<input type="number" class="mmlw" min="-4" max="4" step="0.05" value="${nv(m.char_lora_weight === "" || m.char_lora_weight == null ? 0.9 : m.char_lora_weight)}" aria-label="LoRA weight" title="Its weight" style="width:72px">`
+      + `<input type="text" class="mmltrig" placeholder="trigger word" value="${esc(m.char_lora_trigger || "")}" aria-label="Trigger word" title="The word it was trained with - added to the prompt" style="width:130px"></div>`
+      + `<span></span><label style="display:flex;gap:6px;align-items:center" title="While their LoRA rides a shot, their face and body pictures (images 1 and 2) are not sent - the LoRA is who they are. Their clothes, the place, their things and your pictures still go. When the LoRA is of another model family than the shot's style (or Basic Settings' Override leaves it out), their pictures are used as before."><input type="checkbox" class="mmlnoref"${m.char_lora_no_refs === false ? "" : " checked"}> no face / body reference pictures while it rides</label>`
+      + `<span></span><div class="mmlfit hint" style="font-size:11px"></div>`
       + `<label for="mmNote">Notes</label><input type="text" id="mmNote" class="mmnote" placeholder="e.g. CFG 4, the 0.7 LoRA weight" value="${esc(m.note || "")}">`
       // 3.450.0 (Tim: "use all the pictures … that are created for that character to add to the dataset, use the prompt as the initial description")
       + `<label>Dataset</label><label style="display:flex;gap:6px;align-items:center" title="Each finished 🤳 / 📷 (a video's first photo, and a still of each video) is copied into their dataset, with the prompt it was made from as its caption (.txt) - their later shots use dataset pictures as references, and a 🎓 LoRA training starts from those captions"><input type="checkbox" class="mmds"${m.dataset_auto === false ? "" : " checked"}> their new pictures go into their dataset (the prompt as the caption)</label>`
@@ -405,6 +412,9 @@
     const said = (t, bad) => { const e = box.querySelector(".mmsaid"); e.textContent = t; e.style.color = bad ? "#ff8a80" : ""; };
     const fitSay = (f) => { const e = box.querySelector(".mmfit"); e.textContent = f && !f.ok ? "⚠ " + f.why : f && f.family ? "Family: " + f.family + (box.querySelector(".mmck").value ? "" : " - pick a checkpoint of that family, or leave it to the style") : ""; e.style.color = f && !f.ok ? "#ff8a80" : ""; };
     fitSay(j.fit);
+    // 3.498.0: whether their LoRA fits their picture / video style (it rides - and replaces their pictures - only on its own family)
+    const loraFit = (f) => { const e = box.querySelector(".mmlfit"); if (!e) return; e.textContent = f && f.text ? f.text : ""; e.style.color = f && f.warn ? "#ffb74d" : ""; };
+    loraFit(j.lora_fit);
     // 3.452.2 🧬 the RefMod dropdown: every mod in ComfyUI's models/refmods, theirs first; a pick is saved at once (their profile's refmod)
     const rmSel = box.querySelector(".mmrefmod");
     const kb = (n) => (n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : n ? Math.max(1, Math.round(n / 1024)) + " KB" : "");
@@ -423,7 +433,9 @@
     const save = async () => {
       const g = (c) => box.querySelector(c).value;
       try { said("saving…"); const r = await api("/api/characters/model", { name: S.name, use: box.querySelector(".mmuse").checked, image_style: g(".mmimg"), image_model: inp.value.trim(), image_cfg: g(".mmicfg"), image_steps: g(".mmisteps"),
-          video_style: g(".mmvid"), video_cfg: g(".mmvcfg"), video_steps: g(".mmvsteps"), note: g(".mmnote"), dataset_auto: box.querySelector(".mmds") ? box.querySelector(".mmds").checked : true });
+          video_style: g(".mmvid"), video_cfg: g(".mmvcfg"), video_steps: g(".mmvsteps"), note: g(".mmnote"), dataset_auto: box.querySelector(".mmds") ? box.querySelector(".mmds").checked : true,
+          char_lora: box.querySelector(".mmlora").value.trim(), char_lora_weight: g(".mmlw"), char_lora_trigger: g(".mmltrig"), char_lora_no_refs: box.querySelector(".mmlnoref").checked });   // 3.498.0
+        loraFit(r.lora_fit);
         box.querySelector(".mmfields").style.opacity = r.model.use === false ? ".5" : "";
         said(r.model.use === false ? "✓ saved - off: the prompt docker's style" : "✓ saved"); fitSay(r.fit); }
       catch (e) { said("⚠ " + e.message, true); }
@@ -431,7 +443,10 @@
     let known = 0; try { known = typeof root.cmFiles === "function" ? (root.cmFiles(MODEL_CATS) || []).length : 0; } catch (e) { known = 0; }
     if (known && typeof root.cmCombo === "function") { try { root.cmCombo(combo, inp, MODEL_CATS, { blank: "— the style's checkpoint —", title: "Their checkpoint", onChange: save }); inp.style.display = "none"; } catch (e) { combo.style.display = "none"; } }
     else combo.style.display = "none";
-    box.querySelectorAll(".mmuse, .mmimg, .mmvid, .mmck, .mmnote, .mmicfg, .mmisteps, .mmvcfg, .mmvsteps, .mmds").forEach((x) => x.addEventListener("change", save));
+    box.querySelectorAll(".mmuse, .mmimg, .mmvid, .mmck, .mmnote, .mmicfg, .mmisteps, .mmvcfg, .mmvsteps, .mmds, .mmlora, .mmlw, .mmltrig, .mmlnoref").forEach((x) => x.addEventListener("change", save));
+    // 3.498.0: ComfyUI's loras folder as a dropdown for their LoRA (as the 🧬 rows below)
+    { const li = box.querySelector(".mmlora"), lc = box.querySelector(".mmlcombo"); let nl = 0; try { nl = typeof root.cmFiles === "function" ? (root.cmFiles(["loras"]) || []).length : 0; } catch (e) { nl = 0; }
+      if (nl && typeof root.cmCombo === "function") { try { root.cmCombo(lc, li, ["loras"], { blank: "— none —", title: "Their character LoRA", onChange: save }); li.style.display = "none"; } catch (e) { lc.style.display = "none"; } } else lc.style.display = "none"; }
     box.querySelector(".mmtake").onclick = async () => {
       const v = (id) => { const e = root.document.getElementById(id); return e ? String(e.value || "").trim() : ""; };
       const img = v("styleSel"), vid = v("videoStyleSel"), ck = v("imgCkpt");

@@ -64,7 +64,7 @@ const JOB = "e2e_aitk496";
       pre.opts[0] === "zimage_turbo" && ["flux3_klein", "krea2_turbo", "qwen_image_2", "minimax_h3", "ideogram46"].every((i) => pre.opts.includes(i)) && pre.more > 20 && /More of ai-toolkit/.test(pre.group) && pre.gated >= 4, pre);
     await p.selectOption("#ltPre", "minimax_h3"); await p.waitForTimeout(900);
     const ph = await ev(() => ({ path: (document.getElementById("ltPath") || {}).placeholder || "", note: (document.querySelector("#ltP_job .lform") || {}).textContent || "" }));
-    check("MiniMax H3 picked: its weights as ai-toolkit loads them (Comfy-Org/MiniMax-H3) in the model path; the note says clips with their sound", /^Comfy-Org\/MiniMax-H3/.test(ph.path) && /clips/.test(ph.note), ph);
+    check("MiniMax H3 picked: its weights as ai-toolkit loads them (Comfy-Org/MiniMax-H3) in the model path; the note says clips with their sound", /Comfy-Org\/MiniMax-H3/.test(ph.path) && /clips/.test(ph.note), ph);
     await p.click("#ltSaveBtn"); await p.waitForTimeout(700);
     const y = await api("/api/loratrain/yaml/" + JOB);
     check("its YAML is ai-toolkit's own job for H3 (arch minimax_h3, the H3 adapter, audio in the dataset)", /arch: "minimax_h3"/.test(y.yaml || "") && /minimax_h3_training_adapter_v3/.test(y.yaml || "") && /do_audio: true/.test(y.yaml || ""), (y.yaml || "").slice(0, 300));

@@ -23,6 +23,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -41,7 +45,8 @@
    "skipped": [],
    "disable": [
     "network.conv"
-   ]
+   ],
+   "extra": []
   },
   {
    "name": "flux_kontext",
@@ -60,6 +65,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.control_path",
+    "sample.ctrl_img"
    ]
   },
   {
@@ -79,7 +88,8 @@
    "skipped": [],
    "disable": [
     "network.conv"
-   ]
+   ],
+   "extra": []
   },
   {
    "name": "chroma",
@@ -97,7 +107,8 @@
    "skipped": [],
    "disable": [
     "network.conv"
-   ]
+   ],
+   "extra": []
   },
   {
    "name": "zeta_chroma",
@@ -116,7 +127,8 @@
    "skipped": [],
    "disable": [
     "network.conv"
-   ]
+   ],
+   "extra": []
   },
   {
    "name": "wan21:1b",
@@ -137,6 +149,11 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.num_frames",
+    "model.low_vram",
+    "datasets.auto_frame_count"
    ]
   },
   {
@@ -159,6 +176,12 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "sample.ctrl_img",
+    "datasets.num_frames",
+    "model.low_vram",
+    "datasets.auto_frame_count"
    ]
   },
   {
@@ -181,6 +204,12 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "sample.ctrl_img",
+    "datasets.num_frames",
+    "model.low_vram",
+    "datasets.auto_frame_count"
    ]
   },
   {
@@ -202,6 +231,11 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.num_frames",
+    "model.low_vram",
+    "datasets.auto_frame_count"
    ]
   },
   {
@@ -229,6 +263,13 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.num_frames",
+    "model.low_vram",
+    "model.multistage",
+    "model.layer_offloading",
+    "datasets.auto_frame_count"
    ]
   },
   {
@@ -256,6 +297,14 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "sample.ctrl_img",
+    "datasets.num_frames",
+    "model.low_vram",
+    "model.multistage",
+    "model.layer_offloading",
+    "datasets.auto_frame_count"
    ]
   },
   {
@@ -282,6 +331,13 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "sample.ctrl_img",
+    "datasets.num_frames",
+    "model.low_vram",
+    "datasets.do_i2v",
+    "datasets.auto_frame_count"
    ]
   },
   {
@@ -300,7 +356,8 @@
    "skipped": [],
    "disable": [
     "network.conv"
-   ]
+   ],
+   "extra": []
   },
   {
    "name": "qwen_image",
@@ -321,6 +378,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -342,6 +403,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -363,6 +428,12 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.control_path",
+    "sample.ctrl_img",
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -389,6 +460,13 @@
    "disable": [
     "network.conv",
     "train.unload_text_encoder"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.qie.match_target_res"
    ]
   },
   {
@@ -415,6 +493,13 @@
    "disable": [
     "network.conv",
     "train.unload_text_encoder"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.qie.match_target_res"
    ]
   },
   {
@@ -443,6 +528,12 @@
    "disable": [
     "network.conv",
     "train.unload_text_encoder"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -474,6 +565,13 @@
    "disable": [
     "network.conv",
     "train.unload_text_encoder"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.assistant_lora_path"
    ]
   },
   {
@@ -502,6 +600,11 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.assistant_lora_path"
    ]
   },
   {
@@ -526,6 +629,9 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram"
    ]
   },
   {
@@ -550,6 +656,11 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.control_path",
+    "sample.ctrl_img",
+    "model.low_vram"
    ]
   },
   {
@@ -570,7 +681,8 @@
    "disable": [
     "model.quantize",
     "train.timestep_type"
-   ]
+   ],
+   "extra": []
   },
   {
    "name": "sd15",
@@ -590,7 +702,8 @@
    "disable": [
     "model.quantize",
     "train.timestep_type"
-   ]
+   ],
+   "extra": []
   },
   {
    "name": "omnigen2",
@@ -608,6 +721,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.control_path",
+    "sample.ctrl_img"
    ]
   },
   {
@@ -633,6 +750,13 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.qie.match_target_res"
    ]
   },
   {
@@ -658,6 +782,11 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.assistant_lora_path"
    ]
   },
   {
@@ -681,6 +810,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -706,6 +839,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -748,6 +885,19 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "sample.ctrl_img",
+    "datasets.num_frames",
+    "model.layer_offloading",
+    "model.low_vram",
+    "datasets.do_audio",
+    "datasets.audio_normalize",
+    "datasets.audio_preserve_pitch",
+    "datasets.do_i2v",
+    "train.audio_loss_multiplier",
+    "datasets.auto_frame_count",
+    "model.assistant_lora_path"
    ]
   },
   {
@@ -789,6 +939,19 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "sample.multi_ctrl_imgs",
+    "datasets.multi_control_paths",
+    "datasets.num_frames",
+    "model.layer_offloading",
+    "model.low_vram",
+    "datasets.do_audio",
+    "datasets.audio_normalize",
+    "datasets.audio_preserve_pitch",
+    "train.audio_loss_multiplier",
+    "datasets.auto_frame_count",
+    "model.assistant_lora_path"
    ]
   },
   {
@@ -823,6 +986,13 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.assistant_lora_path"
    ]
   },
   {
@@ -857,6 +1027,13 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.assistant_lora_path"
    ]
   },
   {
@@ -898,6 +1075,19 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "sample.multi_ctrl_imgs",
+    "datasets.multi_control_paths",
+    "datasets.num_frames",
+    "model.layer_offloading",
+    "model.low_vram",
+    "datasets.do_audio",
+    "datasets.audio_normalize",
+    "datasets.audio_preserve_pitch",
+    "train.audio_loss_multiplier",
+    "datasets.auto_frame_count",
+    "model.assistant_lora_path"
    ]
   },
   {
@@ -939,6 +1129,17 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.num_frames",
+    "model.layer_offloading",
+    "model.low_vram",
+    "datasets.do_audio",
+    "datasets.audio_normalize",
+    "datasets.audio_preserve_pitch",
+    "train.audio_loss_multiplier",
+    "datasets.auto_frame_count",
+    "model.assistant_lora_path"
    ]
   },
   {
@@ -968,6 +1169,18 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "sample.ctrl_img",
+    "datasets.num_frames",
+    "model.layer_offloading",
+    "model.low_vram",
+    "datasets.do_audio",
+    "datasets.audio_normalize",
+    "datasets.audio_preserve_pitch",
+    "datasets.do_i2v",
+    "train.audio_loss_multiplier",
+    "datasets.auto_frame_count"
    ]
   },
   {
@@ -998,6 +1211,18 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "sample.ctrl_img",
+    "datasets.num_frames",
+    "model.layer_offloading",
+    "model.low_vram",
+    "datasets.do_audio",
+    "datasets.audio_normalize",
+    "datasets.audio_preserve_pitch",
+    "datasets.do_i2v",
+    "train.audio_loss_multiplier",
+    "datasets.auto_frame_count"
    ]
   },
   {
@@ -1030,6 +1255,18 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "sample.ctrl_img",
+    "datasets.num_frames",
+    "model.layer_offloading",
+    "model.low_vram",
+    "datasets.do_audio",
+    "datasets.audio_normalize",
+    "datasets.audio_preserve_pitch",
+    "datasets.do_i2v",
+    "train.audio_loss_multiplier",
+    "datasets.auto_frame_count"
    ]
   },
   {
@@ -1059,6 +1296,13 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.layer_offloading",
+    "model.low_vram",
+    "model.qie.match_target_res"
    ]
   },
   {
@@ -1093,6 +1337,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.layer_offloading",
+    "model.low_vram"
    ]
   },
   {
@@ -1127,6 +1375,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.layer_offloading",
+    "model.low_vram"
    ]
   },
   {
@@ -1166,6 +1418,14 @@
    "disable": [
     "network.conv",
     "train.unload_text_encoder"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.qie.match_target_res",
+    "model.model_kwargs.kv_cache"
    ]
   },
   {
@@ -1205,6 +1465,14 @@
    "disable": [
     "network.conv",
     "train.unload_text_encoder"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.qie.match_target_res",
+    "model.model_kwargs.kv_cache"
    ]
   },
   {
@@ -1236,6 +1504,13 @@
    "disable": [
     "network.conv",
     "train.unload_text_encoder"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.qie.match_target_res",
+    "model.layer_offloading",
+    "model.low_vram"
    ]
   },
   {
@@ -1264,6 +1539,12 @@
    "disable": [
     "network.conv",
     "train.unload_text_encoder"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.layer_offloading",
+    "model.low_vram"
    ]
   },
   {
@@ -1302,6 +1583,11 @@
     "model.quantize_te",
     "train.timestep_type",
     "train.unload_text_encoder"
+   ],
+   "extra": [
+    "datasets.control_path",
+    "sample.ctrl_img",
+    "model.low_vram"
    ]
   },
   {
@@ -1327,6 +1613,13 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.qie.match_target_res"
    ]
   },
   {
@@ -1349,6 +1642,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -1374,6 +1671,13 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.qie.match_target_res"
    ]
   },
   {
@@ -1397,6 +1701,9 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram"
    ]
   },
   {
@@ -1435,6 +1742,10 @@
     "network.conv",
     "model.quantize_te",
     "train.unload_text_encoder"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -1460,6 +1771,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -1487,6 +1802,12 @@
    ],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading",
+    "ideogram_4_prompt",
+    "model.unconditional_lora_path"
    ]
   },
   {
@@ -1518,6 +1839,14 @@
    ],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading",
+    "ideogram_4_prompt",
+    "model.assistant_lora_path"
    ]
   },
   {
@@ -1542,6 +1871,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -1570,6 +1903,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -1594,6 +1931,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -1621,6 +1962,11 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.assistant_lora_path"
    ]
   },
   {
@@ -1652,6 +1998,14 @@
    "disable": [
     "network.conv",
     "train.unload_text_encoder"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.qie.match_target_res",
+    "model.model_kwargs.kv_cache"
    ]
   },
   {
@@ -1686,6 +2040,15 @@
    "disable": [
     "network.conv",
     "train.unload_text_encoder"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.assistant_lora_path",
+    "model.qie.match_target_res",
+    "model.model_kwargs.kv_cache"
    ]
   },
   {
@@ -1712,6 +2075,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -1740,6 +2107,12 @@
    "disable": [
     "network.conv",
     "train.unload_text_encoder"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -1764,6 +2137,10 @@
    "skipped": [],
    "disable": [
     "network.conv"
+   ],
+   "extra": [
+    "model.low_vram",
+    "model.layer_offloading"
    ]
   },
   {
@@ -1793,6 +2170,13 @@
    "disable": [
     "network.conv",
     "train.unload_text_encoder"
+   ],
+   "extra": [
+    "datasets.multi_control_paths",
+    "sample.multi_ctrl_imgs",
+    "model.low_vram",
+    "model.layer_offloading",
+    "model.qie.match_target_res"
    ]
   }
  ]
