@@ -12,6 +12,8 @@
     "cdlibs.js",
     "cdsketchai.js",
     "cdwiring.js",
-    "cdwiringui.js"
+    "cdwiringui.js",
+    "cdflow.js",
+    "cdflowui.js"
   ]
 }
